@@ -163,3 +163,31 @@ static func grass() -> ImageTexture:
 			col = col.lightened(maxf(0.0, f) * 0.18).darkened(maxf(0.0, -f) * 0.15)
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
+
+## A soft ring (white), for pop shockwaves and pit pulses; tint with modulate.
+static func ring() -> ImageTexture:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length() / (n / 2.0)
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - absf(d - 0.8) / 0.14, 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
+
+## Screen-edge shade: clear in the middle, dark at the edges (stretched over the view).
+static func vignette() -> ImageTexture:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5).length() / 0.707
+			img.set_pixel(x, y, Color(1, 1, 1, clampf((d - 0.45) / 0.55, 0.0, 1.0) ** 1.6))
+	return ImageTexture.create_from_image(img)
+
+## Top-to-bottom light fall (white at top fading out), for sky light over the garden.
+static func fall() -> ImageTexture:
+	var img := Image.create(4, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 4:
+			img.set_pixel(x, y, Color(1, 1, 1, (1.0 - y / 63.0) ** 2.0))
+	return ImageTexture.create_from_image(img)
