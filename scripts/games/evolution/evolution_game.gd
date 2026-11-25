@@ -41,6 +41,7 @@ uniform float darkness = 0.97;
 uniform float blur = 2.0;
 uniform float radial = 0.0;   // radial (zoom) blur: streaks burst out from the centre, stronger toward the edge of sight
 uniform float lod_ok = 1.0;   // 0 on the web build: read only the full-size screen there
+uniform vec4 gloom : source_color = vec4(0.0, 0.0, 0.0, 1.0);   // 2026-11-25: the dark past your sight is deep water, not pure black
 // 2026-10-29 (slow on phones): 15 reads per pixel instead of 35, from the screen's pre-blurred smaller copies
 // (mip levels) so fewer reads still look smooth, and a single read outside your sight, which is dark anyway.
 void fragment() {
@@ -48,7 +49,7 @@ void fragment() {
 	float d = length(p - center);
 	float edge = smoothstep(radius * (1.0 - soft), radius, d);
 	if (edge >= 1.0) {
-		COLOR = vec4(textureLod(screen_tex, SCREEN_UV, 0.0).rgb * (1.0 - darkness), 1.0);
+		COLOR = vec4(mix(textureLod(screen_tex, SCREEN_UV, 0.0).rgb, gloom.rgb, darkness), 1.0);
 	} else {
 		float far = smoothstep(radius * 0.15, radius, d);
 		float r = blur * far;
@@ -73,7 +74,7 @@ void fragment() {
 			}
 			col = acc / 9.0;
 		}
-		COLOR = vec4(mix(col, vec3(0.0), darkness * edge), 1.0);
+		COLOR = vec4(mix(col, gloom.rgb, darkness * edge), 1.0);
 	}
 }
 """
@@ -86,9 +87,10 @@ uniform vec2 rect_size = vec2(1.0);
 uniform float radius = 200.0;
 uniform float soft = 0.4;
 uniform float darkness = 0.97;
+uniform vec4 gloom : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 void fragment() {
 	float d = length(UV * rect_size - center);
-	COLOR = vec4(0.0, 0.0, 0.0, darkness * smoothstep(radius * (1.0 - soft), radius, d));
+	COLOR = vec4(gloom.rgb, darkness * smoothstep(radius * (1.0 - soft), radius, d));
 }
 """
 ## The water behind everything: big faint light blobs and three parallax layers of drifting plankton, all in ONE
@@ -158,12 +160,50 @@ void vertex() {
 void fragment() {
 	float d = length(UV - 0.5) * 2.0 * (v_r + 1.0);
 	if (v_blob > 0.5) {
-		float f = d / v_r;
-		float n = f < 1.0 ? min(floor((1.0 - f) / 0.15) + 1.0, 6.0) : 0.0;
-		COLOR = vec4(tint.rgb, 1.0 - pow(0.91, n));
+		// 2026-11-25 look pass: one smooth falloff (it was 6 stepped rings, which showed as bands)
+		float f = clamp(1.0 - d / v_r, 0.0, 1.0);
+		COLOR = vec4(tint.rgb, 0.42 * f * f);
 	} else {
 		COLOR = vec4(0.55, 0.9, 1.0, v_a * clamp(v_r - d + 0.5, 0.0, 1.0));
 	}
+}
+"""
+## 2026-11-25 look pass: the water itself (it was one flat colour). Each screen row gets the colour of ITS depth
+## (lighter toward the surface, darker below, the same curve as `_water_col`), slanted light shafts that fade out
+## by ~140 m, a slow caustic shimmer in the top 40 m and faint drifting murk. A few sines per pixel, no texture
+## reads: the ColorRect already covered the screen, so this adds only arithmetic.
+const SEA_SHADER := """
+shader_type canvas_item;
+uniform vec2 rect_size = vec2(1.0);
+uniform vec2 cam = vec2(0.0);        // the player's world position (y = 0 is the surface)
+uniform float zoom = 1.0;
+uniform float upm = 50.0;            // world units per metre
+uniform float clock = 0.0;
+uniform vec4 shallow : source_color = vec4(0.03, 0.12, 0.19, 1.0);
+uniform vec4 deep : source_color = vec4(0.012, 0.016, 0.03, 1.0);
+uniform vec4 light : source_color = vec4(0.37, 0.7, 0.85, 1.0);
+
+void fragment() {
+	vec2 p = UV * rect_size;
+	vec2 w = cam + (p - rect_size * 0.5) / zoom;          // world position of this pixel
+	float dm = max(w.y, 0.0) / upm;
+	float f = clamp(dm / 150.0, 0.0, 1.0);
+	vec3 col = mix(shallow.rgb, deep.rgb, 1.0 - (1.0 - f) * (1.0 - f));
+	// light shafts: slanted, slowly swaying, parallax a little slower than the world
+	float sx = (w.x * 0.6 + w.y * 0.35) * 0.0045;
+	float shaft = pow(max(sin(sx + sin(clock * 0.21) * 0.6), 0.0), 6.0) * 0.6
+		+ pow(max(sin(sx * 2.3 + 1.7 + sin(clock * 0.17 + 1.0) * 0.8), 0.0), 10.0) * 0.4;
+	float sun = exp(-dm / 55.0);
+	col += light.rgb * shaft * 0.10 * sun;
+	// caustics near the surface
+	vec2 q = w * 0.012;
+	float c = sin(q.x + clock * 0.7 + sin(q.y * 1.3 + clock * 0.5)) * sin(q.y * 1.1 - clock * 0.6 + sin(q.x * 0.9));
+	col += light.rgb * smoothstep(0.55, 1.0, c) * 0.05 * exp(-dm / 18.0);
+	// murk: big slow clouds of darker water so the deep never looks flat
+	vec2 m = w * 0.0011;
+	float murk = sin(m.x + clock * 0.03) * sin(m.y * 1.4 - clock * 0.025) + 0.5 * sin(m.x * 2.1 - m.y * 1.7);
+	col *= 0.9 + 0.1 * murk;
+	COLOR = vec4(col, 1.0);
 }
 """
 
@@ -210,6 +250,7 @@ var water: ColorRect
 var _wake_t := 0.0                       # next wake bubble
 var _water_mm: MultiMesh                # the blobs and plankton specks (one quad each)
 var _water_specks: MultiMeshInstance2D
+var _sea_mat: ShaderMaterial     # SEA_SHADER: depth gradient, light shafts, caustics
 var _blur_mat: ShaderMaterial    # the overlay while your sight is blurry (reads the screen back)
 var _dark_mat: ShaderMaterial    # ... once it is sharp: only the dark edge, much cheaper
 var controls: Controls
@@ -219,6 +260,7 @@ var popup: Control
 var popup_title: Label
 var popup_text: Label
 var _popup_queue: Array = []
+var _popup_panel: PanelContainer
 var end_dialog: Control
 var hp_bar: ProgressBar
 var sp_bar: ProgressBar
@@ -292,14 +334,21 @@ func _bar(fill: Color) -> ProgressBar:
 	b.min_value = 0.0
 	b.max_value = 1.0
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 2026-11-25 look pass: a glossy pill (a lighter top edge blending into the colour) in a recessed dark track
+	# tinted by the bar's colour. No style shadows: on a ProgressBar they smeared into tall boxes.
 	var f := StyleBoxFlat.new()
 	f.bg_color = fill
 	f.set_corner_radius_all(6)
+	f.border_width_top = 1
+	f.border_color = fill.lightened(0.55)
+	f.border_blend = true
+	f.anti_aliasing = true
 	var bgs := StyleBoxFlat.new()
-	bgs.bg_color = Color(0, 0, 0, 0.55)
-	bgs.border_color = Color(1, 1, 1, 0.35)
-	bgs.set_border_width_all(2)
+	bgs.bg_color = Color(fill.darkened(0.82), 0.7)
+	bgs.border_color = Color(fill.lightened(0.3), 0.4)
+	bgs.set_border_width_all(1)
 	bgs.set_corner_radius_all(6)
+	bgs.anti_aliasing = true
 	b.add_theme_stylebox_override("fill", f)
 	b.add_theme_stylebox_override("background", bgs)
 	return b
@@ -313,6 +362,13 @@ func _bar_row(tag: String, bar: ProgressBar) -> HBoxContainer:
 	l.custom_minimum_size = Vector2(46, 0)
 	l.add_theme_font_size_override("font_size", 22)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# the tag takes a light tint of its bar's colour, with an outline so it reads over bright water
+	var fill_sb = bar.get_theme_stylebox("fill")
+	if fill_sb is StyleBoxFlat:
+		l.add_theme_color_override("font_color", (fill_sb as StyleBoxFlat).bg_color.lerp(Color.WHITE, 0.55))
+	l.add_theme_color_override("font_outline_color", Color(0, 0.02, 0.06, 0.85))
+	l.add_theme_constant_override("outline_size", 6)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(l)
 	row.add_child(bar)
 	return row
@@ -341,6 +397,11 @@ func _build_ui() -> void:
 	water.set_anchors_preset(Control.PRESET_FULL_RECT)
 	water.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	water.color = BG
+	var ssh := Shader.new()
+	ssh.code = SEA_SHADER
+	_sea_mat = ShaderMaterial.new()
+	_sea_mat.shader = ssh
+	water.material = _sea_mat
 	add_child(water)
 	_water_mm = MultiMesh.new()
 	_water_mm.transform_format = MultiMesh.TRANSFORM_2D
@@ -413,11 +474,13 @@ func _build_ui() -> void:
 	stage_label.add_theme_font_size_override("font_size", 20)
 	stage_label.mouse_filter = Control.MOUSE_FILTER_STOP     # 5 quick taps open the testing panel
 	stage_label.gui_input.connect(_on_stage_tap)
+	_outline(stage_label)
 	bars_panel.add_child(stage_label)
 	# depth and water temperature, with the limits your body can take
 	env_label = Label.new()
 	env_label.add_theme_font_size_override("font_size", 18)
 	env_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_outline(env_label)
 	bars_panel.add_child(env_label)
 	# ailments, each with a timer bar running down
 	ail_box = VBoxContainer.new()
@@ -431,11 +494,16 @@ func _build_ui() -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.custom_minimum_size = Vector2(290, 0)
 	var ps := StyleBoxFlat.new()
-	ps.bg_color = Color(0.03, 0.05, 0.1, 0.72)
-	ps.border_color = Color(1, 1, 1, 0.25)
-	ps.set_border_width_all(2)
-	ps.set_corner_radius_all(8)
-	ps.set_content_margin_all(10)
+	ps.bg_color = Color(0.02, 0.06, 0.11, 0.74)
+	ps.border_color = Color(0.55, 0.85, 1.0, 0.22)
+	ps.set_border_width_all(1)
+	ps.border_width_top = 3                     # 2026-11-25 look pass: a lit top edge and a soft drop shadow
+	ps.set_corner_radius_all(12)
+	ps.set_content_margin_all(12)
+	ps.shadow_color = Color(0, 0, 0, 0.4)
+	ps.shadow_size = 8
+	ps.shadow_offset = Vector2(0, 3)
+	ps.anti_aliasing = true
 	panel.add_theme_stylebox_override("panel", ps)
 	mission_box = VBoxContainer.new()
 	mission_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -454,6 +522,7 @@ func _build_ui() -> void:
 	boss_name.add_theme_color_override("font_color", Color("ff9a8a"))
 	boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_outline(boss_name)
 	boss_box.add_child(boss_name)
 	boss_bar = _bar(Color("ff3b30"))
 	boss_bar.custom_minimum_size = Vector2(360, 18)
@@ -921,12 +990,12 @@ func _update_hud() -> void:
 	var e = engine
 	bars_panel.visible = e.has_bars()
 	if e.has_bars():
-		hp_bar.value = e.player.hp / e.max_hp()
-		xp_bar.value = e.xp_frac()
+		_ease_bar(hp_bar, e.player.hp / e.max_hp())
+		_ease_bar(xp_bar, e.xp_frac())
 		dna_row.visible = e.tree_unlocked
-		dna_bar.value = e.dna_frac()
+		_ease_bar(dna_bar, e.dna_frac())
 		sp_row.visible = e.has_actives()
-		sp_bar.value = e.power_frac()
+		_ease_bar(sp_bar, e.power_frac())
 		stage_label.text = tr(EvEngine.STAGES[e.stage()][1]) + "  ·  " + tr("Size %d") % e.level()
 		_update_env()
 		_update_ailments()
@@ -946,10 +1015,23 @@ func _update_hud() -> void:
 		if e.boss.stun > 0.0 or e.boss.state == "tired":
 			st = "   " + tr("Dizzy: bite now!")
 		boss_name.text = tr(str(bd.name)) + st
-		boss_bar.value = clampf(e.boss.hp / e.boss.hp_max, 0.0, 1.0)
+		_ease_bar(boss_bar, clampf(e.boss.hp / e.boss.hp_max, 0.0, 1.0))
 	if e.cheated:
 		stage_label.text += "   DEV"
 	_update_missions()
+
+## 2026-11-25 look pass: bars glide to their new value (a bar that wraps round, e.g. the 🧬 bar after a full
+## bar, jumps straight back down).
+func _ease_bar(b: ProgressBar, v: float) -> void:
+	if v < b.value - 0.5 or absf(v - b.value) < 0.002:
+		b.value = v
+	else:
+		b.value = lerpf(b.value, v, clampf(get_process_delta_time() * 10.0, 0.0, 1.0))
+
+## Outline so HUD text reads over the bright shallow water and light shafts.
+func _outline(l: Label) -> void:
+	l.add_theme_color_override("font_outline_color", Color(0, 0.02, 0.06, 0.85))
+	l.add_theme_constant_override("outline_size", 6)
 
 func _update_env() -> void:
 	var e = engine
@@ -1062,11 +1144,16 @@ func _build_popup() -> void:
 	popup.add_child(box)
 	var panel := PanelContainer.new()
 	var ps := StyleBoxFlat.new()
-	ps.bg_color = Color(0.05, 0.08, 0.16, 0.97)
+	ps.bg_color = Color(0.04, 0.08, 0.15, 0.97)
 	ps.border_color = Color("29e6ff")
 	ps.set_border_width_all(3)
-	ps.set_corner_radius_all(14)
-	ps.set_content_margin_all(22)
+	ps.set_corner_radius_all(18)
+	ps.set_content_margin_all(26)
+	ps.shadow_color = Color(0.16, 0.9, 1.0, 0.28)   # 2026-11-25 look pass: a cyan glow round the card
+	ps.shadow_size = 22
+	ps.anti_aliasing = true
+	_popup_panel = panel
+	panel.resized.connect(_center_popup_pivot)
 	panel.add_theme_stylebox_override("panel", ps)
 	box.add_child(panel)
 	var v := VBoxContainer.new()
@@ -1105,8 +1192,23 @@ func _next_popup() -> void:
 	popup_title.text = item[0]
 	popup_text.text = item[1]
 	popup.visible = true
+	_pop_in()
 	controls.release()
 	get_tree().paused = true
+
+## The card springs in (scale + fade) and the dim fades up. The popup runs while paused, so its tween does too.
+func _center_popup_pivot() -> void:
+	_popup_panel.pivot_offset = _popup_panel.size / 2.0
+
+func _pop_in() -> void:
+	if _popup_panel == null:
+		return
+	_popup_panel.pivot_offset = _popup_panel.size / 2.0
+	_popup_panel.scale = Vector2(0.82, 0.82)
+	popup.modulate.a = 0.0
+	var tw := popup.create_tween().set_parallel(true)
+	tw.tween_property(popup, "modulate:a", 1.0, 0.18)
+	tw.tween_property(_popup_panel, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _close_popup() -> void:
 	_sfx("tap")
@@ -1233,6 +1335,9 @@ func _handle_events() -> void:
 				bump = 0.25
 			"level":
 				_banner(tr("Size %d!") % int(ev.level))     # DNA comes one point at a time from the 🧬 bar
+				var lr: float = EvEngine.radius_of(engine.player.mass)
+				_spawn_burst(engine.player.pos, color.lerp(Color.WHITE, 0.3), 30, 360.0, 5.0, lr * 3.0)   # 2026-11-25 look pass
+				_spawn_burst(engine.player.pos, Color("ffd23f"), 16, 240.0, 4.0, lr * 2.0)
 				_play_music()
 				_snd("evolve")
 				bump = 0.3
@@ -1292,6 +1397,24 @@ func _handle_events() -> void:
 				_snd("zap")
 			"death":
 				_spawn_burst(ev.pos, color, 46, 420.0, 7.0, EvEngine.radius_of(engine.player.mass) * 2.2)
+
+## A soft round glow (white centre fading to nothing), made once; tinted per draw.
+static var _glow: Texture2D
+static func _glow_tex() -> Texture2D:
+	if _glow == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.35, Color(1, 1, 1, 0.35))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		_glow = t
+	return _glow
 
 func _update_particles(delta: float) -> void:
 	for p in particles:
@@ -1389,8 +1512,14 @@ func _draw_field() -> void:
 		if p.ring > 0.0:
 			var rr: float = p.ring * zoom * (1.2 - a2 * 0.6)
 			Art.arc(field, pp, rr, 0.0, TAU, 40, Color(p.col, a2 * 0.7), 3.0, true)
+			Art.arc(field, pp, rr * 0.82, 0.0, TAU, 32, Color(p.col, a2 * 0.25), 6.0, false)   # a fainter inner echo (2026-11-25)
 		else:
-			Art.disc(field, pp, p.size * zoom + 1.0, Color(p.col, a2))
+			# 2026-11-25 look pass: a soft glow round each spark, and a white-hot core while it is fresh
+			var pr2: float = p.size * zoom + 1.0
+			field.draw_texture_rect(_glow_tex(), Rect2(pp - Vector2(pr2, pr2) * 3.0, Vector2(pr2, pr2) * 6.0), false, Color(p.col, a2 * 0.45))
+			Art.disc(field, pp, pr2, Color(p.col, a2))
+			if a2 > 0.6:
+				Art.disc(field, pp, pr2 * 0.5, Color(1, 1, 1, (a2 - 0.6) * 2.0))
 	# Ability effects: the ink cloud, acid shots, the lure's glow.
 	if engine.ink_t > 0.0:
 		var ir: float = engine.ability_radius("ink") * zoom
@@ -1434,6 +1563,9 @@ func _draw_field() -> void:
 			Art.disc(field, tip, pr * 0.5 * lg, Color(1, 0.95, 0.5, 0.9))
 			Art.disc(field, tip, pr * 1.2 * lg, Color(1, 0.95, 0.5, 0.18))
 			Art.arc(field, c, engine.ability_radius("lure") * zoom, 0.0, TAU, 64, Color(1, 0.95, 0.5, 0.12), 2.0, true)
+		# 2026-11-25 look pass: your own soft light in the water (breathes; brighter for a moment after a meal)
+		var gl := pr * (3.2 + 0.15 * sin(pulse * 2.2))
+		field.draw_texture_rect(_glow_tex(), Rect2(c - Vector2(gl, gl), Vector2(gl, gl) * 2.0), false, Color(color, 0.13 + bump * 0.6))
 		Art.draw_player(field, c, pr, color, heading, pulse, _player_state())
 		if engine.camo_t > 0.0:
 			Art.disc(field, c, pr * 1.15, Color(BG, 0.55))
@@ -1451,6 +1583,8 @@ func _update_overlay(s: Vector2) -> void:
 	mat.set_shader_parameter("center", s / 2.0)
 	mat.set_shader_parameter("rect_size", s)
 	mat.set_shader_parameter("radius", vis_r)
+	# a very dark version of the water you are in (so the edge of sight reads as murk, not a black hole)
+	mat.set_shader_parameter("gloom", _water_col().darkened(0.72) if engine.has_bars() else Color.BLACK)
 	if mat == _blur_mat:
 		mat.set_shader_parameter("blur", blur * 2.5)      # a circle of this many pixels, wider toward the edge of your sight
 		mat.set_shader_parameter("radial", blur * 0.035)  # ... and streaks bursting out from you (radial blur)
@@ -1471,6 +1605,16 @@ const WATER_LAYERS := [[900.0, 0.25], [240.0, 0.45], [190.0, 0.75], [160.0, 1.0]
 ## The water behind the field: its colour, and how many blobs / specks each layer needs to fill the screen.
 func _update_water(s: Vector2) -> void:
 	water.color = BG if engine == null else _water_col()
+	if _sea_mat:
+		var lit_deep: bool = engine != null and engine.has_bars()     # before the eye the blob lives in the dark
+		_sea_mat.set_shader_parameter("rect_size", s)
+		_sea_mat.set_shader_parameter("cam", engine.player.pos if engine != null else Vector2(0, 1e6))
+		_sea_mat.set_shader_parameter("zoom", maxf(zoom, 0.05))
+		_sea_mat.set_shader_parameter("upm", float(EvEngine.TUNING.units_per_m))
+		_sea_mat.set_shader_parameter("clock", pulse)
+		_sea_mat.set_shader_parameter("shallow", (Color(0.03, 0.12, 0.19) if not voodoo else Color(0.12, 0.04, 0.2)) if lit_deep else Color(0.02, 0.05, 0.08))
+		_sea_mat.set_shader_parameter("deep", BG)
+		_sea_mat.set_shader_parameter("light", Color("5fb4d8") if not voodoo else Color("b57dff"))
 	var mat := _water_specks.material as ShaderMaterial
 	if engine == null or mat == null:
 		_water_mm.visible_instance_count = 0
@@ -1616,7 +1760,23 @@ func _draw_fx() -> void:
 			by = maxf(by, bars_panel.get_global_rect().end.y - fx.get_global_rect().position.y + 30.0) if bars_panel.visible else by
 		var bw := ThemeDB.fallback_font.get_string_size(str(b.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 		var fs := clampi(int(34.0 * minf(1.0, avail / maxf(bw, 1.0))), 16, 34)
-		HomeKit.glow_text(fx, Vector2(s.x / 2.0, by), str(b.text), fs, Color(color.lerp(Color.WHITE, 0.4), al))
+		# 2026-11-25 look pass: the banner pops in (a quick overshoot) over a soft dark band that fades at its ends
+		var age: float = 2.6 - float(b.t)
+		var pop := 1.0 + 0.22 * exp(-age * 9.0) * cos(age * 14.0)
+		var fs2 := clampi(int(float(fs) * pop), 12, 44)
+		var tw := minf(bw * float(fs2) / 34.0 + 140.0, s.x)
+		var bh := float(fs2) * 1.7
+		var dk := Color(0.0, 0.03, 0.07, 0.5 * al * minf(age * 6.0, 1.0))
+		var cl := Color(dk, 0.0)
+		var x0 := s.x / 2.0 - tw / 2.0
+		var x1 := s.x / 2.0 + tw / 2.0
+		var y0 := by - bh / 2.0
+		var y1 := by + bh / 2.0
+		fx.draw_polygon(PackedVector2Array([Vector2(x0, y0), Vector2(s.x / 2.0, y0), Vector2(s.x / 2.0, y1), Vector2(x0, y1)]), PackedColorArray([cl, dk, dk, cl]))
+		fx.draw_polygon(PackedVector2Array([Vector2(s.x / 2.0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(s.x / 2.0, y1)]), PackedColorArray([dk, cl, cl, dk]))
+		var ac := Color(color.lerp(Color.WHITE, 0.3), 0.55 * al)
+		fx.draw_line(Vector2(s.x / 2.0 - tw * 0.3, y1), Vector2(s.x / 2.0 + tw * 0.3, y1), ac, 2.0, true)
+		HomeKit.glow_text(fx, Vector2(s.x / 2.0, by), str(b.text), fs2, Color(color.lerp(Color.WHITE, 0.4), al))
 
 func _draw_home_logo(c: Control) -> void:
 	var o := c.size / 2.0
