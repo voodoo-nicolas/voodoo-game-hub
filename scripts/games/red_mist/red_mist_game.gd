@@ -347,6 +347,7 @@ func _build_ui() -> void:
 		"landing": "cinema",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/red_mist/title.ttf",
+		"hide_title": ResourceLoader.exists(LANDING_ART),  # the key art shows "RED MIST" itself
 		"title_colors": [Color("ff4a3a"), Color("ffb26a")],
 		"landing_colors": [Color("0b0608"), Color("2a1010")],
 		"menu_color": ACCENT,
