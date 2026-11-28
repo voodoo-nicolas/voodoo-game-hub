@@ -35,6 +35,7 @@ extends RefCounted
 ##   "title_scale": 0.8 / "title_dx": 60   (ghost) a smaller title, moved right
 ##   "title_outline": Color         thick outline under the letters (default near-black)
 ##   "menu_font": true              the buttons use the title font too
+##   "hide_title": true             no big title (the art already shows the name)
 ##   "menu_color": Color            the highlight colour (default the kit accent)
 ##   "landing_colors": [top, bottom]  the backdrop gradient
 ##   "landing_stars": 60            how many stars in the backdrop (style default otherwise)
@@ -467,6 +468,8 @@ class MenuLanding extends Control:
 		title.bob = not _reduced
 		title.align = HORIZONTAL_ALIGNMENT_CENTER if style in ["ring", "slabs", "marquee", "stickers"] else HORIZONTAL_ALIGNMENT_LEFT
 		add_child(title)
+		# "hide_title": the hero art already carries the name (Red Mist key art, owner 2026-11-28).
+		title.visible = not bool(kit.cfg.get("hide_title", false))
 		if style == "rail":
 			sub_title = kit.label(str(kit.tr("Menu")).to_upper(), 30, hi, false, false)
 			sub_title.add_theme_font_override("font", title.font)
