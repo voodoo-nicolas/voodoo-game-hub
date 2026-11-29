@@ -50,6 +50,7 @@ static func toggle_favorite(id: String) -> bool:
 ## join the account the first time someone signs in on this device. Without the SQL (or
 ## offline) nothing happens and favorites stay on the device as before.
 static func sync_favorites() -> void:
+	sync_tester()
 	var a := _auth()
 	if a == null or not a.is_logged_in() or not a.has_method("db_call"):
 		return
@@ -91,6 +92,24 @@ static func _on_cloud_favorites(ok: bool, parsed: Variant, uid: String) -> void:
 		var scene: Node = tree.current_scene if tree else null
 		if scene != null and scene.has_method("favorites_synced"):
 			scene.favorites_synced()   # the hub redraws its ★ rows
+
+## Asks Supabase whether this account may see the "dev" category (RPC am_tester, see
+## supabase/migrations/20261130000000_testers.sql). No SQL yet / offline: keeps the cached answer.
+static func sync_tester() -> void:
+	var a := _auth()
+	if a == null or not a.is_logged_in() or not a.has_method("db_call"):
+		return
+	a.db_call("am_tester", {}, _on_tester.bind(str(a.user_id)))
+
+static func _on_tester(ok: bool, parsed: Variant, uid: String) -> void:
+	var a := _auth()
+	if not ok or a == null or str(a.user_id) != uid:
+		return
+	var yes := parsed == true
+	_write("user://tester.json", {"ok": yes, "uid": uid})
+	var cat := a.get_node_or_null("/root/Catalog")
+	if cat != null and cat.has_method("set_dev_access"):
+		cat.set_dev_access(yes)
 
 static func _auth() -> Node:
 	var tree := Engine.get_main_loop() as SceneTree

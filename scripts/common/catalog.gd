@@ -42,6 +42,12 @@ signal catalog_changed
 ## [{name, icon, games: [game]}]. A game is {title, icon} for a "coming soon"
 ## placeholder, or {id, title, icon, scene, version, url, min_build}.
 var categories: Array = []
+## The hub's hidden "dev" category (games not finished yet) is shown only to accounts listed in
+## the Supabase `testers` table (supabase/migrations/20261130000000_testers.sql). HubData.sync_tester()
+## sets this after sign-in; the answer is cached in user://tester.json so it also works offline.
+const DEV_CATEGORY := "dev"
+const TESTER_PATH := "user://tester.json"
+var dev_access := false
 var _games_by_id: Dictionary = {}
 ## Ids of archived games (see the header), for screens that list games from
 ## saved stats rather than from `categories`.
@@ -97,6 +103,11 @@ var _ratings_active := false
 func _ready() -> void:
 	# Keep working while a game is paused (GameInfo pauses the tree).
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var tcache = SaveUtil.read(TESTER_PATH)
+	dev_access = tcache is Dictionary and bool(tcache.get("ok", false))
+	var au := get_node_or_null("/root/Auth")
+	if au != null and au.has_signal("signed_out"):
+		au.signed_out.connect(_on_signed_out)
 	DirAccess.make_dir_recursive_absolute(PACKS_DIR)
 	_remove_partial_downloads()
 
@@ -401,9 +412,21 @@ func all_games() -> Array:
 		for g in cat.games:
 			var id := str(g.get("id", ""))
 			if id != "" and not seen.has(id):
+				if not dev_access and str(g.get("category", "")) == DEV_CATEGORY:
+					continue   # unfinished games: testers only
 				seen[id] = true
 				out.append(g)
 	return out
+
+func set_dev_access(ok: bool) -> void:
+	if ok == dev_access:
+		return
+	dev_access = ok
+	catalog_changed.emit()
+
+func _on_signed_out() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TESTER_PATH))
+	set_dev_access(false)
 
 ## The games of one Layout D category id, in the old groups' order (family, then title).
 func games_in(category_id: String) -> Array:

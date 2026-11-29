@@ -24,7 +24,11 @@ const LIST := [
 	{"id": "adventure", "en": "Adventure", "es": "Aventura", "es_short": "", "icon": "map"},
 	{"id": "party", "en": "Party", "es": "Fiesta", "es_short": "", "icon": "confetti"},
 	{"id": "sports", "en": "Sports", "es": "Deportes", "es_short": "", "icon": "ball-football"},
+	{"id": "dev", "en": "In development", "es": "En desarrollo", "es_short": "Dev", "icon": "flask"},   # testers only (Catalog.dev_access)
 ]
+
+## `dev` is shown whenever it has any game (not MIN_GAMES_TO_SHOW), and only to testers.
+const DEV_ID := "dev"
 
 ## A game with no (or an unknown) "category" lands here; `hub.py check` warns.
 const FALLBACK := "arcade"
@@ -41,7 +45,7 @@ const FROM_OLD := {
 const ART_GROUP := {
 	"puzzle": "Puzzle & Board", "board": "Puzzle & Board", "brain": "Intelligence", "cards": "Cards",
 	"word": "Word", "dice": "Dice", "arcade": "Arcade", "action": "Arcade", "adventure": "Adventure",
-	"party": "Party", "sports": "Party",
+	"party": "Party", "sports": "Party", "dev": "Adventure",
 }
 
 static func art_group(id: String) -> String:

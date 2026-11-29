@@ -303,7 +303,7 @@ func _widest_label() -> float:
 func _visible_categories() -> Array:
 	var out: Array = []
 	for id in Categories.ids():
-		if Catalog.games_in(id).size() >= Categories.MIN_GAMES_TO_SHOW:
+		if Catalog.games_in(id).size() >= (1 if id == Categories.DEV_ID else Categories.MIN_GAMES_TO_SHOW):
 			out.append(id)
 	return out
 

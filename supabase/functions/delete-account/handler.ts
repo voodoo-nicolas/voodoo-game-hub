@@ -30,6 +30,7 @@ export const USER_ROWS: [string, string][] = [
   ["game_progress", "user_id"],
   ["completion_alerts", "user_id"],
   ["user_favorites", "user_id"],
+  ["testers", "user_id"],
   // Friends and invites, both directions.
   ["friendships", "requester"],
   ["friendships", "target"],
