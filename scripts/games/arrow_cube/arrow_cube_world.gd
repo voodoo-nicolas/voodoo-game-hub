@@ -377,10 +377,13 @@ func _head(st: SurfaceTool, k: int, d: int, c: Color) -> void:
 func _head_at(st: SurfaceTool, ctr: Vector3, f: Vector3, nrm: Vector3, c: Color, alpha: float = 1.0) -> void:
 	var s := _head_s()
 	var side := f.cross(nrm)
-	var tip := ctr + f * s * 0.46
-	var back := ctr - f * s * 0.04
+	# Barbed arrowhead, narrow and long so the point reads as a direction (owner 2026-11-29).
+	var tip := ctr + f * s * 0.66
+	var wing_l := ctr - f * s * 0.10 + side * s * 0.20
+	var wing_r := ctr - f * s * 0.10 - side * s * 0.20
+	var notch := ctr + f * s * 0.06
 	c.a *= alpha
-	for p in [tip, back + side * s * 0.27, back - side * s * 0.27]:
+	for p in [tip, wing_l, notch, tip, notch, wing_r]:
 		st.set_color(c)
 		st.add_vertex(p)
 

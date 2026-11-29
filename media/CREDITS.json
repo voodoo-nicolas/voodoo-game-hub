@@ -9821,6 +9821,7 @@
    "proof": "media/licenses/fonts/luckiestguy-LICENSE.txt",
    "url": "https://github.com/google/fonts/tree/main/apache/luckiestguy",
    "date": "2026-11-26"
-  }
+  },
+    {"file": "games/arrow_cube/landing_bg.jpg", "what": "Arrow Cube Landing art", "source": "owner-supplied, made with Gemini/ChatGPT", "author": "Viral (owner)", "licence": "owner-proprietary", "proof": "media/licenses/OWNER_GAME_ART.md", "url": "", "date": "2026-11-29", "processed_by": "resized with Pillow (Claude Code)"}
  ]
 }

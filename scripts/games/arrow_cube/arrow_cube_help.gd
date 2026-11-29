@@ -16,7 +16,7 @@ const HOW := [
 	"↶ Undo takes back a move (not a heart). It matters with stops: a parked arrow can block others.",
 	"Helps: 👁 Safe lights up every arrow that can leave now. ✂ Remove takes away any arrow you pick.",
 	"Stars: 3 with no bump and no help, 2 with one, 1 otherwise. No timer: take your time.",
-	"The shapes grow and change as you go. When the levels run out, Endless makes new shapes forever.",
+	"The shapes grow and change as you go, and the levels never run out.",
 ]
 const TIPS := [
 	"Turn the shape all the way round before you tap: the free arrow is often on the back.",

@@ -1,7 +1,7 @@
 extends Control
 
 ## Arrow Cube (working title) -- arrows drawn on a 3D shape. Tap one: it slides out the way it
-## points if nothing is in its way. Clear the shape. 500 levels, then Endless. No timer.
+## points if nothing is in its way. Clear the shape. Levels, then endless shapes. No timer.
 ## Rules + generator: arrow_cube_engine.gd. 3D view: arrow_cube_world.gd (in a SubViewport).
 ## Design: GAME_DESIGN_ARROW_CUBE.md.
 ##
@@ -190,12 +190,15 @@ func _build_ui() -> void:
 		"accent": HomeKit.CYAN,
 		"subtitle": "Turn the shape. Find the arrow with a clear way out.",
 		"logo": _draw_home_logo,
+		"art": "res://games/arrow_cube/landing_bg.jpg",  # owner art (Gemini/ChatGPT), title painted in
+		"art_title": [0.01, 0.27],
 		"modes": [
 			# {"text": "▶ Levels", "sub": "500 levels · collect stars", "color": HomeKit.CYAN, "action": _start_levels},
 			# [CHANGED 2026-11-24, owner] never state the level count (STANDARDS §18)
 			{"text": "▶ Levels", "sub": "Collect stars", "color": HomeKit.CYAN, "action": _start_levels},
 			{"text": "📋 Level Select", "sub": "Replay any level you have reached", "action": _open_level_select, "card": true},
-			{"text": "♾ Endless", "sub": "New shapes forever · after level 500", "color": HomeKit.PURPLE, "action": _start_endless},
+			# (owner 2026-11-29: Endless is not in the menu; Levels flows into it after the last level)
+			# {"text": "♾ Endless", "sub": "New shapes forever · after level 500", "color": HomeKit.PURPLE, "action": _start_endless},
 		],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
@@ -350,6 +353,9 @@ func _load_level(lv: int) -> void:
 	engine.level_no = lv
 
 func _start_levels() -> void:
+	if _endless_open():
+		_start_endless()
+		return
 	mode = "levels"
 	_start_level(clampi(int(progress.get("next", 1)), 1, E.LEVEL_COUNT))
 

@@ -24,7 +24,7 @@ extends RefCounted
 const DIRS := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 const LEVEL_COUNT := 500
 const MAX_HEARTS := 3
-const GEN_VERSION := 1  # bump if generate() changes, and re-bake the levels file
+const GEN_VERSION := 2  # bump if generate() changes, and re-bake the levels file
 
 const KIND_ONE := "one"   # one head
 const KIND_TWO := "two"   # a head at each end
@@ -461,29 +461,29 @@ static func level_seed(lv: int) -> int:
 ## What level `lv` is made of. Every number here is the difficulty curve.
 static func params(lv: int) -> Dictionary:
 	var shapes: Array = ["cube"]
-	if lv > 16:
+	if lv > 8:
 		shapes += ["bar"]
-	if lv > 30:
+	if lv > 16:
 		shapes += ["slab", "ell"]
-	if lv > 60:
+	if lv > 36:
 		shapes += ["tower", "tee", "block", "plus"]
-	if lv > 100:
+	if lv > 70:
 		shapes += ["tripod", "arch", "zig"]
-	if lv > 160:
+	if lv > 110:
 		shapes += ["stairs", "ring", "jack"]
 		shapes.erase("cube")
 	var t := clampf(float(lv - 1) / (LEVEL_COUNT - 1), 0.0, 1.0)
 	return {
 		"shapes": shapes,
-		"cells": int(lerpf(54.0, 560.0, t)),       # surface cells wanted
-		"fill": lerpf(0.45, 0.86, sqrt(t)),          # share of cells under arrows
-		"max_len": 3 + mini(7, lv / 25),
-		"wrap": 0.0 if lv < 25 else minf(0.45, 0.15 + lv * 0.0008),
-		"two": 0.0 if lv < 45 else 0.14,
-		"stop": 0.0 if lv < 80 else 0.10,
-		"fork": 0.0 if lv < 120 else 0.12,
-		"pick": minf(0.9, 0.3 + lv * 0.003),        # how hard it tries to block earlier arrows
-		"turn": minf(0.45, 0.15 + lv * 0.002),
+		"cells": int(lerpf(84.0, 640.0, minf(1.0, t * 1.25))),       # surface cells wanted
+		"fill": lerpf(0.62, 0.92, sqrt(t)),          # share of cells under arrows
+		"max_len": 4 + mini(8, lv / 20),
+		"wrap": 0.0 if lv < 12 else minf(0.5, 0.2 + lv * 0.001),
+		"two": 0.0 if lv < 25 else 0.16,
+		"stop": 0.0 if lv < 45 else 0.12,
+		"fork": 0.0 if lv < 70 else 0.14,
+		"pick": minf(0.97, 0.5 + lv * 0.005),        # how hard it tries to block earlier arrows
+		"turn": minf(0.5, 0.25 + lv * 0.002),
 	}
 
 ## Endless mode past the last level: a random polycube, everything on.
