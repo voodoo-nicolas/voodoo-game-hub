@@ -105,7 +105,7 @@ static func _on_tester(ok: bool, parsed: Variant, uid: String) -> void:
 	var a := _auth()
 	if not ok or a == null or str(a.user_id) != uid:
 		return
-	var yes := parsed == true
+	var yes: bool = parsed == true
 	_write("user://tester.json", {"ok": yes, "uid": uid})
 	var cat := a.get_node_or_null("/root/Catalog")
 	if cat != null and cat.has_method("set_dev_access"):
