@@ -26,6 +26,20 @@ extends RefCounted
 ##   "marquee"   S9 Arcade Marquee: the title in a sign of chasing bulbs, neon pill buttons, round tokens
 ##   "bento"     S10 Bento Grid: one big Play tile and smaller coloured tiles, like a lunch box
 ##   "stickers"  S11 Sticker Board: tilted die-cut stickers with thick outlines on a dotted board
+## Second set (owner's "Menu2" folder, 2026-11-30; layouts only, every shape drawn in code):
+##   "crest"     S12 Filigree Crest: a big centred title between drawn flourishes, small caps rows,
+##               the chosen row framed by two diamonds; mist and light shafts
+##   "holo"      S13 Holo Panel: a cut-corner hologram frame holding slanted bars (the chosen one
+##               amber), chip icons in a side column, scanlines, a glowing projector pad
+##   "ransom"    S14 Cut-out: every title letter on its own tilted paper tile, a red / pale diagonal
+##               split, tilted black slabs (the chosen one red)
+##   "tavern"    S15 Tavern Board: wood planks, a parchment board of framed buttons, candle glow
+##   "brass"     S16 Brass Plaque: a riveted badge for the title, dark plaques with gold rims,
+##               slow-turning gears either side
+##   "stagger"   S17 Staircase: rows step down and right, each smaller; the chosen one is a bar
+##               from the left edge; plate columns with leader lines; a bottom bar of chip icons
+##   "diamond"   S18 Diamond Tree: rows are diamonds on a zig-zag line tree, label beside each,
+##               small diamond icons, hero art at the side
 ## (S5 Ornate Scroll is the "list" style of the other Landing styles file.)
 ##
 ## cfg (all optional):
@@ -43,7 +57,8 @@ extends RefCounted
 ##                                  "landing_art_alpha": 0.45)
 ## The game's cfg "logo" drawing is the hero art (big in "monument" / "cinema", a mascot in "slabs").
 
-const STYLES := ["ghost", "ring", "rail", "monument", "slabs", "cinema", "split", "marquee", "bento", "stickers"]
+const STYLES := ["ghost", "ring", "rail", "monument", "slabs", "cinema", "split", "marquee", "bento", "stickers",
+	"crest", "holo", "ransom", "tavern", "brass", "stagger", "diamond"]
 
 static func build(kit, home: Control) -> Control:
 	var st := str(kit.cfg.get("landing", ""))
@@ -69,6 +84,7 @@ class BigTitle extends Control:
 	var align := HORIZONTAL_ALIGNMENT_LEFT
 	var t := 0.0
 	var bob := true
+	var tiles := false            # S14: each letter on its own tilted paper tile
 	var _lines: PackedStringArray = []
 	var _fs := 40
 
@@ -146,12 +162,32 @@ class BigTitle extends Control:
 				var dy := sin(t * 2.2 + float(k) * 0.55) * _fs * 0.035 if bob else 0.0
 				var p := Vector2(x, y + dy)
 				var c: Color = colors[k % colors.size()] if not colors.is_empty() else Color.WHITE
+				if tiles:
+					_tile_char(ch, p, adv, asc, c, k)
+					x += adv
+					k += 1
+					continue
 				draw_char_outline(font, p + Vector2(_fs * 0.05, _fs * 0.07), ch, _fs, ol, Color(0, 0, 0, 0.55))
 				draw_char_outline(font, p, ch, _fs, ol, outline)
 				draw_char(font, p, ch, _fs, c)
 				draw_char(font, p + Vector2(0, -_fs * 0.02), ch, _fs, Color(c.lightened(0.45), 0.35))
 				x += adv
 				k += 1
+
+
+	## S14: the letter on a tilted paper tile; dark letters on light tiles, light on dark.
+	func _tile_char(ch: String, p: Vector2, adv: float, asc: float, fill: Color, k: int) -> void:
+		var pad := _fs * 0.06
+		var r := Rect2(p.x - pad, p.y - asc * 0.86 - pad, adv + pad * 2.0, asc * 0.98 + pad * 2.0)
+		var c := r.get_center()
+		draw_set_transform(c + Vector2(_fs * 0.04, _fs * 0.05), sin(float(k) * 1.7) * 0.13, Vector2.ONE)
+		draw_rect(Rect2(-r.size * 0.5, r.size), Color(0, 0, 0, 0.5))
+		draw_set_transform(c, sin(float(k) * 1.7) * 0.13, Vector2.ONE)
+		draw_rect(Rect2(-r.size * 0.5, r.size), fill)
+		draw_rect(Rect2(-r.size * 0.5, r.size), Color(0.03, 0.03, 0.03), false, maxf(2.0, _fs * 0.03))
+		var ink := Color(0.05, 0.05, 0.05) if fill.get_luminance() > 0.55 else Color.WHITE
+		draw_char(font, p - c, ch, _fs, ink)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## ---------- the backdrop: gradient, stars, bokeh, hills, rays, ring, letterbox ----------
@@ -173,6 +209,11 @@ class Backdrop extends Control:
 	var bulbs := Rect2()          # S9: chasing bulbs around this rect
 	var bulb_color := Color.WHITE
 	var dots := false             # S11: a dotted board
+	var deco := ""                # S12-S18: the style's own drawn scenery (see _draw_deco)
+	var deco_rect := Rect2()      # the style's panel / title box
+	var deco_rect2 := Rect2()     # a second box (S16 title badge, S18 emblem)
+	var deco_lines := PackedVector2Array()   # line pairs (S17 leaders, S18 tree)
+	var deco_pts := PackedVector2Array()     # points (S17 plate columns: x, top / bottom)
 	var t := 0.0
 	var _seed: Array = []
 	var _blob: Texture2D
@@ -282,6 +323,186 @@ class Backdrop extends Control:
 		if bars > 0.0:
 			draw_rect(Rect2(0, 0, W, bars), Color.BLACK)
 			draw_rect(Rect2(0, H - bars, W, bars), Color.BLACK)
+		if deco != "":
+			_draw_deco(W, H)
+
+	## A gear: a toothed polygon and a hub hole (S16).
+	func _gear(c: Vector2, r: float, teeth: int, rot: float, col: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in teeth * 4:
+			var a := rot + float(i) * TAU / float(teeth * 4)
+			var rr := r if (i % 4) in [1, 2] else r * 0.82
+			pts.append(c + Vector2(cos(a), sin(a)) * rr)
+		draw_colored_polygon(pts, col)
+		draw_arc(c, r * 0.6, 0, TAU, 32, col.lightened(0.25), maxf(2.0, r * 0.06), true)
+		draw_circle(c, r * 0.22, top.darkened(0.3))
+
+	## A filigree flourish: a line with curls at both ends and a diamond in the middle (S12).
+	func _flourish(cx: float, y: float, half: float, col: Color, up: bool) -> void:
+		var curl := clampf(half * 0.09, 6.0, 22.0)
+		var sgn := -1.0 if up else 1.0
+		draw_line(Vector2(cx - half + curl * 2.0, y), Vector2(cx - curl * 1.4, y), col, 2.0, true)
+		draw_line(Vector2(cx + curl * 1.4, y), Vector2(cx + half - curl * 2.0, y), col, 2.0, true)
+		draw_arc(Vector2(cx - half + curl, y + sgn * curl * 0.0), curl, PI * 0.0, PI * 1.6 * sgn, 16, col, 2.0, true)
+		draw_arc(Vector2(cx + half - curl, y), curl, PI, PI + PI * 1.6 * -sgn, 16, col, 2.0, true)
+		var d := curl * 0.9
+		draw_colored_polygon(PackedVector2Array([Vector2(cx, y - d), Vector2(cx + d, y), Vector2(cx, y + d), Vector2(cx - d, y)]), col)
+		for k in [-1.0, 1.0]:
+			draw_arc(Vector2(cx + k * half * 0.45, y + sgn * curl * 0.7), curl * 0.7, 0, TAU, 14, Color(col, 0.6), 1.5, true)
+
+	func _cut_poly(r: Rect2, cut: float) -> PackedVector2Array:
+		return PackedVector2Array([r.position + Vector2(cut, 0), Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y - cut),
+			r.end - Vector2(cut, 0), Vector2(r.position.x, r.end.y), Vector2(r.position.x, r.position.y + cut)])
+
+	func _draw_deco(W: float, H: float) -> void:
+		match deco:
+			"crest":
+				for i in 5:   # soft vertical light shafts
+					var x := W * (0.2 + 0.15 * float(i))
+					var w := W * (0.05 + 0.03 * float(i % 2))
+					var a := 0.035 + 0.02 * sin(t * 0.4 + float(i))
+					draw_rect(Rect2(x - w * 0.5, 0, w, H * 0.75), Color(accent.lerp(Color.WHITE, 0.6), a))
+				var r := deco_rect
+				if r.size.x > 0.0:
+					var col := Color(accent.lerp(Color.WHITE, 0.55), 0.9)
+					_flourish(r.get_center().x, r.position.y - 10.0, r.size.x * 0.32, col, true)
+					_flourish(r.get_center().x, r.end.y + 12.0, r.size.x * 0.46, col, false)
+			"holo":
+				var r := deco_rect
+				var cyan := accent
+				if r.size.x > 0.0:
+					var cut := minf(r.size.x, r.size.y) * 0.08
+					var poly := _cut_poly(r, cut)
+					draw_colored_polygon(poly, Color(cyan, 0.07))
+					var outline := poly.duplicate()
+					outline.append(poly[0])
+					draw_polyline(outline, Color(cyan, 0.75), 2.0, true)
+					var lines := PackedVector2Array()
+					var y := r.position.y + 3.0
+					while y < r.end.y:
+						lines.append(Vector2(r.position.x + 4.0, y))
+						lines.append(Vector2(r.end.x - 4.0, y))
+						y += 5.0
+					draw_multiline(lines, Color(cyan, 0.05))
+					var sweep := r.position.y + fposmod(t * 60.0, r.size.y)
+					draw_rect(Rect2(r.position.x + 4.0, sweep, r.size.x - 8.0, 2.0), Color(cyan, 0.18))
+					draw_rect(Rect2(r.position.x + cut, r.position.y - 4.0, r.size.x * 0.3, 3.0), Color(Color("ffb547"), 0.9))
+				var pad := deco_rect2
+				if pad.size.x > 0.0:
+					var c := pad.get_center()
+					draw_set_transform(c, 0.0, Vector2(1.0, 0.28))
+					for i in 4:
+						var rr := pad.size.x * 0.5 * (1.0 - 0.22 * float(i))
+						draw_arc(Vector2.ZERO, rr, 0, TAU, 48, Color(cyan, 0.25 + 0.15 * float(i)), 3.0, true)
+					draw_texture_rect(_blob, Rect2(-pad.size * 0.5, pad.size), false, Color(cyan, 0.35))
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+					draw_colored_polygon(PackedVector2Array([c + Vector2(-pad.size.x * 0.32, 0), c + Vector2(pad.size.x * 0.32, 0),
+						c + Vector2(pad.size.x * 0.2, -H * 0.25), c + Vector2(-pad.size.x * 0.2, -H * 0.25)]), Color(cyan, 0.05))
+			"ransom":
+				var red := accent
+				draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(W * 0.62, 0), Vector2(W * 0.38, H), Vector2(0, H)]), Color(red, 0.92))
+				draw_colored_polygon(PackedVector2Array([Vector2(W * 0.62, 0), Vector2(W, 0), Vector2(W, H), Vector2(W * 0.38, H)]), Color(0.88, 0.87, 0.85))
+				var step := 16.0
+				var y := step * 0.5
+				while y < H:   # halftone on the pale side
+					var x0 := W * 0.62 - (W * 0.24) * (y / H)
+					var x := x0 + step
+					while x < W:
+						draw_rect(Rect2(x - 2.0, y - 2.0, 4.0, 4.0), Color(0, 0, 0, 0.13))
+						x += step
+					y += step
+				draw_line(Vector2(W * 0.62, 0), Vector2(W * 0.38, H), Color.BLACK, 6.0)
+			"tavern":
+				var plank := maxf(48.0, W / 7.0)
+				var x := 0.0
+				var i := 0
+				var lines := PackedVector2Array()
+				while x < W:
+					draw_rect(Rect2(x, 0, plank, H), top.lerp(bottom, 0.3 + 0.25 * float(i % 3) / 2.0))
+					lines.append(Vector2(x, 0))
+					lines.append(Vector2(x, H))
+					x += plank
+					i += 1
+				draw_multiline(lines, Color(0, 0, 0, 0.45), 3.0)
+				var r := deco_rect
+				if r.size.x > 0.0:
+					var sb := StyleBoxFlat.new()
+					sb.bg_color = Color("dcc290")
+					sb.border_color = Color("4a2c14")
+					sb.set_border_width_all(10)
+					sb.set_corner_radius_all(14)
+					sb.shadow_color = Color(0, 0, 0, 0.55)
+					sb.shadow_size = 16
+					sb.shadow_offset = Vector2(0, 8)
+					sb.draw(get_canvas_item(), r)
+					draw_rect(r.grow(-16.0), Color("8a5a2b", 0.6), false, 2.0)
+					for cpt in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+						draw_circle(cpt, 9.0, Color("c9a24a"))
+						draw_circle(cpt, 4.0, Color("4a2c14"))
+			"brass":
+				var gold := Color("c9a24a")
+				var r := deco_rect
+				if r.size.x > 0.0:
+					var gr := clampf(r.size.y * 0.24, 40.0, 140.0)
+					_gear(Vector2(r.position.x + gr * 0.2, r.position.y + r.size.y * 0.3), gr, 12, t * 0.25, gold.darkened(0.35))
+					_gear(Vector2(r.end.x - gr * 0.15, r.position.y + r.size.y * 0.62), gr * 0.8, 10, -t * 0.31, gold.darkened(0.25))
+					_gear(Vector2(r.position.x + gr * 0.35, r.end.y - gr * 0.3), gr * 0.6, 9, -t * 0.4, gold.darkened(0.45))
+					var sb := StyleBoxFlat.new()
+					sb.bg_color = Color(0.1, 0.08, 0.07, 0.88)
+					sb.border_color = gold
+					sb.set_border_width_all(4)
+					sb.set_corner_radius_all(10)
+					sb.draw(get_canvas_item(), r)
+					for cpt in [r.position + Vector2(12, 12), Vector2(r.end.x - 12, r.position.y + 12), r.end - Vector2(12, 12), Vector2(r.position.x + 12, r.end.y - 12)]:
+						draw_circle(cpt, 5.0, gold.lightened(0.2))
+				var b2 := deco_rect2
+				if b2.size.x > 0.0:
+					var sb2 := StyleBoxFlat.new()
+					sb2.bg_color = Color("3a2a1c")
+					sb2.border_color = gold.lightened(0.15)
+					sb2.set_border_width_all(6)
+					sb2.set_corner_radius_all(int(b2.size.y * 0.3))
+					sb2.shadow_color = Color(0, 0, 0, 0.6)
+					sb2.shadow_size = 10
+					sb2.draw(get_canvas_item(), b2)
+			"stagger":
+				var ink := Color(0, 0, 0, 0.16) if top.get_luminance() > 0.5 else Color(1, 1, 1, 0.12)
+				var plates := PackedVector2Array()
+				for i in range(0, deco_pts.size() - 1, 2):
+					var x := deco_pts[i].x
+					var y0 := deco_pts[i].y
+					var y1 := deco_pts[i + 1].y
+					var w := deco_pts[i + 1].x
+					var y := y0
+					var k := 0
+					while y < y1:
+						var sway := sin(float(k) * 0.35 + float(i)) * w * 0.12
+						plates.append(Vector2(x - w * 0.5 + sway, y))
+						plates.append(Vector2(x + w * 0.5 + sway, y - w * 0.12))
+						y += 5.0
+						k += 1
+				draw_multiline(plates, ink, 2.0)
+				if deco_lines.size() >= 2:
+					draw_multiline(deco_lines, Color(ink, ink.a * 3.5), 1.5)
+				if deco_rect.size.x > 0.0:
+					draw_rect(deco_rect, Color(0, 0, 0, 0.55) if top.get_luminance() > 0.5 else Color(0, 0, 0, 0.4))
+			"diamond":
+				if deco_lines.size() >= 2:
+					draw_multiline(deco_lines, Color(accent.lerp(Color.WHITE, 0.4), 0.45), 2.0)
+				var e := deco_rect2
+				if e.size.x > 0.0:
+					var c := e.get_center()
+					var h := e.size.x * 0.5
+					var pts := PackedVector2Array([c + Vector2(0, -h), c + Vector2(h, 0), c + Vector2(0, h), c + Vector2(-h, 0)])
+					draw_colored_polygon(pts, Color(accent, 0.85))
+					pts.append(pts[0])
+					draw_polyline(pts, Color.WHITE, 3.0, true)
+				var r := deco_rect
+				if r.size.x > 0.0:
+					var c2 := r.get_center()
+					var h2 := minf(r.size.x, r.size.y) * 0.5
+					var big := PackedVector2Array([c2 + Vector2(0, -h2), c2 + Vector2(h2, 0), c2 + Vector2(0, h2), c2 + Vector2(-h2, 0), c2 + Vector2(0, -h2)])
+					draw_polyline(big, Color(accent, 0.18), 2.0, true)
 
 
 ## A hexagon (S1 icons) or a stone slab (S6): drawn under an icon button.
@@ -304,6 +525,50 @@ class Frame extends Control:
 				pts.append(c + Vector2(cos(a), sin(a)) * r)
 			draw_colored_polygon(pts.slice(0, 6), Color(color, 0.32 if lit else 0.14))
 			draw_polyline(pts, Color(color, 1.0 if lit else 0.75), 2.0, true)
+		elif kind == "diamond":
+			var r := minf(size.x, size.y) * 0.5 - 3.0
+			var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
+			draw_colored_polygon(pts, Color(color.darkened(0.45), 0.9) if not lit else color)
+			pts.append(pts[0])
+			draw_polyline(pts, Color(1, 1, 1, 0.9 if lit else 0.55), 2.0, true)
+		elif kind == "chip":
+			var r2 := Rect2(Vector2(2, 2), size - Vector2(4, 4))
+			var cut := minf(size.x, size.y) * 0.22
+			var poly := PackedVector2Array([r2.position + Vector2(cut, 0), Vector2(r2.end.x, r2.position.y), Vector2(r2.end.x, r2.end.y - cut),
+				r2.end - Vector2(cut, 0), Vector2(r2.position.x, r2.end.y), Vector2(r2.position.x, r2.position.y + cut)])
+			draw_colored_polygon(poly, Color(color.darkened(0.6), 0.75))
+			poly.append(poly[0])
+			draw_polyline(poly, Color(color, 0.9), 2.0, true)
+		elif kind == "crest_row":     # S12: the chosen row between two small diamonds and hairlines
+			if not lit:
+				return
+			var b := get_parent() as Button
+			var tw := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+			var d := clampf(size.y * 0.12, 4.0, 8.0)
+			for k in [-1.0, 1.0]:
+				var p := Vector2(c.x + k * (tw * 0.5 + d * 3.0), c.y)
+				draw_colored_polygon(PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0)]), color)
+				draw_line(p + Vector2(k * d * 1.6, 0), p + Vector2(k * d * 6.0, 0), Color(color, 0.7), 1.5, true)
+		elif kind == "stair_row":     # S17: a small square marker left of the text
+			var m := clampf(size.y * 0.16, 6.0, 12.0)
+			var x := float(get_meta("text_x", 20.0)) - m - 10.0
+			draw_rect(Rect2(x, c.y - m * 0.5, m, m), Color.WHITE if lit else color, false, 2.0)
+		elif kind == "diamond_row":   # S18: a diamond holding the glyph, left of the label
+			var r3 := size.y * 0.5 - 2.0
+			var cc := Vector2(r3 + 2.0, c.y)
+			var pts3 := PackedVector2Array([cc + Vector2(0, -r3), cc + Vector2(r3, 0), cc + Vector2(0, r3), cc + Vector2(-r3, 0)])
+			if lit:
+				draw_colored_polygon(pts3, Color(color, 0.95))
+			else:
+				draw_colored_polygon(pts3, Color(0.05, 0.07, 0.1, 0.75))
+			pts3.append(pts3[0])
+			draw_polyline(pts3, Color(1, 1, 1, 0.95 if lit else 0.5), 2.0, true)
+			var g := str(get_meta("glyph", ""))
+			if g != "":
+				var f := get_theme_default_font()
+				var fs := int(r3 * 0.8)
+				var gs := f.get_string_size(g, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+				draw_string(f, cc + Vector2(-gs.x * 0.5, f.get_ascent(fs) * 0.5 - fs * 0.08), g, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 		elif kind in ["round", "tile", "sticker"]:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = color.darkened(0.25) if kind != "round" else Color(0.03, 0.03, 0.08, 0.85)
@@ -409,6 +674,27 @@ class MenuLanding extends Control:
 				back.bokeh = 8
 			"stickers":
 				back.dots = true
+			"crest":
+				back.bokeh = 14
+				back.stars = 30
+				back.deco = "crest"
+			"holo":
+				back.stars = 60
+				back.deco = "holo"
+			"ransom":
+				back.deco = "ransom"
+			"tavern":
+				back.bokeh = 10
+				back.deco = "tavern"
+			"brass":
+				back.bokeh = 16
+				back.deco = "brass"
+			"stagger":
+				back.deco = "stagger"
+			"diamond":
+				back.stars = 40
+				back.bokeh = 6
+				back.deco = "diamond"
 		back.stars = int(kit.cfg.get("landing_stars", back.stars))
 		add_child(back)
 		back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -437,8 +723,12 @@ class MenuLanding extends Control:
 		add_child(logo)
 		if style == "rail":
 			logo.modulate.a = 0.35
-		elif style == "ring":
+		elif style in ["ring", "crest"]:
 			logo.modulate.a = 0.14      # a watermark inside the ring, under the rows
+		elif style == "holo":
+			logo.modulate = Color(0.75, 1.0, 1.0, 0.8)   # a hologram over the projector pad
+		elif style == "stagger":
+			logo.modulate.a = 0.5
 
 	func _title_text() -> String:
 		var raw: String = str(kit.tr(kit.cfg.get("title", kit.consts.get("TITLE", ""))))
@@ -464,9 +754,13 @@ class MenuLanding extends Control:
 		title.font = f if f != null else get_theme_default_font()
 		menu_font = title.font if bool(kit.cfg.get("menu_font", false)) else get_theme_default_font()
 		title.colors = kit.cfg.get("title_colors", [hi.lightened(0.2), Color.WHITE])
+		if style == "ransom":
+			title.tiles = true
+			if not kit.cfg.has("title_colors"):
+				title.colors = [Color.WHITE, Color(0.06, 0.06, 0.06), Color.WHITE, hi]
 		title.outline = kit.cfg.get("title_outline", Color(0.02, 0.02, 0.06))
 		title.bob = not _reduced
-		title.align = HORIZONTAL_ALIGNMENT_CENTER if style in ["ring", "slabs", "marquee", "stickers"] else HORIZONTAL_ALIGNMENT_LEFT
+		title.align = HORIZONTAL_ALIGNMENT_CENTER if style in ["ring", "slabs", "marquee", "stickers", "crest", "tavern", "brass"] else HORIZONTAL_ALIGNMENT_LEFT
 		add_child(title)
 		# "hide_title": the hero art already carries the name (Red Mist key art, owner 2026-11-28).
 		title.visible = not bool(kit.cfg.get("hide_title", false))
@@ -477,7 +771,7 @@ class MenuLanding extends Control:
 			sub_title.add_theme_constant_override("outline_size", 10)
 			add_child(sub_title)
 		var sub_text: String = str(kit.cfg.get("subtitle", kit.consts.get("GOAL", "")))
-		tagline = kit.label(str(kit.tr(sub_text)), 20, Color(1, 1, 1, 0.82), true, style in ["ring", "slabs", "marquee", "stickers"])
+		tagline = kit.label(str(kit.tr(sub_text)), 20, Color(1, 1, 1, 0.82), true, style in ["ring", "slabs", "marquee", "stickers", "crest", "tavern", "brass"])
 		tagline.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		tagline.add_theme_constant_override("outline_size", 6)
 		tagline.visible = sub_text != "" and style != "cinema"
@@ -526,7 +820,8 @@ class MenuLanding extends Control:
 
 	## Does this style show the utilities as icons (else as text rows)?
 	func _util_icons() -> bool:
-		return style in ["ghost", "ring", "monument", "slabs", "split", "marquee", "bento", "stickers"]
+		return style in ["ghost", "ring", "monument", "slabs", "split", "marquee", "bento", "stickers",
+			"crest", "holo", "ransom", "tavern", "brass", "stagger", "diamond"]
 
 	func _make(e: Dictionary) -> void:
 		var b := Button.new()
@@ -537,11 +832,13 @@ class MenuLanding extends Control:
 			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.tooltip_text = str(e.nm)
 		b.pressed.connect(e.cb)
-		var icon: bool = (e.kind == "util" and _util_icons()) or (e.kind == "hub" and style in ["ghost", "monument", "split", "marquee", "bento"])
+		var icon: bool = (e.kind == "util" and _util_icons()) or (e.kind == "hub" and style in ["ghost", "monument", "split", "marquee", "bento", "crest", "holo", "ransom", "stagger", "diamond"])
 		e["icon"] = icon
 		if icon:
 			var fr := Frame.new()
-			fr.kind = {"ghost": "hex", "marquee": "round", "bento": "tile", "stickers": "sticker", "split": "tile"}.get(style, "none")
+			fr.kind = {"ghost": "hex", "marquee": "round", "bento": "tile", "stickers": "sticker", "split": "tile",
+				"crest": "round", "holo": "chip", "ransom": "sticker", "tavern": "round", "brass": "round",
+				"stagger": "chip", "diamond": "diamond"}.get(style, "none")
 			fr.color = hi
 			b.add_child(fr)
 			fr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -563,13 +860,22 @@ class MenuLanding extends Control:
 			var label := str(e.nm)
 			if e.kind == "hub":
 				label = "← " + label
-			elif style in ["slabs", "ghost", "rail", "split", "marquee", "bento", "stickers"] and str(e.glyph) != "":
+			elif style in ["slabs", "ghost", "rail", "split", "marquee", "bento", "stickers", "holo", "ransom", "tavern", "brass"] and str(e.glyph) != "":
 				label = str(e.glyph) + "  " + label
-			if style in ["rail", "cinema", "ghost", "ring", "split", "marquee"]:
+			if style in ["rail", "cinema", "ghost", "ring", "split", "marquee", "crest", "holo", "ransom", "brass", "stagger", "diamond"]:
 				label = label.to_upper()
 			b.text = label
 			b.add_theme_font_override("font", menu_font)
-			b.alignment = HORIZONTAL_ALIGNMENT_CENTER if style in ["ring", "slabs", "marquee", "stickers"] else HORIZONTAL_ALIGNMENT_LEFT
+			b.alignment = HORIZONTAL_ALIGNMENT_CENTER if style in ["ring", "slabs", "marquee", "stickers", "crest", "brass"] else HORIZONTAL_ALIGNMENT_LEFT
+			var row_kind: String = {"crest": "crest_row", "stagger": "stair_row", "diamond": "diamond_row"}.get(style, "")
+			if row_kind != "" and e.kind != "hub":
+				var rf := Frame.new()
+				rf.kind = row_kind
+				rf.color = hi
+				rf.set_meta("glyph", str(e.glyph) if str(e.glyph) != "" else "◆")
+				b.add_child(rf)
+				rf.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				e["row_frame"] = rf
 			b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 			b.add_theme_constant_override("outline_size", 6 if style != "slabs" else 8)
 		b.mouse_entered.connect(_on_hover.bind(e))
@@ -584,7 +890,7 @@ class MenuLanding extends Control:
 		if i != sel and not e.icon:
 			sel = i
 			_paint()
-			if style == "ring":
+			if style in ["ring", "stagger"]:
 				_layout()
 
 	# ----- the look of each row (the highlighted one differs) -----
@@ -632,6 +938,51 @@ class MenuLanding extends Control:
 					b.add_theme_stylebox_override("hover", _slab(base.lightened(0.08), false))
 				"cinema":
 					col = hi.lightened(0.3) if on else Color(1, 1, 1, 0.88)
+				"crest":
+					col = Color.WHITE if on else Color(0.82, 0.84, 0.88, 0.8)
+					b.add_theme_color_override("font_outline_color", Color(hi, 0.55) if on else Color(0, 0, 0, 0.85))
+				"holo":
+					normal = _box(Color("ffb547") if on else Color(0.02, 0.08, 0.1, 0.65), Color("ffd28a") if on else Color(hi, 0.7), 2, 3, 0.5 if on else 0.0)
+					(normal as StyleBoxFlat).skew = Vector2(-0.3, 0)
+					(normal as StyleBoxFlat).content_margin_left = 26
+					col = Color(0.08, 0.05, 0.02) if on else hi.lightened(0.45)
+					b.add_theme_color_override("font_outline_color", Color(1, 0.9, 0.7, 0.3) if on else Color(0, 0, 0, 0.85))
+				"ransom":
+					normal = _box(hi if on else Color(0.05, 0.05, 0.05), Color.WHITE, 4, 0, 0.0)
+					(normal as StyleBoxFlat).shadow_color = Color(0, 0, 0, 0.55)
+					(normal as StyleBoxFlat).shadow_size = 2
+					(normal as StyleBoxFlat).shadow_offset = Vector2(6, 6)
+					col = Color.WHITE
+				"tavern":
+					normal = _box(Color("f2e3bd") if on else Color("e6d1a1"), Color("c9a24a") if on else Color("6b4220"), 4, 10, 0.45 if on else 0.0)
+					(normal as StyleBoxFlat).shadow_color = Color(Color("ffcf6b"), 0.5) if on else Color(0, 0, 0, 0.3)
+					(normal as StyleBoxFlat).shadow_size = 12 if on else 3
+					(normal as StyleBoxFlat).shadow_offset = Vector2.ZERO if on else Vector2(0, 3)
+					col = Color("3b2210")
+					b.add_theme_color_override("font_outline_color", Color(1, 0.95, 0.8, 0.4))
+					b.add_theme_constant_override("outline_size", 2)
+				"brass":
+					normal = _box(Color("4a3a2a") if on else Color("1e1916"), Color("e8c66a") if on else Color("a07c35"), 3, 6, 0.5 if on else 0.0)
+					col = Color("fff1c8") if on else Color("e9d6a4")
+				"stagger":
+					var light := back.top.get_luminance() > 0.5
+					if on:
+						normal = _box(hi, hi, 0, 0, 0.0)
+						(normal as StyleBoxFlat).content_margin_left = b.get_meta("text_x", 20.0)
+						col = Color.WHITE
+					else:
+						normal = StyleBoxEmpty.new()
+						(normal as StyleBoxEmpty).content_margin_left = b.get_meta("text_x", 20.0)
+						col = Color(0.1, 0.1, 0.12) if light else Color(1, 1, 1, 0.88)
+						b.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.5) if light else Color(0, 0, 0, 0.85))
+				"diamond":
+					normal = StyleBoxEmpty.new()
+					(normal as StyleBoxEmpty).content_margin_left = b.size.y + 14.0
+					col = Color.WHITE if on else Color(0.85, 0.9, 0.95, 0.75)
+			if e.has("row_frame"):
+				(e.row_frame as Frame).lit = on
+				(e.row_frame as Frame).set_meta("text_x", b.get_meta("text_x", 20.0))
+				(e.row_frame as Frame).queue_redraw()
 			var tint: Color = e.get("tint", hi)
 			match style:
 				"split":
@@ -659,7 +1010,7 @@ class MenuLanding extends Control:
 				if style != "marquee" and tint.get_luminance() > 0.62:
 					col = Color(0.08, 0.08, 0.12)
 					b.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.5))
-			elif e.kind == "resume" and style != "slabs":
+			elif e.kind == "resume" and not style in ["slabs", "holo", "ransom", "tavern", "stagger"]:
 				col = kit.GO if not on else kit.GO.lightened(0.3)
 			b.add_theme_stylebox_override("normal", normal)
 			if style != "slabs":
@@ -717,7 +1068,7 @@ class MenuLanding extends Control:
 	func _process(delta: float) -> void:
 		title.t += delta
 		title.queue_redraw()
-		if back.drift or back.stars > 0:
+		if back.drift or back.stars > 0 or back.deco in ["crest", "holo", "brass"]:
 			back.t += delta
 			back.queue_redraw()
 		if logo and style in ["cinema", "monument", "slabs"]:
@@ -789,6 +1140,10 @@ class MenuLanding extends Control:
 		back.bars = 0.0
 		back.band = PackedVector2Array()
 		back.bulbs = Rect2()
+		back.deco_rect = Rect2()
+		back.deco_rect2 = Rect2()
+		back.deco_lines = PackedVector2Array()
+		back.deco_pts = PackedVector2Array()
 		call("_lay_" + style, W, H, wide)
 		_paint()
 		back.queue_redraw()
@@ -1177,3 +1532,314 @@ class MenuLanding extends Control:
 			_put_logo(Rect2(W - pad - ls * 1.2, H * 0.42, ls * 1.2, ls * 1.2))
 		else:
 			_put_logo(Rect2(W - pad - ls, minf(top + total_h + 4.0, foot - ls), ls, ls))
+
+	## S12 Filigree Crest
+	func _lay_crest(W: float, H: float, wide: bool) -> void:
+		var pad := 22.0
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util", "hub"])
+		var tw := minf(W * (0.62 if wide else 0.86), 820.0)
+		var ty := H * (0.1 if wide else 0.12)
+		var bottom := _place_title(Rect2((W - tw) * 0.5, ty, tw, H * (0.22 if wide else 0.14)))
+		back.deco_rect = Rect2((W - tw) * 0.5, ty, tw, bottom - ty)
+		bottom = _place_tagline((W - tw) * 0.5, bottom + 26.0, tw, 17 if wide else 19)
+		var s := clampf(minf(W, H) * 0.075, 48.0, 58.0)
+		var foot := H - pad - s - 30.0
+		var top := bottom + 22.0
+		var pitch := clampf((foot - top) / (float(maxi(1, mains.size())) + 0.5), 48.0, 60.0)
+		var fs := int(clampf(pitch * 0.4, 17.0, 24.0))
+		var rw := minf(W * 0.7, 440.0)
+		var used := pitch * float(mains.size())
+		var y := top + maxf(0.0, (foot - top - used) * 0.35)
+		var end := _rows(mains, (W - rw) * 0.5, y, rw, pitch, fs)
+		_put_logo(Rect2(W * 0.5 - (end - y) * 0.6, y - 10.0, (end - y) * 1.2, end - y + 20.0))
+		# T2 bottom-left, ← Hub bottom-right
+		var u := utils.filter(func(e): return e.kind == "util")
+		_icons(u, pad, H - pad - s, s, 8.0)
+		for e in utils:
+			if e.kind == "hub":
+				_icons([e], W - pad - s, H - pad - s, s, 0.0)
+		caption.position = Vector2(pad, H - pad - s - 26.0)
+		caption.size = Vector2(W * 0.6, 22.0)
+
+	## S13 Holo Panel
+	func _lay_holo(W: float, H: float, wide: bool) -> void:
+		var pad := 20.0
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util", "hub"])
+		var tw := W * (0.5 if wide else 1.0) - pad * 2.0
+		var bottom := _place_title(Rect2(pad + 6.0, pad, tw, H * (0.17 if wide else 0.11)))
+		bottom = _place_tagline(pad + 8.0, bottom, tw, 17 if wide else 18)
+		var s := clampf(minf(W, H) * 0.085, 48.0, 62.0)
+		var pad_h := H * (0.0 if wide else 0.2)
+		var panel: Rect2
+		if wide:
+			panel = Rect2(pad, bottom + 14.0, W * 0.6, H - bottom - pad - 28.0)
+		else:
+			panel = Rect2(pad, bottom + 16.0, W - pad * 2.0, H - bottom - pad - 16.0 - pad_h)
+		back.deco_rect = panel
+		var inner := panel.grow(-18.0)
+		var col_w := s + 8.0
+		var rows_w := inner.size.x - col_w - 14.0
+		var pitch := clampf(inner.size.y / float(maxi(1, mains.size())), 52.0, 78.0)
+		var fs := int(clampf(pitch * 0.34, 17.0, 26.0))
+		var used := pitch * float(mains.size())
+		var y := inner.position.y + maxf(0.0, (inner.size.y - used) * 0.15)
+		for i in mains.size():
+			var b: Button = mains[i].btn
+			b.add_theme_font_size_override("font_size", fs)
+			_put(b, Rect2(inner.position.x + 10.0 + float(i) * 4.0, y, rows_w - 10.0, pitch - 12.0))
+			y += pitch
+		# chips: a column at the panel's right edge (two columns when they don't fit)
+		var per_col := maxi(1, int((inner.size.y + 8.0) / (s + 8.0)))
+		for i in utils.size():
+			var cx := inner.end.x - s - float(i / per_col) * (s + 8.0)
+			var cy := inner.position.y + float(i % per_col) * (s + 8.0)
+			_icons([utils[i]], cx, cy, s, 0.0)
+		caption.position = Vector2(panel.position.x, panel.end.y + 4.0)
+		caption.size = Vector2(panel.size.x, 22.0)
+		if wide:
+			var lx := panel.end.x + 20.0
+			var lw := W - lx - pad
+			back.deco_rect2 = Rect2(lx, H * 0.78, lw, lw * 0.4)
+			_put_logo(Rect2(lx + lw * 0.1, H * 0.2, lw * 0.8, H * 0.55))
+		else:
+			var pw := W * 0.6
+			back.deco_rect2 = Rect2((W - pw) * 0.5, H - pad - pw * 0.25, pw, pw * 0.25)
+			_put_logo(Rect2(W * 0.3, panel.end.y + 6.0, W * 0.4, maxf(0.0, pad_h - pw * 0.12 - 10.0)))
+
+	## S14 Cut-out
+	func _lay_ransom(W: float, H: float, wide: bool) -> void:
+		var pad := 22.0
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util", "hub"])
+		_tint_icons(utils)
+		for e in utils:
+			if e.has("frame"):
+				(e.frame as Frame).color = Color(0.06, 0.06, 0.06)
+				(e.frame as Frame).queue_redraw()
+		var tw := W * (0.55 if wide else 0.9) - pad
+		var bottom := _place_title(Rect2(pad + 6.0, pad + 8.0, tw, H * (0.36 if wide else 0.24)))
+		title.pivot_offset = Vector2(0, title.size.y * 0.5)
+		title.rotation = deg_to_rad(-3.0)
+		bottom = _place_tagline(pad + 8.0, bottom + 10.0, tw, 18 if wide else 19)
+		var s := clampf(minf(W, H) * 0.09, 50.0, 66.0)
+		var foot := H - pad - s - 34.0
+		var top := bottom + 18.0
+		var pitch := clampf((foot - top) / float(maxi(1, mains.size())), 56.0, 86.0)
+		var fs := int(clampf(pitch * 0.34, 18.0, 30.0))
+		var bw := minf(W * (0.4 if wide else 0.72), 440.0)
+		var y := top + maxf(0.0, (foot - top - pitch * float(mains.size())) * 0.3)
+		for i in mains.size():
+			var b: Button = mains[i].btn
+			b.add_theme_font_size_override("font_size", fs)
+			var x := W - pad - bw - float(i % 2) * W * 0.05 - float(i) * W * 0.015
+			var r := Rect2(x, y, bw, pitch - 14.0)
+			_put(b, r)
+			b.pivot_offset = r.size * 0.5
+			b.rotation = deg_to_rad(-3.0 if i % 2 == 0 else 2.5)
+			y += pitch
+		var uw := float(utils.size()) * (s + 10.0) - 10.0
+		_icons(utils, (W - uw) * 0.5, H - pad - s, s, 10.0)
+		for i in utils.size():
+			var ub: Button = utils[i].btn
+			ub.pivot_offset = Vector2(s, s) * 0.5
+			ub.rotation = deg_to_rad(5.0 if i % 2 == 0 else -5.0)
+		caption.position = Vector2(0, H - pad - s - 26.0)
+		caption.size = Vector2(W, 22.0)
+		var ls := minf(W, H) * 0.3
+		if wide:
+			_put_logo(Rect2(pad, H * 0.45, W * 0.32, H * 0.4))
+		else:
+			_put_logo(Rect2(pad, foot - ls * 0.9, ls, ls * 0.9))
+
+	## S15 Tavern Board
+	func _lay_tavern(W: float, H: float, wide: bool) -> void:
+		var pad := 20.0
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util"])
+		var hub: Array = _of(["hub"])
+		for e in utils:
+			_tint(e, 0)
+			if e.has("frame"):
+				(e.frame as Frame).color = Color("c9a24a")
+				(e.frame as Frame).queue_redraw()
+		var tw := minf(W - pad * 2.0, 760.0)
+		var bottom := _place_title(Rect2((W - tw) * 0.5, pad + 34.0, tw, H * (0.2 if wide else 0.13)))
+		bottom = _place_tagline((W - tw) * 0.5, bottom, tw, 17 if wide else 19)
+		var s := clampf(minf(W, H) * 0.08, 48.0, 60.0)
+		var bw := minf(W * (0.5 if wide else 0.88), 540.0)
+		var board := Rect2((W - bw) * 0.5, bottom + 14.0, bw, H - bottom - pad - s * 0.5 - 28.0)
+		if wide and logo:
+			board.position.x = W * 0.08
+		back.deco_rect = board
+		var inner := board.grow(-28.0)
+		inner.size.y -= s * 0.5
+		var gap := 12.0
+		var bh := clampf((inner.size.y - gap * float(mains.size() - 1)) / float(maxi(1, mains.size())), 52.0, 84.0)
+		var fs := int(clampf(bh * 0.36, 18.0, 30.0))
+		var y := inner.position.y + maxf(0.0, (inner.size.y - (bh + gap) * float(mains.size()) + gap) * 0.2)
+		for e in mains:
+			var b: Button = e.btn
+			b.add_theme_font_size_override("font_size", fs)
+			_put(b, Rect2(inner.position.x, y, inner.size.x, bh))
+			y += bh + gap
+		# T2 icons sit on the board's bottom edge
+		var uw := float(utils.size()) * (s + 10.0) - 10.0
+		_icons(utils, board.get_center().x - uw * 0.5, board.end.y - s * 0.5, s, 10.0)
+		caption.position = Vector2(board.position.x, board.end.y + s * 0.5 + 2.0)
+		caption.size = Vector2(board.size.x, 22.0)
+		for e in hub:
+			(e.btn as Button).add_theme_font_size_override("font_size", 18)
+			_put(e.btn, Rect2(pad * 0.5, pad * 0.5, 120.0, 48.0))
+			(e.btn as Button).add_theme_color_override("font_color", Color("f2e3bd"))
+		if wide:
+			_put_logo(Rect2(board.end.x + 20.0, H * 0.25, W - board.end.x - pad - 20.0, H * 0.6))
+		else:
+			_put_logo(Rect2())
+
+	## S16 Brass Plaque
+	func _lay_brass(W: float, H: float, wide: bool) -> void:
+		var pad := 20.0
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util"])
+		var hub: Array = _of(["hub"])
+		for e in utils:
+			if e.has("frame"):
+				(e.frame as Frame).color = Color("c9a24a")
+				(e.frame as Frame).queue_redraw()
+		var s := clampf(minf(W, H) * 0.08, 48.0, 60.0)
+		var pw := minf(W * (0.5 if wide else 0.84), 520.0)
+		var px := (W - pw) * 0.5
+		var badge_h := H * (0.2 if wide else 0.13)
+		var badge := Rect2(px - pw * 0.06, pad + 40.0, pw * 1.12, badge_h)
+		back.deco_rect2 = badge
+		var bottom := _place_title(badge.grow_individual(-24.0, -12.0, -24.0, -12.0))
+		title.position.y = badge.position.y + (badge.size.y - title.used_height()) * 0.5
+		var plate := Rect2(px, badge.end.y - 10.0, pw, H - badge.end.y - pad - s - 36.0)
+		back.deco_rect = plate
+		bottom = _place_tagline(plate.position.x + 20.0, plate.position.y + 22.0, pw - 40.0, 16 if wide else 18)
+		var inner := Rect2(plate.position.x + 30.0, bottom + 10.0, pw - 60.0, plate.end.y - bottom - 34.0)
+		var gap := 10.0
+		var bh := clampf((inner.size.y - gap * float(mains.size() - 1)) / float(maxi(1, mains.size())), 48.0, 66.0)
+		var fs := int(clampf(bh * 0.38, 17.0, 26.0))
+		var y := inner.position.y + maxf(0.0, (inner.size.y - (bh + gap) * float(mains.size()) + gap) * 0.45)
+		for e in mains:
+			var b: Button = e.btn
+			b.add_theme_font_size_override("font_size", fs)
+			_put(b, Rect2(inner.position.x, y, inner.size.x, bh))
+			y += bh + gap
+		var uw := float(utils.size()) * (s + 10.0) - 10.0
+		_icons(utils, (W - uw) * 0.5, H - pad - s, s, 10.0)
+		caption.position = Vector2(0, H - pad - s - 26.0)
+		caption.size = Vector2(W, 22.0)
+		for e in hub:
+			(e.btn as Button).add_theme_font_size_override("font_size", 18)
+			_put(e.btn, Rect2(pad * 0.5, pad * 0.5, 120.0, 48.0))
+		if wide:
+			_put_logo(Rect2(plate.end.x + 30.0, H * 0.3, W - plate.end.x - pad - 30.0, H * 0.5))
+		else:
+			_put_logo(Rect2())
+
+	## S17 Staircase
+	func _lay_stagger(W: float, H: float, wide: bool) -> void:
+		var pad := 22.0
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util", "hub"])
+		var tw := W * (0.5 if wide else 0.9)
+		var bottom := _place_title(Rect2(pad, pad, tw, H * (0.14 if wide else 0.1)))
+		bottom = _place_tagline(pad + 2.0, bottom, tw, 16 if wide else 18)
+		var s := clampf(minf(W, H) * 0.08, 48.0, 58.0)
+		var bar_h := s + 16.0
+		back.deco_rect = Rect2(0, H - bar_h, W, bar_h)
+		var foot := H - bar_h - 14.0
+		var top := bottom + 20.0
+		var n := maxi(1, mains.size())
+		var pitch := clampf((foot - top) / float(n), 54.0, H * 0.16)
+		var step := minf(W * (0.12 if wide else 0.09), (W * 0.5) / float(n))
+		var y := top
+		var plates := PackedVector2Array()
+		var leaders := PackedVector2Array()
+		for i in mains.size():
+			var e: Dictionary = mains[i]
+			var b: Button = e.btn
+			var k := 1.0 - 0.1 * float(mini(i, 5))
+			var fs := int(clampf(pitch * 0.42 * k, 16.0, 40.0))
+			b.add_theme_font_size_override("font_size", fs)
+			var text_x := W * 0.06 + step * float(i) + 30.0
+			b.set_meta("text_x", text_x)
+			var tsz := menu_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var bh := maxf(pitch * 0.72 * k, 48.0)
+			var on := entries.find(e) == sel
+			var bw := text_x + tsz + 26.0
+			_put(b, Rect2(0, y + (pitch - bh) * 0.5, minf(bw, W - 8.0), bh))
+			# a plate column right of the label, a leader line from the marker
+			var col_x := minf(W - pad - 20.0, text_x + tsz + W * 0.12 + (0.0 if on else 0.0))
+			var cw := clampf(W * 0.1 * k, 26.0, 90.0)
+			plates.append(Vector2(col_x, y - pitch * 0.4))
+			plates.append(Vector2(cw, foot))
+			leaders.append(Vector2(text_x + tsz + 8.0, y + pitch * 0.5))
+			leaders.append(Vector2(col_x - cw * 0.5, y + pitch * 0.5))
+			y += pitch
+		back.deco_pts = plates
+		back.deco_lines = leaders
+		_icons(utils, pad, H - bar_h + 8.0, s, 8.0)
+		for e in utils:
+			if e.has("frame"):
+				(e.frame as Frame).color = hi
+				(e.frame as Frame).queue_redraw()
+		caption.position = Vector2(pad + float(utils.size()) * (s + 8.0) + 8.0, H - bar_h * 0.5 - 11.0)
+		caption.size = Vector2(W * 0.4, 22.0)
+		if wide:
+			_put_logo(Rect2(W * 0.6, H * 0.12, W * 0.36, foot - H * 0.12))
+		else:
+			_put_logo(Rect2())
+
+	## S18 Diamond Tree
+	func _lay_diamond(W: float, H: float, wide: bool) -> void:
+		var pad := 22.0
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util", "hub"])
+		var em := clampf(minf(W, H) * 0.12, 56.0, 96.0)
+		back.deco_rect2 = Rect2(pad, pad, em, em)
+		var tx := pad + em + 16.0
+		var tw := W * (0.5 if wide else 1.0) - tx - pad
+		var bottom := _place_title(Rect2(tx, pad + 4.0, tw, em * 0.72))
+		bottom = _place_tagline(tx + 2.0, bottom, tw, 15 if wide else 17)
+		bottom = maxf(bottom, pad + em)
+		var s := clampf(minf(W, H) * 0.075, 48.0, 58.0)
+		var foot := H - pad - s - 34.0
+		var top := bottom + 20.0
+		var area_w := W * (0.55 if wide else 1.0) - pad * 2.0
+		var pitch := clampf((foot - top) / float(maxi(1, mains.size())), 54.0, 92.0)
+		var dh := clampf(pitch * 0.9, 50.0, 80.0)
+		var fs := int(clampf(dh * 0.32, 16.0, 26.0))
+		var y := top + maxf(0.0, (foot - top - pitch * float(mains.size())) * 0.35)
+		var tree := PackedVector2Array()
+		var prev := Vector2(-1, -1)
+		var y0 := y
+		for i in mains.size():
+			var b: Button = mains[i].btn
+			b.add_theme_font_size_override("font_size", fs)
+			var x := pad + (area_w * 0.16 if i % 2 == 1 else 0.0)
+			_put(b, Rect2(x, y, area_w * (0.84 if wide else 0.58), dh))
+			var c := Vector2(x + dh * 0.5, y + dh * 0.5)
+			if prev.x >= 0.0:
+				tree.append(prev)
+				tree.append(c)
+			prev = c
+			y += pitch
+		back.deco_lines = tree
+		back.deco_rect = Rect2(pad, y0 - 10.0, area_w * 0.5, y - y0)
+		var uw := float(utils.size()) * (s + 6.0) - 6.0
+		_icons(utils, pad, H - pad - s, s, 6.0)
+		for e in utils:
+			if e.has("frame"):
+				(e.frame as Frame).color = hi
+				(e.frame as Frame).queue_redraw()
+		caption.position = Vector2(pad, H - pad - s - 26.0)
+		caption.size = Vector2(maxf(uw, W * 0.5), 22.0)
+		if wide:
+			_put_logo(Rect2(W * 0.56, H * 0.08, W * 0.42, H * 0.84))
+		else:
+			_put_logo(Rect2(W * 0.58, top, W * 0.4, minf(foot - top, W * 0.5)))
