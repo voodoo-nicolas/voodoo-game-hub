@@ -872,13 +872,13 @@ func _shore_item(rarity: String) -> String:
 
 # ================================================================ inventory
 
-## Bag slots: 16 to start (12 before 2026-11-21), +10 while a palm basket is in the bag, +20 while a barrel is in the bag (balance.json inventory.barrel_bonus;
+## Bag slots: 16 to start (12 before 2026-11-21), +18 while a palm basket is in the bag, +20 while a barrel is in the bag (balance.json inventory.barrel_bonus;
 ## CRAFTING.md §5 "barrel +20"). Turning the barrel into a rain catcher gives that room up.
 func capacity() -> int:
 	var inv: Dictionary = D.balance().get("inventory", {})
 	return slot_count + (int(inv.get("barrel_bonus", 20)) if count("barrel") > 0 else 0) \
 		+ int(inv.get("jar_bonus", 10)) * count("clay_jar") \
-		+ (int(inv.get("basket_bonus", 10)) if count("palm_basket") > 0 else 0) \
+		+ (int(inv.get("basket_bonus", 18)) if count("palm_basket") > 0 else 0) \
 		+ (D.CELLAR_SLOTS if structures.has("cellar") else 0)
 
 func count(id: String) -> int:

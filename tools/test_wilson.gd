@@ -258,7 +258,7 @@ func test_json() -> void:
 		ok(not qids.has(q.id), "no duplicate quest id")
 		qids[q.id] = true
 		ok(D.QUEST_HINTS.has(q.id), "quest %s has a hint" % q.id)
-	ok(qids.size() == 20, "20 story quests")
+	ok(qids.size() == 21, "21 story quests")
 	for q in D.quests():
 		ok(q.journal_en in D.QUEST_JOURNAL, "quest %s journal line listed for i18n" % q.id)
 
@@ -380,7 +380,11 @@ func test_tutorial() -> void:
 		act("gather", "fronds")
 	act("gather", "sticks")
 	act("craft", "frond_shelter")
-	ok(e.quest == "T10", "T09 done")
+	ok(e.quest == "S01", "T09 done: the basket quest is next")
+	e.add("frond", 6)
+	e.add("rope", 1)
+	act("craft", "palm_basket")
+	ok(e.quest == "T10" and e.count("rope") >= 2, "S01 done: the basket is made, 2 rope reward (%s)" % e.quest)
 	# next morning: the sea brings a bottle
 	e.advance(at(2026, 6, 22, 9), false)
 	_fill()
@@ -392,7 +396,7 @@ func test_tutorial() -> void:
 	ok(e.quest == "T12", "T11 done")
 	act("craft", "crafting_stump")
 	act("tally")
-	ok(e.quest == "T13" and e.quests_done.size() == 12, "T12 done: the story goes on with T13 (%d)" % e.quests_done.size())
+	ok(e.quest == "T13" and e.quests_done.size() == 13, "T12 done: the story goes on with T13 (%d)" % e.quests_done.size())
 	ok("tally_marks" in e.decor, "tally decor")
 	ok(e.enqueue("tally") != "", "one tally per day")
 
@@ -561,7 +565,7 @@ func test_m3_skills_storage() -> void:
 	c.add("barrel", 1)
 	ok(c.capacity() == 56, "plus a barrel: +20")
 	c.add("palm_basket", 1)
-	ok(c.capacity() == 66, "plus a palm basket: +10")
+	ok(c.capacity() == 74, "plus a palm basket: +18")
 	# letting go (owner, 2026-11-21): throw away, camp stash, take back
 	c.add("stone", 5)
 	ok(c.discard("stone", 2) and c.count("stone") == 3, "throw two stones away")
@@ -1452,7 +1456,7 @@ func test_story_chapter_two() -> void:
 		ok(str(q.journal_en) in D.QUEST_JOURNAL, "quest %s journal line is in QUEST_JOURNAL" % q.id)
 		for nx in q.next:
 			ok(D.quest(str(nx)).size() > 0, "quest %s leads to a real quest" % q.id)
-	ok(seen.size() == 20, "20 story quests")
+	ok(seen.size() == 21, "21 story quests")
 	# an old save: tutorial finished, a fish trap already built, fish already cooked
 	var e = fresh(at(2026, 6, 21, 9))
 	e.quest = ""

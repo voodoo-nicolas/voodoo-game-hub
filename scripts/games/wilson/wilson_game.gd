@@ -682,7 +682,7 @@ func _objective_ids() -> Array:
 			return ["johnny"]
 		"T02":
 			return ["debris:crate"]
-		"T03", "T05", "T09":
+		"T03", "T05", "T09", "S01":
 			return ["craft"]
 		"T04":
 			return ["shallows"]

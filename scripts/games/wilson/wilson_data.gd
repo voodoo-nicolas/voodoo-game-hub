@@ -379,6 +379,7 @@ const QUEST_HINTS := {
 	"T07": "Shake a palm for a coconut, then drink it from the 🎒 bag.",
 	"T08": "Make a stone axe, then chop palm C (right of the rocks).",
 	"T09": "Build a frond shelter (25 fronds, 6 sticks, 4 rope).",
+	"S01": "Bag too full? Weave a palm basket (6 fronds, 1 rope): +18 bag slots while it is in the bag.",
 	"T10": "The sea brings a bottle every morning. Haul it in and open it.",
 	"T11": "Take a power nap in the shade.",
 	"T12": "Build a crafting stump, then scratch a tally mark on it.",
@@ -407,6 +408,7 @@ const QUEST_JOURNAL := [
 	"Coconut water: the sea's apology.",
 	"Tree: 0. Me: 1.",
 	"A roof! Civilization is back, baby.",
+	"A basket. My pockets are finally bigger than my problems.",
 	"Mail! No bills. Best island ever.",
 	"30 minutes of nothing. Perfect.",
 	"Day counter started. Cheerful.",
@@ -571,7 +573,7 @@ const TUT := [
 const QUEST_SHORT := {
 	"T01": "Wake up", "T02": "Open the crate", "T03": "Craft a fishing pole", "T04": "Catch a fish",
 	"T05": "Build a campfire", "T06": "Hang a hammock", "T07": "Drink a coconut", "T08": "Chop a palm",
-	"T09": "Build a shelter", "T10": "Open a bottle", "T11": "Take a nap", "T12": "Tally your days",
+	"T09": "Build a shelter", "S01": "Weave a basket", "T10": "Open a bottle", "T11": "Take a nap", "T12": "Tally your days",
 	"T13": "Cook a fish", "T14": "Build a rain catcher", "T15": "Build a fish trap", "T16": "Make a shovel",
 	"T17": "Dig a garden plot", "T18": "Plant some seeds", "T19": "Harvest the garden", "T20": "Build a sundial",
 }
