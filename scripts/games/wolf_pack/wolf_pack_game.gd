@@ -30,6 +30,7 @@ const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://wolf_pack_save.json"
 const CAMP_PATH := "user://wolf_pack_campaign.json"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
+const Art = preload("res://scripts/games/wolf_pack/wolf_pack_art.gd")
 
 const WORLD_SCALE := 1.0
 ## Scenery per chunk: [sprite id, scale, count]. Ids are full literals on purpose (sprite_lib sync).
@@ -83,6 +84,14 @@ var chunks := {}                     # Vector2i -> Array of [texture, pos, scale
 var cam := Vector2.ZERO
 var zoom: float = 1.0
 var puffs: Array = []                # [pos, age, colour]
+## Effects (2026-11-25 visual overhaul, merged onto the campaign build 2026-11-30): soft world
+## particles and rings, and the air.
+var fx: Array = []                   # [pos, vel, age, life, colour, size0, size1, drag]
+var rings: Array = []                # [pos, age, life, colour, radius]
+var motes: Array = []                # [screen pos, vel, phase, kind]
+var atmo: Control
+var dust_t: float = 0.0
+var _shake_off := Vector2.ZERO        # this frame's screen shake, for rotated sprites
 var banner := ""
 var banner_t: float = 0.0
 var step_t: float = 0.0
@@ -179,6 +188,11 @@ func _build_ui() -> void:
 	field.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	field.draw.connect(_draw_field)
 	add_child(field)
+	atmo = Control.new()
+	atmo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	atmo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	atmo.draw.connect(_draw_atmo)
+	add_child(atmo)
 	hud = Control.new()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -611,6 +625,7 @@ func _process(delta: float) -> void:
 		p[1] += delta
 	puffs = puffs.filter(func(p): return p[1] < 0.7)
 	var h: Dictionary = engine.hero
+	_update_fx(delta, h)
 	if h.v.length() > 150.0:
 		step_t -= delta
 		if step_t <= 0.0:
@@ -640,6 +655,7 @@ func _process(delta: float) -> void:
 		over_t += delta
 		if over_t > 1.4 and not result_recorded:
 			_game_over()
+	atmo.queue_redraw()
 	field.queue_redraw()
 	hud.queue_redraw()
 
@@ -657,7 +673,8 @@ func _handle(evs: Array) -> void:
 	for e in evs:
 		match e[0]:
 			"bite":
-				puffs.append([e[1], 0.0, Color("e8d8b0")])
+				_burst(e[1], 7, Color("efe6d0"), 120.0, 0.45, 10.0, 4.0)
+				_ring(e[1], Color(1, 1, 1, 0.7), 46.0, 0.25)
 				SoundLib.play(self, "impact/punch_medium", -8.0)
 				SoundLib.play(self, "wolf/snarl", -6.0)
 			"pounce":
@@ -666,13 +683,17 @@ func _handle(evs: Array) -> void:
 				SoundLib.play(self, "wolf/snarl", -4.0)
 				_show_banner(tr("Pounce!"), 1.0)
 			"kick":
-				puffs.append([e[1], 0.0, Color("ffcf7a")])
+				_burst(e[1], 10, Color("b89a6a"), 160.0, 0.6, 16.0, 30.0)
+				_ring(e[1], Color("ffcf7a"), 70.0, 0.3)
 				SoundLib.play(self, "impact/punch_heavy", -6.0)
 				SoundLib.play(self, "creature/hurt", -4.0)   # kicked or bitten
 				_vibrate(60)
 				shake = minf(1.0, shake + 0.5)
 			"kill":
-				puffs.append([e[1], 0.0, Color(1, 1, 1)])
+				_burst(e[1], 16, Color("b89a6a"), 200.0, 0.9, 18.0, 44.0)
+				_burst(e[1], 10, Color("ffe2a0"), 90.0, 0.8, 8.0, 2.0)
+				_ring(e[1], Color("ffd98a"), 150.0, 0.55)
+				_ring(e[1], Color(1, 1, 1, 0.8), 80.0, 0.3)
 				SoundLib.play(self, "impact/soft_heavy", -4.0)
 				SoundLib.play(self, "creature/roar", -6.0)
 				if info:
@@ -681,6 +702,9 @@ func _handle(evs: Array) -> void:
 			"fed":
 				SoundLib.play(self, "reward/coin_short", -10.0)
 			"alarm":
+				for el in engine.herd:
+					if el.alive and el.flee:
+						_burst(el.p, 2, Color("b89a6a"), 70.0, 0.5, 12.0, 26.0)
 				SoundLib.play(self, "creature/grunt", -10.0)   # the herd is alarmed
 			"down":
 				SoundLib.play(self, "creature/hurt", -4.0)
@@ -870,6 +894,7 @@ func _draw_field() -> void:
 	var off := Vector2.ZERO
 	if shake > 0.0:
 		off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 8.0
+	_shake_off = off
 	c.draw_set_transform(off)
 	c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.08))
 	if engine.hgt.is_empty():
@@ -956,6 +981,7 @@ func _draw_field() -> void:
 		var sz2: float = (14.0 + p[1] * 50.0) * zoom
 		var q2 := _w2s(p[0])
 		c.draw_rect(Rect2(q2 - Vector2(sz2, sz2) / 2.0, Vector2(sz2, sz2)), Color(p[2], 0.4 * a2))
+	_draw_fx(c)
 	c.draw_set_transform(Vector2.ZERO)
 	# A soft edge darkening, and darker while Sense is on.
 	if engine.sense_t > 0.0:
@@ -978,21 +1004,22 @@ func _draw_scenery(c: CanvasItem, s: Array, hero_screen: Vector2) -> void:
 func _draw_den(c: CanvasItem) -> void:
 	var p := _w2s(engine.den)
 	var k := zoom
-	c.draw_circle(p, 170.0 * k, Color(0.25, 0.2, 0.12, 0.35))
-	c.draw_colored_polygon(PackedVector2Array([p + Vector2(-70, 20) * k, p + Vector2(-50, -40) * k, p + Vector2(0, -62) * k,
-		p + Vector2(50, -40) * k, p + Vector2(70, 20) * k]), Color(0.32, 0.27, 0.2))
-	c.draw_colored_polygon(PackedVector2Array([p + Vector2(-26, 20) * k, p + Vector2(-20, -16) * k, p + Vector2(20, -16) * k, p + Vector2(26, 20) * k]), Color(0.06, 0.05, 0.05))
-	c.draw_string(ThemeDB.fallback_font, p + Vector2(-70, 52) * k, tr("Den"), HORIZONTAL_ALIGNMENT_CENTER, 140.0 * k, int(22.0 * k), Color(1, 1, 1, 0.85))
+	var tex := Art.den()
+	var sz := tex.get_size() * 1.2 * k
+	c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.45, -sz.y * 0.2), Vector2(sz.x * 1.05, sz.y * 0.75)), false)
+	c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.62), sz), false)
+	_place_label(c, p + Vector2(0, 78) * k, tr("Den"), k)
 	if engine.den_hp < 100.0:
 		_hp_bar(c, p + Vector2(-50, -86) * k, 100.0 * k, engine.den_hp / 100.0)
 
 func _draw_landmark(c: CanvasItem) -> void:
 	var p := _w2s(engine.landmark)
 	var k := zoom
-	c.draw_colored_polygon(PackedVector2Array([p + Vector2(-90, 30) * k, p + Vector2(-50, -90) * k, p + Vector2(-10, -50) * k,
-		p + Vector2(30, -150) * k, p + Vector2(90, 30) * k]), Color(0.45, 0.45, 0.43))
-	c.draw_colored_polygon(PackedVector2Array([p + Vector2(30, -150) * k, p + Vector2(60, -60) * k, p + Vector2(90, 30) * k, p + Vector2(40, 30) * k]), Color(0.33, 0.33, 0.32))
-	c.draw_string(ThemeDB.fallback_font, p + Vector2(-90, 62) * k, tr("Howl Point"), HORIZONTAL_ALIGNMENT_CENTER, 180.0 * k, int(22.0 * k), Color(1, 1, 1, 0.85))
+	var tex := Art.spire()
+	var sz := tex.get_size() * 1.1 * k
+	c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.3, -sz.y * 0.15), Vector2(sz.x * 1.2, sz.y * 0.45)), false)
+	c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.88), sz), false)
+	_place_label(c, p + Vector2(0, 54) * k, tr("Howl Point"), k)
 	if engine.reached:
 		c.draw_arc(p + Vector2(0, 10) * k, 130.0 * k, 0, TAU, 32, Color("ffd24a"), 3.0)
 
@@ -1019,23 +1046,18 @@ func _draw_wolf(c: CanvasItem, p: Vector2, v: Vector2, t: float, k: float, role:
 		d = (engine.hero.face as Vector2)
 		if role == "rival" or role == "boss":
 			d = (engine.hero.p - p).normalized() if engine.hero.p != p else Vector2.LEFT
-	var sd := d.orthogonal()
 	var run := sin(t * 14.0) * clampf(v.length() / 200.0, 0.0, 1.0)
-	var body: Color = Color("55585f") if hero else {"chaser": Color("8a6e50"), "attacker": Color("3e4047"), "scout": Color("9a9ca4"),
-		"guardian": Color("6a5a48"), "leader": Color("c9c3b4"), "rival": Color("6b4a4a"), "boss": Color("3a2428")}.get(role, Color("55585f"))
-	var light := Color("c4c7cf") if role != "boss" and role != "rival" else Color("a88a8a")
-	c.draw_line(p + Vector2(4, 6) * k - d * 16.0 * k, p + Vector2(4, 6) * k + d * 14.0 * k, Color(0, 0, 0, 0.28), 13.0 * k)
-	for s in [-1.0, 1.0]:
-		c.draw_line(p + d * 8.0 * k + sd * s * 5.0 * k, p + d * (14.0 + run * 5.0 * s) * k + sd * s * 8.0 * k, body.darkened(0.3), 3.0 * k)
-		c.draw_line(p - d * 9.0 * k + sd * s * 5.0 * k, p - d * (14.0 + run * 5.0 * s) * k + sd * s * 8.0 * k, body.darkened(0.3), 3.0 * k)
-	c.draw_line(p - d * 16.0 * k, p + d * 12.0 * k, body, 12.0 * k)
-	c.draw_line(p - d * 8.0 * k, p + d * 6.0 * k, light, 5.0 * k)
-	c.draw_line(p - d * 16.0 * k, p - d * 30.0 * k + sd * run * 6.0 * k, body, 5.0 * k)
-	var head := p + d * 18.0 * k
-	c.draw_line(head - d * 4.0 * k, head + d * 8.0 * k, body, 10.0 * k)
-	c.draw_line(head + d * 6.0 * k, head + d * 13.0 * k, light, 5.0 * k)
-	for s in [-1.0, 1.0]:
-		c.draw_line(head - d * 3.0 * k + sd * s * 3.0 * k, head - d * 7.0 * k + sd * s * 6.0 * k, body.darkened(0.2), 3.0 * k)
+	# Painted wolf (wolf_pack_art.gd), turned to face where it runs, legs striding. Roles
+	# without their own fur (guardian, rival, boss) wear the leader's, tinted.
+	var fr := 1
+	if v.length() > 20.0:
+		fr = 0 if run < -0.3 else (2 if run > 0.3 else 1)
+	var tint := Color.WHITE
+	match role:
+		"guardian": tint = Color("c8b090")
+		"rival": tint = Color("e0a0a0")
+		"boss": tint = Color("8a6a70")
+	_draw_sprite_animal(c, Art.wolf(role if role in Art.WOLF_FUR else "leader", fr), p, d, k * 0.95, tint)
 	# Role mark above the head: leader chevron, chaser triangle, attacker diamond, scout ring,
 	# guardian square; rivals get a red cross so they are not told apart by colour alone.
 	var m := p + Vector2(0, -34) * k
@@ -1065,33 +1087,13 @@ func _draw_animal(c: CanvasItem, e: Dictionary) -> void:
 	var sp: String = e.sp
 	var k: float = zoom * float({"deer": 1.15, "elk": 1.5, "bison": 1.85}.get(sp, 1.5))
 	var d: Vector2 = (e.v as Vector2).normalized() if e.v.length() > 5.0 else Vector2.RIGHT.rotated(e.wander)
-	var sd := d.orthogonal()
 	var run := sin(engine.time * 16.0 + e.p.x) * clampf(e.v.length() / 200.0, 0.0, 1.0)
-	var col: Color = {"deer": Color("a98a60"), "elk": Color("7a5231"), "bison": Color("45301f")}.get(sp, Color("7a5231"))
-	if e.weak:
-		col = col.lightened(0.14)
-	c.draw_line(p + Vector2(5, 8) * k - d * 22.0 * k, p + Vector2(5, 8) * k + d * 20.0 * k, Color(0, 0, 0, 0.28), 14.0 * k)
-	for s in [-1.0, 1.0]:
-		c.draw_line(p + d * 10.0 * k + sd * s * 5.0 * k, p + d * (18.0 + run * 6.0 * s) * k + sd * s * 8.0 * k, col.darkened(0.35), 3.0 * k)
-		c.draw_line(p - d * 12.0 * k + sd * s * 5.0 * k, p - d * (18.0 + run * 6.0 * s) * k + sd * s * 8.0 * k, col.darkened(0.35), 3.0 * k)
-	c.draw_line(p - d * 22.0 * k, p + d * 16.0 * k, col, 14.0 * k)
-	var head := p + d * 26.0 * k
-	if sp == "bison":
-		# A hump over the shoulders and a heavy head held low.
-		c.draw_line(p + d * 4.0 * k, p + d * 12.0 * k, col.lightened(0.1), 17.0 * k)
-		head = p + d * 24.0 * k
-	c.draw_line(p + d * 14.0 * k, head, col.lightened(0.05), 8.0 * k)
-	c.draw_line(head, head + d * 8.0 * k, col.lightened(0.15), 6.0 * k)
-	var horn := Color("e8dcc0")
-	for s in [-1.0, 1.0]:
-		var base: Vector2 = head - d * 2.0 * k + sd * s * 3.0 * k
-		if sp == "bison":
-			c.draw_line(base, base + sd * s * 7.0 * k + d * 3.0 * k, Color("1c1c1c"), 3.0 * k)
-		else:
-			var tip: Vector2 = base + (sd * s * 0.8 - d * 0.5) * (20.0 if sp == "elk" else 11.0) * k
-			c.draw_line(base, tip, horn, 2.5 * k)
-			if sp == "elk":
-				c.draw_line(base + (tip - base) * 0.5, base + (tip - base) * 0.5 + d * 8.0 * k, horn, 2.0 * k)
+	var fr := 1
+	if e.v.length() > 20.0:
+		fr = 0 if run < -0.3 else (2 if run > 0.3 else 1)
+	# One painted elk sprite for the herd; deer and bison are tinted lighter and darker.
+	var tint: Color = {"deer": Color("e6cf9c"), "elk": Color.WHITE, "bison": Color("7a5f55")}.get(sp, Color.WHITE)
+	_draw_sprite_animal(c, Art.elk(e.weak, fr), p, d, k * 0.78, tint)
 	# Weak target marker (Sense): a diamond with an exclamation. Strong ones: a small ring.
 	var above := p + Vector2(0, -38) * k
 	if engine.sense_t > 0.0:
@@ -1135,10 +1137,7 @@ func _draw_hud() -> void:
 	var y := 32.0
 	var bw := 250.0
 	var h: Dictionary = engine.hero
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.04, 0.08, 0.62)
-	sb.set_corner_radius_all(12)
-	c.draw_style_box(sb, Rect2(x - 10, y - 10, bw + 20, 144))
+	c.draw_style_box(_panel(), Rect2(x - 10, y - 10, bw + 20, 144))
 	_bar(c, x, y, bw, tr("Health"), h.hp / h.max_hp, Color("e86a5a"))
 	_bar(c, x, y + 32, bw, tr("Stamina"), h.stam / h.max_stam, Color("ffd24a"))
 	var hf: float = engine.hunger / 100.0
@@ -1192,17 +1191,32 @@ func _draw_hud() -> void:
 		c.draw_string_outline(font, Vector2(24, by), banner, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 30, 12, Color(0.02, 0.04, 0.1, 0.9 * a))
 		c.draw_string(font, Vector2(24, by), banner, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 30, Color(1, 1, 1, a))
 
+## A rounded bar on a dark track, a light top half for gloss; it pulses when low.
 func _bar(c: CanvasItem, x: float, y: float, bw: float, label: String, f: float, col: Color) -> void:
-	c.draw_string(ThemeDB.fallback_font, Vector2(x, y + 14), label, HORIZONTAL_ALIGNMENT_LEFT, 100, 16, Color(0.9, 0.9, 0.9))
-	c.draw_rect(Rect2(x + 104, y + 2, bw - 104, 14), Color(1, 1, 1, 0.14))
-	c.draw_rect(Rect2(x + 104, y + 2, (bw - 104) * clampf(f, 0.0, 1.0), 14), col)
+	c.draw_string(ThemeDB.fallback_font, Vector2(x, y + 14), label, HORIZONTAL_ALIGNMENT_LEFT, 100, 16, Color(0.92, 0.9, 0.85))
+	var tr_ := StyleBoxFlat.new()
+	tr_.bg_color = Color(0, 0, 0, 0.45)
+	tr_.set_corner_radius_all(7)
+	c.draw_style_box(tr_, Rect2(x + 104, y + 1, bw - 104, 16))
+	var ff := clampf(f, 0.0, 1.0)
+	if ff > 0.01:
+		var fl := StyleBoxFlat.new()
+		var cc := col
+		if ff < 0.25:
+			cc = col.lerp(Color.WHITE, 0.35 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)))
+		fl.bg_color = cc
+		fl.set_corner_radius_all(7)
+		c.draw_style_box(fl, Rect2(x + 104, y + 1, maxf(14.0, (bw - 104) * ff), 16))
+		c.draw_rect(Rect2(x + 110, y + 3, maxf(2.0, (bw - 104) * ff - 12.0), 5), Color(1, 1, 1, 0.22))
 
 func _draw_minimap(c: CanvasItem, at: Vector2) -> void:
 	var w := 220.0
 	var hgt: float = w * float(engine.H) / float(engine.W)
-	c.draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, hgt + 6)), Color(0, 0, 0, 0.65))
+	c.draw_style_box(_panel(), Rect2(at - Vector2(6, 6), Vector2(w + 12, hgt + 12)))
+	c.draw_rect(Rect2(at, Vector2(w, hgt)), Color(0.03, 0.04, 0.06))
 	if fog_tex:
 		c.draw_texture_rect(fog_tex, Rect2(at, Vector2(w, hgt)), false)
+	c.draw_string(ThemeDB.fallback_font, at + Vector2(w - 16, 16), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.95, 0.8, 0.8))
 	var sc: float = w / float(engine.W)
 	# The landmark is visible from the start (design §8); the den too.
 	var lm: Vector2 = at + (engine.landmark as Vector2) * sc
@@ -1260,8 +1274,8 @@ func _draw_home_logo(c: Control) -> void:
 	var o := c.size / 2.0
 	var moon := Color("f4f1de")
 	var mc := o + Vector2(70, -55) * k
-	for i in 4:
-		c.draw_circle(mc, (64.0 + i * 16.0) * k, Color(moon, 0.06))
+	# Moon glow: one soft disc, not stacked rings (they showed as bands).
+	c.draw_texture_rect(Art.tex("soft", 0), Rect2(mc - Vector2(150, 150) * k, Vector2(300, 300) * k), false, Color(moon, 0.35))
 	c.draw_circle(mc, 58.0 * k, moon)
 	c.draw_circle(mc + Vector2(-16, -12) * k, 9.0 * k, Color(moon.darkened(0.08)))
 	c.draw_circle(mc + Vector2(14, 16) * k, 6.0 * k, Color(moon.darkened(0.08)))
@@ -1276,7 +1290,14 @@ func _draw_home_logo(c: Control) -> void:
 	_howler(c, o + Vector2(-4, 34) * k, k * 0.85, near, false)
 	_howler(c, o + Vector2(74, 8) * k, k * 1.05, near, false)
 	_howler(c, o + Vector2(150, 40) * k, k * 0.8, near, true)
-	c.draw_rect(Rect2(o + Vector2(-220, 128) * k, Vector2(440, 40) * k), near)
+	# (The hard ground bar under the trees went in the 2026-11-25 overhaul: a soft fade below.)
+	# Mist drifting through the trees, and a soft fade so the ground has no hard edge.
+	var soft := Art.tex("soft", 0)
+	var tm := float(Time.get_ticks_msec()) / 1000.0
+	for i in 5:
+		var mx := fposmod(i * 97.0 + tm * (6.0 + i * 2.0), 520.0) - 260.0
+		c.draw_texture_rect(soft, Rect2(o + Vector2(mx - 90.0, 92.0 + i * 9.0) * k, Vector2(180, 46) * k), false, Color(0.7, 0.78, 0.92, 0.12))
+	c.draw_texture_rect(soft, Rect2(o + Vector2(-300, 120) * k, Vector2(600, 110) * k), false, Color(0.02, 0.03, 0.07, 0.9))
 
 func _pine(c: CanvasItem, base: Vector2, h: float, col: Color) -> void:
 	for j in 3:
@@ -1375,3 +1396,104 @@ func _help_meal() -> bool:
 		SoundLib.play(self, "reward/powerup")
 		return true
 	return false
+
+# ---------- painted look (2026-11-25 visual overhaul) ----------
+
+## A place name on a soft dark plate.
+func _place_label(c: CanvasItem, at: Vector2, t: String, k: float) -> void:
+	var font := ThemeDB.fallback_font
+	var fs := int(clampf(22.0 * k, 14.0, 26.0))
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.05, 0.06, 0.55)
+	sb.set_corner_radius_all(10)
+	c.draw_style_box(sb, Rect2(at - Vector2(w / 2.0, fs * 0.9), Vector2(w, fs * 1.4)))
+	c.draw_string(font, at + Vector2(-w / 2.0, fs * 0.25), t, HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(1, 0.96, 0.86))
+
+## The HUD's panel look: dark glass, a thin warm rim, a drop shadow.
+func _panel() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.05, 0.06, 0.72)
+	sb.set_corner_radius_all(14)
+	sb.border_color = Color(1.0, 0.88, 0.6, 0.28)
+	sb.set_border_width_all(2)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 6
+	return sb
+
+## A painted animal sprite (drawn facing +x) turned to direction d, centred on p, with
+## a soft shadow to the lower right.
+func _draw_sprite_animal(c: CanvasItem, tex: Texture2D, p: Vector2, d: Vector2, sc: float, tint: Color = Color.WHITE) -> void:
+	var sz := tex.get_size() * sc
+	var shd := Art.tex("shadow", 0)
+	c.draw_texture_rect(shd, Rect2(p + Vector2(5, 7) * sc - Vector2(sz.x, sz.x * 0.5) * 0.45, Vector2(sz.x, sz.x * 0.5) * 0.9), false)
+	c.draw_set_transform(p + _shake_off, d.angle(), Vector2(sc, sc))
+	c.draw_texture_rect(tex, Rect2(-tex.get_size() / 2.0, tex.get_size()), false, tint)
+	c.draw_set_transform(_shake_off)
+
+func _burst(at: Vector2, n: int, col: Color, speed: float, life: float, s0: float, s1: float) -> void:
+	for i in n:
+		var a := randf() * TAU
+		var v := Vector2.RIGHT.rotated(a) * speed * randf_range(0.4, 1.0)
+		fx.append([at + v * 0.05, v, 0.0, life * randf_range(0.7, 1.1), col, s0, s1, 3.0])
+
+func _ring(at: Vector2, col: Color, radius: float, life: float) -> void:
+	rings.append([at, 0.0, life, col, radius])
+
+func _update_fx(delta: float, h: Dictionary) -> void:
+	for q in fx:
+		q[2] += delta
+		q[0] += q[1] * delta
+		q[1] *= maxf(0.0, 1.0 - q[7] * delta)
+	fx = fx.filter(func(q): return q[2] < q[3])
+	for r in rings:
+		r[1] += delta
+	rings = rings.filter(func(r): return r[1] < r[2])
+	# Sprint dust behind the hero's feet.
+	dust_t -= delta
+	var spd: float = (h.v as Vector2).length()
+	if dust_t <= 0.0 and spd > 280.0:
+		dust_t = 0.07
+		_burst(h.p - (h.v as Vector2).normalized() * 18.0, 2, Color("b89a6a"), 40.0, 0.55, 8.0, 22.0)
+	if fx.size() > 220:
+		fx = fx.slice(fx.size() - 220)
+	# The air: leaves and seed fluff riding a slow breeze, in screen space.
+	if motes.is_empty() and size.x > 0.0:
+		for i in 34:
+			motes.append([Vector2(randf() * size.x, randf() * size.y), Vector2(randf_range(18, 40), randf_range(6, 18)), randf() * TAU, i % 3 == 0])
+	for m in motes:
+		m[2] += delta
+		m[0] += (m[1] + Vector2(sin(m[2] * 1.3) * 14.0, cos(m[2] * 0.9) * 6.0)) * delta
+		if m[0].x > size.x + 20.0 or m[0].y > size.y + 20.0:
+			m[0] = Vector2(-10.0, randf() * size.y) if randf() < 0.6 else Vector2(randf() * size.x, -10.0)
+
+func _draw_fx(c: CanvasItem) -> void:
+	var soft := Art.tex("soft", 0)
+	for q in fx:
+		var t: float = q[2] / q[3]
+		var sz: float = lerpf(q[5], q[6], t) * zoom * 2.0
+		var col: Color = q[4]
+		col.a *= (1.0 - t) * 0.75
+		var sp := _w2s(q[0])
+		c.draw_texture_rect(soft, Rect2(sp - Vector2(sz, sz) / 2.0, Vector2(sz, sz)), false, col)
+	for r in rings:
+		var t2: float = r[1] / r[2]
+		var col2: Color = r[3]
+		col2.a *= 1.0 - t2
+		c.draw_arc(_w2s(r[0]), lerpf(0.3, 1.0, sqrt(t2)) * float(r[4]) * zoom, 0.0, TAU, 28, col2, 3.0 * (1.0 - t2) + 1.0)
+
+## Over the world, under the HUD: drifting leaves and fluff, a warm light from the
+## top-left, and a soft vignette.
+func _draw_atmo() -> void:
+	if not started and not engine.is_over():
+		return
+	var c := atmo
+	var soft := Art.tex("soft", 0)
+	c.draw_texture_rect(soft, Rect2(Vector2(-size.x * 0.5, -size.y * 0.6), size * 1.3), false, Color(1.0, 0.86, 0.6, 0.10))
+	for m in motes:
+		var tex := Art.mote(1 if m[3] else 0)
+		var s2 := 12.0 if m[3] else 16.0
+		c.draw_set_transform(m[0], m[2] * 2.0 if not m[3] else 0.0, Vector2.ONE)
+		c.draw_texture_rect(tex, Rect2(-Vector2(s2, s2) / 2.0, Vector2(s2, s2)), false, Color(1, 1, 1, 0.75))
+	c.draw_set_transform(Vector2.ZERO)
+	c.draw_texture_rect(Art.vignette(), Rect2(Vector2.ZERO, size), false)
