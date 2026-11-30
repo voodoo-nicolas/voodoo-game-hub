@@ -13925,5 +13925,18 @@
  "Freeze the archer who aims best with an Ice arrow, then deal with the others.": "Congela con una flecha de Hielo al arquero que mejor apunta y ocúpate de los demás.",
  "Buy the Shield early: it buys you time when several archers shoot at once.": "Compra el Escudo pronto: te da tiempo cuando varios arqueros disparan a la vez.",
  "Arrows fly in an arc because gravity pulls them down from the moment they leave the bow.": "Las flechas vuelan en arco porque la gravedad las tira hacia abajo desde que salen del arco.",
- "In longbow archery the strongest shots were launched at about 45 degrees to get the longest range.": "En el tiro con arco largo, los disparos de más alcance se lanzaban a unos 45 grados."
+ "In longbow archery the strongest shots were launched at about 45 degrees to get the longest range.": "En el tiro con arco largo, los disparos de más alcance se lanzaban a unos 45 grados.",
+ "YOU": "TÚ",
+ "BOT": "BOT",
+ "P1": "J1",
+ "P2": "J2",
+ "Miss": "Fallo",
+ "2P": "2J",
+ "SUDDEN DEATH": "MUERTE SÚBITA",
+ "BOT'S TURN": "TURNO DEL BOT",
+ "%s'S TURN": "TURNO DE %s",
+ "Arrows left: %d / %d": "Flechas restantes: %d / %d",
+ "Drag to aim, release to fire": "Arrastra para apuntar, suelta para disparar",
+ "Archery Duel": "Duelo de arco",
+ "Read the wind. Hit the gold.": "Lee el viento. Apunta al centro dorado."
 }

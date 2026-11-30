@@ -673,6 +673,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # STANDARDS §17 (owner, 2026-11-08): every catalog game offers helps (3 per game,
 # one back 24 h after the last used) through the Landing kit's pool -- except these.
 NO_HELPS = {
+    "archery": "head-to-head duel: a help would favour one shooter",
     "voodoo_iq": "a scored test: a help would change what the score means",
     "trace_it": "a tracing tool with no score or fail state",
     "trivia_battle": "head to head on one phone: a help favours one player",
