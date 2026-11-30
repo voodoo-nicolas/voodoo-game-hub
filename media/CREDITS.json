@@ -10059,6 +10059,28 @@
    "url": "",
    "date": "2026-11-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/ink_ninja/tile.webp",
+   "what": "Hub art for ink_ninja (tile 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ink ninja/Ink Ninja Preview Image.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-11-30",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/ink_ninja/hero.webp",
+   "what": "Hub art for ink_ninja (hero 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ink ninja/Ink Ninja Preview Image.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-11-30",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   }
  ]
 }

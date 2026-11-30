@@ -22,6 +22,7 @@ ART = {
     "sky_archers": "3/drive-download-20261130T014148Z-1-001/Archery Clash/Archery Clash preview.jpg",
     "wolf_pack": "Stonewater preview.jpg",
     "fortune_ball": "Fortune Ball.jpg",
+    "ink_ninja": "ink ninja/Ink Ninja Preview Image.jpg",
 }
 
 def cover(im, w, h):
