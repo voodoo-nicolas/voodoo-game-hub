@@ -1,6 +1,6 @@
 extends Control
 
-## Archery Duel: six arrows each, closest to the middle wins. Drag to aim, let go to
+## Archery Master: six arrows each, closest to the middle wins. Drag to aim, let go to
 ## fire, read the wind. Vs the computer (Easy/Normal/Hard) or two players passing the phone.
 ## All art is drawn in code (flat-vector scenery, target, bow), nothing imported.
 ## Landing menu style: S6 Stone Slabs (docs/MENU_STYLES.md): casual flat-vector look.
@@ -17,7 +17,8 @@ const TITLE_FOR_HOME := HELP.TITLE
 const LEVELS := ["Easy", "Normal", "Hard"]
 const P_COLORS := [Color("ff5a4e"), Color("12b8ff")]
 const FLY_TIME := 0.42
-const SHOW_TIME := 1.0
+const SHOW_TIME := 1.4
+const ZOOM_MAX := 2.1    # camera push-in on the hit, like the reference game
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
@@ -283,6 +284,11 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(cx - mh * 0.9, horizon), Vector2(cx, horizon - mh), Vector2(cx + mh * 0.9, horizon)]),
 			Color("86d3df"))
 	draw_rect(Rect2(0, horizon, w, h - horizon), Color("75c944"))
+	# Camera push-in on the hit after each shot: scenery + board + arrows scale around it.
+	var z := _zoom()
+	if z > 1.001:
+		var hit: Vector2 = _tc() + (last_shot["pos"] as Vector2) * _target_r()
+		draw_set_transform(size * 0.5 - hit * z, 0.0, Vector2(z, z))
 	var base := Vector2(w * 0.5, horizon)
 	draw_line(base, Vector2(w * 0.5, h), Color.WHITE, 8.0)
 	draw_line(base + Vector2(-w * 0.1, 0), Vector2(-w * 0.2, h), Color(1, 1, 1, 0.9), 4.0)
@@ -292,9 +298,18 @@ func _draw() -> void:
 		_tree(Vector2(w * t[0], horizon), t[1])
 	_draw_target()
 	_draw_arrows()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_crosshair()
 	_draw_bow()
 	_draw_hud()
+
+## 1.0 while aiming; during "show" eases in to ZOOM_MAX, holds, eases back out.
+func _zoom() -> float:
+	if state != "show" or last_shot.is_empty():
+		return 1.0
+	var k := clampf(minf(show_t / 0.3, (SHOW_TIME - show_t) / 0.3), 0.0, 1.0)
+	k = k * k * (3.0 - 2.0 * k)
+	return lerpf(1.0, ZOOM_MAX, k)
 
 func _tree(foot: Vector2, s: float) -> void:
 	var u := size.x * 0.12 * s

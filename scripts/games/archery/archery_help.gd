@@ -3,7 +3,7 @@ extends RefCounted
 ## How to Play text and stats for GameInfo (scripts/common/game_info.gd).
 
 const ID := "archery"
-const TITLE := "Archery Duel"
+const TITLE := "Archery Master"
 const GOAL := "Out-shoot your opponent: most points after six arrows each wins."
 const HOW := [
 	"You and your opponent take turns. Each of you fires six arrows at the target.",

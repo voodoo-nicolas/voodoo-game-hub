@@ -13,7 +13,7 @@ const STRINGS := {
 		"All": "Todos",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
-		"Archery Duel": "Duelo de arco",
+		"Archery Master": "Maestro del arco",
 		"Arrows left: %d / %d": "Flechas restantes: %d / %d",
 		"BOT'S TURN": "TURNO DEL BOT",
 		"Back": "Volver",

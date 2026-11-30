@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Pure game logic for Archery Duel -- no Nodes, no UI, headless-testable.
+## Pure game logic for Archery Master -- no Nodes, no UI, headless-testable.
 ## Target space: the board's centre is (0,0), its outer ring has radius 1.0, x right, y down.
 ## Ten rings of 0.1 each: 10 points in the middle, 1 on the outer edge, 0 = miss the rings.
 
