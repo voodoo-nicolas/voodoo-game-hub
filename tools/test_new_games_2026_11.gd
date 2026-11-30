@@ -22,6 +22,7 @@ func _init() -> void:
 	_guess_person()
 	_water_flow()
 	_tank_clash()
+	_word_wheel()
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -253,3 +254,33 @@ func _tank_clash() -> void:
 	_check(cpu_wins >= 6, "tank_clash Hard CPU beats a sitting tank (%d/10)" % cpu_wins)
 	print("tank_clash CPU wins vs a sitting tank in 10 min: %d/10" % cpu_wins)
 	print("tank_clash ok")
+
+## Word Wheel (added later the same day): every level's crossword is consistent,
+## every word can be spelt from the wheel, and finding all words finishes it.
+func _word_wheel() -> void:
+	var E = load("res://scripts/games/word_wheel/word_wheel_engine.gd")
+	var e = E.new()
+	for lang in ["en", "es"]:
+		_check(E.count(lang) >= 100, "word_wheel %s level count" % lang)
+		for i in E.count(lang):
+			e.load_level(lang, i)
+			_check(e.words.size() >= 4, "word_wheel %s %d words" % [lang, i])
+			var seen := {}
+			for wd in e.words:
+				var word: String = wd[0]
+				var pool: String = e.letters
+				for ch in word:
+					var k := pool.find(ch)
+					_check(k >= 0, "word_wheel %s %d %s from wheel" % [lang, i, word])
+					if k >= 0:
+						pool = pool.substr(0, k) + pool.substr(k + 1)
+				for k in word.length():
+					var c := Vector2i(int(wd[1]) + (k if int(wd[3]) == 0 else 0), int(wd[2]) + (k if int(wd[3]) == 1 else 0))
+					_check(not seen.has(c) or seen[c] == word[k], "word_wheel %s %d crossing %s" % [lang, i, word])
+					seen[c] = word[k]
+			for wd in e.words:
+				_check(e.try_word(wd[0]) == "found", "word_wheel %s %d find" % [lang, i])
+			_check(e.done(), "word_wheel %s %d done" % [lang, i])
+	e.load_level("en", 5)
+	_check(e.hint() and e.revealed.size() == 1, "word_wheel hint")
+	print("word_wheel ok")

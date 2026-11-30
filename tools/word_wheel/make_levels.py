@@ -1,0 +1,160 @@
+"""Builds Word Wheel levels from the game's own word lists (words_en.txt / words_es.txt,
+written for this game, 2026-11-30) and writes scripts/games/word_wheel/word_wheel_levels.gd.
+
+Each level: the wheel letters (a base word's letters, shuffled), the words to find laid out
+as a small crossword (every word crosses another, no two words touch side by side), and the
+bonus words (other list words the letters make). Seeded: same output every run.
+    python tools/word_wheel/make_levels.py
+"""
+import random
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).parent
+OUT = HERE.parent.parent / "scripts/games/word_wheel/word_wheel_levels.gd"
+LEVELS_PER_LANG = 160
+MAX_SIZE = 10
+
+
+def load(name):
+    words = []
+    for w in (HERE / name).read_text(encoding="utf-8").split():
+        w = w.strip().upper()
+        if 3 <= len(w) <= 8 and w.isalpha() and w not in words:
+            words.append(w)
+    return words
+
+
+def fits(word, letters):
+    need, have = Counter(word), Counter(letters)
+    return all(have[c] >= n for c, n in need.items())
+
+
+def place_all(words):
+    """Greedy crossword: returns {word: (x, y, horizontal)} for the words it could place."""
+    grid = {}
+    placed = {}
+
+    def cells(w, x, y, h):
+        return [((x + i, y) if h else (x, y + i)) for i in range(len(w))]
+
+    def ok(w, x, y, h):
+        cs = cells(w, x, y, h)
+        crosses = 0
+        before = (x - 1, y) if h else (x, y - 1)
+        after = (x + len(w), y) if h else (x, y + len(w))
+        if before in grid or after in grid:
+            return False
+        for i, c in enumerate(cs):
+            if c in grid:
+                if grid[c][0] != w[i] or grid[c][1] == h:
+                    return False
+                crosses += 1
+            else:
+                # No side neighbours (would make unintended words).
+                n1 = (c[0], c[1] - 1) if h else (c[0] - 1, c[1])
+                n2 = (c[0], c[1] + 1) if h else (c[0] + 1, c[1])
+                if n1 in grid or n2 in grid:
+                    return False
+        if crosses == 0 and grid:
+            return False
+        xs = [p[0] for p in list(grid) + cs]
+        ys = [p[1] for p in list(grid) + cs]
+        return max(xs) - min(xs) < MAX_SIZE and max(ys) - min(ys) < MAX_SIZE
+
+    def put(w, x, y, h):
+        for i, c in enumerate(cells(w, x, y, h)):
+            grid[c] = (w[i], h)
+        placed[w] = (x, y, h)
+
+    put(words[0], 0, 0, True)
+    for w in words[1:]:
+        best = None
+        for pw, (px, py, ph) in placed.items():
+            for i, a in enumerate(pw):
+                for j, b in enumerate(w):
+                    if a != b:
+                        continue
+                    if ph:
+                        x, y, h = px + i, py - j, False
+                    else:
+                        x, y, h = px - j, py + i, True
+                    if ok(w, x, y, h):
+                        best = (x, y, h)
+                        break
+                if best:
+                    break
+            if best:
+                break
+        if best:
+            put(w, *best)
+    return placed
+
+
+def make(lang, words, seed):
+    rnd = random.Random(seed)
+    bases = [w for w in words if 5 <= len(w) <= 7]
+    rnd.shuffle(bases)
+    levels = []
+    used_bases = set()
+    for base in bases:
+        letters = "".join(sorted(base))
+        if letters in used_bases:
+            continue
+        cands = [w for w in words if w != base and fits(w, base)]
+        if len(cands) < 3:
+            continue
+        cands.sort(key=lambda w: (-len(w), w))
+        want = rnd.randint(3, 6)
+        order = [base] + cands[:want + 3]
+        placed = place_all(order)
+        if len(placed) < 4:
+            continue
+        ws = [w for w in order if w in placed][: want + 1]
+        placed = place_all(ws)
+        if len(placed) < 4:
+            continue
+        minx = min(p[0] for p in placed.values())
+        miny = min(p[1] for p in placed.values())
+        entry = []
+        for w, (x, y, h) in placed.items():
+            entry.append([w, x - minx, y - miny, 0 if h else 1])
+        wheel = list(base)
+        rnd.shuffle(wheel)
+        bonus = [w for w in cands if w not in placed]
+        levels.append({"letters": "".join(wheel), "words": entry, "bonus": bonus})
+        used_bases.add(letters)
+    # Easy first: fewer letters, fewer words.
+    levels.sort(key=lambda l: (len(l["letters"]), len(l["words"]), l["letters"]))
+    return levels[:LEVELS_PER_LANG]
+
+
+def gd_value(v):
+    if isinstance(v, str):
+        return '"' + v + '"'
+    if isinstance(v, list):
+        return "[" + ", ".join(gd_value(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ", ".join('"%s": %s' % (k, gd_value(x)) for k, x in v.items()) + "}"
+    return str(v)
+
+
+def main():
+    out = ["extends RefCounted", "",
+           "## GENERATED by tools/word_wheel/make_levels.py from the game's own word lists. Do not edit.",
+           "## Level: letters (wheel), words [[word, x, y, 0 across / 1 down], ...], bonus words.", ""]
+    counts = {}
+    for lang, seed in (("en", 11), ("es", 23)):
+        lv = make(lang, load("words_%s.txt" % lang), seed)
+        counts[lang] = len(lv)
+        out.append("const %s := [" % lang.upper())
+        for l in lv:
+            out.append("\t" + gd_value(l) + ",")
+        out.append("]")
+        out.append("")
+    OUT.write_text("\n".join(out), encoding="utf-8", newline="\n")
+    print("levels", counts)
+
+
+if __name__ == "__main__":
+    main()
