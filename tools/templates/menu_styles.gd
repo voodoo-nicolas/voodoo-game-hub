@@ -1584,7 +1584,7 @@ class MenuLanding extends Control:
 		var pitch := clampf(inner.size.y / float(maxi(1, mains.size())), 52.0, 78.0)
 		var fs := int(clampf(pitch * 0.34, 17.0, 26.0))
 		var used := pitch * float(mains.size())
-		var y := inner.position.y + maxf(0.0, (inner.size.y - used) * 0.4)
+		var y := inner.position.y + maxf(0.0, (inner.size.y - used) * 0.15)
 		for i in mains.size():
 			var b: Button = mains[i].btn
 			b.add_theme_font_size_override("font_size", fs)
@@ -1678,7 +1678,7 @@ class MenuLanding extends Control:
 		var gap := 12.0
 		var bh := clampf((inner.size.y - gap * float(mains.size() - 1)) / float(maxi(1, mains.size())), 52.0, 84.0)
 		var fs := int(clampf(bh * 0.36, 18.0, 30.0))
-		var y := inner.position.y + maxf(0.0, (inner.size.y - (bh + gap) * float(mains.size()) + gap) * 0.4)
+		var y := inner.position.y + maxf(0.0, (inner.size.y - (bh + gap) * float(mains.size()) + gap) * 0.2)
 		for e in mains:
 			var b: Button = e.btn
 			b.add_theme_font_size_override("font_size", fs)

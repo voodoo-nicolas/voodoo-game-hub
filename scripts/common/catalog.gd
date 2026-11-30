@@ -42,6 +42,12 @@ signal catalog_changed
 ## [{name, icon, games: [game]}]. A game is {title, icon} for a "coming soon"
 ## placeholder, or {id, title, icon, scene, version, url, min_build}.
 var categories: Array = []
+## The hub's hidden "dev" category (games not finished yet) is shown only to accounts listed in
+## the Supabase `testers` table (supabase/migrations/20261130000000_testers.sql). HubData.sync_tester()
+## sets this after sign-in; the answer is cached in user://tester.json so it also works offline.
+const DEV_CATEGORY := "dev"
+const TESTER_PATH := "user://tester.json"
+var dev_access := false
 var _games_by_id: Dictionary = {}
 ## Ids of archived games (see the header), for screens that list games from
 ## saved stats rather than from `categories`.
@@ -74,6 +80,12 @@ var _manifest_waiters: Array[Callable] = []
 ## Set once the hub has checked GitHub for a newer APK this session, so
 ## returning to the hub doesn't re-hit the rate-limited API or re-nag.
 var app_update_checked := false
+## The manifest's top-level "store" block (read by the Store autoload).
+var store_config: Dictionary = {}
+## Layout D (v0.43): Home banner picks and the first-launch "Start here" row (manifest top level).
+var featured: Array = []
+var starter: Array = []
+const Categories = preload("res://scripts/hub/categories.gd")
 
 ## Age ratings (since v0.35, compliance pack Task 4). Each manifest game has
 ## "content": {"min_age", "descriptors", "notes"}. When the manifest carries any
@@ -91,7 +103,11 @@ var _ratings_active := false
 func _ready() -> void:
 	# Keep working while a game is paused (GameInfo pauses the tree).
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Lang.changed.connect(_on_language_changed.unbind(1))
+	var tcache = SaveUtil.read(TESTER_PATH)
+	dev_access = tcache is Dictionary and bool(tcache.get("ok", false))
+	var au := get_node_or_null("/root/Auth")
+	if au != null and au.has_signal("signed_out"):
+		au.signed_out.connect(_on_signed_out)
 	DirAccess.make_dir_recursive_absolute(PACKS_DIR)
 	_remove_partial_downloads()
 
@@ -278,6 +294,8 @@ func _apply_manifest(data: Variant) -> bool:
 			"url": str(entry.get("url", Config.PACK_BASE_URL + str(id) + ".pck")),
 			"scene": str(entry.get("scene", "res://scenes/games/%s/%s.tscn" % [id, id])),
 			"min_build": int(entry.get("min_build", 0)),
+			# Since v0.43 (Layout D): when the pack version last changed (Home "Recently updated").
+			"updated": str(entry.get("updated", "")),
 		}
 
 	var archived := {}
@@ -340,6 +358,16 @@ func _apply_manifest(data: Variant) -> bool:
 			game["content_notes"] = str(content.get("notes", "")) if typeof(content) == TYPE_DICTIONARY else ""
 			if typeof(content) == TYPE_DICTIONARY:
 				ratings_seen = true
+			# Store (docs/monetization/PLAN.md): free forever, no trial needed.
+			game["free"] = bool(raw_game.get("free", false))
+			# Since v0.43, Layout D (scripts/hub/categories.gd): the game's category id (unknown
+			# or missing = the fallback; older apps read the old groups instead), lowercase
+			# tags for search and its filter chips, and the date it was added (Home "New").
+			var cat_id := str(raw_game.get("category", ""))
+			game["category"] = cat_id if Categories.is_valid(cat_id) else str(Categories.FROM_OLD.get(str(raw_cat.get("name", "")), Categories.FALLBACK))
+			var tags = raw_game.get("tags", [])
+			game["tags"] = tags.map(func(x): return str(x).to_lower()) if tags is Array else []
+			game["added"] = str(raw_game.get("added", ""))
 			cat_games.append(game)
 		cat_games.sort_custom(_family_less)
 		var category := {
@@ -361,7 +389,48 @@ func _apply_manifest(data: Variant) -> bool:
 	categories = refiltered()
 	_games_by_id = games_by_id
 	archived_ids = archived
+	# The Store autoload's switch: {"enabled", "trial_days", "promos"}; missing = off.
+	store_config = data.get("store") if data.get("store") is Dictionary else {}
+	# Layout D Home: the owner's picks (manifest top level; missing / archived ids are skipped).
+	featured = _id_list(data.get("featured"))
+	starter = _id_list(data.get("starter"))
 	return true
+
+func _id_list(v: Variant) -> Array:
+	var out: Array = []
+	if v is Array:
+		for x in v:
+			if typeof(x) == TYPE_STRING and not archived_ids.has(x) and _games_by_id.has(x) and not out.has(x):
+				out.append(x)
+	return out
+
+## Every listed game the player may see (age filter applied), each once, in category order.
+func all_games() -> Array:
+	var out: Array = []
+	var seen := {}
+	for cat in categories:
+		for g in cat.games:
+			var id := str(g.get("id", ""))
+			if id != "" and not seen.has(id):
+				if not dev_access and str(g.get("category", "")) == DEV_CATEGORY:
+					continue   # unfinished games: testers only
+				seen[id] = true
+				out.append(g)
+	return out
+
+func set_dev_access(ok: bool) -> void:
+	if ok == dev_access:
+		return
+	dev_access = ok
+	catalog_changed.emit()
+
+func _on_signed_out() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TESTER_PATH))
+	set_dev_access(false)
+
+## The games of one Layout D category id, in the old groups' order (family, then title).
+func games_in(category_id: String) -> Array:
+	return all_games().filter(func(g): return str(g.get("category", "")) == category_id)
 
 ## Category order: by family (a game without one counts as its own family),
 ## then title; "coming soon" placeholders (no id) last. English titles, so the
@@ -482,19 +551,7 @@ func refiltered() -> Array:
 		var copy: Dictionary = cat.duplicate()
 		copy["games"] = kept
 		out.append(copy)
-	# Owner 2026-11-30: categories listed alphabetically, by the name the player
-	# reads (Spanish names sort in Spanish); the manifest order no longer matters.
-	out.sort_custom(_category_less)
 	return out
-
-func _category_less(a: Dictionary, b: Dictionary) -> bool:
-	return Lang.pick(a, "name").naturalnocasecmp_to(Lang.pick(b, "name")) < 0
-
-## A language switch re-sorts the categories (their names change).
-func _on_language_changed() -> void:
-	if not _all_categories.is_empty():
-		categories = refiltered()
-		catalog_changed.emit()
 
 ## How many games the player's age bracket hides.
 func locked_count() -> int:
@@ -795,6 +852,11 @@ func check_app_update(on_newer: Callable, on_none: Callable = Callable()) -> voi
 					return
 		_safe_call(on_none, [true])
 	)
+
+## Builds for the Play Store carry the "play" custom feature (its export
+## preset): Play installs updates, so the GitHub release check is skipped.
+static func is_play_build() -> bool:
+	return OS.has_feature("play")
 
 ## Dotted versions compared numerically segment by segment ("0.10.0" > "0.9.1").
 static func is_newer_version(remote: String, local: String) -> bool:

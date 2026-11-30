@@ -51,8 +51,17 @@ const ART_GROUP := {
 static func art_group(id: String) -> String:
 	return str(ART_GROUP.get(id, ""))
 
+## In display order: alphabetical by the label the player reads (owner 2026-11-30; Spanish sorts
+## in Spanish), "In development" always last. LIST's own order no longer matters.
 static func ids() -> Array:
-	return LIST.map(func(c): return c.id)
+	var out: Array = LIST.map(func(c): return c.id)
+	out.sort_custom(_label_less)
+	return out
+
+static func _label_less(a: String, b: String) -> bool:
+	if (a == DEV_ID) != (b == DEV_ID):
+		return b == DEV_ID
+	return label(a).naturalnocasecmp_to(label(b)) < 0
 
 static func is_valid(id: String) -> bool:
 	return ids().has(id)
