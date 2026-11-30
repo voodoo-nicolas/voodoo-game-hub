@@ -31,6 +31,7 @@ const V0 := 820.0           # muzzle speed, m/s
 const GRAV := 9.81
 const ZERO_M := 300.0       # the rifle is zeroed at 300 m
 const MAG := 5
+const HP_MAX := 100.0
 const BOLT_S := 1.1         # bolt cycle between shots
 const RELOAD_S := 2.6
 const BREATH := 4.2         # seconds per breath at rest
@@ -44,7 +45,7 @@ const HEAD_R := 0.13
 const BODY_W := 0.52
 const TRUCK_L := 6.5        # truck length, m
 const LEVELS := ["Easy", "Normal", "Hard"]
-const SWAY_K := [0.6, 1.0, 1.35]
+const SWAY_K := [0.7, 1.15, 1.5]   # owner 2026-11-29: harder (was 0.6, 1.0, 1.35)
 const LOCATIONS := ["alpine", "desert", "harbour", "canyon", "jungle", "city"]
 const LOC_NAMES := {"alpine": "Alpine Pass", "desert": "Dust Basin", "harbour": "Grey Harbour",
 	"canyon": "Canyon Railway", "jungle": "Jungle Temple", "city": "Night City"}
@@ -79,13 +80,19 @@ const LAYOUT := {
 			{"t": "tower", "x": 420, "d": 760, "w": 4, "h": 9},
 			{"t": "tent", "x": 1340, "d": 880, "w": 7, "h": 3},
 			{"t": "sandbags", "x": 2020, "d": 900, "w": 7, "h": 1.1},
+			{"t": "tent", "x": 300, "d": 340, "w": 6, "h": 2.8},
+			{"t": "sandbags", "x": 1260, "d": 240, "w": 5, "h": 1.1},
+			{"t": "jeep", "x": 2150, "d": 470, "w": 4.5, "h": 2.0},
+			{"t": "hut", "x": 1900, "d": 760, "w": 7, "h": 3.5},
+			{"t": "sandbags", "x": 620, "d": 680, "w": 6, "h": 1.1},
 		],
 		"road": [[-80, 150], [520, 200], [1000, 300], [1400, 470], [1650, 700], [1800, 1000]],
 		"posts": [[720, 204, 0.0, 0.0], [1120, 290, 8.0, 0.35], [1480, 326, 0.0, 0.0], [985, 422, 0.0, 0.45],
 			[1820, 256, 0.0, 0.0], [820, 565, 0.0, 0.0], [1700, 625, 0.0, 0.0], [420, 760, 9.0, 0.35],
-			[1360, 882, 0.0, 0.0], [2020, 902, 0.0, 0.45]],
+			[1360, 882, 0.0, 0.0], [2020, 902, 0.0, 0.45],
+			[300, 342, 0.0, 0.0], [1260, 242, 0.0, 0.45], [2120, 472, 0.0, 0.0], [620, 682, 0.0, 0.45], [1860, 762, 0.0, 0.0]],
 		"paths": [[480, 900, 250], [1300, 1800, 380], [560, 1100, 600], [1480, 2000, 700], [900, 1500, 950]],
-		"drums": [[1870, 252], [1460, 560], [1010, 888]],
+		"drums": [[1870, 252], [1460, 560], [1010, 888], [2180, 474], [660, 684]],
 		"dish": [1720, 620, 18.0],
 		"wind": 1.0,
 	},
@@ -102,13 +109,19 @@ const LAYOUT := {
 			{"t": "flare", "x": 1250, "d": 700, "w": 2, "h": 30},
 			{"t": "sandbags", "x": 1950, "d": 850, "w": 7, "h": 1.1},
 			{"t": "mast", "x": 300, "d": 900, "w": 1, "h": 20},
+			{"t": "truck", "x": 250, "d": 250, "w": 6, "h": 2.8},
+			{"t": "sandbags", "x": 820, "d": 360, "w": 6, "h": 1.1},
+			{"t": "tent", "x": 1450, "d": 410, "w": 7, "h": 3},
+			{"t": "hut", "x": 2200, "d": 620, "w": 7, "h": 3.5},
+			{"t": "jeep", "x": 1000, "d": 760, "w": 4.5, "h": 2.0},
 		],
 		"road": [[-80, 170], [700, 210], [1300, 280], [2480, 330]],
 		"posts": [[1110, 226, 0.0, 0.0], [1400, 264, 0.0, 0.45], [700, 296, 0.0, 0.0], [1940, 376, 0.0, 0.0],
 			[600, 300, 10.0, 0.0], [450, 522, 0.0, 0.0], [850, 600, 9.0, 0.35], [1620, 516, 0.0, 0.0],
-			[1950, 852, 0.0, 0.45], [330, 902, 0.0, 0.0]],
+			[1950, 852, 0.0, 0.45], [330, 902, 0.0, 0.0],
+			[300, 252, 0.0, 0.0], [820, 362, 0.0, 0.45], [1480, 412, 0.0, 0.0], [2160, 622, 0.0, 0.0], [1040, 762, 0.0, 0.0]],
 		"paths": [[800, 1350, 240], [1500, 2100, 340], [500, 1000, 450], [1100, 1650, 640], [400, 1100, 820]],
-		"drums": [[1150, 236], [1780, 524], [1900, 846]],
+		"drums": [[1150, 236], [1780, 524], [1900, 846], [860, 364], [2240, 624]],
 		"dish": [300, 900, 16.0],
 		"wind": 1.3,
 	},
@@ -122,14 +135,20 @@ const LAYOUT := {
 			{"t": "crane", "x": 1900, "d": 560, "w": 12, "h": 35},
 			{"t": "ship", "x": 1450, "d": 680, "w": 80, "h": 14},
 			{"t": "lighthouse", "x": 420, "d": 1300, "w": 5, "h": 30},
+			{"t": "containers", "x": 2100, "d": 270, "w": 12, "h": 5.2},
+			{"t": "sandbags", "x": 300, "d": 330, "w": 6, "h": 1.1},
+			{"t": "truck", "x": 1000, "d": 300, "w": 6, "h": 2.8},
+			{"t": "hut", "x": 1600, "d": 470, "w": 7, "h": 3.5},
+			{"t": "containers", "x": 600, "d": 430, "w": 14, "h": 7.8},
 		],
 		"road": [[-80, 300], [2480, 300]],
 		"sea": 600,
 		"posts": [[1200, 242, 0.0, 0.45], [600, 246, 0.0, 0.0], [500, 250, 5.2, 0.0], [1500, 360, 7.8, 0.0],
 			[1400, 356, 0.0, 0.0], [850, 516, 0.0, 0.0], [1100, 420, 0.0, 0.0], [1450, 680, 8.0, 0.3],
-			[1600, 680, 8.0, 0.3], [1960, 562, 0.0, 0.0]],
+			[1600, 680, 8.0, 0.3], [1960, 562, 0.0, 0.0],
+			[2050, 268, 0.0, 0.0], [300, 332, 0.0, 0.45], [2100, 270, 5.2, 0.0], [1640, 472, 0.0, 0.0], [600, 430, 7.8, 0.0]],
 		"paths": [[300, 950, 285], [1250, 2000, 285], [600, 1300, 480], [1300, 1900, 580], [1300, 1620, 680, 8.0]],
-		"drums": [[650, 254], [1640, 364], [960, 524]],
+		"drums": [[650, 254], [1640, 364], [960, 524], [2160, 274], [1560, 474]],
 		"dish": [1900, 560, 33.0],
 		"wind": 1.2,
 	},
@@ -144,13 +163,19 @@ const LAYOUT := {
 			{"t": "tower", "x": 2050, "d": 560, "w": 5, "h": 14},
 			{"t": "trestle", "x": 1200, "d": 650, "w": 170, "h": 22},
 			{"t": "mast", "x": 2150, "d": 820, "w": 1, "h": 20},
+			{"t": "tent", "x": 2000, "d": 290, "w": 7, "h": 3},
+			{"t": "jeep", "x": 750, "d": 250, "w": 4.5, "h": 2.0},
+			{"t": "sandbags", "x": 1250, "d": 470, "w": 6, "h": 1.1},
+			{"t": "hut", "x": 700, "d": 700, "w": 7, "h": 3.5},
+			{"t": "railcar", "x": 2250, "d": 440, "w": 14, "h": 4},
 		],
 		"road": [[-80, 380], [2480, 380]],
 		"posts": [[1240, 252, 0.0, 0.0], [1500, 302, 0.0, 0.45], [560, 298, 9.0, 0.35], [900, 430, 4.0, 0.0],
 			[1650, 440, 4.0, 0.0], [400, 522, 0.0, 0.0], [2050, 560, 14.0, 0.35], [1100, 650, 22.0, 0.3],
-			[1320, 650, 22.0, 0.3], [2180, 822, 0.0, 0.0]],
+			[1320, 650, 22.0, 0.3], [2180, 822, 0.0, 0.0],
+			[2030, 292, 0.0, 0.0], [790, 252, 0.0, 0.0], [1250, 472, 0.0, 0.45], [740, 702, 0.0, 0.0], [2250, 440, 4.0, 0.0]],
 		"paths": [[700, 1200, 340], [1350, 1950, 360], [500, 1000, 500], [1000, 1480, 650, 22.0], [1500, 2000, 560]],
-		"drums": [[1560, 300], [960, 436], [1180, 258]],
+		"drums": [[1560, 300], [960, 436], [1180, 258], [720, 254], [1290, 474]],
 		"dish": [2150, 820, 16.0],
 		"wind": 1.4,
 	},
@@ -163,13 +188,19 @@ const LAYOUT := {
 			{"t": "ruin", "x": 500, "d": 600, "w": 12, "h": 1.2},
 			{"t": "tower", "x": 2050, "d": 620, "w": 4, "h": 9},
 			{"t": "temple", "x": 1300, "d": 720, "w": 60, "h": 30, "zd": 745},
+			{"t": "tent", "x": 1150, "d": 240, "w": 7, "h": 3},
+			{"t": "sandbags", "x": 300, "d": 330, "w": 6, "h": 1.1},
+			{"t": "stilt", "x": 1450, "d": 520, "w": 8, "h": 7},
+			{"t": "jeep", "x": 2200, "d": 300, "w": 4.5, "h": 2.0},
+			{"t": "ruin", "x": 1850, "d": 780, "w": 12, "h": 1.2},
 		],
 		"road": [[-80, 200], [800, 260], [1250, 420], [1300, 700]],
 		"posts": [[1450, 252, 0.0, 0.45], [600, 280, 7.0, 0.3], [1000, 382, 0.0, 0.5], [1850, 400, 7.0, 0.3],
 			[530, 602, 0.0, 0.5], [2050, 620, 9.0, 0.35], [1300, 722, 10.0, 0.0], [1220, 722, 20.0, 0.0],
-			[1300, 722, 30.0, 0.0], [1700, 300, 0.0, 0.0]],
+			[1300, 722, 30.0, 0.0], [1700, 300, 0.0, 0.0],
+			[1180, 242, 0.0, 0.0], [300, 332, 0.0, 0.45], [1450, 520, 7.0, 0.3], [2160, 302, 0.0, 0.0], [1850, 782, 0.0, 0.5]],
 		"paths": [[700, 1300, 270], [1100, 1800, 330], [600, 1100, 480], [1500, 2100, 560], [1100, 1500, 740]],
-		"drums": [[1500, 254], [1900, 404], [700, 604]],
+		"drums": [[1500, 254], [1900, 404], [700, 604], [2240, 304], [340, 334]],
 		"dish": [2050, 620, 12.0],
 		"wind": 0.8,
 	},
@@ -185,13 +216,19 @@ const LAYOUT := {
 			{"t": "block", "x": 1600, "d": 702, "w": 40, "h": 60},
 			{"t": "mast", "x": 1700, "d": 702, "w": 1, "h": 12, "base": 60},
 			{"t": "block", "x": 300, "d": 902, "w": 40, "h": 70},
+			{"t": "truck", "x": 1500, "d": 236, "w": 6, "h": 2.8},
+			{"t": "sandbags", "x": 700, "d": 240, "w": 6, "h": 1.1},
+			{"t": "block", "x": 2300, "d": 380, "w": 20, "h": 16},
+			{"t": "watertank", "x": 2330, "d": 380, "w": 4, "h": 6, "base": 16},
+			{"t": "block", "x": 1100, "d": 820, "w": 30, "h": 40},
 		],
 		"road": [[-80, 240], [2480, 240]],
 		"posts": [[440, 260, 22.0, 0.3], [530, 260, 22.0, 0.3], [1150, 380, 34.0, 0.3], [1230, 380, 34.0, 0.3],
 			[1800, 300, 18.0, 0.3], [760, 620, 48.0, 0.3], [1560, 700, 60.0, 0.3], [2150, 520, 30.0, 0.3],
-			[300, 900, 70.0, 0.3], [1000, 232, 0.0, 0.0]],
+			[300, 900, 70.0, 0.3], [1000, 232, 0.0, 0.0],
+			[1460, 234, 0.0, 0.0], [700, 242, 0.0, 0.45], [2280, 378, 16.0, 0.3], [1100, 818, 40.0, 0.3]],
 		"paths": [[150, 1100, 232], [1300, 2250, 236], [1080, 1250, 380, 34.0], [690, 830, 620, 48.0], [1520, 1680, 700, 60.0]],
-		"drums": [[820, 234], [1950, 238], [1190, 380, 34.0]],
+		"drums": [[820, 234], [1950, 238], [1190, 380, 34.0], [1550, 238], [660, 244]],
 		"dish": [1700, 702, 70.0],
 		"wind": 1.5,
 	},
@@ -262,7 +299,8 @@ var ammo := 0               # rounds left in all (survival: -1 = endless)
 var mag := MAG
 var bolt_t := 0.0
 var reload_t := 0.0
-var alarm := 0.0            # 0..100; at 100 the primary target runs for it
+var alarm := 0.0            # 0..100; at 100 the primary target runs for it (only before combat)
+var combat := false         # set by the first shot: from then on nobody runs, every guard standing shoots back (owner 2026-11-29)
 var dish_quiet_t := 0.0     # the dish was shot: the alarm stays down a while
 var shots := 0
 var hits := 0
@@ -279,6 +317,8 @@ var won := false
 var reason := ""            # why it ended: "done", "escaped", "ammo", "escapes", "time", "civilian", "convoy"
 var events: Array = []      # for the game layer: {"e": "down"/"boom"/"flee"/"escape"/"cover"/"dish"/"civilian"/"truck"...}
 var _next_id := 1
+var health := 100.0         # yours: alerted guards shoot back (0 = the contract is over)
+var incoming_t := 6.0       # seconds to the next round fired back at the hide
 var _road: Array = []
 # The rifle (set_kit): the Armory's upgrades; reset() keeps them.
 var sway_mult := 1.0
@@ -372,6 +412,9 @@ func reset(p_mode: String, p_level: int, p_contract: int = 0, p_seed: int = 0, p
 	events.clear()
 	_next_id = 1
 	t = 0.0
+	health = HP_MAX
+	incoming_t = 6.0
+	combat = false
 	heart = REST_HEART
 	breath_t = 0.0
 	holding = false
@@ -434,14 +477,98 @@ func reset(p_mode: String, p_level: int, p_contract: int = 0, p_seed: int = 0, p
 		props.append({"id": _new_id(), "kind": "drum", "x": float(dr[0]), "d": float(dr[1]), "h": float(dr[2]) if dr.size() > 2 else 0.0, "alive": true})
 	var dish: Array = lay.dish
 	props.append({"id": _new_id(), "kind": "dish", "x": float(dish[0]), "d": float(dish[1]), "h": float(dish[2]), "alive": true})
+	_add_extras(lay)
 	if mode == "survival":
 		ammo = -1
 		return
-	_place_targets(int(c.n), float(c.near), float(c.far), int(c.walk), int(c.civ), goal != "convoy")
+	# Owner 2026-11-29: more enemies (+1 Easy, +2 Normal, +3 Hard on top of the table) and one more patrol than the table says.
+	_place_targets(int(c.n) + [1, 2, 3][level], float(c.near), float(c.far), int(c.walk) + 1, int(c.civ), goal != "convoy")
 	for i in int(c.trucks):
 		_add_truck(i)
 	var spare: int = [6, 4, 3][level] + (1 if int(c.trucks) > 0 else 0)
 	ammo = count_targets() + int(c.trucks) + spare
+
+## The extras every valley gets (own random stream so the contract layouts stay
+## as they were): a noise generator by a post, two more explosive drums next to
+## posts, and a bonus target far out (a lookout with a spotting scope).
+func _add_extras(lay: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_used * 31 + 7
+	var posts: Array = lay.posts.filter(func(p): return float(p[2]) == 0.0)
+	if posts.is_empty():
+		posts = lay.posts
+	var gp: Array = posts[r.randi() % posts.size()]
+	var gd := float(gp[1])
+	props.append({"id": _new_id(), "kind": "gen", "x": float(gp[0]) + (5.0 if r.randf() < 0.5 else -5.0) * upm(gd), "d": gd + 2.0, "h": 0.0, "alive": true, "phase": r.randf() * 20.0})
+	for i in 2:
+		var p: Array = posts[r.randi() % posts.size()]
+		var d := float(p[1]) - 1.0
+		props.append({"id": _new_id(), "kind": "drum", "x": float(p[0]) + r.randf_range(2.5, 4.0) * (1.0 if r.randf() < 0.5 else -1.0) * upm(d), "d": d, "h": 0.0, "alive": true, "gas": true})
+	var bx := r.randf_range(1500.0, 2200.0) if loc == "alpine" else r.randf_range(300.0, 2100.0)
+	props.append({"id": _new_id(), "kind": "bonus", "x": bx, "d": r.randf_range(1050.0, 1250.0), "h": 0.0, "alive": true})
+
+## A generator runs 12 s, rests 6 s; while one runs, shots raise far less alarm.
+func gen_on(pr: Dictionary) -> bool:
+	return pr.alive and fposmod(t + float(pr.get("phase", 0.0)), 18.0) < 12.0
+
+func masked() -> bool:
+	for pr in props:
+		if pr.kind == "gen" and gen_on(pr):
+			return true
+	return false
+
+## Combat begins with the first shot: each guard still standing (not ducked in
+## cover) gets his own trigger timer. Nearer guards hit more often. Health only
+## comes back while nobody is shooting (before combat or once none is left).
+## Owner 2026-11-29 (was: only above 60% alarm, one shared timer).
+const GUN_GAP := [[6.0, 10.0], [4.5, 8.0], [4.0, 7.0]]   # seconds between one guard's shots, per level
+const GUN_HIT := [0.16, 0.24, 0.28]                       # hit chance at 300 m
+const GUN_DMG := [6.0, 9.0, 12.0]
+
+func _start_combat() -> void:
+	combat = true
+	for tg in targets:
+		if not tg.civ:
+			tg.gun_t = rng.randf_range(1.5, 4.0) * (1.5 if level == 0 else 1.0)   # a moment to react
+			tg.erase("panic")
+
+func _step_return_fire(dt: float) -> void:
+	var shooters := 0
+	if combat:
+		for tg in targets:
+			if not _live(tg) or tg.civ or tg.state == "flee" or tg.state == "cover":
+				continue
+			shooters += 1
+			tg.gun_t = float(tg.get("gun_t", 2.0)) - dt
+			if tg.has("flash"):
+				tg.flash = maxf(0.0, float(tg.flash) - dt)
+			if tg.gun_t > 0.0:
+				continue
+			var gap: Array = GUN_GAP[level]
+			tg.gun_t = rng.randf_range(gap[0], gap[1])
+			tg.flash = 0.12
+			var hit: bool = rng.randf() < GUN_HIT[level] * clampf(1.6 - float(tg.d) / 500.0, 0.5, 1.3)
+			if hit:
+				health = maxf(0.0, health - GUN_DMG[level])
+			events.append({"e": "incoming", "hit": hit, "id": tg.id})
+			if health <= 0.0 and not over:
+				_end(false, "hit")
+				return
+	if shooters == 0:
+		health = minf(HP_MAX, health + 1.5 * dt)
+
+## What a target is doing, for the tag card: passive, suspicious, alerted, in cover, fleeing, down.
+func alert_state(tg: Dictionary) -> String:
+	match str(tg.state):
+		"down", "gone":
+			return "down"
+		"flee":
+			return "fleeing"
+		"cover":
+			return "cover"
+	if tg.civ:
+		return "passive"
+	return "alerted" if combat or alarm >= 70.0 else ("suspicious" if alarm >= 35.0 else "passive")
 
 func _new_id() -> int:
 	_next_id += 1
@@ -473,6 +600,14 @@ func _place_targets(n: int, dmin: float, dmax: float, patrols: int, civ: int, of
 		targets.append(_target("guard", float(p[0]) + rng.randf_range(-6.0, 6.0) * upm(float(p[1])) * 0.1, float(p[1]), float(p[2]), float(p[3])))
 	for i in walkers:
 		targets.append(_walker("guard", paths[i]))
+	# More guards than posts: pairs stand together a few metres apart.
+	for i in maxi(0, n - walkers - standers):
+		if posts.is_empty():
+			break
+		var p: Array = posts[i % posts.size()]
+		var dd := float(p[1]) + rng.randf_range(-3.0, 3.0)
+		var off := rng.randf_range(2.5, 6.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+		targets.append(_target("guard", float(p[0]) + off * upm(dd), dd, float(p[2]), float(p[3])))
 	# Civilians walk the remaining paths (or the used ones, offset), in hi-vis vests.
 	for i in civ:
 		var p: Array = paths[(walkers + i) % paths.size()] if not paths.is_empty() else lay.paths[i % lay.paths.size()]
@@ -690,6 +825,8 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 	if not can_fire():
 		return {}
 	shots += 1
+	if not combat and mode != "survival":
+		_start_combat()
 	if ammo > 0:
 		ammo -= 1
 	mag -= 1
@@ -698,7 +835,8 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 		reload_t = reload_s
 	var calm := steady()
 	heart += 9.0 + (1.0 - calm) * 4.0
-	_raise_alarm([5.0, 9.0, 12.0][level] * shot_alarm_k)
+	# A running generator masks the crack of the shot: far less alarm.
+	_raise_alarm([5.0, 9.0, 12.0][level] * shot_alarm_k * (0.25 if masked() else 1.0))
 	# The nearest thing on the bullet's line wins.
 	var best := {}
 	var best_d := INF
@@ -735,6 +873,14 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 			var base := Vector2(pr.x, ground_y(d) - float(pr.h) * u)
 			if ip.distance_to(base + Vector2(0.0, -0.6 * u)) <= 0.75 * u:
 				hit = "dish"
+		elif pr.kind == "gen":
+			var base := Vector2(pr.x, ground_y(d))
+			if Rect2(base.x - 0.7 * u, base.y - 1.1 * u, 1.4 * u, 1.1 * u).has_point(ip):
+				hit = "gen"
+		elif pr.kind == "bonus":
+			var base := Vector2(pr.x, ground_y(d) - float(pr.h) * u)
+			if ip.distance_to(base + Vector2(0.0, -0.45 * u)) <= 0.5 * u:
+				hit = "bonus"
 		elif pr.kind == "truck" and pr.state == "drive" and not pr.get("doomed", false):
 			var foot := truck_pos(pr, tof(d))
 			var spots := truck_spots(pr, foot)
@@ -778,6 +924,12 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 		"drum":
 			hits += 1
 			best.points = 40
+		"bonus":
+			hits += 1
+			best.points = 300 + int(float(best.d) / 3.0)
+		"gen":
+			hits += 1
+			best.points = 30
 		"tank", "cab":
 			hits += 1
 			best.points = 200 + int(float(best.d) / 4.0) + (60 if best.kind == "cab" else 0)
@@ -857,6 +1009,7 @@ func step(dt: float) -> void:
 	_land_bullets(dt)
 	_step_targets(dt)
 	_step_trucks(dt)
+	_step_return_fire(dt)
 	if mode == "survival":
 		_step_survival(dt)
 	_check_end()
@@ -909,6 +1062,19 @@ func _land_bullets(dt: float) -> void:
 				events.append({"e": "cab", "id": o.id, "x": o.x, "d": o.d, "points": p.points})
 				_scare(o.x, o.d, 10.0, 40.0)
 				_after_truck()
+			"bonus":
+				if not o.alive:
+					continue
+				o.alive = false
+				score += int(p.points)
+				events.append({"e": "bonus", "id": o.id, "x": o.x, "d": o.d, "points": p.points})
+			"gen":
+				if not o.alive:
+					continue
+				o.alive = false
+				score += int(p.points)
+				events.append({"e": "gen", "id": o.id, "x": o.x, "d": o.d})
+				_raise_alarm(10.0)
 			"dish":
 				if not o.alive:
 					continue
@@ -1016,6 +1182,9 @@ func _step_targets(dt: float) -> void:
 				_run(tg)
 
 func _run(tg: Dictionary) -> void:
+	if combat and mode != "survival":
+		tg.erase("panic")   # they stand and fight instead (owner 2026-11-29)
+		return
 	tg.state = "flee"
 	tg.h = 0.0
 	tg.cover = 0.0
@@ -1071,6 +1240,13 @@ func _check_end() -> void:
 		any_left = true
 		if tg.primary:
 			primary_left = true
+	# Guards no longer run once shooting starts, so these goals end the moment they are met.
+	if goal == "officer" and _primary_down() and pending.is_empty():
+		_end(true, "done")
+		return
+	if goal == "convoy" and trucks_total() > 0 and trucks_left() == 0 and stopped == trucks_total() and pending.is_empty():
+		_end(true, "done")
+		return
 	if goal == "convoy":
 		for pr in props:
 			if pr.kind == "truck" and pr.state == "gone":
@@ -1203,7 +1379,7 @@ func to_dict() -> Dictionary:
 		"targets": targets.duplicate(true), "props": props.duplicate(true), "wind": wind_base, "wind_t": wind_t, "t": t,
 		"ammo": ammo, "mag": mag, "alarm": alarm, "shots": shots, "hits": hits, "heads": heads, "kills": kills,
 		"stopped": stopped, "score": score, "longest": longest, "escapes": escapes, "wave": wave, "spawn_t": spawn_t,
-		"dish_quiet_t": dish_quiet_t, "pending": pending.duplicate(true), "rng": rng.state, "next_id": _next_id}
+		"dish_quiet_t": dish_quiet_t, "health": health, "incoming_t": incoming_t, "combat": combat, "pending": pending.duplicate(true), "rng": rng.state, "next_id": _next_id}
 
 func from_dict(d: Dictionary) -> void:
 	reset(str(d.get("mode", "contract")), int(d.get("level", 1)), int(d.get("contract", 0)), int(d.get("seed", 0)), str(d.get("loc", "")))
@@ -1248,6 +1424,9 @@ func from_dict(d: Dictionary) -> void:
 	wave = int(d.get("wave", 0))
 	spawn_t = float(d.get("spawn_t", 2.0))
 	dish_quiet_t = float(d.get("dish_quiet_t", 0.0))
+	health = float(d.get("health", HP_MAX))
+	incoming_t = float(d.get("incoming_t", 6.0))
+	combat = bool(d.get("combat", shots > 0))
 	_next_id = int(d.get("next_id", _next_id))
 	pending = []
 	for p in d.get("pending", []):  # bullets still in the air when the game was saved

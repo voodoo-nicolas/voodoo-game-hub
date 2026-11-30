@@ -9822,6 +9822,52 @@
    "url": "https://github.com/google/fonts/tree/main/apache/luckiestguy",
    "date": "2026-11-26"
   },
-    {"file": "games/arrow_cube/landing_bg.jpg", "what": "Arrow Cube Landing art", "source": "owner-supplied, made with Gemini/ChatGPT", "author": "Viral (owner)", "licence": "owner-proprietary", "proof": "media/licenses/OWNER_GAME_ART.md", "url": "", "date": "2026-11-29", "processed_by": "resized with Pillow (Claude Code)"}
+  {
+   "file": "games/arrow_cube/landing_bg.jpg",
+   "what": "Arrow Cube Landing art",
+   "source": "owner-supplied, made with Gemini/ChatGPT",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-11-29",
+   "processed_by": "resized with Pillow (Claude Code)"
+  },
+  {
+   "file": "games/red_mist/landing.jpg",
+   "what": "Red Mist Landing picture (bullet + title over a burning ruin)",
+   "source": "owner picture supplied in chat, 2026-11-27 (1024x1024 WebP)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-11-27",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded)",
+   "processed_by": "converted to JPEG q88 (Claude Code)"
+  },
+  {
+   "file": "media/hub/game_art/red_mist/tile.webp",
+   "what": "Hub art for red_mist (tile), cut from the owner's Red Mist picture",
+   "source": "owner picture supplied in chat, 2026-11-27 (1024x1024 WebP)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-11-27",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded)",
+   "processed_by": "cropped to 16:9, 320x180 WebP (Claude Code)"
+  },
+  {
+   "file": "media/hub/game_art/red_mist/hero.webp",
+   "what": "Hub art for red_mist (16:9 preview), cut from the owner's Red Mist picture",
+   "source": "owner picture supplied in chat, 2026-11-27 (1024x1024 WebP)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-11-27",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded)",
+   "processed_by": "cropped to 16:9, 1920x1080 WebP (Claude Code)"
+  }
  ]
 }
