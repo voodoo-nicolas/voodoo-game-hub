@@ -1,10 +1,10 @@
 # Menu styles (docs/MENU_STYLES.md, built 2026-11-13)
 
-`tools/templates/menu_styles.gd`: ten Landing layouts from MENU_STYLES.md (S1-S4, S6-S11), self-contained (no fx_lib / landing_styles
+`tools/templates/menu_styles.gd`: seventeen Landing layouts from MENU_STYLES.md (S1-S4, S6-S18), self-contained (no fx_lib / landing_styles
 dependency). `hub.py sync` copies it into each game that names it (like home_kit.gd), so it is a **pack update only**.
 
 Game cfg: `const MenuStyles = preload("res://scripts/games/<id>/menu_styles.gd")`, then in `HomeKit.new({...})`:
-`"landing": "ghost|ring|rail|monument|slabs|cinema|split|marquee|bento|stickers"`, `"landing_style": MenuStyles`,
+`"landing": "ghost|ring|rail|monument|slabs|cinema|split|marquee|bento|stickers|crest|holo|ransom|tavern|brass|stagger|diamond"`, `"landing_style": MenuStyles`,
 `"title_font": "res://games/<id>/title.ttf"`, `"title_colors": [...]`, `"landing_colors": [top, bottom]`, optional
 `"menu_font": true`, `"menu_color"`, `"landing_stars"`. The game's cfg `"logo"` drawing is the hero art (scaled up).
 
@@ -121,6 +121,16 @@ Game cfg: `const MenuStyles = preload("res://scripts/games/<id>/menu_styles.gd")
 | tilt_maze | cinema (S7) | Monoton (analogous violet/indigo/blue) |
 | bug_chain | ghost (S1) | PermanentMarker (complementary yellow/violet) |
 | red_mist | cinema (S7) | BlackOpsOne (blood red / dusk amber). Its cfg "logo" draws the game's live valley (a SubViewport) full-screen behind the menu, letterboxed, so the scene is the backdrop |
+
+**Second set (2026-11-30, owner's `D:/Dev/Minigame Art/styles/Menu2`)**: crest (S12 Filigree Crest), holo (S13
+Holo Panel), ransom (S14 Cut-out), tavern (S15 Tavern Board), brass (S16 Brass Plaque), stagger (S17 Staircase),
+diamond (S18 Diamond Tree); descriptions + "best for" in docs/MENU_STYLES.md. The Menu2 pictures are screenshots of
+commercial games / AI mock-ups: layout references only, nothing copied or shipped, so no CREDITS entry (every
+shape is drawn in code; a game that adopts one still credits its own title font). Scenery lives in
+`Backdrop._draw_deco` (one `deco` name per style), per-row marks in `Frame` kinds `crest_row` / `stair_row` /
+`diamond_row`, letter tiles in `BigTitle.tiles`. Pack-only like the first set: no game uses them yet; a new game
+picks one. Suggested colours: holo `menu_color` cyan; ransom strong red; stagger deep red on a light
+`landing_colors`; tavern brown `landing_colors`.
 
 Gotcha: after wiring a game run `python tools/hub.py i18n` (the kit strings "Single player", "Menu"... must reach the
 game's own `_i18n.gd`); batch 2 first shipped without it.

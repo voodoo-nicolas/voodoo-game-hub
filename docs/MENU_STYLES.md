@@ -225,6 +225,53 @@ Mood: playful, crafty, kid-friendly. Thick white-outlined stickers stuck on a do
 (±4°), the title tilted too; utilities = round stickers.
 - Best for: casual, party, kids (Tic-Tac-Toe, Emoji Guess). Weak for: dark/serious tone.
 
+## S12-S18 — second set *(owner's `Menu2` folder, 2026-11-30)*
+Reference pictures: `D:\Dev\Minigame Art\styles\Menu2\` (screenshots of commercial games and AI mock-ups). They are
+**layout references only**: nothing from them ships; every shape is drawn in code, no names, art or logos copied.
+
+## S12 — Filigree Crest *(ref `big title.jpg`; `"crest"`)*
+Mood: hushed, gothic, elegant. A big centred title between two drawn flourishes (curls + a diamond), small
+centred caps rows under it, the chosen row framed by two small diamonds and hairlines. Mist, soft light shafts.
+- Utilities: round icons bottom-left, ← Hub bottom-right. Art: a faint watermark behind the rows.
+- Best for: atmospheric, mystery, story, card/solitaire with a dark palette. Weak for: loud arcade.
+
+## S13 — Holo Panel *(ref `futuristic.jpg`, `sci fi.jpg`; `"holo"`)*
+Mood: sci-fi console. A cut-corner hologram frame (cyan hairline, scanlines, a sweeping scan line, an amber tab)
+holds slanted bars; the chosen bar is filled amber with dark text. Utilities = cut-corner chips in a column at
+the frame's right edge. The art floats as a hologram over a glowing projector pad.
+- Best for: space, tech, logic, puzzle-with-numbers. Set `menu_color` to a cyan; amber is fixed.
+
+## S14 — Cut-out *(ref `graffiti.jpg`; `"ransom"`)*
+Mood: rebellious, punchy, comic. Each title letter on its own tilted paper tile (white / black / white / accent
+unless `title_colors` is set), a red-and-pale diagonal split with halftone dots, tilted black slabs (the chosen
+one the accent colour) staggered on the right. Utilities = black stickers bottom-centre.
+- Best for: party, word, quiz, versus. Set `menu_color` to a strong red. Weak for: calm/zen.
+
+## S15 — Tavern Board *(ref `old world.jpg`; `"tavern"`)*
+Mood: warm, old-world, fantasy shop. Wood planks behind a parchment board with brass corner studs; the rows are
+framed parchment buttons with dark-brown text (the chosen one glows gold); round brass utilities sit on the
+board's bottom edge; ← Hub small top-left.
+- Best for: alchemy/crafting, fantasy, board games, word games with a cosy look. Set `landing_colors` to browns.
+
+## S16 — Brass Plaque *(ref `steampunk1.jpg`; `"brass"`)*
+Mood: steampunk, mechanical. The title on a riveted badge; a dark plate with a gold rim and rivets holds dark
+plaques with gold rims; three gears turn slowly behind the plate (still with Reduce effects). Utilities: round
+brass icons below the plate.
+- Best for: physics/mechanics, building, inventions, Victorian adventure.
+
+## S17 — Staircase *(ref `AC/`; `"stagger"`)*
+Mood: clean, minimal, almost architectural. The rows step down and to the right, each a bit smaller; the chosen
+row is a solid accent bar from the left screen edge; a square marker before each label and a leader line to a
+column of thin stacked plates. Utilities and ← Hub: chips in a dark bottom bar. Works on light backdrops too
+(dark text when `landing_colors[0]` is light).
+- Best for: strategy, history, stealth, minimal puzzle. Set `menu_color` to a deep red.
+
+## S18 — Diamond Tree *(ref `destiny/`; `"diamond"`)*
+Mood: sleek sci-fantasy, a skill tree. An accent diamond emblem top-left beside the title; each row is a diamond
+holding the action's glyph with its label beside it, zig-zagging down a thin line tree; small diamond utilities
+bottom-left; the hero art big on the right.
+- Best for: RPG-ish, adventure, strategy, collection games.
+
 ---
 
 ## 1. Quick comparison
