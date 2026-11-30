@@ -14014,5 +14014,14 @@
  "PC: arrow keys or WASD (or dragging) aim; mouse wheel, + and - zoom; left click or Enter fires; T tags; right click or Space holds your breath. Controller: sticks aim, RT or A fires, Y tags, LT, B or X holds breath, LB and RB zoom, D-pad up and down zoom. ⚙ Options can invert the up / down direction.": "PC: las flechas o WASD (o arrastrar) apuntan; la rueda del ratón, + y - hacen zoom; clic izquierdo o Intro disparan; T marca; clic derecho o Espacio contienen la respiración. Mando: los sticks apuntan, RT o A disparan, Y marca, LT, B o X contienen la respiración, LB y RB hacen zoom, la cruceta arriba y abajo hace zoom. ⚙ Opciones puede invertir arriba / abajo.",
  "Breathe out, wait for the green ring, then press FIRE.": "Suelta el aire, espera al anillo verde y pulsa DISPARAR.",
  "Tag everyone before the first shot: they stay marked when they duck behind cover.": "Marca a todos antes del primer disparo: siguen señalados cuando se cubren.",
- "Wait for the generator to start before you fire: the alarm hardly moves.": "Espera a que arranque el generador antes de disparar: la alarma apenas se mueve."
+ "Wait for the generator to start before you fire: the alarm hardly moves.": "Espera a que arranque el generador antes de disparar: la alarma apenas se mueve.",
+ "🛒 Shop (on the Landing, under your assassin): every fight pays ⭐ stars (more for harder levels and flawless wins). Spend them on outfits, hair dyes and upgrades: 100 ranks each of sharper edges (+1% damage), a tougher hide (−1% damage taken) and quick feet (+0.5% dodge). Upgrades count against the computer and online, not on 1 phone with 2 players. The Shop's lists open and close.": "🛒 Tienda (en el Inicio, bajo tu asesina): cada combate da ⭐ estrellas (más en niveles difíciles y victorias sin daño). Gástalas en atuendos, tintes de pelo y mejoras: 100 rangos cada una de filos más afilados (+1% de daño), piel más dura (−1% de daño recibido) y pies ligeros (+0,5% de esquivar). Las mejoras cuentan contra la computadora y en línea, no con 2 jugadores en 1 teléfono. Las listas de la Tienda se abren y se cierran.",
+ "Upgrades count against the computer and online, not on 1 phone with 2 players.": "Las mejoras cuentan contra la computadora y en línea, no con 2 jugadores en 1 teléfono.",
+ "Outfit colours · 50 ⭐": "Colores de atuendo · 50 ⭐",
+ "Rank %d / %d": "Rango %d / %d",
+ "DODGE!": "¡ESQUIVA!",
+ "💨 Quick Feet": "💨 Pies ligeros",
+ "+1% damage per rank": "+1% de daño por rango",
+ "−1% damage taken per rank": "−1% de daño recibido por rango",
+ "+0.5% dodge chance per rank": "+0,5% de esquivar por rango"
 }

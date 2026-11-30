@@ -33,9 +33,16 @@ func _run() -> void:
 	game = current_scene
 	await _secs(1.2)
 	await _shot("a_landing")
+	game.progress["up"] = {"edge": 37, "hide": 12, "dodge": 100}
+	game.progress["wallet"] = 500
 	game._open_shop()
 	await _secs(0.8)
+	await _shot("b_shop_closed")
+	game.shop_open["up"] = true
+	game._fill_shop()
+	await _secs(0.5)
 	await _shot("b_shop")
+	print("STATS ", game._my_stats())
 	# the arrows: zoom in, turn
 	game._preview_press("zoom_in")
 	await _secs(1.2)

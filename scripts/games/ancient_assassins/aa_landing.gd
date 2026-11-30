@@ -45,8 +45,8 @@ class AmazoniaLanding extends Control:
 	const GREEN := Color("2bff88")
 	const SUB_H := 62.0
 	const CHAR_SCRIPT := "res://scripts/games/ancient_assassins/aa_character.gd"
-	const MENU_W := 0.58          # the menu's share of the width (left); she stands in the right half
-	const AVATAR_H := 0.82        # the stage's share of the height; she fills ~92% of it = ~75% of the screen
+	const MENU_W := 0.54          # the menu's share of the width (left); she stands in the right half
+	const AVATAR_H := 0.88        # the stage's share of the height; she fills ~92% of it = ~75% of the screen
 
 	var kit
 	var _col: VBoxContainer
@@ -56,6 +56,7 @@ class AmazoniaLanding extends Control:
 	var _rows: Array = []          # every top-level button, for the entrance
 	var _groups: Array = []        # [head Button, holder Control, inner VBox, arrow text]
 	var _open := -1
+	var _art: TextureRect          # the painted picture: covers the screen, pinned bottom-right (the skull and spear live there)
 	var _stage: Control            # holds the 3D viewport of her
 	var _view: SubViewport
 	var _hero: Node3D
@@ -77,14 +78,13 @@ class AmazoniaLanding extends Control:
 		return b
 
 	func _ready() -> void:
-		var art := TextureRect.new()
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_art = TextureRect.new()
+		_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_art.stretch_mode = TextureRect.STRETCH_SCALE
 		if ResourceLoader.exists(ART):
-			art.texture = load(ART)
-		add_child(art)
-		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			_art.texture = load(ART)
+		add_child(_art)
 		# dark at the foot, where the buttons sit
 		var shade := TextureRect.new()
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -152,7 +152,7 @@ class AmazoniaLanding extends Control:
 		vc.mouse_filter = Control.MOUSE_FILTER_STOP
 		vc.gui_input.connect(_on_avatar_input)
 		_view.get_node("Cam").fov = 40.0
-		cs.frame_cam(_view, 1.13)
+		cs.frame_cam(_view, 1.05)
 
 	## Her, dressed as she is now (rebuilt only when her look changed).
 	func _refresh_hero() -> void:
@@ -321,10 +321,15 @@ class AmazoniaLanding extends Control:
 		var vs := size
 		if vs.x <= 0.0:
 			return
-		# Menu on the left, her on the right.
-		var w := clampf(vs.x * MENU_W, 270.0, 520.0)
-		var fs := 28 if w < 440.0 else 30
-		var sub_fs := 24 if w < 440.0 else 26
+		if _art and _art.texture:
+			var ts := _art.texture.get_size()
+			var k := maxf(vs.x / ts.x, vs.y / ts.y)
+			_art.size = ts * k
+			_art.position = vs - _art.size      # bottom-right pinned: only the top-left is cropped
+		# Menu on the left, her to the right of it, clear of the skull and spear.
+		var w := clampf(vs.x * MENU_W, 250.0, 520.0)
+		var fs := 24 if w < 330.0 else (28 if w < 440.0 else 30)
+		var sub_fs := 21 if w < 330.0 else (24 if w < 440.0 else 26)
 		_title.size = Vector2(vs.x, 100)
 		_title.position = Vector2(0, maxf(70.0, vs.y * 0.09))
 		_title.pivot_offset = _title.size * 0.5
@@ -341,9 +346,9 @@ class AmazoniaLanding extends Control:
 		_col.position = Vector2(18.0, vs.y - h - 40.0 - vs.y * 0.03)
 		if _stage:
 			var sh := vs.y * AVATAR_H
-			var x0 := vs.x * 0.46
+			var x0 := vs.x * 0.26      # she stands at ~60% of the width, so the skull at the right edge stays in view
 			_stage.position = Vector2(x0, vs.y - sh - vs.y * 0.02)
-			_stage.size = Vector2(vs.x - x0, sh)
+			_stage.size = Vector2(vs.x * 0.68, sh)
 
 	func _on_shop() -> void:
 		if kit._dragged():

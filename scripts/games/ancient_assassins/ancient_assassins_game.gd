@@ -171,11 +171,15 @@ const TATTOOS := [
 	{"id": "vines", "name": "Ankle Vines", "tat": 5, "price": 15},
 	{"id": "sleeve", "name": "Tribal Sleeve", "tat": 6, "price": 15},
 ]
-## Upgrades: per level +5 % (edge: damage dealt; hide: damage taken off) or +1 axe and chakram (quiver).
+## Upgrades (owner 2026-11-28): 100 ranks each, they count everywhere (vs computer and online; not 1-phone 2 players).
+## Sharp Edges +1% damage a rank (additive, +100% at 100); Jaguar Hide takes 1% off the damage you take a rank,
+## compounding (0.99^rank: -63% at 100, never invulnerable); Quick Feet +0.5% dodge chance a rank (50% at 100).
+## A rank costs 10 stars + 1 per ten ranks already bought (10..19; 1450 in all per upgrade).
+const MAX_RANK := 100
 const UPGRADES := [
-	{"id": "edge", "name": "🗡 Sharp Edges", "desc": "+5% damage per level", "prices": [20, 40, 60]},
-	{"id": "hide", "name": "🛡 Jaguar Hide", "desc": "−5% damage taken per level", "prices": [20, 40, 60]},
-	{"id": "quiver", "name": "🎒 Full Quiver", "desc": "+1 axe and +1 chakram per level", "prices": [30, 60]},
+	{"id": "edge", "name": "🗡 Sharp Edges", "desc": "+1% damage per rank"},
+	{"id": "hide", "name": "🛡 Jaguar Hide", "desc": "−1% damage taken per rank"},
+	{"id": "dodge", "name": "💨 Quick Feet", "desc": "+0.5% dodge chance per rank"},
 ]
 const WEAPON_ICONS := ["🗡", "🪓", "⭕"]
 const GOLD := Color("ffc24a")
@@ -199,7 +203,7 @@ var contract := 0
 var my_char := 0
 var my_seat := 0     # online: 0 = host, 1 = guest
 var progress := {"stars": [0, 0, 0, 0, 0, 0, 0, 0], "char": 0,
-	"wallet": 0, "earned": 0, "owned": [], "outfit": "", "hair": "", "style": "", "emote": "", "dance": "", "tattoo": "", "up": {}}
+	"wallet": 0, "earned": 0, "owned": [], "outfit": "", "hair": "", "style": "", "emote": "", "dance": "", "tattoo": "", "up": {}, "up_v": 2}
 var shop_btn: Button
 var started := false
 var result_recorded := false
@@ -856,8 +860,9 @@ func _restart() -> void:
 		return
 	SaveUtil.delete(SAVE_PATH)
 	var opts := {"chars": [my_char, _rival_char()]}
-	if _vs_cpu():   # Shop upgrades: against the computer only
-		opts.merge({"pow": [100 + 5 * _up("edge"), 100], "armor": [5 * _up("hide"), 0], "extra_ammo": [_up("quiver"), 0]})
+	if _vs_cpu():   # Shop upgrades count against the computer and online, not on 1 phone with 2 players
+		var st := _my_stats()
+		opts.merge({"pow": [st.pow, 100], "armor": [st.armor, 0], "dodge": [st.dodge, 0]})
 	if mode == "contract":
 		var c: Dictionary = CONTRACTS[contract]
 		opts.merge({"dist": c.dist, "wind_max": c.wind, "style": c.style, "hp": [AaEngine.MAX_HP, c.hp]})
@@ -1053,6 +1058,12 @@ func _process(delta: float) -> void:
 			var shot_w: int = engine.shot.w if not engine.shot.is_empty() else 0
 			for ev in engine.step(delta):
 				_on_landed(ev, shot_v, shot_w)
+			if engine.last_dodge >= 0:
+				var df: int = engine.last_dodge
+				engine.last_dodge = -1
+				floats.append([tr("DODGE!"), engine.feet(df) + Vector3(0, 1.4, 0), 0.0, Color("8fe8ff")])
+				world.chars[df].knock(0.45)
+				_sound("impact/soft_medium", -6.0)
 			if engine.shot.is_empty():
 				world.hide_projectile()
 				phase = "settle"
@@ -1368,10 +1379,14 @@ func _on_online_started(my_player: int) -> void:
 		_online_reset()
 	else:
 		_wait_for_host()
-		online.send_move({"char": my_char})
+		online.send_move({"char": my_char, "stats": _my_stats()})
+
+var guest_stats := {"pow": 100, "armor": 0, "dodge": 0}   # host side: what the guest's ranks do (arrives with their character)
 
 func _online_reset() -> void:
-	engine.reset(-1, {"chars": [my_char, (my_char + 1) % CHARS.size()]})
+	var me := _my_stats()
+	engine.reset(-1, {"chars": [my_char, (my_char + 1) % CHARS.size()],
+		"pow": [me.pow, guest_stats.pow], "armor": [me.armor, guest_stats.armor], "dodge": [me.dodge, guest_stats.dodge]})
 	_begin()
 	online.push_state()
 
@@ -1396,6 +1411,13 @@ func _on_remote_move(p: Dictionary) -> void:
 			if c == my_char:
 				c = (c + 1) % CHARS.size()
 			engine.fighters[1].char = c
+			var gs = p.get("stats", {})
+			if gs is Dictionary:   # the most a legit rank set can reach: +100% damage, -63% taken, 50% dodge
+				guest_stats = {"pow": clampi(int(gs.get("pow", 100)), 100, 100 + MAX_RANK), "armor": clampi(int(gs.get("armor", 0)), 0, 64),
+					"dodge": clampi(int(gs.get("dodge", 0)), 0, 5 * MAX_RANK)}
+				engine.fighters[1].pow = guest_stats.pow
+				engine.fighters[1].armor = guest_stats.armor
+				engine.fighters[1].dodge = guest_stats.dodge
 			world.rebuild(_defs())
 			if phase == "aim" or phase == "wait":
 				turn_snap = engine.snapshot()
@@ -1481,11 +1503,16 @@ func _load_progress() -> void:
 		var du = d.get("up", {})
 		if du is Dictionary:
 			for k in du:
-				up[str(k)] = maxi(0, int(du[k]))
+				up[str(k)] = clampi(int(du[k]), 0, MAX_RANK)
+		var wallet := maxi(0, int(d.get("wallet", 0)))
+		if int(d.get("up_v", 1)) < 2:
+			# The old 3-level upgrades (+5% a level) become ranks (5 ranks = 5%); the Quiver is gone: its stars come back.
+			up = {"edge": 5 * int(up.get("edge", 0)), "hide": 5 * int(up.get("hide", 0))}
+			wallet += [0, 30, 90][clampi(int((du as Dictionary).get("quiver", 0)) if du is Dictionary else 0, 0, 2)]
 		progress = {"stars": st, "char": clampi(int(d.get("char", 0)), 0, CHARS.size() - 1),
-			"wallet": maxi(0, int(d.get("wallet", 0))), "earned": maxi(0, int(d.get("earned", 0))),
+			"wallet": wallet, "earned": maxi(0, int(d.get("earned", 0))),
 			"owned": owned, "outfit": str(d.get("outfit", "")), "hair": str(d.get("hair", "")),
-			"style": str(d.get("style", "")), "emote": str(d.get("emote", "")), "dance": str(d.get("dance", "")), "tattoo": str(d.get("tattoo", "")), "up": up,
+			"style": str(d.get("style", "")), "emote": str(d.get("emote", "")), "dance": str(d.get("dance", "")), "tattoo": str(d.get("tattoo", "")), "up": up, "up_v": 2,
 			"level": clampi(int(d.get("level", 1)), 0, LEVELS.size() - 1)}
 
 func _save_progress() -> void:
@@ -1509,6 +1536,20 @@ func _progress_score(d: Dictionary) -> int:
 	return n * 1000000 + mini(int(d.get("earned", 0)), 999999)
 
 # ---------- shop (2026-11-25) ----------
+
+## What your ranks do, as the engine takes them: damage %, damage taken off %, dodge in tenths of a percent.
+func _my_stats() -> Dictionary:
+	return {"pow": 100 + _up("edge"), "armor": int(roundf(100.0 * (1.0 - pow(0.99, _up("hide"))))), "dodge": 5 * _up("dodge")}
+
+## A rank's price: 10 stars, +1 for every ten ranks already bought (10 up to 19; 1450 per upgrade, 4350 for all three).
+func _rank_cost(rank: int) -> int:
+	return 10 + rank / 10
+
+func _ranks_cost(rank: int, n: int) -> int:
+	var t := 0
+	for k in n:
+		t += _rank_cost(rank + k)
+	return t
 
 func _up(id: String) -> int:
 	return int((progress.get("up", {}) as Dictionary).get(id, 0))
@@ -1592,49 +1633,92 @@ func _fill_shop() -> void:
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shop_body.add_child(tip)
-	shop_body.add_child(home.section("Outfits"))
+	# Folders (owner 2026-11-28): each group opens and closes; Upgrades first, since they matter most.
+	var hc: Color = CHARS[my_char].hair_col
+	_group("up", tr("Upgrades"))
+	var note := HomeKit.label(tr("Upgrades count against the computer and online, not on 1 phone with 2 players."), 20, Color(1, 1, 1, 0.7))
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_into.add_child(note)
+	for u in UPGRADES:
+		_upgrade_row(u)
+	_group("colours", tr("Outfit colours · 50 ⭐"))
 	_shop_row(tr("Her own colours"), tr("Wearing") if str(progress.outfit) == "" else tr("Wear"), CHARS[my_char].c1, str(progress.outfit) == "", _wear.bind("outfit", ""), {"outfit": "-"})
 	var tier := ""
 	for o in OUTFITS:
 		var t: String = o.get("tier", "")
-		if t != tier:
+		if t != tier and t != "":
 			tier = t
-			shop_body.add_child(home.section({"Bikinis": "Bikinis · 75 ⭐", "Costumes": "Costumes · 100 ⭐", "Legendary": "Legendary · 150 ⭐"}[t]))
+			_group("tier_" + t, tr({"Bikinis": "Bikinis · 75 ⭐", "Costumes": "Costumes · 100 ⭐", "Legendary": "Legendary · 150 ⭐"}[t]))
 		_look_row("outfit", o, o.c1)
-	shop_body.add_child(home.section("Hair dye"))
+	_group("dye", tr("Hair dye"))
 	_shop_row(tr("Natural"), tr("Wearing") if str(progress.hair) == "" else tr("Wear"), CHARS[my_char].hair_col, str(progress.hair) == "", _wear.bind("hair", ""), {"hair": "-"})
 	for h in HAIR_DYES:
 		_look_row("hair", h, h.col)
-	var hc: Color = CHARS[my_char].hair_col
-	shop_body.add_child(home.section("Hair styles · 25 ⭐"))
+	_group("style", tr("Hair styles · 25 ⭐"))
 	_shop_row(tr("Her own style"), tr("Wearing") if str(progress.style) == "" else tr("Wear"), hc, str(progress.style) == "", _wear.bind("style", ""), {"style": "-"})
 	for h in HAIR_STYLES:
 		_look_row("style", h, hc)
-	shop_body.add_child(home.section("Tattoos · 15 ⭐"))
+	_group("tattoo", tr("Tattoos · 15 ⭐"))
 	_shop_row(tr("No tattoo"), tr("Wearing") if str(progress.tattoo) == "" else tr("Wear"), Color("3a3a44"), str(progress.tattoo) == "", _wear.bind("tattoo", ""), {"tattoo": "-"})
 	for t in TATTOOS:
 		_look_row("tattoo", t, Color("1a1a24"))
-	shop_body.add_child(home.section("Emotes · 25 ⭐"))
+	_group("emote", tr("Emotes · 25 ⭐"))
 	var ne := HomeKit.label(tr("Wear one, then tap 😀 during a fight."), 20, Color(1, 1, 1, 0.7))
 	ne.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	shop_body.add_child(ne)
+	shop_into.add_child(ne)
 	_shop_row(tr("No emote"), tr("Wearing") if str(progress.emote) == "" else tr("Wear"), Color("3a3a44"), str(progress.emote) == "", _wear.bind("emote", ""), {"emote": "-"})
 	for e in EMOTES:
 		_look_row("emote", e, Color("ff9ac0"))
-	shop_body.add_child(home.section("Victory dances · 25 ⭐"))
+	_group("dance", tr("Victory dances · 25 ⭐"))
 	_shop_row(tr("Classic dance"), tr("Wearing") if str(progress.dance) == "" else tr("Wear"), Color("7fe08a"), str(progress.dance) == "", _wear.bind("dance", ""), {"dance": "-"})
 	for dn in DANCES:
 		_look_row("dance", dn, Color("7fe08a"))
-	shop_body.add_child(home.section("Upgrades"))
-	var note := HomeKit.label(tr("Upgrades work against the computer only (Contracts and vs Computer)."), 20, Color(1, 1, 1, 0.7))
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	shop_body.add_child(note)
-	for u in UPGRADES:
-		var lv := _up(u.id)
-		var maxed: bool = lv >= (u.prices as Array).size()
-		var left := tr(u.name) + "  " + "●".repeat(lv) + "○".repeat((u.prices as Array).size() - lv) + "\n" + tr(u.desc)
-		_shop_row(left, tr("Maxed") if maxed else "%d ⭐" % int(u.prices[lv]), Color.WHITE, maxed,
-			_ask_buy.bind(tr(u.name), int(u.prices[mini(lv, (u.prices as Array).size() - 1)]), _buy_upgrade.bind(u.id)), {})
+	shop_into = null
+
+var shop_into: VBoxContainer          # where _shop_row adds rows: the open folder
+var shop_open := {}                   # folder id -> open? (kept while the Shop is open)
+
+## A folder: a header button that opens / closes the rows under it. Rows go into shop_into until the next folder.
+func _group(id: String, title: String) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	box.visible = bool(shop_open.get(id, false))
+	var head := HomeKit.neon_button(("▾  " if box.visible else "▸  ") + title, GOLD, 24, 60)
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.pressed.connect(_toggle_group.bind(id, head, box, title))
+	shop_body.add_child(head)
+	shop_body.add_child(box)
+	shop_into = box
+
+func _toggle_group(id: String, head: Button, box: Control, title: String) -> void:
+	box.visible = not box.visible
+	shop_open[id] = box.visible
+	head.text = ("▾  " if box.visible else "▸  ") + title
+
+## One upgrade: rank n / 100, what it does now, and +1 / +10 buttons.
+func _upgrade_row(u: Dictionary) -> void:
+	var lv := _up(u.id)
+	var now := ""
+	match u.id:
+		"edge":
+			now = "+%d%%" % lv
+		"hide":
+			now = "−%d%%" % int(roundf(100.0 * (1.0 - pow(0.99, lv))))
+		"dodge":
+			now = "%s%%" % str(snappedf(0.5 * lv, 0.5))
+	var left := tr(u.name) + "\n" + tr(u.desc) + "\n" + tr("Rank %d / %d") % [lv, MAX_RANK] + "  ·  " + now
+	var maxed := lv >= MAX_RANK
+	var n1 := 1
+	var row := _shop_row(left, tr("Maxed") if maxed else "+1  %d ⭐" % _rank_cost(lv), Color.WHITE, maxed,
+		_ask_buy.bind(tr(u.name) + " +1", _rank_cost(lv), _buy_upgrade.bind(u.id, n1)), {})
+	if not maxed:
+		var n := mini(10, MAX_RANK - lv)
+		if n > 1:
+			var b10 := HomeKit.neon_button("+%d  %d ⭐" % [n, _ranks_cost(lv, n)], HomeKit.BUTTON, 18, 54)
+			b10.custom_minimum_size.x = 150
+			b10.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b10.pressed.connect(_ask_buy.bind(tr(u.name) + " +%d" % n, _ranks_cost(lv, n), _buy_upgrade.bind(u.id, n)))
+			row.add_child(b10)
 
 func _look_row(slot: String, it: Dictionary, col: Color) -> void:
 	var owned: bool = (progress.owned as Array).has(it.id)
@@ -1644,7 +1728,7 @@ func _look_row(slot: String, it: Dictionary, col: Color) -> void:
 	_shop_row(tr(it.name), right, col, on, act, {slot: it.id})
 
 ## One row: the left part (colour chip + name) tries the look on; the button on the right buys / wears.
-func _shop_row(left: String, right: String, chip: Color, done: bool, action: Callable, look: Dictionary) -> void:
+func _shop_row(left: String, right: String, chip: Color, done: bool, action: Callable, look: Dictionary) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var pick := Button.new()
@@ -1698,7 +1782,8 @@ func _shop_row(left: String, right: String, chip: Color, done: bool, action: Cal
 	b.add_theme_color_override("font_disabled_color", GOLD)
 	b.pressed.connect(action)
 	row.add_child(b)
-	shop_body.add_child(row)
+	(shop_into if shop_into and is_instance_valid(shop_into) else shop_body).add_child(row)
+	return row
 
 ## Try a look on in the preview (nothing is bought or worn).
 func _try(look: Dictionary, name: String) -> void:
@@ -1807,12 +1892,12 @@ func _spend(price: int) -> bool:
 	_sound("reward/coin_plingy", -4.0)
 	return true
 
-func _buy_upgrade(id: String) -> void:
-	var u := _find(UPGRADES, id)
+func _buy_upgrade(id: String, n: int) -> void:
 	var lv := _up(id)
-	if u.is_empty() or lv >= (u.prices as Array).size() or not _spend(int(u.prices[lv])):
+	n = mini(n, MAX_RANK - lv)
+	if _find(UPGRADES, id).is_empty() or n <= 0 or not _spend(_ranks_cost(lv, n)):
 		return
-	progress.up[id] = lv + 1
+	progress.up[id] = lv + n
 	_save_progress()
 	_fill_shop()
 

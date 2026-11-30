@@ -57,6 +57,7 @@ var wind: float = 0.0          # + = tailwind for whoever throws (along the line
 var wind_max: float = WIND_MAX
 var shot: Dictionary = {}      # {"p", "prev", "v", "w", "owner", "age", "trail"}
 var last_hit: Dictionary = {}
+var last_dodge := -1          # the fighter who just dodged a throw (the game shows it, then clears it)
 var last: Array = [{}, {}]     # per fighter: {"pitch" (tenths), "w", "pts": PackedVector3Array} of the previous throw
 var rng := RandomNumberGenerator.new()
 var acc: float = 0.0
@@ -64,7 +65,7 @@ var acc: float = 0.0
 ## opts: "dist" (metres between the two, default 22-30), "style", "wind_max",
 ## "hp" ([a, b]), "chars" ([a, b]); shop upgrades (2026-11-25, vs the computer only):
 ## "pow" ([a, b] damage %, default 100), "armor" ([a, b] % of damage taken off, default 0),
-## "extra_ammo" ([a, b] added to each limited weapon).
+## "extra_ammo" ([a, b] added to each limited weapon), "dodge" ([a, b] chances to dodge a hit, in tenths of a percent).
 func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	if p_seed < 0:
 		rng.randomize()
@@ -79,6 +80,7 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	var pw: Array = opts.get("pow", [100, 100])
 	var arm: Array = opts.get("armor", [0, 0])
 	var xa: Array = opts.get("extra_ammo", [0, 0])
+	var dg: Array = opts.get("dodge", [0, 0])
 	var lat := snappedf(rng.randf_range(-4.0, 4.0), 0.1)
 	var h0 := snappedf(rng.randf_range(0.8, 2.2), 0.1)
 	var h1 := snappedf(rng.randf_range(0.8, 2.6) + (1.8 if style == 2 else 0.0), 0.1)
@@ -106,7 +108,7 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 			ammo.append(int(wpn.ammo) + (int(xa[i]) if int(wpn.ammo) > 0 else 0))
 		var isl: Dictionary = islands[i]
 		fighters.append({"x": isl.x, "y": isl.top, "z": isl.z, "hp": int(hp[i]), "char": int(chars[i]), "ammo": ammo, "weapon": 0,
-			"pow": int(pw[i]), "armor": int(arm[i])})
+			"pow": int(pw[i]), "armor": int(arm[i]), "dodge": int(dg[i])})
 		aim.append([0, 150])
 	turn = 0
 	winner = -1
@@ -203,6 +205,7 @@ func throw() -> void:
 	last[turn] = {"pitch": int(aim[turn][1]), "w": w, "pts": path(turn, w)}
 	acc = 0.0
 	last_hit = {}
+	last_dodge = -1
 	throws += 1
 	if f.ammo[f.weapon] == 0:
 		f.weapon = 0
@@ -250,6 +253,8 @@ func _hit_at(q: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictiona
 		if absf(q.x - f.x) > 0.5 or absf(q.z - f.z) > 0.5 or (i == s.owner and s.age < 0.25) or f.hp <= 0:
 			continue
 		var zone := zone_at(i, q)
+		if zone != "" and real and int(f.get("dodge", 0)) > 0 and _dodges(s, i, int(f.dodge)):
+			continue   # she slips it: the throw flies on through
 		if zone != "":
 			var dmg := damage(int(s.owner), i, wpn, zone)
 			if real:
@@ -265,6 +270,17 @@ func _hit_at(q: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictiona
 	if q.y <= 0.0:
 		return {"kind": "stick", "p": Vector3(q.x, 0.0, q.z), "surface": "water"}
 	return {}
+
+## One roll per throw per fighter, the same on every phone (seeded from the fight, not the shared rng).
+func _dodges(s: Dictionary, i: int, tenths: int) -> bool:
+	var key := "dg%d" % i
+	if not s.has(key):
+		var r := RandomNumberGenerator.new()
+		r.seed = seed_ * 7919 + throws * 131 + i
+		s[key] = int(r.randi() % 1000) < tenths
+		if s[key]:
+			last_dodge = i
+	return bool(s[key])
 
 ## "head", "body", "legs" or "" for a point near fighter i.
 func zone_at(i: int, q: Vector3) -> String:
@@ -417,7 +433,7 @@ func snapshot() -> Dictionary:
 	var fs: Array = []
 	for f in fighters:
 		fs.append({"x": f.x, "y": f.y, "z": f.z, "hp": f.hp, "char": f.char, "ammo": (f.ammo as Array).duplicate(), "weapon": f.weapon,
-			"pow": f.get("pow", 100), "armor": f.get("armor", 0)})
+			"pow": f.get("pow", 100), "armor": f.get("armor", 0), "dodge": f.get("dodge", 0)})
 	return {"islands": islands.duplicate(true), "blocks": blocks.duplicate(true), "style": style, "fighters": fs,
 		"turn": turn, "winner": winner, "seed": seed_, "throws": throws, "wind": wind, "wind_max": wind_max}
 
@@ -442,7 +458,7 @@ func from_dict(d: Dictionary) -> bool:
 		for a in f.ammo:
 			ammo.append(int(a))
 		fighters.append({"x": float(f.x), "y": float(f.y), "z": float(f.z), "hp": int(f.hp), "char": int(f.char), "ammo": ammo, "weapon": int(f.weapon),
-			"pow": int(f.get("pow", 100)), "armor": int(f.get("armor", 0))})
+			"pow": int(f.get("pow", 100)), "armor": int(f.get("armor", 0)), "dodge": int(f.get("dodge", 0))})
 	turn = int(d.get("turn", 0))
 	winner = int(d.get("winner", -1))
 	seed_ = int(d.get("seed", 0))
