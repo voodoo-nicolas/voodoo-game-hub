@@ -166,6 +166,7 @@ const STRINGS := {
 		"Keep playing to find out.": "Sigue jugando para descubrirlo.",
 		"Keep screen on": "Mantener la pantalla encendida",
 		"Kills %d/%d": "Bajas %d/%d",
+		"LEVEL CLEARED!": "¡NIVEL SUPERADO!",
 		"LEVEL COMPLETE!": "¡NIVEL SUPERADO!",
 		"Last Rites": "Últimos Ritos",
 		"Lead the swarm past a seal before you break it.": "Lleva al enjambre junto a un sello antes de romperlo.",

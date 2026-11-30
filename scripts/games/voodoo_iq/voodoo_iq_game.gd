@@ -23,6 +23,9 @@ const UI = preload("res://scripts/common/ui.gd")
 ## How to Play + stats. Not preloaded, like every game (see GameInfo's header).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SETUP_PATH := "user://voodoo_iq_setup.json"
+## The home screen's background (the owner's picture, see media/CREDITS.json),
+## under a dark veil so the text stays readable. Only behind home, never a question.
+const ART := "res://games/voodoo_iq/landing_bg.jpg"
 
 const BG := Color("#07070C")
 const PANEL := Color("#12121C")
@@ -35,6 +38,7 @@ const WARN := Color("#FFAE2B")
 var W := 680.0
 
 var info = null  # GameInfo; null on apps without it
+var art_bg: TextureRect  # null when the picture is missing
 var api: Node
 var page: Control  # the current screen
 var overlay_layer: Control
@@ -126,6 +130,19 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	if ResourceLoader.exists(ART):
+		art_bg = TextureRect.new()
+		art_bg.texture = load(ART)
+		art_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(art_bg)
+		art_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var veil := ColorRect.new()
+		veil.color = Color(BG, 0.8)
+		veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art_bg.add_child(veil)
+		veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	api = Api.new()
 	add_child(api)
 	page = Control.new()
@@ -191,6 +208,8 @@ func _panel_of(box: VBoxContainer) -> Control:
 ## A fresh full-screen page; with scroll, its content scrolls (drag anywhere).
 func _new_page(scroll: bool) -> VBoxContainer:
 	_fit_width()
+	if art_bg:
+		art_bg.visible = screen_name == "home"
 	for c in page.get_children():
 		c.queue_free()
 	var margin := MarginContainer.new()

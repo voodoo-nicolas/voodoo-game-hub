@@ -9868,6 +9868,45 @@
    "date": "2026-11-27",
    "ai_tool": "Gemini or ChatGPT (owner; which one not recorded)",
    "processed_by": "cropped to 16:9, 1920x1080 WebP (Claude Code)"
+  },
+  {
+   "file": "games/minesweeper/landing_bg.jpg",
+   "what": "Minesweeper Landing background (owner picture)",
+   "source": "owner-supplied picture (file dated 2026-10-25) found in the hungry-merkle worktree; original path not recorded",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-10-25",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied",
+   "processed_by": "as supplied (JPEG)"
+  },
+  {
+   "file": "games/snake/landing_bg.jpg",
+   "what": "Snake Landing background (owner picture)",
+   "source": "owner-supplied picture (file dated 2026-10-25) found in the hungry-merkle worktree; original path not recorded",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-10-25",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied",
+   "processed_by": "as supplied (JPEG)"
+  },
+  {
+   "file": "games/voodoo_iq/landing_bg.jpg",
+   "what": "Voodoo IQ (home screen, under a dark veil) Landing background (owner picture)",
+   "source": "owner-supplied picture (file dated 2026-10-25) found in the hungry-merkle worktree; original path not recorded",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-10-25",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied",
+   "processed_by": "as supplied (JPEG)"
   }
  ]
 }

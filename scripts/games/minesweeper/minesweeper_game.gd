@@ -8,6 +8,8 @@ extends Control
 const MenuStyles = preload("res://scripts/games/minesweeper/menu_styles.gd")
 const MinesweeperEngine = preload("res://scripts/games/minesweeper/minesweeper_engine.gd")
 const HomeKit = preload("res://scripts/games/minesweeper/home_kit.gd")
+## The Landing background (the owner's picture, see media/CREDITS.json).
+const ART := "res://games/minesweeper/landing_bg.jpg"
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -393,6 +395,7 @@ func _build_home() -> void:
 		"info": info,
 		"accent": HomeKit.PINK,
 		"subtitle": "Dig every safe square. Numbers count the mines next door.",
+		"art": ART,
 		"logo": _draw_home_logo,
 		"modes": [
 			{"text": "🙂 Easy", "sub": "9 × 9", "row": "lvl", "color": HomeKit.LIME, "action": _new_board.bind("easy")},

@@ -7,6 +7,8 @@ extends Control
 const MenuStyles = preload("res://scripts/games/snake/menu_styles.gd")
 const SnakeEngine = preload("res://scripts/games/snake/snake_engine.gd")
 const HomeKit = preload("res://scripts/games/snake/home_kit.gd")
+## The Landing background (the owner's picture, see media/CREDITS.json).
+const ART := "res://games/snake/landing_bg.jpg"
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -770,6 +772,7 @@ func _build_home() -> void:
 		"info": info,
 		"accent": HomeKit.LIME,
 		"subtitle": "Eat, grow, don't crash. Swipe anywhere to turn.",
+		"art": ART,
 		"logo": _draw_home_logo,
 		"modes": [
 			{"text": "🐍 Solo", "sub": "Beat your best score", "action": _start_game.bind(Mode.SOLO)},

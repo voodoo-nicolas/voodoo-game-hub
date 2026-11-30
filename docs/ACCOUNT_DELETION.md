@@ -50,6 +50,7 @@ For the caller's user id, in this order. Missing tables are skipped.
 | `sessions` | `user_id` | IQ test sessions |
 | `profiles` | `id` | profile (nickname, age bracket, country, language) |
 | `auth.users` | id | the sign-in itself (email, password hash, Google/Facebook links), via `auth.admin.deleteUser` |
+| `testers` | `user_id` | hidden "In development" category access (since 2026-11-30; cascades from `auth.users`) |
 
 Online rooms use Supabase Realtime channels only (no table); nothing is stored.
 
