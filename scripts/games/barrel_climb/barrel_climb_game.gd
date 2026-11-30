@@ -18,6 +18,8 @@ const HELP := preload("res://scripts/games/barrel_climb/barrel_climb_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SoundLib = preload("res://scripts/games/barrel_climb/sound_lib.gd")
 const SAVE_PATH := "user://barrel_climb_save.json"
+## Look pass 2026-11-25: night-sky shader backdrop, glows, particles, score pop-ups, shake.
+const Fx = preload("res://scripts/games/barrel_climb/barrel_climb_fx.gd")
 
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 const HERO := Color("29e6ff")
@@ -52,7 +54,19 @@ var after: float = 0.0
 var banner := ""
 var stars: Array = []
 var anim_t: float = 0.0
-var sparks: Array = []  # [pos, vel, life, color]
+var sparks: Array = []  # [pos, vel, life, color]  (unused since the look pass: Fx particles below)
+var fx: Array = []        # Fx particles in game units
+var shake: float = 0.0    # seconds of screen shake left
+var flash: float = 0.0    # white hit flash
+var hurt: float = 0.0     # red edge wash on the backdrop
+var win_glow: float = 0.0
+var banner_t: float = 0.0 # banner pop-in clock
+var squash: float = 0.0   # hero landing squash
+var _banner_clear_t: float = 0.0
+var bg: ColorRect
+var hud_panel: PanelContainer
+var lives_label: Label
+var _shown_score: int = 0
 
 var field: Control
 var score_label: Label
@@ -74,7 +88,8 @@ func _notification(what: int) -> void:
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
-	add_child(HomeKit.backdrop())
+	bg = Fx.backdrop()   # was HomeKit.backdrop(): the night sky now fills the whole screen
+	add_child(bg)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -86,29 +101,60 @@ func _build_ui() -> void:
 	top.add_theme_constant_override("margin_left", 16)
 	top.add_theme_constant_override("margin_right", 16)
 	root.add_child(top)
+	hud_panel = PanelContainer.new()
+	var hs := StyleBoxFlat.new()
+	hs.bg_color = Color(0.16, 0.09, 0.05, 0.82)
+	hs.border_color = Color("c98a3a")
+	hs.set_border_width_all(2)
+	hs.border_width_bottom = 4
+	hs.set_corner_radius_all(16)
+	hs.shadow_color = Color(0, 0, 0, 0.45)
+	hs.shadow_size = 8
+	hs.shadow_offset = Vector2(0, 4)
+	hs.content_margin_left = 8
+	hs.content_margin_right = 8
+	hs.content_margin_top = 4
+	hs.content_margin_bottom = 4
+	hud_panel.add_theme_stylebox_override("panel", hs)
+	top.add_child(hud_panel)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 10)
-	top.add_child(bar)
+	hud_panel.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
+	var lv := VBoxContainer.new()
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
+	lv.add_theme_constant_override("separation", -4)
+	lv.custom_minimum_size = Vector2(150, 64)
+	bar.add_child(lv)
 	hud_label = Label.new()
-	hud_label.custom_minimum_size = Vector2(170, 64)
 	hud_label.add_theme_font_size_override("font_size", 22)
-	hud_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bar.add_child(hud_label)
+	hud_label.add_theme_color_override("font_color", Color("ffc83c"))
+	hud_label.add_theme_color_override("font_outline_color", Color(0.1, 0.04, 0.0))
+	hud_label.add_theme_constant_override("outline_size", 5)
+	lv.add_child(hud_label)
+	lives_label = Label.new()
+	lives_label.add_theme_font_size_override("font_size", 24)
+	lives_label.add_theme_color_override("font_color", Color("ff4a5a"))
+	lives_label.add_theme_color_override("font_outline_color", Color(0.2, 0.0, 0.02))
+	lives_label.add_theme_constant_override("outline_size", 5)
+	lv.add_child(lives_label)
 	score_label = Label.new()
-	score_label.add_theme_font_size_override("font_size", 38)
-	score_label.add_theme_color_override("font_color", HERO.lerp(Color.WHITE, 0.7))
-	score_label.add_theme_color_override("font_outline_color", Color(HERO, 0.5))
-	score_label.add_theme_constant_override("outline_size", 8)
+	score_label.add_theme_font_size_override("font_size", 40)
+	score_label.add_theme_color_override("font_color", Color("fff2d0"))
+	score_label.add_theme_color_override("font_outline_color", Color(0.35, 0.16, 0.02))
+	score_label.add_theme_constant_override("outline_size", 9)
+	score_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	score_label.add_theme_constant_override("shadow_offset_y", 3)
+	score_label.resized.connect(_center_score_pivot)
 	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(score_label)
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(150, 0)
+	spacer.custom_minimum_size = Vector2(140, 0)
 	bar.add_child(spacer)
 
 	var fm := MarginContainer.new()
@@ -179,7 +225,7 @@ func _build_ui() -> void:
 		"art": "res://games/barrel_climb/landing_bg.jpg",
 		"solo_heading": "Play",
 		"subtitle": "The Bone King has the doll. Dodge the barrels, climb to the top.",
-		"logo": _draw_home_logo,
+		# "logo": _draw_home_logo,  # off 2026-11-25: its neon girders and see-through King smeared over the painted Landing picture
 		"modes": modes,
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
@@ -278,12 +324,39 @@ func _begin() -> void:
 	after = 0.0
 	banner = ""
 	sparks.clear()
+	fx.clear()
+	shake = 0.0
+	flash = 0.0
+	hurt = 0.0
+	win_glow = 0.0
+	_shown_score = engine.score
 	end_dialog.visible = false
+	_intro_pop()
 	_update_hud()
 
 func _update_hud() -> void:
 	score_label.text = str(engine.score)
-	hud_label.text = tr("Level %d") % engine.level + "\n" + "♥".repeat(maxi(0, engine.lives))
+	hud_label.text = tr("Level %d") % engine.level
+	lives_label.text = "♥".repeat(maxi(0, engine.lives))
+	if engine.score != _shown_score:
+		_shown_score = engine.score
+		var tw := score_label.create_tween()
+		score_label.scale = Vector2(1.25, 1.25)
+		tw.tween_property(score_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _center_score_pivot() -> void:
+	score_label.pivot_offset = score_label.size / 2.0
+
+## The HUD fades in and a "Level N" banner pops when a round starts.
+func _intro_pop() -> void:
+	if hud_panel == null:
+		return
+	hud_panel.modulate.a = 0.0
+	var tw := hud_panel.create_tween()
+	tw.tween_property(hud_panel, "modulate:a", 1.0, 0.35)
+	banner = tr("Level %d") % engine.level
+	banner_t = 0.0
+	_banner_clear_t = 1.1
 
 func _process(delta: float) -> void:
 	_pad_tick()
@@ -291,6 +364,20 @@ func _process(delta: float) -> void:
 	if not started:
 		return
 	delta = minf(delta, 0.05)
+	fx = Fx.step(fx, delta)
+	banner_t += delta
+	shake = maxf(0.0, shake - delta)
+	flash = maxf(0.0, flash - delta * 3.0)
+	hurt = maxf(0.0, hurt - delta * 0.8)
+	win_glow = maxf(0.0, win_glow - delta * 0.5)
+	squash = maxf(0.0, squash - delta * 5.0)
+	if bg and bg.material:
+		bg.material.set_shader_parameter("hurt", hurt)
+		bg.material.set_shader_parameter("win", win_glow)
+	if _banner_clear_t > 0.0:
+		_banner_clear_t -= delta
+		if _banner_clear_t <= 0.0 and after <= 0.0:
+			banner = ""
 	for s in sparks:
 		s[0] += s[1] * delta
 		s[1].y += 500.0 * delta
@@ -315,33 +402,51 @@ func _process(delta: float) -> void:
 		match e:
 			"jump":
 				_sfx("jump")
+				Fx.dust(fx, Vector2(engine.px, engine.py), 5)
 			"combo":
 				_sfx("powerup")
+				Fx.popup(fx, Vector2(engine.px, engine.py - 80), tr("Combo!"), HomeKit.LIME)
 			"over":
 				_sfx("pickup")
+				Fx.popup(fx, Vector2(engine.px, engine.py - 50), "+%d" % (100 * maxi(1, engine.air_overs)), Color("ffc83c"))
 				if info:
 					info.add("Barrels jumped")
 			"throw":
 				SoundLib.play(self, "impact/wood_heavy", -8.0)
 			"land":
 				SoundLib.play(self, "impact/wood_light", -12.0)
+				Fx.dust(fx, Vector2(engine.px, engine.py), 7)
+				squash = 1.0
 			"smash":
 				SoundLib.play(self, "impact/wood_heavy")
-				_burst(Vector2(engine.px + engine.facing * 24.0, engine.py - 30.0), BARREL)
+				var sp := Vector2(engine.px + engine.facing * 24.0, engine.py - 30.0)
+				Fx.chips(fx, sp, WOOD_LIGHT, 16)
+				Fx.sparks(fx, sp, BARREL, 8)
+				Fx.popup(fx, sp - Vector2(0, 30), tr("Smash!"), Color("ff8a3a"))
+				shake = maxf(shake, 0.18)
 				if info:
 					info.add("Barrels smashed")
 			"hammer":
 				_sfx("powerup")
+				Fx.sparks(fx, Vector2(engine.px, engine.py - 30), Color("e8f0ff"), 14)
 			"hit", "timeout":
 				SoundLib.play(self, "impact/punch_heavy")
 				_sfx("lose")
 				banner = tr("Ouch!") if e == "hit" else tr("Time's up!")
 				_burst(Vector2(engine.px, engine.py - 18.0), HERO)
+				shake = 0.4
+				flash = 1.0
+				hurt = 1.0
+				banner_t = 0.0
 				after = PAUSE_AFTER
 			"win":
 				_sfx("win")
 				banner = tr("Level clear! +%d") % engine.bonus
 				after = PAUSE_AFTER + 0.6
+				banner_t = 0.0
+				win_glow = 1.0
+				Fx.confetti(fx, BcEngine.W)
+				Fx.sparks(fx, Vector2(420, BcEngine.y_at(BcEngine.GOAL, 420) - 40), DOLL, 20)
 				if info:
 					info.add("Levels cleared")
 					info.high("Highest level", engine.level + 1)
@@ -350,8 +455,7 @@ func _process(delta: float) -> void:
 	field.queue_redraw()
 
 func _burst(p: Vector2, col: Color) -> void:
-	for i in 18:
-		sparks.append([p, Vector2.RIGHT.rotated(randf() * TAU) * randf_range(60, 240) + Vector2(0, -120), randf_range(0.4, 0.9), col])
+	Fx.sparks(fx, p, col, 18)   # was the old `sparks` list
 
 func _game_over() -> void:
 	started = false
@@ -379,49 +483,87 @@ func _draw_field() -> void:
 	var k: float = g.k
 	var o: Vector2 = g.o
 	var c := field
-	_draw_backdrop(c, o, k)
+	if shake > 0.0:
+		o += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 9.0 * k * (shake / 0.4)
+	# _draw_backdrop(c, o, k)  # the full-screen Fx shader sky replaces the boxed backdrop
+	# Torch light pools sit behind the scaffold.
+	for tp in TORCHES:
+		var lp: Vector2 = o + Vector2(tp[0], BcEngine.y_at(tp[1], tp[0]) - 60) * k
+		Fx.draw_glow(c, lp, 170.0 * k * (1.0 + 0.06 * sin(anim_t * 9.0 + tp[0])), Color(FLAME, 0.38))
 	# Girders: a top and bottom rail with zig-zag bracing.
 	for i in BcEngine.FLOORS + 1:
 		_draw_girder(c, o, k, i)
 	for l in engine.ladders:
 		_draw_ladder(c, o, k, l)
 	_draw_torches(c, o, k)
-	# Oil drum, bottom left.
+	# Oil drum, bottom left: a riveted iron drum with a fire roaring out of it.
 	var drum := o + Vector2(26, BcEngine.y_at(0, 26) - 4) * k
-	HomeKit.glow_rect(c, Rect2(drum + Vector2(-20, -50) * k, Vector2(40, 50) * k), LADDER, 2.0, 0.15)
-	c.draw_line(drum + Vector2(-20, -34) * k, drum + Vector2(20, -34) * k, Color(LADDER, 0.6), 2.0)
+	Fx.draw_glow(c, drum + Vector2(0, -60) * k, 70.0 * k, Color(FLAME, 0.35))
+	var dr := Rect2(drum + Vector2(-20, -50) * k, Vector2(40, 50) * k)
+	c.draw_rect(dr, Color("2a3550"))
+	c.draw_rect(Rect2(dr.position, Vector2(12, 50) * k), Color("3c4a6c"))
+	c.draw_rect(Rect2(dr.position + Vector2(28, 0) * k, Vector2(12, 50) * k), Color("1c2438"))
+	for yy in [6.0, 25.0, 44.0]:
+		c.draw_line(dr.position + Vector2(0, yy) * k, dr.position + Vector2(40, yy) * k, Color("8a94a8"), 2.5 * k)
 	for f in 3:
-		var fx := (f - 1) * 11.0
+		var fxx := (f - 1) * 11.0
 		var fh := 18.0 + sin(anim_t * 12.0 + f * 2.0) * 7.0
-		HomeKit.glow_polyline(c, PackedVector2Array([drum + Vector2(fx - 6, -50) * k, drum + Vector2(fx, -50 - fh) * k, drum + Vector2(fx + 6, -50) * k]), BARREL, 1.6)
+		c.draw_colored_polygon(PackedVector2Array([drum + Vector2(fxx - 8, -50) * k, drum + Vector2(fxx, -50 - fh) * k, drum + Vector2(fxx + 8, -50) * k]), Color("ff5a1a"))
+		c.draw_colored_polygon(PackedVector2Array([drum + Vector2(fxx - 4, -50) * k, drum + Vector2(fxx, -50 - fh * 0.55) * k, drum + Vector2(fxx + 4, -50) * k]), Color("ffe080"))
 	# The doll at the top and the King.
 	var dp := o + Vector2(420, BcEngine.y_at(BcEngine.GOAL, 420)) * k
+	Fx.draw_glow(c, dp + Vector2(0, -36) * k, 60.0 * k * (1.0 + 0.1 * sin(anim_t * 3.0)), Color(DOLL, 0.35))
 	_draw_doll(c, dp, k)
 	if fmod(anim_t, 2.0) < 1.2:
 		HomeKit.glow_text(c, dp + Vector2(0, -78) * k, tr("Help!").to_upper(), int(24 * k), DOLL)
 	_draw_king(c, o + Vector2(BcEngine.KING_X, BcEngine.y_at(BcEngine.FLOORS - 1, BcEngine.KING_X)) * k, k)
 	if not engine.hammer.is_empty():
 		var hp: Vector2 = o + Vector2(engine.hammer.x, BcEngine.y_at(engine.hammer.floor, engine.hammer.x) - 22) * k
-		_draw_hammer(c, hp, k, -0.6 + sin(anim_t * 3.0) * 0.2)
+		Fx.draw_glow(c, hp, 34.0 * k * (1.0 + 0.2 * sin(anim_t * 5.0)), Color(1.0, 0.95, 0.7, 0.45))
+		_draw_hammer(c, hp + Vector2(0, sin(anim_t * 3.0) * 3.0) * k, k, -0.6 + sin(anim_t * 3.0) * 0.2)
 	for b in engine.barrels:
+		if b.mode != "ladder" and b.mode != "fall":
+			c.draw_rect(Rect2(o + Vector2(b.x - 12, b.y - 2) * k, Vector2(24, 4) * k), Color(0, 0, 0, 0.3))
 		_draw_barrel(c, o + Vector2(b.x, b.y - BcEngine.BARREL_R) * k, k, b.spin, b.mode == "ladder", b.get("fast", false))
 	for fb in engine.fireballs:
+		Fx.draw_glow(c, o + Vector2(fb.x, fb.y - 12) * k, 44.0 * k, Color(1.0, 0.45, 0.1, 0.5))
 		_draw_fireball(c, o + Vector2(fb.x, fb.y) * k, k)
+	if engine.hammer_t > 0.0:
+		Fx.draw_glow(c, o + Vector2(engine.px, engine.py - 22) * k, 52.0 * k, Color(1.0, 0.9, 0.5, 0.25 + 0.1 * sin(anim_t * 12.0)))
 	if engine.state != "dead" or fmod(anim_t, 0.2) < 0.1:
+		if engine.mode != "climb":
+			var gy := BcEngine.y_at(engine.pfloor, engine.px)
+			var air := clampf((gy - engine.py) / 80.0, 0.0, 1.0)
+			c.draw_rect(Rect2(o + Vector2(engine.px - 10 * (1.0 - air * 0.5), gy - 2) * k, Vector2(20 * (1.0 - air * 0.5), 4) * k), Color(0, 0, 0, 0.35 * (1.0 - air * 0.6)))
 		_draw_hero(c, o + Vector2(engine.px, engine.py) * k, k)
-	for s in sparks:
-		var p: Vector2 = o + s[0] * k
-		c.draw_line(p, p - s[1] * 0.03 * k, Color(s[3], clampf(s[2] * 2.0, 0.0, 1.0)), 2.0)
+	Fx.draw(c, fx, o, k)
 	# Bonus counter, top right.
 	var font := ThemeDB.fallback_font
 	var bx := o + Vector2(BcEngine.W - 150, 40) * k
-	HomeKit.glow_rect(c, Rect2(bx, Vector2(136, 54) * k), HomeKit.LIME if engine.bonus > 1000 else HomeKit.PINK, 1.5, 0.08)
-	c.draw_string(font, bx + Vector2(0, 20) * k, tr("Bonus").to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 136 * k, int(16 * k), HomeKit.DIM)
-	c.draw_string(font, bx + Vector2(0, 46) * k, str(engine.bonus), HORIZONTAL_ALIGNMENT_CENTER, 136 * k, int(26 * k), HomeKit.WHITE)
+	var low: bool = engine.bonus <= 1000
+	var plate := Rect2(bx, Vector2(136, 62) * k)
+	c.draw_rect(Rect2(plate.position + Vector2(0, 4) * k, plate.size), Color(0, 0, 0, 0.4))
+	c.draw_rect(plate, Color(0.18, 0.1, 0.05, 0.9))
+	c.draw_rect(plate, Color("ff4a5a") if low and fmod(anim_t, 0.6) < 0.3 else Color("c98a3a"), false, 2.0 * k)
+	c.draw_string(font, bx + Vector2(0, 20) * k, tr("Bonus").to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 136 * k, int(15 * k), Color("e0b070"))
+	c.draw_string(font, bx + Vector2(0, 45) * k, str(engine.bonus), HORIZONTAL_ALIGNMENT_CENTER, 136 * k, int(26 * k), Color("ff6a5a") if low else Color("fff2d0"))
+	var frac := clampf(float(engine.bonus) / BcEngine.BONUS_START, 0.0, 1.0)
+	c.draw_rect(Rect2(bx + Vector2(10, 52) * k, Vector2(116, 5) * k), Color(0, 0, 0, 0.5))
+	c.draw_rect(Rect2(bx + Vector2(10, 52) * k, Vector2(116 * frac, 5) * k), Color("ff6a5a") if low else Color("ffc83c"))
 	if engine.hammer_t > 0.0:
 		c.draw_string(font, o + Vector2(BcEngine.W - 150, 116) * k, "🔨 %d" % ceili(engine.hammer_t), HORIZONTAL_ALIGNMENT_CENTER, 136 * k, int(22 * k), BARREL)
 	if banner != "":
-		HomeKit.glow_text(c, o + Vector2(BcEngine.W / 2.0, BcEngine.H * 0.45) * k, banner, int(44 * k), HomeKit.LIME if engine.state == "won" else HomeKit.PINK)
+		# Pops in with an overshoot on a dark ribbon.
+		var pop := clampf(banner_t / 0.25, 0.0, 1.0)
+		var sc := lerpf(0.4, 1.0, ease(pop, -2.2))
+		var bc := o + Vector2(BcEngine.W / 2.0, BcEngine.H * 0.45) * k
+		var bcol: Color = HomeKit.LIME if engine.state == "won" else (Color("ffc83c") if engine.state == "play" else HomeKit.PINK)
+		c.draw_rect(Rect2(bc - Vector2(BcEngine.W * 0.5, 44 * sc) * k, Vector2(BcEngine.W, 88 * sc) * k), Color(0.06, 0.03, 0.02, 0.6 * pop))
+		c.draw_line(bc - Vector2(BcEngine.W * 0.5, 44 * sc) * k, bc + Vector2(BcEngine.W * 0.5, -44 * sc) * k, Color(bcol, 0.7 * pop), 2.0)
+		c.draw_line(bc - Vector2(BcEngine.W * 0.5, -44 * sc) * k, bc + Vector2(BcEngine.W * 0.5, 44 * sc) * k, Color(bcol, 0.7 * pop), 2.0)
+		HomeKit.glow_text(c, bc + Vector2(0, 4) * k, banner, int(44 * k * sc), bcol)
+	if flash > 0.0:
+		c.draw_rect(Rect2(Vector2.ZERO, field.size), Color(1, 1, 1, 0.35 * flash))
 
 func _draw_backdrop(c: CanvasItem, o: Vector2, k: float) -> void:
 	var sz := Vector2(BcEngine.W, BcEngine.H) * k
@@ -450,13 +592,20 @@ func _draw_backdrop(c: CanvasItem, o: Vector2, k: float) -> void:
 		var ty := 900.0 + sin(i * 12.9) * 40.0
 		c.draw_rect(Rect2(o + Vector2(tx, ty) * k, Vector2(3, 3) * k), Color(FLAME, 0.5 + 0.3 * sin(anim_t * 2.0 + i)))
 
+const TORCHES := [[24.0, 1], [696.0, 2], [24.0, 3], [696.0, 4]]
+
 func _draw_torches(c: CanvasItem, o: Vector2, k: float) -> void:
-	for tp in [[24.0, 1], [696.0, 2], [24.0, 3], [696.0, 4]]:
+	for tp in TORCHES:
 		var base: Vector2 = o + Vector2(tp[0], BcEngine.y_at(tp[1], tp[0]) - 6) * k
-		c.draw_line(base, base + Vector2(0, -44) * k, WOOD_LIGHT, 4.0 * k)
+		c.draw_line(base, base + Vector2(0, -44) * k, WOOD_DARK, 6.0 * k)
+		c.draw_line(base + Vector2(-1, 0) * k, base + Vector2(-1, -44) * k, WOOD_LIGHT, 2.0 * k)
+		c.draw_rect(Rect2(base + Vector2(-6, -48) * k, Vector2(12, 6) * k), Color("8a94a8"))
 		var fl := 1.0 + 0.25 * sin(anim_t * 14.0 + tp[0] + tp[1] * 3.0)
 		var tip := base + Vector2(0, -46) * k
-		c.draw_circle(tip, 46.0 * k * fl, Color(FLAME, 0.1))
+		Fx.draw_glow(c, tip + Vector2(0, -10) * k, 40.0 * k * fl, Color(FLAME, 0.55))
+		# an ember drifting up from each torch
+		var et := fmod(anim_t * 0.7 + tp[0] * 0.01 + tp[1] * 0.37, 1.0)
+		c.draw_rect(Rect2(tip + Vector2(sin(et * 9.0 + tp[1]) * 6.0, -30.0 - et * 60.0) * k, Vector2(2, 2) * k), Color(FLAME, 1.0 - et))
 		c.draw_colored_polygon(PackedVector2Array([tip + Vector2(-8, 0) * k, tip + Vector2(0, -26 * fl) * k, tip + Vector2(8, 0) * k]), FLAME)
 		c.draw_colored_polygon(PackedVector2Array([tip + Vector2(-4, 0) * k, tip + Vector2(0, -14 * fl) * k, tip + Vector2(4, 0) * k]), Color("fff0a0"))
 
@@ -475,21 +624,28 @@ func _draw_girder(c: CanvasItem, o: Vector2, k: float, i: int) -> void:
 		if j < n:
 			var nxt := a.lerp(b, float(j + 1) / n) + t
 			c.draw_line(top, nxt + Vector2(0, 70) * k, Color(WOOD_DARK, 0.8), 3.0 * k)
+	# soft shadow under the beam, then the beam: lit top half, darker lower half
+	c.draw_colored_polygon(PackedVector2Array([a + t, b + t, b + t * 1.7, a + t * 1.7]), Color(0, 0, 0, 0.3))
 	c.draw_colored_polygon(PackedVector2Array([a, b, b + t, a + t]), WOOD)
-	c.draw_line(a, b, WOOD_LIGHT, 3.0 * k)
+	c.draw_colored_polygon(PackedVector2Array([a, b, b + t * 0.45, a + t * 0.45]), WOOD.lerp(WOOD_LIGHT, 0.45))
+	c.draw_line(a, b, GIRDER if skin == "voodoo" else Color("e0a860"), 2.0 * k)
 	c.draw_line(a + t, b + t, WOOD_DARK, 2.0 * k)
 	var np := int((x1 - x0) / 30.0)
 	for j in np + 1:
 		var p := a.lerp(b, float(j) / np)
-		c.draw_line(p, p + t, Color(WOOD_DARK, 0.7), 1.5 * k)
+		c.draw_line(p + Vector2(0, 1) * k, p + t, Color(WOOD_DARK, 0.7), 1.5 * k)
+		if j % 3 == 0:
+			c.draw_rect(Rect2(p + Vector2(-1.5, 5) * k, Vector2(3, 3) * k), Color("9aa4b8"))
 
 func _draw_ladder(c: CanvasItem, o: Vector2, k: float, l: Dictionary) -> void:
 	var top := BcEngine.y_at(l.hi, l.x) + 14.0
 	var bottom := BcEngine.y_at(l.lo, l.x)
 	for side in [-11.0, 11.0]:
+		c.draw_line(o + Vector2(l.x + side + 1.5, top) * k, o + Vector2(l.x + side + 1.5, bottom) * k, Color(0, 0, 0, 0.35), 3.0 * k)
 		c.draw_line(o + Vector2(l.x + side, top) * k, o + Vector2(l.x + side, bottom) * k, ROPE, 3.0 * k)
 	var y := top + 10.0
 	while y < bottom - 4.0:
+		c.draw_line(o + Vector2(l.x - 11, y + 1.5) * k, o + Vector2(l.x + 11, y + 1.5) * k, Color(WOOD_DARK, 0.8), 2.0 * k)
 		c.draw_line(o + Vector2(l.x - 11, y) * k, o + Vector2(l.x + 11, y) * k, WOOD_LIGHT, 3.0 * k)
 		y += 16.0
 
@@ -512,8 +668,18 @@ func _draw_barrel(c: CanvasItem, p: Vector2, k: float, spin: float, side_on: boo
 		var d := Vector2.RIGHT.rotated(spin + j * PI / 2.0) * r * 0.95
 		c.draw_line(p - d, p + d, Color(WOOD_DARK, 0.9), 1.6 * k)
 	c.draw_circle(p, r * 0.18, Color("8a94a8"))
+	c.draw_line(p + Vector2(-r * 0.75, -r * 0.3), p + Vector2(-r * 0.3, -r * 0.75), Color(1, 0.9, 0.7, 0.45), 1.6 * k)   # rim highlight
 
 func _draw_hero(c: CanvasItem, feet: Vector2, k: float) -> void:
+	# Landing squash (drawing only: the hitbox is the engine's): squash the canvas around the feet.
+	if squash > 0.0:
+		var sq := 0.18 * squash
+		c.draw_set_transform(feet * (Vector2.ONE - Vector2(1.0 + sq, 1.0 - sq)), 0.0, Vector2(1.0 + sq, 1.0 - sq))
+	_draw_hero_body(c, feet, k)
+	if squash > 0.0:
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_hero_body(c: CanvasItem, feet: Vector2, k: float) -> void:
 	var f: int = engine.facing
 	var legs := sin(engine.walk_t * 14.0) * 7.0
 	var hip := feet + Vector2(0, -15) * k
@@ -649,6 +815,21 @@ func _load_saved_game() -> void:
 	engine.lives = clampi(int(d.get("lives", 3)), 1, 3)
 	engine.new_level()
 	_begin()
+
+## Skins (kit calls this; it wins over the kit's old "retro" screen filter, which flattened the
+## glows and the painted wood to 8 flat colours). Classic = the full-colour night scaffold;
+## Voodoo = the same scene under a neon, near-black sky with magenta beam edges.
+var skin := "classic"
+
+func _set_skin(name: String) -> void:
+	skin = name
+	if bg and bg.material:
+		bg.material.set_shader_parameter("neon", 1.0 if name == "voodoo" else 0.0)
+	if field:
+		field.queue_redraw()
+
+func _current_skin() -> String:
+	return skin
 
 func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")

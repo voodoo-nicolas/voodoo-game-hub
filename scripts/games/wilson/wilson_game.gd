@@ -31,6 +31,12 @@ const Castaway = preload("res://scripts/games/wilson/wilson_castaway.gd")
 ## Recorded sounds from the shared library (media/common/sfx; `hub.py sync` copies the player and
 ## puts the named files in the pack). UI sounds stay on the synth Sfx.
 const SoundLib = preload("res://scripts/games/wilson/sound_lib.gd")
+const GameMusic = preload("res://scripts/games/wilson/wilson_music.gd")
+## The island's own music (owner 2026-11-20, res://games/wilson/music/): one loop a day in turn,
+## the arrival theme once on Day 1, the action track while a storm blows.
+const DAY_TRACKS := ["feel_good_island_loop", "tropical_loop", "monkey_island_band_loop"]
+const ARRIVAL_TRACK := "tropoix_arrival"
+const STORM_TRACK := "bamboo_blitz"
 const HUD_ART := "res://games/wilson/art/hud/"
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -55,6 +61,8 @@ var info = null  # GameInfo; null on apps without it
 var home         # HomeKit
 var engine = null
 var started := false
+var _music_mode := ""     # what the island music plays now: "storm" / "day:<n>" ("" = not chosen yet)
+var _arrival := false     # a new island: the arrival theme plays once first
 var clock_offset := 0.0   # debug: seconds added to the real clock
 var time_scale := 1.0     # debug: x1 / x60 / x3600
 var _last_ms := 0
@@ -110,7 +118,11 @@ func _ready() -> void:
 	Orientation.lock_landscape()
 	preload("res://scripts/games/wilson/wilson_i18n.gd").install(self)
 	_load_debug()
+	# the root Control defaulted to STOP and swallowed every click, so taps on the island never reached
+	# _unhandled_input: nothing opened anywhere (owner, 2026-11-20). Only the Pad worked.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui()
+	GameMusic.play(self, DAY_TRACKS[0])   # the Landing: the island's main loop (the hub's music has stopped)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -127,6 +139,9 @@ func _build_ui() -> void:
 		"art": ART,
 		"art_title": [0.0, 0.26],  # "Beached" is painted in the art (landing_logo.webp = landing + the owner's logo)
 		"solo_heading": "🏝 Island",
+		# owner, 2026-11-20: a sleeker Landing with only Resume / New island / Options / Hub; the rest is in Options
+		"landing": "beached",
+		"landing_style": load("res://scripts/games/wilson/wilson_landing.gd"),
 		"modes": [{"text": "🏝 New island", "sub": "Day 1: wake up on the beach", "action": new_island}],
 		"save_path": SAVE_PATH,
 		"resume": _continue_game,
@@ -234,6 +249,7 @@ func _start_island(name_text: String, look_id: String) -> void:
 	engine.weather_auto = true
 	engine._weather_tick()
 	started = true
+	_arrival = true
 	_start_play()
 	_bubble_queue.append(D.LINES.day1[0])
 	_save_game()
@@ -265,7 +281,7 @@ func _pick_look(done: Callable) -> void:
 	l.add_theme_color_override("font_color", ACCENT)
 	col.add_child(l)
 	var grid := GridContainer.new()
-	grid.columns = 5
+	grid.columns = 4      # 7 castaways: 4 + 3
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	var center := CenterContainer.new()
@@ -273,7 +289,7 @@ func _pick_look(done: Callable) -> void:
 	col.add_child(center)
 	var vs := get_viewport_rect().size
 	var h := clampf((vs.y - 180.0) / 2.0, 90.0, 240.0)
-	for look_id in Castaway.LOOKS:
+	for look_id in Castaway.PICK:
 		var b := TextureButton.new()
 		var path := "res://games/wilson/art/chars/%s_idle.webp" % look_id
 		if ResourceLoader.exists(path):
@@ -350,7 +366,9 @@ func _start_play() -> void:
 	_add_pad()
 	_place_johnny_now()
 	_last_ms = Time.get_ticks_msec()
-	_music("calm")
+	# _music("calm")   # owner 2026-11-20: the island plays its own tracks, never the shared library
+	_music_mode = ""
+	_island_music()
 	_layout()
 	_refresh_hud()
 
@@ -477,6 +495,7 @@ func _update_sky() -> void:
 	_skyview.moon = Astro.moon_arc(h, _skyview.moon_phase)
 	_skyview.south = engine.hemisphere == "south"
 	var w: String = engine.weather
+	_island_music()   # a storm or a new day changes the track
 	_skyview.cloudiness = {"clear": 0.2, "cloudy": 0.6, "overcast": 0.9, "drizzle": 0.8, "rain": 0.95, "storm": 1.0, "fog": 0.7}.get(w, 0.35)
 	# CanvasModulate: the keyframe's light tint, dimmed by its intensity (0.55 floor keeps night playable)
 	var tint: Color = Color(sky.light_tint) * lerpf(0.55, 1.0, inten)
@@ -663,7 +682,7 @@ func _objective_ids() -> Array:
 			return ["johnny"]
 		"T02":
 			return ["debris:crate"]
-		"T03", "T05", "T09":
+		"T03", "T05", "T09", "S01":
 			return ["craft"]
 		"T04":
 			return ["shallows"]
@@ -703,7 +722,9 @@ func _update_marks() -> void:
 				rects.append(Rect2(cp + Vector2(-26, -100), Vector2(52, 104)))
 				mids.append("johnny")
 			"shallows":
-				rects.append(Rect2(D.SHALLOWS.pos + Vector2(-120, -40), Vector2(240, 70)))
+				# rects.append(Rect2(D.SHALLOWS.pos + Vector2(-120, -40), Vector2(240, 70)))
+				# the arrow sat on the sand, on her own legs, where she stands to fish (owner's photo 2026-11-20): over the water now
+				rects.append(Rect2(D.SHALLOWS.pos + Vector2(-120, 30), Vector2(240, 70)))
 				mids.append("shallows")
 			_:
 				for it in world.interactables():
@@ -763,6 +784,8 @@ func _pad_use() -> void:
 		_try("shore", "")
 	elif bid == "cave":
 		_try("inspect", "")
+	elif bid == "shallows":
+		_shallows_menu(scr)
 	else:
 		_on_tap(best.probe, scr)
 
@@ -899,6 +922,7 @@ func _update_johnny() -> void:
 			c.position = _bed_spot(str(engine.sleep.bed))
 		return
 	var a: Dictionary = engine.active()
+	c.job = "" if a.is_empty() else (str(a.target) if a.kind == "pastime" else str(a.kind))
 	if a.is_empty():
 		if not c.walking:
 			c.pose = "idle"
@@ -977,6 +1001,9 @@ func _handle_events(evs: Array) -> void:
 				pass      # no streak on screen (owner, 2026-11-11); the shore bonus still happens quietly
 				_sfx("win")
 			"pastime":
+				var say := str(Pastimes.get_pastime(str(e.id)).get("say", ""))
+				if say != "":
+					_bubble_queue.append(say)      # the easter eggs' line in the bubble
 				after_change()
 			"shore":
 				_show_toast("🌊 " + tr("Something washed ashore."))
@@ -1114,7 +1141,11 @@ func _option_text(kind: String, target: String) -> String:
 	var icon: String = ICONS.get(kind, "•")
 	if kind == "pastime":
 		icon = str(Pastimes.get_pastime(target).get("icon", icon))
-	var s := "%s %s  ·  %s" % [icon, action_label(kind, target), _mins_text(mins)]
+	var label := action_label(kind, target)
+	if kind == "pastime":      # skill drills say which skill they raise (owner, 2026-11-20): "Study the plants (+Foraging)"
+		for k in Pastimes.get_pastime(target).get("xp", {}):
+			label += " (+%s)" % tr(D.SKILL_NAMES[k]).strip_edges()
+	var s := "%s %s  ·  %s" % [icon, label, _mins_text(mins)]
 	if en >= 0.95:
 		s += "  ·  ⚡%d" % int(round(en))
 	return s
@@ -1144,7 +1175,7 @@ func action_label(kind: String, target: String) -> String:
 		"chop":
 			return tr("Chop palm %s") % target
 		"fish":
-			return tr("Fish")
+			return tr("Catch a fish")      # owner, 2026-11-20 (was "Fish")
 		"seawater":
 			return tr("Scoop seawater")
 		"craft":
@@ -1278,9 +1309,14 @@ func _pastimes_menu(group: String = "long") -> void:
 			var o: Array = _opt("gather", sid)
 			o[0] = o[0].replace(ICONS["gather"] + " " + action_label("gather", sid), "✋ " + tr("Collect: %s") % D.item_name(str(D.SPOTS[sid].item)) + " (%d)" % int(engine.spots[sid]))
 			opts.append(o)
+	if group == "quick":      # owner, 2026-11-20: "Catch a fish" in the odd jobs too, not only at the water
+		if engine.count("fishing_pole") > 0:
+			opts.append(_opt("fish", ""))
+		if engine.count("spear") > 0:
+			opts.append(_opt("spear", ""))
 	for p in Pastimes.group_list(group):
 		var why: String = engine.action_block("pastime", str(p.id))
-		if why.begins_with("Needs") or why in ["Nothing to tidy yet.", "The fire is not lit.", "You have no coconut friend yet.", "Coco is already your friend."]:
+		if why.begins_with("Needs") or why in ["Not for you.", "Nothing to tidy yet.", "The fire is not lit.", "You have no coconut friend yet.", "Coco is already your friend."]:
 			continue   # not even possible yet: it is not listed (the menu stays short)
 		opts.append(_opt("pastime", str(p.id)))
 	var c = world.castaway
@@ -1389,7 +1425,8 @@ func _structure_menu(id: String, screen: Vector2) -> void:
 
 func _card_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.07, 0.05, 0.96)
+	# sb.bg_color = Color(0.09, 0.07, 0.05, 0.96)
+	sb.bg_color = Color(0.09, 0.07, 0.05, 1.0)     # fully opaque: the beach showed through the bag (owner, 2026-11-21 "hard to read")
 	sb.border_color = Color(1.0, 0.7, 0.35, 0.8)
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(12)
@@ -1638,6 +1675,8 @@ func _refresh_hud() -> void:
 		_quest.text = "🎒 %s  %d/%d" % [tr(str(intro.hint)), mini(int(intro.have), int(intro.need)), int(intro.need)]
 	elif engine.quest != "":
 		_quest.text = "📜 " + tr(str(D.QUEST_SHORT.get(engine.quest, D.quest_name(D.quest(engine.quest)))))
+		if D.QUEST_HINTS.has(engine.quest):      # how to do it, under the goal (owner, 2026-11-20: "catch a fish... but what do I do?")
+			_quest.text += "\n" + tr(str(D.QUEST_HINTS[engine.quest]))
 	else:
 		_quest.text = "📜 " + tr("Tutorial done. The island is yours. Sadly.")
 	_refresh_queue()
@@ -1911,8 +1950,8 @@ func _open_bag() -> void:
 	var body := _open_panel("🎒 " + tr("Bag") + "  (%d/%d)" % [engine.slots.size(), engine.capacity()])
 	var hint := Label.new()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", 18)
-	hint.add_theme_color_override("font_color", Color(0.85, 0.8, 0.7))
+	hint.add_theme_font_size_override("font_size", 22)
+	hint.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
 	if _combine_from != "":
 		hint.text = "🔗 " + tr("Combine %s with... tap a second item.") % D.item_name(_combine_from)
 		hint.add_theme_color_override("font_color", ACCENT)
@@ -1932,13 +1971,31 @@ func _open_bag() -> void:
 		var b := Slot.new()
 		var id: String = s.id
 		b.setup(id, "%s  ×%d%s" % [D.item_name(id), int(s.n), _slot_note(s)])
-		b.custom_minimum_size = Vector2(250, 66)
+		b.custom_minimum_size = Vector2(250, 72)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if id == _combine_from:
 			b.modulate = Color(1.0, 0.85, 0.5)
 		b.pressed.connect(_item_menu.bind(id))
 		b.combined.connect(_combine)
 		grid.add_child(b)
+	if not engine.stash.is_empty():
+		var sl := Label.new()
+		sl.text = "📦 " + tr("Camp stash (tap to take back):")
+		sl.add_theme_font_size_override("font_size", 22)
+		sl.add_theme_color_override("font_color", ACCENT)
+		body.add_child(sl)
+		var sg := GridContainer.new()
+		sg.columns = 3
+		sg.add_theme_constant_override("h_separation", 8)
+		sg.add_theme_constant_override("v_separation", 8)
+		body.add_child(sg)
+		for sid in engine.stash:
+			var sb_ := Slot.new()
+			sb_.setup(str(sid), "%s  ×%d" % [D.item_name(str(sid)), int(engine.stash[sid])])
+			sb_.custom_minimum_size = Vector2(250, 72)
+			sb_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sb_.pressed.connect(_take_from_stash.bind(str(sid)))
+			sg.add_child(sb_)
 	if not engine.ground.is_empty():
 		var l := Label.new()
 		l.text = tr("On the sand (no room in the bag):")
@@ -2013,10 +2070,44 @@ func _item_menu(id: String) -> void:
 	c.text = "🔗 " + tr("Combine with...")
 	c.pressed.connect(_start_combine.bind(id))
 	col.add_child(c)
+	# letting go of things (owner, 2026-11-21: "can't drop? can't trash? can't store it?")
+	if engine.can_stash(id):
+		var st := Button.new()
+		st.text = "📦 " + tr("Store at camp")
+		st.pressed.connect(_store_item.bind(id))
+		col.add_child(st)
+	var d1 := Button.new()
+	d1.text = "🌊 " + tr("Throw one away")
+	d1.pressed.connect(_discard_item.bind(id, 1))
+	col.add_child(d1)
+	if engine.count(id) > 1:
+		var da := Button.new()
+		da.text = "🌊 " + tr("Throw all away") + " (×%d)" % engine.count(id)
+		da.pressed.connect(_discard_item.bind(id, engine.count(id)))
+		col.add_child(da)
 	var back := Button.new()
 	back.text = "‹ " + tr("Bag")
 	back.pressed.connect(_open_bag)
 	col.add_child(back)
+
+func _store_item(id: String) -> void:
+	var n: int = engine.store(id)
+	if n > 0:
+		_show_toast("📦 " + tr("Stored at camp: %s") % ("%s ×%d" % [D.item_name(id), n]))
+	_open_bag()
+
+func _discard_item(id: String, n: int) -> void:
+	if engine.discard(id, n):
+		_show_toast("🌊 " + tr("Thrown away: %s") % ("%s ×%d" % [D.item_name(id), n]))
+	if engine.count(id) > 0:
+		_item_menu(id)
+	else:
+		_open_bag()
+
+func _take_from_stash(id: String) -> void:
+	if engine.take(id) <= 0:
+		_show_toast("🎒 " + tr("No room in the bag."))
+	_open_bag()
 
 func _start_combine(id: String) -> void:
 	_combine_from = id
@@ -2456,6 +2547,28 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m and m.has_method("play"):
 		m.play(style, self)
+
+## The island's own music for now: the storm track while a storm blows, else the day's loop
+## (the arrival theme first on a new island). Only switches when the choice changes, so the
+## sky update can call it every tick.
+func _island_music() -> void:
+	if engine == null or not started:
+		return
+	var mode := "storm" if str(engine.weather) == "storm" else "day:%d" % posmod(engine.day_number() - 1, DAY_TRACKS.size())
+	if mode == _music_mode:
+		return
+	var first := _music_mode == ""
+	_music_mode = mode
+	if mode == "storm":
+		_arrival = false
+		GameMusic.play(self, STORM_TRACK, "", 1.0 if first else 2.0)
+		return
+	var track: String = DAY_TRACKS[int(mode.get_slice(":", 1))]
+	if _arrival:
+		_arrival = false
+		GameMusic.play(self, ARRIVAL_TRACK, track, 1.0)
+		return
+	GameMusic.play(self, track, "", 1.5 if first else 3.0)
 
 func _sfx(name: String) -> void:
 	var s = get_node_or_null("/root/Sfx")

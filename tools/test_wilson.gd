@@ -235,7 +235,7 @@ func test_json() -> void:
 		ok(not ids.has(it.id), "no duplicate item id: %s" % it.id)
 		ids[it.id] = true
 		ok(it.has("en") and it.has("es"), "item %s has en + es" % it.id)
-	ok(ids.size() == 88, "88 items (got %d)" % ids.size())
+	ok(ids.size() == 89, "89 items (got %d)" % ids.size())
 	var rids := {}
 	for r in D.json("recipes").recipes:
 		ok(not rids.has(r.id), "no duplicate recipe id: %s" % r.id)
@@ -249,7 +249,7 @@ func test_json() -> void:
 		for k in ["tool", "needs"]:
 			if r.has(k):
 				ok(ids.has(r[k]), "recipe %s %s %s exists" % [r.id, k, r[k]])
-	ok(rids.size() == 53, "53 recipes (got %d)" % rids.size())
+	ok(rids.size() == 54, "54 recipes (got %d)" % rids.size())
 	for k in D.json("recipes").debris_loot:
 		for pair in D.json("recipes").debris_loot[k]:
 			ok(ids.has(pair[0]), "debris %s loot %s exists" % [k, pair[0]])
@@ -258,7 +258,7 @@ func test_json() -> void:
 		ok(not qids.has(q.id), "no duplicate quest id")
 		qids[q.id] = true
 		ok(D.QUEST_HINTS.has(q.id), "quest %s has a hint" % q.id)
-	ok(qids.size() == 20, "20 story quests")
+	ok(qids.size() == 21, "21 story quests")
 	for q in D.quests():
 		ok(q.journal_en in D.QUEST_JOURNAL, "quest %s journal line listed for i18n" % q.id)
 
@@ -308,13 +308,13 @@ func test_queue_offline() -> void:
 		if D.item(id).get("r", "") in ["R", "M"]:
 			rare = true
 	ok(rare, "pity: day 14 without a rare gives one")
-	# inventory: 12 slots, overflow on the sand, pulled back
+	# inventory: 16 slots (12 before 2026-11-21), overflow on the sand, pulled back
 	var b = fresh(at(2026, 6, 21, 9))
-	for id in ["stick", "stone", "frond", "shell", "sand", "seaweed", "rope", "plank", "nail", "salt", "clay", "wax"]:
+	for id in ["stick", "stone", "frond", "shell", "sand", "seaweed", "rope", "plank", "nail", "salt", "clay", "wax", "coconut", "husk_fiber", "sailcloth", "cloth_scrap"]:
 		b.add(id, 1)
-	ok(b.slots.size() == 12, "12 slots full")
+	ok(b.slots.size() == 16, "16 slots full")
 	b.add("pearl", 2)
-	ok(b.ground.get("pearl", 0) == 2, "13th item type goes on the sand")
+	ok(b.ground.get("pearl", 0) == 2, "17th item type goes on the sand")
 	b.remove("wax", 1)
 	ok(b.count("pearl") == 2 and b.ground.is_empty(), "freed slot pulls it back")
 	b.add("stick", 40)
@@ -333,7 +333,7 @@ func test_tutorial() -> void:
 	ok(e.quest == "T03", "T02 done (crate)")
 	ok(e.count("rope") == 6, "T02 loot not given twice (rope 6, got %d)" % e.count("rope"))
 	act("haul", "barrel")
-	ok(e.capacity() == 32, "barrel in the bag: 12 + 20 slots")
+	ok(e.capacity() == 36, "barrel in the bag: 16 + 20 slots")
 	act("gather", "sticks")
 	act("craft", "fishing_pole")
 	ok(e.quest == "T04", "T03 done")
@@ -380,7 +380,11 @@ func test_tutorial() -> void:
 		act("gather", "fronds")
 	act("gather", "sticks")
 	act("craft", "frond_shelter")
-	ok(e.quest == "T10", "T09 done")
+	ok(e.quest == "S01", "T09 done: the basket quest is next")
+	e.add("frond", 6)
+	e.add("rope", 1)
+	act("craft", "palm_basket")
+	ok(e.quest == "T10" and e.count("rope") >= 2, "S01 done: the basket is made, 2 rope reward (%s)" % e.quest)
 	# next morning: the sea brings a bottle
 	e.advance(at(2026, 6, 22, 9), false)
 	_fill()
@@ -392,7 +396,7 @@ func test_tutorial() -> void:
 	ok(e.quest == "T12", "T11 done")
 	act("craft", "crafting_stump")
 	act("tally")
-	ok(e.quest == "T13" and e.quests_done.size() == 12, "T12 done: the story goes on with T13 (%d)" % e.quests_done.size())
+	ok(e.quest == "T13" and e.quests_done.size() == 13, "T12 done: the story goes on with T13 (%d)" % e.quests_done.size())
 	ok("tally_marks" in e.decor, "tally decor")
 	ok(e.enqueue("tally") != "", "one tally per day")
 
@@ -460,7 +464,7 @@ func test_m3_combine() -> void:
 	ok(h.ok and h.recipe == "rope_fiber" and h.queued, "fiber + fiber = rope")
 	ok(g.undiscovered().size() > 0, "some recipes left to find")
 
-## Every one of the 53 recipes can be made: give its parts, build its station, play it through.
+## Every one of the 54 recipes can be made: give its parts, build its station, play it through.
 func test_m3_all_recipes() -> void:
 	ok(D.MAX_TIER == 4, "all four tiers on")
 	var made := 0
@@ -487,7 +491,7 @@ func test_m3_all_recipes() -> void:
 		else:
 			ok(e.count(r.out) >= int(r.get("qty", 1)), "recipe %s made %s" % [r.id, r.out])
 		made += 1
-	ok(made == 53, "53 recipes made (got %d)" % made)
+	ok(made == 54, "54 recipes made (got %d)" % made)
 
 func test_m3_wear_spoil() -> void:
 	var e = fresh(at(2026, 6, 21, 9))
@@ -555,11 +559,24 @@ func test_m3_skills_storage() -> void:
 	e.xp["fishing"] = 99999
 	ok(e.skill_level("fishing") == D.SKILL_MAX, "skill caps at 10")
 	var c = fresh(at(2026, 6, 21, 9))
-	ok(c.capacity() == 12, "12 slots")
+	ok(c.capacity() == 16, "16 slots")
 	c.add("clay_jar", 2)
-	ok(c.capacity() == 32, "two clay jars: +20")
+	ok(c.capacity() == 36, "two clay jars: +20")
 	c.add("barrel", 1)
-	ok(c.capacity() == 52, "plus a barrel: +20")
+	ok(c.capacity() == 56, "plus a barrel: +20")
+	c.add("palm_basket", 1)
+	ok(c.capacity() == 74, "plus a palm basket: +18")
+	# letting go (owner, 2026-11-21): throw away, camp stash, take back
+	c.add("stone", 5)
+	ok(c.discard("stone", 2) and c.count("stone") == 3, "throw two stones away")
+	ok(c.store("stone") == 3 and c.count("stone") == 0 and int(c.stash.stone) == 3, "stones go to the camp stash")
+	c.add("fish_small", 1)
+	ok(not c.can_stash("fish_small") and c.store("fish_small") == 0, "spoiling food stays out of the stash")
+	ok(c.take("stone") == 3 and c.count("stone") == 3 and not c.stash.has("stone"), "take the stones back")
+	c.store("stone")
+	var c2 = Engine_.new()
+	c2.from_dict(c.to_dict())
+	ok(int(c2.stash.get("stone", 0)) == 3, "the stash survives a save")
 
 func test_m4_weather_tides() -> void:
 	var a = fresh(at(2026, 6, 21, 9))
@@ -834,6 +851,22 @@ func test_m9_pastimes_events_streak() -> void:
 	var P = load("res://scripts/games/wilson/wilson_pastimes.gd")
 	# ---- pastimes
 	var e = fresh(at(2026, 6, 21, 12))
+	# ---- easter eggs (owner, 2026-11-20)
+	ok(e.pastime_block("egg_freak") == "Not for you.", "no Heather jobs for others")
+	var lk: String = e.look
+	var nm: String = e.cname
+	e.look = "female5"
+	e.cname = " heather "
+	ok(e.egg() == "heather" and e.pastime_block("egg_freak") == "" and e.pastime_block("egg_beber") == "Not for you.", "Heather gets her jobs")
+	e.cname = "Emilia"
+	ok(e.egg() == "emilia" and e.pastime_block("egg_llorar") == "", "Emilia gets hers")
+	e.look = "male4"
+	e.cname = "Nicolas"
+	ok(e.egg() == "" and e.shown_look() == "male4", "Nicolas egg only for the white men")
+	e.look = "male2"
+	ok(e.shown_look() == "nicolas", "Nicolas gets his own sheet")
+	e.look = lk
+	e.cname = nm
 	ok(e.pastime_block("stargaze") == "Only after dark.", "no stargazing at noon")
 	ok(e.pastime_block("yoga") == "Only around sunrise.", "no sunrise stretch at noon")
 	ok(e.pastime_block("coconut_friend") != "", "friend needs a coconut")
@@ -996,6 +1029,10 @@ func test_m10_ux() -> void:
 	ok(not pe.project_visible(P.get_project("GP02")), "one material does not preview the windmill")
 	for gm in P.get_project("GP02").mats:
 		pe.add(str(gm[0]), 1)
+	ok(not pe.project_visible(P.get_project("GP02")), "no grand projects with low Carpentry / Tinkering")
+	pe.xp["carpentry"] = 10000
+	ok(not pe.project_visible(P.get_project("GP02")), "Tinkering also needed")
+	pe.xp["tinkering"] = 10000
 	ok(pe.project_visible(P.get_project("GP02")), "every material held shows the windmill")
 	# quick actions are quick
 	near(pe.duration_of("haul", "crate"), 21.0, 0.01, "haul is 21 s")
@@ -1419,7 +1456,7 @@ func test_story_chapter_two() -> void:
 		ok(str(q.journal_en) in D.QUEST_JOURNAL, "quest %s journal line is in QUEST_JOURNAL" % q.id)
 		for nx in q.next:
 			ok(D.quest(str(nx)).size() > 0, "quest %s leads to a real quest" % q.id)
-	ok(seen.size() == 20, "20 story quests")
+	ok(seen.size() == 21, "21 story quests")
 	# an old save: tutorial finished, a fish trap already built, fish already cooked
 	var e = fresh(at(2026, 6, 21, 9))
 	e.quest = ""

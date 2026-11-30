@@ -10,6 +10,7 @@ chore that used to be a hand-edit across several files.
     python tools/hub.py test [ID...]          headless-boot the hub, account screen and games
     python tools/hub.py export [ID...|--all]  build game .pck files into builds/packs/
     python tools/hub.py apk                   build the release Android APK (signed with the private key) into builds/
+    python tools/hub.py products              list the Play subscriptions to create (builds/play_products.csv, docs/BILLING.md)
     python tools/hub.py pc                    build the Windows version (every game built in) + desktop shortcut
     python tools/hub.py pc-zip                the same, zipped into builds/ to copy to other PCs
     python tools/hub.py web [--publish]       build the browser version (iPhone / Safari) into builds/web/ [and docs/play/]
@@ -45,6 +46,7 @@ import subprocess
 import sys
 import urllib.request
 import zipfile
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -249,6 +251,30 @@ def pack_preset_names() -> dict[str, str]:
     return names
 
 
+## The PC icon (owner 2026-11-20: "add the icon to the PC version"): made from
+## assets/pc_icon.png (the owner's skull-V) with 16-256 px sizes. Stamped into the .exe
+## by Godot's own resource editor (modify_resources; no rcedit), and the window /
+## taskbar icon at run time (project.godot config/windows_native_icon).
+PC_ICON = "res://assets/icon.ico"
+
+
+def windows_app_fields(body: str, version: str, build: int, brand: str) -> str:
+    """A Windows app preset (PC build, HubOnly): our icon and version info in the .exe."""
+    win_version = f"{version}.{build}"   # Windows wants a.b.c.d
+    sets = {"application/modify_resources": "true", "application/icon": f'"{PC_ICON}"',
+            "application/file_version": f'"{win_version}"', "application/product_version": f'"{win_version}"',
+            "application/company_name": '"Viral"', "application/file_description": f'"{brand}"'}
+    for key, val in sets.items():
+        body = re.sub(rf"(?m)^{re.escape(key)}=.*$", f"{key}={val}", body)
+    # The .ico is not a Godot resource: the window icon needs it inside the .pck.
+    def add_ico(m: re.Match) -> str:
+        cur = m.group(1)
+        if "assets/icon.ico" in cur:
+            return m.group(0)
+        return 'include_filter="%s"' % (cur + ", assets/icon.ico" if cur else "assets/icon.ico")
+    return re.sub(r'(?m)^include_filter="(.*)"$', add_ico, body, count=1)
+
+
 def render_presets(ids: list[str]) -> str:
     """export_presets.cfg with every pack preset regenerated from `ids`, the
     Android preset's version fields synced to version.gd, and the app name
@@ -272,6 +298,8 @@ def render_presets(ids: list[str]) -> str:
         suffix = {"PadLabDev": " Pad Lab", "TurnedDev": " Turned Dev", "PadGamesDev": " Pad Games"}.get(p["name"], " Dev" if p["name"].endswith("Dev") else "")
         body = re.sub(r'(?m)^package/name=.*$', f'package/name="{brand}{suffix}"', body)
         body = re.sub(r'(?m)^application/product_name=.*$', f'application/product_name="{brand}"', body)
+        if 'platform="Windows Desktop"' in body:
+            body = windows_app_fields(body, version, build, brand)
         body = re.sub(r'(?m)^exclude_filter="(.*)"$', lambda m: sprite_exclude(m.group(1), body, ids), body, count=1)
         chunks.append(body)
     # Existing presets keep their order (stable diffs); new games go last.
@@ -298,7 +326,9 @@ LANDING_STYLES = TEMPLATES / "landing_styles.gd"
 FX_LIB = TEMPLATES / "fx_lib.gd"
 # The six MENU_STYLES.md layouts (docs/MENU_STYLES.md): self-contained, copied the same way.
 MENU_STYLES = TEMPLATES / "menu_styles.gd"
-KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES)
+# The shared terrain generator (rolling height fields: Thrust, Wolf Pack): copied the same way.
+TERRAIN_GEN = TEMPLATES / "terrain_gen.gd"
+KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN)
 
 
 def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
@@ -483,6 +513,11 @@ def validate() -> tuple[list[str], list[str]]:
                 errors.append(f"{gid}: scripts/games/{gid}/ does not exist")
             if not str(entry.get("url", "")).endswith(f"/{gid}.pck"):
                 errors.append(f"{gid}: url should end in /{gid}.pck")
+            # Store (ported from branch `store`, 2026-11-19).
+            if "free" in g and not isinstance(g["free"], bool):
+                errors.append(f'{gid}: "free" must be true or false')
+            if len(gid) > 40:
+                errors.append(f"{gid}: ids longer than 40 letters can't be store products")
     for gid in games:
         if gid not in seen:
             warnings.append(f'{gid}: in "games" but not in any category, so the hub never shows it')
@@ -503,20 +538,66 @@ def validate() -> tuple[list[str], list[str]]:
     current = PRESETS.read_text(encoding="utf-8")
     if render_presets(catalog_ids(m)) != current:
         errors.append("export_presets.cfg is out of date (pack presets, Android version or app name) -- run sync")
+    errors += lint_store(m)
     errors += lint_credits()
     errors += lint_music(m)
+    errors += lint_game_music(m)
+    e_ld, w_ld = lint_layout_d(m)
+    errors += e_ld
+    warnings += w_ld
     errors += lint_hub_name()
     errors += lint_web_threads()
     errors += lint_own_backgrounds(m)
     errors += lint_helps(m)
     warnings += lint_legal()
     warnings += lint_game_xp(m)  # older games over the cap get trimmed as each is touched
+    warnings += lint_level_counts(m)  # STANDARDS §18: fixed as each game is touched
     sys.path.insert(0, str(ROOT / "tools"))
     import rating_report
     rating_errors, _flags = rating_report.problems(m)
     errors += ["ratings: " + e for e in rating_errors]
     print(f"  hub rating {rating_report.hub_rating(m)}+ (max age of any game; the Play content-rating answers must match: python tools/rating_report.py)")
+    # Play pre-review (build 56): a fixed orientation makes Android imply a REQUIRED
+    # android.hardware.screen.<landscape|portrait> feature, restricting installs. Godot 4
+    # wants an int here; a string like "portrait" silently parses as 0 = landscape.
+    # 6 = sensor; the Orientation autoload locks each screen at runtime.
+    pg = (ROOT / "project.godot").read_text(encoding="utf-8")
+    om = re.search(r"^window/handheld/orientation=(.*)$", pg, re.M)
+    if not om or om.group(1).strip() != "6":
+        errors.append("project.godot: window/handheld/orientation must be 6 (sensor) -- "
+                      "anything else makes Play require a screen.* feature")
     return errors, warnings
+
+
+# The store's Play product ids (docs/BILLING.md). Config.gd is the source; this
+# copy and supabase/functions/_shared/store.ts must say the same (lint_store).
+HUB_PRODUCT = "hub_monthly"
+GAME_PRODUCT = "game_%s_monthly"
+HUB_PRICE_USD = "4.99"
+GAME_PRICE_USD = "1.00"
+
+
+def lint_store(m: dict) -> list[str]:
+    """The manifest's "store" block, and the product ids agreeing everywhere."""
+    errors = []
+    store = m.get("store", {})
+    if not isinstance(store, dict):
+        return ['manifest.json: "store" must be an object']
+    if store:
+        if not isinstance(store.get("enabled", False), bool) or not isinstance(store.get("promos", True), bool):
+            errors.append('manifest.json: store "enabled" / "promos" must be true or false')
+        if not isinstance(store.get("trial_days", 3), int) or store.get("trial_days", 3) < 1:
+            errors.append('manifest.json: store "trial_days" must be a whole number of days')
+    cfg = CONFIG_GD.read_text(encoding="utf-8")
+    for const, want in [("STORE_HUB_PRODUCT", HUB_PRODUCT), ("STORE_GAME_PRODUCT", GAME_PRODUCT)]:
+        if f'const {const} := "{want}"' not in cfg:
+            errors.append(f'config.gd {const} differs from tools/hub.py ("{want}") -- keep docs/BILLING.md in step')
+    ts = (ROOT / "supabase/functions/_shared/store.ts")
+    if ts.is_file():
+        t = ts.read_text(encoding="utf-8")
+        if f'HUB_PRODUCT = "{HUB_PRODUCT}"' not in t or "_monthly$/" not in t:
+            errors.append("supabase/functions/_shared/store.ts product ids differ from config.gd")
+    return errors
 
 
 def lint_legal() -> list[str]:
@@ -543,6 +624,31 @@ def require_legal_clean() -> None:
         raise ToolError("legal text is not publishable:\n  " + "\n  ".join(problems))
 
 
+def shrunk_pictures() -> list[str]:
+    """Texture .import files changed for the web build (tools/web_shrink.py: lossy,
+    longest side capped). Never in the APK, PC or game packs: 0.43.1-0.43.3 were
+    built in the web worktree, so PC Beached drew its 1024 px plate at 2087 px
+    coordinates (owner, 2026-11-24)."""
+    bad = []
+    for imp in ROOT.rglob("*.import"):
+        if ".godot" in imp.parts or "docs" in imp.relative_to(ROOT).parts[:1]:
+            continue
+        text = imp.read_text(encoding="utf-8", errors="replace")
+        if 'importer="texture"' in text and re.search(r"^process/size_limit=[1-9]", text, re.M):
+            bad.append(str(imp.relative_to(ROOT)))
+    changed = subprocess.run(["git", "diff", "--name-only", "HEAD", "--", "*.import"], cwd=ROOT,
+                             capture_output=True, text=True).stdout.split()
+    return sorted(set(bad) | {c for c in changed if not c.startswith("docs/")})
+
+
+def require_full_pictures() -> None:
+    """APK, AAB, PC and pack builds: refuse a tree that web_shrink.py touched."""
+    bad = shrunk_pictures()
+    if bad:
+        raise ToolError(f"{len(bad)} picture imports are changed or size-capped (web_shrink.py?) -- "
+                        "build from a clean checkout. First: " + ", ".join(bad[:5]))
+
+
 def lint_own_backgrounds(m: dict) -> list[str]:
     """STANDARDS §9 (owner, 2026-10-07): arcade games keep their own
     backgrounds, never the shared felt / leather -- the kit's OWN_BG_GAMES
@@ -567,6 +673,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # STANDARDS §17 (owner, 2026-11-08): every catalog game offers helps (3 per game,
 # one back 24 h after the last used) through the Landing kit's pool -- except these.
 NO_HELPS = {
+    "archery": "head-to-head duel: a help would favour one shooter",
     "voodoo_iq": "a scored test: a help would change what the score means",
     "trace_it": "a tracing tool with no score or fail state",
     "trivia_battle": "head to head on one phone: a help favours one player",
@@ -600,6 +707,27 @@ def lint_helps(m: dict) -> list[str]:
         if '"helps":' not in text and "helps_left(" not in text:
             errors.append(f"{gid}: no helps (STANDARDS §17) -- add cfg \"helps\" or list it in NO_HELPS with the reason")
     return errors
+
+
+# STANDARDS §18 (owner 2026-11-24): never advertise how many levels a game has
+# ("300 levels of fun!"). Player-facing strings only: quoted text in game scripts.
+LEVEL_COUNT_RE = re.compile(r'"[^"\n]*\b\d{2,5}\+?\s*(?:levels|niveles|stages|mazes|laberintos|niveaux)\b[^"\n]*"', re.I)
+
+def lint_level_counts(m: dict) -> list[str]:
+    """STANDARDS §18: no "N levels" in player-facing text. Warning until each game is touched."""
+    out = []
+    for gid in catalog_ids(m):
+        hits = 0
+        for f in (ROOT / "scripts/games" / gid).glob("*.gd"):
+            if f.name.endswith("_i18n.gd"):
+                continue   # generated copies of the strings counted in the source
+            for line in f.read_text(encoding="utf-8").splitlines():
+                if line.lstrip().startswith("#") or '"desc":' in line:
+                    continue   # comments; achievement milestones ("Clear 50 levels") are fine
+                hits += len(LEVEL_COUNT_RE.findall(line))
+        if hits:
+            out.append(f"{gid}: {hits} string(s) state a level count (STANDARDS §18) -- drop the number")
+    return out
 
 
 def lint_credits() -> list[str]:
@@ -684,6 +812,111 @@ def lint_music(m: dict) -> list[str]:
             errors.append(f"{where}: play {key!r}: no category with that name in manifest.json")
         elif not (key == "hub" or key.startswith(("game:", "category:"))):
             errors.append(f"{where}: play {key!r}: keys are hub, category:<name> or game:<id>")
+    return errors
+
+
+# ---- Layout D (owner 2026-11-20): categories, tags, Home fields
+
+CATEGORIES_GD = ROOT / "scripts" / "hub" / "categories.gd"
+CATEGORY_FALLBACK = "arcade"
+OLD_GROUP_TO_CATEGORY = {"Puzzle & Board": "board", "Intelligence": "brain", "Cards": "cards", "Word": "word",
+                         "Arcade": "arcade", "Adventure": "adventure", "Dice": "dice", "Party": "party"}
+TAG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def category_ids() -> list[str]:
+    """The category ids, read from scripts/hub/categories.gd (the one list)."""
+    text = CATEGORIES_GD.read_text(encoding="utf-8") if CATEGORIES_GD.is_file() else ""
+    return re.findall(r'\{"id": "([a-z_]+)"', text)
+
+
+def _valid_date(s) -> bool:
+    if not isinstance(s, str) or not DATE_RE.match(s):
+        return False
+    try:
+        date.fromisoformat(s)
+        return True
+    except ValueError:
+        return False
+
+
+def lint_layout_d(m: dict) -> tuple[list[str], list[str]]:
+    """Every live game has a valid "category" (missing = Arcade + a warning), lowercase
+    "tags", a real "added" date; "featured" / "starter" name live games; pack "updated"
+    dates are real dates. STANDARDS §2 (Layout D)."""
+    errors, warnings = [], []
+    ids = category_ids()
+    if not ids:
+        return [f"{CATEGORIES_GD.relative_to(ROOT)}: no categories found"], []
+    live = set()
+    for cat in m.get("categories", []):
+        for g in cat.get("games", []):
+            gid = g.get("id")
+            if not gid or cat.get("archived") or g.get("archived"):
+                continue
+            live.add(gid)
+            c = g.get("category")
+            if c is None:
+                warnings.append(f"{gid}: no \"category\" -- shown under {CATEGORY_FALLBACK} (pick one of {', '.join(ids)})")
+            elif c not in ids:
+                errors.append(f"{gid}: category {c!r} isn't one of {', '.join(ids)} (scripts/hub/categories.gd)")
+            tags = g.get("tags", [])
+            if not isinstance(tags, list) or any(not isinstance(x, str) or not TAG_RE.match(x) for x in tags):
+                errors.append(f"{gid}: \"tags\" must be a list of lowercase words (a-z, 0-9, -): {tags!r}")
+            if "added" not in g:
+                warnings.append(f"{gid}: no \"added\" date (Home 'New' row)")
+            elif not _valid_date(g["added"]):
+                errors.append(f"{gid}: \"added\" must be a date YYYY-MM-DD, not {g['added']!r}")
+    for key in ("featured", "starter"):
+        lst = m.get(key, [])
+        if not isinstance(lst, list):
+            errors.append(f"manifest {key!r} must be a list of game ids")
+            continue
+        for gid in lst:
+            if gid not in live:
+                errors.append(f"manifest {key!r}: {gid!r} isn't a live game (missing or archived)")
+    for gid, entry in m.get("games", {}).items():
+        if "updated" in entry and not _valid_date(entry["updated"]):
+            errors.append(f"games.{gid}.updated must be a date YYYY-MM-DD, not {entry['updated']!r}")
+    return errors, warnings
+
+
+def lint_game_music(m: dict) -> list[str]:
+    """STANDARDS §10 (owner 2026-11-20): hub music and game music never mix.
+    Hub tracks (media/hub/music/hub/) loop and are the hub's alone; a game's own
+    tracks are .ogg in games/<id>/music/ for a real game id; no game script names
+    the hub's music or another game's; every play_stream( call is guarded
+    (packs run on apps without it)."""
+    errors = []
+    ids = set(m.get("games", {}))
+    hub_dir = MEDIA / "hub" / "music" / "hub"
+    if hub_dir.is_dir():
+        for f in sorted(hub_dir.glob("*.import")):
+            if not re.search(r"^loop=true$", f.read_text(encoding="utf-8"), re.M):
+                errors.append(f"{f.relative_to(ROOT).as_posix()}: hub music must loop (loop=true in the import)")
+    for d in sorted(GAME_MEDIA.glob("*/music")) if GAME_MEDIA.is_dir() else []:
+        gid = d.parent.name
+        if gid not in ids:
+            errors.append(f"games/{gid}/music/: no game with id {gid!r} in manifest.json")
+        for f in sorted(d.rglob("*")):
+            if f.is_dir() or f.suffix in (".import", ".uid"):
+                continue
+            if f.suffix.lower() != ".ogg":
+                errors.append(f"{f.relative_to(ROOT).as_posix()}: game music must be OGG Vorbis (.ogg)")
+    games_code = ROOT / "scripts" / "games"
+    for f in sorted(games_code.rglob("*.gd")) if games_code.is_dir() else []:
+        gid = f.relative_to(games_code).parts[0]
+        rel = f.relative_to(ROOT).as_posix()
+        code = "\n".join(l for l in f.read_text(encoding="utf-8").splitlines() if not l.lstrip().startswith("#"))
+        if "res://media/hub/music" in code:
+            errors.append(f"{rel}: games never play the hub's music (res://media/hub/music/)")
+        for other in set(re.findall(r"res://games/([a-z0-9_]+)/music/", code)) - {gid}:
+            errors.append(f"{rel}: uses games/{other}/music/ -- a game plays only its own tracks")
+        # Only Music's play_stream (sound_lib.gd and Sfx have their own of that name).
+        if '"/root/Music"' in code and re.search(r"\b(m|music|Music)\.play_stream\(", code) \
+                and 'has_method("play_stream")' not in code:
+            errors.append(f'{rel}: play_stream( needs a has_method("play_stream") guard (older apps lack it)')
     return errors
 
 
@@ -856,6 +1089,31 @@ def cmd_check(_args=None) -> None:
           f" (+{len(archived_ids(m))} archived)")
 
 
+def cmd_products(_args) -> None:
+    """Every Play product to create in Play Console (docs/BILLING.md): one
+    $1/month subscription per paid game and the hub subscription."""
+    m = load_manifest()
+    rows = [("product_id", "type", "base_plan", "title", "price_usd", "offers")]
+    free = 0
+    for cat in m.get("categories", []):
+        for g in cat.get("games", []):
+            gid = g.get("id")
+            if not gid or gid in archived_ids(m):
+                continue
+            if g.get("free"):
+                free += 1
+                continue
+            rows.append((GAME_PRODUCT % gid, "subscription", "monthly", g.get("title", gid), GAME_PRICE_USD, "none (3-day trial is in-app, server-side)"))
+    rows.append((HUB_PRODUCT, "subscription", "monthly", "All games", HUB_PRICE_USD,
+                 "7-day free trial + $2.99/month for 3 billing periods (new subscribers)"))
+    out = ROOT / "builds/play_products.csv"
+    out.parent.mkdir(exist_ok=True)
+    import csv
+    with out.open("w", encoding="utf-8", newline="") as f:
+        csv.writer(f).writerows(rows)
+    print(f"  {len(rows) - 2} game subscriptions + 1 hub subscription ({free} free games skipped) -> {out.relative_to(ROOT)}")
+
+
 def cmd_new_game(args) -> None:
     gid = args.id
     if not ID_RE.match(gid):
@@ -886,14 +1144,20 @@ def cmd_new_game(args) -> None:
         dest.write_text(text, encoding="utf-8", newline="\n")
         print(f"  created {dest.relative_to(ROOT)}")
 
+    # Layout D fields: the new category id (from the old group), tags, the date it was added.
+    fresh = {"id": gid, "title": args.title, "icon": args.icon,
+             "category": OLD_GROUP_TO_CATEGORY.get(cat.get("name", ""), CATEGORY_FALLBACK),
+             "tags": [], "added": date.today().isoformat()}
     # Replace a "coming soon" placeholder of the same title if there is one.
     for g in cat["games"]:
         if not g.get("id") and g.get("title", "").lower() == args.title.lower():
             g.clear()
-            g.update({"id": gid, "title": args.title, "icon": args.icon})
+            # g.update({"id": gid, "title": args.title, "icon": args.icon})
+            g.update(fresh)
             break
     else:
-        cat["games"].append({"id": gid, "title": args.title, "icon": args.icon})
+        # cat["games"].append({"id": gid, "title": args.title, "icon": args.icon})
+        cat["games"].append(fresh)
     save_manifest(m)
     cmd_sync()
     print(f"\nNext: build the game in scripts/games/{gid}/, then `python tools/hub.py test {gid}`.")
@@ -905,6 +1169,7 @@ def cmd_bump_pack(args) -> None:
         if gid not in m["games"]:
             raise ToolError(f"unknown game {gid}")
         m["games"][gid]["version"] += 1
+        m["games"][gid]["updated"] = date.today().isoformat()   # Home "Recently updated" (Layout D)
         print(f"  {gid}: version {m['games'][gid]['version']}")
     save_manifest(m)
 
@@ -941,6 +1206,32 @@ def run_godot(*args: str, timeout: int = 300, env: dict | None = None) -> tuple[
 
 
 ERROR_RE = re.compile(r"SCRIPT ERROR|Parse Error|^ERROR:|Failed to load", re.M)
+## Headless boots stop the engine while a music file still plays; the dummy audio
+## driver never mixes again, so Godot reports that track as "still in use at exit".
+## Harmless (a phone's OS just ends the process), and only accepted when a verbose
+## re-run shows every leftover resource is a music file (STANDARDS §10, 2026-11-20).
+STILL_IN_USE_RE = re.compile(r"^ERROR: \d+ resources? still in use at exit", re.M)
+MUSIC_RES_RE = re.compile(r"^Resource still in use: res://(media/hub/music/|media/common/music/|games/[a-z0-9_]+/music/)", re.M)
+
+
+AUDIO_LEAK_CLASSES = {"AudioStreamOggVorbis", "AudioStreamPlaybackOggVorbis", "OggPacketSequence", "OggPacketSequencePlayback"}
+
+
+def music_only_leak(scene: str) -> bool:
+    """True when the only leftovers at exit are music files that were playing.
+    Timing decides whether a track is playing at frame 60 and whether Godot's
+    exit lines get printed, so up to 5 verbose re-runs look for the evidence:
+    every "Resource still in use" line is a music file and every leaked
+    instance is an Ogg audio stream / playback."""
+    for _ in range(5):
+        _, out = run_godot("--verbose", scene, "--quit-after", "60")
+        lines = out.splitlines()
+        left = [l for l in lines if l.startswith("Resource still in use:")]
+        leaked = [m.group(1) for l in lines if (m := re.match(r"^Leaked instance: (\w+):", l))]
+        if not left and not leaked:
+            continue  # nothing printed this time: try again
+        return all(MUSIC_RES_RE.match(l) for l in left) and all(c in AUDIO_LEAK_CLASSES for c in leaked)
+    return False
 
 
 def cmd_test(args) -> None:
@@ -956,6 +1247,8 @@ def cmd_test(args) -> None:
     for scene in scenes:
         _, out = run_godot(scene, "--quit-after", "60")
         problems = [line for line in out.splitlines() if ERROR_RE.search(line)]
+        if problems and all(STILL_IN_USE_RE.match(p) for p in problems) and music_only_leak(scene):
+            problems = []  # only a music track still playing at engine exit (see STILL_IN_USE_RE)
         print(("  FAIL " if problems else "  ok   ") + scene)
         for line in problems[:8]:
             print("         " + line)
@@ -965,6 +1258,7 @@ def cmd_test(args) -> None:
 
 
 def cmd_export(args) -> None:
+    require_full_pictures()
     m = load_manifest()
     ids = live_ids(m) if args.all else args.ids
     if not ids:
@@ -1007,6 +1301,7 @@ def release_signing_env() -> dict:
 
 def cmd_apk(args) -> None:
     cmd_check()
+    require_full_pictures()
     if not args.debug and not args.draft_legal:
         require_legal_clean()
     version, _ = read_version()
@@ -1044,6 +1339,7 @@ def cmd_aab(args) -> None:
     Play *upload* key (viral-play-upload.*, outside the repo; back it up). Needs the
     Gradle build template in android/build (gitignored; Project > Install Android Build Template)."""
     cmd_check()
+    require_full_pictures()
     if not args.draft_legal:
         require_legal_clean()
     if not PLAY_KEY_INFO.is_file():
@@ -1075,6 +1371,7 @@ def cmd_pc(_args) -> None:
     """Windows build for playtesting on this PC. Games are bundled, so it
     runs the current source -- including changes not yet published -- and
     downloads a game's pack once a newer one is published (Catalog._pc_overlay)."""
+    require_full_pictures()
     PC_DIR.mkdir(parents=True, exist_ok=True)
     exe = PC_DIR / "Voodoo.exe"
     code, log = run_godot("--export-debug", PC_PRESET, str(exe), timeout=900)
@@ -1471,6 +1768,7 @@ def cmd_publish_packs(args) -> None:
 
 def cmd_release(args) -> None:
     require_legal_clean()
+    require_full_pictures()
     version, _ = read_version()
     apk = ROOT / f"builds/voodoo-v{version}.apk"
     if not apk.is_file():
@@ -1584,6 +1882,7 @@ def main() -> int:
     p.add_argument("--draft-legal", action="store_true",
                    help="release-signed TEST build although the legal text still has open markers (installs over the real app; never publish it)")
     p.set_defaults(fn=cmd_apk)
+    sub.add_parser("products").set_defaults(fn=cmd_products)
     p = sub.add_parser("aab")
     p.add_argument("--draft-legal", action="store_true", help="build although the legal text still has open markers (never upload)")
     p.set_defaults(fn=cmd_aab)

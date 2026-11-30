@@ -45,9 +45,17 @@ var _game_updates_total := 0
 var _game_update_failed: Array = []
 var _game_updates_running := false
 
+## Opened by the hub as a layer over itself (hub.gd _open_options): back closes it.
+var as_overlay := false
+var _closing := false
+signal closed
+const OVERLAY_FADE := 0.16
+
 var _content_margin: MarginContainer
 var storage_box: VBoxContainer
 var credits_box: VBoxContainer
+var member_label: Label
+var member_btn: Button
 
 func _ready() -> void:
 	Orientation.lock_sensor()
@@ -56,6 +64,8 @@ func _ready() -> void:
 	# Plain method callables (see CLAUDE.md): freed with this scene.
 	Auth.signed_in.connect(_update_account.unbind(2))
 	Auth.signed_out.connect(_update_account)
+	Store.changed.connect(_update_membership)
+	Store.purchase_failed.connect(_on_purchase_message)
 
 ## Landscape: the scrolling content keeps a phone-width column in the middle.
 const CONTENT_MAX_WIDTH := 760.0
@@ -153,6 +163,19 @@ func _build_ui() -> void:
 		account.add_child(_body_label(tr("Age group: %s (kept only on this device)") % bracket))
 	_update_account()
 
+	# ---- Membership (only while the store is switched on) ----
+	if Store.enabled():
+		var member := _section(list, tr("⭐ Membership"))
+		member_label = _body_label("")
+		member.add_child(member_label)
+		member_btn = _pill_button("", true)
+		member_btn.pressed.connect(_on_member_pressed)
+		member.add_child(member_btn)
+		var restore_btn := _pill_button(tr("Restore purchases"), false)
+		restore_btn.pressed.connect(_on_restore_pressed)
+		member.add_child(restore_btn)
+		_update_membership()
+
 	# ---- Friends ----
 	if not Catalog.online_blocked():
 		var friends := _section(list, tr("👥 Friends"))
@@ -184,8 +207,21 @@ func _build_ui() -> void:
 	for c in codes:
 		names.append(Lang.NAMES[c])
 	_choice_row(display, tr("Language"), "", names, codes.find(Lang.current), _on_language)
-	_choice_row(display, tr("Games menu look"), tr("Sliding tiles, every game in a grid, or Superlite: the grid with no pictures, for older phones."),
-			[tr("Sliding"), tr("Grid"), tr("Superlite")], maxi(0, LAYOUTS.find(Settings.hub_layout)), _on_hub_layout)
+	# Since 0.43 the main menu is Layout D (scripts/hub/layout_d.gd): Sliding / Grid no longer
+	# apply, only Superlite (no pictures) does. The old three pills stay for HUB_OLD_MENU=1.
+	# _choice_row(display, tr("Games menu look"), tr("Sliding tiles, every game in a grid, or Superlite: the grid with no pictures, for older phones."),
+	# 		[tr("Sliding"), tr("Grid"), tr("Superlite")], maxi(0, LAYOUTS.find(Settings.hub_layout)), _on_hub_layout)
+	if _old_menu():
+		_choice_row(display, tr("Games menu look"), tr("Sliding tiles, every game in a grid, or Superlite: the grid with no pictures, for older phones."),
+				[tr("Sliding"), tr("Grid"), tr("Superlite")], maxi(0, LAYOUTS.find(Settings.hub_layout)), _on_hub_layout)
+	else:
+		_choice_row(display, tr("Games menu look"), tr("Standard, or Superlite: no pictures, for older phones."),
+				[tr("Standard"), tr("Superlite")], 1 if Settings.is_lite() else 0, _on_menu_look)
+		# _choice_row(display, tr("Side menu"), tr("Hides after 15 seconds; swipe in from the left edge to bring it back. Or always shown."),
+		# 		[tr("Hides"), tr("Always shown")], 1 if Settings.rail_fixed else 0, _on_rail_fixed)
+		# 2026-11-23 owner couldn't find the way back to the new menu: "Hides" didn't read as a style.
+		_choice_row(display, tr("Side menu style"), tr("Auto-hide (new): slides away when you leave it; swipe in from the left edge to bring it back. Always shown: the menu stays on screen."),
+				[tr("Auto-hide"), tr("Always shown")], 1 if Settings.rail_fixed else 0, _on_rail_fixed)
 	_toggle_row(display, tr("✨ Menu animations"), tr("Smoke, floating sparks and the slowly moving background in the menus."),
 			Settings.menu_fx, _on_menu_fx)
 	_toggle_row(display, tr("🎞 Reduce motion"), tr("Menus switch instantly instead of sliding and fading."),
@@ -405,7 +441,12 @@ func _show_credits() -> void:
 	var assets: Array = data.get("assets", []) if data is Dictionary else []
 	credits_box.add_child(_body_label(tr("Code and games: Viral. Sounds and most art are made in code.")))
 	for a in assets:
-		credits_box.add_child(_body_label("• %s — %s (%s)" % [str(a.get("what", a.get("file", ""))), str(a.get("author", "")), str(a.get("licence", ""))]))
+		# credits_box.add_child(_body_label("• %s — %s (%s)" % [str(a.get("what", a.get("file", ""))), str(a.get("author", "")), str(a.get("licence", ""))]))
+		var line := "• %s — %s (%s)" % [str(a.get("what", a.get("file", ""))), str(a.get("author", "")), str(a.get("licence", ""))]
+		# CC BY needs the source with the credit (owner 2026-11-20: the four CC BY music tracks).
+		if str(a.get("licence", "")).to_upper().replace(" ", "-").begins_with("CC-BY") and str(a.get("url", "")) != "":
+			line += " · " + str(a.url)
+		credits_box.add_child(_body_label(line))
 	# Third-party software and data (scripts/common/third_party.gd).
 	credits_box.add_child(_body_label(tr("Third-party software and data")))
 	for item in preload("res://scripts/common/third_party.gd").ITEMS:
@@ -615,33 +656,49 @@ func _on_toggle(b: Button, on_change: Callable) -> void:
 func _on_text_size(i: int) -> void:
 	if i != Settings.text_size:
 		Settings.set_text_size(i)
-		get_tree().reload_current_scene()
+		_reload()
 
 func _on_hub_layout(i: int) -> void:
 	# var layout := "grid" if i == 1 else "strip"
 	var layout: String = LAYOUTS[clampi(i, 0, LAYOUTS.size() - 1)]
 	if layout != Settings.hub_layout:
 		Settings.set_hub_layout(layout)
-		get_tree().reload_current_scene()   # lights the chosen pill
+		_reload()   # lights the chosen pill
+
+## Layout D: 0 = Standard, 1 = Superlite. Standard keeps the old menu's Sliding / Grid choice
+## (it only matters with HUB_OLD_MENU=1), coming back from Superlite as Sliding.
+func _on_menu_look(i: int) -> void:
+	var layout: String = "lite" if i == 1 else (Settings.hub_layout if not Settings.is_lite() else "strip")
+	if layout != Settings.hub_layout:
+		Settings.set_hub_layout(layout)
+		_reload()   # lights the chosen pill
+
+func _on_rail_fixed(i: int) -> void:
+	if (i == 1) != Settings.rail_fixed:
+		Settings.set_rail_fixed(i == 1)
+		_reload()   # lights the chosen pill
+
+func _old_menu() -> bool:
+	return OS.get_environment("HUB_OLD_MENU") == "1"
 
 func _on_theme(i: int) -> void:
 	var t := "light" if i == 1 else "dark"
 	if t != Settings.theme:
 		Settings.set_theme(t)
-		get_tree().reload_current_scene()
+		_reload()
 
 func _on_language(i: int) -> void:
 	var code: String = Lang.SUPPORTED[i]
 	if code != Lang.current:
 		Lang.set_language(code)
-		get_tree().reload_current_scene()
+		_reload()
 
 func _on_skull_mode(on: bool) -> void:
 	Voodoo.set_on(on)
 
 func _on_invites(i: int) -> void:
 	Settings.set_invites(Settings.INVITE_MODES[i])
-	get_tree().reload_current_scene()  # relights the chosen tab
+	_reload()  # relights the chosen tab
 
 func _update_account() -> void:
 	if Auth.is_logged_in():
@@ -658,6 +715,45 @@ func _on_account_pressed() -> void:
 		Auth.sign_out()
 	else:
 		get_tree().change_scene_to_file("res://scenes/account/account.tscn")
+
+func _update_membership() -> void:
+	if member_label == null:
+		return
+	var sub: Dictionary = Store.subscription()
+	if not sub.is_empty():
+		var exp = sub.get("expires", null)
+		var when := Time.get_date_string_from_unix_time(int(exp)) if exp != null else ""
+		if exp == null:
+			member_label.text = tr("You have every game, for good. Thank you!")
+		elif str(sub.get("state", "")) == "canceled":
+			member_label.text = tr("All %d games until %s (won't renew).") % [Store.game_count(), when]
+		else:
+			member_label.text = tr("All %d games. Renews %s.") % [Store.game_count(), when]
+		member_btn.text = tr("Manage subscription")
+		member_btn.visible = exp != null
+	else:
+		member_label.text = tr("Every game in the hub, and every new one we add: %s.") % Store.subscription_terms()
+		member_btn.text = tr("⭐ Get all games")
+		member_btn.visible = true
+
+func _on_member_pressed() -> void:
+	if drag.moved:
+		return
+	if Store.is_subscribed():
+		Store.manage_subscription()
+	else:
+		Store.open_paywall({})
+
+func _on_restore_pressed() -> void:
+	if drag.moved:
+		return
+	member_label.text = tr("Checking your purchases...")
+	Store.restore()
+
+func _on_purchase_message(message: String) -> void:
+	# The paywall shows its own; this is for Restore pressed here.
+	if member_label and message != "" and get_tree().get_nodes_in_group("modal_overlay").is_empty():
+		member_label.text = message
 
 func _on_update_pressed() -> void:
 	if drag.moved:
@@ -764,13 +860,13 @@ func _on_feedback_pressed() -> void:
 
 func _on_menu_fx(on: bool) -> void:
 	Settings.set_menu_fx(on)
-	get_tree().reload_current_scene()  # the backdrop drifts (or stops) from the start
+	_reload()  # the backdrop drifts (or stops) from the start
 
 func _on_safety(on: bool, key: String) -> void:
 	Settings.set_safety(key, on)
 	Catalog.refilter()
 	if key == "occult" or key == "online":
-		get_tree().reload_current_scene()  # hides / shows Skull mode and Friends
+		_reload()  # hides / shows Skull mode and Friends
 
 func _on_age_limit(v: float) -> void:
 	Settings.set_safety("max_age", AGE_STEPS[int(v)])
@@ -851,4 +947,49 @@ func _ratings_text() -> String:
 	]))
 
 func _go_to_hub() -> void:
+	if as_overlay:
+		_close_overlay()
+		return
 	get_tree().change_scene_to_file("res://scenes/hub/hub.tscn")
+
+# ---------- opened over the hub (owner 2026-11-20: menu <-> Options lagged) ----------
+# The hub used to be freed on the way in and rebuilt from scratch on the way back
+# (~2 s on a PC). Now the hub opens this screen as a layer over itself: back is instant.
+
+## Fades out, then tells the hub (which rebuilds itself only if the look changed).
+func _close_overlay() -> void:
+	if _closing:
+		return
+	_closing = true
+	mouse_filter = Control.MOUSE_FILTER_STOP   # no taps reach the hub mid-fade
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "modulate:a", 0.0, OVERLAY_FADE)
+	tw.tween_property(self, "position:x", size.x * 0.04, OVERLAY_FADE)
+	tw.chain().tween_callback(func():
+		closed.emit()
+		queue_free())
+
+## Slides in from slightly right, fading up.
+func play_open() -> void:
+	modulate.a = 0.0
+	position.x = size.x * 0.04
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "modulate:a", 1.0, OVERLAY_FADE)
+	tw.tween_property(self, "position:x", 0.0, OVERLAY_FADE)
+
+## A setting that changes how screens are built (text size, theme, language...):
+## rebuild this screen in place when it is a layer, else reload the scene as before.
+func _reload() -> void:
+	if not as_overlay:
+		get_tree().reload_current_scene()
+		return
+	var old_scroll := drag.get_parent() as ScrollContainer if drag != null else null
+	var at := old_scroll.scroll_vertical if old_scroll else 0
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	pal = Settings.palette()
+	_build_ui()
+	var new_scroll := drag.get_parent() as ScrollContainer if drag != null else null
+	if new_scroll:
+		new_scroll.set_deferred("scroll_vertical", at)   # stay where the player was

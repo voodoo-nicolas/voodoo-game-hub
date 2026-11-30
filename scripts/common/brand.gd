@@ -17,14 +17,14 @@ extends RefCounted
 
 const PATH := "res://scripts/common/brand.gd"
 
-const NAME := "Viral Game Hub"
+const NAME := "Viral Gaming Hub"
 const DEVELOPER := "Viral"
 ## English source; the Spanish comes from tools/i18n/es.json like any UI text.
 ## Use tagline(), not the constant, wherever it's shown.
 const TAGLINE := "No ads, ever."
 ## Play Store titles (max 30 characters, decided in docs/HUB_V2_PLAN.md §1).
 ## Store listing text: the owner approves any change before it's used.
-const STORE_TITLE := {"en": "Viral Game Hub – No Ads", "es": "Viral: Juegos sin anuncios"}
+const STORE_TITLE := {"en": "Viral Gaming Hub – No Ads", "es": "Viral: Juegos sin anuncios"}
 
 ## Shipped brand art (made by tools/brand/make_brand.py from the owner's
 ## sources in reference/art/brand/; credits in media/CREDITS.json).
@@ -32,9 +32,16 @@ const WORDMARK := "res://media/hub/brand/hub_wordmark.png"
 const BG_PORTRAIT := "res://media/hub/brand/hub_bg_portrait.jpg"
 const BG_LANDSCAPE := "res://media/hub/brand/hub_bg_landscape.jpg"
 const MIST := "res://scripts/common/mist.gd"
+## V-skull logo icons (owner 2026-11-20), one per skin. Shown on every game's
+## Landing (STANDARDS §3/§17). Packs: check ResourceLoader.exists() first.
+const LOGO_CLASSIC := "res://media/hub/brand/logo_classic.webp"
+const LOGO_VOODOO := "res://media/hub/brand/logo_voodoo.png"
 
-## Options > About links (owner 2026-11-13). The contact address is public.
-const FACEBOOK_URL := "https://www.facebook.com/profile.php?id=61595214907419"
+## Options > About links (owner 2026-11-13, updated 2026-11-20). The contact address is public.
+# const FACEBOOK_URL := "https://www.facebook.com/profile.php?id=61595214907419"
+const FACEBOOK_URL := "https://www.facebook.com/viralgaminghubapp"
+const WEBSITE_URL := "https://viralgamehub.github.io/index.html"
+const CONTACT_FORM_URL := "https://viralgamehub.github.io/#contact"
 const YOUTUBE_URL := "https://www.youtube.com/@ViralGameHubYT"
 const CONTACT_EMAIL := "viralgamingservice@gmail.com"
 
@@ -83,8 +90,9 @@ class Backdrop extends TextureRect:
 		if what == NOTIFICATION_RESIZED:
 			_pick()
 			if _embers != null and is_instance_valid(_embers):
-				_embers.position = Vector2(size.x / 2.0, size.y + 8.0)
-				_embers.emission_rect_extents = Vector2(size.x / 2.0, 4.0)
+				# _embers.position = Vector2(size.x / 2.0, size.y + 8.0)
+				# _embers.emission_rect_extents = Vector2(size.x / 2.0, 4.0)
+				load("res://scripts/common/hub_fx.gd").place_embers(_embers, size)  # one place decides (lower band)
 			if _smoke != null and is_instance_valid(_smoke):
 				_smoke.position = Vector2(size.x / 2.0, size.y + 8.0)
 				_smoke.emission_rect_extents = Vector2(size.x / 2.0, 4.0)

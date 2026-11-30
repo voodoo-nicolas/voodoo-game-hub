@@ -83,6 +83,11 @@ func _init(help_script: Script) -> void:
 			SaveUtil.write(save_path, stats)
 
 func _ready() -> void:
+	# [NEW 2026-11-24] STANDARDS §18: stats + badges follow the account (every game at once).
+	# Cloud id "stats_<ID>" so it never clashes with a game's own progress row.
+	_cloud = CloudSave.new()
+	_cloud.setup("stats_" + str(consts.get("ID", "game")), save_path, _cloud_score, _cloud_loaded, merge_stats)
+	add_child(_cloud)
 	# In the tree already, so set_anchors_preset alone would keep our 0×0 size.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,6 +109,7 @@ func _exit_tree() -> void:
 ## Online games pass online = true: they're counted apart ("Online wins"),
 ## since the same screen also counts same-phone games per side.
 func result(outcome: String, online: bool = false) -> void:
+	_maybe_promo(online)
 	if outcome == "loss":
 		_buzz()  # wins buzz in celebrate(), which many games call directly
 		_sfx("lose")
@@ -130,6 +136,8 @@ func result(outcome: String, online: bool = false) -> void:
 func add(key: String, n: int = 1) -> void:
 	stats[key] = int(stats.get(key, 0)) + n
 	_save()
+	if key == "Games played":  # how arcade games mark a game over
+		_maybe_promo(false)
 
 ## Higher is better. Returns true if `value` is a new record. A new
 ## "Best score" also goes on the online leaderboard when signed in.
@@ -176,6 +184,7 @@ func _process(delta: float) -> void:
 ## end screen (mouse_filter IGNORE, so its buttons keep working). `text` is
 ## translated here: "You win!", "Solved!" and "New best!" are the stock ones.
 func celebrate(text: String = "You win!") -> void:
+	_maybe_promo(false)
 	_buzz()
 	_sfx("record" if text == "New best!" else "win")
 	if _party:
@@ -582,6 +591,8 @@ func _save() -> void:
 	Achievements.merge_saved(save_path, stats)  # badges restored from the server meanwhile
 	var got: Array = Achievements.check(consts, stats)
 	SaveUtil.write(save_path, stats)
+	if _cloud:
+		_cloud.saved()
 	for def in got:
 		_toast_achievement(def)
 	if not got.is_empty():
@@ -663,6 +674,290 @@ func _end_toast(panel: Control) -> void:
 	_toast_panel = null
 	_next_toast()
 
+# ---------- promo cards (the hub's own "ads", docs/monetization/PLAN.md) ----------
+
+## A game just ended: the Store autoload decides whether a card is due (at
+## most one every few games, never online, off unless the store is on). It
+## slides in from the top after the result has had its moment, like a badge
+## toast, but can be tapped: ⭐ subscribe, or open another game. ✕ or 8 s
+## closes it. Apps without Store (and packs on them) simply never show one.
+var _promo_msec: int = -100000
+var _promo_panel: Control
+
+func _maybe_promo(online: bool) -> void:
+	_tame_end_screen_soon()
+	# One game end often reports twice (result() + celebrate()).
+	if Time.get_ticks_msec() - _promo_msec < 5000:
+		return
+	_promo_msec = Time.get_ticks_msec()
+	var store = get_node_or_null("/root/Store")
+	if store == null or not store.has_method("promo_for"):
+		return
+	var p: Dictionary = store.promo_for(str(consts.get("ID", "")), online)
+	if p.is_empty():
+		return
+	var tw := create_tween()
+	tw.tween_interval(2.2)
+	tw.tween_callback(_show_promo.bind(p))
+
+# ---------- end-screen safety net (STANDARDS §6b) ----------
+
+## Every game builds its own game-over dialog, and many (Hangman, ...) had
+## two bugs: a long one-line label ("You win! The word was ...  Wins: 2 ·
+## Losses: 1 · ...") pushed the panel off a narrow phone, and the dim
+## full-screen card hid the board, so you couldn't see how you won or lost.
+## Fixed here once, for every pack on this APK: when a game ends we find the
+## visible end dialog, wrap its text to the screen, and add "👁 See board",
+## which hides the dialog and leaves a small "📋 Results" chip to bring it back.
+const END_MARGIN := 48.0
+
+func _tame_end_screen_soon() -> void:
+	# The game shows its dialog right after reporting; some after a short tween.
+	var tw := create_tween()
+	tw.tween_interval(0.05)
+	tw.tween_callback(_tame_end_screen)
+	tw.tween_interval(0.9)
+	tw.tween_callback(_tame_end_screen)
+
+func _tame_end_screen() -> void:
+	var root := get_parent() as Control
+	if root == null:
+		return
+	var vp: Vector2 = get_viewport_rect().size
+	for c in _end_candidates(root, 0):
+		if not c.has_meta("_tamed"):
+			c.set_meta("_tamed", true)
+			_fit_to_screen(c, vp.x - END_MARGIN * 2.0)
+			_add_peek(c)
+
+## Visible, (nearly) full-screen controls that hold a panel: a game's
+## end/overlay card. Our own card, the Landing kit and the party are skipped.
+func _end_candidates(node: Node, depth: int) -> Array:
+	var out: Array = []
+	if depth > 3:
+		return out
+	var vp: Vector2 = get_viewport_rect().size
+	for n in node.get_children():
+		var c := n as Control
+		if c == null or not c.visible or c == self or c == _party:
+			continue
+		if c.has_method("celebrate") or c.has_method("start_mode") or c.has_method("open"):
+			continue
+		var full: bool = c.size.x >= vp.x * 0.9 and c.size.y >= vp.y * 0.9 and c.mouse_filter == Control.MOUSE_FILTER_STOP
+		if full and _find_panel(c) != null and (c is ColorRect or c is Panel or c is PanelContainer):
+			out.append(c)
+		else:
+			out.append_array(_end_candidates(c, depth + 1))
+	return out
+
+func _find_panel(node: Node) -> Control:
+	for n in node.get_children():
+		if n is PanelContainer:
+			return n
+		var deep := _find_panel(n)
+		if deep:
+			return deep
+	return null
+
+## One-line labels wrap at the screen width; wide buttons shrink to fit.
+func _fit_to_screen(node: Node, max_w: float) -> void:
+	for n in node.get_children():
+		if n is Label:
+			var l: Label = n
+			if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+				var natural: float = l.get_minimum_size().x
+				if natural > max_w * 0.6:
+					l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					l.custom_minimum_size.x = minf(natural, max_w - 60.0)
+		elif n is Button:
+			var b: Button = n
+			if b.custom_minimum_size.x > max_w - 60.0:
+				b.custom_minimum_size.x = max_w - 60.0
+			if b.get_minimum_size().x > max_w - 60.0:
+				b.clip_text = true
+		_fit_to_screen(n, max_w)
+
+func _add_peek(dialog: Control) -> void:
+	var panel := _find_panel(dialog)
+	var box: Node = null
+	for n in panel.get_children():
+		if n is BoxContainer:
+			box = n
+			break
+	if box == null:
+		return
+	var peek := Button.new()
+	peek.text = "👁  " + tr("See board")
+	peek.flat = true
+	peek.add_theme_font_size_override("font_size", 22)
+	peek.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
+	peek.custom_minimum_size = Vector2(0, 52)
+	peek.pressed.connect(_peek_board.bind(dialog))
+	box.add_child(peek)
+
+func _peek_board(dialog: Control) -> void:
+	var parent := dialog.get_parent() as Control
+	if parent == null:
+		return
+	dialog.visible = false
+	var chip := Button.new()
+	chip.text = "📋  " + tr("Results")
+	chip.add_theme_font_size_override("font_size", 26)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.12, 0.2, 0.92)
+	sb.border_color = Color(0.35, 0.8, 1.0)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(28)
+	sb.content_margin_left = 26
+	sb.content_margin_right = 26
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	for st in ["normal", "hover", "pressed", "focus"]:
+		chip.add_theme_stylebox_override(st, sb)
+	chip.add_theme_color_override("font_color", Color(1, 1, 1))
+	chip.z_index = 50
+	parent.add_child(chip)
+	chip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
+	var safe_bottom := 0.0
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var screen: Vector2i = DisplayServer.screen_get_size()
+	if screen.y > 0 and safe.size.y > 0:
+		safe_bottom = float(screen.y - safe.end.y) * get_viewport_rect().size.y / float(screen.y)
+	chip.position.y -= 40.0 + safe_bottom
+	chip.pressed.connect(_unpeek.bind(dialog, chip))
+	# The game may reopen/replace the dialog itself (restart, home).
+	dialog.visibility_changed.connect(_drop_chip.bind(chip), CONNECT_ONE_SHOT)
+	dialog.tree_exiting.connect(_drop_chip.bind(chip), CONNECT_ONE_SHOT)
+
+func _unpeek(dialog: Control, chip: Button) -> void:
+	_drop_chip(chip)
+	if is_instance_valid(dialog):
+		dialog.visible = true
+
+func _drop_chip(chip: Button) -> void:
+	if is_instance_valid(chip) and not chip.is_queued_for_deletion():
+		chip.queue_free()
+
+func _show_promo(p: Dictionary) -> void:
+	if not is_inside_tree() or _promo_panel != null:
+		return
+	if _toast_panel != null:  # a badge toast first
+		var tw := create_tween()
+		tw.tween_interval(3.5)
+		tw.tween_callback(_show_promo.bind(p))
+		return
+	var store = get_node_or_null("/root/Store")
+	var lang = get_node_or_null("/root/Lang")
+	if store == null:
+		return
+	var icon_text := "⭐"
+	var title := ""
+	var line := ""
+	var action := tr("Try it")
+	if p.kind == "sub":
+		var days := int(store.prices.get("hub_all:trial_days", 7))
+		if p.get("owned", false):
+			title = tr("Unlock the other %d games") % (store.game_count() - 1)
+		else:
+			title = tr("All %d games — %d days free") % [store.game_count(), days]
+		line = store.subscription_terms()
+	else:
+		var g: Dictionary = p.game
+		icon_text = str(g.get("icon", "🎮"))
+		var game_name: String = lang.pick(g, "title") if lang else str(g.get("title", ""))
+		title = tr("You might like %s") % game_name
+		line = tr("A game you haven't tried yet.")
+		action = tr("Play")
+
+	var vp: Vector2 = get_viewport_rect().size
+	var panel := PanelContainer.new()
+	var sb := Ui.panel_style()
+	sb.border_color = Color(1, 0.75, 0.2) if p.kind == "sub" else Color(0.3, 0.85, 1)
+	sb.shadow_color = Color(sb.border_color, 0.5)
+	sb.shadow_size = 14
+	sb.content_margin_left = 18
+	sb.content_margin_right = 14
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	panel.add_child(row)
+	var icon := Label.new()
+	icon.text = icon_text
+	icon.add_theme_font_size_override("font_size", 44)
+	icon.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	row.add_child(icon)
+	var w: float = minf(vp.x - 32.0, 620.0)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Wrapped labels need a real width, or the card measures one word per line.
+	col.custom_minimum_size = Vector2(maxf(100.0, w - 262.0), 0)  # w minus icon, buttons, gaps
+	col.add_theme_constant_override("separation", 2)
+	row.add_child(col)
+	for spec in [[title, 24, Color(1, 1, 1)], [line, 17, Color(0.75, 0.8, 0.9)]]:
+		var l := Label.new()
+		l.text = spec[0]
+		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", spec[1])
+		l.add_theme_color_override("font_color", spec[2])
+		col.add_child(l)
+	var go := Button.new()
+	go.text = action
+	go.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	go.custom_minimum_size = Vector2(100, 60)
+	go.add_theme_font_size_override("font_size", 22)
+	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	go.pressed.connect(_on_promo_go.bind(p, panel))
+	row.add_child(go)
+	var close := Button.new()
+	close.text = "✕"
+	close.flat = true
+	close.custom_minimum_size = Vector2(40, 48)
+	close.add_theme_font_size_override("font_size", 24)
+	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(_end_promo.bind(panel))
+	row.add_child(close)
+	add_child(panel)
+	panel.custom_minimum_size = Vector2(w, 0)
+	panel.position = Vector2((vp.x - w) / 2.0, -4000.0)  # out of sight until measured
+	_promo_panel = panel
+	# Wrapped labels only know their height once laid out at their width, so
+	# measure a moment later (a free-floating panel never shrinks by itself).
+	var wait := panel.create_tween()
+	wait.tween_interval(0.05)
+	wait.tween_callback(_slide_promo.bind(panel))
+
+func _slide_promo(panel: Control) -> void:
+	panel.reset_size()
+	panel.position = Vector2((get_viewport_rect().size.x - panel.size.x) / 2.0, -panel.size.y - 20.0)
+	var tw := panel.create_tween()
+	tw.tween_property(panel, "position:y", 70.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(8.0)
+	tw.tween_property(panel, "position:y", -panel.size.y - 20.0, 0.3)
+	tw.tween_callback(_end_promo.bind(panel))
+
+func _on_promo_go(p: Dictionary, panel: Control) -> void:
+	_end_promo(panel)
+	if p.kind == "sub":
+		var store = get_node_or_null("/root/Store")
+		if store:
+			store.subscribe()
+		return
+	# Open the other game through the hub, like an invite does.
+	var social = get_node_or_null("/root/Social")
+	if social:
+		social.launch_request = str(p.game.get("id", ""))
+	Ui.exit_to_hub(get_parent() if get_parent() else self)
+
+func _end_promo(panel: Control) -> void:
+	if is_instance_valid(panel):
+		panel.queue_free()
+	if _promo_panel == panel:
+		_promo_panel = null
+
 ## Hub-wide badges may follow (games tried, badges total), and the badge
 ## count goes on the 🏅 leaderboard when signed in.
 func _after_unlock() -> void:
@@ -682,3 +977,39 @@ func _sfx(sound: String) -> void:
 	var sfx = get_node_or_null("/root/Sfx")
 	if sfx:
 		sfx.play(sound)
+
+# ---------- cloud (STANDARDS §18) ----------
+
+const CloudSave = preload("res://scripts/common/cloud_save.gd")
+var _cloud: Node = null
+
+func _cloud_score(_d: Dictionary) -> int:
+	return 0   # unused: stats merge key by key (merge_stats)
+
+func _cloud_loaded() -> void:
+	var data = SaveUtil.read(save_path)
+	if data is Dictionary:
+		stats = data
+		Achievements.check(consts, stats)
+
+## Lower-is-better record keys (times, fewest moves...); everything else numeric keeps the max.
+static func _lower_better(key: String) -> bool:
+	var k := key.to_lower()
+	return k.begins_with("fewest") or k.begins_with("fastest") or k.begins_with("lowest") 		or (k.begins_with("best") and "time" in k)
+
+## Device + cloud stats, key by key: counts and highs take the bigger, times and
+## "fewest" the smaller; anything else keeps the device value (or the cloud's when missing).
+static func merge_stats(local: Dictionary, cloud: Dictionary) -> Dictionary:
+	var out := local.duplicate(true)
+	for k in cloud:
+		var c = cloud[k]
+		if not out.has(k):
+			out[k] = c
+			continue
+		var l = out[k]
+		var num := (typeof(l) == TYPE_INT or typeof(l) == TYPE_FLOAT) and (typeof(c) == TYPE_INT or typeof(c) == TYPE_FLOAT)
+		if num:
+			var better := float(c) < float(l) if _lower_better(str(k)) else float(c) > float(l)
+			if better:
+				out[k] = c   # only a better cloud value replaces (types kept: no 3 -> 3.0 churn)
+	return out

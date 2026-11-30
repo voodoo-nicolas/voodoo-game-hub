@@ -15,6 +15,14 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/ink_ninja/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/ink_ninja/home_kit.gd")
 const SoundLib = preload("res://scripts/games/ink_ninja/sound_lib.gd")
+const GameMusic = preload("res://scripts/games/ink_ninja/ink_ninja_music.gd")
+## Ink Ninja's own music (owner 2026-11-20, res://games/ink_ninja/music/), never the hub's:
+## the dojo theme on the Landing, the road tracks in turn, taiko drums on a boss stage's road,
+## the samurai theme once the boss wakes (kawarayu: the calm cutscenes, cutscene.gd).
+const MENU_TRACK := "dojo_menu"
+const ROAD_TRACKS := ["treacherous_path", "asian_oriental1", "asian_oriental2", "jaoan"]
+const FIGHT_TRACK := "taiko_drums"
+const BOSS_TRACK := "samurai"
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/ink_ninja/ink_ninja_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
@@ -25,6 +33,31 @@ const Cutscene_ = preload("res://scripts/games/ink_ninja/cutscene.gd")
 const PAPER_SHADER := preload("res://scripts/games/ink_ninja/ink_ninja_paper.gdshader")
 const DARK_SHADER := preload("res://scripts/games/ink_ninja/ink_ninja_dark.gdshader")
 const Scenery = preload("res://scripts/games/ink_ninja/ink_ninja_scenery.gd")
+const Poses = preload("res://scripts/games/ink_ninja/ink_ninja_poses.gd")
+## Owner art 2026-11-20: each act's boss is a set of painted poses (games/ink_ninja/art/boss,
+## cut by tools/ink_ninja_art.py); the drawn bosses stay as the fallback.
+## Owner 2026-11-24 "the hit box is on the cloud, not the boss": in these poses the art tool
+## put the feet point on the smoke / wings beside the body. Hand-set body centre x (px),
+## kept here so a re-run of tools/ink_ninja_art.py does not undo it.
+const ANCHOR_FIX := {"dragon_strike": 220.0, "dragon_stagger": 190.0, "dragon_hit": 250.0, "dragon_wind": 295.0,
+	"tsuru_hit": 255.0, "tsuru_cast": 360.0, "tsuru_strike": 325.0}
+const BOSS_IDS := ["warden", "tora", "dragon", "tsuru", "calligrapher", "shu"]
+const BOSS_H := 175.0          # world height of a boss's body (the hero is 70)
+const TRAIL_T := 0.16          # how long the silver / gold sword trail lingers
+const HARD_UNLOCK_PATH := "user://ink_ninja_unlock.json"
+## Owner 2026-11-24 "I keep losing game progress": the furthest mission reached per difficulty
+## ({"0": stage, "1": .., "2": ..}). Never deleted by a game over or a New Game; Missions
+## (Landing → More) starts any mission up to it.
+const REACHED_PATH := "user://ink_ninja_reached.json"
+## Progress follows the account (scripts/common/cloud_save.gd, STANDARDS §18): the reached
+## file (missions per difficulty + "hard" unlock) is merged with the cloud copy, best per key.
+## No 80% alert: story game (owner: adventure games excluded).
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # APK-side: load() guarded, older apps stay local
+var cloud: Node = null
+## Owner's intro film (2026-11-20, D:/Dev/hub/ink ninja final1.mp4 as 720p Ogg Theora): plays every time
+## the game is opened (from the app or the hub), before the Landing. A tap or Skip ends it. Not when the
+## pause menu's 🏠 Home reloads the scene (that is the same visit).
+const INTRO_PATH := "res://games/ink_ninja/intro.ogv"   # {"hard": true} once the story is beaten on Normal
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 const PAUSE_AFTER := 1.8
 
@@ -68,6 +101,8 @@ const TIPS := {
 	"rope": "The bridge is raised. Jump, then throw a Star at the rope knot.  (Keyboard: K)",
 	"trap": "The spikes drop on a beat. Back off and let them chase you through.",
 	"torch": "Night. Your torch lights the way: swing it at a dark lantern to light it.  (Keyboard: J)",
+	"silver": "New: a silver sword. Every cut hits a quarter harder.",
+	"gold": "New: a golden sword. Every cut hits a third harder.",
 	"thrust": "New: Thrust lunges forward and runs your blade through a foe.  (Keyboard: L / Shift)",
 }
 var q := {"jump": false, "slash": false, "throw": false, "dash": false, "bomb": false}
@@ -80,6 +115,7 @@ var stains: Array = []   # [world pos, size, alpha] ink left on the ground
 var disc: Texture2D
 var pines_far: Texture2D
 var pines_mid: Texture2D
+var pines_near: Texture2D
 var fog_tex: Texture2D
 var smoke: Array = []   # smoke puffs (_puff)
 var mist: Array = []    # drifting wisps: [x 0..1, world y, speed, width, phase]
@@ -107,6 +143,17 @@ var jump_t := 0.0        # stretch after jumping
 var score_shown := 0.0
 var score_pop := 0.0
 var boss_trail := 1.0
+var boss_tex := {}        # loaded pose pictures ("<boss>_<pose>[_hard]" -> Texture2D or null)
+var boss_hold := ""       # a pose held for a moment after the move ("cast" after a fan, "stagger" after losing a third)
+var boss_hold_t := 0.0
+var boss_third := 3       # thirds of health left (a lost third = a stagger)
+var corpse := {}          # the beaten boss lying there: {x, y, face, act, t}
+var rainbow: Array = []   # Hard: colour puffs round the boss [world pos, vel, life, max, hue, size]
+var blade_trail: Array = []   # silver / gold sword: [hand, tip (world units from the hero's feet), age]
+var hero_feet := Vector2.ZERO # screen feet of the hero this frame (the trail is kept relative to them)
+var lock_dialog: Control
+var intro: Control = null     # the intro film on screen (null = none)
+var intro_then: Callable      # what runs when it ends or is skipped
 var toast_col := Color(0.65, 0.08, 0.08)
 var mood_col := Color(1, 0.86, 0.68)
 var relife := false      # all lives were lost: they come back, the stage stays
@@ -143,6 +190,7 @@ func _ready() -> void:
 	goals = Goals.new()
 	pines_far = _make_pines(11, 34, 140.0, 260.0)
 	pines_mid = _make_pines(23, 22, 200.0, 340.0)
+	pines_near = _make_pines(37, 6, 280.0, 360.0)   # owner 2026-11-20: a dark near row
 	fog_tex = _make_fog()
 	mount_tex = _make_mountains()
 	for i in 6:
@@ -166,7 +214,17 @@ func _ready() -> void:
 	_hud_colors()
 	_paper_params()
 	engine.reset(1)
-	_music("calm", "asian")
+	# Owner 2026-11-20: the intro film first, every time the game opens; the Landing music after it.
+	var reload: bool = Time.get_ticks_msec() - int(get_tree().get_meta("ink_ninja_left", -100000)) < 2000
+	if reload:
+		# _music("calm", "asian")   # 🏠 Home reloaded the scene: no film again
+		_menu_music()   # 🏠 Home reloaded the scene: no film again
+	else:
+		# _play_intro(_music.bind("calm", "asian"))
+		_play_intro(_menu_music)
+
+func _exit_tree() -> void:
+	get_tree().set_meta("ink_ninja_left", Time.get_ticks_msec())   # tells a 🏠 Home reload from a fresh open
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -228,7 +286,7 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	field = Control.new()
-	field.set_anchors_preset(Control.PRESET_FULL_RECT)
+	field.set_anchors_preset(Control.PRESET_FULL_RECT)   # until _fit_field takes over (owner zoom 2026-11-20)
 	field.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	field.clip_contents = true
 	field.draw.connect(_draw_field)
@@ -239,7 +297,7 @@ func _build_ui() -> void:
 	var dmat := ShaderMaterial.new()
 	dmat.shader = DARK_SHADER
 	dark.material = dmat
-	add_child(dark)
+	field.add_child(dark)   # owner 2026-11-20: rides the field's zoom so the lantern holes stay put
 	hud_layer = Control.new()
 	hud_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -311,12 +369,17 @@ func _build_ui() -> void:
 	], true)
 	add_child(end_dialog)
 
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("ink_ninja", REACHED_PATH, _cloud_score, Callable(), _cloud_merge)
+		add_child(cloud)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	var modes: Array = []
 	for i in DIFF_NAMES.size():
-		modes.append({"text": ["Easy", "Normal", "Hard"][i], "row": "diff",
-			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
+		# Owner 2026-11-20: Hard opens once the story is beaten on Normal (its bosses blaze with colour).
+		modes.append({"text": ["Easy", "Normal", "Hard" if _hard_open() else "Hard 🔒"][i], "row": "diff",
+			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i) if i < 2 else _try_hard})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S1 Ghost; greys only, like the game.
 		"landing": "ghost",
@@ -333,7 +396,7 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": Color("d8d8d8"),
 		"solo_heading": "Story",
-		"more": [["Objectives", Color("8a8a8a"), _show_goals]],
+		"more": [["Missions", Color("b0b0b0"), _show_missions], ["Objectives", Color("8a8a8a"), _show_goals]],
 		"subtitle": "Ink and steel. One ninja.",
 		"art": "res://games/ink_ninja/landing_bg.jpg",   # owner picture 2026-11-15 (moon, pagoda, red-scarf ninja)
 		"landing_art": true,
@@ -351,6 +414,9 @@ func _build_ui() -> void:
 	add_child(home)
 	if info:
 		add_child(info)
+	lock_dialog = UI.build_dialog("", [{"text": tr("OK"), "action": _go_home}], true)
+	lock_dialog.get_meta("message_label").text = tr("Beat the story on Normal to unlock Hard.")
+	add_child(lock_dialog)
 
 # ---------- controls ----------
 
@@ -372,11 +438,14 @@ func _add_pad() -> void:
 		touch_pad.set_hidden(part, true)
 	# Owner 2026-11-15: the four buttons are Swing, Thrust, Star and Block; jumping is on
 	# the stick (push up) or the keyboard. Locked moves stay hidden until they unlock.
-	touch_pad.set_state("a", {"sub": tr("Swing")})
-	touch_pad.set_state("b", {"sub": tr("Thrust")})
-	touch_pad.set_state("x", {"sub": tr("Star")})
-	touch_pad.set_state("y", {"sub": tr("Block")})
-	touch_pad.set_state("s", {"sub": tr("Bomb")})
+	# Owner 2026-11-20 ("A won't swing after I jump / crouch / run" on a laptop): Windows ignores
+	# touchpad taps while keys are held or just typed, so on a PC each button also names its key.
+	var keys := {} if DisplayServer.is_touchscreen_available() else {"a": " (J)", "b": " (L)", "x": " (K)", "y": " (I)", "s": " (B)"}
+	touch_pad.set_state("a", {"sub": tr("Swing") + keys.get("a", "")})
+	touch_pad.set_state("b", {"sub": tr("Thrust") + keys.get("b", "")})
+	touch_pad.set_state("x", {"sub": tr("Star") + keys.get("x", "")})
+	touch_pad.set_state("y", {"sub": tr("Block") + keys.get("y", "")})
+	touch_pad.set_state("s", {"sub": tr("Bomb") + keys.get("s", "")})
 	touch_pad.button_pressed.connect(_on_pad_button)
 
 ## Show only the buttons this stage allows; a newly unlocked one pops in.
@@ -423,13 +492,45 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if started and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and after == 0.0:
 		var kk: float = field.size.y / Engine_.H
-		var wx: float = event.position.x / kk + engine.cam_x()
+		var wx: float = (event.position.x - field.position.x) / field.scale.x / kk + engine.cam_x()
 		for t in engine.trees:
 			if t.blood and absf(t.x - wx) < 110.0:
 				if absf(t.x - engine.px) < 260.0:
 					_carve_here()
 				else:
-					_toast(tr("Walk up to the red tree first"))
+					pass   # owner 2026-11-20: no telling (was a "Walk up to the red tree first" toast)
+	# Owner test keys (2026-11-20, keyboard only): F9 = to the end of the stage (the gate or
+	# the boss), F10 = 1500 units ahead to look at the scenery.
+	# F11 (2026-11-21) = invincible on / off (no damage; a fall returns you to the lantern).
+	# Owner 2026-11-21 "F11 isn't doing anything": laptop F-keys often send media keys unless Fn is
+	# held, so G (god mode) does the same, and the physical key is checked too.
+	# if started and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
+	# Owner 2026-11-21: F7, G or Caps Lock too (any of them toggles); F5 = full stars and bombs,
+	# F6 = full hearts.
+	if started and event is InputEventKey and event.pressed and not event.echo:
+		var kc: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
+		if kc in [KEY_F11, KEY_F7, KEY_G, KEY_CAPSLOCK] or event.keycode in [KEY_F11, KEY_F7, KEY_G, KEY_CAPSLOCK]:
+			engine.god = not engine.god
+			_toast(tr("Invincible: on") if engine.god else tr("Invincible: off"), Color(0.2, 0.2, 0.2))
+			return
+		if kc == KEY_F5 or event.keycode == KEY_F5:
+			engine.stars = Engine_.MAX_STARS
+			engine.bombs = Engine_.MAX_BOMBS
+			_update_hud()
+			_toast(tr("Stars and bombs full"), Color(0.2, 0.2, 0.2))
+			return
+		if kc == KEY_F6 or event.keycode == KEY_F6:
+			engine.hp = Engine_.MAX_HP
+			_update_hud()
+			_toast(tr("Hearts full"), Color(0.2, 0.2, 0.2))
+			return
+	if started and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_F9, KEY_F10]:
+		var to: float = engine.arena_x - 150.0 if event.keycode == KEY_F9 else minf(engine.px + 1500.0, engine.arena_x - 150.0)
+		engine.px = to
+		engine.py = engine.ground_y(to) - 200.0
+		engine.vx = 0.0
+		engine.vy = 0.0
+		return
 	if event is InputEventKey and not event.echo:
 		match event.keycode:
 			KEY_LEFT, KEY_A:
@@ -460,6 +561,21 @@ func _unhandled_input(event: InputEvent) -> void:
 					_on_pause()
 
 # ---------- flow ----------
+
+## Hard is open once the story was beaten on Normal or Hard (HARD_UNLOCK_PATH).
+func _hard_open() -> bool:
+	var d = SaveUtil.read(HARD_UNLOCK_PATH)
+	if d is Dictionary and bool(d.get("hard", false)):
+		return true
+	var r = SaveUtil.read(REACHED_PATH)   # unlock brought back from the cloud
+	return r is Dictionary and int(r.get("hard", 0)) > 0
+
+func _try_hard() -> void:
+	if _hard_open():
+		_new_game(2)
+	else:
+		lock_dialog.visible = true
+		move_child(lock_dialog, -1)
 
 func _new_game(d: int) -> void:
 	SaveUtil.delete(SAVE_PATH)
@@ -509,6 +625,10 @@ func _begin() -> void:
 	fade = 1.0
 	relife = false
 	boss_trail = 1.0
+	climb_dy = minf(engine.py, engine.ground_y(engine.px)) - Engine_.GROUND if engine.climb else 0.0
+	corpse = {}
+	rainbow.clear()
+	boss_hold_t = 0.0
 	score_shown = float(engine.score)
 	_paper_params()
 	# The chapter card stops play until any button / tap (or 6 s).
@@ -518,7 +638,8 @@ func _begin() -> void:
 	prologue = false
 	SoundLib.play(self, "rpg/book_flip", -6.0)
 	SoundLib.play(self, "sword/draw_katana_fast", -8.0)
-	_music("calm", "asian")
+	# _music("calm", "asian")
+	GameMusic.play(self, FIGHT_TRACK if engine.boss_stage() else ROAD_TRACKS[posmod(engine.stage - 1, ROAD_TRACKS.size())])
 	_pad_unlocks(engine.stage == 2 or engine.stage == 3 or engine.stage == 4)
 	splats.clear()
 	stains.clear()
@@ -534,6 +655,7 @@ func _update_hud() -> void:
 
 func _process(delta: float) -> void:
 	anim_t += delta
+	_fit_field(delta)
 	var still: bool = engine.on_ground and absf(engine.vx) < 20.0 and not engine.crouch
 	var falling: bool = not engine.on_ground and engine.vy > 40.0
 	band_hang = move_toward(band_hang, 1.0 if still else 0.0, delta * 3.0)
@@ -543,6 +665,11 @@ func _process(delta: float) -> void:
 	if not started or cut_on:
 		return
 	delta = minf(delta, 0.05)
+	if engine.climb:
+		var want_dy: float = minf(engine.py, engine.ground_y(engine.px)) - Engine_.GROUND
+		climb_dy = lerpf(climb_dy, want_dy, minf(1.0, delta * 3.0))
+	else:
+		climb_dy = 0.0
 	shake = maxf(0.0, shake - delta * 30.0)
 	flash = maxf(0.0, flash - delta * 2.2)
 	land_t = maxf(0.0, land_t - delta)
@@ -561,6 +688,7 @@ func _process(delta: float) -> void:
 		boss_trail = 1.0
 	toast_t = maxf(0.0, toast_t - delta)
 	_smoke_tick(delta)
+	_boss_fx_tick(delta)
 	for s in splats:
 		s[0] += s[1] * delta
 		s[1].y += 1400.0 * delta
@@ -668,7 +796,15 @@ func _event(e: String) -> void:
 		for i in 6:
 			sparks.append([bpos, Vector2(randf_range(-160, 160), randf_range(-260, -60)), 0.5, 0.5, 1])
 		return
+	if engine.diff == 2 and not engine.boss.is_empty():
+		_hard_fx(e)
 	match e:
+		"bosskill":
+			var kb: Dictionary = engine.boss
+			corpse = {"x": kb.x, "y": Engine_.GROUND, "face": kb.face, "act": engine.act(), "t": 0.0}
+		"bossfan":
+			boss_hold = "cast"
+			boss_hold_t = 0.45
 		"jump", "walljump":
 			jump_t = 0.16
 			_puff(Vector2(engine.px, engine.py - 2), 3, 10.0, 50.0)
@@ -708,7 +844,7 @@ func _event(e: String) -> void:
 			var lantern: int = engine.checkpoints.find(engine.checkpoint_x) + 1
 			_cutscene_then(Cutscene_.for_slot("lantern:%d:%d" % [engine.stage, lantern]), _noop)
 		"scroll":
-			SoundLib.play(self, "rpg/book_flip", -4.0)
+			SoundLib.play(self, "reward/coin_plingy", -8.0, "game", 1.3)   # a coin now (owner 2026-11-19), was rpg/book_flip
 			_goal("scrolls")
 		"starkill":
 			_goal("star_kills")
@@ -740,10 +876,13 @@ func _event(e: String) -> void:
 			_puff(Vector2(engine.boss.x, engine.boss.y - 6), 14, 30.0, 220.0)
 			SoundLib.play(self, "impact/wood_heavy", -4.0)
 		"boss":
+			boss_third = 3
+			corpse = {}
 			banner = tr(engine.boss_name())
 			after = -1.6
 			SoundLib.play(self, "impact/bell_heavy", -4.0)
-			_music("techno")
+			# _music("techno")
+			GameMusic.play(self, BOSS_TRACK, "", 1.0)
 		"pogo":
 			hitstop = 0.05
 			_puff(Vector2(engine.px, engine.py), 4, 12.0, 60.0)
@@ -753,15 +892,23 @@ func _event(e: String) -> void:
 			for i in 12:
 				sparks.append([Vector2(engine.px + engine.facing * 60.0, engine.py - 50.0), Vector2(randf_range(-160, 160), randf_range(-300, -60)), 0.8, 0.8, 2])
 		"secret":
-			_heal_fx(tr("A secret!"))
+			# Owner 2026-11-19: no "A secret!" text, no "You reached the top": just the find.
+			# _heal_fx(tr("A secret!"))
+			SoundLib.play(self, "reward/coin_plingy", -4.0, "game", 0.8)
+			for i in 10:
+				sparks.append([Vector2(engine.px, engine.py - 60.0), Vector2(randf_range(-140, 140), randf_range(-260, -60)), 0.7, 0.7, 2])
 			if info:
 				info.add("Secrets found")
 		"pagoda":
-			_toast(tr("You reached the top"), Color(0.45, 0.3, 0.02))
+			# _toast(tr("You reached the top"), Color(0.45, 0.3, 0.02))
 			if info:
 				info.add("Pagodas climbed")
 		"trapslam":
-			shake = maxf(shake, 5.0)
+			# shake = maxf(shake, 5.0)
+			# Owner 2026-11-21 ("screen shaking every few seconds, level 5"): every spike board on the
+			# stage shook the screen on its beat, even far off screen. Only a near one does now, softly.
+			if _trap_near(300.0):
+				shake = maxf(shake, 3.0)
 			SoundLib.play(self, "impact/wood_heavy", -8.0, "game", 0.8)
 		"trapkill":
 			_toast(tr("Trapped!"), Color(0.2, 0.2, 0.2))
@@ -857,6 +1004,7 @@ func _after_pause() -> void:
 					fin.append_array(Cutscene_.for_slot("final_all_scrolls"))
 				_cutscene_then(fin, _game_over.bind(true))
 			else:
+				_mark_reached(engine.diff, engine.stage)
 				_save_game()
 				_cutscene_then(Cutscene_.for_stage(engine.stage), _begin)
 		"over":
@@ -880,6 +1028,15 @@ func _splash(p: Vector2, red: bool = false, big: bool = false) -> void:
 func _game_over(won: bool) -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
+	if won and engine.diff >= 1:
+		SaveUtil.write(HARD_UNLOCK_PATH, {"hard": true})
+		var r = SaveUtil.read(REACHED_PATH)
+		if not r is Dictionary:
+			r = {}
+		r["hard"] = 1
+		SaveUtil.write(REACHED_PATH, r)
+		if cloud:
+			cloud.saved()
 	var msg := (tr("You mastered the ink!") + "\n" + tr(Story.EPILOGUE) if won else tr("Game over!")) + "\n" + tr("Score: %d") % engine.score
 	if info:
 		info.add("Games played")
@@ -910,13 +1067,26 @@ func _draw_field() -> void:
 	# Misty pine forest (owner's references, 2026-11-14): far and mid pine layers fading into
 	# fog, tall dark trunks in front, each scrolling slower than the ground.
 	_draw_sky(c, sz, k, cam)
-	_pine_layer(c, pines_far, cam * 0.12, k, 440.0, pal.far)
-	_fog(c, k, 300.0, 470.0, 0.85)
-	_pine_layer(c, pines_mid, cam * 0.3, k, 540.0, pal.mid)
-	_fog(c, k, 420.0, 560.0, 0.7)
-	_trunks(c, cam * 0.62, k)
+	# Climbing (owner 2026-11-24): the forest sinks away below as the hero rises, and a sea
+	# of cloud (or a falling river) takes its place.
+	var sink := clampf(-climb_dy * 0.12, 0.0, 420.0) if engine.climb else 0.0
+	if engine.climb and engine.stage != 11:
+		_draw_climb_back(c, sz, k, cam, sink)
+	# Owner 2026-11-20: the pines a little darker, the nearer ones darkest (like his photo).
+	#_pine_layer(c, pines_far, cam * 0.12, k, 440.0, pal.far)
+	_pine_layer(c, pines_far, cam * 0.12, k, 440.0 + sink, Color(pal.far).lerp(pal.mid, 0.35))
+	_fog(c, k, 300.0 + sink, 470.0 + sink, 0.8)
+	#_pine_layer(c, pines_mid, cam * 0.3, k, 540.0, pal.mid)
+	_pine_layer(c, pines_mid, cam * 0.3, k, 540.0 + sink * 1.3, Color(pal.mid).lerp(pal.near, 0.4))
+	_fog(c, k, 420.0 + sink * 1.3, 560.0 + sink * 1.3, 0.6)
+	_pine_layer(c, pines_near, cam * 0.45, k, 600.0 + sink * 1.6, Color(pal.near).lerp(pal.shadow, 0.35))
+	_fog(c, k, 480.0 + sink * 1.6, 600.0 + sink * 1.6, 0.55)
+	if engine.climb and engine.stage == 11:
+		_draw_climb_back(c, sz, k, cam, sink)   # the falls pour in front of the far forest
+	if sink < 200.0:
+		_trunks(c, cam * 0.62, k)
 	_fog(c, k, 520.0, 600.0, 0.5)
-	var o := Vector2(-cam * k, 0) + sh
+	var o := Vector2(-cam * k, -climb_dy * k) + sh
 	_draw_water_back(c, o, k)
 	_draw_ground(c, o, sz, k)
 	# Ledges, pillars and walls: solid ink with a dry-brush top edge.
@@ -938,6 +1108,10 @@ func _draw_field() -> void:
 			var mortar := PackedVector2Array()
 			var row := 0
 			var by := r.position.y + 18.0 * k
+			if by < 0.0:   # a tall climb wall: start the courses at the top of the screen
+				var skip := ceilf(-by / (18.0 * k))
+				by += skip * 18.0 * k
+				row += int(skip)
 			while by < minf(r.end.y, field.size.y):
 				mortar.append(Vector2(r.position.x, by))
 				mortar.append(Vector2(r.end.x, by))
@@ -948,7 +1122,8 @@ func _draw_field() -> void:
 					bx += 28.0 * k
 				by += 18.0 * k
 				row += 1
-			c.draw_multiline(mortar, pal.ink, 1.5 * k)
+			if not mortar.is_empty():
+				c.draw_multiline(mortar, pal.ink, 1.5 * k)
 			c.draw_rect(r, pal.ink, false, 3.0 * k)
 			continue
 		c.draw_rect(r, pal.ink)
@@ -984,7 +1159,7 @@ func _draw_field() -> void:
 	for cpx in engine.checkpoints:
 		_lantern(c, o + Vector2(cpx, engine.ground_y(cpx)) * k, k, engine.checkpoint_x >= cpx)
 	for s in engine.scrolls:
-		_scroll(c, o + s * k, k)
+		_scroll(c, o + s * k, k, s.x)
 	_draw_props(c, o, sz, k)
 	for f in engine.foes:
 		_shadow(c, o, f.x, f.y, k, 26.0)
@@ -996,9 +1171,20 @@ func _draw_field() -> void:
 	if not engine.boss.is_empty() and engine.boss.hp > 0:
 		var b: Dictionary = engine.boss
 		var tele: bool = b.phase != "idle" and b.t > 0.0
+		_draw_rainbow(c, o, k)
 		_boss_art(c, o + Vector2(b.x, b.y) * k, k, b, tele)   # each act's own boss (was: _figure "boss%d" by move set)
+		if show_hitbox:
+			var hb: Rect2 = engine.boss_box()
+			c.draw_rect(Rect2(o + hb.position * k, hb.size * k), Color(1, 0, 0, 0.9), false, 3.0)
+	elif not corpse.is_empty():
+		_draw_rainbow(c, o, k)
+		var fa: float = clampf(1.0 - (corpse.t - 1.4) / 1.2, 0.0, 1.0)   # lies there, then dissolves into the paper
+		_draw_pose(c, o + Vector2(corpse.x, corpse.y) * k, k, corpse.act, "dead", corpse.face, Color(1, 1, 1, fa))
 	for s in engine.shots:
-		_star(c, o + Vector2(s.x, s.y) * k, k, s.mine)
+		if s.get("boss", false) and engine.diff == 2:
+			_rainbow_shot(c, o + Vector2(s.x, s.y) * k, Vector2(s.vx, s.vy), k)
+		else:
+			_star(c, o + Vector2(s.x, s.y) * k, k, s.mine)
 	if engine.hurt_t <= 0.0 or fmod(anim_t, 0.16) < 0.08:
 		var sq := Vector2(1.0, 1.0)
 		if land_t > 0.0:
@@ -1026,11 +1212,56 @@ func _draw_field() -> void:
 	_draw_breath(c, o, k)
 	_draw_smoke(c, o, k)
 	_draw_mist(c, sz, k)
+	if engine.climb:
+		_draw_climb_front(c, o, sz, k)
 	_draw_motes(c, sz, k)
 	_draw_petals(c, sz, k)
 	_draw_haze(c, o, sz, k)
 	_update_dark(sz, k, o)
 	hud_layer.queue_redraw()
+
+## Owner 2026-11-20: on a wide landscape phone the world looked tiny. The field is zoomed in
+## (up to 1.4x) as far as the screen width still shows the whole boss arena (VIEW_W); the
+## extra height is cut mostly from the sky and follows the hero up a pagoda.
+var climb_dy := 0.0   # climb stages: how far the camera has risen (world units, <= 0)
+var show_hitbox := false   # test shots: outline the boss hit box
+var view_y := 0.0
+var zoom := 0.0
+func _fit_field(delta: float) -> void:
+	if field == null:
+		return
+	var vs := size
+	if vs.y < 1.0 or vs.x < 1.0:
+		return
+	#var z := clampf(vs.x / vs.y * Engine_.H / Engine_.VIEW_W, 1.0, 1.4)
+	# Owner 2026-11-20: portrait phones look right; landscape phones need about the same
+	# world scale, so a touch screen in landscape shows ~380 units of height (ground low on
+	# screen). The boss arena eases back out so its whole width (VIEW_W) fits.
+	var fit := vs.x / vs.y * Engine_.H / Engine_.VIEW_W
+	var zt := clampf(fit, 1.0, 1.4)
+	if DisplayServer.is_touchscreen_available() and vs.x > vs.y:
+		zt = 1.9
+	if engine.locked:
+		zt = clampf(fit, 1.0, zt)
+	zoom = zt if delta <= 0.0 or zoom <= 0.0 else lerpf(zoom, zt, minf(1.0, delta * 2.0))
+	var z := zoom
+	var extra := vs.y * (z - 1.0)
+	var k := vs.y / Engine_.H
+	var want := vs.y * 0.84 - Engine_.GROUND * k * z   # the ground line at 84 % of the screen
+	want = maxf(want, vs.y * 0.2 - (engine.py - climb_dy - 70.0) * k * z)   # keep the hero's head in view
+	want = clampf(want, -extra, 0.0)
+	view_y = want if delta <= 0.0 or absf(view_y - want) > extra + 1.0 else lerpf(view_y, want, minf(1.0, delta * 4.0))
+	field.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	field.scale = Vector2(z, z)
+	# Zoomed in, the hero would stand right of centre (the camera keeps him at 0.38 x VIEW_W):
+	# slide the field left so he stays at 38 % of what is visible, with room to see ahead.
+	var visw := vs.x / z / k
+	var off := clampf(engine.px - engine.cam_x() - visw * 0.38, 0.0, Engine_.VIEW_W * 0.38)
+	field.size = Vector2(vs.x / z + off * k, vs.y)
+	field.position = Vector2(-off * k * z, view_y)
+	if dark:
+		dark.position = Vector2.ZERO
+		dark.size = field.size
 
 func _draw_hud_layer() -> void:
 	var sz := hud_layer.size
@@ -1044,7 +1275,9 @@ func _update_dark(sz: Vector2, k: float, o: Vector2) -> void:
 	if dark == null or dark.material == null:
 		return
 	var m: ShaderMaterial = dark.material
-	var dim := 0.9 if engine.night else (0.2 if skin == "classic" else 0.12)
+	# Owner 2026-11-20: the three night stages run back to back and get darker: sunset, dusk, pitch black.
+	var nl_lv: int = engine.night_level()
+	var dim: float = [0.2 if skin == "classic" else 0.12, 0.5, 0.75, 0.97][nl_lv]
 	var arr := PackedVector4Array()
 	if engine.night:
 		arr.append(Vector4((o.x + engine.px * k) / sz.x, (o.y + (engine.py - 40.0) * k) / sz.y, 0.3 + 0.012 * sin(anim_t * 11.0), 0.9))   # the torch
@@ -1066,7 +1299,8 @@ func _update_dark(sz: Vector2, k: float, o: Vector2) -> void:
 	m.set_shader_parameter("count", n)
 	m.set_shader_parameter("dim", dim)
 	m.set_shader_parameter("aspect", sz.x / maxf(1.0, sz.y))
-	m.set_shader_parameter("shade", Color(0.05, 0.05, 0.14) if skin == "classic" else Color(0.0, 0.0, 0.03))
+	var shades: Array = [Color(0.05, 0.05, 0.14), Color(0.45, 0.16, 0.06), Color(0.14, 0.06, 0.2), Color(0.0, 0.0, 0.02)]
+	m.set_shader_parameter("shade", shades[nl_lv] if skin == "classic" else Color(0.0, 0.0, 0.03))
 
 ## Round 10 sky: a glowing moon with halo rings, soft god rays, slow cloud banks and a far
 ## mountain ridge between the moon and the pines (all parallax, all cheap textures).
@@ -1074,7 +1308,7 @@ func _draw_sky(c: CanvasItem, sz: Vector2, k: float, cam: float) -> void:
 	var ms := 1.45 if engine.night else 1.0   # the night moon is big and bright
 	var mp := Vector2(sz.x * 0.72, sz.y * (0.16 if engine.night else 0.13))
 	var pulse := 0.9 + 0.1 * sin(anim_t * 0.5)
-	if engine.night:
+	if engine.night_level() >= 2:   # no stars yet at sunset
 		for i in 70:
 			var sx := fposmod(i * 0.6180339 * 7.0, 1.0) * sz.x
 			var sy := fposmod(i * 0.7548776 * 3.0, 1.0) * sz.y * 0.55
@@ -1147,8 +1381,8 @@ func _draw_props(c: CanvasItem, o: Vector2, sz: Vector2, k: float) -> void:
 		if sp2.x < -40.0 or sp2.x > sz.x + 40.0:
 			continue
 		var tw := 0.5 + 0.5 * sin(anim_t * 3.0 + sc.x)
-		c.draw_texture_rect(disc, Rect2(sp2 - Vector2(30, 30) * k, Vector2(60, 60) * k), false, Color(1.0, 0.82, 0.3, 0.12 + 0.18 * tw))
-		_scroll(c, sp2, k)
+		c.draw_texture_rect(disc, Rect2(sp2 - Vector2(30, 30) * k, Vector2(60, 60) * k), false, Color(0.6, 1.0, 0.75, 0.1 + 0.16 * tw))
+		_magatama(c, sp2, k, sc.x)
 	for nl in engine.night_lanterns:
 		var nlx: float = o.x + nl.x * k
 		if nlx < -80.0 * k or nlx > sz.x + 80.0 * k:
@@ -1258,22 +1492,105 @@ func _draw_structs(c: CanvasItem, o: Vector2, sz: Vector2, k: float) -> void:
 			"ruin_pagoda":
 				scn.pagoda(c, X, Y, st.w, st.tiers, k, true)
 			"shrine":
-				scn.shrine(c, X, Y, k, st.seed)
+				if not scn.art(c, "shrine", X, Y, 300.0, k):
+					scn.shrine(c, X, Y, k, st.seed)
 			"akita":
-				scn.akita(c, X, Y, k, 1 if st.seed % 2 == 0 else -1)
+				# Owner 2026-11-20: no more drawn statues. Its own picture (art/akita.png) when the
+				# owner adds one, else the owner's komainu picture; the drawn Akita is the last fallback.
+				if not _prop(c, o, "akita" if _art_ok("akita") else "komainu_l", st.x, 220.0, k, st.seed % 2 == 1, st.seed):
+					scn.akita(c, X, Y, k, 1 if st.seed % 2 == 0 else -1)
+			# Owner artwork 2026-11-19 (games/ink_ninja/art, colours muted); the drawn versions
+			# stay as the fallback when a picture is missing.
 			"komainu":
-				scn.komainu(c, X - 100.0 * k, Y, k, 1)
-				scn.komainu(c, X + 100.0 * k, Y, k, -1)
+				# Owner 2026-11-20: the pair stands apart, not shoulder to shoulder; two painted pairs (st.art).
+				var gap: float = 230.0 + (st.seed % 3) * 45.0
+				var pair: Array = st.get("art", ["komainu_l", "komainu_r"])
+				if not (_prop(c, o, pair[0], st.x - gap, 230.0, k, false, st.seed) and _prop(c, o, pair[1], st.x + gap, 230.0, k, false, st.seed + 7)):
+					scn.komainu(c, X - 100.0 * k, Y, k, 1)
+					scn.komainu(c, X + 100.0 * k, Y, k, -1)
 			"dragon":
-				scn.dragon(c, X, Y, k, 1 if st.seed % 2 == 0 else -1)
+				var df := 1 if st.seed % 2 == 0 else -1
+				if not scn.art(c, "dragon", X + df * 21.0 * k, Y, Engine_.DRAGON_H, k, df < 0):
+					scn.dragon(c, X, Y, k, df)
+			"kitsune":
+				_prop(c, o, "kitsune", st.x, 290.0, k, st.seed % 2 == 1, st.seed)
+			"jizo":
+				_prop(c, o, "jizo", st.x, 170.0, k, false, st.seed)
+			"lantern":
+				#scn.art(c, "lantern", X, Y, 250.0, k)
+				_prop(c, o, "lantern", st.x, 150.0, k, false, st.seed)   # owner 2026-11-20: smaller
+			"bell":
+				_prop(c, o, "bell", st.x, 380.0, k, false, st.seed)
+			"gate":
+				_prop(c, o, "gate", st.x, 330.0, k, false, st.seed)
+			"nio":
+				_prop(c, o, _art1(st, "nio"), st.x, 380.0, k, st.seed % 2 == 1, st.seed)
+			# Owner artwork 2026-11-20 (artwork/2): lions on rocks, a bonsai table, three more dragons.
+			"lion":
+				_prop(c, o, _art1(st, "lion_a"), st.x, 300.0, k, st.seed % 2 == 1, st.seed)
+			"bonsai":
+				_prop(c, o, "bonsai", st.x, 230.0, k, st.seed % 2 == 1, st.seed)
+			"dragon2":
+				var dn := _art1(st, "dragon_rock")
+				_prop(c, o, dn, st.x, {"dragon_rock": 380.0, "dragon_coil": 420.0, "dragon_snake": 270.0}.get(dn, 340.0), k, st.seed % 2 == 1, st.seed)
+			"ruin_house":
+				_prop(c, o, "ruin_house", st.x, 260.0, k, st.seed % 2 == 1, st.seed)
+			"ruin_stones":
+				_prop(c, o, "ruin_stones", st.x, 240.0, k, false, st.seed)
 			"warriors":
-				scn.warriors(c, X, Y, k, st.seed, st.ruin)
+				# Owner 2026-11-20: art/warrior.png when added (a row of three), else the owner's nio picture.
+				#if _art_ok("warrior"):
+				#	for j in 3:
+				#		_prop(c, o, "warrior", st.x + (j - 1) * 120.0, 300.0 - j % 2 * 20.0, k, j == 2, st.seed + j)
+				# Owner art 2026-11-20: three different warriors (front, side, other side) in a row.
+				if _art_ok("warrior"):
+					var ws: Array = st.get("art", ["warrior", "warrior", "warrior"])
+					for j in ws.size():
+						_prop(c, o, ws[j], st.x + (j - 1) * 130.0, 300.0 - j % 2 * 20.0, k, false, st.seed + j)
+				elif not _prop(c, o, "nio", st.x, 380.0, k, st.seed % 2 == 1, st.seed):
+					scn.warriors(c, X, Y, k, st.seed, st.ruin)
 			"ruin_arch":
 				scn.ruin_arch(c, X, Y, k, st.seed)
 			"ruin_wall":
 				scn.ruin_wall(c, X, Y, st.w, k, st.seed)
 	if engine.boss_stage():
 		_boss_hall(c, o, sz, k)
+
+## The picture this statue was given by the engine (st.art), else `fallback`.
+func _art1(st: Dictionary, fallback: String) -> String:
+	var a: Array = st.get("art", [])
+	return str(a[0]) if not a.is_empty() and str(a[0]) != "" else fallback
+
+## True when picture `name` exists in games/ink_ninja/art.
+func _art_ok(name: String) -> bool:
+	return ResourceLoader.exists("res://games/ink_ninja/art/%s.png" % name)
+
+## Owner 2026-11-20: each statue looks its own: size 80-125 %, a soft contact shadow,
+## some deeper in the mist (a fog-coloured copy over it), some half behind a trunk.
+## `wx` is the world x; stands on the ground there. False when the picture is missing.
+func _prop(c: CanvasItem, o: Vector2, name: String, wx: float, h: float, k: float, flip: bool, seed_: int) -> bool:
+	var X: float = o.x + wx * k
+	var Y: float = o.y + (engine.ground_y(wx) + 3.0) * k
+	var r := absi(seed_ * 2654435761) % 1000
+	var sc := 0.8 + (r % 10) * 0.05
+	var hh := h * sc
+	var w := hh * 0.9 * k
+	c.draw_texture_rect(disc, Rect2(X - w * 0.6, Y - 12.0 * k, w * 1.2, 26.0 * k), false, Color(pal.shadow, 0.28))
+	if not scn.art(c, name, X, Y, hh, k, flip):
+		return false
+	var mist := float((r / 10) % 4) * 0.12   # 0, .12, .24, .36
+	if mist > 0.0:
+		scn.art(c, name, X, Y, hh, k, flip, Color(pal.fog, mist))
+	c.draw_texture_rect(fog_tex, Rect2(X - w * 0.7, Y - hh * k * 0.35, w * 1.4, hh * k * 0.35 + 6.0 * k), false, Color(pal.fog, 0.35))   # ground mist round its feet
+	if (r / 40) % 3 == 0:
+		# a pine trunk in front, part of it hidden
+		var tx := X + (float(r % 7) - 3.0) / 3.0 * w * 0.35
+		var tw := (12.0 + r % 9) * k
+		c.draw_line(Vector2(tx, Y + 8.0 * k), Vector2(tx + 6.0 * k, -10.0), pal.near, tw)
+		var by := Y - hh * k * (0.45 + (r % 5) * 0.08)
+		var sd := 1.0 if r % 2 == 0 else -1.0
+		c.draw_line(Vector2(tx, by), Vector2(tx + sd * 50.0 * k, by - 20.0 * k), pal.near, 3.0 * k)
+	return true
 
 ## Owner 2026-11-16: each boss waits inside a pagoda. It stands behind the arena.
 func _boss_hall(c: CanvasItem, o: Vector2, sz: Vector2, k: float) -> void:
@@ -1481,8 +1798,11 @@ func _draw_ground(c: CanvasItem, o: Vector2, sz: Vector2, k: float) -> void:
 			rim.append(p + Vector2(0, -(2.0 + fmod(x * 0.37, 3.0)) * k))
 		prev = p
 		x += step
-	pts.append(Vector2(pts[pts.size() - 1].x, sz.y + 4))
-	pts.append(Vector2(pts[0].x, sz.y + 4))
+	var floor_y := sz.y + 4.0
+	for gp in pts:
+		floor_y = maxf(floor_y, gp.y + 4.0)   # a climb can carry the land below the screen edge
+	pts.append(Vector2(pts[pts.size() - 1].x, floor_y))
+	pts.append(Vector2(pts[0].x, floor_y))
 	c.draw_colored_polygon(pts, pal.ink)
 	c.draw_multiline(rim, pal.ink, 2.0 * k)
 	# Texture (owner 2026-11-15): grass tufts on the rim, soil strata and stones below,
@@ -1607,6 +1927,16 @@ func _draw_haze(c: CanvasItem, o: Vector2, sz: Vector2, k: float) -> void:
 
 ## A stone lantern checkpoint: a warm glow once you have passed it.
 func _lantern(c: CanvasItem, base: Vector2, k: float, lit: bool) -> void:
+	# Owner 2026-11-20: checkpoint and night lanterns are the owner's stone lantern picture
+	# (small); the drawn one below stays as the fallback.
+	var lh := 118.0
+	if scn.art(c, "lantern", base.x, base.y, lh, k, false, Color.WHITE if lit else Color(0.62, 0.62, 0.66)):
+		var wy := base + Vector2(0, -lh * 0.62) * k   # the window
+		if lit:
+			var gl := 0.55 + 0.15 * sin(anim_t * 3.0)
+			c.draw_texture_rect(disc, Rect2(wy - Vector2(110, 110) * k, Vector2(220, 220) * k), false, Color(1.0, 0.72, 0.22, gl * 0.28))
+			c.draw_texture_rect(disc, Rect2(wy - Vector2(40, 40) * k, Vector2(80, 80) * k), false, Color(1.0, 0.72, 0.22, gl * 0.6))
+		return
 	var col: Color = pal.near
 	c.draw_rect(Rect2(base + Vector2(-14, -10) * k, Vector2(28, 10) * k), col)
 	c.draw_rect(Rect2(base + Vector2(-5, -46) * k, Vector2(10, 36) * k), col)
@@ -1634,19 +1964,51 @@ func _make_pines(seed_: int, count: int, hmin: float, hmax: float) -> Texture2D:
 		var th := r.randf_range(hmin, hmax)
 		var hw := th * r.randf_range(0.16, 0.22)
 		var tiers := r.randf_range(7.0, 11.0)
+		# Owner 2026-11-20 (photo of misty firs): drooping tiers with ragged, feathered
+		# edges, like many thin needles from a dry brush. Solid core, broken see-through rim.
 		for yy in int(th):
 			var t := float(yy) / th
-			var half := (2.0 + t * hw) * (0.5 + 0.5 * fmod(t * tiers, 1.0))
+			var tier := fmod(t * tiers, 1.0)
+			var prof := 0.5 + 0.5 * pow(tier, 0.7)
 			var y := base - int(th) + yy
-			for dx in [0, -w, w]:
-				var x0: int = int(cx - half) + dx
-				var x1: int = int(cx + half) + dx
-				x0 = maxi(x0, 0)
-				x1 = mini(x1, w)
-				if x1 > x0 and y >= 0:
-					img.fill_rect(Rect2i(x0, y, x1 - x0, 1), Color.WHITE)
+			if y < 0:
+				continue
+			for sd in [-1, 1]:
+				var half: float = (1.5 + t * hw) * prof * r.randf_range(0.75, 1.2)
+				var core := half * 0.55
+				_pine_span(img, w, cx, cx + sd * core, y, 1.0)
+				var px := core
+				while px < half:
+					var seg := r.randf_range(1.5, 4.5)
+					if r.randf() < 0.68:
+						_pine_span(img, w, cx + sd * px, cx + sd * minf(px + seg, half), y, r.randf_range(0.45, 1.0))
+					px += seg + r.randf_range(0.0, 2.0)
+				# a needle tip hanging below the tier's edge
+				if tier > 0.85 and r.randf() < 0.5:
+					var nx: float = cx + sd * half * r.randf_range(0.6, 1.0)
+					for d in r.randi_range(2, 5):
+						if y + d < base:
+							_pine_span(img, w, nx, nx + sd, y + d, 0.7)
+		_pine_span(img, w, cx - 1.5, cx + 1.5, base - int(th) - 6, 1.0)   # the leader
 	img.fill_rect(Rect2i(0, base, w, h - base), Color.WHITE)
 	return ImageTexture.create_from_image(img)
+
+## One row of a pine texture from x0 to x1 (any order), wrapping round the tile edges.
+func _pine_span(img: Image, w: int, x0: float, x1: float, y: int, a: float) -> void:
+	var lo := int(minf(x0, x1))
+	var hi := int(ceil(maxf(x0, x1)))
+	if hi <= lo:
+		hi = lo + 1
+	for dx in [0, -w, w]:
+		var l: int = maxi(lo + dx, 0)
+		var rr: int = mini(hi + dx, w)
+		if rr > l:
+			if a >= 1.0:
+				img.fill_rect(Rect2i(l, y, rr - l, 1), Color.WHITE)
+			else:
+				for xx in range(l, rr):
+					if img.get_pixel(xx, y).a < a:
+						img.set_pixel(xx, y, Color(1, 1, 1, a))
 
 ## A tileable far mountain ridge: two sine ridges whose frequencies divide the width.
 func _make_mountains() -> Texture2D:
@@ -1683,6 +2045,9 @@ func _pine_layer(c: CanvasItem, tex: Texture2D, off: float, k: float, base: floa
 ## Mist between two heights (world units), thicker toward the bottom.
 func _fog(c: CanvasItem, k: float, y0: float, y1: float, a: float) -> void:
 	c.draw_texture_rect(fog_tex, Rect2(0, y0 * k, field.size.x, (y1 - y0) * k), false, Color(pal.fog, a))
+	# Owner 2026-11-23 (photo): where the land dips below the ground line the backdrop ended in a
+	# straight line. The mist carries on at its full strength down to the bottom of the field.
+	c.draw_rect(Rect2(0, y1 * k - 1.0, field.size.x, field.size.y - y1 * k + 2.0), Color(pal.fog, a))
 
 ## Tall straight trunks rising out of the top of the screen, a few bare branch strokes.
 func _trunks(c: CanvasItem, off: float, k: float) -> void:
@@ -1699,6 +2064,11 @@ func _trunks(c: CanvasItem, off: float, k: float) -> void:
 		var bot := Vector2(x, Engine_.GROUND * k)
 		c.draw_line(top, bot, col, wd)
 		c.draw_line(top + Vector2(wd * 0.25, 0), bot + Vector2(wd * 0.25, 0), Color(pal.mid, 0.35), wd * 0.25)   # dry-brush streak
+		# On down past the ground line, so a dip in the land shows trunk, not a cut-off (owner 2026-11-23).
+		var lean_dir := (bot - top) / (bot.y - top.y)
+		var deep := bot + lean_dir * (sz.y + 10.0 - bot.y)
+		c.draw_line(bot - lean_dir * 2.0, deep, col, wd)
+		c.draw_line(bot + Vector2(wd * 0.25, 0), deep + Vector2(wd * 0.25, 0), Color(pal.mid, 0.35), wd * 0.25)
 		for b in 3:
 			var by := (90.0 + b * 95.0 + absf(sin(wx * 5.0 + b)) * 40.0) * k
 			var bp := top.lerp(bot, by / bot.y)
@@ -1808,14 +2178,26 @@ func _katana(c: CanvasItem, hand: Vector2, tip: Vector2, k: float, torch: bool =
 	if torch and engine.night:
 		_torch(c, hand, tip, k)
 		return
+	if engine.blade() > 0:
+		_blade_trail(c, hand, tip, k)
 	c.draw_line(hand, tip, pal.ink, 4.0 * k)
-	c.draw_line(hand.lerp(tip, 0.12), tip, pal.moon, 1.5 * k)
+	if engine.gold():   # owner 2026-11-20: Hard mode's golden sword (third boss), warm glint
+		c.draw_line(hand.lerp(tip, 0.12), tip, Color(1.0, 0.8, 0.3), 2.8 * k)
+		var gg: Vector2 = hand.lerp(tip, 0.2 + 0.75 * fposmod(anim_t * 0.6, 1.0))
+		c.draw_texture_rect(disc, Rect2(gg - Vector2(5, 5) * k, Vector2(10, 10) * k), false, Color(1, 0.95, 0.7, 0.95))
+	elif engine.silver():   # owner 2026-11-20: the shiny silver sword, with a travelling glint
+		c.draw_line(hand.lerp(tip, 0.12), tip, Color(0.86, 0.9, 0.96), 2.6 * k)
+		var gl: Vector2 = hand.lerp(tip, 0.2 + 0.75 * fposmod(anim_t * 0.6, 1.0))
+		c.draw_texture_rect(disc, Rect2(gl - Vector2(5, 5) * k, Vector2(10, 10) * k), false, Color(1, 1, 1, 0.9))
+	else:
+		c.draw_line(hand.lerp(tip, 0.12), tip, pal.moon, 1.5 * k)
 	var n := (tip - hand).normalized().orthogonal() * 6.0 * k
 	c.draw_line(hand.lerp(tip, 0.1) - n, hand.lerp(tip, 0.1) + n, pal.ink, 3.0 * k)   # guard
 
 ## The hero: brush-stroke ninja, long headband tails, katana held ready; a slash leaves a
 ## sweeping ink crescent (owner's references).
 func _ninja(c: CanvasItem, feet: Vector2, k: float) -> void:
+	hero_feet = feet
 	var f: int = engine.facing
 	var ink: Color = pal.ink
 	var running: bool = engine.on_ground and absf(engine.vx) > 40.0
@@ -1921,6 +2303,13 @@ func _figure(c: CanvasItem, feet: Vector2, k: float, f: int, kind: String, flash
 const SHU_RED := Color("a3201a")
 
 func _boss_art(c: CanvasItem, feet: Vector2, k: float, b: Dictionary, tele: bool) -> void:
+	# if _draw_pose(c, feet, k, engine.act(), _boss_pose(b), b.face, Color(1.0, 0.62, 0.55) if b.hit > 0.0 else Color.WHITE):
+	# Owner 2026-11-21 "his skin colour changes": the red hit tint dyed the painted skin. A hit is a
+	# brief lighter flash now (the hit pose already shows the blow).
+	if _draw_pose(c, feet, k, engine.act(), _boss_pose(b), b.face, Color(1.18, 1.18, 1.18) if b.hit > 0.0 else Color.WHITE):
+		if tele:
+			c.draw_string(ThemeDB.fallback_font, feet + Vector2(-8, -BOSS_H - 40) * k, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(42 * k), pal.ink)
+		return
 	var act: int = engine.act()
 	var f: int = b.face
 	var flash: bool = b.hit > 0.0
@@ -2179,6 +2568,49 @@ func _draw_motes(c: CanvasItem, sz: Vector2, k: float) -> void:
 		c.draw_texture_rect(disc, Rect2(Vector2(x - r * 2.2, y - r * 2.2), Vector2(r, r) * 4.4), false, Color(col, col.a * 0.25))
 		c.draw_texture_rect(disc, Rect2(Vector2(x - r, y - r), Vector2(r, r) * 2), false, col)
 
+## Behind the climb: the stage 11 waterfall pouring down the scroll, or the stage 17 sea of
+## cloud rising from below as the forest drops away (sink: how far it has dropped).
+func _draw_climb_back(c: CanvasItem, sz: Vector2, k: float, cam: float, sink: float) -> void:
+	if engine.stage == 11:
+		# Two broad falls (parallax) with streaks running down.
+		for L in 2:
+			var par := 0.08 + L * 0.1
+			var span := 1500.0 + L * 500.0
+			var fx := fposmod(900.0 + L * 1300.0 - cam * par, span) * k - 200.0 * k
+			var fw := (260.0 + L * 120.0) * k
+			c.draw_rect(Rect2(fx, 0, fw, sz.y), Color(0.92, 0.95, 0.97, 0.85 - L * 0.15))
+			c.draw_line(Vector2(fx, 0), Vector2(fx, sz.y), Color(pal.mid, 0.6), 3.0 * k)
+			c.draw_line(Vector2(fx + fw, 0), Vector2(fx + fw, sz.y), Color(pal.mid, 0.6), 3.0 * k)
+			var lines := PackedVector2Array()
+			for i in 28:
+				var lx := fx + fposmod(i * 37.0, fw / k) * k
+				var ly := fposmod(anim_t * (520.0 + L * 180.0) + i * 97.0 - climb_dy * par * 3.0, sz.y / k + 200.0) * k - 120.0 * k
+				lines.append(Vector2(lx, ly))
+				lines.append(Vector2(lx, ly + (60.0 + fmod(i * 13.0, 70.0)) * k))
+			c.draw_multiline(lines, Color(0.55, 0.65, 0.72, 0.7), 2.5 * k)
+			c.draw_texture_rect(fog_tex, Rect2(fx - 60.0 * k, sz.y * 0.55, fw + 120.0 * k, sz.y * 0.45), false, Color(pal.paper, 0.6))   # spray at the foot
+	else:
+		# A sea of cloud: soft banks that rise into view as the land falls away.
+		var sea := 640.0 - sink * 0.9
+		for i in 14:
+			var w := (260.0 + fmod(i * 71.0, 180.0)) * k
+			var x := fposmod(i * 211.0 - cam * (0.05 + fmod(i, 3) * 0.03) + anim_t * 6.0, sz.x / k + 600.0) * k - 300.0 * k
+			var y := (sea + fmod(i * 47.0, 90.0)) * k
+			c.draw_texture_rect(disc, Rect2(Vector2(x - w, y - w * 0.22), Vector2(w * 2.0, w * 0.44)), false, Color(pal.fog, 0.55))
+		c.draw_rect(Rect2(0, (sea + 60.0) * k, sz.x, sz.y), Color(pal.fog, 0.5))
+
+## In front of the climb: mist drifting across, thicker high up on the cloud climb, and the
+## waterfall's spray at the cliff steps.
+func _draw_climb_front(c: CanvasItem, o: Vector2, sz: Vector2, k: float) -> void:
+	var high := clampf(-climb_dy / 6000.0, 0.0, 1.0)   # 0 at the foot, 1 near the summit
+	var n := 10 if engine.stage == 17 else 5
+	for i in n:
+		var w := (300.0 + fmod(i * 83.0, 220.0)) * k
+		var x := fposmod(i * 257.0 + anim_t * (18.0 + i * 3.0) - engine.cam_x() * 0.4, sz.x / k + 700.0) * k - 350.0 * k
+		var y := (180.0 + fmod(i * 131.0, 460.0)) * k
+		var a := (0.18 + 0.22 * high) if engine.stage == 17 else 0.12
+		c.draw_texture_rect(disc, Rect2(Vector2(x - w, y - w * 0.18), Vector2(w * 2.0, w * 0.36)), false, Color(pal.fog, a * (0.75 + 0.25 * sin(anim_t * 0.4 + i))))
+
 func _draw_mist(c: CanvasItem, sz: Vector2, k: float) -> void:
 	for m in mist:
 		var x: float = m[0] * sz.x
@@ -2201,13 +2633,55 @@ func _star(c: CanvasItem, p: Vector2, k: float, mine: bool) -> void:
 		var d := Vector2(10, 0).rotated(a + i * PI / 2) * k
 		c.draw_line(p - d, p + d, col, 3.5 * k)
 
-func _scroll(c: CanvasItem, p: Vector2, k: float) -> void:
-	var bob := sin(anim_t * 3.0 + p.x) * 4.0 * k
-	var r := Rect2(p + Vector2(-14, -9 + bob / k) * k, Vector2(28, 18) * k)
-	c.draw_rect(r, pal.moon)
-	c.draw_rect(r, pal.ink, false, 2.0 * k)
-	c.draw_line(r.position + Vector2(6, 6) * k, r.position + Vector2(22, 6) * k, pal.mid, 2.0 * k)
-	c.draw_line(r.position + Vector2(6, 11) * k, r.position + Vector2(18, 11) * k, pal.mid, 2.0 * k)
+## The pickup (engine.scrolls; owner 2026-11-19: the paper scrolls looked like envelopes):
+## a gold koban coin, a turning oval with stamped bands. Texture rects only (cheap).
+## The old paper look, kept as the owner asked never to delete:
+#	var r := Rect2(p + Vector2(-14, -9 + bob / k) * k, Vector2(28, 18) * k)
+#	c.draw_rect(r, pal.moon)
+#	c.draw_rect(r, pal.ink, false, 2.0 * k)
+#	c.draw_line(r.position + Vector2(6, 6) * k, r.position + Vector2(22, 6) * k, pal.mid, 2.0 * k)
+#	c.draw_line(r.position + Vector2(6, 11) * k, r.position + Vector2(18, 11) * k, pal.mid, 2.0 * k)
+## wx: the coin's world x, so its bob / turn phase stays put while the camera scrolls (owner
+## 2026-11-21: coins "shake" when you run; the phase used the screen x, which moves every frame).
+## True when a spike board that is down sits within `d` units of the hero.
+func _trap_near(d: float) -> bool:
+	for t in engine.traps:
+		if t.state == "down" and absf(t.x - engine.px) < d:
+			return true
+	return false
+
+func _scroll(c: CanvasItem, p: Vector2, k: float, wx: float = 0.0) -> void:
+	# var bob := sin(anim_t * 3.0 + p.x) * 4.0 * k
+	var bob := sin(anim_t * 3.0 + wx) * 4.0 * k
+	var ctr := p + Vector2(0, bob)
+	# var turn := absf(cos(anim_t * 2.2 + p.x * 0.01))
+	var turn := absf(cos(anim_t * 2.2 + wx * 0.01))
+	var hw := maxf(3.0, 13.0 * turn) * k
+	var hh := 18.0 * k
+	c.draw_texture_rect(disc, Rect2(ctr - Vector2(hw + 2.0 * k, hh + 2.0 * k), Vector2(hw + 2.0 * k, hh + 2.0 * k) * 2.0), false, Color(0.42, 0.28, 0.02))
+	c.draw_texture_rect(disc, Rect2(ctr - Vector2(hw, hh), Vector2(hw, hh) * 2.0), false, Color(0.95, 0.76, 0.24))
+	c.draw_texture_rect(disc, Rect2(ctr - Vector2(hw * 0.55, hh * 0.7) + Vector2(-hw * 0.2, -hh * 0.15), Vector2(hw * 0.55, hh * 0.5)), false, Color(1.0, 0.95, 0.7, 0.7))
+	if turn > 0.35:
+		for i in 4:
+			var ly := ctr.y + (-9.0 + i * 6.0) * k
+			c.draw_line(Vector2(ctr.x - hw * 0.55, ly), Vector2(ctr.x + hw * 0.55, ly), Color(0.6, 0.42, 0.06, 0.8), 1.5 * k)
+
+## A hidden treasure (engine.secrets): a jade magatama with a soft glow (owner 2026-11-19).
+func _magatama(c: CanvasItem, p: Vector2, k: float, wx: float = 0.0) -> void:
+	# var bob := sin(anim_t * 2.4 + p.x) * 5.0 * k
+	var bob := sin(anim_t * 2.4 + wx) * 5.0 * k   # world x: steady while the camera scrolls
+	var ctr := p + Vector2(0, bob)
+	var jade := Color(0.3, 0.75, 0.55)
+	c.draw_texture_rect(disc, Rect2(ctr - Vector2(15, 15) * k, Vector2(30, 30) * k), false, jade.darkened(0.45))
+	c.draw_texture_rect(disc, Rect2(ctr - Vector2(13, 13) * k, Vector2(26, 26) * k), false, jade)
+	# the comma tail curling down and back
+	for i in 6:
+		var a := 0.3 + i * 0.32
+		var r := (11.0 - i * 1.4) * k
+		var q := ctr + Vector2(cos(a) * 12.0, sin(a) * 12.0 + 6.0) * k
+		c.draw_texture_rect(disc, Rect2(q - Vector2(r, r) * 0.5, Vector2(r, r)), false, jade)
+	c.draw_texture_rect(disc, Rect2(ctr - Vector2(4, 4) * k, Vector2(8, 8) * k), false, jade.darkened(0.55))   # the hole
+	c.draw_texture_rect(disc, Rect2(ctr + Vector2(-9, -10) * k, Vector2(8, 6) * k), false, Color(1, 1, 1, 0.6))
 
 func _hud_draw(c: CanvasItem, sz: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
@@ -2303,8 +2777,10 @@ func _hud_draw(c: CanvasItem, sz: Vector2, k: float) -> void:
 		var tw := sz.x * 0.62
 		c.draw_rect(Rect2((sz.x - tw) / 2.0, ty - 26 * k, tw, 38 * k), Color(pal.paper, 0.75))
 		c.draw_string(font, Vector2((sz.x - tw) / 2.0, ty), tr(TIPS[tip]), HORIZONTAL_ALIGNMENT_CENTER, tw, int(19 * k), pal.ink)
-	var near_tree: bool = not engine.heart_tree_near().is_empty() and not hearts.has(engine.stage)
-	var note := toast if toast_t > 0.0 else (tr("Tap the red tree (or swing) to carve a heart") if near_tree and tip == "" else "")
+	#var near_tree: bool = not engine.heart_tree_near().is_empty() and not hearts.has(engine.stage)
+	# Owner 2026-11-20: no hint at the red tree any more (finding the carving is part of the secret).
+	#var note := toast if toast_t > 0.0 else (tr("Tap the red tree (or swing) to carve a heart") if near_tree and tip == "" else "")
+	var note := toast if toast_t > 0.0 else ""
 	if note != "" and card_text.is_empty():
 		var nw := sz.x * 0.62
 		var ny := sz.y * 0.3
@@ -2395,6 +2871,80 @@ func _show_goals() -> Control:
 	home.show_card(parts[0])
 	return parts[0]
 
+# ---------- mission select ----------
+
+func _reached(d: int) -> int:
+	var r = SaveUtil.read(REACHED_PATH)
+	var top: int = int(r.get(str(d), 1)) if r is Dictionary else 1
+	var sv = SaveUtil.read(SAVE_PATH)   # a run saved before this list existed still counts
+	if sv is Dictionary and int(sv.get("diff", 1)) == d:
+		top = maxi(top, int(sv.get("stage", 1)))
+	return clampi(top, 1, Engine_.STAGES)
+
+func _mark_reached(d: int, st: int) -> void:
+	var r = SaveUtil.read(REACHED_PATH)
+	if not r is Dictionary:
+		r = {}
+	if st > int(r.get(str(d), 1)):
+		r[str(d)] = mini(st, Engine_.STAGES)
+		SaveUtil.write(REACHED_PATH, r)
+		if cloud:
+			cloud.saved()
+
+## Cloud: total missions reached over all difficulties (+ the Hard unlock).
+func _cloud_score(d: Dictionary) -> int:
+	var t := 0
+	for k in d:
+		t += int(d[k])
+	return t
+
+## Cloud: keep the best of each difficulty (and the Hard unlock) from both copies.
+func _cloud_merge(a: Dictionary, b: Dictionary) -> Dictionary:
+	var out := a.duplicate()
+	for k in b:
+		if not out.has(k) or int(b[k]) > int(out[k]):   # keep number types (no needless rewrite)
+			out[k] = b[k]
+	return out
+
+## Missions card: every mission reached on each difficulty; tap one to start there.
+func _show_missions() -> Control:
+	var parts: Array = home.card(tr("Missions"))
+	var body: Control = parts[1]
+	var any := false
+	for d in DIFF_NAMES.size():
+		var top := _reached(d)
+		if top <= 1 and d != 1:   # Normal always lists mission 1
+			continue
+		any = true
+		var h := Label.new()
+		h.text = tr(["Easy", "Normal", "Hard"][d])
+		h.add_theme_font_size_override("font_size", 30)
+		body.add_child(h)
+		for st in range(1, top + 1):
+			var ch: Array = Story.CHAPTERS[st - 1]
+			var act := (st - 1) / Engine_.ACT_LEN + 1
+			var b := HomeKit.neon_button("%d-%d  %s" % [act, (st - 1) % Engine_.ACT_LEN + 1, tr(ch[0])], [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][d], 22, 56)
+			b.pressed.connect(_start_mission.bind(d, st, parts[0]))
+			body.add_child(b)
+		body.add_child(HSeparator.new())
+	if not any:
+		var l := Label.new()
+		l.text = tr("Finish a mission to unlock it here.")
+		body.add_child(l)
+	home.show_card(parts[0])
+	return parts[0]
+
+func _start_mission(d: int, st: int, card_node: Control) -> void:
+	home.close_card(card_node)
+	home.play_now(func():
+		SaveUtil.delete(SAVE_PATH)
+		engine.reset(d)
+		engine.stage = st
+		engine.build_stage()
+		prologue = st == 1
+		all_scrolls = false
+		_cutscene_then(Cutscene_.for_stage(st), _begin))
+
 ## The chapter the player is on: the running stage, else the saved one, else 1.
 func _story_stage() -> int:
 	if started:
@@ -2473,6 +3023,7 @@ func _load_saved_game() -> void:
 	engine.lives = clampi(int(d.get("lives", 3)), 1, 3)
 	engine.stars = maxi(0, int(d.get("stars", Engine_.START_STARS)))
 	all_scrolls = bool(d.get("all_scrolls", false))
+	_mark_reached(engine.diff, engine.stage)
 	engine.build_stage()
 	if float(d.get("cp", 0.0)) > 200.0:
 		engine.restart_at(float(d.get("cp", 0.0)))
@@ -2482,6 +3033,10 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## The Landing's dojo theme (after the intro film).
+func _menu_music() -> void:
+	GameMusic.play(self, MENU_TRACK)
 
 ## genre: a Music Drop genre to prefer (owner 2026-11-15: calm Asian music on the road);
 ## apps whose Music has no library ignore it.
@@ -2505,3 +3060,204 @@ func _auto_revive() -> bool:
 	if home:
 		home.refresh_helps()
 	return true
+
+# ---------- painted bosses, Hard colour, sword trail (owner 2026-11-20) ----------
+
+## The pose for the boss's move: wind-up (the telegraph), strike, in the air, casting, hit.
+func _boss_pose(b: Dictionary) -> String:
+	if b.hit > 0.0:
+		return "hit"
+	match b.phase:
+		"charge":
+			return "wind" if b.t > 0.0 else "strike"
+		"leap":
+			return "wind" if b.t > 0.0 and b.y >= Engine_.GROUND - 2.0 else "air"
+		"fan":
+			return "cast"
+	if boss_hold_t > 0.0:
+		return boss_hold
+	return "idle"
+
+## Draws pose `pose` of act `act`'s boss standing on `feet`. Hard mode uses the colour
+## version when there is one. False when the picture is missing (the drawn boss is used).
+func _draw_pose(c: CanvasItem, feet: Vector2, k: float, act: int, pose: String, face: int, mod: Color) -> bool:
+	var id: String = BOSS_IDS[clampi(act, 1, 6) - 1]
+	var d: Dictionary = Poses.POSES.get(id, {})
+	if not d.has(pose):
+		return false
+	var e: Array = d[pose]
+	var hard: bool = engine.diff == 2 and bool(e[3])
+	var key := "%s_%s%s" % [id, pose, "_hard" if hard else ""]
+	if not boss_tex.has(key):
+		var path := "res://games/ink_ninja/art/boss/%s.png" % key
+		boss_tex[key] = load(path) if ResourceLoader.exists(path) else null
+	var t: Texture2D = boss_tex[key]
+	if t == null:
+		return false
+	var s: float = BOSS_H / Poses.FIG_PX * k
+	var ax: float = float(ANCHOR_FIX.get(id + "_" + pose, e[0]))
+	var ay: float = e[1]
+	if hard and e.size() > 4:
+		ax = e[4]   # the owner's own colour picture: its own feet point
+		ay = e[5]
+	var bob := 1.0 + (0.015 * sin(anim_t * 2.6) if pose == "idle" else 0.0)
+	var sz := Vector2(t.get_width() * s, t.get_height() * s * bob)
+	var r := Rect2(feet - Vector2(ax * s, ay * s * bob), sz)
+	if face != int(e[2]):
+		r.position.x = feet.x + ax * s
+		r.size.x = -sz.x
+	# A soft paper halo behind the body, and the picture a shade darker, so the boss reads
+	# through the mist and against the pagoda.
+	var hw := BOSS_H * 0.75 * k
+	c.draw_texture_rect(disc, Rect2(feet + Vector2(-hw, -BOSS_H * 1.15 * k), Vector2(hw * 2.0, BOSS_H * 1.25 * k)), false, Color(pal.paper, 0.35 * mod.a))
+	c.draw_texture_rect(t, r, false, Color(mod.r * 0.82, mod.g * 0.82, mod.b * 0.82, mod.a))
+	return true
+
+func _boss_fx_tick(delta: float) -> void:
+	boss_hold_t = maxf(0.0, boss_hold_t - delta)
+	if not corpse.is_empty():
+		corpse.t += delta
+	for r in rainbow:
+		r[0] += r[1] * delta
+		r[1] *= maxf(0.0, 1.0 - 1.8 * delta)
+		r[2] -= delta
+	rainbow = rainbow.filter(_alive)
+	for bt in blade_trail:
+		bt[2] += delta
+	blade_trail = blade_trail.filter(_trail_alive)
+	var b: Dictionary = engine.boss
+	if b.is_empty() or b.hp <= 0:
+		return
+	var third := clampi(int(ceil(float(b.hp) / float(b.max) * 3.0)), 0, 3)
+	if third < boss_third:
+		boss_hold = "stagger"
+		boss_hold_t = 0.7
+	boss_third = third
+	if engine.diff == 2 and rainbow.size() < 240:
+		# Hard: colour wisps always rise round the boss; a charge leaves a stream behind it.
+		var charging: bool = b.phase == "charge" and b.t <= 0.0
+		for i in (3 if charging else 1):
+			_rainbow_puff(Vector2(b.x + randf_range(-70, 70), b.y - randf_range(0, 150)),
+				Vector2(-b.vx * 0.3 + randf_range(-40, 40), randf_range(-90, -20)), randf_range(0.6, 1.2), randf_range(14, 30))
+
+func _alive(r: Array) -> bool:
+	return r[2] > 0.0
+
+func _trail_alive(t: Array) -> bool:
+	return t[2] < TRAIL_T
+
+func _rainbow_puff(p: Vector2, v: Vector2, life: float, size: float) -> void:
+	rainbow.append([p, v, life, life, fposmod(anim_t * 0.35 + randf() * 0.35, 1.0), size])
+
+## Hard mode: each boss move bursts in vivid colour (owner 2026-11-20, his 5hard / 6hard pictures).
+func _hard_fx(e: String) -> void:
+	var b: Dictionary = engine.boss
+	match e:
+		"bosshit":
+			for i in 10:
+				_rainbow_puff(Vector2(b.x, b.y - 80.0), Vector2.RIGHT.rotated(randf() * TAU) * randf_range(120, 380), randf_range(0.3, 0.6), randf_range(8, 16))
+		"bossfan":
+			for i in 26:
+				_rainbow_puff(Vector2(b.x + b.face * 40.0, b.y - 80.0), Vector2(b.face * randf_range(60, 420), randf_range(-260, 160)), randf_range(0.5, 1.0), randf_range(12, 26))
+		"bossland":
+			for i in 40:
+				var sd := -1.0 if i % 2 == 0 else 1.0
+				_rainbow_puff(Vector2(b.x, b.y - 8.0), Vector2(sd * randf_range(150, 640), randf_range(-140, -10)), randf_range(0.5, 1.0), randf_range(14, 30))
+		"bosskill":
+			for i in 90:
+				_rainbow_puff(Vector2(b.x + randf_range(-40, 40), b.y - randf_range(20, 140)), Vector2.RIGHT.rotated(randf() * TAU) * randf_range(80, 520), randf_range(0.8, 1.8), randf_range(14, 34))
+
+func _draw_rainbow(c: CanvasItem, o: Vector2, k: float) -> void:
+	for r in rainbow:
+		var t: float = 1.0 - r[2] / r[3]
+		var rad: float = r[5] * (0.6 + t * 1.1) * k
+		var col := Color.from_hsv(fposmod(r[4] + t * 0.15, 1.0), 0.9, 1.0, 0.8 * (1.0 - t))
+		c.draw_texture_rect(disc, Rect2(o + r[0] * k - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false, col)
+
+## Hard mode boss shot: a glowing colour orb with a short tail.
+func _rainbow_shot(c: CanvasItem, p: Vector2, v: Vector2, k: float) -> void:
+	var dir := v.normalized()
+	var hue := fposmod(anim_t * 1.2 + p.x * 0.002, 1.0)
+	for i in range(4, 0, -1):
+		var q := p - dir * i * 12.0 * k
+		var rr := (14.0 - i * 2.0) * k
+		c.draw_texture_rect(disc, Rect2(q - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, Color.from_hsv(fposmod(hue + i * 0.12, 1.0), 0.95, 1.0, 0.5 - i * 0.08))
+	c.draw_texture_rect(disc, Rect2(p - Vector2(16, 16) * k, Vector2(32, 32) * k), false, Color.from_hsv(hue, 0.9, 1.0, 0.95))
+	c.draw_texture_rect(disc, Rect2(p - Vector2(6, 6) * k, Vector2(12, 12) * k), false, Color(1, 1, 1, 0.95))
+
+## Owner 2026-11-20: the silver and golden swords leave a soft trail. Kept relative to the
+## hero's feet (it follows the swing, not the run): a few faint blade sweeps and a glowing
+## tip line, all plain lines (cheap).
+func _blade_trail(c: CanvasItem, hand: Vector2, tip: Vector2, k: float) -> void:
+	if k <= 0.0:
+		return
+	if blade_trail.is_empty() or blade_trail[-1][2] > 0.0:
+		blade_trail.append([(hand - hero_feet) / k, (tip - hero_feet) / k, 0.0])
+	var col := Color(1.0, 0.8, 0.32) if engine.gold() else Color(0.85, 0.92, 1.0)
+	for i in range(1, blade_trail.size()):
+		var a0: Array = blade_trail[i - 1]
+		var a1: Array = blade_trail[i]
+		var fade: float = 1.0 - a1[2] / TRAIL_T
+		var t0: Vector2 = hero_feet + a0[1] * k
+		var t1: Vector2 = hero_feet + a1[1] * k
+		if t0.distance_to(t1) < 1.5 * k:
+			continue
+		var m1: Vector2 = hero_feet + (a1[0] as Vector2).lerp(a1[1], 0.45) * k
+		c.draw_line(m1, t1, Color(col, 0.16 * fade), 6.0 * k)
+		c.draw_line(t0, t1, Color(col, 0.22 * fade), 12.0 * k)
+		c.draw_line(t0, t1, Color(col, 0.55 * fade), 4.0 * k)
+
+# ---------- intro film (owner 2026-11-20) ----------
+
+## Plays the intro film full screen over the Landing (16:9, black bars), then `then`. Missing film = straight on.
+func _play_intro(then: Callable) -> void:
+	var stream = load(INTRO_PATH) if ResourceLoader.exists(INTRO_PATH) else null
+	if stream == null or not ClassDB.class_exists("VideoStreamPlayer"):
+		then.call()
+		return
+	intro_then = then
+	var m = get_node_or_null("/root/Music")   # the hub's music stops; the Landing's starts after the film
+	if m and m.has_method("stop"):
+		m.stop(0.4)
+	intro = ColorRect.new()
+	(intro as ColorRect).color = Color.BLACK
+	intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	intro.mouse_filter = Control.MOUSE_FILTER_STOP
+	intro.process_mode = Node.PROCESS_MODE_ALWAYS   # the Landing pauses the tree: the film must keep playing
+	intro.gui_input.connect(_on_intro_input)
+	var ar := AspectRatioContainer.new()
+	ar.ratio = 16.0 / 9.0
+	ar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	intro.add_child(ar)
+	var vp := VideoStreamPlayer.new()
+	vp.stream = stream
+	vp.expand = true
+	vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vp.finished.connect(_intro_done)
+	ar.add_child(vp)
+	var skip := Button.new()
+	skip.text = tr("Skip") + "  ›"
+	skip.add_theme_font_size_override("font_size", 26)
+	skip.modulate = Color(1, 1, 1, 0.75)
+	skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	skip.position -= Vector2(170, 90)
+	skip.pressed.connect(_intro_done)
+	intro.add_child(skip)
+	add_child(intro)
+	vp.play()
+
+## Phones send a tap twice (touch + emulated mouse): only the mouse press ends the film.
+func _on_intro_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		_intro_done()
+
+func _intro_done() -> void:
+	if intro == null:
+		return
+	intro.queue_free()
+	intro = null
+	var c := intro_then
+	intro_then = Callable()
+	if c.is_valid():
+		c.call()

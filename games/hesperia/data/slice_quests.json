@@ -21,71 +21,74 @@
    {
     "ev": "enter:d0",
     "text": {
-     "en": "Go north to the Gull Cave under the Mycenor Cliffs.",
-     "es": "Ve al norte, a la Cueva de las Gaviotas bajo los acantilados de Micenor."
+     "en": "Go north to the cliffs and enter the Gull Cave.",
+     "es": "Ve al norte, a los acantilados, y entra en la Cueva de las Gaviotas."
     }
    },
    {
     "ev": "item:gaff",
     "text": {
-     "en": "Find your father's gaff.",
-     "es": "Encuentra el bichero de tu padre."
+     "en": "Find Father's gaff. Push the stone (B) onto the plate.",
+     "es": "Encuentra el bichero de Padre. Empuja la piedra (B) sobre la placa."
     }
    },
    {
     "ev": "item:torch",
     "text": {
-     "en": "Find the Prometheus Torch.",
-     "es": "Encuentra la Antorcha de Prometeo."
+     "en": "Find the Prometheus Torch in the inner hall.",
+     "es": "Encuentra la Antorcha de Prometeo en la sala interior."
     }
    },
    {
     "ev": "kill:b00",
     "text": {
-     "en": "Defeat the Stone-Back Crab. Strike it from behind!",
-     "es": "Derrota al Cangrejo Lomo de Piedra. ¡Golpéalo por detrás!"
+     "en": "Defeat the Stone-Back Crab in its lair. Strike it from behind!",
+     "es": "Derrota al Cangrejo Lomo de Piedra en su guarida. ¡Golpéalo por detrás!"
     }
    }
   ],
   "reward": {
    "renown": 1
-  }
+  },
+  "next": [
+   "m03"
+  ]
  },
  "s01": {
   "steps": [
    {
     "ev": "flag:s01_found",
     "text": {
-     "en": "Find Argos' pack on the beach, near the boat shed.",
-     "es": "Encuentra el morral de Argos en la playa, junto al cobertizo."
+     "en": "Find Argos' pack on the beach, south-east of the cove.",
+     "es": "Encuentra el morral de Argos en la playa, al sureste de la cala."
     }
    },
    {
     "ev": "flag:s01_returned",
     "text": {
-     "en": "Return the pack to Iolaus.",
-     "es": "Devuelve el morral a Yolao."
+     "en": "Return the pack to Iolaus in the cove.",
+     "es": "Devuelve el morral a Yolao, en la cala."
     }
    },
    {
     "ev": "flag:s01_rope",
     "text": {
-     "en": "Ask Stavros for rope to mend the roofs.",
-     "es": "Pídele soga a Stavros para arreglar los tejados."
+     "en": "Ask Stavros the fisherman (west beach) for rope.",
+     "es": "Pídele soga a Stavros el pescador (playa oeste)."
     }
    },
    {
     "ev": "flag:s01_bread",
     "text": {
-     "en": "Fetch bread from Dora the baker.",
-     "es": "Recoge pan de Dora, la panadera."
+     "en": "Fetch bread from Dora the baker (north-west houses).",
+     "es": "Recoge pan de Dora, la panadera (casas del noroeste)."
     }
    },
    {
     "ev": "flag:s01_hearth",
     "text": {
-     "en": "Light Hestia's hearth with the Prometheus Torch.",
-     "es": "Enciende el hogar de Hestia con la Antorcha de Prometeo."
+     "en": "Bring the bread and the Torch to Hestia at Ino's Inn.",
+     "es": "Lleva el pan y la Antorcha a Hestia, en la Posada de Ino."
     }
    }
   ],
@@ -97,6 +100,34 @@
    "flags": [
     "hamlet_restored"
    ]
+  }
+ },
+ "m03": {
+  "steps": [
+   {
+    "ev": "enter:d1",
+    "text": {
+     "en": "Take your torch east to the Lerna Sanctum.",
+     "es": "Lleva tu antorcha al este, al Santuario de Lerna."
+    }
+   },
+   {
+    "ev": "item:fire_rod",
+    "text": {
+     "en": "Find the Fire Rod. Use the Bronze Key on the inner door.",
+     "es": "Encuentra la Vara de Fuego. Usa la Llave de Bronce en la puerta interior."
+    }
+   },
+   {
+    "ev": "kill:b01",
+    "text": {
+     "en": "Burn the Hydra's necks and defeat it.",
+     "es": "Quema los cuellos de la Hidra y derrótala."
+    }
+   }
+  ],
+  "reward": {
+   "renown": 2
   }
  }
 }

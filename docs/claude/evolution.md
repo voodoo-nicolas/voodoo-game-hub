@@ -75,3 +75,11 @@ Pacing (owner 2026-10-30, 'a little boring, a little slow'): XP -20% again (11,7
 Later the same day: size 1 -> 2 needs 156 kills (half), food x1.5 again (`food_mult_1` 2.25, `food_mult_up` 1.875, capped at `food_cap` 120); 11,544 kills / 70,524 xp to size 10.
 
 2026-10-31: XP x0.85 again (9,812.4 kills / 59,945.4 xp to size 10); food x1.15 for sizes 1-5 (`food_early_mult`, `food_early_max`): size 1 = 2.5875x, sizes 2-5 = 2.15625x, 6+ = 1.875x, still capped at `food_cap` 120.
+
+## Look pass (2026-11-25)
+- Water is `SEA_SHADER` on the `water` ColorRect: each screen row takes its own depth's colour (same curve as `_water_col`), slanted light shafts fading by ~140 m, caustics in the top ~40 m, slow murk. Dark blind-blob water until the bars appear. Arithmetic only (no texture reads).
+- The dark past your sight is `gloom` (a very dark tint of the current water), not pure black; same alpha, so nothing new is revealed.
+- Water blobs: one smooth falloff (were 6 stepped rings that banded).
+- Sparks get a soft glow (`_glow_tex`, one GradientTexture2D) + white core; burst rings an inner echo; your creature a soft breathing glow; Size N! a two-colour burst.
+- HUD: glossy bars tinted per colour (no StyleBox shadows: they smear on ProgressBar), bars glide (`_ease_bar`), outlined labels, mission panel lit top edge; banners pop in over a fading dark band; pop-up cards spring in (`_pop_in`).
+- Screenshots: `tools/shot_evolution.gd`. Not phone-tested; no fps re-measure on the UHD 600 PC.

@@ -54,6 +54,68 @@ Goal: fewer buttons, no scrolling on the hub home.
 - [2026-11-13] Hub decoration: embers + slow smoke (`hub_fx.gd`), off with Options > Display > ✨ Menu animations
   (`Settings.menu_fx`) or Reduce motion.
 
+### 2L. Layout D: the main menu [CURRENT since v0.43.0, 2026-11-20, owner]
+Replaces the hub home (§2 top bar + Continue card + 🎮 Games) and the Game Browser (§2a) as what the hub shows.
+Their code stays (`HUB_OLD_MENU=1` brings them back for comparison); §2 / §2a still describe that old menu.
+Code: `scripts/hub/layout_d.gd` (+ `categories.gd`; tiles, the game card and the scroller are the Game Browser's
+`game_tile.gd`, `game_detail.gd`, `touch_scroll.gd`). Tests: `tools/test_layout_d.gd` (headless),
+`tools/perf_layout_d.gd` (window: switch / rotation timings), screenshots `tools/shot_layout_d.gd` → `docs/screens/hub_layout_d/`.
+- **Rail** (left, full height), top to bottom: **Profile & settings** (pinned; avatar + name, or 🔑 Sign in; opens
+  Options as a layer) · divider · **Search** · **Home** · **Favorites** · divider · the categories of
+  `scripts/hub/categories.gd`, in its order. A category with fewer than `MIN_GAMES_TO_SHOW` (= 6) live games is
+  hidden (Puzzle / Action / Sports at launch: intended). The selected item: tinted, accent bar on its left.
+  Phone: icons only (long-press shows the name); tablet / PC: icon + label, rail as wide as the longest label
+  (160-250 dp). Phone landscape: the list scrolls under the pinned Profile, a fade + chevron says there is more.
+  **Auto-hide** [owner 2026-11-21]: 15 s (`RAIL_IDLE`) with no touch on the rail → it slides away and the games
+  take the full width (one re-layout, the first time). Then a press within 24 dp (`EDGE_DP`) of the left edge
+  dragged toward the centre pulls it back (it follows the finger; let go past a third = open) **over** the games,
+  and it slides away again after 15 s idle, or **3 s after the pointer leaves it** (`RAIL_LEAVE`: the mouse moves
+  off it, or a tap lands on the games; owner 2026-11-21). While it is out over the games the view's title (a
+  category's name, "N games") moves right so the rail never covers it. While it is away the left edge shows a glowing line that pulses, with
+  ripples leaving it toward the centre every 1.2 s (`edge_hint.gd`; still line only with Reduce motion or Menu
+  animations off). **Options > Display > Side menu style**: **Auto-hide** (default, labelled "new" in its hint) or
+  **Always shown** (the 0.43.0 rail, never hides; `Settings.rail_fixed`). Switching back to Auto-hide: the rail goes
+  3 s after Options closes, so the change shows (a dialog / Options up re-checks every 3 s). PC: the
+  mouse pushed against the left edge opens it; keyboard / pad focus on the rail opens it and keeps it out.
+  Not while Options, a dialog or the game card is up. Tests: `tools/test_layout_d.gd`.
+- **Device class** from the screen's SHORT side in dp, never from pixels or orientation: phone < 600 dp ≤ tablet
+  < 1000 dp ≤ PC; a desktop OS window of 600 dp or more counts as PC. dp = pixels × base ÷ the reported dpi, base 160
+  on Android / iOS apps, 96 on Windows **and in every browser** (a browser reports 96 × devicePixelRatio; with 160
+  an iPhone in Safari came out 655 dp = tablet, fixed 2026-11-21; `short_side_dp()`, tested). It doesn't change on rotation; the layout
+  follows the orientation. Sizes are in dp, so text size 1.0-1.4 grows only the text. Fake a device for
+  screenshots with `HUB_DEVICE=phone|tablet|pc` + `HUB_DP_SHORT=<dp>`.
+- **Home**, top to bottom: **Featured** banner (manifest top-level `"featured"`: game ids, auto-advances every 5 s,
+  ‹ › arrows / swipe, ▶ Play; phone landscape: banner left of the next row) · **Continue playing** (recently opened,
+  newest first) or, on a first launch, **Start here** (manifest top-level `"starter"`) · **New** (per-game `"added"`,
+  newest first) · **Recently updated** (pack `"updated"`; becomes "Popular this week" once Supabase counts plays)
+  · **★ Favorites** (when any) · then **one row per shown category**, in `categories.gd` order (owner 2026-11-21:
+  fills the phone screen; their **See all ›** opens Favorites / the category grid itself).
+  A row shows up to 10 tiles (phone portrait 3 visible, tablet portrait 5, else 6-8, the next one peeks out) and
+  **See all ›** opens the full list as a grid with "‹ Home".
+- **Category / Favorites / See all**: a grid with a header "<name> · N games" (always counted from the list,
+  never typed). Columns: phone 3 (landscape 5-6), tablet 4 (landscape 5-6), PC 5-8.
+- **Search**: one field (placeholder "Search N games"; matches every word against the EN + ES name, the category
+  and the tags in EN + ES) + chips **Multiplayer** (tag `multiplayer`), **Quick play** (tag `quick` or `quick: true`),
+  **Offline** (tag `offline` AND downloaded: playable right now with no connection). PC: the field takes focus;
+  phones: no surprise keyboard.
+- Tap a tile = the game card (picture, title, ★, category · age, description, modes, ▶ Play = the hub's usual
+  age / update / store / download / launch flow); long-press = ★ favourite. Back (Android / Esc / B): card →
+  Home → leaves the app. Keyboard / controller: the first arrow focuses the rail; tiles show a focus ring; Enter / A
+  opens, Esc / B goes back.
+- **Smooth**: views are cached (Home + the last few, `MAX_PARKED` = 4, parked off-screen) so going back is instant;
+  the first categories build in the background after Home shows; a new grid builds half a screen at once and the
+  rest a few tiles per frame; tile pictures load on a worker thread, only near the screen. Rail switch to a built
+  view ≈ 2-3 ms on a PC (`tools/perf_layout_d.gd`); keep a first-time category under 100 ms there.
+- **Options > Display > Games menu look**: **Standard** or **Superlite** (no image files anywhere in the hub).
+  Sliding / Grid only exist with `HUB_OLD_MENU=1`.
+- **Manifest fields** (since 0.43; older apps ignore them and keep reading the old `categories` groups):
+  per game `"category"` (one id of `categories.gd`; missing = Arcade + a check warning), `"tags"` (lowercase
+  words: `multiplayer`, `online`, `offline`, `quick`, `original`...), `"added"` (YYYY-MM-DD, from git history for the
+  first 130); pack entry `"updated"` (YYYY-MM-DD, stamped by `hub.py bump-pack`); top level `"featured"` and
+  `"starter"` (live game ids). `hub.py new-game` writes the per-game fields.
+- **Lint** (`hub.py check`, `lint_layout_d`): every live game's category is a known id (missing = warning), tags
+  are lowercase words, `added` / `updated` are real dates, `featured` / `starter` name only live (not archived) games.
+
 ### 2a. Game Browser [CURRENT since v0.30.0 — except ratings, "Top rated", "New", Newest sort, size badge: no data yet]
 - Search box + **Filters** button (chips and sort fold away until tapped; shows "Filters (N)" while any are on) + filter chips: Single player · Same phone · Online · Party · Category ▾ · Top rated ·
   Never played · Downloaded · Favorites · New.
@@ -107,6 +169,8 @@ Contents (show only what applies to the game):
 - [NEW 2026-11-13, owner] Menu styles, reference only: `docs/MENU_STYLES.md` (S1-S7). A new game picks one (not used by the last 2
   games) and notes it in its `<id>_game.gd` header; when editing an existing game, offer the owner a style change. Same items and nav rules.
   Optional smoke/glitter obey ⚙ Options ▸ ✨ Effects (Reduced), app-wide. First: Tarot of Destiny.
+- [NEW 2026-11-20, owner] A **minimal Landing**: only Resume / the one way to play / ⚙ Options / ← Hub on screen; 🏆 🏅 📊 ❓
+  move to the top of ⚙ Options ("More"), one tap deeper (the style's `options()` hook). First: Beached (`wilson_landing.gd`).
 - **Resume** (only if a save exists) · **Quick Play** (last-used mode + difficulty).
   [NEW 2026-10-14] A game where starting a new game deletes the save (story games: Last Shift) sets kit
   `"quick_with_save": false`: no Quick Play while Resume shows (Resume is the 1-tap then, N6), so one wrong tap
@@ -177,6 +241,15 @@ Vs CPU · Custom. Difficulty: Easy · Normal · Hard (+ Expert where meaningful)
   **no-op stub** (keeps the class name, builds nothing, `queue_free()`s itself) until every pack is migrated.
   Never delete the class while any published pack references it.
 
+### 6b. Game-over / result screen [NEW 2026-11-20]
+- Must fit a 360-dp-wide phone at text scale 1.4: every label in it uses `autowrap_mode = AUTOWRAP_WORD_SMART`
+  (put stats on their own line), no button wider than the screen minus margins.
+- Must not hide how the game ended for good: offer a way to see the board (dock the card at the bottom, or a
+  "👁 See board" button that hides the card and leaves a "📋 Results" chip to bring it back).
+- Safety net: on APK ≥ 0.41.1 `game_info.gd` does both automatically for any visible full-screen dim card holding a
+  `PanelContainer` when the game reports its end (`result()`, `celebrate()`, `add("Games played")`). New games
+  should still get it right themselves — older APKs don't have the net.
+
 ## 7. Options: global vs per-game [CHANGED — resolves a conflict]
 App-wide settings stay in the `Settings` autoload (one source of truth). The game Options screen shows
 them too, but editing them changes the global value. Per-game items are stored per game.
@@ -243,10 +316,10 @@ Goal: players with many games download shared media once.
 
 | Tier | Pack | `res://` root | Examples |
 |---|---|---|---|
-| 0 Hub | in APK | `res://media/hub/` | hub music loop, UI stingers (prefer synthesized `Sfx`) |
+| 0 Hub | in APK | `res://media/hub/` | hub music (`res://media/hub/music/hub/`, hub screens only, rule below), UI stingers (prefer synthesized `Sfx`) |
 | 1 Common | `media-common.v<N>.pck` | `res://media/common/` | menu music, win/lose stingers, skull/bone/doll/lips sprites |
 | 2 Category | `media-cat-<cat>.v<N>.pck` | `res://media/cat/<cat>/` | cards: deck art, shuffle/deal/flip; word: tiles; arcade: lasers/explosions; board: piece clacks; dice: rolls |
-| 3 Game | `<id>.pck` | `res://games/<id>/` | that game's hero art, unique sounds (music: shared library only, rule below). [CURRENT 2026-10-07] pack presets include `games/<id>/*`; the APK / HubOnly / TraceDev presets exclude `games/*`; `hub.py check` wants a CREDITS.json entry for every file there; images import Lossy (0.85) like the brand art |
+| 3 Game | `<id>.pck` | `res://games/<id>/` | that game's hero art, unique sounds, its own music (`res://games/<id>/music/`, rule below; was "music: shared library only" until 2026-11-20). [CURRENT 2026-10-07] pack presets include `games/<id>/*`; the APK / HubOnly / TraceDev presets exclude `games/*`; `hub.py check` wants a CREDITS.json entry for every file there; images import Lossy (0.85) like the brand art |
 
 Rules:
 - Promote an asset to Tier 2 only when ≥ 3 games in the category use it; to Tier 1 when ≥ 2 categories do.
@@ -274,10 +347,34 @@ Rules:
   `texture_filter = TEXTURE_FILTER_NEAREST`. Arcade games keep their own look (§ skins); a library sprite is an
   option, not a requirement. Nothing with an alcohol reference goes in the library (the importer renames or leaves
   it out); sound and sprite set names never clash (`check`).
-- [NEW 2026-10-07, owner] **Every game's music comes from the hub's shared library** (APK autoload `Music`,
+- [NEW 2026-11-18, owner] **Height-field land comes from the shared terrain generator** (`tools/templates/terrain_gen.gd`,
+  copied by `hub.py sync` as `scripts/games/<id>/terrain_gen.gd` into every game that names it, like the kits in N7).
+  Rolling, domain-warped hills over broad highlands and basins, full 0..1 height range; `max_slope` keeps every hill
+  crossable, `remap_shares` keeps a game's share of water / walls fixed. Games pass their own knobs; never fork the
+  generator into a game. Users: Thrust (hover_duel), Wolf Pack. Test: `tools/test_terrain_gen.gd`.
+- ~~[NEW 2026-10-07, owner] **Every game's music comes from the hub's shared library** (APK autoload `Music`,
   `scripts/common/music.gd`; CLAUDE.md "Music library"): a game picks a style (calm / lively / techno) and a track
   number, it never synthesizes or ships its own music. Real tracks are added to the library
-  (`res://media/common/music/<style>/` or `res://media/hub/music/<style>/`), never to one game's pack.
+  (`res://media/common/music/<style>/` or `res://media/hub/music/<style>/`), never to one game's pack.~~
+  [CHANGED 2026-11-20, owner — replaced by the next rule; the shared library stays for games without own tracks]
+- [NEW 2026-11-20, owner, APK ≥ 0.43.0] **Hub music and game music never mix or carry over.**
+  - **Hub music plays only in the hub**: style `hub` (`Music.HUB_STYLE`), files in the APK at
+    `res://media/hub/music/hub/` (loop on). Games can't ask for it (`play()` only takes calm / lively / techno).
+    It fades out within 0.5 s (`Music.HUB_FADE`) the moment a game's scene opens (or the game asks for music, whichever
+    is first) and resumes where it was when the player is back on a hub screen.
+  - **A game may ship its own tracks** in its pack at `res://games/<id>/music/<name>.ogg` (namespaced, so packs never
+    collide), credited in `media/CREDITS.json` like any game media (CC BY: shown with its link in Options → Credits).
+    It plays them through `Music.play_stream(stream, owner, fade, then)` (🎵 switch, volume, pause dip, fade-out on
+    leaving; `then` follows a one-shot). Each game keeps a `<id>_music.gd` helper that guards the call
+    (`get_node_or_null("/root/Music")` + `has_method("play_stream")`); on older apps it stops their `Music` and plays
+    the track on a player of its own, on the `Music` bus. Those games are set to `"off"` in `music.json` `"play"`, so
+    an older app never starts library music over them.
+  - Games without own tracks keep using the shared library (calm / lively / techno, next rule); the hub never
+    shares a track with them.
+  - Loop is set in the `.import` (`loop=true`); a one-shot (e.g. Beached's `tropoix_arrival`) has `loop=false`.
+  - `hub.py check`: game music is `.ogg` under a real game id; hub tracks loop; no game script names
+    `res://media/hub/music/` or another game's `music/`; every `play_stream(` call is guarded with
+    `has_method("play_stream")`.
 - [NEW 2026-10-07, owner] **Music is the exception to media packs: downloaded tracks.** The usual way to add a
   real track is **Viral Music Drop** (`tools/music_drop/`, run by the owner on the PC, no Claude): it converts to the
   rules below (OGG Vorbis ~96 kbps, −16 LUFS, true peak −1.5 dB), uploads the OGG to the GitHub pre-release
@@ -313,6 +410,7 @@ func _ready():
     preload("res://scripts/games/<id>/<id>_i18n.gd").install(self)
     # No SettingsDrawer in new/migrated games — pause menu + Options come from the Landing kit.
 ```
+- [2026-11-19] `project.godot` `window/handheld/orientation` stays `6` (sensor, an int). Any fixed value makes Android imply a required `android.hardware.screen.*` feature and Play restricts installs (build 56 pre-review). Orientation is locked per screen at runtime only. `hub.py check` enforces this.
 Guarded calls into APK systems (packs run on older apps):
 ```gdscript
 if info:
@@ -337,8 +435,9 @@ if ResourceLoader.exists(ONLINE_LOBBY_PATH):
 ## 13. Shared systems (APK-side, reach every game with no game code) [CURRENT + NEW]
 | System | File | Purpose |
 |---|---|---|
-| Auth | `auth.gd` | sign up/in/out, reset, sync, leaderboards |
+| Auth | `auth.gd` | sign up/in/out, reset, sync, leaderboards; [NEW 2026-11-20, APK ≥ 0.43.0] **Remember me / quick sign-in**: "Remember me on this device" (on by default) keeps up to 5 accounts' refresh tokens in `user://known_accounts.dat`, encrypted with a device-bound key; the Account screen lists them first (tap → confirm card → signed in; the form folds behind "Sign in another way"). Signing out of a remembered account is local only (token kept); ✕ Forget revokes it on the server (`logout?scope=local`) and deletes it; account deletion forgets it. Never show a full email on that list (`Auth.email_hint`). Test: `tools/test_known_accounts.gd`. [NEW 2026-11-20, APK ≥ 0.43.0, owner: ask first] **Whose progress is on this device**: game saves are per device, not per account, so `user://progress_owner.json` records whose they are (an account, or a guest who played signed out). When someone else signs in and there is progress to give, every upload (`submit_score`, `push_stat`, `xp_report`, `save_game_progress`) is held until they answer Social's card "Add the progress on this device to NAME?". Yes = as before; No = the device's badges are never sent for that account and each leaderboard only gets scores beyond the device's best at that moment. Fresh devices are never asked. Test: `tools/test_progress_owner.gd` |
 | Catalog | `catalog.gd` | manifest, download/mount packs, versions; [NEW] media deps + ref counts |
+| HubData | `hub_data.gd` | ★ favorites, recently played, play time. [NEW 2026-11-20, APK ≥ 0.43.0] **Favorites follow the account**: `user_favorites` table (`supabase/migrations/20261120000000_favorites.sql`, run once), synced on sign-in, on every hub entry and on each ★ tap; the newest change wins (removals too); a guest's ★ join the account on first sign-in; another account's list on the device is replaced by the signed-in one's. No table / offline = device-only, as before. Test: `tools/test_favorites_sync.gd` |
 | IntroVideo | `intro_video.gd` | Viral brand video when a game opens (N8); clips in `media/hub/intro/` |
 | GameInfo | `game_info.gd` | How to Play card, first-play pause, results/stats |
 | Sfx | `sfx.gd` | synthesized sounds, grouped volume |
@@ -354,6 +453,14 @@ if ResourceLoader.exists(ONLINE_LOBBY_PATH):
 | Landing kit | `tools/templates/home_kit.gd` → each pack | Landing, setup screens, pause menu, game Options |
 | SettingsDrawer | `settings_drawer.gd` | **retired** — no-op stub kept only for old packs |
 | Brand | `brand.gd` [NEW] | hub name, links, store text keys |
+
+**User data and account deletion (since 2026-11-19, Google Play requirement).** Every Supabase table that
+stores anything about a player must be listed in `supabase/functions/delete-account/handler.ts` (`USER_ROWS`)
+and in `docs/ACCOUNT_DELETION.md` in the same commit that creates it. Deletion keeps nothing (owner
+2026-11-19). The in-app path is Profile -> red "Delete account" at the bottom -> type DELETE; the web path is
+`https://viralgamehub.github.io/delete.html`. Store products are subscriptions only; their ids live in
+`Config.STORE_*` and `docs/BILLING.md`. The paywall always shows price, trial length, trial end date and
+"cancel any time in Google Play".
 
 ## 14. IP / copyright [NEW]
 No game may use a trademarked game name, logo, character, card/board art, or copied rules text.
@@ -408,4 +515,21 @@ fits the game. Purpose: bring players back daily, without ads.
 - Online matches and scored tests never offer helps (they would change someone else's result or the score's
   meaning): Voodoo IQ is exempt. Party games with nothing to help with are exempt too; the exempt list is in
   `tools/hub.py` (`NO_HELPS`) with the reason for each.
+  In-match **power-ups** that every player gets by the match's own rules (Camera Hunter: max 3 per match, extras to
+  trailing players) are game mechanics, not helps, and don't use the kit pool (owner 2026-11-26).
 - Cross-device sync and the anonymous "who sits at 3 / who waits" counter are not built (APP_BUILD_BACKLOG).
+
+## 18. Cloud progress, level select, no level counts [NEW 2026-11-24, owner]
+- Every game with lasting progress (levels, stars, unlocks, campaign) mirrors its progress file to the
+  account with the shared kit `scripts/common/cloud_save.gd` (loaded guarded: older APKs stay local-only).
+  On open and on sign-in the copy with the most progress (the game's own score: levels cleared, stars...)
+  wins; ties keep the device copy. The in-play board save (resume) stays on the device.
+- Campaigns offer a level select over every level already reached; replaying an old level never lowers
+  progress, and Continue / Quick Play always goes to the furthest level.
+- Every game's GameInfo stats + badges (`user://stats_<id>.json`) sync too, merged key by key (counts and
+  highs keep the bigger, times / fewest the smaller; cloud row `stats_<id>`). Test: `tools/test_cloud_save.gd`.
+- Never state how many levels a game has ("300 levels!"): `hub.py check` warns (`lint_level_counts`) and
+  each game drops the number when touched.
+- 80 % alert: level games call `report_completion(done, total)`; the owner reads
+  `public.completion_alerts` (migration 20261124000000). Adventure / story games (Turned, Beached, The
+  Runner, Stonewater, Voyage of Aeneas, Adventure modes) don't report.

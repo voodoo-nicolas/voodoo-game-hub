@@ -42,7 +42,25 @@ const KNOCK_T := 0.28      # hit: knocked back, no control for this long
 const END_CLEAR := 1500.0  # owner 2026-11-16: nothing stands in the last stretch before the gate
 const MAX_STARS := 20      # owner 2026-11-16: 70+ stars piled up; pickups stop at a cap
 const MAX_BOMBS := 4
-const NIGHT_STAGES := [6, 14, 23]   # the road is dark: lanterns and your torch are the only light
+#const NIGHT_STAGES := [6, 14, 23]   # the road is dark: lanterns and your torch are the only light
+# Owner 2026-11-20: the dark stages back to back in act 5 (the night act): sunset, dusk, pitch black.
+const NIGHT_STAGES := [17, 18, 19]
+# Owner 2026-11-20: beating the second-to-last boss (stage 20) upgrades the katana to a shiny
+# silver sword that cuts 25 % harder. Read from the stage, so nothing new is saved.
+const SILVER_FROM := 21
+const SILVER_MULT := 1.25
+# Owner 2026-11-20: in Hard mode the third boss (stage 12) gives a golden sword instead (stage 13 on);
+# it outranks the silver one, so Hard never shows the silver.
+const GOLD_FROM := 13
+const GOLD_MULT := 1.33
+# Owner 2026-11-20: a star does a third less to a boss (it still kills a 1-hp foe outright).
+const STAR_BOSS := 0.67
+## Owner 2026-11-24: "Climb the waterfall" and "Climb above the clouds" are upward climbs:
+## the land rises in rock steps whose cliff faces must be jumped (CLIMB_STEP high, under a
+## single jump), and the camera follows the hero up (game: climb_dy).
+const CLIMB_STAGES := [11, 17]
+const CLIMB_STEP := Vector2(80.0, 120.0)   # rise of one step (a jump clears 168; rolls add ~30)
+const CLIMB_GAP := Vector2(300.0, 620.0)    # flat run between two steps
 const RUINS_STAGES := [10, 19]      # overgrown ruins: statues, broken walls
 const DEADLY_AIR := 0.8             # a deep lake: little breath, a fast drowning tick
 const DEADLY_TICK := 0.5
@@ -87,6 +105,10 @@ var thrust_hit := {}   # foes already run through by this thrust
 var air_dir := 0        # this slash: 0 forward, 1 up (rising), 2 down (falling)
 var swing := 0          # which cut of the 3-cut combo this slash is: 0 chop down, 1 rising diagonal, 2 sideways sweep (owner 2026-11-15)
 var swing_t := 0.0      # the next slash within this time continues the combo
+# Owner 2026-11-20 ("A feels sticky / not responsive"): a Swing pressed while the last cut is still
+# playing used to be thrown away; it is now kept this long and fires the moment the cut ends.
+const SLASH_BUFFER := 0.25
+var slash_buf := 0.0
 var bombs := 2          # smoke bombs: their own button (owner 2026-11-16: crouch + star was wrong)
 var drops: Array = []   # pickups: {x, y, vy, kind "star"|"heart"|"bomb", age}
 var smokes: Array = []  # smoke clouds: {x, y, t}; foes inside are blinded
@@ -134,8 +156,12 @@ var foes: Array = []       # Dictionary
 var shots: Array = []      # {x, y, vx, vy, mine}
 var scrolls: Array = []    # Vector2
 var boss := {}
+var boss_owe := 0.0   # Tora on Normal: the hearts a boss hit still owes (x0.75, owner 2026-11-21)
+var god := false   # owner test key F11: the hero takes no damage (not saved)
 var arena_x := 0.0
 var locked := false
+var climb := false   # CLIMB_STAGES: this stage climbs
+var climb_top := 0.0   # world y of the summit (the gate's plateau)
 var time := 0.0
 var rng := RandomNumberGenerator.new()
 var events: Array = []
@@ -176,6 +202,9 @@ func build_stage() -> void:
 		length = (3600.0 + act() * 400.0) * 3.0   # a boss stage: a climb to the duel (twice as long, owner 2026-11-16)
 	night = NIGHT_STAGES.has(stage)
 	ruins = RUINS_STAGES.has(stage)
+	climb = CLIMB_STAGES.has(stage)
+	if climb:
+		length *= 0.6   # every cliff costs a jump: a climb is shorter on the map, not in time
 	arena_x = length
 	locked = false
 	solids.clear()
@@ -204,7 +233,9 @@ func build_stage() -> void:
 	var t0 := TUTOR if stage == 1 else 0.0   # the tutorial stretch stays flat and quiet
 	var n := int((length + VIEW_W) / SEG) + 2
 	heights.resize(n)
-	var amp := minf(110.0 + act() * 10.0, 165.0)   # owner's reference pictures: land that really rises and falls
+	var amp := minf(110.0 + act() * 10.0, 165.0)
+	if climb:
+		amp = 30.0   # gentle rolls on each step: the steps are the climb   # owner's reference pictures: land that really rises and falls
 	var ph1 := rng.randf() * TAU
 	var ph2 := rng.randf() * TAU
 	for i in n:
@@ -217,7 +248,22 @@ func build_stage() -> void:
 		var rough := sin(gxx * 0.09) * 3.0 + sin(gxx * 0.23 + ph2) * 1.5   # a ragged, hand-painted rim
 		var blend := smoothstep(350.0 + t0, 800.0 + t0, gxx) * (1.0 - smoothstep(length - END_CLEAR - 500.0, length - END_CLEAR, gxx))
 		heights[i] = GROUND - (amp * wave + rough) * blend
-	_plan_lakes()
+	var risers: Array = []   # [x, rise] of each climb step
+	if climb:
+		var rise := 0.0
+		var sx := 900.0 + rng.randf_range(0.0, 200.0)
+		var j := 0
+		for i in n:
+			var gxx := i * SEG
+			while gxx >= sx and sx < length - END_CLEAR - 400.0:
+				var h := rng.randf_range(CLIMB_STEP.x, CLIMB_STEP.y)
+				rise += h
+				risers.append([sx, h])
+				sx += rng.randf_range(CLIMB_GAP.x, CLIMB_GAP.y)
+			heights[i] -= rise
+		climb_top = GROUND - rise
+	else:
+		_plan_lakes()
 	_plan_structs()
 	_plan_traps()
 	var x := 700.0 + t0
@@ -225,20 +271,30 @@ func build_stage() -> void:
 		x += rng.randf_range(520.0, 900.0)
 		if x > length - END_CLEAR:
 			break
-		if rng.randf() < 0.35 + act() * 0.06:
+		if not climb and rng.randf() < 0.35 + act() * 0.06:
 			var depth := rng.randf_range(80.0, 150.0 + act() * 10.0)
 			var hw := maxf(rng.randf_range(220.0, 420.0), depth * 3.4)   # wide, flat-bottomed lakes with soft banks
 			if x + hw > length - END_CLEAR:
 				break
-			if _over_pit(x - hw - 80.0) or _over_pit(x + hw + 80.0) or _over_pit(x):
+			#if _over_pit(x - hw - 80.0) or _over_pit(x + hw + 80.0) or _over_pit(x):
+			# Owner art 2026-11-20: a narrow statue (bonsai) could sit between those three checks
+			# and end up under water: the whole span is checked now.
+			if _zone_busy(x - hw - 80.0, x + hw + 80.0):
 				continue   # never on top of a deep lake or a structure
 			_carve(x, hw, depth, rng.randf() < 0.8)
 			x += hw * 1.2
 	pits.clear()
 	_arch_bridges()
-	# Left and right world walls (the right one closes the arena).
-	solids.append(Rect2(-60, -400, 60, 1300))
-	solids.append(Rect2(length + VIEW_W - 60, -400, 60, 1300))
+	# Left and right world walls (the right one closes the arena); tall enough for a climb.
+	solids.append(Rect2(-60, -40000, 60, 41300))
+	solids.append(Rect2(length + VIEW_W - 60, -40000, 60, 41300))
+	# The climb's cliff faces: a rock wall on each step's edge, so it must be jumped, not walked.
+	for rz in risers:
+		var rx: float = rz[0]
+		var top := ground_y(rx + SEG)
+		var bot := ground_y(rx - SEG * 2.0)
+		if bot - top > 60.0:   # (a building's yard flattened it to a ramp: no wall there)
+			solids.append(Rect2(rx - SEG * 2.0, top, SEG * 2.0 + 4.0, bot - top + 40.0))
 	# Ledges and pillars to climb.
 	x = 500.0 + t0
 	while x < length - END_CLEAR:
@@ -246,6 +302,11 @@ func build_stage() -> void:
 		if x > length - END_CLEAR - 300.0:
 			break
 		if _over_pit(x) or _over_pit(x + 160):
+			continue
+		var near_cliff := false   # a ledge over a cliff face would cap the jump up it
+		for rz in risers:
+			near_cliff = near_cliff or (rz[0] > x - 320.0 and rz[0] < x + 600.0)
+		if near_cliff:
 			continue
 		if rng.randf() < 0.3:
 			var pg := maxf(ground_y(x), ground_y(x + 46))
@@ -286,8 +347,7 @@ func build_stage() -> void:
 		if not _over_pit(sx):
 			scrolls.append(Vector2(sx, ground_y(sx) - 60))
 	_tutorial()
-	_plan_night()
-	_trees()
+	# Stone lanterns first: the night lanterns keep away from them.
 	# Stone lanterns: 4 checkpoints per stage, each moved onto dry land.
 	checkpoints.clear()
 	checkpoint_x = 120.0
@@ -296,6 +356,8 @@ func build_stage() -> void:
 		while water_depth(cx) > 0.0 or _over_pit(cx):
 			cx += 40.0
 		checkpoints.append(cx)
+	_plan_night()
+	_trees()
 	px = 120.0
 	py = ground_y(px)
 	air = AIR
@@ -310,6 +372,7 @@ func build_stage() -> void:
 	wall = 0
 	dash_t = 0.0
 	slash_t = 0.0
+	slash_buf = 0.0
 	hurt_t = 0.0
 	hits_taken = 0
 
@@ -369,30 +432,89 @@ func _plan_lakes() -> void:
 ## Pagoda tiers (owner 2026-11-17: a little bigger): first roof PAG_H0 up, each next PAG_DH higher, each PAG_TAPER narrower.
 ## The jump is 168 px, so a roof is always one jump from the one below.
 const PAG_H0 := 140.0
+## The dragon statue (games/ink_ninja/art/dragon.png drawn DRAGON_H tall): its plinth is a solid you can climb.
+const DRAGON_H := 470.0
+const DRAGON_PLINTH := Vector2(200.0, 78.0)
 const PAG_DH := 136.0
 const PAG_TAPER := 80.0
-const STRUCT_W := {"house": 280.0, "shrine": 260.0, "pagoda": 400.0, "akita": 240.0, "komainu": 360.0, "dragon": 320.0,
-	"warriors": 600.0, "ruin_wall": 460.0, "ruin_arch": 360.0, "ruin_pagoda": 400.0}
+const STRUCT_W := {"house": 280.0, "shrine": 260.0, "pagoda": 400.0, "akita": 240.0, "komainu": 860.0, "dragon": 320.0,
+	"warriors": 600.0, "ruin_wall": 460.0, "ruin_arch": 360.0, "ruin_pagoda": 400.0,
+	# owner artwork 2026-11-19 (games/ink_ninja/art): painted shrines and statues
+	"kitsune": 200.0, "jizo": 320.0, "lantern": 160.0, "bell": 360.0, "gate": 540.0, "nio": 260.0,
+	"ruin_house": 420.0, "ruin_stones": 400.0,
+	# owner artwork 2026-11-20 (artwork/2): lions, bonsai, three more dragons
+	"lion": 260.0, "bonsai": 240.0, "dragon2": 320.0}
+
+## Owner 2026-11-20: the pictures each kind can use (one variant is picked per statue), and
+## never more than MAX_SAME of the exact same picture in one stage.
+const MAX_SAME := 4
+const STRUCT_ART := {
+	"akita": [["akita"]], "komainu": [["komainu_l", "komainu_r"], ["komainu2_l", "komainu2_r"]],
+	"dragon": [["dragon"]], "dragon2": [["dragon_rock"], ["dragon_coil"], ["dragon_snake"]],
+	"lion": [["lion_a"], ["lion_b"]], "bonsai": [["bonsai"]], "kitsune": [["kitsune"]], "jizo": [["jizo"]],
+	"lantern": [["lantern"]], "bell": [["bell"]], "gate": [["gate"]], "nio": [["nio"], ["nio2"]],
+	"ruin_house": [["ruin_house"]], "ruin_stones": [["ruin_stones"]], "shrine": [["shrine"]],
+	"warriors": [["warrior", "warrior_b", "warrior_c"]],
+}
+
+## A picture variant for `kind` that keeps every picture under MAX_SAME this stage.
+## [""] for kinds drawn without pictures (houses, pagodas, ruin walls); [] = none left.
+func _pick_art(kind: String, r: RandomNumberGenerator, used: Dictionary) -> Array:
+	if not STRUCT_ART.has(kind):
+		return [""]
+	var opts: Array = STRUCT_ART[kind]
+	var start := r.randi() % opts.size()
+	for i in opts.size():
+		var o: Array = opts[(start + i) % opts.size()]
+		var ok := true
+		for n in o:
+			if int(used.get(n, 0)) >= MAX_SAME:
+				ok = false
+		if ok:
+			for n in o:
+				used[n] = int(used.get(n, 0)) + 1
+			return o
+	return []
 
 func _plan_structs() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = stage * 55331 + 17
 	var x := 1900.0 + (TUTOR if stage == 1 else 0.0)
 	var span := 3000.0
-	var pool: Array = ["ruin_wall", "ruin_arch", "warriors", "dragon", "ruin_pagoda", "akita", "komainu", "warriors", "ruin_wall"] if ruins \
-		else ["house", "house", "shrine", "pagoda", "akita", "komainu", "dragon", "house", "shrine", "pagoda"]
+	#var pool: Array = ["ruin_wall", "ruin_arch", "warriors", "dragon", "ruin_pagoda", "akita", "komainu", "warriors", "ruin_wall"] if ruins \
+	#	else ["house", "house", "shrine", "pagoda", "akita", "komainu", "dragon", "house", "shrine", "pagoda"]
+	#var pool: Array = ["ruin_wall", "ruin_arch", "warriors", "dragon", "ruin_pagoda", "akita", "komainu", "ruin_house", "ruin_stones", "nio", "ruin_wall"] if ruins \
+	#	else ["house", "house", "shrine", "pagoda", "akita", "komainu", "dragon", "house", "shrine", "pagoda", "kitsune", "jizo", "lantern", "bell", "gate"]
+	# Owner 2026-11-20: the new statue pictures (lions, bonsai, three more dragons) join the pools.
+	var pool: Array = ["ruin_wall", "ruin_arch", "warriors", "dragon", "ruin_pagoda", "akita", "komainu", "ruin_house", "ruin_stones", "nio", "ruin_wall", "lion", "dragon2", "warriors"] if ruins \
+		else ["house", "house", "shrine", "pagoda", "akita", "komainu", "dragon", "house", "shrine", "pagoda", "kitsune", "jizo", "lantern", "bell", "gate", "lion", "bonsai", "dragon2", "nio"]
+	var used := {}   # picture -> how many stand in this stage (MAX_SAME)
 	while x < length - END_CLEAR - 400.0:
 		x += r.randf_range(span * 0.7, span * 1.3)
 		var kind: String = pool[r.randi() % pool.size()]
+		if kind == "lantern" and _near_checkpoint(x, 700.0):
+			continue   # owner 2026-11-20: a stone lantern never stands beside a checkpoint lantern
 		var w: float = STRUCT_W[kind]
 		var xa := x - w * 0.5 - 90.0
 		var xb := x + w * 0.5 + 90.0
 		if xb + 100.0 > length - END_CLEAR or _zone_busy(xa - 120.0, xb + 120.0):
 			continue
+		var art := _pick_art(kind, r, used)
+		if art.is_empty():
+			continue   # every variant of this statue already stands MAX_SAME times here
 		var gy := ground_y(x)
 		_flatten(xa, xb, gy, 170.0)
 		reserved.append([xa - 40.0, xb + 40.0])
 		_build_struct(kind, x, gy, w, r)
+		structs[-1]["art"] = art
+
+## Near where a checkpoint lantern goes (length / 5 steps; it may shift a little off water).
+func _near_checkpoint(x: float, d: float) -> bool:
+	for c in range(1, 5):
+		var cx := length * c / 5.0
+		if x > cx - d and x < cx + d + 400.0:
+			return true
+	return false
 
 func _roof(rect: Rect2) -> void:
 	solids.append(rect)
@@ -419,10 +541,11 @@ func _build_struct(kind: String, x: float, gy: float, w: float, r: RandomNumberG
 			for i in tiers:
 				var tw := w + 40.0 - i * PAG_TAPER
 				_roof(Rect2(x - tw / 2.0, gy - PAG_H0 - i * PAG_DH, tw, 16.0))
-			_secret(x, gy - PAG_H0 - (tiers - 1) * PAG_DH - 32.0)
+			_secret(x - 80.0, gy - PAG_H0 - (tiers - 1) * PAG_DH - 32.0)   # on the top roof, beside the spire
 			s["top"] = gy - PAG_H0 - (tiers - 1) * PAG_DH
 		"dragon":
-			solids.append(Rect2(x - 77.0, gy - 126.0, 154.0, 126.0))   # a stone plinth you can climb (drawn 1.4x)
+			#solids.append(Rect2(x - 77.0, gy - 126.0, 154.0, 126.0))   # a stone plinth you can climb (drawn 1.4x)
+			solids.append(Rect2(x - DRAGON_PLINTH.x / 2.0, gy - DRAGON_PLINTH.y, DRAGON_PLINTH.x, DRAGON_PLINTH.y))   # the painted statue's plinth (owner art 2026-11-19)
 		"warriors":
 			if r.randf() < 0.4:
 				_secret(x + r.randf_range(-120.0, 120.0), gy - 40.0)   # buried behind the ranks
@@ -478,6 +601,27 @@ func _plan_traps() -> void:
 			foes.append({"kind": "blade", "x": fx, "y": ground_y(fx), "vx": 0.0, "vy": 0.0, "hp": 1, "face": -1,
 				"t": 0.0, "atk": 0.0, "hit": 0.0, "id": 1000 + i * 10 + j})
 
+## The sword this stage: 0 the plain katana, 1 silver (stage 21 on), 2 gold (Hard, stage 13 on).
+func blade() -> int:
+	if diff == 2 and stage >= GOLD_FROM:
+		return 2
+	return 1 if stage >= SILVER_FROM else 0
+
+## The silver sword (stage 21 on, not in Hard: the gold one outranks it).
+func silver() -> bool:
+	return blade() == 1
+
+func gold() -> bool:
+	return blade() == 2
+
+## Sword damage after the upgrade.
+func sword(dmg: float) -> float:
+	return dmg * [1.0, SILVER_MULT, GOLD_MULT][blade()]
+
+## 0 = day, 1 = sunset, 2 = dusk, 3 = pitch black (the order in NIGHT_STAGES).
+func night_level() -> int:
+	return NIGHT_STAGES.find(stage) + 1
+
 ## Night stages: dark lanterns along the road, lit by swinging the torch next to them.
 func _plan_night() -> void:
 	if not night:
@@ -485,7 +629,12 @@ func _plan_night() -> void:
 	var x := 700.0
 	while x < length - 300.0:
 		x += rng.randf_range(650.0, 1000.0)
-		if x < length - 300.0 and not _over_pit(x) and water_depth(x) <= 0.0:
+		# Owner 2026-11-20: never next to a checkpoint lantern.
+		var near_cp := false
+		for c in checkpoints:
+			if absf(x - c) < 450.0:
+				near_cp = true
+		if x < length - 300.0 and not near_cp and not _over_pit(x) and water_depth(x) <= 0.0:
 			night_lanterns.append({"x": x, "lit": false})
 
 ## Level, dry ground between x0 and x1 (nothing sits on a slope or in water).
@@ -591,6 +740,12 @@ func _tutorial() -> void:
 			tips = [[0.0, 900.0, "star"], [900.0, 1700.0, "bomb"]]
 		4:
 			tips = [[0.0, 900.0, "thrust"]]
+		SILVER_FROM:
+			if silver():
+				tips = [[0.0, 1400.0, "silver"]]
+		GOLD_FROM:
+			if gold():
+				tips = [[0.0, 1400.0, "gold"]]
 	if night:
 		tips.append([0.0, 1400.0, "torch"])
 
@@ -665,7 +820,11 @@ func _carve(cx: float, hw: float, depth: float, wet: bool) -> void:
 
 func _spawn_boss() -> void:
 	var k := boss_kind()
-	var hpb := int((12 + act() * 5) * [0.7, 1.0, 1.3][diff] * (0.75 if act() == 1 else 1.0))   # the first duel is a gentle one (owner 2026-11-15)
+	# var hpb := int((12 + act() * 5) * [0.7, 1.0, 1.3][diff] * (0.75 if act() == 1 else 1.0))   # the first duel is a gentle one (owner 2026-11-15)
+	# Owner 2026-11-21: the first boss was too easy on Normal (gentle on Easy only now); Tora was
+	# very hard on Normal: 25 % less health and damage (BOSS_NERF).
+	var hpb := int((12 + act() * 5) * [0.7, 1.0, 1.3][diff] * (0.75 if _gentle() else 1.0) * _nerf())
+	boss_owe = 0.0
 	boss = {"kind": k, "x": arena_x + VIEW_W - 260, "y": GROUND, "vx": 0.0, "vy": 0.0, "hp": hpb, "max": hpb,
 		"face": -1, "phase": "idle", "t": 1.2, "hit": 0.0, "n": 0}
 	events.append("boss")
@@ -792,7 +951,12 @@ func _player(dt: float, move: float, jump: bool, slash: bool, throw: bool, dash:
 			vy = -JUMP_V * 0.85
 			jumps = 2
 			events.append("jump")
-	if slash and slash_t <= 0.0:
+	#if slash and slash_t <= 0.0:
+	if slash:
+		slash_buf = SLASH_BUFFER
+	slash_buf = maxf(0.0, slash_buf - dt)
+	if slash_buf > 0.0 and slash_t <= 0.0:
+		slash_buf = 0.0
 		slash_t = SLASH_T
 		slash_hit = {}
 		jab = crouch
@@ -894,12 +1058,12 @@ func _thrust_hits() -> void:
 	for f in foes:
 		if f.hp > 0 and not thrust_hit.has(f.id) and r.intersects(_foe_box(f)):
 			thrust_hit[f.id] = true
-			_hit_foe(f, 2, facing)
+			_hit_foe(f, sword(2), facing)
 			if f.hp > 0:
 				_thrust_stop()
 	if not boss.is_empty() and boss.hp > 0 and not thrust_hit.has("boss") and r.intersects(boss_box()):
 		thrust_hit["boss"] = true
-		_hit_boss(1)
+		_hit_boss(sword(1))
 		_thrust_stop()
 
 func _thrust_stop() -> void:
@@ -927,11 +1091,11 @@ func _slash_hits() -> void:
 	for f in foes:
 		if f.hp > 0 and not slash_hit.has(f.id) and sr.intersects(_foe_box(f)):
 			slash_hit[f.id] = true
-			_hit_foe(f, 2 if air_dir == 2 else 1, facing)
+			_hit_foe(f, sword(2 if air_dir == 2 else 1), facing)
 			pogo = pogo or air_dir == 2
 	if not boss.is_empty() and boss.hp > 0 and not slash_hit.has("boss") and sr.intersects(boss_box()):
 		slash_hit["boss"] = true
-		_hit_boss(1)
+		_hit_boss(sword(1))
 		pogo = pogo or air_dir == 2
 	if pogo:
 		vy = -JUMP_V * 0.7   # a plunge that lands bounces you up again
@@ -970,9 +1134,9 @@ func _foe_box(f: Dictionary) -> Rect2:
 	return Rect2(f.x - w / 2, f.y - h, w, h)
 
 func boss_box() -> Rect2:
-	return Rect2(boss.x - 34, boss.y - 110, 68, 110)
+	return Rect2(boss.x - 38, boss.y - 130, 76, 130)   # owner art 2026-11-20: the painted bosses stand taller (was 68 x 110)
 
-func _hit_foe(f: Dictionary, dmg: int, dir: int, by_star: bool = false) -> void:
+func _hit_foe(f: Dictionary, dmg: float, dir: int, by_star: bool = false) -> void:
 	f.hp -= dmg
 	f.hit = 0.15
 	f.vx = dir * 200.0
@@ -995,7 +1159,7 @@ func _hit_foe(f: Dictionary, dmg: int, dir: int, by_star: bool = false) -> void:
 		events.append("hit")
 		events.append("red:%d:%d" % [int(f.x), int(f.y - 40)])   # damage dealt leaves a faint red mark (owner 2026-11-15)
 
-func _hit_boss(dmg: int) -> void:
+func _hit_boss(dmg: float) -> void:
 	boss.hp -= dmg
 	boss.hit = 0.15
 	events.append("bosshit")
@@ -1009,6 +1173,13 @@ func _hit_boss(dmg: int) -> void:
 ## from_x: where the blow came from; the hero is knocked away from it (owner 2026-11-15:
 ## a boss used to pin you and land every hit in a row, "one touch and you die").
 func _hurt(dmg: int, fell: bool = false, from_x: float = NAN) -> void:
+	if god:
+		if fell:
+			px = checkpoint_x   # F11: a fall or a deadly lake puts you back at the lantern, no harm
+			py = ground_y(px) - 200.0
+			vx = 0.0
+			vy = 0.0
+		return
 	if not fell and (hurt_t > 0.0 or dash_t > 0.0):
 		return   # a dash passes through attacks
 	if not fell and blocking and not is_nan(from_x) and signf(from_x - px) == float(facing):
@@ -1253,7 +1424,8 @@ func _boss(dt: float) -> void:
 			if boss.t > 0.0:
 				boss.vx = 0.0
 			else:
-				boss.vx = boss.face * 700.0 * p * (0.8 if act() == 1 else 1.0)
+				# boss.vx = boss.face * 700.0 * p * (0.8 if act() == 1 else 1.0)
+				boss.vx = boss.face * 700.0 * p * (0.8 if _gentle() else (0.9 if act() == 1 else 1.0))
 				if boss.x <= lo or boss.x >= hi or boss.t < -1.2:
 					_boss_rest()
 		"leap":
@@ -1267,7 +1439,8 @@ func _boss(dt: float) -> void:
 				for i in n:
 					var a := -0.5 + i * (0.6 / maxf(1, n - 1))
 					var v := Vector2(boss.face * 480.0 * p, 0).rotated(a * boss.face)
-					shots.append({"x": boss.x, "y": boss.y - 70, "vx": v.x, "vy": v.y, "mine": false, "life": 2.5})
+					shots.append({"x": boss.x, "y": boss.y - 70, "vx": v.x, "vy": v.y, "mine": false, "life": 2.5, "boss": true})
+				events.append("bossfan")
 				events.append("foethrow")
 				_boss_rest()
 	boss.vy += GRAV * dt
@@ -1276,19 +1449,41 @@ func _boss(dt: float) -> void:
 	if boss.y >= GROUND:
 		if boss.vy > 300:
 			events.append("slam")
+			events.append("bossland")
 			if on_ground and absf(dx) < (150 if act() == 1 else 220):
-				_hurt(1, false, boss.x)
+				_boss_hurt(1, boss.x)
 			if boss.phase == "leap":
 				_boss_rest()
 		boss.y = GROUND
 		boss.vy = 0.0
 	if boss_box().intersects(_box()):
-		_hurt(2 if boss.phase == "charge" and act() > 1 else 1, false, boss.x)
+		_boss_hurt(2 if boss.phase == "charge" and act() > 1 else 1, boss.x)
 
 func _boss_rest() -> void:
 	boss.phase = "idle"
 	boss.vx = 0.0
-	boss.t = maxf(0.7, 1.8 - act() * 0.14 - diff * 0.2) + (0.5 if act() == 1 else 0.0)
+	# boss.t = maxf(0.7, 1.8 - act() * 0.14 - diff * 0.2) + (0.5 if act() == 1 else 0.0)
+	boss.t = maxf(0.7, 1.8 - act() * 0.14 - diff * 0.2) + (0.5 if _gentle() else (0.15 if act() == 1 else 0.0))
+
+## The first duel is the gentle one on Easy only (owner 2026-11-21: too easy on Normal).
+func _gentle() -> bool:
+	return act() == 1 and diff == 0
+
+## Per-boss health / damage scale on Normal (owner 2026-11-21: Tora -25 %).
+const BOSS_NERF := {2: 0.75}
+func _nerf() -> float:
+	return float(BOSS_NERF.get(act(), 1.0)) if diff == 1 else 1.0
+
+## A boss blow: scaled by _nerf(); the fraction is carried so the hearts lost add up to x0.75.
+func _boss_hurt(dmg: int, from_x: float) -> void:
+	var f := _nerf()
+	if f >= 1.0 or god or hurt_t > 0.0 or dash_t > 0.0 or (blocking and signf(from_x - px) == float(facing)):
+		_hurt(dmg, false, from_x)   # unchanged blow, or one that _hurt turns away anyway
+		return
+	boss_owe += dmg * f
+	var take := floori(boss_owe + 0.5)
+	boss_owe -= take
+	_hurt(maxi(take, 0), false, from_x)
 
 func _shots(dt: float) -> void:
 	for s in shots:
@@ -1321,10 +1516,13 @@ func _shots(dt: float) -> void:
 					s.life = 0.0
 					break
 			if s.life > 0.0 and not boss.is_empty() and boss.hp > 0 and boss_box().has_point(pt):
-				_hit_boss(1)
+				_hit_boss(STAR_BOSS)
 				s.life = 0.0
 		elif _box().has_point(pt):
-			_hurt(1, false, s.x - s.vx)
+			if s.get("boss", false):
+				_boss_hurt(1, s.x - s.vx)
+			else:
+				_hurt(1, false, s.x - s.vx)
 			s.life = 0.0
 	shots = shots.filter(func(s): return s.life > 0.0)
 

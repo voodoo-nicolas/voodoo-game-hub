@@ -119,6 +119,12 @@ var account_status_btn: Button
 ## second tap -- on the same tile or another -- can't start a parallel flow.
 var busy: bool = false
 var download_overlay: Control
+const Voodoo = preload("res://scripts/common/voodoo.gd")
+var _options: Control          # Options, open as a layer over the hub (null = closed)
+var _options_look := ""        # _look_signature() when it opened
+const OPTIONS_SCENE := "res://scenes/hub/options.tscn"
+const LayoutD = preload("res://scripts/hub/layout_d.gd")
+var layout_d: Control   # Layout D, the main menu since 0.43 (null = the old home + browser)
 var _pc_updater: PcUpdater  # Windows self-update in progress
 var list_scroll: ScrollContainer
 ## The open category's header, pinned to the top of the list while its games
@@ -158,10 +164,18 @@ func _ready() -> void:
 	add_child(art_layer)
 	move_child(art_layer, 1)
 
-	_build_browser_view()
-	_build_home_view()
-	resized.connect(_apply_home_orientation)
-	_apply_home_orientation()
+	# Layout D (owner 2026-11-20): rail + Home + grids replace the home view and the Game
+	# Browser (their code stays; HUB_OLD_MENU=1 brings them back for comparison).
+	if OS.get_environment("HUB_OLD_MENU") != "1":
+		layout_d = LayoutD.new()
+		add_child(layout_d)
+		layout_d.setup(self)
+		get_tree().quit_on_go_back = false   # Android back moves inside the menu first
+	else:
+		_build_browser_view()
+		_build_home_view()
+		resized.connect(_apply_home_orientation)
+		_apply_home_orientation()
 
 	# .unbind(2) rather than a lambda on purpose: Godot only auto-disconnects a
 	# signal when the connected Callable points at the freed object. A lambda is
@@ -175,6 +189,7 @@ func _ready() -> void:
 	Social.friends_changed.connect(_update_friend_badge)
 	Social.set_game("")  # back in the menus: friends see "in the menus"
 	Social.sync_awards()  # badges earned in the game just played become Viral XP
+	HubData.sync_favorites()  # ★ changed on another device show here too
 	Consent.sync()  # my acceptance of the Terms/Privacy, once per account + version
 	CrisisHelp.refresh(self, Config.CRISIS_URL)  # newer helpline numbers, at most once a day
 	_update_friend_badge()
@@ -182,8 +197,17 @@ func _ready() -> void:
 	# A newer live manifest can add games or change versions while the hub is
 	# open. Plain method connection, not a lambda -- see CLAUDE.md gotcha.
 	Catalog.catalog_changed.connect(_on_catalog_changed)
+	Store.changed.connect(_rebuild_list)  # trials, purchases: tile tags change
+	Store.refresh()
 	Catalog.refresh_manifest(Config.MANIFEST_MAX_AGE_SEC)
-	_rebuild_list()
+	# _rebuild_list()
+	# Owner 2026-11-20 (lag): netflix.setup() above already built the list; building it a
+	# second time cost ~0.8 s on a PC on every hub entry. The classic list still needs it.
+	if netflix == null and layout_d == null:
+		_rebuild_list()
+	# Options' scene loads on a worker thread while the home shows: the first ⚙ tap is quick too.
+	if ResourceLoader.load_threaded_get_status(OPTIONS_SCENE) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(OPTIONS_SCENE)
 	_refresh_home()
 	_show_home(false)
 	_animate_home()
@@ -231,6 +255,12 @@ func _on_catalog_changed() -> void:
 
 ## Android back: the browser goes back to the home view.
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and layout_d != null:
+		if not get_tree().get_nodes_in_group("modal_overlay").filter(func(n): return n.is_visible_in_tree() and n != layout_d._dim).is_empty():
+			return   # a dialog / the Options layer handles its own back
+		if not layout_d.handle_back():
+			get_tree().quit()   # on Home: leave the app, as before
+		return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and browser_view and browser_view.visible \
 			and get_tree().get_nodes_in_group("modal_overlay").filter(func(n): return n.is_visible_in_tree()).is_empty():
 		if netflix != null and netflix.handle_back():
@@ -366,6 +396,9 @@ func _apply_home_orientation() -> void:
 		games_btn.custom_minimum_size.y = 124
 
 func _refresh_home() -> void:
+	if layout_d != null:
+		layout_d.refresh_home()
+		return
 	if continue_box == null:
 		return
 	for c in continue_box.get_children():
@@ -507,12 +540,14 @@ func _hub_pill(text: String, color: Color) -> Button:
 	return b
 
 func _show_home(animate: bool = true) -> void:
+	if layout_d != null:
+		return   # Layout D has no separate browser to slide away from
 	_set_category_art("")
 	_slide_to(false, animate)
 	_refresh_home()
 
 func _show_browser() -> void:
-	if busy:
+	if busy or layout_d != null:
 		return
 	_rebuild_list()
 	_apply_category_art()
@@ -859,14 +894,61 @@ func _resume_last_game() -> void:
 	for category in Catalog.categories:
 		for entry in category.get("games", []):
 			var game: Dictionary = Catalog.get_game(entry.get("id", ""))
-			if game.get("scene", "") == scene and Catalog.state_of(game) == Catalog.STATE_READY:
+			if game.get("scene", "") == scene and Catalog.state_of(game) == Catalog.STATE_READY 					and Store.access(game).allowed:
 				busy = true
 				call_deferred("_launch", game, false)
 				return
 
 func _open_options() -> void:
-	if not busy:
-		get_tree().change_scene_to_file("res://scenes/hub/options.tscn")
+	# if not busy:
+	# 	get_tree().change_scene_to_file("res://scenes/hub/options.tscn")
+	# Owner 2026-11-20: menu <-> Options lagged -- the hub was freed on the way in and rebuilt
+	# from scratch on the way back (~2 s on a PC). Options now opens as a layer over the hub,
+	# which stays alive: back is instant. A look change (text size, theme, language...)
+	# rebuilds the hub once, on close.
+	if busy or _options != null:
+		return
+	_options_look = _look_signature()
+	var scene: PackedScene
+	if ResourceLoader.load_threaded_get_status(OPTIONS_SCENE) == ResourceLoader.THREAD_LOAD_LOADED:
+		scene = ResourceLoader.load_threaded_get(OPTIONS_SCENE)   # preloaded while the home showed
+	else:
+		scene = load(OPTIONS_SCENE)
+	var o = scene.instantiate()
+	o.as_overlay = true
+	o.add_to_group("modal_overlay")   # the hub's own back handling stays out of the way
+	add_child(o)
+	_options = o
+	o.closed.connect(_on_options_closed)
+	o.play_open()
+
+func _on_options_closed() -> void:
+	_options = null
+	if _look_signature() != _options_look:
+		get_tree().change_scene_to_file("res://scenes/hub/hub.tscn")   # built with the new look
+		return
+	_update_account_status()
+	_update_friend_badge()
+	_refresh_home()
+
+## HubData.sync_favorites() brought another device's ★ list: redraw what shows them.
+func favorites_synced() -> void:
+	_rebuild_list()
+	_refresh_home()
+
+## Leaving the hub (a game, another screen, quitting): collect the Options preload so the
+## loader doesn't keep it (or a half-done load) alive after the hub is gone.
+func _exit_tree() -> void:
+	get_tree().quit_on_go_back = true   # games keep Android's default back
+	var st := ResourceLoader.load_threaded_get_status(OPTIONS_SCENE)
+	if st == ResourceLoader.THREAD_LOAD_LOADED or st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		ResourceLoader.load_threaded_get(OPTIONS_SCENE)
+
+## What, if changed in Options, needs the hub rebuilt (sizes, colours and text are fixed at build).
+func _look_signature() -> String:
+	return var_to_str([Settings.text_size, Settings.theme, Settings.hub_layout, Settings.menu_fx,
+		Settings.reduce_motion, Settings.safety, Settings.is_lite(), TranslationServer.get_locale(),
+		Voodoo.is_on(), Settings.invites, Settings.rail_fixed])
 
 func _gap(h: float) -> Control:
 	var c := Control.new()
@@ -891,6 +973,9 @@ func _update_friend_badge() -> void:
 
 ## The top bar's Profile button: the player's name, or "Sign In".
 func _update_account_status() -> void:
+	if layout_d != null:
+		layout_d.update_account()
+		return
 	if profile_btn == null:
 		return
 	if Auth.is_logged_in():
@@ -951,6 +1036,9 @@ const GLASS := 0.78
 ## a header button's own `pressed` signal, and Godot refuses to free a node whose
 ## signal is still emitting, leaking it instead.
 func _rebuild_list() -> void:
+	if layout_d != null:
+		layout_d.rebuild()
+		return
 	if netflix != null:
 		netflix.rebuild()
 		return
@@ -1142,6 +1230,11 @@ func _make_tile(game: Dictionary, heading: String = "") -> Control:
 		state_color = pal.soon
 		tag_text = "🔒 " + Catalog.age_reason(game)
 
+	# Store tags (trial days left, try free, unlock) replace Play / Download.
+	var store_badge: Dictionary = Store.badge(game) if available else {}
+	if not store_badge.is_empty() and state != Catalog.STATE_NEEDS_APP_UPDATE:
+		tag_text = store_badge.text
+
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(0, 128)
 	var sb: StyleBoxFlat
@@ -1221,7 +1314,8 @@ func _make_tile(game: Dictionary, heading: String = "") -> Control:
 	var tag := Label.new()
 	tag.text = tag_text
 	tag.add_theme_font_size_override("font_size", 22)
-	tag.add_theme_color_override("font_color", state_color)
+	tag.add_theme_color_override("font_color",
+			pal[store_badge.color] if not store_badge.is_empty() and state != Catalog.STATE_NEEDS_APP_UPDATE else state_color)
 	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(tag)
 
@@ -1256,7 +1350,8 @@ func _on_star(id: String, star: Button) -> void:
 ## already knows whether an update exists. Offline, a downloaded game just
 ## launches, and a failed update download falls back to the copy on disk.
 func _on_tile_pressed(id: String) -> void:
-	if busy or (browser_view.visible and drag.moved):
+	# if busy or (browser_view.visible and drag.moved):
+	if busy or (browser_view != null and browser_view.visible and drag != null and drag.moved):
 		return
 	var game: Dictionary = Catalog.get_game(id)
 	if game.is_empty():
@@ -1275,6 +1370,14 @@ func _on_tile_pressed(id: String) -> void:
 			{"text": tr("Later"), "action": Callable()},
 		])
 		return
+	# The store (docs/monetization/PLAN.md): opens the paywall instead when the
+	# game isn't unlocked; with the store switched off it just carries on.
+	Store.gate(game, _open_game.bind(id))
+
+func _open_game(id: String) -> void:
+	if busy or not is_inside_tree():
+		return
+	var game: Dictionary = Catalog.get_game(id)
 	if Catalog.needs_download(id):
 		_start_download(game)
 	else:
@@ -1287,6 +1390,7 @@ func _launch(game: Dictionary, show_intro: bool = true) -> void:
 	var error: String = Catalog.mount(game.id)
 	if error == "":
 		HubData.record_play(str(game.id))
+		Auth.note_play()   # signed out: the device now holds a guest's progress (asked about on sign-in)
 		Social.set_game(str(game.id))
 	if error == "":
 		BootCover.cover(get_tree())  # hides the orientation switch while the game loads

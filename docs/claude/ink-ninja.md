@@ -34,3 +34,97 @@ Tests: `tools/test_ink_ninja.gd` (`godot --headless --script`), shots: `tools/sh
 - Less telling: no stage/chapter numbers on screen, How to Play = the controller layout only.
 - Not built: the weekly-bridge variants (only one drawbridge type), interiors you enter through doors (houses are open
   at the front), real statues as solids beyond the dragon plinth, a distinct torch-only sword for non-night stages.
+
+## Round 13 (owner, 2026-11-19)
+- **Owner artwork** in `games/ink_ninja/art/` (cut from `D:/Dev/Minigame Art/ink ninja/artwork`: white made transparent,
+  saturation 45 %, slightly warm, max 420 px). Drawn by `scenery.art(c, name, X, Y, h, k, flip)` (false when missing ->
+  the drawn fallback). Komainu, dragon (plinth solid `DRAGON_PLINTH` 200x78, statue `DRAGON_H` 470) and shrine use it;
+  new decor kinds `kitsune`, `jizo`, `lantern`, `bell`, `gate` (village pool) and `nio`, `ruin_house`, `ruin_stones` (ruins).
+  New kinds change the stage layouts. The pagoda stays drawn (its roofs are climbable solids) with a stone base,
+  bracket bands, railed balconies and a nine-ring spire; the drawn komainu/dragon were redrawn too (fallback only now).
+- **Pickups**: `engine.scrolls` are drawn as gold koban coins (goal text "Collect %d gold coins"); secrets are jade
+  magatama (pagoda one sits on the top roof beside the spire).
+- **Less telling**: no "A secret!" / "You reached the top" text (sound + sparks only); the two secret badges say
+  "Keep playing to find out." (`desc` in `ink_ninja_help.gd`).
+
+## Round 14 (owner, 2026-11-20)
+- **Phone zoom** (`_fit_field`): the field is scaled up to 1.4x as far as the screen still shows the whole
+  arena width (`VIEW_W`); the cut height comes mostly off the sky and follows the hero up. `dark` is a child of the field.
+- Pagodas a fainter brown; no red-tree hint text or "walk up" toast.
+- Owner art sits on the ground (`scenery._bottom_pad` drops the picture's empty bottom rows, sinks 10 px). Komainu pair
+  stands 230-320 apart (`STRUCT_W` 860). Decor lantern is 150 tall; checkpoint + night lanterns use the same picture
+  (grey when unlit, glow when lit; drawn lantern is the fallback).
+- `_prop`: each decor picture gets size 80-125 %, a contact shadow, a seed-picked mist veil, ground mist, and for a third
+  a pine trunk in front.
+- Pines: feathered dry-brush tiers (`_pine_span`), darker, plus a dark near row (`pines_near`).
+- Not built: the intro video `D:/Dev/hub/ink ninja final1.mp4` (95 MB mp4; Godot plays only Ogg Theora).
+- Test keys: **F9** jumps to the stage end (gate / boss), **F10** 1500 units ahead (keyboard only).
+- Landscape touch screens zoom to 1.9x (like portrait), the boss arena eases out to fit; the field slides so the hero stays at 38 % of the visible width.
+
+## Round 15 (owner, 2026-11-20)
+- **No drawn statues left**: Akita uses `art/akita.png` when added, else the komainu picture; terracotta
+  warriors use `art/warrior.png` (a row of three) when added, else the nio picture. Drawn versions stay as the last fallback.
+  Image-gen prompts for those two, the bosses and the other statues: `docs/ink_ninja/art_prompts.md`.
+- **Night stages back to back**: `NIGHT_STAGES` [17, 18, 19] (act 5, was 6/14/23); `engine.night_level()` 1 sunset
+  (dim 0.5, red-orange shade, no stars), 2 dusk (0.75, purple), 3 pitch black (0.97). Stage 19 is also a ruins stage.
+- Night lanterns keep 450 units from checkpoint lanterns; decor stone lanterns are skipped near checkpoints (`_near_checkpoint`).
+- **Silver sword** from stage 21 (after the act-5 boss): `engine.sword()` x1.25 (`SILVER_MULT`), silver blade with a glint, tip "silver".
+- **Stars on bosses** do 0.67 (`STAR_BOSS`); on foes still 1 (regular foes have 1 hp). Hp values are floats now.
+
+## Round 16 (owner, 2026-11-20)
+- **Art tool** `tools/ink_ninja_art.py` cuts `D:/Dev/Minigame Art/ink ninja/artwork/2` (paper -> alpha by un-blending
+  from the paper colour). Statues -> `games/ink_ninja/art/` (akita, bonsai, dragon_rock / _coil / _snake, komainu2_l/_r,
+  lion_a/_b, nio2, warrior / _b / _c; saturation 45 %). Boss poses -> `games/ink_ninja/art/boss/<boss>_<pose>.png`
+  (8 poses: idle, wind, strike, cast, air, hit, stagger, dead; saturation 60 %; imported lossy WebP 0.82) and
+  `<boss>_<pose>_hard.png`. Feet anchors / facing in the generated `ink_ninja_poses.gd`. The pose table (which picture
+  is which pose, body boxes) is at the top of the tool; re-run it after new pictures, then `godot --import`.
+- **Painted bosses** (`_draw_pose`, `_boss_pose` in the game): wind-up = the telegraph, strike = charge, air = leap,
+  cast = fan (held 0.45 s after the shots, engine event `bossfan`), hit = flinch, stagger for 0.7 s each time a third
+  of the health goes, dead = the body lies there and fades (`corpse`). Drawn `BOSS_H` 175 tall; `boss_box` grew to
+  76 x 130 to match. The drawn bosses stay as the fallback.
+- **Statues**: `STRUCT_ART` lists the pictures per kind; `_pick_art` picks a variant and never puts more than
+  `MAX_SAME` (4) of one picture in a stage (tested). New kinds `lion`, `bonsai`, `dragon2` (no solid; the old `dragon`
+  keeps its climbable plinth). Warriors stand as three different pictures.
+- **Hard** opens once the story is beaten on Normal (or Hard): `user://ink_ninja_unlock.json`; the Landing shows
+  "Hard 🔒" and a dialog until then. A Hard run already saved still resumes. Hard bosses use the `_hard` pictures
+  (effects repainted in rainbow colour by the tool; the owner's 5hard / 6hard are the Calligrapher's and Lord Shu's
+  cast poses) plus colour wisps, bursts on hit / fan / landing / defeat (`_hard_fx`) and colour orbs for their shots.
+- **Swords**: silver from stage 21 (after boss 5) on Easy/Normal; **gold** in Hard from stage 13 (after boss 3),
+  x1.33 (`GOLD_FROM`, `GOLD_MULT`, `engine.blade()`), tip "gold". Both leave a soft trail (`_blade_trail`, kept
+  relative to the hero's feet, `TRAIL_T` 0.16 s, plain lines).
+- Not built: per-boss move sets are still the four old ones; the rainbow colouring
+  also tints weapons that stick out of the body box (spear and naginata tips).
+- **Swing buffer** (owner: "A sticky / not responsive"): a Swing pressed while a cut is still playing (`SLASH_T`
+  0.22 s) used to be dropped; now it is kept `SLASH_BUFFER` 0.25 s and fires when the cut ends (tested). The shared pad
+  already lets go of every button when it hides (cutscenes) or the tree pauses.
+- **Intro film** (`games/ink_ninja/intro.ogv`, 12 s, 720p Theora, 2.6 MB; owner's mp4 converted with
+  `ffmpeg -vf scale=-2:720 -c:v libtheora -q:v 6 -c:a libvorbis -q:a 4`): plays every time the game opens (app or hub),
+  over the Landing, before its music; tap or Skip ends it. Not replayed when the pause menu's 🏠 Home reloads the
+  scene (`_exit_tree` stamps the tree meta `ink_ninja_left`; a reopen within 2 s counts as that reload). It runs with
+  `PROCESS_MODE_ALWAYS` because the Landing pauses the tree (it froze on a black first frame).
+
+## Solid sprites + PC key labels (owner playtest, 2026-11-20)
+- New statues / boss poses were half see-through inside (the paper cut turned pale fur / stone into alpha).
+  `tools/ink_ninja_art.py` `solid()` now fills the small gaps inside each silhouette (opaque, painting colour);
+  big openings (under the bonsai table, smoke rings) and gaps crossing a boss's body box stay cut (`HOLE_MAX`).
+  Anchors (`ink_ninja_poses.gd`) unchanged.
+- "A won't swing after jump / crouch / run" on PC = Windows touchpad ignoring taps while typing (not the game).
+  On a PC without a touchscreen the Pad buttons now show their key: Swing (J), Thrust (L), Star (K), Block (I), Bomb (B).
+
+## Playtest fixes (owner, 2026-11-21)
+- **Gate Warden** (act 1) on Normal: full health (17, was 12), charge 0.9x (was 0.8x), rest +0.15 s (was +0.5 s).
+  The gentle first duel is Easy only now (`engine._gentle()`).
+- **Tora** (act 2) on Normal: health and damage x0.75 (`BOSS_NERF`, `_nerf()`). Hearts are whole, so a boss
+  blow goes through `_boss_hurt()`, which carries the fraction (`boss_owe`): 8 charges of 2 cost 12 hearts.
+- Painted boss **hit tint** was a red multiply that read as his skin changing colour: now a short light flash.
+- **Spike-board slams** shook the screen from anywhere on the stage (every 3.4 s from stage 5): only a board
+  that is down within 300 units of the hero shakes it now, and less (3, was 5).
+- **Coins / magatama** jittered while running: their bob/turn phase used the screen x; it uses the world x now.
+- Test keys: **F7 / G / Caps Lock / F11** invincible on / off, **F5** full stars + bombs, **F6** full hearts (laptop F-keys may need Fn); invincible (`engine.god`, not saved; a fall puts you back at the lantern).
+
+## Dip backdrop (owner photo, 2026-11-23)
+- Where the land dips below the ground line (600) the backdrop ended in a straight line (fog bands and trunks stopped at 600).
+  `_fog` now carries its mist on to the bottom of the field and `_trunks` draws each trunk on down past the ground line.
+- Swing taps on a laptop touchpad that "sometimes" do nothing: the pad and the game's Swing queue + 0.25 s buffer were
+  checked again and drop nothing they receive; Windows' touchpad tap delay (Settings > Touchpad > Taps > sensitivity)
+  swallows the tap before the game sees it. A physical touchpad click or the J key always reaches the game.

@@ -1,0 +1,432 @@
+extends Control
+
+## Archery Clash 2D (id sky_archers): real-time stickman archery on floating islands (not turn based). Drag back
+## like a slingshot, let go to fire; archers on the other islands reload and shoot at you
+## meanwhile. Headshots, coins, unlockable arrows (fire / ice / blast), shield, triple, helmet.
+## All art is drawn in code. Landing menu style: S7 Cinema (docs/MENU_STYLES.md), chosen
+## because the last Arcade game used S6 and the dark-blue night look suits it.
+
+const SkyEngine = preload("res://scripts/games/sky_archers/sky_archers_engine.gd")
+const Orientation = preload("res://scripts/common/orientation.gd")
+const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
+const UI = preload("res://scripts/common/ui.gd")
+const HomeKit = preload("res://scripts/games/sky_archers/home_kit.gd")
+const MenuStyles = preload("res://scripts/games/sky_archers/menu_styles.gd")
+const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const HELP := preload("res://scripts/games/sky_archers/sky_archers_help.gd")
+const TITLE_FOR_HOME := HELP.TITLE
+
+const LEVELS := ["Easy", "Normal", "Hard"]
+const KIND_ICON := ["➳", "🔥", "❄", "💥"]
+const KIND_NAME := ["Arrow", "Fire", "Ice", "Blast"]
+const ORANGE := Color("ff8a1e")
+const GREEN := Color("22ee77")
+const BAR_H := 96.0   # bottom arrow bar height, screen px
+const TOP_H := 96.0   # HUD height, screen px
+
+var info = null  # GameInfo; null on apps without it, so guard every use
+var home  # HomeKit
+var engine
+var started := false
+var level := 1
+var kind := 0
+var dragging := false
+var drag_from := Vector2.ZERO   # screen
+var drag_to := Vector2.ZERO
+var end_dialog: Control
+var kind_buttons: Array = []
+var shop_buttons := {}
+var shop_box: VBoxContainer
+var bar_box: HBoxContainer
+var anim_t := 0.0
+var hint_t := 0.0
+var shown_hit := 0.0   # red flash when hurt
+
+func _ready() -> void:
+	preload("res://scripts/games/sky_archers/sky_archers_i18n.gd").install(self)
+	Orientation.lock_landscape()
+	engine = SkyEngine.new()
+	engine.rng.randomize()
+	_build_ui()
+
+func _build_ui() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	theme = HomeKit.neon_theme()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	gui_input.connect(_on_input)
+	resized.connect(_layout)
+
+	var pause_btn := Button.new()
+	pause_btn.text = "⏸"
+	pause_btn.custom_minimum_size = Vector2(76, 64)
+	pause_btn.position = Vector2(16, 20)
+	pause_btn.pressed.connect(_on_pause)
+	add_child(pause_btn)
+
+	# Arrow bar along the bottom.
+	bar_box = HBoxContainer.new()
+	bar_box.add_theme_constant_override("separation", 8)
+	bar_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(bar_box)
+	for i in SkyEngine.KINDS.size():
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(150, 76)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 24)
+		b.pressed.connect(_pick_kind.bind(i))
+		bar_box.add_child(b)
+		kind_buttons.append(b)
+
+	# Shop down the left side.
+	shop_box = VBoxContainer.new()
+	shop_box.add_theme_constant_override("separation", 10)
+	add_child(shop_box)
+	for item in ["shield", "triple", "helmet"]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(150, 84)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 22)
+		b.pressed.connect(_buy.bind(item))
+		shop_box.add_child(b)
+		shop_buttons[item] = b
+
+	end_dialog = UI.build_dialog("", [
+		{"text": tr("Play Again"), "action": _restart},
+		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
+	], true)
+	add_child(end_dialog)
+
+	if ResourceLoader.exists(GAME_INFO_PATH):
+		info = load(GAME_INFO_PATH).new(HELP)
+	var modes: Array = []
+	for i in LEVELS.size():
+		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "row": "cpu",
+			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
+	home = HomeKit.new({
+		"landing": "cinema",
+		"landing_style": MenuStyles,
+		"help": HELP,
+		"info": info,
+		"accent": ORANGE,
+		"solo_heading": "Survival",
+		"subtitle": "Pull back, aim, fire. They shoot back in real time.",
+		"logo": _draw_home_logo,
+		"modes": modes,
+		"restart": _restart,
+		"helps": [{"text": "❤ Heal", "how": "Restores half of your health.", "action": _help_heal}],
+		"board": "Best kills",
+		"board_note": "Most archers defeated in one run, at any level.",
+	})
+	add_child(home)
+	if info:
+		add_child(info)
+	var drawer := SettingsDrawer.new()
+	drawer.set("default_frac", 0.05)
+	add_child(drawer)
+	_layout()
+	_refresh_buttons()
+
+func _layout() -> void:
+	if bar_box == null:
+		return
+	bar_box.position = Vector2(0, size.y - BAR_H + 10)
+	bar_box.size = Vector2(size.x, 76)
+	shop_box.position = Vector2(12, TOP_H + 16)
+
+# ---------- flow ----------
+
+func _new_game(l: int) -> void:
+	level = l
+	_restart()
+
+func _restart() -> void:
+	engine.reset(level)
+	started = true
+	kind = 0
+	dragging = false
+	hint_t = 0.0
+	end_dialog.visible = false
+	_refresh_buttons()
+
+func _help_heal() -> bool:
+	return started and engine.heal(0.5)
+
+func _game_over() -> void:
+	started = false
+	dragging = false
+	if info:
+		info.result("loss")
+		info.high("Best kills", engine.kills)
+		info.add("Archers defeated", engine.kills)
+		info.add("Headshots", engine.headshots)
+	var msg := tr("Archers defeated: %d") % engine.kills + "\n" + tr("Headshots: %d") % engine.headshots
+	if info:
+		msg += "\n" + info.summary(["Best kills"])
+	end_dialog.get_meta("message_label").text = tr("You fell!") + "\n" + msg
+	end_dialog.visible = true
+	_sfx("lose")
+
+func _pick_kind(i: int) -> void:
+	if started and engine.is_unlocked(i):
+		kind = i
+		_refresh_buttons()
+
+func _buy(item: String) -> void:
+	if started and engine.buy(item):
+		_sfx("tap")
+		_refresh_buttons()
+
+func _refresh_buttons() -> void:
+	for i in kind_buttons.size():
+		var b: Button = kind_buttons[i]
+		var open: bool = engine.is_unlocked(i)
+		b.disabled = not open
+		if open:
+			b.text = "%s %s" % [KIND_ICON[i], tr(KIND_NAME[i])]
+		else:
+			b.text = "🔒 %d" % SkyEngine.UNLOCK_KILLS[i]
+		b.modulate = Color(1, 1, 1) if i != kind else Color(1.0, 0.85, 0.35)
+	var names := {"shield": "🛡 %s", "triple": "➳➳➳ %s", "helmet": "⛑ %s"}
+	var tr_names := {"shield": tr("Shield"), "triple": tr("Triple"), "helmet": tr("Helmet")}
+	for item in shop_buttons:
+		var b: Button = shop_buttons[item]
+		var extra := ""
+		if item == "shield" and engine.shield > 0:
+			extra = " x%d" % engine.shield
+		elif item == "triple" and engine.triple > 0:
+			extra = " x%d" % engine.triple
+		elif item == "helmet" and engine.helmet:
+			extra = " ✓"
+		b.text = (names[item] % tr_names[item]) + extra + "\n🪙 %d" % int(SkyEngine.PRICES[item])
+		b.disabled = engine.coins < int(SkyEngine.PRICES[item]) or (item == "helmet" and engine.helmet)
+
+# ---------- loop ----------
+
+var _btn_t := 0.0
+
+func _process(delta: float) -> void:
+	anim_t += delta
+	if not started:
+		queue_redraw()
+		return
+	delta = minf(delta, 0.05)
+	hint_t += delta
+	shown_hit = maxf(0.0, shown_hit - delta)
+	engine.step(delta)
+	for ev in engine.events:
+		match ev:
+			"shoot":
+				_sfx("tick")
+			"hit", "head", "kill", "blast":
+				_sfx("hit")
+			"hurt":
+				shown_hit = 0.35
+				_sfx("hit")
+				if Settings_vibrate():
+					Input.vibrate_handheld(40)
+			"shield":
+				_sfx("tap")
+	engine.events.clear()
+	_btn_t += delta
+	if _btn_t > 0.25:
+		_btn_t = 0.0
+		_refresh_buttons()
+	if engine.over:
+		_game_over()
+	queue_redraw()
+
+func Settings_vibrate() -> bool:
+	var s = get_node_or_null("/root/Settings")
+	return s != null and s.get("vibration") == true
+
+# ---------- input (mouse only: phones also send emulated mouse for touches) ----------
+
+func _s() -> float:
+	return minf(size.x / SkyEngine.W, (size.y - TOP_H - BAR_H) / SkyEngine.H)
+
+func _origin() -> Vector2:
+	return Vector2((size.x - SkyEngine.W * _s()) * 0.5, TOP_H + (size.y - TOP_H - BAR_H - SkyEngine.H * _s()) * 0.5)
+
+func _pull() -> Vector2:
+	return (drag_from - drag_to) / _s()
+
+func _on_input(event: InputEvent) -> void:
+	if not started:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if engine.can_draw():
+				dragging = true
+				drag_from = event.position
+				drag_to = event.position
+		elif dragging:
+			dragging = false
+			engine.fire_player(_pull(), kind)
+			if kind == 3 or true:
+				pass
+	elif event is InputEventMouseMotion and dragging:
+		drag_to = event.position
+
+# ---------- drawing ----------
+
+func _w2s(p: Vector2) -> Vector2:
+	return _origin() + p * _s()
+
+func _draw() -> void:
+	var w := size.x
+	var h := size.y
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
+		PackedColorArray([Color("0b1d4d"), Color("0b1d4d"), Color("123b86"), Color("123b86")]))
+	_draw_scenery(w, h)
+	draw_set_transform(_origin(), 0.0, Vector2(_s(), _s()))
+	if started or engine.hp > 0.0 or true:
+		_draw_world()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if shown_hit > 0.0:
+		draw_rect(Rect2(0, 0, w, h), Color(1, 0.1, 0.1, shown_hit * 0.35))
+	_draw_hud(w)
+	if started and engine.kills == 0 and hint_t < 9.0 and not dragging:
+		var f := ThemeDB.fallback_font
+		draw_string(f, Vector2(0, h - BAR_H - 14), tr("Drag back to aim, let go to fire"), HORIZONTAL_ALIGNMENT_CENTER, w, 30, Color(1, 1, 1, 0.8))
+
+func _draw_scenery(w: float, h: float) -> void:
+	var f := fmod(anim_t * 6.0, w + 400.0)
+	for c in [[0.15, 0.30, 90.0], [0.55, 0.22, 120.0], [0.85, 0.40, 80.0]]:
+		var cx: float = fposmod(w * c[0] - f * 0.3, w + 300.0) - 150.0
+		var r: float = c[2]
+		draw_circle(Vector2(cx, h * c[1]), r, Color(1, 1, 1, 0.05))
+		draw_circle(Vector2(cx + r * 0.9, h * c[1] + 14), r * 0.7, Color(1, 1, 1, 0.05))
+	# far floating rocks
+	for rk in [[0.30, 0.78, 150.0], [0.62, 0.86, 200.0], [0.93, 0.74, 120.0]]:
+		var p := Vector2(w * rk[0], h * rk[1])
+		var rw: float = rk[2]
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-rw, 0), p + Vector2(rw, 0), p + Vector2(rw * 0.3, rw * 0.6), p + Vector2(-rw * 0.2, rw * 0.8)]),
+			Color(0.05, 0.14, 0.38, 0.55))
+
+func _draw_island(pos: Vector2, half: float, col: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([pos + Vector2(-half, 0), pos + Vector2(half, 0),
+		pos + Vector2(half * 0.55, 70), pos + Vector2(half * 0.1, 120), pos + Vector2(-half * 0.45, 64)]), Color("14274f"))
+	draw_rect(Rect2(pos.x - half, pos.y - 4, half * 2.0, 16), col)
+
+func _draw_world() -> void:
+	_draw_island(SkyEngine.PLAYER_FEET, 140.0, Color("2b4f9a"))
+	for e in engine.enemies:
+		_draw_island(e.pos, 110.0, Color("2b4f9a"))
+	# enemies
+	for e in engine.enemies:
+		var dying: bool = e.hp <= 0
+		var col := GREEN
+		if e.frozen > 0.0:
+			col = Color("9fe8ff")
+		if e.flash > 0.0:
+			col = Color("ffffff")
+		if dying:
+			col.a = clampf(e.dying / 0.6, 0.0, 1.0)
+		var dir := Vector2(-1.0, -0.25).normalized()
+		_stickman(e.pos, col, dir, e.windup, true, e.hp > 0 and e.maxhp > 0)
+		if not dying:
+			var bw := 70.0
+			var fr := float(e.hp) / float(e.maxhp)
+			draw_rect(Rect2(e.pos.x - bw * 0.5, e.pos.y + 18, bw, 8), Color(0, 0, 0, 0.5))
+			draw_rect(Rect2(e.pos.x - bw * 0.5, e.pos.y + 18, bw * fr, 8), Color("77ff66"))
+	# player
+	var pdir := Vector2(1.0, -0.35).normalized()
+	var wind := 0.0
+	if dragging:
+		pdir = _pull().normalized()
+		wind = clampf(_pull().length() / SkyEngine.PULL_MAX, 0.0, 1.0)
+	_stickman(SkyEngine.PLAYER_FEET, ORANGE, pdir, wind, false, true)
+	if engine.shield > 0:
+		draw_arc(SkyEngine.PLAYER_FEET + Vector2(0, -56), 72.0, 0.0, TAU, 32, Color(0.3, 1, 0.6, 0.7), 4.0)
+	# aim guide
+	if dragging and _pull().length() >= SkyEngine.PULL_MIN:
+		var pts: PackedVector2Array = engine.preview(_pull())
+		for i in pts.size():
+			var a := 1.0 - float(i) / pts.size()
+			draw_rect(Rect2(pts[i] - Vector2(4, 4), Vector2(8, 8)), Color(1, 1, 1, 0.8 * a))
+	# arrows
+	for a in engine.arrows:
+		var d: Vector2 = a.vel.normalized() if a.stuck < 0.0 else a.vel.normalized()
+		var col2 := Color("f2d08a") if a.owner == 0 else Color("9cffb0")
+		match a.kind:
+			"fire":
+				col2 = Color("ff7a2a")
+			"ice":
+				col2 = Color("9fe8ff")
+			"blast":
+				col2 = Color("ff4a6a")
+		var alpha := 1.0 if a.stuck < 0.0 else clampf(1.0 - a.stuck / 1.4, 0.0, 1.0)
+		col2.a = alpha
+		draw_line(a.pos - d * 34.0, a.pos, col2, 4.0)
+		draw_line(a.pos, a.pos - d * 10.0 + d.orthogonal() * 6.0, col2, 3.0)
+		draw_line(a.pos, a.pos - d * 10.0 - d.orthogonal() * 6.0, col2, 3.0)
+	for b in engine.bursts:
+		var k: float = b.t / 0.4
+		draw_arc(b.pos, b.r * (0.4 + 0.6 * k), 0.0, TAU, 28, Color(1, 0.5, 0.3, 1.0 - k), 8.0)
+	var f := ThemeDB.fallback_font
+	for p in engine.popups:
+		var a2: float = 1.0 - p.t / 0.9
+		var txt: String = tr(p.text) if p.text.begins_with("H") or p.text == "BLOCK" else p.text
+		var c := Color("ffd23a") if p.head else Color(1, 1, 1)
+		c.a = a2
+		draw_string(f, p.pos + Vector2(-60, -p.t * 50.0), txt, HORIZONTAL_ALIGNMENT_CENTER, 120, 30, c)
+
+## One stick figure, feet at `feet`, bow pointing along `dir`; pull 0..1 draws the string back.
+func _stickman(feet: Vector2, col: Color, dir: Vector2, pull: float, _enemy: bool, _alive: bool) -> void:
+	var hip := feet + Vector2(0, -46)
+	var neck := feet + Vector2(0, -88)
+	draw_line(hip, feet + Vector2(-16, 0), col, 7.0)
+	draw_line(hip, feet + Vector2(16, 0), col, 7.0)
+	draw_line(hip, neck, col, 9.0)
+	draw_circle(feet + Vector2(0, -104), 16.0, col)
+	var sh := feet + Vector2(0, -78)
+	var n := dir.orthogonal()
+	var bow_c := sh + dir * 40.0
+	var pts := PackedVector2Array()
+	for i in 9:
+		var t := float(i) / 8.0 * 2.0 - 1.0
+		pts.append(bow_c + n * t * 44.0 - dir * (t * t * 16.0 - 16.0) * -1.0)
+	draw_polyline(pts, Color("d9a05a"), 4.0)
+	var nock := sh + dir * (30.0 - pull * 22.0)
+	draw_line(pts[0], nock, Color(1, 1, 1, 0.7), 2.0)
+	draw_line(pts[pts.size() - 1], nock, Color(1, 1, 1, 0.7), 2.0)
+	draw_line(sh, bow_c, col, 6.0)               # bow arm
+	draw_line(sh, nock, col, 6.0)                # string arm
+	if pull > 0.02:
+		draw_line(nock, bow_c + dir * 18.0, Color("f2d08a"), 3.0)
+
+func _draw_hud(w: float) -> void:
+	var f := ThemeDB.fallback_font
+	var x := 110.0
+	var bw := minf(w * 0.22, 340.0)
+	draw_string(f, Vector2(x, 36), "❤ " + tr("HEALTH"), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+	draw_rect(Rect2(x, 46, bw, 16), Color(0, 0, 0, 0.45))
+	draw_rect(Rect2(x, 46, bw * engine.hp / SkyEngine.MAX_HP, 16), Color("77d83a"))
+	var x2 := x + bw + 30.0
+	draw_string(f, Vector2(x2, 36), "⚡ " + tr("ARM POWER"), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+	draw_rect(Rect2(x2, 46, bw, 16), Color(0, 0, 0, 0.45))
+	var ready: bool = engine.arm >= SkyEngine.SHOT_COST
+	draw_rect(Rect2(x2, 46, bw * engine.arm / 100.0, 16), Color("d933b8") if ready else Color("7a4a7a"))
+	draw_rect(Rect2(x2 + bw * SkyEngine.SHOT_COST / 100.0 - 1, 44, 3, 20), Color(1, 1, 1, 0.8))
+	var rx := x2 + bw + 30.0
+	draw_string(f, Vector2(rx, 54), "💀 %d" % engine.kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color.WHITE)
+	draw_string(f, Vector2(rx + 120, 54), "🎯 %d" % engine.headshots, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color.WHITE)
+	draw_string(f, Vector2(0, 54), "🪙 %d" % engine.coins, HORIZONTAL_ALIGNMENT_RIGHT, w - 24.0, 34, Color("ffd23a"))
+	draw_string(f, Vector2(0, 86), tr("Wave %d") % engine.wave(), HORIZONTAL_ALIGNMENT_RIGHT, w - 24.0, 22, Color(1, 1, 1, 0.7))
+
+func _draw_home_logo(c: Control) -> void:
+	HomeKit.glow_text(c, c.size / 2.0, "🏹", int(c.size.y * 0.6), ORANGE)
+
+# ---------- pause ----------
+
+func _on_pause() -> void:
+	dragging = false
+	home.pause()
+
+func _go_home() -> void:
+	home.go_home()
+
+func _sfx(sound: String) -> void:
+	var s = get_node_or_null("/root/Sfx")
+	if s:
+		s.play(sound)

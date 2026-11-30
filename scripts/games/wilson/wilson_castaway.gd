@@ -14,6 +14,19 @@ const EXTRA := ["carve", "weave", "tool", "f_ready", "f_back", "f_swing", "f_wai
 ## The fishing cycle as [pose, seconds]; it loops while he fishes.
 const FISH_CYCLE := [["f_ready", 1.6], ["f_back", 0.5], ["f_swing", 0.6], ["f_wait", 4.0], ["f_bite", 1.0], ["f_strike", 0.8], ["f_reel", 1.6]]
 const LOOKS := ["male1", "male2", "male3", "male4", "female1", "female3", "female4", "female5"]
+## The picker: the owner's 7 castaways (2026-11-20: "3 men, 4 women"; People folder). male2 stays drawable for old saves.
+const PICK := ["male1", "male3", "male4", "female1", "female3", "female4", "female5"]
+## Easter-egg looks (owner, 2026-11-20): never in the picker; the engine's `shown_look()` picks them by name.
+const SPECIAL := ["nicolas"]
+## Job frames: a running action / pastime may have its own pictures, <look>_job_<id>_<n>.webp (Nicolas's
+## action sheet) or job_<id>_<n>.webp (the blonde's secret odd jobs); they cycle while the job runs.
+## Some jobs borrow another job's pictures.
+const JOB_ALIAS := {"practise_roast": "roast", "bank_embers": "fan_fire", "comb": "search_sand", "shake_rocks": "search_sand",
+	"dig_clay": "dig", "practise_cast": "fish", "read_sky": "peek", "horizon": "peek", "learn_plants": "search_sand",
+	"knot_practice": "carve", "fiddle_junk": "carve", "stretch": "yoga", "salvage": "haul", "stargaze": "rest",
+	"split_kindling": "carve", "wave_nothing": "peek", "tidy": "search_sand", "draw": "tally",
+	"egg_beber": "egg_drink", "egg_llorar": "egg_cry"}
+const JOB_FRAME_S := 0.9
 ## Standing height on screen (plate pixels) at the middle lane.
 const HEIGHT := 124.0
 const SKIN := Color("e0a878")
@@ -31,17 +44,50 @@ var _fidget_until := 0.0
 var _next_fidget := 8.0
 var _once := ""            # a short pose on top (eat, drink, wave, shrug) until _once_until
 var _once_until := 0.0
+var job := ""              # the running action kind or pastime id (set by the game; "" = none)
+var _jobs := {}            # job id -> Array of textures (cached, empty = none)
 
 signal arrived
 
+## A dark ink outline + a little more colour, so she reads as solid against the sand like the
+## island's own inked art (owner, 2026-11-21: "she's kinda transparent": soft pale edges, no line).
+const INK_SHADER := """
+shader_type canvas_item;
+uniform vec4 ink : source_color = vec4(0.22, 0.13, 0.07, 1.0);
+uniform float width = 1.6;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	vec2 px = TEXTURE_PIXEL_SIZE * width;
+	float a = 0.0;
+	a = max(a, texture(TEXTURE, UV + vec2(px.x, 0.0)).a);
+	a = max(a, texture(TEXTURE, UV - vec2(px.x, 0.0)).a);
+	a = max(a, texture(TEXTURE, UV + vec2(0.0, px.y)).a);
+	a = max(a, texture(TEXTURE, UV - vec2(0.0, px.y)).a);
+	a = max(a, texture(TEXTURE, UV + px * 0.7).a);
+	a = max(a, texture(TEXTURE, UV - px * 0.7).a);
+	vec3 rgb = c.rgb;
+	float g = dot(rgb, vec3(0.299, 0.587, 0.114));
+	rgb = clamp(mix(vec3(g), rgb, 1.15) * 1.04 - 0.02, 0.0, 1.0);
+	float body = smoothstep(0.35, 0.8, c.a);
+	vec4 o = vec4(mix(ink.rgb, rgb, body), max(body, a * ink.a));
+	COLOR = o * COLOR;
+}
+"""
+
 func _ready() -> void:
+	var sh := Shader.new()
+	sh.code = INK_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	material = m
 	set_look(look)
 
 func set_look(l: String) -> void:
 	if l == "female2":      # dropped 2026-11-10 (a twin of female5): old saves get the other blonde
 		l = "female5"
-	look = l if l in LOOKS else "male1"
+	look = l if l in LOOKS or l in SPECIAL else "male1"
 	_tex = {}
+	_jobs = {}
 	for p in POSES + EXTRA:
 		var path := ART + "%s_%s.webp" % [look, p]
 		if ResourceLoader.exists(path):
@@ -113,6 +159,25 @@ func _variant(p: String) -> String:
 		return ["craft", "carve", "tool"][int(_t / 7.0) % 3]
 	return p
 
+## The job's own frames (see JOB_ALIAS), [] when it has none.
+func job_frames(id: String) -> Array:
+	if id == "":
+		return []
+	if not _jobs.has(id):
+		var out: Array = []
+		for key in [id, str(JOB_ALIAS.get(id, ""))]:
+			if key == "" or not out.is_empty():
+				continue
+			for pre in ["%s_job_%s_" % [look, key], "job_%s_" % key]:
+				var n := 1
+				while ResourceLoader.exists(ART + pre + "%d.webp" % n):
+					out.append(load(ART + pre + "%d.webp" % n))
+					n += 1
+				if not out.is_empty():
+					break
+		_jobs[id] = out
+	return _jobs[id]
+
 ## Head position in plate pixels (for the thought bubble).
 func head_global() -> Vector2:
 	var p := current_pose()
@@ -129,11 +194,21 @@ func _scale() -> float:
 	return lerpf(0.9, 1.08, depth)
 
 # craft / carve / weave / tool / chop added 2026-11-19: they never mirrored, so she knelt with her back to the pebbles
-const FACING_POSES := ["idle", "run", "sit", "eat", "drink", "shrug", "wave", "facepalm", "sulk", "craft", "carve", "weave", "tool", "chop"]
+# const FACING_POSES := ["idle", "run", "sit", "eat", "drink", "shrug", "wave", "facepalm", "sulk", "craft", "carve", "weave", "tool", "chop"]
+const FACING_POSES := ["idle", "run", "sit", "eat", "drink", "shrug", "wave", "facepalm", "sulk", "carve", "chop"]
+## Poses drawn looking LEFT on the sheets (the basket, the rope tool, weaving): mirrored when she faces right.
+## (2026-11-20: mirroring them like the right-facing ones turned her away from the pebbles, owner's photo.)
+const LEFT_POSES := ["craft", "weave", "tool"]
 
 func _draw() -> void:
 	var p := current_pose()
 	var tex: Texture2D = _tex.get(p)
+	var frames: Array = job_frames(job) if not walking and pose not in ["idle", "walk", "sleep", "hammock", "collapse"] else []
+	if job == "fish" and _tex.has("f_ready"):
+		frames = []         # the blonde keeps her seven-step fishing cycle
+	if not frames.is_empty():
+		tex = frames[int(_t / JOB_FRAME_S) % frames.size()]
+		p = "craft"         # job frames turn with him like the work poses
 	if tex == null:
 		_draw_placeholder()
 		return
@@ -149,7 +224,7 @@ func _draw() -> void:
 	# walk frames face right on the sheets (checked on the owner's phone 2026-11-09): mirror them when walking left
 	# the sheets face right: mirror every standing / walking pose when he faces left, so he stays turned
 	# the way he last walked (owner, 2026-11-09). Sleeping, hammock and collapse are lying poses: as drawn.
-	var flip := facing < 0.0 and (p.begins_with("walk") or p in FACING_POSES)
+	var flip := (facing < 0.0 and (p.begins_with("walk") or p in FACING_POSES)) or (facing > 0.0 and p in LEFT_POSES)
 	var at := Vector2(-sz.x / 2.0, -sz.y + 4.0 * k)
 	if p == "hammock":
 		at = Vector2(-sz.x / 2.0, -sz.y * 0.75)

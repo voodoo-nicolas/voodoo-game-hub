@@ -30,6 +30,7 @@ var bars := {"hp": 100.0, "food": 100.0, "water": 100.0, "energy": 100.0}
 var mood := 60.0
 var slots: Array = []        # [{id, n}], at most `slot_count`
 var slot_count := 12
+var stash: Dictionary = {}    # id -> n: the camp stash (owner, 2026-11-21: "can't drop? can't store it?"); no cap, no spoiling food
 var ground := {}             # overflow when the bag is full: id -> n (pulled back in when room frees)
 var structures := {}         # id -> {built: t, ...}; campfire: fuel_until
 var debris := {}             # id -> true while it lies on the beach
@@ -239,6 +240,20 @@ func checkin() -> int:
 
 # ================================================================ pastimes
 
+## Easter eggs (owner, 2026-11-20): the blonde named Heather or Emilia gets her own odd jobs, a white man
+## named Nicolas gets his own pictures. "" = none.
+func egg() -> String:
+	var n := cname.strip_edges().to_lower()
+	if look == "female5" and n in ["heather", "emilia"]:
+		return n
+	if look in ["male1", "male2", "male3"] and n == "nicolas":
+		return "nicolas"
+	return ""
+
+## The look drawn on screen (an egg can swap it).
+func shown_look() -> String:
+	return "nicolas" if egg() == "nicolas" else look
+
 ## "" when the pastime can start now, else why not.
 func pastime_block(id: String, self_q = null) -> String:
 	var p := Pastimes.get_pastime(id)
@@ -247,6 +262,8 @@ func pastime_block(id: String, self_q = null) -> String:
 	for q in queue:
 		if q.kind == "pastime" and q.target == id and not is_same(q, self_q):
 			return "Already queued."
+	if p.has("egg") and egg() != str(p.egg):
+		return "Not for you."
 	var h := hour()
 	var need := str(p.get("needs", ""))
 	if need != "" and count(need) <= 0:
@@ -382,6 +399,9 @@ func project_visible(p: Dictionary) -> bool:
 	# owner, 2026-11-10: no previews of the grand designs. Shown only once every material has been held at
 	# least once (the amount may still be short), never during the opening, like the recipes.
 	if tut >= 0:
+		return false
+	# owner, 2026-11-20: "stop showing the grand projects" until Carpentry and Tinkering are much higher
+	if skill_level("carpentry") < D.PROJECT_SKILL_LEVEL or skill_level("tinkering") < D.PROJECT_SKILL_LEVEL:
 		return false
 	for m in p.mats:
 		if count(str(m[0])) <= 0:
@@ -852,12 +872,13 @@ func _shore_item(rarity: String) -> String:
 
 # ================================================================ inventory
 
-## Bag slots: 12 to start, +20 while a barrel is in the bag (balance.json inventory.barrel_bonus;
+## Bag slots: 16 to start (12 before 2026-11-21), +18 while a palm basket is in the bag, +20 while a barrel is in the bag (balance.json inventory.barrel_bonus;
 ## CRAFTING.md §5 "barrel +20"). Turning the barrel into a rain catcher gives that room up.
 func capacity() -> int:
 	var inv: Dictionary = D.balance().get("inventory", {})
 	return slot_count + (int(inv.get("barrel_bonus", 20)) if count("barrel") > 0 else 0) \
 		+ int(inv.get("jar_bonus", 10)) * count("clay_jar") \
+		+ (int(inv.get("basket_bonus", 18)) if count("palm_basket") > 0 else 0) \
 		+ (D.CELLAR_SLOTS if structures.has("cellar") else 0)
 
 func count(id: String) -> int:
@@ -983,6 +1004,47 @@ func _settle_ground() -> void:
 		left = rest
 		if left > 0:
 			ground[id] = left
+
+## Throws `n` of `id` away (into the sea). Owner, 2026-11-21: the bag had no way to let go of anything.
+func discard(id: String, n: int) -> bool:
+	n = mini(n, count(id))
+	if n <= 0 or not remove(id, n):
+		return false
+	log_entry("Threw %s into the sea. Travel light.", ["@" + id])
+	return true
+
+## Food that spoils cannot go in the stash (it would come back fresh); the cellar keeps everything.
+func can_stash(id: String) -> bool:
+	return count(id) > 0 and (not D.SPOIL_H.has(id) or structures.has("cellar"))
+
+## Moves every `id` from the bag to the camp stash. Returns how many moved.
+func store(id: String) -> int:
+	if not can_stash(id):
+		return 0
+	var n := count(id)
+	remove(id, n)
+	stash[id] = int(stash.get(id, 0)) + n
+	return n
+
+## Takes as many `id` as fit back from the stash. Returns how many came back.
+func take(id: String) -> int:
+	var n := int(stash.get(id, 0))
+	if n <= 0:
+		return 0
+	var cap := stack_of(id)
+	var room := (capacity() - slots.size()) * cap
+	for s in slots:
+		if s.id == id:
+			room += cap - int(s.n)
+	var put := mini(n, room)
+	if put <= 0:
+		return 0
+	if put < n:
+		stash[id] = n - put
+	else:
+		stash.erase(id)
+	add(id, put)
+	return put
 
 func give_list(list: Array) -> void:
 	for pair in list:
@@ -2117,7 +2179,7 @@ func debug_give(id: String, n: int) -> void:
 func to_dict() -> Dictionary:
 	return {
 		"v": SAVE_VERSION, "t": t, "tz": tz, "hemisphere": hemisphere, "look": look, "cname": cname, "start_day": start_day,
-		"bars": bars, "mood": mood, "slots": slots, "slot_count": slot_count, "ground": ground,
+		"bars": bars, "mood": mood, "slots": slots, "slot_count": slot_count, "stash": stash, "ground": ground,
 		"structures": structures, "debris": debris, "palms": palms, "spots": spots, "queue": queue,
 		"sleep": sleep, "naps": naps, "buffs": buffs, "flags": flags, "quest": quest, "tut": tut,
 		"quests_done": quests_done, "xp": xp, "gags": gags, "decor": decor, "unlocked": unlocked, "discovered": discovered,
@@ -2140,7 +2202,10 @@ func from_dict(d: Dictionary) -> bool:
 	slots = d.slots
 	for s in slots:
 		s.n = int(s.n)
-	slot_count = int(d.get("slot_count", 12))
+	# the start bag grew 12 -> 16 (owner, 2026-11-21): older saves get the bigger bag too
+	# slot_count = int(d.get("slot_count", 12))
+	slot_count = maxi(int(d.get("slot_count", 12)), int(D.balance().get("inventory", {}).get("start_slots", 16)))
+	stash = d.get("stash", {})
 	ground = d.get("ground", {})
 	structures = d.get("structures", {})
 	debris = d.get("debris", {})
