@@ -8,8 +8,8 @@ const GOAL := "From a hide above the valley, finish each contract: take down the
 const HOW := [
 	"Hold the phone sideways. Drag to look around the valley. Pinch out (or tap a spot, or use the zoom bar) to look through the scope; pinch in to take your eye off it.",
 	"Through the scope, drag to aim: the gun follows your finger (drag right, it turns right; up is up). Press FIRE to shoot at the centre of the reticle.",
-	"Scan first: put the reticle on an enemy and press 🏷 TAG. A tagged enemy stays marked even behind cover or walls, his weapon, alert state and range show when you aim near him, and taking him down pays 25% more. Drums, gas bottles, generators and the far lookout can be tagged too.",
-	"The radar (bottom left) shows the valley ahead of you, what you are looking at, the objective, tagged enemies and the generator, with the alarm round its rim and whether they know you are there (Hidden, Suspicious, Alerted).",
+	"Scan first: put the reticle on an enemy and press 🏷 TAG. A tagged enemy stays marked even behind cover or walls, his weapon, alert state and range show when you aim near him, and taking him down pays 25% more. Drums, gas bottles, generators, trucks and the far lookout can be tagged too. Every new tag counts toward the 🏷 Spotter medal.",
+	"The radar (bottom left) shows the valley ahead of you, what you are looking at, the objective, tagged enemies and the generator, with the alarm round its rim and whether they know you are there (Hidden, Suspicious, Alerted). A tagged enemy is a small arrow pointing the way he faces: yellow = hostile but not looking for you, red with a ring = searching for you, pulsing red = he has found you and is shooting.",
 	"When the alarm is high, the guards still standing shoot back at your hide. Your health is in the bottom card with your pulse and rounds; it comes back while the alarm is low. At zero the contract is over.",
 	"A running generator (green light, exhaust) masks the crack of your shots: fire while it runs and the alarm barely moves. Shoot it and that cover is gone. Gas bottles explode like the red drums. Far out on every map a lookout lies with a spotting scope: a hard bonus shot worth 300 points and more.",
 	"Your aim moves with your breathing. The breath gauge fills as you breathe; its green part is the pause after breathing out, when the aim goes still and the ring round the dot turns green. Fire then.",
@@ -43,8 +43,8 @@ const TIPS := [
 	"A truck far away is slow across the scope: wait for it to come side-on, then go for the tank.",
 	"Against the clock, take the patrols first: the ones standing still will still be there.",
 ]
-const STATS := ["Best score", "Games played", "Wins", "Targets down", "Headshots", "Trucks stopped", "Longest shot (m)", "Contracts done", "Contract stars", "Perfect contracts", "Survival best"]
-const NO_TIER_BADGES := ["Wins", "Contract stars", "Perfect contracts", "Contracts done", "Longest shot (m)", "Survival best", "Trucks stopped"]
+const STATS := ["Best score", "Games played", "Wins", "Targets down", "Headshots", "Trucks stopped", "Targets tagged", "Longest shot (m)", "Contracts done", "Contract stars", "Perfect contracts", "Survival best"]
+const NO_TIER_BADGES := ["Wins", "Contract stars", "Perfect contracts", "Contracts done", "Longest shot (m)", "Survival best", "Trucks stopped", "Targets tagged"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_contract", "icon": "🎯", "title": "First Contract", "key": "Contracts done", "at": 1, "xp": 25},
@@ -53,6 +53,7 @@ const ACHIEVEMENTS := [
 	{"id": "marksman", "icon": "⭐", "title": "Marksman", "key": "Contract stars", "at": 90, "xp": 60},
 	{"id": "long_reach", "icon": "📏", "title": "Long Reach", "key": "Longest shot (m)", "at": 800, "xp": 40},
 	{"id": "clean_work", "icon": "🧹", "title": "Clean Work", "key": "Perfect contracts", "at": 1, "xp": 25},
+	{"id": "spotter", "icon": "🏷", "title": "Spotter", "key": "Targets tagged", "at": 100, "xp": 30},
 	{"id": "convoy_breaker", "icon": "🚚", "title": "Convoy Breaker", "key": "Trucks stopped", "at": 10, "xp": 30},
 ]
 

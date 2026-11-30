@@ -86,6 +86,7 @@ var fresh_result := true
 ## The player can't play sound right now: musical questions are passed over
 ## (sent as unanswered, like a timeout) for the rest of this test.
 var skip_music := false
+var skip_kin := false   # body / motor trials skipped for this test (device check, owner 2026-11-30)
 ## The text size changed while paused: the question is laid out again on Continue.
 var relayout_item := false
 const SOUND_OPTIONS_PATH := "res://scripts/common/sound_options.gd"
@@ -358,6 +359,7 @@ func _show_home() -> void:
 	screen_name = "home"
 	running = false
 	skip_music = false
+	skip_kin = false
 	_close_overlays()
 	var box := _new_page(true)
 	_restore_scroll(keep_scroll)
@@ -990,6 +992,9 @@ func _present(it: Dictionary) -> void:
 	if skip_music and str(it.get("sec", "")) == "MUS":
 		_pass_music_item()
 		return
+	if skip_kin and _is_kin(it):
+		_pass_music_item("🙌 " + tr("Body question skipped"))
+		return
 	if not seen.has(gid):
 		seen[gid] = true
 		_show_instructions(it)
@@ -1009,6 +1014,9 @@ func _mount_item() -> void:
 	elif sec == "MUS":
 		chip.add_child(_spacer())
 		chip.add_child(_button("🔇 " + tr("No sound?"), _no_sound, FG2, Vector2(200, 48), 20))
+	elif _is_kin(item):
+		chip.add_child(_spacer())
+		chip.add_child(_button("🙌 " + tr("Skip?"), _no_kin, FG2, Vector2(160, 48), 20))
 	view = Items.build(item, _is_blitz())
 	view.submitted.connect(_on_item_submitted)
 	view.timer_ready.connect(_on_item_ready)
@@ -1042,6 +1050,12 @@ func _show_instructions(it: Dictionary) -> void:
 		box.add_child(player)
 		box.add_child(_button("▶ " + T.t("test_tone"), player.play, T.sec_color("MUS"), Vector2(0, 64), 24))
 		box.add_child(_button("🔇 " + tr("I can't play sound right now"), _no_sound, FG2, Vector2(0, 64), 22))
+	if _is_kin(it):
+		# Device check: the body trials are built for a touchscreen held in the hand. With a mouse or
+		# trackpad (PC) they measure something else, so the player can skip them for this test.
+		if not _has_touch():
+			box.add_child(_label("🖱 " + tr("This device has no touchscreen. Body questions are timed taps and drags made for a phone: with a mouse they work differently and may not reflect your real skill. You can skip them; your IQ score (Logic, Spatial and Verbal) isn't affected."), 21, Color("#ffcc55"), W - 80))
+		box.add_child(_button("🙌 " + tr("Skip body questions"), _no_kin, FG2, Vector2(0, 64), 22))
 	if gid in EXAMPLE_GIDS:
 		_add_example(box, gid)
 	box.add_child(_label(T.t("clock_paused"), 18, FG2, W - 80))
@@ -1113,6 +1127,34 @@ func _no_sound() -> void:
 	box.add_child(_button(tr("End the test"), _end_from_no_sound, Color("#ff4f9a"), Vector2(0, 68), 24))
 	box.add_child(_button(tr("Back"), _back_from_no_sound, FG2, Vector2(0, 64), 24))
 
+func _is_kin(it: Dictionary) -> bool:
+	return str(it.get("sec", "")) == "KIN" or str(it.get("gid", "")) in Items.KIN_GIDS
+
+func _has_touch() -> bool:
+	return DisplayServer.is_touchscreen_available()
+
+## Same choices as "No sound?", for the body / motor trials (device check).
+func _no_kin() -> void:
+	if not running or waiting or (view != null and view.done):
+		return
+	_close_overlays()
+	paused = true
+	var box := _overlay()
+	box.add_child(_label("🙌 " + tr("Skip body questions?"), 32, Color.WHITE))
+	if str(session.get("scope", "")) == "KIN":
+		box.add_child(_label(tr("This section is all body questions, so it needs a touchscreen. End the test now and come back on a phone or tablet."), 22, FG, W - 80))
+	else:
+		box.add_child(_label(tr("You can skip the body questions for the rest of this test. Each one counts as unanswered for the Bodily-Kinesthetic section only: your IQ score (Logic, Spatial and Verbal) isn't affected."), 22, FG, W - 80))
+		box.add_child(_button(tr("Skip body questions"), _start_skipping_kin, GOOD, Vector2(0, 76), 26))
+	box.add_child(_button(tr("End the test"), _end_from_no_sound, Color("#ff4f9a"), Vector2(0, 68), 24))
+	box.add_child(_button(tr("Back"), _back_from_no_sound, FG2, Vector2(0, 64), 24))
+
+func _start_skipping_kin() -> void:
+	skip_kin = true
+	_close_overlays()
+	paused = false
+	_pass_music_item("🙌 " + tr("Body question skipped"))
+
 func _start_skipping_music() -> void:
 	skip_music = true
 	_close_overlays()
@@ -1133,10 +1175,10 @@ func _back_from_no_sound() -> void:
 
 ## Passes over the current musical question: Blitz skips it, the IQ test sends
 ## it as unanswered (null = the timer ran out; never scored as too fast).
-func _pass_music_item() -> void:
+func _pass_music_item(msg := "") -> void:
 	if view != null and not view.done:
 		view.done = true
-	_toast("🔇 " + tr("Musical question skipped"))
+	_toast(msg if msg != "" else "🔇 " + tr("Musical question skipped"))
 	if _is_blitz():
 		blitz_answers.append({"seq": int(item.get("seq", 0)), "skip": true, "ms": int(round(item_ms))})
 		blitz_index += 1

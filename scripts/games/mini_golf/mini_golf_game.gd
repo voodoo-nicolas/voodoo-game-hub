@@ -1,6 +1,6 @@
 extends Control
 
-## Mini Golf: 18 holes of crazy golf on a sunny course (stone walls, brick
+## Mini Golf: 27 holes of crazy golf (Garden 9 added 2026-11-30) on a sunny course (stone walls, brick
 ## blocks, real windmills; art generated in mini_golf_art.gd). Pull back anywhere on the green
 ## (like a slingshot) and let go to putt. Solo, or 2-4 players taking turns
 ## on one phone.
@@ -21,7 +21,7 @@ const HELP := preload("res://scripts/games/mini_golf/mini_golf_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://mini_golf_save.json"
 
-const COURSE_NAMES := ["Front 9", "Back 9", "18 holes"]
+const COURSE_NAMES := ["Front 9", "Back 9", "18 holes", "Garden 9", "27 holes"]
 const BALL_COLORS := [Color("29e6ff"), Color("ff2bd6"), Color("7dff3a"), Color("ffae2b")]
 const GREEN := Color("7dff3a")
 const WALL := Color("9b4dff")
@@ -185,7 +185,18 @@ func _build_ui() -> void:
 
 func _add_course_picker(box: VBoxContainer) -> void:
 	box.add_child(home.section("Course"))
-	box.add_child(home.choice_row(COURSE_NAMES, course, _pick_course, GREEN))
+	# Five courses don't fit one row on a phone: the nines on top, the full rounds below
+	# (one button group, so only one stays picked).
+	var row: HBoxContainer = home.choice_row(COURSE_NAMES, course, _pick_course, GREEN)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 12)
+	var btns := row.get_children()
+	for i in [2, 4]:
+		row.remove_child(btns[i])
+		row2.add_child(btns[i])
+	row.move_child(btns[3], 2)
+	box.add_child(row)
+	box.add_child(row2)
 
 func _pick_course(i: int) -> void:
 	course = i
@@ -383,7 +394,7 @@ func _fill_grid() -> void:
 		ch.queue_free()
 	# The nine holes around the current one, so it fits a phone.
 	var holes := _holes()
-	var first := 0 if pos_in_course < 9 else 9
+	var first := (pos_in_course / 9) * 9
 	var count := mini(9, holes.size() - first)
 	card_grid.columns = count + 2
 	var fs := 20
@@ -551,7 +562,8 @@ func _rims(rects: Array) -> PackedVector2Array:
 ## stone walls, brick blocks, sand, the tee mat and the cup.
 func _draw_static() -> void:
 	var c := static_layer
-	c.draw_texture_rect(Art.tex("rough"), Rect2(Vector2.ZERO, c.size), true)
+	var th := _theme()
+	c.draw_texture_rect(Art.tex("rough"), Rect2(Vector2.ZERO, c.size), true, th.rough)
 	if engine.hole.is_empty():
 		return
 	var g := _geom()
@@ -560,7 +572,17 @@ func _draw_static() -> void:
 	var h: Dictionary = engine.hole
 	var poly: PackedVector2Array = engine.poly
 	_draw_decor(c, poly)
-	c.draw_colored_polygon(poly, Color.WHITE, _uv(poly, 100.0), Art.tex("grass"))
+	c.draw_colored_polygon(poly, th.grass, _uv(poly, 100.0), Art.tex("grass"))
+	# Mown stripes across the green (look pass 2026-11-30): wide soft bands.
+	var bb := _poly_bounds(poly)
+	var stripe := PackedVector2Array()
+	var y := bb.position.y
+	var sw := 46.0
+	while y < bb.end.y:
+		var band := PackedVector2Array([Vector2(bb.position.x, y), Vector2(bb.end.x, y), Vector2(bb.end.x, y + sw), Vector2(bb.position.x, y + sw)])
+		for clip in Geometry2D.intersect_polygons(band, poly):
+			c.draw_colored_polygon(clip, Color(1, 1, 0.9, 0.06))
+		y += sw * 2.0
 	# Slopes: shaded from high to low side.
 	for s in h.get("slopes", []):
 		var r := _r(s)
@@ -608,8 +630,10 @@ func _draw_static() -> void:
 		c.draw_multiline(lo, Color(0.15, 0.05, 0.02, 0.6), 2.5)
 	for m in h.get("mills", []):
 		_draw_mill_tower(c, Vector2(m[0], m[1]), m[2])
-	# The cup: a white lip round a dark hole.
+	# The cup: a soft target ring so it reads from across the green, then a white lip round a dark hole.
 	var cp: Vector2 = engine.cup()
+	Art.disc(c, cp, MgEngine.CUP_R + 26.0, Color(1, 1, 0.85, 0.10), true)
+	c.draw_arc(cp, MgEngine.CUP_R + 18.0, 0, TAU, 40, Color(1, 1, 1, 0.35), 2.0)
 	Art.disc(c, cp, MgEngine.CUP_R + 3.0, Color(1, 1, 1, 0.9))
 	Art.disc(c, cp, MgEngine.CUP_R, Color("141414"))
 	Art.disc(c, cp + Vector2(2, 3), MgEngine.CUP_R * 0.6, Color("262626"))
@@ -619,8 +643,8 @@ func _draw_static() -> void:
 ## whitewashed tower narrowing upward, a red roof, a door the ball rolls
 ## through and a little window. Drawn under the sails.
 func _draw_mill_tower(c: CanvasItem, ctr: Vector2, rad: float) -> void:
-	var base_w := rad * 1.0
-	var top_w := rad * 0.62
+	var base_w := rad * 0.72   # slim (owner 2026-11-30): the lanes beside it stay open
+	var top_w := rad * 0.45
 	var y_base := ctr.y + rad * 0.32
 	var y_top := ctr.y - rad * 1.05
 	var body := PackedVector2Array([Vector2(ctr.x - base_w / 2, y_base), Vector2(ctr.x - top_w / 2, y_top),
@@ -686,12 +710,29 @@ func _draw_walls(c: CanvasItem, poly: PackedVector2Array) -> void:
 	c.draw_multiline(inner, Color(1, 1, 0.95, 0.5), 2.5)
 	c.draw_multiline(outer, Color(0, 0, 0, 0.45), 2.5)
 
+## Each nine has its own look (look pass 2026-11-30): Front 9 = sunny meadow,
+## Back 9 = late afternoon, Garden 9 = a flower garden with hedges.
+func _theme() -> Dictionary:
+	match engine.index / 9:
+		1:
+			return {"grass": Color(1.04, 0.98, 0.86), "rough": Color(1.0, 0.92, 0.78), "flowers": 0.5, "n": 80}
+		2:
+			return {"grass": Color(0.94, 1.06, 0.96), "rough": Color(0.9, 1.0, 0.92), "flowers": 0.25, "n": 120}
+	return {"grass": Color.WHITE, "rough": Color.WHITE, "flowers": 0.65, "n": 70}
+
+static func _poly_bounds(poly: PackedVector2Array) -> Rect2:
+	var r := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		r = r.expand(p)
+	return r
+
 ## Bushes and flowers in the rough, the same every visit to a hole.
 func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 1000 + engine.index
 	var flowers := [Color("ffffff"), Color("ffd93a"), Color("ff7ab0"), Color("b48cff")]
-	for i in 70:
+	var th := _theme()
+	for i in int(th.n):
 		var p := Vector2(r.randf_range(-60, MgEngine.W + 60), r.randf_range(-40, MgEngine.H + 40))
 		var near := Geometry2D.is_point_in_polygon(p, poly)
 		for sg in engine.segs:
@@ -700,7 +741,7 @@ func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 				break
 		if near:
 			continue
-		if r.randf() < 0.35:
+		if r.randf() < 1.0 - float(th.flowers):
 			var s := r.randf_range(14, 26)
 			Art.disc(c, p + Vector2(5, 7), s * 1.15, Color(0, 0, 0, 0.35), true)
 			Art.disc(c, p, s, Color("1f5220"))
@@ -823,8 +864,17 @@ func _draw_dynamic() -> void:
 			var reach := 40.0 + power * 260.0
 			var steps := int(reach / 14.0)
 			var pc := Color.WHITE.lerp(Color("ff3030"), power)
-			for i in steps:
-				Art.disc(c, bp + dir * (18.0 + i * 14.0), 3.5 * (1.0 - 0.5 * i / steps), Color(pc, 1.0 - 0.6 * i / steps))
+			# The line follows the first bank off a wall (owner 2026-11-30: where to aim wasn't clear).
+			var path := _aim_path(bp + dir * 18.0, dir, reach)
+			var dots := 0
+			for seg_i in path.size() - 1:
+				var a0: Vector2 = path[seg_i]
+				var a1: Vector2 = path[seg_i + 1]
+				var n_ := int(a0.distance_to(a1) / 14.0)
+				for i in n_ + 1:
+					var f := float(dots) / maxf(1.0, steps)
+					Art.disc(c, a0.lerp(a1, float(i) / maxf(1.0, n_)), 3.5 * (1.0 - 0.5 * minf(f, 1.0)), Color(pc, maxf(0.25, 1.0 - 0.6 * f)))
+					dots += 1
 			var mr := Rect2(bp + Vector2(24, -40), Vector2(10, 80))
 			c.draw_rect(mr.grow(2), Color(0, 0, 0, 0.5))
 			c.draw_rect(Rect2(Vector2(mr.position.x, mr.end.y - mr.size.y * power), Vector2(mr.size.x, mr.size.y * power)), pc)
@@ -834,6 +884,29 @@ func _draw_dynamic() -> void:
 		c.draw_string(ThemeDB.fallback_font, sp + Vector2(-160, 50 * k), tr("Pull back and let go"), HORIZONTAL_ALIGNMENT_CENTER, 320, 20, Color.WHITE)
 	if banner_t > 0.0:
 		HomeKit.glow_text(c, Vector2(c.size.x / 2.0, c.size.y * 0.42), banner, int(clampf(c.size.x / 15.0, 24, 44)), col.lerp(Color.WHITE, 0.3))
+
+## The aim line: straight from the ball, bent once off the first wall or block it meets.
+func _aim_path(from: Vector2, dir: Vector2, reach: float) -> PackedVector2Array:
+	var out := PackedVector2Array([from])
+	var best := reach
+	var hit_n := Vector2.ZERO
+	var r := MgEngine.BALL_R
+	for sg in engine.segs:
+		var a: Vector2 = sg[0]
+		var b: Vector2 = sg[1]
+		var nn := (b - a).orthogonal().normalized()
+		if nn.dot(dir) > 0.0:
+			nn = -nn
+		# Offset the wall by the ball's radius toward the ball, then intersect the ray.
+		var hit = Geometry2D.segment_intersects_segment(from, from + dir * reach, a + nn * r, b + nn * r)
+		if hit != null and from.distance_to(hit) < best:
+			best = from.distance_to(hit)
+			hit_n = nn
+	var p := from + dir * best
+	out.append(p)
+	if hit_n != Vector2.ZERO and best < reach:
+		out.append(p + dir.bounce(hit_n) * (reach - best) * MgEngine.BOUNCE)
+	return out
 
 func _draw_home_logo(c: Control) -> void:
 	var s := c.size
@@ -891,7 +964,7 @@ func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d == null:
 		return ""
-	var c := clampi(int(d.get("course", 0)), 0, 2)
+	var c := clampi(int(d.get("course", 0)), 0, COURSE_NAMES.size() - 1)
 	return tr(COURSE_NAMES[c]) + " · " + tr("Hole %d") % (int(MgEngine.COURSES[c][0]) + int(d.get("pos", 0)) + 1)
 
 func _load_saved_game() -> void:
@@ -899,7 +972,7 @@ func _load_saved_game() -> void:
 	if d == null or not d.has("scores"):
 		_new_game(1)
 		return
-	course = clampi(int(d.course), 0, 2)
+	course = clampi(int(d.course), 0, COURSE_NAMES.size() - 1)
 	players = clampi(int(d.players), 1, 4)
 	scores = []
 	for row in d.scores:

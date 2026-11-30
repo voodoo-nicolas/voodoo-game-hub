@@ -51,3 +51,4 @@ Owner's game, started 2026-11-08 (M0-M5 + Grand Projects built, **published as p
 - **Feel**: contact shadows (`World._add_shadow`), breathing idle, `World.burst` (dust / spark / chips) from `_fx_event`, toast pill, bubble pop-in, HUD button squash.
 - Not done: goal line and bag / craft / journal panel restyle, foreground water still a static pattern, nothing phone-tested, pack not bumped.
 - Screenshots: `python`-free, `godot --path . --resolution 1280x720 --audio-driver Dummy --script res://tools/shot_wilson.gd -- <dir>` (Dummy audio = silent). Run one Godot at a time: a stale one made `hub.py test` hang.
+- 2026-11-30 (owner): the ⏸ pause/menu button shows from the very start of the opening (was revealed by the tutorial step); `_apply_tut` forces vis.pause.

@@ -122,6 +122,7 @@ var hud: Control
 var hold_btn: Button
 var fire_btn: Button
 var tag_btn: Button
+var tags_made := 0                  # new tags this contract -> GameInfo "Targets tagged"
 var tagged: Dictionary = {}         # target / prop id -> true: tagged (tracked through cover, intel card, bonus)
 var hurt_t := 0.0                   # red edge flash when a round fired back hits you
 var zoom_slider: VSlider
@@ -1604,6 +1605,7 @@ func _tag() -> void:
 		_hint(tr("Tag removed"), 1.0)
 		return
 	tagged[best] = true
+	tags_made += 1   # counts toward "Targets tagged" (achievement), saved at the end of the contract
 	engine.score += 10
 	var o: Dictionary = engine._find(best)
 	_float_text(tr("TAGGED +10"), _tag_world(o, true))
@@ -1612,6 +1614,8 @@ func _tag() -> void:
 func _taggable(o: Dictionary) -> bool:
 	if o.has("kind") and o.kind in ["drum", "gen", "bonus"]:
 		return bool(o.alive)
+	if o.has("kind") and o.kind == "truck":   # vehicles can be tagged too (owner 2026-11-30)
+		return str(o.get("state", "")) == "drive"
 	if o.has("state") and o.has("civ"):
 		return not o.state in ["down", "gone"]
 	return false
@@ -1623,12 +1627,14 @@ func _tag_world(o: Dictionary, top: bool) -> Vector2:
 	if o.has("civ"):
 		var duck := 0.62 if o.state == "cover" else 1.0
 		return engine.target_pos(o) + Vector2(0, -(2.3 * duck if top else 1.2 * duck) * u)
+	if str(o.get("kind", "")) == "truck":
+		return engine.truck_pos(o) + Vector2(0, -(3.6 if top else 1.4) * u)
 	return Vector2(float(o.x), E.ground_y(d) - (float(o.get("h", 0.0)) + (1.6 if top else 0.5)) * u)
 
 func _tag_kind(o: Dictionary) -> String:
 	if o.has("civ"):
 		return "Civilian" if o.civ else ("Officer" if o.kind == "officer" else "Guard")
-	return {"drum": "Explosive", "gen": "Generator", "bonus": "Lookout"}.get(str(o.kind), "Object")
+	return {"drum": "Explosive", "gen": "Generator", "bonus": "Lookout", "truck": "Vehicle"}.get(str(o.kind), "Object")
 
 func _tag_color(o: Dictionary) -> Color:
 	match _tag_kind(o):
@@ -1640,6 +1646,8 @@ func _tag_color(o: Dictionary) -> Color:
 			return Color(1.0, 0.85, 0.1)
 		"Generator":
 			return Color(0.45, 1.0, 0.5)
+		"Vehicle":
+			return Color(1.0, 0.6, 0.2)
 	return Color(1.0, 0.35, 0.25)
 
 ## Tagged things stay marked wherever they go, through cover and walls; off the
@@ -1762,13 +1770,20 @@ func _draw_radar() -> void:
 		var p := _radar_pt(float(tg.x), float(tg.d))
 		if tg.primary and (level < 2 or tagged.has(int(tg.id))):
 			_text_c(font, p + Vector2(0, 6), "★", 16, Color(1.0, 0.8, 0.25))
+			if tagged.has(int(tg.id)):
+				_radar_arrow(p, tg)
 		elif tagged.has(int(tg.id)):
-			hud.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), _tag_color(tg))
+			if tg.civ:
+				hud.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), _tag_color(tg))
+			else:
+				_radar_arrow(p, tg)
 	for pr in engine.props:
 		if pr.kind == "truck" and pr.state == "drive":
 			var tp: Vector2 = engine.truck_pos(pr)
 			var p := _radar_pt(tp.x, float(pr.d))
 			hud.draw_rect(Rect2(p - Vector2(4, 3), Vector2(8, 6)), Color(1.0, 0.6, 0.2))
+			if tagged.has(int(pr.id)):
+				hud.draw_rect(Rect2(p - Vector2(6, 5), Vector2(12, 10)), Color(1, 1, 1, 0.9), false, 1.5)
 		elif pr.alive and (pr.kind == "gen" or tagged.has(int(pr.id))):
 			var p := _radar_pt(float(pr.x), float(pr.d))
 			hud.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), _tag_color(pr) if not (pr.kind == "gen" and not engine.gen_on(pr)) else Color(0.5, 0.5, 0.5))
@@ -1778,6 +1793,37 @@ func _draw_radar() -> void:
 	if engine.masked():
 		st += "  ·  " + tr("MASKED")
 	_text_c(font, c + Vector2(0, R + 24.0), "👁 " + st, 14, acol)
+
+## A tagged enemy on the radar: a small arrow pointing the way he faces / walks.
+## Yellow = hostile, not searching; red = searching for you; pulsing red = he has
+## found you and is shooting (owner 2026-11-30). The shape (arrow) also tells it
+## apart from props, so colour is never the only cue: searching adds a ring, attacking a fast pulse.
+func _radar_threat(tg: Dictionary) -> String:
+	var st: String = engine.alert_state(tg)
+	if engine.combat and not st in ["cover", "fleeing", "down"]:
+		return "attacking"
+	if st in ["suspicious", "alerted", "cover"]:
+		return "searching"
+	return "calm"
+
+func _radar_arrow(p: Vector2, tg: Dictionary) -> void:
+	var threat := _radar_threat(tg)
+	var col := Color(1.0, 0.85, 0.15)
+	var k := 1.0
+	if threat == "searching":
+		col = Color(1.0, 0.25, 0.2)
+		hud.draw_arc(p, 7.5, 0, TAU, 14, Color(1.0, 0.25, 0.2, 0.55), 1.0)
+	elif threat == "attacking":
+		var pulse := 0.5 + 0.5 * sin(anim_t * 12.0)
+		col = Color(1.0, 0.15, 0.1).lerp(Color(1.0, 0.6, 0.55), pulse * 0.5)
+		col.a = 0.55 + 0.45 * pulse
+		k = 1.0 + 0.35 * pulse
+		hud.draw_arc(p, 8.0 + 4.0 * pulse, 0, TAU, 16, Color(1.0, 0.15, 0.1, 0.6 * (1.0 - pulse)), 1.5)
+	# Radar up = into the valley; a guard faces left or right across it.
+	var dir := Vector2(signf(float(tg.get("face", 1))), 0.0)
+	var side := dir.orthogonal()
+	var tip := p + dir * 6.0 * k
+	hud.draw_colored_polygon(PackedVector2Array([tip, p - dir * 4.0 * k + side * 4.0 * k, p - dir * 2.0 * k, p - dir * 4.0 * k - side * 4.0 * k]), col)
 
 func _draw_status_card() -> void:
 	var font := ThemeDB.fallback_font
@@ -2244,6 +2290,7 @@ func _next_contract() -> void:
 
 func _begin() -> void:
 	tagged.clear()
+	tags_made = 0
 	hurt_t = 0.0
 	if not tutorial:
 		level = int(prefs.get("level", 1))
@@ -2417,6 +2464,9 @@ func _record(won: bool, stars: int) -> void:
 	if info == null:
 		return
 	info.add("Games played")
+	if tags_made > 0:
+		info.add("Targets tagged", tags_made)
+	tags_made = 0
 	if engine.kills > 0:
 		info.add("Targets down", engine.kills)
 	if engine.heads > 0:

@@ -1694,6 +1694,7 @@ func _apply_tut() -> void:
 	for k in ["a", "b", "bag", "craft", "mood", "clock", "journal", "pause"]:
 		vis[k] = engine.tut_reached(k)
 	vis["jobs"] = engine.tut < 0
+	vis["pause"] = true   # owner 2026-11-30: the pause/menu button is there from the very start (N4, STANDARDS pause)
 	for k in rows:
 		_bar_rows[k].visible = vis[k]
 	_bars_panel.visible = vis.hp or vis.food or vis.energy or vis.water or vis.mood

@@ -530,12 +530,12 @@ static func draw_ground(ci: CanvasItem, pal: Dictionary, lay: Dictionary) -> voi
 	match loc:
 		"alpine":
 			_lake(ci, pal)
-			_forest(ci, pal, 22, 160.0, 900.0, 70, 14.0, pal.forest, true)  # at the sides, never in front of a post
+			_forest(ci, pal, 22, 160.0, 900.0, 110, 14.0, pal.forest, true)  # at the sides, never in front of a post
 		"desert":
 			_dunes(ci, pal)
 			_scrub(ci, pal, 34)
 		"jungle":
-			_canopy(ci, pal, 54, 900.0, 1100.0, 60, pal.near.lightened(0.04))
+			_canopy(ci, pal, 54, 900.0, 1100.0, 95, pal.near.lightened(0.04))
 		"canyon":
 			# A dry gulch under the trestle, boulders, sagebrush.
 			var y0 := E.ground_y(690.0)
@@ -1698,11 +1698,12 @@ static func detail_items(lay: Dictionary, loc: String) -> Array:
 		keep.append([float(dr[0]) - 5.0 * u, float(dr[0]) + 5.0 * u, float(dr[1])])
 	var road_pts: Array = lay.road
 	var out: Array = []
-	var kinds: Array = {"alpine": ["pine", "rock", "bush", "rock"], "desert": ["rock", "crate", "scrub", "rock"],
-		"harbour": ["crate", "bollard", "barrel", "pallet"], "canyon": ["rock", "rock", "scrub", "bush"],
-		"jungle": ["fern", "bush", "fern", "rock"], "city": ["rubble", "barrier", "crate", "bin"]}[loc]
+	# Owner 2026-11-30: denser valleys: more trees, bushes, small buildings (shed) and parked cars.
+	var kinds: Array = {"alpine": ["pine", "pine", "rock", "bush", "bush", "rock", "shed", "car"], "desert": ["rock", "crate", "scrub", "scrub", "rock", "shed", "car", "car"],
+		"harbour": ["crate", "bollard", "barrel", "pallet", "car", "car", "shed"], "canyon": ["rock", "rock", "scrub", "bush", "bush", "pine", "shed", "car"],
+		"jungle": ["fern", "bush", "fern", "rock", "bush", "fern", "shed"], "city": ["rubble", "barrier", "crate", "bin", "car", "car", "car", "shed"]}[loc]
 	var tries := 0
-	while out.size() < 150 and tries < 1400:
+	while out.size() < 260 and tries < 3200:
 		tries += 1
 		var big := out.size() < 14 and not loc in ["harbour", "city"]
 		var d := r.randf_range(200.0, 1100.0) if big else r.randf_range(120.0, 1000.0)
@@ -1714,6 +1715,12 @@ static func detail_items(lay: Dictionary, loc: String) -> Array:
 		if kind == "pine":
 			h = r.randf_range(3.0, 6.0)
 			hw = h * 0.3 * u
+		elif kind == "car":
+			h = 1.5
+			hw = 2.1 * u
+		elif kind == "shed":
+			h = r.randf_range(2.4, 3.2)
+			hw = r.randf_range(1.6, 2.4) * u
 		if lay.has("sea") and d > float(lay.sea) - 10.0:
 			continue
 		var top := E.ground_y(d) - h * u
@@ -1736,7 +1743,7 @@ static func detail_items(lay: Dictionary, loc: String) -> Array:
 			continue
 		out.append({"k": kind, "x": x, "d": d, "hw": hw, "h": h, "s": r.randi()})
 	# Grass and pebbles: low, anywhere.
-	var n_tuft := 0 if loc in ["harbour", "city"] else 420
+	var n_tuft := 0 if loc in ["harbour", "city"] else 600
 	for i in n_tuft:
 		var d := r.randf_range(100.0, 900.0)
 		out.append({"k": "tuft", "x": r.randf_range(X0, X1), "d": d, "hw": r.randf_range(0.2, 0.45) * E.upm(d), "h": r.randf_range(0.2, 0.45), "s": r.randi()})
@@ -1865,6 +1872,26 @@ static func draw_detail(ci: CanvasItem, pal: Dictionary, items: Array, d0: float
 					var r2 := Rect2(foot.x - sz * 0.5 + k * sz * 0.3, foot.y - sz * (k + 1), sz, sz)
 					t.quad(r2, wc.lightened(0.1), wc.darkened(0.15))
 					t.quad(Rect2(r2.position.x, r2.position.y + sz * 0.45, sz, sz * 0.1), wc.darkened(0.35), wc.darkened(0.35))
+			"car":
+				# A parked car side-on: body, cabin, dark windows, two wheels.
+				var cc: Color = _haze([Color("8a2f2a"), Color("2f4f7a"), Color("c8c2b0"), Color("3c3f44"), Color("6b7a3a")][sd % 5], pal, d)
+				var bw := hw
+				t.quad(Rect2(foot.x - bw, foot.y - 0.95 * u, bw * 2.0, 0.6 * u), cc.lightened(0.08), cc.darkened(0.2))
+				t.quad(Rect2(foot.x - bw * 0.55, foot.y - 1.45 * u, bw * 1.05, 0.5 * u), cc, cc.darkened(0.1))
+				var gl: Color = _haze(Color(0.12, 0.16, 0.2), pal, d)
+				t.quad(Rect2(foot.x - bw * 0.48, foot.y - 1.36 * u, bw * 0.44, 0.34 * u), gl, gl)
+				t.quad(Rect2(foot.x + 0.02 * bw, foot.y - 1.36 * u, bw * 0.42, 0.34 * u), gl, gl)
+				var wh := Color(0.08, 0.08, 0.09)
+				t.blob(foot + Vector2(-bw * 0.6, -0.32 * u), 0.34 * u, 0.32 * u, wh, wh, 6)
+				t.blob(foot + Vector2(bw * 0.6, -0.32 * u), 0.34 * u, 0.32 * u, wh, wh, 6)
+			"shed":
+				# A small hut: walls, a sloped roof, a door.
+				var sw: Color = _haze(pal.wood if pal.loc != "city" else (pal.metal as Color).lightened(0.1), pal, d)
+				var wall_h := hh * 0.7
+				t.quad(Rect2(foot.x - hw, foot.y - wall_h, hw * 2.0, wall_h), sw.lightened(0.06), sw.darkened(0.18))
+				var rf: Color = _haze((pal.metal as Color).darkened(0.1), pal, d)
+				t.tri3(Vector2(foot.x - hw * 1.12, foot.y - wall_h), Vector2(foot.x + hw * 1.12, foot.y - wall_h), Vector2(foot.x + lit * hw * 0.2, foot.y - hh), rf.darkened(0.1), rf.darkened(0.1), rf.lightened(0.12))
+				t.quad(Rect2(foot.x - hw * 0.2, foot.y - wall_h * 0.62, hw * 0.4, wall_h * 0.62), sw.darkened(0.45), sw.darkened(0.45))
 			"pallet":
 				var wc: Color = _haze(pal.wood, pal, d)
 				t.quad(Rect2(foot.x - hw, foot.y - 0.2 * u, hw * 2.0, 0.2 * u), wc, wc.darkened(0.2))

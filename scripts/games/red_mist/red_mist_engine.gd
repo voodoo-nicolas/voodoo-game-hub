@@ -482,7 +482,9 @@ func reset(p_mode: String, p_level: int, p_contract: int = 0, p_seed: int = 0, p
 		ammo = -1
 		return
 	# Owner 2026-11-29: more enemies (+1 Easy, +2 Normal, +3 Hard on top of the table) and one more patrol than the table says.
-	_place_targets(int(c.n) + [1, 2, 3][level], float(c.near), float(c.far), int(c.walk) + 1, int(c.civ), goal != "convoy")
+	#   _place_targets(int(c.n) + [1, 2, 3][level], float(c.near), float(c.far), int(c.walk) + 1, int(c.civ), goal != "convoy")
+	# Owner 2026-11-30: denser again (+2 Easy, +3 Normal, +4 Hard) and two more patrols.
+	_place_targets(int(c.n) + [2, 3, 4][level], float(c.near), float(c.far), int(c.walk) + 2, int(c.civ), goal != "convoy")
 	for i in int(c.trucks):
 		_add_truck(i)
 	var spare: int = [6, 4, 3][level] + (1 if int(c.trucks) > 0 else 0)
