@@ -30,7 +30,20 @@ const QUESTIONS := [
 	["eyes", "brown", "Are their eyes brown?"],
 	["eyes", "blue", "Are their eyes blue?"],
 	["eyes", "green", "Are their eyes green?"],
+	# Skull mode ("Guess the Criminal") only, from KILLER_Q on:
+	["weapon", "knife", "Do they carry a knife?"],
+	["weapon", "bat", "Do they carry a bat?"],
+	["weapon", "pistol", "Do they carry a pistol?"],
+	["weapon", "crowbar", "Do they carry a crowbar?"],
+	["scar", true, "Do they have a scar?"],
+	["disguise", "mask", "Do they wear a mask?"],
+	["disguise", "eyepatch", "Do they wear an eye patch?"],
+	["disguise", "shades", "Do they wear sunglasses?"],
+	["tattoo", true, "Do they have a face tattoo?"],
 ]
+const DISGUISES := ["none", "none", "mask", "eyepatch", "shades"]
+const KILLER_Q := 14
+const WEAPONS := ["knife", "bat", "pistol", "crowbar"]
 const NAMES := ["Ana", "Ben", "Carla", "Dev", "Elsa", "Femi", "Gus", "Hana", "Ivo", "Jade", "Kofi", "Lena",
 	"Milo", "Nora", "Omar", "Pia", "Quin", "Rosa", "Sami", "Tara", "Umar", "Vera", "Wes", "Yuki"]
 const SKINS := ["f6d2b8", "e8b48e", "c98e62", "9a6440", "6e4428", "f2c9a0"]
@@ -46,6 +59,7 @@ var cpu_asked: Array = []
 var level := 1              # 0 easy CPU (random questions), 1 normal (good), 2 hard (best)
 var turn := "me"
 var winner := ""
+var killer := false         # skull mode: weapon + scar questions count too
 
 func new_game(seed: int = 0, cpu_level: int = 1) -> void:
 	rng.seed = seed if seed != 0 else randi()
@@ -82,9 +96,22 @@ func _make_people() -> void:
 		if seen.has(key):
 			continue
 		seen[key] = true
+		# Killer-mode extras, outside the key: Classic faces stay all different.
+		p["weapon"] = WEAPONS[rng.randi() % WEAPONS.size()]
+		p["scar"] = rng.randf() < 0.4
+		p["tattoo"] = rng.randf() < 0.35
+		p["disguise"] = DISGUISES[rng.randi() % DISGUISES.size()]
 		p["skin"] = SKINS[rng.randi() % SKINS.size()]
 		p["name"] = NAMES[people.size()]
 		people.append(p)
+
+## The player picks who they are (the CPU must find this one).
+func set_mine(i: int) -> void:
+	my_secret = clampi(i, 0, people.size() - 1)
+
+## Questions in play: Classic ones, plus the killer ones in skull mode.
+func usable(q: int) -> bool:
+	return killer or q < KILLER_Q
 
 func matches(person: int, q: int) -> bool:
 	var qq: Array = QUESTIONS[q]
@@ -133,7 +160,7 @@ func cpu_turn() -> Dictionary:
 func _cpu_question(cands: Array) -> int:
 	var scored: Array = []
 	for q in QUESTIONS.size():
-		if cpu_asked.has(q):
+		if cpu_asked.has(q) or not usable(q):
 			continue
 		var y := 0
 		for i in cands:
@@ -158,6 +185,15 @@ func to_dict() -> Dictionary:
 
 func from_dict(d: Dictionary) -> void:
 	people = d.people
+	for p in people:  # saves from before the killer mode
+		if not p.has("weapon"):
+			p["weapon"] = "knife"
+		if not p.has("scar"):
+			p["scar"] = false
+		if not p.has("tattoo"):
+			p["tattoo"] = false
+		if not p.has("disguise"):
+			p["disguise"] = "none"
 	my_secret = int(d.my_secret)
 	cpu_secret = int(d.cpu_secret)
 	my_up = d.my_up
