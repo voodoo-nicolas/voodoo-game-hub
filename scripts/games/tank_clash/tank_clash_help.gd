@@ -16,6 +16,9 @@ const HOW := [
 	"Shells, at the bottom: 💣 Shell (30, unlimited), 🧨 Heavy Shell (44, 2 per fight; slow, the wind barely moves it, big blast) and ➹ Dart (24, 3 per fight; fast and flat, but the wind throws it around).",
 	"Rocks, walls and ridges block shots: fire over them.",
 	"📜 Contracts: 8 rivals in a row, each tougher than the last, with stars for the armour you keep. Vs CPU: Easy, Normal, Hard or Expert. 2 Players: pass the phone each turn.",
+	"🌐 Online: fight a friend on another phone. Host a game and share the code, or join with theirs. Your Shop upgrades and paint come with you.",
+	"🛒 Shop: every fight pays coins (a win more than a loss). Spend them on paints for your tank, Armour Plating, Gun Power, a Reinforced Hull, more Heavy Shells and Darts, and Flares. Upgrades count against the computer and online, not with 2 players on one phone.",
+	"🎆 Flares (from the Shop): tick the flare button before you fire. The flare goes up with your shot and decoys the enemy's next direct hit; a near miss still splashes. The computer uses them too from Hard up.",
 	"PC: arrow keys or WASD aim, Space fires, 1 2 3 pick the shell.",
 	"🎯 Spotter shows the whole path of your next shot, wind included; 🔧 Repair gives back 40 armour (3 helps; one comes back 24 hours after the last use).",
 	"⏸ pauses; Resume on the Landing carries on the same fight.",
@@ -27,14 +30,14 @@ const TIPS := [
 	"A near miss still splashes: when in doubt, aim a little short rather than long.",
 ]
 const STATS := ["Wins", "Losses", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Wins (Expert)", "Turret hits",
-	"Flawless wins", "Contracts completed", "Contract stars", "2-player games", "Games played"]
+	"Flawless wins", "Contracts completed", "Contract stars", "2-player games", "Online wins", "Online losses", "Flares fired", "Games played"]
 const NO_TIER_BADGES := ["Losses", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Wins (Expert)", "Contract stars",
-	"2-player games", "Contracts completed", "Flawless wins"]
+	"2-player games", "Contracts completed", "Flawless wins", "Flares fired"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_victory", "icon": "🛡", "title": "First Victory", "key": "Wins", "at": 1, "xp": 15},
 	{"id": "all_contracts", "icon": "📜", "title": "Campaign Won", "key": "Contracts completed", "at": 8, "xp": 80},
-	{"id": "all_stars", "icon": "⭐", "title": "Perfect Record", "key": "Contract stars", "at": 24, "xp": 80},
+	{"id": "all_stars", "icon": "⭐", "title": "Perfect Record", "key": "Contract stars", "at": 24, "xp": 45},
 	{"id": "turret_ace", "icon": "🎯", "title": "Turret Ace", "key": "Turret hits", "at": 25, "xp": 40},
 	{"id": "untouched", "icon": "✨", "title": "Untouched", "key": "Flawless wins", "at": 1, "xp": 30},
 	{"id": "tank_ace", "icon": "🎖", "title": "Beat the Expert", "key": "Wins (Expert)", "at": 1, "xp": 50},

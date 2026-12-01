@@ -7,6 +7,11 @@ extends Control
 ## vs CPU (Easy..Expert) and 2 players passing one phone.
 ## Files: tank_clash_engine.gd (simulation, CPU), tank_clash_world.gd (3D).
 ## Landing menu style: S1 Corner Ghost ("ghost", docs/MENU_STYLES.md), kept from v2.
+## Online + Shop (owner 2026-11-30): 🌐 Online over OnlineMatch (wired like Amazonia: the host
+## is tank 0 and the authority, each shot is a move {y, p, w, f}); 🛒 Shop: wins pay 🪙 coins
+## for tank paints, armour plating, gun power, a stronger hull, extra heavy shells / darts
+## and flares (decoy the enemy's next direct hit). Upgrades count vs CPU and online, not on
+## 1 phone with 2 players; your paint shows everywhere (online too).
 
 const TcEngine = preload("res://scripts/games/tank_clash/tank_clash_engine.gd")
 const TcWorld = preload("res://scripts/games/tank_clash/tank_clash_world.gd")
@@ -17,6 +22,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/tank_clash/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/tank_clash/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const ONLINE_MATCH_PATH := "res://scripts/common/online_match.gd"
 const HELP := preload("res://scripts/games/tank_clash/tank_clash_help.gd")
 const SAVE_PATH := "user://tank_clash_save.json"
 const PROGRESS_PATH := "user://tank_clash_progress.json"
@@ -62,6 +68,15 @@ var floats: Array = []       # [text, world pos, age, colour]
 var banner := ""
 var banner_t := 0.0
 var skin := "classic"
+var online = null            # OnlineMatch; null on apps without it
+var my_seat := 0             # online: 0 = host, 1 = guest
+var turn_snap: Dictionary = {}
+var pending_state = null
+var pending_move = null      # online: the other phone fired before our copy of the last shot landed
+var guest_stats: Dictionary = {}
+var weapon_btns: Array = []
+var flare_btn: Button
+var result_recorded := false
 
 func _ready() -> void:
 	preload("res://scripts/games/tank_clash/tank_clash_i18n.gd").install(self)
@@ -73,6 +88,19 @@ func _ready() -> void:
 		progress.contract = int(d.get("contract", 0))
 		if d.get("stars") is Dictionary:
 			progress.stars = d.stars
+		progress["wallet"] = maxi(0, int(d.get("wallet", 0)))
+		progress["earned"] = maxi(0, int(d.get("earned", 0)))
+		progress["paint"] = clampi(int(d.get("paint", 0)), 0, TcWorld.PAINTS.size() - 1)
+		var owned: Array = []
+		for o in d.get("owned", []):
+			owned.append(str(o))
+		progress["owned"] = owned
+		var up := {}
+		var du = d.get("up", {})
+		if du is Dictionary:
+			for u in UPGRADES:
+				up[u.id] = clampi(int(du.get(u.id, 0)), 0, int(u.max))
+		progress["up"] = up
 	_build_ui()
 	_music("action")
 
@@ -127,6 +155,14 @@ func _build_ui() -> void:
 		b.add_theme_font_size_override("font_size", 20)
 		b.pressed.connect(_on_weapon.bind(w))
 		weapon_row.add_child(b)
+		weapon_btns.append(b)
+	flare_btn = Button.new()
+	flare_btn.custom_minimum_size = Vector2(0, 72)
+	flare_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flare_btn.toggle_mode = true
+	flare_btn.add_theme_font_size_override("font_size", 20)
+	flare_btn.toggled.connect(_on_flare_toggled)
+	weapon_row.add_child(flare_btn)
 	cover = ColorRect.new()
 	cover.color = Color(0.03, 0.04, 0.05, 1.0)
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -151,12 +187,30 @@ func _build_ui() -> void:
 
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Play again"), "action": _again},
+		{"text": tr("🛒 Shop"), "action": _open_shop},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
-	home = HomeKit.new({
+	if ResourceLoader.exists(ONLINE_MATCH_PATH):
+		online = load(ONLINE_MATCH_PATH).new("tank_clash", tr("Tank Clash"), _online_state)
+		online.started.connect(_on_online_started)
+		online.remote_move.connect(_on_remote_move)
+		online.remote_state.connect(_on_remote_state)
+		online.remote_new_game.connect(_on_remote_new_game)
+		add_child(online)
+	var modes: Array = [
+		{"text": "📜  " + tr("Contracts"), "sub": "8 rivals in a row", "action": _start_contract},
+		{"text": "▶  " + tr("Easy"), "sub": "Vs CPU", "action": _start_cpu.bind(0)},
+		{"text": "▶  " + tr("Normal"), "sub": "Vs CPU", "action": _start_cpu.bind(1)},
+		{"text": "▶  " + tr("Hard"), "sub": "Vs CPU", "action": _start_cpu.bind(2)},
+		{"text": "▶  " + tr("Expert"), "sub": "Vs CPU", "action": _start_cpu.bind(3)},
+		{"text": "2 Players", "row": "multi", "multi": true, "action": _start_two},
+	]
+	if online:
+		modes.append({"text": "🌐 Online", "sub": "Fight a friend on another phone", "multi": true, "key": "online", "action": online.open_lobby})
+	var cfg := {
 		"landing": "ghost",
 		"landing_style": MenuStyles,
 		"title_colors": [Color("e8333f"), Color("ffb43c"), Color("3d8bff")],
@@ -167,14 +221,8 @@ func _build_ui() -> void:
 		"accent": Color("ffb43c"),
 		"subtitle": "Turn the turret, raise the barrel, read the wind. Fire!",
 		"logo": _draw_home_logo,
-		"modes": [
-			{"text": "📜  " + tr("Contracts"), "sub": "8 rivals in a row", "action": _start_contract},
-			{"text": "▶  " + tr("Easy"), "sub": "Vs CPU", "action": _start_cpu.bind(0)},
-			{"text": "▶  " + tr("Normal"), "sub": "Vs CPU", "action": _start_cpu.bind(1)},
-			{"text": "▶  " + tr("Hard"), "sub": "Vs CPU", "action": _start_cpu.bind(2)},
-			{"text": "▶  " + tr("Expert"), "sub": "Vs CPU", "action": _start_cpu.bind(3)},
-			{"text": "2 Players", "row": "multi", "multi": true, "action": _start_two},
-		],
+		"modes": modes,
+		"more": [["🛒 Shop", GOLD, _open_shop]],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -182,7 +230,10 @@ func _build_ui() -> void:
 		"helps": [{"text": "🎯 Spotter", "how": "Shows the whole path of your next shot, wind included.", "action": _help_spotter},
 			{"text": "🔧 Repair", "how": "Gives your tank back 40 armour.", "action": _help_repair}],
 		"board": "Wins",
-	})
+	}
+	if online:
+		cfg["online"] = online
+	home = HomeKit.new(cfg)
 	add_child(home)
 	if info:
 		add_child(info)
@@ -197,7 +248,19 @@ var spotter := false
 func _start_cpu(lv: int) -> void:
 	mode = "cpu"
 	cpu_level = lv
-	_new_fight({})
+	_new_fight(_vs_cpu_opts({}, lv))
+
+## Your Shop upgrades on tank 0; the computer gets a flare from Hard up.
+func _vs_cpu_opts(opts: Dictionary, lv: int) -> Dictionary:
+	var me := _my_stats()
+	var hp: Array = opts.get("hp", [TcEngine.MAX_HP, TcEngine.MAX_HP])
+	opts["hp"] = [int(me.hp), int(hp[1])]
+	opts["pow"] = [int(me.pow), 100]
+	opts["armor"] = [int(me.armor), 0]
+	opts["extra"] = [me.extra, [0, 0]]
+	opts["flares"] = [int(me.flares), 1 if lv >= 2 else 0]
+	opts["paint"] = [int(me.paint), 1 if int(me.paint) != 1 else 0]
+	return opts
 
 func _start_two() -> void:
 	mode = "2p"
@@ -208,9 +271,17 @@ func _start_contract() -> void:
 	contract = clampi(int(progress.contract), 0, CONTRACTS.size() - 1)
 	var c: Dictionary = CONTRACTS[contract]
 	cpu_level = int(c.level)
-	_new_fight({"dist": c.dist, "wind_max": c.wind, "style": c.style, "hp": [TcEngine.MAX_HP, int(c.hp)]})
+	_new_fight(_vs_cpu_opts({"dist": c.dist, "wind_max": c.wind, "style": c.style, "hp": [TcEngine.MAX_HP, int(c.hp)]}, cpu_level))
 
 func _again() -> void:
+	if _is_online():
+		end_dialog.visible = false
+		online.new_game()
+		if online.is_host():
+			_online_reset()
+		else:
+			_wait_for_host()
+		return
 	match mode:
 		"contract":
 			_start_contract()
@@ -226,6 +297,7 @@ func _new_fight(opts: Dictionary) -> void:
 	world.snap_camera(0)
 	started = true
 	spotter = false
+	result_recorded = false
 	end_dialog.visible = false
 	_begin_turn()
 	if mode == "contract":
@@ -236,16 +308,32 @@ func _help_spotter() -> void:
 
 func _help_repair() -> void:
 	if started:
-		var me := 0 if mode != "2p" else int(engine.turn)
-		engine.tanks[me].hp = mini(TcEngine.MAX_HP, int(engine.tanks[me].hp) + 40)
+		var me := my_seat if _is_online() else (0 if mode != "2p" else int(engine.turn))
+		engine.tanks[me].hp = mini(int(engine.tanks[me].get("max", TcEngine.MAX_HP)), int(engine.tanks[me].hp) + 40)
+
+func _is_online() -> bool:
+	return online != null and online.is_online() and mode == "online"
 
 func _my_turn() -> bool:
+	if _is_online():
+		return engine.turn == my_seat and online.can_act(true)
 	return mode == "2p" or engine.turn == 0
 
 func _view() -> int:
+	if _is_online():
+		return my_seat
 	return int(engine.turn) if mode == "2p" else 0
 
 func _begin_turn() -> void:
+	turn_snap = engine.to_dict()
+	if flare_btn:
+		flare_btn.set_pressed_no_signal(false)
+	if _is_online():
+		phase = "aim" if engine.turn == my_seat else "wait"
+		_refresh_weapons()
+		if phase == "aim":
+			_banner(tr("Your turn"))
+		return
 	phase = "aim" if _my_turn() else "cpu"
 	cpu_plan = {}
 	cpu_wait = 0.6
@@ -260,13 +348,18 @@ func _begin_turn() -> void:
 
 func _refresh_weapons() -> void:
 	var i: int = engine.turn
-	for w in weapon_row.get_child_count():
-		var b: Button = weapon_row.get_child(w)
+	for w in weapon_btns.size():
+		var b: Button = weapon_btns[w]
 		var wpn: Dictionary = TcEngine.WEAPONS[w]
 		var ammo: int = engine.tanks[i].ammo[w]
 		b.text = ["💣 ", "🧨 ", "➹ "][w] + tr(str(wpn.name)) + ("" if ammo < 0 else " ×%d" % ammo)
 		b.disabled = ammo == 0 or phase != "aim"
 		b.button_pressed = int(engine.tanks[i].weapon) == w
+	var fl: int = int(engine.tanks[i].get("flares", 0))
+	var up_now: bool = int(engine.tanks[i].get("flare_up", 0)) == 1
+	flare_btn.visible = fl > 0
+	flare_btn.text = "🎆 " + tr("Flare") + " ×%d" % fl
+	flare_btn.disabled = fl <= 0 or phase != "aim" or up_now
 	weapon_row.visible = phase == "aim"
 
 func _on_weapon(w: int) -> void:
@@ -289,7 +382,7 @@ func _on_hud_input(event: InputEvent) -> void:
 		elif holding:
 			holding = false
 			if hold_t >= HOLD_MIN:
-				_fire()
+				_local_fire()
 	elif event is InputEventMouseMotion and holding:
 		var d: Vector2 = event.position - drag_from
 		var k := 720.0 / maxf(size.x, 1.0)
@@ -310,9 +403,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			engine.set_aim(i, engine.yaw_of(i), engine.angle_of(i) - 0.5)
 		KEY_SPACE, KEY_ENTER:
 			if not event.echo:
-				_fire()
+				_local_fire()
 		KEY_1, KEY_2, KEY_3:
 			_on_weapon(event.keycode - KEY_1)
+
+func _on_flare_toggled(_on: bool) -> void:
+	_sfx("tap")
+
+## This phone's player fires: the flare (if ticked) goes up with the shot; online, the shot is sent first.
+func _local_fire() -> void:
+	var i: int = engine.turn
+	var f: bool = flare_btn.button_pressed and not flare_btn.disabled
+	if _is_online():
+		online.send_move({"y": engine.aim[i][0], "p": engine.aim[i][1], "w": engine.tanks[i].weapon, "f": 1 if f else 0})
+	if f and engine.arm_flare(i) and info:
+		info.add("Flares fired")
+	_fire()
 
 func _fire() -> void:
 	engine.fire()
@@ -340,6 +446,8 @@ func _process(delta: float) -> void:
 						cpu_plan = engine.cpu_plan(1, cpu_level)
 					elif engine.cpu_think(cpu_plan):
 						engine.pick_weapon(1, int(cpu_plan.weapon))
+						if int(engine.tanks[1].hp) < 60:
+							engine.arm_flare(1)
 						engine.set_aim(1, cpu_plan.yaw, cpu_plan.pitch)
 						_fire()
 			"fly":
@@ -349,10 +457,20 @@ func _process(delta: float) -> void:
 				result_t -= delta
 				if result_t <= 0.0:
 					engine.settle()
-					if engine.is_over():
+					if pending_state != null:
+						var st = pending_state
+						pending_state = null
+						_apply_state(st)
+					elif engine.is_over():
 						_fight_over()
 					else:
 						_begin_turn()
+					if _is_online() and online.is_host():
+						online.push_state()   # the host's copy is the one that counts
+					if pending_move != null and phase == "wait":
+						var pm = pending_move
+						pending_move = null
+						_on_remote_move(pm)
 	world.tick(delta, {"view": _view(), "aiming": engine.turn if phase == "aim" else -1, "chase": phase == "fly" or phase == "done",
 		"winner": engine.winner, "guide": true})
 	hud.queue_redraw()
@@ -361,12 +479,15 @@ func _landed(r: Dictionary) -> void:
 	phase = "done"
 	result_t = 1.4
 	match str(r.kind):
-		"hit":
+		"flare":
+			world.burst(r.p, false)
+			_sfx("hit")
+			floats.append([tr("FLARE!") + "  " + tr("Decoyed"), r.p + Vector3(0, 1.0, 0), 0.0, Color("ff7ad8")])
 			world.burst(r.p, true)
 			_sfx("explode")
 			var zone := str(r.zone)
 			floats.append(["-%d" % int(r.dmg) + ("  " + tr("TURRET!") if zone == "turret" else ""), r.p + Vector3(0, 1.5, 0), 0.0, Color("ff5a4a") if zone == "turret" else GOLD])
-			if info and zone == "turret" and (mode == "2p" or engine.turn == 0):
+			if info and zone == "turret" and _counts_for_me(int(engine.turn)):
 				info.add("Turret hits")
 		"burst":
 			world.burst(r.p, false)
@@ -378,13 +499,31 @@ func _landed(r: Dictionary) -> void:
 		_:
 			floats.append([tr("Out of range"), engine.base(1 - int(engine.turn)) + Vector3(0, 4, 0), 0.0, Color(1, 1, 1, 0.8)])
 
+func _counts_for_me(i: int) -> bool:
+	if _is_online():
+		return i == my_seat
+	return mode == "2p" or i == 0
+
 func _fight_over() -> void:
 	started = false
 	phase = "over"
-	SaveUtil.delete(SAVE_PATH)
+	turn_snap = engine.to_dict()   # online: what a late sync sends is the finished fight
+	if result_recorded:
+		return
+	result_recorded = true
+	if not _is_online():
+		SaveUtil.delete(SAVE_PATH)
 	var w: int = engine.winner
 	var msg: String
-	if mode == "2p":
+	if _is_online():
+		var won_o: bool = w == my_seat
+		msg = online.result_text(won_o)
+		_pay(ONLINE_WIN_COINS if won_o else LOSS_COINS)
+		if info:
+			info.add("Games played")
+			info.result("win" if won_o else "loss", true)
+		msg += "\n" + _paid_text()
+	elif mode == "2p":
 		msg = tr("Player %d wins!") % (w + 1)
 		if info:
 			info.add("Games played")
@@ -392,18 +531,20 @@ func _fight_over() -> void:
 	else:
 		var won := w == 0
 		msg = tr("Victory!") if won else tr("Your tank is destroyed.")
+		var flawless: bool = won and int(engine.tanks[0].hp) >= int(engine.tanks[0].get("max", TcEngine.MAX_HP))
+		_pay((int(WIN_COINS[clampi(cpu_level, 0, 3)]) + (2 if flawless else 0)) if won else LOSS_COINS)
 		if info:
 			info.add("Games played")
 			info.result("win" if won else "loss")
 			if won:
 				info.add("Wins")
 				info.add("Wins (%s)" % LEVEL_NAMES[cpu_level])
-				if int(engine.tanks[0].hp) >= TcEngine.MAX_HP:
+				if flawless:
 					info.add("Flawless wins")
 			else:
 				info.add("Losses")
 		if mode == "contract" and won:
-			var hp_k: float = float(engine.tanks[0].hp) / TcEngine.MAX_HP
+			var hp_k: float = float(engine.tanks[0].hp) / float(engine.tanks[0].get("max", TcEngine.MAX_HP))
 			var st := 3 if hp_k >= 0.9 else (2 if hp_k >= 0.5 else 1)
 			progress.stars[str(contract)] = maxi(st, int(progress.stars.get(str(contract), 0)))
 			progress.contract = mini(contract + 1, CONTRACTS.size() - 1)
@@ -415,6 +556,8 @@ func _fight_over() -> void:
 				for k in progress.stars:
 					total += int(progress.stars[k])
 				info.high("Contract stars", total)
+	if mode == "cpu" or mode == "contract":
+		msg += "\n" + _paid_text()
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
 	t.tween_interval(2.0)
@@ -434,14 +577,14 @@ func _draw_hud() -> void:
 	var font := ThemeDB.fallback_font
 	# Armour bars.
 	for i in 2:
-		var hp: float = clampf(float(engine.tanks[i].hp) / TcEngine.MAX_HP, 0.0, 1.0)
+		var hp: float = clampf(float(engine.tanks[i].hp) / float(engine.tanks[i].get("max", TcEngine.MAX_HP)), 0.0, 1.0)
 		var w := sz.x * 0.34
 		var x := 100.0 if i == 0 else sz.x - 16.0 - w
 		var r := Rect2(x, 30, w, 18)
 		hud.draw_rect(r.grow(3), Color(0, 0, 0, 0.5))
-		hud.draw_rect(Rect2(r.position, Vector2(r.size.x * hp, r.size.y)), TcWorld.TANK_TRIM[i])
-		var name_ := (tr("You") if i == 0 else (tr("CPU") if mode != "2p" else tr("Player %d") % 2)) if mode != "2p" else tr("Player %d") % (i + 1)
-		hud.draw_string(font, Vector2(x, 72), name_ + "  %d" % int(engine.tanks[i].hp), HORIZONTAL_ALIGNMENT_LEFT, w, 18, Color.WHITE)
+		hud.draw_rect(Rect2(r.position, Vector2(r.size.x * hp, r.size.y)), TcWorld.paint(int(engine.tanks[i].get("paint", i))).trim)
+		var fl_up := "  🎆" if int(engine.tanks[i].get("flare_up", 0)) == 1 else ""
+		hud.draw_string(font, Vector2(x, 72), _who(i) + "  %d" % int(engine.tanks[i].hp) + fl_up, HORIZONTAL_ALIGNMENT_LEFT, w, 18, Color.WHITE)
 	_draw_wind(Vector2(sz.x / 2.0, 120), font)
 	if phase == "aim" and not cover.visible:
 		_draw_pitch_ruler(sz, font)
@@ -454,6 +597,11 @@ func _draw_hud() -> void:
 					hud.draw_rect(Rect2((sp as Vector2) - Vector2(3, 3), Vector2(6, 6)), GOLD)
 	elif phase == "cpu":
 		hud.draw_string(font, Vector2(0, sz.y * 0.82), tr("The enemy is aiming…"), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 24, Color(1, 1, 1, 0.8))
+	elif phase == "wait" and _is_online():
+		var wt: String = tr("Waiting for the other player...")
+		if not turn_snap.is_empty():
+			wt = tr("%s is aiming…") % str(online.opponent_name()) if online.opponent_here else tr("%s disconnected — waiting...") % str(online.opponent_name())
+		hud.draw_string(font, Vector2(0, sz.y * 0.82), wt, HORIZONTAL_ALIGNMENT_CENTER, sz.x, 24, Color(1, 1, 1, 0.8))
 	for f in floats:
 		var sp2 = world.screen_of(f[1])
 		if sp2 == null:
@@ -558,7 +706,7 @@ func _go_home() -> void:
 
 ## Saved between turns (a shot in flight is replayed as not fired).
 func _save_game() -> void:
-	if not started or engine.is_over() or phase == "fly":
+	if not started or engine.is_over() or phase == "fly" or mode == "online":
 		return
 	SaveUtil.write(SAVE_PATH, {"mode": mode, "level": cpu_level, "contract": contract, "engine": engine.to_dict()})
 
@@ -579,13 +727,316 @@ func _load_saved_game() -> void:
 		_start_cpu(1)
 		return
 	mode = str(d.get("mode", "cpu"))
+	if mode == "online":
+		mode = "cpu"
 	cpu_level = int(d.get("level", 1))
 	contract = int(d.get("contract", 0))
 	world.rebuild()
 	world.snap_camera(_view())
 	started = true
+	result_recorded = false
 	end_dialog.visible = false
 	_begin_turn()
+
+func _who(i: int) -> String:
+	if _is_online():
+		return tr("You") if i == my_seat else str(online.opponent_name())
+	if mode == "2p":
+		return tr("Player %d") % (i + 1)
+	return tr("You") if i == 0 else tr("CPU")
+
+# ---------- online ----------
+
+func _online_state() -> Dictionary:
+	return turn_snap
+
+func _on_online_started(my_player: int) -> void:
+	mode = "online"
+	my_seat = 0 if my_player == 1 else 1
+	home.hide_home()   # an online fight never touches the local save
+	if online.is_host():
+		_online_reset()
+	else:
+		_wait_for_host()
+		online.send_move({"stats": _my_stats()})
+
+## Host: a new fight with both players' Shop upgrades (the guest's arrive with its first message).
+func _online_reset() -> void:
+	var me := _my_stats()
+	var gs: Dictionary = guest_stats if not guest_stats.is_empty() else {"hp": TcEngine.MAX_HP, "pow": 100, "armor": 0, "extra": [0, 0], "flares": 0, "paint": 1}
+	var gp: int = int(gs.paint)
+	if gp == int(me.paint):
+		gp = 1 if gp != 1 else 0   # two tanks the same colour can't be told apart
+	engine.reset(-1, {"hp": [int(me.hp), int(gs.hp)], "pow": [int(me.pow), int(gs.pow)], "armor": [int(me.armor), int(gs.armor)],
+		"extra": [me.extra, gs.extra], "flares": [int(me.flares), int(gs.flares)], "paint": [int(me.paint), gp]})
+	world.rebuild()
+	world.snap_camera(my_seat)
+	started = true
+	spotter = false
+	result_recorded = false
+	pending_state = null
+	pending_move = null
+	end_dialog.visible = false
+	_begin_turn()
+	online.push_state()
+
+func _wait_for_host() -> void:
+	pending_move = null
+	started = true
+	phase = "wait"
+	turn_snap = {}
+	end_dialog.visible = false
+	cover.visible = false
+	_refresh_weapons()
+
+func _on_remote_new_game() -> void:
+	end_dialog.visible = false
+	if online.is_host():
+		_online_reset()
+	else:
+		_wait_for_host()
+
+## The most a legit Shop can reach (UPGRADES), so a tampered guest can't send more.
+func _clamp_stats(gs: Dictionary) -> Dictionary:
+	var top := _stats_for(_max_ups())
+	var ex = gs.get("extra", [0, 0])
+	if not ex is Array or (ex as Array).size() != 2:
+		ex = [0, 0]
+	return {"hp": clampi(int(gs.get("hp", TcEngine.MAX_HP)), TcEngine.MAX_HP, int(top.hp)),
+		"pow": clampi(int(gs.get("pow", 100)), 100, int(top.pow)), "armor": clampi(int(gs.get("armor", 0)), 0, int(top.armor)),
+		"extra": [clampi(int(ex[0]), 0, int(top.extra[0])), clampi(int(ex[1]), 0, int(top.extra[1]))],
+		"flares": clampi(int(gs.get("flares", 0)), 0, int(top.flares)), "paint": clampi(int(gs.get("paint", 1)), 0, TcWorld.PAINTS.size() - 1)}
+
+func _on_remote_move(p: Dictionary) -> void:
+	if p.has("stats"):
+		if online.is_host() and p.stats is Dictionary:
+			guest_stats = _clamp_stats(p.stats)
+			if engine.shots == 0 and phase != "fly" and phase != "done":
+				_online_reset()   # nobody has fired yet: start again with the guest's tank as bought
+			else:
+				online.push_state()
+		return
+	if not p.has("y") or engine.is_over():
+		return
+	if engine.turn == my_seat and phase != "fly" and phase != "done":
+		return
+	if phase == "fly" or phase == "done":
+		pending_move = p   # fired just before our copy of the last shot landed: play it next
+		return
+	if phase != "wait" and phase != "aim":
+		return
+	var i: int = engine.turn
+	engine.pick_weapon(i, clampi(int(p.get("w", 0)), 0, TcEngine.WEAPONS.size() - 1))
+	engine.aim[i] = [clampi(int(p.y), -300, 300), clampi(int(p.p), -80, 750)]
+	if int(p.get("f", 0)) == 1:
+		engine.arm_flare(i)
+	_fire()
+
+func _on_remote_state(st: Dictionary) -> void:
+	if phase == "fly" or phase == "done":
+		pending_state = st   # after this shot lands
+		return
+	_apply_state(st)
+
+func _apply_state(st: Dictionary) -> void:
+	var same: bool = engine.seed_ == int(st.get("seed", -1)) and engine.shots > 0
+	if not engine.from_dict(st):
+		return
+	if not same:
+		result_recorded = false
+		pending_move = null
+	if not same:
+		world.rebuild()
+		world.snap_camera(my_seat)
+	if engine.is_over():
+		if not result_recorded:   # a late copy of a finished fight must not hide the result
+			_fight_over()
+		return
+	started = true
+	end_dialog.visible = false
+	_begin_turn()
+
+# ---------- shop (2026-11-30) ----------
+
+## Coins a win pays (Easy..Expert; Contracts by their level), +2 flawless; online win; any loss.
+const WIN_COINS := [3, 5, 7, 9]
+const ONLINE_WIN_COINS := 5
+const LOSS_COINS := 1
+## Upgrades: ranks 0..max; the next rank costs base + step * rank.
+const UPGRADES := [
+	{"id": "armor", "name": "Armour Plating", "how": "Every rank: 3% less damage taken.", "max": 10, "base": 20, "step": 10},
+	{"id": "gun", "name": "Gun Power", "how": "Every rank: your shells do 4% more damage.", "max": 10, "base": 20, "step": 10},
+	{"id": "hull", "name": "Reinforced Hull", "how": "Every rank: +8 armour at the start of a fight.", "max": 5, "base": 30, "step": 15},
+	{"id": "heavy", "name": "Heavy Shell Rack", "how": "Every rank: one more Heavy Shell per fight.", "max": 3, "base": 40, "step": 20},
+	{"id": "dart", "name": "Dart Rack", "how": "Every rank: one more Dart per fight.", "max": 3, "base": 30, "step": 15},
+	{"id": "flare", "name": "Flares", "how": "Every rank: one flare per fight. Fire it with your shot: the enemy's next direct hit bursts on it instead (a near miss still splashes).", "max": 3, "base": 50, "step": 25},
+]
+
+func _up(id: String) -> int:
+	return int((progress.get("up", {}) as Dictionary).get(id, 0))
+
+func _max_ups() -> Dictionary:
+	var m := {}
+	for u in UPGRADES:
+		m[u.id] = int(u.max)
+	return m
+
+func _stats_for(up: Dictionary) -> Dictionary:
+	return {"hp": TcEngine.MAX_HP + 8 * int(up.get("hull", 0)), "pow": 100 + 4 * int(up.get("gun", 0)),
+		"armor": 3 * int(up.get("armor", 0)), "extra": [int(up.get("heavy", 0)), int(up.get("dart", 0))],
+		"flares": int(up.get("flare", 0)), "paint": int(progress.get("paint", 0))}
+
+func _my_stats() -> Dictionary:
+	return _stats_for(progress.get("up", {}))
+
+var _last_paid := 0
+
+func _pay(n: int) -> void:
+	_last_paid = n
+	if n <= 0:
+		return
+	progress["wallet"] = int(progress.get("wallet", 0)) + n
+	progress["earned"] = int(progress.get("earned", 0)) + n
+	SaveUtil.write(PROGRESS_PATH, progress)
+
+func _paid_text() -> String:
+	return tr("+%d 🪙 for the Shop (%d 🪙)") % [_last_paid, int(progress.get("wallet", 0))]
+
+var shop_body: VBoxContainer
+var shop_overlay: Control
+
+func _open_shop() -> void:
+	var parts: Array = home._overlay(tr("🛒 Shop"), GOLD, true)
+	shop_overlay = parts[0]
+	shop_body = parts[1]
+	(shop_overlay.get_meta("nav") as Button).text = tr("‹ Back")
+	shop_overlay.z_index = 10   # over the end-of-fight dialog too
+	shop_overlay.show()
+	_fill_shop()
+
+func _fill_shop() -> void:
+	if shop_body == null or not is_instance_valid(shop_body):
+		return
+	for c in shop_body.get_children():
+		c.queue_free()
+	var wl := HomeKit.label("%d 🪙" % int(progress.get("wallet", 0)), 34, GOLD)
+	wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_body.add_child(wl)
+	var how := HomeKit.label(tr("Win fights to earn coins: Easy 3, Normal 5, Hard 7, Expert 9, +2 flawless; online win 5; a loss 1."), 20, Color(1, 1, 1, 0.7))
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_body.add_child(how)
+	shop_body.add_child(HomeKit.label(tr("Paint").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	for k in TcWorld.PAINTS.size():
+		var pt: Dictionary = TcWorld.PAINTS[k]
+		var owned: bool = int(pt.cost) == 0 or (progress.get("owned", []) as Array).has(str(pt.id))
+		var wearing: bool = int(progress.get("paint", 0)) == k
+		var btxt := tr("Wearing") if wearing else (tr("Wear") if owned else "%d 🪙" % int(pt.cost))
+		shop_body.add_child(_shop_row(tr(str(pt.name)), "", [pt.body, pt.trim], btxt, wearing, _buy_paint.bind(k)))
+	shop_body.add_child(HomeKit.label(tr("Upgrades").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	var note := HomeKit.label(tr("Upgrades count against the computer and online, not on 1 phone with 2 players."), 20, Color(1, 1, 1, 0.7))
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_body.add_child(note)
+	for u in UPGRADES:
+		var r := _up(u.id)
+		var maxed: bool = r >= int(u.max)
+		var cost: int = int(u.base) + int(u.step) * r
+		shop_body.add_child(_shop_row(tr(str(u.name)) + "  %d/%d" % [r, int(u.max)], tr(str(u.how)), [], tr("MAX") if maxed else "%d 🪙" % cost, maxed, _buy_up.bind(str(u.id))))
+
+## A row: swatch (paints), name + description, and the button. A price asks first
+## ("Buy? 40 🪙"): the second tap buys.
+func _shop_row(title: String, desc: String, swatch: Array, btxt: String, off: bool, action: Callable) -> Control:
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.05)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	panel.add_child(row)
+	if not swatch.is_empty():
+		var sw := ColorRect.new()
+		sw.color = swatch[0]
+		sw.custom_minimum_size = Vector2(56, 56)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var stripe := ColorRect.new()
+		stripe.color = swatch[1]
+		stripe.position = Vector2(0, 22)
+		stripe.size = Vector2(56, 12)
+		sw.add_child(stripe)
+		row.add_child(sw)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	var t := HomeKit.label(title, 24, Color.WHITE)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(t)
+	if desc != "":
+		var d := HomeKit.label(desc, 18, Color(1, 1, 1, 0.65))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(d)
+	var b := Button.new()
+	b.text = btxt
+	b.custom_minimum_size = Vector2(150, 60)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.disabled = off
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(_on_shop_button.bind(b, btxt, action))
+	row.add_child(b)
+	return panel
+
+func _on_shop_button(b: Button, btxt: String, action: Callable) -> void:
+	if btxt.ends_with("🪙") and not b.has_meta("sure"):
+		b.set_meta("sure", true)
+		b.text = tr("Buy?") + " " + btxt
+		return
+	action.call()
+
+func _spend(n: int) -> bool:
+	if int(progress.get("wallet", 0)) < n:
+		var d := AcceptDialog.new()
+		d.dialog_text = tr("Not enough coins yet: win a few fights.")
+		add_child(d)
+		d.confirmed.connect(d.queue_free)
+		d.canceled.connect(d.queue_free)
+		d.popup_centered()
+		_fill_shop()
+		return false
+	progress["wallet"] = int(progress.get("wallet", 0)) - n
+	return true
+
+func _buy_paint(k: int) -> void:
+	var pt: Dictionary = TcWorld.PAINTS[k]
+	var owned: Array = progress.get("owned", [])
+	if int(pt.cost) > 0 and not owned.has(str(pt.id)):
+		if not _spend(int(pt.cost)):
+			return
+		owned.append(str(pt.id))
+		progress["owned"] = owned
+		_sfx("win")
+	progress["paint"] = k
+	SaveUtil.write(PROGRESS_PATH, progress)
+	if started and (mode == "cpu" or mode == "contract") and engine.tanks.size() == 2:
+		engine.tanks[0].paint = k
+		world.rebuild()
+	_fill_shop()
+
+func _buy_up(id: String) -> void:
+	for u in UPGRADES:
+		if u.id != id:
+			continue
+		var r := _up(id)
+		if r >= int(u.max) or not _spend(int(u.base) + int(u.step) * r):
+			return
+		var up: Dictionary = progress.get("up", {})
+		up[id] = r + 1
+		progress["up"] = up
+		SaveUtil.write(PROGRESS_PATH, progress)
+		_sfx("win")
+	_fill_shop()
 
 func _set_skin(name_: String) -> void:
 	skin = name_

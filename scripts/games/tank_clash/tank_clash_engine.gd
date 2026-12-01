@@ -52,7 +52,11 @@ var last: Array = [{}, {}]     # per tank: {"yaw", "pitch", "w", "pts", "end"} o
 var rng := RandomNumberGenerator.new()
 var acc: float = 0.0
 
-## opts: "dist", "style", "wind_max", "hp" ([a, b]), "pow" / "armor" ([a, b] %).
+## opts: "dist", "style", "wind_max", "hp" ([a, b]), "pow" / "armor" ([a, b] %),
+## "extra" ([[heavy, dart], [heavy, dart]] more limited shells, Shop), "flares" ([a, b]),
+## "paint" ([a, b]: tank_clash_world.gd PAINTS index).
+## Flares (Shop, owner 2026-11-30): armed with your shot, the flare decoys the enemy's
+## next shell: a direct hit on you bursts on the flare instead (splash still hurts).
 func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	if p_seed < 0:
 		rng.randomize()
@@ -65,6 +69,9 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	var hp: Array = opts.get("hp", [MAX_HP, MAX_HP])
 	var pw: Array = opts.get("pow", [100, 100])
 	var arm: Array = opts.get("armor", [0, 0])
+	var extra: Array = opts.get("extra", [[0, 0], [0, 0]])
+	var fl: Array = opts.get("flares", [0, 0])
+	var paint: Array = opts.get("paint", [0, 1])
 	# The enemy hill sits well off to one side: you have to turn the turret.
 	var lat := snappedf(rng.randf_range(4.0, 11.0) * (1.0 if rng.randf() < 0.5 else -1.0), 0.1)
 	var h0 := snappedf(rng.randf_range(1.0, 2.5), 0.1)
@@ -89,11 +96,12 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	aim = []
 	for i in 2:
 		var ammo: Array = []
-		for wpn in WEAPONS:
-			ammo.append(int(wpn.ammo))
+		for w in WEAPONS.size():
+			var a0: int = int(WEAPONS[w].ammo)
+			ammo.append(a0 if a0 < 0 or w == 0 else a0 + int(extra[i][w - 1]))
 		var h: Dictionary = hills[i]
-		tanks.append({"x": h.x, "y": h.top, "z": h.z, "hp": int(hp[i]), "ammo": ammo, "weapon": 0,
-			"pow": int(pw[i]), "armor": int(arm[i])})
+		tanks.append({"x": h.x, "y": h.top, "z": h.z, "hp": int(hp[i]), "max": int(hp[i]), "ammo": ammo, "weapon": 0,
+			"pow": int(pw[i]), "armor": int(arm[i]), "flares": int(fl[i]), "flare_up": 0, "paint": int(paint[i])})
 		aim.append([0, 120])
 	turn = 0
 	winner = -1
@@ -154,6 +162,15 @@ func direction(i: int, yaw: float, pitch: float) -> Vector3:
 func muzzle(i: int) -> Vector3:
 	var flat := direction(i, yaw_of(i), 0.0)
 	return base(i) + Vector3(0, MUZZLE_Y, 0) + direction(i, yaw_of(i), angle_of(i)) * 2.0 + flat * 0.3
+
+## Arms a flare for the enemy's next shot (fire right after). False if none left / already up.
+func arm_flare(i: int) -> bool:
+	var t: Dictionary = tanks[i]
+	if int(t.get("flares", 0)) <= 0 or int(t.get("flare_up", 0)) == 1:
+		return false
+	t.flares = int(t.flares) - 1
+	t.flare_up = 1
+	return true
 
 func pick_weapon(i: int, w: int) -> bool:
 	if w < 0 or w >= WEAPONS.size() or tanks[i].ammo[w] == 0:
@@ -231,6 +248,9 @@ func _hit_at(q: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictiona
 		if absf(q.x - t.x) > 2.2 or absf(q.z - t.z) > 2.2:
 			continue
 		var zone := zone_at(i, q)
+		if zone != "" and real and int(t.get("flare_up", 0)) == 1 and i != int(s.owner):
+			t.flare_up = 0   # the flare takes the hit (predictions ignore it: the CPU doesn't know)
+			return {"kind": "flare", "f": i, "p": q + Vector3(0, 1.2, 0)}
 		if zone != "":
 			var dmg := damage(int(s.owner), i, wpn, zone)
 			if real:
@@ -298,6 +318,7 @@ func settle() -> void:
 			winner = 1 - i
 			return
 	turn = 1 - turn
+	tanks[turn].flare_up = 0   # it guarded the shot just fired; now it's this tank's turn again
 	wind = wind_for(shots)
 
 # ---------- prediction ----------
@@ -419,8 +440,8 @@ func _miss(r: Dictionary, j: int, target: Vector3) -> float:
 func to_dict() -> Dictionary:
 	var ts: Array = []
 	for t in tanks:
-		ts.append({"x": t.x, "y": t.y, "z": t.z, "hp": t.hp, "ammo": (t.ammo as Array).duplicate(), "weapon": t.weapon,
-			"pow": t.get("pow", 100), "armor": t.get("armor", 0)})
+		ts.append({"x": t.x, "y": t.y, "z": t.z, "hp": t.hp, "max": t.get("max", MAX_HP), "ammo": (t.ammo as Array).duplicate(), "weapon": t.weapon,
+			"pow": t.get("pow", 100), "armor": t.get("armor", 0), "flares": t.get("flares", 0), "flare_up": t.get("flare_up", 0), "paint": t.get("paint", 0)})
 	return {"hills": hills.duplicate(true), "blocks": blocks.duplicate(true), "style": style, "tanks": ts,
 		"turn": turn, "winner": winner, "seed": seed_, "shots": shots, "wind": [wind.x, wind.y], "wind_max": wind_max,
 		"aim": aim.duplicate(true)}
@@ -441,7 +462,8 @@ func from_dict(d: Dictionary) -> bool:
 		for a in t.ammo:
 			ammo.append(int(a))
 		tanks.append({"x": float(t.x), "y": float(t.y), "z": float(t.z), "hp": int(t.hp), "ammo": ammo, "weapon": int(t.weapon),
-			"pow": int(t.get("pow", 100)), "armor": int(t.get("armor", 0))})
+			"pow": int(t.get("pow", 100)), "armor": int(t.get("armor", 0)), "max": int(t.get("max", MAX_HP)),
+			"flares": int(t.get("flares", 0)), "flare_up": int(t.get("flare_up", 0)), "paint": int(t.get("paint", tanks.size()))})
 	turn = int(d.get("turn", 0))
 	winner = int(d.get("winner", -1))
 	seed_ = int(d.get("seed", 0))

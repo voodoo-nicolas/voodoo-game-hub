@@ -45,6 +45,23 @@ const MOODS := [
 const NIGHT := {"top": Color("05020c"), "horizon": Color("3a1458"), "ground": Color("120a1c"), "sun": Color("b080ff"), "grass": Color("1d1030"), "dirt": Color("2a1040"), "rock": Color("3a2a4e"), "fog": Color("2a1040")}
 const TANK_COLORS := [Color("4a6a3a"), Color("8a4a3a")]
 const TANK_TRIM := [Color("3d8bff"), Color("e8333f")]
+## Tank paints (Shop, 2026-11-30): body, trim. 0 and 1 are the old player / enemy colours
+## (free); the rest are bought in the Shop. Indexes are saved: only ever add at the end.
+const PAINTS := [
+	{"id": "olive", "name": "Olive Drab", "body": Color("4a6a3a"), "trim": Color("3d8bff"), "cost": 0},
+	{"id": "rust", "name": "Rust Red", "body": Color("8a4a3a"), "trim": Color("e8333f"), "cost": 0},
+	{"id": "sand", "name": "Desert Sand", "body": Color("b8a070"), "trim": Color("ff8a2a"), "cost": 40},
+	{"id": "arctic", "name": "Arctic White", "body": Color("d8e0e6"), "trim": Color("3ab0ff"), "cost": 40},
+	{"id": "navy", "name": "Navy Blue", "body": Color("2a3e66"), "trim": Color("ffd23a"), "cost": 60},
+	{"id": "black", "name": "Midnight", "body": Color("22232a"), "trim": Color("ff3a5a"), "cost": 80},
+	{"id": "forest", "name": "Forest Camo", "body": Color("2f4a2a"), "trim": Color("b6e05a"), "cost": 80},
+	{"id": "pink", "name": "Bubblegum", "body": Color("e07aa8"), "trim": Color("ffffff"), "cost": 100},
+	{"id": "gold", "name": "Gold Plate", "body": Color("c89a2a"), "trim": Color("2a1a0a"), "cost": 200},
+	{"id": "chrome", "name": "Chrome", "body": Color("a8b0b8"), "trim": Color("8a3aff"), "cost": 300},
+]
+
+static func paint(i: int) -> Dictionary:
+	return PAINTS[clampi(i, 0, PAINTS.size() - 1)]
 
 var engine
 var voodoo := false
@@ -252,8 +269,9 @@ func _build_tanks() -> void:
 	for i in 2:
 		var root := Node3D.new()
 		level.add_child(root)
-		var body: Color = TANK_COLORS[i] if not voodoo else Color("1a1030")
-		var trim: Color = TANK_TRIM[i] if not voodoo else (Color("39ff88") if i == 0 else Color("ff2bd6"))
+		var pt := paint(int(engine.tanks[i].get("paint", i)))
+		var body: Color = pt.body if not voodoo else Color("1a1030")
+		var trim: Color = pt.trim if not voodoo else (Color("39ff88") if i == 0 else Color("ff2bd6"))
 		var hl: Vector3 = engine.HULL
 		for sx in [-1.0, 1.0]:
 			_box(root, Vector3(0.55, engine.TRACK_H, hl.z + 0.2), Vector3(sx * (hl.x / 2.0 - 0.1), engine.TRACK_H / 2.0, 0), Color(0.12, 0.12, 0.12), 0.9, 0.3)
@@ -292,7 +310,16 @@ func _build_tanks() -> void:
 		root.position = b
 		var fw: Vector3 = engine.forward(i)
 		root.rotation.y = atan2(fw.x, fw.z)
-		tank_nodes.append([root, turret, pivot])
+		var flare := MeshInstance3D.new()   # a flare up: a glowing ball bobbing over the tank
+		var fm := SphereMesh.new()
+		fm.radius = 0.28
+		fm.height = 0.56
+		flare.mesh = fm
+		flare.material_override = _mat(Color("ff7ad8"), 0.3, 0.0, true)
+		flare.position = Vector3(0, 3.4, 0)
+		flare.visible = false
+		root.add_child(flare)
+		tank_nodes.append([root, turret, pivot, flare])
 
 # ---------- per frame ----------
 
@@ -307,6 +334,9 @@ func tick(delta: float, st: Dictionary) -> void:
 		var turret: Node3D = tn[1]
 		var pivot: Node3D = tn[2]
 		root.visible = engine.tanks[i].hp > 0 or fmod(_time, 0.3) < 0.15
+		if tn.size() > 3:
+			(tn[3] as Node3D).visible = int(engine.tanks[i].get("flare_up", 0)) == 1
+			(tn[3] as Node3D).position.y = 3.4 + sin(_time * 3.0 + i) * 0.25
 		turret.rotation.y = lerp_angle(turret.rotation.y, -deg_to_rad(engine.yaw_of(i)), minf(1.0, delta * 10.0))
 		pivot.rotation.x = lerp_angle(pivot.rotation.x, -deg_to_rad(engine.angle_of(i)), minf(1.0, delta * 10.0))
 		if engine.tanks[i].hp <= 0:

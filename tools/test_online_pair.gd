@@ -5,7 +5,7 @@ extends SceneTree
 ## (through a JSON round trip, as the network does). After every action it
 ## checks both copies hold the same game, and at the end that both saw it end.
 ##   godot --headless --path . --script res://tools/test_online_pair.gd -- [ids]
-## Ids: morris backgammon memory five_in_row hex video_poker (default: all). Records online results in
+## Ids: morris backgammon memory five_in_row hex video_poker tank_clash (default: all). Records online results in
 ## the stats files: back up user data first (see CLAUDE.md).
 
 const SCENES := {
@@ -15,6 +15,7 @@ const SCENES := {
 	"five_in_row": "res://scenes/games/five_in_row/five_in_row.tscn",
 	"hex": "res://scenes/games/hex/hex.tscn",
 	"video_poker": "res://scenes/games/video_poker/video_poker.tscn",
+	"tank_clash": "res://scenes/games/tank_clash/tank_clash.tscn",
 }
 const GAMES_EACH := 3
 
@@ -82,6 +83,7 @@ func _test_game(id: String) -> void:
 	host.online._on_lobby_started(sh, 1)
 	guest.online._on_lobby_started(sg, 2)
 	paused = false
+	Engine.time_scale = 8.0 if id == "tank_clash" else 1.0   # shells fly in real time
 	await _frames(3)
 	ok(_same(host, guest), "%s: same game after the start sync" % id)
 	if id == "video_poker":
@@ -95,7 +97,10 @@ func _test_game(id: String) -> void:
 		ok(_ended(id, host) and _ended(id, guest), "%s game %d: both saw the end (%d actions)" % [id, n + 1, actions])
 		# Alternate who asks for the rematch; the other copy follows.
 		var asker: Node = guest if n % 2 == 0 else host
-		asker._start_new_game()
+		if id == "tank_clash":
+			asker._again()
+		else:
+			asker._start_new_game()
 		await _frames(4)
 		ok(_same(host, guest) and not _ended(id, host) and not _ended(id, guest),
 			"%s game %d: rematch asked by the %s starts on both" % [id, n + 2, "guest" if asker == guest else "host"])
@@ -123,6 +128,8 @@ func _ended(id: String, g: Node) -> bool:
 			return g.engine.winner != 0 and g.end_dialog.visible
 		"video_poker":
 			return g.end_dialog.visible
+		"tank_clash":
+			return g.engine.is_over() and g.end_dialog.visible
 	return false
 
 ## Random legal play until the game ends; returns the number of actions.
@@ -160,6 +167,8 @@ func _can_act(id: String, g: Node) -> bool:
 			return g.game_active and not g.waiting_for_resolve and g.online.can_act(g.turn_player + 1 == g.my_player)
 		"five_in_row", "hex":
 			return g.engine.winner == 0 and g.online.can_act(g.engine.turn == g.my_player)
+		"tank_clash":
+			return g.started and g.phase == "aim" and g._my_turn()
 		"video_poker":
 			# The host also deals the next hand (instead of waiting its timer).
 			return g._hero_can_act() or (g.online.is_host() and g.t.phase == "done" and not g.end_dialog.visible)
@@ -214,6 +223,14 @@ func _act(id: String, g: Node) -> void:
 				else:
 					g._size_preset(["min", "half", "pot", "all"].pick_random())
 					g._on_raise()
+		"tank_clash":
+			var e = g.engine
+			var a = e.cpu_aim(e.turn, 2)
+			e.pick_weapon(e.turn, a.weapon)
+			e.set_aim(e.turn, a.yaw, a.pitch)
+			g._refresh_weapons()
+			g.flare_btn.set_pressed_no_signal(randf() < 0.5)
+			g._local_fire()
 		"hex":
 			var free: Array = []
 			for k in g.engine.board.size():
