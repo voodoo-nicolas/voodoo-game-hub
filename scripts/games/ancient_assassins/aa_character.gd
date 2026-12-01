@@ -29,9 +29,13 @@ const DANCES := {
 	"twirl": {"clip": "idle", "speed": 1.0},
 	"strut": {"clip": "strut", "speed": 1.0},
 	"pump": {"clip": "idle", "speed": 1.0},
+	"hula": {"clip": "idle", "speed": 1.0},
+	"disco": {"clip": "idle", "speed": 1.0},
+	"cheer": {"clip": "idle", "speed": 1.0},
 }
 ## Shop emotes: one-shot overlays on the idle pose, seconds long.
-const EMOTES := {"wave": 2.6, "kiss": 2.4, "hips": 2.8, "flex": 2.6, "flip": 2.4, "salute": 2.2}
+const EMOTES := {"wave": 2.6, "kiss": 2.4, "hips": 2.8, "flex": 2.6, "flip": 2.4, "salute": 2.2,
+	"beckon": 2.6, "bow": 2.4, "clap": 2.4}
 ## Bones the pose layer may turn (parents first); each is keyed in every clip.
 const POSE_BONES := ["root", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "clavicle_r",
 	"upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r"]
@@ -1168,6 +1172,8 @@ func flash() -> void:
 
 ## Knocked back by a hit: she's shoved a step back, rocks back and wobbles
 ## sideways, then steps in again (a KO keeps the shove; the death clip falls).
+## Since 2026-12-01 (owner) the hit really moves her feet (engine _shove); the world
+## slides her there, so this model shove only eases out instead of stepping back in.
 ## strength ~1 for a body hit, ~1.5 for the head.
 func knock(strength: float, ko: bool = false) -> void:
 	_knock_t = 0.0
@@ -1182,7 +1188,7 @@ func _apply_knock(delta: float) -> void:
 	var t := _knock_t
 	var s := _knock_s
 	# She faces +Z: back is -Z. Shove out fast, ease back in.
-	var back := 0.55 * s * (1.0 - exp(-t * 16.0)) * (1.0 if _knock_ko else exp(-t * 2.2))
+	var back := 0.55 * s * (1.0 - exp(-t * 16.0)) * (1.0 if _knock_ko else exp(-t * 5.0))
 	var lean := -0.42 * s * exp(-t * 4.5) * cos(t * 9.0)
 	var wob := 0.16 * s * _knock_side * exp(-t * 4.0) * sin(t * 13.0)
 	var dip := -0.08 * s * exp(-t * 6.0) * sin(minf(t * 12.0, PI))
@@ -1302,6 +1308,74 @@ func _overlay(id: String, t: float, w: float, delta: float) -> Dictionary:
 			d["spine_03"] = Vector3(-4, 0, 0)
 			d["thigh_l"] = Vector3(0, 0, 3)
 			d["thigh_r"] = Vector3(0, 0, -3)
+		"beckon":
+			# "Come here": right arm out to the rival, fingers curl her in.
+			var curl := 0.5 + 0.5 * sin(t * 9.0)
+			d["upperarm_r"] = Vector3(-62, 0, -20)
+			d["lowerarm_r"] = Vector3(-20 - 40 * curl, 0, 0)
+			d["hand_r"] = Vector3(-30 * curl, 0, 0)
+			d["Head"] = Vector3(4, -8, -6)
+			d["pelvis"] = Vector3(0, 0, -7)
+			d["spine_03"] = Vector3(2, 0, 3)
+		"bow":
+			var dip := smoothstep(0.2, 0.8, t) * (1.0 - smoothstep(1.5, 2.1, t))
+			d["spine_01"] = Vector3(24 * dip, 0, 0)
+			d["spine_03"] = Vector3(14 * dip, 0, 0)
+			d["Head"] = Vector3(10 * dip, 0, 0)
+			d["upperarm_r"] = Vector3(-30 * dip, 0, 0)
+			d["lowerarm_r"] = Vector3(-70 * dip, 0, 0)
+			d["upperarm_l"] = Vector3(0, 0, 40 * dip)
+			d["thigh_r"] = Vector3(10 * dip, 0, 0)
+			d["calf_r"] = Vector3(12 * dip, 0, 0)
+		"clap":
+			var c := 0.5 + 0.5 * sin(t * 14.0)
+			d["upperarm_l"] = Vector3(-60, 0, 20)
+			d["upperarm_r"] = Vector3(-60, 0, -20)
+			d["lowerarm_l"] = Vector3(-30, 0, -40 - 22 * c)
+			d["lowerarm_r"] = Vector3(-30, 0, 40 + 22 * c)
+			d["Head"] = Vector3(-6, 0, 4 * sin(t * 7.0))
+			d["spine_03"] = Vector3(-4, 0, 0)
+		"hula":
+			var k := t * 3.6
+			d["pelvis"] = Vector3(0, 8 * sin(k), 18 * sin(k))
+			d["spine_01"] = Vector3(0, 0, -12 * sin(k))
+			d["spine_03"] = Vector3(0, 0, -4 * sin(k))
+			# Arms float out to one side, then the other, wrists rolling like waves.
+			d["upperarm_l"] = Vector3(-30, 0, 78 + 26 * sin(k))
+			d["upperarm_r"] = Vector3(-30, 0, -78 + 26 * sin(k))
+			d["lowerarm_l"] = Vector3(0, 0, 20 * sin(k * 2.0))
+			d["lowerarm_r"] = Vector3(0, 0, -20 * sin(k * 2.0))
+			d["hand_l"] = Vector3(0, 0, 25 * sin(k * 2.0 + 1.0))
+			d["hand_r"] = Vector3(0, 0, -25 * sin(k * 2.0 + 1.0))
+			d["thigh_l"] = Vector3(-6 - 6 * sin(k), 0, 0)
+			d["thigh_r"] = Vector3(-6 + 6 * sin(k), 0, 0)
+			d["calf_l"] = Vector3(8 + 8 * sin(k), 0, 0)
+			d["calf_r"] = Vector3(8 - 8 * sin(k), 0, 0)
+			d["Head"] = Vector3(0, 6 * sin(k), 6 * sin(k))
+		"disco":
+			# Point up to her right, then down across to her left, on the beat.
+			var b := 0.5 + 0.5 * sin(t * 5.0)
+			d["upperarm_r"] = Vector3(-20, 0, lerpf(-150.0, -40.0, 1.0 - b))
+			d["lowerarm_r"] = Vector3(0, 0, -6)
+			d["upperarm_l"] = Vector3(-10, 0, 50)
+			d["lowerarm_l"] = Vector3(-14, 0, -80)
+			d["pelvis"] = Vector3(0, 0, lerpf(-10.0, 10.0, b))
+			d["spine_03"] = Vector3(0, lerpf(-12.0, 12.0, b), 0)
+			d["Head"] = Vector3(lerpf(-12.0, 8.0, b), lerpf(-14.0, 14.0, b), 0)
+			d["thigh_r"] = Vector3(-14 * b, 0, -4)
+			d["calf_r"] = Vector3(20 * b, 0, 0)
+		"cheer":
+			var hop := absf(sin(t * 6.0))
+			d["upperarm_l"] = Vector3(-10, 0, 150)
+			d["upperarm_r"] = Vector3(-10, 0, -150)
+			d["lowerarm_l"] = Vector3(0, 0, 18 * sin(t * 12.0))
+			d["lowerarm_r"] = Vector3(0, 0, -18 * sin(t * 12.0))
+			d["thigh_l"] = Vector3(-18 * hop, 0, 6)
+			d["thigh_r"] = Vector3(-18 * hop, 0, -6)
+			d["calf_l"] = Vector3(30 * hop, 0, 0)
+			d["calf_r"] = Vector3(30 * hop, 0, 0)
+			d["spine_01"] = Vector3(-6 + 6 * hop, 0, 0)
+			d["Head"] = Vector3(-14, 0, 0)
 		"samba":
 			var k := t * 6.5
 			d["pelvis"] = Vector3(0, 10 * sin(k * 0.5), 15 * sin(k))
