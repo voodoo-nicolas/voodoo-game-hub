@@ -45,6 +45,56 @@ const MOODS := [
 const NIGHT := {"top": Color("05020c"), "horizon": Color("3a1458"), "ground": Color("120a1c"), "sun": Color("b080ff"), "grass": Color("1d1030"), "dirt": Color("2a1040"), "rock": Color("3a2a4e"), "fog": Color("2a1040")}
 const TANK_COLORS := [Color("4a6a3a"), Color("8a4a3a")]
 const TANK_TRIM := [Color("3d8bff"), Color("e8333f")]
+## Tank paints (Shop, 2026-11-30): body, trim. 0 and 1 are the old player / enemy colours
+## (free); the rest are bought in the Shop. Indexes are saved: only ever add at the end.
+const PAINTS := [
+	{"id": "olive", "name": "Olive Drab", "body": Color("4a6a3a"), "trim": Color("3d8bff"), "cost": 0},
+	{"id": "rust", "name": "Rust Red", "body": Color("8a4a3a"), "trim": Color("e8333f"), "cost": 0},
+	{"id": "sand", "name": "Desert Sand", "body": Color("b8a070"), "trim": Color("ff8a2a"), "cost": 40},
+	{"id": "arctic", "name": "Arctic White", "body": Color("d8e0e6"), "trim": Color("3ab0ff"), "cost": 40},
+	{"id": "navy", "name": "Navy Blue", "body": Color("2a3e66"), "trim": Color("ffd23a"), "cost": 60},
+	{"id": "black", "name": "Midnight", "body": Color("22232a"), "trim": Color("ff3a5a"), "cost": 80},
+	{"id": "forest", "name": "Forest Camo", "body": Color("2f4a2a"), "trim": Color("b6e05a"), "cost": 80},
+	{"id": "pink", "name": "Bubblegum", "body": Color("e07aa8"), "trim": Color("ffffff"), "cost": 100},
+	{"id": "gold", "name": "Gold Plate", "body": Color("c89a2a"), "trim": Color("2a1a0a"), "cost": 200},
+	{"id": "chrome", "name": "Chrome", "body": Color("a8b0b8"), "trim": Color("8a3aff"), "cost": 300},
+]
+
+static func paint(i: int) -> Dictionary:
+	return PAINTS[clampi(i, 0, PAINTS.size() - 1)]
+
+## Graffiti (Shop, owner 2026-12-01): a tag sprayed on both sides of the hull. 0 = none.
+## Indexes are saved: only ever add at the end.
+const GRAFFITI := [
+	{"id": "none", "name": "No graffiti", "text": "", "color": Color.WHITE, "cost": 0},
+	{"id": "boom", "name": "BOOM", "text": "BOOM", "color": Color("ffd23a"), "cost": 40},
+	{"id": "ace", "name": "ACE", "text": "ACE", "color": Color("ffffff"), "cost": 40},
+	{"id": "kaboom", "name": "KABOOM!", "text": "KABOOM!", "color": Color("ff5a3a"), "cost": 60},
+	{"id": "nofear", "name": "NO FEAR", "text": "NO FEAR", "color": Color("3ae0ff"), "cost": 80},
+	{"id": "lucky", "name": "LUCKY 13", "text": "LUCKY 13", "color": Color("7aff5a"), "cost": 80},
+	{"id": "hotshot", "name": "HOT SHOT", "text": "HOT SHOT", "color": Color("ff8a2a"), "cost": 100},
+	{"id": "bertha", "name": "BIG BERTHA", "text": "BIG BERTHA", "color": Color("ff7ad8"), "cost": 120},
+	{"id": "rampage", "name": "RAMPAGE", "text": "RAMPAGE", "color": Color("ff2a4a"), "cost": 150},
+]
+## Flags (Shop, owner 2026-12-01): on a pole at the back. Made-up designs, no real
+## countries. "kind": "h" stripes across, "v" stripes up, "check" chequered. 0 = none.
+const FLAGS := [
+	{"id": "none", "name": "No flag", "kind": "", "cols": [], "cost": 0},
+	{"id": "sunrise", "name": "Sunrise", "kind": "h", "cols": [Color("ffd23a"), Color("ff8a2a"), Color("e8333f")], "cost": 40},
+	{"id": "ocean", "name": "Ocean", "kind": "h", "cols": [Color("9ad8ff"), Color("3d8bff"), Color("1a3a8a")], "cost": 40},
+	{"id": "jungle", "name": "Jungle", "kind": "v", "cols": [Color("1d5a2a"), Color("7aca4a"), Color("1d5a2a")], "cost": 60},
+	{"id": "ice", "name": "Ice", "kind": "v", "cols": [Color("ffffff"), Color("6ae0ff"), Color("ffffff")], "cost": 60},
+	{"id": "royal", "name": "Royal", "kind": "v", "cols": [Color("5a2a9a"), Color("ffc24a"), Color("5a2a9a")], "cost": 80},
+	{"id": "fire", "name": "Fire", "kind": "h", "cols": [Color("ffe04a"), Color("ff6a1a"), Color("b0101a")], "cost": 80},
+	{"id": "checker", "name": "Chequered", "kind": "check", "cols": [Color("111111"), Color("ffffff")], "cost": 100},
+	{"id": "pirate", "name": "Pirate Black", "kind": "h", "cols": [Color("111111"), Color("f0f0f0"), Color("111111")], "cost": 150},
+]
+
+static func graffiti(i: int) -> Dictionary:
+	return GRAFFITI[clampi(i, 0, GRAFFITI.size() - 1)]
+
+static func flag(i: int) -> Dictionary:
+	return FLAGS[clampi(i, 0, FLAGS.size() - 1)]
 
 var engine
 var voodoo := false
@@ -67,6 +117,11 @@ var chase_dir := Vector3.ZERO
 var shake := 0.0
 var _time := 0.0
 var fx: Array = []             # [node, age, life, kind]
+var drone_node: Node3D
+var drone_from := Vector3.ZERO
+var drone_to := Vector3.ZERO
+var drone_t := -1.0            # 0..DRONE_TIME while a drone flies, else -1
+const DRONE_TIME := 1.5
 
 func setup(p_engine, p_voodoo: bool) -> void:
 	engine = p_engine
@@ -88,6 +143,7 @@ func setup(p_engine, p_voodoo: bool) -> void:
 	shell_node.material_override = _mat(Color("ffd070"), 0.3, 0.6, true)
 	shell_node.visible = false
 	add_child(shell_node)
+	_build_drone()
 	rebuild()
 
 func _imm(m: ImmediateMesh) -> MeshInstance3D:
@@ -252,8 +308,9 @@ func _build_tanks() -> void:
 	for i in 2:
 		var root := Node3D.new()
 		level.add_child(root)
-		var body: Color = TANK_COLORS[i] if not voodoo else Color("1a1030")
-		var trim: Color = TANK_TRIM[i] if not voodoo else (Color("39ff88") if i == 0 else Color("ff2bd6"))
+		var pt := paint(int(engine.tanks[i].get("paint", i)))
+		var body: Color = pt.body if not voodoo else Color("1a1030")
+		var trim: Color = pt.trim if not voodoo else (Color("39ff88") if i == 0 else Color("ff2bd6"))
 		var hl: Vector3 = engine.HULL
 		for sx in [-1.0, 1.0]:
 			_box(root, Vector3(0.55, engine.TRACK_H, hl.z + 0.2), Vector3(sx * (hl.x / 2.0 - 0.1), engine.TRACK_H / 2.0, 0), Color(0.12, 0.12, 0.12), 0.9, 0.3)
@@ -292,7 +349,52 @@ func _build_tanks() -> void:
 		root.position = b
 		var fw: Vector3 = engine.forward(i)
 		root.rotation.y = atan2(fw.x, fw.z)
-		tank_nodes.append([root, turret, pivot])
+		var flare := MeshInstance3D.new()   # a flare up: a glowing ball bobbing over the tank
+		var fm := SphereMesh.new()
+		fm.radius = 0.28
+		fm.height = 0.56
+		flare.mesh = fm
+		flare.material_override = _mat(Color("ff7ad8"), 0.3, 0.0, true)
+		flare.position = Vector3(0, 3.4, 0)
+		flare.visible = false
+		root.add_child(flare)
+		var gf := graffiti(int(engine.tanks[i].get("graffiti", 0)))
+		if str(gf.text) != "":
+			for sx in [-1.0, 1.0]:
+				var l := Label3D.new()   # sprayed on the hull side, read from outside
+				l.text = TranslationServer.translate(str(gf.text))
+				l.font_size = 64
+				l.pixel_size = 0.0045
+				l.outline_size = 14
+				l.modulate = gf.color if not voodoo else Color("39ff88")
+				l.outline_modulate = Color(0, 0, 0, 0.85)
+				l.position = Vector3(sx * ((hl.x - 0.3) / 2.0 + 0.01), engine.TRACK_H + hl.y / 2.0, 0)
+				l.rotation.y = sx * PI / 2.0
+				root.add_child(l)
+		var fg := flag(int(engine.tanks[i].get("flag", 0)))
+		var flag_node: Node3D = null
+		if str(fg.kind) != "":
+			var pole := _cyl(0.035, 0.035, 2.2, Color(0.75, 0.75, 0.72))
+			pole.position = Vector3(-hl.x / 2.0 + 0.45, engine.TRACK_H + hl.y + 1.1, -hl.z / 2.0 + 0.35)
+			root.add_child(pole)
+			flag_node = Node3D.new()
+			flag_node.position = pole.position + Vector3(0, 0.75, 0)
+			root.add_child(flag_node)
+			var cols: Array = fg.cols
+			var fw2 := 0.9
+			var fh := 0.6
+			match str(fg.kind):
+				"h":
+					for k in cols.size():
+						_box(flag_node, Vector3(0.02, fh / cols.size(), fw2), Vector3(0, fh / 2.0 - (k + 0.5) * fh / cols.size(), -fw2 / 2.0), cols[k], 0.9, 0.0)
+				"v":
+					for k in cols.size():
+						_box(flag_node, Vector3(0.02, fh, fw2 / cols.size()), Vector3(0, 0, -(k + 0.5) * fw2 / cols.size()), cols[k], 0.9, 0.0)
+				"check":
+					for a in 4:
+						for b2 in 3:
+							_box(flag_node, Vector3(0.02, fh / 3.0, fw2 / 4.0), Vector3(0, fh / 2.0 - (b2 + 0.5) * fh / 3.0, -(a + 0.5) * fw2 / 4.0), cols[(a + b2) % 2], 0.9, 0.0)
+		tank_nodes.append([root, turret, pivot, flare, flag_node])
 
 # ---------- per frame ----------
 
@@ -307,6 +409,11 @@ func tick(delta: float, st: Dictionary) -> void:
 		var turret: Node3D = tn[1]
 		var pivot: Node3D = tn[2]
 		root.visible = engine.tanks[i].hp > 0 or fmod(_time, 0.3) < 0.15
+		if tn.size() > 3:
+			(tn[3] as Node3D).visible = int(engine.tanks[i].get("flare_up", 0)) == 1
+			(tn[3] as Node3D).position.y = 3.4 + sin(_time * 3.0 + i) * 0.25
+		if tn.size() > 4 and tn[4] != null:
+			(tn[4] as Node3D).rotation.y = sin(_time * 2.3 + i * 1.7) * 0.25 + engine.wind.x * 0.1
 		turret.rotation.y = lerp_angle(turret.rotation.y, -deg_to_rad(engine.yaw_of(i)), minf(1.0, delta * 10.0))
 		pivot.rotation.x = lerp_angle(pivot.rotation.x, -deg_to_rad(engine.angle_of(i)), minf(1.0, delta * 10.0))
 		if engine.tanks[i].hp <= 0:
@@ -325,6 +432,7 @@ func tick(delta: float, st: Dictionary) -> void:
 		shell_node.visible = false
 		trail_mesh.clear_surfaces()
 	_draw_guide(st)
+	_tick_drone(delta)
 	for f in fx:
 		f[1] += delta
 		var node: Node3D = f[0]
@@ -417,6 +525,53 @@ func burst(p: Vector3, big: bool) -> void:
 		add_child(n)
 		fx.append([n, 0.0, 0.35 if k == 0 else 1.1])
 	shake = 1.0 if big else 0.5
+
+# ---------- the UAV ----------
+
+## A small quad-rotor drone: body, four arms, rotor discs, a red light.
+func _build_drone() -> void:
+	drone_node = Node3D.new()
+	drone_node.visible = false
+	add_child(drone_node)
+	_box(drone_node, Vector3(0.5, 0.16, 0.5), Vector3.ZERO, Color(0.2, 0.22, 0.25), 0.5, 0.5)
+	for k in 4:
+		var a := PI / 4.0 + k * PI / 2.0
+		var arm := _box(drone_node, Vector3(0.08, 0.05, 0.6), Vector3(cos(a), 0, sin(a)) * 0.3, Color(0.15, 0.15, 0.15))
+		arm.rotation.y = -a + PI / 2.0
+		var rotor := _cyl(0.24, 0.24, 0.02, Color(0.8, 0.85, 0.9))
+		rotor.position = Vector3(cos(a), 0, sin(a)) * 0.58 + Vector3(0, 0.08, 0)
+		drone_node.add_child(rotor)
+	var eye := MeshInstance3D.new()
+	var em := SphereMesh.new()
+	em.radius = 0.07
+	em.height = 0.14
+	eye.mesh = em
+	eye.material_override = _mat(Color("ff3a3a"), 0.3, 0.0, true)
+	eye.position = Vector3(0, -0.08, 0.25)
+	drone_node.add_child(eye)
+
+## Starts the drone's flight from tank a over tank b (DRONE_TIME seconds).
+func fly_drone(a: int, b: int) -> void:
+	drone_from = engine.base(a) + Vector3(0, 3.0, 0)
+	drone_to = engine.base(b) + Vector3(0, 3.2, 0)
+	drone_t = 0.0
+	drone_node.visible = true
+
+func _tick_drone(delta: float) -> void:
+	if drone_t < 0.0:
+		return
+	drone_t += delta
+	var k := clampf(drone_t / DRONE_TIME, 0.0, 1.0)
+	drone_node.position = drone_from.lerp(drone_to, k) + Vector3(0, sin(k * PI) * 6.0, 0)
+	var d := drone_to - drone_from
+	drone_node.rotation = Vector3(0.25, atan2(d.x, d.z), sin(_time * 9.0) * 0.06)
+	if drone_t >= DRONE_TIME:
+		drone_t = -1.0
+		drone_node.visible = false
+
+## Where the drone is now (the camera watches it).
+func drone_pos() -> Vector3:
+	return drone_node.position
 
 # ---------- camera ----------
 

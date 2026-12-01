@@ -273,6 +273,84 @@ func _tank_clash() -> void:
 	var d: Dictionary = e.to_dict()
 	var e2 = E.new()
 	_check(e2.from_dict(JSON.parse_string(JSON.stringify(d))) and e2.tanks[0].hp == e.tanks[0].hp, "tank_clash save round trip")
+	# Shop (2026-11-30): extra shells, hull, flares, paint survive a save; a flare decoys a
+	# direct hit; online: two engines fed the same state and shot stay identical.
+	var e3 = E.new()
+	e3.reset(5, {"hp": [160, 120], "extra": [[2, 1], [0, 0]], "flares": [2, 0], "paint": [6, 1], "armor": [30, 0], "pow": [140, 100]})
+	_check(e3.tanks[0].ammo == [-1, 4, 4, 0] and int(e3.tanks[0].max) == 160 and int(e3.tanks[0].paint) == 6, "tank_clash shop loadout")
+	var e4 = E.new()
+	e4.from_dict(JSON.parse_string(JSON.stringify(e3.to_dict())))
+	_check(int(e4.tanks[0].flares) == 2 and int(e4.tanks[0].paint) == 6 and int(e4.tanks[0].max) == 160, "tank_clash shop fields round trip")
+	# Cluster Bomb + UAV (2026-12-01): one cluster per fight, 3 + rank bomblets; drone hits 5 + rank.
+	var ec = E.new()
+	ec.reset(7, {"cluster": [3, 0], "uav": [4, 0], "graffiti": [2, 0], "flag": [5, 0]})
+	_check(ec.tanks[0].ammo[3] == 1 and ec.tanks[1].ammo[3] == 0 and int(ec.tanks[0].drones) == 2, "tank_clash cluster / drone loadout")
+	ec.wind = Vector2.ZERO
+	var ac = ec.cpu_plan(0, 3)
+	ac.weapon = 3   # aim the cluster bomb itself
+	while not ec.cpu_think(ac):
+		pass
+	ec.pick_weapon(0, 3)
+	ec.set_aim(0, ac.yaw, ac.pitch)
+	var hp_before: int = int(ec.tanks[1].hp)
+	ec.fire()
+	var cres: Array = []
+	while not ec.shot.is_empty():
+		cres += ec.step(1.0 / 60.0)
+	_check(cres.size() == 1 and (cres[0].get("bomblets", []) as Array).size() == 6, "tank_clash cluster scatters 3 + rank bomblets")
+	_check(int(ec.tanks[1].hp) < hp_before and ec.tanks[0].ammo[3] == 0, "tank_clash cluster bomb hurts, once per fight")
+	_check(ec.arm_uav(0) and not ec.arm_uav(0), "tank_clash drone arms once per shot")
+	var hp2: int = int(ec.tanks[1].hp)
+	var dd: int = ec.drone_strike()
+	_check(dd == 9 and int(ec.tanks[1].hp) == maxi(0, hp2 - 9) and ec.drone_strike() == 0, "tank_clash drone strikes for 5 + rank")
+	var ed = E.new()
+	ed.from_dict(JSON.parse_string(JSON.stringify(ec.to_dict())))
+	_check(int(ed.tanks[0].drones) == 1 and int(ed.tanks[0].graffiti) == 2 and int(ed.tanks[0].flag) == 5 and int(ed.tanks[0].cluster) == 3, "tank_clash cluster / drone / looks round trip")
+	_check(e3.arm_flare(0) and not e3.arm_flare(0) and int(e3.tanks[0].flares) == 1, "tank_clash flare arms once per turn")
+	e3.fire()
+	while not e3.shot.is_empty():
+		e3.step(1.0 / 60.0)
+	e3.settle()
+	_check(e3.turn == 1 and int(e3.tanks[0].flare_up) == 1, "tank_clash flare stays up for the enemy's shot")
+	var hit_found := false
+	for seed2 in 30:
+		var ex = E.new()
+		ex.reset(seed2 + 100, {"flares": [1, 0]})
+		ex.arm_flare(0)
+		ex.turn = 1
+		ex.wind = Vector2.ZERO
+		var a3 = ex.cpu_aim(1, 3)
+		var pr = ex.predict(1, a3.yaw, a3.pitch, a3.weapon)
+		if pr.f != 0:
+			continue
+		hit_found = true
+		ex.pick_weapon(1, a3.weapon)
+		ex.set_aim(1, a3.yaw, a3.pitch)
+		ex.fire()
+		var res: Array = []
+		while not ex.shot.is_empty():
+			res.append_array(ex.step(1.0 / 60.0))
+		_check(str(res[0].kind) == "flare" and int(ex.tanks[0].hp) == E.MAX_HP and int(ex.tanks[0].flare_up) == 0, "tank_clash flare decoys a direct hit (%s)" % str(res[0].kind))
+		break
+	_check(hit_found, "tank_clash found a direct hit to decoy")
+	var host = E.new()
+	host.reset(42, {"flares": [1, 1], "paint": [3, 4]})
+	var guest = E.new()
+	guest.from_dict(JSON.parse_string(JSON.stringify(host.to_dict())))
+	for shot_n in 6:
+		var aim = host.cpu_aim(host.turn, 1)
+		for eng in [host, guest]:
+			eng.pick_weapon(eng.turn, aim.weapon)
+			eng.set_aim(eng.turn, aim.yaw, aim.pitch)
+			if shot_n == 1:
+				eng.arm_flare(eng.turn)
+			eng.fire()
+			while not eng.shot.is_empty():
+				eng.step(1.0 / 30.0 if eng == host else 1.0 / 144.0)
+			eng.settle()
+		if host.is_over():
+			break
+	_check(JSON.stringify(host.to_dict()) == JSON.stringify(guest.to_dict()), "tank_clash online: both phones agree after 6 shots")
 	print("tank_clash ok: Easy %d/20, Expert %d/20, CPU duel %d shots" % [rates[0], rates[1], n])
 
 ## Word Wheel (added later the same day): every level's crossword is consistent,

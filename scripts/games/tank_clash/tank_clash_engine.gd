@@ -29,7 +29,16 @@ const WEAPONS := [
 	{"name": "Shell", "speed": 24.0, "g": 9.8, "wind": 1.0, "dmg": 30, "ammo": -1, "splash": 1.0},
 	{"name": "Heavy Shell", "speed": 20.0, "g": 9.8, "wind": 0.45, "dmg": 44, "ammo": 2, "splash": 1.5},
 	{"name": "Dart", "speed": 30.0, "g": 7.0, "wind": 1.6, "dmg": 24, "ammo": 3, "splash": 0.4},
+	{"name": "Cluster Bomb", "speed": 21.0, "g": 9.8, "wind": 0.8, "dmg": 20, "ammo": 0, "splash": 0.9, "cluster": true},
 ]
+## Cluster Bomb (Shop, owner 2026-12-01): one per fight once bought; where it lands it
+## scatters 3 + rank bomblets in a ring (a fixed pattern, the same on both phones).
+const BOMBLET_DMG := 6
+const BOMBLET_R := 2.4          # the ring of bomblets around the impact
+## UAV (Shop, owner 2026-12-01): sent with your shot, a drone flies over after it lands
+## and strikes the enemy for DRONE_DMG + rank (armour and flares don't stop it).
+const DRONE_DMG := 5
+const DRONES_PER_FIGHT := 2
 ## Map styles: 0 = open valley, 1 = rocks in the valley, 2 = a ridge to fire over.
 const STYLES := 3
 const PITCH_RANGE := [-8.0, 75.0]
@@ -52,7 +61,12 @@ var last: Array = [{}, {}]     # per tank: {"yaw", "pitch", "w", "pts", "end"} o
 var rng := RandomNumberGenerator.new()
 var acc: float = 0.0
 
-## opts: "dist", "style", "wind_max", "hp" ([a, b]), "pow" / "armor" ([a, b] %).
+## opts: "dist", "style", "wind_max", "hp" ([a, b]), "pow" / "armor" ([a, b] %),
+## "extra" ([[heavy, dart], [heavy, dart]] more limited shells, Shop), "flares" ([a, b]),
+## "paint" ([a, b]: tank_clash_world.gd PAINTS index), "cluster" / "uav" ([a, b] Shop ranks),
+## "graffiti" / "flag" ([a, b]: tank_clash_world.gd GRAFFITI / FLAGS index, looks only).
+## Flares (Shop, owner 2026-11-30): armed with your shot, the flare decoys the enemy's
+## next shell: a direct hit on you bursts on the flare instead (splash still hurts).
 func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	if p_seed < 0:
 		rng.randomize()
@@ -65,6 +79,13 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	var hp: Array = opts.get("hp", [MAX_HP, MAX_HP])
 	var pw: Array = opts.get("pow", [100, 100])
 	var arm: Array = opts.get("armor", [0, 0])
+	var extra: Array = opts.get("extra", [[0, 0], [0, 0]])
+	var fl: Array = opts.get("flares", [0, 0])
+	var paint: Array = opts.get("paint", [0, 1])
+	var cl: Array = opts.get("cluster", [0, 0])
+	var uv: Array = opts.get("uav", [0, 0])
+	var gf: Array = opts.get("graffiti", [0, 0])
+	var fg: Array = opts.get("flag", [0, 0])
 	# The enemy hill sits well off to one side: you have to turn the turret.
 	var lat := snappedf(rng.randf_range(4.0, 11.0) * (1.0 if rng.randf() < 0.5 else -1.0), 0.1)
 	var h0 := snappedf(rng.randf_range(1.0, 2.5), 0.1)
@@ -89,11 +110,17 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	aim = []
 	for i in 2:
 		var ammo: Array = []
-		for wpn in WEAPONS:
-			ammo.append(int(wpn.ammo))
+		for w in WEAPONS.size():
+			var a0: int = int(WEAPONS[w].ammo)
+			if WEAPONS[w].get("cluster", false):
+				ammo.append(1 if int(cl[i]) > 0 else 0)
+			else:
+				ammo.append(a0 if a0 < 0 or w == 0 else a0 + (int(extra[i][w - 1]) if (extra[i] as Array).size() > w - 1 else 0))
 		var h: Dictionary = hills[i]
-		tanks.append({"x": h.x, "y": h.top, "z": h.z, "hp": int(hp[i]), "ammo": ammo, "weapon": 0,
-			"pow": int(pw[i]), "armor": int(arm[i])})
+		tanks.append({"x": h.x, "y": h.top, "z": h.z, "hp": int(hp[i]), "max": int(hp[i]), "ammo": ammo, "weapon": 0,
+			"pow": int(pw[i]), "armor": int(arm[i]), "flares": int(fl[i]), "flare_up": 0, "paint": int(paint[i]),
+			"cluster": int(cl[i]), "uav": int(uv[i]), "drones": DRONES_PER_FIGHT if int(uv[i]) > 0 else 0, "uav_up": 0,
+			"graffiti": int(gf[i]), "flag": int(fg[i])})
 		aim.append([0, 120])
 	turn = 0
 	winner = -1
@@ -154,6 +181,38 @@ func direction(i: int, yaw: float, pitch: float) -> Vector3:
 func muzzle(i: int) -> Vector3:
 	var flat := direction(i, yaw_of(i), 0.0)
 	return base(i) + Vector3(0, MUZZLE_Y, 0) + direction(i, yaw_of(i), angle_of(i)) * 2.0 + flat * 0.3
+
+## Arms a flare for the enemy's next shot (fire right after). False if none left / already up.
+func arm_flare(i: int) -> bool:
+	var t: Dictionary = tanks[i]
+	if int(t.get("flares", 0)) <= 0 or int(t.get("flare_up", 0)) == 1:
+		return false
+	t.flares = int(t.flares) - 1
+	t.flare_up = 1
+	return true
+
+## Sends the drone with this shot (fire right after). False if none left / already sent.
+func arm_uav(i: int) -> bool:
+	var t: Dictionary = tanks[i]
+	if int(t.get("drones", 0)) <= 0 or int(t.get("uav_up", 0)) == 1:
+		return false
+	t.drones = int(t.drones) - 1
+	t.uav_up = 1
+	return true
+
+## After the shot lands, before settle(): the shooter's drone (if sent) strikes the
+## other tank. Returns the damage (0 = no drone / target already destroyed).
+func drone_strike() -> int:
+	var t: Dictionary = tanks[turn]
+	if int(t.get("uav_up", 0)) != 1:
+		return 0
+	t.uav_up = 0
+	var j := 1 - turn
+	if int(tanks[j].hp) <= 0:
+		return 0
+	var dmg := DRONE_DMG + int(t.get("uav", 0))
+	tanks[j].hp = maxi(0, int(tanks[j].hp) - dmg)
+	return dmg
 
 func pick_weapon(i: int, w: int) -> bool:
 	if w < 0 or w >= WEAPONS.size() or tanks[i].ammo[w] == 0:
@@ -231,12 +290,15 @@ func _hit_at(q: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictiona
 		if absf(q.x - t.x) > 2.2 or absf(q.z - t.z) > 2.2:
 			continue
 		var zone := zone_at(i, q)
+		if zone != "" and real and int(t.get("flare_up", 0)) == 1 and i != int(s.owner):
+			t.flare_up = 0   # the flare takes the hit (predictions ignore it: the CPU doesn't know)
+			return {"kind": "flare", "f": i, "p": q + Vector3(0, 1.2, 0)}
 		if zone != "":
 			var dmg := damage(int(s.owner), i, wpn, zone)
 			if real:
 				t.hp = maxi(0, t.hp - dmg)
 				last_hit = {"f": i, "zone": zone, "dmg": dmg}
-			return {"kind": "hit", "f": i, "zone": zone, "dmg": dmg, "p": q}
+			return _with_cluster({"kind": "hit", "f": i, "zone": zone, "dmg": dmg, "p": q}, Vector3(q.x, t.y, q.z), s, wpn, real)
 	var surface := ""
 	var at := q
 	for b in blocks:
@@ -266,7 +328,36 @@ func _hit_at(q: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictiona
 			if real:
 				t2.hp = maxi(0, t2.hp - dmg2)
 			splash.append([i, dmg2])
-	return {"kind": "burst", "p": at, "surface": surface, "splash": splash}
+	return _with_cluster({"kind": "burst", "p": at, "surface": surface, "splash": splash}, at, s, wpn, real)
+
+## A cluster bomb: 3 + rank bomblets in a ring around where it landed, each a small
+## splash. Adds "bomblets" (points) and "cluster" ([[tank, dmg], ...]) to the result.
+func _with_cluster(res: Dictionary, at: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictionary:
+	if not wpn.get("cluster", false):
+		return res
+	var o := int(s.owner)
+	var n: int = 3 + clampi(int(tanks[o].get("cluster", 1)), 1, 9)
+	var pts: Array = []
+	var hits: Array = []
+	var turn0 := float(shots % 7) * 0.37
+	for k in n:
+		var a := turn0 + TAU * k / n
+		var b := at + Vector3(cos(a), 0.0, sin(a)) * BOMBLET_R
+		pts.append(b)
+		for i in tanks.size():
+			var t: Dictionary = tanks[i]
+			if t.hp <= 0:
+				continue
+			var d := b.distance_to(base(i) + Vector3(0, 0.8, 0)) - 1.6
+			if d < SPLASH_R * 0.8:
+				var kk := clampf(1.0 - maxf(d, 0.0) / (SPLASH_R * 0.8), 0.0, 1.0)
+				var dmg := maxi(1, int(roundf(float(BOMBLET_DMG) * (0.4 + 0.6 * kk) * _mods(o, i))))
+				if real:
+					t.hp = maxi(0, int(t.hp) - dmg)
+				hits.append([i, dmg])
+	res["bomblets"] = pts
+	res["cluster"] = hits
+	return res
 
 ## "turret", "hull", "tracks" or "" for a point near tank i (the tank is treated as
 ## round in plan: the turret turns, the hull is near enough square).
@@ -298,6 +389,7 @@ func settle() -> void:
 			winner = 1 - i
 			return
 	turn = 1 - turn
+	tanks[turn].flare_up = 0   # it guarded the shot just fired; now it's this tank's turn again
 	wind = wind_for(shots)
 
 # ---------- prediction ----------
@@ -419,8 +511,10 @@ func _miss(r: Dictionary, j: int, target: Vector3) -> float:
 func to_dict() -> Dictionary:
 	var ts: Array = []
 	for t in tanks:
-		ts.append({"x": t.x, "y": t.y, "z": t.z, "hp": t.hp, "ammo": (t.ammo as Array).duplicate(), "weapon": t.weapon,
-			"pow": t.get("pow", 100), "armor": t.get("armor", 0)})
+		ts.append({"x": t.x, "y": t.y, "z": t.z, "hp": t.hp, "max": t.get("max", MAX_HP), "ammo": (t.ammo as Array).duplicate(), "weapon": t.weapon,
+			"pow": t.get("pow", 100), "armor": t.get("armor", 0), "flares": t.get("flares", 0), "flare_up": t.get("flare_up", 0), "paint": t.get("paint", 0),
+			"cluster": t.get("cluster", 0), "uav": t.get("uav", 0), "drones": t.get("drones", 0), "uav_up": t.get("uav_up", 0),
+			"graffiti": t.get("graffiti", 0), "flag": t.get("flag", 0)})
 	return {"hills": hills.duplicate(true), "blocks": blocks.duplicate(true), "style": style, "tanks": ts,
 		"turn": turn, "winner": winner, "seed": seed_, "shots": shots, "wind": [wind.x, wind.y], "wind_max": wind_max,
 		"aim": aim.duplicate(true)}
@@ -440,8 +534,13 @@ func from_dict(d: Dictionary) -> bool:
 		var ammo: Array = []
 		for a in t.ammo:
 			ammo.append(int(a))
+		while ammo.size() < WEAPONS.size():
+			ammo.append(0)   # a save / an older phone from before the Cluster Bomb
 		tanks.append({"x": float(t.x), "y": float(t.y), "z": float(t.z), "hp": int(t.hp), "ammo": ammo, "weapon": int(t.weapon),
-			"pow": int(t.get("pow", 100)), "armor": int(t.get("armor", 0))})
+			"pow": int(t.get("pow", 100)), "armor": int(t.get("armor", 0)), "max": int(t.get("max", MAX_HP)),
+			"flares": int(t.get("flares", 0)), "flare_up": int(t.get("flare_up", 0)), "paint": int(t.get("paint", tanks.size())),
+			"cluster": int(t.get("cluster", 0)), "uav": int(t.get("uav", 0)), "drones": int(t.get("drones", 0)), "uav_up": int(t.get("uav_up", 0)),
+			"graffiti": int(t.get("graffiti", 0)), "flag": int(t.get("flag", 0))})
 	turn = int(d.get("turn", 0))
 	winner = int(d.get("winner", -1))
 	seed_ = int(d.get("seed", 0))
