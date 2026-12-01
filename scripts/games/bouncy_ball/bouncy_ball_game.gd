@@ -1,6 +1,6 @@
 extends Control
 
-## Bouncy Ball: steer a bouncing ball up a tower of colour pads; match colours
+## Ball Climb: steer a bouncing ball up a tower of colour pads; match colours
 ## for big bounces. Own design (2026-11-30).
 ## Landing menu style: S10 Bento Grid ("bento", docs/MENU_STYLES.md): bright tiles
 ## for a bright arcade toy; the two games before used the split and the monument.

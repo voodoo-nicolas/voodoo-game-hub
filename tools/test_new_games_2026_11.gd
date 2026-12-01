@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Engine checks for the games added 2026-11-30 (Maze Paint, Knot Untie, Ball Run,
-## Tower Drop, Bouncy Ball, Paint by Numbers, Guess the Person, Water Flow, Tank Clash).
+## Tower Drop, Ball Climb, Paint by Numbers, Guess the Person, Water Flow, Tank Clash).
 ##   godot --headless --path . --script res://tools/test_new_games_2026_11.gd
 ## Pure engines only: touches no saves.
 

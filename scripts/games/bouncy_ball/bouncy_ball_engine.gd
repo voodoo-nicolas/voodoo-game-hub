@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Bouncy Ball (own design, 2026-11-30): a ball bounces up a tower of floating
+## Ball Climb (own design, 2026-11-30): a ball bounces up a tower of floating
 ## pads on its own; you steer it left and right. The ball has a colour. Landing
 ## on a pad of its colour is a "match": a higher bounce and a growing combo.
 ## Landing on another colour cracks the pad (it breaks after one bounce) and
