@@ -122,11 +122,12 @@ func undo() -> bool:
 	moves = h[1]
 	return true
 
-## Stars: par or better = 3, within +30 % = 2, else 1.
+## Stars (gentler since 2026-12-01, owner): par + 1 or better = 3, within +50 % (at least
+## 3 spare moves) = 2, else 1.
 func stars() -> int:
-	if moves <= par:
+	if moves <= par + 1:
 		return 3
-	if moves <= int(ceil(par * 1.3)):
+	if moves <= par + maxi(3, int(ceil(par * 0.5))):
 		return 2
 	return 1
 

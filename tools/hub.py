@@ -45,6 +45,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 from datetime import date
@@ -1190,6 +1191,171 @@ def cmd_bump_app(args) -> None:
     cmd_sync()
 
 
+# ---- shared import cache (owner 2026-12-01)
+## Every checkout (the main one and each worktree) points its .godot/imported at ONE
+## folder beside the checkouts (<code>/.godot-shared/imported) through a directory
+## junction, so a new worktree needs no hour-long re-import. Godot runs one at a time
+## (a lock file in the shared folder; the OS frees it if the process dies).
+## --fresh (or HUB_FRESH_CACHE=1) keeps this checkout's own private cache, for a branch
+## whose import settings differ. Never delete .godot-shared.
+
+FRESH_CACHE = os.environ.get("HUB_FRESH_CACHE") == "1"
+
+
+def main_checkout() -> Path:
+    try:
+        common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT,
+                                capture_output=True, text=True, check=True).stdout.strip()
+        return Path(common).resolve().parent
+    except (OSError, subprocess.CalledProcessError):
+        return ROOT
+
+
+def shared_cache_dir() -> Path:
+    return main_checkout().parent / ".godot-shared" / "imported"
+
+
+def _is_link(p: Path) -> bool:
+    return p.is_symlink() or (hasattr(p, "is_junction") and p.is_junction())
+
+
+def _make_link(link: Path, target: Path) -> None:
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise ToolError(f"could not link {link} -> {target}: {r.stdout}{r.stderr}")
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def link_shared_cache(checkout: Path = ROOT, adopt: bool = False, quiet: bool = False) -> str:
+    """Points checkout/.godot/imported at the shared cache. A missing folder is linked
+    straight away; a real folder only with adopt=True: it seeds the shared cache when
+    that does not exist yet (a rename, instant), otherwise it is kept as imported.old
+    (never deleted). Returns "linked" or "own"."""
+    shared = shared_cache_dir()
+    mine = checkout / ".godot" / "imported"
+    if _is_link(mine):
+        if mine.exists():
+            return "linked"
+        if mine.is_symlink():
+            mine.unlink()
+        else:
+            os.rmdir(mine)   # a dangling junction: relink below
+    if mine.exists():
+        if not adopt:
+            return "own"
+        if not shared.exists():
+            shared.parent.mkdir(parents=True, exist_ok=True)
+            mine.rename(shared)
+            if not quiet:
+                print(f"  shared cache seeded from {mine}")
+        else:
+            old = mine.with_name("imported.old")
+            if old.exists():
+                raise ToolError(f"{old} is in the way: remove it by hand first")
+            mine.rename(old)
+            if not quiet:
+                print(f"  kept the old cache as {old} (delete it by hand when you like)")
+    elif not shared.exists():
+        seed = main_checkout() / ".godot" / "imported"
+        if seed.is_dir() and not _is_link(seed) and seed != mine:
+            print(f"  seeding the shared cache from {seed} (a copy, once)...", flush=True)
+            shutil.copytree(seed, shared)
+        else:
+            shared.mkdir(parents=True, exist_ok=True)
+    _make_link(mine, shared)
+    if not quiet:
+        print(f"  {mine} -> {shared}")
+    return "linked"
+
+
+def _lock_file(fh, take: bool) -> None:
+    if os.name == "nt":
+        import msvcrt
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK if take else msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fh, (fcntl.LOCK_EX | fcntl.LOCK_NB) if take else fcntl.LOCK_UN)
+
+
+class GodotLock:
+    """One Godot at a time on the shared cache; waits (and says so) while another runs.
+    The OS drops the lock when its process ends, so a crash never leaves it stuck."""
+    def __init__(self) -> None:
+        self.fh = None
+
+    def __enter__(self):
+        if FRESH_CACHE:
+            return self
+        path = shared_cache_dir().parent / "godot.lock"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.fh = open(path, "a+")
+        said = False
+        while True:
+            try:
+                _lock_file(self.fh, True)
+                return self
+            except OSError:
+                if not said:
+                    print("  another Godot run is using the shared cache: waiting...", flush=True)
+                    said = True
+                time.sleep(2)
+
+    def __exit__(self, *exc):
+        if self.fh:
+            try:
+                _lock_file(self.fh, False)
+            except OSError:
+                pass
+            self.fh.close()
+        return False
+
+
+def lock_is_free() -> bool:
+    path = shared_cache_dir().parent / "godot.lock"
+    if not path.exists():
+        return True
+    with open(path, "a+") as fh:
+        try:
+            _lock_file(fh, True)
+            _lock_file(fh, False)
+            return True
+        except OSError:
+            return False
+
+
+_cache_ready = False
+
+
+def ensure_cache() -> None:
+    global _cache_ready
+    if _cache_ready or FRESH_CACHE:
+        return
+    _cache_ready = True
+    link_shared_cache()
+
+
+def cmd_cache(args) -> None:
+    if args.action == "link":
+        for c in ([Path(x).resolve() for x in args.paths] or [ROOT]):
+            print(f"{c}: {link_shared_cache(c, adopt=True)}")
+        return
+    shared = shared_cache_dir()
+    mine = ROOT / ".godot" / "imported"
+    print(f"shared cache: {shared} ({'exists' if shared.exists() else 'MISSING'})")
+    if shared.exists():
+        print(f"  files: {sum(1 for _ in shared.iterdir())}")
+    if _is_link(mine):
+        state = "linked to the shared cache" if mine.exists() else "BROKEN link (next Godot run relinks it)"
+    else:
+        state = "own private folder (hub.py cache link to share it)" if mine.exists() else "missing (next Godot run links it)"
+    print(f"this checkout: {state}")
+    print(f"lock: {'free' if lock_is_free() else 'HELD by a running Godot'}")
+
+
 # ---- godot-driven commands
 
 def godot() -> str:
@@ -1199,10 +1365,16 @@ def godot() -> str:
     raise ToolError("Godot not found -- set the GODOT environment variable to the console .exe")
 
 
-def run_godot(*args: str, timeout: int = 300, env: dict | None = None) -> tuple[int, str]:
-    proc = subprocess.run([godot(), "--headless", "--path", str(ROOT), *args],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
-                          env={**os.environ, **(env or {})})
+def run_godot(*args: str, timeout: int | None = 300, env: dict | None = None) -> tuple[int, str]:
+    """Runs Godot headless on this checkout, on the shared import cache, one run at a time.
+    An --import gets no time limit: cut short, its work would be lost (2026-12-01)."""
+    ensure_cache()
+    if "--import" in args:
+        timeout = None
+    with GodotLock():
+        proc = subprocess.run([godot(), "--headless", "--path", str(ROOT), *args],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                              env={**os.environ, **(env or {})})
     return proc.returncode, proc.stdout + proc.stderr
 
 
@@ -1940,6 +2112,8 @@ def cmd_todo(args) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--fresh", action="store_true",
+                        help="Godot uses this checkout's own import cache, not the shared one")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check").set_defaults(fn=cmd_check)
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
@@ -1976,6 +2150,10 @@ def main() -> int:
     p.add_argument("--draft-legal", action="store_true", help="build although the legal text still has open markers (never upload)")
     p.set_defaults(fn=cmd_aab)
     sub.add_parser("verify").set_defaults(fn=cmd_verify)
+    p = sub.add_parser("cache", help="shared Godot import cache: status, or link checkouts to it")
+    p.add_argument("action", nargs="?", default="status", choices=["status", "link"])
+    p.add_argument("paths", nargs="*", help="checkouts to link (default: this one)")
+    p.set_defaults(fn=cmd_cache)
     sub.add_parser("pc").set_defaults(fn=cmd_pc)
     sub.add_parser("pc-zip").set_defaults(fn=cmd_pc_zip)
     p = sub.add_parser("web")
@@ -1998,6 +2176,9 @@ def main() -> int:
     p.set_defaults(fn=cmd_music_drop)
 
     args = parser.parse_args()
+    if args.fresh:
+        global FRESH_CACHE
+        FRESH_CACHE = True
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # emoji in titles on Windows consoles
     try:

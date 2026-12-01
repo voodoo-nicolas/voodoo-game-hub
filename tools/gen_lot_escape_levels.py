@@ -1,9 +1,13 @@
 """Generates scripts/games/lot_escape/lot_escape_levels.gd: 6x6 sliding-car puzzles,
-each verified solvable by BFS (a move = one car slid any distance). Run once; deterministic."""
-import random, sys
+each verified by BFS (a move = one car slid any distance). Deterministic.
+2026-12-01: 200 levels. Random car layouts; each layout's whole position graph is searched back from the solved
+positions, so the hardest start of every layout is found in one pass (up to ~30+ moves)."""
+import random
 from collections import deque
 N = 6
 EXIT_ROW = 2
+TARGET = 200
+LAYOUTS = 700
 
 def occupied(cars):
     occ = set()
@@ -12,85 +16,123 @@ def occupied(cars):
             occ.add((x + i, y) if h else (x, y + i))
     return occ
 
-def neighbors(cars):
-    occ = occupied(cars)
-    for i, (x, y, l, h) in enumerate(cars):
-        # slide in either direction any distance
-        for d in (-1, 1):
-            k = 1
-            while True:
-                nx, ny = (x + d * k, y) if h else (x, y + d * k)
-                if h:
-                    cell = (nx, ny) if d < 0 else (nx + l - 1, ny)
-                else:
-                    cell = (nx, ny) if d < 0 else (nx, ny + l - 1)
-                if not (0 <= cell[0] < N and 0 <= cell[1] < N) or cell in occ:
-                    break
-                yield i, cars[:i] + ((nx, ny, l, h),) + cars[i + 1:]
-                k += 1
+def bit(x, y):
+    return 1 << (y * N + x)
 
-def solve(cars):
-    """Min moves for car 0 to reach the right edge; None if unsolvable."""
-    def won(c):
-        occ = occupied(c[1:])
-        return not any((x, EXIT_ROW) in occ for x in range(c[0][0] + c[0][2], N))
-    start = cars
+def component(cars, cap=40000):
+    """All positions reachable from cars, and for each the moves to a clear lane
+    (multi-source BFS back from every solved position; the graph is undirected).
+    A position is a tuple of each car's offset along its lane; cells are bitmasks."""
+    spec = [(l, h, y if h else x) for (x, y, l, h) in cars]
+    masks = []
+    for (l, h, f) in spec:
+        row = []
+        for p in range(N - l + 1):
+            m = 0
+            for i in range(l):
+                m |= bit(p + i, f) if h else bit(f, p + i)
+            row.append(m)
+        masks.append(row)
+    right = []
+    for p in range(N - 1):
+        m = 0
+        for x in range(p + 2, N):
+            m |= bit(x, EXIT_ROW)
+        right.append(m)
+    nc = len(spec)
+    def occ_of(s):
+        o = 0
+        for i in range(nc):
+            o |= masks[i][s[i]]
+        return o
+    def nbrs(s):
+        o = occ_of(s)
+        for i in range(nc):
+            mi = masks[i]; p = s[i]; w = o ^ mi[p]; top = len(mi) - 1
+            q = p - 1
+            while q >= 0 and not (mi[q] & w):
+                yield s[:i] + (q,) + s[i + 1:]; q -= 1
+            q = p + 1
+            while q <= top and not (mi[q] & w):
+                yield s[:i] + (q,) + s[i + 1:]; q += 1
+    def won(s):
+        return not (right[s[0]] & (occ_of(s) ^ masks[0][s[0]]))
+    start = tuple((x if h else y) for (x, y, l, h) in cars)
     seen = {start}
-    q = deque([(start, 0)])
-    while q:
-        s, d = q.popleft()
-        if won(s): return d
-        for _, n in neighbors(s):
+    order = [start]
+    head = 0
+    while head < len(order):
+        st = order[head]; head += 1
+        for n in nbrs(st):
             if n not in seen:
-                seen.add(n); q.append((n, d + 1))
-    return None
+                seen.add(n); order.append(n)
+                if len(order) > cap: return None
+    dist = {}
+    q = deque()
+    for st in order:
+        if won(st):
+            dist[st] = 0; q.append(st)
+    if not q: return None
+    while q:
+        st = q.popleft()
+        for n in nbrs(st):
+            if n not in dist:
+                dist[n] = dist[st] + 1; q.append(n)
+    def to_cars(st):
+        return tuple(((st[i], f, l, h) if h else (f, st[i], l, h)) for i, (l, h, f) in enumerate(spec))
+    return {to_cars(st): d for st, d in dist.items()}
 
-def solve_to_exit(cars):
-    d = solve(cars)
-    return None if d is None else d + 1  # +1: the final drive off the board
-
-def random_board(rng, ncars):
-    cars = [(rng.randint(0, 1), EXIT_ROW, 2, True)]
+def try_add(rng, cars):
     occ = occupied(cars)
-    tries = 0
-    while len(cars) < ncars and tries < 200:
-        tries += 1
+    for _ in range(60):
         h = rng.random() < 0.5
-        l = 3 if rng.random() < 0.25 else 2
+        l = 3 if rng.random() < 0.3 else 2
         x = rng.randint(0, N - (l if h else 1))
         y = rng.randint(0, N - (1 if h else l))
-        if h and y == EXIT_ROW: continue  # keep the exit row only for the red car's blockers (vertical)
+        if h and y == EXIT_ROW: continue
         c = (x, y, l, h)
-        cells = occupied([c])
-        if cells & occ: continue
-        cars.append(c); occ |= cells
-    return tuple(cars)
+        if occupied([c]) & occ: continue
+        return cars + (c,)
+    return cars
+
+def random_board(rng, ncars):
+    cars = ((rng.randint(0, 1), EXIT_ROW, 2, True),)
+    for _ in range(ncars - 1):
+        cars = try_add(rng, cars)
+    return cars
+
+def one_layout(k):
+    """Worker: one random layout -> [(moves-to-clear, board)] for its hardest start and
+    one about two-thirds as hard. Seeded by k, so the output is deterministic."""
+    rng = random.Random(20261201 * 1000 + k)
+    dist = component(random_board(rng, rng.randint(10, 14)), 15000)
+    if not dist: return []
+    far = max(dist.values())
+    out = []
+    for want in (far, (far * 2) // 3):
+        cands = sorted(s for s, d in dist.items() if d == want and s[0][0] < 3)
+        if cands: out.append((want, rng.choice(cands)))
+    return out
 
 def main():
-    rng = random.Random(20261129)
+    import multiprocessing as mp
     buckets = {}
-    target_levels = 90
-    attempts = 0
-    while attempts < 700:
-        attempts += 1
-        b = random_board(rng, rng.randint(9, 12))
-        d = solve(b)
-        if d is None: continue
-        m = d + 1
-        if m < 3: continue
-        key = m
-        buckets.setdefault(key, [])
-        if len(buckets[key]) < 8 and b not in buckets[key]:
-            buckets[key].append(b)
-        got = sum(len(v) for v in buckets.values())
-    # pick 90 levels spread by difficulty
-    pool = []
-    for m in sorted(buckets):
-        for b in buckets[m]:
-            pool.append((m, b))
-    pool.sort(key=lambda t: t[0])
-    step = len(pool) / target_levels
-    picked = [pool[min(int(i * step), len(pool) - 1)] for i in range(target_levels)]
+    def put(b, d):
+        m = d + 1  # +1: the final drive off the board
+        if m < 4: return
+        lst = buckets.setdefault(m, [])
+        if len(lst) < 14 and b not in lst: lst.append(b)
+    with mp.Pool() as pool:
+        for k, res in enumerate(pool.imap(one_layout, range(LAYOUTS), chunksize=4)):
+            for d, b in res: put(b, d)
+            if k % 100 == 0: print(k, "best", max(buckets) if buckets else 0, flush=True)
+    pool = sorted(((m, b) for m in buckets for b in buckets[m]), key=lambda t: t[0])
+    # spread over difficulty: take evenly by rank, but keep every one of the hardest 30
+    hard = pool[-30:]
+    rest = pool[:-30]
+    need = TARGET - len(hard)
+    step = len(rest) / need
+    picked = [rest[min(int(i * step), len(rest) - 1)] for i in range(need)] + hard
     out = ["extends RefCounted", "",
            "## GENERATED by tools/gen_lot_escape_levels.py -- do not edit by hand.",
            "## Each level: [min_moves, [[x, y, len, horizontal(1/0)], ...]]; car 0 is the red car (row 2, exit on the right).",
@@ -101,5 +143,7 @@ def main():
         out.append("\t[%d, [%s]]," % (m, cs))
     out.append("]")
     open("scripts/games/lot_escape/lot_escape_levels.gd", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
-    print("attempts", attempts, "pool", len(pool), "range", picked[0][0], picked[-1][0], "max", max(buckets))
-main()
+    print("pool", len(pool), "levels", len(picked), "range", picked[0][0], picked[-1][0],
+          {m: len(v) for m, v in sorted(buckets.items())})
+if __name__ == "__main__":
+    main()

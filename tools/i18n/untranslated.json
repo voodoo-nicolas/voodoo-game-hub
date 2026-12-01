@@ -526,9 +526,6 @@
  "ENABLE word list": [
   "scripts\\common\\third_party.gd"
  ],
- "EXIT ▶": [
-  "scripts\\games\\lot_escape\\lot_escape_game.gd"
- ],
  "El compost ocurre": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],

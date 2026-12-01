@@ -23,6 +23,14 @@
 - Web (iPhone): `python tools/hub.py web [--publish]` (docs/claude/web-build.md).
 - Kit copies: `sync` copies `tools/templates/home_kit.gd` into each pack; edit only the template.
 
+## Shared import cache (owner 2026-12-01)
+- Godot's converted assets (`.godot/imported`, ~230 MB, git-ignored) used to be rebuilt from scratch in every new worktree: ~54 min, longer than `hub.py`'s old 10-min import limit, so `test`/`export` timed out.
+- Now every checkout's `.godot/imported` is a directory junction to ONE folder beside the checkouts: `C:/Users/nick_/code/.godot-shared/imported`. `hub.py` links a worktree automatically on its first Godot run (`run_godot` -> `ensure_cache`). **Never delete `.godot-shared`.**
+- One Godot run at a time: `run_godot` holds `.godot-shared/godot.lock` (the OS frees it if the process dies); a second run prints "waiting" and waits. Godot started by hand (editor, raw `godot --import`) does NOT take the lock: prefer `hub.py`.
+- `--import` has no time limit any more (cut short, its work was lost).
+- `python tools/hub.py cache` = status (shared folder, this checkout linked or not, lock). `hub.py cache link [paths]` links checkouts that already have their own folder (kept as `imported.old`, never deleted). `hub.py --fresh <cmd>` (or `HUB_FRESH_CACHE=1`) uses a private cache, for a branch whose import settings differ.
+- Two branches with different versions of the same asset overwrite each other's cached copy (keyed by path): each re-imports that one file, seconds, not an hour.
+
 ## Shipping a change
 1. Headless logic test: throwaway `SceneTree` script, `godot --headless --script path/test.gd`; randomness → hundreds/thousands of trials asserting invariants.
 2. Boot test: `python tools/hub.py test <id>` (none = hub, account screen, every game); fails on `SCRIPT ERROR`/`Parse Error`.
