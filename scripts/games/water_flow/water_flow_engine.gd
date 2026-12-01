@@ -168,7 +168,8 @@ func step(dt: float) -> void:
 	var tap: Array = spec().tap
 	pour_t += dt
 	while released < DROPS and released < int(pour_t * POUR_RATE):
-		drops.append([Vector2(float(tap[0]) + randf_range(-6, 6), float(tap[1]) + 20.0), Vector2(randf_range(-20, 20), 60.0)])
+		# [2026-12-01] a tighter jet (was x +-6, vx +-20, vy 60) so the pour reads as one stream
+		drops.append([Vector2(float(tap[0]) + randf_range(-2, 2), float(tap[1]) + 20.0), Vector2(randf_range(-8, 8), 80.0)])
 		released += 1
 	var sub := 2
 	var h := dt / sub

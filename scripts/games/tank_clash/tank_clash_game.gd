@@ -12,6 +12,9 @@ extends Control
 ## for tank paints, armour plating, gun power, a stronger hull, extra heavy shells / darts
 ## and flares (decoy the enemy's next direct hit). Upgrades count vs CPU and online, not on
 ## 1 phone with 2 players; your paint shows everywhere (online too).
+## Shop round 2 (owner 2026-12-01): finer ranks (armour 1% x30, gun 1% x40, hull +1 x40),
+## expensive shell racks and flares, a Cluster Bomb (more bomblets per rank), a UAV drone
+## (sent with your shot, strikes after it lands, +1 damage per rank), graffiti and flags.
 
 const TcEngine = preload("res://scripts/games/tank_clash/tank_clash_engine.gd")
 const TcWorld = preload("res://scripts/games/tank_clash/tank_clash_world.gd")
@@ -76,6 +79,9 @@ var pending_move = null      # online: the other phone fired before our copy of 
 var guest_stats: Dictionary = {}
 var weapon_btns: Array = []
 var flare_btn: Button
+var drone_btn: Button
+var extras_row: HBoxContainer
+var drone_wait := 0.0
 var result_recorded := false
 
 func _ready() -> void:
@@ -91,6 +97,8 @@ func _ready() -> void:
 		progress["wallet"] = maxi(0, int(d.get("wallet", 0)))
 		progress["earned"] = maxi(0, int(d.get("earned", 0)))
 		progress["paint"] = clampi(int(d.get("paint", 0)), 0, TcWorld.PAINTS.size() - 1)
+		progress["graffiti"] = clampi(int(d.get("graffiti", 0)), 0, TcWorld.GRAFFITI.size() - 1)
+		progress["flag"] = clampi(int(d.get("flag", 0)), 0, TcWorld.FLAGS.size() - 1)
 		var owned: Array = []
 		for o in d.get("owned", []):
 			owned.append(str(o))
@@ -141,12 +149,20 @@ func _build_ui() -> void:
 	wm.add_theme_constant_override("margin_bottom", 28)
 	wm.add_theme_constant_override("margin_left", 16)
 	wm.add_theme_constant_override("margin_right", 16)
-	wm.offset_top = -110
+	wm.offset_top = -196
 	add_child(wm)
+	var wv := VBoxContainer.new()
+	wv.alignment = BoxContainer.ALIGNMENT_END
+	wv.add_theme_constant_override("separation", 10)
+	wm.add_child(wv)
+	extras_row = HBoxContainer.new()
+	extras_row.add_theme_constant_override("separation", 10)
+	extras_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	wv.add_child(extras_row)
 	weapon_row = HBoxContainer.new()
 	weapon_row.add_theme_constant_override("separation", 10)
 	weapon_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	wm.add_child(weapon_row)
+	wv.add_child(weapon_row)
 	for w in TcEngine.WEAPONS.size():
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 72)
@@ -162,7 +178,14 @@ func _build_ui() -> void:
 	flare_btn.toggle_mode = true
 	flare_btn.add_theme_font_size_override("font_size", 20)
 	flare_btn.toggled.connect(_on_flare_toggled)
-	weapon_row.add_child(flare_btn)
+	extras_row.add_child(flare_btn)
+	drone_btn = Button.new()
+	drone_btn.custom_minimum_size = Vector2(0, 72)
+	drone_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drone_btn.toggle_mode = true
+	drone_btn.add_theme_font_size_override("font_size", 20)
+	drone_btn.toggled.connect(_on_flare_toggled)
+	extras_row.add_child(drone_btn)
 	cover = ColorRect.new()
 	cover.color = Color(0.03, 0.04, 0.05, 1.0)
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -260,6 +283,10 @@ func _vs_cpu_opts(opts: Dictionary, lv: int) -> Dictionary:
 	opts["extra"] = [me.extra, [0, 0]]
 	opts["flares"] = [int(me.flares), 1 if lv >= 2 else 0]
 	opts["paint"] = [int(me.paint), 1 if int(me.paint) != 1 else 0]
+	opts["cluster"] = [int(me.cluster), 0]
+	opts["uav"] = [int(me.uav), 0]
+	opts["graffiti"] = [int(me.graffiti), 0]
+	opts["flag"] = [int(me.flag), 0]
 	return opts
 
 func _start_two() -> void:
@@ -328,6 +355,7 @@ func _begin_turn() -> void:
 	turn_snap = engine.to_dict()
 	if flare_btn:
 		flare_btn.set_pressed_no_signal(false)
+		drone_btn.set_pressed_no_signal(false)
 	if _is_online():
 		phase = "aim" if engine.turn == my_seat else "wait"
 		_refresh_weapons()
@@ -352,15 +380,21 @@ func _refresh_weapons() -> void:
 		var b: Button = weapon_btns[w]
 		var wpn: Dictionary = TcEngine.WEAPONS[w]
 		var ammo: int = engine.tanks[i].ammo[w]
-		b.text = ["💣 ", "🧨 ", "➹ "][w] + tr(str(wpn.name)) + ("" if ammo < 0 else " ×%d" % ammo)
+		b.text = ["💣 ", "🧨 ", "➹ ", "✳ "][w] + tr(str(wpn.name)) + ("" if ammo < 0 else " ×%d" % ammo)
 		b.disabled = ammo == 0 or phase != "aim"
+		b.visible = not wpn.get("cluster", false) or int(engine.tanks[i].get("cluster", 0)) > 0
 		b.button_pressed = int(engine.tanks[i].weapon) == w
 	var fl: int = int(engine.tanks[i].get("flares", 0))
 	var up_now: bool = int(engine.tanks[i].get("flare_up", 0)) == 1
 	flare_btn.visible = fl > 0
 	flare_btn.text = "🎆 " + tr("Flare") + " ×%d" % fl
 	flare_btn.disabled = fl <= 0 or phase != "aim" or up_now
+	var dr: int = int(engine.tanks[i].get("drones", 0))
+	drone_btn.visible = int(engine.tanks[i].get("uav", 0)) > 0
+	drone_btn.text = "🛸 " + tr("Drone") + " ×%d" % dr
+	drone_btn.disabled = dr <= 0 or phase != "aim" or int(engine.tanks[i].get("uav_up", 0)) == 1
 	weapon_row.visible = phase == "aim"
+	extras_row.visible = phase == "aim" and (flare_btn.visible or drone_btn.visible)
 
 func _on_weapon(w: int) -> void:
 	if phase == "aim" and engine.pick_weapon(engine.turn, w):
@@ -404,7 +438,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_SPACE, KEY_ENTER:
 			if not event.echo:
 				_local_fire()
-		KEY_1, KEY_2, KEY_3:
+		KEY_1, KEY_2, KEY_3, KEY_4:
 			_on_weapon(event.keycode - KEY_1)
 
 func _on_flare_toggled(_on: bool) -> void:
@@ -414,10 +448,15 @@ func _on_flare_toggled(_on: bool) -> void:
 func _local_fire() -> void:
 	var i: int = engine.turn
 	var f: bool = flare_btn.button_pressed and not flare_btn.disabled
+	var u: bool = drone_btn.button_pressed and not drone_btn.disabled and drone_btn.visible
 	if _is_online():
-		online.send_move({"y": engine.aim[i][0], "p": engine.aim[i][1], "w": engine.tanks[i].weapon, "f": 1 if f else 0})
+		online.send_move({"y": engine.aim[i][0], "p": engine.aim[i][1], "w": engine.tanks[i].weapon, "f": 1 if f else 0, "u": 1 if u else 0})
 	if f and engine.arm_flare(i) and info:
 		info.add("Flares fired")
+	if u and engine.arm_uav(i) and info:
+		info.add("Drone strikes")
+	if info and TcEngine.WEAPONS[int(engine.tanks[i].weapon)].get("cluster", false) and int(engine.tanks[i].ammo[int(engine.tanks[i].weapon)]) > 0:
+		info.add("Cluster bombs dropped")
 	_fire()
 
 func _fire() -> void:
@@ -456,24 +495,50 @@ func _process(delta: float) -> void:
 			"done":
 				result_t -= delta
 				if result_t <= 0.0:
-					engine.settle()
-					if pending_state != null:
-						var st = pending_state
-						pending_state = null
-						_apply_state(st)
-					elif engine.is_over():
-						_fight_over()
+					var sh: Dictionary = engine.tanks[engine.turn]
+					if int(sh.get("uav_up", 0)) == 1 and int(engine.tanks[1 - engine.turn].hp) > 0:
+						phase = "drone"   # the UAV flies over first (both phones do the same)
+						drone_wait = TcWorld.DRONE_TIME
+						world.fly_drone(engine.turn, 1 - engine.turn)
+						_sfx("tap")
 					else:
-						_begin_turn()
-					if _is_online() and online.is_host():
-						online.push_state()   # the host's copy is the one that counts
-					if pending_move != null and phase == "wait":
-						var pm = pending_move
-						pending_move = null
-						_on_remote_move(pm)
+						_after_shot()
+			"drone":
+				drone_wait -= delta
+				if drone_wait <= 0.0:
+					var j: int = 1 - engine.turn
+					var dd: int = engine.drone_strike()
+					if dd > 0:
+						world.burst(engine.base(j) + Vector3(0, 1.4, 0), false)
+						_sfx("hit")
+						floats.append(["🛸 -%d" % dd, engine.base(j) + Vector3(0, 3.0, 0), 0.0, Color("7ad8ff")])
+					result_t = 0.9
+					phase = "after"
+			"after":
+				result_t -= delta
+				if result_t <= 0.0:
+					_after_shot()
 	world.tick(delta, {"view": _view(), "aiming": engine.turn if phase == "aim" else -1, "chase": phase == "fly" or phase == "done",
 		"winner": engine.winner, "guide": true})
 	hud.queue_redraw()
+
+## The shot (and drone) are done: next turn, or the end of the fight.
+func _after_shot() -> void:
+	engine.settle()
+	if pending_state != null:
+		var st = pending_state
+		pending_state = null
+		_apply_state(st)
+	elif engine.is_over():
+		_fight_over()
+	else:
+		_begin_turn()
+	if _is_online() and online.is_host():
+		online.push_state()   # the host's copy is the one that counts
+	if pending_move != null and phase == "wait":
+		var pm = pending_move
+		pending_move = null
+		_on_remote_move(pm)
 
 func _landed(r: Dictionary) -> void:
 	phase = "done"
@@ -483,6 +548,7 @@ func _landed(r: Dictionary) -> void:
 			world.burst(r.p, false)
 			_sfx("hit")
 			floats.append([tr("FLARE!") + "  " + tr("Decoyed"), r.p + Vector3(0, 1.0, 0), 0.0, Color("ff7ad8")])
+		"hit":
 			world.burst(r.p, true)
 			_sfx("explode")
 			var zone := str(r.zone)
@@ -497,7 +563,16 @@ func _landed(r: Dictionary) -> void:
 			if (r.splash as Array).is_empty():
 				floats.append([tr("Miss"), r.p + Vector3(0, 1.0, 0), 0.0, Color(1, 1, 1, 0.8)])
 		_:
+			r = {}
 			floats.append([tr("Out of range"), engine.base(1 - int(engine.turn)) + Vector3(0, 4, 0), 0.0, Color(1, 1, 1, 0.8)])
+
+	var hurt := {}
+	for c in r.get("cluster", []):
+		hurt[int(c[0])] = int(hurt.get(int(c[0]), 0)) + int(c[1])
+	for bp in r.get("bomblets", []):
+		world.burst(bp, false)
+	for k in hurt:
+		floats.append(["✳ -%d" % int(hurt[k]), engine.base(int(k)) + Vector3(0, 3.4, 0), 0.0, Color("ffd23a")])
 
 func _counts_for_me(i: int) -> bool:
 	if _is_online():
@@ -706,7 +781,7 @@ func _go_home() -> void:
 
 ## Saved between turns (a shot in flight is replayed as not fired).
 func _save_game() -> void:
-	if not started or engine.is_over() or phase == "fly" or mode == "online":
+	if not started or engine.is_over() or phase in ["fly", "drone", "after"] or mode == "online":
 		return
 	SaveUtil.write(SAVE_PATH, {"mode": mode, "level": cpu_level, "contract": contract, "engine": engine.to_dict()})
 
@@ -763,12 +838,14 @@ func _on_online_started(my_player: int) -> void:
 ## Host: a new fight with both players' Shop upgrades (the guest's arrive with its first message).
 func _online_reset() -> void:
 	var me := _my_stats()
-	var gs: Dictionary = guest_stats if not guest_stats.is_empty() else {"hp": TcEngine.MAX_HP, "pow": 100, "armor": 0, "extra": [0, 0], "flares": 0, "paint": 1}
+	var gs: Dictionary = guest_stats if not guest_stats.is_empty() else _clamp_stats({})
 	var gp: int = int(gs.paint)
 	if gp == int(me.paint):
 		gp = 1 if gp != 1 else 0   # two tanks the same colour can't be told apart
 	engine.reset(-1, {"hp": [int(me.hp), int(gs.hp)], "pow": [int(me.pow), int(gs.pow)], "armor": [int(me.armor), int(gs.armor)],
-		"extra": [me.extra, gs.extra], "flares": [int(me.flares), int(gs.flares)], "paint": [int(me.paint), gp]})
+		"extra": [me.extra, gs.extra], "flares": [int(me.flares), int(gs.flares)], "paint": [int(me.paint), gp],
+		"cluster": [int(me.cluster), int(gs.cluster)], "uav": [int(me.uav), int(gs.uav)],
+		"graffiti": [int(me.graffiti), int(gs.graffiti)], "flag": [int(me.flag), int(gs.flag)]})
 	world.rebuild()
 	world.snap_camera(my_seat)
 	started = true
@@ -805,22 +882,24 @@ func _clamp_stats(gs: Dictionary) -> Dictionary:
 	return {"hp": clampi(int(gs.get("hp", TcEngine.MAX_HP)), TcEngine.MAX_HP, int(top.hp)),
 		"pow": clampi(int(gs.get("pow", 100)), 100, int(top.pow)), "armor": clampi(int(gs.get("armor", 0)), 0, int(top.armor)),
 		"extra": [clampi(int(ex[0]), 0, int(top.extra[0])), clampi(int(ex[1]), 0, int(top.extra[1]))],
-		"flares": clampi(int(gs.get("flares", 0)), 0, int(top.flares)), "paint": clampi(int(gs.get("paint", 1)), 0, TcWorld.PAINTS.size() - 1)}
+		"flares": clampi(int(gs.get("flares", 0)), 0, int(top.flares)), "paint": clampi(int(gs.get("paint", 1)), 0, TcWorld.PAINTS.size() - 1),
+		"cluster": clampi(int(gs.get("cluster", 0)), 0, int(top.cluster)), "uav": clampi(int(gs.get("uav", 0)), 0, int(top.uav)),
+		"graffiti": clampi(int(gs.get("graffiti", 0)), 0, TcWorld.GRAFFITI.size() - 1), "flag": clampi(int(gs.get("flag", 0)), 0, TcWorld.FLAGS.size() - 1)}
 
 func _on_remote_move(p: Dictionary) -> void:
 	if p.has("stats"):
 		if online.is_host() and p.stats is Dictionary:
 			guest_stats = _clamp_stats(p.stats)
-			if engine.shots == 0 and phase != "fly" and phase != "done":
+			if engine.shots == 0 and not phase in ["fly", "done", "drone", "after"]:
 				_online_reset()   # nobody has fired yet: start again with the guest's tank as bought
 			else:
 				online.push_state()
 		return
 	if not p.has("y") or engine.is_over():
 		return
-	if engine.turn == my_seat and phase != "fly" and phase != "done":
+	if engine.turn == my_seat and not phase in ["fly", "done", "drone", "after"]:
 		return
-	if phase == "fly" or phase == "done":
+	if phase in ["fly", "done", "drone", "after"]:
 		pending_move = p   # fired just before our copy of the last shot landed: play it next
 		return
 	if phase != "wait" and phase != "aim":
@@ -830,10 +909,12 @@ func _on_remote_move(p: Dictionary) -> void:
 	engine.aim[i] = [clampi(int(p.y), -300, 300), clampi(int(p.p), -80, 750)]
 	if int(p.get("f", 0)) == 1:
 		engine.arm_flare(i)
+	if int(p.get("u", 0)) == 1:
+		engine.arm_uav(i)
 	_fire()
 
 func _on_remote_state(st: Dictionary) -> void:
-	if phase == "fly" or phase == "done":
+	if phase in ["fly", "done", "drone", "after"]:
 		pending_state = st   # after this shot lands
 		return
 	_apply_state(st)
@@ -863,13 +944,17 @@ const WIN_COINS := [3, 5, 7, 9]
 const ONLINE_WIN_COINS := 5
 const LOSS_COINS := 1
 ## Upgrades: ranks 0..max; the next rank costs base + step * rank.
+## Ranks and prices (owner 2026-12-01): small steps for armour / gun / hull, expensive
+## shell racks and flares. Ids are saved: never rename; a lower "max" clamps old saves.
 const UPGRADES := [
-	{"id": "armor", "name": "Armour Plating", "how": "Every rank: 3% less damage taken.", "max": 10, "base": 20, "step": 10},
-	{"id": "gun", "name": "Gun Power", "how": "Every rank: your shells do 4% more damage.", "max": 10, "base": 20, "step": 10},
-	{"id": "hull", "name": "Reinforced Hull", "how": "Every rank: +8 armour at the start of a fight.", "max": 5, "base": 30, "step": 15},
-	{"id": "heavy", "name": "Heavy Shell Rack", "how": "Every rank: one more Heavy Shell per fight.", "max": 3, "base": 40, "step": 20},
-	{"id": "dart", "name": "Dart Rack", "how": "Every rank: one more Dart per fight.", "max": 3, "base": 30, "step": 15},
-	{"id": "flare", "name": "Flares", "how": "Every rank: one flare per fight. Fire it with your shot: the enemy's next direct hit bursts on it instead (a near miss still splashes).", "max": 3, "base": 50, "step": 25},
+	{"id": "armor", "name": "Armour Plating", "how": "Every rank: 1% less damage taken.", "max": 30, "base": 10, "step": 3},
+	{"id": "gun", "name": "Gun Power", "how": "Every rank: your shells do 1% more damage.", "max": 40, "base": 10, "step": 3},
+	{"id": "hull", "name": "Reinforced Hull", "how": "Every rank: +1 armour at the start of a fight.", "max": 40, "base": 8, "step": 2},
+	{"id": "heavy", "name": "Heavy Shell Rack", "how": "Every rank: one more Heavy Shell per fight.", "max": 3, "base": 150, "step": 100},
+	{"id": "dart", "name": "Dart Rack", "how": "Every rank: one more Dart per fight.", "max": 3, "base": 150, "step": 100},
+	{"id": "flare", "name": "Flares", "how": "Every rank: one flare per fight. Fire it with your shot: the enemy's next direct hit bursts on it instead (a near miss still splashes).", "max": 3, "base": 200, "step": 150},
+	{"id": "cluster", "name": "Cluster Bomb", "how": "One Cluster Bomb per fight: where it lands it scatters bomblets all around. Every rank: one more bomblet (4 at rank 1).", "max": 5, "base": 120, "step": 80},
+	{"id": "uav", "name": "UAV Drone", "how": "Two drones per fight. Send one with your shot: it flies over after the shot lands and strikes the enemy. Every rank: +1 damage (6 at rank 1).", "max": 20, "base": 60, "step": 15},
 ]
 
 func _up(id: String) -> int:
@@ -882,9 +967,11 @@ func _max_ups() -> Dictionary:
 	return m
 
 func _stats_for(up: Dictionary) -> Dictionary:
-	return {"hp": TcEngine.MAX_HP + 8 * int(up.get("hull", 0)), "pow": 100 + 4 * int(up.get("gun", 0)),
-		"armor": 3 * int(up.get("armor", 0)), "extra": [int(up.get("heavy", 0)), int(up.get("dart", 0))],
-		"flares": int(up.get("flare", 0)), "paint": int(progress.get("paint", 0))}
+	return {"hp": TcEngine.MAX_HP + int(up.get("hull", 0)), "pow": 100 + int(up.get("gun", 0)),
+		"armor": int(up.get("armor", 0)), "extra": [int(up.get("heavy", 0)), int(up.get("dart", 0))],
+		"flares": int(up.get("flare", 0)), "paint": int(progress.get("paint", 0)),
+		"cluster": int(up.get("cluster", 0)), "uav": int(up.get("uav", 0)),
+		"graffiti": int(progress.get("graffiti", 0)), "flag": int(progress.get("flag", 0))}
 
 func _my_stats() -> Dictionary:
 	return _stats_for(progress.get("up", {}))
@@ -932,6 +1019,20 @@ func _fill_shop() -> void:
 		var wearing: bool = int(progress.get("paint", 0)) == k
 		var btxt := tr("Wearing") if wearing else (tr("Wear") if owned else "%d 🪙" % int(pt.cost))
 		shop_body.add_child(_shop_row(tr(str(pt.name)), "", [pt.body, pt.trim], btxt, wearing, _buy_paint.bind(k)))
+	for kind in ["graffiti", "flag"]:
+		var list: Array = TcWorld.GRAFFITI if kind == "graffiti" else TcWorld.FLAGS
+		shop_body.add_child(HomeKit.label(tr("Graffiti" if kind == "graffiti" else "Flag").to_upper(), 22, Color(1, 1, 1, 0.55)))
+		for k in list.size():
+			var it: Dictionary = list[k]
+			var own: bool = int(it.cost) == 0 or (progress.get("owned", []) as Array).has(kind.left(1) + "_" + str(it.id))
+			var on: bool = int(progress.get(kind, 0)) == k
+			var bt := tr("Wearing") if on else (tr("Wear") if own else "%d 🪙" % int(it.cost))
+			var sw: Array = []
+			if kind == "graffiti":
+				sw = [] if k == 0 else [Color(0.15, 0.15, 0.15), it.color]
+			elif k > 0:
+				sw = [it.cols[0], it.cols[1]]
+			shop_body.add_child(_shop_row(tr(str(it.name)), "", sw, bt, on, _buy_look.bind(kind, k)))
 	shop_body.add_child(HomeKit.label(tr("Upgrades").to_upper(), 22, Color(1, 1, 1, 0.55)))
 	var note := HomeKit.label(tr("Upgrades count against the computer and online, not on 1 phone with 2 players."), 20, Color(1, 1, 1, 0.7))
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1021,6 +1122,25 @@ func _buy_paint(k: int) -> void:
 	SaveUtil.write(PROGRESS_PATH, progress)
 	if started and (mode == "cpu" or mode == "contract") and engine.tanks.size() == 2:
 		engine.tanks[0].paint = k
+		world.rebuild()
+	_fill_shop()
+
+## Graffiti / flags: buy once (owned ids "g_<id>" / "f_<id>"), then wear for free.
+func _buy_look(kind: String, k: int) -> void:
+	var list: Array = TcWorld.GRAFFITI if kind == "graffiti" else TcWorld.FLAGS
+	var it: Dictionary = list[k]
+	var key: String = kind.left(1) + "_" + str(it.id)
+	var owned: Array = progress.get("owned", [])
+	if int(it.cost) > 0 and not owned.has(key):
+		if not _spend(int(it.cost)):
+			return
+		owned.append(key)
+		progress["owned"] = owned
+		_sfx("win")
+	progress[kind] = k
+	SaveUtil.write(PROGRESS_PATH, progress)
+	if started and (mode == "cpu" or mode == "contract") and engine.tanks.size() == 2:
+		engine.tanks[0][kind] = k
 		world.rebuild()
 	_fill_shop()
 

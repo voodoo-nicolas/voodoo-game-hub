@@ -17,6 +17,30 @@ const HELP := preload("res://scripts/games/water_flow/water_flow_help.gd")
 const PROGRESS_PATH := "user://water_flow_progress.json"
 const SAVE_PATH := "user://water_flow_save.json"
 const MIN_STEP := 16.0      # world units between stored points of a drawn line
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [2026-12-01] STANDARDS §18; APK-side, load() guarded
+## Water look (2026-12-01, owner: "flowing, not drops"): every drop is a soft blob added into
+## an offscreen viewport; this shader keeps where the blobs overlap enough, so the drops melt
+## into one liquid with a light rim, a bright surface line and a slow shimmer.
+const LIQUID_SHADER := """
+shader_type canvas_item;
+uniform vec4 deep : source_color;
+uniform vec4 light : source_color;
+uniform vec4 rim : source_color;
+void fragment() {
+	float a = texture(TEXTURE, UV).r;
+	float m = smoothstep(0.34, 0.44, a);
+	if (m <= 0.0) { discard; }
+	float core = smoothstep(0.44, 1.0, a);
+	vec3 c = mix(light.rgb, deep.rgb, core);
+	float edge = 1.0 - smoothstep(0.44, 0.62, a);
+	c = mix(c, rim.rgb, edge * 0.75);
+	float up = texture(TEXTURE, UV - vec2(0.0, 6.0 * TEXTURE_PIXEL_SIZE.y)).r;
+	c = mix(c, vec3(1.0), (1.0 - smoothstep(0.30, 0.44, up)) * 0.55);
+	float sh = sin(UV.y * 140.0 - TIME * 5.0 + sin(UV.x * 35.0 + TIME) * 1.5);
+	c += vec3(0.05) * smoothstep(0.85, 1.0, sh) * core;
+	COLOR = vec4(c, m * mix(0.80, 0.93, core));
+}
+"""
 
 var info = null
 var home
@@ -33,16 +57,23 @@ var title_label: Label
 var ink_bar: ProgressBar
 var pour_btn: Button
 var end_dialog: Control
+var cloud: Node = null
+var water_vp: SubViewport
+var water_blobs: Node2D
+var water_rect: TextureRect
+var water_mat: ShaderMaterial
+var front: Control           # glass front, fill line: drawn over the water
+var logo_ctl: Control        # the Landing hero, redrawn every frame while shown
 
 func _ready() -> void:
 	preload("res://scripts/games/water_flow/water_flow_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = WfEngine.new()
-	var d = SaveUtil.read(PROGRESS_PATH)
-	if d is Dictionary:
-		progress.level = int(d.get("level", 0))
-		if d.get("stars") is Dictionary:
-			progress.stars = d.stars
+	_load_progress()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("water_flow", PROGRESS_PATH, _progress_score, _load_progress)
+		add_child(cloud)
 	engine.load_level(int(progress.level))
 	_build_ui()
 	_music("calm")
@@ -95,6 +126,7 @@ func _build_ui() -> void:
 	field.draw.connect(_draw_field)
 	field.gui_input.connect(_on_field_input)
 	root.add_child(field)
+	_build_water()
 	var bm := MarginContainer.new()
 	bm.add_theme_constant_override("margin_left", 16)
 	bm.add_theme_constant_override("margin_right", 16)
@@ -136,6 +168,8 @@ func _build_ui() -> void:
 		"subtitle": "Draw the way. Pour. Fill the glass.",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "▶  " + tr("Play"), "action": _play}],
+		"more": [["🗺 Levels", Color("6cf6ff"), _show_levels]],
+		"landing_stars": 40,
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -202,9 +236,11 @@ func _update() -> void:
 	title_label.text = tr("Level %d") % (engine.level + 1) + "   " + "%d%%" % int(minf(1.0, engine.fill()) * 100.0)
 	ink_bar.value = engine.ink_left() / float(engine.spec().ink)
 	pour_btn.disabled = engine.pouring
-	field.queue_redraw()
+	_redraw_all()
 
 func _process(delta: float) -> void:
+	if logo_ctl and is_instance_valid(logo_ctl) and logo_ctl.is_visible_in_tree():
+		logo_ctl.queue_redraw()
 	if not started or not engine.pouring:
 		return
 	engine.step(minf(delta, 1.0 / 30.0))
@@ -222,15 +258,12 @@ func _finish() -> void:
 		var key := str(engine.level)
 		progress.stars[key] = maxi(st, int(progress.stars.get(key, 0)))
 		progress.level = maxi(int(progress.level), mini(engine.level + 1, WfEngine.LEVELS.size() - 1))
-		SaveUtil.write(PROGRESS_PATH, progress)
+		_save_progress()
 		msg = tr("Glass filled!") + "\n" + "★".repeat(st) + "☆".repeat(3 - st)
 		if info:
 			info.result("win")
 			info.high("Levels solved", progress.stars.size())
-			var total := 0
-			for k in progress.stars:
-				total += int(progress.stars[k])
-			info.high("Stars", total)
+			info.high("Stars", _total_stars())
 	else:
 		msg = tr("Not enough water in the glass.")
 		if info:
@@ -301,14 +334,10 @@ func _draw_field() -> void:
 	var tp := Vector2(s.tap[0], s.tap[1])
 	field.draw_rect(Rect2(tp + Vector2(-34, -50), Vector2(68, 40)), Color("8a96a8"))
 	field.draw_rect(Rect2(tp + Vector2(-14, -12), Vector2(28, 24)), Color("6a7688"))
-	# Glass with its fill line.
-	var gl: Array = s.glass
-	for gs in engine.glass_segs():
-		field.draw_line(gs[0], gs[1], Color("8a96a8"), 10.0)
-	# The fill line: about how high the needed drops stand (each takes a 14 x 14 square, packed ~75%).
-	var need_h: float = float(s.need) * WfEngine.DROPS * 196.0 / 0.75 / float(gl[2])
-	var need_y: float = float(gl[1]) - minf(float(gl[3]), need_h)
-	field.draw_dashed_line(Vector2(float(gl[0]) - float(gl[2]) / 2.0, need_y), Vector2(float(gl[0]) + float(gl[2]) / 2.0, need_y), Color(0.2, 0.2, 0.25), 2.0, 8.0)
+	# Glass back: a pale see-through body (front edges and the fill line are drawn over the water).
+	var gs: Array = engine.glass_segs()
+	var body := PackedVector2Array([gs[0][0], gs[0][1], gs[1][1], gs[2][1]])
+	field.draw_colored_polygon(body, Color(0.75, 0.88, 1.0, 0.22) if not voodoo else Color(0.4, 0.2, 0.8, 0.18))
 	# Guide (help).
 	if guide.size() > 1:
 		field.draw_polyline(guide, Color(0.3, 0.7, 0.3, 0.35), 10.0, true)
@@ -318,26 +347,290 @@ func _draw_field() -> void:
 		field.draw_polyline(l, ink, WfEngine.LINE_T * 2.0, true)
 	if cur_line.size() > 1:
 		field.draw_polyline(cur_line, Color(ink, 0.6), WfEngine.LINE_T * 2.0, true)
-	# Water: one multiline of short fat strokes per drop is cheap (no per-drop circles).
-	if not engine.drops.is_empty():
-		var wl := PackedVector2Array()
-		for d in engine.drops:
-			var p: Vector2 = d[0]
-			var v: Vector2 = d[1]
-			var tail := v.normalized() * minf(6.0, v.length() * 0.01) if v.length() > 1.0 else Vector2(0, 0.5)
-			wl.append_array([p - tail, p + tail + Vector2(0, 0.1)])
-		field.draw_multiline(wl, Color("2bb5ff") if not voodoo else Color("6cf6ff"), WfEngine.DROP_R * 2.2)
+	# Water: drawn by the liquid layer (_build_water), over this.
 	field.draw_set_transform(Vector2.ZERO)
 
+# ---------- liquid ----------
+
+func _build_water() -> void:
+	water_vp = SubViewport.new()
+	water_vp.disable_3d = true
+	water_vp.transparent_bg = false
+	water_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	water_vp.size = Vector2i(64, 64)
+	field.add_child(water_vp)
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.size = Vector2(4096, 4096)
+	water_vp.add_child(black)
+	water_blobs = Node2D.new()
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	water_blobs.material = add
+	water_blobs.draw.connect(_draw_blobs)
+	water_vp.add_child(water_blobs)
+	water_rect = TextureRect.new()
+	water_rect.texture = water_vp.get_texture()
+	water_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	water_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = LIQUID_SHADER
+	water_mat.shader = sh
+	water_rect.material = water_mat
+	field.add_child(water_rect)
+	front = Control.new()
+	front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	front.draw.connect(_draw_front)
+	field.add_child(front)
+	field.resized.connect(_fit_water)
+	_skin_water()
+	_fit_water()
+
+func _fit_water() -> void:
+	var sz := field.size.max(Vector2(8, 8))
+	water_vp.size = Vector2i(sz)
+	water_rect.position = Vector2.ZERO
+	water_rect.size = sz
+	front.position = Vector2.ZERO
+	front.size = sz
+	_redraw_all()
+
+func _skin_water() -> void:
+	if not water_mat:
+		return
+	var v := skin == "voodoo"
+	water_mat.set_shader_parameter("deep", Color("0b5fd0") if not v else Color("1a3cff"))
+	water_mat.set_shader_parameter("light", Color("39b8ff") if not v else Color("27e8ff"))
+	water_mat.set_shader_parameter("rim", Color("bdf0ff") if not v else Color("c8ffff"))
+
+var _blob_tex: Texture2D
+func _blob() -> Texture2D:
+	if _blob_tex == null:
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 0.75))
+		gr.set_color(1, Color(1, 1, 1, 0.0))
+		gr.add_point(0.45, Color(1, 1, 1, 0.42))
+		var t := GradientTexture2D.new()
+		t.gradient = gr
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		_blob_tex = t
+	return _blob_tex
+
+## Each drop: a soft disc, stretched along its speed so a falling stream reads as one ribbon.
+func _draw_blobs() -> void:
+	var g := _geom()
+	var k: float = g.k
+	var tex := _blob()
+	var r := WfEngine.DROP_R * 2.4
+	for d in engine.drops:
+		var p: Vector2 = d[0]
+		var v: Vector2 = d[1]
+		var sp := v.length()
+		var stretch := 1.0 + minf(1.2, sp / 500.0)
+		water_blobs.draw_set_transform(g.o + p * k, v.angle() if sp > 1.0 else 0.0, Vector2(k * stretch, k))
+		water_blobs.draw_texture_rect(tex, Rect2(-r, -r, r * 2.0, r * 2.0), false)
+	water_blobs.draw_set_transform(Vector2.ZERO)
+
+## Over the water: glass edges with a shine, the fill line, the tap spout.
+func _draw_front() -> void:
+	var g := _geom()
+	var k: float = g.k
+	front.draw_set_transform(g.o, 0.0, Vector2(k, k))
+	var voodoo := skin == "voodoo"
+	var s: Dictionary = engine.spec()
+	var gl: Array = s.glass
+	var gs: Array = engine.glass_segs()
+	var edge := Color(0.62, 0.72, 0.84, 0.95) if not voodoo else Color("b98cff")
+	front.draw_polyline(PackedVector2Array([gs[0][0], gs[0][1], gs[1][1], gs[2][1]]), edge, 7.0, true)
+	front.draw_line(gs[0][0] + Vector2(-5, 0), gs[0][0] + Vector2(7, 0), edge, 5.0)
+	front.draw_line(gs[2][1] + Vector2(-7, 0), gs[2][1] + Vector2(5, 0), edge, 5.0)
+	var shine_a: Vector2 = gs[0][0].lerp(gs[0][1], 0.12) + Vector2(12, 0)
+	var shine_b: Vector2 = gs[0][0].lerp(gs[0][1], 0.75) + Vector2(14, 0)
+	front.draw_line(shine_a, shine_b, Color(1, 1, 1, 0.55), 5.0)
+	# The fill line: about how high the needed drops stand (each takes a 14 x 14 square, packed ~75%).
+	var need_h: float = float(s.need) * WfEngine.DROPS * 196.0 / 0.75 / float(gl[2])
+	var need_y: float = float(gl[1]) - minf(float(gl[3]), need_h)
+	var lc := Color(0.15, 0.2, 0.3) if not voodoo else Color(1, 1, 1, 0.8)
+	front.draw_dashed_line(Vector2(float(gl[0]) - float(gl[2]) / 2.0, need_y), Vector2(float(gl[0]) + float(gl[2]) / 2.0, need_y), lc, 3.0, 10.0)
+	front.draw_set_transform(Vector2.ZERO)
+
+func _redraw_all() -> void:
+	field.queue_redraw()
+	if water_blobs:
+		water_blobs.queue_redraw()
+	if front:
+		front.queue_redraw()
+
+## Landing hero (2026-12-01): a live little scene. Water runs from the tap down an ink ramp,
+## pours off the end into the glass, which slowly fills with a wavy top and rising bubbles.
+## A handful of cheap calls (polylines, one multiline, one polygon), redrawn each frame while shown.
 func _draw_home_logo(c: Control) -> void:
+	logo_ctl = c
 	var s := c.size
-	var o := s / 2.0
-	var r := minf(s.x, s.y) * 0.3
-	c.draw_line(o + Vector2(-r, -r), o + Vector2(r * 0.4, 0), Color("222630"), 8.0)
-	for i in 6:
-		c.draw_circle(o + Vector2(-r * 0.8 + i * r * 0.25, -r * 0.7 + i * r * 0.16), 7, Color("2bb5ff"))
-	c.draw_rect(Rect2(o + Vector2(r * 0.3, r * 0.1), Vector2(r * 0.7, r * 0.8)), Color("2bb5ff"))
-	c.draw_rect(Rect2(o + Vector2(r * 0.3, r * 0.1), Vector2(r * 0.7, r * 0.8)), Color("8a96a8"), false, 4.0)
+	if s.x < 20.0 or s.y < 20.0:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var u := minf(s.x, s.y * 0.8)
+	var o := Vector2((s.x - u) / 2.0, (s.y - u * 1.1) / 2.0)
+	var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * u
+	var ink := Color("e8f4ff")
+	var deep := Color("1b7fe0")
+	var light := Color("6cd8ff")
+	# Tap.
+	var tap: Vector2 = P.call(0.16, 0.08)
+	c.draw_rect(Rect2(tap + Vector2(-0.09, -0.07) * u, Vector2(0.18, 0.06) * u), Color("9aa8bc"))
+	c.draw_rect(Rect2(tap + Vector2(-0.03, -0.02) * u, Vector2(0.06, 0.04) * u), Color("6f7d92"))
+	# Ink ramp.
+	var r0: Vector2 = P.call(0.06, 0.38)
+	var r1: Vector2 = P.call(0.66, 0.60)
+	var ramp := PackedVector2Array()
+	for i in 13:
+		var f := float(i) / 12.0
+		ramp.append(r0.lerp(r1, f) + Vector2(0, sin(f * PI) * 0.05 * u))
+	# Stream path: tap, down onto the ramp, along it, then off the end in an arc into the glass.
+	var w := 0.03 * u
+	var path := PackedVector2Array()
+	var land := ramp[2] - Vector2(0, w * 0.9)
+	for i in 8:
+		var f := float(i) / 7.0
+		path.append(tap.lerp(land, f) + Vector2(sin(t * 7.0 + f * 5.0) * 0.004 * u, 0))
+	for i in range(3, ramp.size()):
+		path.append(ramp[i] - Vector2(0, w * 0.9))
+	var lip := path[-1]
+	var g_cx := 0.80
+	var g_by := 1.02
+	var g_w := 0.30
+	var g_h := 0.36
+	var vx := 0.35 * u
+	for i in range(1, 9):
+		var f := float(i) / 8.0
+		path.append(lip + Vector2(vx * f * 0.35, 0.40 * u * f * f + 0.05 * u * f))
+	c.draw_polyline(ramp, ink, 0.018 * u, true)
+	c.draw_polyline(path, deep, w * 1.6, true)
+	c.draw_polyline(path, light, w * 0.9, true)
+	# Moving glints along the stream: it visibly flows.
+	var glints := PackedVector2Array()
+	var n := path.size()
+	for i in range(n - 1):
+		var ph := fposmod(t * 2.2 - float(i) * 0.35, 1.0)
+		if ph < 0.35:
+			var a: Vector2 = path[i].lerp(path[i + 1], ph / 0.35)
+			glints.append_array([a, a.lerp(path[i + 1], 0.4)])
+	if not glints.is_empty():
+		c.draw_multiline(glints, Color(1, 1, 1, 0.8), w * 0.35)
+	# Glass with water filling up (an 8 s loop), a wavy top and bubbles.
+	var gl: Vector2 = P.call(g_cx - g_w / 2.0, g_by - g_h)
+	var gr: Vector2 = P.call(g_cx + g_w / 2.0, g_by - g_h)
+	var bl: Vector2 = P.call(g_cx - g_w / 2.0 + 0.02, g_by)
+	var br: Vector2 = P.call(g_cx + g_w / 2.0 - 0.02, g_by)
+	c.draw_colored_polygon(PackedVector2Array([gl, bl, br, gr]), Color(0.8, 0.92, 1.0, 0.14))
+	var fill := 0.25 + 0.6 * (0.5 - 0.5 * cos(t * TAU / 8.0))
+	var top_y := lerpf(bl.y, gl.y, fill)
+	var water := PackedVector2Array()
+	var left_x := lerpf(bl.x, gl.x, fill)
+	var right_x := lerpf(br.x, gr.x, fill)
+	for i in 11:
+		var f := float(i) / 10.0
+		water.append(Vector2(lerpf(left_x, right_x, f), top_y + sin(t * 3.0 + f * 9.0) * 0.008 * u))
+	water.append(br)
+	water.append(bl)
+	c.draw_colored_polygon(water, Color(deep, 0.92))
+	c.draw_polyline(water.slice(0, 11), Color(1, 1, 1, 0.75), 0.008 * u, true)
+	for i in 4:
+		var bp := fposmod(t * 0.4 + float(i) * 0.27, 1.0)
+		var by := lerpf(bl.y - 0.02 * u, top_y + 0.02 * u, bp)
+		if by > top_y:
+			c.draw_circle(Vector2(lerpf(bl.x, br.x, 0.25 + 0.17 * float(i)) + sin(t * 4.0 + i) * 0.006 * u, by), 0.008 * u, Color(1, 1, 1, 0.5))
+	c.draw_polyline(PackedVector2Array([gl, bl, br, gr]), Color(0.85, 0.93, 1.0, 0.9), 0.012 * u, true)
+	c.draw_line(gl.lerp(bl, 0.1) + Vector2(0.03 * u, 0), gl.lerp(bl, 0.7) + Vector2(0.035 * u, 0), Color(1, 1, 1, 0.45), 0.012 * u)
+	# Splash where the stream meets the water.
+	var hit := Vector2(path[-1].x, top_y)
+	for i in 3:
+		var sp := fposmod(t * 3.0 + float(i) / 3.0, 1.0)
+		c.draw_circle(hit + Vector2((float(i) - 1.0) * 0.03 * u * sp, -0.05 * u * sin(sp * PI)), 0.007 * u * (1.0 - sp), Color(light, 1.0 - sp))
+
+# ---------- level map ----------
+
+## 🗺 Every level: stars earned, the next one to play (glowing), the rest locked.
+func _show_levels() -> void:
+	var parts: Array = home._overlay(tr("🗺 Levels"), Color("3dc8ff"), true)
+	parts[0].visible = true
+	var body: VBoxContainer = parts[1]
+	body.add_child(home._row(tr("Levels cleared"), "%d / %d" % [progress.stars.size(), WfEngine.LEVELS.size()], HomeKit.WHITE, HomeKit.LIME, true))
+	body.add_child(home._row(tr("Stars"), "%d ★" % _total_stars(), HomeKit.WHITE, HomeKit.GOLD))
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	body.add_child(grid)
+	for i in WfEngine.LEVELS.size():
+		grid.add_child(_level_cell(i))
+
+func _level_cell(i: int) -> Button:
+	var key := str(i)
+	var done: bool = progress.stars.has(key)
+	var open: bool = done or i <= int(progress.level)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 92)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var second := "🔒"
+	if done:
+		var st := int(progress.stars[key])
+		second = "★".repeat(st) + "☆".repeat(3 - st)
+	elif open:
+		second = "▶"
+	b.text = "%d
+%s" % [i + 1, second]
+	b.add_theme_font_size_override("font_size", 24)
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(10)
+	sb.set_border_width_all(3)
+	var cyan := Color("3dc8ff")
+	sb.border_color = cyan if open else Color(1, 1, 1, 0.15)
+	sb.bg_color = Color(cyan, 0.30) if i == int(progress.level) else (Color(0.06, 0.2, 0.32, 0.9) if done else Color(0.04, 0.08, 0.14, 0.9))
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.35))
+	b.disabled = not open
+	b.pressed.connect(_play_level.bind(i))
+	return b
+
+func _play_level(i: int) -> void:
+	home.start_mode({"text": "Play", "key": "campaign", "action": _start.bind(i)})
+
+# ---------- progress (cloud-saved) ----------
+
+func _load_progress() -> void:
+	var d = SaveUtil.read(PROGRESS_PATH)
+	if d is Dictionary:
+		progress.level = clampi(int(d.get("level", 0)), 0, WfEngine.LEVELS.size() - 1)
+		progress.stars = d.stars if d.get("stars") is Dictionary else {}
+
+func _save_progress() -> void:
+	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+		cloud.report_completion(progress.stars.size(), WfEngine.LEVELS.size())
+
+## Cloud vs device (STANDARDS §18): the copy with more levels solved wins, then more stars.
+func _progress_score(d: Dictionary) -> int:
+	var st = d.get("stars", {})
+	if not st is Dictionary:
+		return 0
+	var total := 0
+	for k in st:
+		total += int(st[k])
+	return st.size() * 10000 + total
+
+func _total_stars() -> int:
+	var total := 0
+	for k in progress.stars:
+		total += int(progress.stars[k])
+	return total
 
 # ---------- pause / save ----------
 
@@ -379,8 +672,9 @@ func _load_saved_game() -> void:
 
 func _set_skin(name_: String) -> void:
 	skin = name_
+	_skin_water()
 	if field:
-		field.queue_redraw()
+		_redraw_all()
 
 func _current_skin() -> String:
 	return skin

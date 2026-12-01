@@ -101,6 +101,9 @@ const OUTFITS := [
 	{"id": "orchid", "name": "Orchid", "c1": Color("c04a9a"), "c2": Color("f0d070"), "price": 50},
 	{"id": "ivory", "name": "Ivory", "c1": Color("e8e0cc"), "c2": Color("8a5a2a"), "price": 50},
 	{"id": "obsidian", "name": "Obsidian", "c1": Color("222226"), "c2": Color("d4a840"), "price": 50},
+	{"id": "emerald", "name": "Emerald", "c1": Color("128a5a"), "c2": Color("e8c860"), "price": 50},
+	{"id": "rosegold", "name": "Rose Gold", "c1": Color("e0a090"), "c2": Color("6a3a30"), "price": 50},
+	{"id": "lagoon", "name": "Lagoon", "c1": Color("1a8ac8"), "c2": Color("f4f2ee"), "price": 50},
 	{"id": "bk_argentina", "name": "Bikini: Argentina", "tier": "Bikinis", "c1": Color("75aadb"), "price": 75, "bikini": {"pattern": 2, "cols": [Color("75aadb"), Color("ffffff"), Color("75aadb")]}},
 	{"id": "bk_usa", "name": "Bikini: USA", "tier": "Bikinis", "c1": Color("b22234"), "price": 75, "bikini": {"pattern": 5, "cols": [Color("3c3b6e"), Color("b22234"), Color("ffffff")]}},
 	{"id": "bk_brazil", "name": "Bikini: Brazil", "tier": "Bikinis", "c1": Color("009c3b"), "price": 75, "bikini": {"pattern": 4, "cols": [Color("009c3b"), Color("ffdf00"), Color("002776")]}},
@@ -108,6 +111,8 @@ const OUTFITS := [
 	{"id": "bk_italy", "name": "Bikini: Italy", "tier": "Bikinis", "c1": Color("009246"), "price": 75, "bikini": {"pattern": 1, "cols": [Color("009246"), Color("ffffff"), Color("ce2b37")]}},
 	{"id": "bk_france", "name": "Bikini: France", "tier": "Bikinis", "c1": Color("0055a4"), "price": 75, "bikini": {"pattern": 1, "cols": [Color("0055a4"), Color("ffffff"), Color("ef4135")]}},
 	{"id": "bk_germany", "name": "Bikini: Germany", "tier": "Bikinis", "c1": Color("000000"), "price": 75, "bikini": {"pattern": 2, "cols": [Color("111111"), Color("dd0000"), Color("ffce00")]}},
+	{"id": "bk_colombia", "name": "Bikini: Colombia", "tier": "Bikinis", "c1": Color("fcd116"), "price": 75, "bikini": {"pattern": 1, "cols": [Color("fcd116"), Color("003893"), Color("ce1126")]}},
+	{"id": "bk_sweden", "name": "Bikini: Sweden", "tier": "Bikinis", "c1": Color("006aa7"), "price": 75, "bikini": {"pattern": 2, "cols": [Color("006aa7"), Color("fecc00"), Color("006aa7")]}},
 	{"id": "bk_jamaica", "name": "Bikini: Jamaica", "tier": "Bikinis", "c1": Color("009b3a"), "price": 75, "bikini": {"pattern": 2, "cols": [Color("009b3a"), Color("fed100"), Color("111111")]}},
 	{"id": "bk_smiley", "name": "Bikini: Smileys", "tier": "Bikinis", "c1": Color("ff5fa8"), "price": 75, "bikini": {"pattern": 3, "cols": [Color("ff5fa8"), Color("ffd83a"), Color("2a1a10")]}},
 	{"id": "bk_smiley_night", "name": "Bikini: Night Smileys", "tier": "Bikinis", "c1": Color("141418"), "price": 75, "bikini": {"pattern": 3, "cols": [Color("141418"), Color("ffd83a"), Color("141418")]}},
@@ -117,6 +122,8 @@ const OUTFITS := [
 	{"id": "bk_black", "name": "Bikini: Black", "tier": "Bikinis", "c1": Color("141418"), "price": 75, "bikini": {"pattern": 0}},
 	{"id": "bk_turquoise", "name": "Bikini: Turquoise", "tier": "Bikinis", "c1": Color("1fc8c0"), "price": 75, "bikini": {"pattern": 0}},
 	{"id": "bk_gold", "name": "Bikini: Gold", "tier": "Bikinis", "c1": Color("e8b84a"), "price": 75, "bikini": {"pattern": 0}},
+	{"id": "bk_neon_dots", "name": "Bikini: Neon Dots", "tier": "Bikinis", "c1": Color("2a2a34"), "price": 75, "bikini": {"pattern": 4, "cols": [Color("2a2a34"), Color("39ff88"), Color("39ff88")]}},
+	{"id": "bk_lilac", "name": "Bikini: Lilac", "tier": "Bikinis", "c1": Color("b89ae8"), "price": 75, "bikini": {"pattern": 0}},
 	{"id": "maid", "name": "Sexy Maid", "tier": "Costumes", "c1": Color("16161a"), "price": 100, "costume": "maid"},
 	{"id": "nurse", "name": "Sexy Nurse", "tier": "Costumes", "c1": Color("f4f2ee"), "price": 100, "costume": "nurse"},
 	{"id": "cop", "name": "Sexy Cop", "tier": "Costumes", "c1": Color("121216"), "price": 100, "costume": "cop"},
@@ -153,6 +160,9 @@ const EMOTES := [
 	{"id": "flex", "name": "Flex", "price": 25},
 	{"id": "flip", "name": "Hair Flip", "price": 25},
 	{"id": "salute", "name": "Salute", "price": 25},
+	{"id": "beckon", "name": "Come Here", "price": 25},
+	{"id": "bow", "name": "Bow", "price": 25},
+	{"id": "clap", "name": "Clap", "price": 25},
 ]
 ## Victory dances (25 ⭐): what she does when she wins (aa_character.gd DANCES).
 const DANCES := [
@@ -161,6 +171,9 @@ const DANCES := [
 	{"id": "twirl", "name": "Twirl", "price": 25},
 	{"id": "strut", "name": "Catwalk", "price": 25},
 	{"id": "pump", "name": "Fist Pump", "price": 25},
+	{"id": "hula", "name": "Hula", "price": 25},
+	{"id": "disco", "name": "Disco Point", "price": 25},
+	{"id": "cheer", "name": "Cheer Jump", "price": 25},
 ]
 ## Tattoos (15 ⭐): ink painted on her skin (aa_character.gd shader `tat`); one at a time.
 const TATTOOS := [

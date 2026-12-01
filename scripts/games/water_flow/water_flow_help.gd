@@ -12,6 +12,7 @@ const HOW := [
 	"Stars: 3 using at most half the ink, 2 using at most 80%, 1 otherwise.",
 	"💡 Show a line draws a faint guide you can trace (3 helps; one comes back 24 hours after the last use).",
 	"⏸ pauses; Resume on the Landing brings back your lines (a pour starts again).",
+	"🗺 Levels on the Landing replays any level you have reached. Signed in, your progress is kept in the cloud too.",
 ]
 const TIPS := [
 	"A gentle slope keeps the water together; a steep one splashes.",
