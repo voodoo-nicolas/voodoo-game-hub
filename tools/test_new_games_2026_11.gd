@@ -238,22 +238,42 @@ func _water_flow() -> void:
 	print("water_flow ok")
 
 func _tank_clash() -> void:
+	# 3D rebuild: the CPU (Expert) lands most shots; Easy lands far fewer; a fight
+	# between two CPUs always ends; save round trip.
 	var E = load("res://scripts/games/tank_clash/tank_clash_engine.gd")
 	var e = E.new()
-	var cpu_wins := 0
-	for seed in 10:
-		e.new_match(2, seed + 1)
-		var t := 0
-		while not e.match_over and t < 60 * 600:
+	var rates := []
+	for lv in [0, 3]:
+		var hits := 0
+		for seed in 20:
+			e.reset(seed + 1)
+			e.turn = 1
+			e.shots = 6
+			var a = e.cpu_aim(1, lv)
+			var r = e.predict(1, a.yaw, a.pitch, a.weapon)
+			if r.f == 0 or not (r.get("splash", []) as Array).is_empty():
+				hits += 1
+		rates.append(hits)
+	_check(rates[1] >= 16, "tank_clash Expert lands shots (%d/20)" % rates[1])
+	_check(rates[0] < rates[1], "tank_clash Easy misses more than Expert (%s)" % str(rates))
+	e.reset(77)
+	var n := 0
+	while not e.is_over() and n < 80:
+		var a2 = e.cpu_aim(e.turn, 2)
+		e.pick_weapon(e.turn, a2.weapon)
+		e.set_aim(e.turn, a2.yaw, a2.pitch)
+		e.fire()
+		var k := 0
+		while not e.shot.is_empty() and k < 5000:
 			e.step(1.0 / 60.0)
-			if e.round_over and not e.match_over:
-				e.new_round()
-			t += 1
-		if e.match_over and e.wins[1] > e.wins[0]:
-			cpu_wins += 1
-	_check(cpu_wins >= 6, "tank_clash Hard CPU beats a sitting tank (%d/10)" % cpu_wins)
-	print("tank_clash CPU wins vs a sitting tank in 10 min: %d/10" % cpu_wins)
-	print("tank_clash ok")
+			k += 1
+		e.settle()
+		n += 1
+	_check(e.is_over(), "tank_clash CPU vs CPU ends (%d shots)" % n)
+	var d: Dictionary = e.to_dict()
+	var e2 = E.new()
+	_check(e2.from_dict(JSON.parse_string(JSON.stringify(d))) and e2.tanks[0].hp == e.tanks[0].hp, "tank_clash save round trip")
+	print("tank_clash ok: Easy %d/20, Expert %d/20, CPU duel %d shots" % [rates[0], rates[1], n])
 
 ## Word Wheel (added later the same day): every level's crossword is consistent,
 ## every word can be spelt from the wheel, and finding all words finishes it.

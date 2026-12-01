@@ -1,30 +1,47 @@
 extends RefCounted
 
-## How to Play text and stats for GameInfo (scripts/common/game_info.gd).
+## How to Play text, stats and achievements for GameInfo (scripts/common/game_info.gd).
+## Rebuilt 2026-11-30 with the 3D game (tank_clash_engine.gd / _game.gd).
 
 const ID := "tank_clash"
 const TITLE := "Tank Clash"
-const GOAL := "Win three rounds before the other tank does."
+const GOAL := "Take turns firing across the valley and bring the enemy tank's armour to zero before it does the same to you."
 const HOW := [
-	"You drive the blue tank. Put a finger down and drag: the tank turns and drives that way (the ring under your finger is the stick). Let go to stop.",
-	"A quick tap fires a shell straight ahead. Shells bounce off a wall once, so you can shoot round corners. Reloading takes about a second.",
-	"A hit takes 25 armour; at zero the round is lost. Crates break after two hits. Red barrels explode and hurt everything close, tanks included.",
-	"First to win 3 rounds wins the match. Vs CPU: Easy, Normal or Hard.",
-	"2 Players on one phone: lay it flat between you. The bottom half is Blue, the top half is Red; each drives and taps in their own half.",
-	"PC: arrow keys or WASD drive, Space fires.",
-	"🔧 Repair brings your tank back to full armour (3 helps; one comes back 24 hours after the last use).",
-	"A match lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it.",
+	"You see the valley from behind your tank; the enemy waits on the hill across it. Tanks take turns.",
+	"On your turn, hold anywhere and drag: left and right turn the turret (the ruler at the top), up and down raise the barrel (the ruler on the left). Let go to fire.",
+	"The striped line shows the first stretch of the shot. It does not show the wind: that part is up to you.",
+	"The wind (top middle) can blow any way: towards the enemy, back at you or from the side. Aim to the side to beat a crosswind. It changes every turn.",
+	"After your first shot, its flight stays on screen as a see-through arc and its angles are marked on both rulers: correct from there.",
+	"Where it hits matters: turret ×1.5 damage, hull ×1, tracks ×0.6. A shell that bursts close by still does some damage. Both tanks start with 120 armour.",
+	"Shells, at the bottom: 💣 Shell (30, unlimited), 🧨 Heavy Shell (44, 2 per fight; slow, the wind barely moves it, big blast) and ➹ Dart (24, 3 per fight; fast and flat, but the wind throws it around).",
+	"Rocks, walls and ridges block shots: fire over them.",
+	"📜 Contracts: 8 rivals in a row, each tougher than the last, with stars for the armour you keep. Vs CPU: Easy, Normal, Hard or Expert. 2 Players: pass the phone each turn.",
+	"PC: arrow keys or WASD aim, Space fires, 1 2 3 pick the shell.",
+	"🎯 Spotter shows the whole path of your next shot, wind included; 🔧 Repair gives back 40 armour (3 helps; one comes back 24 hours after the last use).",
+	"⏸ pauses; Resume on the Landing carries on the same fight.",
 ]
 const TIPS := [
-	"Hide behind walls while you reload.",
-	"Bank a shell off a wall when the straight line is blocked.",
-	"Lure the other tank next to a red barrel, then shoot the barrel.",
+	"Fire once, then correct from the see-through arc: short, go higher; long, lower; wide, turn the turret.",
+	"Into a strong wind, take the heavy shell: it hardly drifts.",
+	"The turret is small but worth half again: aim for it once your shots land close.",
+	"A near miss still splashes: when in doubt, aim a little short rather than long.",
 ]
-const STATS := ["Matches won", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Multiplayer matches", "Games played"]
-const NO_TIER_BADGES := ["Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Multiplayer matches"]
+const STATS := ["Wins", "Losses", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Wins (Expert)", "Turret hits",
+	"Flawless wins", "Contracts completed", "Contract stars", "2-player games", "Games played"]
+const NO_TIER_BADGES := ["Losses", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Wins (Expert)", "Contract stars",
+	"2-player games", "Contracts completed", "Flawless wins"]
 
 const ACHIEVEMENTS := [
-	{"id": "first_victory", "icon": "🛡", "title": "First Victory", "key": "Matches won", "at": 1, "xp": 15},
-	{"id": "tank_ace", "icon": "🎖", "title": "Tank Ace", "key": "Wins (Hard)", "at": 10, "xp": 40},
-	{"id": "commander", "icon": "⭐", "title": "Commander", "key": "Matches won", "at": 50, "xp": 30},
+	{"id": "first_victory", "icon": "🛡", "title": "First Victory", "key": "Wins", "at": 1, "xp": 15},
+	{"id": "all_contracts", "icon": "📜", "title": "Campaign Won", "key": "Contracts completed", "at": 8, "xp": 80},
+	{"id": "all_stars", "icon": "⭐", "title": "Perfect Record", "key": "Contract stars", "at": 24, "xp": 80},
+	{"id": "turret_ace", "icon": "🎯", "title": "Turret Ace", "key": "Turret hits", "at": 25, "xp": 40},
+	{"id": "untouched", "icon": "✨", "title": "Untouched", "key": "Flawless wins", "at": 1, "xp": 30},
+	{"id": "tank_ace", "icon": "🎖", "title": "Beat the Expert", "key": "Wins (Expert)", "at": 1, "xp": 50},
+]
+
+## Learning hook (STANDARDS §15): checked facts only.
+const FACTS := [
+	"With no air resistance, a shell flies furthest when fired at 45 degrees.",
+	"A crosswind pushes a slow shell further sideways than a fast one, because it spends longer in the air.",
 ]
