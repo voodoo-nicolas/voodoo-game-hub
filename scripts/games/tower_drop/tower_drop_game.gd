@@ -2,19 +2,31 @@ extends Control
 
 ## Tower Drop: tap to slam the ball through the sliding trapdoors before the
 ## crusher comes down. Own design (2026-11-30).
+## Renamed Ball Drop (owner 2026-12-01; id stays tower_drop). Same day: drag or
+## arrow keys move the ball left/right (a tap without a drag still slams);
+## 🌀 Reloaded mode (3D screw pillar, levels, gaps and traps:
+## tower_drop_helix.gd + tower_drop_world.gd); 🛒 Shop (ball skins, Jump Power,
+## Ball Speed) paid with 🪙 earned in both modes.
 ## Landing menu style: S4 Monument ("monument", docs/MENU_STYLES.md): a tall tower
 ## under a big title; the two games before used the marquee and the split.
 
 const TdEngine = preload("res://scripts/games/tower_drop/tower_drop_engine.gd")
+const Helix = preload("res://scripts/games/tower_drop/tower_drop_helix.gd")
+const World = preload("res://scripts/games/tower_drop/tower_drop_world.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/tower_drop/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/tower_drop/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/tower_drop/tower_drop_help.gd")
+const PROGRESS_PATH := "user://tower_drop_progress.json"
+const GOLD := Color("ffd23d")
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 const FLOOR_GAP := 0.2      # floor spacing, in screen heights
+const DRAG_START := 14.0    # px a press must move sideways before it is a drag, not a slam
+const KEY_SPEED := 0.9      # tower widths per second with the arrow keys
 
 var info = null
 var home
@@ -29,6 +41,15 @@ var shake := 0.0
 var popup := ""
 var popup_t := 0.0
 var shield := false
+var mode := "classic"       # "classic" or "reloaded"
+var helix
+var world
+var view_box: SubViewportContainer
+var progress := {}          # wallet, earned, ball, owned, up, level (Reloaded), best_level
+var press_pos := Vector2.ZERO
+var pressing := false
+var dragging := false
+var last_reward := 0
 
 var field: Control
 var score_label: Label
@@ -39,6 +60,9 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = TdEngine.new()
 	engine.reset(3, diff)
+	helix = Helix.new()
+	helix.reset(1)
+	_load_progress()
 	_build_ui()
 	_music("lively")
 
@@ -46,6 +70,20 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	add_child(HomeKit.backdrop())
+	view_box = SubViewportContainer.new()
+	view_box.stretch = true
+	view_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_box.visible = false
+	add_child(view_box)
+	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_2X
+	view_box.add_child(vp)
+	world = World.new()
+	vp.add_child(world)
+	world.setup(helix)
+	_apply_ball()
 	field = Control.new()
 	field.set_anchors_preset(Control.PRESET_FULL_RECT)
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -77,7 +115,8 @@ func _build_ui() -> void:
 	bar.add_child(spacer)
 
 	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play again"), "action": _new_game},
+		{"text": tr("Play again"), "action": _again},
+		{"text": tr("🛒 Shop"), "action": _open_shop},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
@@ -92,16 +131,19 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": HomeKit.GOLD,
-		"subtitle": "Slam through the trapdoors. Stay ahead of the crusher.",
+		"subtitle": "Steer, slam through the trapdoors, beat the crusher.",
 		"logo": _draw_home_logo,
 		"modes": [
 			{"text": "▶  " + tr("Easy"), "action": _start.bind(0)},
 			{"text": "▶  " + tr("Normal"), "action": _start.bind(1)},
 			{"text": "▶  " + tr("Hard"), "action": _start.bind(2)},
+			{"text": "🌀  " + tr("Reloaded"), "sub": "Levels down a 3D screw pillar", "action": _start_reloaded},
 		],
-		"restart": _new_game,
+		"more": [["🛒 Shop", GOLD, _open_shop]],
+		"restart": _again,
 		"helps": [{"text": "❤ Extra heart", "how": "Adds one heart to this run.", "action": _help_heart},
-			{"text": "⏫ Push back", "how": "Shoves the crusher two floors back up.", "action": _help_push}],
+			{"text": "⏫ Push back", "how": "Shoves the crusher two floors back up (Reloaded: shields you from the next trap).", "action": _help_push},
+			{"text": "🛡 Shield", "how": "The next spikes or trap do nothing.", "action": _help_shield}],
 		"board": "Best floors",
 	})
 	add_child(home)
@@ -113,34 +155,96 @@ func _build_ui() -> void:
 
 func _start(d: int) -> void:
 	diff = d
+	mode = "classic"
+	_new_game()
+
+func _start_reloaded() -> void:
+	mode = "reloaded"
+	_new_game()
+
+## Play again / Restart: the same mode; in Reloaded the level you are on (the next one after a clear).
+func _again() -> void:
 	_new_game()
 
 func _new_game() -> void:
-	engine.reset(0, diff)
+	view_box.visible = mode == "reloaded"
+	if mode == "reloaded":
+		helix.reset(int(progress.get("level", 1)), _up("jump"))
+		world.rebuild()
+		_apply_ball()
+	else:
+		engine.reset(0, diff)
 	started = true
+	last_reward = 0
+	pressing = false
 	fall = 0.0
 	end_dialog.visible = false
 	_update()
 
+func _eng():
+	return helix if mode == "reloaded" else engine
+
 func _help_heart() -> void:
 	if started:
-		engine.hearts += 1
+		_eng().hearts += 1
 		_update()
 
 func _help_push() -> void:
 	if started:
-		engine.room += 2.0
+		if mode == "reloaded":
+			helix.shield = true   # no crusher in Reloaded: it shields instead
+			_update()
+		else:
+			engine.room += 2.0
+
+func _help_shield() -> void:
+	if started:
+		_eng().shield = true
+		_update()
 
 func _update() -> void:
-	score_label.text = "%d   %s" % [engine.score, "❤".repeat(maxi(0, engine.hearts))]
+	var e = _eng()
+	var t := "%d   %s" % [e.score, "❤".repeat(maxi(0, e.hearts))]
+	if e.shield:
+		t += " 🛡"
+	if mode == "reloaded":
+		t = tr("Level %d") % helix.level + "   " + t
+	score_label.text = t
 
+## Press and drag sideways = move the ball (Classic) or turn the pillar (Reloaded);
+## a press that hardly moves = slam (Classic). Mouse only: phones send each touch twice.
 func _on_field_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_slam()
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			pressing = true
+			dragging = false
+			press_pos = event.position
+		elif pressing:
+			pressing = false
+			if not dragging and mode == "classic":
+				_slam()
+	elif event is InputEventMouseMotion and pressing:
+		if not dragging and absf(event.position.x - press_pos.x) > DRAG_START:
+			dragging = true
+		if dragging:
+			_drag(event.relative.x)
+
+func _drag(dx: float) -> void:
+	if not started:
+		return
+	var sp := _speed_mult()
+	if mode == "reloaded":
+		helix.turn(dx * 0.011 * sp)
+	else:
+		engine.move(dx / maxf(1.0, _tower_width()) * sp)
+
+func _speed_mult() -> float:
+	return 1.0 + 0.12 * _up("speed")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_DOWN, KEY_S]:
-		_slam()
+		if mode == "classic":
+			_slam()
 
 func _slam() -> void:
 	if not started or engine.over or fall > 0.3:
@@ -169,12 +273,82 @@ func _process(delta: float) -> void:
 	squash = maxf(0.0, squash - delta)
 	shake = maxf(0.0, shake - delta)
 	popup_t = maxf(0.0, popup_t - delta)
-	if started and not engine.over:
+	var steer := Input.get_axis("ui_left", "ui_right")
+	if Input.is_key_pressed(KEY_A):
+		steer -= 1.0
+	if Input.is_key_pressed(KEY_D):
+		steer += 1.0
+	steer = clampf(steer, -1.0, 1.0)
+	if mode == "reloaded":
+		if started and not helix.over:
+			if steer != 0.0:
+				helix.turn(steer * 3.0 * _speed_mult() * delta)
+			helix.step(minf(delta, 0.033))
+			_helix_events()
+	elif started and not engine.over:
+		if steer != 0.0:
+			engine.move(steer * KEY_SPEED * _speed_mult() * delta)
 		engine.step(minf(delta, 0.05))
 		if engine.over:
 			_sfx("explode")
 			_game_over()
 	field.queue_redraw()
+
+func _helix_events() -> void:
+	for ev in helix.events:
+		match ev:
+			"bounce":
+				world.bump()
+				_sfx("place")
+			"pass":
+				if helix.streak >= 2:
+					popup = tr("Combo ×%d") % helix.streak
+					popup_t = 0.8
+				_sfx("whoosh")
+			"smash":
+				shake = 0.25
+				_sfx("explode")
+				_vibrate(30)
+			"trap":
+				world.bump()
+				shake = 0.4
+				_sfx("hit")
+				_vibrate(40)
+			"goal":
+				world.bump()
+				_sfx("win")
+				_level_over(true)
+			"dead":
+				_level_over(false)
+	if not helix.events.is_empty():
+		_update()
+	helix.events.clear()
+
+func _level_over(won: bool) -> void:
+	started = false
+	var lv: int = helix.level
+	var coins: int = int(helix.passed / 4) + (5 + lv if won else 0)
+	var msg := ""
+	if won:
+		msg = tr("Level %d cleared!") % lv
+		progress["level"] = lv + 1
+		progress["best_level"] = maxi(int(progress.get("best_level", 0)), lv)
+	else:
+		msg = tr("Out of hearts on level %d.") % lv + "\n" + tr("Progress: %d%%") % int(helix.progress() * 100.0)
+	msg += "\n" + tr("Score: %d") % helix.score + " · " + tr("Best combo ×%d") % helix.best_streak
+	_pay(coins)
+	msg += "\n" + _paid_text()
+	if info:
+		info.add("Games played")
+		info.high("Best combo", helix.best_streak)
+		if won:
+			info.add("Levels cleared")
+			if info.high("Best level (Reloaded)", lv):
+				info.celebrate(tr("New best!"))
+	end_dialog.get_meta("message_label").text = msg
+	var t := create_tween()
+	t.tween_interval(0.8)
+	t.tween_callback(_show_end)
 
 func _game_over() -> void:
 	started = false
@@ -187,6 +361,8 @@ func _game_over() -> void:
 		if info.high("Best floors", engine.depth):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
+	_pay(int(engine.depth / 5))
+	msg += "\n" + _paid_text()
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
 	t.tween_interval(0.8)
@@ -203,6 +379,9 @@ func _palette() -> Dictionary:
 	return {"wall": Color("2b1a10"), "floor": Color("d98a3d"), "edge": Color("ffd08a"), "spike": Color("e8333f"), "ball": Color("ffffff"), "crush": Color("4a4a52")}
 
 func _draw_field() -> void:
+	if mode == "reloaded":
+		_draw_reloaded_hud()
+		return
 	var s := field.size
 	var pal := _palette()
 	var off := Vector2(randf_range(-6, 6), randf_range(-6, 6)) * (shake / 0.4)
@@ -226,12 +405,14 @@ func _draw_field() -> void:
 		_draw_floor(engine.floors[i], tx, tw, y, pal)
 	# The ball sits on floor 0 (or falls onto it).
 	var br := minf(tw * 0.06, 28.0)
-	var bx := tx + tw * TdEngine.BALL_X
+	var bx: float = tx + tw * engine.ball_x
 	var by2 := ball_floor_y - br
 	var sq := squash * 1.2
+	var bc: Array = _ball_colors()
 	field.draw_set_transform(Vector2(bx, by2 + br * sq * 0.5), 0.0, Vector2(1.0 + sq, 1.0 - sq))
 	field.draw_circle(Vector2(3, 5), br, Color(0, 0, 0, 0.3))
-	field.draw_circle(Vector2.ZERO, br, pal.ball)
+	field.draw_circle(Vector2.ZERO, br, bc[0])
+	field.draw_line(Vector2(-br * 0.95, 0), Vector2(br * 0.95, 0), bc[1], maxf(3.0, br * 0.28))
 	field.draw_circle(Vector2(-br * 0.35, -br * 0.35), br * 0.3, Color(1, 1, 1, 0.9))
 	field.draw_set_transform(Vector2.ZERO)
 	# What is under the ball: a small marker so the slam is readable.
@@ -276,6 +457,23 @@ func _draw_floor(f: Dictionary, tx: float, tw: float, y: float, pal: Dictionary)
 			field.draw_rect(Rect2(x0, y - 4, w, 4), pal.spike)
 			field.draw_multiline(zz, pal.spike, 3.0)
 
+func _tower_width() -> float:
+	return minf(field.size.x * 0.86, 560.0)
+
+## Reloaded: level progress bar under the top bar, combo popup, red flash on a trap.
+func _draw_reloaded_hud() -> void:
+	var s := field.size
+	var w := minf(s.x - 80.0, 520.0)
+	var r := Rect2((s.x - w) / 2.0, 108, w, 14)
+	field.draw_rect(r, Color(0, 0, 0, 0.35))
+	field.draw_rect(Rect2(r.position, Vector2(w * helix.progress(), r.size.y)), GOLD)
+	if shake > 0.0:
+		field.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0, 0, 0.25 * shake / 0.4))
+	if popup_t > 0.0:
+		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.3), popup, 40, Color(HomeKit.GOLD, popup_t / 0.8))
+	if started and helix.next_ring == 0:
+		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.85), tr("Drag left or right to turn the pillar"), 26, Color(1, 1, 1, 0.9))
+
 static func _pieces(a: float, w: float) -> Array:
 	a = fposmod(a, 1.0)
 	if a + w <= 1.0:
@@ -301,6 +499,9 @@ func _go_home() -> void:
 
 func _set_skin(name_: String) -> void:
 	skin = name_
+	if world:
+		world.set_voodoo(name_ == "voodoo")
+		_apply_ball()
 
 func _current_skin() -> String:
 	return skin
@@ -319,3 +520,195 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(style, self, 0, 1.5)
+
+# ---------- shop (owner 2026-12-01) ----------
+
+## Ball skins: body + band colour. The first is free.
+const BALLS := [
+	{"id": "white", "name": "Snowball", "cost": 0, "a": Color("ffffff"), "b": Color("ff5c3d")},
+	{"id": "hoop", "name": "Hoop", "cost": 20, "a": Color("f08a24"), "b": Color("3a1a08")},
+	{"id": "ocean", "name": "Ocean", "cost": 30, "a": Color("2f8fff"), "b": Color("bff3ff")},
+	{"id": "lime", "name": "Lime", "cost": 30, "a": Color("8fe03a"), "b": Color("2d5a10")},
+	{"id": "berry", "name": "Berry", "cost": 40, "a": Color("c42b8a"), "b": Color("ffd1ec")},
+	{"id": "lava", "name": "Lava", "cost": 50, "a": Color("2a0f0a"), "b": Color("ff5a1f")},
+	{"id": "galaxy", "name": "Galaxy", "cost": 70, "a": Color("3b1a7a"), "b": Color("ffe66b")},
+	{"id": "gold", "name": "Solid Gold", "cost": 120, "a": Color("ffd23d"), "b": Color("b8860b")},
+]
+## Upgrades: ranks 0..max; the next rank costs base + step * rank.
+const UPGRADES := [
+	{"id": "jump", "name": "Jump Power", "how": "Every rank: Reloaded bounces 6% higher, more time to line up the next gap.", "max": 5, "base": 25, "step": 15},
+	{"id": "speed", "name": "Ball Speed", "how": "Every rank: the ball slides (Classic) and the pillar turns (Reloaded) 12% faster.", "max": 5, "base": 25, "step": 15},
+]
+
+func _load_progress() -> void:
+	var d = SaveUtil.read(PROGRESS_PATH)
+	progress = {"wallet": 0, "earned": 0, "ball": 0, "owned": [], "up": {}, "level": 1, "best_level": 0}
+	if d is Dictionary:
+		progress.wallet = maxi(0, int(d.get("wallet", 0)))
+		progress.earned = maxi(0, int(d.get("earned", 0)))
+		progress.ball = clampi(int(d.get("ball", 0)), 0, BALLS.size() - 1)
+		progress.level = maxi(1, int(d.get("level", 1)))
+		progress.best_level = maxi(0, int(d.get("best_level", 0)))
+		if d.get("owned") is Array:
+			progress.owned = d.owned
+		if d.get("up") is Dictionary:
+			progress.up = d.up
+
+func _up(id: String) -> int:
+	for u in UPGRADES:
+		if u.id == id:
+			return clampi(int((progress.get("up", {}) as Dictionary).get(id, 0)), 0, int(u.max))
+	return 0
+
+func _ball_colors() -> Array:
+	var b: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
+	return [b.a, b.b]
+
+func _apply_ball() -> void:
+	if world:
+		var c := _ball_colors()
+		world.set_ball_colors(c[0], c[1])
+
+func _pay(n: int) -> void:
+	last_reward = maxi(0, n)
+	if last_reward > 0:
+		progress["wallet"] = int(progress.get("wallet", 0)) + last_reward
+		progress["earned"] = int(progress.get("earned", 0)) + last_reward
+	SaveUtil.write(PROGRESS_PATH, progress)
+
+func _paid_text() -> String:
+	return tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
+
+var shop_body: VBoxContainer
+var shop_overlay: Control
+
+func _open_shop() -> void:
+	var parts: Array = home._overlay(tr("🛒 Shop"), GOLD, true)
+	shop_overlay = parts[0]
+	shop_body = parts[1]
+	(shop_overlay.get_meta("nav") as Button).text = tr("‹ Back")
+	shop_overlay.z_index = 10   # over the end-of-run dialog too
+	shop_overlay.show()
+	_fill_shop()
+
+func _fill_shop() -> void:
+	if shop_body == null or not is_instance_valid(shop_body):
+		return
+	for c in shop_body.get_children():
+		c.queue_free()
+	var wl := HomeKit.label("%d 🪙" % int(progress.get("wallet", 0)), 34, GOLD)
+	wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_body.add_child(wl)
+	var how := HomeKit.label(tr("Earn coins by playing: Classic 1 per 5 floors; Reloaded 1 per 4 rings, plus 5 + the level for clearing it."), 20, Color(1, 1, 1, 0.7))
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_body.add_child(how)
+	shop_body.add_child(HomeKit.label(tr("Ball skins").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	for k in BALLS.size():
+		var b: Dictionary = BALLS[k]
+		var owned: bool = int(b.cost) == 0 or (progress.get("owned", []) as Array).has(str(b.id))
+		var using: bool = int(progress.get("ball", 0)) == k
+		var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(b.cost))
+		shop_body.add_child(_shop_row(tr(str(b.name)), "", [b.a, b.b], btxt, using, _buy_ball.bind(k)))
+	shop_body.add_child(HomeKit.label(tr("Upgrades").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	for u in UPGRADES:
+		var r := _up(u.id)
+		var maxed: bool = r >= int(u.max)
+		var cost: int = int(u.base) + int(u.step) * r
+		shop_body.add_child(_shop_row(tr(str(u.name)) + "  %d/%d" % [r, int(u.max)], tr(str(u.how)), [], tr("MAX") if maxed else "%d 🪙" % cost, maxed, _buy_up.bind(str(u.id))))
+
+## A row: ball swatch, name + description, and the button. A price asks first
+## ("Buy? 40 🪙"): the second tap buys.
+func _shop_row(title: String, desc: String, swatch: Array, btxt: String, off: bool, action: Callable) -> Control:
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.05)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	panel.add_child(row)
+	if not swatch.is_empty():
+		var sw := Control.new()
+		sw.custom_minimum_size = Vector2(56, 56)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sw.set_meta("cols", swatch)
+		sw.draw.connect(_draw_swatch.bind(sw))
+		row.add_child(sw)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	var t := HomeKit.label(title, 24, Color.WHITE)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(t)
+	if desc != "":
+		var d := HomeKit.label(desc, 18, Color(1, 1, 1, 0.65))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(d)
+	var b := Button.new()
+	b.text = btxt
+	b.custom_minimum_size = Vector2(150, 60)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.disabled = off
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(_on_shop_button.bind(b, btxt, action))
+	row.add_child(b)
+	return panel
+
+func _draw_swatch(c: Control) -> void:
+	var cols: Array = c.get_meta("cols")
+	var r := c.size.x / 2.0
+	c.draw_circle(Vector2(r, r), r, cols[0])
+	c.draw_line(Vector2(r * 0.1, r), Vector2(r * 1.9, r), cols[1], 7.0)
+	c.draw_circle(Vector2(r * 0.65, r * 0.6), r * 0.2, Color(1, 1, 1, 0.6))
+
+func _on_shop_button(b: Button, btxt: String, action: Callable) -> void:
+	if btxt.ends_with("🪙") and not b.has_meta("sure"):
+		b.set_meta("sure", true)
+		b.text = tr("Buy?") + " " + btxt
+		return
+	action.call()
+
+func _spend(n: int) -> bool:
+	if int(progress.get("wallet", 0)) < n:
+		var d := AcceptDialog.new()
+		d.dialog_text = tr("Not enough coins yet: play a few more runs.")
+		add_child(d)
+		d.confirmed.connect(d.queue_free)
+		d.canceled.connect(d.queue_free)
+		d.popup_centered()
+		_fill_shop()
+		return false
+	progress["wallet"] = int(progress.get("wallet", 0)) - n
+	return true
+
+func _buy_ball(k: int) -> void:
+	var b: Dictionary = BALLS[k]
+	var owned: Array = progress.get("owned", [])
+	if int(b.cost) > 0 and not owned.has(str(b.id)):
+		if not _spend(int(b.cost)):
+			return
+		owned.append(str(b.id))
+		progress["owned"] = owned
+		_sfx("win")
+	progress["ball"] = k
+	SaveUtil.write(PROGRESS_PATH, progress)
+	_apply_ball()
+	_fill_shop()
+
+func _buy_up(id: String) -> void:
+	for u in UPGRADES:
+		if u.id != id:
+			continue
+		var r := _up(id)
+		if r >= int(u.max) or not _spend(int(u.base) + int(u.step) * r):
+			return
+		var up: Dictionary = progress.get("up", {})
+		up[id] = r + 1
+		progress["up"] = up
+		SaveUtil.write(PROGRESS_PATH, progress)
+		_sfx("win")
+	_fill_shop()

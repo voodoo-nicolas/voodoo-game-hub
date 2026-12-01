@@ -1,15 +1,19 @@
 extends RefCounted
 
-## Tower Drop (own design, 2026-11-30): a ball rests on the floors of a tall
+## Ball Drop (was Tower Drop; own design, 2026-11-30): a ball rests on the floors of a tall
 ## tower while a crusher comes down from the top. Each floor slides sideways (it
 ## wraps round) and has one trapdoor gap and, deeper down, spiked strips. Tap to
 ## slam: over the gap the ball drops to the next floor; over spikes it loses a
 ## heart; on plain floor it just thuds. Drop fast to stay ahead of the crusher.
 ## Pure logic, no Nodes. Floor positions are 0..1 across, wrapping.
+## 2026-12-01 (owner): the ball moves left and right too (drag or arrow keys);
+## ball_x is where it sits across the tower, BALL_X is only its start.
 
 const BALL_X := 0.5
 const START_ROOM := 3.0     # floors between the crusher and the ball at the start
 const HEARTS := 3
+const X_MIN := 0.05
+const X_MAX := 0.95
 
 var rng := RandomNumberGenerator.new()
 var floors: Array = []      # {"off", "speed", "gap": [a, w], "spikes": [[a, w], ...]}
@@ -23,6 +27,8 @@ var since_drop := 0.0
 var score := 0
 var best_combo := 0
 var difficulty := 1
+var ball_x := BALL_X
+var shield := false       # a help: the next spikes do nothing
 
 func reset(seed: int = 0, diff: int = 1) -> void:
 	rng.seed = seed if seed != 0 else randi()
@@ -37,6 +43,8 @@ func reset(seed: int = 0, diff: int = 1) -> void:
 	since_drop = 0.0
 	score = 0
 	best_combo = 0
+	ball_x = BALL_X
+	shield = false
 	for i in 12:
 		floors.append(_make_floor(i))
 
@@ -56,7 +64,12 @@ func _make_floor(n: int) -> Dictionary:
 
 ## Where on a floor's own pattern the ball is (0..1).
 func under(f: Dictionary) -> float:
-	return fposmod(BALL_X - float(f.off), 1.0)
+	return fposmod(ball_x - float(f.off), 1.0)
+
+## Slides the ball sideways (fractions of the tower width), kept inside the walls.
+func move(dx: float) -> void:
+	if not over:
+		ball_x = clampf(ball_x + dx, X_MIN, X_MAX)
 
 static func _in(u: float, seg: Array) -> bool:
 	return fposmod(u - float(seg[0]), 1.0) < float(seg[1])
@@ -99,6 +112,10 @@ func slam() -> String:
 			floors.append(_make_floor(depth + floors.size()))
 			return "drop"
 		"spike":
+			if shield:
+				shield = false
+				combo = 0
+				return "thud"
 			hearts -= 1
 			combo = 0
 			if hearts <= 0:

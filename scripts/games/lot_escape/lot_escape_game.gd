@@ -4,6 +4,9 @@ extends Control
 ## for the red car, then drive it out of the exit. Levels unlock one by one,
 ## 1-3 stars per level (par = the fewest moves, found by a solver).
 ## Landing menu style: S11 Sticker Board (docs/MENU_STYLES.md); the last two games used bento + rail.
+## 2026-12-01 (owner): drawn scenery around the lot, nicer cars and trucks, gentler stars
+## (par + 1 still earns 3 ★), Level Select, cloud progress, coins from stars buy cooler
+## cars in the Shop, 200 levels up to 30+ moves.
 
 const MenuStyles = preload("res://scripts/games/lot_escape/menu_styles.gd")
 const LotEngine = preload("res://scripts/games/lot_escape/lot_escape_engine.gd")
@@ -13,18 +16,34 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # STANDARDS §18; APK-side, load() guarded
 
 const SAVE_PATH := "user://lot_escape.json"
 const N := 6
 ## Car colours (index 0 is never used: car 0 is always the red car).
 const PALETTE := [Color("e53935"), Color("1e88e5"), Color("43a047"), Color("fdd835"), Color("fb8c00"),
 	Color("8e24aa"), Color("00acc1"), Color("ec407a"), Color("6d4c41"), Color("cfd8dc"), Color("7cb342"), Color("3949ab")]
+## Shop: the player's car. kind picks the extras drawn on top of the body.
+const CARS := [
+	{"id": "hatch", "name": "Hatchback", "price": 0, "color": "e53935", "kind": "plain"},
+	{"id": "coupe", "name": "Sports Coupe", "price": 150, "color": "ff6d00", "kind": "stripe"},
+	{"id": "cab", "name": "City Cab", "price": 300, "color": "ffca28", "kind": "cab"},
+	{"id": "muscle", "name": "Muscle Car", "price": 600, "color": "1a237e", "kind": "twin"},
+	{"id": "rover", "name": "Off-Roader", "price": 900, "color": "689f38", "kind": "rover"},
+	{"id": "super", "name": "Supercar", "price": 1500, "color": "c6ff00", "kind": "spoiler"},
+	{"id": "neon", "name": "Neon Racer", "price": 2500, "color": "212121", "kind": "neon"},
+	{"id": "gold", "name": "Golden Cruiser", "price": 4000, "color": "ffc107", "kind": "gold"},
+]
+const COINS_PER_STAR := 5
 
 var info = null
+var cloud: Node = null
 var home
 var engine: LotEngine
+var holder: Control
+var scenery: Control
 var board: Control
-var level_label: Label
+var level_btn: Button
 var stats_label: Label
 var prev_btn: Button
 var next_btn: Button
@@ -34,7 +53,15 @@ var level := 1
 var unlocked := 1
 var stars_by_level := {}     # "12" -> best stars
 var skin := "classic"
+var coins := 0
+var owned := ["hatch"]
+var car_id := "hatch"
 var bg: ColorRect
+var select_panel: Control
+var select_grid: GridContainer
+var shop_panel: Control
+var shop_list: VBoxContainer
+var shop_coins: Label
 
 # drag state
 var drag_car := -1
@@ -52,18 +79,56 @@ func _ready() -> void:
 	preload("res://scripts/games/lot_escape/lot_escape_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = LotEngine.new()
-	var data = SaveUtil.read(SAVE_PATH)
-	if data != null:
-		unlocked = clampi(int(data.get("unlocked", 1)), 1, LotEngine.level_count())
-		level = clampi(int(data.get("level", unlocked)), 1, unlocked)
-		stars_by_level = data.get("stars", {})
-		skin = str(data.get("skin", "classic"))
+	_read_save()
 	_build_ui()
 	_play_music()
 	_load_level(level)
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("lot_escape", SAVE_PATH, _progress_score, _on_cloud_loaded)
+		add_child(cloud)
+
+func _read_save() -> void:
+	var data = SaveUtil.read(SAVE_PATH)
+	if not data is Dictionary:
+		return
+	unlocked = clampi(int(data.get("unlocked", 1)), 1, LotEngine.level_count())
+	level = clampi(int(data.get("level", unlocked)), 1, unlocked)
+	var st = data.get("stars", {})
+	stars_by_level = st if st is Dictionary else {}
+	skin = str(data.get("skin", "classic"))
+	coins = int(data.get("coins", 0))
+	if not data.has("coins"):
+		# Old saves (pack v1): pay out the stars already earned.
+		for k in stars_by_level:
+			coins += int(stars_by_level[k]) * COINS_PER_STAR
+	var o = data.get("owned", ["hatch"])
+	owned = o if o is Array and not o.is_empty() else ["hatch"]
+	car_id = str(data.get("car", "hatch"))
+	if not owned.has(car_id):
+		car_id = "hatch"
 
 func _save() -> void:
-	SaveUtil.write(SAVE_PATH, {"unlocked": unlocked, "level": level, "stars": stars_by_level, "skin": skin})
+	SaveUtil.write(SAVE_PATH, {"unlocked": unlocked, "level": level, "stars": stars_by_level, "skin": skin,
+		"coins": coins, "owned": owned, "car": car_id})
+	if cloud:
+		cloud.saved()
+		cloud.report_completion(stars_by_level.size(), LotEngine.level_count())
+
+## Cloud vs device (STANDARDS §18): the copy with more levels cleared (then stars) wins.
+func _progress_score(d: Dictionary) -> int:
+	var st = d.get("stars", {})
+	if not st is Dictionary:
+		return 0
+	var total := 0
+	for k in st:
+		total += int(st[k])
+	return st.size() * 4 + total
+
+func _on_cloud_loaded() -> void:
+	_read_save()
+	_set_skin(skin)
+	_load_level(level)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -73,7 +138,7 @@ func _build_ui() -> void:
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 12)
+	root.add_theme_constant_override("separation", 8)
 	add_child(root)
 
 	var top := MarginContainer.new()
@@ -95,6 +160,7 @@ func _build_ui() -> void:
 	title.add_theme_font_size_override("font_size", 30)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.clip_text = true
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
@@ -105,7 +171,7 @@ func _build_ui() -> void:
 
 	var level_row := HBoxContainer.new()
 	level_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	level_row.add_theme_constant_override("separation", 20)
+	level_row.add_theme_constant_override("separation", 14)
 	root.add_child(level_row)
 	prev_btn = Button.new()
 	prev_btn.text = "◀"
@@ -113,9 +179,11 @@ func _build_ui() -> void:
 	prev_btn.add_theme_font_size_override("font_size", 28)
 	prev_btn.pressed.connect(_change_level.bind(-1))
 	level_row.add_child(prev_btn)
-	level_label = Label.new()
-	level_label.add_theme_font_size_override("font_size", 30)
-	level_row.add_child(level_label)
+	level_btn = Button.new()
+	level_btn.custom_minimum_size = Vector2(250, 56)
+	level_btn.add_theme_font_size_override("font_size", 26)
+	level_btn.pressed.connect(_open_select)
+	level_row.add_child(level_btn)
 	next_btn = Button.new()
 	next_btn.text = "▶"
 	next_btn.custom_minimum_size = Vector2(70, 56)
@@ -125,17 +193,29 @@ func _build_ui() -> void:
 
 	stats_label = Label.new()
 	stats_label.add_theme_font_size_override("font_size", 24)
-	stats_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.78))
+	stats_label.add_theme_color_override("font_color", Color(0.85, 0.87, 0.92))
 	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(stats_label)
 
+	# The lot: scenery (redrawn only on resize / skin) under the board (cars, every frame while busy).
+	holder = Control.new()
+	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	holder.clip_contents = true
+	root.add_child(holder)
+	scenery = Control.new()
+	scenery.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scenery.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scenery.draw.connect(_draw_scenery)
+	scenery.resized.connect(scenery.queue_redraw)
+	holder.add_child(scenery)
 	board = Control.new()
-	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	board.set_anchors_preset(Control.PRESET_FULL_RECT)
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_on_board_input)
 	board.resized.connect(board.queue_redraw)
-	root.add_child(board)
+	holder.add_child(board)
 
 	var cm := MarginContainer.new()
 	cm.add_theme_constant_override("margin_bottom", 30)
@@ -143,20 +223,24 @@ func _build_ui() -> void:
 	cm.add_theme_constant_override("margin_right", 24)
 	root.add_child(cm)
 	var controls := HBoxContainer.new()
-	controls.add_theme_constant_override("separation", 24)
+	controls.add_theme_constant_override("separation", 16)
 	cm.add_child(controls)
 	hint_btn = Button.new()
 	hint_btn.text = "💡"
-	hint_btn.custom_minimum_size = Vector2(150, 72)
+	hint_btn.custom_minimum_size = Vector2(130, 72)
 	hint_btn.add_theme_font_size_override("font_size", 26)
 	hint_btn.pressed.connect(_on_hint_pressed)
 	controls.add_child(hint_btn)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	controls.add_child(spacer)
+	var shop_btn := Button.new()
+	shop_btn.text = tr("🛒 Shop")
+	shop_btn.custom_minimum_size = Vector2(150, 72)
+	shop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_btn.add_theme_font_size_override("font_size", 26)
+	shop_btn.pressed.connect(_open_shop)
+	controls.add_child(shop_btn)
 	var undo_btn := Button.new()
 	undo_btn.text = tr("↶ Undo")
-	undo_btn.custom_minimum_size = Vector2(170, 72)
+	undo_btn.custom_minimum_size = Vector2(150, 72)
 	undo_btn.add_theme_font_size_override("font_size", 26)
 	undo_btn.pressed.connect(_on_undo)
 	controls.add_child(undo_btn)
@@ -164,22 +248,25 @@ func _build_ui() -> void:
 	win_dialog = UI.build_dialog(tr("Out of the lot!"), [
 		{"text": tr("Next Level"), "action": _change_level.bind(1)},
 		{"text": tr("↺ Play again"), "action": _on_restart},
+		{"text": tr("🔢 Levels"), "action": _open_select},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(win_dialog)
+	_build_select()
+	_build_shop()
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	_build_home()
 	home.track_help_button(hint_btn, "💡")
 	if info:
 		add_child(info)
-		info.high("Levels cleared", unlocked - 1)
+		info.high("Levels cleared", stars_by_level.size())
 	_set_skin(skin)
 
 # ---------- levels ----------
 
 func _load_level(n: int) -> void:
-	level = n
+	level = clampi(n, 1, LotEngine.level_count())
 	engine.load_level(level)
 	win_dialog.visible = false
 	hint_car = -1
@@ -213,8 +300,8 @@ func _on_undo() -> void:
 
 func _refresh() -> void:
 	var st := int(stars_by_level.get(str(level), 0))
-	level_label.text = tr("Level %d") % level + ("  " + "★".repeat(st) + "☆".repeat(3 - st) if st > 0 else "")
-	stats_label.text = tr("Moves: %d   Par: %d") % [engine.moves, engine.par]
+	level_btn.text = tr("Level %d") % level + ("  " + "★".repeat(st) + "☆".repeat(3 - st) if st > 0 else "") + " ▾"
+	stats_label.text = tr("Moves: %d   Par: %d") % [engine.moves, engine.par] + "   🪙 %d" % coins
 	prev_btn.disabled = level <= 1
 	next_btn.disabled = level >= unlocked or level >= LotEngine.level_count()
 	board.queue_redraw()
@@ -246,12 +333,13 @@ func _help_skip() -> bool:
 
 # ---------- input ----------
 
+## Cell size leaves room around the lot for the scenery (kerb, grass, road to the exit).
 func _cell_size() -> float:
-	return floor(minf((board.size.x - 24.0) / (N + 0.6), (board.size.y - 24.0) / N))
+	return floor(minf((board.size.x - 16.0) / (N + 2.0), (board.size.y - 16.0) / (N + 1.4)))
 
 func _origin() -> Vector2:
 	var cs := _cell_size()
-	return Vector2((board.size.x - cs * N) / 2.0 - cs * 0.15, (board.size.y - cs * N) / 2.0)
+	return Vector2((board.size.x - cs * N) / 2.0 - cs * 0.45, (board.size.y - cs * N) / 2.0)
 
 func _on_board_input(event: InputEvent) -> void:
 	if exiting or win_dialog.visible:
@@ -314,22 +402,205 @@ func _finish_level() -> void:
 	var st := engine.stars()
 	var key := str(level)
 	var first := not stars_by_level.has(key)
-	if st > int(stars_by_level.get(key, 0)):
+	var old := int(stars_by_level.get(key, 0))
+	# Coins: 5 per new star, plus a first-clear bonus that grows with the puzzle's par.
+	var earned := maxi(0, st - old) * COINS_PER_STAR + (engine.par if first else 0)
+	coins += earned
+	if st > old:
 		stars_by_level[key] = st
 	if level == unlocked and unlocked < LotEngine.level_count():
 		unlocked += 1
 	_save()
 	_refresh()
 	_sfx("win")
-	win_dialog.get_meta("message_label").text = tr("%d moves (par %d)") % [engine.moves, engine.par] + "\n" + "★".repeat(st) + "☆".repeat(3 - st)
+	var msg := tr("%d moves (par %d)") % [engine.moves, engine.par] + "\n" + "★".repeat(st) + "☆".repeat(3 - st)
+	if earned > 0:
+		msg += "\n" + tr("+%d coins") % earned
+	win_dialog.get_meta("message_label").text = msg
 	if info:
 		if first:
 			info.add("Levels cleared")
-		if st == 3:
+		if st == 3 and old < 3:
 			info.add("3-star clears")
 		info.high("Levels cleared", stars_by_level.size())
+		info.high("Most coins", coins)
 		info.celebrate(tr("Out!"))
 	win_dialog.visible = true
+
+# ---------- Level Select ----------
+
+## Full-screen overlay with its own 🏠 Home and ‹ Back (N2).
+func _overlay(title_text: String) -> Array:
+	var panel := ColorRect.new()
+	panel.color = Color("20242c")
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.visible = false
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right"]:
+		m.add_theme_constant_override("margin_" + side, 16)
+	m.add_theme_constant_override("margin_top", 24)
+	m.add_theme_constant_override("margin_bottom", 24)
+	panel.add_child(m)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	m.add_child(v)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 10)
+	v.add_child(bar)
+	var back := Button.new()
+	back.text = tr("‹ Back")
+	back.custom_minimum_size = Vector2(120, 64)
+	back.add_theme_font_size_override("font_size", 24)
+	back.pressed.connect(panel.hide)
+	bar.add_child(back)
+	var t := Label.new()
+	t.text = title_text
+	t.add_theme_font_size_override("font_size", 30)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bar.add_child(t)
+	var home_btn := Button.new()
+	home_btn.text = "🏠"
+	home_btn.custom_minimum_size = Vector2(76, 64)
+	home_btn.add_theme_font_size_override("font_size", 28)
+	home_btn.pressed.connect(_overlay_home.bind(panel))
+	bar.add_child(home_btn)
+	add_child(panel)
+	return [panel, v]
+
+func _overlay_home(panel: Control) -> void:
+	panel.hide()
+	_go_home()
+
+func _build_select() -> void:
+	var r := _overlay(tr("Levels"))
+	select_panel = r[0]
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	r[1].add_child(scroll)
+	select_grid = GridContainer.new()
+	select_grid.columns = 5
+	select_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	select_grid.add_theme_constant_override("h_separation", 8)
+	select_grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(select_grid)
+	for n in range(1, LotEngine.level_count() + 1):
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 92)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 22)
+		b.pressed.connect(_pick_level.bind(n))
+		select_grid.add_child(b)
+
+func _open_select() -> void:
+	win_dialog.visible = false
+	var done := 0
+	for n in range(1, LotEngine.level_count() + 1):
+		var b: Button = select_grid.get_child(n - 1)
+		var st := int(stars_by_level.get(str(n), 0))
+		done += 1 if st > 0 else 0
+		if n > unlocked:
+			b.text = "🔒\n%d" % n
+			b.disabled = true
+		else:
+			b.disabled = false
+			b.text = "%d\n%s" % [n, "★".repeat(st) + "☆".repeat(3 - st)]
+		b.modulate = Color(1, 0.85, 0.4) if n == level else Color.WHITE
+	select_panel.show()
+	# Scroll so the current level is in view.
+	var scroll: ScrollContainer = select_grid.get_parent()
+	scroll.set_deferred("scroll_vertical", maxi(0, int((level - 1) / 5) * 100 - 200))
+
+func _pick_level(n: int) -> void:
+	select_panel.hide()
+	_load_level(n)
+
+# ---------- Shop ----------
+
+func _build_shop() -> void:
+	var r := _overlay(tr("🛒 Car Shop"))
+	shop_panel = r[0]
+	shop_coins = Label.new()
+	shop_coins.add_theme_font_size_override("font_size", 26)
+	shop_coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_coins.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r[1].add_child(shop_coins)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	r[1].add_child(scroll)
+	shop_list = VBoxContainer.new()
+	shop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_list.add_theme_constant_override("separation", 10)
+	scroll.add_child(shop_list)
+
+func _open_shop() -> void:
+	win_dialog.visible = false
+	for c in shop_list.get_children():
+		c.queue_free()
+	shop_coins.text = tr("🪙 %d coins. Earn them with stars; harder levels pay more.") % coins
+	for d in CARS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		shop_list.add_child(row)
+		var pic := Control.new()
+		pic.custom_minimum_size = Vector2(170, 90)
+		pic.draw.connect(_draw_shop_car.bind(pic, d))
+		row.add_child(pic)
+		var name_l := Label.new()
+		name_l.text = tr(d.name)
+		name_l.add_theme_font_size_override("font_size", 24)
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(name_l)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(170, 72)
+		b.add_theme_font_size_override("font_size", 22)
+		if d.id == car_id:
+			b.text = tr("✓ Driving")
+			b.disabled = true
+		elif owned.has(d.id):
+			b.text = tr("Drive")
+			b.pressed.connect(_shop_pick.bind(d.id))
+		else:
+			b.text = "🪙 %d" % d.price
+			b.disabled = coins < int(d.price)
+			b.pressed.connect(_shop_buy.bind(d.id))
+		row.add_child(b)
+	shop_panel.show()
+
+func _shop_buy(id: String) -> void:
+	var d := _car_def(id)
+	if coins < int(d.price) or owned.has(id):
+		return
+	coins -= int(d.price)
+	owned.append(id)
+	car_id = id
+	_sfx("win")
+	if info:
+		info.add("Cars bought")
+	_save()
+	_refresh()
+	_open_shop()
+
+func _shop_pick(id: String) -> void:
+	car_id = id
+	_save()
+	_refresh()
+	_open_shop()
+
+func _car_def(id: String) -> Dictionary:
+	for d in CARS:
+		if d.id == id:
+			return d
+	return CARS[0]
+
+func _draw_shop_car(c: Control, d: Dictionary) -> void:
+	var cs := minf(c.size.x / 2.2, c.size.y * 0.8)
+	_draw_vehicle(c, c.size / 2.0, cs, 2, Color(d.color), str(d.kind), true, false, 0.0, false)
 
 # ---------- drawing ----------
 
@@ -341,6 +612,7 @@ func _set_skin(name: String) -> void:
 			bg.get_child(0).visible = skin != "classic"
 	if board:
 		board.queue_redraw()
+		scenery.queue_redraw()
 	_save()
 
 func _current_skin() -> String:
@@ -349,28 +621,104 @@ func _current_skin() -> String:
 func _car_color(i: int) -> Color:
 	return PALETTE[0] if i == 0 else PALETTE[1 + (i - 1) % (PALETTE.size() - 1)]
 
-func _draw_board() -> void:
+## Static scenery around the lot: grass, kerb, trees, lamp posts, the road out of the exit.
+## Drawn once per resize / skin change (draw_circle is costly; see CLAUDE.md gotchas).
+func _draw_scenery() -> void:
+	var s := scenery
 	var cs := _cell_size()
+	if cs <= 4.0:
+		return
 	var o := _origin()
 	var classic := skin == "classic"
 	var lot := Rect2(o, Vector2(cs * N, cs * N))
+	var grass := Color("5a9a3c") if classic else Color("0e0a1c")
+	s.draw_rect(Rect2(Vector2.ZERO, s.size), grass)
+	# Mowing stripes.
+	var stripe := Color(1, 1, 1, 0.05) if classic else Color(HomeKit.PINK, 0.05)
+	var k := 0.0
+	while k < s.size.y:
+		s.draw_rect(Rect2(0, k, s.size.x, cs * 0.5), stripe)
+		k += cs
+	# Road from the exit to the right edge, then down and up the side.
+	var road := Color("3a3e45") if classic else Color("05070f")
+	var ey := o.y + LotEngine.EXIT_ROW * cs
+	var road_x := lot.end.x + cs * 0.55
+	s.draw_rect(Rect2(lot.end.x, ey, s.size.x - lot.end.x, cs), road)
+	s.draw_rect(Rect2(road_x, 0, cs * 1.1, s.size.y), road)
+	var dash := Color("fff59d") if classic else Color(HomeKit.BLUE, 0.8)
+	var y := 0.0
+	while y < s.size.y:
+		s.draw_rect(Rect2(road_x + cs * 0.52, y, cs * 0.06, cs * 0.3), dash)
+		y += cs * 0.55
+	# Kerb / pavement around the lot.
+	var kerb := Color("c9ced6") if classic else Color(HomeKit.BLUE, 0.35)
+	s.draw_rect(lot.grow(cs * 0.22), kerb)
+	var edge := Color("eceff1") if classic else Color(HomeKit.BLUE, 0.9)
+	s.draw_rect(lot.grow(cs * 0.22), edge, false, maxf(2.0, cs * 0.03))
 	# Asphalt + painted bays.
-	board.draw_rect(lot.grow(cs * 0.12), Color("e9edf1") if classic else Color(HomeKit.BLUE, 0.9))
-	board.draw_rect(lot, Color("565c66") if classic else Color("0a0f1f"))
-	for k in range(1, N):
-		var c := Color(1, 1, 1, 0.07)
-		board.draw_line(o + Vector2(k * cs, 0), o + Vector2(k * cs, N * cs), c, 1.0)
-		board.draw_line(o + Vector2(0, k * cs), o + Vector2(N * cs, k * cs), c, 1.0)
-	# The exit: a gap in the right wall on row 2, with a road + EXIT sign.
-	var ex := Rect2(o + Vector2(N * cs, LotEngine.EXIT_ROW * cs), Vector2(cs * 0.7, cs))
-	board.draw_rect(Rect2(lot.end.x - 2, ex.position.y, cs * 0.3, cs), Color("565c66") if classic else Color("0a0f1f"))
-	board.draw_rect(ex, Color("2f333a") if classic else Color("05070f"))
-	board.draw_rect(Rect2(ex.position, Vector2(ex.size.x, 3)), Color("ffd54f"))
-	board.draw_rect(Rect2(ex.position + Vector2(0, ex.size.y - 3), Vector2(ex.size.x, 3)), Color("ffd54f"))
-	var f := ThemeDB.fallback_font
-	board.draw_string(f, ex.position + Vector2(2, cs * 0.62), "EXIT ▶", HORIZONTAL_ALIGNMENT_LEFT, ex.size.x, int(cs * 0.2), Color("ffd54f"))
+	s.draw_rect(lot, Color("4f555e") if classic else Color("0a0f1f"))
+	var paint := Color(1, 1, 1, 0.55) if classic else Color(HomeKit.PINK, 0.5)
+	var lines := PackedVector2Array()
+	for r in N:
+		for c in N:
+			var p := o + Vector2(c, r) * cs
+			lines.append_array([p + Vector2(cs * 0.06, 0), p + Vector2(cs * 0.06, cs * 0.22)])
+			lines.append_array([p + Vector2(cs * 0.06, cs * 0.78), p + Vector2(cs * 0.06, cs)])
+	s.draw_multiline(lines, paint, maxf(1.0, cs * 0.025))
+	# Gap in the kerb at the exit + EXIT sign + traffic light.
+	s.draw_rect(Rect2(lot.end.x - 1, ey, cs * 0.8, cs), road)
+	s.draw_rect(Rect2(lot.end.x - 1, ey, cs * 0.8, cs * 0.04), Color("ffd54f"))
+	s.draw_rect(Rect2(lot.end.x - 1, ey + cs * 0.96, cs * 0.8, cs * 0.04), Color("ffd54f"))
+	var sign := Rect2(lot.end.x + cs * 0.02, ey - cs * 0.62, cs * 0.5, cs * 0.34)
+	s.draw_rect(sign, Color("2e7d32") if classic else Color("00e676", 0.25))
+	s.draw_rect(sign, Color.WHITE, false, maxf(1.0, cs * 0.02))
+	s.draw_string(ThemeDB.fallback_font, sign.position + Vector2(0, sign.size.y * 0.75), "EXIT", HORIZONTAL_ALIGNMENT_CENTER, sign.size.x, int(cs * 0.17), Color.WHITE)
+	var tl := Rect2(lot.end.x + cs * 0.08, ey + cs * 1.15, cs * 0.18, cs * 0.5)
+	s.draw_rect(tl, Color("212121"))
+	for j in 3:
+		var lc: Color = [Color("e53935"), Color("ffb300"), Color("43a047")][j]
+		s.draw_rect(Rect2(tl.position + Vector2(cs * 0.04, cs * (0.04 + j * 0.155)), Vector2(cs * 0.1, cs * 0.12)), lc if j == 2 else lc.darkened(0.6))
+	# Trees and bushes on the grass (fixed spots, skipped if they'd cover the lot or road).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1201
+	var keep_out := [lot.grow(cs * 0.3), Rect2(lot.end.x, ey - cs * 0.7, s.size.x, cs * 2.0), Rect2(road_x - cs * 0.1, 0, cs * 1.3, s.size.y)]
+	var placed := 0
+	for _t in 60:
+		var p := Vector2(rng.randf() * s.size.x, rng.randf() * s.size.y)
+		var rad := cs * rng.randf_range(0.22, 0.4)
+		var bad := false
+		for ko in keep_out:
+			if ko.grow(rad).has_point(p):
+				bad = true
+		if bad:
+			continue
+		_tree(s, p, rad, classic, rng.randf() < 0.3)
+		placed += 1
+		if placed >= 12:
+			break
+	# Cones by the exit and a lamp post in the corner.
+	for j in 2:
+		var cp := Vector2(lot.position.x - cs * 0.12 + j * cs * 0.0, lot.end.y + cs * 0.05)
+		if j == 1:
+			cp = Vector2(lot.end.x + cs * 0.3, ey + cs * 1.95)
+		s.draw_colored_polygon(PackedVector2Array([cp + Vector2(0, -cs * 0.2), cp + Vector2(cs * 0.1, cs * 0.06), cp + Vector2(-cs * 0.1, cs * 0.06)]), Color("ff6d00"))
+		s.draw_rect(Rect2(cp + Vector2(-cs * 0.06, -cs * 0.08), Vector2(cs * 0.12, cs * 0.04)), Color.WHITE)
+
+func _tree(s: Control, p: Vector2, r: float, classic: bool, bush: bool) -> void:
+	s.draw_circle(p + Vector2(r * 0.25, r * 0.3), r, Color(0, 0, 0, 0.25))
+	if classic:
+		s.draw_circle(p, r, Color("2e7d32") if not bush else Color("558b2f"))
+		s.draw_circle(p - Vector2(r * 0.25, r * 0.25), r * 0.55, Color("43a047") if not bush else Color("7cb342"))
+	else:
+		s.draw_circle(p, r, Color("1b0f2e"))
+		s.draw_arc(p, r, 0, TAU, 20, Color(HomeKit.PINK if bush else HomeKit.BLUE, 0.7), maxf(1.5, r * 0.08))
+
+func _draw_board() -> void:
+	var cs := _cell_size()
+	var o := _origin()
 	# Cars.
 	var t := Time.get_ticks_msec() / 1000.0
+	var mine := _car_def(car_id)
 	for i in engine.cars.size():
 		var c: Dictionary = engine.cars[i]
 		var off := 0.0
@@ -379,7 +727,24 @@ func _draw_board() -> void:
 		elif i == anim_car:
 			off = anim_off
 		var pos := Vector2(c.x, c.y) + (Vector2(off, 0) if c.horiz else Vector2(0, off))
-		_draw_car(o + pos * cs, cs, c, _car_color(i), i == 0, i == hint_car, t)
+		var size: Vector2 = Vector2(c.len, 1) if c.horiz else Vector2(1, c.len)
+		var center: Vector2 = o + (pos + size / 2.0) * cs
+		var kind := "plain"
+		var col := _car_color(i)
+		if i == 0:
+			kind = str(mine.kind)
+			col = Color(mine.color)
+		elif c.len >= 3:
+			kind = "truck" if i % 2 == 0 else "bus"
+		elif i % 3 == 0:
+			kind = "van"
+		# Vertical cars face down or up (by index) so the lot looks parked, not all one way.
+		var rot := 0.0 if c.horiz else (PI / 2.0 if i % 2 == 0 else -PI / 2.0)
+		if c.horiz and i != 0 and i % 2 == 1:
+			rot = PI
+		board.draw_set_transform(center, rot, Vector2.ONE)
+		_draw_vehicle(board, Vector2.ZERO, cs, int(c.len), col, kind, i == 0, i == hint_car, t, true)
+		board.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Hint arrow.
 	if hint_car >= 0 and hint_car < engine.cars.size():
 		var hc: Dictionary = engine.cars[hint_car]
@@ -390,43 +755,116 @@ func _draw_board() -> void:
 		var perp := Vector2(-dir.y, dir.x)
 		board.draw_colored_polygon(PackedVector2Array([tip, tip - dir * cs * 0.3 + perp * cs * 0.2, tip - dir * cs * 0.3 - perp * cs * 0.2]), Color("ffd54f"))
 
-## One car: a rounded body, a windscreen and lights, drawn pointing right then rotated for vertical cars.
-func _draw_car(p: Vector2, cs: float, c: Dictionary, col: Color, red: bool, hinted: bool, t: float) -> void:
-	var w: float = cs * float(c.len)
-	var size: Vector2 = Vector2(w, cs) if c.horiz else Vector2(cs, w)
-	var center := p + size / 2.0
-	board.draw_set_transform(center, 0.0 if c.horiz else PI / 2.0, Vector2.ONE)
-	var body := Rect2(Vector2(-w / 2.0, -cs / 2.0) + Vector2(cs * 0.08, cs * 0.12), Vector2(w - cs * 0.16, cs * 0.76))
+## One vehicle seen from above, centred on c, pointing right (+x), len cells long.
+## kind: plain / van / truck / bus, or a shop style (stripe, cab, twin, rover, spoiler, neon, gold).
+func _draw_vehicle(cv: CanvasItem, c: Vector2, cs: float, cells: int, col: Color, kind: String, player: bool, hinted: bool, t: float, use_skin: bool) -> void:
+	var classic := skin == "classic" or not use_skin
+	var w := cs * cells - cs * 0.14
+	var h := cs * 0.74
+	var body := Rect2(c - Vector2(w, h) / 2.0, Vector2(w, h))
+	# Shadow and wheels.
+	cv.draw_rect(Rect2(body.position + Vector2(cs * 0.05, cs * 0.07), body.size), Color(0, 0, 0, 0.3))
+	var tyre := Color("1c1c1c")
+	var wl := cs * 0.24
+	var wh := cs * 0.1
+	for fx in [0.17, 0.83] if cells == 2 else [0.12, 0.62, 0.88]:
+		for sy in [-1.0, 1.0]:
+			cv.draw_rect(Rect2(Vector2(body.position.x + w * fx - wl / 2.0, c.y + sy * (h / 2.0 + cs * 0.01) - wh / 2.0), Vector2(wl, wh)), tyre)
 	var sb := StyleBoxFlat.new()
-	var classic := skin == "classic"
-	sb.bg_color = col if classic else Color(col, 0.18)
-	sb.set_corner_radius_all(int(cs * 0.22))
-	if not classic:
+	var body_col := col if classic else Color(col, 0.22)
+	if kind == "neon":
+		body_col = Color("111318")
+	sb.bg_color = body_col
+	sb.set_corner_radius_all(int(cs * (0.12 if kind in ["truck", "bus", "van"] else 0.24)))
+	sb.set_border_width_all(maxi(1, int(cs * 0.035)))
+	sb.border_color = col.darkened(0.35) if classic else col.lightened(0.2)
+	if kind == "neon":
+		sb.border_color = Color("18ffff")
 		sb.set_border_width_all(maxi(2, int(cs * 0.05)))
-		sb.border_color = col.lightened(0.2)
+	if kind == "gold":
+		sb.border_color = Color("fff8e1")
+	cv.draw_style_box(sb, body)
+	var glass := Color("90caf9") if classic else Color(col.lightened(0.5), 0.55)
+	var dark := Color("263238")
+	var x0 := body.position.x
+	var y0 := body.position.y
+	# Side highlight for a bit of shine.
+	cv.draw_rect(Rect2(x0 + w * 0.08, y0 + h * 0.08, w * 0.84, h * 0.08), Color(1, 1, 1, 0.22 if classic else 0.1))
+	if kind == "truck":
+		# Cab at the front, a long cargo box behind.
+		var cab_w := cs * 0.8
+		cv.draw_rect(Rect2(x0 + w - cab_w, y0, cs * 0.04, h), dark)
+		cv.draw_rect(Rect2(x0 + w - cab_w * 0.42, y0 + h * 0.12, cab_w * 0.22, h * 0.76), glass)
+		cv.draw_rect(Rect2(x0 + cs * 0.06, y0 + h * 0.22, w - cab_w - cs * 0.12, h * 0.56), Color(1, 1, 1, 0.12))
+		for j in 4:
+			cv.draw_rect(Rect2(x0 + cs * 0.12 + j * (w - cab_w) / 4.0, y0 + h * 0.1, cs * 0.03, h * 0.8), Color(0, 0, 0, 0.18))
+	elif kind == "bus":
+		cv.draw_rect(Rect2(x0 + w - cs * 0.32, y0 + h * 0.12, cs * 0.18, h * 0.76), glass)
+		for j in 5:
+			var wx := x0 + cs * 0.14 + j * (w - cs * 0.6) / 5.0
+			cv.draw_rect(Rect2(wx, y0 + h * 0.05, (w - cs * 0.6) / 5.0 - cs * 0.05, h * 0.12), glass.darkened(0.1))
+			cv.draw_rect(Rect2(wx, y0 + h * 0.83, (w - cs * 0.6) / 5.0 - cs * 0.05, h * 0.12), glass.darkened(0.1))
+		cv.draw_rect(Rect2(x0 + w * 0.3, y0 + h * 0.35, w * 0.35, h * 0.3), Color(1, 1, 1, 0.15))
 	else:
-		sb.shadow_color = Color(0, 0, 0, 0.35)
-		sb.shadow_size = int(cs * 0.06)
-		sb.shadow_offset = Vector2(0, cs * 0.04)
-	board.draw_style_box(sb, body)
-	# Windscreen (front = right), rear glass, roof.
-	var glass := Color("b3e5fc") if classic else Color(col.lightened(0.5), 0.55)
-	var wl := body.size.x
-	board.draw_rect(Rect2(body.position + Vector2(wl * 0.6, body.size.y * 0.16), Vector2(wl * 0.16, body.size.y * 0.68)), glass)
-	board.draw_rect(Rect2(body.position + Vector2(wl * 0.16, body.size.y * 0.2), Vector2(wl * 0.1, body.size.y * 0.6)), glass.darkened(0.15))
-	board.draw_rect(Rect2(body.position + Vector2(wl * 0.3, body.size.y * 0.16), Vector2(wl * 0.28, body.size.y * 0.68)), col.darkened(0.12) if classic else Color(col, 0.1))
-	# Headlights and brake lights.
-	board.draw_rect(Rect2(body.position + Vector2(wl - cs * 0.07, body.size.y * 0.1), Vector2(cs * 0.07, body.size.y * 0.2)), Color("fff59d"))
-	board.draw_rect(Rect2(body.position + Vector2(wl - cs * 0.07, body.size.y * 0.7), Vector2(cs * 0.07, body.size.y * 0.2)), Color("fff59d"))
-	if red:
-		board.draw_rect(Rect2(body.position + Vector2(0, body.size.y * 0.1), Vector2(cs * 0.05, body.size.y * 0.8)), Color("ffffff"))
+		# Car / van: windscreen (front = right), roof, rear window.
+		var roof0 := 0.32 if kind != "van" else 0.12
+		var front := 0.66 if kind != "van" else 0.72
+		var wsx := x0 + w * front
+		cv.draw_colored_polygon(PackedVector2Array([
+			Vector2(wsx, y0 + h * 0.1), Vector2(wsx + w * 0.13, y0 + h * 0.2),
+			Vector2(wsx + w * 0.13, y0 + h * 0.8), Vector2(wsx, y0 + h * 0.9)]), glass)
+		cv.draw_rect(Rect2(x0 + w * roof0, y0 + h * 0.12, w * (front - roof0), h * 0.76), body_col.darkened(0.1) if kind != "neon" else Color("1d2330"))
+		cv.draw_colored_polygon(PackedVector2Array([
+			Vector2(x0 + w * roof0, y0 + h * 0.12), Vector2(x0 + w * roof0, y0 + h * 0.88),
+			Vector2(x0 + w * (roof0 - 0.1), y0 + h * 0.8), Vector2(x0 + w * (roof0 - 0.1), y0 + h * 0.2)]), glass.darkened(0.2))
+		# Mirrors.
+		cv.draw_rect(Rect2(wsx - cs * 0.02, y0 - cs * 0.05, cs * 0.07, cs * 0.06), body_col.darkened(0.25))
+		cv.draw_rect(Rect2(wsx - cs * 0.02, y0 + h - cs * 0.01, cs * 0.07, cs * 0.06), body_col.darkened(0.25))
+	# Extras for the shop styles.
+	match kind:
+		"stripe":
+			cv.draw_rect(Rect2(x0, c.y - h * 0.08, w, h * 0.16), Color(1, 1, 1, 0.85))
+		"twin":
+			cv.draw_rect(Rect2(x0, c.y - h * 0.2, w, h * 0.1), Color.WHITE)
+			cv.draw_rect(Rect2(x0, c.y + h * 0.1, w, h * 0.1), Color.WHITE)
+		"cab":
+			cv.draw_rect(Rect2(x0 + w * 0.42, c.y - h * 0.22, w * 0.12, h * 0.44), Color("212121"))
+			cv.draw_rect(Rect2(x0 + w * 0.44, c.y - h * 0.16, w * 0.08, h * 0.32), Color("fff59d"))
+			for j in 6:
+				cv.draw_rect(Rect2(x0 + w * (0.05 + j * 0.15), y0 + h * 0.86, w * 0.075, h * 0.1), Color("212121"))
+		"rover":
+			cv.draw_rect(Rect2(x0 - cs * 0.04, c.y - h * 0.2, cs * 0.1, h * 0.4), Color("212121"))
+			for j in 3:
+				cv.draw_rect(Rect2(x0 + w * (0.36 + j * 0.09), y0 + h * 0.18, w * 0.03, h * 0.64), Color(0, 0, 0, 0.35))
+		"spoiler":
+			cv.draw_rect(Rect2(x0 + cs * 0.02, y0 - cs * 0.02, cs * 0.1, h + cs * 0.04), Color("212121"))
+			cv.draw_rect(Rect2(x0 + w * 0.76, c.y - h * 0.04, w * 0.18, h * 0.08), Color(0, 0, 0, 0.4))
+		"neon":
+			var gl := 0.6 + 0.4 * sin(t * 4.0)
+			cv.draw_rect(body.grow(cs * 0.03), Color("18ffff", 0.35 * gl), false, maxf(2.0, cs * 0.05))
+			cv.draw_rect(Rect2(x0, c.y - h * 0.04, w, h * 0.08), Color("ff4081"))
+		"gold":
+			cv.draw_rect(Rect2(x0 + w * 0.1, y0 + h * 0.08, w * 0.8, h * 0.12), Color(1, 1, 1, 0.5))
+			cv.draw_rect(Rect2(x0 + w * 0.1, y0 + h * 0.8, w * 0.8, h * 0.06), Color("ff8f00", 0.6))
+	# Headlights and tail lights.
+	cv.draw_rect(Rect2(x0 + w - cs * 0.06, y0 + h * 0.08, cs * 0.06, h * 0.18), Color("fffde7"))
+	cv.draw_rect(Rect2(x0 + w - cs * 0.06, y0 + h * 0.74, cs * 0.06, h * 0.18), Color("fffde7"))
+	cv.draw_rect(Rect2(x0, y0 + h * 0.08, cs * 0.05, h * 0.16), Color("d50000"))
+	cv.draw_rect(Rect2(x0, y0 + h * 0.76, cs * 0.05, h * 0.16), Color("d50000"))
+	if player:
+		# ★ on the roof marks the car that has to get out, whatever its colour.
+		var sp := Vector2(x0 + w * 0.48, c.y)
+		var pts := PackedVector2Array()
+		for j in 10:
+			var a := -PI / 2.0 + j * PI / 5.0
+			pts.append(sp + Vector2(cos(a), sin(a)) * cs * (0.16 if j % 2 == 0 else 0.07))
+		cv.draw_colored_polygon(pts, Color.WHITE)
 	if hinted:
 		var a := 0.5 + 0.5 * sin(t * 6.0)
-		board.draw_rect(body.grow(cs * 0.05), Color("ffd54f", a), false, maxf(2.0, cs * 0.06))
-	board.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		cv.draw_rect(body.grow(cs * 0.05), Color("ffd54f", a), false, maxf(2.0, cs * 0.06))
 
 func _process(_delta: float) -> void:
-	if board and hint_car >= 0:
+	if board and (hint_car >= 0 or car_id == "neon"):
 		board.queue_redraw()
 
 # ---------- Home screen (home_kit.gd) ----------
@@ -442,9 +880,13 @@ func _build_home() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": HomeKit.GOLD,
-		"subtitle": "Slide the cars out of the way and drive the red one to the exit.",
+		"subtitle": "Slide the cars out of the way and drive your car to the exit.",
 		"logo": _draw_home_logo,
-		"modes": [{"text": "▶  Play", "sub": "Pick up at your latest level", "action": _play_latest}],
+		"modes": [
+			{"text": "▶  Play", "sub": "Pick up at your latest level", "action": _play_latest},
+			{"text": "🔢 Levels", "sub": "Pick any level you have reached", "action": _open_select},
+			{"text": "🛒 Car Shop", "sub": "Spend your coins on cooler cars", "action": _open_shop},
+		],
 		"can_resume": func(): return level > 1 or unlocked > 1 or engine.moves > 0,
 		"resume": func(): _load_level(level),
 		"resume_text": func(): return tr("Level %d") % level,
@@ -466,15 +908,13 @@ func _go_home() -> void:
 
 func _draw_home_logo(c: Control) -> void:
 	var k := minf(c.size.y / 3.0, 46.0)
-	var o := Vector2(c.size.x / 2.0 - k * 2.0, c.size.y / 2.0 - k * 1.0)
+	var o := Vector2(c.size.x / 2.0, c.size.y / 2.0)
 	var cols := [Color("e53935"), Color("1e88e5"), Color("fdd835")]
 	var lens := [2, 2, 3]
+	var kinds := ["plain", "van", "truck"]
 	for r in 3:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = cols[r]
-		sb.set_corner_radius_all(int(k * 0.22))
-		var x := 0.0 if r != 1 else 1.0
-		c.draw_style_box(sb, Rect2(o + Vector2(x * k + k * 0.08, r * k + k * 0.12), Vector2(lens[r] * k - k * 0.16, k * 0.76)))
+		var x := -k * 0.5 if r != 1 else k * 0.5
+		_draw_vehicle(c, o + Vector2(x, (r - 1) * k), k, lens[r], cols[r], kinds[r], r == 0, false, 0.0, false)
 
 func _play_latest() -> void:
 	_load_level(unlocked)
