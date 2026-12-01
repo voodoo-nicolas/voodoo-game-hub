@@ -5,6 +5,7 @@ chore that used to be a hand-edit across several files.
     python tools/hub.py check                 validate everything, change nothing
     python tools/hub.py sync                  regenerate derived config from the sources of truth
     python tools/hub.py new-game ID --title "Title" --icon "🎲" --category "Cards"
+    python tools/hub.py todo [ID...] [--item K]  what each game still lacks of the hub-wide standards
     python tools/hub.py bump-pack ID [ID...]  a game changed: publish it as a new version
     python tools/hub.py bump-app [patch|minor|major]
     python tools/hub.py test [ID...]          headless-boot the hub, account screen and games
@@ -1853,11 +1854,99 @@ def cmd_verify(_args) -> None:
 
 # ---------------------------------------------------------------- main
 
+# ---------- todo: what each game still lacks of the hub-wide standards ----------
+# Owner, 2026-12-01: "if I work on any of those games, advise me of what it's
+# missing; and I can ask which games need work". Each item: (key, label, test).
+# A test gets (gid, catalog entry, pack entry, the game's own script text) and
+# returns True when the game is MISSING it. Add a line here for each new
+# hub-wide standard; kit features published game by game go in kit_rollout.json.
+KIT_ROLLOUT = ROOT / "tools" / "kit_rollout.json"
+KIT_COPIES = ("home_kit.gd", "menu_styles.gd", "landing_styles.gd", "sound_lib.gd", "sprite_lib.gd", "fx_lib.gd")
+
+
+def _game_text(gid: str) -> str:
+    d = ROOT / "scripts" / "games" / gid
+    if not d.is_dir():
+        return ""
+    return "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in sorted(d.glob("*.gd"))
+                     if f.name not in KIT_COPIES)
+
+
+def todo_items() -> list:
+    roll = json.loads(KIT_ROLLOUT.read_text(encoding="utf-8")) if KIT_ROLLOUT.is_file() else {}
+    items = [
+        ("tile_art", "tile picture (manifest tile_art, media/hub/game_art/<id>/tile.webp)",
+         lambda gid, g, pk, src: not g.get("tile_art")),
+        ("hero_art", "16:9 preview picture (manifest hero_art, media/hub/game_art/<id>/hero.webp)",
+         lambda gid, g, pk, src: not g.get("hero_art")),
+        ("landing", "designed Landing (a menu/landing style or its own \"art\" background)",
+         lambda gid, g, pk, src: not any(k in src for k in ("MenuStyles", "LandingStyles", "menu_styles.gd", "landing_styles.gd", '"art":'))),
+        ("skull_mode", "Classic + Skull mode skins (manifest skins)",
+         lambda gid, g, pk, src: "voodoo" not in str(g.get("skins", ""))),
+        ("sound_lib", "recorded sounds from the shared library (sound_lib.gd)",
+         lambda gid, g, pk, src: not (ROOT / "scripts" / "games" / gid / "sound_lib.gd").is_file()),
+        ("cloud_save", "cloud progress (scripts/common/cloud_save.gd, STANDARDS §18; only games with progress to keep)",
+         lambda gid, g, pk, src: "cloud_save.gd" not in src),
+        ("desc", "browser description (manifest desc + desc_es)",
+         lambda gid, g, pk, src: not (g.get("desc") and g.get("desc_es"))),
+    ]
+    for key, feat in roll.items():
+        if key.startswith("_"):
+            continue
+        since = feat.get("since", {})
+        items.append((key, f"publish a new pack to ship: {feat.get('what', key)}",
+                      lambda gid, g, pk, src, since=since: gid in since and int(pk.get("version", 0)) < int(since[gid])))
+    return items
+
+
+def game_todo(gid: str, m: dict | None = None) -> list[tuple[str, str]]:
+    m = m or load_manifest()
+    g = next((x for c in m.get("categories", []) for x in c.get("games", []) if x.get("id") == gid), None)
+    if g is None:
+        raise ToolError(f"unknown game id {gid}")
+    pk = m["games"].get(gid, {})
+    src = _game_text(gid)
+    return [(k, label) for k, label, test in todo_items() if test(gid, g, pk, src)]
+
+
+def cmd_todo(args) -> None:
+    m = load_manifest()
+    if args.ids:
+        for gid in args.ids:
+            miss = game_todo(gid, m)
+            print(f"{gid}: " + ("nothing missing" if not miss else f"{len(miss)} missing"))
+            for k, label in miss:
+                print(f"  - [{k}] {label}")
+        return
+    ids = live_ids(m)
+    by_item: dict = {}
+    for gid in ids:
+        for k, label in game_todo(gid, m):
+            by_item.setdefault((k, label), []).append(gid)
+    keys = [k for k, _, _ in todo_items()]
+    if args.item:
+        by_item = {kl: v for kl, v in by_item.items() if kl[0] == args.item}
+    for (k, label), gids in sorted(by_item.items(), key=lambda kv: keys.index(kv[0][0])):
+        print(f"[{k}] {label}: {len(gids)} of {len(ids)} live games")
+        print("   " + " ".join(gids))
+    if not args.item:
+        counts = {}
+        for gids in by_item.values():
+            for gid in gids:
+                counts[gid] = counts.get(gid, 0) + 1
+        worst = sorted(counts.items(), key=lambda kv: -kv[1])[:15]
+        print("Most missing: " + ", ".join(f"{gid} ({n})" for gid, n in worst))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check").set_defaults(fn=cmd_check)
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
+    p = sub.add_parser("todo")
+    p.add_argument("ids", nargs="*")
+    p.add_argument("--item", default="", help="only this item (tile_art, hero_art, landing, skull_badge...)")
+    p.set_defaults(fn=cmd_todo)
     p = sub.add_parser("new-game")
     p.add_argument("id")
     p.add_argument("--title", required=True)

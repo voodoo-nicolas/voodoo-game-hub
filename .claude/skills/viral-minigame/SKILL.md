@@ -7,6 +7,9 @@ description: Build or modify a minigame for Viral Game Hub (Godot 4 / GDScript, 
 
 Read `docs/STANDARDS.md` for full text and `docs/claude/*.md` for system details (landing-kit-skins, i18n-gameinfo-sfx, music, accounts-online, games-notes, web-build). This skill is the checklist.
 
+## 0. Before touching an existing game
+`python tools/hub.py todo <id>`: tell the owner in one line what the game still lacks of the hub-wide standards (offer, don't sweep).
+
 ## 1. Create
 1. `python tools/hub.py new-game <id> --title "Title" --icon "🎲" --category "Cards"` → makes `scripts/games/<id>/<id>_engine.gd`, `<id>_game.gd`, `scenes/games/<id>/<id>.tscn` from `tools/templates/`, adds the manifest entry and export preset. References: `red_or_black`, `three_man` (simple); `sudoku`, `solitaire` (complex).
 2. Files per game:

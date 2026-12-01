@@ -42,6 +42,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 
 ## Standing rules (add a matching lint to `hub.py check` when checkable)
 - Every new/modified game meets "Definition of done" below.
+- **Game gaps (owner, 2026-12-01)**: when starting work on a game, run `python tools/hub.py todo <id>` and tell the owner in one line what it still lacks (tile/preview pictures, designed Landing, Skull mode, sound library, cloud save, description, kit features not yet published such as the Skull Mode badge). "Which games need work?" = `python tools/hub.py todo` (or `--item <key>`). A new hub-wide standard gets a line in `todo_items()`; a kit feature that reaches games pack by pack gets an entry in `tools/kit_rollout.json` (no sweep across games: it ships with each game's next pack).
 - Only the Landing links to the hub; every other game screen has 🏠 Home → Landing.
 - Packs must work on older APKs: guard every call into APK systems (`get_node_or_null()`, `ResourceLoader.exists()`, `load()` never `preload()` for APK-side scripts); `"min_build": <BUILD_NUMBER>` on the `games` entry only if unavoidable (older apps then show "Update app").
 - Never overwrite a mounted `.pck`. Never delete owner comments.
