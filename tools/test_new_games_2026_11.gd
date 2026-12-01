@@ -277,10 +277,35 @@ func _tank_clash() -> void:
 	# direct hit; online: two engines fed the same state and shot stay identical.
 	var e3 = E.new()
 	e3.reset(5, {"hp": [160, 120], "extra": [[2, 1], [0, 0]], "flares": [2, 0], "paint": [6, 1], "armor": [30, 0], "pow": [140, 100]})
-	_check(e3.tanks[0].ammo == [-1, 4, 4] and int(e3.tanks[0].max) == 160 and int(e3.tanks[0].paint) == 6, "tank_clash shop loadout")
+	_check(e3.tanks[0].ammo == [-1, 4, 4, 0] and int(e3.tanks[0].max) == 160 and int(e3.tanks[0].paint) == 6, "tank_clash shop loadout")
 	var e4 = E.new()
 	e4.from_dict(JSON.parse_string(JSON.stringify(e3.to_dict())))
 	_check(int(e4.tanks[0].flares) == 2 and int(e4.tanks[0].paint) == 6 and int(e4.tanks[0].max) == 160, "tank_clash shop fields round trip")
+	# Cluster Bomb + UAV (2026-12-01): one cluster per fight, 3 + rank bomblets; drone hits 5 + rank.
+	var ec = E.new()
+	ec.reset(7, {"cluster": [3, 0], "uav": [4, 0], "graffiti": [2, 0], "flag": [5, 0]})
+	_check(ec.tanks[0].ammo[3] == 1 and ec.tanks[1].ammo[3] == 0 and int(ec.tanks[0].drones) == 2, "tank_clash cluster / drone loadout")
+	ec.wind = Vector2.ZERO
+	var ac = ec.cpu_plan(0, 3)
+	ac.weapon = 3   # aim the cluster bomb itself
+	while not ec.cpu_think(ac):
+		pass
+	ec.pick_weapon(0, 3)
+	ec.set_aim(0, ac.yaw, ac.pitch)
+	var hp_before: int = int(ec.tanks[1].hp)
+	ec.fire()
+	var cres: Array = []
+	while not ec.shot.is_empty():
+		cres += ec.step(1.0 / 60.0)
+	_check(cres.size() == 1 and (cres[0].get("bomblets", []) as Array).size() == 6, "tank_clash cluster scatters 3 + rank bomblets")
+	_check(int(ec.tanks[1].hp) < hp_before and ec.tanks[0].ammo[3] == 0, "tank_clash cluster bomb hurts, once per fight")
+	_check(ec.arm_uav(0) and not ec.arm_uav(0), "tank_clash drone arms once per shot")
+	var hp2: int = int(ec.tanks[1].hp)
+	var dd: int = ec.drone_strike()
+	_check(dd == 9 and int(ec.tanks[1].hp) == maxi(0, hp2 - 9) and ec.drone_strike() == 0, "tank_clash drone strikes for 5 + rank")
+	var ed = E.new()
+	ed.from_dict(JSON.parse_string(JSON.stringify(ec.to_dict())))
+	_check(int(ed.tanks[0].drones) == 1 and int(ed.tanks[0].graffiti) == 2 and int(ed.tanks[0].flag) == 5 and int(ed.tanks[0].cluster) == 3, "tank_clash cluster / drone / looks round trip")
 	_check(e3.arm_flare(0) and not e3.arm_flare(0) and int(e3.tanks[0].flares) == 1, "tank_clash flare arms once per turn")
 	e3.fire()
 	while not e3.shot.is_empty():
