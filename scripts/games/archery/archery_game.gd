@@ -16,9 +16,9 @@ const TITLE_FOR_HOME := HELP.TITLE
 
 const LEVELS := ["Easy", "Normal", "Hard"]
 const P_COLORS := [Color("ff5a4e"), Color("12b8ff")]
-const FLY_TIME := 0.42
-const SHOW_TIME := 1.4
-const ZOOM_MAX := 2.1    # camera push-in on the hit, like the reference game
+const FLY_TIME := 0.95   # long enough for the camera to ride along with the arrow
+const SHOW_TIME := 1.6
+const ZOOM_MAX := 3.2    # camera push-in on the hit, like the reference game
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
@@ -238,7 +238,12 @@ func _game_over() -> void:
 
 # ---------- input (mouse only: phones also send emulated mouse for touches) ----------
 
+## Target radius in world units: small and far away, like standing at the shooting line.
 func _target_r() -> float:
+	return minf(size.x * 0.085, size.y * 0.05)
+
+## Aim sensitivity: a drag of this many pixels moves the aim one target radius.
+func _aim_r() -> float:
 	return minf(size.x * 0.40, size.y * 0.27)
 
 func _on_input(event: InputEvent) -> void:
@@ -254,7 +259,7 @@ func _on_input(event: InputEvent) -> void:
 			dragging = false
 			_fire(_shown_aim())
 	elif event is InputEventMouseMotion and dragging and state == "draw":
-		aim += event.relative / _target_r()
+		aim += event.relative / _aim_r()
 		aim = aim.limit_length(1.6)
 
 func _sway() -> Vector2:
@@ -268,63 +273,153 @@ func _shown_aim() -> Vector2:
 
 # ---------- drawing ----------
 
+func _horizon() -> float:
+	return size.y * 0.6
+
 func _tc() -> Vector2:
-	return Vector2(size.x * 0.5, size.y * 0.47)
+	return Vector2(size.x * 0.5, _horizon() - _target_r() * 1.5)
+
+## Bow geometry (screen space): riser x, grip y.
+func _bow_x() -> float:
+	return size.x * 0.9
+
+func _grip_y() -> float:
+	return size.y * 0.56
+
+## Where a released arrow starts: the tip of the nocked arrow.
+func _nock_tip() -> Vector2:
+	return Vector2(_bow_x() - size.x * 0.1, _grip_y())
+
+func _fly_k() -> float:
+	return clampf(fly_t / FLY_TIME, 0.0, 1.0)
+
+## Arrow position along its flight (world space). Heads for the aim point; the wind bends it
+## sideways more and more the further it flies (ends exactly on the scored hit), with a small lob.
+func _fly_pos(t: float) -> Vector2:
+	var c := _tc()
+	var r := _target_r()
+	var aim_pt: Vector2 = c + (last_shot["aim"] as Vector2) * r
+	var hit: Vector2 = c + (last_shot["pos"] as Vector2) * r
+	var e := 1.0 - (1.0 - t) * (1.0 - t)
+	return _nock_tip().lerp(aim_pt, e) + (hit - aim_pt) * t * t - Vector2(0, sin(t * PI) * size.y * 0.06)
+
+## Camera: [zoom, focus (world), anchor (screen)]: world point `focus` is drawn at `anchor`.
+## Aiming = whole range from the shooting line. Flight = rides along with the arrow and pushes
+## in; "show" holds on the hit, then eases back out.
+func _cam() -> Array:
+	var c := _tc()
+	if last_shot.is_empty() or (state != "fly" and state != "show"):
+		return [1.0, c, c]
+	var hit: Vector2 = c + (last_shot["pos"] as Vector2) * _target_r()
+	var mid := Vector2(size.x * 0.5, size.y * 0.5)
+	if state == "fly":
+		var t := _fly_k()
+		var e := t * t * (3.0 - 2.0 * t)
+		return [lerpf(1.0, ZOOM_MAX, e), _fly_pos(t), _nock_tip().lerp(mid, e)]
+	var k := clampf((SHOW_TIME - show_t) / 0.45, 0.0, 1.0)
+	k = k * k * (3.0 - 2.0 * k)
+	return [lerpf(1.0, ZOOM_MAX, k), hit, hit.lerp(mid, k)]
+
+func _to_screen(p: Vector2) -> Vector2:
+	var cam := _cam()
+	return (cam[2] as Vector2) + (p - (cam[1] as Vector2)) * float(cam[0])
 
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
-	var horizon := h * 0.62
-	# Sky, mountains, grass.
-	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, horizon), Vector2(0, horizon)]),
+	var horizon := _horizon()
+	# Sky (screen space).
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
 		PackedColorArray([Color("19c5f5"), Color("19c5f5"), Color("d6fbff"), Color("d6fbff")]))
-	for m in [[0.05, 0.45], [0.38, 0.62], [0.82, 0.4]]:
+	# Everything else lives in the world and follows the camera.
+	var cam := _cam()
+	var z: float = cam[0]
+	draw_set_transform((cam[2] as Vector2) - (cam[1] as Vector2) * z, 0.0, Vector2(z, z))
+	for m in [[0.05, 0.5], [0.38, 0.7], [0.72, 0.42], [1.0, 0.55]]:
 		var cx: float = w * m[0]
-		var mh: float = h * 0.27 * m[1] / 0.62
+		var mh: float = h * 0.3 * m[1]
 		draw_colored_polygon(PackedVector2Array([Vector2(cx - mh * 0.9, horizon), Vector2(cx, horizon - mh), Vector2(cx + mh * 0.9, horizon)]),
 			Color("86d3df"))
-	draw_rect(Rect2(0, horizon, w, h - horizon), Color("75c944"))
-	# Camera push-in on the hit after each shot: scenery + board + arrows scale around it.
-	var z := _zoom()
-	if z > 1.001:
-		var hit: Vector2 = _tc() + (last_shot["pos"] as Vector2) * _target_r()
-		draw_set_transform(size * 0.5 - hit * z, 0.0, Vector2(z, z))
-	var base := Vector2(w * 0.5, horizon)
-	draw_line(base, Vector2(w * 0.5, h), Color.WHITE, 8.0)
-	draw_line(base + Vector2(-w * 0.1, 0), Vector2(-w * 0.2, h), Color(1, 1, 1, 0.9), 4.0)
-	draw_line(base + Vector2(w * 0.1, 0), Vector2(w * 1.2, h), Color(1, 1, 1, 0.9), 4.0)
-	# Bushes and trees.
-	for t in [[0.08, 1.0], [0.9, 0.8], [0.62, 0.5], [0.3, 0.55]]:
+	_draw_wind_streaks()
+	# Back row of trees (small, along the horizon), grass, bushes.
+	for t in [[-0.05, 0.32], [0.1, 0.4], [0.22, 0.3], [0.34, 0.36], [0.66, 0.34], [0.78, 0.42], [0.9, 0.3], [1.04, 0.38]]:
 		_tree(Vector2(w * t[0], horizon), t[1])
+	draw_rect(Rect2(-w, horizon, w * 3.0, h * 2.0), Color("75c944"))
+	for b in [0.0, 0.16, 0.3, 0.7, 0.84, 1.0]:
+		draw_circle(Vector2(w * b, horizon + 2), w * 0.05, Color("2fb54a"))
+	var base := Vector2(w * 0.5, horizon)
+	draw_line(base, Vector2(w * 0.5, h * 1.5), Color.WHITE, 8.0)
+	draw_line(base + Vector2(-w * 0.06, 0), Vector2(-w * 0.6, h * 1.5), Color(1, 1, 1, 0.9), 4.0)
+	draw_line(base + Vector2(w * 0.06, 0), Vector2(w * 1.6, h * 1.5), Color(1, 1, 1, 0.9), 4.0)
+	# Front trees on both sides of the range (bigger = closer).
+	for t in [[0.04, 0.9], [0.2, 0.6], [0.8, 0.64], [0.98, 1.0], [-0.1, 1.4], [1.12, 1.3]]:
+		_tree(Vector2(w * t[0], horizon + h * 0.012 * t[1]), t[1])
+	_draw_flag()
 	_draw_target()
 	_draw_arrows()
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_crosshair()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_score_pop()
 	_draw_bow()
 	_draw_hud()
 
-## 1.0 while aiming; during "show" eases in to ZOOM_MAX, holds, eases back out.
-func _zoom() -> float:
-	if state != "show" or last_shot.is_empty():
-		return 1.0
-	var k := clampf(minf(show_t / 0.3, (SHOW_TIME - show_t) / 0.3), 0.0, 1.0)
-	k = k * k * (3.0 - 2.0 * k)
-	return lerpf(1.0, ZOOM_MAX, k)
-
+## Blocky flat tree: trunk with a branch, two-tone canopy blocks.
 func _tree(foot: Vector2, s: float) -> void:
 	var u := size.x * 0.12 * s
-	draw_rect(Rect2(foot.x - u * 0.12, foot.y - u * 0.9, u * 0.24, u * 0.9), Color("a85a42"))
-	draw_rect(Rect2(foot.x - u * 0.5, foot.y - u * 1.6, u, u * 0.8), Color("2fb54a"))
-	draw_rect(Rect2(foot.x - u * 0.32, foot.y - u * 1.5, u * 0.4, u * 0.25), Color("78cf46"))
-	draw_circle(foot + Vector2(u * 0.7, 0), u * 0.35, Color("2fb54a"))
+	var trunk := Color("9c5538")
+	draw_rect(Rect2(foot.x - u * 0.12, foot.y - u * 1.0, u * 0.24, u * 1.0), trunk)
+	draw_rect(Rect2(foot.x + u * 0.1, foot.y - u * 0.7, u * 0.3, u * 0.1), trunk)
+	draw_rect(Rect2(foot.x + u * 0.3, foot.y - u * 0.95, u * 0.1, u * 0.3), trunk)
+	draw_rect(Rect2(foot.x - u * 0.6, foot.y - u * 1.75, u * 1.2, u * 0.85), Color("2fb54a"))
+	draw_rect(Rect2(foot.x - u * 0.75, foot.y - u * 1.35, u * 0.45, u * 0.4), Color("2fb54a"))
+	draw_rect(Rect2(foot.x - u * 0.45, foot.y - u * 1.62, u * 0.3, u * 0.14), Color("6fcf4a"))
+	draw_rect(Rect2(foot.x + u * 0.05, foot.y - u * 1.65, u * 0.38, u * 0.2), Color("6fcf4a"))
+
+## Light streaks drifting across the sky at the wind's speed and direction (one batched call).
+func _draw_wind_streaks() -> void:
+	var w := size.x
+	var strong := absf(engine.wind) / ArcheryEngine.WIND_MAX
+	var spd: float = engine.wind * 70.0
+	var dir := 1.0 if engine.wind >= 0.0 else -1.0
+	var ln := 30.0 + 60.0 * strong
+	var lines := PackedVector2Array()
+	for i in 9:
+		var y := _horizon() - size.y * (0.04 + 0.045 * i)
+		var x := fposmod(i * 197.0 + sway_t * spd * (1.0 + 0.15 * (i % 3)), w * 1.6) - w * 0.3
+		lines.append(Vector2(x, y))
+		lines.append(Vector2(x - ln * dir, y))
+	draw_multiline(lines, Color(1, 1, 1, 0.15 + 0.5 * strong), 3.0)
+
+## Flag on a pole beside the target: points downwind, longer and wavier in a strong wind.
+func _draw_flag() -> void:
+	var r := _target_r()
+	var foot := Vector2(_tc().x + r * 2.1, _horizon())
+	var top := foot - Vector2(0, r * 3.6)
+	draw_line(foot, top, Color("555b66"), maxf(2.0, r * 0.06))
+	var strong := absf(engine.wind) / ArcheryEngine.WIND_MAX
+	var dir := 1.0 if engine.wind >= 0.0 else -1.0
+	var ln := r * (0.4 + 1.1 * strong)
+	var droop := r * 0.5 * (1.0 - strong)
+	var pts := PackedVector2Array([top])
+	var lower := PackedVector2Array()
+	for i in range(1, 5):
+		var t := i / 4.0
+		var wave := sin(sway_t * (4.0 + 6.0 * strong) - t * 4.0) * r * 0.08 * t
+		var x := top.x + dir * ln * t
+		pts.append(Vector2(x, top.y + droop * t + wave))
+		lower.append(Vector2(x, top.y + r * 0.55 * (1.0 - t * 0.85) + droop * t + wave))
+	lower.reverse()
+	pts.append_array(lower)
+	pts.append(top + Vector2(0, r * 0.55))
+	draw_colored_polygon(pts, Color("ff5a4e"))
 
 func _draw_target() -> void:
 	var c := _tc()
 	var r := _target_r()
 	# Wooden board with legs and shadow.
-	draw_rect(Rect2(c.x - r * 1.18 + 6, c.y + r * 1.18 + 2, r * 2.36, r * 0.1), Color(0, 0, 0, 0.18))
-	draw_rect(Rect2(c.x - r * 0.9, c.y + r * 1.1, r * 0.28, r * 0.35), Color("a85a42"))
-	draw_rect(Rect2(c.x + r * 0.62, c.y + r * 1.1, r * 0.28, r * 0.35), Color("a85a42"))
+	draw_rect(Rect2(c.x - r * 1.18 + 6, c.y + r * 1.45, r * 2.36, r * 0.1), Color(0, 0, 0, 0.18))
+	draw_rect(Rect2(c.x - r * 0.9, c.y + r * 1.1, r * 0.2, r * 0.42), Color("a85a42"))
+	draw_rect(Rect2(c.x + r * 0.7, c.y + r * 1.1, r * 0.2, r * 0.42), Color("a85a42"))
 	draw_rect(Rect2(c.x - r * 1.18, c.y - r * 1.18, r * 2.36, r * 2.36), Color("111111"))
 	draw_rect(Rect2(c.x - r * 1.15, c.y - r * 1.15, r * 2.3, r * 2.3), Color("a4573d"))
 	for i in 6:
@@ -334,15 +429,18 @@ func _draw_target() -> void:
 	for i in 5:
 		draw_circle(c, r * (1.0 - i * 0.2), cols[i])
 	for i in range(1, 10):
-		draw_arc(c, r * i * 0.1, 0.0, TAU, 48, Color(0, 0, 0, 0.18), 1.2)
-	draw_arc(c, r, 0.0, TAU, 64, Color("111111"), 3.0)
+		draw_arc(c, r * i * 0.1, 0.0, TAU, 48, Color(0, 0, 0, 0.18), maxf(0.6, r * 0.012))
+	draw_arc(c, r, 0.0, TAU, 64, Color("111111"), maxf(1.5, r * 0.03))
 
+## A stuck arrow: thick shaft poking out towards the camera, fletching at the end.
 func _arrow_at(p: Vector2, col: Color) -> void:
-	var tail := p + Vector2(18, 26) * (_target_r() / 220.0)
-	draw_line(p, tail, Color("6b3a28"), 3.0)
-	for off in [Vector2(-8, 3), Vector2(8, -3), Vector2(0, 9)]:
-		draw_line(tail, tail + off * (_target_r() / 220.0) * 1.4, col, 2.5)
-	draw_circle(p, 2.5, Color("333333"))
+	var k := _target_r() / 60.0
+	var tail := p + Vector2(11, 17) * k
+	draw_line(p, tail, Color("4a2a1c"), 6.0 * k)
+	draw_line(p, tail, Color("8a5236"), 3.0 * k)
+	for off in [Vector2(-7, 2), Vector2(7, -2), Vector2(0, 7)]:
+		draw_line(tail - Vector2(3, 5) * k, tail + off * k, col, 3.5 * k)
+	draw_rect(Rect2(p - Vector2(2.5, 2.5) * k, Vector2(5, 5) * k), Color("333333"))
 
 func _draw_arrows() -> void:
 	var c := _tc()
@@ -350,26 +448,53 @@ func _draw_arrows() -> void:
 	for p in 2:
 		var n: int = engine.shots[p].size()
 		for i in n:
-			if state in ["fly"] and i == n - 1 and not last_shot.is_empty() and int(last_shot["player"]) == p:
+			if state == "fly" and i == n - 1 and not last_shot.is_empty() and int(last_shot["player"]) == p:
 				continue
 			_arrow_at(c + engine.shots[p][i]["pos"] * r, P_COLORS[p])
 	if state == "fly" and not last_shot.is_empty():
-		var t := clampf(fly_t / FLY_TIME, 0.0, 1.0)
-		var from := Vector2(size.x * 0.55, size.y * 0.95)
-		var to: Vector2 = c + last_shot["pos"] * r
-		var pos := from.lerp(to, t * t * (3.0 - 2.0 * t))
-		var s := lerpf(2.0, 0.4, t)
-		draw_line(pos, pos + Vector2(14, 60) * s, Color("6b3a28"), 4.0 * s)
-		draw_line(pos + Vector2(14, 60) * s, pos + Vector2(20, 76) * s, P_COLORS[int(last_shot["player"])], 6.0 * s)
+		_draw_flying(P_COLORS[int(last_shot["player"])])
 	if state == "show" and not last_shot.is_empty():
-		var pts: int = last_shot["pts"]
 		var a := 1.0 - show_t / SHOW_TIME
 		var at: Vector2 = c + last_shot["pos"] * r
-		var f := ThemeDB.fallback_font
-		var txt := "+%d" % pts if pts > 0 else tr("Miss")
-		draw_string_outline(f, at + Vector2(-40, -26 - show_t * 40), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, 10, Color(0.1, 0.15, 0.25, a))
-		draw_string(f, at + Vector2(-40, -26 - show_t * 40), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color(1, 1, 1, a))
-		draw_arc(at, r * 0.12 + show_t * r * 0.25, 0.0, TAU, 32, Color(1, 0.8, 0.3, a), 6.0)
+		draw_arc(at, r * 0.12 + show_t * r * 0.25, 0.0, TAU, 32, Color(1, 0.8, 0.3, a), r * 0.06)
+
+## The arrow in flight, seen from behind: shrinks into the distance and spins on its axis
+## (three vanes, one white, so the roll is easy to see).
+func _draw_flying(col: Color) -> void:
+	var t := _fly_k()
+	var pos := _fly_pos(t)
+	var back := _fly_pos(maxf(t - 0.06, 0.0)) - pos
+	back = back.normalized() if back.length() > 0.01 else Vector2(0.5, 1).normalized()
+	var r := _target_r()
+	var e := 1.0 - (1.0 - t) * (1.0 - t)
+	var ln := lerpf(size.y * 0.2, r * 0.45, e)
+	var wd := lerpf(16.0, r * 0.1, e)
+	var tail := pos + back * ln
+	draw_line(pos, tail, Color("4a2a1c"), wd)
+	draw_line(pos, tail, Color("8a5236"), wd * 0.45)
+	var side := Vector2(-back.y, back.x)
+	draw_colored_polygon(PackedVector2Array([pos - back * wd * 1.6, pos + side * wd * 0.9, pos - side * wd * 0.9]), Color("cfd4da"))
+	var spin := fly_t * 30.0
+	var fl := ln * 0.3
+	for i in 3:
+		var a := spin + i * TAU / 3.0
+		var v := (side * cos(a) + Vector2(0, -1) * sin(a) * 0.6) * wd * 2.4
+		var shade := 0.75 + 0.25 * sin(a)
+		var vc: Color = (Color.WHITE if i == 0 else col) * Color(shade, shade, shade, 1.0)
+		draw_colored_polygon(PackedVector2Array([tail - back * fl, tail, tail + v, tail - back * fl + v * 0.4]), vc)
+
+## "+pts" pop in screen space so its size doesn't zoom with the camera.
+func _draw_score_pop() -> void:
+	if state != "show" or last_shot.is_empty():
+		return
+	var pts: int = last_shot["pts"]
+	var a := 1.0 - show_t / SHOW_TIME
+	var at := _to_screen(_tc() + (last_shot["pos"] as Vector2) * _target_r())
+	var f := ThemeDB.fallback_font
+	var txt := "+%d" % pts if pts > 0 else tr("Miss")
+	var p := at + Vector2(-40, -60 - show_t * 40)
+	draw_string_outline(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, 10, Color(0.1, 0.15, 0.25, a))
+	draw_string(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color(1, 1, 1, a))
 
 func _draw_crosshair() -> void:
 	if state != "idle" and state != "draw" and state != "cpu":
@@ -378,30 +503,55 @@ func _draw_crosshair() -> void:
 	var r := _target_r()
 	var p := c + _shown_aim() * r
 	var col: Color = P_COLORS[engine.turn]
-	draw_arc(p, 18.0, 0.0, TAU, 24, col, 3.0)
+	var s := r / 60.0
+	draw_arc(p, 11.0 * s, 0.0, TAU, 24, col, 2.5 * s)
 	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		draw_line(p + d * 10.0, p + d * 30.0, col, 4.0)
-	if state == "idle" and cpu_level < 0 or state == "idle":
+		draw_line(p + d * 6.0 * s, p + d * 20.0 * s, col, 3.0 * s)
+	if state == "idle":
 		var f := ThemeDB.fallback_font
 		draw_string(f, Vector2(0, size.y * 0.86), tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(0.1, 0.2, 0.1, 0.8))
 
+## Recurve bow held on the right edge: outlined limbs with recurved tips, wooden riser with
+## a grip wrap, string pulled back while you hold, arrow nocked and resting on the riser.
 func _draw_bow() -> void:
-	# A chunky bow on the right edge, pulled back while you hold.
 	if state == "pass" or state == "end":
 		return
+	var w := size.x
+	var h := size.y
 	var col: Color = P_COLORS[engine.turn]
-	var x := size.x + 20.0 - (minf(hold_t, 1.0) * 14.0 if state == "draw" else 0.0)
-	var top := size.y * 0.62
-	var bot := size.y * 1.0
-	var mid := (top + bot) * 0.5
-	var pts := PackedVector2Array()
-	for i in 11:
-		var t := float(i) / 10.0
-		var yy := lerpf(top, bot, t)
-		pts.append(Vector2(x - 70.0 * sin(t * PI) - 0.0, yy))
-	draw_polyline(pts, Color("111111"), 26.0)
-	draw_polyline(pts, col, 18.0)
-	draw_rect(Rect2(x - 100.0, mid - 12.0, 90.0, 24.0), Color("6b3a28"))
+	var bx := _bow_x()
+	var gy := _grip_y()
+	var pull := minf(hold_t, 1.0) * w * 0.06 if state == "draw" else 0.0
+	var span := h * 0.46
+	var limb := PackedVector2Array()
+	for i in 17:
+		var t := lerpf(-1.0, 1.0, i / 16.0)
+		var at := absf(t)
+		var x := bx + w * 0.16 * pow(at, 1.7) - w * 0.05 * maxf(0.0, at - 0.86) / 0.14
+		limb.append(Vector2(x, gy + t * span))
+	var nock := Vector2(bx + w * 0.16 + pull, gy)
+	# String first (behind the limbs).
+	draw_polyline(PackedVector2Array([limb[0], nock, limb[16]]), Color("f3eee2"), 3.0)
+	draw_polyline(limb, Color("111111"), 30.0)
+	draw_polyline(limb, col, 22.0)
+	draw_polyline(limb, col.lightened(0.35), 6.0)
+	# Riser + grip.
+	var rh := h * 0.13
+	draw_rect(Rect2(bx - 16, gy - rh, 32, rh * 2.0), Color("111111"))
+	draw_rect(Rect2(bx - 12, gy - rh + 4, 24, rh * 2.0 - 8), Color("8a4a2c"))
+	draw_rect(Rect2(bx - 12, gy - rh * 0.35, 24, rh * 0.7), Color("3b2a22"))
+	for i in 4:
+		draw_line(Vector2(bx - 12, gy - rh * 0.3 + i * rh * 0.2), Vector2(bx + 12, gy - rh * 0.2 + i * rh * 0.2), Color("5b4436"), 3.0)
+	draw_rect(Rect2(bx - 22, gy - rh * 0.55, 10, 14), Color("cfd4da"))   # arrow rest
+	# Nocked arrow, side-on.
+	if state == "idle" or state == "draw" or state == "cpu":
+		var tip := Vector2(bx - w * 0.1 + pull, gy - rh * 0.48)
+		var nk := Vector2(nock.x, gy - rh * 0.48)
+		draw_line(tip, nk, Color("111111"), 12.0)
+		draw_line(tip, nk, Color("8a5236"), 7.0)
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(-26, 0), tip + Vector2(2, -11), tip + Vector2(2, 11)]), Color("cfd4da"))
+		draw_colored_polygon(PackedVector2Array([nk + Vector2(-46, 0), nk + Vector2(-8, -18), nk + Vector2(0, -18), nk + Vector2(-10, 0)]), col)
+		draw_colored_polygon(PackedVector2Array([nk + Vector2(-46, 0), nk + Vector2(-8, 18), nk + Vector2(0, 18), nk + Vector2(-10, 0)]), Color.WHITE)
 
 func _draw_hud() -> void:
 	var f := ThemeDB.fallback_font
@@ -429,7 +579,9 @@ func _draw_hud() -> void:
 	draw_string(f, Vector2(px, 232), tr("Arrows left: %d / %d") % [engine.arrows_left(engine.turn), ArcheryEngine.ARROWS + engine.sudden_round],
 		HORIZONTAL_ALIGNMENT_CENTER, pw, 24, Color(0.1, 0.2, 0.3, 0.85))
 	# Wind pill under the board.
-	var wc := Vector2(w * 0.5, size.y * 0.47 - _target_r() * 1.18 - 46.0)
+	if state == "fly" or state == "show":
+		return
+	var wc := Vector2(w * 0.5, _tc().y - _target_r() * 1.18 - 60.0)
 	draw_style_box(panel_box, Rect2(wc.x - 110, wc.y - 34, 220, 68))
 	var dir := signf(engine.wind)
 	var strong := absf(engine.wind) / ArcheryEngine.WIND_MAX

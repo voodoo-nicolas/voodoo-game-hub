@@ -7,7 +7,9 @@ const TITLE := "Guess the Person"
 const GOAL := "Find out which person the CPU picked before it finds yours."
 const HOW := [
 	"You and the CPU each have a secret person from the same 24. Yours is the card at the top right.",
-	"On your turn, tap ❓ Ask and pick a yes/no question about looks. The answer knocks down every face on your board that doesn't fit.",
+	# "On your turn, tap ❓ Ask and pick a yes/no question about looks. The answer knocks down every face on your board that doesn't fit.",  (old menu, 2026-12-01)
+	"First tap the face you want to be (or 🎲 Random). On your turn, tap a picture button under the board (Hair colour, Eyes, Accessories...) and pick an answer: the yes/no reply knocks down every face on your board that doesn't fit.",
+	"In 💀 Voodoo skin it becomes Guess the Criminal: mugshots with disguises, scars, tattoos and weapons to ask about.",
 	"Then the CPU asks about your person. The top bar shows how many faces each side has left.",
 	"When you think you know, tap 🎯 Guess and tap that face. Right wins; wrong loses. The CPU guesses as soon as it is sure.",
 	"You can also tap a face to knock it down or stand it up again by hand.",
