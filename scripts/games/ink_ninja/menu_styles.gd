@@ -50,6 +50,9 @@ extends RefCounted
 ##   "title_outline": Color         thick outline under the letters (default near-black)
 ##   "menu_font": true              the buttons use the title font too
 ##   "hide_title": true             no big title (the art already shows the name)
+##   "cover": true                  (slabs) the logo drawing is a 4:3 cover picture across the top in
+##                                  the title's place (pair with "hide_title"); "cover_badge": a
+##                                  Callable returning a Control set on the cover's top-right corner
 ##   "menu_color": Color            the highlight colour (default the kit accent)
 ##   "landing_colors": [top, bottom]  the backdrop gradient
 ##   "landing_stars": 60            how many stars in the backdrop (style default otherwise)
@@ -593,6 +596,7 @@ class MenuLanding extends Control:
 	var tagline: Label
 	var back: Backdrop
 	var logo: Control
+	var cover_badge: Control      # cfg "cover_badge": a Callable that makes it (slabs + cover)
 	var caption: Label
 	var sel := 0
 	var hi := Color.WHITE
@@ -1071,7 +1075,7 @@ class MenuLanding extends Control:
 		if back.drift or back.stars > 0 or back.deco in ["crest", "holo", "brass"]:
 			back.t += delta
 			back.queue_redraw()
-		if logo and style in ["cinema", "monument", "slabs"]:
+		if logo and style in ["cinema", "monument", "slabs"] and not logo.has_meta("cover"):
 			logo.position.y = logo.get_meta("y", logo.position.y) + sin(title.t * 0.8) * 6.0
 
 	func _intro() -> void:
@@ -1107,6 +1111,28 @@ class MenuLanding extends Control:
 		logo.scale = Vector2(k, k)
 		logo.position = r.position + (r.size - base * k) * 0.5
 		logo.set_meta("y", logo.position.y)
+
+	## cfg "cover": the logo drawn at the rect's own size (no scaling, no bob), plus the optional
+	## cfg "cover_badge" (a Callable returning a game-made Control, e.g. a Skull Mode toggle) on its top-right corner.
+	func _put_cover(r: Rect2) -> void:
+		if logo != null:
+			logo.visible = true
+			logo.scale = Vector2.ONE
+			logo.position = r.position
+			logo.size = r.size
+			logo.set_meta("y", r.position.y)
+			logo.set_meta("cover", true)
+		if cover_badge == null:
+			var f: Variant = kit.cfg.get("cover_badge", null)
+			if f is Callable and (f as Callable).is_valid():
+				cover_badge = (f as Callable).call()
+				if cover_badge != null:
+					add_child(cover_badge)
+		if cover_badge != null:
+			# Mostly above the cover, in the empty top-right corner (the icons are top-left).
+			var bs := minf(r.size.y * 0.6, r.position.y + r.size.y * 0.35)
+			cover_badge.position = Vector2(r.end.x - bs * 0.95, maxf(0.0, r.position.y - bs * 0.62))
+			cover_badge.size = Vector2(bs, bs)
 
 	func _of(kinds: Array) -> Array:
 		return entries.filter(func(e): return e.kind in kinds and e.shown)
@@ -1284,7 +1310,18 @@ class MenuLanding extends Control:
 		caption.position = Vector2(pad, pad + s)
 		caption.size = Vector2(float(utils.size()) * (s + 6.0), 22.0)
 		var top := pad + s + 22.0
-		var bottom := _place_title(Rect2(pad, top, W - pad * 2.0, H * (0.22 if wide else 0.17)))
+		var bottom := 0.0
+		var cover_rect := Rect2()
+		if bool(kit.cfg.get("cover", false)):
+			# cfg "cover": true: the logo drawing is a cover picture (title painted in) that takes the
+			# title's place at the top, as wide as the screen (Guess the Person, owner 2026-12-01).
+			var cw := W - pad * 2.0
+			var ch := minf(cw * 0.75, H * (0.5 if wide else 0.36))
+			var w := minf(cw, ch / 0.75)
+			cover_rect = Rect2(pad + (cw - w) * 0.5, top, w, ch)
+			bottom = cover_rect.end.y
+		else:
+			bottom = _place_title(Rect2(pad, top, W - pad * 2.0, H * (0.22 if wide else 0.17)))
 		bottom = _place_tagline(pad, bottom, W - pad * 2.0, 18 if wide else 20)
 		var hub_h := 56.0
 		var avail := H - bottom - pad - hub_h - 24.0
@@ -1310,8 +1347,11 @@ class MenuLanding extends Control:
 			(e.btn as Button).add_theme_font_size_override("font_size", 18)
 			e["slab"] = Color("5a5f6e")
 			_put(e.btn, Rect2(pad, H - pad - hub_h, minf(150.0, W * 0.34), hub_h))
-		var ms := minf(W * 0.3, H * 0.24)
-		_put_logo(Rect2(W - pad - ms, H - pad - ms, ms, ms))
+		if cover_rect.has_area():
+			_put_cover(cover_rect)
+		else:
+			var ms := minf(W * 0.3, H * 0.24)
+			_put_logo(Rect2(W - pad - ms, H - pad - ms, ms, ms))
 
 	## S7 Diegetic Cinema
 	func _lay_cinema(W: float, H: float, wide: bool) -> void:

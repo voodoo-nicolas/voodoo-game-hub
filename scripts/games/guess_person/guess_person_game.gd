@@ -15,6 +15,10 @@ const HomeKit = preload("res://scripts/games/guess_person/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/guess_person/guess_person_help.gd")
 const SAVE_PATH := "user://guess_person_save.json"
+## Two Landing covers (owner 2026-12-01): Guess the Person (Classic), Guess the Criminal (Skull mode).
+const COVER_PERSON := "res://games/guess_person/cover_person.jpg"
+const COVER_CRIMINAL := "res://games/guess_person/cover_criminal.jpg"
+const SkullBadge = preload("res://scripts/games/guess_person/skull_badge.gd")
 const HAIR := {"black": "222226", "brown": "6b3e1e", "blond": "e8c25a", "red": "c8481e", "grey": "a8a8b0", "bald": "000000"}
 const EYES := {"brown": "5a3418", "blue": "3d8bff", "green": "3aa84a"}
 const LEVEL_NAMES := ["Easy", "Normal", "Hard"]
@@ -47,6 +51,8 @@ var picking := false
 var busy := false
 var skin := "classic"
 var status := ""
+var badge: Control
+var covers := {}
 
 var board: Control
 var status_label: Label
@@ -183,6 +189,9 @@ func _build_ui() -> void:
 		"accent": HomeKit.GOLD,
 		"subtitle": "Ask yes or no. Knock down the faces. Name the person.",
 		"logo": _draw_home_logo,
+		"cover": true,
+		"hide_title": true,
+		"cover_badge": _make_badge,
 		"modes": [
 			{"text": "▶  " + tr("Easy"), "sub": "Vs CPU", "action": _start.bind(0)},
 			{"text": "▶  " + tr("Normal"), "sub": "Vs CPU", "action": _start.bind(1)},
@@ -977,7 +986,32 @@ func _draw_my_card(c: Control) -> void:
 	_draw_card(c, Rect2(Vector2.ZERO, c.size), engine.people[engine.my_secret], true)
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), HomeKit.GOLD, false, 3.0)
 
+## The Landing cover for the current skin (falls back to the drawn cards).
 func _draw_home_logo(c: Control) -> void:
+	var path := COVER_CRIMINAL if _crook() else COVER_PERSON
+	if not covers.has(path) and ResourceLoader.exists(path):
+		covers[path] = load(path)
+	var tex: Texture2D = covers.get(path)
+	if tex:
+		var ts := Vector2(tex.get_size())
+		var k := minf(c.size.x / ts.x, c.size.y / ts.y)
+		var ds := ts * k
+		c.draw_texture_rect(tex, Rect2((c.size - ds) / 2.0, ds), false)
+		return
+	_draw_cards_logo(c)
+
+func _make_badge() -> Control:
+	badge = SkullBadge.new()
+	badge.on = _crook()
+	badge.toggled_skin.connect(_on_badge)
+	return badge
+
+func _on_badge() -> void:
+	if home and home.has_method("_on_skin_pick"):
+		home._on_skin_pick(0 if _crook() else 1)
+		_sfx("tap")
+
+func _draw_cards_logo(c: Control) -> void:
 	var e := GpEngine.new()
 	e.new_game(77, 1)
 	var w := minf(c.size.x / 3.6, c.size.y * 0.7)
@@ -1019,6 +1053,10 @@ func _set_skin(name_: String) -> void:
 	if engine:
 		engine.killer = _crook()
 	_build_cats()
+	if badge and is_instance_valid(badge):
+		badge.on = _crook()
+	for n in find_children("LogoArt", "Control", true, false):
+		n.queue_redraw()
 	if board:
 		_update()
 

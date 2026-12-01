@@ -10534,6 +10534,26 @@
    "url": "",
    "date": "2026-12-03",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "games/guess_person/cover_person.jpg",
+   "what": "Guess the Person Landing cover (Classic skin): title over a crowd of cartoon faces",
+   "source": "owner picture supplied in chat, 2026-12-01 (1200x900 JPG)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "date": "2026-12-01",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded)"
+  },
+  {
+   "file": "games/guess_person/cover_criminal.jpg",
+   "what": "Guess the Criminal Landing cover (Skull mode): title over a crowd of cartoon crooks",
+   "source": "owner picture supplied in chat, 2026-12-01 (1200x900 JPG)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "date": "2026-12-01",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded)"
   }
  ]
 }

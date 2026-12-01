@@ -19,6 +19,7 @@ const STRINGS := {
 		"Ask yes or no. Knock down the faces. Name the person.": "Pregunta sí o no. Tumba las caras. Nombra a la persona.",
 		"Asks, for you, the question that splits the faces still standing most evenly.": "Hace por ti la pregunta que divide más parejo las caras que siguen en pie.",
 		"Back": "Volver",
+		"Back to normal": "Volver a normal",
 		"Bald": "Calvo",
 		"Beard": "Barba",
 		"Best score": "Mejor puntaje",

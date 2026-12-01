@@ -277,6 +277,9 @@
  "A very polite gull": [
   "scripts\\games\\wilson\\wilson_data.gd"
  ],
+ "Abe": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "Abrazaárboles": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -300,6 +303,9 @@
  ],
  "Allá arriba en los árboles": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Amara": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Amigo coco": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -342,6 +348,9 @@
  ],
  "Barril amarillo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Bea": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Bebe 2 cosas": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -595,6 +604,9 @@
  "GP16": [
   "scripts\\games\\wilson\\wilson_projects.gd"
  ],
+ "Gala": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "Glints": [
   "scripts\\common\\hub_fx.gd"
  ],
@@ -647,6 +659,9 @@
  "Hueso duro de roer": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
+ "Hugo": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "IQ %d  ±%d": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
@@ -659,6 +674,12 @@
  "In development": [
   "scripts\\hub\\categories.gd"
  ],
+ "Ines": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Iris": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "Ivo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -667,6 +688,9 @@
  ],
  "January": [
   "scripts\\account\\consent_screen.gd"
+ ],
+ "Joel": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Julio": [
   "scripts\\account\\consent_screen.gd"
@@ -685,6 +709,9 @@
  ],
  "Junta 6 palitos": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Kim": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Kofi": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -711,6 +738,9 @@
  "Lena": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Leo": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "Leñador": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -728,6 +758,9 @@
  ],
  "Lobo de mar": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Lucia": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Lunged at a crab. Ate some sand. Got the crab.": [
   "scripts\\games\\wilson\\wilson_pastimes.gd"
@@ -758,6 +791,9 @@
  ],
  "Mensaje del día": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Mia": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Milo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -793,8 +829,14 @@
  "New recipe": [
   "scripts\\games\\wilson\\wilson_game.gd"
  ],
+ "Nico": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "Niebla de guerra": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Noor": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Nora": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -824,11 +866,17 @@
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
  ],
+ "Olga": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "Omar": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Otra vez con filo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Pablo": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Papa caliente": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -893,11 +941,17 @@
  "Radio de coco": [
   "scripts\\games\\wilson\\wilson_projects.gd"
  ],
+ "Rami": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "Rastrea la orilla 2 veces": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
  "Rastreador de playa": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Raul": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
@@ -985,6 +1039,9 @@
   "scripts\\common\\achievements.gd",
   "scripts\\common\\avatar.gd"
  ],
+ "Sofia": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "Solo de tambor": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -1029,6 +1086,12 @@
  ],
  "Tesoro de la marea baja": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Theo": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Tom": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Toma 2 siestas": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -1087,6 +1150,9 @@
  "Windows": [
   "scripts\\common\\pc_updater.gd"
  ],
+ "Yan": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
  "Yara": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
@@ -1098,6 +1164,9 @@
  ],
  "Zen %d×%d": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
+ ],
+ "Zoe": [
+  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "[font_size=26][b]%s[/b][/font_size]": [
   "scripts\\common\\consent.gd"

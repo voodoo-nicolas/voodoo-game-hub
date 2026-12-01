@@ -143,3 +143,4 @@ and Beached keep their key-art Landing (title painted in the art); Last Shift ke
 
 Checked by screenshot (tools/shot.gd) at 405x720 and 960x540, Spanish, text size 1.0. NOT checked: text size 1.4, a
 real phone. First 8 published 2026-11-13.
+- `"cover": true` (+ `"hide_title"`, optional `"cover_badge"` Callable → Control) on **slabs**: the logo drawing becomes a 4:3 cover picture across the top in place of the title; the badge sits on its top-right corner. First user: Guess the Person (two covers by skin + the animated Skull Mode toggle `skull_badge.gd`), 2026-12-01.
