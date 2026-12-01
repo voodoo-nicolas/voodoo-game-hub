@@ -17,9 +17,11 @@ const HOW := [
 	"Rocks, walls and ridges block shots: fire over them.",
 	"📜 Contracts: 8 rivals in a row, each tougher than the last, with stars for the armour you keep. Vs CPU: Easy, Normal, Hard or Expert. 2 Players: pass the phone each turn.",
 	"🌐 Online: fight a friend on another phone. Host a game and share the code, or join with theirs. Your Shop upgrades and paint come with you.",
-	"🛒 Shop: every fight pays coins (a win more than a loss). Spend them on paints for your tank, Armour Plating, Gun Power, a Reinforced Hull, more Heavy Shells and Darts, and Flares. Upgrades count against the computer and online, not with 2 players on one phone.",
+	"🛒 Shop: every fight pays coins (a win more than a loss). Spend them on paints, graffiti and flags for your tank, Armour Plating, Gun Power, a Reinforced Hull, more Heavy Shells and Darts, Flares, the Cluster Bomb and the UAV Drone. Upgrades count against the computer and online, not with 2 players on one phone.",
 	"🎆 Flares (from the Shop): tick the flare button before you fire. The flare goes up with your shot and decoys the enemy's next direct hit; a near miss still splashes. The computer uses them too from Hard up.",
-	"PC: arrow keys or WASD aim, Space fires, 1 2 3 pick the shell.",
+	"✳ Cluster Bomb (from the Shop): one per fight. Where it lands it scatters bomblets in a ring all around; more ranks, more bomblets.",
+	"🛸 UAV Drone (from the Shop): two per fight. Tick the drone button before you fire: after your shot lands, the drone flies over and strikes the enemy. Armour and flares don't stop it.",
+	"PC: arrow keys or WASD aim, Space fires, 1 2 3 4 pick the shell.",
 	"🎯 Spotter shows the whole path of your next shot, wind included; 🔧 Repair gives back 40 armour (3 helps; one comes back 24 hours after the last use).",
 	"⏸ pauses; Resume on the Landing carries on the same fight.",
 ]
@@ -30,9 +32,9 @@ const TIPS := [
 	"A near miss still splashes: when in doubt, aim a little short rather than long.",
 ]
 const STATS := ["Wins", "Losses", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Wins (Expert)", "Turret hits",
-	"Flawless wins", "Contracts completed", "Contract stars", "2-player games", "Online wins", "Online losses", "Flares fired", "Games played"]
+	"Flawless wins", "Contracts completed", "Contract stars", "2-player games", "Online wins", "Online losses", "Flares fired", "Cluster bombs dropped", "Drone strikes", "Games played"]
 const NO_TIER_BADGES := ["Losses", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Wins (Expert)", "Contract stars",
-	"2-player games", "Contracts completed", "Flawless wins", "Flares fired"]
+	"2-player games", "Contracts completed", "Flawless wins", "Flares fired", "Cluster bombs dropped", "Drone strikes"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_victory", "icon": "🛡", "title": "First Victory", "key": "Wins", "at": 1, "xp": 15},
