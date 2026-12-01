@@ -241,6 +241,125 @@ class _DragScroll extends Node:
 			if moved:
 				scroll.scroll_vertical = _start_scroll - int(dy)
 
+## "Try this on / Skull Mode": a small looping toggle -> skull animation on
+## the Landing of games that have a Skull mode (owner's skullmode smaller.svg,
+## redrawn in code so packs need no asset). 3 s loop: the switch slides on and
+## turns red, a tiny skull pops out of the knob, grows, wobbles, shrinks back.
+## Tap = flip this game's look (same as Options -> Look).
+class _SkullBadge extends Control:
+	const LOOP := 3.0
+	const INK := Color("111111")
+	const BONE := Color("f4f1e8")
+	const GREY := Color("555555")
+	const RED := Color("d11a1a")
+	var t := 0.0
+	var top_text := "Try this on"
+	var bot_text := "Skull Mode"
+	var _head := PackedVector2Array()
+	var _eye := PackedVector2Array()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		var segs := [
+			[Vector2(200, 140), Vector2(155, 140), Vector2(128, 170), Vector2(128, 206)],
+			[Vector2(128, 206), Vector2(128, 228), Vector2(138, 242), Vector2(152, 250)],
+			[Vector2(248, 250), Vector2(262, 242), Vector2(272, 228), Vector2(272, 206)],
+			[Vector2(272, 206), Vector2(272, 170), Vector2(245, 140), Vector2(200, 140)]]
+		for i in segs.size():
+			var s: Array = segs[i]
+			for k in 10:
+				var u := k / 10.0
+				_head.append(s[0].bezier_interpolate(s[1], s[2], s[3], u))
+			if i == 1:
+				_head.append(Vector2(152, 272))
+				_head.append(Vector2(248, 272))
+		for k in 16:
+			var a := TAU * k / 16.0
+			_eye.append(Vector2(cos(a) * 17, sin(a) * 19))
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			return
+		t = fmod(t + delta, LOOP)
+		queue_redraw()
+
+	## Keyframes [[percent, value], ...] with ease-in-out between them (CSS-like).
+	static func _kf(p: float, keys: Array) -> Variant:
+		for i in range(1, keys.size()):
+			if p <= keys[i][0]:
+				var a: Array = keys[i - 1]
+				var b: Array = keys[i]
+				var u := smoothstep(0.0, 1.0, (p - a[0]) / maxf(0.001, b[0] - a[0]))
+				return lerp(a[1], b[1], u)
+		return keys[-1][1]
+
+	func _draw() -> void:
+		var side := minf(size.x, size.y)
+		var s := side / 400.0
+		var off := (size - Vector2(side, side)) / 2.0
+		var p := t / LOOP * 100.0
+		_arc_text(top_text, 95.0, true, off, s)
+		# Toggle
+		var tc: Color = _kf(p, [[0, GREY], [12, GREY], [24, RED], [91, RED], [98, GREY], [100, GREY]])
+		tc.a = _kf(p, [[0, 1.0], [24, 1.0], [32, 0.0], [86, 0.0], [91, 1.0], [100, 1.0]])
+		draw_set_transform(off, 0, Vector2(s, s))
+		if tc.a > 0.01:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = tc
+			sb.border_color = Color(INK, tc.a)
+			sb.set_border_width_all(5)
+			sb.set_corner_radius_all(30)
+			draw_style_box(sb, Rect2(120, 176, 160, 60))
+		var ka: float = _kf(p, [[0, 1.0], [28, 1.0], [30, 0.0], [87, 0.0], [89, 1.0], [100, 1.0]])
+		if ka > 0.01:
+			var kx: float = _kf(p, [[0, 0.0], [12, 0.0], [24, 100.0], [91, 100.0], [98, 0.0], [100, 0.0]])
+			draw_circle(Vector2(150 + kx, 206), 25, Color(INK, ka))
+			draw_circle(Vector2(150 + kx, 206), 21, Color(BONE, ka))
+		# Skull (CSS transform-origin 200,210: translate, then scale about it)
+		var sa: float = _kf(p, [[0, 0.0], [28, 0.0], [30, 1.0], [87, 1.0], [89, 0.0], [100, 0.0]])
+		if sa > 0.01:
+			var k: float = _kf(p, [[0, .33], [30, .33], [38, 1.2], [44, .95], [50, 1.0], [80, 1.0], [87, .33], [100, .33]])
+			var tr_: Vector2 = _kf(p, [[0, Vector2(50, -4)], [30, Vector2(50, -4)], [38, Vector2.ZERO], [80, Vector2.ZERO], [87, Vector2(50, -4)], [100, Vector2(50, -4)]])
+			var o := Vector2(200, 210)
+			draw_set_transform(off + s * (o + tr_ - k * o), 0, Vector2(s * k, s * k))
+			draw_colored_polygon(_head, Color(BONE, sa))
+			var ring := _head.duplicate()
+			ring.append(_head[0])
+			draw_polyline(ring, Color(INK, sa), 5.0)
+			for cx in [174.0, 226.0]:
+				var e := PackedVector2Array()
+				for v in _eye:
+					e.append(v + Vector2(cx, 208))
+				draw_colored_polygon(e, Color(INK, sa))
+			draw_colored_polygon(PackedVector2Array([Vector2(200, 225), Vector2(191, 242), Vector2(209, 242)]), Color(INK, sa))
+			draw_multiline(PackedVector2Array([Vector2(184, 255), Vector2(184, 272), Vector2(200, 255), Vector2(200, 272), Vector2(216, 255), Vector2(216, 272)]), Color(INK, sa), 4.0)
+		_arc_text(bot_text, 128.0, false, off, s)
+		draw_set_transform(Vector2.ZERO)
+
+	## White letters with a dark outline along a circle round (200,206):
+	## over the top (`over`) or under the bottom, reading left to right.
+	func _arc_text(text: String, r: float, over: bool, off: Vector2, s: float) -> void:
+		var font := get_theme_default_font()
+		var fs := 40
+		var spacing := 1.0 if over else 5.0
+		var widths: Array = []
+		var total := 0.0
+		for c in text:
+			var w: float = font.get_string_size(c, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + spacing
+			widths.append(w)
+			total += w
+		var d := -total / 2.0
+		for i in text.length():
+			var mid: float = d + widths[i] / 2.0
+			var a := (-PI / 2.0 + mid / r) if over else (PI / 2.0 - mid / r)
+			var pt := Vector2(200, 206) + Vector2(cos(a), sin(a)) * r
+			draw_set_transform(off + pt * s, (a + PI / 2.0) if over else (a - PI / 2.0), Vector2(s, s))
+			var at := Vector2(-(widths[i] - spacing) / 2.0, 0)
+			draw_char_outline(font, at, text[i], fs, 10, INK)
+			draw_char(font, at, text[i], fs, Color.WHITE)
+			d += widths[i]
+
 func _init(p_cfg: Dictionary = {}) -> void:
 	cfg = p_cfg
 	help = cfg.get("help")
@@ -255,6 +374,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_prefs()
 	_build_home()
+	_add_skull_badge()
 	_build_info_overlay()
 	_build_stats_overlay()
 	_build_leaderboard_overlay()
@@ -1509,6 +1629,30 @@ func _has_skins() -> bool:
 
 func _skin_on() -> bool:
 	return skin_name() == "voodoo"
+
+## 💀 "Try this on / Skull Mode" badge in the Landing's bottom-right corner (above the icon bar), over
+## whatever layout the game uses, on games that have a Skull mode.
+func _add_skull_badge() -> void:
+	if home == null or not _has_skins():
+		return
+	var badge := _SkullBadge.new()
+	badge.top_text = tr("Try this on")
+	badge.bot_text = tr("Skull Mode")
+	badge.gui_input.connect(_on_skull_badge)
+	home.add_child(badge)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	badge.offset_left = -134
+	badge.offset_right = -4
+	badge.offset_top = -224
+	badge.offset_bottom = -94
+
+## Tap on the Landing's skull badge: flip this game's look (Classic <-> Voodoo).
+func _on_skull_badge(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		if _dragged():
+			return
+		_on_skin_pick(0 if _skin_on() else 1)
+		help_toast(tr("💀 Skull mode") + ": " + (tr("On") if _skin_on() else tr("Off")), 1.6)
 
 func _on_skin_pick(i: int) -> void:
 	_prefs["skin"] = "voodoo" if i == 1 else "classic"
