@@ -3,7 +3,7 @@ extends RefCounted
 ## How to Play text and stats for GameInfo (scripts/common/game_info.gd).
 
 const ID := "bouncy_ball"
-const TITLE := "Bouncy Ball"
+const TITLE := "Ball Climb"
 const GOAL := "Bounce as high as you can."
 const HOW := [
 	"The ball bounces on its own. Drag left and right anywhere on the screen to steer it onto the pads above (or use the arrow keys / A and D).",

@@ -37,6 +37,7 @@ const STRINGS := {
 		"Keep playing to find out.": "Sigue jugando para descubrirlo.",
 		"Keep screen on": "Mantener la pantalla encendida",
 		"Level %d": "Nivel %d",
+		"Levels cleared": "Niveles superados",
 		"Levels solved": "Niveles resueltos",
 		"Loading...": "Cargando...",
 		"Locked": "Bloqueados",
@@ -124,6 +125,8 @@ const STRINGS := {
 		"🔄 Rotate Screen": "🔄 Girar pantalla",
 		"🔊 Sound": "🔊 Sonido",
 		"🔔 Game invites": "🔔 Invitaciones a jugar",
+		"🗺 Levels": "🗺 Niveles",
+		"🗺 Levels on the Landing replays any level you have reached. Signed in, your progress is kept in the cloud too.": "🗺 Niveles en el inicio te deja volver a jugar cualquier nivel que hayas alcanzado. Con tu cuenta iniciada, tu progreso también se guarda en la nube.",
 		"🛟 Helps": "🛟 Ayudas",
 	},
 }
