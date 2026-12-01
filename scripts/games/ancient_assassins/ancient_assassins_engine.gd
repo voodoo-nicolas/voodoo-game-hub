@@ -260,6 +260,7 @@ func _hit_at(q: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictiona
 			if real:
 				f.hp = maxi(0, f.hp - dmg)
 				last_hit = {"f": i, "zone": zone, "dmg": dmg}
+				_shove(i, s.v, zone == "head")
 			return {"kind": "hit", "f": i, "zone": zone, "dmg": dmg, "p": q}
 	for b in blocks:
 		if q.y <= b.top and Vector2(q.x - b.x, q.z - b.z).length() <= b.r:
@@ -270,6 +271,26 @@ func _hit_at(q: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictiona
 	if q.y <= 0.0:
 		return {"kind": "stick", "p": Vector3(q.x, 0.0, q.z), "surface": "water"}
 	return {}
+
+## Knockback (owner, 2026-12-01): a hit really moves her feet a few steps back along the throw,
+## so the thrower must readjust the arc next turn. Worked out from the shot's own velocity, so both
+## phones get the same spot online; she stays on her island (r - 0.6 m from its centre).
+const SHOVE_BODY := 0.9
+const SHOVE_HEAD := 1.4
+func _shove(i: int, v: Vector3, head: bool) -> void:
+	var f: Dictionary = fighters[i]
+	var dir := Vector3(v.x, 0.0, v.z)
+	if dir.length() < 0.01:
+		return
+	dir = dir.normalized()
+	var isl: Dictionary = islands[i]
+	var p := Vector2(f.x + dir.x * (SHOVE_HEAD if head else SHOVE_BODY), f.z + dir.z * (SHOVE_HEAD if head else SHOVE_BODY))
+	var c := Vector2(isl.x, isl.z)
+	var lim: float = maxf(0.0, float(isl.r) - 0.6)
+	if p.distance_to(c) > lim:
+		p = c + (p - c).normalized() * lim
+	f.x = snappedf(p.x, 0.01)
+	f.z = snappedf(p.y, 0.01)
 
 ## One roll per throw per fighter, the same on every phone (seeded from the fight, not the shared rng).
 func _dodges(s: Dictionary, i: int, tenths: int) -> bool:

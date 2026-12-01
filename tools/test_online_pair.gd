@@ -70,6 +70,10 @@ func _test_game(id: String) -> void:
 	for g in [host, guest]:
 		if g.info:
 			g.info.close()
+		if id == "tank_clash":   # both tanks bought the Cluster Bomb and the UAV (in memory only)
+			g.progress["up"] = {"cluster": 2, "uav": 3, "flare": 1}
+			g.progress["graffiti"] = 3
+			g.progress["flag"] = 7
 	var sh := FakeSession.new()
 	var sg := FakeSession.new()
 	sh.my_name = "Host"
@@ -226,10 +230,11 @@ func _act(id: String, g: Node) -> void:
 		"tank_clash":
 			var e = g.engine
 			var a = e.cpu_aim(e.turn, 2)
-			e.pick_weapon(e.turn, a.weapon)
+			e.pick_weapon(e.turn, 3 if randf() < 0.4 else a.weapon)
 			e.set_aim(e.turn, a.yaw, a.pitch)
 			g._refresh_weapons()
 			g.flare_btn.set_pressed_no_signal(randf() < 0.5)
+			g.drone_btn.set_pressed_no_signal(randf() < 0.6)
 			g._local_fire()
 		"hex":
 			var free: Array = []

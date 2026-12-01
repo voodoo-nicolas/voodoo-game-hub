@@ -1145,6 +1145,8 @@ func tick(delta: float, st: Dictionary) -> void:
 		var target_rot := atan2(dir.x, dir.z)
 		chars[i].rotation.y = lerp_angle(chars[i].rotation.y, target_rot, minf(1.0, delta * 8.0))
 		chars[i].set_wind(wv)
+		# Knockback (2026-12-01): she slides to where the hit shoved her (engine _shove).
+		chars[i].position = chars[i].position.lerp(engine.feet(i), minf(1.0, delta * 7.0))
 	# Wind everywhere: sky clouds, water, grass, leaves, pollen.
 	var wind2 := Vector2(wv, 0.15)
 	sky_mat.set_shader_parameter("wind", Vector2(0.012 + wv * 0.03, 0.006))
