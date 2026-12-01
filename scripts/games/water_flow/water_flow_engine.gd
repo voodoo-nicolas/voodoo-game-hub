@@ -14,7 +14,9 @@ const DROPS := 160
 const POUR_RATE := 60.0      # drops per second
 const LINE_T := 6.0          # half thickness of a drawn line
 const BOUNCE := 0.15
-const FRICTION := 0.995
+const FRICTION := 0.998
+const SLIDE := 0.98         # speed kept per substep while touching a wall
+const PUSH_V := 60.0       # max speed one substep of drop-drop pushing may add
 
 ## Levels: tap [x, y], glass [x_centre, y_bottom, width, height], walls [[x0,y0,x1,y1], ...]
 ## (thick segments), need (fraction of DROPS in the glass), ink (max line length).
@@ -22,7 +24,7 @@ const LEVELS := [
 	{"tap": [120, 120], "glass": [460, 860, 120, 130], "walls": [], "need": 0.21, "ink": 900},
 	{"tap": [300, 100], "glass": [120, 860, 120, 130], "walls": [[200, 420, 600, 420]], "need": 0.21, "ink": 900},
 	{"tap": [480, 100], "glass": [480, 860, 120, 130], "walls": [[380, 380, 600, 380]], "need": 0.21, "ink": 900},
-	{"tap": [300, 90], "glass": [300, 860, 110, 140], "walls": [[150, 350, 450, 350]], "need": 0.21, "ink": 900},
+	{"tap": [300, 90], "glass": [300, 860, 110, 140], "walls": [[150, 350, 450, 350]], "need": 0.19, "ink": 900},   # [2026-12-01] need was 0.21 (reached only through the leaky old physics)
 	{"tap": [80, 100], "glass": [520, 600, 110, 120], "walls": [[400, 600, 600, 600]], "need": 0.18, "ink": 1000},
 	{"tap": [300, 90], "glass": [300, 860, 100, 140], "walls": [[200, 300, 300, 420], [300, 420, 400, 300], [100, 650, 250, 650], [350, 650, 500, 650]], "need": 0.19, "ink": 1000},
 	{"tap": [520, 90], "glass": [300, 860, 100, 130], "walls": [[200, 250, 200, 750], [400, 250, 400, 750]], "need": 0.17, "ink": 1100},
@@ -171,25 +173,35 @@ func step(dt: float) -> void:
 		# [2026-12-01] a tighter jet (was x +-6, vx +-20, vy 60) so the pour reads as one stream
 		drops.append([Vector2(float(tap[0]) + randf_range(-2, 2), float(tap[1]) + 20.0), Vector2(randf_range(-8, 8), 80.0)])
 		released += 1
+	# [2026-12-01] owner: water went through the glass and drawn walls and the drops
+	# "did whatever they want". Now position-based: small substeps, drops push apart,
+	# then every wall check runs LAST and is swept (a drop that crossed a wall's
+	# centre line since the last substep is put back on the side it came from), and
+	# velocity is taken from the corrected move, so nothing is pushed through a wall.
+	var grid := _seg_grid(segs)
 	var sub := 2
 	var h := dt / sub
 	for _s in sub:
-		for d in drops:
-			d[1] += Vector2(0, GRAVITY * h)
-			d[1] *= FRICTION
+		var prev: Array = []
+		var pred: Array = []
+		prev.resize(drops.size())
+		pred.resize(drops.size())
+		for i in drops.size():
+			var d: Array = drops[i]
+			prev[i] = d[0]
+			d[1] = (d[1] + Vector2(0, GRAVITY * h)) * FRICTION
 			d[0] += d[1] * h
-			for sg in segs:
-				var q := Geometry2D.get_closest_point_to_segment(d[0], sg[0], sg[1])
-				var diff: Vector2 = d[0] - q
-				var dist := diff.length()
-				var minr: float = DROP_R + float(sg[2])
-				if dist < minr and dist > 0.0001:
-					var nn := diff / dist
-					d[0] = q + nn * minr
-					var vn: float = d[1].dot(nn)
-					if vn < 0.0:
-						d[1] -= (1.0 + BOUNCE) * vn * nn
-		_separate()
+			pred[i] = d[0]
+		var pairs := _pairs(DROP_R * 2.0)
+		for _it in 2:
+			_separate(pairs)
+			for i in drops.size():
+				_collide(drops[i], prev[i], segs, grid)
+		# pushes between drops add only a little speed (all of it made drops explode)
+		for i in drops.size():
+			var d: Array = drops[i]
+			d[1] += ((d[0] - pred[i]) / h * 0.5).limit_length(PUSH_V)
+	_viscosity()
 	drops = drops.filter(func(d): return d[0].y < H + 40.0 and d[0].x > -40.0 and d[0].x < W + 40.0)
 	if released >= DROPS:
 		var moving := 0
@@ -201,33 +213,137 @@ func step(dt: float) -> void:
 			finished = true
 			won = fill() >= 1.0
 
-## Drops push each other apart (a coarse grid keeps it cheap).
-func _separate() -> void:
-	var cell := DROP_R * 2.0
+## Segments binned into SEG_CELL cells (by their box grown by the touch distance).
+const SEG_CELL := 40.0
+
+func _seg_grid(segs: Array) -> Dictionary:
+	var g := {}
+	for si in segs.size():
+		var sg: Array = segs[si]
+		var a: Vector2 = sg[0]
+		var b: Vector2 = sg[1]
+		var r: float = DROP_R + float(sg[2])
+		var ab := b - a
+		# cached per frame: [3] normal, [4] box grown by the touch distance, [5] touch distance
+		sg.append(Vector2(-ab.y, ab.x).normalized())
+		sg.append(Rect2(a.min(b), (a - b).abs()).grow(r + 1.0))
+		sg.append(r)
+		var x0 := int(floor((minf(a.x, b.x) - r) / SEG_CELL))
+		var x1 := int(floor((maxf(a.x, b.x) + r) / SEG_CELL))
+		var y0 := int(floor((minf(a.y, b.y) - r) / SEG_CELL))
+		var y1 := int(floor((maxf(a.y, b.y) + r) / SEG_CELL))
+		for cx in range(x0, x1 + 1):
+			for cy in range(y0, y1 + 1):
+				var k := cx * 4096 + cy
+				if g.has(k):
+					g[k].append(si)
+				else:
+					g[k] = PackedInt32Array([si])
+	return g
+
+## Keeps one drop out of every wall near it; `from` = where it was last substep.
+func _collide(d: Array, from: Vector2, segs: Array, grid: Dictionary) -> void:
+	var p: Vector2 = d[0]
+	var k1 := int(floor(from.x / SEG_CELL)) * 4096 + int(floor(from.y / SEG_CELL))
+	var k2 := int(floor(p.x / SEG_CELL)) * 4096 + int(floor(p.y / SEG_CELL))
+	var near := PackedInt32Array()
+	if grid.has(k1):
+		near.append_array(grid[k1])
+	if k2 != k1 and grid.has(k2):
+		near.append_array(grid[k2])
+	if near.is_empty():
+		return
+	for si in near:
+		var sg: Array = segs[si]
+		p = d[0]
+		var box: Rect2 = sg[4]
+		if not box.has_point(p) and not box.has_point(from) and not box.intersects(Rect2(from.min(p), (from - p).abs())):
+			continue
+		var a: Vector2 = sg[0]
+		var b: Vector2 = sg[1]
+		var minr: float = sg[5]
+		var nrm: Vector2 = sg[3]
+		var side := 1.0 if (from - a).dot(nrm) >= 0.0 else -1.0
+		var hit = Geometry2D.segment_intersects_segment(from, p, a, b)
+		if hit != null:
+			# crossed the centre line: back on the side it came from
+			d[0] = hit + nrm * side * minr
+			_stop_into(d, nrm * side)
+			continue
+		var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+		var diff: Vector2 = p - q
+		var dist := diff.length()
+		if dist < minr:
+			var nn: Vector2 = diff / dist if dist > 0.001 else nrm * side
+			d[0] = q + nn * minr
+			_stop_into(d, nn)
+
+## Removes the speed going into a wall (normal n points away from it) and drags the
+## slide, so water runs down a ramp like water, not like a marble.
+func _stop_into(d: Array, n: Vector2) -> void:
+	var vn: float = d[1].dot(n)
+	if vn < 0.0:
+		d[1] -= vn * n
+		d[1] *= SLIDE
+
+## Pairs of drops closer than r, as a flat [i, j, i, j, ...] list. Grid of r-sized
+## cells, each cell checked against itself and 4 forward neighbours (each pair once).
+func _pairs(r: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
 	var grid := {}
 	for i in drops.size():
 		var p: Vector2 = drops[i][0]
-		var k := Vector2i(int(p.x / cell), int(p.y / cell))
-		if not grid.has(k):
-			grid[k] = []
-		grid[k].append(i)
-	for i in drops.size():
-		var p: Vector2 = drops[i][0]
-		var k := Vector2i(int(p.x / cell), int(p.y / cell))
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				var kk := k + Vector2i(dx, dy)
-				if not grid.has(kk):
-					continue
-				for j in grid[kk]:
-					if j <= i:
-						continue
-					var diff: Vector2 = drops[j][0] - drops[i][0]
-					var dd := diff.length()
-					if dd < DROP_R * 2.0 and dd > 0.0001:
-						var push := diff / dd * (DROP_R * 2.0 - dd) * 0.5
-						drops[i][0] -= push
-						drops[j][0] += push
+		var k := int(floor(p.x / r)) * 4096 + int(floor(p.y / r))
+		if grid.has(k):
+			grid[k].append(i)
+		else:
+			grid[k] = PackedInt32Array([i])
+	var r2 := r * r
+	for k in grid:
+		var a: PackedInt32Array = grid[k]
+		for n in a.size():
+			var pa: Vector2 = drops[a[n]][0]
+			for m in range(n + 1, a.size()):
+				if pa.distance_squared_to(drops[a[m]][0]) < r2:
+					out.append(a[n])
+					out.append(a[m])
+		for off in [4096, -4096 + 1, 1, 4096 + 1]:
+			if not grid.has(k + off):
+				continue
+			var b: PackedInt32Array = grid[k + off]
+			for n in a.size():
+				var pa: Vector2 = drops[a[n]][0]
+				for m in b.size():
+					if pa.distance_squared_to(drops[b[m]][0]) < r2:
+						out.append(a[n])
+						out.append(b[m])
+	return out
+
+## Neighbouring drops share a little of their speed, so the water moves as one body.
+func _viscosity() -> void:
+	var pairs := _pairs(DROP_R * 2.5)
+	for q in range(0, pairs.size(), 2):
+		var di: Array = drops[pairs[q]]
+		var dj: Array = drops[pairs[q + 1]]
+		var dv: Vector2 = (dj[1] - di[1]) * 0.1
+		di[1] += dv
+		dj[1] -= dv
+
+## Drops push each other apart (pairs from _pairs).
+func _separate(pairs: PackedInt32Array) -> void:
+	for q in range(0, pairs.size(), 2):
+		var i := pairs[q]
+		var j := pairs[q + 1]
+		var di: Array = drops[i]
+		var dj: Array = drops[j]
+		var diff: Vector2 = dj[0] - di[0]
+		var dd := diff.length()
+		if dd < DROP_R * 2.0:
+			# [2026-12-01] drops on the very same spot used to stay stuck together
+			var dir: Vector2 = diff / dd if dd > 0.0001 else Vector2.from_angle(float(i * 7 + j * 13))
+			var push := dir * (DROP_R * 2.0 - dd) * 0.5
+			di[0] -= push
+			dj[0] += push
 
 ## Stars: 3 with at most half the ink, 2 with at most 80%, 1 otherwise.
 func stars() -> int:

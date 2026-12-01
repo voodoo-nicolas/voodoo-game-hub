@@ -115,6 +115,12 @@ func _solve(i: int) -> String:
 		var r := _try_goal(e, i, s, tap, Vector2(float(g[0]) + gx * float(g[2]), float(g[1]) - float(g[3]) - 25.0))
 		if r != "":
 			return r
+	# [2026-12-01] walls are solid now (water used to slip through the glass side):
+	# also try ramps whose end dips into the glass mouth, as a player would draw them
+	for gx in [0.0, -0.2, 0.2]:
+		var r := _try_goal(e, i, s, tap, Vector2(float(g[0]) + gx * float(g[2]), float(g[1]) - float(g[3]) + 5.0))
+		if r != "":
+			return r
 	return "NO SOLUTION FOUND"
 
 func _try_goal(e, i: int, s: Dictionary, tap: Vector2, goal: Vector2) -> String:
