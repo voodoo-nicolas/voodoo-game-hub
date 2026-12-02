@@ -17,6 +17,10 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/same_game/same_game_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://same_game_save.json"
+const SoundLib = preload("res://scripts/games/same_game/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
+const LIB_SOUNDS := {"toggle": "ui/select", "invalid": "ui/wrong", "merge": "impact/glass_light",
+	"explode": "impact/glass_heavy", "back": "ui/click", "clear": "reward/accomplished"}
 
 const LEVELS := ["Easy", "Normal", "Hard"]
 const DIMS := [[8, 10, 3], [10, 12, 4], [12, 15, 5]]
@@ -213,6 +217,8 @@ func _check_end() -> void:
 	finished = true
 	SaveUtil.delete(SAVE_PATH)
 	var left: int = engine.remaining()
+	if left == 0:
+		_sfx("clear")
 	var msg := (tr("Board cleared! +%d") % SgEngine.CLEAR_BONUS if left == 0 else tr("No more groups — %d blocks left.") % left) + "\n" + tr("Score: %d") % engine.score
 	if info:
 		info.add("Games played")
@@ -343,6 +349,9 @@ func _load_saved_game() -> void:
 	_render()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

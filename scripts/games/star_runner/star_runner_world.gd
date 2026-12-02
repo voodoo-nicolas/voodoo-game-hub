@@ -346,19 +346,41 @@ func _recolour() -> void:
 func _build_ship() -> void:
 	ship = Node3D.new()
 	add_child(ship)
-	var hull := _part(ship, PrismMesh.new(), _solid(Color(0.3, 0.36, 0.45), 0.9, 0.3), Vector3.ZERO)
-	hull.scale = Vector3(0.22, 0.12, 0.6)
-	hull.rotation_degrees = Vector3(-90, 0, 0)
-	_part(ship, _box(Vector3(0.62, 0.025, 0.22)), _solid(Color(0.2, 0.25, 0.35), 0.9, 0.25), Vector3(0, -0.02, 0.12))
+	# A faceted delta fighter (nose to -Z): hull, swept wings, twin engine pods, tail fins,
+	# neon edge strips, a canopy, and glowing exhausts. About 0.56 wide, a bit wider than the hit box.
+	var hull_mat := _solid(Color(0.55, 0.62, 0.75), 0.75, 0.32)
+	hull_mat.emission_enabled = true
+	hull_mat.emission = Color(0.06, 0.1, 0.16)
+	hull_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_part(ship, _ship_mesh(), hull_mat, Vector3.ZERO)
+	var edge := _mat("ship_edge", _glow.bind(Color(0.1, 1.0, 0.95), 2.4))
+	var pink := _mat("ship_pink", _glow.bind(Color(1.0, 0.2, 0.75), 2.0))
 	for sx in [-1.0, 1.0]:
-		_part(ship, _box(Vector3(0.03, 0.03, 0.24)), _mat("ship_edge", _glow.bind(Color(0.1, 1.0, 0.95), 2.2)), Vector3(sx * 0.31, -0.01, 0.12))
-		_part(ship, _sphere(0.04, 8), _mat("ship_jet", _glow.bind(Color(0.4, 0.9, 1.0), 3.0)), Vector3(sx * 0.08, 0.0, 0.3))
-	_part(ship, _sphere(0.06, 10), _mat("ship_cockpit", _glow.bind(Color(1.0, 0.2, 0.85), 1.6)), Vector3(0, 0.05, -0.05))
+		# Leading edge of each wing, from the hull root out to the tip.
+		var a := Vector3(sx * 0.07, 0.0, -0.12)
+		var b := Vector3(sx * 0.29, -0.015, 0.2)
+		var strip := _part(ship, _box(Vector3(0.018, 0.018, a.distance_to(b))), edge, (a + b) * 0.5)
+		strip.look_at_from_position((a + b) * 0.5, b, Vector3.UP)
+		_part(ship, _box(Vector3(0.022, 0.05, 0.08)), pink, Vector3(sx * 0.29, 0.005, 0.2))
+		# Engine pod with a glowing exhaust ring and core.
+		var pod := _part(ship, CylinderMesh.new(), hull_mat, Vector3(sx * 0.1, -0.005, 0.17))
+		pod.scale = Vector3(0.05, 0.13, 0.05)
+		pod.rotation_degrees = Vector3(90, 0, 0)
+		_part(ship, _sphere(0.042, 10), _mat("ship_jet", _glow.bind(Color(0.4, 0.9, 1.0), 3.2)), Vector3(sx * 0.1, -0.005, 0.3))
+		# Tail fin.
+		var fin := _part(ship, PrismMesh.new(), hull_mat, Vector3(sx * 0.1, 0.06, 0.2))
+		fin.scale = Vector3(0.012, 0.09, 0.12)
+		fin.rotation_degrees = Vector3(0, 0, sx * -12.0)
+		_part(ship, _box(Vector3(0.014, 0.014, 0.1)), edge, Vector3(sx * 0.11, 0.1, 0.22))
+	# Spine stripe and canopy.
+	_part(ship, _box(Vector3(0.016, 0.012, 0.3)), pink, Vector3(0, 0.052, 0.04))
+	var canopy := _part(ship, _sphere(0.05, 12), _mat("ship_cockpit", _glow.bind(Color(0.3, 0.85, 1.0), 1.5)), Vector3(0, 0.05, -0.08))
+	canopy.scale = Vector3(0.9, 0.7, 2.0)
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.3, 0.9, 1.0)
 	light.omni_range = 4.0
-	light.light_energy = 0.25
-	light.position = Vector3(0, -0.3, 0.6)
+	light.light_energy = 0.6
+	light.position = Vector3(0, 0.5, 0.9)
 	ship.add_child(light)
 	trail_mesh = ImmediateMesh.new()
 	ship_trail = MeshInstance3D.new()
@@ -372,6 +394,35 @@ func _build_ship() -> void:
 	ship_trail.material_override = tm
 	ship_trail.extra_cull_margin = 16384.0
 	add_child(ship_trail)
+
+## The fighter's main body: one flat-shaded mesh of hull + wings, nose at -Z.
+static func _ship_mesh() -> ArrayMesh:
+	var nose := Vector3(0, 0.0, -0.42)
+	var top := Vector3(0, 0.06, 0.02)
+	var bot := Vector3(0, -0.04, 0.04)
+	var tail := Vector3(0, 0.03, 0.26)
+	var tail_b := Vector3(0, -0.02, 0.26)
+	var tris := []
+	for sx in [-1.0, 1.0]:
+		var shoulder := Vector3(sx * 0.08, 0.0, -0.05)
+		var tip := Vector3(sx * 0.3, -0.015, 0.2)
+		var root := Vector3(sx * 0.09, 0.0, 0.26)
+		var f := [[nose, shoulder, top], [nose, bot, shoulder], [shoulder, root, top], [top, root, tail],
+			[shoulder, bot, root], [bot, tail_b, root], [shoulder, tip, root], [shoulder, root, tip],
+			[root, tail, tail_b]]
+		for t in f:
+			tris.append(t if sx > 0 else [t[0], t[2], t[1]])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in tris:
+		var n: Vector3 = (t[2] - t[0]).cross(t[1] - t[0]).normalized()
+		var mid: Vector3 = (t[0] + t[1] + t[2]) / 3.0
+		if n.dot(mid - Vector3(0, 0.01, mid.z)) < 0.0:
+			n = -n
+		for v in t:
+			st.set_normal(n)
+			st.add_vertex(v)
+	return st.commit()
 
 func _build_shots() -> void:
 	laser_mm = MultiMesh.new()

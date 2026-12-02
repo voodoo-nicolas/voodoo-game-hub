@@ -10,7 +10,7 @@ func _snap(out: String, name: String) -> void:
 
 func _fly(g, frames: int) -> void:
 	for i in frames:
-		g.engine.invuln = 9.0
+		g.engine.invuln = 9.0 if i < frames - 2 else 0.0
 		g.engine.shield = 100
 		g.engine.steer(Vector2(sin(i * 0.05) * 0.02, 0.0))
 		await process_frame

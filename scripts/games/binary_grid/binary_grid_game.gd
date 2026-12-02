@@ -17,6 +17,8 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/binary_grid/binary_grid_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://binary_grid_save.json"
+## Recorded sounds from the shared library (STANDARDS: sound library, 2026-12-02).
+const SoundLib = preload("res://scripts/games/binary_grid/sound_lib.gd")
 
 const LEVELS := ["Easy", "Medium", "Hard"]
 const SIZES := [6, 8, 10]
@@ -204,10 +206,10 @@ func _on_board_input(event: InputEvent) -> void:
 		return
 	var i: int = int(p.y) * engine.n + int(p.x)
 	if not engine.cycle(i):
-		_sfx("invalid")
+		SoundLib.play(self, "ui/wrong", -6.0)   # was _sfx("invalid")
 		return
 	hint_cell = -1
-	_sfx("toggle")
+	SoundLib.play(self, "ui/click", -4.0)   # was _sfx("toggle")
 	board.queue_redraw()
 	if engine.solved():
 		_finish()
@@ -223,7 +225,7 @@ func _hint_now() -> bool:
 	if hint_cell < 0:
 		return false
 	hints_used += 1
-	_sfx("notify")
+	SoundLib.play(self, "ui/select", -4.0)   # was _sfx("notify")
 	board.queue_redraw()
 	return true
 

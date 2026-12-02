@@ -14,6 +14,7 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const HomeKit = preload("res://scripts/games/archery/home_kit.gd")
+const ArcheryMenu = preload("res://scripts/games/archery/archery_menu.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/archery/archery_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
@@ -58,6 +59,7 @@ var show_t := 0.0
 var cpu_t := 0.0
 var cpu_goal := Vector2.ZERO
 var last_shot: Dictionary = {}
+var prev_shot: Dictionary = {}   # the arrow before: fades out while the next one flies
 var dragging := false
 ## Skull mode (owner 2026-12-02): night over the range, a skull target, a torch on the flag
 ## pole whose flame streams downwind. Loaded, never preloaded (older apps lack voodoo.gd).
@@ -169,6 +171,9 @@ func _build_ui() -> void:
 	home = HomeKit.new({
 		# Owner's range picture behind a compact menu, the cut-out title as the logo.
 		"art": "res://games/archery/blank.jpg",
+		# Own Landing (owner 2026-12-02, reference styles/5.jpg): dusk range, gold rail, spirit arrow.
+		"landing": "archery",
+		"landing_style": ArcheryMenu,
 		"compact": true,
 		"title": " ",
 		"logo_height": 230,
@@ -206,6 +211,7 @@ func _restart() -> void:
 	end_dialog.visible = false
 	end_t = 0.0
 	last_shot = {}
+	prev_shot = {}
 	_begin_turn()
 
 func _name_of(p: int) -> String:
@@ -239,6 +245,7 @@ func _on_ready() -> void:
 	_start_aiming()
 
 func _fire(at: Vector2) -> void:
+	prev_shot = last_shot
 	last_shot = engine.shoot(at)
 	last_shot["aim"] = at
 	state = "fly"
@@ -433,7 +440,7 @@ func _fly_pos(t: float) -> Vector2:
 	var aim_pt: Vector2 = c + (last_shot["aim"] as Vector2) * r
 	var hit: Vector2 = c + (last_shot["pos"] as Vector2) * r
 	var e := 1.0 - (1.0 - t) * (1.0 - t)
-	return _nock_tip().lerp(aim_pt, e) + (hit - aim_pt) * t * t - Vector2(0, sin(t * PI) * size.y * 0.06)
+	return _nock_tip().lerp(aim_pt, e) + (hit - aim_pt) * t * t - Vector2(0, sin(t * PI) * size.y * 0.015)  # flat flight (owner 2026-12-02; was 0.06)
 
 ## Camera: [zoom, focus (world), anchor (screen)]: world point `focus` is drawn at `anchor`.
 ## Aiming = whole range from the shooting line. Flight = rides along with the arrow and pushes
@@ -476,7 +483,20 @@ func _draw() -> void:
 		_draw_night_sky()
 	var ca := clampf((z - 1.6) / 1.2, 0.0, 1.0)
 	if ca > 0.0:
+		# (Owner 2026-12-02: a blue box showed round the close-up when zoomed in: the picture is
+		# smaller than the zoomed screen, so the range's flat sky showed past it.) A copy of the
+		# close-up that covers the whole screen goes under it first.
+		# Same target point on screen, scaled up only as far as needed to cover it.
 		var tk := _target_r() / TARGET_R
+		var cts := TEX_TARGET.get_size()
+		var at := _to_screen(_tc())
+		var sk := tk * z
+		var need := maxf(maxf(at.x / TARGET_C.x, (w - at.x) / (cts.x - TARGET_C.x)),
+			maxf(at.y / TARGET_C.y, (h - at.y) / (cts.y - TARGET_C.y)))
+		if need > sk:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			draw_texture_rect(TEX_TARGET, Rect2(at - TARGET_C * need, cts * need), false, tint * Color(1, 1, 1, ca))
+			draw_set_transform((cam[2] as Vector2) - (cam[1] as Vector2) * z, 0.0, Vector2(z, z))
 		draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
 	if voodoo_on:
 		_draw_skull_target()
@@ -486,7 +506,7 @@ func _draw() -> void:
 	_draw_wind_streaks()
 	if voodoo_on:
 		_draw_torch()
-	else:
+	elif ca < 0.5:   # the range's flag doesn't belong in the close-up
 		_draw_flag()
 	_draw_arrows()
 	if voodoo_on:
@@ -745,24 +765,30 @@ func _draw_target() -> void:
 	draw_arc(c, r, 0.0, TAU, 64, Color("111111"), maxf(1.5, r * 0.03))
 
 ## A stuck arrow: thick shaft poking out towards the camera, fletching at the end.
-func _arrow_at(p: Vector2, col: Color) -> void:
+func _arrow_at(p: Vector2, col: Color, a: float = 1.0) -> void:
 	var k := _target_r() / 60.0
+	var m := Color(1, 1, 1, a)
 	var tail := p + Vector2(11, 17) * k
-	draw_line(p, tail, Color("4a2a1c"), 6.0 * k)
-	draw_line(p, tail, Color("8a5236"), 3.0 * k)
+	draw_line(p, tail, Color("4a2a1c") * m, 6.0 * k)
+	draw_line(p, tail, Color("8a5236") * m, 3.0 * k)
 	for off in [Vector2(-7, 2), Vector2(7, -2), Vector2(0, 7)]:
-		draw_line(tail - Vector2(3, 5) * k, tail + off * k, col, 3.5 * k)
-	draw_rect(Rect2(p - Vector2(2.5, 2.5) * k, Vector2(5, 5) * k), Color("333333"))
+		draw_line(tail - Vector2(3, 5) * k, tail + off * k, col * m, 3.5 * k)
+	draw_rect(Rect2(p - Vector2(2.5, 2.5) * k, Vector2(5, 5) * k), Color("333333") * m)
 
 func _draw_arrows() -> void:
 	var c := _tc()
 	var r := _target_r()
-	for p in 2:
-		var n: int = engine.shots[p].size()
-		for i in n:
-			if state == "fly" and i == n - 1 and not last_shot.is_empty() and int(last_shot["player"]) == p:
-				continue
-			_arrow_at(c + engine.shots[p][i]["pos"] * r, P_COLORS[p])
+	# Only the latest arrow stays on the board; the one before fades out while the next flies
+	# (owner 2026-12-02: piled-up arrows hid the bullseye). The end screen shows them all again.
+	if state == "end":
+		for p in 2:
+			for s in engine.shots[p]:
+				_arrow_at(c + s["pos"] * r, P_COLORS[p])
+	elif state == "fly":
+		if not prev_shot.is_empty():
+			_arrow_at(c + prev_shot["pos"] * r, P_COLORS[int(prev_shot["player"])], 1.0 - _fly_k())
+	elif not last_shot.is_empty():
+		_arrow_at(c + last_shot["pos"] * r, P_COLORS[int(last_shot["player"])])
 	if state == "fly" and not last_shot.is_empty():
 		_draw_flying(P_COLORS[int(last_shot["player"])])
 	if state == "show" and not last_shot.is_empty():
@@ -842,35 +868,68 @@ func _draw_bow() -> void:
 	var gy := _grip_y()
 	var pull := minf(hold_t, 1.0) * w * 0.06 if state == "draw" else 0.0
 	var span := h * 0.46
+	# Slim recurve (owner 2026-12-02: the old fat coloured limbs were ugly): tapered dark-wood
+	# limbs with a light edge, a thin player-colour inlay, horn tips, a shaped riser.
 	var limb := PackedVector2Array()
-	for i in 17:
-		var t := lerpf(-1.0, 1.0, i / 16.0)
+	var halfw := PackedFloat32Array()
+	for i in 25:
+		var t := lerpf(-1.0, 1.0, i / 24.0)
 		var at := absf(t)
-		var x := bx + w * 0.16 * pow(at, 1.7) - w * 0.05 * maxf(0.0, at - 0.86) / 0.14
+		var x := bx + w * 0.15 * pow(at, 1.8) - w * 0.045 * pow(maxf(0.0, at - 0.84) / 0.16, 1.5)
 		limb.append(Vector2(x, gy + t * span))
-	var nock := Vector2(bx + w * 0.16 + pull, gy)
+		halfw.append(lerpf(11.0, 3.5, at))
+	var nock := Vector2(bx + w * 0.15 + pull, gy)
 	# String first (behind the limbs).
-	draw_polyline(PackedVector2Array([limb[0], nock, limb[16]]), Color("f3eee2"), 3.0)
-	draw_polyline(limb, Color("111111"), 30.0)
-	draw_polyline(limb, col, 22.0)
-	draw_polyline(limb, col.lightened(0.35), 6.0)
-	# Riser + grip.
-	var rh := h * 0.13
-	draw_rect(Rect2(bx - 16, gy - rh, 32, rh * 2.0), Color("111111"))
-	draw_rect(Rect2(bx - 12, gy - rh + 4, 24, rh * 2.0 - 8), Color("8a4a2c"))
-	draw_rect(Rect2(bx - 12, gy - rh * 0.35, 24, rh * 0.7), Color("3b2a22"))
-	for i in 4:
-		draw_line(Vector2(bx - 12, gy - rh * 0.3 + i * rh * 0.2), Vector2(bx + 12, gy - rh * 0.2 + i * rh * 0.2), Color("5b4436"), 3.0)
-	draw_rect(Rect2(bx - 22, gy - rh * 0.55, 10, 14), Color("cfd4da"))   # arrow rest
+	draw_polyline(PackedVector2Array([limb[0], nock, limb[24]]), Color(0.1, 0.08, 0.06, 0.5), 4.0)
+	draw_polyline(PackedVector2Array([limb[0], nock, limb[24]]), Color("efe8d8"), 2.0)
+	for half in [[0, 12], [12, 24]]:
+		var edge_l := PackedVector2Array()
+		var edge_r := PackedVector2Array()
+		for i in range(half[0], half[1] + 1):
+			var prev: Vector2 = limb[maxi(i - 1, 0)]
+			var nxt: Vector2 = limb[mini(i + 1, 24)]
+			var n := (nxt - prev).normalized().orthogonal()
+			edge_l.append(limb[i] + n * halfw[i])
+			edge_r.append(limb[i] - n * halfw[i])
+		edge_r.reverse()
+		var poly := edge_l + edge_r
+		draw_colored_polygon(poly, Color("2a170e"))
+		var core := PackedVector2Array()
+		for i in range(half[0], half[1] + 1):
+			core.append(limb[i] + Vector2(-halfw[i] * 0.35, 0))
+		draw_polyline(core, Color("7a4527"), 5.0)
+		draw_polyline(core, Color("b57a48"), 1.6)
+		var inlay := PackedVector2Array()
+		for i in range(half[0], half[1] + 1):
+			if absf(lerpf(-1.0, 1.0, i / 24.0)) < 0.55:
+				inlay.append(limb[i] + Vector2(halfw[i] * 0.3, 0))
+		if inlay.size() > 1:
+			draw_polyline(inlay, col, 2.5)
+	for tip_i in [0, 24]:
+		draw_circle(limb[tip_i], 5.0, Color("e9dcc0"))
+	# Riser + leather grip.
+	var rh := h * 0.12
+	var riser := PackedVector2Array([Vector2(bx - 7, gy - rh * 1.05), Vector2(bx + 9, gy - rh * 1.05),
+		Vector2(bx + 13, gy - rh * 0.4), Vector2(bx + 13, gy + rh * 0.4), Vector2(bx + 9, gy + rh * 1.05),
+		Vector2(bx - 7, gy + rh * 1.05), Vector2(bx - 15, gy + rh * 0.3), Vector2(bx - 15, gy - rh * 0.55)])
+	draw_colored_polygon(riser, Color("2a170e"))
+	draw_colored_polygon(PackedVector2Array([Vector2(bx - 4, gy - rh * 0.95), Vector2(bx + 7, gy - rh * 0.95),
+		Vector2(bx + 10, gy - rh * 0.4), Vector2(bx + 10, gy + rh * 0.4), Vector2(bx + 7, gy + rh * 0.95),
+		Vector2(bx - 4, gy + rh * 0.95), Vector2(bx - 11, gy + rh * 0.3), Vector2(bx - 11, gy - rh * 0.5)]), Color("6b3a20"))
+	draw_rect(Rect2(bx - 11, gy - rh * 0.3, 21, rh * 0.62), Color("1e1612"))
+	for i in 5:
+		var yy := gy - rh * 0.26 + i * rh * 0.135
+		draw_line(Vector2(bx - 11, yy), Vector2(bx + 10, yy + 4), Color("3a2c24"), 2.0)
+	draw_rect(Rect2(bx - 16, gy - rh * 0.52, 7, 8), Color("d8c9a0"))   # arrow rest
 	# Nocked arrow, side-on.
 	if state == "idle" or state == "draw" or state == "cpu":
 		var tip := Vector2(bx - w * 0.1 + pull, gy - rh * 0.48)
 		var nk := Vector2(nock.x, gy - rh * 0.48)
-		draw_line(tip, nk, Color("111111"), 12.0)
-		draw_line(tip, nk, Color("8a5236"), 7.0)
-		draw_colored_polygon(PackedVector2Array([tip + Vector2(-26, 0), tip + Vector2(2, -11), tip + Vector2(2, 11)]), Color("cfd4da"))
-		draw_colored_polygon(PackedVector2Array([nk + Vector2(-46, 0), nk + Vector2(-8, -18), nk + Vector2(0, -18), nk + Vector2(-10, 0)]), col)
-		draw_colored_polygon(PackedVector2Array([nk + Vector2(-46, 0), nk + Vector2(-8, 18), nk + Vector2(0, 18), nk + Vector2(-10, 0)]), Color.WHITE)
+		draw_line(tip, nk, Color("2a170e"), 7.0)
+		draw_line(tip, nk, Color("a8693f"), 3.5)
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(-20, 0), tip + Vector2(2, -7), tip + Vector2(2, 7)]), Color("cfd4da"))
+		draw_colored_polygon(PackedVector2Array([nk + Vector2(-38, -2), nk + Vector2(-8, -12), nk + Vector2(-2, -12), nk + Vector2(-8, -2)]), col)
+		draw_colored_polygon(PackedVector2Array([nk + Vector2(-38, 2), nk + Vector2(-8, 12), nk + Vector2(-2, 12), nk + Vector2(-8, 2)]), Color("f2efe6"))
 
 func _draw_hud() -> void:
 	var f := ThemeDB.fallback_font

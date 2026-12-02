@@ -28,17 +28,39 @@ const TEAL := Color("2bf0ff")
 const MAGENTA := Color("ff2bd6")
 const GATE_SHAPES := ["●", "▲", "■"]
 
-## Shop balls: core colour, glow colour. The first is free. "rainbow" shifts hue.
+## Shop balls: core colour, glow colour. The first is free. "rainbow" shifts hue;
+## "pattern" = a special ball drawn by the world's BALL_SHADER ("skull" = the 3D skull).
+## [2026-12-02] Owner's prices: 2500 🪙 each colour ball, 5000 🪙 each special ball.
+## (Were 40 / 60 / 80 / 100 / 140 / 180 / 250 / 400; balls already bought stay owned: ids unchanged.)
+const BALL_PRICE := 2500
+const SPECIAL_PRICE := 5000
+const FX_PRICE := 2500
 const BALLS := [
 	{"id": "volt", "name": "Volt", "cost": 0, "a": Color("0a4dff"), "b": Color("7ff6ff")},
-	{"id": "pulse", "name": "Magenta Pulse", "cost": 40, "a": Color("5a0a6e"), "b": Color("ff4fe0")},
-	{"id": "solar", "name": "Solar Flare", "cost": 60, "a": Color("7a2400"), "b": Color("ffb43c")},
-	{"id": "toxic", "name": "Toxic", "cost": 80, "a": Color("0c4a12"), "b": Color("6dff5a")},
-	{"id": "ice", "name": "Ice Prism", "cost": 100, "a": Color("9fdcff"), "b": Color("ffffff")},
-	{"id": "uv", "name": "Ultraviolet", "cost": 140, "a": Color("1c0560"), "b": Color("a77bff")},
-	{"id": "blood", "name": "Blood Moon", "cost": 180, "a": Color("3a0006"), "b": Color("ff3045")},
-	{"id": "gold", "name": "Gold Rush", "cost": 250, "a": Color("6b4300"), "b": Color("ffe066")},
-	{"id": "prism", "name": "Prism", "cost": 400, "a": Color("ffffff"), "b": Color("ffffff"), "rainbow": true},
+	{"id": "pulse", "name": "Magenta Pulse", "cost": BALL_PRICE, "a": Color("5a0a6e"), "b": Color("ff4fe0")},
+	{"id": "solar", "name": "Solar Flare", "cost": BALL_PRICE, "a": Color("7a2400"), "b": Color("ffb43c")},
+	{"id": "toxic", "name": "Toxic", "cost": BALL_PRICE, "a": Color("0c4a12"), "b": Color("6dff5a")},
+	{"id": "ice", "name": "Ice Prism", "cost": BALL_PRICE, "a": Color("9fdcff"), "b": Color("ffffff")},
+	{"id": "uv", "name": "Ultraviolet", "cost": BALL_PRICE, "a": Color("1c0560"), "b": Color("a77bff")},
+	{"id": "blood", "name": "Blood Moon", "cost": BALL_PRICE, "a": Color("3a0006"), "b": Color("ff3045")},
+	{"id": "gold", "name": "Gold Rush", "cost": BALL_PRICE, "a": Color("6b4300"), "b": Color("ffe066")},
+	{"id": "prism", "name": "Prism", "cost": SPECIAL_PRICE, "a": Color("ffffff"), "b": Color("ffffff"), "rainbow": true},
+	{"id": "skull", "name": "Skull Ball", "cost": SPECIAL_PRICE, "a": Color("e0d8c0"), "b": Color("4dff6a"), "pattern": "skull"},
+	{"id": "soccer", "name": "Soccer Ball", "cost": SPECIAL_PRICE, "a": Color("f2f2f2"), "b": Color("ffffff"), "pattern": "soccer"},
+	{"id": "smiley", "name": "Smiley", "cost": SPECIAL_PRICE, "a": Color("ffd21a"), "b": Color("ffb000"), "pattern": "smiley"},
+	{"id": "eye", "name": "Eyeball", "cost": SPECIAL_PRICE, "a": Color("f6f2ea"), "b": Color("2bb3ff"), "pattern": "eye"},
+	{"id": "disco", "name": "Disco Ball", "cost": SPECIAL_PRICE, "a": Color("8a8f9a"), "b": Color("ff6bf0"), "pattern": "disco"},
+	{"id": "eight", "name": "Eight Ball", "cost": SPECIAL_PRICE, "a": Color("050505"), "b": Color("7ff6ff"), "pattern": "eight"},
+]
+## Shop effects on the ball (one at a time; the first is "none", free).
+const EFFECTS := [
+	{"id": "", "name": "No effect", "cost": 0, "c": Color(1, 1, 1, 0.4)},
+	{"id": "fire", "name": "Fire Tail", "cost": FX_PRICE, "c": Color("ff7a1a")},
+	{"id": "rainbow", "name": "Rainbow Sparkles", "cost": FX_PRICE, "c": Color("ff4fe0"), "rainbow": true},
+	{"id": "stars", "name": "Star Dust", "cost": FX_PRICE, "c": Color("ffe066")},
+	{"id": "frost", "name": "Frost Trail", "cost": FX_PRICE, "c": Color("bfe8ff")},
+	{"id": "plasma", "name": "Plasma Sparks", "cost": FX_PRICE, "c": Color("b84dff")},
+	{"id": "comet", "name": "Comet Tail", "cost": FX_PRICE, "c": Color("7ff6ff"), "rainbow": true},
 ]
 
 var info = null
@@ -165,12 +187,20 @@ func _build_ui() -> void:
 		"accent": HomeKit.CYAN,
 		"subtitle": "Roll the neon roads of the megacity. Loops, saws, lasers: how far can you go?",
 		# "logo": _draw_home_logo,  # [2026-12-02] off: the key art is the hero picture now
+		# [2026-12-02] Owner: one Play button; the speed starts slow and keeps rising.
+		# "modes": [
+		# 	{"text": "▶  " + tr("Easy"), "sub": "Slower start", "action": _start.bind(0)},
+		# 	{"text": "▶  " + tr("Normal"), "action": _start.bind(1)},
+		# 	{"text": "▶  " + tr("Hard"), "sub": "Faster and busier", "action": _start.bind(2)},
+		# ],
+		# "more": [["🛒 Shop", HomeKit.GOLD, _open_shop]],
 		"modes": [
-			{"text": "▶  " + tr("Easy"), "sub": "Slower start", "action": _start.bind(0)},
-			{"text": "▶  " + tr("Normal"), "action": _start.bind(1)},
-			{"text": "▶  " + tr("Hard"), "sub": "Faster and busier", "action": _start.bind(2)},
+			{"text": "▶  " + tr("Play"), "sub": "Starts slow, gets faster and faster", "action": _start.bind(1)},
 		],
-		"more": [["🛒 Shop", HomeKit.GOLD, _open_shop]],
+		# The Shop right under Play (a card: opens the screen, starts nothing).
+		"play": [
+			{"text": "🛒 " + tr("Shop"), "sub": "Balls and ball effects", "action": _open_shop, "card": true},
+		],
 		"restart": _new_run,
 		"helps": [
 			{"text": "🛡 Shield", "how": "Your next crash or fall is forgiven once: the ball hops back onto the road.", "action": _help_shield},
@@ -302,7 +332,8 @@ func _game_over() -> void:
 		info.add("Games played")
 		info.add("Gems collected", engine.gems)
 		info.add("Gates passed", engine.gates_passed)
-		info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())
+		# info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())  # [2026-12-02] one mode now
+		info.high("Best score", engine.score())
 		if info.high("Best distance", d):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
@@ -458,11 +489,12 @@ func _draw_powerups(s: Vector2) -> void:
 
 func _load_progress() -> void:
 	var d = SaveUtil.read(PROGRESS_PATH)
-	progress = {"wallet": 0, "earned": 0, "ball": 0, "owned": []}
+	progress = {"wallet": 0, "earned": 0, "ball": 0, "owned": [], "fx": 0}
 	if d is Dictionary:
 		progress.wallet = maxi(0, int(d.get("wallet", 0)))
 		progress.earned = maxi(0, int(d.get("earned", 0)))
 		progress.ball = clampi(int(d.get("ball", 0)), 0, BALLS.size() - 1)
+		progress.fx = clampi(int(d.get("fx", 0)), 0, EFFECTS.size() - 1)
 		if d.get("owned") is Array:
 			progress.owned = d.owned
 	_apply_ball()
@@ -481,7 +513,8 @@ func _save_progress() -> void:
 func _apply_ball() -> void:
 	if world:
 		var b: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
-		world.set_ball(b.a, b.b, b.get("rainbow", false))
+		world.set_ball(b.a, b.b, b.get("rainbow", false), str(b.get("pattern", "")))
+		world.set_fx(str(EFFECTS[clampi(int(progress.get("fx", 0)), 0, EFFECTS.size() - 1)].id))
 
 func _pay(n: int) -> void:
 	last_reward = maxi(0, n)
@@ -517,13 +550,27 @@ func _fill_shop() -> void:
 		var sk := HomeKit.label(tr("Skull Mode rolls a skull: your ball's colour shows again in Classic."), 18, Color(0.7, 1.0, 0.7, 0.8))
 		sk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		shop_body.add_child(sk)
-	shop_body.add_child(HomeKit.label(tr("Balls").to_upper(), 22, Color(1, 1, 1, 0.55)))
-	for k in BALLS.size():
-		var b: Dictionary = BALLS[k]
-		var owned: bool = int(b.cost) == 0 or (progress.get("owned", []) as Array).has(str(b.id))
-		var using: bool = int(progress.get("ball", 0)) == k
-		var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(b.cost))
-		shop_body.add_child(_shop_row(tr(str(b.name)), [b.a, b.b, b.get("rainbow", false)], btxt, using, _buy_ball.bind(k)))
+	# shop_body.add_child(HomeKit.label(tr("Balls").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	# [2026-12-02] Three sections: colour balls, special balls, ball effects.
+	var owned_ids: Array = progress.get("owned", [])
+	for sec in [[tr("Colour balls"), false], [tr("Special balls"), true]]:
+		shop_body.add_child(HomeKit.label(str(sec[0]).to_upper(), 22, Color(1, 1, 1, 0.55)))
+		for k in BALLS.size():
+			var b: Dictionary = BALLS[k]
+			if (int(b.cost) == SPECIAL_PRICE) != sec[1]:
+				continue
+			var owned: bool = int(b.cost) == 0 or owned_ids.has(str(b.id))
+			var using: bool = int(progress.get("ball", 0)) == k
+			var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(b.cost))
+			shop_body.add_child(_shop_row(tr(str(b.name)), [b.a, b.b, b.get("rainbow", false), str(b.get("pattern", "")), ""], btxt, using, _buy_ball.bind(k)))
+	shop_body.add_child(HomeKit.label(tr("Ball effects").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	var cur: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
+	for k in EFFECTS.size():
+		var e: Dictionary = EFFECTS[k]
+		var owned: bool = int(e.cost) == 0 or owned_ids.has("fx_" + str(e.id))
+		var using: bool = int(progress.get("fx", 0)) == k
+		var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(e.cost))
+		shop_body.add_child(_shop_row(tr(str(e.name)), [cur.a, cur.b, cur.get("rainbow", false), str(cur.get("pattern", "")), e], btxt, using, _buy_fx.bind(k)))
 
 ## A row: ball picture, name, and the button. A price asks first ("Buy? 40 🪙"): the second tap buys.
 func _shop_row(title: String, swatch: Array, btxt: String, off: bool, action: Callable) -> Control:
@@ -565,16 +612,61 @@ func _draw_swatch(c: Control) -> void:
 	var cols: Array = c.get_meta("cols")
 	var a: Color = cols[0]
 	var g: Color = cols[1]
+	var pat: String = cols[3] if cols.size() > 3 else ""
+	var e = cols[4] if cols.size() > 4 else ""
 	var r := c.size.y * 0.42
 	var o := Vector2(c.size.x - r - 4.0, c.size.y / 2.0)
 	if cols[2]:
 		a = Color.from_hsv(fmod(clock * 0.2, 1.0), 0.8, 1.0)
 		g = Color.from_hsv(fmod(clock * 0.2 + 0.4, 1.0), 0.6, 1.0)
 		c.queue_redraw()
-	c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -r * 0.8), o + Vector2(0, r * 0.8), Vector2(2, o.y)]), Color(g, 0.35))
+	if e is Dictionary:
+		# Effect row: the player's ball with that effect streaming behind it.
+		var ec: Color = e.c
+		for i in 9:
+			var t := float(i) / 8.0
+			var p := Vector2(o.x - r - t * (c.size.x - r * 2.4), o.y + sin(t * 9.0 + clock * 6.0) * r * 0.35 * t)
+			if e.get("rainbow", false):
+				ec = Color.from_hsv(fmod(t + clock * 0.3, 1.0), 0.7, 1.0)
+			if str(e.id) != "":
+				c.draw_circle(p, r * (0.32 - t * 0.2), Color(ec, 0.9 - t * 0.8))
+		if str(e.id) != "":
+			c.queue_redraw()
+	else:
+		c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -r * 0.8), o + Vector2(0, r * 0.8), Vector2(2, o.y)]), Color(g, 0.35))
 	c.draw_circle(o, r * 1.2, Color(g, 0.25))
 	c.draw_circle(o, r, a)
-	c.draw_arc(o, r * 0.7, -1.0, 1.2, 12, g, 3.0)
+	match pat:
+		"skull":
+			for sx in [-1.0, 1.0]:
+				c.draw_circle(o + Vector2(sx * r * 0.36, -r * 0.05), r * 0.24, Color(0.05, 0.0, 0.05))
+				c.draw_circle(o + Vector2(sx * r * 0.36, -r * 0.05), r * 0.08, g)
+			c.draw_rect(Rect2(o + Vector2(-r * 0.4, r * 0.45), Vector2(r * 0.8, r * 0.18)), Color(0.1, 0.05, 0.05))
+		"soccer":
+			c.draw_circle(o, r * 0.32, Color(0.05, 0.05, 0.05))
+			for i in 5:
+				var d := Vector2.from_angle(i * TAU / 5.0 - PI / 2.0)
+				c.draw_line(o + d * r * 0.32, o + d * r, Color(0.3, 0.3, 0.3), 2.0)
+		"smiley":
+			for sx in [-1.0, 1.0]:
+				c.draw_circle(o + Vector2(sx * r * 0.3, -r * 0.25), r * 0.1, Color(0.15, 0.06, 0.0))
+			c.draw_arc(o + Vector2(0, -r * 0.05), r * 0.5, 0.35, PI - 0.35, 12, Color(0.15, 0.06, 0.0), 3.0)
+		"eye":
+			c.draw_circle(o, r * 0.45, g)
+			c.draw_circle(o, r * 0.2, Color.BLACK)
+		"disco":
+			for i in 6:
+				for j in 6:
+					var p := o + Vector2(i - 2.5, j - 2.5) * r * 0.3
+					if p.distance_to(o) < r * 0.9:
+						c.draw_rect(Rect2(p - Vector2.ONE * r * 0.11, Vector2.ONE * r * 0.22), Color.from_hsv(fmod(i * 0.13 + j * 0.29 + clock * 0.3, 1.0), 0.3, 0.6 + 0.4 * sin(clock * 3.0 + i * 2.0 + j)))
+			c.queue_redraw()
+		"eight":
+			c.draw_circle(o, r * 0.45, Color(0.97, 0.97, 0.97))
+			c.draw_arc(o + Vector2(0, -r * 0.12), r * 0.1, 0, TAU, 12, Color.BLACK, 2.0)
+			c.draw_arc(o + Vector2(0, r * 0.13), r * 0.13, 0, TAU, 12, Color.BLACK, 2.0)
+		_:
+			c.draw_arc(o, r * 0.7, -1.0, 1.2, 12, g, 3.0)
 	c.draw_arc(o, r, 0, TAU, 24, g, 2.0)
 	c.draw_circle(o - Vector2(r, r) * 0.35, r * 0.22, Color(1, 1, 1, 0.8))
 
@@ -603,6 +695,30 @@ func _buy_ball(k: int) -> void:
 		progress["owned"] = owned
 		_lib("reward/coin_plingy")
 	progress["ball"] = k
+	_save_progress()
+	_apply_ball()
+	_update()
+	_fill_shop()
+
+func _buy_fx(k: int) -> void:
+	var e: Dictionary = EFFECTS[k]
+	var key := "fx_" + str(e.id)
+	var owned: Array = progress.get("owned", [])
+	if int(e.cost) > 0 and not owned.has(key):
+		if int(progress.get("wallet", 0)) < int(e.cost):
+			var d := AcceptDialog.new()
+			d.dialog_text = tr("Not enough coins yet: play a few more runs.")
+			add_child(d)
+			d.confirmed.connect(d.queue_free)
+			d.canceled.connect(d.queue_free)
+			d.popup_centered()
+			_fill_shop()
+			return
+		progress["wallet"] = int(progress.get("wallet", 0)) - int(e.cost)
+		owned.append(key)
+		progress["owned"] = owned
+		_lib("reward/coin_plingy")
+	progress["fx"] = k
 	_save_progress()
 	_apply_ball()
 	_update()

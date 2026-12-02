@@ -16,6 +16,10 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const SoundLib = preload("res://scripts/games/bird_hop/sound_lib.gd")
 const BEST_PATH := "user://bird_hop_best.json"
+## Cloud progress (STANDARDS §18, 2026-12-02): the best score follows the account.
+## APK-side: loaded guarded (older apps stay local).
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
+var cloud: Node = null
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
@@ -40,6 +44,10 @@ func _ready() -> void:
 		best = int(data.get("best", 0))
 	_make_city()
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("bird_hop", BEST_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	_start()  # frozen behind the Home screen until Play
 	_music("lively")
 
@@ -141,6 +149,8 @@ func _process(delta: float) -> void:
 		if engine.score > best:
 			best = engine.score
 			SaveUtil.write(BEST_PATH, {"best": best})
+			if cloud:
+				cloud.saved()
 		if info:
 			info.add("Games played")
 			info.best("Best score", best)
@@ -274,7 +284,8 @@ func _build_home() -> void:
 		"help": preload("res://scripts/games/bird_hop/bird_hop_help.gd"),
 		"info": info,
 		"accent": HomeKit.GOLD,
-		"art": "res://games/bird_hop/landing_bg.jpg",
+		# "art": "res://games/bird_hop/landing_bg.jpg",   (before the owner's neon picture, 2026-12-02)
+		"art": "res://games/bird_hop/landing_owner.jpg",
 		"subtitle": "Tap to flap. Slip through the gaps.",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "▶  Play", "sub": "Tap anywhere to fly", "action": _start}],
@@ -339,3 +350,13 @@ func _help_life() -> bool:
 	over_dialog.visible = false
 	_sfx("powerup")
 	return true
+
+## Cloud copy vs device copy: the higher best score wins.
+func _progress_score(d: Dictionary) -> int:
+	return int(d.get("best", 0))
+
+## The cloud copy replaced the file: read the best score again.
+func _on_cloud_progress() -> void:
+	var data = SaveUtil.read(BEST_PATH)
+	if data != null:
+		best = maxi(best, int(data.get("best", 0)))

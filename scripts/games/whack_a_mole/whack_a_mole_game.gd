@@ -13,6 +13,9 @@ const Ui = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const BEST_PATH := "user://whackamole_best.json"
+const SoundLib = preload("res://scripts/games/whack_a_mole/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
+const LIB_SOUNDS := {"hit": "impact/punch_medium", "tap": "impact/wood_light"}
 const COLOR_HOLE := Color(0.07, 0.05, 0.16)
 const COLOR_HOLE_VOODOO := Color(0.2, 0.1, 0.24)
 const COLOR_MOLE := Color(0.5, 0.32, 0.15)
@@ -475,7 +478,9 @@ func _build_home() -> void:
 		"help": preload("res://scripts/games/whack_a_mole/whack_a_mole_help.gd"),
 		"info": info,
 		"accent": HomeKit.GOLD,
-		"art": "res://games/whack_a_mole/landing_bg.jpg",
+		# "art": "res://games/whack_a_mole/landing_bg.jpg",
+		"art": "res://games/whack_a_mole/landing_owner.jpg",  # owner picture 2026-12-02
+		"compact": true,
 		"subtitle": "Whack as many moles as you can in 30 seconds!",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "🔨  Play", "sub": "30-second round", "action": _start_round}],
@@ -507,6 +512,9 @@ func _draw_home_logo(c: Control) -> void:
 	HomeKit.glow_rect(c, Rect2(ctr + Vector2(h * 0.08, -h * 0.72), Vector2(h * 0.26, h * 0.16)), HomeKit.CYAN, 2.5, 0.2)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
