@@ -10091,6 +10091,39 @@
    "proof": "media/licenses/fonts/cinzeldecorative-OFL.txt",
    "url": "https://github.com/google/fonts/tree/main/ofl/cinzeldecorative",
    "date": "2026-12-01"
+  },
+  {
+   "file": "games/archery/blank.jpg",
+   "what": "Archery Master: range without title (play background)",
+   "source": "owner art sent in chat 2026-12-02",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/archery/target.jpg",
+   "what": "Archery Master: target close-up (zoom on a shot)",
+   "source": "owner art sent in chat 2026-12-02",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/archery/title.png",
+   "what": "Archery Master: \"Archery Master\" title, cut from the owner's title screen (diff against the blank range)",
+   "source": "owner art sent in chat 2026-12-02",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
   }
  ]
 }

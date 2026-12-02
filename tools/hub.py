@@ -680,6 +680,7 @@ NO_CLOUD_SAVE = {
     "air_hockey": "single matches to 7, no levels or unlocks; only stats (synced by the kit)",
     "alien_attack": "endless waves, no levels or unlocks; best score is a kit stat (synced)",
     "anagrams": "10-word rounds, no levels or unlocks; best score is a kit stat (synced)",
+    "archery": "single six-arrow duels, no levels or unlocks; only stats (synced by the kit)",
 }
 
 NO_HELPS = {

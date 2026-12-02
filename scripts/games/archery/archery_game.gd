@@ -2,8 +2,12 @@ extends Control
 
 ## Archery Master: six arrows each, closest to the middle wins. Drag to aim, let go to
 ## fire, read the wind. Vs the computer (Easy/Normal/Hard) or two players passing the phone.
-## All art is drawn in code (flat-vector scenery, target, bow), nothing imported.
-## Landing menu style: S6 Stone Slabs (docs/MENU_STYLES.md): casual flat-vector look.
+## Owner's art (2026-12-02, games/archery/): blank.jpg = the range (Landing + play),
+## target.jpg = the close-up the camera zooms into on a shot, title.png = the title cut out of
+## the owner's title screen. Landing = the range + title + a compact menu; Play fades the title
+## out over the same picture; a shot zooms into the close-up; the end zooms back out and fades
+## the title and a small result card in. Bow, arrows, flag, crosshair still drawn in code.
+## (Earlier: all art drawn in code, Landing style S6 Stone Slabs.)
 
 const ArcheryEngine = preload("res://scripts/games/archery/archery_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -18,7 +22,24 @@ const LEVELS := ["Easy", "Normal", "Hard"]
 const P_COLORS := [Color("ff5a4e"), Color("12b8ff")]
 const FLY_TIME := 0.95   # long enough for the camera to ride along with the arrow
 const SHOW_TIME := 1.6
-const ZOOM_MAX := 3.2    # camera push-in on the hit, like the reference game
+const ZOOM_MAX := 4.5    # camera push-in on the hit: deep enough for the close-up picture
+## Owner art. Measured: target centre + outer (white) ring radius in each picture, in its pixels.
+const TEX_BLANK := preload("res://games/archery/blank.jpg")
+const TEX_TARGET := preload("res://games/archery/target.jpg")
+const TEX_TITLE := preload("res://games/archery/title.png")
+const BLANK_C := Vector2(876.8, 496.0)
+const BLANK_R := 38.2
+const BLANK_POLE := [Vector2(950, 425), Vector2(950, 558)]  # the flag pole beside the target (top, foot)
+const BLANK_GRASS_Y := 558.0
+const TARGET_C := Vector2(685.5, 332.4)
+const TARGET_R := 178.5
+## Per difficulty (Easy, Normal, Hard; 2 players = Normal): crosshair size (Hard = a point)
+## and how hard the aim sways.
+const CROSS_SIZE := [1.9, 1.0, 0.0]
+const SWAY_K := [0.55, 1.0, 1.75]
+const WIN_WORDS := ["YOU WIN!", "VICTORY!", "GREAT JOB!", "CONGRATS!", "GOOD JOB!"]
+## Recorded sounds from the shared library: string creak, release whoosh, hit thunk, miss thud.
+const SoundLib = preload("res://scripts/games/archery/sound_lib.gd")
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
@@ -38,6 +59,11 @@ var cpu_t := 0.0
 var cpu_goal := Vector2.ZERO
 var last_shot: Dictionary = {}
 var dragging := false
+var title_a := 0.0     # the title over the range: fades out when play starts, back in at the end
+var end_t := 0.0       # time since the match ended (title back, then the result card)
+var end_word := ""
+var end_card: PanelContainer
+var end_score: Label
 
 var end_dialog: Control
 var pass_cover: Control
@@ -67,11 +93,29 @@ func _build_ui() -> void:
 	pause_btn.pressed.connect(_on_pause)
 	add_child(pause_btn)
 
-	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _restart},
-		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
-	], true)
-	add_child(end_dialog)
+	# Result card (owner 2026-12-02): small, bottom corner, slides in; the big word is drawn
+	# at the top of the screen. (Was a full-screen UI.build_dialog.)
+	end_card = PanelContainer.new()
+	var cb := StyleBoxFlat.new()
+	cb.bg_color = Color(0.08, 0.12, 0.2, 0.82)
+	cb.set_corner_radius_all(26)
+	cb.set_content_margin_all(18)
+	end_card.add_theme_stylebox_override("panel", cb)
+	end_card.visible = false
+	var ev := VBoxContainer.new()
+	ev.add_theme_constant_override("separation", 10)
+	end_card.add_child(ev)
+	end_score = Label.new()
+	end_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_score.add_theme_font_size_override("font_size", 28)
+	ev.add_child(end_score)
+	for b in [[tr("▶ Play Again"), _restart, HomeKit.GO], [tr("🏠 Home"), _go_home, HomeKit.BUTTON]]:
+		var btn: Button = HomeKit.neon_button(b[0], b[2], 26, 64)
+		btn.custom_minimum_size.x = 250
+		btn.pressed.connect(b[1])
+		ev.add_child(btn)
+	add_child(end_card)
+	end_dialog = end_card
 
 	# Pass-and-play cover: opaque so the next player can't see the last aim.
 	pass_cover = ColorRect.new()
@@ -105,7 +149,11 @@ func _build_ui() -> void:
 			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
 	modes.append({"text": "👥 2 Players", "sub": "Pass the phone", "multi": true, "action": _new_game.bind(-1)})
 	home = HomeKit.new({
-		"landing": "slabs",
+		# Owner's range picture behind a compact menu, the cut-out title as the logo.
+		"art": "res://games/archery/blank.jpg",
+		"compact": true,
+		"title": " ",
+		"logo_height": 230,
 		"help": HELP,
 		"info": info,
 		"accent": P_COLORS[0],
@@ -132,9 +180,13 @@ func _new_game(level: int) -> void:
 
 func _restart() -> void:
 	engine.reset()
+	# Play starts over the same range picture: the title fades off it (from the Landing and
+	# from the end screen alike).
+	title_a = 1.0 if (state == "idle" or state == "end") and not started else 0.0
 	started = true
 	result_recorded = false
 	end_dialog.visible = false
+	end_t = 0.0
 	last_shot = {}
 	_begin_turn()
 
@@ -171,12 +223,16 @@ func _fire(at: Vector2) -> void:
 	last_shot["aim"] = at
 	state = "fly"
 	fly_t = 0.0
-	_sfx("tick")
+	SoundLib.play(self, "sword/swing_dagger", -4.0)
 
 func _process(delta: float) -> void:
+	if state == "end":
+		_end_step(delta)
+		return
 	if not started:
 		return
 	delta = minf(delta, 0.05)
+	title_a = maxf(0.0, title_a - delta * 1.6)
 	sway_t += delta
 	match state:
 		"draw":
@@ -186,7 +242,10 @@ func _process(delta: float) -> void:
 			if fly_t >= FLY_TIME:
 				state = "show"
 				show_t = 0.0
-				_sfx("hit" if int(last_shot["pts"]) > 0 else "tick")
+				if int(last_shot["pts"]) > 0:
+					SoundLib.play(self, "impact/wood_medium")
+				else:
+					SoundLib.play(self, "impact/soft_medium")
 		"show":
 			show_t += delta
 			if show_t >= SHOW_TIME:
@@ -207,8 +266,17 @@ func _game_over() -> void:
 	result_recorded = true
 	started = false
 	state = "end"
+	end_t = 0.0
 	var w: int = engine.winner
 	var msg: String
+	if w == 2:
+		end_word = tr("DRAW!")
+	elif cpu_level >= 0 and w == 1:
+		end_word = tr("BOT WINS")
+	elif cpu_level >= 0:
+		end_word = tr(WIN_WORDS[randi() % WIN_WORDS.size()])
+	else:
+		end_word = tr("%s WINS!") % _name_of(w)
 	var total: int = engine.score[0]
 	if cpu_level >= 0:
 		if w == 0:
@@ -219,6 +287,12 @@ func _game_over() -> void:
 			msg = tr("It's a draw!")
 		if info:
 			info.result("win" if w == 0 else ("loss" if w == 1 else "draw"))
+			# The shared victory show (banner, rays, confetti) would stack on our result word and
+			# card (owner 2026-12-02): take it straight back off. Guarded: older GameInfo copies.
+			var party = info.get("_party")
+			if party is Node:
+				party.queue_free()
+				info.set("_party", null)
 			info.high("Best match score", total)
 			if w == 0:
 				info.add("Wins (%s)" % LEVELS[cpu_level])
@@ -230,17 +304,44 @@ func _game_over() -> void:
 			msg = tr("%s wins!") % _name_of(w)
 		if info:
 			info.add("2-player games")
-			if w != 2:
-				info.celebrate(msg)
-	msg = "%d : %d\n" % [engine.score[0], engine.score[1]] + msg
-	end_dialog.get_meta("message_label").text = msg
-	end_dialog.visible = true
+			# No info.celebrate() here: the result word + card are enough (owner 2026-12-02).
+	# The card shows the score and the tally; the result itself is the big word at the top.
+	var tally: String = msg.get_slice("\n", 1) if "\n" in msg else ""
+	end_score.text = "%d : %d" % [engine.score[0], engine.score[1]] + ("\n" + tally if tally != "" else "")
+	end_card.visible = false  # _end_step slides it in once the title is back
+
+## After the match: the camera is already back out on the range; the title fades in, then the
+## result card slides in from the right edge.
+func _end_step(delta: float) -> void:
+	end_t += delta
+	title_a = minf(1.0, title_a + delta * 1.4)
+	if end_t > 0.7:
+		if not end_card.visible:
+			end_card.visible = true
+			end_card.reset_size()
+		var k := clampf((end_t - 0.7) / 0.35, 0.0, 1.0)
+		k = 1.0 - (1.0 - k) * (1.0 - k)
+		var cs := end_card.get_combined_minimum_size()
+		var to := Vector2(size.x - cs.x - 28, size.y - cs.y - 60)
+		end_card.position = Vector2(lerpf(size.x + 10, to.x, k), to.y)
+	queue_redraw()
 
 # ---------- input (mouse only: phones also send emulated mouse for touches) ----------
 
 ## Target radius in world units: small and far away, like standing at the shooting line.
 func _target_r() -> float:
-	return minf(size.x * 0.085, size.y * 0.05)
+	return BLANK_R * _art_k()
+
+## The range picture covers the screen (cropped, centred): its scale and top-left corner.
+func _art_k() -> float:
+	var ts := TEX_BLANK.get_size()
+	return maxf(size.x / ts.x, size.y / ts.y)
+
+func _art_o() -> Vector2:
+	return (size - TEX_BLANK.get_size() * _art_k()) / 2.0
+
+func _art_pt(p: Vector2) -> Vector2:
+	return _art_o() + p * _art_k()
 
 ## Aim sensitivity: a drag of this many pixels moves the aim one target radius.
 func _aim_r() -> float:
@@ -255,6 +356,7 @@ func _on_input(event: InputEvent) -> void:
 			dragging = true
 			state = "draw"
 			hold_t = 0.0
+			SoundLib.play(self, "rpg/creak", -10.0)
 		elif not event.pressed and dragging and state == "draw":
 			dragging = false
 			_fire(_shown_aim())
@@ -263,8 +365,14 @@ func _on_input(event: InputEvent) -> void:
 		aim = aim.limit_length(1.6)
 
 func _sway() -> Vector2:
-	var amp := minf(0.04 + 0.025 * hold_t, 0.22)
-	return Vector2(sin(sway_t * 1.9), cos(sway_t * 2.6 + 1.0)) * amp
+	var lv := _lv()
+	var amp := minf(0.04 + 0.025 * hold_t, 0.22) * float(SWAY_K[lv])
+	var sp := 0.8 + 0.25 * lv  # harder = quicker shake too
+	return Vector2(sin(sway_t * 1.9 * sp), cos(sway_t * 2.6 * sp + 1.0)) * amp
+
+## Difficulty index for the aim look: Easy 0, Normal 1, Hard 2; two players play Normal.
+func _lv() -> int:
+	return cpu_level if cpu_level >= 0 else 1
 
 func _shown_aim() -> Vector2:
 	if state == "cpu":
@@ -274,10 +382,10 @@ func _shown_aim() -> Vector2:
 # ---------- drawing ----------
 
 func _horizon() -> float:
-	return size.y * 0.6
+	return _art_pt(Vector2(0, BLANK_GRASS_Y)).y
 
 func _tc() -> Vector2:
-	return Vector2(size.x * 0.5, _horizon() - _target_r() * 1.5)
+	return _art_pt(BLANK_C)
 
 ## Bow geometry (screen space): riser x, grip y.
 func _bow_x() -> float:
@@ -335,33 +443,24 @@ func _draw() -> void:
 	var cam := _cam()
 	var z: float = cam[0]
 	draw_set_transform((cam[2] as Vector2) - (cam[1] as Vector2) * z, 0.0, Vector2(z, z))
-	for m in [[0.05, 0.5], [0.38, 0.7], [0.72, 0.42], [1.0, 0.55]]:
-		var cx: float = w * m[0]
-		var mh: float = h * 0.3 * m[1]
-		draw_colored_polygon(PackedVector2Array([Vector2(cx - mh * 0.9, horizon), Vector2(cx, horizon - mh), Vector2(cx + mh * 0.9, horizon)]),
-			Color("86d3df"))
+	# The owner's range, then the close-up target fading in as the camera pushes in (lined up
+	# so its rings sit exactly on the range's target). The code-drawn mountains, trees, grass
+	# and lines this replaced: _tree() and _draw_target(), kept below.
+	draw_texture_rect(TEX_BLANK, Rect2(_art_o(), TEX_BLANK.get_size() * _art_k()), false)
+	var ca := clampf((z - 1.6) / 1.2, 0.0, 1.0)
+	if ca > 0.0:
+		var tk := _target_r() / TARGET_R
+		draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
 	_draw_wind_streaks()
-	# Back row of trees (small, along the horizon), grass, bushes.
-	for t in [[-0.05, 0.32], [0.1, 0.4], [0.22, 0.3], [0.34, 0.36], [0.66, 0.34], [0.78, 0.42], [0.9, 0.3], [1.04, 0.38]]:
-		_tree(Vector2(w * t[0], horizon), t[1])
-	draw_rect(Rect2(-w, horizon, w * 3.0, h * 2.0), Color("75c944"))
-	for b in [0.0, 0.16, 0.3, 0.7, 0.84, 1.0]:
-		draw_circle(Vector2(w * b, horizon + 2), w * 0.05, Color("2fb54a"))
-	var base := Vector2(w * 0.5, horizon)
-	draw_line(base, Vector2(w * 0.5, h * 1.5), Color.WHITE, 8.0)
-	draw_line(base + Vector2(-w * 0.06, 0), Vector2(-w * 0.6, h * 1.5), Color(1, 1, 1, 0.9), 4.0)
-	draw_line(base + Vector2(w * 0.06, 0), Vector2(w * 1.6, h * 1.5), Color(1, 1, 1, 0.9), 4.0)
-	# Front trees on both sides of the range (bigger = closer).
-	for t in [[0.04, 0.9], [0.2, 0.6], [0.8, 0.64], [0.98, 1.0], [-0.1, 1.4], [1.12, 1.3]]:
-		_tree(Vector2(w * t[0], horizon + h * 0.012 * t[1]), t[1])
 	_draw_flag()
-	_draw_target()
 	_draw_arrows()
 	_draw_crosshair()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_score_pop()
 	_draw_bow()
-	_draw_hud()
+	if state != "end" and title_a < 0.35:
+		_draw_hud()  # waits for the title to fade off first
+	_draw_title()
 
 ## Blocky flat tree: trunk with a branch, two-tone canopy blocks.
 func _tree(foot: Vector2, s: float) -> void:
@@ -393,9 +492,7 @@ func _draw_wind_streaks() -> void:
 ## Flag on a pole beside the target: points downwind, longer and wavier in a strong wind.
 func _draw_flag() -> void:
 	var r := _target_r()
-	var foot := Vector2(_tc().x + r * 2.1, _horizon())
-	var top := foot - Vector2(0, r * 3.6)
-	draw_line(foot, top, Color("555b66"), maxf(2.0, r * 0.06))
+	var top := _art_pt(BLANK_POLE[0])  # the picture's own pole (no pole drawn)
 	var strong := absf(engine.wind) / ArcheryEngine.WIND_MAX
 	var dir := 1.0 if engine.wind >= 0.0 else -1.0
 	var ln := r * (0.4 + 1.1 * strong)
@@ -503,10 +600,15 @@ func _draw_crosshair() -> void:
 	var r := _target_r()
 	var p := c + _shown_aim() * r
 	var col: Color = P_COLORS[engine.turn]
-	var s := r / 60.0
-	draw_arc(p, 11.0 * s, 0.0, TAU, 24, col, 2.5 * s)
-	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		draw_line(p + d * 6.0 * s, p + d * 20.0 * s, col, 3.0 * s)
+	var s := r / 60.0 * float(CROSS_SIZE[_lv()])
+	if s <= 0.0:
+		# Hard: just a point.
+		draw_circle(p, maxf(6.0, r * 0.08), Color(0, 0, 0, 0.55))
+		draw_circle(p, maxf(4.0, r * 0.055), col)
+	else:
+		draw_arc(p, 11.0 * s, 0.0, TAU, 24, col, 2.5 * s)
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			draw_line(p + d * 6.0 * s, p + d * 20.0 * s, col, 3.0 * s)
 	if state == "idle":
 		var f := ThemeDB.fallback_font
 		draw_string(f, Vector2(0, size.y * 0.86), tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(0.1, 0.2, 0.1, 0.8))
@@ -573,7 +675,7 @@ func _draw_hud() -> void:
 	elif state == "cpu":
 		turn_txt = tr("BOT'S TURN")
 	else:
-		turn_txt = tr("%s'S TURN") % _name_of(engine.turn)
+		turn_txt = tr("YOUR TURN") if _name_of(engine.turn) == tr("YOU") else tr("%s'S TURN") % _name_of(engine.turn)
 	draw_style_box(panel_box, Rect2(px, 140, pw, 70))
 	draw_string(f, Vector2(px, 190), turn_txt, HORIZONTAL_ALIGNMENT_CENTER, pw, 40, P_COLORS[engine.turn])
 	draw_string(f, Vector2(px, 232), tr("Arrows left: %d / %d") % [engine.arrows_left(engine.turn), ArcheryEngine.ARROWS + engine.sudden_round],
@@ -597,7 +699,29 @@ func _draw_hud() -> void:
 	draw_string(f, Vector2(wc.x - 10, wc.y + 26), "%.1f" % absf(engine.wind), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
 
 func _draw_home_logo(c: Control) -> void:
-	HomeKit.glow_text(c, c.size / 2.0, "🏹", int(c.size.y * 0.6), HomeKit.CYAN)
+	_draw_title_in(c, Rect2(Vector2.ZERO, c.size), 1.0)
+	# (Was: HomeKit.glow_text(c, c.size / 2.0, "🏹", int(c.size.y * 0.6), HomeKit.CYAN).)
+
+## The cut-out title, as big as fits the rect, centred.
+static func _draw_title_in(ci: CanvasItem, r: Rect2, a: float) -> void:
+	var ts := TEX_TITLE.get_size()
+	var k := minf(r.size.x / ts.x, r.size.y / ts.y)
+	ci.draw_texture_rect(TEX_TITLE, Rect2(r.position + (r.size - ts * k) / 2.0, ts * k), false, Color(1, 1, 1, a))
+
+## The title over the range when play starts (fading out) and at the end (fading back in),
+## with the result word under it.
+func _draw_title() -> void:
+	if title_a <= 0.0:
+		return
+	var top := size.y * 0.11
+	_draw_title_in(self, Rect2(Vector2(size.x * 0.05, top), Vector2(size.x * 0.9, size.y * 0.12)), title_a)
+	if state == "end" and end_word != "" and end_t > 0.3:
+		var f := ThemeDB.fallback_font
+		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - (end_t - 0.3) * 4.0)
+		var fs := int(64 * pop)
+		var y := top + size.y * 0.12 + 80
+		draw_string_outline(f, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 14, Color(0.1, 0.15, 0.3, title_a))
+		draw_string(f, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1.0, 0.83, 0.35, title_a))
 
 # ---------- pause ----------
 
