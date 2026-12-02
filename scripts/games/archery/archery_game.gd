@@ -59,6 +59,12 @@ var cpu_t := 0.0
 var cpu_goal := Vector2.ZERO
 var last_shot: Dictionary = {}
 var dragging := false
+## Skull mode (owner 2026-12-02): night over the range, a skull target, a torch on the flag
+## pole whose flame streams downwind. Loaded, never preloaded (older apps lack voodoo.gd).
+const VOODOO_PATH := "res://scripts/common/voodoo.gd"
+var Voodoo = load(VOODOO_PATH) if ResourceLoader.exists(VOODOO_PATH) else null
+var voodoo_on := false
+const NIGHT := Color(0.3, 0.33, 0.58)
 var title_a := 0.0     # the title over the range: fades out when play starts, back in at the end
 var end_t := 0.0       # time since the match ended (title back, then the result card)
 var end_word := ""
@@ -74,6 +80,7 @@ func _ready() -> void:
 	preload("res://scripts/games/archery/archery_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = ArcheryEngine.new()
+	voodoo_on = Voodoo != null and Voodoo.is_on()
 	panel_box.bg_color = Color(0.25, 0.27, 0.33)
 	panel_box.set_corner_radius_all(16)
 	_build_ui()
@@ -446,13 +453,21 @@ func _draw() -> void:
 	# The owner's range, then the close-up target fading in as the camera pushes in (lined up
 	# so its rings sit exactly on the range's target). The code-drawn mountains, trees, grass
 	# and lines this replaced: _tree() and _draw_target(), kept below.
-	draw_texture_rect(TEX_BLANK, Rect2(_art_o(), TEX_BLANK.get_size() * _art_k()), false)
+	var tint := NIGHT if voodoo_on else Color.WHITE
+	draw_texture_rect(TEX_BLANK, Rect2(_art_o(), TEX_BLANK.get_size() * _art_k()), false, tint)
+	if voodoo_on:
+		_draw_night_sky()
 	var ca := clampf((z - 1.6) / 1.2, 0.0, 1.0)
 	if ca > 0.0:
 		var tk := _target_r() / TARGET_R
-		draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
+		draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
+	if voodoo_on:
+		_draw_skull_target()
 	_draw_wind_streaks()
-	_draw_flag()
+	if voodoo_on:
+		_draw_torch()
+	else:
+		_draw_flag()
 	_draw_arrows()
 	_draw_crosshair()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -509,6 +524,65 @@ func _draw_flag() -> void:
 	pts.append_array(lower)
 	pts.append(top + Vector2(0, r * 0.55))
 	draw_colored_polygon(pts, Color("ff5a4e"))
+
+# ---------- Skull mode ----------
+
+## Stars (fixed, twinkling) and a pale moon over the darkened picture's sky.
+func _draw_night_sky() -> void:
+	var o := _art_o()
+	var k := _art_k()
+	var sky_h := BLANK_GRASS_Y * 0.62 * k
+	var w := TEX_BLANK.get_size().x * k
+	for i in 70:
+		var x := o.x + fposmod(i * 263.7, 1.0 * w)
+		var y := o.y + fposmod(i * 131.3, sky_h)
+		var tw := 0.45 + 0.55 * absf(sin(sway_t * (0.6 + (i % 5) * 0.3) + i))
+		var sz := 1.5 + (i % 3)
+		draw_rect(Rect2(x, y, sz, sz), Color(1, 1, 0.9, tw))
+	var moon := Vector2(size.x * 0.76, o.y + sky_h * 0.42)  # on screen whatever the crop
+	draw_circle(moon, 46.0 * k / 2.0, Color(0.95, 0.93, 0.8, 0.18))
+	draw_circle(moon, 30.0 * k / 2.0, Color(0.96, 0.94, 0.84))
+	draw_circle(moon + Vector2(8, -5) * k / 2.0, 26.0 * k / 2.0, Color(0.3, 0.33, 0.58))  # crescent bite
+
+## The target as a skull: the scoring rings in bone, charcoal, purple, blood and ember (same
+## radii as the scoring), a skull face washed over them, the centre glowing like a coal.
+func _draw_skull_target() -> void:
+	var c := _tc()
+	var r := _target_r()
+	var cols := [Color(0.82, 0.78, 0.68), Color(0.12, 0.1, 0.14), Color(0.36, 0.12, 0.46), Color(0.62, 0.05, 0.08), Color(1.0, 0.5, 0.12)]
+	for i in 5:
+		draw_circle(c, r * (1.0 - i * 0.2), cols[i])
+	var pulse := 0.5 + 0.5 * sin(sway_t * 3.0)
+	draw_circle(c, r * 0.12, Color(1.0, 0.85, 0.4, 0.5 + 0.4 * pulse))
+	draw_arc(c, r, 0.0, TAU, 64, Color(0.05, 0.02, 0.05), maxf(1.5, r * 0.04))
+	if Voodoo:
+		Voodoo.draw_skull(self, c + Vector2(0, r * 0.06), r * 1.75, Color(0.95, 0.92, 0.82, 0.3), Color(0.02, 0.0, 0.03, 0.5), Color(0, 0, 0, 0.0))
+
+## A torch on the picture's flag pole: the flame leans and stretches downwind (the wind gauge
+## you read), flickers, throws sparks and a warm glow.
+func _draw_torch() -> void:
+	var r := _target_r()
+	var top := _art_pt(BLANK_POLE[0])
+	var strong := absf(engine.wind) / ArcheryEngine.WIND_MAX
+	var dir := 1.0 if engine.wind >= 0.0 else -1.0
+	draw_circle(top, r * 1.6, Color(1.0, 0.55, 0.15, 0.08))
+	draw_circle(top, r * 0.8, Color(1.0, 0.6, 0.2, 0.14))
+	draw_rect(Rect2(top.x - r * 0.12, top.y - r * 0.05, r * 0.24, r * 0.22), Color(0.2, 0.12, 0.08))  # cup
+	var flick := sin(sway_t * 17.0) * 0.08 + sin(sway_t * 7.3) * 0.06
+	for layer in 3:
+		var sc := 1.0 - layer * 0.3
+		var h := r * (0.9 + 0.5 * strong + flick) * sc
+		var lean := dir * r * (0.15 + 1.1 * strong) * sc
+		var bw := r * 0.2 * sc
+		var tip := top + Vector2(lean, -h * (1.0 - 0.45 * strong))
+		var mid := top.lerp(tip, 0.5) + Vector2(sin(sway_t * 11.0 + layer) * r * 0.05, 0)
+		var col: Color = [Color(0.9, 0.2, 0.05, 0.9), Color(1.0, 0.55, 0.1), Color(1.0, 0.9, 0.5)][layer]
+		draw_colored_polygon(PackedVector2Array([top + Vector2(-bw, 0), mid + Vector2(-bw * 0.6, 0), tip, mid + Vector2(bw * 0.6, 0), top + Vector2(bw, 0)]), col)
+	# sparks drifting downwind
+	for i in 5:
+		var t := fposmod(sway_t * (0.7 + 0.15 * i) + i * 0.37, 1.0)
+		var sp := top + Vector2(dir * r * (0.3 + 2.2 * strong) * t + sin(i * 2.1 + t * 6.0) * r * 0.1, -r * (0.6 + 1.2 * t))
+		draw_rect(Rect2(sp, Vector2(3, 3)), Color(1.0, 0.7, 0.3, 1.0 - t))
 
 func _draw_target() -> void:
 	var c := _tc()
@@ -611,7 +685,7 @@ func _draw_crosshair() -> void:
 			draw_line(p + d * 6.0 * s, p + d * 20.0 * s, col, 3.0 * s)
 	if state == "idle":
 		var f := ThemeDB.fallback_font
-		draw_string(f, Vector2(0, size.y * 0.86), tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(0.1, 0.2, 0.1, 0.8))
+		draw_string(f, Vector2(0, size.y * 0.86), tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(0.9, 0.9, 1.0, 0.85) if voodoo_on else Color(0.1, 0.2, 0.1, 0.8))
 
 ## Recurve bow held on the right edge: outlined limbs with recurved tips, wooden riser with
 ## a grip wrap, string pulled back while you hold, arrow nocked and resting on the riser.
@@ -679,7 +753,7 @@ func _draw_hud() -> void:
 	draw_style_box(panel_box, Rect2(px, 140, pw, 70))
 	draw_string(f, Vector2(px, 190), turn_txt, HORIZONTAL_ALIGNMENT_CENTER, pw, 40, P_COLORS[engine.turn])
 	draw_string(f, Vector2(px, 232), tr("Arrows left: %d / %d") % [engine.arrows_left(engine.turn), ArcheryEngine.ARROWS + engine.sudden_round],
-		HORIZONTAL_ALIGNMENT_CENTER, pw, 24, Color(0.1, 0.2, 0.3, 0.85))
+		HORIZONTAL_ALIGNMENT_CENTER, pw, 24, Color(0.9, 0.9, 1.0, 0.85) if voodoo_on else Color(0.1, 0.2, 0.3, 0.85))
 	# Wind pill under the board.
 	if state == "fly" or state == "show":
 		return
@@ -728,6 +802,11 @@ func _draw_title() -> void:
 func _on_pause() -> void:
 	dragging = false
 	home.pause()
+
+## The kit's skin picker (Classic / Skull): redraws in place.
+func _set_voodoo(on: bool) -> void:
+	voodoo_on = on and Voodoo != null
+	queue_redraw()
 
 func _go_home() -> void:
 	home.go_home()
