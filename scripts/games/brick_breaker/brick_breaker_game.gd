@@ -15,6 +15,9 @@ const UI = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const BEST_PATH := "user://brick_breaker_best.json"
+const SoundLib = preload("res://scripts/games/brick_breaker/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
+const LIB_SOUNDS := {"hit": "impact/glass_light", "powerup": "reward/powerup"}
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [NEW 2026-11-24] STANDARDS §18; APK-side, load() guarded
 var cloud: Node = null
 const ROW_COLORS := [Color(0.95, 0.35, 0.35), Color(0.98, 0.6, 0.2), Color(0.98, 0.85, 0.25), Color(0.4, 0.85, 0.4),
@@ -654,6 +657,9 @@ func _draw_home_logo(c: Control) -> void:
 	HomeKit.glow_rect(c, Rect2(o + Vector2(w * 0.32, h * 0.9), Vector2(w * 0.36, h * 0.07)), HomeKit.CYAN, 2.5, 0.4)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -6.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
