@@ -21,8 +21,19 @@ const LEVELS := ["Easy", "Normal", "Hard"]
 const P_COLORS := [Color("29e6ff"), Color("ff2bd6")]
 const PUCK := Color("ffae2b")
 
+## Recorded sounds from the shared library (puck hits, goals); walls stay synth.
+const SoundLib = preload("res://scripts/games/air_hockey/sound_lib.gd")
+
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
+## Skull mode: the puck is a skull with a psychedelic rainbow trail. Loaded, never
+## preloaded: packs also run on apps without voodoo.gd (they keep the plain puck).
+const VOODOO_PATH := "res://scripts/common/voodoo.gd"
+var Voodoo = load(VOODOO_PATH) if ResourceLoader.exists(VOODOO_PATH) else null
+var voodoo_on: bool = false
+var trail: Array = []  # recent puck positions (table units), newest last
+var trail_hue: float = 0.0
+const TRAIL_LEN := 28
 var engine
 var cpu_level: int = 1   # -1 = two players
 var started := false
@@ -40,6 +51,7 @@ func _ready() -> void:
 	preload("res://scripts/games/air_hockey/air_hockey_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = AhEngine.new()
+	voodoo_on = Voodoo != null and Voodoo.is_on()
 	_build_ui()
 	engine.reset()
 
@@ -157,15 +169,20 @@ func _process(delta: float) -> void:
 	for e in ev:
 		match e:
 			"hit":
-				_sfx("hit")
+				SoundLib.play(self, "impact/generic_light")
 			"wall":
 				_sfx("tick")
 			"goal1", "goal2":
-				_sfx("explode")
+				SoundLib.play(self, "impact/metal_heavy")
 				flash_t = 0.6
 				flash_col = P_COLORS[0] if e == "goal1" else P_COLORS[1]
 				_update_score()
 	flash_t = maxf(0.0, flash_t - delta)
+	if voodoo_on:
+		trail.append(engine.puck)
+		if trail.size() > TRAIL_LEN:
+			trail.pop_front()
+		trail_hue = fposmod(trail_hue + delta * 0.6, 1.0)
 	if engine.winner != 0 and not result_recorded:
 		_game_over()
 	field.queue_redraw()
@@ -259,8 +276,25 @@ func _draw_field() -> void:
 		HomeKit.glow_circle(field, c, AhEngine.MALLET_R * k, P_COLORS[p], 2.5)
 		HomeKit.glow_circle(field, c, AhEngine.MALLET_R * k * 0.45, P_COLORS[p], 2.0)
 	var pc: Vector2 = o + engine.puck * k
+	if voodoo_on:
+		_draw_skull_puck(pc, k)
+		return
 	field.draw_circle(pc, AhEngine.PUCK_R * k, Color(PUCK, 0.6))
 	HomeKit.glow_circle(field, pc, AhEngine.PUCK_R * k, PUCK, 2.0)
+
+## Skull puck: rainbow trail (cheap draw_line segments, hue cycling along the tail
+## and over time), then a bone disc with a skull on it.
+func _draw_skull_puck(pc: Vector2, k: float) -> void:
+	var o: Vector2 = _geom().o
+	var n := trail.size()
+	var r := AhEngine.PUCK_R * k
+	for i in range(1, n):
+		var t := float(i) / n
+		var col := Color.from_hsv(fposmod(trail_hue + t * 0.8, 1.0), 0.9, 1.0, t * 0.85)
+		field.draw_line(o + trail[i - 1] * k, o + trail[i] * k, col, r * 1.8 * t + 1.0)
+	field.draw_circle(pc, r * 1.25, Color.from_hsv(trail_hue, 0.8, 1.0, 0.35))
+	field.draw_circle(pc, r, Voodoo.INK)
+	Voodoo.draw_skull(field, pc, r * 1.7, Voodoo.BONE, Voodoo.INK, Color(0, 0, 0, 0.6))
 
 func _draw_home_logo(c: Control) -> void:
 	var k := minf(c.size.y / 4.0, 40.0)
@@ -277,6 +311,13 @@ func _draw_home_logo(c: Control) -> void:
 func _on_pause() -> void:
 	touches.clear()
 	home.pause()
+
+## Called by the kit's skin picker (Classic / Skull); redraws in place.
+func _set_voodoo(on: bool) -> void:
+	voodoo_on = on and Voodoo != null
+	trail.clear()
+	if field:
+		field.queue_redraw()
 
 func _go_home() -> void:
 	home.go_home()

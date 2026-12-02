@@ -524,6 +524,8 @@ fits the game. Purpose: bring players back daily, without ads.
   account with the shared kit `scripts/common/cloud_save.gd` (loaded guarded: older APKs stay local-only).
   On open and on sign-in the copy with the most progress (the game's own score: levels cleared, stars...)
   wins; ties keep the device copy. The in-play board save (resume) stays on the device.
+  Games with nothing to keep beyond stats go in `hub.py` `NO_CLOUD_SAVE` with a reason (drops them from
+  `hub.py todo`) [2026-12-01].
 - Campaigns offer a level select over every level already reached; replaying an old level never lowers
   progress, and Continue / Quick Play always goes to the furthest level.
 - Every game's GameInfo stats + badges (`user://stats_<id>.json`) sync too, merged key by key (counts and

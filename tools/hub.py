@@ -674,6 +674,12 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 
 # STANDARDS §17 (owner, 2026-11-08): every catalog game offers helps (3 per game,
 # one back 24 h after the last used) through the Landing kit's pool -- except these.
+# Games with no progress to keep beyond kit stats (those already sync): exempt from the
+# cloud_save todo item, each with its reason (STANDARDS §18).
+NO_CLOUD_SAVE = {
+    "air_hockey": "single matches to 7, no levels or unlocks; only stats (synced by the kit)",
+}
+
 NO_HELPS = {
     "archery": "head-to-head duel: a help would favour one shooter",
     "voodoo_iq": "a scored test: a help would change what the score means",
@@ -2058,7 +2064,7 @@ def todo_items() -> list:
         ("sound_lib", "recorded sounds from the shared library (sound_lib.gd)",
          lambda gid, g, pk, src: not (ROOT / "scripts" / "games" / gid / "sound_lib.gd").is_file()),
         ("cloud_save", "cloud progress (scripts/common/cloud_save.gd, STANDARDS §18; only games with progress to keep)",
-         lambda gid, g, pk, src: "cloud_save.gd" not in src),
+         lambda gid, g, pk, src: gid not in NO_CLOUD_SAVE and "cloud_save.gd" not in src),
         ("desc", "browser description (manifest desc + desc_es)",
          lambda gid, g, pk, src: not (g.get("desc") and g.get("desc_es"))),
     ]

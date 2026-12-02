@@ -1,7 +1,10 @@
 """Hub preview art from the owner's preview pictures (2026-11-30): cover-crop to 16:9, then
 media/hub/game_art/<id>/tile.webp (320x180) + hero.webp (960x540), with CREDITS entries.
-    python tools/hub_preview_art.py
+    python tools/hub_preview_art.py            every game in ART
+    python tools/hub_preview_art.py <id> ...   only these games (others keep their files and credits)
+A plain black frame around the picture is trimmed first.
 """
+import sys
 import json
 from datetime import date
 from pathlib import Path
@@ -23,23 +26,40 @@ ART = {
     "wolf_pack": "Stonewater preview.jpg",
     "fortune_ball": "Fortune Ball.jpg",
     "ink_ninja": "ink ninja/Ink Ninja Preview Image.jpg",
+    "air_hockey": ("Air Hockey.png", 0.1),  # (file, crop anchor 0 top .. 1 bottom): keep the title
 }
 
-def cover(im, w, h):
+def trim_frame(im):
+    """Drop a near-black border (rows/columns more than half dark) around the picture."""
+    g = im.convert("L").point(lambda v: 255 if v > 30 else 0)
+    w, h = im.size
+    rows = [g.crop((0, y, w, y + 1)).histogram()[255] / w for y in range(h)]
+    cols = [g.crop((x, 0, x + 1, h)).histogram()[255] / h for x in range(w)]
+    ys = [y for y, f in enumerate(rows) if f > 0.5]
+    xs = [x for x, f in enumerate(cols) if f > 0.5]
+    if not ys or not xs:
+        return im
+    return im.crop((xs[0] + 2, ys[0] + 2, xs[-1] - 1, ys[-1] - 1))
+
+def cover(im, w, h, ay=0.5):
     s = max(w / im.width, h / im.height)
     im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
-    x, y = (im.width - w) // 2, (im.height - h) // 2
+    x, y = (im.width - w) // 2, round((im.height - h) * ay)
     return im.crop((x, y, x + w, y + h))
 
 credits_path = ROOT / "media/CREDITS.json"
 credits = json.loads(credits_path.read_text(encoding="utf-8"))
 items = credits if isinstance(credits, list) else credits["assets"]
+only = sys.argv[1:]
 for gid, rel in ART.items():
-    src = Image.open(SRC / rel).convert("RGB")
+    if only and gid not in only:
+        continue
+    rel, ay = rel if isinstance(rel, tuple) else (rel, 0.5)
+    src = trim_frame(Image.open(SRC / rel).convert("RGB"))
     out = ROOT / "media/hub/game_art" / gid
     out.mkdir(parents=True, exist_ok=True)
     for name, (w, h) in {"tile.webp": (320, 180), "hero.webp": (960, 540)}.items():
-        cover(src, w, h).save(out / name, quality=85)
+        cover(src, w, h, ay).save(out / name, quality=85)
         f = f"media/hub/game_art/{gid}/{name}"
         items[:] = [e for e in items if e.get("file") != f]
         items.append({"file": f, "what": f"Hub art for {gid} ({'tile' if name[0] == 't' else 'hero'} 16:9)",
