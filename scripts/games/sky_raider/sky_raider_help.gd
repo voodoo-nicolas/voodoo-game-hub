@@ -14,6 +14,7 @@ const HOW := [
 	"💣 Bomb wipes every bullet off the screen and blasts every plane. You start with 2 (1 on Hard).",
 	"After about a minute the battleship arrives. Each one is tougher than the last: more armour, faster guns, and new attacks each time its armour passes a mark on its bar — streams, spirals, walls of bullets with one gap, escorts. When a red line blinks, get off it: the battleship slides over and fires a laser down it. Sink it to clear the stage.",
 	"Hard: faster and thicker fire, more islands and turrets, fewer drops, one bomb, and tougher battleships.",
+	"🔥 RELOADED: the same fight in 3D. Your fighter flies down a deep canyon lit by glowing seams, under rock arches and past floating boulders, to a synth score and an engine roar. When the battleship comes the walls sink away and you burst out over open desert under a huge ringed planet at sunrise. It has its own best score.",
 	"⏸ pauses; Resume on the Home screen keeps your score, lives, bombs and guns and restarts that stage. 🎵 Music: ⚙ Options → Sound.",
 ]
 const TIPS := [
@@ -22,7 +23,7 @@ const TIPS := [
 	"Use a bomb before you get hit, not after: losing a life costs all your gun power.",
 	"Look for the gap in a wall of bullets as soon as it appears.",
 ]
-const STATS := ["Best score", "Highest stage", "Planes shot down", "Battleships sunk", "Bombs used", "Games played"]
+const STATS := ["Best score", "Best score (RELOADED)", "Highest stage", "Planes shot down", "Battleships sunk", "Bombs used", "Games played"]
 ## Owner 2026-11-08 (STANDARDS §3b): 25 XP each, so the game stays within 1000 points.
 const ACHIEVEMENTS := [
 	{"id": "stage3", "icon": "🛩", "title": "Wingman", "key": "Highest stage", "at": 3, "xp": 25},
