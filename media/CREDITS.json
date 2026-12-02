@@ -10170,6 +10170,61 @@
    "processed_by": "re-encoded (Claude Code)"
   },
   {
+   "file": "games/wilson/art/curse/bat_0.png",
+   "what": "Beached Skull mode: bat frame 0 (cut from the owner's Hesperia cave sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_cave.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/curse/bat_1.png",
+   "what": "Beached Skull mode: bat frame 1 (cut from the owner's Hesperia cave sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_cave.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/curse/spider_0.png",
+   "what": "Beached Skull mode: spider frame 0 (cut from the owner's Hesperia cave sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_cave.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/curse/spider_1.png",
+   "what": "Beached Skull mode: spider frame 1 (cut from the owner's Hesperia cave sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_cave.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/curse/spider_2.png",
+   "what": "Beached Skull mode: spider frame 2 (cut from the owner's Hesperia cave sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_cave.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
    "file": "media/hub/game_art/tower_drop/tile.webp",
    "what": "Hub art for tower_drop (tile 16:9)",
    "source": "owner preview picture D:/Dev/Minigame Art/Ball drop/1.jpg",
