@@ -19,6 +19,8 @@ const SoundLib = preload("res://scripts/games/block_drop/sound_lib.gd")
 const BEST_PATH := "user://block_drop_best.json"
 const PREFS_PATH := "user://block_drop_prefs.json"
 const SAVE_PATH := "user://block_drop_save.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
+var cloud: Node = null  # CloudSave (STANDARDS §18): the best score follows the account
 ## [name, first level, step-time multiplier]
 const DIFFICULTIES := [["Easy", 1, 1.4], ["Normal", 1, 1.0], ["Hard", 5, 1.0]]
 ## [name, columns, rows]
@@ -64,6 +66,10 @@ func _ready() -> void:
 	_make_city()
 	_build_ui()
 	engine.reset()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("block_drop", BEST_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	_music("lively")
 
 func _build_ui() -> void:
@@ -264,6 +270,8 @@ func _after_lock(_cleared: int) -> void:
 		if engine.score > best:
 			best = engine.score
 			SaveUtil.write(BEST_PATH, {"best": best})
+			if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
+				cloud.saved()
 		if info:
 			info.add("Games played")
 			info.best("Best score", best)
@@ -584,3 +592,12 @@ func _help_clear() -> bool:
 	_sfx("powerup")
 	board.queue_redraw()
 	return true
+
+func _progress_score(d: Dictionary) -> int:
+	return int(d.get("best", 0))
+
+## The cloud copy replaced the file: read the best score again.
+func _on_cloud_progress() -> void:
+	var data = SaveUtil.read(BEST_PATH)
+	if data != null:
+		best = maxi(best, int(data.get("best", 0)))
