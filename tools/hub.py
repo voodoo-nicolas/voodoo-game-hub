@@ -689,6 +689,7 @@ NO_CLOUD_SAVE = {
     "binary_grid": "random puzzles at three sizes; only the puzzle in progress is saved (Resume); best times are kit stats (synced)",
     "whack_a_mole": "30-second rounds, no levels or unlocks; best score already syncs through Auth stats",
     "bubble_pop": "random boards at three levels; only the board in progress is saved (Resume); best score is a kit stat (synced)",
+    "bunco": "single games of six rounds, no levels or unlocks; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
 }
 
