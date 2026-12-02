@@ -14,6 +14,8 @@ const UI = preload("res://scripts/common/ui.gd")
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
+## Recorded sounds from the shared library (shots, explosions); wave/help chimes stay synth.
+const SoundLib = preload("res://scripts/games/alien_attack/sound_lib.gd")
 const BEST_PATH := "user://alien_attack_best.json"
 const ROW_COLORS := [Color(1, 0.4, 0.8), Color(0.7, 0.5, 1), Color(0.4, 0.8, 1), Color(0.4, 1, 0.6), Color(1, 0.9, 0.4)]
 ## 8×6 pixel alien ("#" = filled), two animation frames
@@ -306,14 +308,14 @@ func _draw_home_logo(c: Control) -> void:
 ## Sounds from what changed this frame (the engine only reports waves).
 func _watch_sfx(pre: Array, ev: String) -> void:
 	if engine.lives < pre[1] or ev == "over":
-		_sfx("explode", 2.0)
+		SoundLib.play(self, "scifi/low_frequency_explosion", 0.0)
 	elif engine.score > pre[0]:
-		_sfx("explode", -5.0)  # an alien blown up
+		SoundLib.play(self, "scifi/explosion_crunch", -6.0)  # an alien blown up
 	elif ev == "wave":
 		_sfx("powerup")
 	# The cannon fires every 0.42 s, so its shot stays well under the rest.
 	if engine.shots.size() > pre[2]:
-		_sfx("shoot", -14.0)
+		SoundLib.play(self, "scifi/laser_retro", -14.0)
 
 func _sfx(sound: String, volume_db: float = 0.0) -> void:
 	var s = get_node_or_null("/root/Sfx")

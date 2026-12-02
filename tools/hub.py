@@ -678,6 +678,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
     "air_hockey": "single matches to 7, no levels or unlocks; only stats (synced by the kit)",
+    "alien_attack": "endless waves, no levels or unlocks; best score is a kit stat (synced)",
 }
 
 NO_HELPS = {

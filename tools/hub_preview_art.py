@@ -27,6 +27,7 @@ ART = {
     "fortune_ball": "Fortune Ball.jpg",
     "ink_ninja": "ink ninja/Ink Ninja Preview Image.jpg",
     "air_hockey": ("Air Hockey.png", 0.1),  # (file, crop anchor 0 top .. 1 bottom): keep the title
+    "alien_attack": ("Alien Attack.png", 0.0),
 }
 
 def trim_frame(im):
