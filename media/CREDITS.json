@@ -10344,6 +10344,72 @@
    "url": "",
    "date": "2026-12-02",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/ball_run/tile.webp",
+   "what": "Hub art for ball_run (tile 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ball run/2.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/ball_run/hero.webp",
+   "what": "Hub art for ball_run (hero 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ball run/2.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "games/ball_run/landing.jpg",
+   "what": "Ball Run: Landing picture (title painted in)",
+   "source": "owner picture D:/Dev/Minigame Art/ball run/2.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/bouncy_ball/landing_bg.jpg",
+   "what": "Ball Climb: Landing key art (tower re-framed for portrait, title cut out and placed on top)",
+   "source": "owner picture D:/Dev/Minigame Art/ball climb/landing.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "frame trimmed, re-encoded (Claude Code)"
+  },
+  {
+   "file": "media/hub/game_art/bouncy_ball/tile.webp",
+   "what": "Hub art for bouncy_ball (tile 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ball climb/landing.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/bouncy_ball/hero.webp",
+   "what": "Hub art for bouncy_ball (hero 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ball climb/landing.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   }
  ]
 }

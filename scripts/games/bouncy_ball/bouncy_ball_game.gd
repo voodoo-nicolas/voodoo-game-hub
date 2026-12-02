@@ -2,6 +2,9 @@ extends Control
 
 ## Ball Climb: steer a bouncing ball up a tower of colour pads; match colours
 ## for big bounces. Own design (2026-11-30).
+## 🏰 Reloaded (owner, 2026-12-02: "the real mode"): a 3D castle-tower climb, level after
+## level, jumping ledge to ledge round the tower (bouncy_ball_climb.gd + bouncy_ball_world.gd);
+## 🛒 Shop: ball skins and the upgrades the higher levels need (Jump Power, Double Jump...).
 ## Landing menu style: S10 Bento Grid ("bento", docs/MENU_STYLES.md): bright tiles
 ## for a bright arcade toy; the two games before used the split and the monument.
 
@@ -11,11 +14,17 @@ const BbEngine = preload("res://scripts/games/bouncy_ball/bouncy_ball_engine.gd"
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/bouncy_ball/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/bouncy_ball/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/bouncy_ball/bouncy_ball_help.gd")
 const PAD_COLORS := [Color("ff4d6d"), Color("3dc8ff"), Color("ffd23d")]
+const Climb = preload("res://scripts/games/bouncy_ball/bouncy_ball_climb.gd")
+const World = preload("res://scripts/games/bouncy_ball/bouncy_ball_world.gd")
+const PROGRESS_PATH := "user://bouncy_ball_progress.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # STANDARDS §18; APK-side, load() guarded
+const GOLD := Color("ffd23d")
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 
 var info = null
@@ -32,6 +41,17 @@ var splats: Array = []       # [world pos, colour, age]
 var popup := ""
 var popup_t := 0.0
 var saves := 0
+var mode := "classic"        # "classic" or "reloaded"
+var climb
+var world
+var view_box: SubViewportContainer
+var cloud: Node = null
+var progress := {}           # wallet, earned, ball, owned, up, level, best_level
+var last_reward := 0
+var press_pos := Vector2.ZERO
+var press_t := 0.0
+var holding := false
+var hold_x := 0.0
 
 var field: Control
 var score_label: Label
@@ -42,12 +62,33 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = BbEngine.new()
 	engine.reset(5, diff)
+	climb = Climb.new()
+	_load_progress()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("bouncy_ball", PROGRESS_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	_build_ui()
 	_music("lively")
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
+	view_box = SubViewportContainer.new()
+	view_box.stretch = true
+	view_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_box.visible = false
+	add_child(view_box)
+	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_2X
+	view_box.add_child(vp)
+	world = World.new()
+	vp.add_child(world)
+	climb.reset(1)
+	world.setup(climb)
+	_apply_ball()
 	field = Control.new()
 	field.set_anchors_preset(Control.PRESET_FULL_RECT)
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -79,29 +120,38 @@ func _build_ui() -> void:
 	bar.add_child(spacer)
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Play again"), "action": _new_game},
+		{"text": tr("🛒 Shop"), "action": _open_shop},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
-		"landing": "bento",
-		"landing_style": MenuStyles,
+		# Owner's picture (2026-12-02), title painted in. Was: the "bento" menu style.
+		# "landing": "bento",
+		# "landing_style": MenuStyles,
+		"art": "res://games/bouncy_ball/landing_bg.jpg",
+		"art_title": [0.1, 0.21],
+		"title": " ",
 		"title_colors": PAD_COLORS,
 		"landing_colors": [Color("1a1030"), Color("2a1650")],
 		"menu_color": Color("3dc8ff"),
 		"help": HELP,
 		"info": info,
 		"accent": Color("3dc8ff"),
-		"subtitle": "Bounce up. Match the colours. Don't fall.",
-		"logo": _draw_home_logo,
+		# "subtitle": "Bounce up. Match the colours. Don't fall.",  (Classic)
+		"subtitle": "Climb the castle tower. Jump the gaps. Reach the flag.",
+		# "logo": _draw_home_logo,
+		"play": [{"text": "🏰  " + tr("Reloaded"), "sub": "Climb the 3D castle tower", "action": _start_reloaded}],
+		"more": [["🛒 Shop", GOLD, _open_shop]],
 		"modes": [
+			# Classic (the 2D colour-pad climb):
 			{"text": "▶  " + tr("Easy"), "action": _start.bind(0)},
 			{"text": "▶  " + tr("Normal"), "action": _start.bind(1)},
 			{"text": "▶  " + tr("Hard"), "action": _start.bind(2)},
 		],
 		"restart": _new_game,
-		"helps": [{"text": "🪂 Safety net", "how": "The next time you fall, a bounce pad catches you once.", "action": _help_net}],
+		"helps": [{"text": "🪂 Safety net", "how": "The next time you fall, a bounce pad catches you once (Reloaded: the next fall costs no heart).", "action": _help_net}],
 		"board": "Best height",
 	})
 	add_child(home)
@@ -113,9 +163,18 @@ func _build_ui() -> void:
 
 func _start(d: int) -> void:
 	diff = d
+	mode = "classic"
+	_new_game()
+
+func _start_reloaded() -> void:
+	mode = "reloaded"
 	_new_game()
 
 func _new_game() -> void:
+	view_box.visible = mode == "reloaded"
+	if mode == "reloaded":
+		_new_climb()
+		return
 	engine.reset(0, diff)
 	started = true
 	saves = 0
@@ -125,12 +184,38 @@ func _new_game() -> void:
 
 func _help_net() -> void:
 	saves += 1
+	if mode == "reloaded":
+		climb.shield += 1
+		saves = 0
+
+func _new_climb() -> void:
+	climb.jump_rank = _up("jump")
+	climb.speed_rank = _up("speed")
+	climb.double_jump = _up("double") > 0
+	climb.magnet_rank = _up("magnet")
+	climb.reset(int(progress.get("level", 1)), _up("hearts"))
+	world.rebuild()
+	started = true
+	holding = false
+	popup = tr("Level %d") % climb.level
+	popup_t = 1.6
+	if not climb.can_climb(climb.level):
+		popup = tr("Too steep? Upgrade Jump Power in the 🛒 Shop")
+		popup_t = 3.5
+	end_dialog.visible = false
+	_update()
 
 func _update() -> void:
+	if mode == "reloaded":
+		score_label.text = tr("Level %d") % climb.level
+		return
 	score_label.text = "%d" % engine.score() + ("   ×%d" % engine.combo if engine.combo >= 2 else "")
 
 func _on_field_input(event: InputEvent) -> void:
 	if not started:
+		return
+	if mode == "reloaded":
+		_climb_input(event)
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		dragging = event.pressed
@@ -139,8 +224,42 @@ func _on_field_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and dragging:
 		engine.steer(drag_ball_x + (event.position.x - drag_from_x) / field.size.x * 1.4)
 
+## Reloaded: hold and drag sideways to roll, a quick tap jumps (a second finger also jumps);
+## keys: arrows / A D roll, Space / W / Up jump.
+func _climb_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and event.index > 0 and event.pressed:
+		climb.jump()
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			holding = true
+			press_pos = event.position
+			hold_x = event.position.x
+			press_t = clock
+		else:
+			holding = false
+			if clock - press_t < 0.25 and event.position.distance_to(press_pos) < 28.0:
+				climb.jump()
+	elif event is InputEventMouseMotion and holding:
+		hold_x = event.position.x
+
+func _unhandled_input(event: InputEvent) -> void:
+	if started and mode == "reloaded" and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_SPACE, KEY_W, KEY_UP]:
+			climb.jump()
+
 func _physics_process(delta: float) -> void:
 	if not started:
+		return
+	if mode == "reloaded":
+		var k2 := 0.0
+		if holding:
+			k2 = clampf((hold_x - press_pos.x) / (field.size.x * 0.15), -1.0, 1.0)
+		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+			k2 = -1.0
+		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+			k2 = 1.0
+		climb.input = -k2   # the camera looks in from outside: screen right = round the tower the other way
 		return
 	var k := 0.0
 	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
@@ -156,7 +275,9 @@ func _process(delta: float) -> void:
 	for sp in splats:
 		sp[2] += delta
 	splats = splats.filter(func(sp): return sp[2] < 2.0)
-	if started and not engine.over:
+	if started and mode == "reloaded":
+		_climb_step(delta)
+	elif started and not engine.over:
 		var ev: Array = engine.step(minf(delta, 0.04))
 		for e in ev:
 			match e:
@@ -181,6 +302,61 @@ func _process(delta: float) -> void:
 						_game_over()
 		_update()
 	field.queue_redraw()
+
+func _climb_step(delta: float) -> void:
+	var ev: Array = climb.step(minf(delta, 0.04))
+	for e in ev:
+		match e:
+			"jump":
+				_sfx("tap")
+			"double":
+				SoundLib.play(self, "impact/soft_medium", -10.0)
+				_sfx("tap")
+			"land":
+				world.bump()
+			"bounce":
+				world.bump()
+				_sfx("powerup")
+			"coin":
+				_sfx("pickup")
+			"crumble":
+				SoundLib.play(self, "impact/glass_light", -4.0)
+			"spike":
+				SoundLib.play(self, "impact/glass_light")
+			"hurt":
+				SoundLib.play(self, "impact/soft_heavy")
+				_vibrate(80)
+			"won":
+				_climb_over(true)
+			"over":
+				_climb_over(false)
+
+func _climb_over(won: bool) -> void:
+	started = false
+	var lv: int = climb.level
+	var msg := ""
+	if won:
+		_sfx("win")
+		_pay(climb.coins + 5 + lv)
+		progress["level"] = lv + 1
+		progress["best_level"] = maxi(int(progress.get("best_level", 0)), lv)
+		_write_progress()
+		msg = tr("Level %d climbed!") % lv
+		if info:
+			info.high("Best level (Reloaded)", lv)
+	else:
+		SoundLib.play(self, "impact/soft_heavy")
+		_pay(climb.coins)
+		msg = tr("Out of hearts on level %d.") % lv + "\n" + tr("Progress: %d%%") % int(climb.progress() * 100.0)
+		if not climb.can_climb(lv):
+			msg += "\n" + tr("Too steep? Upgrade Jump Power in the 🛒 Shop")
+	if info:
+		info.add("Games played")
+	msg += "\n" + _paid_text()
+	end_dialog.get_meta("message_label").text = msg
+	var t := create_tween()
+	t.tween_interval(0.8)
+	t.tween_callback(_show_end)
 
 func _game_over() -> void:
 	started = false
@@ -213,6 +389,9 @@ func _w2s(p: Vector2) -> Vector2:
 	return Vector2(ox + p.x * w, s.y - (p.y - engine.cam) * unit)
 
 func _draw_field() -> void:
+	if mode == "reloaded":
+		_draw_climb_hud()
+		return
 	var s := field.size
 	var voodoo := skin == "voodoo"
 	var top := Color("2a1650") if not voodoo else Color("05010c")
@@ -269,6 +448,26 @@ func _draw_field() -> void:
 	if popup_t > 0.0:
 		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.25), popup, 40, Color(HomeKit.GOLD, popup_t / 0.7))
 
+## Reloaded HUD: hearts and coins under the top bar, the climb's progress bar on the side.
+func _draw_climb_hud() -> void:
+	var s := field.size
+	var y := 110.0
+	var hx := 20.0
+	for i in climb.max_hearts:
+		var on: bool = i < climb.hearts
+		HomeKit.glow_text(field, Vector2(hx + 18 + i * 40, y), "❤" if on else "♡", 30, Color("ff4d6d") if on else Color(1, 1, 1, 0.4))
+	HomeKit.glow_text(field, Vector2(s.x - 70, y), "🪙 %d" % climb.coins, 28, GOLD)
+	if climb.shield > 0:
+		HomeKit.glow_text(field, Vector2(s.x / 2.0, y), "🪂", 28, Color.WHITE)
+	var bar := Rect2(s.x - 20, s.y * 0.25, 8, s.y * 0.5)
+	field.draw_rect(bar, Color(1, 1, 1, 0.15))
+	var f: float = climb.progress()
+	field.draw_rect(Rect2(bar.position.x, bar.end.y - bar.size.y * f, bar.size.x, bar.size.y * f), GOLD)
+	if popup_t > 0.0:
+		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.22), popup, 30, Color(GOLD, minf(1.0, popup_t / 0.6)))
+	if climb.level <= 2 and climb.best_y < 2.0:
+		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.88), tr("Drag to roll · tap to jump"), 24, Color(1, 1, 1, 0.85))
+
 ## Shape per colour (circle, triangle, square): colour is never the only cue.
 func _mark(p: Vector2, col: int, c: Color, r: float) -> void:
 	match col:
@@ -296,9 +495,15 @@ func _go_home() -> void:
 
 func _set_skin(name_: String) -> void:
 	skin = name_
+	if world:
+		world.set_voodoo(name_ == "voodoo")
 
 func _current_skin() -> String:
 	return skin
+
+func _vibrate(ms: int) -> void:
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
 
 func _sfx(n: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
@@ -309,3 +514,212 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(style, self, 0, 1.5)
+## Ball skins: body + band colour. The first is free.
+const BALLS := [
+	{"id": "beach", "name": "Beach Ball", "cost": 0, "a": Color("ff3b3b"), "b": Color("ffffff")},
+	{"id": "ocean", "name": "Ocean", "cost": 30, "a": Color("2f8fff"), "b": Color("bff3ff")},
+	{"id": "lime", "name": "Lime", "cost": 30, "a": Color("8fe03a"), "b": Color("2d5a10")},
+	{"id": "berry", "name": "Berry", "cost": 40, "a": Color("c42b8a"), "b": Color("ffd1ec")},
+	{"id": "lava", "name": "Lava", "cost": 50, "a": Color("2a0f0a"), "b": Color("ff5a1f")},
+	{"id": "galaxy", "name": "Galaxy", "cost": 70, "a": Color("3b1a7a"), "b": Color("ffe66b")},
+	{"id": "gold", "name": "Solid Gold", "cost": 120, "a": Color("ffd23d"), "b": Color("b8860b")},
+]
+## Upgrades: ranks 0..max; the next rank costs base + step * rank. Higher levels have
+## steeper rises: Jump Power and Double Jump are what make them climbable.
+const UPGRADES := [
+	{"id": "jump", "name": "Jump Power", "how": "Every rank: jumps 7% stronger, for the steeper climbs higher up.", "max": 5, "base": 30, "step": 20},
+	{"id": "double", "name": "Double Jump", "how": "Jump again in mid-air (once per jump).", "max": 1, "base": 150, "step": 0},
+	{"id": "speed", "name": "Ball Speed", "how": "Every rank: rolls 10% faster.", "max": 5, "base": 25, "step": 15},
+	{"id": "hearts", "name": "Extra Heart", "how": "Every rank: one more heart per climb.", "max": 2, "base": 60, "step": 60},
+	{"id": "magnet", "name": "Coin Magnet", "how": "Every rank: picks up coins from further away.", "max": 3, "base": 30, "step": 25},
+]
+
+# ---------- progress (cloud-saved, STANDARDS §18) ----------
+
+## Writes the progress file and mirrors it to the account.
+func _write_progress() -> void:
+	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+
+## Which copy has more progress: coins ever earned plus Reloaded levels reached.
+func _progress_score(d: Dictionary) -> int:
+	return int(d.get("earned", 0)) + int(d.get("best_level", 0)) * 50
+
+## The cloud copy replaced the local file: read it again and show the chosen ball.
+func _on_cloud_progress() -> void:
+	_load_progress()
+	_apply_ball()
+
+func _load_progress() -> void:
+	var d = SaveUtil.read(PROGRESS_PATH)
+	progress = {"wallet": 0, "earned": 0, "ball": 0, "owned": [], "up": {}, "level": 1, "best_level": 0}
+	if d is Dictionary:
+		progress.wallet = maxi(0, int(d.get("wallet", 0)))
+		progress.earned = maxi(0, int(d.get("earned", 0)))
+		progress.ball = clampi(int(d.get("ball", 0)), 0, BALLS.size() - 1)
+		progress.level = maxi(1, int(d.get("level", 1)))
+		progress.best_level = maxi(0, int(d.get("best_level", 0)))
+		if d.get("owned") is Array:
+			progress.owned = d.owned
+		if d.get("up") is Dictionary:
+			progress.up = d.up
+
+func _up(id: String) -> int:
+	for u in UPGRADES:
+		if u.id == id:
+			return clampi(int((progress.get("up", {}) as Dictionary).get(id, 0)), 0, int(u.max))
+	return 0
+
+func _ball_colors() -> Array:
+	var b: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
+	return [b.a, b.b]
+
+func _apply_ball() -> void:
+	if world:
+		var c := _ball_colors()
+		world.set_ball_colors(c[0], c[1])
+
+func _pay(n: int) -> void:
+	last_reward = maxi(0, n)
+	if last_reward > 0:
+		progress["wallet"] = int(progress.get("wallet", 0)) + last_reward
+		progress["earned"] = int(progress.get("earned", 0)) + last_reward
+	_write_progress()
+
+func _paid_text() -> String:
+	return tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
+
+var shop_body: VBoxContainer
+var shop_overlay: Control
+
+func _open_shop() -> void:
+	var parts: Array = home._overlay(tr("🛒 Shop"), GOLD, true)
+	shop_overlay = parts[0]
+	shop_body = parts[1]
+	(shop_overlay.get_meta("nav") as Button).text = tr("‹ Back")
+	shop_overlay.z_index = 10   # over the end-of-run dialog too
+	shop_overlay.show()
+	_fill_shop()
+
+func _fill_shop() -> void:
+	if shop_body == null or not is_instance_valid(shop_body):
+		return
+	for c in shop_body.get_children():
+		c.queue_free()
+	var wl := HomeKit.label("%d 🪙" % int(progress.get("wallet", 0)), 34, GOLD)
+	wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_body.add_child(wl)
+	var how := HomeKit.label(tr("Earn coins in Reloaded: pick them up on the ledges, plus 5 + the level for climbing it."), 20, Color(1, 1, 1, 0.7))
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_body.add_child(how)
+	shop_body.add_child(HomeKit.label(tr("Ball skins").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	for k in BALLS.size():
+		var b: Dictionary = BALLS[k]
+		var owned: bool = int(b.cost) == 0 or (progress.get("owned", []) as Array).has(str(b.id))
+		var using: bool = int(progress.get("ball", 0)) == k
+		var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(b.cost))
+		shop_body.add_child(_shop_row(tr(str(b.name)), "", [b.a, b.b], btxt, using, _buy_ball.bind(k)))
+	shop_body.add_child(HomeKit.label(tr("Upgrades").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	for u in UPGRADES:
+		var r := _up(u.id)
+		var maxed: bool = r >= int(u.max)
+		var cost: int = int(u.base) + int(u.step) * r
+		shop_body.add_child(_shop_row(tr(str(u.name)) + "  %d/%d" % [r, int(u.max)], tr(str(u.how)), [], tr("MAX") if maxed else "%d 🪙" % cost, maxed, _buy_up.bind(str(u.id))))
+
+## A row: ball swatch, name + description, and the button. A price asks first
+## ("Buy? 40 🪙"): the second tap buys.
+func _shop_row(title: String, desc: String, swatch: Array, btxt: String, off: bool, action: Callable) -> Control:
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.05)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	panel.add_child(row)
+	if not swatch.is_empty():
+		var sw := Control.new()
+		sw.custom_minimum_size = Vector2(56, 56)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sw.set_meta("cols", swatch)
+		sw.draw.connect(_draw_swatch.bind(sw))
+		row.add_child(sw)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	var t := HomeKit.label(title, 24, Color.WHITE)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(t)
+	if desc != "":
+		var d := HomeKit.label(desc, 18, Color(1, 1, 1, 0.65))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(d)
+	var b := Button.new()
+	b.text = btxt
+	b.custom_minimum_size = Vector2(150, 60)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.disabled = off
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(_on_shop_button.bind(b, btxt, action))
+	row.add_child(b)
+	return panel
+
+func _draw_swatch(c: Control) -> void:
+	var cols: Array = c.get_meta("cols")
+	var r := c.size.x / 2.0
+	c.draw_circle(Vector2(r, r), r, cols[0])
+	c.draw_line(Vector2(r * 0.1, r), Vector2(r * 1.9, r), cols[1], 7.0)
+	c.draw_circle(Vector2(r * 0.65, r * 0.6), r * 0.2, Color(1, 1, 1, 0.6))
+
+func _on_shop_button(b: Button, btxt: String, action: Callable) -> void:
+	if btxt.ends_with("🪙") and not b.has_meta("sure"):
+		b.set_meta("sure", true)
+		b.text = tr("Buy?") + " " + btxt
+		return
+	action.call()
+
+func _spend(n: int) -> bool:
+	if int(progress.get("wallet", 0)) < n:
+		var d := AcceptDialog.new()
+		d.dialog_text = tr("Not enough coins yet: play a few more runs.")
+		add_child(d)
+		d.confirmed.connect(d.queue_free)
+		d.canceled.connect(d.queue_free)
+		d.popup_centered()
+		_fill_shop()
+		return false
+	progress["wallet"] = int(progress.get("wallet", 0)) - n
+	return true
+
+func _buy_ball(k: int) -> void:
+	var b: Dictionary = BALLS[k]
+	var owned: Array = progress.get("owned", [])
+	if int(b.cost) > 0 and not owned.has(str(b.id)):
+		if not _spend(int(b.cost)):
+			return
+		owned.append(str(b.id))
+		progress["owned"] = owned
+		_sfx("win")
+	progress["ball"] = k
+	_write_progress()
+	_apply_ball()
+	_fill_shop()
+
+func _buy_up(id: String) -> void:
+	for u in UPGRADES:
+		if u.id != id:
+			continue
+		var r := _up(id)
+		if r >= int(u.max) or not _spend(int(u.base) + int(u.step) * r):
+			return
+		var up: Dictionary = progress.get("up", {})
+		up[id] = r + 1
+		progress["up"] = up
+		_write_progress()
+		_sfx("win")
+	_fill_shop()
