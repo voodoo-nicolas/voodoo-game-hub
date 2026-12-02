@@ -284,7 +284,8 @@ func _build_home() -> void:
 		"help": preload("res://scripts/games/bird_hop/bird_hop_help.gd"),
 		"info": info,
 		"accent": HomeKit.GOLD,
-		"art": "res://games/bird_hop/landing_bg.jpg",
+		# "art": "res://games/bird_hop/landing_bg.jpg",   (before the owner's neon picture, 2026-12-02)
+		"art": "res://games/bird_hop/landing_owner.jpg",
 		"subtitle": "Tap to flap. Slip through the gaps.",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "▶  Play", "sub": "Tap anywhere to fly", "action": _start}],
