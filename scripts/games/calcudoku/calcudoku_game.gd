@@ -15,6 +15,7 @@ const UI = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SAVE_PATH := "user://calcudoku_save.json"
+const SoundLib = preload("res://scripts/games/calcudoku/sound_lib.gd")  # shared sound library (docs/claude/sfx-library.md)
 
 const SIZES := [4, 5, 6]
 const COLOR_CELL := Color(0.05, 0.07, 0.15)
@@ -166,6 +167,7 @@ func _on_number(v: int) -> void:
 	engine.values[selected] = v
 	board.queue_redraw()
 	if engine.is_solved():
+		SoundLib.play(self, "reward/accomplished", -4.0)
 		SaveUtil.delete(SAVE_PATH)
 		var secs := 0.0
 		var record := false
@@ -180,6 +182,10 @@ func _on_number(v: int) -> void:
 			if record:
 				win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
 		win_dialog.visible = true
+	elif v > 0 and selected in engine.conflicts():
+		SoundLib.play(self, "ui/wrong", -8.0)
+	else:
+		SoundLib.play(self, "ui/click", -6.0)
 
 ## A keyboard works too: 1-9 / numpad enter a digit, Backspace / Delete / 0
 ## erase, arrows move the selection.
