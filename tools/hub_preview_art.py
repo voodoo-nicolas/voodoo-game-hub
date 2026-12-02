@@ -29,6 +29,7 @@ ART = {
     "air_hockey": ("Air Hockey.png", 0.1),  # (file, crop anchor 0 top .. 1 bottom): keep the title
     "alien_attack": ("Alien Attack.png", 0.0),
     "anagrams": "anagrams.jpg",
+    "arrow_pop": ("Arrow Pop/arrowpop.jpg", 0.0),
 }
 
 def trim_frame(im):

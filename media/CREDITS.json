@@ -10135,6 +10135,28 @@
    "url": "",
    "date": "2026-12-02",
    "processed_by": "frame trimmed, re-encoded (Claude Code)"
+  },
+  {
+   "file": "media/hub/game_art/arrow_pop/tile.webp",
+   "what": "Hub art for arrow_pop (tile 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Arrow Pop/arrowpop.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/arrow_pop/hero.webp",
+   "what": "Hub art for arrow_pop (hero 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Arrow Pop/arrowpop.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   }
  ]
 }

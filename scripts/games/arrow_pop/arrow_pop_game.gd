@@ -7,6 +7,8 @@ extends Control
 ## Landing menu style: bento (docs/MENU_STYLES.md) -- not used by the last 2 games
 ## (Hesperia: rail, Mini Golf 3D: stickers, Wolf Pack: ghost).
 const MenuStyles = preload("res://scripts/games/arrow_pop/menu_styles.gd")
+## Recorded sounds from the shared library (fire whoosh, bump); bubble pops stay synth (no pop in the library).
+const SoundLib = preload("res://scripts/games/arrow_pop/sound_lib.gd")
 const ApEngine = preload("res://scripts/games/arrow_pop/arrow_pop_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -349,14 +351,14 @@ func _fire(c: int) -> void:
 		hint_cell = -1
 	var f := {"src": c, "d": d, "k": k, "way": r.way, "ok": r.ok, "block": r.block, "t": 0.0, "pops": {}}
 	if r.ok:
-		_sfx("pickup")
+		SoundLib.play(self, "sword/swing_dagger", -10.0)  # the arrow whooshes off
 		for p in r.pops:
 			f.pops[p] = r.way.find(p)
 			ghosts[p] = k
 		if info and not r.pops.is_empty():
 			info.add("Bubbles popped", r.pops.size())
 	else:
-		_sfx("invalid")
+		SoundLib.play(self, "impact/generic_light")  # it will bump: a heart lost
 		f.bd = float(r.way.find(r.block) + 1)
 		held[c] = true
 	flights.append(f)
