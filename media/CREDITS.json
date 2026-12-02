@@ -10225,6 +10225,83 @@
    "processed_by": "re-encoded (Claude Code)"
   },
   {
+   "file": "games/wilson/art/crab_0.png",
+   "what": "Beached: crab on the sand, frame 0 (cut from the owner's Hesperia rock crab sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_rock_crab.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/crab_1.png",
+   "what": "Beached: crab on the sand, frame 1 (cut from the owner's Hesperia rock crab sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_rock_crab.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/crab_2.png",
+   "what": "Beached: crab on the sand, frame 2 (cut from the owner's Hesperia rock crab sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_rock_crab.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/crab_3.png",
+   "what": "Beached: crab on the sand, frame 3 (cut from the owner's Hesperia rock crab sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_rock_crab.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/crab_4.png",
+   "what": "Beached: crab on the sand, frame 4 (cut from the owner's Hesperia rock crab sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_rock_crab.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/crab_5.png",
+   "what": "Beached: crab on the sand, frame 5 (cut from the owner's Hesperia rock crab sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_rock_crab.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/wilson/art/crab_6.png",
+   "what": "Beached: crab on the sand, frame 6 (cut from the owner's Hesperia rock crab sheet)",
+   "source": "owner art D:/dev/Hesperia/hesperia/art_src/6_rock_crab.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
+  },
+  {
    "file": "media/hub/game_art/tower_drop/tile.webp",
    "what": "Hub art for tower_drop (tile 16:9)",
    "source": "owner preview picture D:/Dev/Minigame Art/Ball drop/1.jpg",

@@ -49,7 +49,9 @@ var cloud: Node = null
 const VOODOO_PATH := "res://scripts/common/voodoo.gd"
 var Voodoo = load(VOODOO_PATH) if ResourceLoader.exists(VOODOO_PATH) else null
 var voodoo_on := false
-var _curse: Control = null   # spiders crawling over the island (wilson_curse.gd)
+var _curse: Control = null
+var _crabs: Node2D = null     # crabs on the sand (wilson_crabs.gd): tap one to grab it
+var _crab_spot := Vector2.ZERO   # spiders crawling over the island (wilson_curse.gd)
 const DEBUG_PATH := "user://wilson_debug.json"
 const ART := "res://games/wilson/art/landing_logo.webp"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"  # APK-side: packs on older apps keep taps only
@@ -362,6 +364,9 @@ func _start_play() -> void:
 	world = World.new()
 	_world_layer.add_child(world)
 	world.setup(engine)
+	_crabs = preload("res://scripts/games/wilson/wilson_crabs.gd").new()
+	_crabs.engine = engine
+	world.sorted.add_child(_crabs)
 	_glow_layer = CanvasLayer.new()
 	_glow_layer.layer = -1
 	add_child(_glow_layer)
@@ -908,6 +913,8 @@ func _stand_spot(kind: String, target: String) -> Vector2:
 		"inspect":
 			return D.CAVE.stand
 		"pastime":
+			if target == "grab_crab":
+				return _crab_spot if _crab_spot != Vector2.ZERO else (world.castaway.position if world else D.START_POS)
 			var st = Pastimes.get_pastime(target).get("stand", null)
 			if st is String:      # "water": a step into the shallows; "campfire": next to the fire
 				return Vector2(D.SHALLOWS.stand.x, 568.0) if st == "water" else D.CAMP.campfire.stand
@@ -1139,6 +1146,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	_on_tap(p, event.position)
 
 func _on_tap(p: Vector2, screen: Vector2) -> void:
+	var ci: int = _crabs.hit(p) if _crabs != null and is_instance_valid(_crabs) and not _crabs.held() else -1
+	if ci >= 0:
+		var why: String = engine.pastime_block("grab_crab")
+		if why == "":
+			_crab_spot = World.walk_point(_crabs.hold(ci))
+		_try("pastime", "grab_crab")
+		if engine.queue.filter(func(q): return q.kind == "pastime" and q.target == "grab_crab").is_empty():
+			_crabs.release(false)
+		return
 	var h: Dictionary = world.hit(p)
 	match str(h.type):
 		"johnny":
