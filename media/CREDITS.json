@@ -10421,6 +10421,16 @@
    "url": "",
    "date": "2026-12-02",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "games/archery/menu.ttf",
+   "what": "Archery Master Landing menu font (copy of the hangman title font)",
+   "source": "Google Fonts: Cinzel Decorative Black",
+   "author": "Natanael Gama",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/cinzeldecorative-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/cinzeldecorative",
+   "date": "2026-12-02"
   }
  ]
 }
