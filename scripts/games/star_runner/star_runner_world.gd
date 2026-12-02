@@ -30,7 +30,8 @@ const SKULL_SCHEMES := [
 	[Color(1.0, 0.35, 0.05), Color(0.25, 1.0, 0.4)],
 ]
 ## Roof height under the flight lane per stage look (how high above the city we fly).
-const LIFT := {"planet": 0.0, "belt": 85.0, "space": 170.0}
+## Skyline (owner 2026-12-02): half-way up the towers, the taller ones still rise beside you.
+const LIFT := {"planet": 0.0, "skyline": 32.0, "belt": 85.0, "space": 170.0}
 
 const STREET_SHADER := """
 shader_type spatial;
@@ -133,7 +134,11 @@ var signs_mm: MultiMesh
 var cars_mm: MultiMesh
 var car_lanes: Array = []
 var laser_mm: MultiMesh
+var shot_mms := {}            # weapon look -> MultiMesh (twin = laser_mm)
 var bolt_mm: MultiMesh
+var bosses := {}              # boss kind -> Node3D
+var barrier: MeshInstance3D
+var wingmen: Array = []
 var ship: Node3D
 var ship_trail: MeshInstance3D
 var trail_mesh: ImmediateMesh
@@ -382,6 +387,17 @@ func _build_ship() -> void:
 	light.light_energy = 0.6
 	light.position = Vector3(0, 0.5, 0.9)
 	ship.add_child(light)
+	barrier = _part(ship, _sphere(0.5, 16), _glow(Color(0.3, 0.8, 1.0, 0.25), 1.6), Vector3.ZERO)
+	barrier.scale = Vector3(1.0, 0.6, 1.0)
+	barrier.visible = false
+	for sx in [-1.0, 1.0]:
+		var w := Node3D.new()
+		add_child(w)
+		_part(w, _ship_mesh(), hull_mat, Vector3.ZERO).scale = Vector3.ONE * 0.5
+		_part(w, _sphere(0.03, 8), _mat("wing_jet", _glow.bind(Color(1.0, 0.9, 0.2), 3.0)), Vector3(0, 0, 0.14))
+		w.set_meta("side", sx)
+		w.visible = false
+		wingmen.append(w)
 	trail_mesh = ImmediateMesh.new()
 	ship_trail = MeshInstance3D.new()
 	ship_trail.mesh = trail_mesh
@@ -435,6 +451,12 @@ func _build_shots() -> void:
 	li.multimesh = laser_mm
 	li.extra_cull_margin = 16384.0
 	add_child(li)
+	shot_mms["twin"] = laser_mm
+	_shot_mm("wing", _box(Vector3(0.03, 0.03, 2.2)), Color(1.0, 0.9, 0.2))
+	_shot_mm("spread", _box(Vector3(0.04, 0.04, 1.6)), Color(0.2, 0.9, 1.0))
+	_shot_mm("rail", _box(Vector3(0.025, 0.025, 7.0)), Color(0.75, 0.85, 1.0), 3.0)
+	_shot_mm("pulse", _sphere(1.0, 10), Color(1.0, 0.55, 0.1), 2.6)
+	_shot_mm("missile", _box(Vector3(0.06, 0.06, 0.45)), Color(1.0, 0.3, 0.8), 2.6)
 	bolt_mm = MultiMesh.new()
 	bolt_mm.transform_format = MultiMesh.TRANSFORM_3D
 	bolt_mm.mesh = _sphere(0.08, 8)
@@ -445,6 +467,19 @@ func _build_shots() -> void:
 	bi.multimesh = bolt_mm
 	bi.extra_cull_margin = 16384.0
 	add_child(bi)
+
+func _shot_mm(w: String, mesh: Mesh, col: Color, k: float = 2.4) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.mesh.material = _glow(col, k)
+	mm.instance_count = MAX_SHOTS
+	mm.visible_instance_count = 0
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.extra_cull_margin = 16384.0
+	add_child(mi)
+	shot_mms[w] = mm
 
 func _build_boss() -> void:
 	boss_node = Node3D.new()
@@ -465,6 +500,54 @@ func _build_boss() -> void:
 		arm.rotation.z = a
 		var lip := _part(boss_ring, _box(Vector3(0.92, 0.04, 0.32)), edge, Vector3(cos(a), sin(a), 0) * 0.95 + Vector3(0, 0, 0.01))
 		lip.rotation.z = a
+	bosses["core"] = boss_node
+	bosses["carrier"] = _build_carrier()
+	bosses["hydra"] = _build_hydra()
+
+## Carrier: a wide armoured deck with a glowing hangar mouth and side guns.
+func _build_carrier() -> Node3D:
+	var n := Node3D.new()
+	n.visible = false
+	add_child(n)
+	var hull := _solid(Color(0.08, 0.07, 0.13), 0.9, 0.25)
+	_part(n, _box(Vector3(2.2, 0.38, 1.2)), hull, Vector3.ZERO)
+	_part(n, _box(Vector3(1.2, 0.3, 0.9)), hull, Vector3(0, 0.3, 0.1))
+	_part(n, _box(Vector3(1.4, 0.12, 0.05)), _glow(Color(1.0, 0.55, 0.1), 2.6), Vector3(0, -0.02, 0.61))
+	var edge := _glow(Color(0.1, 1.0, 0.95), 2.2)
+	for sx in [-1.0, 1.0]:
+		_part(n, _box(Vector3(0.05, 0.42, 1.22)), edge, Vector3(sx * 1.1, 0, 0))
+		_part(n, _sphere(0.2, 10), _glow(Color(1.0, 0.2, 0.7), 2.0), Vector3(sx * 0.85, 0.3, 0.4))
+		_part(n, _box(Vector3(0.6, 0.06, 0.2)), edge, Vector3(sx * 0.55, 0.2, 0.62))
+	return n
+
+## Hydra: a core with three heads on glowing necks that sway.
+func _build_hydra() -> Node3D:
+	var n := Node3D.new()
+	n.visible = false
+	add_child(n)
+	var hull := _solid(Color(0.06, 0.08, 0.1), 0.9, 0.25)
+	var neon := _glow(Color(0.3, 1.0, 0.4), 2.2)
+	_part(n, _sphere(0.4, 16), hull, Vector3(0, 0.1, 0))
+	_part(n, _sphere(0.18, 10), _glow(Color(1.0, 0.55, 0.1), 2.6), Vector3(0, 0.1, 0.32))
+	for i in 3:
+		var hx: float = [-0.7, 0.0, 0.7][i]
+		var hy: float = 0.25 if hx != 0.0 else -0.1
+		var head := Node3D.new()
+		head.name = "head%d" % i
+		n.add_child(head)
+		head.position = Vector3(hx, -hy * VS, 0.1)
+		_part(head, _sphere(0.24, 10), hull, Vector3.ZERO)
+		_part(head, _box(Vector3(0.3, 0.06, 0.06)), neon, Vector3(0, 0.02, 0.22))
+		_part(head, _sphere(0.07, 8), _glow(Color(1.0, 0.2, 0.3), 3.0), Vector3(0, 0.06, 0.2))
+		# A neck from the core out to the head.
+		var a := Vector3(0, 0.1, 0)
+		var b := head.position
+		var neck := _part(n, _box(Vector3(0.07, 0.07, a.distance_to(b))), neon, (a + b) * 0.5)
+		if absf(b.x) > 0.01:
+			neck.look_at_from_position((a + b) * 0.5, b, Vector3.FORWARD)
+		else:
+			neck.rotation_degrees = Vector3(90, 0, 0)
+	return n
 
 ## The i-th node of this kind, built on first use.
 func _pooled(kind: String, i: int) -> Node3D:
@@ -501,12 +584,65 @@ func _make(kind: String) -> Node3D:
 			_part(r, _sphere(0.35, 6), _mat("rock_core" + str(voodoo), _glow.bind(sch[0], 1.4)), Vector3(0.55, 0.55, 0.3))
 		"tower":
 			# A neon pylon from the street up to where it stops a ship (engine y -0.2).
-			var h: float = (float(engine.GROUND_Y) - 0.2) * VS
+			var h := 60.0   # down past the street; the top sits where the engine says (o.top)
 			_part(n, _box(Vector3(0.6, h, 0.6)), _mat("pylon", _solid.bind(Color(0.04, 0.04, 0.07), 0.8, 0.3)), Vector3(0, -h * 0.5, 0))
 			var e := _mat("pylon_edge" + str(voodoo), _glow.bind(sch[1], 2.0))
 			for sx in [-1.0, 1.0]:
 				_part(n, _box(Vector3(0.05, h, 0.62)), e, Vector3(sx * 0.31, -h * 0.5, 0))
 			_part(n, _box(Vector3(0.66, 0.08, 0.66)), _mat("pylon_top" + str(voodoo), _glow.bind(sch[0], 2.4)), Vector3.ZERO)
+		"drone":
+			var col: Color = Color(1.0, 0.85, 0.2) if not voodoo else Color(1.0, 0.4, 0.1)
+			_part(n, _sphere(0.14, 8), hull, Vector3.ZERO)
+			var band := TorusMesh.new()
+			band.inner_radius = 0.15
+			band.outer_radius = 0.2
+			_part(n, band, _mat("drone_band" + str(voodoo), _glow.bind(col, 2.4)), Vector3.ZERO).name = "spin"
+			_part(n, _sphere(0.05, 6), _mat("drone_eye" + str(voodoo), _glow.bind(col, 3.0)), Vector3(0, 0, 0.13))
+		"diver":
+			var col: Color = Color(1.0, 0.45, 0.1) if not voodoo else Color(0.9, 1.0, 0.3)
+			var body := _part(n, PrismMesh.new(), hull, Vector3.ZERO)
+			body.scale = Vector3(0.22, 0.1, 0.6)
+			body.rotation_degrees = Vector3(-90, 0, 0)
+			var g := _mat("diver_glow" + str(voodoo), _glow.bind(col, 2.6))
+			for sx in [-1.0, 1.0]:
+				var fin := _part(n, _box(Vector3(0.3, 0.025, 0.12)), g, Vector3(sx * 0.18, 0, -0.05))
+				fin.rotation_degrees = Vector3(0, sx * 30.0, 0)
+			_part(n, _sphere(0.06, 8), g, Vector3(0, 0, 0.3))
+		"gunship":
+			var col: Color = Color(1.0, 0.25, 0.3) if not voodoo else Color(0.75, 0.3, 1.0)
+			var g := _mat("gun_glow" + str(voodoo), _glow.bind(col, 2.2))
+			_part(n, _box(Vector3(0.9, 0.3, 0.9)), hull, Vector3.ZERO)
+			_part(n, _box(Vector3(0.5, 0.2, 0.5)), hull, Vector3(0, 0.22, 0))
+			for sx in [-1.0, 1.0]:
+				_part(n, CylinderMesh.new(), hull, Vector3(sx * 0.55, 0, 0)).scale = Vector3(0.2, 0.25, 0.2)
+				_part(n, _box(Vector3(0.05, 0.05, 0.5)), g, Vector3(sx * 0.3, -0.12, 0.35))
+			_part(n, _box(Vector3(0.92, 0.04, 0.92)), g, Vector3(0, 0.05, 0))
+			_part(n, _sphere(0.1, 8), _mat("gun_eye", _glow.bind(Color(1.0, 0.6, 0.1), 3.0)), Vector3(0, 0.05, 0.46))
+		"mine":
+			_part(n, _sphere(0.2, 8), _mat("mine_body", _solid.bind(Color(0.1, 0.08, 0.1), 0.9, 0.3)), Vector3.ZERO)
+			var g := _mat("mine_glow", _glow.bind(Color(1.0, 0.15, 0.2), 2.6))
+			for ax in [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]:
+				_part(n, _box(Vector3(0.04, 0.04, 0.04) + ax * 0.5), g, Vector3.ZERO)
+			_part(n, _sphere(0.08, 8), g, Vector3.ZERO)
+		"bridge":
+			# A sky bridge right across the lane: go over it or under it.
+			var t: float = 0.22 * VS
+			var e := _mat("bridge_edge" + str(voodoo), _glow.bind(sch[0], 2.2))
+			_part(n, _box(Vector3(40.0, t * 2.0, 1.0)), _mat("pylon", _solid.bind(Color(0.04, 0.04, 0.07), 0.8, 0.3)), Vector3.ZERO)
+			for sy in [-1.0, 1.0]:
+				_part(n, _box(Vector3(40.0, 0.05, 1.02)), e, Vector3(0, sy * t, 0))
+			for k in 9:
+				_part(n, _box(Vector3(0.5, 0.15, 0.04)), _mat("bridge_win", _glow.bind(Color(1.0, 0.72, 0.42), 1.4)), Vector3(-4.0 + k, 0, 0.52))
+		"power_w", "power_s", "power_t", "power_h":
+			var col: Color = {"power_w": Color(0.2, 0.9, 1.0), "power_s": Color(1.0, 0.55, 0.1),
+				"power_t": Color(1.0, 0.9, 0.2), "power_h": Color(0.4, 1.0, 0.4)}[kind]
+			var gem := _part(n, _sphere(0.2, 4), _mat(kind, _glow.bind(col, 2.4)), Vector3.ZERO)
+			gem.name = "spin"
+			gem.scale = Vector3(1.0, 1.4, 1.0)
+			var halo := TorusMesh.new()
+			halo.inner_radius = 0.3
+			halo.outer_radius = 0.34
+			_part(n, halo, _mat(kind + "_halo", _glow.bind(Color(col, 0.6), 2.0)), Vector3.ZERO).rotation_degrees = Vector3(90, 0, 0)
 		"ring":
 			var t := TorusMesh.new()
 			t.inner_radius = 0.85
@@ -518,6 +654,9 @@ func _sync_objects() -> void:
 	var used := {}
 	for o in engine.objects:
 		var kind: String = o.kind
+		if kind == "power":
+			var pw: String = o.get("pw", "")
+			kind = "power_w" if pw.begins_with("w_") else ("power_s" if pw.begins_with("s_") else ("power_t" if pw in ["rapid", "wing"] else "power_h"))
 		var i: int = used.get(kind, 0)
 		used[kind] = i + 1
 		var n := _pooled(kind, i)
@@ -525,7 +664,19 @@ func _sync_objects() -> void:
 		n.position = Vector3(o.x, -float(o.y) * VS, -float(o.z))
 		match kind:
 			"tower":
-				n.position.y = 0.2 * VS
+				n.position.y = -float(o.get("top", -0.2)) * VS
+			"drone", "mine", "power_w", "power_s", "power_t", "power_h":
+				var sp := n.get_node_or_null("spin") as Node3D
+				if sp:
+					sp.rotation = Vector3(0, float(o.t) * 3.0, float(o.t) * 1.5)
+				n.scale = Vector3.ONE * (1.3 if float(o.hit) > 0.0 else 1.0)
+				if kind == "mine":
+					n.scale *= 1.0 + 0.12 * sin(float(o.t) * 8.0)
+			"diver":
+				n.rotation = Vector3(0, 0, float(o.t) * 4.0 if float(o.z) < 28.0 else 0.0)
+			"gunship":
+				n.scale = Vector3.ONE * (1.1 if float(o.hit) > 0.0 else 1.0)
+				n.rotation = Vector3(0, 0, sin(float(o.t) * 0.7) * 0.15)
 			"fighter", "ace":
 				n.rotation = Vector3(0, 0, sin(float(o.t) * float(o.sway)) * 0.5)
 				n.scale = Vector3.ONE * (1.25 if float(o.hit) > 0.0 else 1.0)
@@ -539,13 +690,29 @@ func _sync_objects() -> void:
 		var p: Array = pools[kind]
 		for i in range(used.get(kind, 0), p.size()):
 			p[i].visible = false
-	var li := 0
+	var counts := {}
 	for l in engine.lasers:
+		var w: String = l.get("w", "twin")
+		var mm: MultiMesh = shot_mms.get(w, laser_mm)
+		var li: int = counts.get(w, 0)
 		if li >= MAX_SHOTS:
-			break
-		laser_mm.set_instance_transform(li, Transform3D(Basis.IDENTITY, Vector3(l.x, -float(l.y) * VS, -float(l.z) - 1.5)))
-		li += 1
-	laser_mm.visible_instance_count = li
+			continue
+		counts[w] = li + 1
+		var pos := Vector3(l.x, -float(l.y) * VS, -float(l.z))
+		var b := Basis.IDENTITY
+		match w:
+			"pulse":
+				b = Basis.from_scale(Vector3.ONE * float(l.r) * (1.0 + 0.2 * sin(clock * 30.0 + li)))
+			"missile":
+				var dir := Vector3(float(l.vx), -float(l.vy) * VS, -float(l.v)).normalized()
+				b = Basis.looking_at(dir, Vector3.UP)
+			"rail":
+				pos.z -= 3.5
+			_:
+				pos.z -= 1.5
+		mm.set_instance_transform(li, Transform3D(b, pos))
+	for w in shot_mms:
+		shot_mms[w].visible_instance_count = counts.get(w, 0)
 	var bi := 0
 	for b in engine.bolts:
 		if bi >= MAX_SHOTS:
@@ -554,12 +721,24 @@ func _sync_objects() -> void:
 		bolt_mm.set_instance_transform(bi, Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3(b.x, -float(b.y) * VS, -float(b.z))))
 		bi += 1
 	bolt_mm.visible_instance_count = bi
-	boss_node.visible = not engine.boss.is_empty()
-	if boss_node.visible:
+	var bk: String = engine.boss.get("kind", "core")
+	for k in bosses:
+		bosses[k].visible = not engine.boss.is_empty() and k == bk
+	if not engine.boss.is_empty():
 		var bs: Dictionary = engine.boss
-		boss_node.position = Vector3(bs.x, -float(bs.y) * VS, -float(bs.z))
-		boss_ring.rotation.z = float(bs.spin)
-		boss_node.scale = Vector3.ONE * (1.12 if float(bs.hit) > 0.0 else 1.0)
+		var bn: Node3D = bosses[bk]
+		bn.position = Vector3(bs.x, -float(bs.y) * VS, -float(bs.z))
+		bn.scale = Vector3.ONE * (1.12 if float(bs.hit) > 0.0 else 1.0)
+		match bk:
+			"core":
+				boss_ring.rotation.z = float(bs.spin)
+			"carrier":
+				bn.rotation = Vector3(0, 0, sin(float(bs.t) * 0.45) * 0.2)
+			"hydra":
+				for i in 3:
+					var h := bn.get_node("head%d" % i) as Node3D
+					h.rotation = Vector3(sin(float(bs.t) * 3.0 + i) * 0.3, sin(float(bs.t) * 2.0 + i * 2.0) * 0.4, 0)
+				bn.rotation = Vector3(0, 0, sin(float(bs.t) * 0.7) * 0.15)
 
 # ---------- per frame ----------
 
@@ -583,7 +762,7 @@ func tick(dt: float, field: Rect2, view: Vector2) -> void:
 	var camv := sv * Vector2(0.55, 0.25) + Vector2(0.0, -0.6)
 	cam.position = Vector3(camv.x, -camv.y * VS, Z0)
 	if view.x > 1.0 and field.size.x > 1.0:
-		var f := field.size.x * 0.5625     # pixels per unit at depth 1
+		var f := minf(field.size.x * 0.5625, field.size.y * 0.55)     # pixels per unit at depth 1 (_f() in the game)
 		cam.size = cam.near * view.x / f
 		var center := field.position + Vector2(field.size.x / 2.0, field.size.y * 0.3)
 		var off := (view / 2.0 - center) * (cam.near / f)
@@ -605,6 +784,13 @@ func tick(dt: float, field: Rect2, view: Vector2) -> void:
 	ship.visible = engine.state != "dead" and (engine.invuln <= 0.0 or fmod(clock, 0.16) < 0.1)
 	ship.position = Vector3(sv.x, -sv.y * VS, 0.0)
 	ship.rotation = Vector3(0.0, 0.0, float(engine.ship_vx) * 0.12)
+	barrier.visible = float(engine.barrier_t) > 0.0 and (float(engine.barrier_t) > 1.5 or fmod(clock, 0.2) < 0.12)
+	barrier.rotation.y = clock * 2.0
+	for w in wingmen:
+		w.visible = ship.visible and float(engine.wing_t) > 0.0
+		var sd: float = w.get_meta("side")
+		w.position = ship.position + Vector3(sd * 0.6, -0.12 * VS + sin(clock * 3.0 + sd) * 0.05, 0.1)
+		w.rotation = Vector3(0, 0, sin(clock * 2.0 + sd) * 0.2)
 	_trail(ship.position + Vector3(0, 0, 0.3))
 	_sync_objects()
 
