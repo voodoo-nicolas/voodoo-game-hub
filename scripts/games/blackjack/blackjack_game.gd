@@ -105,7 +105,7 @@ func _save_game() -> void:
 	if engine.phase == BlackjackEngine.Phase.PLAYER_TURN:
 		chips += engine.total_bet()
 	SaveUtil.write(CHIPS_PATH, {"chips": chips, "last_bet": last_bet})
-	if cloud and is_instance_valid(cloud):
+	if cloud and is_instance_valid(cloud) and cloud.is_inside_tree() and not cloud.is_queued_for_deletion():
 		cloud.saved()
 
 ## Cloud copy vs device copy: the bigger chip stack wins.
