@@ -617,6 +617,12 @@
  "Google": [
   "scripts\\account\\account_screen.gd"
  ],
+ "Grab the crab": [
+  "scripts\\games\\wilson\\wilson_pastimes.gd"
+ ],
+ "Grabbed a crab off the sand. Dinner has legs.": [
+  "scripts\\games\\wilson\\wilson_pastimes.gd"
+ ],
  "Gran captura": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -738,6 +744,9 @@
  ],
  "Lobo de mar": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Lunged at a crab. Ate some sand. Got the crab.": [
+  "scripts\\games\\wilson\\wilson_pastimes.gd"
  ],
  "MPL 1.1 (option of the MPL/GPL/LGPL tri-licence)": [
   "scripts\\common\\third_party.gd"
@@ -1409,6 +1418,9 @@
  ],
  "red:%d:%d:big": [
   "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
+ ],
+ "reloaded_%d": [
+  "scripts\\games\\sky_raider\\sky_raider_game.gd"
  ],
  "resume last game": [
   "scripts\\hub\\hub.gd"

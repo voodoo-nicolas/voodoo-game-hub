@@ -19,6 +19,9 @@ const SoundLib = preload("res://scripts/games/sky_raider/sound_lib.gd")
 const HELP := preload("res://scripts/games/sky_raider/sky_raider_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://sky_raider_save.json"
+## RELOADED mode (owner 2026-12-02): the canyon run, sky_raider_reloaded.gd.
+const Reloaded = preload("res://scripts/games/sky_raider/sky_raider_reloaded.gd")
+const ROCK := Color("ff8a3a")   # Reloaded: its Landing buttons
 
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 const PLAYER := Color("29e6ff")
@@ -56,6 +59,10 @@ var hud_label: Label
 var power_label: Label
 var bomb_btn: Button
 var end_dialog: Control
+var reloaded := false   # this run is the RELOADED canyon run
+var rl                  # Reloaded renderer
+var streaks: Array = [] # Reloaded anamorphic streaks: [pos, life, size, color]
+var engine_loop: AudioStreamPlayer
 
 func _ready() -> void:
 	preload("res://scripts/games/sky_raider/sky_raider_i18n.gd").install(self)
@@ -75,7 +82,8 @@ func _notification(what: int) -> void:
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
-	add_child(HomeKit.backdrop())
+	var backdrop := HomeKit.backdrop()
+	add_child(backdrop)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -123,6 +131,9 @@ func _build_ui() -> void:
 	field.draw.connect(_draw_field)
 	field.gui_input.connect(_on_field_input)
 	fm.add_child(field)
+	rl = Reloaded.new()
+	add_child(rl)
+	rl.setup(self, backdrop, field, engine)
 
 	var cm := MarginContainer.new()
 	cm.add_theme_constant_override("margin_bottom", 26)
@@ -157,6 +168,9 @@ func _build_ui() -> void:
 	for i in DIFF_NAMES.size():
 		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "row": "diff",
 			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
+	for i in DIFF_NAMES.size():
+		modes.append({"text": "🔥 RELOADED", "sub": DIFF_NAMES[i], "row": "reloaded", "key": "reloaded_%d" % i,
+			"color": ROCK, "action": _new_game.bind(i, true)})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S6 Stone Slabs; colours complementary orange/blue.
 		"landing": "slabs",
@@ -247,13 +261,14 @@ func _on_field_input(event: InputEvent) -> void:
 
 # ---------- game flow ----------
 
-func _new_game(d: int) -> void:
+func _new_game(d: int, rel: bool = false) -> void:
 	SaveUtil.delete(SAVE_PATH)
 	engine.reset(d)
+	reloaded = rel
 	_begin()
 
 func _restart() -> void:
-	_new_game(engine.diff)
+	_new_game(engine.diff, reloaded)
 
 func _begin() -> void:
 	started = true
@@ -261,13 +276,33 @@ func _begin() -> void:
 	sparks.clear()
 	keys.clear()
 	end_dialog.visible = false
-	_show_banner(tr("Stage %d") % engine.stage)
+	streaks.clear()
+	rl.set_on(reloaded)
+	_set_engine_roar(reloaded)
+	rl.last_x = engine.pos.x
+	_stage_intro()
 	_update_hud()
 	_stage_music()
 
+func _stage_intro() -> void:
+	if reloaded:
+		rl.enter_canyon()
+		_show_banner(tr("Stage %d") % engine.stage + "\n" + tr("Into the canyon"), 2.4)
+	else:
+		_show_banner(tr("Stage %d") % engine.stage)
+
+## RELOADED: an engine roar under the synth pulse.
+func _set_engine_roar(v: bool) -> void:
+	if engine_loop:
+		engine_loop.queue_free()
+		engine_loop = null
+	if v:
+		engine_loop = SoundLib.loop(self, "scifi/space_engine_large", -15.0)
+
 ## Each stage has its own lively track, each battleship a techno one.
+## RELOADED: a synth (techno) pulse all the way.
 func _stage_music() -> void:
-	_music("play", "lively", engine.stage - 1)
+	_music("play", "techno" if reloaded else "lively", engine.stage - 1 + (3 if reloaded else 0))
 	_music("prepare", "techno", engine.stage - 1)
 
 func _show_banner(text: String, t: float = 2.0) -> void:
@@ -285,6 +320,9 @@ func _on_bomb() -> void:
 	if started and engine.bomb():
 		SoundLib.play(self, "scifi/low_frequency_explosion")
 		flash_t = 0.4
+		if reloaded:
+			rl.boom(0.7)
+			_streak(engine.pos, 1.6, BOMBER)
 		for i in 70:
 			sparks.append([engine.pos, Vector2.RIGHT.rotated(randf() * TAU) * randf_range(200, 900), randf_range(0.4, 1.0), BOMBER if i % 2 else HomeKit.WHITE])
 		if info:
@@ -297,6 +335,16 @@ func _process(delta: float) -> void:
 	if not started:
 		return
 	delta = minf(delta, 0.05)
+	# The kit's Classic retro filter snaps colours to flat arcade tones:
+	# RELOADED's 3D canyon plays without it.
+	var rf := get_node_or_null("RetroFilter") as CanvasItem
+	if rf:
+		rf.visible = not reloaded
+	if reloaded:
+		rl.tick(delta, sparks, anim_t, _boss_color())
+		for st in streaks:
+			st[1] -= delta
+		streaks = streaks.filter(func(st): return st[1] > 0.0)
 	banner_t = maxf(0.0, banner_t - delta)
 	flash_t = maxf(0.0, flash_t - delta)
 	for s in sparks:
@@ -311,7 +359,7 @@ func _process(delta: float) -> void:
 			if engine.state == "over":
 				_game_over()
 				return
-			_show_banner(tr("Stage %d") % engine.stage)
+			_stage_intro()
 			_update_hud()
 			_stage_music()
 		field.queue_redraw()
@@ -353,6 +401,12 @@ func _process(delta: float) -> void:
 				_sfx("buzzer")
 				_show_banner(tr("Warning: battleship!"))
 				_music("play", "techno", engine.stage - 1, 1.0)
+				if reloaded:
+					# Burst out of the canyon over the open desert: the swell.
+					rl.reveal()
+					SoundLib.play(self, "scifi/thruster_fire", -3.0)
+					SoundLib.play(self, "scifi/low_frequency_explosion", -6.0)
+					_show_banner(tr("Out of the canyon!") + "\n" + tr("Warning: battleship!"), 2.6)
 			"boss_phase":
 				_sfx("buzzer")
 				flash_t = 0.2
@@ -362,6 +416,9 @@ func _process(delta: float) -> void:
 			"boss_down":
 				SoundLib.play(self, "scifi/low_frequency_explosion")
 				_sfx("win")
+				if reloaded:
+					rl.boom(0.9)
+					_streak(boss_p, 3.0, _boss_color())
 				_burst(boss_p, _boss_color(), 120)
 				_music("play", "lively", engine.stage, 2.0)  # the next stage's track
 				if info:
@@ -379,6 +436,8 @@ func _process(delta: float) -> void:
 			if not engine.enemies.has(o):
 				_burst(o.p, _enemy_color(o.kind), 30 if o.kind == "bomber" else 16)
 				_burst(o.p, BOMBER, 14 if o.kind == "bomber" else 8)   # orange fireball
+				if reloaded:
+					_streak(o.p, 1.4 if o.kind == "bomber" else 0.7, BOMBER)
 	if not ev.is_empty():
 		_update_hud()
 	field.queue_redraw()
@@ -387,14 +446,21 @@ func _burst(p: Vector2, col: Color, n: int) -> void:
 	for i in n:
 		sparks.append([p, Vector2.RIGHT.rotated(randf() * TAU) * randf_range(60, 420), randf_range(0.3, 0.8), col])
 
+## RELOADED: a lens flare stretched sideways (anamorphic streak).
+func _streak(p: Vector2, size_: float, col: Color) -> void:
+	streaks.append([p, 0.5, size_, col])
+
 func _game_over() -> void:
 	started = false
+	_set_engine_roar(false)
 	SaveUtil.delete(SAVE_PATH)
 	var msg := tr("Game over!") + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Stage %d") % engine.stage
 	if info:
 		info.add("Games played")
 		info.high("Highest stage", engine.stage)
 		info.high("Best score (%s)" % DIFF_NAMES[engine.diff], engine.score)
+		if reloaded:
+			info.high("Best score (RELOADED)", engine.score)
 		if info.high("Best score", engine.score):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
@@ -417,6 +483,12 @@ func _draw_field() -> void:
 	var o: Vector2 = g.o
 	var c := field
 	var s := field.size
+	if not rl.on:
+		_draw_space(c, k, s)
+	_draw_play(c, g)
+
+## Deep space behind the Classic run.
+func _draw_space(c: CanvasItem, k: float, s: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, s), Color(0.01, 0.02, 0.05))
 	# Deep space: a nebula scrolling down slowly with two layers of stars (the Landing picture).
 	if nebula != null:
@@ -428,6 +500,14 @@ func _draw_field() -> void:
 		var sy := fmod(st[1] * s.y + engine.scrolled * k * st[2] * 0.6, s.y)
 		var sz: float = 1.0 + st[2] * 1.6
 		c.draw_rect(Rect2(Vector2(st[0] * s.x, sy), Vector2(sz, sz)), Color(1, 1, 1, 0.3 + st[2] * 0.5))
+
+func _draw_play(c: CanvasItem, g: Dictionary) -> void:
+	var k: float = g.k
+	var o: Vector2 = g.o
+	var s := field.size
+	if reloaded:
+		_draw_reloaded_overlay(c, k, s)
+		return
 	# Islands are solid (since v8): a bright rim and contour lines, like a
 	# mountain seen from above. One you crashed into goes dark (harmless).
 	for isl in engine.islands:
@@ -468,6 +548,11 @@ func _draw_field() -> void:
 		c.draw_line(p, p - sp[1] * 0.03 * k, Color(sp[3], clampf(sp[2] * 2.0, 0.0, 1.0)), 2.0)
 	if flash_t > 0.0:
 		c.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, flash_t * 0.35))
+	_draw_boss_bar(c, s)
+	if banner_t > 0.0:
+		HomeKit.glow_text(c, Vector2(s.x / 2.0, s.y * 0.4), banner, int(clampf(s.x / 15.0, 24, 46)), HomeKit.WHITE)
+
+func _draw_boss_bar(c: CanvasItem, s: Vector2) -> void:
 	if not engine.boss.is_empty():
 		var bb := Rect2(Vector2(s.x * 0.15, 12), Vector2(s.x * 0.7, 12))
 		c.draw_rect(bb, Color(1, 1, 1, 0.1))
@@ -477,8 +562,26 @@ func _draw_field() -> void:
 		for i in range(1, phases):
 			var tx := bb.position.x + bb.size.x * (1.0 - float(i) / phases)
 			c.draw_line(Vector2(tx, bb.position.y - 3), Vector2(tx, bb.end.y + 3), HomeKit.WHITE, 2.0)
+
+## RELOADED: the world is 3D (sky_raider_reloaded.gd); the field only adds
+## anamorphic lens streaks, the flash, the battleship's bar and the banner.
+func _draw_reloaded_overlay(c: CanvasItem, k: float, s: Vector2) -> void:
+	if rl.ship.visible:
+		var ep: Vector2 = rl.screen(engine.pos + Vector2(0, 30))
+		var w := (70.0 + 16.0 * sin(anim_t * 30.0)) * k
+		c.draw_line(ep - Vector2(w, 0), ep + Vector2(w, 0), Color(0.55, 0.95, 1.0, 0.16), 5.0 * k)
+		c.draw_line(ep - Vector2(w * 0.6, 0), ep + Vector2(w * 0.6, 0), Color(1, 1, 1, 0.3), 1.5)
+	for st in streaks:
+		var sp: Vector2 = rl.screen(st[0])
+		var a: float = st[1] / 0.5
+		var w: float = 220.0 * st[2] * k * (1.2 - a * 0.4)
+		c.draw_line(sp - Vector2(w, 0), sp + Vector2(w, 0), Color(st[3], 0.3 * a), 7.0 * k * st[2])
+		c.draw_line(sp - Vector2(w * 0.7, 0), sp + Vector2(w * 0.7, 0), Color(1, 1, 1, 0.5 * a), 2.0)
+	if flash_t > 0.0:
+		c.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, flash_t * 0.35))
+	_draw_boss_bar(c, s)
 	if banner_t > 0.0:
-		HomeKit.glow_text(c, Vector2(s.x / 2.0, s.y * 0.4), banner, int(clampf(s.x / 15.0, 24, 46)), HomeKit.WHITE)
+		HomeKit.glow_text(c, Vector2(s.x / 2.0, s.y * 0.3), banner, int(clampf(s.x / 15.0, 24, 46)), HomeKit.WHITE)
 
 func _draw_player(c: CanvasItem, p: Vector2, k: float) -> void:
 	var pts := PackedVector2Array()
@@ -636,11 +739,13 @@ func _save_game() -> void:
 		return
 	var st: int = engine.stage + (1 if engine.state == "clear" else 0)
 	SaveUtil.write(SAVE_PATH, {"stage": st, "score": engine.score, "lives": engine.lives, "bombs": engine.bombs,
-		"power": engine.power, "diff": engine.diff})
+		"power": engine.power, "diff": engine.diff, "reloaded": reloaded})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
-	return "" if d == null else tr("Stage %d") % int(d.get("stage", 1)) + "   ·   " + tr("Score: %d") % int(d.get("score", 0))
+	if d == null:
+		return ""
+	return ("🔥 RELOADED   ·   " if bool(d.get("reloaded", false)) else "") + tr("Stage %d") % int(d.get("stage", 1)) + "   ·   " + tr("Score: %d") % int(d.get("score", 0))
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -648,6 +753,7 @@ func _load_saved_game() -> void:
 		_new_game(1)
 		return
 	engine.reset(int(d.get("diff", 1)))
+	reloaded = bool(d.get("reloaded", false))
 	engine.stage = maxi(1, int(d.get("stage", 1)))
 	engine.score = int(d.get("score", 0))
 	engine.lives = clampi(int(d.get("lives", 3)), 1, 5)
