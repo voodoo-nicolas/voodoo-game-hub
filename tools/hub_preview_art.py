@@ -35,6 +35,7 @@ ART = {
     "bird_hop": "Bird Hop.jpg",
     "same_game": "block collapse.jpg",
     "block_drop": "Block Drop.jpg",
+    "whack_a_mole": ("Bop the Mole/bop the mole.jpg", 0.45),
     "blackjack": ("Poker/blackjack1.jpg", 0.0),
     "tower_drop": ("Ball drop/1.jpg", 0.165),
     "bouncy_ball": ("ball climb/landing.jpg", 0.0),
