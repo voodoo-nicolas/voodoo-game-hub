@@ -682,6 +682,7 @@ NO_CLOUD_SAVE = {
     "anagrams": "10-word rounds, no levels or unlocks; best score is a kit stat (synced)",
     "archery": "single six-arrow duels, no levels or unlocks; only stats (synced by the kit)",
     "sky_archers": "coins and arrow unlocks last one run only; best run is a kit stat (synced)",
+    "backgammon": "single matches; only the game in play is saved (resume stays on the device) and stats sync",
 }
 
 NO_HELPS = {

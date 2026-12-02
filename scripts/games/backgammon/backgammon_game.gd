@@ -11,6 +11,8 @@ extends Control
 const MenuStyles = preload("res://scripts/games/backgammon/menu_styles.gd")
 const BgEngine = preload("res://scripts/games/backgammon/backgammon_engine.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+## Recorded sounds from the shared library (dice throw, wooden checkers).
+const SoundLib = preload("res://scripts/games/backgammon/sound_lib.gd")
 const SAVE_PATH := "user://backgammon_save.json"
 const HomeKit = preload("res://scripts/games/backgammon/home_kit.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -220,7 +222,7 @@ func _on_roll() -> void:
 	if not _is_person_turn() or not dice.is_empty():
 		return
 	dice = BgEngine.roll_dice()
-	_sfx("dice_roll")
+	SoundLib.play(self, "casino/dice_throw")
 	rolled = dice.duplicate()
 	turn_start = engine.state
 	roll_btn.disabled = true
@@ -265,7 +267,7 @@ func _targets_from(from: int) -> Array:
 
 func _do_human_move(m: Array) -> void:
 	engine.state = BgEngine.apply(engine.state, turn, m[0], m[1])
-	_sfx("place")
+	SoundLib.play(self, "impact/wood_light")
 	dice.erase(m[1])
 	selected = -1
 	_refresh_legal()
@@ -294,7 +296,7 @@ func _cpu_step() -> void:
 		return
 	if dice.is_empty() and cpu_moves.is_empty():
 		dice = BgEngine.roll_dice()
-		_sfx("dice_roll")
+		SoundLib.play(self, "casino/dice_throw")
 		rolled = dice.duplicate()
 		cpu_moves = BgEngine.best_turn(engine.state, CPU, dice)
 		status_label.text = tr("Computer rolled %d and %d.") % [rolled[0], rolled[1]] if rolled.size() == 2 \
@@ -318,7 +320,7 @@ func _cpu_step() -> void:
 		return
 	var m: Array = cpu_moves.pop_front()
 	engine.state = BgEngine.apply(engine.state, CPU, m[0], m[1])
-	_sfx("place")
+	SoundLib.play(self, "impact/wood_light")
 	dice.erase(m[1])
 	board.queue_redraw()
 	if _check_winner():
