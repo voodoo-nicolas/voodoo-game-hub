@@ -30,6 +30,7 @@ ART = {
     "alien_attack": ("Alien Attack.png", 0.0),
     "anagrams": "anagrams.jpg",
     "arrow_pop": ("Arrow Pop/arrowpop.jpg", 0.0),
+    "barrel_climb": ("Barrel Climb/title.jpg", 0.0),
     "tower_drop": ("Ball drop/1.jpg", 0.165),
 }
 

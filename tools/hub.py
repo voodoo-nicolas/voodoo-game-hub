@@ -685,6 +685,7 @@ NO_CLOUD_SAVE = {
     "backgammon": "single matches; only the game in play is saved (resume stays on the device) and stats sync",
     "bouncy_ball": "endless climbs, nothing kept between runs; best height is a kit stat (synced)",
     "ball_run": "endless runs, nothing kept between runs; best distance is a kit stat (synced)",
+    "barrel_climb": "arcade runs; only the run in progress is saved (Resume); best score is a kit stat (synced)",
 }
 
 NO_HELPS = {
