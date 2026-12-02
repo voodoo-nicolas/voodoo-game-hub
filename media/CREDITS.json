@@ -10124,6 +10124,17 @@
    "url": "",
    "date": "2026-12-02",
    "processed_by": "re-encoded (Claude Code)"
+  },
+  {
+   "file": "games/sky_archers/landing_bg.jpg",
+   "what": "Archery Clash 2D: Landing key art (title painted in)",
+   "source": "owner picture D:/Dev/Minigame Art/3/drive-download-20261130T014148Z-1-001/Archery Clash/archery clash.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "frame trimmed, re-encoded (Claude Code)"
   }
  ]
 }

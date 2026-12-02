@@ -21,6 +21,14 @@ const KIND_ICON := ["➳", "🔥", "❄", "💥"]
 const KIND_NAME := ["Arrow", "Fire", "Ice", "Blast"]
 const ORANGE := Color("ff8a1e")
 const GREEN := Color("22ee77")
+## Recorded sounds from the shared library (shots, hits, blasts, shield); UI taps stay synth.
+const SoundLib = preload("res://scripts/games/sky_archers/sound_lib.gd")
+## Skull mode (2026-12-02): skeleton archers with skull heads on gravestone islands, a blood-purple
+## night with a moon and bats. Loaded, never preloaded (older apps lack voodoo.gd).
+const VOODOO_PATH := "res://scripts/common/voodoo.gd"
+var Voodoo = load(VOODOO_PATH) if ResourceLoader.exists(VOODOO_PATH) else null
+var voodoo_on := false
+const BONE := Color(0.9, 0.87, 0.76)
 const BAR_H := 96.0   # bottom arrow bar height, screen px
 const TOP_H := 96.0   # HUD height, screen px
 
@@ -46,6 +54,7 @@ func _ready() -> void:
 	preload("res://scripts/games/sky_archers/sky_archers_i18n.gd").install(self)
 	Orientation.lock_landscape()
 	engine = SkyEngine.new()
+	voodoo_on = Voodoo != null and Voodoo.is_on()
 	engine.rng.randomize()
 	_build_ui()
 
@@ -103,14 +112,18 @@ func _build_ui() -> void:
 		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "row": "cpu",
 			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
 	home = HomeKit.new({
-		"landing": "cinema",
-		"landing_style": MenuStyles,
+		# Owner's key art with the title painted in (2026-12-02), compact menu beside it.
+		# (Was: "landing": "cinema", "landing_style": MenuStyles -- S7 Cinema.)
+		"art": "res://games/sky_archers/landing_bg.jpg",
+		"art_title": [0.1, 0.23],
+		"compact": true,
+		"title": " ",  # the art has it painted in
 		"help": HELP,
 		"info": info,
 		"accent": ORANGE,
 		"solo_heading": "Survival",
 		"subtitle": "Pull back, aim, fire. They shoot back in real time.",
-		"logo": _draw_home_logo,
+		# "logo": _draw_home_logo,  (off: the art carries the title)
 		"modes": modes,
 		"restart": _restart,
 		"helps": [{"text": "❤ Heal", "how": "Restores half of your health.", "action": _help_heal}],
@@ -216,16 +229,20 @@ func _process(delta: float) -> void:
 	for ev in engine.events:
 		match ev:
 			"shoot":
-				_sfx("tick")
-			"hit", "head", "kill", "blast":
-				_sfx("hit")
+				SoundLib.play(self, "sword/swing_dagger", -8.0)
+			"hit", "head":
+				SoundLib.play(self, "impact/soft_heavy", -2.0)
+			"kill":
+				SoundLib.play(self, "impact/punch_heavy")
+			"blast":
+				SoundLib.play(self, "scifi/explosion_crunch", -4.0)
 			"hurt":
 				shown_hit = 0.35
-				_sfx("hit")
+				SoundLib.play(self, "impact/punch_medium")
 				if Settings_vibrate():
 					Input.vibrate_handheld(40)
 			"shield":
-				_sfx("tap")
+				SoundLib.play(self, "scifi/force_field", -6.0)
 	engine.events.clear()
 	_btn_t += delta
 	if _btn_t > 0.25:
@@ -275,8 +292,10 @@ func _w2s(p: Vector2) -> Vector2:
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
+	var sky_a := Color("1a0820") if voodoo_on else Color("0b1d4d")
+	var sky_b := Color("4a0e26") if voodoo_on else Color("123b86")
 	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
-		PackedColorArray([Color("0b1d4d"), Color("0b1d4d"), Color("123b86"), Color("123b86")]))
+		PackedColorArray([sky_a, sky_a, sky_b, sky_b]))
 	_draw_scenery(w, h)
 	draw_set_transform(_origin(), 0.0, Vector2(_s(), _s()))
 	if started or engine.hp > 0.0 or true:
@@ -290,6 +309,23 @@ func _draw() -> void:
 		draw_string(f, Vector2(0, h - BAR_H - 14), tr("Drag back to aim, let go to fire"), HORIZONTAL_ALIGNMENT_CENTER, w, 30, Color(1, 1, 1, 0.8))
 
 func _draw_scenery(w: float, h: float) -> void:
+	if voodoo_on:
+		# Moon and a few bats flapping across (one batched multiline).
+		var moon := Vector2(w * 0.78, h * 0.2)
+		draw_circle(moon, 80.0, Color(0.95, 0.85, 0.75, 0.08))
+		draw_circle(moon, 52.0, Color(0.95, 0.9, 0.8))
+		draw_circle(moon + Vector2(14, -8), 46.0, Color("1f0a22"))
+		var bats := PackedVector2Array()
+		for i in 6:
+			var bx := fposmod(anim_t * (60.0 + i * 17.0) + i * 233.0, w + 200.0) - 100.0
+			var by := h * (0.12 + 0.07 * i) + sin(anim_t * 2.0 + i) * 20.0
+			var fl := sin(anim_t * 14.0 + i) * 10.0
+			for sd in [-1.0, 1.0]:
+				bats.append(Vector2(bx, by))
+				bats.append(Vector2(bx + sd * 12.0, by - 4.0 + fl))
+				bats.append(Vector2(bx + sd * 12.0, by - 4.0 + fl))
+				bats.append(Vector2(bx + sd * 22.0, by + fl * 0.5))
+		draw_multiline(bats, Color(0.05, 0.0, 0.05), 3.0)
 	var f := fmod(anim_t * 6.0, w + 400.0)
 	for c in [[0.15, 0.30, 90.0], [0.55, 0.22, 120.0], [0.85, 0.40, 80.0]]:
 		var cx: float = fposmod(w * c[0] - f * 0.3, w + 300.0) - 150.0
@@ -304,9 +340,19 @@ func _draw_scenery(w: float, h: float) -> void:
 			Color(0.05, 0.14, 0.38, 0.55))
 
 func _draw_island(pos: Vector2, half: float, col: Color) -> void:
+	var under := Color("1e1426") if voodoo_on else Color("14274f")
+	if voodoo_on:
+		col = Color("4a3a55")
 	draw_colored_polygon(PackedVector2Array([pos + Vector2(-half, 0), pos + Vector2(half, 0),
-		pos + Vector2(half * 0.55, 70), pos + Vector2(half * 0.1, 120), pos + Vector2(-half * 0.45, 64)]), Color("14274f"))
+		pos + Vector2(half * 0.55, 70), pos + Vector2(half * 0.1, 120), pos + Vector2(-half * 0.45, 64)]), under)
 	draw_rect(Rect2(pos.x - half, pos.y - 4, half * 2.0, 16), col)
+	if voodoo_on:
+		# A tombstone at the island's edge.
+		var t := pos + Vector2(half * 0.62, -4)
+		draw_rect(Rect2(t.x - 14, t.y - 34, 28, 34), Color("6a6478"))
+		draw_circle(Vector2(t.x, t.y - 34), 14.0, Color("6a6478"))
+		draw_line(Vector2(t.x, t.y - 40), Vector2(t.x, t.y - 16), Color("2a2432"), 3.0)
+		draw_line(Vector2(t.x - 7, t.y - 32), Vector2(t.x + 7, t.y - 32), Color("2a2432"), 3.0)
 
 func _draw_world() -> void:
 	_draw_island(SkyEngine.PLAYER_FEET, 140.0, Color("2b4f9a"))
@@ -315,7 +361,7 @@ func _draw_world() -> void:
 	# enemies
 	for e in engine.enemies:
 		var dying: bool = e.hp <= 0
-		var col := GREEN
+		var col := BONE if voodoo_on else GREEN
 		if e.frozen > 0.0:
 			col = Color("9fe8ff")
 		if e.flash > 0.0:
@@ -347,7 +393,7 @@ func _draw_world() -> void:
 	# arrows
 	for a in engine.arrows:
 		var d: Vector2 = a.vel.normalized() if a.stuck < 0.0 else a.vel.normalized()
-		var col2 := Color("f2d08a") if a.owner == 0 else Color("9cffb0")
+		var col2 := Color("f2d08a") if a.owner == 0 else (Color("c070ff") if voodoo_on else Color("9cffb0"))
 		match a.kind:
 			"fire":
 				col2 = Color("ff7a2a")
@@ -378,16 +424,25 @@ func _stickman(feet: Vector2, col: Color, dir: Vector2, pull: float, _enemy: boo
 	draw_line(hip, feet + Vector2(-16, 0), col, 7.0)
 	draw_line(hip, feet + Vector2(16, 0), col, 7.0)
 	draw_line(hip, neck, col, 9.0)
-	draw_circle(feet + Vector2(0, -104), 16.0, col)
+	if _enemy and voodoo_on and Voodoo:
+		# Skeleton: ribs across the spine, a skull for a head.
+		for i in 3:
+			var y := neck.y + 10.0 + i * 9.0
+			draw_line(Vector2(hip.x - 11.0 + i * 2.0, y), Vector2(hip.x + 11.0 - i * 2.0, y), col, 3.0)
+		Voodoo.draw_skull(self, feet + Vector2(0, -104), 40.0, col, Color(0.08, 0.02, 0.1, col.a), Color(0, 0, 0, 0))
+	else:
+		draw_circle(feet + Vector2(0, -104), 16.0, col)
 	var sh := feet + Vector2(0, -78)
 	var n := dir.orthogonal()
 	var bow_c := sh + dir * 40.0
 	var pts := PackedVector2Array()
 	for i in 9:
 		var t := float(i) / 8.0 * 2.0 - 1.0
-		pts.append(bow_c + n * t * 44.0 - dir * (t * t * 16.0 - 16.0) * -1.0)
+		# Grip forward at bow_c, limb tips curving back toward the archer (was the other way
+		# round: a backwards bow, owner 2026-12-02).
+		pts.append(bow_c + n * t * 44.0 - dir * (t * t * 16.0))
 	draw_polyline(pts, Color("d9a05a"), 4.0)
-	var nock := sh + dir * (30.0 - pull * 22.0)
+	var nock := sh + dir * (24.0 - pull * 26.0)  # string rests across the tips, pulls back toward the body
 	draw_line(pts[0], nock, Color(1, 1, 1, 0.7), 2.0)
 	draw_line(pts[pts.size() - 1], nock, Color(1, 1, 1, 0.7), 2.0)
 	draw_line(sh, bow_c, col, 6.0)               # bow arm
@@ -425,6 +480,11 @@ func _on_pause() -> void:
 
 func _go_home() -> void:
 	home.go_home()
+
+## The kit's skin picker (Classic / Skull): redraws in place.
+func _set_voodoo(on: bool) -> void:
+	voodoo_on = on and Voodoo != null
+	queue_redraw()
 
 func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
