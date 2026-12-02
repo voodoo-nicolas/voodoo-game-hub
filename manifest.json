@@ -264,7 +264,7 @@
     "sky_archers": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sky_archers.pck", "scene": "res://scenes/games/sky_archers/sky_archers.tscn", "updated": "2026-12-02"},
     "crypt_crawler": {"version": 11, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/crypt_crawler.pck", "scene": "res://scenes/games/crypt_crawler/crypt_crawler.tscn", "updated": "2026-11-23"},
     "star_runner": {"version": 13, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/star_runner.pck", "scene": "res://scenes/games/star_runner/star_runner.tscn", "updated": "2026-12-02"},
-    "sky_raider": {"version": 14, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sky_raider.pck", "scene": "res://scenes/games/sky_raider/sky_raider.tscn", "updated": "2026-11-23"},
+    "sky_raider": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sky_raider.pck", "scene": "res://scenes/games/sky_raider/sky_raider.tscn", "updated": "2026-12-02"},
     "mini_golf": {"version": 14, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/mini_golf.pck", "scene": "res://scenes/games/mini_golf/mini_golf.tscn", "updated": "2026-11-30"},
     "pool": {"version": 12, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/pool.pck", "scene": "res://scenes/games/pool/pool.tscn", "updated": "2026-11-23"},
     "fortune_ball": {"version": 10, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/fortune_ball.pck", "scene": "res://scenes/games/fortune_ball/fortune_ball.tscn", "updated": "2026-11-23"},
