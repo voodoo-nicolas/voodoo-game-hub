@@ -20,9 +20,12 @@ extends RefCounted
 const HW := 1.8              # half width of the road, metres
 const DS := 1.0              # metres between samples
 const BR := 0.34             # ball radius
-const START_SPEED := 12.0
-const MAX_SPEED := 30.0
-const ACCEL := 0.16          # m/s gained per second
+# [2026-12-02] One Play mode (owner): starts slow, keeps getting faster.
+# (Was START_SPEED 12.0, MAX_SPEED 30.0, ACCEL 0.16 with Easy/Normal/Hard multipliers.)
+const START_SPEED := 9.0
+const MAX_SPEED := 42.0
+const ACCEL := 0.22          # m/s gained per second at the start
+const ACCEL_GROW := 0.0004   # and the gain grows with distance (m/s² per metre)
 const JUMP_V := 6.6
 const RAMP_V := 8.4
 const GRAVITY := 18.0
@@ -105,7 +108,7 @@ func reset(seed: int = 0, diff: int = 1) -> void:
 	x = 0.0
 	h = 0.0
 	vh = 0.0
-	base_speed = START_SPEED * [0.85, 1.0, 1.12][difficulty]
+	base_speed = START_SPEED  # (was * [0.85, 1.0, 1.12][difficulty])
 	speed = base_speed
 	dist = 0.0
 	spin = 0.0
@@ -423,8 +426,9 @@ func step(dt: float) -> Array:
 	slow_t = maxf(0.0, slow_t - dt)
 	shield_t = maxf(0.0, shield_t - dt)
 	magnet_t = maxf(0.0, magnet_t - dt)
-	var top: float = MAX_SPEED * [0.8, 1.0, 1.12][difficulty]
-	base_speed = minf(top, base_speed + ACCEL * dt * (1.0 + difficulty * 0.3))
+	# var top: float = MAX_SPEED * [0.8, 1.0, 1.12][difficulty]
+	# base_speed = minf(top, base_speed + ACCEL * dt * (1.0 + difficulty * 0.3))
+	base_speed = minf(MAX_SPEED, base_speed + (ACCEL + dist * ACCEL_GROW) * dt)
 	var want := base_speed * (1.45 if boost_t > 0.0 else 1.0) * (0.7 if slow_t > 0.0 else 1.0)
 	speed = lerpf(speed, want, minf(1.0, dt * 4.0))
 	var k0 := kind_at(s)

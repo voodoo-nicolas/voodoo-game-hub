@@ -6,13 +6,13 @@ const ID := "ball_run"
 const TITLE := "Ball Run"
 const GOAL := "Roll as far as you can along the neon roads of the megacity."
 const HOW := [
-	"The ball rolls forward on its own and keeps speeding up. Drag left and right anywhere on the screen to steer (or use the arrow keys / A and D).",
+	"The ball rolls forward on its own: it starts slow and keeps getting faster the further you go. Drag left and right anywhere on the screen to steer (or use the arrow keys / A and D).",
 	"Tap to jump (or press Space). Jump the gaps in the road: fall in and the run is over. Gold ramps launch you over wider gaps by themselves.",
 	"The road rises, dips, curves, twists all the way round and loops the loop: the ball always sticks to it.",
 	"Hazards end the run: blocks, saw blades sliding across the road, and red laser gates (jump them, or pass while they blink off). Red rings are speed traps: they slow you down for a moment.",
 	"Power-ups: teal rings boost you (and smash through anything while the boost lasts), blue orbs give a shield that smashes the next hazard, gold orbs are magnets that pull gems in.",
 	"After 400 m, colour gates appear: a gate lets only a ball of its own colour through. Roll over the coloured orb before it to take its colour. Each colour also has a shape (circle, triangle, square).",
-	"Every gem is a coin: spend them in the 🛒 Shop on new balls. Score = metres + 10 per gem + 25 per gate + 15 per hazard smashed.",
+	"Every gem is a coin: spend them in the 🛒 Shop on new balls (2,500 each), special balls like the Skull, Soccer and Smiley balls (5,000) and ball effects like a fire tail or rainbow sparkles (2,500). Score = metres + 10 per gem + 25 per gate + 15 per hazard smashed.",
 	"Helps: 🛡 Shield forgives your next crash or fall once; 🧲 Magnet pulls in gems for 15 seconds (3 helps; one comes back 24 hours after the last use).",
 	"A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it. Your coins and balls are kept, and follow your account when you are signed in.",
 	"Skull Mode (Options) rolls a flaming skull through a haunted city full of bats.",
@@ -23,7 +23,8 @@ const TIPS := [
 	"Save a boost for a busy stretch: while it lasts, hazards just break.",
 	"Watch the saw's slot on the road: it shows where the blade can go.",
 ]
-const STATS := ["Best distance", "Best score (Easy)", "Best score (Normal)", "Best score (Hard)", "Gems collected", "Gates passed", "Games played"]
+# const STATS := ["Best distance", "Best score (Easy)", "Best score (Normal)", "Best score (Hard)", "Gems collected", "Gates passed", "Games played"]  # [2026-12-02] one Play mode now
+const STATS := ["Best distance", "Best score", "Gems collected", "Gates passed", "Games played"]
 
 const ACHIEVEMENTS := [
 	{"id": "km_runner", "icon": "🔮", "title": "One Kilometre", "key": "Best distance", "at": 1000, "xp": 30},
