@@ -18,6 +18,10 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/bubble_pop/bubble_pop_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://bubble_pop_save.json"
+const SoundLib = preload("res://scripts/games/bubble_pop/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
+const LIB_SOUNDS := {"toggle": "ui/select", "hit": "impact/soft_medium", "pickup": "impact/glass_light",
+	"explode": "impact/glass_heavy", "powerup": "reward/powerup"}
 
 const LEVELS := ["Easy", "Normal", "Hard"]
 const LEVEL_COLORS := [4, 5, 6]
@@ -666,6 +670,9 @@ func _load_saved_game() -> void:
 	board.queue_redraw()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -5.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

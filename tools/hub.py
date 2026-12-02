@@ -688,6 +688,7 @@ NO_CLOUD_SAVE = {
     "barrel_climb": "arcade runs; only the run in progress is saved (Resume); best score is a kit stat (synced)",
     "binary_grid": "random puzzles at three sizes; only the puzzle in progress is saved (Resume); best times are kit stats (synced)",
     "whack_a_mole": "30-second rounds, no levels or unlocks; best score already syncs through Auth stats",
+    "bubble_pop": "random boards at three levels; only the board in progress is saved (Resume); best score is a kit stat (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
 }
 
