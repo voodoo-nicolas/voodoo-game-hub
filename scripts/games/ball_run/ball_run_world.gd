@@ -53,16 +53,73 @@ uniform vec3 col_a = vec3(0.1, 0.6, 1.0);
 uniform vec3 col_b = vec3(0.6, 1.0, 1.0);
 uniform float time = 0.0;
 uniform float rainbow = 0.0;
+uniform int pattern = 0;   // 0 neon, 1 soccer, 2 smiley, 3 eyeball, 4 disco, 5 eight ball
+varying vec3 lp;
 vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ring(vec2 q, vec2 c, float r, float w) { return 1.0 - smoothstep(w * 0.6, w, abs(length(q - c) - r)); }
+void vertex() { lp = VERTEX; }
 void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	// Bands round the ball (they show it rolling) and flickering cracks of light.
-	float band = smoothstep(0.42, 0.5, abs(fract(UV.x * 3.0) - 0.5));
-	float crack = 1.0 - smoothstep(0.0, 0.09, abs(sin(UV.x * 22.0 + sin(UV.y * 17.0 + time * 4.0) * 2.2)));
-	vec3 a = mix(col_a, hue(UV.y + time * 0.2) , rainbow);
-	vec3 b = mix(col_b, hue(UV.x + time * 0.3), rainbow);
-	vec3 c = a * 0.55 + b * (band * 1.4 + crack * 1.6) + b * fres * 1.8;
-	ALBEDO = c;
+	vec3 n = normalize(lp);
+	if (pattern == 1) {
+		// Soccer ball: dark patches at the 12 corners of an icosahedron, seams between the rest.
+		float g = 1.618034;
+		vec3 v[12] = vec3[](vec3(0.0, 1.0, g), vec3(0.0, 1.0, -g), vec3(0.0, -1.0, g), vec3(0.0, -1.0, -g),
+			vec3(1.0, g, 0.0), vec3(1.0, -g, 0.0), vec3(-1.0, g, 0.0), vec3(-1.0, -g, 0.0),
+			vec3(g, 0.0, 1.0), vec3(g, 0.0, -1.0), vec3(-g, 0.0, 1.0), vec3(-g, 0.0, -1.0));
+		float d1 = -1.0;
+		float d2 = -1.0;
+		for (int i = 0; i < 12; i++) {
+			float d = dot(n, normalize(v[i]));
+			if (d > d1) { d2 = d1; d1 = d; } else if (d > d2) { d2 = d; }
+		}
+		float pt = step(0.93, d1);
+		float seam = 1.0 - smoothstep(0.004, 0.012, d1 - d2);
+		vec3 c = mix(vec3(0.95), vec3(0.04), pt);
+		c = mix(c, vec3(0.25), seam * (1.0 - pt));
+		ALBEDO = c * 0.9 + col_b * fres * 0.9;
+	} else if (pattern == 2) {
+		// Smiley on both sides (it rolls, so a face keeps coming round).
+		vec2 q = n.xy;
+		float eye = (1.0 - step(0.09, length(q - vec2(-0.28, 0.25)))) + (1.0 - step(0.09, length(q - vec2(0.28, 0.25))));
+		float mouth = ring(q, vec2(0.0, 0.08), 0.42, 0.06) * step(q.y, -0.05);
+		float ink = clamp(eye + mouth, 0.0, 1.0) * step(0.3, abs(n.z));
+		ALBEDO = mix(vec3(1.0, 0.82, 0.1), vec3(0.15, 0.06, 0.0), ink) + vec3(1.0, 0.6, 0.1) * fres * 0.8;
+	} else if (pattern == 3) {
+		// Eyeball: white with red veins, an iris in the glow colour and a black pupil.
+		float f = abs(n.z);
+		float vein = 1.0 - smoothstep(0.0, 0.05, abs(sin(n.x * 18.0 + sin(n.y * 13.0) * 2.0)));
+		vec3 c = mix(vec3(0.97, 0.95, 0.92), vec3(0.8, 0.05, 0.05), vein * 0.5 * (1.0 - f));
+		c = mix(c, col_b * (0.6 + 0.4 * sin(atan(n.y, n.x) * 20.0)), step(0.86, f));
+		c = mix(c, vec3(0.0), step(0.95, f));
+		ALBEDO = c + col_b * fres * 0.6;
+	} else if (pattern == 4) {
+		// Disco ball: mirror tiles that flash in turn.
+		vec2 t = vec2(atan(n.z, n.x) * 6.0, n.y * 9.0);
+		vec2 cell = floor(t);
+		vec2 inr = fract(t);
+		float gap = step(0.08, inr.x) * step(0.08, inr.y);
+		float h = hash(cell);
+		float flash = pow(max(0.0, sin(time * 3.0 + h * 40.0)), 12.0);
+		ALBEDO = (vec3(0.35, 0.37, 0.42) + h * 0.3 + hue(h + time * 0.1) * flash * 2.0) * gap + col_b * fres;
+	} else if (pattern == 5) {
+		// Eight ball: black, a white disc with an 8 on both sides.
+		vec2 q = n.xy;
+		float disc = step(0.82, abs(n.z));
+		float eight = max(ring(q, vec2(0.0, 0.1), 0.085, 0.03), ring(q, vec2(0.0, -0.1), 0.1, 0.03));
+		vec3 c = mix(vec3(0.02), vec3(0.97), disc);
+		c = mix(c, vec3(0.02), eight * disc);
+		ALBEDO = c + col_b * fres * 0.9;
+	} else {
+		// Bands round the ball (they show it rolling) and flickering cracks of light.
+		float band = smoothstep(0.42, 0.5, abs(fract(UV.x * 3.0) - 0.5));
+		float crack = 1.0 - smoothstep(0.0, 0.09, abs(sin(UV.x * 22.0 + sin(UV.y * 17.0 + time * 4.0) * 2.2)));
+		vec3 a = mix(col_a, hue(UV.y + time * 0.2) , rainbow);
+		vec3 b = mix(col_b, hue(UV.x + time * 0.3), rainbow);
+		vec3 c = a * 0.55 + b * (band * 1.4 + crack * 1.6) + b * fres * 1.8;
+		ALBEDO = c;
+	}
 }
 """
 const TOWER_SHADER := """
@@ -135,6 +192,11 @@ var halo: MeshInstance3D    # gate colour ring
 var shield_bubble: MeshInstance3D
 var skull: Node3D
 var fire: CPUParticles3D
+var fx: CPUParticles3D       # the Shop effect (fire tail, sparkles...)
+var fx_id := ""
+var skull_ball := false     # the Shop's Skull ball (shows the skull in Classic too)
+var tail_keep := 16
+var tail_width := 1.0
 var ball_light: OmniLight3D
 var tail: MeshInstance3D
 var tail_mesh: ImmediateMesh
@@ -293,6 +355,31 @@ func _build_ball() -> void:
 	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	fire.emission_sphere_radius = engine.BR * 0.8
 	ball_root.add_child(fire)
+	fx = CPUParticles3D.new()
+	fx.local_coords = false
+	fx.emitting = false
+	var dot := QuadMesh.new()
+	dot.size = Vector2(0.14, 0.14)
+	var dmat := StandardMaterial3D.new()
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	dmat.vertex_color_use_as_albedo = true
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var gt := GradientTexture2D.new()   # a soft round dot, made in code
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	var gg := Gradient.new()
+	gg.set_color(0, Color(1, 1, 1, 1))
+	gg.set_color(1, Color(1, 1, 1, 0))
+	gt.gradient = gg
+	dmat.albedo_texture = gt
+	dot.material = dmat
+	fx.mesh = dot
+	fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fx.emission_sphere_radius = engine.BR * 0.8
+	ball_root.add_child(fx)
 	tail_mesh = ImmediateMesh.new()
 	tail = MeshInstance3D.new()
 	tail.mesh = tail_mesh
@@ -327,19 +414,93 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> MeshInsta
 	parent.add_child(mi)
 	return mi
 
-## Shop ball: core and glow colours; rainbow for the Prism ball.
-func set_ball(a: Color, b: Color, rainbow: bool) -> void:
+## Shop ball: core and glow colours; rainbow for the Prism ball; `pattern` for the
+## special balls (BALL_SHADER; "skull" shows the rolling skull in Classic too).
+func set_ball(a: Color, b: Color, rainbow: bool, pattern: String = "") -> void:
 	ball_mat.set_shader_parameter("col_a", Vector3(a.r, a.g, a.b))
 	ball_mat.set_shader_parameter("col_b", Vector3(b.r, b.g, b.b))
 	ball_mat.set_shader_parameter("rainbow", 1.0 if rainbow else 0.0)
+	ball_mat.set_shader_parameter("pattern", maxi(0, PATTERNS.find(pattern)))
+	skull_ball = pattern == "skull"
 	tail_col = b
 	ball_light.light_color = b
+	if env:
+		set_skin(voodoo)
+
+const PATTERNS := ["", "soccer", "smiley", "eye", "disco", "eight"]
+
+## Shop effect on the ball: "" none, fire, rainbow, stars, frost, plasma, comet.
+func set_fx(id: String) -> void:
+	fx_id = id
+	tail_keep = 44 if id == "comet" else 16
+	tail_width = 1.8 if id == "comet" else 1.0
+	fx.emitting = id != "" and id != "comet"
+	var ramp := Gradient.new()
+	fx.color_initial_ramp = null
+	fx.gravity = Vector3.ZERO
+	fx.direction = Vector3(0, 1, 0)
+	fx.spread = 180.0
+	fx.amount = 60
+	fx.lifetime = 0.7
+	fx.initial_velocity_min = 0.2
+	fx.initial_velocity_max = 1.0
+	fx.scale_amount_min = 0.5
+	fx.scale_amount_max = 1.2
+	match id:
+		"fire":
+			fx.amount = 80
+			fx.lifetime = 0.55
+			fx.spread = 30.0
+			fx.gravity = Vector3(0, 3.0, 0)
+			fx.scale_amount_min = 1.0
+			fx.scale_amount_max = 2.2
+			ramp.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+			ramp.colors = PackedColorArray([Color(1.0, 0.95, 0.4, 1.0), Color(1.0, 0.4, 0.05, 0.9), Color(0.6, 0.0, 0.0, 0.0)])
+		"rainbow":
+			fx.amount = 70
+			fx.lifetime = 0.9
+			fx.gravity = Vector3(0, -2.0, 0)
+			fx.initial_velocity_max = 1.6
+			var hues := Gradient.new()
+			hues.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+			hues.colors = PackedColorArray([Color(1, 0.2, 0.2), Color(1, 0.8, 0.1), Color(0.3, 1, 0.3), Color(0.2, 0.9, 1), Color(0.4, 0.3, 1), Color(1, 0.3, 0.9)])
+			fx.color_initial_ramp = hues
+			ramp.offsets = PackedFloat32Array([0.0, 1.0])
+			ramp.colors = PackedColorArray([Color(1.6, 1.6, 1.6, 1.0), Color(1, 1, 1, 0.0)])
+		"stars":
+			fx.amount = 50
+			fx.lifetime = 1.0
+			fx.gravity = Vector3(0, -1.0, 0)
+			fx.scale_amount_min = 0.4
+			fx.scale_amount_max = 1.0
+			ramp.offsets = PackedFloat32Array([0.0, 1.0])
+			ramp.colors = PackedColorArray([Color(1.8, 1.5, 0.6, 1.0), Color(1.0, 0.6, 0.1, 0.0)])
+		"frost":
+			fx.amount = 60
+			fx.lifetime = 1.2
+			fx.gravity = Vector3(0, -0.8, 0)
+			fx.initial_velocity_max = 0.5
+			ramp.offsets = PackedFloat32Array([0.0, 1.0])
+			ramp.colors = PackedColorArray([Color(1.4, 1.6, 1.8, 0.9), Color(0.4, 0.7, 1.0, 0.0)])
+		"plasma":
+			fx.amount = 90
+			fx.lifetime = 0.3
+			fx.initial_velocity_min = 2.0
+			fx.initial_velocity_max = 4.0
+			fx.scale_amount_min = 0.3
+			fx.scale_amount_max = 0.7
+			ramp.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+			ramp.colors = PackedColorArray([Color(1.6, 1.4, 2.0, 1.0), Color(0.9, 0.2, 1.4, 0.8), Color(0.1, 0.6, 1.0, 0.0)])
+	fx.color_ramp = ramp
+	if fx.emitting:
+		fx.restart()
 
 func set_skin(on: bool) -> void:
 	voodoo = on
-	skull.visible = on
-	ball.material_override = ball_mat if not on else _solid(Color(0, 0, 0, 0), 0.0, 1.0)
-	if on:
+	var sk := on or skull_ball
+	skull.visible = sk
+	ball.material_override = ball_mat if not sk else _solid(Color(0, 0, 0, 0), 0.0, 1.0)
+	if sk:
 		ball.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fire.emitting = on
 	env.background_color = Color(0.02, 0.025, 0.06) if not on else Color(0.025, 0.01, 0.035)
@@ -771,7 +932,7 @@ func tick(dt: float) -> void:
 	ball_light.light_energy = 0.7 + (1.0 if engine.boost_t > 0.0 else 0.0)
 	# Speed tail: positions of the last ~0.45 s.
 	tail_pts.push_front(pos)
-	var keep := 16
+	var keep := tail_keep
 	while tail_pts.size() > keep:
 		tail_pts.pop_back()
 	_draw_tail()
@@ -800,6 +961,8 @@ func _draw_tail() -> void:
 	var cpos := cam.global_position
 	var n := tail_pts.size()
 	var col: Color = tail_col if not voodoo else Color(1.0, 0.45, 0.1)
+	if fx_id == "comet" and not voodoo:
+		col = Color.from_hsv(fmod(clock * 0.15, 1.0), 0.6, 1.0)
 	for i in n:
 		var p: Vector3 = tail_pts[i]
 		var nxt: Vector3 = tail_pts[mini(i + 1, n - 1)]
@@ -809,7 +972,7 @@ func _draw_tail() -> void:
 			dir = Vector3.FORWARD
 		var side := dir.cross(cpos - p).normalized()
 		var k := 1.0 - float(i) / float(n - 1)
-		var w: float = engine.BR * (0.55 * k + 0.03)
+		var w: float = engine.BR * (0.55 * k + 0.03) * tail_width
 		var c := Color(col.r * 1.2, col.g * 1.2, col.b * 1.2, k * k * k * 0.5)
 		tail_mesh.surface_set_color(c)
 		tail_mesh.surface_add_vertex(p + side * w)

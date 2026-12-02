@@ -3,8 +3,13 @@ extends Control
 ## Star Runner: a neon rail shooter. Drag anywhere to steer; the ship
 ## fires on its own. Fly through rings, dodge towers and rocks, shoot
 ## down squadrons and beat the boss at the end of each stage.
+## Reloaded (owner 2026-12-02): the same game flown through Ball Run's neon megacity
+## in 3D (star_runner_world.gd: street canyon, lit towers, glyph signs, traffic, rain).
+## 🕹 Retro look (More) brings back the Classic 2D drawing; the choice is remembered.
 
 const SrEngine = preload("res://scripts/games/star_runner/star_runner_engine.gd")
+const World = preload("res://scripts/games/star_runner/star_runner_world.gd")
+const LOOK_PATH := "user://star_runner_look.json"
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -46,6 +51,13 @@ var sparks: Array = []        # [screen pos, vel, life, color]
 var stars: Array = []         # [x, y, z]
 var anim_t: float = 0.0
 var nebula: ImageTexture
+var city_view := true         # Reloaded 3D city; false = Retro (Classic 2D) look
+var skin := "classic"
+var world
+var view_box: SubViewportContainer
+var backdrop: Control
+var drops: Array = []         # rain: [pos, speed, length]
+var bats: Array = []          # Skull Mode: [pos, vel, phase]
 
 var field: Control
 var score_label: Label
@@ -58,6 +70,9 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = SrEngine.new()
 	engine.reset(1)
+	var lk = SaveUtil.read(LOOK_PATH)
+	if lk is Dictionary:
+		city_view = bool(lk.get("city", true))
 	for i in 90:
 		stars.append([randf_range(-8, 8), randf_range(-6, 6), randf_range(1, 60)])
 	_make_nebula()
@@ -71,7 +86,21 @@ func _notification(what: int) -> void:
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
-	add_child(HomeKit.backdrop())
+	backdrop = HomeKit.backdrop()
+	add_child(backdrop)
+	view_box = SubViewportContainer.new()
+	view_box.stretch = true
+	view_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(view_box)
+	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_2X
+	view_box.add_child(vp)
+	world = World.new()
+	vp.add_child(world)
+	world.setup(engine)
+	_apply_look()
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -167,9 +196,10 @@ func _build_ui() -> void:
 		"accent": SHIP,
 		"art": "res://games/star_runner/landing_bg.jpg",
 		"solo_heading": "Launch",
-		"subtitle": "Full throttle through the neon. Steer, shoot, fly through the rings.",
+		"subtitle": "Reloaded: full throttle through a neon megacity. Steer, shoot, fly through the rings.",
 		"logo": _draw_home_logo,
 		"modes": modes,
+		"more": [["🕹 Retro look", HomeKit.PURPLE, _toggle_look]],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -283,6 +313,11 @@ func _on_bomb() -> void:
 func _process(delta: float) -> void:
 	_pad_tick()
 	anim_t += delta
+	if city_view and world:
+		world.tick(minf(delta, 0.05), field.get_global_rect(), view_box.size)
+		_tick_weather(minf(delta, 0.05))
+		if not started:
+			field.queue_redraw()
 	if not started:
 		return
 	delta = minf(delta, 0.05)
@@ -409,6 +444,11 @@ func _draw_field() -> void:
 	var s := field.size
 	if s.x < 10:
 		return
+	if city_view:
+		_draw_weather(c, s)
+		if started:
+			_draw_hud(c, s)
+		return
 	var lk: String = engine.look()
 	var gc: Color = LOOK_COLORS[lk]
 	c.draw_rect(Rect2(Vector2.ZERO, s), Color(0.01, 0.01, 0.035))
@@ -472,13 +512,17 @@ func _draw_field() -> void:
 				HomeKit.glow_line(c, _proj(Vector3(l.x, l.y, l.z)), _proj(Vector3(l.x, l.y, l.z + 3.0)), Color(RING, _fog(l.z)), 2.0)
 			"boss":
 				_draw_boss(c, t[2])
+	_draw_hud(c, s)
+
+## Reticle, ship (Retro look), sparks, shield and boss bars, banner: both looks.
+func _draw_hud(c: Control, s: Vector2) -> void:
 	# Reticle straight ahead, then the ship.
 	var ret := _proj(Vector3(engine.ship.x, engine.ship.y, 18.0))
 	var rr := 0.12 * _scale(18.0)
 	c.draw_rect(Rect2(ret - Vector2(rr, rr), Vector2(rr, rr) * 2), Color(RING, 0.6), false, 1.5)
 	c.draw_line(ret - Vector2(rr * 1.6, 0), ret - Vector2(rr * 0.6, 0), Color(RING, 0.6), 1.5)
 	c.draw_line(ret + Vector2(rr * 1.6, 0), ret + Vector2(rr * 0.6, 0), Color(RING, 0.6), 1.5)
-	if engine.state != "dead" and (engine.invuln <= 0.0 or fmod(anim_t, 0.16) < 0.1):
+	if not city_view and engine.state != "dead" and (engine.invuln <= 0.0 or fmod(anim_t, 0.16) < 0.1):
 		_draw_ship(c, -engine.ship_vx * 0.12)
 	for sp in sparks:
 		c.draw_line(sp[0], sp[0] - sp[1] * 0.03, Color(sp[3], clampf(sp[2] * 2.0, 0.0, 1.0)), 2.0)
@@ -759,3 +803,81 @@ func _help_shield() -> bool:
 	engine.shield = SrEngine.MAX_SHIELD
 	_sfx("powerup")
 	return true
+
+# ---------- Reloaded: the 3D city look (owner 2026-12-02) ----------
+
+func _apply_look() -> void:
+	if view_box:
+		view_box.visible = city_view
+	if backdrop:
+		backdrop.visible = not city_view
+
+func _toggle_look() -> void:
+	city_view = not city_view
+	SaveUtil.write(LOOK_PATH, {"city": city_view})
+	_apply_look()
+	_show_banner(tr("Reloaded: neon city") if city_view else tr("Retro look"), 1.5)
+	field.queue_redraw()
+
+func _set_skin(name_: String) -> void:
+	skin = name_
+	if world:
+		world.set_skin(skin == "voodoo")
+
+func _current_skin() -> String:
+	return skin
+
+## Rain over the city (Skull Mode: lighter rain and bats). Batched multilines: cheap.
+func _tick_weather(dt: float) -> void:
+	var s := field.size
+	if s.x <= 0.0:
+		return
+	var want := 120 if skin != "voodoo" else 60
+	while drops.size() < want:
+		drops.append([Vector2(randf() * s.x, randf() * s.y), randf_range(900.0, 1500.0), randf_range(14.0, 30.0)])
+	while drops.size() > want:
+		drops.pop_back()
+	for d in drops:
+		d[0] += Vector2(-0.2 * float(d[1]), float(d[1])) * dt
+		if d[0].y > s.y or d[0].x < -20.0:
+			d[0] = Vector2(randf() * (s.x + 200.0), -randf() * 60.0)
+	if skin == "voodoo":
+		while bats.size() < 7:
+			bats.append([Vector2(randf() * s.x, randf_range(s.y * 0.05, s.y * 0.4)), Vector2(randf_range(-160, 160), randf_range(-20, 20)), randf() * TAU])
+		for b in bats:
+			b[0] += b[1] * dt
+			b[1].y += sin(anim_t * 2.0 + b[2]) * 30.0 * dt
+			if b[0].x < -60.0:
+				b[0].x = s.x + 50.0
+			elif b[0].x > s.x + 60.0:
+				b[0].x = -50.0
+	else:
+		bats.clear()
+
+func _draw_weather(c: Control, s: Vector2) -> void:
+	if not drops.is_empty():
+		var near := PackedVector2Array()
+		var far := PackedVector2Array()
+		var dir := Vector2(-0.2, 1.0).normalized()
+		for i in drops.size():
+			var p: Vector2 = drops[i][0]
+			var tip: Vector2 = p - dir * float(drops[i][2])
+			if i % 3 == 0:
+				near.append_array([p, tip])
+			else:
+				far.append_array([p, tip * 0.6 + p * 0.4])
+		var rc := Color(0.6, 0.85, 1.0) if skin != "voodoo" else Color(0.7, 1.0, 0.7)
+		c.draw_multiline(far, Color(rc, 0.16), 1.0)
+		c.draw_multiline(near, Color(rc, 0.3), 2.0)
+	if not bats.is_empty():
+		var wings := PackedVector2Array()
+		for b in bats:
+			var p: Vector2 = b[0]
+			var flap := sin(anim_t * 14.0 + float(b[2])) * 9.0
+			for sx in [-1.0, 1.0]:
+				var tip := p + Vector2(sx * 24.0, -flap)
+				var mid := p + Vector2(sx * 12.0, -flap * 0.4 - 6.0)
+				var low := p + Vector2(sx * 14.0, 6.0)
+				wings.append_array([p, mid, mid, tip, tip, low, low, p])
+		c.draw_multiline(wings, Color(0.05, 0.0, 0.08, 0.95), 4.0)
+		c.draw_multiline(wings, Color(0.6, 0.2, 1.0, 0.5), 1.0)

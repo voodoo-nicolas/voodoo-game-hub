@@ -3,7 +3,7 @@ extends RefCounted
 ## How to Play text and stats for GameInfo (scripts/common/game_info.gd).
 
 const ID := "star_runner"
-const TITLE := "Star Runner"
+const TITLE := "Star Runner Reloaded"
 const GOAL := "Fly as far as you can through the stages and score as much as you can on the way."
 const HOW := [
 	"Put a thumb down low on the screen: a stick appears and steers the ship (arrow keys on a PC). It flies forward and fires on its own, straight ahead at the green sight.",
@@ -12,7 +12,9 @@ const HOW := [
 	"Getting hit drains your shield. When it's empty you lose a ship — you have 3.",
 	"💣 Bomb clears everything ahead and wounds the boss. You get 3, and one more after every stage (up to 5).",
 	"After about 50 seconds the stage's boss arrives. Shoot its core until its armour bar is gone to clear the stage: a big bonus, more for shield left.",
-	"Each stage is faster and busier: a neon planet, a rock belt, deep space, then round again.",
+	"Each stage is faster and busier: a street canyon between the towers of a neon megacity, a rock belt over its roofs, then deep space high above it, and round again.",
+	"🕹 Retro look (under More on the Landing) switches to the Classic flat look and back; the game itself is the same.",
+	"Skull Mode (Options) brings green haze and bats over the city.",
 	"⏸ pauses; Resume on the Home screen keeps your score, ships and bombs and restarts that stage.",
 ]
 const TIPS := [
