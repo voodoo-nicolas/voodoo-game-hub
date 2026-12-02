@@ -5,6 +5,9 @@ extends Control
 
 const AnEngine = preload("res://scripts/games/anagrams/anagrams_engine.gd")
 const HomeKit = preload("res://scripts/games/anagrams/home_kit.gd")
+const MenuStyles = preload("res://scripts/games/anagrams/menu_styles.gd")
+## Recorded sounds from the shared library (tile taps, solved word); a miss stays synth.
+const SoundLib = preload("res://scripts/games/anagrams/sound_lib.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -234,6 +237,7 @@ func _on_tile(i: int) -> void:
 	if picked.has(i) or engine.is_over():
 		return
 	picked.append(i)
+	SoundLib.play(self, "impact/wood_light", -8.0)
 	_render()
 	if picked.size() == engine.letters.size():
 		_check()
@@ -248,7 +252,7 @@ func _check() -> void:
 	var g := _guess()
 	var pts := engine.points_for_current()
 	if engine.submit(g):
-		_sfx("letter_right")
+		SoundLib.play(self, "reward/accomplished")
 		_feedback(tr("✓ %s  +%d") % [g, pts], Color(0.5, 0.95, 0.5))
 		_advance()
 	else:
@@ -331,6 +335,14 @@ const TITLE_FOR_HOME := preload("res://scripts/games/anagrams/anagrams_help.gd")
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		# Menu style (docs/MENU_STYLES.md): S16 Brass Plaque (gears, like the owner's
+		# typewriter art); Cinzel Decorative, gold on teal.
+		"landing": "brass",
+		"landing_style": MenuStyles,
+		"title_font": "res://games/anagrams/title.ttf",
+		"title_colors": [Color("f2d38a"), Color("e8b04a")],
+		"landing_colors": [Color("0b1f24"), Color("163a3c")],
+		"menu_color": Color("e8b04a"),
 		"help": preload("res://scripts/games/anagrams/anagrams_help.gd"),
 		"info": info,
 		"accent": HomeKit.GOLD,

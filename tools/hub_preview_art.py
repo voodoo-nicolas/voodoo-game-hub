@@ -28,19 +28,24 @@ ART = {
     "ink_ninja": "ink ninja/Ink Ninja Preview Image.jpg",
     "air_hockey": ("Air Hockey.png", 0.1),  # (file, crop anchor 0 top .. 1 bottom): keep the title
     "alien_attack": ("Alien Attack.png", 0.0),
+    "anagrams": "anagrams.jpg",
 }
 
 def trim_frame(im):
-    """Drop a near-black border (rows/columns more than half dark) around the picture."""
-    g = im.convert("L").point(lambda v: 255 if v > 30 else 0)
+    """Drop a plain border (black, grey...: the corner pixel's colour) around the picture,
+    plus a few pixels of its rounded / soft edge."""
+    from PIL import ImageChops
+    bg = Image.new("RGB", im.size, im.getpixel((2, 2)))
+    g = ImageChops.difference(im, bg).convert("L").point(lambda v: 255 if v > 30 else 0)
     w, h = im.size
     rows = [g.crop((0, y, w, y + 1)).histogram()[255] / w for y in range(h)]
     cols = [g.crop((x, 0, x + 1, h)).histogram()[255] / h for x in range(w)]
     ys = [y for y, f in enumerate(rows) if f > 0.5]
     xs = [x for x, f in enumerate(cols) if f > 0.5]
-    if not ys or not xs:
+    if not ys or not xs or (ys[0] < 3 and xs[0] < 3):
         return im
-    return im.crop((xs[0] + 2, ys[0] + 2, xs[-1] - 1, ys[-1] - 1))
+    m = max(2, round(min(w, h) * 0.02))  # rounded corners of the frame
+    return im.crop((xs[0] + m, ys[0] + m, xs[-1] - m, ys[-1] - m))
 
 def cover(im, w, h, ay=0.5):
     s = max(w / im.width, h / im.height)
