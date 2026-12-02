@@ -45,6 +45,8 @@ const REVEAL_STEP := 0.7   # seconds between reveal rows
 const SAVE_PATH := "user://hue_hunt_run.json"
 const BOOK_PATH := "user://hue_hunt_book.json"
 const PREFS_PATH := "user://hue_hunt_prefs.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
+var cloud: Node = null  # CloudSave (STANDARDS §18): the Color Book follows the account
 
 const ATTACK_ROUNDS := 5
 const ATTACK_TIME := 180.0
@@ -137,6 +139,10 @@ func _ready() -> void:
 	if b is Dictionary:
 		book = b
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("hue_hunt", BOOK_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 
 
 # ---------- UI ----------
@@ -756,6 +762,8 @@ func _book_from(sp: Dictionary, p: int, day: String) -> void:
 		for i in sp.colors.size():
 			E.book_add(book, sp.colors[i], p, E.to_rgb(samples[mini(i, samples.size() - 1)]).to_html(false), day)
 		SaveUtil.write(BOOK_PATH, book)
+		if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
+			cloud.saved()
 		_book_stats()
 
 
@@ -1739,3 +1747,13 @@ func _count_object_win() -> void:
 			_object_win_round = key
 			info.add("Object rounds won")
 			return
+
+## Cloud save: the bigger Color Book wins.
+func _progress_score(d: Dictionary) -> int:
+	return d.size()
+
+## The cloud copy replaced the file: read the Color Book again.
+func _on_cloud_progress() -> void:
+	var b = SaveUtil.read(BOOK_PATH)
+	if b is Dictionary:
+		book = b
