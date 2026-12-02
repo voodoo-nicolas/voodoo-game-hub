@@ -1413,6 +1413,9 @@
  "resume last game": [
   "scripts\\hub\\hub.gd"
  ],
+ "rim%d": [
+  "scripts\\games\\tower_drop\\tower_drop_world.gd"
+ ],
  "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1": [
   "scripts\\games\\chess\\chess_engine.gd"
  ],

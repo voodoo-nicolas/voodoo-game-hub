@@ -31,6 +31,7 @@ ART = {
     "anagrams": "anagrams.jpg",
     "arrow_pop": ("Arrow Pop/arrowpop.jpg", 0.0),
     "tower_drop": ("Ball drop/1.jpg", 0.165),
+    "bouncy_ball": ("ball climb/landing.jpg", 0.0),
 }
 
 def trim_frame(im):
@@ -46,7 +47,7 @@ def trim_frame(im):
     xs = [x for x, f in enumerate(cols) if f > 0.5]
     if not ys or not xs or (ys[0] < 3 and xs[0] < 3):
         return im
-    if (xs[-1] - xs[0]) < w * 0.8 or (ys[-1] - ys[0]) < h * 0.8:
+    if (xs[-1] - xs[0]) < w * 0.9 or (ys[-1] - ys[0]) < h * 0.9:
         return im  # a dark picture, not a frame: keep it whole
     m = max(2, round(min(w, h) * 0.02))  # rounded corners of the frame
     return im.crop((xs[0] + m, ys[0] + m, xs[-1] - m, ys[-1] - m))

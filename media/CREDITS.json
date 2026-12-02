@@ -10137,6 +10137,17 @@
    "processed_by": "frame trimmed, re-encoded (Claude Code)"
   },
   {
+   "file": "games/bouncy_ball/landing_bg.jpg",
+   "what": "Ball Climb: Landing key art (tower re-framed for portrait, title cut out and placed on top)",
+   "source": "owner picture D:/Dev/Minigame Art/ball climb/landing.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "frame trimmed, re-encoded (Claude Code)"
+  },
+  {
    "file": "games/tower_drop/landing_bg.jpg",
    "what": "Ball Drop: Landing key art (title painted in, HUD cropped off)",
    "source": "owner picture D:/Dev/Minigame Art/Ball drop/1.jpg",
@@ -10195,6 +10206,28 @@
    "file": "media/hub/game_art/tower_drop/hero.webp",
    "what": "Hub art for tower_drop (hero 16:9)",
    "source": "owner preview picture D:/Dev/Minigame Art/Ball drop/1.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/bouncy_ball/tile.webp",
+   "what": "Hub art for bouncy_ball (tile 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ball climb/landing.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/bouncy_ball/hero.webp",
+   "what": "Hub art for bouncy_ball (hero 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ball climb/landing.jpg",
    "author": "Viral (owner art, Gemini/ChatGPT)",
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
