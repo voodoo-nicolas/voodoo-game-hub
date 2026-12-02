@@ -9,6 +9,8 @@ extends Control
 
 ## Landing menu style: S11 Sticker Board (MENU_STYLES.md; last two games used Rail List and Orbs).
 const MenuStyles = preload("res://scripts/games/arrows/menu_styles.gd")
+## Recorded sounds from the shared library (arrow whoosh, blocked knock); the rest stays synth.
+const SoundLib = preload("res://scripts/games/arrows/sound_lib.gd")
 const Engine_ = preload("res://scripts/games/arrows/arrows_engine.gd")
 const Gen = preload("res://scripts/games/arrows/arrows_generator.gd")
 const HELP = preload("res://scripts/games/arrows/arrows_help.gd")
@@ -239,14 +241,15 @@ func _build_ui() -> void:
 		modes.append({"text": ZEN[i][0], "sub": "Zen · %d × %d" % [ZEN[i][1], ZEN[i][2]], "row": "zen", "key": "zen" + str(i),
 			"action": _start_zen.bind(i)})
 	home = HomeKit.new({
-		# Menu style (MENU_STYLES.md): S11 Sticker Board; warm-to-cool arrow colours.
-		"landing": "stickers",
-		"landing_style": MenuStyles,
+		# [2026-12-02] Owner's Landing picture (title painted in, room for the menu below).
+		# (Was: Menu style S11 Sticker Board -- "landing": "stickers", "landing_style": MenuStyles.)
 		"title_font": "res://games/arrows/title.ttf",
 		"title_colors": [Color("ff8a3d"), Color("ff5fa2"), Color("38b6ff")],
 		"landing_colors": [Color("0b1030"), Color("1b2350")],
 		# [2026-11-20] Landing art: games/arrows/landing.jpg (tools/art/puzzle_landing_art.py).
-		"art": "res://games/arrows/landing.jpg",
+		"art": "res://games/arrows/landing_owner.jpg",  # (was landing.jpg, kept)
+		"art_title": [0.13, 0.37],  # bottom = under the maze card, so the menu sits in the empty part
+		"title": " ",
 		"landing_art": true,
 		"landing_art_alpha": 0.85,
 		"menu_color": Color("38b6ff"),
@@ -600,7 +603,7 @@ func _on_tap(p: Vector2) -> void:
 		hint_t = 0.0
 	if r.ok:
 		anims.append({"i": i, "kind": "out", "t": 0.0, "peak": float(r.to_edge + engine.arrows[i].cells.size() + 2)})
-		_sfx("whoosh")
+		SoundLib.play(self, "sword/swing_dagger", -8.0)
 		_buzz(10)
 		if level == 1 and mode == "classic" and int(prefs.get("taught", 0)) == 0:
 			prefs["taught"] = 1
@@ -609,7 +612,7 @@ func _on_tap(p: Vector2) -> void:
 	else:
 		anims.append({"i": i, "kind": "bump", "t": 0.0, "peak": float(r.free) + 0.35})
 		heart_pop = 0.5
-		_sfx("invalid")
+		SoundLib.play(self, "impact/generic_light")
 		_buzz(40)
 		_feedback(tr("Blocked! Something is in its way."), _bad_color(), 2.0)
 	_save_game()

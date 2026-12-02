@@ -10157,6 +10157,17 @@
    "url": "",
    "date": "2026-12-02",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "games/arrows/landing_owner.jpg",
+   "what": "Arrows: Landing picture (title painted in)",
+   "source": "owner picture D:/Dev/Minigame Art/Arrows/arrows landing.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-02",
+   "processed_by": "re-encoded (Claude Code)"
   }
  ]
 }
