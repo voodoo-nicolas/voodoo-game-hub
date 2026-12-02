@@ -16,6 +16,11 @@ const UI = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const SAVE_PATH := "user://box_pusher.json"
+const SoundLib = preload("res://scripts/games/box_pusher/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
+const LIB_SOUNDS := {"slide": "impact/wood_medium", "solved": "reward/accomplished"}
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
+var cloud: Node = null  # CloudSave (STANDARDS §18): the unlocked level follows the account
 const COLOR_WALL := Color(0.45, 0.25, 0.85)
 const COLOR_FLOOR := Color(0.05, 0.07, 0.14)
 const COLOR_GOAL := Color("ff2bd6")
@@ -48,6 +53,10 @@ func _ready() -> void:
 		unlocked = max(1, int(data.get("unlocked", 1)))
 		level = clampi(int(data.get("level", unlocked)), 1, unlocked)
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("box_pusher", SAVE_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	_play_music()
 	_load_level(level)
 
@@ -213,6 +222,9 @@ func _on_move(dir_index: int) -> void:
 			if level == unlocked:
 				unlocked += 1
 			SaveUtil.write(SAVE_PATH, {"unlocked": unlocked, "level": level})
+			if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
+				cloud.saved()
+			_sfx("solved")
 			_refresh()
 			win_dialog.get_meta("message_label").text = tr("%d moves, %d pushes") % [engine.moves, engine.pushes]
 			if info:
@@ -466,6 +478,9 @@ func _play_latest() -> void:
 	_load_level(unlocked)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
@@ -488,3 +503,14 @@ func _help_skip() -> bool:
 		unlocked += 1
 	_load_level(level + 1)
 	return true
+
+func _progress_score(d: Dictionary) -> int:
+	return int(d.get("unlocked", 1))
+
+## The cloud copy replaced the file: read the unlocked level again.
+func _on_cloud_progress() -> void:
+	var data = SaveUtil.read(SAVE_PATH)
+	if data != null:
+		unlocked = maxi(unlocked, int(data.get("unlocked", 1)))
+		if is_inside_tree() and level_label:
+			_refresh()
