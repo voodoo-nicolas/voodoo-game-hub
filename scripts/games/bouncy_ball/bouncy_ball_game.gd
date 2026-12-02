@@ -5,6 +5,8 @@ extends Control
 ## Landing menu style: S10 Bento Grid ("bento", docs/MENU_STYLES.md): bright tiles
 ## for a bright arcade toy; the two games before used the split and the monument.
 
+## Recorded sounds from the shared library (pad crack, fall; bounces stay synth).
+const SoundLib = preload("res://scripts/games/bouncy_ball/sound_lib.gd")
 const BbEngine = preload("res://scripts/games/bouncy_ball/bouncy_ball_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -165,7 +167,7 @@ func _process(delta: float) -> void:
 						popup = tr("Combo ×%d") % engine.combo
 						popup_t = 0.7
 				"crack":
-					_sfx("hit")
+					SoundLib.play(self, "impact/glass_light", -4.0)  # a pad cracks
 				"ring":
 					_sfx("powerup")
 				"fall":
@@ -182,7 +184,7 @@ func _process(delta: float) -> void:
 
 func _game_over() -> void:
 	started = false
-	_sfx("lose")
+	SoundLib.play(self, "impact/soft_heavy")  # the ball drops out
 	var h := int(engine.best_y * 10.0)
 	var msg := tr("Height: %d") % h + "\n" + tr("Score: %d") % engine.score() + " · " + tr("Best combo ×%d") % engine.best_combo
 	if info:

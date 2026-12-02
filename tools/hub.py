@@ -683,6 +683,8 @@ NO_CLOUD_SAVE = {
     "archery": "single six-arrow duels, no levels or unlocks; only stats (synced by the kit)",
     "sky_archers": "coins and arrow unlocks last one run only; best run is a kit stat (synced)",
     "backgammon": "single matches; only the game in play is saved (resume stays on the device) and stats sync",
+    "bouncy_ball": "endless climbs, nothing kept between runs; best height is a kit stat (synced)",
+    "ball_run": "endless runs, nothing kept between runs; best distance is a kit stat (synced)",
 }
 
 NO_HELPS = {

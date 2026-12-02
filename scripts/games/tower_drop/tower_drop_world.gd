@@ -22,6 +22,12 @@ var cam_y := 0.0
 var voodoo := false
 var squash := 0.0
 var mats := {}
+var broken := {}           # ring index -> seconds since the ball dropped past it (it shatters away)
+const BREAK_T := 0.45
+## Neon look (owner's picture, 2026-12-02): dark glassy slabs, glowing rims alternating cyan /
+## magenta, orange trap slabs with red spikes, a dark circuit pillar, bloom.
+const NEON := [Color("27e8ff"), Color("ff3fd8")]
+const TRAP_RIM := Color("ff8a1e")
 
 func setup(e) -> void:
 	engine = e
@@ -31,6 +37,10 @@ func setup(e) -> void:
 	env.ambient_light_energy = 0.55
 	env.fog_enabled = true
 	env.fog_density = 0.02
+	env.glow_enabled = true
+	env.glow_intensity = 0.9
+	env.glow_bloom = 0.15
+	env.glow_hdr_threshold = 0.9
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -61,17 +71,23 @@ func setup(e) -> void:
 
 func _make_mats() -> void:
 	mats.clear()
-	var stone := Color("7f9a8e") if not voodoo else Color("2a1640")
-	var slab := Color("a9c2b4") if not voodoo else Color("6b2bd6")
-	var trap := Color("e8333f") if not voodoo else Color("39ff88")
-	mats["pillar"] = _mat(stone, 0.9)
-	mats["groove"] = _mat(stone.darkened(0.35), 0.9)
-	mats[Helix.SOLID] = _mat(slab, 0.7)
-	mats[Helix.TRAP] = _mat(trap, 0.5, trap if voodoo else Color.BLACK)
-	mats[Helix.GOAL] = _mat(Color("ffd23d"), 0.35, Color("ffb43c") * 0.25)
-	env.background_color = Color("9fd3f0") if not voodoo else Color("0c0614")
-	env.fog_light_color = env.background_color
-	env.ambient_light_color = Color("dfeef5") if not voodoo else Color("8a5cff")
+	# (Earlier daylight look: stone 7f9a8e, slab a9c2b4, trap e8333f on a 9fd3f0 sky.)
+	var stone := Color("141a26") if not voodoo else Color("2a1640")
+	var slab := Color("0e1622") if not voodoo else Color("6b2bd6")
+	var trap := Color("3a1a08") if not voodoo else Color("39ff88")
+	mats["pillar"] = _mat(stone, 0.35)
+	mats["groove"] = _mat(Color("2a2f4a"), 0.5, Color("ff3fd8") * 0.6) if not voodoo else _mat(stone.darkened(0.35), 0.9)
+	mats[Helix.SOLID] = _mat(slab, 0.25) if not voodoo else _mat(slab, 0.7)
+	mats[Helix.TRAP] = _mat(trap, 0.4, trap if voodoo else Color.BLACK)
+	mats[Helix.GOAL] = _mat(Color("ffd23d"), 0.35, Color("ffb43c") * 0.6)
+	# Glowing rims (the second surface of each slab mesh).
+	for k in NEON.size():
+		mats["rim%d" % k] = _mat(NEON[k], 0.3, NEON[k] * 2.2) if not voodoo else _mat(slab.lightened(0.3), 0.5, Color("8a5cff"))
+	mats["rim_trap"] = _mat(TRAP_RIM, 0.3, Color("ff3a1a") * 2.4) if not voodoo else _mat(trap, 0.5, trap)
+	mats["rim_goal"] = _mat(Color("ffd23d"), 0.3, Color("ffd23d") * 2.0)
+	env.background_color = Color("070b18") if not voodoo else Color("0c0614")
+	env.fog_light_color = Color("101a33") if not voodoo else env.background_color
+	env.ambient_light_color = Color("6f86c8") if not voodoo else Color("8a5cff")
 
 static func _mat(c: Color, rough: float, glow: Color = Color.BLACK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -91,7 +107,7 @@ func set_voodoo(on: bool) -> void:
 	rebuild()
 
 func set_ball_colors(a: Color, b: Color) -> void:
-	var m := _mat(a, 0.35, a * 0.15 if voodoo else Color.BLACK)
+	var m := _mat(a, 0.35, a * (0.15 if voodoo else 0.9))  # the ball glows
 	ball.material_override = m
 	ball_band.material_override = _mat(b, 0.4)
 
@@ -100,6 +116,7 @@ func rebuild() -> void:
 	for c in pillar.get_children():
 		c.queue_free()
 	ring_nodes.clear()
+	broken.clear()
 	var n: int = engine.rings.size()
 	var h := float(n) * Helix.RING_H + 6.0
 	var col := MeshInstance3D.new()
@@ -127,7 +144,10 @@ func rebuild() -> void:
 			if mesh:
 				var mi := MeshInstance3D.new()
 				mi.mesh = mesh
-				mi.material_override = mats[kind]
+				mi.set_surface_override_material(0, mats[kind])
+				var rim: String = "rim_trap" if kind == Helix.TRAP else ("rim_goal" if kind == Helix.GOAL else "rim%d" % (i % NEON.size()))
+				if mesh.get_surface_count() > 1:
+					mi.set_surface_override_material(1, mats[rim])
 				rn.add_child(mi)
 		ring_nodes.append(rn)
 	cam_y = engine.y
@@ -158,6 +178,8 @@ func _helix_rib(n: int) -> ArrayMesh:
 func _ring_mesh(segs: PackedInt32Array, kind: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rst := SurfaceTool.new()   # glowing rim + edge strips + spikes (surface 1)
+	rst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any := false
 	var sub := 4
 	for k in Helix.SEGS:
@@ -174,13 +196,16 @@ func _ring_mesh(segs: PackedInt32Array, kind: int) -> ArrayMesh:
 			# top, bottom, outer rim
 			_quad(st, d0 * R_IN + up, d1 * R_IN + up, d1 * R_OUT + up, d0 * R_OUT + up, Vector3.UP)
 			_quad(st, d0 * R_OUT, d1 * R_OUT, d1 * R_IN, d0 * R_IN, Vector3.DOWN)
-			_quad(st, d0 * R_OUT + up, d1 * R_OUT + up, d1 * R_OUT, d0 * R_OUT, (d0 + d1).normalized())
+			_quad(rst, d0 * R_OUT + up, d1 * R_OUT + up, d1 * R_OUT, d0 * R_OUT, (d0 + d1).normalized())
+			# a thin glowing line along the top's outer edge
+			var lip := Vector3(0, 0.02, 0)
+			_quad(rst, d0 * (R_OUT - 0.09) + up + lip, d1 * (R_OUT - 0.09) + up + lip, d1 * R_OUT + up + lip, d0 * R_OUT + up + lip, Vector3.UP)
 		# side walls at the slab ends (the edges of gaps)
 		var e0 := Vector3(sin(a0), 0, cos(a0))
 		var e1 := Vector3(sin(a0 + Helix.SEG_W), 0, cos(a0 + Helix.SEG_W))
 		var up2 := Vector3(0, THICK, 0)
-		_quad(st, e0 * R_IN, e0 * R_IN + up2, e0 * R_OUT + up2, e0 * R_OUT, Vector3.ZERO)
-		_quad(st, e1 * R_OUT, e1 * R_OUT + up2, e1 * R_IN + up2, e1 * R_IN, Vector3.ZERO)
+		_quad(rst, e0 * R_IN, e0 * R_IN + up2, e0 * R_OUT + up2, e0 * R_OUT, Vector3.ZERO)
+		_quad(rst, e1 * R_OUT, e1 * R_OUT + up2, e1 * R_IN + up2, e1 * R_IN, Vector3.ZERO)
 		if kind == Helix.TRAP:
 			# Spikes: three little pyramids along the slab.
 			for q in 3:
@@ -192,11 +217,13 @@ func _ring_mesh(segs: PackedInt32Array, kind: int) -> ArrayMesh:
 				var fwd := dm * 0.14
 				var ps := [c + side + fwd, c - side + fwd, c - side - fwd, c + side - fwd]
 				for p in 4:
-					_tri(st, ps[p], ps[(p + 1) % 4], tip)
+					_tri(rst, ps[p], ps[(p + 1) % 4], tip)
 	if not any:
 		return null
 	st.generate_normals()
-	return st.commit()
+	var mesh := st.commit()
+	rst.generate_normals()
+	return rst.commit(mesh)
 
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, _n: Vector3) -> void:
 	_tri(st, a, b, c)
@@ -226,7 +253,17 @@ func _sync(delta: float) -> void:
 		var rn: Node3D = ring_nodes[i]
 		var r: Dictionary = engine.rings[i]
 		rn.rotation.y = float(r.twist) + float(r.rot)
-		rn.visible = i >= engine.next_ring - 1 and i <= engine.next_ring + 9
+		# Rings the ball has dropped past shatter away (owner 2026-12-02: the floors above go):
+		# they burst outward and up, then vanish. Was: kept one passed ring visible.
+		if i < engine.next_ring:
+			var t: float = float(broken.get(i, 0.0)) + delta
+			broken[i] = t
+			var k := clampf(t / BREAK_T, 0.0, 1.0)
+			rn.visible = k < 1.0
+			rn.scale = Vector3.ONE * (1.0 + k * 0.9)
+			rn.position.y = engine.ring_top(i) - THICK + k * 1.2
+		else:
+			rn.visible = i <= engine.next_ring + 9
 	var sq := squash * 1.4
 	ball.position = Vector3(0, engine.y, BALL_PATH)
 	ball.scale = Vector3(1.0 + sq, 1.0 - sq, 1.0 + sq)

@@ -22,6 +22,9 @@ const HomeKit = preload("res://scripts/games/tower_drop/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/tower_drop/tower_drop_help.gd")
 const PROGRESS_PATH := "user://tower_drop_progress.json"
+## Recorded sounds from the shared library (bounces, smashes, spikes); whooshes and wins stay synth.
+const SoundLib = preload("res://scripts/games/tower_drop/sound_lib.gd")
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [2026-12-02] STANDARDS §18; APK-side, load() guarded
 const GOLD := Color("ffd23d")
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 const FLOOR_GAP := 0.2      # floor spacing, in screen heights
@@ -45,6 +48,7 @@ var mode := "classic"       # "classic" or "reloaded"
 var helix
 var world
 var view_box: SubViewportContainer
+var cloud: Node = null
 var progress := {}          # wallet, earned, ball, owned, up, level (Reloaded), best_level
 var press_pos := Vector2.ZERO
 var pressing := false
@@ -63,6 +67,10 @@ func _ready() -> void:
 	helix = Helix.new()
 	helix.reset(1)
 	_load_progress()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("tower_drop", PROGRESS_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	_build_ui()
 	_music("lively")
 
@@ -123,8 +131,13 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
-		"landing": "monument",
-		"landing_style": MenuStyles,
+		# Owner's neon picture (2026-12-02), title painted in it. Was: the "monument" menu style.
+		# "landing": "monument",
+		# "landing_style": MenuStyles,
+		"art": "res://games/tower_drop/landing_bg.jpg",
+		"art_title": [0.0, 0.1],
+		"title": " ",
+		"compact": true,
 		"title_colors": [Color("ff9a3d"), Color("ffd23d"), Color("ff5c3d")],
 		"landing_colors": [Color("140a06"), Color("2a160c")],
 		"menu_color": Color("ffb43c"),
@@ -132,13 +145,15 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"subtitle": "Steer, slam through the trapdoors, beat the crusher.",
-		"logo": _draw_home_logo,
+		# "logo": _draw_home_logo,
 		"modes": [
 			{"text": "▶  " + tr("Easy"), "action": _start.bind(0)},
 			{"text": "▶  " + tr("Normal"), "action": _start.bind(1)},
 			{"text": "▶  " + tr("Hard"), "action": _start.bind(2)},
-			{"text": "🌀  " + tr("Reloaded"), "sub": "Levels down a 3D screw pillar", "action": _start_reloaded},
+			# Reloaded moved to the front page (owner 2026-12-02):
+			# {"text": "🌀  " + tr("Reloaded"), "sub": "Levels down a 3D screw pillar", "action": _start_reloaded},
 		],
+		"play": [{"text": "🌀  " + tr("Reloaded"), "sub": "Levels down a 3D screw pillar", "action": _start_reloaded}],
 		"more": [["🛒 Shop", GOLD, _open_shop]],
 		"restart": _again,
 		"helps": [{"text": "❤ Extra heart", "how": "Adds one heart to this run.", "action": _help_heart},
@@ -258,13 +273,13 @@ func _slam() -> void:
 				popup_t = 0.8
 		"spike":
 			shake = 0.4
-			_sfx("hit")
+			SoundLib.play(self, "impact/metal_medium")  # spikes
 			_vibrate(40)
 			if engine.over:
 				_game_over()
 		"thud":
 			squash = 0.25
-			_sfx("place")
+			SoundLib.play(self, "impact/soft_medium", -4.0)
 	_update()
 
 func _process(delta: float) -> void:
@@ -299,7 +314,7 @@ func _helix_events() -> void:
 		match ev:
 			"bounce":
 				world.bump()
-				_sfx("place")
+				SoundLib.play(self, "impact/soft_medium", -6.0)
 			"pass":
 				if helix.streak >= 2:
 					popup = tr("Combo ×%d") % helix.streak
@@ -307,12 +322,12 @@ func _helix_events() -> void:
 				_sfx("whoosh")
 			"smash":
 				shake = 0.25
-				_sfx("explode")
+				SoundLib.play(self, "impact/glass_medium", -4.0)  # smashes through a ring
 				_vibrate(30)
 			"trap":
 				world.bump()
 				shake = 0.4
-				_sfx("hit")
+				SoundLib.play(self, "impact/metal_medium")
 				_vibrate(40)
 			"goal":
 				world.bump()
@@ -540,6 +555,23 @@ const UPGRADES := [
 	{"id": "speed", "name": "Ball Speed", "how": "Every rank: the ball slides (Classic) and the pillar turns (Reloaded) 12% faster.", "max": 5, "base": 25, "step": 15},
 ]
 
+# ---------- progress (cloud-saved, STANDARDS §18) ----------
+
+## Writes the progress file and mirrors it to the account.
+func _write_progress() -> void:
+	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+
+## Which copy has more progress: coins ever earned plus Reloaded levels reached.
+func _progress_score(d: Dictionary) -> int:
+	return int(d.get("earned", 0)) + int(d.get("best_level", 0)) * 50
+
+## The cloud copy replaced the local file: read it again and show the chosen ball.
+func _on_cloud_progress() -> void:
+	_load_progress()
+	_apply_ball()
+
 func _load_progress() -> void:
 	var d = SaveUtil.read(PROGRESS_PATH)
 	progress = {"wallet": 0, "earned": 0, "ball": 0, "owned": [], "up": {}, "level": 1, "best_level": 0}
@@ -574,7 +606,7 @@ func _pay(n: int) -> void:
 	if last_reward > 0:
 		progress["wallet"] = int(progress.get("wallet", 0)) + last_reward
 		progress["earned"] = int(progress.get("earned", 0)) + last_reward
-	SaveUtil.write(PROGRESS_PATH, progress)
+	_write_progress()
 
 func _paid_text() -> String:
 	return tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
@@ -695,7 +727,7 @@ func _buy_ball(k: int) -> void:
 		progress["owned"] = owned
 		_sfx("win")
 	progress["ball"] = k
-	SaveUtil.write(PROGRESS_PATH, progress)
+	_write_progress()
 	_apply_ball()
 	_fill_shop()
 
@@ -709,6 +741,6 @@ func _buy_up(id: String) -> void:
 		var up: Dictionary = progress.get("up", {})
 		up[id] = r + 1
 		progress["up"] = up
-		SaveUtil.write(PROGRESS_PATH, progress)
+		_write_progress()
 		_sfx("win")
 	_fill_shop()
