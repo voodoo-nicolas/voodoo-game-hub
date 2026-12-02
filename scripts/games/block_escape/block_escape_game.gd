@@ -1026,6 +1026,8 @@ func _time_up() -> void:
 	_sfx("lose")
 	SaveUtil.delete(SAVE_PATH)  # no Resume into a board with no time left
 	_save_progress()
+	if info and info.has_method("fail"):
+		info.fail()  # [NEW 2026-12-02] a failed try of this level (STANDARDS §6b)
 	lose_dialog.get_meta("message_label").text = tr("Blocks left: %d") % engine.left()
 	lose_dialog.visible = true
 	_update_hud()
@@ -1081,7 +1083,10 @@ func _on_solved() -> void:
 	how_btn.visible = mode == "levels" and stars < 3
 	if how_btn.visible:
 		tip_dialog.get_meta("message_label").text = _improve_text(stars)
-	_celebrate()
+	# [NEW 2026-12-02] STANDARDS §6b: own confetti only with the earned show
+	# (after > 5 fails); older APKs (no big_win) keep it.
+	if info == null or info.get("big_win") != false:
+		_celebrate()
 	var tw := create_tween()
 	tw.tween_interval(1.1)
 	tw.tween_callback(_show_end)
@@ -1166,6 +1171,9 @@ func _start_level(lvl: int) -> void:
 	mode = "levels"
 	level = lvl
 	_begin(_level_puzzle(lvl))
+	# [NEW 2026-12-02] STANDARDS §6b: fails per level decide the win show.
+	if info and info.has_method("level_start"):
+		info.level_start(lvl)
 	if lvl == 1 and not progress.stars.has("1"):
 		_feedback(tr("Drag a block to the gate of its colour."), _soft(), 0.0)
 

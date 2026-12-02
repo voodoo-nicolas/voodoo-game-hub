@@ -877,6 +877,8 @@ func _on_solved() -> void:
 
 func _on_failed() -> void:
 	_sfx("lose")
+	if info and info.has_method("fail"):
+		info.fail()  # [NEW 2026-12-02] a failed try of this level (STANDARDS §6b)
 	fail_dialog.get_meta("message_label").text = tr("%d arrows left. Use a ❤ help to keep going, or start the board again.") % engine.alive_count()
 	fail_dialog.visible = true
 
@@ -901,6 +903,9 @@ func _start_level(lvl: int) -> void:
 	mode = "classic"
 	level = lvl
 	_begin(Gen.classic(lvl))
+	# [NEW 2026-12-02] STANDARDS §6b: fails per level decide the win show.
+	if info and info.has_method("level_start"):
+		info.level_start(lvl)
 
 func _start_daily() -> void:
 	mode = "daily"

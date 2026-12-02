@@ -2067,6 +2067,8 @@ def todo_items() -> list:
          lambda gid, g, pk, src: not (ROOT / "scripts" / "games" / gid / "sound_lib.gd").is_file()),
         ("cloud_save", "cloud progress (scripts/common/cloud_save.gd, STANDARDS §18; only games with progress to keep)",
          lambda gid, g, pk, src: gid not in NO_CLOUD_SAVE and "cloud_save.gd" not in src),
+        ("level_fails", "per-level fail count for the win show (info.level_start(n), STANDARDS §6b; level games only)",
+         lambda gid, g, pk, src: "Next level" in src and "level_start" not in src),
         ("desc", "browser description (manifest desc + desc_es)",
          lambda gid, g, pk, src: not (g.get("desc") and g.get("desc_es"))),
     ]
