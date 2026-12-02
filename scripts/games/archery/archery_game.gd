@@ -65,6 +65,17 @@ const VOODOO_PATH := "res://scripts/common/voodoo.gd"
 var Voodoo = load(VOODOO_PATH) if ResourceLoader.exists(VOODOO_PATH) else null
 var voodoo_on := false
 const NIGHT := Color(0.3, 0.33, 0.58)
+## Skull-mode extras (owner 2026-12-02): ravens on the board fly off when an arrow lands near,
+## fog over the grass (thicker on Hard), tombstones and bones on the range, a bone bow for the
+## computer, a bullseye flashes the skull's eyes red (bell), hits spit embers, a miss lets a
+## will-o'-wisp loose, sudden death turns the moon to blood with lightning.
+const RAVEN_HOMES := [Vector2(-0.95, -1.22), Vector2(0.15, -1.24), Vector2(1.0, -1.22)]  # target units
+const TOMBS := [Vector2(700, 578), Vector2(762, 600), Vector2(1012, 592), Vector2(1082, 622), Vector2(612, 650), Vector2(1160, 668)]
+const BONES := [Vector2(866, 640), Vector2(890, 722), Vector2(858, 820)]  # along the centre line (blank px)
+var ravens: Array = [-1.0, -1.0, -1.0]  # per raven: -1 perched, else seconds since it took off
+var wisps: Array = []                   # {p: Vector2 world, t: float}
+var bull_t := -1.0
+var light_t := 0.0
 var title_a := 0.0     # the title over the range: fades out when play starts, back in at the end
 var end_t := 0.0       # time since the match ended (title back, then the result card)
 var end_word := ""
@@ -203,6 +214,8 @@ func _name_of(p: int) -> String:
 	return tr("P1") if p == 0 else tr("P2")
 
 func _begin_turn() -> void:
+	if voodoo_on and randf() < 0.15:
+		SoundLib.play(self, "wolf/howl_short", -14.0)
 	dragging = false
 	hold_t = 0.0
 	if cpu_level >= 0 and engine.turn == 1:
@@ -240,6 +253,8 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.05)
 	title_a = maxf(0.0, title_a - delta * 1.6)
+	if voodoo_on:
+		_dark_step(delta)
 	sway_t += delta
 	match state:
 		"draw":
@@ -249,6 +264,8 @@ func _process(delta: float) -> void:
 			if fly_t >= FLY_TIME:
 				state = "show"
 				show_t = 0.0
+				if voodoo_on:
+					_on_dark_hit()
 				if int(last_shot["pts"]) > 0:
 					SoundLib.play(self, "impact/wood_medium")
 				else:
@@ -463,14 +480,21 @@ func _draw() -> void:
 		draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
 	if voodoo_on:
 		_draw_skull_target()
+	if voodoo_on:
+		_draw_graveyard()
+		_draw_ravens()
 	_draw_wind_streaks()
 	if voodoo_on:
 		_draw_torch()
 	else:
 		_draw_flag()
 	_draw_arrows()
+	if voodoo_on:
+		_draw_dark_fx()
 	_draw_crosshair()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if voodoo_on and light_t > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.85, 1.0, light_t * 1.6))
 	_draw_score_pop()
 	_draw_bow()
 	if state != "end" and title_a < 0.35:
@@ -539,10 +563,15 @@ func _draw_night_sky() -> void:
 		var tw := 0.45 + 0.55 * absf(sin(sway_t * (0.6 + (i % 5) * 0.3) + i))
 		var sz := 1.5 + (i % 3)
 		draw_rect(Rect2(x, y, sz, sz), Color(1, 1, 0.9, tw))
-	var moon := Vector2(size.x * 0.76, o.y + sky_h * 0.42)  # on screen whatever the crop
+	var moon := Vector2(size.x * 0.8, size.y * 0.24)  # on screen whatever the crop
 	draw_circle(moon, 46.0 * k / 2.0, Color(0.95, 0.93, 0.8, 0.18))
-	draw_circle(moon, 30.0 * k / 2.0, Color(0.96, 0.94, 0.84))
-	draw_circle(moon + Vector2(8, -5) * k / 2.0, 26.0 * k / 2.0, Color(0.3, 0.33, 0.58))  # crescent bite
+	if engine.sudden:
+		# Sudden death: a full blood moon.
+		draw_circle(moon, 50.0 * k / 2.0, Color(0.8, 0.1, 0.08, 0.25))
+		draw_circle(moon, 30.0 * k / 2.0, Color(0.75, 0.12, 0.1))
+	else:
+		draw_circle(moon, 30.0 * k / 2.0, Color(0.96, 0.94, 0.84))
+		draw_circle(moon + Vector2(8, -5) * k / 2.0, 26.0 * k / 2.0, Color(0.3, 0.33, 0.58))  # crescent bite
 
 ## The target as a skull: the scoring rings in bone, charcoal, purple, blood and ember (same
 ## radii as the scoring), a skull face washed over them, the centre glowing like a coal.
@@ -583,6 +612,118 @@ func _draw_torch() -> void:
 		var t := fposmod(sway_t * (0.7 + 0.15 * i) + i * 0.37, 1.0)
 		var sp := top + Vector2(dir * r * (0.3 + 2.2 * strong) * t + sin(i * 2.1 + t * 6.0) * r * 0.1, -r * (0.6 + 1.2 * t))
 		draw_rect(Rect2(sp, Vector2(3, 3)), Color(1.0, 0.7, 0.3, 1.0 - t))
+
+## An arrow has landed (Skull mode): ravens near it fly, bullseye = red eyes + bell, a miss
+## frees a wisp.
+func _on_dark_hit() -> void:
+	var at: Vector2 = last_shot["pos"]
+	for i in RAVEN_HOMES.size():
+		if float(ravens[i]) < 0.0 and (at.distance_to(RAVEN_HOMES[i]) < 1.3 or int(last_shot["pts"]) >= 9):
+			ravens[i] = 0.0
+	if int(last_shot["pts"]) >= 10:
+		bull_t = 0.0
+		SoundLib.play(self, "impact/bell_heavy", -6.0)
+	elif int(last_shot["pts"]) == 0 and wisps.size() < 5:
+		wisps.append({"p": _tc() + at * _target_r(), "t": 0.0})
+
+func _dark_step(delta: float) -> void:
+	for i in ravens.size():
+		if float(ravens[i]) >= 0.0:
+			ravens[i] = float(ravens[i]) + delta
+			if float(ravens[i]) > 7.0:
+				ravens[i] = -1.0  # glided back in
+	for wsp in wisps:
+		wsp["t"] = float(wsp["t"]) + delta
+	wisps = wisps.filter(func(x): return float(x["t"]) < 9.0)
+	if bull_t >= 0.0:
+		bull_t += delta
+		if bull_t > 1.6:
+			bull_t = -1.0
+	light_t = maxf(0.0, light_t - delta)
+	if engine.sudden and randf() < delta * 0.2:
+		light_t = 0.22
+
+## Tombstones on the grass, bones along the centre line, fog drifting downwind (thicker on Hard).
+func _draw_graveyard() -> void:
+	var k := _art_k()
+	for t in TOMBS:
+		var f: Vector2 = _art_pt(t)
+		var sc: float = (0.6 + (t.y - 560.0) / 120.0) * k * 22.0
+		draw_rect(Rect2(f.x - sc * 0.5, f.y - sc * 1.1, sc, sc * 1.1), Color(0.2, 0.21, 0.28))
+		draw_circle(Vector2(f.x, f.y - sc * 1.1), sc * 0.5, Color(0.2, 0.21, 0.28))
+		draw_line(Vector2(f.x, f.y - sc * 1.25), Vector2(f.x, f.y - sc * 0.55), Color(0.1, 0.1, 0.14), sc * 0.08)
+		draw_line(Vector2(f.x - sc * 0.22, f.y - sc * 1.0), Vector2(f.x + sc * 0.22, f.y - sc * 1.0), Color(0.1, 0.1, 0.14), sc * 0.08)
+	for i in BONES.size():
+		var c: Vector2 = _art_pt(BONES[i])
+		var ln: float = 14.0 * k * (1.0 + i * 0.5)
+		var d := Vector2(cos(0.5 + i * 1.3), sin(0.5 + i * 1.3)) * ln
+		var bone := Color(0.78, 0.75, 0.66)
+		draw_line(c - d, c + d, bone, ln * 0.28)
+		for e in [c - d, c + d]:
+			draw_circle(e + Vector2(-d.y, d.x).normalized() * ln * 0.12, ln * 0.17, bone)
+			draw_circle(e - Vector2(-d.y, d.x).normalized() * ln * 0.12, ln * 0.17, bone)
+	var o := _art_o()
+	var w := TEX_BLANK.get_size().x * k
+	var base := float(_horizon())
+	var dense: float = [0.2, 0.28, 0.38][_lv()]
+	for i in 4:
+		var y := base + i * _target_r() * 1.6 - _target_r() * 0.8
+		var hgt := _target_r() * (1.4 + i * 0.5)
+		var x0 := o.x + fposmod(sway_t * engine.wind * 12.0 + i * 337.0, w * 0.5) - w * 0.25
+		var a := dense * (1.0 - i * 0.15)
+		var cl := Color(0.62, 0.66, 0.82, 0.0)
+		var cm := Color(0.62, 0.66, 0.82, a)
+		draw_polygon(PackedVector2Array([Vector2(x0, y), Vector2(x0 + w * 1.5, y), Vector2(x0 + w * 1.5, y + hgt * 0.5), Vector2(x0, y + hgt * 0.5)]), PackedColorArray([cl, cl, cm, cm]))
+		draw_polygon(PackedVector2Array([Vector2(x0, y + hgt * 0.5), Vector2(x0 + w * 1.5, y + hgt * 0.5), Vector2(x0 + w * 1.5, y + hgt), Vector2(x0, y + hgt)]), PackedColorArray([cm, cm, cl, cl]))
+
+## Ravens on the top of the target board; flown ones flap up and away, then glide back later.
+func _draw_ravens() -> void:
+	var c := _tc()
+	var r := _target_r()
+	for i in RAVEN_HOMES.size():
+		var home: Vector2 = c + RAVEN_HOMES[i] * r
+		var t := float(ravens[i])
+		var sz := r * 0.32
+		if t < 0.0:
+			_raven(home, sz, -1.0, 1.0 if i % 2 == 0 else -1.0)
+		elif t < 3.0:
+			var dir := -1.0 if i == 0 else 1.0
+			var pos := home + Vector2(dir * t * r * 3.5, -t * r * 3.0 - t * t * r * 0.8)
+			_raven(pos, sz * (1.0 + t * 0.15), sin(t * 26.0), dir)
+
+func _raven(p: Vector2, s: float, flap: float, face: float) -> void:
+	var ink := Color(0.03, 0.02, 0.05)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-s * 0.55 * face, 0), p + Vector2(0, -s * 0.35), p + Vector2(s * 0.45 * face, -s * 0.2), p + Vector2(s * 0.3 * face, s * 0.2), p + Vector2(-s * 0.2 * face, s * 0.25)]), ink)
+	var hd := p + Vector2(s * 0.45 * face, -s * 0.38)
+	draw_circle(hd, s * 0.2, ink)
+	draw_colored_polygon(PackedVector2Array([hd + Vector2(s * 0.12 * face, -s * 0.05), hd + Vector2(s * 0.42 * face, s * 0.04), hd + Vector2(s * 0.12 * face, s * 0.08)]), Color(0.15, 0.13, 0.12))
+	draw_rect(Rect2(hd + Vector2(s * 0.06 * face - s * 0.03, -s * 0.07), Vector2(s * 0.06, s * 0.06)), Color(0.9, 0.2, 0.15))
+	var lift := flap * s * 0.7 if flap > -1.0 else s * 0.1  # folded when perched
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-s * 0.15 * face, -s * 0.15), p + Vector2(s * 0.2 * face, -s * 0.2), p + Vector2(-s * 0.7 * face, -s * 0.2 - lift)]), ink)
+
+## Embers spat from each hit, the skull's eyes flashing red on a bullseye, loose wisps.
+func _draw_dark_fx() -> void:
+	var c := _tc()
+	var r := _target_r()
+	if state == "show" and not last_shot.is_empty() and int(last_shot["pts"]) > 0 and show_t < 0.9:
+		var at: Vector2 = c + (last_shot["pos"] as Vector2) * r
+		for i in 12:
+			var a := i * TAU / 12.0 + 0.3
+			var q := at + Vector2(cos(a), sin(a)) * r * 0.6 * show_t + Vector2(0, r * 0.5 * show_t * show_t)
+			draw_rect(Rect2(q, Vector2(3, 3)), Color(1.0, 0.55 + 0.3 * (i % 2), 0.15, 1.0 - show_t / 0.9))
+	if bull_t >= 0.0:
+		var a2 := (1.0 - bull_t / 1.6) * (0.6 + 0.4 * sin(bull_t * 30.0))
+		var s := r * 1.75
+		for e in [-1.0, 1.0]:
+			var eye := c + Vector2(0, r * 0.06) + Vector2(e * 0.15 * s, -0.08 * s)
+			draw_circle(eye, r * 0.22, Color(1.0, 0.05, 0.05, a2 * 0.5))
+			draw_circle(eye, r * 0.1, Color(1.0, 0.3, 0.2, a2))
+	for wsp in wisps:
+		var t := float(wsp["t"])
+		var q: Vector2 = wsp["p"] + Vector2(sin(t * 0.9) * r * 2.0 + t * r * 0.4, -t * r * 0.35 + sin(t * 2.3) * r * 0.2)
+		var a3 := minf(1.0, t * 2.0) * (1.0 - t / 9.0)
+		draw_circle(q, r * 0.28, Color(0.5, 1.0, 0.75, 0.15 * a3))
+		draw_circle(q, r * 0.1, Color(0.8, 1.0, 0.9, 0.8 * a3))
 
 func _draw_target() -> void:
 	var c := _tc()
@@ -695,6 +836,8 @@ func _draw_bow() -> void:
 	var w := size.x
 	var h := size.y
 	var col: Color = P_COLORS[engine.turn]
+	if voodoo_on and cpu_level >= 0 and engine.turn == 1:
+		col = Color(0.85, 0.82, 0.7)  # the skeleton archer's bone bow
 	var bx := _bow_x()
 	var gy := _grip_y()
 	var pull := minf(hold_t, 1.0) * w * 0.06 if state == "draw" else 0.0
