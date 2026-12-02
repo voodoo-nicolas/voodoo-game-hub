@@ -16,6 +16,14 @@ const UI = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const CHIPS_PATH := "user://blackjack_chips.json"
+## Recorded sounds from the shared library (2026-12-02): the game's sound names -> library ids.
+const SoundLib = preload("res://scripts/games/blackjack/sound_lib.gd")
+const LIB_SOUNDS := {"card_deal": "casino/card_place", "card_flip": "casino/card_slide",
+	"card_shuffle": "casino/card_shuffle", "chip": "casino/chips_stack"}
+## Cloud progress (STANDARDS §18, 2026-12-02): the chip stack follows the account.
+## APK-side: loaded guarded (older apps stay local).
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
+var cloud: Node = null
 ## Hints (owner 2026-11-01, every game): at most 3, +1 every 24 h, per game. 💡 = the textbook move.
 ## Owner 2026-11-08: the 24 h restart with every hint used; the pool is the kit's (STANDARDS §17).
 const HINT_PATH := "user://blackjack_hints.json"
@@ -70,6 +78,10 @@ func _ready() -> void:
 	if hd is Dictionary:
 		hints = {"left": int(hd.get("left", HINT_MAX)), "stamp": int(hd.get("stamp", 0))}
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("blackjack", CHIPS_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	_to_betting()  # behind the Home screen until Play
 	_chill_music()
 
@@ -93,6 +105,19 @@ func _save_game() -> void:
 	if engine.phase == BlackjackEngine.Phase.PLAYER_TURN:
 		chips += engine.total_bet()
 	SaveUtil.write(CHIPS_PATH, {"chips": chips, "last_bet": last_bet})
+	if cloud and is_instance_valid(cloud):
+		cloud.saved()
+
+## Cloud copy vs device copy: the bigger chip stack wins.
+func _progress_score(d: Dictionary) -> int:
+	return int(d.get("chips", 0))
+
+## The cloud copy replaced the file: take its chips (between hands only).
+func _on_cloud_progress() -> void:
+	var data = SaveUtil.read(CHIPS_PATH)
+	if data != null and engine.phase != BlackjackEngine.Phase.PLAYER_TURN:
+		engine.chips = int(data.get("chips", engine.chips))
+		last_bet = int(data.get("last_bet", last_bet))
 
 # ---------- UI ----------
 
@@ -359,6 +384,9 @@ func _hint_now() -> bool:
 
 ## Plays a sound from the app's library (silent on apps from before v0.23).
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
@@ -468,8 +496,11 @@ func _value_text(hand: Array) -> String:
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S3 Rail List, own title font + colours.
-		"landing": "rail",
-		"landing_style": MenuStyles,
+		# Owner's neon table picture (2026-12-02). Was: S3 Rail List.
+		# "landing": "rail",
+		# "landing_style": MenuStyles,
+		"art": "res://games/blackjack/landing_owner.jpg",
+		"compact": true,
 		"title_font": "res://games/blackjack/title.ttf",
 		"title_colors": [Color("ffcf4a"), Color("ff8a2b")],
 		"landing_colors": [Color("1a0404"), Color("4a1208")],

@@ -33,6 +33,7 @@ ART = {
     "barrel_climb": ("Barrel Climb/title.jpg", 0.0),
     "binary_grid": ("binary grid.jpg", 0.0),
     "bird_hop": "Bird Hop.jpg",
+    "blackjack": ("Poker/blackjack1.jpg", 0.0),
     "tower_drop": ("Ball drop/1.jpg", 0.165),
     "bouncy_ball": ("ball climb/landing.jpg", 0.0),
     "ball_run": ("ball run/2.jpg", 0.0),  # keep the painted title
