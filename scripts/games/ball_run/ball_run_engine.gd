@@ -1,193 +1,553 @@
 extends RefCounted
 
-## Ball Run: a glowing ball rolls down an endless neon corridor. Steer left and
-## right round blocks, tap to jump over gaps, collect gems. Own rule (2026-11-30):
-## colour gates. The ball has a colour; a gate lets only its own colour through,
-## and colour orbs on the floor change the ball's colour. Pure logic, no Nodes.
+## Ball Run (rework, owner 2026-12-02): a glowing ball rolls along an endless neon
+## road that floats between the towers of a megacity. The road is properly 3D: it
+## is built piece by piece (straights, banked curves, rises and dips, 360° twists,
+## loops, ramps that launch the ball over a gap, plain gaps to jump). On it:
+## hazards (blocks, saw blades that slide across, laser gates that blink, speed
+## traps) and power-ups (boost pads, shield orbs, magnet orbs, gems = coins).
+## Own rule kept from the first version (2026-11-30): colour gates. The ball
+## carries a colour; a gate lets only its own colour through; a colour orb before
+## the gate gives the ball that colour.
+## Pure logic, no Nodes (Vector3/Transform3D maths only), headless-testable.
 ##
-## Units: x across the floor -1..1 (walls at +-1), z metres ahead of the ball,
-## y height above the floor.
+## Track space: s = metres along the road, x = across it (-1 left edge .. 1 right
+## edge, HW metres each side), h = height above the road surface. The ball always
+## stays on its road (gravity pulls it to the surface, also upside down in a loop).
+## Each sample i (one per DS metres) holds a frame (position, forward, up) and a
+## kind: SURF (road), GAP (no road), RAMP (road; leaving it into a gap launches).
 
-const BALL_R := 0.12
-const START_SPEED := 9.0
-const MAX_SPEED := 26.0
-const ACCEL := 0.12          # m/s per second
-const JUMP_V := 5.2
-const GRAVITY := 14.0
-const SPAWN_AHEAD := 70.0
-const COLORS := 3            # gate / orb colours
+const HW := 1.8              # half width of the road, metres
+const DS := 1.0              # metres between samples
+const BR := 0.34             # ball radius
+const START_SPEED := 12.0
+const MAX_SPEED := 30.0
+const ACCEL := 0.16          # m/s gained per second
+const JUMP_V := 6.6
+const RAMP_V := 8.4
+const GRAVITY := 18.0
+const AHEAD := 160.0         # road built this far ahead of the ball
+const BEHIND := 40.0         # and kept this far behind (camera, trail)
+const COLORS := 3
+const SURF := 1
+const GAP := 0
+const RAMP := 2
+const BOOST_T := 2.2
+const SLOW_T := 1.6
+const SHIELD_T := 8.0
+const MAGNET_T := 10.0
 
 var rng := RandomNumberGenerator.new()
+var difficulty := 1          # 0 easy, 1 normal, 2 hard
+
+# --- the road ---
+var s0 := 0                  # global index of pts[0]
+var pts: Array = []          # Vector3 per sample
+var fwds: Array = []
+var ups: Array = []
+var kinds := PackedByteArray()
+var tints := PackedByteArray()   # edge colour scheme per sample (0..2)
+var g_pos := Vector3.ZERO
+var g_fwd := Vector3(0, 0, -1)
+var g_up := Vector3.UP
+var g_tint := 0
+var steps: Array = []        # queued {"yaw","pitch","roll","shift","kind"}
+var pieces := 0
+var last_piece := ""
+var piece_marks: Array = []  # {"k", "s", "len"}: specials (loop/twist/jump) for the HUD
+
+# --- the ball ---
+var s := 8.0
+var start_s := 8.0
 var x := 0.0
-var y := 0.0
-var vy := 0.0
+var h := 0.0
+var vh := 0.0
+var base_speed := START_SPEED
 var speed := START_SPEED
 var dist := 0.0
+var spin := 0.0              # roll angle, radians (the ball turns dist / BR)
+var clock := 0.0
 var gems := 0
-var color := 0
+var gates_passed := 0
+var smashed := 0
+var color := -1              # gate colour the ball carries (-1 none yet)
+var boost_t := 0.0
+var slow_t := 0.0
+var shield_t := 0.0
+var magnet_t := 0.0
 var over := false
 var why := ""
-var objects: Array = []      # {"k", "z", "x", "w", "len", "col", "hit"}
-var next_z := 18.0
-var difficulty := 1          # 0 easy, 1 normal, 2 hard
-var gates_passed := 0
+var objects: Array = []      # {"id","k","s","x","w","h","amp","per","ph","col","hit"}
+var next_id := 1
 
 func reset(seed: int = 0, diff: int = 1) -> void:
 	rng.seed = seed if seed != 0 else randi()
-	difficulty = diff
+	difficulty = clampi(diff, 0, 2)
+	s0 = 0
+	pts.clear()
+	fwds.clear()
+	ups.clear()
+	kinds = PackedByteArray()
+	tints = PackedByteArray()
+	g_pos = Vector3.ZERO
+	g_fwd = Vector3(0, 0, -1)
+	g_up = Vector3.UP
+	g_tint = 0
+	steps.clear()
+	pieces = 0
+	last_piece = ""
+	piece_marks.clear()
+	objects.clear()
+	next_id = 1
+	_add_sample(SURF)
+	s = 8.0
+	start_s = s
 	x = 0.0
-	y = 0.0
-	vy = 0.0
-	speed = START_SPEED * [0.85, 1.0, 1.15][difficulty]
+	h = 0.0
+	vh = 0.0
+	base_speed = START_SPEED * [0.85, 1.0, 1.12][difficulty]
+	speed = base_speed
 	dist = 0.0
+	spin = 0.0
+	clock = 0.0
 	gems = 0
-	color = 0
+	gates_passed = 0
+	smashed = 0
+	color = -1
+	boost_t = 0.0
+	slow_t = 0.0
+	shield_t = 0.0
+	magnet_t = 0.0
 	over = false
 	why = ""
-	objects.clear()
-	next_z = 18.0
-	gates_passed = 0
-	while next_z < SPAWN_AHEAD:
-		_spawn_row()
+	_extend()
 
 func score() -> int:
-	return int(dist) + gems * 10 + gates_passed * 25
+	return int(dist) + gems * 10 + gates_passed * 25 + smashed * 15
 
 func on_ground() -> bool:
-	return y <= 0.0 and vy <= 0.0
+	return h <= 0.001 and vh <= 0.0 and kind_at(s) != GAP
 
 func jump() -> bool:
-	if over or not on_ground() or _over_gap():
+	if over or not on_ground():
 		return false
-	vy = JUMP_V
+	vh = JUMP_V
 	return true
 
 func steer(to_x: float) -> void:
-	x = clampf(to_x, -1.0 + BALL_R, 1.0 - BALL_R)
+	x = clampf(to_x, -1.0 + BR / HW, 1.0 - BR / HW)
 
-## One step; returns events ("gem", "gate", "orb", "fall", "crash", "land").
+# ---------- road geometry ----------
+
+func kind_at(at: float) -> int:
+	var i := int(floor(at / DS)) - s0
+	if i < 0 or i >= kinds.size():
+		return SURF
+	return kinds[i]
+
+## Frame at distance `at`: basis x = right, y = up, z = back (-forward).
+func xform(at: float) -> Transform3D:
+	var f := at / DS - float(s0)
+	var n := pts.size()
+	if n == 0:
+		return Transform3D.IDENTITY
+	var i := clampi(int(floor(f)), 0, n - 1)
+	var j := mini(i + 1, n - 1)
+	var t := clampf(f - float(i), 0.0, 1.0)
+	if f < 0.0:
+		t = 0.0
+	var p: Vector3 = (pts[i] as Vector3).lerp(pts[j], t)
+	var fw: Vector3 = (fwds[i] as Vector3).lerp(fwds[j], t).normalized()
+	var up: Vector3 = (ups[i] as Vector3).lerp(ups[j], t)
+	up = (up - fw * up.dot(fw)).normalized()
+	var right := fw.cross(up)
+	return Transform3D(Basis(right, up, -fw), p)
+
+func point(at: float, xn: float, hh: float) -> Vector3:
+	var t := xform(at)
+	return t.origin + t.basis.x * (xn * HW) + t.basis.y * hh
+
+func last_s() -> float:
+	return float(s0 + pts.size() - 1) * DS
+
+func _add_sample(k: int) -> void:
+	pts.append(g_pos)
+	fwds.append(g_fwd)
+	ups.append(g_up)
+	kinds.append(k)
+	tints.append(g_tint)
+
+func _extend() -> void:
+	while last_s() < s + AHEAD:
+		if steps.is_empty():
+			_next_piece()
+		var st: Dictionary = steps.pop_front()
+		_apply(st)
+		_add_sample(int(st.kind))
+	# Forget the road far behind (in batches: slicing arrays is not free).
+	var behind := int(floor(s / DS)) - s0 - int(BEHIND / DS)
+	if behind > 30:
+		pts = pts.slice(behind)
+		fwds = fwds.slice(behind)
+		ups = ups.slice(behind)
+		kinds = kinds.slice(behind)
+		tints = tints.slice(behind)
+		s0 += behind
+
+func _apply(st: Dictionary) -> void:
+	var right := g_fwd.cross(g_up)
+	if st.yaw != 0.0:
+		g_fwd = g_fwd.rotated(g_up, st.yaw)
+	if st.pitch != 0.0:
+		g_fwd = g_fwd.rotated(right, st.pitch)
+		g_up = g_up.rotated(right, st.pitch)
+	if st.roll != 0.0:
+		g_up = g_up.rotated(g_fwd, st.roll)
+	g_fwd = g_fwd.normalized()
+	g_up = (g_up - g_fwd * g_up.dot(g_fwd)).normalized()
+	g_pos += g_fwd * DS + g_fwd.cross(g_up) * float(st.shift)
+	if st.get("end", false):
+		# Every piece ends level: snap away the rounding drift.
+		var flat := Vector3(g_fwd.x, 0.0, g_fwd.z)
+		if flat.length() > 0.5:
+			g_fwd = flat.normalized()
+			g_up = Vector3.UP
+
+static func _ease(t: float) -> float:
+	return t - sin(TAU * t) / TAU
+
+## Queue n steps of a piece shaped by profile k (amount a); the last one is marked.
+func _shape(k: String, n: int, a: float, kind: int = SURF) -> void:
+	for i in n:
+		var t0 := float(i) / n
+		var t1 := float(i + 1) / n
+		var st := {"yaw": 0.0, "pitch": 0.0, "roll": 0.0, "shift": 0.0, "kind": kind, "end": false}
+		match k:
+			"curve":
+				st.yaw = a * (_ease(t1) - _ease(t0))
+				st.roll = -0.3 * signf(a) * (sin(PI * t1) - sin(PI * t0))   # banked into the curve
+			"rise":
+				st.pitch = a * (sin(PI * t1) - sin(PI * t0))
+			"bump":
+				st.pitch = a * (sin(TAU * t1) - sin(TAU * t0))
+			"twist":
+				st.roll = a * (_ease(t1) - _ease(t0))
+			"loop":
+				st.pitch = TAU * (t1 - t0)
+				st.shift = a * (_ease(t1) - _ease(t0))
+			"pitch":
+				st.pitch = a / n
+		steps.append(st)
+	if not steps.is_empty():
+		steps[-1]["end"] = true
+
+## The next piece of road and what stands on it. Gets busier with distance.
+func _next_piece() -> void:
+	var gs := s0 + pts.size()            # global index of this piece's first sample
+	var d := float(gs) * DS
+	var special := last_piece in ["loop", "twist", "jump", "gap"]
+	g_tint = rng.randi() % 3 if pieces > 0 else 0
+	pieces += 1
+	var k := "straight"
+	if pieces > 2 and not special:
+		var bag := [["straight", 22.0], ["curve", 26.0], ["hill", 20.0]]
+		if d > 60.0:
+			bag.append(["gap", 10.0])
+		if d > 150.0:
+			bag.append(["jump", 10.0])
+		if d > 250.0:
+			bag.append(["twist", 7.0])
+		if d > 350.0:
+			bag.append(["loop", 6.0])
+		var total := 0.0
+		for b in bag:
+			total += float(b[1])
+		var r := rng.randf() * total
+		for b in bag:
+			r -= float(b[1])
+			if r <= 0.0:
+				k = b[0]
+				break
+	var n := 0
+	match k:
+		"straight":
+			n = 16 if special else rng.randi_range(18, 32)
+			_shape("straight", n, 0.0)
+		"curve":
+			n = rng.randi_range(28, 40)
+			# Keep the road heading roughly one way so it never crosses itself.
+			var heading := atan2(-g_fwd.x, -g_fwd.z)
+			var amt := rng.randf_range(0.8, 1.4)
+			var sgn := 1.0 if rng.randf() < 0.5 else -1.0
+			if absf(heading + sgn * amt) > 1.2:
+				sgn = -sgn
+			_shape("curve", n, sgn * amt)
+		"hill":
+			n = rng.randi_range(30, 44)
+			var a := rng.randf_range(0.25, 0.4)
+			if rng.randf() < 0.4:
+				_shape("bump", n, a)
+			else:
+				var up := g_pos.y < -25.0 or (g_pos.y < 25.0 and rng.randf() < 0.5)
+				_shape("rise", n, a if up else -a)
+		"twist":
+			n = 40
+			_shape("twist", n, TAU * (1.0 if rng.randf() < 0.5 else -1.0))
+		"loop":
+			n = 44
+			_shape("loop", n, (2.0 * HW + 1.2) * (1.0 if rng.randf() < 0.5 else -1.0))
+		"gap":
+			var g := clampi(3 + int(d / 250.0), 3, 6)
+			_shape("straight", 6, 0.0)
+			_shape("straight", g, 0.0, GAP)
+			_shape("straight", 6, 0.0)
+			n = 12 + g
+		"jump":
+			var g := clampi(5 + int(d / 150.0), 5, 10)
+			_shape("pitch", 8, 0.3, RAMP)
+			_shape("pitch", g, -0.6, GAP)
+			_shape("pitch", 8, 0.3)
+			n = 16 + g
+	last_piece = k
+	if k in ["loop", "twist", "jump", "gap"]:
+		piece_marks.append({"k": k, "s": d, "len": float(n) * DS})
+		if piece_marks.size() > 8:
+			piece_marks.pop_front()
+	_decorate(k, d, float(n) * DS)
+
+func _add(o: Dictionary) -> Dictionary:
+	o["id"] = next_id
+	next_id += 1
+	o["hit"] = false
+	for key in ["x", "w", "h", "amp", "per", "ph"]:
+		if not o.has(key):
+			o[key] = 0.0
+	if not o.has("col"):
+		o["col"] = 0
+	objects.append(o)
+	return o
+
+func _decorate(k: String, d: float, length: float) -> void:
+	match k:
+		"loop", "twist":
+			var gx := rng.randf_range(-0.5, 0.5)
+			var z := d + 4.0
+			while z < d + length - 3.0:
+				_add({"k": "gem", "s": z, "x": gx, "h": 0.5})
+				z += 3.0
+			return
+		"gap":
+			for i in 3:
+				_add({"k": "gem", "s": d + 6.0 + float(i + 1), "x": 0.0, "h": 1.0})
+			return
+		"jump":
+			for i in 3:
+				_add({"k": "gem", "s": d + 8.0 + 2.0 + float(i) * 2.0, "x": 0.0, "h": 2.2})
+			return
+	if d < 40.0:
+		_gem_line(d + 10.0, 0.0, 4)
+		return
+	var lvl := d / 400.0 + difficulty * 0.5
+	var z := d + rng.randf_range(5.0, 9.0)
+	while z < d + length - 5.0:
+		var r := rng.randf()
+		if r < 0.24:
+			_blocks(z, 1 + mini(2, int(lvl)))
+		elif r < 0.38 and d > 100.0:
+			_add({"k": "saw", "s": z, "x": rng.randf_range(-0.3, 0.3), "amp": rng.randf_range(0.45, 0.75),
+				"per": rng.randf_range(1.4, 2.6) / (1.0 + difficulty * 0.15), "ph": rng.randf() * TAU})
+		elif r < 0.48 and d > 200.0:
+			_add({"k": "laser", "s": z, "per": 2.2, "ph": rng.randf() * 2.2})
+		elif r < 0.56:
+			_add({"k": "boost", "s": z, "x": rng.randf_range(-0.6, 0.6)})
+		elif r < 0.63 and d > 150.0:
+			var tx := rng.randf_range(-0.6, 0.6)
+			_add({"k": "slow", "s": z, "x": tx})
+			_gem_line(z + 3.0, clampf(-tx, -0.6, 0.6), 2)
+		elif r < 0.67:
+			_add({"k": "shield", "s": z, "x": rng.randf_range(-0.6, 0.6), "h": 0.6})
+		elif r < 0.70:
+			_add({"k": "magnet", "s": z, "x": rng.randf_range(-0.6, 0.6), "h": 0.6})
+		elif r < 0.80 and d > 400.0 and z + 18.0 < d + length - 2.0:
+			var col := rng.randi() % COLORS
+			_add({"k": "orb", "s": z, "x": rng.randf_range(-0.6, 0.6), "h": 0.5, "col": col})
+			_add({"k": "gate", "s": z + 16.0, "col": col})
+			z += 16.0
+		else:
+			_gem_line(z, rng.randf_range(-0.6, 0.6), rng.randi_range(3, 5))
+		z += rng.randf_range(9.0, 14.0) - minf(3.0, lvl)
+
+func _gem_line(z: float, gx: float, n: int) -> void:
+	for i in n:
+		_add({"k": "gem", "s": z + float(i) * 1.6, "x": gx, "h": 0.45})
+
+## A row of blocks that always leaves a lane the ball fits through.
+func _blocks(z: float, n: int) -> void:
+	var placed: Array = []
+	for i in n:
+		var w := rng.randf_range(0.35, 0.65)
+		var bx := rng.randf_range(-1.0 + w * 0.5, 1.0 - w * 0.5)
+		var spans := placed.duplicate()
+		spans.append([bx - w * 0.5, bx + w * 0.5])
+		if widest_free(spans) >= 2.0 * (BR + 0.25) / HW:
+			placed = spans
+			_add({"k": "block", "s": z, "x": bx, "w": w})
+
+## Widest free stretch across the road (normalized units) between spans [a, b].
+static func widest_free(spans: Array) -> float:
+	var sp := spans.duplicate()
+	sp.sort_custom(func(a, b): return a[0] < b[0])
+	var best := 0.0
+	var edge := -1.0
+	for p in sp:
+		best = maxf(best, float(p[0]) - edge)
+		edge = maxf(edge, float(p[1]))
+	return maxf(best, 1.0 - edge)
+
+func saw_x(o: Dictionary) -> float:
+	return clampf(float(o.x) + float(o.amp) * sin(clock * TAU / float(o.per) + float(o.ph)), -0.8, 0.8)
+
+func laser_on(o: Dictionary) -> bool:
+	return fmod(clock + float(o.ph), float(o.per)) < float(o.per) * 0.55
+
+# ---------- one step ----------
+
+## Returns events: "gem", "orb", "gate", "boost", "slow", "shield", "magnet",
+## "smash", "launch", "jump", "land", "crash", "fall".
 func step(dt: float) -> Array:
 	var ev: Array = []
 	if over:
 		return ev
-	var top: float = MAX_SPEED * [0.8, 1.0, 1.15][difficulty]
-	speed = minf(top, speed + ACCEL * dt * (1.0 + difficulty * 0.3))
-	var dz := speed * dt
-	dist += dz
-	var was_air := y > 0.0
-	vy -= GRAVITY * dt
-	y += vy * dt
-	if y <= 0.0:
-		if _over_gap():
-			if y < -0.6:
+	clock += dt
+	boost_t = maxf(0.0, boost_t - dt)
+	slow_t = maxf(0.0, slow_t - dt)
+	shield_t = maxf(0.0, shield_t - dt)
+	magnet_t = maxf(0.0, magnet_t - dt)
+	var top: float = MAX_SPEED * [0.8, 1.0, 1.12][difficulty]
+	base_speed = minf(top, base_speed + ACCEL * dt * (1.0 + difficulty * 0.3))
+	var want := base_speed * (1.45 if boost_t > 0.0 else 1.0) * (0.7 if slow_t > 0.0 else 1.0)
+	speed = lerpf(speed, want, minf(1.0, dt * 4.0))
+	var k0 := kind_at(s)
+	var ds := speed * dt
+	s += ds
+	dist += ds
+	spin += ds / BR
+	_extend()
+	var k1 := kind_at(s)
+	var was_air := h > 0.001
+	if k0 == RAMP and k1 == GAP and h <= 0.05:
+		vh = RAMP_V
+		ev.append("launch")
+	vh -= GRAVITY * dt
+	h += vh * dt
+	if k1 != GAP:
+		if h <= 0.0:
+			if h < -0.5:
+				# Came up out of a gap into the far side: that is a fall.
 				_end("fall")
 				ev.append("fall")
 				return ev
-		else:
-			y = 0.0
-			vy = 0.0
-			if was_air:
+			if was_air and vh < -2.0:
 				ev.append("land")
+			h = 0.0
+			vh = 0.0
+	elif h < -1.6:
+		_end("fall")
+		ev.append("fall")
+		return ev
 	for o in objects:
-		o.z -= dz
-	for o in objects:
-		if o.get("hit", false):
+		if o.hit:
 			continue
+		var dz: float = float(o.s) - s
+		if dz > 5.0:
+			break
 		match str(o.k):
-			"block":
-				if absf(o.z) < 0.5 and absf(o.x - x) < o.w * 0.5 + BALL_R and y < 0.55:
-					_end("crash")
-					ev.append("crash")
-					return ev
 			"gem":
-				if absf(o.z) < 0.5 and absf(o.x - x) < 0.2 and y < 0.6:
+				var near := absf(dz) < 0.8 and absf(float(o.x) - x) * HW < 0.6 and absf(h - float(o.h) + 0.3) < 1.0
+				if near or (magnet_t > 0.0 and dz < 4.5 and dz > -0.5):
 					o.hit = true
 					gems += 1
 					ev.append("gem")
+			"block":
+				if absf(dz) < 0.5 and absf(float(o.x) - x) < float(o.w) * 0.5 + BR / HW and h < 0.7:
+					if not _hit(o, ev):
+						return ev
+			"saw":
+				if absf(dz) < 0.45 and absf(saw_x(o) - x) * HW < 0.5 + BR and h < 0.85:
+					if not _hit(o, ev):
+						return ev
+			"laser":
+				if absf(dz) < 0.35 and h < 0.62 and laser_on(o):
+					if not _hit(o, ev):
+						return ev
+			"boost":
+				if absf(dz) < 0.8 and absf(float(o.x) - x) * HW < 0.8 and h < 0.3:
+					o.hit = true
+					boost_t = BOOST_T
+					slow_t = 0.0
+					ev.append("boost")
+			"slow":
+				if absf(dz) < 0.8 and absf(float(o.x) - x) * HW < 0.8 and h < 0.3 and boost_t <= 0.0:
+					o.hit = true
+					slow_t = SLOW_T
+					ev.append("slow")
+			"shield", "magnet":
+				if absf(dz) < 0.8 and absf(float(o.x) - x) * HW < 0.7 and h < 1.4:
+					o.hit = true
+					if o.k == "shield":
+						shield_t = SHIELD_T
+					else:
+						magnet_t = MAGNET_T
+					ev.append(str(o.k))
 			"orb":
-				if absf(o.z) < 0.5 and absf(o.x - x) < 0.22 and y < 0.6:
+				if absf(dz) < 0.8 and absf(float(o.x) - x) * HW < 0.7 and h < 1.4:
 					o.hit = true
 					color = int(o.col)
 					ev.append("orb")
 			"gate":
-				if o.z < 0.0:
+				if dz < 0.0:
 					o.hit = true
 					if int(o.col) != color:
-						_end("gate")
-						ev.append("crash")
-						return ev
-					gates_passed += 1
-					ev.append("gate")
-	objects = objects.filter(func(o): return float(o.z) + float(o.get("len", 0.0)) > -4.0)
-	next_z -= dz
-	while next_z < SPAWN_AHEAD:
-		_spawn_row()
+						if not _hit(o, ev):
+							return ev
+					else:
+						gates_passed += 1
+						ev.append("gate")
+	var keep_from := s - 12.0
+	while not objects.is_empty() and float(objects[0].s) < keep_from:
+		objects.pop_front()
 	return ev
 
-func _over_gap() -> bool:
-	for o in objects:
-		if o.k == "gap" and o.z <= 0.0 and o.z + o.len > 0.0:
-			return true
+## A hazard was hit: a boost or a shield smashes through it; otherwise the run ends.
+func _hit(o: Dictionary, ev: Array) -> bool:
+	o.hit = true
+	if boost_t > 0.0 or shield_t > 0.0:
+		if boost_t <= 0.0:
+			shield_t = 0.0
+		smashed += 1
+		ev.append("smash")
+		return true
+	_end("crash")
+	ev.append("crash")
 	return false
 
 func _end(reason: String) -> void:
 	over = true
 	why = reason
 
-## Widest free stretch of floor across a row of blocks at z.
-func _widest_free(z: float) -> float:
-	var spans: Array = []
+## The 🛡 help: carry on after a crash or fall, on solid road past the trouble.
+func revive() -> void:
+	over = false
+	why = ""
+	var at := s + 1.0
+	while kind_at(at) == GAP or kind_at(at + 4.0) == GAP:
+		at += 1.0
+		if at > last_s() - 5.0:
+			break
+	s = at
+	h = 0.0
+	vh = JUMP_V * 0.6
 	for o in objects:
-		if o.k == "block" and absf(o.z - z) < 0.1:
-			spans.append([o.x - o.w * 0.5, o.x + o.w * 0.5])
-	spans.sort_custom(func(a, b): return a[0] < b[0])
-	var best := 0.0
-	var edge := -1.0
-	for sp in spans:
-		best = maxf(best, sp[0] - edge)
-		edge = maxf(edge, sp[1])
-	return maxf(best, 1.0 - edge)
-
-## The track ahead, one "row" at a time. Patterns get busier with distance.
-func _spawn_row() -> void:
-	var z := next_z
-	var lvl := dist / 300.0 + difficulty * 0.6
-	var roll := rng.randf()
-	var gap_room := 6.0 + speed * 0.35
-	if roll < 0.18 + minf(0.12, lvl * 0.03) and z > 25.0:
-		var length := clampf(2.5 + speed * 0.12 + rng.randf() * 1.2, 2.5, 5.5)
-		objects.append({"k": "gap", "z": z, "len": length})
-		next_z = z + length + gap_room
-		return
-	if dist + z > 400.0 and roll < 0.30:
-		# A colour gate, with an orb of its colour well before it (sometimes the ball has it already).
-		var col := rng.randi() % COLORS
-		objects.append({"k": "orb", "z": z, "x": rng.randf_range(-0.6, 0.6), "col": col})
-		objects.append({"k": "gate", "z": z + 14.0, "col": col})
-		next_z = z + 14.0 + gap_room
-		return
-	var n := 1 + mini(3, int(lvl)) if rng.randf() < 0.75 else 0
-	var used: Array = []
-	for i in n:
-		var w := rng.randf_range(0.35, 0.7)
-		var bx := rng.randf_range(-1.0 + w * 0.5, 1.0 - w * 0.5)
-		var ok := true
-		for u in used:
-			if absf(u - bx) < 0.5:
-				ok = false
-		if ok:
-			used.append(bx)
-			var blk := {"k": "block", "z": z, "x": bx, "w": w}
-			objects.append(blk)
-			if _widest_free(z) < 0.5:   # always leave a lane the ball fits through
-				objects.erase(blk)
-				used.pop_back()
-	# Never wall off the whole corridor: blocks cover at most ~70% of it.
-	var gx := rng.randf_range(-0.8, 0.8)
-	var free := true
-	for o in objects:
-		if o.k == "block" and absf(o.z - z) < 0.1 and absf(o.x - gx) < o.w * 0.5 + 0.15:
-			free = false
-	if free:
-		objects.append({"k": "gem", "z": z, "x": gx})
-	next_z = z + rng.randf_range(5.0, 8.0) + speed * 0.25
+		if float(o.s) < s + 10.0 and o.k != "gem":
+			o.hit = true
+	_extend()
