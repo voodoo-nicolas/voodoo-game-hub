@@ -686,6 +686,7 @@ NO_CLOUD_SAVE = {
     # (2026-12-02: Reloaded saves coins, upgrades and level: now cloud-saved) "bouncy_ball": "endless climbs, nothing kept between runs; best height is a kit stat (synced)",
     "ball_run": "endless runs, nothing kept between runs; best distance is a kit stat (synced)",
     "barrel_climb": "arcade runs; only the run in progress is saved (Resume); best score is a kit stat (synced)",
+    "binary_grid": "random puzzles at three sizes; only the puzzle in progress is saved (Resume); best times are kit stats (synced)",
 }
 
 NO_HELPS = {
