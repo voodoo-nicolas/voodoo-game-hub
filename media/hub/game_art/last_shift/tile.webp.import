@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/tile.webp-0d9a16d6d5791ab42e57392c40994574.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
