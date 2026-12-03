@@ -692,6 +692,7 @@ NO_CLOUD_SAVE = {
     "bunco": "single games of six rounds, no levels or unlocks; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "calcudoku": "random puzzles at several sizes; only the puzzle in progress is saved (Resume); solved count and best times are kit stats (synced)",
     "cannon_duel": "single battles, no levels or unlocks; only the battle in progress is saved (Resume); wins are kit stats (synced)",
+    "charades": "60-second party rounds, nothing saved between rounds; scores are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
 }
 

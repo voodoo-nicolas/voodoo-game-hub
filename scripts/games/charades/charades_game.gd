@@ -15,6 +15,9 @@ const UI = preload("res://scripts/common/ui.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const SoundLib = preload("res://scripts/games/charades/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
+const LIB_SOUNDS := {"tick": "ui/click", "letter_right": "reward/coin_plingy", "buzzer": "ui/error_buzzer"}
 
 const CAT_ICONS := {"Animals": "🐘", "Actions": "🏃", "Jobs": "👩‍🚒", "Food": "🍕", "Sports": "⚽", "Things": "☂️"}
 const COLOR_PLAY := Color(0.12, 0.3, 0.6)
@@ -324,8 +327,11 @@ func _end_round() -> void:
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema; colours complementary purple/yellow.
-		"landing": "cinema",
-		"landing_style": MenuStyles,
+		# "landing": "cinema",
+		# "landing_style": MenuStyles,
+		"art": "res://games/charades/landing_owner.jpg",  # owner picture 2026-12-02 (painted title)
+		"title": " ",
+		"compact": true,
 		"title_font": "res://games/charades/title.ttf",
 		"title_colors": [Color("b066ff"), Color("ffe14d")],
 		"landing_colors": [Color("0c0618"), Color("1e1036")],
@@ -335,7 +341,7 @@ func _build_home() -> void:
 		"info": info,
 		"accent": HomeKit.PINK,
 		"subtitle": "Phone on your forehead, friends act it out. 60 seconds a round!",
-		"logo": _draw_home_logo,
+		# "logo": _draw_home_logo,  # off: the owner picture paints its own title (2026-12-02)
 		"multi_heading": "Party · one phone, a group of friends",
 		"modes": [{"text": "🎭  Play", "sub": "Pick a category", "multi": true, "color": HomeKit.PINK, "action": _show_menu}],
 		"restart": _show_menu,
@@ -363,6 +369,9 @@ func _draw_home_logo(c: Control) -> void:
 			HomeKit.LIME if side > 0 else HomeKit.GOLD, 2.5)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
