@@ -693,6 +693,7 @@ NO_CLOUD_SAVE = {
     "calcudoku": "random puzzles at several sizes; only the puzzle in progress is saved (Resume); solved count and best times are kit stats (synced)",
     "cannon_duel": "single battles, no levels or unlocks; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "charades": "60-second party rounds, nothing saved between rounds; scores are kit stats (synced)",
+    "checkers": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
 }
 
