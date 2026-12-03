@@ -42,6 +42,7 @@ ART = {
     "cannon_duel": "Cannon Duel.jpg",
     "dominoes": "Dominos/dominoes title.jpg",
     "lot_escape": "Lot Escape/Lot escape.jpg",
+    "city_defense": ("City defense.jpg", 0.0),  # keep the title
     "mini_golf": "Minigolf/minigolf2.jpg",
     "charades": ("charades.jpg", 0.12),
     "box_pusher": "Box Pusher/box pusher 2.jpg",
