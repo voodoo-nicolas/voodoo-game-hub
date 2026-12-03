@@ -1,0 +1,758 @@
+extends RefCounted
+
+## City Defense RELOADED (owner 2026-12-03): four missions, farm fields to a
+## neon megacity. Planes cross the sky and drop bombs / fire missiles at the
+## town; you tap the sky and your cannons burst shells there. A plane is worth
+## coins (basic ones 10), a bomb or missile shot down 1. Coins buy more
+## cannons on the empty build pads, upgrades, and from mission 2-4 a fire crew,
+## flak guns, flares and SAM launchers. Anything that reaches the ground
+## damages the city and starts a fire; a fire drains 1 coin a tick ("-1") and
+## shrinks until it is out. After the waves a boss ship comes in: destroy it
+## to clear the mission. City damage at 0 = mission lost.
+## Pure simulation in world units (no Nodes), stepped by the game screen.
+
+## One entry per mission. "builds": what the shop offers there.
+const MISSIONS := [
+	{"name": "Harvest Fields", "slots": 5, "coins": 0, "free_cannon": true, "waves": 4,
+		"speed": 1.0, "gap": 2.3, "count": 6, "count_step": 3, "boss": "zeppelin",
+		"builds": ["cannon"]},
+	{"name": "Old Town", "slots": 6, "coins": 80, "free_cannon": false, "waves": 5,
+		"speed": 1.15, "gap": 1.9, "count": 8, "count_step": 3, "boss": "fortress",
+		"builds": ["cannon", "crew"]},
+	{"name": "Riverside City", "slots": 7, "coins": 120, "free_cannon": false, "waves": 5,
+		"speed": 1.3, "gap": 1.5, "count": 10, "count_step": 3, "boss": "carrier",
+		"builds": ["cannon", "flak", "crew", "flares"]},
+	{"name": "Neon Metropolis", "slots": 6, "coins": 220, "free_cannon": false, "waves": 6,
+		"speed": 1.45, "gap": 1.15, "count": 12, "count_step": 4, "boss": "dreadnought",
+		"builds": ["cannon", "flak", "sam", "crew", "flares"]},
+]
+
+## Which planes each mission sends: [kind, from wave, weight].
+const MIX := [
+	[["duster", 1, 6], ["fighter", 2, 3]],
+	[["duster", 1, 4], ["fighter", 1, 4], ["bomber", 2, 3]],
+	[["fighter", 1, 4], ["bomber", 1, 3], ["heli", 2, 3], ["jet", 3, 3]],
+	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 1, 3], ["swarm", 2, 2], ["stealth", 3, 3]],
+]
+
+## Planes. "attack": what it drops or fires; "every": seconds between attacks.
+const PLANES := {
+	"duster": {"hp": 1, "speed": 70.0, "coins": 10, "attack": "bomb", "every": 4.5, "w": 46.0},
+	"fighter": {"hp": 1, "speed": 125.0, "coins": 10, "attack": "missile", "every": 4.5, "w": 42.0},
+	"bomber": {"hp": 3, "speed": 55.0, "coins": 20, "attack": "stick", "every": 5.0, "w": 74.0},
+	"heli": {"hp": 4, "speed": 42.0, "coins": 25, "attack": "rockets", "every": 5.5, "w": 58.0},
+	"jet": {"hp": 2, "speed": 190.0, "coins": 15, "attack": "homing", "every": 3.5, "w": 48.0},
+	"stealth": {"hp": 4, "speed": 80.0, "coins": 30, "attack": "cluster", "every": 5.0, "w": 84.0},
+}
+
+## Boss ships: they sweep back and forth until destroyed.
+const BOSSES := {
+	"zeppelin": {"hp": 36, "speed": 30.0, "coins": 150, "w": 210.0, "every": 2.4, "attacks": ["bomb", "stick"]},
+	"fortress": {"hp": 60, "speed": 36.0, "coins": 200, "w": 230.0, "every": 2.1, "attacks": ["stick", "missile", "bomb"]},
+	"carrier": {"hp": 90, "speed": 32.0, "coins": 260, "w": 260.0, "every": 1.8, "attacks": ["rockets", "drones", "homing"]},
+	"dreadnought": {"hp": 140, "speed": 34.0, "coins": 350, "w": 290.0, "every": 1.35, "attacks": ["homing", "cluster", "drones", "rockets", "stick"]},
+}
+
+## Damage to the city (and fire size) when it reaches the ground.
+const HIT := {"bomb": 3, "missile": 3, "rocket": 2, "homing": 4, "cluster": 4, "bomblet": 2, "drone": 3}
+const PROJ_COINS := 1
+const DRONE_COINS := 3
+
+const CANNON_COST := 40
+const CANNON_MAX := 5
+const FLAK_COST := 70
+const FLAK_MAX := 4
+const SAM_COST := 120
+const SAM_MAX := 3
+const CREW_MAX := 3
+const FLARE_COST := 15
+const FLARE_MAX := 9
+const SELL_BACK := 0.5
+const BUILD_HP := {"cannon": 3, "flak": 2, "sam": 2}
+
+const FIRE_TICK := 0.9
+const PREP_TIME := 9.0
+const CITY_MAX := 100
+
+var mission: int = 0
+var size := Vector2(720, 1000)
+var ground: float = 900.0
+var coins: int = 0
+var earned: int = 0        # coins won this mission (the score)
+var integrity: int = CITY_MAX
+var wave: int = 0          # 1..waves, then waves + 1 = the boss
+var state := "prep"        # prep, wave, boss, won, lost
+var prep_t: float = 0.0
+var to_spawn: int = 0
+var spawn_t: float = 0.0
+var crew: int = 0
+var flares: int = 0
+var slots: Array = []      # {"x", "kind" ("" empty), "lvl", "hp", "reload", "aim", "spent"}
+var planes: Array = []     # {"id", "kind", "p", "dir", "hp", "max", "t", "boss", "flash"}
+var projs: Array = []      # {"kind", "p", "v", "to", "decoy"}
+var shells: Array = []     # player cannon shells {"p", "to", "v", "r", "dmg"}
+var sams: Array = []       # player SAM missiles {"p", "v", "target", "dmg"}
+var blasts: Array = []     # {"p", "t", "dur", "r", "dmg", "hit": [ids], "kind"}
+var tracers: Array = []    # flak lines {"a", "b", "t"}
+var fires: Array = []      # {"x", "size", "t"}
+var floats: Array = []     # {"p", "text", "t", "good"}
+var flare_fx: Array = []   # {"p", "v", "t"}
+var boss_ref = null
+var rng := RandomNumberGenerator.new()
+var _next_id := 1
+
+func reset(m: int, world: Vector2, seed_: int = -1) -> void:
+	if seed_ >= 0:
+		rng.seed = seed_
+	else:
+		rng.randomize()
+	mission = clampi(m, 0, MISSIONS.size() - 1)
+	var md: Dictionary = MISSIONS[mission]
+	slots = []
+	for i in int(md.slots):
+		slots.append({"x": 0.0, "kind": "", "lvl": 0, "hp": 0, "reload": 0.0, "aim": Vector2(0, -1), "spent": 0})
+	resize(world)
+	if md.free_cannon:
+		var mid := int(md.slots) / 2
+		_put(mid, "cannon")
+	coins = int(md.coins)
+	earned = 0
+	integrity = CITY_MAX
+	wave = 0
+	crew = 0
+	flares = 0
+	planes = []
+	projs = []
+	shells = []
+	sams = []
+	blasts = []
+	tracers = []
+	fires = []
+	floats = []
+	flare_fx = []
+	boss_ref = null
+	state = "prep"
+	prep_t = PREP_TIME
+
+func resize(world: Vector2) -> void:
+	var old := size
+	size = world
+	ground = size.y - 96.0
+	for i in slots.size():
+		slots[i].x = size.x * (i + 0.5) / slots.size()
+	if old.x > 0.0 and old != size:
+		var k := Vector2(size.x / old.x, size.y / old.y)
+		for f in fires:
+			f.x *= k.x
+
+func waves() -> int:
+	return int(MISSIONS[mission].waves)
+
+func builds() -> Array:
+	return MISSIONS[mission].builds
+
+func speed_k() -> float:
+	return float(MISSIONS[mission].speed)
+
+# ---------- shop ----------
+
+func _put(i: int, kind: String) -> void:
+	var s: Dictionary = slots[i]
+	s.kind = kind
+	s.lvl = 1
+	s.hp = BUILD_HP[kind]
+	s.reload = 0.0
+	s.aim = Vector2(0, -1)
+
+func build_cost(kind: String) -> int:
+	match kind:
+		"cannon": return CANNON_COST
+		"flak": return FLAK_COST
+		"sam": return SAM_COST
+	return 0
+
+func max_level(kind: String) -> int:
+	match kind:
+		"cannon": return CANNON_MAX
+		"flak": return FLAK_MAX
+		"sam": return SAM_MAX
+	return 1
+
+## Price of the next level of the building in slot i (0 = maxed).
+func upgrade_cost(i: int) -> int:
+	var s: Dictionary = slots[i]
+	if s.kind == "" or int(s.lvl) >= max_level(s.kind):
+		return 0
+	match s.kind:
+		"cannon": return 30 * int(s.lvl)
+		"flak": return 50 * int(s.lvl)
+		"sam": return 80 * int(s.lvl)
+	return 0
+
+func sell_value(i: int) -> int:
+	return int(float(slots[i].spent) * SELL_BACK)
+
+func can_play() -> bool:
+	return state in ["prep", "wave", "boss"]
+
+func build(i: int, kind: String) -> bool:
+	if not can_play() or i < 0 or i >= slots.size() or slots[i].kind != "" or not kind in builds():
+		return false
+	var c := build_cost(kind)
+	if coins < c:
+		return false
+	coins -= c
+	_put(i, kind)
+	slots[i].spent = c
+	return true
+
+func upgrade(i: int) -> bool:
+	if not can_play() or i < 0 or i >= slots.size():
+		return false
+	var c := upgrade_cost(i)
+	if c <= 0 or coins < c:
+		return false
+	coins -= c
+	slots[i].lvl += 1
+	slots[i].spent += c
+	slots[i].hp = BUILD_HP[slots[i].kind] + int(slots[i].lvl) / 2
+	return true
+
+func sell(i: int) -> bool:
+	if not can_play() or i < 0 or i >= slots.size() or slots[i].kind == "":
+		return false
+	coins += sell_value(i)
+	slots[i].kind = ""
+	slots[i].lvl = 0
+	slots[i].spent = 0
+	return true
+
+func crew_cost() -> int:
+	return 0 if crew >= CREW_MAX else 40 * (crew + 1)
+
+func buy_crew() -> bool:
+	var c := crew_cost()
+	if not can_play() or not "crew" in builds() or c <= 0 or coins < c:
+		return false
+	coins -= c
+	crew += 1
+	return true
+
+func buy_flare() -> bool:
+	if not can_play() or not "flares" in builds() or flares >= FLARE_MAX or coins < FLARE_COST:
+		return false
+	coins -= FLARE_COST
+	flares += 1
+	return true
+
+## The cheapest thing the shop has: the build pads pulse while you can afford it.
+func cheapest() -> int:
+	var best := 1 << 30
+	for i in slots.size():
+		var s: Dictionary = slots[i]
+		if s.kind == "":
+			for k in ["cannon", "flak", "sam"]:
+				if k in builds():
+					best = mini(best, build_cost(k))
+		else:
+			var u := upgrade_cost(i)
+			if u > 0:
+				best = mini(best, u)
+	return best
+
+func slot_at(pos: Vector2) -> int:
+	if pos.y < ground - 70.0:
+		return -1
+	var w := size.x / maxf(1.0, slots.size())
+	for i in slots.size():
+		if absf(pos.x - slots[i].x) < w * 0.5:
+			return i
+	return -1
+
+## Skip the rest of the build break.
+func go() -> void:
+	if state == "prep":
+		prep_t = 0.0
+
+# ---------- player weapons ----------
+
+func cannon_reload(lvl: int) -> float:
+	return 1.6 - 0.25 * (lvl - 1)
+
+func cannon_radius(lvl: int) -> float:
+	return 46.0 + 9.0 * (lvl - 1)
+
+func cannon_damage(lvl: int) -> int:
+	return [1, 1, 2, 2, 3][clampi(lvl, 1, 5) - 1]
+
+func flak_range(lvl: int) -> float:
+	return 200.0 + 35.0 * lvl
+
+## Tap the sky: the ready cannon nearest the tap fires a shell there.
+func fire(at: Vector2) -> bool:
+	if not state in ["wave", "boss", "prep"] or at.y > ground - 40.0:
+		return false
+	var best := -1
+	var best_d := INF
+	for i in slots.size():
+		var s: Dictionary = slots[i]
+		if s.kind == "cannon" and float(s.reload) <= 0.0:
+			var d := absf(float(s.x) - at.x)
+			if d < best_d:
+				best_d = d
+				best = i
+	if best < 0:
+		return false
+	var s: Dictionary = slots[best]
+	var lvl: int = s.lvl
+	s.reload = cannon_reload(lvl)
+	var from := Vector2(s.x, ground - 30.0)
+	s.aim = (at - from).normalized()
+	var sp := 650.0 + 90.0 * (lvl - 1)
+	shells.append({"p": from + s.aim * 22.0, "to": at, "v": s.aim * sp, "r": cannon_radius(lvl), "dmg": cannon_damage(lvl)})
+	return true
+
+## Flares: every missile in the air turns away after a decoy and blows up there.
+func use_flare() -> bool:
+	if not can_play() or flares <= 0:
+		return false
+	var n := 0
+	for p in projs:
+		if p.kind in ["missile", "homing", "rocket"] and p.decoy == null:
+			n += 1
+			var d: Vector2 = p.p + Vector2(rng.randf_range(-70, 70), rng.randf_range(-90, -30))
+			d.y = maxf(d.y, 20.0)
+			p.decoy = d
+			flare_fx.append({"p": d, "v": Vector2(rng.randf_range(-20, 20), 30), "t": 2.0})
+	if n == 0:
+		return false
+	flares -= 1
+	return true
+
+func missiles_in_air() -> int:
+	var n := 0
+	for p in projs:
+		if p.kind in ["missile", "homing", "rocket"] and p.decoy == null:
+			n += 1
+	return n
+
+# ---------- waves ----------
+
+func _start_wave(ev: Array) -> void:
+	wave += 1
+	if wave > waves():
+		state = "boss"
+		var b: Dictionary = BOSSES[MISSIONS[mission].boss]
+		var dir := 1 if rng.randf() < 0.5 else -1
+		var plane := _make_plane(MISSIONS[mission].boss, Vector2(-b.w * 0.6 if dir > 0 else size.x + b.w * 0.6, ground * 0.2), dir, true)
+		boss_ref = plane
+		spawn_t = 4.0
+		ev.append(["boss"])
+		return
+	state = "wave"
+	var md: Dictionary = MISSIONS[mission]
+	to_spawn = int(md.count) + int(md.count_step) * (wave - 1)
+	spawn_t = 0.8
+	ev.append(["wave", wave])
+
+func _gap() -> float:
+	var g := float(MISSIONS[mission].gap) * (1.0 - 0.07 * (wave - 1))
+	return maxf(0.45, g) * rng.randf_range(0.7, 1.3)
+
+func _pick_kind() -> String:
+	var pool: Array = []
+	var total := 0
+	for e in MIX[mission]:
+		if wave >= int(e[1]) or state == "boss":
+			pool.append(e)
+			total += int(e[2])
+	var r := rng.randi_range(1, maxi(1, total))
+	for e in pool:
+		r -= int(e[2])
+		if r <= 0:
+			return e[0]
+	return "duster"
+
+func _spawn_one() -> void:
+	var kind := _pick_kind()
+	if kind == "swarm":
+		for k in 4 + mission:
+			var p := Vector2(rng.randf_range(0.1, 0.9) * size.x, -10.0 - k * 26.0)
+			_add_proj("drone", p, _target())
+		return
+	var dir := 1 if rng.randf() < 0.5 else -1
+	var y := rng.randf_range(0.07, 0.38) * ground
+	_make_plane(kind, Vector2(-40.0 if dir > 0 else size.x + 40.0, y), dir, false)
+
+func _make_plane(kind: String, p: Vector2, dir: int, boss: bool) -> Dictionary:
+	var d: Dictionary = BOSSES[kind] if boss else PLANES[kind]
+	var plane := {"id": _next_id, "kind": kind, "p": p, "dir": dir, "hp": int(d.hp), "max": int(d.hp),
+		"t": rng.randf_range(0.6, 1.4) * float(d.every), "boss": boss, "flash": 0.0, "w": float(d.w)}
+	_next_id += 1
+	planes.append(plane)
+	return plane
+
+## A spot on the ground: a building half the time, else somewhere in town.
+func _target() -> Vector2:
+	var built: Array = []
+	for s in slots:
+		if s.kind != "":
+			built.append(s)
+	if not built.is_empty() and rng.randf() < 0.45:
+		var s: Dictionary = built[rng.randi_range(0, built.size() - 1)]
+		return Vector2(float(s.x) + rng.randf_range(-8, 8), ground)
+	return Vector2(rng.randf_range(0.04, 0.96) * size.x, ground)
+
+func _add_proj(kind: String, p: Vector2, to: Vector2, v: Vector2 = Vector2.ZERO) -> void:
+	var k := speed_k()
+	if v == Vector2.ZERO:
+		var sp: float = {"missile": 160.0, "rocket": 220.0, "homing": 150.0, "drone": 115.0}.get(kind, 60.0)
+		v = (to - p).normalized() * sp * k if kind in ["missile", "rocket", "homing", "drone"] else Vector2(0, 30)
+	projs.append({"kind": kind, "p": p, "v": v, "to": to, "decoy": null, "wob": rng.randf() * TAU})
+
+func _attack(plane: Dictionary, what: String) -> void:
+	var p: Vector2 = plane.p + Vector2(0, 12)
+	var fwd: float = float(plane.dir) * (PLANES[plane.kind].speed if not plane.boss else BOSSES[plane.kind].speed) * speed_k()
+	match what:
+		"bomb":
+			_add_proj("bomb", p, Vector2.ZERO, Vector2(fwd * 0.6, 20))
+		"stick":
+			for k in 3:
+				_add_proj("bomb", p + Vector2(k * 18 - 18, k * 6), Vector2.ZERO, Vector2(fwd * 0.6, 20 + k * 10))
+		"missile":
+			_add_proj("missile", p, _target())
+		"rockets":
+			var to := _target()
+			for k in 3:
+				_add_proj("rocket", p, to + Vector2((k - 1) * 40, 0))
+		"homing":
+			_add_proj("homing", p, _target())
+		"cluster":
+			_add_proj("cluster", p, Vector2.ZERO, Vector2(fwd * 0.5, 30))
+		"drones":
+			for k in 3:
+				_add_proj("drone", p + Vector2((k - 1) * 20, 0), _target())
+
+# ---------- one frame ----------
+
+## Events: ["shot"], ["boom", pos, big], ["plane_down", kind, pos], ["proj_down"],
+## ["hit", pos], ["lost_building", i], ["wave", n], ["wave_clear", n, bonus],
+## ["boss"], ["won", bonus], ["lost"], ["drain"].
+func step(dt: float) -> Array:
+	var ev: Array = []
+	_step_fx(dt, ev)
+	if not can_play():
+		return ev
+	for s in slots:
+		if s.kind != "":
+			s.reload = maxf(0.0, float(s.reload) - dt)
+	match state:
+		"prep":
+			prep_t -= dt
+			if prep_t <= 0.0:
+				_start_wave(ev)
+		"wave":
+			if to_spawn > 0:
+				spawn_t -= dt
+				if spawn_t <= 0.0:
+					spawn_t = _gap()
+					_spawn_one()
+					to_spawn -= 1
+		"boss":
+			spawn_t -= dt
+			if spawn_t <= 0.0 and boss_ref != null:
+				spawn_t = _gap() * 3.5
+				_spawn_one()
+	_step_planes(dt)
+	_step_projs(dt, ev)
+	_step_shells(dt, ev)
+	_step_auto(dt, ev)
+	_step_blasts(dt, ev)
+	if integrity <= 0:
+		integrity = 0
+		state = "lost"
+		ev.append(["lost"])
+		return ev
+	if state == "wave" and to_spawn == 0 and planes.is_empty() and projs.is_empty():
+		var bonus := 15 * wave
+		coins += bonus
+		earned += bonus
+		for s in slots:
+			if s.kind != "":
+				s.hp = BUILD_HP[s.kind] + int(s.lvl) / 2
+		ev.append(["wave_clear", wave, bonus])
+		state = "prep"
+		prep_t = PREP_TIME
+	elif state == "boss" and boss_ref == null:
+		for p in planes:
+			_plane_down(p, ev)
+		planes = []
+		for p in projs:
+			ev.append(["boom", p.p, false])
+		projs = []
+		var bonus := integrity * 2
+		coins += bonus
+		earned += bonus
+		state = "won"
+		ev.append(["won", bonus])
+	return ev
+
+func _step_fx(dt: float, ev: Array) -> void:
+	for b in blasts:
+		b.t += dt
+	blasts = blasts.filter(func(b): return b.t < b.dur)
+	for t in tracers:
+		t.t -= dt
+	tracers = tracers.filter(func(t): return t.t > 0.0)
+	for f in floats:
+		f.t -= dt
+		f.p.y -= 34.0 * dt
+	floats = floats.filter(func(f): return f.t > 0.0)
+	for f in flare_fx:
+		f.t -= dt
+		f.p += f.v * dt
+	flare_fx = flare_fx.filter(func(f): return f.t > 0.0)
+	if state == "won":
+		return
+	var keep: Array = []
+	for f in fires:
+		f.t += dt
+		if f.t >= FIRE_TICK:
+			f.t -= FIRE_TICK
+			if coins > 0:
+				coins -= 1
+				floats.append({"p": Vector2(f.x + rng.randf_range(-8, 8), ground - 18.0 - f.size * 3.0), "text": "-1", "t": 1.0, "good": false})
+				ev.append(["drain"])
+			f.size -= 1 + crew
+		if f.size > 0:
+			keep.append(f)
+	fires = keep
+
+func _step_planes(dt: float) -> void:
+	var keep: Array = []
+	for p in planes:
+		p.flash = maxf(0.0, float(p.flash) - dt)
+		var d: Dictionary = BOSSES[p.kind] if p.boss else PLANES[p.kind]
+		var sp := float(d.speed) * speed_k()
+		p.p.x += float(p.dir) * sp * dt
+		if p.kind == "heli":
+			p.p.y += sin(p.p.x * 0.03) * 12.0 * dt
+		if p.boss:
+			var half := float(p.w) * 0.5
+			if p.dir > 0 and p.p.x > size.x - half * 0.4:
+				p.dir = -1
+			elif p.dir < 0 and p.p.x < half * 0.4:
+				p.dir = 1
+		p.t -= dt
+		var over_town: bool = p.p.x > size.x * 0.06 and p.p.x < size.x * 0.94
+		if p.t <= 0.0 and over_town:
+			p.t = float(d.every) * rng.randf_range(0.8, 1.2) / (1.0 + 0.05 * (wave - 1))
+			if p.boss:
+				var atk: Array = d.attacks
+				_attack(p, atk[rng.randi_range(0, atk.size() - 1)])
+			else:
+				_attack(p, d.attack)
+		if not p.boss and (p.p.x < -90.0 or p.p.x > size.x + 90.0):
+			continue
+		keep.append(p)
+	planes = keep
+
+func _step_projs(dt: float, ev: Array) -> void:
+	var keep: Array = []
+	for p in projs:
+		match p.kind:
+			"bomb", "cluster", "bomblet":
+				p.v.y += 240.0 * dt
+				p.v.x *= 1.0 - 0.3 * dt
+			"homing":
+				var goal: Vector2 = p.decoy if p.decoy != null else p.to
+				var want: Vector2 = (goal - p.p).normalized() * p.v.length()
+				p.v = p.v.lerp(want, minf(1.0, 2.2 * dt))
+			"drone":
+				p.wob += dt * 6.0
+				var goal2: Vector2 = p.to
+				p.v = (goal2 - p.p).normalized() * p.v.length() + Vector2(cos(p.wob) * 40.0, 0)
+			_:
+				if p.decoy != null:
+					var want2: Vector2 = (p.decoy - p.p).normalized() * p.v.length()
+					p.v = p.v.lerp(want2, minf(1.0, 4.0 * dt))
+		p.p += p.v * dt
+		if p.decoy != null and p.p.distance_to(p.decoy) < 14.0:
+			_proj_down(p, ev)
+			continue
+		if p.kind == "cluster" and p.p.y > ground * 0.55:
+			for k in 4:
+				_add_proj("bomblet", p.p, Vector2.ZERO, Vector2(p.v.x * 0.5 + (k - 1.5) * 50.0, p.v.y * 0.6))
+			ev.append(["boom", p.p, false])
+			blasts.append({"p": p.p, "t": 0.0, "dur": 0.4, "r": 18.0, "dmg": 0, "hit": [], "kind": "enemy"})
+			continue
+		if p.p.y >= ground - 4.0:
+			_hit_ground(p, ev)
+			continue
+		if p.p.x < -60.0 or p.p.x > size.x + 60.0:
+			continue
+		keep.append(p)
+	projs = keep
+
+func _hit_ground(p: Dictionary, ev: Array) -> void:
+	var at := Vector2(p.p.x, ground)
+	var dmg: int = HIT.get(p.kind, 4)
+	integrity -= dmg
+	ev.append(["hit", at])
+	blasts.append({"p": at, "t": 0.0, "dur": 0.7, "r": 34.0, "dmg": 0, "hit": [], "kind": "ground"})
+	var merged := false
+	for f in fires:
+		if absf(f.x - at.x) < 30.0:
+			f.size = mini(16, f.size + dmg + 2)
+			merged = true
+			break
+	if not merged:
+		fires.append({"x": at.x, "size": dmg + 2, "t": 0.0})
+	for i in slots.size():
+		var s: Dictionary = slots[i]
+		if s.kind != "" and absf(float(s.x) - at.x) < 26.0:
+			s.hp -= 1
+			if s.hp <= 0:
+				s.kind = ""
+				s.lvl = 0
+				s.spent = 0
+				ev.append(["lost_building", i])
+
+func _proj_down(p: Dictionary, ev: Array) -> void:
+	var c := DRONE_COINS if p.kind == "drone" else PROJ_COINS
+	_coin(c, p.p)
+	ev.append(["proj_down"])
+	blasts.append({"p": p.p, "t": 0.0, "dur": 0.45, "r": 22.0, "dmg": 0, "hit": [], "kind": "chain"})
+
+func _plane_down(p: Dictionary, ev: Array) -> void:
+	var d: Dictionary = BOSSES[p.kind] if p.boss else PLANES[p.kind]
+	_coin(int(d.coins), p.p)
+	ev.append(["plane_down", p.kind, p.p])
+	ev.append(["boom", p.p, true])
+	blasts.append({"p": p.p, "t": 0.0, "dur": 1.0 if p.boss else 0.7, "r": 120.0 if p.boss else 40.0, "dmg": 0, "hit": [], "kind": "enemy"})
+	if p.boss:
+		boss_ref = null
+
+func _coin(n: int, at: Vector2) -> void:
+	coins += n
+	earned += n
+	floats.append({"p": at + Vector2(0, -16), "text": "+%d" % n, "t": 1.1, "good": true})
+
+func _step_shells(dt: float, ev: Array) -> void:
+	var keep: Array = []
+	for s in shells:
+		var stp: Vector2 = s.v * dt
+		if s.p.distance_to(s.to) <= stp.length():
+			blasts.append({"p": s.to, "t": 0.0, "dur": 0.7, "r": s.r, "dmg": s.dmg, "hit": [], "kind": "player"})
+			ev.append(["boom", s.to, false])
+			continue
+		s.p += stp
+		keep.append(s)
+	shells = keep
+	var keep2: Array = []
+	for m in sams:
+		var t = m.target
+		if t != null and planes.has(t):
+			var want: Vector2 = (t.p - m.p).normalized() * 380.0
+			m.v = m.v.lerp(want, minf(1.0, 3.5 * dt))
+		m.p += m.v * dt
+		var hit := false
+		for p in planes:
+			if absf(p.p.x - m.p.x) < float(p.w) * 0.5 and absf(p.p.y - m.p.y) < (40.0 if p.boss else 16.0):
+				blasts.append({"p": m.p, "t": 0.0, "dur": 0.6, "r": 40.0, "dmg": m.dmg, "hit": [], "kind": "player"})
+				ev.append(["boom", m.p, false])
+				hit = true
+				break
+		if hit or m.p.y < -40.0 or m.p.x < -40.0 or m.p.x > size.x + 40.0:
+			continue
+		keep2.append(m)
+	sams = keep2
+
+## Flak guns and SAM launchers fire on their own.
+func _step_auto(_dt: float, ev: Array) -> void:
+	for s in slots:
+		if s.kind == "flak" and float(s.reload) <= 0.0:
+			var from := Vector2(s.x, ground - 26.0)
+			var rng_r := flak_range(s.lvl)
+			var best = null
+			var best_d := rng_r
+			for p in projs:
+				var d: float = from.distance_to(p.p)
+				if d < best_d:
+					best_d = d
+					best = p.p + p.v * 0.12
+			if best == null:
+				for p in planes:
+					var d2: float = from.distance_to(p.p)
+					if d2 < best_d:
+						best_d = d2
+						best = p.p + Vector2(float(p.dir) * 20.0, 0)
+			if best != null:
+				s.reload = 1.1 - 0.18 * (int(s.lvl) - 1)
+				s.aim = (best - from).normalized()
+				tracers.append({"a": from, "b": best, "t": 0.12})
+				blasts.append({"p": best, "t": 0.0, "dur": 0.4, "r": 24.0 + 3.0 * int(s.lvl), "dmg": 1, "hit": [], "kind": "flak"})
+				ev.append(["flak"])
+		elif s.kind == "sam" and float(s.reload) <= 0.0 and not planes.is_empty():
+			var target = planes[0]
+			for p in planes:
+				if p.boss or int(p.hp) > int(target.hp):
+					target = p
+					if p.boss:
+						break
+			s.reload = 4.5 - 0.8 * (int(s.lvl) - 1)
+			var from2 := Vector2(s.x, ground - 30.0)
+			sams.append({"p": from2, "v": Vector2(0, -260), "target": target, "dmg": 3 + 2 * (int(s.lvl) - 1)})
+			ev.append(["sam"])
+
+func _step_blasts(_dt: float, ev: Array) -> void:
+	var new_blasts: Array = []
+	for b in blasts:
+		if b.kind == "ground":
+			continue
+		var r := blast_radius(b)
+		# Bombs, missiles and drones caught in any of our blasts (or a chain).
+		if b.kind != "enemy":
+			var keep: Array = []
+			for p in projs:
+				if p.p.distance_to(b.p) < r + 4.0:
+					_coin(DRONE_COINS if p.kind == "drone" else PROJ_COINS, p.p)
+					ev.append(["proj_down"])
+					new_blasts.append({"p": p.p, "t": 0.0, "dur": 0.45, "r": 22.0, "dmg": 0, "hit": [], "kind": "chain"})
+				else:
+					keep.append(p)
+			projs = keep
+		if int(b.dmg) > 0:
+			var alive: Array = []
+			for p in planes:
+				var hit_it := false
+				if not b.hit.has(p.id):
+					var dx := maxf(0.0, absf(p.p.x - b.p.x) - float(p.w) * 0.5)
+					var dy := maxf(0.0, absf(p.p.y - b.p.y) - (30.0 if p.boss else 8.0))
+					if Vector2(dx, dy).length() < r:
+						hit_it = true
+						b.hit.append(p.id)
+						p.hp -= int(b.dmg)
+						p.flash = 0.15
+				if hit_it and p.hp <= 0:
+					_plane_down(p, ev)
+				else:
+					alive.append(p)
+			planes = alive
+	blasts.append_array(new_blasts)
+
+func blast_radius(b: Dictionary) -> float:
+	var k: float = clampf(b.t / b.dur, 0.0, 1.0)
+	return float(b.r) * sin(minf(1.0, k * 1.6) * PI * 0.5) if k < 0.62 else float(b.r) * (1.0 - (k - 0.62) / 0.38 * 0.35)
+
+## Fire size total (for the HUD's "burning" warning).
+func burning() -> int:
+	var n := 0
+	for f in fires:
+		n += int(f.size)
+	return n
+
+## The 🏙 help: repairs the city and puts out every fire.
+func emergency_repair() -> void:
+	integrity = mini(CITY_MAX, integrity + 25)
+	fires = []

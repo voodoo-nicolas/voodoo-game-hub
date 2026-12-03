@@ -17,6 +17,10 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/city_defense/city_defense_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://city_defense_save.json"
+## RELOADED mode (owner 2026-12-03): four missions with coins, building and
+## upgrades, farm fields to a neon city (city_defense_reloaded*.gd).
+const Reloaded = preload("res://scripts/games/city_defense/city_defense_reloaded.gd")
+const RlEngine = preload("res://scripts/games/city_defense/city_defense_reloaded_engine.gd")
 
 const ENEMY := Color("ff2bd6")
 const MINE := Color("29e6ff")
@@ -31,6 +35,8 @@ var started := false
 var break_left: float = 0.0
 var banner := ""
 var stars: Array = []
+var rl                 # RELOADED screen
+var reloaded := false  # a RELOADED mission is on screen
 
 var field: Control
 var score_label: Label
@@ -112,6 +118,9 @@ func _build_ui() -> void:
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
+	rl = Reloaded.new()
+	rl.visible = false
+	add_child(rl)
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S4 Monument; colours complementary blue/orange.
 		"landing": "monument",
@@ -126,15 +135,20 @@ func _build_ui() -> void:
 		"accent": MINE,
 		"subtitle": "Tap the sky to stop the missiles. Save the cities.",
 		"logo": _draw_home_logo,
-		"modes": [{"text": "▶  " + tr("Play"), "sub": "6 cities · 3 bases · endless waves", "action": _new_game}],
+		"modes": [{"text": "▶  " + tr("Play"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
+		"play": [{"text": "🔥  RELOADED", "sub": "4 missions: build, upgrade, beat the boss", "action": _open_missions,
+			"card": true}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _new_game,
-		"helps": [{"text": "🏙 Rebuild a city", "how": "Brings back one destroyed city.", "action": _help_city}],
+		"helps": [{"text": "🏙 Rebuild a city", "how": "Brings back one destroyed city (RELOADED: repairs the city by 25 and puts out every fire).", "action": _help_city}],
 		"board": "Best score",
 	})
 	add_child(home)
+	rl.info = info
+	rl.on_pause = home.pause
+	rl.on_home = _go_home
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -148,7 +162,17 @@ func _on_field_resized() -> void:
 
 # ---------- game flow ----------
 
+## ▶ Play: the classic endless game.
+func _new_classic() -> void:
+	reloaded = false
+	rl.stop()
+	_new_game()
+
+## New game / Restart / Play again: the same mode (RELOADED: the same mission from its start).
 func _new_game() -> void:
+	if reloaded:
+		rl.start(rl.engine.mission)
+		return
 	SaveUtil.delete(SAVE_PATH)
 	engine.reset(field.size if field.size.x > 0 else Vector2(704, 1000))
 	started = true
@@ -169,6 +193,10 @@ func _on_field_input(event: InputEvent) -> void:
 			_sfx("invalid")
 
 func _process(delta: float) -> void:
+	# The kit's Classic retro filter flattens colours: RELOADED's skylines play without it.
+	var rf := get_node_or_null("RetroFilter") as CanvasItem
+	if rf:
+		rf.visible = not reloaded
 	if not started:
 		return
 	delta = minf(delta, 0.05)
@@ -333,8 +361,10 @@ func _sfx(sound: String) -> void:
 
 # ---------- helps (STANDARDS §17) ----------
 
-## 🏙 help: one destroyed city is rebuilt.
+## 🏙 help: one destroyed city is rebuilt (RELOADED: +25 city, every fire out).
 func _help_city() -> bool:
+	if reloaded:
+		return rl.help_repair()
 	if not started or engine.over:
 		return false
 	for c in engine.cities:
@@ -343,3 +373,45 @@ func _help_city() -> bool:
 			_update_hud()
 			return true
 	return false
+
+# ---------- RELOADED ----------
+
+## The mission list: missions open one by one as you clear them.
+func _open_missions() -> void:
+	var parts: Array = home.card("🔥 RELOADED")
+	var body: Control = parts[1]
+	var p: Dictionary = Reloaded.progress()
+	var intro := HomeKit.label(tr("Shoot down planes (10 coins) and their bombs and missiles (1 coin). Spend coins on more cannons and upgrades, then destroy the boss."), 18, Color(1, 1, 1, 0.75), true)
+	body.add_child(intro)
+	for i in RlEngine.MISSIONS.size():
+		var md: Dictionary = RlEngine.MISSIONS[i]
+		var b := Button.new()
+		var open: bool = i < int(p.unlocked)
+		var best: int = int(p.best[i])
+		b.text = ("%d · " % (i + 1)) + tr(md.name) + ("" if open else "  🔒")
+		if open and best > 0:
+			b.text += "   ·   " + tr("Best: %d") % best
+		b.disabled = not open
+		b.custom_minimum_size = Vector2(0, 76)
+		b.add_theme_font_size_override("font_size", 24)
+		b.pressed.connect(_pick_mission.bind(i, parts[0]))
+		body.add_child(b)
+		body.add_child(HomeKit.label(tr(MISSION_SUBS[i]), 16, Color(1, 1, 1, 0.6), true))
+	home.show_card(parts[0])
+
+const MISSION_SUBS := [
+	"Quiet farmland at dusk. One cannon, slow planes.",
+	"A small old town. Money for 2 cannons, faster attacks, a fire crew.",
+	"A city of lights. 3 cannons' worth, flak guns and flares.",
+	"The neon metropolis: everything, little space, all-out war.",
+]
+
+func _pick_mission(i: int, c: Control) -> void:
+	home.close_card(c)
+	home.play_now(_start_reloaded.bind(i))
+
+func _start_reloaded(i: int) -> void:
+	reloaded = true
+	started = false
+	end_dialog.visible = false
+	rl.start(i)
