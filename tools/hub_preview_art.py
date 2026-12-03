@@ -39,6 +39,7 @@ ART = {
     "bug_chain": "Bug Chain.jpg",
     "bunco": "Bunco.jpg",
     "calcudoku": "Calcudoku.jpg",
+    "cannon_duel": "Cannon Duel.jpg",
     "box_pusher": "Box Pusher/box pusher 2.jpg",
     "whack_a_mole": ("Bop the Mole/bop the mole.jpg", 0.45),
     "blackjack": ("Poker/blackjack1.jpg", 0.0),

@@ -691,6 +691,7 @@ NO_CLOUD_SAVE = {
     "bubble_pop": "random boards at three levels; only the board in progress is saved (Resume); best score is a kit stat (synced)",
     "bunco": "single games of six rounds, no levels or unlocks; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "calcudoku": "random puzzles at several sizes; only the puzzle in progress is saved (Resume); solved count and best times are kit stats (synced)",
+    "cannon_duel": "single battles, no levels or unlocks; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
 }
 
