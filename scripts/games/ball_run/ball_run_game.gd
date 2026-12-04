@@ -178,6 +178,8 @@ func _build_ui() -> void:
 		# [2026-12-02] Owner's key art as the Landing picture (title painted in at the top).
 		"art": ART,
 		"art_title": [0.04, 0.155],
+		# Owner 2026-12-04: "ugly menu" -- a small side column like Ball Drop's, so the key art shows.
+		"compact": true,
 		"title": " ",
 		"title_colors": [TEAL, Color("7a6bff"), MAGENTA],
 		"landing_colors": [Color("05060f"), Color("0b1630")],
@@ -281,6 +283,9 @@ func _process(delta: float) -> void:
 
 func _on_event(e: String) -> void:
 	match e:
+		"zone":
+			_lib("reward/powerup", -6.0)
+			_pop(tr(engine.zone_name()))
 		"gem":
 			_lib("reward/coin_short", -6.0)
 		"orb":

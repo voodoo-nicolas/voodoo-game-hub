@@ -39,6 +39,17 @@ const BOOST_T := 2.2
 const SLOW_T := 1.6
 const SHIELD_T := 8.0
 const MAGNET_T := 10.0
+## Districts (owner 2026-12-04: "a variety of levels"): every ZONE_LEN metres the road
+## changes character -- which pieces it is made of, and what stands on it.
+const ZONE_LEN := 500.0
+const ZONES := [
+	{"name": "Neon Boulevard", "bag": {"straight": 22, "curve": 26, "hill": 20, "gap": 8, "jump": 6, "twist": 5, "loop": 4}, "deco": ""},
+	{"name": "Loop Alley", "bag": {"straight": 14, "curve": 16, "hill": 10, "gap": 4, "jump": 4, "twist": 16, "loop": 16}, "deco": "gem"},
+	{"name": "Saw Works", "bag": {"straight": 30, "curve": 18, "hill": 12, "gap": 4, "jump": 2, "twist": 2, "loop": 2}, "deco": "saw"},
+	{"name": "Skyway", "bag": {"straight": 14, "curve": 14, "hill": 26, "gap": 14, "jump": 14, "twist": 3, "loop": 3}, "deco": "boost"},
+	{"name": "Laser Grid", "bag": {"straight": 30, "curve": 22, "hill": 10, "gap": 4, "jump": 3, "twist": 4, "loop": 3}, "deco": "laser"},
+	{"name": "Block Maze", "bag": {"straight": 30, "curve": 26, "hill": 12, "gap": 4, "jump": 3, "twist": 3, "loop": 3}, "deco": "block"},
+]
 
 var rng := RandomNumberGenerator.new()
 var difficulty := 1          # 0 easy, 1 normal, 2 hard
@@ -57,6 +68,7 @@ var g_tint := 0
 var steps: Array = []        # queued {"yaw","pitch","roll","shift","kind"}
 var pieces := 0
 var last_piece := ""
+var zone := 0                # the district the ball is in
 var piece_marks: Array = []  # {"k", "s", "len"}: specials (loop/twist/jump) for the HUD
 
 # --- the ball ---
@@ -100,6 +112,7 @@ func reset(seed: int = 0, diff: int = 1) -> void:
 	pieces = 0
 	last_piece = ""
 	piece_marks.clear()
+	zone = 0
 	objects.clear()
 	next_id = 1
 	_add_sample(SURF)
@@ -124,6 +137,13 @@ func reset(seed: int = 0, diff: int = 1) -> void:
 	over = false
 	why = ""
 	_extend()
+
+## The district at road distance `at` (metres from the start).
+static func zone_at(at: float) -> int:
+	return int(maxf(0.0, at) / ZONE_LEN) % ZONES.size()
+
+func zone_name() -> String:
+	return str(ZONES[zone].name)
 
 func score() -> int:
 	return int(dist) + gems * 10 + gates_passed * 25 + smashed * 15
@@ -253,15 +273,18 @@ func _next_piece() -> void:
 	pieces += 1
 	var k := "straight"
 	if pieces > 2 and not special:
-		var bag := [["straight", 22.0], ["curve", 26.0], ["hill", 20.0]]
+		# var bag := [["straight", 22.0], ["curve", 26.0], ["hill", 20.0]]
+		# if d > 60.0: bag.append(["gap", 10.0])  ... (one mix for the whole run; now per district)
+		var zw: Dictionary = ZONES[zone_at(d)].bag
+		var bag := [["straight", float(zw.straight)], ["curve", float(zw.curve)], ["hill", float(zw.hill)]]
 		if d > 60.0:
-			bag.append(["gap", 10.0])
+			bag.append(["gap", float(zw.gap)])
 		if d > 150.0:
-			bag.append(["jump", 10.0])
+			bag.append(["jump", float(zw.jump)])
 		if d > 250.0:
-			bag.append(["twist", 7.0])
+			bag.append(["twist", float(zw.twist)])
 		if d > 350.0:
-			bag.append(["loop", 6.0])
+			bag.append(["loop", float(zw.loop)])
 		var total := 0.0
 		for b in bag:
 			total += float(b[1])
@@ -306,7 +329,7 @@ func _next_piece() -> void:
 			_shape("straight", 6, 0.0)
 			n = 12 + g
 		"jump":
-			var g := clampi(5 + int(d / 150.0), 5, 10)
+			var g := clampi(4 + int(d / 250.0), 4, 7)   # was 5..10: the far side went out of view
 			_shape("pitch", 8, 0.3, RAMP)
 			_shape("pitch", g, -0.6, GAP)
 			_shape("pitch", 8, 0.3)
@@ -352,8 +375,25 @@ func _decorate(k: String, d: float, length: float) -> void:
 		return
 	var lvl := d / 400.0 + difficulty * 0.5
 	var z := d + rng.randf_range(5.0, 9.0)
+	var deco: String = ZONES[zone_at(d)].deco
 	while z < d + length - 5.0:
 		var r := rng.randf()
+		# The district's own hazard or treat, a third of the time.
+		if deco != "" and rng.randf() < 0.35:
+			match deco:
+				"saw":
+					_add({"k": "saw", "s": z, "x": rng.randf_range(-0.3, 0.3), "amp": rng.randf_range(0.45, 0.75),
+						"per": rng.randf_range(1.4, 2.6) / (1.0 + difficulty * 0.15), "ph": rng.randf() * TAU})
+				"laser":
+					_add({"k": "laser", "s": z, "per": 2.2, "ph": rng.randf() * 2.2})
+				"block":
+					_blocks(z, 2 + mini(1, int(lvl)))
+				"boost":
+					_add({"k": "boost", "s": z, "x": rng.randf_range(-0.6, 0.6)})
+				_:
+					_gem_line(z, rng.randf_range(-0.6, 0.6), rng.randi_range(4, 6))
+			z += rng.randf_range(9.0, 14.0) - minf(3.0, lvl)
+			continue
 		if r < 0.24:
 			_blocks(z, 1 + mini(2, int(lvl)))
 		elif r < 0.38 and d > 100.0:
@@ -437,6 +477,10 @@ func step(dt: float) -> Array:
 	dist += ds
 	spin += ds / BR
 	_extend()
+	var zn := zone_at(s - start_s)
+	if zn != zone:
+		zone = zn
+		ev.append("zone")
 	var k1 := kind_at(s)
 	var was_air := h > 0.001
 	if k0 == RAMP and k1 == GAP and h <= 0.05:

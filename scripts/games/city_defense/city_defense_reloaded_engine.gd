@@ -15,16 +15,16 @@ extends RefCounted
 const MISSIONS := [
 	{"name": "Harvest Fields", "slots": 5, "coins": 0, "free_cannon": true, "waves": 4,
 		"speed": 1.0, "gap": 2.3, "count": 6, "count_step": 3, "boss": "zeppelin",
-		"builds": ["cannon"]},
+		"builds": ["cannon", "auto"]},
 	{"name": "Old Town", "slots": 6, "coins": 80, "free_cannon": false, "waves": 5,
 		"speed": 1.15, "gap": 1.9, "count": 8, "count_step": 3, "boss": "fortress",
-		"builds": ["cannon", "crew"]},
+		"builds": ["cannon", "auto", "crew"]},
 	{"name": "Riverside City", "slots": 7, "coins": 120, "free_cannon": false, "waves": 5,
 		"speed": 1.3, "gap": 1.5, "count": 10, "count_step": 3, "boss": "carrier",
-		"builds": ["cannon", "flak", "crew", "flares"]},
+		"builds": ["cannon", "auto", "flak", "crew", "flares"]},
 	{"name": "Neon Metropolis", "slots": 6, "coins": 220, "free_cannon": false, "waves": 6,
 		"speed": 1.45, "gap": 1.15, "count": 12, "count_step": 4, "boss": "dreadnought",
-		"builds": ["cannon", "flak", "sam", "crew", "flares"]},
+		"builds": ["cannon", "auto", "flak", "sam", "crew", "flares"]},
 ]
 
 ## Which planes each mission sends: [kind, from wave, weight].
@@ -64,11 +64,17 @@ const FLAK_COST := 70
 const FLAK_MAX := 4
 const SAM_COST := 120
 const SAM_MAX := 3
+## Auto cannon (owner 2026-12-04: "auto firing cannons that assist"): a smaller gun that
+## leads the nearest plane and fires by itself, slower than your own cannon.
+const AUTO_COST := 60
+const AUTO_MAX := 4
 const CREW_MAX := 3
 const FLARE_COST := 15
 const FLARE_MAX := 9
 const SELL_BACK := 0.5
-const BUILD_HP := {"cannon": 3, "flak": 2, "sam": 2}
+const BUILD_HP := {"cannon": 3, "flak": 2, "sam": 2, "auto": 2}
+## Every kind a pad can hold, in the build menu's order.
+const KINDS := ["cannon", "auto", "flak", "sam"]
 
 const FIRE_TICK := 0.9
 const PREP_TIME := 9.0
@@ -167,6 +173,7 @@ func _put(i: int, kind: String) -> void:
 func build_cost(kind: String) -> int:
 	match kind:
 		"cannon": return CANNON_COST
+		"auto": return AUTO_COST
 		"flak": return FLAK_COST
 		"sam": return SAM_COST
 	return 0
@@ -174,6 +181,7 @@ func build_cost(kind: String) -> int:
 func max_level(kind: String) -> int:
 	match kind:
 		"cannon": return CANNON_MAX
+		"auto": return AUTO_MAX
 		"flak": return FLAK_MAX
 		"sam": return SAM_MAX
 	return 1
@@ -185,6 +193,7 @@ func upgrade_cost(i: int) -> int:
 		return 0
 	match s.kind:
 		"cannon": return 30 * int(s.lvl)
+		"auto": return 45 * int(s.lvl)
 		"flak": return 50 * int(s.lvl)
 		"sam": return 80 * int(s.lvl)
 	return 0
@@ -251,7 +260,7 @@ func cheapest() -> int:
 	for i in slots.size():
 		var s: Dictionary = slots[i]
 		if s.kind == "":
-			for k in ["cannon", "flak", "sam"]:
+			for k in KINDS:
 				if k in builds():
 					best = mini(best, build_cost(k))
 		else:
@@ -276,8 +285,13 @@ func go() -> void:
 
 # ---------- player weapons ----------
 
+## Each level reloads a quarter faster (owner 2026-12-04: "upgrading should lower the
+## cooldown"): 1.6 s, 1.2, 0.9, 0.68, 0.51. (Was 1.6 - 0.25 a level.)
 func cannon_reload(lvl: int) -> float:
-	return 1.6 - 0.25 * (lvl - 1)
+	return 1.6 * pow(0.75, lvl - 1)
+
+func auto_reload(lvl: int) -> float:
+	return 2.6 * pow(0.78, lvl - 1)
 
 func cannon_radius(lvl: int) -> float:
 	return 46.0 + 9.0 * (lvl - 1)
@@ -668,10 +682,29 @@ func _step_shells(dt: float, ev: Array) -> void:
 		keep2.append(m)
 	sams = keep2
 
-## Flak guns and SAM launchers fire on their own.
+## Flak guns, auto cannons and SAM launchers fire on their own.
 func _step_auto(_dt: float, ev: Array) -> void:
 	for s in slots:
-		if s.kind == "flak" and float(s.reload) <= 0.0:
+		if s.kind == "auto" and float(s.reload) <= 0.0 and not planes.is_empty():
+			var from3 := Vector2(s.x, ground - 30.0)
+			var tgt = null
+			var td := INF
+			for p in planes:
+				var d3: float = from3.distance_to(p.p)
+				if d3 < td:
+					td = d3
+					tgt = p
+			if tgt != null:
+				var lvl3: int = s.lvl
+				var sp3 := 560.0 + 60.0 * (lvl3 - 1)
+				# Lead the plane: where it will be when the shell gets there.
+				var to: Vector2 = tgt.p + Vector2(float(tgt.dir) * float((BOSSES if tgt.boss else PLANES)[tgt.kind].speed) * speed_k(), 0) * (td / sp3)
+				to.y = minf(to.y, ground - 60.0)
+				s.reload = auto_reload(lvl3)
+				s.aim = (to - from3).normalized()
+				shells.append({"p": from3 + s.aim * 18.0, "to": to, "v": s.aim * sp3, "r": 30.0 + 6.0 * (lvl3 - 1), "dmg": 1 if lvl3 < 3 else 2})
+				ev.append(["auto"])
+		elif s.kind == "flak" and float(s.reload) <= 0.0:
 			var from := Vector2(s.x, ground - 26.0)
 			var rng_r := flak_range(s.lvl)
 			var best = null

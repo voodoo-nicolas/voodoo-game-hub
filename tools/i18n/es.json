@@ -14769,5 +14769,20 @@
  "BOSS": "JEFE",
  "Upgrade": "Mejorar",
  "🔥  RELOADED": "🔥  RELOADED",
- "🔥 RELOADED: four missions, from farm fields at dusk to a neon metropolis. Planes fly over and drop bombs or fire missiles.": "🔥 RELOADED: cuatro misiones, desde los campos al atardecer hasta una metrópolis de neón. Los aviones pasan y sueltan bombas o disparan misiles."
+ "🔥 RELOADED: four missions, from farm fields at dusk to a neon metropolis. Planes fly over and drop bombs or fire missiles.": "🔥 RELOADED: cuatro misiones, desde los campos al atardecer hasta una metrópolis de neón. Los aviones pasan y sueltan bombas o disparan misiles.",
+ "Replay level": "Repetir nivel",
+ "Reloaded: %d levels. Clear one to open the next.": "Recargado: %d niveles. Supera uno para abrir el siguiente.",
+ "Neon Boulevard": "Bulevar de neón",
+ "Loop Alley": "Callejón de rizos",
+ "Saw Works": "Taller de sierras",
+ "Skyway": "Autopista del cielo",
+ "Laser Grid": "Rejilla láser",
+ "Block Maze": "Laberinto de bloques",
+ "🤖 Auto cannon": "🤖 Cañón automático",
+ "Helps you: aims at the nearest plane and fires by itself.": "Te ayuda: apunta al avión más cercano y dispara solo.",
+ "Reload %.1f s → %.1f s, bigger blast, more damage.": "Recarga %.1f s → %.1f s, explosión mayor, más daño.",
+ "Reload %.1f s → %.1f s, bigger blast.": "Recarga %.1f s → %.1f s, explosión mayor.",
+ "The wrong drink got into a glass!": "¡Cayó la bebida equivocada en un vaso!",
+ "Not every glass is filled.": "No se llenaron todos los vasos.",
+ "Every glass filled!": "¡Todos los vasos llenos!"
 }

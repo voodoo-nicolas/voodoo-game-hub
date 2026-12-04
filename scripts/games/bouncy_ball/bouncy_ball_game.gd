@@ -56,6 +56,9 @@ var hold_x := 0.0
 var field: Control
 var score_label: Label
 var end_dialog: Control
+var win_dialog: Control      # Reloaded level climbed: a small card, ▶ Next level first (owner 2026-12-04)
+var play_level := 0          # Reloaded: the level to play next (0 = the furthest one)
+var mode_switch: CheckButton # Landing: Classic ◀▶ Reloaded (Reloaded is the default)
 
 func _ready() -> void:
 	preload("res://scripts/games/bouncy_ball/bouncy_ball_i18n.gd").install(self)
@@ -124,6 +127,8 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	win_dialog = _make_win_dialog()
+	add_child(win_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
@@ -142,9 +147,14 @@ func _build_ui() -> void:
 		# "subtitle": "Bounce up. Match the colours. Don't fall.",  (Classic)
 		"subtitle": "Climb the castle tower. Jump the gaps. Reach the flag.",
 		# "logo": _draw_home_logo,
-		"play": [{"text": "🏰  " + tr("Reloaded"), "sub": "Climb the 3D castle tower", "action": _start_reloaded}],
-		"more": [["🛒 Shop", GOLD, _open_shop]],
-		"modes": [
+		# One ▶ Play with a Classic / Reloaded switch under it (owner 2026-12-04: "do the toggle
+		# slider", "ugly menu"); the side column keeps the castle picture in view.
+		# "play": [{"text": "🏰  " + tr("Reloaded"), "sub": "Climb the 3D castle tower", "action": _start_reloaded}],
+		"compact": true,
+		"play": [{"text": "▶  " + tr("Play"), "action": _play_chosen}],
+		"more": [["🗺 Levels", GOLD, _open_levels], ["🛒 Shop", GOLD, _open_shop]],
+		# Classic difficulties now come from the switch (Classic plays Normal):
+		"modes_was": [
 			# Classic (the 2D colour-pad climb):
 			{"text": "▶  " + tr("Easy"), "action": _start.bind(0)},
 			{"text": "▶  " + tr("Normal"), "action": _start.bind(1)},
@@ -155,6 +165,7 @@ func _build_ui() -> void:
 		"board": "Best height",
 	})
 	add_child(home)
+	_add_mode_switch()
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -168,6 +179,24 @@ func _start(d: int) -> void:
 
 func _start_reloaded() -> void:
 	mode = "reloaded"
+	play_level = 0
+	_new_game()
+
+## ▶ Play: the mode on the switch.
+func _play_chosen() -> void:
+	if bool(progress.get("classic", false)):
+		_start(1)
+	else:
+		_start_reloaded()
+
+func _next_level() -> void:
+	mode = "reloaded"
+	play_level = int(climb.level) + 1
+	_new_game()
+
+func _replay_level() -> void:
+	mode = "reloaded"
+	play_level = int(climb.level)
 	_new_game()
 
 func _new_game() -> void:
@@ -193,7 +222,9 @@ func _new_climb() -> void:
 	climb.speed_rank = _up("speed")
 	climb.double_jump = _up("double") > 0
 	climb.magnet_rank = _up("magnet")
-	climb.reset(int(progress.get("level", 1)), _up("hearts"))
+	var lv := play_level if play_level > 0 else int(progress.get("level", 1))
+	play_level = lv   # Restart from the pause menu replays this level
+	climb.reset(lv, _up("hearts"))
 	world.rebuild()
 	started = true
 	holding = false
@@ -203,6 +234,7 @@ func _new_climb() -> void:
 		popup = tr("Too steep? Upgrade Jump Power in the 🛒 Shop")
 		popup_t = 3.5
 	end_dialog.visible = false
+	win_dialog.visible = false
 	_update()
 
 func _update() -> void:
@@ -338,7 +370,7 @@ func _climb_over(won: bool) -> void:
 	if won:
 		_sfx("win")
 		_pay(climb.coins + 5 + lv)
-		progress["level"] = lv + 1
+		progress["level"] = maxi(int(progress.get("level", 1)), lv + 1)
 		progress["best_level"] = maxi(int(progress.get("best_level", 0)), lv)
 		_write_progress()
 		msg = tr("Level %d climbed!") % lv
@@ -353,10 +385,11 @@ func _climb_over(won: bool) -> void:
 	if info:
 		info.add("Games played")
 	msg += "\n" + _paid_text()
-	end_dialog.get_meta("message_label").text = msg
+	var dlg: Control = win_dialog if won else end_dialog
+	dlg.get_meta("message_label").text = msg
 	var t := create_tween()
-	t.tween_interval(0.8)
-	t.tween_callback(_show_end)
+	t.tween_interval(0.5 if won else 0.8)
+	t.tween_callback(dlg.show)
 
 func _game_over() -> void:
 	started = false
@@ -560,6 +593,7 @@ func _load_progress() -> void:
 		progress.ball = clampi(int(d.get("ball", 0)), 0, BALLS.size() - 1)
 		progress.level = maxi(1, int(d.get("level", 1)))
 		progress.best_level = maxi(0, int(d.get("best_level", 0)))
+		progress.classic = bool(d.get("classic", false))
 		if d.get("owned") is Array:
 			progress.owned = d.owned
 		if d.get("up") is Dictionary:
@@ -723,3 +757,81 @@ func _buy_up(id: String) -> void:
 		_write_progress()
 		_sfx("win")
 	_fill_shop()
+
+# ---------- mode switch + levels (owner 2026-12-04) ----------
+
+## A Classic ◀▶ Reloaded slider under ▶ Play on the Landing.
+func _add_mode_switch() -> void:
+	var play_btn: Button = null
+	for b in home.find_children("*", "Button", true, false):
+		if (b as Button).text.begins_with("▶  " + tr("Play")):
+			play_btn = b
+			break
+	if play_btn == null:
+		return
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	var l1 := HomeKit.label(tr("Classic"), 22, Color.WHITE)
+	mode_switch = CheckButton.new()
+	mode_switch.button_pressed = not bool(progress.get("classic", false))
+	mode_switch.toggled.connect(_on_mode_switch)
+	var l2 := HomeKit.label(tr("Reloaded"), 22, Color.WHITE)
+	for l in [l1, l2]:
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		l.add_theme_constant_override("outline_size", 6)
+	row.add_child(l1)
+	row.add_child(mode_switch)
+	row.add_child(l2)
+	play_btn.add_sibling(row)
+	_on_mode_switch(mode_switch.button_pressed, false)
+
+func _on_mode_switch(on: bool, save := true) -> void:
+	progress["classic"] = not on
+	var row := mode_switch.get_parent()
+	(row.get_child(0) as Label).modulate.a = 0.5 if on else 1.0
+	(row.get_child(2) as Label).modulate.a = 1.0 if on else 0.5
+	if save:
+		_write_progress()
+
+func _make_win_dialog() -> Control:
+	var d := UI.build_dialog("", [
+		{"text": "▶  " + tr("Next level"), "action": _next_level},
+		{"text": "↻  " + tr("Replay level"), "action": _replay_level},
+		{"text": tr("🛒 Shop"), "action": _open_shop},
+		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
+	], true)
+	d.color = Color(0, 0, 0, 0.25)
+	var center: Control = d.get_child(0)
+	center.anchor_top = 0.45
+	(d.get_meta("message_label") as Label).add_theme_font_size_override("font_size", 24)
+	return d
+
+const LEVELS_SHOWN := 200
+
+func _open_levels() -> void:
+	var parts: Array = home.card(tr("🗺 Levels"))
+	var body: Control = parts[1]
+	var reached := maxi(1, int(progress.get("level", 1)))
+	body.add_child(HomeKit.label(tr("Reloaded: %d levels. Clear one to open the next.") % maxi(LEVELS_SHOWN, reached), 20, Color(1, 1, 1, 0.7), true, true))
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	body.add_child(grid)
+	for i in range(1, maxi(LEVELS_SHOWN, reached) + 1):
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 60)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 22)
+		b.text = str(i) if i <= reached else "🔒"
+		b.disabled = i > reached
+		b.pressed.connect(_pick_level.bind(i, parts[0]))
+		grid.add_child(b)
+	home.show_card(parts[0])
+
+func _pick_level(i: int, c: Control) -> void:
+	home.close_card(c)
+	mode = "reloaded"
+	play_level = i
+	home.play_now(_new_game)

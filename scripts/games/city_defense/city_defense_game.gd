@@ -135,9 +135,11 @@ func _build_ui() -> void:
 		"accent": MINE,
 		"subtitle": "Tap the sky to stop the missiles. Save the cities.",
 		"logo": _draw_home_logo,
-		"modes": [{"text": "▶  " + tr("Play"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
+		# Owner 2026-12-04: RELOADED is the default -- first and biggest; Classic under it.
+		# "modes": [{"text": "▶  " + tr("Play"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
 		"play": [{"text": "🔥  RELOADED", "sub": "4 missions: build, upgrade, beat the boss", "action": _open_missions,
-			"card": true}],
+			"card": true},
+			{"text": "▶  " + tr("Classic"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,

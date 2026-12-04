@@ -393,7 +393,7 @@ func _sync(delta: float, snap: bool) -> void:
 	ball.position = bp
 	# Face outward; roll around the tangent.
 	ball.rotation = Vector3(0, -a + PI / 2.0, 0)
-	ball_body.rotation = Vector3(0, 0, 0) if voodoo else Vector3(0, 0, -engine.rolled / Climb.BALL_R)
+	ball_body.rotation = Vector3(0, 0, 0) if voodoo else Vector3(0, 0, engine.rolled / Climb.BALL_R)  # was -rolled: rolled backwards (owner 2026-12-04)
 	if voodoo:
 		ball_body.rotation.y = clampf(-engine.vs * 0.15, -0.7, 0.7)
 	var q := squash / 0.18

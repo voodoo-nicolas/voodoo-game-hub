@@ -210,6 +210,9 @@ var towers: MultiMeshInstance3D
 var signs: MultiMeshInstance3D
 var cars: MultiMeshInstance3D
 var tower_i := 0
+## Each tower's ground spot (x, z) and half size: towers that later road would run
+## through are taken away (owner 2026-12-04: "the part through the buildings is weird").
+var tower_spots := PackedVector3Array()
 var sign_i := 0
 var car_lanes: Array = []   # {"o": Vector3, "d": Vector3, "v": float, "ph": float}
 var rng := RandomNumberGenerator.new()
@@ -597,12 +600,32 @@ func _add_towers(p: Vector3, f: Vector3) -> void:
 		c.y = top - height * 0.5
 		var b := Basis(Vector3.UP, atan2(flat.x, flat.z) + rng.randf_range(-0.3, 0.3)) * Basis.from_scale(Vector3(w, height, dpt))
 		mm.set_instance_transform(tower_i, Transform3D(b, c))
+		if tower_spots.size() != TOWERS:
+			tower_spots.resize(TOWERS)
+		tower_spots[tower_i] = Vector3(c.x, c.z, maxf(w, dpt) * 0.75)
 		mm.set_instance_color(tower_i, _tint())
 		mm.set_instance_custom_data(tower_i, Color(rng.randf(), rng.randf(), 1.0 if rng.randf() < 0.4 else 0.0, 0))
 		if rng.randf() < 0.45:
 			_add_sign(c, w, top, b, -sgn * side)
 		tower_i = (tower_i + 1) % TOWERS
 		mm.visible_instance_count = maxi(mm.visible_instance_count, tower_i if tower_i > 0 else TOWERS)
+
+## Hides towers that this chunk's road runs through (the road was built after them).
+func _clear_towers(c: int) -> void:
+	if tower_spots.size() != TOWERS:
+		return
+	var mm := towers.multimesh
+	var gi := c * CH
+	while gi < c * CH + CH:
+		var i: int = gi - engine.s0
+		if i >= 0 and i < engine.pts.size():
+			var p: Vector3 = engine.pts[i]
+			for t in TOWERS:
+				var sp: Vector3 = tower_spots[t]
+				if sp.z > 0.0 and Vector2(p.x - sp.x, p.z - sp.y).length() < sp.z + 6.0:
+					mm.set_instance_transform(t, Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), Vector3(sp.x, -9999.0, sp.y)))
+					tower_spots[t] = Vector3.ZERO
+		gi += 3
 
 func _near_road(c: Vector3, r: float) -> bool:
 	var i := 0
@@ -672,6 +695,7 @@ func _sync_chunks() -> void:
 func _build_chunk(c: int) -> Node3D:
 	var node := Node3D.new()
 	add_child(node)
+	_clear_towers(c)
 	var road := SurfaceTool.new()
 	road.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var glow := SurfaceTool.new()
@@ -681,6 +705,17 @@ func _build_chunk(c: int) -> Node3D:
 	for gi in range(c * CH, c * CH + CH):
 		var i: int = gi - engine.s0
 		if engine.kinds[i] == engine.GAP:
+			# A gap: glowing landing dots carry the road's edges across, so the far side
+			# reads as a runway to aim for (owner 2026-12-04: "no runway??").
+			if gi % 2 == 0:
+				var gp: Vector3 = engine.pts[i]
+				var gu: Vector3 = engine.ups[i]
+				var gr: Vector3 = (engine.fwds[i] as Vector3).cross(gu)
+				var gf: Vector3 = engine.fwds[i]
+				for side in [-1.0, 1.0]:
+					var gc: Vector3 = gp + gr * side * hw
+					_gquad(glow, gc - gr * 0.12 - gf * 0.2, gc + gr * 0.12 - gf * 0.2, gc + gr * 0.12 + gf * 0.2, gc - gr * 0.12 + gf * 0.2, Color(1.0, 0.85, 0.2) * 0.7)
+				any_glow = true
 			continue
 		var p0: Vector3 = engine.pts[i]
 		var p1: Vector3 = engine.pts[i + 1]

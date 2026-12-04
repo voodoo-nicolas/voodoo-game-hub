@@ -16,9 +16,10 @@ const PROGRESS_PATH := "user://city_defense_reloaded.json"
 
 const COIN := Color("ffcf3a")
 const BOSS_NAMES := {"zeppelin": "Iron Zeppelin", "fortress": "Sky Fortress", "carrier": "Gunship Carrier", "dreadnought": "Dreadnought"}
-const BUILD_NAMES := {"cannon": "🎯 Cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher"}
+const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher"}
 const BUILD_HOW := {
 	"cannon": "You aim it: tap the sky.",
+	"auto": "Helps you: aims at the nearest plane and fires by itself.",
 	"flak": "Fires by itself at anything close.",
 	"sam": "Fires homing missiles at planes by itself.",
 }
@@ -309,7 +310,7 @@ func _fill_panel() -> void:
 	panel_box.add_child(head)
 	if s.kind == "":
 		head.text = tr("Build pad %d") % (i + 1)
-		for k in ["cannon", "flak", "sam"]:
+		for k in RlEngine.KINDS:
 			if k in engine.builds():
 				var c: int = engine.build_cost(k)
 				_panel_button(tr(BUILD_NAMES[k]) + "  ·  %d 🪙" % c, tr(BUILD_HOW[k]), engine.coins >= c and engine.can_play(), _on_build.bind(k))
@@ -328,7 +329,13 @@ func _fill_panel() -> void:
 
 func _upgrade_how(kind: String) -> String:
 	match kind:
-		"cannon": return tr("Reloads faster, bigger blast, faster shells, more damage.")
+		# "cannon": return tr("Reloads faster, bigger blast, faster shells, more damage.")
+		"cannon":
+			var lv: int = engine.slots[panel_slot].lvl
+			return tr("Reload %.1f s → %.1f s, bigger blast, more damage.") % [engine.cannon_reload(lv), engine.cannon_reload(lv + 1)]
+		"auto":
+			var la: int = engine.slots[panel_slot].lvl
+			return tr("Reload %.1f s → %.1f s, bigger blast.") % [engine.auto_reload(la), engine.auto_reload(la + 1)]
 		"flak": return tr("Fires faster and reaches further.")
 		"sam": return tr("Reloads faster and hits harder.")
 	return ""
@@ -403,6 +410,8 @@ func _process(delta: float) -> void:
 				shake = maxf(shake, 0.35)
 			"flak":
 				_snd("impact/tin_medium", -12.0, 0.08)
+			"auto":
+				_snd("impact/punch_heavy", -14.0, 0.1, 1.4)
 			"sam":
 				_snd("scifi/laser_large", -10.0, 0.2)
 			"lost_building":
@@ -615,6 +624,8 @@ func _draw_slots(g: float) -> void:
 				field.draw_string(font, Vector2(x - 20, g - 6), "+", HORIZONTAL_ALIGNMENT_CENTER, 40, 26, col)
 			"cannon":
 				_draw_cannon(s, g)
+			"auto":
+				_draw_auto(s, g)
 			"flak":
 				_draw_flak(s, g)
 			"sam":
@@ -630,21 +641,64 @@ func _draw_slots(g: float) -> void:
 			if up > 0 and engine.coins >= up and engine.can_play():
 				field.draw_string(font, Vector2(x + 14, g - 52), "⬆", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(COIN, 0.4 + 0.6 * pulse))
 
+## The cannon (owner 2026-12-04: "make the cannons look better"): a sandbagged
+## emplacement, a domed turret, a banded barrel that recoils, brass at higher levels.
+## (Was: a grey box with a stick barrel.)
 func _draw_cannon(s: Dictionary, g: float) -> void:
 	var x: float = s.x
 	var lvl: int = s.lvl
-	var body := Color("5a6478").lerp(Color("c9a24a"), (lvl - 1) / 4.0)
-	field.draw_rect(Rect2(x - 22, g - 12, 44, 12), Color("2a2e38"))
-	field.draw_rect(Rect2(x - 14, g - 26, 28, 14), body)
+	var body := Color("4a5468").lerp(Color("c9a24a"), (lvl - 1) / 4.0)
+	var dark := body.darkened(0.45)
+	var lit := body.lightened(0.35)
+	# Sandbags.
+	for k in 5:
+		var bx := x - 26.0 + k * 10.5
+		field.draw_rect(Rect2(bx, g - 9, 10, 9), Color("8a7a55"))
+		field.draw_rect(Rect2(bx, g - 9, 10, 2), Color("a8966a"))
+		field.draw_rect(Rect2(bx + 9, g - 9, 1, 9), Color("5e5238"))
+	# Base plate and turret ring.
+	field.draw_rect(Rect2(x - 18, g - 14, 36, 5), Color("2a2e38"))
+	field.draw_rect(Rect2(x - 16, g - 24, 32, 10), dark)
+	field.draw_rect(Rect2(x - 14, g - 28, 28, 6), body)
+	field.draw_rect(Rect2(x - 14, g - 28, 28, 2), lit)
 	var a: Vector2 = s.aim
 	if a.y > -0.2:
 		a = Vector2(signf(a.x) if a.x != 0.0 else 0.0, -0.2).normalized()
 	var root := Vector2(x, g - 26)
-	field.draw_line(root, root + a * (24.0 + lvl * 2.0), Color("1a1d24"), 9.0)
-	field.draw_line(root, root + a * (24.0 + lvl * 2.0), body.lightened(0.2), 5.0)
+	var rk0: float = clampf(float(s.reload) / engine.cannon_reload(lvl), 0.0, 1.0)
+	var recoil := 6.0 * maxf(0.0, rk0 - 0.75) * 4.0    # kicks back just after a shot
+	var blen := 26.0 + lvl * 2.5 - recoil
+	var tip := root + a * blen
+	field.draw_line(root, tip, Color("15171d"), 11.0)
+	field.draw_line(root, tip, body, 7.0)
+	field.draw_line(root + a.orthogonal() * 2.0, tip + a.orthogonal() * 2.0, lit, 2.0)
+	for k in 2:  # barrel bands
+		var bp := root + a * (blen * (0.45 + 0.3 * k))
+		field.draw_line(bp - a * 2.0, bp + a * 2.0, dark, 12.0)
+	field.draw_line(tip - a * 3.0, tip, Color("15171d"), 13.0)   # muzzle brake
+	if recoil > 2.0:
+		field.draw_rect(Rect2(tip.x - 5, tip.y - 5, 10, 10), Color(1.0, 0.75, 0.3, 0.8))  # muzzle flash
 	var ready: bool = float(s.reload) <= 0.0
 	var rk: float = 1.0 - float(s.reload) / engine.cannon_reload(lvl)
 	field.draw_rect(Rect2(x - 14, g - 31, 28 * clampf(rk, 0.0, 1.0), 3), HomeKit.LIME if ready else Color(1, 0.6, 0.2))
+
+## Auto cannon: a squat twin-barrel turret with a sensor eye that glows when ready.
+func _draw_auto(s: Dictionary, g: float) -> void:
+	var x: float = s.x
+	var lvl: int = s.lvl
+	var body := Color("3e5a6e").lerp(Color("6fb8d8"), (lvl - 1) / 3.0)
+	field.draw_rect(Rect2(x - 20, g - 10, 40, 10), Color("2a2e38"))
+	field.draw_rect(Rect2(x - 13, g - 24, 26, 14), body)
+	field.draw_rect(Rect2(x - 13, g - 24, 26, 2), body.lightened(0.35))
+	var a: Vector2 = s.aim
+	if a.y > -0.2:
+		a = Vector2(0, -1)
+	for k in [-3.5, 3.5]:
+		var r: Vector2 = Vector2(x, g - 22) + a.orthogonal() * float(k)
+		field.draw_line(r, r + a * (20.0 + lvl * 2.0), Color("15171d"), 5.0)
+		field.draw_line(r, r + a * (20.0 + lvl * 2.0), body.lightened(0.2), 2.5)
+	var ready: bool = float(s.reload) <= 0.0
+	field.draw_rect(Rect2(x - 4, g - 19, 8, 5), HomeKit.LIME if ready else Color(1, 0.4, 0.2, 0.7))
 
 func _draw_flak(s: Dictionary, g: float) -> void:
 	var x: float = s.x

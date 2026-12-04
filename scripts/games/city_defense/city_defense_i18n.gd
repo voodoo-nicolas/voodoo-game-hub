@@ -58,6 +58,7 @@ const STRINGS := {
 		"Hard": "Difícil",
 		"Harvest Fields": "Campos de cosecha",
 		"Help": "Ayuda",
+		"Helps you: aims at the nearest plane and fires by itself.": "Te ayuda: apunta al avión más cercano y dispara solo.",
 		"Highest wave": "Oleada más alta",
 		"Home": "Inicio",
 		"Host a game and invite a friend": "Crea una partida e invita a un amigo",
@@ -110,8 +111,9 @@ const STRINGS := {
 		"RELOADED: shoot the plane before it drops its bombs: 10 coins, and no fires to pay for.": "RELOADED: derriba el avión antes de que suelte sus bombas: 10 monedas y ningún incendio que pagar.",
 		"RELOADED: tap a build pad on the ground to build a cannon, upgrade it or sell it. Pads glow when you can afford something.": "RELOADED: toca una base de obra en el suelo para construir un cañón, mejorarlo o venderlo. Las bases brillan cuando te alcanza para algo.",
 		"RELOADED: tap the sky and your nearest ready cannon fires a shell there. A plane shot down is worth coins (most 10), a bomb or missile 1.": "RELOADED: toca el cielo y tu cañón listo más cercano dispara un obús allí. Un avión derribado vale monedas (casi todos 10), una bomba o un misil 1.",
+		"Reload %.1f s → %.1f s, bigger blast, more damage.": "Recarga %.1f s → %.1f s, explosión mayor, más daño.",
+		"Reload %.1f s → %.1f s, bigger blast.": "Recarga %.1f s → %.1f s, explosión mayor.",
 		"Reloads faster and hits harder.": "Recarga más rápido y pega más fuerte.",
-		"Reloads faster, bigger blast, faster shells, more damage.": "Recarga más rápido, explosión más grande, obuses más veloces, más daño.",
 		"Replay mission": "Repetir misión",
 		"Resume": "Continuar",
 		"Retry mission": "Reintentar misión",
@@ -194,6 +196,7 @@ const STRINGS := {
 		"🔥 RELOADED: four missions, from farm fields at dusk to a neon metropolis. Planes fly over and drop bombs or fire missiles.": "🔥 RELOADED: cuatro misiones, desde los campos al atardecer hasta una metrópolis de neón. Los aviones pasan y sueltan bombas o disparan misiles.",
 		"🚀 SAM launcher": "🚀 Lanzamisiles SAM",
 		"🛟 Helps": "🛟 Ayudas",
+		"🤖 Auto cannon": "🤖 Cañón automático",
 	},
 }
 
