@@ -79,7 +79,7 @@ class Landing extends Control:
 		glow = gt
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 7
-		for i in 26:
+		for i in 12:
 			flies.append([Vector2(rng.randf(), rng.randf_range(0.3, 1.0)), rng.randf() * TAU, rng.randf_range(0.4, 1.0)])
 		_build_rows()
 		tagline = kit.label(str(kit.tr(str(kit.cfg.get("subtitle", "")))), 22, Color(CREAM, 0.85), true, true)
@@ -135,6 +135,7 @@ class Landing extends Control:
 			gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(gl)
 			gl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			gl.set_meta("glyph", true)
 			icons.append(b)
 		hub_btn = _plain_button("← " + str(kit.tr("Hub")).to_upper(), Callable(kit, "_on_hub_pressed"))
 		_style_text(hub_btn, 22)
@@ -161,11 +162,11 @@ class Landing extends Control:
 		b.add_theme_color_override("font_hover_color", Color.WHITE)
 		b.add_theme_color_override("font_pressed_color", GOLD)
 		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-		b.add_theme_constant_override("outline_size", 6)
+		b.add_theme_constant_override("outline_size", 8)
 
 	func _row(kind: String, glyph: String, nm: String, cb: Callable) -> void:
 		var b := _plain_button(nm.to_upper(), cb)
-		_style_text(b, 28)
+		_style_text(b, 30)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var gl: Label = kit.label(glyph, 28, Color.WHITE, false, true)
 		gl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -205,6 +206,7 @@ class Landing extends Control:
 		var avail := h - 400.0 - y   # above the utility row (which sits above the kit's Skull Mode badge)
 		row_h = minf(row_h, avail / maxf(1.0, shown.size()))
 		_rail = [Vector2(x0, y - 14.0), Vector2(x0, y + row_h * shown.size() + 4.0)]
+		_panel = Rect2(x0 - 22.0, y - 34.0, w * 0.8 + 44.0, row_h * shown.size() + 62.0)
 		for r in rows:
 			var b: Button = r.btn
 			b.visible = r.shown
@@ -237,8 +239,13 @@ class Landing extends Control:
 			b.size = Vector2(isz, isz)
 			ix += isz + gap
 		_icon_sz = isz
+		for b in icons:
+			for c in b.get_children():
+				if c is Label:
+					(c as Label).add_theme_font_size_override("font_size", int(isz * 0.5))
 		queue_redraw()
 
+	var _panel := Rect2()
 	var _title_rect := Rect2()
 	var _div_y := 0.0
 	var _rail: Array = [Vector2.ZERO, Vector2.ZERO]
@@ -301,13 +308,21 @@ class Landing extends Control:
 		var h := size.y
 		# The range at dusk, darker at the top and bottom so gold reads.
 		var ak := _art_k()
-		draw_texture_rect(TEX_BLANK, Rect2((size - TEX_BLANK.get_size() * ak) / 2.0, TEX_BLANK.get_size() * ak), false, Color(0.42, 0.46, 0.62))
+		draw_texture_rect(TEX_BLANK, Rect2((size - TEX_BLANK.get_size() * ak) / 2.0, TEX_BLANK.get_size() * ak), false, Color(0.34, 0.37, 0.5))
 		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h * 0.45), Vector2(0, h * 0.45)]),
 			PackedColorArray([Color(0.02, 0.03, 0.08, 0.85), Color(0.02, 0.03, 0.08, 0.85), Color(0.02, 0.03, 0.08, 0.15), Color(0.02, 0.03, 0.08, 0.15)]))
 		draw_polygon(PackedVector2Array([Vector2(0, h * 0.45), Vector2(w, h * 0.45), Vector2(w, h), Vector2(0, h)]),
-			PackedColorArray([Color(0.02, 0.03, 0.08, 0.15), Color(0.02, 0.03, 0.08, 0.15), Color(0.01, 0.02, 0.05, 0.92), Color(0.01, 0.02, 0.05, 0.92)]))
+			PackedColorArray([Color(0.02, 0.03, 0.08, 0.35), Color(0.02, 0.03, 0.08, 0.35), Color(0.01, 0.02, 0.05, 0.92), Color(0.01, 0.02, 0.05, 0.92)]))
 		_draw_fireflies()
 		_draw_spirit_arrow()
+		# Legibility (owner 2026-12-04: "not legible, a mess"): one dark gold-edged card behind the rows.
+		if _panel.size.x > 0.0:
+			var pb := StyleBoxFlat.new()
+			pb.bg_color = Color(0.03, 0.04, 0.09, 0.86)
+			pb.border_color = Color(GOLD, 0.55)
+			pb.set_border_width_all(2)
+			pb.set_corner_radius_all(14)
+			draw_style_box(pb, _panel)
 		# Title + divider.
 		var bob := 0.0 if reduced else sin(t * 1.4) * 4.0
 		draw_texture_rect(glow, _title_rect.grow(40), false, Color(1.0, 0.75, 0.35, 0.12 + 0.04 * sin(t * 2.0)))
@@ -352,7 +367,7 @@ class Landing extends Control:
 			var hov := (ib as Button).is_hovered() or (ib as Button).is_pressed()
 			if hov:
 				draw_texture_rect(glow, Rect2(c - Vector2(_icon_sz, _icon_sz), Vector2(_icon_sz, _icon_sz) * 2.0), false, Color(SPIRIT, 0.4))
-			_diamond(c, _icon_sz * 0.5, GOLD, Color(0.06, 0.07, 0.12, 0.85))
+			_diamond(c, _icon_sz * 0.5, GOLD, Color(0.03, 0.04, 0.09, 0.95))
 		# ← Hub underline.
 		draw_line(hub_btn.position + Vector2(10, hub_btn.size.y - 4), hub_btn.position + Vector2(hub_btn.size.x - 30, hub_btn.size.y - 4), GOLD_DIM, 1.5)
 
@@ -380,8 +395,8 @@ class Landing extends Control:
 			var sp: float = f[2]
 			var pos := Vector2(fposmod(p.x + sin(t * 0.2 * sp + ph) * 0.05 + t * 0.006 * sp, 1.0) * size.x,
 				fposmod(p.y - t * 0.012 * sp, 1.0) * size.y)
-			var a := 0.35 + 0.35 * sin(t * 2.2 * sp + ph * 3.0)
-			var s := 10.0 + 8.0 * sp
+			var a := 0.18 + 0.18 * sin(t * 2.2 * sp + ph * 3.0)
+			var s := 6.0 + 5.0 * sp
 			draw_texture_rect(glow, Rect2(pos - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(1.0, 0.85, 0.45, maxf(a, 0.05)))
 
 	## A glowing spirit arrow flies from the bottom-right into the painted target every few
