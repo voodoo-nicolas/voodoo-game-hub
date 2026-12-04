@@ -206,7 +206,6 @@ class Landing extends Control:
 		var avail := h - 400.0 - y   # above the utility row (which sits above the kit's Skull Mode badge)
 		row_h = minf(row_h, avail / maxf(1.0, shown.size()))
 		_rail = [Vector2(x0, y - 14.0), Vector2(x0, y + row_h * shown.size() + 4.0)]
-		_panel = Rect2(x0 - 22.0, y - 34.0, w * 0.8 + 44.0, row_h * shown.size() + 62.0)
 		for r in rows:
 			var b: Button = r.btn
 			b.visible = r.shown
@@ -245,7 +244,6 @@ class Landing extends Control:
 					(c as Label).add_theme_font_size_override("font_size", int(isz * 0.5))
 		queue_redraw()
 
-	var _panel := Rect2()
 	var _title_rect := Rect2()
 	var _div_y := 0.0
 	var _rail: Array = [Vector2.ZERO, Vector2.ZERO]
@@ -310,19 +308,11 @@ class Landing extends Control:
 		var ak := _art_k()
 		draw_texture_rect(TEX_BLANK, Rect2((size - TEX_BLANK.get_size() * ak) / 2.0, TEX_BLANK.get_size() * ak), false, Color(0.34, 0.37, 0.5))
 		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h * 0.45), Vector2(0, h * 0.45)]),
-			PackedColorArray([Color(0.02, 0.03, 0.08, 0.85), Color(0.02, 0.03, 0.08, 0.85), Color(0.02, 0.03, 0.08, 0.15), Color(0.02, 0.03, 0.08, 0.15)]))
+			PackedColorArray([Color(0.02, 0.03, 0.08, 0.85), Color(0.02, 0.03, 0.08, 0.85), Color(0.02, 0.03, 0.08, 0.35), Color(0.02, 0.03, 0.08, 0.35)]))
 		draw_polygon(PackedVector2Array([Vector2(0, h * 0.45), Vector2(w, h * 0.45), Vector2(w, h), Vector2(0, h)]),
 			PackedColorArray([Color(0.02, 0.03, 0.08, 0.35), Color(0.02, 0.03, 0.08, 0.35), Color(0.01, 0.02, 0.05, 0.92), Color(0.01, 0.02, 0.05, 0.92)]))
 		_draw_fireflies()
 		_draw_spirit_arrow()
-		# Legibility (owner 2026-12-04: "not legible, a mess"): one dark gold-edged card behind the rows.
-		if _panel.size.x > 0.0:
-			var pb := StyleBoxFlat.new()
-			pb.bg_color = Color(0.03, 0.04, 0.09, 0.86)
-			pb.border_color = Color(GOLD, 0.55)
-			pb.set_border_width_all(2)
-			pb.set_corner_radius_all(14)
-			draw_style_box(pb, _panel)
 		# Title + divider.
 		var bob := 0.0 if reduced else sin(t * 1.4) * 4.0
 		draw_texture_rect(glow, _title_rect.grow(40), false, Color(1.0, 0.75, 0.35, 0.12 + 0.04 * sin(t * 2.0)))
