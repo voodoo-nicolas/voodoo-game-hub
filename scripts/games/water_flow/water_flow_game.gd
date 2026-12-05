@@ -333,17 +333,20 @@ func _draw_field() -> void:
 	var k: float = g.k
 	field.draw_set_transform(g.o, 0.0, Vector2(k, k))
 	var voodoo := skin == "voodoo"
-	field.draw_rect(Rect2(0, 0, WfEngine.W, WfEngine.H), Color("f4f6f8") if not voodoo else Color("0c0814"))
+	# Owner 2026-12-05: no white sheet over the leather -- the board is the same background
+	# as the rest of the screen (a faint dark tint + thin frame mark its edges).
+	field.draw_rect(Rect2(0, 0, WfEngine.W, WfEngine.H), Color(0, 0, 0, 0.18) if not voodoo else Color("0c0814"))
+	field.draw_rect(Rect2(0, 0, WfEngine.W, WfEngine.H), Color(1, 1, 1, 0.12), false, 3.0)
 	var grid := PackedVector2Array()
 	for x in range(0, int(WfEngine.W) + 1, 50):
 		grid.append_array([Vector2(x, 0), Vector2(x, WfEngine.H)])
 	for y in range(0, int(WfEngine.H) + 1, 50):
 		grid.append_array([Vector2(0, y), Vector2(WfEngine.W, y)])
-	field.draw_multiline(grid, Color(0.5, 0.6, 0.7, 0.18), 1.0)
+	field.draw_multiline(grid, Color(1, 1, 1, 0.05), 1.0)
 	var s: Dictionary = engine.spec()
 	# Walls.
 	for w in s.walls:
-		field.draw_line(Vector2(w[0], w[1]), Vector2(w[2], w[3]), Color("3a7a8a") if not voodoo else Color("6b2bd6"), 18.0)
+		field.draw_line(Vector2(w[0], w[1]), Vector2(w[2], w[3]), Color("5fb8c8") if not voodoo else Color("6b2bd6"), 18.0)
 	# Taps (2026-12-04: one or more; a two-liquid level marks each with its liquid's colour).
 	var two: bool = engine.liquids() > 1
 	for t in engine.taps():
@@ -356,12 +359,12 @@ func _draw_field() -> void:
 	for gi in engine.glasses().size():
 		var gs: Array = engine.glass_segs(gi)
 		var body := PackedVector2Array([gs[0][0], gs[0][1], gs[1][1], gs[2][1]])
-		field.draw_colored_polygon(body, Color(0.75, 0.88, 1.0, 0.22) if not voodoo else Color(0.4, 0.2, 0.8, 0.18))
+		field.draw_colored_polygon(body, Color(0.75, 0.88, 1.0, 0.12) if not voodoo else Color(0.4, 0.2, 0.8, 0.18))
 	# Guide (help).
 	if guide.size() > 1:
 		field.draw_polyline(guide, Color(0.3, 0.7, 0.3, 0.35), 10.0, true)
 	# Drawn lines.
-	var ink := Color("222630") if not voodoo else Color("39ff88")
+	var ink := Color("f2f4f8") if not voodoo else Color("39ff88")
 	for l in engine.lines:
 		field.draw_polyline(l, ink, WfEngine.LINE_T * 2.0, true)
 	if cur_line.size() > 1:
@@ -472,7 +475,7 @@ func _draw_front() -> void:
 func _draw_glass_front(gi: int, s: Dictionary, voodoo: bool) -> void:
 	var gl: Array = engine.glasses()[gi]
 	var gs: Array = engine.glass_segs(gi)
-	var edge := Color(0.62, 0.72, 0.84, 0.95) if not voodoo else Color("b98cff")
+	var edge := Color(0.78, 0.88, 1.0, 0.95) if not voodoo else Color("b98cff")
 	front.draw_polyline(PackedVector2Array([gs[0][0], gs[0][1], gs[1][1], gs[2][1]]), edge, 7.0, true)
 	front.draw_line(gs[0][0] + Vector2(-5, 0), gs[0][0] + Vector2(7, 0), edge, 5.0)
 	front.draw_line(gs[2][1] + Vector2(-7, 0), gs[2][1] + Vector2(5, 0), edge, 5.0)
@@ -482,7 +485,7 @@ func _draw_glass_front(gi: int, s: Dictionary, voodoo: bool) -> void:
 	# The fill line: about how high the needed drops stand (each takes a 14 x 14 square, packed ~75%).
 	var need_h: float = float(s.need) * WfEngine.DROPS * 196.0 / 0.75 / float(gl[2])
 	var need_y: float = float(gl[1]) - minf(float(gl[3]), need_h)
-	var lc := Color(0.15, 0.2, 0.3) if not voodoo else Color(1, 1, 1, 0.8)
+	var lc := Color(1, 1, 1, 0.85) if not voodoo else Color(1, 1, 1, 0.8)
 	front.draw_dashed_line(Vector2(float(gl[0]) - float(gl[2]) / 2.0, need_y), Vector2(float(gl[0]) + float(gl[2]) / 2.0, need_y), lc, 3.0, 10.0)
 	if engine.liquids() > 1:
 		front.draw_rect(Rect2(float(gl[0]) - float(gl[2]) / 2.0, float(gl[1]) + 8.0, float(gl[2]), 12.0), LIQUID_TAGS[int(gl[4])])
