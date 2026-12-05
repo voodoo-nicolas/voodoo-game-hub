@@ -163,6 +163,7 @@ func _build_ui() -> void:
 		"play": [{"text": "▶  " + tr("Play"), "action": _play_chosen}],
 		"more": [["🗺 Levels", GOLD, _open_levels], ["🛒 Shop", GOLD, _open_shop]],
 		"restart": _again,
+		"options": _add_game_options,
 		"helps": [{"text": "❤ Extra heart", "how": "Adds one heart to this run.", "action": _help_heart},
 			{"text": "⏫ Push back", "how": "Shoves the crusher two floors back up (Reloaded: shields you from the next trap).", "action": _help_push},
 			{"text": "🛡 Shield", "how": "The next spikes or trap do nothing.", "action": _help_shield}],
@@ -280,9 +281,23 @@ func _drag(dx: float) -> void:
 		return
 	var sp := _speed_mult()
 	if mode == "reloaded":
-		helix.turn(dx * 0.011 * sp)
+		helix.turn(dx * 0.011 * sp * _turn_sign())
 	else:
 		engine.move(dx / maxf(1.0, _tower_width()) * sp)
+
+## Reloaded controls (owner 2026-12-05): left / right turn the pillar (default) or move the ball
+## (the pillar turns the other way, so the ball seems to go where you press).
+func _turn_sign() -> float:
+	return -1.0 if bool(progress.get("move_ball", false)) else 1.0
+
+func _add_game_options(body: VBoxContainer) -> void:
+	body.add_child(home.section("Reloaded controls"))
+	body.add_child(home.choice_row(["Turn the pillar", "Move the ball"], 1 if bool(progress.get("move_ball", false)) else 0, _pick_controls))
+	body.add_child(HomeKit.label(tr("Left and right either turn the screw pillar, or move the ball around it."), 22, HomeKit.DIM, true))
+
+func _pick_controls(i: int) -> void:
+	progress["move_ball"] = i == 1
+	_write_progress()
 
 func _speed_mult() -> float:
 	return 1.0 + 0.12 * _up("speed")
@@ -328,7 +343,7 @@ func _process(delta: float) -> void:
 	if mode == "reloaded":
 		if started and not helix.over:
 			if steer != 0.0:
-				helix.turn(steer * 3.0 * _speed_mult() * delta)
+				helix.turn(steer * 3.0 * _speed_mult() * delta * _turn_sign())
 			helix.step(minf(delta, 0.033))
 			_helix_events()
 	elif started and not engine.over:
@@ -616,6 +631,7 @@ func _load_progress() -> void:
 		progress.level = maxi(1, int(d.get("level", 1)))
 		progress.best_level = maxi(0, int(d.get("best_level", 0)))
 		progress.classic = bool(d.get("classic", false))
+		progress.move_ball = bool(d.get("move_ball", false))
 		if d.get("owned") is Array:
 			progress.owned = d.owned
 		if d.get("up") is Dictionary:

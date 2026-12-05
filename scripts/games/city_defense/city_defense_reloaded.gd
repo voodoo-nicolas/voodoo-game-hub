@@ -16,12 +16,17 @@ const PROGRESS_PATH := "user://city_defense_reloaded.json"
 
 const COIN := Color("ffcf3a")
 const BOSS_NAMES := {"zeppelin": "Iron Zeppelin", "fortress": "Sky Fortress", "carrier": "Gunship Carrier", "dreadnought": "Dreadnought"}
-const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher"}
+# const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher"}
+const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher",
+	"drone": "🛸 Drone bay", "tower": "🏢 Fortified tower", "civil": "⛑ Civil Defence"}
 const BUILD_HOW := {
 	"cannon": "You aim it: tap the sky.",
 	"auto": "Helps you: aims at the nearest plane and fires by itself.",
 	"flak": "Fires by itself at anything close.",
 	"sam": "Fires homing missiles at planes by itself.",
+	"drone": "Sends out a drone that hunts planes and bombs until its ammo runs out, then comes back to refill.",
+	"tower": "A tall block with a machine-gun nest on the roof: shreds bombs and missiles. From Lv 3 it also sends out a drone.",
+	"civil": "Slowly repairs the city, but only while nothing is hitting the ground.",
 }
 ## Music per mission: a calm, nostalgic start, louder as the war grows.
 const MUSIC := [["calm", 0], ["lively", 1], ["lively", 2], ["techno", 1]]
@@ -338,6 +343,17 @@ func _upgrade_how(kind: String) -> String:
 			return tr("Reload %.1f s → %.1f s, bigger blast.") % [engine.auto_reload(la), engine.auto_reload(la + 1)]
 		"flak": return tr("Fires faster and reaches further.")
 		"sam": return tr("Reloads faster and hits harder.")
+		"drone":
+			match int(engine.slots[panel_slot].lvl):
+				1: return tr("More ammo: %d → %d shots.") % [engine.drone_ammo(1), engine.drone_ammo(2)]
+				2: return tr("Faster refill: %.1f s → %.1f s.") % [engine.drone_refill(2), engine.drone_refill(3)]
+				_: return tr("Double damage.")
+		"tower":
+			var lt: int = engine.slots[panel_slot].lvl
+			return tr("Fires faster and reaches further.") + ("  " + tr("Lv 3: adds a drone.") if lt == 2 else "")
+		"civil":
+			var lc: int = engine.slots[panel_slot].lvl
+			return tr("Repairs faster: +1%% every %.1f s → %.1f s.") % [engine.civil_every(lc), engine.civil_every(lc + 1)]
 	return ""
 
 func _panel_button(text: String, sub: String, enabled: bool, action: Callable) -> void:
@@ -414,6 +430,12 @@ func _process(delta: float) -> void:
 				_snd("impact/punch_heavy", -14.0, 0.1, 1.4)
 			"sam":
 				_snd("scifi/laser_large", -10.0, 0.2)
+			"mg":
+				_snd("impact/tin_medium", -18.0, 0.07, 1.6)
+			"drone_out":
+				_snd("scifi/laser_small", -14.0, 0.2, 0.7)
+			"repair":
+				_snd("reward/coin_short", -18.0, 0.3, 0.8)
 			"lost_building":
 				_sfx("lose")
 				_show_banner(tr("A defence was destroyed!"), 1.6)
@@ -529,6 +551,8 @@ func _draw_field() -> void:
 	for m in engine.sams:
 		field.draw_line(m.p - m.v.normalized() * 34.0, m.p, Color(1, 1, 1, 0.35), 3.0)
 		field.draw_rect(Rect2(m.p - Vector2(3, 3), Vector2(6, 6)), HomeKit.LIME)
+	for d in engine.drones:
+		_draw_drone(d)
 	for t in engine.tracers:
 		field.draw_line(t.a, t.b, Color(1, 0.9, 0.5, 0.7), 2.0)
 	for f in engine.flare_fx:
@@ -630,6 +654,12 @@ func _draw_slots(g: float) -> void:
 				_draw_flak(s, g)
 			"sam":
 				_draw_sam(s, g)
+			"drone":
+				_draw_drone_bay(s, g, i)
+			"tower":
+				_draw_tower(s, g)
+			"civil":
+				_draw_civil(s, g)
 		if s.kind != "":
 			for k in int(s.lvl):
 				field.draw_rect(Rect2(x - 20 + k * 9, g + 10, 7, 5), COIN)
@@ -718,6 +748,70 @@ func _draw_sam(s: Dictionary, g: float) -> void:
 	for k in 3:
 		var ready: bool = float(s.reload) <= 0.0
 		field.draw_rect(Rect2(x - 13 + k * 9, g - 38, 7, 10), HomeKit.LIME if ready else Color(0.3, 0.4, 0.35))
+
+## Drone bay: a hangar with a landing pad (owner 2026-12-05).
+func _draw_drone_bay(s: Dictionary, g: float, idx: int) -> void:
+	var x: float = s.x
+	var lvl: int = s.lvl
+	var body := Color("3c4656").lerp(Color("7aa0c8"), (lvl - 1) / 3.0)
+	field.draw_rect(Rect2(x - 22, g - 18, 44, 18), body.darkened(0.3))
+	field.draw_rect(Rect2(x - 22, g - 18, 44, 3), body.lightened(0.3))
+	field.draw_rect(Rect2(x - 10, g - 14, 20, 14), Color("15171d"))   # hangar door
+	field.draw_rect(Rect2(x - 16, g - 22, 32, 4), Color("2a2e38"))   # pad
+	field.draw_rect(Rect2(x - 3, g - 22, 6, 4), Color(1, 0.85, 0.2))
+	var ready: bool = float(s.reload) <= 0.0
+	if not engine._has_drone(idx):
+		var rk: float = 1.0 if ready else 1.0 - float(s.reload) / engine.drone_refill(lvl)
+		field.draw_rect(Rect2(x - 14, g - 26, 28 * clampf(rk, 0.0, 1.0), 3), HomeKit.LIME if ready else Color(1, 0.6, 0.2))
+
+## Fortified tower: a tall concrete block, lit windows, sandbagged roof nest.
+func _draw_tower(s: Dictionary, g: float) -> void:
+	var x: float = s.x
+	var lvl: int = s.lvl
+	var wall := Color("4a4f5c").lerp(Color("6a6250"), (lvl - 1) / 3.0)
+	field.draw_rect(Rect2(x - 18, g - 86, 36, 86), wall)
+	field.draw_rect(Rect2(x - 18, g - 86, 4, 86), wall.lightened(0.2))
+	field.draw_rect(Rect2(x + 14, g - 86, 4, 86), wall.darkened(0.3))
+	for r in 6:
+		for c in 3:
+			var lit := ((r * 3 + c + int(anim)) % 5) != 0
+			field.draw_rect(Rect2(x - 12 + c * 9, g - 78 + r * 12, 6, 7), Color(1, 0.85, 0.45, 0.85) if lit else Color(0.1, 0.12, 0.16))
+	for k in 4:  # sandbags on the roof
+		field.draw_rect(Rect2(x - 20 + k * 10, g - 92, 9, 6), Color("8a7a55"))
+	var a: Vector2 = s.aim
+	if a.y > -0.1:
+		a = Vector2(0, -1)
+	var root := Vector2(x, g - 92)
+	field.draw_line(root, root + a * (16.0 + lvl * 2.0), Color("15171d"), 4.0)
+	if float(s.get("mg", 1.0)) > engine.tower_reload(lvl) * 0.6:
+		field.draw_rect(Rect2(root + a * 18.0 - Vector2(3, 3), Vector2(6, 6)), Color(1, 0.8, 0.3, 0.9))
+	if lvl >= 3:
+		field.draw_rect(Rect2(x - 8, g - 98, 16, 3), Color(1, 0.85, 0.2))   # roof drone pad
+
+## Civil Defence post: a white building with a red cross; it glows while repairing.
+func _draw_civil(s: Dictionary, g: float) -> void:
+	var x: float = s.x
+	var working: bool = engine.quiet_t >= RlEngine.CIVIL_QUIET and engine.integrity < RlEngine.CITY_MAX
+	field.draw_rect(Rect2(x - 20, g - 26, 40, 26), Color("d8d8d0"))
+	field.draw_rect(Rect2(x - 20, g - 30, 40, 4), Color("a83a32"))
+	field.draw_rect(Rect2(x - 3, g - 22, 6, 16), Color("d23a30"))
+	field.draw_rect(Rect2(x - 8, g - 17, 16, 6), Color("d23a30"))
+	if working:
+		var pulse := 0.5 + 0.5 * sin(anim * 4.0)
+		field.draw_rect(Rect2(x - 24, g - 34, 48, 34), Color(HomeKit.LIME, 0.25 * pulse), false, 2.0)
+
+## A defence drone: a small quad with blinking light and an ammo bar.
+func _draw_drone(d: Dictionary) -> void:
+	var p: Vector2 = d.p
+	var spin := 6.0 + 4.0 * sin(anim * 40.0)
+	field.draw_line(p + Vector2(-14, -3), p + Vector2(14, -3), Color("2a2e38"), 3.0)
+	for k in [-1.0, 1.0]:
+		field.draw_line(p + Vector2(k * 14.0 - spin, -6), p + Vector2(k * 14.0 + spin, -6), Color(0.8, 0.9, 1.0, 0.7), 2.0)
+	field.draw_rect(Rect2(p - Vector2(7, 4), Vector2(14, 8)), Color("6a8aa8"))
+	field.draw_rect(Rect2(p + Vector2(-2, 3), Vector2(4, 3)), Color(1, 0.3, 0.2) if int(anim * 4.0) % 2 == 0 else Color(0.3, 0.1, 0.1))
+	var lv: int = engine.slots[int(d.slot)].lvl if engine.slots[int(d.slot)].kind == "drone" else 1
+	var f: float = clampf(float(d.ammo) / engine.drone_ammo(lv), 0.0, 1.0)
+	field.draw_rect(Rect2(p + Vector2(-10, 9), Vector2(20 * f, 2)), COIN)
 
 func _draw_plane(p: Dictionary, night: bool) -> void:
 	var c: Vector2 = p.p

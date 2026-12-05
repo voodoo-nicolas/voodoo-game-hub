@@ -38,6 +38,13 @@ const RAMP := 2
 const BOOST_T := 2.2
 const SLOW_T := 1.6
 const SHIELD_T := 8.0
+## Health (owner 2026-12-05): a hit costs HIT_COST instead of ending the run; health
+## comes back slowly after REGEN_WAIT seconds without a hit. Three hits close together
+## (or a fall off the road) end the run.
+const HP_MAX := 100.0
+const HIT_COST := 40.0
+const REGEN := 9.0           # health per second
+const REGEN_WAIT := 1.5
 const MAGNET_T := 10.0
 ## Districts (owner 2026-12-04: "a variety of levels"): every ZONE_LEN metres the road
 ## changes character -- which pieces it is made of, and what stands on it.
@@ -90,6 +97,8 @@ var boost_t := 0.0
 var slow_t := 0.0
 var shield_t := 0.0
 var magnet_t := 0.0
+var hp := HP_MAX
+var hurt_t := 0.0            # seconds since the last hit (regen waits for REGEN_WAIT)
 var over := false
 var why := ""
 var objects: Array = []      # {"id","k","s","x","w","h","amp","per","ph","col","hit"}
@@ -466,6 +475,9 @@ func step(dt: float) -> Array:
 	slow_t = maxf(0.0, slow_t - dt)
 	shield_t = maxf(0.0, shield_t - dt)
 	magnet_t = maxf(0.0, magnet_t - dt)
+	hurt_t += dt
+	if hurt_t > REGEN_WAIT:
+		hp = minf(HP_MAX, hp + REGEN * dt)
 	# var top: float = MAX_SPEED * [0.8, 1.0, 1.12][difficulty]
 	# base_speed = minf(top, base_speed + ACCEL * dt * (1.0 + difficulty * 0.3))
 	base_speed = minf(MAX_SPEED, base_speed + (ACCEL + dist * ACCEL_GROW) * dt)
@@ -575,6 +587,14 @@ func _hit(o: Dictionary, ev: Array) -> bool:
 		smashed += 1
 		ev.append("smash")
 		return true
+	# was: _end("crash") on any hit
+	hp -= HIT_COST
+	hurt_t = 0.0
+	if hp > 0.0:
+		slow_t = maxf(slow_t, 0.6)   # a stumble
+		ev.append("hurt")
+		return true
+	hp = 0.0
 	_end("crash")
 	ev.append("crash")
 	return false
@@ -586,6 +606,7 @@ func _end(reason: String) -> void:
 ## The 🛡 help: carry on after a crash or fall, on solid road past the trouble.
 func revive() -> void:
 	over = false
+	hp = HP_MAX
 	why = ""
 	var at := s + 1.0
 	while kind_at(at) == GAP or kind_at(at + 4.0) == GAP:

@@ -308,6 +308,11 @@ func _on_event(e: String) -> void:
 		"magnet":
 			_lib("reward/powerup")
 			_pop(tr("🧲 Magnet"))
+		"hurt":
+			_lib("scifi/impact_metal", -4.0)
+			shake = 0.5
+			_flash(Color(1, 0.15, 0.1), 0.5)
+			_pop(tr("Ouch!"))
 		"smash":
 			_lib("scifi/impact_metal")
 			shake = 0.6
@@ -454,6 +459,7 @@ func _draw_field() -> void:
 			lines.append_array([c + dir * r0, c + dir * (r0 + s.y * 0.15)])
 		field.draw_multiline(lines, Color(TEAL, 0.35), 2.0)
 	if started:
+		_draw_health(s)
 		_draw_powerups(s)
 		if engine.dist < 60.0:
 			HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.82), tr("Drag to steer · tap to jump"), 26, Color(1, 1, 1, 0.85))
@@ -465,6 +471,15 @@ func _draw_field() -> void:
 		view_box.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
 	else:
 		view_box.position = Vector2.ZERO
+
+## Health bar (owner 2026-12-05): hits take a chunk, it refills slowly.
+func _draw_health(s: Vector2) -> void:
+	var f: float = engine.hp / BrEngine.HP_MAX
+	var r := Rect2(s.x / 2.0 - 150.0, 84.0, 300.0, 14.0)
+	var c := Color(0.3, 0.95, 0.45).lerp(Color(1, 0.2, 0.15), 1.0 - f)
+	field.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.55))
+	field.draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), c)
+	HomeKit.glow_text(field, Vector2(r.position.x - 22.0, r.position.y + 7.0), "❤", 22, c)
 
 ## Power-up timers under the top bar (text and a bar, so colour is never the only cue).
 func _draw_powerups(s: Vector2) -> void:

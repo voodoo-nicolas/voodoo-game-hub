@@ -1307,6 +1307,9 @@
  "hard to read": [
   "scripts\\games\\wilson\\wilson_game.gd"
  ],
+ "head%d": [
+  "scripts\\games\\star_runner\\star_runner_world.gd"
+ ],
  "in the menus": [
   "scripts\\hub\\hub.gd"
  ],

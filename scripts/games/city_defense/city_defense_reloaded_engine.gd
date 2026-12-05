@@ -15,16 +15,21 @@ extends RefCounted
 const MISSIONS := [
 	{"name": "Harvest Fields", "slots": 5, "coins": 0, "free_cannon": true, "waves": 4,
 		"speed": 1.0, "gap": 2.3, "count": 6, "count_step": 3, "boss": "zeppelin",
-		"builds": ["cannon", "auto"]},
+		# "builds": ["cannon", "auto"]},
+		"builds": ["cannon", "auto", "civil"]},
 	{"name": "Old Town", "slots": 6, "coins": 80, "free_cannon": false, "waves": 5,
 		"speed": 1.15, "gap": 1.9, "count": 8, "count_step": 3, "boss": "fortress",
-		"builds": ["cannon", "auto", "crew"]},
-	{"name": "Riverside City", "slots": 7, "coins": 120, "free_cannon": false, "waves": 5,
-		"speed": 1.3, "gap": 1.5, "count": 10, "count_step": 3, "boss": "carrier",
-		"builds": ["cannon", "auto", "flak", "crew", "flares"]},
+		# "builds": ["cannon", "auto", "crew"]},
+		"builds": ["cannon", "auto", "drone", "civil", "crew"]},
+	# Easier (owner 2026-12-05: "mission 3 is hard"). Was: coins 120, speed 1.3, gap 1.5, count 10.
+	{"name": "Riverside City", "slots": 7, "coins": 170, "free_cannon": false, "waves": 5,
+		"speed": 1.2, "gap": 1.75, "count": 8, "count_step": 3, "boss": "carrier",
+		# "builds": ["cannon", "auto", "flak", "crew", "flares"]},
+		"builds": ["cannon", "auto", "flak", "drone", "tower", "civil", "crew", "flares"]},
 	{"name": "Neon Metropolis", "slots": 6, "coins": 220, "free_cannon": false, "waves": 6,
 		"speed": 1.45, "gap": 1.15, "count": 12, "count_step": 4, "boss": "dreadnought",
-		"builds": ["cannon", "auto", "flak", "sam", "crew", "flares"]},
+		# "builds": ["cannon", "auto", "flak", "sam", "crew", "flares"]},
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"]},
 ]
 
 ## Which planes each mission sends: [kind, from wave, weight].
@@ -49,7 +54,7 @@ const PLANES := {
 const BOSSES := {
 	"zeppelin": {"hp": 36, "speed": 30.0, "coins": 150, "w": 210.0, "every": 2.4, "attacks": ["bomb", "stick"]},
 	"fortress": {"hp": 60, "speed": 36.0, "coins": 200, "w": 230.0, "every": 2.1, "attacks": ["stick", "missile", "bomb"]},
-	"carrier": {"hp": 90, "speed": 32.0, "coins": 260, "w": 260.0, "every": 1.8, "attacks": ["rockets", "drones", "homing"]},
+	"carrier": {"hp": 75, "speed": 32.0, "coins": 260, "w": 260.0, "every": 1.8, "attacks": ["rockets", "drones", "homing"]},
 	"dreadnought": {"hp": 140, "speed": 34.0, "coins": 350, "w": 290.0, "every": 1.35, "attacks": ["homing", "cluster", "drones", "rockets", "stick"]},
 }
 
@@ -72,9 +77,27 @@ const CREW_MAX := 3
 const FLARE_COST := 15
 const FLARE_MAX := 9
 const SELL_BACK := 0.5
-const BUILD_HP := {"cannon": 3, "flak": 2, "sam": 2, "auto": 2}
+## The city's own defence system (owner 2026-12-05: "managing a city's complete
+## defence system" rather than only shooting):
+## Drone bay: launches a drone that hovers near the planes and shoots until its ammo
+## is spent, then flies home to refill (the cooldown). Lv 2 more ammo, Lv 3 faster
+## refill, Lv 4 more damage.
+const DRONE_COST := 90
+const DRONE_MAX := 4
+## Fortified tower: a tall block with a machine-gun nest on the roof that shreds
+## bombs and missiles and chips at planes; from Lv 3 it also launches its own drone.
+const TOWER_COST := 110
+const TOWER_MAX := 4
+## Civil Defence post: slowly repairs the city, but only while nothing has hit the
+## ground for CIVIL_QUIET seconds (play badly and it never gets to work).
+const CIVIL_COST := 70
+const CIVIL_MAX := 3
+const CIVIL_QUIET := 3.0
+# const BUILD_HP := {"cannon": 3, "flak": 2, "sam": 2, "auto": 2}
+const BUILD_HP := {"cannon": 3, "flak": 2, "sam": 2, "auto": 2, "drone": 2, "tower": 5, "civil": 2}
 ## Every kind a pad can hold, in the build menu's order.
-const KINDS := ["cannon", "auto", "flak", "sam"]
+# const KINDS := ["cannon", "auto", "flak", "sam"]
+const KINDS := ["cannon", "auto", "drone", "tower", "flak", "sam", "civil"]
 
 const FIRE_TICK := 0.9
 const PREP_TIME := 9.0
@@ -103,6 +126,8 @@ var tracers: Array = []    # flak lines {"a", "b", "t"}
 var fires: Array = []      # {"x", "size", "t"}
 var floats: Array = []     # {"p", "text", "t", "good"}
 var flare_fx: Array = []   # {"p", "v", "t"}
+var drones: Array = []     # {"slot", "p", "ammo", "fire_t", "home"(bool), "dmg"}
+var quiet_t: float = 0.0   # seconds since something last hit the ground (Civil Defence)
 var boss_ref = null
 var rng := RandomNumberGenerator.new()
 var _next_id := 1
@@ -136,6 +161,8 @@ func reset(m: int, world: Vector2, seed_: int = -1) -> void:
 	fires = []
 	floats = []
 	flare_fx = []
+	drones = []
+	quiet_t = 0.0
 	boss_ref = null
 	state = "prep"
 	prep_t = PREP_TIME
@@ -176,6 +203,9 @@ func build_cost(kind: String) -> int:
 		"auto": return AUTO_COST
 		"flak": return FLAK_COST
 		"sam": return SAM_COST
+		"drone": return DRONE_COST
+		"tower": return TOWER_COST
+		"civil": return CIVIL_COST
 	return 0
 
 func max_level(kind: String) -> int:
@@ -184,6 +214,9 @@ func max_level(kind: String) -> int:
 		"auto": return AUTO_MAX
 		"flak": return FLAK_MAX
 		"sam": return SAM_MAX
+		"drone": return DRONE_MAX
+		"tower": return TOWER_MAX
+		"civil": return CIVIL_MAX
 	return 1
 
 ## Price of the next level of the building in slot i (0 = maxed).
@@ -196,6 +229,9 @@ func upgrade_cost(i: int) -> int:
 		"auto": return 45 * int(s.lvl)
 		"flak": return 50 * int(s.lvl)
 		"sam": return 80 * int(s.lvl)
+		"drone": return 60 * int(s.lvl)
+		"tower": return 70 * int(s.lvl)
+		"civil": return 60 * int(s.lvl)
 	return 0
 
 func sell_value(i: int) -> int:
@@ -231,6 +267,7 @@ func sell(i: int) -> bool:
 	if not can_play() or i < 0 or i >= slots.size() or slots[i].kind == "":
 		return false
 	coins += sell_value(i)
+	_drop_drones(i)
 	slots[i].kind = ""
 	slots[i].lvl = 0
 	slots[i].spent = 0
@@ -298,6 +335,25 @@ func cannon_radius(lvl: int) -> float:
 
 func cannon_damage(lvl: int) -> int:
 	return [1, 1, 2, 2, 3][clampi(lvl, 1, 5) - 1]
+
+func drone_ammo(lvl: int) -> int:
+	return 6 if lvl < 2 else 10
+
+func drone_refill(lvl: int) -> float:
+	return 9.0 if lvl < 3 else 5.5
+
+func drone_damage(lvl: int) -> int:
+	return 2 if lvl >= 4 else 1
+
+func tower_reload(lvl: int) -> float:
+	return 0.55 * pow(0.82, lvl - 1)
+
+func tower_range(lvl: int) -> float:
+	return 240.0 + 30.0 * lvl
+
+## Seconds per +1% city repair for one Civil Defence post.
+func civil_every(lvl: int) -> float:
+	return [5.0, 3.6, 2.6][clampi(lvl, 1, 3) - 1]
 
 func flak_range(lvl: int) -> float:
 	return 200.0 + 35.0 * lvl
@@ -481,6 +537,7 @@ func step(dt: float) -> Array:
 	_step_projs(dt, ev)
 	_step_shells(dt, ev)
 	_step_auto(dt, ev)
+	_step_defence(dt, ev)
 	_step_blasts(dt, ev)
 	if integrity <= 0:
 		integrity = 0
@@ -612,6 +669,7 @@ func _hit_ground(p: Dictionary, ev: Array) -> void:
 	var at := Vector2(p.p.x, ground)
 	var dmg: int = HIT.get(p.kind, 4)
 	integrity -= dmg
+	quiet_t = 0.0
 	ev.append(["hit", at])
 	blasts.append({"p": at, "t": 0.0, "dur": 0.7, "r": 34.0, "dmg": 0, "hit": [], "kind": "ground"})
 	var merged := false
@@ -627,6 +685,7 @@ func _hit_ground(p: Dictionary, ev: Array) -> void:
 		if s.kind != "" and absf(float(s.x) - at.x) < 26.0:
 			s.hp -= 1
 			if s.hp <= 0:
+				_drop_drones(i)
 				s.kind = ""
 				s.lvl = 0
 				s.spent = 0
@@ -737,6 +796,112 @@ func _step_auto(_dt: float, ev: Array) -> void:
 			var from2 := Vector2(s.x, ground - 30.0)
 			sams.append({"p": from2, "v": Vector2(0, -260), "target": target, "dmg": 3 + 2 * (int(s.lvl) - 1)})
 			ev.append(["sam"])
+
+# ---------- the city's defence system (owner 2026-12-05) ----------
+
+func _drop_drones(i: int) -> void:
+	drones = drones.filter(func(d): return int(d.slot) != i)
+
+func _has_drone(i: int) -> bool:
+	for d in drones:
+		if int(d.slot) == i:
+			return true
+	return false
+
+## The nearest bomb / missile or plane to `from` within `reach` (projectiles first).
+func _nearest_threat(from: Vector2, reach: float):
+	var best = null
+	var bd := reach
+	for p in projs:
+		var d: float = from.distance_to(p.p)
+		if d < bd:
+			bd = d
+			best = p
+	if best != null:
+		return best
+	for p in planes:
+		var d2: float = from.distance_to(p.p)
+		if d2 < bd:
+			bd = d2
+			best = p
+	return best
+
+## One bullet: a projectile is shot down, a plane loses `dmg`.
+func _bullet(from: Vector2, t: Dictionary, dmg: int, ev: Array) -> void:
+	tracers.append({"a": from, "b": t.p, "t": 0.08})
+	if projs.has(t):
+		projs.erase(t)
+		_proj_down(t, ev)
+	elif planes.has(t):
+		t.hp -= dmg
+		t.flash = 0.12
+		if int(t.hp) <= 0:
+			planes.erase(t)
+			_plane_down(t, ev)
+
+func _step_defence(dt: float, ev: Array) -> void:
+	quiet_t += dt
+	var busy := not planes.is_empty() or not projs.is_empty()
+	for i in slots.size():
+		var s: Dictionary = slots[i]
+		match s.kind:
+			"civil":
+				if quiet_t >= CIVIL_QUIET and integrity < CITY_MAX and state != "won":
+					if float(s.reload) <= 0.0:
+						s.reload = civil_every(s.lvl)
+						integrity += 1
+						floats.append({"p": Vector2(float(s.x), ground - 60.0), "text": "+1%", "t": 1.0, "good": true})
+						ev.append(["repair"])
+				else:
+					s.reload = maxf(float(s.reload), 0.5)
+			"drone", "tower":
+				if s.kind == "tower" and float(s.get("mg", 0.0)) <= 0.0:
+					var top := Vector2(float(s.x), ground - 92.0)
+					var t = _nearest_threat(top, tower_range(s.lvl))
+					if t != null:
+						s.mg = tower_reload(s.lvl)
+						s.aim = (t.p - top).normalized()
+						_bullet(top, t, 1, ev)
+						ev.append(["mg"])
+				if s.kind == "tower":
+					s.mg = maxf(0.0, float(s.get("mg", 0.0)) - dt)
+				var bay: bool = s.kind == "drone" or int(s.lvl) >= 3
+				if bay and busy and float(s.reload) <= 0.0 and not _has_drone(i):
+					var lv: int = s.lvl if s.kind == "drone" else 1
+					var home := Vector2(float(s.x), ground - (96.0 if s.kind == "tower" else 20.0))
+					drones.append({"slot": i, "p": home, "ammo": drone_ammo(lv), "fire_t": 0.6,
+						"home": false, "dmg": drone_damage(lv), "base": home})
+					ev.append(["drone_out"])
+	var keep: Array = []
+	for d in drones:
+		var s2: Dictionary = slots[int(d.slot)]
+		if d.home or int(d.ammo) <= 0 or (planes.is_empty() and projs.is_empty()):
+			d.home = true
+			var to: Vector2 = d.base
+			d.p = d.p.move_toward(to, 220.0 * dt)
+			if d.p.distance_to(to) < 4.0:
+				# Landed: refill (the cooldown) and wait.
+				var lv2: int = s2.lvl if s2.kind == "drone" else 1
+				s2.reload = drone_refill(lv2) if int(d.ammo) <= 0 else 1.0
+				continue
+			keep.append(d)
+			continue
+		# Hover beneath the nearest plane (or near the lowest threat) and shoot.
+		var t = _nearest_threat(d.p, 2000.0)
+		if t != null:
+			var goal: Vector2 = t.p + Vector2(0, 80.0)
+			goal.y = clampf(goal.y, 60.0, ground - 120.0)
+			d.p = d.p.move_toward(goal, 170.0 * dt)
+		d.fire_t -= dt
+		if d.fire_t <= 0.0:
+			var t2 = _nearest_threat(d.p, 230.0)
+			if t2 != null:
+				d.fire_t = 0.45
+				d.ammo -= 1
+				_bullet(d.p, t2, int(d.dmg), ev)
+				ev.append(["mg"])
+		keep.append(d)
+	drones = keep
 
 func _step_blasts(_dt: float, ev: Array) -> void:
 	var new_blasts: Array = []
