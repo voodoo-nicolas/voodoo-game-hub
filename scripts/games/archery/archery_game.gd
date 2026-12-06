@@ -494,9 +494,23 @@ func _draw() -> void:
 		var need := maxf(maxf(at.x / TARGET_C.x, (w - at.x) / (cts.x - TARGET_C.x)),
 			maxf(at.y / TARGET_C.y, (h - at.y) / (cts.y - TARGET_C.y)))
 		if need > sk:
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			draw_texture_rect(TEX_TARGET, Rect2(at - TARGET_C * need, cts * need), false, tint * Color(1, 1, 1, ca))
-			draw_set_transform((cam[2] as Vector2) - (cam[1] as Vector2) * z, 0.0, Vector2(z, z))
+			# (Owner 2026-12-05: this scaled-up cover showed a hard border round the close-up, since
+			# its scenery didn't line up with the picture on top.) Now mirrored copies all round the
+			# close-up at the same scale: pixels match across every edge, so there is no seam.
+			# Old cover, kept:
+			# draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			# draw_texture_rect(TEX_TARGET, Rect2(at - TARGET_C * need, cts * need), false, tint * Color(1, 1, 1, ca))
+			# draw_set_transform((cam[2] as Vector2) - (cam[1] as Vector2) * z, 0.0, Vector2(z, z))
+			var o := _tc() - TARGET_C * tk
+			var s := cts * tk
+			var ma := ca * ca * (3.0 - 2.0 * ca)
+			for iy in range(-1, 2):
+				for ix in range(-1, 2):
+					if ix == 0 and iy == 0:
+						continue
+					var p := o + Vector2(s.x * (ix + absi(ix)), s.y * (iy + absi(iy)))
+					var sz := Vector2(-s.x if ix != 0 else s.x, -s.y if iy != 0 else s.y)
+					draw_texture_rect(TEX_TARGET, Rect2(p, sz), false, tint * Color(1, 1, 1, ma))
 		draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
 	if voodoo_on:
 		_draw_skull_target()
