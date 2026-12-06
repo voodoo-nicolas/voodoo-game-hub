@@ -249,6 +249,17 @@ Vs CPU · Custom. Difficulty: Easy · Normal · Hard (+ Expert where meaningful)
 - Safety net: on APK ≥ 0.41.1 `game_info.gd` does both automatically for any visible full-screen dim card holding a
   `PanelContainer` when the game reports its end (`result()`, `celebrate()`, `add("Games played")`). New games
   should still get it right themselves — older APKs don't have the net.
+- **Win presentation [NEW 2026-12-02, owner]** — one thing at a time, never ~10 stacked:
+  - Default win: a short word at the top ("You win!" or a random Victory! / Great job! / Congrats! / Good job!)
+    plus the options card. No confetti, no flash, no light rays.
+  - Confetti + light show only when the player failed that level more than 5 times before winning. Level games
+    call `info.level_start(n)` at every try (guard `info.has_method("level_start")`); `result("loss")` or
+    `info.fail()` counts a failed try; `celebrate()` reads and clears it (`stats._fails`).
+  - A badge unlocking at the same moment wins: only the achievement toast, no word, no show.
+  - Options card (stars, level, Next level / Play again / Home / Map): small (~3/4), rounded, docked bottom-right
+    inside the safe area, slides in from the edge, no dim over the board. `game_info.gd` docks any end card it
+    finds (meta `keep_center` opts out); a game drawing its own word sets `info.set("show_word", false)`.
+    Reference: Archery Master. `hub.py todo` item `level_fails` lists level games still to adopt it.
 
 ## 7. Options: global vs per-game [CHANGED — resolves a conflict]
 App-wide settings stay in the `Settings` autoload (one source of truth). The game Options screen shows

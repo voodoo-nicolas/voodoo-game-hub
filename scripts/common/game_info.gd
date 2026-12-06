@@ -28,9 +28,9 @@ extends Control
 ## true on a new record). summary() is a one-line recap for game-over screens.
 ## start_clock() / stop_clock() time a puzzle for games with no clock of their own.
 ## best(key, v) is high()/low() that celebrates beating an old record.
-## celebrate("Solved!") plays the victory show (flash, starburst, big banner,
-## confetti) over whatever end screen the game shows; result("win") does it
-## by itself. It never blocks taps, and clears itself after a few seconds.
+## celebrate("Solved!") shows a short word at the top (the full flash/confetti
+## show only after > 5 failed tries of the level, see level_start()); result("win")
+## does it by itself. It never blocks taps, and clears itself after a few seconds.
 
 const Ui = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -67,6 +67,17 @@ const CONFETTI_COLORS := [Color(1, 0.84, 0.1), Color(1, 0.3, 0.45), Color(0.3, 0
 var _party: Control
 var _party_t: float = 0.0
 var _confetti: Array = []  # [{p: Vector2, v: Vector2, rot, spin, size: Vector2, color}]
+## The full show needs more than this many failed tries of the level first.
+const BIG_SHOW_FAILS := 5
+## Random pick for a plain win (owner 2026-12-02); listed for the i18n extractor.
+const WIN_WORDS := ["You win!", "Victory!", "Great job!", "Congrats!", "Good job!"]
+var _level_key: String = ""
+## A game drawing its own win word (Archery Master) sets this false:
+## `info.set("show_word", false)` (a no-op on older APKs).
+var show_word: bool = true
+## True when the last celebrate() earned the full show: a game's own confetti
+## follows it (`info.get("big_win") == true`; null on older APKs).
+var big_win: bool = false
 
 func _init(help_script: Script) -> void:
 	help = help_script
@@ -111,6 +122,7 @@ func _exit_tree() -> void:
 func result(outcome: String, online: bool = false) -> void:
 	_maybe_promo(online)
 	if outcome == "loss":
+		fail()
 		_buzz()  # wins buzz in celebrate(), which many games call directly
 		_sfx("lose")
 	elif outcome != "win":
@@ -179,69 +191,117 @@ func _process(delta: float) -> void:
 
 # ---------- victory show ----------
 
-## The big "you did it" moment: a white flash, a spinning gold starburst, a
-## huge bouncing banner and two confetti cannons, drawn over the game's own
-## end screen (mouse_filter IGNORE, so its buttons keep working). `text` is
-## translated here: "You win!", "Solved!" and "New best!" are the stock ones.
+## The "you did it" moment (owner 2026-12-02: stop stacking ~10 things):
+## - default: one short word at the top ("You win!" or a random cheer), no
+##   confetti, no flash, no rays;
+## - the full show (flash, starburst, confetti) only when the player failed the
+##   current level more than BIG_SHOW_FAILS times first (level games call
+##   level_start(n); a loss / fail() counts against that level);
+## - a badge unlocking at the same moment wins: no word, no show, only the toast.
+## Drawn over the game's own end card (mouse_filter IGNORE, never blocks taps).
+## `text` is translated here; "You win!" and "Solved!" become a random cheer.
 func celebrate(text: String = "You win!") -> void:
 	_maybe_promo(false)
 	_buzz()
 	_sfx("record" if text == "New best!" else "win")
 	if _party:
 		_party.queue_free()
+		_party = null
+	_confetti.clear()
+	var fails: int = _take_level_fails()
+	big_win = fails > BIG_SHOW_FAILS
+	# The badge check runs in add()/high() right before or after this call:
+	# decide a beat later, once any toast has been queued.
+	var tw := create_tween()
+	tw.tween_interval(0.12)
+	tw.tween_callback(_show_party.bind(text, fails > BIG_SHOW_FAILS))
+
+func _show_party(text: String, big: bool) -> void:
+	if not is_inside_tree() or not show_word or _toast_panel != null or not _toasts.is_empty():
+		return
+	if text == "You win!" or text == "Solved!":
+		text = WIN_WORDS[randi() % WIN_WORDS.size()]
 	var vp: Vector2 = get_viewport_rect().size
 	_party = Control.new()
 	_party.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_party.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_party.draw.connect(_draw_party.bind(_party))
+	_party.set_meta("big", big)
 	add_child(_party)
 	move_child(_party, 0)  # under the ? tab and the help card
 	_party_t = 0.0
 
-	var flash := ColorRect.new()
-	flash.color = Color(1, 1, 0.85, 0.7)
-	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_party.add_child(flash)
-	flash.create_tween().tween_property(flash, "color:a", 0.0, 0.45)
+	if big:
+		var flash := ColorRect.new()
+		flash.color = Color(1, 1, 0.85, 0.7)
+		flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+		flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_party.add_child(flash)
+		flash.create_tween().tween_property(flash, "color:a", 0.0, 0.45)
 
 	var banner := Label.new()
-	banner.text = tr(text)
+	banner.text = tr(text).to_upper()
 	banner.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	var font_size := int(clampf(vp.x / maxf(banner.text.length(), 6) * 1.5, 56, 130))
+	# A short word, not a wall: about half the old banner.
+	var font_size := int(clampf(vp.x / maxf(banner.text.length(), 8) * (1.1 if big else 0.8), 34, 96 if big else 60))
 	banner.add_theme_font_size_override("font_size", font_size)
 	banner.add_theme_color_override("font_color", Color(1, 0.88, 0.2))
 	banner.add_theme_color_override("font_outline_color", Color(0.35, 0.12, 0.0))
-	banner.add_theme_constant_override("outline_size", maxi(8, font_size / 7))
+	banner.add_theme_constant_override("outline_size", maxi(6, font_size / 7))
 	banner.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-	banner.add_theme_constant_override("shadow_offset_x", 4)
-	banner.add_theme_constant_override("shadow_offset_y", 6)
+	banner.add_theme_constant_override("shadow_offset_x", 3)
+	banner.add_theme_constant_override("shadow_offset_y", 4)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner.size = Vector2(vp.x, font_size * 1.6)
-	banner.position = Vector2(0, vp.y * 0.16 - banner.size.y / 2.0)
+	banner.size = Vector2(vp.x, font_size * 1.5)
+	banner.position = Vector2(0, maxf(70.0, vp.y * 0.08))
 	banner.pivot_offset = banner.size / 2.0
-	banner.scale = Vector2(0.1, 0.1)
+	banner.scale = Vector2(0.4, 0.4)
+	banner.modulate.a = 0.0
 	_party.add_child(banner)
-	var tw := banner.create_tween()
-	tw.tween_property(banner, "scale", Vector2(1.18, 1.18), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(banner, "scale", Vector2.ONE, 0.18)
-	for i in 5:  # heartbeat
-		tw.tween_property(banner, "scale", Vector2(1.07, 1.07), 0.26).set_trans(Tween.TRANS_SINE)
-		tw.tween_property(banner, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_SINE)
+	var tw := banner.create_tween().set_parallel()
+	tw.tween_property(banner, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "modulate:a", 1.0, 0.2)
 	var fade := banner.create_tween()
 	fade.tween_interval(CELEBRATE_SECS - 0.7)
 	fade.tween_property(banner, "modulate:a", 0.0, 0.6)
+	if not big:
+		return
 
-	# two cannons from the bottom corners, plus a shower from the top
-	_confetti.clear()
+	# earned it: two cannons from the bottom corners, plus a shower from the top
 	for side in [0.0, 1.0]:
 		for i in 70:
 			var ang := deg_to_rad(randf_range(-100, -40) if side == 0.0 else randf_range(-140, -80))
 			_confetti.append(_confetto(Vector2(vp.x * side, vp.y * 0.95), Vector2.from_angle(ang) * randf_range(vp.y * 0.9, vp.y * 1.7)))
 	for i in 60:
 		_confetti.append(_confetto(Vector2(randf() * vp.x, randf_range(-vp.y * 0.4, -10)), Vector2(randf_range(-60, 60), randf_range(80, 260))))
+
+## Level games: call at the start of every try of a level (n = the level's
+## number or id). Losses (result("loss")) and fail() count against it; the
+## win's celebrate() reads and clears the count. Guard on older APKs:
+## `if info and info.has_method("level_start"): info.level_start(n)`.
+func level_start(n: Variant) -> void:
+	_level_key = str(n)
+
+## One failed try of the current level (games that end a try without result()).
+func fail() -> void:
+	if _level_key == "":
+		return
+	var f: Dictionary = stats.get("_fails", {})
+	f[_level_key] = int(f.get(_level_key, 0)) + 1
+	stats["_fails"] = f
+	_save()
+
+func _take_level_fails() -> int:
+	if _level_key == "":
+		return 0
+	var f: Dictionary = stats.get("_fails", {})
+	var n: int = int(f.get(_level_key, 0))
+	if f.erase(_level_key):
+		stats["_fails"] = f
+		_save()
+	return n
 
 func _confetto(pos: Vector2, vel: Vector2) -> Dictionary:
 	var w := randf_range(10, 20)
@@ -270,6 +330,8 @@ func _draw_party(layer: Control) -> void:
 		return
 	var vp: Vector2 = get_viewport_rect().size
 	var fade: float = clampf((CELEBRATE_SECS - _party_t) / 0.8, 0.0, 1.0)
+	if not layer.get_meta("big", false):
+		return
 	# starburst behind the banner
 	var center := Vector2(vp.x / 2.0, vp.y * 0.16)
 	var r: float = vp.length() * 0.6 * minf(1.0, _party_t * 3.0)
@@ -616,6 +678,10 @@ var _toast_panel: Control
 
 func _toast_achievement(def: Dictionary) -> void:
 	_toasts.append(def)
+	if _party:  # the badge is the moment: no word, no confetti on top of it
+		_party.queue_free()
+		_party = null
+		_confetti.clear()
 	if _toast_panel == null:
 		_next_toast()
 
@@ -718,6 +784,10 @@ func _tame_end_screen_soon() -> void:
 	tw.tween_callback(_tame_end_screen)
 	tw.tween_interval(0.9)
 	tw.tween_callback(_tame_end_screen)
+	tw.tween_interval(0.8)  # cards that wait for the game's own end animation
+	tw.tween_callback(_tame_end_screen)
+	tw.tween_interval(1.2)
+	tw.tween_callback(_tame_end_screen)
 
 func _tame_end_screen() -> void:
 	var root := get_parent() as Control
@@ -729,6 +799,78 @@ func _tame_end_screen() -> void:
 			c.set_meta("_tamed", true)
 			_fit_to_screen(c, vp.x - END_MARGIN * 2.0)
 			_add_peek(c)
+			if not c.has_meta("keep_center"):  # a game can opt out with this meta
+				_dock_card(c)
+
+## The result card goes small and off to the side (owner 2026-12-02): no dim
+## over the board, the panel shrunk to ~3/4, rounded, docked bottom-right and
+## sliding in from the edge. The dim card itself still takes the taps, so the
+## finished game underneath can't be played by accident.
+const DOCK_SCALE := 0.74
+const DOCK_MARGIN := 16.0
+
+func _dock_card(dialog: Control) -> void:
+	var panel := _find_panel(dialog)
+	if panel == null:
+		return
+	if dialog is ColorRect:
+		var cr: ColorRect = dialog
+		cr.color.a = minf(cr.color.a, 0.12)
+	_shrink(panel)
+	var sb = panel.get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		var flat: StyleBoxFlat = sb.duplicate()
+		flat.set_corner_radius_all(maxi(flat.corner_radius_top_left, 22))
+		flat.shadow_size = maxi(flat.shadow_size, 12)
+		flat.shadow_color = Color(0, 0, 0, 0.45)
+		panel.add_theme_stylebox_override("panel", flat)
+	if panel.get_parent() != dialog:
+		panel.reparent(dialog, false)
+	var safe := _safe_insets()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.offset_right = -(DOCK_MARGIN + safe.y)
+	panel.offset_bottom = -(DOCK_MARGIN + safe.x)
+	panel.offset_left = panel.offset_right - panel.get_combined_minimum_size().x
+	panel.offset_top = panel.offset_bottom - panel.get_combined_minimum_size().y
+	_slide_in(panel, dialog)
+	# The game shows the same card again on its next win/loss: slide again.
+	dialog.visibility_changed.connect(_slide_in.bind(panel, dialog))
+
+func _slide_in(panel: Control, dialog: Control) -> void:
+	if not is_instance_valid(panel) or not dialog.visible:
+		return
+	var vp: Vector2 = get_viewport_rect().size
+	var to_x: float = vp.x - (DOCK_MARGIN + _safe_insets().y) - panel.get_combined_minimum_size().x
+	panel.position.x = vp.x + 10.0
+	panel.modulate.a = 0.0
+	# Run from here (PROCESS_MODE_ALWAYS): a game may pause its own tree at the end.
+	var tw := panel.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel()
+	tw.tween_property(panel, "position:x", to_x, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.25)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.25).set_delay(0.25)
+
+## (bottom, right) safe-area insets in viewport pixels.
+func _safe_insets() -> Vector2:
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var screen: Vector2i = DisplayServer.screen_get_size()
+	if screen.x <= 0 or screen.y <= 0 or safe.size.y <= 0:
+		return Vector2.ZERO
+	var k: float = get_viewport_rect().size.y / float(screen.y)
+	return Vector2(maxf(0.0, screen.y - safe.end.y) * k, maxf(0.0, screen.x - safe.end.x) * k)
+
+## Smaller text, buttons and gaps everywhere in the card.
+func _shrink(node: Node) -> void:
+	for n in node.get_children():
+		if n is Control:
+			var c: Control = n
+			c.custom_minimum_size *= DOCK_SCALE
+			if c is Label or c is Button or c is RichTextLabel:
+				var fs: int = c.get_theme_font_size("font_size") if not (c is RichTextLabel) else c.get_theme_font_size("normal_font_size")
+				c.add_theme_font_size_override("normal_font_size" if c is RichTextLabel else "font_size", maxi(14, int(fs * DOCK_SCALE)))
+			if c is BoxContainer:
+				c.add_theme_constant_override("separation", int(c.get_theme_constant("separation") * DOCK_SCALE))
+		_shrink(n)
 
 ## Visible, (nearly) full-screen controls that hold a panel: a game's
 ## end/overlay card. Our own card, the Landing kit and the party are skipped.

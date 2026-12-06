@@ -214,6 +214,8 @@ func _build_ui() -> void:
 	add_child(home)
 	if info:
 		add_child(info)
+		# Our own result word: no shared one on top (GameInfo >= 0.48; a no-op before).
+		info.set("show_word", false)
 	var drawer := SettingsDrawer.new()
 	drawer.set("default_frac", 0.05)
 	add_child(drawer)
