@@ -312,7 +312,7 @@
     "chinchon": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/chinchon.pck", "scene": "res://scenes/games/chinchon/chinchon.tscn"},
     "arrow_cube": {"version": 5, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/arrow_cube.pck", "scene": "res://scenes/games/arrow_cube/arrow_cube.tscn", "updated": "2026-12-02"},
     "hue_hunt": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hue_hunt.pck", "scene": "res://scenes/games/hue_hunt/hue_hunt.tscn", "min_build": 65, "updated": "2026-12-02"},
-    "archery": {"version": 9, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/archery.pck", "scene": "res://scenes/games/archery/archery.tscn", "updated": "2026-12-05"},
+    "archery": {"version": 10, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/archery.pck", "scene": "res://scenes/games/archery/archery.tscn", "updated": "2026-12-06"},
     "maze_paint": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/maze_paint.pck", "scene": "res://scenes/games/maze_paint/maze_paint.tscn", "updated": "2026-11-30"},
     "knot_untie": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/knot_untie.pck", "scene": "res://scenes/games/knot_untie/knot_untie.tscn", "updated": "2026-11-30"},
     "ball_run": {"version": 6, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/ball_run.pck", "scene": "res://scenes/games/ball_run/ball_run.tscn", "updated": "2026-12-05"},
