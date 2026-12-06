@@ -42,6 +42,25 @@ const WIN_WORDS := ["YOU WIN!", "VICTORY!", "GREAT JOB!", "CONGRATS!", "GOOD JOB
 ## Recorded sounds from the shared library: string creak, release whoosh, hit thunk, miss thud.
 const SoundLib = preload("res://scripts/games/archery/sound_lib.gd")
 
+## Owner 2026-12-05 ("do it all"): distance ends, gold streaks, Bingo, Rush with a moving bonus
+## target, bows earned by play. Camera at rest: closer at short range (ZOOM_DIST per distance).
+const ZOOM_DIST := {18: 1.55, 30: 1.3, 50: 1.12, 70: 1.0}
+const RUSH_TIME := 60.0
+const RUSH_SHOW := 0.75
+## Bows (earned, never bought): sway = share of the hand shake, wind = share of the wind's push.
+## need = [stat, amount] to unlock. Only the human shooter's bow; the computer always uses Oak.
+const BOWS := [
+	{"name": "Oak Longbow", "icon": "🏹", "sway": 1.0, "wind": 1.0, "need": ["", 0], "how": "Your first bow."},
+	{"name": "Yew Recurve", "icon": "🎐", "sway": 0.75, "wind": 1.0, "need": ["Wins", 3], "how": "Win 3 matches against the computer."},
+	{"name": "Hunter's Composite", "icon": "🦌", "sway": 0.9, "wind": 0.7, "need": ["Golds", 25], "how": "Hit 25 golds (9 or 10)."},
+	{"name": "Champion's Bow", "icon": "👑", "sway": 0.7, "wind": 0.75, "need": ["Wins (Hard)", 1], "how": "Beat the computer on Hard."},
+]
+const BOW_FILE := "user://archery_bow.json"
+var bow := 0
+var game_mode := "duel"   # duel / bingo / rush (ArcheryEngine.mode)
+var show_time := SHOW_TIME
+var gold_t := -1.0        # gold burst clock (screen effect)
+
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
@@ -167,6 +186,8 @@ func _build_ui() -> void:
 	for i in LEVELS.size():
 		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "row": "cpu",
 			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
+	modes.append({"text": "🎲 Bingo", "sub": "Fill a line on your card", "row": "cpu", "color": HomeKit.GOLD,"action": _new_game.bind(1, "bingo")})
+	modes.append({"text": "⏱ Rush", "sub": "60 seconds, every hit counts", "row": "cpu", "color": HomeKit.CYAN, "action": _new_game.bind(0, "rush")})
 	modes.append({"text": "👥 2 Players", "sub": "Pass the phone", "multi": true, "action": _new_game.bind(-1)})
 	home = HomeKit.new({
 		# Owner's range picture behind a compact menu, the cut-out title as the logo.
@@ -185,8 +206,10 @@ func _build_ui() -> void:
 		"logo": _draw_home_logo,
 		"modes": modes,
 		"restart": _restart,
-		"board": "Wins",
-		"board_note": "Games won against the computer, at any level.",
+		# (Was "Wins" / "Games won against the computer, at any level." until 2026-12-05.)
+		"board": "Best score",
+		"board_note": "Best Rush score: points in 60 seconds.",
+		"options": _add_bow_options,
 	})
 	add_child(home)
 	if info:
@@ -197,12 +220,16 @@ func _build_ui() -> void:
 
 # ---------- flow ----------
 
-func _new_game(level: int) -> void:
+func _new_game(level: int, p_mode: String = "duel") -> void:
 	cpu_level = level
+	game_mode = p_mode
 	_restart()
 
 func _restart() -> void:
-	engine.reset()
+	_load_bow()
+	engine.reset(0, game_mode)
+	show_time = RUSH_SHOW if game_mode == "rush" else SHOW_TIME
+	gold_t = -1.0
 	# Play starts over the same range picture: the title fades off it (from the Landing and
 	# from the end screen alike).
 	title_a = 1.0 if (state == "idle" or state == "end") and not started else 0.0
@@ -246,8 +273,16 @@ func _on_ready() -> void:
 
 func _fire(at: Vector2) -> void:
 	prev_shot = last_shot
-	last_shot = engine.shoot(at)
+	# The shooter's bow eases the wind (the computer shoots plain Oak).
+	engine.wind_k = 1.0 if _cpu_turn() else float(BOWS[bow]["wind"])
+	var d: int = engine.dist
+	last_shot = engine.shoot(at, engine.rush_time + FLY_TIME if game_mode == "rush" else -1.0)
 	last_shot["aim"] = at
+	last_shot["dist"] = d
+	if bool(last_shot.get("gold", false)) and not _cpu_turn_of(int(last_shot["player"])):
+		_count("Golds")
+		if info:
+			info.high("Best gold streak", int(last_shot["streak"]))
 	state = "fly"
 	fly_t = 0.0
 	SoundLib.play(self, "sword/swing_dagger", -4.0)
@@ -263,6 +298,17 @@ func _process(delta: float) -> void:
 	if voodoo_on:
 		_dark_step(delta)
 	sway_t += delta
+	if gold_t >= 0.0:
+		gold_t += delta
+		if gold_t > 1.4:
+			gold_t = -1.0
+	if game_mode == "rush" and state != "pass" and state != "cpu":
+		engine.rush_tick(delta)
+		if engine.rush_time >= RUSH_TIME and (state == "idle" or state == "draw"):
+			engine.finish_rush()
+			dragging = false
+			_game_over()
+			return
 	match state:
 		"draw":
 			hold_t += delta
@@ -273,13 +319,19 @@ func _process(delta: float) -> void:
 				show_t = 0.0
 				if voodoo_on:
 					_on_dark_hit()
+				if bool(last_shot.get("gold", false)) or bool(last_shot.get("bonus", false)):
+					gold_t = 0.0
+					if not voodoo_on:   # Skull mode rings its own bell on a bullseye
+						SoundLib.play(self, "impact/bell_heavy", -10.0)
 				if int(last_shot["pts"]) > 0:
 					SoundLib.play(self, "impact/wood_medium")
 				else:
 					SoundLib.play(self, "impact/soft_medium")
 		"show":
 			show_t += delta
-			if show_t >= SHOW_TIME:
+			if show_t >= show_time:
+				if game_mode == "rush" and engine.rush_time >= RUSH_TIME:
+					engine.finish_rush()
 				if engine.over:
 					_game_over()
 				else:
@@ -300,6 +352,19 @@ func _game_over() -> void:
 	end_t = 0.0
 	var w: int = engine.winner
 	var msg: String
+	if game_mode == "rush":
+		_rush_over()
+		return
+	if game_mode == "bingo" and w >= 0 and w < 2 and not engine.bingo_line.is_empty():
+		end_word = tr("BINGO!") if w == 0 else tr("BOT BINGO!")
+		if info:
+			info.result("win" if w == 0 else "loss")
+			_drop_party()
+			if w == 0:
+				info.add("Bingo wins")
+		end_score.text = tr("Marks %d : %d") % [engine.score[0], engine.score[1]]
+		end_card.visible = false
+		return
 	if w == 2:
 		end_word = tr("DRAW!")
 	elif cpu_level >= 0 and w == 1:
@@ -338,8 +403,102 @@ func _game_over() -> void:
 			# No info.celebrate() here: the result word + card are enough (owner 2026-12-02).
 	# The card shows the score and the tally; the result itself is the big word at the top.
 	var tally: String = msg.get_slice("\n", 1) if "\n" in msg else ""
-	end_score.text = "%d : %d" % [engine.score[0], engine.score[1]] + ("\n" + tally if tally != "" else "")
+	var lead := tr("Marks %d : %d") % [engine.score[0], engine.score[1]] if game_mode == "bingo" else "%d : %d" % [engine.score[0], engine.score[1]]
+	end_score.text = lead + ("\n" + tally if tally != "" else "")
 	end_card.visible = false  # _end_step slides it in once the title is back
+
+## Rush over: the score is the result; it goes on the 🏆 board as "Best score".
+func _rush_over() -> void:
+	var total: int = engine.score[0]
+	var best := false
+	if info:
+		best = info.high("Best score", total)
+		info.add("Rush runs")
+	end_word = tr("NEW BEST!") if best else tr("TIME!")
+	end_score.text = tr("%d points") % total + "\n" + tr("Arrows %d · Bonus hits %d") % [engine.shots[0].size(), engine.bonus_hits]
+	end_card.visible = false
+
+func _drop_party() -> void:
+	# The shared victory show would stack on our result word and card (owner 2026-12-02).
+	var party = info.get("_party")
+	if party is Node:
+		party.queue_free()
+		info.set("_party", null)
+
+func _cpu_turn() -> bool:
+	return _cpu_turn_of(engine.turn)
+
+func _cpu_turn_of(p: int) -> bool:
+	return cpu_level >= 0 and game_mode != "rush" and p == 1
+
+func _count(key: String) -> void:
+	if info:
+		info.add(key)
+
+# ---------- bows ----------
+
+func _bow_unlocked(i: int) -> bool:
+	var need: Array = BOWS[i]["need"]
+	if str(need[0]) == "":
+		return true
+	if info == null or not info.has_method("get_stat"):
+		return false
+	return int(info.get_stat(str(need[0]), 0)) >= int(need[1])
+
+func _load_bow() -> void:
+	bow = 0
+	var f := FileAccess.open(BOW_FILE, FileAccess.READ)
+	if f:
+		var d: Variant = JSON.parse_string(f.get_as_text())
+		if d is Dictionary:
+			bow = clampi(int(d.get("bow", 0)), 0, BOWS.size() - 1)
+	if not _bow_unlocked(bow):
+		bow = 0
+
+func _save_bow() -> void:
+	var f := FileAccess.open(BOW_FILE, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"bow": bow}))
+
+## ⚙ Options: the bow picker. Locked bows say how to earn them.
+func _add_bow_options(body: VBoxContainer) -> void:
+	_load_bow()
+	_bow_btns.clear()
+	body.add_child(home._section(tr("🏹 Bow")))
+	for i in BOWS.size():
+		var b: Dictionary = BOWS[i]
+		var open := _bow_unlocked(i)
+		var txt := "%s %s" % [b["icon"], tr(str(b["name"]))]
+		if i == bow:
+			txt = "✔ " + txt
+		var btn: Button = HomeKit.neon_button(txt, HomeKit.GO if i == bow else HomeKit.BUTTON, 24, 60)
+		btn.disabled = not open
+		btn.pressed.connect(_pick_bow.bind(i))
+		btn.set_meta("bow", i)
+		_bow_btns.append(btn)
+		body.add_child(btn)
+		var perks: Array = []
+		if float(b["sway"]) < 1.0:
+			perks.append(tr("steadier aim (%d%% less shake)") % int(round((1.0 - float(b["sway"])) * 100.0)))
+		if float(b["wind"]) < 1.0:
+			perks.append(tr("cuts the wind (%d%% less drift)") % int(round((1.0 - float(b["wind"])) * 100.0)))
+		var line := ", ".join(perks) if not perks.is_empty() else tr("No bonus: pure skill.")
+		if not open:
+			line = "🔒 " + tr(str(b["how"])) + " " + line
+		body.add_child(HomeKit.label(line, 21, Color(0.75, 0.8, 0.9), true))
+
+var _bow_btns: Array = []
+
+func _pick_bow(i: int) -> void:
+	if not _bow_unlocked(i):
+		return
+	bow = i
+	_save_bow()
+	for btn in _bow_btns:
+		if is_instance_valid(btn):
+			var j: int = btn.get_meta("bow")
+			var b: Dictionary = BOWS[j]
+			btn.text = ("✔ " if j == bow else "") + "%s %s" % [b["icon"], tr(str(b["name"]))]
 
 ## After the match: the camera is already back out on the range; the title fades in, then the
 ## result card slides in from the right edge.
@@ -397,7 +556,7 @@ func _on_input(event: InputEvent) -> void:
 
 func _sway() -> Vector2:
 	var lv := _lv()
-	var amp := minf(0.04 + 0.025 * hold_t, 0.22) * float(SWAY_K[lv])
+	var amp := minf(0.04 + 0.025 * hold_t, 0.22) * float(SWAY_K[lv]) * float(BOWS[bow]["sway"])
 	var sp := 0.8 + 0.25 * lv  # harder = quicker shake too
 	return Vector2(sin(sway_t * 1.9 * sp), cos(sway_t * 2.6 * sp + 1.0)) * amp
 
@@ -445,19 +604,36 @@ func _fly_pos(t: float) -> Vector2:
 ## Camera: [zoom, focus (world), anchor (screen)]: world point `focus` is drawn at `anchor`.
 ## Aiming = whole range from the shooting line. Flight = rides along with the arrow and pushes
 ## in; "show" holds on the hit, then eases back out.
+## At rest the camera sits closer at short range (ZOOM_DIST, about the target): the shot's
+## zoom blends in from there and eases back out to the next arrow's distance. As [zoom,
+## focus, anchor] with focus = 0, anchor = the offset (screen = offset + world * zoom).
 func _cam() -> Array:
 	var c := _tc()
+	var z0: float = ZOOM_DIST.get(engine.dist, 1.0) if started or state == "end" else 1.0
+	if state == "end":
+		z0 = 1.0
+	var rest := [z0, Vector2.ZERO, c - c * z0]
 	if last_shot.is_empty() or (state != "fly" and state != "show"):
-		return [1.0, c, c]
+		return rest
 	var hit: Vector2 = c + (last_shot["pos"] as Vector2) * _target_r()
 	var mid := Vector2(size.x * 0.5, size.y * 0.5)
+	var shot_cam: Array
+	var e: float
 	if state == "fly":
 		var t := _fly_k()
-		var e := t * t * (3.0 - 2.0 * t)
-		return [lerpf(1.0, ZOOM_MAX, e), _fly_pos(t), _nock_tip().lerp(mid, e)]
-	var k := clampf((SHOW_TIME - show_t) / 0.45, 0.0, 1.0)
-	k = k * k * (3.0 - 2.0 * k)
-	return [lerpf(1.0, ZOOM_MAX, k), hit, hit.lerp(mid, k)]
+		e = t * t * (3.0 - 2.0 * t)
+		shot_cam = [lerpf(1.0, ZOOM_MAX, e), _fly_pos(t), _nock_tip().lerp(mid, e)]
+		var zs: float = ZOOM_DIST.get(int(last_shot.get("dist", 30)), 1.0)
+		rest = [zs, Vector2.ZERO, c - c * zs]
+	else:
+		e = clampf((show_time - show_t) / minf(0.45, show_time * 0.6), 0.0, 1.0)
+		e = e * e * (3.0 - 2.0 * e)
+		shot_cam = [lerpf(1.0, ZOOM_MAX, e), hit, hit.lerp(mid, e)]
+	# Blend rest -> shot by e (both as offset + zoom).
+	var zs2: float = shot_cam[0]
+	var os2: Vector2 = (shot_cam[2] as Vector2) - (shot_cam[1] as Vector2) * zs2
+	var z := lerpf(float(rest[0]), zs2, e)
+	return [z, Vector2.ZERO, (rest[2] as Vector2).lerp(os2, e)]
 
 func _to_screen(p: Vector2) -> Vector2:
 	var cam := _cam()
@@ -522,6 +698,8 @@ func _draw() -> void:
 		_draw_torch()
 	elif ca < 0.5:   # the range's flag doesn't belong in the close-up
 		_draw_flag()
+	if game_mode == "rush" and started:
+		_draw_bonus_target()
 	_draw_arrows()
 	if voodoo_on:
 		_draw_dark_fx()
@@ -529,11 +707,48 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if voodoo_on and light_t > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.85, 1.0, light_t * 1.6))
+	_draw_gold_burst()
 	_draw_score_pop()
 	_draw_bow()
 	if state != "end" and title_a < 0.35:
 		_draw_hud()  # waits for the title to fade off first
 	_draw_title()
+
+## Rush: the small bonus target swinging on a rope above the board (worth BONUS_PTS). It is
+## where it is now; an arrow takes about a second to get there, so lead it.
+func _draw_bonus_target() -> void:
+	var t: float = engine.rush_time
+	if not ArcheryEngine.bonus_live(t):
+		return
+	var c := _tc()
+	var r := _target_r()
+	var b: Vector2 = c + ArcheryEngine.bonus_at(t) * r
+	var br := ArcheryEngine.BONUS_R * r
+	var appear := clampf((t - 10.0) / 0.6, 0.0, 1.0)
+	var top := Vector2(c.x, c.y + (ArcheryEngine.BONUS_Y - ArcheryEngine.BONUS_SWING * 1.4) * r)
+	draw_line(top, b, Color(0.25, 0.18, 0.1, 0.8 * appear), maxf(1.5, r * 0.03))
+	var cols := [Color("f4efe4"), Color("2c3550"), Color("1fb6ea"), Color("ee5545"), Color("fdc650")]
+	for i in 5:
+		draw_circle(b, br * (1.0 - i * 0.2), Color(cols[i], appear))
+	draw_arc(b, br, 0.0, TAU, 32, Color(0.1, 0.08, 0.06, appear), maxf(1.5, r * 0.025))
+	var f := ThemeDB.fallback_font
+	draw_string(f, b + Vector2(-br, -br - 6.0), "+%d" % ArcheryEngine.BONUS_PTS, HORIZONTAL_ALIGNMENT_CENTER, br * 2.0, int(maxf(12.0, br * 0.55)), Color(1, 0.9, 0.4, appear))
+
+## A gold (9-10) or a bonus hit: rays and a glow burst out from the hit (screen space).
+func _draw_gold_burst() -> void:
+	if gold_t < 0.0 or last_shot.is_empty():
+		return
+	var at := _to_screen(_tc() + (last_shot["pos"] as Vector2) * _target_r())
+	var k := gold_t / 1.4
+	var a := 1.0 - k
+	var lines := PackedVector2Array()
+	var n := 14
+	for i in n:
+		var ang := i * TAU / n + gold_t * 0.8
+		var d := Vector2(cos(ang), sin(ang))
+		lines.append(at + d * (40.0 + k * 220.0))
+		lines.append(at + d * (90.0 + k * 330.0))
+	draw_multiline(lines, Color(1.0, 0.85, 0.3, a), 6.0)
 
 ## Blocky flat tree: trunk with a branch, two-tone canopy blocks.
 func _tree(foot: Vector2, s: float) -> void:
@@ -806,7 +1021,7 @@ func _draw_arrows() -> void:
 	if state == "fly" and not last_shot.is_empty():
 		_draw_flying(P_COLORS[int(last_shot["player"])])
 	if state == "show" and not last_shot.is_empty():
-		var a := 1.0 - show_t / SHOW_TIME
+		var a := 1.0 - show_t / show_time
 		var at: Vector2 = c + last_shot["pos"] * r
 		draw_arc(at, r * 0.12 + show_t * r * 0.25, 0.0, TAU, 32, Color(1, 0.8, 0.3, a), r * 0.06)
 
@@ -840,13 +1055,32 @@ func _draw_score_pop() -> void:
 	if state != "show" or last_shot.is_empty():
 		return
 	var pts: int = last_shot["pts"]
-	var a := 1.0 - show_t / SHOW_TIME
+	var a := 1.0 - show_t / show_time
 	var at := _to_screen(_tc() + (last_shot["pos"] as Vector2) * _target_r())
 	var f := ThemeDB.fallback_font
 	var txt := "+%d" % pts if pts > 0 else tr("Miss")
+	if game_mode == "bingo" and pts > 0:
+		txt = tr("%d ✔") % pts if int(last_shot.get("mark", -1)) >= 0 else str(pts)
 	var p := at + Vector2(-40, -60 - show_t * 40)
 	draw_string_outline(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, 10, Color(0.1, 0.15, 0.25, a))
 	draw_string(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color(1, 1, 1, a))
+	# Gold streak call-outs (owner 2026-12-05): PERFECT! on a 10, a growing streak count.
+	var big := ""
+	if bool(last_shot.get("bonus", false)):
+		big = tr("BONUS!")
+	elif pts >= 10:
+		big = tr("PERFECT!")
+	elif pts >= ArcheryEngine.GOLD:
+		big = tr("GOLD!")
+	var st := int(last_shot.get("streak", 0))
+	if big != "" and st >= 2:
+		big += "  🔥 x%d" % st
+	if big != "":
+		var pop := 1.0 + 0.3 * maxf(0.0, 1.0 - show_t * 5.0)
+		var fs := int(60 * pop)
+		var y := size.y * 0.34
+		draw_string_outline(f, Vector2(0, y), big, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 12, Color(0.35, 0.15, 0.0, a))
+		draw_string(f, Vector2(0, y), big, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1.0, 0.85, 0.3, a))
 
 func _draw_crosshair() -> void:
 	if state != "idle" and state != "draw" and state != "cpu":
@@ -950,8 +1184,13 @@ func _draw_hud() -> void:
 	var w := size.x
 	var pw := minf(w * 0.56, 520.0)
 	var px := (w - pw) * 0.5
+	var sub := Color(0.9, 0.9, 1.0, 0.85) if voodoo_on else Color(0.1, 0.2, 0.3, 0.85)
+	if game_mode == "rush":
+		_draw_rush_hud(f, px, pw, sub)
+		_draw_wind_pill(f, true)
+		return
 	draw_style_box(panel_box, Rect2(px, 24, pw, 104))
-	var lvl: String = LEVELS[cpu_level] if cpu_level >= 0 else "2P"
+	var lvl: String = "Bingo" if game_mode == "bingo" else (LEVELS[cpu_level] if cpu_level >= 0 else "2P")
 	draw_string(f, Vector2(px, 52), tr(lvl).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, pw, 22, Color(0.8, 0.82, 0.88))
 	draw_string(f, Vector2(px, 108), "VS", HORIZONTAL_ALIGNMENT_CENTER, pw, 40, Color.WHITE)
 	draw_string(f, Vector2(px + 18, 62), _name_of(0), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, P_COLORS[0])
@@ -968,12 +1207,50 @@ func _draw_hud() -> void:
 		turn_txt = tr("YOUR TURN") if _name_of(engine.turn) == tr("YOU") else tr("%s'S TURN") % _name_of(engine.turn)
 	draw_style_box(panel_box, Rect2(px, 140, pw, 70))
 	draw_string(f, Vector2(px, 190), turn_txt, HORIZONTAL_ALIGNMENT_CENTER, pw, 40, P_COLORS[engine.turn])
-	draw_string(f, Vector2(px, 232), tr("Arrows left: %d / %d") % [engine.arrows_left(engine.turn), ArcheryEngine.ARROWS + engine.sudden_round],
-		HORIZONTAL_ALIGNMENT_CENTER, pw, 24, Color(0.9, 0.9, 1.0, 0.85) if voodoo_on else Color(0.1, 0.2, 0.3, 0.85))
-	# Wind pill under the board.
+	var per: int = ArcheryEngine.BINGO_ARROWS if game_mode == "bingo" else ArcheryEngine.ARROWS + engine.sudden_round
+	draw_string(f, Vector2(px, 232), tr("Arrows left: %d / %d") % [engine.arrows_left(engine.turn), per] + "   📏 " + tr("%d m") % engine.dist,
+		HORIZONTAL_ALIGNMENT_CENTER, pw, 24, sub)
+	if game_mode == "bingo":
+		_draw_bingo_cards(f)
+	_draw_wind_pill(f, false)
+
+## Rush: points, the clock, the distance, the gold streak.
+func _draw_rush_hud(f: Font, px: float, pw: float, sub: Color) -> void:
+	draw_style_box(panel_box, Rect2(px, 24, pw, 104))
+	var left := maxf(0.0, RUSH_TIME - engine.rush_time)
+	draw_string(f, Vector2(px + 18, 56), tr("RUSH"), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.8, 0.82, 0.88))
+	draw_string(f, Vector2(px + 18, 112), str(engine.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 54, P_COLORS[0])
+	var tc := Color("ff6a5c") if left < 10.0 else Color.WHITE
+	draw_string(f, Vector2(px, 100), "⏱ %d" % int(ceil(left)), HORIZONTAL_ALIGNMENT_RIGHT, pw - 18, 50, tc)
+	var line := "📏 " + tr("%d m") % engine.dist
+	if int(engine.streak[0]) >= 2:
+		line += "   🔥 x%d" % int(engine.streak[0])
+	draw_string(f, Vector2(px, 160), line, HORIZONTAL_ALIGNMENT_CENTER, pw, 28, sub)
+
+## Bingo: both cards, small, under the score panel (yours left, the bot's right).
+func _draw_bingo_cards(f: Font) -> void:
+	var cs := minf(size.x * 0.06, 46.0)
+	var y0 := 260.0
+	for p in 2:
+		var x0 := 20.0 if p == 0 else size.x - 20.0 - cs * 3.0
+		draw_string(f, Vector2(x0, y0 - 6), _name_of(p), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, P_COLORS[p])
+		for i in 9:
+			var r := Rect2(x0 + (i % 3) * cs, y0 + (i / 3) * cs, cs - 3.0, cs - 3.0)
+			var on: bool = engine.marks[p][i]
+			var win: bool = p == engine.winner and engine.bingo_line.has(i)
+			draw_rect(r, (Color(1.0, 0.8, 0.25) if win else P_COLORS[p]) if on else Color(0.12, 0.15, 0.22, 0.85))
+			draw_string(f, r.position + Vector2(0, cs * 0.68), str(engine.cards[p][i]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(cs * 0.5), Color.WHITE)
+	if engine.turn == 0 and (state == "idle" or state == "draw"):
+		draw_string(f, Vector2(20, y0 + cs * 3.0 + 30), tr("You need: %d") % engine.bingo_want(0), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 0.9, 0.5))
+
+## Wind pill above the board (Rush: below it, the bonus target swings above).
+func _draw_wind_pill(f: Font, below: bool) -> void:
 	if state == "fly" or state == "show":
 		return
-	var wc := Vector2(w * 0.5, _tc().y - _target_r() * 1.18 - 60.0)
+	var w := size.x
+	var z: float = _cam()[0]
+	var rr := _target_r() * z
+	var wc := Vector2(w * 0.5, _tc().y + rr * 1.9 + 40.0) if below else Vector2(w * 0.5, _tc().y - rr * 1.18 - 60.0)
 	draw_style_box(panel_box, Rect2(wc.x - 110, wc.y - 34, 220, 68))
 	var dir := signf(engine.wind)
 	var strong := absf(engine.wind) / ArcheryEngine.WIND_MAX

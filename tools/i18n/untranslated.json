@@ -292,9 +292,6 @@
  "Agosto": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Aim slightly upwind: if the wind blows right, put the crosshair left of the middle.": [
-  "scripts\\games\\archery\\archery_help.gd"
- ],
  "Al rojo vivo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -312,9 +309,6 @@
  ],
  "April": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Archers read the wind by watching flags and grass, then aim off to cancel the drift.": [
-  "scripts\\games\\archery\\archery_help.gd"
  ],
  "Artista del carbón": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -354,10 +348,6 @@
  ],
  "Ben": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Best match score": [
-  "scripts\\games\\archery\\archery_game.gd",
-  "scripts\\games\\archery\\archery_help.gd"
  ],
  "Bien alimentado": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -517,9 +507,6 @@
  "Diciembre": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Don't hold too long: the shake grows the longer you wait.": [
-  "scripts\\games\\archery\\archery_help.gd"
- ],
  "Día de eclipse": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -666,9 +653,6 @@
  "IQ*": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
- "If you tie, a sudden-death shoot-off decides it.": [
-  "scripts\\games\\archery\\archery_help.gd"
- ],
  "Ilka": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
@@ -788,9 +772,6 @@
  "Moda ermitaña": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
- "Modern Olympic archery targets have ten scoring rings, and the gold centre is worth 10.": [
-  "scripts\\games\\archery\\archery_help.gd"
- ],
  "Molino de viento": [
   "scripts\\games\\wilson\\wilson_projects.gd"
  ],
@@ -849,9 +830,6 @@
  "Otra vez con filo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
- "Out-shoot your opponent: most points after six arrows each wins.": [
-  "scripts\\games\\archery\\archery_help.gd"
- ],
  "Papa caliente": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -882,9 +860,6 @@
  "Planeador: Plan Z de escape": [
   "scripts\\games\\wilson\\wilson_projects.gd"
  ],
- "Play the computer (Easy, Normal, Hard) or pass the phone for two players.": [
-  "scripts\\games\\archery\\archery_help.gd"
- ],
  "Pole position": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -899,9 +874,6 @@
  ],
  "Puro genio": [
   "scripts\\games\\wilson\\wilson_quests.gd"
- ],
- "Put a finger down anywhere and drag to move the crosshair. Let go to fire.": [
-  "scripts\\games\\archery\\archery_help.gd"
  ],
  "Quin": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1025,9 +997,6 @@
  "Start-Process -FilePath $e -WorkingDirectory (Split-Path $e)": [
   "scripts\\common\\pc_updater.gd"
  ],
- "Strong wind is worth reading carefully; calm turns are a chance to score big.": [
-  "scripts\\games\\archery\\archery_help.gd"
- ],
  "Study the plants (+Foraging)": [
   "scripts\\games\\wilson\\wilson_game.gd"
  ],
@@ -1060,12 +1029,6 @@
  ],
  "Tesoro de la marea baja": [
   "scripts\\games\\wilson\\wilson_quests.gd"
- ],
- "The middle ring is worth 10, the outer ring 1. Miss the rings and you score 0.": [
-  "scripts\\games\\archery\\archery_help.gd"
- ],
- "The wind pushes the arrow sideways: the pill shows its strength and direction. Aim into the wind to cancel it out.": [
-  "scripts\\games\\archery\\archery_help.gd"
  ],
  "Toma 2 siestas": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -1129,12 +1092,6 @@
  ],
  "Yoga en la playa": [
   "scripts\\games\\wilson\\wilson_quests.gd"
- ],
- "You and your opponent take turns. Each of you fires six arrows at the target.": [
-  "scripts\\games\\archery\\archery_help.gd"
- ],
- "Your hands shake a little, and the longer you hold the more it shakes. Aim, then release.": [
-  "scripts\\games\\archery\\archery_help.gd"
  ],
  "Yuki": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
