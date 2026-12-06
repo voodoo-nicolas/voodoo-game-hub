@@ -41,7 +41,10 @@ func setup(e) -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_energy = 0.7
-	env.glow_enabled = true
+	# Glow loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52,
+	# 2020 driver: the app dies ~10 s into play, 2026-12-06), so those phones go without it.
+	var gpu_name := RenderingServer.get_video_adapter_name()
+	env.glow_enabled = not ("Adreno" in gpu_name and gpu_name.to_int() < 700)
 	env.glow_intensity = 0.7
 	env.glow_hdr_threshold = 1.0
 	env.fog_enabled = true

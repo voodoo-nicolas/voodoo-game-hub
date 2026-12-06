@@ -340,7 +340,10 @@ func _build_world() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.0
-	env.glow_enabled = true
+	# Glow loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52,
+	# 2020 driver: the app dies ~10 s into play, 2026-12-06), so those phones go without it.
+	var gpu_name := RenderingServer.get_video_adapter_name()
+	env.glow_enabled = not ("Adreno" in gpu_name and gpu_name.to_int() < 700)
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.05
 	env.glow_hdr_threshold = 1.3
