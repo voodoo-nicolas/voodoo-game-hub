@@ -8,6 +8,8 @@ extends Control
 ## Landing menu style: S2 Center Ring (docs/MENU_STYLES.md) -- the last two games added use
 ## "stickers" (mini_golf_3d) and S3 rail (hesperia).
 
+## Recorded sounds from the shared library (knock when blocked, whoosh on exit); UI and win stay synth.
+const SoundLib = preload("res://scripts/games/arrow_cube/sound_lib.gd")
 const MenuStyles = preload("res://scripts/games/arrow_cube/menu_styles.gd")
 const E = preload("res://scripts/games/arrow_cube/arrow_cube_engine.gd")
 const World = preload("res://scripts/games/arrow_cube/arrow_cube_world.gd")
@@ -433,7 +435,7 @@ func _on_arrow_tapped(id: int, head: int) -> void:
 		for p in r.paths:
 			path += p
 		world.bump(id, int(a.heads[clampi(head, 0, a.heads.size() - 1)].dir), path)
-		_sfx("invalid")
+		SoundLib.play(self, "impact/wood_light", -2.0)  # blocked: it knocks into another arrow
 		_buzz(40)
 		_update_hud()
 		_save_game()
@@ -445,7 +447,7 @@ func _on_arrow_tapped(id: int, head: int) -> void:
 			world.fly_away(id, int(r.get("dir", a.heads[0].dir)))
 		else:  # snake move: slides along its bends and off the edge
 			world.slither(before, int(r.head), r.paths[0], int(r.get("dir", before.heads[0].dir)), true)
-		_sfx("place")
+		SoundLib.play(self, "sword/swing_dagger", -10.0)  # whooshes off the shape
 		_buzz(12)
 		if info:
 			info.add("Arrows cleared")

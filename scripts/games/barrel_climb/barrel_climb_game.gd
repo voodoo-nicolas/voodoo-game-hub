@@ -211,8 +211,11 @@ func _build_ui() -> void:
 			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S3 Rail List; colours palette rust/gold/steel blue.
-		"landing": "rail",
-		"landing_style": MenuStyles,
+		# Owner's picture (2026-12-02), title painted in it. Was: the S3 Rail List style.
+		# "landing": "rail",
+		# "landing_style": MenuStyles,
+		"title": " ",
+		"art_title": [0.125, 0.38],
 		"title_font": "res://games/barrel_climb/title.ttf",
 		"title_colors": [Color("ff6a2e"), Color("ffc83c"), Color("3e9cff")],
 		"landing_colors": [Color("140a06"), Color("2a1a10")],
@@ -222,7 +225,8 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": GIRDER,
-		"art": "res://games/barrel_climb/landing_bg.jpg",
+		# "art": "res://games/barrel_climb/landing_bg.jpg",
+		"art": "res://games/barrel_climb/landing_owner.jpg",
 		"solo_heading": "Play",
 		"subtitle": "The Bone King has the doll. Dodge the barrels, climb to the top.",
 		# "logo": _draw_home_logo,  # off 2026-11-25: its neon girders and see-through King smeared over the painted Landing picture

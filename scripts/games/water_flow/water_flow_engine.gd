@@ -18,6 +18,13 @@ const FRICTION := 0.998
 const SLIDE := 0.98         # speed kept per substep while touching a wall
 const PUSH_V := 60.0       # max speed one substep of drop-drop pushing may add
 
+## Levels with more than one glass or liquid (owner 2026-12-04): "glasses" lists every
+## glass as [x_centre, y_bottom, width, height, liquid], "taps" every tap as [x, y, liquid];
+## "glass" / "tap" stay the first of each (older code reads them). Liquid 0 = water,
+## 1 = orange juice. Each glass must fill to its line with ITS liquid; a glass with more
+## than SPOIL drops of the other liquid is spoiled. "need" is per glass.
+const SPOIL := 10
+
 ## Levels: tap [x, y], glass [x_centre, y_bottom, width, height], walls [[x0,y0,x1,y1], ...]
 ## (thick segments), need (fraction of DROPS in the glass), ink (max line length).
 const LEVELS := [
@@ -66,6 +73,24 @@ const LEVELS := [
 	{"tap": [520, 90], "glass": [175, 860, 85, 120], "walls": [[169, 608, 339, 549], [371, 489, 600, 449]], "need": 0.14, "ink": 1150},
 	{"tap": [520, 90], "glass": [211, 860, 96, 120], "walls": [[389, 318, 389, 492], [323, 388, 600, 377]], "need": 0.15, "ink": 1150},
 	{"tap": [80, 90], "glass": [499, 852, 102, 120], "walls": [[277, 449, 277, 659], [237, 684, 458, 673], [368, 314, 368, 501]], "need": 0.16, "ink": 1350},
+	# ---- levels 45+: two or three glasses, then two liquids (owner 2026-12-04); every one
+	# checked by tools/test_water_flow_multi.gd with a drawn solution ----
+	{"tap": [300, 90], "glass": [150, 860, 100, 120], "glasses": [[150, 860, 100, 120, 0], [450, 860, 100, 120, 0]], "walls": [], "need": 0.2, "ink": 1200},
+	{"tap": [300, 90], "glass": [120, 860, 100, 120], "glasses": [[120, 860, 100, 120, 0], [480, 600, 100, 120, 0]], "walls": [[200, 720, 600, 720]], "need": 0.2, "ink": 1200},
+	{"tap": [100, 90], "glass": [200, 560, 60, 70], "glasses": [[200, 560, 60, 70, 0], [420, 860, 100, 120, 0]], "walls": [[135, 420, 135, 560]], "need": 0.14, "ink": 1200},
+	{"tap": [300, 90], "glass": [100, 860, 90, 120], "glasses": [[100, 860, 90, 120, 0], [300, 860, 90, 120, 0], [500, 860, 90, 120, 0]], "walls": [], "need": 0.08, "ink": 1300},
+	{"tap": [250, 90], "glass": [110, 860, 100, 120], "taps": [[250, 90, 0], [350, 90, 1]], "glasses": [[110, 860, 100, 120, 0], [490, 860, 100, 120, 1]], "walls": [], "need": 0.18, "ink": 1200},
+	{"tap": [150, 90], "glass": [240, 860, 90, 120], "taps": [[150, 90, 0], [450, 90, 1]], "glasses": [[240, 860, 90, 120, 0], [520, 600, 90, 120, 1]], "walls": [[0, 500, 180, 540]], "need": 0.1, "ink": 1200},
+	{"tap": [250, 90], "glass": [110, 860, 100, 120], "taps": [[250, 90, 1], [350, 90, 0]], "glasses": [[110, 860, 100, 120, 1], [490, 860, 100, 120, 0]], "walls": [[0, 330, 90, 330], [510, 330, 600, 330], [230, 700, 370, 700]], "need": 0.15, "ink": 1000},
+	{"tap": [250, 90], "glass": [100, 520, 90, 110], "taps": [[250, 90, 0], [350, 90, 1]], "glasses": [[100, 520, 90, 110, 0], [500, 860, 90, 120, 1]], "walls": [[0, 620, 250, 620], [300, 250, 300, 500]], "need": 0.14, "ink": 1200},
+	# ---- 2026-12-05 (owner: more multi-glass / multi-liquid levels) ----
+	{"tap": [300, 90], "glass": [150, 860, 100, 120], "glasses": [[150, 860, 100, 120, 0], [450, 600, 100, 120, 0]], "walls": [], "need": 0.18, "ink": 1200},
+	{"tap": [300, 90], "glass": [480, 860, 100, 120], "glasses": [[480, 860, 100, 120, 0], [120, 600, 100, 120, 0]], "walls": [[400, 720, 0, 720]], "need": 0.2, "ink": 1200},
+	{"tap": [500, 90], "glass": [400, 560, 60, 70], "glasses": [[400, 560, 60, 70, 0], [180, 860, 100, 120, 0]], "walls": [[465, 420, 465, 560]], "need": 0.14, "ink": 1200},
+	{"tap": [250, 90], "glass": [110, 860, 100, 120], "taps": [[250, 90, 1], [350, 90, 0]], "glasses": [[110, 860, 100, 120, 1], [490, 860, 100, 120, 0]], "walls": [[0, 700, 50, 700]], "need": 0.18, "ink": 1200},
+	{"tap": [250, 90], "glass": [110, 700, 100, 120], "taps": [[250, 90, 0], [350, 90, 1]], "glasses": [[110, 700, 100, 120, 0], [490, 700, 100, 120, 1]], "walls": [], "need": 0.18, "ink": 1200},
+	{"tap": [450, 90], "glass": [360, 860, 90, 120], "taps": [[450, 90, 0], [150, 90, 1]], "glasses": [[360, 860, 90, 120, 0], [80, 600, 90, 120, 1]], "walls": [[600, 500, 420, 540]], "need": 0.1, "ink": 1200},
+	{"tap": [350, 90], "glass": [500, 520, 90, 110], "taps": [[350, 90, 0], [250, 90, 1]], "glasses": [[500, 520, 90, 110, 0], [100, 860, 90, 120, 1]], "walls": [[600, 620, 350, 620], [300, 250, 300, 500]], "need": 0.14, "ink": 1200},
 ]
 
 var level := 0
@@ -129,35 +154,83 @@ func pour() -> void:
 	if not pouring:
 		pouring = true
 
-## The glass as three thick segments (left wall, bottom, right wall).
-func glass_segs() -> Array:
-	var g: Array = spec().glass
+## Every tap as [x, y, liquid].
+func taps() -> Array:
+	var sp := spec()
+	if sp.has("taps"):
+		return sp.taps
+	return [[sp.tap[0], sp.tap[1], 0]]
+
+## Every glass as [x_centre, y_bottom, width, height, liquid].
+func glasses() -> Array:
+	var sp := spec()
+	if sp.has("glasses"):
+		return sp.glasses
+	var g: Array = sp.glass
+	return [[g[0], g[1], g[2], g[3], 0]]
+
+## Liquids in this level (1 or 2).
+func liquids() -> int:
+	var n := 1
+	for t in taps():
+		n = maxi(n, int(t[2]) + 1)
+	return n
+
+## The glass as three thick segments (left wall, bottom, right wall); gi = which glass.
+func glass_segs(gi: int = 0) -> Array:
+	var g: Array = glasses()[gi]
 	var cx: float = g[0]
 	var by: float = g[1]
 	var hw: float = g[2] / 2.0
 	var gh: float = g[3]
 	return [[Vector2(cx - hw - 8, by - gh), Vector2(cx - hw, by)], [Vector2(cx - hw, by), Vector2(cx + hw, by)], [Vector2(cx + hw, by), Vector2(cx + hw + 8, by - gh)]]
 
-func in_glass(p: Vector2) -> bool:
-	var g: Array = spec().glass
+## In glass gi (default: any glass).
+func in_glass(p: Vector2, gi: int = -1) -> bool:
+	if gi < 0:
+		for k in glasses().size():
+			if in_glass(p, k):
+				return true
+		return false
+	var g: Array = glasses()[gi]
 	return absf(p.x - float(g[0])) < float(g[2]) / 2.0 + 4.0 and p.y > float(g[1]) - float(g[3]) and p.y < float(g[1])
 
-func count_in_glass() -> int:
+## Drops of the glass's own liquid in glass gi (wrong = true: the other liquid).
+func count_in_glass(gi: int = 0, wrong: bool = false) -> int:
 	var n := 0
+	var col: int = int(glasses()[gi][4])
 	for d in drops:
-		if in_glass(d[0]):
+		if (int(d[2]) != col) == wrong and in_glass(d[0], gi):
 			n += 1
 	return n
 
+## How full glass gi is (1 = to its line).
+func glass_fill(gi: int) -> float:
+	return float(count_in_glass(gi)) / (float(DROPS) * float(spec().need))
+
+## The emptiest glass's fill: the level is won when this reaches 1.
 func fill() -> float:
-	return float(count_in_glass()) / (float(DROPS) * float(spec().need))
+	var f := INF
+	for gi in glasses().size():
+		f = minf(f, glass_fill(gi))
+	return f
+
+## The first glass with too much of the wrong liquid, or -1.
+func spoiled() -> int:
+	if liquids() < 2:
+		return -1
+	for gi in glasses().size():
+		if count_in_glass(gi, true) > SPOIL:
+			return gi
+	return -1
 
 func _all_segs() -> Array:
 	var out: Array = []
 	for w in spec().walls:
 		out.append([Vector2(w[0], w[1]), Vector2(w[2], w[3]), 9.0])
-	for gs in glass_segs():
-		out.append([gs[0], gs[1], 5.0])
+	for gi in glasses().size():
+		for gs in glass_segs(gi):
+			out.append([gs[0], gs[1], 5.0])
 	for l in lines:
 		for i in range(1, l.size()):
 			out.append([l[i - 1], l[i], LINE_T])
@@ -167,11 +240,12 @@ func step(dt: float) -> void:
 	if not pouring or finished:
 		return
 	var segs := _all_segs()
-	var tap: Array = spec().tap
+	var tl := taps()
 	pour_t += dt
 	while released < DROPS and released < int(pour_t * POUR_RATE):
 		# [2026-12-01] a tighter jet (was x +-6, vx +-20, vy 60) so the pour reads as one stream
-		drops.append([Vector2(float(tap[0]) + randf_range(-2, 2), float(tap[1]) + 20.0), Vector2(randf_range(-8, 8), 80.0)])
+		var tap: Array = tl[released % tl.size()]   # several taps take turns
+		drops.append([Vector2(float(tap[0]) + randf_range(-2, 2), float(tap[1]) + 20.0), Vector2(randf_range(-8, 8), 80.0), int(tap[2])])
 		released += 1
 	# [2026-12-01] owner: water went through the glass and drawn walls and the drops
 	# "did whatever they want". Now position-based: small substeps, drops push apart,
@@ -211,7 +285,7 @@ func step(dt: float) -> void:
 		settle_t = settle_t + dt if moving < 4 else 0.0
 		if settle_t > 1.0 or pour_t > 14.0:
 			finished = true
-			won = fill() >= 1.0
+			won = fill() >= 1.0 and spoiled() < 0
 
 ## Segments binned into SEG_CELL cells (by their box grown by the touch distance).
 const SEG_CELL := 40.0

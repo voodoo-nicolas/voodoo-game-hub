@@ -13,10 +13,20 @@ const HOW := [
 	"From wave 3, some missiles split into two on the way down.",
 	"After each wave, every city left and every unused shot earns a bonus. Every 10,000 points rebuilds a ruined city.",
 	"The game ends when the last city falls. ⏸ pauses; Resume on the Home screen restarts the wave you were on, with your cities and score.",
+	"🔥 RELOADED: four missions, from farm fields at dusk to a neon metropolis. Planes fly over and drop bombs or fire missiles.",
+	"RELOADED: tap the sky and your nearest ready cannon fires a shell there. A plane shot down is worth coins (most 10), a bomb or missile 1.",
+	"RELOADED: tap a build pad on the ground to build a cannon, upgrade it or sell it. Pads glow when you can afford something.",
+	"RELOADED: anything that lands damages the city and starts a fire. Fires drain 1 coin at a time (-1) until they burn out; the fire crew puts them out faster.",
+	# "RELOADED: Old Town adds the fire crew, Riverside City flak guns and flares (they lure missiles away), the Neon Metropolis SAM launchers.",
+	"RELOADED: build a whole defence system. Auto cannons and Civil Defence posts (they slowly repair the city while nothing is hitting it) from the start; Old Town adds drone bays and the fire crew; Riverside City flak guns, fortified towers (a machine-gun nest on the roof, a drone from Lv 3) and flares (they lure missiles away); the Neon Metropolis SAM launchers.",
+	"RELOADED: after the waves a boss ship comes in. Destroy it to clear the mission and open the next one. If the city reaches 0% the mission is lost; a mission you leave starts again from its beginning.",
 ]
 const TIPS := [
 	"One well-placed fireball in the middle of a group beats three rushed shots.",
 	"Use the base closest to the missile: its interceptor arrives sooner.",
 	"Save a few shots for the end of the wave — that's when the fast ones come.",
+	"RELOADED: an upgraded cannon reloads much faster. Two strong cannons can beat four weak ones.",
+	"RELOADED: a drone bay works for you while you aim: upgrade it for more ammo, a faster refill, then double damage.",
+	"RELOADED: shoot the plane before it drops its bombs: 10 coins, and no fires to pay for.",
 ]
-const STATS := ["Best score", "Highest wave", "Games played"]
+const STATS := ["Best score", "Highest wave", "Games played", "Best mission (Reloaded)", "Missions cleared (Reloaded)", "Missions lost (Reloaded)", "Best Reloaded score"]

@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/hero.webp-6ea23c1cfcd39df1822f22053585a8cf.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

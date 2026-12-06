@@ -276,6 +276,9 @@ func pastime_block(id: String, self_q = null) -> String:
 		if not any:
 			return "Nothing to tidy yet."
 	match id:
+		"grab_crab":
+			if not is_day():
+				return "The crabs sleep at night."
 		"fan_fire":
 			if not fire_lit():
 				return "The fire is not lit."

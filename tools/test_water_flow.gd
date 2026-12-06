@@ -18,6 +18,8 @@ func _init() -> void:
 	var last := int(args[1]) if args.size() > 1 else E.LEVELS.size() - 1
 	var fails := 0
 	for i in range(first, last + 1):
+		if E.LEVELS[i].has("glasses"):
+			continue   # several glasses / liquids: tools/test_water_flow_multi.gd checks those
 		var res := _solve(i)
 		print("level %d: %s" % [i + 1, res])
 		if not res.begins_with("ok"):

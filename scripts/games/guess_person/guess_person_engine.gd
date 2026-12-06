@@ -13,6 +13,8 @@ const FEATURES := {
 	"long": [true, false],
 	"eyes": ["brown", "blue", "green"],
 	"earrings": [true, false],
+	"gender": ["man", "woman"],
+	"tone": ["light", "medium", "dark"],
 }
 ## The questions, as [feature, value, EN text]. Text is translated in the game.
 const QUESTIONS := [
@@ -40,13 +42,29 @@ const QUESTIONS := [
 	["disguise", "eyepatch", "Do they wear an eye patch?"],
 	["disguise", "shades", "Do they wear sunglasses?"],
 	["tattoo", true, "Do they have a face tattoo?"],
+	# Classic again (owner 2026-12-05: gender and skin colour questions), appended so old saves keep their indexes:
+	["gender", "man", "Is it a man?"],
+	["gender", "woman", "Is it a woman?"],
+	["tone", "light", "Is their skin light?"],
+	["tone", "medium", "Is their skin medium?"],
+	["tone", "dark", "Is their skin dark?"],
 ]
+const CLASSIC2_Q := 23  # questions from here on are Classic too
 const DISGUISES := ["none", "none", "mask", "eyepatch", "shades"]
 const KILLER_Q := 14
 const WEAPONS := ["knife", "bat", "pistol", "crowbar"]
 const NAMES := ["Ana", "Ben", "Carla", "Dev", "Elsa", "Femi", "Gus", "Hana", "Ivo", "Jade", "Kofi", "Lena",
 	"Milo", "Nora", "Omar", "Pia", "Quin", "Rosa", "Sami", "Tara", "Umar", "Vera", "Wes", "Yuki"]
+## Names now follow the drawn gender (owner 2026-12-05); NAMES above still sets the count (24).
+const NAMES_W := ["Ana", "Carla", "Elsa", "Hana", "Jade", "Lena", "Nora", "Pia", "Rosa", "Tara", "Vera", "Yuki",
+	"Mia", "Zoe", "Ines", "Lucia", "Amara", "Sofia", "Bea", "Iris", "Gala", "Noor", "Kim", "Olga"]
+const NAMES_M := ["Ben", "Dev", "Femi", "Gus", "Ivo", "Kofi", "Milo", "Omar", "Quin", "Sami", "Umar", "Wes",
+	"Leo", "Max", "Raul", "Tom", "Hugo", "Pablo", "Theo", "Abe", "Joel", "Nico", "Rami", "Yan"]
 const SKINS := ["f6d2b8", "e8b48e", "c98e62", "9a6440", "6e4428", "f2c9a0"]
+## Skin hexes per tone question (owner 2026-12-05).
+const TONES := {"light": ["f6d2b8", "f2c9a0"], "medium": ["e8b48e", "c98e62"], "dark": ["9a6440", "6e4428"]}
+## Shirt colours (owner 2026-12-05: different coloured shirts). Not a question.
+const SHIRTS := ["3d6fd8", "d84a3d", "3da85a", "e8b02a", "8a4ad8", "2ab0b8", "e86aa8", "5a5a66", "f08a2a", "1e3a6a"]
 
 var rng := RandomNumberGenerator.new()
 var people: Array = []      # {"name", "hair", "glasses", "hat", "beard", "long", "eyes", "earrings", "skin"}
@@ -90,6 +108,12 @@ func _make_people() -> void:
 			p[f] = opts[rng.randi() % opts.size()]
 		if p.hair == "bald":
 			p.long = false
+		if p.gender == "woman":
+			p.beard = false
+			if p.hair == "bald" and rng.randf() < 0.85:  # few bald women, so the faces read at a glance
+				continue
+		elif p.long and rng.randf() < 0.5:  # fewer long-haired men, same reason
+			continue
 		if p.hat and p.hair == "bald" and rng.randf() < 0.5:
 			continue
 		var key := str(p)
@@ -101,8 +125,16 @@ func _make_people() -> void:
 		p["scar"] = rng.randf() < 0.4
 		p["tattoo"] = rng.randf() < 0.35
 		p["disguise"] = DISGUISES[rng.randi() % DISGUISES.size()]
-		p["skin"] = SKINS[rng.randi() % SKINS.size()]
-		p["name"] = NAMES[people.size()]
+		var tones: Array = TONES[p.tone]
+		p["skin"] = tones[rng.randi() % tones.size()]
+		p["shirt"] = SHIRTS[rng.randi() % SHIRTS.size()]
+		p["style"] = rng.randi() % 3  # hair cut, drawing only
+		var pool: Array = NAMES_W if p.gender == "woman" else NAMES_M
+		var n_same := 0
+		for q in people:
+			if q.gender == p.gender:
+				n_same += 1
+		p["name"] = pool[n_same]
 		people.append(p)
 
 ## The player picks who they are (the CPU must find this one).
@@ -111,7 +143,7 @@ func set_mine(i: int) -> void:
 
 ## Questions in play: Classic ones, plus the killer ones in skull mode.
 func usable(q: int) -> bool:
-	return killer or q < KILLER_Q
+	return killer or q < KILLER_Q or q >= CLASSIC2_Q
 
 func matches(person: int, q: int) -> bool:
 	var qq: Array = QUESTIONS[q]
@@ -194,6 +226,17 @@ func from_dict(d: Dictionary) -> void:
 			p["tattoo"] = false
 		if not p.has("disguise"):
 			p["disguise"] = "none"
+		if not p.has("gender"):
+			p["gender"] = "man" if p.beard or p.hair == "bald" else "woman"
+		if not p.has("tone"):
+			p["tone"] = "light"
+			for t in TONES:
+				if (TONES[t] as Array).has(str(p.get("skin", ""))):
+					p["tone"] = t
+		if not p.has("shirt"):
+			p["shirt"] = SHIRTS[str(p.name).hash() % SHIRTS.size()]
+		if not p.has("style"):
+			p["style"] = str(p.name).hash() % 3
 	my_secret = int(d.my_secret)
 	cpu_secret = int(d.cpu_secret)
 	my_up = d.my_up

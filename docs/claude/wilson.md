@@ -52,3 +52,8 @@ Owner's game, started 2026-11-08 (M0-M5 + Grand Projects built, **published as p
 - Not done: goal line and bag / craft / journal panel restyle, foreground water still a static pattern, nothing phone-tested, pack not bumped.
 - Screenshots: `python`-free, `godot --path . --resolution 1280x720 --audio-driver Dummy --script res://tools/shot_wilson.gd -- <dir>` (Dummy audio = silent). Run one Godot at a time: a stale one made `hub.py test` hang.
 - 2026-11-30 (owner): the ⏸ pause/menu button shows from the very start of the opening (was revealed by the tutorial step); `_apply_tut` forces vis.pause.
+
+## Skull mode + cloud save (2026-12-02)
+- Skull mode (`voodoo_on`, `_set_voodoo`): `_cursed_sky()` pulls the sky to purple / blood red, the CanvasModulate gets a red cast; `wilson_skyview.gd` `_draw_curse` (blood moon instead of the real moon, ghost ship on the horizon, Hesperia bats, skull wisps); `wilson_curse.gd` (canvas layer -1, inside the sky layer) sends a giant spider across the shore every 9-20 s. Art: `games/wilson/art/curse/` cut from `D:/dev/Hesperia/hesperia/art_src/6_cave.jpg`.
+- Cloud save: the whole `wilson_save.json`; the copy with the later island clock (`engine.t`) wins, so a new island started on purpose is never replaced by an older one.
+- Crabs on the sand (owner idea, built 2026-12-02): `wilson_crabs.gd` in `world.sorted`, up to 2 by day (none at night), art `games/wilson/art/crab_0..6.png` from Hesperia's `6_rock_crab.jpg`. Tap one = pastime `grab_crab` (group "beach", in no menu; loot 75% a raw crab), standing at `_crab_spot`; the crab leaves when the grab finished (`stats["pastime:grab_crab"]` went up), runs on when cancelled. Not saved.

@@ -22,6 +22,9 @@ const HomeKit = preload("res://scripts/games/tower_drop/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/tower_drop/tower_drop_help.gd")
 const PROGRESS_PATH := "user://tower_drop_progress.json"
+## Recorded sounds from the shared library (bounces, smashes, spikes); whooshes and wins stay synth.
+const SoundLib = preload("res://scripts/games/tower_drop/sound_lib.gd")
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [2026-12-02] STANDARDS §18; APK-side, load() guarded
 const GOLD := Color("ffd23d")
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 const FLOOR_GAP := 0.2      # floor spacing, in screen heights
@@ -45,6 +48,7 @@ var mode := "classic"       # "classic" or "reloaded"
 var helix
 var world
 var view_box: SubViewportContainer
+var cloud: Node = null
 var progress := {}          # wallet, earned, ball, owned, up, level (Reloaded), best_level
 var press_pos := Vector2.ZERO
 var pressing := false
@@ -54,6 +58,9 @@ var last_reward := 0
 var field: Control
 var score_label: Label
 var end_dialog: Control
+var win_dialog: Control      # Reloaded level cleared: a small card, ▶ Next level first (owner 2026-12-04)
+var mode_switch: CheckButton # Landing: Classic ◀▶ Reloaded (Reloaded is the default)
+var play_level := 0          # Reloaded: the level to play next (0 = the furthest one)
 
 func _ready() -> void:
 	preload("res://scripts/games/tower_drop/tower_drop_i18n.gd").install(self)
@@ -63,6 +70,10 @@ func _ready() -> void:
 	helix = Helix.new()
 	helix.reset(1)
 	_load_progress()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("tower_drop", PROGRESS_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	_build_ui()
 	_music("lively")
 
@@ -120,11 +131,18 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	win_dialog = _make_win_dialog()
+	add_child(win_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
-		"landing": "monument",
-		"landing_style": MenuStyles,
+		# Owner's neon picture (2026-12-02), title painted in it. Was: the "monument" menu style.
+		# "landing": "monument",
+		# "landing_style": MenuStyles,
+		"art": "res://games/tower_drop/landing_bg.jpg",
+		"art_title": [0.0, 0.1],
+		"title": " ",
+		"compact": true,
 		"title_colors": [Color("ff9a3d"), Color("ffd23d"), Color("ff5c3d")],
 		"landing_colors": [Color("140a06"), Color("2a160c")],
 		"menu_color": Color("ffb43c"),
@@ -132,21 +150,27 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"subtitle": "Steer, slam through the trapdoors, beat the crusher.",
-		"logo": _draw_home_logo,
-		"modes": [
+		# "logo": _draw_home_logo,
+		# Owner 2026-12-04: Reloaded is the default -- one ▶ Play with a Classic / Reloaded switch.
+		"modes_was": [
 			{"text": "▶  " + tr("Easy"), "action": _start.bind(0)},
 			{"text": "▶  " + tr("Normal"), "action": _start.bind(1)},
 			{"text": "▶  " + tr("Hard"), "action": _start.bind(2)},
-			{"text": "🌀  " + tr("Reloaded"), "sub": "Levels down a 3D screw pillar", "action": _start_reloaded},
+			# Reloaded moved to the front page (owner 2026-12-02):
+			# {"text": "🌀  " + tr("Reloaded"), "sub": "Levels down a 3D screw pillar", "action": _start_reloaded},
 		],
-		"more": [["🛒 Shop", GOLD, _open_shop]],
+		# "play": [{"text": "🌀  " + tr("Reloaded"), "sub": "Levels down a 3D screw pillar", "action": _start_reloaded}],
+		"play": [{"text": "▶  " + tr("Play"), "action": _play_chosen}],
+		"more": [["🗺 Levels", GOLD, _open_levels], ["🛒 Shop", GOLD, _open_shop]],
 		"restart": _again,
+		"options": _add_game_options,
 		"helps": [{"text": "❤ Extra heart", "how": "Adds one heart to this run.", "action": _help_heart},
 			{"text": "⏫ Push back", "how": "Shoves the crusher two floors back up (Reloaded: shields you from the next trap).", "action": _help_push},
 			{"text": "🛡 Shield", "how": "The next spikes or trap do nothing.", "action": _help_shield}],
 		"board": "Best floors",
 	})
 	add_child(home)
+	_add_mode_switch()
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -160,16 +184,38 @@ func _start(d: int) -> void:
 
 func _start_reloaded() -> void:
 	mode = "reloaded"
+	play_level = 0
+	_new_game()
+
+## ▶ Play: the mode on the switch (Classic plays Normal).
+func _play_chosen() -> void:
+	if bool(progress.get("classic", false)):
+		_start(1)
+	else:
+		_start_reloaded()
+
+## Level cleared: on to the next one.
+func _next_level() -> void:
+	mode = "reloaded"
+	play_level = int(helix.level) + 1
+	_new_game()
+
+func _replay_level() -> void:
+	mode = "reloaded"
+	play_level = int(helix.level)
 	_new_game()
 
 ## Play again / Restart: the same mode; in Reloaded the level you are on (the next one after a clear).
 func _again() -> void:
+	if mode == "reloaded" and started:
+		play_level = int(helix.level)   # Restart from the pause menu: this level again
 	_new_game()
 
 func _new_game() -> void:
 	view_box.visible = mode == "reloaded"
 	if mode == "reloaded":
-		helix.reset(int(progress.get("level", 1)), _up("jump"))
+		var lv := play_level if play_level > 0 else int(progress.get("level", 1))
+		helix.reset(lv, _up("jump"))
 		world.rebuild()
 		_apply_ball()
 	else:
@@ -179,6 +225,7 @@ func _new_game() -> void:
 	pressing = false
 	fall = 0.0
 	end_dialog.visible = false
+	win_dialog.visible = false
 	_update()
 
 func _eng():
@@ -234,9 +281,23 @@ func _drag(dx: float) -> void:
 		return
 	var sp := _speed_mult()
 	if mode == "reloaded":
-		helix.turn(dx * 0.011 * sp)
+		helix.turn(dx * 0.011 * sp * _turn_sign())
 	else:
 		engine.move(dx / maxf(1.0, _tower_width()) * sp)
+
+## Reloaded controls (owner 2026-12-05): left / right turn the pillar (default) or move the ball
+## (the pillar turns the other way, so the ball seems to go where you press).
+func _turn_sign() -> float:
+	return -1.0 if bool(progress.get("move_ball", false)) else 1.0
+
+func _add_game_options(body: VBoxContainer) -> void:
+	body.add_child(home.section("Reloaded controls"))
+	body.add_child(home.choice_row(["Turn the pillar", "Move the ball"], 1 if bool(progress.get("move_ball", false)) else 0, _pick_controls))
+	body.add_child(HomeKit.label(tr("Left and right either turn the screw pillar, or move the ball around it."), 22, HomeKit.DIM, true))
+
+func _pick_controls(i: int) -> void:
+	progress["move_ball"] = i == 1
+	_write_progress()
 
 func _speed_mult() -> float:
 	return 1.0 + 0.12 * _up("speed")
@@ -258,13 +319,13 @@ func _slam() -> void:
 				popup_t = 0.8
 		"spike":
 			shake = 0.4
-			_sfx("hit")
+			SoundLib.play(self, "impact/metal_medium")  # spikes
 			_vibrate(40)
 			if engine.over:
 				_game_over()
 		"thud":
 			squash = 0.25
-			_sfx("place")
+			SoundLib.play(self, "impact/soft_medium", -4.0)
 	_update()
 
 func _process(delta: float) -> void:
@@ -282,7 +343,7 @@ func _process(delta: float) -> void:
 	if mode == "reloaded":
 		if started and not helix.over:
 			if steer != 0.0:
-				helix.turn(steer * 3.0 * _speed_mult() * delta)
+				helix.turn(steer * 3.0 * _speed_mult() * delta * _turn_sign())
 			helix.step(minf(delta, 0.033))
 			_helix_events()
 	elif started and not engine.over:
@@ -299,7 +360,7 @@ func _helix_events() -> void:
 		match ev:
 			"bounce":
 				world.bump()
-				_sfx("place")
+				SoundLib.play(self, "impact/soft_medium", -6.0)
 			"pass":
 				if helix.streak >= 2:
 					popup = tr("Combo ×%d") % helix.streak
@@ -307,12 +368,12 @@ func _helix_events() -> void:
 				_sfx("whoosh")
 			"smash":
 				shake = 0.25
-				_sfx("explode")
+				SoundLib.play(self, "impact/glass_medium", -4.0)  # smashes through a ring
 				_vibrate(30)
 			"trap":
 				world.bump()
 				shake = 0.4
-				_sfx("hit")
+				SoundLib.play(self, "impact/metal_medium")
 				_vibrate(40)
 			"goal":
 				world.bump()
@@ -331,7 +392,7 @@ func _level_over(won: bool) -> void:
 	var msg := ""
 	if won:
 		msg = tr("Level %d cleared!") % lv
-		progress["level"] = lv + 1
+		progress["level"] = maxi(int(progress.get("level", 1)), lv + 1)
 		progress["best_level"] = maxi(int(progress.get("best_level", 0)), lv)
 	else:
 		msg = tr("Out of hearts on level %d.") % lv + "\n" + tr("Progress: %d%%") % int(helix.progress() * 100.0)
@@ -343,12 +404,15 @@ func _level_over(won: bool) -> void:
 		info.high("Best combo", helix.best_streak)
 		if won:
 			info.add("Levels cleared")
-			if info.high("Best level (Reloaded)", lv):
-				info.celebrate(tr("New best!"))
-	end_dialog.get_meta("message_label").text = msg
+			# No confetti on every level (owner 2026-12-04: "overwhelming victory screen").
+			# if info.high("Best level (Reloaded)", lv):
+			# 	info.celebrate(tr("New best!"))
+			info.high("Best level (Reloaded)", lv)
+	var dlg: Control = win_dialog if won else end_dialog
+	dlg.get_meta("message_label").text = msg
 	var t := create_tween()
-	t.tween_interval(0.8)
-	t.tween_callback(_show_end)
+	t.tween_interval(0.5 if won else 0.8)
+	t.tween_callback(dlg.show)
 
 func _game_over() -> void:
 	started = false
@@ -540,6 +604,23 @@ const UPGRADES := [
 	{"id": "speed", "name": "Ball Speed", "how": "Every rank: the ball slides (Classic) and the pillar turns (Reloaded) 12% faster.", "max": 5, "base": 25, "step": 15},
 ]
 
+# ---------- progress (cloud-saved, STANDARDS §18) ----------
+
+## Writes the progress file and mirrors it to the account.
+func _write_progress() -> void:
+	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+
+## Which copy has more progress: coins ever earned plus Reloaded levels reached.
+func _progress_score(d: Dictionary) -> int:
+	return int(d.get("earned", 0)) + int(d.get("best_level", 0)) * 50
+
+## The cloud copy replaced the local file: read it again and show the chosen ball.
+func _on_cloud_progress() -> void:
+	_load_progress()
+	_apply_ball()
+
 func _load_progress() -> void:
 	var d = SaveUtil.read(PROGRESS_PATH)
 	progress = {"wallet": 0, "earned": 0, "ball": 0, "owned": [], "up": {}, "level": 1, "best_level": 0}
@@ -549,6 +630,8 @@ func _load_progress() -> void:
 		progress.ball = clampi(int(d.get("ball", 0)), 0, BALLS.size() - 1)
 		progress.level = maxi(1, int(d.get("level", 1)))
 		progress.best_level = maxi(0, int(d.get("best_level", 0)))
+		progress.classic = bool(d.get("classic", false))
+		progress.move_ball = bool(d.get("move_ball", false))
 		if d.get("owned") is Array:
 			progress.owned = d.owned
 		if d.get("up") is Dictionary:
@@ -574,7 +657,7 @@ func _pay(n: int) -> void:
 	if last_reward > 0:
 		progress["wallet"] = int(progress.get("wallet", 0)) + last_reward
 		progress["earned"] = int(progress.get("earned", 0)) + last_reward
-	SaveUtil.write(PROGRESS_PATH, progress)
+	_write_progress()
 
 func _paid_text() -> String:
 	return tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
@@ -695,7 +778,7 @@ func _buy_ball(k: int) -> void:
 		progress["owned"] = owned
 		_sfx("win")
 	progress["ball"] = k
-	SaveUtil.write(PROGRESS_PATH, progress)
+	_write_progress()
 	_apply_ball()
 	_fill_shop()
 
@@ -709,6 +792,87 @@ func _buy_up(id: String) -> void:
 		var up: Dictionary = progress.get("up", {})
 		up[id] = r + 1
 		progress["up"] = up
-		SaveUtil.write(PROGRESS_PATH, progress)
+		_write_progress()
 		_sfx("win")
 	_fill_shop()
+
+# ---------- levels (owner 2026-12-04: many levels, a way on to the next) ----------
+
+## The level-cleared card: low on the screen, the game still shows behind it.
+func _make_win_dialog() -> Control:
+	var d := UI.build_dialog("", [
+		{"text": "▶  " + tr("Next level"), "action": _next_level},
+		{"text": "↻  " + tr("Replay level"), "action": _replay_level},
+		{"text": tr("🛒 Shop"), "action": _open_shop},
+		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
+	], true)
+	d.color = Color(0, 0, 0, 0.25)
+	var center: Control = d.get_child(0)
+	center.anchor_top = 0.45
+	var msg: Label = d.get_meta("message_label")
+	msg.add_theme_font_size_override("font_size", 24)
+	return d
+
+const LEVELS_SHOWN := 200
+
+func _open_levels() -> void:
+	var parts: Array = home.card(tr("🗺 Levels"))
+	var body: Control = parts[1]
+	var reached := maxi(1, int(progress.get("level", 1)))
+	body.add_child(HomeKit.label(tr("Reloaded: %d levels. Clear one to open the next.") % maxi(LEVELS_SHOWN, reached), 20, Color(1, 1, 1, 0.7), true, true))
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	body.add_child(grid)
+	for i in range(1, maxi(LEVELS_SHOWN, reached) + 1):
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 60)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 22)
+		b.text = str(i) if i <= reached else "🔒"
+		b.disabled = i > reached
+		b.pressed.connect(_pick_level.bind(i, parts[0]))
+		grid.add_child(b)
+	home.show_card(parts[0])
+
+func _pick_level(i: int, c: Control) -> void:
+	home.close_card(c)
+	mode = "reloaded"
+	play_level = i
+	home.play_now(_new_game)
+
+## A Classic ◀▶ Reloaded slider under ▶ Play on the Landing.
+func _add_mode_switch() -> void:
+	var play_btn: Button = null
+	for b in home.find_children("*", "Button", true, false):
+		if (b as Button).text.begins_with("▶  " + tr("Play")):
+			play_btn = b
+			break
+	if play_btn == null:
+		return
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	var l1 := HomeKit.label(tr("Classic"), 22, Color.WHITE)
+	mode_switch = CheckButton.new()
+	mode_switch.button_pressed = not bool(progress.get("classic", false))
+	mode_switch.toggled.connect(_on_mode_switch)
+	var l2 := HomeKit.label(tr("Reloaded"), 22, Color.WHITE)
+	for l in [l1, l2]:
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		l.add_theme_constant_override("outline_size", 6)
+	row.add_child(l1)
+	row.add_child(mode_switch)
+	row.add_child(l2)
+	play_btn.add_sibling(row)
+	_on_mode_switch(mode_switch.button_pressed, false)
+
+func _on_mode_switch(on: bool, save := true) -> void:
+	progress["classic"] = not on
+	var row := mode_switch.get_parent()
+	(row.get_child(0) as Label).modulate.a = 0.5 if on else 1.0
+	(row.get_child(2) as Label).modulate.a = 1.0 if on else 0.5
+	if save:
+		_write_progress()
+

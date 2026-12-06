@@ -1,28 +1,74 @@
 extends Control
 
-## Ball Run: steer a glowing ball down an endless neon corridor; tap to jump the
-## gaps; match the colour gates. Own design (2026-11-30).
-## Landing menu style: S8 Diagonal Split ("split", docs/MENU_STYLES.md): speed and
-## motion; the two games before used the ring and the marquee.
+## Ball Run: roll a glowing ball along an endless 3D neon road through a megacity
+## at night; steer, tap to jump, dodge saws and lasers, grab boosts, shields and
+## gems; spend the gems in the Shop on new balls. Own design (2026-11-30), reworked
+## 2026-12-02 from the owner's brief (3D road with loops and twists, power-ups and
+## hazards, Shop, cyberpunk city, rolling skull in Skull Mode).
+## Landing: the owner's key art (games/ball_run/landing.jpg, title painted in).
+## (Was menu style S8 Diagonal Split -- "landing": "split", "landing_style": MenuStyles.)
+## Progress (coins, balls) follows the account (scripts/common/cloud_save.gd, STANDARDS §18).
 
 const BrEngine = preload("res://scripts/games/ball_run/ball_run_engine.gd")
+const World = preload("res://scripts/games/ball_run/ball_run_world.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const MenuStyles = preload("res://scripts/games/ball_run/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/ball_run/home_kit.gd")
+const SoundLib = preload("res://scripts/games/ball_run/sound_lib.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # APK-side: load() guarded, older apps stay local
 const HELP := preload("res://scripts/games/ball_run/ball_run_help.gd")
-const GATE_COLORS := [Color("ff2bd6"), Color("2bf0ff"), Color("ffd62b")]
-const FOCAL := 1.6      # projection: screen half-width units per metre at z = 1
-const CAM_H := 0.55     # camera height (m)
+const PROGRESS_PATH := "user://ball_run_progress.json"
+const ART := "res://games/ball_run/landing.jpg"
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
+const TEAL := Color("2bf0ff")
+const MAGENTA := Color("ff2bd6")
+const GATE_SHAPES := ["●", "▲", "■"]
+
+## Shop balls: core colour, glow colour. The first is free. "rainbow" shifts hue;
+## "pattern" = a special ball drawn by the world's BALL_SHADER ("skull" = the 3D skull).
+## [2026-12-02] Owner's prices: 2500 🪙 each colour ball, 5000 🪙 each special ball.
+## (Were 40 / 60 / 80 / 100 / 140 / 180 / 250 / 400; balls already bought stay owned: ids unchanged.)
+const BALL_PRICE := 2500
+const SPECIAL_PRICE := 5000
+const FX_PRICE := 2500
+const BALLS := [
+	{"id": "volt", "name": "Volt", "cost": 0, "a": Color("0a4dff"), "b": Color("7ff6ff")},
+	{"id": "pulse", "name": "Magenta Pulse", "cost": BALL_PRICE, "a": Color("5a0a6e"), "b": Color("ff4fe0")},
+	{"id": "solar", "name": "Solar Flare", "cost": BALL_PRICE, "a": Color("7a2400"), "b": Color("ffb43c")},
+	{"id": "toxic", "name": "Toxic", "cost": BALL_PRICE, "a": Color("0c4a12"), "b": Color("6dff5a")},
+	{"id": "ice", "name": "Ice Prism", "cost": BALL_PRICE, "a": Color("9fdcff"), "b": Color("ffffff")},
+	{"id": "uv", "name": "Ultraviolet", "cost": BALL_PRICE, "a": Color("1c0560"), "b": Color("a77bff")},
+	{"id": "blood", "name": "Blood Moon", "cost": BALL_PRICE, "a": Color("3a0006"), "b": Color("ff3045")},
+	{"id": "gold", "name": "Gold Rush", "cost": BALL_PRICE, "a": Color("6b4300"), "b": Color("ffe066")},
+	{"id": "prism", "name": "Prism", "cost": SPECIAL_PRICE, "a": Color("ffffff"), "b": Color("ffffff"), "rainbow": true},
+	{"id": "skull", "name": "Skull Ball", "cost": SPECIAL_PRICE, "a": Color("e0d8c0"), "b": Color("4dff6a"), "pattern": "skull"},
+	{"id": "soccer", "name": "Soccer Ball", "cost": SPECIAL_PRICE, "a": Color("f2f2f2"), "b": Color("ffffff"), "pattern": "soccer"},
+	{"id": "smiley", "name": "Smiley", "cost": SPECIAL_PRICE, "a": Color("ffd21a"), "b": Color("ffb000"), "pattern": "smiley"},
+	{"id": "eye", "name": "Eyeball", "cost": SPECIAL_PRICE, "a": Color("f6f2ea"), "b": Color("2bb3ff"), "pattern": "eye"},
+	{"id": "disco", "name": "Disco Ball", "cost": SPECIAL_PRICE, "a": Color("8a8f9a"), "b": Color("ff6bf0"), "pattern": "disco"},
+	{"id": "eight", "name": "Eight Ball", "cost": SPECIAL_PRICE, "a": Color("050505"), "b": Color("7ff6ff"), "pattern": "eight"},
+]
+## Shop effects on the ball (one at a time; the first is "none", free).
+const EFFECTS := [
+	{"id": "", "name": "No effect", "cost": 0, "c": Color(1, 1, 1, 0.4)},
+	{"id": "fire", "name": "Fire Tail", "cost": FX_PRICE, "c": Color("ff7a1a")},
+	{"id": "rainbow", "name": "Rainbow Sparkles", "cost": FX_PRICE, "c": Color("ff4fe0"), "rainbow": true},
+	{"id": "stars", "name": "Star Dust", "cost": FX_PRICE, "c": Color("ffe066")},
+	{"id": "frost", "name": "Frost Trail", "cost": FX_PRICE, "c": Color("bfe8ff")},
+	{"id": "plasma", "name": "Plasma Sparks", "cost": FX_PRICE, "c": Color("b84dff")},
+	{"id": "comet", "name": "Comet Tail", "cost": FX_PRICE, "c": Color("7ff6ff"), "rainbow": true},
+]
 
 var info = null
 var home
 var engine
+var world
+var cloud: Node = null
 var started := false
-var paused_run := false
 var diff := 1
 var skin := "classic"
 var clock := 0.0
@@ -32,10 +78,20 @@ var drag_ball_x := 0.0
 var press_pos := Vector2.ZERO
 var press_t := 0.0
 var flash := 0.0
-var trail: Array = []
+var flash_col := Color.WHITE
+var shake := 0.0
+var popup := ""
+var popup_t := 0.0
+var shield := false           # the 🛡 help: forgives one crash or fall
+var progress := {}            # wallet, earned, ball, owned
+var last_reward := 0
+var drops: Array = []         # rain: [Vector2 pos, float speed, float len]
+var bats: Array = []          # Skull Mode: [Vector2 pos, Vector2 vel, float phase]
 
 var field: Control
+var view_box: SubViewportContainer
 var score_label: Label
+var coin_label: Label
 var end_dialog: Control
 
 func _ready() -> void:
@@ -43,16 +99,34 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = BrEngine.new()
 	engine.reset(1, diff)
+	_load_progress()
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("ball_run", PROGRESS_PATH, _progress_score, _load_progress)
+		add_child(cloud)
 	_music("lively")
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	var bg := ColorRect.new()
-	bg.color = Color("05010c")
+	bg.color = Color("05060f")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	view_box = SubViewportContainer.new()
+	view_box.stretch = true
+	view_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(view_box)
+	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_2X
+	view_box.add_child(vp)
+	world = World.new()
+	vp.add_child(world)
+	world.setup(engine)
+	_apply_ball()
 	field = Control.new()
 	field.set_anchors_preset(Control.PRESET_FULL_RECT)
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -75,16 +149,25 @@ func _build_ui() -> void:
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	score_label = Label.new()
-	score_label.add_theme_font_size_override("font_size", 40)
+	score_label.add_theme_font_size_override("font_size", 38)
+	score_label.add_theme_color_override("font_color", TEAL)
+	score_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	score_label.add_theme_constant_override("outline_size", 6)
 	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(score_label)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(76, 0)
-	bar.add_child(spacer)
+	coin_label = Label.new()
+	coin_label.add_theme_font_size_override("font_size", 28)
+	coin_label.add_theme_color_override("font_color", HomeKit.GOLD)
+	coin_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	coin_label.add_theme_constant_override("outline_size", 6)
+	coin_label.custom_minimum_size = Vector2(76, 0)
+	coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bar.add_child(coin_label)
 
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Run again"), "action": _new_run},
+		{"text": tr("🛒 Shop"), "action": _open_shop},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
@@ -92,23 +175,39 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
-		"landing": "split",
-		"landing_style": MenuStyles,
-		"title_colors": [Color("ff2bd6"), Color("9b4dff"), Color("2bf0ff")],
-		"landing_colors": [Color("05010c"), Color("1a0636")],
-		"menu_color": Color("ff2bd6"),
+		# [2026-12-02] Owner's key art as the Landing picture (title painted in at the top).
+		"art": ART,
+		"art_title": [0.04, 0.155],
+		# Owner 2026-12-04: "ugly menu" -- a small side column like Ball Drop's, so the key art shows.
+		"compact": true,
+		"title": " ",
+		"title_colors": [TEAL, Color("7a6bff"), MAGENTA],
+		"landing_colors": [Color("05060f"), Color("0b1630")],
+		"menu_color": TEAL,
 		"help": HELP,
 		"info": info,
-		"accent": Color("ff2bd6"),
-		"subtitle": "Steer, jump, match the gates. How far can you roll?",
-		"logo": _draw_home_logo,
+		"accent": HomeKit.CYAN,
+		"subtitle": "Roll the neon roads of the megacity. Loops, saws, lasers: how far can you go?",
+		# "logo": _draw_home_logo,  # [2026-12-02] off: the key art is the hero picture now
+		# [2026-12-02] Owner: one Play button; the speed starts slow and keeps rising.
+		# "modes": [
+		# 	{"text": "▶  " + tr("Easy"), "sub": "Slower start", "action": _start.bind(0)},
+		# 	{"text": "▶  " + tr("Normal"), "action": _start.bind(1)},
+		# 	{"text": "▶  " + tr("Hard"), "sub": "Faster and busier", "action": _start.bind(2)},
+		# ],
+		# "more": [["🛒 Shop", HomeKit.GOLD, _open_shop]],
 		"modes": [
-			{"text": "▶  " + tr("Easy"), "sub": "Slower start", "action": _start.bind(0)},
-			{"text": "▶  " + tr("Normal"), "action": _start.bind(1)},
-			{"text": "▶  " + tr("Hard"), "sub": "Faster and busier", "action": _start.bind(2)},
+			{"text": "▶  " + tr("Play"), "sub": "Starts slow, gets faster and faster", "action": _start.bind(1)},
+		],
+		# The Shop right under Play (a card: opens the screen, starts nothing).
+		"play": [
+			{"text": "🛒 " + tr("Shop"), "sub": "Balls and ball effects", "action": _open_shop, "card": true},
 		],
 		"restart": _new_run,
-		"helps": [{"text": "🛡 Shield", "how": "Your next crash or fall is forgiven once: the ball hops back onto the track.", "action": _help_shield}],
+		"helps": [
+			{"text": "🛡 Shield", "how": "Your next crash or fall is forgiven once: the ball hops back onto the road.", "action": _help_shield},
+			{"text": "🧲 Magnet", "how": "Pulls in every gem near you for 15 seconds.", "action": _help_magnet},
+		],
 		"board": "Best distance",
 	})
 	add_child(home)
@@ -117,10 +216,9 @@ func _build_ui() -> void:
 	var drawer := SettingsDrawer.new()
 	drawer.set("default_frac", 0.05)
 	add_child(drawer)
+	_update()
 
 # ---------- flow ----------
-
-var shield := false
 
 func _start(d: int) -> void:
 	diff = d
@@ -128,72 +226,131 @@ func _start(d: int) -> void:
 
 func _new_run() -> void:
 	engine.reset(0, diff)
+	world.snap_camera()
 	started = true
 	shield = false
-	trail.clear()
+	last_reward = 0
+	popup = ""
 	end_dialog.visible = false
 	_update()
 
 func _help_shield() -> void:
 	shield = true
+	_pop(tr("🛡 Shield ready"))
+
+func _help_magnet() -> void:
+	engine.magnet_t = 15.0
+	_pop(tr("🧲 Magnet"))
 
 func _update() -> void:
-	score_label.text = "%d m · 💎 %d" % [int(engine.dist), engine.gems]
+	score_label.text = "%d m" % int(engine.dist)
+	coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (engine.gems if started else 0))
+
+func _pop(t: String) -> void:
+	popup = t
+	popup_t = 1.0
 
 func _process(delta: float) -> void:
-	clock += delta
-	flash = maxf(0.0, flash - delta)
+	var dt := minf(delta, 0.05)
+	clock += dt
+	flash = maxf(0.0, flash - dt * 2.0)
+	shake = maxf(0.0, shake - dt * 3.0)
+	popup_t = maxf(0.0, popup_t - dt)
 	if started and not engine.over:
-		var ev: Array = engine.step(minf(delta, 0.05))
-		for e in ev:
-			match e:
-				"gem":
-					_sfx("pickup")
-				"orb":
-					_sfx("powerup")
-				"gate":
-					_sfx("whoosh")
-					flash = 0.25
-				"land":
-					_sfx("place")
+		var k := 0.0
+		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+			k -= 1.0
+		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+			k += 1.0
+		if k != 0.0:
+			engine.steer(engine.x + k * dt * 2.4)
+		for e in engine.step(dt):
+			_on_event(e)
 		if engine.over:
 			if shield:
 				shield = false
-				_forgive()
+				engine.revive()
+				world.snap_camera()
+				_lib("reward/powerup")
+				_flash(Color(0.4, 0.8, 1.0), 0.6)
+				_pop(tr("🛡 Saved!"))
 			else:
 				_game_over()
-		trail.push_front(Vector2(engine.x, engine.y))
-		if trail.size() > 10:
-			trail.pop_back()
 		_update()
+	world.tick(dt)
+	_tick_weather(dt)
 	field.queue_redraw()
 
-## The shield: undo the crash, clear what is right in front, lift the ball.
-func _forgive() -> void:
-	engine.over = false
-	engine.why = ""
-	engine.objects = engine.objects.filter(func(o): return float(o.z) > 8.0 or o.k == "gem")
-	engine.y = 0.0
-	engine.vy = BrEngine.JUMP_V * 0.6
-	_sfx("powerup")
-	flash = 0.4
+func _on_event(e: String) -> void:
+	match e:
+		"zone":
+			_lib("reward/powerup", -6.0)
+			_pop(tr(engine.zone_name()))
+		"gem":
+			_lib("reward/coin_short", -6.0)
+		"orb":
+			_lib("scifi/force_field", -6.0)
+			_pop(tr("Colour %s") % GATE_SHAPES[engine.color])
+		"gate":
+			_lib("scifi/force_field")
+			_flash(World.GATE_COLORS[engine.color], 0.35)
+		"boost":
+			_lib("scifi/laser_large", -4.0)
+			_flash(TEAL, 0.3)
+			_pop(tr("⚡ Boost!"))
+		"slow":
+			_lib("scifi/slime")
+			_flash(Color(1, 0.1, 0.2), 0.35)
+			_pop(tr("Speed trap!"))
+		"shield":
+			_lib("reward/powerup")
+			_pop(tr("🛡 Shield"))
+		"magnet":
+			_lib("reward/powerup")
+			_pop(tr("🧲 Magnet"))
+		"hurt":
+			_lib("scifi/impact_metal", -4.0)
+			shake = 0.5
+			_flash(Color(1, 0.15, 0.1), 0.5)
+			_pop(tr("Ouch!"))
+		"smash":
+			_lib("scifi/impact_metal")
+			shake = 0.6
+			_pop(tr("Smash!"))
+		"launch":
+			_lib("scifi/laser_small", -6.0)
+		"land":
+			_lib("impact/soft_heavy")
+			shake = maxf(shake, 0.25)
+
+func _flash(c: Color, a: float) -> void:
+	flash_col = c
+	flash = a
 
 func _game_over() -> void:
 	started = false
-	_sfx("explode")
+	shake = 1.0
+	if engine.why == "fall":
+		_lib("impact/soft_heavy")
+	else:
+		_lib("scifi/explosion_crunch")
+	_flash(Color(1, 0.3, 0.2), 0.6)
 	var d := int(engine.dist)
+	_pay(engine.gems)
 	var msg := tr("You rolled %d m") % d + "\n" + tr("Gems: %d") % engine.gems + " · " + tr("Gates: %d") % engine.gates_passed
 	if info:
 		info.add("Games played")
 		info.add("Gems collected", engine.gems)
 		info.add("Gates passed", engine.gates_passed)
-		info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())
+		# info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())  # [2026-12-02] one mode now
+		info.high("Best score", engine.score())
 		if info.high("Best distance", d):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
+	msg += "\n" + tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
-	t.tween_interval(0.8)
+	t.tween_interval(0.9)
 	t.tween_callback(_show_end)
 
 func _show_end() -> void:
@@ -215,172 +372,382 @@ func _on_field_input(event: InputEvent) -> void:
 			dragging = false
 			# A short tap (little sideways movement) jumps.
 			if event.position.distance_to(press_pos) < 24.0 and clock - press_t < 0.3:
-				if engine.jump():
-					_sfx("jump")
+				_jump()
 	elif event is InputEventMouseMotion and dragging:
 		var dx: float = (event.position.x - drag_from_x) / (field.size.x * 0.4)
 		engine.steer(drag_ball_x + dx * 2.0)
+
+func _jump() -> void:
+	if engine.jump():
+		_lib("scifi/laser_retro", -8.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not started:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_SPACE, KEY_UP, KEY_W]:
-			if engine.jump():
-				_sfx("jump")
+			_jump()
 
-func _physics_process(delta: float) -> void:
-	if not started:
-		return
-	var k := 0.0
-	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
-		k -= 1.0
-	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
-		k += 1.0
-	if k != 0.0:
-		engine.steer(engine.x + k * delta * 2.6)
+# ---------- overlay: rain, bats, flashes, HUD extras ----------
 
-# ---------- drawing ----------
-
-func _proj(x: float, y: float, z: float) -> Vector2:
+func _tick_weather(dt: float) -> void:
 	var s := field.size
-	var zz := maxf(z + 2.2, 0.3)   # camera sits 2.2 m behind the ball
-	var half := s.x * 0.5
-	var horizon := s.y * 0.34
-	return Vector2(half + x * half * FOCAL / zz * 1.1, horizon + (CAM_H + 0.5 - y) * s.y * 0.9 / zz)
+	if s.x <= 0.0:
+		return
+	var want := 140 if skin == "classic" else 70
+	while drops.size() < want:
+		drops.append([Vector2(randf() * s.x, randf() * s.y), randf_range(900.0, 1500.0), randf_range(14.0, 34.0)])
+	while drops.size() > want:
+		drops.pop_back()
+	var wind: float = -0.18 - engine.speed * 0.006
+	for d in drops:
+		var v: float = d[1]
+		d[0] += Vector2(wind * v, v) * dt
+		if d[0].y > s.y or d[0].x < -20.0:
+			d[0] = Vector2(randf() * (s.x + 200.0), -randf() * 60.0)
+	if skin == "voodoo":
+		while bats.size() < 7:
+			bats.append([Vector2(randf() * s.x, randf_range(s.y * 0.08, s.y * 0.45)), Vector2(randf_range(-160, 160), randf_range(-20, 20)), randf() * TAU])
+		for b in bats:
+			b[0] += b[1] * dt
+			b[1].y += sin(clock * 2.0 + b[2]) * 30.0 * dt
+			if b[0].x < -60.0:
+				b[0].x = s.x + 50.0
+			elif b[0].x > s.x + 60.0:
+				b[0].x = -50.0
+	else:
+		bats.clear()
 
 func _draw_field() -> void:
 	var s := field.size
-	var voodoo := skin == "voodoo"
-	var grid_col := Color("7a2bff") if not voodoo else Color("39ff88")
-	var wall_col := Color("2bf0ff") if not voodoo else Color("b04dff")
-	# Sky glow.
-	field.draw_rect(Rect2(0, 0, s.x, s.y * 0.36), Color("0b0420"))
-	for i in 6:
-		var y := s.y * 0.34 - i * 8.0
-		field.draw_rect(Rect2(0, y, s.x, 8), Color(1, 0.17, 0.84, 0.05 * (6 - i)))
-	# Floor and walls as trapezoids with grid lines (one multiline each).
-	var far := BrEngine.SPAWN_AHEAD
-	var near := -2.0
-	var fl := PackedVector2Array([_proj(-1, 0, near), _proj(1, 0, near), _proj(1, 0, far), _proj(-1, 0, far)])
-	field.draw_colored_polygon(fl, Color("0d0620"))
-	var lines := PackedVector2Array()
-	var off := fmod(engine.dist, 2.0)
-	var z := -off
-	while z < far:
-		if not _gap_at(z):
-			lines.append_array([_proj(-1, 0, z), _proj(1, 0, z)])
-		lines.append_array([_proj(-1, 0, z), _proj(-1, 1.2, z)])
-		lines.append_array([_proj(1, 0, z), _proj(1, 1.2, z)])
-		z += 2.0
-	for i in 9:
-		var gx := -1.0 + i * 0.25
-		lines.append_array([_proj(gx, 0, near), _proj(gx, 0, far)])
-	lines.append_array([_proj(-1, 1.2, near), _proj(-1, 1.2, far), _proj(1, 1.2, near), _proj(1, 1.2, far)])
-	field.draw_multiline(lines, Color(grid_col, 0.55), 1.5)
-	# Gaps: black holes in the floor.
-	for o in engine.objects:
-		if o.k == "gap":
-			var z0: float = maxf(o.z, near)
-			var z1: float = o.z + o.len
-			if z1 < near:
-				continue
-			var hole := PackedVector2Array([_proj(-1, 0, z0), _proj(1, 0, z0), _proj(1, 0, z1), _proj(-1, 0, z1)])
-			field.draw_colored_polygon(hole, Color("000000"))
-			field.draw_polyline(hole, Color(wall_col, 0.8), 2.0, true)
-	# Objects far to near.
-	var objs: Array = engine.objects.duplicate()
-	objs.sort_custom(func(a, b): return a.z > b.z)
-	for o in objs:
-		if o.z < near or o.get("hit", false):
-			continue
-		match str(o.k):
-			"block":
-				_draw_block(o.x, o.w, o.z, wall_col)
-			"gem":
-				var p := _proj(o.x, 0.3 + 0.06 * sin(clock * 5.0 + o.z), o.z)
-				var r: float = 60.0 / (o.z + 2.2)
-				var dia := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.7, 0), p + Vector2(0, r), p + Vector2(-r * 0.7, 0)])
-				field.draw_colored_polygon(dia, Color("6cf6ff"))
-				field.draw_polyline(dia + PackedVector2Array([dia[0]]), Color.WHITE, 1.5)
-			"orb":
-				var p2 := _proj(o.x, 0.3, o.z)
-				var r2: float = 70.0 / (o.z + 2.2)
-				var c: Color = GATE_COLORS[int(o.col)]
-				field.draw_circle(p2, r2 * 1.6, Color(c, 0.2))
-				field.draw_circle(p2, r2, c)
-			"gate":
-				var c2: Color = GATE_COLORS[int(o.col)]
-				var a := _proj(-1, 0, o.z)
-				var b := _proj(1, 1.2, o.z)
-				var rect := Rect2(a.x, b.y, b.x - a.x, a.y - b.y)
-				field.draw_rect(rect, Color(c2, 0.18))
-				field.draw_rect(rect, c2, false, 3.0)
-				_gate_mark(rect, int(o.col), c2)
-	# Ball with trail and shadow.
-	var bc: Color = GATE_COLORS[engine.color]
-	for i in trail.size():
-		var tp: Vector2 = trail[i]
-		field.draw_circle(_proj(tp.x, tp.y + BrEngine.BALL_R, -i * 0.25), 30.0 * (1.0 - i / 12.0), Color(bc, 0.08))
-	var shadow := _proj(engine.x, 0, 0)
-	if not _gap_at(0.0):
-		field.draw_circle(shadow, 24.0 * maxf(0.3, 1.0 - engine.y), Color(0, 0, 0, 0.5))
-	var bp := _proj(engine.x, engine.y + BrEngine.BALL_R, 0)
-	var br := field.size.y * 0.9 / 2.2 * BrEngine.BALL_R * 1.1
-	field.draw_circle(bp, br * 1.5, Color(bc, 0.25))
-	field.draw_circle(bp, br, bc.darkened(0.2))
-	field.draw_circle(bp - Vector2(br, br) * 0.3, br * 0.35, Color(1, 1, 1, 0.8))
-	if shield:
-		field.draw_arc(bp, br * 1.4, 0, TAU, 32, Color(1, 1, 1, 0.6), 2.0)
+	# Rain: one batched multiline (cheap); a fainter second layer gives depth.
+	if not drops.is_empty():
+		var near := PackedVector2Array()
+		var far := PackedVector2Array()
+		var wind: float = -0.18 - engine.speed * 0.006
+		for i in drops.size():
+			var d: Array = drops[i]
+			var p: Vector2 = d[0]
+			var tip := p - Vector2(wind, 1.0).normalized() * float(d[2])
+			if i % 3 == 0:
+				near.append_array([p, tip])
+			else:
+				far.append_array([p, tip * 0.6 + p * 0.4])
+		var rc := Color(0.6, 0.85, 1.0) if skin == "classic" else Color(0.7, 1.0, 0.7)
+		field.draw_multiline(far, Color(rc, 0.18), 1.0)
+		field.draw_multiline(near, Color(rc, 0.32), 2.0)
+	# Skull Mode bats: wings as one multiline.
+	if not bats.is_empty():
+		var wings := PackedVector2Array()
+		for b in bats:
+			var p: Vector2 = b[0]
+			var flap := sin(clock * 14.0 + float(b[2])) * 9.0
+			for sx in [-1.0, 1.0]:
+				var tip := p + Vector2(sx * 24.0, -flap)
+				var mid := p + Vector2(sx * 12.0, -flap * 0.4 - 6.0)
+				wings.append_array([p, mid, mid, tip, tip, p + Vector2(sx * 14.0, 6.0), p + Vector2(sx * 14.0, 6.0), p])
+		field.draw_multiline(wings, Color(0.05, 0.0, 0.08, 0.95), 4.0)
+		field.draw_multiline(wings, Color(0.6, 0.2, 1.0, 0.5), 1.0)
+	# Boost speed lines from the edges.
+	if started and engine.boost_t > 0.0:
+		var lines := PackedVector2Array()
+		var c := s / 2.0
+		for i in 24:
+			var a := float(i) * TAU / 24.0 + clock * 0.7
+			var r0 := s.y * (0.35 + 0.1 * fmod(clock * 3.0 + i * 0.37, 1.0))
+			var dir := Vector2(cos(a), sin(a))
+			lines.append_array([c + dir * r0, c + dir * (r0 + s.y * 0.15)])
+		field.draw_multiline(lines, Color(TEAL, 0.35), 2.0)
+	if started:
+		_draw_health(s)
+		_draw_powerups(s)
+		if engine.dist < 60.0:
+			HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.82), tr("Drag to steer · tap to jump"), 26, Color(1, 1, 1, 0.85))
+	if popup_t > 0.0 and popup != "":
+		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.3 - (1.0 - popup_t) * 40.0), popup, 40, Color(HomeKit.GOLD, minf(1.0, popup_t * 1.5)))
 	if flash > 0.0:
-		field.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, flash * 0.4))
+		field.draw_rect(Rect2(Vector2.ZERO, s), Color(flash_col, flash * 0.35))
+	if shake > 0.0:
+		view_box.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
+	else:
+		view_box.position = Vector2.ZERO
 
-func _gap_at(z: float) -> bool:
-	for o in engine.objects:
-		if o.k == "gap" and z >= o.z and z <= o.z + o.len:
-			return true
-	return false
+## Health bar (owner 2026-12-05): hits take a chunk, it refills slowly.
+func _draw_health(s: Vector2) -> void:
+	var f: float = engine.hp / BrEngine.HP_MAX
+	var r := Rect2(s.x / 2.0 - 150.0, 84.0, 300.0, 14.0)
+	var c := Color(0.3, 0.95, 0.45).lerp(Color(1, 0.2, 0.15), 1.0 - f)
+	field.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.55))
+	field.draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), c)
+	HomeKit.glow_text(field, Vector2(r.position.x - 22.0, r.position.y + 7.0), "❤", 22, c)
 
-## A gate also shows a shape per colour (circle, triangle, square), so colour is never the only cue.
-func _gate_mark(rect: Rect2, col: int, c: Color) -> void:
-	var p := rect.get_center()
-	var r := rect.size.y * 0.15
-	match col:
-		0:
-			field.draw_arc(p, r, 0, TAU, 24, c, 3.0)
-		1:
-			field.draw_polyline(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, r), p + Vector2(-r, r), p + Vector2(0, -r)]), c, 3.0)
+## Power-up timers under the top bar (text and a bar, so colour is never the only cue).
+func _draw_powerups(s: Vector2) -> void:
+	var items: Array = []
+	if engine.boost_t > 0.0:
+		items.append(["⚡", engine.boost_t / BrEngine.BOOST_T, TEAL])
+	if engine.shield_t > 0.0:
+		items.append(["🛡", engine.shield_t / BrEngine.SHIELD_T, Color(0.4, 0.7, 1.0)])
+	if engine.magnet_t > 0.0:
+		items.append(["🧲", minf(1.0, engine.magnet_t / BrEngine.MAGNET_T), HomeKit.GOLD])
+	if engine.slow_t > 0.0:
+		items.append(["🐌", engine.slow_t / BrEngine.SLOW_T, Color(1, 0.25, 0.3)])
+	if shield:
+		items.append(["🛡+", 1.0, Color.WHITE])
+	if engine.color >= 0:
+		items.append([GATE_SHAPES[engine.color], 1.0, World.GATE_COLORS[engine.color]])
+	var y := 110.0
+	var x := s.x / 2.0 - items.size() * 50.0
+	for it in items:
+		var r := Rect2(x + 6.0, y + 34.0, 88.0, 6.0)
+		HomeKit.glow_text(field, Vector2(x + 50.0, y + 16.0), str(it[0]), 26, it[2])
+		field.draw_rect(r, Color(1, 1, 1, 0.15))
+		field.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(it[1]), 0.0, 1.0), r.size.y)), it[2])
+		x += 100.0
+
+# ---------- shop + progress (owner 2026-12-02) ----------
+
+func _load_progress() -> void:
+	var d = SaveUtil.read(PROGRESS_PATH)
+	progress = {"wallet": 0, "earned": 0, "ball": 0, "owned": [], "fx": 0}
+	if d is Dictionary:
+		progress.wallet = maxi(0, int(d.get("wallet", 0)))
+		progress.earned = maxi(0, int(d.get("earned", 0)))
+		progress.ball = clampi(int(d.get("ball", 0)), 0, BALLS.size() - 1)
+		progress.fx = clampi(int(d.get("fx", 0)), 0, EFFECTS.size() - 1)
+		if d.get("owned") is Array:
+			progress.owned = d.owned
+	_apply_ball()
+	if coin_label:
+		_update()
+
+## Cloud vs device: the copy that has earned more coins wins.
+func _progress_score(d: Dictionary) -> int:
+	return int(d.get("earned", 0))
+
+func _save_progress() -> void:
+	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+
+func _apply_ball() -> void:
+	if world:
+		var b: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
+		world.set_ball(b.a, b.b, b.get("rainbow", false), str(b.get("pattern", "")))
+		world.set_fx(str(EFFECTS[clampi(int(progress.get("fx", 0)), 0, EFFECTS.size() - 1)].id))
+
+func _pay(n: int) -> void:
+	last_reward = maxi(0, n)
+	if last_reward > 0:
+		progress["wallet"] = int(progress.get("wallet", 0)) + last_reward
+		progress["earned"] = int(progress.get("earned", 0)) + last_reward
+	_save_progress()
+
+var shop_body: VBoxContainer
+var shop_overlay: Control
+
+func _open_shop() -> void:
+	var parts: Array = home._overlay(tr("🛒 Shop"), HomeKit.GOLD, true)
+	shop_overlay = parts[0]
+	shop_body = parts[1]
+	(shop_overlay.get_meta("nav") as Button).text = tr("‹ Back")
+	shop_overlay.z_index = 10   # over the end-of-run dialog too
+	shop_overlay.show()
+	_fill_shop()
+
+func _fill_shop() -> void:
+	if shop_body == null or not is_instance_valid(shop_body):
+		return
+	for c in shop_body.get_children():
+		c.queue_free()
+	var wl := HomeKit.label("%d 🪙" % int(progress.get("wallet", 0)), 34, HomeKit.GOLD)
+	wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_body.add_child(wl)
+	var how := HomeKit.label(tr("Every gem you collect in a run is a coin for the Shop."), 20, Color(1, 1, 1, 0.7))
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_body.add_child(how)
+	if skin == "voodoo":
+		var sk := HomeKit.label(tr("Skull Mode rolls a skull: your ball's colour shows again in Classic."), 18, Color(0.7, 1.0, 0.7, 0.8))
+		sk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		shop_body.add_child(sk)
+	# shop_body.add_child(HomeKit.label(tr("Balls").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	# [2026-12-02] Three sections: colour balls, special balls, ball effects.
+	var owned_ids: Array = progress.get("owned", [])
+	for sec in [[tr("Colour balls"), false], [tr("Special balls"), true]]:
+		shop_body.add_child(HomeKit.label(str(sec[0]).to_upper(), 22, Color(1, 1, 1, 0.55)))
+		for k in BALLS.size():
+			var b: Dictionary = BALLS[k]
+			if (int(b.cost) == SPECIAL_PRICE) != sec[1]:
+				continue
+			var owned: bool = int(b.cost) == 0 or owned_ids.has(str(b.id))
+			var using: bool = int(progress.get("ball", 0)) == k
+			var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(b.cost))
+			shop_body.add_child(_shop_row(tr(str(b.name)), [b.a, b.b, b.get("rainbow", false), str(b.get("pattern", "")), ""], btxt, using, _buy_ball.bind(k)))
+	shop_body.add_child(HomeKit.label(tr("Ball effects").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	var cur: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
+	for k in EFFECTS.size():
+		var e: Dictionary = EFFECTS[k]
+		var owned: bool = int(e.cost) == 0 or owned_ids.has("fx_" + str(e.id))
+		var using: bool = int(progress.get("fx", 0)) == k
+		var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(e.cost))
+		shop_body.add_child(_shop_row(tr(str(e.name)), [cur.a, cur.b, cur.get("rainbow", false), str(cur.get("pattern", "")), e], btxt, using, _buy_fx.bind(k)))
+
+## A row: ball picture, name, and the button. A price asks first ("Buy? 40 🪙"): the second tap buys.
+func _shop_row(title: String, swatch: Array, btxt: String, off: bool, action: Callable) -> Control:
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.05)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	panel.add_child(row)
+	var sw := Control.new()
+	sw.custom_minimum_size = Vector2(96, 56)
+	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sw.set_meta("cols", swatch)
+	sw.draw.connect(_draw_swatch.bind(sw))
+	row.add_child(sw)
+	var t := HomeKit.label(title, 24, Color.WHITE)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(t)
+	var b := Button.new()
+	b.text = btxt
+	b.custom_minimum_size = Vector2(150, 60)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.disabled = off
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(_on_shop_button.bind(b, btxt, action))
+	row.add_child(b)
+	return panel
+
+## The ball with its streak behind it.
+func _draw_swatch(c: Control) -> void:
+	var cols: Array = c.get_meta("cols")
+	var a: Color = cols[0]
+	var g: Color = cols[1]
+	var pat: String = cols[3] if cols.size() > 3 else ""
+	var e = cols[4] if cols.size() > 4 else ""
+	var r := c.size.y * 0.42
+	var o := Vector2(c.size.x - r - 4.0, c.size.y / 2.0)
+	if cols[2]:
+		a = Color.from_hsv(fmod(clock * 0.2, 1.0), 0.8, 1.0)
+		g = Color.from_hsv(fmod(clock * 0.2 + 0.4, 1.0), 0.6, 1.0)
+		c.queue_redraw()
+	if e is Dictionary:
+		# Effect row: the player's ball with that effect streaming behind it.
+		var ec: Color = e.c
+		for i in 9:
+			var t := float(i) / 8.0
+			var p := Vector2(o.x - r - t * (c.size.x - r * 2.4), o.y + sin(t * 9.0 + clock * 6.0) * r * 0.35 * t)
+			if e.get("rainbow", false):
+				ec = Color.from_hsv(fmod(t + clock * 0.3, 1.0), 0.7, 1.0)
+			if str(e.id) != "":
+				c.draw_circle(p, r * (0.32 - t * 0.2), Color(ec, 0.9 - t * 0.8))
+		if str(e.id) != "":
+			c.queue_redraw()
+	else:
+		c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -r * 0.8), o + Vector2(0, r * 0.8), Vector2(2, o.y)]), Color(g, 0.35))
+	c.draw_circle(o, r * 1.2, Color(g, 0.25))
+	c.draw_circle(o, r, a)
+	match pat:
+		"skull":
+			for sx in [-1.0, 1.0]:
+				c.draw_circle(o + Vector2(sx * r * 0.36, -r * 0.05), r * 0.24, Color(0.05, 0.0, 0.05))
+				c.draw_circle(o + Vector2(sx * r * 0.36, -r * 0.05), r * 0.08, g)
+			c.draw_rect(Rect2(o + Vector2(-r * 0.4, r * 0.45), Vector2(r * 0.8, r * 0.18)), Color(0.1, 0.05, 0.05))
+		"soccer":
+			c.draw_circle(o, r * 0.32, Color(0.05, 0.05, 0.05))
+			for i in 5:
+				var d := Vector2.from_angle(i * TAU / 5.0 - PI / 2.0)
+				c.draw_line(o + d * r * 0.32, o + d * r, Color(0.3, 0.3, 0.3), 2.0)
+		"smiley":
+			for sx in [-1.0, 1.0]:
+				c.draw_circle(o + Vector2(sx * r * 0.3, -r * 0.25), r * 0.1, Color(0.15, 0.06, 0.0))
+			c.draw_arc(o + Vector2(0, -r * 0.05), r * 0.5, 0.35, PI - 0.35, 12, Color(0.15, 0.06, 0.0), 3.0)
+		"eye":
+			c.draw_circle(o, r * 0.45, g)
+			c.draw_circle(o, r * 0.2, Color.BLACK)
+		"disco":
+			for i in 6:
+				for j in 6:
+					var p := o + Vector2(i - 2.5, j - 2.5) * r * 0.3
+					if p.distance_to(o) < r * 0.9:
+						c.draw_rect(Rect2(p - Vector2.ONE * r * 0.11, Vector2.ONE * r * 0.22), Color.from_hsv(fmod(i * 0.13 + j * 0.29 + clock * 0.3, 1.0), 0.3, 0.6 + 0.4 * sin(clock * 3.0 + i * 2.0 + j)))
+			c.queue_redraw()
+		"eight":
+			c.draw_circle(o, r * 0.45, Color(0.97, 0.97, 0.97))
+			c.draw_arc(o + Vector2(0, -r * 0.12), r * 0.1, 0, TAU, 12, Color.BLACK, 2.0)
+			c.draw_arc(o + Vector2(0, r * 0.13), r * 0.13, 0, TAU, 12, Color.BLACK, 2.0)
 		_:
-			field.draw_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), c, false, 3.0)
+			c.draw_arc(o, r * 0.7, -1.0, 1.2, 12, g, 3.0)
+	c.draw_arc(o, r, 0, TAU, 24, g, 2.0)
+	c.draw_circle(o - Vector2(r, r) * 0.35, r * 0.22, Color(1, 1, 1, 0.8))
 
-func _draw_block(x: float, w: float, z: float, col: Color) -> void:
-	var h := 0.55
-	var d := 0.6
-	var f0 := _proj(x - w * 0.5, 0, z)
-	var f1 := _proj(x + w * 0.5, h, z)
-	var b1 := _proj(x + w * 0.5, h, z + d)
-	var b0 := _proj(x - w * 0.5, h, z + d)
-	var top := PackedVector2Array([Vector2(f0.x, f1.y), f1, b1, b0])
-	field.draw_colored_polygon(top, Color(col, 0.35))
-	var front := Rect2(f0.x, f1.y, f1.x - f0.x, f0.y - f1.y)
-	field.draw_rect(front, Color("140830"))
-	field.draw_rect(front, col, false, 2.0)
-	field.draw_polyline(top + PackedVector2Array([top[0]]), col, 1.5)
+func _on_shop_button(b: Button, btxt: String, action: Callable) -> void:
+	if btxt.ends_with("🪙") and not b.has_meta("sure"):
+		b.set_meta("sure", true)
+		b.text = tr("Buy?") + " " + btxt
+		return
+	action.call()
 
-func _draw_home_logo(c: Control) -> void:
-	var s := c.size
-	var o := Vector2(s.x / 2.0, s.y * 0.62)
-	var r := minf(s.x, s.y) * 0.22
-	for i in 6:
-		c.draw_line(Vector2(o.x - r * 3 + i * r * 1.2, s.y), Vector2(o.x, s.y * 0.1), Color(0.48, 0.17, 1.0, 0.4), 1.5)
-	c.draw_circle(o, r * 1.4, Color(1, 0.17, 0.84, 0.2))
-	c.draw_circle(o, r, Color("ff2bd6"))
-	c.draw_circle(o - Vector2(r, r) * 0.3, r * 0.3, Color(1, 1, 1, 0.8))
+func _buy_ball(k: int) -> void:
+	var b: Dictionary = BALLS[k]
+	var owned: Array = progress.get("owned", [])
+	if int(b.cost) > 0 and not owned.has(str(b.id)):
+		if int(progress.get("wallet", 0)) < int(b.cost):
+			var d := AcceptDialog.new()
+			d.dialog_text = tr("Not enough coins yet: play a few more runs.")
+			add_child(d)
+			d.confirmed.connect(d.queue_free)
+			d.canceled.connect(d.queue_free)
+			d.popup_centered()
+			_fill_shop()
+			return
+		progress["wallet"] = int(progress.get("wallet", 0)) - int(b.cost)
+		owned.append(str(b.id))
+		progress["owned"] = owned
+		_lib("reward/coin_plingy")
+	progress["ball"] = k
+	_save_progress()
+	_apply_ball()
+	_update()
+	_fill_shop()
+
+func _buy_fx(k: int) -> void:
+	var e: Dictionary = EFFECTS[k]
+	var key := "fx_" + str(e.id)
+	var owned: Array = progress.get("owned", [])
+	if int(e.cost) > 0 and not owned.has(key):
+		if int(progress.get("wallet", 0)) < int(e.cost):
+			var d := AcceptDialog.new()
+			d.dialog_text = tr("Not enough coins yet: play a few more runs.")
+			add_child(d)
+			d.confirmed.connect(d.queue_free)
+			d.canceled.connect(d.queue_free)
+			d.popup_centered()
+			_fill_shop()
+			return
+		progress["wallet"] = int(progress.get("wallet", 0)) - int(e.cost)
+		owned.append(key)
+		progress["owned"] = owned
+		_lib("reward/coin_plingy")
+	progress["fx"] = k
+	_save_progress()
+	_apply_ball()
+	_update()
+	_fill_shop()
 
 # ---------- pause / skins ----------
 
-## A run is a few minutes at most and nothing in it is worth keeping, so leaving
-## play ends it (said in How to Play); ⏸ freezes it.
+## A run is a few minutes at most, so leaving play ends it (said in How to Play);
+## ⏸ freezes it. Coins and balls are kept (and synced) the moment they change.
 func _on_pause() -> void:
 	home.pause()
 
@@ -389,9 +756,22 @@ func _go_home() -> void:
 
 func _set_skin(name_: String) -> void:
 	skin = name_
+	world.set_skin(skin == "voodoo")
 
 func _current_skin() -> String:
 	return skin
+
+func _draw_home_logo(c: Control) -> void:
+	var s := c.size
+	var o := Vector2(s.x / 2.0, s.y * 0.62)
+	var r := minf(s.x, s.y) * 0.22
+	c.draw_circle(o, r * 1.4, Color(TEAL, 0.2))
+	c.draw_circle(o, r, Color("0a4dff"))
+	c.draw_arc(o, r, 0, TAU, 32, TEAL, 3.0)
+	c.draw_circle(o - Vector2(r, r) * 0.3, r * 0.3, Color(1, 1, 1, 0.8))
+
+func _lib(id: String, db: float = 0.0) -> void:
+	SoundLib.play(self, id, db)
 
 func _sfx(n: String) -> void:
 	var s = get_node_or_null("/root/Sfx")

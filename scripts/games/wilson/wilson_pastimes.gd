@@ -28,6 +28,10 @@ const LIST := [
 	{"id": "catch_crab", "group": "quick", "en": "Catch a crab", "icon": "🦀", "min": 0.25, "energy": 1.5, "mood": 1.0, "pose": "craft", "stand": Vector2(1339, 535),
 		"loot": [["", 30], ["bait", 40], ["fish_small", 20], ["shell", 10]],
 		"lines": ["Chased a crab. It won the first round.", "Caught a crab. Let it go. It stared at me with great contempt."]},
+	# A crab on the sand, tapped (wilson_crabs.gd, owner 2026-12-02): not in any menu (group "beach").
+	{"id": "grab_crab", "group": "beach", "en": "Grab the crab", "icon": "🦀", "min": 0.12, "energy": 1.0, "mood": 1.0, "pose": "craft",
+		"loot": [["crab", 75], ["", 25]],
+		"lines": ["Grabbed a crab off the sand. Dinner has legs.", "Lunged at a crab. Ate some sand. Got the crab."]},
 	{"id": "dig", "group": "quick", "en": "Dig a hole", "icon": "🕳", "min": 0.33, "energy": 2.0, "mood": 0.5, "pose": "craft", "needs": "shovel",
 		"loot": [["sand", 40], ["stone", 25], ["shell", 15], ["", 15], ["nail", 3], ["old_coin", 2]],
 		"lines": ["Dug a hole. A very good hole. Possibly the best hole.", "Dug down a metre. Sand all the way. Naturally."]},

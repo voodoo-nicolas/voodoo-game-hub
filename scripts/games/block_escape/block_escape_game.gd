@@ -24,6 +24,10 @@ const LEVELS_PATH := "res://games/block_escape/levels.json"
 
 const BG_TEX := "res://games/block_escape/bg_light.jpg"
 const SAVE_PATH := "user://block_escape_save.json"
+const SoundLib = preload("res://scripts/games/block_escape/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
+const LIB_SOUNDS := {"invalid": "ui/wrong", "tick": "ui/click", "whoosh": "impact/wood_light",
+	"explode": "impact/wood_heavy", "powerup": "reward/powerup", "notify": "ui/select", "win": "reward/accomplished"}
 const PROGRESS_PATH := "user://block_escape_progress.json"
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [NEW 2026-11-24] STANDARDS §18; APK-side, load() guarded
 var cloud: Node = null
@@ -1345,6 +1349,9 @@ func _load_saved_game() -> void:
 	_begin_play()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

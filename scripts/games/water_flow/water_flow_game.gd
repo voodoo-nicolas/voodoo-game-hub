@@ -26,21 +26,29 @@ shader_type canvas_item;
 uniform vec4 deep : source_color;
 uniform vec4 light : source_color;
 uniform vec4 rim : source_color;
+uniform vec4 deep2 : source_color;
+uniform vec4 light2 : source_color;
 void fragment() {
-	float a = texture(TEXTURE, UV).r;
+	vec4 tx = texture(TEXTURE, UV);
+	float a = tx.r + tx.g;   // red = water blobs, green = juice blobs (2026-12-04)
+	float j = tx.g / max(a, 0.001);
 	float m = smoothstep(0.34, 0.44, a);
 	if (m <= 0.0) { discard; }
 	float core = smoothstep(0.44, 1.0, a);
-	vec3 c = mix(light.rgb, deep.rgb, core);
+	vec3 c = mix(mix(light.rgb, light2.rgb, j), mix(deep.rgb, deep2.rgb, j), core);
 	float edge = 1.0 - smoothstep(0.44, 0.62, a);
 	c = mix(c, rim.rgb, edge * 0.75);
-	float up = texture(TEXTURE, UV - vec2(0.0, 6.0 * TEXTURE_PIXEL_SIZE.y)).r;
+	vec4 tu = texture(TEXTURE, UV - vec2(0.0, 6.0 * TEXTURE_PIXEL_SIZE.y));
+	float up = tu.r + tu.g;
 	c = mix(c, vec3(1.0), (1.0 - smoothstep(0.30, 0.44, up)) * 0.55);
 	float sh = sin(UV.y * 140.0 - TIME * 5.0 + sin(UV.x * 35.0 + TIME) * 1.5);
 	c += vec3(0.05) * smoothstep(0.85, 1.0, sh) * core;
 	COLOR = vec4(c, m * mix(0.80, 0.93, core));
 }
 """
+
+## The liquids' colours on taps and glass bands: water, orange juice.
+const LIQUID_TAGS := [Color("2f8fff"), Color("ff9a1f")]
 
 var info = null
 var home
@@ -259,13 +267,19 @@ func _finish() -> void:
 		progress.stars[key] = maxi(st, int(progress.stars.get(key, 0)))
 		progress.level = maxi(int(progress.level), mini(engine.level + 1, WfEngine.LEVELS.size() - 1))
 		_save_progress()
-		msg = tr("Glass filled!") + "\n" + "★".repeat(st) + "☆".repeat(3 - st)
+		msg = (tr("Glass filled!") if engine.glasses().size() == 1 else tr("Every glass filled!")) + "\n" + "★".repeat(st) + "☆".repeat(3 - st)
 		if info:
 			info.result("win")
 			info.high("Levels solved", progress.stars.size())
 			info.high("Stars", _total_stars())
 	else:
-		msg = tr("Not enough water in the glass.")
+		# msg = tr("Not enough water in the glass.")
+		if engine.spoiled() >= 0:
+			msg = tr("The wrong drink got into a glass!")
+		elif engine.glasses().size() > 1:
+			msg = tr("Not every glass is filled.")
+		else:
+			msg = tr("Not enough water in the glass.")
 		if info:
 			info.result("loss")
 	if info:
@@ -319,30 +333,38 @@ func _draw_field() -> void:
 	var k: float = g.k
 	field.draw_set_transform(g.o, 0.0, Vector2(k, k))
 	var voodoo := skin == "voodoo"
-	field.draw_rect(Rect2(0, 0, WfEngine.W, WfEngine.H), Color("f4f6f8") if not voodoo else Color("0c0814"))
+	# Owner 2026-12-05: no white sheet over the leather -- the board is the same background
+	# as the rest of the screen (a faint dark tint + thin frame mark its edges).
+	field.draw_rect(Rect2(0, 0, WfEngine.W, WfEngine.H), Color(0, 0, 0, 0.18) if not voodoo else Color("0c0814"))
+	field.draw_rect(Rect2(0, 0, WfEngine.W, WfEngine.H), Color(1, 1, 1, 0.12), false, 3.0)
 	var grid := PackedVector2Array()
 	for x in range(0, int(WfEngine.W) + 1, 50):
 		grid.append_array([Vector2(x, 0), Vector2(x, WfEngine.H)])
 	for y in range(0, int(WfEngine.H) + 1, 50):
 		grid.append_array([Vector2(0, y), Vector2(WfEngine.W, y)])
-	field.draw_multiline(grid, Color(0.5, 0.6, 0.7, 0.18), 1.0)
+	field.draw_multiline(grid, Color(1, 1, 1, 0.05), 1.0)
 	var s: Dictionary = engine.spec()
 	# Walls.
 	for w in s.walls:
-		field.draw_line(Vector2(w[0], w[1]), Vector2(w[2], w[3]), Color("3a7a8a") if not voodoo else Color("6b2bd6"), 18.0)
-	# Tap.
-	var tp := Vector2(s.tap[0], s.tap[1])
-	field.draw_rect(Rect2(tp + Vector2(-34, -50), Vector2(68, 40)), Color("8a96a8"))
-	field.draw_rect(Rect2(tp + Vector2(-14, -12), Vector2(28, 24)), Color("6a7688"))
-	# Glass back: a pale see-through body (front edges and the fill line are drawn over the water).
-	var gs: Array = engine.glass_segs()
-	var body := PackedVector2Array([gs[0][0], gs[0][1], gs[1][1], gs[2][1]])
-	field.draw_colored_polygon(body, Color(0.75, 0.88, 1.0, 0.22) if not voodoo else Color(0.4, 0.2, 0.8, 0.18))
+		field.draw_line(Vector2(w[0], w[1]), Vector2(w[2], w[3]), Color("5fb8c8") if not voodoo else Color("6b2bd6"), 18.0)
+	# Taps (2026-12-04: one or more; a two-liquid level marks each with its liquid's colour).
+	var two: bool = engine.liquids() > 1
+	for t in engine.taps():
+		var tp := Vector2(t[0], t[1])
+		field.draw_rect(Rect2(tp + Vector2(-34, -50), Vector2(68, 40)), Color("8a96a8"))
+		field.draw_rect(Rect2(tp + Vector2(-14, -12), Vector2(28, 24)), Color("6a7688"))
+		if two:
+			field.draw_rect(Rect2(tp + Vector2(-26, -42), Vector2(52, 10)), LIQUID_TAGS[int(t[2])])
+	# Glass backs: a pale see-through body (front edges and the fill line are drawn over the water).
+	for gi in engine.glasses().size():
+		var gs: Array = engine.glass_segs(gi)
+		var body := PackedVector2Array([gs[0][0], gs[0][1], gs[1][1], gs[2][1]])
+		field.draw_colored_polygon(body, Color(0.75, 0.88, 1.0, 0.12) if not voodoo else Color(0.4, 0.2, 0.8, 0.18))
 	# Guide (help).
 	if guide.size() > 1:
 		field.draw_polyline(guide, Color(0.3, 0.7, 0.3, 0.35), 10.0, true)
 	# Drawn lines.
-	var ink := Color("222630") if not voodoo else Color("39ff88")
+	var ink := Color("f2f4f8") if not voodoo else Color("39ff88")
 	for l in engine.lines:
 		field.draw_polyline(l, ink, WfEngine.LINE_T * 2.0, true)
 	if cur_line.size() > 1:
@@ -402,6 +424,8 @@ func _skin_water() -> void:
 	water_mat.set_shader_parameter("deep", Color("0b5fd0") if not v else Color("1a3cff"))
 	water_mat.set_shader_parameter("light", Color("39b8ff") if not v else Color("27e8ff"))
 	water_mat.set_shader_parameter("rim", Color("bdf0ff") if not v else Color("c8ffff"))
+	water_mat.set_shader_parameter("deep2", Color("e86a00") if not v else Color("ff3dbd"))
+	water_mat.set_shader_parameter("light2", Color("ffb030") if not v else Color("ff8ae0"))
 
 var _blob_tex: Texture2D
 func _blob() -> Texture2D:
@@ -432,7 +456,7 @@ func _draw_blobs() -> void:
 		var sp := v.length()
 		var stretch := 1.0 + minf(1.2, sp / 500.0)
 		water_blobs.draw_set_transform(g.o + p * k, v.angle() if sp > 1.0 else 0.0, Vector2(k * stretch, k))
-		water_blobs.draw_texture_rect(tex, Rect2(-r, -r, r * 2.0, r * 2.0), false)
+		water_blobs.draw_texture_rect(tex, Rect2(-r, -r, r * 2.0, r * 2.0), false, Color(0, 1, 0) if d.size() > 2 and int(d[2]) == 1 else Color(1, 0, 0))
 	water_blobs.draw_set_transform(Vector2.ZERO)
 
 ## Over the water: glass edges with a shine, the fill line, the tap spout.
@@ -442,9 +466,16 @@ func _draw_front() -> void:
 	front.draw_set_transform(g.o, 0.0, Vector2(k, k))
 	var voodoo := skin == "voodoo"
 	var s: Dictionary = engine.spec()
-	var gl: Array = s.glass
-	var gs: Array = engine.glass_segs()
-	var edge := Color(0.62, 0.72, 0.84, 0.95) if not voodoo else Color("b98cff")
+	for gi in engine.glasses().size():
+		_draw_glass_front(gi, s, voodoo)
+	front.draw_set_transform(Vector2.ZERO)
+
+## One glass's front: edges with a shine, the fill line, and on a two-liquid level a band
+## in the colour of the liquid it wants.
+func _draw_glass_front(gi: int, s: Dictionary, voodoo: bool) -> void:
+	var gl: Array = engine.glasses()[gi]
+	var gs: Array = engine.glass_segs(gi)
+	var edge := Color(0.78, 0.88, 1.0, 0.95) if not voodoo else Color("b98cff")
 	front.draw_polyline(PackedVector2Array([gs[0][0], gs[0][1], gs[1][1], gs[2][1]]), edge, 7.0, true)
 	front.draw_line(gs[0][0] + Vector2(-5, 0), gs[0][0] + Vector2(7, 0), edge, 5.0)
 	front.draw_line(gs[2][1] + Vector2(-7, 0), gs[2][1] + Vector2(5, 0), edge, 5.0)
@@ -454,9 +485,10 @@ func _draw_front() -> void:
 	# The fill line: about how high the needed drops stand (each takes a 14 x 14 square, packed ~75%).
 	var need_h: float = float(s.need) * WfEngine.DROPS * 196.0 / 0.75 / float(gl[2])
 	var need_y: float = float(gl[1]) - minf(float(gl[3]), need_h)
-	var lc := Color(0.15, 0.2, 0.3) if not voodoo else Color(1, 1, 1, 0.8)
+	var lc := Color(1, 1, 1, 0.85) if not voodoo else Color(1, 1, 1, 0.8)
 	front.draw_dashed_line(Vector2(float(gl[0]) - float(gl[2]) / 2.0, need_y), Vector2(float(gl[0]) + float(gl[2]) / 2.0, need_y), lc, 3.0, 10.0)
-	front.draw_set_transform(Vector2.ZERO)
+	if engine.liquids() > 1:
+		front.draw_rect(Rect2(float(gl[0]) - float(gl[2]) / 2.0, float(gl[1]) + 8.0, float(gl[2]), 12.0), LIQUID_TAGS[int(gl[4])])
 
 func _redraw_all() -> void:
 	field.queue_redraw()

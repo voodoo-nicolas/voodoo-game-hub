@@ -3,8 +3,13 @@ extends Control
 ## Star Runner: a neon rail shooter. Drag anywhere to steer; the ship
 ## fires on its own. Fly through rings, dodge towers and rocks, shoot
 ## down squadrons and beat the boss at the end of each stage.
+## Reloaded (owner 2026-12-02): the same game flown through Ball Run's neon megacity
+## in 3D (star_runner_world.gd: street canyon, lit towers, glyph signs, traffic, rain).
+## 🕹 Retro look (More) brings back the Classic 2D drawing; the choice is remembered.
 
 const SrEngine = preload("res://scripts/games/star_runner/star_runner_engine.gd")
+const World = preload("res://scripts/games/star_runner/star_runner_world.gd")
+const LOOK_PATH := "user://star_runner_look.json"
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -27,8 +32,20 @@ const ACE := Color("ff4f9a")
 const ROCK := Color("3a8cff")
 const RING := Color("7dff3a")
 const SHOT := Color("ffae2b")
-const LOOK_NAMES := {"planet": "Neon planet", "belt": "Rock belt", "space": "Deep space"}
-const LOOK_COLORS := {"planet": Color("9b4dff"), "belt": Color("3a8cff"), "space": Color("ff2bd6")}
+const LOOK_NAMES := {"planet": "Neon planet", "skyline": "Skyline", "belt": "Rock belt", "space": "Deep space"}
+const LOOK_COLORS := {"planet": Color("9b4dff"), "skyline": Color("ff7a2b"), "belt": Color("3a8cff"), "space": Color("ff2bd6")}
+## Power-ups (owner 2026-12-02): what the banner says when one is picked up.
+const POWER_NAMES := {"w_twin": "Twin lasers", "w_spread": "Spread shot", "w_pulse": "Pulse cannon",
+	"w_rail": "Rail gun", "w_homing": "Homing missiles", "rapid": "Rapid fire!", "wing": "Wingmen!",
+	"shield": "Shield +40", "life": "Extra ship!", "s_nova": "Nova bomb", "s_emp": "EMP blast",
+	"s_swarm": "Missile swarm", "s_barrier": "Barrier"}
+const WEAPON_NAMES := {"twin": "Twin lasers", "spread": "Spread shot", "pulse": "Pulse cannon", "rail": "Rail gun", "homing": "Homing missiles"}
+const SPECIAL_NAMES := {"nova": "Nova", "emp": "EMP", "swarm": "Swarm", "barrier": "Barrier"}
+const SPECIAL_EMOJI := {"nova": "💥", "emp": "⚡", "swarm": "🚀", "barrier": "🛡"}
+const SPECIAL_COLORS := {"nova": Color("ff8a2b"), "emp": Color("4fc8ff"), "swarm": Color("ff4fd0"), "barrier": Color("7dff3a")}
+const SHOT_COLORS := {"twin": Color("7dff3a"), "wing": Color("ffe23c"), "spread": Color("3ce6ff"), "rail": Color("c8d8ff"), "pulse": Color("ff8a2b"), "missile": Color("ff4fd0")}
+const BOSS_COLORS := {"core": Color("ff2bd6"), "carrier": Color("29e6ff"), "hydra": Color("5aff6a")}
+const POWER_COLORS := {"w": Color("3ce6ff"), "s": Color("ff8a2b"), "t": Color("ffe23c"), "h": Color("6aff6a")}
 const Z0 := 2.0
 const STEER := 1.25
 const V_STRETCH := 1.6
@@ -46,6 +63,13 @@ var sparks: Array = []        # [screen pos, vel, life, color]
 var stars: Array = []         # [x, y, z]
 var anim_t: float = 0.0
 var nebula: ImageTexture
+var city_view := true         # Reloaded 3D city; false = Retro (Classic 2D) look
+var skin := "classic"
+var world
+var view_box: SubViewportContainer
+var backdrop: Control
+var drops: Array = []         # rain: [pos, speed, length]
+var bats: Array = []          # Skull Mode: [pos, vel, phase]
 
 var field: Control
 var score_label: Label
@@ -58,6 +82,9 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = SrEngine.new()
 	engine.reset(1)
+	var lk = SaveUtil.read(LOOK_PATH)
+	if lk is Dictionary:
+		city_view = bool(lk.get("city", true))
 	for i in 90:
 		stars.append([randf_range(-8, 8), randf_range(-6, 6), randf_range(1, 60)])
 	_make_nebula()
@@ -71,7 +98,21 @@ func _notification(what: int) -> void:
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
-	add_child(HomeKit.backdrop())
+	backdrop = HomeKit.backdrop()
+	add_child(backdrop)
+	view_box = SubViewportContainer.new()
+	view_box.stretch = true
+	view_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(view_box)
+	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_2X
+	view_box.add_child(vp)
+	world = World.new()
+	vp.add_child(world)
+	world.setup(engine)
+	_apply_look()
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -167,9 +208,10 @@ func _build_ui() -> void:
 		"accent": SHIP,
 		"art": "res://games/star_runner/landing_bg.jpg",
 		"solo_heading": "Launch",
-		"subtitle": "Full throttle through the neon. Steer, shoot, fly through the rings.",
+		"subtitle": "Reloaded: full throttle through a neon megacity. Grab power-ups, shoot everything, beat the bosses.",
 		"logo": _draw_home_logo,
 		"modes": modes,
+		"more": [["🕹 Retro look", HomeKit.PURPLE, _toggle_look]],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -212,7 +254,8 @@ func _pad_tick() -> void:
 	if touch_pad == null:
 		return
 	touch_pad.visible = started and engine.state == "play"
-	touch_pad.set_state("a", {"sub": "×%d" % engine.bombs, "enabled": engine.bombs > 0})
+	touch_pad.set_state("a", {"sub": "×%d" % engine.bombs, "enabled": engine.bombs > 0, "glyph": "",
+		"draw": _draw_special_icon, "tint": SPECIAL_COLORS.get(engine.special, SHOT), "ring": engine.bombs > 0})
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo:
@@ -268,14 +311,26 @@ func _show_banner(text: String, t: float = 2.2) -> void:
 func _update_hud() -> void:
 	score_label.text = str(engine.score)
 	hud_label.text = tr("Stage %d") % engine.stage + "\n" + "▲".repeat(maxi(0, engine.ships))
-	bomb_btn.text = "💣 " + tr("Bomb") + " ×%d" % engine.bombs
+	bomb_btn.text = SPECIAL_EMOJI.get(engine.special, "💣") + " " + tr(SPECIAL_NAMES.get(engine.special, "Bomb")) + " ×%d" % engine.bombs
 	bomb_btn.disabled = engine.bombs <= 0
 
 func _on_bomb() -> void:
+	var kind: String = engine.special
 	if started and engine.bomb():
-		_sfx("explode")
+		var col: Color = SPECIAL_COLORS.get(kind, SHOT)
+		match kind:
+			"emp":
+				SoundLib.play(self, "scifi/force_field", 0.0)
+			"swarm":
+				SoundLib.play(self, "scifi/thruster_fire", -2.0)
+			"barrier":
+				SoundLib.play(self, "scifi/force_field", -2.0, "game", 0.7)
+			_:
+				_sfx("explode")
+		_show_banner(tr(POWER_NAMES.get("s_" + kind, "Bomb")), 1.2)
+		var from := _ship_screen() if kind != "nova" else field.size / 2.0
 		for i in 60:
-			sparks.append([field.size / 2.0, Vector2.RIGHT.rotated(randf() * TAU) * randf_range(200, 900), randf_range(0.4, 1.0), SHOT if i % 2 else HomeKit.WHITE])
+			sparks.append([from, Vector2.RIGHT.rotated(randf() * TAU) * randf_range(200, 900), randf_range(0.4, 1.0), col if i % 2 else HomeKit.WHITE])
 		if info:
 			info.add("Bombs used")
 		_update_hud()
@@ -283,6 +338,11 @@ func _on_bomb() -> void:
 func _process(delta: float) -> void:
 	_pad_tick()
 	anim_t += delta
+	if city_view and world:
+		world.tick(minf(delta, 0.05), field.get_global_rect(), view_box.size)
+		_tick_weather(minf(delta, 0.05))
+		if not started:
+			field.queue_redraw()
 	if not started:
 		return
 	delta = minf(delta, 0.05)
@@ -308,6 +368,7 @@ func _process(delta: float) -> void:
 			_update_hud()
 		field.queue_redraw()
 		return
+	_fit_room()
 	var kx := (1.0 if keys.has(KEY_RIGHT) or keys.has(KEY_D) else 0.0) - (1.0 if keys.has(KEY_LEFT) or keys.has(KEY_A) else 0.0)
 	var ky := (1.0 if keys.has(KEY_DOWN) or keys.has(KEY_S) else 0.0) - (1.0 if keys.has(KEY_UP) or keys.has(KEY_W) else 0.0)
 	if kx != 0.0 or ky != 0.0:
@@ -322,6 +383,24 @@ func _process(delta: float) -> void:
 		match e:
 			"fire":
 				SoundLib.play(self, "scifi/laser_retro", -16.0)
+			"fire_heavy":
+				SoundLib.play(self, "scifi/laser_large", -14.0)
+			"missile":
+				SoundLib.play(self, "scifi/laser_small", -12.0)
+			"boom":
+				SoundLib.play(self, "scifi/explosion_crunch", -2.0)
+				_buzz()
+			"block":
+				SoundLib.play(self, "scifi/force_field", -10.0, "game", 1.4)
+			"power":
+				_sfx("powerup")
+				_burst(_ship_screen(), RING, 30)
+				_show_banner(("" if not ("ring_bonus" in ev) else tr("Ring chain!") + " ") + tr(POWER_NAMES.get(engine.last_power, "Power-up!")), 1.6)
+				if info:
+					info.add("Power-ups collected")
+			"boss_phase":
+				_sfx("buzzer")
+				_show_banner(tr("The boss is enraged!"), 1.4)
 			"kill":
 				SoundLib.play(self, "scifi/explosion_crunch", -4.0)
 				if info:
@@ -355,10 +434,11 @@ func _process(delta: float) -> void:
 				_show_banner(tr("Ship lost!") if engine.ships > 0 else tr("Game over!"), PAUSE_AFTER)
 				after = PAUSE_AFTER
 	# Explosions where things vanished.
-	if "kill" in ev:
+	if "kill" in ev or "boom" in ev:
 		for o in objs_before:
-			if not engine.objects.has(o) and o.z > 0.0:
-				_burst(_proj(Vector3(o.x, o.y, o.z)), ENEMY if o.kind != "rock" else ROCK, 22)
+			if not engine.objects.has(o) and o.z > -1.0 and (o.get("dead", false) or o.get("boomed", false) or (o.z > 0.0 and o.kind in SrEngine.TARGETS)):
+				var big: bool = o.kind == "gunship" or o.get("boomed", false)
+				_burst(_proj(Vector3(o.x, o.y, maxf(0.0, o.z))), ROCK if o.kind == "rock" else (SHOT if big else ENEMY), 40 if big else 22)
 	if engine.score != before or not ev.is_empty():
 		_update_hud()
 	field.queue_redraw()
@@ -383,9 +463,15 @@ func _game_over() -> void:
 
 # ---------- projection + drawing ----------
 
+## Pixels per view unit at depth 1. Wide screens (PC) are limited by the height, so the
+## whole flying box stays on screen (owner 2026-12-02: the ship could dive out of view).
+## star_runner_world.gd uses the same sum for its camera.
+func _f() -> float:
+	return minf(field.size.x * 0.5625, field.size.y * 0.55)
+
 ## Screen pixels per view unit at the ship's depth.
 func _unit() -> float:
-	return field.size.x * 0.5625 / Z0
+	return _f() / Z0
 
 func _cam() -> Vector2:
 	return engine.ship * Vector2(0.55, 0.25) + Vector2(0.0, -0.6)  # the camera rides a little above the ship
@@ -395,11 +481,11 @@ func _center() -> Vector2:
 
 ## Tall phone screens: the view is stretched upright so the ship has room to climb and dive.
 func _proj(p: Vector3) -> Vector2:
-	var f := field.size.x * 0.5625
+	var f := _f()
 	return _center() + (Vector2(p.x, p.y) - _cam()) * Vector2(1.0, V_STRETCH) * f / maxf(0.05, p.z + Z0)
 
 func _scale(z: float) -> float:
-	return field.size.x * 0.5625 / maxf(0.05, z + Z0)
+	return _f() / maxf(0.05, z + Z0)
 
 func _fog(z: float) -> float:
 	return clampf(1.2 - z / SrEngine.FAR, 0.12, 1.0)
@@ -408,6 +494,11 @@ func _draw_field() -> void:
 	var c := field
 	var s := field.size
 	if s.x < 10:
+		return
+	if city_view:
+		_draw_weather(c, s)
+		if started:
+			_draw_hud(c, s)
 		return
 	var lk: String = engine.look()
 	var gc: Color = LOOK_COLORS[lk]
@@ -469,32 +560,147 @@ func _draw_field() -> void:
 				HomeKit.glow_circle(c, p, r, SHOT, 2.0, 0.3)
 			"l":
 				var l: Dictionary = t[2]
-				HomeKit.glow_line(c, _proj(Vector3(l.x, l.y, l.z)), _proj(Vector3(l.x, l.y, l.z + 3.0)), Color(RING, _fog(l.z)), 2.0)
+				var lc: Color = SHOT_COLORS.get(l.get("w", "twin"), RING)
+				if l.get("w", "") == "pulse":
+					HomeKit.glow_circle(c, _proj(Vector3(l.x, l.y, l.z)), l.r * _scale(l.z), Color(lc, _fog(l.z)), 2.0)
+				else:
+					var ln := 6.0 if l.get("w", "") == "rail" else (1.0 if l.get("w", "") == "missile" else 3.0)
+					HomeKit.glow_line(c, _proj(Vector3(l.x, l.y, l.z)), _proj(Vector3(l.x - l.vx * 0.02, l.y - l.vy * 0.02, l.z + ln)), Color(lc, _fog(l.z)), 2.0)
 			"boss":
 				_draw_boss(c, t[2])
+	_draw_hud(c, s)
+
+## Reticle, ship (Retro look), sparks, shield and boss bars, banner: both looks.
+func _draw_hud(c: Control, s: Vector2) -> void:
 	# Reticle straight ahead, then the ship.
 	var ret := _proj(Vector3(engine.ship.x, engine.ship.y, 18.0))
 	var rr := 0.12 * _scale(18.0)
 	c.draw_rect(Rect2(ret - Vector2(rr, rr), Vector2(rr, rr) * 2), Color(RING, 0.6), false, 1.5)
 	c.draw_line(ret - Vector2(rr * 1.6, 0), ret - Vector2(rr * 0.6, 0), Color(RING, 0.6), 1.5)
 	c.draw_line(ret + Vector2(rr * 1.6, 0), ret + Vector2(rr * 0.6, 0), Color(RING, 0.6), 1.5)
-	if engine.state != "dead" and (engine.invuln <= 0.0 or fmod(anim_t, 0.16) < 0.1):
+	if not city_view and engine.state != "dead" and (engine.invuln <= 0.0 or fmod(anim_t, 0.16) < 0.1):
 		_draw_ship(c, -engine.ship_vx * 0.12)
 	for sp in sparks:
 		c.draw_line(sp[0], sp[0] - sp[1] * 0.03, Color(sp[3], clampf(sp[2] * 2.0, 0.0, 1.0)), 2.0)
-	# Shield, bottom left; boss armour, top.
-	var font := ThemeDB.fallback_font
-	var sh: float = float(engine.shield) / SrEngine.MAX_SHIELD
-	var bar := Rect2(Vector2(14, s.y - 30), Vector2(minf(260.0, s.x * 0.4), 14))
-	c.draw_rect(bar, Color(1, 1, 1, 0.1))
-	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * sh, bar.size.y)), SHIP if sh > 0.3 else ACE)
-	c.draw_string(font, bar.position + Vector2(0, -6), tr("Shield"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, HomeKit.DIM)
+	if engine.barrier_t > 0.0 and not city_view:
+		HomeKit.glow_circle(c, _ship_screen(), 0.45 * _scale(0.0), RING, 2.0)
+	_draw_gauges(c, s)
 	if not engine.boss.is_empty():
-		var bb := Rect2(Vector2(s.x * 0.2, 14), Vector2(s.x * 0.6, 12))
-		c.draw_rect(bb, Color(1, 1, 1, 0.1))
-		c.draw_rect(Rect2(bb.position, Vector2(bb.size.x * maxf(0.0, float(engine.boss.hp) / engine.boss.max), bb.size.y)), ENEMY)
+		# The boss's armour: a bar bowed like a visor, in the boss's colour.
+		var bc: Color = BOSS_COLORS.get(engine.boss.get("kind", "core"), ENEMY)
+		var fr := maxf(0.0, float(engine.boss.hp) / engine.boss.max)
+		var w := s.x * 0.6
+		var pts := PackedVector2Array()
+		var full := PackedVector2Array()
+		for i in 25:
+			var u := i / 24.0
+			var q := Vector2(s.x * 0.2 + w * u, 18.0 + 10.0 * sin(u * PI))
+			full.append(q)
+			if u <= fr:
+				pts.append(q)
+		c.draw_polyline(full, Color(1, 1, 1, 0.12), 12.0)
+		if pts.size() > 1:
+			c.draw_polyline(pts, Color(bc, 0.35), 16.0)
+			c.draw_polyline(pts, bc if engine.boss.hit <= 0.0 else HomeKit.WHITE, 8.0)
 	if banner_t > 0.0:
 		HomeKit.glow_text(c, Vector2(s.x / 2.0, s.y * 0.22), banner, int(clampf(s.x / 16.0, 24, 44)), HomeKit.WHITE)
+
+## Bottom left: the shield as a curved gauge, the weapon and its level, and the
+## timed powers draining as small arcs.
+func _draw_gauges(c: Control, s: Vector2) -> void:
+	var font := ThemeDB.fallback_font
+	var sh: float = float(engine.shield) / SrEngine.MAX_SHIELD
+	var r := clampf(s.x * 0.07, 40.0, 62.0)
+	var cen := Vector2(18.0 + r, s.y - 16.0 - r * 0.7)
+	var a0 := PI * 0.8
+	var span := PI * 1.4
+	var col: Color = SHIP.lerp(ACE, clampf((0.5 - sh) * 2.0, 0.0, 1.0))
+	if sh < 0.3 and fmod(anim_t, 0.5) < 0.25:
+		col = HomeKit.WHITE
+	c.draw_arc(cen, r, a0, a0 + span, 40, Color(1, 1, 1, 0.12), 12.0, true)
+	if sh > 0.0:
+		c.draw_arc(cen, r, a0, a0 + span * sh, 40, Color(col, 0.3), 20.0, true)
+		c.draw_arc(cen, r, a0, a0 + span * sh, 40, col, 9.0, true)
+	# Ticks every 10 points, in one batched call.
+	var ticks := PackedVector2Array()
+	for i in 11:
+		var a := a0 + span * i / 10.0
+		ticks.append_array([cen + Vector2.from_angle(a) * (r - 9.0), cen + Vector2.from_angle(a) * (r - 4.0)])
+	c.draw_multiline(ticks, Color(1, 1, 1, 0.35), 2.0)
+	var fs := int(r * 0.5)
+	c.draw_string(font, cen + Vector2(-r, fs * 0.35), str(engine.shield), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, HomeKit.WHITE)
+	c.draw_string(font, cen + Vector2(-r, fs * 0.35 + 18.0), tr("Shield"), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 15, HomeKit.DIM)
+	# Weapon, with level pips.
+	var x := cen.x + r + 16.0
+	var y := cen.y - r * 0.35
+	var wc: Color = SHOT_COLORS.get(engine.weapon, RING)
+	c.draw_string(font, Vector2(x, y), tr(WEAPON_NAMES.get(engine.weapon, "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, wc)
+	for i in 3:
+		var pr := Rect2(Vector2(x + i * 22.0, y + 8.0), Vector2(16.0, 7.0))
+		c.draw_rect(pr, wc if i < engine.wlevel else Color(1, 1, 1, 0.15))
+	# Timed powers: a label and a shrinking bar each.
+	var timed := [[engine.rapid_t, 10.0, "Rapid fire", Color("ffe23c")], [engine.wing_t, 15.0, "Wingmen", Color("ffe23c")],
+		[engine.barrier_t, 7.0, "Barrier", RING], [engine.emp_t, 5.0, "EMP blast", Color("4fc8ff")]]
+	var ty := y + 38.0
+	for t in timed:
+		if float(t[0]) <= 0.0:
+			continue
+		c.draw_string(font, Vector2(x, ty), tr(t[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, t[3])
+		c.draw_rect(Rect2(Vector2(x, ty + 4.0), Vector2(110.0 * clampf(float(t[0]) / float(t[1]), 0.0, 1.0), 5.0)), t[3])
+		ty += 26.0
+	if engine.ring_chain >= 2:
+		c.draw_string(font, Vector2(x, ty), tr("Rings ×%d") % engine.ring_chain, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, RING)
+
+## The Bomb button's icon for the special in hand (the Pad calls this).
+func _draw_special_icon(ci: CanvasItem, p: Vector2, r: float, a: float) -> void:
+	var kind: String = engine.special
+	var col := Color(SPECIAL_COLORS.get(kind, SHOT), a)
+	var k := r * 0.5
+	var cp := p + Vector2(0, -r * 0.12)
+	match kind:
+		"emp":
+			ci.draw_colored_polygon(PackedVector2Array([cp + Vector2(0.15, -0.85) * k, cp + Vector2(-0.5, 0.1) * k, cp + Vector2(-0.05, 0.1) * k,
+				cp + Vector2(-0.2, 0.85) * k, cp + Vector2(0.5, -0.15) * k, cp + Vector2(0.05, -0.15) * k]), col)
+			ci.draw_arc(cp, k * 1.1, -0.6, 0.6, 8, Color(col, a * 0.7), 2.0)
+			ci.draw_arc(cp, k * 1.1, PI - 0.6, PI + 0.6, 8, Color(col, a * 0.7), 2.0)
+		"swarm":
+			for i in 3:
+				var o := cp + Vector2((i - 1) * 0.55, (0.2 if i != 1 else -0.2)) * k
+				ci.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -0.6) * k, o + Vector2(0.18, -0.25) * k, o + Vector2(0.18, 0.4) * k,
+					o + Vector2(-0.18, 0.4) * k, o + Vector2(-0.18, -0.25) * k]), col)
+				ci.draw_line(o + Vector2(0, 0.45) * k, o + Vector2(0, 0.75 + 0.15 * sin(anim_t * 20.0 + i)) * k, Color(1.0, 0.8, 0.3, a), 3.0)
+		"barrier":
+			var hexp := PackedVector2Array()
+			for i in 7:
+				hexp.append(cp + Vector2.from_angle(TAU * i / 6.0 + PI / 6.0) * k * 0.85)
+			ci.draw_polyline(hexp, col, 3.0, true)
+			ci.draw_line(cp + Vector2(0, -0.45) * k, cp + Vector2(0, 0.45) * k, col, 2.5)
+		_:
+			_draw_bomb_icon(ci, cp, k, col)
+	# A soft pulse round the icon while a charge is ready.
+	if engine.bombs > 0:
+		ci.draw_arc(p, r * (0.78 + 0.08 * sin(anim_t * 6.0)), 0.0, TAU, 32, Color(col, a * 0.35), 3.0, true)
+
+func _draw_bomb_icon(ci: CanvasItem, c: Vector2, k: float, col: Color) -> void:
+	ci.draw_circle(c + Vector2(-0.08, 0.2) * k, 0.62 * k, Color(col.r * 0.3, col.g * 0.3, col.b * 0.3, col.a))
+	ci.draw_arc(c + Vector2(-0.08, 0.2) * k, 0.62 * k, 0.0, TAU, 20, col, 2.5, true)
+	ci.draw_line(c + Vector2(0.3, -0.25) * k, c + Vector2(0.55, -0.6) * k, col, 2.5)
+	var sp := c + Vector2(0.62, -0.68) * k
+	for i in 4:
+		var d := Vector2.from_angle(TAU * i / 4.0 + anim_t * 6.0) * 0.22 * k
+		ci.draw_line(sp - d, sp + d, Color(1.0, 0.85, 0.3, col.a), 2.0)
+
+func _ship_screen() -> Vector2:
+	return _proj(Vector3(engine.ship.x, engine.ship.y, 0.0))
+
+## Keeps the ship's flying room inside the field (belt and braces next to _f()).
+func _fit_room() -> void:
+	var u := _unit() * V_STRETCH
+	if u <= 1.0:
+		return
+	var cy := field.size.y * 0.3
+	var m := 0.16 * u
+	engine.set_y_room(((m - cy) / u - 0.6) / 0.75, ((field.size.y - m - cy) / u - 0.6) / 0.75)
 
 func _make_nebula() -> void:
 	var noise := FastNoiseLite.new()
@@ -559,13 +765,54 @@ func _draw_object(c: CanvasItem, o: Dictionary) -> void:
 			HomeKit.glow_polyline(c, pts, col, w, true)
 			c.draw_line(pts[1], pts[5], Color(col, 0.4 * fog), 1.0)
 		"tower":
-			var a := _proj(Vector3(o.x - 0.3, -0.2, z))
+			var a := _proj(Vector3(o.x - 0.3, float(o.get("top", -0.2)), z))
 			var b := _proj(Vector3(o.x + 0.3, SrEngine.GROUND_Y, z))
 			var r := Rect2(a, b - a)
 			c.draw_rect(r, Color(ACE.darkened(0.8), 0.7 * fog))
 			HomeKit.glow_rect(c, r, Color(ACE, fog), w)
-			var top := _proj(Vector3(o.x, -0.2, z))
+			var top := _proj(Vector3(o.x, float(o.get("top", -0.2)), z))
 			c.draw_circle(top, maxf(2.0, k * 0.05), Color(ACE, fog * (0.6 + 0.4 * sin(anim_t * 8.0))))
+		"drone":
+			var col := Color(Color("ffd23c") if o.hit <= 0.0 else HomeKit.WHITE, fog)
+			HomeKit.glow_circle(c, p, o.r * k, col, w)
+			c.draw_circle(p, o.r * k * 0.35, col)
+		"diver":
+			var col := Color(Color("ff7a2b") if o.hit <= 0.0 else HomeKit.WHITE, fog)
+			var r: float = o.r * k
+			var pts := PackedVector2Array([p + Vector2(0, r).rotated(o.t * 3.0), p + Vector2(0.8 * r, -0.6 * r).rotated(o.t * 3.0), p + Vector2(-0.8 * r, -0.6 * r).rotated(o.t * 3.0), p + Vector2(0, r).rotated(o.t * 3.0)])
+			HomeKit.glow_polyline(c, pts, col, w, true)
+		"gunship":
+			var col := Color(ACE if o.hit <= 0.0 else HomeKit.WHITE, fog)
+			var r: float = o.r * k
+			var rc := Rect2(p - Vector2(r, r * 0.4), Vector2(r * 2.0, r * 0.8))
+			c.draw_rect(rc, Color(col.darkened(0.7), 0.7 * fog))
+			HomeKit.glow_rect(c, rc, col, w)
+			c.draw_circle(p, r * 0.15, Color(SHOT, fog))
+		"mine":
+			var col := Color(Color("ff3040"), fog * (0.7 + 0.3 * sin(o.t * 8.0)))
+			var r: float = o.r * k
+			var spikes := PackedVector2Array()
+			for i in 6:
+				var d := Vector2.from_angle(TAU * i / 6.0 + o.t) * r
+				spikes.append_array([p + d * 0.6, p + d * 1.3])
+			c.draw_multiline(spikes, col, w)
+			HomeKit.glow_circle(c, p, r * 0.6, col, w)
+		"bridge":
+			var a := _proj(Vector3(-12.0, o.y - o.r, z))
+			var b := _proj(Vector3(12.0, o.y + o.r, z))
+			var rc := Rect2(a, b - a)
+			var gc: Color = LOOK_COLORS["skyline"]
+			c.draw_rect(rc, Color(gc.darkened(0.8), 0.75 * fog))
+			HomeKit.glow_rect(c, rc, Color(gc, fog), w)
+		"power":
+			var pw: String = o.get("pw", "")
+			var cat := "w" if pw.begins_with("w_") else ("s" if pw.begins_with("s_") else ("t" if pw in ["rapid", "wing"] else "h"))
+			var col := Color(POWER_COLORS[cat], fog)
+			var r: float = 0.24 * k
+			var sq := absf(cos(o.t * 3.0))
+			var dia := PackedVector2Array([p + Vector2(0, -r * 1.3), p + Vector2(r * sq, 0), p + Vector2(0, r * 1.3), p + Vector2(-r * sq, 0), p + Vector2(0, -r * 1.3)])
+			HomeKit.glow_polyline(c, dia, col, w * 1.3, true)
+			HomeKit.glow_circle(c, p, r * 1.6, Color(col, fog * 0.5), w)
 		"ring":
 			var r: float = o.r * k
 			HomeKit.glow_circle(c, p, r, Color(RING, fog), w * 1.2)
@@ -575,13 +822,13 @@ func _draw_boss(c: CanvasItem, b: Dictionary) -> void:
 	var z: float = b.z
 	var p := _proj(Vector3(b.x, b.y, z))
 	var k := _scale(z)
-	var col: Color = ENEMY if b.hit <= 0.0 else HomeKit.WHITE
+	var col: Color = BOSS_COLORS.get(b.get("kind", "core"), ENEMY) if b.hit <= 0.0 else HomeKit.WHITE
 	var w := clampf(k * 0.012, 1.5, 3.0)
 	var outer := PackedVector2Array()
 	var inner := PackedVector2Array()
 	for i in 6:
 		var a: float = TAU * i / 6.0 + b.spin
-		outer.append(p + Vector2(cos(a), sin(a)) * 0.95 * k)
+		outer.append(p + Vector2(cos(a), sin(a)) * 0.95 * k * (1.3 if b.get("kind", "") == "carrier" else 1.0))
 		inner.append(p + Vector2(cos(a + PI / 6.0), sin(a + PI / 6.0)) * 0.6 * k)
 	c.draw_colored_polygon(outer, Color(col.darkened(0.8), 0.6))
 	HomeKit.glow_polyline(c, outer, col, w, true)
@@ -616,7 +863,7 @@ func _draw_ship(c: CanvasItem, roll: float) -> void:
 	var rel: Vector2 = engine.ship - _cam()
 	var base := rel * Vector2(1.0, V_STRETCH)
 	var cam_m := Vector3(-rel.x, -rel.y * V_STRETCH * 1.5, -Z0)   # camera in ship space
-	var f := field.size.x * 0.5625
+	var f := _f()
 	var pts: Array = []
 	var mv: Array = []
 	for v in SHIP_VERTS:
@@ -714,7 +961,8 @@ func _save_game() -> void:
 		return
 	var st: int = engine.stage + (1 if engine.state == "clear" else 0)
 	var ships: int = engine.ships if engine.state != "dead" else maxi(1, engine.ships)
-	SaveUtil.write(SAVE_PATH, {"stage": st, "score": engine.score, "ships": ships, "bombs": engine.bombs, "diff": engine.diff})
+	SaveUtil.write(SAVE_PATH, {"stage": st, "score": engine.score, "ships": ships, "bombs": engine.bombs, "diff": engine.diff,
+		"weapon": engine.weapon, "wlevel": engine.wlevel, "special": engine.special})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -729,7 +977,12 @@ func _load_saved_game() -> void:
 	engine.stage = maxi(1, int(d.get("stage", 1)))
 	engine.score = int(d.get("score", 0))
 	engine.ships = clampi(int(d.get("ships", 3)), 1, 3)
-	engine.bombs = clampi(int(d.get("bombs", 3)), 0, 5)
+	engine.bombs = clampi(int(d.get("bombs", 3)), 0, SrEngine.MAX_BOMBS)
+	var w := str(d.get("weapon", "twin"))
+	engine.weapon = w if w in SrEngine.WEAPONS else "twin"
+	engine.wlevel = clampi(int(d.get("wlevel", 1)), 1, 3)
+	var sp := str(d.get("special", "nova"))
+	engine.special = sp if sp in SrEngine.SPECIALS else "nova"
 	engine.start_stage()
 	_begin()
 
@@ -759,3 +1012,81 @@ func _help_shield() -> bool:
 	engine.shield = SrEngine.MAX_SHIELD
 	_sfx("powerup")
 	return true
+
+# ---------- Reloaded: the 3D city look (owner 2026-12-02) ----------
+
+func _apply_look() -> void:
+	if view_box:
+		view_box.visible = city_view
+	if backdrop:
+		backdrop.visible = not city_view
+
+func _toggle_look() -> void:
+	city_view = not city_view
+	SaveUtil.write(LOOK_PATH, {"city": city_view})
+	_apply_look()
+	_show_banner(tr("Reloaded: neon city") if city_view else tr("Retro look"), 1.5)
+	field.queue_redraw()
+
+func _set_skin(name_: String) -> void:
+	skin = name_
+	if world:
+		world.set_skin(skin == "voodoo")
+
+func _current_skin() -> String:
+	return skin
+
+## Rain over the city (Skull Mode: lighter rain and bats). Batched multilines: cheap.
+func _tick_weather(dt: float) -> void:
+	var s := field.size
+	if s.x <= 0.0:
+		return
+	var want := 120 if skin != "voodoo" else 60
+	while drops.size() < want:
+		drops.append([Vector2(randf() * s.x, randf() * s.y), randf_range(900.0, 1500.0), randf_range(14.0, 30.0)])
+	while drops.size() > want:
+		drops.pop_back()
+	for d in drops:
+		d[0] += Vector2(-0.2 * float(d[1]), float(d[1])) * dt
+		if d[0].y > s.y or d[0].x < -20.0:
+			d[0] = Vector2(randf() * (s.x + 200.0), -randf() * 60.0)
+	if skin == "voodoo":
+		while bats.size() < 7:
+			bats.append([Vector2(randf() * s.x, randf_range(s.y * 0.05, s.y * 0.4)), Vector2(randf_range(-160, 160), randf_range(-20, 20)), randf() * TAU])
+		for b in bats:
+			b[0] += b[1] * dt
+			b[1].y += sin(anim_t * 2.0 + b[2]) * 30.0 * dt
+			if b[0].x < -60.0:
+				b[0].x = s.x + 50.0
+			elif b[0].x > s.x + 60.0:
+				b[0].x = -50.0
+	else:
+		bats.clear()
+
+func _draw_weather(c: Control, s: Vector2) -> void:
+	if not drops.is_empty():
+		var near := PackedVector2Array()
+		var far := PackedVector2Array()
+		var dir := Vector2(-0.2, 1.0).normalized()
+		for i in drops.size():
+			var p: Vector2 = drops[i][0]
+			var tip: Vector2 = p - dir * float(drops[i][2])
+			if i % 3 == 0:
+				near.append_array([p, tip])
+			else:
+				far.append_array([p, tip * 0.6 + p * 0.4])
+		var rc := Color(0.6, 0.85, 1.0) if skin != "voodoo" else Color(0.7, 1.0, 0.7)
+		c.draw_multiline(far, Color(rc, 0.16), 1.0)
+		c.draw_multiline(near, Color(rc, 0.3), 2.0)
+	if not bats.is_empty():
+		var wings := PackedVector2Array()
+		for b in bats:
+			var p: Vector2 = b[0]
+			var flap := sin(anim_t * 14.0 + float(b[2])) * 9.0
+			for sx in [-1.0, 1.0]:
+				var tip := p + Vector2(sx * 24.0, -flap)
+				var mid := p + Vector2(sx * 12.0, -flap * 0.4 - 6.0)
+				var low := p + Vector2(sx * 14.0, 6.0)
+				wings.append_array([p, mid, mid, tip, tip, low, low, p])
+		c.draw_multiline(wings, Color(0.05, 0.0, 0.08, 0.95), 4.0)
+		c.draw_multiline(wings, Color(0.6, 0.2, 1.0, 0.5), 1.0)

@@ -29,6 +29,28 @@ ART = {
     "air_hockey": ("Air Hockey.png", 0.1),  # (file, crop anchor 0 top .. 1 bottom): keep the title
     "alien_attack": ("Alien Attack.png", 0.0),
     "anagrams": "anagrams.jpg",
+    "arrow_pop": ("Arrow Pop/arrowpop.jpg", 0.0),
+    "barrel_climb": ("Barrel Climb/title.jpg", 0.0),
+    "binary_grid": ("binary grid.jpg", 0.0),
+    "bird_hop": "Bird Hop.jpg",
+    "same_game": "block collapse.jpg",
+    "block_drop": "Block Drop.jpg",
+    "bubble_pop": "Bubblepop.jpg",
+    "bug_chain": "Bug Chain.jpg",
+    "bunco": "Bunco.jpg",
+    "calcudoku": "Calcudoku.jpg",
+    "cannon_duel": "Cannon Duel.jpg",
+    "dominoes": "Dominos/dominoes title.jpg",
+    "lot_escape": "Lot Escape/Lot escape.jpg",
+    "city_defense": ("City defense.jpg", 0.0),  # keep the title
+    "mini_golf": "Minigolf/minigolf2.jpg",
+    "charades": ("charades.jpg", 0.12),
+    "box_pusher": "Box Pusher/box pusher 2.jpg",
+    "whack_a_mole": ("Bop the Mole/bop the mole.jpg", 0.45),
+    "blackjack": ("Poker/blackjack1.jpg", 0.0),
+    "tower_drop": ("Ball drop/1.jpg", 0.165),
+    "bouncy_ball": ("ball climb/landing.jpg", 0.0),
+    "ball_run": ("ball run/2.jpg", 0.0),  # keep the painted title
 }
 
 def trim_frame(im):
@@ -44,6 +66,8 @@ def trim_frame(im):
     xs = [x for x, f in enumerate(cols) if f > 0.5]
     if not ys or not xs or (ys[0] < 3 and xs[0] < 3):
         return im
+    if (xs[-1] - xs[0]) < w * 0.9 or (ys[-1] - ys[0]) < h * 0.9:
+        return im  # a dark picture, not a frame: keep it whole
     m = max(2, round(min(w, h) * 0.02))  # rounded corners of the frame
     return im.crop((xs[0] + m, ys[0] + m, xs[-1] - m, ys[-1] - m))
 

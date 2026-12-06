@@ -41,6 +41,17 @@ const HUD_ART := "res://games/wilson/art/hud/"
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SAVE_PATH := "user://wilson_save.json"
+## Cloud progress (STANDARDS §18, 2026-12-02). APK-side: loaded guarded (older apps stay local).
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
+var cloud: Node = null
+## Skull mode (2026-12-02): a cursed island. Blood-red sky and light, a blood moon, bats, a ghost
+## ship on the horizon, skull wisps. Loaded, never preloaded (older apps lack voodoo.gd).
+const VOODOO_PATH := "res://scripts/common/voodoo.gd"
+var Voodoo = load(VOODOO_PATH) if ResourceLoader.exists(VOODOO_PATH) else null
+var voodoo_on := false
+var _curse: Control = null
+var _crabs: Node2D = null     # crabs on the sand (wilson_crabs.gd): tap one to grab it
+var _crab_spot := Vector2.ZERO   # spiders crawling over the island (wilson_curse.gd)
 const DEBUG_PATH := "user://wilson_debug.json"
 const ART := "res://games/wilson/art/landing_logo.webp"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"  # APK-side: packs on older apps keep taps only
@@ -121,7 +132,12 @@ func _ready() -> void:
 	# the root Control defaulted to STOP and swallowed every click, so taps on the island never reached
 	# _unhandled_input: nothing opened anywhere (owner, 2026-11-20). Only the Pad worked.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	voodoo_on = Voodoo != null and Voodoo.is_on()
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("wilson", SAVE_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	GameMusic.play(self, DAY_TRACKS[0])   # the Landing: the island's main loop (the hub's music has stopped)
 
 func _build_ui() -> void:
@@ -331,6 +347,14 @@ func _start_play() -> void:
 	_sky_layer.layer = -3
 	add_child(_sky_layer)
 	_skyview = SkyView.new()
+	_skyview.cursed = voodoo_on
+	_skyview.Voodoo = Voodoo
+	var curse_layer := CanvasLayer.new()
+	curse_layer.layer = -1
+	_curse = preload("res://scripts/games/wilson/wilson_curse.gd").new()
+	_curse.cursed = voodoo_on
+	curse_layer.add_child(_curse)
+	_sky_layer.add_child(curse_layer)   # freed with the sky layer by _clear_play
 	_sky_layer.add_child(_skyview)
 	_world_layer = CanvasLayer.new()
 	_world_layer.layer = -2
@@ -340,6 +364,9 @@ func _start_play() -> void:
 	world = World.new()
 	_world_layer.add_child(world)
 	world.setup(engine)
+	_crabs = preload("res://scripts/games/wilson/wilson_crabs.gd").new()
+	_crabs.engine = engine
+	world.sorted.add_child(_crabs)
 	_glow_layer = CanvasLayer.new()
 	_glow_layer.layer = -1
 	add_child(_glow_layer)
@@ -483,10 +510,31 @@ func _layout() -> void:
 	_skyview.stage_pos = pos
 	_skyview.stage_scale = s
 
+## Skull mode: the day's sky pulled to bruised purple above, blood red at the horizon.
+func _cursed_sky(sky: Dictionary) -> Dictionary:
+	var c := sky.duplicate()
+	c.sky_top = Color(sky.sky_top).lerp(Color("1a0618"), 0.75)
+	c.horizon = Color(sky.horizon).lerp(Color("8a1420"), 0.7)
+	c.light_tint = Color(sky.light_tint).lerp(Color(1.0, 0.55, 0.6), 0.5)
+	c.intensity = minf(float(sky.intensity), 0.75)
+	return c
+
+## The kit's skin picker (Classic / Skull): the sky and light change in place.
+func _set_voodoo(on: bool) -> void:
+	voodoo_on = on and Voodoo != null
+	if _skyview != null and is_instance_valid(_skyview):
+		_skyview.cursed = voodoo_on
+		if _curse != null and is_instance_valid(_curse):
+			_curse.cursed = voodoo_on
+		if engine != null:
+			_update_sky()
+
 func _update_sky() -> void:
 	var h: float = engine.hour()
 	var dy: int = engine.doy()
 	var sky := Astro.sky_at(h, dy, engine.hemisphere)
+	if voodoo_on:
+		sky = _cursed_sky(sky)
 	var inten: float = sky.intensity
 	_skyview.sky = sky
 	_skyview.stars = Astro.star_alpha(h, dy, engine.hemisphere)
@@ -506,6 +554,8 @@ func _update_sky() -> void:
 	if ecl > 0.0:
 		tint = tint.lerp(Color(0.18, 0.2, 0.3), ecl)
 		tint.a = 1.0
+	if voodoo_on:
+		tint = Color(tint.r * 0.85, tint.g * 0.55, tint.b * 0.7)   # the island in blood-red light
 	_tint.color = tint
 	var wet: bool = w in ["rain", "storm"]
 	if wet and (_rain == null or not is_instance_valid(_rain)):
@@ -863,6 +913,8 @@ func _stand_spot(kind: String, target: String) -> Vector2:
 		"inspect":
 			return D.CAVE.stand
 		"pastime":
+			if target == "grab_crab":
+				return _crab_spot if _crab_spot != Vector2.ZERO else (world.castaway.position if world else D.START_POS)
 			var st = Pastimes.get_pastime(target).get("stand", null)
 			if st is String:      # "water": a step into the shallows; "campfire": next to the fire
 				return Vector2(D.SHALLOWS.stand.x, 568.0) if st == "water" else D.CAMP.campfire.stand
@@ -1094,6 +1146,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	_on_tap(p, event.position)
 
 func _on_tap(p: Vector2, screen: Vector2) -> void:
+	var ci: int = _crabs.hit(p) if _crabs != null and is_instance_valid(_crabs) and not _crabs.held() else -1
+	if ci >= 0:
+		var why: String = engine.pastime_block("grab_crab")
+		if why == "":
+			_crab_spot = World.walk_point(_crabs.hold(ci))
+		_try("pastime", "grab_crab")
+		if engine.queue.filter(func(q): return q.kind == "pastime" and q.target == "grab_crab").is_empty():
+			_crabs.release(false)
+		return
 	var h: Dictionary = world.hit(p)
 	match str(h.type):
 		"johnny":
@@ -2583,11 +2644,24 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
 
+## Cloud copy vs device copy: the island played most recently wins (its clock time), so a
+## new island started on purpose is never replaced by an older, bigger one.
+func _progress_score(d: Dictionary) -> int:
+	var e = d.get("engine")
+	return int(float(e.get("t", 0.0))) if e is Dictionary else 0
+
+## The cloud copy replaced the save file: the Landing's Resume now opens it; mid-play, reload.
+func _on_cloud_progress() -> void:
+	if started:
+		_continue_game()
+
 ## Called by the kit on pause / 🏠 Home / app suspend (STANDARDS N5).
 func _save_game() -> void:
 	if not started or engine == null:
 		return
 	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict()})
+	if cloud:
+		cloud.saved()
 	save_debug()
 	if info:
 		info.high("Most days survived", engine.day_number())

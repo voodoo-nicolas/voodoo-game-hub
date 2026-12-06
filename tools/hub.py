@@ -680,6 +680,21 @@ NO_CLOUD_SAVE = {
     "air_hockey": "single matches to 7, no levels or unlocks; only stats (synced by the kit)",
     "alien_attack": "endless waves, no levels or unlocks; best score is a kit stat (synced)",
     "anagrams": "10-word rounds, no levels or unlocks; best score is a kit stat (synced)",
+    "archery": "single matches and 60-second Rush runs; bows unlock from kit stats (synced), the chosen bow stays on the device",
+    "sky_archers": "coins and arrow unlocks last one run only; best run is a kit stat (synced)",
+    "backgammon": "single matches; only the game in play is saved (resume stays on the device) and stats sync",
+    # (2026-12-02: Reloaded saves coins, upgrades and level: now cloud-saved) "bouncy_ball": "endless climbs, nothing kept between runs; best height is a kit stat (synced)",
+    "ball_run": "endless runs, nothing kept between runs; best distance is a kit stat (synced)",
+    "barrel_climb": "arcade runs; only the run in progress is saved (Resume); best score is a kit stat (synced)",
+    "binary_grid": "random puzzles at three sizes; only the puzzle in progress is saved (Resume); best times are kit stats (synced)",
+    "whack_a_mole": "30-second rounds, no levels or unlocks; best score already syncs through Auth stats",
+    "bubble_pop": "random boards at three levels; only the board in progress is saved (Resume); best score is a kit stat (synced)",
+    "bunco": "single games of six rounds, no levels or unlocks; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "calcudoku": "random puzzles at several sizes; only the puzzle in progress is saved (Resume); solved count and best times are kit stats (synced)",
+    "cannon_duel": "single battles, no levels or unlocks; only the battle in progress is saved (Resume); wins are kit stats (synced)",
+    "charades": "60-second party rounds, nothing saved between rounds; scores are kit stats (synced)",
+    "checkers": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
 }
 
 NO_HELPS = {

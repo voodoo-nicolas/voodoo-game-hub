@@ -18,6 +18,9 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/cannon_duel/cannon_duel_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://cannon_duel_save.json"
+const SoundLib = preload("res://scripts/games/cannon_duel/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
+const LIB_SOUNDS := {"shoot": "scifi/low_frequency_explosion", "explode": "scifi/explosion_crunch"}
 
 const LEVELS := ["Easy", "Normal", "Hard"]
 const P_COLORS := [Color("29e6ff"), Color("ff2bd6")]
@@ -601,6 +604,9 @@ func _load_saved_game() -> void:
 	_begin()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

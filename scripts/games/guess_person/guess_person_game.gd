@@ -15,14 +15,21 @@ const HomeKit = preload("res://scripts/games/guess_person/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/guess_person/guess_person_help.gd")
 const SAVE_PATH := "user://guess_person_save.json"
+## Two Landing covers (owner 2026-12-01): Guess the Person (Classic), Guess the Criminal (Skull mode).
+const COVER_PERSON := "res://games/guess_person/cover_person.jpg"
+const COVER_CRIMINAL := "res://games/guess_person/cover_criminal.jpg"
+const SkullBadge = preload("res://scripts/games/guess_person/skull_badge.gd")
 const HAIR := {"black": "222226", "brown": "6b3e1e", "blond": "e8c25a", "red": "c8481e", "grey": "a8a8b0", "bald": "000000"}
 const EYES := {"brown": "5a3418", "blue": "3d8bff", "green": "3aa84a"}
 const LEVEL_NAMES := ["Easy", "Normal", "Hard"]
 ## Question menu (owner 2026-12-01: a few picture buttons, each opens its answers as pictures).
 ## "q" = engine QUESTIONS indexes; "crook" = skull mode ("Guess the Criminal") only.
 const CATS := [
+	# Owner 2026-12-05: grouped as hair length / hair colour / skin colour / gender / accessories.
+	{"name": "Hair length", "icon": ["long", true], "q": [3, 10]},
 	{"name": "Hair colour", "icon": ["hair", "red"], "q": [5, 6, 7, 8, 9]},
-	{"name": "Hair", "icon": ["long", true], "q": [3, 10]},
+	{"name": "Skin colour", "icon": ["tone", "medium"], "q": [25, 26, 27]},
+	{"name": "Gender", "icon": ["gender", "woman"], "q": [23, 24]},
 	{"name": "Eyes", "icon": ["eyes", "blue"], "q": [11, 12, 13]},
 	{"name": "Accessories", "icon": ["glasses", true], "q": [0, 1, 4]},
 	{"name": "Facial hair", "icon": ["beard", true], "q": [2]},
@@ -32,7 +39,8 @@ const CATS := [
 ]
 ## Short picture labels, one per engine question.
 const OPT_LABELS := ["Glasses", "Hat", "Beard", "Long hair", "Earrings", "Black", "Brown", "Blond", "Red", "Grey",
-	"Bald", "Brown eyes", "Blue eyes", "Green eyes", "Knife", "Bat", "Pistol", "Crowbar", "Scar", "Mask", "Eye patch", "Sunglasses", "Tattoo"]
+	"Bald", "Brown eyes", "Blue eyes", "Green eyes", "Knife", "Bat", "Pistol", "Crowbar", "Scar", "Mask", "Eye patch", "Sunglasses", "Tattoo",
+	"Man", "Woman", "Light skin", "Medium skin", "Dark skin"]
 
 var info = null
 var home
@@ -43,6 +51,8 @@ var picking := false
 var busy := false
 var skin := "classic"
 var status := ""
+var badge: Control
+var covers := {}
 
 var board: Control
 var status_label: Label
@@ -53,10 +63,14 @@ var question_box: Control
 var cat_grid: GridContainer
 var random_btn: Button
 var end_dialog: Control
+var mid: HBoxContainer
+var controls: Control
+var wide := false
 
 func _ready() -> void:
 	preload("res://scripts/games/guess_person/guess_person_i18n.gd").install(self)
 	Orientation.lock_portrait()
+	set_process(false)
 	engine = GpEngine.new()
 	engine.new_game(11, 1)
 	_build_ui()
@@ -103,7 +117,15 @@ func _build_ui() -> void:
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_on_board_input)
 	board.resized.connect(board.queue_redraw)
-	root.add_child(board)
+	# Wide screens (PC, owner 2026-12-05: "can't really see anything"): the board
+	# and the controls sit side by side; _relayout moves the controls.
+	mid = HBoxContainer.new()
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_theme_constant_override("separation", 12)
+	root.add_child(mid)
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	board.size_flags_stretch_ratio = 1.6
+	mid.add_child(board)
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 24)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -114,6 +136,8 @@ func _build_ui() -> void:
 	bm.add_theme_constant_override("margin_right", 16)
 	bm.add_theme_constant_override("margin_bottom", 28)
 	root.add_child(bm)
+	controls = bm
+	resized.connect(_relayout)
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", 10)
 	bm.add_child(bv)
@@ -165,6 +189,9 @@ func _build_ui() -> void:
 		"accent": HomeKit.GOLD,
 		"subtitle": "Ask yes or no. Knock down the faces. Name the person.",
 		"logo": _draw_home_logo,
+		"cover": true,
+		"hide_title": true,
+		"cover_badge": _make_badge,
 		"modes": [
 			{"text": "▶  " + tr("Easy"), "sub": "Vs CPU", "action": _start.bind(0)},
 			{"text": "▶  " + tr("Normal"), "sub": "Vs CPU", "action": _start.bind(1)},
@@ -267,7 +294,10 @@ func _build_cats() -> void:
 	for c in cat_grid.get_children():
 		c.queue_free()
 	var cats := _cats()
-	cat_grid.columns = 4 if cats.size() > 6 else 3
+	if wide:
+		cat_grid.columns = 3
+	else:
+		cat_grid.columns = 5 if cats.size() > 8 else 4
 	for ci in cats.size():
 		var cat: Dictionary = cats[ci]
 		var b := _pic_button(tr(str(cat.name)), _draw_option.bind(str(cat.icon[0]), cat.icon[1]), 84)
@@ -319,12 +349,21 @@ func _draw_option(c: Control, rect: Rect2, f: String, v) -> void:
 		c.draw_circle(ctr, r * 0.28, Color("111111"))
 		return
 	if f == "weapon":
-		_draw_weapon(c, ctr, r * 1.3, str(v), 0.0)
+		_draw_weapon(c, ctr + Vector2(-r * 1.0, r * 0.4), r * 1.8, str(v), -0.35)
 		return
 	var p := {"name": "A", "hair": "brown", "glasses": false, "hat": false, "beard": false, "long": false, "eyes": "brown",
-		"earrings": false, "skin": "f2c9a0", "weapon": "", "scar": false, "tattoo": false, "disguise": "none"}
+		"earrings": false, "skin": "f2c9a0", "weapon": "", "scar": false, "tattoo": false, "disguise": "none",
+		"gender": "man", "tone": "light", "shirt": "3d6fd8", "style": 0}
 	p[f] = v
-	_draw_face(c, ctr + Vector2(0, r * 0.15), r * 0.85, p, false)
+	if f == "tone":
+		p.skin = GpEngine.TONES[v][1]
+	elif f == "gender" and v == "woman":
+		p.long = true
+		p.shirt = "e86aa8"
+	elif f == "long" or (f in ["earrings", "hair"] and v != "bald"):
+		p.gender = "woman" if f != "hair" else "man"
+	var side := minf(rect.size.x, rect.size.y) * 0.98
+	c.draw_texture_rect(_face_tex(p, f in ["disguise", "scar", "tattoo"]), Rect2(ctr - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 
 # ---------- flow ----------
 
@@ -363,6 +402,7 @@ func _begin() -> void:
 	guess_btn.button_pressed = false
 	question_box.visible = false
 	end_dialog.visible = false
+	_snap_flips = true
 	_update()
 
 func _update() -> void:
@@ -379,6 +419,7 @@ func _update() -> void:
 			var b = cat_grid.get_meta("c%d" % ci, null)
 			if b and is_instance_valid(b):
 				b.disabled = busy or not started or not _cat_open(cats[ci])
+	_sync_flips()
 	board.queue_redraw()
 	var me := _find_me()
 	if me:
@@ -504,11 +545,39 @@ func _show_end() -> void:
 
 # ---------- drawing ----------
 
+func _relayout() -> void:
+	if not controls or not mid:
+		return
+	var w := size.x > size.y * 1.1
+	if w == wide:
+		return
+	wide = w
+	controls.get_parent().remove_child(controls)
+	if wide:
+		controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		controls.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mid.add_child(controls)
+	else:
+		controls.size_flags_vertical = Control.SIZE_FILL
+		mid.get_parent().add_child(controls)
+	_build_cats()
+	_update()
+
 func _layout() -> Dictionary:
 	var s := board.size
+	# Owner 2026-12-01: bigger faces. 4 x 6 on a phone; wide screens pick the grid
+	# (6 x 4, 8 x 3) that gives the biggest cards.
 	var cols := 4
-	var rows := 6
-	# Owner 2026-12-01: bigger faces. Cards fill the board width.
+	var best := 0.0
+	for k in [4, 6, 8]:
+		var rr: int = ceili(24.0 / k)
+		var w: float = (s.x - 8.0) / k
+		var hh := minf(w * 1.2, (s.y - 4.0) / rr)
+		w = minf(w, hh * 1.05)
+		if w > best + 0.5:
+			best = w
+			cols = k
+	var rows := ceili(24.0 / cols)
 	var cw := (s.x - 8.0) / cols
 	var ch := minf(cw * 1.2, (s.y - 4.0) / rows)
 	cw = minf(cw, ch * 1.05)
@@ -530,8 +599,61 @@ func _draw_board() -> void:
 		var c: int = i % L.cols
 		var r: int = i / L.cols
 		var rect := Rect2(L.o + Vector2(c * L.cw, r * L.ch), Vector2(L.cw, L.ch)).grow(-4)
-		_draw_card(board, rect, engine.people[i], engine.my_up[i] or picking)
+		var v: float = flip_v[i] if i < flip_v.size() else (0.0 if engine.my_up[i] or picking else 1.0)
+		if v <= 0.0 or v >= 1.0:
+			_draw_card(board, rect, engine.people[i], v < 0.5)
+			continue
+		# Mid-flip: squash across, lift a little (owner 2026-12-05: animate the cards flipping).
+		var lift := 1.0 + 0.08 * sin(v * PI)
+		var sc := Vector2(maxf(0.03, absf(cos(v * PI))) * lift, lift)
+		var ctr := rect.get_center()
+		board.draw_set_transform(ctr - ctr * sc, 0.0, sc)
+		_draw_card(board, rect, engine.people[i], v < 0.5)
+		board.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+## Card flips: 0 = face up, 1 = face down. Faces that fall together go one after another.
+var flip_v: Array = []
+var flip_t: Array = []
+var flip_wait: Array = []
+var _snap_flips := true
+
+func _sync_flips() -> void:
+	var n: int = engine.people.size()
+	if flip_v.size() != n:
+		flip_v.resize(n)
+		flip_t.resize(n)
+		flip_wait.resize(n)
+		_snap_flips = true
+	var k := 0
+	for i in n:
+		var t := 0.0 if (engine.my_up[i] or picking) else 1.0
+		if _snap_flips:
+			flip_v[i] = t
+			flip_t[i] = t
+			flip_wait[i] = 0.0
+		elif t != flip_t[i]:
+			flip_t[i] = t
+			flip_wait[i] = k * 0.06
+			k += 1
+	_snap_flips = false
+	set_process(k > 0 or is_processing())
+
+func _process(delta: float) -> void:
+	var moving := false
+	for i in flip_v.size():
+		if flip_v[i] == flip_t[i]:
+			continue
+		moving = true
+		if flip_wait[i] > 0.0:
+			flip_wait[i] -= delta
+			continue
+		flip_v[i] = move_toward(flip_v[i], flip_t[i], delta * 3.5)
+	if moving:
+		board.queue_redraw()
+	else:
+		set_process(false)
+
+## A card, face up (cached face picture) or face down. Flips are drawn by _draw_board.
 func _draw_card(c: CanvasItem, rect: Rect2, p: Dictionary, up: bool) -> void:
 	var voodoo := skin == "voodoo"
 	if not up:
@@ -551,62 +673,203 @@ func _draw_card(c: CanvasItem, rect: Rect2, p: Dictionary, up: bool) -> void:
 			lines.append(Vector2(pic.position.x + pic.size.x * (0.25 if k % 2 else 0.12), y))
 		c.draw_multiline(lines, Color("5c616a"), 2.0)
 	else:
-		c.draw_rect(pic, Color.WHITE)
-	var face_r := minf(pic.size.x * 0.36, pic.size.y * 0.33)
-	var fc := pic.position + Vector2(pic.size.x / 2.0, pic.size.y * 0.5)
-	_draw_face(c, fc, face_r, p, voodoo)
-	if voodoo:
-		_draw_weapon(c, fc + Vector2(face_r * 1.05, face_r * 1.05), face_r * 1.1, str(p.get("weapon", "knife")), -0.5)
+		c.draw_rect(pic, Color("eef3f8"))
+	var side := minf(pic.size.x, pic.size.y)
+	c.draw_texture_rect(_face_tex(p, voodoo), Rect2(pic.position + Vector2((pic.size.x - side) / 2.0, pic.size.y - side), Vector2(side, side)), false)
 	c.draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - name_h), Vector2(rect.size.x, name_h)), Color("2a2f45") if not voodoo else Color("1a1016"))
 	c.draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y - name_h * 0.22), str(p.name), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, int(name_h * 0.75), Color.WHITE if not voodoo else Color("ff5c5c"))
 
-## crook = skull-mode look (jumpsuit/hoodie, stubble, mean brows, beanie); scar,
-## tattoo and disguise are drawn whenever the person has them (option pictures too).
+# ---------- face pictures (owner 2026-12-05: better, more detailed faces) ----------
+# Each face is drawn once into its own SubViewport and then shown as a texture: the
+# detailed drawing (dozens of polygons) would cost far too much redrawn every frame.
+
+const FACE_PX := 220
+var _face_cache := {}
+
+func _face_tex(p: Dictionary, crook: bool) -> Texture2D:
+	var key := str(p) + ("|c" if crook else "")
+	if _face_cache.has(key):
+		return (_face_cache[key] as SubViewport).get_texture()
+	if _face_cache.size() > 90:
+		for v in _face_cache.values():
+			(v as Node).queue_free()
+		_face_cache.clear()
+	var vp := SubViewport.new()
+	vp.size = Vector2i(FACE_PX, FACE_PX)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var cv := Control.new()
+	cv.size = Vector2(FACE_PX, FACE_PX)
+	cv.draw.connect(_draw_face_cell.bind(cv, p.duplicate(), crook))
+	vp.add_child(cv)
+	add_child.call_deferred(vp)
+	_face_cache[key] = vp
+	return vp.get_texture()
+
+func _draw_face_cell(cv: Control, p: Dictionary, crook: bool) -> void:
+	var r := FACE_PX * 0.31
+	var fc := Vector2(FACE_PX * 0.5, FACE_PX * 0.5)
+	_draw_face(cv, fc, r, p, crook)
+	if crook and str(p.get("weapon", "")) != "":
+		# Held up in the right hand, so it reads as "carrying" (owner 2026-12-05: weapons were hard to tell apart).
+		_draw_weapon(cv, fc + Vector2(r * 0.98, r * 1.2), r * 1.12, str(p.weapon), -PI / 2.0 + 0.45, Color(str(p.skin)))
+
+## Points on an ellipse from angle a0 to a1 (radians, y down: 0..PI is the lower half).
+func _ell(ctr: Vector2, rx: float, ry: float, a0: float, a1: float, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in n + 1:
+		var a := lerpf(a0, a1, float(k) / n)
+		out.append(ctr + Vector2(cos(a) * rx, sin(a) * ry))
+	return out
+
+func _poly(c: CanvasItem, pts: PackedVector2Array, col: Color, line := Color(0, 0, 0, 0), w := 1.0) -> void:
+	c.draw_colored_polygon(pts, col)
+	if line.a > 0.0:
+		var loop := pts.duplicate()
+		loop.append(pts[0])
+		c.draw_polyline(loop, line, w, true)
+
+## crook = skull-mode look (darker clothes, stubble, mean brows, beanie, and the
+## person's scar, tattoo and disguise).
 func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool = false) -> void:
-	var skin_c := Color(str(p.skin))
-	var hair_c := Color(str(HAIR[p.hair]))
-	if p.long and p.hair != "bald":
-		c.draw_rect(Rect2(fc + Vector2(-r * 1.15, -r * 0.4), Vector2(r * 2.3, r * 1.6)), hair_c)
-	c.draw_rect(Rect2(fc + Vector2(-r * 0.35, r * 0.8), Vector2(r * 0.7, r * 0.5)), skin_c.darkened(0.1))
-	var shirt := Color("5a6fa8")
+	var skin_c := Color(str(p.get("skin", "f2c9a0")))
+	var bald: bool = p.hair == "bald"
+	var hair_c := Color(str(HAIR[p.hair])) if not bald else skin_c
+	var woman: bool = str(p.get("gender", "man")) == "woman"
+	var lw := maxf(1.5, r * 0.06)
+	var ink := skin_c.darkened(0.55)
+	# Long hair falls behind the head and shoulders.
+	if p.long and not bald:
+		var back := _ell(fc + Vector2(0, -r * 0.05), r * 1.16, r * 1.2, PI, TAU, 16)
+		back.append_array(PackedVector2Array([fc + Vector2(r * 1.22, r * 0.6), fc + Vector2(r * 1.12, r * 1.4), fc + Vector2(r * 0.55, r * 1.5),
+			fc + Vector2(r * 0.45, r * 0.6), fc + Vector2(-r * 0.45, r * 0.6), fc + Vector2(-r * 0.55, r * 1.5), fc + Vector2(-r * 1.12, r * 1.4), fc + Vector2(-r * 1.22, r * 0.6)]))
+		_poly(c, back, hair_c.darkened(0.15))
+		var st := PackedVector2Array()
+		for sx in [-1.0, 1.0]:
+			for k in 4:
+				var x: float = sx * r * (0.62 + k * 0.15)
+				st.append(fc + Vector2(x, r * 0.1))
+				st.append(fc + Vector2(x * 1.02, r * 1.38))
+		c.draw_multiline(st, hair_c.darkened(0.35), maxf(1.0, r * 0.035))
+	# Neck and shirt (owner 2026-12-05: everyone a different coloured shirt).
+	c.draw_rect(Rect2(fc + Vector2(-r * 0.3, r * 0.7), Vector2(r * 0.6, r * 0.6)), skin_c.darkened(0.15))
+	var shirt := Color(str(p.get("shirt", "5a6fa8")))
 	if crook:
-		shirt = Color("e8742a") if str(p.name).unicode_at(0) % 2 == 1 else Color("2a2a30")
-	c.draw_circle(fc + Vector2(0, r * 1.5), r * 0.9, shirt)
-	c.draw_circle(fc, r, skin_c)
-	if crook and p.hair != "bald":  # stubble
-		c.draw_arc(fc + Vector2(0, -r * 0.1), r * 0.86, PI * 0.2, PI * 0.8, 10, Color(0, 0, 0, 0.18), r * 0.25)
-	if p.hair != "bald" and not p.hat:
-		c.draw_arc(fc + Vector2(0, r * 0.15), r * 1.02, PI * 1.05, PI * 1.95, 14, hair_c, r * 0.55)
-	if p.beard:
-		c.draw_arc(fc + Vector2(0, -r * 0.1), r * 0.92, PI * 0.15, PI * 0.85, 12, hair_c if p.hair != "bald" else Color("4a3020"), r * 0.32)
-	var dis := str(p.get("disguise", "none"))
-	var lw := maxf(1.5, r * 0.07)
-	if dis == "mask":  # robber's eye mask
-		c.draw_rect(Rect2(fc + Vector2(-r * 0.98, -r * 0.3), Vector2(r * 1.96, r * 0.42)), Color("15151a"))
+		shirt = shirt.darkened(0.3)
+	var body := PackedVector2Array([fc + Vector2(-r * 1.45, r * 2.6), fc + Vector2(-r * 1.38, r * 1.62), fc + Vector2(-r * 1.0, r * 1.22),
+		fc + Vector2(-r * 0.32, r * 1.08), fc + Vector2(r * 0.32, r * 1.08), fc + Vector2(r * 1.0, r * 1.22), fc + Vector2(r * 1.38, r * 1.62), fc + Vector2(r * 1.45, r * 2.6)])
+	_poly(c, body, shirt, shirt.darkened(0.4), lw)
+	if woman:
+		_poly(c, _ell(fc + Vector2(0, r * 1.08), r * 0.42, r * 0.32, 0.0, PI, 10), skin_c.darkened(0.15))
+	else:
+		_poly(c, PackedVector2Array([fc + Vector2(-r * 0.3, r * 1.08), fc + Vector2(r * 0.3, r * 1.08), fc + Vector2(0, r * 1.45)]), skin_c.darkened(0.15))
+		c.draw_multiline(PackedVector2Array([fc + Vector2(-r * 0.32, r * 1.06), fc + Vector2(-r * 0.05, r * 1.5), fc + Vector2(r * 0.32, r * 1.06), fc + Vector2(r * 0.05, r * 1.5)]), shirt.lightened(0.35), lw)
+	# Ears, head.
+	for sx in [-1.0, 1.0]:
+		c.draw_circle(fc + Vector2(sx * r * 0.88, r * 0.05), r * 0.16, skin_c.darkened(0.08))
+	var head := _ell(fc, r * 0.88, r * 1.02, 0.0, TAU, 32)
+	head.remove_at(head.size() - 1)
+	_poly(c, head, skin_c, skin_c.darkened(0.3), maxf(1.0, lw * 0.6))
+	if crook and not p.beard:  # stubble
+		var stub := _ell(fc + Vector2(0, r * 0.02), r * 0.86, r * 0.98, 0.1, PI - 0.1, 12)
+		stub.append_array(_ell(fc + Vector2(0, r * 0.3), r * 0.55, r * 0.4, PI - 0.1, 0.1, 10))
+		_poly(c, stub, Color(0, 0, 0, 0.16))
+	if woman:
+		for sx in [-1.0, 1.0]:
+			c.draw_circle(fc + Vector2(sx * r * 0.5, r * 0.3), r * 0.15, Color(0.95, 0.4, 0.45, 0.22))
+	if not bald:
+		_draw_hair_top(c, fc, r, hair_c, int(p.get("style", 0)), woman)
+	else:
+		c.draw_arc(fc + Vector2(-r * 0.15, -r * 0.55), r * 0.3, PI * 1.15, PI * 1.6, 8, Color(1, 1, 1, 0.35), r * 0.07)
+	# Brows, eyes.
+	var brow := hair_c.darkened(0.35) if not bald else skin_c.darkened(0.5)
+	# Disguises, scars and tattoos belong to Skull mode only (they were showing in Classic).
+	var dis := str(p.get("disguise", "none")) if crook else "none"
+	if dis == "mask":  # robber's eye mask, with ties
+		var m := _ell(fc + Vector2(0, -r * 0.06), r * 0.92, r * 0.24, 0.0, TAU, 20)
+		m.remove_at(m.size() - 1)
+		_poly(c, m, Color("15151a"))
+		c.draw_line(fc + Vector2(-r * 0.9, -r * 0.06), fc + Vector2(-r * 1.15, r * 0.2), Color("15151a"), lw)
 	var eye := Color(str(EYES[p.eyes]))
 	for sx in [-1.0, 1.0]:
-		var e := fc + Vector2(sx * r * 0.38, -r * 0.08)
-		c.draw_circle(e, r * 0.16, Color.WHITE)
-		c.draw_circle(e, r * 0.1, eye)
-		if crook:  # heavy, mean brows
-			c.draw_line(e + Vector2(-sx * r * 0.2, -r * 0.3), e + Vector2(sx * r * 0.2, -r * 0.2), Color("221a14"), maxf(2.0, r * 0.1))
-		if p.glasses:
-			c.draw_arc(e, r * 0.27, 0, TAU, 14, Color("222222"), lw)
-		if p.earrings:
-			c.draw_circle(fc + Vector2(sx * r * 1.0, r * 0.3), r * 0.1, Color("ffd23d"))
-		if dis == "shades":
-			c.draw_rect(Rect2(e + Vector2(-r * 0.26, -r * 0.15), Vector2(r * 0.52, r * 0.3)), Color("101014"))
-	if p.glasses or dis == "shades":
-		c.draw_line(fc + Vector2(-r * 0.11, -r * 0.08), fc + Vector2(r * 0.11, -r * 0.08), Color("222222"), lw)
-	if dis == "eyepatch":
-		var pe := fc + Vector2(-r * 0.38, -r * 0.08)
-		c.draw_line(fc + Vector2(-r * 0.95, -r * 0.45), fc + Vector2(r * 0.95, r * 0.05), Color("15151a"), lw)
-		c.draw_circle(pe, r * 0.24, Color("15151a"))
+		var e := fc + Vector2(sx * r * 0.36, -r * 0.05)
+		if crook:
+			c.draw_line(fc + Vector2(sx * r * 0.14, -r * 0.24), fc + Vector2(sx * r * 0.56, -r * 0.36), brow, maxf(2.0, r * 0.1))
+		elif woman:
+			c.draw_polyline(PackedVector2Array([fc + Vector2(sx * r * 0.18, -r * 0.27), fc + Vector2(sx * r * 0.36, -r * 0.35), fc + Vector2(sx * r * 0.55, -r * 0.29)]), brow, maxf(1.2, r * 0.05), true)
+		else:
+			c.draw_line(fc + Vector2(sx * r * 0.16, -r * 0.29), fc + Vector2(sx * r * 0.56, -r * 0.32), brow, maxf(2.0, r * 0.09))
+		if dis == "eyepatch" and sx < 0.0:
+			continue
+		var white := _ell(e, r * 0.17, r * 0.12, 0.0, TAU, 16)
+		white.remove_at(white.size() - 1)
+		_poly(c, white, Color.WHITE)
+		c.draw_circle(e, r * 0.095, eye)
+		c.draw_circle(e, r * 0.045, Color("111111"))
+		c.draw_circle(e + Vector2(r * 0.03, -r * 0.03), r * 0.025, Color.WHITE)
+		c.draw_polyline(_ell(e, r * 0.17, r * 0.12, PI, TAU, 8), ink, maxf(1.0, lw * (0.9 if woman else 0.6)), true)
+		if woman:  # lashes
+			var ls := PackedVector2Array()
+			for k in 3:
+				var a := PI * (1.55 + 0.17 * k) if sx > 0 else PI * (1.45 - 0.17 * k)
+				var base := e + Vector2(cos(a) * r * 0.17, sin(a) * r * 0.12)
+				ls.append(base)
+				ls.append(base + Vector2(cos(a) * r * 0.08, sin(a) * r * 0.08))
+			c.draw_multiline(ls, ink, maxf(1.0, lw * 0.6))
+	# Nose.
+	c.draw_polyline(PackedVector2Array([fc + Vector2(r * 0.02, r * 0.02), fc + Vector2(-r * 0.07, r * 0.22), fc + Vector2(r * 0.06, r * 0.25)]), skin_c.darkened(0.35), maxf(1.0, lw * 0.7), true)
+	# Beard (before the mouth, which sits on top of it).
+	if p.beard:
+		var bc := hair_c if not bald else Color("4a3020")
+		var bd := _ell(fc + Vector2(0, r * 0.02), r * 0.9, r * 1.04, 0.05, PI - 0.05, 14)
+		bd.append_array(_ell(fc + Vector2(0, r * 0.32), r * 0.48, r * 0.36, PI - 0.05, 0.05, 10))
+		_poly(c, bd, bc.darkened(0.05))
+		var bs := PackedVector2Array()
+		for k in 7:
+			var a := PI * (0.15 + 0.7 * k / 6.0)
+			bs.append(fc + Vector2(cos(a) * r * 0.62, r * 0.32 + sin(a) * r * 0.5))
+			bs.append(fc + Vector2(cos(a) * r * 0.82, r * 0.1 + sin(a) * r * 0.88))
+		c.draw_multiline(bs, bc.darkened(0.3), maxf(1.0, r * 0.035))
+		_poly(c, PackedVector2Array([fc + Vector2(-r * 0.32, r * 0.42), fc + Vector2(-r * 0.12, r * 0.3), fc + Vector2(r * 0.12, r * 0.3), fc + Vector2(r * 0.32, r * 0.42), fc + Vector2(0, r * 0.38)]), bc.darkened(0.12))
+	# Mouth.
 	if crook:  # a smirk
-		c.draw_line(fc + Vector2(-r * 0.25, r * 0.45), fc + Vector2(r * 0.25, r * 0.36), Color("6a2a2a"), lw * 1.1)
+		c.draw_polyline(PackedVector2Array([fc + Vector2(-r * 0.22, r * 0.5), fc + Vector2(r * 0.05, r * 0.48), fc + Vector2(r * 0.26, r * 0.4)]), Color("6a2a2a"), lw * 1.1, true)
+	elif woman:
+		var lips := _ell(fc + Vector2(0, r * 0.49), r * 0.19, r * 0.075, 0.0, TAU, 16)
+		lips.remove_at(lips.size() - 1)
+		_poly(c, lips, Color("c8506a"))
+		c.draw_line(fc + Vector2(-r * 0.18, r * 0.49), fc + Vector2(r * 0.18, r * 0.49), Color("7a2a3a"), maxf(1.0, lw * 0.6))
 	else:
-		c.draw_line(fc + Vector2(-r * 0.25, r * 0.42), fc + Vector2(r * 0.25, r * 0.42), Color("8a3a3a"), lw * 1.1)
-	if p.get("scar", false):  # stitched cheek scar
+		c.draw_polyline(PackedVector2Array([fc + Vector2(-r * 0.22, r * 0.46), fc + Vector2(0, r * 0.52), fc + Vector2(r * 0.22, r * 0.46)]), Color("8a3a3a"), lw * 1.1, true)
+	# Glasses / sunglasses.
+	if p.glasses or dis == "shades":
+		var frame := Color("222222")
+		for sx in [-1.0, 1.0]:
+			var e := fc + Vector2(sx * r * 0.36, -r * 0.05)
+			var g := Rect2(e - Vector2(r * 0.22, r * 0.17), Vector2(r * 0.44, r * 0.32))
+			if dis == "shades":
+				c.draw_rect(g, Color("101014"))
+				c.draw_line(g.position + Vector2(r * 0.06, r * 0.08), g.position + Vector2(r * 0.16, r * 0.04), Color(1, 1, 1, 0.4), maxf(1.0, lw * 0.6))
+			else:
+				c.draw_rect(g, Color(0.7, 0.85, 1.0, 0.18))
+				c.draw_rect(g, frame, false, lw)
+			c.draw_line(fc + Vector2(sx * r * 0.58, -r * 0.1), fc + Vector2(sx * r * 0.86, -r * 0.02), frame, lw)
+		c.draw_line(fc + Vector2(-r * 0.14, -r * 0.08), fc + Vector2(r * 0.14, -r * 0.08), frame, lw)
+	# Eye patch: the strap runs from the patch back over the ear and up across the
+	# forehead, above the other eye (owner 2026-12-05: it used to cross the other eye).
+	if dis == "eyepatch":
+		var pe := fc + Vector2(-r * 0.36, -r * 0.05)
+		var strap := Color("15151a")
+		c.draw_line(pe, fc + Vector2(-r * 0.88, -r * 0.18), strap, lw)
+		c.draw_line(pe, fc + Vector2(r * 0.86, -r * 0.62), strap, lw)
+		var patch := _ell(pe, r * 0.22, r * 0.18, 0.0, TAU, 16)
+		patch.remove_at(patch.size() - 1)
+		_poly(c, patch, strap, Color("3a3a44"), maxf(1.0, lw * 0.5))
+	if p.earrings:
+		for sx in [-1.0, 1.0]:
+			c.draw_arc(fc + Vector2(sx * r * 0.88, r * 0.3), r * 0.09, 0, TAU, 12, Color("ffd23d"), maxf(1.5, lw * 0.8), true)
+	if crook and p.get("scar", false):  # stitched cheek scar
 		var sc := Color("a03030")
 		var a := fc + Vector2(-r * 0.7, -r * 0.0)
 		var b := fc + Vector2(-r * 0.3, r * 0.55)
@@ -616,39 +879,105 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 			ls.append(mid + Vector2(-r * 0.09, r * 0.06))
 			ls.append(mid + Vector2(r * 0.09, -r * 0.06))
 		c.draw_multiline(ls, sc, lw)
-	if p.get("tattoo", false):  # small star under the right eye
+	if crook and p.get("tattoo", false):  # small star under the right eye
 		var t := fc + Vector2(r * 0.5, r * 0.3)
 		var tc := Color("2a3a8a")
 		c.draw_multiline(PackedVector2Array([t + Vector2(0, -r * 0.11), t + Vector2(0, r * 0.11), t + Vector2(-r * 0.1, -r * 0.05), t + Vector2(r * 0.1, r * 0.05), t + Vector2(-r * 0.1, r * 0.05), t + Vector2(r * 0.1, -r * 0.05)]), tc, lw * 0.8)
 	if p.hat:
-		if crook:  # black beanie
-			c.draw_arc(fc + Vector2(0, -r * 0.05), r * 0.98, PI * 1.0, PI * 2.0, 14, Color("1c1c22"), r * 0.6)
-			c.draw_rect(Rect2(fc + Vector2(-r * 1.08, -r * 0.42), Vector2(r * 2.16, r * 0.22)), Color("2c2c34"))
-		else:
+		if crook:  # black beanie with a rolled cuff
+			var dome := _ell(fc + Vector2(0, -r * 0.42), r * 0.95, r * 0.8, PI, TAU, 16)
+			_poly(c, dome, Color("1c1c22"))
+			c.draw_rect(Rect2(fc + Vector2(-r * 0.98, -r * 0.52), Vector2(r * 1.96, r * 0.26)), Color("2c2c34"))
+			var rib := PackedVector2Array()
+			for k in 9:
+				var x := -r * 0.85 + k * r * 0.21
+				rib.append(fc + Vector2(x, -r * 0.5))
+				rib.append(fc + Vector2(x, -r * 0.28))
+			c.draw_multiline(rib, Color("15151a"), maxf(1.0, r * 0.03))
+		else:  # a felt hat with a band
 			var hc := Color("3d5a8a")
-			c.draw_rect(Rect2(fc + Vector2(-r * 1.25, -r * 0.75), Vector2(r * 2.5, r * 0.22)), hc.darkened(0.2))
-			c.draw_rect(Rect2(fc + Vector2(-r * 0.8, -r * 1.35), Vector2(r * 1.6, r * 0.65)), hc)
+			var crown := PackedVector2Array([fc + Vector2(-r * 0.72, -r * 0.68), fc + Vector2(-r * 0.66, -r * 1.3), fc + Vector2(-r * 0.3, -r * 1.42),
+				fc + Vector2(0, -r * 1.3), fc + Vector2(r * 0.3, -r * 1.42), fc + Vector2(r * 0.66, -r * 1.3), fc + Vector2(r * 0.72, -r * 0.68)])
+			_poly(c, crown, hc, hc.darkened(0.4), lw * 0.8)
+			c.draw_rect(Rect2(fc + Vector2(-r * 0.71, -r * 0.88), Vector2(r * 1.42, r * 0.18)), hc.darkened(0.45))
+			var brim := _ell(fc + Vector2(0, -r * 0.68), r * 1.3, r * 0.17, 0.0, TAU, 20)
+			brim.remove_at(brim.size() - 1)
+			_poly(c, brim, hc.darkened(0.15), hc.darkened(0.45), lw * 0.8)
 
-## A cartoon weapon about 2r long, centred on at, turned by rot (radians). No blood (all-ages).
-func _draw_weapon(c: CanvasItem, at: Vector2, r: float, kind: String, rot: float) -> void:
+## The hair on top of the head: three cuts (side part, curls, fringe), strands and a shine.
+func _draw_hair_top(c: CanvasItem, fc: Vector2, r: float, hair_c: Color, style: int, woman: bool) -> void:
+	var pts := PackedVector2Array()
+	var n := 24
+	for k in n + 1:
+		var a := lerpf(PI, TAU, float(k) / n)
+		var rad := 1.0
+		if style == 1:
+			rad += 0.07 if k % 2 == 0 else 0.0
+		elif style == 2 and not woman and k > 3 and k < n - 3:
+			rad += 0.12 if k % 2 == 1 else 0.0
+		pts.append(fc + Vector2(cos(a) * r * 0.97 * rad, sin(a) * r * 1.12 * rad - r * 0.04))
+	var fringe: Array
+	match style:
+		1:
+			fringe = [[0.55, -0.5], [0.38, -0.62], [0.2, -0.5], [0.0, -0.62], [-0.2, -0.5], [-0.38, -0.62], [-0.58, -0.47]]
+		2:
+			fringe = [[0.62, -0.4], [0.3, -0.34], [0.0, -0.4], [-0.3, -0.34], [-0.62, -0.4]] if woman else [[0.6, -0.58], [0.3, -0.64], [0.0, -0.6], [-0.3, -0.66], [-0.6, -0.56]]
+		_:
+			fringe = [[0.52, -0.6], [0.12, -0.52], [-0.22, -0.7], [-0.6, -0.5]]
+	var side_y := 0.25 if woman else 0.12
+	pts.append(fc + Vector2(r * 0.88, r * side_y))
+	pts.append(fc + Vector2(r * 0.8, -r * 0.3))
+	for f in fringe:
+		pts.append(fc + Vector2(f[0] * r, f[1] * r))
+	pts.append(fc + Vector2(-r * 0.8, -r * 0.3))
+	pts.append(fc + Vector2(-r * 0.88, r * side_y))
+	_poly(c, pts, hair_c, hair_c.darkened(0.4), maxf(1.0, r * 0.03))
+	var st := PackedVector2Array()
+	for f in fringe:
+		var p0 := fc + Vector2(f[0] * r, f[1] * r)
+		st.append(p0 + Vector2(0, -r * 0.04))
+		st.append(fc + Vector2(f[0] * r * 0.45, -r * 1.02))
+	c.draw_multiline(st, hair_c.darkened(0.3), maxf(1.0, r * 0.035))
+	c.draw_arc(fc + Vector2(-r * 0.15, -r * 0.62), r * 0.42, PI * 1.2, PI * 1.65, 10, Color(hair_c.lightened(0.45), 0.55), r * 0.07)
+
+## A weapon about 1.4u long, grip at `at`, pointing along rot (radians). Thick dark
+## outlines and true shapes so the four read at card size (owner 2026-12-05: the bat
+## looked like a light sabre). `hand` (skin colour) draws a fist over the grip. No blood.
+func _draw_weapon(c: CanvasItem, at: Vector2, u: float, kind: String, rot: float, hand := Color(0, 0, 0, 0)) -> void:
 	c.draw_set_transform(at, rot, Vector2.ONE)
+	var ol := Color("111114")
+	var w := maxf(1.5, u * 0.05)
 	match kind:
 		"knife":
-			c.draw_rect(Rect2(Vector2(-r * 0.9, -r * 0.12), Vector2(r * 0.6, r * 0.24)), Color("4a2c18"))
-			c.draw_rect(Rect2(Vector2(-r * 0.32, -r * 0.2), Vector2(r * 0.08, r * 0.4)), Color("555a60"))
-			c.draw_colored_polygon(PackedVector2Array([Vector2(-r * 0.24, -r * 0.14), Vector2(r * 0.7, -r * 0.14), Vector2(r * 0.95, 0), Vector2(-r * 0.24, r * 0.14)]), Color("d8dde4"))
+			_poly(c, PackedVector2Array([Vector2(-u * 0.32, -u * 0.08), Vector2(u * 0.05, -u * 0.09), Vector2(u * 0.05, u * 0.09), Vector2(-u * 0.32, u * 0.08)]), Color("5a3418"), ol, w)
+			_poly(c, PackedVector2Array([Vector2(u * 0.05, -u * 0.18), Vector2(u * 0.12, -u * 0.18), Vector2(u * 0.12, u * 0.18), Vector2(u * 0.05, u * 0.18)]), Color("8a9098"), ol, w)
+			_poly(c, PackedVector2Array([Vector2(u * 0.12, -u * 0.12), Vector2(u * 0.85, -u * 0.12), Vector2(u * 1.15, u * 0.04), Vector2(u * 0.12, u * 0.1)]), Color("e4e9ef"), ol, w)
+			c.draw_line(Vector2(u * 0.16, -u * 0.04), Vector2(u * 0.9, -u * 0.04), Color("9aa3ad"), maxf(1.0, w * 0.6))
 		"bat":
-			c.draw_line(Vector2(-r * 0.95, 0), Vector2(-r * 0.3, 0), Color("6a4022"), r * 0.16)
-			c.draw_line(Vector2(-r * 0.3, 0), Vector2(r * 0.9, 0), Color("b07a44"), r * 0.3)
-			c.draw_line(Vector2(-r * 0.95, 0), Vector2(-r * 0.85, 0), Color("3a2412"), r * 0.26)
+			# Tapered wooden bat: thin taped handle, knob, fat rounded barrel.
+			var bat := PackedVector2Array([Vector2(-u * 0.35, -u * 0.05), Vector2(u * 0.2, -u * 0.07), Vector2(u * 1.05, -u * 0.16)])
+			bat.append_array(_ell(Vector2(u * 1.05, 0), u * 0.12, u * 0.16, -PI / 2.0, PI / 2.0, 8))
+			bat.append_array(PackedVector2Array([Vector2(u * 0.2, u * 0.07), Vector2(-u * 0.35, u * 0.05)]))
+			_poly(c, bat, Color("c8904e"), ol, w)
+			c.draw_line(Vector2(u * 0.35, -u * 0.03), Vector2(u * 1.0, -u * 0.07), Color("a06a32"), maxf(1.0, w * 0.6))
+			c.draw_line(Vector2(u * 0.4, u * 0.05), Vector2(u * 0.95, u * 0.08), Color("a06a32"), maxf(1.0, w * 0.6))
+			c.draw_rect(Rect2(Vector2(-u * 0.3, -u * 0.06), Vector2(u * 0.3, u * 0.12)), Color("2a2a30"))
+			c.draw_circle(Vector2(-u * 0.4, 0), u * 0.09, Color("8a5a2a"))
 		"pistol":
-			c.draw_rect(Rect2(Vector2(-r * 0.6, -r * 0.3), Vector2(r * 1.4, r * 0.32)), Color("2c2f34"))
-			c.draw_rect(Rect2(Vector2(-r * 0.6, -r * 0.05), Vector2(r * 0.38, r * 0.65)), Color("3c3026"))
-			c.draw_rect(Rect2(Vector2(-r * 0.15, 0.0), Vector2(r * 0.25, r * 0.18)), Color("2c2f34"))
+			_poly(c, PackedVector2Array([Vector2(-u * 0.1, -u * 0.32), Vector2(u * 0.85, -u * 0.32), Vector2(u * 0.85, -u * 0.1), Vector2(-u * 0.1, -u * 0.1)]), Color("3a3e46"), ol, w)
+			_poly(c, PackedVector2Array([Vector2(-u * 0.1, -u * 0.1), Vector2(u * 0.18, -u * 0.1), Vector2(u * 0.06, u * 0.36), Vector2(-u * 0.24, u * 0.36)]), Color("4a3a2c"), ol, w)
+			c.draw_arc(Vector2(u * 0.28, -u * 0.06), u * 0.12, 0.0, PI, 8, ol, w)
+			c.draw_line(Vector2(u * 0.05, -u * 0.27), Vector2(u * 0.75, -u * 0.27), Color("6a707a"), maxf(1.0, w * 0.6))
+			c.draw_rect(Rect2(Vector2(u * 0.78, -u * 0.38), Vector2(u * 0.05, u * 0.06)), ol)
 		"crowbar":
-			c.draw_line(Vector2(-r * 0.9, 0), Vector2(r * 0.75, 0), Color("b8262a"), r * 0.14)
-			c.draw_line(Vector2(r * 0.72, 0), Vector2(r * 0.95, -r * 0.3), Color("b8262a"), r * 0.14)
-			c.draw_line(Vector2(-r * 0.9, 0), Vector2(-r * 1.0, r * 0.18), Color("b8262a"), r * 0.14)
+			var bar := PackedVector2Array([Vector2(-u * 0.42, u * 0.12), Vector2(-u * 0.32, 0), Vector2(u * 0.95, 0), Vector2(u * 1.08, -u * 0.06), Vector2(u * 1.14, -u * 0.22), Vector2(u * 1.06, -u * 0.36), Vector2(u * 0.94, -u * 0.38)])
+			c.draw_polyline(bar, ol, u * 0.17, true)
+			c.draw_polyline(bar, Color("c8262a"), u * 0.1, true)
+			c.draw_line(Vector2(u * 0.94, -u * 0.38), Vector2(u * 0.86, -u * 0.34), Color("c8ccd2"), u * 0.1)
+	if hand.a > 0.0:
+		c.draw_circle(Vector2(-u * 0.12, 0), u * 0.17, hand)
+		c.draw_arc(Vector2(-u * 0.12, 0), u * 0.17, 0, TAU, 16, hand.darkened(0.45), maxf(1.0, w * 0.7), true)
+		c.draw_line(Vector2(-u * 0.12, -u * 0.17), Vector2(-u * 0.12, u * 0.17), hand.darkened(0.3), maxf(1.0, w * 0.5))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_my_card(c: Control) -> void:
@@ -657,7 +986,32 @@ func _draw_my_card(c: Control) -> void:
 	_draw_card(c, Rect2(Vector2.ZERO, c.size), engine.people[engine.my_secret], true)
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), HomeKit.GOLD, false, 3.0)
 
+## The Landing cover for the current skin (falls back to the drawn cards).
 func _draw_home_logo(c: Control) -> void:
+	var path := COVER_CRIMINAL if _crook() else COVER_PERSON
+	if not covers.has(path) and ResourceLoader.exists(path):
+		covers[path] = load(path)
+	var tex: Texture2D = covers.get(path)
+	if tex:
+		var ts := Vector2(tex.get_size())
+		var k := minf(c.size.x / ts.x, c.size.y / ts.y)
+		var ds := ts * k
+		c.draw_texture_rect(tex, Rect2((c.size - ds) / 2.0, ds), false)
+		return
+	_draw_cards_logo(c)
+
+func _make_badge() -> Control:
+	badge = SkullBadge.new()
+	badge.on = _crook()
+	badge.toggled_skin.connect(_on_badge)
+	return badge
+
+func _on_badge() -> void:
+	if home and home.has_method("_on_skin_pick"):
+		home._on_skin_pick(0 if _crook() else 1)
+		_sfx("tap")
+
+func _draw_cards_logo(c: Control) -> void:
 	var e := GpEngine.new()
 	e.new_game(77, 1)
 	var w := minf(c.size.x / 3.6, c.size.y * 0.7)
@@ -699,6 +1053,10 @@ func _set_skin(name_: String) -> void:
 	if engine:
 		engine.killer = _crook()
 	_build_cats()
+	if badge and is_instance_valid(badge):
+		badge.on = _crook()
+	for n in find_children("LogoArt", "Control", true, false):
+		n.queue_redraw()
 	if board:
 		_update()
 
