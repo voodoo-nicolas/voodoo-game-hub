@@ -57,6 +57,9 @@ var question_box: Control
 var cat_grid: GridContainer
 var random_btn: Button
 var end_dialog: Control
+var mid: HBoxContainer
+var controls: Control
+var wide := false
 
 func _ready() -> void:
 	preload("res://scripts/games/guess_person/guess_person_i18n.gd").install(self)
@@ -108,7 +111,15 @@ func _build_ui() -> void:
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_on_board_input)
 	board.resized.connect(board.queue_redraw)
-	root.add_child(board)
+	# Wide screens (PC, owner 2026-12-05: "can't really see anything"): the board
+	# and the controls sit side by side; _relayout moves the controls.
+	mid = HBoxContainer.new()
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_theme_constant_override("separation", 12)
+	root.add_child(mid)
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	board.size_flags_stretch_ratio = 1.6
+	mid.add_child(board)
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 24)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -119,6 +130,8 @@ func _build_ui() -> void:
 	bm.add_theme_constant_override("margin_right", 16)
 	bm.add_theme_constant_override("margin_bottom", 28)
 	root.add_child(bm)
+	controls = bm
+	resized.connect(_relayout)
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", 10)
 	bm.add_child(bv)
@@ -272,7 +285,10 @@ func _build_cats() -> void:
 	for c in cat_grid.get_children():
 		c.queue_free()
 	var cats := _cats()
-	cat_grid.columns = 5 if cats.size() > 8 else 4
+	if wide:
+		cat_grid.columns = 3
+	else:
+		cat_grid.columns = 5 if cats.size() > 8 else 4
 	for ci in cats.size():
 		var cat: Dictionary = cats[ci]
 		var b := _pic_button(tr(str(cat.name)), _draw_option.bind(str(cat.icon[0]), cat.icon[1]), 84)
@@ -520,11 +536,39 @@ func _show_end() -> void:
 
 # ---------- drawing ----------
 
+func _relayout() -> void:
+	if not controls or not mid:
+		return
+	var w := size.x > size.y * 1.1
+	if w == wide:
+		return
+	wide = w
+	controls.get_parent().remove_child(controls)
+	if wide:
+		controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		controls.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mid.add_child(controls)
+	else:
+		controls.size_flags_vertical = Control.SIZE_FILL
+		mid.get_parent().add_child(controls)
+	_build_cats()
+	_update()
+
 func _layout() -> Dictionary:
 	var s := board.size
+	# Owner 2026-12-01: bigger faces. 4 x 6 on a phone; wide screens pick the grid
+	# (6 x 4, 8 x 3) that gives the biggest cards.
 	var cols := 4
-	var rows := 6
-	# Owner 2026-12-01: bigger faces. Cards fill the board width.
+	var best := 0.0
+	for k in [4, 6, 8]:
+		var rr: int = ceili(24.0 / k)
+		var w: float = (s.x - 8.0) / k
+		var hh := minf(w * 1.2, (s.y - 4.0) / rr)
+		w = minf(w, hh * 1.05)
+		if w > best + 0.5:
+			best = w
+			cols = k
+	var rows := ceili(24.0 / cols)
 	var cw := (s.x - 8.0) / cols
 	var ch := minf(cw * 1.2, (s.y - 4.0) / rows)
 	cw = minf(cw, ch * 1.05)
