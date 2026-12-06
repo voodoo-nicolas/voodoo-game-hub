@@ -15,8 +15,12 @@ signal message(text: String)
 
 const BALL_R := 0.08
 const MAX_POWER := 11.0         # m/s at full pull
-const FULL_PULL_PX := 300.0
-const AIM_PX_PER_RAD := 260.0
+const AIM_PX_PER_RAD := 260.0  # one-finger drag: sideways turns the camera (and the aim)
+const PITCH_PX_PER_RAD := 400.0 # up/down tilts it
+const PITCH_MIN := 0.12
+const PITCH_MAX := 1.25
+const CAM_DIST := 2.65
+const FADE := 0.8               # see-through amount for scenery between camera and ball
 const STOP_SPEED := 0.1
 const CUP_R := 0.14
 const W := 3.0                  # standard fairway width
@@ -37,6 +41,7 @@ var ponds: Array = []
 var boosts: Array = []          # [[Rect2, y, dir, speed]]
 var water_mats: Array = []
 var wall_col := Color.WHITE
+var occluders: Array = []       # course meshes that fade when they hide the ball
 
 var ball: RigidBody3D
 var cam: Camera3D
@@ -46,9 +51,10 @@ var still_time := 0.0
 var last_rest := Vector3.ZERO
 var before_putt := {}           # for the ↩ Mulligan help
 var dragging := false
-var drag_start := Vector2.ZERO
-var drag_yaw0 := 0.0
-var power := 0.0
+var drag_last := Vector2.ZERO
+var cam_pitch := 0.51
+var power := 0.5                # chosen on the HUD slider; HIT putts
+var faded: Array = []           # meshes made see-through this frame
 var sunk := false
 var time := 0.0
 var aim_arrow: MeshInstance3D
@@ -122,6 +128,8 @@ func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node3D = null) -> Me
 	mi.material_override = mat
 	mi.position = pos
 	(parent if parent else course).add_child(mi)
+	if mat != mats.get("grass") and not (mesh is PlaneMesh):
+		occluders.append(mi)
 	return mi
 
 func _box_mesh(s: Vector3) -> BoxMesh:
@@ -588,6 +596,8 @@ func load_hole(i: int) -> void:
 	course = Node3D.new()
 	add_child(course)
 	movers.clear()
+	occluders.clear()
+	faded.clear()
 	sands.clear()
 	ponds.clear()
 	boosts.clear()
@@ -613,7 +623,30 @@ func place(p: Vector3, s: int, yaw: float) -> void:
 	changed.emit()
 
 func _snap_camera() -> void:
-	cam.global_position = ball.global_position - Vector3(sin(aim_yaw), 0, cos(aim_yaw)) * 2.3 + Vector3(0, 1.3, 0)
+	cam.global_position = _cam_target()
+
+func _cam_target() -> Vector3:
+	var fwd := Vector3(sin(aim_yaw), 0, cos(aim_yaw))
+	return ball.global_position - fwd * CAM_DIST * cos(cam_pitch) + Vector3(0, CAM_DIST * sin(cam_pitch) + 0.15, 0)
+
+## Anything between the camera and the ball (clouds, trees, the windmill...)
+## turns see-through, so the ball is never hidden.
+func _fade_occluders() -> void:
+	for mi in faded:
+		if is_instance_valid(mi):
+			mi.transparency = 0.0
+	faded.clear()
+	var a := cam.global_position
+	var b := ball.global_position
+	for mi in occluders:
+		if not is_instance_valid(mi) or not mi.is_visible_in_tree():
+			continue
+		var box: AABB = (mi.global_transform * mi.get_aabb()).grow(0.05)
+		if box.has_point(a) or box.intersects_segment(a, b) != null:
+			if box.has_point(b) and box.size.y < 0.5:
+				continue  # low pieces the ball sits beside (walls, decals)
+			mi.transparency = FADE
+			faded.append(mi)
 
 # =====================================================================
 # Ball
@@ -761,9 +794,9 @@ func _confetti(at: Vector3, cols: Array) -> void:
 
 func _process(delta: float) -> void:
 	var fwd := Vector3(sin(aim_yaw), 0, cos(aim_yaw))
-	var target := ball.global_position - fwd * 2.3 + Vector3(0, 1.3, 0)
-	cam.global_position = cam.global_position.lerp(target, clampf(delta * 4.0, 0, 1))
-	cam.look_at(ball.global_position + fwd * 1.5 + Vector3(0, 0.1, 0), Vector3.UP)
+	cam.global_position = cam.global_position.lerp(_cam_target(), clampf(delta * (12.0 if dragging else 4.0), 0, 1))
+	cam.look_at(ball.global_position + fwd * 1.5 * cos(cam_pitch) + Vector3(0, 0.1, 0), Vector3.UP)
+	_fade_occluders()
 	var show := at_rest()
 	aim_arrow.visible = show
 	if show:
@@ -772,34 +805,37 @@ func _process(delta: float) -> void:
 		aim_arrow.global_position = ball.global_position + fwd * (BALL_R + l * 0.5) + Vector3(0, -BALL_R + 0.02, 0)
 		aim_arrow.rotation = Vector3(0, aim_yaw, 0)
 
-## Pull-back putting, fed from the game's field (local coordinates; only
-## the drag distance matters). Phones send taps twice: mouse events only.
+## One finger drags the camera round the ball: sideways turns it (the aim
+## follows), up/down tilts it. Power is set on the HUD slider and the HIT
+## button putts (hit()). Phones send taps twice: mouse events only.
 func handle_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-		if e.pressed and at_rest():
-			dragging = true
-			drag_start = e.position
-			drag_yaw0 = aim_yaw
-			power = 0.0
-		elif not e.pressed and dragging:
-			dragging = false
-			if power > 0.03:
-				putt(aim_yaw, power)
-			power = 0.0
-			changed.emit()
+		dragging = e.pressed
+		drag_last = e.position
 	elif e is InputEventMouseMotion and dragging:
-		var dv: Vector2 = e.position - drag_start
-		power = clampf(dv.y / FULL_PULL_PX, 0.0, 1.0)
-		aim_yaw = drag_yaw0 - dv.x / AIM_PX_PER_RAD
+		var dv: Vector2 = e.position - drag_last
+		drag_last = e.position
+		aim_yaw -= dv.x / AIM_PX_PER_RAD
+		cam_pitch = clampf(cam_pitch + dv.y / PITCH_PX_PER_RAD, PITCH_MIN, PITCH_MAX)
 		changed.emit()
 
 func cancel_drag() -> void:
 	dragging = false
-	power = 0.0
 
 func turn(amount: float) -> void:
-	if not dragging:
-		aim_yaw -= amount
+	aim_yaw -= amount
+	changed.emit()
+
+func set_power(p: float) -> void:
+	power = clampf(p, 0.05, 1.0)
+
+## The HIT button: putt along the arrow at the chosen power.
+func hit() -> bool:
+	if not at_rest():
+		return false
+	dragging = false
+	putt(aim_yaw, power)
+	return true
 
 func putt(yaw: float, p: float) -> void:
 	before_putt = {"pos": last_rest, "strokes": strokes}

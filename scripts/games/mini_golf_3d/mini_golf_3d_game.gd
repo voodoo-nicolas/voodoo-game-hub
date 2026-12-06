@@ -3,8 +3,9 @@ extends Control
 ## Mini Golf 3D: a 9-hole cartoon course floating over a sea of clouds
 ## (ramps, a windmill tunnel, loop-de-loops, sand, lily ponds). The 3D world
 ## (mini_golf_3d_world.gd) lives in a SubViewport; this script owns the HUD,
-## the Landing kit, saving and stats. Drag down to pull back, sideways to aim,
-## let go to putt.
+## the Landing kit, saving and stats. One finger drags the camera round the
+## ball (the aim follows); the bottom bar sets the power (slider, remembered)
+## and HIT putts.
 ## Landing menu style: S11 Sticker Board (docs/MENU_STYLES.md): playful and
 ## crafty, matching the candy cartoon course (last two new games used S1).
 ## Physics: the hub runs Godot Physics at 60 ticks; this game asks for 240
@@ -39,7 +40,9 @@ var view: SubViewport
 var hole_label: Label
 var score_label: Label
 var msg_label: Label
-var power_bar: ProgressBar
+var power_slider: HSlider
+var power_label: Label
+var hit_btn: Button
 var next_btn: Button
 var msg_tw: Tween
 
@@ -80,7 +83,7 @@ func _build_ui() -> void:
 	world.holed.connect(_on_holed)
 	world.message.connect(_flash)
 
-	# Touch layer: pull back anywhere to putt.
+	# Touch layer: drag anywhere to turn the camera and the aim.
 	var touch := Control.new()
 	touch.mouse_filter = Control.MOUSE_FILTER_STOP
 	touch.gui_input.connect(world.handle_input)
@@ -117,17 +120,43 @@ func _build_ui() -> void:
 
 	var bottom := MarginContainer.new()
 	bottom.add_theme_constant_override("margin_bottom", 40)
-	bottom.add_theme_constant_override("margin_left", 60)
-	bottom.add_theme_constant_override("margin_right", 60)
+	bottom.add_theme_constant_override("margin_left", 16)
+	bottom.add_theme_constant_override("margin_right", 16)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bottom)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	power_bar = ProgressBar.new()
-	power_bar.show_percentage = false
-	power_bar.max_value = 1.0
-	power_bar.custom_minimum_size = Vector2(0, 26)
-	power_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(power_bar)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 6)
+	bottom.add_child(col)
+	power_label = _outlined(26)
+	col.add_child(power_label)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(row)
+	for d in [-1, 1]:
+		var tb := Button.new()
+		tb.text = "◀" if d < 0 else "▶"
+		tb.custom_minimum_size = Vector2(72, 88)
+		tb.pressed.connect(_fine_turn.bind(d))
+		row.add_child(tb)
+	power_slider = HSlider.new()
+	power_slider.min_value = 0.05
+	power_slider.max_value = 1.0
+	power_slider.step = 0.01
+	power_slider.value = world.power
+	power_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	power_slider.custom_minimum_size = Vector2(0, 88)
+	power_slider.value_changed.connect(_on_power)
+	row.add_child(power_slider)
+	hit_btn = Button.new()
+	hit_btn.text = "HIT"
+	hit_btn.set_meta("sfx", "hit")
+	hit_btn.custom_minimum_size = Vector2(150, 88)
+	hit_btn.add_theme_font_size_override("font_size", 34)
+	hit_btn.pressed.connect(_on_hit)
+	row.add_child(hit_btn)
 
 	msg_label = _outlined(50)
 	msg_label.add_theme_color_override("font_color", Color("ffe14f"))
@@ -284,8 +313,8 @@ func _update_hud() -> void:
 	hole_label.text = tr("Hole %d/%d") % [h + 1, Engine3.HOLES.size()] + "  " + tr(hd.name)
 	var vs: int = engine.total() - engine.par_so_far()
 	score_label.text = tr("Par %d") % int(hd.par) + "   " + tr("Strokes %d") % world.strokes + "   " + tr("Total %s") % ("%+d" % vs if vs != 0 else "E")
-	power_bar.value = world.power
-	power_bar.visible = world.dragging
+	power_label.text = tr("Power %d%%") % roundi(world.power * 100)
+	hit_btn.disabled = not world.at_rest()
 	if world.strokes >= Engine3.MAX_STROKES and not world.sunk and world.at_rest():
 		# picked up: counts as MAX_STROKES + 1
 		world.sunk = true
@@ -297,6 +326,22 @@ func _unhandled_input(e: InputEvent) -> void:
 			world.turn(-0.1)
 		elif e.keycode == KEY_RIGHT or e.keycode == KEY_D:
 			world.turn(0.1)
+		elif e.keycode == KEY_UP or e.keycode == KEY_W:
+			power_slider.value += 0.05
+		elif e.keycode == KEY_DOWN or e.keycode == KEY_S:
+			power_slider.value -= 0.05
+		elif e.keycode == KEY_SPACE or e.keycode == KEY_ENTER:
+			_on_hit()
+
+func _fine_turn(d: int) -> void:
+	world.turn(d * 0.02)
+
+func _on_power(v: float) -> void:
+	world.set_power(v)
+	_update_hud()
+
+func _on_hit() -> void:
+	world.hit()
 
 # ---------- pause / save ----------
 
@@ -309,7 +354,7 @@ func _on_pause() -> void:
 func _save_game() -> void:
 	if not started or engine.done():
 		return
-	var d := {"scores": engine.scores, "strokes": world.strokes, "yaw": world.aim_yaw}
+	var d := {"scores": engine.scores, "strokes": world.strokes, "yaw": world.aim_yaw, "power": world.power}
 	if world.sunk:
 		d.strokes = 0
 		d.yaw = PI
@@ -340,6 +385,8 @@ func _load_saved_game() -> void:
 	_hide_overlays()
 	world.load_hole(engine.hole())
 	if d.has("pos"):
+		world.set_power(float(d.get("power", 0.5)))
+		power_slider.set_value_no_signal(world.power)
 		world.place(Vector3(float(d.pos[0]), float(d.pos[1]), float(d.pos[2])), int(d.get("strokes", 0)), float(d.get("yaw", PI)))
 
 # ---------- skins ----------
