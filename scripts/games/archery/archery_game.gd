@@ -671,7 +671,9 @@ func _draw() -> void:
 		var sk := tk * z
 		var need := maxf(maxf(at.x / TARGET_C.x, (w - at.x) / (cts.x - TARGET_C.x)),
 			maxf(at.y / TARGET_C.y, (h - at.y) / (cts.y - TARGET_C.y)))
-		if need > sk:
+		# (Owner 2026-12-06: the box still showed. A negative-size draw_texture_rect isn't a mirror
+		# in Godot, so the copies never appeared. Now drawn always, flipped through UVs.)
+		if need > sk or true:
 			# (Owner 2026-12-05: this scaled-up cover showed a hard border round the close-up, since
 			# its scenery didn't line up with the picture on top.) Now mirrored copies all round the
 			# close-up at the same scale: pixels match across every edge, so there is no seam.
@@ -686,9 +688,18 @@ func _draw() -> void:
 				for ix in range(-1, 2):
 					if ix == 0 and iy == 0:
 						continue
-					var p := o + Vector2(s.x * (ix + absi(ix)), s.y * (iy + absi(iy)))
-					var sz := Vector2(-s.x if ix != 0 else s.x, -s.y if iy != 0 else s.y)
-					draw_texture_rect(TEX_TARGET, Rect2(p, sz), false, tint * Color(1, 1, 1, ma))
+					# Old (negative size, drew nothing), kept:
+					# var p := o + Vector2(s.x * (ix + absi(ix)), s.y * (iy + absi(iy)))
+					# var sz := Vector2(-s.x if ix != 0 else s.x, -s.y if iy != 0 else s.y)
+					# draw_texture_rect(TEX_TARGET, Rect2(p, sz), false, tint * Color(1, 1, 1, ma))
+					var p := o + Vector2(s.x * ix, s.y * iy)
+					var u0 := 1.0 if ix != 0 else 0.0
+					var v0 := 1.0 if iy != 0 else 0.0
+					var col := tint * Color(1, 1, 1, ma)
+					draw_primitive(PackedVector2Array([p, p + Vector2(s.x, 0), p + s, p + Vector2(0, s.y)]),
+						PackedColorArray([col, col, col, col]),
+						PackedVector2Array([Vector2(u0, v0), Vector2(1.0 - u0, v0), Vector2(1.0 - u0, 1.0 - v0), Vector2(u0, 1.0 - v0)]),
+						TEX_TARGET)
 		draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
 	if voodoo_on:
 		_draw_skull_target()
