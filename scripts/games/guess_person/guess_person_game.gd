@@ -138,6 +138,9 @@ func _build_ui() -> void:
 	root.add_child(bm)
 	controls = bm
 	resized.connect(_relayout)
+	# A window that opens at its final size never sends "resized" (PC, owner
+	# 2026-12-06: still tiny), so lay out once now too.
+	_relayout.call_deferred()
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", 10)
 	bm.add_child(bv)
