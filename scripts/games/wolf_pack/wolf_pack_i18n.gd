@@ -20,6 +20,7 @@ const STRINGS := {
 		"Aim for the weak animal first: use Sense and look for the ◆.": "Ve primero por el animal débil: usa Olfato y busca el ◆.",
 		"All": "Todos",
 		"All stories are about wolves. All worth repeating, that is. Anything else is sentimental drivel.": "Todas las historias son sobre lobos. Todas las que valen la pena repetirse, quiero decir. Lo demás es sensiblería sin sentido.",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Alone": "Solo",
 		"Another pack hunts here. Mark your borders, and drive off any wolf that will not respect them.": "Otra manada caza aquí. Marca tus fronteras y ahuyenta a todo lobo que no las respete.",

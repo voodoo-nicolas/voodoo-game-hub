@@ -13,6 +13,7 @@ const STRINGS := {
 		"A number tells you how many mines touch that square, diagonals included.": "Un número te dice cuántas minas tocan esa casilla, incluidas las diagonales.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

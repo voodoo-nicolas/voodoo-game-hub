@@ -10,6 +10,7 @@ const STRINGS := {
 		"A slab slides back and forth above the tower. Tap anywhere to drop it.": "Un bloque se desliza de un lado a otro sobre la torre. Toca en cualquier lugar para soltarlo.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Any part that hangs over the slab below is sliced off and falls — so the next slab is narrower.": "Lo que sobresale del bloque de abajo se corta y cae, así que el siguiente bloque es más angosto.",
 		"App v%s": "App v%s",

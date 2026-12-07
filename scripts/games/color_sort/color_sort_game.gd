@@ -269,6 +269,12 @@ func _build_ui() -> void:
 		"landing_style": CSMenu,
 		"records": true,
 		"pause": "carousel",
+		"card_look": Callable(CSMenu, "card_look"),
+		"howto_steps": Callable(CSMenu, "howto_steps"),
+		"card_restyle": Callable(CSMenu, "card_restyle_later"),
+		"pause_look": Callable(CSMenu, "pause_look"),
+		"records_hero": "Highest level",
+		"no_rotate": true,  # portrait-locked
 		"title_font": "res://games/color_sort/title.ttf",
 		"title_colors": [Color("ff5ab4"), Color("4ddcff"), Color("ffe14d"), Color("7cff6b")],
 		"landing_colors": [Color("0a0a20"), Color("1c1440")],

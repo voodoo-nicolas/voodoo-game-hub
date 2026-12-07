@@ -9,6 +9,7 @@ const STRINGS := {
 		"A maze with exactly one route between any two points is called a perfect maze. Every Maze Trail maze is one.": "Un laberinto con un solo camino entre dos puntos cualesquiera se llama laberinto perfecto. Todos los de Senda del laberinto lo son.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Already done today. Come back tomorrow for a new one.": "Ya lo hiciste hoy. Vuelve mañana para uno nuevo.",
 		"App v%s": "App v%s",

@@ -25,6 +25,7 @@ const STRINGS := {
 		"A stone lion-dog guards the temple gate with the Daimyo's red seal on its brow. Free it.": "Un perro-león de piedra guarda la puerta del templo con el sello rojo del Daimyo en la frente. Libéralo.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"An extra life: back on your feet": "Una vida extra: de nuevo en pie",
 		"App v%s": "App v%s",

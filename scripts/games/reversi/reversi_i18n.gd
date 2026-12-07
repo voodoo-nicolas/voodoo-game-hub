@@ -14,6 +14,7 @@ const STRINGS := {
 		"A corner disc can never be flipped back — that's why corners are so valuable.": "Una ficha en una esquina nunca se puede voltear: por eso las esquinas valen tanto.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Avoid the squares right next to an empty corner: they hand the corner to your opponent.": "Evita las casillas junto a una esquina vacía: le regalan la esquina a tu rival.",

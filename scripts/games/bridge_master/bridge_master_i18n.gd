@@ -15,6 +15,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After a crossing, 🏋 Load test sends the vehicle again with more weight each time until the bridge gives way. The heaviest load ranks you on the leaderboard.": "Después de cruzar, 🏋 Prueba de carga manda el vehículo otra vez con más peso cada vuelta hasta que el puente cede. La carga más pesada te ubica en la clasificación.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"At Twin Falls the spray soaks everything. The hospital on the island needs a road for its ambulance.": "En Cascadas Gemelas la bruma lo empapa todo. El hospital de la isla necesita un camino para su ambulancia.",

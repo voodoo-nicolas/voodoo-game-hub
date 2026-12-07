@@ -11,6 +11,7 @@ const STRINGS := {
 		"A right answer scores 10 points per letter.": "Una respuesta correcta vale 10 puntos por letra.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Anagram Master": "Maestro del anagrama",
 		"Anagrams": "Anagramas",

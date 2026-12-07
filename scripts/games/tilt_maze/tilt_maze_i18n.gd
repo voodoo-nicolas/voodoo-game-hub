@@ -11,6 +11,7 @@ const STRINGS := {
 		"A rolling marble keeps going until friction or a wall stops it: Newton's first law of motion.": "Una canica que rueda sigue hasta que la frena el rozamiento o una pared: la primera ley de Newton.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Already done today. Come back tomorrow for a new one.": "Ya lo hiciste hoy. Vuelve mañana para uno nuevo.",
 		"App v%s": "App v%s",

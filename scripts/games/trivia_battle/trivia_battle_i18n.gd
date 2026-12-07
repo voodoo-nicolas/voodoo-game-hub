@@ -9,6 +9,7 @@ const STRINGS := {
 		"A wrong tap locks you out of that question. If everyone is wrong, or the 15 seconds run out, nobody scores and the answer is shown.": "Un toque equivocado te deja fuera de esa pregunta. Si todos fallan o se acaban los 15 segundos, nadie suma y se muestra la respuesta.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Answer first. The player with the most points after 10 questions wins.": "Responde primero. Gana quien tenga más puntos tras 10 preguntas.",
 		"App v%s": "App v%s",

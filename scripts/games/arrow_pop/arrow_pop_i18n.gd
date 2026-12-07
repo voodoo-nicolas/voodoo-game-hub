@@ -11,6 +11,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"All": "Todos",
 		"All %d levels cleared!": "¡Superaste los %d niveles!",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"An arrow can never hit a bubble of another colour, or another arrow. If one is in its way, the arrow bumps, comes back, and you lose a heart.": "Una flecha nunca puede chocar con una burbuja de otro color ni con otra flecha. Si hay una en su camino, la flecha rebota, vuelve y pierdes un corazón.",
 		"App v%s": "App v%s",

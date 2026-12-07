@@ -14,6 +14,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"All": "Todos",
 		"All insects have six legs and three body parts: head, thorax and abdomen.": "Todos los insectos tienen seis patas y tres partes del cuerpo: cabeza, tórax y abdomen.",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

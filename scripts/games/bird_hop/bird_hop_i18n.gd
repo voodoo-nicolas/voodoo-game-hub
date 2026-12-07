@@ -10,6 +10,7 @@ const STRINGS := {
 		"After a crash, keeps your score and flies on: the next pillars open wide.": "Después de chocar, conservas tu puntaje y sigues volando: los próximos pilares se abren bien.",
 		"Aim for the middle of each gap, and get lined up early for the next one.": "Apunta al centro de cada hueco y alinéate temprano para el siguiente.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

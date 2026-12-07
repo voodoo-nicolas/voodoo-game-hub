@@ -10,6 +10,7 @@ const STRINGS := {
 		"A clue in the top-right of a dark square is the total for the run of white squares to its right.": "Una pista arriba a la derecha de una casilla oscura es el total de las casillas blancas a su derecha.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

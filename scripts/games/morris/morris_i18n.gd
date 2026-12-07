@@ -11,6 +11,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Aim for two mills that share a point: you can open and close one every turn.": "Busca dos molinos que compartan un punto: puedes abrir y cerrar uno en cada turno.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

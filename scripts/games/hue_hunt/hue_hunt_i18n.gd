@@ -16,6 +16,7 @@ const STRINGS := {
 		"Adds 30 seconds in Time Attack.": "Suma 30 segundos en Contrarreloj.",
 		"After each round every photo is shown, worst to best. Tap 🚩 on a photo that shows people or shouldn't be there: if most players flag it, it's out.": "Después de cada ronda se muestran todas las fotos, de la peor a la mejor. Toca 🚩 en una foto que muestre personas o que no debería estar: si la mayoría la marca, queda fuera.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Allow camera": "Permitir la cámara",
 		"App v%s": "App v%s",

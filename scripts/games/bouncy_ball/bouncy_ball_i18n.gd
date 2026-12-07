@@ -11,6 +11,7 @@ const STRINGS := {
 		"A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it.": "Una partida dura unos minutos, así que no se guarda: ⏸ la congela y salir a la portada la termina.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

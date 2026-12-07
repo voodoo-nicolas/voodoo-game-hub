@@ -14904,5 +14904,12 @@
  "START": "EMPEZAR",
  "🏆 Records": "🏆 Récords",
  "Leaderboard": "Clasificación",
- "▶  RESUME": "▶  SEGUIR"
+ "▶  RESUME": "▶  SEGUIR",
+ "TAP": "TOCA",
+ "POUR": "VIERTE",
+ "ONE COLOR": "UN COLOR",
+ "Tap a vial to lift it.": "Toca un frasco para levantarlo.",
+ "Tap another: same color or empty.": "Toca otro: del mismo color o vacío.",
+ "One color in every vial wins.": "Un color en cada frasco y ganas.",
+ "All the rules": "Todas las reglas"
 }

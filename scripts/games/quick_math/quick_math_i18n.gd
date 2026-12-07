@@ -15,6 +15,7 @@ const STRINGS := {
 		"Adding 9 is the same as adding 10 and taking away 1.": "Sumar 9 es lo mismo que sumar 10 y restar 1.",
 		"Adds 10 seconds to the clock.": "Suma 10 segundos al reloj.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Answer as many sums as you can in 60 seconds.": "Resuelve cuantas operaciones puedas en 60 segundos.",
 		"App v%s": "App v%s",

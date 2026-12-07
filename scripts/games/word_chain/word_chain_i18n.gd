@@ -21,6 +21,7 @@ const STRINGS := {
 		"Against the computer": "Contra la computadora",
 		"Against the computer: Easy only knows everyday words, Normal adds a random part of the dictionary, Hard knows every word and likes to end on awkward letters. It can still run dry on a long chain.": "Contra la computadora: Fácil solo conoce palabras comunes, Normal suma una parte al azar del diccionario y Difícil conoce todas las palabras y le gusta terminar en letras difíciles. En una cadena larga también se puede quedar sin palabras.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

@@ -9,6 +9,7 @@ const STRINGS := {
 		"A gentle slope keeps the water together; a steep one splashes.": "Una pendiente suave mantiene el agua junta; una empinada salpica.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

@@ -11,6 +11,7 @@ const STRINGS := {
 		"3-star clears": "Tableros con 3 ★",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

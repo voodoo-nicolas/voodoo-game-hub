@@ -13,6 +13,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Albatross!": "¡Albatros!",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Anything between the camera and the ball turns see-through, so you can always see your ball.": "Todo lo que quede entre la cámara y la bola se vuelve transparente, así siempre ves tu bola.",
 		"App v%s": "App v%s",

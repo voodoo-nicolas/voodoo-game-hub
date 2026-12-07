@@ -11,6 +11,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Against the computer you are X and move first.": "Contra la computadora eres X y empiezas tú.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Always block when your opponent has two in a row.": "Bloquea siempre cuando tu rival tenga dos en línea.",
 		"App v%s": "App v%s",

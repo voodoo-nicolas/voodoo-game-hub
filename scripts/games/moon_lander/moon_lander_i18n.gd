@@ -9,6 +9,7 @@ const STRINGS := {
 		"3 landers · new terrain every landing": "3 módulos · terreno nuevo en cada aterrizaje",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

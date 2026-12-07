@@ -10,6 +10,7 @@ const STRINGS := {
 		"2-player games": "Partidas de 2 jugadores",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

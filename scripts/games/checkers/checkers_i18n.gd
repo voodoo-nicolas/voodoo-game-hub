@@ -11,6 +11,7 @@ const STRINGS := {
 		"40 moves each with no captures and no ordinary piece moving is a draw.": "40 movimientos de cada uno sin capturas y sin mover fichas normales es empate.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

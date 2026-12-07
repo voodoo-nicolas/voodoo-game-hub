@@ -12,6 +12,7 @@ const STRINGS := {
 		"A new 2 or 4 appears after every move.": "Después de cada movimiento aparece un 2 o un 4 nuevo.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

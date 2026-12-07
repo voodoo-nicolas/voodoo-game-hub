@@ -10,6 +10,7 @@ const STRINGS := {
 		"%s's turn": "Turno de %s",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Answer honestly or do the dare. Done cards score a point, skipped cards lose one.": "Responde con la verdad o cumple el reto. Cada carta cumplida suma un punto; cada carta saltada resta uno.",
 		"Answered the truth or did the dare? Tap ✔ Done for +1. Chickened out? ✖ Skip, −1.": "¿Respondiste la verdad o hiciste el reto? Toca ✔ Hecho para +1. ¿Te acobardaste? ✖ Saltar, −1.",

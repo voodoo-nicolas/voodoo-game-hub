@@ -190,6 +190,7 @@ const STRINGS := {
 		"Alignment": "Alineamiento",
 		"All": "Todos",
 		"All the asteroids of the main belt, between Mars and Jupiter, add up to only a few percent of the Moon's mass.": "Todos los asteroides del cinturón principal, entre Marte y Júpiter, suman apenas un pequeño porcentaje de la masa de la Luna.",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Allied fleet": "Flota aliada",
 		"Alloys": "Aleaciones",

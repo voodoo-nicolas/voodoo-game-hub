@@ -13,6 +13,7 @@ const STRINGS := {
 		"Against the computer you're at the bottom (cyan). Pick Easy, Normal or Hard.": "Contra la computadora juegas abajo (celeste). Elige Fácil, Normal o Difícil.",
 		"Air Hockey": "Hockey de mesa",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

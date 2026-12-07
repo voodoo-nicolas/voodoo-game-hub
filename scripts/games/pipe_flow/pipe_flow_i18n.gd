@@ -14,6 +14,7 @@ const STRINGS := {
 		"A ring around a battery or bulb means you can turn it too. Loose wire ends and spare pieces are decoys.": "Un aro alrededor de una pila o una bombilla significa que también puedes girarla. Los cables sueltos y las piezas de sobra son señuelos.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Already done today. Come back tomorrow for a new one.": "Ya lo hiciste hoy. Vuelve mañana para uno nuevo.",
 		"Amber Lab": "Laboratorio Ámbar",

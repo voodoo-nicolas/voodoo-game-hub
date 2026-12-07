@@ -11,6 +11,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After the last card turns, the fortune teller sums up your reading.": "Cuando se voltea la última carta, la adivina resume tu lectura.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

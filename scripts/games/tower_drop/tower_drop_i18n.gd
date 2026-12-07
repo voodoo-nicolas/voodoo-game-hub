@@ -13,6 +13,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Adds one heart to this run.": "Añade un corazón a esta partida.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

@@ -11,6 +11,7 @@ const STRINGS := {
 		"A full 7 × 6 board holds 42 discs, so a game can never last longer than 42 moves.": "Un tablero de 7 × 6 lleno tiene 42 fichas, así que una partida nunca puede durar más de 42 jugadas.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Always check whether your opponent can win with their next disc, and block it.": "Revisa siempre si tu rival puede ganar con su próxima ficha, y bloquéalo.",
 		"App v%s": "App v%s",

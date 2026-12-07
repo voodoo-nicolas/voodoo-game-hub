@@ -12,6 +12,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Aim for the head: one clean shot beats three body hits.": "Apunta a la cabeza: un tiro limpio vale más que tres al cuerpo.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Archers defeated": "Arqueros derrotados",

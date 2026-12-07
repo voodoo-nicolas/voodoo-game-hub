@@ -11,6 +11,7 @@ const STRINGS := {
 		"A box pushed into a corner can never come out again — unless the corner is a goal.": "Una caja empujada a una esquina ya no puede salir — salvo que la esquina sea una meta.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

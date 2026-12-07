@@ -10,6 +10,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Adds 10 seconds to the round.": "Suma 10 segundos a la ronda.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

@@ -10,6 +10,7 @@ const STRINGS := {
 		"16 of the 52 cards are worth 10 (10, J, Q, K), so a hidden card is a ten-value card about 4 times in 13.": "16 de las 52 cartas valen 10 (10, J, Q, K), así que una carta oculta vale 10 unas 4 veces de cada 13.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Always split Aces and 8s; never split 10s or 5s.": "Divide siempre los Ases y los 8; nunca los 10 ni los 5.",
 		"Always stand on hard 17 or more.": "Plántate siempre con 17 duro o más.",

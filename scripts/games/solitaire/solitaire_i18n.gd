@@ -10,6 +10,7 @@ const STRINGS := {
 		"A shuffled 52-card deck has about 8 × 10⁶⁷ possible orders: your deal has almost certainly never been dealt before.": "Una baraja de 52 cartas mezclada tiene unos 8 × 10⁶⁷ órdenes posibles: es casi seguro que tu reparto nunca se repartió antes.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Average time": "Tiempo promedio",

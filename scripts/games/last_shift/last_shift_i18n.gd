@@ -28,6 +28,7 @@ const STRINGS := {
 		"Alarm": "Alarma",
 		"Alarm off. The lights come back.": "Alarma apagada. Vuelven las luces.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All units on site:\n\nGet to the security office. There's riot gear in the armory behind it. Dwayne has the key.\n\nHold the doors. Keep the employees in their areas. Follow the announcements.\n\n- Night Security Lead": "A todas las unidades en el edificio:\n\nVayan a la oficina de seguridad. Hay equipo antimotines en la armería de atrás. Dwayne tiene la llave.\n\nMantengan las puertas. Mantengan a los empleados en sus áreas. Sigan los anuncios.\n\n- Jefe de Seguridad Nocturna",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Ammo +%d": "Munición +%d",

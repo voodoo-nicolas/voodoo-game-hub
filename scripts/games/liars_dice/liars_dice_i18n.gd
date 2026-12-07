@@ -17,6 +17,7 @@ const STRINGS := {
 		"A raise must be more dice, or the same number of a higher face.": "Subir la apuesta es decir más dados, o la misma cantidad de una cara más alta.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

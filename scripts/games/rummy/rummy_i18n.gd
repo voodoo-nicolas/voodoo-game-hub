@@ -10,6 +10,7 @@ const STRINGS := {
 		"A match is played to 100 points. A match in progress is kept; Resume on the Landing carries on.": "Una partida se juega a 100 puntos. La partida en curso se guarda; Continuar en el menú sigue donde la dejaste.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

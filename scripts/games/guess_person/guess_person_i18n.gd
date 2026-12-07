@@ -10,6 +10,7 @@ const STRINGS := {
 		"Accessories": "Accesorios",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Are their eyes blue?": "¿Tiene los ojos azules?",

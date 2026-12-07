@@ -9,6 +9,7 @@ const STRINGS := {
 		"Aces are 1, Jacks 11, Queens 12. Kings are 13 on their own — tap one to remove it.": "Los Ases valen 1, las J 11 y las Q 12. Los Reyes valen 13 solos — tócalos para quitarlos.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

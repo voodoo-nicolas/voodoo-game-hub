@@ -13,6 +13,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Acting out is not allowed — but nodding when they get close is fair.": "No se vale actuar, pero asentir cuando se acercan sí.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Artists often start with simple shapes — circles, boxes, lines — and add the details last.": "Los artistas suelen empezar con formas simples (círculos, cajas, líneas) y dejan los detalles para el final.",

@@ -759,6 +759,9 @@
  "Leo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Level 28": [
+  "scripts\\games\\color_sort\\color_sort_menu.gd"
+ ],
  "Leñador": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],

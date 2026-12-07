@@ -10,6 +10,7 @@ const STRINGS := {
 		"A number appears for a few seconds. Memorize it.": "Aparece un número durante unos segundos. Memorízalo.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

@@ -46,6 +46,7 @@ const STRINGS := {
 		"Active ability: it uses the power bar. More points make it cheaper, longer and stronger.": "Habilidad activa: usa la barra de energía. Más puntos la hacen más barata, más larga y más fuerte.",
 		"After you die, brings you back at the start of your size, with everything you evolved.": "Cuando mueres, te trae de vuelta al comienzo de tu tamaño, con todo lo que evolucionaste.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Amoeba": "Ameba",
 		"An octopus has three hearts and blue blood.": "Un pulpo tiene tres corazones y sangre azul.",

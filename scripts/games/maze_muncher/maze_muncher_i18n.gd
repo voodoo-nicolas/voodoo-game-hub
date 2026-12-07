@@ -10,6 +10,7 @@ const STRINGS := {
 		"A spirit that catches you costs a life. You have 3.": "Un espíritu que te atrapa te cuesta una vida. Tienes 3.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

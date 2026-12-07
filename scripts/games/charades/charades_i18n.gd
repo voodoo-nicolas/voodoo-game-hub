@@ -10,6 +10,7 @@ const STRINGS := {
 		"Actions": "Acciones",
 		"After the 3-2-1 countdown a word appears. Your friends act it out or describe it — without saying it!": "Tras la cuenta regresiva 3-2-1 aparece una palabra. Tus amigos la actúan o la describen — ¡sin decirla!",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

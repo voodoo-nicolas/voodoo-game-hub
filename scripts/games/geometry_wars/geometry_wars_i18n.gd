@@ -23,6 +23,7 @@ const STRINGS := {
 		"Acid Fields": "Campos Ácidos",
 		"After you appear, a glowing halo keeps you safe for 5 seconds. Six quick beeps warn that it is about to fade.": "Cuando apareces, un halo brillante te protege durante 5 segundos. Seis pitidos rápidos avisan que está por desaparecer.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"At first you can play Endless (3 lives, bombs, extra lives) and the Campaign. Each Campaign boss you beat opens another mode: Time Attack (3 minutes, endless lives), Unarmed (no pins, only seals), Stampede (walls of darts), Sanctuary (you can only shoot inside a sacred circle, and enemies can't enter one), Coffin (a tiny box) and Boss Rush.": "Al principio puedes jugar Sin fin (3 vidas, bombas, vidas extra) y la Campaña. Cada jefe de la Campaña que vences abre otro modo: Contrarreloj (3 minutos, vidas sin fin), Desarmado (sin alfileres, solo sellos), Estampida (muros de dardos), Santuario (solo puedes disparar dentro de un círculo sagrado, y los enemigos no pueden entrar), Ataúd (una caja diminuta) y Desafío de jefes.",

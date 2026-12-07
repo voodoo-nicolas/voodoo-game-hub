@@ -8,6 +8,7 @@ const STRINGS := {
 		"%d ways to play": "%d formas de jugar",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Anyone who falls, or touches the mat with a knee or elbow, is out. The last player standing wins.": "Quien se caiga o toque el tapete con una rodilla o un codo queda fuera. Gana el último que quede.",
 		"App v%s": "App v%s",

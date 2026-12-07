@@ -1537,6 +1537,19 @@ func _build_info_overlay() -> void:
 	var parts := _overlay(tr("❓ How to Play"), BUTTON)
 	info_overlay = parts[0]
 	var body: VBoxContainer = parts[1]
+	# cfg "howto_steps": func(body) -- illustrated steps first, the full rules under them
+	if cfg.has("howto_steps"):
+		cfg.howto_steps.call(body)
+		# the full rules fold behind one button (skill §2: no wall of text)
+		var more := neon_button(tr("All the rules"), BUTTON, 24, 64)
+		role(more, "nav")
+		body.add_child(more)
+		var rules := VBoxContainer.new()
+		rules.add_theme_constant_override("separation", 12)
+		rules.visible = false
+		body.add_child(rules)
+		more.pressed.connect(func(): rules.visible = not rules.visible)
+		body = rules
 	if consts.has("GOAL"):
 		_info_section(body, tr("🎯 Goal"), [consts.GOAL], GO)
 	if consts.has("HOW"):
@@ -1566,8 +1579,9 @@ func _build_stats_overlay() -> void:
 func _show_stats() -> void:
 	_clear(stats_box)
 	var stats: Dictionary = info.stats if info and "stats" in info else {}
-	var bv = stats.get(_board_key()) if _board_key() != "none" else null
-	_records_head(stats_box, 2, str(int(bv)) if bv != null else "", _stat_label(_board_key()) if bv != null else "")
+	var hero_key: String = str(cfg.get("records_hero", _board_key()))  # cfg "records_hero": the stat shown huge
+	var bv = stats.get(hero_key) if hero_key != "none" else null
+	_records_head(stats_box, 2, str(int(bv)) if bv != null else "", _stat_label(hero_key) if bv != null else "")
 	var keys: Array = []
 	for k in consts.get("STATS", []):
 		keys.append(k)
@@ -1786,19 +1800,24 @@ func _on_leaderboard(rows: Variant) -> void:
 
 ## This game's choices first, then the app-wide settings (the same values as
 ## the hub's Options: changing one here changes it everywhere).
+## A helper line in Options; carousel-standard games (cfg "records") show none (skill §2: no helper text).
+func _opt_note(body: Control, text: String) -> void:
+	if not _records_on():
+		body.add_child(label(text, 22, DIM, true))
+
 func _show_options() -> void:
 	var parts := _overlay(tr("⚙ Options"), BUTTON, true)
 	var body: VBoxContainer = parts[1]
 	if _has_skins():
 		body.add_child(_section(tr("Look")))
 		body.add_child(choice_row(["Classic", "💀 Voodoo"], 1 if skin_name() == "voodoo" else 0, _on_skin_pick, BUTTON))
-		body.add_child(label(tr("Classic: the game's traditional colours. Voodoo: neon on black, with skulls."), 22, DIM, true))
+		_opt_note(body, tr("Classic: the game's traditional colours. Voodoo: neon on black, with skulls."))
 	# The game's own choices (cfg "options": func(body)): toggles, panels...
 	if cfg.has("options"):
 		cfg.options.call(body)
 	if _style != null:
 		cfg.landing_style.options(self, body)   # ✨ Effects: Full / Reduced
-	if ResourceLoader.exists(ORIENTATION_PATH):
+	if ResourceLoader.exists(ORIENTATION_PATH) and not bool(cfg.get("no_rotate", false)):  # cfg "no_rotate": portrait-locked games
 		body.add_child(_section(tr("Screen")))
 		var rot := neon_button(tr("🔄 Rotate Screen"), BUTTON, 26, 70)
 		rot.pressed.connect(_rotate)
@@ -1816,11 +1835,11 @@ func _show_options() -> void:
 	if not last.is_empty():
 		body.add_child(_section(tr("Quick Play")))
 		body.add_child(label(tr(str(last.get("text", ""))).strip_edges(), 25, WHITE, true))
-		body.add_child(label(tr("Whatever you start from a setup screen becomes Quick Play."), 22, DIM, true))
+		_opt_note(body, tr("Whatever you start from a setup screen becomes Quick Play."))
 	var s := get_node_or_null("/root/Settings")
 	if s:
 		body.add_child(gap(6))
-		body.add_child(label(tr("These settings are app-wide: they change every game."), 22, DIM, true))
+		_opt_note(body, tr("These settings are app-wide: they change every game."))
 		if s.has_method("set_text_size") and "TEXT_SIZE_NAMES" in s:
 			body.add_child(_section(tr("Text & button size")))
 			body.add_child(choice_row(s.TEXT_SIZE_NAMES, int(s.text_size), _on_text_size, BUTTON))
@@ -2053,6 +2072,8 @@ func _build_pause_overlay() -> void:
 	box.add_theme_constant_override("separation", 14)
 	center.add_child(box)
 	var title := label(tr("Paused").to_upper(), 52, accent.lerp(Color.WHITE, 0.72))
+	if cfg.has("pause_look"):  # cfg "pause_look": func(title) -- the game's font for PAUSED
+		cfg.pause_look.call(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_outline_color", Color(accent, 0.6))
 	title.add_theme_constant_override("outline_size", 12)
@@ -2103,9 +2124,10 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 	pause_overlay.add_child(blur)
 	pause_overlay.move_child(blur, 0)
 	blur.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	title.add_theme_font_size_override("font_size", 40)
-	title.modulate.a = 0.75
-	var resume := neon_button(tr("▶  RESUME"), GO, 46, 132)
+	if not cfg.has("pause_look"):
+		title.add_theme_font_size_override("font_size", 40)
+		title.modulate.a = 0.75
+	var resume := neon_button(tr("▶  RESUME"), GO, 56, 190)
 	role(resume, "dominant")
 	resume.pressed.connect(resume_play)
 	box.add_child(resume)
@@ -2115,8 +2137,6 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 	pause_grid.add_theme_constant_override("v_separation", 12)
 	box.add_child(pause_grid)
 	var specs: Array = []
-	for h in cfg.get("helps", []):
-		specs.append([str(h.get("text", "💡 Hint")), BUTTON, _on_pause_help.bind(h.get("action", Callable())), true])
 	if cfg.has("restart"):
 		specs.append([tr("↺  Restart"), BUTTON, _on_restart])
 	specs.append([tr("🏆 Records") if _records_on() else tr("🏆 Leaderboard"), BUTTON, show_records.bind(-1) if _records_on() else _show_leaderboard])
@@ -2127,10 +2147,11 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 		role(b, "primary")
 		b.pressed.connect(s[2])
 		pause_grid.add_child(b)
-		if s.size() > 3:
-			_help_btns.append([b, s[0], false])
-	refresh_helps()
-	# ❓ 📸 corner icons, top-right inside the safe area
+	# ❓ 📸 (and each help, with its count) as corner icons: RESUME + 4 stay the budget
+	var corner_specs: Array = []
+	for h in cfg.get("helps", []):
+		corner_specs.append([str(h.get("text", "💡 Hint")).split(" ")[0], _on_pause_help.bind(h.get("action", Callable())), true])
+	# corner icons, top-right inside the safe area
 	_pause_corner = HBoxContainer.new()
 	_pause_corner.add_theme_constant_override("separation", 10)
 	pause_overlay.add_child(_pause_corner)
@@ -2138,13 +2159,20 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 	_pause_corner.offset_left = -170
 	_pause_corner.offset_top = 40
 	_pause_corner.offset_right = -20
-	for spec in [["❓", _show_overlay.bind(null, "info")], ["📸", _screenshot]]:
-		var ib := neon_button(spec[0], BUTTON, 26, 60)
+	corner_specs.append(["❓", _show_overlay.bind(null, "info"), false])
+	corner_specs.append(["📸", _screenshot, false])
+	_pause_corner.offset_left = -110.0 * corner_specs.size()
+	for spec in corner_specs:
+		var ib := neon_button(spec[0], BUTTON, 30, 88)
+		if spec[2]:
+			_help_btns.append([ib, spec[0], true])
 		ib.custom_minimum_size.x = 64
 		ib.autowrap_mode = TextServer.AUTOWRAP_OFF  # a lone glyph: wrapping would hide it
 		role(ib, "icon")
+		ib.custom_minimum_size.x = 100 if spec[2] else 88
 		ib.pressed.connect(spec[1])
 		_pause_corner.add_child(ib)
+	refresh_helps()
 	_toast = label("", 24, GO, true, true)
 	_toast.visible = false
 	box.add_child(_toast)
@@ -2266,7 +2294,8 @@ func _show_overlay(o: Control, which: String = "") -> void:
 	if o == null:
 		return
 	var nav: Button = o.get_meta("nav")
-	nav.text = ("‹  " + tr("Back")) if pause_overlay.visible else tr("🏠 Home")
+	if not nav.has_meta("glyph"):  # a game's card_look may give it its own glyph (←)
+		nav.text = ("‹  " + tr("Back")) if pause_overlay.visible else tr("🏠 Home")
 	move_child(o, get_child_count() - 1)
 	o.visible = true
 
@@ -2321,7 +2350,24 @@ func _overlay(title_text: String, color: Color, temporary: bool = false) -> Arra
 	scroll.add_child(body)
 	overlay.set_meta("nav", nav)
 	overlay.set_meta("temporary", temporary)
+	# cfg "card_look": func(overlay, title, nav) -- the game restyles its cards (font, art, thread motif)
+	if cfg.has("card_look"):
+		cfg.card_look.call(overlay, title, nav)
+		if cfg.has("card_restyle"):  # cfg "card_restyle": func(node) for every control added to a card later
+			overlay.set_meta("restyle", true)
+			if not get_tree().node_added.is_connected(_on_card_node):
+				get_tree().node_added.connect(_on_card_node)
 	return [overlay, body, col]
+
+func _on_card_node(n: Node) -> void:
+	if not (n is Control) or not cfg.has("card_restyle"):
+		return
+	var p := n.get_parent()
+	while p != null and p != self:
+		if p.has_meta("restyle"):
+			cfg.card_restyle.call(n)
+			return
+		p = p.get_parent()
 
 ## The picked look for a toggle button (setup screens, choice rows).
 func _style_toggle(b: Button, color: Color) -> void:

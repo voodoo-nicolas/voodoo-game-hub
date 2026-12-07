@@ -10,6 +10,7 @@ const STRINGS := {
 		"1 = 100 · 5 = 50 · three of a kind = face × 100 (1s = 1000), each extra doubles · straight or three pairs = 1500": "1 = 100 · 5 = 50 · tres iguales = cara × 100 (tres 1 = 1000), cada dado extra duplica · escalera o tres pares = 1500",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

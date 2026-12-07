@@ -19,6 +19,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After a knock, the other player can lay off deadwood onto the knocker's melds. If they end up with less or equal deadwood, they undercut and score a 25 bonus instead.": "Tras golpear, el otro jugador puede colocar sus cartas sueltas en las combinaciones de quien golpeó. Si le quedan iguales o menos puntos sueltos, gana el contragolpe y suma un bono de 25.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Back": "Volver",

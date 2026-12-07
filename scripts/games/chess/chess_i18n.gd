@@ -47,6 +47,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After each player has made just one move, there are already 400 possible positions.": "Después de que cada jugador hace una sola jugada, ya hay 400 posiciones posibles.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Around the board: names and ratings, captured pieces with the material lead (+3 = three pawns' worth ahead), clocks, the move list in chess notation, and the evaluation bar. Turn each on or off in ⚙ Options.": "Alrededor del tablero: nombres y puntuaciones, piezas capturadas con la ventaja de material (+3 = tres peones de ventaja), relojes, la lista de jugadas en notación de ajedrez y la barra de evaluación. Activa o desactiva cada una en ⚙ Opciones.",

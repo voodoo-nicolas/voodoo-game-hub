@@ -16,6 +16,7 @@ const STRINGS := {
 		"After each wave, every city left and every unused shot earns a bonus. Every 10,000 points rebuilds a ruined city.": "Después de cada oleada, cada ciudad en pie y cada disparo sin usar dan un bono. Cada 10.000 puntos se reconstruye una ciudad destruida.",
 		"Aim ahead of a missile: the fireball needs a moment to reach its full size.": "Apunta delante del misil: la bola de fuego tarda un momento en crecer.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Any missile that touches a fireball is destroyed — and explodes, which can catch more missiles. Each one is 25 points.": "Todo misil que toca una bola de fuego se destruye y explota, lo que puede atrapar a otros. Cada uno vale 25 puntos.",
 		"App v%s": "App v%s",

@@ -16,6 +16,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Aim slightly upwind: if the wind blows right, put the crosshair left of the middle.": "Apunta un poco contra el viento: si sopla hacia la derecha, pon la mira a la izquierda del centro.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",
 		"Archers read the wind by watching flags and grass, then aim off to cancel the drift.": "Los arqueros leen el viento mirando banderas y pasto, y desvían la puntería para compensar la deriva.",

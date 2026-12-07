@@ -20,6 +20,7 @@ const STRINGS := {
 		"After you let go, the camera follows your weapon and stays where it lands, so you see whether it hit.": "Al soltar, la cámara sigue tu arma y se queda donde cae, para que veas si acertó.",
 		"After your first throw, its flight stays on screen as a see-through arc, with its angle on the ruler: aim a little higher or lower from there.": "Después de tu primer tiro, su vuelo queda en pantalla como un arco transparente, con su ángulo en la regla: desde ahí apunta un poco más alto o más bajo.",
 		"All": "Todos",
+		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Amazonia": "Amazonia",
 		"Ancient Greek javelin throwers wound a leather thong around the shaft; it set the javelin spinning and made it fly farther.": "Los lanzadores de jabalina de la antigua Grecia enrollaban una correa de cuero en el asta: hacía girar la jabalina y la hacía volar más lejos.",
