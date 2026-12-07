@@ -11,6 +11,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After a random delay it turns green — tap it right away.": "Tras un tiempo al azar se pone verde — tócalo enseguida.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

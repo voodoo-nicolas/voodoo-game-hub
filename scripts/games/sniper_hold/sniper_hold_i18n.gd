@@ -16,6 +16,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"All": "Todos",
 		"All clean shots: +1 ★": "Todos disparos limpios: +1 ★",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Animals taken": "Animales cazados",

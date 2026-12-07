@@ -23,6 +23,7 @@ const STRINGS := {
 		"Acid Fields": "Campos Ácidos",
 		"After you appear, a glowing halo keeps you safe for 5 seconds. Six quick beeps warn that it is about to fade.": "Cuando apareces, un halo brillante te protege durante 5 segundos. Seis pitidos rápidos avisan que está por desaparecer.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

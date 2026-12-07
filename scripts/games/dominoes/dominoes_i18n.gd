@@ -12,6 +12,7 @@ const STRINGS := {
 		"A double-six set: you get 7 tiles against one computer, 5 against two or three. The rest are the boneyard.": "Un juego doble seis: recibes 7 fichas contra una computadora y 5 contra dos o tres. El resto forma el pozo.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

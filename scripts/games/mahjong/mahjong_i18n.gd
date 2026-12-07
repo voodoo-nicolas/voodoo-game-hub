@@ -11,6 +11,7 @@ const STRINGS := {
 		"A tile is free when no tile lies on top of it and its left or right side is open. Free tiles are bright; blocked ones are dim.": "Una ficha está libre cuando no tiene nada encima y su lado izquierdo o derecho está despejado. Las libres brillan; las bloqueadas se ven apagadas.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

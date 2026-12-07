@@ -10,6 +10,7 @@ const STRINGS := {
 		"A square painted in the wrong colour shows a red line and counts as a mistake: paint it again with the right colour.": "Una casilla pintada del color equivocado muestra una línea roja y cuenta como error: píntala otra vez con el color correcto.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

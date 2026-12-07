@@ -19,6 +19,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Aim for the weak animal first: use Sense and look for the ◆.": "Ve primero por el animal débil: usa Olfato y busca el ◆.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All stories are about wolves. All worth repeating, that is. Anything else is sentimental drivel.": "Todas las historias son sobre lobos. Todas las que valen la pena repetirse, quiero decir. Lo demás es sensiblería sin sentido.",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",

@@ -9,6 +9,7 @@ const STRINGS := {
 		"A match is short, so there is nothing to resume: leaving the game ends it.": "Una partida es corta, así que no hay nada que continuar: al salir termina.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

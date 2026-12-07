@@ -673,7 +673,10 @@ func _records_tabs(active: int) -> HBoxContainer:
 	for i in 3:
 		if i == 0 and _board_key() == "none":
 			continue
-		var b := neon_button(tr(names[i]), BUTTON, 22, 56)
+		var b := neon_button(tr(names[i]), BUTTON, 22, 80)
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF
+		b.clip_text = true
+		b.resized.connect(_fit_button_text.bind(b))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		role(b, "nav")
 		if i == active:
@@ -684,8 +687,8 @@ func _records_tabs(active: int) -> HBoxContainer:
 				b.add_theme_stylebox_override(st, on)
 		b.pressed.connect(show_records.bind(i))
 		row.add_child(b)
-	var q := neon_button("❓", BUTTON, 22, 56)  # How to Play is reachable from Records (STANDARDS §3)
-	q.custom_minimum_size.x = 64
+	var q := neon_button("❓", BUTTON, 26, 80)  # How to Play is reachable from Records (STANDARDS §3)
+	q.custom_minimum_size.x = 80
 	q.autowrap_mode = TextServer.AUTOWRAP_OFF
 	role(q, "icon")
 	q.pressed.connect(_show_overlay.bind(null, "info"))
@@ -696,15 +699,25 @@ func _records_tabs(active: int) -> HBoxContainer:
 func _records_hero(value: String, caption: String) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
-	var big := label(value, 96, Color("ffe14d"), false, true)
+	var big := label(value, 220, Color("ffe14d"), false, true)  # broadcast-huge (skill §3)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	big.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	big.add_theme_constant_override("outline_size", 14)
 	box.add_child(big)
-	var cap := label(caption.to_upper(), 22, DIM, false, true)
+	var cap := label(caption.to_upper(), 30, Color.WHITE, false, true)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(cap)
 	return box
+
+## Shrinks a one-line button's font until its text fits the button (text scale 1.4, long Spanish).
+static func _fit_button_text(b: Button) -> void:
+	var font := b.get_theme_font("font")
+	var fs := 22
+	var room := b.size.x - 16.0
+	while fs > 12 and font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 1
+	if b.get_theme_font_size("font_size") != fs:
+		b.add_theme_font_size_override("font_size", fs)
 
 func _records_on() -> bool:
 	return bool(cfg.get("records", false))
@@ -896,7 +909,7 @@ func choice_row(names: Array, current: int, on_pick: Callable, _color: Color = C
 	row.add_theme_constant_override("separation", 12)
 	var group := ButtonGroup.new()
 	for i in names.size():
-		var b := neon_button(tr(str(names[i])), BUTTON, 24, 62)
+		var b := neon_button(tr(str(names[i])), BUTTON, 26 if _records_on() else 24, 80 if _records_on() else 62)
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = i == current
@@ -1541,7 +1554,7 @@ func _build_info_overlay() -> void:
 	if cfg.has("howto_steps"):
 		cfg.howto_steps.call(body)
 		# the full rules fold behind one button (skill §2: no wall of text)
-		var more := neon_button(tr("All the rules"), BUTTON, 24, 64)
+		var more := neon_button(tr("All the rules"), BUTTON, 26, 80)
 		role(more, "nav")
 		body.add_child(more)
 		var rules := VBoxContainer.new()
@@ -1589,10 +1602,41 @@ func _show_stats() -> void:
 		if not str(k).begins_with("_") and not keys.has(k):
 			keys.append(k)
 	var rows := 0
+	var target: Control = stats_box
+	if _records_on():
+		# Records: the next three numbers as big tiles, every other stat folded behind one button
+		var tiles := HBoxContainer.new()
+		tiles.add_theme_constant_override("separation", 12)
+		stats_box.add_child(tiles)
+		var rest := VBoxContainer.new()
+		rest.add_theme_constant_override("separation", 12)
+		rest.visible = false
+		var shown := 0
+		for k in keys:
+			if not stats.has(k) or k == str(cfg.get("records_hero", _board_key())):
+				continue
+			if shown < 3:
+				var tile := VBoxContainer.new()
+				tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var v := label(_stat_value(k, stats[k]), 64, WHITE, false, true)
+				v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				tile.add_child(v)
+				var c := label(_stat_label(k).to_upper(), 20, DIM, true, true)
+				c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				tile.add_child(c)
+				tiles.add_child(tile)
+				shown += 1
+				rows += 1
+		var more := neon_button(tr("All stats"), BUTTON, 26, 80)
+		role(more, "nav")
+		more.pressed.connect(func(): rest.visible = not rest.visible)
+		stats_box.add_child(more)
+		stats_box.add_child(rest)
+		target = rest
 	for k in keys:
 		if not stats.has(k):
 			continue
-		stats_box.add_child(_row(_stat_label(k), _stat_value(k, stats[k]), WHITE, BUTTON))
+		target.add_child(_row(_stat_label(k), _stat_value(k, stats[k]), WHITE, BUTTON))
 		rows += 1
 	var w := int(stats.get("Wins", 0))
 	var played := w + int(stats.get("Losses", 0)) + int(stats.get("Draws", 0))
@@ -2072,7 +2116,7 @@ func _build_pause_overlay() -> void:
 	box.add_theme_constant_override("separation", 14)
 	center.add_child(box)
 	var title := label(tr("Paused").to_upper(), 52, accent.lerp(Color.WHITE, 0.72))
-	if cfg.has("pause_look"):  # cfg "pause_look": func(title) -- the game's font for PAUSED
+	if cfg.has("pause_look"):  # cfg "pause_look": func(title) -- the game's font for PAUSED (+ its motif)
 		cfg.pause_look.call(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_outline_color", Color(accent, 0.6))
@@ -2143,7 +2187,7 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 	specs.append([tr("⚙ Options"), BUTTON, _show_options])
 	specs.append([tr("🏠 Home"), BUTTON, go_home])
 	for s in specs:
-		var b := neon_button(s[0], s[1], 26, 72)
+		var b := neon_button(s[0], s[1], 32, 96)
 		role(b, "primary")
 		b.pressed.connect(s[2])
 		pause_grid.add_child(b)
@@ -2181,7 +2225,7 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 func _fit_pause_layout() -> void:
 	if str(cfg.get("pause", "")) == "carousel":
 		var v := get_viewport_rect().size
-		var cw: float = minf(300.0, (v.x - 90.0) / 2.0)
+		var cw: float = minf(320.0, (v.x - 70.0) / 2.0)
 		for b in pause_grid.get_children():
 			b.custom_minimum_size.x = cw
 		return

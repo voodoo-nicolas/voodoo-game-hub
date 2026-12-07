@@ -12,6 +12,7 @@ const STRINGS := {
 		"A group of n blocks scores (n − 2)²: 3 blocks = 1, 5 = 9, 10 = 64. Clearing the whole board earns 1000 more.": "Un grupo de n bloques vale (n − 2)²: 3 bloques = 1, 5 = 9, 10 = 64. Limpiar todo el tablero da 1000 más.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

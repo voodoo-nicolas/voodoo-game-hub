@@ -12,6 +12,7 @@ const STRINGS := {
 		"Al mazo": "Al mazo",
 		"Al mazo: go to the deck and give up the hand. The other player takes the points at stake (1 before any truco).": "Al mazo: te vas al mazo y entregás la mano. El otro jugador se lleva los puntos en juego (1 antes de cualquier truco).",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

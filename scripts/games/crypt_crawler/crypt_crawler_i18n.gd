@@ -9,6 +9,7 @@ const STRINGS := {
 		"A grey gargoyle in the corridor is not decoration. Shoot it from afar before you walk past.": "Una gárgola gris en el pasillo no es decoración. Dispárale de lejos antes de pasar a su lado.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

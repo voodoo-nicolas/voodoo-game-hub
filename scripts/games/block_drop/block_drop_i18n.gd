@@ -9,6 +9,7 @@ const STRINGS := {
 		"A complete row disappears and everything above it falls down.": "Una fila completa desaparece y todo lo de arriba cae.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

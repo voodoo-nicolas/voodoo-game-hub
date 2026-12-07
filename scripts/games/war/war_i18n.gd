@@ -19,6 +19,7 @@ const STRINGS := {
 		"A tie means War: each player puts three cards face down and one face up. The higher face-up card takes them all.": "Un empate es Guerra: cada jugador pone tres cartas boca abajo y una boca arriba. La carta boca arriba más alta se lleva todas.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

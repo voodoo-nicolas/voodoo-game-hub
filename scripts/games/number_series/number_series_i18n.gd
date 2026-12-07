@@ -12,6 +12,7 @@ const STRINGS := {
 		"After a miss you see the rule, so you can learn it for next time.": "Después de fallar ves la regla, para que la aprendas para la próxima vez.",
 		"All": "Todos",
 		"All done!": "¡Terminaste!",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

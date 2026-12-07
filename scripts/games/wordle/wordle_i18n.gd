@@ -10,6 +10,7 @@ const STRINGS := {
 		"A first guess with common letters (E, A, R, S, T in English) rules out the most words.": "Una primera palabra con letras comunes (en español A, E, O, S, R) descarta más palabras.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

@@ -11,6 +11,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After 400 m, colour gates appear: a gate lets only a ball of its own colour through. Roll over the coloured orb before it to take its colour. Each colour also has a shape (circle, triangle, square).": "A partir de 400 m aparecen puertas de color: una puerta solo deja pasar una bola de su mismo color. Pasa por el orbe de color antes de ella para tomar su color. Cada color también tiene una forma (círculo, triángulo, cuadrado).",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

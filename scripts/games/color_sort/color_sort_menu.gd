@@ -419,7 +419,7 @@ class Menu extends Control:
 		# CAMPAIGN is the big tile (the main way to play); TIMED and RELAX share a row under it.
 		for i in specs.size():
 			var big := i == 0
-			var b := _pill("", tints[i], 34, 300 if big else 280, false)
+			var b := _pill("", tints[i], 34, 230 if big else 210, false)
 			for st in ["normal", "hover", "pressed", "focus"]:
 				var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
 				sb.set_corner_radius_all(36)
@@ -498,13 +498,13 @@ class Menu extends Control:
 			var open := n <= reached
 			var sb := StyleBoxFlat.new()
 			sb.set_corner_radius_all(48)
-			sb.bg_color = (GOLD if n == reached else Color(CYAN, 0.85)) if open else Color(1, 1, 1, 0.1)
+			sb.bg_color = (GOLD if n == reached else Color(CYAN, 0.85)) if open else Color(0.25, 0.3, 0.45, 0.9)
 			sb.border_color = Color.WHITE if n == reached else Color(1, 1, 1, 0.3)
 			sb.set_border_width_all(4 if n == reached else 2)
 			for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 				b.add_theme_stylebox_override(st, sb)
 			b.add_theme_color_override("font_color", INK)
-			b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.35))
+			b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.7))
 			b.disabled = not open
 			kit.role(b, "choice")
 			b.pressed.connect(_play_level.bind(n))
@@ -516,6 +516,8 @@ class Menu extends Control:
 				sl.set_meta("stars_for", b)
 				path_box.add_child(sl)
 		path_box.queue_sort()
+		if not path_box.sort_children.is_connected(center_path):
+			path_box.sort_children.connect(center_path)  # the current level centred once the stops are placed
 
 	func _play_level(n: int) -> void:
 		var g = kit.get_parent()
@@ -599,10 +601,16 @@ class Menu extends Control:
 		for scr in [landing, modes, campaign, how_hard]:
 			for c in scr.get_children():
 				if c is Label and c.has_meta("size_frac"):
-					c.add_theme_font_size_override("font_size", int(s.y * float(c.get_meta("size_frac")) * (0.6 if "\n" in c.text else 1.0)))
+					# as big as the height allows (>= 8% H) but never wider than the space between the corners
+					var side := 120.0  # clear of the ← corner button and the top-right chip
+					var longest := 1
+					for ln in c.text.split("\n"):
+						longest = maxi(longest, ln.length())
+					var fs := minf(s.y * float(c.get_meta("size_frac")) * (0.6 if "\n" in c.text else 1.0), (s.x - side * 2.0) / (longest * 0.62))
+					c.add_theme_font_size_override("font_size", int(fs))
 					var hh: float = s.y * float(c.get_meta("size_frac")) * (2.1 if "\n" in c.text else 1.2)
-					c.position = Vector2(pad, s.y * float(c.get_meta("y")) - hh / 2.0)
-					c.size = Vector2(s.x - pad * 2.0, hh)
+					c.position = Vector2(side, s.y * float(c.get_meta("y")) - hh / 2.0)
+					c.size = Vector2(s.x - side * 2.0, hh)
 				elif c is Button and c.has_meta("corner"):
 					c.position = Vector2(pad, top)
 		var colw := minf(s.x - pad * 4.0, 520.0)
@@ -723,7 +731,8 @@ static func card_look(overlay: Control, title: Label, _nav: Button) -> void:
 	if words.size() > 1 and words[0].length() <= 2:
 		words.remove_at(0)
 	title.text = " ".join(words).to_upper()
-	title.add_theme_font_size_override("font_size", 64)
+	title.add_theme_font_size_override("font_size", 72)
+	title.resized.connect(_fit_title.bind(title))  # shrink to the width the bar really gives it (text scale 1.4)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.clip_text = true
 	_nav.text = "←"
@@ -836,9 +845,35 @@ static func card_restyle_later(n: Node) -> void:
 
 ## PAUSED in the game's title font, big.
 static func pause_look(title: Label) -> void:
+	# the thread: the vial shelf along the bottom of the pause screen too (once PAUSED is in place)
+	title.tree_entered.connect(func(): _pause_shelf.call_deferred(title), CONNECT_ONE_SHOT)
+	_pause_font(title)
+
+static func _pause_shelf(title: Label) -> void:
+	var shelf := ShelfLayer.new()
+	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ov: Node = title
+	while ov != null and not (ov is ColorRect):
+		ov = ov.get_parent()
+	if ov != null:
+		ov.add_child(shelf)
+		ov.move_child(shelf, 1)
+		shelf.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		shelf.offset_top = -1000
+		shelf.offset_bottom = 0
+
+static func _pause_font(title: Label) -> void:
 	if ResourceLoader.exists(TITLE_FONT):
 		title.add_theme_font_override("font", load(TITLE_FONT))
 	title.add_theme_font_size_override("font_size", 104)
 	title.add_theme_color_override("font_color", Color.WHITE)
 	title.add_theme_color_override("font_outline_color", Color("ff5ab4"))
 	title.add_theme_constant_override("outline_size", 14)
+
+static func _fit_title(title: Label) -> void:
+	var font := title.get_theme_font("font")
+	var fs := 72
+	while fs > 28 and font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > title.size.x:
+		fs -= 4
+	if title.get_theme_font_size("font_size") != fs:
+		title.add_theme_font_size_override("font_size", fs)

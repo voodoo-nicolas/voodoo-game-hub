@@ -189,6 +189,7 @@ const STRINGS := {
 		"After the rescue, divers found a flooded vault under the orbital. Its old defence drones still wake up.": "Después del rescate, los buzos encontraron una cámara inundada bajo el orbital. Sus viejos drones de defensa aún despiertan.",
 		"Alignment": "Alineamiento",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the asteroids of the main belt, between Mars and Jupiter, add up to only a few percent of the Moon's mass.": "Todos los asteroides del cinturón principal, entre Marte y Júpiter, suman apenas un pequeño porcentaje de la masa de la Luna.",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",

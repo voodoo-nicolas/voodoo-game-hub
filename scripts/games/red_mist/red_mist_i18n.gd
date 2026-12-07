@@ -25,6 +25,7 @@ const STRINGS := {
 		"Alert state": "Estado de alerta",
 		"Alerted": "Alertado",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Alpine Pass": "Paso Alpino",

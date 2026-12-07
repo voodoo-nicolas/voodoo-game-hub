@@ -11,6 +11,7 @@ const STRINGS := {
 		"A faint gold line joins each pair of consecutive numbers that touch, so you can see your path grow.": "Una línea dorada tenue une cada par de números consecutivos que se tocan, para que veas crecer tu camino.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

@@ -1,5 +1,5 @@
 {
- "hash": "d853c3c58b913ca9",
+ "hash": "a21a5c9dd97333ff",
  "screens": [
   {
    "choice": 0,
@@ -63,7 +63,7 @@
    "hero": true,
    "icon": 1,
    "id": "records",
-   "nav": 3,
+   "nav": 4,
    "other": 1,
    "primary": 0,
    "shot": "04_records",
@@ -175,7 +175,7 @@
    "hero": true,
    "icon": 1,
    "id": "records",
-   "nav": 3,
+   "nav": 4,
    "other": 1,
    "primary": 0,
    "shot": "04_records",

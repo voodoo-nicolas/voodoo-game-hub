@@ -10,6 +10,7 @@ const STRINGS := {
 		"10 puzzles without hints": "10 puzzles sin pistas",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

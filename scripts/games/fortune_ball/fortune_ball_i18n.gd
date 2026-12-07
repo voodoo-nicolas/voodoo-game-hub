@@ -9,6 +9,7 @@ const STRINGS := {
 		"A small bump doesn't count — give it a real shake.": "Un golpecito no cuenta: agítala de verdad.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

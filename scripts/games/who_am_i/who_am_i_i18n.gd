@@ -12,6 +12,7 @@ const STRINGS := {
 		"A rainbow is really a full circle; from the ground we only see the top half.": "En realidad un arcoíris es un círculo completo; desde el suelo solo vemos la mitad de arriba.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Alone you play 8 rounds for a score out of 40. With 2 to 4 players around one phone, each panel is turned to face its player and everyone can tap at once. Most points wins.": "Solo juegas 8 rondas para sumar hasta 40 puntos. Con 2 a 4 jugadores alrededor de un teléfono, cada panel mira hacia su jugador y todos pueden tocar a la vez. Gana quien tenga más puntos.",

@@ -47,6 +47,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After each player has made just one move, there are already 400 possible positions.": "Después de que cada jugador hace una sola jugada, ya hay 400 posiciones posibles.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

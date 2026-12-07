@@ -11,6 +11,7 @@ const STRINGS := {
 		"A rainbow appears when sunlight is split into its colors by raindrops.": "Un arcoíris aparece cuando la luz del sol se separa en sus colores al atravesar las gotas de lluvia.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All tiers": "Todos los niveles",
 		"All unlocked!": "¡Todos desbloqueados!",

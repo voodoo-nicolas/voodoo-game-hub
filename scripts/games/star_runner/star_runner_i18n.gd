@@ -9,6 +9,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After about 50 seconds the stage's boss arrives: the Core, the Carrier (launches drones and mines) or the Hydra (three heads, dives at you). Each gets angrier as its armour drops. Empty its armour bar to clear the stage: a big bonus, more for shield left.": "A los 50 segundos más o menos llega el jefe de la etapa: el Núcleo, el Portanaves (lanza drones y minas) o la Hidra (tres cabezas, se lanza contra ti). Cada uno se enfurece a medida que pierde blindaje. Vacía su barra de blindaje para superar la etapa: un gran bono, mayor cuanto más escudo te quede.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

@@ -13,6 +13,7 @@ const STRINGS := {
 		"A wrong number turns red and counts as a mistake.": "Un número equivocado se pone rojo y cuenta como error.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

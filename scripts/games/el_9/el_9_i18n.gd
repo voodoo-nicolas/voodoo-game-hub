@@ -18,6 +18,7 @@ const STRINGS := {
 		"9️⃣ El 9": "9️⃣ El 9",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

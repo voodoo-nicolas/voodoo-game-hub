@@ -10,6 +10,7 @@ const STRINGS := {
 		"Alien Attack": "Ataque alienígena",
 		"Aliens in the top rows are worth more points.": "Los alienígenas de las filas de arriba valen más puntos.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

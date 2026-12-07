@@ -9,6 +9,7 @@ const STRINGS := {
 		"A friend's word": "La palabra de un amigo",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Animal": "Animal",

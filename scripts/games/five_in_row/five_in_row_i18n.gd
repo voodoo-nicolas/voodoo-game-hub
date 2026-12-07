@@ -12,6 +12,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Against the computer you play Black. Pick Easy, Normal or Hard.": "Contra la computadora juegas con negras. Elige Fácil, Normal o Difícil.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"An open three (three in a row with both ends free) must be blocked at once — or it becomes an unstoppable four.": "Un tres abierto (tres en línea con ambos extremos libres) hay que bloquearlo de inmediato, o se vuelve un cuatro imparable.",

@@ -16,6 +16,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Add the small details: eyes, edges, texture.": "Agrega los detalles chicos: ojos, bordes, textura.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Allow the camera": "Permitir la cámara",

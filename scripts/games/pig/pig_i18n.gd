@@ -18,6 +18,7 @@ const STRINGS := {
 		"A game in progress is kept; Resume on the Landing carries on.": "La partida en curso se guarda; Continuar en el menú sigue donde la dejaste.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

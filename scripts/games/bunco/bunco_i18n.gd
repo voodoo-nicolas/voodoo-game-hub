@@ -18,6 +18,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Against the computer, or 2 to 4 players passing the phone. A game in progress is kept; Resume on the Landing carries on.": "Contra la computadora, o de 2 a 4 jugadores pasándose el teléfono. La partida en curso se guarda; Continuar en el menú sigue donde la dejaste.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

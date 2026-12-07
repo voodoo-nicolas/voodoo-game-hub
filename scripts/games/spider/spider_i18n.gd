@@ -13,6 +13,7 @@ const STRINGS := {
 		"A complete King-to-Ace run in one suit is removed from the table.": "Una escalera completa de Rey a As de un mismo palo se retira de la mesa.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

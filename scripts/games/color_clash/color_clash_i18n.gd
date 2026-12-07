@@ -11,6 +11,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Adds 10 seconds to the clock.": "Suma 10 segundos al reloj.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

@@ -10,6 +10,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After about a minute the battleship arrives. Each one is tougher than the last: more armour, faster guns, and new attacks each time its armour passes a mark on its bar — streams, spirals, walls of bullets with one gap, escorts. When a red line blinks, get off it: the battleship slides over and fires a laser down it. Sink it to clear the stage.": "Al minuto más o menos llega el acorazado. Cada uno es más duro que el anterior: más blindaje, armas más rápidas y ataques nuevos cada vez que su blindaje pasa una marca de su barra: ráfagas, espirales, muros de balas con un solo hueco, escoltas. Cuando parpadea una línea roja, sal de ella: el acorazado se pone encima y dispara un láser por ella. Húndelo para superar la etapa.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

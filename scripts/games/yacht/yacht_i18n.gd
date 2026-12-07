@@ -15,6 +15,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Aim for three of each number in the upper section — that's exactly 63 and the bonus.": "Busca tres de cada número en la sección de arriba — eso da justo 63 y el bono.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

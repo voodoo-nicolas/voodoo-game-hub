@@ -12,6 +12,7 @@ const STRINGS := {
 		"Aim for the bubbles holding up a big cluster: dropping them is worth far more than popping.": "Apunta a las burbujas que sostienen un grupo grande: hacerlas caer vale mucho más que reventarlas.",
 		"Aim, fire, pop three of a colour. Don't let them reach the line.": "Apunta, dispara, revienta tres de un color. No dejes que lleguen a la línea.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

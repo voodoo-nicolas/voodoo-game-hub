@@ -9,6 +9,7 @@ const STRINGS := {
 		"A row or column with a 0 is completely empty — mark it all off.": "Una fila o columna con un 0 está completamente vacía — márcala toda.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

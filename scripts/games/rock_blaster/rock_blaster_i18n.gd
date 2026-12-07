@@ -10,6 +10,7 @@ const STRINGS := {
 		"A rock that hits your ship costs a life. You start with 3 and get one more every 10,000 points. A new ship blinks for a moment and can't be hit.": "Una roca que choca con tu nave te cuesta una vida. Empiezas con 3 y ganas otra cada 10.000 puntos. Una nave nueva parpadea un momento y no puede ser golpeada.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

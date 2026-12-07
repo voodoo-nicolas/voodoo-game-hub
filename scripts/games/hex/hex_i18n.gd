@@ -12,6 +12,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Against the computer you play Red. Easy, Normal or Hard.": "Contra la computadora juegas con rojo. Fácil, Normal o Difícil.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

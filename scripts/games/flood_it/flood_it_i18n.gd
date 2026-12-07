@@ -9,6 +9,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Adds 3 moves to the limit for this board.": "Suma 3 movimientos al límite de este tablero.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

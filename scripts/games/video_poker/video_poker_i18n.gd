@@ -68,6 +68,7 @@ const STRINGS := {
 		"All in %s": "All-in %s",
 		"All in, partner!": "¡All-in, compadre!",
 		"All in. I dare you.": "All-in. Te reto.",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Also at the table: %s": "También en la mesa: %s",

@@ -9,6 +9,7 @@ const STRINGS := {
 		"A right answer scores 10 points, plus up to 5 bonus points for answering quickly. A wrong answer or running out of time scores nothing.": "Una respuesta correcta vale 10 puntos, más hasta 5 puntos extra por responder rápido. Una respuesta incorrecta, o quedarte sin tiempo, no suma nada.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Answer ten questions and score as many points as you can.": "Responde diez preguntas y suma todos los puntos que puedas.",

@@ -9,6 +9,7 @@ const STRINGS := {
 		"A one-square cage just gives you its number.": "Una jaula de una sola casilla te da su número directamente.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

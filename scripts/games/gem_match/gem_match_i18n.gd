@@ -11,6 +11,7 @@ const STRINGS := {
 		"5 in a row clears every gem of that kind from the board.": "5 en línea eliminan todas las gemas de ese tipo del tablero.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

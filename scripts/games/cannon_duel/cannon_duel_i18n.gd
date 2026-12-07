@@ -13,6 +13,7 @@ const STRINGS := {
 		"A high, steep shot clears the hill but drifts more in the wind.": "Un tiro alto y empinado pasa la colina, pero el viento lo desvía más.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Angle %d°": "Ángulo %d°",

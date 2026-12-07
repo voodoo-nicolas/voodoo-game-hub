@@ -17,6 +17,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After your first shot, its flight stays on screen as a see-through arc and its angles are marked on both rulers: correct from there.": "Después de tu primer disparo, su vuelo queda en pantalla como un arco transparente y sus ángulos quedan marcados en las dos reglas: corrige desde ahí.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

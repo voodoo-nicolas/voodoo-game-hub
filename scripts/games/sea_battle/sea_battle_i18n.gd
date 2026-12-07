@@ -15,6 +15,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After a hit, try the squares above, below, left and right to find which way the ship runs.": "Después de un impacto, prueba las casillas de arriba, abajo, izquierda y derecha para ver hacia dónde va el barco.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

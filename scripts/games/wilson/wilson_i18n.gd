@@ -50,6 +50,7 @@ const STRINGS := {
 		"Actions take real minutes and keep going while you're away. Up to 5 wait in the list on the left; tap one to cancel it.": "Las acciones duran minutos reales y siguen aunque no estés. Hasta 5 esperan en la lista de la izquierda; toca una para cancelarla.",
 		"Ah yes. Visibility: zero. Mood: matching.": "Ah, sí. Visibilidad: cero. Ánimo: igual.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Already built.": "Ya está construido.",

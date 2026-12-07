@@ -15,6 +15,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"After a crossing, 🏋 Load test sends the vehicle again with more weight each time until the bridge gives way. The heaviest load ranks you on the leaderboard.": "Después de cruzar, 🏋 Prueba de carga manda el vehículo otra vez con más peso cada vuelta hasta que el puente cede. La carga más pesada te ubica en la clasificación.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

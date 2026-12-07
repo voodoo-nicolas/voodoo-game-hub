@@ -10,6 +10,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"All": "Todos",
 		"All cards start face down. Tap two cards to turn them over.": "Todas las cartas empiezan boca abajo. Toca dos cartas para darlas vuelta.",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Always turn over a card you haven't seen yet first — then you might already know where its partner is.": "Da vuelta primero una carta que no hayas visto — así tal vez ya sepas dónde está su pareja.",

@@ -853,7 +853,9 @@ def cmd_contact_sheet(args) -> None:
                 (ud / "settings.json").write_text(json.dumps({"text_size": scale_i}), encoding="utf-8")
                 out_dir = shots_dir / f"{orient}_{scale}"
                 out_dir.mkdir()
-                size = "720x1280" if orient == "portrait" else "1280x720"
+                # 9:16 at 0.75x: a 1280-tall window gets clamped to the monitor (2026-12-07: shots came out
+                # 720x749, the wrong shape; this monitor gives ~749 px). 1 design unit = 0.5625 px in the shots.
+                size = "405x720" if orient == "portrait" else "720x405"
                 ensure_cache()
                 with GodotLock():
                     proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",

@@ -13,6 +13,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Acting out is not allowed — but nodding when they get close is fair.": "No se vale actuar, pero asentir cuando se acercan sí.",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

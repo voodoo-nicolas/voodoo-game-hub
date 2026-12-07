@@ -15,6 +15,7 @@ const STRINGS := {
 		"A pool table's playing surface is twice as long as it is wide, and the diamonds on the rails mark quarters of the short side and eighths of the long side.": "La superficie de juego de una mesa de pool es el doble de larga que de ancha, y los diamantes de las bandas marcan cuartos del lado corto y octavos del lado largo.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

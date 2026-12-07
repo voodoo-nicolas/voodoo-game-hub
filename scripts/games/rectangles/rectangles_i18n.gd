@@ -12,6 +12,7 @@ const STRINGS := {
 		"A square number, like 4 or 9, is the only kind that can make a square.": "Un número cuadrado, como 4 o 9, es el único que puede formar un cuadrado.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

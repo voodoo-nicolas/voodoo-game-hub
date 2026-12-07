@@ -9,6 +9,7 @@ const STRINGS := {
 		"Ace and King touch": "As y Rey se tocan",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All three peaks cleared!": "¡Despejaste los tres picos!",
 		"All unlocked!": "¡Todos desbloqueados!",

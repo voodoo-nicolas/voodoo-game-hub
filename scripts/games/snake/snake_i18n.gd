@@ -11,6 +11,7 @@ const STRINGS := {
 		"2 players on one phone: green swipes on the bottom half, blue on the top half.": "2 jugadores en un teléfono: el verde desliza en la mitad de abajo y el azul en la de arriba.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

@@ -10,6 +10,7 @@ const STRINGS := {
 		"A gap between two of a colour (cyan, empty, cyan) must be the other colour.": "Un hueco entre dos del mismo color (celeste, vacío, celeste) debe ser del otro color.",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

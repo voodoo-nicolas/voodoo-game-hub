@@ -11,6 +11,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"All": "Todos",
 		"All Sides": "Todas las caras",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

@@ -9,6 +9,7 @@ const STRINGS := {
 		"2-player games": "Partidas de 2 jugadores",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Any combination works: a roll of 8 can be the 8, 5 and 3, or 1, 3 and 4.": "Sirve cualquier combinación: una tirada de 8 puede ser el 8, el 5 y el 3, o el 1, el 3 y el 4.",

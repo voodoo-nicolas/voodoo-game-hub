@@ -12,6 +12,7 @@ const STRINGS := {
 		"15-Puzzle": "Puzzle deslizante 15",
 		"Achievements": "Logros",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"App v%s": "App v%s",

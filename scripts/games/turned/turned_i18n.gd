@@ -45,6 +45,7 @@ const STRINGS := {
 		"Achievements": "Logros",
 		"Afternoon": "Tarde",
 		"All": "Todos",
+		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
 		"All unlocked!": "¡Todos desbloqueados!",
 		"Almanacs and poetry. One gap on the shelf, and the dust keeps the shape of the missing book.": "Almanaques y poesía. Un hueco en el estante, y el polvo guarda la forma del libro que falta.",
