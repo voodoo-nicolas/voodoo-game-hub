@@ -603,6 +603,8 @@ func _show_screen_node(id: String, instant: bool) -> void:
 		return
 	if target.has_method("on_shown"):
 		target.on_shown()
+	if _style != null and _style.has_method("on_screen"):
+		_style.on_screen(id)  # a Landing style refreshes its own screens' live numbers
 	if menu_canvas != null and is_instance_valid(menu_canvas):
 		var ui: Array = target.get_meta("stagger") if target.has_meta("stagger") else target.get_children()
 		menu_canvas.go_to(id, [] if instant else ui, str(screens[id].type) in ["options", "records"])
@@ -1631,6 +1633,12 @@ func _show_stats() -> void:
 		role(more, "nav")
 		more.pressed.connect(func(): rest.visible = not rest.visible)
 		stats_box.add_child(more)
+		# a game's own deeper stats screens (cfg "records_more": [[English text, colour, callable], ...])
+		for it in cfg.get("records_more", []):
+			var gb := neon_button(tr(str(it[0])), BUTTON, 26, 80)
+			role(gb, "nav")
+			gb.pressed.connect(_on_more.bind(it[2]))
+			stats_box.add_child(gb)
 		stats_box.add_child(rest)
 		target = rest
 	for k in keys:

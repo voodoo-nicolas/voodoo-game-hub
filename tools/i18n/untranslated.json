@@ -493,6 +493,9 @@
  "Copyright Bitstream, Inc. and Tavmjong Bah; DejaVu changes public domain; licence beside the font in assets/web_fonts/": [
   "scripts\\common\\third_party.gd"
  ],
+ "Corner": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+ ],
  "Costumes": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
@@ -530,6 +533,9 @@
  ],
  "Diciembre": [
   "scripts\\account\\consent_screen.gd"
+ ],
+ "Doors": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Día de eclipse": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -686,6 +692,9 @@
  "IQ*": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
+ "Icons": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+ ],
  "Ilka": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
@@ -727,6 +736,9 @@
  ],
  "Junta 6 palitos": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Keyword": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Kim": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -932,6 +944,9 @@
  "Pole position": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
+ "Prev": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+ ],
  "Primeros auxilios": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -1059,6 +1074,9 @@
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
+ "Slide": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+ ],
  "Social": [
   "scripts\\common\\achievements.gd",
   "scripts\\common\\avatar.gd"
@@ -1077,6 +1095,9 @@
  ],
  "Start-Process -FilePath $e -WorkingDirectory (Split-Path $e)": [
   "scripts\\common\\pc_updater.gd"
+ ],
+ "Stepper": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Study the plants (+Foraging)": [
   "scripts\\games\\wilson\\wilson_game.gd"
@@ -1155,6 +1176,9 @@
  ],
  "Vientos de cambio": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "View": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Vigía del tiempo": [
   "scripts\\games\\wilson\\wilson_quests.gd"

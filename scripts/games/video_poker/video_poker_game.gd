@@ -30,6 +30,7 @@ const CareerScreen = preload("res://scripts/games/video_poker/video_poker_career
 const StatsScreen = preload("res://scripts/games/video_poker/video_poker_stats_screen.gd")
 const Look = preload("res://scripts/games/video_poker/video_poker_look.gd")
 const Menu = preload("res://scripts/games/video_poker/video_poker_menu.gd")
+const Carousel = preload("res://scripts/games/video_poker/video_poker_carousel.gd")  # the menus (carousel standard, MENU_MAP.md)
 const PokerFx = preload("res://scripts/games/video_poker/video_poker_fx.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -316,7 +317,7 @@ func _apply_landing_art() -> void:
 	if home == null or tex == null:
 		return
 	var layer = home.get("home")
-	if not (layer is Control):
+	if not (layer is Control) or home.get("_style") != null:  # the carousel draws its own room
 		return
 	for c in layer.get_children():
 		if c is TextureRect and (c as TextureRect).stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED:
@@ -434,7 +435,14 @@ func _build_ui() -> void:
 		"art": LANDING_ART,  # the Classic picture; _set_skin swaps in the Voodoo one
 		"subtitle": "Hold'em, Omaha, Draw, Stud and more. Play chips only.",
 		"logo": _draw_home_logo,
-		"extra": _add_home_options,
+		# "extra": _add_home_options,  # was: Landing extras; now in ⚙ Options (carousel standard)
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"no_rotate": false,
 		"modes": modes,
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
@@ -443,11 +451,12 @@ func _build_ui() -> void:
 		"board": "Most chips",
 		"board_note": "The most chips you've ever had. Play chips only.",
 		"online": online,
-		"options": _add_game_options,
-		"more": [["📈 My stats", HomeKit.PURPLE, _open_all_stats]],
+		"options": _add_options,
+		# "more": [["📈 My stats", HomeKit.PURPLE, _open_all_stats]],  # was: Landing "More"; My stats now under 🏆 Records → Stats
+		"records_more": [["📈 My stats", HomeKit.PURPLE, _open_stats_from_records]],
 	})
 	add_child(home)
-	_install_picker()
+	# _install_picker()  # was: the stack Landing's game picker; the carousel Landing replaces it (function kept)
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -832,8 +841,13 @@ func _on_picker_extra(key: String) -> void:
 			home.hide_home()
 			_open_training()
 
-## One game's menu.
+## One game's menu: the carousel's variant screen (the old Menu screen stays built, unused).
 func _open_menu(v: String) -> void:
+	if home.get("_style") != null:
+		_show_screen("")
+		home.show_home()
+		home._style.open_variant(v)
+		return
 	_pick_variant(v)
 	menu_variant = v
 	mode = ""
@@ -858,6 +872,25 @@ func _menu_data(v: String) -> Dictionary:
 		"stars": Career.ladder_stars(v, profile.d.career), "stars_max": Career.ladder(v).size() * 3,
 		"quick": quick, "limit": _limit_for(v), "friends": table_net != null, "online": online != null,
 	}
+
+## Options: the old Landing extras, then the game's own options.
+func _add_options(body: VBoxContainer) -> void:
+	_add_home_options(body)
+	# the old setup sheets' extra rows (one decision per slide keeps only stakes / format / players there)
+	body.add_child(home.section("Table"))
+	body.add_child(HomeKit.label(tr("Opponents"), 24, HomeKit.DIM, false))
+	body.add_child(home.choice_row(["1", "2", "3", "4", "5"], int(prefs.opps) - 1, _set_pref.bind("opps", 1)))
+	body.add_child(HomeKit.label(tr("Computer level"), 24, HomeKit.DIM, false))
+	body.add_child(home.choice_row(LEVEL_NAMES, int(prefs.level), _set_pref.bind("level", 0), HomeKit.MAGENTA))
+	body.add_child(HomeKit.label(tr("Tournament chips"), 24, HomeKit.DIM, false))
+	body.add_child(home.choice_row(["1,000", "1,500", "3,000"], int(prefs.tstack), _set_pref.bind("tstack", 0), HomeKit.GOLD))
+	body.add_child(HomeKit.label(tr("Blinds go up"), 24, HomeKit.DIM, false))
+	body.add_child(home.choice_row(_speed_names(), int(prefs.tspeed), _set_pref.bind("tspeed", 0), HomeKit.GOLD))
+	_add_game_options(body)
+
+## hub.py contact-sheet: a cash table for the pause shot.
+func review_play() -> void:
+	home.play_now(_quick_game)
 
 func _close_menu() -> void:
 	menu_variant = ""
@@ -910,6 +943,11 @@ func _quick_game() -> void:
 		return
 	prefs.stakes = st
 	_sit_cash()
+
+func _open_stats_from_records() -> void:
+	home._close_overlays()
+	home.hide_home()
+	_open_all_stats()
 
 func _open_all_stats() -> void:
 	menu_variant = ""
