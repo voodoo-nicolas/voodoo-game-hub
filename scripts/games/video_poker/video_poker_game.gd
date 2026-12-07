@@ -697,8 +697,11 @@ func _add_home_options(box: VBoxContainer) -> void:
 	chips_label = HomeKit.label("", 30, HomeKit.GOLD.lerp(Color.WHITE, 0.35), false, true)
 	box.add_child(chips_label)
 	_update_chips_label()
-	box.add_child(home.section("Game"))
 	var grid := GridContainer.new()
+	if home.get("_style") == null:  # the carousel Landing picks the game; Options keeps only how it is played
+		box.add_child(home.section("Game"))
+	else:
+		grid.visible = false
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)

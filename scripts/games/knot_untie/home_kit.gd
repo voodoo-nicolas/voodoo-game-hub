@@ -705,6 +705,12 @@ func _records_hero(value: String, caption: String) -> Control:
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	big.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	big.add_theme_constant_override("outline_size", 14)
+	big.resized.connect(func():  # never wider than the card (text scale 1.4)
+		var fs := 220
+		while fs > 60 and big.get_theme_font("font").get_string_size(big.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > big.size.x - 24.0:
+			fs -= 10
+		if big.get_theme_font_size("font_size") != fs:
+			big.add_theme_font_size_override("font_size", fs))
 	box.add_child(big)
 	var cap := label(caption.to_upper(), 30, Color.WHITE, false, true)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

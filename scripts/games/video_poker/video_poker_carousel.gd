@@ -203,6 +203,12 @@ class Menu extends Control:
 		_build_format()
 		_build_friends()
 		_build_players()
+		# the thread: the chosen game's hand stays at the top of every slide after the Landing
+		for id in ["tables", "stakes", "format", "friends", "players"]:
+			var t := Control.new()
+			t.name = "Thread"
+			t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			screens[id].add_child(t)
 		kit.register_screen("landing", "landing", screens.landing, hand_host)
 		kit.register_screen("variant", "modes", screens.variant, v_hand_host)
 		kit.register_screen("tables", "setup", screens.tables, room)
@@ -641,7 +647,7 @@ class Menu extends Control:
 		row.name = "Doors"
 		row.add_theme_constant_override("separation", 14)
 		s.add_child(row)
-		var specs := [["local", "SAME PHONE", 2], ["friends", "FRIENDS TABLE", 5], ["online", "ONLINE", 2]]
+		var specs := [["local", "LOCAL", 2], ["friends", "TABLE", 5], ["online", "ONLINE", 2]]
 		for sp in specs:
 			var art := SeatsArt.new()
 			art.n = sp[2]
@@ -696,6 +702,13 @@ class Menu extends Control:
 
 	## Screens that show live numbers refresh when they open.
 	func on_screen(id: String) -> void:
+		var th: Control = screens[id].get_node_or_null("Thread") if screens.has(id) else null
+		if th != null:
+			for c in th.get_children():
+				c.queue_free()
+			var h := _hand(OldMenu.HANDS.get(str(g.prefs.variant), [0, 25]))
+			th.add_child(h)
+			h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		match id:
 			"variant":
 				if v_word.text == "":
@@ -737,7 +750,7 @@ class Menu extends Control:
 		var colw := minf(s.x - pad * 2.0, 620.0)
 		var cx := (s.x - colw) / 2.0
 		var L: Control = screens.landing
-		chips_pill.position = Vector2(s.x - 330, top + 20)
+		chips_pill.position = Vector2((s.x - 306) / 2.0, top + kh * 1.3)  # under the title, never beside it
 		chips_pill.size = Vector2(306, 50)
 		var hh := s.y * (0.34 if not land else 0.5)
 		hand_host.position = Vector2(s.x * 0.2, s.y * 0.15)
@@ -764,15 +777,19 @@ class Menu extends Control:
 		for id in ["tables", "stakes", "format", "friends"]:
 			var d: Control = screens[id].get_node("Doors")
 			d.size = Vector2(colw, s.y * 0.3)
-			d.position = Vector2(cx, s.y * 0.26)
+			d.position = Vector2(cx, s.y * 0.28)
 			for b in d.get_children():
 				b.custom_minimum_size.y = s.y * 0.3
 			var st = screens[id].get_node_or_null("Start")
 			if st:
 				st.size = Vector2(colw, 120)
 				st.position = Vector2(cx, s.y * 0.66)
-		seats_art.position = Vector2(cx, s.y * 0.16)
-		seats_art.size = Vector2(colw, s.y * 0.3)
+		for id in ["tables", "stakes", "format", "friends", "players"]:
+			var th: Control = screens[id].get_node("Thread")
+			th.position = Vector2(s.x * 0.3, s.y * 0.12)
+			th.size = Vector2(s.x * 0.4, s.y * 0.12)
+		seats_art.position = Vector2(cx, s.y * 0.26)
+		seats_art.size = Vector2(colw, s.y * 0.22)
 		var stp: Control = screens.players.get_node("Stepper")
 		stp.size = Vector2(s.x, 110)
 		stp.position = Vector2(0, s.y * 0.5)

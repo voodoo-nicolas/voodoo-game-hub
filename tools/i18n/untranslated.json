@@ -1135,6 +1135,9 @@
  "Theo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Thread": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+ ],
  "Tom": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
