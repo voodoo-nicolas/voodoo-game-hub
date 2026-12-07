@@ -551,6 +551,7 @@ def validate() -> tuple[list[str], list[str]]:
     errors += lint_web_threads()
     errors += lint_own_backgrounds(m)
     errors += lint_helps(m)
+    errors += lint_menus(m)
     warnings += lint_legal()
     warnings += lint_game_xp(m)  # older games over the cap get trimmed as each is touched
     warnings += lint_level_counts(m)  # STANDARDS §18: fixed as each game is touched
@@ -734,6 +735,179 @@ def lint_helps(m: dict) -> list[str]:
     return errors
 
 
+# ---------------------------------------------------------------- menu redesign
+
+# .claude/skills/menu-redesign/SKILL.md (owner, 2026-12-07). A game whose scripts call
+# register_screen() has a redesigned menu: `hub.py contact-sheet <id>` renders every
+# screen and writes games/<id>/review/menu_report.json (what each screen shows); the
+# lints below read that report, so `check` stays read-only and needs no Godot.
+MENU_KIT_COPIES = ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd")
+NAV_TYPES = ("landing", "modes", "setup", "records", "pause")
+
+
+def menu_scripts(gid: str) -> list[Path]:
+    """The game's own scripts that build its menu screens (they call register_screen)."""
+    d = ROOT / "scripts/games" / gid
+    return sorted(f for f in d.glob("*.gd") if f.name not in MENU_KIT_COPIES
+                  and ("register_screen(" in f.read_text(encoding="utf-8") or f.stem.endswith("_menu")))
+
+
+def menu_hash(gid: str) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    for f in menu_scripts(gid):
+        h.update(f.name.encode())
+        h.update(f.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()[:16]
+
+
+def menu_map_rows(path: Path) -> list[list[str]]:
+    """Rows of the action-map table in MENU_MAP.md: old location | action | new location."""
+    rows, in_map = [], False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            in_map = "action map" in line.lower()
+            continue
+        if in_map and line.strip().startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) < 3 or set("".join(cells)) <= set("-: ") or cells[0].lower().startswith("old"):
+                continue
+            rows.append(cells)
+    return rows
+
+
+def menu_metric_errors(gid: str, sm: dict) -> list[str]:
+    errors, where = [], f'{gid}: screen "{sm.get("id")}" ({sm.get("run", "")})'
+    t = sm.get("type", "")
+    prim = sm.get("dominant", 0) + sm.get("primary", 0) + sm.get("other", 0)
+    if t == "landing" and (sm.get("dominant", 0) > 1 or prim > 3 or sm.get("icon", 0) > 2):
+        errors.append(f"{where}: MENU001 Landing has {sm.get('dominant', 0)} dominant / {prim} primary / "
+                      f"{sm.get('icon', 0)} icon buttons (max 1 / 3 / 2)")
+    if t in NAV_TYPES and sm.get("vscroll"):
+        errors.append(f"{where}: MENU002 a navigation screen scrolls vertically")
+    if t in ("setup", "modes") and sm.get("choice", 0) + sm.get("other", 0) > 4:
+        errors.append(f"{where}: MENU003 {sm.get('choice', 0) + sm.get('other', 0)} choices (max 4)")
+    if t not in ("options",) and not sm.get("hero"):
+        errors.append(f"{where}: MENU004 registered without a hero/canvas node")
+    return errors
+
+
+def lint_menus(m: dict) -> list[str]:
+    errors = []
+    for gid in catalog_ids(m):
+        if not menu_scripts(gid) or not any("register_screen(" in f.read_text(encoding="utf-8") for f in menu_scripts(gid)):
+            continue
+        review = GAME_MEDIA / gid / "review"
+        sheet, report = review / "contact_sheet.png", review / "menu_report.json"
+        if not sheet.is_file() or not report.is_file():
+            errors.append(f"{gid}: MENU005 redesigned menu but no games/{gid}/review/contact_sheet.png -- run hub.py contact-sheet {gid}")
+        else:
+            rep = json.loads(report.read_text(encoding="utf-8"))
+            if rep.get("hash") != menu_hash(gid):
+                errors.append(f"{gid}: MENU005 contact sheet is older than the menu scripts -- run hub.py contact-sheet {gid}")
+            for sm in rep.get("screens", []):
+                errors += menu_metric_errors(gid, sm)
+        mm = GAME_MEDIA / gid / "MENU_MAP.md"
+        if not mm.is_file():
+            errors.append(f"{gid}: MENU006 no games/{gid}/MENU_MAP.md (action map)")
+            continue
+        rows = menu_map_rows(mm)
+        if not rows:
+            errors.append(f"{gid}: MENU006 MENU_MAP.md has no '## Action map' table")
+        for r in rows:
+            if r[2] in ("", "-", "—", "?", "TODO") or r[2].upper().startswith("TODO"):
+                errors.append(f"{gid}: MENU006 MENU_MAP row \"{r[1]}\" has no new location")
+    return errors
+
+
+def cmd_contact_sheet(args) -> None:
+    """Renders every registered menu screen (and pause over live play) per orientation the
+    game supports, at text scale 1.0 and 1.4, into games/<id>/review/contact_sheet.png.
+    Runs Godot with a window (headless can't render), on a throwaway user:// folder,
+    so the player's real saves are never touched (only this game's progress is copied in)."""
+    from PIL import Image, ImageDraw, ImageFont
+    import tempfile
+    gid = args.id
+    m = load_manifest()
+    if gid not in m["games"]:
+        raise ToolError(f"unknown game {gid}")
+    scene = m["games"][gid]["scene"]
+    review = GAME_MEDIA / gid / "review"
+    shots_dir = review / "shots"
+    shutil.rmtree(shots_dir, ignore_errors=True)
+    shots_dir.mkdir(parents=True)
+    (review / ".gdignore").write_text("", encoding="utf-8")  # never imported, never in the pack
+    game_text = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "scripts/games" / gid).glob(f"{gid}_*.gd"))
+    orients = (["portrait"] if "lock_portrait" in game_text else []) + (["landscape"] if "lock_landscape" in game_text else [])
+    orients = orients or ["portrait", "landscape"]
+    real_user = Path(os.path.expandvars(r"%APPDATA%\Godot\app_userdata\Voodoo"))
+    metrics: list[dict] = []
+    run_godot("--import", timeout=600)
+    for orient in orients:
+        for scale_i, scale in ((0, "1.0"), (2, "1.4")):
+            with tempfile.TemporaryDirectory() as tmp:
+                ud = Path(tmp) / "Godot" / "app_userdata" / "Voodoo"
+                ud.mkdir(parents=True)
+                for f in real_user.glob(f"*{gid}*.json") if real_user.is_dir() else []:
+                    shutil.copy(f, ud / f.name)
+                (ud / "settings.json").write_text(json.dumps({"text_size": scale_i}), encoding="utf-8")
+                out_dir = shots_dir / f"{orient}_{scale}"
+                out_dir.mkdir()
+                size = "720x1280" if orient == "portrait" else "1280x720"
+                ensure_cache()
+                with GodotLock():
+                    proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
+                                           "--script", "res://tools/contact_sheet.gd", "--", scene, str(out_dir), orient],
+                                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                          timeout=300, env={**os.environ, "APPDATA": tmp})
+                rj = out_dir / "metrics.json"
+                if not rj.is_file():
+                    print(proc.stdout[-3000:] + proc.stderr[-3000:])
+                    raise ToolError(f"contact sheet run {orient} {scale} produced nothing")
+                for sm in json.loads(rj.read_text(encoding="utf-8")):
+                    sm["run"] = f"{orient} {scale}"
+                    metrics.append(sm)
+                bad = [l for l in (proc.stdout + proc.stderr).splitlines() if ERROR_RE.search(l)]
+                for l in bad[:6]:
+                    print("    " + l)
+    # tile: one row per run, one column per screen
+    runs = sorted(p for p in shots_dir.iterdir() if p.is_dir())
+    cols = max(len(list(r.glob("*.png"))) for r in runs)
+    cell_w = 300
+    rows_img = []
+    font = ImageFont.load_default(size=18) if hasattr(ImageFont, "load_default") else None
+    for r in runs:
+        order = json.loads((r / "metrics.json").read_text(encoding="utf-8"))
+        imgs = []
+        for sm in order:
+            pth = r / f"{sm['shot']}.png"
+            if pth.is_file():
+                im = Image.open(pth).convert("RGB")
+                im = im.resize((cell_w, int(im.height * cell_w / im.width)))
+                imgs.append((sm, im))
+        h = max(im.height for _, im in imgs) + 34
+        row = Image.new("RGB", (cell_w * cols + 10 * cols, h), (24, 24, 30))
+        d = ImageDraw.Draw(row)
+        for i, (sm, im) in enumerate(imgs):
+            x = i * (cell_w + 10)
+            row.paste(im, (x, 34))
+            d.text((x + 4, 6), f"{sm['shot']}  [{r.name}]", fill=(255, 230, 120), font=font)
+        rows_img.append(row)
+    W = max(r.width for r in rows_img)
+    sheet = Image.new("RGB", (W, sum(r.height + 12 for r in rows_img)), (12, 12, 16))
+    y = 0
+    for r in rows_img:
+        sheet.paste(r, (0, y))
+        y += r.height + 12
+    sheet.save(review / "contact_sheet.png")
+    (review / "menu_report.json").write_text(json.dumps({"hash": menu_hash(gid), "screens": metrics}, indent=1),
+                                             encoding="utf-8", newline="\n")
+    problems = [e for sm in metrics for e in menu_metric_errors(gid, sm)]
+    for e in problems:
+        print("  " + e)
+    print(f"  {len(metrics)} screen shots -> {(review / 'contact_sheet.png').relative_to(ROOT)}")
+
+
 # STANDARDS §18 (owner 2026-11-24): never advertise how many levels a game has
 # ("300 levels of fun!"). Player-facing strings only: quoted text in game scripts.
 LEVEL_COUNT_RE = re.compile(r'"[^"\n]*\b\d{2,5}\+?\s*(?:levels|niveles|stages|mazes|laberintos|niveaux)\b[^"\n]*"', re.I)
@@ -772,7 +946,8 @@ def lint_credits() -> list[str]:
     for f in files:
         rel = f.relative_to(ROOT).as_posix()
         if (f.is_dir() or f.suffix in (".import", ".uid") or f.name in (".gdignore", "CREDITS.json")
-                or rel.startswith("media/licenses/") or f == MUSIC_LIST):
+                or rel.startswith("media/licenses/") or f == MUSIC_LIST
+                or f.name in ("MENU_MAP.md", "ART_REQUESTS.md") or "/review/" in rel):  # menu-redesign docs, not media
             continue
         if rel not in listed and not any(rel.startswith(d) for d in folders):
             errors.append(f"{rel}: no entry in media/CREDITS.json (STANDARDS §10)")
@@ -2142,6 +2317,9 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check").set_defaults(fn=cmd_check)
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
+    p = sub.add_parser("contact-sheet", help="render every menu screen of a game for review (menu-redesign skill)")
+    p.add_argument("id")
+    p.set_defaults(fn=cmd_contact_sheet)
     p = sub.add_parser("todo")
     p.add_argument("ids", nargs="*")
     p.add_argument("--item", default="", help="only this item (tile_art, hero_art, landing, skull_badge...)")
