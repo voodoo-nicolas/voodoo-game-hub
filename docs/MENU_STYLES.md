@@ -20,8 +20,8 @@ Every style must expose all of these. Tiers decide *where* they go in each layou
 
 | Tier | Items | Treatment |
 |---|---|---|
-| **T1 main list** | Resume (if save) · Quick Play · Single player · Multiplayer | The big/primary menu list. Max 4–5 rows. |
-| **T2 utility** | 🏆 Leaderboards · 🏅 Achievements · ❓ How to Play · ⚙ Options | Icon cluster, small row, or secondary list (style says which). |
+| **T1 main list** | **PLAY** (= Resume if save, else Quick Play; one dominant button) · ≤ 2 secondary (e.g. MODES, MULTIPLAYER) — redesigned games (menu-redesign skill §3); older: Resume · Quick Play · Single player · Multiplayer | The big/primary menu list. Max 4–5 rows. |
+| **T2 utility** | **🏆 RECORDS · ⚙ OPTIONS** (changed 2026-12-07; was 🏆 🏅 ❓ ⚙ — games not yet redesigned keep the old four) | Icon cluster, small row, or secondary list (style says which). |
 | **T3 exit** | ← Hub (Landing only, rule N1) · trial/purchase badge | Small, corner, low emphasis. |
 
 Keep **same item order and same icons across all styles** (T1 → T2 → T3). Only layout changes. Reason: players learn the hub once; a new layout must not hide *what* a button does (Nielsen "consistency & standards" — the real counter-argument to this whole exercise).
