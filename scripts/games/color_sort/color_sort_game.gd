@@ -66,6 +66,11 @@ const I18N = preload("res://scripts/games/color_sort/color_sort_i18n.gd")
 const PATTERNS := 18
 const CENTER_KINDS := 4
 const POUR_TIME := 0.32
+## Physical pour (2026-12-07): the vial travels over, tilts round its lip, pours, comes back.
+const P_MOVE := 0.2               # lift and travel to the target
+const P_TILT := 0.12              # tip over round the lip
+const P_BACK := 0.2               # back home, upright
+const P_ANGLE := 70.0             # degrees of tilt while pouring
 ## Free economy (no ads, no purchases): hints and extra vials are earned by playing.
 const START_HINTS := 3
 const START_VIALS := 2
@@ -112,7 +117,14 @@ var elapsed: float = 0.0
 var clock: float = 0.0
 var wobble: float = 0.0           # liquid sloshing after a pour, 1 -> 0
 var flash: float = 0.0            # central vial completed
-var anim = null                   # the pour being shown: {from, to, n, col, t}
+var anim = null                   # the pour being shown: {from, to, n, col, t (liquid 0..1), time (s), pour0, pour_d, total, lift0}
+var pour_tween: Tween = null      # drives anim (scene tween: stops while paused)
+var _pour_lip := Vector2.ZERO     # where the tilted vial's lip is this frame
+var settle_i: int = -1            # the vial that just came back: a small wobble 1 -> 0
+var settle_t: float = 0.0
+var settle_dir: int = 1
+var shake_i: int = -1             # an invalid move: the vial shakes 1 -> 0 (CSEngine.CENTER = the big vial)
+var shake_t: float = 0.0
 var lifts := PackedFloat32Array() # how far each vial is raised (selected)
 var shine := PackedFloat32Array() # a vial just finished (one full colour): glow 1 -> 0
 var status_panel: PanelContainer
@@ -594,14 +606,18 @@ func _draw_table() -> void:
 			table.draw_circle(mid, 11.0, Color("ff5a5a", 0.9))
 			table.draw_line(mid + Vector2(-5, -5), mid + Vector2(5, 5), Color.WHITE, 2.5)
 			table.draw_line(mid + Vector2(-5, 5), mid + Vector2(5, -5), Color.WHITE, 2.5)
+	var pour_from: int = int(anim.from) if anim != null else -1
 	for i in rects.size():
-		_draw_vial(i, rects[i], lay)
+		if i != pour_from:
+			_draw_vial(i, rects[i], lay)
 	if engine.has_center():
 		_draw_center(lay.center)
 		if hint_t > 0.0 and hint_to == CSEngine.CENTER:
 			var pulse2: float = 0.5 + 0.5 * sin(clock * 8.0)
 			var cr: Rect2 = lay.center
 			table.draw_rect(cr.grow(8.0 + pulse2 * 4.0), Color("4cff8a", 0.5 + 0.4 * pulse2), false, 4.0)
+	if pour_from >= 0 and pour_from < rects.size():
+		_draw_vial(pour_from, rects[pour_from], lay)
 	_draw_stream(lay)
 	if toast_t > 0.0:
 		var font := ThemeDB.fallback_font
@@ -761,7 +777,7 @@ func _band(cx: float, rad: float, yb: float, y_top: float, y_bot: float, amp: fl
 		var u: float = j / 6.0
 		var yy: float = y_top
 		if amp > 0.0:
-			yy += amp * sin(phase + u * 6.0)
+			yy -= amp * (0.5 + 0.5 * sin(phase + u * 6.0))  # only upward: a dip below y_top folds the polygon
 		_add_pt(pts, Vector2(cx - ht + u * 2.0 * ht, yy))
 	var y0: float = maxf(y_top, cy)
 	if y_bot > cy:
@@ -784,12 +800,17 @@ func _draw_glass_base(i: int, r: Rect2, cx: float, rad: float, yb: float) -> voi
 	table.draw_colored_polygon(_ellipse(Vector2(cx, yb + 5.0), rad * 1.25, rad * 0.28, 14), Color(_color_of(int(t[0])), 0.32))
 
 func _draw_vial(i: int, r0: Rect2, lay: Dictionary) -> void:
-	var lift: float = lifts[i] if i < lifts.size() else 0.0
+	var pouring: bool = anim != null and int(anim.from) == i
+	var lift: float = 0.0 if pouring else (lifts[i] if i < lifts.size() else 0.0)
 	var r := Rect2(r0.position + Vector2(0, lift), r0.size)
 	var lh: float = lay.lh
 	var is_sel: bool = i == selected
-	if lift < -1.0:
+	if lift < -1.0 or pouring:
 		table.draw_circle(Vector2(r0.position.x + r0.size.x / 2.0, r0.end.y - 2.0), r0.size.x * 0.32, Color(0, 0, 0, 0.18))
+	# the glass is drawn through xf (pour pose, settle wobble, shake); the liquid is not, so it stays level
+	var xf: Transform2D = _vial_xf(i, r0, lay)
+	var tilted: bool = pouring or (i == settle_i and settle_t > 0.0)
+	table.draw_set_transform_matrix(xf)
 	var cx: float = r.position.x + r.size.x / 2.0
 	var rad: float = r.size.x / 2.0 - 4.0
 	var yb: float = r.end.y - 4.0
@@ -806,7 +827,8 @@ func _draw_vial(i: int, r0: Rect2, lay: Dictionary) -> void:
 		table.draw_polyline(closed, edge, 3.0, true)
 	else:
 		table.draw_style_box(_sb_selected if is_sel else _sb_normal, r)
-		_draw_glass_base(i, r, cx, rad, yb)
+		if not tilted:
+			_draw_glass_base(i, r, cx, rad, yb)
 	if hint_t > 0.0 and (i == hint_from or i == hint_to):
 		var pulse: float = 0.5 + 0.5 * sin(clock * 8.0)
 		var hc: Color = Color("ffd84a") if i == hint_from else Color("4cff8a")
@@ -814,6 +836,9 @@ func _draw_vial(i: int, r0: Rect2, lay: Dictionary) -> void:
 	var blocks := _blocks(i)
 	var top_i := -1
 	var top_hi := 0.0
+	if tilted:
+		_draw_level_liquid(i, blocks, xf, cx, rad, yb, hh, shape, shaped, lh)
+		blocks = []
 	for b in blocks.size():
 		if blocks[b][2] > top_hi:
 			top_hi = blocks[b][2]
@@ -823,9 +848,11 @@ func _draw_vial(i: int, r0: Rect2, lay: Dictionary) -> void:
 		var col := _color_of(int(blk[0]))
 		var y_bot: float = yb - blk[1] * lh
 		var y_top: float = yb - blk[2] * lh
+		if y_bot - y_top < 0.75:
+			continue  # a sliver (a pour just starting) cannot be triangulated
 		var amp := 0.0
 		if b == top_i:
-			amp = 0.8 + wobble * 3.0
+			amp = minf(0.8 + wobble * 3.0, (y_bot - y_top) * 0.4)  # a wave taller than the band folds it over
 		var poly: PackedVector2Array
 		if shaped:
 			poly = _band_shaped(cx, rad, yb, hh, shape, y_top, y_bot, amp, clock * 5.0 + i)
@@ -848,12 +875,12 @@ func _draw_vial(i: int, r0: Rect2, lay: Dictionary) -> void:
 	# mystery layers show a question mark
 	var font := ThemeDB.fallback_font
 	var tt: Array = engine.tubes[i]
-	for k in tt.size():
+	for k in (0 if tilted else tt.size()):
 		if engine.is_hidden(i, k):
 			var fs: int = int(lh * 0.62)
 			table.draw_string(font, Vector2(cx - fs * 0.3, yb - (k + 0.5) * lh + fs * 0.33), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.75))
 	# patterns, one per whole layer
-	if opts.patterns:
+	if opts.patterns and not tilted:
 		var t: Array = engine.tubes[i]
 		for k in t.size():
 			if engine.is_hidden(i, k):
@@ -878,7 +905,7 @@ func _draw_vial(i: int, r0: Rect2, lay: Dictionary) -> void:
 	if shaped:
 		var top_hw: float = (rad + 3.0) * _prof(shape, 1.0, 0.1)
 		table.draw_line(Vector2(cx - top_hw - 3.0, yb - hh - 3.0), Vector2(cx + top_hw + 3.0, yb - hh - 3.0), Color(1, 1, 1, 0.5), 3.0)
-		if not engine.is_locked(i):
+		if not engine.is_locked(i) and not pouring:
 			_draw_skull_cork(cx, yb - hh - 4.0, r.size.x * 0.95, false)
 	else:
 		table.draw_line(Vector2(r.position.x - 3.0, r.position.y + 6.0), Vector2(r.end.x + 3.0, r.position.y + 6.0), Color(1, 1, 1, 0.5), 3.0)
@@ -886,6 +913,153 @@ func _draw_vial(i: int, r0: Rect2, lay: Dictionary) -> void:
 		_draw_lock(i, r, cx)
 	if is_sel and int(opts.names) > 0 and not engine.tubes[i].is_empty() and not engine.is_hidden(i, engine.tubes[i].size() - 1):
 		_draw_name_tag(Vector2(cx, r.position.y - (r.size.x * 0.9 + 12.0 if shaped else 6.0)), int(engine.tubes[i][engine.tubes[i].size() - 1]))
+	table.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+# ---------- physical pour ----------
+
+## The glass's transform for vial i this frame: the pour pose (travel, tilt round the
+## lip, back), the settle wobble after it, or the invalid-move shake.
+func _vial_xf(i: int, r0: Rect2, lay: Dictionary) -> Transform2D:
+	if anim != null and int(anim.from) == i:
+		return _pour_pose(r0, lay)
+	var xf := Transform2D.IDENTITY
+	if i == settle_i and settle_t > 0.0:
+		var piv := Vector2(r0.get_center().x, r0.end.y)
+		var ang: float = 0.08 * settle_t * sin((1.0 - settle_t) * 22.0) * float(settle_dir)
+		xf = Transform2D(ang, piv) * Transform2D(0.0, -piv)
+	if i == shake_i and shake_t > 0.0:
+		xf = Transform2D(0.0, Vector2(sin(shake_t * 48.0) * 6.0 * shake_t, 0.0)) * xf
+	return xf
+
+## Pour pose: lift, travel so the lip ends just over the target's mouth, tilt P_ANGLE
+## round that lip (toward the target), hold while pouring, come back upright.
+func _pour_pose(r0: Rect2, lay: Dictionary) -> Transform2D:
+	var shaped: bool = not _is_classic()
+	var cx: float = r0.get_center().x
+	var to_i: int = int(anim.to)
+	var mouth: Vector2
+	if to_i == CSEngine.CENTER:
+		var cr: Rect2 = lay.center
+		mouth = Vector2(cr.get_center().x, cr.position.y - 4.0)
+	else:
+		var dr: Rect2 = lay.rects[to_i]
+		mouth = Vector2(dr.get_center().x, dr.position.y - (dr.size.x * 0.5 if shaped else 4.0))
+	var dir: float = 1.0 if mouth.x >= cx else -1.0
+	var top_hw: float = r0.size.x / 2.0
+	var top_y: float = r0.position.y
+	if shaped:
+		var rad: float = r0.size.x / 2.0 - 4.0
+		top_hw = (rad + 3.0) * _prof(_shape_of(int(anim.from)), 1.0, 0.1) + 3.0
+		top_y = r0.end.y - 4.0 - engine.cap * float(lay.lh) - 3.0
+	var lip := Vector2(cx + dir * top_hw, top_y)
+	var goal := Vector2(mouth.x - dir * 3.0, mouth.y - maxf(10.0, float(lay.lh) * 0.5))
+	var th: float = dir * deg_to_rad(P_ANGLE)
+	var s: float = float(anim.time)
+	var pour_end: float = float(anim.pour0) + float(anim.pour_d)
+	var m := 1.0
+	var ang := th
+	var start := Vector2(0.0, float(anim.lift0))
+	if s < P_MOVE:
+		m = smoothstep(0.0, 1.0, s / P_MOVE)
+		ang = th * 0.3 * m
+	elif s < float(anim.pour0):
+		ang = th * lerpf(0.3, 1.0, smoothstep(0.0, 1.0, (s - P_MOVE) / P_TILT))
+	elif s > pour_end:
+		var u: float = smoothstep(0.0, 1.0, (s - pour_end) / P_BACK)
+		m = 1.0 - u
+		ang = th * (1.0 - u)
+		start = Vector2.ZERO
+	var off: Vector2 = start.lerp(goal - lip, m)
+	var xf: Transform2D = Transform2D(ang, lip + off) * Transform2D(0.0, -lip)
+	_pour_lip = xf * lip
+	return xf
+
+func _poly_area(p: PackedVector2Array) -> float:
+	var a := 0.0
+	var n := p.size()
+	for k in n:
+		var q: Vector2 = p[(k + 1) % n]
+		a += p[k].x * q.y - q.x * p[k].y
+	return absf(a) * 0.5
+
+## Area of polygon p below the line y = yl (screen y grows down).
+func _area_below(p: PackedVector2Array, yl: float) -> float:
+	var out := PackedVector2Array()
+	var n := p.size()
+	for k in n:
+		var a: Vector2 = p[k]
+		var b: Vector2 = p[(k + 1) % n]
+		var ia: bool = a.y >= yl
+		if ia:
+			out.append(a)
+		if ia != (b.y >= yl):
+			out.append(a.lerp(b, (yl - a.y) / (b.y - a.y)))
+	return _poly_area(out) if out.size() >= 3 else 0.0
+
+## Liquid of a tilted vial, drawn in screen space: each layer keeps its volume and
+## its surface stays level (with a sine ripple on top) however the glass turns.
+func _draw_level_liquid(i: int, blocks: Array, xf: Transform2D, cx: float, rad: float, yb: float, hh: float, shape: int, shaped: bool, lh: float) -> void:
+	if blocks.is_empty():
+		return
+	var room: float = hh + (0.0 if shaped else 8.0)
+	var inner: PackedVector2Array = _band_shaped(cx, rad, yb, hh, shape, yb - hh, yb, 0.0, 0.0) if shaped else _band(cx, rad, yb, yb - room, yb, 0.0, 0.0)
+	var world: PackedVector2Array = xf * inner
+	var y_min := INF
+	var y_max := -INF
+	var x_min := INF
+	var x_max := -INF
+	for v in world:
+		y_min = minf(y_min, v.y)
+		y_max = maxf(y_max, v.y)
+		x_min = minf(x_min, v.x)
+		x_max = maxf(x_max, v.x)
+	table.draw_set_transform_matrix(Transform2D.IDENTITY)
+	# level of each layer top: bisect for the line that leaves the same area below it
+	var levels: Array = []
+	for blk in blocks:
+		var band: PackedVector2Array = _band_shaped(cx, rad, yb, hh, shape, yb - float(blk[2]) * lh, yb, 0.0, 0.0) if shaped else _band(cx, rad, yb, yb - float(blk[2]) * lh, yb, 0.0, 0.0)
+		var want: float = _poly_area(band) if band.size() >= 3 else 0.0
+		var lo: float = y_min
+		var hi: float = y_max
+		for it in 14:
+			var mid: float = (lo + hi) * 0.5
+			if _area_below(world, mid) > want:
+				lo = mid
+			else:
+				hi = mid
+		levels.append((lo + hi) * 0.5)
+	var amp: float = 1.0 + wobble * 3.0 + (2.0 if anim != null and int(anim.from) == i else 0.0)
+	var phase: float = clock * 7.0 + i
+	for b in range(blocks.size() - 1, -1, -1):
+		var top: float = levels[b]
+		var strip := PackedVector2Array()
+		for j in 9:
+			var x: float = lerpf(x_min - 4.0, x_max + 4.0, j / 8.0)
+			strip.append(Vector2(x, top + (amp * sin(phase + j * 0.9) if b == blocks.size() - 1 else 0.0)))
+		strip.append(Vector2(x_max + 4.0, y_max + 4.0))
+		strip.append(Vector2(x_min - 4.0, y_max + 4.0))
+		var col := _color_of(int(blocks[b][0]))
+		for poly in Geometry2D.intersect_polygons(world, strip):
+			table.draw_colored_polygon(poly, col)
+	table.draw_set_transform_matrix(xf)
+
+## Plays the pour: anim.time in seconds, anim.t = share of the liquid moved.
+func _pour_step(s: float) -> void:
+	if anim == null:
+		return
+	anim.time = s
+	anim.t = clampf((s - float(anim.pour0)) / float(anim.pour_d), 0.0, 1.0)
+	if table != null:
+		table.queue_redraw()
+
+## A tap (or a button) during a pour: the pour ends at once.
+func _skip_pour() -> void:
+	if anim == null:
+		return
+	if pour_tween != null and pour_tween.is_valid():
+		pour_tween.kill()
+	pour_tween = null
+	_finish_pour()
 
 ## Voodoo skin: potion bottles of a few shapes. Half-width of a vial at height share
 ## t (0 = inner bottom, 1 = top) as a share of the full inner half-width.
@@ -932,7 +1106,7 @@ func _band_shaped(cx: float, rad: float, yb: float, hh: float, shape: int, y_top
 		var u: float = j / 6.0
 		var yy: float = y_top
 		if amp > 0.0:
-			yy += amp * sin(phase + u * 6.0)
+			yy -= amp * (0.5 + 0.5 * sin(phase + u * 6.0))  # only upward: a dip below y_top folds the polygon
 		_add_pt(pts, Vector2(cx - wt + u * 2.0 * wt, yy))
 	var n := 10
 	for s in n + 1:
@@ -1264,35 +1438,42 @@ func _draw_center_marker(r: Rect2) -> void:
 		txt += "   " + tr("leak in %d") % (drain - engine.moves % drain)
 	table.draw_string(font, Vector2(r.get_center().x - 170.0, r.end.y + 24.0), txt, HORIZONTAL_ALIGNMENT_CENTER, 340.0, 20, Color(1, 1, 1, 0.8))
 
-## The thin stream of liquid from the raised vial into the one it pours into.
+## The stream from the tilted vial's lip, falling under gravity into the target
+## (x grows with the square root of the drop, as for a jet leaving the lip sideways).
 func _draw_stream(lay: Dictionary) -> void:
 	if anim == null:
 		return
 	var t: float = float(anim.t)
-	if t < 0.1 or t > 0.9:
+	var s: float = float(anim.time)
+	if s < float(anim.pour0) or t >= 1.0:
 		return
-	var rects: Array = lay.rects
-	var src: Rect2 = rects[int(anim.from)]
-	var from_p := Vector2(src.get_center().x, src.position.y + (lifts[int(anim.from)] if int(anim.from) < lifts.size() else 0.0))
+	var from_p: Vector2 = _pour_lip
 	var to_p: Vector2
 	if int(anim.to) == CSEngine.CENTER:
 		var cr: Rect2 = lay.center
 		to_p = Vector2(cr.get_center().x, cr.end.y - _center_size() / engine.center_total() * cr.size.y)
 	else:
-		var dr: Rect2 = rects[int(anim.to)]
+		var dr: Rect2 = lay.rects[int(anim.to)]
 		to_p = Vector2(dr.get_center().x, dr.end.y - 4.0 - (engine.tubes[int(anim.to)].size() - int(anim.n) * (1.0 - t)) * float(lay.lh))
-	var mid := Vector2((from_p.x + to_p.x) / 2.0, minf(from_p.y, to_p.y) - 10.0)
+	if to_p.y <= from_p.y + 2.0:
+		return
+	var head: float = clampf(t * 5.0, 0.0, 1.0)          # the jet reaches down
+	var tail: float = clampf((t - 0.82) * 5.5, 0.0, 1.0) # and lets go of the lip at the end
 	var col := _color_of(int(anim.col))
 	var pts := PackedVector2Array()
-	for s in 9:
-		var u: float = s / 8.0
-		pts.append(from_p.lerp(mid, u).lerp(mid.lerp(to_p, u), u))
-	var wid: float = maxf(3.0, float(lay.lh) * 0.22)
-	table.draw_polyline(pts, col.darkened(0.15), wid + 2.0, true)
-	table.draw_polyline(pts, col, wid, true)
-	table.draw_polyline(pts, Color(col.lightened(0.6), 0.7), maxf(1.0, wid * 0.3), true)
-	FX.light(table, to_p, Vector2(wid * 2.6, wid * 1.6), Color(col.lightened(0.4), 0.6))
-	_stream_end = to_p
+	for k in 10:
+		var u: float = lerpf(tail, head, k / 9.0)
+		var y: float = lerpf(from_p.y, to_p.y, u)
+		pts.append(Vector2(from_p.x + (to_p.x - from_p.x) * sqrt(u), y))
+	var wid: float = maxf(3.0, float(lay.lh) * 0.22) * (0.6 + 0.4 * minf(1.0, (1.0 - t) * 4.0))
+	table.draw_polyline(pts, col.darkened(0.15), wid + 2.0)
+	table.draw_polyline(pts, col, wid)
+	table.draw_polyline(pts, Color(col.lightened(0.6), 0.7), maxf(1.0, wid * 0.3))
+	if head >= 1.0:
+		FX.light(table, to_p, Vector2(wid * 2.6, wid * 1.6), Color(col.lightened(0.4), 0.6))
+		_stream_end = to_p
+	else:
+		_stream_end = Vector2.ZERO
 	_stream_col = col
 
 # ---------- particles ----------
@@ -1407,10 +1588,13 @@ func _process(delta: float) -> void:
 				lifts[i] = target
 			dirty = true
 	if anim != null:
-		anim.t = float(anim.t) + delta / POUR_TIME
 		dirty = true
-		if float(anim.t) >= 1.0:
-			_finish_pour()
+	if settle_t > 0.0:
+		settle_t = maxf(0.0, settle_t - delta * 2.2)
+		dirty = true
+	if shake_t > 0.0:
+		shake_t = maxf(0.0, shake_t - delta * 3.2)
+		dirty = true
 	if hint_t > 0.0:
 		hint_t -= delta
 		dirty = true
@@ -1427,7 +1611,7 @@ func _process(delta: float) -> void:
 		if shine[i] > 0.0:
 			shine[i] = maxf(0.0, shine[i] - delta * 1.3)
 			dirty = true
-	if anim != null and float(anim.t) > 0.3 and float(anim.t) < 0.9 and randf() < 0.5:
+	if anim != null and float(anim.t) > 0.25 and float(anim.t) < 0.9 and randf() < 0.5:
 		_splash()
 	if _update_particles(delta):
 		dirty = true
@@ -1450,7 +1634,9 @@ func _process(delta: float) -> void:
 func _on_table_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if not playing or solved_shown or ended or anim != null:
+	if anim != null:
+		_skip_pour()  # a tap during a pour finishes it, then counts as a normal tap
+	if not playing or solved_shown or ended or engine.solved():
 		return
 	var lay := _layout()
 	var rects: Array = lay.rects
@@ -1470,10 +1656,12 @@ func _tap_tube(i: int) -> void:
 			_start_pour(selected, CSEngine.CENTER)
 		else:
 			_sfx("invalid")
+			_shake(selected if selected >= 0 else CSEngine.CENTER)
 		return
 	if selected < 0:
 		if engine.is_locked(i):
 			_sfx("invalid")
+			_shake(i)
 		elif not engine.tubes[i].is_empty():
 			selected = i
 			_sfx("tick")
@@ -1484,17 +1672,32 @@ func _tap_tube(i: int) -> void:
 		_start_pour(selected, i)
 	else:
 		_sfx("invalid")
+		_shake(selected)
 		selected = i if not engine.tubes[i].is_empty() and not engine.is_locked(i) else -1
 	_render()
 
-## The move is made at once; the picture catches up over POUR_TIME.
+## Invalid move: a short shake, no pour.
+func _shake(i: int) -> void:
+	shake_i = i
+	shake_t = 1.0
+	table.queue_redraw()
+
+## The move is made at once; the picture catches up: travel, tilt, pour (<= 0.45 s), back.
 func _start_pour(from: int, to: int) -> void:
 	var n: int = engine.pour_amount(from, to)
 	var col: int = int(engine.tubes[from][engine.tubes[from].size() - 1])
 	hint_t = 0.0
 	engine.do_move(from, to)
 	var leak: int = int(engine.history[engine.history.size() - 1][3])
-	anim = {"from": from, "to": to, "n": n, "col": col, "t": 0.0, "leak": leak}
+	var pour_d: float = minf(0.45, 0.22 + 0.06 * n)
+	var total: float = P_MOVE + P_TILT + pour_d + P_BACK
+	anim = {"from": from, "to": to, "n": n, "col": col, "t": 0.0, "leak": leak, "time": 0.0,
+		"pour0": P_MOVE + P_TILT, "pour_d": pour_d, "total": total, "lift0": lifts[from] if from < lifts.size() else 0.0}
+	if pour_tween != null and pour_tween.is_valid():
+		pour_tween.kill()
+	pour_tween = create_tween()  # bound to the scene: pauses with the pause menu
+	pour_tween.tween_method(_pour_step, 0.0, total, total)
+	pour_tween.tween_callback(_finish_pour)
 	selected = -1
 	_skin_sfx("glug", "place")
 	_save_game()
@@ -1502,7 +1705,17 @@ func _start_pour(from: int, to: int) -> void:
 
 func _finish_pour() -> void:
 	var a = anim
+	if a == null:
+		return
 	anim = null
+	pour_tween = null
+	if lifts.size() > int(a.from):
+		lifts[int(a.from)] = 0.0
+	settle_i = int(a.from)
+	settle_t = 1.0
+	var lay0 := _layout()
+	var to_x: float = lay0.center.get_center().x if int(a.to) == CSEngine.CENTER else lay0.rects[int(a.to)].get_center().x
+	settle_dir = -1 if to_x >= lay0.rects[int(a.from)].get_center().x else 1  # rocks back the way it came
 	wobble = 1.0
 	var lay := _layout()
 	var col := _color_of(int(a.col))
@@ -1549,7 +1762,7 @@ func _render() -> void:
 	if kind != "":
 		banner_label.text = _kind_title(kind) + " — " + _kind_hint(kind)
 		banner_label.add_theme_color_override("font_color", _kind_color(kind).lightened(0.25))
-	var locked: bool = solved_shown or ended or anim != null
+	var locked: bool = solved_shown or ended
 	undo_btn.disabled = not engine.can_undo() or locked
 	var campaign: bool = engine.level_no > 0
 	hint_btn.text = tr("💡 Hint (%d)") % (int(progress.hints) + HomeKit.helps_left("color_sort")) if campaign else tr("💡 Hint")
@@ -1586,6 +1799,7 @@ func _unlock_effect(i: int) -> void:
 ## Earned hints go first; with none left, the daily helps (STANDARDS §17:
 ## 3, one back 24 h after the last used) take over.
 func _on_hint() -> void:
+	_skip_pour()
 	if anim != null or solved_shown or ended or not playing:
 		return
 	if engine.level_no > 0 and int(progress.hints) <= 0:
@@ -1627,6 +1841,7 @@ func _toast(text: String) -> void:
 	table.queue_redraw()
 
 func _on_undo() -> void:
+	_skip_pour()
 	if anim == null and engine.undo():
 		selected = -1
 		_sfx("back")
@@ -1634,6 +1849,7 @@ func _on_undo() -> void:
 		_render()
 
 func _on_add_tube() -> void:
+	_skip_pour()
 	if anim == null and engine.can_add_tube() and (engine.level_no == 0 or int(progress.vials) > 0) and engine.add_tube():
 		if engine.level_no > 0:
 			progress.vials = int(progress.vials) - 1
@@ -1643,6 +1859,7 @@ func _on_add_tube() -> void:
 		_render()
 
 func _on_reset() -> void:
+	_skip_pour()
 	if anim != null:
 		return
 	engine.reset()
@@ -1904,7 +2121,12 @@ func _begin_play() -> void:
 	solved_shown = false
 	ended = false
 	selected = -1
+	if pour_tween != null and pour_tween.is_valid():
+		pour_tween.kill()
+	pour_tween = null
 	anim = null
+	settle_t = 0.0
+	shake_t = 0.0
 	last_sec = -1
 	was_locked = []
 	fail_dialog.visible = false

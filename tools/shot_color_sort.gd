@@ -46,7 +46,17 @@ func _initialize() -> void:
 	await _shot("02_lifted", 20)
 	if from >= 0:
 		g._tap_tube(to)
-	await _shot("03_pour", 11)
+		# freeze the pour at set moments (travel, mid-pour, late pour, coming back)
+		g.pour_tween.pause()
+		var a: Dictionary = g.anim
+		var marks := {"03a_travel": 0.12, "03b_pour_mid": float(a.pour0) + float(a.pour_d) * 0.45,
+			"03c_pour_late": float(a.pour0) + float(a.pour_d) * 0.85, "03d_back": float(a.total) - 0.08}
+		for k in marks:
+			g._pour_step(marks[k])
+			await _shot(k, 3)
+		g.pour_tween.play()
+	else:
+		await _shot("03_pour", 11)
 	await _shot("04_after", 30)
 	g._on_solved()
 	await _shot("05_win", 20)
