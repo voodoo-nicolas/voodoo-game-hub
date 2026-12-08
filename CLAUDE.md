@@ -17,6 +17,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 - At the start of each v2 phase (`docs/HUB_V2_PLAN.md` §2) propose a task list and wait for OK.
 
 ## Docs (not auto-loaded; read before the work they cover)
+- **Any game menu screen (Landing, modes, setup, level select, records, options, pause): use the `menu-redesign` skill** (`.claude/skills/menu-redesign/SKILL.md`).
 - **Creating/modifying a game: use the `viral-minigame` skill** (checklist: `.claude/skills/viral-minigame/SKILL.md`). **`docs/STANDARDS.md`: full rules; read for hub screens or when the skill is unclear.** Digest below.
 - `docs/HUB_V2_PLAN.md` roadmap/decisions/open questions · `docs/IP_AUDIT.md` · `reference/art/ART_STYLE.md` (+ `skins/`) · `docs/KICKOFF_PROMPT.md` (owner's v2 kickoff 2026-10-06).
 - `docs/claude/` topic notes — read the one(s) for what you touch:
@@ -56,14 +57,15 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 
 ## STANDARDS digest (full text: docs/STANDARDS.md)
 - N1 only the Landing has "← Hub"; N2 every other screen 🏠 Home (deeper ones also ‹ Back); N3 selecting a game anywhere opens its Landing; N4 Android back = one step up (Landing → Hub; during play → pause menu); N5 leaving play saves via `SaveUtil`; N6 Landing → play ≤ 2 screens, Resume/Quick Play 1 tap; N7 navigation lives in the Landing kit.
-- Pause menu: Resume / [helps] / Restart / How to Play / 🏆 / 📊 / 📸 / ⚙ Options / 🏠 Home. Floating SettingsDrawer retired (stub for old packs; never delete the class).
+- Pause menu (redesigned games): RESUME dominant / [helps] / Restart / 🏆 Records / ⚙ Options / 🏠 Home, ❓ 📸 corner icons (old games: Resume / [helps] / Restart / How to Play / 🏆 / 📊 / 📸 / ⚙ Options / 🏠 Home).
+- Landing (redesigned games): one PLAY + ≤ 2 secondary + 🏆 RECORDS + ⚙ OPTIONS + ← Hub; setup one decision per slide; no vertical scroll on navigation screens. Floating SettingsDrawer retired (stub for old packs; never delete the class).
 - Helps (§17): every game offers 💡/❤/⏭... from one kit pool per game: 3 max, one back 24 h after the LAST use; exemptions only in `hub.py` `NO_HELPS` with a reason.
 - Skins: Classic default, Voodoo opt-in. Kit buttons one blue colour, green only for Start/Resume. Arcade games keep their own backgrounds.
 - Layout: inside safe area, fit viewport width, test text scale 1.0 and 1.4.
 - Don't market as kids' education (Google Play Families policy conflicts with Drinking Games).
 
 ## Definition of done (any game you touch)
-Every applicable STANDARDS section: navigation rules, Landing, setup screens, pause/save/resume, options, 🏆 + 🏅, both skins (or documented why not), safe area, text scale 1.0–1.4, EN+ES complete, shared media tiers where possible, `CREDITS.json`, IP checklist, `hub.py check` green. Modify an old game → bring it to standard or tell the owner what's missing. No sweep across games: apply as each is touched.
+Every applicable STANDARDS section: navigation rules, Landing, setup screens, pause/save/resume, options, 🏆 RECORDS (leaderboard + achievements + stats tabs), menu contact sheet reviewed (menu-redesign skill §6), both skins (or documented why not), safe area, text scale 1.0–1.4, EN+ES complete, shared media tiers where possible, `CREDITS.json`, IP checklist, `hub.py check` green. Modify an old game → bring it to standard or tell the owner what's missing. No sweep across games: apply as each is touched.
 
 ## Build / ship / architecture (read `docs/claude/build-ship.md` before exporting, shipping, signing or touching APK-side code)
 Covers: architecture (Option B packs, manifest, autoloads), `tools/hub.py` commands, the 8-step shipping flow, app signing, local tool paths, rename safety. Hard rules that stay here:

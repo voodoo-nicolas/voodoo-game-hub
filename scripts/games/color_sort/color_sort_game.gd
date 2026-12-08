@@ -5,8 +5,11 @@ extends Control
 ## Fill every vial with a single colour. Every colour has its own pattern too.
 ## Liquid is drawn in code: layers with a wavy surface, glass shine, bubbles.
 
-## Landing menu style: S9 Arcade Marquee (docs/MENU_STYLES.md).
+## Landing menu style: S4 Monument, carousel standard (color_sort_menu.gd, games/color_sort/MENU_MAP.md;
+## was S9 Arcade Marquee until 2026-12-07).
 const MenuStyles = preload("res://scripts/games/color_sort/menu_styles.gd")
+## Carousel menus (menu-redesign skill, 2026-12-07): Landing / Modes / Campaign path / How hard?
+const CSMenu = preload("res://scripts/games/color_sort/color_sort_menu.gd")
 const CSEngine = preload("res://scripts/games/color_sort/color_sort_engine.gd")
 ## Look pass 2026-11-25: glow / vignette / fog textures (color_sort_fx.gd).
 const FX = preload("res://scripts/games/color_sort/color_sort_fx.gd")
@@ -270,11 +273,20 @@ func _build_ui() -> void:
 		"action": _start_timed}]
 	for i in 4:
 		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard", "🤯 Expert"][i], "sub": "%d colors" % CSEngine.LEVELS[i].colors, "row": "lvl",
-			"action": _new_game.bind(i)})
+			"key": "lvl%d" % i, "action": _new_game.bind(i)})
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S9 Arcade Marquee; colours palette: four test-tube colours.
-		"landing": "marquee",
-		"landing_style": MenuStyles,
+		# Menu style (docs/MENU_STYLES.md): S4 Monument in the carousel standard (color_sort_menu.gd);
+		# was S9 Arcade Marquee ("landing": "marquee", "landing_style": MenuStyles) until 2026-12-07.
+		"landing": "carousel",
+		"landing_style": CSMenu,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(CSMenu, "card_look"),
+		"howto_steps": Callable(CSMenu, "howto_steps"),
+		"card_restyle": Callable(CSMenu, "card_restyle_later"),
+		"pause_look": Callable(CSMenu, "pause_look"),
+		"records_hero": "Highest level",
+		"no_rotate": true,  # portrait-locked
 		"title_font": "res://games/color_sort/title.ttf",
 		"title_colors": [Color("ff5ab4"), Color("4ddcff"), Color("ffe14d"), Color("7cff6b")],
 		"landing_colors": [Color("0a0a20"), Color("1c1440")],
@@ -286,8 +298,10 @@ func _build_ui() -> void:
 		"subtitle": "Pour the colors until every vial is one color.",
 		"logo": _draw_home_logo,
 		"modes": modes,
-		"extra": _add_options,
-		"more": [["🗺 Levels", HomeKit.CYAN, _show_levels]],
+		# The colour settings left the setup screen for ⚙ Options (menu-redesign §3: they don't change
+		# the rules); 🗺 Levels became the Campaign path (MENU_MAP.md). Was: "extra": _add_options,
+		# "more": [["🗺 Levels", HomeKit.CYAN, _show_levels]].
+		"options": _add_options,
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -2235,3 +2249,7 @@ func _reached_level() -> int:
 func _replay_level(n: int) -> void:
 	timed = false
 	_new_level(n)
+
+## hub.py contact-sheet: a typical game under the pause shot (tools/contact_sheet.gd).
+func review_play() -> void:
+	home.play_now(_start_campaign)
