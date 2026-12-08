@@ -671,7 +671,8 @@ func show_records(tab: int = -1) -> void:
 func _records_tabs(active: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	var names := ["Leaderboard", "Achievements", "Stats"]
+	# var names := ["Leaderboard", "Achievements", "Stats"]  # was: too long for three tabs at text size 1.4
+	var names := ["Top", "Badges", "Stats"]
 	for i in 3:
 		if i == 0 and _board_key() == "none":
 			continue
@@ -734,7 +735,7 @@ static func _fit_button_text(b: Button) -> void:
 	var font := b.get_theme_font("font")
 	var fs := 22
 	var sb := b.get_theme_stylebox("normal")
-	var room := b.size.x - 6.0 - (sb.content_margin_left + sb.content_margin_right if sb else 12.0)
+	var room := b.size.x - 8.0 - minf(sb.content_margin_left + sb.content_margin_right if sb else 12.0, 16.0)
 	while fs > 9 and font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 		fs -= 1
 	if b.get_theme_font_size("font_size") != fs:
