@@ -156,6 +156,16 @@ also keeps Skull mode off), gambling, horror, violence (manifest `content.descri
 game that needs them (camera in Trace It), never at hub start.
 
 ## 3. Game Landing page [NEW — replaces "Home screen per game"]
+**[CHANGED 2026-12-07, owner — menu overhaul; overrides the older lines below where they disagree]**
+- Landing icons: **🏆 RECORDS + ⚙ OPTIONS only**. The separate 🏆 Leaderboards · 🏅 Achievements · ❓ How to Play
+  buttons become **one 🏆 RECORDS** destination (tabs: Leaderboard · Achievements · Stats, §3a).
+- Resume and Quick Play merge into **one dominant PLAY** (Resume when a save exists, else Quick Play), showing context ("Level 28").
+- No tagline on the Landing (it lives in the store listing / How to Play).
+- ❓ How to Play: auto-shown on first play (GameInfo already does the first-play pause); reachable from Pause and Records.
+- Budget and all other screens: `.claude/skills/menu-redesign/SKILL.md` §3 (carousel rules §2, process §6).
+  Games not yet redesigned keep their current Landing until they are touched (no sweep across games).
+
+Older text (kept for games not yet redesigned):
 Built with the **Landing kit** (`home_kit.gd`, copied into every pack; see N7) [CURRENT since 2026-10-06].
 Contents (show only what applies to the game):
 - Per-game hero artwork (one per skin), title, short tagline. [CURRENT 2026-10-07] Kit config `"art":
@@ -195,11 +205,14 @@ Contents (show only what applies to the game):
 - Back-compat: packs check `ResourceLoader.exists(LANDING_KIT_PATH)`; on older APKs fall back to the old Home kit.
   If a pack truly needs a newer APK: `"min_build": <BUILD_NUMBER>` on its `games` entry in `manifest.json`.
 
-### 3a. Leaderboards [CURRENT → extended]
+### 3a. RECORDS [CHANGED 2026-12-07 — replaces 3a/3b as separate destinations]
+Leaderboards, Achievements (§3b) and Stats are **tabs of one Records screen**. Existing rules for each tab unchanged.
+
+#### Leaderboards tab [CURRENT → extended]
 - Every game with a score/counter has 🏆 (Everyone / Friends). Lower-is-better games use a growing counter.
 - [NEW] Boards split by mode and difficulty where it changes the score meaning. Pin "your rank" row.
 
-### 3b. Achievements [CHANGED]
+### 3b. Achievements [CHANGED] (a tab of 🏆 Records, §3a)
 - Filter: **All / Earned / Locked**. Progress bars for counters. Hidden achievements show "???" until earned.
 - Generic badges come free from GameInfo stats; game-specific ones in `<id>_help.gd`.
 - [NEW 2026-10-28, owner] A game offers **at most 1000 achievement points** (Viral XP) in all: generic badges +
@@ -209,8 +222,10 @@ Contents (show only what applies to the game):
   generic tier badges, app v0.40+; badges already earned keep their XP) and/or an explicit lower `"xp"` on the
   game's own badges (works on any app). `hub.py check` counts both.
 
-## 4. Single-player setup [NEW]
-One screen: pick **mode** → **difficulty** → mode options → **Start**. Remembers last choice (feeds Quick Play).
+## 4. Single-player setup [CHANGED 2026-12-07]
+**One decision per slide**, ≤ 4 options each, no vertical scroll, max 2 slides before play (N6). Remembers last choice (feeds PLAY).
+Settings that don't change the rules (colour-blind palette/shapes, colour names, skin, sound) are **not** setup choices → Options (§7).
+(Old rule, retired: "One screen: pick mode → difficulty → mode options → Start.")
 Mode vocabulary (use these names/strings so i18n and leaderboards stay consistent; offer only what fits):
 Classic · Campaign / Levels · Time Trial · Survival / Endless · Zen / Practice (no score) · Daily Challenge ·
 Vs CPU · Custom. Difficulty: Easy · Normal · Hard (+ Expert where meaningful).
@@ -230,8 +245,10 @@ Vs CPU · Custom. Difficulty: Easy · Normal · Hard (+ Expert where meaningful)
 
 ## 6. In-game: pause / exit / resume [CURRENT → extended]
 - Visible pause button inside the safe area.
-- Pause menu: Resume · [helps, §17] · Restart · How to Play · 🏆 Leaderboard · 📊 Stats · 📸 Screenshot · ⚙ Options · 🏠 Home.
+- [CHANGED 2026-12-07] Pause menu: **RESUME (dominant)** · Restart · 🏆 Records · ⚙ Options · 🏠 Home; ❓ How to Play and
+  📸 as small corner icons; helps (§17) stay. Gameplay stays visible behind, blurred/dimmed.
   (No Hub link — rule N1.) Online matches: same menu without Restart, game keeps running, "Leave match" replaces Home.
+  Old list (games not yet redesigned): Resume · [helps, §17] · Restart · How to Play · 🏆 Leaderboard · 📊 Stats · 📸 Screenshot · ⚙ Options · 🏠 Home.
 - Save on pause/exit with `SaveUtil`; Resume appears on the Landing.
 - [CHANGED] **The floating ⚙ SettingsDrawer is removed.** Its items moved: How to Play, 🏆, 📊, 📸 → pause menu;
   🔊 Sound, 📺 Rotate → Options; 🏠 Hub → dropped (rule N1).
@@ -282,6 +299,10 @@ them too, but editing them changes the global value. Per-game items are stored p
 ## 8. Layout [CURRENT]
 - Everything inside the safe area (camera cutout ≈ 24 units top). Nothing important clipped.
 - Fit viewport width, not a fixed 720. Landscape scales 1280/720. Test at text scale 1.0 and 1.4.
+- [NEW 2026-12-07] Navigation screens never scroll vertically (exceptions: level select horizontal, Options).
+- [NEW 2026-12-07] Every menu screen follows the carousel rules in the menu-redesign skill §2; screens register with
+  the Landing kit (`register_screen(id, type)`) and `hub.py check` lints them (MENU001-MENU006);
+  `hub.py contact-sheet <id>` renders them for review.
 
 ## 9. Skins & art [CHANGED — "games hard-code dark only" is retired; CURRENT for 4 pilots since 2026-10-06]
 Every game ships two skins when feasible. **Classic mode is the default**; Skull mode is opt-in. Classic always uses the
