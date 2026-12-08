@@ -1223,8 +1223,6 @@ func _draw_hud() -> void:
 	var w := size.x
 	var pw := minf(w * 0.56, 520.0)
 	var px := (w - pw) * 0.5
-	if w > size.y * 1.1:
-		px = 110.0  # wide screens: top-left by the pause button, off the target
 	var sub := Color(0.9, 0.9, 1.0, 0.85) if voodoo_on else Color(0.1, 0.2, 0.3, 0.85)
 	if game_mode == "rush":
 		_draw_rush_hud(f, px, pw, sub)
