@@ -159,7 +159,9 @@ ART = {
     "bridge_master": "bridge Master/Landing1.jpg",
     "maze_trail": "maze trail/1.jpg",
     "tilt_maze": ("tilt maze/1.jpg", 0.0),
-    "wilson": "D:/dev/Wilson/thumbnail.jpg",  # absolute: Beached art lives in its own folder
+    "wilson": "D:/dev/Wilson/thumbnail.jpg",
+    "geometry_wars": "neon blast/Neon Blast preview.webp",  # sent in chat 2026-12-08
+    "pipe_flow": "Wire Up/WhatsApp Image 2026-11-03 at 03.51.00 (1).jpeg",  # 320x180 only: hero is upscaled  # absolute: Beached art lives in its own folder
 }
 
 def trim_frame(im):
