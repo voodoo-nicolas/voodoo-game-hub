@@ -1654,13 +1654,13 @@ func _show_stats() -> void:
 		role(more, "nav")
 		more.pressed.connect(func(): rest.visible = not rest.visible)
 		stats_box.add_child(more)
-		# a game's own deeper stats screens (cfg "records_more": [[English text, colour, callable], ...])
+		stats_box.add_child(rest)
+		# a game's own deeper stats screens (cfg "records_more": [[English text, colour, callable], ...]), under All stats
 		for it in cfg.get("records_more", []):
 			var gb := neon_button(tr(str(it[0])), BUTTON, 26, 80)
 			role(gb, "nav")
 			gb.pressed.connect(_on_more.bind(it[2]))
-			stats_box.add_child(gb)
-		stats_box.add_child(rest)
+			rest.add_child(gb)
 		target = rest
 	for k in keys:
 		if not stats.has(k):
@@ -1670,7 +1670,7 @@ func _show_stats() -> void:
 	var w := int(stats.get("Wins", 0))
 	var played := w + int(stats.get("Losses", 0)) + int(stats.get("Draws", 0))
 	if played > 0:
-		stats_box.add_child(_row(tr("Win rate"), "%d%%" % roundi(100.0 * w / played), WHITE, BUTTON))
+		target.add_child(_row(tr("Win rate"), "%d%%" % roundi(100.0 * w / played), WHITE, BUTTON))
 		rows += 1
 	if rows == 0:
 		stats_box.add_child(label(tr("Play a game and your records will show up here.") if info

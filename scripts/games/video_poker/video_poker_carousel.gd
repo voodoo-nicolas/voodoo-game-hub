@@ -97,7 +97,7 @@ static func howto_steps(body: VBoxContainer) -> void:
 		var pic = OldMenu.HandArt.new()
 		pic.cards = st[0]
 		pic.small = true
-		pic.custom_minimum_size = Vector2(0, 170)
+		pic.custom_minimum_size = Vector2(0, 120)  # small enough that a fan fits its column
 		pic.clip_contents = true  # each fan stays in its own column
 		box.add_child(pic)
 		var l := Label.new()
@@ -165,8 +165,9 @@ class SeatsArt extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
 		var c := size / 2.0
-		var rx := size.x * 0.32
-		var ry := size.y * 0.26
+		var r := clampf(minf(size.x, size.y) * 0.09, 6.0, 22.0)  # seat size follows the picture
+		var rx := maxf(size.x / 2.0 - r * 2.0 - 6.0, size.x * 0.2)  # seats stay inside the door
+		var ry := maxf(minf(size.y * 0.26, size.y / 2.0 - r * 2.0 - 6.0), size.y * 0.12)
 		var felt := StyleBoxFlat.new()
 		felt.bg_color = FELT
 		felt.border_color = Color("5a3418")
@@ -175,11 +176,11 @@ class SeatsArt extends Control:
 		draw_style_box(felt, Rect2(c - Vector2(rx, ry), Vector2(rx, ry) * 2.0))
 		for i in n:
 			var a := TAU * i / n + PI / 2.0
-			var p := c + Vector2(cos(a) * (rx + 20.0), sin(a) * (ry + 20.0))
+			var p := c + Vector2(cos(a) * (rx + r), sin(a) * (ry + r))
 			var seat := StyleBoxFlat.new()
 			seat.bg_color = Look.c("gold")
-			seat.set_corner_radius_all(22)
-			draw_style_box(seat, Rect2(p - Vector2(22, 22), Vector2(44, 44)))
+			seat.set_corner_radius_all(int(r))
+			draw_style_box(seat, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0))
 
 
 ## LOCAL: one phone passed hand to hand; ONLINE: two phones linked by a wave.
@@ -346,6 +347,25 @@ class Menu extends Control:
 	func gold() -> Color:
 		return Look.c("gold")
 
+	## The doors in one row share one label size: the biggest that fits the narrowest door.
+	static func _fit_row(door: Control) -> void:
+		var row := door.get_parent()
+		if row == null:
+			return
+		var fs := 30
+		var words: Array = []
+		for d in row.get_children():
+			var w: Label = d.get_node_or_null("Word")
+			if w == null or not d.visible:
+				continue
+			words.append(w)
+			var font := w.get_theme_font("font")
+			while fs > 12 and font.get_string_size(w.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w.size.x - 36.0:
+				fs -= 1
+		for w in words:
+			if w.get_theme_font_size("font_size") != fs:
+				w.add_theme_font_size_override("font_size", fs)
+
 	## Biggest font size up to fs whose one-line text fits width w.
 	static func _fit(l: Label, fs: int, w: float) -> void:
 		var font := l.get_theme_font("font")
@@ -424,7 +444,8 @@ class Menu extends Control:
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 		l.add_theme_constant_override("outline_size", 8)
 		b.add_child(l)
-		l.resized.connect(func(): _fit(l, 30, l.size.x - 40.0))  # one line, shrinks to the door (ES, text 1.4)
+		l.name = "Word"
+		l.resized.connect(func(): _fit_row(b))  # one line, every door in the row the same size (ES, text 1.4)
 		l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		l.offset_top = -78 if sub == null else -86
 		l.offset_bottom = -34 if sub != null else -14
