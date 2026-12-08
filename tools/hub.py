@@ -330,7 +330,9 @@ FX_LIB = TEMPLATES / "fx_lib.gd"
 MENU_STYLES = TEMPLATES / "menu_styles.gd"
 # The shared terrain generator (rolling height fields: Thrust, Wolf Pack): copied the same way.
 TERRAIN_GEN = TEMPLATES / "terrain_gen.gd"
-KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN)
+# The carousel-standard menu base (docs/claude/menu-carousel.md): copied the same way.
+MENU_CAROUSEL = TEMPLATES / "menu_carousel.gd"
+KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL)
 
 
 def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
@@ -552,6 +554,7 @@ def validate() -> tuple[list[str], list[str]]:
     errors += lint_own_backgrounds(m)
     errors += lint_helps(m)
     errors += lint_menus(m)
+    warnings += lint_menu_layout(m)  # MENU007-010, measured by contact-sheet
     warnings += lint_legal()
     warnings += lint_game_xp(m)  # older games over the cap get trimmed as each is touched
     warnings += lint_level_counts(m)  # STANDARDS §18: fixed as each game is touched
@@ -729,7 +732,7 @@ def lint_helps(m: dict) -> list[str]:
         if gid in NO_HELPS:
             continue
         text = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "scripts/games" / gid).glob("*.gd")
-                       if f.name not in ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd"))
+                       if f.name not in ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd"))
         if '"helps":' not in text and "helps_left(" not in text:
             errors.append(f"{gid}: no helps (STANDARDS §17) -- add cfg \"helps\" or list it in NO_HELPS with the reason")
     return errors
@@ -741,7 +744,7 @@ def lint_helps(m: dict) -> list[str]:
 # register_screen() has a redesigned menu: `hub.py contact-sheet <id>` renders every
 # screen and writes games/<id>/review/menu_report.json (what each screen shows); the
 # lints below read that report, so `check` stays read-only and needs no Godot.
-MENU_KIT_COPIES = ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd")
+MENU_KIT_COPIES = ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd")
 NAV_TYPES = ("landing", "modes", "setup", "records", "pause")
 
 
@@ -792,6 +795,35 @@ def menu_metric_errors(gid: str, sm: dict) -> list[str]:
     return errors
 
 
+# Layout measured by tools/contact_sheet.gd (menu-redesign skill §7): these are the blockers a
+# reviewer used to find by eye. Warnings in `check` (pilots predate them); contact-sheet prints
+# them as BLOCKER lines and the skill's reviewer round only starts when there are none.
+TITLE_MIN_FRAC = 0.045   # title text >= 4.5% of the screen height (its row is then ~8%)
+
+
+def menu_layout_errors(gid: str, sm: dict) -> list[str]:
+    out, where = [], f'{gid}: screen "{sm.get("id")}" ({sm.get("run", "")})'
+    if sm.get("overflow"):
+        out.append(f"{where}: MENU007 text does not fit: " + "; ".join(sm["overflow"][:4]))
+    if sm.get("small"):
+        out.append(f"{where}: MENU008 tap targets under 48 dp: " + "; ".join(sm["small"][:4]))
+    if sm.get("overlap"):
+        out.append(f"{where}: MENU009 buttons overlap: " + "; ".join(sm["overlap"][:4]))
+    if "title_frac" in sm and sm.get("type") != "pause" and sm["title_frac"] < TITLE_MIN_FRAC:
+        out.append(f"{where}: MENU010 title text is {sm['title_frac'] * 100:.1f}% of the height (min {TITLE_MIN_FRAC * 100:.1f}%)")
+    return out
+
+
+def lint_menu_layout(m: dict) -> list[str]:
+    out = []
+    for gid in catalog_ids(m):
+        report = GAME_MEDIA / gid / "review" / "menu_report.json"
+        if report.is_file():
+            for sm in json.loads(report.read_text(encoding="utf-8")).get("screens", []):
+                out += menu_layout_errors(gid, sm)
+    return out
+
+
 def lint_menus(m: dict) -> list[str]:
     errors = []
     for gid in catalog_ids(m):
@@ -834,8 +866,10 @@ def cmd_contact_sheet(args) -> None:
     scene = m["games"][gid]["scene"]
     review = GAME_MEDIA / gid / "review"
     shots_dir = review / "shots"
-    shutil.rmtree(shots_dir, ignore_errors=True)
-    shots_dir.mkdir(parents=True)
+    only = [s.strip() for s in (args.screens or "").split(",") if s.strip()]
+    if not only:
+        shutil.rmtree(shots_dir, ignore_errors=True)   # --screens keeps the other shots
+    shots_dir.mkdir(parents=True, exist_ok=True)
     (review / ".gdignore").write_text("", encoding="utf-8")  # never imported, never in the pack
     game_text = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "scripts/games" / gid).glob(f"{gid}_*.gd"))
     orients = (["portrait"] if "lock_portrait" in game_text else []) + (["landscape"] if "lock_landscape" in game_text else [])
@@ -844,34 +878,34 @@ def cmd_contact_sheet(args) -> None:
     metrics: list[dict] = []
     run_godot("--import", timeout=600)
     for orient in orients:
-        for scale_i, scale in ((0, "1.0"), (2, "1.4")):
-            with tempfile.TemporaryDirectory() as tmp:
-                ud = Path(tmp) / "Godot" / "app_userdata" / "Voodoo"
-                ud.mkdir(parents=True)
-                for f in real_user.glob(f"*{gid}*.json") if real_user.is_dir() else []:
-                    shutil.copy(f, ud / f.name)
-                (ud / "settings.json").write_text(json.dumps({"text_size": scale_i}), encoding="utf-8")
-                out_dir = shots_dir / f"{orient}_{scale}"
-                out_dir.mkdir()
-                # 9:16 at 0.75x: a 1280-tall window gets clamped to the monitor (2026-12-07: shots came out
-                # 720x749, the wrong shape; this monitor gives ~749 px). 1 design unit = 0.5625 px in the shots.
-                size = "405x720" if orient == "portrait" else "720x405"
-                ensure_cache()
-                with GodotLock():
-                    proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
-                                           "--script", "res://tools/contact_sheet.gd", "--", scene, str(out_dir), orient],
-                                          capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                          timeout=300, env={**os.environ, "APPDATA": tmp})
-                rj = out_dir / "metrics.json"
+        # one Godot start per orientation: contact_sheet.gd shoots text size 1.0, switches to 1.4, shoots again
+        with tempfile.TemporaryDirectory() as tmp:
+            ud = Path(tmp) / "Godot" / "app_userdata" / "Voodoo"
+            ud.mkdir(parents=True)
+            for f in real_user.glob(f"*{gid}*.json") if real_user.is_dir() else []:
+                shutil.copy(f, ud / f.name)
+            (ud / "settings.json").write_text(json.dumps({"text_size": 0}), encoding="utf-8")
+            # 9:16 at 0.75x: a 1280-tall window gets clamped to the monitor (2026-12-07: shots came out
+            # 720x749, the wrong shape; this monitor gives ~749 px). 1 design unit = 0.5625 px in the shots.
+            size = "405x720" if orient == "portrait" else "720x405"
+            ensure_cache()
+            with GodotLock():
+                proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
+                                       "--script", "res://tools/contact_sheet.gd", "--", scene, str(shots_dir), orient,
+                                       ",".join(only)],
+                                      capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                      timeout=600, env={**os.environ, "APPDATA": tmp})
+            for scale in ("1.0", "1.4"):
+                rj = shots_dir / f"{orient}_{scale}" / "metrics.json"
                 if not rj.is_file():
                     print(proc.stdout[-3000:] + proc.stderr[-3000:])
                     raise ToolError(f"contact sheet run {orient} {scale} produced nothing")
                 for sm in json.loads(rj.read_text(encoding="utf-8")):
                     sm["run"] = f"{orient} {scale}"
                     metrics.append(sm)
-                bad = [l for l in (proc.stdout + proc.stderr).splitlines() if ERROR_RE.search(l)]
-                for l in bad[:6]:
-                    print("    " + l)
+            bad = [l for l in (proc.stdout + proc.stderr).splitlines() if ERROR_RE.search(l)]
+            for l in bad[:6]:
+                print("    " + l)
     # tile: one row per run, one column per screen
     runs = sorted(p for p in shots_dir.iterdir() if p.is_dir())
     cols = max(len(list(r.glob("*.png"))) for r in runs)
@@ -907,6 +941,11 @@ def cmd_contact_sheet(args) -> None:
     problems = [e for sm in metrics for e in menu_metric_errors(gid, sm)]
     for e in problems:
         print("  " + e)
+    blockers = [e for sm in metrics for e in menu_layout_errors(gid, sm)]
+    for e in blockers:
+        print("  BLOCKER " + e)
+    if blockers:
+        print(f"  {len(blockers)} layout blocker(s): fix them before the reviewer round (skill §7)")
     print(f"  {len(metrics)} screen shots -> {(review / 'contact_sheet.png').relative_to(ROOT)}")
 
 
@@ -2233,7 +2272,7 @@ def cmd_verify(_args) -> None:
 # returns True when the game is MISSING it. Add a line here for each new
 # hub-wide standard; kit features published game by game go in kit_rollout.json.
 KIT_ROLLOUT = ROOT / "tools" / "kit_rollout.json"
-KIT_COPIES = ("home_kit.gd", "menu_styles.gd", "landing_styles.gd", "sound_lib.gd", "sprite_lib.gd", "fx_lib.gd")
+KIT_COPIES = ("home_kit.gd", "menu_styles.gd", "landing_styles.gd", "sound_lib.gd", "sprite_lib.gd", "fx_lib.gd", "menu_carousel.gd")
 
 
 def _game_text(gid: str) -> str:
@@ -2321,6 +2360,7 @@ def main() -> int:
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
     p = sub.add_parser("contact-sheet", help="render every menu screen of a game for review (menu-redesign skill)")
     p.add_argument("id")
+    p.add_argument("--screens", help="comma list: re-shoot only these screens, keep the other shots")
     p.set_defaults(fn=cmd_contact_sheet)
     p = sub.add_parser("todo")
     p.add_argument("ids", nargs="*")

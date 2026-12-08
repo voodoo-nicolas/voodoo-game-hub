@@ -9,8 +9,18 @@
    "id": "landing",
    "nav": 3,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 1,
    "shot": "00_landing",
+   "small": [
+    "\"\u2190\" 44x44 dp",
+    "\"\u2039\" 44x44 dp",
+    "\"\u203a\" 44x44 dp",
+    "\"\ud83c\udfc6\" 46x46 dp",
+    "\"\u2699\" 46x46 dp"
+   ],
+   "title_frac": 0.075,
    "type": "landing",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -23,8 +33,14 @@
    "id": "variant",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "01_variant",
+   "small": [
+    "\"\u2190\" 44x44 dp"
+   ],
+   "title_frac": 0.058,
    "type": "modes",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -37,8 +53,14 @@
    "id": "tables",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "02_tables",
+   "small": [
+    "\"\u2190\" 44x44 dp"
+   ],
+   "title_frac": 0.075,
    "type": "setup",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -51,8 +73,14 @@
    "id": "stakes",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "03_stakes",
+   "small": [
+    "\"\u2190\" 44x44 dp"
+   ],
+   "title_frac": 0.075,
    "type": "setup",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -65,8 +93,14 @@
    "id": "format",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "04_format",
+   "small": [
+    "\"\u2190\" 44x44 dp"
+   ],
+   "title_frac": 0.075,
    "type": "setup",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -79,8 +113,14 @@
    "id": "friends",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "05_friends",
+   "small": [
+    "\"\u2190\" 44x44 dp"
+   ],
+   "title_frac": 0.075,
    "type": "modes",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -93,8 +133,16 @@
    "id": "players",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "06_players",
+   "small": [
+    "\"\u2190\" 44x44 dp",
+    "\"\u2212\" 44x55 dp",
+    "\"+\" 44x55 dp"
+   ],
+   "title_frac": 0.075,
    "type": "setup",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -107,8 +155,19 @@
    "id": "records",
    "nav": 4,
    "other": 1,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "07_records",
+   "small": [
+    "\"\u2190\" 44x44 dp",
+    "\"Top\" 91x40 dp",
+    "\"Badges\" 91x40 dp",
+    "\"Stats\" 91x40 dp",
+    "\"\u2753\" 40x40 dp",
+    "\"All stats\" 328x40 dp"
+   ],
+   "title_frac": 0.05,
    "type": "records",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -121,8 +180,32 @@
    "id": "options",
    "nav": 0,
    "other": 45,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "08_options",
+   "small": [
+    "\"\u2190\" 44x44 dp",
+    "\"Classic\" 159x40 dp",
+    "\"\ud83d\udc80 Voodoo\" 159x40 dp",
+    "\"No limit\" 104x31 dp",
+    "\"Pot limit\" 104x31 dp",
+    "\"Limit\" 104x31 dp",
+    "\"1\" 60x40 dp",
+    "\"2\" 60x40 dp",
+    "\"3\" 60x40 dp",
+    "\"4\" 60x40 dp",
+    "\"5\" 60x40 dp",
+    "\"Easy\" 104x40 dp",
+    "\"Normal\" 104x40 dp",
+    "\"Hard\" 104x40 dp",
+    "\"1,000\" 104x40 dp",
+    "\"1,500\" 104x40 dp",
+    "\"3,000\" 104x40 dp",
+    "\"Classic colours\" 159x40 dp",
+    "\"Four colours\" 159x40 dp"
+   ],
+   "title_frac": 0.05,
    "type": "options",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -135,8 +218,15 @@
    "id": "howto",
    "nav": 1,
    "other": 1,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "09_howto",
+   "small": [
+    "\"\u2190\" 44x44 dp",
+    "\"All the rules\" 328x40 dp"
+   ],
+   "title_frac": 0.05,
    "type": "howto",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -149,8 +239,15 @@
    "id": "pause",
    "nav": 0,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 4,
    "shot": "10_pause",
+   "small": [
+    "\"\u2753\" 44x44 dp",
+    "\"\ud83d\udcf8\" 44x44 dp"
+   ],
+   "title_frac": 0.0,
    "type": "pause",
    "vscroll": false,
    "run": "portrait 1.0"
@@ -163,8 +260,12 @@
    "id": "landing",
    "nav": 3,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 1,
    "shot": "00_landing",
+   "small": [],
+   "title_frac": 0.084,
    "type": "landing",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -177,8 +278,12 @@
    "id": "variant",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "01_variant",
+   "small": [],
+   "title_frac": 0.049,
    "type": "modes",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -191,8 +296,12 @@
    "id": "tables",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "02_tables",
+   "small": [],
+   "title_frac": 0.084,
    "type": "setup",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -205,8 +314,12 @@
    "id": "stakes",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "03_stakes",
+   "small": [],
+   "title_frac": 0.084,
    "type": "setup",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -219,8 +332,16 @@
    "id": "format",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [
+    "\"\" / \"START\"",
+    "\"\" / \"START\"",
+    "\"\" / \"START\""
+   ],
    "primary": 0,
    "shot": "04_format",
+   "small": [],
+   "title_frac": 0.082,
    "type": "setup",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -233,8 +354,12 @@
    "id": "friends",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "05_friends",
+   "small": [],
+   "title_frac": 0.082,
    "type": "modes",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -247,8 +372,12 @@
    "id": "players",
    "nav": 1,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "06_players",
+   "small": [],
+   "title_frac": 0.08,
    "type": "setup",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -261,8 +390,12 @@
    "id": "records",
    "nav": 4,
    "other": 1,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "07_records",
+   "small": [],
+   "title_frac": 0.07,
    "type": "records",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -275,8 +408,16 @@
    "id": "options",
    "nav": 0,
    "other": 45,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "08_options",
+   "small": [
+    "\"No limit\" 97x43 dp",
+    "\"Pot limit\" 97x43 dp",
+    "\"Limit\" 98x43 dp"
+   ],
+   "title_frac": 0.07,
    "type": "options",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -289,8 +430,12 @@
    "id": "howto",
    "nav": 1,
    "other": 1,
+   "overflow": [],
+   "overlap": [],
    "primary": 0,
    "shot": "09_howto",
+   "small": [],
+   "title_frac": 0.07,
    "type": "howto",
    "vscroll": false,
    "run": "portrait 1.4"
@@ -303,8 +448,12 @@
    "id": "pause",
    "nav": 0,
    "other": 0,
+   "overflow": [],
+   "overlap": [],
    "primary": 4,
    "shot": "10_pause",
+   "small": [],
+   "title_frac": 0.105,
    "type": "pause",
    "vscroll": false,
    "run": "portrait 1.4"

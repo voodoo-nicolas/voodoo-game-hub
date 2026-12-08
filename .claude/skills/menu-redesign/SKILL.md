@@ -63,12 +63,19 @@ You cannot generate images. Do this instead, in order:
    `games/<id>/MENU_MAP.md`: `old location → action → new location`. Every row needs a new home. Nothing is lost.
 2. **Screen plan.** In the same file: each new screen, its budget line from §3, keyword, camera position, thread motion.
 3. **Pick the Landing layout** from `Minigame Art/styles/MENU_STYLES.md` (not used by the last 2 games); its T2 row is now just 🏆 + ⚙.
-4. **Implement.** Keep `<id>_engine.gd` untouched unless a menu needs data it doesn't expose (document why).
+4. **Implement** on the shared base `menu_carousel.gd` (docs/claude/menu-carousel.md): it already gives the ← corner,
+   fitted titles, doors whose labels share one size, START, the standard layout, the Skull badge parked top-right and
+   the kit cards' look. You write only the screens and the game's art. Keep `<id>_engine.gd` untouched unless a menu
+   needs data it doesn't expose (document why). The kit's redesign defaults (cfg `"records": true`) already put card
+   titles on their own row, fit labels, use short Records tabs and keep Records on one screen.
 5. **Contact sheet.** `python tools/hub.py contact-sheet <id>` renders **every** screen (each supported orientation,
-   text scale 1.0 and 1.4) into `games/<id>/review/contact_sheet.png`. Open it and look at it.
-6. **Self-check.** Fill `games/<id>/review/CHECKLIST.md` (§7) with numbers, not adjectives.
-7. **Independent review.** Spawn a subagent that sees **only** the contact sheet, §2, §3 and §7 — not your code or reasoning.
-   It returns pass/fail per screen. Fix and repeat, max 3 rounds; report anything still failing, don't hide it.
+   text scale 1.0 and 1.4 in one Godot run) into `games/<id>/review/contact_sheet.png`. While iterating, re-shoot only
+   what you changed: `--screens stakes,format` (other shots are kept). Open the sheet and look at it.
+6. **Measured blockers first.** The sheet run prints `BLOCKER` lines (MENU007 text not fitting, MENU008 tap targets
+   < 48 dp, MENU009 overlapping buttons, MENU010 title < 4.5% of the height; also in `hub.py check` as warnings).
+   Fix all of them before any reviewer round: a reviewer's time goes on taste, not on measurable mistakes.
+   Then fill `games/<id>/review/CHECKLIST.md` (§7) with numbers, not adjectives.
+7. **Independent review (§7a protocol).** Max **2 rounds**; pass = **no blockers**. Leftover nits go to the owner.
 8. `godot --headless --script test.gd`, `python tools/hub.py test <id>`, `python tools/hub.py check`. Walk every row of MENU_MAP.md.
 9. Report: table of screens with before/after screenshot paths, checklist result, open ART_REQUESTS.
 
@@ -83,6 +90,17 @@ You cannot generate images. Do this instead, in order:
 - [ ] Hit areas ≥ 48 dp · safe area · text scale 1.4 no overlap/clipping · both orientations the game supports
 - [ ] Every MENU_MAP row reachable and working · Android back correct · settings persist
 - [ ] EN + ES strings added (`tools/i18n/es.json`)
+
+### 7a. Reviewer protocol (fast, consistent)
+- The reviewer is a subagent that sees **only** the contact sheet + shots, §2, §3, §7, §8 and this list — never code or reasoning.
+- It marks each finding **BLOCKER** (breaks a rule in §2/§3/§7/§8: clipped or overlapping text, over budget, no
+  thread, no dominant action, scroll on a nav screen, helper text under buttons, title too small, forbidden item)
+  or **NIT** (taste: "could be bigger", "art is plain", spacing). A screen **passes when it has no blockers**.
+- It opens the individual 1.4 shot before calling any clipping/overlap blocker (the sheet is small).
+- Round 2 gets the round-1 report and re-reviews **only the screens that failed**; it judges whether each blocker
+  is fixed and lists new blockers only if the fix caused them. Passed screens stay passed.
+- After round 2: stop. Report the screens that pass, and give the owner a list of remaining blockers and all nits
+  (owner decides). Never loop round after round on new nits.
 
 ## 8. Forbidden (fail on sight)
 - Centered stack or grid of equal rounded-rect buttons (MENU_STYLES §0.3/0.4)

@@ -614,19 +614,22 @@ func _show_screen_node(id: String, instant: bool) -> void:
 ## Counts what a screen shows, for hub.py contact-sheet / the MENU lints.
 func screen_metrics(id: String) -> Dictionary:
 	var s: Dictionary = screens.get(id, {})
-	var root: Control = null
-	if not s.is_empty() and s.node != null:
-		root = s.node
-	elif id == "pause" or str(s.get("type", "")) == "pause":
-		root = pause_overlay
-	else:
-		var open := _open_overlays()
-		root = open[-1] if not open.is_empty() else null
+	var root := screen_root(id)
 	var m := {"id": id, "type": str(s.get("type", "")), "dominant": 0, "primary": 0, "icon": 0, "choice": 0,
 		"nav": 0, "other": 0, "vscroll": false, "hero": s.get("hero") != null or menu_canvas != null}
 	if root != null:
 		_count_into(root, m)
 	return m
+
+## The node a screen shows (its registered root, the pause overlay, or the open kit card).
+func screen_root(id: String) -> Control:
+	var s: Dictionary = screens.get(id, {})
+	if not s.is_empty() and s.node != null:
+		return s.node
+	if id == "pause" or str(s.get("type", "")) == "pause":
+		return pause_overlay
+	var open := _open_overlays()
+	return open[-1] if not open.is_empty() else null
 
 func _count_into(n: Node, m: Dictionary) -> void:
 	if n is CanvasItem and not n.visible:
@@ -720,13 +723,26 @@ func _records_hero(value: String, caption: String) -> Control:
 
 ## Shrinks a one-line button's font until its text fits the button (text scale 1.4, long Spanish).
 ## Shrinks a wrapping label until its longest word fits one line (no mid-word breaks).
-static func _fit_words(l: Label, fs: int) -> void:
-	var font := l.get_theme_font("font")
+static func _fit_words(l: Control, fs: int) -> void:
+	# one-line controls have their own fitter (_fit_button_text / _fit_one_line); two fitters on one
+	# control resize each other forever (Color Sort stack overflow, 2026-12-07)
+	if int(l.get("autowrap_mode")) == TextServer.AUTOWRAP_OFF or l.has_meta("fitting"):
+		return
+	l.set_meta("fitting", true)
+	_fit_words_now(l, fs)
+	l.remove_meta("fitting")
+
+static func _fit_words_now(l: Control, fs: int) -> void:
+	var font: Font = l.get_theme_font("font")
 	var longest := ""
-	for w in l.text.split(" ", false):
-		if w.length() > longest.length():
+	for w in str(l.get("text")).split(" ", false):
+		if font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > font.get_string_size(longest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x:
 			longest = w
-	while fs > 10 and font.get_string_size(longest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > l.size.x - 4.0:
+	var room := l.size.x - 4.0
+	if l is Button:
+		var sb: StyleBox = l.get_theme_stylebox("normal")
+		room -= (sb.content_margin_left + sb.content_margin_right) if sb else 16.0
+	while fs > 10 and room > 0.0 and font.get_string_size(longest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 		fs -= 1
 	if l.get_theme_font_size("font_size") != fs:
 		l.add_theme_font_size_override("font_size", fs)
@@ -2423,6 +2439,8 @@ func _overlay(title_text: String, color: Color, temporary: bool = false) -> Arra
 	scroll.add_child(body)
 	overlay.set_meta("nav", nav)
 	overlay.set_meta("temporary", temporary)
+	if _records_on():
+		_card_title_row(overlay, bar, col, title)
 	# cfg "card_look": func(overlay, title, nav) -- the game restyles its cards (font, art, thread motif)
 	if cfg.has("card_look"):
 		cfg.card_look.call(overlay, title, nav)
@@ -2431,6 +2449,39 @@ func _overlay(title_text: String, color: Color, temporary: bool = false) -> Arra
 			if not get_tree().node_added.is_connected(_on_card_node):
 				get_tree().node_added.connect(_on_card_node)
 	return [overlay, body, col]
+
+## Redesigned games' cards (menu-redesign defaults): the title gets its own full-width row under
+## the nav (>= 8% of the height when it fits, shrinks rather than clip) and cfg "thread"
+## (func() -> Control, the game's small motif) sits top-right.
+func _card_title_row(overlay: Control, bar: HBoxContainer, col: VBoxContainer, title: Label) -> void:
+	bar.remove_child(title)
+	col.add_child(title)
+	col.move_child(title, bar.get_index() + 1)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.clip_text = true
+	if not cfg.has("card_look"):  # a game's card_look fits its own title; two fitters recurse
+		title.add_theme_font_size_override("font_size", 64)
+		title.resized.connect(_fit_one_line.bind(title, 64))
+	if cfg.has("thread"):
+		var t = cfg.thread.call()
+		if t is Control:
+			t.name = "Thread"
+			t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			overlay.add_child(t)
+			t.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			t.offset_left = -130
+			t.offset_right = -14
+			t.offset_top = 24
+			t.offset_bottom = 110
+
+## Biggest size up to fs whose one-line text fits the control's width.
+static func _fit_one_line(l: Control, fs: int) -> void:
+	var font: Font = l.get_theme_font("font")
+	while fs > 20 and font.get_string_size(str(l.get("text")), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > l.size.x - 4.0:
+		fs -= 2
+	if l.get_theme_font_size("font_size") != fs:
+		l.add_theme_font_size_override("font_size", fs)
 
 func _on_card_node(n: Node) -> void:
 	if not (n is Control) or not cfg.has("card_restyle"):
@@ -2510,6 +2561,7 @@ static func neon_button(text: String, color: Color, font_size: int = 28, height:
 	b.add_theme_font_size_override("font_size", font_size)
 	# Wraps instead of widening the screen on narrow phones / long Spanish text.
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.resized.connect(_fit_words.bind(b, font_size))  # menu-redesign default: shrink, never break a word
 	style_button(b, color)
 	return b
 
