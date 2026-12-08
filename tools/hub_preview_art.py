@@ -127,6 +127,38 @@ ART = {
     "tower_drop": ("Ball drop/1.jpg", 0.165),
     "bouncy_ball": ("ball climb/landing.jpg", 0.0),
     "ball_run": ("ball run/2.jpg", 0.0),  # keep the painted title
+    # 2026-12-08: games that still showed generated placeholders though the owner's art existed
+    "chess": "Previews/Chess.png",
+    "sudoku": "Sudoku/Sudoku.jpg",
+    "minesweeper": "Battleship/minesweeper.jpg",
+    "connect4": "Connect 4/Connect 4.jpg",
+    "checkers": "Checkers/checkers2.jpg",
+    "reversi": "Reversi/Reversi.jpg",
+    "sea_battle": "Battleship/battleship.jpg",
+    "backgammon": "Backgammon/Backgammon.jpg",
+    "peg_solitaire": "peg solitaire.jpeg",
+    "nonogram": "nonogram.jpeg",
+    "code_breaker": "Codebreaker/codebreaker.jpg",
+    "hanoi": "Tower of Hanoi.jpg",
+    "color_sort": ("color sort/color sort.jpg", 0.0),  # keep the title
+    "voodoo_iq": ("iq test/IQ test.jpg", 0.25),
+    "creation": "Creation/Creation_ banner.png",
+    "evolution": ("evolution/Neon Evolution_ From Cell to Creature.png", 0.0),
+    "solitaire": "Solitaire/Solitaire.jpg",
+    "video_poker": "Poker/Poker1.jpg",
+    "snake": "Snake/snake.png",
+    "frog_crossing": "Road Hopper/Frogger.jpg",
+    "maze_muncher": "Maze Muncher/Pacman.jpg",
+    "pool": "Pool/pool.jpg",
+    "star_runner": "Star runner.jpg",
+    "sky_raider": "Sky Strike.jpg",
+    "the_runner": ("Runner/runner landing.jpg", 0.0),
+    "turned": "Turned/characters/thumbnail.jpg",
+    "spirit_board": "Spirit Board.jpg",
+    "tarot": "tarot/tarot.jpg",
+    "bridge_master": "bridge Master/Landing1.jpg",
+    "maze_trail": "maze trail/1.jpg",
+    "tilt_maze": ("tilt maze/1.jpg", 0.0),
 }
 
 def trim_frame(im):
