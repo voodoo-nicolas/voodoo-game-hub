@@ -360,7 +360,7 @@ class Menu extends Control:
 				continue
 			words.append(w)
 			var font := w.get_theme_font("font")
-			while fs > 12 and font.get_string_size(w.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w.size.x - 36.0:
+			while fs > 12 and font.get_string_size(w.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w.size.x - 48.0:
 				fs -= 1
 		for w in words:
 			if w.get_theme_font_size("font_size") != fs:
@@ -436,7 +436,7 @@ class Menu extends Control:
 		b.add_child(art)
 		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		art.offset_top = 10
-		art.offset_bottom = -78
+		art.offset_bottom = -100
 		var l: Label = kit.label(word_text, 30, Color.WHITE, false, true)
 		l.clip_text = true  # else the label's own width props it wider than the door and nothing shrinks
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -447,8 +447,8 @@ class Menu extends Control:
 		l.name = "Word"
 		l.resized.connect(func(): _fit_row(b))  # one line, every door in the row the same size (ES, text 1.4)
 		l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		l.offset_top = -78 if sub == null else -86
-		l.offset_bottom = -34 if sub != null else -14
+		l.offset_top = -96 if sub == null else -86  # up off the rounded bottom, where the ring is wider
+		l.offset_bottom = -34 if sub != null else -40
 		if sub != null:
 			sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -897,8 +897,13 @@ class Menu extends Control:
 		hand_host.size = Vector2(s.x * 0.42, hh * 0.85)
 		word.position = Vector2(pad, s.y * 0.15 + hh)
 		word.size = Vector2(s.x - pad * 2.0, 70)
-		L.get_node("Prev").position = Vector2(pad, s.y * 0.15 + hh / 2.0 - 44)
-		L.get_node("Next").position = Vector2(s.x - pad - 88, s.y * 0.15 + hh / 2.0 - 44)
+		# ‹ › sit either side of the dots, never on the fan
+		for k in ["Prev", "Next"]:
+			var ab: Control = L.get_node(k)
+			ab.custom_minimum_size = Vector2(64, 64)
+			ab.size = Vector2(64, 64)
+		L.get_node("Prev").position = Vector2(maxf(pad, s.x / 2.0 - 140.0 - 64.0), s.y * 0.15 + hh + 74 + 12 - 32)
+		L.get_node("Next").position = Vector2(minf(s.x - pad - 64.0, s.x / 2.0 + 140.0), s.y * 0.15 + hh + 74 + 12 - 32)
 		dots.position = Vector2(0, s.y * 0.15 + hh + 74)
 		dots.size = Vector2(s.x, 24)
 		play_btn.size = Vector2(colw, 140)
