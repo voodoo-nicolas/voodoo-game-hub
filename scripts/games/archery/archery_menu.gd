@@ -191,31 +191,51 @@ class Landing extends Control:
 		hub_btn.position = Vector2(24, 34)
 		hub_btn.size = Vector2(200, 56)
 		# Title block.
+		# Wide windows (PC, landscape): the portrait layout below reserved 400 px at the
+		# bottom and squashed the rows to nothing (owner's PC screenshot 2026-12-08).
+		var wide := w > h * 1.1
 		var tw := minf(w * 0.9, 760.0)
-		var th := tw * TEX_TITLE.get_size().y / TEX_TITLE.get_size().x
-		_title_rect = Rect2((w - tw) / 2.0, h * 0.09, tw, th)
-		var div_y := _title_rect.end.y + 20.0
+		var tex_ratio := TEX_TITLE.get_size().y / TEX_TITLE.get_size().x
+		if wide:
+			tw = minf(tw, h * 0.2 / tex_ratio)
+		var th := tw * tex_ratio
+		_title_rect = Rect2((w - tw) / 2.0, h * (0.04 if wide else 0.09), tw, th)
+		var div_y := _title_rect.end.y + (12.0 if wide else 20.0)
 		_div_y = div_y
-		tagline.position = Vector2(w * 0.1, div_y + 18.0)
+		tagline.position = Vector2(w * 0.1, div_y + (8.0 if wide else 18.0))
 		tagline.size = Vector2(w * 0.8, 40)
+		var isz := clampf(minf(w, h) * 0.12, 56.0, 84.0)
+		_util_y = h - isz * 0.5 - 44.0 if wide else h - 290.0
 		# Rows.
 		var shown: Array = rows.filter(func(r): return r.shown)
 		var row_h := clampf(h * 0.068, 64.0, 92.0)
 		var x0 := w * 0.1
-		var y := maxf(div_y + 110.0, h * 0.40)
-		var avail := h - 400.0 - y   # above the utility row (which sits above the kit's Skull Mode badge)
-		row_h = minf(row_h, avail / maxf(1.0, shown.size()))
-		_rail = [Vector2(x0, y - 14.0), Vector2(x0, y + row_h * shown.size() + 4.0)]
+		var y := div_y + 64.0 if wide else maxf(div_y + 110.0, h * 0.40)
+		var avail := (_util_y - isz * 0.75 - 16.0 - y) if wide else (h - 400.0 - y)  # above the utility row (which sits above the kit's Skull Mode badge)
+		# Two columns when one would squeeze the rows under a comfortable tap height.
+		var cols := 2 if wide and shown.size() > 1 and avail / shown.size() < 64.0 else 1
+		var per_col := int(ceil(shown.size() / float(cols)))
+		row_h = minf(row_h, avail / maxf(1.0, per_col))
+		var col_w := w * 0.8 / cols
+		_rail = [Vector2(x0, y - 14.0), Vector2(x0, y + row_h * per_col + 4.0)]
+		var y0 := y
+		var k := 0
 		for r in rows:
 			var b: Button = r.btn
 			b.visible = r.shown
 			if not r.shown:
 				continue
-			b.position = Vector2(x0 + 22.0, y)
-			b.size = Vector2(w * 0.8 - 22.0, row_h - 8.0)
+			var cx := x0 + col_w * int(k / per_col)
+			if k > 0 and k % per_col == 0:
+				y = y0
+			k += 1
+			r["bx"] = cx + 22.0
+			r["rx"] = cx
+			b.position = Vector2(cx + 22.0, y)
+			b.size = Vector2(col_w - 22.0 - (16.0 if cols > 1 else 0.0), row_h - 8.0)
 			b.add_theme_constant_override("h_separation", 0)
 			var dm := row_h * 0.7
-			r["d"] = Vector2(x0 + 22.0 + dm * 0.5 + 6.0, y + (row_h - 8.0) / 2.0)
+			r["d"] = Vector2(cx + 22.0 + dm * 0.5 + 6.0, y + (row_h - 8.0) / 2.0)
 			r["dm"] = dm
 			var gl: Label = r.glyph
 			gl.position = Vector2(6.0, 0)
@@ -228,11 +248,9 @@ class Landing extends Control:
 			y += row_h
 		# Utility diamonds along the bottom rule.
 		var n := icons.size()
-		var isz := clampf(w * 0.12, 56.0, 84.0)
 		var gap := isz * 0.35
 		var total := n * isz + (n - 1) * gap
 		var ix := (w - total) / 2.0
-		_util_y = h - 290.0
 		for b in icons:
 			b.position = Vector2(ix, _util_y - isz / 2.0)
 			b.size = Vector2(isz, isz)
@@ -331,7 +349,7 @@ class Landing extends Control:
 				continue
 			var btn: Button = r.btn
 			var al := btn.modulate.a
-			var dx := btn.position.x - (w * 0.1 + 22.0)
+			var dx := btn.position.x - float(r.get("bx", w * 0.1 + 22.0))
 			var d: Vector2 = r.d + Vector2(dx, 0)
 			var dm: float = r.dm
 			var on := i == sel or btn.is_hovered()
@@ -340,7 +358,7 @@ class Landing extends Control:
 				draw_texture_rect(glow, Rect2(d - Vector2(dm, dm) * 1.1, Vector2(dm, dm) * 2.2), false, Color(SPIRIT, 0.45 * pulse * al))
 			_diamond(d, dm * 0.5, Color(GOLD, al), Color(0.06, 0.07, 0.12, 0.9 * al))
 			_diamond(d, dm * 0.5 - 6.0, Color(GOLD, 0.35 * al), Color(0, 0, 0, 0))
-			draw_line(Vector2(_rail[0].x, d.y), d - Vector2(dm * 0.5, 0), Color(GOLD, 0.45 * al), 1.5)
+			draw_line(Vector2(float(r.get("rx", _rail[0].x)), d.y), d - Vector2(dm * 0.5, 0), Color(GOLD, 0.45 * al), 1.5)
 			var ly := btn.position.y + btn.size.y - 2.0
 			var lx0 := d.x + dm * 0.5 + 10.0
 			var lx1 := btn.position.x + btn.size.x
