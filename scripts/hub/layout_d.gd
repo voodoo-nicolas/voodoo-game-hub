@@ -595,7 +595,12 @@ func _fit_header() -> void:
 	var cover := 0.0
 	if not _rail_docked and _rail != null and is_instance_valid(_rail) and _rail.visible:
 		cover = maxf(0.0, _rail.position.x + rail_w)
-	_header_margin.add_theme_constant_override("margin_left", int(dp(16) + cover))
+	# _header_margin.add_theme_constant_override("margin_left", int(dp(16) + cover))
+	# Owner 2026-12-07: the rail must never cover game art, so it pushes the games right
+	# while it is out (a push drawer) instead of sliding over them.
+	_header_margin.add_theme_constant_override("margin_left", int(dp(16)))
+	if _main != null and is_instance_valid(_main):
+		_main.position.x = _main_x() + cover
 
 func _slide_rail(to_x: float, done: Callable = Callable()) -> void:
 	if _rail_tween != null and _rail_tween.is_valid():

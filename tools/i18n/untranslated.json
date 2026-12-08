@@ -289,6 +289,15 @@
  "Acumulador": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
+ "Adreno": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\ball_run\\ball_run_world.gd",
+  "scripts\\games\\tower_drop\\tower_drop_world.gd",
+  "scripts\\games\\bouncy_ball\\bouncy_ball_world.gd",
+  "scripts\\games\\tank_clash\\tank_clash_world.gd",
+  "scripts\\games\\star_runner\\star_runner_world.gd",
+  "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
+ ],
  "Age-locked": [
   "scripts\\hub\\hub.gd"
  ],

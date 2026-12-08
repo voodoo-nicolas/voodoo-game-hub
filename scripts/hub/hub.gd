@@ -609,7 +609,9 @@ func _set_category_art(category_name: String) -> void:
 		pic.modulate.a = 0.0
 		# Darkened a little so the translucent tiles stay readable on it.
 		var dim := ColorRect.new()
-		dim.color = Color(0, 0.01, 0.04, 0.4)
+		# dim.color = Color(0, 0.01, 0.04, 0.4)
+		# Owner 2026-12-07: the category backgrounds distracted from the game art: much darker now.
+		dim.color = Color(0, 0.01, 0.04, 0.78)
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 		pic.add_child(dim)

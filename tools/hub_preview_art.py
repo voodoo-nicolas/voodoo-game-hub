@@ -13,6 +13,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = Path("D:/Dev/Minigame Art")
 ART = {
+    "five_in_row": "5inarow.jpg",
     "tictactoe": "tictactoe.jpg",
     "dots_boxes": "DotsnBoxes.jpg",
     "mancala": "Mancala.jpg",

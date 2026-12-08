@@ -43,6 +43,8 @@ const FACEBOOK_URL := "https://www.facebook.com/viralgaminghubapp"
 const WEBSITE_URL := "https://viralgamehub.github.io/index.html"
 const CONTACT_FORM_URL := "https://viralgamehub.github.io/#contact"
 const YOUTUBE_URL := "https://www.youtube.com/@ViralGameHubYT"
+const INSTAGRAM_URL := "https://www.instagram.com/viralgaminghubapp/"
+const TIKTOK_URL := "https://www.tiktok.com/@viralgamingservice"
 const CONTACT_EMAIL := "viralgamingservice@gmail.com"
 
 static func tagline() -> String:
