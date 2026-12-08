@@ -1144,6 +1144,9 @@
  "Toma 2 siestas": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
+ "Too wet to cook: wait for the rain to pass.": [
+  "scripts\\games\\wilson\\wilson_engine.gd"
+ ],
  "Torre del catalejo": [
   "scripts\\games\\wilson\\wilson_projects.gd"
  ],
