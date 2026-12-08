@@ -46,6 +46,14 @@ static func card_look(overlay: Control, title: Label, nav: Button) -> void:
 	if words.size() > 1 and words[0].length() <= 2:
 		words.remove_at(0)
 	title.text = " ".join(words).to_upper()
+	# the title gets its own full-width row under ← (big enough to read: >= 8% of the height)
+	var bar := title.get_parent()
+	if bar is HBoxContainer and bar.get_parent() is VBoxContainer:
+		var col: Node = bar.get_parent()
+		bar.remove_child(title)
+		col.add_child(title)
+		col.move_child(title, bar.get_index() + 1)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.clip_text = true
 	title.add_theme_font_size_override("font_size", 64)
@@ -80,7 +88,7 @@ static func howto_steps(body: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	body.add_child(row)
-	var steps := [[[0, 12, 11, 10, 9], "BEST HAND", "Best five cards wins the chips."],
+	var steps := [[[0, 12, 11], "BEST HAND", "Best five cards wins the chips."],
 		[[0, 13], "YOUR TURN", "Fold, Call or Raise."], [[38, 25], "BLUFF", "Or make them all fold."]]
 	for st in steps:
 		var box := VBoxContainer.new()
@@ -90,6 +98,7 @@ static func howto_steps(body: VBoxContainer) -> void:
 		pic.cards = st[0]
 		pic.small = true
 		pic.custom_minimum_size = Vector2(0, 170)
+		pic.clip_contents = true  # each fan stays in its own column
 		box.add_child(pic)
 		var l := Label.new()
 		l.text = TranslationServer.translate(st[1])
@@ -854,8 +863,8 @@ class Menu extends Control:
 				if c.name == "Corner":
 					c.position = Vector2(pad, top)
 				elif c.name == "Keyword":
-					c.position = Vector2(pad + 96, top - 6)
-					c.size = Vector2(s.x - (pad + 96) * 2.0 + 60.0, kh * 1.3)  # the right side is free: no chip pill beside it
+					c.position = Vector2(pad + 108, top - 6)
+					c.size = Vector2(s.x - (pad + 108) * 2.0 + 60.0, kh * 1.3)  # the right side is free: no chip pill beside it
 					_fit(c, int(kh), c.size.x)
 		var colw := minf(s.x - pad * 2.0, 620.0)
 		var cx := (s.x - colw) / 2.0
@@ -863,8 +872,8 @@ class Menu extends Control:
 		chips_pill.position = Vector2((s.x - 306) / 2.0, top + kh * 1.3)  # under the title, never beside it
 		chips_pill.size = Vector2(306, 50)
 		var hh := s.y * (0.34 if not land else 0.5)
-		hand_host.position = Vector2(s.x * 0.26, s.y * 0.15)  # clear of the ‹ › arrows
-		hand_host.size = Vector2(s.x * 0.48, hh * 0.9)
+		hand_host.position = Vector2(s.x * 0.29, s.y * 0.15)  # clear of the ‹ › arrows
+		hand_host.size = Vector2(s.x * 0.42, hh * 0.85)
 		word.position = Vector2(pad, s.y * 0.15 + hh)
 		word.size = Vector2(s.x - pad * 2.0, 70)
 		L.get_node("Prev").position = Vector2(pad, s.y * 0.15 + hh / 2.0 - 44)
@@ -882,7 +891,9 @@ class Menu extends Control:
 		v_play.size = Vector2(colw, 130)
 		v_play.position = Vector2(cx, s.y * 0.42)
 		var vd: Control = screens.variant.get_node("Doors")
-		vd.size = Vector2(colw, 250)
+		vd.size = Vector2(colw, 190)
+		for b in vd.get_children():
+			b.custom_minimum_size.y = 180
 		vd.position = Vector2(cx, s.y * 0.42 + 160)
 		for id in ["tables", "stakes", "format", "friends"]:
 			var d: Control = screens[id].get_node("Doors")
