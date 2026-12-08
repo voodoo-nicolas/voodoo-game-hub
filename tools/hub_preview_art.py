@@ -159,6 +159,7 @@ ART = {
     "bridge_master": "bridge Master/Landing1.jpg",
     "maze_trail": "maze trail/1.jpg",
     "tilt_maze": ("tilt maze/1.jpg", 0.0),
+    "wilson": "D:/dev/Wilson/thumbnail.jpg",  # absolute: Beached art lives in its own folder
 }
 
 def trim_frame(im):
@@ -201,7 +202,7 @@ for gid, rel in ART.items():
         f = f"media/hub/game_art/{gid}/{name}"
         items[:] = [e for e in items if e.get("file") != f]
         items.append({"file": f, "what": f"Hub art for {gid} ({'tile' if name[0] == 't' else 'hero'} 16:9)",
-                      "source": f"owner preview picture D:/Dev/Minigame Art/{rel}",
+                      "source": f"owner preview picture {(SRC / rel).as_posix()}",
                       "author": "Viral (owner art, Gemini/ChatGPT)", "licence": "owner-proprietary",
                       "proof": "media/licenses/HUB_GAME_ART.md", "url": "", "date": str(date.today()),
                       "processed_by": f"cover-cropped to 16:9, {w}x{h} WebP q85 (tools/hub_preview_art.py)"})
