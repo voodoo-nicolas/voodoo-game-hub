@@ -19,6 +19,7 @@ var amount := 1.0       # piles: how full (0..1)
 var data := {}          # e.g. {"tallies": 3}
 var tex: Texture2D = null
 var tex_w := 100.0
+const HAMMOCK_CROP := Vector2(22, 133)    # hammock.webp columns between its two posts
 var tex_lift := 0.0     # how far the sprite's bottom sits above the origin (hammock hangs)
 
 func refresh() -> void:
@@ -33,7 +34,15 @@ func _poly(pts: Array, col: Color) -> void:
 func _draw() -> void:
 	if tex and visible:
 		var sz := tex.get_size() * (tex_w / float(tex.get_width()))
-		draw_texture_rect(tex, Rect2(Vector2(-sz.x / 2.0, -sz.y - tex_lift), sz), false)
+		if kind == "hammock":
+			# the picture has its own posts; between the palms the left one showed as a stray stick
+			# (owner, 2026-12-07): draw only the cloth and ropes
+			var k := tex_w / float(tex.get_width())
+			var src := Rect2(HAMMOCK_CROP.x, 0, HAMMOCK_CROP.y - HAMMOCK_CROP.x, tex.get_height())
+			var dst := Rect2(Vector2((HAMMOCK_CROP.x - tex.get_width() / 2.0) * k, -sz.y - tex_lift), src.size * k)
+			draw_texture_rect_region(tex, dst, src)
+		else:
+			draw_texture_rect(tex, Rect2(Vector2(-sz.x / 2.0, -sz.y - tex_lift), sz), false)
 		if kind == "crafting_stump":
 			_tallies(Vector2(-14, -8))
 		return

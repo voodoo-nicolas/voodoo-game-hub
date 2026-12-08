@@ -126,6 +126,15 @@ void fragment() {
 	COLOR = vec4(col.rgb, col.a * amount * g * (1.0 - a));
 }
 """
+## Fades a sprite's outer edge to nothing (the fish trap's square tile).
+const EDGE_FADE_SHADER := """
+shader_type canvas_item;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float e = smoothstep(0.0, 0.22, UV.x) * smoothstep(0.0, 0.22, 1.0 - UV.x) * smoothstep(0.0, 0.3, 1.0 - UV.y) * smoothstep(0.0, 0.15, UV.y);
+	COLOR = vec4(c.rgb, c.a * e) * COLOR;
+}
+"""
 var focus_rect := Rect2()
 var focus_id := ""
 var mark_ids: Array = []
@@ -399,8 +408,16 @@ func sync() -> void:
 					p.tex = _tex("%s/%s.webp" % [art[3] if art.size() > 3 else "camp", art[0]])
 					p.tex_w = art[1]
 					p.tex_lift = art[2]
+				if id == "fish_trap":      # its sand-and-water tile fades into the shore (owner, 2026-12-07)
+					var fm := ShaderMaterial.new()
+					var fsh := Shader.new()
+					fsh.code = EDGE_FADE_SHADER
+					fm.shader = fsh
+					p.material = fm
 				sorted.add_child(p)
 				_props[id] = p
+				if id in ["garden_plot", "fish_trap"]:      # a contact shadow so it sits on the sand, not above it
+					_add_shadow(p, float(p.tex_w) * 0.95)
 		elif not built and _props.has(id):
 			_props[id].queue_free()
 			_props.erase(id)
@@ -654,7 +671,10 @@ func _glow_slot(i: int) -> Dictionary:
 		spr.material = m
 		spr.texture = vp.get_texture()
 		spr.visible = false
-		_focus_node.add_child(spr)
+		# _focus_node.add_child(spr)
+		# the halo sorts by depth just behind its object, so the castaway in front hides it (owner, 2026-12-07:
+		# it drew over him from the z-30 mark layer)
+		sorted.add_child(spr)
 		_glow_pool.append({"vp": vp, "holder": holder, "spr": spr, "mat": m, "id": "", "built": 0})
 	return _glow_pool[i]
 
@@ -690,7 +710,9 @@ func _update_glows() -> void:
 			var vp: SubViewport = slot.vp
 			vp.size = Vector2i(maxi(int(ceil(box.size.x * GLOW_RES)), 8), maxi(int(ceil(box.size.y * GLOW_RES)), 8))
 			vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-			spr.position = box.position
+			# spr.position = box.position
+			spr.position = src.position - Vector2(0, 0.5)
+			spr.offset = (box.position - spr.position) * GLOW_RES
 		var m: ShaderMaterial = slot.mat
 		m.set_shader_parameter("col", list[i][2])
 		m.set_shader_parameter("amount", list[i][3])
