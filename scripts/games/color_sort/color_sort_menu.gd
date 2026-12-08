@@ -331,8 +331,8 @@ class Menu extends Control:
 		return b
 
 	func _icon(glyph: String, cb: Callable) -> Button:
-		var b := _pill(glyph, CYAN, 38, 92, false)
-		b.custom_minimum_size.x = 92
+		var b := _pill(glyph, CYAN, 38, 100, false)
+		b.custom_minimum_size.x = 100
 		for st in ["normal", "hover", "pressed", "focus"]:
 			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
 			sb.content_margin_left = 0
@@ -345,7 +345,7 @@ class Menu extends Control:
 	func _corner(parent: Control, glyph: String, cb: Callable) -> Button:
 		var b := _icon(glyph, cb)
 		kit.role(b, "nav")
-		b.custom_minimum_size = Vector2(88, 88)
+		b.custom_minimum_size = Vector2(96, 96)
 		b.set_meta("corner", true)
 		parent.add_child(b)
 		return b
@@ -377,7 +377,7 @@ class Menu extends Control:
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		play_sub.offset_top = -40
 		play_sub.offset_bottom = -8
-		var mb := _pill(kit.tr("MODES"), CYAN, 34, 84, false)
+		var mb := _pill(kit.tr("MODES"), CYAN, 34, 100, false)
 		kit.role(mb, "primary")
 		mb.pressed.connect(kit.go_screen.bind("modes"))
 		col.add_child(mb)
@@ -635,7 +635,24 @@ class Menu extends Control:
 		call_deferred("center_path")
 
 
-## The campaign path: stops along a winding tube; the liquid fills up to your level.
+## The campaign path: stops along a winding tube; the liquid fills up to your level.	## The kit's Skull Mode badge: top-right corner on the Landing (clear of the vial strip), hidden elsewhere.
+	func _badge() -> Control:
+		if get_parent() == null:
+			return null
+		for c in get_parent().get_children():
+			if c is Control and "top_text" in c:
+				return c
+		return null
+
+	func on_screen(_id: String) -> void:
+		var b := _badge()
+		if b == null:
+			return
+		b.visible = kit.current_screen() in ["", "landing"]
+		b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		b.scale = Vector2(0.6, 0.6)
+		b.position = Vector2(size.x - 130.0 * 0.6 - 16.0, 28.0)
+
 class PathView extends Container:
 	const STEP := 150.0
 	var menu
@@ -740,7 +757,7 @@ static func card_look(overlay: Control, title: Label, _nav: Button) -> void:
 	for c in overlay.get_children():
 		if c is MarginContainer:
 			c.add_theme_constant_override("margin_bottom", 160)  # the list ends above the vial shelf
-	_nav.custom_minimum_size = Vector2(88, 88)
+	_nav.custom_minimum_size = Vector2(96, 96)
 	_nav.add_theme_font_size_override("font_size", 38)
 	card_restyle(_nav)
 	title.add_theme_color_override("font_color", Color.WHITE)

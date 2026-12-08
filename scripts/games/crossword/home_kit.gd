@@ -142,6 +142,9 @@ const PAD_OPTIONS_PATH := "res://scripts/common/pad/pad_options.gd"
 const VOODOO_PATH := "res://scripts/common/voodoo.gd"
 const ORIENTATION_PATH := "res://scripts/common/orientation.gd"
 const HUB_SCENE := "res://scenes/hub/hub.tscn"
+const MIN_TAP := 96.0  # 48 dp on the 360 dp design width (720 px): smallest tap target, MENU008
+## Floor for neon_button heights: MIN_TAP once a game uses the carousel menus; old stack menus keep their sizes.
+static var tap_floor := 0.0
 const MENU_CANVAS_PATH := "res://scripts/common/menu_canvas.gd"  # APK-side, app 0.49+; load() guarded
 const SCREEN_TYPES := ["landing", "modes", "setup", "level_select", "records", "options", "pause", "howto"]
 const LEADERBOARD_SIZE := 10
@@ -383,6 +386,7 @@ class _SkullBadge extends Control:
 
 func _init(p_cfg: Dictionary = {}) -> void:
 	cfg = p_cfg
+	tap_floor = MIN_TAP if str(cfg.get("pause", "")) == "carousel" or cfg.has("landing_style") else 0.0
 	help = cfg.get("help")
 	consts = help.get_script_constant_map() if help else {}
 	info = cfg.get("info")
@@ -694,7 +698,7 @@ func _records_tabs(active: int) -> HBoxContainer:
 		b.pressed.connect(show_records.bind(i))
 		row.add_child(b)
 	var q := neon_button("❓", BUTTON, 26, 80)  # How to Play is reachable from Records (STANDARDS §3)
-	q.custom_minimum_size.x = 80
+	q.custom_minimum_size.x = maxf(80, tap_floor)
 	q.autowrap_mode = TextServer.AUTOWRAP_OFF
 	role(q, "icon")
 	q.pressed.connect(_show_overlay.bind(null, "info"))
@@ -2258,7 +2262,7 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 		ib.custom_minimum_size.x = 64
 		ib.autowrap_mode = TextServer.AUTOWRAP_OFF  # a lone glyph: wrapping would hide it
 		role(ib, "icon")
-		ib.custom_minimum_size.x = 100 if spec[2] else 88
+		ib.custom_minimum_size.x = maxf(100 if spec[2] else 88, tap_floor)
 		ib.pressed.connect(spec[1])
 		_pause_corner.add_child(ib)
 	refresh_helps()
@@ -2557,7 +2561,7 @@ static func neon_button(text: String, color: Color, font_size: int = 28, height:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, height)
+	b.custom_minimum_size = Vector2(0, maxf(height, tap_floor))  # 48 dp on redesigned menus (MENU008)
 	b.add_theme_font_size_override("font_size", font_size)
 	# Wraps instead of widening the screen on narrow phones / long Spanish text.
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

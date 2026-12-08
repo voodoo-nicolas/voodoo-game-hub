@@ -73,7 +73,7 @@ static func card_look(overlay: Control, title: Label, nav: Button) -> void:
 	fan.offset_bottom = 110
 	nav.text = "←"
 	nav.set_meta("glyph", true)
-	nav.custom_minimum_size = Vector2(88, 88)
+	nav.custom_minimum_size = Vector2(96, 96)
 	nav.add_theme_font_size_override("font_size", 38)
 
 static func _fit_title(title: Label) -> void:
@@ -403,7 +403,7 @@ class Menu extends Control:
 
 	func _corner(parent: Control, glyph: String, cb: Callable) -> Button:
 		var b := _pill(glyph, gold(), 38, 88, false)
-		b.custom_minimum_size = Vector2(88, 88)
+		b.custom_minimum_size = Vector2(96, 96)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
 			sb.content_margin_left = 0
@@ -417,7 +417,7 @@ class Menu extends Control:
 
 	func _icon(glyph: String, cb: Callable) -> Button:
 		var b := _pill(glyph, gold(), 38, 92, false)
-		b.custom_minimum_size = Vector2(92, 92)
+		b.custom_minimum_size = Vector2(96, 96)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
 			sb.content_margin_left = 0
@@ -900,10 +900,10 @@ class Menu extends Control:
 		# ‹ › sit either side of the dots, never on the fan
 		for k in ["Prev", "Next"]:
 			var ab: Control = L.get_node(k)
-			ab.custom_minimum_size = Vector2(64, 64)
-			ab.size = Vector2(64, 64)
-		L.get_node("Prev").position = Vector2(maxf(pad, s.x / 2.0 - 140.0 - 64.0), s.y * 0.15 + hh + 74 + 12 - 32)
-		L.get_node("Next").position = Vector2(minf(s.x - pad - 64.0, s.x / 2.0 + 140.0), s.y * 0.15 + hh + 74 + 12 - 32)
+			ab.custom_minimum_size = Vector2(96, 96)  # 48 dp tap target (MENU008)
+			ab.size = Vector2(96, 96)
+		L.get_node("Prev").position = Vector2(maxf(pad, s.x / 2.0 - 140.0 - 96.0), s.y * 0.15 + hh + 74 + 12 - 48)
+		L.get_node("Next").position = Vector2(minf(s.x - pad - 96.0, s.x / 2.0 + 140.0), s.y * 0.15 + hh + 74 + 12 - 48)
 		dots.position = Vector2(0, s.y * 0.15 + hh + 74)
 		dots.size = Vector2(s.x, 24)
 		play_btn.size = Vector2(colw, 140)
@@ -930,7 +930,7 @@ class Menu extends Control:
 			var st = screens[id].get_node_or_null("Start")
 			if st:
 				st.size = Vector2(colw, 120)
-				st.position = Vector2(cx, s.y * 0.66)
+				st.position = Vector2(cx, maxf(s.y * 0.66, s.y * 0.92 - 120.0))  # low enough that grown doors (text 1.4) never reach it
 		for id in ["tables", "stakes", "format", "friends", "players"]:
 			var th: Control = screens[id].get_node("Thread")
 			th.position = Vector2(s.x * 0.3, s.y * 0.12)

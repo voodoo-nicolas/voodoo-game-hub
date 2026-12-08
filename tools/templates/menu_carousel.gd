@@ -313,7 +313,7 @@ static func card_look(_overlay: Control, title_lbl: Label, nav: Button, color: C
 	title_lbl.add_theme_constant_override("outline_size", 14)
 	nav.text = "←"
 	nav.set_meta("glyph", true)
-	nav.custom_minimum_size = Vector2(88, 88)
+	nav.custom_minimum_size = Vector2(96, 96)
 	nav.add_theme_font_size_override("font_size", 38)
 
 static func pause_look(title_lbl: Label, color: Color = Color("e8c15a")) -> void:
