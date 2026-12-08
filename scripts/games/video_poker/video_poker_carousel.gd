@@ -121,11 +121,44 @@ class SeatsArt extends Control:
 		draw_style_box(felt, Rect2(c - Vector2(rx, ry), Vector2(rx, ry) * 2.0))
 		for i in n:
 			var a := TAU * i / n + PI / 2.0
-			var p := c + Vector2(cos(a) * (rx + 34.0), sin(a) * (ry + 34.0))
+			var p := c + Vector2(cos(a) * (rx + 20.0), sin(a) * (ry + 20.0))
 			var seat := StyleBoxFlat.new()
 			seat.bg_color = Look.c("gold")
 			seat.set_corner_radius_all(22)
 			draw_style_box(seat, Rect2(p - Vector2(22, 22), Vector2(44, 44)))
+
+
+## LOCAL: one phone passed hand to hand; ONLINE: two phones linked by a wave.
+class PicArt extends Control:
+	var kind := "local"
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _phone(r: Rect2) -> void:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("1b1f27")
+		sb.border_color = Look.c("gold")
+		sb.set_border_width_all(4)
+		sb.set_corner_radius_all(int(r.size.x * 0.18))
+		draw_style_box(sb, r)
+		draw_rect(Rect2(r.position + r.size * Vector2(0.14, 0.12), r.size * Vector2(0.72, 0.7)), FELT)
+	func _draw() -> void:
+		var w := minf(size.y * 0.8 * 0.52, size.x * 0.36)  # fits the door's width, not just its height
+		var h := w / 0.52
+		var c := size / 2.0
+		if kind == "local":
+			_phone(Rect2(c - Vector2(w, h) / 2.0, Vector2(w, h)))
+			var y := c.y + h * 0.55
+			draw_line(Vector2(c.x - w, y), Vector2(c.x + w, y), Look.c("gold"), 4)  # ⇄ passed around
+			draw_line(Vector2(c.x + w, y), Vector2(c.x + w - 10, y - 8), Look.c("gold"), 4)
+			draw_line(Vector2(c.x - w, y), Vector2(c.x - w + 10, y + 8), Look.c("gold"), 4)
+		else:
+			var ww := minf(w * 0.7, size.x * 0.24)
+			var hh := ww / 0.52
+			_phone(Rect2(Vector2(c.x - ww * 1.6, c.y - hh / 2.0), Vector2(ww, hh)))
+			_phone(Rect2(Vector2(c.x + ww * 0.6, c.y - hh / 2.0), Vector2(ww, hh)))
+			for k in 3:
+				draw_arc(c, 6.0 + k * 9.0, -0.7, 0.7, 8, Look.c("gold"), 3)
+				draw_arc(c, 6.0 + k * 9.0, PI - 0.7, PI + 0.7, 8, Look.c("gold"), 3)
 
 
 class Menu extends Control:
@@ -517,6 +550,8 @@ class Menu extends Control:
 		v_word.text = kit.tr(Table.rules_for(v).short_title()).to_upper()
 		if v_word.size.x > 0.0:
 			_fit(v_word, int(minf(size.y * 0.085, 96.0)), v_word.size.x)
+		else:
+			call_deferred("_layout")
 		for c in v_hand_host.get_children():
 			c.queue_free()
 		var h := _hand(OldMenu.HANDS.get(v, [0, 25]))
@@ -612,8 +647,15 @@ class Menu extends Control:
 		s.add_child(row)
 		var words := ["CLASSIC", "SIT & GO", "HEADS-UP"]
 		for i in 3:
-			var art := SeatsArt.new()
-			art.n = [4, 6, 2][i]
+			var art: Control
+			if i == 0:
+				art = ChipArt.new()  # the classic tournament: a trophy on the chips
+				art.set("stacks", 1)
+				art.set("tall", 5)
+				art.set("trophy", true)
+			else:
+				art = SeatsArt.new()
+				art.set("n", [4, 6, 2][i])
 			var b := _door(kit.tr(words[i]), art, _pick_fmt.bind(i))
 			row.add_child(b)
 			fmt_btns.append(b)
@@ -647,10 +689,15 @@ class Menu extends Control:
 		row.name = "Doors"
 		row.add_theme_constant_override("separation", 14)
 		s.add_child(row)
-		var specs := [["local", "LOCAL", 2], ["friends", "TABLE", 5], ["online", "ONLINE", 2]]
+		var specs := [["local", "LOCAL", 2], ["table", "TABLE", 5], ["online", "ONLINE", 2]]
 		for sp in specs:
-			var art := SeatsArt.new()
-			art.n = sp[2]
+			var art: Control
+			if sp[0] == "table":
+				art = SeatsArt.new()
+				art.set("n", sp[2])
+			else:
+				art = PicArt.new()
+				art.set("kind", sp[0])
 			var b := _door(kit.tr(sp[1]), art, _friend.bind(sp[0]))
 			row.add_child(b)
 			friend_btns[sp[0]] = b
@@ -660,7 +707,7 @@ class Menu extends Control:
 		match key:
 			"local":
 				kit.go_screen("players")
-			"friends":
+			"table":
 				if g.table_net:
 					g._ask_friends()
 			"online":
@@ -722,7 +769,7 @@ class Menu extends Control:
 			"format":
 				_pick_fmt(clampi(int(g.prefs.tfmt), 0, 2))
 			"friends":
-				friend_btns.friends.visible = g.table_net != null
+				friend_btns.table.visible = g.table_net != null
 				friend_btns.online.visible = g.online != null
 			"players":
 				players = clampi(int(g.prefs.players), 2, 6)
@@ -744,8 +791,8 @@ class Menu extends Control:
 				if c.name == "Corner":
 					c.position = Vector2(pad, top)
 				elif c.name == "Keyword":
-					c.position = Vector2(130, top - 6)
-					c.size = Vector2(s.x - 260, kh * 1.3)
+					c.position = Vector2(pad + 96, top - 6)
+					c.size = Vector2(s.x - (pad + 96) * 2.0 + 60.0, kh * 1.3)  # the right side is free: no chip pill beside it
 					_fit(c, int(kh), c.size.x)
 		var colw := minf(s.x - pad * 2.0, 620.0)
 		var cx := (s.x - colw) / 2.0
