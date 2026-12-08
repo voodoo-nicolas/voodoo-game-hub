@@ -581,14 +581,19 @@ func _tc() -> Vector2:
 
 ## Bow geometry (screen space): riser x, grip y.
 func _bow_x() -> float:
-	return size.x * 0.9
+	# (Was size.x * 0.9: on a wide PC window the bow sat on the edge, cut off and huge.)
+	return size.x * 0.5 + _bow_w() * 0.4
+
+## Width the bow is sized from: the screen width on a phone, a portrait-like slice on wide screens.
+func _bow_w() -> float:
+	return minf(size.x, size.y * 0.75)
 
 func _grip_y() -> float:
 	return size.y * 0.56
 
 ## Where a released arrow starts: the tip of the nocked arrow.
 func _nock_tip() -> Vector2:
-	return Vector2(_bow_x() - size.x * 0.1, _grip_y())
+	return Vector2(_bow_x() - _bow_w() * 0.1, _grip_y())
 
 func _fly_k() -> float:
 	return clampf(fly_t / FLY_TIME, 0.0, 1.0)
@@ -673,7 +678,7 @@ func _draw() -> void:
 			maxf(at.y / TARGET_C.y, (h - at.y) / (cts.y - TARGET_C.y)))
 		# (Owner 2026-12-06: the box still showed. A negative-size draw_texture_rect isn't a mirror
 		# in Godot, so the copies never appeared. Now drawn always, flipped through UVs.)
-		if need > sk or true:
+		if (need > sk or true) and w <= h:  # wide screens: feathered close-up below, no mirrored copies (owner 2026-12-08: a matrix of targets)
 			# (Owner 2026-12-05: this scaled-up cover showed a hard border round the close-up, since
 			# its scenery didn't line up with the picture on top.) Now mirrored copies all round the
 			# close-up at the same scale: pixels match across every edge, so there is no seam.
@@ -700,7 +705,10 @@ func _draw() -> void:
 						PackedColorArray([col, col, col, col]),
 						PackedVector2Array([Vector2(u0, v0), Vector2(1.0 - u0, v0), Vector2(1.0 - u0, 1.0 - v0), Vector2(u0, 1.0 - v0)]),
 						TEX_TARGET)
-		draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
+		if w <= h:
+			draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
+		else:
+			_draw_feathered(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
 	if voodoo_on:
 		_draw_skull_target()
 	if voodoo_on:
@@ -1117,6 +1125,23 @@ func _draw_crosshair() -> void:
 
 ## Recurve bow held on the right edge: outlined limbs with recurved tips, wooden riser with
 ## a grip wrap, string pulled back while you hold, arrow nocked and resting on the riser.
+## A picture whose outer 18% fades to clear on every side: the close-up melts into the range
+## picture behind it (wide screens, where mirrored copies showed as a grid of targets).
+func _draw_feathered(tex: Texture2D, r: Rect2, col: Color) -> void:
+	var f := [0.0, 0.18, 0.82, 1.0]
+	for iy in 3:
+		for ix in 3:
+			var pts := PackedVector2Array()
+			var uvs := PackedVector2Array()
+			var cols := PackedColorArray()
+			for c: Vector2i in [Vector2i(ix, iy), Vector2i(ix + 1, iy), Vector2i(ix + 1, iy + 1), Vector2i(ix, iy + 1)]:
+				var uv := Vector2(float(f[c.x]), float(f[c.y]))
+				pts.append(r.position + r.size * uv)
+				uvs.append(uv)
+				var edge: bool = c.x == 0 or c.x == 3 or c.y == 0 or c.y == 3
+				cols.append(Color(col, 0.0) if edge else col)
+			draw_primitive(pts, cols, uvs, tex)
+
 func _draw_bow() -> void:
 	if state == "pass" or state == "end":
 		return
@@ -1125,6 +1150,7 @@ func _draw_bow() -> void:
 	var col: Color = P_COLORS[engine.turn]
 	if voodoo_on and cpu_level >= 0 and engine.turn == 1:
 		col = Color(0.85, 0.82, 0.7)  # the skeleton archer's bone bow
+	w = _bow_w()  # sized from a portrait-like slice on wide screens
 	var bx := _bow_x()
 	var gy := _grip_y()
 	var pull := minf(hold_t, 1.0) * w * 0.06 if state == "draw" else 0.0
@@ -1197,6 +1223,8 @@ func _draw_hud() -> void:
 	var w := size.x
 	var pw := minf(w * 0.56, 520.0)
 	var px := (w - pw) * 0.5
+	if w > size.y * 1.1:
+		px = 110.0  # wide screens: top-left by the pause button, off the target
 	var sub := Color(0.9, 0.9, 1.0, 0.85) if voodoo_on else Color(0.1, 0.2, 0.3, 0.85)
 	if game_mode == "rush":
 		_draw_rush_hud(f, px, pw, sub)
