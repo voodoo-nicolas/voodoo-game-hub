@@ -771,6 +771,7 @@ const STRINGS := {
 		"The day counter. The island runs on real time, even while you are away.": "El contador de días. La isla sigue en tiempo real, aun cuando no estás.",
 		"The fire is not lit.": "El fuego no está encendido.",
 		"The fire is out.": "El fuego está apagado.",
+		"Too wet to cook: wait for the rain to pass.": "Demasiado mojado para cocinar: espera a que pare la lluvia.",
 		"The fish sent their regrets.": "Los peces mandaron sus disculpas.",
 		"The horizon looks flat because the Earth is very big. A ship's mast shows before its hull does.": "El horizonte parece plano porque la Tierra es muy grande. El mástil de un barco aparece antes que el casco.",
 		"The island runs on your real clock. Day and night, the sun, the moon and its phase follow the real sky.": "La isla usa tu reloj real. El día y la noche, el sol, la luna y su fase siguen el cielo de verdad.",
