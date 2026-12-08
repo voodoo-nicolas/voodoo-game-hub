@@ -1464,6 +1464,8 @@ func craft_block(rid: String, self_q = null) -> String:
 	if D.STATION_STRUCTURE.has(st) and not structures.has(D.STATION_STRUCTURE[st]):
 		return "Needs a %s." % D.item_name(D.STATION_STRUCTURE[st])
 	if st == "campfire" and not fire_lit():
+		if fire_state() == "embers":
+			return "Too wet to cook: wait for the rain to pass."
 		return "The fire is out."
 	return ""
 
@@ -1544,6 +1546,8 @@ func action_block(kind: String, target: String, extra: Dictionary = {}, self_q =
 		"light":
 			if not structures.has("campfire"):
 				return "No campfire."
+			if fire_state() == "embers":
+				return "Too wet to cook: wait for the rain to pass."
 			if count("spark_kit") <= 0:
 				return "Needs a %s." % D.item_name("spark_kit")
 			if count("dry_frond") <= 0:

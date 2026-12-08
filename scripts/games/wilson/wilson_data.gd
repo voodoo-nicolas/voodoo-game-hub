@@ -209,7 +209,9 @@ const CAMP := {
 	"campfire": {"pos": Vector2(1119, 520), "stand": Vector2(1180, 535)},
 	"frond_bed": {"pos": Vector2(767, 500), "stand": Vector2(822, 482)},
 	"hammock": {"pos": Vector2(824, 398), "stand": Vector2(824, 440)},
-	"frond_shelter": {"pos": Vector2(630, 470), "stand": Vector2(690, 482)},
+	# "frond_shelter": {"pos": Vector2(630, 470), "stand": Vector2(690, 482)},
+	# moved right off the rocks (owner, 2026-12-07)
+	"frond_shelter": {"pos": Vector2(680, 470), "stand": Vector2(740, 482)},
 	"crafting_stump": {"pos": Vector2(1058, 470), "stand": Vector2(1020, 482)},
 	"rain_catcher": {"pos": Vector2(1163, 458), "stand": Vector2(1152, 482)},
 	"drying_rack": {"pos": Vector2(1240, 488), "stand": Vector2(1218, 482)},

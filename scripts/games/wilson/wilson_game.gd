@@ -1420,7 +1420,7 @@ func _structure_menu(id: String, screen: Vector2) -> void:
 			for f in ["stick", "driftwood", "dry_frond", "trunk", "plank"]:
 				if engine.count(f) > 0:
 					opts.append(_opt("fuel", f))
-			if engine.fire_state() != "lit":
+			if engine.fire_state() == "dead":
 				opts.append(_opt("light", ""))
 			for r in engine.craft_list():
 				if str(r.get("station", "")) != "campfire":
