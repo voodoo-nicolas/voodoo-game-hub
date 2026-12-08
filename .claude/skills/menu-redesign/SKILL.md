@@ -59,6 +59,10 @@ You cannot generate images. Do this instead, in order:
    and ship the best option from 1–2 meanwhile. **Never** emoji-on-gradient as hero or tile art.
 
 ## 6. Process (follow every step, in order)
+0. **Pick the tier** (owner, 2026-12-08). **Stock**: simple games (one mode or a few, little setup) use the shared
+   `menu_carousel.gd` screens as they are: kit layouts, the game's own art as the thread, no bespoke screens or art
+   classes; one review round. **Flagship**: big or headline games (Poker, Chess, Evolution, IQ, story games...) may add
+   bespoke screens and art on top of the base; up to 2 review rounds. Write the tier and why at the top of MENU_MAP.md.
 1. **Action map.** Read the current menu code. List *every* action/setting the old menus expose in
    `games/<id>/MENU_MAP.md`: `old location → action → new location`. Every row needs a new home. Nothing is lost.
 2. **Screen plan.** In the same file: each new screen, its budget line from §3, keyword, camera position, thread motion.

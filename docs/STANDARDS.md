@@ -209,7 +209,8 @@ Contents (show only what applies to the game):
 layout blockers come first and are fixed before any reviewer round: MENU007 text that does not fit its box, MENU008
 tap targets under 48 dp, MENU009 overlapping buttons, MENU010 a title under 4.5% of the screen height (`hub.py
 contact-sheet` prints them; `check` warns). Then at most 2 independent review rounds; a screen passes with no
-blockers; leftover nits go to the owner. Carousel menus build on the shared `menu_carousel.gd` (docs/claude/menu-carousel.md).
+blockers; leftover nits go to the owner. Carousel menus build on the shared `menu_carousel.gd` (docs/claude/menu-carousel.md). Tiers [ADDED 2026-12-08]: simple games
+use the stock carousel (no bespoke screens, one review round); only flagship games get bespoke screens (skill §6 step 0).
 
 ### 3a. RECORDS [CHANGED 2026-12-07 — replaces 3a/3b as separate destinations]
 Leaderboards, Achievements (§3b) and Stats are **tabs of one Records screen**. Existing rules for each tab unchanged.
