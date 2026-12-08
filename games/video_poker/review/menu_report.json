@@ -1,5 +1,5 @@
 {
- "hash": "2220492081e42277",
+ "hash": "9c18a6956ac77042",
  "screens": [
   {
    "choice": 0,
@@ -133,7 +133,7 @@
    "hero": true,
    "icon": 0,
    "id": "howto",
-   "nav": 0,
+   "nav": 1,
    "other": 1,
    "primary": 0,
    "shot": "09_howto",
@@ -287,7 +287,7 @@
    "hero": true,
    "icon": 0,
    "id": "howto",
-   "nav": 0,
+   "nav": 1,
    "other": 1,
    "primary": 0,
    "shot": "09_howto",

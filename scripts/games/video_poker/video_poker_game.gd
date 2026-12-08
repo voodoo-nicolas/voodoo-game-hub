@@ -441,6 +441,7 @@ func _build_ui() -> void:
 		"records": true,
 		"pause": "carousel",
 		"card_look": Callable(Carousel, "card_look"),
+		"howto_steps": Callable(Carousel, "howto_steps"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"no_rotate": false,
 		"modes": modes,

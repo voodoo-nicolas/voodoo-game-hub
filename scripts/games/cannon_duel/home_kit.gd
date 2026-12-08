@@ -718,11 +718,24 @@ func _records_hero(value: String, caption: String) -> Control:
 	return box
 
 ## Shrinks a one-line button's font until its text fits the button (text scale 1.4, long Spanish).
+## Shrinks a wrapping label until its longest word fits one line (no mid-word breaks).
+static func _fit_words(l: Label, fs: int) -> void:
+	var font := l.get_theme_font("font")
+	var longest := ""
+	for w in l.text.split(" ", false):
+		if w.length() > longest.length():
+			longest = w
+	while fs > 10 and font.get_string_size(longest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > l.size.x - 4.0:
+		fs -= 1
+	if l.get_theme_font_size("font_size") != fs:
+		l.add_theme_font_size_override("font_size", fs)
+
 static func _fit_button_text(b: Button) -> void:
 	var font := b.get_theme_font("font")
 	var fs := 22
-	var room := b.size.x - 16.0
-	while fs > 12 and font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+	var sb := b.get_theme_stylebox("normal")
+	var room := b.size.x - 6.0 - (sb.content_margin_left + sb.content_margin_right if sb else 12.0)
+	while fs > 9 and font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 		fs -= 1
 	if b.get_theme_font_size("font_size") != fs:
 		b.add_theme_font_size_override("font_size", fs)
@@ -1630,6 +1643,7 @@ func _show_stats() -> void:
 				v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				tile.add_child(v)
 				var c := label(_stat_label(k).to_upper(), 20, DIM, true, true)
+				c.resized.connect(_fit_words.bind(c, 20))  # wraps at spaces only, never mid-word
 				c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				tile.add_child(c)
 				tiles.add_child(tile)

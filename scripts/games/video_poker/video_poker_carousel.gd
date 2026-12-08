@@ -53,6 +53,16 @@ static func card_look(overlay: Control, title: Label, nav: Button) -> void:
 	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	title.add_theme_constant_override("outline_size", 14)
 	title.resized.connect(_fit_title.bind(title))
+	var fan = OldMenu.HandArt.new()
+	fan.cards = [0, 25]
+	fan.small = true
+	fan.name = "Thread"
+	overlay.add_child(fan)
+	fan.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	fan.offset_left = -130
+	fan.offset_right = -14
+	fan.offset_top = 24
+	fan.offset_bottom = 110
 	nav.text = "←"
 	nav.set_meta("glyph", true)
 	nav.custom_minimum_size = Vector2(88, 88)
@@ -65,6 +75,41 @@ static func _fit_title(title: Label) -> void:
 		fs -= 4
 	if title.get_theme_font_size("font_size") != fs:
 		title.add_theme_font_size_override("font_size", fs)
+
+static func howto_steps(body: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var steps := [[[0, 12, 11, 10, 9], "BEST HAND", "Best five cards wins the chips."],
+		[[0, 13], "YOUR TURN", "Fold, Call or Raise."], [[38, 25], "BLUFF", "Or make them all fold."]]
+	for st in steps:
+		var box := VBoxContainer.new()
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.custom_minimum_size.x = 1  # equal thirds, whatever the text says
+		var pic = OldMenu.HandArt.new()
+		pic.cards = st[0]
+		pic.small = true
+		pic.custom_minimum_size = Vector2(0, 170)
+		box.add_child(pic)
+		var l := Label.new()
+		l.text = TranslationServer.translate(st[1])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 26)
+		l.add_theme_color_override("font_color", gold().lerp(Color.WHITE, 0.5))
+		l.clip_text = true
+		l.resized.connect(func():  # one line inside its column
+			var fs := 26
+			while fs > 12 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > l.size.x - 8.0:
+				fs -= 1
+			l.add_theme_font_size_override("font_size", fs))
+		box.add_child(l)
+		var line := Label.new()
+		line.text = TranslationServer.translate(st[2])
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.add_theme_font_size_override("font_size", 22)
+		box.add_child(line)
+		row.add_child(box)
 
 static func pause_look(title: Label) -> void:
 	title.add_theme_font_size_override("font_size", 96)
@@ -364,12 +409,13 @@ class Menu extends Control:
 		art.offset_top = 10
 		art.offset_bottom = -78
 		var l: Label = kit.label(word_text, 30, Color.WHITE, false, true)
+		l.clip_text = true  # else the label's own width props it wider than the door and nothing shrinks
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 		l.add_theme_constant_override("outline_size", 8)
 		b.add_child(l)
-		l.resized.connect(func(): _fit(l, 30, l.size.x - 12.0))  # one line, shrinks to the door (ES, text 1.4)
+		l.resized.connect(func(): _fit(l, 30, l.size.x - 40.0))  # one line, shrinks to the door (ES, text 1.4)
 		l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		l.offset_top = -78 if sub == null else -86
 		l.offset_bottom = -34 if sub != null else -14
@@ -748,7 +794,24 @@ class Menu extends Control:
 		kit.play_now(g._start_local)
 
 	## Screens that show live numbers refresh when they open.
+	## The kit's Skull Mode badge: on the Landing it joins the 🏆 ⚙ row (never over PLAY); hidden on the other slides.
+	func _badge() -> Control:
+		for c in get_parent().get_children():
+			if c is Control and "top_text" in c:
+				return c
+		return null
+
+	func _place_badge() -> void:
+		var b := _badge()
+		if b == null:
+			return
+		b.visible = kit.current_screen() in ["", "landing"]
+		b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		b.scale = Vector2(0.6, 0.6)
+		b.position = Vector2(size.x - 130.0 * 0.6 - 16.0, 28.0)  # top-right corner, opposite ← Hub
+
 	func on_screen(id: String) -> void:
+		_place_badge()
 		var th: Control = screens[id].get_node_or_null("Thread") if screens.has(id) else null
 		if th != null:
 			for c in th.get_children():
@@ -800,8 +863,8 @@ class Menu extends Control:
 		chips_pill.position = Vector2((s.x - 306) / 2.0, top + kh * 1.3)  # under the title, never beside it
 		chips_pill.size = Vector2(306, 50)
 		var hh := s.y * (0.34 if not land else 0.5)
-		hand_host.position = Vector2(s.x * 0.2, s.y * 0.15)
-		hand_host.size = Vector2(s.x * 0.6, hh)
+		hand_host.position = Vector2(s.x * 0.26, s.y * 0.15)  # clear of the ‹ › arrows
+		hand_host.size = Vector2(s.x * 0.48, hh * 0.9)
 		word.position = Vector2(pad, s.y * 0.15 + hh)
 		word.size = Vector2(s.x - pad * 2.0, 70)
 		L.get_node("Prev").position = Vector2(pad, s.y * 0.15 + hh / 2.0 - 44)
@@ -840,6 +903,7 @@ class Menu extends Control:
 		var stp: Control = screens.players.get_node("Stepper")
 		stp.size = Vector2(s.x, 110)
 		stp.position = Vector2(0, s.y * 0.5)
+		_place_badge()
 		var ps: Control = screens.players.get_node("Start")
 		ps.size = Vector2(colw, 120)
 		ps.position = Vector2(cx, s.y * 0.68)
