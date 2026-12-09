@@ -39,14 +39,14 @@ const NUDGE := 0.2
 const HOLD_MIN := 0.12
 const GOLD := Color("ffc24a")
 const CONTRACTS := [
-	{"place": "Green Valley", "level": 0, "dist": 44.0, "wind": 0.8, "style": 0, "hp": 90},
-	{"place": "Boulder Field", "level": 1, "dist": 46.0, "wind": 1.2, "style": 1, "hp": 100},
-	{"place": "The Ridge", "level": 1, "dist": 48.0, "wind": 1.4, "style": 2, "hp": 110},
-	{"place": "Dusty Crossing", "level": 2, "dist": 50.0, "wind": 1.6, "style": 1, "hp": 120},
-	{"place": "Old Wall", "level": 2, "dist": 52.0, "wind": 1.8, "style": 0, "hp": 120},
-	{"place": "High Pass", "level": 2, "dist": 54.0, "wind": 2.0, "style": 2, "hp": 120},
-	{"place": "Stone Maze", "level": 3, "dist": 56.0, "wind": 2.2, "style": 1, "hp": 120},
-	{"place": "The Last Ridge", "level": 3, "dist": 58.0, "wind": 2.4, "style": 2, "hp": 120},
+	{"place": "Green Valley", "level": 0, "dist": 90.0, "wind": 0.8, "style": 0, "hp": 90},
+	{"place": "Boulder Field", "level": 1, "dist": 94.0, "wind": 1.2, "style": 1, "hp": 100},
+	{"place": "The Ridge", "level": 1, "dist": 98.0, "wind": 1.4, "style": 2, "hp": 110},
+	{"place": "Dusty Crossing", "level": 2, "dist": 102.0, "wind": 1.6, "style": 1, "hp": 120},
+	{"place": "Old Wall", "level": 2, "dist": 106.0, "wind": 1.8, "style": 0, "hp": 120},
+	{"place": "High Pass", "level": 2, "dist": 110.0, "wind": 2.0, "style": 2, "hp": 120},
+	{"place": "Stone Maze", "level": 3, "dist": 114.0, "wind": 2.2, "style": 1, "hp": 120},
+	{"place": "The Last Ridge", "level": 3, "dist": 118.0, "wind": 2.4, "style": 2, "hp": 120},
 ]
 
 var info = null
@@ -508,6 +508,7 @@ func _local_fire() -> void:
 	_fire()
 
 func _fire() -> void:
+	world.fire_fx(int(engine.turn))
 	engine.fire()
 	phase = "fly"
 	spotter = false
@@ -709,6 +710,17 @@ func _draw_hud() -> void:
 		var fl_up := "  🎆" if int(engine.tanks[i].get("flare_up", 0)) == 1 else ""
 		hud.draw_string(font, Vector2(x, 72), _who(i) + "  %d" % int(engine.tanks[i].hp) + fl_up, HORIZONTAL_ALIGNMENT_LEFT, w, 18, Color.WHITE)
 	_draw_wind(Vector2(sz.x / 2.0, 120), font)
+	# The enemy is far away now (95-115 m): a marker over its tank so it is easy to find.
+	if phase in ["aim", "cpu", "wait"]:
+		var foe: int = 1 - _view()
+		var mp = world.screen_of(engine.base(foe) + Vector3(0, 4.2, 0))
+		if mp != null:
+			var m: Vector2 = mp
+			var bob := sin(Time.get_ticks_msec() / 250.0) * 4.0
+			var tc: Color = TcWorld.paint(int(engine.tanks[foe].get("paint", foe))).trim
+			hud.draw_colored_polygon(PackedVector2Array([m + Vector2(-14, -18 + bob), m + Vector2(14, -18 + bob), m + Vector2(0, 2 + bob)]), tc)
+			hud.draw_polyline(PackedVector2Array([m + Vector2(-14, -18 + bob), m + Vector2(14, -18 + bob), m + Vector2(0, 2 + bob), m + Vector2(-14, -18 + bob)]), Color(0, 0, 0, 0.8), 2.0)
+			hud.draw_string(font, m + Vector2(-80, -26 + bob), "%d m" % int(roundf(engine.base(foe).distance_to(engine.base(1 - foe)))), HORIZONTAL_ALIGNMENT_CENTER, 160, 18, Color.WHITE)
 	if phase == "aim" and not cover.visible:
 		_draw_pitch_ruler(sz, font)
 		_draw_yaw_ruler(sz, font)

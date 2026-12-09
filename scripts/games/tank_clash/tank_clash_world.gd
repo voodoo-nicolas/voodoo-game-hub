@@ -243,6 +243,7 @@ func rebuild() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = int(engine.seed_)
 	_build_land(r)
+	_build_cover(r)
 	for b in engine.blocks:
 		match str(b.kind):
 			"wall":   # a dry-stone wall: a short pile of stones, no straight edges
@@ -262,23 +263,25 @@ func rebuild() -> void:
 				rk.position = Vector3(b.x, engine.ground_h(b.x, b.z) + b.top * 0.42, b.z)
 				level.add_child(rk)
 	# Scenery: far hills, trees and bushes (never on the tanks' hills or the line of fire).
-	for k in 26:
+	var mid: Vector3 = (engine.base(0) + engine.base(1)) / 2.0
+	for k in 30:
 		var a := r.randf() * TAU
-		var d := r.randf_range(80.0, 130.0)
+		var d := r.randf_range(140.0, 200.0)
 		var hill := _rock(r, Vector3(r.randf_range(14.0, 28.0), r.randf_range(6.0, 14.0), r.randf_range(14.0, 28.0)), (mood.grass as Color).darkened(r.randf_range(0.05, 0.25)), 0.35)
-		hill.position = Vector3(cos(a) * d, -2.0, 25.0 + sin(a) * d)
+		hill.scale *= 1.6
+		hill.position = Vector3(mid.x + cos(a) * d, -3.0, mid.z + sin(a) * d)
 		level.add_child(hill)
 	var t0: Vector3 = engine.base(0)
 	var t1: Vector3 = engine.base(1)
-	for k in 70:
-		var p := Vector3(r.randf_range(-45, 45), 0, r.randf_range(-20, 80))
+	for k in 160:
+		var p := Vector3(mid.x + r.randf_range(-75, 75), 0, r.randf_range(-30, t1.z + 30.0))
 		var near := false
 		for h in engine.hills:
 			if Vector2(p.x - h.x, p.z - h.z).length() < h.r + 2.5:
 				near = true
 		var seg := Geometry3D.get_closest_point_to_segment(Vector3(p.x, 0, p.z), Vector3(t0.x, 0, t0.z), Vector3(t1.x, 0, t1.z))
 		var tree := k % 3 == 0
-		if near or (tree and seg.distance_to(Vector3(p.x, 0, p.z)) < 9.0):
+		if near or (tree and seg.distance_to(Vector3(p.x, 0, p.z)) < 12.0):
 			continue
 		p.y = engine.ground_h(p.x, p.z)
 		if tree:
@@ -293,8 +296,8 @@ func rebuild() -> void:
 ## bare dirt on slopes and round the hilltops.
 func _build_land(r: RandomNumberGenerator) -> void:
 	var c0 := Vector3((engine.hills[0].x + engine.hills[1].x) / 2.0, 0, (engine.hills[0].z + engine.hills[1].z) / 2.0)
-	var n := 120
-	var step := 1.75
+	var n := 160
+	var step := 2.0
 	var h0 := -n * step / 2.0
 	var hs := PackedFloat32Array()
 	hs.resize((n + 1) * (n + 1))
@@ -325,7 +328,12 @@ func _build_land(r: RandomNumberGenerator) -> void:
 				var d := Vector2(x - hh.x, z - hh.z).length()
 				bare = maxf(bare, clampf(1.0 - absf(d - float(hh.r)) / 1.6, 0.0, 1.0) * 0.7)
 			bare = maxf(bare, clampf((engine._vnoise(x * 0.12, z * 0.12, 7) - 0.72) * 4.0, 0.0, 0.8))
-			cols.append(col.lerp(dirt, bare))
+			# a winding dirt track along the valley, and hollows darker / crests sunlit
+			var tx := x - _track_x(z)
+			bare = maxf(bare, clampf(1.0 - absf(tx) / 1.6, 0.0, 1.0) * 0.85)
+			var shade := clampf(y * 0.08, -0.15, 0.15)
+			var c2 := col.lerp(dirt, bare)
+			cols.append(c2.lightened(shade) if shade > 0.0 else c2.darkened(-shade))
 	var idx := PackedInt32Array()
 	for zi in n:
 		for xi in n:
@@ -347,6 +355,56 @@ func _build_land(r: RandomNumberGenerator) -> void:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	land.material_override = m
 	level.add_child(land)
+
+## Where the dirt track runs at depth z (a lazy S down the valley).
+func _track_x(z: float) -> float:
+	var x0: float = engine.hills[0].x
+	var x1: float = engine.hills[1].x
+	var z1: float = maxf(1.0, engine.hills[1].z)
+	var u := z / z1
+	return lerpf(x0, x1, u) + sin(u * 5.0 + float(engine.seed_ % 7)) * 9.0 + 6.0
+
+## Grass tufts and pebbles over the whole valley: two MultiMeshes (two draw calls).
+func _build_cover(r: RandomNumberGenerator) -> void:
+	var blade := PrismMesh.new()
+	blade.size = Vector3(0.18, 0.55, 0.04)
+	var pebble := SphereMesh.new()
+	pebble.radius = 0.16
+	pebble.height = 0.18
+	pebble.radial_segments = 6
+	pebble.rings = 3
+	var mid: Vector3 = (engine.base(0) + engine.base(1)) / 2.0
+	for kind in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = blade if kind == 0 else pebble
+		var count := 3500 if kind == 0 else 500
+		mm.instance_count = count
+		var base_col: Color = (mood.grass as Color) if kind == 0 else (mood.rock as Color)
+		for k in count:
+			var x := mid.x + r.randf_range(-90.0, 90.0)
+			var z := r.randf_range(-35.0, float(engine.hills[1].z) + 35.0)
+			var y: float = engine.ground_h(x, z)
+			var b := Basis(Vector3.UP, r.randf() * TAU)
+			var sc := r.randf_range(0.7, 1.6)
+			if kind == 0:
+				b = b * Basis(Vector3.RIGHT, r.randf_range(-0.3, 0.3))
+				b = b.scaled(Vector3(sc, sc * r.randf_range(0.8, 1.5), sc))
+			else:
+				b = b.scaled(Vector3(sc, sc * 0.6, sc * r.randf_range(0.7, 1.3)))
+			mm.set_instance_transform(k, Transform3D(b, Vector3(x, y + (0.2 * sc if kind == 0 else 0.03), z)))
+			var tint := r.randf_range(-0.2, 0.2)
+			mm.set_instance_color(k, base_col.lightened(tint) if tint > 0.0 else base_col.darkened(-tint))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 1.0
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		level.add_child(mi)
 
 ## A lumpy, faceted stone (or bush / far hill): a sphere pushed in and out by noise.
 ## size = radii (x, y, z); lump = how bumpy.
@@ -429,6 +487,26 @@ func _build_tanks() -> void:
 				root.add_child(wheel)
 		_box(root, Vector3(hl.x - 0.3, hl.y, hl.z), Vector3(0, engine.TRACK_H + hl.y / 2.0, 0), body)
 		_box(root, Vector3(hl.x - 0.5, 0.12, hl.z - 0.4), Vector3(0, engine.TRACK_H + hl.y + 0.06, 0), body.lightened(0.1))
+		for sx in [-1.0, 1.0]:
+			var tx: float = sx * (hl.x / 2.0 - 0.1)
+			for e in [-1.0, 1.0]:   # drive sprocket / idler: bigger wheels at the track ends
+				var sp := _cyl(0.3, 0.3, 0.6, Color(0.2, 0.2, 0.21))
+				sp.rotation.z = PI / 2.0
+				sp.position = Vector3(tx, 0.3, e * (hl.z / 2.0 - 0.05))
+				root.add_child(sp)
+			for l in 14:   # tread links along the top of the track
+				_box(root, Vector3(0.58, 0.05, 0.1), Vector3(tx, engine.TRACK_H + 0.01, -hl.z / 2.0 + 0.1 + l * (hl.z - 0.2) / 13.0), Color(0.08, 0.08, 0.08), 0.9, 0.4)
+			var skirt := _box(root, Vector3(0.06, 0.26, hl.z - 0.3), Vector3(sx * (hl.x / 2.0 + 0.2), engine.TRACK_H - 0.05, 0), body.darkened(0.08))
+			skirt.rotation.z = sx * 0.12
+			var light := MeshInstance3D.new()   # headlight
+			var lm := SphereMesh.new()
+			lm.radius = 0.09
+			lm.height = 0.18
+			light.mesh = lm
+			light.material_override = _mat(Color("fff2c0"), 0.2, 0.0, true)
+			light.position = Vector3(sx * 0.75, engine.TRACK_H + hl.y * 0.75, hl.z / 2.0 + 0.05)
+			root.add_child(light)
+			_box(root, Vector3(0.3, 0.42, 0.18), Vector3(sx * 0.55, engine.TRACK_H + hl.y * 0.6, -hl.z / 2.0 - 0.1), Color("4a4a30") if not voodoo else Color("2a1840"), 0.8, 0.1)   # jerrycans
 		var glacis := _box(root, Vector3(hl.x - 0.3, 0.12, 0.9), Vector3(0, engine.TRACK_H + hl.y * 0.55, hl.z / 2.0 + 0.25), body.lightened(0.08))
 		glacis.rotation.x = 0.9   # sloped front armour
 		for sx in [-1.0, 1.0]:
@@ -456,6 +534,19 @@ func _build_tanks() -> void:
 		hatch.position = Vector3(-0.2, engine.TURRET_R * 0.68, -0.15)
 		turret.add_child(hatch)
 		_box(turret, Vector3(0.55, 0.42, 0.3), Vector3(0, 0.22, engine.TURRET_R + 0.02), body.darkened(0.12))   # gun mantlet
+		var mg := _cyl(0.035, 0.035, 0.6, Color(0.1, 0.1, 0.1))   # roof machine gun
+		mg.rotation.x = PI / 2.0
+		mg.position = Vector3(0.25, engine.TURRET_R * 0.78, 0.15)
+		turret.add_child(mg)
+		var ant := _cyl(0.012, 0.02, 1.6, Color(0.15, 0.15, 0.15))   # whip antenna
+		ant.position = Vector3(0.3, engine.TURRET_R + 0.7, -0.35)
+		turret.add_child(ant)
+		for sx in [-1.0, 1.0]:   # smoke dischargers
+			for k in 2:
+				var sd := _cyl(0.05, 0.05, 0.2, Color(0.2, 0.2, 0.2))
+				sd.rotation.x = -0.6
+				sd.position = Vector3(sx * (engine.TURRET_R - 0.05), 0.2 + k * 0.12, engine.TURRET_R * 0.4)
+				turret.add_child(sd)
 		var pivot := Node3D.new()
 		pivot.position = Vector3(0, 0.25, 0.3)
 		turret.add_child(pivot)
@@ -463,7 +554,7 @@ func _build_tanks() -> void:
 		barrel.rotation.x = PI / 2.0
 		barrel.position = Vector3(0, 0, 1.0)
 		pivot.add_child(barrel)
-		var tip := _cyl(0.15, 0.15, 0.3, Color(0.1, 0.1, 0.1))
+		var tip := _cyl(0.17, 0.17, 0.34, Color(0.1, 0.1, 0.1))   # muzzle brake
 		tip.rotation.x = PI / 2.0
 		tip.position = Vector3(0, 0, 2.0)
 		pivot.add_child(tip)
@@ -539,6 +630,10 @@ func tick(delta: float, st: Dictionary) -> void:
 			(tn[4] as Node3D).rotation.y = sin(_time * 2.3 + i * 1.7) * 0.25 + engine.wind.x * 0.1
 		turret.rotation.y = lerp_angle(turret.rotation.y, -deg_to_rad(engine.yaw_of(i)), minf(1.0, delta * 10.0))
 		pivot.rotation.x = lerp_angle(pivot.rotation.x, -deg_to_rad(engine.angle_of(i)), minf(1.0, delta * 10.0))
+		recoil[i] = maxf(0.0, recoil[i] - delta * 2.5)
+		var rk: float = recoil[i] * recoil[i]
+		pivot.position.z = 0.3 - rk * 0.4          # the barrel kicks back
+		root.rotation.x = -rk * 0.07                # the hull rocks on its tracks
 		if engine.tanks[i].hp <= 0:
 			turret.position.y = engine.TURRET_Y - 0.2 + 0.3
 			turret.rotation.z = 0.5
@@ -619,22 +714,58 @@ func _seg(a: Vector3, b: Vector3, eye: Vector3, w: float, col: Color) -> void:
 		guide_mesh.surface_set_color(col)
 		guide_mesh.surface_add_vertex(p)
 
+var recoil := [0.0, 0.0]
+
+## Tank i fires: recoil, a muzzle flash and a puff of smoke at the barrel's end.
+func fire_fx(i: int) -> void:
+	recoil[i] = 1.0
+	var mp: Vector3 = engine.muzzle(i)
+	var dv: Vector3 = engine.direction(i, engine.yaw_of(i), engine.angle_of(i))
+	_fx_ball(mp, 0.45, Color(1.0, 0.85, 0.4) if not voodoo else Color(0.3, 1.0, 0.6), 0.15, "flash", dv * 4.0, 2.2)
+	for k in 3:
+		_fx_ball(mp + dv * 0.3 * k, 0.35, Color(0.6, 0.58, 0.55, 0.6), 1.2, "smoke", dv * (2.0 - k * 0.5) + Vector3(0, 0.6, 0), 2.4)
+	shake = maxf(shake, 0.35)
+
 ## An explosion (owner 2026-12-09: "better explosions"): a light flash, a fireball,
 ## sparks and dirt flung out under gravity, rising smoke puffs, a dust ring along
 ## the ground and a scorch mark left where it burst. Plain meshes, no particle nodes.
 func burst(p: Vector3, big: bool) -> void:
-	var sc := 1.0 if big else 0.65
+	var sc := 1.5 if big else 1.0   # 2026-12-09: bigger (seen from 100 m now)
 	var fire := Color(1.0, 0.62, 0.2) if not voodoo else Color(0.25, 1.0, 0.6)
 	var smoke := Color(0.22, 0.2, 0.18, 0.75) if not voodoo else Color(0.4, 0.15, 0.6, 0.75)
 	var light := OmniLight3D.new()
 	light.light_color = fire
-	light.omni_range = 14.0 * sc
-	light.light_energy = 6.0
+	light.omni_range = 18.0 * sc
+	light.light_energy = 8.0
 	light.position = p + Vector3(0, 1.0, 0)
 	add_child(light)
 	fx.append({"n": light, "age": 0.0, "life": 0.35, "kind": "light"})
 	_fx_ball(p + Vector3(0, 0.4, 0), 1.0 * sc, Color(1.0, 0.95, 0.7), 0.18, "flash", Vector3.ZERO, 2.6)
 	_fx_ball(p + Vector3(0, 0.6, 0), 1.3 * sc, fire, 0.55, "fire", Vector3(0, 1.5, 0), 1.8)
+	# fire lobes billowing out and up, a white shock shell, a rising mushroom of dark smoke
+	for k in (5 if big else 3):
+		var a2 := randf() * TAU
+		var dirv := Vector3(cos(a2), randf_range(0.6, 1.4), sin(a2))
+		_fx_ball(p + dirv * 0.5 * sc, randf_range(0.6, 0.9) * sc, fire.lerp(Color(1, 0.35, 0.1), randf()), randf_range(0.5, 0.8), "fire", dirv * 3.0 * sc, 1.6)
+	_fx_ball(p + Vector3(0, 0.3, 0), 1.0 * sc, Color(1, 1, 1, 0.35), 0.3, "shock", Vector3.ZERO, 6.0)
+	for k in (4 if big else 2):
+		_fx_ball(p + Vector3(randf_range(-0.4, 0.4), 1.5 + k * 1.2, randf_range(-0.4, 0.4)) * sc, randf_range(0.9, 1.3) * sc, Color(0.12, 0.11, 0.1, 0.85) if not voodoo else smoke,
+			randf_range(2.6, 3.4), "smoke", Vector3(0, randf_range(2.0, 3.2), 0) + Vector3(engine.wind_vec().x, 0, engine.wind_vec().z) * 0.5, 2.6)
+	# glowing embers that arc out and fade
+	for k in (12 if big else 7):
+		var em := MeshInstance3D.new()
+		var es := SphereMesh.new()
+		es.radius = 0.07 * sc
+		es.height = 0.14 * sc
+		es.radial_segments = 4
+		es.rings = 2
+		em.mesh = es
+		em.material_override = _mat(Color(1.0, 0.75, 0.3) if not voodoo else Color(0.4, 1.0, 0.7), 0.5, 0.0, true)
+		em.position = p + Vector3(0, 0.5, 0)
+		em.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(em)
+		var a3 := randf() * TAU
+		fx.append({"n": em, "age": 0.0, "life": randf_range(0.8, 1.6), "kind": "debris", "v": Vector3(cos(a3) * randf_range(3, 9), randf_range(6, 13), sin(a3) * randf_range(3, 9)) * sc, "spin": Vector3.ZERO})
 	for k in (14 if big else 9):
 		var a := randf() * TAU
 		var up := randf_range(4.0, 9.0) * sc
@@ -686,7 +817,7 @@ func burst(p: Vector3, big: bool) -> void:
 		mark.scale = Vector3(1.0, 1.0, randf_range(0.7, 1.0))
 		mark.rotation.y = randf() * TAU
 		level.add_child(mark)
-	shake = 1.0 if big else 0.5
+	shake = 1.2 if big else 0.6
 
 func _fx_ball(p: Vector3, rad: float, col: Color, life: float, kind: String, v: Vector3, grow: float) -> void:
 	var n := MeshInstance3D.new()
@@ -699,6 +830,8 @@ func _fx_ball(p: Vector3, rad: float, col: Color, life: float, kind: String, v: 
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if kind != "smoke" else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	if kind == "shock":
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.albedo_color = col
 	if kind == "fire":
 		m.emission_enabled = true
@@ -804,7 +937,7 @@ func _behind(i: int, aiming: bool) -> Array:
 	var fw: Vector3 = engine.direction(i, engine.yaw_of(i) * 0.9, 0.0) if aiming else engine.forward(i)
 	var right := fw.cross(Vector3.UP).normalized()
 	var pos := b + Vector3(0, 3.6, 0) - fw * 7.5 + right * 1.2
-	var look := b + Vector3(0, 1.5, 0) + fw * 22.0
+	var look := b + Vector3(0, 1.0, 0) + fw * 45.0   # was 22 m: the enemy is ~100 m off now
 	return [pos, look]
 
 func _camera(delta: float, st: Dictionary) -> void:

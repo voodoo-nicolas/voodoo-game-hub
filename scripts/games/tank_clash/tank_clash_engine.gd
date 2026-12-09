@@ -26,10 +26,10 @@ const SPLASH_R := 2.6           # a shell bursting this close still hurts (falls
 const SPLASH_MAX := 0.45        # at the edge of the tank, splash = 45% of a hull hit
 ## speed m/s, gravity, wind factor, damage, ammo (-1 = unlimited), splash factor.
 const WEAPONS := [
-	{"name": "Shell", "speed": 28.0, "g": 9.8, "wind": 1.0, "dmg": 30, "ammo": -1, "splash": 1.0},
-	{"name": "Heavy Shell", "speed": 25.0, "g": 9.8, "wind": 0.45, "dmg": 44, "ammo": 2, "splash": 1.5},
-	{"name": "Dart", "speed": 34.0, "g": 7.0, "wind": 1.6, "dmg": 24, "ammo": 3, "splash": 0.4},
-	{"name": "Cluster Bomb", "speed": 25.0, "g": 9.8, "wind": 0.8, "dmg": 20, "ammo": 0, "splash": 0.9, "cluster": true},
+	{"name": "Shell", "speed": 38.0, "g": 9.8, "wind": 1.0, "dmg": 30, "ammo": -1, "splash": 1.0},
+	{"name": "Heavy Shell", "speed": 35.0, "g": 9.8, "wind": 0.45, "dmg": 44, "ammo": 2, "splash": 1.5},
+	{"name": "Dart", "speed": 46.0, "g": 7.0, "wind": 1.6, "dmg": 24, "ammo": 3, "splash": 0.4},
+	{"name": "Cluster Bomb", "speed": 35.0, "g": 9.8, "wind": 0.8, "dmg": 20, "ammo": 0, "splash": 0.9, "cluster": true},
 ]
 ## Cluster Bomb (Shop, owner 2026-12-01): one per fight once bought; where it lands it
 ## scatters 3 + rank bomblets in a ring (a fixed pattern, the same on both phones).
@@ -44,10 +44,14 @@ const STYLES := 3
 ## The land (owner 2026-12-09: "more realistic land, NO straight lines"): rolling
 ## ground from a seeded integer-hash noise (the same on every phone), each tank's hill
 ## a round plateau easing down into it. Shells burst where they meet ground_h().
-const GROUND_AMP := 0.8
+const GROUND_AMP := 1.4
 const HILL_SLOPE := 8.0         # metres from a plateau's edge down to the valley
 ## Distance between the tanks (owner 2026-12-09: "more space"; was 32..42, shells got faster to match).
-const DIST_RANGE := [46.0, 56.0]
+## Doubled again the same day (owner: "maybe double or triple"): 46..56 -> 95..115 m.
+const DIST_RANGE := [95.0, 115.0]
+## Flights got ~2x longer and wind drift grows with the square of the time, so the
+## wind is scaled down to keep its pull about what it was at 32..42 m.
+const WIND_SCALE := 0.35
 const PITCH_RANGE := [-8.0, 75.0]
 const YAW_RANGE := [-30.0, 30.0]
 
@@ -95,14 +99,14 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	var gf: Array = opts.get("graffiti", [0, 0])
 	var fg: Array = opts.get("flag", [0, 0])
 	# The enemy hill sits well off to one side: you have to turn the turret.
-	var lat := snappedf(rng.randf_range(5.0, 14.0) * (1.0 if rng.randf() < 0.5 else -1.0), 0.1)
+	var lat := snappedf(rng.randf_range(10.0, 28.0) * (1.0 if rng.randf() < 0.5 else -1.0), 0.1)
 	var h0 := snappedf(rng.randf_range(1.0, 2.5), 0.1)
 	var h1 := snappedf(rng.randf_range(1.0, 3.0) + (1.5 if style == 2 else 0.0), 0.1)
 	hills = [{"x": 0.0, "z": 0.0, "r": 4.2, "top": h0}, {"x": lat, "z": snappedf(dist, 0.1), "r": 4.0, "top": h1}]
 	blocks = []
 	match style:
 		1:
-			for k in 2 + rng.randi() % 3:
+			for k in 4 + rng.randi() % 4:
 				var u := rng.randf_range(0.3, 0.72)
 				blocks.append({"x": snappedf(lat * u + rng.randf_range(-4.0, 4.0), 0.1), "z": snappedf(dist * u, 0.1),
 					"r": snappedf(rng.randf_range(1.0, 1.8), 0.1), "top": snappedf(rng.randf_range(2.5, 5.0), 0.1), "kind": "rock"})
@@ -114,7 +118,7 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 			if rng.randf() < 0.6:
 				blocks.append({"x": snappedf(lat * 0.5 + rng.randf_range(-3.0, 3.0), 0.1), "z": snappedf(dist * rng.randf_range(0.4, 0.6), 0.1),
 					"r": 1.2, "top": snappedf(rng.randf_range(2.5, 4.0), 0.1), "kind": "wall"})
-	ground_top = maxf(h0, h1) + GROUND_AMP * 1.4 + 0.1
+	ground_top = maxf(h0, h1) + GROUND_AMP * 1.8 + 0.1
 	tanks = []
 	aim = []
 	for i in 2:
@@ -145,7 +149,7 @@ func wind_for(n: int) -> Vector2:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_ * 31 + n * 7919 + 17
 	var a := r.randf() * TAU
-	var s := pow(r.randf(), 0.8) * wind_max
+	var s := pow(r.randf(), 0.8) * wind_max * WIND_SCALE
 	return Vector2(snappedf(cos(a) * s, 0.1), snappedf(sin(a) * s, 0.1))
 
 func is_over() -> bool:
@@ -279,10 +283,10 @@ func _tick(s: Dictionary, real: bool) -> Dictionary:
 		var tr: Array = s.trail
 		if (tr[tr.size() - 1] as Vector3).distance_to(s.p) > 0.5:
 			tr.append(s.p)
-			if tr.size() > 70:
+			if tr.size() > 160:
 				tr.pop_front()
 	var p: Vector3 = s.p
-	if absf(p.x) > 80.0 or p.z < -25.0 or p.z > 110.0:
+	if absf(p.x) > 140.0 or p.z < -40.0 or p.z > 200.0:
 		return {"kind": "out"}
 	for k in SUB:
 		var q: Vector3 = (s.prev as Vector3).lerp(p, float(k + 1) / SUB)
@@ -412,7 +416,8 @@ func ground_h(x: float, z: float) -> float:
 		k = k * k * (3.0 - 2.0 * k)
 		h = maxf(h, float(hl.top) * k)
 		flat = maxf(flat, k)
-	var n := (_vnoise(x * 0.075, z * 0.075, 1) - 0.5) * 2.0 * GROUND_AMP + (_vnoise(x * 0.21, z * 0.21, 2) - 0.5) * 0.5 * GROUND_AMP
+	# three scales: long swells, mounds, small bumps (2026-12-09: bigger landforms for the wider valley)
+	var n := (_vnoise(x * 0.028, z * 0.028, 3) - 0.5) * 2.0 * GROUND_AMP 		+ (_vnoise(x * 0.075, z * 0.075, 1) - 0.5) * 1.1 * GROUND_AMP 		+ (_vnoise(x * 0.21, z * 0.21, 2) - 0.5) * 0.3 * GROUND_AMP
 	return h + n * (1.0 - flat)
 
 func _hash(ix: int, iz: int, salt: int) -> float:
@@ -596,5 +601,5 @@ func from_dict(d: Dictionary) -> bool:
 	ground_top = 0.0
 	for h in hills:
 		ground_top = maxf(ground_top, float(h.top))
-	ground_top += GROUND_AMP * 1.4 + 0.1
+	ground_top += GROUND_AMP * 1.8 + 0.1
 	return true
