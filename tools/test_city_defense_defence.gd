@@ -16,7 +16,18 @@ func _init() -> void:
 		e.coins = 2000
 		var want := ["drone", "tower", "civil", "auto", "cannon", "flak", "sam"]
 		var pad := 0
+		# A fortified tower needs a fortified pad (owner 2026-12-09): put it on the first one.
+		if "tower" in e.builds():
+			for fi in e.slots.size():
+				if e.slots[fi].fort and e.slots[fi].kind == "" and e.build(fi, "tower"):
+					while e.upgrade(fi):
+						pass
+					break
 		for k in want:
+			if k == "tower":
+				continue
+			while pad < e.slots.size() and e.slots[pad].kind != "":
+				pad += 1
 			if k in e.builds() and pad < e.slots.size():
 				if e.slots[pad].kind != "":
 					pad += 1
