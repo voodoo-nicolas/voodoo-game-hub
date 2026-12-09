@@ -90,6 +90,7 @@ uniform bool seams = false;
 uniform vec4 decal_col : source_color = vec4(1.0);
 // Tattoos (2026-11-27): 0 none, 1 tribal armbands, 2 rose (left thigh), 3 butterfly (lower back),
 // 4 sun (belly), 5 ankle vines, 6 tribal sleeve (left arm). Ink only shows on skin.
+uniform float define = 0.85;   // body definition on bare skin (0 = the old look)
 uniform int tat = 0;
 uniform vec4 tat_col : source_color = vec4(0.03, 0.03, 0.05, 0.95);
 varying vec3 rp;
@@ -264,12 +265,24 @@ void fragment() {
 		cloth = 1.0;
 		rim = sheen;
 	}
+	// Body definition (owner 2026-12-09: "more definition"): on bare skin the normal map
+	// is pushed deeper, its creases are shaded (a cheap cavity AO from the map's tilt),
+	// lit edges get a warm rim and the skin a soft oiled sheen, so muscles read.
+	vec3 nm = texture(normal_tex, UV).rgb;
+	float bare = 1.0 - cloth;
+	float tilt = length(nm.xy * 2.0 - 1.0);
+	float cav = smoothstep(0.08, 0.55, tilt);
+	col *= mix(1.0, 1.0 - 0.38 * cav, bare * define);
+	col = mix(col, col * vec3(1.06, 0.97, 0.92), bare * define * 0.5);
 	ALBEDO = mix(col, flash.rgb, flash.a);
-	ROUGHNESS = rough;
-	RIM = rim;
+	ROUGHNESS = mix(rough, rough * 0.85, bare * define);
+	RIM = max(rim, 0.35 * bare * define);
 	RIM_TINT = 0.7;
-	SPECULAR = 0.45;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	SPECULAR = mix(0.45, 0.52, bare * define);
+	NORMAL_MAP = nm;
+	NORMAL_MAP_DEPTH = mix(1.0, 2.2, bare * define);
+	AO = mix(1.0, 1.0 - 0.5 * cav, bare * define);
+	AO_LIGHT_AFFECT = 0.5;
 	EMISSION = fabric * cloth * glow + flash.rgb * flash.a * 0.6;
 }
 """
