@@ -11,6 +11,7 @@ const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/guess_person/menu_styles.gd")
+const GPMenu = preload("res://scripts/games/guess_person/guess_person_menu.gd")
 const HomeKit = preload("res://scripts/games/guess_person/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/guess_person/guess_person_help.gd")
@@ -184,8 +185,17 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
-		"landing": "slabs",
-		"landing_style": MenuStyles,
+		# Carousel standard, stock tier (owner 2026-12-09; guess_person_menu.gd, games/guess_person/MENU_MAP.md).
+		# Was S6 Stone Slabs until 2026-12-09: "landing": "slabs", "landing_style": MenuStyles,
+		"landing": "carousel",
+		"landing_style": GPMenu,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(GPMenu, "card_look"),
+		"pause_look": Callable(GPMenu, "pause_look"),
+		"card_restyle": Callable(GPMenu, "card_restyle"),
+		"records_hero": "Wins",
+		"thread": _menu_thread,
 		"title_colors": [Color("ffd23d"), Color("ff8a3d"), Color("ff5c8a")],
 		"landing_colors": [Color("1a1030"), Color("301a50")],
 		"menu_color": Color("ffd23d"),
@@ -198,9 +208,9 @@ func _build_ui() -> void:
 		"hide_title": true,
 		"cover_badge": _make_badge,
 		"modes": [
-			{"text": "▶  " + tr("Easy"), "sub": "Vs CPU", "action": _start.bind(0)},
-			{"text": "▶  " + tr("Normal"), "sub": "Vs CPU", "action": _start.bind(1)},
-			{"text": "▶  " + tr("Hard"), "sub": "Vs CPU", "action": _start.bind(2)},
+			{"text": "▶  " + tr("Easy"), "sub": "Vs CPU", "key": "easy", "action": _start.bind(0)},
+			{"text": "▶  " + tr("Normal"), "sub": "Vs CPU", "key": "normal", "action": _start.bind(1)},
+			{"text": "▶  " + tr("Hard"), "sub": "Vs CPU", "key": "hard", "action": _start.bind(2)},
 		],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
@@ -1047,6 +1057,12 @@ func _draw_home_logo(c: Control) -> void:
 		c.draw_texture_rect(tex, Rect2((c.size - ds) / 2.0, ds), false)
 		return
 	_draw_cards_logo(c)
+
+## The carousel thread for the kit's cards (Records, Options, How to Play): fanned face cards.
+func _menu_thread() -> Control:
+	var h = GPMenu.Hand.new()
+	h.g = self
+	return h
 
 func _make_badge() -> Control:
 	badge = SkullBadge.new()
