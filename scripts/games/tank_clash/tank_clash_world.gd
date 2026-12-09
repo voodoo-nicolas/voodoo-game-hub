@@ -169,6 +169,15 @@ func _mat(col: Color, rough: float = 0.8, metal: float = 0.0, glow: bool = false
 		m.emission = col
 		m.emission_energy_multiplier = 1.5
 	if _tank_look:
+		# Weathered paint (realism pass, 2026-12-09): a mottled noise over every part.
+		m.albedo_texture = _noise_tex("metal")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3(0.7, 0.7, 0.7)
+		m.normal_enabled = true
+		m.normal_texture = _noise_tex("metal_n")
+		m.normal_scale = 0.35
+		m.metallic = maxf(m.metallic, 0.25)
+		m.roughness = minf(m.roughness, 0.7)
 		# Tanks stand out from the land (owner 2026-12-09): a bright rim and a dark outline.
 		m.rim_enabled = true
 		m.rim = 0.7
@@ -177,7 +186,7 @@ func _mat(col: Color, rough: float = 0.8, metal: float = 0.0, glow: bool = false
 		ol.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		ol.cull_mode = BaseMaterial3D.CULL_FRONT
 		ol.grow = true
-		ol.grow_amount = 0.035
+		ol.grow_amount = 0.022
 		ol.albedo_color = Color(0.04, 0.04, 0.05) if not voodoo else Color(0.9, 0.3, 1.0)
 		m.next_pass = ol
 	return m
@@ -353,6 +362,12 @@ func _build_land(r: RandomNumberGenerator) -> void:
 	m.vertex_color_use_as_albedo = true
 	m.roughness = 1.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_texture = _noise_tex("ground")   # grass / soil mottling over the vertex colours
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(0.12, 0.12, 0.12)
+	m.normal_enabled = true
+	m.normal_texture = _noise_tex("ground_n")
+	m.normal_scale = 0.8
 	land.material_override = m
 	level.add_child(land)
 
@@ -431,7 +446,13 @@ func _rock(r: RandomNumberGenerator, size: Vector3, col: Color, lump := 0.3, det
 	mi.mesh = st.commit()
 	mi.scale = size
 	mi.rotation.y = r.randf() * TAU
-	mi.material_override = _mat(col, 1.0)
+	var rm := _mat(col, 1.0)
+	rm.normal_enabled = true
+	rm.normal_texture = _noise_tex("ground_n")
+	rm.uv1_triplanar = true
+	rm.uv1_scale = Vector3(0.6, 0.6, 0.6)
+	rm.albedo_texture = _noise_tex("ground")
+	mi.material_override = rm
 	return mi
 
 ## A low-poly tree: a trunk and two lumpy crowns.
@@ -609,6 +630,20 @@ func _build_tanks() -> void:
 							_box(flag_node, Vector3(0.02, fh / 3.0, fw2 / 4.0), Vector3(0, fh / 2.0 - (b2 + 0.5) * fh / 3.0, -(a + 0.5) * fw2 / 4.0), cols[(a + b2) % 2], 0.9, 0.0)
 		tank_nodes.append([root, turret, pivot, flare, flag_node])
 	_tank_look = false
+	damage_fx.clear()
+	for i in 2:   # a hurt tank smokes (more as it weakens), a badly hurt one burns too
+		var root2: Node3D = tank_nodes[i][0]
+		var sm := _emit(Vector3.ZERO, {"tex": _tex("puff"), "amount": 18, "life": 3.0, "dir": Vector3.UP, "spread": 15.0, "vel": [1.2, 2.4],
+			"scale": [0.7, 1.2], "grow": 3.0, "ramp": [Color(0.1, 0.09, 0.08, 0.0), Color(0.12, 0.11, 0.1, 0.75), Color(0.4, 0.38, 0.36, 0.0)], "grav": Vector3(0, 0.4, 0), "explode": 0.0})
+		var fl := _emit(Vector3.ZERO, {"tex": _tex("puff"), "add": true, "amount": 14, "life": 0.6, "dir": Vector3.UP, "spread": 20.0, "vel": [1.0, 2.5],
+			"scale": [0.5, 0.9], "sphere": 0.3, "ramp": [Color(1, 0.8, 0.4, 1), Color(1, 0.35, 0.08, 0.7), Color(0.2, 0.05, 0, 0)], "grav": Vector3(0, 1.5, 0), "explode": 0.0})
+		for e in [sm, fl]:
+			fx = fx.filter(func(f): return f.n != e)   # these stay: not timed effects
+			(e as CPUParticles3D).one_shot = false
+			(e as CPUParticles3D).emitting = false
+			e.reparent(root2, false)
+			e.position = Vector3(-0.4, engine.TRACK_H + engine.HULL.y + 0.3, -0.6)
+		damage_fx.append([sm, fl])
 
 # ---------- per frame ----------
 
@@ -631,6 +666,14 @@ func tick(delta: float, st: Dictionary) -> void:
 		turret.rotation.y = lerp_angle(turret.rotation.y, -deg_to_rad(engine.yaw_of(i)), minf(1.0, delta * 10.0))
 		pivot.rotation.x = lerp_angle(pivot.rotation.x, -deg_to_rad(engine.angle_of(i)), minf(1.0, delta * 10.0))
 		recoil[i] = maxf(0.0, recoil[i] - delta * 2.5)
+		if i < damage_fx.size():
+			var hpk: float = float(engine.tanks[i].hp) / float(engine.tanks[i].get("max", engine.MAX_HP))
+			var smk: CPUParticles3D = damage_fx[i][0]
+			var fir: CPUParticles3D = damage_fx[i][1]
+			if smk.emitting != (hpk < 0.65):
+				smk.emitting = hpk < 0.65
+			if fir.emitting != (hpk < 0.3):
+				fir.emitting = hpk < 0.3
 		var rk: float = recoil[i] * recoil[i]
 		pivot.position.z = 0.3 - rk * 0.4          # the barrel kicks back
 		root.rotation.x = -rk * 0.07                # the hull rocks on its tracks
@@ -715,109 +758,249 @@ func _seg(a: Vector3, b: Vector3, eye: Vector3, w: float, col: Color) -> void:
 		guide_mesh.surface_add_vertex(p)
 
 var recoil := [0.0, 0.0]
+var damage_fx: Array = []   # per tank: [smoke, fire] emitters
 
-## Tank i fires: recoil, a muzzle flash and a puff of smoke at the barrel's end.
+## Tank i fires: recoil, a muzzle flash, a cone of gun smoke and dust kicked up round the tank.
 func fire_fx(i: int) -> void:
 	recoil[i] = 1.0
 	var mp: Vector3 = engine.muzzle(i)
 	var dv: Vector3 = engine.direction(i, engine.yaw_of(i), engine.angle_of(i))
-	_fx_ball(mp, 0.45, Color(1.0, 0.85, 0.4) if not voodoo else Color(0.3, 1.0, 0.6), 0.15, "flash", dv * 4.0, 2.2)
-	for k in 3:
-		_fx_ball(mp + dv * 0.3 * k, 0.35, Color(0.6, 0.58, 0.55, 0.6), 1.2, "smoke", dv * (2.0 - k * 0.5) + Vector3(0, 0.6, 0), 2.4)
+	var flash := Color(1.0, 0.8, 0.4) if not voodoo else Color(0.3, 1.0, 0.6)
+	_emit(mp, {"tex": _tex("soft"), "add": true, "amount": 10, "life": 0.18, "dir": dv, "spread": 25.0, "vel": [2.0, 8.0],
+		"scale": [0.8, 1.6], "ramp": [Color(1, 1, 0.9, 1), flash, Color(flash, 0)], "grav": Vector3.ZERO})
+	_emit(mp, {"tex": _tex("puff"), "amount": 14, "life": 1.8, "dir": dv, "spread": 30.0, "vel": [1.5, 6.0], "damp": 3.0,
+		"scale": [0.9, 1.8], "grow": 2.5, "ramp": [Color(0.75, 0.72, 0.68, 0.55), Color(0.6, 0.58, 0.55, 0.0)], "grav": Vector3(0, 0.6, 0)})
+	var b: Vector3 = engine.base(i)
+	_emit(b + Vector3(0, 0.3, 0), {"tex": _tex("puff"), "amount": 16, "life": 1.4, "dir": Vector3.UP, "spread": 90.0, "vel": [1.0, 3.0], "damp": 2.0,
+		"box": Vector3(1.8, 0.1, 2.0), "scale": [0.8, 1.4], "grow": 2.0, "ramp": [Color((mood.dirt as Color).lightened(0.25), 0.45), Color((mood.dirt as Color).lightened(0.3), 0.0)], "grav": Vector3(0, 0.2, 0)})
 	shake = maxf(shake, 0.35)
 
-## An explosion (owner 2026-12-09: "better explosions"): a light flash, a fireball,
-## sparks and dirt flung out under gravity, rising smoke puffs, a dust ring along
-## the ground and a scorch mark left where it burst. Plain meshes, no particle nodes.
+## An explosion (owner 2026-12-09: "more realistic: fire, smoke, dirt splatter, mud spots,
+## particles"): light flash, a billowing fireball of soft sprites, sparks, clods of dirt and
+## a spray of soil thrown out, a dust skirt rolling along the ground, a column of dark smoke
+## drifting with the wind, and a crater with mud splatters left on the ground (decals).
 func burst(p: Vector3, big: bool) -> void:
-	var sc := 1.5 if big else 1.0   # 2026-12-09: bigger (seen from 100 m now)
-	var fire := Color(1.0, 0.62, 0.2) if not voodoo else Color(0.25, 1.0, 0.6)
-	var smoke := Color(0.22, 0.2, 0.18, 0.75) if not voodoo else Color(0.4, 0.15, 0.6, 0.75)
+	var sc := 1.5 if big else 1.0
+	var fire := Color(1.0, 0.55, 0.15) if not voodoo else Color(0.25, 1.0, 0.6)
+	var dirt: Color = mood.dirt
+	var w3 := Vector3(engine.wind_vec().x, 0, engine.wind_vec().z)
 	var light := OmniLight3D.new()
 	light.light_color = fire
 	light.omni_range = 18.0 * sc
 	light.light_energy = 8.0
 	light.position = p + Vector3(0, 1.0, 0)
 	add_child(light)
-	fx.append({"n": light, "age": 0.0, "life": 0.35, "kind": "light"})
-	_fx_ball(p + Vector3(0, 0.4, 0), 1.0 * sc, Color(1.0, 0.95, 0.7), 0.18, "flash", Vector3.ZERO, 2.6)
-	_fx_ball(p + Vector3(0, 0.6, 0), 1.3 * sc, fire, 0.55, "fire", Vector3(0, 1.5, 0), 1.8)
-	# fire lobes billowing out and up, a white shock shell, a rising mushroom of dark smoke
-	for k in (5 if big else 3):
-		var a2 := randf() * TAU
-		var dirv := Vector3(cos(a2), randf_range(0.6, 1.4), sin(a2))
-		_fx_ball(p + dirv * 0.5 * sc, randf_range(0.6, 0.9) * sc, fire.lerp(Color(1, 0.35, 0.1), randf()), randf_range(0.5, 0.8), "fire", dirv * 3.0 * sc, 1.6)
-	_fx_ball(p + Vector3(0, 0.3, 0), 1.0 * sc, Color(1, 1, 1, 0.35), 0.3, "shock", Vector3.ZERO, 6.0)
-	for k in (4 if big else 2):
-		_fx_ball(p + Vector3(randf_range(-0.4, 0.4), 1.5 + k * 1.2, randf_range(-0.4, 0.4)) * sc, randf_range(0.9, 1.3) * sc, Color(0.12, 0.11, 0.1, 0.85) if not voodoo else smoke,
-			randf_range(2.6, 3.4), "smoke", Vector3(0, randf_range(2.0, 3.2), 0) + Vector3(engine.wind_vec().x, 0, engine.wind_vec().z) * 0.5, 2.6)
-	# glowing embers that arc out and fade
-	for k in (12 if big else 7):
-		var em := MeshInstance3D.new()
-		var es := SphereMesh.new()
-		es.radius = 0.07 * sc
-		es.height = 0.14 * sc
-		es.radial_segments = 4
-		es.rings = 2
-		em.mesh = es
-		em.material_override = _mat(Color(1.0, 0.75, 0.3) if not voodoo else Color(0.4, 1.0, 0.7), 0.5, 0.0, true)
-		em.position = p + Vector3(0, 0.5, 0)
-		em.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(em)
-		var a3 := randf() * TAU
-		fx.append({"n": em, "age": 0.0, "life": randf_range(0.8, 1.6), "kind": "debris", "v": Vector3(cos(a3) * randf_range(3, 9), randf_range(6, 13), sin(a3) * randf_range(3, 9)) * sc, "spin": Vector3.ZERO})
-	for k in (14 if big else 9):
-		var a := randf() * TAU
-		var up := randf_range(4.0, 9.0) * sc
-		var out := randf_range(2.0, 6.0) * sc
-		var v := Vector3(cos(a) * out, up, sin(a) * out)
-		var chunk := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3.ONE * randf_range(0.1, 0.24) * sc
-		chunk.mesh = bm
-		var hot := k % 3 == 0
-		chunk.material_override = _mat(fire if hot else (mood.dirt as Color).darkened(0.3), 0.9, 0.0, hot)
-		chunk.position = p + Vector3(0, 0.3, 0)
-		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(chunk)
-		fx.append({"n": chunk, "age": 0.0, "life": randf_range(0.9, 1.4), "kind": "debris", "v": v, "spin": Vector3(randf(), randf(), randf()) * 9.0})
-	for k in (6 if big else 4):
-		var off := Vector3(randf_range(-0.8, 0.8), randf_range(0.2, 0.8), randf_range(-0.8, 0.8)) * sc
-		_fx_ball(p + off, randf_range(0.7, 1.1) * sc, smoke, randf_range(1.6, 2.4), "smoke", Vector3(randf_range(-0.4, 0.4), randf_range(1.0, 2.0), randf_range(-0.4, 0.4)) + Vector3(engine.wind_vec().x, 0, engine.wind_vec().z) * 0.4, 2.2)
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.75
-	tm.outer_radius = 1.0
-	ring.mesh = tm
-	var rm := StandardMaterial3D.new()
-	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rm.albedo_color = Color((mood.dirt as Color).lightened(0.3), 0.6)
-	ring.material_override = rm
-	ring.scale = Vector3(1, 0.25, 1)
-	ring.position = Vector3(p.x, engine.ground_h(p.x, p.z) + 0.2, p.z)
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
-	fx.append({"n": ring, "age": 0.0, "life": 0.7, "kind": "ring", "size": 4.5 * sc})
-	var gy: float = engine.ground_h(p.x, p.z)
-	if absf(p.y - gy) < 0.6 and level:   # a scorch mark stays on the ground until the next fight
-		var mark := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 1.3 * sc
-		cm.bottom_radius = 1.3 * sc
-		cm.height = 0.04
-		cm.radial_segments = 14
-		mark.mesh = cm
-		var mm := StandardMaterial3D.new()
-		mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mm.albedo_color = Color(0.08, 0.06, 0.05, 0.7)
-		mm.roughness = 1.0
-		mark.material_override = mm
-		mark.position = Vector3(p.x, gy + 0.03, p.z)
-		mark.scale = Vector3(1.0, 1.0, randf_range(0.7, 1.0))
-		mark.rotation.y = randf() * TAU
-		level.add_child(mark)
+	fx.append({"n": light, "age": 0.0, "life": 0.45, "kind": "light"})
+	# fireball: hot core, then orange, then sooty
+	_emit(p + Vector3(0, 0.5, 0), {"tex": _tex("puff"), "add": true, "amount": int(28 * sc), "life": 0.8, "dir": Vector3.UP, "spread": 80.0,
+		"vel": [2.0, 7.0 * sc], "damp": 5.0, "sphere": 0.6 * sc, "scale": [1.2 * sc, 2.4 * sc], "grow": 1.8,
+		"ramp": [Color(1, 0.95, 0.75, 1), fire, Color(0.6, 0.15, 0.05, 0.6), Color(0.1, 0.05, 0.02, 0)], "grav": Vector3(0, 2.0, 0)})
+	# sparks streaking out
+	_emit(p + Vector3(0, 0.4, 0), {"tex": _tex("soft"), "add": true, "amount": int(36 * sc), "life": 1.0, "dir": Vector3.UP, "spread": 75.0,
+		"vel": [8.0, 18.0 * sc], "scale": [0.12, 0.25], "stretch": true, "ramp": [Color(1, 0.9, 0.6, 1), Color(1, 0.5, 0.1, 0)], "grav": Vector3(0, -12, 0)})
+	# clods of dirt
+	_emit(p + Vector3(0, 0.3, 0), {"mesh": "clod", "col": dirt.darkened(0.25), "amount": int(30 * sc), "life": 1.6, "dir": Vector3.UP, "spread": 60.0,
+		"vel": [5.0, 13.0 * sc], "scale": [0.6, 1.6], "grav": Vector3(0, -14, 0), "spin": true})
+	# fine soil spray
+	_emit(p + Vector3(0, 0.3, 0), {"tex": _tex("puff"), "amount": int(24 * sc), "life": 1.3, "dir": Vector3.UP, "spread": 35.0,
+		"vel": [6.0, 14.0 * sc], "damp": 2.0, "scale": [0.5, 1.0], "grow": 1.8, "ramp": [Color(dirt.darkened(0.2), 0.9), Color(dirt, 0.0)], "grav": Vector3(0, -9, 0)})
+	# dust skirt rolling out along the ground
+	_emit(p + Vector3(0, 0.4, 0), {"tex": _tex("puff"), "amount": int(20 * sc), "life": 2.2, "dir": Vector3.UP, "spread": 88.0, "flat": true,
+		"vel": [4.0, 8.0 * sc], "damp": 4.0, "scale": [1.4 * sc, 2.4 * sc], "grow": 2.2, "ramp": [Color(dirt.lightened(0.3), 0.6), Color(dirt.lightened(0.35), 0.0)], "grav": w3 * 0.3})
+	# smoke column
+	_emit(p + Vector3(0, 1.2, 0), {"tex": _tex("puff"), "amount": int(26 * sc), "life": 4.5, "dir": Vector3.UP, "spread": 18.0, "explode": 0.55,
+		"vel": [2.0, 4.5], "damp": 0.6, "sphere": 0.8 * sc, "scale": [1.5 * sc, 2.6 * sc], "grow": 2.8,
+		"ramp": [Color(0.08, 0.07, 0.06, 0.0), Color(0.1, 0.09, 0.08, 0.85) if not voodoo else Color(0.35, 0.12, 0.5, 0.8), Color(0.35, 0.33, 0.3, 0.0)], "grav": Vector3(0, 0.5, 0) + w3 * 0.5})
+	_fx_ball(p + Vector3(0, 0.3, 0), 1.0 * sc, Color(1, 1, 1, 0.3), 0.3, "shock", Vector3.ZERO, 6.0)
+	_marks(p, sc)
 	shake = 1.2 if big else 0.6
+
+## A crater and mud splatters left on the ground (Decals; the web build draws none).
+func _marks(p: Vector3, sc: float) -> void:
+	var gy: float = engine.ground_h(p.x, p.z)
+	if absf(p.y - gy) > 1.0 or level == null:
+		return
+	var spots: Array = [[Vector3(p.x, gy, p.z), 3.2 * sc, "crater"]]
+	for k in randi_range(4, 7):
+		var a := randf() * TAU
+		var d := randf_range(1.5, 4.5) * sc
+		spots.append([Vector3(p.x + cos(a) * d, 0, p.z + sin(a) * d), randf_range(0.6, 1.4) * sc, "splat"])
+	for sp in spots:
+		var at: Vector3 = sp[0]
+		at.y = engine.ground_h(at.x, at.z)
+		var dc := Decal.new()
+		dc.texture_albedo = _tex(str(sp[2]))
+		dc.size = Vector3(sp[1], 2.0, sp[1])
+		dc.modulate = Color(0.25, 0.18, 0.12) if str(sp[2]) == "splat" else Color(0.9, 0.85, 0.8)
+		dc.position = at
+		dc.rotation.y = randf() * TAU
+		dc.cull_mask = 1
+		level.add_child(dc)
+
+## Seamless noise textures (made on a thread by Godot): "metal" / "ground" mottling,
+## "metal_n" / "ground_n" bumps as normal maps.
+func _noise_tex(kind: String) -> Texture2D:
+	if _texs.has(kind):
+		return _texs[kind]
+	var nt := NoiseTexture2D.new()
+	nt.width = 256
+	nt.height = 256
+	nt.seamless = true
+	var fn := FastNoiseLite.new()
+	fn.seed = kind.hash()
+	fn.fractal_octaves = 4
+	fn.frequency = 0.02 if kind.begins_with("ground") else 0.035
+	nt.noise = fn
+	if kind.ends_with("_n"):
+		nt.as_normal_map = true
+		nt.bump_strength = 4.0 if kind.begins_with("ground") else 2.0
+	else:
+		var g := Gradient.new()
+		g.set_color(0, Color(0.72, 0.72, 0.7) if kind == "ground" else Color(0.8, 0.79, 0.76))
+		g.set_color(1, Color(1.0, 1.0, 0.98) if kind == "ground" else Color(1.0, 1.0, 1.0))
+		nt.color_ramp = g
+	_texs[kind] = nt
+	return nt
+
+# ---------- particles ----------
+
+var _texs := {}
+
+## Soft sprites made once in code: "soft" (round glow), "puff" (cloudy smoke ball),
+## "splat" (irregular mud blob with droplets), "crater" (scorched pit with a lighter rim).
+func _tex(kind: String) -> Texture2D:
+	if _texs.has(kind):
+		return _texs[kind]
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var fn := FastNoiseLite.new()
+	fn.seed = kind.hash()
+	fn.frequency = 0.09
+	var drops: Array = []
+	if kind == "splat":
+		for k in 9:
+			var a := randf() * TAU
+			drops.append([Vector2(cos(a), sin(a)) * randf_range(0.45, 0.85), randf_range(0.05, 0.12)])
+	for y in n:
+		for x in n:
+			var u := Vector2(x + 0.5, y + 0.5) / n * 2.0 - Vector2.ONE
+			var r := u.length()
+			var nz := fn.get_noise_2d(x, y) * 0.5 + 0.5
+			var c := Color(1, 1, 1, 0)
+			match kind:
+				"soft":
+					c.a = pow(clampf(1.0 - r, 0.0, 1.0), 2.0)
+				"puff":
+					var f := clampf(1.0 - r, 0.0, 1.0)
+					c.a = clampf(f * f * (0.5 + nz * 0.9), 0.0, 1.0)
+					c = Color(0.85 + nz * 0.15, 0.85 + nz * 0.15, 0.85 + nz * 0.15, c.a)
+				"splat":
+					var edge := 0.42 + (nz - 0.5) * 0.35
+					var a2 := 1.0 if r < edge else 0.0
+					for d in drops:
+						if u.distance_to(d[0]) < float(d[1]):
+							a2 = 1.0
+					c = Color(1, 1, 1, a2 * 0.85)
+				"crater":
+					var e := r + (nz - 0.5) * 0.25
+					var dark := clampf(1.0 - e / 0.55, 0.0, 1.0)
+					var rim := clampf(1.0 - absf(e - 0.62) / 0.12, 0.0, 1.0)
+					var out := clampf(1.0 - (e - 0.62) / 0.35, 0.0, 1.0) if e > 0.62 else 1.0
+					c = Color(0.05, 0.04, 0.03).lerp(Color(0.45, 0.36, 0.25), rim * 0.8)
+					c.a = clampf(maxf(dark, rim * 0.7) * out + (0.35 * out if e < 0.9 else 0.0), 0.0, 0.92)
+			img.set_pixel(x, y, c)
+	var t := ImageTexture.create_from_image(img)
+	_texs[kind] = t
+	return t
+
+## One burst of particles that frees itself. o: "tex" or "mesh" ("clod"), "add" (glow),
+## "amount", "life", "dir", "spread", "vel" [min, max], "damp", "sphere" / "box" (emission),
+## "scale" [min, max], "grow" (end size / start), "ramp" [colours], "col", "grav",
+## "stretch" (sparks), "spin", "flat" (spray sideways), "explode" (0..1, default 1).
+func _emit(at: Vector3, o: Dictionary) -> CPUParticles3D:
+	var pt := CPUParticles3D.new()
+	pt.one_shot = true
+	pt.amount = maxi(1, int(o.get("amount", 10)))
+	pt.lifetime = float(o.get("life", 1.0))
+	pt.explosiveness = float(o.get("explode", 1.0))
+	pt.randomness = 0.5
+	pt.local_coords = false
+	pt.direction = o.get("dir", Vector3.UP)
+	pt.spread = float(o.get("spread", 45.0))
+	if o.get("flat", false):
+		pt.flatness = 0.85
+	var v: Array = o.get("vel", [1.0, 3.0])
+	pt.initial_velocity_min = float(v[0])
+	pt.initial_velocity_max = float(v[1])
+	pt.damping_min = float(o.get("damp", 0.0)) * 0.6
+	pt.damping_max = float(o.get("damp", 0.0))
+	pt.gravity = o.get("grav", Vector3(0, -9.8, 0))
+	if o.has("sphere"):
+		pt.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		pt.emission_sphere_radius = float(o.sphere)
+	elif o.has("box"):
+		pt.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		pt.emission_box_extents = o.box
+	var sc: Array = o.get("scale", [1.0, 1.0])
+	pt.scale_amount_min = float(sc[0])
+	pt.scale_amount_max = float(sc[1])
+	var grow := float(o.get("grow", 1.0))
+	var cv := Curve.new()
+	if grow > 1.0:
+		cv.max_value = grow
+		cv.add_point(Vector2(0, 0.4))
+		cv.add_point(Vector2(1, grow), 0.0, 0.0)
+	else:
+		cv.add_point(Vector2(0, 1))
+		cv.add_point(Vector2(1, 0.6))
+	pt.scale_amount_curve = cv
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	if o.has("mesh"):
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.22, 0.16, 0.2)
+		m.albedo_color = o.get("col", Color(0.3, 0.2, 0.1))
+		m.roughness = 1.0
+		bm.material = m
+		pt.mesh = bm
+		pt.color = Color.WHITE
+		if o.get("spin", false):
+			pt.particle_flag_rotate_y = true
+			pt.angular_velocity_min = -360.0
+			pt.angular_velocity_max = 360.0
+	else:
+		var qm := QuadMesh.new()
+		qm.size = Vector2.ONE
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.albedo_texture = o.get("tex")
+		m.disable_receive_shadows = true
+		if o.get("add", false):
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		if o.get("stretch", false):
+			pt.particle_flag_align_y = true
+			qm.size = Vector2(0.4, 2.2)
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		else:
+			pt.angle_min = 0.0
+			pt.angle_max = 360.0
+		qm.material = m
+		pt.mesh = qm
+	if o.has("ramp"):
+		var gr := Gradient.new()
+		var cols: Array = o.ramp
+		gr.offsets = PackedFloat32Array()
+		gr.colors = PackedColorArray()
+		for k in cols.size():
+			gr.add_point(float(k) / maxf(1.0, cols.size() - 1.0), cols[k])
+		pt.color_ramp = gr
+	pt.position = at
+	pt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pt)
+	pt.emitting = true
+	fx.append({"n": pt, "age": 0.0, "life": pt.lifetime * 1.6 + 0.2, "kind": "node"})
+	return pt
 
 func _fx_ball(p: Vector3, rad: float, col: Color, life: float, kind: String, v: Vector3, grow: float) -> void:
 	var n := MeshInstance3D.new()
@@ -850,6 +1033,8 @@ func _tick_fx(delta: float) -> void:
 		var node: Node3D = f.n
 		var k: float = clampf(f.age / f.life, 0.0, 1.0)
 		match str(f.kind):
+			"node":
+				pass
 			"light":
 				(node as OmniLight3D).light_energy = 6.0 * (1.0 - k) * (1.0 - k)
 			"debris":
