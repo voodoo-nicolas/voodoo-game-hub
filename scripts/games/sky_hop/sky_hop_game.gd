@@ -2,6 +2,10 @@ extends Control
 
 ## Sky Hop: hold the left or right side of the screen to steer the bouncing
 ## hopper from platform to platform, as high as it can go.
+## 🗼 Reloaded (owner 2026-12-08): a 3D stone tower in the sky to climb, level by
+## level, each tower taller and harder, with trapdoors, spikes, crumbling and
+## sliding stones, bounce mushrooms, rings and power-ups (sky_hop_tower.gd engine,
+## sky_hop_world.gd 3D scene). Progress = the furthest level, in RL_PATH.
 
 const ShEngine = preload("res://scripts/games/sky_hop/sky_hop_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -17,6 +21,10 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/sky_hop/sky_hop_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://sky_hop_save.json"
+const RL_PATH := "user://sky_hop_reloaded.json"
+const Tower = preload("res://scripts/games/sky_hop/sky_hop_tower.gd")
+const World = preload("res://scripts/games/sky_hop/sky_hop_world.gd")
+const POWER_NAMES := {"rocket": "🚀 Rocket!", "shield": "🛡 Shield!", "feather": "🪶 Feather jumps!", "magnet": "🧲 Ring magnet!", "heart": "❤ Extra heart!"}
 
 const KIND_COLORS := {"plain": Color("29e6ff"), "move": Color("9b4dff"), "crumble": Color("ff4f9a"), "spring": Color("7dff3a")}
 const HOPPER := Color("ffae2b")
@@ -33,11 +41,25 @@ var face: float = 1.0
 var field: Control
 var score_label: Label
 var end_dialog: Control
+var mode := "classic"        # "classic" or "reloaded"
+var tower                    # sky_hop_tower.gd
+var world                    # sky_hop_world.gd
+var view_box: SubViewportContainer
+var win_dialog: Control
+var rl := {"level": 1}       # Reloaded progress: the furthest level reached
+var play_level := 1
+var toast := ""
+var toast_t := 0.0
+var skin := "classic"
 
 func _ready() -> void:
 	preload("res://scripts/games/sky_hop/sky_hop_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = ShEngine.new()
+	tower = Tower.new()
+	var d = SaveUtil.read(RL_PATH)
+	if d is Dictionary:
+		rl["level"] = maxi(1, int(d.get("level", 1)))
 	_build_ui()
 	engine.reset()
 
@@ -49,6 +71,20 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	add_child(HomeKit.backdrop())
+	# Reloaded: the 3D tower behind the HUD (hidden in Classic).
+	view_box = SubViewportContainer.new()
+	view_box.stretch = true
+	view_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_box.visible = false
+	add_child(view_box)
+	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_2X
+	view_box.add_child(vp)
+	world = World.new()
+	vp.add_child(world)
+	world.setup(tower)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -93,10 +129,16 @@ func _build_ui() -> void:
 	fm.add_child(field)
 
 	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _new_game},
+		{"text": tr("Play Again"), "action": _again},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	win_dialog = UI.build_dialog("", [
+		{"text": tr("▶ Next level"), "action": _next_level},
+		{"text": tr("Play Again"), "action": _again},
+		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
+	], true)
+	add_child(win_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -115,6 +157,7 @@ func _build_ui() -> void:
 		"subtitle": "Bounce up and up. Hold a side of the screen to steer.",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "▶  " + tr("Play"), "sub": "How high can you hop?", "action": _new_game}],
+		"play": [{"text": "🗼  " + tr("Reloaded"), "sub": "Climb a 3D sky tower, level by level", "action": _start_reloaded}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -132,12 +175,51 @@ func _build_ui() -> void:
 # ---------- game flow ----------
 
 func _new_game() -> void:
+	mode = "classic"
+	_begin()
+
+func _start_reloaded() -> void:
+	mode = "reloaded"
+	play_level = int(rl.level)
+	_begin()
+
+func _next_level() -> void:
+	mode = "reloaded"
+	play_level = int(tower.level) + 1
+	_begin()
+
+## Play Again / Restart: the same mode (Reloaded: the same level).
+func _again() -> void:
+	if mode == "reloaded":
+		play_level = int(tower.level)
+	_begin()
+
+func _begin() -> void:
 	SaveUtil.delete(SAVE_PATH)
-	engine.reset()
+	view_box.visible = mode == "reloaded"
+	var rf := get_node_or_null("RetroFilter") as CanvasItem
+	if rf:
+		rf.visible = mode != "reloaded"
+	if mode == "reloaded":
+		tower.reset(play_level)
+		world.build()
+	else:
+		engine.reset()
 	started = true
 	steer = 0.0
+	toast_t = 0.0
 	end_dialog.visible = false
-	score_label.text = "0"
+	win_dialog.visible = false
+	_update_score()
+
+func _update_score() -> void:
+	if mode == "reloaded":
+		var t := tr("Level %d") % tower.level + "  " + "❤".repeat(maxi(0, tower.hearts)) + "  ◎ %d" % tower.coins
+		if tower.shield:
+			t += " 🛡"
+		score_label.text = t
+	else:
+		score_label.text = str(engine.score())
 
 func _on_field_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -159,6 +241,14 @@ func _process(delta: float) -> void:
 	var s: float = steer if steer != 0.0 else key_steer
 	if s != 0.0:
 		face = s
+	# The kit's Classic retro filter snaps colours to flat arcade tones (it washed the
+	# 3D sky out): Reloaded plays without it, like Sky Strike RELOADED.
+	var rf := get_node_or_null("RetroFilter") as CanvasItem
+	if rf:
+		rf.visible = mode != "reloaded"
+	if mode == "reloaded":
+		_process_reloaded(delta, s)
+		return
 	var ev: Array = engine.step(delta, s)
 	squash = maxf(0.0, squash - delta * 4.0)
 	for e in ev:
@@ -176,14 +266,78 @@ func _process(delta: float) -> void:
 	score_label.text = str(engine.score())
 	field.queue_redraw()
 
+func _process_reloaded(delta: float, s: float) -> void:
+	toast_t = maxf(0.0, toast_t - delta)
+	for e in tower.step(delta, s):
+		match e:
+			"bounce":
+				world.bounce()
+				_sfx("jump")
+			"spring":
+				world.bounce()
+				world.flash_mushroom(tower.last_land)
+				_sfx("powerup")
+			"crumble":
+				_sfx("hit")
+			"coin":
+				_sfx("pickup")
+			"hurt", "fall":
+				_sfx("hit")
+				_vibrate(80)
+				_show_toast(tr("Ouch!") if e == "hurt" else tr("You fell!"))
+			"shield":
+				_sfx("powerup")
+				_show_toast(tr("🛡 Shield saved you!"))
+			"win":
+				_level_won()
+			"over":
+				_game_over()
+			_:
+				if str(e).begins_with("power:"):
+					_sfx("powerup")
+					_show_toast(tr(POWER_NAMES.get(str(e).substr(6), "")))
+	world.update(delta)
+	_update_score()
+	field.queue_redraw()
+
+func _show_toast(t: String) -> void:
+	toast = t
+	toast_t = 1.6
+
+func _level_won() -> void:
+	started = false
+	steer = 0.0
+	var lv: int = tower.level
+	if lv + 1 > int(rl.level):
+		rl["level"] = lv + 1
+		SaveUtil.write(RL_PATH, rl)
+	var msg := tr("Level %d cleared!") % lv + "\n" + tr("Rings: %d") % tower.coins + "\n" + tr("Score: %d") % tower.score()
+	if info:
+		info.add("Towers climbed")
+		info.high("Best level (Reloaded)", lv)
+		if info.high("Best score", tower.score()):
+			msg += "\n" + tr("New best!")
+	_sfx("win")
+	win_dialog.get_meta("message_label").text = msg
+	win_dialog.visible = true
+	world.update(0.016)
+
+func _vibrate(ms: int) -> void:
+	var st = get_node_or_null("/root/Settings")
+	if st and st.has_method("vibrate"):
+		st.vibrate(ms)
+
 func _game_over() -> void:
 	started = false
 	steer = 0.0
 	SaveUtil.delete(SAVE_PATH)
+	var sc: int = tower.score() if mode == "reloaded" else engine.score()
 	var msg := tr("You fell!") + "\n" + tr("Height: %d") % engine.score()
+	if mode == "reloaded":
+		msg = tr("Out of hearts!") + "\n" + tr("Level %d: %d%% of the tower") % [tower.level, int(tower.progress() * 100.0)]
 	if info:
 		info.add("Games played")
-		if info.high("Best score", engine.score()):
+		if info.high("Best score", sc):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
 	_sfx("lose")
@@ -201,6 +355,9 @@ func _to_screen(x: float, y: float) -> Vector2:
 	return Vector2(ox + x * k, field.size.y - (y - engine.cam) * k)
 
 func _draw_field() -> void:
+	if mode == "reloaded":
+		_draw_reloaded_hud()
+		return
 	var k := _scale()
 	field.draw_rect(Rect2(Vector2.ZERO, field.size), Color(0.01, 0.015, 0.045))
 	# Height marks every 100.
@@ -237,6 +394,30 @@ func _draw_field() -> void:
 	if started and engine.best < 20.0:
 		field.draw_string(font, Vector2(0, field.size.y * 0.3), tr("Hold left or right to steer"), HORIZONTAL_ALIGNMENT_CENTER, field.size.x, 26, HomeKit.DIM)
 
+## Reloaded HUD over the 3D view: height bar on the right, power-up timers, toast.
+func _draw_reloaded_hud() -> void:
+	var font := ThemeDB.fallback_font
+	var s := field.size
+	var bar := Rect2(s.x - 26, s.y * 0.12, 12, s.y * 0.6)
+	field.draw_rect(bar, Color(0, 0, 0, 0.35))
+	var f: float = tower.progress()
+	field.draw_rect(Rect2(bar.position.x, bar.end.y - bar.size.y * f, bar.size.x, bar.size.y * f), Color("ffcf3a"))
+	field.draw_string(font, Vector2(bar.position.x - 40, bar.position.y - 8), "🏁", HORIZONTAL_ALIGNMENT_CENTER, 90, 26)
+	var y := s.y * 0.12
+	for p in [["feather", tower.feather, Tower.FEATHER_T], ["magnet", tower.magnet, Tower.MAGNET_T]]:
+		if float(p[1]) > 0.0:
+			var col: Color = World.POWER_COL[p[0]]
+			field.draw_string(font, Vector2(14, y + 24), "🪶" if p[0] == "feather" else "🧲", HORIZONTAL_ALIGNMENT_LEFT, -1, 26)
+			field.draw_rect(Rect2(50, y + 10, 90 * float(p[1]) / float(p[2]), 10), col)
+			y += 36
+	if toast_t > 0.0:
+		var a := clampf(toast_t / 0.4, 0.0, 1.0)
+		field.draw_string_outline(font, Vector2(0, s.y * 0.3), toast, HORIZONTAL_ALIGNMENT_CENTER, s.x, 40, 10, Color(0, 0, 0, 0.6 * a))
+		field.draw_string(font, Vector2(0, s.y * 0.3), toast, HORIZONTAL_ALIGNMENT_CENTER, s.x, 40, Color(1, 1, 1, a))
+	if started and tower.best < 3.0 and tower.level == 1:
+		field.draw_string_outline(font, Vector2(0, s.y * 0.85), tr("Hold left or right to run round the tower"), HORIZONTAL_ALIGNMENT_CENTER, s.x, 26, 8, Color(0, 0, 0, 0.6))
+		field.draw_string(font, Vector2(0, s.y * 0.85), tr("Hold left or right to run round the tower"), HORIZONTAL_ALIGNMENT_CENTER, s.x, 26, Color.WHITE)
+
 func _draw_hopper(c: CanvasItem, feet: Vector2, k: float, sq: float, dir: float) -> void:
 	var w := k * 4.5 * (1.0 + sq * 0.5)
 	var h := k * 5.5 * (1.0 - sq * 0.4)
@@ -271,7 +452,8 @@ func _go_home() -> void:
 	home.go_home()
 
 func _save_game() -> void:
-	if not started or engine.over:
+	# Reloaded keeps only the level reached (RL_PATH): a level restarts from its foot.
+	if not started or engine.over or mode == "reloaded":
 		return
 	SaveUtil.write(SAVE_PATH, {"px": engine.px, "py": engine.py, "vy": engine.vy, "cam": engine.cam, "best": engine.best,
 		"top": engine.top_y, "platforms": engine.platforms})
@@ -305,8 +487,24 @@ func _sfx(sound: String) -> void:
 
 ## 🚀 help: a spring-sized jump, wherever you are.
 func _help_jump() -> bool:
+	if mode == "reloaded":
+		if not started or tower.over:
+			return false
+		tower.boost()
+		_sfx("powerup")
+		return true
 	if not started or engine.over:
 		return false
 	engine.vy = ShEngine.SPRING * 1.5
 	_sfx("powerup")
 	return true
+
+# ---------- skins / options ----------
+
+func _set_skin(name_: String) -> void:
+	skin = name_
+	if world:
+		world.set_voodoo(name_ == "voodoo")
+
+func _current_skin() -> String:
+	return skin
