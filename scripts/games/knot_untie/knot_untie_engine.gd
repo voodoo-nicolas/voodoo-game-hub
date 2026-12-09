@@ -1,85 +1,137 @@
 extends RefCounted
 
-## Knot Untie: coloured ropes are stretched between pegs on a board and cross
-## each other. Move rope ends to free pegs until no two ropes cross (and no rope
-## runs over a peg that holds another rope's end). Own design (2026-11-30):
-## nailed ends that can't move (from level 12), par from the scramble, stars.
+## Knot Untie: coloured ropes are stretched between pegs and cross each other.
+## Own design (2026-11-30), rules reworked by the owner 2026-12-08:
+## - picking up a rope lifts it OVER every rope it crosses (draw order `order`);
+## - a rope that no other rope crosses any more is sucked away (`gone`);
+## - the board is won when every rope is gone;
+## - boards are shaped (grid, honeycomb, diamond, rings, cross, scatter), not
+##   just square grids; nailed ends can't move (from level 6).
 ##
 ## Levels: a crossing-free board is built first, then ends are moved to random
-## free pegs; the result must have crossings. Since the untangled board exists,
-## every level is solvable; par = the number of ends that were moved.
+## free pegs; ropes left uncrossed are dropped. The untangled board exists and
+## removing ropes never adds crossings, so every level is solvable; par = the
+## number of ends that were moved.
 
 const MAX_LEVEL := 240
+const SHAPES := ["grid", "honey", "diamond", "rings", "cross", "scatter"]
+const NEAR := 0.2  # a rope passing this close to another rope's end peg clashes with it
 
-var cols := 4
-var rows := 5
-var ropes: Array = []        # [[a_peg, b_peg], ...] peg = index row * cols + col
-var nailed: Dictionary = {}  # "rope:end" -> true (that end can't move)
+var pegs: Array = []          # Vector2 in board units (neighbours ~1 apart)
+var shape := "grid"
+var ropes: Array = []         # [[a_peg, b_peg], ...]
+var gone: Array = []          # bool per rope: sucked away
+var order: Array = []         # rope indices, bottom first: the last one is drawn on top
+var nailed: Dictionary = {}   # "rope:end" -> true (that end can't move)
 var moves := 0
 var par := 0
 var level := 1
 var history: Array = []
 
 func peg_pos(i: int) -> Vector2:
-	return Vector2(i % cols, i / cols)
+	return pegs[i]
 
 func peg_count() -> int:
-	return cols * rows
+	return pegs.size()
 
 func occupied(i: int) -> int:
-	## The rope index holding peg i, or -1.
+	## The live rope index holding peg i, or -1.
 	for r in ropes.size():
-		if ropes[r][0] == i or ropes[r][1] == i:
+		if not gone[r] and (ropes[r][0] == i or ropes[r][1] == i):
 			return r
 	return -1
 
+func alive() -> int:
+	return gone.count(false)
+
 static func spec(lv: int) -> Dictionary:
 	var k := clampi(lv - 1, 0, 200)
-	var c := 4 + mini(3, k / 30)
-	var rw := 5 + mini(5, k / 20)
-	var n := 3 + mini(11, k / 12)
-	return {"cols": c, "rows": rw, "ropes": mini(n, (c * rw) / 2 - 2), "scramble": 2 + mini(10, k / 14), "nails": 0 if lv < 12 else 1 + mini(3, (lv - 12) / 40)}
+	var size := 4 + mini(4, k / 25)          # board size parameter for the shape
+	var shape_: String = "grid" if lv <= 4 else SHAPES[(lv - 5) % SHAPES.size()]
+	return {"shape": shape_, "size": size, "ropes": 4 + mini(12, k / 9), "scramble": 3 + mini(14, k / 9),
+		"reach": 2.4 + minf(2.0, k / 50.0), "nails": 0 if lv < 6 else 1 + mini(4, (lv - 6) / 30)}
 
 func load_level(lv: int) -> void:
 	level = clampi(lv, 1, MAX_LEVEL)
-	var s := spec(level)
-	_generate(s, 4200 + level * 6151)
+	_generate(spec(level), 4200 + level * 6151)
 
 func load_seed(s: Dictionary, seed: int) -> void:
 	level = 0
 	_generate(s, seed)
 
+## Peg positions for a shape; `n` grows the board.
+static func layout(shape_: String, n: int, r: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	match shape_:
+		"honey":  # staggered rows
+			for y in n + 2:
+				for x in n - (y % 2):
+					out.append(Vector2(x + 0.5 * (y % 2), y * 0.87))
+		"diamond":
+			var c := n
+			for y in 2 * n + 1:
+				for x in 2 * n + 1:
+					if absi(x - c) + absi(y - c) <= n:
+						out.append(Vector2(x, y) * 0.72)
+		"rings":  # centre peg + rings
+			out.append(Vector2.ZERO)
+			for ring in range(1, n / 2 + 2):
+				var cnt := 6 * ring
+				for i in cnt:
+					out.append(Vector2.from_angle(TAU * i / cnt + ring * 0.3) * ring)
+		"cross":
+			var w := n / 3 + 1
+			for y in n + 3:
+				for x in n + 1:
+					var inx: bool = absi(x - n / 2) < w
+					var iny: bool = absi(y - (n + 2) / 2) < w
+					if inx or iny:
+						out.append(Vector2(x, y))
+		"scatter":  # jittered grid with holes
+			for y in n + 2:
+				for x in n:
+					if r.randf() < 0.82:
+						out.append(Vector2(x + r.randf_range(-0.22, 0.22), y + r.randf_range(-0.22, 0.22)))
+		_:
+			for y in n + 2:
+				for x in n:
+					out.append(Vector2(x, y))
+	return out
+
 func _generate(s: Dictionary, seed: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed
-	cols = int(s.cols)
-	rows = int(s.rows)
+	shape = str(s.get("shape", "grid"))
+	if s.has("cols"):  # old daily/level specs
+		s = s.duplicate()
+		s["size"] = int(s.cols)
+	pegs = layout(shape, int(s.get("size", 4)), r)
+	var reach := float(s.get("reach", 3.2))
+	var want := mini(int(s.ropes), peg_count() / 2 - 2)
+	var moved := {}
 	for attempt in 200:
 		ropes = []
+		gone = []
 		var tries := 0
-		while ropes.size() < int(s.ropes) and tries < 3000:
+		while ropes.size() < want and tries < 4000:
 			tries += 1
 			var a := r.randi() % peg_count()
 			var b := r.randi() % peg_count()
 			if a == b or occupied(a) >= 0 or occupied(b) >= 0:
 				continue
-			if peg_pos(a).distance_to(peg_pos(b)) > 3.2:
+			if peg_pos(a).distance_to(peg_pos(b)) > reach:
 				continue
 			ropes.append([a, b])
+			gone.append(false)
 			if crossings_of(ropes.size() - 1) > 0:
 				ropes.pop_back()
-		if ropes.size() < int(s.ropes):
+				gone.pop_back()
+		if ropes.size() < want:
 			continue
-		# Nails on random ends of the solved board (they stay put while scrambling).
-		nailed = {}
-		for i in int(s.nails):
-			nailed["%d:%d" % [r.randi() % ropes.size(), r.randi() % 2]] = true
-		var moved := {}
-		for i in int(s.scramble) * 3:
+		moved = {}
+		for i in int(s.scramble) * 4:
 			var ri := r.randi() % ropes.size()
 			var e := r.randi() % 2
-			if nailed.has("%d:%d" % [ri, e]):
-				continue
 			var to := r.randi() % peg_count()
 			if occupied(to) >= 0 or to == ropes[ri][1 - e]:
 				continue
@@ -87,9 +139,35 @@ func _generate(s: Dictionary, seed: int) -> void:
 			moved["%d:%d" % [ri, e]] = true
 			if moved.size() >= int(s.scramble):
 				break
-		if total_crossings() >= maxi(1, int(s.scramble) / 2):
-			par = moved.size()
+		# Ropes nothing crosses would vanish at once: drop them.
+		var keep: Array = []
+		var keep_moved := {}
+		for ri in ropes.size():
+			if crossings_of(ri) > 0:
+				for e in 2:
+					if moved.has("%d:%d" % [ri, e]):
+						keep_moved["%d:%d" % [keep.size(), e]] = true
+				keep.append(ropes[ri])
+		ropes = keep
+		gone = []
+		gone.resize(ropes.size())
+		gone.fill(false)
+		moved = keep_moved
+		if ropes.size() >= maxi(3, want * 2 / 3):
 			break
+	# Nails only on ends that were not scrambled (they sit where the solution has them).
+	nailed = {}
+	var free_ends: Array = []
+	for ri in ropes.size():
+		for e in 2:
+			if not moved.has("%d:%d" % [ri, e]):
+				free_ends.append("%d:%d" % [ri, e])
+	for i in mini(int(s.nails), free_ends.size()):
+		var k: String = free_ends[r.randi() % free_ends.size()]
+		free_ends.erase(k)
+		nailed[k] = true
+	order = range(ropes.size())
+	par = moved.size()
 	moves = 0
 	history.clear()
 
@@ -98,21 +176,21 @@ static func _cross(p1: Vector2, p2: Vector2, q1: Vector2, q2: Vector2) -> bool:
 	var d2 := (p2 - p1).cross(q2 - p1)
 	var d3 := (q2 - q1).cross(p1 - q1)
 	var d4 := (q2 - q1).cross(p2 - q1)
-	if ((d1 > 0.0 and d2 < 0.0) or (d1 < 0.0 and d2 > 0.0)) and ((d3 > 0.0 and d4 < 0.0) or (d3 < 0.0 and d4 > 0.0)):
-		return true
-	return false
+	return ((d1 > 0.0 and d2 < 0.0) or (d1 < 0.0 and d2 > 0.0)) and ((d3 > 0.0 and d4 < 0.0) or (d3 < 0.0 and d4 > 0.0))
 
-## Does the segment a-b pass over point p (not at its ends)?
+## Does the segment a-b pass over (close to) point p, away from its own ends?
 static func _over(a: Vector2, b: Vector2, p: Vector2) -> bool:
-	if p == a or p == b:
-		return false
-	if absf((b - a).cross(p - a)) > 0.001:
+	if p.distance_to(a) < 0.01 or p.distance_to(b) < 0.01:
 		return false
 	var t := (p - a).dot(b - a) / (b - a).length_squared()
-	return t > 0.0 and t < 1.0
+	if t <= 0.0 or t >= 1.0:
+		return false
+	return p.distance_to(a + (b - a) * t) < NEAR
 
-## True if ropes i and j cross, or one runs over the other's peg, or they overlap.
+## True if live ropes i and j cross, or one runs over the other's peg.
 func ropes_clash(i: int, j: int) -> bool:
+	if gone[i] or gone[j]:
+		return false
 	var a1 := peg_pos(ropes[i][0])
 	var a2 := peg_pos(ropes[i][1])
 	var b1 := peg_pos(ropes[j][0])
@@ -140,29 +218,57 @@ func is_tangled(i: int) -> bool:
 	return crossings_of(i) > 0
 
 func solved() -> bool:
-	return total_crossings() == 0
+	return alive() == 0
 
 func can_move(rope: int, end: int) -> bool:
-	return not nailed.has("%d:%d" % [rope, end])
+	return not gone[rope] and not nailed.has("%d:%d" % [rope, end])
 
-## Moves one end of a rope to a free peg; false if not allowed.
+## Puts a rope on top of every other (picking it up lifts it over the rest).
+func lift(rope: int) -> void:
+	order.erase(rope)
+	order.append(rope)
+
+## Moves one end of a rope to a free peg (lifting it on top); false if not allowed.
 func move_end(rope: int, end: int, to: int) -> bool:
 	if not can_move(rope, end) or to < 0 or to >= peg_count():
 		return false
-	if to == ropes[rope][end]:
+	if to == ropes[rope][end] or occupied(to) >= 0:
 		return false
-	if occupied(to) >= 0:
-		return false
-	history.append([rope, end, ropes[rope][end]])
+	history.append([rope, end, ropes[rope][end], order.duplicate(), gone.duplicate(), nailed.duplicate()])
 	ropes[rope][end] = to
+	lift(rope)
 	moves += 1
 	return true
+
+## Sucks away every live rope nothing crosses; returns their indices.
+func settle() -> Array:
+	var free_: Array = []
+	for r in ropes.size():
+		if not gone[r] and crossings_of(r) == 0:
+			free_.append(r)
+	for r in free_:
+		gone[r] = true
+	return free_
+
+## Removes a rope at once (✂ help); kept in the undo history.
+func cut(rope: int) -> void:
+	history.append([rope, 0, ropes[rope][0], order.duplicate(), gone.duplicate(), nailed.duplicate()])
+	gone[rope] = true
+
+## Pulls the nails out of a rope's ends (🔓 help); kept in the undo history.
+func unnail(rope: int) -> void:
+	history.append([rope, 0, ropes[rope][0], order.duplicate(), gone.duplicate(), nailed.duplicate()])
+	nailed.erase("%d:0" % rope)
+	nailed.erase("%d:1" % rope)
 
 func undo() -> bool:
 	if history.is_empty():
 		return false
 	var h: Array = history.pop_back()
 	ropes[h[0]][h[1]] = h[2]
+	order = h[3]
+	gone = h[4]
+	nailed = h[5]
 	moves = maxi(0, moves - 1)
 	return true
 
@@ -174,14 +280,33 @@ func stars() -> int:
 	return 1
 
 func to_dict() -> Dictionary:
-	return {"cols": cols, "rows": rows, "ropes": ropes, "nailed": nailed.keys(), "moves": moves, "par": par, "level": level}
+	var ps: Array = []
+	for p in pegs:
+		ps.append([p.x, p.y])
+	return {"shape": shape, "pegs": ps, "ropes": ropes, "gone": gone, "order": order, "nailed": nailed.keys(), "moves": moves, "par": par, "level": level}
 
 func from_dict(d: Dictionary) -> void:
-	cols = int(d.cols)
-	rows = int(d.rows)
+	pegs = []
+	if d.has("pegs"):
+		for p in d.pegs:
+			pegs.append(Vector2(float(p[0]), float(p[1])))
+	else:  # saves from before 2026-12-08: a cols x rows grid
+		for y in int(d.rows):
+			for x in int(d.cols):
+				pegs.append(Vector2(x, y))
+	shape = str(d.get("shape", "grid"))
 	ropes = []
 	for rp in d.ropes:
 		ropes.append([int(rp[0]), int(rp[1])])
+	gone = []
+	for g in d.get("gone", []):
+		gone.append(bool(g))
+	gone.resize(ropes.size())
+	for i in gone.size():
+		gone[i] = gone[i] == true
+	order = []
+	for o in d.get("order", range(ropes.size())):
+		order.append(int(o))
 	nailed = {}
 	for k in d.get("nailed", []):
 		nailed[str(k)] = true

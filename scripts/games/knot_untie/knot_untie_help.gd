@@ -4,20 +4,20 @@ extends RefCounted
 
 const ID := "knot_untie"
 const TITLE := "Knot Untie"
-const GOAL := "Move the rope ends until no two ropes cross."
+const GOAL := "Untangle the ropes until every one is gone."
 const HOW := [
-	"Coloured ropes are stretched between pegs. Some cross each other: their ends wobble.",
-	"Drag a rope's end to any free peg. A rope may not cross another rope, and may not run over a peg that holds another rope's end.",
-	"The board is untied when no ropes cross. The top bar shows your moves, the par and how many crossings are left.",
-	"Ends with a grey nail can't move: plan the other ropes around them (from level 12).",
+	"Coloured ropes are stretched between pegs, on boards of many shapes. Ropes that cross others wobble.",
+	"Drag a rope's end to any free peg. The rope you pick up goes OVER every rope it crosses.",
+	"A rope that no other rope crosses (and that runs over no other rope's peg) is sucked away. Clear every rope to win.",
+	"Ends with a grey nail are locked and can't move: plan the other ropes around them (from level 6).",
 	"Stars: 3 at par or fewer moves, 2 up to twice the par, 1 for any finish. ↶ takes a move back.",
-	"💡 Loosen a rope moves one tangled end to a better peg for you, free of charge on your move count (3 helps; one comes back 24 hours after the last use).",
-	"▶ Levels: boards that grow bigger and busier. 📅 Daily knot: one big board a day, the same for everyone.",
+	"Helps on the bottom bar: ✂ cuts the most tangled rope, 🔓 pulls the nails out of one rope, 💡 moves one tangled end to a better peg (3 helps in all; one comes back 24 hours after the last use).",
+	"▶ Levels: boards that grow bigger, busier and stranger in shape. 📅 Daily knot: one big board a day, the same for everyone.",
 	"⏸ pauses; Resume on the Landing carries on the same board.",
 ]
 const TIPS := [
 	"Start with the rope that crosses the most others.",
-	"Short ropes are easy to tuck away: move them to the edge of the board.",
+	"Free the ropes on top first: each one that vanishes loosens the ones below.",
 	"Nailed ends never move, so the ropes around them have to.",
 ]
 const STATS := ["Knots untied", "Highest level", "Par or better", "Daily streak", "Games played"]

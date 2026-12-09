@@ -14949,5 +14949,22 @@
  "BLUFF": "FAROL",
  "Or make them all fold.": "O haz que todos se retiren.",
  "Top": "Top",
- "Badges": "Logros"
+ "Badges": "Logros",
+ "Untangle the ropes until every one is gone.": "Desenreda las cuerdas hasta que no quede ninguna.",
+ "Coloured ropes are stretched between pegs, on boards of many shapes. Ropes that cross others wobble.": "Cuerdas de colores van de clavija a clavija, en tableros de muchas formas. Las cuerdas que cruzan otras tiemblan.",
+ "Drag a rope's end to any free peg. The rope you pick up goes OVER every rope it crosses.": "Arrastra el extremo de una cuerda a cualquier clavija libre. La cuerda que levantas pasa POR ENCIMA de todas las que cruza.",
+ "A rope that no other rope crosses (and that runs over no other rope's peg) is sucked away. Clear every rope to win.": "Una cuerda que ninguna otra cruza (y que no pasa sobre la clavija de otra cuerda) desaparece. Quita todas las cuerdas para ganar.",
+ "Ends with a grey nail are locked and can't move: plan the other ropes around them (from level 6).": "Los extremos con un clavo gris están fijos y no se mueven: planea las demás cuerdas a su alrededor (desde el nivel 6).",
+ "Helps on the bottom bar: ✂ cuts the most tangled rope, 🔓 pulls the nails out of one rope, 💡 moves one tangled end to a better peg (3 helps in all; one comes back 24 hours after the last use).": "Ayudas en la barra inferior: ✂ corta la cuerda más enredada, 🔓 quita los clavos de una cuerda, 💡 mueve un extremo enredado a una clavija mejor (3 ayudas en total; una vuelve 24 horas después del último uso).",
+ "▶ Levels: boards that grow bigger, busier and stranger in shape. 📅 Daily knot: one big board a day, the same for everyone.": "▶ Niveles: tableros cada vez más grandes, llenos y de formas más raras. 📅 Nudo diario: un tablero grande al día, el mismo para todos.",
+ "Free the ropes on top first: each one that vanishes loosens the ones below.": "Libera primero las cuerdas de arriba: cada una que desaparece afloja las de abajo.",
+ "Drag a rope's end: it goes over the others. Uncrossed ropes vanish.": "Arrastra el extremo de una cuerda: pasa por encima de las demás. Las cuerdas sin cruces desaparecen.",
+ "Ropes left: %d": "Cuerdas: %d",
+ "✂ Cut a rope": "✂ Cortar una cuerda",
+ "Cuts away the rope that crosses the most others.": "Corta la cuerda que cruza más cuerdas.",
+ "🔓 Pull a nail": "🔓 Quitar un clavo",
+ "Frees the nailed ends of one rope so they can move.": "Libera los extremos clavados de una cuerda para que se puedan mover.",
+ "✂ ": "✂ ",
+ "🔓 ": "🔓 ",
+ "💡 ": "💡 "
 }

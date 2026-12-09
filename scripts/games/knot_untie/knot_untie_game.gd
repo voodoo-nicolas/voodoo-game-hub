@@ -30,6 +30,8 @@ var drag_end := 0
 var drag_pos := Vector2.ZERO
 var won_t := -1.0
 var clock := 0.0
+var vanish := {}  # rope -> seconds since it was sucked away (drawn shrinking into one end)
+var help_bar: HBoxContainer
 
 var field: Control
 var title_label: Label
@@ -95,8 +97,12 @@ func _build_ui() -> void:
 	field.gui_input.connect(_on_field_input)
 	field.resized.connect(field.queue_redraw)
 	root.add_child(field)
+	help_bar = HBoxContainer.new()
+	help_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	help_bar.add_theme_constant_override("separation", 14)
+	root.add_child(help_bar)
 	var hint := Label.new()
-	hint.text = tr("Drag a rope's end to a free peg. Untangle them all.")
+	hint.text = tr("Drag a rope's end: it goes over the others. Uncrossed ropes vanish.")
 	hint.add_theme_font_size_override("font_size", 22)
 	hint.add_theme_color_override("font_color", HomeKit.DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -136,10 +142,17 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _replay,
-		"helps": [{"text": "💡 Loosen a rope", "how": "Moves one end of a tangled rope to a peg where it crosses fewer ropes (not counted as a move).", "action": _help_loosen}],
+		"helps": [
+			{"text": "💡 Loosen a rope", "how": "Moves one end of a tangled rope to a peg where it crosses fewer ropes (not counted as a move).", "action": _help_loosen},
+			{"text": "✂ Cut a rope", "how": "Cuts away the rope that crosses the most others.", "action": _help_cut},
+			{"text": "🔓 Pull a nail", "how": "Frees the nailed ends of one rope so they can move.", "action": _help_unnail},
+		],
 		"board": "Knots untied",
 	})
 	add_child(home)
+	help_bar.add_child(home.help_button("✂ ", _help_cut))
+	help_bar.add_child(home.help_button("🔓 ", _help_unnail))
+	help_bar.add_child(home.help_button("💡 ", _help_loosen))
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -170,7 +183,8 @@ func _start_campaign() -> void:
 func _start_daily() -> void:
 	mode = "daily"
 	SaveUtil.delete(SAVE_PATH)
-	engine.load_seed({"cols": 6, "rows": 9, "ropes": 11, "scramble": 9, "nails": 2}, hash(_today() + "knot"))
+	var day_seed := hash(_today() + "knot")
+	engine.load_seed({"shape": KuEngine.SHAPES[absi(day_seed) % KuEngine.SHAPES.size()], "size": 6, "ropes": 13, "scramble": 12, "reach": 3.6, "nails": 3}, day_seed)
 	_begin()
 
 func _start_level(lv: int) -> void:
@@ -182,6 +196,7 @@ func _begin() -> void:
 	started = true
 	won_t = -1.0
 	drag_rope = -1
+	vanish.clear()
 	end_dialog.visible = false
 	_update()
 
@@ -197,15 +212,22 @@ func _next_level() -> void:
 
 func _update() -> void:
 	title_label.text = tr("Daily knot") if mode == "daily" else tr("Level %d") % engine.level
-	moves_label.text = tr("Moves %d · Par %d") % [engine.moves, engine.par] + "   " + tr("Crossings: %d") % engine.total_crossings()
+	moves_label.text = tr("Moves %d · Par %d") % [engine.moves, engine.par] + "   " + tr("Ropes left: %d") % engine.alive()
 	field.queue_redraw()
 
 # ---------- input ----------
 
 func _geom() -> Dictionary:
 	var s := field.size
-	var gap := minf((s.x - 60.0) / maxf(1.0, engine.cols - 1), (s.y - 60.0) / maxf(1.0, engine.rows - 1))
-	var o := (s - Vector2(engine.cols - 1, engine.rows - 1) * gap) / 2.0
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for p in engine.pegs:
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+	var span := (hi - lo).max(Vector2.ONE)
+	var gap := minf((s.x - 70.0) / span.x, (s.y - 70.0) / span.y)
+	gap = minf(gap, minf(s.x, s.y) / 3.0)
+	var o := (s - (hi - lo) * gap) / 2.0 - lo * gap
 	return {"gap": gap, "o": o}
 
 func _peg_screen(i: int, g: Dictionary) -> Vector2:
@@ -213,7 +235,7 @@ func _peg_screen(i: int, g: Dictionary) -> Vector2:
 
 func _peg_at(p: Vector2, g: Dictionary) -> int:
 	var best := -1
-	var bd: float = g.gap * 0.5
+	var bd: float = g.gap * 0.45
 	for i in engine.peg_count():
 		var d := _peg_screen(i, g).distance_to(p)
 		if d < bd:
@@ -240,25 +262,72 @@ func _on_field_input(event: InputEvent) -> void:
 			drag_rope = r
 			drag_end = e
 			drag_pos = event.position
+			engine.lift(r)  # picked up: it goes over every rope it crosses
 			_sfx("tap")
+			field.queue_redraw()
 		elif drag_rope >= 0:
 			var to := _peg_at(event.position, g)
 			if engine.move_end(drag_rope, drag_end, to):
 				_sfx("place")
 			drag_rope = -1
-			_update()
-			_check_win()
+			_after_change()
 	elif event is InputEventMouseMotion and drag_rope >= 0:
 		drag_pos = event.position
 		field.queue_redraw()
 
+## Sucks away the ropes nothing crosses any more, then checks the win.
+func _after_change() -> void:
+	var freed: Array = engine.settle()
+	for r in freed:
+		vanish[r] = 0.0
+	if not freed.is_empty():
+		_sfx("match")
+	_update()
+	_check_win()
+
 func _undo() -> void:
 	if started and won_t < 0.0 and engine.undo():
+		vanish.clear()
 		_update()
 
-func _help_loosen() -> void:
+func _help_cut() -> bool:
 	if not started or won_t >= 0.0:
-		return
+		return false
+	var best := -1
+	var most := 0
+	for r in engine.ropes.size():
+		var n: int = engine.crossings_of(r)
+		if n > most:
+			most = n
+			best = r
+	if best < 0:
+		return false
+	engine.cut(best)
+	vanish[best] = 0.0
+	_after_change()
+	return true
+
+func _help_unnail() -> bool:
+	if not started or won_t >= 0.0:
+		return false
+	var best := -1
+	var most := -1
+	for r in engine.ropes.size():
+		if engine.gone[r] or (engine.can_move(r, 0) and engine.can_move(r, 1)):
+			continue
+		var n: int = engine.crossings_of(r)
+		if n > most:
+			most = n
+			best = r
+	if best < 0:
+		return false
+	engine.unnail(best)
+	_update()
+	return true
+
+func _help_loosen() -> bool:
+	if not started or won_t >= 0.0:
+		return false
 	var best := []
 	var best_gain := 0
 	var before: int = engine.total_crossings()
@@ -279,10 +348,11 @@ func _help_loosen() -> void:
 					best_gain = gain
 					best = [r, e, to]
 	if best.is_empty():
-		return
+		return false
 	engine.ropes[best[0]][best[1]] = best[2]
-	_update()
-	_check_win()
+	engine.lift(best[0])
+	_after_change()
+	return true
 
 func _check_win() -> void:
 	if not engine.solved() or won_t >= 0.0:
@@ -326,6 +396,12 @@ func _show_end() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	if not vanish.is_empty():
+		for r in vanish.keys():
+			vanish[r] += delta
+			if vanish[r] > 0.5:
+				vanish.erase(r)
+		field.queue_redraw()
 	if won_t >= 0.0:
 		won_t += delta
 		field.queue_redraw()
@@ -354,7 +430,20 @@ func _draw_field() -> void:
 		field.draw_circle(p, peg_r, Color("2a1e38") if voodoo else Color("b9aaa3"))
 		field.draw_circle(p + Vector2(0, -peg_r * 0.25), peg_r * 0.7, Color("3a2a4e") if voodoo else Color("cdbfb8"))
 	var w := clampf(gap * 0.16, 7.0, 18.0)
-	for r in engine.ropes.size():
+	# Ropes being sucked away: the far end runs into the near one, then the ball shrinks.
+	for r in vanish:
+		var col: Color = ROPE_COLORS[r % ROPE_COLORS.size()]
+		var t: float = clampf(vanish[r] / 0.5, 0.0, 1.0)
+		var a := _peg_screen(engine.ropes[r][0], g)
+		var b := _peg_screen(engine.ropes[r][1], g)
+		var bb := b.lerp(a, minf(1.0, t * 1.6))
+		_draw_rope(a, bb, Color(col, 1.0 - t * 0.5), w, false)
+		field.draw_circle(a, peg_r * (1.05 - t), col)
+	# Live ropes bottom first: the last one lifted lies over the rest; each rope's
+	# ends are drawn with it so a rope on top also covers the balls below it.
+	for r in engine.order:
+		if engine.gone[r]:
+			continue
 		var col: Color = ROPE_COLORS[r % ROPE_COLORS.size()]
 		var a := _peg_screen(engine.ropes[r][0], g)
 		var b := _peg_screen(engine.ropes[r][1], g)
@@ -364,12 +453,9 @@ func _draw_field() -> void:
 			else:
 				b = drag_pos
 		_draw_rope(a, b, col, w, engine.is_tangled(r))
-	# Ends: a ball on each peg; nailed ones get a nail head; tangled ropes' ends pulse.
-	for r in engine.ropes.size():
-		var col: Color = ROPE_COLORS[r % ROPE_COLORS.size()]
 		var tangled: bool = engine.is_tangled(r)
 		for e in 2:
-			var p := _peg_screen(engine.ropes[r][e], g)
+			var p := a if e == 0 else b
 			if r == drag_rope and e == drag_end:
 				p = drag_pos
 			var rad := peg_r * (1.05 + (0.08 * sin(clock * 6.0) if tangled else 0.0))
