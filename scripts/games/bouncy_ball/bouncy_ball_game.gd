@@ -228,8 +228,11 @@ func _new_climb() -> void:
 	world.rebuild()
 	started = true
 	holding = false
-	popup = tr("Level %d") % climb.level
-	popup_t = 1.6
+	var th: Dictionary = World.theme_of(climb.level)
+	popup = tr("Level %d") % climb.level + " · " + tr(str(th.name))
+	popup_t = 1.8
+	if info and info.has_method("level_start"):
+		info.level_start(climb.level)   # STANDARDS §6b: fails on this level, shown when it is cleared
 	if not climb.can_climb(climb.level):
 		popup = tr("Too steep? Upgrade Jump Power in the 🛒 Shop")
 		popup_t = 3.5
@@ -376,9 +379,12 @@ func _climb_over(won: bool) -> void:
 		msg = tr("Level %d climbed!") % lv
 		if info:
 			info.high("Best level (Reloaded)", lv)
+			info.celebrate(msg)
 	else:
 		SoundLib.play(self, "impact/soft_heavy")
 		_pay(climb.coins)
+		if info and info.has_method("fail"):
+			info.fail()
 		msg = tr("Out of hearts on level %d.") % lv + "\n" + tr("Progress: %d%%") % int(climb.progress() * 100.0)
 		if not climb.can_climb(lv):
 			msg += "\n" + tr("Too steep? Upgrade Jump Power in the 🛒 Shop")
@@ -772,25 +778,36 @@ func _add_mode_switch() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
-	var l1 := HomeKit.label(tr("Classic"), 22, Color.WHITE)
+	# Owner 2026-12-09 ("do the toggle slider"): bigger, a clear switch with tappable labels.
+	var l1 := _mode_label(tr("Classic"), false)
 	mode_switch = CheckButton.new()
 	mode_switch.button_pressed = not bool(progress.get("classic", false))
 	mode_switch.toggled.connect(_on_mode_switch)
-	var l2 := HomeKit.label(tr("Reloaded"), 22, Color.WHITE)
-	for l in [l1, l2]:
-		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		l.add_theme_constant_override("outline_size", 6)
+	mode_switch.scale = Vector2(1.6, 1.6)
+	mode_switch.custom_minimum_size = Vector2(70, 56)
+	var l2 := _mode_label(tr("Reloaded"), true)
 	row.add_child(l1)
 	row.add_child(mode_switch)
 	row.add_child(l2)
 	play_btn.add_sibling(row)
 	_on_mode_switch(mode_switch.button_pressed, false)
 
+func _mode_label(t: String, reloaded: bool) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.flat = true
+	b.custom_minimum_size = Vector2(130, 56)
+	b.add_theme_font_size_override("font_size", 26)
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	b.add_theme_constant_override("outline_size", 6)
+	b.pressed.connect(func(): mode_switch.button_pressed = reloaded)
+	return b
+
 func _on_mode_switch(on: bool, save := true) -> void:
 	progress["classic"] = not on
 	var row := mode_switch.get_parent()
-	(row.get_child(0) as Label).modulate.a = 0.5 if on else 1.0
-	(row.get_child(2) as Label).modulate.a = 1.0 if on else 0.5
+	(row.get_child(0) as Control).modulate.a = 0.45 if on else 1.0
+	(row.get_child(2) as Control).modulate.a = 1.0 if on else 0.45
 	if save:
 		_write_progress()
 
@@ -807,19 +824,23 @@ func _make_win_dialog() -> Control:
 	(d.get_meta("message_label") as Label).add_theme_font_size_override("font_size", 24)
 	return d
 
-const LEVELS_SHOWN := 200
+const LEVELS_SHOWN := 500   # 50 worlds of 10 (was 200); levels are built from a seed, no end
 
 func _open_levels() -> void:
 	var parts: Array = home.card(tr("🗺 Levels"))
 	var body: Control = parts[1]
 	var reached := maxi(1, int(progress.get("level", 1)))
 	body.add_child(HomeKit.label(tr("Reloaded: %d levels. Clear one to open the next.") % maxi(LEVELS_SHOWN, reached), 20, Color(1, 1, 1, 0.7), true, true))
-	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	body.add_child(grid)
+	var grid: GridContainer = null
 	for i in range(1, maxi(LEVELS_SHOWN, reached) + 1):
+		if (i - 1) % Climb.WORLD_LEVELS == 0:   # each world: its name in its colour, then its 10 levels
+			var th: Dictionary = World.theme_of(i)
+			body.add_child(HomeKit.label("%d · %s" % [Climb.world_of(i) + 1, tr(str(th.name))], 20, Color(th.win), false, false))
+			grid = GridContainer.new()
+			grid.columns = 5
+			grid.add_theme_constant_override("h_separation", 8)
+			grid.add_theme_constant_override("v_separation", 8)
+			body.add_child(grid)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 60)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

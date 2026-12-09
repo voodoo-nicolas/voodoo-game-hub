@@ -30,6 +30,25 @@ var squash := 0.0
 var ball_a := Color("ff3b3b")
 var ball_b := Color("ffffff")
 var mats := {}
+var saw_nodes: Array = []            # [holder, spinner, saw dict]
+var cloud_nodes: Array = []          # [pivot, ledge]
+
+## One look per world of 10 levels (Classic skin; Skull keeps its black tower).
+const THEMES := [
+	{"name": "Twilight Keep", "sky": ["120a35", "6a3fb0"], "tower": "5c5e9e", "band": "3a3c78", "ledge": "6f86d8", "edge": "9fb8ff", "win": "38e0ff"},
+	{"name": "Emerald Spire", "sky": ["06261a", "2f9a6a"], "tower": "4f7a5a", "band": "2f4f38", "ledge": "7fd08a", "edge": "c8ffb0", "win": "b0ff6a"},
+	{"name": "Ember Fort", "sky": ["2a0806", "c0441a"], "tower": "7a4a3a", "band": "4a2a20", "ledge": "e08a4a", "edge": "ffd0a0", "win": "ffb020"},
+	{"name": "Frost Tower", "sky": ["0a1a3a", "7ac8ff"], "tower": "a8c0dc", "band": "6a88b0", "ledge": "dff4ff", "edge": "ffffff", "win": "6af0ff"},
+	{"name": "Desert Minaret", "sky": ["3a1a06", "f0a040"], "tower": "c8a06a", "band": "8a6a3a", "ledge": "f0d090", "edge": "fff0c0", "win": "ff7a20"},
+	{"name": "Storm Peak", "sky": ["101418", "5a6a7a"], "tower": "5a6068", "band": "33383e", "ledge": "9aa8b8", "edge": "e0e8f0", "win": "f0f060"},
+	{"name": "Candy Castle", "sky": ["3a0a30", "ff8ac8"], "tower": "e08ab8", "band": "a8508a", "ledge": "ffc0e0", "edge": "ffffff", "win": "8af0ff"},
+	{"name": "Clockwork Tower", "sky": ["14100a", "8a6a2a"], "tower": "6a5a40", "band": "3a3020", "ledge": "c8a050", "edge": "ffe08a", "win": "ffcc40"},
+	{"name": "Crystal Cave", "sky": ["080a2a", "3a4ac8"], "tower": "3a3a7a", "band": "22224a", "ledge": "8a9aff", "edge": "d0d8ff", "win": "ff6aff"},
+	{"name": "Golden Summit", "sky": ["2a1406", "ffcc66"], "tower": "b89050", "band": "7a5a2a", "ledge": "ffe08a", "edge": "fff8d8", "win": "ffffff"},
+]
+
+static func theme_of(lv: int) -> Dictionary:
+	return THEMES[Climb.world_of(lv) % THEMES.size()]
 
 func setup(e) -> void:
 	engine = e
@@ -131,16 +150,43 @@ func set_voodoo(on: bool) -> void:
 	mats["moon"] = _mat(Color("ff3020"), 1.0, Color("ff2010") * 2.5)
 	skull_eyes.visible = on
 	ball_band.visible = not on
+	mats[Climb.ICE] = _mat(Color("c8f4ff"), 0.05, Color("8ae8ff") * 0.35) if not on else _mat(Color("9ab0c0"), 0.05)
+	mats[Climb.CLOUD] = _mat(Color("ffffff"), 1.0, Color("ffffff") * 0.25) if not on else _mat(Color("6a5060"), 1.0)
+	mats["saw"] = _mat(Color("d8dce4"), 0.2, Color("ffffff") * 0.1) if not on else _mat(Color("b01020"), 0.3, Color("ff1020") * 0.8)
 	_apply_ball_mats()
+	if engine:
+		rebuild()
+	else:
+		_apply_scenery()
+
+## The world's colours over the Classic look (Skull keeps its own).
+func _apply_theme() -> void:
+	if voodoo:
+		return
+	var t: Dictionary = theme_of(int(engine.level))
+	var top := Color(t.sky[0])
+	var hor := Color(t.sky[1])
+	sky_mat.sky_top_color = top
+	sky_mat.sky_horizon_color = hor
+	sky_mat.ground_horizon_color = hor.darkened(0.15)
+	sky_mat.ground_bottom_color = top
+	env.fog_light_color = hor.darkened(0.3)
+	env.ambient_light_color = hor.lightened(0.5)
+	mats["tower"] = _mat(Color(t.tower), 0.9)
+	mats["band"] = _mat(Color(t.band), 0.9)
+	mats["window"] = _mat(Color(t.band).darkened(0.5), 0.6, Color(t.win) * 0.6)
+	mats[Climb.NORMAL] = _mat(Color(t.ledge), 0.8)
+	mats["edge"] = _mat(Color(t.edge), 0.7)
+	mats["cloud"] = _mat(hor, 1.0, hor * 0.3)
+
+func _apply_scenery() -> void:
 	if $Scenery:
 		for c in $Scenery.get_children():
 			var m: String = c.get_meta("mat", "")
 			if m != "" and c is MeshInstance3D:
 				c.material_override = mats[m]
 			if c.has_meta("skull_only"):
-				c.visible = on
-	if engine:
-		rebuild()
+				c.visible = voodoo
 
 func set_ball_colors(a: Color, b: Color) -> void:
 	ball_a = a
@@ -219,6 +265,10 @@ func rebuild() -> void:
 	add_child(level_root)
 	ledge_nodes.clear()
 	coin_nodes.clear()
+	saw_nodes.clear()
+	cloud_nodes.clear()
+	_apply_theme()
+	_apply_scenery()
 	var top: float = engine.goal_y + 6.0
 	var tower := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
@@ -287,6 +337,8 @@ func rebuild() -> void:
 			_flag(piv, float(l.y))
 		piv.rotation.y = -float(l.s) / Climb.R_PATH
 		ledge_nodes.append(piv)
+		if l.kind == Climb.CLOUD:
+			cloud_nodes.append([piv, l])
 		if l.coin:
 			var c := MeshInstance3D.new()
 			c.mesh = coin_mesh
@@ -297,7 +349,37 @@ func rebuild() -> void:
 			piv.add_child(holder)
 			holder.position = Vector3(Climb.R_PATH, float(l.y) + 0.7, 0)
 			coin_nodes.append([holder, l])
+	for sw in engine.saws:
+		_saw(sw)
 	_sync(0.0, true)
+
+## A saw blade standing on its ledge, facing out from the tower.
+func _saw(sw: Dictionary) -> void:
+	var holder := Node3D.new()
+	level_root.add_child(holder)
+	var spinner := Node3D.new()
+	holder.add_child(spinner)
+	var disc := MeshInstance3D.new()
+	var dm := CylinderMesh.new()
+	dm.top_radius = Climb.SAW_R
+	dm.bottom_radius = Climb.SAW_R
+	dm.height = 0.08
+	dm.radial_segments = 16
+	disc.mesh = dm
+	disc.material_override = mats["saw"]
+	disc.rotation.z = PI / 2.0
+	spinner.add_child(disc)
+	var tooth := BoxMesh.new()
+	tooth.size = Vector3(0.06, 0.16, 0.16)
+	for k in 10:
+		var a := TAU * k / 10.0
+		var t := MeshInstance3D.new()
+		t.mesh = tooth
+		t.material_override = mats[Climb.SPIKE]
+		t.position = Vector3(0, cos(a), sin(a)) * (Climb.SAW_R + 0.04)
+		t.rotation.x = a + PI / 4.0
+		spinner.add_child(t)
+	saw_nodes.append([holder, spinner, sw])
 
 ## A curved slab from angle -half..half, from R_IN to R_OUT, top at y=0.
 func _slab(arc: float, kind: int) -> ArrayMesh:
@@ -387,6 +469,23 @@ func _sync(delta: float, snap: bool) -> void:
 			piv.position = Vector3(sin(engine.clock * 60.0) * 0.04, -float(l.t) * 0.3, 0)
 		else:
 			piv.position = Vector3.ZERO
+	for sn in saw_nodes:
+		var sw: Dictionary = sn[2]
+		var sa: float = float(sw.s) / Climb.R_PATH
+		var holder: Node3D = sn[0]
+		holder.position = Vector3(cos(sa) * Climb.R_PATH, float(sw.y), sin(sa) * Climb.R_PATH)
+		holder.rotation.y = -sa
+		holder.visible = absf(float(sw.y) - engine.y) < 26.0
+		(sn[1] as Node3D).rotation.x = engine.clock * 9.0
+	# Clouds: solid, then blink, then gone for a moment.
+	for cl in cloud_nodes:
+		var l: Dictionary = cl[1]
+		var ph := fposmod(engine.clock + float(l.ph), Climb.CLOUD_CYCLE)
+		var p: Node3D = cl[0]
+		if ph >= Climb.CLOUD_SOLID:
+			p.visible = false
+		elif ph > Climb.CLOUD_SOLID - 0.6:
+			p.visible = p.visible and fmod(engine.clock, 0.2) < 0.12
 	for cn in coin_nodes:
 		var holder: Node3D = cn[0]
 		holder.visible = not cn[1].got
