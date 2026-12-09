@@ -7,6 +7,8 @@ const SudokuHome = preload("res://scripts/games/sudoku/sudoku_home.gd")
 const SudokuHints = preload("res://scripts/games/sudoku/sudoku_hints.gd")
 ## Only for the shared helps pool (STANDARDS §17): 3 hints, one back 24 h after the last one used.
 const HelpPool = preload("res://scripts/games/sudoku/home_kit.gd")
+const HomeKit = HelpPool  # the Landing kit (same file): Landing, Records, Options, Pause
+const Carousel = preload("res://scripts/games/sudoku/sudoku_carousel.gd")  # the menus (stock tier, MENU_MAP.md)
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -82,11 +84,13 @@ var hint_box: Control
 var stats_box: Control
 var hint_text: Label
 
-var difficulty_screen: Control
+var difficulty_screen: Control  # was: sudoku_home.gd; now unused (kept for old references)
+var home  # HomeKit
 var game_screen: Control
 var loading_overlay: Control
 var win_dialog: Control
 var win_stats_label: Label
+var win_fact: Label  # 💡 Did you know? (learning hook)
 var pause_dialog: Control
 var pause_note: Label
 var stats_overlay: Control
@@ -110,7 +114,7 @@ func _ready() -> void:
 	_set_skin(_saved_skin(), false)
 	var bd = SaveUtil.read(PREFS_PATH)
 	_set_bold(bd is Dictionary and bool(bd.get("bold", false)), false)
-	_show_difficulty_screen()
+	# _show_difficulty_screen()  # was: the old Home; the kit opens on its Landing
 	_chill_music()
 
 func _sfx(sound: String) -> void:
@@ -233,8 +237,39 @@ func _build_ui() -> void:
 	# when there's no drawer (How to Play is on Home and in the pause menu).
 	call_deferred("_drop_info_tab")
 
-## The Home screen (sudoku_home.gd); `difficulty_screen` is its old name.
+## The menus: the Landing kit with the stock carousel (sudoku_carousel.gd). Was sudoku_home.gd
+## (kept below as _build_old_home, unused).
 func _build_home() -> void:
+	var modes: Array = []
+	for d in DIFFICULTIES:
+		modes.append({"text": d.capitalize(), "key": d, "row": "lvl", "action": _start_new_game.bind(d)})
+	home = HomeKit.new({
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"no_rotate": true,  # portrait-locked
+		"help": preload("res://scripts/games/sudoku/sudoku_help.gd"),
+		"info": info,
+		"accent": HomeKit.CYAN,
+		"subtitle": "Fill the grid. Every row, column and box: 1 to 9.",
+		"modes": modes,
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
+		"restart": _restart,
+		"options": _add_options,
+		"records_more": [["📊 By difficulty", HomeKit.PURPLE, _show_stats]],
+		"board": "Best score",
+		"board_note": "Points for each correct square, minus mistakes, plus a time bonus, times the difficulty (Expert ×3).",
+	})
+	add_child(home)
+
+## The old Home screen (sudoku_home.gd), before the carousel menus. Unused.
+func _build_old_home() -> void:
 	difficulty_screen = SudokuHome.new()
 	difficulty_screen.setup(DIFFICULTIES, info)
 	difficulty_screen.play.connect(_start_new_game)
@@ -283,6 +318,7 @@ func _build_game_screen() -> void:
 	back_btn.custom_minimum_size = Vector2(56, 56)
 	back_btn.focus_mode = Control.FOCUS_NONE
 	back_btn.pressed.connect(_on_pause_pressed)
+	back_btn.custom_minimum_size = Vector2(96, 96)
 	top_row.add_child(back_btn)
 
 	var top_spacer := Control.new()
@@ -295,6 +331,7 @@ func _build_game_screen() -> void:
 	pause_icon_btn.custom_minimum_size = Vector2(56, 56)
 	pause_icon_btn.focus_mode = Control.FOCUS_NONE
 	pause_icon_btn.pressed.connect(_on_pause_pressed)
+	pause_icon_btn.custom_minimum_size = Vector2(96, 96)
 	top_row.add_child(pause_icon_btn)
 
 	# stats row: Time / Difficulty / Score / Mistakes
@@ -609,6 +646,13 @@ func _build_win_dialog() -> void:
 	win_stats_label.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
 	win_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(win_stats_label)
+	win_fact = Label.new()
+	win_fact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	win_fact.custom_minimum_size.x = 460
+	win_fact.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	win_fact.add_theme_font_size_override("font_size", 22)
+	win_fact.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
+	box.add_child(win_fact)
 
 	var again_btn := Button.new()
 	again_btn.text = tr("Play Again")
@@ -626,7 +670,7 @@ func _build_win_dialog() -> void:
 	menu_btn.add_theme_font_size_override("font_size", 25)
 	menu_btn.pressed.connect(func():
 		win_dialog.visible = false
-		_show_difficulty_screen()
+		home.go_home()  # was: _show_difficulty_screen()
 	)
 	box.add_child(menu_btn)
 	# No hub button here: only the Landing links to the hub (STANDARDS N1).
@@ -698,7 +742,7 @@ func _build_pause_dialog() -> void:
 	change_diff_btn.pressed.connect(func():
 		# Saved, so Home offers Resume -- leaving no longer throws the puzzle away.
 		_save_game()
-		_show_difficulty_screen()
+		home.go_home()  # was: _show_difficulty_screen()
 	)
 	box.add_child(change_diff_btn)
 
@@ -731,7 +775,7 @@ func _on_pause_help() -> void:
 		info.open()
 
 func _on_pause_options() -> void:
-	difficulty_screen._show_options(self, true)
+	home._show_options()  # was: difficulty_screen._show_options(self, true)
 
 ## 📸 the board as it is under the menu.
 func _on_pause_screenshot() -> void:
@@ -754,14 +798,14 @@ func _on_pause_screenshot() -> void:
 func _show_difficulty_screen() -> void:
 	timer_running = false
 	game_active = false
-	difficulty_screen.visible = true
+	if difficulty_screen: difficulty_screen.visible = true
 	game_screen.visible = false
 	win_dialog.visible = false
 	pause_dialog.visible = false
 	_refresh_continue_button()
 
 func _show_game_screen() -> void:
-	difficulty_screen.visible = false
+	if difficulty_screen: difficulty_screen.visible = false
 	game_screen.visible = true
 
 # ---------- game flow ----------
@@ -769,7 +813,7 @@ func _show_game_screen() -> void:
 func _start_new_game(d: String) -> void:
 	difficulty = d
 	loading_overlay.visible = true
-	difficulty_screen.visible = false
+	if difficulty_screen: difficulty_screen.visible = false
 	game_screen.visible = false
 
 	# The browser build has no threads (Thread.start() never runs the
@@ -913,9 +957,7 @@ func _on_notes_toggled() -> void:
 func _on_pause_pressed() -> void:
 	if not game_active:
 		return
-	timer_running = false
-	_save_game()
-	pause_dialog.visible = true
+	home.pause()  # the kit's pause menu (saves first); was: timer_running = false, _save_game(), pause_dialog
 
 func _on_resume_pressed() -> void:
 	pause_dialog.visible = false
@@ -1107,6 +1149,9 @@ func _check_win() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	var final_score := _compute_final_score()
 	win_stats_label.text = tr("Time: %s   Mistakes: %d\nFinal Score: %d") % [_format_time(elapsed_seconds), mistakes, final_score]
+	var facts: Array = preload("res://scripts/games/sudoku/sudoku_help.gd").FACTS
+	if not facts.is_empty():  # learning hook (STANDARDS §15), moved here from the old Home
+		win_fact.text = tr("💡 Did you know?") + "\n" + tr(str(facts[randi() % facts.size()]))
 	if info:
 		var d := difficulty
 		info.add("Puzzles solved")
@@ -1276,7 +1321,37 @@ func _save_game() -> void:
 	})
 
 func _refresh_continue_button() -> void:
-	difficulty_screen.refresh(SaveUtil.read(SAVE_PATH))
+	if difficulty_screen:
+		difficulty_screen.refresh(SaveUtil.read(SAVE_PATH))
+
+## hub.py contact-sheet: an Easy puzzle for the pause shot.
+func review_play() -> void:
+	home.play_now(_start_new_game.bind("easy"))
+
+## Kit: the line under RESUME.
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not d is Dictionary:
+		return ""
+	return "%s · %s" % [tr(str(d.get("difficulty", "medium")).capitalize()), _format_time(float(d.get("elapsed_seconds", 0.0)))]
+
+## Kit: Restart = a new puzzle at the same difficulty.
+func _restart() -> void:
+	game_active = false
+	SaveUtil.delete(SAVE_PATH)
+	_start_new_game(difficulty)
+
+## The carousel's HOW HARD? doors: best time for one difficulty, or null.
+func _best_time(d: String):
+	if info == null:
+		return null
+	var t = info.stats.get("_best_time_" + d, null) if "stats" in info else null
+	return _format_time(float(t)) if t != null else null
+
+## Kit ⚙ Options: the game's own section (the Look and app settings are the kit's).
+func _add_options(body: VBoxContainer) -> void:
+	body.add_child(home.section(tr("Numbers")))
+	body.add_child(home.choice_row(["Normal", "Bold"], 1 if bold_digits else 0, func(i): _set_bold(i == 1)))
 
 func _load_saved_game() -> void:
 	var data = SaveUtil.read(SAVE_PATH)
@@ -1337,7 +1412,7 @@ func _load_saved_game() -> void:
 	_refresh_highlights()
 	_update_number_pad()
 	game_active = true
-	difficulty_screen.visible = false
+	if difficulty_screen: difficulty_screen.visible = false
 	_show_game_screen()
 	timer_running = true
 
@@ -1392,6 +1467,8 @@ func _set_bold(on: bool, save: bool = true) -> void:
 			d = {}
 		d["bold"] = on
 		SaveUtil.write(PREFS_PATH, d)
+		if home and "_prefs" in home:
+			home._prefs["bold"] = on  # the kit saves the same file: keep its copy in step
 	for row in cells:
 		for cell in row:
 			cell.bold = on

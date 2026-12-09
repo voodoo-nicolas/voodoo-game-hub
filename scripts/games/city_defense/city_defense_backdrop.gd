@@ -6,9 +6,16 @@ extends RefCounted
 ##   1 Old Town: twilight, a low row of 1-2 storey shops, steeple, water tower
 ##   2 Riverside City: night, mid-rise blocks, many warm windows, a few neon trims
 ##   3 Neon Metropolis: tall towers lit cyan / pink / gold, signs, a pink haze
+##   4 Harbour Docks: moonlit sea, cranes, stacked containers, a lighthouse
+##   5 Capital Siege: blood-red dusk, a domed capitol, columns, an obelisk
 ## Everything is drawn in code here (no picture files).
 
+## Roof tops of the front buildings in the last bake, Vector2(middle x, roof y):
+## the engine puts its fortified rooftop pads on some of them (owner 2026-12-09).
+static var roofs: Array = []
+
 static func bake(m: int, size: Vector2, ground: float, seed_: int = 7) -> ImageTexture:
+	roofs = []
 	var w := maxi(16, int(size.x))
 	var h := maxi(16, int(size.y))
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
@@ -19,7 +26,9 @@ static func bake(m: int, size: Vector2, ground: float, seed_: int = 7) -> ImageT
 		0: _farm(img, r, g)
 		1: _town(img, r, g)
 		2: _city(img, r, g)
-		_: _metro(img, r, g)
+		3: _metro(img, r, g)
+		4: _harbour(img, r, g)
+		_: _capital(img, r, g)
 	return ImageTexture.create_from_image(img)
 
 # ---------- painting helpers ----------
@@ -253,6 +262,7 @@ static func _city(img: Image, r: RandomNumberGenerator, g: int) -> void:
 		var body := Color("0e1228") if n % 2 == 0 else Color("121733")
 		_rect(img, x, g - bh2, bw2, bh2, body)
 		_windows(img, r, x + 2, g - bh2, bw2 - 4, bh2, 5, 6, 5, 6, 0.6, warm, Color("0a0d1e"))
+		roofs.append(Vector2(x + bw2 / 2.0, g - bh2))
 		if r.randf() < 0.5:
 			_rect(img, x + bw2 / 2 - 2, g - bh2 - 16, 3, 16, body)
 			_rect(img, x + bw2 / 2 - 2, g - bh2 - 18, 3, 3, Color("ff4040"))
@@ -289,6 +299,8 @@ static func _metro(img: Image, r: RandomNumberGenerator, g: int) -> void:
 			var bh := r.randi_range(int(g * top * 0.5), int(g * (top + 0.4)))
 			var body := Color(0.03, 0.035, 0.09).lerp(Color("0a0b20"), layer / 2.0)
 			_rect(img, x, g - bh, bw, bh, body)
+			if layer == 2:
+				roofs.append(Vector2(x + bw / 2.0, g - bh))
 			var cols: Array = []
 			for c in wins:
 				cols.append(Color(c, dim))
@@ -327,3 +339,116 @@ static func _metro(img: Image, r: RandomNumberGenerator, g: int) -> void:
 	for k in range(0, w, 34):
 		_rect(img, k, g + 30, 18, 3, Color("ff4fd8"))
 	_rect(img, 0, g + 58, w, 2, Color("ffb02e"))
+
+# ---------- 4: Harbour Docks ----------
+
+static func _harbour(img: Image, r: RandomNumberGenerator, g: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	_sky(img, [Color("040814"), Color("0b1a33"), Color("17345a"), Color("2c5277")], g)
+	_stars(img, r, 90, int(g * 0.5), 0.7)
+	_disc(img, w * 0.78, g * 0.16, 30.0, Color("f4f1e0"))
+	_glow(img, int(w * 0.78) - 60, int(g * 0.16) - 60, 120, 120, Color(1, 1, 0.9, 0.06))
+	# Far shore: low hills with dim lights.
+	var sea_y := g - 70
+	for x in w:
+		var hh := int(18.0 + 10.0 * sin(x * 0.013) + 6.0 * sin(x * 0.041))
+		_rect(img, x, sea_y - hh, 1, hh, Color("0c1a2e"))
+	for i in 40:
+		_rect(img, r.randi_range(0, w), sea_y - r.randi_range(2, 14), 2, 2, Color(1, 0.85, 0.5, 0.6))
+	# Sea with moon path.
+	_rect(img, 0, sea_y, w, 70, Color("0a2038"))
+	for i in 120:
+		var yy := sea_y + r.randi_range(2, 66)
+		var near := float(yy - sea_y) / 70.0
+		var xx := int(w * 0.78) + r.randi_range(-30 - int(near * 60), 30 + int(near * 60))
+		_rect(img, xx, yy, r.randi_range(6, 20), 2, Color(1, 1, 0.85, r.randf_range(0.2, 0.6)))
+	# Lighthouse on the left.
+	_rect(img, 24, sea_y - 110, 18, 110, Color("d8d4c8"))
+	for k in 4:
+		_rect(img, 24, sea_y - 100 + k * 26, 18, 8, Color("b03030"))
+	_rect(img, 20, sea_y - 122, 26, 12, Color("202830"))
+	_glow(img, 0, sea_y - 130, 70, 28, Color(1, 0.9, 0.5, 0.35))
+	# Cranes.
+	for k in 3:
+		var cx := int(w * (0.3 + 0.25 * k))
+		var top := sea_y - r.randi_range(150, 200)
+		var cc := Color("c9862a") if k % 2 == 0 else Color("2f6d8f")
+		_rect(img, cx, top, 8, g - top, cc)
+		_rect(img, cx - 60, top, 130, 6, cc)
+		roofs.append(Vector2(cx + 4, top))
+		_line(img, Vector2(cx + 4, top - 30), Vector2(cx - 60, top), 2, cc)
+		_line(img, Vector2(cx + 4, top - 30), Vector2(cx + 70, top), 2, cc)
+		_rect(img, cx - 40, top + 6, 2, 50, Color("1a1a1a"))
+		_rect(img, cx + 2, top - 34, 4, 4, Color("ff4040"))
+	# Stacked containers on the quay.
+	var cols := [Color("b0392e"), Color("2e6fb0"), Color("d1a23a"), Color("3b8a4a"), Color("8a4ab0")]
+	var x := 0
+	while x < w:
+		var cw := r.randi_range(48, 70)
+		var stack := r.randi_range(1, 3)
+		for k in stack:
+			var cc: Color = cols[r.randi_range(0, cols.size() - 1)]
+			_rect(img, x, g - (k + 1) * 18, cw - 2, 17, cc.darkened(0.35))
+			for j in range(4, cw - 4, 6):
+				_rect(img, x + j, g - (k + 1) * 18 + 2, 1, 13, cc.darkened(0.55))
+		x += cw + r.randi_range(4, 24)
+	# Quay.
+	_rect(img, 0, g, w, h - g, Color("1b1e24"))
+	_rect(img, 0, g, w, 3, Color("d1a23a"))
+	for k in range(0, w, 40):
+		_rect(img, k, g + 40, 20, 3, Color(1, 0.85, 0.3, 0.5))
+
+# ---------- 5: Capital Siege ----------
+
+static func _capital(img: Image, r: RandomNumberGenerator, g: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	_sky(img, [Color("12040a"), Color("3a0c14"), Color("7a1e1a"), Color("c8502a")], g)
+	_stars(img, r, 30, int(g * 0.25), 0.4)
+	# Smoke columns from the siege.
+	for k in 4:
+		var sx := r.randi_range(0, w)
+		for y in range(g - 260, g, 4):
+			var k2 := float(g - y) / 260.0
+			_glow(img, sx - int(10 + k2 * 40) + int(sin(y * 0.03) * 12.0), y, int(20 + k2 * 80), 4, Color(0.08, 0.05, 0.06, 0.08))
+	# Back skyline.
+	var x := -10
+	while x < w:
+		var bw := r.randi_range(30, 64)
+		var bh := r.randi_range(60, 150)
+		_rect(img, x, g - bh, bw, bh, Color("2a0e14"))
+		roofs.append(Vector2(x + bw / 2.0, g - bh))
+		_windows(img, r, x, g - bh, bw, bh, 3, 4, 5, 7, 0.2, [Color("ff9a5a")], Color("2a0e14"))
+		x += bw + r.randi_range(2, 10)
+	# Obelisk.
+	var ox := int(w * 0.14)
+	_rect(img, ox - 7, g - 230, 14, 230, Color("3a1a1c"))
+	_tri(img, ox, g - 252, 7.0, g - 230, Color("3a1a1c"))
+	_rect(img, ox - 1, g - 256, 2, 4, Color("ff4040"))
+	# Capitol: wide base, columns, drum, dome, lantern.
+	var cx := w * 0.6
+	var bw2 := int(minf(w * 0.55, 380.0))
+	var base := Color("e6d6bc")
+	var shade := Color("b9a68a")
+	_rect(img, int(cx) - bw2 / 2, g - 60, bw2, 60, base)
+	_rect(img, int(cx) - bw2 / 2, g - 64, bw2, 4, shade)
+	for k in range(0, bw2, 16):
+		_rect(img, int(cx) - bw2 / 2 + k + 4, g - 56, 6, 50, shade)
+	_tri(img, cx, g - 96, 70.0, g - 64, base)
+	_rect(img, int(cx) - 56, g - 140, 112, 44, base)
+	roofs.append(Vector2(cx - 40, g - 140))
+	for k in 8:
+		_rect(img, int(cx) - 50 + k * 14, g - 134, 5, 34, shade)
+	for y in 70:
+		var k3 := float(y) / 70.0
+		var hw := int(60.0 * sqrt(1.0 - (1.0 - k3) * (1.0 - k3)))
+		_rect(img, int(cx) - hw, g - 210 + y, hw * 2, 1, base.lerp(shade, 0.4 * (1.0 - k3)))
+	_rect(img, int(cx) - 6, g - 232, 12, 22, base)
+	_rect(img, int(cx) - 1, g - 246, 2, 14, shade)
+	_glow(img, int(cx) - 90, g - 240, 180, 240, Color(1, 0.6, 0.3, 0.08))
+	# Plaza.
+	_rect(img, 0, g, w, h - g, Color("1c1012"))
+	_rect(img, 0, g, w, 3, Color("c8502a"))
+	for k in range(0, w, 28):
+		_rect(img, k, g + 22, 1, h - g - 22, Color(1, 0.5, 0.3, 0.08))

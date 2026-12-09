@@ -91,6 +91,9 @@ const LEVELS := [
 	{"tap": [250, 90], "glass": [110, 700, 100, 120], "taps": [[250, 90, 0], [350, 90, 1]], "glasses": [[110, 700, 100, 120, 0], [490, 700, 100, 120, 1]], "walls": [], "need": 0.18, "ink": 1200},
 	{"tap": [450, 90], "glass": [360, 860, 90, 120], "taps": [[450, 90, 0], [150, 90, 1]], "glasses": [[360, 860, 90, 120, 0], [80, 600, 90, 120, 1]], "walls": [[600, 500, 420, 540]], "need": 0.1, "ink": 1200},
 	{"tap": [350, 90], "glass": [500, 520, 90, 110], "taps": [[350, 90, 0], [250, 90, 1]], "glasses": [[500, 520, 90, 110, 0], [100, 860, 90, 120, 1]], "walls": [[600, 620, 350, 620], [300, 250, 300, 500]], "need": 0.14, "ink": 1200},
+	# ---- 2026-12-09 (owner: more levels with several cups / several liquids) ----
+	{"tap": [300, 90], "glass": [100, 860, 90, 120], "glasses": [[100, 860, 90, 120, 0], [300, 640, 90, 110, 0], [500, 860, 90, 120, 0]], "walls": [], "need": 0.08, "ink": 1300},
+	{"tap": [250, 90], "glass": [110, 760, 100, 120], "taps": [[250, 90, 0], [350, 90, 1]], "glasses": [[110, 760, 100, 120, 0], [490, 860, 100, 120, 1]], "walls": [[0, 500, 60, 500]], "need": 0.16, "ink": 1100},
 ]
 
 var level := 0
@@ -101,6 +104,8 @@ var released := 0
 var pouring := false
 var pour_t := 0.0
 var settle_t := 0.0
+var win_t := 0.0
+const WIN_HOLD := 0.35
 var finished := false
 var won := false
 
@@ -116,6 +121,7 @@ func reset_water() -> void:
 	pouring = false
 	pour_t = 0.0
 	settle_t = 0.0
+	win_t = 0.0
 	finished = false
 	won = false
 
@@ -277,6 +283,16 @@ func step(dt: float) -> void:
 			d[1] += ((d[0] - pred[i]) / h * 0.5).limit_length(PUSH_V)
 	_viscosity()
 	drops = drops.filter(func(d): return d[0].y < H + 40.0 and d[0].x > -40.0 and d[0].x < W + 40.0)
+	# [2026-12-09] owner: the win took too long after the glass was full. Won as soon as
+	# every glass stays full (and none spoiled) for WIN_HOLD seconds, even mid-pour.
+	if fill() >= 1.0 and spoiled() < 0:
+		win_t += dt
+		if win_t >= WIN_HOLD:
+			finished = true
+			won = true
+			return
+	else:
+		win_t = 0.0
 	if released >= DROPS:
 		var moving := 0
 		for d in drops:

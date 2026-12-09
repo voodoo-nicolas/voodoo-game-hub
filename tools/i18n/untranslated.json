@@ -495,6 +495,7 @@
   "scripts\\common\\third_party.gd"
  ],
  "Corner": [
+  "scripts\\games\\sudoku\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Costumes": [
@@ -536,7 +537,12 @@
   "scripts\\account\\consent_screen.gd"
  ],
  "Doors": [
+  "scripts\\games\\sudoku\\menu_carousel.gd",
+  "scripts\\games\\sudoku\\sudoku_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
+ ],
+ "Doors2": [
+  "scripts\\games\\sudoku\\sudoku_carousel.gd"
  ],
  "Día de eclipse": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -565,6 +571,9 @@
  ],
  "Fabrica algo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Fact": [
+  "scripts\\games\\sudoku\\sudoku_carousel.gd"
  ],
  "Faro del disparate": [
   "scripts\\games\\wilson\\wilson_projects.gd"
@@ -694,6 +703,7 @@
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
  "Icons": [
+  "scripts\\games\\sudoku\\sudoku_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Ilka": [
@@ -739,6 +749,7 @@
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
  "Keyword": [
+  "scripts\\games\\sudoku\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Kim": [
@@ -1142,6 +1153,7 @@
  "Thread": [
   "scripts\\games\\chess\\home_kit.gd",
   "scripts\\games\\sudoku\\home_kit.gd",
+  "scripts\\games\\sudoku\\menu_carousel.gd",
   "scripts\\games\\minesweeper\\home_kit.gd",
   "scripts\\games\\tictactoe\\home_kit.gd",
   "scripts\\games\\connect4\\home_kit.gd",

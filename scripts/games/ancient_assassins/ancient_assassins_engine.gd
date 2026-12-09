@@ -90,16 +90,17 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 		1:
 			for k in 2 + rng.randi() % 2:
 				var u := rng.randf_range(0.35, 0.7)
-				blocks.append({"x": snappedf(lat * u + rng.randf_range(-2.5, 2.5), 0.1), "z": snappedf(dist * u, 0.1),
-					"r": 0.42, "top": snappedf(rng.randf_range(3.0, 5.5), 0.1), "kind": "column"})
+				# Columns removed (owner 2026-12-09: you can't see anything); the rng calls stay so maps keep their seed.
+				var _col := {"x": snappedf(lat * u + rng.randf_range(-2.5, 2.5), 0.1), "z": snappedf(dist * u, 0.1),
+					"r": 0.42, "top": snappedf(rng.randf_range(3.0, 5.5), 0.1), "kind": "column"}
 		2:
 			var u := rng.randf_range(0.45, 0.6)
 			blocks.append({"x": snappedf(lat * u + rng.randf_range(-1.0, 1.0), 0.1), "z": snappedf(dist * u, 0.1),
 				"r": snappedf(rng.randf_range(1.6, 2.4), 0.1), "top": snappedf(rng.randf_range(3.5, 5.0), 0.1), "kind": "rock"})
 		_:
 			if rng.randf() < 0.5:
-				blocks.append({"x": snappedf(lat * 0.5 + rng.randf_range(-3.0, 3.0), 0.1), "z": snappedf(dist * rng.randf_range(0.4, 0.6), 0.1),
-					"r": 0.42, "top": snappedf(rng.randf_range(2.5, 4.0), 0.1), "kind": "column"})
+				var _col := {"x": snappedf(lat * 0.5 + rng.randf_range(-3.0, 3.0), 0.1), "z": snappedf(dist * rng.randf_range(0.4, 0.6), 0.1),
+					"r": 0.42, "top": snappedf(rng.randf_range(2.5, 4.0), 0.1), "kind": "column"}   # removed, see above
 	fighters = []
 	aim = []
 	for i in 2:
@@ -120,7 +121,10 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	wind = wind_for(0)
 
 ## Wind for the n-th throw of the match: the same on every phone (from the seed).
+## Owner 2026-12-09: wind removed entirely; always 0 (old code kept below).
 func wind_for(n: int) -> float:
+	if n >= 0:
+		return 0.0
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_ * 31 + n * 7919 + 17
 	var v := r.randf_range(-1.0, 1.0)
@@ -471,6 +475,8 @@ func from_dict(d: Dictionary) -> bool:
 		islands.append({"x": float(isl.x), "z": float(isl.z), "r": float(isl.r), "top": float(isl.top)})
 	blocks = []
 	for b in d.get("blocks", []):
+		if str(b.get("kind", "column")) == "column":
+			continue   # old saves: columns are gone
 		blocks.append({"x": float(b.x), "z": float(b.z), "r": float(b.r), "top": float(b.top), "kind": str(b.get("kind", "column"))})
 	style = int(d.get("style", 0))
 	fighters = []
@@ -484,7 +490,7 @@ func from_dict(d: Dictionary) -> bool:
 	winner = int(d.get("winner", -1))
 	seed_ = int(d.get("seed", 0))
 	throws = int(d.get("throws", 0))
-	wind = float(d.get("wind", 0.0))
+	wind = 0.0   # wind removed (was d.get("wind"))
 	wind_max = float(d.get("wind_max", WIND_MAX))
 	if d.get("aim") is Array and (d.aim as Array).size() == 2:
 		aim = [[int(d.aim[0][0]), int(d.aim[0][1])], [int(d.aim[1][0]), int(d.aim[1][1])]]

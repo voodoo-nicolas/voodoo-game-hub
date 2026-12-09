@@ -6,6 +6,9 @@ extends Control
 ## Landing menu style: S4 Monument (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/moon_lander/menu_styles.gd")
 const MlEngine = preload("res://scripts/games/moon_lander/moon_lander_engine.gd")
+## RELOADED mode: big scrolling maps, deep drops, the new look.
+const MlReloaded = preload("res://scripts/games/moon_lander/moon_lander_reloaded.gd")
+const MlView = preload("res://scripts/games/moon_lander/moon_lander_reloaded_view.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -36,8 +39,11 @@ var after: float = 0.0
 var banner := ""
 var stars: Array = []
 var debris: Array = []
+var reloaded := false
+var view = MlView.new()
 
 var field: Control
+var scene: Control              # full-screen layer for the RELOADED scenery
 var score_label: Label
 var hud_label: Label
 var end_dialog: Control
@@ -59,6 +65,12 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	add_child(HomeKit.backdrop())
+	# RELOADED scenery fills the whole screen, under the top bar and the Pad (field keeps the HUD).
+	scene = Control.new()
+	scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scene.draw.connect(_draw_scene)
+	add_child(scene)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -130,7 +142,7 @@ func _build_ui() -> void:
 		controls.visible = false                    # the shared Pad draws the stick and the button
 		cm.custom_minimum_size = Vector2(0, PAD_ROOM)
 	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _new_game},
+		{"text": tr("Play Again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
@@ -152,11 +164,12 @@ func _build_ui() -> void:
 		"accent": LANDER,
 		"subtitle": "Gentle on the engine, gentle on the ground. Land on a pad.",
 		"logo": _draw_home_logo,
-		"modes": [{"text": "▶  " + tr("Play"), "sub": "3 landers · new terrain every landing", "action": _new_game}],
+		"modes": [{"text": "▶  " + tr("Play"), "sub": "3 landers · new terrain every landing", "action": _new_game},
+			{"text": "🚀  " + tr("RELOADED"), "sub": "Huge maps, deep canyons, a new look", "action": _new_reloaded}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
-		"restart": _new_game,
+		"restart": _restart,
 		"helps": [{"text": "❤ Extra lander", "how": "Gives you one more lander.", "action": _help_life}],
 		"board": "Best score",
 	})
@@ -226,8 +239,22 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------- game flow ----------
 
 func _new_game() -> void:
+	_start(false)
+
+func _new_reloaded() -> void:
+	_start(true)
+
+## Restart / Play Again keep the mode you were playing.
+func _restart() -> void:
+	_start(reloaded)
+
+func _start(rl: bool) -> void:
 	SaveUtil.delete(SAVE_PATH)
+	reloaded = rl
+	engine = MlReloaded.new() if rl else MlEngine.new()
 	engine.reset(field.size if field.size.x > 0 else Vector2(704, 900))
+	if rl:
+		view.setup(engine)
 	started = true
 	after = 0.0
 	banner = ""
@@ -237,7 +264,7 @@ func _new_game() -> void:
 
 func _update_hud() -> void:
 	score_label.text = str(engine.score)
-	hud_label.text = tr("Level %d") % engine.level + "\n" + "▲".repeat(maxi(0, engine.landers))
+	hud_label.text = tr("Level %d") % engine.level + ("  · " + tr(engine.kind) if reloaded else "") + "\n" + "▲".repeat(maxi(0, engine.landers))
 
 func _process(delta: float) -> void:
 	_pad_tick()
@@ -251,9 +278,17 @@ func _process(delta: float) -> void:
 	debris = debris.filter(func(d): return d[2] > 0.0)
 	if after > 0.0:
 		after -= delta
+		if reloaded:
+			view.tick(engine, delta, false, scene.size)
 		if after <= 0.0:
+			var lv: int = engine.level
 			engine.next()
 			banner = ""
+			if reloaded and engine.level != lv:
+				view.setup(engine)
+				if engine.world_level() == 1:
+					banner = tr("World %d: %s") % [engine.world_index() + 1, tr(engine.world().name)]
+					after = 1.6
 			if engine.state == "over":
 				_game_over()
 				return
@@ -262,8 +297,12 @@ func _process(delta: float) -> void:
 		return
 	var turn := (1 if turn_right else 0) - (1 if turn_left else 0)
 	var res: String = engine.step(delta, turn, thrust)
+	if reloaded:
+		view.tick(engine, delta, thrust and engine.fuel > 0.0 and engine.state == "flying", scene.size)
 	if res == "landed":
 		_sfx("win")
+		if reloaded:
+			view.puff(engine.pos + Vector2(0, MlEngine.LANDER_H))
 		banner = tr("Landed! +%d") % engine.landing_points()
 		after = PAUSE_AFTER
 		if info:
@@ -274,6 +313,8 @@ func _process(delta: float) -> void:
 	elif res == "crashed":
 		_sfx("explode")
 		banner = tr("Crashed!")
+		if reloaded:
+			view.burst(engine.pos)
 		after = PAUSE_AFTER
 		for i in 24:
 			debris.append([engine.pos, Vector2.RIGHT.rotated(randf() * TAU) * randf_range(30, 160), randf_range(0.6, 1.6)])
@@ -284,7 +325,13 @@ func _game_over() -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
 	var msg := tr("Out of landers!") + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Level %d") % engine.level
-	if info:
+	if info and reloaded:
+		info.add("RELOADED games")
+		info.high("RELOADED highest level", engine.level)
+		if info.high("RELOADED best score", engine.score):
+			msg += "\n" + tr("New best!")
+			info.celebrate(tr("New best!"))
+	elif info:
 		info.add("Games played")
 		info.high("Highest level", engine.level)
 		if info.high("Best score", engine.score):
@@ -301,6 +348,10 @@ func _k() -> Vector2:
 
 func _draw_field() -> void:
 	var s := field.size
+	scene.queue_redraw()
+	if reloaded:
+		_draw_hud(s)
+		return
 	field.draw_rect(Rect2(Vector2.ZERO, s), Color(0.01, 0.012, 0.04))
 	for st in stars:
 		field.draw_circle(st[0] * s, st[1], Color(1, 1, 1, 0.35))
@@ -325,7 +376,16 @@ func _draw_field() -> void:
 		field.draw_circle(d[0] * k, 2.5, Color(HomeKit.GOLD, clampf(d[2], 0.0, 1.0)))
 	if engine.state != "crashed" and engine.state != "over":
 		_draw_lander(field, engine.pos * k, engine.angle, 1.0, thrust and engine.fuel > 0.0 and engine.state == "flying")
-	# HUD: fuel, speeds (green when safe), altitude.
+	_draw_hud(s)
+
+## HUD: fuel, speeds (green when safe), altitude; the banner.
+func _draw_scene() -> void:
+	if reloaded and engine != null:
+		view.draw(scene, engine, thrust and engine.fuel > 0.0 and engine.state == "flying",
+			engine.state != "crashed" and engine.state != "over", _draw_lander_rl)
+
+func _draw_hud(s: Vector2) -> void:
+	var font := ThemeDB.fallback_font
 	var safe_vy: bool = engine.vel.y <= engine.safe_vy()
 	var safe_vx: bool = absf(engine.vel.x) <= engine.safe_vx()
 	var safe_a: bool = absf(engine.angle) <= engine.safe_tilt()
@@ -338,6 +398,10 @@ func _draw_field() -> void:
 	field.draw_string(font, Vector2(14, y + 54), tr("Sideways: %d") % int(absf(engine.vel.x)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SAFE if safe_vx else DANGER)
 	field.draw_string(font, Vector2(14, y + 80), tr("Tilt: %d°") % int(rad_to_deg(engine.angle)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SAFE if safe_a else DANGER)
 	field.draw_string(font, Vector2(14, y + 106), tr("Height: %d") % int(engine.altitude()), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, HomeKit.DIM)
+	if reloaded and engine.has_method("wind_now") and float(engine.world().wind) > 0.0:
+		var wv: float = engine.wind_now()
+		var arrow := "→" if wv > 0.5 else ("←" if wv < -0.5 else "·")
+		field.draw_string(font, Vector2(14, y + 132), tr("Wind: %s %d") % [arrow, int(absf(wv))], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, HomeKit.DIM)
 	if banner != "":
 		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.33), banner, 40, SAFE if engine.state == "landed" else DANGER)
 
@@ -356,6 +420,27 @@ func _draw_lander(c: CanvasItem, p: Vector2, a: float, sc: float, flame: bool) -
 	if flame:
 		var f := randf_range(16.0, 30.0)
 		HomeKit.glow_polyline(c, PackedVector2Array([t * (Vector2(-6, 6) * sc), t * (Vector2(0, 6 + f) * sc), t * (Vector2(6, 6) * sc)]), HomeKit.GOLD, 2.0)
+
+## RELOADED lander: gold-foil descent stage, silver cabin, window, RCS quads.
+func _draw_lander_rl(c: CanvasItem, p: Vector2, a: float, sc: float, flame: bool) -> void:
+	var t := Transform2D(a, p)
+	var tp := func(v: Vector2) -> Vector2: return t * (v * sc)
+	if flame:
+		var f := randf_range(18.0, 32.0)
+		c.draw_colored_polygon(PackedVector2Array([tp.call(Vector2(-7, 8)), tp.call(Vector2(0, 8 + f)), tp.call(Vector2(7, 8))]), Color(1.0, 0.75, 0.3, 0.85))
+		c.draw_colored_polygon(PackedVector2Array([tp.call(Vector2(-3, 8)), tp.call(Vector2(0, 8 + f * 0.6)), tp.call(Vector2(3, 8))]), Color(1, 1, 0.9))
+	for side in [-1, 1]:
+		c.draw_line(tp.call(Vector2(side * 11, 2)), tp.call(Vector2(side * 17, 17)), Color("b8bcc8"), 2.5 * sc)
+		c.draw_line(tp.call(Vector2(side * 20, 17)), tp.call(Vector2(side * 13, 17)), Color("e8eaf0"), 3.0 * sc)
+	c.draw_colored_polygon(PackedVector2Array([tp.call(Vector2(-5, 4)), tp.call(Vector2(5, 4)), tp.call(Vector2(7, 10)), tp.call(Vector2(-7, 10))]), Color("4a4e5a"))
+	c.draw_colored_polygon(PackedVector2Array([tp.call(Vector2(-14, -4)), tp.call(Vector2(14, -4)), tp.call(Vector2(12, 5)), tp.call(Vector2(-12, 5))]), MlView.FOIL)
+	c.draw_line(tp.call(Vector2(-13, 0)), tp.call(Vector2(13, 0)), Color("ffd772"), 1.5 * sc)
+	c.draw_colored_polygon(PackedVector2Array([tp.call(Vector2(-9, -4)), tp.call(Vector2(-10, -14)), tp.call(Vector2(-4, -19)), tp.call(Vector2(6, -19)), tp.call(Vector2(10, -13)), tp.call(Vector2(9, -4))]), MlView.HULL)
+	c.draw_colored_polygon(PackedVector2Array([tp.call(Vector2(-6, -9)), tp.call(Vector2(-6, -14)), tp.call(Vector2(-2, -16)), tp.call(Vector2(-1, -9))]), Color("1b2a4a"))
+	c.draw_line(tp.call(Vector2(-5, -15)), tp.call(Vector2(-3, -15.5)), Color(0.6, 0.85, 1.0), 1.2 * sc)
+	for side in [-1, 1]:
+		c.draw_rect(Rect2(tp.call(Vector2(side * 11, -12)) - Vector2(2, 2) * sc, Vector2(4, 4) * sc), Color("8a8f9c"))
+	c.draw_line(tp.call(Vector2(4, -19)), tp.call(Vector2(7, -25)), Color("c8ccd6"), 1.2 * sc)
 
 func _draw_home_logo(c: Control) -> void:
 	var k := minf(c.size.y / 3.4, 46.0)
@@ -381,22 +466,24 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or engine.state == "over":
 		return
-	SaveUtil.write(SAVE_PATH, {"score": engine.score, "level": engine.level + (1 if engine.state == "landed" else 0),
+	SaveUtil.write(SAVE_PATH, {"reloaded": reloaded, "score": engine.score, "level": engine.level + (1 if engine.state == "landed" else 0),
 		"landers": engine.landers if engine.state != "crashed" or engine.landers > 0 else 1})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
-	return "" if d == null else tr("Score: %d") % int(d.get("score", 0)) + "   ·   " + tr("Level %d") % int(d.get("level", 1))
+	return "" if d == null else ("🚀 " + tr("RELOADED") + "   ·   " if bool(d.get("reloaded", false)) else "") + tr("Score: %d") % int(d.get("score", 0)) + "   ·   " + tr("Level %d") % int(d.get("level", 1))
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
-	_new_game()
+	_start(d != null and bool(d.get("reloaded", false)))
 	if d == null:
 		return
 	engine.score = int(d.get("score", 0))
 	engine.level = maxi(1, int(d.get("level", 1)))
 	engine.landers = maxi(1, int(d.get("landers", 3)))
 	engine.new_terrain()
+	if reloaded:
+		view.setup(engine)
 	_update_hud()
 
 func _sfx(sound: String) -> void:

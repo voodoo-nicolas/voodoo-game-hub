@@ -83,6 +83,8 @@ var shake := 0.0
 var popup := ""
 var popup_t := 0.0
 var shield := false           # the 🛡 help: forgives one crash or fall
+const LIVES := 3              # owner 2026-12-09: respawn on the spot, 3 lives a run
+var lives := LIVES
 var progress := {}            # wallet, earned, ball, owned
 var last_reward := 0
 var drops: Array = []         # rain: [Vector2 pos, float speed, float len]
@@ -229,6 +231,7 @@ func _new_run() -> void:
 	world.snap_camera()
 	started = true
 	shield = false
+	lives = LIVES
 	last_reward = 0
 	popup = ""
 	end_dialog.visible = false
@@ -274,6 +277,15 @@ func _process(delta: float) -> void:
 				_lib("reward/powerup")
 				_flash(Color(0.4, 0.8, 1.0), 0.6)
 				_pop(tr("🛡 Saved!"))
+			elif lives > 1:
+				# Respawn right where it went wrong (owner 2026-12-09: "not progressing").
+				lives -= 1
+				engine.revive()
+				world.snap_camera()
+				shake = 0.8
+				_lib("impact/soft_heavy")
+				_flash(Color(1, 0.3, 0.2), 0.5)
+				_pop(tr("❤ Lives left: %d") % lives)
 			else:
 				_game_over()
 		_update()
@@ -480,6 +492,10 @@ func _draw_health(s: Vector2) -> void:
 	field.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.55))
 	field.draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), c)
 	HomeKit.glow_text(field, Vector2(r.position.x - 22.0, r.position.y + 7.0), "❤", 22, c)
+	# Lives: one ball per life left, drawn (no glyph needed).
+	for i in LIVES:
+		var lc := Vector2(r.end.x + 22.0 + i * 22.0, r.position.y + 7.0)
+		field.draw_circle(lc, 8.0, Color(1, 0.35, 0.4) if i < lives else Color(1, 1, 1, 0.18))
 
 ## Power-up timers under the top bar (text and a bar, so colour is never the only cue).
 func _draw_powerups(s: Vector2) -> void:

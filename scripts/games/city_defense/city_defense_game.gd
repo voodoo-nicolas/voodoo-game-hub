@@ -137,10 +137,12 @@ func _build_ui() -> void:
 		"logo": _draw_home_logo,
 		# Owner 2026-12-04: RELOADED is the default -- first and biggest; Classic under it.
 		# "modes": [{"text": "▶  " + tr("Play"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
-		"play": [{"text": "🔥  RELOADED", "sub": "4 missions: build, upgrade, beat the boss", "action": _open_missions,
+		"play": [{"text": "🔥  RELOADED", "sub": "6 missions: build, upgrade, beat the boss", "action": _open_missions,
 			"card": true},
 			# {"text": "▶  " + tr("Classic"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
-			{"text": "▶  " + tr("Classic mode"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
+			# {"text": "▶  " + tr("Classic mode"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
+			# Owner 2026-12-09: "Classic Mode" (the published pack still showed "Play").
+			{"text": "▶  " + tr("Classic Mode"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -395,7 +397,7 @@ func _open_missions() -> void:
 		if open and best > 0:
 			b.text += "   ·   " + tr("Best: %d") % best
 		b.disabled = not open
-		b.custom_minimum_size = Vector2(0, 76)
+		b.custom_minimum_size = Vector2(0, 64)
 		b.add_theme_font_size_override("font_size", 24)
 		b.pressed.connect(_pick_mission.bind(i, parts[0]))
 		body.add_child(b)
@@ -407,6 +409,8 @@ const MISSION_SUBS := [
 	"A small old town. Money for 2 cannons, faster attacks, a fire crew.",
 	"A city of lights. 3 cannons' worth, flak guns and flares.",
 	"The neon metropolis: everything, little space, all-out war.",
+	"Moonlit docks: fortified crane tops, gunships and a sky battleship.",
+	"The capital under siege: every enemy at once and the Mothership.",
 ]
 
 func _pick_mission(i: int, c: Control) -> void:

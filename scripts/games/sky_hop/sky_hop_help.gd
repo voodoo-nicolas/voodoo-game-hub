@@ -14,6 +14,7 @@ const HOW := [
 	"⏸ pauses and keeps the climb; Resume on the Home screen carries on.",
 	"🗼 Reloaded: climb a 3D stone tower in the sky. Hold left or right to run round it; reach the golden top with the glowing ring to clear the level. Every level is a taller, harder tower.",
 	"Reloaded traps: wooden trapdoors open and shut (open = you drop through), metal spikes pop up (landing on them costs a heart), sandy stones crumble, blue stones slide. Red mushrooms bounce you high.",
+	"Reloaded's levels come in worlds, each with its own colours and extra traps: saw blades that circle the tower (touching one costs a heart), slippery ice (you slide on after landing), clouds that fade away and come back, and wind in the storm world.",
 	"Reloaded pick-ups: gold rings for points, 🚀 rocket, 🛡 shield (saves you from one hit or fall), 🪶 feather (higher jumps), 🧲 magnet (pulls rings in), ❤ heart. You have 3 hearts; a fall puts you back on the last stone you stood on.",
 ]
 const TIPS := [

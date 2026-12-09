@@ -15,7 +15,8 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const PROGRESS_PATH := "user://city_defense_reloaded.json"
 
 const COIN := Color("ffcf3a")
-const BOSS_NAMES := {"zeppelin": "Iron Zeppelin", "fortress": "Sky Fortress", "carrier": "Gunship Carrier", "dreadnought": "Dreadnought"}
+const BOSS_NAMES := {"zeppelin": "Iron Zeppelin", "fortress": "Sky Fortress", "carrier": "Gunship Carrier", "dreadnought": "Dreadnought",
+	"battleship": "Sky Battleship", "mothership": "Mothership"}
 # const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher"}
 const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher",
 	"drone": "🛸 Drone bay", "tower": "🏢 Fortified tower", "civil": "⛑ Civil Defence"}
@@ -29,7 +30,7 @@ const BUILD_HOW := {
 	"civil": "Slowly repairs the city, but only while nothing is hitting the ground.",
 }
 ## Music per mission: a calm, nostalgic start, louder as the war grows.
-const MUSIC := [["calm", 0], ["lively", 1], ["lively", 2], ["techno", 1]]
+const MUSIC := [["calm", 0], ["lively", 1], ["lively", 2], ["techno", 1], ["lively", 1], ["techno", 0]]
 
 var engine
 var info = null
@@ -57,6 +58,7 @@ var banner_t: float = 0.0
 var anim: float = 0.0
 var shake: float = 0.0
 var rain: Array = []
+var clouds: Array = []     # Vector3(x 0-1, y 0-1, depth 0-1)
 var sound_gap := {}
 var result_done := false
 
@@ -67,6 +69,8 @@ func _ready() -> void:
 	var r := RandomNumberGenerator.new()
 	for i in 70:
 		rain.append(Vector2(r.randf(), r.randf()))
+	for i in 7:
+		clouds.append(Vector3(r.randf(), r.randf(), r.randf()))
 
 # ---------- progress ----------
 
@@ -217,6 +221,7 @@ func _bake() -> void:
 	baked_for = field.size
 	baked_mission = engine.mission
 	backdrop = Backdrop.bake(engine.mission, field.size, engine.ground)
+	engine.place_roofs(Backdrop.roofs)
 
 func _show_banner(t: String, secs: float = 2.2) -> void:
 	banner = t
@@ -301,7 +306,7 @@ func _open_panel(i: int) -> void:
 	panel.reset_size()
 	var x: float = field.global_position.x - global_position.x + float(engine.slots[i].x) - panel.size.x / 2.0
 	x = clampf(x, 8.0, size.x - panel.size.x - 8.0)
-	var y: float = field.global_position.y - global_position.y + engine.ground - 90.0 - panel.size.y
+	var y: float = field.global_position.y - global_position.y + engine.base_y(engine.slots[i]) - 90.0 - panel.size.y
 	panel.position = Vector2(x, maxf(80.0, y))
 
 func _fill_panel() -> void:
@@ -315,8 +320,13 @@ func _fill_panel() -> void:
 	panel_box.add_child(head)
 	if s.kind == "":
 		head.text = tr("Build pad %d") % (i + 1)
+		if s.get("fort", false):
+			head.text = "🏰 " + tr("Fortified rooftop")
+			var fl := HomeKit.label(tr("Up on a roof: holds a fortified tower, and anything built here is armoured (+2 HP)."), 15, Color(1, 1, 1, 0.65), true)
+			fl.custom_minimum_size = Vector2(270, 0)
+			panel_box.add_child(fl)
 		for k in RlEngine.KINDS:
-			if k in engine.builds():
+			if engine.allowed(i, k):
 				var c: int = engine.build_cost(k)
 				_panel_button(tr(BUILD_NAMES[k]) + "  ·  %d 🪙" % c, tr(BUILD_HOW[k]), engine.coins >= c and engine.can_play(), _on_build.bind(k))
 	else:
@@ -536,7 +546,8 @@ func _draw_field() -> void:
 	else:
 		field.draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.02, 0.06))
 	var night: bool = engine.mission >= 2
-	if engine.mission == 3:
+	_draw_sky_fx(s, night)
+	if engine.mission == 3 or engine.mission == 5:
 		_draw_rain(s)
 	var g: float = engine.ground
 	_draw_fires(g)
@@ -629,14 +640,18 @@ func _draw_fires(g: float) -> void:
 			var sa := 0.25 * (1.0 - fmod(anim * 30.0 + j * 18.0, 60.0) / 60.0)
 			field.draw_rect(Rect2(f.x - 8 + sin(anim + j) * 6.0, sy, 16, 10), Color(0.2, 0.2, 0.22, sa))
 
-func _draw_slots(g: float) -> void:
+func _draw_slots(g0: float) -> void:
 	var font := ThemeDB.fallback_font
 	var cheap: int = engine.cheapest()
 	var pulse := 0.5 + 0.5 * sin(anim * 5.0)
 	for i in engine.slots.size():
 		var s: Dictionary = engine.slots[i]
 		var x: float = s.x
-		field.draw_rect(Rect2(x - 26, g, 52, 6), Color(0.35, 0.35, 0.4, 0.9))
+		var g: float = engine.base_y(s)   # rooftop pads stand on their roof
+		if s.get("fort", false):
+			_draw_fort(x, g, s.kind == "")
+		else:
+			field.draw_rect(Rect2(x - 26, g, 52, 6), Color(0.35, 0.35, 0.4, 0.9))
 		if i == panel_slot and panel.visible:
 			field.draw_rect(Rect2(x - 30, g - 60, 60, 66), Color(COIN, 0.6), false, 2.0)
 		match s.kind:
@@ -663,13 +678,61 @@ func _draw_slots(g: float) -> void:
 		if s.kind != "":
 			for k in int(s.lvl):
 				field.draw_rect(Rect2(x - 20 + k * 9, g + 10, 7, 5), COIN)
-			var mx: int = RlEngine.BUILD_HP[s.kind] + int(s.lvl) / 2
+			var mx: int = engine.max_hp(s)
 			if int(s.hp) < mx:
 				for k in mx:
 					field.draw_rect(Rect2(x - 20 + k * 9, g + 18, 7, 4), HomeKit.LIME if k < int(s.hp) else Color(1, 0.3, 0.3, 0.6))
 			var up: int = engine.upgrade_cost(i)
 			if up > 0 and engine.coins >= up and engine.can_play():
 				field.draw_string(font, Vector2(x + 14, g - 52), "⬆", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(COIN, 0.4 + 0.6 * pulse))
+
+## Fortified rooftop (owner 2026-12-09, his screenshots circle the roofs): a
+## concrete parapet with sandbags and a flag on the roof top; an empty one
+## pulses a gold "+" like the ground pads.
+func _draw_fort(x: float, g: float, empty: bool) -> void:
+	var stone := Color("5d5a56")
+	field.draw_rect(Rect2(x - 30, g - 4, 60, 6), stone)
+	field.draw_rect(Rect2(x - 30, g - 4, 60, 2), stone.lightened(0.3))
+	for k in 6:   # sandbags along the edge
+		field.draw_rect(Rect2(x - 30 + k * 10, g - 10, 9, 6), Color("8a7a55"))
+		field.draw_rect(Rect2(x - 30 + k * 10, g - 10, 9, 2), Color("a8966a"))
+	field.draw_line(Vector2(x + 27, g - 10), Vector2(x + 27, g - 34), Color("2a2a2a"), 2.0)
+	var wave := sin(anim * 4.0 + x) * 3.0
+	field.draw_rect(Rect2(x + 28, g - 34 + wave * 0.2, 12, 8), COIN)
+	if empty:
+		var a := 0.35 + 0.3 * sin(anim * 3.0)
+		var cheap: bool = engine.can_play() and engine.coins >= engine.build_cost("cannon")
+		var col := Color(COIN, a + 0.3) if cheap else Color(1, 1, 1, 0.3)
+		field.draw_rect(Rect2(x - 18, g - 36, 36, 26), Color(col, 0.12))
+		field.draw_rect(Rect2(x - 18, g - 36, 36, 26), col, false, 2.0)
+		field.draw_string(ThemeDB.fallback_font, Vector2(x - 18, g - 16), "🏰", HORIZONTAL_ALIGNMENT_CENTER, 36, 18, col)
+
+## Visual pass (owner 2026-12-09, "Reloaded should look better"): drifting
+## cloud banks by day, sweeping searchlights at night, a warm glow low over
+## the burning city. All rects / a few polygons: cheap.
+func _draw_sky_fx(s: Vector2, night: bool) -> void:
+	var g: float = engine.ground
+	for i in clouds.size():
+		var c: Vector3 = clouds[i]
+		var cx := fmod(c.x * (s.x + 300.0) + anim * (8.0 + c.z * 14.0), s.x + 300.0) - 150.0
+		var cy := c.y * g * 0.45 + 30.0
+		var cw := 120.0 + c.z * 140.0
+		var col := Color(0.75, 0.8, 0.95, 0.06 + c.z * 0.05) if night else Color(1, 0.92, 0.85, 0.1 + c.z * 0.08)
+		field.draw_rect(Rect2(cx, cy, cw, 16 + c.z * 10), col)
+		field.draw_rect(Rect2(cx + cw * 0.2, cy - 10 - c.z * 6, cw * 0.55, 12 + c.z * 6), col)
+	if night:
+		for k in 2:
+			var base := Vector2(s.x * (0.25 + 0.5 * k), g)
+			var ang := -PI / 2.0 + sin(anim * (0.35 + k * 0.17) + k * 2.0) * 0.55
+			var dir := Vector2.from_angle(ang)
+			var side := dir.orthogonal() * 46.0
+			var far := base + dir * g * 1.1
+			field.draw_colored_polygon(PackedVector2Array([base + side * 0.12, base - side * 0.12, far - side, far + side]),
+				Color(0.85, 0.9, 1.0, 0.06))
+	var heat: float = clampf(1.0 - float(engine.integrity) / RlEngine.CITY_MAX, 0.0, 1.0) * 0.5 + float(engine.burning()) * 0.04
+	if heat > 0.02:
+		for y in 6:
+			field.draw_rect(Rect2(0, g - 120 + y * 20, s.x, 20), Color(1.0, 0.35, 0.1, minf(0.3, heat) * (y + 1) / 18.0))
 
 ## The cannon (owner 2026-12-04: "make the cannons look better"): a sandbagged
 ## emplacement, a domed turret, a banded barrel that recoils, brass at higher levels.
@@ -768,6 +831,9 @@ func _draw_drone_bay(s: Dictionary, g: float, idx: int) -> void:
 func _draw_tower(s: Dictionary, g: float) -> void:
 	var x: float = s.x
 	var lvl: int = s.lvl
+	if s.get("fort", false):
+		_draw_roof_nest(s, g)
+		return
 	var wall := Color("4a4f5c").lerp(Color("6a6250"), (lvl - 1) / 3.0)
 	field.draw_rect(Rect2(x - 18, g - 86, 36, 86), wall)
 	field.draw_rect(Rect2(x - 18, g - 86, 4, 86), wall.lightened(0.2))
@@ -787,6 +853,23 @@ func _draw_tower(s: Dictionary, g: float) -> void:
 		field.draw_rect(Rect2(root + a * 18.0 - Vector2(3, 3), Vector2(6, 6)), Color(1, 0.8, 0.3, 0.9))
 	if lvl >= 3:
 		field.draw_rect(Rect2(x - 8, g - 98, 16, 3), Color(1, 0.85, 0.2))   # roof drone pad
+
+## Fortified tower on a rooftop: the machine-gun nest alone, sandbagged on the roof.
+func _draw_roof_nest(s: Dictionary, g: float) -> void:
+	var x: float = s.x
+	var lvl: int = s.lvl
+	field.draw_rect(Rect2(x - 16, g - 22, 32, 12), Color("3a3f4a").lerp(Color("6a6250"), (lvl - 1) / 3.0))
+	for k in 4:
+		field.draw_rect(Rect2(x - 20 + k * 10, g - 28, 9, 6), Color("8a7a55"))
+	var a: Vector2 = s.aim
+	if a.y > -0.1:
+		a = Vector2(0, -1)
+	var root := Vector2(x, g - 22)
+	field.draw_line(root, root + a * (16.0 + lvl * 2.0), Color("15171d"), 4.0)
+	if float(s.get("mg", 1.0)) > engine.tower_reload(lvl) * 0.6:
+		field.draw_rect(Rect2(root + a * 18.0 - Vector2(3, 3), Vector2(6, 6)), Color(1, 0.8, 0.3, 0.9))
+	if lvl >= 3:
+		field.draw_rect(Rect2(x - 8, g - 31, 16, 3), Color(1, 0.85, 0.2))
 
 ## Civil Defence post: a white building with a red cross; it glows while repairing.
 func _draw_civil(s: Dictionary, g: float) -> void:
@@ -818,7 +901,7 @@ func _draw_plane(p: Dictionary, night: bool) -> void:
 	var d := float(p.dir)
 	var w: float = p.w
 	var body := Color("1a1222") if not night else Color("5a6290")
-	if engine.mission == 3:
+	if engine.mission >= 3:
 		body = Color("2a2f55")
 	if float(p.flash) > 0.0:
 		body = Color.WHITE
@@ -888,6 +971,17 @@ func _draw_boss(p: Dictionary, body: Color) -> void:
 			for k in 4:
 				field.draw_rect(Rect2(c.x - d * 18 - 5, c.y - 40 + k * 24, 10, 8), Color(0.25, 0.25, 0.3))
 			field.draw_rect(Rect2(c.x - d * w / 2 - 8, c.y - 34, 14, 26), body)
+		"battleship":
+			field.draw_rect(Rect2(c.x - w / 2, c.y - 14, w, 28), body)
+			field.draw_rect(Rect2(c.x - w * 0.15, c.y - 34, w * 0.3, 20), body.darkened(0.2))
+			field.draw_rect(Rect2(c.x - w * 0.05, c.y - 50, w * 0.1, 16), body.darkened(0.3))
+			for k in 3:
+				var tx := c.x - w * 0.38 + k * w * 0.38
+				field.draw_rect(Rect2(tx - 12, c.y + 14, 24, 10), body.darkened(0.25))
+				field.draw_line(Vector2(tx, c.y + 22), Vector2(tx + d * 10, c.y + 40), Color("15171d"), 5.0)
+			for k in 10:
+				field.draw_rect(Rect2(c.x - w / 2 + 12 + k * (w - 24) / 10.0, c.y - 3, 8, 5), Color(1, 0.75, 0.3, 0.85))
+			field.draw_rect(Rect2(c.x - d * w / 2 - 14, c.y - 10, 14, 20), Color(1, 0.5, 0.2, 0.5 + 0.5 * sin(anim * 18.0)))
 		"carrier":
 			field.draw_rect(Rect2(c.x - w / 2, c.y - 16, w, 32), body)
 			field.draw_rect(Rect2(c.x - w / 2 + 10, c.y - 22, w - 20, 6), body.darkened(0.3))
