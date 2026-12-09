@@ -13,9 +13,9 @@ const Tower = preload("res://scripts/games/sky_hop/sky_hop_tower.gd")
 const R_PLAT := 4.0          # platform centre, from the axis
 const DEPTH := 2.3           # platform depth (radial)
 const THICK := 0.55
-const BODY_COL := {"plain": Color("8d8478"), "move": Color("6f8fb5"), "spring": Color("8d8478"), "crumble": Color("c9a46a"),
+const BODY_COL := {"cloud": Color("f4f8ff"), "ice": Color("a8d8f0"), "plain": Color("8d8478"), "move": Color("6f8fb5"), "spring": Color("8d8478"), "crumble": Color("c9a46a"),
 	"trap": Color("6e5a46"), "spikes": Color("5e5a60"), "goal": Color("e8c25a")}
-const TOP_COL := {"plain": Color("4fae2e"), "move": Color("7fd8ff"), "spring": Color("4fae2e"), "crumble": Color("d9bb80"),
+const TOP_COL := {"ice": Color("e8fbff"), "plain": Color("4fae2e"), "move": Color("7fd8ff"), "spring": Color("4fae2e"), "crumble": Color("d9bb80"),
 	"spikes": Color("4d4a52"), "goal": Color("ffe07a")}
 const POWER_COL := {"rocket": Color("ff5a3c"), "shield": Color("4fb4ff"), "feather": Color("f4f4ff"), "magnet": Color("c04dff"), "heart": Color("ff4f8a")}
 
@@ -41,6 +41,8 @@ var hop_body: Node3D
 var legs: Array = []
 var squash := 0.0
 var mats := {}
+var theme: Dictionary = {}    # the level's world (Tower.THEMES), {} = before the first build
+var saws: Array = []          # one Node3D per engine.foes entry
 
 func setup(e) -> void:
 	engine = e
@@ -97,8 +99,9 @@ func _make_mats() -> void:
 	stone_tex.width = 256
 	stone_tex.height = 256
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color("5c564f") if not voodoo else Color("1c1030"))
-	ramp.set_color(1, Color("c9bfae") if not voodoo else Color("5a3a8a"))
+	var th: Dictionary = theme if not theme.is_empty() else Tower.THEMES[0]
+	ramp.set_color(0, Color(th.stone[0]) if not voodoo else Color("1c1030"))
+	ramp.set_color(1, Color(th.stone[1]) if not voodoo else Color("5a3a8a"))
 	stone_tex.color_ramp = ramp
 	var tower := StandardMaterial3D.new()
 	tower.albedo_texture = stone_tex
@@ -106,7 +109,7 @@ func _make_mats() -> void:
 	tower.uv1_scale = Vector3(0.35, 0.35, 0.35)
 	tower.roughness = 0.95
 	mats["tower"] = tower
-	mats["band"] = _mat(Color("a89a82") if not voodoo else Color("39ff88"), 0.9, Color.BLACK if not voodoo else Color("39ff88") * 0.6)
+	mats["band"] = _mat(Color(th.band) if not voodoo else Color("39ff88"), 0.9, Color.BLACK if not voodoo else Color("39ff88") * 0.6)
 	var vc := StandardMaterial3D.new()     # MultiMesh per-instance colours
 	vc.vertex_color_use_as_albedo = true
 	vc.roughness = 0.85
@@ -126,11 +129,17 @@ func _make_mats() -> void:
 	mats["metal"].metallic = 0.9
 	mats["mush"] = _mat(Color("e8302f"), 0.5, Color("e8302f") * (0.4 if voodoo else 0.08))
 	mats["stem"] = _mat(Color("f3ead8"), 0.7)
+	mats["saw"] = _mat(Color("d8dce4"), 0.25, Color("ff5a3c") * (0.6 if voodoo else 0.15))
+	mats["saw"].metallic = 0.9
+	mats["ice"] = _mat(Color("c8f0ff"), 0.05, Color("8ad8ff") * 0.2)
+	var cl := _mat(Color(1, 1, 1), 1.0, Color(0.4, 0.4, 0.45))
+	cl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mats["puff"] = cl
 	mats["portal"] = _mat(Color("4ff7e0"), 0.2, Color("4ff7e0") * 2.5)
 	mats["cloud"] = _mat(Color(1, 1, 1) if not voodoo else Color("3a2a5a"), 1.0, Color(0.35, 0.35, 0.4) if not voodoo else Color("1a0f2e"))
-	mats["rock"] = _mat(Color("7a6650") if not voodoo else Color("24163a"), 1.0)
-	mats["grass"] = _mat(Color("5fb84a") if not voodoo else Color("39ff88").darkened(0.5), 0.9)
-	mats["leaf"] = _mat(Color("3f9a3a") if not voodoo else Color("8a5cff").darkened(0.3), 0.9)
+	mats["rock"] = _mat(Color(th.rock) if not voodoo else Color("24163a"), 1.0)
+	mats["grass"] = _mat(Color(th.top) if not voodoo else Color("39ff88").darkened(0.5), 0.9)
+	mats["leaf"] = _mat(Color(th.leaf) if not voodoo else Color("8a5cff").darkened(0.3), 0.9)
 	for k in POWER_COL:
 		mats["p_" + k] = _mat(POWER_COL[k], 0.3, POWER_COL[k] * 1.6)
 	# Hopper (adventurer from the tile picture: brown hair, blue scarf, tan tunic).
@@ -150,13 +159,13 @@ func _make_mats() -> void:
 		sun.light_energy = 0.7
 		env.fog_light_color = Color("2a0d40")
 	else:
-		sky_mat.sky_top_color = Color("3d8ee8")
-		sky_mat.sky_horizon_color = Color("bfe4ff")
-		sky_mat.ground_horizon_color = Color("e8f4ff")
-		sky_mat.ground_bottom_color = Color("ffffff")
-		sun.light_color = Color("fff1d6")
+		sky_mat.sky_top_color = Color(th.sky[0])
+		sky_mat.sky_horizon_color = Color(th.sky[1])
+		sky_mat.ground_horizon_color = Color(th.sky[1]).lerp(Color.WHITE, 0.5)
+		sky_mat.ground_bottom_color = Color(th.fog)
+		sun.light_color = Color(th.sun)
 		sun.light_energy = 1.2
-		env.fog_light_color = Color("cfe8ff")
+		env.fog_light_color = Color(th.fog)
 
 static func _mat(c: Color, rough: float, glow: Color = Color.BLACK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -232,6 +241,11 @@ func build() -> void:
 	power_nodes.clear()
 	coin_index.clear()
 	top_index.clear()
+	saws.clear()
+	var th: Dictionary = Tower.theme_of(engine.level)
+	if th != theme:
+		theme = th
+		_make_mats()
 	var h: float = engine.height
 	# The tower: a stone column with carved bands and a crumbling crown.
 	var t := _mi(_cyl(Tower.R_TOWER, Tower.R_TOWER * 1.08, h + 14.0, 40), mats["tower"], level_root, Vector3(0, (h + 14.0) / 2.0 - 10.0, 0))
@@ -270,6 +284,11 @@ func build() -> void:
 				extras[i] = _build_mushroom(p)
 			"goal":
 				extras[i] = _build_goal(p)
+			"cloud":
+				extras[i] = _build_cloud(p)
+	# Saw blades.
+	for f in engine.foes:
+		saws.append(_build_saw())
 	# Rings (MultiMesh) and power-up orbs.
 	var items: Array = engine.items
 	var n_coin := 0
@@ -315,7 +334,7 @@ func _place_platform(i: int) -> void:
 	if p.kind == "crumble" and p.t >= 0.0:
 		shake = sin(p.t * 80.0) * 0.06
 		drop = p.t * p.t * 6.0
-	var hide: bool = p.gone
+	var hide: bool = p.gone or (p.kind == "cloud" and engine.cloud_amount(p) <= 0.0)
 	var depth := DEPTH * (1.5 if p.kind == "goal" else 1.0)
 	var b := _basis(p.x + shake)
 	var c := _pos(p.x + shake, p.y - THICK / 2.0 - drop, R_PLAT + (0.6 if p.kind == "goal" else 0.0))
@@ -323,6 +342,8 @@ func _place_platform(i: int) -> void:
 	if p.kind == "trap":
 		s = Vector3(depth, THICK * 0.4, w) if not hide else Vector3.ZERO   # the frame; the doors are extras
 		c.y = p.y - THICK * 0.2
+	elif p.kind == "cloud":
+		s = Vector3(depth * 0.7, THICK * 0.35, w * 0.9) if not hide else Vector3.ZERO
 	bodies.multimesh.set_instance_transform(i, Transform3D(b * Basis.from_scale(s), c))
 	if top_index.has(i):
 		var ts := Vector3(depth + 0.08, 0.14, w + 0.08) if not hide else Vector3.ZERO
@@ -349,6 +370,35 @@ func _build_trap(p: Dictionary) -> Node3D:
 	# Warning stripes on the frame ends.
 	for side in [-1.0, 1.0]:
 		_mi(_box(DEPTH + 0.05, 0.16, 0.14), mats["gold"], root, Vector3(0, -0.02, side * (w / 2.0 + 0.02)))
+	return root
+
+## Cloud platform: puffs over a pale body; fades out and back (engine.cloud_amount).
+func _build_cloud(p: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	level_root.add_child(root)
+	var m: StandardMaterial3D = mats["puff"].duplicate()
+	root.set_meta("mat", m)
+	var w: float = p.w
+	for k in 4:
+		var puff := _mi(_sphere(0.62, 0.8, 10), m, root, Vector3(0.1 * (k % 2), 0.05, -w / 2.0 + 0.35 + k * (w - 0.7) / 3.0))
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return root
+
+## A spinning saw blade: a steel disc with teeth, facing out from the tower.
+func _build_saw() -> Node3D:
+	var root := Node3D.new()
+	level_root.add_child(root)
+	var disc := Node3D.new()
+	disc.name = "D"
+	root.add_child(disc)
+	var d := _mi(_cyl(0.62, 0.62, 0.12, 20), mats["saw"], disc)
+	d.rotation_degrees = Vector3(0, 0, 90)
+	var tooth := _cyl(0.0, 0.12, 0.28, 4)
+	for k in 8:
+		var a := TAU * k / 8.0
+		var t := _mi(tooth, mats["saw"], disc, Vector3(0, cos(a) * 0.72, sin(a) * 0.72))
+		t.rotation = Vector3(a, 0, 0)
+	_mi(_cyl(0.16, 0.16, 0.2, 10), mats["mush"], disc).rotation_degrees = Vector3(0, 0, 90)
 	return root
 
 func _build_spikes(p: Dictionary) -> Node3D:
@@ -530,7 +580,7 @@ func update(dt: float) -> void:
 	# Platforms that move or crumble, trapdoors, spikes, mushrooms.
 	for i in e.platforms.size():
 		var p: Dictionary = e.platforms[i]
-		if p.kind == "move" or (p.kind == "crumble" and p.t >= 0.0) or dt == 0.0:
+		if p.kind == "move" or p.kind == "cloud" or (p.kind == "crumble" and p.t >= 0.0) or dt == 0.0:
 			_place_platform(i)
 		if extras.has(i):
 			var ex: Node3D = extras[i]
@@ -546,6 +596,15 @@ func update(dt: float) -> void:
 					m.scale = m.scale.lerp(Vector3.ONE, minf(1.0, dt * 10.0))
 				"goal":
 					ex.get_node("Portal").rotation.x += dt * 1.5
+				"cloud":
+					var amt: float = e.cloud_amount(p)
+					(ex.get_meta("mat") as StandardMaterial3D).albedo_color.a = amt
+					ex.visible = amt > 0.0
+	for i in mini(saws.size(), e.foes.size()):
+		var f: Dictionary = e.foes[i]
+		var sn: Node3D = saws[i]
+		sn.transform = Transform3D(_basis(f.x), _pos(f.x, f.y, Tower.R_PATH + 0.1))
+		sn.get_node("D").rotation.x = e.time * 9.0 * signf(f.dx)
 	# Rings spin; taken ones vanish.
 	var spin: float = e.time * 3.0
 	for i in coin_index:

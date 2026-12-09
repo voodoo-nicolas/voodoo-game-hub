@@ -46,7 +46,8 @@ var tower                    # sky_hop_tower.gd
 var world                    # sky_hop_world.gd
 var view_box: SubViewportContainer
 var win_dialog: Control
-var rl := {"level": 1}       # Reloaded progress: the furthest level reached
+var rl := {"level": 1, "pick": "classic"}   # Reloaded progress: the furthest level reached; "pick" = the Landing switch
+var mode_switch: Control     # Landing: Classic / Reloaded slider (owner 2026-12-09)
 var play_level := 1
 var toast := ""
 var toast_t := 0.0
@@ -60,6 +61,7 @@ func _ready() -> void:
 	var d = SaveUtil.read(RL_PATH)
 	if d is Dictionary:
 		rl["level"] = maxi(1, int(d.get("level", 1)))
+		rl["pick"] = "reloaded" if str(d.get("pick", "classic")) == "reloaded" else "classic"
 	_build_ui()
 	engine.reset()
 
@@ -156,8 +158,9 @@ func _build_ui() -> void:
 		"accent": HOPPER,
 		"subtitle": "Bounce up and up. Hold a side of the screen to steer.",
 		"logo": _draw_home_logo,
-		"modes": [{"text": "▶  " + tr("Play"), "sub": "How high can you hop?", "action": _new_game}],
-		"play": [{"text": "🗼  " + tr("Reloaded"), "sub": "Climb a 3D sky tower, level by level", "action": _start_reloaded}],
+		# One PLAY: the slider under the title picks Classic or 🗼 Reloaded (owner 2026-12-09;
+		# Reloaded used to be its own row: "play": [{"text": "🗼  Reloaded", ... _start_reloaded}]).
+		"modes": [{"text": "▶  " + tr("Play"), "sub": "How high can you hop?", "action": _play_picked}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -166,11 +169,92 @@ func _build_ui() -> void:
 		"board": "Best score",
 	})
 	add_child(home)
+	_build_mode_switch()
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
 	drawer.set("default_frac", 0.05)  # right of the score
 	add_child(drawer)
+
+# ---------- Landing: Classic / Reloaded slider ----------
+
+## A two-sided pill on the Landing (only there): the knob slides to the picked side.
+## Tap anywhere on it, or drag/swipe, to switch. Kept in RL_PATH ("pick").
+func _build_mode_switch() -> void:
+	var host: Control = home.get("home") as Control
+	if host == null:
+		host = home
+	mode_switch = Control.new()
+	mode_switch.custom_minimum_size = Vector2(460, 74)
+	mode_switch.mouse_filter = Control.MOUSE_FILTER_STOP
+	mode_switch.set_meta("knob", 0.0 if rl.pick == "classic" else 1.0)
+	host.add_child(mode_switch)
+	mode_switch.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	mode_switch.offset_left = -230
+	mode_switch.offset_right = 230
+	mode_switch.offset_top = -SWITCH_BOTTOM - 74
+	mode_switch.offset_bottom = -SWITCH_BOTTOM
+	mode_switch.draw.connect(_draw_mode_switch)
+	mode_switch.gui_input.connect(_on_switch_input)
+
+const SWITCH_BOTTOM := 150.0
+
+func _on_switch_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		var pick := "reloaded" if rl.pick == "classic" else "classic"
+		# A tap on one side picks that side (a tap on the picked side flips it).
+		var side := "reloaded" if event.position.x > mode_switch.size.x / 2.0 else "classic"
+		if side != rl.pick:
+			pick = side
+		_set_pick(pick)
+		mode_switch.accept_event()
+
+func _set_pick(pick: String) -> void:
+	if pick == rl.pick:
+		return
+	rl["pick"] = pick
+	SaveUtil.write(RL_PATH, rl)
+	_sfx("tap")
+	var tw := mode_switch.create_tween()
+	tw.tween_method(func(v: float) -> void:
+		mode_switch.set_meta("knob", v)
+		mode_switch.queue_redraw(), float(mode_switch.get_meta("knob")), 0.0 if pick == "classic" else 1.0, 0.18)
+
+func _draw_mode_switch() -> void:
+	var sz := mode_switch.size
+	var r := sz.y / 2.0
+	var k: float = mode_switch.get_meta("knob")
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.02, 0.06, 0.16, 0.82)
+	track.border_color = Color(HOPPER, 0.9)
+	track.set_border_width_all(3)
+	track.set_corner_radius_all(int(r))
+	mode_switch.draw_style_box(track, Rect2(Vector2.ZERO, sz))
+	var half := sz.x / 2.0
+	var knob := StyleBoxFlat.new()
+	knob.bg_color = Color("3e9cff").lerp(Color("ffb21e"), k)
+	knob.set_corner_radius_all(int(r - 6))
+	mode_switch.draw_style_box(knob, Rect2(Vector2(6 + k * (half - 6), 6), Vector2(half - 6, sz.y - 12)))
+	var font := get_theme_default_font()
+	var fs := 26
+	var names := [tr("Classic"), "🗼 " + tr("Reloaded")]
+	for i in 2:
+		var on := (i == 0 and k < 0.5) or (i == 1 and k >= 0.5)
+		var w := font.get_string_size(names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var pos := Vector2(i * half + (half - w) / 2.0, r + fs * 0.36)
+		mode_switch.draw_string_outline(font, pos, names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0, 0, 0, 0.7))
+		mode_switch.draw_string(font, pos, names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE if on else Color(1, 1, 1, 0.55))
+	# Under the pill: what PLAY will do.
+	var sub: String = tr("How high can you hop?") if k < 0.5 else tr("Level %d") % int(rl.level) + " · " + tr(str(Tower.theme_of(int(rl.level)).name))
+	var sw := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	mode_switch.draw_string_outline(font, Vector2((sz.x - sw) / 2.0, sz.y + 28), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.8))
+	mode_switch.draw_string(font, Vector2((sz.x - sw) / 2.0, sz.y + 28), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.85))
+
+func _play_picked() -> void:
+	if rl.pick == "reloaded":
+		_start_reloaded()
+	else:
+		_new_game()
 
 # ---------- game flow ----------
 
@@ -203,6 +287,7 @@ func _begin() -> void:
 	if mode == "reloaded":
 		tower.reset(play_level)
 		world.build()
+		_show_toast(tr(str(Tower.theme_of(tower.level).name)) + " · " + tr("Level %d") % tower.level)
 	else:
 		engine.reset()
 	started = true
