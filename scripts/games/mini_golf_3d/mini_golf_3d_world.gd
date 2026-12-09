@@ -34,6 +34,10 @@ var tee := Vector3.ZERO
 var tee_yaw := PI
 var cup := Vector3.ZERO
 var min_y := 0.0
+var bx0 := 1e9   # bounds of the course floors (decorations go outside them)
+var bx1 := -1e9
+var bz0 := 1e9
+var bz1 := -1e9
 var course: Node3D
 var movers: Array = []
 var sands: Array = []           # [[Rect2 on x/z, floor y]]
@@ -236,6 +240,10 @@ func floor_rect(x0: float, x1: float, z0: float, z1: float, y: float, walls: Str
 	var c := Vector3((xa + xb) * 0.5, y, (za + zb) * 0.5)
 	_static(c - Vector3(0, TH * 0.5, 0), Vector3(w, TH, l), 0.0, _grass(), 0.25, 0.0)
 	_mesh(_cyl(0.0, 1.0, 1.0, 8), _toon(Color("#a8744a")), c - Vector3(0, TH + 0.6, 0)).scale = Vector3(w * 0.55, 1.2, l * 0.55)
+	bx0 = minf(bx0, xa)
+	bx1 = maxf(bx1, xb)
+	bz0 = minf(bz0, za)
+	bz1 = maxf(bz1, zb)
 	var hy := y + WH * 0.5
 	if "n" in walls: _wall(Vector3(c.x, hy, za - WT * 0.5), Vector3(w + WT * 2, WH, WT))
 	if "s" in walls: _wall(Vector3(c.x, hy, zb + WT * 0.5), Vector3(w + WT * 2, WH, WT))
@@ -589,6 +597,52 @@ func _build_hole(i: int) -> void:
 			lolly_tree(-1.6, -5, 0, Color("#c06cff"))
 			lolly_tree(3.6, -18, 0.7, Color("#ffb347"))
 
+## Scenery around the course (owner 2026-12-09: sprites, decorations, balloons).
+## Placed outside the floors' bounding box so nothing ever touches the ball's path.
+func _decorate(i: int) -> void:
+	if bx0 > bx1:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777 + i
+	var cloud := _toon(Color("#fdf7ff"), false)
+	var n := 0
+	var tries := 0
+	while n < 22 and tries < 200:
+		tries += 1
+		var p := Vector3(rng.randf_range(bx0 - 6.5, bx1 + 6.5), 0, rng.randf_range(bz0 - 6.0, bz1 + 5.0))
+		if p.x > bx0 - 1.6 and p.x < bx1 + 1.6 and p.z > bz0 - 1.6 and p.z < bz1 + 1.6:
+			continue
+		n += 1
+		var c: Color = CANDY[rng.randi() % CANDY.size()]
+		var kind := rng.randi() % 6
+		match kind:
+			0, 1:  # balloon bunch floating above, bobbing
+				var base := Vector3(p.x, rng.randf_range(1.6, 3.4), p.z)
+				for b in rng.randi_range(2, 4):
+					var bc: Color = CANDY[rng.randi() % CANDY.size()]
+					var off := Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(0.0, 0.5), rng.randf_range(-0.35, 0.35))
+					var bal := _mesh(_sphere(0.34), _toon(bc), base + off)
+					bal.scale = Vector3(1, 1.2, 1)
+					_mesh(_cyl(0.008, 0.008, 1.3, 4), _toon(Color.WHITE, false), base + off - Vector3(0, 0.95, 0))
+					movers.append({"body": bal, "kind": "bob", "base": bal.position})
+			2:  # lollipop tree on a cloud puff
+				_mesh(_sphere(0.9, true), cloud, p + Vector3(0, -0.3, 0)).scale = Vector3(1, 0.5, 1)
+				lolly_tree(p.x, p.z, 0, c)
+			3:  # mushroom
+				_mesh(_cyl(0.12, 0.16, 0.5, 10), _toon(Color("#fff3d6")), p + Vector3(0, 0.25, 0))
+				_mesh(_sphere(0.5, true), _toon(Color("#ff4f6d")), p + Vector3(0, 0.5, 0))
+				for d in 4:
+					var a := d * TAU / 4.0 + 0.4
+					_mesh(_sphere(0.07), _toon(Color.WHITE, false), p + Vector3(cos(a) * 0.3, 0.68, sin(a) * 0.3))
+			4:  # gift box with ribbon
+				_mesh(_box_mesh(Vector3(0.6, 0.5, 0.6)), _toon(c), p + Vector3(0, 0.25, 0))
+				_mesh(_box_mesh(Vector3(0.64, 0.5, 0.12)), _toon(Color("#ffffff")), p + Vector3(0, 0.25, 0))
+				_mesh(_box_mesh(Vector3(0.12, 0.52, 0.64)), _toon(Color("#ffffff")), p + Vector3(0, 0.25, 0))
+				_mesh(_sphere(0.12), _toon(Color("#ffffff")), p + Vector3(0, 0.58, 0))
+			_:  # flower patch
+				for f in 4:
+					flower(p.x + rng.randf_range(-0.5, 0.5), p.z + rng.randf_range(-0.5, 0.5), 0, CANDY[rng.randi() % CANDY.size()])
+
 func load_hole(i: int) -> void:
 	hole_i = i
 	if course:
@@ -603,8 +657,13 @@ func load_hole(i: int) -> void:
 	boosts.clear()
 	water_mats.clear()
 	min_y = 0.0
+	bx0 = 1e9
+	bx1 = -1e9
+	bz0 = 1e9
+	bz1 = -1e9
 	wall_col = CANDY[i % CANDY.size()]
 	_build_hole(i)
+	_decorate(i)
 	_cloud_sea(Vector3(tee.x, 0, tee.z - 8))
 	sunk = false
 	strokes = 0

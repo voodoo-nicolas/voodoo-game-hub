@@ -129,7 +129,7 @@ func setup(p_engine, p_voodoo: bool) -> void:
 	_make_env()
 	cam = Camera3D.new()
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.fov = 58.0
+	cam.fov = 64.0
 	cam.far = 500.0
 	add_child(cam)
 	cam.make_current()
@@ -282,7 +282,137 @@ func rebuild() -> void:
 		bush.material_override = _mat((mood.grass as Color).darkened(0.25), 1.0)
 		bush.position = p + Vector3(0, bs.radius * 0.5, 0)
 		level.add_child(bush)
+	_build_scenery(r)
 	_build_tanks()
+
+## One MultiMeshInstance3D for many copies of a mesh (per-instance colour): trees,
+## bushes and flowers cost a handful of draw calls, not hundreds of nodes.
+func _multi(mesh: Mesh, xforms: Array, colors: Array, rough: float = 0.9) -> void:
+	if xforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+		mm.set_instance_color(i, colors[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = rough
+	mi.material_override = m
+	level.add_child(mi)
+
+## Trees, bushes, flowers and boulders (owner 2026-12-09: "the scenery is still bad").
+## Kept off the firing lane between the two hills; pure decoration, no collision.
+func _build_scenery(r: RandomNumberGenerator) -> void:
+	var a2 := Vector2(engine.hills[0].x, engine.hills[0].z)
+	var b2 := Vector2(engine.hills[1].x, engine.hills[1].z)
+	var lane := b2 - a2
+	var lane_len := maxf(lane.length(), 1.0)
+	var grass: Color = mood.grass
+	var trunk_m := CylinderMesh.new()
+	trunk_m.top_radius = 0.16
+	trunk_m.bottom_radius = 0.24
+	trunk_m.height = 1.0
+	var cone_m := CylinderMesh.new()
+	cone_m.top_radius = 0.0
+	cone_m.bottom_radius = 1.0
+	cone_m.height = 1.0
+	var ball_m := SphereMesh.new()
+	ball_m.radius = 1.0
+	ball_m.height = 2.0
+	ball_m.radial_segments = 10
+	ball_m.rings = 6
+	var rock_m := SphereMesh.new()
+	rock_m.radius = 1.0
+	rock_m.height = 1.4
+	rock_m.radial_segments = 7
+	rock_m.rings = 4
+	var trunks := []
+	var trunk_c := []
+	var cones := []
+	var cone_c := []
+	var balls := []
+	var ball_c := []
+	var bushes := []
+	var bush_c := []
+	var flowers := []
+	var flower_c := []
+	var rocks := []
+	var rock_c := []
+	var bark := Color("5a3d24") if not voodoo else Color("20102c")
+	var flower_cols := [Color("ffd23a"), Color("ff6a8a"), Color("ffffff"), Color("b07aff")] if not voodoo else [Color("ff3ad8"), Color("3affe0"), Color("a07aff")]
+	var tries := 0
+	var trees := 0
+	while trees < 90 and tries < 900:
+		tries += 1
+		var p := Vector2(r.randf_range(-70, 70), r.randf_range(-25, 95))
+		var rel := p - a2
+		var along := rel.dot(lane) / lane_len
+		var side: float = absf(rel.cross(lane) / lane_len)
+		# keep the corridor between the tanks open (and the tanks' own surroundings)
+		if along > -8.0 and along < lane_len + 8.0 and side < 7.0:
+			continue
+		if p.distance_to(a2) < 7.0 or p.distance_to(b2) < 7.0:
+			continue
+		var sc := r.randf_range(0.8, 1.7)
+		var pine := r.randf() < 0.55
+		var tall := (3.2 if pine else 2.4) * sc
+		trunks.append(Transform3D(Basis.IDENTITY.scaled(Vector3(sc, tall * 0.6, sc)), Vector3(p.x, tall * 0.3, p.y)))
+		trunk_c.append(bark)
+		var leaf := grass.darkened(r.randf_range(0.1, 0.4)).lerp(Color("2f6a2f") if not voodoo else Color("3a1a5a"), 0.35)
+		if pine:
+			for L in 3:
+				var rad := (1.7 - L * 0.4) * sc
+				var h2 := 1.7 * sc
+				cones.append(Transform3D(Basis.IDENTITY.scaled(Vector3(rad, h2, rad)), Vector3(p.x, tall * 0.45 + L * 1.0 * sc + h2 * 0.5, p.y)))
+				cone_c.append(leaf.lightened(L * 0.05))
+		else:
+			var rad2 := 1.5 * sc
+			balls.append(Transform3D(Basis.IDENTITY.scaled(Vector3(rad2, rad2 * 0.85, rad2)), Vector3(p.x, tall * 0.6 + rad2 * 0.7, p.y)))
+			ball_c.append(leaf.lightened(0.08))
+		trees += 1
+	# bushes and flowers anywhere not on the hills, boulders at the edges
+	for k in 70:
+		var p2 := Vector2(r.randf_range(-45, 45), r.randf_range(-18, 62))
+		var on_hill := false
+		for h in engine.hills:
+			if Vector2(p2.x - h.x, p2.y - h.z).length() < h.r + 2.0:
+				on_hill = true
+		if on_hill:
+			continue
+		var bs := r.randf_range(0.5, 1.2)
+		bushes.append(Transform3D(Basis.IDENTITY.scaled(Vector3(bs * 1.2, bs * 0.8, bs * 1.2)), Vector3(p2.x, bs * 0.35, p2.y)))
+		bush_c.append(grass.darkened(r.randf_range(0.15, 0.35)).lerp(Color("2f6a2f"), 0.3))
+	for k in 160:
+		var p3 := Vector2(r.randf_range(-40, 40), r.randf_range(-12, 56))
+		var on_h := false
+		for h in engine.hills:
+			if Vector2(p3.x - h.x, p3.y - h.z).length() < h.r + 1.0:
+				on_h = true
+		if on_h:
+			continue
+		var fs := r.randf_range(0.10, 0.2)
+		flowers.append(Transform3D(Basis.IDENTITY.scaled(Vector3(fs, fs, fs)), Vector3(p3.x, 0.12, p3.y)))
+		flower_c.append(flower_cols[r.randi() % flower_cols.size()])
+	for k in 14:
+		var p4 := Vector2(r.randf_range(-60, 60), r.randf_range(-20, 80))
+		var rel4 := p4 - a2
+		if absf(rel4.cross(lane) / lane_len) < 8.0:
+			continue
+		var rs := r.randf_range(0.6, 1.8)
+		rocks.append(Transform3D(Basis.IDENTITY.rotated(Vector3.UP, r.randf() * TAU).scaled(Vector3(rs * 1.3, rs, rs)), Vector3(p4.x, rs * 0.25, p4.y)))
+		rock_c.append((mood.rock as Color).darkened(r.randf_range(0.0, 0.2)))
+	_multi(trunk_m, trunks, trunk_c)
+	_multi(cone_m, cones, cone_c)
+	_multi(ball_m, balls, ball_c)
+	_multi(ball_m, bushes, bush_c)
+	_multi(ball_m, flowers, flower_c, 0.6)
+	_multi(rock_m, rocks, rock_c)
 
 func _cyl(top_r: float, bot_r: float, h: float, col: Color) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -582,8 +712,8 @@ func _behind(i: int, aiming: bool) -> Array:
 	var b: Vector3 = engine.base(i)
 	var fw: Vector3 = engine.direction(i, engine.yaw_of(i) * 0.9, 0.0) if aiming else engine.forward(i)
 	var right := fw.cross(Vector3.UP).normalized()
-	var pos := b + Vector3(0, 3.6, 0) - fw * 7.5 + right * 1.2
-	var look := b + Vector3(0, 1.5, 0) + fw * 22.0
+	var pos := b + Vector3(0, 5.6, 0) - fw * 12.5 + right * 1.6
+	var look := b + Vector3(0, 1.3, 0) + fw * 24.0
 	return [pos, look]
 
 func _camera(delta: float, st: Dictionary) -> void:

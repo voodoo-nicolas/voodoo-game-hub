@@ -572,9 +572,6 @@
  "Fabrica algo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
- "Fact": [
-  "scripts\\games\\sudoku\\sudoku_carousel.gd"
- ],
  "Faro del disparate": [
   "scripts\\games\\wilson\\wilson_projects.gd"
  ],
@@ -1616,6 +1613,9 @@
  ],
  "missing list '%s'": [
   "scripts\\games\\creation\\creation_engine.gd"
+ ],
+ "more definition": [
+  "scripts\\games\\ancient_assassins\\aa_character.gd"
  ],
  "mote%d": [
   "scripts\\games\\wolf_pack\\wolf_pack_art.gd"

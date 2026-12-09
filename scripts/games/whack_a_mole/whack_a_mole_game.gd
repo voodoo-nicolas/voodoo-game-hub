@@ -41,6 +41,7 @@ var mole_timer: Timer
 var mole_visible_timer: Timer
 var pause_dialog: Control
 var bg_rect: ColorRect
+var lawn: PanelContainer
 
 func _ready() -> void:
 	preload("res://scripts/games/whack_a_mole/whack_a_mole_i18n.gd").install(self)
@@ -72,6 +73,7 @@ func _set_voodoo(on: bool) -> void:
 	for h in hole_buttons:
 		_style_hole(h, COLOR_HOLE_VOODOO if voodoo_on else COLOR_HOLE)
 	bg_rect.color = Voodoo.BG if voodoo_on else HomeKit.BG
+	_style_lawn()
 
 func _process(delta: float) -> void:
 	if engine.running:
@@ -152,7 +154,7 @@ func _build_ui() -> void:
 	center.add_child(box)
 
 	var viewport_width: float = get_viewport_rect().size.x
-	var outer_margin := 30.0
+	var outer_margin := 44.0
 	var separation := 10
 	var hole_size: float = floor((viewport_width - outer_margin * 2.0 - separation * 2.0) / 3.0)
 
@@ -160,7 +162,11 @@ func _build_ui() -> void:
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", separation)
 	grid.add_theme_constant_override("v_separation", separation)
-	box.add_child(grid)
+	# Lawn behind the holes
+	lawn = PanelContainer.new()
+	lawn.add_child(grid)
+	box.add_child(lawn)
+	_style_lawn()
 
 	for i in range(WhackEngine.HOLE_COUNT):
 		var hole := Button.new()
@@ -175,12 +181,34 @@ func _build_ui() -> void:
 
 		# The mole: a holder (so hits can squash it from its centre) with the
 		# 🐹 and, in Skull mode, a drawn skull or voodoo doll instead.
+		# Back of the burrow (dirt mound + dark hole), a clip box that hides the
+		# mole below the hole's centre line, and the front dirt lip drawn over
+		# it: the mole rises out of the hole instead of popping on top of it.
+		var back := Control.new()
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.size = Vector2(hole_size, hole_size)
+		back.draw.connect(_draw_hole_back.bind(back, hole))
+		hole.add_child(back)
+		hole.move_child(back, 0)
+		var clip := Control.new()
+		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.clip_contents = true
+		clip.size = Vector2(hole_size, hole_size * HOLE_Y)
+		hole.add_child(clip)
+		var front := Control.new()
+		front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		front.size = Vector2(hole_size, hole_size)
+		front.draw.connect(_draw_hole_front.bind(front, hole))
+		hole.add_child(front)
+		hole.set_meta("back", back)
+		hole.set_meta("front", front)
 		var mole := Control.new()
 		mole.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mole.size = Vector2(hole_size, hole_size)
 		mole.pivot_offset = Vector2(hole_size, hole_size) / 2.0
 		mole.visible = false
-		hole.add_child(mole)
+		mole.position.y = hole_size * MOLE_DOWN
+		clip.add_child(mole)
 		var face := Label.new()
 		face.text = "🐹"
 		face.size = Vector2(hole_size, hole_size)
@@ -292,7 +320,12 @@ func _pop_mole() -> void:
 	if not engine.running:
 		return
 	var hole: int = engine.pop_random_hole()
-	mole_labels[hole].visible = true
+	var m: Control = mole_labels[hole]
+	m.scale = Vector2.ONE
+	m.position.y = m.size.y * MOLE_DOWN
+	m.visible = true
+	var rise := m.create_tween()
+	rise.tween_property(m, "position:y", -m.size.y * MOLE_UP, 0.13).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	if is_instance_valid(mole_visible_timer):
 		mole_visible_timer.queue_free()
@@ -305,7 +338,10 @@ func _pop_mole() -> void:
 
 func _on_mole_timeout() -> void:
 	if engine.active_hole >= 0:
-		mole_labels[engine.active_hole].visible = false
+		var gone: Control = mole_labels[engine.active_hole]
+		var sink := gone.create_tween()
+		sink.tween_property(gone, "position:y", gone.size.y * MOLE_DOWN, 0.1)
+		sink.tween_callback(_hide_mole.bind(gone))
 		engine.hide_mole()
 	_schedule_next_pop()
 
@@ -337,6 +373,7 @@ func _hit_effect(hole: int) -> void:
 func _hide_mole(mole: Control) -> void:
 	mole.visible = false
 	mole.scale = Vector2.ONE
+	mole.position.y = mole.size.y * MOLE_DOWN
 
 ## A tap on an empty hole kicks up a little dust cloud that drifts and fades.
 func _miss_effect(hole: int) -> void:
@@ -394,20 +431,61 @@ func _update_labels() -> void:
 	time_label.text = tr("Time: %d") % ceili(engine.time_remaining)
 	best_label.text = tr("Best: %d") % best_score
 
+func _style_lawn() -> void:
+	if lawn == null:
+		return
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("3f8f3a") if not voodoo_on else Color("1b0f2c")
+	sb.border_color = Color("2a6a2a") if not voodoo_on else Color("7a2bd6")
+	sb.set_border_width_all(5)
+	sb.set_corner_radius_all(26)
+	sb.set_content_margin_all(10)
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 12
+	lawn.add_theme_stylebox_override("panel", sb)
+
 func _style_hole(hole: Button, color: Color) -> void:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.border_color = HomeKit.PURPLE if color == COLOR_HOLE else color.lightened(0.4)
-	sb.set_border_width_all(3)
-	sb.shadow_color = Color(sb.border_color, 0.3)
-	sb.shadow_size = 8
-	var radius: int = int(hole.custom_minimum_size.x * 0.2)
-	sb.corner_radius_top_left = radius
-	sb.corner_radius_top_right = radius
-	sb.corner_radius_bottom_left = radius
-	sb.corner_radius_bottom_right = radius
+	sb.bg_color = Color(0, 0, 0, 0)
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		hole.add_theme_stylebox_override(state, sb)
+	hole.set_meta("hole_color", color)
+	for key in ["back", "front"]:
+		if hole.has_meta(key):
+			hole.get_meta(key).queue_redraw()
+
+const HOLE_Y := 0.66    # hole centre line, as a fraction of the cell height
+const MOLE_DOWN := 0.62  # mole holder offset (x cell) when hidden below the hole
+const MOLE_UP := 0.06    # how far above its resting place the raised mole sits
+
+func _ellipse(c: Vector2, rx: float, ry: float, from_a: float, to_a: float, n: int = 20) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in n + 1:
+		var a: float = lerpf(from_a, to_a, float(i) / n)
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
+func _draw_hole_back(c: Control, hole: Button) -> void:
+	var s: float = c.size.x
+	var skull := voodoo_on
+	var dirt := Color("6b4a2b") if not skull else Color("3a2250")
+	var dirt_hi := Color("8a6338") if not skull else Color("52306e")
+	var centre := Vector2(s * 0.5, s * HOLE_Y)
+	c.draw_colored_polygon(_ellipse(centre + Vector2(0, s * 0.03), s * 0.46, s * 0.27, 0, TAU, 28), dirt.darkened(0.25))
+	c.draw_colored_polygon(_ellipse(centre, s * 0.45, s * 0.25, 0, TAU, 28), dirt)
+	c.draw_colored_polygon(_ellipse(centre + Vector2(0, -s * 0.02), s * 0.38, s * 0.19, PI, TAU, 16), dirt_hi)
+	c.draw_colored_polygon(_ellipse(centre, s * 0.33, s * 0.15, 0, TAU, 28), Color("0d0806") if not skull else Color("08030f"))
+
+func _draw_hole_front(c: Control, hole: Button) -> void:
+	var s: float = c.size.x
+	var skull := voodoo_on
+	var dirt := Color("6b4a2b") if not skull else Color("3a2250")
+	var dirt_hi := Color("8a6338") if not skull else Color("52306e")
+	var centre := Vector2(s * 0.5, s * HOLE_Y)
+	# front lip: lower half of the hole rim, thick dirt with a lighter top edge
+	var lip := _ellipse(centre, s * 0.335, s * 0.155, 0.0, PI, 20)
+	c.draw_polyline(lip, dirt, s * 0.07, true)
+	c.draw_polyline(lip, dirt_hi, s * 0.025, true)
 
 # ---------- persistence ----------
 

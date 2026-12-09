@@ -307,6 +307,15 @@ func _draw() -> void:
 	if started and engine.kills == 0 and hint_t < 9.0 and not dragging:
 		var f := ThemeDB.fallback_font
 		draw_string(f, Vector2(0, h - BAR_H - 14), tr("Drag back to aim, let go to fire"), HORIZONTAL_ALIGNMENT_CENTER, w, 30, Color(1, 1, 1, 0.8))
+	# What am I doing? (owner 2026-12-09: the objective was unclear)
+	if started and engine.kills < 4 and hint_t < 30.0:
+		var g := ThemeDB.fallback_font
+		var goal1 := tr("🎯 GOAL: defeat the enemy archers before they empty your ❤ health.")
+		var goal2 := tr("It never ends: more archers come each wave. How long can you last?")
+		var top_y := 120.0
+		draw_rect(Rect2(w * 0.1, top_y - 30.0, w * 0.8, 76.0), Color(0, 0, 0, 0.45))
+		draw_string(g, Vector2(0, top_y), goal1, HORIZONTAL_ALIGNMENT_CENTER, w, 26, Color("ffe27a"))
+		draw_string(g, Vector2(0, top_y + 32.0), goal2, HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.85))
 
 func _draw_scenery(w: float, h: float) -> void:
 	if voodoo_on:

@@ -647,6 +647,14 @@ func _banner(t: String) -> void:
 
 # ---------- HUD ----------
 
+## "Version N" of this pack (from the hub's Catalog); "" where the app has no Catalog.
+func _version_text() -> String:
+	var cat = get_node_or_null("/root/Catalog")
+	if cat == null or not cat.has_method("version_text") or not cat.has_method("get_game"):
+		return ""
+	var g = cat.get_game(HELP.ID)
+	return cat.version_text(g) if g is Dictionary and not g.is_empty() else ""
+
 func _draw_hud() -> void:
 	var sz := hud.size
 	var font := ThemeDB.fallback_font
@@ -661,6 +669,10 @@ func _draw_hud() -> void:
 		var fl_up := "  🎆" if int(engine.tanks[i].get("flare_up", 0)) == 1 else ""
 		hud.draw_string(font, Vector2(x, 72), _who(i) + "  %d" % int(engine.tanks[i].hp) + fl_up, HORIZONTAL_ALIGNMENT_LEFT, w, 18, Color.WHITE)
 	_draw_wind(Vector2(sz.x / 2.0, 120), font)
+	# Pack version, bottom corner (owner 2026-12-09: "doesn't show the version number")
+	var vt := _version_text()
+	if vt != "":
+		hud.draw_string(font, Vector2(8, sz.y - 8), vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.55))
 	if phase == "aim" and not cover.visible:
 		_draw_pitch_ruler(sz, font)
 		_draw_yaw_ruler(sz, font)

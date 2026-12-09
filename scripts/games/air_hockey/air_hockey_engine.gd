@@ -6,7 +6,7 @@ extends RefCounted
 ## Pure simulation, stepped by the game; includes a computer for player 2.
 
 const W := 100.0
-const H := 170.0
+const H := 190.0   # was 170: taller table fills tall phones (owner 2026-12-09: bigger board)
 const GOAL_W := 36.0
 const PUCK_R := 4.5
 const MALLET_R := 7.5

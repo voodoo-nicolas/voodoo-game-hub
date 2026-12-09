@@ -732,7 +732,7 @@ func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 	r.seed = 1000 + engine.index
 	var flowers := [Color("ffffff"), Color("ffd93a"), Color("ff7ab0"), Color("b48cff")]
 	var th := _theme()
-	for i in int(th.n):
+	for i in int(float(th.n) * 1.5):
 		var p := Vector2(r.randf_range(-60, MgEngine.W + 60), r.randf_range(-40, MgEngine.H + 40))
 		var near := Geometry2D.is_point_in_polygon(p, poly)
 		for sg in engine.segs:
@@ -741,7 +741,16 @@ func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 				break
 		if near:
 			continue
-		if r.randf() < 1.0 - float(th.flowers):
+		var kind := r.randf()
+		if kind < 0.20:
+			_prop_tree(c, p, r.randf_range(26, 42), r.randf() < 0.45)
+		elif kind < 0.30:
+			_prop_rock(c, p, r.randf_range(10, 20))
+		elif kind < 0.36:
+			_prop_mushrooms(c, p, r)
+		elif kind < 0.40:
+			_prop_sign(c, p)
+		elif r.randf() < 1.0 - float(th.flowers):
 			var s := r.randf_range(14, 26)
 			Art.disc(c, p + Vector2(5, 7), s * 1.15, Color(0, 0, 0, 0.35), true)
 			Art.disc(c, p, s, Color("1f5220"))
@@ -754,6 +763,43 @@ func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 				var q := p + Vector2(r.randf_range(-8, 8), r.randf_range(-8, 8))
 				Art.disc(c, q, 3.0, col)
 				Art.disc(c, q, 1.2, Color("ffcc33"))
+
+## Decorations in the rough (owner 2026-12-09: sprites around the green).
+func _prop_tree(c: CanvasItem, p: Vector2, s: float, pine: bool) -> void:
+	Art.disc(c, p + Vector2(s * 0.35, s * 0.55), s * 0.9, Color(0, 0, 0, 0.30), true)
+	c.draw_rect(Rect2(p.x - s * 0.1, p.y, s * 0.2, s * 0.6), Color("5a3a1e"))
+	if pine:
+		for i in 3:
+			var w := s * (0.95 - i * 0.22)
+			var y := p.y - i * s * 0.34
+			c.draw_colored_polygon(PackedVector2Array([Vector2(p.x - w, y + s * 0.15), Vector2(p.x + w, y + s * 0.15), Vector2(p.x, y - s * 0.55)]), Color("1d5a2a").lightened(i * 0.08))
+	else:
+		Art.disc(c, p + Vector2(0, -s * 0.15), s * 0.95, Color("246b2a"))
+		Art.disc(c, p + Vector2(-s * 0.3, -s * 0.4), s * 0.62, Color("33872f"))
+		Art.disc(c, p + Vector2(s * 0.35, -s * 0.2), s * 0.5, Color("3f9a38"))
+		Art.disc(c, p + Vector2(-s * 0.35, -s * 0.55), s * 0.22, Color("7fd060"))
+
+func _prop_rock(c: CanvasItem, p: Vector2, s: float) -> void:
+	Art.disc(c, p + Vector2(4, 6), s * 1.1, Color(0, 0, 0, 0.30), true)
+	Art.disc(c, p, s, Color("6c7076"))
+	Art.disc(c, p + Vector2(-s * 0.2, -s * 0.2), s * 0.72, Color("8b9097"))
+	Art.disc(c, p + Vector2(-s * 0.35, -s * 0.38), s * 0.25, Color("c6cbd1"))
+
+func _prop_mushrooms(c: CanvasItem, p: Vector2, r: RandomNumberGenerator) -> void:
+	for i in 3:
+		var q := p + Vector2(r.randf_range(-12, 12), r.randf_range(-6, 6))
+		var s := r.randf_range(5, 8)
+		c.draw_rect(Rect2(q.x - s * 0.25, q.y, s * 0.5, s), Color("f1e6d0"))
+		Art.disc(c, q, s, Color("d83a3a"))
+		Art.disc(c, q + Vector2(-s * 0.3, -s * 0.2), s * 0.2, Color("ffffff"))
+		Art.disc(c, q + Vector2(s * 0.3, s * 0.1), s * 0.15, Color("ffffff"))
+
+func _prop_sign(c: CanvasItem, p: Vector2) -> void:
+	c.draw_rect(Rect2(p.x - 2, p.y - 8, 4, 28), Color("5a3a1e"))
+	c.draw_rect(Rect2(p.x - 14, p.y - 22, 28, 16), Color("c99a5a"))
+	c.draw_rect(Rect2(p.x - 14, p.y - 22, 28, 16), Color("6a4a22"), false, 2.0)
+	c.draw_rect(Rect2(p.x - 9, p.y - 17, 18, 3), Color("6a4a22"))
+	c.draw_rect(Rect2(p.x - 9, p.y - 12, 12, 3), Color("6a4a22"))
 
 ## Everything that moves: water, bridges, slopes' arrows, gates, bumpers,
 ## windmills, the flag, the ball and the aim.

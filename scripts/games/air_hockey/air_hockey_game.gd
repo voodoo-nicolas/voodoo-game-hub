@@ -62,11 +62,11 @@ func _build_ui() -> void:
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 6)
+	root.add_theme_constant_override("separation", 2)
 	add_child(root)
 
 	var top := MarginContainer.new()
-	top.add_theme_constant_override("margin_top", 20)
+	top.add_theme_constant_override("margin_top", 14)
 	top.add_theme_constant_override("margin_left", 16)
 	top.add_theme_constant_override("margin_right", 16)
 	root.add_child(top)
@@ -89,9 +89,9 @@ func _build_ui() -> void:
 
 	var fm := MarginContainer.new()
 	fm.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fm.add_theme_constant_override("margin_left", 10)
-	fm.add_theme_constant_override("margin_right", 10)
-	fm.add_theme_constant_override("margin_bottom", 22)
+	fm.add_theme_constant_override("margin_left", 9)
+	fm.add_theme_constant_override("margin_right", 9)
+	fm.add_theme_constant_override("margin_bottom", 8)
 	root.add_child(fm)
 	field = Control.new()
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -257,30 +257,74 @@ func _draw_field() -> void:
 	var k: float = g.k
 	var o: Vector2 = g.o
 	var rect := Rect2(o, Vector2(AhEngine.W, AhEngine.H) * k)
-	field.draw_rect(rect, Color(0.02, 0.03, 0.08))
+	var cx: float = rect.get_center().x
+	var mid_y: float = o.y + AhEngine.H / 2.0 * k
+	# Table rim (dark metal with a bright edge), then the ice surface with a
+	# centre-bright vignette made of a few stacked rects (cheap draw calls).
+	var rim := 2.2 * k
+	field.draw_rect(rect.grow(rim), Color("10162a"))
+	field.draw_rect(rect.grow(rim), Color("55709a"), false, 1.5)
+	field.draw_rect(rect, Color("0b2a44"))
+	for i in 5:
+		field.draw_rect(rect.grow(-float(i) * 9.0 * k - 6.0 * k), Color("2f7fb0", 0.07))
+	# Faint puck-hole dots (air table) in a grid
+	var dot := Color("9fe8ff", 0.10)
+	var step := 12.0 * k
+	var yy := rect.position.y + step
+	while yy < rect.end.y - step * 0.5:
+		var xx := rect.position.x + step
+		while xx < rect.end.x - step * 0.5:
+			field.draw_rect(Rect2(xx - 1, yy - 1, 2, 2), dot)
+			xx += step
+		yy += step
 	if flash_t > 0.0:
 		field.draw_rect(rect, Color(flash_col, flash_t * 0.3))
-	HomeKit.glow_rect(field, rect, HomeKit.PURPLE, 2.0)
-	var mid_y: float = o.y + AhEngine.H / 2.0 * k
-	field.draw_line(Vector2(rect.position.x, mid_y), Vector2(rect.end.x, mid_y), Color(HomeKit.PURPLE, 0.5), 2.0)
-	field.draw_arc(Vector2(rect.get_center().x, mid_y), 16 * k, 0, TAU, 48, Color(HomeKit.PURPLE, 0.4), 2.0, true)
+	# Markings: centre line + circle + dot, face-off dots, goal creases
+	var line_c := Color("e8f6ff", 0.55)
+	field.draw_line(Vector2(rect.position.x, mid_y), Vector2(rect.end.x, mid_y), Color("ff4d5e", 0.8), 3.0)
+	field.draw_arc(Vector2(cx, mid_y), 18 * k, 0, TAU, 48, Color("3ea0ff", 0.8), 3.0, true)
+	field.draw_circle(Vector2(cx, mid_y), 3.0 * k, Color("ff4d5e", 0.9))
+	for fy in [0.25, 0.75]:
+		for fx in [0.22, 0.78]:
+			var fp := Vector2(rect.position.x + rect.size.x * fx, rect.position.y + rect.size.y * fy)
+			field.draw_circle(fp, 2.4 * k, Color("ff4d5e", 0.7))
+			field.draw_arc(fp, 9 * k, 0, TAU, 32, Color("ff4d5e", 0.35), 1.5, true)
 	var gw := AhEngine.GOAL_W * k
-	HomeKit.glow_line(field, Vector2(rect.get_center().x - gw / 2.0, rect.position.y), Vector2(rect.get_center().x + gw / 2.0, rect.position.y), P_COLORS[1], 5.0)
-	HomeKit.glow_line(field, Vector2(rect.get_center().x - gw / 2.0, rect.end.y), Vector2(rect.get_center().x + gw / 2.0, rect.end.y), P_COLORS[0], 5.0)
+	field.draw_arc(Vector2(cx, rect.position.y), gw * 0.62, 0, PI, 32, line_c, 2.0, true)
+	field.draw_arc(Vector2(cx, rect.end.y), gw * 0.62, PI, TAU, 32, line_c, 2.0, true)
+	# Goal slots (dark mouth in the rim + neon line)
+	field.draw_rect(Rect2(cx - gw / 2.0, rect.position.y - rim, gw, rim), Color("02040a"))
+	field.draw_rect(Rect2(cx - gw / 2.0, rect.end.y, gw, rim), Color("02040a"))
+	HomeKit.glow_line(field, Vector2(cx - gw / 2.0, rect.position.y), Vector2(cx + gw / 2.0, rect.position.y), P_COLORS[1], 5.0)
+	HomeKit.glow_line(field, Vector2(cx - gw / 2.0, rect.end.y), Vector2(cx + gw / 2.0, rect.end.y), P_COLORS[0], 5.0)
+	HomeKit.glow_rect(field, rect, HomeKit.PURPLE, 2.0)
 	var font := ThemeDB.fallback_font
-	field.draw_string(font, Vector2(rect.position.x, mid_y + 40 * k), str(engine.score[0]), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, int(30 * k), Color(P_COLORS[0], 0.25))
-	field.draw_string(font, Vector2(rect.position.x, mid_y - 30 * k), str(engine.score[1]), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, int(30 * k), Color(P_COLORS[1], 0.25))
+	field.draw_string(font, Vector2(rect.position.x, mid_y + 52 * k), str(engine.score[0]), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, int(34 * k), Color(P_COLORS[0], 0.28))
+	field.draw_string(font, Vector2(rect.position.x, mid_y - 36 * k), str(engine.score[1]), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, int(34 * k), Color(P_COLORS[1], 0.28))
+	var pc: Vector2 = o + engine.puck * k
+	# Shadows under mallets and puck
+	for p in 2:
+		field.draw_circle(o + engine.mallets[p] * k + Vector2(2, 4) * k, AhEngine.MALLET_R * k, Color(0, 0, 0, 0.35))
+	field.draw_circle(pc + Vector2(1.5, 3) * k, AhEngine.PUCK_R * k, Color(0, 0, 0, 0.35))
+	# Mallets: rim, body, grip knob, shine
 	for p in 2:
 		var c: Vector2 = o + engine.mallets[p] * k
-		field.draw_circle(c, AhEngine.MALLET_R * k, Color(P_COLORS[p], 0.3))
-		HomeKit.glow_circle(field, c, AhEngine.MALLET_R * k, P_COLORS[p], 2.5)
-		HomeKit.glow_circle(field, c, AhEngine.MALLET_R * k * 0.45, P_COLORS[p], 2.0)
-	var pc: Vector2 = o + engine.puck * k
+		var r: float = AhEngine.MALLET_R * k
+		field.draw_circle(c, r * 1.08, Color(P_COLORS[p], 0.35))
+		field.draw_circle(c, r, P_COLORS[p].darkened(0.35))
+		field.draw_circle(c, r * 0.72, P_COLORS[p])
+		field.draw_circle(c, r * 0.46, P_COLORS[p].darkened(0.25))
+		field.draw_circle(c + Vector2(-r * 0.12, -r * 0.14), r * 0.28, P_COLORS[p].lightened(0.55))
+		HomeKit.glow_circle(field, c, r, P_COLORS[p], 2.0)
 	if voodoo_on:
 		_draw_skull_puck(pc, k)
 		return
-	field.draw_circle(pc, AhEngine.PUCK_R * k, Color(PUCK, 0.6))
-	HomeKit.glow_circle(field, pc, AhEngine.PUCK_R * k, PUCK, 2.0)
+	var pr: float = AhEngine.PUCK_R * k
+	field.draw_circle(pc, pr * 1.3, Color(PUCK, 0.18))
+	field.draw_circle(pc, pr, PUCK.darkened(0.45))
+	field.draw_circle(pc, pr * 0.82, PUCK)
+	field.draw_arc(pc, pr * 0.55, 0, TAU, 24, PUCK.darkened(0.3), 1.5, true)
+	field.draw_circle(pc + Vector2(-pr * 0.25, -pr * 0.28), pr * 0.2, Color(1, 1, 1, 0.55))
 
 ## Skull puck: rainbow trail (cheap draw_line segments, hue cycling along the tail
 ## and over time), then a bone disc with a skull on it.
