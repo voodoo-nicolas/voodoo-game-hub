@@ -13,7 +13,7 @@ extends RefCounted
 
 const SEGS := 12
 const SEG_W := TAU / SEGS
-const RING_H := 1.6
+const RING_H := 2.4        # ring spacing (owner 2026-12-09: was 1.6, platforms too close together)
 const BALL_R := 0.28
 const GRAVITY := 22.0
 const BASE_JUMP := 8.6     # bounce speed; the Shop's Jump Power adds 6% a rank
