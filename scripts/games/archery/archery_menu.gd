@@ -306,7 +306,7 @@ class Landing extends Control:
 			var e := clampf((t_in - k * 0.07) / 0.45, 0.0, 1.0)
 			e = 1.0 - pow(1.0 - e, 3.0)
 			(r.btn as Button).modulate.a = e
-			(r.btn as Button).position.x = size.x * 0.1 + 22.0 - (1.0 - e) * 80.0
+			(r.btn as Button).position.x = float(r.get("bx", size.x * 0.1 + 22.0)) - (1.0 - e) * 80.0  # its own column (wide screens: two)
 			k += 1
 		queue_redraw()
 
