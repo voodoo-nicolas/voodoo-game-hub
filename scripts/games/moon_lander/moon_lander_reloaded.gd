@@ -8,6 +8,40 @@ extends "res://scripts/games/moon_lander/moon_lander_engine.gd"
 ## The ×5 pad sits at the lowest point (dive for it), the ×2 pad on the highest.
 
 const KINDS := ["Hills", "Canyon", "Mesas", "Spires", "Craters", "Staircase"]
+
+## Worlds: LEVELS_PER_WORLD levels each, harder world by world (gravity, wind,
+## deeper landscapes, less fuel). After the last world the tour starts again
+## one "lap" harder. g = gravity factor, wind = strongest side push (units/s²),
+## body = what hangs in the sky, ridges = far → near background ridge colours.
+const LEVELS_PER_WORLD := 8
+const WORLDS := [
+	{"name": "The Moon", "g": 1.0, "wind": 0.0, "kinds": ["Hills", "Craters", "Hills", "Mesas", "Craters", "Canyon", "Craters", "Staircase"],
+		"sky": ["02030a", "0d1330"], "rock": ["9a96a8", "221f2e"], "rim": "e8e6f2", "ridges": ["1d2142", "1a1d38", "171a30", "121426"],
+		"haze": "3a4a8a", "nebula": "3b3f9a", "body": "earth", "jag": 0.3},
+	{"name": "Mars", "g": 1.05, "wind": 5.0, "kinds": ["Hills", "Canyon", "Mesas", "Canyon", "Craters", "Mesas", "Staircase", "Canyon"],
+		"sky": ["1a0a08", "6b3020"], "rock": ["c0643a", "3a140c"], "rim": "ffb48a", "ridges": ["5a2a1e", "4a2016", "3a1810", "2a100a"],
+		"haze": "d07040", "nebula": "8a3020", "body": "moons", "jag": 0.5},
+	{"name": "Ice Moon", "g": 0.95, "wind": 3.0, "kinds": ["Spires", "Hills", "Craters", "Spires", "Canyon", "Spires", "Mesas", "Spires"],
+		"sky": ["020814", "123a5a"], "rock": ["cfe6f5", "2a4a66"], "rim": "ffffff", "ridges": ["2a5478", "22476a", "1a3a58", "122c46"],
+		"haze": "7ac8ff", "nebula": "2a8acc", "body": "ringed", "jag": 0.8},
+	{"name": "Lava World", "g": 1.15, "wind": 7.0, "kinds": ["Canyon", "Spires", "Craters", "Staircase", "Canyon", "Craters", "Spires", "Canyon"],
+		"sky": ["0a0204", "5a1006"], "rock": ["4a3a3a", "120808"], "rim": "ff7a2a", "ridges": ["4a1408", "3a1006", "2a0c06", "1a0804"],
+		"haze": "ff5a1a", "nebula": "aa2a10", "body": "sun", "jag": 0.9},
+	{"name": "Dune World", "g": 1.2, "wind": 12.0, "kinds": ["Hills", "Staircase", "Mesas", "Hills", "Canyon", "Staircase", "Mesas", "Hills"],
+		"sky": ["1a1206", "c08a4a"], "rock": ["e0b070", "5a3a18"], "rim": "fff0c8", "ridges": ["b07a40", "a06a34", "8a5a2a", "70461e"],
+		"haze": "ffd090", "nebula": "e0a050", "body": "twin_suns", "jag": 0.1},
+	{"name": "Crystal World", "g": 1.25, "wind": 9.0, "kinds": ["Spires", "Craters", "Spires", "Mesas", "Spires", "Canyon", "Staircase", "Spires"],
+		"sky": ["08021a", "3a1a6a"], "rock": ["b08aff", "2a1250"], "rim": "f0d8ff", "ridges": ["4a2a8a", "3c2276", "2e1a60", "20124a"],
+		"haze": "c08aff", "nebula": "ff4ad0", "body": "giant", "jag": 1.0},
+	{"name": "Toxic World", "g": 1.35, "wind": 15.0, "kinds": ["Craters", "Canyon", "Mesas", "Craters", "Staircase", "Canyon", "Craters", "Spires"],
+		"sky": ["020a04", "1e4a14"], "rock": ["7a9a3a", "1a2a0a"], "rim": "d8ff6a", "ridges": ["2e5a1a", "264c16", "1e3e12", "16300c"],
+		"haze": "9aff3a", "nebula": "3aff8a", "body": "moons", "jag": 0.6},
+	{"name": "Storm Moon", "g": 1.45, "wind": 20.0, "kinds": ["Canyon", "Spires", "Staircase", "Craters", "Mesas", "Spires", "Canyon", "Staircase"],
+		"sky": ["020206", "1a2238"], "rock": ["6a7080", "14161e"], "rim": "c8e0ff", "ridges": ["2a3248", "22293c", "1a2030", "121620"],
+		"haze": "8aa0d0", "nebula": "4a6aff", "body": "ringed", "jag": 0.7},
+]
+
+var clock := 0.0              # flight time on this map (wind gusts)
 const CELL := 12.0            # world units between terrain points
 const VIEW := Vector2(704, 1000)
 const PAD_W := {2: 120.0, 3: 84.0, 5: 58.0}
@@ -15,16 +49,53 @@ const PAD_W := {2: 120.0, 3: 84.0, 5: 58.0}
 var kind := "Hills"
 var noise := FastNoiseLite.new()
 
+func world_index() -> int:
+	return int((level - 1) / LEVELS_PER_WORLD) % WORLDS.size()
+
+## 0 on the first tour of the worlds, 1 on the second...
+func lap() -> int:
+	return int((level - 1) / (LEVELS_PER_WORLD * WORLDS.size()))
+
+func world() -> Dictionary:
+	return WORLDS[world_index()]
+
+## 1..LEVELS_PER_WORLD inside the current world.
+func world_level() -> int:
+	return (level - 1) % LEVELS_PER_WORLD + 1
+
+## 0..1 over the whole first tour (then stays 1).
+func tour() -> float:
+	return clampf(float(level - 1) / float(LEVELS_PER_WORLD * WORLDS.size() - 1), 0.0, 1.0)
+
 ## The level's landscape kind (level 1 is always gentle hills).
 func level_kind() -> String:
-	return KINDS[(level - 1) % KINDS.size()]
+	var k: Array = world().kinds
+	return k[(world_level() - 1) % k.size()]
 
-## 0..1: how wild the elevation gets; ramps over the first 24 levels.
+## 0..1: how wild the elevation gets: climbs inside each world and world by world.
 func depth() -> float:
-	return clampf(float(level - 1) / 24.0, 0.0, 1.0)
+	var inside := float(world_level() - 1) / float(LEVELS_PER_WORLD - 1)
+	return clampf(inside * 0.45 + world_index() * 0.08 + lap() * 0.3, 0.0, 1.0)
+
+func gravity() -> float:
+	var inside := float(world_level() - 1) / float(LEVELS_PER_WORLD - 1)
+	return GRAVITY_BASE * float(world().g) * (0.7 + 0.3 * ramp()) * (1.0 + 0.12 * inside) * (1.0 + 0.08 * lap())
 
 func max_fuel() -> float:
-	return super.max_fuel() * 1.7          # the world is bigger: more to fly
+	return maxf(150.0, lerpf(330.0, 200.0, tour()) - lap() * 20.0)   # the world is bigger: more to fly
+
+## Side push right now (+ = to the right): gusts that swell and turn.
+func wind_now() -> float:
+	var w := float(world().wind) * (1.0 + 0.15 * lap())
+	if w <= 0.0:
+		return 0.0
+	return w * (0.55 * sin(clock * 0.35 + level) + 0.3 * sin(clock * 1.1) + 0.15 * sin(clock * 2.7))
+
+func step(dt: float, turn: int, thrust: bool) -> String:
+	if state == "flying":
+		clock += dt
+		vel.x += wind_now() * dt
+	return super.step(dt, turn, thrust)
 
 func new_terrain() -> void:
 	size = Vector2(VIEW.x * 3.0, VIEW.y * 2.0)
@@ -137,6 +208,7 @@ func _spawn() -> void:
 	var drift := 30.0 * ramp()
 	vel = Vector2(rng.randf_range(-drift, drift), 0.0)
 	angle = 0.0
+	clock = 0.0
 	fuel = max_fuel()
 	state = "flying"
 

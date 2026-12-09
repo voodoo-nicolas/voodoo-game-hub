@@ -283,9 +283,12 @@ func _process(delta: float) -> void:
 		if after <= 0.0:
 			var lv: int = engine.level
 			engine.next()
+			banner = ""
 			if reloaded and engine.level != lv:
 				view.setup(engine)
-			banner = ""
+				if engine.world_level() == 1:
+					banner = tr("World %d: %s") % [engine.world_index() + 1, tr(engine.world().name)]
+					after = 1.6
 			if engine.state == "over":
 				_game_over()
 				return
@@ -395,6 +398,10 @@ func _draw_hud(s: Vector2) -> void:
 	field.draw_string(font, Vector2(14, y + 54), tr("Sideways: %d") % int(absf(engine.vel.x)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SAFE if safe_vx else DANGER)
 	field.draw_string(font, Vector2(14, y + 80), tr("Tilt: %d°") % int(rad_to_deg(engine.angle)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SAFE if safe_a else DANGER)
 	field.draw_string(font, Vector2(14, y + 106), tr("Height: %d") % int(engine.altitude()), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, HomeKit.DIM)
+	if reloaded and engine.has_method("wind_now") and float(engine.world().wind) > 0.0:
+		var wv: float = engine.wind_now()
+		var arrow := "→" if wv > 0.5 else ("←" if wv < -0.5 else "·")
+		field.draw_string(font, Vector2(14, y + 132), tr("Wind: %s %d") % [arrow, int(absf(wv))], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, HomeKit.DIM)
 	if banner != "":
 		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.33), banner, 40, SAFE if engine.state == "landed" else DANGER)
 

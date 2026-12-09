@@ -15022,5 +15022,14 @@
  "Candy Tower": "Torre de Caramelo",
  "Storm Needle": "Aguja de la Tormenta",
  "Crystal Spire": "Aguja de Cristal",
- "Golden Summit": "Cumbre Dorada"
+ "Golden Summit": "Cumbre Dorada",
+ "Mars": "Marte",
+ "Ice Moon": "Luna helada",
+ "Lava World": "Mundo de lava",
+ "Dune World": "Mundo de dunas",
+ "Crystal World": "Mundo de cristal",
+ "Toxic World": "Mundo tóxico",
+ "Storm Moon": "Luna tormenta",
+ "World %d: %s": "Mundo %d: %s",
+ "Wind: %s %d": "Viento: %s %d"
 }
