@@ -317,7 +317,7 @@
     "knot_untie": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/knot_untie.pck", "scene": "res://scenes/games/knot_untie/knot_untie.tscn", "updated": "2026-12-08"},
     "ball_run": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/ball_run.pck", "scene": "res://scenes/games/ball_run/ball_run.tscn", "updated": "2026-12-09"},
     "tower_drop": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tower_drop.pck", "scene": "res://scenes/games/tower_drop/tower_drop.tscn", "updated": "2026-12-09"},
-    "bouncy_ball": {"version": 6, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/bouncy_ball.pck", "scene": "res://scenes/games/bouncy_ball/bouncy_ball.tscn", "updated": "2026-12-06"},
+    "bouncy_ball": {"version": 7, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/bouncy_ball.pck", "scene": "res://scenes/games/bouncy_ball/bouncy_ball.tscn", "updated": "2026-12-09"},
     "paint_numbers": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/paint_numbers.pck", "scene": "res://scenes/games/paint_numbers/paint_numbers.tscn", "updated": "2026-11-30"},
     "guess_person": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/guess_person.pck", "scene": "res://scenes/games/guess_person/guess_person.tscn", "updated": "2026-12-09"},
     "water_flow": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/water_flow.pck", "scene": "res://scenes/games/water_flow/water_flow.tscn", "updated": "2026-12-09"},
