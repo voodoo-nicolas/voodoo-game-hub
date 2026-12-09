@@ -90,6 +90,7 @@ uniform bool seams = false;
 uniform vec4 decal_col : source_color = vec4(1.0);
 // Tattoos (2026-11-27): 0 none, 1 tribal armbands, 2 rose (left thigh), 3 butterfly (lower back),
 // 4 sun (belly), 5 ankle vines, 6 tribal sleeve (left arm). Ink only shows on skin.
+uniform float define = 0.85;   // body definition on bare skin (0 = the old look)
 uniform int tat = 0;
 uniform vec4 tat_col : source_color = vec4(0.03, 0.03, 0.05, 0.95);
 varying vec3 rp;
@@ -264,12 +265,24 @@ void fragment() {
 		cloth = 1.0;
 		rim = sheen;
 	}
+	// Body definition (owner 2026-12-09: "more definition"): on bare skin the normal map
+	// is pushed deeper, its creases are shaded (a cheap cavity AO from the map's tilt),
+	// lit edges get a warm rim and the skin a soft oiled sheen, so muscles read.
+	vec3 nm = texture(normal_tex, UV).rgb;
+	float bare = 1.0 - cloth;
+	float tilt = length(nm.xy * 2.0 - 1.0);
+	float cav = smoothstep(0.08, 0.55, tilt);
+	col *= mix(1.0, 1.0 - 0.38 * cav, bare * define);
+	col = mix(col, col * vec3(1.06, 0.97, 0.92), bare * define * 0.5);
 	ALBEDO = mix(col, flash.rgb, flash.a);
-	ROUGHNESS = rough;
-	RIM = rim;
+	ROUGHNESS = mix(rough, rough * 0.85, bare * define);
+	RIM = max(rim, 0.35 * bare * define);
 	RIM_TINT = 0.7;
-	SPECULAR = 0.45;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	SPECULAR = mix(0.45, 0.52, bare * define);
+	NORMAL_MAP = nm;
+	NORMAL_MAP_DEPTH = mix(1.0, 2.2, bare * define);
+	AO = mix(1.0, 1.0 - 0.5 * cav, bare * define);
+	AO_LIGHT_AFFECT = 0.5;
 	EMISSION = fabric * cloth * glow + flash.rgb * flash.a * 0.6;
 }
 """
@@ -373,6 +386,10 @@ var _ov_w := 0.0
 var _ov_off := false
 var _spin := 0.0
 var _idle_clip := "idle"
+## Menus and the Shop (owner 2026-12-09: she leaned forward there): her stance is dropped and
+## her back and head are pulled straight while she stands.
+var upright := false
+const UPRIGHT := {"spine_01": Vector3(6, 0, 0), "spine_03": Vector3(4, 0, 0), "Head": Vector3(6, 0, 0)}
 var _hair_tint := Color("2a1a10")
 
 func build(ch: Dictionary, skull: bool = false) -> void:
@@ -484,18 +501,9 @@ func _dress(ch: Dictionary) -> void:
 		return
 	# Pleated war skirt (pteruges) and a gold belt, on the hips.
 	var hips := _attach("pelvis")
-	var n := 12
-	for k in n:
-		var a := TAU * k / n
-		var strip := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.085, 0.29, 0.012)
-		strip.mesh = bm
-		strip.material_override = _mat(c1 if k % 2 == 0 else c1.darkened(0.25), 0.7)
-		var out := Vector3(sin(a) * 0.175, 0, cos(a) * 0.135)
-		var b := Basis(Vector3.UP, a).rotated(Vector3(cos(a), 0, -sin(a)), 0.22)
-		var centre := Vector3(0, 0.81, -0.03) + out
-		_place(hips, strip, "pelvis", Transform3D(b, centre))
+	# Was 12 loose box strips (owner 2026-12-09: the skirts look bad): now one cloth with deep
+	# pleats that follows her hips, in her colours, with a gold hem.
+	_skirt(hips, 0.23, 0.65, c1, c1.darkened(0.3), Color("e8b84a"), 0.99, false, 14)
 	var belt := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.15
@@ -1218,8 +1226,12 @@ func _pose_step(delta: float) -> void:
 	_stance_w = move_toward(_stance_w, want, delta * 3.0)
 	var d := {}
 	if _stance_w > 0.001:
-		for b in _stance:
-			d[b] = (_stance[b] as Vector3) * _stance_w
+		if upright:
+			for b in UPRIGHT:
+				d[b] = (UPRIGHT[b] as Vector3) * _stance_w
+		else:
+			for b in _stance:
+				d[b] = (_stance[b] as Vector3) * _stance_w
 	if _ov != "":
 		_ov_t += delta
 		var dance := _ov.begins_with("d:")

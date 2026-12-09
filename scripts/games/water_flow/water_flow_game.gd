@@ -286,7 +286,7 @@ func _finish() -> void:
 		info.add("Games played")
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
-	t.tween_interval(0.8)
+	t.tween_interval(0.3 if engine.won else 0.8)   # [2026-12-09] quicker win (was 0.8)
 	t.tween_callback(_show_end)
 
 func _show_end() -> void:
@@ -323,8 +323,11 @@ func _on_field_input(event: InputEvent) -> void:
 			for i in range(1, cur_line.size()):
 				used += cur_line[i].distance_to(cur_line[i - 1])
 			if used + p.distance_to(cur_line[-1]) <= engine.ink_left():
+				used += p.distance_to(cur_line[-1])
 				cur_line.append(p)
 				field.queue_redraw()
+			# [2026-12-09] owner: the ink bar drains while drawing, not when the stroke ends
+			ink_bar.value = maxf(0.0, engine.ink_left() - used) / float(engine.spec().ink)
 
 # ---------- drawing ----------
 

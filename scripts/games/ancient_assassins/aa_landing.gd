@@ -173,6 +173,7 @@ class AmazoniaLanding extends Control:
 		_view.add_child(_hero)
 		_hero.build(ch, false)
 		_hero.play("idle", 0.0)
+		_hero.upright = true         # stands straight on the menu (owner 2026-12-09)
 		_hero.rotation.y = -0.4      # a little turned towards the menu
 
 	func _on_avatar_input(ev: InputEvent) -> void:
@@ -193,15 +194,18 @@ class AmazoniaLanding extends Control:
 			b.add_theme_color_override(st, color)
 		for state in ["normal", "hover", "pressed", "focus"]:
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = GLASS.lightened(0.12) if state in ["hover", "pressed"] else GLASS
+			# No boxes behind the menu (owner 2026-12-09): see-through until hovered / pressed.
+			sb.bg_color = Color(GLASS, 0.45) if state in ["hover", "pressed"] else Color(0, 0, 0, 0)
 			sb.border_color = color if state in ["hover", "pressed"] else EDGE
 			sb.set_border_width_all(2)
 			sb.border_width_left = 5
-			sb.border_color = Color(color, 0.9) if state in ["hover", "pressed"] else EDGE
+			sb.border_color = Color(color, 0.9) if state in ["hover", "pressed"] else Color(0, 0, 0, 0)
 			sb.set_corner_radius_all(16)
 			sb.content_margin_left = 24
 			sb.content_margin_right = 24
 			b.add_theme_stylebox_override(state, sb)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		b.add_theme_constant_override("outline_size", 8)
 		b.custom_minimum_size = Vector2(0, h)
 		if action.is_valid():
 			b.pressed.connect(action)

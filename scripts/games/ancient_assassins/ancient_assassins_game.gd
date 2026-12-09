@@ -413,7 +413,7 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": GOLD,
 		"solo_heading": "Single player",
-		"subtitle": "Hold, aim, release. Mind the wind.",
+		"subtitle": "Hold, aim, release. Mind the drop.",
 		"modes": modes,
 		# Own animated Landing (owner, 2026-11-26): aa_landing.gd. The char picker moved
 		# from the setup screen ("extra") into ⚙ Game Options, with the difficulty.
@@ -426,7 +426,7 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "🦅 Eagle Eye", "how": "Shows the whole flight of your throw this turn, wind included (not online).", "action": _help_eagle}],
+		"helps": [{"text": "🦅 Eagle Eye", "how": "Shows the whole flight of your throw this turn (not online).", "action": _help_eagle}],
 		"board": "Wins",
 		"board_note": "Fights won against the computer, Contracts included.",
 		"online": online,
@@ -751,7 +751,8 @@ func _show_picker_char(look: Dictionary = {}) -> void:
 	picker_view.add_child(picker_char)
 	picker_char.build(_dressed(CHARS[my_char], look), skin == "voodoo")
 	picker_char.set_weapon(0, world.weapon_mesh)
-	picker_char.play("ready", 0.0)
+	picker_char.upright = true   # stands straight in the preview (owner 2026-12-09)
+	picker_char.play("idle", 0.0)   # was "ready" (a crouch)
 	picker_char.rotation.y = preview_yaw
 
 ## Calls back every frame, even while the game tree is paused (menus).
@@ -1607,9 +1608,28 @@ func _open_shop() -> void:
 	# the preview, pinned between the title bar and the scrolling list
 	var pv := VBoxContainer.new()
 	pv.add_theme_constant_override("separation", 2)
-	col.add_child(pv)
-	col.move_child(pv, 1)
-	_preview_box(pv, 340, true)
+	var vs := get_viewport_rect().size
+	if vs.x > vs.y * 1.1:
+		# PC / landscape (owner 2026-12-09): the list along the left, her on the right half.
+		var scroll := shop_body.get_parent() as Control
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 24)
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.add_child(row)
+		col.move_child(row, scroll.get_index())
+		col.remove_child(scroll)
+		row.add_child(scroll)
+		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.size_flags_stretch_ratio = 1.0
+		pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pv.size_flags_stretch_ratio = 1.0
+		row.add_child(pv)
+		var holder := _preview_box(pv, 340, true)
+		holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	else:
+		col.add_child(pv)
+		col.move_child(pv, 1)
+		_preview_box(pv, 340, true)
 	shop_try_label = HomeKit.label("", 20, GOLD)
 	shop_try_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(shop_try_label)
@@ -2126,7 +2146,7 @@ func _draw_hud() -> void:
 		_draw_banner(c, sz)
 		return
 	_draw_bars(c, sz, skull)
-	_draw_wind(c, Vector2(mid, 128), skull)
+	# _draw_wind(c, Vector2(mid, 128), skull)   # wind removed (owner 2026-12-09)
 	var show_ruler: bool = phase in ["aim", "cpu", "fly"] and not engine.is_over()
 	if show_ruler:
 		_draw_ruler(c, sz, skull)
