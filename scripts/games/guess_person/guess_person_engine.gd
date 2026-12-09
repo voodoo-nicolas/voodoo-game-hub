@@ -32,7 +32,7 @@ const QUESTIONS := [
 	["eyes", "brown", "Are their eyes brown?"],
 	["eyes", "blue", "Are their eyes blue?"],
 	["eyes", "green", "Are their eyes green?"],
-	# Skull mode ("Guess the Criminal") only, from KILLER_Q on:
+	# Skull mode ("Guess the Killer", was "Guess the Criminal") only, from KILLER_Q on:
 	["weapon", "knife", "Do they carry a knife?"],
 	["weapon", "bat", "Do they carry a bat?"],
 	["weapon", "pistol", "Do they carry a pistol?"],
@@ -48,11 +48,17 @@ const QUESTIONS := [
 	["tone", "light", "Is their skin light?"],
 	["tone", "medium", "Is their skin medium?"],
 	["tone", "dark", "Is their skin dark?"],
+	# Skull mode again (owner 2026-12-09: "Guess the Killer", more weapons, delinquent looks), appended for old saves:
+	["weapon", "axe", "Do they carry an axe?"],
+	["weapon", "hammer", "Do they carry a hammer?"],
+	["disguise", "hood", "Do they wear a hoodie?"],
+	["neck_tat", true, "Do they have a neck tattoo?"],
 ]
 const CLASSIC2_Q := 23  # questions from here on are Classic too
-const DISGUISES := ["none", "none", "mask", "eyepatch", "shades"]
+const KILLER2_Q := 28  # ...and from here on Skull mode only again
+const DISGUISES := ["none", "none", "mask", "eyepatch", "shades", "hood"]
 const KILLER_Q := 14
-const WEAPONS := ["knife", "bat", "pistol", "crowbar"]
+const WEAPONS := ["knife", "bat", "pistol", "crowbar", "axe", "hammer"]
 const NAMES := ["Ana", "Ben", "Carla", "Dev", "Elsa", "Femi", "Gus", "Hana", "Ivo", "Jade", "Kofi", "Lena",
 	"Milo", "Nora", "Omar", "Pia", "Quin", "Rosa", "Sami", "Tara", "Umar", "Vera", "Wes", "Yuki"]
 ## Names now follow the drawn gender (owner 2026-12-05); NAMES above still sets the count (24).
@@ -64,6 +70,9 @@ const SKINS := ["f6d2b8", "e8b48e", "c98e62", "9a6440", "6e4428", "f2c9a0"]
 ## Skin hexes per tone question (owner 2026-12-05).
 const TONES := {"light": ["f6d2b8", "f2c9a0"], "medium": ["e8b48e", "c98e62"], "dark": ["9a6440", "6e4428"]}
 ## Shirt colours (owner 2026-12-05: different coloured shirts). Not a question.
+## Hat colours and glasses shapes (owner 2026-12-09). Drawing only, not questions.
+const HAT_COLS := ["3d5a8a", "c83a3a", "2f8a4a", "e8b02a", "8a4ad8", "6b4a2a", "222228", "e86aa8"]
+const GLASSES := ["square", "round", "cat", "aviator"]
 const SHIRTS := ["3d6fd8", "d84a3d", "3da85a", "e8b02a", "8a4ad8", "2ab0b8", "e86aa8", "5a5a66", "f08a2a", "1e3a6a"]
 
 var rng := RandomNumberGenerator.new()
@@ -129,6 +138,9 @@ func _make_people() -> void:
 		p["skin"] = tones[rng.randi() % tones.size()]
 		p["shirt"] = SHIRTS[rng.randi() % SHIRTS.size()]
 		p["style"] = rng.randi() % 3  # hair cut, drawing only
+		p["hat_c"] = HAT_COLS[rng.randi() % HAT_COLS.size()]
+		p["gshape"] = GLASSES[rng.randi() % GLASSES.size()]
+		p["neck_tat"] = rng.randf() < 0.3
 		var pool: Array = NAMES_W if p.gender == "woman" else NAMES_M
 		var n_same := 0
 		for q in people:
@@ -143,7 +155,7 @@ func set_mine(i: int) -> void:
 
 ## Questions in play: Classic ones, plus the killer ones in skull mode.
 func usable(q: int) -> bool:
-	return killer or q < KILLER_Q or q >= CLASSIC2_Q
+	return killer or q < KILLER_Q or (q >= CLASSIC2_Q and q < KILLER2_Q)
 
 func matches(person: int, q: int) -> bool:
 	var qq: Array = QUESTIONS[q]
@@ -235,6 +247,12 @@ func from_dict(d: Dictionary) -> void:
 					p["tone"] = t
 		if not p.has("shirt"):
 			p["shirt"] = SHIRTS[str(p.name).hash() % SHIRTS.size()]
+		if not p.has("hat_c"):
+			p["hat_c"] = "3d5a8a"
+		if not p.has("gshape"):
+			p["gshape"] = "square"
+		if not p.has("neck_tat"):
+			p["neck_tat"] = false
 		if not p.has("style"):
 			p["style"] = str(p.name).hash() % 3
 	my_secret = int(d.my_secret)
