@@ -199,13 +199,20 @@ func _make_env() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.fog_enabled = true
-	env.fog_density = 0.006
+	env.fog_density = 0.0022   # was 0.006: washed the far tank out (owner screenshot 2026-12-09)
 	env.fog_sky_affect = 0.0
 	# Glow loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52,
 	# 2020 driver: the app dies ~10 s into play, 2026-12-06), so those phones go without it.
 	var gpu_name := RenderingServer.get_video_adapter_name()
 	env.glow_enabled = not ("Adreno" in gpu_name and gpu_name.to_int() < 700)
 	env.glow_intensity = 0.5
+	env.glow_hdr_threshold = 1.3   # only real lights glow, not the bright grass
+	# More contrast and colour (owner 2026-12-09: "more contrast was needed").
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 6.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.18
+	env.adjustment_saturation = 1.25
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
@@ -225,9 +232,9 @@ func rebuild() -> void:
 	sky_mat.set_shader_parameter("ground_color", mood.ground)
 	sky_mat.set_shader_parameter("sun_color", mood.sun)
 	env.fog_light_color = mood.fog
-	env.ambient_light_energy = 0.55 if voodoo else 0.85
+	env.ambient_light_energy = 0.45 if voodoo else 0.5   # was 0.85: flat, shadowless look
 	sun.light_color = mood.sun
-	sun.light_energy = 0.6 if voodoo else 1.25
+	sun.light_energy = 0.6 if voodoo else 1.7
 	sun.look_at_from_position(Vector3.ZERO, Vector3(-0.4, -0.75, 0.5).normalized(), Vector3.UP)
 	if level:
 		level.queue_free()
