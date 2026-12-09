@@ -14630,6 +14630,8 @@
  "Your next crash or fall is forgiven once: the ball hops back onto the road.": "Tu próximo choque o caída se perdona una vez: la bola vuelve a la carretera de un salto.",
  "⚡ Boost!": "¡⚡ Turbo!",
  "🛡 Saved!": "¡🛡 Salvado!",
+ "You have 3 lives (the dots beside the health bar): when the bar runs out or you fall, you carry on from that same spot. The run ends when all 3 are gone.": "Tienes 3 vidas (los puntos junto a la barra de salud): si la barra se vacía o te caes, sigues desde ese mismo punto. La partida acaba cuando se gastan las 3.",
+ "❤ Lives left: %d": "❤ Vidas: %d",
  "🛡 Shield ready": "🛡 Escudo listo",
  "🧲 Magnet": "🧲 Imán",
  "Beach Ball": "Pelota de playa",

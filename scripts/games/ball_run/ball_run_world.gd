@@ -213,6 +213,11 @@ var tower_i := 0
 ## Each tower's ground spot (x, z) and half size: towers that later road would run
 ## through are taken away (owner 2026-12-04: "the part through the buildings is weird").
 var tower_spots := PackedVector3Array()
+## Each tower's bottom and top height (y), for cutting a tunnel at road height.
+var tower_ys := PackedVector2Array()
+## Global road samples that run inside a building (a tunnel is drawn there).
+var tunnel := {}
+const TUNNEL_H := 6.6                 # tunnel roof above the road (the fast camera fits under)
 var sign_i := 0
 var car_lanes: Array = []   # {"o": Vector3, "d": Vector3, "v": float, "ph": float}
 var rng := RandomNumberGenerator.new()
@@ -606,6 +611,9 @@ func _add_towers(p: Vector3, f: Vector3) -> void:
 		if tower_spots.size() != TOWERS:
 			tower_spots.resize(TOWERS)
 		tower_spots[tower_i] = Vector3(c.x, c.z, maxf(w, dpt) * 0.75)
+		if tower_ys.size() != TOWERS:
+			tower_ys.resize(TOWERS)
+		tower_ys[tower_i] = Vector2(top - height, top)
 		mm.set_instance_color(tower_i, _tint())
 		mm.set_instance_custom_data(tower_i, Color(rng.randf(), rng.randf(), 1.0 if rng.randf() < 0.4 else 0.0, 0))
 		if rng.randf() < 0.45:
@@ -613,22 +621,76 @@ func _add_towers(p: Vector3, f: Vector3) -> void:
 		tower_i = (tower_i + 1) % TOWERS
 		mm.visible_instance_count = maxi(mm.visible_instance_count, tower_i if tower_i > 0 else TOWERS)
 
-## Hides towers that this chunk's road runs through (the road was built after them).
+## Towers that this chunk's road runs through (the road was built after them).
+## Was: hidden outright. Now (owner 2026-12-09: "cut a hole, don't pass through a
+## wall") the tower is cut at road height into a part above and a part below, and
+## the chunk draws a lit tunnel through the gap.
 func _clear_towers(c: int) -> void:
-	if tower_spots.size() != TOWERS:
+	if tower_spots.size() != TOWERS or tower_ys.size() != TOWERS:
 		return
 	var mm := towers.multimesh
+	var hits := {}   # tower -> Vector2(lowest, highest road y through it)
 	var gi := c * CH
-	while gi < c * CH + CH:
+	while gi <= c * CH + CH:
 		var i: int = gi - engine.s0
 		if i >= 0 and i < engine.pts.size():
 			var p: Vector3 = engine.pts[i]
 			for t in TOWERS:
 				var sp: Vector3 = tower_spots[t]
-				if sp.z > 0.0 and Vector2(p.x - sp.x, p.z - sp.y).length() < sp.z + 6.0:
-					mm.set_instance_transform(t, Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), Vector3(sp.x, -9999.0, sp.y)))
-					tower_spots[t] = Vector3.ZERO
-		gi += 3
+				if sp.z <= 0.0 or Vector2(p.x - sp.x, p.z - sp.y).length() >= sp.z + 6.0:
+					continue
+				var yr: Vector2 = tower_ys[t]
+				if p.y > yr.y + 1.0 or p.y < yr.x - 2.0:
+					continue   # the road passes over or under it
+				var was: Vector2 = hits.get(t, Vector2(p.y, p.y))
+				hits[t] = Vector2(minf(was.x, p.y), maxf(was.y, p.y))
+		gi += 2
+	if hits.is_empty():
+		return
+	var holes: Array = []
+	for t in hits:
+		var sp: Vector3 = tower_spots[t]
+		holes.append(sp)
+		_split_tower(t, hits[t].x - 1.2, hits[t].y + TUNNEL_H + 0.4)
+	for g in range(c * CH, c * CH + CH):
+		var i: int = g - engine.s0
+		if i < 0 or i >= engine.pts.size():
+			continue
+		var p: Vector3 = engine.pts[i]
+		for hp in holes:
+			if Vector2(p.x - hp.x, p.z - hp.y).length() < hp.z + 2.0:
+				tunnel[g] = true
+				break
+	mm.visible_instance_count = maxi(mm.visible_instance_count, mini(TOWERS, tower_i if tower_i > 0 else TOWERS))
+
+## Cuts tower t into the part below `lo` and the part above `hi` (thin parts are dropped).
+func _split_tower(t: int, lo: float, hi: float) -> void:
+	var mm := towers.multimesh
+	var xf := mm.get_instance_transform(t)
+	var yr: Vector2 = tower_ys[t]
+	var sp: Vector3 = tower_spots[t]
+	var col := mm.get_instance_color(t)
+	var cd := mm.get_instance_custom_data(t)
+	tower_spots[t] = Vector3.ZERO
+	mm.set_instance_transform(t, Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), Vector3(sp.x, -9999.0, sp.y)))
+	if yr.y - hi > 3.0:
+		_tower_part(t, xf, hi, yr.y, col, cd, sp)
+	if lo - yr.x > 3.0:
+		var k := tower_i
+		if k == t:
+			k = (k + 1) % TOWERS
+		tower_i = (k + 1) % TOWERS
+		_tower_part(k, xf, yr.x, lo, col, cd, sp)
+
+func _tower_part(k: int, xf: Transform3D, bot: float, top: float, col: Color, cd: Color, sp: Vector3) -> void:
+	var mm := towers.multimesh
+	var b := xf.basis
+	b.y = Vector3(0, top - bot, 0)
+	mm.set_instance_transform(k, Transform3D(b, Vector3(xf.origin.x, (top + bot) * 0.5, xf.origin.z)))
+	mm.set_instance_color(k, col)
+	mm.set_instance_custom_data(k, cd)
+	tower_spots[k] = sp
+	tower_ys[k] = Vector2(bot, top)
 
 func _near_road(c: Vector3, r: float) -> bool:
 	var i := 0
@@ -688,6 +750,8 @@ func _sync_chunks() -> void:
 		if (c + 1) * CH < first:
 			chunks[c].queue_free()
 			chunks.erase(c)
+			for g in range(c * CH, c * CH + CH):
+				tunnel.erase(g)
 	for c in range(c0, c1 + 1):
 		if chunks.has(c):
 			continue
@@ -748,15 +812,28 @@ func _build_chunk(c: int) -> Node3D:
 			var b0: Vector3 = p0 + r0 * side * (hw + 0.14) + lift0
 			var a1: Vector3 = p1 + r1 * side * (hw - 0.04) + lift1
 			var b1: Vector3 = p1 + r1 * side * (hw + 0.14) + lift1
-			_gquad(glow, a0, b0, b1, a1, col)
-			_gquad(glow, b0, b0 - u0 * 0.3, b1 - u1 * 0.3, b1, col * 0.6)
+			# _gquad(glow, a0, b0, b1, a1, col)
+			# _gquad(glow, b0, b0 - u0 * 0.3, b1 - u1 * 0.3, b1, col * 0.6)
+			# Lit edges you can't miss on the flying road (owner 2026-12-09): a bright lip,
+			# a bright side and a low glowing rail standing on the edge.
+			_gquad(glow, a0, b0, b1, a1, col * 1.6)
+			_gquad(glow, b0, b0 - u0 * 0.35, b1 - u1 * 0.35, b1, col * 1.2)
+			var e0: Vector3 = p0 + r0 * side * (hw + 0.05)
+			var e1: Vector3 = p1 + r1 * side * (hw + 0.05)
+			_gquad(glow, e0 + u0 * 0.22, e1 + u1 * 0.22, e1 + u1 * 0.30, e0 + u0 * 0.30, col * 1.8)
+			_gquad(glow, e0, e1, e1 + u1 * 0.22, e0 + u0 * 0.22, col * 0.25)
+			if gi % 3 == 0:
+				_gquad(glow, e0 - (engine.fwds[i] as Vector3) * 0.05, e0 + (engine.fwds[i] as Vector3) * 0.05,
+					e0 + (engine.fwds[i] as Vector3) * 0.05 + u0 * 0.3, e0 - (engine.fwds[i] as Vector3) * 0.05 + u0 * 0.3, col * 1.4)
 			if gi % 4 < 2:
 				var lx: float = side * hw / 3.0
 				_gquad(glow, p0 + r0 * (lx - 0.03) + lift0 * 0.5, p0 + r0 * (lx + 0.03) + lift0 * 0.5,
 					p1 + r1 * (lx + 0.03) + lift1 * 0.5, p1 + r1 * (lx - 0.03) + lift1 * 0.5, col * 0.35)
 		any_glow = true
+		if tunnel.has(gi):
+			_tunnel_piece(road, glow, gi, p0, p1, u0, u1, r0, r1, sch[0])
 		# Every 12 m a support pillar drops into the haze (not under loops or twists).
-		if gi % 12 == 0 and absf(u0.y) > 0.95:
+		elif gi % 12 == 0 and absf(u0.y) > 0.95:
 			_pillar(road, p0 - u0 * 0.35)
 	road.generate_normals()
 	var mi := MeshInstance3D.new()
@@ -772,6 +849,36 @@ func _build_chunk(c: int) -> Node3D:
 	var mid: int = c * CH + CH / 2 - engine.s0
 	_add_towers(engine.pts[mid], engine.fwds[mid])
 	return node
+
+## One metre of tunnel through a building: walls, roof, lit strips, a frame at each mouth.
+func _tunnel_piece(road: SurfaceTool, glow: SurfaceTool, gi: int, p0: Vector3, p1: Vector3, u0: Vector3, u1: Vector3, r0: Vector3, r1: Vector3, col: Color) -> void:
+	var w: float = engine.HW + 0.7
+	var th := TUNNEL_H
+	var z := Vector2(0.25, 0.25)
+	for side in [-1.0, 1.0]:
+		var a0: Vector3 = p0 + r0 * side * w - u0 * 0.4
+		var a1: Vector3 = p1 + r1 * side * w - u1 * 0.4
+		_quad(road, a0, a1, a1 + u1 * (th + 0.4), a0 + u0 * (th + 0.4), Vector3.ZERO, z, z)
+		# A lit strip along the wall at ball height, and one where wall meets roof.
+		var s0v: Vector3 = p0 + r0 * side * (w - 0.02)
+		var s1v: Vector3 = p1 + r1 * side * (w - 0.02)
+		_gquad(glow, s0v + u0 * 0.9, s1v + u1 * 0.9, s1v + u1 * 1.0, s0v + u0 * 1.0, col * 1.2)
+		_gquad(glow, s0v + u0 * (th - 0.15), s1v + u1 * (th - 0.15), s1v + u1 * th, s0v + u0 * th, col * 0.8)
+	_quad(road, p0 - r0 * w + u0 * th, p1 - r1 * w + u1 * th, p1 + r1 * w + u1 * th, p0 + r0 * w + u0 * th, Vector3.ZERO, z, z)
+	if gi % 4 == 0:
+		_gquad(glow, p0 - r0 * 0.8 + u0 * (th - 0.02), p0 + r0 * 0.8 + u0 * (th - 0.02), p1 + r1 * 0.8 + u1 * (th - 0.02), p1 - r1 * 0.8 + u1 * (th - 0.02), Color(1.0, 0.95, 0.8) * 1.4)
+	# Mouth frames, so the hole in the building is easy to see from far off.
+	for end in [[gi - 1, p0, u0, r0], [gi + 1, p1, u1, r1]]:
+		if tunnel.has(end[0]):
+			continue
+		var p: Vector3 = end[1]
+		var u: Vector3 = end[2]
+		var r: Vector3 = end[3]
+		var fc := Color(1.0, 0.85, 0.3) * 1.8
+		for side in [-1.0, 1.0]:
+			var e: Vector3 = p + r * side * w
+			_gquad(glow, e - r * side * 0.25, e, e + u * th, e - r * side * 0.25 + u * th, fc)
+		_gquad(glow, p - r * w + u * (th - 0.25), p + r * w + u * (th - 0.25), p + r * w + u * th, p - r * w + u * th, fc)
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, _n: Vector3, uv0: Vector2, uv1: Vector2) -> void:
 	st.set_uv(Vector2(uv0.x, uv0.y))
@@ -845,6 +952,14 @@ func _make_obj(o: Dictionary) -> Node3D:
 			_part(n, _box(Vector3(w, 0.75, 0.5)), _mat("block", _solid.bind(Color(0.05, 0.05, 0.09), 0.8, 0.2)), Vector3(0, 0.375, 0))
 			_part(n, _box(Vector3(w + 0.04, 0.08, 0.54)), _mat("block_top", _glow.bind(Color(1.0, 0.5, 0.1))), Vector3(0, 0.75, 0))
 			_part(n, _box(Vector3(w + 0.04, 0.05, 0.54)), _mat("block_mid", _glow.bind(Color(1.0, 0.2, 0.6))), Vector3(0, 0.3, 0))
+			# Clear outline (owner 2026-12-09: obstacle edges should be obvious): glowing
+			# corner posts, a lit front frame and a warning strip on the road before it.
+			var edge := _mat("block_edge", _glow.bind(Color(1.0, 0.75, 0.2), 2.4))
+			for ex in [-1.0, 1.0]:
+				for ez in [-1.0, 1.0]:
+					_part(n, _box(Vector3(0.06, 0.8, 0.06)), edge, Vector3(ex * (w * 0.5 + 0.02), 0.4, ez * 0.27))
+			_part(n, _box(Vector3(w + 0.1, 0.05, 0.04)), edge, Vector3(0, 0.03, 0.28))
+			_part(n, _box(Vector3(w + 0.3, 0.015, 0.9)), _mat("block_warn", _glow.bind(Color(1.0, 0.3, 0.1, 0.45), 1.2)), Vector3(0, 0.01, 0.9))
 		"saw":
 			var blade := Node3D.new()
 			blade.name = "spin"
@@ -864,6 +979,12 @@ func _make_obj(o: Dictionary) -> Node3D:
 			# The slot it slides in.
 			var slot := _part(n, _box(Vector3(hw * 1.6, 0.02, 0.12)), _mat("slot", _glow.bind(Color(1.0, 0.1, 0.1), 1.2)), Vector3.ZERO)
 			slot.name = "slot"
+			# A red danger glow round the blade so its reach reads at speed.
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.56
+			ring.outer_radius = 0.64
+			var halo_r := _part(blade, ring, _mat("saw_ring", _glow.bind(Color(1.0, 0.2, 0.1), 2.2)), Vector3.ZERO)
+			halo_r.rotation_degrees = Vector3(0, 0, 90)
 		"laser":
 			var post := _mat("post", _solid.bind(Color(0.08, 0.08, 0.12), 0.8, 0.3))
 			for sx in [-1.0, 1.0]:
@@ -871,6 +992,8 @@ func _make_obj(o: Dictionary) -> Node3D:
 			var beams := Node3D.new()
 			beams.name = "beams"
 			n.add_child(beams)
+			# A red line on the road marks where the beams cross (owner 2026-12-09).
+			_part(n, _box(Vector3(hw * 2.0, 0.015, 0.3)), _mat("laser_floor", _glow.bind(Color(1.0, 0.1, 0.1, 0.6), 1.4)), Vector3(0, 0.01, 0))
 			for k in 3:
 				_part(beams, _box(Vector3(hw * 2.0, 0.035, 0.035)), _mat("beam", _glow.bind(Color(1.0, 0.08, 0.1), 2.6)), Vector3(0, 0.16 + k * 0.2, 0))
 		"boost", "slow":
@@ -975,8 +1098,12 @@ func tick(dt: float) -> void:
 		tail_pts.pop_back()
 	_draw_tail()
 	# Camera: behind and above the ball in the road's own frame (so twists and loops turn the world).
-	var back: Transform3D = engine.xform(engine.s - 6.5)
-	var eye: Vector3 = back.origin + back.basis.y * 2.5 + back.basis.x * (engine.x * engine.HW * 0.5)
+	# var back: Transform3D = engine.xform(engine.s - 6.5)
+	# var eye: Vector3 = back.origin + back.basis.y * 2.5 + back.basis.x * (engine.x * engine.HW * 0.5)
+	# Faster = higher and a little further back, so more road ahead shows (owner 2026-12-09).
+	var fast := clampf((engine.speed - engine.START_SPEED) / (engine.MAX_SPEED - engine.START_SPEED), 0.0, 1.0)
+	var back: Transform3D = engine.xform(engine.s - 6.5 - fast * 2.5)
+	var eye: Vector3 = back.origin + back.basis.y * (2.5 + fast * 3.0) + back.basis.x * (engine.x * engine.HW * 0.5)
 	var look: Vector3 = engine.point(engine.s + 7.0, engine.x * 0.4, 0.4)
 	var want := Transform3D(Basis.IDENTITY, eye).looking_at(look, back.basis.y)
 	if not cam_ready:
