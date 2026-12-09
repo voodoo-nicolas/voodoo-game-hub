@@ -14996,5 +14996,9 @@
  "Craters": "Cráteres",
  "Staircase": "Escalinata",
  "🚀 RELOADED: huge maps three screens wide that scroll with you, deep canyons, mesas, spires, craters and cliff staircases. Every level is the same map each time. The ×5 pad hides at the lowest point; the minimap shows where the pads are.": "🚀 RECARGADO: mapas enormes de tres pantallas de ancho que se desplazan contigo, cañones profundos, mesetas, agujas, cráteres y escalinatas de acantilados. Cada nivel es siempre el mismo mapa. La plataforma ×5 se esconde en el punto más bajo; el minimapa muestra dónde están las plataformas.",
- "Moves %d": "Movimientos %d"
+ "Moves %d": "Movimientos %d",
+ "SUDOKU": "SUDOKU",
+ "NEW PUZZLE": "NUEVO SUDOKU",
+ "📊 By difficulty": "📊 Por dificultad",
+ "Points for each correct square, minus mistakes, plus a time bonus, times the difficulty (Expert ×3).": "Puntos por cada casilla correcta, menos los errores, más un extra por tiempo, por la dificultad (Experto ×3)."
 }

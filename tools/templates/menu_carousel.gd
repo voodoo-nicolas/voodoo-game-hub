@@ -103,7 +103,7 @@ func add_screen(id: String, type: String, hero: Control = null, thread: bool = t
 # ---------- building blocks ----------
 
 func corner(parent: Control, glyph: String, cb: Callable) -> Button:
-	var b := round_button(glyph, 88)
+	var b := round_button(glyph, 96)  # 48 dp tap target (MENU008)
 	b.name = "Corner"
 	b.pressed.connect(cb)
 	kit.role(b, "nav")
@@ -270,7 +270,7 @@ func _layout() -> void:
 					c.position = Vector2(pad, top)
 				"Keyword":
 					c.position = Vector2(pad + 108, top - 6)
-					c.size = Vector2(s.x - (pad + 108) * 2.0 + 60.0, kh * 1.3)
+					c.size = Vector2(s.x - (pad + 108) * 2.0, kh * 1.3)  # symmetric: clear of the Skull badge
 					fit(c, int(kh), c.size.x)
 				"Thread":
 					c.position = Vector2(s.x * 0.3, s.y * 0.12)
@@ -282,7 +282,7 @@ func _layout() -> void:
 						b.custom_minimum_size.y = s.y * 0.3
 				"Start":
 					c.size = Vector2(colw, 120)
-					c.position = Vector2(cx, s.y * 0.66)
+					c.position = Vector2(cx, maxf(s.y * 0.66, s.y * 0.92 - 120.0))  # below doors grown at text 1.4
 	layout_extra(s)
 	_place_badge()
 
@@ -311,6 +311,8 @@ static func card_look(_overlay: Control, title_lbl: Label, nav: Button, color: C
 	title_lbl.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.5))
 	title_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	title_lbl.add_theme_constant_override("outline_size", 14)
+	title_lbl.add_theme_font_size_override("font_size", 64)  # >= 4.5% of the height (MENU010); shrinks to fit one line
+	title_lbl.resized.connect(func(): fit(title_lbl, 64, title_lbl.size.x - 8.0))
 	nav.text = "←"
 	nav.set_meta("glyph", true)
 	nav.custom_minimum_size = Vector2(96, 96)

@@ -70,7 +70,7 @@ func _toggle_row(title: String, hint: String, on: bool, on_change: Callable) -> 
 	if hint != "":
 		col.add_child(_label(hint, 21, pal.text_dim))
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(_font(118), _font(60))
+	b.custom_minimum_size = Vector2(_font(118), maxf(96.0, _font(60)))  # 48 dp tap target (MENU008)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.add_theme_font_size_override("font_size", _font(26))
 	b.focus_mode = Control.FOCUS_NONE
