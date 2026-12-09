@@ -15,9 +15,11 @@ const HomeKit = preload("res://scripts/games/guess_person/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/guess_person/guess_person_help.gd")
 const SAVE_PATH := "user://guess_person_save.json"
-## Two Landing covers (owner 2026-12-01): Guess the Person (Classic), Guess the Criminal (Skull mode).
+## Two Landing covers (owner 2026-12-01): Guess the Person (Classic), Guess the Killer (Skull mode; was Guess the Criminal).
 const COVER_PERSON := "res://games/guess_person/cover_person.jpg"
 const COVER_CRIMINAL := "res://games/guess_person/cover_criminal.jpg"
+## Owner 2026-12-09: Guess the Killer = the same art with a KILLER banner over the old word (tools/make_cover_killer.py).
+const COVER_KILLER := "res://games/guess_person/cover_killer.jpg"
 const SkullBadge = preload("res://scripts/games/guess_person/skull_badge.gd")
 const HAIR := {"black": "222226", "brown": "6b3e1e", "blond": "e8c25a", "red": "c8481e", "grey": "a8a8b0", "bald": "000000"}
 const EYES := {"brown": "5a3418", "blue": "3d8bff", "green": "3aa84a"}
@@ -33,14 +35,14 @@ const CATS := [
 	{"name": "Eyes", "icon": ["eyes", "blue"], "q": [11, 12, 13]},
 	{"name": "Accessories", "icon": ["glasses", true], "q": [0, 1, 4]},
 	{"name": "Facial hair", "icon": ["beard", true], "q": [2]},
-	{"name": "Disguise", "icon": ["disguise", "mask"], "q": [19, 20, 21], "crook": true},
-	{"name": "Marks", "icon": ["scar", true], "q": [18, 22], "crook": true},
-	{"name": "Weapon", "icon": ["weapon", "knife"], "q": [14, 15, 16, 17], "crook": true},
+	{"name": "Disguise", "icon": ["disguise", "mask"], "q": [19, 20, 21, 30], "crook": true},
+	{"name": "Marks", "icon": ["scar", true], "q": [18, 22, 31], "crook": true},
+	{"name": "Weapon", "icon": ["weapon", "knife"], "q": [14, 15, 16, 17, 28, 29], "crook": true},
 ]
 ## Short picture labels, one per engine question.
 const OPT_LABELS := ["Glasses", "Hat", "Beard", "Long hair", "Earrings", "Black", "Brown", "Blond", "Red", "Grey",
 	"Bald", "Brown eyes", "Blue eyes", "Green eyes", "Knife", "Bat", "Pistol", "Crowbar", "Scar", "Mask", "Eye patch", "Sunglasses", "Tattoo",
-	"Man", "Woman", "Light skin", "Medium skin", "Dark skin"]
+	"Man", "Woman", "Light skin", "Medium skin", "Dark skin", "Axe", "Hammer", "Hoodie", "Neck tattoo"]
 
 var info = null
 var home
@@ -315,7 +317,7 @@ func _cats() -> Array:
 			out.append(cat)
 	return out
 
-## Skull mode = "Guess the Criminal": disguises, marks and weapons join the questions.
+## Skull mode = "Guess the Killer" (was "Guess the Criminal" until 2026-12-09): disguises, marks and weapons join the questions.
 func _crook() -> bool:
 	return skin == "voodoo"
 
@@ -356,7 +358,7 @@ func _draw_option(c: Control, rect: Rect2, f: String, v) -> void:
 		return
 	var p := {"name": "A", "hair": "brown", "glasses": false, "hat": false, "beard": false, "long": false, "eyes": "brown",
 		"earrings": false, "skin": "f2c9a0", "weapon": "", "scar": false, "tattoo": false, "disguise": "none",
-		"gender": "man", "tone": "light", "shirt": "3d6fd8", "style": 0}
+		"gender": "man", "tone": "light", "shirt": "3d6fd8", "style": 0, "hat_c": "3d5a8a", "gshape": "square", "neck_tat": false}
 	p[f] = v
 	if f == "tone":
 		p.skin = GpEngine.TONES[v][1]
@@ -366,7 +368,7 @@ func _draw_option(c: Control, rect: Rect2, f: String, v) -> void:
 	elif f == "long" or (f in ["earrings", "hair"] and v != "bald"):
 		p.gender = "woman" if f != "hair" else "man"
 	var side := minf(rect.size.x, rect.size.y) * 0.98
-	c.draw_texture_rect(_face_tex(p, f in ["disguise", "scar", "tattoo"]), Rect2(ctr - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+	c.draw_texture_rect(_face_tex(p, f in ["disguise", "scar", "tattoo", "neck_tat"]), Rect2(ctr - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 
 # ---------- flow ----------
 
@@ -383,7 +385,7 @@ func _new_game() -> void:
 	_begin()
 	# Owner 2026-12-01: you pick who you are before the duel starts.
 	picking = true
-	status = tr("Pick your criminal: tap a face.") if _crook() else tr("Pick who you are: tap a face.")
+	status = tr("Pick your killer: tap a face.") if _crook() else tr("Pick who you are: tap a face.")
 	_update()
 
 func _pick(i: int) -> void:
@@ -502,7 +504,7 @@ func _cpu_move() -> void:
 
 func _on_guess_toggled(on: bool) -> void:
 	guessing = on
-	status = (tr("Tap the criminal you think the CPU has.") if _crook() else tr("Tap the person you think the CPU has.")) if on else tr("Your turn: ask a question.")
+	status = (tr("Tap the killer you think the CPU has.") if _crook() else tr("Tap the person you think the CPU has.")) if on else tr("Your turn: ask a question.")
 	_update()
 
 func _on_board_input(event: InputEvent) -> void:
@@ -528,7 +530,7 @@ func _on_board_input(event: InputEvent) -> void:
 func _end(won: bool) -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
-	var msg := (tr("You win!") if won else tr("The CPU wins.")) + "\n" + (tr("The CPU's criminal was %s.") if _crook() else tr("The CPU's person was %s.")) % str(engine.people[engine.cpu_secret].name)
+	var msg := (tr("You win!") if won else tr("The CPU wins.")) + "\n" + (tr("The CPU's killer was %s.") if _crook() else tr("The CPU's person was %s.")) % str(engine.people[engine.cpu_secret].name)
 	msg += "\n" + tr("Questions asked: %d") % engine.asked.size()
 	if info:
 		info.result("win" if won else "loss")
@@ -664,7 +666,7 @@ func _draw_card(c: CanvasItem, rect: Rect2, p: Dictionary, up: bool) -> void:
 		c.draw_rect(rect.grow(-6), Color("34486e") if not voodoo else Color("2a1040"))
 		c.draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y * 0.6), "?", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, int(rect.size.y * 0.35), Color(1, 1, 1, 0.25))
 		return
-	var name_h := rect.size.y * 0.17
+	var name_h := rect.size.y * 0.14
 	var pic := Rect2(rect.position, Vector2(rect.size.x, rect.size.y - name_h))
 	if voodoo:
 		# Mugshot: grey wall with height lines.
@@ -711,12 +713,13 @@ func _face_tex(p: Dictionary, crook: bool) -> Texture2D:
 	return vp.get_texture()
 
 func _draw_face_cell(cv: Control, p: Dictionary, crook: bool) -> void:
-	var r := FACE_PX * 0.31
-	var fc := Vector2(FACE_PX * 0.5, FACE_PX * 0.5)
+	# Owner 2026-12-09: bigger faces: the head fills more of the picture (was r 0.31, centre 0.5).
+	var r := FACE_PX * 0.36
+	var fc := Vector2(FACE_PX * 0.5, FACE_PX * 0.53)
 	_draw_face(cv, fc, r, p, crook)
 	if crook and str(p.get("weapon", "")) != "":
 		# Held up in the right hand, so it reads as "carrying" (owner 2026-12-05: weapons were hard to tell apart).
-		_draw_weapon(cv, fc + Vector2(r * 0.98, r * 1.2), r * 1.12, str(p.weapon), -PI / 2.0 + 0.45, Color(str(p.skin)))
+		_draw_weapon(cv, fc + Vector2(r * 0.95, r * 0.85), r * 1.0, str(p.weapon), -PI / 2.0 + 0.45, Color(str(p.skin)))
 
 ## Points on an ellipse from angle a0 to a1 (radians, y down: 0..PI is the lower half).
 func _ell(ctr: Vector2, rx: float, ry: float, a0: float, a1: float, n: int) -> PackedVector2Array:
@@ -768,6 +771,22 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 	else:
 		_poly(c, PackedVector2Array([fc + Vector2(-r * 0.3, r * 1.08), fc + Vector2(r * 0.3, r * 1.08), fc + Vector2(0, r * 1.45)]), skin_c.darkened(0.15))
 		c.draw_multiline(PackedVector2Array([fc + Vector2(-r * 0.32, r * 1.06), fc + Vector2(-r * 0.05, r * 1.5), fc + Vector2(r * 0.32, r * 1.06), fc + Vector2(r * 0.05, r * 1.5)]), shirt.lightened(0.35), lw)
+	var dis := str(p.get("disguise", "none")) if crook else "none"
+	var hood_c := shirt.darkened(0.25)
+	if dis == "hood":  # hoodie: the hood frames the head (owner 2026-12-09: delinquent looks)
+		var hd := _ell(fc + Vector2(0, -r * 0.08), r * 1.18, r * 1.3, 0.0, TAU, 28)
+		hd.remove_at(hd.size() - 1)
+		_poly(c, hd, hood_c.darkened(0.25), hood_c.darkened(0.55), lw)
+	if crook and p.get("neck_tat", false):  # spider web on the throat
+		var nt := fc + Vector2(0, r * 1.17)
+		var tc := Color("2a3a8a")
+		var web := PackedVector2Array()
+		for k in 6:
+			var a := TAU * k / 6.0
+			web.append(nt)
+			web.append(nt + Vector2(cos(a), sin(a) * 0.7) * r * 0.2)
+		c.draw_multiline(web, tc, maxf(1.0, lw * 0.6))
+		c.draw_arc(nt, r * 0.11, 0, TAU, 8, tc, maxf(1.0, lw * 0.5))
 	# Ears, head.
 	for sx in [-1.0, 1.0]:
 		c.draw_circle(fc + Vector2(sx * r * 0.88, r * 0.05), r * 0.16, skin_c.darkened(0.08))
@@ -788,7 +807,12 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 	# Brows, eyes.
 	var brow := hair_c.darkened(0.35) if not bald else skin_c.darkened(0.5)
 	# Disguises, scars and tattoos belong to Skull mode only (they were showing in Classic).
-	var dis := str(p.get("disguise", "none")) if crook else "none"
+	if dis == "hood":  # the hood's rim over the hair
+		var rim := _ell(fc + Vector2(0, -r * 0.08), r * 1.18, r * 1.3, PI * 0.9, PI * 2.1, 22)
+		rim.append_array(_ell(fc + Vector2(0, -r * 0.02), r * 0.9, r * 1.04, PI * 2.1, PI * 0.9, 22))
+		_poly(c, rim, hood_c, hood_c.darkened(0.5), lw)
+		c.draw_line(fc + Vector2(-r * 0.3, r * 1.0), fc + Vector2(-r * 0.34, r * 1.5), Color("eeeeee"), lw)
+		c.draw_line(fc + Vector2(r * 0.3, r * 1.0), fc + Vector2(r * 0.34, r * 1.5), Color("eeeeee"), lw)
 	if dis == "mask":  # robber's eye mask, with ties
 		var m := _ell(fc + Vector2(0, -r * 0.06), r * 0.92, r * 0.24, 0.0, TAU, 20)
 		m.remove_at(m.size() - 1)
@@ -855,8 +879,28 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 				c.draw_rect(g, Color("101014"))
 				c.draw_line(g.position + Vector2(r * 0.06, r * 0.08), g.position + Vector2(r * 0.16, r * 0.04), Color(1, 1, 1, 0.4), maxf(1.0, lw * 0.6))
 			else:
-				c.draw_rect(g, Color(0.7, 0.85, 1.0, 0.18))
-				c.draw_rect(g, frame, false, lw)
+				# Four frame shapes (owner 2026-12-09: glasses in different shapes).
+				var lens: PackedVector2Array
+				match str(p.get("gshape", "square")):
+					"round":
+						lens = _ell(e, r * 0.2, r * 0.2, 0.0, TAU, 18)
+					"cat":  # upswept outer corner
+						lens = PackedVector2Array([e + Vector2(-sx * r * 0.2, -r * 0.1), e + Vector2(sx * r * 0.05, -r * 0.14), e + Vector2(sx * r * 0.27, -r * 0.24),
+							e + Vector2(sx * r * 0.2, r * 0.06), e + Vector2(0, r * 0.14), e + Vector2(-sx * r * 0.18, r * 0.08)])
+					"aviator":  # teardrop
+						lens = PackedVector2Array([e + Vector2(-sx * r * 0.2, -r * 0.14), e + Vector2(sx * r * 0.22, -r * 0.14), e + Vector2(sx * r * 0.2, r * 0.06)])
+						for k in 8:  # lower curve, mirrored per eye so the outline never crosses itself
+							var ang := lerpf(0.3, PI, (k + 1) / 8.0)
+							lens.append(e + Vector2(sx * cos(ang) * r * 0.2, r * 0.04 + sin(ang) * r * 0.15))
+						frame = Color("b8902a")
+					_:
+						lens = PackedVector2Array([g.position, g.position + Vector2(g.size.x, 0), g.end, g.position + Vector2(0, g.size.y)])
+				if lens[0].is_equal_approx(lens[lens.size() - 1]):
+					lens.remove_at(lens.size() - 1)  # a repeated point breaks the fill
+				_poly(c, lens, Color(0.7, 0.85, 1.0, 0.18))
+				var ring := lens.duplicate()
+				ring.append(lens[0])
+				c.draw_polyline(ring, frame, lw, true)
 			c.draw_line(fc + Vector2(sx * r * 0.58, -r * 0.1), fc + Vector2(sx * r * 0.86, -r * 0.02), frame, lw)
 		c.draw_line(fc + Vector2(-r * 0.14, -r * 0.08), fc + Vector2(r * 0.14, -r * 0.08), frame, lw)
 	# Eye patch: the strap runs from the patch back over the ear and up across the
@@ -889,8 +933,9 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 	if p.hat:
 		if crook:  # black beanie with a rolled cuff
 			var dome := _ell(fc + Vector2(0, -r * 0.42), r * 0.95, r * 0.8, PI, TAU, 16)
-			_poly(c, dome, Color("1c1c22"))
-			c.draw_rect(Rect2(fc + Vector2(-r * 0.98, -r * 0.52), Vector2(r * 1.96, r * 0.26)), Color("2c2c34"))
+			var bc := Color(str(p.get("hat_c", "222228"))).darkened(0.35)  # owner 2026-12-09: hats in different colours
+			_poly(c, dome, bc)
+			c.draw_rect(Rect2(fc + Vector2(-r * 0.98, -r * 0.52), Vector2(r * 1.96, r * 0.26)), bc.lightened(0.12))
 			var rib := PackedVector2Array()
 			for k in 9:
 				var x := -r * 0.85 + k * r * 0.21
@@ -898,7 +943,7 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 				rib.append(fc + Vector2(x, -r * 0.28))
 			c.draw_multiline(rib, Color("15151a"), maxf(1.0, r * 0.03))
 		else:  # a felt hat with a band
-			var hc := Color("3d5a8a")
+			var hc := Color(str(p.get("hat_c", "3d5a8a")))  # owner 2026-12-09: hats in different colours
 			var crown := PackedVector2Array([fc + Vector2(-r * 0.72, -r * 0.68), fc + Vector2(-r * 0.66, -r * 1.3), fc + Vector2(-r * 0.3, -r * 1.42),
 				fc + Vector2(0, -r * 1.3), fc + Vector2(r * 0.3, -r * 1.42), fc + Vector2(r * 0.66, -r * 1.3), fc + Vector2(r * 0.72, -r * 0.68)])
 			_poly(c, crown, hc, hc.darkened(0.4), lw * 0.8)
@@ -991,7 +1036,7 @@ func _draw_my_card(c: Control) -> void:
 
 ## The Landing cover for the current skin (falls back to the drawn cards).
 func _draw_home_logo(c: Control) -> void:
-	var path := COVER_CRIMINAL if _crook() else COVER_PERSON
+	var path := COVER_KILLER if _crook() else COVER_PERSON
 	if not covers.has(path) and ResourceLoader.exists(path):
 		covers[path] = load(path)
 	var tex: Texture2D = covers.get(path)
