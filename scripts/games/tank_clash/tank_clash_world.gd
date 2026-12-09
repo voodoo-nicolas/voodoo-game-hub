@@ -116,7 +116,7 @@ var chase_p := Vector3.ZERO
 var chase_dir := Vector3.ZERO
 var shake := 0.0
 var _time := 0.0
-var fx: Array = []             # [node, age, life, kind]
+var fx: Array = []             # {"n", "age", "life", "kind", ...} (see burst())
 var drone_node: Node3D
 var drone_from := Vector3.ZERO
 var drone_to := Vector3.ZERO
@@ -168,7 +168,21 @@ func _mat(col: Color, rough: float = 0.8, metal: float = 0.0, glow: bool = false
 		m.emission_enabled = true
 		m.emission = col
 		m.emission_energy_multiplier = 1.5
+	if _tank_look:
+		# Tanks stand out from the land (owner 2026-12-09): a bright rim and a dark outline.
+		m.rim_enabled = true
+		m.rim = 0.7
+		m.rim_tint = 0.4
+		var ol := StandardMaterial3D.new()
+		ol.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ol.cull_mode = BaseMaterial3D.CULL_FRONT
+		ol.grow = true
+		ol.grow_amount = 0.035
+		ol.albedo_color = Color(0.04, 0.04, 0.05) if not voodoo else Color(0.9, 0.3, 1.0)
+		m.next_pass = ol
 	return m
+
+var _tank_look := false
 
 func _make_env() -> void:
 	var we := WorldEnvironment.new()
@@ -221,68 +235,151 @@ func rebuild() -> void:
 	add_child(level)
 	var r := RandomNumberGenerator.new()
 	r.seed = int(engine.seed_)
-	# The valley floor.
-	var floor_ := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(260, 260)
-	floor_.mesh = pm
-	floor_.material_override = _mat(mood.grass, 0.95)
-	floor_.position = Vector3(0, 0, 25)
-	level.add_child(floor_)
-	# Hills: a dirt cylinder topped with grass, ringed by a slope.
-	for h in engine.hills:
-		var top: float = h.top
-		var cyl := _cyl(h.r, h.r + 1.8, top, mood.dirt)
-		cyl.position = Vector3(h.x, top / 2.0, h.z)
-		level.add_child(cyl)
-		var cap := _cyl(h.r, h.r, 0.08, mood.grass)
-		cap.position = Vector3(h.x, top + 0.04, h.z)
-		level.add_child(cap)
+	_build_land(r)
 	for b in engine.blocks:
-		var n: MeshInstance3D
 		match str(b.kind):
-			"wall":
-				n = MeshInstance3D.new()
-				var bm := BoxMesh.new()
-				bm.size = Vector3(b.r * 2.6, b.top, 0.8)
-				n.mesh = bm
-				n.material_override = _mat(Color("a8a094") if not voodoo else Color("4a2a6e"), 0.9)
-				n.position = Vector3(b.x, b.top / 2.0, b.z)
-				n.rotation.y = atan2(engine.forward(0).x, engine.forward(0).z) + PI / 2.0
+			"wall":   # a dry-stone wall: a short pile of stones, no straight edges
+				for k in 3:
+					var off := (k - 1) * float(b.r) * 0.7
+					var side: Vector3 = engine.forward(0).cross(Vector3.UP).normalized()
+					var st := _rock(r, Vector3(b.r * 0.75, b.top * (0.55 if k != 1 else 0.6), b.r * 0.6), mood.rock)
+					var gp := Vector3(b.x, 0, b.z) + side * off
+					st.position = gp + Vector3(0, engine.ground_h(gp.x, gp.z) + b.top * 0.42, 0)
+					level.add_child(st)
+			"ridge":
+				var rg := _rock(r, Vector3(b.r * 1.15, b.top * 0.62, b.r * 1.05), (mood.rock as Color).lerp(mood.dirt, 0.35))
+				rg.position = Vector3(b.x, engine.ground_h(b.x, b.z) + b.top * 0.4, b.z)
+				level.add_child(rg)
 			_:
-				n = _cyl(b.r * 0.85, b.r, b.top, mood.rock)
-				n.position = Vector3(b.x, b.top / 2.0, b.z)
-				n.rotation.y = r.randf() * TAU
-		level.add_child(n)
-	# Scenery: far hills and scattered bushes (never between the tanks' hills).
+				var rk := _rock(r, Vector3(b.r * 1.05, b.top * 0.6, b.r * 1.05), mood.rock)
+				rk.position = Vector3(b.x, engine.ground_h(b.x, b.z) + b.top * 0.42, b.z)
+				level.add_child(rk)
+	# Scenery: far hills, trees and bushes (never on the tanks' hills or the line of fire).
 	for k in 26:
 		var a := r.randf() * TAU
-		var d := r.randf_range(70.0, 120.0)
-		var hill := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = r.randf_range(10.0, 22.0)
-		sm.height = sm.radius * r.randf_range(0.6, 1.0)
-		hill.mesh = sm
-		hill.material_override = _mat((mood.grass as Color).darkened(r.randf_range(0.05, 0.25)), 1.0)
-		hill.position = Vector3(cos(a) * d, -sm.height * 0.2, 25.0 + sin(a) * d)
+		var d := r.randf_range(80.0, 130.0)
+		var hill := _rock(r, Vector3(r.randf_range(14.0, 28.0), r.randf_range(6.0, 14.0), r.randf_range(14.0, 28.0)), (mood.grass as Color).darkened(r.randf_range(0.05, 0.25)), 0.35)
+		hill.position = Vector3(cos(a) * d, -2.0, 25.0 + sin(a) * d)
 		level.add_child(hill)
-	for k in 40:
-		var p := Vector3(r.randf_range(-40, 40), 0, r.randf_range(-15, 60))
+	var t0: Vector3 = engine.base(0)
+	var t1: Vector3 = engine.base(1)
+	for k in 70:
+		var p := Vector3(r.randf_range(-45, 45), 0, r.randf_range(-20, 80))
 		var near := false
 		for h in engine.hills:
-			if Vector2(p.x - h.x, p.z - h.z).length() < h.r + 3.0:
+			if Vector2(p.x - h.x, p.z - h.z).length() < h.r + 2.5:
 				near = true
-		if near:
+		var seg := Geometry3D.get_closest_point_to_segment(Vector3(p.x, 0, p.z), Vector3(t0.x, 0, t0.z), Vector3(t1.x, 0, t1.z))
+		var tree := k % 3 == 0
+		if near or (tree and seg.distance_to(Vector3(p.x, 0, p.z)) < 9.0):
 			continue
-		var bush := MeshInstance3D.new()
-		var bs := SphereMesh.new()
-		bs.radius = r.randf_range(0.4, 1.0)
-		bs.height = bs.radius * 1.4
-		bush.mesh = bs
-		bush.material_override = _mat((mood.grass as Color).darkened(0.25), 1.0)
-		bush.position = p + Vector3(0, bs.radius * 0.5, 0)
-		level.add_child(bush)
+		p.y = engine.ground_h(p.x, p.z)
+		if tree:
+			_tree(r, p)
+		else:
+			var bush := _rock(r, Vector3.ONE * r.randf_range(0.5, 1.1), (mood.grass as Color).darkened(r.randf_range(0.15, 0.35)), 0.25, 1)
+			bush.position = p + Vector3(0, 0.25, 0)
+			level.add_child(bush)
 	_build_tanks()
+
+## The valley as one mesh: heights from engine.ground_h(), grass shaded by noise,
+## bare dirt on slopes and round the hilltops.
+func _build_land(r: RandomNumberGenerator) -> void:
+	var c0 := Vector3((engine.hills[0].x + engine.hills[1].x) / 2.0, 0, (engine.hills[0].z + engine.hills[1].z) / 2.0)
+	var n := 120
+	var step := 1.75
+	var h0 := -n * step / 2.0
+	var hs := PackedFloat32Array()
+	hs.resize((n + 1) * (n + 1))
+	for zi in n + 1:
+		for xi in n + 1:
+			hs[zi * (n + 1) + xi] = engine.ground_h(c0.x + h0 + xi * step, c0.z + h0 + zi * step)
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var grass: Color = mood.grass
+	var dirt: Color = mood.dirt
+	for zi in n + 1:
+		for xi in n + 1:
+			var x := c0.x + h0 + xi * step
+			var z := c0.z + h0 + zi * step
+			var y: float = hs[zi * (n + 1) + xi]
+			var hl: float = hs[zi * (n + 1) + maxi(xi - 1, 0)]
+			var hr: float = hs[zi * (n + 1) + mini(xi + 1, n)]
+			var hd: float = hs[maxi(zi - 1, 0) * (n + 1) + xi]
+			var hu: float = hs[mini(zi + 1, n) * (n + 1) + xi]
+			var nv := Vector3(hl - hr, 2.0 * step, hd - hu).normalized()
+			verts.append(Vector3(x, y, z))
+			norms.append(nv)
+			var tint: float = engine._vnoise(x * 0.35, z * 0.35, 5)
+			var col := grass.darkened(0.18 * tint).lightened(0.08 * engine._vnoise(x * 0.9, z * 0.9, 6))
+			var bare := clampf((0.985 - nv.y) * 9.0, 0.0, 1.0)
+			for hh in engine.hills:
+				var d := Vector2(x - hh.x, z - hh.z).length()
+				bare = maxf(bare, clampf(1.0 - absf(d - float(hh.r)) / 1.6, 0.0, 1.0) * 0.7)
+			bare = maxf(bare, clampf((engine._vnoise(x * 0.12, z * 0.12, 7) - 0.72) * 4.0, 0.0, 0.8))
+			cols.append(col.lerp(dirt, bare))
+	var idx := PackedInt32Array()
+	for zi in n:
+		for xi in n:
+			var a := zi * (n + 1) + xi
+			idx.append_array([a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var land := MeshInstance3D.new()
+	land.mesh = am
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 1.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	land.material_override = m
+	level.add_child(land)
+
+## A lumpy, faceted stone (or bush / far hill): a sphere pushed in and out by noise.
+## size = radii (x, y, z); lump = how bumpy.
+func _rock(r: RandomNumberGenerator, size: Vector3, col: Color, lump := 0.3, detail := 2) -> MeshInstance3D:
+	var sm := SphereMesh.new()
+	sm.radial_segments = 10 if detail >= 2 else 7
+	sm.rings = 6 if detail >= 2 else 4
+	var arrs := sm.get_mesh_arrays()
+	var vs: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
+	var ph := Vector3(r.randf() * 50.0, r.randf() * 50.0, r.randf() * 50.0)
+	for k in vs.size():
+		var v: Vector3 = vs[k]
+		var dir := v.normalized() if v.length() > 0.001 else Vector3.UP
+		var q := dir * 2.3 + ph
+		var bump := sin(q.x * 1.7 + q.y) * sin(q.y * 1.3 + q.z) * sin(q.z * 1.9 + q.x)
+		vs[k] = dir * (1.0 + bump * lump) * 1.0
+	arrs[Mesh.ARRAY_VERTEX] = vs
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arrs)
+	st.deindex()
+	st.set_smooth_group(-1)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.scale = size
+	mi.rotation.y = r.randf() * TAU
+	mi.material_override = _mat(col, 1.0)
+	return mi
+
+## A low-poly tree: a trunk and two lumpy crowns.
+func _tree(r: RandomNumberGenerator, p: Vector3) -> void:
+	var hgt := r.randf_range(2.6, 4.2)
+	var trunk := _cyl(0.12, 0.22, hgt * 0.5, Color("5a4030") if not voodoo else Color("2a1840"))
+	trunk.position = p + Vector3(0, hgt * 0.25, 0)
+	level.add_child(trunk)
+	var leaf: Color = (mood.grass as Color).darkened(r.randf_range(0.2, 0.4))
+	for k in 2:
+		var cr := _rock(r, Vector3(1.2, 1.1, 1.2) * hgt * (0.38 - k * 0.1), leaf.lightened(k * 0.06), 0.22, 1)
+		cr.position = p + Vector3(0, hgt * (0.62 + k * 0.25), 0)
+		level.add_child(cr)
 
 func _cyl(top_r: float, bot_r: float, h: float, col: Color) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -308,6 +405,7 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, col: Color, rough := 0.7,
 ## A tank: tracks with road wheels, hull, turret with a trim stripe, barrel on a pivot.
 func _build_tanks() -> void:
 	tank_nodes.clear()
+	_tank_look = true
 	for i in 2:
 		var root := Node3D.new()
 		level.add_child(root)
@@ -324,6 +422,15 @@ func _build_tanks() -> void:
 				root.add_child(wheel)
 		_box(root, Vector3(hl.x - 0.3, hl.y, hl.z), Vector3(0, engine.TRACK_H + hl.y / 2.0, 0), body)
 		_box(root, Vector3(hl.x - 0.5, 0.12, hl.z - 0.4), Vector3(0, engine.TRACK_H + hl.y + 0.06, 0), body.lightened(0.1))
+		var glacis := _box(root, Vector3(hl.x - 0.3, 0.12, 0.9), Vector3(0, engine.TRACK_H + hl.y * 0.55, hl.z / 2.0 + 0.25), body.lightened(0.08))
+		glacis.rotation.x = 0.9   # sloped front armour
+		for sx in [-1.0, 1.0]:
+			_box(root, Vector3(0.62, 0.08, hl.z + 0.3), Vector3(sx * (hl.x / 2.0 - 0.1), engine.TRACK_H + 0.04, 0), body.darkened(0.15))   # track guards
+			var band := _box(root, Vector3(0.04, 0.12, hl.z * 0.8), Vector3(sx * ((hl.x - 0.3) / 2.0 + 0.02), engine.TRACK_H + hl.y * 0.85, 0), trim)
+			band.material_override = _mat(trim, 0.4, 0.0, true)   # glowing team stripe on each side
+			var ex := _cyl(0.08, 0.08, 0.3, Color(0.15, 0.15, 0.15))
+			ex.position = Vector3(sx * 0.6, engine.TRACK_H + hl.y + 0.1, -hl.z / 2.0 + 0.2)
+			root.add_child(ex)
 		var turret := Node3D.new()
 		turret.position = Vector3(0, engine.TURRET_Y - 0.2, 0)
 		root.add_child(turret)
@@ -334,9 +441,14 @@ func _build_tanks() -> void:
 		dome.mesh = sm
 		dome.material_override = _mat(body.lightened(0.05), 0.6, 0.25)
 		turret.add_child(dome)
-		var stripe := _cyl(engine.TURRET_R + 0.12, engine.TURRET_R + 0.12, 0.1, trim)
+		var stripe := _cyl(engine.TURRET_R + 0.12, engine.TURRET_R + 0.12, 0.14, trim)
 		stripe.position = Vector3(0, -0.05, 0)
+		stripe.material_override = _mat(trim, 0.4, 0.0, true)
 		turret.add_child(stripe)
+		var hatch := _cyl(0.22, 0.24, 0.12, body.darkened(0.1))
+		hatch.position = Vector3(-0.2, engine.TURRET_R * 0.68, -0.15)
+		turret.add_child(hatch)
+		_box(turret, Vector3(0.55, 0.42, 0.3), Vector3(0, 0.22, engine.TURRET_R + 0.02), body.darkened(0.12))   # gun mantlet
 		var pivot := Node3D.new()
 		pivot.position = Vector3(0, 0.25, 0.3)
 		turret.add_child(pivot)
@@ -398,6 +510,7 @@ func _build_tanks() -> void:
 						for b2 in 3:
 							_box(flag_node, Vector3(0.02, fh / 3.0, fw2 / 4.0), Vector3(0, fh / 2.0 - (b2 + 0.5) * fh / 3.0, -(a + 0.5) * fw2 / 4.0), cols[(a + b2) % 2], 0.9, 0.0)
 		tank_nodes.append([root, turret, pivot, flare, flag_node])
+	_tank_look = false
 
 # ---------- per frame ----------
 
@@ -436,16 +549,7 @@ func tick(delta: float, st: Dictionary) -> void:
 		trail_mesh.clear_surfaces()
 	_draw_guide(st)
 	_tick_drone(delta)
-	for f in fx:
-		f[1] += delta
-		var node: Node3D = f[0]
-		var k: float = f[1] / f[2]
-		node.scale = Vector3.ONE * (0.3 + k * 1.7)
-		var mat: StandardMaterial3D = (node as MeshInstance3D).material_override
-		mat.albedo_color.a = 1.0 - k
-	for f in fx.filter(func(f): return f[1] >= f[2]):
-		(f[0] as Node3D).queue_free()
-	fx = fx.filter(func(f): return f[1] < f[2])
+	_tick_fx(delta)
 	shake = maxf(0.0, shake - delta * 2.0)
 	_camera(delta, st)
 
@@ -508,26 +612,136 @@ func _seg(a: Vector3, b: Vector3, eye: Vector3, w: float, col: Color) -> void:
 		guide_mesh.surface_set_color(col)
 		guide_mesh.surface_add_vertex(p)
 
-## A burst: a bright flash and a dust / smoke ball that grow and fade.
+## An explosion (owner 2026-12-09: "better explosions"): a light flash, a fireball,
+## sparks and dirt flung out under gravity, rising smoke puffs, a dust ring along
+## the ground and a scorch mark left where it burst. Plain meshes, no particle nodes.
 func burst(p: Vector3, big: bool) -> void:
-	for k in 2:
-		var n := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = (1.4 if big else 0.9) * (1.0 if k == 0 else 1.8)
-		sm.height = sm.radius * 2.0
-		n.mesh = sm
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(1.0, 0.75, 0.3) if k == 0 else Color(0.35, 0.3, 0.25, 0.8)
-		if voodoo:
-			m.albedo_color = Color(0.2, 1.0, 0.6) if k == 0 else Color(0.5, 0.2, 0.8, 0.8)
-		n.material_override = m
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.position = p + Vector3(0, 0.3 * k, 0)
-		add_child(n)
-		fx.append([n, 0.0, 0.35 if k == 0 else 1.1])
+	var sc := 1.0 if big else 0.65
+	var fire := Color(1.0, 0.62, 0.2) if not voodoo else Color(0.25, 1.0, 0.6)
+	var smoke := Color(0.22, 0.2, 0.18, 0.75) if not voodoo else Color(0.4, 0.15, 0.6, 0.75)
+	var light := OmniLight3D.new()
+	light.light_color = fire
+	light.omni_range = 14.0 * sc
+	light.light_energy = 6.0
+	light.position = p + Vector3(0, 1.0, 0)
+	add_child(light)
+	fx.append({"n": light, "age": 0.0, "life": 0.35, "kind": "light"})
+	_fx_ball(p + Vector3(0, 0.4, 0), 1.0 * sc, Color(1.0, 0.95, 0.7), 0.18, "flash", Vector3.ZERO, 2.6)
+	_fx_ball(p + Vector3(0, 0.6, 0), 1.3 * sc, fire, 0.55, "fire", Vector3(0, 1.5, 0), 1.8)
+	for k in (14 if big else 9):
+		var a := randf() * TAU
+		var up := randf_range(4.0, 9.0) * sc
+		var out := randf_range(2.0, 6.0) * sc
+		var v := Vector3(cos(a) * out, up, sin(a) * out)
+		var chunk := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3.ONE * randf_range(0.1, 0.24) * sc
+		chunk.mesh = bm
+		var hot := k % 3 == 0
+		chunk.material_override = _mat(fire if hot else (mood.dirt as Color).darkened(0.3), 0.9, 0.0, hot)
+		chunk.position = p + Vector3(0, 0.3, 0)
+		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(chunk)
+		fx.append({"n": chunk, "age": 0.0, "life": randf_range(0.9, 1.4), "kind": "debris", "v": v, "spin": Vector3(randf(), randf(), randf()) * 9.0})
+	for k in (6 if big else 4):
+		var off := Vector3(randf_range(-0.8, 0.8), randf_range(0.2, 0.8), randf_range(-0.8, 0.8)) * sc
+		_fx_ball(p + off, randf_range(0.7, 1.1) * sc, smoke, randf_range(1.6, 2.4), "smoke", Vector3(randf_range(-0.4, 0.4), randf_range(1.0, 2.0), randf_range(-0.4, 0.4)) + Vector3(engine.wind_vec().x, 0, engine.wind_vec().z) * 0.4, 2.2)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.75
+	tm.outer_radius = 1.0
+	ring.mesh = tm
+	var rm := StandardMaterial3D.new()
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.albedo_color = Color((mood.dirt as Color).lightened(0.3), 0.6)
+	ring.material_override = rm
+	ring.scale = Vector3(1, 0.25, 1)
+	ring.position = Vector3(p.x, engine.ground_h(p.x, p.z) + 0.2, p.z)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	fx.append({"n": ring, "age": 0.0, "life": 0.7, "kind": "ring", "size": 4.5 * sc})
+	var gy: float = engine.ground_h(p.x, p.z)
+	if absf(p.y - gy) < 0.6 and level:   # a scorch mark stays on the ground until the next fight
+		var mark := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.3 * sc
+		cm.bottom_radius = 1.3 * sc
+		cm.height = 0.04
+		cm.radial_segments = 14
+		mark.mesh = cm
+		var mm := StandardMaterial3D.new()
+		mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mm.albedo_color = Color(0.08, 0.06, 0.05, 0.7)
+		mm.roughness = 1.0
+		mark.material_override = mm
+		mark.position = Vector3(p.x, gy + 0.03, p.z)
+		mark.scale = Vector3(1.0, 1.0, randf_range(0.7, 1.0))
+		mark.rotation.y = randf() * TAU
+		level.add_child(mark)
 	shake = 1.0 if big else 0.5
+
+func _fx_ball(p: Vector3, rad: float, col: Color, life: float, kind: String, v: Vector3, grow: float) -> void:
+	var n := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = rad
+	sm.height = rad * 2.0
+	sm.radial_segments = 12
+	sm.rings = 6
+	n.mesh = sm
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if kind != "smoke" else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	m.albedo_color = col
+	if kind == "fire":
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = 2.0
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.position = p
+	n.scale = Vector3.ONE * 0.3
+	add_child(n)
+	fx.append({"n": n, "age": 0.0, "life": life, "kind": kind, "v": v, "grow": grow, "a0": col.a})
+
+func _tick_fx(delta: float) -> void:
+	for f in fx:
+		f.age += delta
+		var node: Node3D = f.n
+		var k: float = clampf(f.age / f.life, 0.0, 1.0)
+		match str(f.kind):
+			"light":
+				(node as OmniLight3D).light_energy = 6.0 * (1.0 - k) * (1.0 - k)
+			"debris":
+				f.v += Vector3(0, -14.0, 0) * delta
+				node.position += f.v * delta
+				node.rotation += f.spin * delta
+				var gy: float = engine.ground_h(node.position.x, node.position.z)
+				if node.position.y < gy + 0.05:
+					node.position.y = gy + 0.05
+					f.v *= Vector3(0.4, -0.25, 0.4)
+				if k > 0.7:
+					node.scale = Vector3.ONE * (1.0 - k) / 0.3
+			"ring":
+				var r2: float = 0.3 + f.size * (1.0 - pow(1.0 - k, 3.0))
+				node.scale = Vector3(r2, 0.25, r2)
+				((node as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.6 * (1.0 - k)
+			_:
+				node.position += f.v * delta
+				if f.kind == "smoke":
+					f.v *= 1.0 - minf(1.0, delta * 0.8)
+				var ease_k := 1.0 - pow(1.0 - k, 2.0)
+				node.scale = Vector3.ONE * (0.3 + ease_k * f.grow)
+				var m: StandardMaterial3D = (node as MeshInstance3D).material_override
+				if f.kind == "fire":
+					m.albedo_color = Color(1.0, lerpf(0.62, 0.25, k), lerpf(0.2, 0.08, k), 1.0 - k) if not voodoo else Color(0.25, 1.0, 0.6, 1.0 - k)
+					m.emission_energy_multiplier = 2.0 * (1.0 - k)
+				else:
+					m.albedo_color.a = float(f.a0) * (1.0 - k)
+	for f in fx:
+		if f.age >= f.life:
+			(f.n as Node).queue_free()
+	fx = fx.filter(func(f): return f.age < f.life)
 
 # ---------- the UAV ----------
 

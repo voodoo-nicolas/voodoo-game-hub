@@ -26,10 +26,10 @@ const SPLASH_R := 2.6           # a shell bursting this close still hurts (falls
 const SPLASH_MAX := 0.45        # at the edge of the tank, splash = 45% of a hull hit
 ## speed m/s, gravity, wind factor, damage, ammo (-1 = unlimited), splash factor.
 const WEAPONS := [
-	{"name": "Shell", "speed": 24.0, "g": 9.8, "wind": 1.0, "dmg": 30, "ammo": -1, "splash": 1.0},
-	{"name": "Heavy Shell", "speed": 20.0, "g": 9.8, "wind": 0.45, "dmg": 44, "ammo": 2, "splash": 1.5},
-	{"name": "Dart", "speed": 30.0, "g": 7.0, "wind": 1.6, "dmg": 24, "ammo": 3, "splash": 0.4},
-	{"name": "Cluster Bomb", "speed": 21.0, "g": 9.8, "wind": 0.8, "dmg": 20, "ammo": 0, "splash": 0.9, "cluster": true},
+	{"name": "Shell", "speed": 28.0, "g": 9.8, "wind": 1.0, "dmg": 30, "ammo": -1, "splash": 1.0},
+	{"name": "Heavy Shell", "speed": 25.0, "g": 9.8, "wind": 0.45, "dmg": 44, "ammo": 2, "splash": 1.5},
+	{"name": "Dart", "speed": 34.0, "g": 7.0, "wind": 1.6, "dmg": 24, "ammo": 3, "splash": 0.4},
+	{"name": "Cluster Bomb", "speed": 25.0, "g": 9.8, "wind": 0.8, "dmg": 20, "ammo": 0, "splash": 0.9, "cluster": true},
 ]
 ## Cluster Bomb (Shop, owner 2026-12-01): one per fight once bought; where it lands it
 ## scatters 3 + rank bomblets in a ring (a fixed pattern, the same on both phones).
@@ -41,6 +41,13 @@ const DRONE_DMG := 5
 const DRONES_PER_FIGHT := 2
 ## Map styles: 0 = open valley, 1 = rocks in the valley, 2 = a ridge to fire over.
 const STYLES := 3
+## The land (owner 2026-12-09: "more realistic land, NO straight lines"): rolling
+## ground from a seeded integer-hash noise (the same on every phone), each tank's hill
+## a round plateau easing down into it. Shells burst where they meet ground_h().
+const GROUND_AMP := 0.8
+const HILL_SLOPE := 8.0         # metres from a plateau's edge down to the valley
+## Distance between the tanks (owner 2026-12-09: "more space"; was 32..42, shells got faster to match).
+const DIST_RANGE := [46.0, 56.0]
 const PITCH_RANGE := [-8.0, 75.0]
 const YAW_RANGE := [-30.0, 30.0]
 
@@ -60,6 +67,7 @@ var last_hit: Dictionary = {}
 var last: Array = [{}, {}]     # per tank: {"yaw", "pitch", "w", "pts", "end"} of its previous shot
 var rng := RandomNumberGenerator.new()
 var acc: float = 0.0
+var ground_top: float = 0.0    # no ground is higher than this (skips ground_h() up in the air)
 
 ## opts: "dist", "style", "wind_max", "hp" ([a, b]), "pow" / "armor" ([a, b] %),
 ## "extra" ([[heavy, dart], [heavy, dart]] more limited shells, Shop), "flares" ([a, b]),
@@ -75,7 +83,7 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	rng.seed = seed_
 	style = int(opts.get("style", rng.randi() % STYLES))
 	wind_max = float(opts.get("wind_max", WIND_MAX))
-	var dist: float = float(opts.get("dist", rng.randf_range(32.0, 42.0)))
+	var dist: float = float(opts.get("dist", rng.randf_range(DIST_RANGE[0], DIST_RANGE[1])))
 	var hp: Array = opts.get("hp", [MAX_HP, MAX_HP])
 	var pw: Array = opts.get("pow", [100, 100])
 	var arm: Array = opts.get("armor", [0, 0])
@@ -87,7 +95,7 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 	var gf: Array = opts.get("graffiti", [0, 0])
 	var fg: Array = opts.get("flag", [0, 0])
 	# The enemy hill sits well off to one side: you have to turn the turret.
-	var lat := snappedf(rng.randf_range(4.0, 11.0) * (1.0 if rng.randf() < 0.5 else -1.0), 0.1)
+	var lat := snappedf(rng.randf_range(5.0, 14.0) * (1.0 if rng.randf() < 0.5 else -1.0), 0.1)
 	var h0 := snappedf(rng.randf_range(1.0, 2.5), 0.1)
 	var h1 := snappedf(rng.randf_range(1.0, 3.0) + (1.5 if style == 2 else 0.0), 0.1)
 	hills = [{"x": 0.0, "z": 0.0, "r": 4.2, "top": h0}, {"x": lat, "z": snappedf(dist, 0.1), "r": 4.0, "top": h1}]
@@ -106,6 +114,7 @@ func reset(p_seed: int = -1, opts: Dictionary = {}) -> void:
 			if rng.randf() < 0.6:
 				blocks.append({"x": snappedf(lat * 0.5 + rng.randf_range(-3.0, 3.0), 0.1), "z": snappedf(dist * rng.randf_range(0.4, 0.6), 0.1),
 					"r": 1.2, "top": snappedf(rng.randf_range(2.5, 4.0), 0.1), "kind": "wall"})
+	ground_top = maxf(h0, h1) + GROUND_AMP * 1.4 + 0.1
 	tanks = []
 	aim = []
 	for i in 2:
@@ -305,15 +314,11 @@ func _hit_at(q: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictiona
 		if q.y <= b.top and Vector2(q.x - b.x, q.z - b.z).length() <= b.r:
 			surface = "rock"
 			break
-	if surface == "":
-		for h in hills:
-			if q.y <= h.top and Vector2(q.x - h.x, q.z - h.z).length() <= h.r:
-				surface = "ground"
-				at = Vector3(q.x, h.top, q.z)
-				break
-	if surface == "" and q.y <= 0.0:
-		surface = "ground"
-		at = Vector3(q.x, 0.0, q.z)
+	if surface == "" and q.y <= ground_top:
+		var gh := ground_h(q.x, q.z)
+		if q.y <= gh:
+			surface = "ground"
+			at = Vector3(q.x, gh, q.z)
 	if surface == "":
 		return {}
 	var splash: Array = []
@@ -391,6 +396,41 @@ func settle() -> void:
 	turn = 1 - turn
 	tanks[turn].flare_up = 0   # it guarded the shot just fired; now it's this tank's turn again
 	wind = wind_for(shots)
+
+# ---------- the land ----------
+
+## Ground height at (x, z): the hills' plateaus (exactly their top under the tanks)
+## easing into rolling ground. Deterministic: integer hashing, no engine noise.
+func ground_h(x: float, z: float) -> float:
+	var h := -INF
+	var flat := 0.0
+	for hl in hills:
+		var dx: float = x - float(hl.x)
+		var dz: float = z - float(hl.z)
+		var d := sqrt(dx * dx + dz * dz)
+		var k := clampf((float(hl.r) + HILL_SLOPE - d) / HILL_SLOPE, 0.0, 1.0)
+		k = k * k * (3.0 - 2.0 * k)
+		h = maxf(h, float(hl.top) * k)
+		flat = maxf(flat, k)
+	var n := (_vnoise(x * 0.075, z * 0.075, 1) - 0.5) * 2.0 * GROUND_AMP + (_vnoise(x * 0.21, z * 0.21, 2) - 0.5) * 0.5 * GROUND_AMP
+	return h + n * (1.0 - flat)
+
+func _hash(ix: int, iz: int, salt: int) -> float:
+	var n: int = ix * 374761393 + iz * 668265263 + (seed_ + salt * 7919) * 1274126177
+	n = (n ^ (n >> 13)) * 1274126177
+	n = n ^ (n >> 16)
+	return float(n & 0xffff) / 65535.0
+
+func _vnoise(x: float, z: float, salt: int) -> float:
+	var ix := int(floor(x))
+	var iz := int(floor(z))
+	var fx := x - ix
+	var fz := z - iz
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fz = fz * fz * (3.0 - 2.0 * fz)
+	var a := lerpf(_hash(ix, iz, salt), _hash(ix + 1, iz, salt), fx)
+	var b := lerpf(_hash(ix, iz + 1, salt), _hash(ix + 1, iz + 1, salt), fx)
+	return lerpf(a, b, fz)
 
 # ---------- prediction ----------
 
@@ -553,4 +593,8 @@ func from_dict(d: Dictionary) -> bool:
 	shot = {}
 	acc = 0.0
 	last = [{}, {}]
+	ground_top = 0.0
+	for h in hills:
+		ground_top = maxf(ground_top, float(h.top))
+	ground_top += GROUND_AMP * 1.4 + 0.1
 	return true

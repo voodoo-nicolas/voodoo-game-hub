@@ -3,7 +3,7 @@ extends Control
 ## Tank Clash (rebuilt in 3D 2026-11-30, owner: "a LOT like Amazonia, but tanks,
 ## and aiming to the sides allowed"): turn-based tank duel across a valley.
 ## Hold and drag anywhere: left / right turns the turret, up / down raises the
-## barrel; let go to fire. Wind blows any way (arrow at the top). Contracts,
+## barrel; ◀ ▲ ▼ ▶ fine-tune, 🔥 FIRE fires (2026-12-09; letting go used to fire). Wind blows any way (arrow at the top). Contracts,
 ## vs CPU (Easy..Expert) and 2 players passing one phone.
 ## Files: tank_clash_engine.gd (simulation, CPU), tank_clash_world.gd (3D).
 ## Landing menu style: S1 Corner Ghost ("ghost", docs/MENU_STYLES.md), kept from v2.
@@ -24,25 +24,29 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/tank_clash/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/tank_clash/home_kit.gd")
+const Carousel = preload("res://scripts/games/tank_clash/tank_clash_carousel.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const ONLINE_MATCH_PATH := "res://scripts/common/online_match.gd"
 const HELP := preload("res://scripts/games/tank_clash/tank_clash_help.gd")
 const SAVE_PATH := "user://tank_clash_save.json"
 const PROGRESS_PATH := "user://tank_clash_progress.json"
 const LEVEL_NAMES := ["Easy", "Normal", "Hard", "Expert"]
-const YAW_PER_PX := 0.06
-const PITCH_PER_PX := 0.08
+## Careful aiming (owner 2026-12-09): a slower drag, ◀ ▲ ▼ ▶ nudge buttons of NUDGE
+## degrees, and a separate 🔥 FIRE button (letting go no longer fires). Was 0.06 / 0.08.
+const YAW_PER_PX := 0.025
+const PITCH_PER_PX := 0.035
+const NUDGE := 0.2
 const HOLD_MIN := 0.12
 const GOLD := Color("ffc24a")
 const CONTRACTS := [
-	{"place": "Green Valley", "level": 0, "dist": 32.0, "wind": 0.8, "style": 0, "hp": 90},
-	{"place": "Boulder Field", "level": 1, "dist": 34.0, "wind": 1.2, "style": 1, "hp": 100},
-	{"place": "The Ridge", "level": 1, "dist": 35.0, "wind": 1.4, "style": 2, "hp": 110},
-	{"place": "Dusty Crossing", "level": 2, "dist": 36.0, "wind": 1.6, "style": 1, "hp": 120},
-	{"place": "Old Wall", "level": 2, "dist": 38.0, "wind": 1.8, "style": 0, "hp": 120},
-	{"place": "High Pass", "level": 2, "dist": 40.0, "wind": 2.0, "style": 2, "hp": 120},
-	{"place": "Stone Maze", "level": 3, "dist": 41.0, "wind": 2.2, "style": 1, "hp": 120},
-	{"place": "The Last Ridge", "level": 3, "dist": 44.0, "wind": 2.4, "style": 2, "hp": 120},
+	{"place": "Green Valley", "level": 0, "dist": 44.0, "wind": 0.8, "style": 0, "hp": 90},
+	{"place": "Boulder Field", "level": 1, "dist": 46.0, "wind": 1.2, "style": 1, "hp": 100},
+	{"place": "The Ridge", "level": 1, "dist": 48.0, "wind": 1.4, "style": 2, "hp": 110},
+	{"place": "Dusty Crossing", "level": 2, "dist": 50.0, "wind": 1.6, "style": 1, "hp": 120},
+	{"place": "Old Wall", "level": 2, "dist": 52.0, "wind": 1.8, "style": 0, "hp": 120},
+	{"place": "High Pass", "level": 2, "dist": 54.0, "wind": 2.0, "style": 2, "hp": 120},
+	{"place": "Stone Maze", "level": 3, "dist": 56.0, "wind": 2.2, "style": 1, "hp": 120},
+	{"place": "The Last Ridge", "level": 3, "dist": 58.0, "wind": 2.4, "style": 2, "hp": 120},
 ]
 
 var info = null
@@ -81,6 +85,8 @@ var weapon_btns: Array = []
 var flare_btn: Button
 var drone_btn: Button
 var extras_row: HBoxContainer
+var aim_row: HBoxContainer
+var fire_btn: Button
 var drone_wait := 0.0
 var result_recorded := false
 
@@ -149,7 +155,7 @@ func _build_ui() -> void:
 	wm.add_theme_constant_override("margin_bottom", 28)
 	wm.add_theme_constant_override("margin_left", 16)
 	wm.add_theme_constant_override("margin_right", 16)
-	wm.offset_top = -196
+	wm.offset_top = -290
 	add_child(wm)
 	var wv := VBoxContainer.new()
 	wv.alignment = BoxContainer.ALIGNMENT_END
@@ -163,6 +169,30 @@ func _build_ui() -> void:
 	weapon_row.add_theme_constant_override("separation", 10)
 	weapon_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	wv.add_child(weapon_row)
+	aim_row = HBoxContainer.new()
+	aim_row.add_theme_constant_override("separation", 8)
+	for nd in [["◀", -1, 0], ["▼", 0, -1], ["▲", 0, 1], ["▶", 1, 0]]:
+		var nb := Button.new()
+		nb.text = nd[0]
+		nb.custom_minimum_size = Vector2(64, 76)
+		nb.add_theme_font_size_override("font_size", 26)
+		nb.pressed.connect(_nudge.bind(int(nd[1]), int(nd[2])))
+		aim_row.add_child(nb)
+	fire_btn = Button.new()
+	fire_btn.text = "🔥 " + tr("Fire").to_upper()
+	fire_btn.custom_minimum_size = Vector2(0, 76)
+	fire_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fire_btn.add_theme_font_size_override("font_size", 30)
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("d8402a") if st != "pressed" else Color("a02a1a")
+		sb.set_corner_radius_all(18)
+		sb.border_color = Color("ffc24a")
+		sb.set_border_width_all(3)
+		fire_btn.add_theme_stylebox_override(st, sb)
+	fire_btn.add_theme_color_override("font_color", Color.WHITE)
+	fire_btn.pressed.connect(_on_fire_btn)
+	aim_row.add_child(fire_btn)
 	for w in TcEngine.WEAPONS.size():
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 72)
@@ -172,6 +202,7 @@ func _build_ui() -> void:
 		b.pressed.connect(_on_weapon.bind(w))
 		weapon_row.add_child(b)
 		weapon_btns.append(b)
+	wv.add_child(aim_row)
 	flare_btn = Button.new()
 	flare_btn.custom_minimum_size = Vector2(0, 72)
 	flare_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -224,18 +255,25 @@ func _build_ui() -> void:
 		online.remote_new_game.connect(_on_remote_new_game)
 		add_child(online)
 	var modes: Array = [
-		{"text": "📜  " + tr("Contracts"), "sub": "8 rivals in a row", "action": _start_contract},
-		{"text": "▶  " + tr("Easy"), "sub": "Vs CPU", "action": _start_cpu.bind(0)},
-		{"text": "▶  " + tr("Normal"), "sub": "Vs CPU", "action": _start_cpu.bind(1)},
-		{"text": "▶  " + tr("Hard"), "sub": "Vs CPU", "action": _start_cpu.bind(2)},
-		{"text": "▶  " + tr("Expert"), "sub": "Vs CPU", "action": _start_cpu.bind(3)},
-		{"text": "2 Players", "row": "multi", "multi": true, "action": _start_two},
+		{"text": "📜  " + tr("Contracts"), "sub": "8 rivals in a row", "key": "contracts", "action": _start_contract},
+		{"text": "▶  " + tr("Easy"), "sub": "Vs CPU", "key": "easy", "action": _start_cpu.bind(0)},
+		{"text": "▶  " + tr("Normal"), "sub": "Vs CPU", "key": "normal", "action": _start_cpu.bind(1)},
+		{"text": "▶  " + tr("Hard"), "sub": "Vs CPU", "key": "hard", "action": _start_cpu.bind(2)},
+		{"text": "▶  " + tr("Expert"), "sub": "Vs CPU", "key": "expert", "action": _start_cpu.bind(3)},
+		{"text": "2 Players", "row": "multi", "multi": true, "key": "2p", "action": _start_two},
 	]
 	if online:
 		modes.append({"text": "🌐 Online", "sub": "Fight a friend on another phone", "multi": true, "key": "online", "action": online.open_lobby})
 	var cfg := {
-		"landing": "ghost",
-		"landing_style": MenuStyles,
+		# Landing was S1 Corner Ghost ("landing": "ghost", "landing_style": MenuStyles) until 2026-12-09;
+		# now the carousel standard (tank_clash_carousel.gd, menu-redesign skill).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
 		"title_colors": [Color("e8333f"), Color("ffb43c"), Color("3d8bff")],
 		"landing_colors": [Color("10140c"), Color("2b3a22")],
 		"menu_color": Color("ffb43c"),
@@ -394,6 +432,7 @@ func _refresh_weapons() -> void:
 	drone_btn.text = "🛸 " + tr("Drone") + " ×%d" % dr
 	drone_btn.disabled = dr <= 0 or phase != "aim" or int(engine.tanks[i].get("uav_up", 0)) == 1
 	weapon_row.visible = phase == "aim"
+	aim_row.visible = phase == "aim"
 	extras_row.visible = phase == "aim" and (flare_btn.visible or drone_btn.visible)
 
 func _on_weapon(w: int) -> void:
@@ -415,8 +454,6 @@ func _on_hud_input(event: InputEvent) -> void:
 			aim_from = Vector2(engine.yaw_of(i), engine.angle_of(i))
 		elif holding:
 			holding = false
-			if hold_t >= HOLD_MIN:
-				_local_fire()
 	elif event is InputEventMouseMotion and holding:
 		var d: Vector2 = event.position - drag_from
 		var k := 720.0 / maxf(size.x, 1.0)
@@ -440,6 +477,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				_local_fire()
 		KEY_1, KEY_2, KEY_3, KEY_4:
 			_on_weapon(event.keycode - KEY_1)
+
+func _nudge(dx: int, dy: int) -> void:
+	if not started or phase != "aim" or cover.visible:
+		return
+	var i: int = engine.turn
+	engine.set_aim(i, engine.yaw_of(i) + dx * NUDGE, engine.angle_of(i) + dy * NUDGE)
+	_sfx("tap")
+
+func _on_fire_btn() -> void:
+	if started and phase == "aim" and not cover.visible:
+		_local_fire()
 
 func _on_flare_toggled(_on: bool) -> void:
 	_sfx("tap")

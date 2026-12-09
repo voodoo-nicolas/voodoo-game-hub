@@ -103,7 +103,7 @@ func add_screen(id: String, type: String, hero: Control = null, thread: bool = t
 # ---------- building blocks ----------
 
 func corner(parent: Control, glyph: String, cb: Callable) -> Button:
-	var b := round_button(glyph, 88)
+	var b := round_button(glyph, 104)   # 88 px measured 44 dp on the contact sheet (MENU008, 2026-12-09)
 	b.name = "Corner"
 	b.pressed.connect(cb)
 	kit.role(b, "nav")
@@ -269,8 +269,8 @@ func _layout() -> void:
 				"Corner":
 					c.position = Vector2(pad, top)
 				"Keyword":
-					c.position = Vector2(pad + 108, top - 6)
-					c.size = Vector2(s.x - (pad + 108) * 2.0 + 60.0, kh * 1.3)
+					c.position = Vector2(pad + 124, top - 6)
+					c.size = Vector2(s.x - (pad + 124) * 2.0 + 60.0, kh * 1.3)
 					fit(c, int(kh), c.size.x)
 				"Thread":
 					c.position = Vector2(s.x * 0.3, s.y * 0.12)
