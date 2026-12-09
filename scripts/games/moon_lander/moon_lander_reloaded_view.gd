@@ -208,7 +208,7 @@ func _minimap(c: Control, eng) -> void:
 	var s := c.size
 	var w := minf(200.0, s.x * 0.3)
 	var h: float = w * eng.size.y / eng.size.x
-	var o := Vector2(s.x - w - 12.0, 12.0)
+	var o := Vector2(s.x - w - 12.0, 100.0)  # below the top bar (the scene is full screen)
 	c.draw_rect(Rect2(o, Vector2(w, h)), Color(0, 0, 0, 0.55))
 	var k: float = w / eng.size.x
 	var pts := PackedVector2Array()
