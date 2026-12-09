@@ -25,11 +25,18 @@ const MISSIONS := [
 	{"name": "Riverside City", "slots": 7, "coins": 170, "free_cannon": false, "waves": 5,
 		"speed": 1.2, "gap": 1.75, "count": 8, "count_step": 3, "boss": "carrier",
 		# "builds": ["cannon", "auto", "flak", "crew", "flares"]},
-		"builds": ["cannon", "auto", "flak", "drone", "tower", "civil", "crew", "flares"]},
+		"builds": ["cannon", "auto", "flak", "drone", "tower", "civil", "crew", "flares"], "roofs": 2},
 	{"name": "Neon Metropolis", "slots": 6, "coins": 220, "free_cannon": false, "waves": 6,
 		"speed": 1.45, "gap": 1.15, "count": 12, "count_step": 4, "boss": "dreadnought",
 		# "builds": ["cannon", "auto", "flak", "sam", "crew", "flares"]},
-		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"]},
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 3},
+	# More levels (owner 2026-12-09). Balance not yet checked with the aim-bot.
+	{"name": "Harbour Docks", "slots": 7, "coins": 260, "free_cannon": false, "waves": 6,
+		"speed": 1.4, "gap": 1.2, "count": 11, "count_step": 4, "boss": "battleship",
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 3},
+	{"name": "Capital Siege", "slots": 7, "coins": 320, "free_cannon": false, "waves": 7,
+		"speed": 1.5, "gap": 1.1, "count": 12, "count_step": 4, "boss": "mothership",
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 4},
 ]
 
 ## Which planes each mission sends: [kind, from wave, weight].
@@ -38,6 +45,8 @@ const MIX := [
 	[["duster", 1, 4], ["fighter", 1, 4], ["bomber", 2, 3]],
 	[["fighter", 1, 4], ["bomber", 1, 3], ["heli", 2, 3], ["jet", 3, 3]],
 	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 1, 3], ["swarm", 2, 2], ["stealth", 3, 3]],
+	[["fighter", 1, 3], ["bomber", 1, 3], ["heli", 1, 4], ["jet", 2, 3], ["stealth", 3, 2]],
+	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 1, 3], ["swarm", 1, 2], ["stealth", 2, 3]],
 ]
 
 ## Planes. "attack": what it drops or fires; "every": seconds between attacks.
@@ -55,6 +64,8 @@ const BOSSES := {
 	"zeppelin": {"hp": 36, "speed": 30.0, "coins": 150, "w": 210.0, "every": 2.4, "attacks": ["bomb", "stick"]},
 	"fortress": {"hp": 60, "speed": 36.0, "coins": 200, "w": 230.0, "every": 2.1, "attacks": ["stick", "missile", "bomb"]},
 	"carrier": {"hp": 75, "speed": 32.0, "coins": 260, "w": 260.0, "every": 1.8, "attacks": ["rockets", "drones", "homing"]},
+	"battleship": {"hp": 160, "speed": 30.0, "coins": 380, "w": 300.0, "every": 1.3, "attacks": ["stick", "rockets", "homing", "drones"]},
+	"mothership": {"hp": 200, "speed": 28.0, "coins": 450, "w": 320.0, "every": 1.2, "attacks": ["homing", "cluster", "drones", "rockets", "stick"]},
 	"dreadnought": {"hp": 140, "speed": 34.0, "coins": 350, "w": 290.0, "every": 1.35, "attacks": ["homing", "cluster", "drones", "rockets", "stick"]},
 }
 
@@ -98,6 +109,13 @@ const BUILD_HP := {"cannon": 3, "flak": 2, "sam": 2, "auto": 2, "drone": 2, "tow
 ## Every kind a pad can hold, in the build menu's order.
 # const KINDS := ["cannon", "auto", "flak", "sam"]
 const KINDS := ["cannon", "auto", "drone", "tower", "flak", "sam", "civil"]
+## Fortified rooftops (owner 2026-12-09, "fortified towers", his screenshots
+## circle building roofs): from Riverside City on, a mission's "roofs" fixed
+## roof tops of the skyline are build pads too. Only they hold a fortified
+## tower (a machine-gun nest), and anything built up there is armoured:
+## FORT_HP extra hit points. Their spots come from the baked backdrop
+## (place_roofs); slot "y" is the pad's floor (ground pads: the ground).
+const FORT_HP := 2
 
 const FIRE_TICK := 0.9
 const PREP_TIME := 9.0
@@ -116,6 +134,7 @@ var to_spawn: int = 0
 var spawn_t: float = 0.0
 var crew: int = 0
 var flares: int = 0
+var n_ground: int = 0      # slots[0..n_ground) sit on the ground, the rest on roofs
 var slots: Array = []      # {"x", "kind" ("" empty), "lvl", "hp", "reload", "aim", "spent"}
 var planes: Array = []     # {"id", "kind", "p", "dir", "hp", "max", "t", "boss", "flash"}
 var projs: Array = []      # {"kind", "p", "v", "to", "decoy"}
@@ -141,8 +160,12 @@ func reset(m: int, world: Vector2, seed_: int = -1) -> void:
 	var md: Dictionary = MISSIONS[mission]
 	slots = []
 	for i in int(md.slots):
-		slots.append({"x": 0.0, "kind": "", "lvl": 0, "hp": 0, "reload": 0.0, "aim": Vector2(0, -1), "spent": 0})
+		slots.append({"x": 0.0, "kind": "", "lvl": 0, "hp": 0, "reload": 0.0, "aim": Vector2(0, -1), "spent": 0, "fort": false})
+	n_ground = slots.size()
+	for i in int(md.get("roofs", 0)):
+		slots.append({"x": -999.0, "y": 0.0, "kind": "", "lvl": 0, "hp": 0, "reload": 0.0, "aim": Vector2(0, -1), "spent": 0, "fort": true})
 	resize(world)
+	place_roofs([])   # fallback spots until the screen bakes its skyline
 	if md.free_cannon:
 		var mid := int(md.slots) / 2
 		_put(mid, "cannon")
@@ -171,8 +194,9 @@ func resize(world: Vector2) -> void:
 	var old := size
 	size = world
 	ground = size.y - 96.0
-	for i in slots.size():
-		slots[i].x = size.x * (i + 0.5) / slots.size()
+	for i in n_ground:
+		slots[i].x = size.x * (i + 0.5) / n_ground
+		slots[i].y = ground
 	if old.x > 0.0 and old != size:
 		var k := Vector2(size.x / old.x, size.y / old.y)
 		for f in fires:
@@ -193,7 +217,7 @@ func _put(i: int, kind: String) -> void:
 	var s: Dictionary = slots[i]
 	s.kind = kind
 	s.lvl = 1
-	s.hp = BUILD_HP[kind]
+	s.hp = max_hp(s)
 	s.reload = 0.0
 	s.aim = Vector2(0, -1)
 
@@ -237,11 +261,57 @@ func upgrade_cost(i: int) -> int:
 func sell_value(i: int) -> int:
 	return int(float(slots[i].spent) * SELL_BACK)
 
+## The floor of pad i's building (ground pads: the ground; roofs: the roof).
+func base_y(s: Dictionary) -> float:
+	return float(s.get("y", ground)) if s.get("fort", false) else ground
+
+## Puts the rooftop pads on roof tops of the baked skyline (Vector2(x, top)):
+## one per equal strip of the screen, the roof nearest the strip's middle that
+## is tall enough to clear the ground pads and low enough to stay out of the sky.
+func place_roofs(tops: Array) -> void:
+	var n := slots.size() - n_ground
+	if n <= 0:
+		return
+	for j in n:
+		var mid := size.x * (j + 0.5) / n
+		var best = null
+		# Strict first, then any roof in the strip that clears the ground pads.
+		for lim in [[110.0, 0.5], [70.0, 0.3]]:
+			for t in tops:
+				var v: Vector2 = t
+				if v.y > ground - float(lim[0]) or v.y < ground * float(lim[1]) or v.x < 30.0 or v.x > size.x - 30.0:
+					continue
+				if absf(v.x - mid) > size.x * 0.5 / n:
+					continue
+				if best == null or absf(v.x - mid) < absf((best as Vector2).x - mid):
+					best = v
+			if best != null:
+				break
+		var s: Dictionary = slots[n_ground + j]
+		if best == null:
+			best = Vector2(mid, ground - 150.0)
+		s.x = (best as Vector2).x
+		s.y = (best as Vector2).y
+
+## Full hit points of a building (fortified pads add FORT_HP).
+func max_hp(s: Dictionary) -> int:
+	if s.kind == "":
+		return 0
+	return BUILD_HP[s.kind] + int(s.lvl) / 2 + (FORT_HP if s.get("fort", false) else 0)
+
+## Can this kind go on pad i? A fortified tower needs a fortified pad.
+func allowed(i: int, kind: String) -> bool:
+	if not kind in builds():
+		return false
+	if bool(slots[i].get("fort", false)):
+		return kind != "civil"   # a first-aid post belongs in the street
+	return kind != "tower"
+
 func can_play() -> bool:
 	return state in ["prep", "wave", "boss"]
 
 func build(i: int, kind: String) -> bool:
-	if not can_play() or i < 0 or i >= slots.size() or slots[i].kind != "" or not kind in builds():
+	if not can_play() or i < 0 or i >= slots.size() or slots[i].kind != "" or not allowed(i, kind):
 		return false
 	var c := build_cost(kind)
 	if coins < c:
@@ -260,7 +330,7 @@ func upgrade(i: int) -> bool:
 	coins -= c
 	slots[i].lvl += 1
 	slots[i].spent += c
-	slots[i].hp = BUILD_HP[slots[i].kind] + int(slots[i].lvl) / 2
+	slots[i].hp = max_hp(slots[i])
 	return true
 
 func sell(i: int) -> bool:
@@ -298,7 +368,7 @@ func cheapest() -> int:
 		var s: Dictionary = slots[i]
 		if s.kind == "":
 			for k in KINDS:
-				if k in builds():
+				if allowed(i, k):
 					best = mini(best, build_cost(k))
 		else:
 			var u := upgrade_cost(i)
@@ -307,10 +377,14 @@ func cheapest() -> int:
 	return best
 
 func slot_at(pos: Vector2) -> int:
+	for i in range(n_ground, slots.size()):
+		var r: Dictionary = slots[i]
+		if absf(pos.x - float(r.x)) < 34.0 and pos.y > float(r.y) - 80.0 and pos.y < float(r.y) + 22.0:
+			return i
 	if pos.y < ground - 70.0:
 		return -1
-	var w := size.x / maxf(1.0, slots.size())
-	for i in slots.size():
+	var w := size.x / maxf(1.0, n_ground)
+	for i in n_ground:
 		if absf(pos.x - slots[i].x) < w * 0.5:
 			return i
 	return -1
@@ -376,7 +450,7 @@ func fire(at: Vector2) -> bool:
 	var s: Dictionary = slots[best]
 	var lvl: int = s.lvl
 	s.reload = cannon_reload(lvl)
-	var from := Vector2(s.x, ground - 30.0)
+	var from := Vector2(s.x, base_y(s) - 30.0)
 	s.aim = (at - from).normalized()
 	var sp := 650.0 + 90.0 * (lvl - 1)
 	shells.append({"p": from + s.aim * 22.0, "to": at, "v": s.aim * sp, "r": cannon_radius(lvl), "dmg": cannon_damage(lvl)})
@@ -550,7 +624,7 @@ func step(dt: float) -> Array:
 		earned += bonus
 		for s in slots:
 			if s.kind != "":
-				s.hp = BUILD_HP[s.kind] + int(s.lvl) / 2
+				s.hp = max_hp(s)
 		ev.append(["wave_clear", wave, bonus])
 		state = "prep"
 		prep_t = PREP_TIME
@@ -745,7 +819,7 @@ func _step_shells(dt: float, ev: Array) -> void:
 func _step_auto(_dt: float, ev: Array) -> void:
 	for s in slots:
 		if s.kind == "auto" and float(s.reload) <= 0.0 and not planes.is_empty():
-			var from3 := Vector2(s.x, ground - 30.0)
+			var from3 := Vector2(s.x, base_y(s) - 30.0)
 			var tgt = null
 			var td := INF
 			for p in planes:
@@ -764,7 +838,7 @@ func _step_auto(_dt: float, ev: Array) -> void:
 				shells.append({"p": from3 + s.aim * 18.0, "to": to, "v": s.aim * sp3, "r": 30.0 + 6.0 * (lvl3 - 1), "dmg": 1 if lvl3 < 3 else 2})
 				ev.append(["auto"])
 		elif s.kind == "flak" and float(s.reload) <= 0.0:
-			var from := Vector2(s.x, ground - 26.0)
+			var from := Vector2(s.x, base_y(s) - 26.0)
 			var rng_r := flak_range(s.lvl)
 			var best = null
 			var best_d := rng_r
@@ -793,7 +867,7 @@ func _step_auto(_dt: float, ev: Array) -> void:
 					if p.boss:
 						break
 			s.reload = 4.5 - 0.8 * (int(s.lvl) - 1)
-			var from2 := Vector2(s.x, ground - 30.0)
+			var from2 := Vector2(s.x, base_y(s) - 30.0)
 			sams.append({"p": from2, "v": Vector2(0, -260), "target": target, "dmg": 3 + 2 * (int(s.lvl) - 1)})
 			ev.append(["sam"])
 
@@ -856,7 +930,7 @@ func _step_defence(dt: float, ev: Array) -> void:
 					s.reload = maxf(float(s.reload), 0.5)
 			"drone", "tower":
 				if s.kind == "tower" and float(s.get("mg", 0.0)) <= 0.0:
-					var top := Vector2(float(s.x), ground - 92.0)
+					var top := Vector2(float(s.x), base_y(s) - (20.0 if s.fort else 92.0))
 					var t = _nearest_threat(top, tower_range(s.lvl))
 					if t != null:
 						s.mg = tower_reload(s.lvl)
@@ -868,7 +942,7 @@ func _step_defence(dt: float, ev: Array) -> void:
 				var bay: bool = s.kind == "drone" or int(s.lvl) >= 3
 				if bay and busy and float(s.reload) <= 0.0 and not _has_drone(i):
 					var lv: int = s.lvl if s.kind == "drone" else 1
-					var home := Vector2(float(s.x), ground - (96.0 if s.kind == "tower" else 20.0))
+					var home := Vector2(float(s.x), base_y(s) - (96.0 if s.kind == "tower" and not s.fort else 20.0))
 					drones.append({"slot": i, "p": home, "ammo": drone_ammo(lv), "fire_t": 0.6,
 						"home": false, "dmg": drone_damage(lv), "base": home})
 					ev.append(["drone_out"])

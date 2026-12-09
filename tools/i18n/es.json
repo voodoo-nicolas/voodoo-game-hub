@@ -15000,5 +15000,17 @@
  "SUDOKU": "SUDOKU",
  "NEW PUZZLE": "NUEVO SUDOKU",
  "📊 By difficulty": "📊 Por dificultad",
- "Points for each correct square, minus mistakes, plus a time bonus, times the difficulty (Expert ×3).": "Puntos por cada casilla correcta, menos los errores, más un extra por tiempo, por la dificultad (Experto ×3)."
+ "Points for each correct square, minus mistakes, plus a time bonus, times the difficulty (Expert ×3).": "Puntos por cada casilla correcta, menos los errores, más un extra por tiempo, por la dificultad (Experto ×3).",
+ "Classic Mode": "Modo Clásico",
+ "6 missions: build, upgrade, beat the boss": "6 misiones: construye, mejora, vence al jefe",
+ "Harbour Docks": "Muelles del puerto",
+ "Capital Siege": "Asedio a la capital",
+ "Sky Battleship": "Acorazado del cielo",
+ "Mothership": "Nave nodriza",
+ "The capital under siege: every enemy at once and the Mothership.": "La capital bajo asedio: todos los enemigos a la vez y la Nave nodriza.",
+ "🔥 RELOADED: six missions, from farm fields at dusk to a capital under siege. Planes fly over and drop bombs or fire missiles.": "🔥 RELOADED: seis misiones, desde los campos al atardecer hasta una capital bajo asedio. Los aviones pasan y sueltan bombas o disparan misiles.",
+ "Fortified rooftop": "Azotea fortificada",
+ "Up on a roof: holds a fortified tower, and anything built here is armoured (+2 HP).": "En lo alto de un tejado: admite una torre fortificada, y todo lo que construyas aquí está blindado (+2 PV).",
+ "Moonlit docks: fortified crane tops, gunships and a sky battleship.": "Muelles bajo la luna: grúas fortificadas, helicópteros de combate y un acorazado del cielo.",
+ "RELOADED: from Riverside City on, some rooftops are fortified build pads (🏰). Only they can hold a fortified tower, and anything built up there is armoured (+2 HP).": "RELOADED: desde Ciudad del río, algunas azoteas son bases fortificadas (🏰). Solo en ellas cabe una torre fortificada, y todo lo que construyas allí arriba está blindado (+2 PV)."
 }
