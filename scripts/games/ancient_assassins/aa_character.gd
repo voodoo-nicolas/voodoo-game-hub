@@ -373,6 +373,10 @@ var _ov_w := 0.0
 var _ov_off := false
 var _spin := 0.0
 var _idle_clip := "idle"
+## Menus and the Shop (owner 2026-12-09: she leaned forward there): her stance is dropped and
+## her back and head are pulled straight while she stands.
+var upright := false
+const UPRIGHT := {"spine_01": Vector3(6, 0, 0), "spine_03": Vector3(4, 0, 0), "Head": Vector3(6, 0, 0)}
 var _hair_tint := Color("2a1a10")
 
 func build(ch: Dictionary, skull: bool = false) -> void:
@@ -484,18 +488,9 @@ func _dress(ch: Dictionary) -> void:
 		return
 	# Pleated war skirt (pteruges) and a gold belt, on the hips.
 	var hips := _attach("pelvis")
-	var n := 12
-	for k in n:
-		var a := TAU * k / n
-		var strip := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.085, 0.29, 0.012)
-		strip.mesh = bm
-		strip.material_override = _mat(c1 if k % 2 == 0 else c1.darkened(0.25), 0.7)
-		var out := Vector3(sin(a) * 0.175, 0, cos(a) * 0.135)
-		var b := Basis(Vector3.UP, a).rotated(Vector3(cos(a), 0, -sin(a)), 0.22)
-		var centre := Vector3(0, 0.81, -0.03) + out
-		_place(hips, strip, "pelvis", Transform3D(b, centre))
+	# Was 12 loose box strips (owner 2026-12-09: the skirts look bad): now one cloth with deep
+	# pleats that follows her hips, in her colours, with a gold hem.
+	_skirt(hips, 0.23, 0.65, c1, c1.darkened(0.3), Color("e8b84a"), 0.99, false, 14)
 	var belt := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.15
@@ -1218,8 +1213,12 @@ func _pose_step(delta: float) -> void:
 	_stance_w = move_toward(_stance_w, want, delta * 3.0)
 	var d := {}
 	if _stance_w > 0.001:
-		for b in _stance:
-			d[b] = (_stance[b] as Vector3) * _stance_w
+		if upright:
+			for b in UPRIGHT:
+				d[b] = (UPRIGHT[b] as Vector3) * _stance_w
+		else:
+			for b in _stance:
+				d[b] = (_stance[b] as Vector3) * _stance_w
 	if _ov != "":
 		_ov_t += delta
 		var dance := _ov.begins_with("d:")
