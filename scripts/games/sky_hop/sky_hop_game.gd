@@ -24,6 +24,9 @@ const SAVE_PATH := "user://sky_hop_save.json"
 const RL_PATH := "user://sky_hop_reloaded.json"
 const Tower = preload("res://scripts/games/sky_hop/sky_hop_tower.gd")
 const World = preload("res://scripts/games/sky_hop/sky_hop_world.gd")
+const SoundLib = preload("res://scripts/games/sky_hop/sound_lib.gd")   # shared recorded sounds (2026-12-09)
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # STANDARDS §18; APK-side, load() guarded
+var cloud: Node = null       # cloud copy of RL_PATH (Reloaded level + Landing pick)
 const POWER_NAMES := {"rocket": "🚀 Rocket!", "shield": "🛡 Shield!", "feather": "🪶 Feather jumps!", "magnet": "🧲 Ring magnet!", "heart": "❤ Extra heart!"}
 
 const KIND_COLORS := {"plain": Color("29e6ff"), "move": Color("9b4dff"), "crumble": Color("ff4f9a"), "spring": Color("7dff3a")}
@@ -58,12 +61,34 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = ShEngine.new()
 	tower = Tower.new()
+	_load_rl()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("sky_hop", RL_PATH, _rl_score, _on_cloud_progress)
+		add_child(cloud)
+	_build_ui()
+	engine.reset()
+
+func _load_rl() -> void:
 	var d = SaveUtil.read(RL_PATH)
 	if d is Dictionary:
 		rl["level"] = maxi(1, int(d.get("level", 1)))
 		rl["pick"] = "reloaded" if str(d.get("pick", "classic")) == "reloaded" else "classic"
-	_build_ui()
-	engine.reset()
+
+func _write_rl() -> void:
+	SaveUtil.write(RL_PATH, rl)
+	if cloud:
+		cloud.saved()
+
+## Cloud save: the further Reloaded level wins.
+func _rl_score(d: Dictionary) -> int:
+	return int(d.get("level", 1))
+
+func _on_cloud_progress() -> void:
+	_load_rl()
+	if mode_switch:
+		mode_switch.set_meta("knob", 0.0 if rl.pick == "classic" else 1.0)
+		mode_switch.queue_redraw()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -213,7 +238,7 @@ func _set_pick(pick: String) -> void:
 	if pick == rl.pick:
 		return
 	rl["pick"] = pick
-	SaveUtil.write(RL_PATH, rl)
+	_write_rl()
 	_sfx("tap")
 	var tw := mode_switch.create_tween()
 	tw.tween_method(func(v: float) -> void:
@@ -287,6 +312,8 @@ func _begin() -> void:
 	if mode == "reloaded":
 		tower.reset(play_level)
 		world.build()
+		if info and info.has_method("level_start"):
+			info.level_start(play_level)   # STANDARDS §6b: fails on this level, shown when it is cleared
 		_show_toast(tr(str(Tower.theme_of(tower.level).name)) + " · " + tr("Level %d") % tower.level)
 	else:
 		engine.reset()
@@ -345,7 +372,7 @@ func _process(delta: float) -> void:
 				squash = 0.5
 				_sfx("powerup")
 			"crumble":
-				_sfx("hit")
+				SoundLib.play(self, "impact/plank_medium", -4.0)
 			"over":
 				_game_over()
 	score_label.text = str(engine.score())
@@ -357,17 +384,17 @@ func _process_reloaded(delta: float, s: float) -> void:
 		match e:
 			"bounce":
 				world.bounce()
-				_sfx("jump")
+				SoundLib.play(self, "impact/footstep_grass", -8.0)
 			"spring":
 				world.bounce()
 				world.flash_mushroom(tower.last_land)
 				_sfx("powerup")
 			"crumble":
-				_sfx("hit")
+				SoundLib.play(self, "impact/plank_medium", -4.0)
 			"coin":
-				_sfx("pickup")
+				SoundLib.play(self, "reward/coin_short", -6.0)
 			"hurt", "fall":
-				_sfx("hit")
+				SoundLib.play(self, "impact/metal_medium" if e == "hurt" else "impact/soft_medium", -2.0)
 				_vibrate(80)
 				_show_toast(tr("Ouch!") if e == "hurt" else tr("You fell!"))
 			"shield":
@@ -379,7 +406,7 @@ func _process_reloaded(delta: float, s: float) -> void:
 				_game_over()
 			_:
 				if str(e).begins_with("power:"):
-					_sfx("powerup")
+					SoundLib.play(self, "reward/powerup", -4.0)
 					_show_toast(tr(POWER_NAMES.get(str(e).substr(6), "")))
 	world.update(delta)
 	_update_score()
@@ -395,10 +422,11 @@ func _level_won() -> void:
 	var lv: int = tower.level
 	if lv + 1 > int(rl.level):
 		rl["level"] = lv + 1
-		SaveUtil.write(RL_PATH, rl)
+		_write_rl()
 	var msg := tr("Level %d cleared!") % lv + "\n" + tr("Rings: %d") % tower.coins + "\n" + tr("Score: %d") % tower.score()
 	if info:
 		info.add("Towers climbed")
+		info.celebrate(tr("Level %d cleared!") % lv)
 		info.high("Best level (Reloaded)", lv)
 		if info.high("Best score", tower.score()):
 			msg += "\n" + tr("New best!")
@@ -421,6 +449,8 @@ func _game_over() -> void:
 	if mode == "reloaded":
 		msg = tr("Out of hearts!") + "\n" + tr("Level %d: %d%% of the tower") % [tower.level, int(tower.progress() * 100.0)]
 	if info:
+		if mode == "reloaded" and info.has_method("fail"):
+			info.fail()
 		info.add("Games played")
 		if info.high("Best score", sc):
 			msg += "\n" + tr("New best!")
