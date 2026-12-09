@@ -23,7 +23,7 @@ var home
 var engine
 var started := false
 var mode := "campaign"      # campaign / daily
-var progress := {"level": 1, "stars": {}, "daily": "", "streak": 0}
+var progress := {"level": 1, "stars": {}, "best": {}, "daily": "", "streak": 0}
 var skin := "classic"
 
 var anim_from := Vector2.ZERO   # ball tile position being animated
@@ -37,6 +37,10 @@ var swiping := false
 var queued := Vector2i.ZERO
 var clock := 0.0
 var won_t := -1.0
+var ball_rot := Basis()          # the ball's spin: dots on its skin turn as it rolls
+var last_bp := Vector2.ZERO      # ball tile position last frame (to roll by the distance moved)
+const BALL_R := 0.34             # ball radius in tiles
+const BALL_DOTS := [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0)]
 
 var field: Control
 var title_label: Label
@@ -136,6 +140,7 @@ func _build_ui() -> void:
 		"logo": _draw_home_logo,
 		"modes": [
 			{"text": "▶  " + tr("Levels"), "action": _start_campaign},
+			{"text": tr("📋 Level Select"), "sub": "Replay any level you have reached", "action": _open_level_select, "card": true},
 			{"text": "📅  " + tr("Daily maze"), "sub": "A new one every day", "action": _start_daily},
 		],
 		"save_path": SAVE_PATH,
@@ -172,6 +177,40 @@ static func _today() -> String:
 func _start_campaign() -> void:
 	mode = "campaign"
 	_start_level(int(progress.level))
+
+# ---------- level select ----------
+
+func _open_level_select() -> void:
+	var parts: Array = home.card(tr("📋 Level Select"))
+	var body: VBoxContainer = parts[1]
+	var reached := clampi(int(progress.level), 1, MpEngine.MAX_LEVEL)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	body.add_child(grid)
+	for n in range(1, reached + 1):
+		var b := Button.new()
+		var st := int(progress.stars.get(str(n), 0))
+		var best := int(progress.best.get(str(n), 0))
+		var txt := str(n)
+		if st > 0:
+			txt += "\n" + "★".repeat(st) + "☆".repeat(3 - st)
+		if best > 0:
+			txt += "\n" + tr("Moves %d") % best
+		b.text = txt
+		b.add_theme_font_size_override("font_size", 20)
+		b.custom_minimum_size = Vector2(0, 96)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_pick_level.bind(n, parts[0]))
+		grid.add_child(b)
+	home.show_card(parts[0])
+
+func _pick_level(n: int, card: Control) -> void:
+	home.close_card(card)
+	SaveUtil.delete(SAVE_PATH)
+	mode = "campaign"
+	home.play_now(_start_level.bind(n))
 
 func _start_daily() -> void:
 	mode = "daily"
@@ -268,12 +307,14 @@ func _roll(d: Vector2i) -> void:
 	anim_path = path
 	anim_len = float(path.size())
 	anim_t = 0.0
+	last_bp = anim_from
 	_update()
 
 func _undo() -> void:
 	if not started or won_t >= 0.0 or anim_t < 1.0:
 		return
 	if engine.undo():
+		last_bp = Vector2(engine.ball)
 		shown_paint = engine.paint.duplicate()
 		_update()
 		field.queue_redraw()
@@ -293,6 +334,7 @@ func _help_show() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	var was_moving := anim_t < 1.0
 	if anim_t < 1.0:
 		anim_t = minf(1.0, anim_t + delta * ROLL_SPEED / maxf(1.0, anim_len))
 		var passed := int(floor(anim_t * anim_len))
@@ -306,9 +348,21 @@ func _process(delta: float) -> void:
 				var q := queued
 				queued = Vector2i.ZERO
 				_roll(q)
+	_spin_ball(was_moving)
 	if won_t >= 0.0:
 		won_t += delta
 	field.queue_redraw()
+
+## Turns the ball by the distance it rolled this frame (no slip: angle = distance / radius).
+func _spin_ball(was_moving: bool) -> void:
+	var bp := anim_from.lerp(anim_to, anim_t) if anim_t < 1.0 else Vector2(engine.ball)
+	var dv := bp - last_bp
+	last_bp = bp
+	if not was_moving or dv.length() < 0.0001 or dv.length() > 3.0:
+		return
+	# Screen x right, y down, z toward the viewer: the top of the ball moves with it.
+	var axis := Vector3(-dv.y, dv.x, 0.0).normalized()
+	ball_rot = (Basis(axis, dv.length() / BALL_R) * ball_rot).orthonormalized()
 
 func _check_win() -> void:
 	if not engine.all_painted() or won_t >= 0.0:
@@ -330,6 +384,8 @@ func _check_win() -> void:
 		var key := str(engine.level)
 		var best := maxi(int(progress.stars.get(key, 0)), st)
 		progress.stars[key] = best
+		var bm := int(progress.best.get(key, 0))
+		progress.best[key] = engine.moves if bm <= 0 else mini(bm, engine.moves)
 		if engine.level >= int(progress.level):
 			progress.level = mini(engine.level + 1, MpEngine.MAX_LEVEL)
 		if info:
@@ -414,16 +470,30 @@ func _draw_field() -> void:
 	# The ball, with a short smear behind it while rolling.
 	var bp := anim_from.lerp(anim_to, anim_t) if anim_t < 1.0 else Vector2(engine.ball)
 	var centre := o + (bp + Vector2(0.5, 0.5)) * t
-	if anim_t < 1.0:
-		var back := (anim_to - anim_from).normalized()
-		for i in 4:
-			field.draw_circle(centre - back * t * 0.25 * (i + 1), t * (0.3 - i * 0.05), Color(pal.ball, 0.15))
-	field.draw_circle(centre + Vector2(t * 0.06, t * 0.08), t * 0.36, Color(0, 0, 0, 0.35))
-	field.draw_circle(centre, t * 0.34, pal.ball)
-	field.draw_circle(centre - Vector2(t, t) * 0.1, t * 0.1, Color(1, 1, 1, 0.9))
+	_draw_ball(centre, t * BALL_R, pal)
 	if won_t >= 0.0:
 		var a := clampf(won_t * 2.0, 0.0, 1.0)
 		HomeKit.glow_text(field, field.size / 2.0, tr("Painted!"), 56, Color(pal.paint_b, a))
+
+## A shaded sphere sitting on the floor: contact shadow, dark rim to lit side,
+## coloured dots on its skin that turn with ball_rot, and a fixed shine.
+func _draw_ball(c: Vector2, r: float, pal: Dictionary) -> void:
+	field.draw_circle(c + Vector2(r * 0.18, r * 0.28), r * 1.0, Color(0, 0, 0, 0.30))
+	field.draw_circle(c + Vector2(r * 0.10, r * 0.16), r * 0.85, Color(0, 0, 0, 0.30))
+	var base: Color = pal.ball
+	var light := Vector2(-0.35, -0.4) * r   # light from the top left
+	for i in 5:
+		var k := float(i) / 4.0
+		field.draw_circle(c + light * k * 0.5, r * (1.0 - k * 0.55), base.darkened(0.45 * (1.0 - k)))
+	for i in BALL_DOTS.size():
+		var p: Vector3 = ball_rot * (BALL_DOTS[i] as Vector3)
+		if p.z <= 0.05:
+			continue   # on the far side
+		var col: Color = (pal.paint_a as Color) if i % 2 == 0 else (pal.paint_b as Color)
+		col = col.darkened(0.35 * (1.0 - p.z))
+		field.draw_circle(c + Vector2(p.x, p.y) * r * 0.78, r * 0.26 * (0.45 + 0.55 * p.z), col)
+	field.draw_circle(c + light * 0.55, r * 0.2, Color(1, 1, 1, 0.75))
+	field.draw_circle(c + light * 0.75, r * 0.08, Color(1, 1, 1, 0.95))
 
 func _draw_home_logo(c: Control) -> void:
 	var s := minf(c.size.x, c.size.y) / 6.0
