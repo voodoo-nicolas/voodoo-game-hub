@@ -250,7 +250,7 @@
     "maze_muncher": {"version": 14, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/maze_muncher.pck", "scene": "res://scenes/games/maze_muncher/maze_muncher.tscn", "updated": "2026-11-23"},
     "moon_lander": {"version": 12, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/moon_lander.pck", "scene": "res://scenes/games/moon_lander/moon_lander.tscn", "updated": "2026-11-23"},
     "stack_tower": {"version": 11, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/stack_tower.pck", "scene": "res://scenes/games/stack_tower/stack_tower.tscn", "updated": "2026-11-23"},
-    "sky_hop": {"version": 11, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sky_hop.pck", "scene": "res://scenes/games/sky_hop/sky_hop.tscn", "updated": "2026-11-23"},
+    "sky_hop": {"version": 12, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sky_hop.pck", "scene": "res://scenes/games/sky_hop/sky_hop.tscn", "updated": "2026-12-09"},
     "arrow_pop": {"version": 4, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/arrow_pop.pck", "scene": "res://scenes/games/arrow_pop/arrow_pop.tscn", "updated": "2026-12-02"},
     "flood_it": {"version": 13, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/flood_it.pck", "scene": "res://scenes/games/flood_it/flood_it.tscn", "updated": "2026-11-23"},
     "same_game": {"version": 12, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/same_game.pck", "scene": "res://scenes/games/same_game/same_game.tscn", "updated": "2026-12-02"},
