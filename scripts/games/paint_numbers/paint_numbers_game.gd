@@ -434,12 +434,14 @@ func _paint_at(p: Vector2) -> void:
 		_update()
 		_check_done()
 
-func _help_fill() -> void:
-	if not started:
-		return
+## Kit help action: true = it helped (one help is spent), false = nothing to fill.
+func _help_fill() -> bool:
+	if not started or engine.left_of(current) == 0:
+		return false
 	engine.fill_all(current)
 	_update()
 	_check_done()
+	return true
 
 func _check_done() -> void:
 	if not engine.done() or won_t >= 0.0:
