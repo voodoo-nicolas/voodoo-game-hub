@@ -2,6 +2,7 @@ extends Control
 
 const ChessEngine = preload("res://scripts/games/chess/chess_engine.gd")
 const HomeKit = preload("res://scripts/games/chess/home_kit.gd")
+const Carousel = preload("res://scripts/games/chess/chess_carousel.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -374,13 +375,22 @@ func _build_ui() -> void:
 func _build_home() -> void:
 	var modes: Array = []
 	for i in LEVELS.size():
-		modes.append({"text": ["🙂 Easy", "😐 Medium", "😈 Hard"][i], "row": "cpu",
+		modes.append({"key": ["easy", "medium", "hard"][i], "text": ["🙂 Easy", "😐 Medium", "😈 Hard"][i], "row": "cpu",
 			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_vs_cpu.bind(i)})
-	modes.append({"text": "👥 2 Players", "sub": "Take turns on one phone", "multi": true, "action": _new_two_player})
+	modes.append({"key": "local", "text": "👥 2 Players", "sub": "Take turns on one phone", "multi": true, "action": _new_two_player})
 	if online:
-		modes.append({"text": "🌐 Online", "sub": "Play a friend on another phone", "multi": true,
+		modes.append({"key": "online", "text": "🌐 Online", "sub": "Play a friend on another phone", "multi": true,
 			"color": HomeKit.PURPLE, "action": online.open_lobby})
 	home = HomeKit.new({
+		"landing": "carousel",  # carousel menus (games/chess/MENU_MAP.md); the stack Landing below is kept for old reference
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"no_rotate": true,  # portrait-locked
+		"records_more": [["📜 My Games", HomeKit.PURPLE, _open_archive]],
 		"help": preload("res://scripts/games/chess/chess_help.gd"),
 		"info": info,
 		"accent": HomeKit.GOLD,
@@ -431,7 +441,7 @@ func _add_clock_picker(box: Control) -> void:
 		b.pressed.connect(_on_clock_pick.bind(i))
 		grid.add_child(b)
 	box.add_child(grid)
-	box.add_child(HomeKit.label(tr("Minutes each + seconds added after every move. Bullet: 1+0, 2+1. Blitz: 3+0 to 5+3. Rapid: 10+0 to 15+10. Classical: 30 and 60. Run out of time and you lose. No limit: the clocks just count. Online games have no limit."), 21, HomeKit.DIM, true))
+	home._opt_note(box, tr("Minutes each + seconds added after every move. Bullet: 1+0, 2+1. Blitz: 3+0 to 5+3. Rapid: 10+0 to 15+10. Classical: 30 and 60. Run out of time and you lose. No limit: the clocks just count. Online games have no limit."))
 
 func _clock_name(i: int) -> String:
 	var p: Array = CLOCK_PRESETS[i]
@@ -459,8 +469,8 @@ func _add_panel_options(body: Control) -> void:
 		body.add_child(home.choice_row(["On", "Off"], 0 if progress.panel_on(key) else 1, _on_panel_pick.bind(key)))
 	body.add_child(HomeKit.label(tr("⟲ Takebacks"), 24, HomeKit.WHITE, true))
 	body.add_child(home.choice_row(["On", "Off"], 0 if progress.panel_on("takebacks") else 1, _on_panel_pick.bind("takebacks")))
-	body.add_child(HomeKit.label(tr("Takebacks work against the computer and on one phone. A game with a takeback doesn't change your rating or earn points."), 21, HomeKit.DIM, true))
-	body.add_child(HomeKit.label(tr("The evaluation bar shows who stands better (+ for White, − for Black). It is hidden in online games and lessons."), 21, HomeKit.DIM, true))
+	home._opt_note(body, tr("Takebacks work against the computer and on one phone. A game with a takeback doesn't change your rating or earn points."))
+	home._opt_note(body, tr("The evaluation bar shows who stands better (+ for White, − for Black). It is hidden in online games and lessons."))
 
 func _on_panel_pick(i: int, key: String) -> void:
 	progress.set_panel(key, i == 0)
