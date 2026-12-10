@@ -235,6 +235,7 @@ func _start(i: int) -> void:
 
 func _begin() -> void:
 	started = true
+	painting = false
 	won_t = -1.0
 	end_dialog.visible = false
 	current = 2 if engine.colors.size() > 1 else 1
@@ -296,6 +297,10 @@ func _on_field_input(event: InputEvent) -> void:
 		if painting:
 			_paint_at(event.position)
 	elif event is InputEventMouseMotion and painting:
+		# Release can land outside the field (e.g. on the end dialog), so trust the real button state.
+		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			painting = false
+			return
 		_paint_at(event.position)
 
 func _paint_at(p: Vector2) -> void:
