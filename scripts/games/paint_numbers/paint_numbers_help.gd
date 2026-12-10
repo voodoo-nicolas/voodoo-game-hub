@@ -7,7 +7,7 @@ const TITLE := "Paint by Numbers"
 const GOAL := "Paint every square in its numbered colour and reveal the picture."
 const HOW := [
 	"Every square shows the number of its colour. The numbered colours are along the bottom.",
-	"Tap a colour, then tap or drag over the squares with its number. The squares of the picked number are tinted blue so they are easy to find.",
+	"Tap a colour, then tap one square with its number: every connected square of that colour fills in at once. The squares of the picked number are tinted blue so they are easy to find.",
 	"A square painted in the wrong colour shows a red line and counts as a mistake: paint it again with the right colour.",
 	"A colour shows ✓ when all its squares are done. The picture is finished when every square is right.",
 	"Stars: 3 with no mistakes, 2 with up to 3, 1 otherwise.",

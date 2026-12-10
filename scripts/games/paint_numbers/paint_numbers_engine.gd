@@ -62,6 +62,37 @@ func paint(x: int, y: int, n: int) -> String:
 	mistakes += 1
 	return "wrong"
 
+## Fills every cell connected (4-way) to (x, y) that shares its target number
+## with colour n. Only a correct colour spreads; returns the "ok" cell count.
+func flood(x: int, y: int, n: int) -> int:
+	if x < 0 or y < 0 or x >= w or y >= h:
+		return 0
+	var t: int = target[y * w + x]
+	if t != n:
+		return 0
+	var k := 0
+	var stack: Array = [y * w + x]
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	seen[y * w + x] = 1
+	while not stack.is_empty():
+		var i: int = stack.pop_back()
+		if filled[i] != t:
+			filled[i] = t
+			k += 1
+		var cx := i % w
+		var cy := i / w
+		for d in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+			var nx: int = cx + d[0]
+			var ny: int = cy + d[1]
+			if nx < 0 or ny < 0 or nx >= w or ny >= h:
+				continue
+			var j := ny * w + nx
+			if seen[j] == 0 and target[j] == t:
+				seen[j] = 1
+				stack.append(j)
+	return k
+
 func left_of(n: int) -> int:
 	var k := 0
 	for i in target.size():

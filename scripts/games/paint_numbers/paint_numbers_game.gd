@@ -306,7 +306,14 @@ func _on_field_input(event: InputEvent) -> void:
 func _paint_at(p: Vector2) -> void:
 	var g := _geom()
 	var c: Vector2 = (p - g.o) / g.cell
-	var res: String = engine.paint(int(floor(c.x)), int(floor(c.y)), current)
+	var cx := int(floor(c.x))
+	var cy := int(floor(c.y))
+	var res := ""
+	# Right colour: the whole connected patch of that colour fills at once.
+	if engine.flood(cx, cy, current) > 0:
+		res = "ok"
+	else:
+		res = engine.paint(cx, cy, current)
 	if res == "ok":
 		_sfx("place")
 	elif res == "wrong":
