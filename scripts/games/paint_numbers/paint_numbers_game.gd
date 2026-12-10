@@ -27,6 +27,14 @@ var painting := false
 var progress := {"done": {}}   # picture index -> stars
 var skin := "classic"
 var won_t := -1.0
+var zoom := 1.0
+var pan := Vector2.ZERO
+var press_pos := Vector2.ZERO
+var pressing := false
+var moved := false
+var touches := {}
+var pinch_d := 0.0
+var thumbs := {}
 
 var field: Control
 var title_label: Label
@@ -84,6 +92,17 @@ func _build_ui() -> void:
 	field.gui_input.connect(_on_field_input)
 	field.resized.connect(field.queue_redraw)
 	root.add_child(field)
+	var zb := VBoxContainer.new()
+	zb.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	zb.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	field.add_child(zb)
+	for z in [["+", 1.4], ["−", 1.0 / 1.4], ["⤢", 0.0]]:
+		var zbtn := Button.new()
+		zbtn.text = z[0]
+		zbtn.custom_minimum_size = Vector2(60, 60)
+		zbtn.focus_mode = Control.FOCUS_NONE
+		zbtn.pressed.connect(_zoom_by.bind(float(z[1])))
+		zb.add_child(zbtn)
 	var pm := MarginContainer.new()
 	pm.add_theme_constant_override("margin_left", 12)
 	pm.add_theme_constant_override("margin_right", 12)
@@ -179,7 +198,7 @@ func _open_gallery() -> void:
 		c.queue_free()
 	for i in Pics.count():
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(200, 230)
+		b.custom_minimum_size = Vector2(200, 260)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_pick.bind(i))
 		var thumb := Control.new()
@@ -198,21 +217,36 @@ func _pick(i: int) -> void:
 	gallery.visible = false
 	_start(i)
 
-func _draw_thumb(c: Control, i: int) -> void:
+func _thumb_tex(i: int, done: bool) -> ImageTexture:
+	var key := "%d_%d" % [i, 1 if done else 0]
+	if thumbs.has(key):
+		return thumbs[key]
 	var e := PnEngine.new()
 	e.load_picture(i)
-	var done: bool = progress.done.has(str(i))
-	var cell := minf((c.size.x - 20) / e.w, (c.size.y - 50) / e.h)
-	var o := Vector2((c.size.x - cell * e.w) / 2.0, 10)
+	var img := Image.create(e.w, e.h, false, Image.FORMAT_RGB8)
 	for y in e.h:
 		for x in e.w:
 			var col: Color = e.colors[e.number_at(x, y) - 1]
 			if not done:
 				var g := col.get_luminance()
 				col = Color(g, g, g).lerp(Color(0.5, 0.5, 0.55), 0.6)
-			c.draw_rect(Rect2(o + Vector2(x, y) * cell, Vector2(cell, cell)), col)
-	var label := tr(e.name()) + ("  " + "★".repeat(int(progress.done[str(i)])) if done else "")
-	c.draw_string(ThemeDB.fallback_font, Vector2(0, c.size.y - 12), label, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 20, Color.WHITE)
+			img.set_pixel(x, y, col)
+	var tex := ImageTexture.create_from_image(img)
+	thumbs[key] = tex
+	return tex
+
+func _draw_thumb(c: Control, i: int) -> void:
+	var rows: Array = Pics.PICTURES[i].rows
+	var pw: int = str(rows[0]).length()
+	var ph: int = rows.size()
+	var done: bool = progress.done.has(str(i))
+	var cell := minf((c.size.x - 20) / pw, (c.size.y - 64) / ph)
+	var o := Vector2((c.size.x - cell * pw) / 2.0, 10)
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	c.draw_texture_rect(_thumb_tex(i, done), Rect2(o, Vector2(pw, ph) * cell), false)
+	var label := tr(Pics.PICTURES[i].name) + ("  " + "★".repeat(int(progress.done[str(i)])) if done else "")
+	c.draw_string(ThemeDB.fallback_font, Vector2(0, c.size.y - 32), label, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 20, Color.WHITE)
+	c.draw_string(ThemeDB.fallback_font, Vector2(0, c.size.y - 10), tr(Pics.TIER_NAMES[Pics.tier(i)]), HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 16, Color(1.0, 0.85, 0.4))
 
 # ---------- flow ----------
 
@@ -236,6 +270,10 @@ func _start(i: int) -> void:
 func _begin() -> void:
 	started = true
 	painting = false
+	pressing = false
+	zoom = 1.0
+	pan = Vector2.ZERO
+	touches.clear()
 	won_t = -1.0
 	end_dialog.visible = false
 	current = 2 if engine.colors.size() > 1 else 1
@@ -284,24 +322,98 @@ func _update() -> void:
 			b.get_child(0).queue_redraw()
 	field.queue_redraw()
 
+func _fit_cell() -> float:
+	var s := field.size
+	return minf((s.x - 24.0) / engine.w, (s.y - 24.0) / engine.h)
+
+func _max_zoom() -> float:
+	return maxf(1.0, 56.0 / maxf(1.0, _fit_cell()))
+
+func _clamp_pan() -> void:
+	var s := field.size
+	var span := Vector2(engine.w, engine.h) * _fit_cell() * zoom
+	for a in 2:
+		var slack := maxf(0.0, (span[a] - s[a]) / 2.0 + 12.0)
+		pan[a] = clampf(pan[a], -slack, slack)
+
 func _geom() -> Dictionary:
 	var s := field.size
-	var cell := minf((s.x - 24.0) / engine.w, (s.y - 24.0) / engine.h)
-	return {"cell": cell, "o": (s - Vector2(engine.w, engine.h) * cell) / 2.0}
+	var cell := _fit_cell() * zoom
+	return {"cell": cell, "o": (s - Vector2(engine.w, engine.h) * cell) / 2.0 + pan}
+
+func _zoom_at(factor: float, at: Vector2) -> void:
+	var before := _geom()
+	var world: Vector2 = (at - before.o) / before.cell
+	zoom = clampf(zoom * factor, 1.0, _max_zoom())
+	var cell := _fit_cell() * zoom
+	var o0 := (field.size - Vector2(engine.w, engine.h) * cell) / 2.0
+	pan = at - world * cell - o0
+	if zoom <= 1.001:
+		pan = Vector2.ZERO
+	_clamp_pan()
+	field.queue_redraw()
+
+func _zoom_by(factor: float) -> void:
+	if engine.w == 0:
+		return
+	if factor == 0.0:
+		zoom = 1.0
+		pan = Vector2.ZERO
+		field.queue_redraw()
+		return
+	_zoom_at(factor, field.size / 2.0)
 
 func _on_field_input(event: InputEvent) -> void:
 	if not started or won_t >= 0.0:
 		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		painting = event.pressed
-		if painting:
-			_paint_at(event.position)
-	elif event is InputEventMouseMotion and painting:
-		# Release can land outside the field (e.g. on the end dialog), so trust the real button state.
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			touches[event.index] = event.position
+		else:
+			touches.erase(event.index)
+		pinch_d = 0.0
+		if touches.size() >= 2:
+			moved = true
+		return
+	if event is InputEventScreenDrag:
+		touches[event.index] = event.position
+		if touches.size() == 2:
+			var pts: Array = touches.values()
+			var d: float = (pts[0] - pts[1]).length()
+			if pinch_d > 0.0 and d > 0.0:
+				_zoom_at(d / pinch_d, (pts[0] + pts[1]) / 2.0)
+			pinch_d = d
+			moved = true
+		return
+	if event is InputEventMagnifyGesture:
+		_zoom_at(event.factor, event.position)
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			_zoom_at(1.25, event.position)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			_zoom_at(1.0 / 1.25, event.position)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				pressing = true
+				moved = touches.size() >= 2
+				press_pos = event.position
+			elif pressing:
+				pressing = false
+				# A tap paints; a drag pans (when zoomed in) or does nothing.
+				if not moved and touches.size() < 2:
+					_paint_at(event.position)
+	elif event is InputEventMouseMotion and pressing:
+		# The release can land outside the field (e.g. on the end dialog): trust the real button state.
 		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
-			painting = false
+			pressing = false
 			return
-		_paint_at(event.position)
+		if not moved and event.position.distance_to(press_pos) > 12.0:
+			moved = true
+		if moved and zoom > 1.001 and touches.size() < 2:
+			pan += event.relative
+			_clamp_pan()
+			field.queue_redraw()
 
 func _paint_at(p: Vector2) -> void:
 	var g := _geom()
@@ -372,8 +484,13 @@ func _draw_field() -> void:
 	var fs := int(clampf(cell * 0.5, 9.0, 26.0))
 	var done := won_t >= 0.0
 	field.draw_rect(Rect2(o - Vector2(6, 6), Vector2(engine.w, engine.h) * cell + Vector2(12, 12)), Color(0.12, 0.12, 0.16))
-	for y in engine.h:
-		for x in engine.w:
+	var x0 := maxi(0, int(floor(-o.x / cell)))
+	var x1 := mini(engine.w - 1, int(floor((field.size.x - o.x) / cell)))
+	var y0 := maxi(0, int(floor(-o.y / cell)))
+	var y1 := mini(engine.h - 1, int(floor((field.size.y - o.y) / cell)))
+	var numbers: bool = cell >= 13.0
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
 			var r := Rect2(o + Vector2(x, y) * cell, Vector2(cell, cell))
 			var n: int = engine.number_at(x, y)
 			var f: int = engine.filled[y * engine.w + x]
@@ -381,17 +498,19 @@ func _draw_field() -> void:
 				field.draw_rect(r, engine.colors[n - 1])
 			elif f != 0:
 				field.draw_rect(r, Color(engine.colors[f - 1], 0.45))
-				field.draw_line(r.position + Vector2(4, 4), r.end - Vector2(4, 4), Color(0.85, 0.1, 0.1), 2.0)
+				if numbers:
+					field.draw_line(r.position + Vector2(4, 4), r.end - Vector2(4, 4), Color(0.85, 0.1, 0.1), 2.0)
 			else:
 				var hl := n == current
 				field.draw_rect(r, Color(0.92, 0.92, 0.95) if not hl else Color(0.78, 0.86, 1.0))
-				field.draw_string(font, r.position + Vector2(0, cell * 0.5 + fs * 0.35), str(n), HORIZONTAL_ALIGNMENT_CENTER, cell, fs, Color(0.35, 0.35, 0.4))
-	if not done:
+				if numbers:
+					field.draw_string(font, r.position + Vector2(0, cell * 0.5 + fs * 0.35), str(n), HORIZONTAL_ALIGNMENT_CENTER, cell, fs, Color(0.35, 0.35, 0.4))
+	if not done and cell >= 6.0:
 		var lines := PackedVector2Array()
-		for x in engine.w + 1:
-			lines.append_array([o + Vector2(x * cell, 0), o + Vector2(x * cell, engine.h * cell)])
-		for y in engine.h + 1:
-			lines.append_array([o + Vector2(0, y * cell), o + Vector2(engine.w * cell, y * cell)])
+		for x in range(x0, x1 + 2):
+			lines.append_array([o + Vector2(x * cell, y0 * cell), o + Vector2(x * cell, (y1 + 1) * cell)])
+		for y in range(y0, y1 + 2):
+			lines.append_array([o + Vector2(x0 * cell, y * cell), o + Vector2((x1 + 1) * cell, y * cell)])
 		field.draw_multiline(lines, Color(0.6, 0.6, 0.66, 0.6), 1.0)
 
 func _draw_home_logo(c: Control) -> void:

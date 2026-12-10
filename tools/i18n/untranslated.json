@@ -1459,6 +1459,9 @@
  "bamboo:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
  ],
+ "bbbbbbbbbbbbbbbbbbbbbddddAAAAAAAAAAbbbbbbbbbbbbbbbbbbbbbbbbgggbbbbbbbbbbbbblllll": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
  "before:%d": [
   "scripts\\games\\ink_ninja\\cutscene.gd"
  ],
@@ -1482,6 +1485,15 @@
  ],
  "catch a fish... but what do I do?": [
   "scripts\\games\\wilson\\wilson_game.gd"
+ ],
+ "ccccccccccccccccccccBBByyyttccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "cccccccclggggggggggllllllbbbAAAAAAAAccccccccccccccc........gggggggggggllllllllll": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "cccggcccccccccccccccBBByyyttccccccccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "chip_%d": [
   "scripts\\games\\video_poker\\video_poker_chips.gd"
@@ -1536,6 +1548,18 @@
  "duplicate recipe %s": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
+ "eeeeeeeeeeeeejjjjjjjjjjjjjjjjjjjjjjjjBBBBBBjjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeee": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "eeeeeeeeeeiiiicdddqqqBBByytdddwwwwiieeeeeeeeeeeeqqqqqqqqqqqqdddddddddddddddddddd": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "eejjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjBBBBBBBBBBjjjjuuuuuuuCCCCCCCjjjjjjjjjjjjjjjee": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "eellfffooooofAAwwddddqqqddddddddwweeeeeeeeeeeeeellfffffflllllllllllhhhhhhhhhhhhh": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
  "elk_%s_%d": [
   "scripts\\games\\wolf_pack\\wolf_pack_art.gd"
  ],
@@ -1547,6 +1571,24 @@
  ],
  "fast, agile": [
   "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
+ "ffffffffffAAAwwddqqttyyyyyyqqqddwwAAAAlleeeeeeeeqddddqqdddddddddddddddddwwwAAAAA": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "fffffffffllAwwwddqtttyBBBByyyyyyttttttttttttttttqqqqqqqqqqqddddddddddddddwwwwwwA": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "ffffffflllllwddddqqttyBBBBByyyyyytttttttttttttttttttqqqqqqqqdddddddddddddddwwwww": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "ffffffflllllwwdddqqttyBBBBByyyyyyttttttttttttttttttqqqqqqqqqddddddddddddddwwwwwA": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "ffffffflllllwwdddqqttyBBBBByyyyyyttttttttttttttttttttqqqqqqddddddddddddddwwwwwww": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "fffffffoffffAAwddqqtttyyyyqqqqddwwAAAlllleeeeeeeeellffffllllccccddwwwwwwwwAAAAAA": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "flashMs": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
@@ -1563,6 +1605,39 @@
  "get the day started": [
   "scripts\\games\\wilson\\wilson_engine.gd"
  ],
+ "ggccccccccggggg...gggggg.......ccccAAAAAAiiiiiiiiiiccccc.......ggggggg..gggggggg": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "ggggggCCxxxxxxxxxxxxzzzzzzzzCCCxxxxxxxxkkkgggggggggggggggggggggggggggggggggggggg": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "ggggggccccccccccccCCBBByyyttCCCccccccccccccccccccccccccccccccccccccccccccccccccc": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "ggggggccccccccccccccBBByyyttcccccccccccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiicccciiii": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "gggggggggggCCCCCCxxxzzzzzzzzCCCCxxxxxxgggggggggggggggggggggggggccccccccccccccccc": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "gggggggggggcCCCCCCxxzzzzzzzzCCCCCxxccggggggggggccccccccccccccccccccccccccccccccc": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "gggggggggggcccCCCCCCzzzzzzzzCCCCCccccccccccccccccccccccccccccccccccccccccccccccc": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "gggggggggggggggggg......AAAAAAAAAAAAbbbbbbbbgggggglllllllllgggggggggggg.........": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "ggggggggxxxxxxxxxxxxzzzzzzzzCCCCxxxxxxxggggggggggggggggggggggggggggggggggggggggg": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "ggggxxCCxxkxxxkkkkkyyyyyyyttCCxxxkkxxxxkkkkkgggggggggggggggggggggggggggggggggggg": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "ggkkxxCxxkkkkkkkkkkyBBByyyttxxxxkkkkxxkkkkkkkggggggggggggggggggggggggggggggggggg": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
  "godotengine.org (full licence text and engine third-party notices: Options > Credits & licences)": [
   "scripts\\common\\third_party.gd"
  ],
@@ -1577,6 +1652,18 @@
  ],
  "head%d": [
   "scripts\\games\\star_runner\\star_runner_world.gd"
+ ],
+ "ieellfffoooofAAwwwwwddddwwwwwwddwwwweellllleeelllffffffffoooooohhhhhhhhhhhhhhhhh": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "iiellfffffffoooooAAAAAAAAAAAooooooooooffffoooohhhhfffffffhhhaaaaaaaaaaaaaaaaaaaa": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "iiellfffffoffAAAAAAAwwwwwwAAwwwwweeeellffffeeffffffffffffhhhhhhhhaaaaaaaaahhaaaa": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "iiilfffffffffffffAAAAAAAAAAAAAAAAAAllllffffffffffffffffffhhhhaaaaaaaaaaaaaaaaaaa": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "in the menus": [
   "scripts\\hub\\hub.gd"
@@ -1596,11 +1683,41 @@
  "item without id": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
+ "jjjjkxxxxxxkkkkkkkjBBBByyyttxkkkkkkkkkkkkkkjjjjjjjjjjjjkkkkkwwwwwuuuuuuuuuuuuuuu": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
  "job_%s_": [
   "scripts\\games\\wilson\\wilson_castaway.gd"
  ],
+ "kkkkkxxxxkkkkkkkkkkBBBByyyttxxxkkkkkkkkkkkkkjjjjjjjjjjuuuuuuuuuuuuuuuuuuuuuuuuuu": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "kkkkxxxxxkkkkkkkkkkBBBByyyttxxxxkkkkkkkkkkkkkjjjjjuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
  "lantern:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+ ],
+ "lfffffooooofAAwwdqqqqttyyqqqqqddwwweeeeeeeeeeeeeeeellfffllllcccieellhhhhhhhooooo": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "lllccccccccll.........gggggggggAAAAAAAAAgggggggggggggggggggg............cccccccc": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "lllffffooooffAwwdqqqqqqqqqqqddddwwweeeeeeeeeeeeeeelllffflllliiiieellhhhhhhhhhhhh": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "lllleeeeeeeeiicddqqqqBBByytddddwwwiiieeeeeeeqqqqqqqqqqqqqqdddddddddddddddddddddd": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "llllllllleeewwdddqqqqBBByytqqddddwiiiieetttttqqqqqqqqqqqqddddddddddddddddwwwwwww": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "llllllllleeewwwddqqqqBBByytqqqddddtttttttttttttqqqqqqqqqqqddddddddddddddwwwwwwww": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "llllllllllllllllllllllbbbbbbbAAAAAAAAAAlllllllllllllllllllllllllllllllllllllgggg": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "lvl%d": [
   "scripts\\games\\color_sort\\color_sort_game.gd",
@@ -2061,6 +2178,9 @@
  ],
  "try X and X": [
   "scripts\\games\\creation\\creation_engine.gd"
+ ],
+ "uCCCCCCyyyyyyyyyyywwwwwwwuuuuuuuuuuuuuuuuuuuuyyyyyyyyyyyyyyyyyyyyyyyywwwwwwwuuuu": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "unsupported pack (format %d, flags %d)": [
   "scripts\\common\\catalog.gd"
