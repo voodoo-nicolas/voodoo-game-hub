@@ -7,7 +7,17 @@ extends RefCounted
 ## Each level is built from a seed: steeper rises and harder ledges the higher the level,
 ## so later levels need the Shop's upgrades (Jump Power, Double Jump...).
 
-enum { NORMAL, SPIKE, CRUMBLE, MOVING, BOUNCE, GOAL }
+enum { NORMAL, SPIKE, CRUMBLE, MOVING, BOUNCE, GOAL, ICE, CLOUD }
+
+## Worlds of 10 levels (owner 2026-12-09: "more variety in colours, traps"): each world has
+## its own colours (bouncy_ball_world.gd THEMES) and leans on one trap. New traps:
+## ICE (slippery, the ball keeps sliding), CLOUD (fades away and comes back),
+## saw blades that run along a ledge (touching one costs a heart).
+const WORLD_LEVELS := 10
+const WORLD_FAVOR := [-1, CRUMBLE, MOVING, ICE, SPIKE, CLOUD, BOUNCE, -2, ICE, -2]  # -2 = saw blades
+const CLOUD_CYCLE := 3.4
+const CLOUD_SOLID := 2.3
+const SAW_R := 0.45
 
 const R_PATH := 3.7                  # distance of the ball's path from the tower's axis
 const CIRC := TAU * R_PATH
@@ -22,6 +32,7 @@ const FALL_LIMIT := 7.0              # this far under the last safe ledge = a lo
 
 var level := 1
 var ledges: Array = []               # {s, w, y, kind, base_s, amp, spd, ph, t, gone, respawn, coin, got}
+var saws: Array = []                 # {li, s, y, amp, spd, ph}: blades running along ledge li
 var goal_y := 0.0
 var s := 0.0
 var y := 0.0
@@ -94,11 +105,20 @@ func reset(lv: int, heart_bonus := 0) -> void:
 	won = false
 	input = 0.0
 
+static func world_of(lv: int) -> int:
+	return int((maxi(1, lv) - 1) / WORLD_LEVELS)
+
+## Is a cloud ledge solid right now?
+func solid(l: Dictionary) -> bool:
+	return l.kind != CLOUD or fposmod(clock + float(l.ph), CLOUD_CYCLE) < CLOUD_SOLID
+
 ## The ledge path: a base ring, then ledges winding up left or right, with decoys.
 func _build(lv: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7919 * lv + 13
 	ledges.clear()
+	saws.clear()
+	var favor: int = WORLD_FAVOR[world_of(lv) % WORLD_FAVOR.size()]
 	ledges.append(_ledge(0.0, CIRC, 0.0, NORMAL))  # the ground ring all round the tower
 	var steps := mini(14 + lv * 2, 60)
 	var cs := 0.0
@@ -122,17 +142,33 @@ func _build(lv: int) -> void:
 			kind = MOVING
 		elif lv >= 1 and roll < 0.42 and not last_bounce and i < steps - 1:
 			kind = BOUNCE
+		elif lv >= 6 and roll < 0.50:
+			kind = ICE
+		elif lv >= 12 and roll < 0.56 and i > 0:
+			kind = CLOUD
+		# The world's own trap turns up more often.
+		if favor >= 0 and i > 0 and i < steps - 1 and rng.randf() < 0.3 and not (favor == BOUNCE and last_bounce):
+			kind = SPIKE if favor == SPIKE else favor
+		if kind == SPIKE:   # a spiked world: spikes stay decoys, the path ledge stays plain
+			kind = NORMAL
 		var w := rng.randf_range(maxf(1.3, 2.0 - lv * 0.02), 2.6 - minf(lv * 0.02, 0.6))
 		var l := _ledge(cs, w, cy, kind)
 		if kind == MOVING:
 			l.amp = rng.randf_range(0.7, 1.3)
 			l.spd = rng.randf_range(0.9, 1.4 + lv * 0.02)
 			l.ph = rng.randf() * TAU
+		if kind == CLOUD:
+			l.ph = rng.randf() * CLOUD_CYCLE
 		l.coin = rng.randf() < 0.45
 		ledges.append(l)
+		# Saw blades from level 8 (lots in the saw worlds), on wide plain ledges.
+		var saw_p := 0.45 if favor == -2 else (0.15 if lv >= 8 else 0.0)
+		if kind in [NORMAL, ICE] and w >= 1.9 and i > 1 and rng.randf() < saw_p:
+			saws.append({"li": ledges.size() - 1, "s": cs, "y": cy + SAW_R + 0.05, "amp": w * 0.5 - 0.2,
+				"spd": rng.randf_range(1.4, 2.0 + lv * 0.01), "ph": rng.randf() * TAU})
 		last_bounce = kind == BOUNCE
 		# A spiked decoy beside the path from level 2: don't land on it.
-		if lv >= 2 and rng.randf() < 0.35:
+		if lv >= 2 and rng.randf() < (0.6 if favor == SPIKE else 0.35):
 			var dside := -dir * (ds_abs + rng.randf_range(2.3, 3.0))  # well past the previous ledge
 			ledges.append(_ledge(fposmod(cs + dside, CIRC), 1.4, cy + rng.randf_range(-0.3, 0.4), SPIKE))
 	cs = fposmod(cs + dir * 2.2, CIRC)
@@ -178,14 +214,30 @@ func step(dt: float) -> Array:
 				l.respawn = 3.0
 				if ground == i:
 					ground = -1
+		elif l.kind == CLOUD and ground == i and not solid(l):
+			ground = -1
+			air_t = COYOTE
 		elif l.gone:
 			l.respawn -= dt
 			if l.respawn <= 0.0:
 				l.gone = false
 				l.t = -1.0
-	# Roll.
+	# Saw blades run back and forth along their ledge.
+	for sw in saws:
+		var ll: Dictionary = ledges[int(sw.li)]
+		sw.s = fposmod(float(ll.s) + sin(clock * float(sw.spd) + float(sw.ph)) * float(sw.amp), CIRC)
+		if hurt_t <= 0.0 and absf(wrap_d(s, sw.s)) < SAW_R + BALL_R * 0.7 and absf(y - float(sw.y)) < SAW_R + BALL_R * 0.7:
+			ev.append("spike")
+			vy = 7.0
+			ground = -1
+			air_t = COYOTE
+			_hurt(ev, false)
+			if over:
+				return ev
+	# Roll (ice: little grip, the ball keeps sliding).
 	var target := input * speed()
-	var acc := 30.0 if ground >= 0 else 16.0
+	var on_ice := ground >= 0 and int(ledges[ground].kind) == ICE
+	var acc := (5.0 if on_ice else 30.0) if ground >= 0 else 16.0
 	vs = move_toward(vs, target, acc * dt)
 	s = fposmod(s + vs * dt, CIRC)
 	rolled += vs * dt
@@ -217,7 +269,7 @@ func step(dt: float) -> Array:
 		if vy <= 0.0:
 			for i in ledges.size():
 				var l: Dictionary = ledges[i]
-				if l.gone:
+				if l.gone or not solid(l):
 					continue
 				var top: float = l.y + BALL_R
 				if prev_y >= top - 0.02 and y <= top and absf(wrap_d(s, l.s)) <= l.w * 0.5 + BALL_R * 0.3:
@@ -261,7 +313,9 @@ func _land(i: int, ev: Array) -> void:
 	extra_jump = 1 if double_jump else 0
 	best_y = maxf(best_y, l.y)
 	ev.append("land")
-	if l.kind == CRUMBLE:
+	if l.kind == CLOUD:
+		pass   # never a respawn point: it fades away
+	elif l.kind == CRUMBLE:
 		if l.t < 0.0:
 			l.t = 0.0
 			ev.append("crumble")

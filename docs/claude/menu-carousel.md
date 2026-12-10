@@ -42,7 +42,11 @@ class Menu extends Base:
 | Piece | Call | Notes |
 |---|---|---|
 | Screen root + router | `add_screen(id, type, hero, thread=true)` | registers with the kit; adds a `Thread` slot |
+<<<<<<< HEAD
+| ← corner | `corner(parent, "←", cb)` | 96 px (≥ 48 dp), role nav, placed top-left |
+=======
 | ← corner | `corner(parent, "←", cb)` | 96 px (48 dp), role nav, placed top-left |
+>>>>>>> origin/master
 | Title | `title(parent, text)` | fits its row at every text size, never clipped |
 | Buttons | `pill()`, `round_button()`, `icon()` (Landing, max 2), `go_button()` (green, dominant, named Start) |
 | Doors | `door_row(parent)` + `door(row, word, art, cb, sub)` | one label size per row; `mark(b, on)` = picked |

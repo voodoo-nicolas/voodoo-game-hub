@@ -8412,6 +8412,16 @@
    "ai_tool": "Gemini or ChatGPT (owner; which one not recorded)"
   },
   {
+   "file": "games/guess_person/cover_killer.jpg",
+   "what": "Guess the Killer Landing cover (Skull mode): the owner's Guess the Criminal cover with a drawn KILLER banner over the last word (tools/make_cover_killer.py)",
+   "source": "derived from games/guess_person/cover_criminal.jpg, 2026-12-09",
+   "author": "Viral (owner); banner drawn by script",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "date": "2026-12-09",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded)"
+  },
+  {
    "file": "games/guess_person/cover_criminal.jpg",
    "what": "Guess the Criminal Landing cover (Skull mode): title over a crowd of cartoon crooks",
    "source": "owner picture supplied in chat, 2026-12-01 (1200x900 JPG)",

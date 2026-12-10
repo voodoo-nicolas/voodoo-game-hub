@@ -223,6 +223,9 @@
  ") if T.core().has(scope) else T.t(": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
+ ") if g._crook() else kit.tr(": [
+  "scripts\\games\\guess_person\\guess_person_menu.gd"
+ ],
  ") if setup.mode == ": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
@@ -321,7 +324,8 @@
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
  "Ana": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts\\games\\guess_person\\guess_person_engine.gd",
+  "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "April": [
   "scripts\\account\\consent_screen.gd"
@@ -366,7 +370,8 @@
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
  "Ben": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts\\games\\guess_person\\guess_person_engine.gd",
+  "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Bien alimentado": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -496,10 +501,16 @@
  ],
  "Corner": [
   "scripts\\games\\sudoku\\menu_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\guess_person\\guess_person_menu.gd",
+  "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
  "Costumes": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+ ],
+ "Cover": [
+  "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Croquetas de cangrejo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -539,7 +550,9 @@
  "Doors": [
   "scripts\\games\\sudoku\\menu_carousel.gd",
   "scripts\\games\\sudoku\\sudoku_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
  "Doors2": [
   "scripts\\games\\sudoku\\sudoku_carousel.gd"
@@ -676,7 +689,8 @@
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
  "Hana": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts\\games\\guess_person\\guess_person_engine.gd",
+  "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Haz 3 tareas rápidas": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -701,7 +715,8 @@
  ],
  "Icons": [
   "scripts\\games\\sudoku\\sudoku_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Ilka": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -747,7 +762,10 @@
  ],
  "Keyword": [
   "scripts\\games\\sudoku\\menu_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\guess_person\\guess_person_menu.gd",
+  "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
  "Kim": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1000,6 +1018,9 @@
  ],
  "Raul": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Records": [
+  "scripts\\games\\tank_clash\\tank_clash_carousel.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
@@ -1269,6 +1290,7 @@
   "scripts\\games\\tower_drop\\home_kit.gd",
   "scripts\\games\\bouncy_ball\\home_kit.gd",
   "scripts\\games\\tank_clash\\home_kit.gd",
+  "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\wolf_pack\\home_kit.gd",
   "scripts\\games\\geometry_wars\\home_kit.gd",
   "scripts\\games\\star_runner\\home_kit.gd",
@@ -1298,7 +1320,8 @@
   "scripts\\games\\who_am_i\\home_kit.gd",
   "scripts\\games\\tarot\\home_kit.gd",
   "scripts\\games\\hue_hunt\\home_kit.gd",
-  "scripts\\games\\guess_person\\home_kit.gd"
+  "scripts\\games\\guess_person\\home_kit.gd",
+  "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
  "Tom": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"

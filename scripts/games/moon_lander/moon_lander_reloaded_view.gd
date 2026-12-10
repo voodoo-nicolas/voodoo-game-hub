@@ -1,17 +1,26 @@
 extends RefCounted
 
 ## Moon Lander RELOADED look: a camera that follows the lander (zooming out high
-## up), a deep-space sky with the Earth, two parallax ridges, shaded rock with
+## up), a layered sky in the world's colours (gradient, nebula clouds, stars,
+## the world's sky body: Earth, moons, a ringed planet, suns, a giant), four
+## parallax ridges fading into haze, shaded rock with
 ## strata, regolith specks, pads with blinking lights and a beacon beam,
 ## exhaust and dust particles, a ground shadow and a minimap.
 ## Cheap draw calls only for the many small things (rects, one polyline / polygon
 ## per layer): circles cost ~0.1 ms each in Godot 4.7 (CLAUDE.md gotchas).
 
-const SKY_TOP := Color("02030a")
-const SKY_LOW := Color("0d1330")
-const ROCK_TOP := Color("9a96a8")
-const ROCK_DEEP := Color("221f2e")
-const RIM := Color("e8e6f2")
+const RIDGES := 4
+# World colours (set from the engine's world() in setup()).
+var SKY_TOP := Color("02030a")
+var SKY_LOW := Color("0d1330")
+var ROCK_TOP := Color("9a96a8")
+var ROCK_DEEP := Color("221f2e")
+var RIM := Color("e8e6f2")
+var HAZE := Color("3a4a8a")
+var NEBULA := Color("3b3f9a")
+var ridge_cols: Array = []
+var body := "earth"
+var nebulae: Array = []        # [Vector2 0..1, radius k, alpha]
 const PAD := Color("7dff3a")
 const FOIL := Color("e0a93a")
 const HULL := Color("d9dde8")
@@ -20,7 +29,7 @@ const MAX_PARTS := 220
 var cam := Vector2.ZERO
 var zoom := 1.0
 var stars: Array = []          # [Vector2 0..1, size, parallax]
-var far: Array = []            # two ridges: PackedVector2Array in layer units
+var far: Array = []            # RIDGES ridges far → near: PackedVector2Array in layer units
 var specks := PackedVector2Array()
 var parts: Array = []          # [pos, vel, life, max_life, color, size]
 var t := 0.0
@@ -28,16 +37,41 @@ var t := 0.0
 func setup(eng) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 4242 + eng.level
+	var w: Dictionary = eng.world() if eng.has_method("world") else {}
+	if not w.is_empty():
+		SKY_TOP = Color(w.sky[0])
+		SKY_LOW = Color(w.sky[1])
+		ROCK_TOP = Color(w.rock[0])
+		ROCK_DEEP = Color(w.rock[1])
+		RIM = Color(w.rim)
+		HAZE = Color(w.haze)
+		NEBULA = Color(w.nebula)
+		body = w.body
+		ridge_cols = []
+		for c in w.ridges:
+			ridge_cols.append(Color(c))
+	var jag: float = w.get("jag", 0.4)
 	stars.clear()
-	for i in 170:
-		stars.append([Vector2(r.randf(), r.randf()), r.randf_range(1.0, 2.6), r.randf_range(0.02, 0.08)])
+	for i in 220:
+		stars.append([Vector2(r.randf(), r.randf()), r.randf_range(1.0, 2.8), r.randf_range(0.01, 0.06)])
+	nebulae.clear()
+	for i in 7:
+		nebulae.append([Vector2(r.randf(), r.randf_range(0.05, 0.5)), r.randf_range(0.15, 0.35), r.randf_range(0.05, 0.12)])
+	# Far ridges: smooth and tall far away, jagged and low up close.
 	far.clear()
-	for layer in 2:
+	var nz := FastNoiseLite.new()
+	nz.seed = r.randi()
+	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	nz.fractal_octaves = 3
+	for layer in RIDGES:
+		nz.frequency = 0.0025 + layer * 0.0012
 		var pts := PackedVector2Array()
 		var x := 0.0
-		while x <= 4200.0:
-			pts.append(Vector2(x, r.randf_range(-90.0, 0.0) - layer * 40.0))
-			x += r.randf_range(60.0, 160.0)
+		var amp := lerpf(170.0, 90.0, layer / float(RIDGES - 1))
+		while x <= 5200.0:
+			var y := nz.get_noise_2d(x, layer * 500.0) * amp - absf(nz.get_noise_2d(x * 3.0, layer * 900.0)) * amp * jag
+			pts.append(Vector2(x, y))
+			x += lerpf(40.0, 22.0, layer / float(RIDGES - 1))
 		far.append(pts)
 	specks = PackedVector2Array()
 	for i in 700:
@@ -102,36 +136,48 @@ func to_screen(p: Vector2, s: Vector2) -> Vector2:
 
 func draw(c: Control, eng, flame: bool, show_lander: bool, draw_lander: Callable) -> void:
 	var s := c.size
-	# Sky: one gradient quad.
+	# Sky: one gradient quad, then nebula clouds, stars and the world's sky body.
 	c.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]),
 		PackedColorArray([SKY_TOP, SKY_TOP, SKY_LOW, SKY_LOW]))
+	for nb in nebulae:
+		var np: Vector2 = nb[0] * s - Vector2(cam.x * 0.02, cam.y * 0.01)
+		np.x = fposmod(np.x, s.x * 1.4) - s.x * 0.2
+		_glow(c, np, s.x * nb[1], Color(NEBULA, nb[2]))
 	for st in stars:
 		var p: Vector2 = st[0] * s - Vector2(cam.x * st[2], cam.y * st[2] * 0.5)
 		p = Vector2(fposmod(p.x, s.x), fposmod(p.y, s.y))
 		var tw := 0.45 + 0.35 * sin(t * 2.0 + st[0].x * 40.0)
 		c.draw_rect(Rect2(p, Vector2(st[1], st[1])), Color(1, 1, 1, tw))
-	# Earth, far away (barely moves).
-	var ep := Vector2(s.x * 0.78 - cam.x * 0.01, s.y * 0.16 - cam.y * 0.01)
-	var er := minf(s.x, s.y) * 0.075
-	c.draw_circle(ep, er * 1.25, Color(0.3, 0.55, 1.0, 0.12))
-	c.draw_circle(ep, er, Color("2d6fd6"))
-	c.draw_circle(ep + Vector2(-er * 0.3, -er * 0.2), er * 0.45, Color("3f9c55"))
-	c.draw_circle(ep + Vector2(er * 0.45, er * 0.05), er * 0.82, Color(0.01, 0.015, 0.05, 0.82))
-	# Two far ridges (parallax).
+	_sky_body(c, s)
+	# Four ridges far → near: each moves more with the camera, a haze band between.
+	var horizon: float = s.y * 0.5 - (cam.y - eng.size.y * 0.5) * 0.08 * zoom
 	for layer in far.size():
-		var par := 0.15 + layer * 0.15
-		var base: float = s.y * (0.62 + layer * 0.08) - (cam.y - eng.size.y * 0.5) * par * zoom
+		var k := layer / float(maxi(1, far.size() - 1))
+		var par := lerpf(0.06, 0.45, k)
+		var base: float = horizon + s.y * lerpf(0.04, 0.3, k) - (cam.y - eng.size.y * 0.5) * par * zoom
+		var col: Color = ridge_cols[layer] if layer < ridge_cols.size() else Color("1a1d38")
+		col = col.lerp(SKY_LOW, lerpf(0.45, 0.0, k))      # far ridges sink into the sky
+		var ox := cam.x * par
 		var pts := PackedVector2Array()
 		var cols := PackedColorArray()
-		var col := Color("1a1d38").lerp(Color("2a2840"), layer)
-		var ox := cam.x * par
-		for p in far[layer]:
-			pts.append(Vector2(p.x - ox, base + p.y))
+		var src: PackedVector2Array = far[layer]
+		for p in src:
+			var x := p.x - ox
+			if x < -60.0 or x > s.x + 60.0:
+				continue
+			pts.append(Vector2(x, base + p.y))
+			cols.append(col.lightened(0.12 * (1.0 - k)))
+		if pts.size() < 2:
+			continue
 		pts.append(Vector2(pts[pts.size() - 1].x, s.y))
 		pts.append(Vector2(pts[0].x, s.y))
-		for i in pts.size():
-			cols.append(col if i < pts.size() - 2 else SKY_TOP)
+		cols.append(col.darkened(0.35))
+		cols.append(col.darkened(0.35))
 		c.draw_polygon(pts, cols)
+		# Haze in front of this ridge's foot.
+		var hz := Color(HAZE, 0.10 * (1.0 - k) + 0.03)
+		c.draw_polygon(PackedVector2Array([Vector2(0, base - 40.0), Vector2(s.x, base - 40.0), Vector2(s.x, base + 120.0), Vector2(0, base + 120.0)]),
+			PackedColorArray([Color(hz, 0.0), Color(hz, 0.0), hz, hz]))
 	if eng.terrain.is_empty():
 		return
 	# World layer.
@@ -203,12 +249,59 @@ func draw(c: Control, eng, flame: bool, show_lander: bool, draw_lander: Callable
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_minimap(c, eng)
 
+## A soft round glow from stacked rects is too many calls: one 16-sided fan with a clear rim.
+func _glow(c: Control, at: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array([at])
+	var cols := PackedColorArray([col])
+	for i in 17:
+		pts.append(at + Vector2.RIGHT.rotated(TAU * i / 16.0) * r)
+		cols.append(Color(col, 0.0))
+	var idx := PackedInt32Array()
+	for i in 16:
+		idx.append_array([0, i + 1, i + 2])
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), idx, pts, cols)
+
+## The world's sky body: barely moves with the camera.
+func _sky_body(c: Control, s: Vector2) -> void:
+	var ep := Vector2(s.x * 0.78 - cam.x * 0.01, s.y * 0.16 - cam.y * 0.01)
+	var er := minf(s.x, s.y) * 0.075
+	match body:
+		"earth":
+			c.draw_circle(ep, er * 1.25, Color(0.3, 0.55, 1.0, 0.12))
+			c.draw_circle(ep, er, Color("2d6fd6"))
+			c.draw_circle(ep + Vector2(-er * 0.3, -er * 0.2), er * 0.45, Color("3f9c55"))
+			c.draw_circle(ep + Vector2(er * 0.45, er * 0.05), er * 0.82, Color(0.01, 0.015, 0.05, 0.82))
+		"moons":
+			c.draw_circle(ep, er * 0.55, Color(RIM, 0.85))
+			c.draw_circle(ep + Vector2(er * 0.2, -er * 0.1), er * 0.5, Color(SKY_TOP, 0.75))
+			c.draw_circle(ep + Vector2(-er * 2.4, er * 0.9), er * 0.28, Color(RIM, 0.7))
+		"ringed":
+			var gp := ep + Vector2(-er * 0.5, er * 0.3)
+			_glow(c, gp, er * 3.0, Color(HAZE, 0.18))
+			c.draw_circle(gp, er * 1.6, Color(HAZE.darkened(0.2), 0.95))
+			c.draw_circle(gp + Vector2(er * 0.5, er * 0.3), er * 1.4, Color(SKY_TOP, 0.55))
+			c.draw_set_transform(gp, -0.25, Vector2(1.0, 0.28))
+			c.draw_arc(Vector2.ZERO, er * 2.6, 0.0, TAU, 48, Color(RIM, 0.55), er * 0.35)
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"sun":
+			_glow(c, ep, er * 4.0, Color(HAZE, 0.35))
+			c.draw_circle(ep, er * 0.9, Color(1.0, 0.85, 0.6))
+		"twin_suns":
+			_glow(c, ep, er * 4.5, Color(1.0, 0.9, 0.6, 0.35))
+			c.draw_circle(ep, er * 0.8, Color(1.0, 0.95, 0.8))
+			c.draw_circle(ep + Vector2(-er * 2.0, er * 0.6), er * 0.45, Color(1.0, 0.7, 0.4))
+		"giant":
+			var gp := Vector2(s.x * 0.2 - cam.x * 0.01, s.y * 0.2 - cam.y * 0.01)
+			_glow(c, gp, er * 4.5, Color(NEBULA, 0.15))
+			c.draw_circle(gp, er * 2.6, HAZE.darkened(0.35))
+			c.draw_circle(gp + Vector2(er * 0.9, er * 0.4), er * 2.3, Color(SKY_TOP, 0.6))
+
 ## Top-right: the whole map, pads, the lander and the current view.
 func _minimap(c: Control, eng) -> void:
 	var s := c.size
 	var w := minf(200.0, s.x * 0.3)
 	var h: float = w * eng.size.y / eng.size.x
-	var o := Vector2(s.x - w - 12.0, 12.0)
+	var o := Vector2(s.x - w - 12.0, 100.0)  # below the top bar (the scene is full screen)
 	c.draw_rect(Rect2(o, Vector2(w, h)), Color(0, 0, 0, 0.55))
 	var k: float = w / eng.size.x
 	var pts := PackedVector2Array()

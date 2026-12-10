@@ -43,6 +43,7 @@ var reloaded := false
 var view = MlView.new()
 
 var field: Control
+var scene: Control              # full-screen layer for the RELOADED scenery
 var score_label: Label
 var hud_label: Label
 var end_dialog: Control
@@ -64,6 +65,12 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	add_child(HomeKit.backdrop())
+	# RELOADED scenery fills the whole screen, under the top bar and the Pad (field keeps the HUD).
+	scene = Control.new()
+	scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scene.draw.connect(_draw_scene)
+	add_child(scene)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -272,13 +279,16 @@ func _process(delta: float) -> void:
 	if after > 0.0:
 		after -= delta
 		if reloaded:
-			view.tick(engine, delta, false, field.size)
+			view.tick(engine, delta, false, scene.size)
 		if after <= 0.0:
 			var lv: int = engine.level
 			engine.next()
+			banner = ""
 			if reloaded and engine.level != lv:
 				view.setup(engine)
-			banner = ""
+				if engine.world_level() == 1:
+					banner = tr("World %d: %s") % [engine.world_index() + 1, tr(engine.world().name)]
+					after = 1.6
 			if engine.state == "over":
 				_game_over()
 				return
@@ -288,7 +298,7 @@ func _process(delta: float) -> void:
 	var turn := (1 if turn_right else 0) - (1 if turn_left else 0)
 	var res: String = engine.step(delta, turn, thrust)
 	if reloaded:
-		view.tick(engine, delta, thrust and engine.fuel > 0.0 and engine.state == "flying", field.size)
+		view.tick(engine, delta, thrust and engine.fuel > 0.0 and engine.state == "flying", scene.size)
 	if res == "landed":
 		_sfx("win")
 		if reloaded:
@@ -338,9 +348,8 @@ func _k() -> Vector2:
 
 func _draw_field() -> void:
 	var s := field.size
+	scene.queue_redraw()
 	if reloaded:
-		view.draw(field, engine, thrust and engine.fuel > 0.0 and engine.state == "flying",
-			engine.state != "crashed" and engine.state != "over", _draw_lander_rl)
 		_draw_hud(s)
 		return
 	field.draw_rect(Rect2(Vector2.ZERO, s), Color(0.01, 0.012, 0.04))
@@ -370,6 +379,11 @@ func _draw_field() -> void:
 	_draw_hud(s)
 
 ## HUD: fuel, speeds (green when safe), altitude; the banner.
+func _draw_scene() -> void:
+	if reloaded and engine != null:
+		view.draw(scene, engine, thrust and engine.fuel > 0.0 and engine.state == "flying",
+			engine.state != "crashed" and engine.state != "over", _draw_lander_rl)
+
 func _draw_hud(s: Vector2) -> void:
 	var font := ThemeDB.fallback_font
 	var safe_vy: bool = engine.vel.y <= engine.safe_vy()
@@ -384,6 +398,10 @@ func _draw_hud(s: Vector2) -> void:
 	field.draw_string(font, Vector2(14, y + 54), tr("Sideways: %d") % int(absf(engine.vel.x)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SAFE if safe_vx else DANGER)
 	field.draw_string(font, Vector2(14, y + 80), tr("Tilt: %d°") % int(rad_to_deg(engine.angle)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SAFE if safe_a else DANGER)
 	field.draw_string(font, Vector2(14, y + 106), tr("Height: %d") % int(engine.altitude()), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, HomeKit.DIM)
+	if reloaded and engine.has_method("wind_now") and float(engine.world().wind) > 0.0:
+		var wv: float = engine.wind_now()
+		var arrow := "→" if wv > 0.5 else ("←" if wv < -0.5 else "·")
+		field.draw_string(font, Vector2(14, y + 132), tr("Wind: %s %d") % [arrow, int(absf(wv))], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, HomeKit.DIM)
 	if banner != "":
 		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.33), banner, 40, SAFE if engine.state == "landed" else DANGER)
 

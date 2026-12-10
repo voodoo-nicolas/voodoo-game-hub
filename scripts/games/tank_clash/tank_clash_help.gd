@@ -8,7 +8,7 @@ const TITLE := "Tank Clash"
 const GOAL := "Take turns firing across the valley and bring the enemy tank's armour to zero before it does the same to you."
 const HOW := [
 	"You see the valley from behind your tank; the enemy waits on the hill across it. Tanks take turns.",
-	"On your turn, hold anywhere and drag: left and right turn the turret (the ruler at the top), up and down raise the barrel (the ruler on the left). Let go to fire.",
+	"On your turn, hold anywhere and drag: left and right turn the turret (the ruler at the top), up and down raise the barrel (the ruler on the left). ◀ ▲ ▼ ▶ fine-tune by a fifth of a degree. Press 🔥 FIRE when you are ready.",
 	"The striped line shows the first stretch of the shot. It does not show the wind: that part is up to you.",
 	"The wind (top middle) can blow any way: towards the enemy, back at you or from the side. Aim to the side to beat a crosswind. It changes every turn.",
 	"After your first shot, its flight stays on screen as a see-through arc and its angles are marked on both rulers: correct from there.",

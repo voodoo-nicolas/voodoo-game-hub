@@ -3,7 +3,7 @@ extends Control
 ## The "Try this on / Skull Mode" badge on the Landing cover (owner's animation
 ## D:/Dev/hub/skullmode smaller.svg, 2026-12-01, redrawn here): a toggle slides
 ## on, turns red and a skull pops out of it, on a 3 s loop. Tap it to switch
-## skins (Classic <-> Voodoo = Guess the Person <-> Guess the Criminal).
+## skins (Classic <-> Voodoo = Guess the Person <-> Guess the Killer).
 ## In Voodoo the skull stays out and the toggle stays red.
 ## Drawn in the SVG's 400 x 400 units, scaled to the control's size.
 
