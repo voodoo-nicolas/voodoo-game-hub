@@ -180,9 +180,9 @@ func _build_ui() -> void:
 		aim_row.add_child(nb)
 	fire_btn = Button.new()
 	fire_btn.text = "🔥 " + tr("Fire").to_upper()
-	fire_btn.custom_minimum_size = Vector2(0, 76)
-	fire_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fire_btn.add_theme_font_size_override("font_size", 30)
+	fire_btn.custom_minimum_size = Vector2(150, 76)   # smaller (owner 2026-12-10)
+	fire_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	fire_btn.add_theme_font_size_override("font_size", 24)
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("d8402a") if st != "pressed" else Color("a02a1a")
@@ -772,8 +772,9 @@ func _draw_wind(c: Vector2, font: Font) -> void:
 	var along: float = wv.dot(fw)
 	var strength: float = wv.length()
 	var r := Rect2(c - Vector2(70, 34), Vector2(140, 76))
-	hud.draw_rect(r, Color(0, 0, 0, 0.45))
-	hud.draw_string(font, c + Vector2(-70, -14), tr("WIND"), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, Color(1, 1, 1, 0.7))
+	# (no grey box behind the wind: owner 2026-12-10)
+	#hud.draw_rect(r, Color(0, 0, 0, 0.45))
+	hud.draw_string(font, c + Vector2(-70, -14), tr("WIND"), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, Color(1, 1, 1, 0.9))
 	if strength < 0.05:
 		hud.draw_string(font, c + Vector2(-70, 16), tr("calm"), HORIZONTAL_ALIGNMENT_CENTER, 140, 20, Color.WHITE)
 		return
@@ -791,45 +792,46 @@ func _draw_pitch_ruler(sz: Vector2, font: Font) -> void:
 	var y0 := sz.y * 0.28
 	var y1 := sz.y * 0.68
 	var x := 14.0
-	hud.draw_rect(Rect2(x, y0 - 10, 40, y1 - y0 + 20), Color(0, 0, 0, 0.35))
+	#hud.draw_rect(Rect2(x, y0 - 10, 40, y1 - y0 + 20), Color(0, 0, 0, 0.35))   # grey box removed 2026-12-10
 	var lo := -8.0
 	var hi := 75.0
 	var deg := -5.0
 	while deg <= hi:
 		var y := lerpf(y1, y0, (deg - lo) / (hi - lo))
 		var big := int(deg) % 10 == 0
-		hud.draw_line(Vector2(x + 4, y), Vector2(x + (24 if big else 13), y), Color(1, 1, 1, 0.8 if big else 0.4), 2.0 if big else 1.0)
+		hud.draw_line(Vector2(x + 4, y), Vector2(x + (24 if big else 13), y), Color(1, 1, 1, 0.95 if big else 0.6), 4.0 if big else 2.5)
 		deg += 5.0
 	_ruler_tag(Vector2(x + 30, lerpf(y1, y0, (engine.angle_of(engine.turn) - lo) / (hi - lo))), "%d°" % int(roundf(engine.angle_of(engine.turn))), font, false)
 	var lt: Dictionary = engine.last[engine.turn]
 	if not lt.is_empty():
 		var la: float = float(lt.pitch) / 10.0
-		hud.draw_line(Vector2(x + 4, lerpf(y1, y0, (la - lo) / (hi - lo))), Vector2(x + 34, lerpf(y1, y0, (la - lo) / (hi - lo))), Color(1, 1, 1, 0.5), 2.0)
+		hud.draw_line(Vector2(x + 4, lerpf(y1, y0, (la - lo) / (hi - lo))), Vector2(x + 34, lerpf(y1, y0, (la - lo) / (hi - lo))), Color(1, 1, 1, 0.6), 3.0)
 
 func _draw_yaw_ruler(sz: Vector2, font: Font) -> void:
 	var x0 := sz.x * 0.22
 	var x1 := sz.x * 0.78
 	var y := 176.0
-	hud.draw_rect(Rect2(x0 - 10, y - 4, x1 - x0 + 20, 30), Color(0, 0, 0, 0.35))
+	#hud.draw_rect(Rect2(x0 - 10, y - 4, x1 - x0 + 20, 30), Color(0, 0, 0, 0.35))   # grey box removed 2026-12-10
 	var lo: float = TcEngine.YAW_RANGE[0]
 	var hi: float = TcEngine.YAW_RANGE[1]
 	var deg := lo
 	while deg <= hi:
 		var x := lerpf(x0, x1, (deg - lo) / (hi - lo))
 		var big := int(deg) % 10 == 0
-		hud.draw_line(Vector2(x, y), Vector2(x, y + (20 if big else 10)), Color(1, 1, 1, 0.8 if big else 0.4), 2.0 if deg == 0.0 else 1.0)
+		hud.draw_line(Vector2(x, y), Vector2(x, y + (20 if big else 10)), Color(1, 1, 1, 0.95 if big else 0.6), 4.0 if deg == 0.0 else (3.0 if big else 2.0))
 		deg += 2.0
 	var lt: Dictionary = engine.last[engine.turn]
 	if not lt.is_empty():
 		var lx := lerpf(x0, x1, (float(lt.yaw) / 10.0 - lo) / (hi - lo))
-		hud.draw_line(Vector2(lx, y - 2), Vector2(lx, y + 26), Color(1, 1, 1, 0.5), 2.0)
+		hud.draw_line(Vector2(lx, y - 2), Vector2(lx, y + 26), Color(1, 1, 1, 0.6), 3.0)
 	var yaw: float = engine.yaw_of(engine.turn)
 	_ruler_tag(Vector2(lerpf(x0, x1, (yaw - lo) / (hi - lo)), y + 44), ("%+d°" % int(roundf(yaw))) if absf(yaw) >= 0.5 else "0°", font, true)
 
 func _ruler_tag(p: Vector2, txt: String, font: Font, centred: bool) -> void:
+	# plain white number, no yellow box (owner 2026-12-10); a dark outline keeps it readable on the sky
 	var r := Rect2(p - Vector2(31 if centred else 0, 15), Vector2(62, 30))
-	hud.draw_rect(r, GOLD if skin != "voodoo" else HomeKit.CYAN)
-	hud.draw_string(font, r.position + Vector2(0, 22), txt, HORIZONTAL_ALIGNMENT_CENTER, 62, 19, Color(0.12, 0.07, 0.02))
+	hud.draw_string_outline(font, r.position + Vector2(0, 22), txt, HORIZONTAL_ALIGNMENT_CENTER, 62, 22, 4, Color(0, 0, 0, 0.7))
+	hud.draw_string(font, r.position + Vector2(0, 22), txt, HORIZONTAL_ALIGNMENT_CENTER, 62, 22, Color.WHITE)
 
 func _draw_home_logo(c: Control) -> void:
 	var s := c.size

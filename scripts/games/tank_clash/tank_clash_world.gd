@@ -740,15 +740,36 @@ func _draw_guide(st: Dictionary) -> void:
 		var v: Vector3 = engine.direction(i, engine.yaw_of(i), engine.angle_of(i)) * float(wpn.speed)
 		var p0: Vector3 = engine.muzzle(i)
 		var prev := p0
-		for k in range(1, 24):
-			var t := k * 0.035
-			var p := p0 + v * t + Vector3(0, -0.5 * float(wpn.g) * t * t, 0)
-			var fade := 1.0 - float(k) / 24.0
-			var col := Color(1, 1, 1, fade) if k % 2 == 0 else Color(1.0, 0.8, 0.3, fade)
+		var g: float = float(wpn.g)
+		# Owner 2026-12-10: "no idea how far it's going to go" -- the dashed arc now runs all the
+		# way down to the ground with a landing ring (still no wind: that part is up to you).
+		var land := p0
+		var n_seg := 0
+		var t := 0.0
+		while n_seg < 160:
+			t += 0.06
+			n_seg += 1
+			var p := p0 + v * t + Vector3(0, -0.5 * g * t * t, 0)
+			var hit: bool = p.y <= engine.ground_h(p.x, p.z) + 0.1 and t > 0.2
+			var fade := clampf(1.0 - float(n_seg) / 200.0, 0.35, 1.0)
+			var col := Color(1, 1, 1, fade) if n_seg % 2 == 0 else Color(1.0, 0.8, 0.3, fade)
 			if voodoo:
-				col = Color(0.2, 1.0, 0.6, fade) if k % 2 == 0 else Color(1.0, 0.17, 0.84, fade)
+				col = Color(0.2, 1.0, 0.6, fade) if n_seg % 2 == 0 else Color(1.0, 0.17, 0.84, fade)
 			_seg(prev, p, eye, 0.07, col)
 			prev = p
+			land = p
+			if hit or absf(p.x) > 140.0 or p.z > 200.0:
+				break
+		var rr := 2.2 * float(wpn.splash) + 0.6
+		var ring_col := Color(1.0, 0.85, 0.3, 0.9) if not voodoo else Color(0.2, 1.0, 0.6, 0.9)
+		var gy: float = engine.ground_h(land.x, land.z) + 0.15
+		for k in 24:
+			var a0 := TAU * k / 24.0
+			var a1 := TAU * (k + 1) / 24.0
+			if k % 2 == 0:
+				_seg(Vector3(land.x + cos(a0) * rr, gy, land.z + sin(a0) * rr), Vector3(land.x + cos(a1) * rr, gy, land.z + sin(a1) * rr), eye, 0.12, ring_col)
+		_seg(Vector3(land.x - rr * 0.5, gy, land.z), Vector3(land.x + rr * 0.5, gy, land.z), eye, 0.1, ring_col)
+		_seg(Vector3(land.x, gy, land.z - rr * 0.5), Vector3(land.x, gy, land.z + rr * 0.5), eye, 0.1, ring_col)
 	guide_mesh.surface_end()
 
 func _seg(a: Vector3, b: Vector3, eye: Vector3, w: float, col: Color) -> void:

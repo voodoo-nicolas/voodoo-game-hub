@@ -271,6 +271,49 @@ class Art extends Control:
 		pts.append(Vector2(s.x, s.y))
 		pts.append(Vector2(0, s.y))
 		draw_colored_polygon(pts, col)
+		_blades(pts, s, amp, col, int(ph * 100.0))
+
+	## Grass on a hill (owner 2026-12-10: "if its grass, make it look like grass"): blades along the
+	## crest and darker / lighter tufts scattered over the slope. Three batched multilines per hill.
+	func _blades(edge: PackedVector2Array, s: Vector2, amp: float, col: Color, sd: int) -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7000 + sd
+		var tall := clampf(s.y * 0.028, 7.0, 22.0)
+		var lines_hi := PackedVector2Array()
+		var lines_lo := PackedVector2Array()
+		var lines_top := PackedVector2Array()
+		var n := edge.size() - 2
+		for i in n:
+			var a := edge[i]
+			var b := edge[i + 1]
+			var steps := int(absf(b.x - a.x) / 4.0) + 1
+			for k in steps:
+				var u := float(k) / steps
+				var base := a.lerp(b, u) + Vector2(rng.randf_range(-1.5, 1.5), 1.0)
+				var h := tall * rng.randf_range(0.5, 1.2)
+				var lean := rng.randf_range(-0.35, 0.35) * h
+				lines_top.append(base)
+				lines_top.append(base + Vector2(lean, -h))
+		var rows := int(minf(s.y - edge[0].y, s.y * 0.3) / 9.0)
+		for k in rows * 40:
+			var x := rng.randf() * s.x
+			var ei := clampi(int(x / s.x * n), 0, n - 1)
+			var ey := lerpf(edge[ei].y, edge[ei + 1].y, 0.5)
+			var y := ey + 6.0 + rng.randf() * minf(s.y - ey - 6.0, s.y * 0.3)
+			if y >= s.y:
+				continue
+			var h2 := tall * rng.randf_range(0.4, 0.9) * (0.6 + (y - ey) / s.y * 2.5)
+			var ln := rng.randf_range(-0.3, 0.3) * h2
+			var pa := Vector2(x, y)
+			if k % 2 == 0:
+				lines_hi.append(pa)
+				lines_hi.append(pa + Vector2(ln, -h2))
+			else:
+				lines_lo.append(pa)
+				lines_lo.append(pa + Vector2(ln, -h2))
+		draw_multiline(lines_lo, col.darkened(0.3), 2.0)
+		draw_multiline(lines_hi, col.lightened(0.28), 2.0)
+		draw_multiline(lines_top, col.lightened(0.15), 2.5)
 
 	## A dark band behind the title so it reads over the picture.
 	func _sky_band(s: Vector2) -> void:

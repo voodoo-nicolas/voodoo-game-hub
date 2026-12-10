@@ -1240,6 +1240,9 @@
  "Tesoro de la marea baja": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
+ "The striped line shows the whole flight of the shot down to a ring on the ground. It does not show the wind: that part is up to you.": [
+  "scripts\\games\\tank_clash\\tank_clash_help.gd"
+ ],
  "Theo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],

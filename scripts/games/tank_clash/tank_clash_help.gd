@@ -9,7 +9,7 @@ const GOAL := "Take turns firing across the valley and bring the enemy tank's ar
 const HOW := [
 	"You see the valley from behind your tank; the enemy waits on the hill across it. Tanks take turns.",
 	"On your turn, hold anywhere and drag: left and right turn the turret (the ruler at the top), up and down raise the barrel (the ruler on the left). ◀ ▲ ▼ ▶ fine-tune by a fifth of a degree. Press 🔥 FIRE when you are ready.",
-	"The striped line shows the first stretch of the shot. It does not show the wind: that part is up to you.",
+	"The striped line shows the whole flight of the shot down to a ring on the ground. It does not show the wind: that part is up to you.",
 	"The wind (top middle) can blow any way: towards the enemy, back at you or from the side. Aim to the side to beat a crosswind. It changes every turn.",
 	"After your first shot, its flight stays on screen as a see-through arc and its angles are marked on both rulers: correct from there.",
 	"Where it hits matters: turret ×1.5 damage, hull ×1, tracks ×0.6. A shell that bursts close by still does some damage. Both tanks start with 120 armour.",
