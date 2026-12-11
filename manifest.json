@@ -1,7 +1,7 @@
 {
   "_readme": "The game catalog. Edit this, then run: python tools/hub.py sync. See CLAUDE.md.",
   "format": 2,
-  "store": {"enabled": false, "trial_days": 3, "promos": true},
+  "store": {"enabled": true, "trial_days": 3, "promos": true},
   "featured": ["ink_ninja", "wilson", "hesperia", "hover_duel", "bridge_master"],
   "starter": ["solitaire", "sudoku", "chess", "g2048", "wordle", "connect4"],
   "categories": [
