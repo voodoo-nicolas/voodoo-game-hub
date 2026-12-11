@@ -2,6 +2,11 @@
 -- (owner, 2026-12-11). Claude has no production DB access: run it yourself in the
 -- Supabase dashboard (SQL Editor -> New query -> paste -> Run).
 --
+-- RUN FIRST (once): supabase/migrations/20261005000000_store.sql. It creates the
+-- store_entitlements / store_trials tables this file writes to. Without it you get
+-- "relation public.store_entitlements does not exist" (seen 2026-12-11: the store
+-- migration had never been run). That file is safe to run again.
+--
 -- What it does: one store_entitlements row per account, kind 'hub', source 'grant',
 -- product 'grant_all_1y', expiring one year from the moment you run it. The app already
 -- unlocks every game while a live hub entitlement exists (Store.access), and it ends by
