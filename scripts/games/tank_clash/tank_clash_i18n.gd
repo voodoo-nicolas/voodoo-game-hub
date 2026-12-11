@@ -170,6 +170,7 @@ const STRINGS := {
 		"The Last Ridge": "La última cresta",
 		"The Ridge": "La cresta",
 		"The enemy is aiming…": "El enemigo está apuntando…",
+		"The striped line shows the whole flight of the shot down to a ring on the ground. It does not show the wind: that part is up to you.": "La línea a rayas muestra todo el vuelo del disparo hasta un anillo en el suelo. No muestra el viento: esa parte depende de ti.",
 		"The turret is small but worth half again: aim for it once your shots land close.": "La torreta es chica pero vale la mitad más: apúntale cuando tus disparos ya caigan cerca.",
 		"The wind (top middle) can blow any way: towards the enemy, back at you or from the side. Aim to the side to beat a crosswind. It changes every turn.": "El viento (arriba al centro) puede soplar hacia cualquier lado: hacia el enemigo, hacia ti o de costado. Apunta hacia un lado para vencer un viento lateral. Cambia en cada turno.",
 		"These controls are shared: they change every game that uses the shared controller.": "Estos controles son compartidos: cambian en todos los juegos que usan el mando compartido.",
