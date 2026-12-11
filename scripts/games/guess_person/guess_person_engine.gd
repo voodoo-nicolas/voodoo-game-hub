@@ -15,6 +15,7 @@ const FEATURES := {
 	"earrings": [true, false],
 	"gender": ["man", "woman"],
 	"tone": ["light", "medium", "dark"],
+	"necklace": [true, false],
 }
 ## The questions, as [feature, value, EN text]. Text is translated in the game.
 const QUESTIONS := [
@@ -53,9 +54,12 @@ const QUESTIONS := [
 	["weapon", "hammer", "Do they carry a hammer?"],
 	["disguise", "hood", "Do they wear a hoodie?"],
 	["neck_tat", true, "Do they have a neck tattoo?"],
+	# Classic again (owner 2026-12-11: accessories group), appended for old saves:
+	["necklace", true, "Do they wear a necklace?"],
 ]
 const CLASSIC2_Q := 23  # questions from here on are Classic too
 const KILLER2_Q := 28  # ...and from here on Skull mode only again
+const CLASSIC3_Q := 32  # ...and the last one (necklace) is Classic again
 const DISGUISES := ["none", "none", "mask", "eyepatch", "shades", "hood"]
 const KILLER_Q := 14
 const WEAPONS := ["knife", "bat", "pistol", "crowbar", "axe", "hammer"]
@@ -71,7 +75,16 @@ const SKINS := ["f6d2b8", "e8b48e", "c98e62", "9a6440", "6e4428", "f2c9a0"]
 const TONES := {"light": ["f6d2b8", "f2c9a0"], "medium": ["e8b48e", "c98e62"], "dark": ["9a6440", "6e4428"]}
 ## Shirt colours (owner 2026-12-05: different coloured shirts). Not a question.
 ## Hat colours and glasses shapes (owner 2026-12-09). Drawing only, not questions.
-const HAT_COLS := ["3d5a8a", "c83a3a", "2f8a4a", "e8b02a", "8a4ad8", "6b4a2a", "222228", "e86aa8"]
+## Owner 2026-12-11: hats of many kinds and colours (no longer all blue fedoras), shirts by gender, face shapes, earring styles.
+const HAT_COLS := ["c83a3a", "2f8a4a", "e8b02a", "6b4a2a", "222228", "7a7a84", "c8a060", "e8e4d8", "8a2a3a"]
+const HATS_M := ["fedora", "cap", "beanie", "cowboy", "cap"]
+const HATS_W := ["beret", "sun", "beanie", "fedora", "beret"]
+const FACES_M := ["square", "square", "long", "oval", "round", "wide"]
+const FACES_W := ["oval", "heart", "round", "heart", "long", "oval"]
+const EAR_STYLES := ["stud", "hoop", "drop"]
+const EAR_COLS := ["ffd23d", "d0d4dc", "e0605a"]
+const SHIRTS_M := ["3d6fd8", "3da85a", "e8b02a", "2ab0b8", "5a5a66", "1e3a6a", "6b4a2a", "2f6a4a"]
+const SHIRTS_W := ["d84a3d", "e8b02a", "8a4ad8", "e86aa8", "f08a2a", "5a5a66", "a02a4a", "f2f2f2"]
 const GLASSES := ["square", "round", "cat", "aviator"]
 const SHIRTS := ["3d6fd8", "d84a3d", "3da85a", "e8b02a", "8a4ad8", "2ab0b8", "e86aa8", "5a5a66", "f08a2a", "1e3a6a"]
 
@@ -121,7 +134,7 @@ func _make_people() -> void:
 			p.beard = false
 			if p.hair == "bald" and rng.randf() < 0.85:  # few bald women, so the faces read at a glance
 				continue
-		elif p.long and rng.randf() < 0.5:  # fewer long-haired men, same reason
+		elif p.long and rng.randf() < 0.8:  # few long-haired men, so men and women read apart (owner 2026-12-11)
 			continue
 		if p.hat and p.hair == "bald" and rng.randf() < 0.5:
 			continue
@@ -136,7 +149,16 @@ func _make_people() -> void:
 		p["disguise"] = DISGUISES[rng.randi() % DISGUISES.size()]
 		var tones: Array = TONES[p.tone]
 		p["skin"] = tones[rng.randi() % tones.size()]
-		p["shirt"] = SHIRTS[rng.randi() % SHIRTS.size()]
+		var wom: bool = p.gender == "woman"
+		var shirts: Array = SHIRTS_W if wom else SHIRTS_M
+		p["shirt"] = shirts[rng.randi() % shirts.size()]
+		var faces: Array = FACES_W if wom else FACES_M
+		p["face"] = faces[rng.randi() % faces.size()]
+		var hats: Array = HATS_W if wom else HATS_M
+		p["hat_t"] = hats[rng.randi() % hats.size()]
+		p["ear_style"] = EAR_STYLES[rng.randi() % EAR_STYLES.size()]
+		p["ear_c"] = EAR_COLS[rng.randi() % EAR_COLS.size()]
+		p["ear_side"] = 1.0 if rng.randf() < 0.5 else -1.0  # men wear one earring, on this side
 		p["style"] = rng.randi() % 3  # hair cut, drawing only
 		p["hat_c"] = HAT_COLS[rng.randi() % HAT_COLS.size()]
 		p["gshape"] = GLASSES[rng.randi() % GLASSES.size()]
@@ -155,7 +177,7 @@ func set_mine(i: int) -> void:
 
 ## Questions in play: Classic ones, plus the killer ones in skull mode.
 func usable(q: int) -> bool:
-	return killer or q < KILLER_Q or (q >= CLASSIC2_Q and q < KILLER2_Q)
+	return killer or q < KILLER_Q or (q >= CLASSIC2_Q and q < KILLER2_Q) or q >= CLASSIC3_Q
 
 func matches(person: int, q: int) -> bool:
 	var qq: Array = QUESTIONS[q]
@@ -253,6 +275,24 @@ func from_dict(d: Dictionary) -> void:
 			p["gshape"] = "square"
 		if not p.has("neck_tat"):
 			p["neck_tat"] = false
+		var is_w: bool = p.gender == "woman"
+		var pal: Array = SHIRTS_W if is_w else SHIRTS_M
+		if not pal.has(str(p.shirt)):
+			p["shirt"] = pal[str(p.name).hash() % pal.size()]
+		if not p.has("face"):
+			var fl: Array = FACES_W if is_w else FACES_M
+			p["face"] = fl[str(p.name).hash() % fl.size()]
+		if not p.has("hat_t"):
+			var hl: Array = HATS_W if is_w else HATS_M
+			p["hat_t"] = hl[str(p.name).hash() % hl.size()]
+		if HAT_COLS.find(str(p.hat_c)) < 0:
+			p["hat_c"] = HAT_COLS[str(p.name).hash() % HAT_COLS.size()]
+		if not p.has("ear_style"):
+			p["ear_style"] = EAR_STYLES[str(p.name).hash() % 3]
+			p["ear_c"] = EAR_COLS[str(p.name).hash() % 3]
+			p["ear_side"] = 1.0 if str(p.name).hash() % 2 == 0 else -1.0
+		if not p.has("necklace"):
+			p["necklace"] = false
 		if not p.has("style"):
 			p["style"] = str(p.name).hash() % 3
 	my_secret = int(d.my_secret)
