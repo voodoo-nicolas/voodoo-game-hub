@@ -321,7 +321,7 @@
     "paint_numbers": {"version": 5, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/paint_numbers.pck", "scene": "res://scenes/games/paint_numbers/paint_numbers.tscn", "updated": "2026-12-10"},
     "guess_person": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/guess_person.pck", "scene": "res://scenes/games/guess_person/guess_person.tscn", "updated": "2026-12-09"},
     "water_flow": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/water_flow.pck", "scene": "res://scenes/games/water_flow/water_flow.tscn", "updated": "2026-12-09"},
-    "tank_clash": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tank_clash.pck", "scene": "res://scenes/games/tank_clash/tank_clash.tscn", "updated": "2026-12-09"},
+    "tank_clash": {"version": 9, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tank_clash.pck", "scene": "res://scenes/games/tank_clash/tank_clash.tscn", "updated": "2026-12-10"},
     "word_wheel": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_wheel.pck", "scene": "res://scenes/games/word_wheel/word_wheel.tscn", "updated": "2026-11-30"}
   }
 }
