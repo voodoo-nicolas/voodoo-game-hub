@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/geometry_wars/intro_film.gd")
+
 ## Neon Blast (internal id geometry_wars; the name is a placeholder, set in
 ## geometry_wars_help.gd TITLE + manifest.json): a dual-stick neon voodoo
 ## shooter. Your ship is a horned skull firing a storm of pins. The classic
@@ -236,6 +238,7 @@ var rotate_hint: Control
 var _banner_tw: Tween
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "geometry_wars", "res://games/geometry_wars/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/geometry_wars/geometry_wars_i18n.gd").install(self)
 	randomize()
 	Orientation.lock_landscape()
@@ -2436,3 +2439,6 @@ func _progress_score(d: Dictionary) -> int:
 			for k in st:
 				n += int(st[k])
 	return n
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "geometry_wars")

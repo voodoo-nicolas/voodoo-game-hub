@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/tower_drop/intro_film.gd")
+
 ## Tower Drop: tap to slam the ball through the sliding trapdoors before the
 ## crusher comes down. Own design (2026-11-30).
 ## Renamed Ball Drop (owner 2026-12-01; id stays tower_drop). Same day: drag or
@@ -63,6 +65,7 @@ var mode_switch: CheckButton # Landing: Classic ◀▶ Reloaded (Reloaded is the
 var play_level := 0          # Reloaded: the level to play next (0 = the furthest one)
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "tower_drop", "res://games/tower_drop/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/tower_drop/tower_drop_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = TdEngine.new()
@@ -876,3 +879,6 @@ func _on_mode_switch(on: bool, save := true) -> void:
 	if save:
 		_write_progress()
 
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "tower_drop")

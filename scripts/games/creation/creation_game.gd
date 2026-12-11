@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/creation/intro_film.gd")
+
 ## Creation -- start with Earth, Fire, Wind and Water and combine items to
 ## discover everything (the item total grows with updates). The whole UI is built in code; the logic
 ## is in creation_engine.gd (tested headless), data in creation_data.json
@@ -471,6 +473,7 @@ class ShelfDrag extends Node:
 # ---------------------------------------------------------------- setup
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "creation", "res://games/creation/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/creation/creation_i18n.gd").install(self)
 	# Follows the phone (portrait or landscape: _fit_layout puts table and shelf
 	# side by side when wide). Apps older than the sensor lock stay portrait.
@@ -1012,6 +1015,7 @@ func _save_game() -> void:
 			sync_timer.start()
 
 func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "creation")
 	_save_game()
 	_disconnect_account()
 	_push_cloud()

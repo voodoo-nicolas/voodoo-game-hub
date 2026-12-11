@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/city_defense/intro_film.gd")
+
 ## City Defense: tap the sky to burst interceptors in the path of falling
 ## missiles. Protect the six cities as long as you can.
 
@@ -44,6 +46,7 @@ var hud_label: Label
 var end_dialog: Control
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "city_defense", "res://games/city_defense/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/city_defense/city_defense_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = CdEngine.new()
@@ -422,3 +425,6 @@ func _start_reloaded(i: int) -> void:
 	started = false
 	end_dialog.visible = false
 	rl.start(i)
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "city_defense")

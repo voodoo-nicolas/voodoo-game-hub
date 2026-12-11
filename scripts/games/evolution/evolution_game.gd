@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/evolution/intro_film.gd")
+
 ## Evolution: start as a blind one-cell blob in an endless dark pond. Missions give you a
 ## tail, an eye, size and DNA; spend DNA on the evolution tree. Landscape, with Last Shift's
 ## button layout. All rules live in the engine; this file is the screen.
@@ -286,6 +288,7 @@ var _dev_taps: Array = []
 var _god_btn: Button
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "evolution", "res://games/evolution/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/evolution/evolution_i18n.gd").install(self)
 	Orientation.lock_landscape()
 	_load_prefs()
@@ -1932,3 +1935,6 @@ func _help_life() -> bool:
 	_play_music()
 	_sfx("powerup")
 	return true
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "evolution")

@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/ball_run/intro_film.gd")
+
 ## Ball Run: roll a glowing ball along an endless 3D neon road through a megacity
 ## at night; steer, tap to jump, dodge saws and lasers, grab boosts, shields and
 ## gems; spend the gems in the Shop on new balls. Own design (2026-11-30), reworked
@@ -97,6 +99,7 @@ var coin_label: Label
 var end_dialog: Control
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "ball_run", "res://games/ball_run/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/ball_run/ball_run_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = BrEngine.new()
@@ -798,3 +801,6 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(style, self, 0, 1.5)
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "ball_run")

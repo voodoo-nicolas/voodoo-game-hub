@@ -6777,6 +6777,105 @@
    "ai_tool": "owner (tool not recorded)"
   },
   {
+   "file": "games/bridge_master/intro.ogv",
+   "what": "Bridge Master intro film (10 s, 720p Ogg Theora + Vorbis)",
+   "source": "owner video D:/Dev/hub/Bridgemaster video final.mp4, converted with ffmpeg 2026-12-10",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-10",
+   "ai_tool": "owner (tool not recorded)"
+  },
+  {
+   "file": "games/wilson/intro.ogv",
+   "what": "wilson intro film (Ogg Theora + Vorbis)",
+   "source": "owner video D:/Dev/hub/beached.mp4, converted with ffmpeg 2026-12-10",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-10",
+   "ai_tool": "owner (tool not recorded)"
+  },
+  {
+   "file": "games/evolution/intro.ogv",
+   "what": "evolution intro film (Ogg Theora + Vorbis)",
+   "source": "owner video D:/Dev/hub/science videos intro.mp4, converted with ffmpeg 2026-12-10",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-10",
+   "ai_tool": "owner (tool not recorded)"
+  },
+  {
+   "file": "games/creation/intro.ogv",
+   "what": "creation intro film (Ogg Theora + Vorbis)",
+   "source": "owner video D:/Dev/hub/science videos intro.mp4, converted with ffmpeg 2026-12-10",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-10",
+   "ai_tool": "owner (tool not recorded)"
+  },
+  {
+   "file": "games/voodoo_iq/intro.ogv",
+   "what": "voodoo_iq intro film (Ogg Theora + Vorbis)",
+   "source": "owner video D:/Dev/hub/science videos intro.mp4, converted with ffmpeg 2026-12-10",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-10",
+   "ai_tool": "owner (tool not recorded)"
+  },
+  {
+   "file": "games/ball_run/intro.ogv",
+   "what": "ball_run intro film (Ogg Theora + Vorbis)",
+   "source": "owner video D:/Dev/hub/viral_game_hub_city.mp4, converted with ffmpeg 2026-12-10",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-10",
+   "ai_tool": "owner (tool not recorded)"
+  },
+  {
+   "file": "games/geometry_wars/intro.ogv",
+   "what": "geometry_wars intro film (Ogg Theora + Vorbis)",
+   "source": "owner video D:/Dev/hub/viral_game_hub_city.mp4, converted with ffmpeg 2026-12-10",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-10",
+   "ai_tool": "owner (tool not recorded)"
+  },
+  {
+   "file": "games/city_defense/intro.ogv",
+   "what": "city_defense intro film (Ogg Theora + Vorbis)",
+   "source": "owner video D:/Dev/hub/viral_game_hub_city.mp4, converted with ffmpeg 2026-12-10",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-10",
+   "ai_tool": "owner (tool not recorded)"
+  },
+  {
+   "file": "games/tower_drop/intro.ogv",
+   "what": "tower_drop intro film (Ogg Theora + Vorbis)",
+   "source": "owner video D:/Dev/hub/viral_game_hub_city.mp4, converted with ffmpeg 2026-12-10",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-10",
+   "ai_tool": "owner (tool not recorded)"
+  },
+  {
    "file": "games/arrow_pop/menu_bg.jpg",
    "what": "Bubble-wrap texture behind the Arrow Pop Landing",
    "source": "Generated procedurally (Python/Pillow script, no source images), 2026-11-20",

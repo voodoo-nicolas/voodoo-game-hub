@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/voodoo_iq/intro_film.gd")
+
 ## Voodoo IQ -- the adaptive IQ test and Blitz (docs/voodoo-iq-spec.md), Phase 2:
 ## brain-map home screen + setup, the test runner and the results. The server
 ## (supabase/functions/, see CLAUDE.md "Voodoo IQ backend") generates and scores
@@ -108,6 +110,7 @@ var awards_checked := false  # the home screen asked the server once this visit
 var ach_filter := 0  # 🏅 screen: 0 All, 1 Earned, 2 Locked (STANDARDS §3b)
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "voodoo_iq", "res://games/voodoo_iq/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/voodoo_iq/voodoo_iq_i18n.gd").install(self)
 	T.install_en_labels(self)
 	Orientation.lock_portrait()
@@ -2348,3 +2351,6 @@ func _badge(r: Dictionary) -> Control:
 		xp.custom_minimum_size = Vector2(70, 0)
 		row.add_child(xp)
 	return _panel_of(p)
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "voodoo_iq")
