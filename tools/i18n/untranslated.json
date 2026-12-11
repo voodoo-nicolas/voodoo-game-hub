@@ -543,6 +543,9 @@
  "Cbad": [
   "scripts\\common\\game_logos_puzzle.gd"
  ],
+ "Chip": [
+  "scripts\\games\\chess\\chess_carousel.gd"
+ ],
  "Chiringuito de cangrejos": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -575,6 +578,7 @@
   "scripts\\common\\third_party.gd"
  ],
  "Corner": [
+  "scripts\\games\\chess\\menu_carousel.gd",
   "scripts\\games\\sudoku\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
@@ -623,6 +627,8 @@
   "scripts\\account\\consent_screen.gd"
  ],
  "Doors": [
+  "scripts\\games\\chess\\chess_carousel.gd",
+  "scripts\\games\\chess\\menu_carousel.gd",
   "scripts\\games\\sudoku\\menu_carousel.gd",
   "scripts\\games\\sudoku\\sudoku_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
@@ -630,6 +636,7 @@
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
  "Doors2": [
+  "scripts\\games\\chess\\chess_carousel.gd",
   "scripts\\games\\sudoku\\sudoku_carousel.gd"
  ],
  "Día de eclipse": [
@@ -789,6 +796,7 @@
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
  "Icons": [
+  "scripts\\games\\chess\\chess_carousel.gd",
   "scripts\\games\\sudoku\\sudoku_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
@@ -836,6 +844,7 @@
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
  "Keyword": [
+  "scripts\\games\\chess\\menu_carousel.gd",
   "scripts\\games\\sudoku\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
@@ -1245,6 +1254,7 @@
  ],
  "Thread": [
   "scripts\\games\\chess\\home_kit.gd",
+  "scripts\\games\\chess\\menu_carousel.gd",
   "scripts\\games\\sudoku\\home_kit.gd",
   "scripts\\games\\sudoku\\menu_carousel.gd",
   "scripts\\games\\minesweeper\\home_kit.gd",

@@ -167,6 +167,7 @@ const STRINGS := {
 		"Screenshot saved!": "¡Captura guardada!",
 		"Show the whole level": "Ver todo el nivel",
 		"Sign in (hub ⚙ Options) to put your best score on the board.": "Inicia sesión (⚙ Opciones en el menú) para poner tu mejor puntaje en la tabla.",
+		"Skip": "Saltar",
 		"Skull Mode": "Modo Calavera",
 		"Spend stars on awesome vehicles": "Gasta estrellas en vehículos geniales",
 		"Spread two fingers to zoom in on the spot you are building, pinch them together to zoom out, and drag with two fingers to move around. On a computer: the mouse wheel zooms, the right button drags. ⤢ shows the whole level again.": "Separa dos dedos para acercarte a donde estás construyendo, júntalos para alejarte y arrastra con dos dedos para moverte. En una computadora: la rueda del mouse hace zoom y el botón derecho arrastra. ⤢ vuelve a mostrar todo el nivel.",

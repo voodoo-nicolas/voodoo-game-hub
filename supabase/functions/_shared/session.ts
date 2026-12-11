@@ -6,6 +6,7 @@ import { type Db, HttpError, must } from "./http.ts";
 import { type BlitzResult, type BlitzScored, CORE, type Flags, type IqResult, type IqState, RECALL, type Resp, scoreIQ, type SecResult, storedKey } from "./engine.ts";
 import { type ScoreRow, viqStanding } from "./standings.ts";
 import { monthKey, utcDay } from "./rng.ts";
+import { currentGenius, recordGenius } from "./genius.ts";
 import { GENS, type Lang } from "./gens/index.ts";
 import { bOf } from "./irt.ts";
 
@@ -109,6 +110,11 @@ export async function finishIq(db: Db, s: SessionRow, reason: string) {
       session_id: s.id, user_id: s.user_id, sec, day, ...scoreCols(res, r), lang: s.lang,
     }));
     if (rows.length) must(await db.from("section_scores").insert(rows));
+    // the permanent ★130+ star: remember any medal this test completes (never fails the finish)
+    try {
+      const mine = must(await db.from("section_scores").select("sec, day, theta, se, n, hard, lang, flagged, created_at").eq("user_id", s.user_id)) as ScoreRow[];
+      await recordGenius(db, s.user_id, currentGenius(mine));
+    } catch (_) { /* ignore */ }
     Object.assign(result, { viq: await viqChecklist(db, s.user_id) });
     must(await db.from("sessions").update({ result }).eq("id", s.id));
   }

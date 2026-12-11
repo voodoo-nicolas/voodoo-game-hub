@@ -116,6 +116,7 @@ const STRINGS := {
 		"Shoves the crusher two floors back up (Reloaded: shields you from the next trap).": "Sube la prensa dos pisos (en Recargado: te protege de la próxima trampa).",
 		"Sign in (hub ⚙ Options) to put your best score on the board.": "Inicia sesión (⚙ Opciones en el menú) para poner tu mejor puntaje en la tabla.",
 		"Single player": "Un jugador",
+		"Skip": "Saltar",
 		"Skull Mode": "Modo Calavera",
 		"Snowball": "Bola de nieve",
 		"Solid Gold": "Oro macizo",

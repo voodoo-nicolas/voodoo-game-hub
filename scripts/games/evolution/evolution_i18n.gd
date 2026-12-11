@@ -422,6 +422,7 @@ const STRINGS := {
 		"Size %d": "Tamaño %d",
 		"Size %d!": "¡Tamaño %d!",
 		"Size +1": "Tamaño +1",
+		"Skip": "Saltar",
 		"Skull Mode": "Modo Calavera",
 		"Sky": "Celeste",
 		"Slime": "Baba",

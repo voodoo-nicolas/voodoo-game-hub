@@ -112,6 +112,7 @@ const STRINGS := {
 		"Shop": "Tienda",
 		"Sign in (hub ⚙ Options) to put your best score on the board.": "Inicia sesión (⚙ Opciones en el menú) para poner tu mejor puntaje en la tabla.",
 		"Single player": "Un jugador",
+		"Skip": "Saltar",
 		"Skull Ball": "Bola calavera",
 		"Skull Mode": "Modo Calavera",
 		"Skull Mode (Options) rolls a flaming skull through a haunted city full of bats.": "El modo Calavera (Opciones) hace rodar una calavera en llamas por una ciudad embrujada llena de murciélagos.",

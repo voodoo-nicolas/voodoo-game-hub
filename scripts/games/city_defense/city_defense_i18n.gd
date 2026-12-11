@@ -144,6 +144,7 @@ const STRINGS := {
 		"Shoot down planes (10 coins) and their bombs and missiles (1 coin). Spend coins on more cannons and upgrades, then destroy the boss.": "Derriba aviones (10 monedas) y sus bombas y misiles (1 moneda). Gasta las monedas en más cañones y mejoras, y luego destruye al jefe.",
 		"Sign in (hub ⚙ Options) to put your best score on the board.": "Inicia sesión (⚙ Opciones en el menú) para poner tu mejor puntaje en la tabla.",
 		"Single player": "Un jugador",
+		"Skip": "Saltar",
 		"Skull Mode": "Modo Calavera",
 		"Sky Battleship": "Acorazado del cielo",
 		"Sky Fortress": "Fortaleza del cielo",

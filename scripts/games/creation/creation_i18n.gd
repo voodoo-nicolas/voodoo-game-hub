@@ -115,6 +115,7 @@ const STRINGS := {
 		"Search": "Buscar",
 		"Settings": "Ajustes",
 		"Sign in (hub ⚙ Options) to put your best score on the board.": "Inicia sesión (⚙ Opciones en el menú) para poner tu mejor puntaje en la tabla.",
+		"Skip": "Saltar",
 		"Skull Mode": "Modo Calavera",
 		"Start": "Empezar",
 		"Start by combining each element with itself and with the others.": "Empieza combinando cada elemento consigo mismo y con los demás.",

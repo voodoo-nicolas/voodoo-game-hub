@@ -268,6 +268,7 @@ const STRINGS := {
 		"Sign in (hub ⚙ Options) to put your best score on the board.": "Inicia sesión (⚙ Opciones en el menú) para poner tu mejor puntaje en la tabla.",
 		"Silent Running": "Marcha Silenciosa",
 		"Single player": "Un jugador",
+		"Skip": "Saltar",
 		"Skull Mode": "Modo Calavera",
 		"Snake Pit": "Nido de Serpientes",
 		"Solar Forge": "Forja Solar",

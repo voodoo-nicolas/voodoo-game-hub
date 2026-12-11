@@ -24,6 +24,7 @@ export const USER_ROWS: [string, string][] = [
   ["duel_results", "user_id"],
   ["duels", "created_by"],
   ["certificates", "user_id"],
+  ["iq_genius", "user_id"],
   // Leaderboards, awards, cloud progress.
   ["scores", "user_id"],
   ["player_awards", "user_id"],

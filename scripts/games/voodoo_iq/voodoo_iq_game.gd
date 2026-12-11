@@ -2006,7 +2006,7 @@ func _show_boards() -> void:
 	if boards.tab == "viq":
 		bnote = tr("Logic + Spatial + Verbal combined, highest first. Everyone with all three is shown; ✓ = verified (sessions on 2 days that agree).")
 	elif boards.tab == "sec":
-		bnote = tr("Your last 3 ranked tests in this section (90 days), highest first. ✓ = enough questions for a tight ±.")
+		bnote = tr("Your last 3 ranked tests in this section, highest first. ✓ = enough questions for a tight ±.")
 	box.add_child(_label(bnote, 18, FG2, W, HORIZONTAL_ALIGNMENT_LEFT))
 	if boards.junior:
 		box.add_child(_label("* " + tr("Juniors: ages 13 to 15, nicknames only. IQ is on the adult scale, so it may read a little low until 16."), 18, WARN, W, HORIZONTAL_ALIGNMENT_LEFT))

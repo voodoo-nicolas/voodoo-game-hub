@@ -34,6 +34,7 @@ import { BLITZ_DURS, MIXED_POOL, SECS } from "../_shared/engine.ts";
 import { isJunior, nineStanding, profileNow, type ScoreRow, secStanding, viqStanding } from "../_shared/standings.ts";
 import { monthKey } from "../_shared/rng.ts";
 import { closeStaleSessions, scorable } from "../_shared/session.ts";
+import { boardGenius, currentGenius, recordGenius, storedGenius } from "../_shared/genius.ts";
 
 const DAY = 864e5;
 const MAX_ROWS = 100;
@@ -59,11 +60,14 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
     players.set(p.id, p);
   }
 
+  const lastOf = new Map<string, number>(); // a player's newest test on this board (for the inactivity pruning)
   const base = (id: string) => {
     const p = players.get(id);
-    if (junior) return { nick: p.nick, country: null, province: null, age_band: null, junior: true, me: id === uid };
-    return { nick: p.nick, country: p.country, province: p.province, age_band: p.age_band, me: id === uid };
+    if (junior) return { nick: p.nick, country: null, province: null, age_band: null, junior: true, me: id === uid, _last: lastOf.get(id) ?? Date.now() };
+    return { nick: p.nick, country: p.country, province: p.province, age_band: p.age_band, me: id === uid, _last: lastOf.get(id) ?? Date.now() };
   };
+  // the permanent ★130+ star (iq_genius): `medal` = earned now or kept from before
+  const fresh: [string, string, number][] = [];
   const rows: any[] = [];
   const provisional: any[] = [];
 
@@ -78,8 +82,7 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   } else {
     const sec = String(body.sec ?? "LOG");
     if (board === "sec" && !SECS.includes(sec)) throw new HttpError(400, "bad_sec");
-    let q = db.from("section_scores").select("user_id, sec, day, theta, se, n, hard, lang, flagged, created_at")
-      .gte("created_at", new Date(Date.now() - 90 * DAY).toISOString());
+    let q = db.from("section_scores").select("user_id, sec, day, theta, se, n, hard, lang, flagged, created_at");
     if (board === "sec") q = q.eq("sec", sec);
     const byUser = new Map<string, ScoreRow[]>();
     for (const r of must(await q) as any[]) {
@@ -87,31 +90,52 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
       if (!byUser.has(r.user_id)) byUser.set(r.user_id, []);
       byUser.get(r.user_id)!.push(r);
     }
+    const key = board === "viq" ? "VIQ" : board === "nine" ? "NINE" : sec;
+    const held = await boardGenius(db, key);
+    const medal = (id: string, now: boolean, score: number) => {
+      if (now) fresh.push([id, key, Math.round(score)]);
+      return now || held.has(id);
+    };
+    for (const [id, list] of byUser) lastOf.set(id, Math.max(...list.map((r) => Date.parse(r.created_at))));
     for (const [id, list] of byUser) {
       if (board === "viq") {
         const v: any = viqStanding(list, lang);
         if (v.theta == null) continue;
-        rows.push({ ...base(id), score: IQ(v.theta), theta: v.theta, se: v.se, verified: v.verified, genius: v.genius && v.verified && IQ(v.theta) >= 130 });
+        rows.push({ ...base(id), score: IQ(v.theta), theta: v.theta, se: v.se, verified: v.verified, genius: v.genius && v.verified && IQ(v.theta) >= 130, medal: medal(id, v.genius && v.verified && IQ(v.theta) >= 130, IQ(v.theta)) });
       } else if (board === "nine") {
         const v: any = nineStanding(list);
         if (!v.ok) {
           if (v.ranked) provisional.push({ ...base(id), score: -1, sections: v.ranked });
           continue;
         }
-        rows.push({ ...base(id), score: IQ(v.theta), theta: v.theta, se: v.se, verified: true, genius: v.genius && IQ(v.theta) >= 130 });
+        rows.push({ ...base(id), score: IQ(v.theta), theta: v.theta, se: v.se, verified: true, genius: v.genius && IQ(v.theta) >= 130, medal: medal(id, v.genius && IQ(v.theta) >= 130, IQ(v.theta)) });
       } else {
         const v = secStanding(list, sec, sec === "LIN" ? lang : null);
         if (!v) continue;
-        rows.push({ ...base(id), score: IQ(v.theta), theta: v.theta, se: v.se, verified: v.ranked, genius: v.genius && v.ranked && IQ(v.theta) >= 130, need_items: v.needItems });
+        rows.push({ ...base(id), score: IQ(v.theta), theta: v.theta, se: v.se, verified: v.ranked, genius: v.genius && v.ranked && IQ(v.theta) >= 130, medal: medal(id, v.genius && v.ranked && IQ(v.theta) >= 130, IQ(v.theta)), need_items: v.needItems });
       }
     }
   }
+  for (const [id, b, score] of fresh) await recordGenius(db, id, [{ board: b, score }]);
   const order = (a: any, b: any) => b.score - a.score || (b.correct ?? 0) - (a.correct ?? 0);
   rows.sort(order);
   provisional.sort(order);
   // the top 100, plus the caller if they're further down
   const keep = (list: any[]) => list.slice(0, MAX_ROWS).concat(list.slice(MAX_ROWS).filter((r) => r.me));
-  return { rows: keep(rows), provisional: keep(provisional) };
+  return { rows: keep(prune(rows)), provisional: keep(prune(provisional)) };
+}
+
+/** Boards are permanent (owner, 2026-12-11): a player stays ranked on their last 3 tests however old.
+ *  Only when a board has more than MAX_ROWS players are the inactive ones left off, longest first:
+ *  those whose newest test is over 6 months old, then over 5, 4 ... 1, until at most MAX_ROWS remain
+ *  (the caller's own row is never dropped). Nothing is deleted: they return when they play again. */
+function prune(list: any[]): any[] {
+  let out = list;
+  for (let m = 6; m >= 1 && out.length > MAX_ROWS; m--) {
+    out = out.filter((r) => r.me || Date.now() - r._last <= m * 30 * DAY);
+  }
+  for (const r of list) delete r._last;
+  return out;
 }
 
 /** The detail card for one player: answers, % correct and pace from their ranked IQ tests,
@@ -135,7 +159,7 @@ async function playerCard(db: Call["db"], nick: string) {
     }
   }
   const scores = must(await db.from("section_scores").select("user_id, sec, day, theta, se, n, hard, lang, flagged, created_at")
-    .eq("user_id", p.id).gte("created_at", new Date(Date.now() - 90 * DAY).toISOString())) as any[];
+    .eq("user_id", p.id)) as any[];
   const sections: any[] = [];
   for (const sec of SECS) {
     const v: any = secStanding(scores.filter((r) => r.sec === sec), sec, null);
@@ -150,6 +174,7 @@ async function playerCard(db: Call["db"], nick: string) {
     avg_s: answered ? ms / answered / 1000 : 0,
     iq: v.theta == null ? null : Math.round(IQ(v.theta)), se: v.theta == null ? null : v.se,
     sections,
+    genius: await storedGenius(db, p.id),
   };
 }
 
@@ -161,10 +186,12 @@ async function myAwards(db: Call["db"], uid: string, body: Record<string, any>) 
   const genius: string[] = [];
   if (asked.length) {
     const rows = must(await db.from("section_scores").select("user_id, sec, day, theta, se, n, hard, lang, flagged, created_at")
-      .eq("user_id", uid).gte("created_at", new Date(Date.now() - 90 * DAY).toISOString())) as ScoreRow[];
+      .eq("user_id", uid)) as ScoreRow[];
+    await recordGenius(db, uid, currentGenius(rows));
+    const kept = await storedGenius(db, uid); // the star is permanent once earned
     for (const sec of asked) {
       const v = secStanding(rows, sec, null);
-      if (v && v.genius && v.ranked && IQ(v.theta) >= 130) genius.push(sec);
+      if ((v && v.genius && v.ranked && IQ(v.theta) >= 130) || kept.includes(sec)) genius.push(sec);
     }
   }
   let fixer = false;
