@@ -121,18 +121,23 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   rows.sort(order);
   provisional.sort(order);
   // the top 100, plus the caller if they're further down
-  const keep = (list: any[]) => list.slice(0, MAX_ROWS).concat(list.slice(MAX_ROWS).filter((r) => r.me));
+  // (★130+ holders don't count towards the 100: they are always listed, in score order)
+  const keep = (list: any[]) => {
+    let n = 0;
+    return list.filter((r) => r.medal || r.me || ++n <= MAX_ROWS);
+  };
   return { rows: keep(prune(rows)), provisional: keep(prune(provisional)) };
 }
 
 /** Boards are permanent (owner, 2026-12-11): a player stays ranked on their last 3 tests however old.
  *  Only when a board has more than MAX_ROWS players are the inactive ones left off, longest first:
  *  those whose newest test is over 6 months old, then over 5, 4 ... 1, until at most MAX_ROWS remain
- *  (the caller's own row is never dropped). Nothing is deleted: they return when they play again. */
+ *  (the caller's own row and ★130+ holders are never dropped or counted). Nothing is deleted: they return when they play again. */
 function prune(list: any[]): any[] {
   let out = list;
-  for (let m = 6; m >= 1 && out.length > MAX_ROWS; m--) {
-    out = out.filter((r) => r.me || Date.now() - r._last <= m * 30 * DAY);
+  const plain = (l: any[]) => l.filter((r) => !r.medal).length; // ★130+ holders are never counted or dropped
+  for (let m = 6; m >= 1 && plain(out) > MAX_ROWS; m--) {
+    out = out.filter((r) => r.me || r.medal || Date.now() - r._last <= m * 30 * DAY);
   }
   for (const r of list) delete r._last;
   return out;
