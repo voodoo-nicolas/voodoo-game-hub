@@ -33,7 +33,7 @@ Podemos quitar nombres o contenido, reiniciar puntajes inválidos y suspender o 
 
 ## 6. Pruebas, compras y suscripción
 
-- **Suscripción al Hub:** USD 4,99 por mes, con acceso a todos los juegos incluidos. Incluye 7 días de prueba gratuita para nuevos suscriptores y puede ofrecerse un precio introductorio de USD 2,99 por mes durante los primeros 3 meses.
+- **Suscripción al Hub:** USD 1,99 por mes, con acceso a todos los juegos incluidos. Incluye 15 días de prueba gratuita para nuevos suscriptores.
 - **Suscripción por juego:** USD 1 por mes por juego, con 3 días de prueba gratuita en cada juego.
 - **Renovación y cancelación:** las suscripciones se renuevan automáticamente hasta que las canceles; si no cancelás antes de que termine la prueba, se cobra el período siguiente. Podés cancelarlas en Google Play → Pagos y suscripciones, o desde el enlace dentro del Hub; mantenés el acceso hasta el fin del período pagado.
 - **Acceso fundador:** podemos otorgar a quienes nos apoyen desde el principio beneficios extra o de por vida, a nuestro criterio. Es personal, está ligado a tu cuenta, no es transferible, no tiene valor en dinero y puede revocarse por incumplimiento de estos Términos.

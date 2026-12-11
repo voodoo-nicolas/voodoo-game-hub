@@ -55,11 +55,9 @@ Supabase CLI = `%LOCALAPPDATA%\Programs\supabase\supabase.exe`, project ref `swy
      (`game_voodoo_iq` $1.99). Let Play convert the price to other countries.
      Free games are already left out of the CSV.
    - **Subscription** (Monetize -> Subscriptions): product id `hub_all`, base
-     plan id `monthly`, auto-renewing, 1 month, $4.99.
+     plan id `monthly`, auto-renewing, 1 month, $1.99 (was $4.99 until 2026-12-10).
      **One** offer on that base plan, offer id `trial-intro` (eligibility: new
-     customer acquisition, "never had this subscription"), with two phases:
-       1. free trial, 7 days;
-       2. introductory price, $2.99 per month for 3 billing periods.
+     customer acquisition, "never had this subscription"), with ONE phase: free trial, 15 days (no intro price since 2026-12-10).
      It must be one offer, not two: a purchase can use only one offer, and
      `store_billing.gd` buys the best one Play lists for that account (Play
      stops listing it once the account has used it -> full price, and the

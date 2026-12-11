@@ -36,7 +36,7 @@ We may remove names or content, reset invalid scores, and suspend or close accou
 
 ## 6. Trials, purchases and subscription
 
-- **Hub subscription:** {{PRECIO_SUSCRIPCION}} per month, with access to all included games. Includes a {{DIAS_PRUEBA_HUB}}-day free trial for new subscribers, and an introductory price of {{PRECIO_INTRO}} per month for the first 3 months may be offered.
+- **Hub subscription:** {{PRECIO_SUSCRIPCION}} per month, with access to all included games. Includes a {{DIAS_PRUEBA_HUB}}-day free trial for new subscribers.
 - **Per-game subscription:** {{PRECIO_JUEGO}} per month per game, with a {{DIAS_PRUEBA}}-day free trial for each game.
 - **Renewal and cancellation:** subscriptions renew automatically until you cancel; if you do not cancel before a trial ends, the next period is charged. Cancel in Google Play → Payments & subscriptions, or from the link inside the Hub; you keep access until the end of the paid period.
 - **Founder access:** we may grant early supporters extra or lifetime benefits at our discretion. It is personal, tied to your account, non-transferable, has no cash value and can be revoked for breach of these Terms.

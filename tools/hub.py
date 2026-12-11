@@ -579,7 +579,7 @@ def validate() -> tuple[list[str], list[str]]:
 # copy and supabase/functions/_shared/store.ts must say the same (lint_store).
 HUB_PRODUCT = "hub_monthly"
 GAME_PRODUCT = "game_%s_monthly"
-HUB_PRICE_USD = "4.99"
+HUB_PRICE_USD = "1.99"
 GAME_PRICE_USD = "1.00"
 
 
@@ -1346,7 +1346,7 @@ def cmd_products(_args) -> None:
                 continue
             rows.append((GAME_PRODUCT % gid, "subscription", "monthly", g.get("title", gid), GAME_PRICE_USD, "none (3-day trial is in-app, server-side)"))
     rows.append((HUB_PRODUCT, "subscription", "monthly", "All games", HUB_PRICE_USD,
-                 "7-day free trial + $2.99/month for 3 billing periods (new subscribers)"))
+                 "15-day free trial (new subscribers), no intro price"))
     out = ROOT / "builds/play_products.csv"
     out.parent.mkdir(exist_ok=True)
     import csv

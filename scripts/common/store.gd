@@ -3,8 +3,8 @@ extends Node
 ## Autoload `Store`: free trials, $0.99 games, the hub subscription and the
 ## hub's own promo cards (docs/monetization/PLAN.md -- the decisions live there).
 ## Since 2026-11-19 (docs/BILLING.md): games are $1/month subscriptions (3-day
-## trial, ours), the hub $4.99/month (Play offer: 7-day free trial, then $2.99
-## for 3 months). Product ids come from Config.STORE_*.
+## trial, ours), the hub $1.99/month (Play offer: 15-day free trial, no intro
+## price; changed 2026-12-10). Product ids come from Config.STORE_*.
 ##
 ## Switched on by the live manifest, never by an app update:
 ##     "store": {"enabled": true, "trial_days": 3, "promos": true}
@@ -45,8 +45,8 @@ const DEFAULT_TRIAL_DAYS := 3
 ## Don't ask the server more often than this (hub visits, app resumes).
 const REFRESH_SEC := 300
 ## Shown until Play tells us the player's own prices (and on PC builds).
-const FALLBACK_PRICES := {"game": "$1.00", HUB_PRODUCT: "$4.99",
-		HUB_PRODUCT + ":intro": "$2.99", HUB_PRODUCT + ":trial_days": 7}
+const FALLBACK_PRICES := {"game": "$1.00", HUB_PRODUCT: "$1.99",
+		HUB_PRODUCT + ":intro": "", HUB_PRODUCT + ":trial_days": 15}
 const INTRO_MONTHS := 3
 const SUBSCRIPTIONS_URL := "https://play.google.com/store/account/subscriptions?sku=%s&package=%s"
 const PACKAGE := Config.PLAY_PACKAGE
