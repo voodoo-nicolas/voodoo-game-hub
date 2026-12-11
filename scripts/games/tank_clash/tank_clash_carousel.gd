@@ -332,10 +332,11 @@ class Art extends Control:
 		_sky(s, Color("2e4a7a") if dusk else Color("3d7fd6"), Color("f0b07a") if dusk else Color("bfe0f5"))
 		if pic != null:
 			var ps := pic.get_size()
-			var sc := maxf(s.x / ps.x, s.y * 0.62 / ps.y)
-			var w := ps * sc
-			# the picture carries its own title lettering at the top: crop it off (the Keyword is the title)
-			draw_texture_rect(pic, Rect2(Vector2((s.x - w.x) / 2.0, -w.y * 0.2 + s.y * 0.12), w), false)
+			# the picture carries its own title lettering in its top 20%: draw only the rest (the Keyword is the title)
+			var src := Rect2(0.0, ps.y * 0.2, ps.x, ps.y * 0.8)
+			var sc := maxf(s.x / src.size.x, s.y * 0.62 / src.size.y)
+			var w := src.size * sc
+			draw_texture_rect_region(pic, Rect2(Vector2((s.x - w.x) / 2.0, s.y * 0.12), w), src)
 			_sky_band(s)
 		var sway := _ease(t / 0.8)
 		_hills(s, s.y * 0.48, s.y * 0.03, 0.4 + (1.0 - sway) * 0.3, Color("6d8f58").darkened(0.15 if dusk else 0.0))

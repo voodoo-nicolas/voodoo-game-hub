@@ -773,6 +773,7 @@ func _draw_guide(st: Dictionary) -> void:
 	guide_mesh.surface_end()
 
 func _seg(a: Vector3, b: Vector3, eye: Vector3, w: float, col: Color) -> void:
+	w = maxf(w, a.distance_to(eye) * w * 0.04)   # about the same thickness on screen near and far (owner 2026-12-10: the preview was not visible)
 	var side := (b - a).cross((eye - a).normalized()).normalized() * w
 	for p in [a - side, a + side, b + side, a - side, b + side, b - side]:
 		guide_mesh.surface_set_color(col)
