@@ -15134,5 +15134,21 @@
  "Same phone": "Mismo móvil",
  "Lessons": "Lecciones",
  "Puzzles": "Problemas",
- "Daily lesson": "Lección diaria"
+ "Daily lesson": "Lección diaria",
+ "Clear 10 waves of enemy archers. They shoot back in real time.": "Supera 10 oleadas de arqueros enemigos. Disparan en tiempo real.",
+ "Keep going (endless)": "Seguir (sin fin)",
+ "You fell on wave %d of %d.": "Caíste en la oleada %d de %d.",
+ "You fell! Waves cleared: %d": "¡Caíste! Oleadas superadas: %d",
+ "You held the sky: %d waves cleared!": "¡Defendiste el cielo: %d oleadas superadas!",
+ "Keep going for a bigger record, or start again.": "Sigue para un récord mayor, o empieza de nuevo.",
+ "🎯 GOAL: clear %d waves. Defeat %d archers to clear a wave.": "🎯 META: supera %d oleadas. Derrota a %d arqueros para superar una oleada.",
+ "Each cleared wave gives coins and health back. Don't let your ❤ run out!": "Cada oleada superada da monedas y devuelve salud. ¡Que no se vacíe tu ❤!",
+ "WAVE %d CLEARED!": "¡OLEADA %d SUPERADA!",
+ "+%d coins  ·  +%d health": "+%d monedas  ·  +%d salud",
+ "Wave %d next": "Sigue la oleada %d",
+ "%d left": "faltan %d",
+ "Clear 10 waves: shoot the archers on the floating islands before they shoot you. Defeat 5 archers to clear a wave.": "Supera 10 oleadas: dispara a los arqueros de las islas flotantes antes de que te disparen. Derrota a 5 arqueros para superar una oleada.",
+ "Clearing a wave sends its last archers home and gives you a short breather, coins and some health back.": "Al superar una oleada, sus últimos arqueros se retiran y tienes un respiro, monedas y algo de salud.",
+ "Each wave brings more archers at once, tougher and faster to shoot. Clear wave 10 to win.": "Cada oleada trae más arqueros a la vez, más resistentes y que disparan más rápido. Supera la oleada 10 para ganar.",
+ "After the win you can keep going, endless, for a bigger Best kills record.": "Después de ganar puedes seguir, sin fin, para un récord de Más derrotas mayor."
 }

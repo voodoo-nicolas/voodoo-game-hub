@@ -26,8 +26,11 @@ const MISSIONS := [
 		"speed": 1.2, "gap": 1.75, "count": 8, "count_step": 3, "boss": "carrier",
 		# "builds": ["cannon", "auto", "flak", "crew", "flares"]},
 		"builds": ["cannon", "auto", "flak", "drone", "tower", "civil", "crew", "flares"], "roofs": 2},
-	{"name": "Neon Metropolis", "slots": 6, "coins": 220, "free_cannon": false, "waves": 6,
-		"speed": 1.45, "gap": 1.15, "count": 12, "count_step": 4, "boss": "dreadnought",
+	# Easier (owner 2026-12-11: "level 4 is pretty hard"; the balance bot,
+	# tools/test_city_defense_balance.gd, won 6/12 here against 12/12 on missions 3 and 5).
+	# Was: slots 6, coins 220, speed 1.45, gap 1.15, count 12, count_step 4.
+	{"name": "Neon Metropolis", "slots": 7, "coins": 250, "free_cannon": false, "waves": 6,
+		"speed": 1.3, "gap": 1.3, "count": 10, "count_step": 3, "boss": "dreadnought",
 		# "builds": ["cannon", "auto", "flak", "sam", "crew", "flares"]},
 		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 3},
 	# More levels (owner 2026-12-09). Balance not yet checked with the aim-bot.
@@ -44,7 +47,8 @@ const MIX := [
 	[["duster", 1, 6], ["fighter", 2, 3]],
 	[["duster", 1, 4], ["fighter", 1, 4], ["bomber", 2, 3]],
 	[["fighter", 1, 4], ["bomber", 1, 3], ["heli", 2, 3], ["jet", 3, 3]],
-	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 1, 3], ["swarm", 2, 2], ["stealth", 3, 3]],
+	# Mission 4 eased (owner 2026-12-11). Was: jet from wave 1, swarm weight 2, stealth weight 3.
+	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 2, 3], ["swarm", 2, 1], ["stealth", 3, 2]],
 	[["fighter", 1, 3], ["bomber", 1, 3], ["heli", 1, 4], ["jet", 2, 3], ["stealth", 3, 2]],
 	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 1, 3], ["swarm", 1, 2], ["stealth", 2, 3]],
 ]
@@ -66,7 +70,8 @@ const BOSSES := {
 	"carrier": {"hp": 75, "speed": 32.0, "coins": 260, "w": 260.0, "every": 1.8, "attacks": ["rockets", "drones", "homing"]},
 	"battleship": {"hp": 160, "speed": 30.0, "coins": 380, "w": 300.0, "every": 1.3, "attacks": ["stick", "rockets", "homing", "drones"]},
 	"mothership": {"hp": 200, "speed": 28.0, "coins": 450, "w": 320.0, "every": 1.2, "attacks": ["homing", "cluster", "drones", "rockets", "stick"]},
-	"dreadnought": {"hp": 140, "speed": 34.0, "coins": 350, "w": 290.0, "every": 1.35, "attacks": ["homing", "cluster", "drones", "rockets", "stick"]},
+	# Mission 4's boss, eased with it (owner 2026-12-11). Was: hp 140, every 1.35.
+	"dreadnought": {"hp": 130, "speed": 34.0, "coins": 350, "w": 290.0, "every": 1.6, "attacks": ["homing", "cluster", "drones", "rockets", "stick"]},
 }
 
 ## Damage to the city (and fire size) when it reaches the ground.
@@ -118,7 +123,9 @@ const KINDS := ["cannon", "auto", "drone", "tower", "flak", "sam", "civil"]
 const FORT_HP := 2
 
 const FIRE_TICK := 0.9
-const PREP_TIME := 9.0
+## Build break before each wave (owner 2026-12-11: "need more time between levels";
+## ⚔ Go! still skips it). Was 9.0.
+const PREP_TIME := 16.0
 const CITY_MAX := 100
 
 var mission: int = 0
