@@ -997,7 +997,7 @@ func _show_promo(p: Dictionary) -> void:
 	var line := ""
 	var action := tr("Try it")
 	if p.kind == "sub":
-		var days := int(store.prices.get("hub_all:trial_days", 7))
+		var days := int(store.prices.get("hub_all:trial_days", 15))
 		if p.get("owned", false):
 			title = tr("Unlock the other %d games") % (store.game_count() - 1)
 		else:

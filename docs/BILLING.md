@@ -10,7 +10,7 @@ one-time $0.99 game purchases and `hub_all` were never live).
 
 | Product id | Base plan | Price | Offers |
 |---|---|---|---|
-| `hub_monthly` | `monthly` (auto-renewing, 1 month) | USD 4.99 | One offer for new subscribers: **7-day free trial**, then **USD 2.99/month for 3 billing periods**, then USD 4.99 |
+| `hub_monthly` | `monthly` (auto-renewing, 1 month) | USD 1.99 | One offer for new subscribers: **15-day free trial**, then USD 1.99/month (changed 2026-12-10; was $4.99 with 7-day trial + $2.99 x 3) |
 | `game_<id>_monthly` (one per paid game) | `monthly` (auto-renewing, 1 month) | USD 1.00 | none |
 
 - Per-game trial: **3 days**, ours, server-side (`store_trials`, no card, signed-in players only). Set by the manifest's `"store": {"trial_days": 3}`.
@@ -26,6 +26,6 @@ one-time $0.99 game purchases and `hub_all` were never live).
 - The whole store stays off until the manifest says `"store": {"enabled": true}`.
 
 ## Steps for you in Play Console
-1. Monetize → Subscriptions → create `hub_monthly`, base plan `monthly`, USD 4.99, then the offer (free trial 7 days + intro USD 2.99 × 3 periods, eligibility: new customers).
+1. Monetize → Subscriptions → create `hub_monthly`, base plan `monthly`, USD 1.99, then the offer (free trial 15 days, eligibility: new customers).
 2. Create `game_<id>_monthly` for each row in `builds/play_products.csv` (base plan `monthly`, USD 1.00).
 3. License testers + closed testing track; server go-live steps in `docs/monetization/LAUNCH_CHECKLIST.md`.

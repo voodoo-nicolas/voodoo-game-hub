@@ -19,16 +19,16 @@
     "FECHA_VIGENCIA": "19 de noviembre de 2026",
     "DIAS_PRUEBA": "3",
     "PRECIO_JUEGO": "USD 1",
-    "PRECIO_SUSCRIPCION": "USD 4,99",
-    "DIAS_PRUEBA_HUB": "7",
+    "PRECIO_SUSCRIPCION": "USD 1,99",
+    "DIAS_PRUEBA_HUB": "15",
     "PRECIO_INTRO": "USD 2,99"
   },
   "en": {
     "FECHA_VIGENCIA": "November 19, 2026",
     "DIAS_PRUEBA": "3",
     "PRECIO_JUEGO": "USD 1",
-    "PRECIO_SUSCRIPCION": "USD 4.99",
-    "DIAS_PRUEBA_HUB": "7",
+    "PRECIO_SUSCRIPCION": "USD 1.99",
+    "DIAS_PRUEBA_HUB": "15",
     "PRECIO_INTRO": "USD 2.99"
   }
 }
