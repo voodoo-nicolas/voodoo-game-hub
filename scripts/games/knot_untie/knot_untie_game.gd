@@ -287,19 +287,32 @@ func _on_field_input(event: InputEvent) -> void:
 				return
 			drag_rope = r
 			drag_end = e
-			drag_pos = event.position
-			engine.lift(r)  # picked up: it goes over every rope it crosses
+			drag_pos = _clamp_drag(event.position, g)
+			engine.hold(r)  # picked up: it keeps its place in the weave, no passing through
 			_sfx("tap")
 			field.queue_redraw()
 		elif drag_rope >= 0:
 			var to := _peg_at(event.position, g)
 			if engine.move_end(drag_rope, drag_end, to):
 				_sfx("place")
+			elif to >= 0 and engine.occupied(to) < 0 and not engine.can_reach(drag_rope, drag_end, to):
+				_sfx("invalid")  # too far for this rope: it snaps back
+			engine.drop()
 			drag_rope = -1
 			_after_change()
 	elif event is InputEventMouseMotion and drag_rope >= 0:
-		drag_pos = event.position
+		drag_pos = _clamp_drag(event.position, g)
 		field.queue_redraw()
+
+## A rope with a max length can't be stretched past it: the end stops at the limit.
+func _clamp_drag(pos: Vector2, g: Dictionary) -> Vector2:
+	var lim: float = engine.max_len(drag_rope) if drag_rope >= 0 else INF
+	if lim == INF:
+		return pos
+	var other := _peg_screen(engine.ropes[drag_rope][1 - drag_end], g)
+	var d := pos - other
+	var maxd: float = lim * g.gap
+	return other + d.normalized() * maxd if d.length() > maxd else pos
 
 ## Sucks away the ropes nothing crosses any more, then checks the win.
 func _after_change() -> void:
@@ -365,7 +378,7 @@ func _help_loosen() -> bool:
 				continue
 			var old: int = engine.ropes[r][e]
 			for to in engine.peg_count():
-				if engine.occupied(to) >= 0:
+				if engine.occupied(to) >= 0 or not engine.can_reach(r, e, to):
 					continue
 				engine.ropes[r][e] = to
 				var gain: int = before - engine.total_crossings()
@@ -375,8 +388,9 @@ func _help_loosen() -> bool:
 					best = [r, e, to]
 	if best.is_empty():
 		return false
+	var keys_before: Dictionary = engine.clash_keys(best[0])
 	engine.ropes[best[0]][best[1]] = best[2]
-	engine.lift(best[0])
+	engine.settle_layers(best[0], keys_before)
 	_after_change()
 	return true
 
@@ -462,6 +476,9 @@ func _step_ropes(dt: float) -> void:
 		var pa := _peg_screen(engine.ropes[r][0], g)
 		var pb := _peg_screen(engine.ropes[r][1], g)
 		var rest := pa.distance_to(pb) * 1.04 + gap * 0.10
+		var lim: float = engine.max_len(r)
+		if lim != INF:
+			rest = minf(rest, lim * gap)  # a limited rope never hangs longer than its max
 		var a := _end_pos(r, 0, g)
 		var b := _end_pos(r, 1, g)
 		var sm = sim.get(r)
@@ -676,7 +693,7 @@ func _draw_field() -> void:
 	for pr in pairs:
 		var i: int = pr[0]
 		var j: int = pr[1]
-		if i == drag_rope or j == drag_rope or not rank.has(i) or not rank.has(j):
+		if not rank.has(i) or not rank.has(j):
 			continue
 		var top: int = engine.top_of(i, j)
 		var low: int = j if top == i else i
@@ -685,8 +702,11 @@ func _draw_field() -> void:
 		_draw_patch(top, low, g, w)
 	# Where the dragged end would land.
 	if drag_rope >= 0:
+		var lim: float = engine.max_len(drag_rope)
+		if lim != INF:  # how far this rope reaches
+			field.draw_arc(_peg_screen(engine.ropes[drag_rope][1 - drag_end], g), lim * gap, 0.0, TAU, 64, Color(1, 1, 1, 0.22), 2.0)
 		var near := _peg_at(drag_pos, g)
-		if near >= 0 and (engine.occupied(near) < 0 or near == engine.ropes[drag_rope][drag_end]):
+		if near >= 0 and (engine.occupied(near) < 0 or near == engine.ropes[drag_rope][drag_end]) and engine.can_reach(drag_rope, drag_end, near):
 			field.draw_arc(_peg_screen(near, g), peg_r * 1.12, 0.0, TAU, 28, Color(1, 1, 1, 0.8), 3.0)
 	if won_t >= 0.0:
 		HomeKit.glow_text(field, field.size / 2.0, tr("Untangled!"), 56, Color(HomeKit.GOLD, clampf(won_t * 2.0, 0.0, 1.0)))
@@ -697,11 +717,11 @@ func _draw_patch(top: int, low: int, g: Dictionary, w: float) -> void:
 	if pt.size() < 2 or pl.size() < 2:
 		return
 	var n := pt.size()
-	var ta := _peg_screen(engine.ropes[top][0], g)
-	var tb := _peg_screen(engine.ropes[top][1], g)
-	var la := _peg_screen(engine.ropes[low][0], g)
-	var lb := _peg_screen(engine.ropes[low][1], g)
-	var x = Geometry2D.segment_intersects_segment(ta, tb, la, lb)
+	var ta := _end_pos(top, 0, g)
+	var tb := _end_pos(top, 1, g)
+	var la := _end_pos(low, 0, g)
+	var lb := _end_pos(low, 1, g)
+	var x = Geometry2D.segment_intersects_segment(ta, tb, la, lb) if top != drag_rope and low != drag_rope else null
 	var kt := 0
 	var kl := 0
 	var span := n
