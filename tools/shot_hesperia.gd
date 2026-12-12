@@ -24,13 +24,18 @@ func _run() -> void:
 	await _shot("1_landing")
 	g.new_journey()
 	await _shot("2_new_journey")
-	var card = g.get_node("HesperiaCard")
-	g._on_look_picked(card, false, "orange")
+	var cr = g.get_node("HesperiaCreate")
+	cr._pick_body(false)
+	cr._pick_hair("orange")
+	for i in 20:
+		await process_frame
+	await _shot("2a_look_picked")
+	cr._next()
+	for i in 40:
+		await process_frame
 	await _shot("2b_name")
-	var ed = g.find_children("*", "LineEdit", true, false).filter(func(n): return not n.is_queued_for_deletion() and n.is_visible_in_tree())[0]
-	var c2 = ed.get_parent().get_parent().get_parent()
-	ed.text = "Ione"
-	g._on_name_done(c2, ed, false, "orange", true)
+	cr.edit.text = "Ione"
+	cr._next()
 	for i in 30:
 		await process_frame
 	await _shot("3_prologue")
@@ -52,6 +57,27 @@ func _run() -> void:
 	await _shot("4b_swing")
 	g.game._load_area("b7", Vector2(120, 380))   # the shoreline (autotile edges)
 	await _shot("4c_shore")
+	g.game._load_area("b7", Vector2(300, 200))    # village green
+	await _shot("4d_village")
+	g.game.ui.start_dialogue("kleo")
+	for i in 50:
+		await process_frame
+	await _shot("4e_talk")
+	g.game.ui.close()
+	g.game._load_area("b6", Vector2(256, 300))
+	await _shot("4f_cliffs")
+	g.game.grade.set_shader_parameter("clouds", 0.0)
+	await _shot("4f_cliffs_noclouds")
+	g.game._load_area("b7", Vector2(256, 70))
+	await _shot("4f2_rock")
+	if g.game.area.ground != null:
+		g.game.area.ground.mat.set_shader_parameter("snap", 1.0)
+		await _shot("4f3_rock_snap")
+	g.game._load_area("c7", Vector2(256, 200))
+	await _shot("4g_marsh")
+	g.game.ui.open_menu()
+	await _shot("4h_menu")
+	g.game.ui.close()
 	g.game.ui.open_shop()
 	await _shot("6_shop")
 	Input.action_press("btn_b")

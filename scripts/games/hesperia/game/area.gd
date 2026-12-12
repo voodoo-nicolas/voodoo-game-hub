@@ -19,6 +19,7 @@ const CRAB := preload("res://scripts/games/hesperia/game/boss_crab.gd")
 const HYDRA := preload("res://scripts/games/hesperia/game/boss_hydra.gd")
 const Fx := preload("res://scripts/games/hesperia/game/fx.gd")
 const Sounds := preload("res://scripts/games/hesperia/hesperia_sounds.gd")
+const GROUND := preload("res://scripts/games/hesperia/game/ground.gd")
 
 ## Visual pass: everything that must draw above the y-sorted actors (sparks, slashes, bolts, flames, rings).
 class TopLayer extends Node2D:
@@ -56,6 +57,7 @@ var parts: Array = []         # visual-only particles {p, v, t, m, c, g, s}
 var rings: Array = []         # expanding shock rings {p, t, m, c, r}
 var top: Node2D
 var marsh: bool = false       # mostly marsh tiles -> ambience / grade
+var ground: Node2D = null     # outdoor maps: shader-painted natural ground (ground.gd); null = tile pictures
 
 func setup(id: String, p) -> void:
 	map_id = id
@@ -68,6 +70,10 @@ func setup(id: String, p) -> void:
 	for r in rows:
 		mc += String(r).count("m") + String(r).count("M")
 	marsh = mc > w * h / 8
+	if def.get("kind", "") == "outdoor" and GROUND.available():
+		ground = GROUND.new()
+		add_child(ground)
+		ground.setup(rows, w, h, marsh)
 	top = TopLayer.new()
 	top.a = self
 	top.z_index = 20
@@ -528,6 +534,17 @@ func _draw() -> void:
 			col = Color(col.r + j, col.g + j, col.b + j)
 			# ground tile art (art/tile_*.png, see tools/slice_art.py); falls back to the flat colours below
 			var outdoor: bool = def.get("kind", "") == "outdoor"
+			if ground != null and ".,~mMT#".contains(c):
+				# natural ground: the shader already painted this tile; only sprites and small details go on top
+				if c == "T":
+					var hv := _hash(x, y)
+					var jit := Vector2(float(hv % 7) - 3.0, float((hv >> 4) % 6) - 3.0)   # trees leave the grid a little
+					trees.append([Vector2(x * T, y * T) + jit, Art.tex("tile_tree2" if hv % 4 == 0 else "tile_tree")])
+				elif c == "M":
+					_draw_mud_detail(x, y)
+				elif c == ",":
+					_draw_sand_detail(x, y)
+				continue
 			var tt: Texture2D = null
 			var over: Texture2D = null
 			# scattered (hashed) variants: the old (x*7+y*13) % 11 lined flower tiles up in diagonal stripes
@@ -598,6 +615,8 @@ func _draw() -> void:
 		Fx.shadow(self, tr[0] + Vector2(8, T - 1), 8.0, 0.32)
 	for tr in trees:
 		var ot: Texture2D = tr[1]
+		if ot == null:
+			continue
 		draw_texture(ot, tr[0] + Vector2(floorf((T - ot.get_width()) * 0.5), T - ot.get_height()))
 	for g in def.get("gates", []):
 		var open: bool = WorldState.has_flag(g["flag"])

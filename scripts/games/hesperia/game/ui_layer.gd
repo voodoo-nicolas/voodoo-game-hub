@@ -51,6 +51,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = true
 	theme = UiTheme.build()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # smooth text; pixel-art pictures ask for NEAREST themselves
 
 func is_open() -> bool:
 	return mode != ""
@@ -92,20 +93,65 @@ func _pop(c: Control, rect: Rect2) -> void:
 	tw.tween_property(c, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(c, "position", rect.position, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
-## Speaker nameplate: gold tab above the dialogue text.
+## Speaker name: gold Roman capitals over a thin gold rule (was a 5 px pixel-font tab).
 func _nameplate(text: String) -> void:
-	var l := _lbl(text, 8, Color(0.12, 0.07, 0.04), false)
+	var l := _lbl(text, 9, UiTheme.GOLD, false)
+	l.add_theme_font_override("font", UiTheme.title_font())
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = UiTheme.BRONZE
-	sb.border_color = UiTheme.GOLD
-	sb.border_width_top = 1
-	sb.set_corner_radius_all(2)
-	sb.content_margin_left = 5
-	sb.content_margin_right = 5
-	sb.anti_aliasing = false
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.border_color = Color(UiTheme.BRONZE.r, UiTheme.BRONZE.g, UiTheme.BRONZE.b, 0.7)
+	sb.border_width_bottom = 1
+	sb.content_margin_bottom = 1
+	sb.content_margin_right = 14
 	l.add_theme_stylebox_override("normal", sb)
-	l.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
 	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+const DLG_W := 344.0      # dialogue box, in 384x216 units, centred, its bottom edge fixed
+const DLG_BOTTOM := 208.0
+var dlg_text_w: float = 300.0
+
+## The dialogue box: the speaker's sprite as a large portrait on the left (when there is one), name and line
+## on the right. Leaves `vbox` pointing at the text column.
+func _dialogue_panel(h: float, portrait: Texture2D = null) -> void:
+	var vw: float = get_viewport_rect().size.x
+	_mk_panel(Rect2((vw - DLG_W) * 0.5, DLG_BOTTOM - h, DLG_W, h))
+	dlg_text_w = DLG_W - 16.0
+	if portrait == null:
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	panel.remove_child(vbox)
+	panel.add_child(row)
+	var frame := PanelContainer.new()
+	var fb := StyleBoxFlat.new()
+	fb.bg_color = Color(0.33, 0.40, 0.50)
+	fb.border_color = UiTheme.BRONZE
+	fb.set_border_width_all(1)
+	fb.set_corner_radius_all(3)
+	fb.set_content_margin_all(2)
+	fb.anti_aliasing = true
+	fb.anti_aliasing_size = UiTheme.AA
+	frame.add_theme_stylebox_override("panel", fb)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pic := TextureRect.new()
+	pic.texture = portrait
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(36, 50)
+	frame.add_child(pic)
+	row.add_child(frame)
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(vbox)
+	dlg_text_w = DLG_W - 16.0 - 48.0
+
+func _portrait_of(who: String) -> Texture2D:
+	if who == "":
+		return null
+	if who == "hero":
+		var base := "hero_m" if WorldState.male else "hero_f"
+		return Art.anim_frame_tex(base + ("" if WorldState.hair == "brown" else "_" + WorldState.hair) + "_walk_down")
+	return Art.tex(who)
 
 func _btn(text: String, cb: Callable, parent: Node = null) -> Button:
 	var b := Button.new()
@@ -127,16 +173,19 @@ func _lbl(text: String, size: int = 9, col: Color = Color.WHITE, wrap: bool = tr
 	vbox.add_child(l)
 	return l
 
-## Spoken line: 2x the pixel font (crisp, readable on phones) when it fits the box, else the native 1x size.
+## Spoken line: large (11 units = 5% of the screen height) when it fits the box in 3 lines, else a step smaller.
 func _say(text: String, has_choices: bool = false) -> Label:
-	var big := Prefs.fs(20)
 	var f := UiTheme.font()
-	var lines := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, 320.0, big).y / maxf(1.0, f.get_height(big))
-	if lines <= (2.0 if has_choices else 3.0) + 0.1:
-		var l := _lbl(text, 20)
-		l.add_theme_constant_override("line_spacing", -int(big * 0.3))
-		return l
-	return _lbl(text, 9)
+	var l: Label = null
+	for base in [11, 10, 9]:
+		var big := Prefs.fs(base)
+		var lines := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, dlg_text_w, big).y / maxf(1.0, f.get_height(big))
+		if base == 9 or lines <= (2.0 if has_choices else 3.0) + 0.1:
+			l = _lbl(text, base, Color(0.96, 0.94, 0.88))
+			break
+	l.custom_minimum_size.x = dlg_text_w
+	l.add_theme_constant_override("line_spacing", -1)
+	return l
 
 func close() -> void:
 	_clear()
@@ -174,7 +223,7 @@ func show_text(t, speaker: String = "") -> void:
 	## One-off line (signs, chest messages).
 	get_tree().paused = true
 	mode = "text"
-	_mk_panel(Rect2(24, 128, 336, 62))
+	_dialogue_panel(62.0)
 	if speaker != "":
 		_nameplate(speaker)
 	text_label = _say(Tokens.resolve(Data.loc(t), WorldState.hero_name, WorldState.male))
@@ -185,8 +234,8 @@ func _show_node(id: String) -> void:
 	node_id = id
 	Sounds.page(self)
 	var n: Dictionary = dlg["nodes"][id]
-	_mk_panel(Rect2(24, 118, 336, 78))
 	var who: String = n.get("speaker", "")
+	_dialogue_panel(74.0, _portrait_of(who))
 	if who != "":
 		_nameplate(Data.name_of(who) if who != "hero" else WorldState.hero_name)
 	text_label = _say(Tokens.resolve(Data.loc(n["text"]), WorldState.hero_name, WorldState.male), n.has("choices"))
@@ -301,6 +350,8 @@ func _process(dt: float) -> void:
 		line_done = text_label != null and text_label.visible_characters >= text_label.text.length() and not nch
 		if panel != null and is_instance_valid(panel):
 			panel.queue_redraw()
+			if panel.size.y > DLG_BOTTOM - panel.position.y + 0.5 and panel.scale == Vector2.ONE:
+				panel.position.y = maxf(2.0, DLG_BOTTOM - panel.size.y)   # long line / text scale 1.4: grow upwards
 	if mode == "dialogue" and choices_box != null and choices_box.get_child_count() > 0 and choices_box.get_child(0).visible:
 		if _pad_nav():
 			return

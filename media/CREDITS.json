@@ -5545,6 +5545,16 @@
    "processed_by": "unchanged"
   },
   {
+   "file": "games/hesperia/fonts/cinzel.ttf",
+   "what": "Hesperia heading / speaker-name font (variable weight; same file as games/ancient_assassins/cinzel.ttf)",
+   "source": "Google Fonts: Cinzel",
+   "author": "Natanael Gama (The Cinzel Project Authors)",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/cinzel-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/cinzel",
+   "date": "2026-12-12"
+  },
+  {
    "file": "games/hesperia/shaders/",
    "what": "Hesperia: colour-grade and iris-transition shaders",
    "source": "D:/Dev/Hesperia/hesperia/shaders/ (standalone project; copied by its tools/port_to_hub.py)",

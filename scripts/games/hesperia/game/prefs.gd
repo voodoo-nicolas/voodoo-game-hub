@@ -15,9 +15,9 @@ static func touch_visible() -> bool:
 	return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 
 static func fs(base: int) -> int:
-	# Micro 5 pixel font: 10 px is its native size (crisp); small bases snap up to it, then the user's text scale applies.
-	var b: int = 10 if base <= 10 else base
-	return int(round(float(b) * text_scale))
+	# Sizes are in 384x216 units (216 = the screen's height), drawn at full screen resolution: 9 is about 4% of
+	# the height. (The old Micro 5 pixel font snapped every size up to 10; retired 2026-12-12.)
+	return int(round(float(base) * text_scale))
 
 static func load_prefs() -> void:
 	if not FileAccess.file_exists(PATH):

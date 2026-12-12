@@ -134,7 +134,7 @@ func _draw() -> void:
 			draw_circle(c, r - 1.0, Color(tc.r, tc.g, tc.b, 0.35))
 		draw_arc(c, r, 0.0, TAU, 32, Color(tc.r, tc.g, tc.b, 0.85 if held[a] else 0.5), 1.0)
 		draw_arc(c, r - 2.0, PI * 1.1, PI * 1.6, 8, Color(1, 1, 1, 0.25), 1.0)
-		var fs := 10   # Micro 5 native size
+		var fs := 8
 		var tw := UiTheme.font().get_string_size(BTN[a]["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string_outline(UiTheme.font(), c + Vector2(-tw * 0.5, 4), BTN[a]["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0, 0, 0, 0.6))
 		draw_string(UiTheme.font(), c + Vector2(-tw * 0.5, 4), BTN[a]["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.97, 0.9, 0.95 if held[a] else 0.8))

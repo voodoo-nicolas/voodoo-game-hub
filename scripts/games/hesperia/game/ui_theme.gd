@@ -8,34 +8,47 @@ const INK := Color(0.055, 0.05, 0.08, 0.95)
 const TEXT := Color(0.88, 0.85, 0.78)
 const DIM := Color(0.48, 0.46, 0.44)
 
-const FONT_PATH := "res://games/hesperia/fonts/Micro5.ttf"
+# const FONT_PATH := "res://games/hesperia/fonts/Micro5.ttf"   # Micro 5 pixel font, retired 2026-12-12 (owner:
+# "the text is horrible... made for old and small screens"): 5 px glyphs blown up 5x read badly on a phone.
+const TITLE_FONT_PATH := "res://games/hesperia/fonts/cinzel.ttf"
 static var _font: Font = null
+static var _title: Font = null
 
-## Micro 5 (OFL, fonts/OFL_Micro5.txt), pixel-crisp; falls back to the engine font if missing.
-## Applied through this game's themes only, so the hub's own UI keeps its font.
+## Text pass 2026-12-12: all game text is a smooth, full-resolution font. The UI still lays out in 384x216
+## units, but the SubViewport renders at the screen's real size and glyphs are rasterised at that size
+## (hesperia_game.gd sets the viewport's font oversampling), so letters are as sharp as the hub's own.
+## Body = the engine's sans (same as the hub), headings and speaker names = Cinzel (OFL, Roman capitals).
 static func font() -> Font:
 	if _font == null:
-		if ResourceLoader.exists(FONT_PATH):
-			var f: FontFile = load(FONT_PATH)
-			f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-			f.hinting = TextServer.HINTING_NONE
-			f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-			_font = f
-		else:
-			_font = ThemeDB.fallback_font
+		_font = ThemeDB.fallback_font
 	return _font
+
+static func title_font() -> Font:
+	if _title == null:
+		if ResourceLoader.exists(TITLE_FONT_PATH):
+			var fv := FontVariation.new()
+			fv.base_font = load(TITLE_FONT_PATH)
+			fv.variation_opentype = {"wght": 700}
+			_title = fv
+		else:
+			_title = font()
+	return _title
+
+## Rounded boxes are drawn in 384x216 units but land on 3-6 screen pixels per unit: a thin anti-alias fringe.
+const AA := 0.3
 
 static func panel_box() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = INK
 	sb.border_color = BRONZE
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
+	sb.set_corner_radius_all(4)
 	sb.shadow_color = Color(0, 0, 0, 0.55)
 	sb.shadow_size = 4
 	sb.shadow_offset = Vector2(0, 2)
-	sb.set_content_margin_all(6)
-	sb.anti_aliasing = false
+	sb.set_content_margin_all(7)
+	sb.anti_aliasing = true
+	sb.anti_aliasing_size = AA
 	return sb
 
 static func _btn_box(bg: Color, bar: Color) -> StyleBoxFlat:
@@ -46,9 +59,10 @@ static func _btn_box(bg: Color, bar: Color) -> StyleBoxFlat:
 	sb.set_corner_radius_all(2)
 	sb.content_margin_left = 6
 	sb.content_margin_right = 6
-	sb.content_margin_top = 1
-	sb.content_margin_bottom = 1
-	sb.anti_aliasing = false
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	sb.anti_aliasing = true
+	sb.anti_aliasing_size = AA
 	return sb
 
 static func build() -> Theme:
@@ -69,6 +83,7 @@ static func build() -> Theme:
 	th.set_constant("outline_size", "Button", 0)
 	th.set_color("font_color", "Label", TEXT)
 	th.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0))   # no shadow: it fattens 5px pixel glyphs
+	th.default_font_size = 10
 	th.set_constant("shadow_offset_y", "Label", 1)
 	th.set_constant("shadow_offset_x", "Label", 0)
 	var le := StyleBoxFlat.new()
