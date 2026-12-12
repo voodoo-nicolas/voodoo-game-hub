@@ -32,6 +32,14 @@ var stars: Array = []          # [Vector2 0..1, size, parallax]
 var far: Array = []            # RIDGES ridges far → near: PackedVector2Array in layer units
 var specks := PackedVector2Array()
 var parts: Array = []          # [pos, vel, life, max_life, color, size]
+## More detail (owner 2026-12-11): boulders on the surface (one triangle array, lit
+## from above) and, on worlds with "lava", glowing cracks in the rock and rising embers.
+var boulder_pts := PackedVector2Array()
+var boulder_cols := PackedColorArray()
+var boulder_idx := PackedInt32Array()
+var lava := false
+var cracks := PackedVector2Array()   # segment pairs for draw_multiline
+var embers: Array = []               # [Vector2 world pos, speed, phase]
 var t := 0.0
 
 func setup(eng) -> void:
@@ -73,6 +81,7 @@ func setup(eng) -> void:
 			pts.append(Vector2(x, y))
 			x += lerpf(40.0, 22.0, layer / float(RIDGES - 1))
 		far.append(pts)
+	_build_detail(eng, r, w)
 	specks = PackedVector2Array()
 	for i in 700:
 		var sx: float = r.randf() * eng.size.x
@@ -80,6 +89,52 @@ func setup(eng) -> void:
 	parts.clear()
 	cam = eng.pos
 	zoom = 0.8
+
+func _build_detail(eng, r: RandomNumberGenerator, w: Dictionary) -> void:
+	boulder_pts = PackedVector2Array()
+	boulder_cols = PackedColorArray()
+	boulder_idx = PackedInt32Array()
+	var lit := ROCK_TOP.lerp(RIM, 0.25)
+	var dark := ROCK_DEEP.lerp(ROCK_TOP, 0.25)
+	for i in 160:
+		var x: float = r.randf() * eng.size.x
+		var on_pad := false
+		for p in eng.pads:
+			if x > p.x0 - 20.0 and x < p.x1 + 20.0:
+				on_pad = true
+		if on_pad:
+			continue
+		var gy: float = eng.ground_at(x)
+		var rad := r.randf_range(4.0, 13.0)
+		var c := Vector2(x, gy + rad * 0.35)
+		var base := boulder_pts.size()
+		boulder_pts.append(c)
+		boulder_cols.append(dark.lerp(lit, 0.45))
+		for k in 7:
+			var a := PI + PI * k / 6.0          # upper half-dome, left to right
+			var rr := rad * r.randf_range(0.75, 1.1)
+			boulder_pts.append(c + Vector2(cos(a) * rr * 1.3, sin(a) * rr))
+			boulder_cols.append(lit if k >= 2 and k <= 4 else dark)
+		for k in 6:
+			boulder_idx.append_array([base, base + 1 + k, base + 2 + k])
+	lava = bool(w.get("lava", false))
+	cracks = PackedVector2Array()
+	embers.clear()
+	if not lava:
+		return
+	for i in 70:
+		var x0: float = r.randf() * eng.size.x
+		var p := Vector2(x0, eng.ground_at(x0) + r.randf_range(14.0, 160.0))
+		var dir := Vector2.RIGHT.rotated(r.randf_range(-0.6, 0.6)) * (1.0 if r.randf() < 0.5 else -1.0)
+		for k in r.randi_range(3, 6):
+			var q := p + dir.rotated(r.randf_range(-0.7, 0.7)) * r.randf_range(10.0, 26.0)
+			q.y = maxf(q.y, eng.ground_at(q.x) + 8.0)
+			cracks.append(p)
+			cracks.append(q)
+			p = q
+	for i in 40:
+		var x: float = r.randf() * eng.size.x
+		embers.append([Vector2(x, eng.ground_at(x)), r.randf_range(18.0, 45.0), r.randf() * 10.0])
 
 func reset_camera(eng) -> void:
 	cam = eng.pos
@@ -217,7 +272,19 @@ func draw(c: Control, eng, flame: bool, show_lander: bool, draw_lander: Callable
 		for sp in specks:
 			if sp.x > x0 and sp.x < x1:
 				c.draw_rect(Rect2(sp, Vector2(3, 3)), Color(0, 0, 0, 0.18))
+		if lava and cracks.size() > 0:
+			var glow := 0.55 + 0.25 * sin(t * 1.7)
+			c.draw_multiline(cracks, Color(1.0, 0.45, 0.1, glow * 0.5), 5.0)
+			c.draw_multiline(cracks, Color(1.0, 0.85, 0.35, glow), 2.0)
+		if boulder_idx.size() > 0:
+			RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), boulder_idx, boulder_pts, boulder_cols)
 		c.draw_polyline(surf, Color(RIM, 0.85), 2.5)
+		if lava:
+			for em in embers:
+				var life := fmod(t + float(em[2]), 4.0) / 4.0
+				var ep: Vector2 = em[0] + Vector2(sin(t * 2.0 + float(em[2])) * 6.0, -life * float(em[1]) * 4.0)
+				if ep.x > x0 and ep.x < x1:
+					c.draw_rect(Rect2(ep, Vector2(3, 3)), Color(1.0, 0.7 - life * 0.4, 0.2, 1.0 - life))
 	# Pads: metal deck, struts, blinking lights, the multiplier.
 	var font := ThemeDB.fallback_font
 	for p in eng.pads:
