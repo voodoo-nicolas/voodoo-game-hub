@@ -22,6 +22,7 @@ const STRINGS := {
 		"Clear": "Borrar",
 		"Close off the far side of the glass with a short wall so drops don't fly past.": "Cierra el lado de más allá del vaso con una pared corta para que las gotas no se pasen.",
 		"Couldn't load the leaderboard. Check your connection and try again.": "No se pudo cargar la clasificación. Revisa tu conexión e inténtalo de nuevo.",
+		"Draw a line, then tap Pour": "Dibuja una línea y toca Verter",
 		"Draw lines that lead the water from the tap into the glass.": "Dibuja líneas que lleven el agua del grifo al vaso.",
 		"Draw the way. Pour. Fill the glass.": "Dibuja el camino. Vierte. Llena el vaso.",
 		"Draw with your finger: each stroke becomes a solid line. Water rolls along lines and walls.": "Dibuja con el dedo: cada trazo se vuelve una línea sólida. El agua corre por las líneas y las paredes.",

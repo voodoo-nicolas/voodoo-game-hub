@@ -14,6 +14,7 @@ const MenuStyles = preload("res://scripts/games/water_flow/menu_styles.gd")  # o
 const Carousel = preload("res://scripts/games/water_flow/water_flow_carousel.gd")  # the menus (stock tier, MENU_MAP.md)
 const HomeKit = preload("res://scripts/games/water_flow/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const SoundLib = preload("res://scripts/games/water_flow/sound_lib.gd")  # shared sound library (media/common/sfx)
 const HELP := preload("res://scripts/games/water_flow/water_flow_help.gd")
 const PROGRESS_PATH := "user://water_flow_progress.json"
 const SAVE_PATH := "user://water_flow_save.json"
@@ -57,6 +58,7 @@ var engine
 var started := false
 var progress := {"level": 0, "stars": {}}
 var drawing := false
+var _ink_warned := false
 var cur_line := PackedVector2Array()
 var skin := "classic"
 var ended := false
@@ -75,6 +77,9 @@ var front: Control           # glass front, fill line: drawn over the water
 var fx: Control              # drip, splashes and the win burst: drawn over everything on the board
 var parts: Array = []        # fx particles: [pos, vel, life, life_max, colour, radius] (world units)
 var drip_t := 0.0
+var _splash_cd := 0.0
+var _full_played := false
+var _cue_path := PackedVector2Array()
 var logo_ctl: Control        # the Landing hero, redrawn every frame while shown
 
 func _ready() -> void:
@@ -236,7 +241,11 @@ func _start(i: int) -> void:
 	started = true
 	ended = false
 	guide = PackedVector2Array()
+	_cue_path = PackedVector2Array()
+	_full_played = false
 	end_dialog.visible = false
+	if info and info.has_method("level_start"):  # [2026-12-12] STANDARDS §6b: fails per level decide the win show
+		info.level_start(i)
 	_update()
 
 func _retry() -> void:
@@ -259,17 +268,62 @@ func _undo() -> void:
 func _pour() -> void:
 	if not started or engine.pouring:
 		return
+	if drawing:  # a stroke still under the finger counts
+		drawing = false
+		engine.add_line(cur_line)
+		cur_line = PackedVector2Array()
 	engine.pour()
 	_sfx("whoosh")
+	_snd("impact/glass_light", -14.0)
 	_update()
 
 func _help_guide() -> void:
-	var s: Dictionary = engine.spec()
-	var a := Vector2(s.tap[0], s.tap[1] + 40)
-	var g: Array = s.glass
-	var b := Vector2(g[0], float(g[1]) - float(g[3]) - 20.0)
-	guide = PackedVector2Array([a, a.lerp(b, 0.5) + Vector2(0, 60), b])
+	guide = _find_guide()
 	field.queue_redraw()
+
+## [2026-12-12] A guide that keeps clear of the walls and glass: tap -> glass mouth by one downhill segment,
+## else through one middle point (the cheapest clear one). Falls back to the old straight guess.
+func _find_guide() -> PackedVector2Array:
+	var s: Dictionary = engine.spec()
+	var tp: Array = engine.taps()[0]
+	var a := Vector2(float(tp[0]), float(tp[1]) + 45.0)
+	var gl: Array = engine.glasses()[0]
+	var b := Vector2(float(gl[0]), float(gl[1]) - float(gl[3]) - 24.0)
+	var walls: Array = []
+	for w in s.walls:
+		walls.append([Vector2(w[0], w[1]), Vector2(w[2], w[3])])
+	for gi in engine.glasses().size():
+		for gs in engine.glass_segs(gi):
+			walls.append([gs[0], gs[1]])
+	if _seg_clear(a, b, walls):
+		return PackedVector2Array([a, b])
+	var best := PackedVector2Array()
+	var best_len := INF
+	for cx in range(30, 600, 30):
+		for cy in range(int(a.y) + 20, int(b.y), 30):
+			var c := Vector2(cx, cy)
+			if c.y <= a.y or c.y >= b.y + 1.0:
+				continue
+			var l := a.distance_to(c) + c.distance_to(b)
+			if l < best_len and _seg_clear(a, c, walls) and _seg_clear(c, b, walls):
+				best_len = l
+				best = PackedVector2Array([a, c, b])
+	if not best.is_empty():
+		return best
+	return PackedVector2Array([a, a.lerp(b, 0.5) + Vector2(0, 60), b])
+
+## True when the segment keeps 24 units away from every wall.
+func _seg_clear(a: Vector2, b: Vector2, walls: Array) -> bool:
+	for w in walls:
+		if Geometry2D.segment_intersects_segment(a, b, w[0], w[1]) != null:
+			return false
+		for pair in [[a, w[0], w[1]], [b, w[0], w[1]]]:
+			if pair[0].distance_to(Geometry2D.get_closest_point_to_segment(pair[0], pair[1], pair[2])) < 24.0:
+				return false
+		for q in [w[0], w[1]]:
+			if q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) < 24.0:
+				return false
+	return true
 
 var _ink_col := Color.WHITE
 ## The ink bar's fill: pale like the ink, orange when it is nearly used up.
@@ -315,6 +369,8 @@ func _finish() -> void:
 		msg = (tr("Glass filled!") if engine.glasses().size() == 1 else tr("Every glass filled!")) + "\n" + "★".repeat(st) + "☆".repeat(3 - st)
 		if info:
 			info.result("win")
+			if info.get("big_win"):  # STANDARDS §6b: the show only after more than 5 failed tries
+				_burst()
 			info.high("Levels solved", progress.stars.size())
 			info.high("Stars", _total_stars())
 	else:
@@ -354,12 +410,14 @@ func _on_field_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			drawing = true
+			_ink_warned = false
 			cur_line = PackedVector2Array([_to_world(event.position)])
 		elif drawing:
 			drawing = false
 			engine.add_line(cur_line)
 			cur_line = PackedVector2Array()
 			_sfx("slide")
+			_snd("impact/soft_medium", -6.0)
 			_update()
 	elif event is InputEventMouseMotion and drawing:
 		var p := _to_world(event.position)
@@ -371,6 +429,12 @@ func _on_field_input(event: InputEvent) -> void:
 				used += p.distance_to(cur_line[-1])
 				cur_line.append(p)
 				field.queue_redraw()
+			elif not _ink_warned:  # [2026-12-12] out of ink: flash the bar and say so, once per stroke
+				_ink_warned = true
+				_snd("ui/wrong", -8.0)
+				var tw := create_tween()
+				tw.tween_property(ink_bar, "modulate", Color(1, 0.4, 0.3), 0.1)
+				tw.tween_property(ink_bar, "modulate", Color.WHITE, 0.3)
 			# [2026-12-09] owner: the ink bar drains while drawing, not when the stroke ends
 			ink_bar.value = maxf(0.0, engine.ink_left() - used) / float(engine.spec().ink)
 
@@ -405,6 +469,7 @@ func _draw_field() -> void:
 		_draw_faucet(tp, voodoo)
 		if two:
 			field.draw_rect(Rect2(tp + Vector2(-26, -42), Vector2(52, 10)), LIQUID_TAGS[int(t[2])])
+			_mark(field, tp + Vector2(0, -26), int(t[2]))
 	# Glass backs: a pale see-through body (front edges and the fill line are drawn over the water).
 	for gi in engine.glasses().size():
 		var gs: Array = engine.glass_segs(gi)
@@ -412,7 +477,8 @@ func _draw_field() -> void:
 		field.draw_colored_polygon(body, Color(0.75, 0.88, 1.0, 0.12) if not voodoo else Color(0.4, 0.2, 0.8, 0.18))
 	# Guide (help).
 	if guide.size() > 1:
-		field.draw_polyline(guide, Color(0.3, 0.7, 0.3, 0.35), 10.0, true)
+		for gi in range(guide.size() - 1):
+			field.draw_dashed_line(guide[gi], guide[gi + 1], Color(0.45, 1.0, 0.55, 0.6), 8.0, 16.0)
 	# Drawn lines.
 	var ink := Color("f2f4f8") if not voodoo else Color("39ff88")
 	for l in engine.lines:
@@ -461,6 +527,15 @@ func _draw_ink(pts: PackedVector2Array, ink: Color, alpha: float) -> void:
 		_dot(field, pts[-1], t, Color(ink, alpha))
 		for i in range(2, pts.size() - 1, 2):  # fills the elbows of a bent stroke
 			_dot(field, pts[i], t, Color(ink, alpha))
+
+## Colour-blind mark for a liquid (two-liquid levels): water = circle, juice = triangle, on the tap and its glass.
+func _mark(ci: CanvasItem, p: Vector2, liquid: int) -> void:
+	if liquid == 0:
+		_dot(ci, p, 10.0, Color(0, 0, 0, 0.8))
+		_dot(ci, p, 7.0, Color.WHITE)
+	else:
+		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -12), p + Vector2(11, 8), p + Vector2(-11, 8)]), Color(0, 0, 0, 0.8))
+		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -7), p + Vector2(7, 5), p + Vector2(-7, 5)]), Color.WHITE)
 
 ## A tap: the pipe from the top edge, a block with a wheel handle, a ringed nozzle (positions as before:
 ## the drops start 20 units under tp).
@@ -606,6 +681,7 @@ func _draw_glass_front(gi: int, s: Dictionary, voodoo: bool) -> void:
 		front.draw_dashed_line(Vector2(x0, need_y), Vector2(x1, need_y), lc, 3.0, 10.0)
 	if engine.liquids() > 1:
 		front.draw_rect(Rect2(float(gl[0]) - float(gl[2]) / 2.0, float(gl[1]) + 8.0, float(gl[2]), 12.0), LIQUID_TAGS[int(gl[4])])
+		_mark(front, Vector2(float(gl[0]), float(gl[1]) + 14.0), int(gl[4]))
 
 ## ---------- fx: drip at the tap, splashes where the water lands, win burst ----------
 
@@ -614,6 +690,12 @@ func _update_fx(delta: float) -> void:
 		return
 	var dt := minf(delta, 1.0 / 30.0)
 	var busy := not parts.is_empty()
+	_splash_cd = maxf(0.0, _splash_cd - dt)
+	if _cue_on():
+		busy = true
+	if started and engine.pouring and not _full_played and engine.fill() >= 1.0:
+		_full_played = true
+		_snd("reward/coin_short", -8.0)
 	if started and not engine.pouring and not ended:
 		drip_t = fposmod(drip_t + dt, 1.7)  # an idle tap drips
 		busy = true
@@ -621,6 +703,9 @@ func _update_fx(delta: float) -> void:
 		for d in engine.drops:  # a fast drop entering a glass throws a few droplets up
 			if parts.size() < 90 and d[1].y > 260.0 and engine.in_glass(d[0]) and randf() < 0.05:
 				var col: Color = LIQUID_TAGS[int(d[2])].lightened(0.35)
+				if _splash_cd <= 0.0:
+					_splash_cd = 0.2
+					_snd("impact/glass_light", -18.0)
 				for k in 2:
 					parts.append([d[0], Vector2(randf_range(-90, 90), randf_range(-260, -120)), 0.4, 0.4, col, randf_range(2.5, 4.5)])
 		busy = true
@@ -648,11 +733,43 @@ func _burst() -> void:
 			parts.append([c, v, randf_range(0.7, 1.3), 1.3, cols[k % cols.size()], randf_range(3.5, 6.5)])
 	fx.queue_redraw()
 
+## Level 1 only: until the first line is drawn, a finger glides tap -> glass with a short instruction.
+func _cue_on() -> bool:
+	return started and engine.level == 0 and engine.lines.is_empty() and not drawing and not engine.pouring and not ended
+
+func _draw_cue() -> void:
+	if _cue_path.size() < 2:
+		_cue_path = _find_guide()
+	var total := 0.0
+	for i in range(_cue_path.size() - 1):
+		total += _cue_path[i].distance_to(_cue_path[i + 1])
+	var f := fposmod(Time.get_ticks_msec() / 2200.0, 1.0)
+	var want := minf(1.0, f * 1.25) * total
+	var pos := _cue_path[0]
+	var trail := PackedVector2Array([pos])
+	var acc := 0.0
+	for i in range(_cue_path.size() - 1):
+		var seg := _cue_path[i].distance_to(_cue_path[i + 1])
+		if acc + seg >= want:
+			pos = _cue_path[i].lerp(_cue_path[i + 1], (want - acc) / maxf(seg, 0.001))
+			trail.append(pos)
+			break
+		acc += seg
+		pos = _cue_path[i + 1]
+		trail.append(pos)
+	if trail.size() > 1:
+		fx.draw_polyline(trail, Color(1, 1, 1, 0.35), 10.0, true)
+	var fade := 1.0 - maxf(0.0, f * 1.25 - 1.0) * 4.0
+	_dot(fx, pos, 22.0, Color(1, 1, 1, 0.25 * clampf(fade, 0.0, 1.0)))
+	_dot(fx, pos, 12.0, Color(1, 1, 1, 0.85 * clampf(fade, 0.0, 1.0)))
+	fx.draw_string(fx.get_theme_default_font(), Vector2(0, 470), tr("Draw a line, then tap Pour"), HORIZONTAL_ALIGNMENT_CENTER, WfEngine.W, 34, Color(1, 1, 1, 0.8))
+
 func _draw_fx() -> void:
 	var g := _geom()
 	var k: float = g.k
 	fx.draw_set_transform(g.o, 0.0, Vector2(k, k))
-	var s: Dictionary = engine.spec()
+	if _cue_on():
+		_draw_cue()
 	if started and not engine.pouring and not ended:
 		var f := drip_t / 1.7
 		for t in engine.taps():
@@ -889,6 +1006,10 @@ func _set_skin(name_: String) -> void:
 
 func _current_skin() -> String:
 	return skin
+
+## A recorded sound from the shared library (silent on apps without it).
+func _snd(id: String, vol: float = 0.0) -> void:
+	SoundLib.play(self, id, vol)
 
 func _sfx(n: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
