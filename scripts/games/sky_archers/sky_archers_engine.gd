@@ -22,6 +22,15 @@ const PRICES := {"shield": 300, "triple": 250, "helmet": 200}
 const ERR_DEG := [1.6, 1.0, 0.6]     # enemy aim error multiplier by difficulty (Easy, Normal, Hard)
 const RELOAD_MUL := [1.35, 1.0, 0.75]
 const HEAD_R := 17.0
+## A clear goal (owner 2026-12-11: "its unclear what you have to do... just kill them nonstop
+## til u die?"): the run is WIN_WAVE waves of WAVE_SIZE archers. Clearing a wave sends the
+## rest of that wave's archers home, gives a short breather, coins and some health back.
+## Clearing wave WIN_WAVE wins the run; the player may then keep going, endless, for a record.
+const WAVE_SIZE := 5
+const WIN_WAVE := 10
+const WAVE_BREAK := 3.5              # seconds of calm after a wave is cleared
+const WAVE_BONUS := 40               # coins per cleared wave, times the wave number
+const WAVE_HEAL := 20.0              # health back after each cleared wave
 
 var rng := RandomNumberGenerator.new()
 var difficulty := 1
@@ -36,6 +45,9 @@ var shield := 0                      # hits the shield still absorbs
 var triple := 0                      # triple-arrow shots left
 var helmet := false
 var over := false
+var won := false                     # wave WIN_WAVE cleared: the run is won (paused until continue_endless())
+var endless := false                 # kept going after winning
+var break_t := 0.0                   # breather after a cleared wave: no archers
 var time := 0.0
 var spawn_t := 0.6
 var enemies: Array = []              # {pos, hp, maxhp, reload, frozen, flash, dying, slot}
@@ -57,6 +69,9 @@ func reset(diff: int = 1) -> void:
 	triple = 0
 	helmet = false
 	over = false
+	won = false
+	endless = false
+	break_t = 0.0
 	time = 0.0
 	spawn_t = 0.6
 	enemies.clear()
@@ -66,7 +81,21 @@ func reset(diff: int = 1) -> void:
 	events.clear()
 
 func wave() -> int:
-	return 1 + kills / 5
+	return 1 + kills / WAVE_SIZE
+
+## Waves fully cleared so far.
+func cleared() -> int:
+	return kills / WAVE_SIZE
+
+## Archers still to defeat in the current wave.
+func wave_left() -> int:
+	return WAVE_SIZE - kills % WAVE_SIZE
+
+## Keep playing after the win, endless, for a high score.
+func continue_endless() -> void:
+	if won:
+		won = false
+		endless = true
 
 func is_unlocked(i: int) -> bool:
 	return kills >= UNLOCK_KILLS[i]
@@ -79,7 +108,7 @@ func alive_count() -> int:
 	return n
 
 func can_draw() -> bool:
-	return not over and arm >= SHOT_COST
+	return not over and not won and arm >= SHOT_COST
 
 # ---------- player ----------
 
@@ -185,12 +214,13 @@ func _enemy_shoot(e: Dictionary) -> void:
 # ---------- step ----------
 
 func step(dt: float) -> void:
-	if over:
+	if over or won:
 		return
 	time += dt
 	arm = minf(100.0, arm + ARM_REGEN * dt)
+	break_t = maxf(0.0, break_t - dt)
 	var want := mini(1 + kills / 4, 4)
-	if alive_count() < want:
+	if break_t <= 0.0 and alive_count() < want:
 		spawn_t -= dt
 		if spawn_t <= 0.0:
 			_spawn()
@@ -300,8 +330,31 @@ func _damage_enemy(e: Dictionary, dmg: int, head: bool) -> void:
 		if head:
 			headshots += 1
 		events.append("kill")
+		if kills % WAVE_SIZE == 0:
+			_clear_wave()
 	else:
 		events.append("head" if head else "hit")
+
+## The wave is beaten: the rest of its archers retreat (they count for nothing), enemy
+## arrows in the air vanish, and the player gets a breather, coins and health.
+func _clear_wave() -> void:
+	var n := cleared()
+	for e in enemies:
+		if e.hp > 0:
+			e.hp = 0
+			e.dying = 0.6
+	# Called from inside the arrow loop: mark them spent (gone next step), never remove here.
+	for a in arrows:
+		if a.owner == 1 and a.stuck < 0.0:
+			a.stuck = 1.4
+	coins += WAVE_BONUS * n
+	hp = minf(MAX_HP, hp + WAVE_HEAL)
+	break_t = WAVE_BREAK
+	spawn_t = 0.0
+	events.append("wave_clear")
+	if n == WIN_WAVE and not endless:
+		won = true
+		events.append("won")
 
 func _explode(at: Vector2) -> void:
 	bursts.append({"pos": at, "t": 0.0, "r": 110.0})

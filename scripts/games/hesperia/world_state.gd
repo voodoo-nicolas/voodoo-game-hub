@@ -31,6 +31,7 @@ static var equipped_x: String = ""
 static var equipped_y: String = ""
 static var play_seconds: float = 0.0
 static var quests := QuestEngine.new()
+const LAUREL_PER_HEART := 4
 
 static func _ready() -> void:
 	new_state()
@@ -76,8 +77,19 @@ static func item_count(id: String) -> int:
 
 static func add_item(id: String, n: int = 1) -> void:
 	inventory[id] = item_count(id) + n
+	if id == "heart_piece" and quest_state("s06") == "inactive":
+		start_quest("s06")      # the laurel collection starts with the first leaf found
 	if id != "obol":
-		notify_event("item:" + id)
+		for i in (n if id == "heart_piece" else 1):
+			notify_event("item:" + id)
+	if id == "heart_piece" and item_count(id) >= LAUREL_PER_HEART:
+		# four laurel leaves weave a crown: one more heart, filled
+		inventory[id] = item_count(id) - LAUREL_PER_HEART
+		if inventory[id] <= 0:
+			inventory.erase(id)
+		max_half_hearts += 2
+		half_hearts = max_half_hearts
+		bus.emit_signal("toast", Data.tr_ui("laurel_heart"))
 	if is_equippable(id):
 		if equipped_x == "":
 			equipped_x = id
@@ -104,6 +116,9 @@ static func is_equippable(id: String) -> bool:
 static func quest_state(id: String) -> String:
 	return quests.state_of(id)
 
+static func quest_step(id: String) -> int:
+	return quests.step_of(id)
+
 # -- quests --------------------------------------------------------------------------------------
 static func start_quest(id: String) -> void:
 	if quests.start(id):
@@ -129,6 +144,9 @@ static func _pay_rewards() -> void:
 		for f in r.get("flags", []):
 			set_flag(f)
 		renown += int(r.get("renown", 0))
+		if r.has("max_magic"):
+			max_magic += int(r["max_magic"])
+			magic = max_magic
 		bus.emit_signal("toast", "%s: %s" % [Data.tr_ui("quest_done"), Data.name_of(q["id"])])
 		bus.emit_signal("quest_changed", q["id"])
 		for n in quests.defs.get(q["id"], {}).get("next", []):
