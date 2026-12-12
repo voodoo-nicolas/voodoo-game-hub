@@ -36,6 +36,12 @@ const INTROS := {
 	80: "New: red stops. An arrow slides onto the stop and waits there; the stop is used up.",
 	120: "New: forks. Every head needs a clear way out, then the whole fork flies.",
 }
+## 2026-12-12: the newer arrows get their intro on the first level that has one (they are
+## sprinkled in at random, so no fixed level number). [kind check, progress flag, text]
+const KIND_INTROS := [
+	["ghost", "seen_ghost", "New: ghost arrows (see-through violet). They glide straight through other arrows; only the shape's edges count."],
+	["lock", "seen_lock", "New: locked arrows (gold, with a number). They stay put until that many other arrows have left the shape."],
+]
 
 var info = null
 var home
@@ -383,6 +389,19 @@ func _start_level(lv: int) -> void:
 		_feedback(tr("Tap an arrow with a clear way out. Drag to turn the shape."), _ink_soft(), 0.0)
 	elif INTROS.has(lv) and mode == "levels":
 		_feedback(tr(INTROS[lv]), _ink_soft(), 7.0)
+	else:
+		_kind_intro()
+
+func _kind_intro() -> void:
+	for ki in KIND_INTROS:
+		if progress.get(ki[1], false):
+			continue
+		for a in engine.arrows:
+			if (ki[0] == "ghost" and a.kind == E.KIND_GHOST) or (ki[0] == "lock" and int(a.get("wait", 0)) > 0):
+				progress[ki[1]] = true
+				_save_progress()
+				_feedback(tr(ki[2]), _ink_soft(), 8.0)
+				return
 
 func _begin_play() -> void:
 	playing = true
@@ -423,6 +442,7 @@ func _on_arrow_tapped(id: int, head: int) -> void:
 	if remove_mode:
 		remove_mode = false
 		if engine.pluck(id):
+			world.clear_blocked()
 			world.fly_away(id, int(a.heads[0].dir))
 			_sfx("powerup")
 			_clear_feedback()
@@ -435,6 +455,9 @@ func _on_arrow_tapped(id: int, head: int) -> void:
 		for p in r.paths:
 			path += p
 		world.bump(id, int(a.heads[clampi(head, 0, a.heads.size() - 1)].dir), path)
+		world.mark_blocked(id)  # owner 2026-12-12: the arrow itself turns red
+		if r.get("locked", false):
+			_feedback(tr("Locked: %d more arrows must leave first.") % int(a.get("wait", 0)), _ink_soft(), 3.0)
 		SoundLib.play(self, "impact/wood_light", -2.0)  # blocked: it knocks into another arrow
 		_buzz(40)
 		_update_hud()
@@ -442,6 +465,7 @@ func _on_arrow_tapped(id: int, head: int) -> void:
 		if engine.lost():
 			_on_lost()
 		return
+	world.clear_blocked()
 	if r.result == "exit":
 		if before.kind == E.KIND_FORK:
 			world.fly_away(id, int(r.get("dir", a.heads[0].dir)))
@@ -476,6 +500,7 @@ func _on_undo() -> void:
 	if playing and engine.undo():
 		_sfx("back")
 		world.clear_highlight()
+		world.clear_blocked()
 		world.sync_arrows()
 		_clear_feedback()
 		_update_hud()
