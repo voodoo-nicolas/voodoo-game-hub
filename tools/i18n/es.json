@@ -15134,5 +15134,12 @@
  "Same phone": "Mismo móvil",
  "Lessons": "Lecciones",
  "Puzzles": "Problemas",
- "Daily lesson": "Lección diaria"
+ "Daily lesson": "Lección diaria",
+ "Against the computer you're the red mallet, nearest to you. Pick Easy, Normal or Hard.": "Contra la computadora eres el mazo rojo, el más cercano a ti. Elige Fácil, Normal o Difícil.",
+ "⚙ Options → View: 3D (the camera behind your mallet) or Top-down.": "⚙ Opciones → Vista: 3D (la cámara detrás de tu mazo) o Desde arriba.",
+ "Two players: hold the phone flat between you. Bottom player is red, top player is blue — both can drag at the same time.": "Dos jugadores: pongan el teléfono plano entre ustedes. Abajo juega rojo y arriba azul; los dos pueden arrastrar a la vez.",
+ "🎥 View": "🎥 Vista",
+ "3D": "3D",
+ "Top-down": "Desde arriba",
+ "3D puts the camera behind your mallet. Two-player games always use the top-down view.": "En 3D la cámara está detrás de tu mazo. Las partidas de dos jugadores siempre se ven desde arriba."
 }
