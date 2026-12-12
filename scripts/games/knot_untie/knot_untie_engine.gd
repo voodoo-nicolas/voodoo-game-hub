@@ -22,6 +22,7 @@ var shape := "grid"
 var ropes: Array = []         # [[a_peg, b_peg], ...]
 var gone: Array = []          # bool per rope: sucked away
 var order: Array = []         # rope indices, bottom first: the last one is drawn on top
+var over: Dictionary = {}     # "i,j" (i < j) -> the rope that lies on top at that crossing (woven look)
 var nailed: Dictionary = {}   # "rope:end" -> true (that end can't move)
 var moves := 0
 var par := 0
@@ -167,6 +168,12 @@ func _generate(s: Dictionary, seed: int) -> void:
 		free_ends.erase(k)
 		nailed[k] = true
 	order = range(ropes.size())
+	# The tangle is woven: at every crossing one rope lies over the other, at random.
+	over = {}
+	for i in ropes.size():
+		for j in range(i + 1, ropes.size()):
+			if ropes_clash(i, j):
+				over[pair_key(i, j)] = i if r.randf() < 0.5 else j
 	par = moved.size()
 	moves = 0
 	history.clear()
@@ -223,10 +230,23 @@ func solved() -> bool:
 func can_move(rope: int, end: int) -> bool:
 	return not gone[rope] and not nailed.has("%d:%d" % [rope, end])
 
-## Puts a rope on top of every other (picking it up lifts it over the rest).
+static func pair_key(i: int, j: int) -> String:
+	return "%d,%d" % [mini(i, j), maxi(i, j)]
+
+## Which of two ropes lies on top where they meet (the one lifted last).
+func top_of(i: int, j: int) -> int:
+	var w: int = int(over.get(pair_key(i, j), -1))
+	if w == i or w == j:
+		return w
+	return i if order.find(i) > order.find(j) else j
+
+## Puts a rope over every rope it crosses (picking it up lifts it over them).
 func lift(rope: int) -> void:
 	order.erase(rope)
 	order.append(rope)
+	for j in ropes.size():
+		if j != rope and ropes_clash(rope, j):
+			over[pair_key(rope, j)] = rope
 
 ## Moves one end of a rope to a free peg (lifting it on top); false if not allowed.
 func move_end(rope: int, end: int, to: int) -> bool:
@@ -234,7 +254,7 @@ func move_end(rope: int, end: int, to: int) -> bool:
 		return false
 	if to == ropes[rope][end] or occupied(to) >= 0:
 		return false
-	history.append([rope, end, ropes[rope][end], order.duplicate(), gone.duplicate(), nailed.duplicate()])
+	history.append([rope, end, ropes[rope][end], order.duplicate(), gone.duplicate(), nailed.duplicate(), over.duplicate()])
 	ropes[rope][end] = to
 	lift(rope)
 	moves += 1
@@ -252,12 +272,12 @@ func settle() -> Array:
 
 ## Removes a rope at once (✂ help); kept in the undo history.
 func cut(rope: int) -> void:
-	history.append([rope, 0, ropes[rope][0], order.duplicate(), gone.duplicate(), nailed.duplicate()])
+	history.append([rope, 0, ropes[rope][0], order.duplicate(), gone.duplicate(), nailed.duplicate(), over.duplicate()])
 	gone[rope] = true
 
 ## Pulls the nails out of a rope's ends (🔓 help); kept in the undo history.
 func unnail(rope: int) -> void:
-	history.append([rope, 0, ropes[rope][0], order.duplicate(), gone.duplicate(), nailed.duplicate()])
+	history.append([rope, 0, ropes[rope][0], order.duplicate(), gone.duplicate(), nailed.duplicate(), over.duplicate()])
 	nailed.erase("%d:0" % rope)
 	nailed.erase("%d:1" % rope)
 
@@ -269,6 +289,7 @@ func undo() -> bool:
 	order = h[3]
 	gone = h[4]
 	nailed = h[5]
+	over = h[6]
 	moves = maxi(0, moves - 1)
 	return true
 
@@ -283,7 +304,7 @@ func to_dict() -> Dictionary:
 	var ps: Array = []
 	for p in pegs:
 		ps.append([p.x, p.y])
-	return {"shape": shape, "pegs": ps, "ropes": ropes, "gone": gone, "order": order, "nailed": nailed.keys(), "moves": moves, "par": par, "level": level}
+	return {"shape": shape, "pegs": ps, "ropes": ropes, "gone": gone, "order": order, "nailed": nailed.keys(), "over": over, "moves": moves, "par": par, "level": level}
 
 func from_dict(d: Dictionary) -> void:
 	pegs = []
@@ -310,6 +331,11 @@ func from_dict(d: Dictionary) -> void:
 	nailed = {}
 	for k in d.get("nailed", []):
 		nailed[str(k)] = true
+	over = {}
+	var od = d.get("over", {})
+	if od is Dictionary:
+		for k in od:
+			over[str(k)] = int(od[k])
 	moves = int(d.moves)
 	par = int(d.par)
 	level = int(d.level)
