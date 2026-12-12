@@ -23,7 +23,13 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/games/wolf_pack/wolf_pack.tscn")
 	await _wait(25)
 	game = current_scene
-	for id in ids:
+	# Optional view levels: ids like "c01@1@3" = mission, view index, zoom index (see VIEWS / ZOOMS in the game).
+	for id_arg in ids:
+		var parts: PackedStringArray = str(id_arg).split("@")
+		var id: String = parts[0]
+		if parts.size() > 1:
+			game.view_i = int(parts[1])
+			game.zoom_i = int(parts[2]) if parts.size() > 2 else 2
 		var m: Dictionary = game.Data.mission(id)
 		game.home.play_now(game._start_setup.bind({"kind": "campaign", "mission": id, "rank": int(m.rank)}))
 		await _wait(20)

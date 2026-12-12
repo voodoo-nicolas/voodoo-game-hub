@@ -105,6 +105,17 @@ var wind: float = 0.0
 var chunks := {}                     # Vector2i -> Array of [texture, pos, scale]
 var cam := Vector2.ZERO
 var zoom: float = 1.0
+## View levels (owner 2026-12-12: "above and behind, 45 degrees, or even lower"): the ground is seen from
+## higher or lower. tilt 1.0 = straight down; lower values squash the world's depth, so the far ground
+## packs in toward the horizon the way an angled camera sees it. The painted animals lie flat on the ground.
+const VIEWS := [["Top", 1.0], ["Angled", 0.72], ["Low", 0.5]]
+const ZOOMS := [0.7, 0.85, 1.0, 1.25, 1.55]
+const VIEW_PATH := "user://wolf_pack_view.json"
+var view_i: int = 0
+var zoom_i: int = 2
+var tilt: float = 1.0
+var view_btn: Button
+var zoom_btn: Button
 var puffs: Array = []                # [pos, age, colour]
 ## Effects (2026-11-25 visual overhaul, merged onto the campaign build 2026-11-30): soft world
 ## particles and rings, and the air.
@@ -176,6 +187,46 @@ func _camp_load() -> void:
 	q_type = maxi(0, Data.TYPE_ORDER.find(qt))
 	q_role = maxi(0, Data.ROLE_ORDER.find(str(camp.quick.role)))
 
+func _view_button(txt: String, top: float, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.focus_mode = Control.FOCUS_NONE
+	add_child(b)
+	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	b.offset_left = -96
+	b.offset_right = -16
+	b.offset_top = top
+	b.offset_bottom = top + 60.0
+	b.pressed.connect(cb)
+	return b
+
+func _view_load() -> void:
+	var d = SaveUtil.read(VIEW_PATH)
+	if d is Dictionary:
+		view_i = clampi(int(d.get("view", 0)), 0, VIEWS.size() - 1)
+		zoom_i = clampi(int(d.get("zoom", 2)), 0, ZOOMS.size() - 1)
+	tilt = float(VIEWS[view_i][1])
+
+func _view_save() -> void:
+	SaveUtil.write(VIEW_PATH, {"view": view_i, "zoom": zoom_i})
+
+func _cycle_view() -> void:
+	view_i = (view_i + 1) % VIEWS.size()
+	_view_save()
+	banner_text_set(tr("View: %s") % tr(str(VIEWS[view_i][0])))
+
+func _cycle_zoom() -> void:
+	zoom_i = (zoom_i + 1) % ZOOMS.size()
+	_view_save()
+	banner_text_set(tr("Zoom: %d%%") % int(float(ZOOMS[zoom_i]) * 100.0))
+
+func banner_text_set(msg: String) -> void:
+	_show_banner(msg, 1.4)
+
+## The visible world area in world units: depth is squashed by the tilt, so a lower camera sees more of it.
+func _view_size() -> Vector2:
+	return Vector2(size.x / zoom, size.y / (zoom * tilt))
+
 func _camp_save() -> void:
 	SaveUtil.write(CAMP_PATH, camp)
 
@@ -243,6 +294,9 @@ func _build_ui() -> void:
 	pause_btn.offset_top = 28
 	pause_btn.offset_bottom = 92
 	pause_btn.pressed.connect(_on_pause)
+	view_btn = _view_button("👁", 100.0, _cycle_view)
+	zoom_btn = _view_button("🔍", 172.0, _cycle_zoom)
+	_view_load()
 	_add_pad()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -509,7 +563,7 @@ func _begin(fresh: bool = true) -> void:
 		end_dialog.queue_free()
 	end_dialog = null
 	cam = engine.hero.p
-	zoom = 1.0
+	zoom = float(ZOOMS[zoom_i])
 	music_style = ""
 	music_t = 0.0
 	if is_instance_valid(_bed):
@@ -617,6 +671,11 @@ func _rank_for_command(c: String) -> String:
 	return Data.RANKS.back().name
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_V:
+			_cycle_view()
+		elif event.keycode == KEY_Z:
+			_cycle_zoom()
 	if not (event is InputEventKey) or not event.pressed or event.echo or not wheel_open:
 		return
 	var i: int = event.keycode - KEY_1
@@ -680,10 +739,11 @@ func _process(delta: float) -> void:
 	for r in engine.rivals:
 		if r.alive and r.p.distance_to(h.p) < 600.0:
 			chase = true
-	zoom = lerpf(zoom, 0.8 if chase else 1.0, minf(1.0, delta * 2.0))
+	tilt = lerpf(tilt, float(VIEWS[view_i][1]), minf(1.0, delta * 5.0))
+	zoom = lerpf(zoom, (0.8 if chase else 1.0) * float(ZOOMS[zoom_i]), minf(1.0, delta * 2.0))
 	var look: Vector2 = (h.face as Vector2) * 170.0 * clampf(h.v.length() / 330.0, 0.0, 1.0)
 	cam = cam.lerp(h.p + look, minf(1.0, delta * 4.0))
-	var half := size / zoom / 2.0
+	var half := _view_size() / 2.0
 	cam.x = clampf(cam.x, minf(half.x, engine.W / 2.0), maxf(engine.W - half.x, engine.W / 2.0))
 	cam.y = clampf(cam.y, minf(half.y, engine.H / 2.0), maxf(engine.H - half.y, engine.H / 2.0))
 	_stream_chunks()
@@ -884,7 +944,15 @@ func _next_from_result(id: String) -> void:
 ## Keeps only the 3 x 3 chunks round the camera loaded (design §9). Scenery per chunk is
 ## generated from the map seed + chunk, so a chunk always looks the same when it comes back.
 func _stream_chunks() -> void:
-	var want: Array = engine.chunks_around(E.chunk_of(cam))
+	var want: Array = []
+	var ctr := E.chunk_of(cam)
+	var vs := _view_size()
+	var rad := clampi(int(ceil(maxf(vs.x, vs.y) / 2.0 / E.CHUNK)), 1, 3)   # wider or lower views need a bigger ring
+	for dy in range(-rad, rad + 1):
+		for dx in range(-rad, rad + 1):
+			var q := Vector2i(ctr.x + dx, ctr.y + dy)
+			if q.x >= 0 and q.y >= 0 and float(q.x) * E.CHUNK < engine.W and float(q.y) * E.CHUNK < engine.H:
+				want.append(q)
 	for c in chunks.keys():
 		if not c in want:
 			chunks.erase(c)
@@ -1004,10 +1072,11 @@ func _draw_terrain() -> void:
 	var mat: ShaderMaterial = terrain.material
 	mat.set_shader_parameter("t", float(Time.get_ticks_msec() % 1000000) / 1000.0)
 	var t = engine.terrain
-	terrain.draw_texture_rect(height_tex, Rect2(_w2s(Vector2.ZERO) + off, Vector2(t.gw, t.gh) * E.T.CELL * zoom), false)
+	terrain.draw_texture_rect(height_tex, Rect2(_w2s(Vector2.ZERO) + off, Vector2(t.gw * E.T.CELL * zoom, t.gh * E.T.CELL * zoom * tilt)), false)
 
 func _w2s(p: Vector2) -> Vector2:
-	return (p - cam) * zoom + size / 2.0
+	var d := (p - cam) * zoom
+	return Vector2(d.x, d.y * tilt) + size / 2.0
 
 func _draw_field() -> void:
 	var c := field
@@ -1021,7 +1090,7 @@ func _draw_field() -> void:
 	# Ground, water and cliffs are the terrain node's shader (under this one).
 	# Tree and boulder shadows first, cast to the lower right (sun top-left).
 	var shadow := Art.tex("shadow", 0)
-	var vr := Rect2(cam - size / zoom / 2.0 - Vector2(200, 300), size / zoom + Vector2(400, 600))
+	var vr := Rect2(cam - _view_size() / 2.0 - Vector2(200, 300), _view_size() + Vector2(400, 600))
 	for ch in chunks.values():
 		for s in ch:
 			if vr.has_point(s[1]):
@@ -1061,7 +1130,7 @@ func _draw_field() -> void:
 			var al: float = clampf(1.0 - t[2] / 6.0, 0.0, 1.0) * (1.0 if engine.sense_t > 0.0 else 0.4)
 			c.draw_rect(Rect2(q - Vector2(3, 3), Vector2(6, 6)), Color(1, 0.85, 0.4, 0.5 * al))
 	# Y-sorted pass: tall scenery, animals and wolves by their feet.
-	var view := Rect2(cam - size / zoom / 2.0 - Vector2(200, 300), size / zoom + Vector2(400, 600))
+	var view := Rect2(cam - _view_size() / 2.0 - Vector2(200, 300), _view_size() + Vector2(400, 600))
 	var items: Array = []
 	for ch in chunks.values():
 		for s in ch:
@@ -1647,7 +1716,12 @@ func _draw_sprite_animal(c: CanvasItem, tex: Texture2D, p: Vector2, d: Vector2, 
 	var sz := tex.get_size() * sc
 	var shd := Art.tex("shadow", 0)
 	c.draw_texture_rect(shd, Rect2(p + Vector2(5, 7) * sc - Vector2(sz.x, sz.x * 0.5) * 0.45, Vector2(sz.x, sz.x * 0.5) * 0.9), false)
-	c.draw_set_transform(p + _shake_off, d.angle(), Vector2(sc, sc))
+	if tilt < 0.995:
+		# Seen from an angle a body lying on the ground is squashed in depth, like the ground itself.
+		var squash := Transform2D(Vector2(1.0, 0.0), Vector2(0.0, tilt), Vector2(0.0, p.y * (1.0 - tilt)))
+		c.draw_set_transform_matrix(squash * Transform2D(d.angle(), Vector2(sc, sc), 0.0, p + _shake_off))
+	else:
+		c.draw_set_transform(p + _shake_off, d.angle(), Vector2(sc, sc))
 	c.draw_texture_rect(tex, Rect2(-tex.get_size() / 2.0, tex.get_size()), false, tint)
 	c.draw_set_transform(_shake_off)
 

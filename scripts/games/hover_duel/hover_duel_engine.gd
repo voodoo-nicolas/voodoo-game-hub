@@ -357,6 +357,7 @@ func step(dt: float, inputs: Array) -> Array:
 		var inp: Dictionary = _ai_input(i, dt) if c.ai >= 0 else (inputs[i] if i < inputs.size() else {})
 		_drive(i, inp, dt)
 		c.cd = maxf(0.0, c.cd - dt)
+		c.wall_cd = maxf(0.0, float(c.get("wall_cd", 0.0)) - dt)
 		c.shield = maxf(0.0, c.shield - dt)
 		c.hit_t = maxf(0.0, c.hit_t - dt)
 		if inp.get("fire", false) and c.cd <= 0.0:
@@ -387,7 +388,26 @@ func _drive(i: int, inp: Dictionary, dt: float) -> void:
 	var drive := 0.0
 	var air: bool = c.air
 	var turn_rate: float = spec.turn * TURN_K * (AIR_TURN if air else 1.0)
-	if inp.has("turn") or inp.has("thrust"):
+	var thrust_dir := Vector2.RIGHT.rotated(c.a)   # which way the engines push (the nose, unless twin-stick)
+	var dual: bool = bool(inp.get("dual", false))
+	if dual:
+		# Twin stick (owner 2026-12-12, like Neon Blast): the left stick FLIES in any direction, the right
+		# stick AIMS (the nose follows it and the guns fire along it); with no aim the nose follows the flight.
+		var m: Vector2 = (inp.get("move", Vector2.ZERO) as Vector2).limit_length(1.0)
+		var aim: Vector2 = inp.get("aim", Vector2.ZERO)
+		var face := Vector2.ZERO
+		if aim.length() > 0.2:
+			face = aim
+		elif m.length() > 0.08:
+			face = m
+		if face != Vector2.ZERO:
+			var fd := wrapf(face.angle() - c.a, -PI, PI)
+			var tr_d: float = turn_rate * (1.7 if aim.length() > 0.2 else 1.0) * dt
+			c.a = wrapf(c.a + clampf(fd, -tr_d, tr_d), -PI, PI)
+		if m.length() > 0.08:
+			drive = m.length()
+			thrust_dir = m.normalized()
+	elif inp.has("turn") or inp.has("thrust"):
 		# Keyboard: A / D steer, W thrusts, S brakes and backs off gently.
 		var tn: float = float(inp.get("turn", 0.0))
 		var th: float = float(inp.get("thrust", 0.0))
@@ -408,7 +428,7 @@ func _drive(i: int, inp: Dictionary, dt: float) -> void:
 	if boosting:
 		drive = 1.0
 	if drive > 0.0:
-		c.v += Vector2.RIGHT.rotated(c.a) * spec.accel * ACCEL_K * (2.2 if boosting else 1.0) * (AIR_ACCEL if air else 1.0) * drive * dt
+		c.v += thrust_dir * spec.accel * ACCEL_K * (2.2 if boosting else 1.0) * (AIR_ACCEL if air else 1.0) * drive * dt
 	# How hard the engines are burning, 0..1, eased so the flame grows and fades (drawing only).
 	c.thrust = move_toward(float(c.get("thrust", 0.0)), drive, dt * 5.0)
 	# The ground barely pushes: a climb eases the top speed a little, a downhill run adds a little.
@@ -424,7 +444,9 @@ func _drive(i: int, inp: Dictionary, dt: float) -> void:
 	c.v *= maxf(0.0, 1.0 - (0.35 if slick else DRAG) * dt)
 	if not slick and not air:
 		# Grip: sideways drift fades so the ship goes where its nose points.
-		var fwd := Vector2.RIGHT.rotated(c.a)
+		var fwd := thrust_dir if (dual and drive > 0.0) else Vector2.RIGHT.rotated(c.a)
+		if dual and drive <= 0.0:
+			fwd = c.v.normalized() if c.v.length() > 1.0 else fwd
 		var side := fwd.orthogonal()
 		c.v = fwd * c.v.dot(fwd) + side * c.v.dot(side) * maxf(0.0, 1.0 - GRIP * dt)
 	c.v = c.v.limit_length(top)
@@ -451,7 +473,11 @@ func _drive(i: int, inp: Dictionary, dt: float) -> void:
 		if into < 0.0:
 			c.v -= n * into * 1.55
 		if speed > 260.0:
-			_damage(i, (speed - 260.0) * 0.022, c.p, false, "wall")
+			# A bump is a skid, not a crash (2026-12-12: the computer pilot flew itself to death): a little damage only
+			# above 400 speed, at most once per 0.8 s, never more than 4 a hit.
+			if speed > 400.0 and float(c.get("wall_cd", 0.0)) <= 0.0:
+				_damage(i, minf(4.0, (speed - 400.0) * 0.007), c.p, false, "wall")
+				c.wall_cd = 0.8
 			events.append(["wall", c.p])
 			events.append(["bump", i, c.p, speed])
 	c.p = np
@@ -540,7 +566,7 @@ func _blocked(p: Vector2) -> bool:
 func _fire(i: int) -> void:
 	var c: Dictionary = crafts[i]
 	var spec: Dictionary = c.spec
-	c.cd = spec.cd
+	c.cd = spec.cd * 0.78      # 2026-12-12: steadier, more frequent fire
 	var dir := Vector2.RIGHT.rotated(c.a)
 	var side := dir.orthogonal() * (7.0 if int(time * 1000.0 / (spec.cd * 1000.0)) % 2 == 0 else -7.0)
 	shots.append({"p": c.p + dir * CRAFT_R + side, "v": dir * SHOT_SPEED + c.v * 0.5, "z": surface_at(c.p) + HOVER,
@@ -834,6 +860,21 @@ func _ai_input(i: int, dt: float) -> Dictionary:
 	for mn in mines:
 		if mn.o != i and c.p.distance_to(mn.p) < MINE_R * 2.4:
 			move = (move + (c.p - mn.p).normalized() * 1.5).normalized()
+	# Momentum: if flying on as we are meets a cliff within ~0.45 s, push off it before the plan does.
+	if c.v.length() > 220.0:
+		var ahead_p: Vector2 = c.p + c.v * 0.45
+		if _blocked(ahead_p) or is_rock(c.p + c.v * 0.25):
+			var wn := _wall_normal(ahead_p)
+			if wn != Vector2.ZERO:
+				move = (move * 0.25 + wn * 1.6).normalized()
+		if theme.liquid == "lava" and is_liquid(c.p):
+			var out_of := -_wall_normal(c.p)    # already over lava: head for the nearest bank (uphill)
+			if out_of != Vector2.ZERO:
+				move = (move * 0.2 + out_of * 1.8).normalized()
+		elif theme.liquid == "lava" and is_liquid(ahead_p) and not is_liquid(c.p):
+			var up := -_wall_normal(ahead_p)   # away from the lava = uphill
+			if up != Vector2.ZERO:
+				move = (move * 0.25 + up * 1.6).normalized()
 	out.move = move.normalized() if move.length() > 0.01 else move
 	return out
 
@@ -841,14 +882,15 @@ func _ai_input(i: int, dt: float) -> Dictionary:
 func _avoid(c: Dictionary, want: Vector2) -> Vector2:
 	if want == Vector2.ZERO:
 		return want
+	var reach: float = c.v.length()   # look ahead by speed: at 800 u/s the old 120 unit look was 0.15 s, too late
 	for k in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, PI]:
 		var d := want.rotated(k)
 		var ok := true
-		for r in [40.0, 80.0, 120.0]:
+		for r in [40.0, 80.0, 120.0, reach * 0.3, reach * 0.5]:
 			if is_rock(c.p + d * r):
 				ok = false
 				break
-		if ok and not (theme.liquid == "lava" and is_liquid(c.p + d * 90.0) and not is_liquid(c.p)):
+		if ok and not (theme.liquid == "lava" and (is_liquid(c.p + d * 90.0) or is_liquid(c.p + d * maxf(90.0, reach * 0.45))) and not is_liquid(c.p)):
 			return d
 	return want
 
