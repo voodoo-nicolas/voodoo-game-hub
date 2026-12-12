@@ -365,8 +365,12 @@ func _on_event(e: String) -> void:
 	match e:
 		"zone":
 			_lib("reward/powerup", -6.0)
-			_pop(tr(engine.zone_name()))
+			# _pop(tr(engine.zone_name()))
+			_pop(tr("Level %d") % engine.level() + " · " + tr(engine.zone_name()))
+			popup_t = 2.0
 		"checkpoint":
+			if is_zero_approx(fmod(float(engine.checkpoint.dist), BrEngine.ZONE_LEN)):
+				return   # a level starts here: its own line is already up
 			_lib("reward/powerup", -4.0)
 			_flash(Color(0.3, 1.0, 0.5), 0.3)
 			_pop(tr("Checkpoint %d m") % int(engine.checkpoint.dist))
@@ -555,7 +559,7 @@ func _build_dev_panel() -> void:
 	dev_god_btn = _dev_button(col, "", _dev_god)
 	dev_speed_btn = _dev_button(col, "", _dev_speed)
 	_dev_button(col, "+250 m", _dev_skip.bind(250.0))
-	_dev_button(col, "Next district", _dev_skip.bind(-1.0))
+	_dev_button(col, "Next level", _dev_skip.bind(-1.0))
 	_dev_button(col, "Heal + 3 lives", _dev_heal)
 	_dev_button(col, "Boost", _dev_power.bind("boost"))
 	_dev_button(col, "Shield", _dev_power.bind("shield"))
@@ -606,7 +610,7 @@ func _dev_skip(by: float) -> void:
 		to = (floorf(engine.dist / BrEngine.ZONE_LEN) + 1.0) * BrEngine.ZONE_LEN
 	engine.dev_warp(to)
 	world.reset_road()
-	_pop(tr(engine.zone_name()))
+	_pop(tr("Level %d") % engine.level() + " · " + tr(engine.zone_name()))
 	_dev_refresh()
 
 func _dev_heal() -> void:

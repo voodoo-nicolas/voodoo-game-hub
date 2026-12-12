@@ -66,11 +66,19 @@ const ZONE_LEN := 500.0
 # new pieces in every district, "bend" (a hard, steeply banked turn) and "sbend" (left-right
 # banked chicane); plain curves bank more too (BANK, was 0.3). The camera rides the road's
 # own frame, so a banked road tilts the whole view.
+# [2026-12-12] Owner: "make more levels: one at street level, one at street level going in
+# and out of tunnels / subway tunnels / sewers; one long track, with checkpoints that mark a
+# new level". Districts are the levels now (level() counts them, the arch at each boundary
+# says LEVEL n). Two new ones: "street" = the road lies on the ground (flat pieces only, no
+# bank, ground height per sample in `gys`); "under" = stretches of it run through subway
+# and sewer tunnels (`tubes`: 1 subway, 2 sewer).
 const ZONES := [
 	{"name": "Neon Boulevard", "bag": {"straight": 22, "curve": 26, "bend": 12, "sbend": 8, "hill": 20, "gap": 8, "jump": 6, "twist": 7, "loop": 6, "cork": 4, "twist2": 2, "loop2": 1, "helix": 3}, "deco": ""},
 	{"name": "Loop Alley", "bag": {"straight": 14, "curve": 16, "bend": 8, "sbend": 6, "hill": 10, "gap": 4, "jump": 4, "twist": 16, "loop": 18, "cork": 8, "twist2": 6, "loop2": 8, "helix": 6}, "deco": "gem"},
+	{"name": "Downtown Streets", "street": true, "bag": {"straight": 24, "curve": 26, "bend": 12, "sbend": 12, "gap": 8, "jump": 10, "loop": 8, "loop2": 2}, "deco": "block"},
 	{"name": "Saw Works", "bag": {"straight": 30, "curve": 18, "bend": 8, "sbend": 6, "hill": 12, "gap": 4, "jump": 2, "twist": 4, "loop": 4, "cork": 3, "twist2": 2, "loop2": 1, "helix": 2}, "deco": "saw"},
 	{"name": "Skyway", "bag": {"straight": 14, "curve": 14, "bend": 8, "sbend": 6, "hill": 26, "gap": 14, "jump": 14, "twist": 4, "loop": 4, "cork": 4, "twist2": 2, "loop2": 2, "helix": 8}, "deco": "boost"},
+	{"name": "Underground", "street": true, "under": true, "bag": {"straight": 30, "curve": 26, "bend": 10, "sbend": 14, "gap": 8, "jump": 5, "loop": 5}, "deco": "laser"},
 	{"name": "Laser Grid", "bag": {"straight": 30, "curve": 22, "bend": 8, "sbend": 6, "hill": 10, "gap": 4, "jump": 3, "twist": 5, "loop": 4, "cork": 4, "twist2": 2, "loop2": 2, "helix": 2}, "deco": "laser"},
 	{"name": "Block Maze", "bag": {"straight": 30, "curve": 26, "bend": 10, "sbend": 6, "hill": 12, "gap": 4, "jump": 3, "twist": 4, "loop": 4, "cork": 3, "twist2": 2, "loop2": 2, "helix": 2}, "deco": "block"},
 	{"name": "Twister Heights", "bag": {"straight": 10, "curve": 10, "bend": 12, "sbend": 10, "hill": 8, "gap": 3, "jump": 3, "twist": 14, "loop": 14, "cork": 14, "twist2": 10, "loop2": 10, "helix": 12}, "deco": "gem"},
@@ -89,6 +97,11 @@ const FIRST_AT := {"gap": 60.0, "jump": 150.0, "twist": 150.0, "cork": 200.0, "l
 ## Checkpoints (owner 2026-12-12: "checkpoints to continue where you die"): every CP_LEN
 ## metres; after the last life the run can carry on from the last one passed.
 const CP_LEN := 250.0
+const NO_GROUND := -1.0e9    # `gys` value where the road flies (no street under it)
+const TUBE_SUBWAY := 1
+const TUBE_SEWER := 2
+## Pieces that can run inside a tunnel (the rest need the open sky).
+const TUBE_PIECES := ["straight", "curve", "bend", "sbend", "gap"]
 
 var rng := RandomNumberGenerator.new()
 var difficulty := 1          # 0 easy, 1 normal, 2 hard
@@ -101,6 +114,11 @@ var ups: Array = []
 var kinds := PackedByteArray()
 var tints := PackedByteArray()   # edge colour scheme per sample (0..2)
 var bare := PackedByteArray()    # 1 = no support pillar under this sample (loops, helixes, twists)
+var gys := PackedFloat32Array()  # street height under this sample (NO_GROUND = the road flies)
+var tubes := PackedByteArray()   # 0 open air, TUBE_SUBWAY, TUBE_SEWER
+var tube_kind := 0               # the tunnel being laid (Underground level)
+var tube_left := 0               # pieces left of this tunnel / of this open stretch
+var flat_zone := false           # the piece being shaped lies on the street: no bank
 var g_pos := Vector3.ZERO
 var g_fwd := Vector3(0, 0, -1)
 var g_up := Vector3.UP
@@ -157,6 +175,11 @@ func reset(seed: int = 0, diff: int = 1, from: float = 0.0) -> void:
 	kinds = PackedByteArray()
 	tints = PackedByteArray()
 	bare = PackedByteArray()
+	gys = PackedFloat32Array()
+	tubes = PackedByteArray()
+	tube_kind = 0
+	tube_left = 0
+	flat_zone = false
 	g_pos = Vector3.ZERO
 	g_fwd = Vector3(0, 0, -1)
 	g_up = Vector3.UP
@@ -221,6 +244,13 @@ func resume(cp: Dictionary) -> void:
 static func zone_at(at: float) -> int:
 	return int(maxf(0.0, at) / ZONE_LEN) % ZONES.size()
 
+## The level number at road distance `at`: 1, 2, 3... (the districts come round again after the last).
+static func level_at(at: float) -> int:
+	return int(maxf(0.0, at) / ZONE_LEN) + 1
+
+func level() -> int:
+	return level_at(dist)
+
 func zone_name() -> String:
 	return str(ZONES[zone].name)
 
@@ -276,13 +306,15 @@ func point(at: float, xn: float, hh: float) -> Vector3:
 func last_s() -> float:
 	return float(s0 + pts.size() - 1) * DS
 
-func _add_sample(k: int, no_pillar: bool = false) -> void:
+func _add_sample(k: int, no_pillar: bool = false, gy: float = NO_GROUND, tube: int = 0) -> void:
 	pts.append(g_pos)
 	fwds.append(g_fwd)
 	ups.append(g_up)
 	kinds.append(k)
 	tints.append(g_tint)
 	bare.append(1 if no_pillar else 0)
+	gys.append(gy)
+	tubes.append(tube)
 
 func _extend() -> void:
 	while last_s() < s + AHEAD:
@@ -290,7 +322,7 @@ func _extend() -> void:
 			_next_piece()
 		var st: Dictionary = steps.pop_front()
 		_apply(st)
-		_add_sample(int(st.kind), bool(st.get("np", false)))
+		_add_sample(int(st.kind), bool(st.get("np", false)), float(st.get("gy", NO_GROUND)), int(st.get("tube", 0)))
 	# Forget the road far behind (in batches: slicing arrays is not free).
 	var behind := int(floor(s / DS)) - s0 - int(BEHIND / DS)
 	if behind > 30:
@@ -300,6 +332,8 @@ func _extend() -> void:
 		kinds = kinds.slice(behind)
 		tints = tints.slice(behind)
 		bare = bare.slice(behind)
+		gys = gys.slice(behind)
+		tubes = tubes.slice(behind)
 		s0 += behind
 
 func _apply(st: Dictionary) -> void:
@@ -330,6 +364,8 @@ static func _ease(t: float) -> float:
 
 ## Queue n steps of a piece shaped by profile k (amount a); the last one is marked.
 func _shape(k: String, n: int, a: float, kind: int = SURF, mark_end: bool = true, bank: float = BANK) -> void:
+	if flat_zone:
+		bank = 0.0   # on the street the road stays flat (a leaning curve climbs or sinks: it would cut into the ground)
 	for i in n:
 		var t0 := float(i) / n
 		var t1 := float(i + 1) / n
@@ -375,7 +411,8 @@ func _next_piece() -> void:
 		# var bag := [["straight", 22.0], ["curve", 26.0], ["hill", 20.0]]
 		# if d > 60.0: bag.append(["gap", 10.0])  ... (one mix for the whole run; now per district)
 		var zw: Dictionary = ZONES[zone_at(d)].bag
-		var bag := [["straight", float(zw.straight)], ["curve", float(zw.curve)], ["hill", float(zw.hill)]]
+		# var bag := [["straight", float(zw.straight)], ["curve", float(zw.curve)], ["hill", float(zw.hill)]]
+		var bag := [["straight", float(zw.straight)], ["curve", float(zw.curve)], ["hill", float(zw.get("hill", 0.0))]]
 		# if d > 60.0: bag.append(["gap", ...]) ... if d > 350.0: bag.append(["loop", ...])
 		for pk in FIRST_AT:
 			if d > float(FIRST_AT[pk]) and zw.has(pk):
@@ -391,6 +428,10 @@ func _next_piece() -> void:
 				break
 	var n := 0
 	var q0 := steps.size()
+	var zd: Dictionary = ZONES[zone_at(d)]
+	flat_zone = bool(zd.get("street", false))
+	if flat_zone and k in ["hill", "twist", "twist2", "cork", "helix"]:
+		k = "curve"   # (a forced or left-over piece that needs the sky)
 	match k:
 		"bend":
 			# A hard, steeply banked turn: the whole view leans into it.
@@ -477,13 +518,42 @@ func _next_piece() -> void:
 			n = 12 + g
 		"jump":
 			var g := clampi(4 + int(d / 250.0), 4, 7)   # was 5..10: the far side went out of view
-			_shape("pitch", 8, 0.3, RAMP)
-			_shape("pitch", g, -0.6, GAP)
-			_shape("pitch", 8, 0.3)
+			if flat_zone:
+				# On the street: up the ramp, over the trench, down onto level road at street
+				# height again (the sky version lands a metre lower: it would dig into the ground).
+				_shape("pitch", 8, 0.3, RAMP)
+				_shape("pitch", g, -2.68 / float(g + 1), GAP)
+				_shape("straight", 8, 0.0)
+			else:
+				_shape("pitch", 8, 0.3, RAMP)
+				_shape("pitch", g, -0.6, GAP)
+				_shape("pitch", 8, 0.3)
 			n = 16 + g
 	if k in NO_PILLARS:
 		for qi in range(q0, steps.size()):
 			steps[qi]["np"] = true
+	if flat_zone:
+		# The street lies at the height this piece starts at (every piece starts level).
+		# Tunnels come in runs of 2-4 pieces, with 1-2 pieces of open street between.
+		var tube := 0
+		if bool(zd.get("under", false)):
+			if tube_left <= 0:
+				if tube_kind == 0:
+					tube_kind = TUBE_SUBWAY if rng.randf() < 0.5 else TUBE_SEWER
+					tube_left = rng.randi_range(2, 4)
+				else:
+					tube_kind = 0
+					tube_left = rng.randi_range(1, 2)
+			tube_left -= 1
+			if k in TUBE_PIECES:
+				tube = tube_kind
+		for qi in range(q0, steps.size()):
+			steps[qi]["gy"] = g_pos.y
+			steps[qi]["tube"] = tube
+	else:
+		tube_kind = 0
+		tube_left = 0
+	flat_zone = false
 	if k in ["gap", "jump"]:
 		# A hole in the road is a hazard too: nothing to dodge just before it, and the
 		# landing stays clear (owner 2026-12-12).
@@ -850,6 +920,8 @@ func dev_piece(k: String) -> void:
 	kinds = kinds.slice(0, cut + 1)
 	tints = tints.slice(0, cut + 1)
 	bare = bare.slice(0, cut + 1)
+	gys = gys.slice(0, cut + 1)
+	tubes = tubes.slice(0, cut + 1)
 	g_pos = pts[cut]
 	var flat := Vector3((fwds[cut] as Vector3).x, 0.0, (fwds[cut] as Vector3).z)
 	g_fwd = flat.normalized() if flat.length() > 0.5 else (fwds[cut] as Vector3)

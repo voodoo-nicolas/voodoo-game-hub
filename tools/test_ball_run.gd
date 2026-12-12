@@ -33,6 +33,23 @@ func _initialize() -> void:
 			for o in e.objects:
 				seen["obj_" + str(o.k)] = true
 			seen["piece_" + e.last_piece] = true
+			# Street level and Underground: the road stays at street height (ramps and loops
+			# rise above it, nothing sinks under), tunnels only where there is a street.
+			if steps % 120 == 0:
+				for k2 in range(0, e.pts.size(), 3):
+					var gy: float = e.gys[k2]
+					if gy > -1.0e8:
+						seen["street"] = true
+						if (e.pts[k2] as Vector3).y < gy - 0.3:
+							print("FAIL seed %d: road %.2f m under the street at %d" % [seed, gy - (e.pts[k2] as Vector3).y, e.s0 + k2])
+							fails += 1
+							break
+					if e.tubes[k2] > 0:
+						seen["tube_%d" % e.tubes[k2]] = true
+						if gy < -1.0e8 or absf((e.ups[k2] as Vector3).y) < 0.98:
+							print("FAIL seed %d: tunnel on tilted or flying road at %d" % [seed, e.s0 + k2])
+							fails += 1
+							break
 			# Owner 2026-12-12: hazards a full jump apart, none just before a gap, none on
 			# the landing after a loop / twist / jump (checked on the road already laid).
 			if steps % 120 == 0:
@@ -92,7 +109,7 @@ func _initialize() -> void:
 	if flight < 7.0:
 		print("FAIL: slowest ramp flight %.1f m" % flight)
 		fails += 1
-	for k in ["piece_bend", "piece_sbend", "piece_loop", "piece_twist", "piece_cork", "piece_helix", "piece_twist2", "piece_loop2", "checkpoint", "piece_jump", "piece_gap", "obj_saw", "obj_laser", "obj_boost", "obj_slow", "obj_shield", "obj_magnet", "obj_gate", "gem", "boost", "smash", "launch", "land"]:
+	for k in ["street", "tube_1", "tube_2", "piece_bend", "piece_sbend", "piece_loop", "piece_twist", "piece_cork", "piece_helix", "piece_twist2", "piece_loop2", "checkpoint", "piece_jump", "piece_gap", "obj_saw", "obj_laser", "obj_boost", "obj_slow", "obj_shield", "obj_magnet", "obj_gate", "gem", "boost", "smash", "launch", "land"]:
 		if not seen.has(k):
 			print("FAIL: never saw %s" % k)
 			fails += 1
