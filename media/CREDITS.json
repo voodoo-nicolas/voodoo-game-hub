@@ -5472,7 +5472,7 @@
    "date": "2026-11-17",
    "ai_tool": "TODO owner: name the image generator",
    "ai_plan": "plan not stated by the owner",
-   "processed_by": "keyed, cropped, box-downscaled, cut into frames (Claude Code, PIL + numpy; tools/slice_art.py); hair colours = palette recolour of the brown strips"
+   "processed_by": "keyed, cropped, box-downscaled, cut into frames (Claude Code, PIL + numpy; tools/slice_art.py); hair colours = palette recolour of the brown strips; 2026-12-12 audit: magenta key fringe on hero_f*/child_melia/kleo recoloured to the outline brown; tile_flowers/tile_flowers2 (flowers on the tile_grass base), tile_tree/tile_tree2 redrawn pixel by pixel by Claude Code (PIL, no AI image generator)"
   },
   {
    "file": "games/hesperia/landing_bg.jpg",
