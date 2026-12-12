@@ -34,6 +34,7 @@ const COLORS := {
 	"m": Color(0.28, 0.48, 0.68), "M": Color(0.26, 0.33, 0.19), "D": Color(0.10, 0.08, 0.08),
 }
 const SOLID := ["#", "T", "H", "~"]
+const WALL_UP := 10            # px a house front rises above its bottom tile row (drawn over the roof)
 const PROP_WALK := ["rug", "rubble"]   # props you can walk over; every other prop in a map's "props" list is solid
 
 var map_id: String = ""
@@ -1001,13 +1002,14 @@ func _draw_building(x: int, y: int, c: String) -> void:
 			y1 += 1
 		var top := not "HD".contains(tile_at(x, y - 1))
 		draw_texture_rect_region(_roof(), Rect2(o, Vector2(T, T)), Rect2((x % 4) * T, (y % 4) * T, T, T))
-		var ridge := roundf(float(y1 - y0) * T * 0.42)          # px below the roof's top edge
+		var roof_h := float(y1 - y0) * T - (float(WALL_UP) if y1 - y0 >= 2 else 0.0)   # the wall covers its lowest px
+		var ridge := roundf(roof_h * 0.42)                      # px below the roof's top edge
 		var ry := float(y - y0) * T
 		var far_h := clampf(ridge - ry, 0.0, float(T))
 		if far_h > 0.0:
 			draw_rect(Rect2(o, Vector2(T, far_h)), Color(1.0, 0.93, 0.75, 0.16))
 		if far_h < float(T):
-			var deep := clampf((ry + T - ridge) / maxf(1.0, float(y1 - y0) * T - ridge), 0.0, 1.0)
+			var deep := clampf((ry + T - ridge) / maxf(1.0, roof_h - ridge), 0.0, 1.0)
 			draw_rect(Rect2(o + Vector2(0, far_h), Vector2(T, T - far_h)), Color(0.22, 0.05, 0.05, 0.06 + 0.16 * deep))
 		if ridge >= ry and ridge < ry + T:
 			draw_rect(Rect2(o + Vector2(0, ridge - ry - 1), Vector2(T, 2)), Color(1.0, 0.86, 0.66, 0.9))
@@ -1022,25 +1024,42 @@ func _draw_building(x: int, y: int, c: String) -> void:
 		if top and not hl and "HD".contains(tile_at(x + 1, y)):
 			chimneys.append(o + Vector2(T + 4, 3))
 		return
-	draw_rect(Rect2(o, Vector2(T, T)), Color(0.86, 0.8, 0.67))                 # plaster
-	draw_rect(Rect2(o, Vector2(T, 3)), Color(0.42, 0.24, 0.15))                # eave overhang
-	draw_rect(Rect2(o + Vector2(0, 3), Vector2(T, 2)), Color(0.2, 0.12, 0.08, 0.45))   # eave shadow
-	draw_rect(Rect2(o + Vector2(0, T - 3), Vector2(T, 3)), Color(0.5, 0.36, 0.22))     # timber sill
+	# Front wall (2026-12-12, owner: "the houses look short"): the wall rises WALL_UP px into the roof row above
+	# it (26 px against the hero's 24), with taller windows and a lit transom over the door. It is drawn from
+	# the bottom row upwards, over the roof tile above (rows are drawn top to bottom). Footprint unchanged.
+	var up := float(WALL_UP) if ("HD".contains(tile_at(x, y - 1)) and "HD".contains(tile_at(x, y - 2))) else 0.0
+	var wo := o - Vector2(0, up)
+	var plaster := Color(0.86, 0.8, 0.67)
+	draw_rect(Rect2(wo, Vector2(T, T + up)), plaster)
+	draw_rect(Rect2(wo, Vector2(T, (T + up) * 0.45)), Color(1, 0.97, 0.88, 0.12))        # sun on the upper wall
+	draw_rect(Rect2(wo + Vector2(0, -1), Vector2(T, 4)), Color(0.42, 0.24, 0.15))        # eave overhang
+	draw_rect(Rect2(wo + Vector2(0, -1), Vector2(T, 1)), Color(0.62, 0.36, 0.22))
+	draw_rect(Rect2(wo + Vector2(0, 3), Vector2(T, 3)), Color(0.2, 0.12, 0.08, 0.4))     # eave shadow
+	draw_rect(Rect2(o + Vector2(0, T - 3), Vector2(T, 3)), Color(0.5, 0.36, 0.22))       # timber sill
 	draw_rect(Rect2(o + Vector2(0, T - 3), Vector2(T, 1)), Color(0.65, 0.5, 0.32))
-	for k in 3:                                                                  # plaster texture
+	for k in 4:                                                                  # plaster texture
 		var hh := (x * 13 + y * 7 + k * 5) % 11
-		draw_rect(Rect2(o + Vector2(2 + hh, 6 + (hh * 3) % 6), Vector2(2, 1)), Color(0.74, 0.68, 0.56))
+		draw_rect(Rect2(wo + Vector2(2 + hh, 7 + (hh * 5 + k * 6) % int(8 + up)), Vector2(2, 1)), Color(0.74, 0.68, 0.56))
 	if c == "H" and (x + y) % 3 == 1:                                           # shuttered window, warm light inside
-		var wpos := o + Vector2(5, 6)
-		draw_rect(Rect2(wpos - Vector2(1, 1), Vector2(8, 7)), Color(0.36, 0.24, 0.14))
-		draw_rect(Rect2(wpos, Vector2(6, 5)), Color(0.95, 0.72, 0.35, 0.85 + 0.1 * sin(t_anim * 2.0 + x)))
-		draw_rect(Rect2(wpos + Vector2(2, 0), Vector2(1, 5)), Color(0.36, 0.24, 0.14))
-		draw_rect(Rect2(wpos + Vector2(-3, -1), Vector2(2, 7)), Color(0.3, 0.45, 0.6))   # blue shutters
-		draw_rect(Rect2(wpos + Vector2(7, -1), Vector2(2, 7)), Color(0.3, 0.45, 0.6))
+		var wh := 5.0 + roundf(up * 0.5)
+		var wpos := o + Vector2(5, 6 - roundf(up * 0.6))
+		draw_rect(Rect2(wpos - Vector2(1, 1), Vector2(8, wh + 2)), Color(0.36, 0.24, 0.14))
+		draw_rect(Rect2(wpos, Vector2(6, wh)), Color(0.95, 0.72, 0.35, 0.85 + 0.1 * sin(t_anim * 2.0 + x)))
+		draw_rect(Rect2(wpos + Vector2(2, 0), Vector2(1, wh)), Color(0.36, 0.24, 0.14))
+		draw_rect(Rect2(wpos + Vector2(0, roundf(wh * 0.5)), Vector2(6, 1)), Color(0.36, 0.24, 0.14))
+		draw_rect(Rect2(wpos + Vector2(-3, -1), Vector2(2, wh + 2)), Color(0.3, 0.45, 0.6))   # blue shutters
+		draw_rect(Rect2(wpos + Vector2(7, -1), Vector2(2, wh + 2)), Color(0.3, 0.45, 0.6))
+		draw_rect(Rect2(wpos + Vector2(-2, wh + 1), Vector2(10, 1)), Color(0.5, 0.36, 0.22))  # window ledge
+	if c == "D" and up > 0.0:                                                    # tall doorway: posts, lintel, lit transom
+		draw_rect(Rect2(wo + Vector2(1, 5), Vector2(14, up - 4)), Color(0.36, 0.24, 0.14))
+		draw_rect(Rect2(wo + Vector2(3, 7), Vector2(10, up - 8)), Color(0.98, 0.76, 0.38, 0.9 + 0.08 * sin(t_anim * 2.3 + x)))
+		draw_rect(Rect2(wo + Vector2(7, 7), Vector2(2, up - 8)), Color(0.36, 0.24, 0.14))
+		draw_rect(Rect2(wo + Vector2(0, 5), Vector2(T, 1)), Color(0.62, 0.45, 0.28))
 	if not hl:
-		draw_rect(Rect2(o, Vector2(2, T)), Color(0.5, 0.36, 0.22))                 # corner posts
+		draw_rect(Rect2(wo, Vector2(2, T + up)), Color(0.5, 0.36, 0.22))               # corner posts
+		draw_rect(Rect2(wo, Vector2(1, T + up)), Color(0.66, 0.5, 0.33))
 	if not hr:
-		draw_rect(Rect2(o + Vector2(T - 2, 0), Vector2(2, T)), Color(0.5, 0.36, 0.22))
+		draw_rect(Rect2(wo + Vector2(T - 2, 0), Vector2(2, T + up)), Color(0.42, 0.3, 0.18))
 	Fx.shadow(self, o + Vector2(8, T + 1), 9.0, 0.18)
 
 static var _roof_tex: Texture2D = null
