@@ -25,37 +25,111 @@ var trail := PackedFloat32Array()    # 0..1 dirt trail
 var forest := PackedFloat32Array()   # 0..1 tree density
 var falls: Array = []                # world positions of waterfalls
 var lake_c := Vector2.ZERO
+var lakes: Array = []                # [{c: world pos, r: Vector2 radii}]
+var snowy := false                   # snow on the ground (shader + trees + weather)
+var frozen := false                  # water is ice: walkable, slippery
+var _path_grid: AStarGrid2D = null
 
-## The M0 map: mountains to the north-east, a river falling down the ledges to a
-## lake in the south-west, a western stream past the den, Howl Point on a hill.
-## Positions are fractions of the map size.
-const VALLEY := {
-	"seed": 4417,
-	"den": Vector2(0.18, 0.80), "landmark": Vector2(0.50, 0.46), "meadow": Vector2(0.70, 0.28),
-	"rivers": [
-		{"pts": [Vector2(0.93, 0.0), Vector2(0.86, 0.12), Vector2(0.79, 0.19), Vector2(0.66, 0.40),
-			Vector2(0.60, 0.55), Vector2(0.55, 0.66), Vector2(0.44, 0.74), Vector2(0.36, 0.83)], "w": 1.5},
-		{"pts": [Vector2(0.0, 0.16), Vector2(0.08, 0.24), Vector2(0.17, 0.38), Vector2(0.20, 0.52),
-			Vector2(0.27, 0.66), Vector2(0.31, 0.80)], "w": 0.95},
-	],
-	"lake": {"c": Vector2(0.33, 0.86), "r": Vector2(0.075, 0.07)},
-	"trail": [Vector2(0.18, 0.80), Vector2(0.24, 0.70), Vector2(0.33, 0.60), Vector2(0.42, 0.52),
-		Vector2(0.50, 0.46), Vector2(0.60, 0.37), Vector2(0.70, 0.28)],
+## What each map type does to the ground (2026-12-12 world-gen pass): tiers = ledges (more = more
+## stepped), cliff = how many ledge edges are sharp cliffs (0 = all soft ramps), rivers / lakes =
+## counts, forest = tree density multiplier, big = frequency of the large hills, tilt = how much the
+## ground rises towards one corner (the high country), snow / frozen = winter look and rules.
+const KNOBS := {
+	"hills": {"tiers": 5.0, "cliff": 0.9, "rivers": 2, "lakes": 1, "forest": 1.0, "big": 0.012, "tilt": 0.34},
+	"valleys": {"tiers": 5.0, "cliff": 0.7, "rivers": 3, "lakes": 1, "forest": 1.25, "big": 0.010, "tilt": 0.45},
+	"highlands": {"tiers": 7.0, "cliff": 1.0, "rivers": 1, "lakes": 1, "forest": 0.55, "big": 0.014, "tilt": 0.5},
+	"marsh": {"tiers": 3.0, "cliff": 0.25, "rivers": 4, "lakes": 3, "forest": 0.7, "big": 0.008, "tilt": 0.1},
+	"badlands": {"tiers": 7.0, "cliff": 1.0, "rivers": 1, "lakes": 0, "forest": 0.25, "big": 0.016, "tilt": 0.35},
+	"tundra": {"tiers": 5.0, "cliff": 0.5, "rivers": 2, "lakes": 2, "forest": 0.9, "big": 0.011, "tilt": 0.3, "snow": true, "frozen": true},
+	"ice": {"tiers": 4.0, "cliff": 0.4, "rivers": 1, "lakes": 4, "forest": 0.35, "big": 0.009, "tilt": 0.15, "snow": true, "frozen": true},
 }
+
+## Builds a recipe from a map dictionary (wolf_pack_data MAPS / quick maps): the den, Howl Point
+## and herds decide where the flat ground, the meadow and the trail go; the rest comes from the
+## seed and the type's knobs. Positions are fractions of the map, like the old VALLEY recipe.
+static func recipe_for(map_d: Dictionary) -> Dictionary:
+	var size := Vector2(float(map_d.w), float(map_d.h))
+	var kn: Dictionary = KNOBS.get(str(map_d.get("type", "hills")), KNOBS.hills)
+	var r := RandomNumberGenerator.new()
+	r.seed = int(map_d.seed) * 977 + 31
+	var den: Vector2 = map_d.den
+	var lm: Vector2 = map_d.landmark
+	var meadow := lm
+	var trail_pts: Array = [den / size]
+	var herds: Array = map_d.get("herds", [])
+	if herds.size() > 0:
+		var sum := Vector2.ZERO
+		for hd in herds:
+			sum += hd.at as Vector2
+		meadow = sum / float(herds.size())
+	trail_pts.append(lm / size)
+	if herds.size() > 0:
+		trail_pts.append((herds[0].at as Vector2) / size)
+	# Rivers: from a random point on one edge to a point on another, with bends; they keep
+	# clear of the den and the Howl Point (pushed aside in _auto_river).
+	var rivers: Array = []
+	for k in int(kn.rivers):
+		rivers.append(_auto_river(r, size, den, lm, 0.8 if k == 0 else 0.6))
+	var lk: Array = []
+	for k in int(kn.lakes):
+		for _t in 12:
+			var c := Vector2(r.randf_range(0.12, 0.88), r.randf_range(0.12, 0.88))
+			var ok := (c * size).distance_to(den) > 1400.0 and (c * size).distance_to(lm) > 1100.0
+			for q in lk:
+				if (q.c as Vector2).distance_to(c) < 0.25:
+					ok = false
+			if ok:
+				lk.append({"c": c, "r": Vector2(r.randf_range(0.04, 0.075), r.randf_range(0.045, 0.08)) * (1.5 if str(map_d.get("type", "")) == "ice" else 1.0)})
+				break
+	return {"seed": int(map_d.seed), "den": den / size, "landmark": lm / size, "meadow": meadow / size, "rivers": rivers,
+		"lakes": lk, "trail": trail_pts, "knobs": kn, "tilt_dir": Vector2.from_angle(r.randf() * TAU)}
+
+static func _auto_river(r: RandomNumberGenerator, size: Vector2, den: Vector2, lm: Vector2, w: float) -> Dictionary:
+	var a := _edge_point(r)
+	var b := _edge_point(r)
+	for _t in 8:
+		if a.distance_to(b) > 0.7:
+			break
+		b = _edge_point(r)
+	var pts: Array = [a]
+	var n := 5
+	for i in range(1, n):
+		var t := float(i) / float(n)
+		var q := a.lerp(b, t) + Vector2(r.randf_range(-0.08, 0.08), r.randf_range(-0.08, 0.08))
+		# Keep the banks off the den and the Howl Point.
+		for keep in [den / size, lm / size]:
+			var d: Vector2 = q - keep
+			if d.length() < 0.16:
+				q = keep + (d.normalized() if d.length() > 0.001 else Vector2.RIGHT) * 0.16
+		pts.append(q.clamp(Vector2(0.02, 0.02), Vector2(0.98, 0.98)))
+	pts.append(b)
+	return {"pts": pts, "w": w + r.randf_range(0.0, 0.4)}
+
+static func _edge_point(r: RandomNumberGenerator) -> Vector2:
+	match r.randi() % 4:
+		0: return Vector2(r.randf_range(0.1, 0.9), 0.0)
+		1: return Vector2(r.randf_range(0.1, 0.9), 1.0)
+		2: return Vector2(0.0, r.randf_range(0.1, 0.9))
+	return Vector2(1.0, r.randf_range(0.1, 0.9))
 
 static var _cache := {}
 
-## Built maps are kept (one per recipe seed and size): building one takes a moment.
-static func get_map(size: Vector2, recipe: Dictionary = VALLEY):
-	var key := "%d_%d_%d" % [int(recipe.seed), int(size.x), int(size.y)]
+## Built maps are kept (one per recipe seed, type and size): building one takes a moment.
+static func get_map(map_d: Dictionary):
+	var key := "%d_%s_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h)]
 	if not _cache.has(key):
+		if _cache.size() > 6:
+			_cache.clear()
 		var t = load("res://scripts/games/wolf_pack/wolf_pack_terrain.gd").new()
-		t.build(size, recipe)
+		t.build(Vector2(float(map_d.w), float(map_d.h)), recipe_for(map_d))
 		_cache[key] = t
 	return _cache[key]
 
 func build(size: Vector2, recipe: Dictionary) -> void:
 	world = size
+	var kn: Dictionary = recipe.knobs
+	snowy = bool(kn.get("snow", false))
+	frozen = bool(kn.get("frozen", false))
 	gw = int(ceil(size.x / CELL)) + 1
 	gh = int(ceil(size.y / CELL)) + 1
 	var n := gw * gh
@@ -66,25 +140,31 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	water.fill(0.0)
 	trail.fill(0.0)
 	falls.clear()
+	lakes.clear()
+	_path_grid = null
 	var sd: int = recipe.seed
-	var big := _noise(sd, 0.012, 5)
+	var tiers: float = float(kn.tiers)
+	var big := _noise(sd, float(kn.big), 5)
 	var mid := _noise(sd + 1, 0.04, 3)
 	var ramp := _noise(sd + 2, 0.03, 2)
 	var woods := _noise(sd + 3, 0.035, 4)
 	var den: Vector2 = recipe.den * size
 	var lm: Vector2 = recipe.landmark * size
 	var meadow: Vector2 = recipe.meadow * size
-	# 1. Raw height: noise, rising to the north-east, a hill under Howl Point.
+	var tilt: Vector2 = recipe.tilt_dir
+	var tilt_k: float = float(kn.tilt)
+	# 1. Raw height: noise over a tilt towards one corner (high country), a hill under Howl Point.
 	for y in gh:
 		for x in gw:
 			var i := y * gw + x
 			var p := Vector2(x, y) * CELL
 			var f := Vector2(float(x) / gw, float(y) / gh)
-			var hv: float = big[i] * 0.62 + mid[i] * 0.16 + (1.0 - f.y) * 0.34 + f.x * 0.16 - 0.12
+			var along: float = (f - Vector2(0.5, 0.5)).dot(tilt) + 0.5
+			var hv: float = big[i] * 0.62 + mid[i] * 0.16 + along * tilt_k + (0.5 - tilt_k * 0.5) * 0.4 - 0.12
 			hv += 0.30 * exp(-p.distance_squared_to(lm) / (1500.0 * 1500.0))
 			# Flat ground at the den and in the meadow (soft pull to one level).
 			hv = lerpf(hv, 0.33, exp(-p.distance_squared_to(den) / (900.0 * 900.0)))
-			hv = lerpf(hv, 0.62, 0.8 * exp(-p.distance_squared_to(meadow) / (1700.0 * 1700.0)))
+			hv = lerpf(hv, 0.5, 0.8 * exp(-p.distance_squared_to(meadow) / (1700.0 * 1700.0)))
 			height[i] = clampf(hv, 0.0, 0.999)
 	# 2. Trail mask first: the trail ramps through the ledges instead of cliffing.
 	var tr_pts: Array = []
@@ -92,43 +172,48 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 		tr_pts.append((q as Vector2) * size)
 	_stamp_line(_wiggle(tr_pts, sd + 9, 80.0), 1.6, trail)
 	# 3. Terraces: sharp ledges, soft ramps where the ramp noise is low or on the trail.
+	var cliff_k: float = float(kn.cliff)
 	for i in n:
-		var x: float = height[i] * TIERS
+		var x: float = height[i] * tiers
 		var k := floorf(x)
 		var fr := x - k
 		var sharp := smoothstep(0.46, 0.54, fr)
-		var cliff := smoothstep(0.32, 0.44, ramp[i]) * (1.0 - trail[i])
-		height[i] = (k + lerpf(fr, sharp, cliff)) / TIERS
-	# 4. Lake, then rivers carved downhill into it.
-	if recipe.has("lake"):
-		lake_c = recipe.lake.c * size
-		var rr: Vector2 = recipe.lake.r * size
-		var level := STEP * 1.0
+		var cl := smoothstep(0.44 - 0.12 * cliff_k, 0.52 - 0.08 * cliff_k, ramp[i]) * (1.0 - trail[i])
+		height[i] = (k + lerpf(fr, sharp, cl)) / tiers
+	# 4. Lakes, then rivers carved downhill.
+	var level := 1.0 / tiers
+	for lk in recipe.lakes:
+		var lc: Vector2 = lk.c * size
+		var rr: Vector2 = lk.r * size
+		lakes.append({"c": lc, "r": rr})
+		if lake_c == Vector2.ZERO:
+			lake_c = lc
 		for y in gh:
 			for x in gw:
 				var i := y * gw + x
-				var d := ((Vector2(x, y) * CELL - lake_c) / rr)
+				var d := ((Vector2(x, y) * CELL - lc) / rr)
 				var edge: float = d.length() + (mid[i] - 0.5) * 0.5
 				if edge < 1.0:
 					height[i] = minf(height[i], level - 0.02)
 					water[i] = maxf(water[i], clampf((1.0 - edge) * 2.5, 0.08, 1.0))
 				elif edge < 1.6:
 					height[i] = minf(height[i], lerpf(level, height[i], (edge - 1.0) / 0.6))
-	for rv in recipe.get("rivers", []):
+	for rv in recipe.rivers:
 		var pts: Array = []
 		for q in rv.pts:
 			pts.append((q as Vector2) * size)
-		_carve_river(_wiggle(pts, sd + pts.size(), 140.0), float(rv.w))
+		_carve_river(_wiggle(pts, sd + pts.size(), 140.0), float(rv.w), level)
 	# 5. Fords: where the trail crosses water it is shallow.
 	for i in n:
 		if trail[i] > 0.5 and water[i] > 0.0:
 			water[i] = minf(water[i], 0.22)
 	# 6. Forest: clumps, none in water, on the trail, at the den or in the meadow.
+	var fk: float = float(kn.forest)
 	for y in gh:
 		for x in gw:
 			var i := y * gw + x
 			var p := Vector2(x, y) * CELL
-			var fo := smoothstep(0.42, 0.62, woods[i])
+			var fo := smoothstep(0.42 - 0.06 * minf(fk, 1.3), 0.62 - 0.04 * minf(fk, 1.3), woods[i]) * minf(1.0, fk + 0.2)
 			fo *= 1.0 - clampf(water[i] * 6.0, 0.0, 1.0)
 			fo *= 1.0 - trail[i]
 			fo *= smoothstep(500.0, 900.0, p.distance_to(den))
@@ -189,10 +274,10 @@ func _stamp_line(line: Array, r: float, arr: PackedFloat32Array) -> void:
 
 ## Carves a river: its surface only ever goes down (a big drop is a waterfall),
 ## the bed sits under it, and the banks slope down to it.
-func _carve_river(line: Array, w: float) -> void:
+func _carve_river(line: Array, w: float, base_level: float) -> void:
 	var surf := PackedFloat32Array()
 	var lvl := 1.0
-	var lake_lvl := STEP * 1.0 - 0.02
+	var lake_lvl := base_level - 0.02
 	for p in line:
 		lvl = minf(lvl, sample(height, p))
 		lvl = maxf(lvl, lake_lvl)
@@ -200,7 +285,7 @@ func _carve_river(line: Array, w: float) -> void:
 	# A fall: the surface drops most of a ledge within ~3 cells (one per ledge crossing).
 	var last := -99
 	for k in range(6, line.size()):
-		if surf[k - 6] - surf[k] > STEP * 0.5 and k - last > 12:
+		if surf[k - 6] - surf[k] > base_level * 0.5 and k - last > 12:
 			falls.append(line[k - 3])
 			last = k
 	var bank := 4.0
@@ -260,6 +345,83 @@ func slope_at(p: Vector2) -> float:
 	var gy := height_at(p + Vector2(0, e)) - height_at(p - Vector2(0, e))
 	return Vector2(gx, gy).length()
 
+## Nearest dry, gentle ground to p (herds, posts and rivals are placed with it, so none
+## start in a river or on a cliff face).
+func dry_spot(p: Vector2, max_ring: int = 24) -> Vector2:
+	if _spot_ok(p):
+		return p
+	for ring in range(1, max_ring + 1):
+		for k in 8 * ring:
+			var a := TAU * float(k) / float(8 * ring)
+			var q := p + Vector2.from_angle(a) * float(ring) * CELL * 0.5
+			q = Vector2(clampf(q.x, 60.0, world.x - 60.0), clampf(q.y, 60.0, world.y - 60.0))
+			if _spot_ok(q):
+				return q
+	return p
+
+func _spot_ok(p: Vector2) -> bool:
+	return water_at(p) < 0.03 and slope_at(p) < 0.06
+
+# ---------- paths (scent trails, orders) ----------
+
+func _grid() -> AStarGrid2D:
+	if _path_grid != null:
+		return _path_grid
+	var g := AStarGrid2D.new()
+	g.region = Rect2i(0, 0, gw, gh)
+	g.cell_size = Vector2.ONE
+	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	g.update()
+	for y in gh:
+		for x in gw:
+			var wp := Vector2(x + 0.5, y + 0.5) * CELL
+			var i := y * gw + x
+			var wet: float = water[i]
+			var solid: bool = (slope_at(wp) > CLIFF_SLOPE * 1.25 and trail[i] < 0.3) or (wet > 0.6 and not frozen)
+			if solid:
+				g.set_point_solid(Vector2i(x, y), true)
+			else:
+				var w := 1.0
+				if wet > 0.06 and not frozen:
+					w += 2.0
+				w += forest[i] * 0.8
+				g.set_point_weight_scale(Vector2i(x, y), w)
+	_path_grid = g
+	return g
+
+func _free_cell(c: Vector2i) -> Vector2i:
+	var g := _grid()
+	c = Vector2i(clampi(c.x, 0, gw - 1), clampi(c.y, 0, gh - 1))
+	if not g.is_point_solid(c):
+		return c
+	for ring in range(1, 6):
+		for dy in range(-ring, ring + 1):
+			for dx in range(-ring, ring + 1):
+				var q := Vector2i(clampi(c.x + dx, 0, gw - 1), clampi(c.y + dy, 0, gh - 1))
+				if not g.is_point_solid(q):
+					return q
+	return c
+
+## A walkable route between two world points (cliffs and deep water avoided, shallows and
+## forest cost more), as world positions ~64 px apart. A straight line if there is no route.
+func path(a: Vector2, b: Vector2) -> PackedVector2Array:
+	var g := _grid()
+	var ca := _free_cell(Vector2i(int(a.x / CELL), int(a.y / CELL)))
+	var cb := _free_cell(Vector2i(int(b.x / CELL), int(b.y / CELL)))
+	var ids: Array[Vector2i] = g.get_id_path(ca, cb)
+	var out := PackedVector2Array()
+	if ids.is_empty():
+		out.append(a)
+		out.append(b)
+		return out
+	out.append(a)
+	for k in range(1, ids.size() - 1):
+		out.append((Vector2(ids[k]) + Vector2(0.5, 0.5)) * CELL)
+	out.append(b)
+	return out
+
 # ---------- textures ----------
 
 ## Height as half floats (no banding in the hill shading).
@@ -283,10 +445,14 @@ func info_image() -> Image:
 func map_color(p: Vector2) -> Color:
 	var w := water_at(p)
 	if w > 0.15:
+		if frozen:
+			return Color(0.62, 0.8, 0.9).lerp(Color(0.5, 0.7, 0.84), w)
 		return Color(0.16, 0.36, 0.5).lerp(Color(0.08, 0.2, 0.34), w)
 	var h := height_at(p)
 	var c := Color(0.36, 0.5, 0.2).lerp(Color(0.5, 0.52, 0.46), smoothstep(0.75, 1.0, h))
-	c = c.lerp(Color(0.12, 0.28, 0.14), forest_at(p) * 0.8)
+	if snowy:
+		c = Color(0.82, 0.88, 0.94).lerp(Color(0.62, 0.68, 0.76), smoothstep(0.5, 1.0, h))
+	c = c.lerp(Color(0.12, 0.28, 0.14) if not snowy else Color(0.2, 0.32, 0.34), forest_at(p) * 0.8)
 	c = c.lerp(Color(0.5, 0.38, 0.22), trail_at(p) * 0.8)
 	if slope_at(p) > CLIFF_SLOPE * 1.2:
 		c = Color(0.42, 0.42, 0.4)

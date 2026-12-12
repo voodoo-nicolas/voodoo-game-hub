@@ -31,7 +31,7 @@ const TERRAIN_SHADER = preload("res://scripts/games/hover_duel/hover_duel_terrai
 const LANDING_ART := "res://games/hover_duel/landing_bg.jpg"
 
 const LEVELS := ["Easy", "Normal", "Hard"]
-const CRAFT_SCALE := 1.6     # ship drawing size (world units per hull unit)
+const CRAFT_SCALE := 1.7     # ship drawing size (world units per hull unit; was 1.6 before the 2026-12-12 speed pass)
 const VS_THEMES := ["valley", "isles", "highlands", "desert", "glacier", "volcano"]
 const COLORS := {
 	"classic": [Color("2f7dff"), Color("ff4a3a")],
@@ -91,6 +91,13 @@ var ring_tex: Texture2D       # thin soft ring, for shock waves and shields
 var rings: Array = []         # [pos, max radius, age, colour, life] expanding shock rings
 var flashes: Array = []       # [pos, angle, age] muzzle flashes
 var motes: Array = []         # [pos, vel, phase, size] drifting dust / snow / embers
+var props: Array = []         # [pos, r, kind, crown, highlight] trees / rocks / cacti on the ground (2026-12-12: world fixed marks, so speed reads)
+var dust: Array = []          # [pos, age, vel, size, colour] dust puffs from landings and low fast flying
+var streaks: Array = []       # [pos, life] world-fixed specks that smear into speed lines
+var contrail: Array = [[], []]   # per craft: recent positions for the ribbon behind it
+var disc_tex: Texture2D       # crisp round disc (props)
+var cam_v := Vector2.ZERO     # how fast the camera moves (for the speed lines)
+var edge_t: float = 0.0
 var hp_trail := [1.0, 1.0]    # the pale "damage just taken" part of each health bar
 var punch: float = 0.0        # short camera zoom-in on big blasts
 var banner_len: float = 2.0
@@ -860,6 +867,7 @@ func _process(delta: float) -> void:
 	if Engine.get_process_frames() % 2 == 0:
 		for m in engine.missiles:
 			trails.append([m.p, 0.25, -(m.v as Vector2) * 0.05 + Vector2(randf_range(-12, 12), randf_range(-12, 12)), 0.5])
+	_tick_speed_fx(delta)
 	_tick_fx(delta)
 	_update_camera(delta)
 	if engine.is_over():
@@ -870,6 +878,41 @@ func _process(delta: float) -> void:
 	field.queue_redraw()
 	fx.queue_redraw()
 	hud.queue_redraw()
+
+## Dust colour per land (the puffs the craft kick up).
+const DUST := {"valley": Color(0.62, 0.55, 0.38), "isles": Color(0.72, 0.72, 0.68), "highlands": Color(0.62, 0.56, 0.46),
+	"desert": Color(0.88, 0.74, 0.46), "glacier": Color(0.92, 0.96, 1.0), "volcano": Color(0.36, 0.31, 0.29)}
+
+## Speed feel (2026-12-12): dust behind low fast craft, a ribbon behind each craft, and world-fixed
+## specks that the moving camera smears into speed lines.
+func _tick_speed_fx(delta: float) -> void:
+	for d in dust:
+		d[1] += delta
+		d[0] += d[2] * delta
+		d[2] *= 0.92
+	dust = dust.filter(func(d): return d[1] < 0.9)
+	var dcol: Color = DUST.get(engine.theme_id, DUST.valley)
+	for i in 2:
+		var c: Dictionary = engine.crafts[i]
+		var ct: Array = contrail[i]
+		if not c.alive:
+			ct.clear()
+			continue
+		var sp: float = c.v.length()
+		if not c.air and c.zh < 6.0 and sp > 330.0 and not engine.is_liquid(c.p) and randf() < 0.55:
+			var back: Vector2 = -c.v / sp
+			dust.append([c.p + back * 16.0 + Vector2(randf_range(-8, 8), randf_range(-8, 8)), 0.0, back * randf_range(20.0, 70.0) + Vector2(randf_range(-30, 30), randf_range(-30, 30)), randf_range(0.6, 1.1), dcol])
+		ct.append([c.p, c.zh, c.boost_t > 0.0])
+		if ct.size() > 22:
+			ct.pop_front()
+	# Speed specks: keep ~50 in view; they stand still in the world, so the moving camera streaks them.
+	var lo := cam - size / zoom / 2.0
+	var hi := cam + size / zoom / 2.0
+	for sk in streaks:
+		sk[1] -= delta
+	streaks = streaks.filter(func(sk): return sk[1] > 0.0 and sk[0].x > lo.x - 60.0 and sk[0].x < hi.x + 60.0 and sk[0].y > lo.y - 60.0 and sk[0].y < hi.y + 60.0)
+	while streaks.size() < 50:
+		streaks.append([Vector2(randf_range(lo.x, hi.x), randf_range(lo.y, hi.y)), randf_range(0.5, 1.3)])
 
 ## Timers of the look layer: shock rings, muzzle flashes, drifting motes, the
 ## pale damage part of the health bars, the camera punch.
@@ -930,6 +973,30 @@ func _handle_events(evs: Array) -> void:
 				_burst(e[1], Color(1.0, 0.4, 0.3), 6)
 			"dronedead":
 				_scorch(e[1], 9.0)
+			"hop":
+				if e[1] == 0:
+					_burst(e[2], Color(1, 1, 1, 0.6), 4)
+					rings.append([e[2], 46.0, 0.0, Color(1, 1, 1, 0.5), 0.25])
+			"land":
+				var imp: float = e[3]
+				var dcol: Color = DUST.get(engine.theme_id, DUST.valley)
+				for q in 7:
+					var ang := randf() * TAU
+					dust.append([e[2] + Vector2.RIGHT.rotated(ang) * 10.0, 0.0, Vector2.RIGHT.rotated(ang) * randf_range(60.0, 150.0), randf_range(0.8, 1.4), dcol])
+				rings.append([e[2], 40.0 + imp * 0.05, 0.0, Color(dcol.lightened(0.3), 0.8), 0.3])
+				if e[1] == 0:
+					shake = minf(1.0, shake + imp / 1100.0)
+					if imp > 260.0:
+						_vibrate(25)
+				if wall_sfx_t <= 0.0:
+					SoundLib.play(self, "impact/plate_light", -16.0)
+					wall_sfx_t = 0.15
+			"bump":
+				_burst(e[2], Color(1.0, 0.85, 0.5), 8)
+				rings.append([e[2], 50.0, 0.0, Color(1.0, 0.85, 0.5), 0.22])
+				if e[1] == 0:
+					shake = minf(1.0, shake + minf(0.6, float(e[3]) / 1500.0))
+					_vibrate(40)
 			"wall":
 				_scorch(e[1], 8.0)
 				_burst(e[1], Color(0.8, 0.75, 0.6), 3)
@@ -976,22 +1043,45 @@ func _burst(at: Vector2, col: Color, n: int) -> void:
 	for i in n:
 		sparks.append([at, Vector2.RIGHT.rotated(randf() * TAU) * randf_range(40.0, 260.0), randf_range(0.25, 0.7), col])
 
+## The camera (2026-12-12 speed pass): close and lively. It used to always show both craft, so
+## a long chase zoomed out until the ships were specks. Now the view never goes wider than
+## ~1300 world units: when the foe is farther than that, the camera stays on you, leads the way
+## you fly, and an arrow on the screen edge points to the foe. 2 Players still fits both.
 func _update_camera(delta: float) -> void:
-	var a: Vector2 = engine.crafts[0].p
-	var b: Vector2 = engine.crafts[1].p
+	var me: Dictionary = engine.crafts[0]
+	var foe: Dictionary = engine.crafts[1]
+	var a: Vector2 = me.p
+	var b: Vector2 = foe.p
+	var duo := mode == "duo"
 	var mid := (a + b) / 2.0
-	var span := Vector2(absf(a.x - b.x), absf(a.y - b.y)) + Vector2(420, 360)
-	var want := clampf(minf(size.x / span.x, size.y / span.y), minf(size.x / E.W, size.y / E.H), 1.1 * minf(size.y, size.x) / 600.0)
+	var span := Vector2(absf(a.x - b.x), absf(a.y - b.y)) + (Vector2(420, 360) if duo else Vector2(300, 250))
+	var fit := minf(size.x / span.x, size.y / span.y)
+	var whole := minf(size.x / E.W, size.y / E.H)
+	var zmax := 1.0 * minf(size.y, size.x) / 600.0
+	var zfloor := whole if duo else maxf(whole, maxf(size.x / 1300.0, size.y / 960.0))
+	var want := clampf(fit, zfloor, zmax)
+	var speed_f := clampf(me.v.length() / 800.0, 0.0, 1.0)
+	want *= 1.0 - 0.07 * speed_f           # a hair wider when flat out, to see what is coming
 	want *= 1.0 + punch * 0.07
+	if me.boost_t > 0.0:
+		want *= 1.06
+	var target := mid
+	if fit < zfloor and not duo:
+		# Foe off screen: stay on the player, look ahead, lean a little towards the foe.
+		target = a + me.v * 0.32 + (b - a).normalized() * 120.0
+	elif not duo:
+		target = mid + (me.v + foe.v) * 0.12
 	if zoom <= 0.0:
 		zoom = want
-		cam = mid
-	zoom = lerpf(zoom, want, minf(1.0, delta * 2.0))
-	cam = cam.lerp(mid, minf(1.0, delta * 4.0))
+		cam = target
+	var before := cam
+	zoom = lerpf(zoom, want, minf(1.0, delta * 2.5))
+	cam = cam.lerp(target, minf(1.0, delta * 6.0))
 	# Keep the view inside the map when it can be.
 	var half := size / zoom / 2.0
 	cam.x = E.W / 2.0 if half.x * 2.0 >= E.W else clampf(cam.x, half.x, E.W - half.x)
 	cam.y = E.H / 2.0 if half.y * 2.0 >= E.H else clampf(cam.y, half.y, E.H - half.y)
+	cam_v = (cam - before) / maxf(delta, 0.0001)
 
 func _game_over() -> void:
 	result_recorded = true
@@ -1095,6 +1185,103 @@ func _rebuild_terrain() -> void:
 		mat.set_shader_parameter("lava", 1.0 if engine.theme.liquid == "lava" else 0.0)
 		mat.set_shader_parameter("snow", 1.0 if engine.theme.ice or engine.theme_id == "highlands" else 0.0)
 		terrain.queue_redraw()
+	_make_props()
+	dust = []
+	streaks = []
+	contrail = [[], []]
+
+## Ground marks that stand still in the world (trees, rocks, cacti, ice blocks, ash stones), seeded by
+## the map so a battle always looks the same. They are what makes speed readable from above.
+## kind: 0 round tree, 1 pine, 2 rock, 3 cactus, 4 ice block.
+const PROP_STYLE := {
+	"valley": {"n": 520, "kinds": [[0, 5.0, Color("2f6a22"), Color("5fa23a")], [0, 3.0, Color("3d7a2a"), Color("7cbd4a")], [2, 2.0, Color("6c6d68"), Color("a4a59c")]]},
+	"isles": {"n": 400, "kinds": [[0, 3.0, Color("3f7a3a"), Color("78b45a")], [2, 5.0, Color("77786f"), Color("b0b0a4")]]},
+	"highlands": {"n": 520, "kinds": [[1, 5.0, Color("27472f"), Color("4b7a49")], [2, 4.0, Color("6f685c"), Color("a89f90")]]},
+	"desert": {"n": 380, "kinds": [[3, 3.0, Color("3f7a3a"), Color("79b05a")], [2, 5.0, Color("8a6a48"), Color("c19b6c")]]},
+	"glacier": {"n": 480, "kinds": [[1, 4.0, Color("4f8078"), Color("f4fafc")], [4, 4.0, Color("a9cde0"), Color("f2fbff")], [2, 1.0, Color("6d7c88"), Color("b4c2cc")]]},
+	"volcano": {"n": 420, "kinds": [[2, 6.0, Color("2a2420"), Color("6a5a50")], [2, 2.0, Color("4a2418"), Color("c8481a")]]},
+}
+
+func _make_props() -> void:
+	props = []
+	var st: Dictionary = PROP_STYLE.get(engine.theme_id, PROP_STYLE.valley)
+	var rg := RandomNumberGenerator.new()
+	rg.seed = engine.map_seed * 7 + 13
+	var total_w := 0.0
+	for k in st.kinds:
+		total_w += float(k[1])
+	var tries := 0
+	while props.size() < int(st.n) and tries < int(st.n) * 8:
+		tries += 1
+		var pp := Vector2(rg.randf_range(60.0, E.W - 60.0), rg.randf_range(60.0, E.H - 60.0))
+		var h: float = engine.height_at(pp)
+		if h < engine.theme.sea + 0.035 or h > engine.theme.rock - 0.02:
+			continue
+		# Trees clump: only where a slow noise says "forest" (rocks can stand anywhere).
+		var clump := sin(pp.x * 0.0061 + float(engine.map_seed)) * sin(pp.y * 0.0073 - float(engine.map_seed) * 0.37)
+		var roll := rg.randf() * total_w
+		var pick: Array = st.kinds[0]
+		for k in st.kinds:
+			roll -= float(k[1])
+			if roll <= 0.0:
+				pick = k
+				break
+		if int(pick[0]) != 2 and clump < -0.15 and rg.randf() < 0.8:
+			continue
+		var r := rg.randf_range(8.0, 16.0) * (1.25 if int(pick[0]) == 1 else 1.0)
+		if int(pick[0]) == 2:
+			r = rg.randf_range(5.0, 13.0)
+		props.append([pp, r, int(pick[0]), (pick[2] as Color).lerp(Color.BLACK, rg.randf() * 0.2), pick[3]])
+	props.sort_custom(func(a, b): return a[0].y < b[0].y)
+
+func _disc() -> Texture2D:
+	if disc_tex == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length()
+				img.set_pixel(x, y, Color(1, 1, 1, clampf((n / 2.0 - 1.0 - d) / 1.6, 0.0, 1.0)))
+		disc_tex = ImageTexture.create_from_image(img)
+	return disc_tex
+
+func _draw_props(c: CanvasItem) -> void:
+	var k := zoom
+	var dt := _disc()
+	var lo := cam - size / zoom / 2.0 - Vector2(40, 40)
+	var hi := cam + size / zoom / 2.0 + Vector2(40, 40)
+	for pr in props:
+		var pp: Vector2 = pr[0]
+		if pp.x < lo.x or pp.x > hi.x or pp.y < lo.y or pp.y > hi.y:
+			continue
+		var sp := _w2s(pp)
+		var r: float = pr[1] * k
+		var crown: Color = pr[3]
+		var lite: Color = pr[4]
+		match int(pr[2]):
+			0:
+				c.draw_texture_rect(dt, Rect2(sp + Vector2(r * 0.55, r * 0.75) - Vector2(r, r) * 1.05, Vector2(r, r) * 2.1), false, Color(0, 0, 0, 0.28))
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r, r), Vector2(r, r) * 2.0), false, crown)
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r, r) * 0.7 - Vector2(r, r) * 0.12, Vector2(r, r) * 1.2), false, Color(lite, 0.75))
+			1:
+				c.draw_texture_rect(dt, Rect2(sp + Vector2(r * 0.7, r * 0.9) - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8), false, Color(0, 0, 0, 0.3))
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r, r) * 0.95, Vector2(r, r) * 1.9), false, crown)
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r, r) * 0.6 - Vector2(r, r) * 0.1, Vector2(r, r) * 1.2), false, crown.lightened(0.18))
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r, r) * 0.28 - Vector2(r, r) * 0.15, Vector2(r, r) * 0.56), false, lite)
+			2:
+				c.draw_texture_rect(dt, Rect2(sp + Vector2(r * 0.5, r * 0.5) - Vector2(r * 1.2, r * 0.8), Vector2(r * 2.4, r * 1.6)), false, Color(0, 0, 0, 0.3))
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r * 1.1, r * 0.8), Vector2(r * 2.2, r * 1.6)), false, crown)
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r * 0.85, r * 0.65), Vector2(r * 1.2, r * 0.8)), false, Color(lite, 0.8))
+			3:
+				c.draw_texture_rect(dt, Rect2(sp + Vector2(r * 0.5, r * 0.6) - Vector2(r * 0.4, r * 0.9), Vector2(r * 0.8, r * 1.8)), false, Color(0, 0, 0, 0.26))
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r * 0.32, r * 0.9), Vector2(r * 0.64, r * 1.8)), false, crown)
+				c.draw_texture_rect(dt, Rect2(sp + Vector2(-r * 0.9, -r * 0.4), Vector2(r * 0.6, r * 0.5)), false, crown)
+				c.draw_texture_rect(dt, Rect2(sp + Vector2(r * 0.3, -r * 0.1), Vector2(r * 0.6, r * 0.5)), false, crown)
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r * 0.18, r * 0.8), Vector2(r * 0.22, r * 1.4)), false, Color(lite, 0.7))
+			4:
+				c.draw_texture_rect(dt, Rect2(sp + Vector2(r * 0.5, r * 0.6) - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), false, Color(0, 0, 0, 0.22))
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r * 0.9, r * 0.7), Vector2(r * 1.8, r * 1.4)), false, Color(crown, 0.9))
+				c.draw_texture_rect(dt, Rect2(sp - Vector2(r * 0.7, r * 0.55), Vector2(r * 0.9, r * 0.6)), false, Color(lite, 0.9))
 
 # ---------- drawing ----------
 
@@ -1160,6 +1347,37 @@ func _draw_fx() -> void:
 			continue
 		var tw := 0.6 + 0.4 * sin(m[2] * 2.0)
 		_soft(c, mp, (2.2 + 1.6 * m[3]) * maxf(k, 0.7), Color(mc, mc.a * tw))
+	# Speed lines: the specks stand still in the world, the camera moves, so they smear.
+	var cs := cam_v.length()
+	if cs > 260.0 and started:
+		var amt := clampf((cs - 260.0) / 520.0, 0.0, 1.0)
+		var dirn := cam_v / cs
+		var slen := cs * k * 0.085
+		for sk in streaks:
+			var sp: Vector2 = _w2s(sk[0])
+			var al := clampf(sk[1] * 3.0, 0.0, 1.0) * amt
+			c.draw_line(sp, sp + dirn * slen, Color(1, 1, 1, 0.34 * al), 2.0)
+	# Ribbons behind the craft: team colour, hotter and wider while boosting.
+	for i in 2:
+		var cr: Dictionary = engine.crafts[i]
+		var ct: Array = contrail[i]
+		if not cr.alive or ct.size() < 3:
+			continue
+		var vf := clampf((cr.v.length() - 220.0) / 520.0, 0.0, 1.0)
+		if vf <= 0.02:
+			continue
+		var tc: Color = cols[i].lightened(0.3)
+		var n := ct.size()
+		for q in range(1, n):
+			var a0: Array = ct[q - 1]
+			var a1: Array = ct[q]
+			var f := float(q) / float(n)
+			var hot: bool = a1[2]
+			var rr := (3.5 + 8.0 * f) * maxf(k, 0.7) * (1.7 if hot else 1.0)
+			var cc: Color = tc.lerp(Color.WHITE, 0.55 if hot else 0.0)
+			for sub in 2:
+				var m := _w2s((a0[0] as Vector2).lerp(a1[0], 0.5 * sub)) + Vector2(0, -lerpf(float(a0[1]), float(a1[1]), 0.5 * sub) * 0.55 * k)
+				_soft(c, m, rr, Color(cc, 0.30 * f * (0.4 + vf)))
 	# Pickup halos and rings.
 	for pk in engine.pickups:
 		var p := _w2s(pk.p)
@@ -1244,6 +1462,11 @@ func _draw_field() -> void:
 		for q in 3:
 			var ang: float = sc[2] + q * 2.1
 			_soft(c, sp + Vector2.RIGHT.rotated(ang) * sr * 0.7, sr * 0.45, Color(0.03, 0.02, 0.02, 0.3))
+	_draw_props(c)
+	# Dust puffs from landings and fast low flying.
+	for d in dust:
+		var da: float = clampf(d[1] / 0.9, 0.0, 1.0)
+		_soft(c, _w2s(d[0]), (6.0 + 26.0 * da) * float(d[3]) * k, Color(d[4], 0.5 * (1.0 - da) * (1.0 - da)))
 	# Pickups.
 	for pk in engine.pickups:
 		var p := _w2s(pk.p)
@@ -1274,11 +1497,11 @@ func _draw_field() -> void:
 	for i in 2:
 		var cr: Dictionary = engine.crafts[i]
 		if cr.alive:
-			_draw_craft(c, _w2s(cr.p), cr.a, k, cols[i], engine.time + i, cr.hit_t > 0.0, cr.shield > 0.0, true, 0.0, cr.type)
+			_draw_craft(c, _w2s(cr.p), cr.a, k, cols[i], engine.time + i, cr.hit_t > 0.0, cr.shield > 0.0, true, 0.0, cr.type, cr.get("zh", 0.0))
 	for i in 2:
 		var cr: Dictionary = engine.crafts[i]
 		if cr.alive:
-			_draw_craft(c, _w2s(cr.p), cr.a, k, cols[i], engine.time + i, cr.hit_t > 0.0, cr.shield > 0.0, false, cr.get("thrust", 0.0), cr.type)
+			_draw_craft(c, _w2s(cr.p), cr.a, k, cols[i], engine.time + i, cr.hit_t > 0.0, cr.shield > 0.0, false, cr.get("thrust", 0.0), cr.type, cr.get("zh", 0.0))
 	# Boss drones: small red darts.
 	for d in engine.drones:
 		var dp := _w2s(d.p)
@@ -1357,15 +1580,18 @@ func _metal(c: CanvasItem, pts: Array, p: Vector2, a: float, s: float, base: Col
 ## The ship from above in its own design: chrome hull, a team-coloured inner
 ## panel, glass canopy, and engines whose flame, glow and smoke grow with
 ## thrust (0..1).
-func _draw_craft(c: CanvasItem, p: Vector2, a: float, k: float, col: Color, t: float, flash: bool, shield: bool, shadow: bool, thrust: float = 0.0, type: String = "skimmer") -> void:
-	var s := maxf(k, 0.8) * CRAFT_SCALE
+func _draw_craft(c: CanvasItem, p: Vector2, a: float, k: float, col: Color, t: float, flash: bool, shield: bool, shadow: bool, thrust: float = 0.0, type: String = "skimmer", lift: float = 0.0) -> void:
+	var s0 := maxf(k, 0.8) * CRAFT_SCALE
+	var s := s0 * (1.0 + lift / 260.0)        # higher = a little bigger
 	var d := _design(type)
 	var hull: Array = d.hull
 	var bob := sin(t * 5.0) * 1.2
 	if shadow:
-		c.draw_colored_polygon(_shape(hull, p + Vector2(9, 12) * s, a, s), Color(0, 0, 0, 0.32))
+		# The shadow stays on the ground: it slides away from the sun and thins out as the craft climbs.
+		var sh_off := Vector2(9, 12) * s0 + Vector2(0.6, 0.8) * lift * k * 0.9
+		c.draw_colored_polygon(_shape(hull, p + sh_off, a, s0 * (1.0 - lift / 420.0)), Color(0, 0, 0, 0.32 * (1.0 - lift / 200.0)))
 		return
-	p += Vector2(0, -bob) * s
+	p += Vector2(0, -bob - lift * 0.55 * k / maxf(s0, 0.001)) * s0
 	var fwd := Vector2.RIGHT.rotated(a)
 	var side := Vector2(0, 1).rotated(a)
 	var flick := 0.85 + 0.15 * sin(t * 47.0) + 0.08 * sin(t * 83.0)
@@ -1379,8 +1605,8 @@ func _draw_craft(c: CanvasItem, p: Vector2, a: float, k: float, col: Color, t: f
 		_soft(c, gp, gl * 0.8, Color(1.0, 0.8, 0.4, 0.3 * thrust))
 		for q in noz:
 			var nz: Vector2 = p + (q as Vector2).rotated(a) * s
-			var ln := (10.0 + 46.0 * thrust) * flick * s * nk
-			var wd := (3.5 + 2.5 * thrust) * s * nk
+			var ln := (8.0 + 26.0 * thrust) * flick * s * nk
+			var wd := (2.6 + 1.6 * thrust) * s * nk
 			var wob := side * sin(t * 31.0 + q.y) * 1.2 * s
 			c.draw_colored_polygon(PackedVector2Array([nz + side * wd * 1.3, nz - fwd * ln * 0.55 + side * wd * 1.1, nz - fwd * ln + wob, nz - fwd * ln * 0.55 - side * wd * 1.1, nz - side * wd * 1.3]), Color(1.0, 0.4, 0.06, 0.6))
 			c.draw_colored_polygon(PackedVector2Array([nz + side * wd * 0.7, nz - fwd * ln * 0.5 + wob * 0.5, nz - side * wd * 0.7]), Color(1.0, 0.93, 0.7, 0.95))
@@ -1519,6 +1745,27 @@ func _draw_hud() -> void:
 				c.draw_string(font, Vector2(lx, cy + 7), ch[1], HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 60.0, 18, Color(0.95, 0.95, 0.95))
 				lw = font.get_string_size(ch[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			cx += dir * (30.0 + lw + 14.0)
+	# An arrow on the screen edge points to a foe who is off screen (the camera stays on you).
+	if mode != "duo" and started and not engine.is_over() and engine.crafts[1].alive:
+		var fp := _w2s(engine.crafts[1].p)
+		var area := Rect2(Vector2(inset.x + 30.0, inset.y + 90.0), size - Vector2(inset.x + inset.z + 60.0, inset.y + inset.w + 140.0))
+		if not area.has_point(fp):
+			var ctr := size / 2.0
+			var dirv := (fp - ctr).normalized()
+			var tmax := 1e9
+			if absf(dirv.x) > 0.001:
+				tmax = minf(tmax, ((area.end.x - ctr.x) if dirv.x > 0.0 else (area.position.x - ctr.x)) / dirv.x)
+			if absf(dirv.y) > 0.001:
+				tmax = minf(tmax, ((area.end.y - ctr.y) if dirv.y > 0.0 else (area.position.y - ctr.y)) / dirv.y)
+			var ap := ctr + dirv * tmax
+			var pul := 1.0 + 0.12 * sin(tt * 7.0)
+			var side := dirv.orthogonal()
+			var ac: Color = cols[1].lightened(0.15)
+			c.draw_colored_polygon(PackedVector2Array([ap + dirv * 24.0 * pul, ap - dirv * 12.0 + side * 17.0 * pul, ap - dirv * 4.0, ap - dirv * 12.0 - side * 17.0 * pul]), Color(ac, 0.92))
+			var dist_txt := "%d" % int(engine.crafts[0].p.distance_to(engine.crafts[1].p) / 10.0)
+			var tp := ap - dirv * 40.0 - Vector2(24, -6)
+			c.draw_string_outline(font, tp, dist_txt, HORIZONTAL_ALIGNMENT_CENTER, 48.0, 16, 5, Color(0, 0, 0, 0.8))
+			c.draw_string(font, tp, dist_txt, HORIZONTAL_ALIGNMENT_CENTER, 48.0, 16, Color(1, 1, 1, 0.9))
 	# Own touch controls.
 	if not _uses_pad() and started and not engine.is_over():
 		var sides := [0, 1] if mode == "duo" else [0]
@@ -1634,7 +1881,7 @@ func _engine_tick() -> void:
 	if engine_snd == null or not is_instance_valid(engine_snd):
 		return
 	var c: Dictionary = engine.crafts[0]
-	var f: float = clampf(c.v.length() / 380.0, 0.0, 1.0) if c.alive else 0.0
+	var f: float = clampf(c.v.length() / 800.0, 0.0, 1.0) if c.alive else 0.0
 	engine_snd.pitch_scale = 0.7 + f * 0.6
 	engine_snd.volume_db = -30.0 + f * 10.0
 

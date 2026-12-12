@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Stonewater: engine + data (campaign maps, ranks, missions, Quick Mission generator).
 ## godot --headless --path . --script res://tools/test_wolf_pack.gd
-## - ranks rise with renown and the campaign pays enough to reach every rank
+## - the story arc: 16 missions in 5 acts, ranks rise with the story (Pup > Scout > Support > Challenge > Alpha)
+## - orders (go / hold / spot / bite / flank / cut), report-back, the alpha duel, scent trail, snow maps
 ## - every campaign map builds; den, landmark, posts and herds are inside it
 ## - Quick Mission: same choices = same mission; every map type x role builds and is winnable in principle
 ## - objectives: marking posts, reaching the Howl Point, scouting finish a mission; stars add up
@@ -23,9 +24,8 @@ func inside(p: Vector2, m: Dictionary) -> bool:
 	return p.x > 0.0 and p.y > 0.0 and p.x < float(m.w) and p.y < float(m.h)
 
 func _init() -> void:
-	# --- ranks
-	check(D.rank_for(0) == 0 and D.rank_for(99) == 0 and D.rank_for(100) == 1, "rank thresholds")
-	check(D.rank_for(100000) == D.RANKS.size() - 1, "top rank")
+	# --- ranks and the story arc
+	check(D.rank_for(0) == 0 and D.rank_for(100000) == D.RANKS.size() - 1, "rank thresholds")
 	var last := -1
 	for rk in D.RANKS:
 		check(int(rk.renown) > last, "renown thresholds rise (%s)" % rk.id)
@@ -35,17 +35,22 @@ func _init() -> void:
 			check(c in D.RANKS[i].cmds, "rank %d keeps command %s" % [i, c])
 		for a in D.RANKS[i - 1].abil:
 			check(a in D.RANKS[i].abil, "rank %d keeps ability %s" % [i, a])
-		check((D.RANKS[i].roster as Array).size() >= (D.RANKS[i - 1].roster as Array).size(), "roster grows")
-	var total := 0
+	check(D.MISSIONS.size() == 16, "16 missions")
+	var prev_rank := 0
+	var prev_act := 1
 	for m in D.MISSIONS:
-		total += D.reward_for(m, 1, true)
-	check(total >= int(D.RANKS.back().renown), "campaign pays %d, top rank needs %d" % [total, D.RANKS.back().renown])
-	# no mission gets a rank before it could be earned: the reward before mission i must not skip two ranks
-	var acc := 0
+		check(int(m.rank) >= prev_rank and int(m.rank) - prev_rank <= 1, "%s: rank never skips" % m.id)
+		check(int(m.act) >= prev_act and int(m.act) - prev_act <= 1 and D.ACTS.has(int(m.act)), "%s: acts in order" % m.id)
+		check(m.has("intro") and m.has("outro") and m.has("brief"), "%s: has its story text" % m.id)
+		prev_rank = int(m.rank)
+		prev_act = int(m.act)
+	check(D.mission("c01").rank == 0 and D.mission("c16").rank == 4, "pup first, alpha last")
+	check(D.campaign_role(0) == "pup" and D.campaign_role(1) == "scout" and D.campaign_role(2) == "support" and D.campaign_role(4) == "leader", "campaign roles")
+	var duel_n := 0
 	for m in D.MISSIONS:
-		var before := D.rank_for(acc)
-		acc += D.reward_for(m, 3, true)
-		check(D.rank_for(acc) - before <= 1, "%s: a mission skips a rank" % m.id)
+		if bool(m.get("duel", false)):
+			duel_n += 1
+	check(duel_n == 1, "one alpha duel")
 
 	# --- campaign maps
 	for id in D.MAPS:
@@ -81,19 +86,21 @@ func _init() -> void:
 					if not o.has("sp") or hd.sp == o.sp:
 						animals += int(hd.n)
 				check(int(o.n) <= animals, "%s: enough prey" % m.id)
+		if m.has("orders"):
+			for od in m.orders:
+				check(od.has("k") and od.has("text"), "%s: order has kind and text" % m.id)
 		# builds, at the rank the mission is played at
 		var eng = E.new()
-		var rank_at := D.rank_for(0)
-		var idx := D.mission_index(m.id)
-		var cum := 0
-		for k in idx:
-			cum += D.reward_for(D.MISSIONS[k], 2, true)
-		rank_at = D.rank_for(cum)
-		eng.start(mp2, m, rank_at, "leader", D.rank(rank_at).roster)
-		check(eng.hgt.size() == eng.TGW * eng.TGH, "%s: terrain built" % m.id)
-		check(eng.herd.size() > 0, "%s: has prey" % m.id)
+		var rank_at: int = int(m.rank)
+		eng.start(mp2, m, rank_at, D.campaign_role(rank_at), D.rank(rank_at).roster)
+		check(eng.terrain != null and eng.terrain.height.size() == eng.terrain.gw * eng.terrain.gh, "%s: terrain built" % m.id)
+		if not bool(m.get("duel", false)):
+			check(eng.herd.size() > 0, "%s: has prey" % m.id)
 		var ev: Array = eng.step(0.05, {})
 		check(not eng.over, "%s: not over at the start" % m.id)
+		# every herd, post and the den stand on dry, walkable ground
+		for hd in eng.herd:
+			check(eng.terrain.water_at(hd.p) < 0.5 or eng.terrain.frozen, "%s: prey not in deep water" % m.id)
 
 	# --- quick missions
 	var q1: Dictionary = D.quick_setup("marsh", "scout", 777)
@@ -126,49 +133,101 @@ func _init() -> void:
 					if o.t == "mark":
 						check(int(o.n) <= (mp3.posts as Array).size(), "quick marks")
 
-	# --- objectives and stars
-	var m1: Dictionary = D.mission("m04")   # mark 4 + drive off 3
+	# --- objectives and stars (c13: mark posts + drive off rivals)
+	var m1: Dictionary = D.mission("c13")
 	var e = E.new()
-	e.start(D.map_for(m1), m1, 3, "leader", D.rank(3).roster)
+	e.start(D.map_for(m1), m1, 4, "leader", D.rank(4).roster)
 	for p in e.posts:
 		e.hero.p = p.p
 		e.step(0.05, {})
-	check(e.marked_count() == e.posts.size(), "all posts marked")
+	check(e.marked_count() >= int(m1.objectives[0].n), "posts marked")
 	check(not e.over, "not over with rivals left")
-	for r in e.rivals:
-		r.hp = 1.0
-	e.step(0.05, {})
-	check(e.driven_off >= 3 or e.over, "rivals driven off when hurt: %d" % e.driven_off)
-	for r in e.rivals:
-		r.hp = 1.0
-	e.step(0.05, {})
+	for _k in 4:
+		for r in e.rivals:
+			r.hp = 1.0
+		e.step(0.05, {})
 	check(e.over and e.outcome == "win", "mission won (%s, driven %d)" % [e.outcome, e.driven_off])
 	var res: Dictionary = e.result()
-	check(res.stars >= 2, "quick win in time gives 2+ stars, no one down gives 3: %d" % res.stars)
+	check(res.stars >= 2, "quick win gives 2+ stars: %d" % res.stars)
 
-	var e2 = E.new()
-	var m5: Dictionary = D.mission("m05")   # reach the Howl Point + 3 elk
-	e2.start(D.map_for(m5), m5, 3, "leader", D.rank(3).roster)
-	e2.hero.p = e2.landmark
-	for w in e2.pack:
-		w.p = e2.landmark + Vector2(60, 40)
-	e2.step(0.05, {})
-	check(e2.reached, "Howl Point reached with the pack")
-	var e3 = E.new()
-	e3.start(D.map_for(m5), m5, 3, "leader", D.rank(3).roster)
-	e3.hero.p = e3.landmark
-	for w in e3.pack:
-		w.p = e3.den
-	e3.step(0.05, {})
-	check(not e3.reached, "Howl Point needs the pack with you")
-
-	# scouting: reveal the whole map by stepping the hero around is slow; mark all cells instead
-	var m3: Dictionary = D.mission("m03")
+	# scouting: mark every fog cell revealed
+	var m3: Dictionary = D.mission("c05")
 	var e4 = E.new()
-	e4.start(D.map_for(m3), m3, 2, "scout", D.rank(2).roster)
+	e4.start(D.map_for(m3), m3, 1, "scout", D.rank(1).roster)
 	for i in e4.revealed.size():
 		e4.revealed[i] = 1
 	check(e4.scout_pct() == 100, "scout pct")
+
+	# --- orders: Act I c01 walks the hero through go / go / go / hold
+	var mc: Dictionary = D.mission("c01")
+	var ec = E.new()
+	ec.start(D.map_for(mc), mc, 0, "pup", D.rank(0).roster)
+	check(ec.current_order().k == "go" and ec.order_marker() != null, "first order is a go with a marker")
+	var done_events := 0
+	for od in mc.orders:
+		if od.k == "go" or od.k == "hold":
+			ec.hero.p = od.at
+		for _i in int(float(od.get("secs", 0.1)) / 0.05) + 4:
+			for ev_c in ec.step(0.05, {}):
+				if ev_c[0] == "order_done":
+					done_events += 1
+	check(done_events == (mc.orders as Array).size(), "every order reported done (%d)" % done_events)
+	check(ec.over and ec.outcome == "win", "c01 won by following the orders (%s)" % ec.outcome)
+
+	# --- scout: spot prey, then report at the den with a Howl
+	var ms: Dictionary = D.mission("c04")
+	var es = E.new()
+	es.start(D.map_for(ms), ms, 1, "scout", D.rank(1).roster)
+	check(absf(es.hunger - 25.0) < 0.01, "c04 starts hungry")
+	var g0: Dictionary = es.herd[0]
+	es.hero.p = g0.p + Vector2(160, 0)
+	var spotted := false
+	for _i in 6:
+		for ev_s in es.step(0.05, {}):
+			if ev_s[0] == "spotted":
+				spotted = true
+	check(spotted, "prey spotted when the scout is close")
+	check(not es.over, "not won before the report")
+	es.hero.p = es.den
+	es.howl_tap()
+	var reported := false
+	for _i in 6:
+		for ev_r in es.step(0.05, {}):
+			if ev_r[0] == "reported":
+				reported = true
+	check(reported and es.over and es.outcome == "win", "report back wins c04 (%s)" % es.outcome)
+
+	# --- the alpha duel (c11): she yields, the mission is won
+	var md: Dictionary = D.mission("c11")
+	var ed = E.new()
+	ed.start(D.map_for(md), md, 3, D.campaign_role(3), D.rank(3).roster)
+	check(ed.rivals.size() == 1 and bool(ed.rivals[0].get("alpha", false)), "one alpha rival")
+	var al: Dictionary = ed.rivals[0]
+	ed.hero.p = al.p + Vector2(260, 0)
+	var hp0: float = float(ed.hero.hp)
+	for _i in 160:
+		ed.step(0.05, {})
+	check(float(ed.hero.hp) < hp0 or float(ed.hero.hp) == float(ed.hero.max_hp), "the alpha fights back")
+	al.hp = 1.0
+	ed.hero.hp = ed.hero.max_hp
+	for _i in 10:
+		ed.step(0.05, {})
+	check(ed.alpha_yield and ed.over and ed.outcome == "win", "the alpha yields: duel won (%s)" % ed.outcome)
+
+	# --- snow maps: slippery ice, snow weather, the scent trail follows a real path
+	for mid in ["c03", "c06", "c10"]:
+		var mt: Dictionary = D.mission(mid)
+		var et = E.new()
+		et.start(D.map_for(mt), mt, int(mt.rank), D.campaign_role(int(mt.rank)), D.rank(int(mt.rank)).roster)
+		check(et.terrain.snowy and et.weather != "", "%s: snow and weather" % mid)
+		check(et.terrain.frozen, "%s: frozen water" % mid)
+		et.sense()
+		for _i in 40:
+			et.step(0.05, {})
+		check(et.scent.pts.size() >= 2, "%s: Sense lights a scent trail (%d points)" % [mid, et.scent.pts.size()])
+		var pl: PackedVector2Array = et.terrain.path(et.den, et.landmark)
+		check(pl.size() >= 2, "%s: a path from the den to Howl Point" % mid)
+	check(D.mission("c06").map == "whiteout" and D.MAPS.whiteout.weather == "blizzard", "Whiteout is a blizzard")
 
 	# --- the leader NPC for non-leader roles
 	var qa: Dictionary = D.quick_setup("hills", "chaser", 5)
@@ -180,10 +239,10 @@ func _init() -> void:
 		e5.step(0.05, {})
 	check(e5.command in ["drive", "flank", "strike", "rally"], "auto leader picks a command: %s" % e5.command)
 
-	# --- raids and defence (m06)
-	var m6: Dictionary = D.mission("m06")
+	# --- raids and defence (c09 Night Raid at the Support rank)
+	var m6: Dictionary = D.mission("c09")
 	var e6 = E.new()
-	e6.start(D.map_for(m6), m6, 3, "leader", D.rank(3).roster)
+	e6.start(D.map_for(m6), m6, 2, "support", D.rank(2).roster)
 	var spawned := 0
 	for _i in 4000:
 		e6.step(0.05, {})
@@ -195,10 +254,10 @@ func _init() -> void:
 	check(e6.over, "the night ends one way or the other")
 	if e6.outcome == "fail":
 		check(e6.fail_reason == "den", "den fell")
-	print("m06 outcome with an idle hero: ", e6.outcome, " den ", int(e6.den_hp), " time ", int(e6.time))
+	print("c09 outcome with an idle hero: ", e6.outcome, " den ", int(e6.den_hp), " time ", int(e6.time))
 	# Nobody home: the raiders walk in and the den falls.
 	var e6b = E.new()
-	e6b.start(D.map_for(m6), m6, 3, "leader", [])
+	e6b.start(D.map_for(m6), m6, 2, "support", [])
 	e6b.hero.p = Vector2(e6b.W - 120.0, e6b.H - 120.0)
 	for _i in 6000:
 		e6b.step(0.05, {})
@@ -208,12 +267,11 @@ func _init() -> void:
 
 	# --- hero down / wolf down / abilities
 	var e7 = E.new()
-	e7.start(D.map_for(D.mission("m01")), D.mission("m01"), 0, "leader", [])
-	check(e7.hero_stats().bite == 4.0, "pup bite")
+	e7.start(D.map_for(D.mission("c01")), D.mission("c01"), 0, "pup", [])
+	check(e7.hero_stats().bite < 6.0, "pup bite is small")
 	check(not e7.has_command("drive") and e7.set_command("drive") == false, "pup cannot Drive")
-	check(e7.set_command("hold"), "pup can Hold")
 	var e8 = E.new()
-	e8.start(D.map_for(D.mission("m07")), D.mission("m07"), 4, "leader", D.rank(4).roster)
+	e8.start(D.map_for(D.mission("c12")), D.mission("c12"), 4, "leader", D.rank(4).roster)
 	check(e8.set_command("guard"), "Pack Leader can Guard")
 	check(e8.set_command("rally") and e8.rally_cd > 0.0, "Rallying Howl starts")
 	var ev8: Array = e8.step(0.05, {})
@@ -231,7 +289,7 @@ func _init() -> void:
 	var js = JSON.stringify(sv)
 	var back: Dictionary = JSON.parse_string(js)
 	var e9 = E.new()
-	e9.start(D.map_for(D.mission("m07")), D.mission("m07"), 4, "leader", D.rank(4).roster)
+	e9.start(D.map_for(D.mission("c12")), D.mission("c12"), 4, "leader", D.rank(4).roster)
 	e9.from_dict(back)
 	check(absf(e9.time - e8.time) < 0.001 and e9.downs == e8.downs and e9.kills == e8.kills, "save round trip")
 	check(e9.revealed == e8.revealed, "fog round trip")

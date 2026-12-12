@@ -31,6 +31,20 @@ const SAVE_PATH := "user://wolf_pack_save.json"
 const CAMP_PATH := "user://wolf_pack_campaign.json"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
 const Art = preload("res://scripts/games/wolf_pack/wolf_pack_art.gd")
+const TERRAIN_SHADER = preload("res://scripts/games/wolf_pack/wolf_pack_terrain.gdshader")
+## Scent trail colours by what the trail leads to (colour + a moving dash, never colour alone).
+const SCENT_COL := {"weak": Color("ffc23a"), "prey": Color("5ff0ff"), "rival": Color("ff5a4a"),
+	"goal": Color("b8d4ff"), "den": Color("7dff8a")}
+## Ground palette per map type: deep, shallow, shore, low, high, rock.
+const PALETTES := {
+	"hills": ["123a52", "2f7a86", "8a7a52", "6fa036", "56653a", "9a958a"],
+	"valleys": ["123a52", "2f7a86", "8a7a52", "5c9a40", "4a6a38", "9a958a"],
+	"highlands": ["123a52", "2f7a86", "8a7a52", "7a8a50", "6a6a48", "a09a90"],
+	"marsh": ["183a44", "3a6a60", "6a6a44", "5a7a3a", "46603a", "8a8a7a"],
+	"badlands": ["123a52", "2f7a86", "9a8052", "b08a4a", "8a6a3a", "a08a6a"],
+	"tundra": ["24445c", "5a8fa0", "b8c4cc", "e6eef5", "cfdbe6", "8f96a0"],
+	"ice": ["7fb0cc", "a8d4e6", "c8dce6", "e6eef5", "cfdbe6", "8f96a0"],
+}
 
 const WORLD_SCALE := 1.0
 ## Scenery per chunk: [sprite id, scale, count]. Ids are full literals on purpose (sprite_lib sync).
@@ -77,9 +91,17 @@ var over_t: float = 0.0
 var field: Control
 var hud: Control
 var end_dialog: Control
-var grass_tex: Texture2D
-var relief_tex: ImageTexture        # hill shading over the grass (_rebuild_relief)
-var relief_key: String = ""
+var terrain: Control                 # the ground, drawn through the terrain shader
+var height_tex: ImageTexture
+var info_tex: ImageTexture
+var terrain_key: String = ""
+var map_cols := PackedColorArray()   # minimap / fog colour per fog cell
+var flakes: Array = []               # snowfall: [screen pos, speed, size, layer, phase]
+var prints: Array = []               # footprints in snow: [pos, age, side]
+var print_t: float = 0.0
+var breath_t: float = 0.0
+var cam_prev := Vector2.ZERO
+var wind: float = 0.0
 var chunks := {}                     # Vector2i -> Array of [texture, pos, scale]
 var cam := Vector2.ZERO
 var zoom: float = 1.0
@@ -124,7 +146,6 @@ func _ready() -> void:
 	_migrate_old_save()
 	_camp_load()
 	quote_i = randi() % HELP.QUOTES.size()
-	grass_tex = SpriteLib.texture("textures/floor_ground_grass")
 	_build_ui()
 	var m = get_node_or_null("/root/Music")
 	if m and m.has_method("prepare"):
@@ -158,8 +179,9 @@ func _camp_load() -> void:
 func _camp_save() -> void:
 	SaveUtil.write(CAMP_PATH, camp)
 
+## The hero's standing: the rank of the next mission to play (the story, not a renown score).
 func _rank() -> int:
-	return Data.rank_for(int(camp.renown))
+	return int(Data.MISSIONS[_next_mission()].get("rank", 0))
 
 ## Index of the first campaign mission not won yet (the last one once all are).
 func _next_mission() -> int:
@@ -180,11 +202,25 @@ func _stars_text(n: int) -> String:
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
+	var backdrop := ColorRect.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.color = Color(0.05, 0.06, 0.08)
+	add_child(backdrop)
+	terrain = Control.new()
+	terrain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	terrain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	terrain.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var mat := ShaderMaterial.new()
+	mat.shader = TERRAIN_SHADER
+	terrain.material = mat
+	terrain.draw.connect(_draw_terrain)
+	add_child(terrain)
 	field = Control.new()
 	field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	field.clip_contents = true
 	field.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	field.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	field.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	field.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	field.draw.connect(_draw_field)
 	add_child(field)
@@ -272,28 +308,11 @@ func _open_campaign() -> void:
 	var parts: Array = home.card("🐺 " + tr("Campaign"))
 	var card: Control = parts[0]
 	var body: Control = parts[1]
+	var nxt_i := _next_mission()
 	var r := _rank()
 	var rk: Dictionary = Data.rank(r)
-	var head := _label("%s: %s" % [tr("Rank"), tr(rk.name)], 34, Color("ffd98a"))
-	body.add_child(head)
-	var to_next := Data.renown_to_next(int(camp.renown))
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(0, 26)
-	bar.show_percentage = false
-	if r < Data.RANKS.size() - 1:
-		var lo: int = int(rk.renown)
-		var hi: int = int(Data.rank(r + 1).renown)
-		bar.min_value = lo
-		bar.max_value = hi
-		bar.value = int(camp.renown)
-		body.add_child(bar)
-		body.add_child(_label(tr("Renown %d. %d more for %s.") % [int(camp.renown), to_next, tr(Data.rank(r + 1).name)], 20, Color(0.75, 0.82, 0.95)))
-		var nxt: Array = []
-		for g in Data.rank(r + 1).gain:
-			nxt.append("• " + tr(g))
-		body.add_child(_label(tr("Next rank brings:") + "\n" + "\n".join(nxt), 19, Color(0.7, 0.9, 0.7)))
-	else:
-		body.add_child(_label(tr("Renown %d. You are the Elder of the pack.") % int(camp.renown), 20, Color(0.75, 0.82, 0.95)))
+	body.add_child(_label("%s: %s" % [tr("Rank"), tr(rk.name)], 34, Color("ffd98a")))
+	body.add_child(_label(tr("Renown %d") % int(camp.renown), 20, Color(0.75, 0.82, 0.95)))
 	var have: Array = []
 	for g in rk.gain:
 		have.append("• " + tr(g))
@@ -303,10 +322,12 @@ func _open_campaign() -> void:
 		roster.append(tr(E.ROLES[ro].name) + " (" + tr(_role_label(ro)) + ")")
 	body.add_child(_label(tr("Your pack:") + " " + (", ".join(roster) if roster.size() > 0 else tr("Alone")), 19))
 	body.add_child(HSeparator.new())
-	body.add_child(_label(tr("Missions"), 28, Color("ffd98a")))
-	var nxt_i := _next_mission()
+	var act := 0
 	for i in Data.MISSIONS.size():
 		var m: Dictionary = Data.MISSIONS[i]
+		if int(m.act) != act:
+			act = int(m.act)
+			body.add_child(_label(tr("Act") + " " + tr(Data.ACTS[act]), 26, Color("ffd98a")))
 		var unlocked: bool = i <= nxt_i or camp.done.has(m.id)
 		var txt := "%d. %s    %s\n%s" % [i + 1, tr(m.title), _stars_text(_stars_of(m.id)) if camp.done.has(m.id) else "", tr(Data.MAPS[m.map].name)]
 		if not unlocked:
@@ -337,6 +358,14 @@ func _objective_text(o: Dictionary, have: int = -1) -> String:
 			return tr("Drive off rival wolves: %s") % (h if h != "" else str(need))
 		"defend":
 			return tr("Defend the den for %s s") % (h if h != "" else str(need))
+		"orders":
+			return tr("Follow the alpha's orders")
+		"spot":
+			return tr("Find prey with Sense: %s") % (h if h != "" else str(need))
+		"report":
+			return tr("Report back: howl at the den")
+		"duel":
+			return tr("Make the alpha yield")
 	return str(o.t)
 
 func _open_briefing(i: int) -> void:
@@ -346,6 +375,8 @@ func _open_briefing(i: int) -> void:
 	var body: Control = parts[1]
 	var column: Control = parts[2]
 	body.add_child(_label(tr(Data.MAPS[m.map].name) + " · " + tr(Data.MAP_TYPES[Data.MAPS[m.map].type].name), 22, Color("a8c4e0")))
+	if m.has("intro"):
+		body.add_child(_label(tr(m.intro), 22, Color("e8dcc0")))
 	body.add_child(_label(tr(m.brief), 24))
 	body.add_child(HSeparator.new())
 	body.add_child(_label(tr("Goals"), 26, Color("ffd98a")))
@@ -356,7 +387,7 @@ func _open_briefing(i: int) -> void:
 	body.add_child(_label("★ " + tr("Finish the mission"), 20))
 	body.add_child(_label("★ " + tr("Finish in %d:%02d") % [par / 60, par % 60], 20))
 	body.add_child(_label("★ " + tr("No wolf goes down"), 20))
-	var rank_now := _rank()
+	var rank_now := int(m.get("rank", 0))
 	body.add_child(_label(tr("You go in as: %s") % tr(Data.rank(rank_now).name), 20, Color(0.75, 0.82, 0.95)))
 	if camp.done.has(m.id):
 		var best: float = float(camp.done[m.id].get("best", 0))
@@ -368,7 +399,7 @@ func _open_briefing(i: int) -> void:
 
 func _begin_campaign(card: Control, id: String) -> void:
 	home.close_card(card)
-	home.play_now(_start_setup.bind({"kind": "campaign", "mission": id, "rank": _rank()}))
+	home.play_now(_start_setup.bind({"kind": "campaign", "mission": id, "rank": int(Data.mission(id).get("rank", 0))}))
 
 func _open_quick() -> void:
 	var parts: Array = home.card("🗺 " + tr("Quick Mission"))
@@ -399,9 +430,9 @@ func _q_refresh() -> void:
 		all_types.append(Data.MAP_TYPES[t].name)
 	all_types.append("Random")
 	for i in all_types.size():
-		(names1 if i < 3 else names2).append(all_types[i])
-	_q_rows.add_child(home.choice_row(names1, q_type if q_type < 3 else -1, _q_pick_type_a))
-	_q_rows.add_child(home.choice_row(names2, q_type - 3 if q_type >= 3 else -1, _q_pick_type_b))
+		(names1 if i < 4 else names2).append(all_types[i])
+	_q_rows.add_child(home.choice_row(names1, q_type if q_type < 4 else -1, _q_pick_type_a))
+	_q_rows.add_child(home.choice_row(names2, q_type - 4 if q_type >= 4 else -1, _q_pick_type_b))
 	_q_rows.add_child(home.section("Your role"))
 	var rn: Array = []
 	for ro in Data.ROLE_ORDER:
@@ -419,7 +450,7 @@ func _q_pick_type_a(i: int) -> void:
 	_q_refresh()
 
 func _q_pick_type_b(i: int) -> void:
-	q_type = i + 3
+	q_type = i + 4
 	_q_refresh()
 
 func _q_pick_role(i: int) -> void:
@@ -448,7 +479,7 @@ func _build_world(s: Dictionary) -> void:
 	if str(s.get("kind", "")) == "campaign":
 		var m: Dictionary = Data.mission(str(s.mission))
 		var rk := int(s.get("rank", 0))
-		engine.start(Data.map_for(m), m, rk, "leader", Data.rank(rk).roster)
+		engine.start(Data.map_for(m), m, rk, Data.campaign_role(rk), Data.rank(rk).roster)
 	else:
 		var q: Dictionary = Data.quick_setup(str(s.type), str(s.role), int(s.seed))
 		engine.start(q.map, q.mission, q.rank, q.role, Data.quick_roster(str(s.role)))
@@ -465,7 +496,7 @@ func _restart() -> void:
 	else:
 		_start_setup(setup.duplicate())
 
-func _begin() -> void:
+func _begin(fresh: bool = true) -> void:
 	started = true
 	result_recorded = false
 	over_t = 0.0
@@ -485,7 +516,12 @@ func _begin() -> void:
 		_bed.queue_free()
 	_bed = SoundLib.loop(self, "wolf/howl_pack_medium", -22.0)
 	chunks.clear()
-	relief_key = ""
+	_build_terrain()
+	prints.clear()
+	flakes.clear()
+	cam_prev = cam
+	wind = 0.0
+	_update_fog()
 	if touch_pad:
 		touch_pad.release_all()
 	quote_i = (quote_i + 1) % HELP.QUOTES.size()
@@ -495,6 +531,9 @@ func _begin() -> void:
 	if first.size() > 0:
 		t += ": " + _objective_text(first[0])
 	_show_banner(t, 4.5)
+	# The world loads and you smell it: the first Sense lights the scent trail to prey.
+	if fresh and engine.sense():
+		_show_banner(t + "\n" + tr("You catch a scent. Follow the glowing trail."), 5.0)
 
 ## "text" - Who. The quote is translated, the author's name is kept as it is.
 func _quote_line(i: int) -> String:
@@ -546,9 +585,11 @@ func _buttons(delta: float) -> void:
 		if howl_down >= 0.0 and howl_down <= 0.3 and not wheel_open:
 			if leads:
 				_command("rally")
-			elif not told_leader:
-				told_leader = true
-				_show_banner(tr("Sable leads the hunt: follow her calls."), 2.5)
+			else:
+				engine.howl_tap()
+				if not told_leader:
+					told_leader = true
+					_show_banner(tr("Sable leads the hunt: follow her calls."), 2.5)
 			SoundLib.play(self, "wolf/howl_short", -4.0)
 		howl_down = -1.0
 	prev_howl = howl_now
@@ -629,7 +670,7 @@ func _process(delta: float) -> void:
 	if h.v.length() > 150.0:
 		step_t -= delta
 		if step_t <= 0.0:
-			step_t = 0.3 if h.v.length() < 300.0 else 0.2
+			step_t = 0.3 if h.v.length() < 400.0 else 0.2
 			SoundLib.play(self, "impact/footstep_grass", -22.0)
 	# Camera: look 120 px ahead, pull out to 0.8 during a chase or a fight.
 	var chase := false
@@ -640,7 +681,7 @@ func _process(delta: float) -> void:
 		if r.alive and r.p.distance_to(h.p) < 600.0:
 			chase = true
 	zoom = lerpf(zoom, 0.8 if chase else 1.0, minf(1.0, delta * 2.0))
-	var look: Vector2 = (h.face as Vector2) * 120.0 * clampf(h.v.length() / 230.0, 0.0, 1.0)
+	var look: Vector2 = (h.face as Vector2) * 170.0 * clampf(h.v.length() / 330.0, 0.0, 1.0)
 	cam = cam.lerp(h.p + look, minf(1.0, delta * 4.0))
 	var half := size / zoom / 2.0
 	cam.x = clampf(cam.x, minf(half.x, engine.W / 2.0), maxf(engine.W - half.x, engine.W / 2.0))
@@ -655,6 +696,7 @@ func _process(delta: float) -> void:
 		over_t += delta
 		if over_t > 1.4 and not result_recorded:
 			_game_over()
+	terrain.queue_redraw()
 	atmo.queue_redraw()
 	field.queue_redraw()
 	hud.queue_redraw()
@@ -734,6 +776,28 @@ func _handle(evs: Array) -> void:
 			"reached":
 				SoundLib.play(self, "reward/powerup", -6.0)
 				_show_banner(tr("The pack stands at the Howl Point."), 2.5)
+			"order":
+				var od: Dictionary = engine.current_order()
+				if od.has("text"):
+					_show_banner(tr(od.text), 4.0)
+				SoundLib.play(self, "wolf/howl_short", -8.0)
+			"order_done":
+				SoundLib.play(self, "reward/coin_short", -8.0)
+				_ring(engine.hero.p, Color("8fe0ff"), 90.0, 0.5)
+			"spotted":
+				SoundLib.play(self, "reward/powerup", -10.0)
+				_ring(e[2], Color("ffd98a"), 120.0, 0.7)
+				_show_banner(tr("Prey found! Howl at the den to report it."), 2.5)
+			"reported":
+				SoundLib.play(self, "wolf/howl_pack_medium", -6.0)
+				_show_banner(tr("Reported! The pack goes hunting."), 2.5)
+			"pack_hunt":
+				_ring(e[1], Color("ffd98a"), 160.0, 0.9)
+			"lunge":
+				SoundLib.play(self, "wolf/snarl", -8.0)
+			"alpha_yield":
+				SoundLib.play(self, "wolf/howl_lone", -4.0)
+				_show_banner(tr("Sable yields. The pack is yours."), 3.5)
 			"win":
 				SoundLib.play(self, "reward/accomplished")
 			"fail":
@@ -783,7 +847,7 @@ func _campaign_result(res: Dictionary, buttons: Array) -> String:
 	var m: Dictionary = Data.mission(str(setup.mission))
 	var first: bool = not camp.done.has(m.id)
 	var gain := Data.reward_for(m, int(res.stars), first)
-	var old_rank := _rank()
+	var old_rank := int(m.get("rank", 0))
 	camp.renown = int(camp.renown) + gain
 	var prev: Dictionary = camp.done.get(m.id, {}) if camp.done.get(m.id, null) is Dictionary else {}
 	var best_t: float = minf(float(prev.get("best", 1e9)), float(res.time))
@@ -793,7 +857,10 @@ func _campaign_result(res: Dictionary, buttons: Array) -> String:
 	if info:
 		info.add("Missions won")
 		info.high("Rank", new_rank + 1)
-	var out := "\n" + tr("Renown +%d") % gain
+	var out := ""
+	if m.has("outro"):
+		out += "\n\n" + tr(m.outro)
+	out += "\n" + tr("Renown +%d") % gain
 	if new_rank > old_rank:
 		out += "\n\n" + tr("Promoted to %s!") % tr(Data.rank(new_rank).name)
 		for g in Data.rank(new_rank).gain:
@@ -802,13 +869,15 @@ func _campaign_result(res: Dictionary, buttons: Array) -> String:
 	if idx + 1 < Data.MISSIONS.size():
 		buttons.append({"text": tr("Next Mission"), "action": _next_from_result.bind(Data.MISSIONS[idx + 1].id)})
 	else:
+		if info:
+			info.high("Rank", Data.RANKS.size())    # the whole story told: Elder of Stonewater
 		out += "\n\n" + tr("The valley is yours. The howl carries on.")
 	buttons.append({"text": tr("Replay"), "action": _restart})
 	buttons.append({"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home})
 	return out
 
 func _next_from_result(id: String) -> void:
-	_start_setup({"kind": "campaign", "mission": id, "rank": _rank()})
+	_start_setup({"kind": "campaign", "mission": id, "rank": int(Data.mission(id).get("rank", 0))})
 
 # ---------- map streaming ----------
 
@@ -823,38 +892,54 @@ func _stream_chunks() -> void:
 		if not chunks.has(c):
 			chunks[c] = _make_chunk(c)
 
+## Items: [texture, pos, scale, painted, snow cap] for a painted tree / bush / boulder.
+## Placed on a jittered 72 px grid from the map seed: thick where the forest is, a lone
+## tree here and there, boulders at the foot of the cliffs, bushes on the forest edges.
 func _make_chunk(c: Vector2i) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector3i(c.x, c.y, engine.seed_used))
 	var out: Array = []
-	var mix: Dictionary = SCENERY_MIX.get(str(engine.mapd.type), {})
-	for s in SCENERY:
-		var tex: Texture2D = SpriteLib.texture(s[0])
-		if tex == null:
-			continue
-		var count := int(round(float(s[2]) * float(mix.get(s[0], 1.0))))
-		for i in count:
-			var p := Vector2(float(c.x) * E.CHUNK + r.randf() * E.CHUNK, float(c.y) * E.CHUNK + r.randf() * E.CHUNK)
-			if p.distance_to(engine.den) < 260.0 or p.distance_to(engine.landmark) < 140.0:
+	var t = engine.terrain
+	var snowy: bool = t.snowy
+	var g := 72.0
+	for gy in int(E.CHUNK / g):
+		for gx in int(E.CHUNK / g):
+			var p := Vector2(float(c.x) * E.CHUNK + (gx + r.randf()) * g, float(c.y) * E.CHUNK + (gy + r.randf()) * g)
+			var roll := r.randf()
+			if not _free_ground(p):
 				continue
-			var near_post := false
-			for po in engine.posts:
-				if p.distance_to(po.p) < 90.0:
-					near_post = true
-			if near_post:
-				continue
-			out.append([tex, p, float(s[1])])
+			var near_cliff: bool = t.slope_at(p + Vector2(0, -90)) > 0.1
+			var fo: float = t.forest_at(p)
+			if roll < fo * 0.5 or roll < 0.006:
+				if r.randf() < (0.06 if snowy else 0.22):
+					out.append([Art.tex("leafy", r.randi() % 3), p, r.randf_range(0.9, 1.25), true, false])
+				else:
+					out.append([Art.tex("pine", r.randi() % 4), p, r.randf_range(0.95, 1.4), true, snowy])
+			elif near_cliff and roll < 0.25:
+				out.append([Art.tex("rock", r.randi() % 3), p, r.randf_range(0.6, 1.3), true, snowy])
+			elif fo > 0.08 and fo < 0.4 and roll < 0.16:
+				out.append([Art.tex("bush", r.randi() % 3), p, r.randf_range(0.9, 1.3), true, snowy])
 	out.sort_custom(func(a, b): return a[1].y < b[1].y)
 	return out
 
+## Dry, flat, off the trail and away from the den and Howl Point: room for scenery.
+func _free_ground(p: Vector2) -> bool:
+	var t = engine.terrain
+	if t.water_at(p) >= 0.03 and not t.frozen:
+		return false
+	if t.frozen and t.water_at(p) >= 0.03:
+		return false
+	return p.distance_to(engine.den) > 260.0 and p.distance_to(engine.landmark) > 200.0 \
+		and t.trail_at(p) < 0.35 and t.slope_at(p) < 0.06
+
 func _update_fog() -> void:
 	var img := Image.create(engine.FOG_W, engine.FOG_H, false, Image.FORMAT_RGBA8)
-	var ground: Color = Color(0.16, 0.3, 0.14) * (engine.tint as Color)
-	ground.a = 1.0
+	var unseen := Color(0.03, 0.04, 0.06)
 	for y in engine.FOG_H:
 		for x in engine.FOG_W:
-			var seen: bool = engine.revealed[y * engine.FOG_W + x] == 1
-			img.set_pixel(x, y, ground if seen else Color(0.03, 0.04, 0.06))
+			var i: int = y * engine.FOG_W + x
+			var seen: bool = engine.revealed[i] == 1
+			img.set_pixel(x, y, map_cols[i] if seen and i < map_cols.size() else unseen)
 	for r in engine.mud:
 		var rr: Rect2 = r
 		for y in range(int(rr.position.y / 32.0), int(rr.end.y / 32.0)):
@@ -865,26 +950,61 @@ func _update_fog() -> void:
 
 # ---------- drawing ----------
 
-## The hill shading picture for the current map: TerrainGen's shade turned into a
-## dark / light veil over the grass, blown up 4x with cubic filtering so it's smooth.
-func _rebuild_relief() -> void:
-	relief_key = "%s:%d" % [str(engine.mapd.get("type", "")), engine.seed_used]
-	if engine.hgt.is_empty():
-		relief_tex = null
+## Builds the ground pictures once per map (one soft blur pass, blown up 4x with cubic
+## filtering so the shader sees smooth slopes, not cells) and the minimap colours.
+func _build_terrain() -> void:
+	var t = engine.terrain
+	var key := "%s:%d:%d:%d" % [str(engine.mapd.get("type", "")), engine.seed_used, engine.W, engine.H]
+	if key == terrain_key and height_tex != null:
 		return
-	var gw: int = engine.TGW
-	var gh: int = engine.TGH
-	var src: Image = E.TerrainGen.shade_image(engine.hgt, gw, gh, engine.relief)
-	var img := Image.create(gw, gh, false, Image.FORMAT_RGBA8)
-	for y in gh:
-		for x in gw:
-			var s: float = src.get_pixel(x, y).r
-			if s < 0.9:
-				img.set_pixel(x, y, Color(0.02, 0.05, 0.03, clampf((0.9 - s) * 0.75, 0.0, 0.55)))
-			else:
-				img.set_pixel(x, y, Color(1.0, 0.97, 0.82, clampf((s - 0.9) * 0.45, 0.0, 0.22)))
-	img.resize(gw * 4, gh * 4, Image.INTERPOLATE_CUBIC)
-	relief_tex = ImageTexture.create_from_image(img)
+	terrain_key = key
+	var hm: PackedFloat32Array = t.height
+	var nb := hm.duplicate()
+	for y in t.gh:
+		for x in t.gw:
+			var sum := 0.0
+			var wsum := 0.0
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var xx := clampi(x + dx, 0, t.gw - 1)
+					var yy := clampi(y + dy, 0, t.gh - 1)
+					var w := 4.0 if dx == 0 and dy == 0 else (2.0 if dx == 0 or dy == 0 else 1.0)
+					sum += hm[yy * t.gw + xx] * w
+					wsum += w
+			nb[y * t.gw + x] = sum / wsum
+	var img := Image.create_from_data(t.gw, t.gh, false, Image.FORMAT_RF, nb.to_byte_array())
+	img.resize(t.gw * 4, t.gh * 4, Image.INTERPOLATE_CUBIC)
+	height_tex = ImageTexture.create_from_image(img)
+	var inf: Image = t.info_image()
+	inf.resize(t.gw * 4, t.gh * 4, Image.INTERPOLATE_BILINEAR)
+	info_tex = ImageTexture.create_from_image(inf)
+	var mat: ShaderMaterial = terrain.material
+	var pal: Array = PALETTES.get(str(engine.mapd.get("type", "hills")), PALETTES.hills)
+	for i in 6:
+		mat.set_shader_parameter(["c_deep", "c_shallow", "c_shore", "c_low", "c_high", "c_rock"][i], Color(pal[i]))
+	mat.set_shader_parameter("sea", 0.0)
+	mat.set_shader_parameter("rock", 0.8)
+	mat.set_shader_parameter("relief", 40.0)
+	mat.set_shader_parameter("snowy", 1.0 if t.snowy else 0.0)
+	mat.set_shader_parameter("frozen", 1.0 if t.frozen else 0.0)
+	mat.set_shader_parameter("night", 1.0 if bool(engine.mapd.get("night", false)) else 0.0)
+	mat.set_shader_parameter("height_tex", height_tex)
+	mat.set_shader_parameter("info_tex", info_tex)
+	map_cols.resize(engine.FOG_W * engine.FOG_H)
+	for y in engine.FOG_H:
+		for x in engine.FOG_W:
+			map_cols[y * engine.FOG_W + x] = t.map_color((Vector2(x, y) + Vector2(0.5, 0.5)) * 32.0)
+
+func _draw_terrain() -> void:
+	if height_tex == null or not (started or engine.is_over()):
+		return
+	var off := Vector2.ZERO
+	if shake > 0.0:
+		off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 8.0
+	var mat: ShaderMaterial = terrain.material
+	mat.set_shader_parameter("t", float(Time.get_ticks_msec() % 1000000) / 1000.0)
+	var t = engine.terrain
+	terrain.draw_texture_rect(height_tex, Rect2(_w2s(Vector2.ZERO) + off, Vector2(t.gw, t.gh) * E.T.CELL * zoom), false)
 
 func _w2s(p: Vector2) -> Vector2:
 	return (p - cam) * zoom + size / 2.0
@@ -896,19 +1016,25 @@ func _draw_field() -> void:
 		off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 8.0
 	_shake_off = off
 	c.draw_set_transform(off)
-	c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.08))
-	if engine.hgt.is_empty():
+	if engine.terrain == null:
 		return
-	var origin := _w2s(Vector2.ZERO)
-	if grass_tex:
-		c.draw_set_transform(origin + off, 0.0, Vector2(2, 2) * zoom)
-		c.draw_texture_rect(grass_tex, Rect2(Vector2.ZERO, Vector2(engine.W, engine.H) / 2.0), true, engine.tint)
-		c.draw_set_transform(off)
-	# Hills: sunlit slopes lighter, shaded slopes and valleys darker (engine.hgt).
-	if relief_key != "%s:%d" % [str(engine.mapd.get("type", "")), engine.seed_used]:
-		_rebuild_relief()
-	if relief_tex:
-		c.draw_texture_rect(relief_tex, Rect2(origin, Vector2(engine.W, engine.H) * zoom), false)
+	# Ground, water and cliffs are the terrain node's shader (under this one).
+	# Tree and boulder shadows first, cast to the lower right (sun top-left).
+	var shadow := Art.tex("shadow", 0)
+	var vr := Rect2(cam - size / zoom / 2.0 - Vector2(200, 300), size / zoom + Vector2(400, 600))
+	for ch in chunks.values():
+		for s in ch:
+			if vr.has_point(s[1]):
+				var ssz: float = (s[0] as Texture2D).get_width() * float(s[2]) * zoom
+				c.draw_texture_rect(shadow, Rect2(_w2s(s[1]) + Vector2(-0.3, -0.35) * ssz, Vector2(ssz * 1.1, ssz * 0.9)), false)
+	# Mist rising off the waterfalls.
+	for fp in engine.terrain.falls:
+		if vr.has_point(fp):
+			for k in 4:
+				var ph: float = engine.time * 0.7 + k * 1.7
+				var mp := _w2s(fp + Vector2(sin(ph) * 40.0, 60.0 + fposmod(ph * 30.0, 80.0)))
+				var ms := (90.0 + k * 20.0) * zoom
+				c.draw_texture_rect(shadow, Rect2(mp - Vector2(ms, ms) / 2.0, Vector2(ms, ms)), false, Color(8, 8, 8, 0.35))
 	# Mud: slows everybody. Brown with a dashed edge, so it isn't colour alone.
 	for r in engine.mud:
 		var rr: Rect2 = r
@@ -925,6 +1051,9 @@ func _draw_field() -> void:
 	_draw_landmark(c)
 	for po in engine.posts:
 		_draw_post(c, po)
+	_draw_prints(c)
+	_draw_scent_trail(c)
+	_draw_order_marker(c)
 	# Sense: scent trails behind every animal (age fades them).
 	if engine.sense_t > 0.0 or engine.trails.size() > 0:
 		for t in engine.trails:
@@ -989,17 +1118,99 @@ func _draw_field() -> void:
 	# The raiders' night: a blue-black veil over the fight for the den.
 	if engine.mission.has("waves"):
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.12, 0.22))
+	if bool(engine.mapd.get("night", false)):
+		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.04, 0.16, 0.34))
 
 func _draw_scenery(c: CanvasItem, s: Array, hero_screen: Vector2) -> void:
 	var tex: Texture2D = s[0]
 	var sz: Vector2 = tex.get_size() * float(s[2]) * zoom
 	var p := _w2s(s[1])
-	var rect := Rect2(p - Vector2(sz.x / 2.0, sz.y), sz)
+	var rect := Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.7), sz)
 	var a := 1.0
 	# Tall things fade when the hero stands behind them (design §2).
 	if tex.get_height() > 40 and rect.has_point(hero_screen) and s[1].y > engine.hero.p.y:
 		a = 0.4
-	c.draw_texture_rect(tex, rect, false, Color(1, 1, 1, a))
+	var snow: bool = s.size() > 4 and s[4]
+	c.draw_texture_rect(tex, rect, false, Color(1.1, 1.22, 1.4, a) if snow else Color(1, 1, 1, a))
+	if snow:
+		# A cap of snow on the crown (soft white blob; the shadow picture is a soft disc).
+		var cap := Art.tex("soft", 0)
+		var cw := sz.x * 0.7
+		c.draw_texture_rect(cap, Rect2(p + Vector2(-cw / 2.0, -sz.y * 0.62), Vector2(cw, cw * 0.75)), false, Color(0.96, 0.98, 1.0, 0.8 * a))
+		c.draw_texture_rect(cap, Rect2(p + Vector2(-cw * 0.3, -sz.y * 0.38), Vector2(cw * 0.6, cw * 0.4)), false, Color(0.96, 0.98, 1.0, 0.45 * a))
+
+## The glowing scent trail from the hero to what the nose found: flowing dashes that
+## run toward the prey, fading with distance (shorter reach until the Scout rank).
+func _draw_scent_trail(c: CanvasItem) -> void:
+	var pts: PackedVector2Array = engine.scent.pts
+	if pts.size() < 2:
+		return
+	var lit: float = 1.0 if (engine.sense_t > 0.0 or engine.guide_scent) else clampf(engine.scent_t / 3.0, 0.0, 1.0)
+	if lit <= 0.0:
+		return
+	var col: Color = SCENT_COL.get(str(engine.scent.kind), SCENT_COL.goal)
+	var reach: float = 2400.0 if engine.has_ability("far_sense") else 1500.0
+	if engine.guide_scent:
+		reach = 3200.0
+	var t: float = engine.time
+	var dash := 30.0
+	var gap := 26.0
+	var period := dash + gap
+	var run := 0.0
+	var lw := maxf(3.0, 7.0 * zoom)
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var seg := a.distance_to(b)
+		if seg < 0.5:
+			continue
+		var dir := (b - a) / seg
+		var at := -fposmod(t * 150.0 - run, period)   # dashes slide toward the prey
+		while at < seg:
+			var d0 := maxf(at, 0.0)
+			var d1 := minf(at + dash, seg)
+			if d1 > d0:
+				var fade: float = clampf(1.0 - (run + d0) / reach, 0.0, 1.0)
+				if fade > 0.0:
+					var pa := _w2s(a + dir * d0)
+					var pb := _w2s(a + dir * d1)
+					c.draw_line(pa, pb, Color(col, 0.22 * fade * lit), lw * 2.6)
+					c.draw_line(pa, pb, Color(col, 0.9 * fade * lit), lw)
+			at += period
+		run += seg
+		if run > reach:
+			break
+	# The end of the trail pulses when it is in reach.
+	if run <= reach + 1.0 and engine.scent.has("to"):
+		var q := _w2s(engine.scent.to)
+		var pulse := 0.5 + 0.5 * sin(t * 5.0)
+		c.draw_arc(q, (26.0 + 10.0 * pulse) * zoom, 0.0, TAU, 20, Color(col, 0.8 * lit), 3.0)
+
+## Footprints in the snow, fading as the snow settles back.
+func _draw_prints(c: CanvasItem) -> void:
+	if prints.is_empty():
+		return
+	var soft := Art.tex("soft", 0)
+	for q in prints:
+		var al: float = clampf(1.0 - float(q[1]) / 9.0, 0.0, 1.0) * 0.5
+		var sp := _w2s(q[0])
+		var sz := 11.0 * zoom
+		c.draw_texture_rect(soft, Rect2(sp - Vector2(sz, sz * 0.7) / 2.0, Vector2(sz, sz * 0.7)), false, Color(0.35, 0.45, 0.62, al))
+
+## Where the alpha's current order points: a ring on the ground (and its radius).
+func _draw_order_marker(c: CanvasItem) -> void:
+	var m = engine.order_marker()
+	if m == null:
+		return
+	var o: Dictionary = engine.current_order()
+	var q := _w2s(m)
+	var pulse := 0.5 + 0.5 * sin(engine.time * 4.0)
+	var r: float = float(o.get("r", 200.0)) * zoom
+	var col := Color("8fe0ff") if str(o.k) != "hold" else Color("ffd98a")
+	c.draw_arc(q, r, 0.0, TAU, 40, Color(col, 0.35 + 0.25 * pulse), 4.0)
+	c.draw_arc(q, r * 0.55, 0.0, TAU, 28, Color(col, 0.18), 2.0)
+	var h := Vector2(0, -34.0 - 6.0 * pulse) * zoom
+	c.draw_colored_polygon(PackedVector2Array([q + h, q + h + Vector2(-12, -18) * zoom, q + h + Vector2(12, -18) * zoom]), Color(col, 0.9))
 
 func _draw_den(c: CanvasItem) -> void:
 	var p := _w2s(engine.den)
@@ -1160,6 +1371,11 @@ func _draw_hud() -> void:
 		c.draw_rect(Rect2(dx, gy - 6, dw, 14), Color(0, 0, 0, 0.6))
 		c.draw_rect(Rect2(dx, gy - 6, dw * clampf(engine.den_hp / 100.0, 0.0, 1.0), 14), Color("e8a24a") if engine.den_hp > 35.0 else Color("ff4a3a"))
 		c.draw_string(font, Vector2(dx, gy + 20), "🏠 " + tr("Den"), HORIZONTAL_ALIGNMENT_CENTER, dw, 16, Color.WHITE)
+	var od: Dictionary = engine.current_order()
+	if not od.is_empty() and od.has("text"):
+		var ol := "📜 " + tr(od.text)
+		c.draw_string_outline(font, Vector2(24, size.y - 62), ol, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 22, 8, Color(0.02, 0.04, 0.1, 0.9))
+		c.draw_string(font, Vector2(24, size.y - 62), ol, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 22, Color("8fe0ff"))
 	# Current command and Sense state, bottom centre.
 	var cmd_name := ""
 	for w in WHEEL:
@@ -1366,9 +1582,13 @@ func _load_saved_game() -> void:
 		_quick_start_last()
 		return
 	setup = d.setup
+	if str(setup.get("kind", "")) == "campaign" and Data.mission(str(setup.get("mission", ""))).is_empty():
+		SaveUtil.delete(SAVE_PATH)       # an older campaign mission that no longer exists
+		_quick_start_last()
+		return
 	_build_world(setup)
 	engine.from_dict(d.engine)
-	_begin()
+	_begin(false)
 
 # ---------- sound / helps ----------
 
@@ -1452,20 +1672,68 @@ func _update_fx(delta: float, h: Dictionary) -> void:
 	# Sprint dust behind the hero's feet.
 	dust_t -= delta
 	var spd: float = (h.v as Vector2).length()
-	if dust_t <= 0.0 and spd > 280.0:
+	if dust_t <= 0.0 and spd > 400.0:
 		dust_t = 0.07
-		_burst(h.p - (h.v as Vector2).normalized() * 18.0, 2, Color("b89a6a"), 40.0, 0.55, 8.0, 22.0)
+		var snowy_g: bool = engine.terrain != null and engine.terrain.snowy
+		_burst(h.p - (h.v as Vector2).normalized() * 18.0, 2, Color("e4eef8") if snowy_g else Color("b89a6a"), 40.0, 0.55, 8.0, 22.0)
+	if engine.terrain != null and engine.terrain.snowy:
+		# Prints in the snow, and a puff of breath in the cold.
+		print_t -= delta
+		if print_t <= 0.0 and spd > 90.0:
+			print_t = 0.16
+			var side := 1.0 if int(engine.time * 6.0) % 2 == 0 else -1.0
+			prints.append([h.p + (h.v as Vector2).orthogonal().normalized() * 5.0 * side, 0.0, side])
+		for q in prints:
+			q[1] += delta
+		prints = prints.filter(func(q): return q[1] < 9.0)
+		if prints.size() > 90:
+			prints = prints.slice(prints.size() - 90)
+		breath_t -= delta
+		if breath_t <= 0.0:
+			breath_t = 0.9 if spd < 120.0 else 0.45
+			_burst(h.p + (h.face as Vector2) * 26.0 + Vector2(0, -16), 1, Color(0.95, 0.98, 1.0), 26.0, 0.9, 6.0, 20.0)
 	if fx.size() > 220:
 		fx = fx.slice(fx.size() - 220)
 	# The air: leaves and seed fluff riding a slow breeze, in screen space.
 	if motes.is_empty() and size.x > 0.0:
 		for i in 34:
 			motes.append([Vector2(randf() * size.x, randf() * size.y), Vector2(randf_range(18, 40), randf_range(6, 18)), randf() * TAU, i % 3 == 0])
+	_update_snow(delta)
 	for m in motes:
 		m[2] += delta
 		m[0] += (m[1] + Vector2(sin(m[2] * 1.3) * 14.0, cos(m[2] * 0.9) * 6.0)) * delta
 		if m[0].x > size.x + 20.0 or m[0].y > size.y + 20.0:
 			m[0] = Vector2(-10.0, randf() * size.y) if randf() < 0.6 else Vector2(randf() * size.x, -10.0)
+
+## Snowfall in screen space, two layers (near flakes big and fast, far ones small and slow).
+## Camera motion drags the flakes the other way, so the snow stays in the world.
+func _update_snow(delta: float) -> void:
+	var kind: String = str(engine.weather)
+	if kind == "" or size.x <= 0.0:
+		flakes.clear()
+		return
+	var want: int = 420 if kind == "blizzard" else 170
+	while flakes.size() < want:
+		var layer := randi() % 3
+		flakes.append([Vector2(randf() * size.x, randf() * size.y), randf_range(60.0, 110.0) * (1.0 + layer * 0.55), 3.0 + layer * 2.2, layer, randf() * TAU])
+	while flakes.size() > want:
+		flakes.pop_back()
+	var target_wind: float = (260.0 if kind == "blizzard" else 40.0) + sin(engine.time * 0.3) * 20.0
+	wind = lerpf(wind, target_wind, minf(1.0, delta * 0.8))
+	var cv := (cam - cam_prev) * zoom
+	cam_prev = cam
+	for f in flakes:
+		f[4] += delta
+		var par: float = 0.5 + 0.25 * float(f[3])
+		f[0] += Vector2(wind * par + sin(f[4] * 1.7) * 18.0, f[1]) * delta - cv * par
+		if f[0].y > size.y + 10.0:
+			f[0] = Vector2(randf() * size.x, -10.0)
+		elif f[0].y < -30.0:
+			f[0].y = size.y + 5.0
+		if f[0].x > size.x + 20.0:
+			f[0].x = -10.0
+		elif f[0].x < -30.0:
+			f[0].x = size.x + 10.0
 
 func _draw_fx(c: CanvasItem) -> void:
 	var soft := Art.tex("soft", 0)
@@ -1489,8 +1757,15 @@ func _draw_atmo() -> void:
 		return
 	var c := atmo
 	var soft := Art.tex("soft", 0)
-	c.draw_texture_rect(soft, Rect2(Vector2(-size.x * 0.5, -size.y * 0.6), size * 1.3), false, Color(1.0, 0.86, 0.6, 0.10))
-	for m in motes:
+	var cold: bool = str(engine.weather) != ""
+	if not cold:
+		c.draw_texture_rect(soft, Rect2(Vector2(-size.x * 0.5, -size.y * 0.6), size * 1.3), false, Color(1.0, 0.86, 0.6, 0.10))
+	if str(engine.weather) == "blizzard":
+		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.84, 0.9, 0.97, 0.3))
+	for f in flakes:
+		var fs: float = f[2]
+		c.draw_texture_rect(soft, Rect2(f[0] - Vector2(fs, fs) / 2.0, Vector2(fs, fs)), false, Color(1, 1, 1, 0.55 + 0.12 * float(f[3])))
+	for m in (motes if not cold else []):
 		var tex := Art.mote(1 if m[3] else 0)
 		var s2 := 12.0 if m[3] else 16.0
 		c.draw_set_transform(m[0], m[2] * 2.0 if not m[3] else 0.0, Vector2.ONE)

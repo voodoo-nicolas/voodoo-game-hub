@@ -8,7 +8,13 @@ extends RefCounted
 ##   raid [Vector2] (where raiders come from; the engine picks edge points if empty).
 ## A mission is a dictionary: id, map, title, brief, objectives, par (secs for the
 ## time star), reward (renown), limit (secs, 0 = none), waves [[secs, n, boss]].
-## Objectives: hunt {n, sp?}, scout {pct}, mark {n}, reach {}, rivals {n}, defend {secs}.
+## Objectives: hunt {n, sp?}, scout {pct}, mark {n}, reach {}, rivals {n}, defend {secs},
+## orders {} (every order of the mission's `orders` list), spot {n} (find n herds),
+## report {} (howl at the den after finding prey), duel {} (the alpha yields).
+## Campaign missions also carry: act (1..5), rank (the body and abilities the hero has in it),
+## intro / outro (story cards), guide (the scent trail to the goal is always lit), hunger (start),
+## orders [{k: go|bite|flank|cut|hold, at, r, n, side, secs, text}], duel (the pack watches the alpha duel).
+## Map extras: weather ("snow" / "blizzard"), night (dark veil).
 
 const CELL := 32.0
 
@@ -18,28 +24,29 @@ const CELL := 32.0
 ## cmds = what the command wheel offers, abil = abilities switched on.
 const RANKS := [
 	{"id": "pup", "name": "Pup", "renown": 0, "stage": "pup",
-		"roster": [], "cmds": ["rally", "hold"], "abil": ["sense", "sprint"],
-		"gain": ["Sense: smell out the weak ones", "Sprint", "Rally: howl and the pack regroups"]},
-	{"id": "hunter", "name": "Hunter", "renown": 100, "stage": "juvenile",
-		"roster": ["chaser"], "cmds": ["rally", "hold", "drive"], "abil": ["sense", "sprint"],
-		"gain": ["A stronger body", "Drive command", "Dart the chaser joins you"]},
-	{"id": "tracker", "name": "Tracker", "renown": 260, "stage": "lone",
-		"roster": ["chaser", "scout"], "cmds": ["rally", "hold", "drive", "scout"], "abil": ["sense", "sprint", "pounce", "far_sense"],
-		"gain": ["Pounce: leap on a running animal", "Scout ahead command", "Whisper the scout joins you", "Longer Sense"]},
-	{"id": "warden", "name": "Warden", "renown": 460, "stage": "leader",
-		"roster": ["chaser", "scout", "attacker"], "cmds": ["rally", "hold", "drive", "scout", "flank", "strike"],
-		"abil": ["sense", "sprint", "pounce", "far_sense", "rally_howl"],
-		"gain": ["Flank and Strike commands", "Rallying Howl: heals and quickens the pack", "Juniper the striker joins you"]},
-	{"id": "leader", "name": "Pack Leader", "renown": 700, "stage": "leader",
-		"roster": ["chaser", "scout", "attacker", "guardian"], "cmds": ["rally", "hold", "drive", "scout", "flank", "strike", "guard"],
-		"abil": ["sense", "sprint", "pounce", "far_sense", "rally_howl", "guard"],
-		"gain": ["Guard command", "Boulder the guardian joins you", "A fifth wolf: the pack at full strength"]},
-	{"id": "elder", "name": "Elder", "renown": 1250, "stage": "elder",
-		"roster": ["chaser", "scout", "attacker", "guardian"], "cmds": ["rally", "hold", "drive", "scout", "flank", "strike", "guard"],
-		"abil": ["sense", "sprint", "pounce", "far_sense", "rally_howl", "guard", "wisdom"],
+		"roster": ["leader"], "cmds": [], "abil": ["sense", "sprint"],
+		"gain": ["Sense: smell out the weak ones and light the scent trail", "Sprint", "Sable, the alpha, calls the orders"]},
+	{"id": "scout", "name": "Scout", "renown": 150, "stage": "juvenile",
+		"roster": ["leader", "chaser"], "cmds": [], "abil": ["sense", "sprint", "far_sense"],
+		"gain": ["A stronger body", "Longer Sense: the scent trail reaches further", "Report back: howl at the den", "Dart the chaser joins the pack"]},
+	{"id": "hunter", "name": "Hunter", "renown": 400, "stage": "lone",
+		"roster": ["leader", "chaser", "scout", "attacker"], "cmds": [], "abil": ["sense", "sprint", "far_sense", "pounce"],
+		"gain": ["Pounce: leap on a running animal", "Flank and cut-off orders from the alpha", "Whisper and Juniper join the pack"]},
+	{"id": "challenger", "name": "Challenger", "renown": 750, "stage": "leader",
+		"roster": ["chaser", "scout", "attacker", "guardian"], "cmds": [], "abil": ["sense", "sprint", "far_sense", "pounce"],
+		"gain": ["A full-grown wolf's body", "The right to face the alpha"]},
+	{"id": "alpha", "name": "Alpha", "renown": 900, "stage": "leader",
+		"roster": ["chaser", "scout", "attacker", "guardian"], "cmds": ["rally", "hold", "scout", "drive", "flank", "strike", "guard"],
+		"abil": ["sense", "sprint", "far_sense", "pounce", "rally_howl", "guard"],
+		"gain": ["The command wheel: Drive, Flank, Strike, Guard", "Rallying Howl: heals and quickens the pack", "Boulder the guardian joins you"]},
+	{"id": "elder", "name": "Elder", "renown": 1500, "stage": "elder",
+		"roster": ["chaser", "scout", "attacker", "guardian"], "cmds": ["rally", "hold", "scout", "drive", "flank", "strike", "guard"],
+		"abil": ["sense", "sprint", "far_sense", "pounce", "rally_howl", "guard", "wisdom"],
 		"gain": ["Wisdom: every command works half again as well", "Faster Sense"]},
 ]
-const QUICK_RANK := 4
+## The hero's role in each campaign rank (see the engine's ROLE_MODS).
+const RANK_ROLES := ["pup", "scout", "support", "attacker", "leader", "leader"]
+const QUICK_RANK := 4   # Alpha: the whole pack and every command
 
 static func rank_for(renown: int) -> int:
 	var r := 0
@@ -65,11 +72,11 @@ static func has_ability(rank_i: int, a: String) -> bool:
 ## speed px/s; stam healthy / weak; hold = seconds of biting (weak / healthy); kick = damage;
 ## alert = how close a wolf alarms it.
 const SPECIES := {
-	"deer": {"name": "Deer", "speed": 360.0, "stam": 90.0, "stam_weak": 40.0, "hp": 50.0, "hp_weak": 35.0,
+	"deer": {"name": "Deer", "speed": 470.0, "stam": 90.0, "stam_weak": 40.0, "hp": 50.0, "hp_weak": 35.0,
 		"hold_weak": 2.4, "hold": 3.6, "kick": 8.0, "alert": 560.0, "herd": false},
-	"elk": {"name": "Elk", "speed": 330.0, "stam": 120.0, "stam_weak": 50.0, "hp": 100.0, "hp_weak": 60.0,
+	"elk": {"name": "Elk", "speed": 430.0, "stam": 120.0, "stam_weak": 50.0, "hp": 100.0, "hp_weak": 60.0,
 		"hold_weak": 3.2, "hold": 5.0, "kick": 14.0, "alert": 520.0, "herd": true},
-	"bison": {"name": "Bison", "speed": 270.0, "stam": 220.0, "stam_weak": 110.0, "hp": 220.0, "hp_weak": 140.0,
+	"bison": {"name": "Bison", "speed": 350.0, "stam": 220.0, "stam_weak": 110.0, "hp": 220.0, "hp_weak": 140.0,
 		"hold_weak": 6.0, "hold": 9.0, "kick": 26.0, "alert": 380.0, "herd": true},
 }
 
@@ -92,8 +99,14 @@ const MAP_TYPES := {
 	"badlands": {"name": "Burnt Ridge", "icon": "🔥", "blurb": "Gullied, sun-baked ground. Fast and rough.",
 		"opts": {"hill": 22.0, "octaves": 6, "warp": 0.7, "macro": 0.9, "macro_size": 3.0, "ridge": 0.45, "max_slope": 0.08, "valleys": 0.5, "erosion": 1.5},
 		"tint": Color(1.06, 0.92, 0.72), "mud": 1, "relief": 10.0},
+	"tundra": {"name": "Frostfang Snow", "icon": "❄", "blurb": "Deep snow, pines and frozen streams. It snows; the scent trail shows the way.",
+		"opts": {"hill": 30.0, "octaves": 5, "warp": 0.7, "macro": 1.0, "macro_size": 3.0, "ridge": 0.2, "max_slope": 0.055, "valleys": 0.5, "erosion": 0.9},
+		"tint": Color(0.92, 0.96, 1.0), "mud": 0, "relief": 9.0},
+	"ice": {"name": "Ice Fields", "icon": "🧊", "blurb": "Frozen lakes and wind. Paws slip on the ice: wolves and prey alike.",
+		"opts": {"hill": 40.0, "octaves": 4, "warp": 0.5, "macro": 0.6, "macro_size": 3.0, "ridge": 0.1, "max_slope": 0.04, "valleys": 0.3, "erosion": 0.5},
+		"tint": Color(0.9, 0.95, 1.0), "mud": 0, "relief": 7.0},
 }
-const TYPE_ORDER := ["hills", "valleys", "highlands", "marsh", "badlands"]
+const TYPE_ORDER := ["hills", "valleys", "highlands", "marsh", "badlands", "tundra", "ice"]
 
 # ---------- player roles (Quick Mission) ----------
 ## The hero's own role. Only the Leader gives orders; for the other roles a packmate
@@ -153,6 +166,25 @@ const MAPS := {
 		"posts": [Vector2(1500, 2800), Vector2(2600, 2500), Vector2(1000, 1200), Vector2(3400, 1500), Vector2(4300, 1000), Vector2(5000, 2200)],
 		"rivals": [{"at": Vector2(4300, 2400), "n": 2, "boss": false}, {"at": Vector2(4500, 1300), "n": 2, "boss": false}, {"at": Vector2(5100, 3300), "n": 2, "boss": false}, {"at": Vector2(5400, 1100), "n": 1, "boss": true}],
 		"raid": [Vector2(6000, 700), Vector2(6000, 3600)]},
+	# Winter maps (2026-12-12): snow on the ground, snowfall, frozen water you can run across.
+	"frostfang": {"name": "Frostfang", "w": 4096, "h": 3072, "seed": 71, "type": "tundra", "weather": "snow",
+		"den": Vector2(600, 2400), "landmark": Vector2(2000, 1400),
+		"herds": [{"at": Vector2(3000, 900), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(3300, 2300), "n": 6, "sp": "elk", "weak": 2}],
+		"mud": [], "posts": [Vector2(1400, 2700), Vector2(2500, 2300), Vector2(1000, 1100), Vector2(3500, 1500)], "rivals": []},
+	"whiteout": {"name": "Whiteout Pass", "w": 6144, "h": 4608, "seed": 83, "type": "tundra", "weather": "blizzard",
+		"den": Vector2(800, 3700), "landmark": Vector2(3000, 2300),
+		"herds": [{"at": Vector2(4600, 1200), "n": 7, "sp": "elk", "weak": 3}, {"at": Vector2(1800, 1100), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(5000, 3400), "n": 6, "sp": "deer", "weak": 2}],
+		"mud": [], "posts": [Vector2(1700, 3300), Vector2(2800, 3600), Vector2(3900, 2000), Vector2(1500, 2000)], "rivals": []},
+	"icefield": {"name": "Glassmere Ice", "w": 6144, "h": 4608, "seed": 97, "type": "ice", "weather": "snow",
+		"den": Vector2(900, 3600), "landmark": Vector2(3200, 2000),
+		"herds": [{"at": Vector2(4800, 1000), "n": 8, "sp": "elk", "weak": 3}, {"at": Vector2(2200, 800), "n": 6, "sp": "deer", "weak": 2}, {"at": Vector2(5000, 3300), "n": 5, "sp": "bison", "weak": 2}],
+		"mud": [], "posts": [Vector2(1800, 3100), Vector2(2800, 3400), Vector2(4000, 2500), Vector2(1600, 1700), Vector2(4600, 1700)],
+		"rivals": [{"at": Vector2(4300, 2600), "n": 2, "boss": false}]},
+	# The duel: no herds, the pack watches, the alpha waits at Howl Point.
+	"moonfall": {"name": "Moonfall", "w": 4096, "h": 3072, "seed": 109, "type": "hills", "night": true,
+		"den": Vector2(700, 2500), "landmark": Vector2(2100, 1500),
+		"herds": [], "mud": [], "posts": [Vector2(1400, 2100)],
+		"rivals": [{"at": Vector2(2100, 1500), "n": 1, "alpha": true}]},
 }
 
 # ---------- campaign missions ----------
@@ -160,39 +192,128 @@ const MAPS := {
 ## star; the third is for losing no wolf. "reward" is renown for a first win (replays
 ## pay a third), +10 for each star above the first.
 const MISSIONS := [
-	{"id": "m01", "map": "valley", "title": "First Tracks",
-		"brief": "You are the smallest of the pack. Find a weak deer and show you can hunt. Use Sense to read the herd.",
-		"objectives": [{"t": "hunt", "n": 1, "sp": "deer"}], "par": 240, "reward": 60},
-	{"id": "m02", "map": "valley", "title": "The Limping Elk",
-		"brief": "The herd is on the far slope. One elk limps. Your nose will find it; your pack will wait for your signal.",
-		"objectives": [{"t": "hunt", "n": 2}, {"t": "mark", "n": 2}], "par": 420, "reward": 70},
-	{"id": "m03", "map": "flats", "title": "Driftwood Flats",
-		"brief": "A new land of rivers and mud. Learn it by walking it, and feed the pack while you do.",
-		"objectives": [{"t": "scout", "pct": 50}, {"t": "hunt", "n": 2}], "par": 540, "reward": 90},
-	{"id": "m04", "map": "flats", "title": "Scent Borders",
-		"brief": "Another pack hunts here. Mark your borders, and drive off any wolf that will not respect them.",
-		"objectives": [{"t": "mark", "n": 4}, {"t": "rivals", "n": 3}], "par": 600, "reward": 100},
-	{"id": "m05", "map": "pines", "title": "Hollow Pines",
-		"brief": "Old forest, deep elk country. Lead the pack to the Howl Point, then feed it.",
-		"objectives": [{"t": "reach"}, {"t": "hunt", "n": 3, "sp": "elk"}], "par": 600, "reward": 110},
-	{"id": "m06", "map": "pines", "title": "Night Raid",
-		"brief": "Raiders come for the den at night. Hold the den until dawn: every wolf you drive off is a wolf that cannot bite your pack.",
-		"objectives": [{"t": "defend", "secs": 150}], "par": 150, "reward": 140,
+	# ---- Act I: the pup. Sable, the alpha, calls the orders; you keep up and learn. ----
+	{"id": "c01", "act": 1, "rank": 0, "map": "valley", "title": "First Steps", "guide": true,
+		"intro": "Spring in Stonewater Valley. You are the smallest of the pack, and the pack is moving. Sable, the alpha, walks ahead. Keep up.",
+		"brief": "Follow the alpha's calls. Run when she runs: the glowing scent line shows the way.",
+		"outro": "Sable looks back and nods once. A pup who can run can learn the rest.",
+		"orders": [
+			{"k": "go", "at": Vector2(1500, 2250), "r": 190.0, "text": "Sable: to the old pine! Keep up."},
+			{"k": "go", "at": Vector2(2000, 1800), "r": 200.0, "text": "Sable: sprint! Hold Shift and run to the stones."},
+			{"k": "go", "at": Vector2(2100, 1500), "r": 230.0, "text": "Sable: up to Howl Point. Climb."},
+			{"k": "hold", "at": Vector2(2100, 1500), "r": 260.0, "secs": 3.0, "text": "Sable: wait here. Listen to the valley."}],
+		"objectives": [{"t": "orders"}], "par": 150, "reward": 50},
+	{"id": "c02", "act": 1, "rank": 0, "map": "valley", "title": "First Bite", "guide": true,
+		"intro": "Smell the wind. Somewhere on the far slope there is a herd, and you are old enough to be hungry.",
+		"brief": "Learn to follow a scent and to bite. Sable drives the herd; you finish the weak one.",
+		"outro": "Your first meal for the pack. Sable lets you eat first, the highest honour a pup can have.",
+		"orders": [
+			{"k": "go", "at": Vector2(2300, 1700), "r": 220.0, "text": "Sable: low and quiet. To the ridge."},
+			{"k": "spot", "n": 1, "text": "Sable: nose up! Press Sense (E) and follow the glowing scent to the herd."},
+			{"k": "bite", "n": 1, "text": "Sable: the weak one lags. Run it down, then hold Bite!"}],
+		"objectives": [{"t": "orders"}], "par": 240, "reward": 50},
+	{"id": "c03", "act": 1, "rank": 0, "map": "frostfang", "title": "Snow Pup", "guide": true,
+		"intro": "Winter comes early to Frostfang. Snow muffles everything but scent, and scent is a trail you can see.",
+		"brief": "Follow the scent trail through the snow, find the herd and take your first prey of the winter.",
+		"outro": "Your paws are numb and your belly is full. When the thaw comes, Sable says you will scout.",
+		"orders": [
+			{"k": "go", "at": Vector2(1500, 1900), "r": 220.0, "text": "Sable: stay in my tracks. The snow is deep."},
+			{"k": "spot", "n": 1, "text": "Sable: Sense (E). The glowing line is the herd's scent. Follow it."},
+			{"k": "bite", "n": 1, "text": "Sable: the weak ones fall behind in snow. Bite!"}],
+		"objectives": [{"t": "orders"}], "par": 300, "reward": 50},
+	# ---- Act II: the scout. Search for a meal, then report back to the pack. ----
+	{"id": "c04", "act": 2, "rank": 1, "map": "flats", "title": "Nose Up", "hunger": 25,
+		"intro": "The pack is thin and hungry. Sable sends you out alone: find the herd, then come home and howl so the others can hunt.",
+		"brief": "Find a herd with your nose (Sense, E), then report back at the den with a Howl (Q).",
+		"outro": "The pack runs where you pointed, and comes home fed. Dart lowers her head as you pass.",
+		"objectives": [{"t": "spot", "n": 1}, {"t": "report"}], "par": 420, "reward": 80},
+	{"id": "c05", "act": 2, "rank": 1, "map": "pines", "title": "The Long Trail", "hunger": 30,
+		"intro": "The elk have left the valley. Hollow Pines is old forest, and the herds could be anywhere. Use the trails, and your nose.",
+		"brief": "Find two herds, map a third of the land, and report back to the den.",
+		"outro": "Three days of tracking. The pack eats on your word now.",
+		"objectives": [{"t": "spot", "n": 2}, {"t": "scout", "pct": 35}, {"t": "report"}], "par": 600, "reward": 80},
+	{"id": "c06", "act": 2, "rank": 1, "map": "whiteout", "title": "Whiteout", "hunger": 20,
+		"intro": "A blizzard swallows Whiteout Pass. You cannot see ten wolf-lengths. Scent is all you have, and it lies in the wind.",
+		"brief": "In the whiteout, Sense is your eyes. Light the scent trail, find the herds, and bring the news home.",
+		"outro": "You come home white to the ears. Sable says nothing, then touches her nose to yours.",
+		"objectives": [{"t": "spot", "n": 2}, {"t": "report"}], "par": 600, "reward": 90},
+	# ---- Act III: the support wolf. The alpha calls the plays: flank, cut off, strike. ----
+	{"id": "c07", "act": 3, "rank": 2, "map": "flats", "title": "Flank Left",
+		"intro": "You are no pup now. Sable puts you on the line: a wolf who goes where the alpha points, and goes fast.",
+		"brief": "Follow Sable's calls: flank wide, cut across, and bite what turns.",
+		"outro": "The herd broke exactly where Sable wanted it. A pack is one animal with many legs.",
+		"orders": [
+			{"k": "go", "at": Vector2(2400, 2200), "r": 230.0, "text": "Sable: move up with the pack."},
+			{"k": "flank", "side": 1, "r": 190.0, "text": "Sable: flank wide on the left! I push from the front."},
+			{"k": "bite", "n": 1, "text": "Sable: now! Take the one that turns."},
+			{"k": "flank", "side": -1, "r": 190.0, "text": "Sable: swing right. Cut across them!"},
+			{"k": "bite", "n": 1, "text": "Sable: finish it."}],
+		"objectives": [{"t": "orders"}], "par": 480, "reward": 80},
+	{"id": "c08", "act": 3, "rank": 2, "map": "scree", "title": "Cut Them Off",
+		"intro": "The scree is steep, and the herd knows it. Run them downhill and there is no catching them. Get ahead.",
+		"brief": "Get ahead of the herd and cut off its escape. The alpha tells you where.",
+		"outro": "They had nowhere left to run. You learned to be where the prey is going, not where it is.",
+		"orders": [
+			{"k": "go", "at": Vector2(2400, 3000), "r": 230.0, "text": "Sable: up the scree, quietly."},
+			{"k": "cut", "r": 200.0, "text": "Sable: get ahead of them! Cut off the ridge."},
+			{"k": "bite", "n": 1, "text": "Sable: they are boxed in. Strike!"},
+			{"k": "flank", "side": -1, "r": 200.0, "text": "Sable: round the rocks, left side."},
+			{"k": "bite", "n": 1, "text": "Sable: one more for the den."}],
+		"objectives": [{"t": "orders"}], "par": 600, "reward": 85},
+	{"id": "c09", "act": 3, "rank": 2, "map": "pines", "title": "Night Raid",
+		"intro": "Raiders come for the den at night. The alpha cannot be everywhere, and she needs a wolf she can trust at her flank.",
+		"brief": "Hold the den until dawn: every wolf you drive off is a wolf that cannot bite your pack.",
+		"outro": "Dawn. The den stands. Sable looks at the blood on your muzzle, and does not tell you to wipe it.",
+		"objectives": [{"t": "defend", "secs": 150}], "par": 150, "reward": 90,
 		"waves": [[12, 2, false], [55, 3, false], [100, 3, false]]},
-	{"id": "m07", "map": "scree", "title": "Thunder on the Scree",
-		"brief": "A bison herd on the mountain. No lone wolf takes one. Drive it, flank it, and strike together.",
-		"objectives": [{"t": "hunt", "n": 1, "sp": "bison"}, {"t": "hunt", "n": 2}], "par": 720, "reward": 150},
-	{"id": "m08", "map": "ridge", "title": "Ash and Green",
-		"brief": "The burnt ridge is growing back, and Ashmaw scouts are hunting it. Mark it as yours.",
-		"objectives": [{"t": "mark", "n": 5}, {"t": "rivals", "n": 5}], "par": 720, "reward": 160},
-	{"id": "m09", "map": "marsh", "title": "Night Siege",
-		"brief": "Ashmaw attacks the den from every side. Guard it, and keep the pack together in the fog.",
-		"objectives": [{"t": "defend", "secs": 200}], "par": 200, "reward": 180,
+	{"id": "c10", "act": 3, "rank": 2, "map": "icefield", "title": "Frozen Lake",
+		"intro": "Glassmere has frozen from shore to shore. The elk will slide on it. Wolves have claws, and a plan.",
+		"brief": "Cut the herd off from the shore and let the ice do the rest. Paws slip on the ice: plan your turns.",
+		"outro": "The elk slid and scattered like dropped sticks. Sable looks at you with something new: a measuring look.",
+		"orders": [
+			{"k": "go", "at": Vector2(2600, 2800), "r": 240.0, "text": "Sable: careful, the lake is ice. Paws slip."},
+			{"k": "cut", "r": 220.0, "text": "Sable: cut them off from the shore! They slip, we do not."},
+			{"k": "bite", "n": 1, "text": "Sable: strike while they are down!"},
+			{"k": "flank", "side": 1, "r": 220.0, "text": "Sable: round the pressure ridge."},
+			{"k": "bite", "n": 1, "text": "Sable: the winter is long. Feed the pack."}],
+		"objectives": [{"t": "orders"}], "par": 600, "reward": 95},
+	# ---- Act IV: the challenge. Beat the alpha and the pack is yours. ----
+	{"id": "c11", "act": 4, "rank": 3, "map": "moonfall", "title": "Blood Moon", "duel": true,
+		"intro": "A pack has two kinds of wolves: those who follow, and one who leads. Sable is strong, and old, and this winter was hard. The pack is watching. Challenge her at Howl Point.",
+		"brief": "Face Sable at Howl Point. Dodge her lunges, bite when she overreaches, and make her yield. Do not kill her: a leader needs a pack that will follow.",
+		"outro": "She lowers her head. The pack goes silent. Then, one by one, they howl for you.",
+		"objectives": [{"t": "duel"}], "par": 300, "reward": 150},
+	# ---- Act V: the alpha. Lead the pack; direct the hunt. ----
+	{"id": "c12", "act": 5, "rank": 4, "map": "valley", "title": "The Pack Is Yours",
+		"intro": "A new leader's first hunt. Hold Howl (Q) to open the wheel: Drive, Flank, Strike. The pack will do as you say. Choose well.",
+		"brief": "Lead the hunt: Drive to tire the prey, Flank to cut it off, Strike when it can be held. Bring down two animals.",
+		"outro": "They hunt as one. They hunt as you do.",
+		"objectives": [{"t": "hunt", "n": 2}], "par": 360, "reward": 100},
+	{"id": "c13", "act": 5, "rank": 4, "map": "ridge", "title": "Borders",
+		"intro": "Ashmaw wolves are testing your borders. A leader marks the land, and answers whoever will not respect it.",
+		"brief": "Mark five scent posts and drive off the Ashmaw wolves. Keep the pack together with Guard.",
+		"outro": "The ridge smells of Stonewater again.",
+		"objectives": [{"t": "mark", "n": 5}, {"t": "rivals", "n": 5}], "par": 720, "reward": 110},
+	{"id": "c14", "act": 5, "rank": 4, "map": "frostfang", "title": "Winter Pack", "hunger": 30,
+		"intro": "Deep winter. Many mouths to feed. A good alpha leads the hunt, and never eats before the pack.",
+		"brief": "Follow the scent trail through the snow and bring down four animals before the pack starves.",
+		"outro": "Snow on every back, and every belly full. This is what leading means.",
+		"objectives": [{"t": "hunt", "n": 4}], "par": 600, "reward": 120},
+	{"id": "c15", "act": 5, "rank": 4, "map": "marsh", "title": "Night Siege",
+		"intro": "Ashmaw attacks the den from every side, in the fog. This is the night the old alpha trained you for.",
+		"brief": "Guard the den and keep the pack together in the fog.",
+		"outro": "Ashmaw runs home beaten. Sable, at your shoulder, howls first.",
+		"objectives": [{"t": "defend", "secs": 200}], "par": 200, "reward": 130,
 		"waves": [[10, 3, false], [50, 3, false], [95, 4, false], [140, 4, true]]},
-	{"id": "m10", "map": "stonewater", "title": "Stonewater",
-		"brief": "Home again, and all of it now yours to see. Break the Ashmaw line, face Skarn, and bring the valley back.",
-		"objectives": [{"t": "rivals", "n": 6}, {"t": "hunt", "n": 2}], "par": 900, "reward": 220},
+	{"id": "c16", "act": 5, "rank": 4, "map": "stonewater", "title": "Stonewater",
+		"intro": "Skarn, alpha of Ashmaw, wants the valley. This is the last winter of the old fight. Break his line, and bring the valley back.",
+		"brief": "Break the Ashmaw line, face Skarn, and keep the valley.",
+		"outro": "Skarn runs. The valley is yours, and the howl carries on.",
+		"objectives": [{"t": "rivals", "n": 6}, {"t": "hunt", "n": 2}], "par": 900, "reward": 150},
 ]
+
+## Act names for the Campaign card.
+const ACTS := {1: "I · The Pup", 2: "II · The Scout", 3: "III · The Pack", 4: "IV · The Challenge", 5: "V · The Alpha"}
 
 static func mission(id: String) -> Dictionary:
 	for m in MISSIONS:
@@ -238,6 +359,8 @@ static func quick_setup(type_id: String, role: String, seed_v: int) -> Dictionar
 		species = ["elk", "bison", "deer"]
 	elif type_id == "marsh":
 		species = ["deer", "deer", "elk"]
+	elif type_id == "tundra" or type_id == "ice":
+		species = ["elk", "deer", "bison"]
 	for i in 3:
 		var sp: String = species[i % species.size()]
 		var at := _spot(r, w, h, taken, 800.0, Rect2(w * 0.40, h * 0.10, w * 0.55, h * 0.78))
@@ -288,6 +411,8 @@ static func quick_setup(type_id: String, role: String, seed_v: int) -> Dictionar
 			objectives = [{"t": "hunt", "n": 3}, {"t": "mark", "n": 3}, {"t": "rivals", "n": n_riv}]
 			title = "Lead the Pack"
 			brief = "You are the leader. Feed the pack, mark the border, and drive off anyone who tests it."
+	if MAP_TYPES[type_id].get("snowy", type_id == "tundra" or type_id == "ice"):
+		map["weather"] = "snow"
 	var mission := {"id": "quick", "map": "quick", "title": title, "brief": brief, "objectives": objectives,
 		"par": 330, "reward": 0}
 	return {"map": map, "mission": mission, "rank": QUICK_RANK, "role": role, "type": type_id, "seed": seed_v}
@@ -319,3 +444,7 @@ static func quick_roster(role: String) -> Array:
 	if role != "leader":
 		out.append("leader")
 	return out
+
+## The pack role the hero plays at a rank (campaign): pup follows, scout searches, support flanks...
+static func campaign_role(rank_i: int) -> String:
+	return String(RANK_ROLES[clampi(rank_i, 0, RANK_ROLES.size() - 1)])

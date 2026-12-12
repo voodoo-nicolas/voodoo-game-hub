@@ -13,6 +13,9 @@ uniform float sea = 0.3;
 uniform float rock = 0.8;
 uniform float relief = 90.0;      // how tall the hills look
 uniform float face_k = 0.008;     // ledge drop per texel of rock wall (smaller = taller walls)
+uniform float snowy = 0.0;       // 1 = snow lies on the ground (winter maps)
+uniform float frozen = 0.0;      // 1 = water is ice
+uniform float night = 0.0;       // 1 = moonlit
 uniform float snow = 0.0;         // 1 = cap the high peaks with snow
 uniform vec3 c_deep : source_color;
 uniform vec3 c_shallow : source_color;
@@ -139,6 +142,16 @@ void fragment() {
 			float foam = smoothstep(0.08, 0.0, depth) * (0.6 + 0.4 * sin(t * 2.0 + wp.x * 0.5 + wp.y * 0.3));
 			col = mix(col, vec3(0.92, 0.96, 1.0), foam * 0.55);
 			diff = 0.85 + 0.15 * wn.z;
+			if (frozen > 0.5) {
+				// Ice: pale blue glass, long cracks and a hard glint instead of waves and foam.
+				float crack = smoothstep(0.012, 0.0, abs(fbm(wp * 0.05) - 0.5)) * 0.22 + smoothstep(0.008, 0.0, abs(fbm(wp * 0.11 + 4.0) - 0.5)) * 0.15;
+				vec3 ice = mix(vec3(0.78, 0.88, 0.94), vec3(0.58, 0.74, 0.86), smoothstep(0.0, 1.0, depth) * 0.6);
+				ice *= 0.92 + 0.12 * fbm(wp * 0.3);
+				ice = mix(ice, vec3(0.95, 0.99, 1.0), crack);
+				float gl = pow(max(dot(reflect(-sun, normalize(vec3((fbm(wp * 0.4) - 0.5) * 0.12, (fbm(wp * 0.4 + 7.0) - 0.5) * 0.12, 1.0))), view), 0.0), 40.0);
+				col = ice + vec3(1.0) * gl * 0.5 * sh;
+				diff = 0.9;
+			}
 			// Waterfall: water running down a ledge turns to white streaks falling south.
 			float fall = max(smoothstep(0.25, 0.5, slope), face_raw);
 			float streak = smoothstep(0.35, 0.8, fbm(vec2(wp.x * 2.2, wp.y * 0.35 - t * 3.0)));
@@ -169,6 +182,14 @@ void fragment() {
 		float tr = smoothstep(0.35, 0.7, inf.g + (fbm(wp * 1.4) - 0.5) * 0.3);
 		col = mix(col, c_trail * (0.8 + 0.35 * fbm(wp * 2.5)), tr * 0.9);
 		col *= 1.0 - 0.2 * smoothstep(0.0, 0.05, wet);
+		// Winter: snow lies on the flat ground, thinner on steep rock, in the trodden trail
+		// and under the pines; drifts and wind ripples break it up.
+		if (snowy > 0.5) {
+			float drift = 0.88 + 0.12 * fbm(wp * 0.35) + 0.05 * sin(wp.x * 0.5 + fbm(wp * 0.2) * 6.0);
+			float cover = 1.0 - smoothstep(0.35, 0.65, slope) * 0.75;
+			cover *= 1.0 - tr * 0.55 - inf.b * 0.25;
+			col = mix(col, vec3(0.93, 0.96, 1.0) * drift, clamp(cover, 0.0, 1.0) * 0.92);
+		}
 	}
 
 	// Lighting: sun + sky ambient, with soft cast shadows.
@@ -206,5 +227,8 @@ void fragment() {
 
 	vec2 q = SCREEN_UV - 0.5;
 	lit *= (1.0 - 0.6 * dot(q, q)) * vec3(0.97, 0.99, 1.03);
+	if (night > 0.5) {
+		lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.59, 0.11))) * vec3(0.55, 0.7, 1.15), 0.7) * 0.62;
+	}
 	COLOR = vec4(lit, 1.0);
 }

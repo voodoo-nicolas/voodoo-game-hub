@@ -10,13 +10,18 @@ extends RefCounted
 
 const TerrainGen = preload("res://scripts/games/wolf_pack/terrain_gen.gd")
 const Data = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
+## Ground, water, cliffs, forest and snow (2026-12-12 world-gen pass: recipes per map type).
+const T = preload("res://scripts/games/wolf_pack/wolf_pack_terrain.gd")
 
 const TCELL := 32.0
 ## Climbing slows everybody, running downhill is a little faster; max_slope in the
 ## terrain options keeps every hill crossable (no cliffs).
-const UPHILL := 7.0                # speed lost per unit of height climbed per cell
-const SLOPE_MIN := 0.65            # steepest climb still keeps this share of the speed
-const SLOPE_MAX := 1.12            # steepest run downhill
+const UPHILL := 3.0                # speed lost per unit of height climbed per terrain cell (64 px)
+const SLOPE_MIN := 0.7             # steepest climb still keeps this share of the speed
+const SLOPE_MAX := 1.15            # steepest run downhill
+const WADE := 0.72                 # shallow water
+const SWIM := 0.5                  # deep water
+const DEEP_SNOW := 0.94            # off the trodden trail on a snowy map
 const CHUNK := 1024.0
 
 ## Life stages (design §6). hp, bite, speed factor, stamina.
@@ -27,15 +32,19 @@ const STAGES := {
 	"leader": {"hp": 130.0, "bite": 16.0, "speed": 1.05, "stamina": 120.0, "scale": 1.1},
 	"elder": {"hp": 110.0, "bite": 14.0, "speed": 0.95, "stamina": 90.0, "scale": 1.1},
 }
-const TROT := 230.0
-const SPRINT_MULT := 1.5
-const SPRINT_COST := 28.0          # stamina per second
+## Pace (2026-12-12, owner: "fast paced"): the old trot was 230 px/s and a deer ran 360, so a hunt
+## was a slow walk after a sprinter. Now a trot is 330, a sprint 545 and prey is quicker too, but
+## it tires faster, so a chase is ten hard seconds, not forty.
+const TROT := 330.0
+const SPRINT_MULT := 1.65
+const SPRINT_COST := 30.0          # stamina per second
 const STAM_REGEN := 16.0
 const SENSE_TIME := 4.0
 const SENSE_SHORT := 2.5           # before the Tracker rank
-const SENSE_COOLDOWN := 9.0
+const SENSE_COOLDOWN := 7.0
+const SCENT_SHOW := 14.0           # how long the scent trail stays lit after a Sense
 
-const ELK_DRAIN := 12.0            # stamina per second while fleeing
+const ELK_DRAIN := 15.0            # stamina per second while fleeing
 const ELK_REGEN := 7.0
 const TIRED_AT := 0.4              # fraction of stamina at which a bite can hold
 
@@ -49,6 +58,8 @@ const ROLES := {
 }
 ## What the hero's own role changes (Quick Mission). Missing keys = 1.0 (fog = radius in cells).
 const ROLE_MODS := {
+	"pup": {"fog": 8, "stam": 1.0},                     # Campaign acts I: follows the alpha's orders
+	"support": {"speed": 1.04, "stam": 1.15, "bite": 1.1, "fog": 8},   # Campaign act III: flanks and cuts off on orders
 	"leader": {"fog": 7},
 	"chaser": {"speed": 1.1, "stam": 1.3, "bite": 0.8, "fog": 8},
 	"attacker": {"speed": 0.98, "bite": 1.4, "fog": 7},
@@ -56,7 +67,7 @@ const ROLE_MODS := {
 }
 const RIVAL_HP := 60.0
 const BOSS_HP := 260.0
-const RIVAL_SPEED := 250.0
+const RIVAL_SPEED := 340.0
 const WOLF_DOWN_SECS := 9.0
 
 var rng := RandomNumberGenerator.new()
@@ -116,6 +127,24 @@ var sprinting := false
 var auto_t: float = 0.0
 var hero_bite_t: float = 0.0
 var _next_rival: int = 0
+var terrain = null                # wolf_pack_terrain.gd: ground, water, cliffs, forest, snow
+var weather := ""                 # "", "snow" or "blizzard" (the game draws the flakes; blizzards hide the land)
+## Orders (Campaign acts I-III): the alpha calls them one after another.
+## {k: go|bite|flank|cut|hold|spot|report, at: Vector2 (go / hold), r: radius px, n, sp, secs, text}
+var orders: Array = []
+var order_i: int = 0
+var order_t: float = 0.0          # progress seconds (hold)
+var order_kills0: int = 0         # kills when the order began
+var order_target: int = -1
+var order_count: int = 0          # orders finished (for the objective)
+var spotted := {}                 # herd group -> true once the hero came near
+var howled_t: float = 0.0         # a Howl tap this recently counts as a report
+var reported := false
+var alpha_yield := false          # the duel: the alpha gave way
+var scent_t: float = 0.0          # trail lit for this long
+var scent := {"pts": PackedVector2Array(), "kind": "", "to": Vector2.ZERO}
+var _scent_cd: float = 0.0
+var guide_scent := false          # pup missions: the trail to the goal is always on
 
 ## Builds the world. roster = the packmates' role ids (see ROLES); role = the hero's own.
 func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String, roster: Array) -> void:
@@ -141,12 +170,14 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	relief = float(ty.relief)
 	seed_used = int(map_d.seed)
 	rng.seed = seed_used * 31 + 5
-	hgt = TerrainGen.generate(TGW, TGH, seed_used, ty.opts)
+	hgt = PackedFloat32Array()
+	terrain = T.get_map(map_d)
+	weather = str(map_d.get("weather", "snow" if terrain.snowy else ""))
 	time = 0.0
 	var st: Dictionary = _hero_stats()
 	hero = {"p": den, "v": Vector2.ZERO, "face": Vector2.RIGHT, "hp": st.hp, "max_hp": st.hp,
 		"stam": st.stamina, "max_stam": st.stamina, "down_t": 0.0, "inv": 0.0}
-	hunger = 70.0
+	hunger = float(mission.get("hunger", 70.0))
 	command = "rally"
 	target_id = -1
 	sense_t = 0.0
@@ -172,6 +203,20 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	auto_t = 0.0
 	hero_bite_t = 0.0
 	trails.clear()
+	orders = (mission_d.get("orders", []) as Array).duplicate(true)
+	order_i = 0
+	order_t = 0.0
+	order_kills0 = 0
+	order_target = -1
+	order_count = 0
+	spotted = {}
+	howled_t = 0.0
+	reported = false
+	alpha_yield = false
+	scent_t = 0.0
+	scent = {"pts": PackedVector2Array(), "kind": "", "to": Vector2.ZERO}
+	_scent_cd = 0.0
+	guide_scent = bool(mission_d.get("guide", false))
 	revealed = PackedByteArray()
 	revealed.resize(FOG_W * FOG_H)
 	pack.clear()
@@ -191,7 +236,7 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 			var weak: bool = k < int(hd.get("weak", 2))
 			var ms: float = float(sp.stam_weak) if weak else float(sp.stam)
 			var p: Vector2 = (hd.at as Vector2) + Vector2(rng.randf_range(-260, 260), rng.randf_range(-200, 200))
-			herd.append({"id": aid, "g": gi, "sp": hd.sp, "p": _clamp(p), "v": Vector2.ZERO,
+			herd.append({"id": aid, "g": gi, "sp": hd.sp, "p": terrain.dry_spot(_clamp(p)), "v": Vector2.ZERO,
 				"hp": float(sp.hp_weak) if weak else float(sp.hp), "stam": ms, "max_stam": ms,
 				"weak": weak, "kick_t": 0.0, "prog": 0.0, "alive": true, "flee": false,
 				"wander": rng.randf() * TAU, "home": hd.at})
@@ -199,13 +244,18 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 		gi += 1
 	posts.clear()
 	for pp in map_d.posts:
-		posts.append({"p": pp, "marked": false})
+		posts.append({"p": terrain.dry_spot(pp), "marked": false})
 	rivals.clear()
 	_next_rival = 0
 	for rg in map_d.rivals:
 		for k in int(rg.n):
 			var at: Vector2 = (rg.at as Vector2) + Vector2(rng.randf_range(-120, 120), rng.randf_range(-120, 120))
-			_spawn_rival(at, bool(rg.get("boss", false)) and k == 0, "patrol", rg.at)
+			_spawn_rival(terrain.dry_spot(at), bool(rg.get("boss", false)) and k == 0, "patrol", rg.at)
+			if rg.get("alpha", false):
+				var ar: Dictionary = rivals.back()
+				_make_alpha(ar)
+	if not orders.is_empty():
+		_begin_order(pending_events)
 	raid_points = (map_d.get("raid", []) as Array).duplicate()
 	if raid_points.is_empty():
 		var x: float = W - 90.0 if den.x < W / 2.0 else 90.0
@@ -243,22 +293,60 @@ func animal(id: int) -> Dictionary:
 func elk(id: int) -> Dictionary:
 	return animal(id)
 
+## Bog, or shallow / deep water that is not ice (older maps kept `mud` rectangles).
 func in_mud(p: Vector2) -> bool:
 	for r in mud:
 		if (r as Rect2).has_point(p):
 			return true
-	return false
+	return terrain != null and not terrain.frozen and terrain.water_at(p) > 0.06
+
+## On ice: a frozen river or lake (slippery: the speed eases in and out slowly).
+func on_ice(p: Vector2) -> bool:
+	return terrain != null and terrain.frozen and terrain.water_at(p) > 0.06
+
+## Speed factor of the ground: dry 1, wading WADE, swimming SWIM, deep snow off the trail.
+func ground_speed(p: Vector2) -> float:
+	if terrain == null:
+		return 1.0
+	for r in mud:
+		if (r as Rect2).has_point(p):
+			return 0.85
+	var w: float = terrain.water_at(p)
+	if w > 0.06:
+		if terrain.frozen:
+			return 0.97
+		return SWIM if w > 0.45 else WADE
+	if terrain.snowy and terrain.trail_at(p) < 0.35:
+		return DEEP_SNOW
+	return 1.0
 
 ## Ground height 0..1 at a world point.
 func height_at(p: Vector2) -> float:
-	return TerrainGen.sample(hgt, TGW, TGH, p.x / TCELL - 0.5, p.y / TCELL - 0.5)
+	return terrain.height_at(p) if terrain != null else 0.0
 
 ## Speed factor for moving along dir at p: uphill slows, downhill helps a little.
 func slope_mult(p: Vector2, dir: Vector2) -> float:
-	if hgt.is_empty() or dir.length() < 0.01:
+	if terrain == null or dir.length() < 0.01:
 		return 1.0
-	var g := TerrainGen.gradient(hgt, TGW, TGH, p.x / TCELL - 0.5, p.y / TCELL - 0.5)
-	return clampf(1.0 - g.dot(dir.normalized()) * UPHILL, SLOPE_MIN, SLOPE_MAX)
+	var c: float = terrain.climb(p, p + dir.normalized() * T.CELL)
+	return clampf(1.0 - c * UPHILL * 3.0, SLOPE_MIN, SLOPE_MAX)
+
+## Moves p by v*dt over the ground. Cliffs (going up) stop prey; wolves scramble up slowly
+## (no wolf gets stuck in a hollow). A blocked move slides along the cliff.
+func _move(p: Vector2, v: Vector2, delta: float, can_climb: bool) -> Vector2:
+	var np := _clamp(p + v * delta)
+	if terrain == null:
+		return np
+	var c: float = terrain.climb(p, np)
+	if c <= T.CLIFF_SLOPE:
+		return np
+	if can_climb:
+		return _clamp(p + v * delta * 0.3)
+	for alt in [Vector2(v.x, 0.0), Vector2(0.0, v.y)]:
+		var ap := _clamp(p + alt * delta)
+		if terrain.climb(p, ap) <= T.CLIFF_SLOPE:
+			return ap
+	return p
 
 ## The animal the pack goes for: the nearest to `from`, weak ones count as closer.
 func pick_target(from: Vector2, reach: float = 700.0) -> int:
@@ -307,6 +395,8 @@ func sense() -> bool:
 	if sense_cd > 0.0 or over:
 		return false
 	sense_t = _sense_time()
+	scent_t = SCENT_SHOW
+	_scent_cd = 0.0
 	var cd: float = SENSE_COOLDOWN * (0.7 if has_ability("wisdom") else 1.0) * float((ROLE_MODS[role] as Dictionary).get("sense_cd", 1.0))
 	sense_cd = cd + sense_t
 	return true
@@ -328,12 +418,16 @@ func step(delta: float, inp: Dictionary) -> Array:
 	pounce_cd = maxf(0.0, pounce_cd - delta)
 	hero_bite_t = maxf(0.0, hero_bite_t - delta)
 	hunger = maxf(0.0, hunger - 0.35 * delta)
+	howled_t = maxf(0.0, howled_t - delta)
 	_auto_command(delta)
+	_orders(delta, ev)
 	_waves(ev)
 	_hero(delta, inp, ev)
 	_pack(delta, ev)
 	_herd(delta, ev)
 	_rivals(delta, ev)
+	_spot_check(ev)
+	_scent(delta)
 	_posts(ev)
 	_reveal()
 	_check(ev)
@@ -345,16 +439,31 @@ func _regen_mult() -> float:
 ## When the hero is not the leader, a packmate (Sable) calls the hunt: Drive while the
 ## prey is fresh, Flank as it tires, Strike when it can be held, Guard against rivals.
 func _auto_command(delta: float) -> void:
-	if role == "leader":
+	if role == "leader" and orders.is_empty():
 		return
 	auto_t -= delta
 	if auto_t > 0.0:
 		return
 	auto_t = 1.2
 	var rv: Dictionary = _nearest_rival(hero.p, 600.0)
-	if not rv.is_empty():
+	if not rv.is_empty() and not bool(rv.get("alpha", false)):
 		_auto_set("guard")
 		return
+	if not orders.is_empty() and order_i < orders.size():
+		match str(orders[order_i].k):
+			"go", "report":
+				_auto_set("rally")
+				return
+			"hold":
+				_auto_set("hold")
+				return
+			"spot":
+				_auto_set("scout")
+				return
+			"flank", "cut":
+				target_id = order_target
+				_auto_set("flank")
+				return
 	if target_id != -1:
 		var cur: Dictionary = animal(target_id)
 		if cur.is_empty() or not cur.alive or cur.p.distance_to(hero.p) > 1000.0:
@@ -397,8 +506,7 @@ func _hero(delta: float, inp: Dictionary, ev: Array) -> void:
 	var sprint: bool = bool(inp.get("sprint", false)) and has_ability("sprint") and h.stam > 1.0 and mv.length() > 0.5
 	sprinting = sprint
 	var spd: float = TROT * st.speed * mv.length() * (SPRINT_MULT if sprint else 1.0)
-	if in_mud(h.p):
-		spd *= 0.85
+	spd *= ground_speed(h.p)
 	spd *= slope_mult(h.p, mv)
 	if hold_id != -1:
 		spd *= 0.15
@@ -408,8 +516,10 @@ func _hero(delta: float, inp: Dictionary, ev: Array) -> void:
 		h.stam = minf(h.max_stam, h.stam + STAM_REGEN * _regen_mult() * delta)
 	if mv.length() > 0.05:
 		h.face = mv.normalized()
-	h.v = (h.v as Vector2).lerp(mv.normalized() * spd if mv.length() > 0.05 else Vector2.ZERO, minf(1.0, delta * 7.0))
-	h.p = _clamp(h.p + h.v * delta)
+	# On ice the paws slide: the speed eases in and out slowly.
+	var grip: float = 2.6 if on_ice(h.p) else 8.0
+	h.v = (h.v as Vector2).lerp(mv.normalized() * spd if mv.length() > 0.05 else Vector2.ZERO, minf(1.0, delta * grip))
+	h.p = _move(h.p, h.v, delta, true)
 	# The chaser role wears prey down just by running them: the hero does it too.
 	if role == "chaser":
 		for e in herd:
@@ -541,7 +651,7 @@ func _nearest_rival(from: Vector2, reach: float) -> Dictionary:
 	var best: Dictionary = {}
 	var bd := reach
 	for r in rivals:
-		if r.alive and r.mode != "flee":
+		if r.alive and r.mode != "flee" and r.mode != "yield":
 			var d: float = r.p.distance_to(from)
 			if d < bd:
 				bd = d
@@ -565,6 +675,13 @@ func _pack(delta: float, _ev: Array) -> void:
 			continue
 		var r: Dictionary = ROLES[w.role]
 		w.biting = false
+		if bool(mission.get("duel", false)):
+			# The pack watches the duel from a ring round the arena and does not take sides.
+			var ring: Vector2 = landmark + Vector2.RIGHT.rotated(TAU * float(slot) / float(maxi(1, pack.size())) + 0.4) * 360.0
+			var tw: Vector2 = ring - w.p
+			w.v = (w.v as Vector2).lerp(tw.normalized() * minf(TROT * 1.2, tw.length() * 3.0), minf(1.0, delta * 5.0))
+			w.p = _move(w.p, w.v, delta, true)
+			continue
 		var eff: float = (1.2 if command == r.natural else 1.0) * wise
 		var goal: Vector2 = _formation(h, slot)
 		var sprinting_w := false
@@ -600,11 +717,19 @@ func _pack(delta: float, _ev: Array) -> void:
 				# Stay tight round the leader; the guardian takes the front.
 				var ang: float = TAU * float(slot) / float(maxi(1, pack.size())) + 0.6
 				goal = h.p + Vector2.RIGHT.rotated(ang) * (110.0 if w.role == "guardian" else 150.0)
+		# Sable, the alpha, runs ahead to the place she has just called (acts I-III).
+		if w.role == "leader" and not orders.is_empty() and order_i < orders.size():
+			var mk = order_marker()
+			if mk != null:
+				goal = (mk as Vector2) + Vector2(80.0, -60.0)
+				sprinting_w = w.p.distance_to(goal) > 320.0
 		# Rival wolves in reach pull a wolf off whatever it was doing (not on Hold, not the scout).
 		var reach := 80.0 if cmd == "hold" else (420.0 if (cmd == "guard" or w.role == "guardian") else 260.0)
 		if w.role == "scout":
 			reach = minf(reach, 160.0)
 		var rv: Dictionary = _nearest_rival(w.p, reach)
+		if bool(rv.get("alpha", false)):
+			rv = {}
 		var bit_rival := false
 		if not rv.is_empty():
 			goal = rv.p
@@ -621,8 +746,7 @@ func _pack(delta: float, _ev: Array) -> void:
 			w.stam = maxf(0.0, w.stam - SPRINT_COST * 0.55 * delta)
 		else:
 			w.stam = minf(w.max_stam, w.stam + STAM_REGEN * _regen_mult() * delta)
-		if in_mud(w.p):
-			spd *= 0.85
+		spd *= ground_speed(w.p)
 		spd *= slope_mult(w.p, to)
 		var want: Vector2 = to.normalized() * minf(spd, to.length() * 4.0)
 		for o in pack:
@@ -634,7 +758,7 @@ func _pack(delta: float, _ev: Array) -> void:
 		if hd.length() < 46.0 and hd.length() > 0.01:
 			want += hd.normalized() * 90.0
 		w.v = (w.v as Vector2).lerp(want, minf(1.0, delta * 5.0))
-		w.p = _clamp(w.p + w.v * delta)
+		w.p = _move(w.p, w.v, delta, true)
 		# Harry the target and bite it when close.
 		if not bit_rival and not tgt.is_empty() and w.p.distance_to(tgt.p) < 150.0 and cmd in ["drive", "flank", "strike"]:
 			if w.role == "chaser":
@@ -682,7 +806,7 @@ func _herd(delta: float, ev: Array) -> void:
 		for wp in wolves:
 			var d: float = e.p.distance_to(wp)
 			# A trotting wolf is quiet, a sprinting one alarms from further away.
-			var reach: float = float(sp.alert) * (1.0 if hero.v.length() > 260.0 or d < 300.0 else 0.55)
+			var reach: float = float(sp.alert) * (1.0 if hero.v.length() > 380.0 or d < 300.0 else 0.55) * (0.7 if weather == "blizzard" else 1.0)
 			if d < reach:
 				threat += (e.p - wp).normalized() * (reach - d)
 		var want := Vector2.ZERO
@@ -691,7 +815,7 @@ func _herd(delta: float, ev: Array) -> void:
 				e.flee = true
 				alarm = true
 			var factor: float = 0.45 + 0.55 * (e.stam / e.max_stam)
-			var spd: float = float(sp.speed) * factor * (0.6 if in_mud(e.p) else 1.0)
+			var spd: float = float(sp.speed) * factor * ground_speed(e.p) * (0.82 if on_ice(e.p) else 1.0)
 			var dir: Vector2 = threat.normalized()
 			# Healthy herd animals bunch together; the weak one lags (design §5.2).
 			var coh: Vector2 = centre - e.p
@@ -714,7 +838,7 @@ func _herd(delta: float, ev: Array) -> void:
 			if back.length() > 700.0:
 				want += back.normalized() * 40.0
 		e.v = (e.v as Vector2).lerp(want, minf(1.0, delta * 4.0))
-		e.p = _clamp(e.p + e.v * delta)
+		e.p = _move(e.p, e.v, delta, false)
 	_trails(delta)
 	if alarm:
 		ev.append(["alarm"])
@@ -754,6 +878,9 @@ func _rivals(delta: float, ev: Array) -> void:
 	for r in rivals:
 		if not r.alive:
 			continue
+		if bool(r.get("alpha", false)):
+			_alpha_ai(r, delta, ev)
+			continue
 		r.bite_t = maxf(0.0, float(r.bite_t) - delta)
 		r.v = (r.v as Vector2) * maxf(0.0, 1.0 - delta * 6.0)
 		if r.mode == "flee":
@@ -786,7 +913,7 @@ func _rivals(delta: float, ev: Array) -> void:
 				target_w = w
 				on_hero = false
 		var want := Vector2.ZERO
-		var spd: float = RIVAL_SPEED * (0.94 if boss else 1.0) * (0.85 if in_mud(r.p) else 1.0)
+		var spd: float = RIVAL_SPEED * (0.94 if boss else 1.0) * ground_speed(r.p)
 		if bd < aggro:
 			var to: Vector2 = target_p - r.p
 			want = to.normalized() * spd * minf(1.0, to.length() / 40.0)
@@ -810,7 +937,7 @@ func _rivals(delta: float, ev: Array) -> void:
 			if back.length() > 260.0:
 				want += back.normalized() * 60.0
 		want *= slope_mult(r.p, want)
-		r.p = _clamp(r.p + want * delta + (r.v as Vector2) * delta)
+		r.p = _move(r.p, want + (r.v as Vector2), delta, true)
 
 func _nearest_wolf_pos(from: Vector2) -> Vector2:
 	var best: Vector2 = hero.p
@@ -821,6 +948,228 @@ func _nearest_wolf_pos(from: Vector2) -> Vector2:
 			bd = d
 			best = w.p
 	return best
+
+# ---------- the alpha's duel (Campaign act IV) ----------
+
+const ALPHA_HP := 170.0
+
+## The pack's alpha as a rival wolf: she circles, lunges, and gives way at 26% (a yield, not a kill).
+func _make_alpha(r: Dictionary) -> void:
+	r.alpha = true
+	r.max_hp = ALPHA_HP
+	r.hp = ALPHA_HP
+	r.boss = false
+	r.mode = "duel"
+	r.lunge_t = 2.4
+	r.dash_t = 0.0
+	r.dash_dir = Vector2.RIGHT
+	r.side = 1.0 if rng.randf() < 0.5 else -1.0
+
+func _alpha_ai(r: Dictionary, delta: float, ev: Array) -> void:
+	r.bite_t = maxf(0.0, float(r.bite_t) - delta)
+	r.lunge_t = float(r.lunge_t) - delta
+	r.dash_t = maxf(0.0, float(r.dash_t) - delta)
+	r.v = (r.v as Vector2) * maxf(0.0, 1.0 - delta * 6.0)
+	if r.mode == "yield":
+		return
+	if r.hp <= float(r.max_hp) * 0.26:
+		r.mode = "yield"
+		alpha_yield = true
+		ev.append(["alpha_yield", r.p])
+		return
+	if hero.down_t > 0.0:
+		# The hero is down: the alpha rests and gets her breath back.
+		r.hp = minf(float(r.max_hp), float(r.hp) + 6.0 * delta)
+		return
+	var to: Vector2 = hero.p - r.p
+	var d := to.length()
+	if d > 760.0:
+		return      # she waits at Howl Point until the challenger comes close
+	var hurt: float = 1.0 - float(r.hp) / float(r.max_hp)      # more furious as she weakens
+	var want := Vector2.ZERO
+	if r.dash_t > 0.0:
+		want = (r.dash_dir as Vector2) * (680.0 + 120.0 * hurt)
+	elif r.lunge_t <= 0.0 and d < 560.0:
+		r.dash_t = 0.38
+		r.dash_dir = to.normalized()
+		r.lunge_t = rng.randf_range(1.5, 2.5) * (1.0 - 0.3 * hurt)
+		r.side = -float(r.side) if rng.randf() < 0.4 else float(r.side)
+		ev.append(["lunge", r.p])
+	else:
+		# Circle the hero at about 190 px, drifting in and out.
+		var tangent: Vector2 = to.normalized().orthogonal() * float(r.side)
+		var radial: Vector2 = to.normalized() * clampf((d - 190.0) / 190.0, -1.0, 1.0)
+		want = (tangent * 0.9 + radial).normalized() * 330.0
+	if d < 66.0 and r.bite_t <= 0.0:
+		r.bite_t = 0.95
+		_hurt_hero(9.0 + 5.0 * (1.0 if r.dash_t > 0.0 else 0.0), r.p, ev)
+	want *= slope_mult(r.p, want)
+	r.p = _move(r.p, want + (r.v as Vector2), delta, true)
+
+# ---------- orders, scent, spotting ----------
+
+## Called when the player taps Howl: a Howl near the den after finding prey is the scout's report.
+func howl_tap() -> void:
+	howled_t = 1.4
+
+func current_order() -> Dictionary:
+	if order_i < orders.size():
+		return orders[order_i]
+	return {}
+
+## Where the current order wants the hero, or null (bite / spot have no marker: the nose finds them).
+func order_marker():
+	var o: Dictionary = current_order()
+	if o.is_empty():
+		return null
+	match str(o.k):
+		"go", "hold":
+			return o.at
+		"report":
+			return den
+		"flank", "cut":
+			var t: Dictionary = animal(order_target) if order_target != -1 else {}
+			if t.is_empty() or not t.alive:
+				return null
+			var dir: Vector2 = ((t.p as Vector2) - _pack_centre()).normalized()
+			if str(o.k) == "flank":
+				return (t.p as Vector2) + dir * 200.0 + dir.orthogonal() * float(o.get("side", 1)) * 270.0
+			return (t.p as Vector2) + dir * 640.0
+	return null
+
+func _pack_centre() -> Vector2:
+	var c: Vector2 = hero.p
+	var n := 1
+	for w in pack:
+		if w.down_t <= 0.0:
+			c += w.p as Vector2
+			n += 1
+	return c / float(n)
+
+func _begin_order(ev: Array) -> void:
+	order_t = 0.0
+	order_kills0 = kills
+	order_target = -1
+	if order_i >= orders.size():
+		return
+	var o: Dictionary = orders[order_i]
+	if str(o.k) in ["flank", "cut", "bite"]:
+		order_target = pick_target(hero.p, 4000.0)
+	ev.append(["order", order_i])
+
+func _orders(delta: float, ev: Array) -> void:
+	if orders.is_empty() or order_i >= orders.size() or hero.down_t > 0.0:
+		return
+	var o: Dictionary = orders[order_i]
+	var r: float = float(o.get("r", 170.0))
+	var done := false
+	match str(o.k):
+		"go":
+			done = hero.p.distance_to(o.at) < r
+		"hold":
+			if hero.p.distance_to(o.at) < r:
+				order_t += delta
+			else:
+				order_t = maxf(0.0, order_t - delta * 0.5)
+			done = order_t >= float(o.get("secs", 4.0))
+		"bite":
+			done = kills - order_kills0 >= int(o.get("n", 1))
+		"flank", "cut":
+			var mk = order_marker()
+			if mk == null or kills > order_kills0:
+				done = true       # the animal got away or was taken: carry on
+			else:
+				done = hero.p.distance_to(mk) < r
+				if not done and int(time * 2.0) != int((time - delta) * 2.0):
+					# The prey moves: keep aiming at the best one.
+					var cur: Dictionary = animal(order_target)
+					if cur.is_empty() or not cur.alive:
+						order_target = pick_target(hero.p, 4000.0)
+		"spot":
+			done = spotted.size() >= int(o.get("n", 1))
+		"report":
+			done = reported
+	if done:
+		order_count += 1
+		ev.append(["order_done", order_i])
+		order_i += 1
+		_begin_order(ev)
+
+## A herd comes to count as "found" once the hero is within sight (a blizzard shrinks the sight).
+func _spot_check(ev: Array) -> void:
+	if hero.down_t > 0.0:
+		return
+	var sight := 620.0 if weather != "blizzard" else 380.0
+	if sense_t > 0.0:
+		sight *= 1.6
+	for e in herd:
+		if e.alive and not spotted.has(e.g) and e.p.distance_to(hero.p) < sight:
+			spotted[e.g] = true
+			ev.append(["spotted", e.g, e.p])
+	if not reported and spotted.size() >= 1 and hero.p.distance_to(den) < 300.0 and howled_t > 0.0:
+		reported = true
+		_pack_hunt(ev)
+
+## The scout's report: the pack runs the herd down and feeds (the nearest weak animal to the hero's find).
+func _pack_hunt(ev: Array) -> void:
+	var best: Dictionary = {}
+	var bd := 1e9
+	for e in herd:
+		if e.alive and spotted.has(e.g):
+			var sc: float = e.p.distance_to(den) * (0.5 if e.weak else 1.0)
+			if sc < bd:
+				bd = sc
+				best = e
+	if not best.is_empty():
+		best.alive = false
+		hunger = minf(100.0, hunger + 38.0)
+		xp += 30
+		ev.append(["pack_hunt", best.p])
+	ev.append(["reported"])
+
+## The trail: a route from the hero to what the nose follows. Lit by Sense for SCENT_SHOW seconds
+## (or always, in the pup's missions). The goal is the order's marker, a raider, or the best prey.
+func _scent(delta: float) -> void:
+	scent_t = maxf(0.0, scent_t - delta)
+	_scent_cd -= delta
+	if not (scent_t > 0.0 or guide_scent or sense_t > 0.0):
+		if scent.pts.size() > 0:
+			scent.pts = PackedVector2Array()
+		return
+	if _scent_cd > 0.0 or terrain == null:
+		return
+	_scent_cd = 0.5
+	var g: Array = _scent_goal()
+	if g.is_empty():
+		scent.pts = PackedVector2Array()
+		return
+	scent.kind = g[1]
+	scent.to = g[0]
+	scent.pts = terrain.path(hero.p, g[0])
+
+func _scent_goal() -> Array:
+	if bool(mission.get("duel", false)):
+		return []
+	if mission.has("waves"):
+		var near: Dictionary = {}
+		var nd := 1e9
+		for r in rivals:
+			if r.alive and r.mode == "raid" and r.p.distance_to(hero.p) < nd:
+				nd = r.p.distance_to(hero.p)
+				near = r
+		if not near.is_empty():
+			return [near.p, "rival"]
+	var mk = order_marker()
+	if mk != null:
+		var o: Dictionary = current_order()
+		return [mk, "den" if str(o.k) == "report" else "goal"]
+	if not orders.is_empty() and order_i >= orders.size():
+		return []
+	var id := pick_target(hero.p, 99999.0)
+	if id != -1:
+		var a: Dictionary = animal(id)
+		return [a.p, "weak" if a.weak else "prey"]
+	return []
 
 # ---------- posts, objectives ----------
 
@@ -880,6 +1229,16 @@ func objectives() -> Array:
 			"defend":
 				need = int(o.secs)
 				have = int(time)
+			"orders":
+				need = maxi(1, orders.size())
+				have = order_count
+			"spot":
+				need = int(o.n)
+				have = spotted.size()
+			"report":
+				have = 1 if reported else 0
+			"duel":
+				have = 1 if alpha_yield else 0
 		out.append({"t": o.t, "sp": str(o.get("sp", "")), "have": mini(have, need), "need": need, "done": have >= need})
 	return out
 
@@ -918,6 +1277,8 @@ func result() -> Dictionary:
 
 func _reveal() -> void:
 	var fr: int = int((ROLE_MODS[role] as Dictionary).get("fog", 7))
+	if weather == "blizzard":
+		fr = maxi(4, int(fr * 0.6))
 	var pts: Array = [[hero.p, fr]]
 	for w in pack:
 		pts.append([w.p, 16 if w.role == "scout" else 5])
@@ -968,7 +1329,7 @@ func to_dict() -> Dictionary:
 	var rs: Array = []
 	for r in rivals:
 		if r.alive:
-			rs.append([r.p.x, r.p.y, r.hp, r.max_hp, r.boss, r.mode, r.home.x, r.home.y, r.flee_t])
+			rs.append([r.p.x, r.p.y, r.hp, r.max_hp, r.boss, r.mode, r.home.x, r.home.y, r.flee_t, bool(r.get("alpha", false))])
 	var pm: Array = []
 	for p in posts:
 		pm.append(p.marked)
@@ -976,7 +1337,8 @@ func to_dict() -> Dictionary:
 		"rivals": rs, "posts": pm, "den_hp": den_hp, "downs": downs, "driven_off": driven_off, "kills_by": kills_by,
 		"reached": reached, "waves_i": waves_i, "rally_cd": rally_cd, "pounce_cd": pounce_cd,
 		"hunger": hunger, "kills": kills, "xp": xp, "command": command, "heir": heir_used,
-		"fog": Marshalls.raw_to_base64(revealed)}
+		"order_i": order_i, "order_count": order_count, "order_t": order_t, "order_target": order_target, "spotted": spotted.keys(),
+		"reported": reported, "alpha_yield": alpha_yield, "fog": Marshalls.raw_to_base64(revealed)}
 
 ## Call after start() with the same map / mission / rank / role / roster.
 func from_dict(d: Dictionary) -> void:
@@ -1010,6 +1372,10 @@ func from_dict(d: Dictionary) -> void:
 			r.hp = float(rs[2])
 			r.max_hp = float(rs[3])
 			r.flee_t = float(rs[8])
+			if rs.size() > 9 and bool(rs[9]):
+				_make_alpha(r)
+				r.hp = float(rs[2])
+				r.mode = str(rs[5])
 	var pm: Array = d.get("posts", [])
 	for i in mini(pm.size(), posts.size()):
 		posts[i].marked = bool(pm[i])
@@ -1026,6 +1392,16 @@ func from_dict(d: Dictionary) -> void:
 	xp = int(d.get("xp", 0))
 	command = str(d.get("command", "rally"))
 	heir_used = bool(d.get("heir", false))
+	order_i = clampi(int(d.get("order_i", 0)), 0, orders.size())
+	order_count = int(d.get("order_count", 0))
+	order_t = float(d.get("order_t", 0.0))
+	order_target = int(d.get("order_target", -1))
+	order_kills0 = kills
+	spotted = {}
+	for g in d.get("spotted", []):
+		spotted[int(g)] = true
+	reported = bool(d.get("reported", false))
+	alpha_yield = bool(d.get("alpha_yield", false))
 	var fog = d.get("fog", "")
 	if fog is String and fog != "":
 		var raw := Marshalls.base64_to_raw(fog)
