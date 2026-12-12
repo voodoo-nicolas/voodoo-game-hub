@@ -3,6 +3,10 @@ extends Node3D
 ## Arrow Cube -- the 3D view. Lives in a SubViewport of arrow_cube_game.gd, which owns the HUD.
 ## Draws the shape, the arrows (flat ribbons a hair above the faces), stops and wrap edges;
 ## orbits on drag, zooms on pinch / wheel, and turns a tap into (arrow id, head).
+## 2026-12-12 (owner): the shape turns freely all the way round (a trackball, no more pitch limit),
+## the faces are flat (no per-face shading), arrowheads stay inside their cell, ghost arrows
+## (see-through violet) and locked arrows (gold, with a count), and an arrow that bumps stays red
+## until the next move.
 
 const E = preload("res://scripts/games/arrow_cube/arrow_cube_engine.gd")
 
@@ -11,7 +15,10 @@ signal tapped_empty
 
 const LIFT := 0.004
 ## Per-face darkening (+x, -x, +y, -y, +z, -z): fixed shading so the faces read apart from any angle.
-const FACE_SHADE := [0.07, 0.13, 0.0, 0.2, 0.04, 0.1]
+## Owner 2026-12-12: "make the base not be shaded" -- all 0 now; the edge bands and grid show the form.
+## (was [0.07, 0.13, 0.0, 0.2, 0.04, 0.1])
+const FACE_SHADE := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+const HOME_VIEW := Vector3(-0.5, -0.6, 0.0)  # pitch, yaw: the starting view
 const TAP_SLOP := 14.0
 const LINE_W := 0.058     # ribbon half-width in cells (was 0.13, then 0.075: owner wanted thinner so the tip reads)
 const SLIDE_SPEED := 11.0 # cells per second for the snake move
@@ -27,11 +34,12 @@ var deco_node: MeshInstance3D       # wrap edges, outlines, stops
 var arrow_nodes: Dictionary = {}    # arrow id -> MeshInstance3D
 var flash_node: MeshInstance3D
 var highlight: Dictionary = {}      # arrow id -> Color
+var blocked: Dictionary = {}        # arrow id -> true: bumped; drawn red until the next move
+var lock_labels: Dictionary = {}    # arrow id -> Label3D with the lock's count
 var interactive: bool = true
 var slides: Array = []              # snake moves in flight: {node, id, pts, nrm, cum, len, t, end, exits, a, base}
 
-var yaw: float = -0.6
-var pitch: float = -0.5
+var orient: Quaternion = Quaternion.from_euler(HOME_VIEW)  # free turn (trackball), replaces yaw/pitch
 var dist: float = 4.0
 var base_dist: float = 4.0
 var spin_v: Vector2 = Vector2.ZERO
@@ -47,10 +55,12 @@ const PAL := {
 	"classic": {"bg": Color("a9b9cf"),  # was e8eef6: owner wanted more contrast with the white cube
 		 "shape": Color("fbfcfe"), "line": Color("1d2433"), "two_a": Color("2fb95a"),
 		"two_b": Color("f0b51e"), "fork": Color("ef7d22"), "stop": Color("e03131"), "wrap": Color("4dabf7"),
-		"edge": Color("c5cfdc"), "safe": Color("16c060"), "bad": Color("e03131"), "pick": Color("7048e8")},
+		"edge": Color("8fa1ba"), "safe": Color("16c060"), "bad": Color("e03131"), "pick": Color("7048e8"),  # edge was c5cfdc: darker now the faces are flat
+		"ghost": Color("8c5cf0"), "lock": Color("8d5a00")},  # lock: bronze, apart from the two-way yellow
 	"voodoo": {"bg": Color("0a0d26"), "shape": Color("1b2156"), "line": Color("e9f1ff"), "two_a": Color("8cff5a"),
 		"two_b": Color("ffd23f"), "fork": Color("ff5fa2"), "stop": Color("ff4f4f"), "wrap": Color("27e0d0"),
-		"edge": Color("3b4590"), "safe": Color("5affc8"), "bad": Color("ff4f4f"), "pick": Color("b36bff")},
+		"edge": Color("3b4590"), "safe": Color("5affc8"), "bad": Color("ff4f4f"), "pick": Color("b36bff"),
+		"ghost": Color("d6b8ff"), "lock": Color("ff9d00")},
 }
 const NEON := [Color("27e0d0"), Color("ff5fa2"), Color("ffd23f"), Color("8cff5a"), Color("b36bff"), Color("38b6ff"), Color("ff8a3d")]
 
@@ -97,31 +107,41 @@ func set_skin(s: String) -> void:
 func show_level(e: E) -> void:
 	engine = e
 	highlight.clear()
+	highlight.clear()
+	blocked.clear()
 	pivot.position = engine.shape_center()
 	base_dist = engine.shape_radius() / tan(deg_to_rad(cam.fov * 0.5)) * 1.42  # owner 2026-11-25: start zoomed out a little more
 	dist = base_dist
-	yaw = -0.6
-	pitch = -0.5
+	orient = Quaternion.from_euler(HOME_VIEW)
 	pivot.scale = Vector3.ONE
 	_apply_cam()
 	rebuild()
 
 func _apply_cam() -> void:
-	pitch = clampf(pitch, -1.45, 1.45)
-	pivot.rotation = Vector3(pitch, yaw, 0)
+	pivot.quaternion = orient.normalized()
 	cam.position = Vector3(0, 0, dist)
 
+## Turn the view about the camera's own axes (so a drag always turns the way the finger goes,
+## over the top and under the bottom too). dyaw: left/right, dpitch: up/down, in radians.
+func turn(dyaw: float, dpitch: float) -> void:
+	orient = (orient * Quaternion(Vector3.UP, dyaw) * Quaternion(Vector3.RIGHT, dpitch)).normalized()
+
+var _tw_from: Quaternion
+var _tw_spin: float = 0.0
+
 func reset_view() -> void:
+	_tw_from = orient
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(self, "yaw", -0.6, 0.35)
-	tw.tween_property(self, "pitch", -0.5, 0.35)
+	tw.tween_method(_reset_step, 0.0, 1.0, 0.35)
 	tw.tween_property(self, "dist", base_dist, 0.35)
+
+func _reset_step(t: float) -> void:
+	orient = _tw_from.slerp(Quaternion.from_euler(HOME_VIEW), t)
 
 func _process(delta: float) -> void:
 	_step_slides(delta)
 	if not _pressed and spin_v.length() > 0.01:
-		yaw -= spin_v.x * delta
-		pitch -= spin_v.y * delta
+		turn(-spin_v.x * delta, -spin_v.y * delta)
 		spin_v = spin_v.lerp(Vector2.ZERO, minf(1.0, delta * 4.0))
 	_apply_cam()
 
@@ -136,6 +156,7 @@ func rebuild() -> void:
 	arrow_nodes.clear()
 	for a in engine.arrows:
 		_add_arrow_node(a)
+	_update_locks()
 
 func refresh_arrow(id: int) -> void:
 	_cancel_slides(id)
@@ -160,6 +181,39 @@ func sync_arrows() -> void:
 			arrow_nodes[id].queue_free()
 			arrow_nodes.erase(id)
 	_build_deco()
+	_update_locks()
+
+## A gold count beside each locked arrow's tail: how many more arrows must leave first.
+func _update_locks() -> void:
+	var want := {}
+	for a in engine.arrows:
+		if int(a.get("wait", 0)) > 0:
+			want[int(a.id)] = a
+	for id in lock_labels.keys():
+		if not want.has(id):
+			lock_labels[id].queue_free()
+			lock_labels.erase(id)
+	for id in want:
+		var a: Dictionary = want[id]
+		var lb: Label3D
+		if lock_labels.has(id):
+			lb = lock_labels[id]
+		else:
+			lb = Label3D.new()
+			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			lb.font_size = 72
+			lb.outline_size = 18
+			lb.shaded = false
+			lb.double_sided = true
+			add_child(lb)
+			lock_labels[id] = lb
+		var tail := int(a.cells[0])
+		lb.text = str(int(a.wait))
+		lb.pixel_size = 1.0 / engine.n / 72.0
+		lb.modulate = Color.WHITE
+		lb.outline_modulate = col("lock").darkened(0.2)
+		lb.position = engine.cell_center(tail, 0.35 / engine.n)
+		lb.visible = not _sliding(int(a.id))
 
 func _add_arrow_node(a: Dictionary) -> void:
 	var mi := MeshInstance3D.new()
@@ -294,8 +348,11 @@ func _arrow_mesh(a: Dictionary, over = null) -> ArrayMesh:
 	var base: Color = _arrow_color(a)
 	if highlight.has(int(a.id)):
 		base = highlight[int(a.id)]
+	if blocked.has(int(a.id)):
+		base = col("bad")  # it bumped: red until the next move (owner 2026-12-12)
 	if over != null:
 		base = over
+	var plain := highlight.get(int(a.id)) == null and over == null and not blocked.has(int(a.id))
 	for i in cl.size():
 		var k := int(cl[i])
 		var prev := -1
@@ -307,15 +364,17 @@ func _arrow_mesh(a: Dictionary, over = null) -> ArrayMesh:
 					prev = int(cl[j])
 					break
 		var c := base
-		if a.kind == E.KIND_TWO and highlight.get(int(a.id)) == null and over == null:
+		if a.kind == E.KIND_TWO and plain:
 			c = col("two_a") if i < cl.size() / 2.0 else col("two_b")
 		_joint(st, k, w, c)
 		if prev >= 0:
 			_segment(st, prev, k, w, c)
+		if i == 0 and int(a.get("wait", 0)) > 0:  # padlock plate under the count
+			_dot(st, engine.cell_center(k, LIFT * 0.8), Vector3(E.DIRS[E.key_normal(k)]), 0.36 / engine.n, c)
 	for hi in a.heads.size():
 		var h: Dictionary = a.heads[hi]
 		var c2 := base
-		if a.kind == E.KIND_TWO and highlight.get(int(a.id)) == null and over == null:
+		if a.kind == E.KIND_TWO and plain:
 			c2 = col("two_a") if hi == 0 else col("two_b")
 		_head(st, int(h.at), int(h.dir), c2)
 	return st.commit()
@@ -346,6 +405,12 @@ func _dot(st: SurfaceTool, ctr: Vector3, nrm: Vector3, r: float, c: Color) -> vo
 func _arrow_color(a: Dictionary) -> Color:
 	if a.kind == E.KIND_FORK:
 		return col("fork")
+	if a.kind == E.KIND_GHOST:
+		var g := col("ghost")
+		g.a = 0.7  # see-through: it passes through other arrows
+		return g
+	if int(a.get("wait", 0)) > 0:
+		return col("lock")
 	if skin == "voodoo":
 		return NEON[int(a.color) % NEON.size()]
 	return col("line")
@@ -378,10 +443,13 @@ func _head_at(st: SurfaceTool, ctr: Vector3, f: Vector3, nrm: Vector3, c: Color,
 	var s := _head_s()
 	var side := f.cross(nrm)
 	# Barbed arrowhead, narrow and long so the point reads as a direction (owner 2026-11-29).
-	var tip := ctr + f * s * 0.66
-	var wing_l := ctr - f * s * 0.10 + side * s * 0.20
-	var wing_r := ctr - f * s * 0.10 - side * s * 0.20
-	var notch := ctr + f * s * 0.06
+	# Owner 2026-12-12: the points were too long and hung off the shape's edge; the tip now stays
+	# inside its own cell (a cell is s wide, so the tip may reach at most s * 0.5 ahead).
+	# (was tip 0.66, wings -0.10 / 0.20, notch 0.06)
+	var tip := ctr + f * s * 0.42
+	var wing_l := ctr - f * s * 0.14 + side * s * 0.21
+	var wing_r := ctr - f * s * 0.14 - side * s * 0.21
+	var notch := ctr + f * s * 0.02
 	c.a *= alpha
 	for p in [tip, wing_l, notch, tip, notch, wing_r]:
 		st.set_color(c)
@@ -392,6 +460,18 @@ func _head_at(st: SurfaceTool, ctr: Vector3, f: Vector3, nrm: Vector3, c: Color,
 func set_highlight(ids: Array, c: Color) -> void:
 	for id in ids:
 		highlight[int(id)] = c
+		refresh_arrow(int(id))
+
+## The arrow that just bumped turns red and stays red until the board changes.
+func mark_blocked(id: int) -> void:
+	clear_blocked()
+	blocked[id] = true
+	refresh_arrow(id)
+
+func clear_blocked() -> void:
+	var ids := blocked.keys()
+	blocked.clear()
+	for id in ids:
 		refresh_arrow(int(id))
 
 func clear_highlight() -> void:
@@ -572,8 +652,12 @@ func bump(id: int, dir: int, path: Array) -> void:
 	tw2.tween_property(m, "albedo_color:a", 0.0, 0.8).set_delay(0.25)
 
 func celebrate() -> void:
+	_tw_from = orient
 	var tw := create_tween()
-	tw.tween_property(self, "yaw", yaw - TAU, 1.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(_spin_step, 0.0, TAU, 1.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+func _spin_step(a: float) -> void:
+	orient = _tw_from * Quaternion(Vector3.UP, a)
 
 # ---------- input ----------
 
@@ -621,8 +705,7 @@ func handle_input(event: InputEvent) -> void:
 			_dragged = true
 		if _dragged:
 			var k := 0.0085
-			yaw -= event.relative.x * k
-			pitch -= event.relative.y * k
+			turn(-event.relative.x * k, -event.relative.y * k)
 			spin_v = spin_v.lerp(event.velocity * k, 0.5)
 
 func _tap(pos: Vector2) -> void:

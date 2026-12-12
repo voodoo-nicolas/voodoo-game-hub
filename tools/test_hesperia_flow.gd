@@ -12,8 +12,10 @@ func check(c: bool, msg: String) -> void:
 	if not c:
 		fails.append(msg)
 
-## Talk to an NPC: pick the first matching entry, run its node chain (taking choice `pick` if any).
-func talk(npc: String, pick: int = 0) -> String:
+## Talk to an NPC: pick the first matching entry, run its node chain (taking choice `pick` if any;
+## an Array of picks walks nested choice menus in order).
+func talk(npc: String, pick = 0) -> String:
+	var picks: Array = pick if pick is Array else [pick]
 	var dlg: Dictionary = Data.dialogue[npc]
 	var node := ""
 	for e in dlg["entries"]:
@@ -28,7 +30,10 @@ func talk(npc: String, pick: int = 0) -> String:
 		run(n.get("do", []))
 		if n.has("choices"):
 			var shown: Array = n["choices"].filter(func(c): return Cond.eval(c.get("if", ""), WS))
-			var c: Dictionary = shown[min(pick, shown.size() - 1)]
+			var pk: int = picks[0]
+			if picks.size() > 1:
+				picks.pop_front()
+			var c: Dictionary = shown[min(pk, shown.size() - 1)]
 			run(c.get("do", []))
 			node = c.get("goto", "")
 		else:
@@ -45,6 +50,7 @@ func run(list: Array) -> void:
 			"obol": WS.add_item("obol", int(p[1]))
 			"heal": WS.heal(int(p[1]))
 			"event": WS.notify_event(p[1])
+			"take": WS.remove_item(p[1], int(p[2]) if p.size() > 2 else 1)
 
 func chest(map_id: String, flag: String) -> void:
 	for c in Data.maps[map_id]["chests"]:
@@ -82,7 +88,7 @@ func _init() -> void:
 	check(WS.item_count("stick") == 1, "starter club given")
 	# Village quest
 	check(talk("iolaus", 0) == "offer" and WS.quest_state("s01") == "active", "iolaus offers s01")
-	talk("fisher_stavros")
+	talk("fisher_stavros", 1)   # (declines Stavros' own errand for now)
 	check(not WS.has_flag("s01_rope"), "rope needs the pack first")
 	chest("b7", "s01_found")
 	check(talk("iolaus") == "return", "iolaus return node")
@@ -106,6 +112,44 @@ func _init() -> void:
 	WS.notify_event("kill:b01")
 	check(WS.quest_state("m03") == "done", "m03 done")
 	check(WS.renown == 5, "renown total %d" % WS.renown)
+	# Side quests (2026-12-12 audit): every one must be offered, completable and paid
+	var hearts0: int = WS.max_half_hearts
+	check(talk("fisher_stavros") == "s02_offer" and WS.quest_state("s02") == "active", "stavros offers s02")
+	for i in 3:
+		check(talk("fisher_stavros") == "s02_active", "s02 waits for the gulls")
+		WS.notify_event("kill:e01")
+	check(talk("fisher_stavros") == "s02_back" and WS.quest_state("s02") == "done", "s02 done")
+	check(talk("child_melia") == "offer" and WS.quest_state("s03") == "active", "melia offers s03")
+	chest("b6", "s03_found")
+	check(talk("child_melia") == "back" and WS.quest_state("s03") == "done", "s03 done")
+	check(talk("old_nonna") == "a", "nonna's gift first")
+	check(talk("old_nonna") == "s04_offer" and WS.quest_state("s04") == "active", "nonna offers s04")
+	var mm: int = WS.max_magic
+	for f in ["s04_reed1", "s04_reed2", "s04_reed3"]:
+		check(talk("old_nonna") == "s04_active", "s04 waits for reeds")
+		chest("c7", f)
+	check(talk("old_nonna") == "s04_back" and WS.quest_state("s04") == "done", "s04 done")
+	check(WS.max_magic == mm + 8 and WS.item_count("reed") == 0, "s04 reward: magic +8, reeds handed over")
+	check(talk("pyrros_guard") == "s05_offer" and WS.quest_state("s05") == "active", "pyrros offers s05")
+	for i in 4:
+		WS.notify_event("kill:e03")
+	check(talk("pyrros_guard") == "s05_back" and WS.quest_state("s05") == "done", "s05 done")
+	check(talk("hermes", [2, 0]) == "hi" and WS.quest_state("s07") == "active", "mercator offers s07")
+	check(talk("iolaus", 1) != "s07_letter", "letter only after the parcel")
+	check(talk("pyrros_guard") == "s07_parcel", "parcel to pyrros")
+	check(talk("iolaus") == "s07_letter", "letter to iolaus")
+	check(talk("hermes") == "s07_pay" and WS.quest_state("s07") == "done", "s07 done")
+	check(talk("iolaus", 0) == "done_offer" and WS.quest_state("s08") == "active", "iolaus offers s08")
+	chest("d0_r2", "s08_mask")
+	check(talk("iolaus") == "s08_mask" and WS.quest_state("s08") == "done" and WS.has_flag("knows_order"), "s08 done")
+	WS.set_flag("boss_b01")   # (area.gd sets it when the Hydra falls)
+	check(talk("iolaus") == "after_hydra", "iolaus epilogue after the hydra")
+	for f in [["b7", "laurel_b7"], ["b6", "laurel_b6"], ["c7", "laurel_c7"], ["d0_r2", "laurel_d0"], ["d1_r2", "laurel_d1"]]:
+		chest(f[0], f[1])
+	check(WS.quest_state("s06") == "done", "s06: 8 laurel leaves (5 hidden + 3 rewards), step %d" % WS.quests.step_of("s06"))
+	check(WS.max_half_hearts == hearts0 + 4 and WS.item_count("heart_piece") == 0, "8 leaves = 2 hearts (%d)" % WS.max_half_hearts)
+	for qid in Data.quest_defs.keys():
+		check(WS.quest_state(qid) == "done", "quest not finished: " + qid)
 	# Save roundtrip keeps quests
 	check(WS.save_game(), "save")
 	WS.new_state()

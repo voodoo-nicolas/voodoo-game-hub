@@ -42,6 +42,9 @@ var dragging := false
 var drag_from := Vector2.ZERO   # screen
 var drag_to := Vector2.ZERO
 var end_dialog: Control
+var win_dialog: Control   # wave WIN_WAVE cleared: keep going or stop
+var result_sent := false  # the run's win/loss went to GameInfo (a won run that goes on is not also a loss)
+var wave_banner_t := 0.0  # "WAVE n CLEARED" banner
 var kind_buttons: Array = []
 var shop_buttons := {}
 var shop_box: VBoxContainer
@@ -104,6 +107,12 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	win_dialog = UI.build_dialog("", [
+		{"text": tr("Keep going (endless)"), "action": _keep_going},
+		{"text": tr("Play Again"), "action": _restart},
+		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
+	], true)
+	add_child(win_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -122,7 +131,7 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": ORANGE,
 		"solo_heading": "Survival",
-		"subtitle": "Pull back, aim, fire. They shoot back in real time.",
+		"subtitle": "Clear 10 waves of enemy archers. They shoot back in real time.",
 		# "logo": _draw_home_logo,  (off: the art carries the title)
 		"modes": modes,
 		"restart": _restart,
@@ -158,7 +167,10 @@ func _restart() -> void:
 	kind = 0
 	dragging = false
 	hint_t = 0.0
+	wave_banner_t = 0.0
+	result_sent = false
 	end_dialog.visible = false
+	win_dialog.visible = false
 	_refresh_buttons()
 
 func _help_heal() -> bool:
@@ -168,16 +180,36 @@ func _game_over() -> void:
 	started = false
 	dragging = false
 	if info:
-		info.result("loss")
+		if not result_sent:
+			info.result("loss")
 		info.high("Best kills", engine.kills)
 		info.add("Archers defeated", engine.kills)
 		info.add("Headshots", engine.headshots)
 	var msg := tr("Archers defeated: %d") % engine.kills + "\n" + tr("Headshots: %d") % engine.headshots
 	if info:
 		msg += "\n" + info.summary(["Best kills"])
-	end_dialog.get_meta("message_label").text = tr("You fell!") + "\n" + msg
+	var head := tr("You fell on wave %d of %d.") % [engine.wave(), SkyEngine.WIN_WAVE] if not engine.endless \
+		else tr("You fell! Waves cleared: %d") % engine.cleared()
+	end_dialog.get_meta("message_label").text = head + "\n" + msg
 	end_dialog.visible = true
 	_sfx("lose")
+
+## Wave WIN_WAVE cleared: the run is won.
+func _won() -> void:
+	dragging = false
+	result_sent = true
+	if info:
+		info.result("win")
+	var msg := tr("You held the sky: %d waves cleared!") % SkyEngine.WIN_WAVE + "\n" \
+		+ tr("Archers defeated: %d") % engine.kills + "\n" + tr("Headshots: %d") % engine.headshots \
+		+ "\n" + tr("Keep going for a bigger record, or start again.")
+	win_dialog.get_meta("message_label").text = msg
+	win_dialog.visible = true
+	_sfx("win")
+
+func _keep_going() -> void:
+	win_dialog.visible = false
+	engine.continue_endless()
 
 func _pick_kind(i: int) -> void:
 	if started and engine.is_unlocked(i):
@@ -224,6 +256,7 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.05)
 	hint_t += delta
+	wave_banner_t = maxf(0.0, wave_banner_t - delta)
 	shown_hit = maxf(0.0, shown_hit - delta)
 	engine.step(delta)
 	for ev in engine.events:
@@ -243,6 +276,11 @@ func _process(delta: float) -> void:
 					Input.vibrate_handheld(40)
 			"shield":
 				SoundLib.play(self, "scifi/force_field", -6.0)
+			"wave_clear":
+				wave_banner_t = SkyEngine.WAVE_BREAK
+				_sfx("win")
+			"won":
+				_won()
 	engine.events.clear()
 	_btn_t += delta
 	if _btn_t > 0.25:
@@ -308,14 +346,27 @@ func _draw() -> void:
 		var f := ThemeDB.fallback_font
 		draw_string(f, Vector2(0, h - BAR_H - 14), tr("Drag back to aim, let go to fire"), HORIZONTAL_ALIGNMENT_CENTER, w, 30, Color(1, 1, 1, 0.8))
 	# What am I doing? (owner 2026-12-09: the objective was unclear)
-	if started and engine.kills < 4 and hint_t < 30.0:
+	# (owner 2026-12-11: still unclear) The goal is now 10 waves of 5 archers.
+	# Was: "defeat the enemy archers before they empty your ❤ health." / "It never ends: more
+	# archers come each wave. How long can you last?"
+	if started and engine.kills < 3 and hint_t < 30.0:
 		var g := ThemeDB.fallback_font
-		var goal1 := tr("🎯 GOAL: defeat the enemy archers before they empty your ❤ health.")
-		var goal2 := tr("It never ends: more archers come each wave. How long can you last?")
+		var goal1 := tr("🎯 GOAL: clear %d waves. Defeat %d archers to clear a wave.") % [SkyEngine.WIN_WAVE, SkyEngine.WAVE_SIZE]
+		var goal2 := tr("Each cleared wave gives coins and health back. Don't let your ❤ run out!")
 		var top_y := 120.0
 		draw_rect(Rect2(w * 0.1, top_y - 30.0, w * 0.8, 76.0), Color(0, 0, 0, 0.45))
 		draw_string(g, Vector2(0, top_y), goal1, HORIZONTAL_ALIGNMENT_CENTER, w, 26, Color("ffe27a"))
 		draw_string(g, Vector2(0, top_y + 32.0), goal2, HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.85))
+	if started and wave_banner_t > 0.0:
+		var bf := ThemeDB.fallback_font
+		var a := clampf(wave_banner_t / 0.6, 0.0, 1.0)
+		var by := h * 0.36
+		draw_rect(Rect2(0, by - 56.0, w, 104.0), Color(0, 0, 0, 0.5 * a))
+		draw_string(bf, Vector2(0, by), tr("WAVE %d CLEARED!") % engine.cleared(), HORIZONTAL_ALIGNMENT_CENTER, w, 52, Color(1.0, 0.85, 0.3, a))
+		var sub := tr("+%d coins  ·  +%d health") % [SkyEngine.WAVE_BONUS * engine.cleared(), int(SkyEngine.WAVE_HEAL)]
+		if engine.cleared() < SkyEngine.WIN_WAVE or engine.endless:
+			sub += "  ·  " + tr("Wave %d next") % engine.wave()
+		draw_string(bf, Vector2(0, by + 38.0), sub, HORIZONTAL_ALIGNMENT_CENTER, w, 26, Color(1, 1, 1, 0.9 * a))
 
 func _draw_scenery(w: float, h: float) -> void:
 	if voodoo_on:
@@ -476,7 +527,14 @@ func _draw_hud(w: float) -> void:
 	draw_string(f, Vector2(rx, 54), "💀 %d" % engine.kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color.WHITE)
 	draw_string(f, Vector2(rx + 120, 54), "🎯 %d" % engine.headshots, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color.WHITE)
 	draw_string(f, Vector2(0, 54), "🪙 %d" % engine.coins, HORIZONTAL_ALIGNMENT_RIGHT, w - 24.0, 34, Color("ffd23a"))
-	draw_string(f, Vector2(0, 86), tr("Wave %d") % engine.wave(), HORIZONTAL_ALIGNMENT_RIGHT, w - 24.0, 22, Color(1, 1, 1, 0.7))
+	# Wave progress: "Wave 3 / 10 · 2 archers left", with a bar of WAVE_SIZE pips.
+	var wt := tr("Wave %d") % engine.wave() if engine.endless else tr("Wave %d / %d") % [engine.wave(), SkyEngine.WIN_WAVE]
+	wt += "  ·  " + tr("%d left") % engine.wave_left()
+	draw_string(f, Vector2(0, 86), wt, HORIZONTAL_ALIGNMENT_RIGHT, w - 24.0, 22, Color(1, 1, 1, 0.85))
+	var done: int = SkyEngine.WAVE_SIZE - engine.wave_left()
+	for i in SkyEngine.WAVE_SIZE:
+		var px := w - 24.0 - (SkyEngine.WAVE_SIZE - i) * 18.0
+		draw_rect(Rect2(px, 92, 14, 6), Color("ffd23a") if i < done else Color(1, 1, 1, 0.25))
 
 func _draw_home_logo(c: Control) -> void:
 	HomeKit.glow_text(c, c.size / 2.0, "🏹", int(c.size.y * 0.6), ORANGE)

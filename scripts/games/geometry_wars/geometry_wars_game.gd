@@ -28,6 +28,10 @@ const Ship = preload("res://scripts/games/geometry_wars/geometry_wars_ship.gd")
 const Levels = preload("res://scripts/games/geometry_wars/geometry_wars_levels.gd")
 const Sounds = preload("res://scripts/games/geometry_wars/geometry_wars_sounds.gd")
 const Campaign = preload("res://scripts/games/geometry_wars/geometry_wars_campaign.gd")
+## Shared recorded sounds (media/common/sfx/, docs/claude/sfx-library.md): real
+## explosions layered under the synth bomb, death and boss kill (audit
+## 2026-12-12). The synth kit (_sounds.gd) still plays everything else.
+const SoundLib = preload("res://scripts/games/geometry_wars/sound_lib.gd")
 ## Landing menu style: S8 Diagonal Split (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/geometry_wars/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/geometry_wars/home_kit.gd")
@@ -72,6 +76,12 @@ const MAX_LIVES := 5
 ## EXTRA_EASE (owner, 2026-10-07: earned too rarely now -- 50% easier).
 const EXTRA_GROWTH := 0.5
 const EXTRA_EASE := 1.5
+## Audit 2026-12-12: scores climb with the multiplier (x1000+ late on), so a
+## gap that only grows linearly handed out ~120 lives in a 10-minute Endless
+## run (a bot never ran out). From the (EXTRA_FLAT + 1)-th extra on, each gap
+## is also EXTRA_LATE times the last; the first EXTRA_FLAT + 1 are unchanged.
+const EXTRA_LATE := 1.6
+const EXTRA_FLAT := 2
 ## The shield after (re)spawning: a halo for 5 s, and 6 quick beeps in the
 ## last 1.2 s warn that it is about to drop.
 const INVULN_TIME := 5.0
@@ -226,6 +236,9 @@ var minimap: Control
 var boss_bar: Control
 var score_label: Label
 var lives_label: Label
+## Bombs held, in the top bar: the Pad's own "×N" under its Bomb button is
+## too small and dim to read mid-fight (audit 2026-12-12).
+var bombs_label: Label
 var combo_label: Label
 var goal_label: Label
 var banner: Label
@@ -874,6 +887,7 @@ func _check_bosses_dead() -> void:
 		shake = 1.4
 		overlay.flash(Color(1, 1, 1), 0.55)
 		_sfx("boss_die", 2.0, 1.0, 0)
+		SoundLib.play(self, "scifi/low_frequency_explosion", -4.0)
 		var pts: int = int(int(Bosses.POINTS.get(b.kind, 20000)) * (1.0 + 0.25 * (int(b.get("tier", 1)) - 1))) * multiplier
 		score += pts
 		_popup(pos, _num(pts), Color(1, 0.95, 0.5), 40)
@@ -997,18 +1011,22 @@ func _on_kill(k: Dictionary, bonus: float = 1.0) -> void:
 func _check_extras() -> void:
 	while int(rules.bomb_every) > 0 and score >= next_bomb_at:
 		bombs_given += 1
-		next_bomb_at += int(int(rules.bomb_every) * (1.0 + EXTRA_GROWTH * bombs_given) / EXTRA_EASE)
+		next_bomb_at += _extra_gap(int(rules.bomb_every), bombs_given)
 		if bombs < MAX_BOMBS:
 			bombs += 1
 			_sfx("extra_bomb", 0.0, 1.0, 300)
 			_popup(player_pos + Vector2(0, -2) * Core.U, tr("+1 Bomb"), Color(1, 0.6, 0.25), 24)
 	while int(rules.life_every) > 0 and score >= next_life_at:
 		lives_given += 1
-		next_life_at += int(int(rules.life_every) * (1.0 + EXTRA_GROWTH * lives_given) / EXTRA_EASE)
+		next_life_at += _extra_gap(int(rules.life_every), lives_given)
 		if int(rules.lives) > 0 and lives < MAX_LIVES:
 			lives += 1
 			_sfx("extra_life", 0.0, 1.0, 300)
 			_popup(player_pos + Vector2(0, -2.5) * Core.U, tr("+1 Life"), Color(0.5, 1, 0.6), 26)
+
+## Points from the k-th extra bomb / life to the next one.
+func _extra_gap(every: int, k: int) -> int:
+	return int(every * (1.0 + EXTRA_GROWTH * k) / EXTRA_EASE * pow(EXTRA_LATE, maxi(0, k - EXTRA_FLAT)))
 
 ## Flying through the middle of a gate blows it up, and everything near it.
 func _check_gates() -> void:
@@ -1275,6 +1293,7 @@ func _on_bomb_pressed() -> void:
 	shake = 1.2
 	overlay.flash(Color(0.6, 0.85, 1.0) if Core.classic else Color(1.0, 0.35, 0.4), 0.45)
 	_sfx("bomb", 3.0, 1.0, 0)
+	SoundLib.play(self, "scifi/low_frequency_explosion", -5.0)
 	_update_hud()
 
 func _on_player_hit() -> void:
@@ -1288,6 +1307,7 @@ func _on_player_hit() -> void:
 	shake = 1.3
 	overlay.hurt()
 	_sfx("death", 3.0, 1.0, 0)
+	SoundLib.play(self, "scifi/explosion_crunch", -6.0)
 	# Everything on screen goes with the ship (no points), like the original.
 	for e in enemies:
 		_spark_burst(e.pos, Core.color_of(e.type), 4, 1.2)
@@ -1518,9 +1538,13 @@ func _show_result() -> void:
 		if info:
 			if mode == "bossrush" and won:
 				info.add("Boss Rush clears")
-			record = info.best(str(rules.stat), score)
+			# A score of 0 (e.g. Unarmed without a seal) is no record to cheer.
+			record = score > 0 and info.best(str(rules.stat), score)
 			var best_now := int(info.get_stat(str(rules.stat), score))
-			lines.append(tr("New best!") if record else tr("Best: %s") % _num(best_now))
+			if record:
+				lines.append(tr("New best!"))
+			elif best_now > 0:
+				lines.append(tr("Best: %s") % _num(best_now))
 		if not record:
 			_sfx("level_fail" if not won else "level_clear", -3.0)
 	var t := HomeKit.label(title, 40, color, false, true)
@@ -1541,7 +1565,9 @@ func _show_result() -> void:
 		row.add_child(_result_button("Retry", HomeKit.CYAN, _restart_current))
 		row.add_child(_result_button("🗺 Levels", HomeKit.GOLD, _open_campaign.bind(hardcore)))
 	else:
-		row.add_child(_result_button("Play Again", HomeKit.LIME, _restart_current))
+		# Wide enough that "Play Again" (ES "Jugar de nuevo") stays on one line once GameInfo docks
+		# the card and shrinks it to 3/4.
+		row.add_child(_result_button("Play Again", HomeKit.LIME, _restart_current, 240.0))
 	row.add_child(_result_button("🏠 Home", HomeKit.PURPLE, _go_home))
 	result_dialog.visible = true
 	# The card fades in and rises with a little bounce.
@@ -1571,9 +1597,9 @@ func _record_moves() -> void:
 	if int(run.get("flawless_bosses", 0)) > 0:
 		info.add("Flawless boss kills", int(run.flawless_bosses))
 
-func _result_button(text: String, color: Color, action: Callable) -> Button:
+func _result_button(text: String, color: Color, action: Callable, w: float = 150.0) -> Button:
 	var b := HomeKit.neon_button(tr(text), color, 24, 62)
-	b.custom_minimum_size.x = 150
+	b.custom_minimum_size.x = w
 	Fx.squash_on_press(b)
 	b.pressed.connect(action)
 	return b
@@ -1650,6 +1676,8 @@ func _update_hud() -> void:
 	bomb_button.disabled = bombs <= 0
 	var bomb_available: bool = int(rules.bombs) > 0 or int(rules.bomb_every) > 0 or bombs > 0
 	bomb_button.visible = bomb_available and touch_pad == null
+	bombs_label.text = "💣 %d" % bombs
+	bombs_label.visible = bomb_available and touch_pad != null
 	if touch_pad != null:
 		if bomb_available != _pad_bomb_shown:
 			_pad_bomb_shown = bomb_available
@@ -1866,11 +1894,13 @@ func _build_game_screen() -> void:
 
 	score_label = _stat_label("0")
 	lives_label = _stat_label("♥ 3")
+	bombs_label = _stat_label("💣 3")
+	bombs_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.6))
 	combo_label = _stat_label("×1")
 	combo_label.add_theme_color_override("font_color", Color(0.4, 1.0, 0.55))
 	goal_label = _stat_label("")
 	goal_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
-	for l in [score_label, lives_label, combo_label, goal_label]:
+	for l in [score_label, lives_label, bombs_label, combo_label, goal_label]:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		top_bar.add_child(l)
@@ -2341,6 +2371,9 @@ func _build_home() -> void:
 		"landing_colors": [Color("050a1a"), Color("1a0614")],
 		"menu_color": Color("30e0ff"),
 		"landing_art": true,
+		# Redesigned pause (STANDARDS §6): the old 9-button grid ran off the
+		# bottom of a landscape phone (600 px tall view; audit 2026-12-12).
+		"pause": "carousel",
 		"help": HELP,
 		"info": info,
 		"accent": HomeKit.CYAN,

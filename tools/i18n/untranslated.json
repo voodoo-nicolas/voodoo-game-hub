@@ -67,6 +67,9 @@
  "#5fd35f": [
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
+ "#6ad66a": [
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
+ ],
  "#6fb6ff": [
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
@@ -133,6 +136,9 @@
  "#ff4f6d": [
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
+ "#ff5a5a": [
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
+ ],
  "#ff5d8f": [
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
@@ -151,6 +157,9 @@
  "#ff9ad5": [
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
+ "#ffa64d": [
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
+ ],
  "#ffb347": [
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
@@ -166,6 +175,9 @@
  "#ffd9f0": [
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
+ "#ffe14d": [
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
+ ],
  "#ffe3a3": [
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
@@ -179,6 +191,9 @@
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#fff4dc": [
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
+ ],
+ "#fff6e0": [
   "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#fffaf0": [
@@ -1112,9 +1127,6 @@
  "Result": [
   "scripts/games/chess/chess_engine.gd"
  ],
- "Results": [
-  "scripts/common/game_info.gd"
- ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts/games/bridge_master/bridge_master_game.gd"
  ],
@@ -1162,9 +1174,6 @@
  ],
  "Sed de coco": [
   "scripts/games/wilson/wilson_quests.gd"
- ],
- "See board": [
-  "scripts/common/game_info.gd"
  ],
  "Semillas de duda": [
   "scripts/games/wilson/wilson_quests.gd"
@@ -1458,6 +1467,9 @@
  ],
  "Vigía del tiempo": [
   "scripts/games/wilson/wilson_quests.gd"
+ ],
+ "WAVE n CLEARED": [
+  "scripts/games/sky_archers/sky_archers_game.gd"
  ],
  "Water is slippery and fast; ice too. Grass grips. Climbing a hill slows you down a little; the ground never stops your shots, only grey cliffs do.": [
   "scripts/games/hover_duel/hover_duel_help.gd"
