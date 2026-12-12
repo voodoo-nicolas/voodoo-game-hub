@@ -13,7 +13,12 @@ const Data = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
 ## Ground, water, cliffs, forest and snow (2026-12-12 world-gen pass: recipes per map type).
 const T = preload("res://scripts/games/wolf_pack/wolf_pack_terrain.gd")
 
-const TCELL := 32.0
+## World stretch (owner 2026-12-12: land like Thrust's, 3.5x bigger): every map and mission position is
+## multiplied by WORLD_K when a world starts; wolves, prey and rivals run SPD_K times faster so a hunt
+## is ~1.75x longer, not 3.5x, and the clock and hunger are eased to match.
+const WORLD_K := 3.5
+const SPD_K := 2.0
+const TCELL := 32.0 * WORLD_K
 ## Climbing slows everybody, running downhill is a little faster; max_slope in the
 ## terrain options keeps every hill crossable (no cliffs).
 const UPHILL := 3.0                # speed lost per unit of height climbed per terrain cell (64 px)
@@ -35,7 +40,7 @@ const STAGES := {
 ## Pace (2026-12-12, owner: "fast paced"): the old trot was 230 px/s and a deer ran 360, so a hunt
 ## was a slow walk after a sprinter. Now a trot is 330, a sprint 545 and prey is quicker too, but
 ## it tires faster, so a chase is ten hard seconds, not forty.
-const TROT := 330.0
+const TROT := 330.0 * SPD_K
 const SPRINT_MULT := 1.65
 const SPRINT_COST := 30.0          # stamina per second
 const STAM_REGEN := 16.0
@@ -67,7 +72,7 @@ const ROLE_MODS := {
 }
 const RIVAL_HP := 60.0
 const BOSS_HP := 260.0
-const RIVAL_SPEED := 340.0
+const RIVAL_SPEED := 340.0 * SPD_K
 const WOLF_DOWN_SECS := 9.0
 
 var rng := RandomNumberGenerator.new()
@@ -148,6 +153,11 @@ var guide_scent := false          # pup missions: the trail to the goal is alway
 
 ## Builds the world. roster = the packmates' role ids (see ROLES); role = the hero's own.
 func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String, roster: Array) -> void:
+	map_d = _stretch(map_d, WORLD_K)
+	mission_d = _stretch(mission_d, WORLD_K)
+	for tk in ["par", "limit"]:
+		if mission_d.has(tk):
+			mission_d[tk] = float(mission_d[tk]) * WORLD_K / SPD_K
 	mapd = map_d
 	mission = mission_d
 	rank_i = clampi(rank_v, 0, Data.RANKS.size() - 1)
@@ -261,6 +271,29 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 		var x: float = W - 90.0 if den.x < W / 2.0 else 90.0
 		raid_points = [Vector2(x, H * 0.2), Vector2(x, H * 0.5), Vector2(x, H * 0.8)]
 	_reveal()
+
+## A copy of a map / mission dictionary with every position (Vector2, Rect2) and the map size
+## multiplied by k. Radii, counts and times stay as they are.
+static func _stretch(v, k: float):
+	match typeof(v):
+		TYPE_VECTOR2:
+			return (v as Vector2) * k
+		TYPE_RECT2:
+			return Rect2((v as Rect2).position * k, (v as Rect2).size * k)
+		TYPE_ARRAY:
+			var out: Array = []
+			for q in v:
+				out.append(_stretch(q, k))
+			return out
+		TYPE_DICTIONARY:
+			var d := {}
+			for key in v:
+				if (key == "w" or key == "h") and (typeof(v[key]) == TYPE_INT or typeof(v[key]) == TYPE_FLOAT):
+					d[key] = int(float(v[key]) * k)
+				else:
+					d[key] = _stretch(v[key], k)
+			return d
+	return v
 
 func is_over() -> bool:
 	return over
@@ -417,7 +450,7 @@ func step(delta: float, inp: Dictionary) -> Array:
 	rally_cd = maxf(0.0, rally_cd - delta)
 	pounce_cd = maxf(0.0, pounce_cd - delta)
 	hero_bite_t = maxf(0.0, hero_bite_t - delta)
-	hunger = maxf(0.0, hunger - 0.35 * delta)
+	hunger = maxf(0.0, hunger - 0.35 * delta * SPD_K / WORLD_K)
 	howled_t = maxf(0.0, howled_t - delta)
 	_auto_command(delta)
 	_orders(delta, ev)
@@ -815,7 +848,7 @@ func _herd(delta: float, ev: Array) -> void:
 				e.flee = true
 				alarm = true
 			var factor: float = 0.45 + 0.55 * (e.stam / e.max_stam)
-			var spd: float = float(sp.speed) * factor * ground_speed(e.p) * (0.82 if on_ice(e.p) else 1.0)
+			var spd: float = float(sp.speed) * SPD_K * factor * ground_speed(e.p) * (0.82 if on_ice(e.p) else 1.0)
 			var dir: Vector2 = threat.normalized()
 			# Healthy herd animals bunch together; the weak one lags (design §5.2).
 			var coh: Vector2 = centre - e.p

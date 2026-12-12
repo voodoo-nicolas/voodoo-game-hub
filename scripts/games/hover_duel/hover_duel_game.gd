@@ -866,6 +866,10 @@ func _process(delta: float) -> void:
 				var nz: Vector2 = c.p + (q as Vector2).rotated(c.a) * CRAFT_SCALE
 				var vel: Vector2 = c.v * 0.3 + back.rotated(randf_range(-0.25, 0.25)) * (60.0 + 140.0 * th)
 				trails.append([nz + back * 18.0 * th, 0.0, vel, 0.6 + th])
+	# Damaged craft trail dark smoke (below 40% hull).
+	for c in engine.crafts:
+		if c.alive and c.hp < c.max * 0.4 and randf() < 0.5:
+			trails.append([c.p - Vector2.RIGHT.rotated(c.a) * 6.0, 0.3, c.v * 0.2 + Vector2(randf_range(-30, 30), randf_range(-30, 30)), 0.7])
 	# Missile smoke: a fiery, then grey, puff every other frame.
 	if Engine.get_process_frames() % 2 == 0:
 		for m in engine.missiles:
@@ -1642,7 +1646,7 @@ func _draw_field() -> void:
 	for i in 2:
 		var cr: Dictionary = engine.crafts[i]
 		if cr.alive:
-			_draw_craft(c, _w2s(cr.p), cr.a, k, cols[i], engine.time + i, cr.hit_t > 0.0, cr.shield > 0.0, false, cr.get("thrust", 0.0), cr.type, cr.get("zh", 0.0))
+			_draw_craft(c, _w2s(cr.p), cr.a, k, cols[i], engine.time + i, cr.hit_t > 0.0, cr.shield > 0.0, false, cr.get("thrust", 0.0), cr.type, cr.get("zh", 0.0), clampf(cr.hp / cr.max, 0.0, 1.0), int(cr.missiles), cr.boost_t > 0.0)
 	# Boss drones: small red darts.
 	for d in engine.drones:
 		var dp := _w2s(d.p)
@@ -1721,7 +1725,7 @@ func _design(type: String) -> Dictionary:
 		if wmax > 3.0:
 			seams.append([Vector2(xx, -wmax * 0.8), Vector2(xx, wmax * 0.8)])
 	var edges: Array = []
-	for hi in range(1, wing_i + 1):
+	for hi in range(maxi(1, wing_i - 1), wing_i + 1):   # only the outer leading edge: more lines read as a comb
 		edges.append([Vector2(half[hi - 1][0] * 0.9, half[hi - 1][1] * 0.9), Vector2(half[hi][0] * 0.9, half[hi][1] * 0.9)])
 		edges.append([Vector2(half[hi - 1][0] * 0.9, -half[hi - 1][1] * 0.9), Vector2(half[hi][0] * 0.9, -half[hi][1] * 0.9)])
 	var out := {"hull": hull, "noz": noz, "inner": inner, "nose": float(half[0][0]), "wing": wing, "seams": seams, "edges": edges,
@@ -1744,7 +1748,7 @@ func _metal(c: CanvasItem, pts: Array, p: Vector2, a: float, s: float, base: Col
 ## The ship from above in its own design: chrome hull, a team-coloured inner
 ## panel, glass canopy, and engines whose flame, glow and smoke grow with
 ## thrust (0..1).
-func _draw_craft(c: CanvasItem, p: Vector2, a: float, k: float, col: Color, t: float, flash: bool, shield: bool, shadow: bool, thrust: float = 0.0, type: String = "skimmer", lift: float = 0.0) -> void:
+func _draw_craft(c: CanvasItem, p: Vector2, a: float, k: float, col: Color, t: float, flash: bool, shield: bool, shadow: bool, thrust: float = 0.0, type: String = "skimmer", lift: float = 0.0, hp_frac: float = 1.0, missiles: int = 0, boosting: bool = false) -> void:
 	var s0 := maxf(k, 0.8) * CRAFT_SCALE
 	var s := s0 * (1.0 + lift / 260.0)        # higher = a little bigger
 	var d := _design(type)
@@ -1795,6 +1799,7 @@ func _draw_craft(c: CanvasItem, p: Vector2, a: float, k: float, col: Color, t: f
 	c.draw_polyline(rim, Color(1, 1, 1, 0.28), maxf(1.0, 0.7 * s), true)
 	_soft(c, p + SUN_2D * 6.0 * s, 4.0 * s, Color(1, 1, 1, 0.55))
 	_draw_craft_detail(c, p, a, s, col, t, d, thrust, flash)
+	_draw_craft_extras(c, p, a, s, col, t, d, hp_frac, missiles, boosting)
 	if shield:
 		c.draw_arc(p, 38.0 * s, 0.0, TAU, 40, Color(0.4, 0.85, 1.0, 0.5 + 0.3 * sin(t * 10.0)), maxf(2.0, 3.0 * s), true)
 
@@ -1815,7 +1820,7 @@ func _draw_craft_detail(c: CanvasItem, p: Vector2, a: float, s: float, col: Colo
 	c.draw_line(p + Vector2(-nose * 0.75, 0).rotated(a) * s, p + Vector2(nose * 0.15, 0).rotated(a) * s, Color(accent, 0.7), maxf(1.4, 1.6 * s))
 	# Team-colour leading edges on the wings.
 	for e in d.edges:
-		c.draw_line(p + (e[0] as Vector2).rotated(a) * s, p + (e[1] as Vector2).rotated(a) * s, Color(accent, 0.85), maxf(1.4, 1.5 * s))
+		c.draw_line(p + (e[0] as Vector2).rotated(a) * s, p + (e[1] as Vector2).rotated(a) * s, Color(accent, 0.7), maxf(1.2, 1.2 * s))
 	# Nose cannons: two barrels with a muzzle.
 	for sg in [-1.0, 1.0]:
 		var b0 := Vector2(nose * 0.62, sg * 3.6)
@@ -1853,6 +1858,58 @@ func _draw_craft_detail(c: CanvasItem, p: Vector2, a: float, s: float, col: Colo
 		c.draw_arc(nz, 4.6 * s, 0.0, TAU, 12, Color(0.78, 0.8, 0.86, 0.8), maxf(1.0, 0.9 * s))
 		if thrust > 0.3:
 			c.draw_arc(nz, 5.4 * s, 0.0, TAU, 12, Color(1.0, 0.55, 0.2, 0.5 * thrust), maxf(1.0, 1.1 * s))
+
+## Ship pass 2: wing roundels and chevrons, a lit cockpit, missile racks that show the load,
+## a hull split into a darker aft section, boost shock diamonds and wingtip vortex streaks,
+## and battle damage (scorch, scratches, a flickering hole) as the hull health drops.
+func _draw_craft_extras(c: CanvasItem, p: Vector2, a: float, s: float, col: Color, t: float, d: Dictionary, hp_frac: float, missiles: int, boosting: bool) -> void:
+	var nose: float = d.nose
+	var wing: Vector2 = d.wing
+	var fwd := Vector2.RIGHT.rotated(a)
+	# Darker aft section: a shaded band across the tail, one line plus two soft shadows.
+	for sg in [-1.0, 1.0]:
+		_soft(c, p + Vector2(-nose * 0.62, sg * wing.y * 0.3).rotated(a) * s, wing.y * 0.5 * s, Color(0.05, 0.06, 0.1, 0.22))
+	# Roundels on the wings with a team-colour chevron behind them.
+	for sg in [-1.0, 1.0]:
+		var rc := p + Vector2(wing.x - 2.0, sg * wing.y * 0.55).rotated(a) * s
+		_soft(c, rc, 2.6 * s, Color(0.95, 0.96, 1.0, 0.85))
+		_soft(c, rc, 1.7 * s, col.darkened(0.15))
+		_soft(c, rc, 0.7 * s, Color(1, 1, 1, 0.9))
+		var ch0 := p + Vector2(wing.x - 7.0, sg * wing.y * 0.4).rotated(a) * s
+		var ch1 := p + Vector2(wing.x - 10.0, sg * wing.y * 0.62).rotated(a) * s
+		c.draw_line(ch0, ch1, Color(col.lightened(0.35), 0.9), maxf(1.2, 1.3 * s))
+	# Lit cockpit: instrument glow and the pilot's helmet.
+	var cx := nose * 0.45
+	var pulse := 0.6 + 0.4 * sin(t * 3.0)
+	_soft(c, p + Vector2(cx - 1.5, 0.0).rotated(a) * s, 3.0 * s, Color(0.4, 0.95, 1.0, 0.18 + 0.12 * pulse))
+	_soft(c, p + Vector2(cx - 2.5, 0.0).rotated(a) * s, 1.3 * s, Color(0.1, 0.12, 0.16, 0.95))
+	# Missile racks under the wings: one short rocket per missile carried (up to 3 a side).
+	var shown := mini(missiles, 6)
+	for q in shown:
+		var sg := -1.0 if q % 2 == 0 else 1.0
+		var row := float(q / 2)
+		var m0 := p + Vector2(wing.x * 0.5 - row * 2.6, sg * (wing.y * 0.62 + 2.4)).rotated(a) * s
+		c.draw_line(m0 - fwd * 3.2 * s, m0 + fwd * 3.2 * s, Color(0.86, 0.88, 0.92), maxf(1.4, 1.5 * s))
+		_soft(c, m0 + fwd * 3.4 * s, 0.9 * s, Color(1.0, 0.3, 0.2, 0.95))
+	# Boost: bright shock diamonds in the exhaust and vortex streaks off the wingtips.
+	if boosting:
+		for q in d.noz:
+			for dd in 3:
+				_soft(c, p + (q as Vector2).rotated(a) * s - fwd * (9.0 + dd * 8.0) * s, (2.4 - dd * 0.5) * s, Color(0.7, 0.9, 1.0, 0.8 - dd * 0.2))
+		for sg in [-1.0, 1.0]:
+			var wt := p + Vector2(wing.x, sg * wing.y).rotated(a) * s
+			c.draw_line(wt, wt - fwd * 30.0 * s, Color(0.8, 0.95, 1.0, 0.5), maxf(1.2, 1.4 * s))
+	# Battle damage: scorch marks below 70%, scratches and a glowing breach below 40%.
+	if hp_frac < 0.7:
+		_soft(c, p + Vector2(-nose * 0.1, wing.y * 0.35).rotated(a) * s, 4.2 * s, Color(0.02, 0.02, 0.02, 0.5))
+		_soft(c, p + Vector2(-nose * 0.5, -wing.y * 0.25).rotated(a) * s, 3.4 * s, Color(0.02, 0.02, 0.02, 0.45))
+	if hp_frac < 0.4:
+		for q in 3:
+			var sc0 := p + Vector2(nose * (0.2 - 0.3 * q), wing.y * (0.15 + 0.25 * q) * (1.0 if q % 2 == 0 else -1.0)).rotated(a) * s
+			c.draw_line(sc0, sc0 + Vector2(5.0, 3.0 - q * 2.0).rotated(a) * s, Color(0.05, 0.05, 0.06, 0.8), maxf(1.0, 0.9 * s))
+		var flick := 0.5 + 0.5 * sin(t * 23.0)
+		_soft(c, p + Vector2(-nose * 0.2, -wing.y * 0.3).rotated(a) * s, (2.2 + flick) * s, Color(1.0, 0.45, 0.1, 0.5 + 0.4 * flick))
+		_soft(c, p + Vector2(-nose * 0.2, -wing.y * 0.3).rotated(a) * s, 1.0 * s, Color(1.0, 0.9, 0.5, 0.9))
 
 ## A soft round blob (one textured quad: draw_circle costs ~100 us per call
 ## in Godot 4.7, a texture rect ~0.5 us). Used for smoke, glow, explosions.

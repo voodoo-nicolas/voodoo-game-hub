@@ -164,7 +164,7 @@ func _init() -> void:
 	ec.start(D.map_for(mc), mc, 0, "pup", D.rank(0).roster)
 	check(ec.current_order().k == "go" and ec.order_marker() != null, "first order is a go with a marker")
 	var done_events := 0
-	for od in mc.orders:
+	for od in ec.orders.duplicate(true):   # the engine's own copy: positions are stretched by WORLD_K
 		if od.k == "go" or od.k == "hold":
 			ec.hero.p = od.at
 		for _i in int(float(od.get("secs", 0.1)) / 0.05) + 4:
