@@ -295,8 +295,12 @@ func _find_guide() -> PackedVector2Array:
 	var gl: Array = engine.glasses()[0]
 	var b := Vector2(float(gl[0]), float(gl[1]) - float(gl[3]) - 24.0)
 	var walls: Array = []
-	for w in s.walls:
+	for w in engine.walls():
 		walls.append([Vector2(w[0], w[1]), Vector2(w[2], w[3])])
+	for gt in engine.gates():
+		walls.append([Vector2(gt[0], gt[1]), Vector2(gt[2], gt[3])])
+	for pl in engine.plates():
+		walls.append([Vector2(float(pl[0]) - float(pl[2]) / 2.0, pl[1]), Vector2(float(pl[0]) + float(pl[2]) / 2.0, pl[1])])
 	for gi in engine.glasses().size():
 		for gs in engine.glass_segs(gi):
 			walls.append([gs[0], gs[1]])
@@ -479,8 +483,14 @@ func _draw_field() -> void:
 	field.draw_rect(Rect2(0, 869, WfEngine.W, 4), Color(0, 0, 0, 0.3))
 	var s: Dictionary = engine.spec()
 	# Walls.
-	for w in s.walls:
-		_draw_pipe(field, Vector2(w[0], w[1]), Vector2(w[2], w[3]), voodoo)
+	var wi := 0
+	for w in engine.walls():
+		_draw_wall(w, wi, voodoo)
+		wi += 1
+	for pi in engine.plates().size():
+		_draw_plate(pi, voodoo)
+	for gi in engine.gates().size():
+		_draw_gate(gi, voodoo)
 	# Taps (2026-12-04: one or more; a two-liquid level marks each with its liquid's colour).
 	var two: bool = engine.liquids() > 1
 	for t in engine.taps():
@@ -537,6 +547,100 @@ func _draw_pipe(ci: CanvasItem, a: Vector2, b: Vector2, voodoo: bool) -> void:
 	for e in [a, b]:
 		_dot(ci, e, 12.0, body.darkened(0.55))
 		_dot(ci, e, 9.0, body)
+
+## [2026-12-12] Level furniture in a few materials and colours, so a level reads as a place and not a
+## pile of identical bars: shelves (riveted girders), pipes (flanged), tubes and funnels (steel / copper).
+const WALL_COLS := ["5fb8c8", "d98a4a", "8a96a8", "7bc96f", "c58ae6"]
+const WALL_COLS_VOODOO := ["6b2bd6", "d1307a", "3a7ad6", "2fa86a", "8a4ad6"]
+const GATE_COLS := ["ff6a3d", "3dc8ff", "ffd23f"]
+
+func _wall_col(i: int, voodoo: bool) -> Color:
+	return Color((WALL_COLS_VOODOO if voodoo else WALL_COLS)[i % 5])
+
+func _draw_wall(w: Array, i: int, voodoo: bool) -> void:
+	var a := Vector2(w[0], w[1])
+	var b := Vector2(w[2], w[3])
+	var kind := int(w[4])
+	var d := b - a
+	var n := d.orthogonal().normalized() if d.length() > 0.1 else Vector2.UP
+	if kind == 1:  # tube: steel body, flanged collars at both ends
+		var body := Color("9aa6b8") if not voodoo else Color("7a5ad6")
+		_draw_pipe_col(a, b, body, 1.0)
+		for e in [a, b]:
+			field.draw_line(e - n * 17.0, e + n * 17.0, body.darkened(0.5), 10.0)
+			field.draw_line(e - n * 15.0, e + n * 15.0, body.lightened(0.2), 6.0)
+		return
+	if kind == 2:  # funnel: copper, a flared lip at the wide end
+		var cu := Color("d98a4a") if not voodoo else Color("d1307a")
+		_draw_pipe_col(a, b, cu, 1.0)
+		var up := (a - b).normalized()
+		field.draw_line(a + up * 8.0 - n * 14.0, a + up * 8.0 + n * 14.0, cu.darkened(0.5), 12.0)
+		field.draw_line(a + up * 8.0 - n * 12.0, a + up * 8.0 + n * 12.0, cu.lightened(0.15), 7.0)
+		return
+	var col := _wall_col(i, voodoo)
+	var ang := absf(d.y) / maxf(absf(d.x), 0.01)
+	if ang < 0.35:  # shelf: a riveted girder
+		_draw_pipe_col(a, b, col, 1.0)
+		var len := d.length()
+		var steps := int(len / 44.0)
+		for k in range(1, steps + 1):
+			_dot(field, a + d * (float(k) / float(steps + 1)), 3.0, col.darkened(0.6))
+	elif ang > 3.0:  # vertical pipe: flanged joints
+		_draw_pipe_col(a, b, col, 1.0)
+		var len2 := d.length()
+		for k in range(1, int(len2 / 90.0) + 1):
+			var c := a + d.normalized() * (90.0 * k)
+			field.draw_line(c - n * 15.0, c + n * 15.0, col.darkened(0.5), 9.0)
+			field.draw_line(c - n * 13.0, c + n * 13.0, col.lightened(0.1), 5.0)
+	else:  # ramp
+		_draw_pipe_col(a, b, col, 1.0)
+
+## Pipe body in a given colour.
+func _draw_pipe_col(a: Vector2, b: Vector2, body: Color, _k: float) -> void:
+	var n := (b - a).orthogonal().normalized() if a != b else Vector2.UP
+	field.draw_line(a, b, body.darkened(0.55), 24.0)
+	field.draw_line(a, b, body, 18.0)
+	field.draw_line(a + n * 4.0, b + n * 4.0, body.lightened(0.45), 4.0)
+	for e in [a, b]:
+		_dot(field, e, 12.0, body.darkened(0.55))
+		_dot(field, e, 9.0, body)
+
+func _gate_col(id: int) -> Color:
+	return Color(GATE_COLS[id % GATE_COLS.size()])
+
+## A gate: striped barrier while closed, a faint ghost while open (same colour as its plate).
+func _draw_gate(gi: int, _voodoo: bool) -> void:
+	var g: Array = engine.gates()[gi]
+	var a := Vector2(g[0], g[1])
+	var b := Vector2(g[2], g[3])
+	var col := _gate_col(int(g[4]))
+	if engine.gate_closed(gi):
+		field.draw_line(a, b, col.darkened(0.6), 24.0)
+		field.draw_line(a, b, col, 18.0)
+		field.draw_dashed_line(a, b, Color(1, 1, 1, 0.85), 5.0, 14.0)
+		for e in [a, b]:
+			_dot(field, e, 12.0, col.darkened(0.6))
+			_dot(field, e, 8.0, col.lightened(0.3))
+	else:
+		field.draw_dashed_line(a, b, Color(col, 0.35), 4.0, 12.0)
+		for e in [a, b]:
+			_dot(field, e, 8.0, Color(col, 0.35))
+
+## A pressure plate: a pad on a base that sinks when drops rest on it and glows once it has fired.
+func _draw_plate(pi: int, _voodoo: bool) -> void:
+	var p: Array = engine.plates()[pi]
+	var col := _gate_col(int(p[3]))
+	var fired: bool = engine.triggered.has(int(p[3]))
+	var sink := 6.0 if int(engine.plate_down[pi]) > 0 or fired else 0.0
+	var x0 := float(p[0]) - float(p[2]) / 2.0
+	var y := float(p[1])
+	field.draw_rect(Rect2(x0 - 6.0, y + 4.0, float(p[2]) + 12.0, 16.0), Color("2b3340"))
+	field.draw_rect(Rect2(x0 - 6.0, y + 4.0, float(p[2]) + 12.0, 4.0), Color("4a5568"))
+	var pad := col if not fired else col.lightened(0.35)
+	field.draw_rect(Rect2(x0, y - 7.0 + sink, float(p[2]), 12.0), pad.darkened(0.5))
+	field.draw_rect(Rect2(x0 + 2.0, y - 6.0 + sink, float(p[2]) - 4.0, 8.0), pad)
+	if fired:
+		_dot(field, Vector2(float(p[0]), y - 8.0 + sink), float(p[2]) * 0.6, Color(col, 0.18))
 
 ## A drawn line: soft dark outline under a bright body, round ends and joints.
 func _draw_ink(pts: PackedVector2Array, ink: Color, alpha: float) -> void:

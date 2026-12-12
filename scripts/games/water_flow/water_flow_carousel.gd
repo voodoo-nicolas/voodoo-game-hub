@@ -218,10 +218,12 @@ class Menu extends Base:
 
 	## PLAY: the saved game if there is one, else the next level to solve.
 	func _on_play() -> void:
+		# [2026-12-12] Not through kit._on_resume(): it swallows a tap that follows any drag on the Landing, and
+		# a stale or half-written save then left RESUME dead. Start the game here, whatever the save says.
 		if _can_resume():
-			kit._on_resume()
+			kit.play_now(g._load_saved_game)
 		else:
-			g._play()
+			kit.play_now(g._play)
 
 	func refresh() -> void:
 		var resume := _can_resume()
