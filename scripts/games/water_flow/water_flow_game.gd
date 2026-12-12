@@ -77,6 +77,10 @@ var front: Control           # glass front, fill line: drawn over the water
 var fx: Control              # drip, splashes and the win burst: drawn over everything on the board
 var parts: Array = []        # fx particles: [pos, vel, life, life_max, colour, radius] (world units)
 var drip_t := 0.0
+var _tile_lines := PackedVector2Array()
+var star_t := -1.0          # win stars animation clock (-1 = off)
+var star_n := 0
+var _star_snd := 0
 var _splash_cd := 0.0
 var _full_played := false
 var _cue_path := PackedVector2Array()
@@ -241,6 +245,7 @@ func _start(i: int) -> void:
 	started = true
 	ended = false
 	guide = PackedVector2Array()
+	star_t = -1.0
 	_cue_path = PackedVector2Array()
 	_full_played = false
 	end_dialog.visible = false
@@ -362,6 +367,9 @@ func _finish() -> void:
 	if engine.won:
 		_burst()
 		var st: int = engine.stars()
+		star_t = 0.0
+		star_n = st
+		_star_snd = 0
 		var key := str(engine.level)
 		progress.stars[key] = maxi(st, int(progress.stars.get(key, 0)))
 		progress.level = maxi(int(progress.level), mini(engine.level + 1, WfEngine.LEVELS.size() - 1))
@@ -387,7 +395,7 @@ func _finish() -> void:
 		info.add("Games played")
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
-	t.tween_interval(0.3 if engine.won else 0.8)   # [2026-12-09] quicker win (was 0.8)
+	t.tween_interval(0.85 if engine.won else 0.8)   # [2026-12-09] quicker win (was 0.8); [2026-12-12] 0.3 -> 0.85 so the stars pop first
 	t.tween_callback(_show_end)
 
 func _show_end() -> void:
@@ -452,12 +460,23 @@ func _draw_field() -> void:
 	var tint_b := Color(0, 0, 0, 0.34) if not voodoo else Color("0c0814")
 	field.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(WfEngine.W, 0), Vector2(WfEngine.W, WfEngine.H), Vector2(0, WfEngine.H)]), PackedColorArray([tint_a, tint_a, tint_b, tint_b]))
 	field.draw_rect(Rect2(0, 0, WfEngine.W, WfEngine.H), Color(1, 1, 1, 0.12), false, 3.0)
-	var grid := PackedVector2Array()
-	for x in range(0, int(WfEngine.W) + 1, 50):
-		grid.append_array([Vector2(x, 0), Vector2(x, WfEngine.H)])
-	for y in range(0, int(WfEngine.H) + 1, 50):
-		grid.append_array([Vector2(0, y), Vector2(WfEngine.W, y)])
-	field.draw_multiline(grid, Color(1, 1, 1, 0.05), 1.0)
+	# [2026-12-12] backdrop: a tiled wall (brick bond), a soft window light, the counter the glasses stand on
+	if _tile_lines.is_empty():
+		for ty in range(0, int(WfEngine.H) + 1, 60):
+			_tile_lines.append_array([Vector2(0, ty), Vector2(WfEngine.W, ty)])
+			var off := 50.0 if (ty / 60) % 2 == 1 else 0.0
+			for tx in range(int(off), int(WfEngine.W) + 1, 100):
+				_tile_lines.append_array([Vector2(tx, ty), Vector2(tx, minf(ty + 60.0, WfEngine.H))])
+	field.draw_multiline(_tile_lines, Color(1, 1, 1, 0.045), 1.0)
+	_dot(field, Vector2(130, 90), 420.0, Color(0.6, 0.85, 1.0, 0.07) if not voodoo else Color(0.6, 0.3, 1.0, 0.08))
+	var shade := Color(0, 0, 0, 0.35)
+	var clear := Color(0, 0, 0, 0.0)
+	field.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(70, 0), Vector2(70, WfEngine.H), Vector2(0, WfEngine.H)]), PackedColorArray([shade, clear, clear, shade]))
+	field.draw_polygon(PackedVector2Array([Vector2(WfEngine.W - 70, 0), Vector2(WfEngine.W, 0), Vector2(WfEngine.W, WfEngine.H), Vector2(WfEngine.W - 70, WfEngine.H)]), PackedColorArray([clear, shade, shade, clear]))
+	var cnt_a := Color("3a4656") if not voodoo else Color("2a1a4a")
+	field.draw_rect(Rect2(0, 864, WfEngine.W, WfEngine.H - 864), cnt_a)
+	field.draw_rect(Rect2(0, 864, WfEngine.W, 5), cnt_a.lightened(0.35))
+	field.draw_rect(Rect2(0, 869, WfEngine.W, 4), Color(0, 0, 0, 0.3))
 	var s: Dictionary = engine.spec()
 	# Walls.
 	for w in s.walls:
@@ -474,7 +493,9 @@ func _draw_field() -> void:
 	for gi in engine.glasses().size():
 		var gs: Array = engine.glass_segs(gi)
 		var body := PackedVector2Array([gs[0][0], gs[0][1], gs[1][1], gs[2][1]])
-		field.draw_colored_polygon(body, Color(0.75, 0.88, 1.0, 0.12) if not voodoo else Color(0.4, 0.2, 0.8, 0.18))
+		var g_top := Color(0.75, 0.9, 1.0, 0.05) if not voodoo else Color(0.4, 0.2, 0.8, 0.08)
+		var g_bot := Color(0.5, 0.78, 1.0, 0.26) if not voodoo else Color(0.45, 0.2, 0.9, 0.32)
+		field.draw_polygon(body, PackedColorArray([g_top, g_bot, g_bot, g_top]))
 	# Guide (help).
 	if guide.size() > 1:
 		for gi in range(guide.size() - 1):
@@ -663,6 +684,8 @@ func _draw_glass_front(gi: int, s: Dictionary, voodoo: bool) -> void:
 	var gs: Array = engine.glass_segs(gi)
 	var edge := Color(0.78, 0.88, 1.0, 0.95) if not voodoo else Color("b98cff")
 	front.draw_polyline(PackedVector2Array([gs[0][0], gs[0][1], gs[1][1], gs[2][1]]), edge, 7.0, true)
+	front.draw_line(gs[1][0] + Vector2(2, -6), gs[1][1] + Vector2(-2, -6), Color(edge, 0.35), 8.0)  # the thick glass base
+	front.draw_line(gs[2][0] + Vector2(-8, -4), gs[2][0] + Vector2(-9, -float(gl[3]) * 0.8), Color(0, 0, 0, 0.18), 6.0)  # shaded right side
 	front.draw_line(gs[0][0] + Vector2(-5, 0), gs[0][0] + Vector2(7, 0), edge, 5.0)
 	front.draw_line(gs[2][1] + Vector2(-7, 0), gs[2][1] + Vector2(5, 0), edge, 5.0)
 	var shine_a: Vector2 = gs[0][0].lerp(gs[0][1], 0.12) + Vector2(12, 0)
@@ -691,6 +714,15 @@ func _update_fx(delta: float) -> void:
 	var dt := minf(delta, 1.0 / 30.0)
 	var busy := not parts.is_empty()
 	_splash_cd = maxf(0.0, _splash_cd - dt)
+	if star_t >= 0.0:
+		star_t += dt
+		busy = true
+		while _star_snd < 3 and star_t >= STAR_AT + float(_star_snd) * STAR_GAP:
+			if _star_snd < star_n:
+				SoundLib.play(self, "reward/coin_plingy", -8.0, "game", 1.0 + 0.12 * float(_star_snd))
+			_star_snd += 1
+		if star_t > 3.0:
+			star_t = -1.0
 	if _cue_on():
 		busy = true
 	if started and engine.pouring and not _full_played and engine.fill() >= 1.0:
@@ -764,12 +796,41 @@ func _draw_cue() -> void:
 	_dot(fx, pos, 12.0, Color(1, 1, 1, 0.85 * clampf(fade, 0.0, 1.0)))
 	fx.draw_string(fx.get_theme_default_font(), Vector2(0, 470), tr("Draw a line, then tap Pour"), HORIZONTAL_ALIGNMENT_CENTER, WfEngine.W, 34, Color(1, 1, 1, 0.8))
 
+const STAR_AT := 0.05    # first win star pops at this time, then every STAR_GAP
+const STAR_GAP := 0.2
+
+func _star_pts(c: Vector2, ro: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var r := ro if i % 2 == 0 else ro * 0.45
+		var a := -PI / 2.0 + TAU * float(i) / 10.0
+		pts.append(c + Vector2(cos(a), sin(a)) * r)
+	return pts
+
+## The win stars: three big stars pop in one after another; the ones earned are gold, the rest dim.
+func _draw_stars() -> void:
+	for i in 3:
+		var t := star_t - (STAR_AT + float(i) * STAR_GAP)
+		if t < 0.0:
+			continue
+		var f := clampf(t / 0.28, 0.0, 1.0)
+		var sc := 1.0 + 0.7 * sin(f * PI) * (1.0 - f) * 2.0 if f < 1.0 else 1.0  # overshoot, then settle
+		var c := Vector2(WfEngine.W / 2.0 + float(i - 1) * 150.0, 300.0 - (40.0 if i == 1 else 0.0))
+		var earned := i < star_n
+		var pts := _star_pts(c, 62.0 * sc * f)
+		fx.draw_colored_polygon(pts, Color("ffd23f") if earned else Color(1, 1, 1, 0.14))
+		var ring := pts.duplicate()
+		ring.append(pts[0])
+		fx.draw_polyline(ring, Color("fff3b0") if earned else Color(1, 1, 1, 0.35), 5.0, true)
+
 func _draw_fx() -> void:
 	var g := _geom()
 	var k: float = g.k
 	fx.draw_set_transform(g.o, 0.0, Vector2(k, k))
 	if _cue_on():
 		_draw_cue()
+	if star_t >= 0.0:
+		_draw_stars()
 	if started and not engine.pouring and not ended:
 		var f := drip_t / 1.7
 		for t in engine.taps():
