@@ -5,6 +5,9 @@ extends Control
 ## with the wand, find the glowing exit on every floor.
 ## Walls are pixel textures from the shared sprite library, drawn one column per
 ## ray; floor and ceiling are a shader (FLOOR_SHADER) fed the same camera.
+## 2026-12-12: 📖 Story (the Warden of Hollowmere: 4 chapters, 12 floors, a boss per chapter,
+## shrine checkpoints, 3 lives per chapter; STORY_TEXT) beside the old endless descent, plus
+## weapons (the weapon button in the top bar swaps), keys, spike traps and new monsters.
 
 const CcEngine = preload("res://scripts/games/crypt_crawler/crypt_crawler_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -22,6 +25,8 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/crypt_crawler/crypt_crawler_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://crypt_crawler_save.json"
+## Story progress: chapters unlocked, story finished, the story's difficulty.
+const STORY_PATH := "user://crypt_crawler_story.json"
 
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 const COLS := 120
@@ -63,7 +68,38 @@ const SPRITES := {
 	"tomb": ["gothic/stone_tomb", 0.3, 0.0],
 	"web": ["dungeon/spider_web", 0.45, -1.0],
 	"chains": ["dungeon/hanging_chain", 0.9, -1.0],
+	"knight": ["gothic/knight_templar", 0.95, 0.0],
+	"spore": ["dungeon/glow_mushroom", 0.5, 0.0],
+	"warden": ["gothic/bone_revenant", 1.5, 0.0],
+	"queen": ["gothic/shadow_specter", 1.45, 0.08],
+	"colossus": ["gothic/gargoyle_awakened", 1.5, 0.0],
+	"abbot": ["gothic/fallen_angel", 1.5, 0.0],
+	"key": ["gothic/silver_key", 0.3, 0.18],
+	"shrine": ["gothic/stone_altar", 0.5, 0.0],
+	"charge": ["dungeon/magic_crystal", 0.32, 0.04],
+	"trap": ["dungeon/spike_trap", 0.22, 0.0],
 }
+## Weapon colours (the bolt, the pickup, the weapon in hand) and their HUD icons.
+const WEAPON_COLORS := {"wand": Color("ffae2b"), "staff": Color("ff5a1e"), "crossbow": Color("e8e4d8"), "tome": Color("7fd8ff")}
+const WEAPON_ICONS := {"wand": "🔮", "staff": "🔥", "crossbow": "🏹", "tome": "⚡"}
+const BOSS_NAMES := {"warden": "The Bone Warden", "queen": "The Shadow Queen", "colossus": "The Stone Colossus", "abbot": "The Hollow Abbot"}
+const CHAPTER_NAMES := ["The Ossuary", "The Drowned Catacombs", "The Root Caverns", "The Sunken Temple"]
+const CHAPTER_SUBS := [
+	"Floors 1-3 · the Bone Warden",
+	"Floors 4-6 · the Shadow Queen",
+	"Floors 7-9 · the Stone Colossus",
+	"Floors 10-12 · the Hollow Abbot",
+]
+## The story, told on a card at the start of each chapter and at the end (original, 2026-12-12).
+const STORY_INTRO := "For three hundred years the Wardens of Hollowmere kept the crypt under the old abbey shut. Last night its bell rang by itself, at midnight, from deep under the ground. By morning the graves stood open.\n\nYou are the last Warden. Take your grandmother's wand, go down, and find out who is ringing the bell."
+const STORY_TEXT := [
+	"The first halls are old brick and bone. The dead here are restless, not yet angry. Something big walks the lowest hall: the Bone Warden, the crypt's old guard, who now serves whoever rings the bell.",
+	"Below the ossuary the catacombs are cold and wet. Shadows slip through the walls, and monks who vanished a hundred years ago still walk here, chanting. Their Shadow Queen waits at the bottom.",
+	"The crypt gives way to raw rock, split by roots of something growing far below. Glowing spore caps burst when you pass. Fallen knights guard the way down, and a Stone Colossus guards the knights.",
+	"At the bottom lies a temple older than the abbey, its sandstone halls lit by the bell's cold glow. The Hollow Abbot rings it: the founder of Hollowmere, who wanted to live forever and nearly did.",
+]
+const STORY_END := "The Abbot falls and the bell cracks in two. Up above, the graves close and the morning is quiet.\n\nThe Wardens of Hollowmere have kept their promise once more. The crypt still goes deeper, though: Endless is waiting."
+
 const GARGOYLE_STONE := "gothic/gargoyle"   # a gargoyle before it wakes
 ## Classic = warm torchlight; Voodoo = cold violet light plus the old neon edges.
 const TINT_CLASSIC := Color(1.0, 0.86, 0.68)
@@ -130,6 +166,13 @@ var view: Control
 var score_label: Label
 var hud_label: Label
 var end_dialog: Control
+var weapon_btn: Button
+var story_card: Control        # the story's own card over the view (play waits under it)
+var story_title: Label
+var story_body: Label
+var story_then: Callable       # what Continue does
+var toast := ""                # a short line over the view (sealed exit, new weapon...)
+var toast_t: float = 0.0
 
 func _ready() -> void:
 	preload("res://scripts/games/crypt_crawler/crypt_crawler_i18n.gd").install(self)
@@ -179,9 +222,13 @@ func _build_ui() -> void:
 	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(score_label)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(150, 0)
-	bar.add_child(spacer)
+	# The weapon in hand and its charges; a tap swaps to the next one you carry.
+	weapon_btn = Button.new()
+	weapon_btn.custom_minimum_size = Vector2(150, 64)
+	weapon_btn.add_theme_font_size_override("font_size", 22)
+	weapon_btn.focus_mode = Control.FOCUS_NONE
+	weapon_btn.pressed.connect(_switch_weapon)
+	bar.add_child(weapon_btn)
 
 	var vm := MarginContainer.new()
 	vm.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -248,6 +295,7 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(PAD_PATH):
 		controls.visible = false                    # the shared Pad draws the stick and the button
 		cm.custom_minimum_size = Vector2(0, PAD_ROOM)
+	_build_story_card()
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Play Again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
@@ -274,7 +322,9 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": WALL_X,
-		"solo_heading": "Descend",
+		"solo_heading": "Endless",
+		# Owner 2026-12-12: a story with levels, checkpoints, weapons and bosses, before the endless descent.
+		"play": [{"text": "📖  " + tr("Story"), "sub": "4 chapters · 12 floors · 4 bosses", "action": _open_story, "card": true}],
 		"subtitle": "Down into the crypts. Blast the dead, find the way out.",
 		"logo": _draw_home_logo,
 		"modes": modes,
@@ -347,7 +397,7 @@ func _on_pad_button(id: String) -> void:
 func _pad_tick() -> void:
 	if touch_pad == null:
 		return
-	touch_pad.visible = started and not end_dialog.visible
+	touch_pad.visible = started and not end_dialog.visible and not story_card.visible
 	if pad_twin:
 		# Walking is read analog in _process; only Fire goes through `held`.
 		var f: bool = touch_pad.is_down("a")
@@ -370,6 +420,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return   # the Pad already reads the arrows as its look stick
 		if map.has(event.keycode):
 			_hold(map[event.keycode], event.pressed)
+		elif event.pressed and event.keycode in [KEY_TAB, KEY_X] and started:
+			_switch_weapon()
 
 ## Dragging sideways on the 3D view turns; a tap on it fires.
 func _on_view_input(event: InputEvent) -> void:
@@ -389,8 +441,188 @@ func _new_game(d: int) -> void:
 	engine.reset(d)
 	_begin()
 
+## Play Again / Restart: the same way down again (a story run restarts its chapter).
 func _restart() -> void:
-	_new_game(engine.diff)
+	if engine.mode == "story":
+		_new_story(maxi(engine.chapter(), 0))
+	else:
+		_new_game(engine.diff)
+
+## 📖 Story from `ch` (0-3), told first.
+func _new_story(ch: int) -> void:
+	SaveUtil.delete(SAVE_PATH)
+	engine.reset(int(_story_progress().diff), -1, "story", ch)
+	_begin()
+	_tell_chapter()
+
+# ---------- story ----------
+
+static func _story_default() -> Dictionary:
+	return {"unlocked": 1, "done": false, "diff": 1}
+
+func _story_progress() -> Dictionary:
+	var d = SaveUtil.read(STORY_PATH)
+	var out := _story_default()
+	if d is Dictionary:
+		out.unlocked = clampi(int(d.get("unlocked", 1)), 1, CcEngine.CHAPTERS)
+		out.done = bool(d.get("done", false))
+		out.diff = clampi(int(d.get("diff", 1)), 0, DIFF_NAMES.size() - 1)
+	return out
+
+func _story_write(p: Dictionary) -> void:
+	SaveUtil.write(STORY_PATH, p)
+
+## The 📖 Story card on the Landing: the difficulty, then the chapters reached so far.
+func _open_story() -> void:
+	var parts: Array = home.card("📖 " + tr("Story"))
+	var body: Control = parts[1]
+	var p := _story_progress()
+	body.add_child(HomeKit.label(tr("The Warden of Hollowmere goes down into the crypt to silence the bell. Each chapter: three floors, a shrine checkpoint on every floor, three lives and a boss at the bottom."), 18, Color(1, 1, 1, 0.75), true))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	body.add_child(row)
+	for i in DIFF_NAMES.size():
+		var b := Button.new()
+		b.text = tr(DIFF_NAMES[i])
+		b.toggle_mode = true
+		b.button_pressed = i == int(p.diff)
+		b.custom_minimum_size = Vector2(150, 64)
+		b.add_theme_font_size_override("font_size", 22)
+		b.pressed.connect(_story_diff.bind(i, row))
+		row.add_child(b)
+	for i in CcEngine.CHAPTERS:
+		var open: bool = i < int(p.unlocked)
+		var b := Button.new()
+		b.text = ("%d · " % (i + 1)) + tr(CHAPTER_NAMES[i]) + ("" if open else "  🔒")
+		b.disabled = not open
+		b.custom_minimum_size = Vector2(0, 72)
+		b.add_theme_font_size_override("font_size", 24)
+		b.pressed.connect(_pick_chapter.bind(i, parts[0]))
+		body.add_child(b)
+		body.add_child(HomeKit.label(tr(CHAPTER_SUBS[i]), 16, Color(1, 1, 1, 0.6), true))
+	if bool(p.done):
+		body.add_child(HomeKit.label("✔ " + tr("Story complete!"), 20, EXIT, true))
+	home.show_card(parts[0])
+
+func _story_diff(i: int, row: HBoxContainer) -> void:
+	var p := _story_progress()
+	p.diff = i
+	_story_write(p)
+	for k in row.get_child_count():
+		(row.get_child(k) as Button).button_pressed = k == i
+
+func _pick_chapter(i: int, c: Control) -> void:
+	home.close_card(c)
+	home.play_now(_new_story.bind(i))
+
+func _build_story_card() -> void:
+	story_card = ColorRect.new()
+	(story_card as ColorRect).color = Color(0.02, 0.01, 0.0, 0.88)
+	story_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	story_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	story_card.visible = false
+	add_child(story_card)
+	story_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right"]:
+		m.add_theme_constant_override("margin_" + side, 40)
+	m.add_theme_constant_override("margin_top", 120)
+	m.add_theme_constant_override("margin_bottom", 80)
+	story_card.add_child(m)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 28)
+	m.add_child(box)
+	story_title = Label.new()
+	story_title.add_theme_font_size_override("font_size", 40)
+	story_title.add_theme_color_override("font_color", Color("ffc845"))
+	story_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	story_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if ResourceLoader.exists("res://games/crypt_crawler/title.ttf"):
+		story_title.add_theme_font_override("font", load("res://games/crypt_crawler/title.ttf"))
+	box.add_child(story_title)
+	story_body = Label.new()
+	story_body.add_theme_font_size_override("font_size", 26)
+	story_body.add_theme_color_override("font_color", Color(0.95, 0.9, 0.82))
+	story_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story_body.custom_minimum_size = Vector2(300, 0)
+	box.add_child(story_body)
+	var go := Button.new()
+	go.text = tr("Continue")
+	go.custom_minimum_size = Vector2(320, 96)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	go.add_theme_font_size_override("font_size", 30)
+	HomeKit.style_button(go, HomeKit.GO)
+	go.pressed.connect(_close_story)
+	box.add_child(go)
+
+func _show_story(title: String, text: String, then: Callable = Callable()) -> void:
+	held.clear()
+	story_title.text = title
+	story_body.text = text
+	story_then = then
+	move_child(story_card, -1)   # over the Pad and the dialogs
+	story_card.visible = true
+
+func _close_story() -> void:
+	story_card.visible = false
+	if story_then.is_valid():
+		var f := story_then
+		story_then = Callable()
+		f.call()
+
+## The card for the chapter just begun (the first one opens with the intro).
+func _tell_chapter() -> void:
+	var ch: int = engine.chapter()
+	var title := tr("Chapter %d") % (ch + 1) + "\n" + tr(CHAPTER_NAMES[ch])
+	var text := tr(STORY_TEXT[ch])
+	if ch == 0:
+		text = tr(STORY_INTRO) + "\n\n" + text
+	_show_story(title, text)
+
+## A chapter reached is a chapter you can start from on the 📖 Story card.
+func _story_unlock(ch: int) -> void:
+	var p := _story_progress()
+	if ch + 1 > int(p.unlocked):
+		p.unlocked = ch + 1
+		_story_write(p)
+
+func _story_victory() -> void:
+	started = false
+	SaveUtil.delete(SAVE_PATH)
+	var p := _story_progress()
+	p.done = true
+	p.unlocked = CcEngine.CHAPTERS
+	_story_write(p)
+	if info:
+		info.add("Games played")
+		info.add("Story completed")
+		info.add("Chapters cleared")
+		info.high("Best score", engine.score)
+		info.high("Best score (%s)" % DIFF_NAMES[engine.diff], engine.score)
+	_show_story(tr("The bell is silent"), tr(STORY_END), _story_end_dialog)
+
+func _story_end_dialog() -> void:
+	var msg := tr("Story complete!") + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Kills: %d") % engine.kills
+	if info:
+		info.result("win")   # once per story run; it celebrates too
+	end_dialog.get_meta("message_label").text = msg
+	end_dialog.visible = true
+
+func _switch_weapon() -> void:
+	if not started:
+		return
+	var before: String = engine.weapon
+	if engine.switch_weapon() != before:
+		_sfx("tap")
+		_flash_toast(tr(CcEngine.WEAPON_NAMES[engine.weapon]))
+	_update_hud()
+
+func _flash_toast(text: String, t: float = 1.6) -> void:
+	toast = text
+	toast_t = t
 
 func _begin() -> void:
 	started = true
@@ -399,29 +631,50 @@ func _begin() -> void:
 	big_map = false
 	held.clear()
 	end_dialog.visible = false
+	story_card.visible = false
+	toast_t = 0.0
 	_update_hud()
 	_music("lively")
 
 func _update_hud() -> void:
 	score_label.text = str(engine.score)
 	hud_label.text = tr("Floor %d") % engine.level + "\n♥ %d" % engine.hp
+	if engine.mode == "story":
+		hud_label.text += "   ✚%d" % engine.lives
 	hud_label.add_theme_color_override("font_color", HomeKit.WHITE if engine.hp > 30 else BRUTE)
+	var a: int = engine.ammo()
+	weapon_btn.text = WEAPON_ICONS[engine.weapon] + " " + ("∞" if a < 0 else str(a))
+	HomeKit.style_button(weapon_btn, WEAPON_COLORS[engine.weapon])
 
 func _process(delta: float) -> void:
 	_pad_tick()
-	if not started:
+	if not started or story_card.visible:
 		return
 	delta = minf(delta, 0.05)
 	flash_t = maxf(0.0, flash_t - delta)
+	toast_t = maxf(0.0, toast_t - delta)
 	if after > 0.0:
 		after -= delta
 		if after <= 0.0:
+			var was_dead: bool = engine.state == "dead"
 			engine.next()
 			banner = ""
 			if engine.state == "over":
 				_game_over()
 				return
-			if info and engine.state == "play":
+			if engine.state == "victory":
+				_story_victory()
+				return
+			if was_dead and engine.state == "play":
+				_flash_toast(tr("Back at the shrine. Lives left: %d") % engine.lives, 2.4)
+			elif engine.state == "play" and engine.chapter_start():
+				_story_unlock(engine.chapter())
+				if info:
+					info.add("Chapters cleared")
+				_tell_chapter()
+			elif engine.state == "play" and engine.boss != null:
+				_flash_toast(tr(BOSS_NAMES[engine.boss.kind]) + " " + tr("waits by the exit"), 2.6)
+			if info and engine.state == "play" and engine.mode == "endless":
 				info.high("Deepest floor", engine.level)
 			_update_hud()
 		view.queue_redraw()
@@ -474,10 +727,39 @@ func _process(delta: float) -> void:
 				after = PAUSE_AFTER
 				if info:
 					info.add("Floors cleared")
+					if engine.mode == "story":
+						info.high("Story floor", engine.level)
 			"dead":
 				_snd("jingles/lose_failed", -4.0)
 				banner = tr("The crypt claims you…")
 				after = PAUSE_AFTER
+			"block":
+				_snd("impact/metal_light", -4.0)
+			"burst":
+				_snd("impact/soft_heavy", -2.0)
+			"weapon":
+				_snd("reward/powerup", -2.0)
+				_flash_toast(tr("New weapon: %s") % tr(CcEngine.WEAPON_NAMES[engine.weapon]), 2.4)
+			"charge":
+				_snd("reward/coin_plingy", -4.0)
+			"empty":
+				_flash_toast(tr("Out of charges: back to the wand"))
+			"key":
+				_snd("reward/coin_plingy")
+				_flash_toast(tr("The silver key! The exit is open."), 2.2)
+			"checkpoint":
+				_snd("reward/accomplished", -4.0)
+				_flash_toast(tr("Shrine lit: you will come back here"), 2.2)
+			"sealed":
+				_snd("impact/wood_heavy", -4.0)
+				_flash_toast(tr("Sealed. Find the silver key.") if engine.sealed == "key" else tr("Sealed until the guardian falls."), 2.2)
+			"boss_down":
+				_snd("jingles/win_victory", -4.0)
+				_flash_toast(tr("The guardian falls! The exit is open."), 2.6)
+				if info:
+					info.add("Bosses defeated")
+			"trap":
+				_snd("impact/metal_heavy", -6.0)
 	if not ev.is_empty():
 		_update_hud()
 	view.queue_redraw()
@@ -486,9 +768,12 @@ func _game_over() -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
 	var msg := tr("You fell on floor %d.") % engine.level + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Kills: %d") % engine.kills
+	if engine.mode == "story":
+		msg += "\n" + tr("Play Again starts chapter %d again.") % (engine.chapter() + 1)
 	if info:
 		info.add("Games played")
-		info.high("Deepest floor", engine.level)
+		if engine.mode == "endless":
+			info.high("Deepest floor", engine.level)
 		info.high("Best score (%s)" % DIFF_NAMES[engine.diff], engine.score)
 		if info.high("Best score", engine.score):
 			msg += "\n" + tr("New best!")
@@ -573,6 +858,7 @@ func _draw_view() -> void:
 	if engine.hurt_t > 0.0:
 		c.draw_rect(Rect2(Vector2.ZERO, s), Color(1.0, 0.0, 0.2, engine.hurt_t * 0.8))
 	_draw_minimap(c, s)
+	_draw_status(c, s)
 	if banner != "":
 		HomeKit.glow_text(c, Vector2(s.x / 2.0, s.y * 0.3), banner, int(clampf(s.x / 18.0, 22, 40)), EXIT if engine.state == "won" else SKULL)
 
@@ -582,7 +868,7 @@ func _light(d: float, flash: float = 0.0) -> float:
 
 ## Load this floor's stone (every two floors a new one).
 func _use_theme() -> void:
-	var t: int = ((engine.level - 1) / 2) % THEMES.size()
+	var t: int = engine.theme_index(THEMES.size())
 	if t == theme_i:
 		return
 	theme_i = t
@@ -640,11 +926,13 @@ func _draw_sprites(c: CanvasItem, s: Vector2, horizon: float, dir: Vector2, pl: 
 	for m in engine.monsters:
 		list.append({"pos": m.pos, "kind": m.kind, "m": m})
 	for it in engine.items:
-		list.append({"pos": it.pos, "kind": it.kind})
+		list.append({"pos": it.pos, "kind": it.kind, "w": it.get("w", ""), "lit": it.get("lit", false)})
 	for b in engine.bolts:
 		list.append({"pos": b.pos, "kind": "bolt"})
 	for d in engine.decor:
 		list.append({"pos": d.pos, "kind": d.kind})
+	for tr_ in engine.traps:
+		list.append({"pos": Vector2(tr_.cell) + Vector2(0.5, 0.5), "kind": "trap", "up": engine.trap_up(tr_)})
 	list.append({"pos": Vector2(engine.exit_cell) + Vector2(0.5, 0.5), "kind": "exit"})
 	var inv := 1.0 / (pl.x * dir.y - dir.x * pl.y)
 	for e in list:
@@ -671,6 +959,8 @@ func _draw_sprites(c: CanvasItem, s: Vector2, horizon: float, dir: Vector2, pl: 
 			_draw_sprite(c, e, sx, horizon, depth, cw, t)
 			continue
 		match e.kind:
+			"weapon":
+				_draw_weapon_pickup(c, Vector2(sx, horizon + sz * (0.26 + sin(t * 2.5) * 0.03)), sz * 0.11, str(e.w), fade)
 			"skull", "wraith", "brute":
 				_draw_monster(c, Vector2(sx, horizon), sz, e.m, fade)
 			"health":
@@ -705,8 +995,38 @@ func _draw_sprite(c: CanvasItem, e: Dictionary, sx: float, horizon: float, depth
 	var squash := 1.0
 	var mod := tint * _light(depth)
 	mod.a = 1.0   # light dims the colour, never the opacity
+	match e.kind:
+		"shrine":
+			mod = mod * (1.6 if e.get("lit", false) else 0.8)
+			if e.get("lit", false):
+				mod = mod.lerp(Color(1.6, 1.4, 0.8), 0.3)
+		"key", "charge":
+			mod = mod * 1.6   # small and precious: make them catch the eye
+			lift += sin(t * 3.0) * 0.03
+		"trap":
+			if not e.get("up", false):
+				height *= 0.35   # spikes down: only the plate shows
+				mod = mod.darkened(0.3)
 	if m != null:
+		if CcEngine.MONSTERS[e.kind].get("boss", false):
+			mod = mod * 1.25 + Color(0.15, 0.1, 0.1, 0.0)   # bosses stand out in the dark
 		match e.kind:
+			"knight":
+				mod = mod * Color(0.75, 0.6, 0.65)   # a fallen knight: dulled armour
+				lift += absf(sin(m.bob * 1.4)) * 0.02 if m.awake else 0.0
+			"spore":
+				var pulse := 0.5 + 0.5 * sin(m.bob * 2.0)
+				mod = mod * (1.4 + pulse * 0.8)
+				squash = 0.92 + pulse * 0.1
+			"colossus":
+				if not m.awake:
+					id = GARGOYLE_STONE
+					mod = mod.darkened(0.15)
+			"queen":
+				lift += sin(m.bob) * 0.05
+				mod = Color(1.9, 1.3, 2.4, 0.85)
+			"warden", "abbot":
+				lift += absf(sin(m.bob * 1.2)) * 0.03
 			"gargoyle":
 				if not m.awake:
 					id = GARGOYLE_STONE
@@ -802,18 +1122,81 @@ func _draw_wand(c: CanvasItem, s: Vector2) -> void:
 	var kick := flash_t * 160.0
 	var base := Vector2(s.x * 0.62, s.y + 10.0) + bob + Vector2(0, kick * 0.3)
 	var tip := Vector2(s.x * 0.53, s.y * 0.76) + bob + Vector2(0, kick * 0.2)
-	HomeKit.glow_line(c, base, tip, HomeKit.PURPLE, 6.0)
-	HomeKit.glow_circle(c, tip, 14.0, BOLT if flash_t > 0.0 else HomeKit.PURPLE, 2.0, 0.3)
-	for sd in [-1, 1]:
-		c.draw_line(tip + Vector2(sd * 5, -2), tip + Vector2(sd * 5 + 3 * sd, 2), HomeKit.WHITE, 1.5)
+	var wcol: Color = WEAPON_COLORS[engine.weapon]
+	match engine.weapon:
+		"staff":
+			# A long staff with an ember in a claw.
+			HomeKit.glow_line(c, base + Vector2(20, 0), tip + Vector2(0, -20), Color("8a5a2b"), 9.0)
+			HomeKit.glow_circle(c, tip + Vector2(0, -26), 18.0, wcol, 3.0, 0.5)
+		"crossbow":
+			var mid := tip + Vector2(0, 30)
+			HomeKit.glow_line(c, base, mid, Color("b8a888"), 10.0)
+			HomeKit.glow_line(c, mid + Vector2(-70, 18), mid + Vector2(0, -6), wcol, 4.0)
+			HomeKit.glow_line(c, mid + Vector2(70, 18), mid + Vector2(0, -6), wcol, 4.0)
+			c.draw_line(mid + Vector2(-70, 18), mid + Vector2(70, 18), Color(1, 1, 1, 0.6), 1.5)
+		"tome":
+			var r := Rect2(tip + Vector2(-46, -10), Vector2(92, 66))
+			c.draw_rect(r, Color("2b2350"))
+			c.draw_rect(r, wcol, false, 3.0)
+			HomeKit.glow_line(c, r.position + Vector2(46, 4), r.position + Vector2(46, 62), Color(wcol, 0.6), 2.0)
+			HomeKit.glow_polyline(c, PackedVector2Array([tip + Vector2(6, -34), tip + Vector2(-6, -20), tip + Vector2(6, -18), tip + Vector2(-4, -2)]), wcol, 2.5)
+		_:
+			HomeKit.glow_line(c, base, tip, HomeKit.PURPLE, 6.0)
+			HomeKit.glow_circle(c, tip, 14.0, BOLT if flash_t > 0.0 else HomeKit.PURPLE, 2.0, 0.3)
+			for sd in [-1, 1]:
+				c.draw_line(tip + Vector2(sd * 5, -2), tip + Vector2(sd * 5 + 3 * sd, 2), HomeKit.WHITE, 1.5)
 	if flash_t > 0.0:
 		var mid := Vector2(s.x / 2.0, s.y / 2.0)
-		HomeKit.glow_line(c, tip, mid, BOLT, 3.0)
+		if engine.weapon == "staff":
+			for k in [-1, 0, 1]:
+				HomeKit.glow_line(c, tip + Vector2(0, -26), mid + Vector2(k * s.x * 0.18, 0), wcol, 3.0)
+		else:
+			HomeKit.glow_line(c, tip, mid, wcol, 3.0 if engine.weapon != "crossbow" else 2.0)
 		c.draw_circle(mid, 10.0, Color(1, 1, 1, 0.8))
 	# Crosshair.
 	var m := Vector2(s.x / 2.0, s.y / 2.0)
 	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 		c.draw_line(m + d * 6.0, m + d * 14.0, Color(1, 1, 1, 0.55), 2.0)
+
+## A weapon lying in the crypt: a glowing rune ring with the weapon's shape inside.
+func _draw_weapon_pickup(c: CanvasItem, p: Vector2, r: float, w: String, fade: float) -> void:
+	var col := Color(WEAPON_COLORS.get(w, BOLT), fade)
+	c.draw_circle(p, r * 1.3, Color(col, 0.18 * fade))
+	HomeKit.glow_circle(c, p, r * 1.3, col, maxf(1.5, r * 0.1), 0.4)
+	match w:
+		"staff":
+			HomeKit.glow_line(c, p + Vector2(-r * 0.6, r * 0.8), p + Vector2(r * 0.4, -r * 0.6), col, maxf(2.0, r * 0.14))
+			c.draw_circle(p + Vector2(r * 0.45, -r * 0.7), r * 0.25, col)
+		"crossbow":
+			HomeKit.glow_line(c, p + Vector2(0, r * 0.8), p + Vector2(0, -r * 0.6), col, maxf(2.0, r * 0.14))
+			HomeKit.glow_polyline(c, PackedVector2Array([p + Vector2(-r * 0.8, 0), p + Vector2(0, -r * 0.5), p + Vector2(r * 0.8, 0)]), col, maxf(2.0, r * 0.12))
+		"tome":
+			c.draw_rect(Rect2(p - Vector2(r * 0.6, r * 0.45), Vector2(r * 1.2, r * 0.9)), Color(col, 0.6 * fade))
+			HomeKit.glow_polyline(c, PackedVector2Array([p + Vector2(r * 0.1, -r * 0.4), p + Vector2(-r * 0.15, 0), p + Vector2(r * 0.15, 0), p + Vector2(-r * 0.1, r * 0.4)]), Color(1, 1, 1, fade), maxf(1.5, r * 0.1))
+
+## Boss health bar, the key you are looking for, and the short messages.
+func _draw_status(c: CanvasItem, s: Vector2) -> void:
+	var font := get_theme_default_font()
+	if engine.boss != null and engine.boss.awake:
+		var w := s.x * 0.6
+		var r := Rect2(Vector2((s.x - w) / 2.0, s.y * 0.08), Vector2(w, 16))
+		c.draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
+		c.draw_rect(Rect2(r.position, Vector2(w * clampf(float(engine.boss.hp) / engine.boss_max, 0, 1), r.size.y)), Color("d8321e"))
+		c.draw_rect(r, Color("ffc845"), false, 2.0)
+		var bname := tr(BOSS_NAMES.get(engine.boss.kind, ""))
+		c.draw_string(font, Vector2(0, r.position.y - 8), bname, HORIZONTAL_ALIGNMENT_CENTER, s.x, 22, Color("ffc845"))
+	if engine.sealed == "key":
+		# Bottom-left of the map: the key still to find.
+		var tex: Texture2D = SpriteLib.texture("gothic/silver_key")
+		if tex:
+			var map_w := minf(s.x * 0.3, 190.0)
+			if not big_map:
+				c.draw_texture_rect(tex, Rect2(Vector2(14 + map_w, 14), Vector2(24, 42)), false, Color(1, 1, 1, 0.45 + 0.35 * sin(Time.get_ticks_msec() / 300.0)))
+	if toast_t > 0.0 and toast != "":
+		var a := clampf(toast_t / 0.4, 0.0, 1.0)
+		var y := s.y * 0.66
+		c.draw_rect(Rect2(Vector2(0, y - 30), Vector2(s.x, 44)), Color(0, 0, 0, 0.5 * a))
+		c.draw_string(font, Vector2(0, y), toast, HORIZONTAL_ALIGNMENT_CENTER, s.x, 24, Color(1, 0.95, 0.8, a))
 
 func _draw_minimap(c: CanvasItem, s: Vector2) -> void:
 	var n: int = engine.size
@@ -835,6 +1218,10 @@ func _draw_minimap(c: CanvasItem, s: Vector2) -> void:
 				c.draw_rect(r, EXIT)
 			else:
 				c.draw_rect(r, Color(1, 1, 1, 0.06))
+	for it in engine.items:
+		if it.kind in ["shrine", "key"] and engine.seen[int(it.pos.y) * n + int(it.pos.x)] == 1:
+			var col: Color = Color("ffc845") if it.kind == "shrine" else Color(0.85, 0.9, 1.0)
+			c.draw_rect(Rect2(o + (it.pos as Vector2) * cell - Vector2(cell, cell) * 0.35, Vector2(cell, cell) * 0.7), col)
 	var p: Vector2 = o + engine.pos * cell
 	c.draw_circle(p, maxf(2.5, cell * 0.45), WRAITH)
 	c.draw_line(p, p + engine.dir() * cell * 2.0, WRAITH, 2.0)
@@ -872,24 +1259,42 @@ func _save_game() -> void:
 	if not started or engine.state == "over" or engine.state == "dead":
 		return
 	var lvl: int = engine.level + (1 if engine.state == "won" else 0)
-	SaveUtil.write(SAVE_PATH, {"level": lvl, "score": engine.score, "hp": engine.hp, "kills": engine.kills, "diff": engine.diff})
+	SaveUtil.write(SAVE_PATH, {"level": lvl, "score": engine.score, "hp": engine.hp, "kills": engine.kills, "diff": engine.diff,
+		"mode": engine.mode, "lives": engine.lives, "owned": engine.owned, "weapon": engine.weapon})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
-	return "" if d == null else tr("Floor %d") % int(d.get("level", 1)) + "   ·   " + tr("Score: %d") % int(d.get("score", 0))
+	if d == null:
+		return ""
+	var pre := ("📖 " + tr("Story") + "   ·   ") if str(d.get("mode", "")) == "story" else ""
+	return pre + tr("Floor %d") % int(d.get("level", 1)) + "   ·   " + tr("Score: %d") % int(d.get("score", 0))
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d == null:
 		_new_game(1)
 		return
-	engine.reset(int(d.get("diff", 1)))
+	var story: bool = str(d.get("mode", "")) == "story"
+	engine.reset(int(d.get("diff", 1)), -1, "story" if story else "endless")
 	engine.level = maxi(1, int(d.get("level", 1)))
+	if story:
+		engine.level = mini(engine.level, CcEngine.STORY.size())
 	engine.score = int(d.get("score", 0))
 	engine.kills = int(d.get("kills", 0))
+	var ow = d.get("owned", null)
+	if ow is Dictionary:
+		engine.owned = {"wand": -1}
+		for w in ow:
+			if CcEngine.WEAPONS.has(w) and w != "wand":
+				engine.owned[w] = int(ow[w])
+		var cur := str(d.get("weapon", "wand"))
+		engine.weapon = cur if engine.owned.has(cur) and int(engine.owned[cur]) != 0 else "wand"
+	engine.lives = clampi(int(d.get("lives", engine.lives)), 1, CcEngine.STORY_LIVES) if story else 1
 	engine.new_level()
 	engine.hp = clampi(int(d.get("hp", 100)), 1, CcEngine.MAX_HP)
 	_begin()
+	if story and engine.chapter_start() and engine.level == 1 and engine.score == 0:
+		_tell_chapter()
 
 func _buzz() -> void:
 	var st = get_node_or_null("/root/Settings")

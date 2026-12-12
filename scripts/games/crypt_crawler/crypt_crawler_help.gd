@@ -4,7 +4,7 @@ extends RefCounted
 
 const ID := "crypt_crawler"
 const TITLE := "Crypt Crawler"
-const GOAL := "Go down as many floors of the crypt as you can: find each floor's glowing green exit before the dead get you."
+const GOAL := "📖 Story: lead the last Warden down four chapters of the crypt and silence the bell. Endless: go down as many floors as you can. Either way, find each floor's glowing green exit before the dead get you."
 const HOW := [
 	"The left stick walks: up and down go forward and back, left and right step sideways. The right stick turns you (dragging sideways on the view turns too).",
 	"Hold the bolt button to blast your wand at whatever is under the crosshair. Walls block the shot.",
@@ -15,6 +15,11 @@ const HOW := [
 	"The ☰ button shows the whole map large; press it again to close it. The stone changes every two floors.",
 	"Every floor is bigger, with more monsters. You have one life: at 0 health the run ends.",
 	"⏸ pauses; Resume on the Home screen keeps your score and health and starts that floor afresh.",
+	"📖 Story: four chapters of three floors, each ending with a boss guarding the exit (it stays sealed until the boss falls). Some floors are sealed until you find the silver key.",
+	"Story checkpoints: walk up to the stone altar on each floor to light it. If you fall, you come back at the last lit altar with full health. Each chapter gives you three lives; lose them all and the chapter starts again.",
+	"Weapons: the Ember Staff (found on floor 2) hits up to three monsters in a wide fan, the Bone Crossbow (floor 5) hits hard and goes through monsters, the Storm Tome (floor 8) fires very fast. They run on charges (purple crystals refill them); the wand never runs out. The weapon button at the top swaps them.",
+	"New dead: fallen knights block half the wand, staff and tome hits with their shields (the crossbow goes through), glowing spore caps burst when you walk close (shoot them from afar), and spike traps on the floor rise and fall.",
+	"Endless also has weapons, traps and a boss every fifth floor.",
 ]
 const TIPS := [
 	"Back away while you fire: skulls have to fly straight into your wand.",
@@ -22,5 +27,19 @@ const TIPS := [
 	"You don't have to clear a floor. When health is low, run for the exit.",
 	"Shoot the monks first: every few seconds they call up two more bats.",
 	"A grey gargoyle in the corridor is not decoration. Shoot it from afar before you walk past.",
+	"Light every altar you pass: it is your checkpoint if things go wrong.",
+	"Save the crossbow for knights and bosses; use the wand on rats and bats.",
+	"Watch a spike trap for a moment: walk over it while its spikes are down.",
 ]
-const STATS := ["Best score", "Deepest floor", "Floors cleared", "Monsters destroyed", "Soul gems", "Games played"]
+const STATS := ["Best score", "Deepest floor", "Story floor", "Chapters cleared", "Bosses defeated", "Story completed", "Floors cleared", "Monsters destroyed", "Soul gems", "Games played"]
+
+## Story goals (app v0.25+ shows them as achievements; see achievements.gd).
+const ACHIEVEMENTS := [
+	{"id": "boss1", "icon": "💀", "title": "Bone Breaker", "key": "Bosses defeated", "at": 1, "xp": 40},
+	{"id": "chapter3", "icon": "🕯", "title": "Deep Warden", "key": "Story floor", "at": 7, "xp": 60},
+	{"id": "story", "icon": "🔔", "title": "The Bell Is Silent", "key": "Story completed", "at": 1, "xp": 120},
+	{"id": "bosses", "icon": "👑", "title": "Guardian Slayer", "key": "Bosses defeated", "at": 8, "xp": 70},
+]
+## Counters with no generic tier badges (STANDARDS §3b: at most 1000 points per game); the story
+## ones are covered by ACHIEVEMENTS above.
+const NO_TIER_BADGES := ["Story floor", "Chapters cleared", "Bosses defeated", "Story completed", "Soul gems", "Floors cleared"]
