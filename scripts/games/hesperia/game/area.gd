@@ -32,6 +32,7 @@ const COLORS := {
 	"m": Color(0.28, 0.48, 0.68), "M": Color(0.26, 0.33, 0.19), "D": Color(0.10, 0.08, 0.08),
 }
 const SOLID := ["#", "T", "H", "~"]
+const PROP_WALK := ["rug", "rubble"]   # props you can walk over; every other prop in a map's "props" list is solid
 
 var map_id: String = ""
 var def: Dictionary = {}
@@ -195,10 +196,17 @@ func blocked(r: Rect2, who, push_dir: Vector2i = Vector2i.ZERO, is_enemy: bool =
 		if _npc_visible(n) and r.intersects(Rect2(Vector2(n["x"], n["y"]) * T + Vector2(2, 2), Vector2(T - 4, T - 4))):
 			return true
 	for c in def.get("chests", []):
-		if _chest_visible(c) and r.intersects(Rect2(Vector2(c["x"], c["y"]) * T + Vector2(1, 3), Vector2(T - 2, T - 5))):
+		if _chest_visible(c) and c.get("look", "") != "sparkle" and r.intersects(Rect2(Vector2(c["x"], c["y"]) * T + Vector2(1, 3), Vector2(T - 2, T - 5))):
 			return true
 	for s in def.get("signs", []):
 		if r.intersects(Rect2(Vector2(s["x"], s["y"]) * T + Vector2(3, 3), Vector2(T - 6, T - 6))):
+			return true
+	for pr in def.get("props", []):
+		if PROP_WALK.has(pr["k"]):
+			continue
+		var pw := int(pr.get("w", 1))
+		var ph := int(pr.get("h", 1))
+		if r.intersects(Rect2(Vector2(pr["x"], pr["y"]) * T + Vector2(1, 3), Vector2(pw * T - 2, ph * T - 4))):
 			return true
 	for i in blocks.size():
 		var br := Rect2(Vector2(blocks[i]) * T, Vector2(T, T))
@@ -511,6 +519,7 @@ func _edge_tex(x: int, y: int, other: String, what: String) -> Texture2D:
 	return null
 
 func _draw() -> void:
+	var trees: Array = []
 	for y in h:
 		for x in w:
 			var c: String = rows[y][x]
@@ -521,11 +530,12 @@ func _draw() -> void:
 			var outdoor: bool = def.get("kind", "") == "outdoor"
 			var tt: Texture2D = null
 			var over: Texture2D = null
-			var v := (x * 7 + y * 13) % 11
-			var grass_id := "tile_flowers" if v == 0 else ("tile_grass2" if v < 4 else "tile_grass")
+			# scattered (hashed) variants: the old (x*7+y*13) % 11 lined flower tiles up in diagonal stripes
+			var v := _hash(x, y) % 23
+			var grass_id := "tile_flowers" if v == 0 else ("tile_flowers2" if v == 1 else ("tile_grass2" if v < 9 else "tile_grass"))
 			match c:
 				".": tt = _edge_tex(x, y, "~,", "sand"); tt = tt if tt != null else Art.tex(grass_id)
-				"T": tt = Art.tex(grass_id); over = Art.tex("tile_tree")
+				"T": tt = Art.tex("tile_mud" if marsh else "tile_grass"); over = Art.tex("tile_tree2" if _hash(x, y) % 4 == 0 else "tile_tree")
 				",": tt = _edge_tex(x, y, "~", "sea"); tt = tt if tt != null else Art.tex("tile_sand")
 				"~": tt = Art.tex("tile_sea")
 				"m": tt = Art.tex("tile_marsh_water")
@@ -547,7 +557,8 @@ func _draw() -> void:
 				_draw_building(x, y, c)
 			if over != null:
 				if c == "T":
-					Fx.shadow(self, Vector2(x * T + 9, y * T + T - 1), 7.0, 0.28)
+					trees.append([Vector2(x * T, y * T), over])   # drawn after the ground: the canopy overhangs neighbours
+					continue
 				draw_texture(over, Vector2(x * T + (T - over.get_width()) * 0.5, y * T + T - over.get_height()))
 				if c == "T" or c == "#" or c == "D":
 					continue
@@ -568,9 +579,26 @@ func _draw() -> void:
 					draw_rect(Rect2(x * T + ws, y * T + 11 + hsh % 3, 3, 1), Color(0.75, 0.9, 1.0, 0.18))
 				elif hsh == 0 or hsh == 5:
 					var ph := fposmod(t_anim * 0.45 + float(x + y) * 0.13, 1.0)
-					draw_arc(Vector2(x * T + 8, y * T + 9), 1.0 + ph * 6.0, 0.0, TAU, 12, Color(0.8, 1.0, 0.9, 0.35 * (1.0 - ph)), 1.0)
+					var rr := roundf(1.0 + ph * 5.0)
+					var rc := Color(0.8, 1.0, 0.9, 0.35 * (1.0 - ph))
+					var o2 := Vector2(x * T + 8, y * T + 9)
+					draw_rect(Rect2(o2 + Vector2(-rr, -1), Vector2(1, 2)), rc)          # ripple ring as 4 short strokes
+					draw_rect(Rect2(o2 + Vector2(rr - 1, -1), Vector2(1, 2)), rc)       # (draw_arc costs ~100 us each)
+					draw_rect(Rect2(o2 + Vector2(-1, -rr * 0.6), Vector2(2, 1)), rc)
+					draw_rect(Rect2(o2 + Vector2(-1, rr * 0.6 - 1), Vector2(2, 1)), rc)
+			elif c == "M":
+				_draw_mud_detail(x, y)
+			elif c == "," and tt == Art.tex("tile_sand"):
+				_draw_sand_detail(x, y)
 			elif c == "H":
 				draw_rect(Rect2(x * T, y * T, T, 1), Color(0.4, 0.28, 0.2))
+	for pr in def.get("props", []):
+		_draw_prop(pr)
+	for tr in trees:
+		Fx.shadow(self, tr[0] + Vector2(8, T - 1), 8.0, 0.32)
+	for tr in trees:
+		var ot: Texture2D = tr[1]
+		draw_texture(ot, tr[0] + Vector2(floorf((T - ot.get_width()) * 0.5), T - ot.get_height()))
 	for g in def.get("gates", []):
 		var open: bool = WorldState.has_flag(g["flag"])
 		if not open:
@@ -604,6 +632,10 @@ func _draw() -> void:
 			continue
 		var opened: bool = WorldState.has_flag(c.get("flag", ""))
 		var cp := Vector2(c["x"] * T, c["y"] * T)
+		if c.get("look", "") == "sparkle":
+			if not opened:
+				_draw_pickup(cp, String(c.get("icon", c.get("item", ""))), float(c["x"]))
+			continue
 		Fx.shadow(self, cp + Vector2(8, 14), 7.0, 0.3)
 		if not opened:
 			Fx.bevel(self, Rect2(cp + Vector2(1, 6), Vector2(T - 2, T - 8)), Color(0.5, 0.32, 0.16), 0.2, 0.4)
@@ -688,6 +720,236 @@ func _draw() -> void:
 			var hy := float((i * 97) % (h * T))
 			draw_circle(Vector2(hx, hy), 3.0 + sin(t_anim * 9.0 + i) * 1.5, Color(1.0, 0.45, 0.1, 0.55))
 			Fx.glow(self, Vector2(hx, hy), 9.0 + sin(t_anim * 7.0 + i) * 2.0, Color(1.0, 0.5, 0.15, 0.3), 3)
+
+## Furniture and village props from a map's "props" list: {k, x, y, w?, h?}. Drawn in code (pixel bevels),
+## so interiors are lived-in rooms instead of empty floors. Kinds: rug, table, bench, barrel, crate, amphora,
+## bed, hearth, shelf, counter, well, boat, nets, fence, pots.
+func _draw_prop(pr: Dictionary) -> void:
+	var o := Vector2(int(pr["x"]) * T, int(pr["y"]) * T)
+	var pw := int(pr.get("w", 1))
+	var ph := int(pr.get("h", 1))
+	var W := float(pw * T)
+	var H := float(ph * T)
+	var wood := Color(0.55, 0.36, 0.2)
+	var dark := Color(0.22, 0.13, 0.08)
+	match String(pr["k"]):
+		"rug":
+			draw_rect(Rect2(o + Vector2(1, 1), Vector2(W - 2, H - 2)), Color(0.36, 0.13, 0.11))
+			draw_rect(Rect2(o + Vector2(3, 3), Vector2(W - 6, H - 6)), Color(0.5, 0.2, 0.14))
+			draw_rect(Rect2(o + Vector2(5, 5), Vector2(W - 10, H - 10)), Color(0.68, 0.52, 0.28))
+			draw_rect(Rect2(o + Vector2(6, 6), Vector2(W - 12, H - 12)), Color(0.5, 0.2, 0.14))
+			for k in range(10, int(H) - 9, 6):          # woven rows
+				draw_rect(Rect2(o + Vector2(8, k), Vector2(W - 16, 1)), Color(0.42, 0.16, 0.12))
+			for k in range(4, int(W) - 4, 4):          # meander border, Greek key in two pixels
+				draw_rect(Rect2(o + Vector2(k, 2), Vector2(2, 1)), Color(0.74, 0.58, 0.32))
+				draw_rect(Rect2(o + Vector2(k, H - 3), Vector2(2, 1)), Color(0.74, 0.58, 0.32))
+		"table":
+			Fx.shadow(self, o + Vector2(W * 0.5, H - 1), W * 0.5, 0.3)
+			draw_rect(Rect2(o + Vector2(2, 9), Vector2(2, 6)), dark)
+			draw_rect(Rect2(o + Vector2(W - 4, 9), Vector2(2, 6)), dark)
+			Fx.bevel(self, Rect2(o + Vector2(0, 3), Vector2(W, 7)), wood, 0.35, 0.45)
+			draw_rect(Rect2(o + Vector2(W * 0.5 - 5, 4), Vector2(3, 2)), Color(0.9, 0.85, 0.75))   # bowl
+			draw_rect(Rect2(o + Vector2(W * 0.5 + 3, 3), Vector2(2, 3)), Color(0.7, 0.45, 0.25))  # cup
+		"bench":
+			Fx.shadow(self, o + Vector2(W * 0.5, H - 2), W * 0.45, 0.25)
+			Fx.bevel(self, Rect2(o + Vector2(1, 8), Vector2(W - 2, 4)), wood.darkened(0.1), 0.3, 0.4)
+			draw_rect(Rect2(o + Vector2(2, 12), Vector2(2, 3)), dark)
+			draw_rect(Rect2(o + Vector2(W - 4, 12), Vector2(2, 3)), dark)
+		"barrel":
+			Fx.shadow(self, o + Vector2(8, 15), 6.0, 0.3)
+			Fx.bevel(self, Rect2(o + Vector2(3, 3), Vector2(10, 12)), Color(0.5, 0.32, 0.18), 0.3, 0.4)
+			draw_rect(Rect2(o + Vector2(3, 5), Vector2(10, 1)), Color(0.35, 0.33, 0.33))
+			draw_rect(Rect2(o + Vector2(3, 12), Vector2(10, 1)), Color(0.35, 0.33, 0.33))
+			draw_rect(Rect2(o + Vector2(4, 3), Vector2(8, 2)), Color(0.62, 0.44, 0.26))
+		"crate":
+			Fx.shadow(self, o + Vector2(8, 15), 7.0, 0.3)
+			Fx.bevel(self, Rect2(o + Vector2(2, 3), Vector2(12, 12)), Color(0.66, 0.5, 0.3), 0.3, 0.45)
+			draw_line(o + Vector2(3, 4), o + Vector2(13, 14), Color(0.45, 0.32, 0.18))
+			draw_rect(Rect2(o + Vector2(2, 8), Vector2(12, 1)), Color(0.45, 0.32, 0.18))
+		"amphora", "pots":
+			var n := 1 if pr["k"] == "amphora" else 2
+			for i in n:
+				var a := o + Vector2(8 + (i * 6 - 3) * (n - 1), 0)
+				Fx.shadow(self, a + Vector2(0, 15), 4.0, 0.3)
+				draw_rect(Rect2(a + Vector2(-3, 7), Vector2(6, 7)), Color(0.72, 0.38, 0.2))
+				draw_rect(Rect2(a + Vector2(-2, 5), Vector2(4, 2)), Color(0.72, 0.38, 0.2))
+				draw_rect(Rect2(a + Vector2(-1, 3), Vector2(2, 2)), Color(0.62, 0.32, 0.18))
+				draw_rect(Rect2(a + Vector2(-3, 9), Vector2(6, 1)), Color(0.12, 0.08, 0.06))        # black-figure band
+				draw_rect(Rect2(a + Vector2(-2, 7), Vector2(1, 4)), Color(0.88, 0.56, 0.32))        # light
+		"bed":
+			Fx.bevel(self, Rect2(o + Vector2(1, 1), Vector2(W - 2, H - 2)), wood.darkened(0.15), 0.3, 0.4)
+			draw_rect(Rect2(o + Vector2(2, 2), Vector2(W - 4, H - 4)), Color(0.86, 0.82, 0.7))       # linen
+			draw_rect(Rect2(o + Vector2(2, H * 0.45), Vector2(W - 4, H * 0.55 - 2)), Color(0.36, 0.45, 0.62))   # blanket
+			draw_rect(Rect2(o + Vector2(2, H * 0.45), Vector2(W - 4, 1)), Color(0.5, 0.6, 0.78))
+			draw_rect(Rect2(o + Vector2(4, 3), Vector2(W - 8, 4)), Color(0.96, 0.94, 0.88))          # pillow
+		"hearth":
+			Fx.bevel(self, Rect2(o + Vector2(0, 0), Vector2(W, H)), Color(0.48, 0.44, 0.42), 0.25, 0.45)
+			draw_rect(Rect2(o + Vector2(3, 5), Vector2(W - 6, H - 6)), Color(0.08, 0.05, 0.04))
+			var lit: bool = WorldState.has_flag("s01_hearth")
+			if lit:
+				for k in 4:
+					var fh := 4.0 + 3.0 * absf(sin(t_anim * 7.0 + k * 1.7))
+					draw_rect(Rect2(o + Vector2(5 + k * (W - 12) / 3.0, H - 2 - fh), Vector2(2, fh)), Color(1.0, 0.55 + 0.1 * k, 0.15))
+				draw_rect(Rect2(o + Vector2(4, H - 3), Vector2(W - 8, 2)), Color(1, 0.85, 0.4))
+				Fx.glow(self, o + Vector2(W * 0.5, H - 4), 14.0, Color(1, 0.6, 0.2, 0.25), 3)
+			else:
+				draw_rect(Rect2(o + Vector2(5, H - 3), Vector2(W - 10, 2)), Color(0.25, 0.22, 0.2))   # cold ash
+		"shelf":
+			Fx.bevel(self, Rect2(o + Vector2(0, 0), Vector2(W, H - 2)), wood.darkened(0.2), 0.25, 0.4)
+			for row in [4, 10]:
+				draw_rect(Rect2(o + Vector2(1, row + 3), Vector2(W - 2, 1)), wood.lightened(0.2))
+				var hv := _hash(int(pr["x"]), row)
+				for k in range(2, int(W) - 3, 4):
+					var cc: Color = [Color(0.72, 0.38, 0.2), Color(0.85, 0.8, 0.65), Color(0.4, 0.55, 0.7), Color(0.9, 0.75, 0.3)][(hv + k) % 4]
+					draw_rect(Rect2(o + Vector2(k, row), Vector2(2, 3)), cc)
+		"counter":
+			Fx.shadow(self, o + Vector2(W * 0.5, H - 1), W * 0.5, 0.3)
+			Fx.bevel(self, Rect2(o + Vector2(0, 5), Vector2(W, 10)), wood, 0.3, 0.45)
+			Fx.bevel(self, Rect2(o + Vector2(0, 3), Vector2(W, 3)), wood.lightened(0.2), 0.3, 0.3)
+			draw_rect(Rect2(o + Vector2(3, 1), Vector2(3, 3)), Color(0.9, 0.75, 0.3))                # wares
+			draw_rect(Rect2(o + Vector2(W - 7, 0), Vector2(3, 4)), Color(0.5, 0.7, 0.85))
+		"well":
+			Fx.shadow(self, o + Vector2(8, 15), 8.0, 0.35)
+			Fx.bevel(self, Rect2(o + Vector2(1, 6), Vector2(14, 9)), Color(0.62, 0.6, 0.58), 0.3, 0.45)
+			draw_rect(Rect2(o + Vector2(3, 7), Vector2(10, 3)), Color(0.08, 0.12, 0.2))
+			draw_rect(Rect2(o + Vector2(2, 0), Vector2(1, 7)), dark)
+			draw_rect(Rect2(o + Vector2(13, 0), Vector2(1, 7)), dark)
+			draw_rect(Rect2(o + Vector2(1, 0), Vector2(14, 2)), Color(0.66, 0.3, 0.18))
+			draw_rect(Rect2(o + Vector2(7, 2), Vector2(1, 5)), Color(0.75, 0.65, 0.45))               # rope
+		"boat":
+			Fx.shadow(self, o + Vector2(W * 0.5, H - 2), W * 0.48, 0.3)
+			draw_rect(Rect2(o + Vector2(3, 5), Vector2(W - 6, 9)), Color(0.38, 0.24, 0.14))
+			draw_rect(Rect2(o + Vector2(1, 6), Vector2(2, 6)), Color(0.38, 0.24, 0.14))
+			draw_rect(Rect2(o + Vector2(W - 3, 6), Vector2(2, 6)), Color(0.38, 0.24, 0.14))
+			draw_rect(Rect2(o + Vector2(3, 5), Vector2(W - 6, 2)), Color(0.62, 0.42, 0.24))
+			draw_rect(Rect2(o + Vector2(5, 7), Vector2(W - 10, 5)), Color(0.24, 0.15, 0.09))       # hull inside
+			draw_rect(Rect2(o + Vector2(3, 12), Vector2(W - 6, 1)), Color(0.2, 0.42, 0.62))          # painted stripe
+			draw_rect(Rect2(o + Vector2(W * 0.5 - 1, 7), Vector2(2, 5)), Color(0.55, 0.38, 0.22))    # thwart
+			draw_rect(Rect2(o + Vector2(2, 7), Vector2(2, 2)), Color(0.95, 0.95, 0.9))               # painted eye
+			draw_rect(Rect2(o + Vector2(2, 7), Vector2(1, 1)), Color(0.1, 0.1, 0.15))
+		"nets":
+			draw_rect(Rect2(o + Vector2(1, 2), Vector2(1, 13)), dark)
+			draw_rect(Rect2(o + Vector2(W - 2, 2), Vector2(1, 13)), dark)
+			draw_rect(Rect2(o + Vector2(1, 2), Vector2(W - 2, 1)), dark)
+			for yy in range(4, 13, 3):
+				for xx in range(3, int(W) - 3, 3):
+					draw_rect(Rect2(o + Vector2(xx, yy), Vector2(1, 1)), Color(0.85, 0.8, 0.62))
+			draw_rect(Rect2(o + Vector2(3, 13), Vector2(W - 6, 1)), Color(0.85, 0.8, 0.62, 0.6))
+		"pillar":
+			Fx.shadow(self, o + Vector2(8, 15), 7.0, 0.35)
+			Fx.bevel(self, Rect2(o + Vector2(2, 12), Vector2(12, 4)), Color(0.62, 0.6, 0.56), 0.3, 0.45)   # base
+			draw_rect(Rect2(o + Vector2(4, -6), Vector2(8, 18)), Color(0.72, 0.7, 0.66))                  # fluted shaft
+			for k in [5, 8, 10]:
+				draw_rect(Rect2(o + Vector2(k, -6), Vector2(1, 18)), Color(0.56, 0.54, 0.52))
+			draw_rect(Rect2(o + Vector2(4, -6), Vector2(1, 18)), Color(0.86, 0.84, 0.8))
+			Fx.bevel(self, Rect2(o + Vector2(2, -9), Vector2(12, 3)), Color(0.74, 0.72, 0.68), 0.3, 0.45)   # capital
+		"brazier":
+			Fx.shadow(self, o + Vector2(8, 15), 5.0, 0.35)
+			draw_rect(Rect2(o + Vector2(7, 8), Vector2(2, 7)), Color(0.45, 0.32, 0.18))
+			draw_rect(Rect2(o + Vector2(5, 14), Vector2(6, 1)), Color(0.45, 0.32, 0.18))
+			Fx.bevel(self, Rect2(o + Vector2(3, 5), Vector2(10, 4)), Color(0.7, 0.5, 0.25), 0.35, 0.4)
+			for k in 3:
+				var fh := 3.0 + 3.0 * absf(sin(t_anim * 8.0 + float(k) * 2.1 + float(pr["x"])))
+				draw_rect(Rect2(o + Vector2(5 + k * 2, 5 - fh), Vector2(2, fh)), Color(1.0, 0.5 + 0.15 * k, 0.12))
+			draw_rect(Rect2(o + Vector2(6, 3), Vector2(4, 2)), Color(1, 0.9, 0.5))
+			draw_rect(Rect2(o + Vector2(-4, -4), Vector2(24, 20)), Color(1.0, 0.6, 0.2, 0.07 + 0.02 * sin(t_anim * 6.0)))   # warm halo
+		"rubble":
+			var hv2 := _hash(int(pr["x"]), int(pr["y"]))
+			for k in 4:
+				var rp := o + Vector2(2 + (hv2 >> (k * 3)) % 11, 4 + (hv2 >> (k * 3 + 2)) % 9)
+				draw_rect(Rect2(rp, Vector2(3 - k % 2, 2)), Color(0.42, 0.4, 0.42))
+				draw_rect(Rect2(rp, Vector2(1, 1)), Color(0.62, 0.6, 0.6))
+		"fence":
+			for k in range(0, int(W), 4):
+				draw_rect(Rect2(o + Vector2(k + 1, 5), Vector2(2, 10)), Color(0.6, 0.45, 0.28))
+				draw_rect(Rect2(o + Vector2(k + 1, 5), Vector2(2, 1)), Color(0.75, 0.6, 0.4))
+			draw_rect(Rect2(o + Vector2(0, 8), Vector2(W, 2)), Color(0.5, 0.36, 0.22))
+			draw_rect(Rect2(o + Vector2(0, 12), Vector2(W, 1)), Color(0.5, 0.36, 0.22))
+
+## Something lying on the ground to pick up (quest items, laurel leaves): bobbing icon + twinkle, walkable.
+func _draw_pickup(o: Vector2, icon: String, seed_x: float) -> void:
+	var c := o + Vector2(8, 9 + roundf(sin(t_anim * 3.0 + seed_x) * 1.0))
+	Fx.shadow(self, o + Vector2(8, 14), 4.0, 0.25)
+	match icon:
+		"heart_piece":     # laurel leaf
+			draw_rect(Rect2(c + Vector2(-3, -1), Vector2(6, 2)), Color(0.2, 0.45, 0.18))
+			draw_rect(Rect2(c + Vector2(-2, -2), Vector2(4, 4)), Color(0.32, 0.62, 0.26))
+			draw_rect(Rect2(c + Vector2(-1, -3), Vector2(2, 6)), Color(0.32, 0.62, 0.26))
+			draw_rect(Rect2(c + Vector2(-2, 0), Vector2(5, 1)), Color(0.62, 0.85, 0.4))      # midrib
+			draw_rect(Rect2(c + Vector2(3, 1), Vector2(1, 2)), Color(0.45, 0.3, 0.15))       # stem
+		"reed":
+			for k in 3:
+				draw_rect(Rect2(c + Vector2(-2 + k * 2, -4 + k % 2), Vector2(1, 7)), Color(0.5, 0.62, 0.26))
+			draw_rect(Rect2(c + Vector2(-3, 1), Vector2(7, 1)), Color(0.85, 0.75, 0.45))       # tie
+		"gold_mask":
+			draw_rect(Rect2(c + Vector2(-3, -3), Vector2(6, 6)), Color(0.95, 0.75, 0.25))
+			draw_rect(Rect2(c + Vector2(-2, 3), Vector2(4, 1)), Color(0.95, 0.75, 0.25))
+			draw_rect(Rect2(c + Vector2(-3, -3), Vector2(6, 1)), Color(1, 0.92, 0.6))
+			draw_rect(Rect2(c + Vector2(-2, -1), Vector2(1, 1)), Color(0.1, 0.06, 0.04))     # eyes
+			draw_rect(Rect2(c + Vector2(1, -1), Vector2(1, 1)), Color(0.1, 0.06, 0.04))
+			draw_rect(Rect2(c + Vector2(-1, 2), Vector2(2, 1)), Color(0.6, 0.42, 0.12))
+		"toy_boat":
+			draw_rect(Rect2(c + Vector2(-4, 0), Vector2(8, 2)), Color(0.55, 0.32, 0.16))
+			draw_rect(Rect2(c + Vector2(-3, 2), Vector2(6, 1)), Color(0.4, 0.22, 0.12))
+			draw_rect(Rect2(c + Vector2(0, -5), Vector2(1, 5)), Color(0.35, 0.22, 0.12))
+			draw_rect(Rect2(c + Vector2(1, -5), Vector2(3, 4)), Color(0.95, 0.92, 0.85))       # sail
+			draw_rect(Rect2(c + Vector2(1, -3), Vector2(3, 1)), Color(0.8, 0.3, 0.2))
+		_:
+			draw_rect(Rect2(c + Vector2(-2, -2), Vector2(4, 4)), Color(1, 0.88, 0.4))
+	var tw := fposmod(t_anim * 0.9 + seed_x * 0.37, 1.0)                                  # twinkle
+	if tw < 0.25:
+		var sp := c + Vector2(3, -4)
+		var a := 1.0 - tw * 4.0
+		draw_rect(Rect2(sp + Vector2(-1, 0), Vector2(3, 1)), Color(1, 1, 0.9, a))
+		draw_rect(Rect2(sp + Vector2(0, -1), Vector2(1, 3)), Color(1, 1, 0.9, a))
+
+static func _hash(x: int, y: int) -> int:
+	var h := (x * 374761393 + y * 668265263) & 0x7fffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
+	return h ^ (h >> 16)
+
+## Marsh mud: reed tufts, puddles and stones on some tiles, so Lerna is not one flat brown sheet.
+func _draw_mud_detail(x: int, y: int) -> void:
+	var hv := _hash(x, y)
+	var o := Vector2(x * T, y * T)
+	match hv % 7:
+		0, 1:   # reed tuft (sways a pixel in the wind)
+			var px := 3 + (hv >> 3) % 9
+			var sway := 1.0 if sin(t_anim * 1.3 + float(x) * 0.7) > 0.6 else 0.0
+			for k in 3:
+				var hh := 5 + (hv >> (5 + k)) % 4
+				var bx := px + k * 2
+				draw_rect(Rect2(o + Vector2(bx, 14 - hh), Vector2(1, hh)), Color(0.36, 0.46, 0.2))
+				draw_rect(Rect2(o + Vector2(bx + sway, 14 - hh - 1), Vector2(1, 2)), Color(0.55, 0.62, 0.28))
+			draw_rect(Rect2(o + Vector2(px + 2, 14 - 9), Vector2(1, 3)), Color(0.42, 0.28, 0.16))   # cattail head
+		2:      # dark puddle with a glint
+			var pp := o + Vector2(3 + (hv >> 4) % 6, 5 + (hv >> 7) % 6)
+			draw_rect(Rect2(pp, Vector2(6, 3)), Color(0.16, 0.2, 0.16, 0.7))
+			draw_rect(Rect2(pp + Vector2(1, -1), Vector2(4, 1)), Color(0.16, 0.2, 0.16, 0.7))
+			draw_rect(Rect2(pp + Vector2(1, 0), Vector2(2, 1)), Color(0.6, 0.75, 0.7, 0.5))
+		3:      # pebbles
+			var sp := o + Vector2(4 + (hv >> 4) % 8, 6 + (hv >> 8) % 7)
+			draw_rect(Rect2(sp, Vector2(2, 2)), Color(0.42, 0.38, 0.32))
+			draw_rect(Rect2(sp, Vector2(1, 1)), Color(0.6, 0.55, 0.46))
+			draw_rect(Rect2(sp + Vector2(4, 2), Vector2(1, 1)), Color(0.42, 0.38, 0.32))
+
+## Plain sand: a shell, pebbles or a ripple line on some tiles.
+func _draw_sand_detail(x: int, y: int) -> void:
+	var hv := _hash(x, y)
+	var o := Vector2(x * T, y * T)
+	match hv % 9:
+		0:
+			var sp := o + Vector2(4 + (hv >> 4) % 8, 4 + (hv >> 8) % 8)
+			draw_rect(Rect2(sp, Vector2(3, 2)), Color(0.98, 0.88, 0.82))       # shell
+			draw_rect(Rect2(sp + Vector2(0, 1), Vector2(3, 1)), Color(0.85, 0.62, 0.55))
+		1, 2:
+			var rp := o + Vector2(2 + (hv >> 4) % 6, 3 + (hv >> 7) % 10)
+			draw_rect(Rect2(rp, Vector2(6, 1)), Color(0.76, 0.66, 0.44, 0.55))   # wind ripple
+			draw_rect(Rect2(rp + Vector2(2, 1), Vector2(5, 1)), Color(1, 0.95, 0.78, 0.35))
+		3:
+			var pp := o + Vector2(5 + (hv >> 4) % 7, 6 + (hv >> 8) % 6)
+			draw_rect(Rect2(pp, Vector2(1, 1)), Color(0.55, 0.5, 0.42))
+			draw_rect(Rect2(pp + Vector2(3, 1), Vector2(1, 1)), Color(0.6, 0.55, 0.45))
 
 ## Outdoor buildings: roof edges outlined + ridge highlight; the lowest row becomes the front wall
 ## (whitewashed plaster, timber sill, shuttered windows), so huts read as houses, not flat roofs.

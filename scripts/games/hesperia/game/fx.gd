@@ -8,9 +8,22 @@ static func ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
 	ci.draw_colored_polygon(pts, col)
 
-## Ground contact shadow under an actor.
+static var _shadow_tex: Texture2D = null
+
+## Ground contact shadow under an actor. One cached hard-edged ellipse texture (draw_texture_rect ~0.5 us)
+## instead of a 16-point polygon per shadow (~100 us each on phones: a village of trees cost milliseconds).
 static func shadow(ci: CanvasItem, c: Vector2, rx: float, alpha: float = 0.3) -> void:
-	ellipse(ci, c, rx, maxf(1.5, rx * 0.38), Color(0.02, 0.03, 0.06, alpha))
+	if _shadow_tex == null:
+		var img := Image.create(32, 12, false, Image.FORMAT_RGBA8)
+		for y in 12:
+			for x in 32:
+				var dx := (float(x) + 0.5 - 16.0) / 16.0
+				var dy := (float(y) + 0.5 - 6.0) / 6.0
+				if dx * dx + dy * dy <= 1.0:
+					img.set_pixel(x, y, Color(1, 1, 1, 1))
+		_shadow_tex = ImageTexture.create_from_image(img)
+	var ry := maxf(1.5, rx * 0.38)
+	ci.draw_texture_rect(_shadow_tex, Rect2(c - Vector2(rx, ry), Vector2(rx, ry) * 2.0), false, Color(0.02, 0.03, 0.06, alpha))
 
 ## Soft additive-looking glow: stacked translucent circles, outer faint -> inner bright.
 static func glow(ci: CanvasItem, c: Vector2, r: float, col: Color, layers: int = 4) -> void:
