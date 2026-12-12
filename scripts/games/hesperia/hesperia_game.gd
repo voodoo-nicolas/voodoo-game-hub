@@ -148,6 +148,29 @@ func new_journey() -> void:
 	add_child(c)
 	c.done.connect(_on_hero_done.bind(c))
 	c.cancelled.connect(_on_create_back.bind(c))
+	_arm_back(c)
+
+## Android back on the hero slides = one step back (STANDARDS N4). The kit owns the back gesture and, with
+## the Landing hidden, would open its pause menu; but it first closes its top "overlay" (a visible ColorRect
+## child carrying a "nav" meta). So an invisible stand-in overlay sits there: when the kit frees it, the
+## slides go one step back and, if they are still up, a new stand-in is armed.
+func _arm_back(c: Control) -> void:
+	var s := ColorRect.new()
+	s.color = Color(0, 0, 0, 0)
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.size = Vector2.ZERO
+	s.set_meta("nav", true)
+	s.set_meta("temporary", true)
+	home.add_child(s)
+	s.tree_exiting.connect(_on_back_sentinel.bind(c))
+	c.tree_exiting.connect(s.queue_free)
+
+func _on_back_sentinel(c: Control) -> void:
+	if not is_instance_valid(c) or c.is_queued_for_deletion() or not is_inside_tree() or not home.is_inside_tree():
+		return
+	c._back()
+	if is_instance_valid(c) and not c.is_queued_for_deletion():
+		_arm_back.call_deferred(c)
 
 func _on_create_back(c: Control) -> void:
 	c.queue_free()
@@ -204,9 +227,9 @@ func _process(_dt: float) -> void:
 	var kit_open: bool = home.is_home_visible() or home.pause_overlay.visible
 	pad.visible = game != null and is_instance_valid(game) and game.in_game and not kit_open
 	if pad.visible:
-		# a line of dialogue is on screen: the Pad still works (A = next, stick = choices) but fades back so the
-		# text box under it can be read; tapping anywhere also advances
-		var talking: bool = game.ui.mode == "dialogue" or game.ui.mode == "text"
+		# dialogue, shop or menu on screen: the Pad still works (A = next / pick, stick = move) but fades back
+		# so the box under it can be read; tapping the text or a row works too
+		var talking: bool = game.ui.is_open()
 		pad.modulate.a = move_toward(pad.modulate.a, 0.22 if talking else 1.0, _dt * 5.0)
 		pad.set_hidden("x", WorldState.equipped_x == "")
 		pad.set_hidden("y", WorldState.equipped_y == "")

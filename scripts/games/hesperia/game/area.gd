@@ -20,6 +20,7 @@ const HYDRA := preload("res://scripts/games/hesperia/game/boss_hydra.gd")
 const Fx := preload("res://scripts/games/hesperia/game/fx.gd")
 const Sounds := preload("res://scripts/games/hesperia/hesperia_sounds.gd")
 const GROUND := preload("res://scripts/games/hesperia/game/ground.gd")
+const ROOM_SHADE := preload("res://scripts/games/hesperia/game/room_shade.gd")
 
 ## Visual pass: everything that must draw above the y-sorted actors (sparks, slashes, bolts, flames, rings).
 class TopLayer extends Node2D:
@@ -57,6 +58,7 @@ var parts: Array = []         # visual-only particles {p, v, t, m, c, g, s}
 var rings: Array = []         # expanding shock rings {p, t, m, c, r}
 var top: Node2D
 var marsh: bool = false       # mostly marsh tiles -> ambience / grade
+var chimneys: Array = []      # roof positions found while drawing, smoke drawn after the tiles
 var ground: Node2D = null     # outdoor maps: shader-painted natural ground (ground.gd); null = tile pictures
 
 func setup(id: String, p) -> void:
@@ -74,6 +76,10 @@ func setup(id: String, p) -> void:
 		ground = GROUND.new()
 		add_child(ground)
 		ground.setup(rows, w, h, marsh)
+	elif def.get("kind", "") != "outdoor" and ROOM_SHADE.available():
+		var rs: Node2D = ROOM_SHADE.new()
+		add_child(rs)
+		rs.setup(rows, w, h, def.get("kind", "") == "dungeon")
 	top = TopLayer.new()
 	top.a = self
 	top.z_index = 20
@@ -526,6 +532,7 @@ func _edge_tex(x: int, y: int, other: String, what: String) -> Texture2D:
 
 func _draw() -> void:
 	var trees: Array = []
+	chimneys.clear()
 	for y in h:
 		for x in w:
 			var c: String = rows[y][x]
@@ -567,7 +574,9 @@ func _draw() -> void:
 						tt = Art.tex("tile_dwall")
 				"D": tt = Art.tex("tile_floor") if not outdoor else Art.tex("tile_roof"); over = Art.tex("tile_door")
 			if tt != null:
-				draw_texture(tt, Vector2(x * T, y * T))
+				# homes and shops: the flagstone picture warmed to sun-baked clay (dungeons keep cold stone)
+				var warm: bool = (c == "F" or c == "D") and def.get("kind", "") == "interior"
+				draw_texture(tt, Vector2(x * T, y * T), Color(1.0, 0.84, 0.66) if warm else Color.WHITE)
 			else:
 				draw_rect(Rect2(x * T, y * T, T, T), col)
 			if outdoor and (c == "H" or c == "D"):
@@ -611,6 +620,8 @@ func _draw() -> void:
 				draw_rect(Rect2(x * T, y * T, T, 1), Color(0.4, 0.28, 0.2))
 	for pr in def.get("props", []):
 		_draw_prop(pr)
+	for cp in chimneys:
+		_draw_chimney(cp)
 	for tr in trees:
 		Fx.shadow(self, tr[0] + Vector2(8, T - 1), 8.0, 0.32)
 	for tr in trees:
@@ -977,13 +988,39 @@ func _draw_building(x: int, y: int, c: String) -> void:
 	var wall := not "HD".contains(tile_at(x, y + 1))
 	var hl := "HD".contains(tile_at(x - 1, y))
 	var hr := "HD".contains(tile_at(x + 1, y))
+	if ground != null and not hr:
+		draw_rect(Rect2(o + Vector2(T, 5), Vector2(5, T)), Color(0.03, 0.05, 0.1, 0.22))   # the house's shade, east side
 	if not wall:
-		if not "HD".contains(tile_at(x, y - 1)):
-			draw_rect(Rect2(o, Vector2(T, 1)), Color(1, 0.85, 0.65, 0.45))      # ridge catches the light
+		# Roof (2026-12-12): staggered clay pantiles from one baked picture (no tile-grid lines), a ridge with
+		# a sunlit far slope and a shaded near slope, barge boards on the gable ends, a chimney with smoke.
+		var y0 := y
+		while "HD".contains(tile_at(x, y0 - 1)):
+			y0 -= 1
+		var y1 := y
+		while "HD".contains(tile_at(x, y1 + 1)):
+			y1 += 1
+		var top := not "HD".contains(tile_at(x, y - 1))
+		draw_texture_rect_region(_roof(), Rect2(o, Vector2(T, T)), Rect2((x % 4) * T, (y % 4) * T, T, T))
+		var ridge := roundf(float(y1 - y0) * T * 0.42)          # px below the roof's top edge
+		var ry := float(y - y0) * T
+		var far_h := clampf(ridge - ry, 0.0, float(T))
+		if far_h > 0.0:
+			draw_rect(Rect2(o, Vector2(T, far_h)), Color(1.0, 0.93, 0.75, 0.16))
+		if far_h < float(T):
+			var deep := clampf((ry + T - ridge) / maxf(1.0, float(y1 - y0) * T - ridge), 0.0, 1.0)
+			draw_rect(Rect2(o + Vector2(0, far_h), Vector2(T, T - far_h)), Color(0.22, 0.05, 0.05, 0.06 + 0.16 * deep))
+		if ridge >= ry and ridge < ry + T:
+			draw_rect(Rect2(o + Vector2(0, ridge - ry - 1), Vector2(T, 2)), Color(1.0, 0.86, 0.66, 0.9))
+			draw_rect(Rect2(o + Vector2(0, ridge - ry + 1), Vector2(T, 1)), Color(0.3, 0.1, 0.08, 0.55))
+		if top:
+			draw_rect(Rect2(o, Vector2(T, 1)), Color(0.3, 0.12, 0.08, 0.8))
 		if not hl:
-			draw_rect(Rect2(o, Vector2(1, T)), Color(0.25, 0.12, 0.08, 0.7))
+			draw_rect(Rect2(o, Vector2(2, T)), Color(0.36, 0.2, 0.13))
+			draw_rect(Rect2(o + Vector2(2, 0), Vector2(1, T)), Color(1, 0.9, 0.75, 0.25))
 		if not hr:
-			draw_rect(Rect2(o + Vector2(T - 1, 0), Vector2(1, T)), Color(0.25, 0.12, 0.08, 0.7))
+			draw_rect(Rect2(o + Vector2(T - 2, 0), Vector2(2, T)), Color(0.3, 0.16, 0.1))
+		if top and not hl and "HD".contains(tile_at(x + 1, y)):
+			chimneys.append(o + Vector2(T + 4, 3))
 		return
 	draw_rect(Rect2(o, Vector2(T, T)), Color(0.86, 0.8, 0.67))                 # plaster
 	draw_rect(Rect2(o, Vector2(T, 3)), Color(0.42, 0.24, 0.15))                # eave overhang
@@ -1005,6 +1042,54 @@ func _draw_building(x: int, y: int, c: String) -> void:
 	if not hr:
 		draw_rect(Rect2(o + Vector2(T - 2, 0), Vector2(2, T)), Color(0.5, 0.36, 0.22))
 	Fx.shadow(self, o + Vector2(8, T + 1), 9.0, 0.18)
+
+static var _roof_tex: Texture2D = null
+
+## 64x64 picture of clay pantiles (4x4 tiles, so no two neighbouring map tiles repeat): 4 px courses, each
+## offset half a tile from the one above, every tile its own shade of terracotta. Baked once.
+static func _roof() -> Texture2D:
+	if _roof_tex != null:
+		return _roof_tex
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for py in 64:
+		var course := py / 4
+		var in_y := py % 4
+		for px in 64:
+			var sx := (px + (2 if course % 2 == 1 else 0)) % 64
+			var tile := sx / 4
+			var in_x := sx % 4
+			var hv := _hash(tile + course * 31, course * 7 + 3)
+			var k := float(hv % 100) / 100.0
+			var col := Color(0.78, 0.40, 0.25).lerp(Color(0.88, 0.52, 0.31), k)
+			if hv % 11 == 0:
+				col = Color(0.66, 0.36, 0.26)                       # an older, darker tile
+			if in_y == 0:
+				col = col.lightened(0.14)                           # lip catches the sun
+			elif in_y == 3:
+				col = col.darkened(0.3)                             # shadow under the next course
+			if in_x == 3:
+				col = col.darkened(0.2)                             # gap between tiles
+			elif in_x == 0 and in_y != 3:
+				col = col.lightened(0.06)
+			img.set_pixel(px, py, col)
+	_roof_tex = ImageTexture.create_from_image(img)
+	return _roof_tex
+
+## Stone chimney on a roof, a few squares of smoke rising and thinning (pixel smoke, 1 draw_rect each).
+func _draw_chimney(p: Vector2) -> void:
+	draw_rect(Rect2(p + Vector2(1, 6), Vector2(6, 2)), Color(0.2, 0.08, 0.06, 0.4))
+	draw_rect(Rect2(p, Vector2(5, 7)), Color(0.62, 0.58, 0.54))
+	draw_rect(Rect2(p, Vector2(1, 7)), Color(0.8, 0.77, 0.72))
+	draw_rect(Rect2(p + Vector2(4, 0), Vector2(1, 7)), Color(0.42, 0.39, 0.38))
+	draw_rect(Rect2(p + Vector2(-1, 0), Vector2(7, 2)), Color(0.36, 0.33, 0.33))
+	draw_rect(Rect2(p + Vector2(1, 0), Vector2(3, 1)), Color(0.08, 0.06, 0.06))
+	if fire_overlay:
+		return
+	for k in 5:
+		var ph := fposmod(t_anim * 0.28 + float(k) * 0.2 + p.x * 0.013, 1.0)
+		var sz := 2.0 + roundf(ph * 3.0)
+		var sp := p + Vector2(2.0 + ph * 9.0 + sin(ph * 5.0 + p.x) * 2.0, -2.0 - ph * 22.0)
+		draw_rect(Rect2(sp.round() - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), Color(0.93, 0.92, 0.9, 0.42 * (1.0 - ph)))
 
 ## Above-actor effects (TopLayer, z 20): particles, shock rings, glowing bolts, layered torch flames.
 func draw_top(ci: CanvasItem) -> void:

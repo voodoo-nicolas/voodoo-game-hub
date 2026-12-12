@@ -388,18 +388,18 @@ func _process(dt: float) -> void:
 func open_shop() -> void:
 	get_tree().paused = true
 	mode = "shop"
-	_mk_panel(Rect2(60, 20, 264, 170))
-	_lbl("%s     %s %d" % [Data.tr_ui("shop_title"), Data.tr_ui("obol"), WorldState.item_count("obol")], 10, Color(1, 0.85, 0.4), false)
+	_mk_panel(Rect2(52, 12, 280, 192))
+	_backdrop()
+	_header(Data.tr_ui("shop_title"), str(WorldState.item_count("obol")), true)
 	for s in Data.shop["stock"]:
 		var id: String = s["item"]
 		var sold: bool = s.get("once", false) and WorldState.item_count(id) > 0
-		var label := "%s - %d" % [Data.name_of(id), int(s["price"])]
-		if sold:
-			label = "%s (%s)" % [Data.name_of(id), Data.tr_ui("sold_out")]
-		var b := _btn(label, _buy.bind(s))
+		var poor: bool = WorldState.item_count("obol") < int(s["price"])
+		var b := _row(Data.name_of(id), Data.tr_ui("sold_out") if sold else str(int(s["price"])), _buy.bind(s), not sold,
+			Color(0.95, 0.45, 0.4) if (poor and not sold) else UiTheme.GOLD)
 		b.disabled = sold
-		b.add_theme_color_override("font_disabled_color", Color(0.5, 0.5, 0.5))
-	_btn(Data.tr_ui("close"), close)
+	_spacer()
+	_primary(Data.tr_ui("close"), close)
 	var fb := _first_button(panel)
 	if fb != null:
 		fb.grab_focus()   # stick + A work straight away
@@ -422,13 +422,14 @@ func open_menu() -> void:
 	_build_menu()
 
 func _build_menu() -> void:
-	_mk_panel(Rect2(40, 10, 304, 196))
+	_mk_panel(Rect2(40, 6, 304, 204))
+	_backdrop()
 	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 4)
 	vbox.add_child(tabs)
 	for t in [["items", "tab_items"], ["quests", "tab_quests"], ["options", "tab_options"]]:
 		var b := _btn(Data.tr_ui(t[1]), _set_tab.bind(t[0]), tabs)
-		b.disabled = (tab == t[0])
-		b.add_theme_color_override("font_disabled_color", Color(1, 0.85, 0.4))
+		_tab_style(b, tab == t[0])
 	match tab:
 		"items":
 			_lbl("%d / %d" % [WorldState.half_hearts, WorldState.max_half_hearts], 8, Color(0.9, 0.4, 0.4), false)
@@ -438,16 +439,23 @@ func _build_menu() -> void:
 					continue
 				any = true
 				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 4)
 				vbox.add_child(row)
 				var l := Label.new()
 				var cnt: int = WorldState.item_count(id)
 				l.text = Data.name_of(id) + (" x%d" % cnt if cnt > 1 else "")
-				l.add_theme_font_size_override("font_size", Prefs.fs(9))
-				l.custom_minimum_size.x = 150
+				l.add_theme_font_size_override("font_size", Prefs.fs(10))
+				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				row.add_child(l)
 				if WorldState.is_equippable(id):
-					_btn("X" + (" *" if WorldState.equipped_x == id else ""), _equip.bind(id, "x"), row)
-					_btn("Y" + (" *" if WorldState.equipped_y == id else ""), _equip.bind(id, "y"), row)
+					for slot in ["x", "y"]:
+						var on: bool = (WorldState.equipped_x if slot == "x" else WorldState.equipped_y) == id
+						var eb := _btn(slot.to_upper(), _equip.bind(id, slot), row)
+						eb.alignment = HORIZONTAL_ALIGNMENT_CENTER
+						eb.custom_minimum_size = Vector2(34, ROW_H - 4.0)
+						if on:      # worn in this slot: a filled gold key
+							eb.add_theme_stylebox_override("normal", _fill_box(UiTheme.BRONZE))
+							eb.add_theme_color_override("font_color", Color(0.1, 0.06, 0.03))
 			if not any:
 				_lbl(Data.tr_ui("empty"), 9, Color(0.7, 0.7, 0.7))
 		"quests":
@@ -455,19 +463,130 @@ func _build_menu() -> void:
 			for id in WorldState.quests.state.keys():
 				var st: String = WorldState.quests.state[id]["state"]
 				var col := Color.WHITE if st == "active" else Color(0.55, 0.55, 0.55)
-				_lbl(("%s%s" % [Data.name_of(id), "" if st == "active" else " ✓"]), 9, col)
+				_lbl(("%s%s" % [Data.name_of(id), "" if st == "active" else " ✓"]), 10, col)
 				if st == "active":
 					_lbl("  " + WorldState.quests.current_text(id, Data.lang), 8, Color(0.85, 0.85, 0.6))
 				any2 = true
 			if not any2:
 				_lbl(Data.tr_ui("no_quests"), 9, Color(0.7, 0.7, 0.7))
 		"options":
-			_btn(Data.tr_ui("language"), _toggle_lang)
-			_btn("%s: %.1f" % [Data.tr_ui("text_size"), Prefs.text_scale], _cycle_scale)
-			_btn("Touch: %s" % Prefs.touch_mode, _cycle_touch)
-			_btn(Data.tr_ui("save"), func(): emit_signal("save_requested"))
-			_btn(Data.tr_ui("quit_title"), func(): close(); emit_signal("quit_to_title_requested"))
-	_btn(Data.tr_ui("resume"), func(): emit_signal("resume_requested"); close())
+			_row(Data.tr_ui("language"), "", _toggle_lang)   # the label already names the language
+			_row(Data.tr_ui("text_size"), "%.1f" % Prefs.text_scale, _cycle_scale)
+			_row("Touch", Prefs.touch_mode, _cycle_touch)
+			_row(Data.tr_ui("save"), "", func(): emit_signal("save_requested"))
+			_row(Data.tr_ui("quit_title"), "", func(): close(); emit_signal("quit_to_title_requested"))
+	_spacer()
+	_primary(Data.tr_ui("resume"), func(): emit_signal("resume_requested"); close())
+
+# ---- menu / shop pieces (2026-12-12 redesign: tall rows a thumb can hit, value on the right, one gold main button)
+const ROW_H := 24.0
+
+## The game behind a menu goes dark, so the panel is the only thing to read.
+func _backdrop() -> void:
+	var d := ColorRect.new()
+	d.color = Color(0.01, 0.01, 0.03, 0.62)
+	d.position = Vector2.ZERO          # this layer has no size of its own (its parent is a CanvasLayer)
+	d.size = get_viewport_rect().size
+	d.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(d)
+	move_child(d, panel.get_index())
+
+func _fill_box(col: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.anti_aliasing = true
+	sb.anti_aliasing_size = UiTheme.AA
+	return sb
+
+## Title in Roman capitals on the left, a number on the right (with a coin when `coin`).
+func _header(title: String, right: String = "", coin: bool = false) -> void:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 20
+	vbox.add_child(row)
+	var l := Label.new()
+	l.text = title
+	l.add_theme_font_override("font", UiTheme.title_font())
+	l.add_theme_font_size_override("font_size", Prefs.fs(13))
+	l.add_theme_color_override("font_color", UiTheme.GOLD)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	if coin:
+		var c := Control.new()
+		c.custom_minimum_size = Vector2(12, 12)
+		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		c.draw.connect(_draw_coin.bind(c))
+		row.add_child(c)
+	if right != "":
+		var r := Label.new()
+		r.text = right
+		r.add_theme_font_size_override("font_size", Prefs.fs(12))
+		r.add_theme_color_override("font_color", UiTheme.GOLD)
+		row.add_child(r)
+	var rule := ColorRect.new()
+	rule.color = Color(UiTheme.BRONZE.r, UiTheme.BRONZE.g, UiTheme.BRONZE.b, 0.6)
+	rule.custom_minimum_size.y = 1
+	vbox.add_child(rule)
+
+func _draw_coin(c: Control) -> void:
+	var m := c.size * 0.5
+	c.draw_circle(m, 5.0, Color(0.45, 0.3, 0.08))
+	c.draw_circle(m, 4.0, Color(0.95, 0.78, 0.3))
+	c.draw_rect(Rect2(m + Vector2(-0.6, -2.2), Vector2(1.2, 4.4)), Color(0.6, 0.42, 0.12))
+
+## A full-width row: what it is on the left, its value or price on the right.
+func _row(text: String, right: String, cb: Callable, enabled: bool = true, right_col: Color = UiTheme.GOLD) -> Button:
+	var b := _btn(text, cb)
+	b.custom_minimum_size.y = ROW_H
+	b.add_theme_font_size_override("font_size", Prefs.fs(10))
+	if right != "":
+		var r := Label.new()
+		r.text = right
+		r.add_theme_font_size_override("font_size", Prefs.fs(10))
+		r.add_theme_color_override("font_color", right_col if enabled else UiTheme.DIM)
+		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		r.offset_right = -8
+		b.add_child(r)
+	return b
+
+func _spacer() -> void:
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(sp)
+
+## The one main action of a panel (Resume, Close): a filled gold bar.
+func _primary(text: String, cb: Callable) -> Button:
+	var b := _btn(text, cb)
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size.y = ROW_H + 2.0
+	b.add_theme_font_override("font", UiTheme.title_font())
+	b.add_theme_font_size_override("font_size", Prefs.fs(11))
+	b.add_theme_stylebox_override("normal", _fill_box(UiTheme.BRONZE))
+	b.add_theme_stylebox_override("hover", _fill_box(UiTheme.GOLD))
+	b.add_theme_stylebox_override("focus", _fill_box(UiTheme.GOLD))
+	b.add_theme_stylebox_override("pressed", _fill_box(Color(1, 0.95, 0.75)))
+	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+		b.add_theme_color_override(k, Color(0.1, 0.06, 0.03))
+	return b
+
+func _tab_style(b: Button, on: bool) -> void:
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size.y = ROW_H
+	b.add_theme_font_override("font", UiTheme.title_font())
+	b.add_theme_font_size_override("font_size", Prefs.fs(10))
+	b.disabled = on
+	b.add_theme_color_override("font_disabled_color", UiTheme.GOLD)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.8, 0.6, 0.3, 0.14)
+	sb.border_color = UiTheme.GOLD
+	sb.border_width_bottom = 2
+	b.add_theme_stylebox_override("disabled", sb)
 
 func _set_tab(t: String) -> void:
 	tab = t
