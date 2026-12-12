@@ -10,7 +10,10 @@ extends RefCounted
 ## about water (wading / swimming) and cliffs (elk can't climb them, wolves scramble).
 ## A map is a RECIPE: later story levels add their own (rivers, lakes, falls on/off).
 
-const CELL := 64.0
+## World stretch (owner 2026-12-12: "just like Thrust, but bigger, another 3.5x"): the same recipes on a world 3.5x
+## wider (the engine scales every map and mission position), cells 3.5x wider (was 64), same grid size.
+const K := 3.5
+const CELL := 64.0 * K
 const TIERS := 5.0
 const STEP := 1.0 / TIERS
 ## Height gain per cell above which the ground counts as a cliff face.
@@ -74,7 +77,7 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 	for k in int(kn.lakes):
 		for _t in 12:
 			var c := Vector2(r.randf_range(0.12, 0.88), r.randf_range(0.12, 0.88))
-			var ok := (c * size).distance_to(den) > 1400.0 and (c * size).distance_to(lm) > 1100.0
+			var ok := (c * size).distance_to(den) > 1400.0 * K and (c * size).distance_to(lm) > 1100.0 * K
 			for q in lk:
 				if (q.c as Vector2).distance_to(c) < 0.25:
 					ok = false
@@ -161,16 +164,16 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 			var f := Vector2(float(x) / gw, float(y) / gh)
 			var along: float = (f - Vector2(0.5, 0.5)).dot(tilt) + 0.5
 			var hv: float = big[i] * 0.62 + mid[i] * 0.16 + along * tilt_k + (0.5 - tilt_k * 0.5) * 0.4 - 0.12
-			hv += 0.30 * exp(-p.distance_squared_to(lm) / (1500.0 * 1500.0))
+			hv += 0.30 * exp(-p.distance_squared_to(lm) / (1500.0 * K * 1500.0 * K))
 			# Flat ground at the den and in the meadow (soft pull to one level).
-			hv = lerpf(hv, 0.33, exp(-p.distance_squared_to(den) / (900.0 * 900.0)))
-			hv = lerpf(hv, 0.5, 0.8 * exp(-p.distance_squared_to(meadow) / (1700.0 * 1700.0)))
+			hv = lerpf(hv, 0.33, exp(-p.distance_squared_to(den) / (900.0 * K * 900.0 * K)))
+			hv = lerpf(hv, 0.5, 0.8 * exp(-p.distance_squared_to(meadow) / (1700.0 * K * 1700.0 * K)))
 			height[i] = clampf(hv, 0.0, 0.999)
 	# 2. Trail mask first: the trail ramps through the ledges instead of cliffing.
 	var tr_pts: Array = []
 	for q in recipe.trail:
 		tr_pts.append((q as Vector2) * size)
-	_stamp_line(_wiggle(tr_pts, sd + 9, 80.0), 1.6, trail)
+	_stamp_line(_wiggle(tr_pts, sd + 9, 80.0 * K), 1.6, trail)
 	# 3. Terraces: sharp ledges, soft ramps where the ramp noise is low or on the trail.
 	var cliff_k: float = float(kn.cliff)
 	for i in n:
@@ -202,7 +205,7 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 		var pts: Array = []
 		for q in rv.pts:
 			pts.append((q as Vector2) * size)
-		_carve_river(_wiggle(pts, sd + pts.size(), 140.0), float(rv.w), level)
+		_carve_river(_wiggle(pts, sd + pts.size(), 140.0 * K), float(rv.w), level)
 	# 5. Fords: where the trail crosses water it is shallow.
 	for i in n:
 		if trail[i] > 0.5 and water[i] > 0.0:
@@ -252,7 +255,7 @@ func _wiggle(pts: Array, sd: int, amp: float) -> Array:
 		for s in steps:
 			var t := float(s) / steps
 			total += a.distance_to(b) / steps
-			var bend := sin(total / 900.0 + ph) * amp + sin(total / 330.0 + ph * 2.0) * amp * 0.35
+			var bend := sin(total / (900.0 * K) + ph) * amp + sin(total / (330.0 * K) + ph * 2.0) * amp * 0.35
 			# No bend at the ends, so rivers meet the lake and the trail its stops.
 			var fade := minf(1.0, minf(float(k) + t, float(pts.size() - 1) - float(k) - t))
 			out.append(a.lerp(b, t) + side * bend * fade)
