@@ -928,7 +928,7 @@ func _tick_fx(delta: float) -> void:
 		var fr: float = clampf(engine.crafts[i].hp / engine.crafts[i].max, 0.0, 1.0)
 		hp_trail[i] = fr if fr >= hp_trail[i] else maxf(fr, hp_trail[i] - delta * 0.35)
 	if motes.is_empty():
-		for i in 44:
+		for i in 160:
 			motes.append([Vector2(randf() * E.W, randf() * E.H), Vector2.ZERO, randf() * TAU, randf_range(0.6, 1.5)])
 	var lava: bool = engine.theme.liquid == "lava"
 	var snowy: bool = engine.theme.ice or engine.theme_id == "highlands"
@@ -991,6 +991,14 @@ func _handle_events(evs: Array) -> void:
 				if wall_sfx_t <= 0.0:
 					SoundLib.play(self, "impact/plate_light", -16.0)
 					wall_sfx_t = 0.15
+			"skid":
+				if e[1] == 0 or randf() < 0.4:
+					var sdc: Color = DUST.get(engine.theme_id, DUST.valley)
+					for q in 3:
+						var sa := randf() * TAU
+						dust.append([e[2] + Vector2.RIGHT.rotated(sa) * 8.0, 0.0, Vector2.RIGHT.rotated(sa) * randf_range(40.0, 110.0), randf_range(0.5, 0.9), sdc])
+				if e[1] == 0:
+					shake = minf(1.0, shake + 0.05)
 			"bump":
 				_burst(e[2], Color(1.0, 0.85, 0.5), 8)
 				rings.append([e[2], 50.0, 0.0, Color(1.0, 0.85, 0.5), 0.22])
@@ -1058,7 +1066,7 @@ func _update_camera(delta: float) -> void:
 	var fit := minf(size.x / span.x, size.y / span.y)
 	var whole := minf(size.x / E.W, size.y / E.H)
 	var zmax := 1.0 * minf(size.y, size.x) / 600.0
-	var zfloor := whole if duo else maxf(whole, maxf(size.x / 1300.0, size.y / 960.0))
+	var zfloor := maxf(whole, maxf(size.x / 2000.0, size.y / 1500.0)) if duo else maxf(whole, maxf(size.x / 1300.0, size.y / 960.0))
 	var want := clampf(fit, zfloor, zmax)
 	var speed_f := clampf(me.v.length() / 800.0, 0.0, 1.0)
 	want *= 1.0 - 0.07 * speed_f           # a hair wider when flat out, to see what is coming
@@ -1194,12 +1202,12 @@ func _rebuild_terrain() -> void:
 ## the map so a battle always looks the same. They are what makes speed readable from above.
 ## kind: 0 round tree, 1 pine, 2 rock, 3 cactus, 4 ice block.
 const PROP_STYLE := {
-	"valley": {"n": 520, "kinds": [[0, 5.0, Color("2f6a22"), Color("5fa23a")], [0, 3.0, Color("3d7a2a"), Color("7cbd4a")], [2, 2.0, Color("6c6d68"), Color("a4a59c")]]},
-	"isles": {"n": 400, "kinds": [[0, 3.0, Color("3f7a3a"), Color("78b45a")], [2, 5.0, Color("77786f"), Color("b0b0a4")]]},
-	"highlands": {"n": 520, "kinds": [[1, 5.0, Color("27472f"), Color("4b7a49")], [2, 4.0, Color("6f685c"), Color("a89f90")]]},
-	"desert": {"n": 380, "kinds": [[3, 3.0, Color("3f7a3a"), Color("79b05a")], [2, 5.0, Color("8a6a48"), Color("c19b6c")]]},
-	"glacier": {"n": 480, "kinds": [[1, 4.0, Color("4f8078"), Color("f4fafc")], [4, 4.0, Color("a9cde0"), Color("f2fbff")], [2, 1.0, Color("6d7c88"), Color("b4c2cc")]]},
-	"volcano": {"n": 420, "kinds": [[2, 6.0, Color("2a2420"), Color("6a5a50")], [2, 2.0, Color("4a2418"), Color("c8481a")]]},
+	"valley": {"n": 2600, "kinds": [[0, 5.0, Color("2f6a22"), Color("5fa23a")], [0, 3.0, Color("3d7a2a"), Color("7cbd4a")], [2, 2.0, Color("6c6d68"), Color("a4a59c")]]},
+	"isles": {"n": 2000, "kinds": [[0, 3.0, Color("3f7a3a"), Color("78b45a")], [2, 5.0, Color("77786f"), Color("b0b0a4")]]},
+	"highlands": {"n": 2600, "kinds": [[1, 5.0, Color("27472f"), Color("4b7a49")], [2, 4.0, Color("6f685c"), Color("a89f90")]]},
+	"desert": {"n": 1900, "kinds": [[3, 3.0, Color("3f7a3a"), Color("79b05a")], [2, 5.0, Color("8a6a48"), Color("c19b6c")]]},
+	"glacier": {"n": 2400, "kinds": [[1, 4.0, Color("4f8078"), Color("f4fafc")], [4, 4.0, Color("a9cde0"), Color("f2fbff")], [2, 1.0, Color("6d7c88"), Color("b4c2cc")]]},
+	"volcano": {"n": 2100, "kinds": [[2, 6.0, Color("2a2420"), Color("6a5a50")], [2, 2.0, Color("4a2418"), Color("c8481a")]]},
 }
 
 func _make_props() -> void:

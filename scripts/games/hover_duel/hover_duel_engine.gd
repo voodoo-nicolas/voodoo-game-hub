@@ -14,9 +14,11 @@ const TerrainGen = preload("res://scripts/games/hover_duel/terrain_gen.gd")
 
 const GW := 240
 const GH := 180
-const CELL := 8.0
-const W := GW * CELL          # 1920
-const H := GH * CELL          # 1440
+## World stretch (owner 2026-12-12: "x2.5-3 bigger, just zooming in"): the same 240x180 map, each cell 2.5x wider
+## (was 8). Craft, shots and speeds keep their size, so hills, rivers and lakes are 2.5x bigger around them.
+const CELL := 20.0
+const W := GW * CELL          # 4800
+const H := GH * CELL          # 3600
 const DT := 1.0 / 60.0
 const HOVER := 0.08           # how high above the ground a craft's shots fly (small bumps don't stop them)
 const CRAFT_R := 20.0
@@ -42,7 +44,7 @@ const GRIP := 4.0             # how fast sideways drift dies (1/s) on firm groun
 ## Hills as ramps (2026-12-12): the ground has a height in world units (HS per 1.0 of terrain
 ## height) and a craft keeps its own altitude. Crossing a crest fast, the ground falls away
 ## faster than gravity pulls the craft and it HOPS; it lands with a bounce, dust and a shake.
-const HS := 150.0
+const HS := 375.0                # was 150 on the 8-unit cells: x2.5 so slopes (and hops) feel the same on the stretched map
 const GRAV := 1500.0
 const AIR_TURN := 0.6            # steering left while airborne
 const AIR_ACCEL := 0.5
@@ -184,7 +186,7 @@ var pickup_t: float = 0.0
 var winner: int = -1          # -1 playing, 0 / 1, 2 = both gone
 var time: float = 0.0
 var rng := RandomNumberGenerator.new()
-var events: Array = []        # filled by step(): ["shot", i], ["hit", i, pos, src], ["boom", pos, size], ["wall", pos], ["pick", i, kind], ["missile", i], ["mine", i], ["dead", i, src], ["ground", pos] (a shot ran out over the ground), ["splash", pos], ["boost", i], ["drone", pos], ["dronedead", pos], ["hop", i, pos, lift] (a craft left a hill crest), ["land", i, pos, impact], ["bump", i, pos, speed] (a cliff bounce); src = gun / missile / mine / lava / wall
+var events: Array = []        # filled by step(): ["shot", i], ["hit", i, pos, src], ["boom", pos, size], ["wall", pos], ["pick", i, kind], ["missile", i], ["mine", i], ["dead", i, src], ["ground", pos] (a shot ran out over the ground), ["splash", pos], ["boost", i], ["drone", pos], ["dronedead", pos], ["hop", i, pos, lift] (a craft left a hill crest), ["land", i, pos, impact], ["bump", i, pos, speed] (a cliff bounce), ["skid", i, pos, speed] (a small skip along a slope); src = gun / missile / mine / lava / wall
 
 # ---------- setup ----------
 
@@ -273,7 +275,7 @@ func _start_spots() -> Array:
 		var found := false
 		for ring in 40:
 			for k in 12:
-				var p := Vector2(W * c.x, H * c.y) + Vector2.RIGHT.rotated(TAU * k / 12.0) * ring * 18.0
+				var p := Vector2(W * c.x, H * c.y) + Vector2.RIGHT.rotated(TAU * k / 12.0) * ring * 45.0
 				if _open(p, CRAFT_R * 2.5):
 					best = p
 					found = true
@@ -294,8 +296,8 @@ func _open(p: Vector2, r: float) -> bool:
 func _clear_around(p: Vector2) -> void:
 	var cx := int(p.x / CELL)
 	var cy := int(p.y / CELL)
-	for dy in range(-8, 9):
-		for dx in range(-8, 9):
+	for dy in range(-4, 5):
+		for dx in range(-4, 5):
 			var x := clampi(cx + dx, 2, GW - 3)
 			var y := clampi(cy + dy, 2, GH - 3)
 			hgt[y * GW + x] = minf(hgt[y * GW + x], theme.sea + 0.1)
@@ -418,7 +420,7 @@ func _drive(i: int, inp: Dictionary, dt: float) -> void:
 		var grad := Vector2(surface_at(c.p + Vector2(CELL, 0)) - surface_at(c.p - Vector2(CELL, 0)),
 			surface_at(c.p + Vector2(0, CELL)) - surface_at(c.p - Vector2(0, CELL))) / (2.0 * CELL)
 		var climb: float = grad.dot(c.v / sp)
-		top *= 1.0 - clampf(maxf(0.0, climb) * 22.0, 0.0, 0.3) + clampf(maxf(0.0, -climb) * 14.0, 0.0, 0.12)
+		top *= 1.0 - clampf(maxf(0.0, climb) * 55.0, 0.0, 0.3) + clampf(maxf(0.0, -climb) * 35.0, 0.0, 0.12)
 	c.v *= maxf(0.0, 1.0 - (0.35 if slick else DRAG) * dt)
 	if not slick and not air:
 		# Grip: sideways drift fades so the ship goes where its nose points.
@@ -487,10 +489,11 @@ func _hills(i: int, dt: float) -> void:
 		if c.zabs <= gnd:
 			var impact: float = float(c.vz) - follow     # how hard it comes down relative to the ground (negative)
 			c.zabs = gnd
-			if impact < -190.0:
-				# Bounce: keep a part of the fall as a smaller hop, shed a little speed.
-				c.vz = follow - impact * 0.33
-				c.v *= 0.94
+			if impact < -90.0:
+				# Bounce (owner 2026-12-12: "skidding across it, bouncing a bit"): keep a part of the
+				# fall as a smaller hop, shed a little speed (never enough to hamper flight).
+				c.vz = follow - impact * 0.4
+				c.v *= 0.965 if impact > -190.0 else 0.94
 				events.append(["land", i, c.p, -impact])
 			else:
 				c.vz = follow
@@ -504,7 +507,18 @@ func _hills(i: int, dt: float) -> void:
 		# Ballistic prediction one step ahead: would free fall stay above the ground next frame?
 		var ahead := surface_at(c.p + c.v * dt) * HS
 		var fall_z: float = gnd + follow * dt - 0.5 * GRAV * dt * dt
-		if ahead < fall_z - 0.5 and follow > 130.0:
+		# Skid: flying fast over a slope, the hull skips along it in little hops and loses a hint
+		# of speed at each touch (a ship on a cushion, not on rails).
+		c.skid_t = maxf(0.0, float(c.get("skid_t", 0.0)) - dt)
+		var launching: bool = ahead < fall_z - 0.5 and follow > 130.0
+		if not launching and c.v.length() > 260.0 and absf(follow) > 75.0 and c.skid_t <= 0.0:
+			c.skid_t = 0.22
+			c.air = true
+			c.vz = follow + 150.0
+			c.air_t = 0.0
+			c.v *= 0.985
+			events.append(["skid", i, c.p, c.v.length()])
+		if launching:
 			# Rising up a slope and the ground now curves down: launch with the climb speed.
 			c.air = true
 			c.vz = follow
