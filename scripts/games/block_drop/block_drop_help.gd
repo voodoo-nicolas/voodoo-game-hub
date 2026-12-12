@@ -14,14 +14,17 @@ const HOW := [
 	"Every 10 rows the level goes up and pieces fall faster.",
 	"The game ends when the pieces stack up to the top.",
 	"⏸ pauses and keeps the game; Resume on the Home screen picks it up where you left off.",
+	"⏳ Reloaded: every piece is one colour and crumbles into sand when it lands. The sand trickles into gaps. Join one colour from the left wall to the right wall and that whole patch clears. Easy has 3 colours, Normal 4, Hard 5.",
+	"Skull mode (the badge on the Home screen, or ⚙ Options) swaps the classic look for neon blocks with little skulls.",
 ]
 const TIPS := [
 	"Keep the surface flat and leave one column open at the side for the long piece — four rows at once scores the most.",
 	"Check the Next box to plan where the following piece will go.",
 	"Avoid covering up holes: a gap under a block is hard to fill later.",
 	"Dropping fast earns a few bonus points.",
+	"In Reloaded, sand piles into slopes: drop a piece on a slope's high side and its sand runs down to fill the low side.",
 ]
-const STATS := ["Best score", "Most lines", "Games played"]
+const STATS := ["Best score", "Most lines", "Games played", "Reloaded best", "Most sand clears"]
 
 ## Score goals (app v0.25+ shows them as achievements; see achievements.gd).
 const ACHIEVEMENTS := [
