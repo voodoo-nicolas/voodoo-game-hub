@@ -37,7 +37,10 @@ const MISSIONS := [
 	{"name": "Harbour Docks", "slots": 7, "coins": 260, "free_cannon": false, "waves": 6,
 		"speed": 1.4, "gap": 1.2, "count": 11, "count_step": 4, "boss": "battleship",
 		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 3},
-	{"name": "Capital Siege", "slots": 7, "coins": 320, "free_cannon": false, "waves": 7,
+	# Easier start (owner 2026-12-12: "start off with a free turret or two, a lil extra cash";
+	# the balance bot won 0/12 here). "free": buildings already standing when it starts.
+	# Was: coins 320, no free buildings.
+	{"name": "Capital Siege", "slots": 7, "coins": 420, "free_cannon": false, "waves": 7, "free": ["cannon", "auto"],
 		"speed": 1.5, "gap": 1.1, "count": 12, "count_step": 4, "boss": "mothership",
 		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 4},
 ]
@@ -176,6 +179,14 @@ func reset(m: int, world: Vector2, seed_: int = -1) -> void:
 	if md.free_cannon:
 		var mid := int(md.slots) / 2
 		_put(mid, "cannon")
+	# Free starting buildings, spread out: the first one a third of the way in, the next two thirds.
+	var free: Array = md.get("free", [])
+	for k in free.size():
+		var at := clampi(int(round(float(n_ground) * (k + 1) / (free.size() + 1))) , 0, n_ground - 1)
+		while slots[at].kind != "" and at < n_ground - 1:
+			at += 1
+		if slots[at].kind == "":
+			_put(at, free[k])
 	coins = int(md.coins)
 	earned = 0
 	integrity = CITY_MAX
