@@ -391,6 +391,11 @@ Rules:
   Rolling, domain-warped hills over broad highlands and basins, full 0..1 height range; `max_slope` keeps every hill
   crossable, `remap_shares` keeps a game's share of water / walls fixed. Games pass their own knobs; never fork the
   generator into a game. Users: Thrust (hover_duel), Wolf Pack. Test: `tools/test_terrain_gen.gd`.
+  [2026-12-12, owner: "make that terrain generator better"] More tools, all off by default so older maps do not
+  change: `island` (coasts), `terrace` (plateaus), `fit(h, pins)` (bends the hills through a hand-drawn map: sea
+  low, cliffs high, village flat), `flow(h)` (where rain gathers: streams, damp ground), `scatter(h, ...)` (trees /
+  rocks / flowers in natural clumps by height, slope and a mask). A game with drawn maps keeps its own art and
+  takes hills, damp ground and scatter spots from the generator (Hesperia: `game/ground.gd`).
 - ~~[NEW 2026-10-07, owner] **Every game's music comes from the hub's shared library** (APK autoload `Music`,
   `scripts/common/music.gd`; CLAUDE.md "Music library"): a game picks a style (calm / lively / techno) and a track
   number, it never synthesizes or ships its own music. Real tracks are added to the library

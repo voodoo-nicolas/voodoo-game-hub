@@ -5,7 +5,20 @@ extends Node2D
 ## Man-made tiles (boardwalk, houses, doors) and every sprite are still drawn by area.gd on top.
 
 const SHADER_PATH := "res://games/hesperia/shaders/ground.gdshader"
+const TERRAIN := "res://scripts/games/hesperia/terrain_gen.gd"   # shared terrain generator (synced kit copy)
+const ART := "res://games/hesperia/art/%s.png"
 const T := 16
+## Height the land is pinned to under each drawn tile (terrain_gen.fit); grass "." is free and gets hills.
+const PIN := {"~": 0.0, "m": 0.06, ",": 0.16, "M": 0.2, "=": 0.16, "H": 0.46, "D": 0.46, "#": 0.92}
+
+## Flowers and grass tufts cut out of the tile art, placed by the generator's scatter and drawn on the ground.
+class Decor extends Node2D:
+	var items: Array = []        # [Texture2D, Rect2 source, Vector2 top-left]
+	func _draw() -> void:
+		for it in items:
+			draw_texture_rect_region(it[0], Rect2(it[2], it[1].size), it[1])
+
+static var _cut_cache: Dictionary = {}
 
 var map_size := Vector2.ZERO
 var mat: ShaderMaterial
@@ -13,7 +26,7 @@ var mat: ShaderMaterial
 static func available() -> bool:
 	return ResourceLoader.exists(SHADER_PATH)
 
-func setup(rows: Array, w: int, h: int, marsh: bool) -> void:
+func setup(rows: Array, w: int, h: int, marsh: bool, seed_v: int = 0) -> void:
 	map_size = Vector2(w * T, h * T)
 	var ia := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var ib := Image.create(w, h, false, Image.FORMAT_RGBA8)
@@ -43,6 +56,7 @@ func setup(rows: Array, w: int, h: int, marsh: bool) -> void:
 	mat.set_shader_parameter("mask_a", ImageTexture.create_from_image(ia))
 	mat.set_shader_parameter("mask_b", ImageTexture.create_from_image(ib))
 	mat.set_shader_parameter("map_px", map_size)
+	_land(rows, w, h, marsh, seed_v)
 	material = mat
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	show_behind_parent = true
@@ -51,6 +65,115 @@ func setup(rows: Array, w: int, h: int, marsh: bool) -> void:
 func _draw() -> void:
 	# a margin past the map so a shaking camera never shows the clear colour
 	draw_rect(Rect2(Vector2(-T, -T), map_size + Vector2(T, T) * 2.0), Color.WHITE)
+
+## Generated land under the drawn map: hills on the free grass, bent through the drawn sea / sand / cliffs /
+## village (PIN), then water flow for damp gullies and a relief picture; the shader tints and shades with it.
+## The generator also places the flower and tuft cut-outs (meadows in clumps, tufts where it is damp).
+func _land(rows: Array, w: int, h: int, marsh: bool, seed_v: int) -> void:
+	if not ResourceLoader.exists(TERRAIN):
+		return
+	var gen = load(TERRAIN)
+	if gen == null or not gen.has_method("fit"):
+		return
+	var hgt: PackedFloat32Array = gen.generate(w, h, seed_v, {
+		"hill": 9.0, "octaves": 3, "macro": 0.6, "macro_size": 2.0, "valleys": 0.35, "valley_size": 1.6, "erosion": 0.8})
+	var pins := PackedFloat32Array()
+	pins.resize(w * h)
+	var open := PackedFloat32Array()      # 1 = plain grass with grass all round (room for flowers)
+	open.resize(w * h)
+	for y in h:
+		for x in w:
+			var c: String = rows[y][x]
+			pins[y * w + x] = float(PIN.get(c, -1.0))
+			open[y * w + x] = 1.0 if (c == "." and not _near(rows, w, h, x, y, ",~mM#HD=", 1)) else 0.0
+	gen.fit(hgt, w, h, pins, 5.0)
+	var wet: PackedFloat32Array = gen.flow(hgt, w, h)
+	var shade: Image = gen.shade_image(hgt, w, h, 7.0)
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	for y in h:
+		for x in w:
+			var i := y * w + x
+			img.set_pixel(x, y, Color(hgt[i], wet[i] if pins[i] < 0.0 else 0.0, clampf(shade.get_pixel(x, y).r / 1.4, 0.0, 1.0)))
+	mat.set_shader_parameter("land", ImageTexture.create_from_image(img))
+	mat.set_shader_parameter("land_k", 0.6 if marsh else 1.0)
+	# the game's own flowers and tufts
+	var flowers := _cutouts("tile_flowers", true) + _cutouts("tile_flowers2", true)
+	var tufts := _cutouts("tile_grass2", false)
+	var decor := Decor.new()
+	decor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var damp := PackedFloat32Array()
+	damp.resize(w * h)
+	for i in w * h:
+		damp[i] = open[i] * (0.25 + 0.75 * wet[i])
+	var k := 0
+	if not tufts.is_empty():
+		for p in gen.scatter(hgt, w, h, seed_v + 1, {"spacing": 0.8, "clump": 0.4, "clump_size": 4.0, "chance": 0.8, "mask": damp}):
+			var t: Array = tufts[_pick(seed_v, k, tufts.size())]
+			decor.items.append([t[0], t[1], ((p + Vector2(0.5, 0.5)) * T - t[1].size * 0.5).round()])
+			k += 1
+	if not flowers.is_empty() and not marsh:
+		for p in gen.scatter(hgt, w, h, seed_v, {"spacing": 0.6, "clump": 0.9, "clump_size": 5.0, "chance": 0.38, "mask": open}):
+			var f: Array = flowers[_pick(seed_v, k, flowers.size())]
+			decor.items.append([f[0], f[1], ((p + Vector2(0.5, 0.5)) * T - f[1].size * 0.5).round()])
+			k += 1
+	add_child(decor)
+
+static func _pick(seed_v: int, k: int, n: int) -> int:
+	return absi((k * 7919 + seed_v * 31 + (k / 3) * 104729) % 1000003) % n
+
+## The small things painted on a ground tile, cut free of their grass: flowers (everything that is not
+## green) or tufts (the darker blades). Returns [[texture, source rect], ...], cached per tile picture.
+static func _cutouts(id: String, flowers: bool) -> Array:
+	if _cut_cache.has(id):
+		return _cut_cache[id]
+	var out: Array = []
+	_cut_cache[id] = out
+	if not ResourceLoader.exists(ART % id):
+		return out
+	var src: Image = (load(ART % id) as Texture2D).get_image()
+	if src == null:
+		return out
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var iw := src.get_width()
+	var ih := src.get_height()
+	var mean := 0.0
+	for y in ih:
+		for x in iw:
+			mean += src.get_pixel(x, y).get_luminance() / float(iw * ih)
+	var cut := Image.create(iw, ih, false, Image.FORMAT_RGBA8)
+	var on := PackedByteArray()
+	on.resize(iw * ih)
+	for y in ih:
+		for x in iw:
+			var c := src.get_pixel(x, y)
+			var hit := c.g < maxf(c.r, c.b) * 1.08 if flowers else c.get_luminance() < mean * 0.93
+			if hit:
+				on[y * iw + x] = 1
+				cut.set_pixel(x, y, c if flowers else Color(c.r, c.g, c.b, 0.85))
+	var tex := ImageTexture.create_from_image(cut)
+	for y in ih:
+		for x in iw:
+			if on[y * iw + x] != 1:
+				continue
+			var box := Rect2i(x, y, 1, 1)                 # flood one connected group of pixels
+			var todo: Array[Vector2i] = [Vector2i(x, y)]
+			on[y * iw + x] = 2
+			var n := 0
+			while not todo.is_empty():
+				var q: Vector2i = todo.pop_back()
+				n += 1
+				box = box.expand(q).expand(q + Vector2i(1, 1))
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						var r := q + Vector2i(dx, dy)
+						if r.x >= 0 and r.y >= 0 and r.x < iw and r.y < ih and on[r.y * iw + r.x] == 1:
+							on[r.y * iw + r.x] = 2
+							todo.append(r)
+			if n >= (3 if flowers else 2) and box.size.x <= 9 and box.size.y <= 9:
+				out.append([tex, Rect2(box)])
+	return out
 
 func _near(rows: Array, w: int, h: int, x: int, y: int, what: String, r: int) -> bool:
 	for dy in range(-r, r + 1):

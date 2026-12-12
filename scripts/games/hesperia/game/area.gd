@@ -76,7 +76,7 @@ func setup(id: String, p) -> void:
 	if def.get("kind", "") == "outdoor" and GROUND.available():
 		ground = GROUND.new()
 		add_child(ground)
-		ground.setup(rows, w, h, marsh)
+		ground.setup(rows, w, h, marsh, id.hash() % 100000)
 	elif def.get("kind", "") != "outdoor" and ROOM_SHADE.available():
 		var rs: Node2D = ROOM_SHADE.new()
 		add_child(rs)

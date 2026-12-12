@@ -9,6 +9,8 @@ shader_type canvas_item;
 uniform sampler2D mask_a : filter_linear, repeat_disable;
 uniform sampler2D mask_b : filter_linear, repeat_disable;
 uniform vec2 map_px = vec2(512.0, 512.0);
+uniform sampler2D land : filter_linear, repeat_disable;   // terrain generator: R height, G water flow, B relief shade / 1.4
+uniform float land_k = 0.0;        // 1 = the map has generated land (ground.gd), 0 = flat as before
 uniform float snap = 0.0;          // 1 = paint on the 1 px world grid (chunky pixels)
 
 varying vec2 wpos;
@@ -74,6 +76,12 @@ void fragment() {
 	float meadow = smoothstep(0.5, 0.7, big);
 	col = mix(col, vec3(0.55, 0.70, 0.30), meadow * 0.6);
 	col *= 0.95 + 0.10 * grain;
+	// generated land: lusher, darker grass where rain gathers, paler dry grass on the high ground
+	vec3 ld = texture(land, (wp + warp * 5.0) / map_px).rgb;
+	float lush = smoothstep(0.30, 0.62, ld.g + (mid - 0.5) * 0.25) * land_k;
+	float high = smoothstep(0.52, 0.80, ld.r + (big - 0.5) * 0.2) * land_k;
+	col = mix(col, vec3(0.21, 0.47, 0.23) * (0.94 + 0.12 * grain), lush * 0.6);
+	col = mix(col, vec3(0.63, 0.68, 0.36), high * (1.0 - lush) * 0.55);
 	{
 		vec2 c = floor(wp / 6.0);
 		vec2 r = hash2(c);
@@ -83,7 +91,7 @@ void fragment() {
 		vec2 fc = floor(wp / 10.0);
 		vec2 fr = hash2(fc + 77.0);
 		vec2 fd = wp - (fc + 0.2 + 0.6 * fr) * 10.0;
-		float chance = step(1.0 - (0.05 + 0.4 * meadow), hash(fc + 3.3));
+		float chance = step(1.0 - (0.05 + 0.4 * meadow), hash(fc + 3.3)) * (1.0 - land_k);   // with generated land the flowers are the tile art (ground.gd)
 		float pick = hash(fc + 9.9);
 		vec3 petal = pick < 0.3 ? vec3(0.98, 0.96, 0.9) : (pick < 0.55 ? vec3(0.98, 0.82, 0.25) : (pick < 0.8 ? vec3(0.9, 0.3, 0.25) : vec3(0.68, 0.5, 0.9)));
 		float fl = length(fd);
@@ -114,6 +122,9 @@ void fragment() {
 	sand = mix(sand, vec3(0.66, 0.56, 0.40), wet * 0.75);
 	col = mix(col, col * 0.78, sandk * (1.0 - smoothstep(0.5, 0.66, a.r + rag)) * (1.0 - mudk));   // turf lip shadow
 	col = mix(col, sand, sandk * (1.0 - smoothstep(0.5, 0.66, a.r + rag) * 0.0));
+
+	// relief from the generated heights: slopes facing the sun lighter, the far sides and hollows darker
+	col *= mix(1.0, clamp(0.56 + 0.60 * ld.b * 1.4, 0.72, 1.22), land_k);
 
 	// ---- marsh water: still, murky, slow rings of light
 	float mwk = edge(a.b, rag * 0.6);
