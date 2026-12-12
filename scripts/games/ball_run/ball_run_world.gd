@@ -977,7 +977,9 @@ func _make_obj(o: Dictionary) -> Node3D:
 				tooth.rotation.x = -a + 0.5
 			_part(blade, _sphere(0.1), _mat("saw_hub", _glow.bind(Color(1.0, 0.15, 0.15), 2.0)), Vector3.ZERO)
 			# The slot it slides in.
-			var slot := _part(n, _box(Vector3(hw * 1.6, 0.02, 0.12)), _mat("slot", _glow.bind(Color(1.0, 0.1, 0.1), 1.2)), Vector3.ZERO)
+			# var slot := _part(n, _box(Vector3(hw * 1.6, 0.02, 0.12)), ...
+			# The slot shows the blade's real reach (2026-12-12: saws keep to one side now).
+			var slot := _part(n, _box(Vector3(float(o.amp) * 2.0 * hw + 1.0, 0.02, 0.12)), _mat("slot", _glow.bind(Color(1.0, 0.1, 0.1), 1.2)), Vector3.ZERO)
 			slot.name = "slot"
 			# A red danger glow round the blade so its reach reads at speed.
 			var ring := TorusMesh.new()
@@ -1020,6 +1022,27 @@ func _make_obj(o: Dictionary) -> Node3D:
 			_part(n, _sphere(0.42), _mat("shell_" + str(o.k) + str(o.col), _glow.bind(Color(col2.r, col2.g, col2.b, 0.25), 1.0)), Vector3.ZERO)
 			if o.k == "orb":
 				_shape_mark(n, int(o.col), col2, 0.18, Vector3(0, 0.6, 0))
+		"cp":
+			# Checkpoint arch (owner 2026-12-12): green posts, a lit bar with the distance,
+			# a chequered line across the road.
+			var cpm := _mat("cp", _glow.bind(Color(0.3, 1.0, 0.5), 2.2))
+			for sx in [-1.0, 1.0]:
+				_part(n, _box(Vector3(0.2, 2.8, 0.2)), cpm, Vector3(sx * (hw + 0.15), 1.4, 0))
+			_part(n, _box(Vector3(hw * 2.0 + 0.5, 0.5, 0.12)), _mat("cp_bar", _solid.bind(Color(0.02, 0.08, 0.04), 0.5, 0.4)), Vector3(0, 2.75, 0))
+			_part(n, _box(Vector3(hw * 2.0 + 0.5, 0.06, 0.14)), cpm, Vector3(0, 3.02, 0))
+			_part(n, _box(Vector3(hw * 2.0 + 0.5, 0.06, 0.14)), cpm, Vector3(0, 2.48, 0))
+			for k in 12:
+				var cw := hw * 2.0 / 12.0
+				_part(n, _box(Vector3(cw, 0.015, 0.3)), _mat("cp_w" if k % 2 == 0 else "cp_g", _glow.bind(Color(1, 1, 1, 0.9) if k % 2 == 0 else Color(0.2, 1.0, 0.4, 0.9), 1.4)),
+					Vector3(-hw + cw * (k + 0.5), 0.01, 0))
+			var lb := Label3D.new()
+			lb.text = tr("CHECKPOINT") + "  %d m" % int(float(o.n) * engine.CP_LEN)
+			lb.font_size = 72
+			lb.pixel_size = 0.004
+			lb.modulate = Color(0.75, 1.0, 0.8)
+			lb.outline_size = 10
+			lb.position = Vector3(0, 2.75, 0.08)
+			n.add_child(lb)
 		"gate":
 			var gc: Color = GATE_COLORS[int(o.col)]
 			var frame := _mat("gate_" + str(o.col), _glow.bind(gc, 2.0))
@@ -1117,6 +1140,18 @@ func tick(dt: float) -> void:
 func snap_camera() -> void:
 	cam_ready = false
 	tail_pts.clear()
+
+## A new road (new run or checkpoint restart): drop every piece of the old one, or the
+## chunks and objects it left ahead would stand where the new road goes.
+func reset_road() -> void:
+	for c in chunks.values():
+		c.queue_free()
+	chunks.clear()
+	tunnel.clear()
+	for id in obj_nodes.keys():
+		obj_nodes[id].queue_free()
+	obj_nodes.clear()
+	snap_camera()
 
 func _draw_tail() -> void:
 	tail_mesh.clear_surfaces()

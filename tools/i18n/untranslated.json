@@ -1,2630 +1,2630 @@
 {
  " % [i + 1, tr(": [
-  "scripts\\games\\evolution\\evolution_screens.gd"
+  "scripts/games/evolution/evolution_screens.gd"
  ],
  " % [i + 1, tr(Data.ABILITIES[id].name) if id != ": [
-  "scripts\\games\\evolution\\evolution_screens.gd"
+  "scripts/games/evolution/evolution_screens.gd"
  ],
  " (forced)": [
-  "scripts\\games\\wilson\\wilson_debug.gd"
+  "scripts/games/wilson/wilson_debug.gd"
  ],
  " else T.t(": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  " if message != ": [
-  "scripts\\games\\rummy\\rummy_game.gd"
+  "scripts/games/rummy/rummy_game.gd"
  ],
  " web": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "# Política de Privacidad — Viral Gaming Hub\n\nVersión 1.1.0 · Vigente desde 19 de noviembre de 2026\n\n\n## 1. Responsable\n\nNicolas Gargiulo (CUIT 20-30807137-6), con domicilio en Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina (\"Viral\", \"nosotros\"), es responsable del tratamiento de los datos personales en Viral Gaming Hub (el \"Hub\"). Contacto de privacidad: Viralgamingservice@gmail.com.\n\n## 2. Qué datos recolectamos\n\n- **Cuenta:** correo electrónico, nombre de usuario, avatar/perfil e idioma. La contraseña la gestiona el sistema de autenticación y no la vemos en texto plano.\n- **Edad:** solo un tramo (13–15, 16–17, 18 o más). No guardamos tu fecha de nacimiento exacta.\n- **Actividad de juego:** puntajes, rankings, logros, calificaciones de 1 a 5 estrellas, tiempo de juego y estadísticas por juego.\n- **Social:** lista de amigos y solicitudes de amistad.\n- **Accesos y compras:** estado de pruebas gratuitas, compras individuales y suscripción, e identificadores/tokens de compra de Google Play. No recibimos ni guardamos datos de tu tarjeta.\n- **Datos técnicos:** modelo de dispositivo, versión de Android, versión de la app e idioma.\n- **Consentimientos:** qué versión de estos documentos aceptaste y cuándo.\n- **Cámara:** el minijuego de dibujo usa la cámara solo en tu dispositivo para mostrar la imagen a calcar. Las imágenes no se envían ni se guardan en nuestros servidores.\n\nNo recolectamos ubicación precisa, contactos, micrófono ni datos de tarjetas.\n\n## 3. Para qué usamos los datos\n\n- Crear y mantener tu cuenta e iniciar sesión.\n- Mostrar rankings, logros, perfil y amigos.\n- Gestionar pruebas, compras y suscripción.\n- Mostrar solo los juegos adecuados a tu tramo de edad.\n- Mejorar los juegos con estadísticas agregadas (jugadores, tiempo de juego, calificaciones).\n- Mantener la seguridad, prevenir trampas y hacer cumplir los Términos.\n- Cumplir obligaciones legales.\n\n## 4. Consentimiento\n\nTratamos tus datos con tu consentimiento libre, expreso e informado (art. 5, Ley 25.326), que otorgás al crear la cuenta. Podés retirarlo eliminando tu cuenta.\n\n## 5. Con quién compartimos datos\n\nUsamos proveedores que tratan datos en nuestro nombre:\n\n- **Supabase** (base de datos y autenticación). Región de alojamiento: US East (Ohio, us-east-2).\n- **Google (Google Play y Google Play Billing)**: distribución de la app y procesamiento de pagos.\n- **GitHub** (distribución de contenido y actualizaciones de juegos).\n\nNo vendemos tus datos. El Hub no muestra publicidad de terceros ni crea perfiles publicitarios. Podemos divulgar datos si una autoridad judicial o administrativa competente lo exige.\n\n## 6. Transferencias internacionales\n\nNuestros proveedores pueden almacenar datos fuera de Argentina. Hacemos estas transferencias con garantías contractuales adecuadas y con tu consentimiento (art. 12, Ley 25.326; Disposición DNPDP 60-E/2016). Nuestro proveedor de base de datos (Supabase) incorpora a sus términos un acuerdo de tratamiento de datos con cláusulas contractuales tipo.\n\n## 7. Cuánto tiempo los conservamos\n\nMientras tu cuenta esté activa. Si la eliminás, borramos tus datos personales dentro de los 30 días, salvo los registros de compras que debamos conservar por obligaciones contables o fiscales, y las copias de seguridad que el proveedor pudiera generar, que se sobrescriben en su ciclo normal. Las calificaciones agregadas pueden conservarse de forma anónima.\n\n## 8. Tus derechos\n\nTenés derecho a acceder, rectificar, actualizar y suprimir tus datos (arts. 14, 16 y concordantes, Ley 25.326). El acceso es gratuito a intervalos no inferiores a seis meses, salvo interés legítimo acreditado (art. 14, inc. 3).\n\n- **Eliminar tu cuenta:** Perfil → Zona de riesgo → Eliminar mi cuenta, o en https://voodoo-nicolas.github.io/voodoo-game-hub/delete-account.html.\n- **Otros pedidos:** escribinos a Viralgamingservice@gmail.com. Respondemos en los plazos legales (10 días corridos para acceso; 5 días hábiles para rectificación o supresión, según el Decreto 1558/2001).\n\nLa AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley N° 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.\n\n## 9. Menores de edad\n\nEl Hub no está dirigido a menores de 13 años y no creamos cuentas para ellos. Si detectamos una cuenta de una persona menor de esa edad, la eliminamos. Entre 13 y 17 años, el uso requiere el conocimiento y la autorización de madre, padre o tutor, y las compras requieren un adulto responsable del medio de pago. Madres, padres y tutores pueden pedir la eliminación de la cuenta escribiendo a Viralgamingservice@gmail.com.\n\n## 10. Seguridad\n\nAplicamos medidas técnicas y organizativas razonables (conexiones cifradas, controles de acceso por usuario en la base de datos). Ningún sistema es 100% seguro; si ocurre un incidente que te afecte, te lo informaremos cuando corresponda.\n\n## 11. Bienestar\n\nSi estás pasando un momento difícil, en Opciones → Ayuda encontrás líneas de apoyo gratuitas.\n\n## 12. Cambios\n\nSi cambiamos esta política de forma sustancial, te avisaremos dentro del Hub con anticipación y, cuando corresponda, pediremos que vuelvas a aceptarla.\n\n## 13. Contacto\n\nViralgamingservice@gmail.com · Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina\n": [
-  "scripts\\common\\legal_text.gd"
+  "scripts/common/legal_text.gd"
  ],
  "# Privacy Policy — Viral Gaming Hub\n\nVersion 1.1.0 · Effective November 19, 2026\n\n> Courtesy translation. If there is any difference, the Spanish version prevails.\n\n## 1. Controller\n\nNicolas Gargiulo (CUIT 20-30807137-6), located at Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina (\"Viral\", \"we\"), is the controller of personal data in Viral Gaming Hub (the \"Hub\"). Privacy contact: Viralgamingservice@gmail.com.\n\n## 2. Data we collect\n\n- **Account:** email address, username, avatar/profile and language. Your password is handled by the authentication system and we never see it in plain text.\n- **Age:** only a bracket (13–15, 16–17, 18 or over). We do not store your exact date of birth.\n- **Gameplay:** scores, leaderboards, achievements, 1–5 star ratings, play time and per-game statistics.\n- **Social:** friends list and friend requests.\n- **Access and purchases:** status of free trials, individual purchases and subscription, and Google Play purchase identifiers/tokens. We do not receive or store your card details.\n- **Technical data:** device model, Android version, app version and language.\n- **Consents:** which version of these documents you accepted and when.\n- **Camera:** the drawing minigame uses the camera only on your device to show the image to trace. Images are not sent to or stored on our servers.\n\nWe do not collect precise location, contacts, microphone or payment card data.\n\n## 3. How we use data\n\n- Create and maintain your account and sign you in.\n- Show leaderboards, achievements, your profile and friends.\n- Manage trials, purchases and subscription.\n- Show only the games suitable for your age bracket.\n- Improve games using aggregated statistics (players, play time, ratings).\n- Keep the service secure, prevent cheating and enforce the Terms.\n- Comply with legal obligations.\n\n## 4. Consent\n\nWe process your data with your free, express and informed consent (art. 5, Argentine Law 25,326), given when you create your account. You can withdraw it by deleting your account.\n\n## 5. Who we share data with\n\nWe use providers that process data on our behalf:\n\n- **Supabase** (database and authentication). Hosting region: US East (Ohio, us-east-2).\n- **Google (Google Play and Google Play Billing):** app distribution and payment processing.\n- **GitHub** (content and game update delivery).\n\nWe do not sell your data. The Hub does not show third-party ads or build advertising profiles. We may disclose data if a competent judicial or administrative authority requires it.\n\n## 6. International transfers\n\nOur providers may store data outside Argentina. We make these transfers with appropriate contractual safeguards and with your consent (art. 12, Law 25,326; DNPDP Disposition 60-E/2016). Our database provider (Supabase) includes in its terms a data processing agreement with standard contractual clauses.\n\n## 7. Retention\n\nWhile your account is active. If you delete it, we erase your personal data within 30 days, except purchase records we must keep for accounting or tax obligations, and any backups the provider may make, which are overwritten in their normal cycle. Aggregated ratings may be kept anonymously.\n\n## 8. Your rights\n\nYou can access, rectify, update and delete your data (arts. 14, 16 and related, Law 25,326). Access is free at intervals of at least six months unless a legitimate interest is shown (art. 14, para. 3).\n\n- **Delete your account:** Profile → Danger zone → Delete my account, or at https://voodoo-nicolas.github.io/voodoo-game-hub/delete-account.html.\n- **Other requests:** write to Viralgamingservice@gmail.com. We answer within legal deadlines (10 calendar days for access; 5 business days for rectification or deletion, per Decree 1558/2001).\n\nThe Argentine Agency for Access to Public Information (AAIP), as the supervisory authority of Law 25,326, handles complaints from people whose rights are affected by non-compliance with personal data protection rules.\n\n## 9. Minors\n\nThe Hub is not directed at children under 13 and we do not create accounts for them. If we find an account of someone under that age, we delete it. Between 13 and 17, use requires the knowledge and authorization of a parent or guardian, and purchases require an adult responsible for the payment method. Parents and guardians can request account deletion at Viralgamingservice@gmail.com.\n\n## 10. Security\n\nWe apply reasonable technical and organizational measures (encrypted connections, per-user access controls in the database). No system is 100% secure; if an incident affects you, we will tell you where appropriate.\n\n## 11. Wellbeing\n\nIf you are going through a hard time, Options → Help lists free support lines.\n\n## 12. Changes\n\nIf we change this policy materially, we will notify you inside the Hub in advance and, where appropriate, ask you to accept it again.\n\n## 13. Contact\n\nViralgamingservice@gmail.com · Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina\n": [
-  "scripts\\common\\legal_text.gd"
+  "scripts/common/legal_text.gd"
  ],
  "# Terms of Service and End User License Agreement (EULA) — Viral Gaming Hub\n\nVersion 1.1.0 · Effective November 19, 2026\n\n> Courtesy translation. If there is any difference, the Spanish version prevails.\n\n# Part A — Terms of Service\n\n## 1. Who we are and acceptance\n\nThese terms (the \"Terms\") govern your use of Viral Gaming Hub (the \"Hub\"), a games service provided by Nicolas Gargiulo (CUIT 20-30807137-6, address Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina; \"Viral\", \"we\"). By creating an account or using the Hub you accept these Terms and the Privacy Policy. If you do not agree, do not use the Hub.\n\n## 2. Who can use the Hub\n\nYou must be at least 13 years old. If you are under 18, you need the knowledge and authorization of a parent or guardian, and you may only make purchases with the authorization of an adult responsible for the payment method. Some games have age ratings and may not be available for your age bracket.\n\n## 3. Your account\n\nGive truthful information, protect your credentials and tell us if you suspect unauthorized use. You are responsible for activity on your account. One account per person; you may not sell or transfer it.\n\n## 4. Acceptable use\n\nYou may not:\n\n- Cheat: bots, exploits, client modification or leaderboard manipulation.\n- Harass, discriminate against, threaten or impersonate others.\n- Use offensive usernames or avatars, or ones containing other people's personal data.\n- Interfere with the service (attacks, mass data extraction).\n- Use the Hub for illegal purposes or bypass age restrictions, trials or payments.\n\n## 5. Moderation\n\nWe may remove names or content, reset invalid scores, and suspend or close accounts for violations, notifying you where possible. You can appeal by writing to Viralgamingservice@gmail.com.\n\n## 6. Trials, purchases and subscription\n\n- **Hub subscription:** USD 4.99 per month, with access to all included games. Includes a 7-day free trial for new subscribers, and an introductory price of USD 2.99 per month for the first 3 months may be offered.\n- **Per-game subscription:** USD 1 per month per game, with a 3-day free trial for each game.\n- **Renewal and cancellation:** subscriptions renew automatically until you cancel; if you do not cancel before a trial ends, the next period is charged. Cancel in Google Play → Payments & subscriptions, or from the link inside the Hub; you keep access until the end of the paid period.\n- **Founder access:** we may grant early supporters extra or lifetime benefits at our discretion. It is personal, tied to your account, non-transferable, has no cash value and can be revoked for breach of these Terms.\n- **Simulated gambling:** some games simulate casino or card games using virtual chips or points with no real-money value: they cannot be bought with money, or withdrawn, exchanged or redeemed for money, prizes or anything of value.\n- **Prices:** we show the final price before you pay, in the currency shown by Google Play.\n- **Payments:** processed by Google Play. We never see your card details. Refunds follow Google Play policies and the non-waivable rights the law gives you (withdrawal: art. 34, Law 24,240 and arts. 1110 ff., Civil and Commercial Code; cancellation and withdrawal buttons: SCI Res. 316/2018 and 424/2020).\n- **Price changes:** announced in advance, they do not affect the period already paid and, for subscriptions, require your consent as handled by Google Play.\n\n## 7. Availability and service changes\n\nWe work to keep the Hub running well but do not guarantee uninterrupted availability. We may add, change or remove games. If we remove a game you subscribe to individually, or shut down the Hub, we will give you at least 30 days' notice and you will keep offline access to what you have already downloaded.\n\n## 8. Intellectual property\n\nThe Hub, games, art, music, logo and the name \"Viral Gaming Hub\" belong to Viral or its licensors and are protected by Law 11,723 and, where applicable, Law 22,362. The rules of traditional games (chess, card games, sudoku, etc.) are in common use; third-party names and trademarks belong to their owners and imply no affiliation. The \"Viral Gaming Hub\" trademark is pending registration at the INPI.\n\nYour username, avatar and ratings remain yours. You grant us a free, non-exclusive, worldwide license to display them within the Hub for their function (leaderboards, profile, friends) while your account exists.\n\n## 9. Warranties and liability\n\nThe Hub is provided as is. Nothing in these Terms limits the non-waivable rights of consumers (Law 24,240, especially arts. 37 and 40) or our liability where the law does not allow limiting it.\n\n## 10. Termination\n\nYou may close your account at any time (Profile → Danger zone → Delete my account). We may suspend or close it for serious breach of these Terms, or because the Hub shuts down under clause 7.\n\n## 11. Changes to the Terms\n\nWe will notify you inside the Hub at least 30 days in advance. Material changes require your acceptance to keep using the Hub; if you do not accept, you may close your account.\n\n## 12. Governing law and jurisdiction\n\nArgentine law applies. The ordinary courts of the Province of Tucumán have jurisdiction over any dispute; as a consumer, you may also go to the courts of your domicile (arts. 1109 and 2654, Civil and Commercial Code). You may file complaints with the consumer protection authority: https://www.argentina.gob.ar/economia/industria-y-comercio/defensadelconsumidor.\n\n## 13. Contact\n\nViralgamingservice@gmail.com · Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina\n\n---\n\n# Part B — Software License (EULA)\n\n## B1. License\n\nWe grant you a personal, limited, non-exclusive, non-transferable license, revocable for breach, to install and use the Hub app on your devices and download the games you have access to, for personal, non-commercial use.\n\n## B2. Restrictions\n\nYou may not:\n\n- Copy, distribute, sell, rent or sublicense the software or its contents.\n- Decompile, reverse engineer or extract assets (art, audio, code), except where the law does not allow restricting it (Law 11,723, as amended by Law 25,036).\n- Modify or patch the software, or use third-party tools to alter the game or leaderboards.\n- Bypass access controls, free trials or payments.\n- Use Hub content to train artificial intelligence systems.\n\n## B3. Downloads and updates\n\nYou download the Hub and then each game separately. Some features (account, leaderboards, friends, purchases) require an internet connection. We may release updates needed for security or operation.\n\n## B4. Third-party software\n\nThe Hub uses Godot Engine (MIT license) and other open-source components under their own licenses. Notices are in Options → Credits & licences.\n\n## B5. Age ratings\n\nEach game has an age rating and content descriptors, visible before you play. The Hub hides or blocks games not suitable for your age bracket, but age is self-declared; parents and guardians remain responsible for supervising use.\n\n## B6. Ownership and termination\n\nWe do not sell you the software; we license its use. The license ends if you breach this Part B or delete the app or your account; in that case, uninstall the software.\n\n## B7. Precedence\n\nIf there is a conflict, this Part B prevails over use of the software, and Part A over everything else.\n": [
-  "scripts\\common\\legal_text.gd"
+  "scripts/common/legal_text.gd"
  ],
  "# Términos de Servicio y Licencia de Uso (EULA) — Viral Gaming Hub\n\nVersión 1.1.0 · Vigente desde 19 de noviembre de 2026\n\n\n# Parte A — Términos de Servicio\n\n## 1. Quiénes somos y aceptación\n\nEstos términos (los \"Términos\") rigen el uso de Viral Gaming Hub (el \"Hub\"), un servicio de juegos provisto por Nicolas Gargiulo (CUIT 20-30807137-6, domicilio Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina; \"Viral\", \"nosotros\"). Al crear una cuenta o usar el Hub aceptás estos Términos y la Política de Privacidad. Si no estás de acuerdo, no uses el Hub.\n\n## 2. Quién puede usar el Hub\n\nTenés que tener al menos 13 años. Si sos menor de 18, necesitás el conocimiento y la autorización de tu madre, padre o tutor, y solo podés hacer compras con la autorización de un adulto responsable del medio de pago. Algunos juegos tienen clasificación por edad y pueden no estar disponibles según tu tramo de edad.\n\n## 3. Tu cuenta\n\nDar datos veraces, cuidar tus credenciales y avisarnos si sospechás un uso no autorizado. Sos responsable de la actividad de tu cuenta. Una cuenta por persona; no podés venderla ni transferirla.\n\n## 4. Uso aceptable\n\nNo podés:\n\n- Hacer trampa: bots, exploits, modificar el cliente o manipular rankings.\n- Acosar, discriminar, amenazar o suplantar a otras personas.\n- Usar nombres de usuario o avatares ofensivos o que incluyan datos personales de terceros.\n- Interferir con el servicio (ataques, extracción masiva de datos).\n- Usar el Hub con fines ilegales o eludir restricciones de edad, pruebas o pagos.\n\n## 5. Moderación\n\nPodemos quitar nombres o contenido, reiniciar puntajes inválidos y suspender o cerrar cuentas ante incumplimientos, avisándote cuando sea posible. Podés reclamar escribiendo a Viralgamingservice@gmail.com.\n\n## 6. Pruebas, compras y suscripción\n\n- **Suscripción al Hub:** USD 4,99 por mes, con acceso a todos los juegos incluidos. Incluye 7 días de prueba gratuita para nuevos suscriptores y puede ofrecerse un precio introductorio de USD 2,99 por mes durante los primeros 3 meses.\n- **Suscripción por juego:** USD 1 por mes por juego, con 3 días de prueba gratuita en cada juego.\n- **Renovación y cancelación:** las suscripciones se renuevan automáticamente hasta que las canceles; si no cancelás antes de que termine la prueba, se cobra el período siguiente. Podés cancelarlas en Google Play → Pagos y suscripciones, o desde el enlace dentro del Hub; mantenés el acceso hasta el fin del período pagado.\n- **Acceso fundador:** podemos otorgar a quienes nos apoyen desde el principio beneficios extra o de por vida, a nuestro criterio. Es personal, está ligado a tu cuenta, no es transferible, no tiene valor en dinero y puede revocarse por incumplimiento de estos Términos.\n- **Apuestas simuladas:** algunos juegos simulan juegos de casino o naipes con fichas o puntos virtuales sin valor en dinero real: no se compran con dinero, ni se retiran, cambian o canjean por dinero, premios ni nada de valor.\n- **Precios:** te mostramos el precio final antes de pagar, en la moneda que muestra Google Play.\n- **Pagos:** los procesa Google Play. No vemos los datos de tu tarjeta. Los reembolsos siguen las políticas de Google Play y los derechos irrenunciables que te da la ley (revocación: art. 34, Ley 24.240 y arts. 1110 y ss., Código Civil y Comercial; botón de baja y de arrepentimiento: Res. SCI 316/2018 y 424/2020).\n- **Cambios de precio:** los avisamos con anticipación, no afectan el período ya pagado y, en suscripciones, requieren tu conformidad según lo gestiona Google Play.\n\n## 7. Disponibilidad y cambios del servicio\n\nTrabajamos para que el Hub funcione bien, pero no garantizamos disponibilidad ininterrumpida. Podemos agregar, modificar o retirar juegos. Si retiramos un juego al que estás suscripto individualmente, o cerramos el Hub, te avisaremos con al menos 30 días y podrás conservar el acceso sin conexión a lo ya descargado.\n\n## 8. Propiedad intelectual\n\nEl Hub, los juegos, el arte, la música, el logo y el nombre \"Viral Gaming Hub\" son de Viral o de sus licenciantes y están protegidos por la Ley 11.723 y, en su caso, la Ley 22.362. Las reglas de juegos tradicionales (ajedrez, naipes, sudoku, etc.) son de uso común; los nombres y marcas de terceros pertenecen a sus titulares y no implican afiliación. La marca \"Viral Gaming Hub\" está en trámite ante el INPI.\n\nTu nombre de usuario, avatar y calificaciones siguen siendo tuyos. Nos otorgás una licencia gratuita, no exclusiva y mundial para mostrarlos dentro del Hub según su función (rankings, perfil, amigos) mientras tu cuenta exista.\n\n## 9. Garantías y responsabilidad\n\nEl Hub se ofrece en el estado en que se encuentra. Nada en estos Términos limita los derechos irrenunciables del consumidor (Ley 24.240, en especial arts. 37 y 40) ni nuestra responsabilidad en los casos en que la ley no permite limitarla.\n\n## 10. Terminación\n\nPodés cerrar tu cuenta cuando quieras (Perfil → Zona de riesgo → Eliminar mi cuenta). Nosotros podemos suspenderla o cerrarla por incumplimiento grave de estos Términos, o por el cierre del Hub conforme a la cláusula 7.\n\n## 11. Cambios en los Términos\n\nTe avisaremos dentro del Hub, con al menos 30 días de anticipación. Los cambios sustanciales requieren que los aceptes para seguir usando el Hub; si no los aceptás, podés cerrar tu cuenta.\n\n## 12. Ley aplicable y jurisdicción\n\nRige la ley argentina. Para cualquier controversia son competentes los tribunales ordinarios de la Provincia de Tucumán; como consumidor/a, también podés acudir a los tribunales de tu domicilio (arts. 1109 y 2654, Código Civil y Comercial). Podés presentar reclamos ante la autoridad de Defensa del Consumidor: https://www.argentina.gob.ar/economia/industria-y-comercio/defensadelconsumidor.\n\n## 13. Contacto\n\nViralgamingservice@gmail.com · Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina\n\n---\n\n# Parte B — Licencia de Uso del Software (EULA)\n\n## B1. Licencia\n\nTe otorgamos una licencia personal, limitada, no exclusiva, no transferible y revocable por incumplimiento, para instalar y usar la app del Hub en tus dispositivos y descargar los juegos a los que tengas acceso, para uso personal y no comercial.\n\n## B2. Restricciones\n\nNo podés:\n\n- Copiar, distribuir, vender, alquilar o sublicenciar el software o sus contenidos.\n- Descompilar, aplicar ingeniería inversa o extraer recursos (arte, audio, código), salvo en lo que la ley no permite restringir (Ley 11.723, texto según Ley 25.036).\n- Modificar o parchear el software, ni usar herramientas de terceros para alterar el juego o los rankings.\n- Eludir controles de acceso, pruebas gratuitas o pagos.\n- Usar el contenido del Hub para entrenar sistemas de inteligencia artificial.\n\n## B3. Descargas y actualizaciones\n\nDescargás el Hub y luego cada juego por separado. Algunas funciones (cuenta, rankings, amigos, compras) requieren conexión a internet. Podemos publicar actualizaciones necesarias para seguridad o funcionamiento.\n\n## B4. Software de terceros\n\nEl Hub usa Godot Engine (licencia MIT) y otros componentes de código abierto bajo sus propias licencias. Los avisos están en Opciones → Créditos y licencias.\n\n## B5. Clasificación por edad\n\nCada juego tiene una clasificación por edad y descriptores de contenido, visibles antes de jugar. El Hub oculta o bloquea los juegos no aptos para tu tramo de edad, pero la edad es declarada por vos; madres, padres y tutores siguen siendo responsables de supervisar el uso.\n\n## B6. Titularidad y terminación\n\nNo te vendemos el software; te licenciamos su uso. La licencia termina si incumplís esta Parte B o si eliminás la app o tu cuenta; en ese caso, desinstalá el software.\n\n## B7. Prevalencia\n\nSi hay conflicto, esta Parte B prevalece sobre el uso del software, y la Parte A sobre todo lo demás.\n": [
-  "scripts\\common\\legal_text.gd"
+  "scripts/common/legal_text.gd"
  ],
  "#..BT....#": [
-  "scripts\\common\\game_teasers_puzzle.gd"
+  "scripts/common/game_teasers_puzzle.gd"
  ],
  "#2E7DD1": [
-  "scripts\\common\\avatar.gd"
+  "scripts/common/avatar.gd"
  ],
  "#2FA38A": [
-  "scripts\\common\\avatar.gd"
+  "scripts/common/avatar.gd"
  ],
  "#3DFF9A": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "#3fa34d": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#3fb7ff": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#4B6BDB": [
-  "scripts\\common\\avatar.gd"
+  "scripts/common/avatar.gd"
  ],
  "#4FB3FF": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_art.gd",
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd",
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "#4caf50": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#4cbf55": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#4fc3f7": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#5fd35f": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#6fb6ff": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#7b3fe4": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#7fd3ff": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#7fffd4": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#9b7bff": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#B69CFF": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_art.gd",
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "#C65BA0": [
-  "scripts\\common\\avatar.gd"
+  "scripts/common/avatar.gd"
  ],
  "#CC79A7": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_art.gd"
  ],
  "#FF4D5E": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_art.gd"
  ],
  "#FF4F5E": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "#FF5FA2": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_art.gd",
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "#FFC2D6": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "#FFE14D": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_art.gd",
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "#FFE9A0": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "#FFFFFF": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "#TAPE.S": [
-  "scripts\\common\\game_teasers_rest.gd"
+  "scripts/common/game_teasers_rest.gd"
  ],
  "#a9b8ff": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#bfe9ff": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#c06cff": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#fdf7ff": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ff4f6d": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ff5d8f": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ff6f61": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ff6fa8": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ff7a5c": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ff8fc8": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ff9ad5": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ffb347": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ffcc55": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "#ffcf3f": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ffd93f": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ffd9f0": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ffe3a3": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ffe6f5": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#fff27a": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#fff3d6": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#fff4dc": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#fffaf0": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "#ffffff": [
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+  "scripts/games/mini_golf_3d/mini_golf_3d_world.gd"
  ],
  "%d.webp": [
-  "scripts\\games\\wilson\\wilson_castaway.gd"
+  "scripts/games/wilson/wilson_castaway.gd"
  ],
  "%s  %s: %s  +%d XP": [
-  "scripts\\common\\achievements.gd"
+  "scripts/common/achievements.gd"
  ],
  "%s  day %d  %s  doy %d  %s\nsunrise %.2f  sunset %.2f  moon %.3f  weather %s%s  tide %.2f\nmood %d  queue %d  t=%d": [
-  "scripts\\games\\wilson\\wilson_debug.gd"
+  "scripts/games/wilson/wilson_debug.gd"
  ],
  "%s/%s.v%d.pck": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "%s/%s.webp": [
-  "scripts\\games\\wilson\\wilson_world.gd"
+  "scripts/games/wilson/wilson_world.gd"
  ],
  "%s/auth/v1/authorize?provider=%s&redirect_to=%s": [
-  "scripts\\common\\auth.gd"
+  "scripts/common/auth.gd"
  ],
  "%s_job_%s_": [
-  "scripts\\games\\wilson\\wilson_castaway.gd"
+  "scripts/games/wilson/wilson_castaway.gd"
  ],
  "'%s' has no source": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "'%s' is unreachable from the starters": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  ") % _clock_text() + ": [
-  "scripts\\games\\color_sort\\color_sort_game.gd"
+  "scripts/games/color_sort/color_sort_game.gd"
  ],
  ") + tr(": [
-  "scripts\\games\\rummy\\rummy_game.gd"
+  "scripts/games/rummy/rummy_game.gd"
  ],
  ") if T.core().has(scope) else T.t(": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  ") if g._crook() else kit.tr(": [
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
+  "scripts/games/guess_person/guess_person_menu.gd"
  ],
  ") if setup.mode == ": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  ")) if setup.ranked else (": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "*.jpg, *.jpeg, *.png, *.webp ; Images": [
-  "scripts\\hub\\profile_screen.gd"
+  "scripts/hub/profile_screen.gd"
  ],
  "+points": [
-  "scripts\\games\\bubble_pop\\bubble_pop_game.gd"
+  "scripts/games/bubble_pop/bubble_pop_game.gd"
  ],
  "-Command": [
-  "scripts\\common\\pc_updater.gd"
+  "scripts/common/pc_updater.gd"
  ],
  "-NoProfile": [
-  "scripts\\common\\pc_updater.gd"
+  "scripts/common/pc_updater.gd"
  ],
  "-WindowStyle": [
-  "scripts\\common\\pc_updater.gd"
+  "scripts/common/pc_updater.gd"
  ],
  "..............................AB....AB..AA......................................": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "..............................AB....AB..AA............................eeeerrrrra": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".............................BAB....AB..AA......................................": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "............eeeeejjjjgwyCqprrrrhhhhhhhhhgaaaaaaabbbbagwuuqqppuuuggabdddfcjikkeee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "...........eeeeedbawCrrrrrrrrrhhhhhhhhhhhhhggggggbbaagwvsqppppuuaaabfffccjilkeee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "..........eeeeeeaaaappppttthhhhhAAhhhhhhhhhnwgggggggggrrsqppppqugggafffcjjilkeee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "..........mmmccffaaapppttthhhhhhAAhhhhhhhhhhvwggggggggrrrrppppqqgggaccccjiilkmee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "........rbbb..bbb...bbrrrbbuuuuuuubbuwbboowrrrbrrrrrrrbbbb..B..rrBoobbbwwooorrrr": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......bb..bbbbb...bbrrrrruuuuuuubbuubbwoorrrrrbrrrrbbbbbb.BB..rroooobbwooooorrr": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......bbbbb.bbbb..bbrrrrrbbuuuuubbuubbboorrrrbbrrrrrbbbbb..B..rrooobbbwoooorrrr": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......bbrrrrbbAbbA...bbvvvvbbbbuuuuBbbwwwwvvvrrrbbrrbb.bbbbbvvvvvwbwwwwbbvvvvvv": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......rbbrrrbbr.bA...bbvvvbbbbbuuuuBbbbwwwrrrrrrbbrrbb.bbbbbvvvvvAbwwwwbvvvvvvv": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......rrbbb...bb....brrbbruuubbuubbbwwbbowrrrbrrrrrrrbbbb.....rrBwwbbbwwwwrrrrr": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......rrbbrbbrr.bA...bbvvbbbbuuuuuuBbbbwwwrrrrrbbrrrbb.bbbbrrrrvvAbwwwbbvvvvvvv": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......rrrbbbrr..bA...bbbbbbbbuuuuuuBbwbbwwrrrrbbrrrrbb.bbb..rrrrrAbwwwbbvvvvvvv": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......rrrbbbrr..bA...bbbbbrbbuuuuuubbwbbwwrrrrbrrrrrbb.bb....rrrBAbwwwbwwwrrrrr": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......rrrbbr...b....bbrbbrrubbbuuubbwwbbwwrrrbrrrrrrrbbbb.....rrBwbbwbwwwwrrrrr": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".......rrrbbrr..bb....brbbrrbbbuuuuubwwwbwwrrrbbrrrrrrbbbb.....rrBwbwwbbwwwrrrrr": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "......ekkkkdddfffaaattthhhhAAhhhhhhhhhhhtrrruuuunnnnnnrrrrrrrpqsvngaggccjiolmmee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".....eekkkkCddfffaaattthAAAAhhhhhtttthhttprrrrpunnnnnnrrrrttrrqsvnnaggjjjiolmmee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "....MM....": [
-  "scripts\\common\\game_teasers_arcade.gd"
+  "scripts/common/game_teasers_arcade.gd"
  ],
  "....eeeookkccccffphrrtthhhAAhhhhrrrttttttpprrrpppnnnnnttrttttrrsvnnaffiiiiolmmee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "...MMM....": [
-  "scripts\\common\\game_teasers_arcade.gd"
+  "scripts/common/game_teasers_arcade.gd"
  ],
  "..YR...": [
-  "scripts\\common\\game_teasers_puzzle.gd"
+  "scripts/common/game_teasers_puzzle.gd"
  ],
  "..cc...cc....bbccccbccccccuuuoouubbAuuuuoocccccccccccbb.bbbb...oooxxoobbbooooxxx": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "..cc...ccc...bbccccbccccccuuuoouubbAuuuuoocccccccccccbbbbbbbbbooooxxoobbbooocxxx": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "..ccc...ccc...bbcccbbccccccuuoccuAAAccuuuoccccccccccccbbbccbbbooccxxoobbboooccxx": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "..ccc...cccc..bbcccbbccccccuuuccccAccccuuuccccccccccccbbcccbbbocccooobbcbboccccx": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  ".E#SIT#": [
-  "scripts\\common\\game_teasers_rest.gd"
+  "scripts/common/game_teasers_rest.gd"
  ],
  ".RYYR..": [
-  "scripts\\common\\game_teasers_puzzle.gd"
+  "scripts/common/game_teasers_puzzle.gd"
  ],
  ".YRRY..": [
-  "scripts\\common\\game_teasers_puzzle.gd"
+  "scripts/common/game_teasers_puzzle.gd"
  ],
  ".godot/imported/%s-%s.": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "<boss>_<pose>[_hard]": [
-  "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+  "scripts/games/ink_ninja/ink_ninja_game.gd"
  ],
  "<null>": [
-  "scripts\\games\\chess\\chess_game.gd"
+  "scripts/games/chess/chess_game.gd"
  ],
  "?mode=link": [
-  "scripts\\common\\auth.gd"
+  "scripts/common/auth.gd"
  ],
  "A very polite gull": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts/games/wilson/wilson_data.gd"
  ],
  "Abe": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Abrazaárboles": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Abril": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Acumulador": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Adreno": [
-  "scripts\\games\\sky_hop\\sky_hop_world.gd",
-  "scripts\\games\\ancient_assassins\\aa_world.gd",
-  "scripts\\games\\ball_run\\ball_run_world.gd",
-  "scripts\\games\\tower_drop\\tower_drop_world.gd",
-  "scripts\\games\\bouncy_ball\\bouncy_ball_world.gd",
-  "scripts\\games\\tank_clash\\tank_clash_world.gd",
-  "scripts\\games\\star_runner\\star_runner_world.gd",
-  "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
+  "scripts/games/sky_hop/sky_hop_world.gd",
+  "scripts/games/ancient_assassins/aa_world.gd",
+  "scripts/games/ball_run/ball_run_world.gd",
+  "scripts/games/tower_drop/tower_drop_world.gd",
+  "scripts/games/bouncy_ball/bouncy_ball_world.gd",
+  "scripts/games/tank_clash/tank_clash_world.gd",
+  "scripts/games/star_runner/star_runner_world.gd",
+  "scripts/games/sky_raider/sky_raider_reloaded.gd"
  ],
  "Age-locked": [
-  "scripts\\hub\\hub.gd"
+  "scripts/hub/hub.gd"
  ],
  "Agosto": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Al rojo vivo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Alimenta el fuego 2 veces": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Allá arriba en los árboles": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Amara": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Amigo coco": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Ana": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
+  "scripts/games/guess_person/guess_person_engine.gd",
+  "scripts/games/guess_person/guess_person_menu.gd"
  ],
  "April": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Artista del carbón": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Asado dominical": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Ataque de antojo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "August": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Autorretrato": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "BRIM#EA": [
-  "scripts\\common\\game_teasers_rest.gd"
+  "scripts/common/game_teasers_rest.gd"
  ],
  "BUILD_NUMBER": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "Baja presión": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Balsa n.º 1": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Balsa n.º 2 (mejorada)": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Barril amarillo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Bea": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Bebe 2 cosas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Ben": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
+  "scripts/games/guess_person/guess_person_engine.gd",
+  "scripts/games/guess_person/guess_person_menu.gd"
  ],
  "Bien alimentado": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Bikinis": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+  "scripts/games/ancient_assassins/ancient_assassins_game.gd"
  ],
  "Bitstream Vera / Arev licence (free to use and redistribute)": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "Bodega": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Bol sobre bol": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Buena puntería": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Busy/Label": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "C.CCL.GG..": [
-  "scripts\\common\\game_teasers_arcade.gd"
+  "scripts/common/game_teasers_arcade.gd"
  ],
  "CC-BY": [
-  "scripts\\hub\\options_screen.gd"
+  "scripts/hub/options_screen.gd"
  ],
  "CC......": [
-  "scripts\\common\\game_teasers_puzzle.gd"
+  "scripts/common/game_teasers_puzzle.gd"
  ],
  "CC.CC...": [
-  "scripts\\common\\game_teasers_puzzle.gd"
+  "scripts/common/game_teasers_puzzle.gd"
  ],
  "CCCC....": [
-  "scripts\\common\\game_teasers_puzzle.gd"
+  "scripts/common/game_teasers_puzzle.gd"
  ],
  "CCCCC...": [
-  "scripts\\common\\game_teasers_puzzle.gd"
+  "scripts/common/game_teasers_puzzle.gd"
  ],
  "CCCLLLGGB.": [
-  "scripts\\common\\game_teasers_arcade.gd"
+  "scripts/common/game_teasers_arcade.gd"
  ],
  "CCPLLPGBB.": [
-  "scripts\\common\\game_teasers_arcade.gd"
+  "scripts/common/game_teasers_arcade.gd"
  ],
  "CCbd": [
-  "scripts\\common\\game_logos_puzzle.gd"
+  "scripts/common/game_logos_puzzle.gd"
  ],
  "CCcb": [
-  "scripts\\common\\game_logos_puzzle.gd"
+  "scripts/common/game_logos_puzzle.gd"
  ],
  "COLOR\nSORT": [
-  "scripts\\games\\color_sort\\color_sort_menu.gd"
+  "scripts/games/color_sort/color_sort_menu.gd"
  ],
  "CONTROLS\nTouch: drag to aim (the gun follows your finger), pinch to zoom, FIRE to shoot, TAG to mark.\nMouse: drag or the arrow keys / WASD to aim, wheel to zoom, left click or Enter to fire, T to tag, right click or Space to hold breath.\nController: sticks aim, RT or A fires, Y tags, LT / B / X holds breath, LB / RB zoom out / in, D-pad up / down zoom.\nOptions can flip the up / down direction.": [
-  "scripts\\games\\red_mist\\red_mist_game.gd"
+  "scripts/games/red_mist/red_mist_game.gd"
  ],
  "Cam": [
-  "scripts\\games\\ancient_assassins\\aa_character.gd",
-  "scripts\\games\\ancient_assassins\\aa_landing.gd"
+  "scripts/games/ancient_assassins/aa_character.gd",
+  "scripts/games/ancient_assassins/aa_landing.gd"
  ],
  "Campamento de botas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Campeón de tareas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Captain Nobody": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts/games/wilson/wilson_data.gd"
  ],
  "Caracolófono": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Carla": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Carnada y cambio": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Casa del árbol": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Casi invierno": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Casual game": [
-  "scripts\\games\\chess\\chess_engine.gd",
-  "scripts\\games\\chess\\chess_game.gd"
+  "scripts/games/chess/chess_engine.gd",
+  "scripts/games/chess/chess_game.gd"
  ],
  "Catalog: overlay for %s failed; playing the bundled copy": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "Cbad": [
-  "scripts\\common\\game_logos_puzzle.gd"
+  "scripts/common/game_logos_puzzle.gd"
  ],
  "Chip": [
-  "scripts\\games\\chess\\chess_carousel.gd"
+  "scripts/games/chess/chess_carousel.gd"
  ],
  "Chiringuito de cangrejos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Chubasco pendiente": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Cien días": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Club del amanecer": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Cocina una comida": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Col": [
-  "scripts\\games\\color_sort\\color_sort_menu.gd"
+  "scripts/games/color_sort/color_sort_menu.gd"
  ],
  "Come una comida cocida": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Control": [
-  "scripts\\games\\video_poker\\video_poker_game.gd",
-  "scripts\\games\\guess_person\\guess_person_game.gd"
+  "scripts/games/video_poker/video_poker_game.gd",
+  "scripts/games/guess_person/guess_person_game.gd"
  ],
  "Copyright 2022 Google Inc.; licence beside the font in assets/web_fonts/": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "Copyright Bitstream, Inc. and Tavmjong Bah; DejaVu changes public domain; licence beside the font in assets/web_fonts/": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "Corner": [
-  "scripts\\games\\chess\\menu_carousel.gd",
-  "scripts\\games\\sudoku\\menu_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\tank_clash\\menu_carousel.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd",
-  "scripts\\games\\guess_person\\menu_carousel.gd"
+  "scripts/games/chess/menu_carousel.gd",
+  "scripts/games/sudoku/menu_carousel.gd",
+  "scripts/games/video_poker/video_poker_carousel.gd",
+  "scripts/games/tank_clash/menu_carousel.gd",
+  "scripts/games/guess_person/guess_person_menu.gd",
+  "scripts/games/guess_person/menu_carousel.gd"
  ],
  "Costumes": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+  "scripts/games/ancient_assassins/ancient_assassins_game.gd"
  ],
  "Cover": [
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
+  "scripts/games/guess_person/guess_person_menu.gd"
  ],
  "Croquetas de cangrejo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Cuenta que te cuenta": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Cámara fría": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Date": [
-  "scripts\\games\\chess\\chess_engine.gd",
-  "scripts\\games\\chess\\chess_game.gd"
+  "scripts/games/chess/chess_engine.gd",
+  "scripts/games/chess/chess_game.gd"
  ],
  "December": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Deco": [
-  "scripts\\games\\gem_match\\gem_match_game.gd"
+  "scripts/games/gem_match/gem_match_game.gd"
  ],
  "DejaVu Sans font": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "Desalinizadora": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Dev": [
-  "scripts\\hub\\categories.gd",
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/hub/categories.gd",
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Devolver al remitente": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Diciembre": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Doors": [
-  "scripts\\games\\chess\\chess_carousel.gd",
-  "scripts\\games\\chess\\menu_carousel.gd",
-  "scripts\\games\\sudoku\\menu_carousel.gd",
-  "scripts\\games\\sudoku\\sudoku_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\tank_clash\\menu_carousel.gd",
-  "scripts\\games\\guess_person\\menu_carousel.gd"
+  "scripts/games/chess/chess_carousel.gd",
+  "scripts/games/chess/menu_carousel.gd",
+  "scripts/games/sudoku/menu_carousel.gd",
+  "scripts/games/sudoku/sudoku_carousel.gd",
+  "scripts/games/video_poker/video_poker_carousel.gd",
+  "scripts/games/tank_clash/menu_carousel.gd",
+  "scripts/games/guess_person/menu_carousel.gd"
  ],
  "Doors2": [
-  "scripts\\games\\chess\\chess_carousel.gd",
-  "scripts\\games\\sudoku\\sudoku_carousel.gd"
+  "scripts/games/chess/chess_carousel.gd",
+  "scripts/games/sudoku/sudoku_carousel.gd"
  ],
  "Día de eclipse": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "ENABLE word list": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "El compost ocurre": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Elsa": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "En desarrollo": [
-  "scripts\\hub\\categories.gd"
+  "scripts/hub/categories.gd"
  ],
  "Enero": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Enhanced North American Benchmark Lexicon": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "Event": [
-  "scripts\\games\\chess\\chess_engine.gd",
-  "scripts\\games\\chess\\chess_game.gd"
+  "scripts/games/chess/chess_engine.gd",
+  "scripts/games/chess/chess_game.gd"
  ],
  "Fabrica algo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Faro del disparate": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Faro del sinsentido": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Febrero": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "February": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Femi": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Filósofo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Finish a mission to unlock it here.": [
-  "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+  "scripts/games/ink_ninja/ink_ninja_game.gd"
  ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
-  "scripts\\games\\color_sort\\color_sort_help.gd"
+  "scripts/games/color_sort/color_sort_help.gd"
  ],
  "Fénix": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "GP01": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP02": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP03": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP04": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP05": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP06": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP07": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP08": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP13": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP14": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP15": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "GP16": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Gala": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Glints": [
-  "scripts\\common\\hub_fx.gd"
+  "scripts/common/hub_fx.gd"
  ],
  "Godot Engine 4": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "Google": [
-  "scripts\\account\\account_screen.gd"
+  "scripts/account/account_screen.gd"
  ],
  "Grab the crab": [
-  "scripts\\games\\wilson\\wilson_pastimes.gd"
+  "scripts/games/wilson/wilson_pastimes.gd"
  ],
  "Grabbed a crab off the sand. Dinner has legs.": [
-  "scripts\\games\\wilson\\wilson_pastimes.gd"
+  "scripts/games/wilson/wilson_pastimes.gd"
  ],
  "Gran captura": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Grow to size N": [
-  "scripts\\games\\evolution\\evolution_engine.gd"
+  "scripts/games/evolution/evolution_engine.gd"
  ],
  "Guardián de la llama": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Guerra de cangrejos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Gus": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "HUB_OLD_MENU": [
-  "scripts\\hub\\hub.gd",
-  "scripts\\hub\\options_screen.gd"
+  "scripts/hub/hub.gd",
+  "scripts/hub/options_screen.gd"
  ],
  "Habitual": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Hana": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
+  "scripts/games/guess_person/guess_person_engine.gd",
+  "scripts/games/guess_person/guess_person_menu.gd"
  ],
  "Haz 3 tareas rápidas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Haz rebotar una piedra": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Hora dorada": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Hueso duro de roer": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Hugo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "IQ %d  ±%d": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "IQ*": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "Icons": [
-  "scripts\\games\\chess\\chess_carousel.gd",
-  "scripts\\games\\sudoku\\sudoku_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
+  "scripts/games/chess/chess_carousel.gd",
+  "scripts/games/sudoku/sudoku_carousel.gd",
+  "scripts/games/video_poker/video_poker_carousel.gd",
+  "scripts/games/guess_person/guess_person_menu.gd"
  ],
  "Ilka": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+  "scripts/games/ancient_assassins/ancient_assassins_game.gd"
  ],
  "In development": [
-  "scripts\\hub\\categories.gd"
+  "scripts/hub/categories.gd"
  ],
  "Ines": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Iris": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Ivo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Jade": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "January": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Joel": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Julio": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "July": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "June": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Junio": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Junta 5 caracoles": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Junta 6 palitos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Keyword": [
-  "scripts\\games\\chess\\menu_carousel.gd",
-  "scripts\\games\\sudoku\\menu_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\tank_clash\\menu_carousel.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd",
-  "scripts\\games\\guess_person\\menu_carousel.gd"
+  "scripts/games/chess/menu_carousel.gd",
+  "scripts/games/sudoku/menu_carousel.gd",
+  "scripts/games/video_poker/video_poker_carousel.gd",
+  "scripts/games/tank_clash/menu_carousel.gd",
+  "scripts/games/guess_person/guess_person_menu.gd",
+  "scripts/games/guess_person/menu_carousel.gd"
  ],
  "Kim": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Kofi": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "La grande": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Lady Six": [
-  "scripts\\games\\video_poker\\video_poker_career.gd",
-  "scripts\\games\\video_poker\\video_poker_characters.gd"
+  "scripts/games/video_poker/video_poker_career.gd",
+  "scripts/games/video_poker/video_poker_characters.gd"
  ],
  "Lector de nubes": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Lectura ligera": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Lee la botella de hoy": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Legendary": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+  "scripts/games/ancient_assassins/ancient_assassins_game.gd"
  ],
  "Lena": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Leo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Level 28": [
-  "scripts\\games\\color_sort\\color_sort_menu.gd"
+  "scripts/games/color_sort/color_sort_menu.gd"
  ],
  "Leñador": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "LibreOffice dictionaries; licence text in media/licenses/wordlists/": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "LibreOffice es_MX Hunspell dictionary": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "Llámame, tal vez": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Loading": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "Lobo de mar": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Lucia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Lunged at a crab. Ate some sand. Got the crab.": [
-  "scripts\\games\\wilson\\wilson_pastimes.gd"
+  "scripts/games/wilson/wilson_pastimes.gd"
  ],
  "MPL 1.1 (option of the MPL/GPL/LGPL tri-licence)": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "Mano verde": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Mansión de arena": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "March": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Marta (island 4)": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts/games/wilson/wilson_data.gd"
  ],
  "Marzo": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "May": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Mayo": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Mensaje del día": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Mia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Milo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Mirastrellas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Mister Twitch": [
-  "scripts\\games\\video_poker\\video_poker_career.gd",
-  "scripts\\games\\video_poker\\video_poker_characters.gd"
+  "scripts/games/video_poker/video_poker_career.gd",
+  "scripts/games/video_poker/video_poker_characters.gd"
  ],
  "Moda ermitaña": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Molino de viento": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Move-Item -LiteralPath $n -Destination $p -Force -ErrorAction Stop;break}catch{Start-Sleep 1}};": [
-  "scripts\\common\\pc_updater.gd"
+  "scripts/common/pc_updater.gd"
  ],
  "Museo del fracaso": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "NO_TIER_BADGES": [
-  "scripts\\common\\achievements.gd"
+  "scripts/common/achievements.gd"
  ],
  "Nayra": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+  "scripts/games/ancient_assassins/ancient_assassins_game.gd"
  ],
  "Needs": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "New recipe": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "Nico": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Niebla de guerra": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Noor": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Nora": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Noto Color Emoji font": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "November": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Noviembre": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "October": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Octubre": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Ojo de águila": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Old Bram": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts/games/wilson/wilson_data.gd"
  ],
  "Old Thorn": [
-  "scripts\\games\\video_poker\\video_poker_career.gd",
-  "scripts\\games\\video_poker\\video_poker_characters.gd"
+  "scripts/games/video_poker/video_poker_career.gd",
+  "scripts/games/video_poker/video_poker_characters.gd"
  ],
  "Olga": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Omar": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Otra vez con filo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Pablo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Papa caliente": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Parlanchín": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Pasatiempos de ola de calor": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Pesca 3 peces hoy": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Pesca lunar": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Pescadero": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Pia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Picoteo de medianoche": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Pies de barro": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Planeador: Plan Z de escape": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Pole position": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Portal": [
-  "scripts\\games\\sky_hop\\sky_hop_world.gd"
+  "scripts/games/sky_hop/sky_hop_world.gd"
  ],
  "Prev": [
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts/games/video_poker/video_poker_carousel.gd"
  ],
  "Primeros auxilios": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Priya (island 9)": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts/games/wilson/wilson_data.gd"
  ],
  "Public domain": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "Puro genio": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Quin": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "RED MIST": [
-  "scripts\\games\\red_mist\\red_mist_game.gd"
+  "scripts/games/red_mist/red_mist_game.gd"
  ],
  "RIM#": [
-  "scripts\\common\\game_logos_rest.gd"
+  "scripts/common/game_logos_rest.gd"
  ],
  "RYYRRY.": [
-  "scripts\\common\\game_teasers_puzzle.gd"
+  "scripts/common/game_teasers_puzzle.gd"
  ],
  "Racha seca": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Radio de coco": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Rami": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Rastrea la orilla 2 veces": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Rastreador de playa": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Raul": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Records": [
-  "scripts\\games\\tank_clash\\tank_clash_carousel.gd"
+  "scripts/games/tank_clash/tank_clash_carousel.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
-  "scripts\\games\\rectangles\\rectangles_generator.gd"
+  "scripts/games/rectangles/rectangles_generator.gd"
  ],
  "Result": [
-  "scripts\\games\\chess\\chess_engine.gd"
+  "scripts/games/chess/chess_engine.gd"
  ],
  "Results": [
-  "scripts\\common\\game_info.gd"
+  "scripts/common/game_info.gd"
  ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
-  "scripts\\games\\bridge_master\\bridge_master_game.gd"
+  "scripts/games/bridge_master/bridge_master_game.gd"
  ],
  "Rosa": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Round": [
-  "scripts\\games\\chess\\chess_engine.gd"
+  "scripts/games/chess/chess_engine.gd"
  ],
  "Row": [
-  "scripts\\games\\color_sort\\color_sort_menu.gd"
+  "scripts/games/color_sort/color_sort_menu.gd"
  ],
  "Rubí": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+  "scripts/games/ancient_assassins/ancient_assassins_game.gd"
  ],
  "S.TOP#.": [
-  "scripts\\common\\game_teasers_rest.gd"
+  "scripts/common/game_teasers_rest.gd"
  ],
  "SIL Open Font License 1.1": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "SOS en la arena": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "ST#E": [
-  "scripts\\common\\game_logos_rest.gd"
+  "scripts/common/game_logos_rest.gd"
  ],
  "Sacude 3 palmeras": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Sal de la tierra": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Saltapiedras": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Salón de la vergüenza": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Sami": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Santuario del coco dorado": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Sed de coco": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "See board": [
-  "scripts\\common\\game_info.gd"
+  "scripts/common/game_info.gd"
  ],
  "Semillas de duda": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "September": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Septiembre": [
-  "scripts\\account\\consent_screen.gd"
+  "scripts/account/consent_screen.gd"
  ],
  "Señales de humo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Show de talentos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Sinfonía de latas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Sintoniza": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Site": [
-  "scripts\\games\\chess\\chess_engine.gd",
-  "scripts\\games\\chess\\chess_game.gd"
+  "scripts/games/chess/chess_engine.gd",
+  "scripts/games/chess/chess_game.gd"
  ],
  "Slide": [
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts/games/video_poker/video_poker_carousel.gd"
  ],
  "Social": [
-  "scripts\\common\\achievements.gd",
-  "scripts\\common\\avatar.gd"
+  "scripts/common/achievements.gd",
+  "scripts/common/avatar.gd"
  ],
  "Sofia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Solo de tambor": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Someone called Dot": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts/games/wilson/wilson_data.gd"
  ],
  "Sopa del día": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Start-Process -FilePath $e -WorkingDirectory (Split-Path $e)": [
-  "scripts\\common\\pc_updater.gd"
+  "scripts/common/pc_updater.gd"
  ],
  "Stepper": [
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts/games/video_poker/video_poker_carousel.gd"
  ],
  "Study the plants (+Foraging)": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "Submarino de barril": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Subtitle": [
-  "scripts\\games\\tarot\\landing_styles.gd"
+  "scripts/games/tarot/landing_styles.gd"
  ],
  "Suerte de olla": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Superviviente de tormentas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Susurrador de peces": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Tabla de mareas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Tainá": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+  "scripts/games/ancient_assassins/ancient_assassins_game.gd"
  ],
  "Tara": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Temporada de quemaduras": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Tesoro de la marea baja": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Theo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Thread": [
-  "scripts\\games\\chess\\home_kit.gd",
-  "scripts\\games\\chess\\menu_carousel.gd",
-  "scripts\\games\\sudoku\\home_kit.gd",
-  "scripts\\games\\sudoku\\menu_carousel.gd",
-  "scripts\\games\\minesweeper\\home_kit.gd",
-  "scripts\\games\\tictactoe\\home_kit.gd",
-  "scripts\\games\\connect4\\home_kit.gd",
-  "scripts\\games\\checkers\\home_kit.gd",
-  "scripts\\games\\reversi\\home_kit.gd",
-  "scripts\\games\\sea_battle\\home_kit.gd",
-  "scripts\\games\\dots_boxes\\home_kit.gd",
-  "scripts\\games\\mancala\\home_kit.gd",
-  "scripts\\games\\backgammon\\home_kit.gd",
-  "scripts\\games\\morris\\home_kit.gd",
-  "scripts\\games\\peg_solitaire\\home_kit.gd",
-  "scripts\\games\\lights_out\\home_kit.gd",
-  "scripts\\games\\box_pusher\\home_kit.gd",
-  "scripts\\games\\fifteen_puzzle\\home_kit.gd",
-  "scripts\\games\\g2048\\home_kit.gd",
-  "scripts\\games\\kakuro\\home_kit.gd",
-  "scripts\\games\\nonogram\\home_kit.gd",
-  "scripts\\games\\code_breaker\\home_kit.gd",
-  "scripts\\games\\hanoi\\home_kit.gd",
-  "scripts\\games\\calcudoku\\home_kit.gd",
-  "scripts\\games\\pipe_flow\\home_kit.gd",
-  "scripts\\games\\five_in_row\\home_kit.gd",
-  "scripts\\games\\mahjong\\home_kit.gd",
-  "scripts\\games\\arrow_pop\\home_kit.gd",
-  "scripts\\games\\flood_it\\home_kit.gd",
-  "scripts\\games\\same_game\\home_kit.gd",
-  "scripts\\games\\binary_grid\\home_kit.gd",
-  "scripts\\games\\hex\\home_kit.gd",
-  "scripts\\games\\maze_trail\\home_kit.gd",
-  "scripts\\games\\bridge_master\\home_kit.gd",
-  "scripts\\games\\block_escape\\home_kit.gd",
-  "scripts\\games\\lot_escape\\home_kit.gd",
-  "scripts\\games\\arrow_cube\\home_kit.gd",
-  "scripts\\games\\maze_paint\\home_kit.gd",
-  "scripts\\games\\knot_untie\\home_kit.gd",
-  "scripts\\games\\paint_numbers\\home_kit.gd",
-  "scripts\\games\\water_flow\\home_kit.gd",
-  "scripts\\games\\trivia\\home_kit.gd",
-  "scripts\\games\\quick_math\\home_kit.gd",
-  "scripts\\games\\memory_grid\\home_kit.gd",
-  "scripts\\games\\color_clash\\home_kit.gd",
-  "scripts\\games\\number_series\\home_kit.gd",
-  "scripts\\games\\digit_recall\\home_kit.gd",
-  "scripts\\games\\sketch_it\\home_kit.gd",
-  "scripts\\games\\trace_it\\home_kit.gd",
-  "scripts\\games\\trivia_battle\\home_kit.gd",
-  "scripts\\games\\color_sort\\home_kit.gd",
-  "scripts\\games\\hidato\\home_kit.gd",
-  "scripts\\games\\creation\\home_kit.gd",
-  "scripts\\games\\evolution\\home_kit.gd",
-  "scripts\\games\\rectangles\\home_kit.gd",
-  "scripts\\games\\arrows\\home_kit.gd",
-  "scripts\\games\\solitaire\\home_kit.gd",
-  "scripts\\games\\blackjack\\home_kit.gd",
-  "scripts\\games\\war\\home_kit.gd",
-  "scripts\\games\\crazy_eights\\home_kit.gd",
-  "scripts\\games\\go_fish\\home_kit.gd",
-  "scripts\\games\\gin_rummy\\home_kit.gd",
-  "scripts\\games\\spider\\home_kit.gd",
-  "scripts\\games\\freecell\\home_kit.gd",
-  "scripts\\games\\pyramid\\home_kit.gd",
-  "scripts\\games\\speed\\home_kit.gd",
-  "scripts\\games\\memory\\home_kit.gd",
-  "scripts\\games\\tri_peaks\\home_kit.gd",
-  "scripts\\games\\hearts\\home_kit.gd",
-  "scripts\\games\\video_poker\\home_kit.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\sevens\\home_kit.gd",
-  "scripts\\games\\rummy\\home_kit.gd",
-  "scripts\\games\\truco\\home_kit.gd",
-  "scripts\\games\\el_9\\home_kit.gd",
-  "scripts\\games\\chinchon\\home_kit.gd",
-  "scripts\\games\\hangman\\home_kit.gd",
-  "scripts\\games\\wordle\\home_kit.gd",
-  "scripts\\games\\word_search\\home_kit.gd",
-  "scripts\\games\\crossword\\home_kit.gd",
-  "scripts\\games\\anagrams\\home_kit.gd",
-  "scripts\\games\\word_hunt\\home_kit.gd",
-  "scripts\\games\\word_ladder\\home_kit.gd",
-  "scripts\\games\\cryptogram\\home_kit.gd",
-  "scripts\\games\\word_chain\\home_kit.gd",
-  "scripts\\games\\word_wheel\\home_kit.gd",
-  "scripts\\games\\snake\\home_kit.gd",
-  "scripts\\games\\block_drop\\home_kit.gd",
-  "scripts\\games\\paddle_ball\\home_kit.gd",
-  "scripts\\games\\brick_breaker\\home_kit.gd",
-  "scripts\\games\\bird_hop\\home_kit.gd",
-  "scripts\\games\\alien_attack\\home_kit.gd",
-  "scripts\\games\\frog_crossing\\home_kit.gd",
-  "scripts\\games\\gem_match\\home_kit.gd",
-  "scripts\\games\\simon\\home_kit.gd",
-  "scripts\\games\\whack_a_mole\\home_kit.gd",
-  "scripts\\games\\reaction_test\\home_kit.gd",
-  "scripts\\games\\bubble_pop\\home_kit.gd",
-  "scripts\\games\\rock_blaster\\home_kit.gd",
-  "scripts\\games\\city_defense\\home_kit.gd",
-  "scripts\\games\\maze_muncher\\home_kit.gd",
-  "scripts\\games\\moon_lander\\home_kit.gd",
-  "scripts\\games\\stack_tower\\home_kit.gd",
-  "scripts\\games\\sky_hop\\home_kit.gd",
-  "scripts\\games\\air_hockey\\home_kit.gd",
-  "scripts\\games\\barrel_climb\\home_kit.gd",
-  "scripts\\games\\cannon_duel\\home_kit.gd",
-  "scripts\\games\\sky_archers\\home_kit.gd",
-  "scripts\\games\\mini_golf\\home_kit.gd",
-  "scripts\\games\\pool\\home_kit.gd",
-  "scripts\\games\\tilt_maze\\home_kit.gd",
-  "scripts\\games\\bug_chain\\home_kit.gd",
-  "scripts\\games\\hover_duel\\home_kit.gd",
-  "scripts\\games\\mini_golf_3d\\home_kit.gd",
-  "scripts\\games\\ancient_assassins\\home_kit.gd",
-  "scripts\\games\\sniper_hold\\home_kit.gd",
-  "scripts\\games\\red_mist\\home_kit.gd",
-  "scripts\\games\\archery\\home_kit.gd",
-  "scripts\\games\\ball_run\\home_kit.gd",
-  "scripts\\games\\tower_drop\\home_kit.gd",
-  "scripts\\games\\bouncy_ball\\home_kit.gd",
-  "scripts\\games\\tank_clash\\home_kit.gd",
-  "scripts\\games\\tank_clash\\menu_carousel.gd",
-  "scripts\\games\\wolf_pack\\home_kit.gd",
-  "scripts\\games\\geometry_wars\\home_kit.gd",
-  "scripts\\games\\star_runner\\home_kit.gd",
-  "scripts\\games\\sky_raider\\home_kit.gd",
-  "scripts\\games\\last_shift\\home_kit.gd",
-  "scripts\\games\\turned\\home_kit.gd",
-  "scripts\\games\\the_runner\\home_kit.gd",
-  "scripts\\games\\crypt_crawler\\home_kit.gd",
-  "scripts\\games\\wilson\\home_kit.gd",
-  "scripts\\games\\ink_ninja\\home_kit.gd",
-  "scripts\\games\\hesperia\\home_kit.gd",
-  "scripts\\games\\yacht\\home_kit.gd",
-  "scripts\\games\\farkle\\home_kit.gd",
-  "scripts\\games\\liars_dice\\home_kit.gd",
-  "scripts\\games\\shut_the_box\\home_kit.gd",
-  "scripts\\games\\dominoes\\home_kit.gd",
-  "scripts\\games\\pig\\home_kit.gd",
-  "scripts\\games\\bunco\\home_kit.gd",
-  "scripts\\games\\ship_captain_crew\\home_kit.gd",
-  "scripts\\games\\party_spinner\\home_kit.gd",
-  "scripts\\games\\charades\\home_kit.gd",
-  "scripts\\games\\truth_or_dare\\home_kit.gd",
-  "scripts\\games\\fortune_ball\\home_kit.gd",
-  "scripts\\games\\spirit_board\\home_kit.gd",
-  "scripts\\games\\fastest_finger\\home_kit.gd",
-  "scripts\\games\\emoji_guess\\home_kit.gd",
-  "scripts\\games\\who_am_i\\home_kit.gd",
-  "scripts\\games\\tarot\\home_kit.gd",
-  "scripts\\games\\hue_hunt\\home_kit.gd",
-  "scripts\\games\\guess_person\\home_kit.gd",
-  "scripts\\games\\guess_person\\menu_carousel.gd"
+  "scripts/games/chess/home_kit.gd",
+  "scripts/games/chess/menu_carousel.gd",
+  "scripts/games/sudoku/home_kit.gd",
+  "scripts/games/sudoku/menu_carousel.gd",
+  "scripts/games/minesweeper/home_kit.gd",
+  "scripts/games/tictactoe/home_kit.gd",
+  "scripts/games/connect4/home_kit.gd",
+  "scripts/games/checkers/home_kit.gd",
+  "scripts/games/reversi/home_kit.gd",
+  "scripts/games/sea_battle/home_kit.gd",
+  "scripts/games/dots_boxes/home_kit.gd",
+  "scripts/games/mancala/home_kit.gd",
+  "scripts/games/backgammon/home_kit.gd",
+  "scripts/games/morris/home_kit.gd",
+  "scripts/games/peg_solitaire/home_kit.gd",
+  "scripts/games/lights_out/home_kit.gd",
+  "scripts/games/box_pusher/home_kit.gd",
+  "scripts/games/fifteen_puzzle/home_kit.gd",
+  "scripts/games/g2048/home_kit.gd",
+  "scripts/games/kakuro/home_kit.gd",
+  "scripts/games/nonogram/home_kit.gd",
+  "scripts/games/code_breaker/home_kit.gd",
+  "scripts/games/hanoi/home_kit.gd",
+  "scripts/games/calcudoku/home_kit.gd",
+  "scripts/games/pipe_flow/home_kit.gd",
+  "scripts/games/five_in_row/home_kit.gd",
+  "scripts/games/mahjong/home_kit.gd",
+  "scripts/games/arrow_pop/home_kit.gd",
+  "scripts/games/flood_it/home_kit.gd",
+  "scripts/games/same_game/home_kit.gd",
+  "scripts/games/binary_grid/home_kit.gd",
+  "scripts/games/hex/home_kit.gd",
+  "scripts/games/maze_trail/home_kit.gd",
+  "scripts/games/bridge_master/home_kit.gd",
+  "scripts/games/block_escape/home_kit.gd",
+  "scripts/games/lot_escape/home_kit.gd",
+  "scripts/games/arrow_cube/home_kit.gd",
+  "scripts/games/maze_paint/home_kit.gd",
+  "scripts/games/knot_untie/home_kit.gd",
+  "scripts/games/paint_numbers/home_kit.gd",
+  "scripts/games/water_flow/home_kit.gd",
+  "scripts/games/trivia/home_kit.gd",
+  "scripts/games/quick_math/home_kit.gd",
+  "scripts/games/memory_grid/home_kit.gd",
+  "scripts/games/color_clash/home_kit.gd",
+  "scripts/games/number_series/home_kit.gd",
+  "scripts/games/digit_recall/home_kit.gd",
+  "scripts/games/sketch_it/home_kit.gd",
+  "scripts/games/trace_it/home_kit.gd",
+  "scripts/games/trivia_battle/home_kit.gd",
+  "scripts/games/color_sort/home_kit.gd",
+  "scripts/games/hidato/home_kit.gd",
+  "scripts/games/creation/home_kit.gd",
+  "scripts/games/evolution/home_kit.gd",
+  "scripts/games/rectangles/home_kit.gd",
+  "scripts/games/arrows/home_kit.gd",
+  "scripts/games/solitaire/home_kit.gd",
+  "scripts/games/blackjack/home_kit.gd",
+  "scripts/games/war/home_kit.gd",
+  "scripts/games/crazy_eights/home_kit.gd",
+  "scripts/games/go_fish/home_kit.gd",
+  "scripts/games/gin_rummy/home_kit.gd",
+  "scripts/games/spider/home_kit.gd",
+  "scripts/games/freecell/home_kit.gd",
+  "scripts/games/pyramid/home_kit.gd",
+  "scripts/games/speed/home_kit.gd",
+  "scripts/games/memory/home_kit.gd",
+  "scripts/games/tri_peaks/home_kit.gd",
+  "scripts/games/hearts/home_kit.gd",
+  "scripts/games/video_poker/home_kit.gd",
+  "scripts/games/video_poker/video_poker_carousel.gd",
+  "scripts/games/sevens/home_kit.gd",
+  "scripts/games/rummy/home_kit.gd",
+  "scripts/games/truco/home_kit.gd",
+  "scripts/games/el_9/home_kit.gd",
+  "scripts/games/chinchon/home_kit.gd",
+  "scripts/games/hangman/home_kit.gd",
+  "scripts/games/wordle/home_kit.gd",
+  "scripts/games/word_search/home_kit.gd",
+  "scripts/games/crossword/home_kit.gd",
+  "scripts/games/anagrams/home_kit.gd",
+  "scripts/games/word_hunt/home_kit.gd",
+  "scripts/games/word_ladder/home_kit.gd",
+  "scripts/games/cryptogram/home_kit.gd",
+  "scripts/games/word_chain/home_kit.gd",
+  "scripts/games/word_wheel/home_kit.gd",
+  "scripts/games/snake/home_kit.gd",
+  "scripts/games/block_drop/home_kit.gd",
+  "scripts/games/paddle_ball/home_kit.gd",
+  "scripts/games/brick_breaker/home_kit.gd",
+  "scripts/games/bird_hop/home_kit.gd",
+  "scripts/games/alien_attack/home_kit.gd",
+  "scripts/games/frog_crossing/home_kit.gd",
+  "scripts/games/gem_match/home_kit.gd",
+  "scripts/games/simon/home_kit.gd",
+  "scripts/games/whack_a_mole/home_kit.gd",
+  "scripts/games/reaction_test/home_kit.gd",
+  "scripts/games/bubble_pop/home_kit.gd",
+  "scripts/games/rock_blaster/home_kit.gd",
+  "scripts/games/city_defense/home_kit.gd",
+  "scripts/games/maze_muncher/home_kit.gd",
+  "scripts/games/moon_lander/home_kit.gd",
+  "scripts/games/stack_tower/home_kit.gd",
+  "scripts/games/sky_hop/home_kit.gd",
+  "scripts/games/air_hockey/home_kit.gd",
+  "scripts/games/barrel_climb/home_kit.gd",
+  "scripts/games/cannon_duel/home_kit.gd",
+  "scripts/games/sky_archers/home_kit.gd",
+  "scripts/games/mini_golf/home_kit.gd",
+  "scripts/games/pool/home_kit.gd",
+  "scripts/games/tilt_maze/home_kit.gd",
+  "scripts/games/bug_chain/home_kit.gd",
+  "scripts/games/hover_duel/home_kit.gd",
+  "scripts/games/mini_golf_3d/home_kit.gd",
+  "scripts/games/ancient_assassins/home_kit.gd",
+  "scripts/games/sniper_hold/home_kit.gd",
+  "scripts/games/red_mist/home_kit.gd",
+  "scripts/games/archery/home_kit.gd",
+  "scripts/games/ball_run/home_kit.gd",
+  "scripts/games/tower_drop/home_kit.gd",
+  "scripts/games/bouncy_ball/home_kit.gd",
+  "scripts/games/tank_clash/home_kit.gd",
+  "scripts/games/tank_clash/menu_carousel.gd",
+  "scripts/games/wolf_pack/home_kit.gd",
+  "scripts/games/geometry_wars/home_kit.gd",
+  "scripts/games/star_runner/home_kit.gd",
+  "scripts/games/sky_raider/home_kit.gd",
+  "scripts/games/last_shift/home_kit.gd",
+  "scripts/games/turned/home_kit.gd",
+  "scripts/games/the_runner/home_kit.gd",
+  "scripts/games/crypt_crawler/home_kit.gd",
+  "scripts/games/wilson/home_kit.gd",
+  "scripts/games/ink_ninja/home_kit.gd",
+  "scripts/games/hesperia/home_kit.gd",
+  "scripts/games/yacht/home_kit.gd",
+  "scripts/games/farkle/home_kit.gd",
+  "scripts/games/liars_dice/home_kit.gd",
+  "scripts/games/shut_the_box/home_kit.gd",
+  "scripts/games/dominoes/home_kit.gd",
+  "scripts/games/pig/home_kit.gd",
+  "scripts/games/bunco/home_kit.gd",
+  "scripts/games/ship_captain_crew/home_kit.gd",
+  "scripts/games/party_spinner/home_kit.gd",
+  "scripts/games/charades/home_kit.gd",
+  "scripts/games/truth_or_dare/home_kit.gd",
+  "scripts/games/fortune_ball/home_kit.gd",
+  "scripts/games/spirit_board/home_kit.gd",
+  "scripts/games/fastest_finger/home_kit.gd",
+  "scripts/games/emoji_guess/home_kit.gd",
+  "scripts/games/who_am_i/home_kit.gd",
+  "scripts/games/tarot/home_kit.gd",
+  "scripts/games/hue_hunt/home_kit.gd",
+  "scripts/games/guess_person/home_kit.gd",
+  "scripts/games/guess_person/menu_carousel.gd"
  ],
  "Tom": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Toma 2 siestas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Too wet to cook: wait for the rain to pass.": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts/games/wilson/wilson_engine.gd"
  ],
  "Torre del catalejo": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts/games/wilson/wilson_projects.gd"
  ],
  "Trampilla": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Turn on Color names in ⚙ Options to see the name of a color when you pick it up, in your language or in English and Spanish.": [
-  "scripts\\games\\color_sort\\color_sort_help.gd"
+  "scripts/games/color_sort/color_sort_help.gd"
  ],
  "Umar": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Un hoyo de nada": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Un mes de domingos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Una semana ya": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Update N games": [
-  "scripts\\hub\\options_screen.gd"
+  "scripts/hub/options_screen.gd"
  ],
  "VGH1.": [
-  "scripts\\common\\auth.gd"
+  "scripts/common/auth.gd"
  ],
  "Vera": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Vida limpia": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Vientos de cambio": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "View": [
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts/games/video_poker/video_poker_carousel.gd"
  ],
  "Vigía del tiempo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Water is slippery and fast; ice too. Grass grips. Climbing a hill slows you down a little; the ground never stops your shots, only grey cliffs do.": [
-  "scripts\\games\\hover_duel\\hover_duel_help.gd"
+  "scripts/games/hover_duel/hover_duel_help.gd"
  ],
  "Weather (auto = the seeded controller)": [
-  "scripts\\games\\wilson\\wilson_debug.gd"
+  "scripts/games/wilson/wilson_debug.gd"
  ],
  "Wes": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Will you remember?": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "Win ≈ 36%": [
-  "scripts\\games\\video_poker\\video_poker_view.gd"
+  "scripts/games/video_poker/video_poker_view.gd"
  ],
  "Windows": [
-  "scripts\\common\\pc_updater.gd"
+  "scripts/common/pc_updater.gd"
  ],
  "Yan": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Yara": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+  "scripts/games/ancient_assassins/ancient_assassins_game.gd"
  ],
  "Yoga en la playa": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "Yuki": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "Zen %d×%d": [
-  "scripts\\games\\rectangles\\rectangles_game.gd"
+  "scripts/games/rectangles/rectangles_game.gd"
  ],
  "Zoe": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+  "scripts/games/guess_person/guess_person_engine.gd"
  ],
  "[font_size=26][b]%s[/b][/font_size]": [
-  "scripts\\common\\consent.gd"
+  "scripts/common/consent.gd"
  ],
  "[font_size=30][b][color=#7fb8ff]%s[/color][/b][/font_size]": [
-  "scripts\\common\\consent.gd"
+  "scripts/common/consent.gd"
  ],
  "[font_size=36][b]%s[/b][/font_size]": [
-  "scripts\\common\\consent.gd"
+  "scripts/common/consent.gd"
  ],
  "[lb]": [
-  "scripts\\common\\consent.gd"
+  "scripts/common/consent.gd"
  ],
  "[url=$2]$1[/url]": [
-  "scripts\\common\\consent.gd"
+  "scripts/common/consent.gd"
  ],
  "\\[lb\\]([^\\]]+)\\]\\((https?://[^)\\s]+|mailto:[^)\\s]+)\\)": [
-  "scripts\\common\\consent.gd"
+  "scripts/common/consent.gd"
  ],
  "\\{([LR])([+-][0-9.]+)?\\}": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_art.gd"
  ],
  "_OwnMusic": [
-  "scripts\\games\\wilson\\wilson_music.gd",
-  "scripts\\games\\ink_ninja\\ink_ninja_music.gd"
+  "scripts/games/wilson/wilson_music.gd",
+  "scripts/games/ink_ninja/ink_ninja_music.gd"
  ],
  "aaaaa...............................AB.AAA.........................aaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaaaaaaaaaaaAAzzzzwaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaaaaaaaaaaaAAzzzzwvvvvqqqqqqaaaaaaaaaaaaaaaaaaaaaaaaaqaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaaaaaaaaaaaaeeeeeeeee.....eAAA.....eeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaaaaaaaaaaeeeeeeeeeee....eeABAA.....eeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaaaaaaaaaeeeeeeeeeee....eeeABBA.....eeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaaaaaaaeeeeeeeeeeeee....eeeABBAA....eeeeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaaaaaaeeeeeeeeeeeee....eeeeABeAAe....eeeeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaaaaeeeeeeeeeeeeeee....eeeeABeAAe....eeeeeeeeeeeeeaaaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaazzzCCzggggzzjaaaaaaaaaaaaggggaaaaaaaggggagaaaaaaaaaaaggggaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaaaeeeeeeeeeeeeeeeeeee...eeeeABeAAeee.eeeeeeeeeeeeeeeeaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaazzzzzCCzzggzzzjaaaaaaaaaaaggggggaaaaggggggggaaaaaaaaaagggggggaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaazzzzzCCzzzzzzzhaaaaaaaaaaggggggggaagggggggggggg..aaaaggggggggaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaazzzzzCCzzzzzzzhaaaaaaaaaggggggggggggggggggggggg..aaaggggggggggaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "aaaaaaaaeeeeeeeeeeeeeeeeeeee....eeeeABeAAeee..eeeeeeeeeeeeeeeeeeaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "after-1B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
+  "scripts/games/ink_ninja/cutscene.gd"
  ],
  "after-2B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
+  "scripts/games/ink_ninja/cutscene.gd"
  ],
  "after-3B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
+  "scripts/games/ink_ninja/cutscene.gd"
  ],
  "after-4B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
+  "scripts/games/ink_ninja/cutscene.gd"
  ],
  "after-5B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
+  "scripts/games/ink_ninja/cutscene.gd"
  ],
  "aggbbbbbyyyxxxxxxxxxyyypppppyyxxxxxxxxxxbbiivfkkkkkfffffAfffkkkicccppnnpppccccnn": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "auto (controller)": [
-  "scripts\\games\\wilson\\wilson_debug.gd"
+  "scripts/games/wilson/wilson_debug.gd"
  ],
  "backRankMate": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "bamboo:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
+  "scripts/games/ink_ninja/ink_ninja_engine.gd"
  ],
  "bbbbbbbbbbbbbbbbbbbbbddddAAAAAAAAAAbbbbbbbbbbbbbbbbbbbbbbbbgggbbbbbbbbbbbbblllll": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "before:%d": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
+  "scripts/games/ink_ninja/cutscene.gd"
  ],
  "big spots": [
-  "scripts\\games\\bug_chain\\bug_chain_art.gd"
+  "scripts/games/bug_chain/bug_chain_art.gd"
  ],
  "boss%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+  "scripts/games/ink_ninja/ink_ninja_game.gd"
  ],
  "c_<id>#<n>": [
-  "scripts\\common\\achievements.gd"
+  "scripts/common/achievements.gd"
  ],
  "can't drop? can't store it?": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts/games/wilson/wilson_engine.gd"
  ],
  "can't open": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "can't write": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "catch a fish... but what do I do?": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "ccccccccccccccccccccBBByyyttccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "cccccccclggggggggggllllllbbbAAAAAAAAccccccccccccccc........gggggggggggllllllllll": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "cccggcccccccccccccccBBByyyttccccccccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "chip_%d": [
-  "scripts\\games\\video_poker\\video_poker_chips.gd"
+  "scripts/games/video_poker/video_poker_chips.gd"
  ],
  "classic-%03d": [
-  "scripts\\games\\rectangles\\rectangles_game.gd",
-  "scripts\\games\\arrows\\arrows_generator.gd"
+  "scripts/games/rectangles/rectangles_game.gd",
+  "scripts/games/arrows/arrows_generator.gd"
  ],
  "clear a stage without a hit": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
+  "scripts/games/ink_ninja/ink_ninja_engine.gd"
  ],
  "cliff_%s_l": [
-  "scripts\\games\\bridge_master\\bridge_master_game.gd"
+  "scripts/games/bridge_master/bridge_master_game.gd"
  ],
  "cliff_%s_r": [
-  "scripts\\games\\bridge_master\\bridge_master_game.gd"
+  "scripts/games/bridge_master/bridge_master_game.gd"
  ],
  "d:<dance>": [
-  "scripts\\games\\ancient_assassins\\aa_character.gd"
+  "scripts/games/ancient_assassins/aa_character.gd"
  ],
  "daily-%d": [
-  "scripts\\games\\rectangles\\rectangles_game.gd",
-  "scripts\\games\\arrows\\arrows_game.gd"
+  "scripts/games/rectangles/rectangles_game.gd",
+  "scripts/games/arrows/arrows_game.gd"
  ],
  "damage just taken": [
-  "scripts\\games\\hover_duel\\hover_duel_game.gd"
+  "scripts/games/hover_duel/hover_duel_game.gd"
  ],
  "damage taken": [
-  "scripts\\games\\last_shift\\last_shift_health_bar.gd"
+  "scripts/games/last_shift/last_shift_health_bar.gd"
  ],
  "day:%d": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "day:<n>": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "ddddddddddddhhhhaaaqqBBBCCCqqqqqqaaahhhddddddddddddddddddseeeeeeeeeeeesssssskfff": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "dddddddddddhhhhhaaaaqBBBCCCqqqqqffffqqaaaaaahhhhhdddddddddhhhhhsssssssssssssskkk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "dddddddddhhhhhhhaaaaqBBBCCCaaaaqqfffqqqaaaaaaaaahhdddddddddhhhhhhhhssssssssssssk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ddddffffffffffffffffffffdddddbbbbbaaaggwwnnvvvuuussssuuuuuuBgggdddjjjjiiiooollkk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ddddhhhhhhhhhhhaaaaaqBBCCCCaaaaaaaaaaaaaaaaaaahhhhdddddddhhhhhhhhhhhhhhsssssssss": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ddgggggddddddhhhaaqqqAAzzzwffffqqahhddddddddddddeeeeeeeeeeeesseeeeeeeeessssskkff": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "defensiveMove": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "dg%d": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_engine.gd"
+  "scripts/games/ancient_assassins/ancient_assassins_engine.gd"
  ],
  "discoveredAttack": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "doubleCheck": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "duplicate item '%s'": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "duplicate recipe %s": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeBABeeeeABBBBAeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "eeeeeeeeeeeeejjjjjjjjjjjjjjjjjjjjjjjjBBBBBBjjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "eeeeeeeeeeiiiicdddqqqBBByytdddwwwwiieeeeeeeeeeeeqqqqqqqqqqqqdddddddddddddddddddd": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "eejjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjBBBBBBBBBBjjjjuuuuuuuCCCCCCCjjjjjjjjjjjjjjjee": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "eellfffooooofAAwwddddqqqddddddddwweeeeeeeeeeeeeellfffffflllllllllllhhhhhhhhhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "elk_%s_%d": [
-  "scripts\\games\\wolf_pack\\wolf_pack_art.gd"
+  "scripts/games/wolf_pack/wolf_pack_art.gd"
  ],
  "emlliiffdaaaaapppprrrpppgggaaagguuuutrrpphhhhhhhhhhhhhhhhgbCfjikkkkkeeee........": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "emlliiffdbbaaapppppprrppgggaaggguuuutrrrrrhhhthhhhhhhhhhhhhhdcjoClkkeeeee.......": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "emloiiffdaaaaapppprrrppsgggaaaaggguurrrpptthAhhhhhhhhhhhhadfciolkkkeeee.........": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "emloiiffdaaasssppprrrpssvwgabbaagggppppppttAAhhhhhhhhhhhhbfcjoCAxeeeee..........": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ev:%s:%s": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts/games/wilson/wilson_engine.gd"
  ],
  "face_%s_%s": [
-  "scripts\\games\\video_poker\\video_poker_cards.gd"
+  "scripts/games/video_poker/video_poker_cards.gd"
  ],
  "fast, agile": [
-  "scripts\\games\\evolution\\evolution_engine.gd"
+  "scripts/games/evolution/evolution_engine.gd"
  ],
  "fffffffccccccccccbbBBCCCCCibbiiibiiibbbqqfffffffffffffffffffffffffffffffffffffff": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ffffffffffAAAwwddqqttyyyyyyqqqddwwAAAAlleeeeeeeeqddddqqdddddddddddddddddwwwAAAAA": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "fffffffffffffffffcccfffffffddddbbbbaaaggwwnnvvvuusssssssuuuBgggddffccjjiiiooolkk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "fffffffffllAwwwddqtttyBBBByyyyyyttttttttttttttttqqqqqqqqqqqddddddddddddddwwwwwwA": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ffffffflllllwddddqqttyBBBBByyyyyytttttttttttttttttttqqqqqqqqdddddddddddddddwwwww": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ffffffflllllwwdddqqttyBBBBByyyyyyttttttttttttttttttqqqqqqqqqddddddddddddddwwwwwA": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ffffffflllllwwdddqqttyBBBBByyyyyyttttttttttttttttttttqqqqqqddddddddddddddwwwwwww": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "fffffffoffffAAwddqqtttyyyyqqqqddwwAAAlllleeeeeeeeellffffllllccccddwwwwwwwwAAAAAA": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ffffffppppppppccccbBBCCCCCibbbbbbbbbbbbbbfffffffffffffffffffffffffffffffffffffff": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ffffpppppppppppppccAAAzzzzzbbbbbbbbbbbcccccfffffffffffffffffffffffffffffffffffff": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "flashMs": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "foedrown:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
+  "scripts/games/ink_ninja/ink_ninja_engine.gd"
  ],
  "for($i=0;$i -lt 60;$i++){try{Copy-Item -LiteralPath $p -Destination ($p+'.bak') -Force -ErrorAction Stop;": [
-  "scripts\\common\\pc_updater.gd"
+  "scripts/common/pc_updater.gd"
  ],
  "free-tier item '%s' needs a paid-tier ingredient": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "get the day started": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts/games/wilson/wilson_engine.gd"
  ],
  "ggccccccccggggg...gggggg.......ccccAAAAAAiiiiiiiiiiccccc.......ggggggg..gggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggCCxxxxxxxxxxxxzzzzzzzzCCCxxxxxxxxkkkgggggggggggggggggggggggggggggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggccccccccccccCCBBByyyttCCCccccccccccccccccccccccccccccccccccccccccccccccccc": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggccccccccccccccBBByyyttcccccccccccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiicccciiii": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "gggggggggddddhhaaffffAAzzzwffffqaahhhdddddddeeeeeeeeeeeeeeeeeeeeeeeeeessssssskkf": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggggggdddhhaaeeeeAAAzzwssfqqawwwwwwweeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeessfffffq": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggggggdddhhaafffeAAAzzwsffqqahhhddddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeesssskkkf": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "gggggggggggCCCCCCxxxzzzzzzzzCCCCxxxxxxgggggggggggggggggggggggggccccccccccccccccc": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "gggggggggggcCCCCCCxxzzzzzzzzCCCCCxxccggggggggggccccccccccccccccccccccccccccccccc": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "gggggggggggcccCCCCCCzzzzzzzzCCCCCccccccccccccccccccccccccccccccccccccccccccccccc": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "gggggggggggggggggg......AAAAAAAAAAAAbbbbbbbbgggggglllllllllgggggggggggg.........": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "gggggggggggggggggggggggggggggBAgggggABggBABggggggggggggggggggggggggggggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "gggggggggggggggggggggggggggggBAggggggggggABggggggggggggggggggggggggggggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggggggggggggggggggggggggggAggggggggggABggggggggggggggggggggggggggggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "gggggggggggggggggggggggggggggggggggggggggAgggggggggggggggggggggggggggggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggggggggmmiisssddddggggggggggAmiiittsssddvzgggggggggAmmiittddddvzggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggggggggmmtttsssdddggggggggggmmmiittdddddzzgggggggggAiitttttddddzggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggggggggmmttttssddgggggggggggmmmmmwwwdddddzgggggggggAmiiittdddvvzggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggggggggzzCCzffffzzhggggggggggggfffgggggggffffggggg...ggggggffffgggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggggggzzzzCCzzzffzzhgggggggggggggffggggggggffggggggg..gggggggffggggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggggggxxxxxxxxxxxxzzzzzzzzCCCCxxxxxxxggggggggggggggggggggggggggggggggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggggxxCCxxkxxxkkkkkyyyyyyyttCCxxxkkxxxxkkkkkgggggggggggggggggggggggggggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ggkkxxCxxkkkkkkkkkkyBBByyyttxxxxkkkkxxkkkkkkkggggggggggggggggggggggggggggggggggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "godotengine.org (full licence text and engine third-party notices: Options > Credits & licences)": [
-  "scripts\\common\\third_party.gd"
+  "scripts/common/third_party.gd"
  ],
  "growth_%d": [
-  "scripts\\games\\evolution\\evolution_engine.gd"
+  "scripts/games/evolution/evolution_engine.gd"
  ],
  "gvvjjvvvvvggdhheeewwwzAAAAAzzzzzwwwwwwweeeeeeeeeewwwwwwwwweeeeeeeskkkkkkkfqqaahh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hangingPiece": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "hard to read": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "head%d": [
-  "scripts\\games\\star_runner\\star_runner_world.gd"
+  "scripts/games/star_runner/star_runner_world.gd"
  ],
  "hhhaaaaaaaaaaaaaaaaaAAzzzzwqqqaaaaaaaaaaaaaaaaaaahhhhhhhhhhhaaaaaahhhhaaaaaaahhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhaaaaaaaaaAAAzzzwqqqqaaaaahhhhhhhhaaahhhhhhhhhhhhhhaaaahhhhhhaaahhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhhhhaaaaaaBBBBBBBaaaaaaaaaaaaaaaaaaahhhhhhhhhhhhhhhhhhhhhhhhhaaassssss": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhhhlltttllhhhhhhhhhhhhlllBBllhhhlllttlllhhhhhhhhhhlltttllhhhhhhhhhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhhllltttlllhhhhhhhhhhlllloBllhhhllttttllhhhhhhhhhllltttlllhhhhhhhhhhhl": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhhllttttlllhhhhhhhhhhlllooBlllhlllttttllhhhhhhhhhllttttlllhhhhhhhhhhhl": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhhmiiiissddddghhhhhhhhhAmittttssdddvzhhhhhhhhhAmiiittdddvvzhhhhhhhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhhmiiiwwwdddddAAAAAAAAhAiiittttsssvvhhhhhhhhhhAAAitwwwddddzhhhhhhhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhhmiiiwwwdddddAAAAAAAAhAiittssssssvvhhhhhhhhhhhAAiiwwwdddzzhhhhhhhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhhmmiiwwwdddddhhhhhhhhhAiiiitttsdvvvzhhhhhhhhhAmitttttddddzhhhhhhhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhhmmmissssdddhhhhhhhhhhAmiiiittsddvvzhhhhhhhhhAmiitttdddvvzhhhhhhhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhllltttttllBBBBBhhhhllllooAlllhlltttttllhhhhhhhhhlltttttllhhhhhhhhhhhl": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhhhllttttttooooovooohhlttoooAtllllltttttttlhhhhhhhllttttttllhhhhhhhhhhll": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhlllltttttoooooovvoooolttoooAtlllltttttttllhhhhhhhllttttttllhhhhhhhhhhll": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "hhhhhhhhhllttttttooooooovvoooootooooAtpllptttsssttlhhhhhhlltttttttllhhhhhhhhhllp": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ieellfffoooofAAwwwwwddddwwwwwwddwwwweellllleeelllffffffffoooooohhhhhhhhhhhhhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "iiellfffffffoooooAAAAAAAAAAAooooooooooffffoooohhhhfffffffhhhaaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "iiellfffffoffAAAAAAAwwwwwwAAwwwwweeeellffffeeffffffffffffhhhhhhhhaaaaaaaaahhaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "iiiiooooolkkkkkkkmmmCyyyyyymmkkkkkiiiifCdddaaaaaaasssqqrrrrssnnBgabbdffccjjiolkk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "iiilfffffffffffffAAAAAAAAAAAAAAAAAAllllffffffffffffffffffhhhhaaaaaaaaaaaaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "iioooollllkkkmmmmmmeeeeeeeemmmmmmkkiiizyddddaaaaaassuqqqrqqssnBBaabddfffccjiiokk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "in the menus": [
-  "scripts\\hub\\hub.gd"
+  "scripts/hub/hub.gd"
  ],
  "ink:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
+  "scripts/games/ink_ninja/ink_ninja_engine.gd"
  ],
  "item '%s' has unknown tier %s": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "item '%s' lacks an EN or ES name": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "item '%s' lacks an emoji": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "item without id": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "jjjjjjjjjjjhhlllttllhhjjjjjjjjhhllllBllhhhhllttlllhhjjjjjjhhlllttllhhjjjjjjjjjhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "jjjjjjjjjjjjjjjjjjjjjjjiiiiiiirrrrsssshhhhhhppppppiiiAAAijjjjjjjjjjjjjjjjjjjjjjj": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "jjjjjjjjjjjjjjjjjjjjjjjjjjiiiirrrrsssshhhhhhppppppiiiAAjjjjjjjjjjjjjjjjjjjjjjjjj": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "jjjjjjjjjjjjjjjjjjjjjjjjjjjiiirrrrsssshhhhhhppppppiijjAjjjjjjjjjjjjjjjjjjjjjjjjj": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "jjjjkxxxxxxkkkkkkkjBBBByyyttxkkkkkkkkkkkkkkjjjjjjjjjjjjkkkkkwwwwwuuuuuuuuuuuuuuu": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "job_%s_": [
-  "scripts\\games\\wilson\\wilson_castaway.gd"
+  "scripts/games/wilson/wilson_castaway.gd"
  ],
  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkeeeeeeccccccccccceeee...aaaaaakkcccceekkkkkkkkkkAA..": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkccccccccc.....bbaaaaaaekkkkkkkkkkkkkkkkkkAkkk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkccccccccccee..baaaaaaaakkccccckkkkkkkkkkkAAAk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "kkkkkxxxxkkkkkkkkkkBBBByyyttxxxkkkkkkkkkkkkkjjjjjjjjjjuuuuuuuuuuuuuuuuuuuuuuuuuu": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "kkkkxxxxxkkkkkkkkkkBBBByyyttxxxxkkkkkkkkkkkkkjjjjjuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "lantern:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+  "scripts/games/ink_ninja/ink_ninja_game.gd"
  ],
  "lfffffooooofAAwwdqqqqttyyqqqqqddwwweeeeeeeeeeeeeeeellfffllllcccieellhhhhhhhooooo": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "lllccccccccll.........gggggggggAAAAAAAAAgggggggggggggggggggg............cccccccc": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "lllffffooooffAwwdqqqqqqqqqqqddddwwweeeeeeeeeeeeeeelllffflllliiiieellhhhhhhhhhhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "lllleeeeeeeeiicddqqqqBBByytddddwwwiiieeeeeeeqqqqqqqqqqqqqqdddddddddddddddddddddd": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "llllkkkmmmeee...........eeeeemmmmmkkkkliiiiidddaaanuuqqqqqqqsssBaabbdddffcjjiolk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "llllllllleeewwdddqqqqBBByytqqddddwiiiieetttttqqqqqqqqqqqqddddddddddddddddwwwwwww": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "llllllllleeewwwddqqqqBBByytqqqddddtttttttttttttqqqqqqqqqqqddddddddddddddwwwwwwww": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "llllllllllllllllllllllbbbbbbbAAAAAAAAAAlllllllllllllllllllllllllllllllllllllgggg": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "lllllllllllllllllllllllllllllllllllllllccccllcccccBuuuuuuuuuuccccccuuaaaaaaaaall": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "llllllllllllllllllllllllllllllllllllllllllllllllllBuuuuuuuuuuucccccuuaaaaaaaaall": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "llllllllllllllllllllllllllllllllllllllllllllllllllBuuuuuuuuuuuccccuuuaaaaaaaalll": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "llllllllllllllllllllllllllllllllllllllllllllllllllBuuuuuuuuuuuuuuuuuuaaaaaaaalll": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "lllllllllllttttstooooooovvoooootooooAtplpptttstttpllllllllptttstttllllllllllllpp": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "llllllllpttttttssooooooovvoooootooooAtppppttsstttppllllllpptttssttpplllllllllppt": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "lvl%d": [
-  "scripts\\games\\color_sort\\color_sort_game.gd",
-  "scripts\\games\\color_sort\\color_sort_menu.gd"
+  "scripts/games/color_sort/color_sort_game.gd",
+  "scripts/games/color_sort/color_sort_menu.gd"
  ],
  "mailto:%s?subject=%s": [
-  "scripts\\hub\\options_screen.gd"
+  "scripts/hub/options_screen.gd"
  ],
  "mailto:%s?subject=%s&body=%s": [
-  "scripts\\hub\\options_screen.gd"
+  "scripts/hub/options_screen.gd"
  ],
  "make the bosses harder": [
-  "scripts\\games\\evolution\\evolution_boss.gd",
-  "scripts\\games\\evolution\\evolution_engine.gd"
+  "scripts/games/evolution/evolution_boss.gd",
+  "scripts/games/evolution/evolution_engine.gd"
  ],
  "mateIn1": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "mateIn2": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "mateIn3": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "mateIn4": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "mateIn5": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "minMs": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "missing list '%s'": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "mkloifffaaauuusqprrrrpssvwbbbdbbbaaaattttttttttttttnwgabdcjcxCmeeeee............": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "mkloiiffdaaasssqrrrrrpssvwgabbbaaggaappptttAAAhhhhhhhhhhhdcjilkmeeeee...........": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmme...cccccA....mmmmmmmmaaaaaaaaaaaaueuuuuee........": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmccccAA....mmmmmmmuuaaaaaaaaaaauuuuuue.........": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmccceAcccccmccccmmuuuaaaaaaaaaauuuuuue...aaaa.a": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "mmmmppmmmmmmpmmmppcAAAzzzzwwcccbbbbbbcccccpmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "more definition": [
-  "scripts\\games\\ancient_assassins\\aa_character.gd"
+  "scripts/games/ancient_assassins/aa_character.gd"
  ],
  "mote%d": [
-  "scripts\\games\\wolf_pack\\wolf_pack_art.gd"
+  "scripts/games/wolf_pack/wolf_pack_art.gd"
  ],
  "mount failed": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "movement quicker": [
-  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
+  "scripts/games/hover_duel/hover_duel_engine.gd"
  ],
  "no fly zone": [
-  "scripts\\games\\reversi\\reversi_game.gd"
+  "scripts/games/reversi/reversi_game.gd"
  ],
  "not a pack": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "oollllkkkmmmmmeeeeeeeee.eeeeemmmmmkkllliiiiddddaaanuuqqqqqqssssBaabddddffcjjiolk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "oooollllkkkmmmeeeeeeeeeeeeeemmmmmmkkllliiiddddaaaassuqqqqqqssnBBaabddddffcjiiokk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "palm:A": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "palm:B": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "palm:C": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "pinch to zoom": [
-  "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
+  "scripts/games/sniper_hold/sniper_hold_game.gd"
  ],
  "pppppppppnnnssssssnnppppppppnnnsssssAnnnnssssssnnnxxxxxxsdxxxxsxxxdppppppppppnns": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "pppppppppnnsssesssnnppppppppnnsssessAnnnnssssssnnnxxxxxxsdxxxxsxxxdpppppppppnnss": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ppppppppppnnssssssnnpppppppppnnssssoAnnnnnsssssnnpxxxxxxsdxxxssxxxdppppppppppnns": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ppppppppppnnssssstnnpppppppppnnsssooAnppntssssstnppxxxxxsdxxssssxxdpppppppppppnt": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ppppppppppppttsssooooooovvoooottooooAtppptttsstttppppppppppttssstddppppppppppppt": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "pppppppppppttssssttooooovoooppttsoooAtpppttssssttpppppppppttsssssxdppppppppppptt": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "pppppppppppttssssttpppBBBBppppttssooAtppntsssssttpppppddddssssssxxdppppppppppptt": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "ppppppppppptttssstoooooovvoooottsoooAtpppttssstttppppppppppttssstddppppppppppppt": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "qqqqqqqqqqccbbbbbbiiBBCCCCibiiiiiiiiiqqqqqqqqqqqqqqqqqqqffffffffqqqqqqqqqqqqqqqq": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "qqqqqqqqqqqqbbbbbiiiBBCCCCibiiiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqffqqqqqqqqqqqqqqqqq": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "qqqqqqqqqqqqqaaiiiiaBBBBBBBvvvviiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqaaaaaaqaaaaaaaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "quietMove": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "read failed": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "recallBias": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "recallErr": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "recallN": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_game.gd"
  ],
  "recipe %s+%s gives undefined '%s'": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "recipe %s+%s has no result": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "recipe %s+%s uses an undefined id": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "red:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
+  "scripts/games/ink_ninja/ink_ninja_engine.gd"
  ],
  "red:%d:%d:big": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
+  "scripts/games/ink_ninja/ink_ninja_engine.gd"
  ],
  "register_screen: unknown type ": [
-  "scripts\\games\\chess\\home_kit.gd",
-  "scripts\\games\\sudoku\\home_kit.gd",
-  "scripts\\games\\minesweeper\\home_kit.gd",
-  "scripts\\games\\tictactoe\\home_kit.gd",
-  "scripts\\games\\connect4\\home_kit.gd",
-  "scripts\\games\\checkers\\home_kit.gd",
-  "scripts\\games\\reversi\\home_kit.gd",
-  "scripts\\games\\sea_battle\\home_kit.gd",
-  "scripts\\games\\dots_boxes\\home_kit.gd",
-  "scripts\\games\\mancala\\home_kit.gd",
-  "scripts\\games\\backgammon\\home_kit.gd",
-  "scripts\\games\\morris\\home_kit.gd",
-  "scripts\\games\\peg_solitaire\\home_kit.gd",
-  "scripts\\games\\lights_out\\home_kit.gd",
-  "scripts\\games\\box_pusher\\home_kit.gd",
-  "scripts\\games\\fifteen_puzzle\\home_kit.gd",
-  "scripts\\games\\g2048\\home_kit.gd",
-  "scripts\\games\\kakuro\\home_kit.gd",
-  "scripts\\games\\nonogram\\home_kit.gd",
-  "scripts\\games\\code_breaker\\home_kit.gd",
-  "scripts\\games\\hanoi\\home_kit.gd",
-  "scripts\\games\\calcudoku\\home_kit.gd",
-  "scripts\\games\\pipe_flow\\home_kit.gd",
-  "scripts\\games\\five_in_row\\home_kit.gd",
-  "scripts\\games\\mahjong\\home_kit.gd",
-  "scripts\\games\\arrow_pop\\home_kit.gd",
-  "scripts\\games\\flood_it\\home_kit.gd",
-  "scripts\\games\\same_game\\home_kit.gd",
-  "scripts\\games\\binary_grid\\home_kit.gd",
-  "scripts\\games\\hex\\home_kit.gd",
-  "scripts\\games\\maze_trail\\home_kit.gd",
-  "scripts\\games\\bridge_master\\home_kit.gd",
-  "scripts\\games\\block_escape\\home_kit.gd",
-  "scripts\\games\\lot_escape\\home_kit.gd",
-  "scripts\\games\\arrow_cube\\home_kit.gd",
-  "scripts\\games\\maze_paint\\home_kit.gd",
-  "scripts\\games\\knot_untie\\home_kit.gd",
-  "scripts\\games\\paint_numbers\\home_kit.gd",
-  "scripts\\games\\water_flow\\home_kit.gd",
-  "scripts\\games\\trivia\\home_kit.gd",
-  "scripts\\games\\quick_math\\home_kit.gd",
-  "scripts\\games\\memory_grid\\home_kit.gd",
-  "scripts\\games\\color_clash\\home_kit.gd",
-  "scripts\\games\\number_series\\home_kit.gd",
-  "scripts\\games\\digit_recall\\home_kit.gd",
-  "scripts\\games\\sketch_it\\home_kit.gd",
-  "scripts\\games\\trace_it\\home_kit.gd",
-  "scripts\\games\\trivia_battle\\home_kit.gd",
-  "scripts\\games\\color_sort\\home_kit.gd",
-  "scripts\\games\\hidato\\home_kit.gd",
-  "scripts\\games\\creation\\home_kit.gd",
-  "scripts\\games\\evolution\\home_kit.gd",
-  "scripts\\games\\rectangles\\home_kit.gd",
-  "scripts\\games\\arrows\\home_kit.gd",
-  "scripts\\games\\solitaire\\home_kit.gd",
-  "scripts\\games\\blackjack\\home_kit.gd",
-  "scripts\\games\\war\\home_kit.gd",
-  "scripts\\games\\crazy_eights\\home_kit.gd",
-  "scripts\\games\\go_fish\\home_kit.gd",
-  "scripts\\games\\gin_rummy\\home_kit.gd",
-  "scripts\\games\\spider\\home_kit.gd",
-  "scripts\\games\\freecell\\home_kit.gd",
-  "scripts\\games\\pyramid\\home_kit.gd",
-  "scripts\\games\\speed\\home_kit.gd",
-  "scripts\\games\\memory\\home_kit.gd",
-  "scripts\\games\\tri_peaks\\home_kit.gd",
-  "scripts\\games\\hearts\\home_kit.gd",
-  "scripts\\games\\video_poker\\home_kit.gd",
-  "scripts\\games\\sevens\\home_kit.gd",
-  "scripts\\games\\rummy\\home_kit.gd",
-  "scripts\\games\\truco\\home_kit.gd",
-  "scripts\\games\\el_9\\home_kit.gd",
-  "scripts\\games\\chinchon\\home_kit.gd",
-  "scripts\\games\\hangman\\home_kit.gd",
-  "scripts\\games\\wordle\\home_kit.gd",
-  "scripts\\games\\word_search\\home_kit.gd",
-  "scripts\\games\\crossword\\home_kit.gd",
-  "scripts\\games\\anagrams\\home_kit.gd",
-  "scripts\\games\\word_hunt\\home_kit.gd",
-  "scripts\\games\\word_ladder\\home_kit.gd",
-  "scripts\\games\\cryptogram\\home_kit.gd",
-  "scripts\\games\\word_chain\\home_kit.gd",
-  "scripts\\games\\word_wheel\\home_kit.gd",
-  "scripts\\games\\snake\\home_kit.gd",
-  "scripts\\games\\block_drop\\home_kit.gd",
-  "scripts\\games\\paddle_ball\\home_kit.gd",
-  "scripts\\games\\brick_breaker\\home_kit.gd",
-  "scripts\\games\\bird_hop\\home_kit.gd",
-  "scripts\\games\\alien_attack\\home_kit.gd",
-  "scripts\\games\\frog_crossing\\home_kit.gd",
-  "scripts\\games\\gem_match\\home_kit.gd",
-  "scripts\\games\\simon\\home_kit.gd",
-  "scripts\\games\\whack_a_mole\\home_kit.gd",
-  "scripts\\games\\reaction_test\\home_kit.gd",
-  "scripts\\games\\bubble_pop\\home_kit.gd",
-  "scripts\\games\\rock_blaster\\home_kit.gd",
-  "scripts\\games\\city_defense\\home_kit.gd",
-  "scripts\\games\\maze_muncher\\home_kit.gd",
-  "scripts\\games\\moon_lander\\home_kit.gd",
-  "scripts\\games\\stack_tower\\home_kit.gd",
-  "scripts\\games\\sky_hop\\home_kit.gd",
-  "scripts\\games\\air_hockey\\home_kit.gd",
-  "scripts\\games\\barrel_climb\\home_kit.gd",
-  "scripts\\games\\cannon_duel\\home_kit.gd",
-  "scripts\\games\\sky_archers\\home_kit.gd",
-  "scripts\\games\\mini_golf\\home_kit.gd",
-  "scripts\\games\\pool\\home_kit.gd",
-  "scripts\\games\\tilt_maze\\home_kit.gd",
-  "scripts\\games\\bug_chain\\home_kit.gd",
-  "scripts\\games\\hover_duel\\home_kit.gd",
-  "scripts\\games\\mini_golf_3d\\home_kit.gd",
-  "scripts\\games\\ancient_assassins\\home_kit.gd",
-  "scripts\\games\\sniper_hold\\home_kit.gd",
-  "scripts\\games\\red_mist\\home_kit.gd",
-  "scripts\\games\\archery\\home_kit.gd",
-  "scripts\\games\\ball_run\\home_kit.gd",
-  "scripts\\games\\tower_drop\\home_kit.gd",
-  "scripts\\games\\bouncy_ball\\home_kit.gd",
-  "scripts\\games\\tank_clash\\home_kit.gd",
-  "scripts\\games\\wolf_pack\\home_kit.gd",
-  "scripts\\games\\geometry_wars\\home_kit.gd",
-  "scripts\\games\\star_runner\\home_kit.gd",
-  "scripts\\games\\sky_raider\\home_kit.gd",
-  "scripts\\games\\last_shift\\home_kit.gd",
-  "scripts\\games\\turned\\home_kit.gd",
-  "scripts\\games\\the_runner\\home_kit.gd",
-  "scripts\\games\\crypt_crawler\\home_kit.gd",
-  "scripts\\games\\wilson\\home_kit.gd",
-  "scripts\\games\\ink_ninja\\home_kit.gd",
-  "scripts\\games\\hesperia\\home_kit.gd",
-  "scripts\\games\\yacht\\home_kit.gd",
-  "scripts\\games\\farkle\\home_kit.gd",
-  "scripts\\games\\liars_dice\\home_kit.gd",
-  "scripts\\games\\shut_the_box\\home_kit.gd",
-  "scripts\\games\\dominoes\\home_kit.gd",
-  "scripts\\games\\pig\\home_kit.gd",
-  "scripts\\games\\bunco\\home_kit.gd",
-  "scripts\\games\\ship_captain_crew\\home_kit.gd",
-  "scripts\\games\\party_spinner\\home_kit.gd",
-  "scripts\\games\\charades\\home_kit.gd",
-  "scripts\\games\\truth_or_dare\\home_kit.gd",
-  "scripts\\games\\fortune_ball\\home_kit.gd",
-  "scripts\\games\\spirit_board\\home_kit.gd",
-  "scripts\\games\\fastest_finger\\home_kit.gd",
-  "scripts\\games\\emoji_guess\\home_kit.gd",
-  "scripts\\games\\who_am_i\\home_kit.gd",
-  "scripts\\games\\tarot\\home_kit.gd",
-  "scripts\\games\\hue_hunt\\home_kit.gd",
-  "scripts\\games\\guess_person\\home_kit.gd"
+  "scripts/games/chess/home_kit.gd",
+  "scripts/games/sudoku/home_kit.gd",
+  "scripts/games/minesweeper/home_kit.gd",
+  "scripts/games/tictactoe/home_kit.gd",
+  "scripts/games/connect4/home_kit.gd",
+  "scripts/games/checkers/home_kit.gd",
+  "scripts/games/reversi/home_kit.gd",
+  "scripts/games/sea_battle/home_kit.gd",
+  "scripts/games/dots_boxes/home_kit.gd",
+  "scripts/games/mancala/home_kit.gd",
+  "scripts/games/backgammon/home_kit.gd",
+  "scripts/games/morris/home_kit.gd",
+  "scripts/games/peg_solitaire/home_kit.gd",
+  "scripts/games/lights_out/home_kit.gd",
+  "scripts/games/box_pusher/home_kit.gd",
+  "scripts/games/fifteen_puzzle/home_kit.gd",
+  "scripts/games/g2048/home_kit.gd",
+  "scripts/games/kakuro/home_kit.gd",
+  "scripts/games/nonogram/home_kit.gd",
+  "scripts/games/code_breaker/home_kit.gd",
+  "scripts/games/hanoi/home_kit.gd",
+  "scripts/games/calcudoku/home_kit.gd",
+  "scripts/games/pipe_flow/home_kit.gd",
+  "scripts/games/five_in_row/home_kit.gd",
+  "scripts/games/mahjong/home_kit.gd",
+  "scripts/games/arrow_pop/home_kit.gd",
+  "scripts/games/flood_it/home_kit.gd",
+  "scripts/games/same_game/home_kit.gd",
+  "scripts/games/binary_grid/home_kit.gd",
+  "scripts/games/hex/home_kit.gd",
+  "scripts/games/maze_trail/home_kit.gd",
+  "scripts/games/bridge_master/home_kit.gd",
+  "scripts/games/block_escape/home_kit.gd",
+  "scripts/games/lot_escape/home_kit.gd",
+  "scripts/games/arrow_cube/home_kit.gd",
+  "scripts/games/maze_paint/home_kit.gd",
+  "scripts/games/knot_untie/home_kit.gd",
+  "scripts/games/paint_numbers/home_kit.gd",
+  "scripts/games/water_flow/home_kit.gd",
+  "scripts/games/trivia/home_kit.gd",
+  "scripts/games/quick_math/home_kit.gd",
+  "scripts/games/memory_grid/home_kit.gd",
+  "scripts/games/color_clash/home_kit.gd",
+  "scripts/games/number_series/home_kit.gd",
+  "scripts/games/digit_recall/home_kit.gd",
+  "scripts/games/sketch_it/home_kit.gd",
+  "scripts/games/trace_it/home_kit.gd",
+  "scripts/games/trivia_battle/home_kit.gd",
+  "scripts/games/color_sort/home_kit.gd",
+  "scripts/games/hidato/home_kit.gd",
+  "scripts/games/creation/home_kit.gd",
+  "scripts/games/evolution/home_kit.gd",
+  "scripts/games/rectangles/home_kit.gd",
+  "scripts/games/arrows/home_kit.gd",
+  "scripts/games/solitaire/home_kit.gd",
+  "scripts/games/blackjack/home_kit.gd",
+  "scripts/games/war/home_kit.gd",
+  "scripts/games/crazy_eights/home_kit.gd",
+  "scripts/games/go_fish/home_kit.gd",
+  "scripts/games/gin_rummy/home_kit.gd",
+  "scripts/games/spider/home_kit.gd",
+  "scripts/games/freecell/home_kit.gd",
+  "scripts/games/pyramid/home_kit.gd",
+  "scripts/games/speed/home_kit.gd",
+  "scripts/games/memory/home_kit.gd",
+  "scripts/games/tri_peaks/home_kit.gd",
+  "scripts/games/hearts/home_kit.gd",
+  "scripts/games/video_poker/home_kit.gd",
+  "scripts/games/sevens/home_kit.gd",
+  "scripts/games/rummy/home_kit.gd",
+  "scripts/games/truco/home_kit.gd",
+  "scripts/games/el_9/home_kit.gd",
+  "scripts/games/chinchon/home_kit.gd",
+  "scripts/games/hangman/home_kit.gd",
+  "scripts/games/wordle/home_kit.gd",
+  "scripts/games/word_search/home_kit.gd",
+  "scripts/games/crossword/home_kit.gd",
+  "scripts/games/anagrams/home_kit.gd",
+  "scripts/games/word_hunt/home_kit.gd",
+  "scripts/games/word_ladder/home_kit.gd",
+  "scripts/games/cryptogram/home_kit.gd",
+  "scripts/games/word_chain/home_kit.gd",
+  "scripts/games/word_wheel/home_kit.gd",
+  "scripts/games/snake/home_kit.gd",
+  "scripts/games/block_drop/home_kit.gd",
+  "scripts/games/paddle_ball/home_kit.gd",
+  "scripts/games/brick_breaker/home_kit.gd",
+  "scripts/games/bird_hop/home_kit.gd",
+  "scripts/games/alien_attack/home_kit.gd",
+  "scripts/games/frog_crossing/home_kit.gd",
+  "scripts/games/gem_match/home_kit.gd",
+  "scripts/games/simon/home_kit.gd",
+  "scripts/games/whack_a_mole/home_kit.gd",
+  "scripts/games/reaction_test/home_kit.gd",
+  "scripts/games/bubble_pop/home_kit.gd",
+  "scripts/games/rock_blaster/home_kit.gd",
+  "scripts/games/city_defense/home_kit.gd",
+  "scripts/games/maze_muncher/home_kit.gd",
+  "scripts/games/moon_lander/home_kit.gd",
+  "scripts/games/stack_tower/home_kit.gd",
+  "scripts/games/sky_hop/home_kit.gd",
+  "scripts/games/air_hockey/home_kit.gd",
+  "scripts/games/barrel_climb/home_kit.gd",
+  "scripts/games/cannon_duel/home_kit.gd",
+  "scripts/games/sky_archers/home_kit.gd",
+  "scripts/games/mini_golf/home_kit.gd",
+  "scripts/games/pool/home_kit.gd",
+  "scripts/games/tilt_maze/home_kit.gd",
+  "scripts/games/bug_chain/home_kit.gd",
+  "scripts/games/hover_duel/home_kit.gd",
+  "scripts/games/mini_golf_3d/home_kit.gd",
+  "scripts/games/ancient_assassins/home_kit.gd",
+  "scripts/games/sniper_hold/home_kit.gd",
+  "scripts/games/red_mist/home_kit.gd",
+  "scripts/games/archery/home_kit.gd",
+  "scripts/games/ball_run/home_kit.gd",
+  "scripts/games/tower_drop/home_kit.gd",
+  "scripts/games/bouncy_ball/home_kit.gd",
+  "scripts/games/tank_clash/home_kit.gd",
+  "scripts/games/wolf_pack/home_kit.gd",
+  "scripts/games/geometry_wars/home_kit.gd",
+  "scripts/games/star_runner/home_kit.gd",
+  "scripts/games/sky_raider/home_kit.gd",
+  "scripts/games/last_shift/home_kit.gd",
+  "scripts/games/turned/home_kit.gd",
+  "scripts/games/the_runner/home_kit.gd",
+  "scripts/games/crypt_crawler/home_kit.gd",
+  "scripts/games/wilson/home_kit.gd",
+  "scripts/games/ink_ninja/home_kit.gd",
+  "scripts/games/hesperia/home_kit.gd",
+  "scripts/games/yacht/home_kit.gd",
+  "scripts/games/farkle/home_kit.gd",
+  "scripts/games/liars_dice/home_kit.gd",
+  "scripts/games/shut_the_box/home_kit.gd",
+  "scripts/games/dominoes/home_kit.gd",
+  "scripts/games/pig/home_kit.gd",
+  "scripts/games/bunco/home_kit.gd",
+  "scripts/games/ship_captain_crew/home_kit.gd",
+  "scripts/games/party_spinner/home_kit.gd",
+  "scripts/games/charades/home_kit.gd",
+  "scripts/games/truth_or_dare/home_kit.gd",
+  "scripts/games/fortune_ball/home_kit.gd",
+  "scripts/games/spirit_board/home_kit.gd",
+  "scripts/games/fastest_finger/home_kit.gd",
+  "scripts/games/emoji_guess/home_kit.gd",
+  "scripts/games/who_am_i/home_kit.gd",
+  "scripts/games/tarot/home_kit.gd",
+  "scripts/games/hue_hunt/home_kit.gd",
+  "scripts/games/guess_person/home_kit.gd"
  ],
  "reloaded_%d": [
-  "scripts\\games\\sky_raider\\sky_raider_game.gd"
+  "scripts/games/sky_raider/sky_raider_game.gd"
  ],
  "resume last game": [
-  "scripts\\hub\\hub.gd"
+  "scripts/hub/hub.gd"
  ],
  "rim%d": [
-  "scripts\\games\\tower_drop\\tower_drop_world.gd"
+  "scripts/games/tower_drop/tower_drop_world.gd"
  ],
  "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1": [
-  "scripts\\games\\chess\\chess_engine.gd"
+  "scripts/games/chess/chess_engine.gd"
  ],
  "road_paths = ": [
-  "scripts\\games\\bridge_master\\bridge_master_game.gd"
+  "scripts/games/bridge_master/bridge_master_game.gd"
  ],
  "sea/%s.webp": [
-  "scripts\\games\\wilson\\wilson_world.gd"
+  "scripts/games/wilson/wilson_world.gd"
  ],
  "season%d": [
-  "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
+  "scripts/games/sniper_hold/sniper_hold_game.gd"
  ],
  "shader_type canvas_item;\nuniform sampler2D s : hint_screen_texture, filter_linear;\nvoid fragment(){vec2 p=SCREEN_PIXEL_SIZE*6.0;vec4 c=vec4(0.0);for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++)c+=texture(s,SCREEN_UV+vec2(float(x),float(y))*p);c/=25.0;COLOR=vec4(mix(c.rgb,vec3(0.02,0.03,0.07),0.55),1.0);}": [
-  "scripts\\games\\chess\\home_kit.gd",
-  "scripts\\games\\sudoku\\home_kit.gd",
-  "scripts\\games\\minesweeper\\home_kit.gd",
-  "scripts\\games\\tictactoe\\home_kit.gd",
-  "scripts\\games\\connect4\\home_kit.gd",
-  "scripts\\games\\checkers\\home_kit.gd",
-  "scripts\\games\\reversi\\home_kit.gd",
-  "scripts\\games\\sea_battle\\home_kit.gd",
-  "scripts\\games\\dots_boxes\\home_kit.gd",
-  "scripts\\games\\mancala\\home_kit.gd",
-  "scripts\\games\\backgammon\\home_kit.gd",
-  "scripts\\games\\morris\\home_kit.gd",
-  "scripts\\games\\peg_solitaire\\home_kit.gd",
-  "scripts\\games\\lights_out\\home_kit.gd",
-  "scripts\\games\\box_pusher\\home_kit.gd",
-  "scripts\\games\\fifteen_puzzle\\home_kit.gd",
-  "scripts\\games\\g2048\\home_kit.gd",
-  "scripts\\games\\kakuro\\home_kit.gd",
-  "scripts\\games\\nonogram\\home_kit.gd",
-  "scripts\\games\\code_breaker\\home_kit.gd",
-  "scripts\\games\\hanoi\\home_kit.gd",
-  "scripts\\games\\calcudoku\\home_kit.gd",
-  "scripts\\games\\pipe_flow\\home_kit.gd",
-  "scripts\\games\\five_in_row\\home_kit.gd",
-  "scripts\\games\\mahjong\\home_kit.gd",
-  "scripts\\games\\arrow_pop\\home_kit.gd",
-  "scripts\\games\\flood_it\\home_kit.gd",
-  "scripts\\games\\same_game\\home_kit.gd",
-  "scripts\\games\\binary_grid\\home_kit.gd",
-  "scripts\\games\\hex\\home_kit.gd",
-  "scripts\\games\\maze_trail\\home_kit.gd",
-  "scripts\\games\\bridge_master\\home_kit.gd",
-  "scripts\\games\\block_escape\\home_kit.gd",
-  "scripts\\games\\lot_escape\\home_kit.gd",
-  "scripts\\games\\arrow_cube\\home_kit.gd",
-  "scripts\\games\\maze_paint\\home_kit.gd",
-  "scripts\\games\\knot_untie\\home_kit.gd",
-  "scripts\\games\\paint_numbers\\home_kit.gd",
-  "scripts\\games\\water_flow\\home_kit.gd",
-  "scripts\\games\\trivia\\home_kit.gd",
-  "scripts\\games\\quick_math\\home_kit.gd",
-  "scripts\\games\\memory_grid\\home_kit.gd",
-  "scripts\\games\\color_clash\\home_kit.gd",
-  "scripts\\games\\number_series\\home_kit.gd",
-  "scripts\\games\\digit_recall\\home_kit.gd",
-  "scripts\\games\\sketch_it\\home_kit.gd",
-  "scripts\\games\\trace_it\\home_kit.gd",
-  "scripts\\games\\trivia_battle\\home_kit.gd",
-  "scripts\\games\\color_sort\\home_kit.gd",
-  "scripts\\games\\hidato\\home_kit.gd",
-  "scripts\\games\\creation\\home_kit.gd",
-  "scripts\\games\\evolution\\home_kit.gd",
-  "scripts\\games\\rectangles\\home_kit.gd",
-  "scripts\\games\\arrows\\home_kit.gd",
-  "scripts\\games\\solitaire\\home_kit.gd",
-  "scripts\\games\\blackjack\\home_kit.gd",
-  "scripts\\games\\war\\home_kit.gd",
-  "scripts\\games\\crazy_eights\\home_kit.gd",
-  "scripts\\games\\go_fish\\home_kit.gd",
-  "scripts\\games\\gin_rummy\\home_kit.gd",
-  "scripts\\games\\spider\\home_kit.gd",
-  "scripts\\games\\freecell\\home_kit.gd",
-  "scripts\\games\\pyramid\\home_kit.gd",
-  "scripts\\games\\speed\\home_kit.gd",
-  "scripts\\games\\memory\\home_kit.gd",
-  "scripts\\games\\tri_peaks\\home_kit.gd",
-  "scripts\\games\\hearts\\home_kit.gd",
-  "scripts\\games\\video_poker\\home_kit.gd",
-  "scripts\\games\\sevens\\home_kit.gd",
-  "scripts\\games\\rummy\\home_kit.gd",
-  "scripts\\games\\truco\\home_kit.gd",
-  "scripts\\games\\el_9\\home_kit.gd",
-  "scripts\\games\\chinchon\\home_kit.gd",
-  "scripts\\games\\hangman\\home_kit.gd",
-  "scripts\\games\\wordle\\home_kit.gd",
-  "scripts\\games\\word_search\\home_kit.gd",
-  "scripts\\games\\crossword\\home_kit.gd",
-  "scripts\\games\\anagrams\\home_kit.gd",
-  "scripts\\games\\word_hunt\\home_kit.gd",
-  "scripts\\games\\word_ladder\\home_kit.gd",
-  "scripts\\games\\cryptogram\\home_kit.gd",
-  "scripts\\games\\word_chain\\home_kit.gd",
-  "scripts\\games\\word_wheel\\home_kit.gd",
-  "scripts\\games\\snake\\home_kit.gd",
-  "scripts\\games\\block_drop\\home_kit.gd",
-  "scripts\\games\\paddle_ball\\home_kit.gd",
-  "scripts\\games\\brick_breaker\\home_kit.gd",
-  "scripts\\games\\bird_hop\\home_kit.gd",
-  "scripts\\games\\alien_attack\\home_kit.gd",
-  "scripts\\games\\frog_crossing\\home_kit.gd",
-  "scripts\\games\\gem_match\\home_kit.gd",
-  "scripts\\games\\simon\\home_kit.gd",
-  "scripts\\games\\whack_a_mole\\home_kit.gd",
-  "scripts\\games\\reaction_test\\home_kit.gd",
-  "scripts\\games\\bubble_pop\\home_kit.gd",
-  "scripts\\games\\rock_blaster\\home_kit.gd",
-  "scripts\\games\\city_defense\\home_kit.gd",
-  "scripts\\games\\maze_muncher\\home_kit.gd",
-  "scripts\\games\\moon_lander\\home_kit.gd",
-  "scripts\\games\\stack_tower\\home_kit.gd",
-  "scripts\\games\\sky_hop\\home_kit.gd",
-  "scripts\\games\\air_hockey\\home_kit.gd",
-  "scripts\\games\\barrel_climb\\home_kit.gd",
-  "scripts\\games\\cannon_duel\\home_kit.gd",
-  "scripts\\games\\sky_archers\\home_kit.gd",
-  "scripts\\games\\mini_golf\\home_kit.gd",
-  "scripts\\games\\pool\\home_kit.gd",
-  "scripts\\games\\tilt_maze\\home_kit.gd",
-  "scripts\\games\\bug_chain\\home_kit.gd",
-  "scripts\\games\\hover_duel\\home_kit.gd",
-  "scripts\\games\\mini_golf_3d\\home_kit.gd",
-  "scripts\\games\\ancient_assassins\\home_kit.gd",
-  "scripts\\games\\sniper_hold\\home_kit.gd",
-  "scripts\\games\\red_mist\\home_kit.gd",
-  "scripts\\games\\archery\\home_kit.gd",
-  "scripts\\games\\ball_run\\home_kit.gd",
-  "scripts\\games\\tower_drop\\home_kit.gd",
-  "scripts\\games\\bouncy_ball\\home_kit.gd",
-  "scripts\\games\\tank_clash\\home_kit.gd",
-  "scripts\\games\\wolf_pack\\home_kit.gd",
-  "scripts\\games\\geometry_wars\\home_kit.gd",
-  "scripts\\games\\star_runner\\home_kit.gd",
-  "scripts\\games\\sky_raider\\home_kit.gd",
-  "scripts\\games\\last_shift\\home_kit.gd",
-  "scripts\\games\\turned\\home_kit.gd",
-  "scripts\\games\\the_runner\\home_kit.gd",
-  "scripts\\games\\crypt_crawler\\home_kit.gd",
-  "scripts\\games\\wilson\\home_kit.gd",
-  "scripts\\games\\ink_ninja\\home_kit.gd",
-  "scripts\\games\\hesperia\\home_kit.gd",
-  "scripts\\games\\yacht\\home_kit.gd",
-  "scripts\\games\\farkle\\home_kit.gd",
-  "scripts\\games\\liars_dice\\home_kit.gd",
-  "scripts\\games\\shut_the_box\\home_kit.gd",
-  "scripts\\games\\dominoes\\home_kit.gd",
-  "scripts\\games\\pig\\home_kit.gd",
-  "scripts\\games\\bunco\\home_kit.gd",
-  "scripts\\games\\ship_captain_crew\\home_kit.gd",
-  "scripts\\games\\party_spinner\\home_kit.gd",
-  "scripts\\games\\charades\\home_kit.gd",
-  "scripts\\games\\truth_or_dare\\home_kit.gd",
-  "scripts\\games\\fortune_ball\\home_kit.gd",
-  "scripts\\games\\spirit_board\\home_kit.gd",
-  "scripts\\games\\fastest_finger\\home_kit.gd",
-  "scripts\\games\\emoji_guess\\home_kit.gd",
-  "scripts\\games\\who_am_i\\home_kit.gd",
-  "scripts\\games\\tarot\\home_kit.gd",
-  "scripts\\games\\hue_hunt\\home_kit.gd",
-  "scripts\\games\\guess_person\\home_kit.gd"
+  "scripts/games/chess/home_kit.gd",
+  "scripts/games/sudoku/home_kit.gd",
+  "scripts/games/minesweeper/home_kit.gd",
+  "scripts/games/tictactoe/home_kit.gd",
+  "scripts/games/connect4/home_kit.gd",
+  "scripts/games/checkers/home_kit.gd",
+  "scripts/games/reversi/home_kit.gd",
+  "scripts/games/sea_battle/home_kit.gd",
+  "scripts/games/dots_boxes/home_kit.gd",
+  "scripts/games/mancala/home_kit.gd",
+  "scripts/games/backgammon/home_kit.gd",
+  "scripts/games/morris/home_kit.gd",
+  "scripts/games/peg_solitaire/home_kit.gd",
+  "scripts/games/lights_out/home_kit.gd",
+  "scripts/games/box_pusher/home_kit.gd",
+  "scripts/games/fifteen_puzzle/home_kit.gd",
+  "scripts/games/g2048/home_kit.gd",
+  "scripts/games/kakuro/home_kit.gd",
+  "scripts/games/nonogram/home_kit.gd",
+  "scripts/games/code_breaker/home_kit.gd",
+  "scripts/games/hanoi/home_kit.gd",
+  "scripts/games/calcudoku/home_kit.gd",
+  "scripts/games/pipe_flow/home_kit.gd",
+  "scripts/games/five_in_row/home_kit.gd",
+  "scripts/games/mahjong/home_kit.gd",
+  "scripts/games/arrow_pop/home_kit.gd",
+  "scripts/games/flood_it/home_kit.gd",
+  "scripts/games/same_game/home_kit.gd",
+  "scripts/games/binary_grid/home_kit.gd",
+  "scripts/games/hex/home_kit.gd",
+  "scripts/games/maze_trail/home_kit.gd",
+  "scripts/games/bridge_master/home_kit.gd",
+  "scripts/games/block_escape/home_kit.gd",
+  "scripts/games/lot_escape/home_kit.gd",
+  "scripts/games/arrow_cube/home_kit.gd",
+  "scripts/games/maze_paint/home_kit.gd",
+  "scripts/games/knot_untie/home_kit.gd",
+  "scripts/games/paint_numbers/home_kit.gd",
+  "scripts/games/water_flow/home_kit.gd",
+  "scripts/games/trivia/home_kit.gd",
+  "scripts/games/quick_math/home_kit.gd",
+  "scripts/games/memory_grid/home_kit.gd",
+  "scripts/games/color_clash/home_kit.gd",
+  "scripts/games/number_series/home_kit.gd",
+  "scripts/games/digit_recall/home_kit.gd",
+  "scripts/games/sketch_it/home_kit.gd",
+  "scripts/games/trace_it/home_kit.gd",
+  "scripts/games/trivia_battle/home_kit.gd",
+  "scripts/games/color_sort/home_kit.gd",
+  "scripts/games/hidato/home_kit.gd",
+  "scripts/games/creation/home_kit.gd",
+  "scripts/games/evolution/home_kit.gd",
+  "scripts/games/rectangles/home_kit.gd",
+  "scripts/games/arrows/home_kit.gd",
+  "scripts/games/solitaire/home_kit.gd",
+  "scripts/games/blackjack/home_kit.gd",
+  "scripts/games/war/home_kit.gd",
+  "scripts/games/crazy_eights/home_kit.gd",
+  "scripts/games/go_fish/home_kit.gd",
+  "scripts/games/gin_rummy/home_kit.gd",
+  "scripts/games/spider/home_kit.gd",
+  "scripts/games/freecell/home_kit.gd",
+  "scripts/games/pyramid/home_kit.gd",
+  "scripts/games/speed/home_kit.gd",
+  "scripts/games/memory/home_kit.gd",
+  "scripts/games/tri_peaks/home_kit.gd",
+  "scripts/games/hearts/home_kit.gd",
+  "scripts/games/video_poker/home_kit.gd",
+  "scripts/games/sevens/home_kit.gd",
+  "scripts/games/rummy/home_kit.gd",
+  "scripts/games/truco/home_kit.gd",
+  "scripts/games/el_9/home_kit.gd",
+  "scripts/games/chinchon/home_kit.gd",
+  "scripts/games/hangman/home_kit.gd",
+  "scripts/games/wordle/home_kit.gd",
+  "scripts/games/word_search/home_kit.gd",
+  "scripts/games/crossword/home_kit.gd",
+  "scripts/games/anagrams/home_kit.gd",
+  "scripts/games/word_hunt/home_kit.gd",
+  "scripts/games/word_ladder/home_kit.gd",
+  "scripts/games/cryptogram/home_kit.gd",
+  "scripts/games/word_chain/home_kit.gd",
+  "scripts/games/word_wheel/home_kit.gd",
+  "scripts/games/snake/home_kit.gd",
+  "scripts/games/block_drop/home_kit.gd",
+  "scripts/games/paddle_ball/home_kit.gd",
+  "scripts/games/brick_breaker/home_kit.gd",
+  "scripts/games/bird_hop/home_kit.gd",
+  "scripts/games/alien_attack/home_kit.gd",
+  "scripts/games/frog_crossing/home_kit.gd",
+  "scripts/games/gem_match/home_kit.gd",
+  "scripts/games/simon/home_kit.gd",
+  "scripts/games/whack_a_mole/home_kit.gd",
+  "scripts/games/reaction_test/home_kit.gd",
+  "scripts/games/bubble_pop/home_kit.gd",
+  "scripts/games/rock_blaster/home_kit.gd",
+  "scripts/games/city_defense/home_kit.gd",
+  "scripts/games/maze_muncher/home_kit.gd",
+  "scripts/games/moon_lander/home_kit.gd",
+  "scripts/games/stack_tower/home_kit.gd",
+  "scripts/games/sky_hop/home_kit.gd",
+  "scripts/games/air_hockey/home_kit.gd",
+  "scripts/games/barrel_climb/home_kit.gd",
+  "scripts/games/cannon_duel/home_kit.gd",
+  "scripts/games/sky_archers/home_kit.gd",
+  "scripts/games/mini_golf/home_kit.gd",
+  "scripts/games/pool/home_kit.gd",
+  "scripts/games/tilt_maze/home_kit.gd",
+  "scripts/games/bug_chain/home_kit.gd",
+  "scripts/games/hover_duel/home_kit.gd",
+  "scripts/games/mini_golf_3d/home_kit.gd",
+  "scripts/games/ancient_assassins/home_kit.gd",
+  "scripts/games/sniper_hold/home_kit.gd",
+  "scripts/games/red_mist/home_kit.gd",
+  "scripts/games/archery/home_kit.gd",
+  "scripts/games/ball_run/home_kit.gd",
+  "scripts/games/tower_drop/home_kit.gd",
+  "scripts/games/bouncy_ball/home_kit.gd",
+  "scripts/games/tank_clash/home_kit.gd",
+  "scripts/games/wolf_pack/home_kit.gd",
+  "scripts/games/geometry_wars/home_kit.gd",
+  "scripts/games/star_runner/home_kit.gd",
+  "scripts/games/sky_raider/home_kit.gd",
+  "scripts/games/last_shift/home_kit.gd",
+  "scripts/games/turned/home_kit.gd",
+  "scripts/games/the_runner/home_kit.gd",
+  "scripts/games/crypt_crawler/home_kit.gd",
+  "scripts/games/wilson/home_kit.gd",
+  "scripts/games/ink_ninja/home_kit.gd",
+  "scripts/games/hesperia/home_kit.gd",
+  "scripts/games/yacht/home_kit.gd",
+  "scripts/games/farkle/home_kit.gd",
+  "scripts/games/liars_dice/home_kit.gd",
+  "scripts/games/shut_the_box/home_kit.gd",
+  "scripts/games/dominoes/home_kit.gd",
+  "scripts/games/pig/home_kit.gd",
+  "scripts/games/bunco/home_kit.gd",
+  "scripts/games/ship_captain_crew/home_kit.gd",
+  "scripts/games/party_spinner/home_kit.gd",
+  "scripts/games/charades/home_kit.gd",
+  "scripts/games/truth_or_dare/home_kit.gd",
+  "scripts/games/fortune_ball/home_kit.gd",
+  "scripts/games/spirit_board/home_kit.gd",
+  "scripts/games/fastest_finger/home_kit.gd",
+  "scripts/games/emoji_guess/home_kit.gd",
+  "scripts/games/who_am_i/home_kit.gd",
+  "scripts/games/tarot/home_kit.gd",
+  "scripts/games/hue_hunt/home_kit.gd",
+  "scripts/games/guess_person/home_kit.gd"
  ],
  "sleep:%s:%s|": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts/games/wilson/wilson_game.gd"
  ],
  "smotheredMate": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "spark kit": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts/games/wilson/wilson_engine.gd"
  ],
  "spend DNA on Growth": [
-  "scripts\\games\\evolution\\evolution_engine.gd"
+  "scripts/games/evolution/evolution_engine.gd"
  ],
  "sssssssssssssssssssssssssssssssssss..........aaaaaAA....eeeeeessssssssssssssssaa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "starter '%s' is not an item": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "studyMs": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+  "scripts/games/voodoo_iq/voodoo_iq_items.gd"
  ],
  "stuff is hard to read": [
-  "scripts\\games\\wilson\\wilson_slot.gd"
+  "scripts/games/wilson/wilson_slot.gd"
  ],
  "tap to remove": [
-  "scripts\\games\\rectangles\\rectangles_game.gd"
+  "scripts/games/rectangles/rectangles_game.gd"
  ],
  "tarot-day-%d": [
-  "scripts\\games\\tarot\\tarot_engine.gd"
+  "scripts/games/tarot/tarot_engine.gd"
  ],
  "the bonfire won't build": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts/games/wilson/wilson_data.gd"
  ],
  "the sea mist is weird": [
-  "scripts\\games\\wilson\\wilson_world.gd"
+  "scripts/games/wilson/wilson_world.gd"
  ],
  "trappedPiece": [
-  "scripts\\games\\chess\\chess_puzzle_bank.gd"
+  "scripts/games/chess/chess_puzzle_bank.gd"
  ],
  "truncated directory": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "try X and X": [
-  "scripts\\games\\creation\\creation_engine.gd"
+  "scripts/games/creation/creation_engine.gd"
  ],
  "uCCCCCCyyyyyyyyyyywwwwwwwuuuuuuuuuuuuuuuuuuuuyyyyyyyyyyyyyyyyyyyyyyyywwwwwwwuuuu": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "unsupported pack (format %d, flags %d)": [
-  "scripts\\common\\catalog.gd"
+  "scripts/common/catalog.gd"
  ],
  "uummmmmmmmmmmmmmmpcAAAzzzzwwccccccccccpppppmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "uuummmuummmmmmmmmppAAAzzzzwwccccccccccpmmmmmmuuuummmmmkkkkkkkkkkkkkkkkkkkkkkkkkk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "uuumuuuummmmmmmmmmpAAAzzzzwwcccpppppcppmmmmmuuuuummmmmmuuuuuuummmkkkkkkkkkkkkkkk": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "v%d_%s_%d_%d.png": [
-  "scripts\\games\\bug_chain\\bug_chain_game.gd"
+  "scripts/games/bug_chain/bug_chain_game.gd"
  ],
  "viralgamingservice@gmail.com": [
-  "scripts\\common\\brand.gd"
+  "scripts/common/brand.gd"
  ],
  "vvdwwwwwvvvvvAAAA....bbvvvvvvdddduuubbwwwwvvvvvvvAA...bbbvvdddvvvvwwbwwwdddvvvvv": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvvjjjjjjvvvgggeeeewwzAAAAzzzzzzeeeeeeeeeeeesseeewwwwwwwwwweessskkkkksssskfahhhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvvjjjjjvvvgggheeewwwzAAAAAzzzzzwwwwwweeeeeessseewwwwwwwwweeeeeessssskkkkkfaahhh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvvjjjjvvvggdhheewwwwzAAAAAzzzzzwwwwwweeeeeessseewwwwwwwwweeeeeeessskkkkkffqaahh": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvBABvvvvABvvBABvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvBABvvvvABvvBAvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv................Acc....cccccccccccccvvvvvv....": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv................Acc...eeeccccccccccvvvvvvv..aa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv..............aaAA....eeeeeesssccccvvvvvvv..aa": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvwwwwbbAAAAAAbAbb....bbvvvvbbbbuuuubbbwwwvvvvvvvAb..bbbbbvbbvvvvvwbbwwwdbvvvvvv": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "vvwwwwbbvvvvvAbAb....bbvvvvvbbbbbuuubbbwwwvvvvvvvAb...bbbvvbddvvvvwbbwwwdbbvvvvv": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "weather sense": [
-  "scripts\\games\\wilson\\wilson_data.gd",
-  "scripts\\games\\wilson\\wilson_engine.gd",
-  "scripts\\games\\wilson\\wilson_pastimes.gd",
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts/games/wilson/wilson_data.gd",
+  "scripts/games/wilson/wilson_engine.gd",
+  "scripts/games/wilson/wilson_pastimes.gd",
+  "scripts/games/wilson/wilson_quests.gd"
  ],
  "weekly-%d": [
-  "scripts\\games\\rectangles\\rectangles_game.gd"
+  "scripts/games/rectangles/rectangles_game.gd"
  ],
  "wolf_%s_%d": [
-  "scripts\\games\\wolf_pack\\wolf_pack_art.gd"
+  "scripts/games/wolf_pack/wolf_pack_art.gd"
  ],
  "wwwwwwwwwwwwbbbbbbbbbbbbbbbbbbbbbbbbbbbbbAbbbbbbbbbbbbbbbbbbwwwwwwwwwwwwwwwwwwww": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "xxxxrrrrrrrxxxxxrrrnppbbccccccbbbbnnxxxxxxxxxxxxxrrrrrrrrAbppppyyyyyyxrrrrxxrrrr": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "xyyyrrrrrrrxxxxxxxxnppbbcccbbbbbbbnnnnnnnnxxrrroooooooooooAoooyyyyyyrxrrrrxxrrrr": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+  "scripts/games/paint_numbers/paint_numbers_pictures.gd"
  ],
  "{\n \"schema_version\": 1,\n \"updated\": \"2026-10-12\",\n \"default_region\": \"AR\",\n \"emergency_note\": {\n  \"es\": \"Si hay peligro inmediato, llamá al 911.\",\n  \"en\": \"If there is immediate danger, call 911.\"\n },\n \"fallback\": {\n  \"label_es\": \"Líneas de ayuda en tu país\",\n  \"label_en\": \"Helplines in your country\",\n  \"url\": \"https://findahelpline.com\"\n },\n \"regions\": {\n  \"AR\": {\n   \"resources\": [\n    {\n     \"id\": \"ar_135\",\n     \"label_es\": \"Línea 135 — apoyo en crisis y prevención del suicidio\",\n     \"label_en\": \"Line 135 — crisis support and suicide prevention\",\n     \"dial\": \"135\",\n     \"free\": true,\n     \"note_es\": \"Funciona en Tucumán (línea provincial del Ministerio de Salud, todos los días) y en CABA/GBA (Centro de Asistencia al Suicida).\",\n     \"note_en\": \"Works in Tucumán (provincial Health Ministry line, every day) and in Buenos Aires city/area (Centro de Asistencia al Suicida).\",\n     \"provinces\": [\n      \"AR-T\",\n      \"AR-C\",\n      \"AR-B\"\n     ],\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://www.lagaceta.com.ar/nota/1053494/sociedad/llamadas-linea-asistencia-al-riesgo-suicida-se-duplicaron.html\",\n      \"https://findahelpline.com/organizations/linea-de-prevencion-del-suicidio-buenos-aires\"\n     ]\n    },\n    {\n     \"id\": \"ar_cas_national\",\n     \"label_es\": \"Centro de Asistencia al Suicida — desde todo el país\",\n     \"label_en\": \"Centro de Asistencia al Suicida — from anywhere in Argentina\",\n     \"dial\": \"0800 345 1435\",\n     \"dial_alt\": \"(011) 5275-1135\",\n     \"free\": null,\n     \"note_es\": \"El 0800 es para todo el país; el (011) 5275-1135 puede tener costo según tu operador.\",\n     \"note_en\": \"The 0800 number is nationwide; (011) 5275-1135 may have a cost depending on your carrier.\",\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://findahelpline.com/organizations/linea-de-prevencion-del-suicidio-buenos-aires\",\n      \"https://www.derechoenzapatillas.com/amp/2022/salud-mental-donde-buscar-ayuda/\"\n     ]\n    },\n    {\n     \"id\": \"ar_107_tuc\",\n     \"label_es\": \"107 — emergencias de salud (Tucumán)\",\n     \"label_en\": \"107 — health emergencies (Tucumán)\",\n     \"dial\": \"107\",\n     \"free\": true,\n     \"provinces\": [\n      \"AR-T\"\n     ],\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://www.lagaceta.com.ar/nota/1053494/sociedad/llamadas-linea-asistencia-al-riesgo-suicida-se-duplicaron.html\"\n     ]\n    },\n    {\n     \"id\": \"ar_911\",\n     \"label_es\": \"911 — emergencias\",\n     \"label_en\": \"911 — emergency services\",\n     \"dial\": \"911\",\n     \"free\": true,\n     \"verified_on\": null,\n     \"sources\": []\n    }\n   ]\n  }\n }\n}": [
-  "scripts\\common\\crisis_data.gd"
+  "scripts/common/crisis_data.gd"
  ]
 }

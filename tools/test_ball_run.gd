@@ -39,7 +39,8 @@ func _initialize() -> void:
 			fails += 1
 		# Heading stays within the forward half-plane (the road never doubles back).
 		var f: Vector3 = e.g_fwd
-		if absf(f.y) < 0.5 and f.z > 0.2:
+		# (Mid-loop or mid-helix the road points back on purpose: judge only between pieces.)
+		if absf(f.y) < 0.5 and f.z > 0.2 and not (e.last_piece in E.SPECIALS and not e.steps.is_empty()):
 			print("FAIL seed %d: road heads back (%s)" % [seed, f])
 			fails += 1
 	# Rows of blocks always leave a lane.
@@ -57,12 +58,14 @@ func _initialize() -> void:
 		if E.widest_free(rows[z]) < 2.0 * (E.BR + 0.2) / E.HW:
 			print("FAIL: blocked row at %s" % z)
 			fails += 1
-	# A ramp jump clears the widest ramp gap (10 m) at the slowest speed it can come at.
-	var flight := 2.0 * E.RAMP_V / E.GRAVITY * E.START_SPEED * 0.85 * 0.7
-	if flight < 6.0:
+	# A ramp jump clears the widest ramp gap (7 m) at the slowest speed it can come at:
+	# ramps start at 150 m, a speed trap takes 30% off. (Was START_SPEED * 0.85 * 0.7 vs 6 m:
+	# stale since the 2026-12-02 one-mode speeds.)
+	var flight: float = 2.0 * E.RAMP_V / E.GRAVITY * E.speed_at(150.0) * 0.7
+	if flight < 7.0:
 		print("FAIL: slowest ramp flight %.1f m" % flight)
 		fails += 1
-	for k in ["piece_loop", "piece_twist", "piece_jump", "piece_gap", "obj_saw", "obj_laser", "obj_boost", "obj_slow", "obj_shield", "obj_magnet", "obj_gate", "gem", "boost", "smash", "launch", "land"]:
+	for k in ["piece_loop", "piece_twist", "piece_cork", "piece_helix", "piece_twist2", "piece_loop2", "checkpoint", "piece_jump", "piece_gap", "obj_saw", "obj_laser", "obj_boost", "obj_slow", "obj_shield", "obj_magnet", "obj_gate", "gem", "boost", "smash", "launch", "land"]:
 		if not seen.has(k):
 			print("FAIL: never saw %s" % k)
 			fails += 1
