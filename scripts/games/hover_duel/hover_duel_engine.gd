@@ -16,9 +16,9 @@ const GW := 240
 const GH := 180
 ## World stretch (owner 2026-12-12: "x2.5-3 bigger, just zooming in"): the same 240x180 map, each cell 2.5x wider
 ## (was 8). Craft, shots and speeds keep their size, so hills, rivers and lakes are 2.5x bigger around them.
-const CELL := 20.0
-const W := GW * CELL          # 4800
-const H := GH * CELL          # 3600
+const CELL := 28.0
+const W := GW * CELL          # 6720
+const H := GH * CELL          # 5040
 const DT := 1.0 / 60.0
 const HOVER := 0.08           # how high above the ground a craft's shots fly (small bumps don't stop them)
 const CRAFT_R := 20.0
@@ -44,11 +44,11 @@ const GRIP := 4.0             # how fast sideways drift dies (1/s) on firm groun
 ## Hills as ramps (2026-12-12): the ground has a height in world units (HS per 1.0 of terrain
 ## height) and a craft keeps its own altitude. Crossing a crest fast, the ground falls away
 ## faster than gravity pulls the craft and it HOPS; it lands with a bounce, dust and a shake.
-const HS := 375.0                # was 150 on the 8-unit cells: x2.5 so slopes (and hops) feel the same on the stretched map
+const HS := 980.0                # was 150 on the 8-unit cells; x2.5 for the stretched map, x1.5 more for dramatic elevation (owner 2026-12-12)
 const GRAV := 1500.0
 const AIR_TURN := 0.6            # steering left while airborne
 const AIR_ACCEL := 0.5
-const MAX_AIR := 90.0           # highest a hop may climb above the ground
+const MAX_AIR := 170.0           # highest a hop may climb above the ground
 const HOP_MIN := 14.0            # altitude (units) above the ground that counts as airborne
 const BOOST_TIME := 1.1
 const BOOST_CD := 5.0
@@ -275,7 +275,7 @@ func _start_spots() -> Array:
 		var found := false
 		for ring in 40:
 			for k in 12:
-				var p := Vector2(W * c.x, H * c.y) + Vector2.RIGHT.rotated(TAU * k / 12.0) * ring * 45.0
+				var p := Vector2(W * c.x, H * c.y) + Vector2.RIGHT.rotated(TAU * k / 12.0) * ring * 60.0
 				if _open(p, CRAFT_R * 2.5):
 					best = p
 					found = true
@@ -420,7 +420,7 @@ func _drive(i: int, inp: Dictionary, dt: float) -> void:
 		var grad := Vector2(surface_at(c.p + Vector2(CELL, 0)) - surface_at(c.p - Vector2(CELL, 0)),
 			surface_at(c.p + Vector2(0, CELL)) - surface_at(c.p - Vector2(0, CELL))) / (2.0 * CELL)
 		var climb: float = grad.dot(c.v / sp)
-		top *= 1.0 - clampf(maxf(0.0, climb) * 55.0, 0.0, 0.3) + clampf(maxf(0.0, -climb) * 35.0, 0.0, 0.12)
+		top *= 1.0 - clampf(maxf(0.0, climb) * 77.0, 0.0, 0.3) + clampf(maxf(0.0, -climb) * 49.0, 0.0, 0.12)
 	c.v *= maxf(0.0, 1.0 - (0.35 if slick else DRAG) * dt)
 	if not slick and not air:
 		# Grip: sideways drift fades so the ship goes where its nose points.
@@ -477,7 +477,7 @@ func _wall_normal(p: Vector2) -> Vector2:
 func _hills(i: int, dt: float) -> void:
 	var c: Dictionary = crafts[i]
 	var gnd := surface_at(c.p) * HS
-	var follow: float = clampf((gnd - float(c.get("gnd", gnd))) / maxf(dt, 0.0001), -380.0, 380.0)
+	var follow: float = clampf((gnd - float(c.get("gnd", gnd))) / maxf(dt, 0.0001), -700.0, 700.0)
 	c.gnd = gnd
 	if c.air:
 		c.air_t += dt
@@ -489,16 +489,16 @@ func _hills(i: int, dt: float) -> void:
 		if c.zabs <= gnd:
 			var impact: float = float(c.vz) - follow     # how hard it comes down relative to the ground (negative)
 			c.zabs = gnd
-			if impact < -90.0:
+			if impact < -130.0:
 				# Bounce (owner 2026-12-12: "skidding across it, bouncing a bit"): keep a part of the
 				# fall as a smaller hop, shed a little speed (never enough to hamper flight).
 				c.vz = follow - impact * 0.4
-				c.v *= 0.965 if impact > -190.0 else 0.94
+				c.v *= 0.965 if impact > -280.0 else 0.94
 				events.append(["land", i, c.p, -impact])
 			else:
 				c.vz = follow
 				c.air = false
-				if impact < -110.0:
+				if impact < -160.0:
 					events.append(["land", i, c.p, -impact])
 	else:
 		c.vz = follow
@@ -510,11 +510,11 @@ func _hills(i: int, dt: float) -> void:
 		# Skid: flying fast over a slope, the hull skips along it in little hops and loses a hint
 		# of speed at each touch (a ship on a cushion, not on rails).
 		c.skid_t = maxf(0.0, float(c.get("skid_t", 0.0)) - dt)
-		var launching: bool = ahead < fall_z - 0.5 and follow > 130.0
-		if not launching and c.v.length() > 260.0 and absf(follow) > 75.0 and c.skid_t <= 0.0:
+		var launching: bool = ahead < fall_z - 0.5 and follow > 180.0
+		if not launching and c.v.length() > 260.0 and absf(follow) > 105.0 and c.skid_t <= 0.0:
 			c.skid_t = 0.22
 			c.air = true
-			c.vz = follow + 150.0
+			c.vz = follow + 200.0
 			c.air_t = 0.0
 			c.v *= 0.985
 			events.append(["skid", i, c.p, c.v.length()])
@@ -523,7 +523,7 @@ func _hills(i: int, dt: float) -> void:
 			c.air = true
 			c.vz = follow
 			c.air_t = 0.0
-			if follow > 200.0:
+			if follow > 280.0:
 				events.append(["hop", i, c.p, follow])
 	c.zh = maxf(0.0, c.zabs - gnd)
 	if c.air and c.zh < 1.0 and c.vz <= 0.0:

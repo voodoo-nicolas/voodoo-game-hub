@@ -92,6 +92,9 @@ var rings: Array = []         # [pos, max radius, age, colour, life] expanding s
 var flashes: Array = []       # [pos, angle, age] muzzle flashes
 var motes: Array = []         # [pos, vel, phase, size] drifting dust / snow / embers
 var props: Array = []         # [pos, r, kind, crown, highlight] trees / rocks / cacti on the ground (2026-12-12: world fixed marks, so speed reads)
+var debris: Array = []        # [pos, vel, life, size, colour, angle, spin] leaves, twigs, shards, chips
+var fog: Array = []           # [pos, radius, phase, strength] ground mist banks that part around the craft
+var prop_grid: Dictionary = {}   # Vector2i cell (160 units) -> indices into props, so a craft finds what it touches
 var dust: Array = []          # [pos, age, vel, size, colour] dust puffs from landings and low fast flying
 var streaks: Array = []       # [pos, life] world-fixed specks that smear into speed lines
 var contrail: Array = [[], []]   # per craft: recent positions for the ribbon behind it
@@ -883,6 +886,10 @@ func _process(delta: float) -> void:
 const DUST := {"valley": Color(0.62, 0.55, 0.38), "isles": Color(0.72, 0.72, 0.68), "highlands": Color(0.62, 0.56, 0.46),
 	"desert": Color(0.88, 0.74, 0.46), "glacier": Color(0.92, 0.96, 1.0), "volcano": Color(0.36, 0.31, 0.29)}
 
+## Ground mist colour (alpha = strength) per land.
+const FOG := {"valley": Color(0.86, 0.93, 0.9, 0.16), "isles": Color(0.9, 0.95, 1.0, 0.15), "highlands": Color(0.84, 0.88, 0.92, 0.17),
+	"desert": Color(0.95, 0.82, 0.58, 0.13), "glacier": Color(0.82, 0.92, 1.0, 0.2), "volcano": Color(0.35, 0.3, 0.3, 0.2)}
+
 ## Speed feel (2026-12-12): dust behind low fast craft, a ribbon behind each craft, and world-fixed
 ## specks that the moving camera smears into speed lines.
 func _tick_speed_fx(delta: float) -> void:
@@ -905,6 +912,7 @@ func _tick_speed_fx(delta: float) -> void:
 		ct.append([c.p, c.zh, c.boost_t > 0.0])
 		if ct.size() > 22:
 			ct.pop_front()
+	_tick_props(delta)
 	# Speed specks: keep ~50 in view; they stand still in the world, so the moving camera streaks them.
 	var lo := cam - size / zoom / 2.0
 	var hi := cam + size / zoom / 2.0
@@ -913,6 +921,86 @@ func _tick_speed_fx(delta: float) -> void:
 	streaks = streaks.filter(func(sk): return sk[1] > 0.0 and sk[0].x > lo.x - 60.0 and sk[0].x < hi.x + 60.0 and sk[0].y > lo.y - 60.0 and sk[0].y < hi.y + 60.0)
 	while streaks.size() < 50:
 		streaks.append([Vector2(randf_range(lo.x, hi.x), randf_range(lo.y, hi.y)), randf_range(0.5, 1.3)])
+
+## Vegetation and debris (2026-12-12): a craft skimming low crushes the trees, pines, cacti and ice
+## blocks it flies through (they stay down: a scar and a stump) and throws leaves, twigs and
+## shards; blasts flatten everything around them; spray over water, embers over lava.
+func _tick_props(delta: float) -> void:
+	for d in debris:
+		d[1] *= 0.95
+		d[0] += d[1] * delta
+		d[2] -= delta
+		d[5] += d[6] * delta
+	debris = debris.filter(func(d): return d[2] > 0.0)
+	var liquid_lava: bool = engine.theme.liquid == "lava"
+	for i in 2:
+		var c: Dictionary = engine.crafts[i]
+		if not c.alive:
+			continue
+		var sp: float = c.v.length()
+		if c.zh < 50.0 and sp > 120.0:
+			_crush_near(c.p + c.v * 0.02, 22.0 * CRAFT_SCALE * 0.7, c.v)
+		if not c.air and sp > 250.0 and engine.is_liquid(c.p) and randf() < 0.6:
+			var back: Vector2 = -c.v / sp
+			if liquid_lava:
+				_burst(c.p + back * 10.0, Color(1.0, 0.55, 0.2), 1)
+			else:
+				dust.append([c.p + back * 14.0 + Vector2(randf_range(-10, 10), randf_range(-10, 10)), 0.0, back * randf_range(30.0, 90.0) + Vector2(randf_range(-50, 50), randf_range(-50, 50)), randf_range(0.5, 0.9), Color(0.85, 0.94, 1.0)])
+
+func _blast_props(at: Vector2, radius: float) -> void:
+	var cells := int(ceil(radius / 160.0))
+	var gx := int(at.x / 160.0)
+	var gy := int(at.y / 160.0)
+	for ox in range(-cells, cells + 1):
+		for oy in range(-cells, cells + 1):
+			for pi in prop_grid.get(Vector2i(gx + ox, gy + oy), []):
+				var pr: Array = props[pi]
+				if pr[5] or int(pr[2]) == 2:
+					continue
+				var off: Vector2 = pr[0] - at
+				if off.length() < radius:
+					_crush(pr, off.normalized() * 700.0)
+
+func _crush_near(at: Vector2, reach: float, dir: Vector2) -> void:
+	var gx := int(at.x / 160.0)
+	var gy := int(at.y / 160.0)
+	for ox in range(-1, 2):
+		for oy in range(-1, 2):
+			for pi in prop_grid.get(Vector2i(gx + ox, gy + oy), []):
+				var pr: Array = props[pi]
+				if pr[5] or int(pr[2]) == 2:
+					continue
+				if (pr[0] as Vector2).distance_squared_to(at) < (reach + pr[1]) * (reach + pr[1]):
+					_crush(pr, dir)
+
+func _crush(pr: Array, dir: Vector2) -> void:
+	pr[5] = true
+	var pos: Vector2 = pr[0]
+	var kind := int(pr[2])
+	var push: Vector2 = dir * 0.35
+	var n := 9 if kind == 1 else 7
+	for q in n:
+		var ang := randf() * TAU
+		var v: Vector2 = push + Vector2.RIGHT.rotated(ang) * randf_range(40.0, 210.0)
+		var col: Color = pr[3]
+		var sz := randf_range(3.0, 6.0)
+		match kind:
+			0, 1:
+				col = (pr[4] as Color) if randf() < 0.4 else col
+				if randf() < 0.3:
+					col = Color(0.4, 0.28, 0.16)      # twig
+					sz = randf_range(5.0, 9.0)
+			3:
+				col = (pr[3] as Color).lightened(randf() * 0.3)
+			4:
+				col = Color(0.85, 0.96, 1.0)
+				sz = randf_range(4.0, 8.0)
+		debris.append([pos + Vector2.RIGHT.rotated(ang) * float(pr[1]) * 0.3, v, randf_range(0.7, 1.5), sz, col, randf() * TAU, randf_range(-9.0, 9.0)])
+	if debris.size() > 420:
+		debris = debris.slice(debris.size() - 420)
+	var dcol: Color = DUST.get(engine.theme_id, DUST.valley)
+	for q in 2:
+		dust.append([pos, 0.0, push * 0.4 + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(20.0, 70.0), randf_range(0.6, 1.0), dcol])
 
 ## Timers of the look layer: shock rings, muzzle flashes, drifting motes, the
 ## pale damage part of the health bars, the camera punch.
@@ -1013,6 +1101,7 @@ func _handle_events(evs: Array) -> void:
 					wall_sfx_t = 0.25
 			"boom":
 				booms.append([e[1], e[2], 0.0])
+				_blast_props(e[1], 130.0 * e[2])
 				_scorch(e[1], 22.0 * e[2])
 				_burst(e[1], Color("ff8a2a"), int(14 * e[2]))
 				_burst(e[1], Color(1.0, 0.9, 0.6), int(6 * e[2]))
@@ -1066,7 +1155,7 @@ func _update_camera(delta: float) -> void:
 	var fit := minf(size.x / span.x, size.y / span.y)
 	var whole := minf(size.x / E.W, size.y / E.H)
 	var zmax := 1.0 * minf(size.y, size.x) / 600.0
-	var zfloor := maxf(whole, maxf(size.x / 2000.0, size.y / 1500.0)) if duo else maxf(whole, maxf(size.x / 1300.0, size.y / 960.0))
+	var zfloor := maxf(whole, maxf(size.x / 2300.0, size.y / 1700.0)) if duo else maxf(whole, maxf(size.x / 1300.0, size.y / 960.0))
 	var want := clampf(fit, zfloor, zmax)
 	var speed_f := clampf(me.v.length() / 800.0, 0.0, 1.0)
 	want *= 1.0 - 0.07 * speed_f           # a hair wider when flat out, to see what is coming
@@ -1195,6 +1284,7 @@ func _rebuild_terrain() -> void:
 		terrain.queue_redraw()
 	_make_props()
 	dust = []
+	debris = []
 	streaks = []
 	contrail = [[], []]
 
@@ -1202,12 +1292,12 @@ func _rebuild_terrain() -> void:
 ## the map so a battle always looks the same. They are what makes speed readable from above.
 ## kind: 0 round tree, 1 pine, 2 rock, 3 cactus, 4 ice block.
 const PROP_STYLE := {
-	"valley": {"n": 2600, "kinds": [[0, 5.0, Color("2f6a22"), Color("5fa23a")], [0, 3.0, Color("3d7a2a"), Color("7cbd4a")], [2, 2.0, Color("6c6d68"), Color("a4a59c")]]},
-	"isles": {"n": 2000, "kinds": [[0, 3.0, Color("3f7a3a"), Color("78b45a")], [2, 5.0, Color("77786f"), Color("b0b0a4")]]},
-	"highlands": {"n": 2600, "kinds": [[1, 5.0, Color("27472f"), Color("4b7a49")], [2, 4.0, Color("6f685c"), Color("a89f90")]]},
-	"desert": {"n": 1900, "kinds": [[3, 3.0, Color("3f7a3a"), Color("79b05a")], [2, 5.0, Color("8a6a48"), Color("c19b6c")]]},
-	"glacier": {"n": 2400, "kinds": [[1, 4.0, Color("4f8078"), Color("f4fafc")], [4, 4.0, Color("a9cde0"), Color("f2fbff")], [2, 1.0, Color("6d7c88"), Color("b4c2cc")]]},
-	"volcano": {"n": 2100, "kinds": [[2, 6.0, Color("2a2420"), Color("6a5a50")], [2, 2.0, Color("4a2418"), Color("c8481a")]]},
+	"valley": {"n": 4200, "kinds": [[0, 5.0, Color("2f6a22"), Color("5fa23a")], [0, 3.0, Color("3d7a2a"), Color("7cbd4a")], [2, 2.0, Color("6c6d68"), Color("a4a59c")]]},
+	"isles": {"n": 3200, "kinds": [[0, 3.0, Color("3f7a3a"), Color("78b45a")], [2, 5.0, Color("77786f"), Color("b0b0a4")]]},
+	"highlands": {"n": 4200, "kinds": [[1, 5.0, Color("27472f"), Color("4b7a49")], [2, 4.0, Color("6f685c"), Color("a89f90")]]},
+	"desert": {"n": 3000, "kinds": [[3, 3.0, Color("3f7a3a"), Color("79b05a")], [2, 5.0, Color("8a6a48"), Color("c19b6c")]]},
+	"glacier": {"n": 3800, "kinds": [[1, 4.0, Color("4f8078"), Color("f4fafc")], [4, 4.0, Color("a9cde0"), Color("f2fbff")], [2, 1.0, Color("6d7c88"), Color("b4c2cc")]]},
+	"volcano": {"n": 3400, "kinds": [[2, 6.0, Color("2a2420"), Color("6a5a50")], [2, 2.0, Color("4a2418"), Color("c8481a")]]},
 }
 
 func _make_props() -> void:
@@ -1239,8 +1329,26 @@ func _make_props() -> void:
 		var r := rg.randf_range(8.0, 16.0) * (1.25 if int(pick[0]) == 1 else 1.0)
 		if int(pick[0]) == 2:
 			r = rg.randf_range(5.0, 13.0)
-		props.append([pp, r, int(pick[0]), (pick[2] as Color).lerp(Color.BLACK, rg.randf() * 0.2), pick[3]])
+		props.append([pp, r, int(pick[0]), (pick[2] as Color).lerp(Color.BLACK, rg.randf() * 0.2), pick[3], false])
 	props.sort_custom(func(a, b): return a[0].y < b[0].y)
+	prop_grid = {}
+	for pi in props.size():
+		var gk := Vector2i(int(props[pi][0].x / 160.0), int(props[pi][0].y / 160.0))
+		if not prop_grid.has(gk):
+			prop_grid[gk] = []
+		prop_grid[gk].append(pi)
+	# Ground mist: soft banks, mostly low in the basins, that drift slowly and part around the craft.
+	fog = []
+	var ftries := 0
+	while fog.size() < 150 and ftries < 1500:
+		ftries += 1
+		var fp := Vector2(rg.randf_range(80.0, E.W - 80.0), rg.randf_range(80.0, E.H - 80.0))
+		var fh: float = engine.height_at(fp)
+		if fh >= engine.theme.rock - 0.03:
+			continue
+		var low: bool = fh < engine.theme.sea + (engine.theme.rock - engine.theme.sea) * 0.4
+		if low or rg.randf() < 0.12:
+			fog.append([fp, rg.randf_range(200.0, 420.0), rg.randf() * TAU, rg.randf_range(0.6, 1.0)])
 
 func _disc() -> Texture2D:
 	if disc_tex == null:
@@ -1266,6 +1374,11 @@ func _draw_props(c: CanvasItem) -> void:
 		var r: float = pr[1] * k
 		var crown: Color = pr[3]
 		var lite: Color = pr[4]
+		if pr[5]:
+			# Crushed: a dark scar and a splintered stump where it stood.
+			c.draw_texture_rect(dt, Rect2(sp - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8), false, Color(0.06, 0.05, 0.03, 0.34))
+			c.draw_texture_rect(dt, Rect2(sp - Vector2(r, r) * 0.3, Vector2(r, r) * 0.6), false, Color(0.33, 0.24, 0.15, 0.85))
+			continue
 		match int(pr[2]):
 			0:
 				c.draw_texture_rect(dt, Rect2(sp + Vector2(r * 0.55, r * 0.75) - Vector2(r, r) * 1.05, Vector2(r, r) * 2.1), false, Color(0, 0, 0, 0.28))
@@ -1475,6 +1588,26 @@ func _draw_field() -> void:
 	for d in dust:
 		var da: float = clampf(d[1] / 0.9, 0.0, 1.0)
 		_soft(c, _w2s(d[0]), (6.0 + 26.0 * da) * float(d[3]) * k, Color(d[4], 0.5 * (1.0 - da) * (1.0 - da)))
+	# Debris: leaves, twigs, ice shards and chips thrown up by crushed vegetation.
+	for d in debris:
+		var dsp := _w2s(d[0])
+		var dl: float = clampf(d[2] / 0.5, 0.0, 1.0)
+		var dv: Vector2 = Vector2.RIGHT.rotated(d[5]) * float(d[3]) * k * 0.5
+		c.draw_line(dsp - dv, dsp + dv, Color(d[4], dl), maxf(1.6, float(d[3]) * 0.4 * k))
+	# Ground mist: soft banks drifting over the low ground; they thin out where a craft passes.
+	var fcol: Color = FOG.get(engine.theme_id, FOG.valley)
+	var flo := cam - size / zoom / 2.0
+	var fhi := cam + size / zoom / 2.0
+	for fb in fog:
+		var fr: float = fb[1]
+		var fpos: Vector2 = fb[0] + Vector2(sin(engine.time * 0.09 + fb[2]), cos(engine.time * 0.07 + fb[2] * 1.3)) * 50.0
+		if fpos.x < flo.x - fr or fpos.x > fhi.x + fr or fpos.y < flo.y - fr or fpos.y > fhi.y + fr:
+			continue
+		var fa: float = fcol.a * float(fb[3])
+		for cr in engine.crafts:
+			if cr.alive:
+				fa *= clampf(fpos.distance_to(cr.p) / (fr * 0.55), 0.35, 1.0)
+		_soft(c, _w2s(fpos), fr * k, Color(fcol, fa))
 	# Pickups.
 	for pk in engine.pickups:
 		var p := _w2s(pk.p)
@@ -1569,7 +1702,30 @@ func _design(type: String) -> Dictionary:
 	var inner: Array = []
 	for v in hull:
 		inner.append(Vector2(v.x * 0.72 - 2.0, v.y * 0.62))
-	var out := {"hull": hull, "noz": noz, "inner": inner, "nose": float(half[0][0])}
+	# Detail data (2026-12-12 ship pass): wing tip, panel seams, wing edge, heavy or fast build.
+	var wing := Vector2.ZERO
+	var wing_i := 0
+	for hi in half.size():
+		if float(half[hi][1]) > wing.y:
+			wing = Vector2(half[hi][0], half[hi][1])
+			wing_i = hi
+	var seams: Array = []
+	for fx in [-0.55, -0.15, 0.3]:
+		var xx: float = float(half[0][0]) * fx
+		var wmax := 0.0
+		for hi in range(half.size() - 1):
+			var x0: float = half[hi][0]
+			var x1: float = half[hi + 1][0]
+			if (x0 - xx) * (x1 - xx) <= 0.0 and x0 != x1:
+				wmax = maxf(wmax, lerpf(float(half[hi][1]), float(half[hi + 1][1]), (xx - x0) / (x1 - x0)))
+		if wmax > 3.0:
+			seams.append([Vector2(xx, -wmax * 0.8), Vector2(xx, wmax * 0.8)])
+	var edges: Array = []
+	for hi in range(1, wing_i + 1):
+		edges.append([Vector2(half[hi - 1][0] * 0.9, half[hi - 1][1] * 0.9), Vector2(half[hi][0] * 0.9, half[hi][1] * 0.9)])
+		edges.append([Vector2(half[hi - 1][0] * 0.9, -half[hi - 1][1] * 0.9), Vector2(half[hi][0] * 0.9, -half[hi][1] * 0.9)])
+	var out := {"hull": hull, "noz": noz, "inner": inner, "nose": float(half[0][0]), "wing": wing, "seams": seams, "edges": edges,
+		"heavy": type in ["barge", "bulwark", "aegis", "warden"], "fast": type in ["gnat", "comet", "wraith", "phantom", "viper", "stingray"]}
 	_design_cache[type] = out
 	return out
 
@@ -1638,8 +1794,65 @@ func _draw_craft(c: CanvasItem, p: Vector2, a: float, k: float, col: Color, t: f
 	rim.append(rim[0])
 	c.draw_polyline(rim, Color(1, 1, 1, 0.28), maxf(1.0, 0.7 * s), true)
 	_soft(c, p + SUN_2D * 6.0 * s, 4.0 * s, Color(1, 1, 1, 0.55))
+	_draw_craft_detail(c, p, a, s, col, t, d, thrust, flash)
 	if shield:
 		c.draw_arc(p, 38.0 * s, 0.0, TAU, 40, Color(0.4, 0.85, 1.0, 0.5 + 0.3 * sin(t * 10.0)), maxf(2.0, 3.0 * s), true)
+
+## Ship detail (2026-12-12 ship pass): panel seams, a team-colour spine and wing edges, intakes,
+## nose cannons, wing pods and plates on the heavy builds, fins on the fast ones, blinking
+## wingtip lights, a framed canopy with a glass sheen and engine bells with a heat ring.
+func _draw_craft_detail(c: CanvasItem, p: Vector2, a: float, s: float, col: Color, t: float, d: Dictionary, thrust: float, flash: bool) -> void:
+	var nose: float = d.nose
+	var wing: Vector2 = d.wing
+	var lw := maxf(1.0, 0.8 * s)
+	var dark := Color(0.05, 0.06, 0.09, 0.34)
+	var accent := col.lightened(0.25)
+	if flash:
+		accent = Color.WHITE
+	# Panel seams across the hull and a spine down its middle.
+	for sm in d.seams:
+		c.draw_line(p + (sm[0] as Vector2).rotated(a) * s, p + (sm[1] as Vector2).rotated(a) * s, dark, lw)
+	c.draw_line(p + Vector2(-nose * 0.75, 0).rotated(a) * s, p + Vector2(nose * 0.15, 0).rotated(a) * s, Color(accent, 0.7), maxf(1.4, 1.6 * s))
+	# Team-colour leading edges on the wings.
+	for e in d.edges:
+		c.draw_line(p + (e[0] as Vector2).rotated(a) * s, p + (e[1] as Vector2).rotated(a) * s, Color(accent, 0.85), maxf(1.4, 1.5 * s))
+	# Nose cannons: two barrels with a muzzle.
+	for sg in [-1.0, 1.0]:
+		var b0 := Vector2(nose * 0.62, sg * 3.6)
+		var b1 := Vector2(nose + 2.0, sg * 3.2)
+		c.draw_line(p + b0.rotated(a) * s, p + b1.rotated(a) * s, Color(0.16, 0.17, 0.2), maxf(1.6, 1.9 * s))
+		_soft(c, p + b1.rotated(a) * s, 1.3 * s, Color(0.9, 0.95, 1.0, 0.8))
+	# Air intakes beside the canopy.
+	for sg in [-1.0, 1.0]:
+		var ix := nose * 0.12
+		c.draw_line(p + Vector2(ix + 5.0, sg * 5.5).rotated(a) * s, p + Vector2(ix - 6.0, sg * 6.5).rotated(a) * s, Color(0.04, 0.05, 0.07, 0.8), maxf(2.0, 2.8 * s))
+		c.draw_line(p + Vector2(ix + 3.0, sg * 5.8).rotated(a) * s, p + Vector2(ix - 5.0, sg * 6.6).rotated(a) * s, Color(1, 1, 1, 0.18), maxf(1.0, 0.8 * s))
+	# Canopy frame and glass sheen over the existing blue glass.
+	var cx := nose * 0.45
+	c.draw_line(p + Vector2(cx - 1.0, -3.2).rotated(a) * s, p + Vector2(cx - 1.0, 3.2).rotated(a) * s, Color(0.08, 0.1, 0.14, 0.7), maxf(1.0, 0.9 * s))
+	c.draw_line(p + Vector2(cx - 7.0, 0.0).rotated(a) * s, p + Vector2(cx + 5.0, 0.0).rotated(a) * s, Color(0.08, 0.1, 0.14, 0.55), maxf(1.0, 0.7 * s))
+	_soft(c, p + Vector2(cx + 2.5, -1.4).rotated(a) * s, 1.8 * s, Color(0.75, 0.95, 1.0, 0.55))
+	# Weapon pods and plates on the heavy builds, tail fins on the fast ones.
+	if d.heavy:
+		for sg in [-1.0, 1.0]:
+			var pp := p + Vector2(wing.x * 0.6, sg * wing.y * 0.82).rotated(a) * s
+			_soft(c, pp, 3.3 * s, Color(0.1, 0.11, 0.14))
+			_soft(c, pp + SUN_2D * 1.0 * s, 1.8 * s, Color(0.6, 0.64, 0.7, 0.9))
+			for q in 3:
+				_soft(c, p + Vector2(-nose * 0.4 + float(q) * 7.0, sg * wing.y * 0.4).rotated(a) * s, 1.1 * s, Color(0.78, 0.8, 0.85, 0.7))
+	elif d.fast:
+		for sg in [-1.0, 1.0]:
+			c.draw_line(p + Vector2(-nose * 0.7, sg * 4.0).rotated(a) * s, p + Vector2(-nose * 1.05, sg * 9.0).rotated(a) * s, Color(accent, 0.9), maxf(1.6, 2.0 * s))
+	# Wingtip lights, blinking out of step.
+	for sg in [-1.0, 1.0]:
+		var on := 0.5 + 0.5 * sin(t * 6.0 + sg * 1.6)
+		_soft(c, p + Vector2(wing.x, sg * wing.y).rotated(a) * s, (2.0 + 1.6 * on) * s, Color(1.0, 0.35, 0.3, 0.35 + 0.5 * on) if sg < 0.0 else Color(0.4, 1.0, 0.5, 0.35 + 0.5 * on))
+	# Engine bells: a light ring round the dark mouth, hot when thrusting.
+	for q in d.noz:
+		var nz: Vector2 = p + (q as Vector2).rotated(a) * s
+		c.draw_arc(nz, 4.6 * s, 0.0, TAU, 12, Color(0.78, 0.8, 0.86, 0.8), maxf(1.0, 0.9 * s))
+		if thrust > 0.3:
+			c.draw_arc(nz, 5.4 * s, 0.0, TAU, 12, Color(1.0, 0.55, 0.2, 0.5 * thrust), maxf(1.0, 1.1 * s))
 
 ## A soft round blob (one textured quad: draw_circle costs ~100 us per call
 ## in Godot 4.7, a texture rect ~0.5 us). Used for smoke, glow, explosions.
