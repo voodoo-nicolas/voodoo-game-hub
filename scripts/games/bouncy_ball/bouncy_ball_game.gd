@@ -311,6 +311,12 @@ func _process(delta: float) -> void:
 		sp[2] += delta
 	splats = splats.filter(func(sp): return sp[2] < 2.0)
 	if started and mode == "reloaded":
+		_music_tension(climb.progress(), delta)
+	elif started:
+		_music_tension(engine.best_y / 30.0, delta)
+	else:
+		_music_tension(0.0, delta)
+	if started and mode == "reloaded":
 		_climb_step(delta)
 	elif started and not engine.over:
 		var ev: Array = engine.step(minf(delta, 0.04))
@@ -337,6 +343,38 @@ func _process(delta: float) -> void:
 						_game_over()
 		_update()
 	field.queue_redraw()
+
+## Music that builds as you climb (owner 2026-12-12: "more suspenseful/quick as you get
+## higher"): the shared library's lively track turns techno past 60% of the way up, and the
+## track plays faster and higher, up to +14%, the closer you get to the top. Back to normal
+## on the Landing and when the scene leaves (the Music autoload is shared with the hub).
+var tension := 0.0
+var music_fast := false
+
+func _music_tension(want: float, dt: float) -> void:
+	tension = lerpf(tension, clampf(want, 0.0, 1.0), minf(1.0, dt * 1.5))
+	var m = get_node_or_null("/root/Music")
+	if m == null:
+		return
+	var fast := music_fast
+	if tension > 0.6:
+		fast = true
+	elif tension < 0.45:
+		fast = false
+	if fast != music_fast:
+		music_fast = fast
+		_music("techno" if fast else "lively")
+	_music_pitch(m, 1.0 + 0.14 * tension)
+
+func _music_pitch(m: Node, ps: float) -> void:
+	for c in m.get_children():
+		if c is AudioStreamPlayer:
+			(c as AudioStreamPlayer).pitch_scale = ps
+
+func _exit_tree() -> void:
+	var m = get_node_or_null("/root/Music")
+	if m:
+		_music_pitch(m, 1.0)
 
 func _climb_step(delta: float) -> void:
 	var ev: Array = climb.step(minf(delta, 0.04))
@@ -462,9 +500,17 @@ func _draw_field() -> void:
 		var c2: Color = PAD_COLORS[int(p.col)]
 		var tl := _w2s(Vector2(p.x - p.w * 0.5, p.y))
 		var rr := Rect2(tl, Vector2(p.w * w, 18.0))
-		field.draw_rect(Rect2(rr.position + Vector2(4, 6), rr.size), Color(0, 0, 0, 0.25))
-		field.draw_rect(rr, c2.darkened(0.15))
-		field.draw_rect(Rect2(rr.position, Vector2(rr.size.x, 5)), c2.lightened(0.3))
+		# field.draw_rect(Rect2(rr.position + Vector2(4, 6), rr.size), Color(0, 0, 0, 0.25))
+		# field.draw_rect(rr, c2.darkened(0.15))
+		# field.draw_rect(Rect2(rr.position, Vector2(rr.size.x, 5)), c2.lightened(0.3))
+		# A block with depth (owner 2026-12-12: "not just a flat plane"): a lit top seen from
+		# a little above, the front face, a dark bottom edge and a soft shadow.
+		var dep := 12.0
+		field.draw_rect(Rect2(rr.position + Vector2(6, 10), rr.size), Color(0, 0, 0, 0.22))
+		field.draw_colored_polygon(PackedVector2Array([tl, tl + Vector2(rr.size.x, 0), tl + Vector2(rr.size.x - dep * 0.6, -dep), tl + Vector2(dep * 0.6, -dep)]), c2.lightened(0.25))
+		field.draw_rect(rr, c2.darkened(0.12))
+		field.draw_rect(Rect2(rr.position + Vector2(0, rr.size.y - 5), Vector2(rr.size.x, 5)), c2.darkened(0.45))
+		field.draw_line(tl, tl + Vector2(rr.size.x, 0), c2.lightened(0.55), 2.0)
 		_mark(rr.get_center() + Vector2(0, 2), int(p.col), Color(1, 1, 1, 0.75), 6.0)
 		if p.cracked:
 			var cx := rr.get_center().x
@@ -480,7 +526,11 @@ func _draw_field() -> void:
 	var bc: Color = PAD_COLORS[engine.color]
 	field.draw_circle(bp, br * 1.5, Color(bc, 0.2))
 	field.draw_circle(bp, br, bc)
+	# Shading: a darker lower-right, a soft lit area, then the shine (2026-12-12).
+	field.draw_circle(bp + Vector2(br, br) * 0.18, br * 0.82, bc.darkened(0.25))
+	field.draw_circle(bp - Vector2(br, br) * 0.12, br * 0.72, bc)
 	field.draw_circle(bp - Vector2(br, br) * 0.3, br * 0.35, Color(1, 1, 1, 0.85))
+	field.draw_arc(bp, br, 0, TAU, 24, bc.darkened(0.5), 2.0)
 	_mark(bp, engine.color, Color(1, 1, 1, 0.8), br * 0.35)
 	if saves > 0:
 		field.draw_line(Vector2(ox, s.y - 6), Vector2(ox + w, s.y - 6), Color(1, 1, 1, 0.5), 3.0)
@@ -554,14 +604,39 @@ func _music(style: String) -> void:
 	if m:
 		m.play(style, self, 0, 1.5)
 ## Ball skins: body + band colour. The first is free.
+## [2026-12-12] Owner: "make the balls look better", "give more options for the balls".
+## "pat" = a pattern drawn by the world's BALL_SHADER (World.PATTERNS); ids are saved: only
+## add at the end. The first seven kept their ids and prices, now with patterns.
 const BALLS := [
-	{"id": "beach", "name": "Beach Ball", "cost": 0, "a": Color("ff3b3b"), "b": Color("ffffff")},
-	{"id": "ocean", "name": "Ocean", "cost": 30, "a": Color("2f8fff"), "b": Color("bff3ff")},
-	{"id": "lime", "name": "Lime", "cost": 30, "a": Color("8fe03a"), "b": Color("2d5a10")},
-	{"id": "berry", "name": "Berry", "cost": 40, "a": Color("c42b8a"), "b": Color("ffd1ec")},
-	{"id": "lava", "name": "Lava", "cost": 50, "a": Color("2a0f0a"), "b": Color("ff5a1f")},
-	{"id": "galaxy", "name": "Galaxy", "cost": 70, "a": Color("3b1a7a"), "b": Color("ffe66b")},
-	{"id": "gold", "name": "Solid Gold", "cost": 120, "a": Color("ffd23d"), "b": Color("b8860b")},
+	{"id": "beach", "name": "Beach Ball", "cost": 0, "a": Color("ff3b3b"), "b": Color("ffffff"), "pat": "beach"},
+	{"id": "ocean", "name": "Ocean", "cost": 30, "a": Color("2f8fff"), "b": Color("bff3ff"), "pat": "stripes"},
+	{"id": "lime", "name": "Lime", "cost": 30, "a": Color("8fe03a"), "b": Color("2d5a10"), "pat": "band"},
+	{"id": "berry", "name": "Berry", "cost": 40, "a": Color("c42b8a"), "b": Color("ffd1ec"), "pat": "dots"},
+	{"id": "lava", "name": "Lava", "cost": 50, "a": Color("2a0f0a"), "b": Color("ff5a1f"), "pat": "lava"},
+	{"id": "galaxy", "name": "Galaxy", "cost": 70, "a": Color("3b1a7a"), "b": Color("ffe66b"), "pat": "galaxy"},
+	{"id": "gold", "name": "Solid Gold", "cost": 120, "a": Color("ffd23d"), "b": Color("b8860b"), "pat": "metal"},
+	{"id": "soccer", "name": "Soccer Ball", "cost": 60, "a": Color("f4f4f4"), "b": Color("151515"), "pat": "soccer"},
+	{"id": "basket", "name": "Basketball", "cost": 60, "a": Color("e8741e"), "b": Color("1a0f08"), "pat": "basket"},
+	{"id": "eight", "name": "Eight Ball", "cost": 80, "a": Color("0a0a0a"), "b": Color("7ff6ff"), "pat": "eight"},
+	{"id": "checker", "name": "Checkers", "cost": 80, "a": Color("ffffff"), "b": Color("e0203a"), "pat": "checker"},
+	{"id": "melon", "name": "Watermelon", "cost": 90, "a": Color("1f5a1a"), "b": Color("7fd04a"), "pat": "melon"},
+	{"id": "eye", "name": "Eyeball", "cost": 100, "a": Color("f6f2ea"), "b": Color("2bb3ff"), "pat": "eye"},
+	{"id": "planet", "name": "Ringed Planet", "cost": 140, "a": Color("c8955a"), "b": Color("f0dcb0"), "pat": "planet"},
+	{"id": "disco", "name": "Disco Ball", "cost": 160, "a": Color("c8ccd8"), "b": Color("ff6bf0"), "pat": "disco"},
+	{"id": "rainbow", "name": "Rainbow", "cost": 200, "a": Color("ffffff"), "b": Color("ffffff"), "pat": "rainbow"},
+]
+## Trails (owner 2026-12-12: "give more options for the balls, like trails"). One at a time;
+## the first is "none", free. Ids saved as "trail_<id>" in owned: only add at the end.
+const TRAILS := [
+	{"id": "", "name": "No trail", "cost": 0},
+	{"id": "ribbon", "name": "Ribbon", "cost": 50},
+	{"id": "smoke", "name": "Smoke Puffs", "cost": 60},
+	{"id": "sparkle", "name": "Sparkles", "cost": 80},
+	{"id": "bubbles", "name": "Bubbles", "cost": 80},
+	{"id": "fire", "name": "Fire Tail", "cost": 100},
+	{"id": "stars", "name": "Star Dust", "cost": 100},
+	{"id": "rainbow", "name": "Rainbow Ribbon", "cost": 130},
+	{"id": "comet", "name": "Comet", "cost": 160},
 ]
 ## Upgrades: ranks 0..max; the next rank costs base + step * rank. Higher levels have
 ## steeper rises: Jump Power and Double Jump are what make them climbable.
@@ -592,7 +667,7 @@ func _on_cloud_progress() -> void:
 
 func _load_progress() -> void:
 	var d = SaveUtil.read(PROGRESS_PATH)
-	progress = {"wallet": 0, "earned": 0, "ball": 0, "owned": [], "up": {}, "level": 1, "best_level": 0}
+	progress = {"wallet": 0, "earned": 0, "ball": 0, "owned": [], "up": {}, "level": 1, "best_level": 0, "trail": 0}
 	if d is Dictionary:
 		progress.wallet = maxi(0, int(d.get("wallet", 0)))
 		progress.earned = maxi(0, int(d.get("earned", 0)))
@@ -600,6 +675,7 @@ func _load_progress() -> void:
 		progress.level = maxi(1, int(d.get("level", 1)))
 		progress.best_level = maxi(0, int(d.get("best_level", 0)))
 		progress.classic = bool(d.get("classic", false))
+		progress.trail = clampi(int(d.get("trail", 0)), 0, TRAILS.size() - 1)
 		if d.get("owned") is Array:
 			progress.owned = d.owned
 		if d.get("up") is Dictionary:
@@ -613,12 +689,16 @@ func _up(id: String) -> int:
 
 func _ball_colors() -> Array:
 	var b: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
-	return [b.a, b.b]
+	# return [b.a, b.b]
+	return [b.a, b.b, str(b.get("pat", "band"))]
 
 func _apply_ball() -> void:
 	if world:
 		var c := _ball_colors()
-		world.set_ball_colors(c[0], c[1])
+		world.set_ball_colors(c[0], c[1], c[2])
+		var tr_: Dictionary = TRAILS[clampi(int(progress.get("trail", 0)), 0, TRAILS.size() - 1)]
+		var tc: Color = c[1] if (c[1] as Color).get_luminance() > 0.25 else c[0]
+		world.set_trail(str(tr_.id), tc.lightened(0.15))
 
 func _pay(n: int) -> void:
 	last_reward = maxi(0, n)
@@ -659,7 +739,15 @@ func _fill_shop() -> void:
 		var owned: bool = int(b.cost) == 0 or (progress.get("owned", []) as Array).has(str(b.id))
 		var using: bool = int(progress.get("ball", 0)) == k
 		var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(b.cost))
-		shop_body.add_child(_shop_row(tr(str(b.name)), "", [b.a, b.b], btxt, using, _buy_ball.bind(k)))
+		shop_body.add_child(_shop_row(tr(str(b.name)), "", [b.a, b.b, str(b.get("pat", "band"))], btxt, using, _buy_ball.bind(k)))
+	shop_body.add_child(HomeKit.label(tr("Trails").to_upper(), 22, Color(1, 1, 1, 0.55)))
+	var cb := _ball_colors()
+	for k in TRAILS.size():
+		var t: Dictionary = TRAILS[k]
+		var owned_t: bool = int(t.cost) == 0 or (progress.get("owned", []) as Array).has("trail_" + str(t.id))
+		var using_t: bool = int(progress.get("trail", 0)) == k
+		var ttxt := tr("Using") if using_t else (tr("Use") if owned_t else "%d 🪙" % int(t.cost))
+		shop_body.add_child(_shop_row(tr(str(t.name)), "", [cb[0], cb[1], cb[2], str(t.id)], ttxt, using_t, _buy_trail.bind(k)))
 	shop_body.add_child(HomeKit.label(tr("Upgrades").to_upper(), 22, Color(1, 1, 1, 0.55)))
 	for u in UPGRADES:
 		var r := _up(u.id)
@@ -684,7 +772,7 @@ func _shop_row(title: String, desc: String, swatch: Array, btxt: String, off: bo
 	panel.add_child(row)
 	if not swatch.is_empty():
 		var sw := Control.new()
-		sw.custom_minimum_size = Vector2(56, 56)
+		sw.custom_minimum_size = Vector2(56 if swatch.size() < 4 else 110, 56)
 		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		sw.set_meta("cols", swatch)
 		sw.draw.connect(_draw_swatch.bind(sw))
@@ -711,10 +799,93 @@ func _shop_row(title: String, desc: String, swatch: Array, btxt: String, off: bo
 
 func _draw_swatch(c: Control) -> void:
 	var cols: Array = c.get_meta("cols")
-	var r := c.size.x / 2.0
-	c.draw_circle(Vector2(r, r), r, cols[0])
-	c.draw_line(Vector2(r * 0.1, r), Vector2(r * 1.9, r), cols[1], 7.0)
-	c.draw_circle(Vector2(r * 0.65, r * 0.6), r * 0.2, Color(1, 1, 1, 0.6))
+	# var r := c.size.x / 2.0
+	# c.draw_circle(Vector2(r, r), r, cols[0])
+	# c.draw_line(Vector2(r * 0.1, r), Vector2(r * 1.9, r), cols[1], 7.0)
+	# c.draw_circle(Vector2(r * 0.65, r * 0.6), r * 0.2, Color(1, 1, 1, 0.6))
+	var a: Color = cols[0]
+	var b: Color = cols[1]
+	var pat: String = cols[2] if cols.size() > 2 else "band"
+	var trail: String = cols[3] if cols.size() > 3 else "-"
+	var r := c.size.y * 0.4
+	var o := Vector2(c.size.x - r - 4.0, c.size.y / 2.0)
+	if trail != "-" and trail != "":
+		# Trail row: the ball with that trail behind it.
+		for i in 10:
+			var t := float(i) / 9.0
+			var p := Vector2(o.x - r - t * (c.size.x - r * 2.6), o.y + sin(t * 8.0 + clock * 5.0) * r * 0.3 * t)
+			var tc: Color = b if b.get_luminance() > 0.25 else a
+			match trail:
+				"rainbow":
+					tc = Color.from_hsv(fmod(t + clock * 0.3, 1.0), 0.8, 1.0)
+				"fire":
+					tc = Color(1.0, 0.7, 0.2).lerp(Color(1, 0.1, 0.05), t)
+				"smoke", "bubbles":
+					tc = Color(0.85, 0.9, 1.0)
+				"stars":
+					tc = Color(1.0, 0.85, 0.3)
+			var rr := r * (0.4 - t * 0.25)
+			if trail == "bubbles":
+				c.draw_arc(p, rr, 0, TAU, 10, Color(tc, 0.9 - t * 0.7), 2.0)
+			else:
+				c.draw_circle(p, rr, Color(tc, 0.9 - t * 0.8))
+		c.queue_redraw()
+	c.draw_circle(o, r, a)
+	match pat:
+		"beach":
+			for i in 3:
+				var a0 := -PI / 2.0 + i * TAU / 3.0
+				var pts := PackedVector2Array([o])
+				for j in 7:
+					pts.append(o + Vector2.from_angle(a0 + j * PI / 18.0) * r)
+				c.draw_colored_polygon(pts, b)
+		"stripes", "planet":
+			for k2 in [-0.5, 0.0, 0.5]:
+				var hy: float = sqrt(maxf(0.0, 1.0 - k2 * k2)) * r
+				c.draw_line(o + Vector2(-hy, k2 * r), o + Vector2(hy, k2 * r), b, r * 0.18)
+			if pat == "planet":
+				c.draw_arc(o, r * 1.45, -0.35, PI + 0.35, 20, b.lightened(0.2), 3.0)
+		"dots", "galaxy":
+			for k2 in 6:
+				c.draw_circle(o + Vector2.from_angle(k2 * 1.1) * r * 0.55, r * (0.15 if pat == "dots" else 0.06), b)
+		"lava":
+			c.draw_polyline(PackedVector2Array([o + Vector2(-r * 0.7, -r * 0.2), o + Vector2(-r * 0.1, r * 0.1), o + Vector2(r * 0.3, -r * 0.4), o + Vector2(r * 0.7, r * 0.2)]), b, 3.0)
+		"soccer":
+			c.draw_circle(o, r * 0.3, b)
+			for k2 in 5:
+				c.draw_circle(o + Vector2.from_angle(k2 * TAU / 5.0 - PI / 2.0) * r * 0.82, r * 0.16, b)
+		"basket":
+			c.draw_line(o + Vector2(-r, 0), o + Vector2(r, 0), b, 2.0)
+			c.draw_line(o + Vector2(0, -r), o + Vector2(0, r), b, 2.0)
+			c.draw_arc(o + Vector2(-r * 1.3, 0), r * 0.95, -0.8, 0.8, 10, b, 2.0)
+			c.draw_arc(o + Vector2(r * 1.3, 0), r * 0.95, PI - 0.8, PI + 0.8, 10, b, 2.0)
+		"eight":
+			c.draw_circle(o, r * 0.45, Color(0.97, 0.97, 0.97))
+		"checker":
+			for i in 4:
+				for j in 4:
+					var q := o + Vector2(i - 1.5, j - 1.5) * r * 0.48
+					if (i + j) % 2 == 0 and q.distance_to(o) < r * 0.85:
+						c.draw_rect(Rect2(q - Vector2.ONE * r * 0.24, Vector2.ONE * r * 0.48), b)
+		"melon":
+			for k2 in [-0.6, -0.2, 0.2, 0.6]:
+				c.draw_line(o + Vector2(k2 * r, -r * 0.8), o + Vector2(k2 * r * 1.1, r * 0.8), b, r * 0.14)
+		"eye":
+			c.draw_circle(o, r * 0.45, b)
+			c.draw_circle(o, r * 0.2, Color.BLACK)
+		"rainbow", "disco":
+			for k2 in 8:
+				var pts2 := PackedVector2Array([o])
+				for j in 5:
+					pts2.append(o + Vector2.from_angle(k2 * TAU / 8.0 + j * TAU / 32.0) * r)
+				c.draw_colored_polygon(pts2, Color.from_hsv(fmod(k2 / 8.0 + clock * 0.2, 1.0), 0.75 if pat == "rainbow" else 0.25, 1.0))
+			c.queue_redraw()
+		"metal":
+			c.draw_circle(o + Vector2(r, r) * 0.15, r * 0.7, a.darkened(0.25))
+		_:
+			c.draw_line(o + Vector2(-r, 0), o + Vector2(r, 0), b, r * 0.3)
+	c.draw_arc(o, r, 0, TAU, 24, Color(0, 0, 0, 0.35), 2.0)
+	c.draw_circle(o - Vector2(r, r) * 0.35, r * 0.2, Color(1, 1, 1, 0.75))
 
 func _on_shop_button(b: Button, btxt: String, action: Callable) -> void:
 	if btxt.ends_with("🪙") and not b.has_meta("sure"):
@@ -746,6 +917,21 @@ func _buy_ball(k: int) -> void:
 		progress["owned"] = owned
 		_sfx("win")
 	progress["ball"] = k
+	_write_progress()
+	_apply_ball()
+	_fill_shop()
+
+func _buy_trail(k: int) -> void:
+	var t: Dictionary = TRAILS[k]
+	var key := "trail_" + str(t.id)
+	var owned: Array = progress.get("owned", [])
+	if int(t.cost) > 0 and not owned.has(key):
+		if not _spend(int(t.cost)):
+			return
+		owned.append(key)
+		progress["owned"] = owned
+		_sfx("win")
+	progress["trail"] = k
 	_write_progress()
 	_apply_ball()
 	_fill_shop()

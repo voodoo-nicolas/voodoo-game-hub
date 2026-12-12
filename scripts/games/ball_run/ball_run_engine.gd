@@ -26,6 +26,10 @@ const START_SPEED := 9.0
 const MAX_SPEED := 42.0
 const ACCEL := 0.22          # m/s gained per second at the start
 const ACCEL_GROW := 0.0004   # and the gain grows with distance (m/s² per metre)
+## Hazards (blocks, saws, lasers) never come closer than this many seconds apart at the
+## speed you meet them (owner 2026-12-12: the Saw Works stretch had one every 0.2 s).
+const HAZARD_GAP_S := 0.75
+const HELIX_PITCH := 0.16    # climb of a helix turn (64 m round: ~10 m up per turn)
 const JUMP_V := 6.6
 const RAMP_V := 8.4
 const GRAVITY := 18.0
@@ -49,14 +53,27 @@ const MAGNET_T := 10.0
 ## Districts (owner 2026-12-04: "a variety of levels"): every ZONE_LEN metres the road
 ## changes character -- which pieces it is made of, and what stands on it.
 const ZONE_LEN := 500.0
+# [2026-12-12] Owner: "the loops and twirls are great, add more": every district now also
+# has corkscrews (a twist while curving), double twists, double loops and spiral helixes,
+# and a seventh district, Twister Heights, is mostly those. (Old bags: loop 4/16/2/3/3/3,
+# twist 5/16/2/3/4/3, no new pieces.)
 const ZONES := [
-	{"name": "Neon Boulevard", "bag": {"straight": 22, "curve": 26, "hill": 20, "gap": 8, "jump": 6, "twist": 5, "loop": 4}, "deco": ""},
-	{"name": "Loop Alley", "bag": {"straight": 14, "curve": 16, "hill": 10, "gap": 4, "jump": 4, "twist": 16, "loop": 16}, "deco": "gem"},
-	{"name": "Saw Works", "bag": {"straight": 30, "curve": 18, "hill": 12, "gap": 4, "jump": 2, "twist": 2, "loop": 2}, "deco": "saw"},
-	{"name": "Skyway", "bag": {"straight": 14, "curve": 14, "hill": 26, "gap": 14, "jump": 14, "twist": 3, "loop": 3}, "deco": "boost"},
-	{"name": "Laser Grid", "bag": {"straight": 30, "curve": 22, "hill": 10, "gap": 4, "jump": 3, "twist": 4, "loop": 3}, "deco": "laser"},
-	{"name": "Block Maze", "bag": {"straight": 30, "curve": 26, "hill": 12, "gap": 4, "jump": 3, "twist": 3, "loop": 3}, "deco": "block"},
+	{"name": "Neon Boulevard", "bag": {"straight": 22, "curve": 26, "hill": 20, "gap": 8, "jump": 6, "twist": 7, "loop": 6, "cork": 4, "twist2": 2, "loop2": 1, "helix": 3}, "deco": ""},
+	{"name": "Loop Alley", "bag": {"straight": 14, "curve": 16, "hill": 10, "gap": 4, "jump": 4, "twist": 16, "loop": 18, "cork": 8, "twist2": 6, "loop2": 8, "helix": 6}, "deco": "gem"},
+	{"name": "Saw Works", "bag": {"straight": 30, "curve": 18, "hill": 12, "gap": 4, "jump": 2, "twist": 4, "loop": 4, "cork": 3, "twist2": 2, "loop2": 1, "helix": 2}, "deco": "saw"},
+	{"name": "Skyway", "bag": {"straight": 14, "curve": 14, "hill": 26, "gap": 14, "jump": 14, "twist": 4, "loop": 4, "cork": 4, "twist2": 2, "loop2": 2, "helix": 8}, "deco": "boost"},
+	{"name": "Laser Grid", "bag": {"straight": 30, "curve": 22, "hill": 10, "gap": 4, "jump": 3, "twist": 5, "loop": 4, "cork": 4, "twist2": 2, "loop2": 2, "helix": 2}, "deco": "laser"},
+	{"name": "Block Maze", "bag": {"straight": 30, "curve": 26, "hill": 12, "gap": 4, "jump": 3, "twist": 4, "loop": 4, "cork": 3, "twist2": 2, "loop2": 2, "helix": 2}, "deco": "block"},
+	{"name": "Twister Heights", "bag": {"straight": 10, "curve": 10, "hill": 8, "gap": 3, "jump": 3, "twist": 14, "loop": 14, "cork": 14, "twist2": 10, "loop2": 10, "helix": 12}, "deco": "gem"},
 ]
+## Pieces that are a show of their own: a short straight follows each, gems run through them.
+const SPECIALS := ["loop", "twist", "jump", "gap", "cork", "twist2", "loop2", "helix"]
+## First road distance each piece can turn up at (twists and loops come sooner than before:
+## were 250 / 350 m).
+const FIRST_AT := {"gap": 60.0, "jump": 150.0, "twist": 150.0, "cork": 200.0, "loop": 250.0, "helix": 300.0, "twist2": 400.0, "loop2": 600.0}
+## Checkpoints (owner 2026-12-12: "checkpoints to continue where you die"): every CP_LEN
+## metres; after the last life the run can carry on from the last one passed.
+const CP_LEN := 250.0
 
 var rng := RandomNumberGenerator.new()
 var difficulty := 1          # 0 easy, 1 normal, 2 hard
@@ -103,11 +120,17 @@ var over := false
 var why := ""
 var objects: Array = []      # {"id","k","s","x","w","h","amp","per","ph","col","hit"}
 var next_id := 1
+var last_haz := -1000.0      # road distance of the last hazard placed (HAZARD_GAP_S)
+var calm_until := 40.0       # no hazards before this road distance (start, checkpoint restart)
+var checkpoint := {}         # the last checkpoint passed: {"dist","base_speed","gems","gates","smashed"}
+var cp_next := 0             # index of the next checkpoint arch to place on the road
 
-func reset(seed: int = 0, diff: int = 1) -> void:
+## A new run; `from` > 0 starts it at that road distance (a checkpoint restart).
+func reset(seed: int = 0, diff: int = 1, from: float = 0.0) -> void:
 	rng.seed = seed if seed != 0 else randi()
 	difficulty = clampi(diff, 0, 2)
-	s0 = 0
+	# s0 = 0
+	s0 = int(floor(maxf(0.0, from) / DS))
 	pts.clear()
 	fwds.clear()
 	ups.clear()
@@ -124,15 +147,22 @@ func reset(seed: int = 0, diff: int = 1) -> void:
 	zone = 0
 	objects.clear()
 	next_id = 1
+	last_haz = -1000.0
+	calm_until = 40.0
+	checkpoint = {}
+	cp_next = 1
 	_add_sample(SURF)
-	s = 8.0
-	start_s = s
+	# s = 8.0
+	# start_s = s
+	start_s = 8.0
+	s = start_s + float(s0) * DS
 	x = 0.0
 	h = 0.0
 	vh = 0.0
 	base_speed = START_SPEED  # (was * [0.85, 1.0, 1.12][difficulty])
 	speed = base_speed
-	dist = 0.0
+	# dist = 0.0
+	dist = s - start_s
 	spin = 0.0
 	clock = 0.0
 	gems = 0
@@ -145,7 +175,22 @@ func reset(seed: int = 0, diff: int = 1) -> void:
 	magnet_t = 0.0
 	over = false
 	why = ""
+	if s0 > 0:
+		calm_until = s + 40.0
+		cp_next = int(floor(dist / CP_LEN + 0.001)) + 1
+		zone = zone_at(dist)
 	_extend()
+
+## Carry on from the last checkpoint passed (after the last life): a fresh road from
+## there, a little slower than you were going, with that point's score.
+func resume(cp: Dictionary) -> void:
+	reset(0, difficulty, float(cp.dist))
+	base_speed = maxf(START_SPEED, float(cp.base_speed) * 0.85)
+	speed = base_speed
+	gems = int(cp.gems)
+	gates_passed = int(cp.gates)
+	smashed = int(cp.smashed)
+	checkpoint = cp.duplicate()
 
 ## The district at road distance `at` (metres from the start).
 static func zone_at(at: float) -> int:
@@ -156,6 +201,10 @@ func zone_name() -> String:
 
 func score() -> int:
 	return int(dist) + gems * 10 + gates_passed * 25 + smashed * 15
+
+## The base speed the ball has reached by road distance `d` (no boosts): v² = v0² + 2·a·d + g·d².
+static func speed_at(d: float) -> float:
+	return minf(MAX_SPEED, sqrt(START_SPEED * START_SPEED + 2.0 * ACCEL * d + ACCEL_GROW * d * d))
 
 func on_ground() -> bool:
 	return h <= 0.001 and vh <= 0.0 and kind_at(s) != GAP
@@ -235,6 +284,10 @@ func _apply(st: Dictionary) -> void:
 		g_up = g_up.rotated(right, st.pitch)
 	if st.roll != 0.0:
 		g_up = g_up.rotated(g_fwd, st.roll)
+	if float(st.get("wyaw", 0.0)) != 0.0:
+		# Turn round the world's vertical (a helix keeps its climb while it turns).
+		g_fwd = g_fwd.rotated(Vector3.UP, st.wyaw)
+		g_up = g_up.rotated(Vector3.UP, st.wyaw)
 	g_fwd = g_fwd.normalized()
 	g_up = (g_up - g_fwd * g_up.dot(g_fwd)).normalized()
 	g_pos += g_fwd * DS + g_fwd.cross(g_up) * float(st.shift)
@@ -249,11 +302,11 @@ static func _ease(t: float) -> float:
 	return t - sin(TAU * t) / TAU
 
 ## Queue n steps of a piece shaped by profile k (amount a); the last one is marked.
-func _shape(k: String, n: int, a: float, kind: int = SURF) -> void:
+func _shape(k: String, n: int, a: float, kind: int = SURF, mark_end: bool = true) -> void:
 	for i in n:
 		var t0 := float(i) / n
 		var t1 := float(i + 1) / n
-		var st := {"yaw": 0.0, "pitch": 0.0, "roll": 0.0, "shift": 0.0, "kind": kind, "end": false}
+		var st := {"yaw": 0.0, "pitch": 0.0, "roll": 0.0, "shift": 0.0, "kind": kind, "end": false, "wyaw": 0.0}
 		match k:
 			"curve":
 				st.yaw = a * (_ease(t1) - _ease(t0))
@@ -269,15 +322,21 @@ func _shape(k: String, n: int, a: float, kind: int = SURF) -> void:
 				st.shift = a * (_ease(t1) - _ease(t0))
 			"pitch":
 				st.pitch = a / n
+			"cork":
+				st.wyaw = a * (_ease(t1) - _ease(t0))   # round the world's vertical: the heading turns by exactly a
+				st.roll = signf(a) * TAU * (_ease(t1) - _ease(t0))
+			"helix":
+				st.wyaw = a * (t1 - t0)
 		steps.append(st)
-	if not steps.is_empty():
+	if mark_end and not steps.is_empty():
 		steps[-1]["end"] = true
 
 ## The next piece of road and what stands on it. Gets busier with distance.
 func _next_piece() -> void:
 	var gs := s0 + pts.size()            # global index of this piece's first sample
 	var d := float(gs) * DS
-	var special := last_piece in ["loop", "twist", "jump", "gap"]
+	# var special := last_piece in ["loop", "twist", "jump", "gap"]
+	var special := last_piece in SPECIALS
 	g_tint = rng.randi() % 3 if pieces > 0 else 0
 	pieces += 1
 	var k := "straight"
@@ -286,14 +345,10 @@ func _next_piece() -> void:
 		# if d > 60.0: bag.append(["gap", 10.0])  ... (one mix for the whole run; now per district)
 		var zw: Dictionary = ZONES[zone_at(d)].bag
 		var bag := [["straight", float(zw.straight)], ["curve", float(zw.curve)], ["hill", float(zw.hill)]]
-		if d > 60.0:
-			bag.append(["gap", float(zw.gap)])
-		if d > 150.0:
-			bag.append(["jump", float(zw.jump)])
-		if d > 250.0:
-			bag.append(["twist", float(zw.twist)])
-		if d > 350.0:
-			bag.append(["loop", float(zw.loop)])
+		# if d > 60.0: bag.append(["gap", ...]) ... if d > 350.0: bag.append(["loop", ...])
+		for pk in FIRST_AT:
+			if d > float(FIRST_AT[pk]) and zw.has(pk):
+				bag.append([pk, float(zw[pk])])
 		var total := 0.0
 		for b in bag:
 			total += float(b[1])
@@ -331,6 +386,32 @@ func _next_piece() -> void:
 		"loop":
 			n = 44
 			_shape("loop", n, (2.0 * HW + 1.2) * (1.0 if rng.randf() < 0.5 else -1.0))
+		"loop2":
+			# Two loops back to back, each one stepping further sideways.
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			_shape("loop", 44, (2.0 * HW + 1.2) * side)
+			_shape("loop", 44, (2.0 * HW + 1.2) * side)
+			n = 88
+		"cork":
+			# A corkscrew: one full roll while the road sweeps round a curve.
+			n = 52
+			var heading2 := atan2(-g_fwd.x, -g_fwd.z)
+			var amt2 := rng.randf_range(0.7, 1.1)
+			var sg := 1.0 if rng.randf() < 0.5 else -1.0
+			if absf(heading2 + sg * amt2) > 1.2:
+				sg = -sg
+			_shape("cork", n, sg * amt2)
+		"twist2":
+			n = 64
+			_shape("twist", n, 2.0 * TAU * (1.0 if rng.randf() < 0.5 else -1.0))
+		"helix":
+			# A spiral: climb into one full turn round a tall axis and come out above where it
+			# went in (the turns are HELIX_RISE apart, so the road never meets itself).
+			var sh := 1.0 if rng.randf() < 0.5 else -1.0
+			_shape("pitch", 6, HELIX_PITCH, SURF, false)
+			_shape("helix", 64, TAU * sh, SURF, false)
+			_shape("pitch", 6, -HELIX_PITCH)
+			n = 76
 		"gap":
 			var g := clampi(3 + int(d / 250.0), 3, 6)
 			_shape("straight", 6, 0.0)
@@ -344,11 +425,20 @@ func _next_piece() -> void:
 			_shape("pitch", 8, 0.3)
 			n = 16 + g
 	last_piece = k
-	if k in ["loop", "twist", "jump", "gap"]:
+	# if k in ["loop", "twist", "jump", "gap"]:
+	if k in SPECIALS:
 		piece_marks.append({"k": k, "s": d, "len": float(n) * DS})
 		if piece_marks.size() > 8:
 			piece_marks.pop_front()
 	_decorate(k, d, float(n) * DS)
+	# Checkpoint arches on this stretch of road.
+	while start_s + float(cp_next) * CP_LEN < d + float(n) * DS:
+		var at := start_s + float(cp_next) * CP_LEN
+		var o := {"id": next_id, "k": "cp", "s": at, "x": 0.0, "w": 0.0, "h": 0.0, "amp": 0.0, "per": 0.0, "ph": 0.0, "col": 0, "hit": false, "n": cp_next}
+		next_id += 1
+		var at_i := objects.bsearch_custom(at, func(a, b): return float(a.s) < float(b))
+		objects.insert(at_i, o)
+		cp_next += 1
 
 func _add(o: Dictionary) -> Dictionary:
 	o["id"] = next_id
@@ -364,7 +454,8 @@ func _add(o: Dictionary) -> Dictionary:
 
 func _decorate(k: String, d: float, length: float) -> void:
 	match k:
-		"loop", "twist":
+		# "loop", "twist":
+		"loop", "twist", "cork", "twist2", "loop2", "helix":
 			var gx := rng.randf_range(-0.5, 0.5)
 			var z := d + 4.0
 			while z < d + length - 3.0:
@@ -379,7 +470,8 @@ func _decorate(k: String, d: float, length: float) -> void:
 			for i in 3:
 				_add({"k": "gem", "s": d + 8.0 + 2.0 + float(i) * 2.0, "x": 0.0, "h": 2.2})
 			return
-	if d < 40.0:
+	# if d < 40.0:
+	if d < calm_until:
 		_gem_line(d + 10.0, 0.0, 4)
 		return
 	var lvl := d / 400.0 + difficulty * 0.5
@@ -389,10 +481,13 @@ func _decorate(k: String, d: float, length: float) -> void:
 		var r := rng.randf()
 		# The district's own hazard or treat, a third of the time.
 		if deco != "" and rng.randf() < 0.35:
-			match deco:
+			var dk := deco
+			if dk in ["saw", "laser", "block"] and not _haz_ok(z):
+				dk = "gem"   # too soon after the last hazard: a gem line instead
+			match dk:
 				"saw":
-					_add({"k": "saw", "s": z, "x": rng.randf_range(-0.3, 0.3), "amp": rng.randf_range(0.45, 0.75),
-						"per": rng.randf_range(1.4, 2.6) / (1.0 + difficulty * 0.15), "ph": rng.randf() * TAU})
+					# _add({"k": "saw", "s": z, "x": rng.randf_range(-0.3, 0.3), "amp": rng.randf_range(0.45, 0.75), ...
+					_saw(z)
 				"laser":
 					_add({"k": "laser", "s": z, "per": 2.2, "ph": rng.randf() * 2.2})
 				"block":
@@ -401,14 +496,14 @@ func _decorate(k: String, d: float, length: float) -> void:
 					_add({"k": "boost", "s": z, "x": rng.randf_range(-0.6, 0.6)})
 				_:
 					_gem_line(z, rng.randf_range(-0.6, 0.6), rng.randi_range(4, 6))
-			z += rng.randf_range(9.0, 14.0) - minf(3.0, lvl)
+			# z += rng.randf_range(9.0, 14.0) - minf(3.0, lvl)
+			z += _space(z, lvl)
 			continue
-		if r < 0.24:
+		if r < 0.24 and _haz_ok(z):
 			_blocks(z, 1 + mini(2, int(lvl)))
-		elif r < 0.38 and d > 100.0:
-			_add({"k": "saw", "s": z, "x": rng.randf_range(-0.3, 0.3), "amp": rng.randf_range(0.45, 0.75),
-				"per": rng.randf_range(1.4, 2.6) / (1.0 + difficulty * 0.15), "ph": rng.randf() * TAU})
-		elif r < 0.48 and d > 200.0:
+		elif r < 0.38 and d > 100.0 and _haz_ok(z):
+			_saw(z)
+		elif r < 0.48 and d > 200.0 and _haz_ok(z):
 			_add({"k": "laser", "s": z, "per": 2.2, "ph": rng.randf() * 2.2})
 		elif r < 0.56:
 			_add({"k": "boost", "s": z, "x": rng.randf_range(-0.6, 0.6)})
@@ -427,7 +522,27 @@ func _decorate(k: String, d: float, length: float) -> void:
 			z += 16.0
 		else:
 			_gem_line(z, rng.randf_range(-0.6, 0.6), rng.randi_range(3, 5))
-		z += rng.randf_range(9.0, 14.0) - minf(3.0, lvl)
+		# z += rng.randf_range(9.0, 14.0) - minf(3.0, lvl)
+		z += _space(z, lvl)
+
+## Room before the next thing on the road: shrinks with distance, but never less than
+## HAZARD_GAP_S seconds at the speed the ball has by then.
+func _space(z: float, lvl: float) -> float:
+	return maxf(rng.randf_range(9.0, 14.0) - minf(3.0, lvl), speed_at(z) * HAZARD_GAP_S * 0.6)
+
+## May a hazard stand at z? (Not within HAZARD_GAP_S seconds of the last one.) Claims the spot.
+func _haz_ok(z: float) -> bool:
+	if z < calm_until or z - last_haz < speed_at(z) * HAZARD_GAP_S:
+		return false
+	last_haz = z
+	return true
+
+## A saw blade sweeping one side of the road: the other side always stays open
+## (was anywhere across, up to the whole width: owner 2026-12-12, "how do you pass it?").
+func _saw(z: float) -> void:
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	_add({"k": "saw", "s": z, "x": side * rng.randf_range(0.3, 0.45), "amp": rng.randf_range(0.2, 0.35),
+		"per": rng.randf_range(1.6, 2.8) / (1.0 + difficulty * 0.15), "ph": rng.randf() * TAU})
 
 func _gem_line(z: float, gx: float, n: int) -> void:
 	for i in n:
@@ -465,7 +580,7 @@ func laser_on(o: Dictionary) -> bool:
 # ---------- one step ----------
 
 ## Returns events: "gem", "orb", "gate", "boost", "slow", "shield", "magnet",
-## "smash", "launch", "jump", "land", "crash", "fall".
+## "smash", "launch", "jump", "land", "crash", "fall", "zone", "hurt", "checkpoint".
 func step(dt: float) -> Array:
 	var ev: Array = []
 	if over:
@@ -488,6 +603,11 @@ func step(dt: float) -> Array:
 	s += ds
 	dist += ds
 	spin += ds / BR
+	var cpn := int(floor(dist / CP_LEN))
+	if cpn >= 1 and cpn > int(checkpoint.get("n", 0)):
+		checkpoint = {"n": cpn, "dist": float(cpn) * CP_LEN, "base_speed": base_speed, "gems": gems,
+			"gates": gates_passed, "smashed": smashed}
+		ev.append("checkpoint")
 	_extend()
 	var zn := zone_at(s - start_s)
 	if zn != zone:

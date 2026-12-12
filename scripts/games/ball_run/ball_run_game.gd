@@ -97,6 +97,9 @@ var view_box: SubViewportContainer
 var score_label: Label
 var coin_label: Label
 var end_dialog: Control
+var continue_btn: Button
+var resumed := false          # this run carried on from a checkpoint (Games played counts once)
+var gems_paid := 0            # gems already paid into the wallet this run (a checkpoint keeps the count)
 
 func _ready() -> void:
 	IntroFilm.maybe_play(self, "ball_run", "res://games/ball_run/intro.ogv")   # owner 2026-12-10: opened from the hub only
@@ -171,11 +174,17 @@ func _build_ui() -> void:
 	bar.add_child(coin_label)
 
 	end_dialog = UI.build_dialog("", [
+		# Owner 2026-12-12: "checkpoints to continue where you die". Text and visibility set at the end of a run.
+		{"text": "▶", "action": _continue_run},
 		{"text": tr("Run again"), "action": _new_run},
 		{"text": tr("🛒 Shop"), "action": _open_shop},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	for b in (end_dialog.get_meta("message_label") as Control).get_parent().get_children():
+		if b is Button:
+			continue_btn = b
+			break
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -231,13 +240,35 @@ func _start(d: int) -> void:
 
 func _new_run() -> void:
 	engine.reset(0, diff)
-	world.snap_camera()
+	# world.snap_camera()
+	world.reset_road()
+	resumed = false
+	gems_paid = 0
 	started = true
 	shield = false
 	lives = LIVES
 	last_reward = 0
 	popup = ""
 	end_dialog.visible = false
+	_update()
+
+## After the last life: roll on from the last checkpoint, with 3 fresh lives and that
+## checkpoint's distance and score (gems already paid stay paid).
+func _continue_run() -> void:
+	if engine.checkpoint.is_empty():
+		_new_run()
+		return
+	gems_paid = engine.gems
+	engine.resume(engine.checkpoint)
+	gems_paid = mini(gems_paid, engine.gems)
+	world.reset_road()
+	resumed = true
+	started = true
+	shield = false
+	lives = LIVES
+	last_reward = 0
+	end_dialog.visible = false
+	_pop(tr("Checkpoint %d m") % int(engine.dist))
 	_update()
 
 func _help_shield() -> void:
@@ -250,7 +281,8 @@ func _help_magnet() -> void:
 
 func _update() -> void:
 	score_label.text = "%d m" % int(engine.dist)
-	coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (engine.gems if started else 0))
+	# coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (engine.gems if started else 0))
+	coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (maxi(0, engine.gems - gems_paid) if started else 0))
 
 func _pop(t: String) -> void:
 	popup = t
@@ -301,6 +333,10 @@ func _on_event(e: String) -> void:
 		"zone":
 			_lib("reward/powerup", -6.0)
 			_pop(tr(engine.zone_name()))
+		"checkpoint":
+			_lib("reward/powerup", -4.0)
+			_flash(Color(0.3, 1.0, 0.5), 0.3)
+			_pop(tr("Checkpoint %d m") % int(engine.checkpoint.dist))
 		"gem":
 			_lib("reward/coin_short", -6.0)
 		"orb":
@@ -351,19 +387,32 @@ func _game_over() -> void:
 		_lib("scifi/explosion_crunch")
 	_flash(Color(1, 0.3, 0.2), 0.6)
 	var d := int(engine.dist)
-	_pay(engine.gems)
+	# _pay(engine.gems)
+	var fresh: int = maxi(0, engine.gems - gems_paid)   # a checkpoint restart keeps the gems paid before
+	_pay(fresh)
+	gems_paid = engine.gems
 	var msg := tr("You rolled %d m") % d + "\n" + tr("Gems: %d") % engine.gems + " · " + tr("Gates: %d") % engine.gates_passed
 	if info:
-		info.add("Games played")
-		info.add("Gems collected", engine.gems)
+		if not resumed:
+			info.add("Games played")
+		# info.add("Gems collected", engine.gems)
+		info.add("Gems collected", fresh)
 		info.add("Gates passed", engine.gates_passed)
 		# info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())  # [2026-12-02] one mode now
-		info.high("Best score", engine.score())
-		if info.high("Best distance", d):
-			msg += "\n" + tr("New best!")
-			info.celebrate(tr("New best!"))
+		# Owner 2026-12-12: "best distance is ONE life" -- a run that used Continue sets no records.
+		if resumed:
+			msg += "\n" + tr("Continued runs don't count for records.")
+		else:
+			info.high("Best score", engine.score())
+			if info.high("Best distance", d):
+				msg += "\n" + tr("New best!")
+				info.celebrate(tr("New best!"))
 	msg += "\n" + tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
 	end_dialog.get_meta("message_label").text = msg
+	if continue_btn:
+		continue_btn.visible = not engine.checkpoint.is_empty()
+		if continue_btn.visible:
+			continue_btn.text = "▶  " + tr("Continue from %d m") % int(engine.checkpoint.dist)
 	var t := create_tween()
 	t.tween_interval(0.9)
 	t.tween_callback(_show_end)
