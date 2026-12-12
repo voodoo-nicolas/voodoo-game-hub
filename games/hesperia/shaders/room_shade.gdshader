@@ -7,6 +7,9 @@ render_mode blend_mul;
 uniform sampler2D walls : filter_linear, repeat_disable;
 uniform vec2 map_px = vec2(384.0, 224.0);
 uniform float damp = 0.0;
+uniform float gloom = 0.0;         // how dark the room is away from its fires
+uniform vec2 lights[8];            // braziers and lit hearths, world px
+uniform int light_n = 0;
 
 varying vec2 wpos;
 
@@ -46,5 +49,13 @@ void fragment() {
 	float wetk = damp * smoothstep(0.55, 0.74, fbm(wp * 0.03 + vec2(9.0, 4.0)));
 	vec3 c = vec3(shade * mix(1.0, stain, on_floor));
 	c *= mix(vec3(1.0), vec3(0.78, 0.86, 0.82), wetk * on_floor);
+	// firelight: the room sinks into cool gloom, each brazier / hearth keeps a warm flickering pool
+	float lit = 0.0;
+	for (int i = 0; i < light_n; i++) {
+		float d = length((wp - lights[i]) * vec2(1.0, 1.25));
+		float fl = 0.93 + 0.07 * sin(TIME * 9.0 + float(i) * 2.1) * sin(TIME * 5.3 + float(i));
+		lit = max(lit, (1.0 - smoothstep(8.0, 62.0, d)) * fl);
+	}
+	c *= mix(vec3(1.0 - gloom) * vec3(0.9, 0.96, 1.06), vec3(1.0, 0.96, 0.88), max(lit, light_n == 0 ? 1.0 - step(0.001, gloom) : 0.0));
 	COLOR = vec4(c, 1.0);
 }

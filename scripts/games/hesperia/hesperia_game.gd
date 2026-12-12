@@ -26,6 +26,8 @@ const Create = preload("res://scripts/games/hesperia/hesperia_create.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"  # APK-side: older apps keep Hesperia's own touch pad
 const SAVE_PATH := "user://hesperia_save.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # STANDARDS §18; APK-side, load() guarded
+const SaveUtil = preload("res://scripts/common/save_util.gd")
 const VIEW := Vector2i(384, 216)
 const ACCENT := Color("e8b44a")
 
@@ -35,6 +37,7 @@ var pad: Control = null
 var box: SubViewportContainer
 var view: SubViewport
 var game = null          # Hesperia main.gd (Node2D) inside the SubViewport
+var cloud = null         # cloud progress (cloud_save.gd): the journey follows the account
 
 func _ready() -> void:
 	Orientation.lock_landscape()
@@ -88,6 +91,45 @@ func _ready() -> void:
 		add_child(info)
 	add_child(SettingsDrawer.new())
 	_fit()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("hesperia", SAVE_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
+	if not WorldState.bus.saved.is_connected(_on_saved):
+		WorldState.bus.saved.connect(_on_saved)
+
+# ================================================================ cloud progress (STANDARDS §18)
+
+func _on_saved() -> void:
+	if cloud:
+		cloud.saved()
+
+## How far a save is: the journey number first (a New journey beats the older save it replaced), then story
+## flags, finished quests, things carried and, last, minutes played.
+func _progress_score(d: Dictionary) -> int:
+	var done := 0
+	var q = d.get("quests", {})
+	if q is Dictionary:
+		var st = q.get("state", q)
+		if st is Dictionary:
+			for k in st.keys():
+				if st[k] is Dictionary and str(st[k].get("state", "")) != "active":
+					done += 1
+	var flags = d.get("flags", {})
+	var inv = d.get("inventory", {})
+	var n_flags: int = flags.size() if (flags is Dictionary or flags is Array) else 0
+	var n_inv: int = inv.size() if inv is Dictionary else 0
+	return int(d.get("journey", 0)) * 10000000 + mini(n_flags * 200 + done * 1000 + n_inv * 20, 9000000) + mini(int(float(d.get("play", 0.0)) / 60.0), 999)
+
+## The account's copy was further along and replaced the file: show Resume on the Landing, or, if a journey
+## is being played right now, carry on from the further one.
+func _on_cloud_progress() -> void:
+	if game != null and is_instance_valid(game) and game.in_game:
+		if not game.prologue_running:
+			continue_journey()
+		return
+	if home != null and home.has_method("refresh"):
+		home.refresh()
 
 ## Whole-number pixel scale in REAL screen pixels, centred (black bars on odd aspect ratios).
 ## The hub stretches its UI by a non-whole factor (canvas_items), so k is chosen against physical pixels
@@ -178,7 +220,10 @@ func _on_create_back(c: Control) -> void:
 
 func _on_hero_done(nm: String, male: bool, hair: String, c: Control) -> void:
 	c.queue_free()
+	var old = SaveUtil.read(SAVE_PATH)
+	var next_journey: int = maxi(WorldState.journey, int(old.get("journey", 0)) if old is Dictionary else 0) + 1
 	_spawn()
+	WorldState.journey = next_journey
 	game.ui.hair_pick = hair
 	game.ui._leave_title()
 	game._on_new_game(nm, male)

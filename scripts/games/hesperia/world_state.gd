@@ -30,6 +30,9 @@ static var respawn_pos: Vector2 = Vector2(256, 400)
 static var equipped_x: String = ""
 static var equipped_y: String = ""
 static var play_seconds: float = 0.0
+## Which journey this is on this account: +1 on every New journey (set by hesperia_game.gd, never reset by
+## new_state). Cloud progress compares it first, so a deliberate fresh start outranks the old, longer save.
+static var journey: int = 0
 static var quests := QuestEngine.new()
 const LAUREL_PER_HEART := 4
 
@@ -176,7 +179,7 @@ static func to_dict() -> Dictionary:
 		"half_hearts": half_hearts, "max_half_hearts": max_half_hearts, "magic": magic, "max_magic": max_magic,
 		"renown": renown, "gilding": gilding, "world": world, "area": area,
 		"pos": [pos.x, pos.y], "respawn_area": respawn_area, "respawn_pos": [respawn_pos.x, respawn_pos.y],
-		"eq_x": equipped_x, "eq_y": equipped_y, "play": play_seconds, "quests": quests.to_dict(),
+		"eq_x": equipped_x, "eq_y": equipped_y, "play": play_seconds, "quests": quests.to_dict(), "journey": journey,
 	}
 
 static func from_dict(d: Dictionary) -> void:
@@ -199,6 +202,7 @@ static func from_dict(d: Dictionary) -> void:
 	equipped_x = d.get("eq_x", "")
 	equipped_y = d.get("eq_y", "")
 	play_seconds = float(d.get("play", 0.0))
+	journey = int(d.get("journey", 0))
 	quests = QuestEngine.new()
 	quests.defs = Data.quest_defs
 	quests.from_dict(d["quests"])
@@ -213,6 +217,8 @@ static func save_game() -> bool:
 	if f == null:
 		return false
 	f.store_string(SaveEngine.pack(to_dict()))
+	f.close()
+	bus.emit_signal("saved")
 	return true
 
 static func has_save() -> bool:

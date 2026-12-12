@@ -11,7 +11,7 @@ var map_size := Vector2.ZERO
 static func available() -> bool:
 	return ResourceLoader.exists(SHADER_PATH)
 
-func setup(rows: Array, w: int, h: int, dungeon: bool) -> void:
+func setup(rows: Array, w: int, h: int, dungeon: bool, lights: Array = []) -> void:
 	map_size = Vector2(w * T, h * T)
 	var img := Image.create(w, h, false, Image.FORMAT_R8)
 	for y in h:
@@ -23,6 +23,16 @@ func setup(rows: Array, w: int, h: int, dungeon: bool) -> void:
 	mat.set_shader_parameter("walls", ImageTexture.create_from_image(img))
 	mat.set_shader_parameter("map_px", map_size)
 	mat.set_shader_parameter("damp", 1.0 if dungeon else 0.0)
+	# firelight pools (braziers, a lit hearth): only rooms that have a fire go dim around it
+	var pts := PackedVector2Array()
+	for p in lights:
+		if pts.size() < 8:
+			pts.append(p)
+	var n := pts.size()
+	pts.resize(8)
+	mat.set_shader_parameter("lights", pts)
+	mat.set_shader_parameter("light_n", n)
+	mat.set_shader_parameter("gloom", (0.26 if dungeon else 0.14) if n > 0 else 0.0)
 	material = mat
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	queue_redraw()
