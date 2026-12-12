@@ -11,7 +11,7 @@ const HOW := [
 	"The road rises, dips, curves, twists all the way round (sometimes twice), corkscrews, spirals up and loops the loop (sometimes twice in a row): the ball always sticks to it.",
 	"Hazards hurt: blocks, saw blades sliding across the road, and red laser gates (jump them, or pass while they blink off). Each hit takes a chunk of your ❤ health bar, which slowly fills again; three hits close together end the run. Red rings are speed traps: they slow you down for a moment.",
 	"You have 3 lives (the dots beside the health bar): when the bar runs out or you fall, you carry on from that same spot. The run ends when all 3 are gone.",
-	"Every 250 m you roll under a green checkpoint. When the run ends you can Continue from the last one, with 3 new lives and the score you had there.",
+	"Every 250 m you roll under a green checkpoint. When the run ends you can Continue from the last one, with 3 new lives and the score you had there. A continued run doesn't count for Best distance or Best score.",
 	"Power-ups: teal rings boost you (and smash through anything while the boost lasts), blue orbs give a shield that smashes the next hazard, gold orbs are magnets that pull gems in.",
 	"After 400 m, colour gates appear: a gate lets only a ball of its own colour through. Roll over the coloured orb before it to take its colour. Each colour also has a shape (circle, triangle, square).",
 	"Every gem is a coin: spend them in the 🛒 Shop on new balls (2,500 each), special balls like the Skull, Soccer and Smiley balls (5,000) and ball effects like a fire tail or rainbow sparkles (2,500). Score = metres + 10 per gem + 25 per gate + 15 per hazard smashed.",

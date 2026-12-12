@@ -399,10 +399,14 @@ func _game_over() -> void:
 		info.add("Gems collected", fresh)
 		info.add("Gates passed", engine.gates_passed)
 		# info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())  # [2026-12-02] one mode now
-		info.high("Best score", engine.score())
-		if info.high("Best distance", d):
-			msg += "\n" + tr("New best!")
-			info.celebrate(tr("New best!"))
+		# Owner 2026-12-12: "best distance is ONE life" -- a run that used Continue sets no records.
+		if resumed:
+			msg += "\n" + tr("Continued runs don't count for records.")
+		else:
+			info.high("Best score", engine.score())
+			if info.high("Best distance", d):
+				msg += "\n" + tr("New best!")
+				info.celebrate(tr("New best!"))
 	msg += "\n" + tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
 	end_dialog.get_meta("message_label").text = msg
 	if continue_btn:
