@@ -10,7 +10,8 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
-const MenuStyles = preload("res://scripts/games/water_flow/menu_styles.gd")
+const MenuStyles = preload("res://scripts/games/water_flow/menu_styles.gd")  # old Landing styles, unused since the carousel menus
+const Carousel = preload("res://scripts/games/water_flow/water_flow_carousel.gd")  # the menus (stock tier, MENU_MAP.md)
 const HomeKit = preload("res://scripts/games/water_flow/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/water_flow/water_flow_help.gd")
@@ -165,8 +166,16 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
-		"landing": "cinema",
-		"landing_style": MenuStyles,
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"no_rotate": true,  # portrait-locked
+		# "landing": "cinema",  # old Landing (S7 Diegetic Cinema), before the carousel menus
+		# "landing_style": MenuStyles,
 		"title_colors": [Color("3dc8ff"), Color("6cf6ff"), Color("ffffff")],
 		"landing_colors": [Color("06141e"), Color("0c2a3a")],
 		"menu_color": Color("3dc8ff"),
@@ -176,7 +185,7 @@ func _build_ui() -> void:
 		"subtitle": "Draw the way. Pour. Fill the glass.",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "▶  " + tr("Play"), "action": _play}],
-		"more": [["🗺 Levels", Color("6cf6ff"), _show_levels]],
+		# "more": [["🗺 Levels", Color("6cf6ff"), _show_levels]],  # now the LEVELS slide of the carousel
 		"landing_stars": 40,
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
@@ -188,9 +197,23 @@ func _build_ui() -> void:
 	add_child(home)
 	if info:
 		add_child(info)
-	var drawer := SettingsDrawer.new()
-	drawer.set("default_frac", 0.05)
-	add_child(drawer)
+	# var drawer := SettingsDrawer.new()  # retired floating drawer (STANDARDS): Options is on the Landing
+	# drawer.set("default_frac", 0.05)
+	# add_child(drawer)
+	call_deferred("_drop_info_tab")
+
+func level_count() -> int:
+	return WfEngine.LEVELS.size()
+
+func _drop_info_tab() -> void:
+	if info and "tab_button" in info and is_instance_valid(info.tab_button):
+		info.tab_button.queue_free()
+	elif info and not is_queued_for_deletion():
+		call_deferred("_drop_info_tab_late")
+
+func _drop_info_tab_late() -> void:
+	if info and "tab_button" in info and is_instance_valid(info.tab_button):
+		info.tab_button.queue_free()
 
 # ---------- flow ----------
 
