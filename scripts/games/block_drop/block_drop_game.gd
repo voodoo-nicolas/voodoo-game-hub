@@ -2,8 +2,15 @@ extends Control
 
 ## Block Drop -- drag sideways on the well to move, tap to rotate, flick down
 ## to drop. The buttons below do the same.
+## 2026-12-12 (owner: "classic and skull mode dont have much of a difference", "add a reloaded
+## mode, where the blocks turn into colored sand"):
+##   - Classic now looks classic: solid bevelled blocks on a plain slate well (plus the kit's
+##     retro filter); Skull mode keeps the neon city and every block carries a little skull.
+##   - ⏳ Reloaded (block_drop_sand.gd): each piece is one colour and crumbles into sand when it
+##     lands; a colour patch that reaches from wall to wall clears.
 
 const BDEngine = preload("res://scripts/games/block_drop/block_drop_engine.gd")
+const Sand = preload("res://scripts/games/block_drop/block_drop_sand.gd")
 ## Landing menu style: S10 Bento Grid (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/block_drop/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/block_drop/home_kit.gd")
@@ -31,7 +38,16 @@ const BOARDS := [["Classic", 10, 20], ["Big", 12, 24], ["Huge", 14, 28]]
 ## protected even though the mechanics aren't (docs/ip-audit-2026-10-06.md).
 const COLORS := [Color("ff2bd6"), Color("7dff3a"), Color("ffae2b"), Color("ff4f9a"),
 	Color("29e6ff"), Color("9b4dff"), Color("3a8cff")]
-
+## Classic look: solid colours, again NOT the famous game's colour per piece (I red, O blue,
+## T green, S orange, Z purple, J yellow, L teal here).
+const CLASSIC_COLORS := [Color("e53935"), Color("1e88e5"), Color("43a047"), Color("fb8c00"),
+	Color("8e24aa"), Color("fdd835"), Color("00897b")]
+## Reloaded sand colours (classic, voodoo); Easy uses the first 3, Normal 4, Hard 5.
+const SAND_CLASSIC := [Color("e2504a"), Color("f2c14e"), Color("4a90d9"), Color("5cb85c"), Color("a66cc1")]
+const SAND_VOODOO := [Color("ff2bd6"), Color("ffae2b"), Color("29e6ff"), Color("7dff3a"), Color("9b4dff")]
+const SAND_COLORS_BY_DIFF := [3, 4, 5]
+## Little skull (5 x 5, 1 = bone) drawn on every block in Skull mode: rects only, cheap to draw.
+const SKULL := ["01110", "11111", "10101", "11111", "01010"]
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
 var engine: BDEngine
@@ -51,14 +67,22 @@ var difficulty: int = 1
 var board_size: int = 0
 var stars: Array = []       # [x 0..1, y 0..0.7, size, phase]
 var city: Array = []        # [x 0..1, width 0..1, height 0..1, hue]
-
+var skin := "classic"       # "classic" | "voodoo" (Skull mode), set by the kit via _set_skin()
+var mode := "classic"       # "classic" | "sand" (Reloaded)
+var sand: Sand
+var sand_img: Image
+var sand_tex: ImageTexture
+var sand_speck := PackedByteArray()  # per-grain brightness wobble so sand looks grainy
+var best_sand: int = 0
 func _ready() -> void:
 	preload("res://scripts/games/block_drop/block_drop_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = BDEngine.new()
+	sand = Sand.new()
 	var data = SaveUtil.read(BEST_PATH)
 	if data != null:
 		best = int(data.get("best", 0))
+		best_sand = int(data.get("best_sand", 0))
 	var prefs = SaveUtil.read(PREFS_PATH)
 	if prefs != null:
 		difficulty = clampi(int(prefs.get("difficulty", 1)), 0, DIFFICULTIES.size() - 1)
@@ -119,6 +143,7 @@ func _build_ui() -> void:
 	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	board.size_flags_stretch_ratio = 3.0
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
+	board.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # Reloaded's sand picture: crisp grains
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_on_board_input)
 	board.resized.connect(board.queue_redraw)
@@ -231,13 +256,25 @@ func _ctrl(text: String, action: Callable) -> Button:
 func _start() -> void:
 	var d: Array = DIFFICULTIES[difficulty]
 	var b: Array = BOARDS[board_size]
-	engine.configure(b[1], b[2], d[1], d[2])
-	engine.reset()
+	if mode == "sand":
+		sand.configure(b[1], b[2], d[1], d[2], SAND_COLORS_BY_DIFF[difficulty])
+		sand.reset()
+		_make_sand_image()
+	else:
+		engine.configure(b[1], b[2], d[1], d[2])
+		engine.reset()
 	over_dialog.visible = false
 	running = true
-	gravity.wait_time = engine.step_seconds()
+	gravity.wait_time = _step_seconds()
 	gravity.start()
 	_redraw()
+
+func _step_seconds() -> float:
+	return sand.step_seconds() if mode == "sand" else engine.step_seconds()
+
+## The well as the view sees it: w, h, the falling piece, next piece, score... for either mode.
+func _g():
+	return sand if mode == "sand" else engine
 
 func _resume() -> void:
 	running = true
@@ -253,6 +290,9 @@ func _redraw() -> void:
 	side.queue_redraw()
 
 func _after_lock(_cleared: int) -> void:
+	if mode == "sand":
+		_after_sand_land()
+		return
 	if engine.over:
 		SoundLib.play(self, "scifi/low_frequency_explosion", -4.0)
 	elif _cleared >= 4:
@@ -269,7 +309,7 @@ func _after_lock(_cleared: int) -> void:
 		SaveUtil.delete(SAVE_PATH)
 		if engine.score > best:
 			best = engine.score
-			SaveUtil.write(BEST_PATH, {"best": best})
+			SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand})
 			if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
 				cloud.saved()
 		if info:
@@ -283,6 +323,11 @@ func _after_lock(_cleared: int) -> void:
 func _on_gravity() -> void:
 	if not running:
 		return
+	if mode == "sand":
+		if not sand.settling and sand.tick():
+			_after_sand_land()
+		_redraw()
+		return
 	var r := engine.tick()
 	if r >= 0:
 		_after_lock(r)
@@ -291,26 +336,32 @@ func _on_gravity() -> void:
 
 func _on_left() -> void:
 	if running:
-		engine.move(-1)
+		_g().move(-1)
 		_redraw()
 
 func _on_right() -> void:
 	if running:
-		engine.move(1)
+		_g().move(1)
 		_redraw()
 
 func _on_rotate() -> void:
 	if running:
-		engine.rotate(1)
+		_g().rotate(1)
 		_redraw()
 
 func _on_rotate_left() -> void:
 	if running:
-		engine.rotate(-1)
+		_g().rotate(-1)
 		_redraw()
 
 func _on_soft() -> void:
-	if running:
+	if running and mode == "sand":
+		if not sand.settling:
+			sand.score += 1
+			if sand.tick():
+				_after_sand_land()
+		_redraw()
+	elif running:
 		var r := engine.tick()
 		engine.score += 1
 		if r >= 0:
@@ -319,7 +370,11 @@ func _on_soft() -> void:
 			_redraw()
 
 func _on_hard() -> void:
-	if running:
+	if running and mode == "sand":
+		if not sand.settling:
+			sand.hard_drop()
+			_after_sand_land()
+	elif running:
 		_after_lock(engine.hard_drop())
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -336,20 +391,43 @@ func _unhandled_key_input(event: InputEvent) -> void:
 # ---------- drawing ----------
 
 func _cell() -> float:
-	return floor(min(board.size.x / engine.w, board.size.y / engine.h))
+	var g = _g()
+	return floor(min(board.size.x / g.w, board.size.y / g.h))
 
 func _origin() -> Vector2:
 	var c := _cell()
-	return Vector2((board.size.x - c * engine.w) / 2.0, (board.size.y - c * engine.h) / 2.0)
+	var g = _g()
+	return Vector2((board.size.x - c * g.w) / 2.0, (board.size.y - c * g.h) / 2.0)
 
-## A neon block: dark translucent fill, bright outline, a faint halo.
+## One block in the current look. Classic: solid with a bevel (light top-left, dark bottom-right).
+## Skull mode: hollow glowing neon cell with a little skull inside.
 func _block(canvas: CanvasItem, rect: Rect2, col: Color) -> void:
+	var r := rect.grow(-1)
+	if skin != "voodoo":
+		var b := maxf(2.0, r.size.x * 0.14)
+		canvas.draw_rect(r, col)
+		canvas.draw_rect(Rect2(r.position, Vector2(r.size.x, b)), col.lightened(0.35))
+		canvas.draw_rect(Rect2(r.position, Vector2(b, r.size.y)), col.lightened(0.2))
+		canvas.draw_rect(Rect2(r.position + Vector2(0, r.size.y - b), Vector2(r.size.x, b)), col.darkened(0.35))
+		canvas.draw_rect(Rect2(r.position + Vector2(r.size.x - b, 0), Vector2(b, r.size.y)), col.darkened(0.25))
+		canvas.draw_rect(r, Color(0, 0, 0, 0.35), false, 1.0)
+		return
 	# Hollow glowing cell like the Landing picture: faint fill, bright rim, inner highlight.
-	var r := rect.grow(-2)
+	r = rect.grow(-2)
 	canvas.draw_rect(r, Color(col, 0.2))
 	canvas.draw_rect(r, col, false, 2.5)
 	canvas.draw_rect(r.grow(2.5), Color(col, 0.2), false, 3.0)
-	canvas.draw_rect(r.grow(-r.size.x * 0.22), Color(col, 0.35), false, 1.2)
+	_skull(canvas, r.grow(-r.size.x * 0.2), Color(col.lightened(0.55), 0.9))
+
+func _skull(canvas: CanvasItem, r: Rect2, col: Color) -> void:
+	var px := r.size.x / 5.0
+	if px < 1.5:
+		return
+	for y in 5:
+		var line: String = SKULL[y]
+		for x in 5:
+			if line[x] == "1":
+				canvas.draw_rect(Rect2(r.position + Vector2(x, y) * px, Vector2(px, px)), col)
 
 func _make_city() -> void:
 	var r := RandomNumberGenerator.new()
@@ -361,11 +439,29 @@ func _make_city() -> void:
 		x += bw + r.randf_range(0.0, 0.015)
 	for i in 50:
 		stars.append([r.randf(), r.randf() * 0.7, r.randf_range(1.0, 2.4), r.randf() * TAU])
+	sand_speck.resize(64 * 128)
+	for i in sand_speck.size():
+		sand_speck[i] = r.randi_range(0, 255)
 
-## Neon night behind the well: indigo-to-magenta sky, stars, a moon and a skyline.
+## Behind the well. Classic: a plain slate wall with faint bricks. Skull mode: the neon night,
+## indigo-to-magenta sky, stars, a skull moon and a skyline.
 func _draw_backdrop() -> void:
 	var w := board.size.x
 	var h := board.size.y
+	if skin != "voodoo":
+		board.draw_rect(Rect2(0, 0, w, h), Color("2c3440"))
+		var bh := 22.0
+		var row := 0
+		var y := 0.0
+		while y < h:
+			board.draw_line(Vector2(0, y), Vector2(w, y), Color(0, 0, 0, 0.18), 1.0)
+			var x := 0.0 if row % 2 == 0 else -bh
+			while x < w:
+				board.draw_line(Vector2(x, y), Vector2(x, y + bh), Color(0, 0, 0, 0.18), 1.0)
+				x += bh * 2.0
+			y += bh
+			row += 1
+		return
 	var bands := 12
 	for i in bands:
 		var t := float(i) / (bands - 1)
@@ -373,7 +469,10 @@ func _draw_backdrop() -> void:
 	for st in stars:
 		var tw := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.003 + st[3])
 		board.draw_rect(Rect2(st[0] * w, st[1] * h, st[2], st[2]), Color(0.8, 0.95, 1.0, 0.25 + 0.5 * tw))
-	HomeKit.glow_circle(board, Vector2(w * 0.14, h * 0.09), minf(w, h) * 0.04, HomeKit.CYAN, 3.0, 0.25)
+	var moon := Vector2(w * 0.14, h * 0.09)
+	var mr := minf(w, h) * 0.04
+	HomeKit.glow_circle(board, moon, mr, HomeKit.CYAN, 3.0, 0.25)
+	_skull(board, Rect2(moon - Vector2(mr, mr) * 0.7, Vector2(mr, mr) * 1.4), Color(HomeKit.CYAN, 0.55))
 	var cols := [HomeKit.CYAN, HomeKit.MAGENTA, HomeKit.PURPLE]
 	for bd in city:
 		var col: Color = cols[bd[3]]
@@ -386,41 +485,141 @@ func _draw_backdrop() -> void:
 			board.draw_line(Vector2(rc.position.x + 4, wy), Vector2(rc.end.x - 4, wy), Color(col, 0.15), 1.0)
 			wy += 16.0
 
+func _piece_color(p: int) -> Color:
+	return (COLORS if skin == "voodoo" else CLASSIC_COLORS)[p]
+
+func _sand_color(i: int) -> Color:
+	return (SAND_VOODOO if skin == "voodoo" else SAND_CLASSIC)[i]
+
 func _draw_board() -> void:
 	var c := _cell()
 	var o := _origin()
+	var g = _g()
+	var classic := skin != "voodoo"
+	var well := Rect2(o, Vector2(c * g.w, c * g.h))
 	_draw_backdrop()
-	board.draw_rect(Rect2(o, Vector2(c * engine.w, c * engine.h)), Color(0.03, 0.02, 0.1, 0.78))
-	HomeKit.glow_rect(board, Rect2(o, Vector2(c * engine.w, c * engine.h)), HomeKit.CYAN, 2.0)
-	for x in range(1, engine.w):
-		board.draw_line(o + Vector2(x * c, 0), o + Vector2(x * c, c * engine.h), Color(HomeKit.PURPLE, 0.14))
-	for y in range(1, engine.h):
-		board.draw_line(o + Vector2(0, y * c), o + Vector2(c * engine.w, y * c), Color(HomeKit.PURPLE, 0.14))
-	for i in engine.w * engine.h:
-		var v: int = engine.well[i]
-		if v != 0:
-			_block(board, Rect2(o + Vector2(i % engine.w, i / engine.w) * c, Vector2(c, c)), COLORS[v - 1])
-	if engine.over:
+	board.draw_rect(well, Color("161b22") if classic else Color(0.03, 0.02, 0.1, 0.78))
+	if classic:
+		board.draw_rect(well.grow(3), Color("8a96a8"), false, 3.0)
+	else:
+		HomeKit.glow_rect(board, well, HomeKit.CYAN, 2.0)
+	var grid := Color(1, 1, 1, 0.05) if classic else Color(HomeKit.PURPLE, 0.14)
+	for x in range(1, g.w):
+		board.draw_line(o + Vector2(x * c, 0), o + Vector2(x * c, c * g.h), grid)
+	for y in range(1, g.h):
+		board.draw_line(o + Vector2(0, y * c), o + Vector2(c * g.w, y * c), grid)
+	if mode == "sand":
+		_draw_sand(well)
+	else:
+		for i in engine.w * engine.h:
+			var v: int = engine.well[i]
+			if v != 0:
+				_block(board, Rect2(o + Vector2(i % engine.w, i / engine.w) * c, Vector2(c, c)), _piece_color(v - 1))
+	if g.over or (mode == "sand" and sand.settling):
 		return
-	var gy := engine.ghost_y()
-	for cell in engine.cells(engine.piece, engine.rot, Vector2i(engine.pos.x, gy)):
+	var gy: int = g.ghost_y()
+	var pcol: Color = _sand_color(sand.piece_col) if mode == "sand" else _piece_color(engine.piece)
+	for cell in g.cells(g.piece, g.rot, Vector2i(g.pos.x, gy)):
 		if cell.y >= 0:
-			board.draw_rect(Rect2(o + Vector2(cell) * c, Vector2(c, c)).grow(-2), Color(1, 1, 1, 0.12), false, 2.0)
-	for cell in engine.cells():
+			board.draw_rect(Rect2(o + Vector2(cell) * c, Vector2(c, c)).grow(-2), Color(pcol, 0.35) if mode == "sand" else Color(1, 1, 1, 0.12), false, 2.0)
+	for cell in g.cells():
 		if cell.y >= 0:
-			_block(board, Rect2(o + Vector2(cell) * c, Vector2(c, c)), COLORS[engine.piece])
+			_block(board, Rect2(o + Vector2(cell) * c, Vector2(c, c)), pcol)
 
 func _draw_side() -> void:
 	var font: Font = ThemeDB.fallback_font
+	var g = _g()
 	var y := 30.0
-	for pair in [[tr("Score"), engine.score], [tr("Lines"), engine.lines], [tr("Level"), engine.level], [tr("Best"), best]]:
+	var rows := [[tr("Score"), g.score], [tr("Lines"), engine.lines], [tr("Level"), g.level], [tr("Best"), best]]
+	if mode == "sand":
+		rows = [[tr("Score"), sand.score], [tr("Clears"), sand.clears], [tr("Level"), sand.level], [tr("Best"), best_sand]]
+	for pair in rows:
 		side.draw_string(font, Vector2(0, y), pair[0], HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 24, Color(0.65, 0.65, 0.75))
 		side.draw_string(font, Vector2(0, y + 36), str(pair[1]), HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 32, Color(1, 1, 1))
 		y += 90
 	side.draw_string(font, Vector2(0, y), tr("Next"), HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 24, Color(0.65, 0.65, 0.75))
 	var c: float = min(30.0, side.size.x / 5.0)
-	for cell in engine.cells(engine.next_piece, 0, Vector2i.ZERO):
-		_block(side, Rect2(Vector2(side.size.x / 2.0 - 2 * c + cell.x * c, y + 20 + cell.y * c), Vector2(c, c)), COLORS[engine.next_piece])
+	var ncol: Color = _sand_color(sand.next_col) if mode == "sand" else _piece_color(engine.next_piece)
+	for cell in g.cells(g.next_piece, 0, Vector2i.ZERO):
+		_block(side, Rect2(Vector2(side.size.x / 2.0 - 2 * c + cell.x * c, y + 20 + cell.y * c), Vector2(c, c)), ncol)
+
+# ---------- Reloaded (sand) ----------
+
+func _make_sand_image() -> void:
+	sand_img = Image.create(sand.gw, sand.gh, false, Image.FORMAT_RGBA8)
+	sand_tex = ImageTexture.create_from_image(sand_img)
+
+## The sand is one small picture (a pixel per grain), scaled up with no smoothing.
+func _draw_sand(well: Rect2) -> void:
+	if sand_img == null or sand_img.get_width() != sand.gw or sand_img.get_height() != sand.gh:
+		_make_sand_image()
+	var n := sand.gw * sand.gh
+	var data := PackedByteArray()
+	data.resize(n * 4)
+	var pal: Array = []
+	for i in SAND_CLASSIC.size():
+		pal.append(_sand_color(i))
+	var flash_on := sand.flash_steps > 0 and (sand.flash_steps / 3) % 2 == 0
+	for k in n:
+		var v := sand.grains[k]
+		if v == 0:
+			if flash_on and sand.flash[k] != 0:
+				data[k * 4] = 255
+				data[k * 4 + 1] = 255
+				data[k * 4 + 2] = 255
+				data[k * 4 + 3] = 230
+			continue
+		var col: Color = pal[v - 1]
+		var f := 0.78 + 0.36 * (sand_speck[k % sand_speck.size()] / 255.0)
+		data[k * 4] = clampi(int(col.r8 * f), 0, 255)
+		data[k * 4 + 1] = clampi(int(col.g8 * f), 0, 255)
+		data[k * 4 + 2] = clampi(int(col.b8 * f), 0, 255)
+		data[k * 4 + 3] = 255
+	sand_img.set_data(sand.gw, sand.gh, false, Image.FORMAT_RGBA8, data)
+	sand_tex.update(sand_img)
+	board.draw_texture_rect(sand_tex, well, false)
+
+func _process(_delta: float) -> void:
+	if mode != "sand" or not running:
+		return
+	if sand.settling or sand.flash_steps > 0:
+		var before := sand.clears
+		for _i in 2:
+			sand.sand_step()
+		if sand.clears > before:
+			SoundLib.play(self, "impact/glass_medium", -4.0)
+			_sfx("merge")
+		if not sand.settling:
+			gravity.wait_time = sand.step_seconds()
+		if sand.over:
+			_sand_over()
+		_redraw()
+
+func _after_sand_land() -> void:
+	SoundLib.play(self, "impact/soft_medium", -6.0)
+	if sand.over:
+		_sand_over()
+	_redraw()
+
+func _sand_over() -> void:
+	if not running:
+		return
+	SoundLib.play(self, "scifi/low_frequency_explosion", -4.0)
+	running = false
+	gravity.stop()
+	SaveUtil.delete(SAVE_PATH)
+	if sand.score > best_sand:
+		best_sand = sand.score
+		SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand})
+		if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
+			cloud.saved()
+	if info:
+		info.add("Games played")
+		info.high("Reloaded best", best_sand)
+		info.high("Most sand clears", sand.clears)
+	over_dialog.get_meta("message_label").text = tr("Score: %d") % sand.score + "\n" + tr("Best: %d") % best_sand
+	over_dialog.visible = true
+	_redraw()
 
 func _on_board_input(event: InputEvent) -> void:
 	if not running:
@@ -443,10 +642,10 @@ func _on_board_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and dragging:
 		var steps := int((event.position.x - drag_origin.x) / c)
 		while steps > drag_moved:
-			engine.move(1)
+			_g().move(1)
 			drag_moved += 1
 		while steps < drag_moved:
-			engine.move(-1)
+			_g().move(-1)
 			drag_moved -= 1
 		_redraw()
 
@@ -476,6 +675,8 @@ func _build_home() -> void:
 			{"text": "🙂 Easy", "row": "lvl", "color": HomeKit.LIME, "action": _start_level.bind(0)},
 			{"text": "😐 Normal", "row": "lvl", "color": HomeKit.CYAN, "action": _start_level.bind(1)},
 			{"text": "😈 Hard", "row": "lvl", "color": HomeKit.PINK, "action": _start_level.bind(2)},
+			# 2026-12-12: sand mode; uses the last difficulty picked (Easy 3 colours, Normal 4, Hard 5).
+			{"text": "⏳ Reloaded", "sub": "Blocks turn to sand. Join a colour wall to wall to clear it.", "color": HomeKit.GOLD, "action": _start_reloaded},
 		],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
@@ -516,10 +717,33 @@ func _pick_board(i: int) -> void:
 func _start_level(level: int) -> void:
 	_pick_mode("difficulty", level)
 	SaveUtil.delete(SAVE_PATH)
+	mode = "classic"
 	_start()
+
+func _start_reloaded() -> void:
+	SaveUtil.delete(SAVE_PATH)
+	mode = "sand"
+	_start()
+
+## Kit: Classic or Skull mode (Options, or the Landing's skull badge). The kit's retro screen
+## filter stays on the Classic look, as before.
+func _set_skin(name: String) -> void:
+	skin = "voodoo" if name == "voodoo" else "classic"
+	if home and home.has_method("_set_retro"):
+		home._set_retro(skin != "voodoo")
+	if board:
+		_redraw()
 
 func _save_game() -> void:
 	if not running:
+		return
+	if mode == "sand":
+		if not sand.over:
+			var sd := sand.to_save()
+			sd["mode"] = "sand"
+			sd["difficulty"] = difficulty
+			sd["board"] = board_size
+			SaveUtil.write(SAVE_PATH, sd)
 		return
 	if engine.over or engine.well.is_empty():
 		return
@@ -530,7 +754,9 @@ func _save_game() -> void:
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
-	return "" if d == null else tr("Score: %d") % int(d.get("score", 0))
+	if d == null:
+		return ""
+	return (tr("⏳ Reloaded") + "  " if str(d.get("mode", "")) == "sand" else "") + tr("Score: %d") % int(d.get("score", 0))
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -539,6 +765,19 @@ func _load_saved_game() -> void:
 		return
 	difficulty = clampi(int(d.get("difficulty", difficulty)), 0, DIFFICULTIES.size() - 1)
 	board_size = clampi(int(d.get("board", board_size)), 0, BOARDS.size() - 1)
+	if str(d.get("mode", "")) == "sand":
+		mode = "sand"
+		if not sand.from_save(d):
+			_start()
+			return
+		_make_sand_image()
+		over_dialog.visible = false
+		running = true
+		gravity.wait_time = sand.step_seconds()
+		gravity.start()
+		_redraw()
+		return
+	mode = "classic"
 	engine.configure(int(d.w), int(d.h), int(d.get("start_level", 1)), float(d.get("speed", 1.0)))
 	engine.reset()
 	var well: Array = []
@@ -581,6 +820,18 @@ func _music(style: String) -> void:
 
 ## 🧹 help: the bottom three rows go; everything above drops down.
 func _help_clear() -> bool:
+	if mode == "sand":
+		if not running or sand.over:
+			return false
+		# Reloaded: the bottom three rows' worth of sand goes; the rest falls.
+		var keep := (sand.gh - 3 * Sand.G) * sand.gw
+		var fresh := PackedByteArray()
+		fresh.resize(3 * Sand.G * sand.gw)
+		sand.grains = fresh + sand.grains.slice(0, keep)
+		sand.settling = true
+		_sfx("powerup")
+		board.queue_redraw()
+		return true
 	if not running or engine.over:
 		return false
 	var w: int = engine.w
@@ -601,3 +852,4 @@ func _on_cloud_progress() -> void:
 	var data = SaveUtil.read(BEST_PATH)
 	if data != null:
 		best = maxi(best, int(data.get("best", 0)))
+		best_sand = maxi(best_sand, int(data.get("best_sand", 0)))

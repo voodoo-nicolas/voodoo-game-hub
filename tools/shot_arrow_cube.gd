@@ -53,7 +53,7 @@ func _run() -> void:
 	game._safe_now()
 	await _wait(5)
 	await _shot("06_safe")
-	game.world.yaw += 2.4
+	game.world.turn(2.4, 0.0)
 	await _wait(5)
 	await _shot("07_back")
 	game._set_skin("voodoo")

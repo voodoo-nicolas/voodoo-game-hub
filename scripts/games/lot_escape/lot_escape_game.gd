@@ -7,6 +7,8 @@ extends Control
 ## 2026-12-01 (owner): drawn scenery around the lot, nicer cars and trucks, gentler stars
 ## (par + 1 still earns 3 ★), Level Select, cloud progress, coins from stars buy cooler
 ## cars in the Shop, 200 levels up to 30+ moves.
+## 2026-12-12 (owner): the lot changes size (5x5 to 8x8) and shape, the exit can be on any side,
+## and the lot has obstacles (grass medians, trash cans, cones, pillars). 240 levels.
 
 const MenuStyles = preload("res://scripts/games/lot_escape/menu_styles.gd")
 const LotEngine = preload("res://scripts/games/lot_escape/lot_escape_engine.gd")
@@ -19,7 +21,6 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # STANDARDS §18; APK-side, load() guarded
 
 const SAVE_PATH := "user://lot_escape.json"
-const N := 6
 ## Car colours (index 0 is never used: car 0 is always the red car).
 const PALETTE := [Color("e53935"), Color("1e88e5"), Color("43a047"), Color("fdd835"), Color("fb8c00"),
 	Color("8e24aa"), Color("00acc1"), Color("ec407a"), Color("6d4c41"), Color("cfd8dc"), Color("7cb342"), Color("3949ab")]
@@ -274,6 +275,8 @@ func _load_level(n: int) -> void:
 	anim_car = -1
 	_save()
 	_refresh()
+	if scenery:
+		scenery.queue_redraw()  # each level has its own lot shape and exit
 
 func _change_level(delta: int) -> void:
 	var n := clampi(level + delta, 1, mini(unlocked, LotEngine.level_count()))
@@ -335,11 +338,17 @@ func _help_skip() -> bool:
 
 ## Cell size leaves room around the lot for the scenery (kerb, grass, road to the exit).
 func _cell_size() -> float:
-	return floor(minf((board.size.x - 16.0) / (N + 2.0), (board.size.y - 16.0) / (N + 1.4)))
+	var ew := 2.0 if engine.exit_horiz() else 1.0  # the road out needs room on the exit's side
+	return floor(minf((board.size.x - 16.0) / (engine.w + ew), (board.size.y - 16.0) / (engine.h + 3.0 - ew)))
 
+## Top-left of the lot: centred, nudged away from the exit so the road out fits.
 func _origin() -> Vector2:
 	var cs := _cell_size()
-	return Vector2((board.size.x - cs * N) / 2.0 - cs * 0.45, (board.size.y - cs * N) / 2.0)
+	return Vector2((board.size.x - cs * engine.w) / 2.0, (board.size.y - cs * engine.h) / 2.0) - _exit_dir() * cs * 0.45
+
+## Unit vector pointing out of the lot through the exit.
+func _exit_dir() -> Vector2:
+	return [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP][engine.exit_side]
 
 func _on_board_input(event: InputEvent) -> void:
 	if exiting or win_dialog.visible:
@@ -381,7 +390,7 @@ func _after_move(moved: int) -> void:
 		_finish_level()
 		return
 	if engine.lane_clear():
-		var steps := engine.drive_out(moved != 0)
+		var steps := engine.drive_out(moved != 0)  # signed: exits on the left / top drive backwards
 		anim_car = 0
 		anim_off = -float(steps)
 		exiting = true
@@ -621,8 +630,9 @@ func _current_skin() -> String:
 func _car_color(i: int) -> Color:
 	return PALETTE[0] if i == 0 else PALETTE[1 + (i - 1) % (PALETTE.size() - 1)]
 
-## Static scenery around the lot: grass, kerb, trees, lamp posts, the road out of the exit.
-## Drawn once per resize / skin change (draw_circle is costly; see CLAUDE.md gotchas).
+## Static scenery around the lot: grass, kerb, trees, the road out of the exit, the lot's own
+## obstacles (medians, bins, cones, pillars). Drawn once per resize / skin / level change
+## (draw_circle is costly; see CLAUDE.md gotchas).
 func _draw_scenery() -> void:
 	var s := scenery
 	var cs := _cell_size()
@@ -630,7 +640,7 @@ func _draw_scenery() -> void:
 		return
 	var o := _origin()
 	var classic := skin == "classic"
-	var lot := Rect2(o, Vector2(cs * N, cs * N))
+	var lot := Rect2(o, Vector2(cs * engine.w, cs * engine.h))
 	var grass := Color("5a9a3c") if classic else Color("0e0a1c")
 	s.draw_rect(Rect2(Vector2.ZERO, s.size), grass)
 	# Mowing stripes.
@@ -639,49 +649,94 @@ func _draw_scenery() -> void:
 	while k < s.size.y:
 		s.draw_rect(Rect2(0, k, s.size.x, cs * 0.5), stripe)
 		k += cs
-	# Road from the exit to the right edge, then down and up the side.
+	# Road: from the exit straight to the edge of the screen, then a street along that edge.
 	var road := Color("3a3e45") if classic else Color("05070f")
-	var ey := o.y + LotEngine.EXIT_ROW * cs
-	var road_x := lot.end.x + cs * 0.55
-	s.draw_rect(Rect2(lot.end.x, ey, s.size.x - lot.end.x, cs), road)
-	s.draw_rect(Rect2(road_x, 0, cs * 1.1, s.size.y), road)
 	var dash := Color("fff59d") if classic else Color(HomeKit.BLUE, 0.8)
-	var y := 0.0
-	while y < s.size.y:
-		s.draw_rect(Rect2(road_x + cs * 0.52, y, cs * 0.06, cs * 0.3), dash)
-		y += cs * 0.55
-	# Kerb / pavement around the lot.
+	var ed := _exit_dir()
+	var ec := engine.exit_cell()
+	var gate := Rect2(o + Vector2(ec) * cs, Vector2(cs, cs))  # the cell just outside the exit
+	var street: Rect2
+	var lane: Rect2
+	match engine.exit_side:
+		0:
+			street = Rect2(lot.end.x + cs * 0.55, 0, cs * 1.1, s.size.y)
+			lane = Rect2(lot.end.x, gate.position.y, s.size.x - lot.end.x, cs)
+		1:
+			street = Rect2(lot.position.x - cs * 1.65, 0, cs * 1.1, s.size.y)
+			lane = Rect2(0, gate.position.y, lot.position.x, cs)
+		2:
+			street = Rect2(0, lot.end.y + cs * 0.55, s.size.x, cs * 1.1)
+			lane = Rect2(gate.position.x, lot.end.y, cs, s.size.y - lot.end.y)
+		_:
+			street = Rect2(0, lot.position.y - cs * 1.65, s.size.x, cs * 1.1)
+			lane = Rect2(gate.position.x, 0, cs, lot.position.y)
+	s.draw_rect(lane, road)
+	s.draw_rect(street, road)
+	var along_x := street.size.x > street.size.y
+	var t := 0.0
+	while t < (s.size.x if along_x else s.size.y):
+		if along_x:
+			s.draw_rect(Rect2(t, street.position.y + cs * 0.52, cs * 0.3, cs * 0.06), dash)
+		else:
+			s.draw_rect(Rect2(street.position.x + cs * 0.52, t, cs * 0.06, cs * 0.3), dash)
+		t += cs * 0.55
+	# Kerb / pavement: every lot cell grown a little, so cut-off corners get their own kerb.
 	var kerb := Color("c9ced6") if classic else Color(HomeKit.BLUE, 0.35)
-	s.draw_rect(lot.grow(cs * 0.22), kerb)
-	var edge := Color("eceff1") if classic else Color(HomeKit.BLUE, 0.9)
-	s.draw_rect(lot.grow(cs * 0.22), edge, false, maxf(2.0, cs * 0.03))
-	# Asphalt + painted bays.
-	s.draw_rect(lot, Color("4f555e") if classic else Color("0a0f1f"))
+	var asphalt := Color("4f555e") if classic else Color("0a0f1f")
+	for y in engine.h:
+		for x in engine.w:
+			if engine.is_lot(Vector2i(x, y)):
+				s.draw_rect(Rect2(o + Vector2(x, y) * cs, Vector2(cs, cs)).grow(cs * 0.22), kerb)
+	for y in engine.h:
+		for x in engine.w:
+			if engine.is_lot(Vector2i(x, y)):
+				s.draw_rect(Rect2(o + Vector2(x, y) * cs, Vector2(cs, cs)).grow(0.5), asphalt)
+	# Painted bays (a short line at the start of each lot cell, along the rows).
 	var paint := Color(1, 1, 1, 0.55) if classic else Color(HomeKit.PINK, 0.5)
 	var lines := PackedVector2Array()
-	for r in N:
-		for c in N:
-			var p := o + Vector2(c, r) * cs
+	for y in engine.h:
+		for x in engine.w:
+			if not engine.open_cell(Vector2i(x, y)):
+				continue
+			var p := o + Vector2(x, y) * cs
 			lines.append_array([p + Vector2(cs * 0.06, 0), p + Vector2(cs * 0.06, cs * 0.22)])
 			lines.append_array([p + Vector2(cs * 0.06, cs * 0.78), p + Vector2(cs * 0.06, cs)])
 	s.draw_multiline(lines, paint, maxf(1.0, cs * 0.025))
-	# Gap in the kerb at the exit + EXIT sign + traffic light.
-	s.draw_rect(Rect2(lot.end.x - 1, ey, cs * 0.8, cs), road)
-	s.draw_rect(Rect2(lot.end.x - 1, ey, cs * 0.8, cs * 0.04), Color("ffd54f"))
-	s.draw_rect(Rect2(lot.end.x - 1, ey + cs * 0.96, cs * 0.8, cs * 0.04), Color("ffd54f"))
-	var sign := Rect2(lot.end.x + cs * 0.02, ey - cs * 0.62, cs * 0.5, cs * 0.34)
+	# Obstacles inside the lot.
+	for cell in engine.walls:
+		var kind := int(engine.walls[cell])
+		if kind != LotEngine.OFF:
+			_obstacle(s, Rect2(o + Vector2(cell) * cs, Vector2(cs, cs)), kind, cell, classic)
+	# Gap in the kerb at the exit (yellow edge lines) + EXIT sign + traffic light beside it.
+	var side := Vector2(-ed.y, ed.x).abs()  # across the lane
+	var mouth: Rect2
+	if ed.x != 0.0:
+		mouth = Rect2(Vector2(lot.end.x - 1 if ed.x > 0 else lot.position.x - cs * 0.8 + 1, gate.position.y), Vector2(cs * 0.8, cs))
+	else:
+		mouth = Rect2(Vector2(gate.position.x, lot.end.y - 1 if ed.y > 0 else lot.position.y - cs * 0.8 + 1), Vector2(cs, cs * 0.8))
+	s.draw_rect(mouth, road)
+	var yl := Color("ffd54f")
+	if side.y > 0.0:
+		s.draw_rect(Rect2(mouth.position, Vector2(mouth.size.x, cs * 0.04)), yl)
+		s.draw_rect(Rect2(mouth.position + Vector2(0, cs * 0.96), Vector2(mouth.size.x, cs * 0.04)), yl)
+	else:
+		s.draw_rect(Rect2(mouth.position, Vector2(cs * 0.04, mouth.size.y)), yl)
+		s.draw_rect(Rect2(mouth.position + Vector2(cs * 0.96, 0), Vector2(cs * 0.04, mouth.size.y)), yl)
+	var sc := gate.get_center() - side * cs * 0.95  # sign on one side of the exit
+	var sign := Rect2(sc - Vector2(cs * 0.25, cs * 0.17), Vector2(cs * 0.5, cs * 0.34))
 	s.draw_rect(sign, Color("2e7d32") if classic else Color("00e676", 0.25))
 	s.draw_rect(sign, Color.WHITE, false, maxf(1.0, cs * 0.02))
 	s.draw_string(ThemeDB.fallback_font, sign.position + Vector2(0, sign.size.y * 0.75), "EXIT", HORIZONTAL_ALIGNMENT_CENTER, sign.size.x, int(cs * 0.17), Color.WHITE)
-	var tl := Rect2(lot.end.x + cs * 0.08, ey + cs * 1.15, cs * 0.18, cs * 0.5)
+	var lc0 := gate.get_center() + side * cs * 0.85  # traffic light on the other side
+	var tl := Rect2(lc0 - Vector2(cs * 0.09, cs * 0.25), Vector2(cs * 0.18, cs * 0.5))
 	s.draw_rect(tl, Color("212121"))
 	for j in 3:
 		var lc: Color = [Color("e53935"), Color("ffb300"), Color("43a047")][j]
 		s.draw_rect(Rect2(tl.position + Vector2(cs * 0.04, cs * (0.04 + j * 0.155)), Vector2(cs * 0.1, cs * 0.12)), lc if j == 2 else lc.darkened(0.6))
-	# Trees and bushes on the grass (fixed spots, skipped if they'd cover the lot or road).
+	# Trees and bushes on the grass (fixed spots, skipped if they'd cover the lot or the roads).
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 1201
-	var keep_out := [lot.grow(cs * 0.3), Rect2(lot.end.x, ey - cs * 0.7, s.size.x, cs * 2.0), Rect2(road_x - cs * 0.1, 0, cs * 1.3, s.size.y)]
+	rng.seed = 1201 + engine.level
+	var keep_out := [lot.grow(cs * 0.3), lane.grow(cs * 0.7), street.grow(cs * 0.1)]
 	var placed := 0
 	for _t in 60:
 		var p := Vector2(rng.randf() * s.size.x, rng.randf() * s.size.y)
@@ -696,13 +751,47 @@ func _draw_scenery() -> void:
 		placed += 1
 		if placed >= 12:
 			break
-	# Cones by the exit and a lamp post in the corner.
-	for j in 2:
-		var cp := Vector2(lot.position.x - cs * 0.12 + j * cs * 0.0, lot.end.y + cs * 0.05)
-		if j == 1:
-			cp = Vector2(lot.end.x + cs * 0.3, ey + cs * 1.95)
-		s.draw_colored_polygon(PackedVector2Array([cp + Vector2(0, -cs * 0.2), cp + Vector2(cs * 0.1, cs * 0.06), cp + Vector2(-cs * 0.1, cs * 0.06)]), Color("ff6d00"))
-		s.draw_rect(Rect2(cp + Vector2(-cs * 0.06, -cs * 0.08), Vector2(cs * 0.12, cs * 0.04)), Color.WHITE)
+	# Off-lot cells inside the lot's box: a planted bed with a bush, so the lot's shape reads.
+	for cell in engine.walls:
+		if int(engine.walls[cell]) == LotEngine.OFF:
+			var r := Rect2(o + Vector2(cell) * cs, Vector2(cs, cs))
+			if (cell.x + cell.y) % 2 == 0:
+				_tree(s, r.get_center(), cs * 0.3, classic, true)
+
+## One obstacle in a lot cell: 0 grass median, 1 trash can, 2 cone, 3 pillar.
+func _obstacle(s: Control, r: Rect2, kind: int, cell: Vector2i, classic: bool) -> void:
+	var cs := r.size.x
+	var c := r.get_center()
+	match kind:
+		0:  # grass median: kerbed planter joined to its neighbours, a bush in it
+			var bed := r.grow(-cs * 0.08)
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if int(engine.walls.get(cell + d, -1)) == 0:  # stretch into the next median cell
+					bed = bed.merge(Rect2(bed.position + Vector2(d) * cs * 0.1, bed.size))
+			s.draw_rect(bed, Color("c9ced6") if classic else Color(HomeKit.BLUE, 0.4))
+			s.draw_rect(bed.grow(-cs * 0.07), Color("66a843") if classic else Color("12301e"))
+			_tree(s, c, cs * 0.24, classic, true)
+		1:  # trash can seen from above: round-ish bin with a lid
+			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.24 + Vector2(cs * 0.05, cs * 0.06), Vector2(cs, cs) * 0.48), Color(0, 0, 0, 0.3))
+			var bin := StyleBoxFlat.new()
+			bin.bg_color = Color("2e7d32") if classic else Color("0f2a1a")
+			bin.set_corner_radius_all(int(cs * 0.2))
+			bin.set_border_width_all(maxi(1, int(cs * 0.04)))
+			bin.border_color = Color("1b5e20") if classic else Color("5affc8")
+			s.draw_style_box(bin, Rect2(c - Vector2(cs, cs) * 0.24, Vector2(cs, cs) * 0.48))
+			s.draw_rect(Rect2(c - Vector2(cs * 0.14, cs * 0.03), Vector2(cs * 0.28, cs * 0.06)), Color("a5d6a7") if classic else Color("5affc8", 0.6))
+		2:  # traffic cone: orange square base, striped tip
+			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.2, Vector2(cs, cs) * 0.4), Color("e65100") if classic else Color("ff6d00", 0.4))
+			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.13, Vector2(cs, cs) * 0.26), Color("ff9100"))
+			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.08, Vector2(cs, cs) * 0.16), Color.WHITE)
+			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.04, Vector2(cs, cs) * 0.08), Color("ff6d00"))
+		_:  # concrete pillar with yellow-black hazard band
+			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.3 + Vector2(cs * 0.05, cs * 0.06), Vector2(cs, cs) * 0.6), Color(0, 0, 0, 0.3))
+			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.3, Vector2(cs, cs) * 0.6), Color("ffca28") if classic else Color("ffd23f", 0.6))
+			for j in 3:
+				s.draw_rect(Rect2(c - Vector2(cs * 0.3, cs * 0.3) + Vector2(cs * 0.2 * j, 0), Vector2(cs * 0.1, cs * 0.6)), Color("212121"))
+			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.2, Vector2(cs, cs) * 0.4), Color("9e9e9e") if classic else Color("2a2f4a"))
+			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.2, Vector2(cs, cs) * 0.4), Color("616161") if classic else Color(HomeKit.BLUE, 0.8), false, maxf(1.0, cs * 0.03))
 
 func _tree(s: Control, p: Vector2, r: float, classic: bool, bush: bool) -> void:
 	s.draw_circle(p + Vector2(r * 0.25, r * 0.3), r, Color(0, 0, 0, 0.25))
@@ -742,6 +831,8 @@ func _draw_board() -> void:
 		var rot := 0.0 if c.horiz else (PI / 2.0 if i % 2 == 0 else -PI / 2.0)
 		if c.horiz and i != 0 and i % 2 == 1:
 			rot = PI
+		if i == 0:  # the player's car always faces the exit
+			rot = [0.0, PI, PI / 2.0, -PI / 2.0][engine.exit_side]
 		board.draw_set_transform(center, rot, Vector2.ONE)
 		_draw_vehicle(board, Vector2.ZERO, cs, int(c.len), col, kind, i == 0, i == hint_car, t, true)
 		board.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
