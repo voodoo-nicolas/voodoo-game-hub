@@ -25,6 +25,8 @@ const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [NEW 2026-11-24] STA
 var cloud: Node = null
 const HANGAR_PATH := "user://hover_duel_hangar.json"   # credits, owned ships, upgrades, ship flown
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
+const PAD_LAYOUTS_PATH := "res://scripts/common/pad/pad_layouts.gd"
+var twin_stick := false      # the Pad is the twin-stick layout (left flies, right aims + fires)
 const Goals = preload("res://scripts/games/hover_duel/hover_duel_goals.gd")
 const Story = preload("res://scripts/games/hover_duel/hover_duel_story.gd")
 const TERRAIN_SHADER = preload("res://scripts/games/hover_duel/hover_duel_terrain.gdshader")
@@ -284,13 +286,25 @@ func _add_pad() -> void:
 	if not ResourceLoader.exists(PAD_PATH):
 		return
 	touch_pad = load(PAD_PATH).new()
-	touch_pad.layout_override = "stick_4"
+	# Twin stick (owner 2026-12-12, "like Neon Blast"): left stick flies, right stick aims and fires (auto-fire
+	# while held), Boost / Missile / Mine in the middle. Apps older than the twin-stick Pad keep stick + 4 buttons.
+	twin_stick = "custom_layout" in touch_pad and "prefs_override" in touch_pad and ResourceLoader.exists(PAD_LAYOUTS_PATH)
+	if twin_stick:
+		var Layouts = load(PAD_LAYOUTS_PATH)
+		touch_pad.custom_layout = Layouts.variant("dual_stick", ["a", "b", "pause", "info"], [
+			{"type": "button", "id": "y", "side": "center", "off": [-100, 128], "r": 44},
+			{"type": "button", "id": "b", "side": "center", "off": [100, 128], "r": 44},
+			{"type": "button", "id": "x", "side": "center", "off": [0, 222], "r": 44}], "thrust_twin")
+		touch_pad.prefs_override = {"floating": true}
+	else:
+		touch_pad.layout_override = "stick_4"
 	touch_pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(touch_pad)
-	for part in ["pause", "info"]:
-		touch_pad.set_hidden(part, true)
+	if not twin_stick:
+		for part in ["pause", "info"]:
+			touch_pad.set_hidden(part, true)
+		touch_pad.set_state("a", {"glyph": "bolt", "sub": tr("Fire")})
 	touch_pad.set_state("y", {"sub": tr("Boost")})
-	touch_pad.set_state("a", {"glyph": "bolt", "sub": tr("Fire")})
 	touch_pad.set_state("b", {"sub": tr("Missile")})
 	touch_pad.set_state("x", {"glyph": "bomb", "sub": tr("Mine")})
 	touch_pad.button_pressed.connect(_on_pad_button)
@@ -685,11 +699,19 @@ func _gather_inputs() -> Array:
 		# "fly north". While a drive key is held, the keys steer ship-relative.
 		var keys_held := k1 != Vector2.ZERO or k2 != Vector2.ZERO
 		var v: Vector2 = Vector2.ZERO if keys_held else touch_pad.get_vector("move")
-		if v.length() > 0.05:
+		if twin_stick and not keys_held:
+			out[0].dual = true
+			out[0].aim = touch_pad.get_vector("aim")
 			out[0].move = v
 			out[0].erase("turn")
 			out[0].erase("thrust")
-		out[0].fire = out[0].fire or touch_pad.is_down("a")
+			if (out[0].aim as Vector2).length() > 0.2:
+				out[0].fire = true       # the aim stick fires while held
+		elif v.length() > 0.05:
+			out[0].move = v
+			out[0].erase("turn")
+			out[0].erase("thrust")
+		out[0].fire = out[0].fire or (not twin_stick and touch_pad.is_down("a"))
 		out[0].boost = out[0].get("boost", false) or touch_pad.is_down("y")
 	# Own touch halves.
 	for f in fingers.values():

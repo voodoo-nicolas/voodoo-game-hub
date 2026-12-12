@@ -1,4 +1,7 @@
 {
+ "  DEV": [
+  "scripts\\games\\ball_run\\ball_run_game.gd"
+ ],
  " % [i + 1, tr(": [
   "scripts\\games\\evolution\\evolution_screens.gd"
  ],
@@ -481,6 +484,9 @@
  "Buena puntería": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
+ "Build next:": [
+  "scripts\\games\\ball_run\\ball_run_game.gd"
+ ],
  "Busy/Label": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
@@ -617,6 +623,9 @@
  "Cámara fría": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
+ "DEV (F9)": [
+  "scripts\\games\\ball_run\\ball_run_game.gd"
+ ],
  "Date": [
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
@@ -752,8 +761,14 @@
  "Gala": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Game speed: x%s": [
+  "scripts\\games\\ball_run\\ball_run_game.gd"
+ ],
  "Glints": [
   "scripts\\common\\hub_fx.gd"
+ ],
+ "God mode: ": [
+  "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
  "Godot Engine 4": [
   "scripts\\common\\third_party.gd"
@@ -798,6 +813,9 @@
  ],
  "Haz rebotar una piedra": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Heal + 3 lives": [
+  "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
  "Hora dorada": [
   "scripts\\games\\wilson\\wilson_quests.gd"
