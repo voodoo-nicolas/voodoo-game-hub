@@ -732,37 +732,62 @@ func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 	r.seed = 1000 + engine.index
 	var flowers := [Color("ffffff"), Color("ffd93a"), Color("ff7ab0"), Color("b48cff")]
 	var th := _theme()
+	# Drawn in layers so nothing tall is painted over by something flat:
+	# ground props now, trees and bushes next, lamps and balloons on top.
+	var tall: Array = []
+	var top: Array = []
 	for i in int(float(th.n) * 1.5):
 		var p := Vector2(r.randf_range(-60, MgEngine.W + 60), r.randf_range(-40, MgEngine.H + 40))
 		var near := Geometry2D.is_point_in_polygon(p, poly)
+		var gap := INF   # room between this spot and the nearest wall
 		for sg in engine.segs:
-			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])) < WALL_T + 22.0:
-				near = true
-				break
-		if near:
+			gap = minf(gap, p.distance_to(Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])))
+		if near or gap < WALL_T + 22.0:
 			continue
 		var kind := r.randf()
-		if kind < 0.20:
-			_prop_tree(c, p, r.randf_range(26, 42), r.randf() < 0.45)
-		elif kind < 0.30:
+		# The wider props (balloons, benches, beds, picnics) need more room,
+		# so close to the wall they become bushes or flowers instead.
+		if kind >= 0.30 and kind < 0.47 and gap < WALL_T + 36.0:
+			kind = 0.5
+		if kind < 0.17:
+			tall.append(_prop_tree.bind(c, p, r.randf_range(26, 42), r.randf() < 0.45))
+		elif kind < 0.24:
 			_prop_rock(c, p, r.randf_range(10, 20))
-		elif kind < 0.36:
+		elif kind < 0.28:
 			_prop_mushrooms(c, p, r)
-		elif kind < 0.40:
+		elif kind < 0.30:
 			_prop_sign(c, p)
+		# More scenery (owner 2026-12-12: more sprites and decorations
+		# around the green): balloons, benches, lamps, flower beds, picnics.
+		elif kind < 0.35:
+			top.append(_prop_balloons.bind(c, p, r.randi()))
+		elif kind < 0.38:
+			_prop_bench(c, p, r.randf() < 0.5)
+		elif kind < 0.41:
+			top.append(_prop_lamp.bind(c, p))
+		elif kind < 0.45:
+			_prop_flowerbed(c, p, r)
+		elif kind < 0.47:
+			_prop_picnic(c, p, r)
+		elif kind < 0.49:
+			_prop_stump(c, p, r.randf_range(9, 14))
 		elif r.randf() < 1.0 - float(th.flowers):
-			var s := r.randf_range(14, 26)
-			Art.disc(c, p + Vector2(5, 7), s * 1.15, Color(0, 0, 0, 0.35), true)
-			Art.disc(c, p, s, Color("1f5220"))
-			Art.disc(c, p + Vector2(-s * 0.3, -s * 0.25), s * 0.7, Color("2f7330"))
-			Art.disc(c, p + Vector2(s * 0.35, -s * 0.1), s * 0.55, Color("3a8a3a"))
-			Art.disc(c, p + Vector2(-s * 0.4, -s * 0.45), s * 0.25, Color("5aa850"))
+			tall.append(_prop_bush.bind(c, p, r.randf_range(14, 26)))
 		else:
 			var col: Color = flowers[r.randi() % flowers.size()]
 			for j in 3:
 				var q := p + Vector2(r.randf_range(-8, 8), r.randf_range(-8, 8))
 				Art.disc(c, q, 3.0, col)
 				Art.disc(c, q, 1.2, Color("ffcc33"))
+	for f in tall + top:
+		(f as Callable).call()
+
+func _prop_bush(c: CanvasItem, p: Vector2, s: float) -> void:
+	Art.disc(c, p + Vector2(5, 7), s * 1.15, Color(0, 0, 0, 0.35), true)
+	Art.disc(c, p, s, Color("1f5220"))
+	Art.disc(c, p + Vector2(-s * 0.3, -s * 0.25), s * 0.7, Color("2f7330"))
+	Art.disc(c, p + Vector2(s * 0.35, -s * 0.1), s * 0.55, Color("3a8a3a"))
+	Art.disc(c, p + Vector2(-s * 0.4, -s * 0.45), s * 0.25, Color("5aa850"))
 
 ## Decorations in the rough (owner 2026-12-09: sprites around the green).
 func _prop_tree(c: CanvasItem, p: Vector2, s: float, pine: bool) -> void:
@@ -793,6 +818,99 @@ func _prop_mushrooms(c: CanvasItem, p: Vector2, r: RandomNumberGenerator) -> voi
 		Art.disc(c, q, s, Color("d83a3a"))
 		Art.disc(c, q + Vector2(-s * 0.3, -s * 0.2), s * 0.2, Color("ffffff"))
 		Art.disc(c, q + Vector2(s * 0.3, s * 0.1), s * 0.15, Color("ffffff"))
+
+const BALLOON_COLORS := [Color("ff4f6d"), Color("ffb347"), Color("4fc3f7"), Color("9b7bff"), Color("5fd35f"), Color("ff7ab0"), Color("ffe14d")]
+
+## A bunch of 3-5 balloons tied to a little stake; they float above the
+## course, so their shadows fall well to the side.
+func _prop_balloons(c: CanvasItem, p: Vector2, seed_: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	var tops: Array = []
+	for i in r.randi_range(3, 5):
+		tops.append(p + Vector2(r.randf_range(-22, 22), r.randf_range(-38, -18)))
+	for q in tops:
+		Art.disc(c, q + Vector2(22, 30), 12.0, Color(0, 0, 0, 0.22), true)
+	for q in tops:
+		c.draw_line(p, q + Vector2(0, 11), Color(1, 1, 1, 0.75), 1.2)
+	Art.disc(c, p, 3.0, Color("5a3a1e"))
+	for q in tops:
+		var col: Color = BALLOON_COLORS[r.randi() % BALLOON_COLORS.size()]
+		c.draw_rect(Rect2(q.x - 1.5, q.y + 9.0, 3.0, 3.0), col.darkened(0.3))
+		Art.disc(c, q, 11.0, col.darkened(0.25))
+		Art.disc(c, q + Vector2(-1, -1), 9.5, col)
+		Art.disc(c, q + Vector2(-3.5, -4), 3.2, Color(1, 1, 1, 0.7))
+
+## Park bench from above: four slats on two iron legs.
+func _prop_bench(c: CanvasItem, p: Vector2, upright: bool) -> void:
+	var w := 40.0
+	var h := 16.0
+	var sz := Vector2(w, h) if not upright else Vector2(h, w)
+	var o := p - sz / 2.0
+	c.draw_rect(Rect2(o + Vector2(4, 5), sz), Color(0, 0, 0, 0.28))
+	if not upright:
+		for x in [4.0, w - 7.0]:
+			c.draw_rect(Rect2(o.x + x, o.y - 1, 3, h + 2), Color("2e2e33"))
+		for i in 4:
+			c.draw_rect(Rect2(o.x, o.y + i * 4.0, w, 3.2), Color("b07a44").darkened(i * 0.06))
+	else:
+		for y in [4.0, w - 7.0]:
+			c.draw_rect(Rect2(o.x - 1, o.y + y, h + 2, 3), Color("2e2e33"))
+		for i in 4:
+			c.draw_rect(Rect2(o.x + i * 4.0, o.y, 3.2, w), Color("b07a44").darkened(i * 0.06))
+
+## Street lamp from above: post shadow, round glass head with a warm glow.
+func _prop_lamp(c: CanvasItem, p: Vector2) -> void:
+	c.draw_line(p, p + Vector2(26, 34), Color(0, 0, 0, 0.25), 4.0)
+	Art.disc(c, p, 22.0, Color(1.0, 0.92, 0.55, 0.22), true)
+	Art.disc(c, p, 7.5, Color("2e2e33"))
+	Art.disc(c, p, 5.0, Color("fff1b0"))
+	Art.disc(c, p + Vector2(-1.5, -1.5), 2.0, Color.WHITE)
+
+## Raised flower bed: a wooden border around soil packed with blooms.
+func _prop_flowerbed(c: CanvasItem, p: Vector2, r: RandomNumberGenerator) -> void:
+	var sz := Vector2(r.randf_range(40, 58), r.randf_range(22, 30))
+	var rect := Rect2(p - sz / 2.0, sz)
+	c.draw_rect(Rect2(rect.position + Vector2(4, 5), sz), Color(0, 0, 0, 0.28))
+	c.draw_rect(rect, Color("8a5a2e"))
+	c.draw_rect(rect.grow(-4.0), Color("5a3a22"))
+	var col: Color = BALLOON_COLORS[r.randi() % BALLOON_COLORS.size()]
+	var col2: Color = BALLOON_COLORS[r.randi() % BALLOON_COLORS.size()]
+	var x := rect.position.x + 9.0
+	var row := 0
+	while x < rect.end.x - 6.0:
+		for yy in [rect.position.y + 9.0, rect.end.y - 9.0]:
+			var q := Vector2(x + (3.0 if row % 2 else 0.0), yy)
+			Art.disc(c, q, 5.0, Color("2f7330"))
+			Art.disc(c, q, 3.4, col if (row + int(yy)) % 2 == 0 else col2)
+			Art.disc(c, q, 1.2, Color("ffcc33"))
+		x += 9.0
+		row += 1
+	c.draw_rect(rect, Color("5a3a1e"), false, 1.5)
+
+## Picnic blanket (red and white checks) with a basket.
+func _prop_picnic(c: CanvasItem, p: Vector2, r: RandomNumberGenerator) -> void:
+	var n := 4
+	var cell := 9.0
+	var o := p - Vector2(n, n) * cell / 2.0
+	c.draw_rect(Rect2(o + Vector2(3, 4), Vector2(n, n) * cell), Color(0, 0, 0, 0.2))
+	for y in n:
+		for x in n:
+			c.draw_rect(Rect2(o + Vector2(x, y) * cell, Vector2(cell, cell)), Color("e0413f") if (x + y) % 2 == 0 else Color("f6f1e7"))
+	var b := o + Vector2(n * cell * 0.55, n * cell * 0.15)
+	c.draw_rect(Rect2(b, Vector2(14, 10)), Color("a87a3d"))
+	c.draw_rect(Rect2(b, Vector2(14, 10)), Color("6a4a22"), false, 1.5)
+	c.draw_line(b + Vector2(1, 5), b + Vector2(13, 5), Color("6a4a22"), 1.5)
+	Art.disc(c, o + Vector2(cell * 1.2, cell * 2.8), 3.5, Color("e83a3a") if r.randf() < 0.5 else Color("8fd14f"))
+
+## A sawn tree stump with rings.
+func _prop_stump(c: CanvasItem, p: Vector2, s: float) -> void:
+	Art.disc(c, p + Vector2(3, 5), s * 1.1, Color(0, 0, 0, 0.3), true)
+	Art.disc(c, p, s, Color("6b4423"))
+	Art.disc(c, p, s * 0.82, Color("d8b07a"))
+	Art.disc(c, p, s * 0.55, Color("c49660"))
+	Art.disc(c, p, s * 0.5, Color("d8b07a"))
+	Art.disc(c, p, s * 0.22, Color("b5854f"))
 
 func _prop_sign(c: CanvasItem, p: Vector2) -> void:
 	c.draw_rect(Rect2(p.x - 2, p.y - 8, 4, 28), Color("5a3a1e"))
