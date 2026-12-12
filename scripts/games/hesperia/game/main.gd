@@ -355,6 +355,10 @@ func _cam_follow() -> void:
 	var c := Vector2(_cam_axis(player.position.x, 384.0 / CAM_ZOOM, sz.x), _cam_axis(player.position.y, 216.0 / CAM_ZOOM, sz.y))
 	if area.shake_t > 0.0:
 		c += Vector2(randf_range(-2, 2), randf_range(-2, 2))
+	# snap to whole screen pixels: no shimmer or 1-px seams between tiles while the camera glides
+	var px := float(get_viewport().size.x) / 384.0 * CAM_ZOOM
+	if px > 0.0:
+		c = (c * px).round() / px
 	camera.position = c
 
 func _cam_snap() -> void:

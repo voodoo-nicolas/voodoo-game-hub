@@ -62,12 +62,32 @@
  "iolaus": {
   "entries": [
    {
-    "if": "quest:s01=done",
-    "node": "done"
-   },
-   {
     "if": "quest:s01=active&flag:s01_found&!flag:s01_returned",
     "node": "return"
+   },
+   {
+    "if": "quest:s07=active&flag:s07_pyrros&!flag:s07_iolaus",
+    "node": "s07_letter"
+   },
+   {
+    "if": "quest:s08=active&has:gold_mask",
+    "node": "s08_mask"
+   },
+   {
+    "if": "quest:s08=active",
+    "node": "s08_active"
+   },
+   {
+    "if": "quest:s01=done&quest:s08=inactive",
+    "node": "done_offer"
+   },
+   {
+    "if": "flag:boss_b01",
+    "node": "after_hydra"
+   },
+   {
+    "if": "quest:s01=done",
+    "node": "done"
    },
    {
     "if": "quest:s01=active",
@@ -141,6 +161,65 @@
      "en": "Halcyon has a roof again, because of you. The Hydra in Lerna is next. Fire, {name}. Remember: fire.",
      "es": "Halcyon tiene techo otra vez, gracias a ti. La Hidra de Lerna es lo siguiente. Fuego, {name}. Recuérdalo: fuego."
     }
+   },
+   "s07_letter": {
+    "speaker": "iolaus",
+    "text": {
+     "en": "A letter from Mercator? 'The Pythia expects you.' Hm. That peddler knows more than he sells.",
+     "es": "¿Una carta de Mercator? 'La Pitia te espera.' Hm. Ese buhonero sabe más de lo que vende."
+    },
+    "do": [
+     "flag:s07_iolaus"
+    ]
+   },
+   "done_offer": {
+    "speaker": "iolaus",
+    "text": {
+     "en": "Halcyon has a roof again, because of you. One more thing gnaws at me: those gold masks. If the raiders dropped anything in the Gull Cave, bring it to me.",
+     "es": "Halcyon vuelve a tener techo gracias a ti. Algo más me inquieta: esas máscaras doradas. Si los saqueadores dejaron algo en la Cueva de las Gaviotas, tráemelo."
+    },
+    "choices": [
+     {
+      "text": {
+       "en": "I'll search the cave.",
+       "es": "Buscaré en la cueva."
+      },
+      "do": [
+       "quest:s08"
+      ]
+     },
+     {
+      "text": {
+       "en": "Later.",
+       "es": "Luego."
+      }
+     }
+    ]
+   },
+   "s08_active": {
+    "speaker": "iolaus",
+    "text": {
+     "en": "The raiders sheltered in the Gull Cave before they struck. Look where the walls make shadows.",
+     "es": "Los saqueadores se refugiaron en la Cueva de las Gaviotas antes de atacar. Busca donde los muros hacen sombra."
+    }
+   },
+   "s08_mask": {
+    "speaker": "iolaus",
+    "text": {
+     "en": "A sun on the brow... The Order of Chrysor. They gild what they take, and they took Kleo. Her ship sailed west, {name}. West, to the Pythia's country.",
+     "es": "Un sol en la frente... La Orden de Crisaor. Doran lo que se llevan, y se llevaron a Kleo. Su barco puso rumbo al oeste, {name}. Al oeste, a la tierra de la Pitia."
+    },
+    "do": [
+     "take:gold_mask",
+     "flag:s08_back"
+    ]
+   },
+   "after_hydra": {
+    "speaker": "iolaus",
+    "text": {
+     "en": "The Hydra is ash and the first Seal is yours. Rest, help who you can here, then the road west: the Pythia in Pythona knows where Kleo is.",
+     "es": "La Hidra es ceniza y el primer Sello es tuyo. Descansa, ayuda a quien puedas aquí, y luego el camino al oeste: la Pitia de Pitona sabe dónde está Kleo."
+    }
    }
   }
  },
@@ -149,6 +228,22 @@
    {
     "if": "quest:s01=active&flag:s01_returned&!flag:s01_rope",
     "node": "rope"
+   },
+   {
+    "if": "quest:s02=active&step:s02>=3",
+    "node": "s02_back"
+   },
+   {
+    "if": "quest:s02=active",
+    "node": "s02_active"
+   },
+   {
+    "if": "quest:s02=done",
+    "node": "s02_after"
+   },
+   {
+    "if": "flag:prologue_done",
+    "node": "s02_offer"
    },
    {
     "node": "idle"
@@ -172,6 +267,63 @@
      "en": "Fish are scarce. The raiders cut the nets and took the best boat.",
      "es": "Hay poco pescado. Los saqueadores cortaron las redes y se llevaron el mejor bote."
     }
+   },
+   "s02_offer": {
+    "speaker": "fisher_stavros",
+    "text": {
+     "en": "Fish are scarce, and the gulls on the cliffs are tearing my drying nets to line their nests. Drive three of them off?",
+     "es": "Hay poca pesca, y las gaviotas de los acantilados destrozan mis redes para hacer sus nidos. ¿Ahuyentas a tres?"
+    },
+    "choices": [
+     {
+      "text": {
+       "en": "I'll do it.",
+       "es": "Lo haré."
+      },
+      "goto": "s02_yes",
+      "do": [
+       "quest:s02"
+      ]
+     },
+     {
+      "text": {
+       "en": "Not now.",
+       "es": "Ahora no."
+      },
+      "goto": "idle"
+     }
+    ]
+   },
+   "s02_yes": {
+    "speaker": "fisher_stavros",
+    "text": {
+     "en": "North, past the guard. Big white brutes. Mind their beaks.",
+     "es": "Al norte, pasando al guardia. Unas bestias blancas enormes. Cuidado con el pico."
+    }
+   },
+   "s02_active": {
+    "speaker": "fisher_stavros",
+    "text": {
+     "en": "Still hear them screeching up on the cliffs. Three of them, {name}.",
+     "es": "Todavía las oigo chillar en los acantilados. Tres, {name}."
+    }
+   },
+   "s02_back": {
+    "speaker": "fisher_stavros",
+    "text": {
+     "en": "Quiet up there at last! Here: obols, and a laurel leaf my wife pressed for luck. It's yours now.",
+     "es": "¡Por fin silencio allá arriba! Toma: óbolos, y una hoja de laurel que mi mujer guardaba para la suerte. Ahora es tuya."
+    },
+    "do": [
+     "flag:s02_back"
+    ]
+   },
+   "s02_after": {
+    "speaker": "fisher_stavros",
+    "text": {
+     "en": "Nets are mended. When the boats are back, I'll teach you to fish, {name}.",
+     "es": "Las redes están remendadas. Cuando vuelvan los barcos, te enseño a pescar, {name}."
+    }
    }
   }
  },
@@ -189,8 +341,8 @@
    "bread": {
     "speaker": "baker_dora",
     "text": {
-     "en": "The roofers will be hungry. Take this bread to the hearth... Hestia will know what to do with it.",
-     "es": "Los tejadores tendrán hambre. Lleva este pan al hogar... Hestia sabrá qué hacer."
+     "en": "The roofers will be hungry. Take this bread to the hearth... Hestia will know what to do with it. And a honeycomb for you: eat it when you're hurt.",
+     "es": "Los techadores tendrán hambre. Lleva este pan al hogar... Hestia sabrá qué hacer. Y un panal para ti: cómelo cuando estés herido."
     },
     "do": [
      "flag:s01_bread",
@@ -300,6 +452,13 @@
      },
      {
       "text": {
+       "en": "Heard any old tales?",
+       "es": "¿Sabes alguna historia antigua?"
+      },
+      "goto": "tale"
+     },
+     {
+      "text": {
        "en": "Leave.",
        "es": "Salir."
       }
@@ -311,6 +470,13 @@
     "text": {
      "en": "Gold-masked ships sailed west. That's all anyone saw.",
      "es": "Los barcos de máscaras doradas fueron al oeste. Es todo lo que alguien vio."
+    }
+   },
+   "tale": {
+    "speaker": "ino",
+    "text": {
+     "en": "My grandmother swore four laurel leaves make a crown, and a crown makes a stronger heart. They hide in odd corners. Folk give them as thanks, too.",
+     "es": "Mi abuela juraba que cuatro hojas de laurel hacen una corona, y una corona, un corazón más fuerte. Se esconden en rincones raros. La gente también las regala como agradecimiento."
     }
    }
   }
@@ -352,6 +518,22 @@
  "child_melia": {
   "entries": [
    {
+    "if": "quest:s03=done",
+    "node": "done"
+   },
+   {
+    "if": "quest:s03=active&flag:s03_found",
+    "node": "back"
+   },
+   {
+    "if": "quest:s03=active",
+    "node": "active"
+   },
+   {
+    "if": "flag:prologue_done",
+    "node": "offer"
+   },
+   {
     "node": "a"
    }
   ],
@@ -362,11 +544,89 @@
      "en": "Crabs have shells in front, but nothing behind! Hit them from behind, {name}!",
      "es": "¡Los cangrejos tienen caparazón delante, pero nada detrás! ¡Pégales por la espalda, {name}!"
     }
+   },
+   "offer": {
+    "speaker": "child_melia",
+    "text": {
+     "en": "{name}! My toy trireme floated away the night of the fire. The tide took it north, to the sandy hollow under the cliffs. Can you find it?",
+     "es": "¡{name}! Mi trirreme de juguete se fue flotando la noche del fuego. La marea lo llevó al norte, a la hondonada de arena bajo los acantilados. ¿Lo buscas?"
+    },
+    "choices": [
+     {
+      "text": {
+       "en": "Of course.",
+       "es": "Claro que sí."
+      },
+      "goto": "yes",
+      "do": [
+       "quest:s03"
+      ]
+     },
+     {
+      "text": {
+       "en": "Not now.",
+       "es": "Ahora no."
+      },
+      "goto": "a"
+     }
+    ]
+   },
+   "yes": {
+    "speaker": "child_melia",
+    "text": {
+     "en": "It has an eye painted on the front so it can see its way home!",
+     "es": "¡Tiene un ojo pintado delante para encontrar el camino a casa!"
+    }
+   },
+   "active": {
+    "speaker": "child_melia",
+    "text": {
+     "en": "The sandy hollow, north, past the cliffs' gate. Please hurry, before the gulls take it!",
+     "es": "La hondonada de arena, al norte, pasando la entrada de los acantilados. ¡Date prisa, antes de que se lo lleven las gaviotas!"
+    }
+   },
+   "back": {
+    "speaker": "child_melia",
+    "text": {
+     "en": "My trireme! You found it! Here, I found this leaf by the shrine. Grown-ups say laurel is lucky.",
+     "es": "¡Mi trirreme! ¡Lo encontraste! Toma, encontré esta hoja junto al altar. Los mayores dicen que el laurel trae suerte."
+    },
+    "do": [
+     "flag:s03_back"
+    ],
+    "next": "a"
+   },
+   "done": {
+    "speaker": "child_melia",
+    "text": {
+     "en": "Crabs have shells in front, but nothing behind! Hit them from behind, {name}!",
+     "es": "¡Los cangrejos tienen caparazón delante, pero nada detrás! ¡Golpéalos por detrás, {name}!"
+    }
    }
   }
  },
  "pyrros_guard": {
   "entries": [
+   {
+    "if": "quest:s07=active&!flag:s07_pyrros",
+    "node": "s07_parcel"
+   },
+   {
+    "if": "quest:s05=active&step:s05>=4",
+    "node": "s05_back"
+   },
+   {
+    "if": "quest:s05=active",
+    "node": "s05_active"
+   },
+   {
+    "if": "quest:s05=done",
+    "node": "s05_after"
+   },
+   {
+    "if": "flag:prologue_done",
+    "node": "s05_offer"
+   },
    {
     "node": "a"
    }
@@ -378,14 +638,93 @@
      "en": "North are the cliffs and the Gull Cave. East, Lerna Marsh: don't go without a light.",
      "es": "Al norte, los acantilados y la Cueva de las Gaviotas. Al este, el Pantano de Lerna: no vayas sin luz."
     }
+   },
+   "s05_offer": {
+    "speaker": "pyrros_guard",
+    "text": {
+     "en": "North are the cliffs and the Gull Cave. East, Lerna Marsh: don't go without a light. And the marsh frogs keep hopping onto the road. Could you thin them out? Four will do.",
+     "es": "Al norte, los acantilados y la Cueva de las Gaviotas. Al este, el Pantano de Lerna: no vayas sin luz. Y las ranas del pantano no paran de salir al camino. ¿Puedes reducirlas? Con cuatro basta."
+    },
+    "choices": [
+     {
+      "text": {
+       "en": "I'll do it.",
+       "es": "Lo haré."
+      },
+      "goto": "s05_yes",
+      "do": [
+       "quest:s05"
+      ]
+     },
+     {
+      "text": {
+       "en": "Not now.",
+       "es": "Ahora no."
+      },
+      "goto": "a"
+     }
+    ]
+   },
+   "s05_yes": {
+    "speaker": "pyrros_guard",
+    "text": {
+     "en": "Good. I can't leave the gate, not with gold-masked ships about.",
+     "es": "Bien. No puedo dejar la puerta, no con barcos de máscaras doradas rondando."
+    }
+   },
+   "s05_active": {
+    "speaker": "pyrros_guard",
+    "text": {
+     "en": "Four marsh frogs, east in Lerna. The road will thank you.",
+     "es": "Cuatro ranas del pantano, al este, en Lerna. El camino te lo agradecerá."
+    }
+   },
+   "s05_back": {
+    "speaker": "pyrros_guard",
+    "text": {
+     "en": "The road's clear again. Take these obols from the watch purse. You've earned them more than I have.",
+     "es": "El camino vuelve a estar libre. Toma estos óbolos de la bolsa de la guardia. Te los has ganado más que yo."
+    },
+    "do": [
+     "flag:s05_back"
+    ]
+   },
+   "s05_after": {
+    "speaker": "pyrros_guard",
+    "text": {
+     "en": "Quiet road, quiet gate. I'll keep watch for those gold sails.",
+     "es": "Camino tranquilo, puerta tranquila. Vigilaré por si vuelven esas velas doradas."
+    }
+   },
+   "s07_parcel": {
+    "speaker": "pyrros_guard",
+    "text": {
+     "en": "A parcel from Mercator? Whetstones! Finally. Thank him for me.",
+     "es": "¿Un paquete de Mercator? ¡Piedras de afilar! Por fin. Dale las gracias de mi parte."
+    },
+    "do": [
+     "flag:s07_pyrros"
+    ]
    }
   }
  },
  "old_nonna": {
   "entries": [
    {
-    "if": "flag:nonna_gift",
+    "if": "quest:s04=done",
     "node": "b"
+   },
+   {
+    "if": "quest:s04=active&step:s04>=3",
+    "node": "s04_back"
+   },
+   {
+    "if": "quest:s04=active",
+    "node": "s04_active"
+   },
+   {
+    "if": "flag:nonna_gift",
+    "node": "s04_offer"
    },
    {
     "node": "a"
@@ -409,6 +748,57 @@
      "en": "My mother said the Hydra ate nine boats once. Burn the necks, child.",
      "es": "Mi madre decía que la Hidra se comió nueve barcos. Quema los cuellos, {g:hijo|hija}."
     }
+   },
+   "s04_offer": {
+    "speaker": "old_nonna",
+    "text": {
+     "en": "These old knees ache with the damp. Lerna's reeds make a good poultice. Bring me three bundles, child, and I'll brew you something strong.",
+     "es": "Estas rodillas viejas sufren con la humedad. Los juncos de Lerna hacen buena cataplasma. Tráeme tres manojos, y te preparo algo fuerte."
+    },
+    "choices": [
+     {
+      "text": {
+       "en": "I'll do it.",
+       "es": "Lo haré."
+      },
+      "goto": "s04_yes",
+      "do": [
+       "quest:s04"
+      ]
+     },
+     {
+      "text": {
+       "en": "Not now.",
+       "es": "Ahora no."
+      },
+      "goto": "b"
+     }
+    ]
+   },
+   "s04_yes": {
+    "speaker": "old_nonna",
+    "text": {
+     "en": "East of the cove, in the marsh. They grow by the water. Watch for the frogs; they bite.",
+     "es": "Al este de la cala, en el pantano. Crecen junto al agua. Cuidado con las ranas: muerden."
+    }
+   },
+   "s04_active": {
+    "speaker": "old_nonna",
+    "text": {
+     "en": "Three bundles of Lerna reeds, child. My knees are counting.",
+     "es": "Tres manojos de juncos de Lerna. Mis rodillas los están contando."
+    }
+   },
+   "s04_back": {
+    "speaker": "old_nonna",
+    "text": {
+     "en": "Good reeds. Here, drink this. My mother's recipe: it widens the spirit as well as the belly. You'll find your magic lasts longer.",
+     "es": "Buenos juncos. Toma, bebe. La receta de mi madre: ensancha el espíritu y la barriga. Verás que tu magia dura más."
+    },
+    "do": [
+     "take:reed:3",
+     "flag:s04_back"
+    ]
    }
   }
  },
@@ -447,6 +837,14 @@
  "hermes": {
   "entries": [
    {
+    "if": "quest:s07=active&flag:s07_iolaus",
+    "node": "s07_pay"
+   },
+   {
+    "if": "quest:s07=active",
+    "node": "s07_active"
+   },
+   {
     "node": "hi"
    }
   ],
@@ -476,6 +874,14 @@
      },
      {
       "text": {
+       "en": "Need a courier?",
+       "es": "¿Necesitas un mensajero?"
+      },
+      "goto": "s07_offer",
+      "if": "quest:s07=inactive&flag:prologue_done"
+     },
+     {
+      "text": {
        "en": "Leave.",
        "es": "Salir."
       }
@@ -488,6 +894,72 @@
      "en": "Push stones, strike crabs from behind, and burn what regrows. Free advice. The rest costs obols.",
      "es": "Empuja piedras, golpea a los cangrejos por detrás y quema lo que rebrote. Consejo gratis. Lo demás cuesta óbolos."
     }
+   },
+   "s07_offer": {
+    "speaker": "hermes",
+    "text": {
+     "en": "A courier! Fleet feet, honest face. One parcel for Pyrros at the north gate, then this sealed letter for Iolaus. In that order: Pyrros is impatient.",
+     "es": "¡Un mensajero! Pies ligeros, cara honrada. Un paquete para Pirro en la puerta norte, y luego esta carta sellada para Yolao. En ese orden: Pirro es impaciente."
+    },
+    "choices": [
+     {
+      "text": {
+       "en": "I'll do it.",
+       "es": "Lo haré."
+      },
+      "goto": "s07_yes",
+      "do": [
+       "quest:s07"
+      ]
+     },
+     {
+      "text": {
+       "en": "Not now.",
+       "es": "Ahora no."
+      }
+     }
+    ]
+   },
+   "s07_yes": {
+    "speaker": "hermes",
+    "text": {
+     "en": "Off you go! And no peeking at the letter. Gods are watching. Well, one god.",
+     "es": "¡En marcha! Y no leas la carta. Los dioses miran. Bueno, un dios."
+    }
+   },
+   "s07_active": {
+    "speaker": "hermes",
+    "text": {
+     "en": "Parcel to Pyrros first, then the letter to Iolaus. Mercator's reputation rides on your sandals!",
+     "es": "Primero el paquete a Pirro, luego la carta a Yolao. ¡La fama de Mercator va en tus sandalias!"
+    },
+    "choices": [
+     {
+      "text": {
+       "en": "Browse wares.",
+       "es": "Ver mercancía."
+      },
+      "do": [
+       "shop"
+      ]
+     },
+     {
+      "text": {
+       "en": "Leave.",
+       "es": "Salir."
+      }
+     }
+    ]
+   },
+   "s07_pay": {
+    "speaker": "hermes",
+    "text": {
+     "en": "Delivered, and fast! Here's your fee, and a laurel leaf I picked up on my travels. Keep running, {name}: the roads like you.",
+     "es": "¡Entregado, y rápido! Aquí tu paga, y una hoja de laurel que recogí en mis viajes. Sigue corriendo, {name}: los caminos te quieren."
+    },
+    "do": [
+     "flag:s07_back"
+    ]
    }
   }
  }

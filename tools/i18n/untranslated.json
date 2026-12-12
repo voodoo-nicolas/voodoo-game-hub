@@ -1112,9 +1112,6 @@
  "Result": [
   "scripts\\games\\chess\\chess_engine.gd"
  ],
- "Results": [
-  "scripts\\common\\game_info.gd"
- ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
@@ -1162,9 +1159,6 @@
  ],
  "Sed de coco": [
   "scripts\\games\\wilson\\wilson_quests.gd"
- ],
- "See board": [
-  "scripts\\common\\game_info.gd"
  ],
  "Semillas de duda": [
   "scripts\\games\\wilson\\wilson_quests.gd"
