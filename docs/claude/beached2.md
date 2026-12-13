@@ -14,6 +14,12 @@ Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beache
 | `beached2_game.gd` | `_start_play` (3D world instead of canvas layers), `_update_sky` -> `world.set_sky(...)`, free walking (`World.walkable`), taps -> `world.hit_screen`, bubbles / menus -> `world.to_screen`, look picker shows 3D previews (`_look_preview`) |
 | removed | `beached2_skyview.gd`, `beached2_curse.gd` (2D sky and 2D spider); `beached2_props.gd` / `beached2_grade.gd` are still in the folder but unused |
 
+## Cartoon castaways (owner 2026-12-13: "wire in the new cartoon characters")
+- Every look in `LOOK_DEF` has a `"toon"` file from the Quaternius Ultimate Animated Character Pack (`games/beached2/models/toon/`, self-contained .gltf with 17 clips: Idle, Walk, Run, PickUp, SitDown, Punch, SwordSlash, Victory, Defeat, Death...). `_set_toon` recolours by material name (Skin, Hair, Shirt; Face = eyes) and scales to the look's height (about 1.5-1.65 m).
+- The game still asks for the Universal Animation Library clip names; `TOON_OF` translates them (fishing and sitting = SitDown held, lying = the end of Death, chopping = SwordSlash, most work = PickUp).
+- The old realistic bodies + outfits (`models/chars/`, `anims/ual.res`) are still in the pack as the fallback for a look without `"toon"`; nothing uses them now (about 12 MB that could go).
+- Also added that day: Quaternius Survival Pack props (`qsurv`: raft, radio, pots, knife, backpack), the lifeboat (`qships`), a buoy (`kwater`), a dolphin that leaps every 14 s (`qfish`, moved in `World.tick`).
+
 ## Units and the island
 - The game still thinks in flat **island units** (Vector2: x east, y towards the camera, **60 units = 1 m**, origin near the camp). All of Beached's layout numbers were mapped `x' = (x - 1043) * 1.7`, `y' = (y - 470) * 5.5` (so the 3 depth lanes became a real beach about 6 m to 10 m deep), stand spots were pulled to ~85 units from their object, things in the water sit at y 650.
 - Island outline `|x/30|^3 + |(z+7)/17|^3 = 1` (metres): about **60 x 34 m** against Beached's walkable strip of about 20 x 2 m. Walkable (`World.walkable`): inside the outline (wading to 1.035), south of z = -13 m (the jungle band behind is scenery), outside the cave rock (`ROCK`, `ROCK_R`).
@@ -28,7 +34,7 @@ Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beache
 - Still copied from Beached and still used: item icons, UI art, data JSON, music, intro film (`games/beached2/art`, `data`, `music`).
 
 ## Not built / open
-- No Pixar-style character exists in the library: the castaway is the Quaternius realistic-proportion body. A custom stylised model on the same skeleton would drop in through `LOOK_DEF`.
+- The castaways are the pack's simple cartoon people (no face beyond eyes, 17 clips); a true Pixar-quality character would still be custom work.
 - Animations the library lacks (fishing cast and reel, drumming, yoga, sandcastle, a real sleeping loop) borrow the nearest clip (`JOB_ANIM`).
 - Easter-egg sheets (Heather / Emilia / Nicolas pictures), the 2D action pictures and the 2D skull-mode spider did not carry over.
 - Hub tile / hero art reuse Beached's (`media/hub/game_art/wilson/`).
