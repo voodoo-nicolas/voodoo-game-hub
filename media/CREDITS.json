@@ -11014,6 +11014,39 @@
    "url": "https://quaternius.com/packs/spaceships.html",
    "date": "2026-12-12",
    "processed_by": "FBX converted to .glb with Godot 4.7.2"
+  },
+  {
+   "file": "games/hesperia/models/",
+   "what": "Hesperia 3D view: palm trees, rocks, cliffs, dock post, small ship (the beached boat), chest, anchor, bucket of fish (Environment_*, Ship_Small, Prop_*.glb)",
+   "source": "Pirate Kit (owner's copy D:/Dev/3d/quaternius/piratekit)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-12",
+   "url": "https://quaternius.com/packs/piratekit.html",
+   "processed_by": "glTF packed into single .glb files (D:/dev/3d/_tools/gltf_to_glb.py), copied by tools/hesperia_models.py"
+  },
+  {
+   "file": "games/hesperia/models/",
+   "what": "Hesperia 3D view: barrel, crate, vases, table, bench, bed, bookcase, stall, cauldron, stool (.gltf + .bin) and their shared texture sheets T_Trim_*_BaseColor.png",
+   "source": "Fantasy Props MegaKit, free Standard part (owner's copy D:/Dev/3d/quaternius/fantasypropsmegakit)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-12",
+   "url": "https://quaternius.com/packs/fantasypropsmegakit.html",
+   "processed_by": "tools/hesperia_models.py: base-colour sheets only, shrunk from 2048 to 512 px; normal / roughness sheets left out"
+  },
+  {
+   "file": "games/hesperia/models/",
+   "what": "Hesperia 3D view: trees and a bush (CommonTree_1, CommonTree_2, Bush_1.glb)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature), same files as games/wolf_pack/models",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-12",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "processed_by": "unchanged"
   }
  ]
 }

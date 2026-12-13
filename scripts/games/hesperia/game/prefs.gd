@@ -5,6 +5,7 @@ const PATH := "user://hesperia_prefs.json"
 static var text_scale: float = 1.0
 static var touch_mode: String = "auto"     # auto | on | off
 static var lang: String = "en"
+static var view3d: bool = true              # 3D world (world3d.gd); off = the 2D view
 
 static func touch_visible() -> bool:
 	match touch_mode:
@@ -28,8 +29,9 @@ static func load_prefs() -> void:
 		text_scale = clampf(float(d.get("text_scale", 1.0)), 1.0, 1.4)
 		touch_mode = d.get("touch_mode", "auto")
 		lang = d.get("lang", "en")
+		view3d = bool(d.get("view3d", true))
 
 static func save_prefs() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"text_scale": text_scale, "touch_mode": touch_mode, "lang": lang}))
+		f.store_string(JSON.stringify({"text_scale": text_scale, "touch_mode": touch_mode, "lang": lang, "view3d": view3d}))

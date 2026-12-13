@@ -22,6 +22,7 @@ static var _cut_cache: Dictionary = {}
 
 var map_size := Vector2.ZERO
 var mat: ShaderMaterial
+var land_h := PackedFloat32Array()   # generated heights 0..1, one per tile (empty without the generator); the 3D view builds its land from them
 
 static func available() -> bool:
 	return ResourceLoader.exists(SHADER_PATH)
@@ -87,6 +88,7 @@ func _land(rows: Array, w: int, h: int, marsh: bool, seed_v: int) -> void:
 			pins[y * w + x] = float(PIN.get(c, -1.0))
 			open[y * w + x] = 1.0 if (c == "." and not _near(rows, w, h, x, y, ",~mM#HD=", 1)) else 0.0
 	gen.fit(hgt, w, h, pins, 5.0)
+	land_h = hgt
 	var wet: PackedFloat32Array = gen.flow(hgt, w, h)
 	var shade: Image = gen.shade_image(hgt, w, h, 7.0)
 	var img := Image.create(w, h, false, Image.FORMAT_RGB8)

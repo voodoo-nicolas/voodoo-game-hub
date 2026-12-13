@@ -60,6 +60,8 @@ var rings: Array = []         # expanding shock rings {p, t, m, c, r}
 var top: Node2D
 var marsh: bool = false       # mostly marsh tiles -> ambience / grade
 var chimneys: Array = []      # roof positions found while drawing, smoke drawn after the tiles
+var lite: bool = false        # 3D view on: the land, houses and props are drawn by world3d.gd, not here
+var shade: Node2D = null      # indoor shade pass (room_shade.gd)
 var ground: Node2D = null     # outdoor maps: shader-painted natural ground (ground.gd); null = tile pictures
 
 func setup(id: String, p) -> void:
@@ -79,6 +81,7 @@ func setup(id: String, p) -> void:
 		ground.setup(rows, w, h, marsh, id.hash() % 100000)
 	elif def.get("kind", "") != "outdoor" and ROOM_SHADE.available():
 		var rs: Node2D = ROOM_SHADE.new()
+		shade = rs
 		add_child(rs)
 		var fires: Array = []
 		for pr in def.get("props", []):
@@ -539,7 +542,7 @@ func _edge_tex(x: int, y: int, other: String, what: String) -> Texture2D:
 func _draw() -> void:
 	var trees: Array = []
 	chimneys.clear()
-	for y in h:
+	for y in (0 if lite else h):
 		for x in w:
 			var c: String = rows[y][x]
 			var col: Color = COLORS.get(c, Color.MAGENTA)
@@ -631,7 +634,7 @@ func _draw() -> void:
 				_draw_sand_detail(x, y)
 			elif c == "H":
 				draw_rect(Rect2(x * T, y * T, T, 1), Color(0.4, 0.28, 0.2))
-	for pr in def.get("props", []):
+	for pr in (def.get("props", []) if not lite else []):
 		_draw_prop(pr)
 	for cp in chimneys:
 		_draw_chimney(cp)
