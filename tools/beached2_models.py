@@ -58,18 +58,21 @@ CHARS = [(CHAR_BASE, "Superhero_Female_FullBody"), (CHAR_BASE, "Superhero_Male_F
          (CHAR_HAIR, "Hair_BuzzedFemale"), (CHAR_HAIR, "Hair_SimpleParted"), (CHAR_HAIR, "Hair_Beard")]
 TEX_MAX = 1024
 
+# Quaternius Survival Pack (added 2026-12-13): raft, radio, cooking pots, backpack.
+QSURV = "Raft Raft_Paddle Radio Pot Pot_Small Pan Backpack Compass_Open Knife".split()
 
-def copy_glbs(kit, folder, names, texture_dir=None):
+
+def copy_glbs(kit, folder, names, texture_dir=None, ext=".glb"):
     dst = os.path.join(OUT, kit)
     os.makedirs(dst, exist_ok=True)
     missing = []
     for n in names:
-        hits = glob.glob(os.path.join(LIB, folder, "**", n + ".glb"), recursive=True)
+        hits = glob.glob(os.path.join(LIB, folder, "**", n + ext), recursive=True)
         hits = [h for h in hits if "Isometric" not in h and "Side" not in h]
         if not hits:
             missing.append(n)
             continue
-        shutil.copyfile(hits[0], os.path.join(dst, n + ".glb"))
+        shutil.copyfile(hits[0], os.path.join(dst, n + ext))
     if texture_dir:
         src = os.path.join(LIB, folder, texture_dir)
         os.makedirs(os.path.join(dst, "Textures"), exist_ok=True)
@@ -119,6 +122,9 @@ def main():
     copy_glbs("kpir", "kenney/pirate-kit/Models/GLB format", KPIR, "Textures")
     copy_glbs("knat", "kenney/nature-kit/Models", KNAT)
     copy_glbs("qpir", "quaternius/piratekit/glb", QPIR)
+    copy_glbs("qsurv", "quaternius/survival/FBX", QSURV, ext=".fbx")      # FBX only: Godot imports it as it is
+    copy_glbs("qships", "quaternius/ships/FBX", ["Lifeboat"], ext=".fbx")
+    copy_glbs("kwater", "kenney/watercraft-kit/Models/GLB format", ["buoy", "buoy-flag"], "Textures")
     for folder, name in CHARS:
         copy_char(folder, name)
     print("chars:", len(CHARS), "files")

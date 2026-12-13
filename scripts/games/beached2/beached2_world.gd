@@ -538,6 +538,14 @@ func _build_scenery() -> void:
 	wreck.position = Vector3(24.0, -1.1, 23.0)
 	wreck.rotation = Vector3(deg_to_rad(6.0), deg_to_rad(-35.0), deg_to_rad(-9.0))
 	root.add_child(wreck)
+	var boat := _fit(_model("qships/Lifeboat"), -4.2)      # the lifeboat she came in on, half sunk off the west beach
+	boat.position = Vector3(-27.5, -0.35, 12.5)
+	boat.rotation = Vector3(deg_to_rad(-8.0), deg_to_rad(40.0), deg_to_rad(16.0))
+	root.add_child(boat)
+	var buoy := _fit(_model("kwater/buoy-flag"), 2.2)
+	buoy.position = Vector3(9.0, -0.25, 24.0)
+	buoy.rotation.z = deg_to_rad(7.0)
+	root.add_child(buoy)
 	var dock := _fit(_model("qpir/Environment_Dock_Broken"), -6.0)
 	dock.position = to3(Vector2(21.5, 8.6) * U, 0.1)
 	dock.position.y = 0.15
@@ -567,6 +575,8 @@ func _model(key: String) -> Node3D:
 		return _shape(key)
 	if not _packed.has(key):
 		var path := M.BASE + key + ".glb"
+		if not ResourceLoader.exists(path):
+			path = M.BASE + key + ".fbx"      # the Quaternius Survival Pack ships FBX only
 		_packed[key] = load(path) if ResourceLoader.exists(path) else null
 	var ps = _packed[key]
 	if ps == null:
@@ -585,7 +595,7 @@ static func _make_matte(n: Node) -> void:
 				m.metallic = 0.0
 				m.roughness = maxf(m.roughness, 0.8)
 				var c: Color = m.albedo_color      # the kits' leaf colour is a mint teal: a tropical green instead
-				if m.albedo_texture == null and c.g > 0.6 and c.b > 0.55 and c.r < 0.45:
+				if m.albedo_texture == null and c.g > 0.6 and c.b > 0.55 and c.g > c.r + 0.25 and c.b > c.r + 0.15:
 					m.albedo_color = Color(0.36, 0.66, 0.22)
 	for c in n.get_children():
 		_make_matte(c)

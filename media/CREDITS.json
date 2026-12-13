@@ -11313,6 +11313,39 @@
    "url": "https://quaternius.com/packs/universalanimationlibrary.html",
    "date": "2026-12-13",
    "processed_by": "tools/beached2_anims.gd: clips picked, tracks re-pathed, only the pelvis keeps its position track"
+  },
+  {
+   "file": "games/beached2/models/qsurv/",
+   "what": "Beached 2 props: raft, paddle, radio, pots, pan, backpack, compass, knife (9 FBX models)",
+   "source": "Survival Pack (owner's copy D:/Dev/3d/quaternius/survival)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/survival.html",
+   "date": "2026-12-13",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/beached2/models/qships/",
+   "what": "Beached 2 scenery: the lifeboat off the west beach",
+   "source": "Ships Pack (owner's copy D:/Dev/3d/quaternius/ships)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ships.html",
+   "date": "2026-12-13",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/beached2/models/kwater/",
+   "what": "Beached 2 scenery: buoys (2 models + colour map)",
+   "source": "Kenney Watercraft Kit (owner's copy D:/Dev/3d/kenney/watercraft-kit)",
+   "author": "Kenney (kenney.nl)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kenney_watercraft_kit_CC0.txt",
+   "url": "https://kenney.nl/assets/watercraft-kit",
+   "date": "2026-12-13",
+   "processed_by": "unchanged"
   }
  ]
 }

@@ -138,6 +138,17 @@ func _run() -> void:
 	game.world.cam.look_at(Vector3(0, 0, -5))
 	await _wait(10)
 	await _shot("09b_island_overview")
+	for v in [["09c_raft", "raft_section"], ["09d_radio", "coconut_radio"]]:      # close-ups of single structures
+		var sp: Vector2 = game.D.CAMP[v[1]].pos
+		var at: Vector3 = game.world.to3(sp, 0.6)
+		game.world.cam.position = at + Vector3(2.5, 2.6, 5.0)
+		game.world.cam.look_at(at)
+		await _wait(8)
+		await _shot(v[0])
+	game.world.cam.position = Vector3(-27.5, 4.0, 24.0)
+	game.world.cam.look_at(Vector3(-27.5, 0.3, 12.5))
+	await _wait(8)
+	await _shot("09e_lifeboat")
 	game.world.cam_free = false
 	for x in [-1200.0, -900.0, -300.0, 300.0, 700.0, 1300.0]:
 		game.world.castaway.position = Vector2(x, 200.0)

@@ -2,7 +2,8 @@ extends RefCounted
 
 ## Beached 2: which 3D models make up each thing on the island. Models live in
 ## games/beached2/models/<kit>/ (tools/beached2_models.py copies them from the owner's library):
-##   ksurv = Kenney Survival Kit, kpir = Kenney Pirate Kit, knat = Kenney Nature Kit, qpir = Quaternius Pirate Kit.
+##   ksurv = Kenney Survival Kit, kpir = Kenney Pirate Kit, knat = Kenney Nature Kit, qpir = Quaternius Pirate Kit,
+##   qsurv = Quaternius Survival Pack (FBX), qships = Quaternius Ships Pack (FBX), kwater = Kenney Watercraft Kit.
 ## A part is [model, x, y, z, turn (degrees round the up axis), size, tilt (degrees, optional), tint (optional)].
 ##   size > 0: the model is scaled to that HEIGHT in metres; size < 0: to that WIDTH (its longest side on the ground).
 ##   x, y, z in metres from the thing's own spot (x east, y up, z towards the camera).
@@ -15,7 +16,7 @@ const BASE := "res://games/beached2/models/"
 const STRUCT := {
 	"frond_bed": [["ksurv/bedroll", 0, 0, 0, 20, -1.9], ["knat/grass_leafsLarge", -0.2, 0, -0.5, 0, 0.35], ["knat/grass_leafsLarge", 0.5, 0, 0.45, 90, 0.3]],
 	"frond_shelter": [["ksurv/tent-canvas-half", 0, 0, 0, 180, 2.0], ["knat/grass_leafsLarge", -0.9, 0, 0.6, 0, 0.4]],
-	"crafting_stump": [["knat/stump_roundDetailed", 0, 0, 0, 0, 0.6], ["ksurv/tool-axe", 0.45, 0, 0.15, 40, 0.75, 18.0]],
+	"crafting_stump": [["knat/stump_roundDetailed", 0, 0, 0, 0, 0.6], ["ksurv/tool-axe", 0.45, 0, 0.15, 40, 0.75, 18.0], ["qsurv/Knife", -0.05, 0.6, 0, 60, -0.35]],
 	"rain_catcher": [["ksurv/barrel-open", 0, 0, 0, 0, 0.95], ["ksurv/bucket", 0.7, 0, 0.3, 0, 0.4]],
 	"drying_rack": [["ksurv/campfire-fishing-stand", 0, 0, 0, 0, 1.5]],
 	"fish_trap": [["ksurv/fence", 0, -0.15, 0.6, 0, 0.8], ["ksurv/fence", 0, -0.15, -0.6, 0, 0.8], ["ksurv/fence", 0.6, -0.15, 0, 90, 0.8],
@@ -24,15 +25,15 @@ const STRUCT := {
 	"garden_plot": [["knat/crops_dirtDoubleRow", 0, 0, 0, 0, -2.2], ["knat/crops_dirtDoubleRow", 0, 0, 1.0, 0, -2.2]],
 	"canopy": [["ksurv/structure-canvas", 0, 0, 0, 0, 2.5]],
 	"tent": [["ksurv/tent", 0, 0, 0, 180, 2.1]],
-	"water_still": [["ksurv/campfire-stand", 0, 0, 0, 0, 1.0], ["ksurv/bottle-large", 0.55, 0, 0.2, 0, 0.6], ["ksurv/bucket", -0.5, 0, 0.3, 0, 0.4]],
+	"water_still": [["ksurv/campfire-stand", 0, 0, 0, 0, 1.0], ["ksurv/bottle-large", 0.55, 0, 0.2, 0, 0.6], ["qsurv/Pot_Small", -0.5, 0, 0.3, 0, 0.3]],
 	"smokehouse": [["ksurv/structure", 0, 0, 0, 0, 2.6], ["ksurv/fish-large", 0.9, 0.9, 0.9, 90, -0.6]],
-	"kiln": [["knat/stone_largeA", 0, 0, 0, 0, 1.1], ["knat/campfire_stones", 0, 0, 0.8, 0, -0.9], ["knat/pot_large", 0.9, 0, 0.5, 0, 0.6]],
+	"kiln": [["knat/stone_largeA", 0, 0, 0, 0, 1.1], ["knat/campfire_stones", 0, 0, 0.8, 0, -0.9], ["knat/pot_large", 0.9, 0, 0.5, 0, 0.6], ["qsurv/Pot", -0.9, 0, 0.5, 30, 0.4]],
 	"sundial": [["ksurv/rock-flat", 0, 0, 0, 0, -1.3], ["#stick", 0, 0.15, 0, 0, 0.8, 25.0]],
-	"raft_section": [["kpir/platform-planks", 0, 0.05, 0, 10, -2.6], ["kpir/tool-paddle", 0.3, 0.3, 0.2, 60, -1.6]],
+	"raft_section": [["qsurv/Raft", 0, 0.02, 0, 10, -2.8], ["qsurv/Raft_Paddle", 0.3, 0.3, 0.2, 60, -1.6]],
 	"treehouse": [["kpir/structure-platform", 0, 0, 0, 0, -3.0], ["ksurv/structure", 0, 1.05, 0, 0, 2.2], ["knat/grass_leafsLarge", 0.9, 1.05, 1.0, 0, 0.4]],
 	"spyglass_tower": [["kpir/tower-watch", 0, 0, 0, 0, 3.4], ["#stick", 0, 3.4, 0, 0, 0.9, 70.0]],
 	"shellphone": [["ksurv/signpost", 0, 0, 0, 0, 1.3], ["#shell", 0.1, 1.05, 0.12, 0, 0.3]],
-	"coconut_radio": [["ksurv/workbench", 0, 0, 0, 0, 0.9], ["#coconut", 0, 0.9, 0, 0, 0.32], ["#stick", 0.12, 1.1, 0, 0, 0.9, 12.0]],
+	"coconut_radio": [["ksurv/workbench", 0, 0, 0, 0, 0.9], ["qsurv/Radio", -0.05, 0.9, 0, -15, 0.38], ["#coconut", 0.3, 0.9, 0.1, 0, 0.24], ["#stick", 0.12, 1.1, 0, 0, 0.9, 12.0]],
 	"windmill": [["kpir/mast", 0, 0, 0, 0, 5.0], ["#blades", 0, 4.3, 0.35, 0, 3.2]],
 	"lighthouse": [["kpir/tower-complete-small", 0, 0, 0, 0, 6.5], ["#lamp", 0, 6.2, 0, 0, 0.5]],
 	"glider": [["#wing", 0, 1.1, 0, 20, -3.4], ["#stick", -0.6, 0, 0, 0, 1.1], ["#stick", 0.6, 0, 0, 0, 1.1]],
@@ -55,7 +56,7 @@ const GARDEN := {
 ## Wreck debris on Day 1 (D.DEBRIS ids).
 const DEBRIS := {
 	"planks": [["ksurv/resource-planks", 0, 0, 0, 25, -1.7], ["ksurv/resource-planks", 0.5, 0.12, 0.3, -40, -1.5], ["ksurv/floor-old", -0.7, 0, 0.5, 15, -1.2]],
-	"crate": [["kpir/crate", 0, -0.08, 0, 20, 0.8, 8.0]],
+	"crate": [["kpir/crate", 0, -0.08, 0, 20, 0.8, 8.0], ["qsurv/Backpack", 0.8, 0, 0.3, -30, 0.5, 12.0]],
 	"barrel": [["ksurv/barrel", 0, -0.06, 0, 0, 1.05, 10.0]],
 	"sailcloth": [["#cloth", 0, 0.03, 0, 15, -2.6], ["kpir/mast", 0.2, 0.1, -0.5, 80, 3.0, 88.0]],
 	"oar": [["kpir/tool-paddle", 0, 0.1, 0, 35, 1.9, 86.0]],
