@@ -11,6 +11,51 @@ func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out.path_join(name + ".png"))
 	print("shot ", name)
+## Close looks at the 3D hero and villagers (extra argument "people"): an eye-level camera in front of them.
+func _eye(g, at: Vector2, dist: float = 3.4) -> void:
+	var w = g.game.world3d
+	var cam: Camera3D = w.get_node_or_null("Eye")
+	if cam == null:
+		cam = Camera3D.new()
+		cam.name = "Eye"
+		cam.fov = 40.0
+		w.add_child(cam)
+	cam.position = w.to3(at, 1.25) + Vector3(0.6, 0.5, dist)
+	cam.look_at(w.to3(at, 1.1))
+	cam.make_current()
+
+func _people(g) -> void:
+	var WS = load("res://scripts/games/hesperia/world_state.gd")
+	WS.add_item("wicker")
+	g.game._load_area("b7", Vector2(300, 200))
+	await _shot("p_village")
+	_eye(g, g.game.player.position)
+	await _shot("p_hero")
+	g.game.player.sword_t = 0.2
+	for i in 5:
+		await process_frame
+	await _shot("p_swing")
+	for area_id in ["b7", "b7_inn", "c7"]:
+		g.game._load_area(area_id, Vector2(300, 200))
+		var k := 0
+		for n in g.game.area.def.get("npcs", []):
+			if g.game.area._npc_visible(n) and k < 3:
+				var c := Vector2((float(n["x"]) + 0.5) * 16.0, (float(n["y"]) + 0.5) * 16.0)
+				g.game.player.position = c + Vector2(20, 6)
+				g.game.player.facing = Vector2i(-1, 0)
+				_eye(g, c + Vector2(8, 0), 3.0)
+				await _shot("p_%s_%s" % [area_id, n["id"]])
+				k += 1
+	WS.male = true
+	WS.hair = "blonde"
+	g.game._load_area("d0_r1", Vector2(200, 150))
+	await _shot("p_dungeon")
+	for c in g.game.area.get_children():
+		if c.get("style") != null and String(c.get("id")) == "e08":
+			_eye(g, c.position, 2.2)
+			await _shot("p_bat")
+			break
+
 func _run() -> void:
 	var g = load("res://scenes/games/hesperia/hesperia.tscn").instantiate()
 	root.add_child(g)
@@ -29,6 +74,10 @@ func _run() -> void:
 	WS.add_item("torch")
 	WS.start_quest("m01")
 	g.game._begin_game()
+	if OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "people":
+		await _people(g)
+		quit()
+		return
 	g.game._load_area("b7", Vector2(300, 200))
 	await _shot("v_village")
 	g.game._load_area("b7", Vector2(150, 300))

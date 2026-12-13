@@ -17,6 +17,7 @@ extends Node3D
 const Art = preload("res://scripts/games/hesperia/game/art.gd")
 const WorldState = preload("res://scripts/games/hesperia/world_state.gd")
 const GROUND := preload("res://scripts/games/hesperia/game/ground.gd")
+const People := preload("res://scripts/games/hesperia/game/people3d.gd")
 const MODELS := "res://games/hesperia/models/"
 const T := 16.0
 const S := 1.0 / 16.0          # metres per world px
@@ -54,6 +55,10 @@ var _shadow_mesh: QuadMesh
 var _shadow_mat: StandardMaterial3D
 var _focus := Vector3.ZERO
 var _t := 0.0
+var _hero                      # people3d.gd person for the player; null = the hero stays a sprite
+var _npcs: Array = []          # [npc def, person, Label3D talk mark]
+var _bats := {}                # enemy instance id -> [enemy, Node3D model]
+var _was := {"sword": 0.0, "invuln": 0.0, "item": 0.0, "dead": false}
 
 static func available() -> bool:
 	return ResourceLoader.exists(MODELS + "CommonTree_1.glb")
@@ -81,6 +86,7 @@ func setup(a, p) -> void:
 		_build_room()
 	_build_props()
 	_flush()
+	_build_people()
 	_shadow_mesh = QuadMesh.new()
 	_shadow_mesh.size = Vector2(1, 1)
 	_shadow_mesh.orientation = PlaneMesh.FACE_Y
@@ -821,6 +827,12 @@ func _spawn(name: String, pos: Vector3, yaw: float, fit: Vector3) -> Node3D:
 		mi.mesh = part[0]
 		mi.transform = xf * (part[1] as Transform3D)
 		holder.add_child(mi)
+	var glow := OmniLight3D.new()                  # a dark bat in a dark cave: a faint light so it can be seen coming
+	glow.light_color = Color(0.75, 0.6, 1.0)
+	glow.light_energy = 0.9
+	glow.omni_range = 1.6
+	glow.position = Vector3(0.0, 0.5, 0.5)
+	holder.add_child(glow)
 	add_child(holder)
 	return holder
 
@@ -839,6 +851,7 @@ static func _blob() -> Texture2D:
 
 func tick(dt: float) -> void:
 	_t += dt
+	_sync_people(dt)
 	_sync_sprites()
 	_sync_things()
 	if dungeon:
@@ -915,6 +928,8 @@ func _sync_sprites() -> void:
 	for node in nodes:
 		if node == null or not is_instance_valid(node) or not node.visible:
 			continue
+		if (node == player and _hero != null) or _bats.has(node.get_instance_id()):
+			continue                               # shown as a 3D model (_sync_people)
 		var e = Art.captured.get(node.get_instance_id())
 		if e == null or frame - int(e["f"]) > 2:
 			continue
@@ -945,6 +960,148 @@ func _sync_sprites() -> void:
 	for i in range(n, _sprites.size()):
 		_sprites[i].visible = false
 		_shadows[i].visible = false
+
+# ---------------------------------------------------------------- people and monsters as 3D models
+
+func _build_people() -> void:
+	area.npc3d = false
+	if not People.available():
+		return
+	_hero = People.new()
+	add_child(_hero)
+	if not _hero.setup(People.hero_look(WorldState.male, WorldState.hair)):
+		_hero.queue_free()
+		_hero = null
+		return
+	_hero.sword = _hero.hold("Sword_Bronze", "hand_r", Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)).scaled(Vector3(0.75, 0.75, 0.75)), Vector3(0.0, 0.09, 0.03)))
+	_hero.shield = _hero.hold("Shield_Wooden", "lowerarm_l", Transform3D(Basis.from_euler(Vector3(0.0, 0.0, PI * 0.5)).scaled(Vector3(0.8, 0.8, 0.8)), Vector3(-0.06, 0.16, 0.0)))
+	_hero.face_now(_yaw_of(Vector2(player.facing)))
+	_was = {"sword": player.sword_t, "invuln": player.invuln, "item": player.item_t, "dead": player.dead}
+	for n in area.def.get("npcs", []):
+		var who = People.new()
+		add_child(who)
+		if not who.setup(People.npc_look(String(n["id"]))):
+			who.queue_free()
+			continue
+		var c := Vector2((float(n["x"]) + 0.5) * T, (float(n["y"]) + 0.5) * T + 5.0)
+		who.position = to3(c)
+		who.player.seek(fmod(float(int(n["x"]) * 3 + int(n["y"])) * 0.37, 2.0), true)
+		var mark := Label3D.new()
+		mark.text = "..."
+		mark.font_size = 56
+		mark.pixel_size = 0.006
+		mark.outline_size = 14
+		mark.modulate = Color(1.0, 0.96, 0.85)
+		mark.outline_modulate = Color(0.08, 0.06, 0.08)
+		mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		mark.no_depth_test = true
+		add_child(mark)
+		_npcs.append([n, who, mark])
+	area.npc3d = true                              # area.gd stops noting the villagers' sprites
+
+## Model yaw for a world-px direction (models face +Z = south on screen).
+func _yaw_of(d: Vector2) -> float:
+	return atan2(d.x, d.y)
+
+func _sync_people(dt: float) -> void:
+	if _hero != null:
+		var p = player
+		var blink: bool = p.invuln > 0.0 and int(p.invuln * 20.0) % 2 == 0 and not p.dead
+		_hero.visible = p.visible and not blink
+		_hero.position = to3(p.position + Vector2(0, 3))
+		if _hero.sword != null:
+			_hero.sword.visible = p.has_sword()
+		if _hero.shield != null:
+			_hero.shield.visible = p.has_shield()
+		var dir := Vector2(p.facing)
+		if p.moving and p.sword_t <= 0.0 and not p.shielding and p.vel.length() > 8.0:
+			dir = p.vel
+		if p.dead and not _was["dead"]:
+			_hero.once("death", 1.3, true)
+		elif not p.dead and _was["dead"]:
+			_hero.release()
+		elif p.sword_t > float(_was["sword"]):
+			_hero.once("attack" if randf() < 0.6 else "attack2", 1.7)
+		elif p.invuln > float(_was["invuln"]) and p.invuln > 0.5:
+			_hero.once("hit", 1.2)
+		elif p.item_t > float(_was["item"]):
+			_hero.once("spell", 1.4)
+		_was = {"sword": p.sword_t, "invuln": p.invuln, "item": p.item_t, "dead": p.dead}
+		if p.moving:
+			if p.shielding:
+				_hero.loop("walk", 0.9)
+			else:
+				_hero.loop("jog", clampf(p.vel.length() / 62.0, 0.55, 1.15))
+		else:
+			_hero.loop("shield" if p.shielding else "idle")
+		_hero.tick(dt, _yaw_of(dir))
+	for e in _npcs:
+		var n: Dictionary = e[0]
+		var who = e[1]
+		var shown: bool = area._npc_visible(n)
+		who.visible = shown
+		var c := Vector2((float(n["x"]) + 0.5) * T, (float(n["y"]) + 0.5) * T)
+		var near: bool = shown and c.distance_to(player.position) < 26.0
+		var look: Dictionary = People.npc_look(String(n["id"]))
+		who.loop("talk" if near else String(look.get("idle", "idle")))
+		who.tick(dt, _yaw_of(player.position - c) if shown and c.distance_to(player.position) < 56.0 else 0.0, 5.0)
+		var mark: Label3D = e[2]
+		mark.visible = near
+		if near:
+			mark.position = who.position + Vector3(0.0, 1.95 * who.scale.y + 0.04 * sin(_t * 5.0), 0.0)
+	# cave bats: the Animated Monster kit's bat, flying
+	for c in area.get_children():
+		if c is Node2D and c.get("style") != null and String(c.get("id")) == "e08" and not _bats.has(c.get_instance_id()):
+			var bat := _bat()
+			if bat == null:
+				break
+			_bats[c.get_instance_id()] = [c, bat]
+	for id in _bats.keys():
+		var en = _bats[id][0]
+		var model: Node3D = _bats[id][1]
+		if not is_instance_valid(en) or en.is_queued_for_deletion():
+			model.queue_free()
+			_bats.erase(id)
+			continue
+		model.visible = en.visible and not (en.flash > 0.0 and int(_t * 30.0) % 2 == 0)
+		model.position = to3(en.position, 0.85 + 0.12 * sin(_t * 4.0 + float(id % 7)))
+		if (en.dir as Vector2).length() > 0.1:
+			model.rotation.y = lerp_angle(model.rotation.y, _yaw_of(en.dir), clampf(dt * 8.0, 0.0, 1.0))
+
+func _bat() -> Node3D:
+	var path := MODELS + "chars/Bat.fbx"
+	if not ResourceLoader.exists(path):
+		return null
+	var ps = load(path)
+	if not (ps is PackedScene):
+		return null
+	var holder := Node3D.new()
+	var bat: Node3D = ps.instantiate()
+	holder.add_child(bat)
+	var parts: Array = []
+	_collect(bat, Transform3D.IDENTITY, parts)
+	var box := AABB()
+	for i in parts.size():
+		var b: AABB = (parts[i][1] as Transform3D) * (parts[i][0] as Mesh).get_aabb()
+		box = b if i == 0 else box.merge(b)
+	var k: float = 0.8 / maxf(0.001, maxf(box.size.x, box.size.z))
+	bat.scale = Vector3(k, k, k)
+	bat.position = -box.get_center() * k
+	var ap: AnimationPlayer = bat.find_child("AnimationPlayer", true, false)
+	if ap != null:
+		for a in ap.get_animation_list():
+			if String(a).ends_with("Flying"):
+				ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+				ap.play(a)
+				ap.seek(randf(), true)
+	var glow := OmniLight3D.new()                  # a dark bat in a dark cave: a faint light so it can be seen coming
+	glow.light_color = Color(0.75, 0.6, 1.0)
+	glow.light_energy = 0.9
+	glow.omni_range = 1.6
+	glow.position = Vector3(0.0, 0.5, 0.5)
+	holder.add_child(glow)
+	add_child(holder)
+	return holder
 
 func _ball(i: int) -> MeshInstance3D:
 	while _balls.size() <= i:

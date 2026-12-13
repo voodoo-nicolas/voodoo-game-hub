@@ -257,6 +257,7 @@ func _apply_view() -> void:
 	Art3.captured.clear()
 	world.modulate.a = 0.0 if on else 1.0
 	area.lite = on
+	area.npc3d = false
 	if area.ground != null:
 		area.ground.visible = not on
 	if area.shade != null:
