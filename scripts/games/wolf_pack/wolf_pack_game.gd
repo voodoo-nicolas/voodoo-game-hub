@@ -179,6 +179,7 @@ var hud_pause: Button = null          # the old pause button (hidden: the wolf i
 var emblem_btn: Button = null
 var menu_pop: HBoxContainer = null
 var menu_pop_t: float = 0.0
+var pack_show_t: float = 0.0          # seconds the pack's places stay marked after a howl
 var sneak_on := false                 # Sneak is a switch (C, or its button); Ctrl held does the same; a sprint ends it
 var sneak_btn: Button = null
 var howl_pose: float = 0.0            # seconds the hero still holds its head back (the 3D world reads it)
@@ -490,7 +491,7 @@ func _add_pc_keys() -> void:
 	pc_box = VBoxContainer.new()
 	pc_box.add_theme_constant_override("separation", 6)
 	add_child(pc_box)
-	for spec in [["a", "Bite", "Space"], ["b", "Sprint", "Shift"], ["x", "Sense", "E"], ["y", "Howl", "Q"]]:
+	for spec in [["a", "Bite / Jump", "Space"], ["b", "Sprint", "Shift"], ["x", "Sense", "E"], ["y", "Howl", "Q"]]:
 		var b := Button.new()
 		b.text = "%s  ·  %s" % [tr(spec[1]), spec[2]]
 		b.focus_mode = Control.FOCUS_NONE
@@ -937,6 +938,10 @@ func _buttons(delta: float) -> void:
 func _howl() -> void:
 	SoundLib.play(self, "wolf/howl_lone", 2.0)
 	howl_pose = 2.4
+	engine.howl_tap()   # every howl counts as one (an alpha's tap used to be a Rally only)
+	# Owner 2026-12-13: "whenever you howl, you should hear the pack howl back, and see an outline of their
+	# location". The marks stay up a few seconds (_draw_pack_marks).
+	pack_show_t = 7.0
 	_howl_rings()
 	if engine.pack.size() > 0 and not is_instance_valid(_answer):
 		var tw := create_tween()
@@ -1008,7 +1013,7 @@ func _wheel_centre() -> Vector2:
 func _wheel_radius() -> float:
 	return clampf(minf(size.x, size.y) * 0.32, 130.0, 230.0)
 
-# ---------- loop ----------# ---------- loop ----------
+# ---------- loop ----------
 
 func _process(delta: float) -> void:
 	var playing: bool = started and not engine.is_over()
@@ -1023,6 +1028,7 @@ func _process(delta: float) -> void:
 			sneak_btn.set_pressed_no_signal(sneak_on)
 	howl_pose = maxf(0.0, howl_pose - delta)
 	bite_pose = maxf(0.0, bite_pose - delta)
+	pack_show_t = maxf(0.0, pack_show_t - delta)
 	if emblem_btn:
 		emblem_btn.visible = playing
 		menu_pop_t -= delta
@@ -1188,6 +1194,15 @@ func _handle(evs: Array) -> void:
 				SoundLib.play(self, "wolf/attack", -1.0)
 				bite_pose = 0.6
 				shake = maxf(shake, 0.3)
+			"splash":
+				_burst(e[1], 9, Color("cfe9ff"), 150.0, 0.5, 9.0, 4.0)
+				_ring(e[1], Color(0.8, 0.93, 1.0, 0.6), 60.0, 0.4)
+				SoundLib.play(self, "impact/footstep_grass", -9.0)
+			"spent":
+				_show_banner(tr("Out of breath: walk until half your energy is back."), 2.6)
+			"jump":
+				SoundLib.play(self, "impact/footstep_grass", -6.0)
+				puffs.append([e[1], 0.0, Color("d8d0b8")])
 			"pounce":
 				puffs.append([e[1], 0.0, Color("e8d8b0")])
 				SoundLib.play(self, "impact/punch_heavy", -6.0)
@@ -2040,6 +2055,7 @@ func _draw_hud() -> void:
 		c.draw_style_box(fl, Rect2(dx, dy, maxf(10.0, dw * clampf(engine.den_hp / 100.0, 0.0, 1.0)), 10))
 		c.draw_string(font, Vector2(dx, dy + 28), tr("Den"), HORIZONTAL_ALIGNMENT_CENTER, dw, 16, Color(1, 1, 1, 0.9))
 	_draw_bite_hint(c)
+	_draw_pack_marks(c)
 	if wheel_open:
 		_draw_wheel(c)
 	if banner_t > 0.0 and banner != "":
@@ -2255,6 +2271,42 @@ func _wheel_label_rect(it: Array) -> Rect2:
 	elif dir.x < -0.35:
 		x = at.x - w + 6.0
 	return Rect2(x, at.y - 22.0, w, 40.0)
+
+## After a howl: where each packmate is. On screen, a ring round the wolf with its name; off screen, an arrow
+## on the edge of the screen with the name and how far.
+func _draw_pack_marks(c: CanvasItem) -> void:
+	if pack_show_t <= 0.0 or not USE_3D or world == null:
+		return
+	var a: float = clampf(pack_show_t / 1.5, 0.0, 1.0)
+	var font := ThemeDB.fallback_font
+	var col := Color(0.78, 0.9, 1.0, a)
+	var pulse: float = 1.0 + 0.12 * sin(engine.time * 7.0)
+	var inner := Rect2(Vector2(70, 130), size - Vector2(140, 230))
+	for w in engine.pack:
+		if float(w.down_t) > 0.0:
+			continue
+		var sp: Vector2 = world.screen_xy(w.p, 0.7)
+		var dist := int((w.p as Vector2).distance_to(engine.hero.p) * world.S)
+		var label := "%s  %d m" % [tr(str(w.name)), dist]
+		if sp.x > -9000.0 and Rect2(Vector2.ZERO, size).has_point(sp):
+			c.draw_arc(sp, 30.0 * pulse, 0.0, TAU, 28, col, 3.0, true)
+			c.draw_string_outline(font, sp + Vector2(-80, -40), label, HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 6, Color(0.02, 0.04, 0.1, 0.85 * a))
+			c.draw_string(font, sp + Vector2(-80, -40), label, HORIZONTAL_ALIGNMENT_CENTER, 160, 15, col)
+			continue
+		# Off screen: the way to it, as the camera sees the ground (ahead = up).
+		var l: Vector3 = world.cam.global_transform.affine_inverse() * world.to3(w.p)
+		var dir := Vector2(l.x, l.z)
+		if dir.length() < 0.01:
+			continue
+		dir = dir.normalized()
+		var ctr := inner.get_center()
+		var k: float = minf(inner.size.x / 2.0 / maxf(absf(dir.x), 0.001), inner.size.y / 2.0 / maxf(absf(dir.y), 0.001))
+		var at := ctr + dir * k
+		var side := dir.orthogonal()
+		c.draw_colored_polygon(PackedVector2Array([at + dir * 16.0, at - dir * 8.0 + side * 11.0, at - dir * 8.0 - side * 11.0]), col)
+		var tp := at - dir * 30.0
+		c.draw_string_outline(font, tp + Vector2(-80, 5), label, HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 6, Color(0.02, 0.04, 0.1, 0.85 * a))
+		c.draw_string(font, tp + Vector2(-80, 5), label, HORIZONTAL_ALIGNMENT_CENTER, 160, 15, col)
 
 ## A sharp paw print for the wheel (the 64 px one on the ground blurs at this size). Same shape, 256 px.
 var _paw_tex: ImageTexture = null

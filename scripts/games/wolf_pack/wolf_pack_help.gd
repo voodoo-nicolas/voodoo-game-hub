@@ -32,6 +32,8 @@ const TIPS := [
 	"A kicked bite isn't lost: grab again and the bar carries on.",
 	"Drive prey into the mud: it slows them more than you.",
 	"Scouts and Sense show you where the herds are; the minimap remembers what you have seen.",
+	"Bite is also Jump: with no animal near it is a hop; with one close by it is a leap onto it and a bite; held down it is the hold.",
+	"Lost the pack? Howl: they answer, and for a few seconds a ring or an arrow shows where each wolf is.",
 	"Keep a downed packmate safe: Rally and they rise again after a few seconds.",
 	"Biting: a ring marks the animal your Bite would go for, the nearest one you face. Amber ring: still fresh, a bite is only a nip and it may kick. Green ring: tired enough, so hold Bite and keep holding while the white ring fills. Chase an animal to tire it; weak ones tire fastest.",
 	"Sneak (C, or the Sneak button): belly low and slow, and prey notices you only from very close. A Bite out of a sneak is an ambush that takes most of the animal's wind. A sprint ends the sneak.",

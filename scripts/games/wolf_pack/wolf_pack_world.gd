@@ -1079,6 +1079,8 @@ func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, del
 	var an := "Idle_2" if ap.has_animation("Idle_2") else "Idle_Headlow"
 	if act == "dead":
 		an = "Death"
+	elif act == "jump":
+		an = "Gallop_Jump" if ap.has_animation("Gallop_Jump") else "Gallop"
 	elif act == "bite" and ap.has_animation("Attack"):
 		an = "Attack"
 	elif act == "held":
@@ -1123,7 +1125,7 @@ func _sync_animals(delta: float) -> void:
 	var sc: float = float(game.E.STAGES[e.stage].scale)
 	# Sizes 2026-12-13 (owner: "the wolves are a bit small... a deer is huge compared to the grown wolf, and even bigger
 	# compared to the cub"): wolves 1.6 -> 2.0 m, the hero 1.9 -> 2.2 m, a pup 0.55 -> 0.72 of that; deer 1.9 -> 1.7 m.
-	want.append([e.hero, 2.2 * (0.38 + 0.62 * sc), COATS[0], "bite" if (e.hero_bite_t > 0.2 or e.hold_id != -1 or float(game.get("bite_pose")) > 0.0) else ("sneak" if e.sneaking else ""), false])
+	want.append([e.hero, 2.2 * (0.38 + 0.62 * sc), COATS[0], "jump" if e.jump_t > 0.0 else "bite" if (e.hero_bite_t > 0.2 or e.hold_id != -1 or float(game.get("bite_pose")) > 0.0) else ("sneak" if e.sneaking else ""), false])
 	for r in e.rivals:
 		want.append([r, 2.7 if r.boss else 2.0, COAT_BOSS if r.boss else COAT_RIVAL, "bite" if float(r.get("bite_t", 0.0)) > 0.55 else "", true])
 	while wolves.size() < want.size():
@@ -1156,6 +1158,10 @@ func _sync_animals(delta: float) -> void:
 			var tug: float = sin(e.time * 26.0)
 			b.rotation.y += tug * 0.2
 			b.position += to3(face * (14.0 + 10.0 * absf(tug))) - to3(Vector2.ZERO)
+		# A jump (Bite with nothing in reach): up and over, nose first.
+		if i == e.pack.size() and e.jump_t > 0.0:
+			b.position.y += e.jump_h() * 1.25
+			b.rotation.x = lerpf(-0.5, 0.45, clampf(1.0 - e.jump_t / e.JUMP_TIME, 0.0, 1.0))
 		# The hero throws its head back to howl.
 		if i == e.pack.size() and float(game.get("howl_pose")) > 0.0:
 			b.rotation.x = lerp_angle(b.rotation.x, -0.5, minf(1.0, delta * 14.0))

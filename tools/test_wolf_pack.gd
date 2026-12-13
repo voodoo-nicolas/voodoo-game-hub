@@ -15,6 +15,49 @@ const D = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
 
 var fails := 0
 
+## Plays a mission's stages the short way: stands the hero where each one wants it, or does its deed for it.
+func run_orders(e) -> int:
+	var done := 0
+	var guard := 0
+	while not e.over and e.order_i < e.orders.size() and guard < 6000:
+		guard += 1
+		var od: Dictionary = e.current_order()
+		match str(od.k):
+			"go", "hold":
+				e.hero.p = od.at
+			"spot":
+				for a in e.herd:
+					if a.alive and not e.spotted.has(a.g):
+						e.hero.p = a.p + Vector2(160, 0)
+						break
+			"bite":
+				for a in e.herd:
+					if a.alive and (not od.has("sp") or a.sp == od.sp):
+						e._kill(a, [])
+						break
+			"feed":
+				e.hero.p = e.last_kill_p
+			"mark", "flank", "cut":
+				var mk = e.order_marker()
+				if mk != null:
+					e.hero.p = mk
+			"rivals":
+				for r in e.rivals:
+					if r.alive:
+						r.hp = 1.0
+			"den", "report":
+				e.hero.p = e.den
+				e.howl_tap()
+			"howlpoint":
+				e.hero.p = e.landmark + Vector2(150, 0)
+				e.howl_tap()
+		e.hero.hp = e.hero.max_hp
+		e.hero.down_t = 0.0
+		for ev in e.step(0.05, {}):
+			if ev[0] == "order_done":
+				done += 1
+	return done
+
 func check(ok: bool, msg: String) -> void:
 	if not ok:
 		print("FAIL ", msg)
@@ -134,21 +177,21 @@ func _init() -> void:
 						check(int(o.n) <= (mp3.posts as Array).size(), "quick marks")
 
 	# --- objectives and stars (c13: mark posts + drive off rivals)
-	var m1: Dictionary = D.mission("c13")
-	var e = E.new()
-	e.start(D.map_for(m1), m1, 4, "leader", D.rank(4).roster)
-	for p in e.posts:
-		e.hero.p = p.p
-		e.step(0.05, {})
-	check(e.marked_count() >= int(m1.objectives[0].n), "posts marked")
-	check(not e.over, "not over with rivals left")
-	for _k in 4:
-		for r in e.rivals:
-			r.hp = 1.0
-		e.step(0.05, {})
-	check(e.over and e.outcome == "win", "mission won (%s, driven %d)" % [e.outcome, e.driven_off])
-	var res: Dictionary = e.result()
-	check(res.stars >= 2, "quick win gives 2+ stars: %d" % res.stars)
+	# Every mission that runs on a chain of stages can be played to the end (2026-12-13: the alpha's missions
+	# are chains now too: find, hunt, feed, mark, drive off, howl).
+	for m1 in D.MISSIONS:
+		if not m1.has("orders"):
+			continue
+		var e = E.new()
+		var rk1: int = int(m1.rank)
+		e.start(D.map_for(m1), m1, rk1, D.campaign_role(rk1), D.rank(rk1).roster)
+		for i in e.revealed.size():
+			e.revealed[i] = 1
+		var n_done := run_orders(e)
+		check(n_done == (m1.orders as Array).size(), "%s: every stage done (%d of %d, stuck at %s)" % [m1.id, n_done, (m1.orders as Array).size(), str(e.current_order().get("k", "-"))])
+		check(e.over and e.outcome == "win", "%s won by its stages (%s)" % [m1.id, e.outcome])
+		if m1.id == "c13":
+			check(e.result().stars >= 2, "quick win gives 2+ stars")
 
 	# scouting: mark every fog cell revealed
 	var m3: Dictionary = D.mission("c05")
@@ -163,14 +206,7 @@ func _init() -> void:
 	var ec = E.new()
 	ec.start(D.map_for(mc), mc, 0, "pup", D.rank(0).roster)
 	check(ec.current_order().k == "go" and ec.order_marker() != null, "first order is a go with a marker")
-	var done_events := 0
-	for od in ec.orders.duplicate(true):   # the engine's own copy: positions are stretched by WORLD_K
-		if od.k == "go" or od.k == "hold":
-			ec.hero.p = od.at
-		for _i in int(float(od.get("secs", 0.1)) / 0.05) + 4:
-			for ev_c in ec.step(0.05, {}):
-				if ev_c[0] == "order_done":
-					done_events += 1
+	var done_events := run_orders(ec)
 	check(done_events == (mc.orders as Array).size(), "every order reported done (%d)" % done_events)
 	check(ec.over and ec.outcome == "win", "c01 won by following the orders (%s)" % ec.outcome)
 
@@ -188,14 +224,6 @@ func _init() -> void:
 				spotted = true
 	check(spotted, "prey spotted when the scout is close")
 	check(not es.over, "not won before the report")
-	es.hero.p = es.den
-	es.howl_tap()
-	var reported := false
-	for _i in 6:
-		for ev_r in es.step(0.05, {}):
-			if ev_r[0] == "reported":
-				reported = true
-	check(reported and es.over and es.outcome == "win", "report back wins c04 (%s)" % es.outcome)
 
 	# --- the alpha duel (c11): she yields, the mission is won
 	var md: Dictionary = D.mission("c11")
