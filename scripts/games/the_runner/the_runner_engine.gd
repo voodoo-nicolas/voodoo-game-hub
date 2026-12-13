@@ -18,6 +18,7 @@ const REPAIR_PRICE := 15          # per hull point
 const PX_PER_DAY := 420.0         # map pixels flown = one day
 const EVENT_EVERY_PX := 320.0     # a mid-flight event may happen once per this many pixels
 const EVENT_CHANCE := 0.22
+const PIRATE_SHARE := 0.28        # of mid-flight events, how many are raiders / hunters
 const SLIP := 0.012               # price moves this much per unit you buy or sell
 const LAUNDER_RATE := 0.8
 const LAUNDER_MAX := 4000         # per batch
@@ -982,6 +983,12 @@ func can_reach(w: String) -> bool:
 func flight_seconds(px: float) -> float:
 	return clampf(16.0 + px / FLIGHT_PX_PER_S, FLIGHT_MIN_S, FLIGHT_MAX_S) / speed_mult()
 
+## The chance that a trip of `px` meets raiders or hunters (the course card shows it): one event
+## roll per EVENT_EVERY_PX flown, and PIRATE_SHARE of events are ships looking for a fight.
+func raid_risk(px: float) -> float:
+	var share := PIRATE_SHARE * (1.0 + (_paragon_space_piracy() if sector == "veil_expanse" else 0.0))
+	return 1.0 - pow(1.0 - EVENT_CHANCE * clampf(share, 0.0, 1.0), px / EVENT_EVERY_PX)
+
 func hand_speed() -> float:
 	return HAND_PX_PER_S * speed_mult()
 
@@ -1261,7 +1268,7 @@ func _open_battle(enemy: String, why: String, extra: Dictionary = {}) -> void:
 
 func _random_event() -> void:
 	var r := rng.randf()
-	var pirate_p := 0.28
+	var pirate_p := PIRATE_SHARE
 	if sector == "veil_expanse":
 		pirate_p *= 1.0 + _paragon_space_piracy()
 	if flags.has("kessel_nemesis") and rng.randf() < 0.12:

@@ -15507,5 +15507,22 @@
  "You can only ever have one body plan: choosing this one closes the others for the rest of the run.": "Solo puedes tener un cuerpo: al elegir este, los demás se cierran para el resto de la partida.",
  "Closed": "Cerrado",
  "Tap again: it is final": "Toca otra vez: es definitivo",
- "You need %d more DNA.": "Te faltan %d de ADN."
+ "You need %d more DNA.": "Te faltan %d de ADN.",
+ "Throttle": "Potencia",
+ "Hull": "Casco",
+ "View": "Vista",
+ "Cockpit": "Cabina",
+ "3D space": "Espacio 3D",
+ "Flat map": "Mapa plano",
+ "Outside the ship": "Fuera de la nave",
+ "FIRE button": "Botón DISPARAR",
+ "Auto-fire": "Disparo automático",
+ "3D space: fly the ship through the sector and fight in 3D. Flat map: the sector chart and battles seen from above (lighter on old phones).": "Espacio 3D: vuela la nave por el sector y combate en 3D. Mapa plano: la carta del sector y los combates vistos desde arriba (más ligero en teléfonos viejos).",
+ "FIRE button: hold it while the target is in front of you; aimed shots hit more often. Auto-fire: the guns shoot by themselves in range.": "Botón DISPARAR: mantenlo pulsado con el objetivo delante de ti; los disparos apuntados aciertan más. Disparo automático: las armas disparan solas cuando hay alcance.",
+ "Raider risk on the way: %d%%": "Riesgo de asaltantes en el camino: %d%%",
+ "On the map you fly the ship in 3D. Tap a world to see its law level, fuel cost, flight time and the raider risk on the way, then Set course: trips take 20 to 45 seconds. Or fly by hand: the stick turns the nose and pushes the ship on (pull back to brake); near a world, A docks. 🔭 shows the whole sector as a chart.": "En el mapa vuelas la nave en 3D. Toca un mundo para ver su nivel de ley, el combustible, el tiempo de vuelo y el riesgo de asaltantes en el camino, y luego Fijar rumbo: los viajes duran de 20 a 45 segundos. O vuela a mano: la palanca gira el morro y empuja la nave (tira hacia atrás para frenar); cerca de un mundo, A atraca. 🔭 muestra todo el sector como una carta.",
+ "Two views: outside the ship or from the cockpit. Switch with 🎥, the Y button or the V key, any time, also in a battle.": "Dos vistas: fuera de la nave o desde la cabina. Cambia con 🎥, el botón Y o la tecla V, cuando quieras, también en combate.",
+ "Battles are 3D dogfights: the stick turns the ship and sets its speed (up = full burn, which also dodges better). Hold FIRE (A) while the target is in front of you; X or a tap on an enemy changes target, B raises shields. Evade and Flee have cooldowns. Lose and they take your cargo and half your dirty credits.": "Los combates son duelos en 3D: la palanca gira la nave y fija su velocidad (arriba = a fondo, que además esquiva mejor). Mantén DISPARAR (A) con el objetivo delante de ti; X o un toque sobre un enemigo cambia de objetivo, B sube los escudos. Esquivar y Huir tienen tiempo de recarga. Si pierdes, se llevan tu carga y la mitad de tus créditos sucios.",
+ "⚙ Options: 3D space or the flat map of before, the view you start in, and FIRE button or auto-fire.": "⚙ Opciones: espacio 3D o el mapa plano de antes, la vista inicial y botón DISPARAR o disparo automático.",
+ "In a 3D battle, keep the enemy inside the ring ahead of your nose: the brackets turn green when your guns can hit.": "En un combate 3D, mantén al enemigo dentro del anillo frente a tu morro: los corchetes se ponen verdes cuando tus armas pueden acertar."
 }
