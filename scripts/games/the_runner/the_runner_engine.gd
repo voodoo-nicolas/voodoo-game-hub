@@ -17,8 +17,9 @@ const FUEL_PER_PX := 1.0 / 90.0   # fuel per map pixel flown (before the engine'
 const REPAIR_PRICE := 15          # per hull point
 const PX_PER_DAY := 420.0         # map pixels flown = one day
 const EVENT_EVERY_PX := 320.0     # a mid-flight event may happen once per this many pixels
-const EVENT_CHANCE := 0.22
-const PIRATE_SHARE := 0.28        # of mid-flight events, how many are raiders / hunters
+const EVENT_CHANCE := 0.30
+const PIRATE_SHARE := 0.60        # of mid-flight events, how many are raiders / hunters (0.28 until the 3D remake)
+const OLD_PIRATE_SHARE := 0.28    # the other events keep the mix they had under this share
 const SLIP := 0.012               # price moves this much per unit you buy or sell
 const LAUNDER_RATE := 0.8
 const LAUNDER_MAX := 4000         # per batch
@@ -1274,12 +1275,16 @@ func _random_event() -> void:
 	if flags.has("kessel_nemesis") and rng.randf() < 0.12:
 		_open_battle("hunter", "Mother Kessel's hunters found you.")
 		return
+	pirate_p = minf(pirate_p, 0.95)
 	if r < pirate_p:
 		if max_heat() > 60.0 and rng.randf() < 0.5:
 			_open_battle("hunter", "A bounty hunter has your face on a poster.")
 		else:
 			_open_pirates("A raider ship drops out of the dark and hails you.")
-	elif r < 0.43:
+		return
+	# the rest of the roll, stretched back over the old table so the quiet events keep their mix
+	r = OLD_PIRATE_SHARE + (r - pirate_p) / (1.0 - pirate_p) * (1.0 - OLD_PIRATE_SHARE)
+	if r < 0.43:
 		_open({"kind": "derelict"})
 	elif r < 0.56:
 		_open({"kind": "distress"})
