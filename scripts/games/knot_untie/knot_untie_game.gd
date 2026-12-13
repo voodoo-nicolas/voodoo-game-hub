@@ -35,6 +35,7 @@ var help_bar: HBoxContainer
 const SEGS := 18
 var sim := {}      # rope -> {"p","q": PackedVector2Array (verlet points), "len": rest length, "ea","eb": smoothed end positions}
 var pairs: Array = []  # [i, j] of live ropes that cross (cached, rebuilt on every change)
+var caught := {}   # rope -> seconds left of its glow: it holds down the rope the player just tried to pull out
 var hubs := {}     # rope -> [{"h": point where it is hooked around / wound with rope "o", "o", "hook": bool}]
 var _tex := {}     # cached generated textures (ring ends, nails, holes)
 
@@ -214,6 +215,7 @@ func _begin() -> void:
 	won_t = -1.0
 	drag_rope = -1
 	vanish.clear()
+	caught.clear()
 	sim.clear()
 	end_dialog.visible = false
 	_update()
@@ -298,6 +300,11 @@ func _on_field_input(event: InputEvent) -> void:
 				_sfx("place")
 			elif to >= 0 and engine.occupied(to) < 0 and not engine.can_reach(drag_rope, drag_end, to):
 				_sfx("invalid")  # too far for this rope: it snaps back
+			elif to >= 0 and to != engine.ropes[drag_rope][drag_end] and engine.occupied(to) < 0 and engine.can_move(drag_rope, drag_end):
+				var by: int = engine.caught_by(drag_rope, drag_end, to)
+				if by >= 0:  # it lies under that rope: it can't be pulled out, it springs back
+					caught[by] = 0.9
+					_sfx("invalid")
 			drag_rope = -1
 			_after_change()
 	elif event is InputEventMouseMotion and drag_rope >= 0:
@@ -440,6 +447,12 @@ func _process(delta: float) -> void:
 			if vanish[r] > 0.5:
 				vanish.erase(r)
 		field.queue_redraw()
+	if not caught.is_empty():
+		for r in caught.keys():
+			caught[r] -= delta
+			if caught[r] <= 0.0:
+				caught.erase(r)
+		field.queue_redraw()
 	if won_t >= 0.0:
 		won_t += delta
 		field.queue_redraw()
@@ -472,7 +485,9 @@ func _step_ropes(dt: float) -> void:
 			continue
 		var pa := _peg_screen(engine.ropes[r][0], g)
 		var pb := _peg_screen(engine.ropes[r][1], g)
-		var rest := pa.distance_to(pb) * 1.04 + gap * 0.10
+		# Nearly taut (2026-12-13): the rules look at the straight line between the pegs, so a
+		# rope that hangs in a curve shows crossings that are not there, and hides real ones.
+		var rest := pa.distance_to(pb) * 0.97  # a little short: pulled straight, like a stretched rubber rope
 		var lim: float = engine.max_len(r)
 		if lim != INF:
 			rest = minf(rest, lim * gap)  # a limited rope never hangs longer than its max
@@ -499,7 +514,7 @@ func _step_ropes(dt: float) -> void:
 				cum.append(path)
 				prev = hb.h
 			path += prev.distance_to(b)
-			rest = path * 1.03 + gap * 0.05
+			rest = path * 0.97
 			var last := 0
 			for m in hs.size():
 				var idx := clampi(roundi(float(cum[m]) / maxf(path, 1.0) * (SEGS - 1)), last + 1, SEGS - 2 - (hs.size() - 1 - m))
@@ -508,7 +523,7 @@ func _step_ropes(dt: float) -> void:
 				if hs[m].hook:  # reach a little past the other rope so the two loops lock into each other
 					var away: Vector2 = target - (a + b) / 2.0
 					if away.length() > 1.0:
-						target += away.normalized() * w * 0.7
+						target += away.normalized() * w * 1.1
 				var was: Vector2 = hp.get(hs[m].o, sm.p[idx])
 				target = was.lerp(target, minf(1.0, dt * 14.0))
 				new_hp[hs[m].o] = target
@@ -537,37 +552,38 @@ func _find_hubs(g: Dictionary) -> void:
 		var ends := [_end_pos(i, 0, g), _end_pos(i, 1, g), _end_pos(j, 0, g), _end_pos(j, 1, g)]
 		var h = Geometry2D.segment_intersects_segment(ends[0], ends[1], ends[2], ends[3]) if n % 2 == 1 else null
 		if h == null:
-			h = _tight_point(ends)
+			h = (_slide(ends[0], ends[1], ends[2], ends[3]) + _slide(ends[2], ends[3], ends[0], ends[1])) / 2.0
 		for pr in [[i, j], [j, i]]:
 			if not hubs.has(pr[0]):
 				hubs[pr[0]] = []
 			hubs[pr[0]].append({"h": h, "o": pr[1], "hook": n % 2 == 0})
 
-## The point where two ropes hooked into each other meet when both are pulled
-## tight: the shortest total way to the four ends.
-static func _tight_point(ends: Array) -> Vector2:
-	var y: Vector2 = (ends[0] + ends[1] + ends[2] + ends[3]) / 4.0
-	for _i in 16:
-		var num := Vector2.ZERO
-		var den := 0.0
-		for p in ends:
-			var d := maxf(y.distance_to(p), 0.5)
-			num += p / d
-			den += 1.0 / d
-		y = num / den
-	return y
+## Where a rope a-b that is hooked on rope c-d pulls tight: the point of c-d that
+## makes the way a -> point -> b shortest, kept off the rings at its ends. Two hooked
+## ropes pull each other, so they meet half way between each one's point.
+static func _slide(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> Vector2:
+	var lo := 0.15
+	var hi := 0.85
+	for _i in 20:
+		var p1 := c.lerp(d, lerpf(lo, hi, 1.0 / 3.0))
+		var p2 := c.lerp(d, lerpf(lo, hi, 2.0 / 3.0))
+		if a.distance_to(p1) + p1.distance_to(b) < a.distance_to(p2) + p2.distance_to(b):
+			hi = lerpf(lo, hi, 2.0 / 3.0)
+		else:
+			lo = lerpf(lo, hi, 1.0 / 3.0)
+	return c.lerp(d, (lo + hi) / 2.0)
 
 func _verlet(sm: Dictionary, dt: float, gap: float, r: int, pins: Dictionary = {}) -> void:
 	var p: PackedVector2Array = sm.p
 	var q: PackedVector2Array = sm.q
 	var n := p.size()
 	var seg: float = sm.len / (n - 1)
-	var grav := gap * 7.0
+	var grav := gap * 0.6
 	for i in range(1, n - 1):
 		var v := (p[i] - q[i]) * 0.95
 		q[i] = p[i]
 		var ph := r * 1.9 + i * 0.55
-		var sway := Vector2(sin(clock * 1.7 + ph), cos(clock * 1.3 + ph * 1.3)) * gap * 1.3
+		var sway := Vector2(sin(clock * 1.7 + ph), cos(clock * 1.3 + ph * 1.3)) * gap * 0.25
 		p[i] += v + (Vector2(0, grav) + sway) * dt * dt
 	p[0] = sm.ea
 	p[n - 1] = sm.eb
@@ -770,12 +786,23 @@ func _draw_field() -> void:
 		if pi.size() < 2 or pj.size() < 2:
 			continue
 		var hits := _hits(i, j, pi, pj, g, tops.size())
+		if hits.is_empty() and tops.size() == 1:
+			_draw_ring_pass(i, j, int(tops[0]), g, w, peg_r, rank)
 		for m in hits.size():
 			var top: int = int(tops[mini(m, tops.size() - 1)])
 			if rank[top] < rank[j if top == i else i]:
 				_draw_piece(pi if top == i else pj, hits[m][0] if top == i else hits[m][1], hits[m][2], top, w)
 		if tops.size() >= 3:
 			_draw_turns(i, j, int(tops[0]), w)
+	# The rope that holds the carried one down glows: it has to move first.
+	var holders := caught.duplicate()
+	if drag_rope >= 0:
+		for r in engine.carried_caught():
+			holders[r] = 1.0
+	for r in holders:
+		if rank.has(r):
+			var pulse := 0.45 + 0.35 * sin(clock * 12.0)
+			field.draw_polyline(_rope_pts(r), Color(1, 1, 1, pulse * minf(1.0, float(holders[r]) * 3.0)), w * 0.42)
 	# Where the dragged end would land.
 	if drag_rope >= 0:
 		var lim: float = engine.max_len(drag_rope)
@@ -783,7 +810,8 @@ func _draw_field() -> void:
 			field.draw_arc(_peg_screen(engine.ropes[drag_rope][1 - drag_end], g), lim * gap, 0.0, TAU, 64, Color(1, 1, 1, 0.22), 2.0)
 		var near := _peg_at(drag_pos, g)
 		if near >= 0 and (engine.occupied(near) < 0 or near == engine.ropes[drag_rope][drag_end]) and engine.can_reach(drag_rope, drag_end, near):
-			field.draw_arc(_peg_screen(near, g), peg_r * 1.12, 0.0, TAU, 28, Color(1, 1, 1, 0.8), 3.0)
+			var free_spot: bool = near == engine.ropes[drag_rope][drag_end] or engine.carried_caught().is_empty()
+			field.draw_arc(_peg_screen(near, g), peg_r * 1.12, 0.0, TAU, 28, Color(1, 1, 1, 0.8) if free_spot else Color(1.0, 0.25, 0.2, 0.9), 3.0)
 	if won_t >= 0.0:
 		HomeKit.glow_text(field, field.size / 2.0, tr("Untangled!"), 56, Color(HomeKit.GOLD, clampf(won_t * 2.0, 0.0, 1.0)))
 
@@ -821,6 +849,34 @@ func _hits(i: int, j: int, pi: PackedVector2Array, pj: PackedVector2Array, g: Di
 			if x2 != null:
 				out.append([a, b, x2])
 	return out
+
+## Ropes that are linked because one runs over the other's ring (their lines don't
+## cross): draw the one on top again there, the rope or the ring.
+func _draw_ring_pass(i: int, j: int, top: int, g: Dictionary, w: float, rad: float, rank: Dictionary) -> void:
+	for pr in [[i, j], [j, i]]:
+		var pts := _rope_pts(pr[0])  # the rope passing by
+		var ring_rope: int = pr[1]
+		var ring_pts := _rope_pts(ring_rope)
+		for e in 2:
+			var c: Vector2 = ring_pts[0] if e == 0 else ring_pts[ring_pts.size() - 1]
+			var best := -1
+			var best_p := Vector2.ZERO
+			var best_d := rad
+			for a in pts.size() - 1:
+				var q := Geometry2D.get_closest_point_to_segment(c, pts[a], pts[a + 1])
+				if q.distance_to(c) < best_d:
+					best_d = q.distance_to(c)
+					best = a
+					best_p = q
+			if best < 0:
+				continue
+			if top == pr[0]:
+				if rank[top] < rank[ring_rope]:
+					_draw_piece(pts, best, best_p, top, w)
+			elif rank[ring_rope] < rank[pr[0]]:
+				var col: Color = ROPE_COLORS[ring_rope % ROPE_COLORS.size()]
+				_tex_at(_ring_tex(col) if engine.can_move(ring_rope, e) else _nail_tex(), c, rad)
+				_draw_tube(ring_pts.slice(0, 3) if e == 0 else ring_pts.slice(ring_pts.size() - 3), col, w, 0.0)
 
 ## A short piece of a rope around point x (on its segment `seg`), drawn again on top.
 func _draw_piece(pts: PackedVector2Array, seg: int, x: Vector2, top: int, w: float) -> void:

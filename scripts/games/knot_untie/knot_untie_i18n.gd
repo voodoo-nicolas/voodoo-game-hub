@@ -7,7 +7,7 @@ const STRINGS := {
 		"%d of %d unlocked": "%d de %d desbloqueados",
 		"%d ways to play": "%d formas de jugar",
 		"A rope that is free of every other rope (none crossing it, none hooked on it, and running over no other rope's peg) is sucked away. Clear every rope to win.": "Una cuerda libre de todas las demás (ninguna la cruza, ninguna está enganchada en ella y no pasa sobre la clavija de otra) desaparece. Quita todas las cuerdas para ganar.",
-		"A rope that lies UNDER another can't slip out: carry its end away and it stays hooked around the rope that covers it, more tangled than before. Carry that end back to unhook it, or move the rope on top first.": "Una cuerda que está DEBAJO de otra no puede salir: si te llevas su extremo, queda enganchada en la cuerda que la cubre, más enredada que antes. Devuelve ese extremo para desengancharla, o mueve primero la cuerda de encima.",
+		"A rope that lies UNDER another can't be pulled out: while you carry its end it bends around the rope that holds it, that rope glows, and the end springs back. Move the rope on top first.": "Una cuerda que está DEBAJO de otra no se puede sacar: mientras llevas su extremo se dobla alrededor de la cuerda que la sujeta, esa cuerda brilla y el extremo vuelve a su sitio. Mueve primero la cuerda de encima.",
 		"All": "Todos",
 		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
