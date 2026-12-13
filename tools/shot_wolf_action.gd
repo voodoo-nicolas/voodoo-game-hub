@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Stonewater in action: starts a campaign mission and saves frames while the hero runs about.
-##   godot --path . --resolution 1280x720 --script res://tools/shot_wolf_action.gd -- <out_dir> <mission id> [<mission id> ...]
+##   godot --path . --resolution 1280x720 --script res://tools/shot_wolf_action.gd -- <out_dir> <mission id>[@view[@zoom[@herd|water|fall|fox]]] ...
 ## Needs a window (no --headless). Removes the hunt save afterwards.
 
 var game: Control
@@ -33,6 +33,27 @@ func _run() -> void:
 		var m: Dictionary = game.Data.mission(id)
 		game.home.play_now(game._start_setup.bind({"kind": "campaign", "mission": id, "rank": int(m.rank)}))
 		await _wait(20)
+		# "c02@0@2@herd" starts beside the first herd; "@water" at the first lake; "@fall" at the first waterfall.
+		var stare := Vector2.ZERO   # "@herd" / "@fox": stand still and look at it
+		if parts.size() > 3:
+			var at: Vector2 = game.engine.hero.p
+			if parts[3] == "herd" and game.engine.herd.size() > 0:
+				at = game.engine.herd[0].p + Vector2(420, 260)
+			elif parts[3] == "water" and game.engine.terrain.lakes.size() > 0:
+				at = game.engine.terrain.dry_spot(game.engine.terrain.lakes[0].c + Vector2(game.engine.terrain.lakes[0].r.x * 1.25, 0))
+			elif parts[3] == "fall" and game.engine.terrain.falls.size() > 0:
+				at = game.engine.terrain.dry_spot(game.engine.terrain.falls[0] + Vector2(500, 300))
+			elif parts[3] == "fox" and game.world != null and game.world.foxes.size() > 0:
+				at = game.world.foxes[0].p + Vector2(640, 300)
+				stare = game.world.foxes[0].p
+			if parts[3] == "herd" and game.engine.herd.size() > 0:
+				stare = game.engine.herd[0].p
+			game.engine.hero.p = at
+			if stare != Vector2.ZERO and game.world != null:
+				game.engine.hero.face = (stare - at).normalized()
+				game.world.cam_yaw = atan2(game.engine.hero.face.x, game.engine.hero.face.y)
+			if game.world != null:
+				game.world.snap()
 		for q in 4:
 			for i in 50:
 				# Run toward the current order marker (or prey), a cheap autopilot.
@@ -41,10 +62,10 @@ func _run() -> void:
 				if mk != null:
 					dirv = (mk - game.engine.hero.p).normalized()
 				Input.action_release("ui_accept")
-				game.engine.hero.v = dirv * 300.0
+				game.engine.hero.v = dirv * 300.0 if stare == Vector2.ZERO else Vector2.ZERO
 				await process_frame
-			game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s_%d.png" % [id, q]))
-			print("SHOT ", id, " ", q, " pos=", game.engine.hero.p, " order=", game.engine.order_i)
+			game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s_v%d_%d.png" % [id, game.view_i, q]))
+			print("SHOT ", id, " ", q, " pos=", game.engine.hero.p, " order=", game.engine.order_i, " fps=", Engine.get_frames_per_second())
 	game.started = false
 	if not had_save:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://wolf_pack_save.json"))

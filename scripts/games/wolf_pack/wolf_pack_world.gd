@@ -2,33 +2,203 @@ extends Node3D
 
 ## Stonewater in 3D (owner 2026-12-12: "they shouldn't be 2D top down").
 ## The engine still runs the hunt on its flat map (world px); this node shows it:
-## terrain mesh from the map's heights, the forest from the same scenery chunks
-## the 2D view used, animated wolves / elk / deer / bison (Quaternius CC0 models
-## in games/wolf_pack/models, see media/CREDITS.json) and two cameras:
-## 0 "Behind" = just above and behind the hero, 1 "High" = a 50° view, north up.
-## The 2D overlays (marks, scent trail, mud, HUD) are projected through screen_xy().
+## terrain mesh from the map's heights, the forest, animated wolves / elk / deer / bison
+## (Quaternius CC0 models in games/wolf_pack/models, see media/CREDITS.json) and two cameras:
+## 0 "Behind" = just above and behind the hero, 1 "High" = a steep view, north up.
+## The 2D overlays (marks, scent trail, HUD) are projected through screen_xy().
+##
+## Look pass 2026-12-13 (owner: "do the terrain, the scenery... several wolves, several animals"):
+## - ground = chunked mesh + GROUND_SHADER (grass / forest floor / trail / shore / rock on the
+##   slopes, per map type palette in LOOKS), small bumps (ground_y), hills beyond the map edge (_build_rim)
+## - water = one continuous sheet with ripples (WATER_SHADER), mist at the falls, mud draped on the ground
+## - scenery = its own recipe (_build_scenery), no longer the 2D chunk list: groves of 2 tree kinds
+##   per 32 m cell from BIOMES, rocks under the cliffs, logs, bushes, ferns, grass, flowers, reeds,
+##   lily pads; leaves sway (LEAF_SHADER); far things show to VIS_FAR, ground cover to VIS_NEAR
+## - animals = wolf coats (COATS), bite / graze / kick / death animations, a carcass that stays,
+##   foxes that only live here (scenery: they run from the pack)
 
 const MODELS := "res://games/wolf_pack/models/"
 const S := 1.0 / 64.0          # metres per world px
 const HS := 16.0               # metres from the lowest ground to the highest
 const STEP := 96.0             # terrain mesh grid, world px
-const VIS_END := 62.0          # scenery further than this is not drawn (fog hides the edge)
+const TCHUNK := 32             # terrain mesh quads per chunk side
+const CELL_M := 32.0           # scenery cell, metres
+const VIS_FAR := 110.0         # trees and big rocks further than this are not drawn (fog hides the edge)
+const VIS_NEAR := 38.0         # ground cover
+# const VIS_END := 62.0        # (before 2026-12-13: one range for everything)
+const RIM_M := 150.0           # how far the backdrop hills reach past the map edge
+const CARCASS_S := 30.0        # a dead animal stays this long
+const OFF_SCREEN := Vector2(-20000, -20000)   # screen_xy() for a point the camera cannot see
 
 const SKY_SHADER := """
 shader_type sky;
 uniform vec3 top_color : source_color;
 uniform vec3 horizon_color : source_color;
 uniform vec3 sun_color : source_color;
+uniform vec3 cloud_color : source_color;
+uniform float cloud_amt = 0.45;
+uniform float stars = 0.0;
+uniform sampler2D cloud_tex : repeat_enable, filter_linear;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void sky() {
 	vec3 d = EYEDIR;
 	vec3 col = mix(horizon_color, top_color, pow(clamp(d.y, 0.0, 1.0), 0.5));
 	float s = max(dot(d, LIGHT0_DIRECTION), 0.0);
 	col += sun_color * (pow(s, 6.0) * 0.25 + pow(s, 90.0) * 0.8);
+	if (d.y > 0.0) {
+		if (stars > 0.0) {
+			vec2 g = d.xz / (d.y + 0.4) * 70.0;
+			float h = hash(floor(g));
+			col += vec3(0.9, 0.95, 1.0) * step(0.985, h) * smoothstep(0.5, 0.1, length(fract(g) - 0.5)) * stars * smoothstep(0.0, 0.25, d.y);
+		}
+		vec2 uv = d.xz / (d.y + 0.18) * 0.11;
+		float c = texture(cloud_tex, uv).r * 0.65 + texture(cloud_tex, uv * 2.3 + 0.4).r * 0.35;
+		c = smoothstep(1.0 - cloud_amt, 1.25 - cloud_amt, c) * smoothstep(0.02, 0.22, d.y);
+		col = mix(col, cloud_color, c * 0.85);
+	}
 	COLOR = col;
 }
 """
 
-var game                       # wolf_pack_game.gd (for the map, scenery chunks and settings)
+## Ground: colours from where the fragment is (info picture: r water, g trail, b forest) and how steep it is.
+const GROUND_SHADER := """
+shader_type spatial;
+uniform sampler2D info_tex : filter_linear, repeat_disable;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec2 grid;             // info picture size in cells
+uniform float cell_m;          // metres per cell
+uniform vec3 grass_a : source_color;
+uniform vec3 grass_b : source_color;
+uniform vec3 forest_c : source_color;
+uniform vec3 dirt_c : source_color;
+uniform vec3 shore_c : source_color;
+uniform vec3 rock_a : source_color;
+uniform vec3 rock_b : source_color;
+uniform float shore_rough = 1.0;
+varying vec3 wp;
+varying vec3 wn;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	float n1 = texture(noise_tex, wp.xz * 0.031).r;
+	float n2 = texture(noise_tex, wp.xz * 0.17 + 0.37).r;
+	float n3 = texture(noise_tex, wp.xz * 0.83 + 0.11).r;
+	vec2 uv = (wp.xz / cell_m + 0.5 + (vec2(n2, n1) - 0.5) * 0.8) / grid;
+	vec3 info = texture(info_tex, uv).rgb;
+	vec3 g = mix(grass_a, grass_b, smoothstep(0.3, 0.7, n1 * 0.65 + n2 * 0.35));
+	g *= 0.86 + 0.28 * n3;
+	g = mix(g, forest_c * (0.8 + 0.4 * n2), smoothstep(0.12, 0.55, info.b + (n2 - 0.5) * 0.3));
+	g = mix(g, dirt_c * (0.85 + 0.3 * n3), smoothstep(0.3, 0.7, info.g + (n2 - 0.5) * 0.25));
+	float sh = smoothstep(0.0, 0.07, info.r);
+	g = mix(g, shore_c * (0.85 + 0.3 * n2), sh);
+	float rk = smoothstep(0.13, 0.25, 1.0 - normalize(wn).y + (n2 - 0.5) * 0.07);
+	float strata = texture(noise_tex, vec2(wp.y * 0.45, (wp.x + wp.z) * 0.04)).r;
+	vec3 rock = mix(rock_a, rock_b, n1) * (0.72 + 0.56 * strata);
+	ALBEDO = mix(g, rock, rk);
+	ROUGHNESS = mix(1.0, shore_rough, sh * (1.0 - rk));
+	SPECULAR = 0.25;
+}
+"""
+
+const WATER_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D nrm_tex : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec3 shallow : source_color;
+uniform vec3 deep : source_color;
+varying vec3 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float w = COLOR.a;
+	vec2 uv = wp.xz * 0.11;
+	vec3 a = texture(nrm_tex, uv + TIME * vec2(0.03, 0.017)).rgb;
+	vec3 b = texture(nrm_tex, uv * 1.7 - TIME * vec2(0.021, 0.03)).rgb;
+	NORMAL_MAP = mix(a, b, 0.5);
+	NORMAL_MAP_DEPTH = 0.7;
+	vec3 col = mix(shallow, deep, smoothstep(0.2, 0.9, w));
+	float foam = smoothstep(0.3, 0.14, w) * smoothstep(0.52, 0.6, texture(noise_tex, wp.xz * 0.6 + TIME * vec2(0.04, 0.02)).r);
+	ALBEDO = mix(col, vec3(0.92), foam * 0.6);
+	ALPHA = clamp(w * 2.4, 0.0, 0.86);
+	ROUGHNESS = 0.07;
+	SPECULAR = 0.6;
+}
+"""
+
+## Leaves, grass, flowers: one colour, tinted per plant, swaying more the higher above the root.
+const LEAF_SHADER := """
+shader_type spatial;
+render_mode world_vertex_coords CULL;
+uniform vec3 tint : source_color;
+uniform float sway = 0.03;
+uniform float base = 0.8;
+void vertex() {
+	float h = max(VERTEX.y - MODEL_MATRIX[3].y - base, 0.0);
+	float ph = TIME * 1.3 + VERTEX.x * 0.35 + VERTEX.z * 0.27;
+	VERTEX.x += sin(ph) * sway * h;
+	VERTEX.z += cos(ph * 0.83 + 1.7) * sway * 0.6 * h;
+}
+void fragment() {
+	// Next to the camera a plant thins out (screen-door), so it never hides the wolf.
+	float near = smoothstep(NEAR_A, NEAR_B, -VERTEX.z);
+	if (near < 1.0) {
+		vec2 px = floor(FRAGCOORD.xy);
+		float d = fract(dot(px, vec2(0.7548777, 0.5698403)));
+		if (d > near) {
+			discard;
+		}
+	}
+	ALBEDO = tint * COLOR.rgb;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.15;
+}
+"""
+
+## Model material name -> colour (the pack's own colours are dull). Names not here keep their colour.
+const PALETTE := {
+	"Green": "5a9a3a", "DarkGreen": "3d7a38", "Wood": "6e4b3a", "LightWood": "a57c5c", "Rock": "8b8f96",
+	"Snow": "dfe6ee", "Yellow": "d2bd55", "Pink": "e274a6", "Cyan": "5fb6e8", "Orange": "d07a2c",
+	"White": "dcdfd8", "Black": "3b3b3b", "Berry": "c22a3a", "Mushroom_Top": "b5523c", "Mushroom_Bottom": "d9cdbb",
+}
+## These materials are leaves (they sway and are lit softly).
+const LEAFY := ["Green", "DarkGreen", "Yellow", "Pink", "Cyan", "Orange", "Berry"]
+## Per-model leaf colour (else the PALETTE one): pines darker, willows olive, reeds straw.
+const MODEL_GREEN := {"PineTree": "39713a", "Willow": "6f9a45", "Grass": "6aa340", "Plant": "4f8f3c", "Bush": "4c8a36", "Lilypad": "4a9a4a"}
+
+## Ground colours and sky per map type.
+const LOOKS := {
+	"hills": {"grass_a": "467a33", "grass_b": "689241", "forest": "3f5a2c", "dirt": "8a6a44", "shore": "a89a72", "rock_a": "7f8288", "rock_b": "9a958a"},
+	"valleys": {"grass_a": "437a36", "grass_b": "639445", "forest": "38562c", "dirt": "86643e", "shore": "a39468", "rock_a": "7b7f84", "rock_b": "938c80"},
+	"highlands": {"grass_a": "7c9a52", "grass_b": "a3ad68", "forest": "4c5f38", "dirt": "8f7a5a", "shore": "a8a088", "rock_a": "858991", "rock_b": "a7a39b"},
+	"marsh": {"grass_a": "5c7c3a", "grass_b": "7d8e46", "forest": "3a4a2a", "dirt": "5e4a32", "shore": "5a4c36", "rock_a": "6f7168", "rock_b": "86806e"},
+	"badlands": {"grass_a": "a8964e", "grass_b": "c2a85c", "forest": "7a6a3c", "dirt": "9a6a40", "shore": "b89a68", "rock_a": "9a5f44", "rock_b": "b8805a"},
+	"tundra": {"grass_a": "c3d0dd", "grass_b": "dde6ee", "forest": "a9b9c8", "dirt": "9fa9b4", "shore": "a9cfe6", "rock_a": "70757e", "rock_b": "8d9199", "ice": true},
+	"ice": {"grass_a": "bfcddb", "grass_b": "d9e3ec", "forest": "a6b6c6", "dirt": "9ca6b2", "shore": "9cc8e4", "rock_a": "6c727c", "rock_b": "888d96", "ice": true},
+}
+## Trees per map type: [model, weight, height m]. "water" = the kind that stands at the water's edge.
+const BIOMES := {
+	"hills": {"trees": [["PineTree_1", 3, 8.5], ["PineTree_2", 3, 9.5], ["PineTree_3", 3, 9.0], ["PineTree_4", 2, 10.0], ["PineTree_5", 2, 8.0],
+		["CommonTree_1", 3, 6.5], ["CommonTree_2", 3, 7.0], ["CommonTree_3", 2, 7.5], ["BirchTree_1", 2, 7.5], ["BirchTree_2", 2, 8.0]], "water": ["Willow_1", "Willow_2"]},
+	"valleys": {"trees": [["CommonTree_1", 4, 6.5], ["CommonTree_2", 4, 7.0], ["CommonTree_3", 3, 7.5], ["BirchTree_1", 3, 7.5], ["BirchTree_2", 3, 8.0],
+		["BirchTree_3", 3, 8.0], ["PineTree_2", 2, 9.5], ["PineTree_5", 2, 8.0], ["CommonTree_Autumn_1", 1, 6.5]], "water": ["Willow_1", "Willow_2"]},
+	"highlands": {"trees": [["PineTree_1", 3, 8.0], ["PineTree_4", 4, 10.0], ["PineTree_5", 3, 7.5], ["PineTree_3", 2, 8.5], ["BirchTree_Dead_1", 1, 5.0], ["CommonTree_Dead_2", 1, 6.0]], "water": []},
+	"marsh": {"trees": [["Willow_1", 4, 6.0], ["Willow_2", 4, 6.8], ["CommonTree_Dead_1", 2, 5.5], ["CommonTree_Dead_2", 2, 6.0], ["BirchTree_Dead_1", 2, 5.0],
+		["CommonTree_2", 2, 6.5], ["BirchTree_3", 1, 7.0]], "water": ["Willow_1", "Willow_2"]},
+	"badlands": {"trees": [["CommonTree_Dead_1", 4, 5.5], ["CommonTree_Dead_2", 4, 6.0], ["BirchTree_Dead_1", 2, 5.0], ["PineTree_5", 1, 7.0]], "water": []},
+	"tundra": {"trees": [["PineTree_Snow_1", 4, 8.5], ["PineTree_Snow_2", 4, 9.5], ["PineTree_Snow_3", 3, 9.0], ["BirchTree_Snow_1", 2, 7.5],
+		["CommonTree_Snow_1", 1, 6.5], ["CommonTree_Dead_Snow_1", 1, 5.5]], "water": []},
+	"ice": {"trees": [["PineTree_Snow_1", 2, 8.0], ["PineTree_Snow_3", 2, 8.5], ["CommonTree_Dead_Snow_1", 2, 5.5]], "water": []},
+}
+## Wolf coats [fur, light fur]: 0 the hero, then the pack in turn; rivals and the boss have their own.
+const COATS := [["80837b", "c2c4ba"], ["4a4c52", "7d8086"], ["cfc8b6", "f1ede2"], ["8a6a4a", "c9b08c"], ["9da3a9", "dde1e4"], ["5f5548", "a3957f"]]
+const COAT_RIVAL := ["3a3230", "6a5d56"]
+const COAT_BOSS := ["1d1c20", "45434a"]
+
+var game                       # wolf_pack_game.gd (for the map and settings)
 var cam: Camera3D
 var sun: DirectionalLight3D
 var env: Environment
@@ -36,14 +206,41 @@ var sky_mat: ShaderMaterial
 var land: Node3D
 var _scenes := {}
 var _norm := {}                # model name -> scale that makes it 1 m long (animals) / tall (scenery)
+var _mats := {}                # material key -> Material
+var _noise_tex: ImageTexture
+var _nrm_tex: ImageTexture
+var _bump: FastNoiseLite
+var _wl := PackedFloat32Array()   # water surface height per terrain mesh corner (-INF = dry)
+var _wnx := 0
+var _wny := 0
 var wolves: Array = []         # Node3D per pack wolf, then the hero, then rivals
 var beasts := {}               # herd id -> Node3D
+var foxes: Array = []          # {p, v, home, t, flee, n: Node3D}: scenery only, the engine does not know them
 var cam_yaw := 0.0
 var cam_pos := Vector3.ZERO
 var cam_look := Vector3.ZERO
+var _warm := false              # badlands: every plant and rock is tinted dry and warm
+var draws_mud := true          # the game skips its flat mud drawing when the world lays mud on the ground
 
 func setup(g) -> void:
 	game = g
+	_bump = FastNoiseLite.new()
+	_bump.seed = 77
+	_bump.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_bump.frequency = 0.16
+	_bump.fractal_octaves = 2
+	var nz := FastNoiseLite.new()
+	nz.seed = 5
+	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	nz.frequency = 0.02
+	nz.fractal_octaves = 4
+	var img := nz.get_seamless_image(256, 256)
+	img.generate_mipmaps()
+	_noise_tex = ImageTexture.create_from_image(img)
+	var nimg := nz.get_seamless_image(128, 128)
+	nimg.bump_map_to_normal_map(6.0)
+	nimg.generate_mipmaps()
+	_nrm_tex = ImageTexture.create_from_image(nimg)
 	var we := WorldEnvironment.new()
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -52,6 +249,7 @@ func setup(g) -> void:
 	var sh := Shader.new()
 	sh.code = SKY_SHADER
 	sky_mat.shader = sh
+	sky_mat.set_shader_parameter("cloud_tex", _noise_tex)
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	env.sky = sky
@@ -59,24 +257,29 @@ func setup(g) -> void:
 	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_sky_affect = 0.6
+	env.fog_sky_affect = 0.35
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.18
-	env.adjustment_saturation = 1.15
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.05
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 45.0
-	sun.rotation_degrees = Vector3(-50, -135, 0)   # from the top-left, like the 2D look
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 60.0
+	sun.rotation_degrees = Vector3(-46, -135, 0)   # from the top-left, like the 2D look
 	add_child(sun)
 	cam = Camera3D.new()
-	cam.fov = 60.0
-	cam.far = 260.0
+	cam.fov = 62.0
+	cam.far = 420.0
 	add_child(cam)
 	cam.current = true
 
 # ---------- building a map ----------
+
+func _type() -> String:
+	var ty := str(game.engine.mapd.get("type", "hills"))
+	return ty if LOOKS.has(ty) else "hills"
 
 func rebuild() -> void:
 	if is_instance_valid(land):
@@ -87,185 +290,490 @@ func rebuild() -> void:
 	for b in beasts.values():
 		b.queue_free()
 	beasts.clear()
+	for f in foxes:
+		f.n.queue_free()
+	foxes.clear()
 	land = Node3D.new()
 	add_child(land)
 	var t = game.engine.terrain
 	var night: bool = bool(game.engine.mapd.get("night", false)) or game.engine.mission.has("waves")
 	_mood(t.snowy, night)
 	_build_ground(t)
-	_build_scenery()
-	# The den: a ring of big mossy boulders. Howl Point: a tall rock with two at its foot.
-	var den: Vector2 = game.engine.den
-	for i in 4:
-		var a := TAU * i / 4.0 + 0.4
-		_prop("Rock_Moss_1" if not t.snowy else "Rock_Snow_1", den + Vector2.RIGHT.rotated(a) * 230.0, 1.6 + 0.4 * (i % 2), a)
-	var lm: Vector2 = game.engine.landmark
-	var spire := _prop("Rock_2" if not t.snowy else "Rock_Snow_2", lm, 7.5, 0.3)
-	if spire:
-		spire.scale.x *= 0.55
-		spire.scale.z *= 0.55
-	_prop("Rock_1", lm + Vector2(-110, 70), 1.8, 1.0)
-	_prop("Rock_3", lm + Vector2(100, 60), 1.4, 2.0)
+	_build_rim(t)
+	_build_water(t)
+	_build_mud()
+	_build_scenery(t)
+	_build_places(t)
+	_spawn_foxes(t)
 	var h: Dictionary = game.engine.hero
 	cam_yaw = atan2(h.face.x, h.face.y)
 	snap()
 
 func _mood(snowy: bool, night: bool) -> void:
-	var top := Color("4f86c6")
-	var hor := Color("d9e6ee")
-	var fog := Color("c9d8e0")
-	var sun_c := Color("fff0d8")
-	var energy := 1.0
+	var top := Color("3f7fc8")
+	var hor := Color("cfe2ee")
+	var fog := Color("c3d6e2")
+	var sun_c := Color("fff1dc")
+	var cloud := Color("ffffff")
+	var energy := 1.1
+	var amb := 0.6
+	var cl := 0.4
 	if snowy:
-		top = Color("7d97b4"); hor = Color("e8eef4"); fog = Color("dfe7ee")
+		top = Color("6f8db0"); hor = Color("d6e0ea"); fog = Color("cbd7e4"); cl = 0.62; energy = 0.9; amb = 0.42
+	match _type():
+		"marsh":
+			top = Color("6f8f9c"); hor = Color("cdd6cf"); fog = Color("b9c6bd"); cl = 0.6; energy = 1.05
+		"badlands":
+			top = Color("4a86c4"); hor = Color("ecd9b8"); fog = Color("e2cfae"); sun_c = Color("ffe6c0"); cl = 0.3
 	if night:
-		top = Color("070b1c"); hor = Color("1d2a48"); fog = Color("141d33"); sun_c = Color("9fb4ff"); energy = 0.35
+		top = Color("060a1a"); hor = Color("1b2846"); fog = Color("121b30"); sun_c = Color("a9bcff"); cloud = Color("26324e")
+		energy = 0.5; amb = 0.55; cl = 0.4
 	sky_mat.set_shader_parameter("top_color", top)
 	sky_mat.set_shader_parameter("horizon_color", hor)
 	sky_mat.set_shader_parameter("sun_color", sun_c)
+	sky_mat.set_shader_parameter("cloud_color", cloud)
+	sky_mat.set_shader_parameter("cloud_amt", cl)
+	sky_mat.set_shader_parameter("stars", 1.0 if night else 0.0)
 	env.fog_light_color = fog
 	# Depth fog: clear near the pack, hazy only where the forest stops being drawn.
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 30.0
-	env.fog_depth_end = VIS_END + 4.0
+	env.fog_depth_begin = 30.0 if night else 45.0
+	env.fog_depth_end = VIS_FAR + 30.0
 	env.fog_density = 1.0
 	sun.light_color = sun_c
 	sun.light_energy = energy
-	env.ambient_light_energy = 0.55 if not night else 0.35
+	env.ambient_light_energy = amb
 
+## Ground height in metres: the map's height plus small bumps (none in water, so beds stay under the sheet).
 func ground_y(p: Vector2) -> float:
-	return game.engine.terrain.height_at(p) * HS
+	var t = game.engine.terrain
+	var b := _bump.get_noise_2d(p.x * S, p.y * S) * 0.22
+	return t.height_at(p) * HS + b * (1.0 - clampf(t.water_at(p) * 8.0, 0.0, 1.0))
 
 func to3(p: Vector2, up: float = 0.0) -> Vector3:
 	return Vector3(p.x * S, ground_y(p) + up, p.y * S)
 
-## The ground: one mesh, coloured per corner by the map's own colours (grass, forest floor,
-## trail, rock on the cliffs, snow); water is a second, see-through sheet just above the beds.
+func _shader_mat(key: String, code: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	if not _mats.has("sh:" + key):
+		var sh := Shader.new()
+		sh.code = code
+		_mats["sh:" + key] = sh
+	m.shader = _mats["sh:" + key]
+	return m
+
+func _ground_material(t) -> ShaderMaterial:
+	var m := _shader_mat("ground", GROUND_SHADER)
+	var lk: Dictionary = LOOKS[_type()]
+	var info := ImageTexture.create_from_image(t.info_image())
+	m.set_shader_parameter("info_tex", info)
+	m.set_shader_parameter("noise_tex", _noise_tex)
+	m.set_shader_parameter("grid", Vector2(t.gw, t.gh))
+	m.set_shader_parameter("cell_m", t.CELL * S)
+	m.set_shader_parameter("grass_a", Color(str(lk.grass_a)))
+	m.set_shader_parameter("grass_b", Color(str(lk.grass_b)))
+	m.set_shader_parameter("forest_c", Color(str(lk.forest)))
+	m.set_shader_parameter("dirt_c", Color(str(lk.dirt)))
+	m.set_shader_parameter("shore_c", Color(str(lk.shore)))
+	m.set_shader_parameter("rock_a", Color(str(lk.rock_a)))
+	m.set_shader_parameter("rock_b", Color(str(lk.rock_b)))
+	m.set_shader_parameter("shore_rough", 0.12 if lk.has("ice") else 0.85)
+	return m
+
+## A grid of heights -> one mesh (smooth normals from the neighbours).
+func _grid_mesh(nx: int, ny: int, x0: int, y0: int, x1: int, y1: int, hs: PackedFloat32Array, origin: Vector2, step_m: float, skip: Callable = Callable()) -> ArrayMesh:
+	var w := x1 - x0 + 1
+	var hgt := y1 - y0 + 1
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	verts.resize(w * hgt)
+	norms.resize(w * hgt)
+	for y in hgt:
+		for x in w:
+			var gx := x0 + x
+			var gy := y0 + y
+			var i := gy * nx + gx
+			verts[y * w + x] = Vector3(origin.x + gx * step_m, hs[i], origin.y + gy * step_m)
+			var hl: float = hs[gy * nx + maxi(gx - 1, 0)]
+			var hr: float = hs[gy * nx + mini(gx + 1, nx - 1)]
+			var hu: float = hs[maxi(gy - 1, 0) * nx + gx]
+			var hd: float = hs[mini(gy + 1, ny - 1) * nx + gx]
+			norms[y * w + x] = Vector3(hl - hr, 2.0 * step_m, hu - hd).normalized()
+	var idx := PackedInt32Array()
+	for y in hgt - 1:
+		for x in w - 1:
+			if skip.is_valid() and skip.call(x0 + x, y0 + y):
+				continue
+			var a := y * w + x
+			idx.append_array(PackedInt32Array([a, a + 1, a + w, a + 1, a + w + 1, a + w]))
+	if idx.is_empty():
+		return null
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+## The ground: chunks of one height grid (so what is behind the camera is not drawn), one shader.
+var _ground_mat: ShaderMaterial
+var _hs := PackedFloat32Array()
 func _build_ground(t) -> void:
 	var nx := int(ceil(t.world.x / STEP)) + 1
 	var ny := int(ceil(t.world.y / STEP)) + 1
+	_hs = PackedFloat32Array()
+	_hs.resize(nx * ny)
+	for y in ny:
+		for x in nx:
+			_hs[y * nx + x] = ground_y(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
+	_wnx = nx
+	_wny = ny
+	_ground_mat = _ground_material(t)
+	for cy in range(0, ny - 1, TCHUNK):
+		for cx in range(0, nx - 1, TCHUNK):
+			var mesh := _grid_mesh(nx, ny, cx, cy, mini(cx + TCHUNK, nx - 1), mini(cy + TCHUNK, ny - 1), _hs, Vector2.ZERO, STEP * S)
+			if mesh == null:
+				continue
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = _ground_mat
+			land.add_child(mi)
+
+## Hills beyond the map edge, so the land does not end in sky: the edge's own height, rising outwards.
+func _build_rim(t) -> void:
+	var step_m := 8.0
+	var wm: Vector2 = t.world * S
+	var x_lo := -int(RIM_M / step_m)
+	var y_lo := x_lo
+	var nx := int(ceil(wm.x / step_m)) - x_lo * 2 + 1
+	var ny := int(ceil(wm.y / step_m)) - y_lo * 2 + 1
 	var hs := PackedFloat32Array()
-	var cols := PackedColorArray()
-	var wet := PackedFloat32Array()
 	hs.resize(nx * ny)
-	cols.resize(nx * ny)
-	wet.resize(nx * ny)
+	var nz := FastNoiseLite.new()
+	nz.seed = int(game.engine.seed_used) + 3
+	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	nz.frequency = 0.012
+	nz.fractal_octaves = 3
+	var origin := Vector2(x_lo, y_lo) * step_m
 	for y in ny:
 		for x in nx:
-			var p := Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0))
-			var i := y * nx + x
-			hs[i] = t.height_at(p) * HS
-			var w: float = t.water_at(p)
-			wet[i] = w
-			var c: Color = t.map_color(p)
-			if w > 0.15:
-				c = Color(0.42, 0.36, 0.26) if not t.frozen else c   # the river bed under the water sheet
-			cols[i] = c
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for y in ny:
-		for x in nx:
-			var i := y * nx + x
-			st.set_color(cols[i])
-			st.set_uv(Vector2(x, y) * 0.25)
-			st.add_vertex(Vector3(x * STEP * S, hs[i], y * STEP * S))
-	for y in ny - 1:
-		for x in nx - 1:
-			var a := y * nx + x
-			st.add_index(a); st.add_index(a + 1); st.add_index(a + nx)
-			st.add_index(a + 1); st.add_index(a + nx + 1); st.add_index(a + nx)
-	st.generate_normals()
+			var m := origin + Vector2(x, y) * step_m
+			var inside := m.clamp(Vector2.ZERO, wm - Vector2(0.02, 0.02))
+			var d := m.distance_to(inside)
+			var rise := smoothstep(0.0, 90.0, d) * (16.0 + 26.0 * (nz.get_noise_2d(m.x, m.y) * 0.5 + 0.5)) + nz.get_noise_2d(m.x * 3.0, m.y * 3.0) * minf(d * 0.15, 3.0)
+			hs[y * nx + x] = ground_y(inside / S) + rise - (0.05 if d < 0.01 else 0.0)
+	# Quads wholly inside the map are the real ground's job.
+	var skip := func(gx: int, gy: int) -> bool:
+		var a := origin + Vector2(gx, gy) * step_m
+		var b := a + Vector2(step_m, step_m)
+		return a.x >= 0.0 and a.y >= 0.0 and b.x <= wm.x and b.y <= wm.y
+	var mesh := _grid_mesh(nx, ny, 0, 0, nx - 1, ny - 1, hs, origin, step_m, skip)
+	if mesh == null:
+		return
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 1.0
-	mi.material_override = m
+	mi.mesh = mesh
+	mi.material_override = _ground_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	land.add_child(mi)
-	# Water sheet: quads where any corner is wet, at the bed height plus a little.
+
+## Water: one sheet over every wet corner of the ground grid. A wet corner's surface sits just above
+## its bed; dry corners next to water take their wet neighbours' level, so the sheet has no steps.
+func _build_water(t) -> void:
+	var nx := _wnx
+	var ny := _wny
+	var wet := PackedFloat32Array()
+	wet.resize(nx * ny)
+	_wl = PackedFloat32Array()
+	_wl.resize(nx * ny)
+	_wl.fill(-INF)
 	if t.frozen:
 		return
-	var ws := SurfaceTool.new()
-	ws.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any := false
+	for y in ny:
+		for x in nx:
+			var i := y * nx + x
+			var w: float = t.water_at(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
+			wet[i] = w
+			if w > 0.1:
+				_wl[i] = _hs[i] + 0.34
+				any = true
+	if not any:
+		return
+	var lvl := _wl.duplicate()
+	for y in ny:
+		for x in nx:
+			var i := y * nx + x
+			if _wl[i] > -INF:
+				continue
+			var sum := 0.0
+			var n := 0
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var qx := x + dx
+					var qy := y + dy
+					if qx >= 0 and qy >= 0 and qx < nx and qy < ny and _wl[qy * nx + qx] > -INF:
+						sum += _wl[qy * nx + qx]
+						n += 1
+			if n > 0:
+				lvl[i] = sum / n
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var norms := PackedVector3Array()
+	var tans := PackedFloat32Array()
+	var sm := STEP * S
 	for y in ny - 1:
 		for x in nx - 1:
 			var ids := [y * nx + x, y * nx + x + 1, (y + 1) * nx + x + 1, (y + 1) * nx + x]
+			var ok := true
 			var mx := 0.0
 			for k in ids:
+				if lvl[k] == -INF:
+					ok = false
 				mx = maxf(mx, wet[k])
-			if mx < 0.12:
+			if not ok or mx <= 0.1:
 				continue
-			any = true
-			var lvl := INF
-			for k in ids:
-				if wet[k] > 0.12:
-					lvl = minf(lvl, hs[k])
-			lvl += 0.35
-			var q := [Vector3(x, 0, y), Vector3(x + 1, 0, y), Vector3(x + 1, 0, y + 1), Vector3(x, 0, y + 1)]
-			for tri in [[0, 1, 2], [0, 2, 3]]:
-				for j in tri:
-					st_add_water(ws, q[j] * STEP * S + Vector3(0, lvl, 0), wet[ids[j]])
-	if any:
-		var wm := MeshInstance3D.new()
-		wm.mesh = ws.commit()
-		var mat := StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.roughness = 0.08
-		mat.metallic_specular = 0.9
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		wm.material_override = mat
-		wm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		land.add_child(wm)
+			var q := [Vector2(x, y), Vector2(x + 1, y), Vector2(x + 1, y + 1), Vector2(x, y + 1)]
+			for j in [0, 1, 2, 0, 2, 3]:
+				verts.append(Vector3(q[j].x * sm, lvl[ids[j]], q[j].y * sm))
+				cols.append(Color(1, 1, 1, clampf(wet[ids[j]], 0.0, 1.0) if wet[ids[j]] > 0.1 else 0.0))
+				norms.append(Vector3.UP)
+				tans.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
+	_wl = lvl
+	if verts.is_empty():
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TANGENT] = tans
+	arr[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var wm := MeshInstance3D.new()
+	wm.mesh = mesh
+	var mat := _shader_mat("water", WATER_SHADER)
+	mat.set_shader_parameter("nrm_tex", _nrm_tex)
+	mat.set_shader_parameter("noise_tex", _noise_tex)
+	var marsh := _type() == "marsh"
+	mat.set_shader_parameter("shallow", Color("5a7a5c") if marsh else Color("3f8fa6"))
+	mat.set_shader_parameter("deep", Color("2c4a40") if marsh else Color("1a4a72"))
+	wm.material_override = mat
+	wm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	land.add_child(wm)
+	# Mist where a river drops over a ledge.
+	for f in t.falls:
+		var cp := CPUParticles3D.new()
+		cp.amount = 26
+		cp.lifetime = 1.6
+		cp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		cp.emission_sphere_radius = 1.4
+		cp.direction = Vector3.UP
+		cp.spread = 40.0
+		cp.initial_velocity_min = 0.6
+		cp.initial_velocity_max = 1.8
+		cp.gravity = Vector3(0, -0.6, 0)
+		cp.scale_amount_min = 0.6
+		cp.scale_amount_max = 1.5
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.2, 1.2)
+		var pm := StandardMaterial3D.new()
+		pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pm.albedo_color = Color(1, 1, 1, 0.16)
+		var gt := GradientTexture2D.new()
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 32
+		gt.height = 32
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		gt.gradient = gr
+		pm.albedo_texture = gt
+		qm.material = pm
+		cp.mesh = qm
+		cp.position = to3(f, 0.6)
+		cp.visibility_range_end = VIS_FAR
+		land.add_child(cp)
 
-func st_add_water(st: SurfaceTool, v: Vector3, w: float) -> void:
-	st.set_normal(Vector3.UP)
-	st.set_color(Color(0.14, 0.34, 0.48, clampf(w * 1.6, 0.0, 0.85)))
-	st.add_vertex(v)
+## Water surface height at a map point (-INF where there is none).
+func water_y(p: Vector2) -> float:
+	if _wl.is_empty():
+		return -INF
+	var x := clampi(int(round(p.x / STEP)), 0, _wnx - 1)
+	var y := clampi(int(round(p.y / STEP)), 0, _wny - 1)
+	return _wl[y * _wnx + x]
 
-## Which model stands for a 2D scenery picture, and how tall it is (m) at scale 1.
-func _scenery_model(kind: String, v: int, snowy: bool) -> Array:
-	match kind:
-		"pine":
-			return ["PineTree_Snow_%d" % (1 + v % 2) if snowy else "PineTree_%d" % (1 + v % 3), 8.5]
-		"leafy":
-			if snowy:
-				return ["CommonTree_Snow_1", 7.0]
-			return ["CommonTree_%d" % (1 + v % 2), 7.0]
-		"rock":
-			if snowy:
-				return ["Rock_Snow_%d" % (1 + v % 2), 1.6]
-			return [["Rock_1", "Rock_2", "Rock_Moss_1"][v % 3], 1.6]
-		"bush":
-			return ["Bush_Snow_1" if snowy else "Bush_1", 1.1]
-	return ["Rock_3", 1.2]
+## Mud (slows everybody): a dark wet patch draped on the ground.
+func _build_mud() -> void:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	for r in game.engine.mud:
+		var rr: Rect2 = r
+		var n := maxi(2, int(ceil(maxf(rr.size.x, rr.size.y) / 80.0)))
+		for y in n:
+			for x in n:
+				var q := []
+				for o in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+					var f: Vector2 = (Vector2(x, y) + (o as Vector2)) / float(n)
+					# Round the corners off: the alpha fades toward the rim.
+					var e: float = (f - Vector2(0.5, 0.5)).length() * 2.0
+					q.append([to3(rr.position + rr.size * f, 0.05), 1.0 - smoothstep(0.75, 1.05, e)])
+				for j in [0, 1, 2, 0, 2, 3]:
+					verts.append(q[j][0])
+					norms.append(Vector3.UP)
+					cols.append(Color(0.24, 0.17, 0.1, 0.9 * float(q[j][1])))
+	if verts.is_empty():
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.25
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	land.add_child(mi)
 
-## The whole map's scenery from the game's own chunk recipe (same seed = same forest),
-## one MultiMesh per model per chunk so far chunks drop out by distance.
-func _build_scenery() -> void:
+# ---------- scenery ----------
+
+## Room for a plant: dry (reeds aside), not on the trail, off the den and Howl Point.
+func _clear(t, p: Vector2, max_slope: float, max_trail: float) -> bool:
+	if p.x < 40.0 or p.y < 40.0 or p.x > t.world.x - 40.0 or p.y > t.world.y - 40.0:
+		return false
+	return t.water_at(p) < 0.03 and t.trail_at(p) < max_trail and t.slope_at(p) < max_slope \
+		and p.distance_to(game.engine.den) > 560.0 and p.distance_to(game.engine.landmark) > 420.0
+
+func _pick(r: RandomNumberGenerator, list: Array) -> Array:
+	var total := 0.0
+	for it in list:
+		total += float(it[1])
+	var x := r.randf() * total
+	for it in list:
+		x -= float(it[1])
+		if x <= 0.0:
+			return it
+	return list[0]
+
+## The whole map's plants and rocks, from the map seed (same seed = same forest), one MultiMesh
+## per model per 32 m cell so far cells drop out by distance. Each cell is a grove of two tree kinds.
+func _build_scenery(t) -> void:
 	var e = game.engine
-	var snowy: bool = e.terrain.snowy
-	var cx := int(ceil(e.W / game.E.CHUNK))
-	var cy := int(ceil(e.H / game.E.CHUNK))
-	for y in cy:
-		for x in cx:
-			var by_model := {}
-			for it in game._make_chunk(Vector2i(x, y)):
-				if it.size() < 7:
-					continue
-				var pick := _scenery_model(str(it[5]), int(it[6]), snowy)
-				var name: String = pick[0]
-				if not by_model.has(name):
-					by_model[name] = []
-				var p: Vector2 = it[1]
-				var hgt: float = float(pick[1]) * float(it[2])
-				var r := hash(p) % 628
-				by_model[name].append([to3(p, -0.15), hgt, float(r) / 100.0])
-			for name in by_model.keys():
-				_multi(name, by_model[name])
+	var snowy: bool = t.snowy
+	var bio: Dictionary = BIOMES[_type()]
+	var cell := CELL_M / S
+	var cx_n := int(ceil(t.world.x / cell))
+	var cy_n := int(ceil(t.world.y / cell))
+	var sfx := "_Snow" if snowy else ""
+	var rocks := ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"] if snowy else ["Rock_1", "Rock_2", "Rock_3", "Rock_4", "Rock_5", "Rock_6", "Rock_Moss_1", "Rock_Moss_2", "Rock_Moss_3"]
+	var bushes := ["Bush_Snow_1", "Bush_Snow_2"] if snowy else ["Bush_1", "Bush_2", "BushBerries_1"]
+	var dry := _type() == "badlands"
+	_warm = dry
+	if dry:
+		rocks = ["Rock_1", "Rock_2", "Rock_3", "Rock_4", "Rock_5", "Rock_6"]
+	for cy in cy_n:
+		for cx in cx_n:
+			var r := RandomNumberGenerator.new()
+			r.seed = hash(Vector3i(cx, cy, int(e.seed_used) + 4242))
+			var far := {}
+			var near := {}
+			var o := Vector2(cx, cy) * cell
+			var grove := [_pick(r, bio.trees), _pick(r, bio.trees)]
+			# Trees on a ~4.5 m grid: a wood you can run through.
+			var tg := cell / 7.0
+			for gy in 7:
+				for gx in 7:
+					var p := o + (Vector2(gx, gy) + Vector2(r.randf(), r.randf())) * tg
+					var roll := r.randf()
+					var k := r.randf()
+					var kind: Array = grove[0] if k < 0.6 else (grove[1] if k < 0.9 else _pick(r, bio.trees))
+					var sc := r.randf_range(0.68, 1.05)
+					var yaw := r.randf() * TAU
+					var tint := r.randf_range(0.82, 1.08)
+					if not _clear(t, p, 0.06, 0.3):
+						continue
+					var fo: float = t.forest_at(p)
+					var near_water: bool = not t.frozen and maxf(maxf(t.water_at(p + Vector2(380, 0)), t.water_at(p - Vector2(380, 0))), maxf(t.water_at(p + Vector2(0, 380)), t.water_at(p - Vector2(0, 380)))) > 0.1
+					if near_water and (bio.water as Array).size() > 0 and roll < 0.3:
+						_add(far, str(bio.water[int(k * 97.0) % (bio.water as Array).size()]), to3(p, -0.15), 6.5 * sc, yaw, tint)
+					elif roll < fo * 0.72 or roll < 0.012:
+						_add(far, str(kind[0]), to3(p, -0.15), float(kind[2]) * sc, yaw, tint)
+			# Rocks, logs, bushes and ground cover on a ~2 m grid.
+			var ug := cell / 16.0
+			for gy in 16:
+				for gx in 16:
+					var p := o + (Vector2(gx, gy) + Vector2(r.randf(), r.randf())) * ug
+					var roll := r.randf()
+					var v := r.randi()
+					var sc := r.randf_range(0.75, 1.3)
+					var yaw := r.randf() * TAU
+					var tint := r.randf_range(0.8, 1.1)
+					if p.x < 40.0 or p.y < 40.0 or p.x > t.world.x - 40.0 or p.y > t.world.y - 40.0:
+						continue
+					var w: float = t.water_at(p)
+					if w >= 0.03:
+						if t.frozen or snowy:
+							continue
+						if w < 0.22 and roll < 0.4 and t.trail_at(p) < 0.3:
+							_add(near, "Wheat", to3(p, -0.1), 1.25 * sc, yaw, tint)   # reeds in the shallows
+						elif w > 0.55 and roll < 0.035 and water_y(p) > -INF:
+							var q := to3(p)
+							q.y = water_y(p) + 0.02
+							_add(near, "Lilypad", q, 0.16 * sc, yaw, tint)
+						continue
+					if not _clear(t, p, 0.1, 0.3):
+						continue
+					var fo: float = t.forest_at(p)
+					var slope: float = t.slope_at(p)
+					var by_cliff: bool = maxf(maxf(t.slope_at(p + Vector2(0, -150)), t.slope_at(p + Vector2(0, 150))), maxf(t.slope_at(p + Vector2(150, 0)), t.slope_at(p + Vector2(-150, 0)))) > 0.1
+					if by_cliff and roll < 0.3:
+						var big := r.randf() < 0.35
+						_add(far if big else near, rocks[v % rocks.size()], to3(p, -0.25), (r.randf_range(1.3, 2.6) if big else r.randf_range(0.4, 1.0)), yaw, tint)
+					elif slope > 0.06:
+						continue
+					elif roll < 0.006:
+						_add(far, rocks[v % rocks.size()], to3(p, -0.3), r.randf_range(1.0, 2.0), yaw, tint)
+					elif fo > 0.3:
+						if roll < 0.03:
+							_add(near, ["WoodLog", "WoodLog_Moss", "TreeStump", "TreeStump_Moss"][v % 4] if not snowy else ["WoodLog_Snow", "TreeStump_Snow"][v % 2], to3(p, -0.05), 0.55 * sc, yaw, 1.0)
+						elif roll < 0.09:
+							_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.0 * sc, yaw, tint)
+						elif roll < 0.2 and not snowy:
+							_add(near, ["Plant_1", "Plant_3", "Plant_3"][v % 3], to3(p, -0.05), 0.55 * sc, yaw, tint)
+					elif fo > 0.05 and roll < 0.1:
+						_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.1 * sc, yaw, tint)
+					elif not snowy:
+						if dry:
+							if roll < 0.12:
+								_add(near, "Wheat", to3(p, -0.08), 0.7 * sc, yaw, tint)   # dry grass
+						elif roll < 0.34:
+							_add(near, ["Grass", "Grass_2", "Grass_Short", "Grass_Short"][v % 4], to3(p, -0.05), [0.55, 0.65, 0.3, 0.3][v % 4] * sc, yaw, tint, 3.0)
+						elif roll < 0.385:
+							_add(near, ["Flowers", "Flowers", "Plant_5"][v % 3], to3(p, -0.04), [0.5, 0.5, 0.45][v % 3] * sc, yaw, 1.0, 1.4)
+			for name in far.keys():
+				_multi(name, far[name], VIS_FAR, true)
+			for name in near.keys():
+				_multi(name, near[name], VIS_NEAR, false)
 
-func _multi(name: String, items: Array) -> void:
+## One plant for a cell's list: [where, height m, turn, brightness, width factor].
+func _add(by: Dictionary, name: String, at: Vector3, hgt: float, yaw: float, tint: float, wide: float = 1.0) -> void:
+	if not by.has(name):
+		by[name] = []
+	by[name].append([at, hgt, yaw, tint, wide])
+
+func _multi(name: String, items: Array, vis: float, shadows: bool) -> void:
 	var src := _scene(name)
 	if src == null:
 		return
@@ -273,18 +781,41 @@ func _multi(name: String, items: Array) -> void:
 	for mi in _meshes(src):
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
 		mm.mesh = mi[0]
 		mm.instance_count = items.size()
 		for i in items.size():
 			var sc: float = items[i][1] * k
-			var b := Basis(Vector3.UP, items[i][2]).scaled(Vector3(sc, sc, sc))
+			var wd: float = items[i][4]
+			var b := Basis(Vector3.UP, items[i][2]).scaled(Vector3(sc * wd, sc, sc * wd))
 			mm.set_instance_transform(i, Transform3D(b, items[i][0]) * (mi[1] as Transform3D))
+			var v: float = items[i][3]
+			var gk := 0.96 + 0.08 * fposmod(v * 7.0, 1.0)
+			mm.set_instance_color(i, Color(v, v * gk * 0.88, v * 0.5) if _warm else Color(v, v * gk, v * 0.94))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.visibility_range_end = VIS_END
+		mmi.visibility_range_end = vis
 		mmi.visibility_range_end_margin = 6.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED   # fading made the whole forest see-through
+		if not shadows:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		land.add_child(mmi)
+
+## The den (a ring of big boulders, a log and a stump) and Howl Point (a tall rock with two at its foot).
+func _build_places(t) -> void:
+	var den: Vector2 = game.engine.den
+	for i in 5:
+		var a := TAU * i / 5.0 + 0.4
+		_prop(("Rock_%d" % (1 + i % 3)) if _warm else ("Rock_Moss_%d" % (1 + i % 3)) if not t.snowy else ("Rock_Snow_%d" % (1 + i % 3)), den + Vector2.RIGHT.rotated(a) * 270.0, 1.7 + 0.5 * (i % 2), a)
+	_prop("WoodLog_Snow" if t.snowy else "WoodLog_Moss", den + Vector2(150, -120), 0.6, 0.8)
+	_prop("TreeStump_Snow" if t.snowy else "TreeStump_Moss", den + Vector2(-170, 110), 0.55, 2.0)
+	var lm: Vector2 = game.engine.landmark
+	var spire := _prop("Rock_2" if not t.snowy else "Rock_Snow_2", lm, 7.5, 0.3)
+	if spire:
+		spire.scale.x *= 0.55
+		spire.scale.z *= 0.55
+	_prop("Rock_1" if not t.snowy else "Rock_Snow_1", lm + Vector2(-110, 70), 1.8, 1.0)
+	_prop("Rock_3" if not t.snowy else "Rock_Snow_3", lm + Vector2(100, 60), 1.4, 2.0)
 
 ## One model standing on the ground at p, hgt metres tall.
 func _prop(name: String, p: Vector2, hgt: float, yaw: float) -> Node3D:
@@ -327,14 +858,62 @@ func _scene(name: String) -> Node3D:
 		n = (load(path) as PackedScene).instantiate()
 		var box := AABB()
 		var first := true
+		var animal := n.find_child("AnimationPlayer", true, false) != null
 		for mi in _meshes(n):
 			var bb: AABB = (mi[1] as Transform3D) * (mi[0] as Mesh).get_aabb()
 			box = bb if first else box.merge(bb)
 			first = false
+			if not animal:
+				_recolor(name, mi[0])
 		_norm[name + ":h"] = 1.0 / maxf(box.size.y, 0.01)
 		_norm[name + ":l"] = 1.0 / maxf(maxf(box.size.x, box.size.z), 0.01)
 	_scenes[name] = n
 	return n
+
+## Swaps a scenery mesh's materials for ours: brighter colours, per-plant tint, swaying leaves.
+func _recolor(model: String, mesh: Mesh) -> void:
+	var cover := model.begins_with("Grass") or model.begins_with("Plant") or model.begins_with("Flowers") or model == "Wheat"
+	for s in mesh.get_surface_count():
+		var old := mesh.surface_get_material(s)
+		if old == null or old.has_meta("sw"):
+			continue
+		var mname := old.resource_name
+		var cut := mname.rfind("_")
+		if cut > 0 and mname.substr(cut + 1).is_valid_int():
+			mname = mname.substr(0, cut)
+		var col: Color = (old as BaseMaterial3D).albedo_color if old is BaseMaterial3D else Color.WHITE
+		if PALETTE.has(mname):
+			col = Color(str(PALETTE[mname]))
+		var leafy: bool = mname in LEAFY
+		if leafy and (mname == "Green" or mname == "DarkGreen"):
+			for pre in MODEL_GREEN.keys():
+				if model.begins_with(pre):
+					col = Color(str(MODEL_GREEN[pre]))
+					if mname == "DarkGreen":
+						col = col.darkened(0.18)
+		if model == "Wheat" and _type() != "badlands":
+			col = Color("8aa04a")   # reeds
+		var key := "%s:%s:%s" % [col.to_html(false), leafy, cover]
+		if not _mats.has(key):
+			var m: Material
+			if leafy:
+				var sm := _shader_mat("leaf_cover" if cover else "leaf", LEAF_SHADER.replace("CULL", ", cull_disabled" if cover else "").replace("NEAR_A", "0.6" if cover else "2.5").replace("NEAR_B", "1.6" if cover else "6.5"))
+				sm.set_shader_parameter("tint", col)
+				sm.set_shader_parameter("sway", 0.1 if cover else 0.028)
+				sm.set_shader_parameter("base", 0.05 if cover else 0.9)
+				m = sm
+			else:
+				var st := StandardMaterial3D.new()
+				st.albedo_color = col
+				st.vertex_color_use_as_albedo = true
+				st.roughness = 0.95
+				st.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER   # trunks and rocks thin out next to the camera too
+				st.distance_fade_min_distance = 2.0
+				st.distance_fade_max_distance = 5.5
+				m = st
+			m.set_meta("sw", true)
+			_mats[key] = m
+		mesh.surface_set_material(s, _mats[key])
 
 # ---------- animals ----------
 
@@ -350,48 +929,101 @@ func _beast(name: String, length: float) -> Node3D:
 		var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
 		if ap:
 			for an in ap.get_animation_list():
-				if an.begins_with("Gallop") or an.begins_with("Walk") or an.begins_with("Idle") or an == "Eating":
+				if an.begins_with("Gallop") or an.begins_with("Walk") or an == "Eating" or (an.begins_with("Idle") and not "HitReact" in an):
 					ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
 			holder.set_meta("ap", ap)
 	add_child(holder)
 	return holder
 
-func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, dead: bool, delta: float) -> void:
+## Fur colours for one animal: its "Main" / "Main_Light" surfaces (and glowing eyes when asked).
+func _coat(b: Node3D, coat: Array, eyes: bool = false) -> void:
+	var key := "%s:%s:%s" % [coat[0], coat[1], eyes]
+	if b.get_meta("coat", "") == key:
+		return
+	b.set_meta("coat", key)
+	for mi in b.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for s in mesh.get_surface_count():
+			var old := mesh.surface_get_material(s)
+			if old == null:
+				continue
+			var nm := old.resource_name
+			var col := ""
+			if nm == "Main":
+				col = str(coat[0])
+			elif nm == "Main_Light":
+				col = str(coat[1])
+			elif eyes and nm.begins_with("Eye"):
+				col = "ffc23a"
+			if col == "":
+				continue
+			var mk := "fur:" + col + (":e" if nm.begins_with("Eye") else "")
+			if not _mats.has(mk):
+				var m := StandardMaterial3D.new()
+				m.albedo_color = Color(col)
+				m.roughness = 0.9
+				if nm.begins_with("Eye"):
+					m.emission_enabled = true
+					m.emission = Color(col)
+					m.emission_energy_multiplier = 1.6
+				_mats[mk] = m
+			(mi as MeshInstance3D).set_surface_override_material(s, _mats[mk])
+
+## act: "" (move by speed), "bite", "graze", "kick", "dead".
+func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, delta: float) -> void:
 	b.position = to3(p)
 	var d := v if v.length() > 8.0 else face
-	if d.length() > 0.01:
+	if d.length() > 0.01 and act != "dead":
 		var want := atan2(d.x, d.y)
 		b.rotation.y = lerp_angle(b.rotation.y, want, minf(1.0, delta * 10.0))
+	# Lean with the slope a little, so nobody floats over a hillside.
+	if act != "dead":
+		var f2 := Vector2(sin(b.rotation.y), cos(b.rotation.y)) * 50.0
+		var pitch := atan2(ground_y(p + f2) - ground_y(p - f2), 100.0 * S)
+		b.rotation.x = lerp_angle(b.rotation.x, clampf(-pitch, -0.5, 0.5), minf(1.0, delta * 8.0))
 	if not b.has_meta("ap"):
 		return
 	var ap: AnimationPlayer = b.get_meta("ap")
 	var sp := v.length()
 	var an := "Idle_2" if ap.has_animation("Idle_2") else "Idle_Headlow"
-	if dead:
+	if act == "dead":
 		an = "Death"
+	elif act == "bite" and ap.has_animation("Attack"):
+		an = "Attack"
+	elif act == "kick" and ap.has_animation("Attack_Kick"):
+		an = "Attack_Kick"
 	elif sp > 230.0:
 		an = "Gallop"
 	elif sp > 20.0:
 		an = "Walk"
-	if ap.has_animation(an) and ap.current_animation != an:
+	elif act == "graze" and ap.has_animation("Eating"):
+		an = "Eating"
+	if ap.has_animation(an) and ap.assigned_animation != an:
 		ap.play(an, 0.2)
 	if an == "Walk":
 		ap.speed_scale = clampf(sp / 140.0, 0.5, 1.6)
 	elif an == "Gallop":
 		ap.speed_scale = clampf(sp / 380.0, 0.7, 1.4)
+	elif an == "Attack":
+		ap.speed_scale = 1.5
 	else:
 		ap.speed_scale = 1.0
 
 func _sync_animals(delta: float) -> void:
 	var e = game.engine
+	var night: bool = bool(e.mapd.get("night", false)) or e.mission.has("waves")
 	# Wolves: the pack, the hero, then rivals; the list grows when raiders come.
 	var want: Array = []
+	var ci := 1
 	for w in e.pack:
-		want.append([w, 1.6, "Wolf", false])
+		want.append([w, 1.6, COATS[ci % COATS.size()], "bite" if bool(w.get("biting", false)) else "", false])
+		ci += 1
 	var sc: float = float(game.E.STAGES[e.stage].scale)
-	want.append([e.hero, 1.9 * sc, "Wolf", true])
+	want.append([e.hero, 1.9 * sc, COATS[0], "bite" if e.hero_bite_t > 0.2 else "", false])
 	for r in e.rivals:
-		want.append([r, 2.3 if r.boss else 1.6, "Wolf", false])
+		want.append([r, 2.3 if r.boss else 1.6, COAT_BOSS if r.boss else COAT_RIVAL, "bite" if float(r.get("bite_t", 0.0)) > 0.55 else "", true])
 	while wolves.size() < want.size():
 		wolves.append(_beast("Wolf", 1.0))
 	for i in wolves.size():
@@ -404,8 +1036,9 @@ func _sync_animals(delta: float) -> void:
 		b.visible = alive or i < e.pack.size() + 1
 		var k: float = want[i][1]
 		b.scale = Vector3(k, k, k)
+		_coat(b, want[i][2], bool(want[i][4]) and (night or bool(d.get("boss", false))))
 		var face: Vector2 = d.get("face", Vector2.RIGHT) if d.has("face") else (d.v as Vector2)
-		_animate(b, d.p, d.v if float(d.get("down_t", 0.0)) <= 0.0 else Vector2.ZERO, face, false, delta)
+		_animate(b, d.p, d.v if float(d.get("down_t", 0.0)) <= 0.0 else Vector2.ZERO, face, str(want[i][3]), delta)
 	# Herd: elk (bulls Stag, the weak Deer), deer, bison.
 	var seen := {}
 	for a in e.herd:
@@ -424,14 +1057,84 @@ func _sync_animals(delta: float) -> void:
 				m = "Deer"
 				ln = 2.2
 			beasts[id] = _beast(m, ln)
+			beasts[id].visible = a.alive   # one that was dead when the map came back has no carcass
+			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
 		var b: Node3D = beasts[id]
-		b.visible = a.alive
 		if a.alive:
-			_animate(b, a.p, a.v, Vector2.RIGHT.rotated(float(a.get("wander", 0.0))), false, delta)
+			b.visible = true
+			b.set_meta("dead_t", 0.0)
+			var act := ""
+			if float(a.get("kick_t", 0.0)) > 0.0:
+				act = "kick"
+			elif not bool(a.get("flee", false)) and fposmod(e.time * 0.07 + float(id) * 0.37, 1.0) < 0.6:
+				act = "graze"
+			_animate(b, a.p, a.v, Vector2.RIGHT.rotated(float(a.get("wander", 0.0))), act, delta)
+		elif b.visible:
+			# The carcass stays where it fell for a while.
+			var dt: float = float(b.get_meta("dead_t", 0.0)) + delta
+			b.set_meta("dead_t", dt)
+			_animate(b, a.p, Vector2.ZERO, Vector2.ZERO, "dead", delta)
+			if dt > CARCASS_S:
+				b.visible = false
 	for id in beasts.keys():
 		if not seen.has(id):
 			beasts[id].queue_free()
 			beasts.erase(id)
+	_tick_foxes(delta)
+
+## Foxes: part of the scenery (the engine does not know them). They potter about their own spot
+## and bolt when a wolf comes near. White in the snow.
+func _spawn_foxes(t) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(game.engine.seed_used) * 31 + 7
+	var n := 3 + int(t.world.x * t.world.y / 9.0e7)
+	for i in n:
+		var p := Vector2(r.randf_range(0.08, 0.92), r.randf_range(0.08, 0.92)) * (t.world as Vector2)
+		p = t.dry_spot(p)
+		if p.distance_to(game.engine.den) < 1500.0:
+			continue
+		var b := _beast("Fox", 0.95)
+		_coat(b, ["e6e9ec", "fafbfc"] if t.snowy else ["c9682c", "f0e6d6"])
+		foxes.append({"p": p, "v": Vector2.ZERO, "home": p, "t": r.randf() * 3.0, "flee": 0.0, "dir": Vector2.from_angle(r.randf() * TAU), "walk": false, "n": b})
+
+func _tick_foxes(delta: float) -> void:
+	var e = game.engine
+	var t = e.terrain
+	for f in foxes:
+		var near := INF
+		var from := Vector2.ZERO
+		var ws: Array = [e.hero]
+		ws.append_array(e.pack)
+		for w in ws:
+			var d: float = (w.p as Vector2).distance_to(f.p)
+			if d < near:
+				near = d
+				from = w.p
+		if near < 620.0:
+			f.flee = 2.5
+			f.dir = (f.p - from).normalized() if near > 1.0 else Vector2.RIGHT
+		f.t -= delta
+		var speed := 0.0
+		if f.flee > 0.0:
+			f.flee -= delta
+			speed = 440.0
+			if f.flee <= 0.0:
+				f.home = f.p   # it settles where it stopped
+		elif f.t < 0.0:
+			f.t = randf_range(2.0, 6.0)
+			f.dir = Vector2.from_angle(randf() * TAU) if (f.p as Vector2).distance_to(f.home) < 500.0 else ((f.home as Vector2) - f.p).normalized()
+			f.walk = randf() < 0.6
+		elif bool(f.get("walk", false)):
+			speed = 90.0
+		var nxt: Vector2 = (f.p as Vector2) + (f.dir as Vector2) * speed * delta
+		# Not into water, up a cliff or off the map: turn aside instead.
+		if nxt.x < 80.0 or nxt.y < 80.0 or nxt.x > t.world.x - 80.0 or nxt.y > t.world.y - 80.0 or t.water_at(nxt) > 0.1 or absf(t.climb(f.p, nxt)) > 0.12:
+			f.dir = (f.dir as Vector2).rotated(1.3)
+			speed = 0.0
+		else:
+			f.p = nxt
+		f.v = (f.dir as Vector2) * speed
+		_animate(f.n, f.p, f.v, f.dir, "", delta)
 
 # ---------- camera ----------
 
@@ -452,18 +1155,20 @@ func _camera(delta: float, view: int, zoom: float) -> void:
 		if d.length() > 0.01:
 			cam_yaw = lerp_angle(cam_yaw, atan2(d.x, d.y), minf(1.0, delta * 2.2))
 		var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
-		var dist := 7.5 / zoom
-		want_pos = hp - fwd * dist + Vector3(0, 3.4 / zoom + 1.0, 0)
+		# Closer and lower than the first 3D pass (7.5 back, 4.4 up): the wolf was a speck.
+		var small := clampf(0.45 + 0.55 * float(game.E.STAGES[game.engine.stage].scale), 0.6, 1.1)   # a pup gets a closer camera
+		var dist := 5.8 / zoom * small
+		want_pos = hp - fwd * dist + Vector3(0, (2.1 / zoom + 0.5) * small, 0)
 		# Never inside a slope: clear the highest ground between the wolf and the camera.
 		var top := -INF
 		for i in 6:
 			var q := hp.lerp(want_pos, float(i) / 5.0)
 			top = maxf(top, ground_y(Vector2(q.x, q.z) / S))
-		want_pos.y = maxf(want_pos.y, top + 2.0)
-		want_look = hp + fwd * 4.0 + Vector3(0, 0.6, 0)
+		want_pos.y = maxf(want_pos.y, top + 1.3)
+		want_look = hp + fwd * 4.0 + Vector3(0, 0.5, 0)
 	else:
-		var dist := 16.0 / zoom
-		var ang := deg_to_rad(62.0)   # steep enough that trees near the camera hide less
+		var dist := 15.0 / zoom
+		var ang := deg_to_rad(58.0)   # steep enough that trees near the camera hide less
 		want_pos = hp + Vector3(0, sin(ang), cos(ang)) * dist
 		want_look = hp
 	var k := minf(1.0, delta * 5.0)
@@ -485,9 +1190,11 @@ func forward2() -> Vector2:
 ## Where a map point (on the ground, lifted by up metres) is on screen; far off screen if behind.
 func screen_xy(p: Vector2, up: float = 0.0) -> Vector2:
 	var q := to3(p, up)
-	if cam.is_position_behind(q):
-		return Vector2(-99999, -99999)
-	return cam.unproject_position(q)
+	# Behind the camera, or so close to its plane that the projection shoots off to millions of
+	# px (the game's little marker triangles then failed: "triangulation failed").
+	if cam.is_position_behind(q) or -(cam.global_transform.affine_inverse() * q).z < 0.4:
+		return OFF_SCREEN
+	return cam.unproject_position(q).clamp(OFF_SCREEN, -OFF_SCREEN)
 
 ## The model templates live outside the tree: free them with the world (else they leak at exit).
 func _exit_tree() -> void:
