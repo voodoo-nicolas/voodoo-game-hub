@@ -714,6 +714,12 @@
  "Enhanced North American Benchmark Lexicon": [
   "scripts\\common\\third_party.gd"
  ],
+ "Environment_LargeBones": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "Environment_Skulls": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
  "Event": [
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
@@ -983,6 +989,9 @@
  "LibreOffice es_MX Hunspell dictionary": [
   "scripts\\common\\third_party.gd"
  ],
+ "Lilypad": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
  "Llámame, tal vez": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -1114,6 +1123,21 @@
  "Pablo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "PalmTree_1": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "PalmTree_1.glb": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "PalmTree_2": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "PalmTree_3": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "PalmTree_4": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
  "Papa caliente": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -1156,6 +1180,21 @@
  ],
  "Planeador: Plan Z de escape": [
   "scripts\\games\\wilson\\wilson_projects.gd"
+ ],
+ "Plant_1": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "Plant_2": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "Plant_3": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "Plant_4": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "Plant_5": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "Pole position": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -1768,6 +1807,15 @@
  ],
  "flashMs": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+ ],
+ "flower_purpleA": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "flower_redA": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "flower_yellowA": [
+  "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "foedrown:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"

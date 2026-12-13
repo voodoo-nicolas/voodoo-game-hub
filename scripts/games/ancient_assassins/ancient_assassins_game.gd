@@ -2152,7 +2152,10 @@ func _draw_hud() -> void:
 		_draw_ruler(c, sz, skull)
 	if phase == "aim" and _my_turn():
 		var f: Dictionary = engine.fighters[engine.turn]
-		_text(c, ui_bold, Vector2(mid, sz.y - 104), tr(str(AaEngine.WEAPONS[int(f.weapon)].name)).to_upper(), 17, Color(GOLD, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 400, 5)
+		# The weapon in hand and what a body hit with it takes off (2026-12-13 audit: the chips showed ammo only).
+		var wpn: Dictionary = AaEngine.WEAPONS[int(f.weapon)]
+		var body_dmg: int = engine.damage(engine.turn, 1 - engine.turn, wpn, "body")
+		_text(c, ui_bold, Vector2(mid, sz.y - 104), tr(str(wpn.name)).to_upper() + "  ·  −%d" % body_dmg, 21, Color(GOLD, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 400, 5)
 		if not holding and held.is_empty():
 			var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 320.0)
 			var hint := tr("Hold, drag up or down, let go to throw")
@@ -2194,7 +2197,7 @@ func _draw_bars(c: CanvasItem, sz: Vector2, skull: bool) -> void:
 		# Name above the bar.
 		var who := _who(i) if mode != "2p" else tr("Player %d") % (i + 1)
 		var name_x := plate.position.x + 54 if k == 0 else plate.end.x - 54
-		_text(c, ui_bold, Vector2(name_x, top + 19), str(ch.name).to_upper() + "  ·  " + who, 15, Color("f3e6c8"),
+		_text(c, ui_bold, Vector2(name_x, top + 19), str(ch.name).to_upper() + "  ·  " + who, 17, Color("f3e6c8"),   # was 15: too small on a phone
 			HORIZONTAL_ALIGNMENT_LEFT if k == 0 else HORIZONTAL_ALIGNMENT_RIGHT, bw - 64, 3)
 		# The bar.
 		var br := Rect2(plate.position.x + 52 if k == 0 else plate.position.x + 8, top + 26, bw - 60, 18)
@@ -2224,7 +2227,7 @@ func _draw_bars(c: CanvasItem, sz: Vector2, skull: bool) -> void:
 		for q in [0.25, 0.5, 0.75]:
 			var tx: float = inner.position.x + inner.size.x * q
 			c.draw_line(Vector2(tx, inner.position.y + 3), Vector2(tx, inner.end.y - 3), Color(0, 0, 0, 0.35), 1.0)
-		_text(c, ui_bold, Vector2(br.get_center().x, br.position.y + 15), str(int(ceilf(hp_disp[i]))), 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 80, 4)
+		_text(c, ui_bold, Vector2(br.get_center().x, br.position.y + 15), str(int(ceilf(hp_disp[i]))), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 80, 4)
 
 ## Wind: a glass pill, chevrons flowing the way it blows (faster when stronger).
 ## It blows along the line now: chevrons up = tailwind (the throw goes further),
@@ -2258,14 +2261,14 @@ func _draw_ruler(c: CanvasItem, sz: Vector2, skull: bool) -> void:
 	var rx := 12.0
 	_glass(c, Rect2(rx, ry0 - 10, 40, ry1 - ry0 + 20), 12, 0.38)
 	var lo := -10.0
-	var hi := 70.0
+	var hi := 80.0   # was 70: the aim goes to 80° (engine PITCH_RANGE), the tag stuck at the top
 	var deg := lo
 	while deg <= hi:
 		var y := lerpf(ry1, ry0, (deg - lo) / (hi - lo))
 		var big := int(deg) % 10 == 0
 		c.draw_line(Vector2(rx + 4, y), Vector2(rx + (24 if big else 13), y), Color(1, 0.96, 0.88, 0.85 if big else 0.45), 2.0 if big else 1.0)
 		if big and int(deg) % 20 == 0:
-			_text(c, ui_font, Vector2(rx + 27, y + 4), str(int(deg)), 10, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, 30, 0)
+			_text(c, ui_font, Vector2(rx + 27, y + 4), str(int(deg)), 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, 30, 0)
 		deg += 5.0
 	# The previous throw's angle: a see-through tag to correct from.
 	var lt: Dictionary = engine.last[engine.turn]
