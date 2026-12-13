@@ -80,6 +80,9 @@ const SPECIES := {
 		"hold_weak": 3.2, "hold": 5.0, "kick": 14.0, "alert": 520.0, "herd": true},
 	"bison": {"name": "Bison", "speed": 350.0, "stam": 220.0, "stam_weak": 110.0, "hp": 220.0, "hp_weak": 140.0,
 		"hold_weak": 6.0, "hold": 9.0, "kick": 26.0, "alert": 380.0, "herd": true},
+	# Wild horses (2026-12-13): the fastest prey with the longest wind, and wary. A pack job.
+	"horse": {"name": "Wild Horse", "speed": 500.0, "stam": 150.0, "stam_weak": 60.0, "hp": 120.0, "hp_weak": 70.0,
+		"hold_weak": 3.4, "hold": 5.4, "kick": 18.0, "alert": 600.0, "herd": true},
 }
 
 # ---------- terrain types ----------
@@ -125,7 +128,7 @@ const ROLE_ORDER := ["leader", "chaser", "attacker", "scout"]
 const MAPS := {
 	"valley": {"name": "Stonewater Valley", "w": 4096, "h": 3072, "seed": 11, "type": "hills",
 		"den": Vector2(700, 2500), "landmark": Vector2(2100, 1500),
-		"herds": [{"at": Vector2(3000, 900), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(3300, 2200), "n": 8, "sp": "elk", "weak": 2}],
+		"herds": [{"at": Vector2(3000, 900), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(3300, 2200), "n": 8, "sp": "elk", "weak": 2}, {"at": Vector2(1900, 600), "n": 5, "sp": "horse", "weak": 2}],
 		"mud": [Rect2(1500, 2000, 420, 300), Rect2(2700, 1500, 360, 280), Rect2(1200, 900, 320, 260)],
 		"posts": [Vector2(1500, 2800), Vector2(2600, 2500), Vector2(1000, 1200), Vector2(3400, 1500)],
 		"rivals": []},
@@ -150,7 +153,7 @@ const MAPS := {
 		"rivals": []},
 	"ridge": {"name": "Burnt Ridge", "w": 6144, "h": 4608, "seed": 53, "type": "badlands",
 		"den": Vector2(800, 3600), "landmark": Vector2(3000, 2300),
-		"herds": [{"at": Vector2(4400, 1500), "n": 7, "sp": "deer", "weak": 2}, {"at": Vector2(2300, 800), "n": 7, "sp": "elk", "weak": 2}],
+		"herds": [{"at": Vector2(4400, 1500), "n": 7, "sp": "deer", "weak": 2}, {"at": Vector2(2300, 800), "n": 7, "sp": "elk", "weak": 2}, {"at": Vector2(3400, 2700), "n": 5, "sp": "horse", "weak": 2}],
 		"mud": [Rect2(2500, 3300, 400, 280)],
 		"posts": [Vector2(1500, 3000), Vector2(2200, 2000), Vector2(3600, 3200), Vector2(4300, 2500), Vector2(5000, 1000), Vector2(1700, 1100)],
 		"rivals": [{"at": Vector2(3900, 1400), "n": 2, "boss": false}, {"at": Vector2(5000, 2300), "n": 2, "boss": false}, {"at": Vector2(2800, 700), "n": 2, "boss": false}, {"at": Vector2(4800, 3700), "n": 1, "boss": false}]},
@@ -191,7 +194,7 @@ const MAPS := {
 		"rivals": []},
 	"emberfall": {"name": "Emberfall", "w": 6144, "h": 4608, "seed": 139, "type": "badlands",
 		"den": Vector2(900, 3600), "landmark": Vector2(3100, 2000),
-		"herds": [{"at": Vector2(4300, 1100), "n": 6, "sp": "deer", "weak": 2}, {"at": Vector2(4800, 3200), "n": 7, "sp": "elk", "weak": 2}],
+		"herds": [{"at": Vector2(4300, 1100), "n": 6, "sp": "deer", "weak": 2}, {"at": Vector2(4800, 3200), "n": 7, "sp": "elk", "weak": 2}, {"at": Vector2(2600, 2400), "n": 5, "sp": "horse", "weak": 2}],
 		"mud": [Rect2(2600, 3200, 400, 280)],
 		"posts": [Vector2(1600, 3100), Vector2(2400, 2100), Vector2(3700, 3100), Vector2(4500, 2300), Vector2(1900, 1200)],
 		"rivals": [{"at": Vector2(3300, 2700), "n": 2, "boss": false}, {"at": Vector2(4000, 1700), "n": 2, "boss": false}, {"at": Vector2(5100, 2500), "n": 1, "boss": false}]},
@@ -440,16 +443,16 @@ static func quick_setup(type_id: String, role: String, seed_v: int) -> Dictionar
 	var lm := Vector2(w * r.randf_range(0.42, 0.58), h * r.randf_range(0.30, 0.55))
 	var taken: Array = [den, lm]
 	var herds: Array = []
-	var species: Array = ["deer", "elk"]
+	var species: Array = ["deer", "elk", "horse", "deer"]
 	if type_id == "highlands":
-		species = ["elk", "bison", "deer"]
+		species = ["elk", "bison", "deer", "horse"]
 	elif type_id == "marsh":
-		species = ["deer", "deer", "elk"]
+		species = ["deer", "deer", "elk", "deer"]
 	elif type_id == "tundra" or type_id == "ice":
-		species = ["elk", "deer", "bison"]
-	for i in 3:
+		species = ["elk", "deer", "bison", "elk"]
+	for i in 4:   # 3 herds until 2026-12-13
 		var sp: String = species[i % species.size()]
-		var at := _spot(r, w, h, taken, 800.0, Rect2(w * 0.40, h * 0.10, w * 0.55, h * 0.78))
+		var at := _spot(r, w, h, taken, 650.0, Rect2(w * 0.40, h * 0.10, w * 0.55, h * 0.78))
 		taken.append(at)
 		herds.append({"at": at, "n": 4 if sp == "bison" else r.randi_range(5, 7), "sp": sp, "weak": 2})
 	var mud: Array = []
