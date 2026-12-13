@@ -29,6 +29,40 @@ SHOWS it in 3D (`S` = 1/64 m per px, `HS` = 16 m of height). The 2D HUD and mark
   scenery only: the engine does not know them, they bolt from the pack; white on snow maps.
 - **Camera**: Behind = 5.8 m back, closer for a pup (stage scale); High = 58°.
 
+## Air, scent, tracks, calm screen (2026-12-13, owner: "too busy... add mist, fog... smelling prey like a
+## colored plume of air... following your leader like following footprints... add in more levels")
+- **`wolf_pack_air.gd`** (a child of the world, `world.air`): everything in the air is IN the 3D world, one
+  MultiMesh each. Mist cards in low / wet ground round the camera (re-laid when the camera changes a 12 m
+  cell), motes (`CPUParticles3D` riding with the camera: pollen, leaves, fireflies, embers), the scent
+  plume, paw prints, real tracks in snow (`add_track`).
+- **Scent plume**: `engine.scent.pts` (the path to prey / rival / den) is drawn as a ribbon of coloured air
+  (`RIBBON_SHADER`, a flat and an upright strip rebuilt every frame, streaks slide toward the goal) plus
+  wisps and a slow cloud over the animal. Colours = the game's `SCENT_COL`. `engine.scent_lit()` /
+  `scent_reach()` say how strongly and how far.
+- **Paw prints**: when the path's kind is `"goal"` (the alpha called you somewhere: an order with a marker)
+  the path is laid as her prints instead, anchored at the goal so they stay put, with a circle of prints at
+  the marker (gold for a "hold"). They need no Sense: `engine._scent` stays on while `order_marker()` exists.
+- **Sense**: `world._sat` drains the picture (`env.adjustment_saturation` 1.05 -> 0.3); the plume shaders
+  get `sat` and push their colour back, so scent is the one coloured thing. `game._focus()` (0..1) fades in
+  what only shows under Sense.
+- **Skies**: a mission's `"sky"` (`dawn`, `day`, `dusk`, `overcast`, `night`) picks light, sun angle, haze
+  distance, mist amount and motes from `world.SKIES`; `_mood(snowy, sky)` mixes it with the map type
+  (marsh keeps its mist, badlands gets embers, snow keeps the cold). Night has a full moon in `SKY_SHADER`.
+  No `"sky"` = day, or night for night maps and raids (`sky_id()`).
+- **Calm screen**: always on = the moon emblem only (howling head; red ring health, thin gold ring stamina
+  while not full) and ⏸. Hunger = five paws, shown when it changes or is under 45. The goal line shows 6 s
+  when it changes (during orders it is the alpha's call). Under Sense: the map, place names, role marks,
+  post paws from far, all prey marks. The map stays up in missions with a scout / mark goal. Rivals keep a
+  small cross when near; a fleeing animal's stamina bar shows only for the one nearest the hero.
+  View and zoom buttons moved to ⚙ Options (`_add_options`), keys V / Z still work. The Sense button
+  carries its cooldown ring. Gone: the three labelled bars, rank line, order line, command / Sense /
+  Pounce line, in-play quote, 2D scent dashes, the order ring, the 2D leaf motes.
+- **Missions**: 25 in 6 acts (c17-c25 new: one each in acts I, II, two in III, two in V, three in the new
+  act VI "The Elder", rank 5). New maps Mistwood (valleys), Emberfall (badlands), Starcrag (highlands),
+  Reedmere (marsh: its south-east is cut off by water, keep things north of y 2600 or test with
+  `terrain.path`). `_rank()` never drops when a mission is added to an earlier act.
+- Scent posts stand as stumps in 3D (`_build_places`); the 2D flag is a paw over them.
+
 ## Models
 `games/wolf_pack/models/` (60 `.glb`, ~10 MB): Quaternius Ultimate Nature + Ultimate Animated Animals (CC0),
 copied from the owner's library `D:/dev/3d` (`CATALOG.json` lists every pack). To add one: copy the `.glb`,
@@ -37,9 +71,13 @@ model's size, materials and animations. The three Sketchfab wolves in the librar
 static, one has a single animation (the pack needs walk / gallop / idle / attack / death), and they are CC BY.
 
 ## Pictures and speed
-`tools/shot_wolf_action.gd -- <out> c12@0@2@herd ...` (mission @ view @ zoom @ herd|water|fall|fox) saves
-frames and prints fps. On the dev PC (Intel UHD 600) old world 5-8 fps, new 6-14 fps. Not phone-tested.
+`tools/shot_wolf_action.gd -- <out> c12@0@2@herd ...` (mission @ view @ zoom @ herd|water|fall|fox|scent|nose;
+`scent` runs along the plume, `nose` the same with Sense held on) saves frames and prints fps. On the dev PC
+(Intel UHD 600) old world 5-8 fps, look pass 6-14 fps, with the air 9-13 fps. Not phone-tested.
 
 ## Not built
+Skull mode skin, cloud save, the browser description (`hub.py todo wolf_pack`). A wolf-themed command wheel
+and result screen (still the plain kit look). Sable's real tracks (the prints are laid along the route, not
+where she actually stepped).
 New huntable species (the library also has Horse, Cow, Donkey, Alpaca, Husky, Shiba), birds, swimming /
 wading animation, a 3D Landing picture.

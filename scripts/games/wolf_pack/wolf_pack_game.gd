@@ -1,8 +1,9 @@
 extends Control
 
 ## Stonewater (design: D:/Dev/Minigame Art/wolf/GAME_DESIGN_WOLFPACK.md).
-## Landscape, 2D oblique with Y-sort. Two ways to play:
-##  - Campaign: ten missions on premade maps. Missions earn renown; renown raises your
+## Landscape, a 3D world (wolf_pack_world.gd) under a calm 2D screen (notes: docs/claude/stonewater.md).
+## (Was: 2D oblique with Y-sort.) Two ways to play:
+##  - Campaign: twenty-five missions in six acts on premade maps (was ten). Missions earn renown; renown raises your
 ##    rank in the pack (Pup > Hunter > Tracker > Warden > Pack Leader > Elder), and each
 ##    rank brings a new body, new abilities, new orders for the command wheel and a
 ##    new packmate. Stars: finish, beat the par time, lose no wolf.
@@ -152,6 +153,17 @@ var shake: float = 0.0
 var quote_i: int = 0
 var quote_t: float = 0.0
 var told_leader := false
+## A calm screen (owner 2026-12-13: "the screen looked too busy... remove some of the UI"): the wolf
+## emblem (health ring, stamina ring) is all that always shows. The goal line comes up for a few
+## seconds when it changes; hunger shows when it changes or runs low; the map, place names, the pack's
+## role marks and the prey's marks come up while Sense is on (the minimap stays in missions about the land).
+var minimap: Control
+var goal_t: float = 0.0               # seconds the goal line still shows
+var _goal_seen := ""
+var _goal_lines: Array = []
+var hunger_t: float = 0.0             # seconds the hunger paws still show
+var _hunger_seen: float = -1.0
+var _chase_id: int = -1               # the fleeing animal nearest the hero: the one whose stamina shows
 # Quick Mission setup card state.
 var q_type: int = 0                   # index into TYPE_ORDER; TYPE_ORDER.size() = Random
 var q_role: int = 0                   # index into ROLE_ORDER
@@ -208,6 +220,27 @@ func _view_button(txt: String, top: float, cb: Callable) -> Button:
 	b.pressed.connect(cb)
 	return b
 
+## ⚙ Options, the game's own part: where the camera sits and how close.
+func _add_options(body: Control) -> void:
+	body.add_child(home.section("Camera"))
+	var names: Array = []
+	for v in VIEWS:
+		names.append(v[0])
+	body.add_child(home.choice_row(names, view_i, _pick_view))
+	body.add_child(home.section("Zoom"))
+	var zn: Array = []
+	for z in ZOOMS:
+		zn.append("%d%%" % int(float(z) * 100.0))
+	body.add_child(home.choice_row(zn, zoom_i, _pick_zoom))
+
+func _pick_view(i: int) -> void:
+	view_i = clampi(i, 0, VIEWS.size() - 1)
+	_view_save()
+
+func _pick_zoom(i: int) -> void:
+	zoom_i = clampi(i, 0, ZOOMS.size() - 1)
+	_view_save()
+
 func _view_load() -> void:
 	var d = SaveUtil.read(VIEW_PATH)
 	if d is Dictionary:
@@ -242,7 +275,12 @@ func _camp_save() -> void:
 
 ## The hero's standing: the rank of the next mission to play (the story, not a renown score).
 func _rank() -> int:
-	return int(Data.MISSIONS[_next_mission()].get("rank", 0))
+	var r := int(Data.MISSIONS[_next_mission()].get("rank", 0))
+	# Missions added to an earlier act later on (2026-12-13) must not take a rank away again.
+	for m in Data.MISSIONS:
+		if camp.done.has(m.id):
+			r = maxi(r, int(m.get("rank", 0)))
+	return r
 
 ## Index of the first campaign mission not won yet (the last one once all are).
 func _next_mission() -> int:
@@ -316,14 +354,23 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	add_child(pause_btn)
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	pause_btn.offset_left = -96
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	pause_btn.offset_left = -80
 	pause_btn.offset_right = -16
 	pause_btn.offset_top = 28
-	pause_btn.offset_bottom = 92
+	pause_btn.offset_bottom = 84
+	pause_btn.modulate.a = 0.75
 	pause_btn.pressed.connect(_on_pause)
-	view_btn = _view_button("👁", 100.0, _cycle_view)
-	zoom_btn = _view_button("🔍", 172.0, _cycle_zoom)
+	# The 👁 view and 🔍 zoom buttons left the screen (2026-12-13, less on it): ⚙ Options has both, keys V / Z too.
+	# view_btn = _view_button("👁", 100.0, _cycle_view)
+	# zoom_btn = _view_button("🔍", 172.0, _cycle_zoom)
 	_view_load()
+	minimap = Control.new()
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap.position = Vector2(14, 122)
+	minimap.modulate.a = 0.0
+	minimap.draw.connect(_draw_minimap_ctl)
+	add_child(minimap)
 	_add_pad()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -353,6 +400,7 @@ func _build_ui() -> void:
 		"resume_text": _resume_text,
 		"restart": _restart,
 		"helps": [{"text": "🍖 Meal", "how": "Fills the pack's hunger bar.", "action": _help_meal}],
+		"options": _add_options,
 		"board": "none",
 	})
 	add_child(home)
@@ -586,6 +634,10 @@ func _begin(fresh: bool = true) -> void:
 	howl_down = -1.0
 	time_scale = 1.0
 	told_leader = false
+	goal_t = 0.0
+	_goal_seen = ""
+	hunger_t = 0.0
+	_hunger_seen = -1.0
 	if is_instance_valid(end_dialog):
 		end_dialog.queue_free()
 	end_dialog = null
@@ -616,7 +668,7 @@ func _begin(fresh: bool = true) -> void:
 	_show_banner(t, 4.5)
 	# The world loads and you smell it: the first Sense lights the scent trail to prey.
 	if fresh and engine.sense():
-		_show_banner(t + "\n" + tr("You catch a scent. Follow the glowing trail."), 5.0)
+		_show_banner(t + "\n" + tr("You catch a scent. Follow it on the air."), 5.0)
 
 ## "text" - Who. The quote is translated, the author's name is kept as it is.
 func _quote_line(i: int) -> String:
@@ -667,6 +719,7 @@ func _buttons(delta: float) -> void:
 			wheel_open = true
 			wheel_idle = 0.0
 			SoundLib.play(self, "wolf/howl_lone", -8.0)   # the command wheel opens on a howl
+			_howl_rings()
 	elif prev_howl:
 		# A tap on Howl is a Rally (design §3); a hold opened the wheel.
 		if howl_down >= 0.0 and howl_down <= 0.3 and not wheel_open:
@@ -678,12 +731,18 @@ func _buttons(delta: float) -> void:
 					told_leader = true
 					_show_banner(tr("Sable leads the hunt: follow her calls."), 2.5)
 			SoundLib.play(self, "wolf/howl_short", -4.0)
+			_howl_rings()
 		howl_down = -1.0
 	prev_howl = howl_now
 	if wheel_open and not howl_now:
 		wheel_idle += delta
 		if wheel_idle > 4.0:
 			wheel_open = false
+
+## A howl you can see: three rings of sound rolling out from the hero.
+func _howl_rings() -> void:
+	for i in 3:
+		_ring(engine.hero.p, Color(0.86, 0.92, 1.0, 0.7 - 0.18 * i), 220.0 + 150.0 * i, 0.7 + 0.3 * i)
 
 func _command(c: String) -> void:
 	if not engine.has_command(c):
@@ -788,6 +847,7 @@ func _process(delta: float) -> void:
 	if fog_t <= 0.0:
 		fog_t = 0.5
 		_update_fog()
+	_update_calm_hud(delta)
 	if engine.is_over():
 		over_t += delta
 		if over_t > 1.4 and not result_recorded:
@@ -796,6 +856,64 @@ func _process(delta: float) -> void:
 	atmo.queue_redraw()
 	field.queue_redraw()
 	hud.queue_redraw()
+
+## 0..1: how strongly Sense is on (eased by the 3D air, so things fade in and out with the colours).
+func _focus() -> float:
+	if USE_3D and world != null and world.air != null:
+		return world.air.sense_amount()
+	return 1.0 if engine.sense_t > 0.0 else 0.0
+
+## The goals still open, as lines. While the alpha gives orders her call is the goal.
+func _goal_text() -> Array:
+	var out: Array = []
+	var od: Dictionary = engine.current_order()
+	if od.has("text"):
+		out.append(tr(od.text))
+		return out
+	var objs: Array = engine.objectives()
+	var mo: Array = engine.mission.objectives
+	for i in objs.size():
+		if not objs[i].done:
+			out.append(_objective_text(mo[i], int(objs[i].have)))
+	return out
+
+## Missions about the land itself (scouting, marking the border) keep the map up.
+func _map_mission() -> bool:
+	for o in engine.mission.get("objectives", []):
+		if str(o.t) in ["scout", "mark"]:
+			return true
+	return false
+
+func _update_calm_hud(delta: float) -> void:
+	_goal_lines = _goal_text()
+	var g := "\n".join(_goal_lines)
+	if g != _goal_seen:
+		_goal_seen = g
+		goal_t = 6.0
+	goal_t = maxf(0.0, goal_t - delta)
+	if _hunger_seen < 0.0 or absf(engine.hunger - _hunger_seen) >= 6.0:
+		if _hunger_seen >= 0.0:
+			hunger_t = 4.0
+		_hunger_seen = engine.hunger
+	hunger_t = maxf(0.0, hunger_t - delta)
+	_chase_id = -1
+	var best := 700.0
+	for e in engine.herd:
+		if e.alive and e.flee:
+			var d: float = e.p.distance_to(engine.hero.p)
+			if d < best:
+				best = d
+				_chase_id = int(e.id)
+	var want_map: float = 0.9 if _map_mission() else _focus()
+	if minimap:
+		minimap.modulate.a = lerpf(minimap.modulate.a, want_map, minf(1.0, delta * 6.0))
+		minimap.visible = minimap.modulate.a > 0.02
+		if minimap.visible:
+			minimap.queue_redraw()
+	# The Sense button wears its own cooldown (the line of text at the bottom is gone).
+	if touch_pad:
+		var cd: float = engine.sense_cd
+		touch_pad.set_state("x", {"fill": 1.0 if cd <= 0.0 else clampf(1.0 - cd / E.SENSE_COOLDOWN, 0.0, 0.99), "enabled": cd <= 0.0})
 
 func _update_music(delta: float, chase: bool) -> void:
 	music_t -= delta
@@ -838,6 +956,7 @@ func _handle(evs: Array) -> void:
 					info.add("Prey caught")
 				_show_banner(tr("Down! The pack eats."))
 			"fed":
+				hunger_t = 4.0
 				SoundLib.play(self, "reward/coin_short", -10.0)
 			"alarm":
 				for el in engine.herd:
@@ -871,6 +990,8 @@ func _handle(evs: Array) -> void:
 				_show_banner(tr("Raiders are coming for the den!"), 2.5)
 			"reached":
 				SoundLib.play(self, "reward/powerup", -6.0)
+				SoundLib.play(self, "wolf/howl_pack_medium", -5.0)   # the pack sings from the high stone
+				_howl_rings()
 				_show_banner(tr("The pack stands at the Howl Point."), 2.5)
 			"order":
 				var od: Dictionary = engine.current_order()
@@ -896,6 +1017,7 @@ func _handle(evs: Array) -> void:
 				_show_banner(tr("Sable yields. The pack is yours."), 3.5)
 			"win":
 				SoundLib.play(self, "reward/accomplished")
+				SoundLib.play(self, "wolf/howl_lone", -7.0)
 			"fail":
 				SoundLib.play(self, "ui/wrong")
 
@@ -1172,11 +1294,13 @@ func _draw_field() -> void:
 	_draw_landmark(c)
 	for po in engine.posts:
 		_draw_post(c, po)
-	_draw_prints(c)
-	_draw_scent_trail(c)
-	_draw_order_marker(c)
+	if not USE_3D:
+		# In 3D these are in the world: wolf_pack_air.gd lays paw prints and blows the scent plume.
+		_draw_prints(c)
+		_draw_scent_trail(c)
+		_draw_order_marker(c)
 	# Sense: scent trails behind every animal (age fades them).
-	if engine.sense_t > 0.0 or engine.trails.size() > 0:
+	if not USE_3D and (engine.sense_t > 0.0 or engine.trails.size() > 0):
 		for t in engine.trails:
 			var q := _w2s(t[1])
 			var al: float = clampf(1.0 - t[2] / 6.0, 0.0, 1.0) * (1.0 if engine.sense_t > 0.0 else 0.4)
@@ -1208,6 +1332,7 @@ func _draw_field() -> void:
 				_draw_animal(c, it[2])
 			2:
 				var w: Dictionary = it[2]
+				_mark_world = w.p
 				_draw_wolf(c, _w2s(w.p), w.v, engine.time + w.p.x * 0.01, 1.3 * zoom, w.role, false)
 				if w.down_t > 0.0:
 					c.draw_string(ThemeDB.fallback_font, _w2s(w.p) + Vector2(-20, -44) * zoom, "💤", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, Color(1, 1, 1, 0.9))
@@ -1220,8 +1345,10 @@ func _draw_field() -> void:
 					_draw_wolf(c, _w2s(hr.p), Vector2.ZERO, 0.0, 1.55 * zoom * sc, engine.role, true)
 			4:
 				var rv2: Dictionary = it[2]
+				_mark_world = rv2.p
 				_draw_wolf(c, _w2s(rv2.p), rv2.v, engine.time + rv2.p.y * 0.01, (1.55 if rv2.boss else 1.3) * zoom, "boss" if rv2.boss else "rival", false)
-				_hp_bar(c, _w2s(rv2.p) + Vector2(-22, -50) * zoom, 44.0 * zoom, rv2.hp / rv2.max_hp)
+				if rv2.hp < rv2.max_hp or not USE_3D:   # a bar only once the fight is on
+					_hp_bar(c, _w2s(rv2.p) + Vector2(-22, -50) * zoom, 44.0 * zoom, rv2.hp / rv2.max_hp)
 	if engine.target_id != -1 and engine.command in ["drive", "flank", "strike"]:
 		var tg: Dictionary = engine.animal(engine.target_id)
 		if not tg.is_empty() and tg.alive:
@@ -1233,8 +1360,8 @@ func _draw_field() -> void:
 		c.draw_rect(Rect2(q2 - Vector2(sz2, sz2) / 2.0, Vector2(sz2, sz2)), Color(p[2], 0.4 * a2))
 	_draw_fx(c)
 	c.draw_set_transform(Vector2.ZERO)
-	# A soft edge darkening, and darker while Sense is on.
-	if engine.sense_t > 0.0:
+	# A soft edge darkening, and darker while Sense is on (3D: the colours drain instead).
+	if engine.sense_t > 0.0 and not USE_3D:
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.05, 0.12, 0.28))
 	# The raiders' night: a blue-black veil over the fight for the den.
 	if engine.mission.has("waves"):
@@ -1341,7 +1468,7 @@ func _draw_den(c: CanvasItem) -> void:
 	if not USE_3D:
 		c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.45, -sz.y * 0.2), Vector2(sz.x * 1.05, sz.y * 0.75)), false)
 		c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.62), sz), false)
-	_place_label(c, p + Vector2(0, 78) * k, tr("Den"), k)
+	_place_label(c, p + Vector2(0, 78) * k, tr("Den"), k, _label_alpha(engine.den))
 	if engine.den_hp < 100.0:
 		_hp_bar(c, p + Vector2(-50, -86) * k, 100.0 * k, engine.den_hp / 100.0)
 
@@ -1353,17 +1480,35 @@ func _draw_landmark(c: CanvasItem) -> void:
 	if not USE_3D:
 		c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.3, -sz.y * 0.15), Vector2(sz.x * 1.2, sz.y * 0.45)), false)
 		c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.88), sz), false)
-	_place_label(c, p + Vector2(0, 54) * k, tr("Howl Point"), k)
+	_place_label(c, p + Vector2(0, 54) * k, tr("Howl Point"), k, _label_alpha(engine.landmark))
 	if engine.reached:
 		c.draw_arc(p + Vector2(0, 10) * k, 130.0 * k, 0, TAU, 32, Color("ffd24a"), 3.0)
 
-## A scent post: a stake with a flag. Unmarked = grey flag with a ring; marked = gold flag with a tick.
+## A scent post. 3D: the world stands a stump there; a paw hangs over it (grey with a ring = not
+## marked yet, gold with a tick = marked), sized by how far it is, shown near the hero or while Sense is on.
+## 2D (old): a stake with a flag. Unmarked = grey flag with a ring; marked = gold flag with a tick.
 func _draw_post(c: CanvasItem, po: Dictionary) -> void:
 	var p := _w2s(po.p)
 	var k := zoom
 	if not Rect2(Vector2(-80, -120), size + Vector2(160, 240)).has_point(p):
 		return
 	var done: bool = po.marked
+	if USE_3D and world != null:
+		var a: float = maxf(_focus(), clampf(1.0 - (engine.hero.p.distance_to(po.p) - 1500.0) / 700.0, 0.0, 1.0))
+		var top: Vector2 = world.screen_xy(po.p, 1.9)
+		if a <= 0.02 or top.x < -9000.0:
+			return
+		var ppm: float = p.distance_to(world.screen_xy(po.p, 1.0))   # px per metre at the post
+		var sz: float = clampf(ppm * 0.9, 14.0, 46.0)
+		var bob := sin(engine.time * 2.0 + po.p.x) * sz * 0.06
+		var at := top + Vector2(0, bob)
+		var col := Color("ffd24a") if done else Color(0.86, 0.9, 0.96)
+		c.draw_texture_rect(world.air.paw_texture(), Rect2(at - Vector2(sz, sz) / 2.0, Vector2(sz, sz)), false, Color(col, a))
+		if done:
+			c.draw_polyline(PackedVector2Array([at + Vector2(0.25, 0.3) * sz, at + Vector2(0.42, 0.48) * sz, at + Vector2(0.75, 0.1) * sz]), Color(1, 1, 1, a), maxf(2.0, sz * 0.1))
+		else:
+			c.draw_arc(at, sz * 0.78, 0, TAU, 20, Color(col, 0.55 * a), maxf(1.5, sz * 0.06))
+		return
 	c.draw_circle(p, 26.0 * k, Color(1, 0.85, 0.3, 0.18 if done else 0.1))
 	c.draw_line(p, p + Vector2(0, -56) * k, Color("5a4630"), 5.0 * k)
 	var flag := Color("ffd24a") if done else Color("b8bcc4")
@@ -1373,6 +1518,8 @@ func _draw_post(c: CanvasItem, po: Dictionary) -> void:
 	else:
 		c.draw_arc(p + Vector2(14, -45) * k, 5.0 * k, 0, TAU, 10, Color(0.15, 0.15, 0.15), 2.0 * k)
 
+var _mark_alpha := 1.0                # this wolf's mark, 0..1 (3D: see _draw_wolf)
+var _mark_world := Vector2.ZERO       # where that wolf stands on the map
 ## A wolf from above: body, head, ears, tail, legs. role marks packmates with a shape.
 func _draw_wolf(c: CanvasItem, p: Vector2, v: Vector2, t: float, k: float, role: String, hero: bool) -> void:
 	var d: Vector2 = v.normalized() if v.length() > 8.0 else Vector2.RIGHT
@@ -1398,21 +1545,37 @@ func _draw_wolf(c: CanvasItem, p: Vector2, v: Vector2, t: float, k: float, role:
 	var m := p + Vector2(0, -34) * k
 	var gold := Color("ffd24a")
 	var r := 6.0 * k
+	if USE_3D:
+		if p.x < -9000.0:
+			return
+		var foe: bool = role == "rival" or role == "boss"
+		var show: float = _focus()
+		if foe:
+			show = maxf(show, clampf(1.0 - (engine.hero.p.distance_to(engine.hero.p if hero else _mark_world) - 900.0) / 300.0, 0.0, 1.0))
+		if show <= 0.05 or hero:
+			return   # (the hero needs no mark: the camera is on it)
+		gold.a = show
+		_mark_alpha = show
+		m = world.screen_xy(_mark_world, 1.5 if role == "boss" else 1.05) + Vector2(0, -12)
+		if m.x < -9000.0:
+			return
+		r = 7.0
+		k = 1.0
 	match role:
 		"leader":
-			c.draw_polyline(PackedVector2Array([m + Vector2(-r, -r * 0.5), m + Vector2(0, r * 0.5), m + Vector2(r, -r * 0.5)]), gold if hero else Color.WHITE, 3.0 * k)
+			c.draw_polyline(PackedVector2Array([m + Vector2(-r, -r * 0.5), m + Vector2(0, r * 0.5), m + Vector2(r, -r * 0.5)]), gold if hero else Color(1, 1, 1, _mark_alpha), 3.0 * k)
 		"chaser":
-			c.draw_colored_polygon(PackedVector2Array([m + Vector2(-r, r), m + Vector2(r, r), m + Vector2(0, -r)]), Color("e8b070"))
+			c.draw_colored_polygon(PackedVector2Array([m + Vector2(-r, r), m + Vector2(r, r), m + Vector2(0, -r)]), Color(Color("e8b070"), _mark_alpha))
 		"attacker":
-			c.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -r), m + Vector2(r, 0), m + Vector2(0, r), m + Vector2(-r, 0)]), Color("e07a6a"))
+			c.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -r), m + Vector2(r, 0), m + Vector2(0, r), m + Vector2(-r, 0)]), Color(Color("e07a6a"), _mark_alpha))
 		"scout":
-			c.draw_arc(m, r, 0, TAU, 12, Color("8ad8ff"), 3.0 * k)
+			c.draw_arc(m, r, 0, TAU, 12, Color(Color("8ad8ff"), _mark_alpha), 3.0 * k)
 		"guardian":
-			c.draw_rect(Rect2(m - Vector2(r, r) * 0.8, Vector2(r, r) * 1.6), Color("b0d890"))
+			c.draw_rect(Rect2(m - Vector2(r, r) * 0.8, Vector2(r, r) * 1.6), Color(Color("b0d890"), _mark_alpha))
 		"rival", "boss":
 			var rr: float = r * (1.4 if role == "boss" else 1.0)
-			c.draw_line(m + Vector2(-rr, -rr), m + Vector2(rr, rr), Color("ff5a4a"), 3.0 * k)
-			c.draw_line(m + Vector2(-rr, rr), m + Vector2(rr, -rr), Color("ff5a4a"), 3.0 * k)
+			c.draw_line(m + Vector2(-rr, -rr), m + Vector2(rr, rr), Color(Color("ff5a4a"), _mark_alpha), 3.0 * k)
+			c.draw_line(m + Vector2(-rr, rr), m + Vector2(rr, -rr), Color(Color("ff5a4a"), _mark_alpha), 3.0 * k)
 	if hero and role != "leader":
 		# The hero's own mark is gold in every role.
 		c.draw_arc(m, r * 1.6, 0, TAU, 14, gold, 2.0 * k)
@@ -1445,7 +1608,7 @@ func _draw_animal(c: CanvasItem, e: Dictionary) -> void:
 		else:
 			c.draw_arc(above, 6.0 * zoom * 1.5, 0, TAU, 12, Color(1, 1, 1, 0.8), 2.0 * zoom)
 		_stam_bar(c, p + Vector2(-22, -26) * k, 44.0 * k, e.stam / e.max_stam, e.stam <= e.max_stam * E.TIRED_AT)
-	elif e.flee:
+	elif e.flee and (not USE_3D or int(e.id) == _chase_id or e.id == engine.hold_id):
 		_stam_bar(c, p + Vector2(-22, -26) * k, 44.0 * k, e.stam / e.max_stam, e.stam <= e.max_stam * E.TIRED_AT)
 	if e.id == engine.hold_id:
 		c.draw_rect(Rect2(p + Vector2(-30, 28) * k, Vector2(60, 7) * k), Color(0, 0, 0, 0.6))
@@ -1473,68 +1636,76 @@ func _draw_hud() -> void:
 		return
 	var c := hud
 	var font := ThemeDB.fallback_font
-	var x := 20.0
-	var y := 32.0
-	var bw := 250.0
-	var h: Dictionary = engine.hero
-	c.draw_style_box(_panel(), Rect2(x - 10, y - 10, bw + 20, 144))
-	_bar(c, x, y, bw, tr("Health"), h.hp / h.max_hp, Color("e86a5a"))
-	_bar(c, x, y + 32, bw, tr("Stamina"), h.stam / h.max_stam, Color("ffd24a"))
-	var hf: float = engine.hunger / 100.0
-	_bar(c, x, y + 64, bw, tr("Pack hunger"), hf, Color("5be36a") if hf > 0.3 else Color("ff4a3a"))
-	var who := tr(Data.rank(engine.rank_i).name) if str(setup.get("kind", "")) == "campaign" else tr(Data.PLAY_ROLES[engine.role].name)
-	c.draw_string(font, Vector2(x, y + 108), "🐺 " + who, HORIZONTAL_ALIGNMENT_LEFT, bw, 20, Color("ffd98a"))
-	# Goals, top centre.
-	var gy := y + 18.0
-	var objs: Array = engine.objectives()
-	var mo: Array = engine.mission.objectives
-	for i in objs.size():
-		var o: Dictionary = objs[i]
-		var line := ("✔ " if o.done else "🎯 ") + _objective_text(mo[i], int(o.have))
-		c.draw_string_outline(font, Vector2(0, gy), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, 24, 8, Color(0.02, 0.04, 0.1, 0.9))
-		c.draw_string(font, Vector2(0, gy), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, 24, Color("8fe08f") if o.done else Color("ffd98a"))
-		gy += 28.0
+	var focus := _focus()
+	_draw_emblem(c, Vector2(62, 74), 36.0)
+	# The goal: up for a few seconds when it changes, and while Sense is on.
+	var ga: float = maxf(clampf(goal_t, 0.0, 1.0), focus)
+	var gy := 50.0
+	if ga > 0.02:
+		for line in _goal_lines:
+			var txt := "🐾 " + str(line)
+			c.draw_string_outline(font, Vector2(150, gy), txt, HORIZONTAL_ALIGNMENT_CENTER, size.x - 300, 22, 8, Color(0.02, 0.04, 0.1, 0.85 * ga))
+			c.draw_string(font, Vector2(150, gy), txt, HORIZONTAL_ALIGNMENT_CENTER, size.x - 300, 22, Color(1.0, 0.9, 0.66, ga))
+			gy += 27.0
 	if engine.mission.has("waves") or engine.den_hp < 100.0:
-		var dw := 300.0
+		var dw := 260.0
 		var dx := size.x / 2.0 - dw / 2.0
-		c.draw_rect(Rect2(dx, gy - 6, dw, 14), Color(0, 0, 0, 0.6))
-		c.draw_rect(Rect2(dx, gy - 6, dw * clampf(engine.den_hp / 100.0, 0.0, 1.0), 14), Color("e8a24a") if engine.den_hp > 35.0 else Color("ff4a3a"))
-		c.draw_string(font, Vector2(dx, gy + 20), "🏠 " + tr("Den"), HORIZONTAL_ALIGNMENT_CENTER, dw, 16, Color.WHITE)
-	var od: Dictionary = engine.current_order()
-	if not od.is_empty() and od.has("text"):
-		var ol := "📜 " + tr(od.text)
-		c.draw_string_outline(font, Vector2(24, size.y - 62), ol, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 22, 8, Color(0.02, 0.04, 0.1, 0.9))
-		c.draw_string(font, Vector2(24, size.y - 62), ol, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 22, Color("8fe0ff"))
-	# Current command and Sense state, bottom centre.
-	var cmd_name := ""
-	for w in WHEEL:
-		if w[0] == engine.command:
-			cmd_name = tr(w[1])
-	var sense_txt := tr("Sense ready") if engine.sense_cd <= 0.0 else tr("Sense %ds") % int(ceil(engine.sense_cd))
-	var cmd_line := tr("Command: %s") % cmd_name if engine.role == "leader" else tr("Sable calls: %s") % cmd_name
-	var line2 := cmd_line + "   ·   " + sense_txt
-	if engine.has_ability("pounce"):
-		line2 += "   ·   " + (tr("Pounce ready") if engine.pounce_cd <= 0.0 else tr("Pounce %ds") % int(ceil(engine.pounce_cd)))
-	c.draw_string_outline(font, Vector2(0, size.y - 28), line2, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, 8, Color(0.02, 0.04, 0.1, 0.9))
-	c.draw_string(font, Vector2(0, size.y - 28), line2, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1, 1, 1, 0.95))
-	_draw_minimap(c, Vector2(x - 10, y + 146))
-	if engine.hold_id != -1:
-		var bx := size.x / 2.0 - 130.0
-		c.draw_rect(Rect2(bx, size.y - 70, 260, 14), Color(0, 0, 0, 0.6))
-		c.draw_rect(Rect2(bx, size.y - 70, 260.0 * clampf(engine.hold_progress, 0.0, 1.0), 14), Color("ff8a4a"))
-		c.draw_string(font, Vector2(bx, size.y - 76), tr("Holding the bite"), HORIZONTAL_ALIGNMENT_CENTER, 260, 18, Color.WHITE)
-	if quote_t > 0.0 and not wheel_open:
-		var qa := clampf(quote_t, 0.0, 1.0)
-		var ql := _quote_line(quote_i)
-		c.draw_string_outline(font, Vector2(120, size.y - 120), ql, HORIZONTAL_ALIGNMENT_CENTER, size.x - 240, 22, 10, Color(0.02, 0.04, 0.1, 0.9 * qa))
-		c.draw_string(font, Vector2(120, size.y - 120), ql, HORIZONTAL_ALIGNMENT_CENTER, size.x - 240, 22, Color(1, 0.95, 0.8, qa))
+		var dy := maxf(gy - 8.0, 62.0) if ga > 0.02 else 44.0
+		var tr_ := StyleBoxFlat.new()
+		tr_.bg_color = Color(0, 0, 0, 0.5)
+		tr_.set_corner_radius_all(5)
+		c.draw_style_box(tr_, Rect2(dx, dy, dw, 10))
+		var fl := StyleBoxFlat.new()
+		fl.bg_color = Color("e8a24a") if engine.den_hp > 35.0 else Color("ff4a3a")
+		fl.set_corner_radius_all(5)
+		c.draw_style_box(fl, Rect2(dx, dy, maxf(10.0, dw * clampf(engine.den_hp / 100.0, 0.0, 1.0)), 10))
+		c.draw_string(font, Vector2(dx, dy + 28), tr("Den"), HORIZONTAL_ALIGNMENT_CENTER, dw, 16, Color(1, 1, 1, 0.9))
 	if wheel_open:
 		_draw_wheel(c)
 	if banner_t > 0.0 and banner != "":
 		var a := clampf(banner_t, 0.0, 1.0)
-		var by := size.y * 0.36
-		c.draw_string_outline(font, Vector2(24, by), banner, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 30, 12, Color(0.02, 0.04, 0.1, 0.9 * a))
-		c.draw_string(font, Vector2(24, by), banner, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 30, Color(1, 1, 1, a))
+		var by := size.y * 0.28
+		var bx := maxf(60.0, size.x * 0.16)
+		c.draw_multiline_string_outline(font, Vector2(bx, by), banner, HORIZONTAL_ALIGNMENT_CENTER, size.x - bx * 2.0, 26, 4, 10, Color(0.02, 0.04, 0.1, 0.9 * a))
+		c.draw_multiline_string(font, Vector2(bx, by), banner, HORIZONTAL_ALIGNMENT_CENTER, size.x - bx * 2.0, 26, 4, Color(1, 1, 1, a))
+
+## The one thing always on screen: a wolf howling at the moon. The ring round the moon is the hero's
+## health, the thin ring inside it the stamina (it shows only while it is not full). Paws beside it
+## are the pack's hunger, five paws = fed; they show when hunger changes or runs low.
+func _draw_emblem(c: CanvasItem, at: Vector2, r: float) -> void:
+	var h: Dictionary = engine.hero
+	var hf: float = clampf(h.hp / h.max_hp, 0.0, 1.0)
+	var sf: float = clampf(h.stam / h.max_stam, 0.0, 1.0)
+	c.draw_circle(at, r + 7.0, Color(0.02, 0.04, 0.07, 0.5))
+	var moon := Color("f4f1de").lerp(Color("ff9a86"), clampf(1.0 - hf * 2.0, 0.0, 1.0))
+	c.draw_circle(at, r - 9.0, Color(moon, 0.92))
+	# (The Landing's sitting howler was a speck at this size: a head thrown back reads at a glance.)
+	var hk := (r - 9.0) * 0.86
+	var head := PackedVector2Array()
+	for q in [Vector2(-0.45, 0.98), Vector2(-0.6, 0.3), Vector2(-0.5, -0.12), Vector2(-0.56, -0.52), Vector2(-0.24, -0.3),
+			Vector2(0.02, -0.52), Vector2(0.52, -1.02), Vector2(0.7, -0.94), Vector2(0.66, -0.8), Vector2(0.26, -0.44),
+			Vector2(0.6, -0.6), Vector2(0.56, -0.44), Vector2(0.28, -0.1), Vector2(0.42, 0.98)]:
+		head.append(at + Vector2(-2, 1) + q * hk)
+	c.draw_colored_polygon(head, Color(0.03, 0.05, 0.09))
+	c.draw_arc(at, r, 0.0, TAU, 40, Color(1, 1, 1, 0.13), 5.0, true)
+	var hc := Color("ff6a5a") if hf > 0.3 else Color("ff6a5a").lerp(Color.WHITE, 0.4 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 110.0)))
+	if hf > 0.005:
+		c.draw_arc(at, r, -PI / 2.0, -PI / 2.0 + TAU * hf, 40, hc, 5.0, true)
+	if sf < 0.995:
+		c.draw_arc(at, r - 6.5, -PI / 2.0, -PI / 2.0 + TAU * sf, 32, Color("ffd24a") if sf > 0.2 else Color("ff9a4a"), 3.0, true)
+	var hungry: float = engine.hunger
+	var pa: float = maxf(clampf(hunger_t, 0.0, 1.0), 1.0 if hungry < 45.0 else 0.0)
+	pa = maxf(pa, _focus())
+	if pa > 0.02 and USE_3D and world != null:
+		var paw: Texture2D = world.air.paw_texture()
+		var full := int(ceil(hungry / 20.0))
+		var low := hungry < 25.0
+		for i in 5:
+			var q := at + Vector2(r + 22.0 + i * 24.0, r - 16.0)
+			var col := Color(1, 1, 1, 0.22 * pa)
+			if i < full:
+				col = Color(Color("ff6a4a") if low else Color("ffd98a"), pa * (0.6 + 0.4 * sin(Time.get_ticks_msec() / 130.0) if low else 1.0))
+			c.draw_texture_rect(paw, Rect2(q - Vector2(10, 10), Vector2(20, 20)), false, col)
 
 ## A rounded bar on a dark track, a light top half for gloss; it pulses when low.
 func _bar(c: CanvasItem, x: float, y: float, bw: float, label: String, f: float, col: Color) -> void:
@@ -1554,8 +1725,14 @@ func _bar(c: CanvasItem, x: float, y: float, bw: float, label: String, f: float,
 		c.draw_style_box(fl, Rect2(x + 104, y + 1, maxf(14.0, (bw - 104) * ff), 16))
 		c.draw_rect(Rect2(x + 110, y + 3, maxf(2.0, (bw - 104) * ff - 12.0), 5), Color(1, 1, 1, 0.22))
 
+## The map as its own node, so it can fade in with Sense.
+func _draw_minimap_ctl() -> void:
+	if (not started and not engine.is_over()) or engine.terrain == null:
+		return
+	_draw_minimap(minimap, Vector2(6, 6))
+
 func _draw_minimap(c: CanvasItem, at: Vector2) -> void:
-	var w := 220.0
+	var w := 170.0
 	var hgt: float = w * float(engine.H) / float(engine.W)
 	c.draw_style_box(_panel(), Rect2(at - Vector2(6, 6), Vector2(w + 12, hgt + 12)))
 	c.draw_rect(Rect2(at, Vector2(w, hgt)), Color(0.03, 0.04, 0.06))
@@ -1749,15 +1926,23 @@ func _help_meal() -> bool:
 # ---------- painted look (2026-11-25 visual overhaul) ----------
 
 ## A place name on a soft dark plate.
-func _place_label(c: CanvasItem, at: Vector2, t: String, k: float) -> void:
+func _place_label(c: CanvasItem, at: Vector2, t: String, k: float, a: float = 1.0) -> void:
+	if a <= 0.02 or at.x < -9000.0:
+		return
 	var font := ThemeDB.fallback_font
 	var fs := int(clampf(22.0 * k, 14.0, 26.0))
 	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.05, 0.06, 0.55)
+	sb.bg_color = Color(0.03, 0.05, 0.06, 0.55 * a)
 	sb.set_corner_radius_all(10)
 	c.draw_style_box(sb, Rect2(at - Vector2(w / 2.0, fs * 0.9), Vector2(w, fs * 1.4)))
-	c.draw_string(font, at + Vector2(-w / 2.0, fs * 0.25), t, HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(1, 0.96, 0.86))
+	c.draw_string(font, at + Vector2(-w / 2.0, fs * 0.25), t, HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(1, 0.96, 0.86, a))
+
+## A place's name shows while Sense is on, and when the hero stands close to it.
+func _label_alpha(p: Vector2) -> float:
+	if not USE_3D:
+		return 1.0
+	return maxf(_focus(), clampf(1.0 - (engine.hero.p.distance_to(p) - 500.0) / 300.0, 0.0, 1.0))
 
 ## The HUD's panel look: dark glass, a thin warm rim, a drop shadow.
 func _panel() -> StyleBoxFlat:
@@ -1816,7 +2001,15 @@ func _update_fx(delta: float, h: Dictionary) -> void:
 		if print_t <= 0.0 and spd > 90.0:
 			print_t = 0.16
 			var side := 1.0 if int(engine.time * 6.0) % 2 == 0 else -1.0
-			prints.append([h.p + (h.v as Vector2).orthogonal().normalized() * 5.0 * side, 0.0, side])
+			if USE_3D and world != null:
+				# Real paw prints pressed into the snow, for the hero and the pack.
+				var sc: float = float(E.STAGES[engine.stage].scale)
+				world.air.add_track(h.p + (h.v as Vector2).orthogonal().normalized() * 9.0 * side, h.v, 0.3 * sc)
+				for w in engine.pack:
+					if w.down_t <= 0.0 and (w.v as Vector2).length() > 90.0:
+						world.air.add_track(w.p + (w.v as Vector2).orthogonal().normalized() * 9.0 * -side, w.v, 0.28)
+			else:
+				prints.append([h.p + (h.v as Vector2).orthogonal().normalized() * 5.0 * side, 0.0, side])
 		for q in prints:
 			q[1] += delta
 		prints = prints.filter(func(q): return q[1] < 9.0)
@@ -1829,7 +2022,7 @@ func _update_fx(delta: float, h: Dictionary) -> void:
 	if fx.size() > 220:
 		fx = fx.slice(fx.size() - 220)
 	# The air: leaves and seed fluff riding a slow breeze, in screen space.
-	if motes.is_empty() and size.x > 0.0:
+	if motes.is_empty() and size.x > 0.0 and not USE_3D:
 		for i in 34:
 			motes.append([Vector2(randf() * size.x, randf() * size.y), Vector2(randf_range(18, 40), randf_range(6, 18)), randf() * TAU, i % 3 == 0])
 	_update_snow(delta)
@@ -1892,8 +2085,10 @@ func _draw_atmo() -> void:
 	var c := atmo
 	var soft := Art.tex("soft", 0)
 	var cold: bool = str(engine.weather) != ""
-	if not cold:
-		c.draw_texture_rect(soft, Rect2(Vector2(-size.x * 0.5, -size.y * 0.6), size * 1.3), false, Color(1.0, 0.86, 0.6, 0.10))
+	var sky_id: String = str(world.look.get("id", "day")) if (USE_3D and world != null) else "day"
+	if not cold and sky_id != "night" and sky_id != "overcast":
+		# The low sun of dawn and dusk warms the picture more than noon does.
+		c.draw_texture_rect(soft, Rect2(Vector2(-size.x * 0.5, -size.y * 0.6), size * 1.3), false, Color(1.0, 0.86, 0.6, 0.10 if sky_id == "day" else 0.17))
 	if str(engine.weather) == "blizzard":
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.84, 0.9, 0.97, 0.3))
 	for f in flakes:

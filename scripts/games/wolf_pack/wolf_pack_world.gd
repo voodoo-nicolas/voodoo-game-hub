@@ -38,6 +38,7 @@ uniform vec3 sun_color : source_color;
 uniform vec3 cloud_color : source_color;
 uniform float cloud_amt = 0.45;
 uniform float stars = 0.0;
+uniform float moon = 0.0;
 uniform sampler2D cloud_tex : repeat_enable, filter_linear;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void sky() {
@@ -45,6 +46,8 @@ void sky() {
 	vec3 col = mix(horizon_color, top_color, pow(clamp(d.y, 0.0, 1.0), 0.5));
 	float s = max(dot(d, LIGHT0_DIRECTION), 0.0);
 	col += sun_color * (pow(s, 6.0) * 0.25 + pow(s, 90.0) * 0.8);
+	// A night's light is a full moon: a crisp disc with a halo.
+	col += vec3(0.96, 0.95, 0.86) * (smoothstep(0.99905, 0.99925, s) + pow(s, 700.0) * 0.5) * moon;
 	if (d.y > 0.0) {
 		if (stars > 0.0) {
 			vec2 g = d.xz / (d.y + 0.4) * 70.0;
@@ -198,6 +201,23 @@ const COATS := [["80837b", "c2c4ba"], ["4a4c52", "7d8086"], ["cfc8b6", "f1ede2"]
 const COAT_RIVAL := ["3a3230", "6a5d56"]
 const COAT_BOSS := ["1d1c20", "45434a"]
 
+## Skies (2026-12-13, owner: "haze, mist, fog... make the graphics better"): a mission's "sky" key picks the
+## hour. Keys left out keep the map type's daylight. sun = the light's turn in degrees (pitch, yaw),
+## fog0 / fog1 = where the haze begins and where it is solid (m), mist = how much mist lies in the low
+## ground (0..1), motes = what drifts in the air (wolf_pack_air.gd), dark = a night (pale prints, glowing eyes).
+const SKIES := {
+	"day": {},
+	"dawn": {"top": "5f86bd", "hor": "f6cfae", "fog": "ecd3bf", "sun_c": "ffd2a2", "cloud": "ffe3d2", "cl": 0.5, "energy": 1.0, "amb": 0.55,
+		"sun": Vector2(-15, -118), "fog0": 16.0, "fog1": 105.0, "mist": 0.95, "mist_color": "fbe9dc", "motes": ["pollen"]},
+	"dusk": {"top": "33447c", "hor": "f2a468", "fog": "d9a682", "sun_c": "ffb070", "cloud": "f4b494", "cl": 0.45, "energy": 1.05, "amb": 0.5,
+		"sun": Vector2(-12, 128), "fog0": 24.0, "fog1": 125.0, "mist": 0.4, "mist_color": "f6c9a8", "motes": ["fireflies", "pollen"]},
+	"overcast": {"top": "8794a0", "hor": "c6cdd0", "fog": "bfc8ca", "sun_c": "e9eef2", "cloud": "aeb7bd", "cl": 0.9, "energy": 0.6, "amb": 0.85,
+		"sun": Vector2(-60, -135), "fog0": 9.0, "fog1": 78.0, "mist": 1.0, "mist_color": "dfe6e8", "motes": ["leaves"]},
+	"night": {"top": "060a1a", "hor": "1b2846", "fog": "121b30", "sun_c": "a9bcff", "cloud": "26324e", "cl": 0.4, "energy": 0.5, "amb": 0.55,
+		"sun": Vector2(-27, -150), "fog0": 30.0, "mist": 0.6, "mist_color": "5f7096", "motes": ["fireflies"], "dark": true, "stars": 1.0},
+}
+const Air = preload("res://scripts/games/wolf_pack/wolf_pack_air.gd")
+
 var game                       # wolf_pack_game.gd (for the map and settings)
 var cam: Camera3D
 var sun: DirectionalLight3D
@@ -221,6 +241,9 @@ var cam_pos := Vector3.ZERO
 var cam_look := Vector3.ZERO
 var _warm := false              # badlands: every plant and rock is tinted dry and warm
 var draws_mud := true          # the game skips its flat mud drawing when the world lays mud on the ground
+var air: Node3D                # wolf_pack_air.gd: mist, motes, the scent plume, paw prints
+var look := {}                 # this mission's sky (see SKIES)
+var _sat := 1.05               # colour strength now (Sense drains it: the nose takes over from the eyes)
 
 func setup(g) -> void:
 	game = g
@@ -274,6 +297,9 @@ func setup(g) -> void:
 	cam.far = 420.0
 	add_child(cam)
 	cam.current = true
+	air = Air.new()
+	add_child(air)
+	air.setup(self)
 
 # ---------- building a map ----------
 
@@ -296,8 +322,7 @@ func rebuild() -> void:
 	land = Node3D.new()
 	add_child(land)
 	var t = game.engine.terrain
-	var night: bool = bool(game.engine.mapd.get("night", false)) or game.engine.mission.has("waves")
-	_mood(t.snowy, night)
+	_mood(t.snowy, sky_id())
 	_build_ground(t)
 	_build_rim(t)
 	_build_water(t)
@@ -305,11 +330,23 @@ func rebuild() -> void:
 	_build_scenery(t)
 	_build_places(t)
 	_spawn_foxes(t)
+	air.rebuild(look)
 	var h: Dictionary = game.engine.hero
 	cam_yaw = atan2(h.face.x, h.face.y)
 	snap()
 
-func _mood(snowy: bool, night: bool) -> void:
+## Which sky this mission is played under: its own "sky", else night for night maps and raids, else day.
+func sky_id() -> String:
+	var e = game.engine
+	var id := str(e.mission.get("sky", e.mapd.get("sky", "")))
+	if not SKIES.has(id):
+		id = "night" if (bool(e.mapd.get("night", false)) or e.mission.has("waves")) else "day"
+	return id
+
+func is_dark() -> bool:
+	return bool(look.get("dark", false))
+
+func _mood(snowy: bool, sky: String) -> void:
 	var top := Color("3f7fc8")
 	var hor := Color("cfe2ee")
 	var fog := Color("c3d6e2")
@@ -318,30 +355,66 @@ func _mood(snowy: bool, night: bool) -> void:
 	var energy := 1.1
 	var amb := 0.6
 	var cl := 0.4
+	var mist := 0.22
+	var motes: Array = ["pollen"]
+	var ty := _type()
 	if snowy:
 		top = Color("6f8db0"); hor = Color("d6e0ea"); fog = Color("cbd7e4"); cl = 0.62; energy = 0.9; amb = 0.42
-	match _type():
+		mist = 0.3
+		motes = []
+	match ty:
 		"marsh":
 			top = Color("6f8f9c"); hor = Color("cdd6cf"); fog = Color("b9c6bd"); cl = 0.6; energy = 1.05
+			mist = 0.8
 		"badlands":
 			top = Color("4a86c4"); hor = Color("ecd9b8"); fog = Color("e2cfae"); sun_c = Color("ffe6c0"); cl = 0.3
-	if night:
-		top = Color("060a1a"); hor = Color("1b2846"); fog = Color("121b30"); sun_c = Color("a9bcff"); cloud = Color("26324e")
-		energy = 0.5; amb = 0.55; cl = 0.4
+			mist = 0.0
+		"valleys":
+			motes = ["pollen", "leaves"]
+			mist = 0.3
+	var sk: Dictionary = SKIES[sky]
+	look = {"id": sky, "dark": bool(sk.get("dark", false)), "mist_color": fog.lerp(Color.WHITE, 0.55)}
+	if sk.has("top"):
+		top = Color(str(sk.top)); hor = Color(str(sk.hor)); fog = Color(str(sk.fog)); sun_c = Color(str(sk.sun_c)); cloud = Color(str(sk.cloud))
+		energy = float(sk.energy); amb = float(sk.amb); cl = float(sk.cl)
+		look.mist_color = Color(str(sk.mist_color))
+		if snowy and not look.dark:
+			# Snow under a coloured sky: keep the cold in it.
+			fog = fog.lerp(Color("cbd7e4"), 0.45)
+			energy *= 0.9
+	if sk.has("mist"):
+		mist = maxf(float(sk.mist), mist) if ty == "marsh" else float(sk.mist)
+		if ty == "badlands":
+			mist *= 0.35
+	if sk.has("motes"):
+		motes = (sk.motes as Array).duplicate()
+		if ty == "badlands":
+			motes = ["embers"]
+		if snowy:
+			motes.erase("pollen")
+			motes.erase("leaves")
+			motes.erase("fireflies")
+	if str(game.engine.weather) == "blizzard":
+		mist = 1.0
+	look.mist = mist
+	look.motes = motes
 	sky_mat.set_shader_parameter("top_color", top)
 	sky_mat.set_shader_parameter("horizon_color", hor)
 	sky_mat.set_shader_parameter("sun_color", sun_c)
 	sky_mat.set_shader_parameter("cloud_color", cloud)
 	sky_mat.set_shader_parameter("cloud_amt", cl)
-	sky_mat.set_shader_parameter("stars", 1.0 if night else 0.0)
+	sky_mat.set_shader_parameter("stars", float(sk.get("stars", 0.0)))
+	sky_mat.set_shader_parameter("moon", 1.0 if look.dark else 0.0)
 	env.fog_light_color = fog
-	# Depth fog: clear near the pack, hazy only where the forest stops being drawn.
+	# Depth fog: clear near the pack, hazy only where the forest stops being drawn (nearer under a heavy sky).
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 30.0 if night else 45.0
-	env.fog_depth_end = VIS_FAR + 30.0
+	env.fog_depth_begin = float(sk.get("fog0", 45.0))
+	env.fog_depth_end = float(sk.get("fog1", VIS_FAR + 30.0))
 	env.fog_density = 1.0
 	sun.light_color = sun_c
 	sun.light_energy = energy
+	var sr: Vector2 = sk.get("sun", Vector2(-46, -135))   # from the top-left, like the 2D look
+	sun.rotation_degrees = Vector3(sr.x, sr.y, 0)
 	env.ambient_light_energy = amb
 
 ## Ground height in metres: the map's height plus small bumps (none in water, so beds stay under the sheet).
@@ -816,6 +889,11 @@ func _build_places(t) -> void:
 		spire.scale.z *= 0.55
 	_prop("Rock_1" if not t.snowy else "Rock_Snow_1", lm + Vector2(-110, 70), 1.8, 1.0)
 	_prop("Rock_3" if not t.snowy else "Rock_Snow_3", lm + Vector2(100, 60), 1.4, 2.0)
+	# Scent posts: an old stump the wolves mark (the game hangs a paw over it).
+	var pi := 0
+	for po in game.engine.posts:
+		_prop("TreeStump_Snow" if t.snowy else "TreeStump_Moss" if not _warm else "TreeStump", po.p, 0.95, pi * 1.9)
+		pi += 1
 
 ## One model standing on the ground at p, hgt metres tall.
 func _prop(name: String, p: Vector2, hgt: float, yaw: float) -> Node3D:
@@ -1013,7 +1091,7 @@ func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, del
 
 func _sync_animals(delta: float) -> void:
 	var e = game.engine
-	var night: bool = bool(e.mapd.get("night", false)) or e.mission.has("waves")
+	var night: bool = is_dark()
 	# Wolves: the pack, the hero, then rivals; the list grows when raiders come.
 	var want: Array = []
 	var ci := 1
@@ -1144,6 +1222,12 @@ func tick(delta: float, view: int, zoom: float) -> void:
 		return
 	_sync_animals(delta)
 	_camera(delta, view, zoom)
+	air.tick(delta)
+	# Sense: the colours drain (the eyes step back) and the scent in the air is what stands out.
+	var want_sat: float = lerpf(1.05, 0.3, air.sense_amount())
+	if absf(want_sat - _sat) > 0.002:
+		_sat = want_sat
+		env.adjustment_saturation = _sat
 
 func _camera(delta: float, view: int, zoom: float) -> void:
 	var h: Dictionary = game.engine.hero
