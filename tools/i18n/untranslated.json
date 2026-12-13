@@ -1049,6 +1049,10 @@
  "Game speed: x%s": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
+ "GeometryInstance3D": [
+  "scripts\\games\\star_runner\\star_runner_world.gd",
+  "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
+ ],
  "Glints": [
   "scripts\\common\\hub_fx.gd"
  ],
@@ -1812,6 +1816,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Shift": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
+ ],
  "Shirt": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -2015,6 +2022,9 @@
  "WAVE n CLEARED": [
   "scripts\\games\\sky_archers\\sky_archers_game.gd"
  ],
+ "WOLF_TOUCH": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
+ ],
  "Walk": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -2165,6 +2175,9 @@
  "aaaaaaaaeeeeeeeeeeeeeeeeeeee....eeeeABeAAeee..eeeeeeeeeeeeeeeeeeaaaaaaaaaaaaaaaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "ac%d": [
+  "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
+ ],
  "after-1B": [
   "scripts\\games\\ink_ninja\\cutscene.gd"
  ],
@@ -2207,6 +2220,9 @@
  ],
  "boss%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+ ],
+ "bridge_rune%d%s": [
+  "scripts\\games\\star_runner\\star_runner_world.gd"
  ],
  "c_<id>#<n>": [
   "scripts\\common\\achievements.gd"
@@ -2740,9 +2756,15 @@
  "mailto:%s?subject=%s&body=%s": [
   "scripts\\hub\\options_screen.gd"
  ],
+ "make more prey": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "make the bosses harder": [
   "scripts\\games\\evolution\\evolution_boss.gd",
   "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
+ "make the map bigger": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
  ],
  "mateIn1": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
@@ -2800,6 +2822,9 @@
  ],
  "not a pack": [
   "scripts\\common\\catalog.gd"
+ ],
+ "only when you hit sense, and few seconds later": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
  "oollllkkkmmmmmeeeeeeeee.eeeeemmmmmkkllliiiiddddaaanuuqqqqqqssssBaabddddffcjjiolk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -3131,6 +3156,9 @@
  "road_paths = ": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
+ "rock_core%d%s": [
+  "scripts\\games\\star_runner\\star_runner_world.gd"
+ ],
  "sea/%s.webp": [
   "scripts\\games\\wilson\\wilson_world.gd"
  ],
@@ -3305,6 +3333,9 @@
  ],
  "spend DNA on Growth": [
   "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
+ "spire_tip%d%s": [
+  "scripts\\games\\star_runner\\star_runner_world.gd"
  ],
  "sssssssssssssssssssssssssssssssssss..........aaaaaAA....eeeeeessssssssssssssssaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"

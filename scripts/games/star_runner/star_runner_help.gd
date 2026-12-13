@@ -15,9 +15,9 @@ const HOW := [
 	"The Bomb button fires your special: 💥 Nova clears everything ahead, ⚡ EMP freezes enemies and stuns the boss, 🚀 Swarm launches homing missiles, 🛡 Barrier makes you untouchable and lets you ram. You get 3 charges, one more after every stage (up to 5).",
 	"Losing a ship costs one weapon level and the timed powers.",
 	"After about 50 seconds the stage's boss arrives: the Core, the Carrier (launches drones and mines) or the Hydra (three heads, dives at you). Each gets angrier as its armour drops. Empty its armour bar to clear the stage: a big bonus, more for shield left.",
-	"Each stage is faster and busier: a street canyon between the towers of a neon megacity, the skyline half-way up the towers, a rock belt over the roofs, then deep space high above it, and round again.",
+	"Each stage is faster and busier, and on another world: red dunes, an ice moon, a lava world, a jungle moon, a crystal world. You fly a canyon between rock spires, then through the mesas under stone arches, then a rock belt high above the land, then in orbit, and round again.",
 	"🕹 Retro look (under More on the Landing) switches to the Classic flat look and back; the game itself is the same.",
-	"Skull Mode (Options) brings green haze and bats over the city.",
+	"Skull Mode (Options) turns the glow green and violet and sends bats across the sky.",
 	"⏸ pauses; Resume on the Home screen keeps your score, ships and bombs and restarts that stage.",
 ]
 const TIPS := [

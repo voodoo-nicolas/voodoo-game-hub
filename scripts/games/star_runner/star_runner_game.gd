@@ -3,8 +3,9 @@ extends Control
 ## Star Runner: a neon rail shooter. Drag anywhere to steer; the ship
 ## fires on its own. Fly through rings, dodge towers and rocks, shoot
 ## down squadrons and beat the boss at the end of each stage.
-## Reloaded (owner 2026-12-02): the same game flown through Ball Run's neon megacity
-## in 3D (star_runner_world.gd: street canyon, lit towers, glyph signs, traffic, rain).
+## Reloaded (owner 2026-12-02): the same game in 3D (star_runner_world.gd). Since 2026-12-13
+## (owner: "star runner should be on different planets") over five alien worlds, one per
+## stage: valleys, mesas, asteroid belts and orbit; the neon city went to Sky Strike.
 ## 🕹 Retro look (More) brings back the Classic 2D drawing; the choice is remembered.
 
 const SrEngine = preload("res://scripts/games/star_runner/star_runner_engine.gd")
@@ -33,6 +34,8 @@ const ROCK := Color("3a8cff")
 const RING := Color("7dff3a")
 const SHOT := Color("ffae2b")
 const LOOK_NAMES := {"planet": "Neon planet", "skyline": "Skyline", "belt": "Rock belt", "space": "Deep space"}
+## Reloaded (planets, 2026-12-13): the same stage looks over each world.
+const WORLD_LOOKS := {"planet": "Canyon run", "skyline": "Through the mesas", "belt": "Rock belt", "space": "In orbit"}
 const LOOK_COLORS := {"planet": Color("9b4dff"), "skyline": Color("ff7a2b"), "belt": Color("3a8cff"), "space": Color("ff2bd6")}
 ## Power-ups (owner 2026-12-02): what the banner says when one is picked up.
 const POWER_NAMES := {"w_twin": "Twin lasers", "w_spread": "Spread shot", "w_pulse": "Pulse cannon",
@@ -63,12 +66,12 @@ var sparks: Array = []        # [screen pos, vel, life, color]
 var stars: Array = []         # [x, y, z]
 var anim_t: float = 0.0
 var nebula: ImageTexture
-var city_view := true         # Reloaded 3D city; false = Retro (Classic 2D) look
+var city_view := true         # Reloaded 3D worlds (the name is from the city days); false = Retro (Classic 2D) look
 var skin := "classic"
 var world
 var view_box: SubViewportContainer
 var backdrop: Control
-var drops: Array = []         # rain: [pos, speed, length]
+var drops: Array = []         # weather bits: [pos, speed, length, phase]
 var bats: Array = []          # Skull Mode: [pos, vel, phase]
 
 var field: Control
@@ -305,6 +308,10 @@ func _begin() -> void:
 	_update_hud()
 
 func _stage_banner() -> void:
+	if city_view and world:
+		# Reloaded: which world, and how you fly it.
+		_show_banner(tr("Stage %d") % engine.stage + " · " + tr(world.planet_name()) + "\n" + tr(WORLD_LOOKS[engine.look()]), 2.6)
+		return
 	_show_banner(tr("Stage %d") % engine.stage + " · " + tr(LOOK_NAMES[engine.look()]))
 
 func _show_banner(text: String, t: float = 2.2) -> void:
@@ -1016,7 +1023,7 @@ func _help_shield() -> bool:
 	_sfx("powerup")
 	return true
 
-# ---------- Reloaded: the 3D city look (owner 2026-12-02) ----------
+# ---------- Reloaded: the 3D look (owner 2026-12-02; planets since 2026-12-13) ----------
 
 func _apply_look() -> void:
 	if view_box:
@@ -1028,7 +1035,7 @@ func _toggle_look() -> void:
 	city_view = not city_view
 	SaveUtil.write(LOOK_PATH, {"city": city_view})
 	_apply_look()
-	_show_banner(tr("Reloaded: neon city") if city_view else tr("Retro look"), 1.5)
+	_show_banner(tr("Reloaded: alien worlds") if city_view else tr("Retro look"), 1.5)
 	field.queue_redraw()
 
 func _set_skin(name_: String) -> void:
@@ -1039,20 +1046,44 @@ func _set_skin(name_: String) -> void:
 func _current_skin() -> String:
 	return skin
 
-## Rain over the city (Skull Mode: lighter rain and bats). Batched multilines: cheap.
+## Weather of the world on screen (owner 2026-12-13, planets): dust blowing across the
+## dunes, snow on the ice moon, embers rising off the lava, spores drifting on the jungle
+## moon, sparkles on the crystal world; none high up. Skull Mode adds bats. Batched
+## multilines: cheap. Per kind: direction, speed, streak length, count, colour, wobble.
+const WEATHER := {
+	"dust": {"dir": Vector2(-1.0, 0.18), "speed": [500.0, 900.0], "len": [10.0, 26.0], "n": 90, "col": Color(1.0, 0.75, 0.5), "wob": 0.0},
+	"snow": {"dir": Vector2(-0.25, 1.0), "speed": [90.0, 220.0], "len": [2.0, 5.0], "n": 110, "col": Color(0.92, 0.97, 1.0), "wob": 40.0},
+	"embers": {"dir": Vector2(0.15, -1.0), "speed": [60.0, 170.0], "len": [3.0, 7.0], "n": 70, "col": Color(1.0, 0.55, 0.15), "wob": 50.0},
+	"spores": {"dir": Vector2(0.4, -0.3), "speed": [20.0, 60.0], "len": [2.0, 4.0], "n": 60, "col": Color(0.6, 1.0, 0.6), "wob": 30.0},
+	"sparkle": {"dir": Vector2(0.0, 1.0), "speed": [15.0, 40.0], "len": [2.0, 6.0], "n": 50, "col": Color(0.9, 0.7, 1.0), "wob": 0.0},
+}
+var weather_kind := ""
+
 func _tick_weather(dt: float) -> void:
 	var s := field.size
 	if s.x <= 0.0:
 		return
-	var want := 120 if skin != "voodoo" else 60
+	var kind: String = world.weather() if world else ""
+	if kind != weather_kind:
+		weather_kind = kind
+		drops.clear()
+	var w: Dictionary = WEATHER.get(kind, {})
+	var want: int = 0 if w.is_empty() else int(w.n) / (2 if skin == "voodoo" else 1)
 	while drops.size() < want:
-		drops.append([Vector2(randf() * s.x, randf() * s.y), randf_range(900.0, 1500.0), randf_range(14.0, 30.0)])
+		drops.append([Vector2(randf() * s.x, randf() * s.y), randf_range(w.speed[0], w.speed[1]), randf_range(w.len[0], w.len[1]), randf() * TAU])
 	while drops.size() > want:
 		drops.pop_back()
-	for d in drops:
-		d[0] += Vector2(-0.2 * float(d[1]), float(d[1])) * dt
-		if d[0].y > s.y or d[0].x < -20.0:
-			d[0] = Vector2(randf() * (s.x + 200.0), -randf() * 60.0)
+	if not w.is_empty():
+		var dir: Vector2 = (w.dir as Vector2).normalized()
+		var wob: float = w.wob
+		for d in drops:
+			d[0] += dir * float(d[1]) * dt + Vector2(sin(anim_t * 1.7 + float(d[3])) * wob * dt, 0.0)
+			if d[0].y > s.y + 20.0 or d[0].y < -20.0 or d[0].x < -40.0 or d[0].x > s.x + 40.0:
+				# Back in from the side the weather comes from.
+				if absf(dir.x) > absf(dir.y):
+					d[0] = Vector2(s.x + randf() * 40.0 if dir.x < 0.0 else -randf() * 40.0, randf() * s.y)
+				else:
+					d[0] = Vector2(randf() * s.x, -randf() * 20.0 if dir.y > 0.0 else s.y + randf() * 20.0)
 	if skin == "voodoo":
 		while bats.size() < 7:
 			bats.append([Vector2(randf() * s.x, randf_range(s.y * 0.05, s.y * 0.4)), Vector2(randf_range(-160, 160), randf_range(-20, 20)), randf() * TAU])
@@ -1067,20 +1098,28 @@ func _tick_weather(dt: float) -> void:
 		bats.clear()
 
 func _draw_weather(c: Control, s: Vector2) -> void:
-	if not drops.is_empty():
+	var w: Dictionary = WEATHER.get(weather_kind, {})
+	if not drops.is_empty() and not w.is_empty():
 		var near := PackedVector2Array()
 		var far := PackedVector2Array()
-		var dir := Vector2(-0.2, 1.0).normalized()
+		var dir: Vector2 = (w.dir as Vector2).normalized()
+		var twinkle := weather_kind == "sparkle"
 		for i in drops.size():
 			var p: Vector2 = drops[i][0]
-			var tip: Vector2 = p - dir * float(drops[i][2])
+			var ln: float = float(drops[i][2])
+			if twinkle:
+				ln *= 0.5 + 0.5 * sin(anim_t * 5.0 + float(drops[i][3]))
+				near.append_array([p - Vector2(ln, 0), p + Vector2(ln, 0), p - Vector2(0, ln), p + Vector2(0, ln)])
+				continue
+			var tip: Vector2 = p - dir * ln
 			if i % 3 == 0:
 				near.append_array([p, tip])
 			else:
 				far.append_array([p, tip * 0.6 + p * 0.4])
-		var rc := Color(0.6, 0.85, 1.0) if skin != "voodoo" else Color(0.7, 1.0, 0.7)
-		c.draw_multiline(far, Color(rc, 0.16), 1.0)
-		c.draw_multiline(near, Color(rc, 0.3), 2.0)
+		var rc: Color = w.col if skin != "voodoo" else (w.col as Color).lerp(Color(0.7, 1.0, 0.7), 0.5)
+		if not far.is_empty():
+			c.draw_multiline(far, Color(rc, 0.3), 1.5)
+		c.draw_multiline(near, Color(rc, 0.55), 2.5)
 	if not bats.is_empty():
 		var wings := PackedVector2Array()
 		for b in bats:

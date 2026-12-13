@@ -11555,6 +11555,39 @@
    "url": "https://quaternius.com/packs/spaceships.html",
    "date": "2026-12-13",
    "processed_by": "FBX converted to .glb with Godot 4.7.2 (the same files as games/hover_duel/models)"
+  },
+  {
+   "file": "games/sky_raider/models/",
+   "what": "Sky Strike RELOADED: the player's jet (Spaceship3)",
+   "source": "Spaceships (owner's copy D:/Dev/3d/quaternius/spaceships)",
+   "url": "https://quaternius.com/packs/spaceships.html",
+   "processed_by": "the same file as games/the_runner/models/Spaceship3.glb (FBX converted to .glb with Godot 4.7.2)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-13"
+  },
+  {
+   "file": "games/star_runner/models/",
+   "what": "Star Runner Reloaded: the player's ship and wingmen (Omen)",
+   "source": "Ultimate Spaceships (owner's copy D:/Dev/3d/quaternius/ultimatespaceships)",
+   "url": "https://quaternius.com/packs/ultimatespaceships.html",
+   "processed_by": "the same files as games/the_runner/models/Omen.glb + Omen_Omen_Orange.webp (gltf-transform optimize: textures 512 px WebP)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-13"
+  },
+  {
+   "file": "games/star_runner/models/",
+   "what": "Star Runner Reloaded: boulders, asteroids and rock arches (Rock_1, Rock_4, Rock_6)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "processed_by": "unchanged",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-13"
   }
  ]
 }
