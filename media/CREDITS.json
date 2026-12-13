@@ -10959,6 +10959,61 @@
    "url": "",
    "date": "2026-12-08",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "games/wolf_pack/models/",
+   "what": "Stonewater 3D animals (Wolf, Stag = elk bulls, Deer = cows / calves / deer, Bull = bison) with walk, gallop, idle and death animations",
+   "source": "Ultimate Animated Animals (owner's copy D:/Dev/3d/quaternius/ultimateanimatedanimals)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+   "date": "2026-12-12",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/wolf_pack/models/",
+   "what": "Stonewater 3D scenery: pines, leafy trees, bushes, rocks (plain, mossy, snowy), stump, log",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "date": "2026-12-12",
+   "processed_by": "FBX converted to .glb with Godot 4.7.2 (FBXDocument -> GLTFDocument)"
+  },
+  {
+   "file": "games/hover_duel/models/",
+   "what": "Thrust 3D ground marks: leafy trees, pines, rocks, cacti",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "date": "2026-12-12",
+   "processed_by": "FBX converted to .glb with Godot 4.7.2"
+  },
+  {
+   "file": "games/hover_duel/models/",
+   "what": "Thrust ships: Striker, Spitfire, Dispatcher, Insurgent, Imperial, Challenger, Zenith, Executioner, Omen",
+   "source": "Ultimate Spaceships (owner's copy D:/Dev/3d/quaternius/ultimatespaceships)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatespaceships.html",
+   "date": "2026-12-12",
+   "processed_by": "gltf-transform optimize: textures 512 px WebP"
+  },
+  {
+   "file": "games/hover_duel/models/",
+   "what": "Thrust ships: Spaceship, Spaceship2, Spaceship3",
+   "source": "Spaceships (owner's copy D:/Dev/3d/quaternius/spaceships)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/spaceships.html",
+   "date": "2026-12-12",
+   "processed_by": "FBX converted to .glb with Godot 4.7.2"
   }
  ]
 }

@@ -31,6 +31,12 @@ const SAVE_PATH := "user://wolf_pack_save.json"
 const CAMP_PATH := "user://wolf_pack_campaign.json"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
 const Art = preload("res://scripts/games/wolf_pack/wolf_pack_art.gd")
+## The 3D world (owner 2026-12-12: not 2D top-down any more). The 2D drawing code stays for the
+## overlays (marks, trail, HUD), projected through world.screen_xy(); the painted sprites are unused.
+const WpWorld = preload("res://scripts/games/wolf_pack/wolf_pack_world.gd")
+const USE_3D := true
+var world: Node3D
+var view3d: SubViewport
 const TERRAIN_SHADER = preload("res://scripts/games/wolf_pack/wolf_pack_terrain.gdshader")
 ## Scent trail colours by what the trail leads to (colour + a moving dash, never colour alone).
 const SCENT_COL := {"weak": Color("ffc23a"), "prey": Color("5ff0ff"), "rival": Color("ff5a4a"),
@@ -108,7 +114,9 @@ var zoom: float = 1.0
 ## View levels (owner 2026-12-12: "above and behind, 45 degrees, or even lower"): the ground is seen from
 ## higher or lower. tilt 1.0 = straight down; lower values squash the world's depth, so the far ground
 ## packs in toward the horizon the way an angled camera sees it. The painted animals lie flat on the ground.
-const VIEWS := [["Top", 1.0], ["Angled", 0.72], ["Low", 0.5]]
+# 2D views before the 3D world: const VIEWS := [["Top", 1.0], ["Angled", 0.72], ["Low", 0.5]]
+## 3D cameras (owner 2026-12-12: both, switchable): behind the hero, or high at 50°, north up.
+const VIEWS := [["Behind", 1.0], ["High", 1.0]]
 const ZOOMS := [0.7, 0.85, 1.0, 1.25, 1.55]
 const VIEW_PATH := "user://wolf_pack_view.json"
 var view_i: int = 0
@@ -225,6 +233,8 @@ func banner_text_set(msg: String) -> void:
 
 ## The visible world area in world units: depth is squashed by the tilt, so a lower camera sees more of it.
 func _view_size() -> Vector2:
+	if USE_3D:
+		return Vector2(7000, 7000)   # 3D: the camera sees far; overlays cull themselves off screen
 	return Vector2(size.x / zoom, size.y / (zoom * tilt))
 
 func _camp_save() -> void:
@@ -258,6 +268,19 @@ func _build_ui() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.color = Color(0.05, 0.06, 0.08)
 	add_child(backdrop)
+	if USE_3D:
+		var vc := SubViewportContainer.new()
+		vc.stretch = true
+		vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(vc)
+		vc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		view3d = SubViewport.new()
+		view3d.own_world_3d = true
+		view3d.msaa_3d = Viewport.MSAA_2X
+		vc.add_child(view3d)
+		world = WpWorld.new()
+		view3d.add_child(world)
+		world.setup(self)
 	terrain = Control.new()
 	terrain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	terrain.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -267,6 +290,7 @@ func _build_ui() -> void:
 	terrain.material = mat
 	terrain.draw.connect(_draw_terrain)
 	add_child(terrain)
+	terrain.visible = not USE_3D
 	field = Control.new()
 	field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	field.clip_contents = true
@@ -571,6 +595,8 @@ func _begin(fresh: bool = true) -> void:
 	_bed = SoundLib.loop(self, "wolf/howl_pack_medium", -22.0)
 	chunks.clear()
 	_build_terrain()
+	if USE_3D:
+		world.rebuild()
 	prints.clear()
 	flakes.clear()
 	cam_prev = cam
@@ -616,6 +642,10 @@ func _inputs() -> Dictionary:
 		bite = bite or _pad_down("a")
 	if wheel_open:
 		mv = Vector2.ZERO
+	if USE_3D and view_i == 0 and world != null:
+		# Behind the hero: up on the stick = where the camera looks.
+		var f: Vector2 = world.forward2()
+		mv = f * -mv.y + Vector2(-f.y, f.x) * mv.x
 	return {"move": mv.limit_length(1.0), "sprint": sprint, "bite": bite}
 
 ## Sense and Howl are edge / hold buttons: read them once per frame.
@@ -746,7 +776,10 @@ func _process(delta: float) -> void:
 	var half := _view_size() / 2.0
 	cam.x = clampf(cam.x, minf(half.x, engine.W / 2.0), maxf(engine.W - half.x, engine.W / 2.0))
 	cam.y = clampf(cam.y, minf(half.y, engine.H / 2.0), maxf(engine.H - half.y, engine.H / 2.0))
-	_stream_chunks()
+	if USE_3D:
+		world.tick(delta, view_i, float(ZOOMS[zoom_i]) * (0.85 if chase else 1.0))
+	else:
+		_stream_chunks()
 	_update_music(delta, chase)
 	fog_t -= delta
 	if fog_t <= 0.0:
@@ -980,13 +1013,17 @@ func _make_chunk(c: Vector2i) -> Array:
 			var fo: float = t.forest_at(p)
 			if roll < fo * 0.5 or roll < 0.006:
 				if r.randf() < (0.06 if snowy else 0.22):
-					out.append([Art.tex("leafy", r.randi() % 3), p, r.randf_range(0.9, 1.25), true, false])
+					var lv := r.randi() % 3
+					out.append([Art.tex("leafy", lv), p, r.randf_range(0.9, 1.25), true, false, "leafy", lv])
 				else:
-					out.append([Art.tex("pine", r.randi() % 4), p, r.randf_range(0.95, 1.4), true, snowy])
+					var pv := r.randi() % 4
+					out.append([Art.tex("pine", pv), p, r.randf_range(0.95, 1.4), true, snowy, "pine", pv])
 			elif near_cliff and roll < 0.25:
-				out.append([Art.tex("rock", r.randi() % 3), p, r.randf_range(0.6, 1.3), true, snowy])
+				var rv := r.randi() % 3
+				out.append([Art.tex("rock", rv), p, r.randf_range(0.6, 1.3), true, snowy, "rock", rv])
 			elif fo > 0.08 and fo < 0.4 and roll < 0.16:
-				out.append([Art.tex("bush", r.randi() % 3), p, r.randf_range(0.9, 1.3), true, snowy])
+				var bv := r.randi() % 3
+				out.append([Art.tex("bush", bv), p, r.randf_range(0.9, 1.3), true, snowy, "bush", bv])
 	out.sort_custom(func(a, b): return a[1].y < b[1].y)
 	return out
 
@@ -1075,6 +1112,8 @@ func _draw_terrain() -> void:
 	terrain.draw_texture_rect(height_tex, Rect2(_w2s(Vector2.ZERO) + off, Vector2(t.gw * E.T.CELL * zoom, t.gh * E.T.CELL * zoom * tilt)), false)
 
 func _w2s(p: Vector2) -> Vector2:
+	if USE_3D and world != null and engine.terrain != null:
+		return world.screen_xy(p)
 	var d := (p - cam) * zoom
 	return Vector2(d.x, d.y * tilt) + size / 2.0
 
@@ -1091,14 +1130,14 @@ func _draw_field() -> void:
 	# Tree and boulder shadows first, cast to the lower right (sun top-left).
 	var shadow := Art.tex("shadow", 0)
 	var vr := Rect2(cam - _view_size() / 2.0 - Vector2(200, 300), _view_size() + Vector2(400, 600))
-	for ch in chunks.values():
+	for ch in ([] if USE_3D else chunks.values()):
 		for s in ch:
 			if vr.has_point(s[1]):
 				var ssz: float = (s[0] as Texture2D).get_width() * float(s[2]) * zoom
 				c.draw_texture_rect(shadow, Rect2(_w2s(s[1]) + Vector2(-0.3, -0.35) * ssz, Vector2(ssz * 1.1, ssz * 0.9)), false)
 	# Mist rising off the waterfalls.
 	for fp in engine.terrain.falls:
-		if vr.has_point(fp):
+		if vr.has_point(fp) and not USE_3D:
 			for k in 4:
 				var ph: float = engine.time * 0.7 + k * 1.7
 				var mp := _w2s(fp + Vector2(sin(ph) * 40.0, 60.0 + fposmod(ph * 30.0, 80.0)))
@@ -1107,6 +1146,14 @@ func _draw_field() -> void:
 	# Mud: slows everybody. Brown with a dashed edge, so it isn't colour alone.
 	for r in engine.mud:
 		var rr: Rect2 = r
+		if USE_3D:
+			# On the 3D ground: the four corners projected, brown with a dark rim.
+			var q := PackedVector2Array([_w2s(rr.position), _w2s(Vector2(rr.end.x, rr.position.y)), _w2s(rr.end), _w2s(Vector2(rr.position.x, rr.end.y))])
+			if q[0].x > -9999.0 and q[1].x > -9999.0 and q[2].x > -9999.0 and q[3].x > -9999.0:
+				c.draw_colored_polygon(q, Color(0.3, 0.22, 0.12, 0.6))
+				q.append(q[0])
+				c.draw_polyline(q, Color(0.15, 0.1, 0.05), 3.0)
+			continue
 		var a := _w2s(rr.position)
 		var sz := rr.size * zoom
 		c.draw_rect(Rect2(a, sz), Color(0.3, 0.22, 0.12, 0.75))
@@ -1132,7 +1179,7 @@ func _draw_field() -> void:
 	# Y-sorted pass: tall scenery, animals and wolves by their feet.
 	var view := Rect2(cam - _view_size() / 2.0 - Vector2(200, 300), _view_size() + Vector2(400, 600))
 	var items: Array = []
-	for ch in chunks.values():
+	for ch in ([] if USE_3D else chunks.values()):
 		for s in ch:
 			if view.has_point(s[1]):
 				items.append([s[1].y, 0, s])
@@ -1286,8 +1333,9 @@ func _draw_den(c: CanvasItem) -> void:
 	var k := zoom
 	var tex := Art.den()
 	var sz := tex.get_size() * 1.2 * k
-	c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.45, -sz.y * 0.2), Vector2(sz.x * 1.05, sz.y * 0.75)), false)
-	c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.62), sz), false)
+	if not USE_3D:
+		c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.45, -sz.y * 0.2), Vector2(sz.x * 1.05, sz.y * 0.75)), false)
+		c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.62), sz), false)
 	_place_label(c, p + Vector2(0, 78) * k, tr("Den"), k)
 	if engine.den_hp < 100.0:
 		_hp_bar(c, p + Vector2(-50, -86) * k, 100.0 * k, engine.den_hp / 100.0)
@@ -1297,8 +1345,9 @@ func _draw_landmark(c: CanvasItem) -> void:
 	var k := zoom
 	var tex := Art.spire()
 	var sz := tex.get_size() * 1.1 * k
-	c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.3, -sz.y * 0.15), Vector2(sz.x * 1.2, sz.y * 0.45)), false)
-	c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.88), sz), false)
+	if not USE_3D:
+		c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.3, -sz.y * 0.15), Vector2(sz.x * 1.2, sz.y * 0.45)), false)
+		c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.88), sz), false)
 	_place_label(c, p + Vector2(0, 54) * k, tr("Howl Point"), k)
 	if engine.reached:
 		c.draw_arc(p + Vector2(0, 10) * k, 130.0 * k, 0, TAU, 32, Color("ffd24a"), 3.0)
@@ -1337,7 +1386,8 @@ func _draw_wolf(c: CanvasItem, p: Vector2, v: Vector2, t: float, k: float, role:
 		"guardian": tint = Color("c8b090")
 		"rival": tint = Color("e0a0a0")
 		"boss": tint = Color("8a6a70")
-	_draw_sprite_animal(c, Art.wolf(role if role in Art.WOLF_FUR else "leader", fr), p, d, k * 0.95, tint)
+	if not USE_3D:
+		_draw_sprite_animal(c, Art.wolf(role if role in Art.WOLF_FUR else "leader", fr), p, d, k * 0.95, tint)
 	# Role mark above the head: leader chevron, chaser triangle, attacker diamond, scout ring,
 	# guardian square; rivals get a red cross so they are not told apart by colour alone.
 	var m := p + Vector2(0, -34) * k
@@ -1373,7 +1423,8 @@ func _draw_animal(c: CanvasItem, e: Dictionary) -> void:
 		fr = 0 if run < -0.3 else (2 if run > 0.3 else 1)
 	# One painted elk sprite for the herd; deer and bison are tinted lighter and darker.
 	var tint: Color = {"deer": Color("e6cf9c"), "elk": Color.WHITE, "bison": Color("7a5f55")}.get(sp, Color.WHITE)
-	_draw_sprite_animal(c, Art.elk(e.weak, fr), p, d, k * 0.78, tint)
+	if not USE_3D:
+		_draw_sprite_animal(c, Art.elk(e.weak, fr), p, d, k * 0.78, tint)
 	# Weak target marker (Sense): a diamond with an exclamation. Strong ones: a small ring.
 	var above := p + Vector2(0, -38) * k
 	if engine.sense_t > 0.0:

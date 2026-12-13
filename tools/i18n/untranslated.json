@@ -387,6 +387,7 @@
  ],
  "Adreno": [
   "scripts\\games\\sky_hop\\sky_hop_world.gd",
+  "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\ancient_assassins\\aa_world.gd",
   "scripts\\games\\ball_run\\ball_run_world.gd",
   "scripts\\games\\tower_drop\\tower_drop_world.gd",
@@ -487,6 +488,12 @@
  "Build next:": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
+ "Bush_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Bush_Snow_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Busy/Label": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
@@ -525,6 +532,9 @@
  ],
  "CONTROLS\nTouch: drag to aim (the gun follows your finger), pinch to zoom, FIRE to shoot, TAG to mark.\nMouse: drag or the arrow keys / WASD to aim, wheel to zoom, left click or Enter to fire, T to tag, right click or Space to hold breath.\nController: sticks aim, RT or A fires, Y tags, LT / B / X holds breath, LB / RB zoom out / in, D-pad up / down zoom.\nOptions can flip the up / down direction.": [
   "scripts\\games\\red_mist\\red_mist_game.gd"
+ ],
+ "Cactus_%d": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "Cam": [
   "scripts\\games\\ancient_assassins\\aa_character.gd",
@@ -588,6 +598,13 @@
  "Come una comida cocida": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
+ "CommonTree_%d": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "CommonTree_Snow_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Control": [
   "scripts\\games\\video_poker\\video_poker_game.gd",
   "scripts\\games\\guess_person\\guess_person_game.gd"
@@ -630,6 +647,9 @@
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
+ "Death": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "December": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -652,6 +672,9 @@
  "Diciembre": [
   "scripts\\account\\consent_screen.gd"
  ],
+ "Dispatcher": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
  "Doors": [
   "scripts\\games\\chess\\chess_carousel.gd",
   "scripts\\games\\chess\\menu_carousel.gd",
@@ -673,6 +696,9 @@
  "ENABLE word list": [
   "scripts\\common\\third_party.gd"
  ],
+ "Eating": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "El compost ocurre": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -691,6 +717,9 @@
  "Event": [
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
+ ],
+ "Executioner": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "Fabrica algo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -760,6 +789,9 @@
  ],
  "Gala": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Gallop": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Game speed: x%s": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -840,14 +872,29 @@
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
+ "Idle": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Idle_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Idle_Headlow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Ilka": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
+ ],
+ "Imperial": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "In development": [
   "scripts\\hub\\categories.gd"
  ],
  "Ines": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Insurgent": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "Iris": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1058,6 +1105,9 @@
  "Omar": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Omen": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
  "Otra vez con filo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -1093,6 +1143,16 @@
  ],
  "Pies de barro": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "PineTree_%d": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "PineTree_Snow_%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "PineTree_Snow_1": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "Planeador: Plan Z de escape": [
   "scripts\\games\\wilson\\wilson_projects.gd"
@@ -1159,6 +1219,31 @@
  ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
+ ],
+ "Rock_%d": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
+ "Rock_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_3": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_Moss_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_Snow_%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_Snow_1": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_Snow_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rosa": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1248,6 +1333,18 @@
  ],
  "Sopa del día": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Spaceship": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
+ "Spaceship2": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
+ "Spaceship3": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
+ "Spitfire": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "Start-Process -FilePath $e -WorkingDirectory (Split-Path $e)": [
   "scripts\\common\\pc_updater.gd"
@@ -1345,6 +1442,9 @@
  "WAVE n CLEARED": [
   "scripts\\games\\sky_archers\\sky_archers_game.gd"
  ],
+ "Walk": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Water is slippery and fast; ice too. Grass grips. Climbing a hill slows you down a little; the ground never stops your shots, only grey cliffs do.": [
   "scripts\\games\\hover_duel\\hover_duel_help.gd"
  ],
@@ -1363,6 +1463,9 @@
  "Windows": [
   "scripts\\common\\pc_updater.gd"
  ],
+ "Wolf": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Yan": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1377,6 +1480,9 @@
  ],
  "Zen %d×%d": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
+ ],
+ "Zenith": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "Zoe": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1516,6 +1622,9 @@
  ],
  "chip_%d": [
   "scripts\\games\\video_poker\\video_poker_chips.gd"
+ ],
+ "chunk|model": [
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "classic-%03d": [
   "scripts\\games\\rectangles\\rectangles_game.gd",

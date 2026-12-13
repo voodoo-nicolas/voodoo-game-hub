@@ -30,6 +30,12 @@ var twin_stick := false      # the Pad is the twin-stick layout (left flies, rig
 const Goals = preload("res://scripts/games/hover_duel/hover_duel_goals.gd")
 const Story = preload("res://scripts/games/hover_duel/hover_duel_story.gd")
 const TERRAIN_SHADER = preload("res://scripts/games/hover_duel/hover_duel_terrain.gdshader")
+## The 3D arena (owner 2026-12-12: not 2D top-down; a high angled camera). The 2D code still
+## draws shots, missiles, mines, pickups, smoke and the HUD, projected through world.screen_xy().
+const HdWorld = preload("res://scripts/games/hover_duel/hover_duel_world.gd")
+const USE_3D := true
+var world: Node3D
+var view3d: SubViewport
 const LANDING_ART := "res://games/hover_duel/landing_bg.jpg"
 
 const LEVELS := ["Easy", "Normal", "Hard"]
@@ -144,6 +150,19 @@ func _build_ui() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.color = Color(0.02, 0.03, 0.05)
 	add_child(backdrop)
+	if USE_3D:
+		var vc := SubViewportContainer.new()
+		vc.stretch = true
+		vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(vc)
+		vc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		view3d = SubViewport.new()
+		view3d.own_world_3d = true
+		view3d.msaa_3d = Viewport.MSAA_2X
+		vc.add_child(view3d)
+		world = HdWorld.new()
+		view3d.add_child(world)
+		world.setup(self)
 	terrain = Control.new()
 	terrain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	terrain.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -153,6 +172,7 @@ func _build_ui() -> void:
 	terrain.material = mat
 	terrain.draw.connect(_draw_terrain)
 	add_child(terrain)
+	terrain.visible = not USE_3D
 	field = Control.new()
 	field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	field.clip_contents = true
@@ -848,6 +868,8 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	if briefing:
 		_update_camera(delta)
+		if USE_3D and world:
+			world.tick(delta)
 		terrain.queue_redraw()
 		field.queue_redraw()
 		fx.queue_redraw()
@@ -899,6 +921,8 @@ func _process(delta: float) -> void:
 	_tick_speed_fx(delta)
 	_tick_fx(delta)
 	_update_camera(delta)
+	if USE_3D and world:
+		world.tick(delta)
 	if engine.is_over():
 		over_t += delta
 		if over_t > 1.4 and not result_recorded:
@@ -1309,6 +1333,8 @@ func _rebuild_terrain() -> void:
 		mat.set_shader_parameter("snow", 1.0 if engine.theme.ice or engine.theme_id == "highlands" else 0.0)
 		terrain.queue_redraw()
 	_make_props()
+	if USE_3D and world:
+		world.rebuild()
 	dust = []
 	debris = []
 	streaks = []
@@ -1447,6 +1473,8 @@ func _draw_terrain() -> void:
 	terrain.draw_texture_rect(terrain_tex, Rect2(_w2s(Vector2.ZERO) + off, Vector2(E.W, E.H) * zoom), false)
 
 func _w2s(p: Vector2) -> Vector2:
+	if USE_3D and world != null and engine.hgt.size() > 0:
+		return world.screen_xy(p, 0.6)
 	return (p - cam) * zoom + size / 2.0
 
 func _pick_box(col: Color) -> StyleBoxFlat:
@@ -1609,7 +1637,8 @@ func _draw_field() -> void:
 		for q in 3:
 			var ang: float = sc[2] + q * 2.1
 			_soft(c, sp + Vector2.RIGHT.rotated(ang) * sr * 0.7, sr * 0.45, Color(0.03, 0.02, 0.02, 0.3))
-	_draw_props(c)
+	if not USE_3D:
+		_draw_props(c)
 	# Dust puffs from landings and fast low flying.
 	for d in dust:
 		var da: float = clampf(d[1] / 0.9, 0.0, 1.0)
@@ -1624,7 +1653,7 @@ func _draw_field() -> void:
 	var fcol: Color = FOG.get(engine.theme_id, FOG.valley)
 	var flo := cam - size / zoom / 2.0
 	var fhi := cam + size / zoom / 2.0
-	for fb in fog:
+	for fb in ([] if USE_3D else fog):
 		var fr: float = fb[1]
 		var fpos: Vector2 = fb[0] + Vector2(sin(engine.time * 0.09 + fb[2]), cos(engine.time * 0.07 + fb[2] * 1.3)) * 50.0
 		if fpos.x < flo.x - fr or fpos.x > fhi.x + fr or fpos.y < flo.y - fr or fpos.y > fhi.y + fr:
@@ -1660,12 +1689,12 @@ func _draw_field() -> void:
 		_soft(c, p, 8.0 * k, Color(0.12, 0.13, 0.15))
 		_soft(c, p - Vector2(1.5, 2) * k, 4.0 * k, Color(0.5, 0.52, 0.58, 0.8))
 		_soft(c, p, 3.2 * k, cols[mn.o].lightened(0.3) if blink else Color(0.3, 0.3, 0.32))
-	# Craft (shadow first, then hull).
-	for i in 2:
+	# Craft (shadow first, then hull). In 3D the ship models fly in the world instead.
+	for i in (0 if USE_3D else 2):
 		var cr: Dictionary = engine.crafts[i]
 		if cr.alive:
 			_draw_craft(c, _w2s(cr.p), cr.a, k, cols[i], engine.time + i, cr.hit_t > 0.0, cr.shield > 0.0, true, 0.0, cr.type, cr.get("zh", 0.0))
-	for i in 2:
+	for i in (0 if USE_3D else 2):
 		var cr: Dictionary = engine.crafts[i]
 		if cr.alive:
 			_draw_craft(c, _w2s(cr.p), cr.a, k, cols[i], engine.time + i, cr.hit_t > 0.0, cr.shield > 0.0, false, cr.get("thrust", 0.0), cr.type, cr.get("zh", 0.0), clampf(cr.hp / cr.max, 0.0, 1.0), int(cr.missiles), cr.boost_t > 0.0)
