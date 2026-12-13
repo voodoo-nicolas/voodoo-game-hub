@@ -47,7 +47,8 @@ const STAM_REGEN := 16.0
 const SENSE_TIME := 4.0
 const SENSE_SHORT := 2.5           # before the Tracker rank
 const SENSE_COOLDOWN := 7.0
-const SCENT_SHOW := 14.0           # how long the scent trail stays lit after a Sense
+const SCENT_SHOW := 5.0            # how long the trail stays lit after a Sense ends (owner 2026-12-13: "only when you hit sense, and few seconds later"; it was 14 s from the press, and always on for orders)
+const HERD_K := 1.4                # every herd is this much bigger than its map says (owner 2026-12-13: "make more prey")
 
 const ELK_DRAIN := 15.0            # stamina per second while fleeing
 const ELK_REGEN := 7.0
@@ -241,7 +242,7 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	var aid := 0
 	for hd in map_d.herds:
 		var sp: Dictionary = Data.SPECIES[hd.sp]
-		for k in int(hd.n):
+		for k in int(ceil(float(hd.n) * HERD_K)):
 			# Old, young and injured animals are the weak ones (design §5.2).
 			var weak: bool = k < int(hd.get("weak", 2))
 			var ms: float = float(sp.stam_weak) if weak else float(sp.stam)
@@ -428,7 +429,7 @@ func sense() -> bool:
 	if sense_cd > 0.0 or over:
 		return false
 	sense_t = _sense_time()
-	scent_t = SCENT_SHOW
+	scent_t = sense_t + SCENT_SHOW
 	_scent_cd = 0.0
 	var cd: float = SENSE_COOLDOWN * (0.7 if has_ability("wisdom") else 1.0) * float((ROLE_MODS[role] as Dictionary).get("sense_cd", 1.0))
 	sense_cd = cd + sense_t
@@ -1166,7 +1167,8 @@ func _scent(delta: float) -> void:
 	scent_t = maxf(0.0, scent_t - delta)
 	_scent_cd -= delta
 	# The alpha's tracks need no Sense: while she has called you somewhere, her prints are there to follow.
-	if not (scent_t > 0.0 or guide_scent or sense_t > 0.0 or order_marker() != null):
+	# (Until 2026-12-13 the alpha's tracks and the pup's trail were always there; now every trail needs a Sense.)
+	if not (scent_t > 0.0 or sense_t > 0.0):
 		if scent.pts.size() > 0:
 			scent.pts = PackedVector2Array()
 		return
@@ -1183,9 +1185,7 @@ func _scent(delta: float) -> void:
 
 ## How strongly the trail shows, 0..1 (it fades out over the last three seconds after a Sense).
 func scent_lit() -> float:
-	if sense_t > 0.0 or guide_scent:
-		return 1.0
-	if str(scent.kind) == "goal" and order_marker() != null:
+	if sense_t > 0.0:
 		return 1.0
 	return clampf(scent_t / 3.0, 0.0, 1.0)
 

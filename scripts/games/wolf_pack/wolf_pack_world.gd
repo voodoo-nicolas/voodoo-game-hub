@@ -1051,8 +1051,19 @@ func _coat(b: Node3D, coat: Array, eyes: bool = false) -> void:
 
 ## act: "" (move by speed), "bite", "graze", "kick", "dead".
 func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, delta: float) -> void:
+	# The gait follows what the eye sees, not only the engine's velocity: herd animals are also nudged
+	# along without one, and then slid over the grass standing still (owner 2026-12-13: "not all deer walk").
+	var lp: Vector2 = b.get_meta("lp", p)
+	b.set_meta("lp", p)
+	var seen := 0.0
+	var step := p - lp
+	if delta > 0.0 and step.length() < 300.0:
+		seen = lerpf(float(b.get_meta("sp", 0.0)), step.length() / delta, minf(1.0, delta * 8.0))
+	b.set_meta("sp", seen)
 	b.position = to3(p)
 	var d := v if v.length() > 8.0 else face
+	if v.length() <= 8.0 and seen > 12.0 and step.length() > 0.01:
+		d = step
 	if d.length() > 0.01 and act != "dead":
 		var want := atan2(d.x, d.y)
 		b.rotation.y = lerp_angle(b.rotation.y, want, minf(1.0, delta * 10.0))
@@ -1064,7 +1075,7 @@ func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, del
 	if not b.has_meta("ap"):
 		return
 	var ap: AnimationPlayer = b.get_meta("ap")
-	var sp := v.length()
+	var sp := maxf(v.length(), seen) if act != "dead" else 0.0
 	var an := "Idle_2" if ap.has_animation("Idle_2") else "Idle_Headlow"
 	if act == "dead":
 		an = "Death"
@@ -1074,14 +1085,14 @@ func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, del
 		an = "Attack_Kick"
 	elif sp > 230.0:
 		an = "Gallop"
-	elif sp > 20.0:
+	elif sp > 10.0:
 		an = "Walk"
 	elif act == "graze" and ap.has_animation("Eating"):
 		an = "Eating"
 	if ap.has_animation(an) and ap.assigned_animation != an:
 		ap.play(an, 0.2)
 	if an == "Walk":
-		ap.speed_scale = clampf(sp / 140.0, 0.5, 1.6)
+		ap.speed_scale = clampf(sp / 140.0, 0.45, 1.6)
 	elif an == "Gallop":
 		ap.speed_scale = clampf(sp / 380.0, 0.7, 1.4)
 	elif an == "Attack":
@@ -1096,12 +1107,14 @@ func _sync_animals(delta: float) -> void:
 	var want: Array = []
 	var ci := 1
 	for w in e.pack:
-		want.append([w, 1.6, COATS[ci % COATS.size()], "bite" if bool(w.get("biting", false)) else "", false])
+		want.append([w, 2.0, COATS[ci % COATS.size()], "bite" if bool(w.get("biting", false)) else "", false])
 		ci += 1
 	var sc: float = float(game.E.STAGES[e.stage].scale)
-	want.append([e.hero, 1.9 * sc, COATS[0], "bite" if e.hero_bite_t > 0.2 else "", false])
+	# Sizes 2026-12-13 (owner: "the wolves are a bit small... a deer is huge compared to the grown wolf, and even bigger
+	# compared to the cub"): wolves 1.6 -> 2.0 m, the hero 1.9 -> 2.2 m, a pup 0.55 -> 0.72 of that; deer 1.9 -> 1.7 m.
+	want.append([e.hero, 2.2 * (0.38 + 0.62 * sc), COATS[0], "bite" if e.hero_bite_t > 0.2 else "", false])
 	for r in e.rivals:
-		want.append([r, 2.3 if r.boss else 1.6, COAT_BOSS if r.boss else COAT_RIVAL, "bite" if float(r.get("bite_t", 0.0)) > 0.55 else "", true])
+		want.append([r, 2.7 if r.boss else 2.0, COAT_BOSS if r.boss else COAT_RIVAL, "bite" if float(r.get("bite_t", 0.0)) > 0.55 else "", true])
 	while wolves.size() < want.size():
 		wolves.append(_beast("Wolf", 1.0))
 	for i in wolves.size():
@@ -1124,16 +1137,19 @@ func _sync_animals(delta: float) -> void:
 		seen[id] = true
 		if not beasts.has(id):
 			var m := "Stag"
-			var ln := 2.6
+			var ln := 2.5
 			if str(a.sp) == "deer":
 				m = "Deer"
-				ln = 1.9
+				ln = 1.7
 			elif str(a.sp) == "bison":
 				m = "Bull"
-				ln = 3.0
+				ln = 3.1
+			elif str(a.sp) == "horse":
+				m = "Horse"
+				ln = 2.5
 			elif a.weak:
 				m = "Deer"
-				ln = 2.2
+				ln = 2.1
 			beasts[id] = _beast(m, ln)
 			beasts[id].visible = a.alive   # one that was dead when the map came back has no carcass
 			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)

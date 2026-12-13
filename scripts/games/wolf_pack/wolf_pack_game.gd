@@ -141,6 +141,8 @@ var music_style := ""
 var music_t: float = 0.0
 var _bed: Node = null                # distant pack howls, a quiet loop while hunting
 var touch_pad: Control = null
+var pc_box: VBoxContainer = null      # a computer has no stick and round buttons: four small labelled ones (owner 2026-12-13)
+var pc_keys := {}                     # pad id (a / b / x / y) -> Button
 var fog_tex: ImageTexture
 var fog_t: float = 0.0
 var wheel_open := false
@@ -407,7 +409,51 @@ func _build_ui() -> void:
 	if info:
 		add_child(info)
 
+## A computer with a keyboard and no touch screen. WOLF_TOUCH=1 shows the phone's controls on a PC (for pictures).
+func _desktop() -> bool:
+	if OS.get_environment("WOLF_TOUCH") == "1":
+		return false
+	return OS.has_feature("pc") and not DisplayServer.is_touchscreen_available()
+
+func _key_style(bg: Color, rim: float) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(10)
+	sb.set_border_width_all(1)
+	sb.border_color = Color(0.91, 0.86, 0.75, rim)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	return sb
+
+## The computer's controls: four small buttons down the right edge, each with its action and its key.
+## They can be clicked and held (Howl held = the command wheel), the keys do the same.
+func _add_pc_keys() -> void:
+	pc_box = VBoxContainer.new()
+	pc_box.add_theme_constant_override("separation", 6)
+	add_child(pc_box)
+	for spec in [["a", "Bite", "Space"], ["b", "Sprint", "Shift"], ["x", "Sense", "E"], ["y", "Howl", "Q"]]:
+		var b := Button.new()
+		b.text = "%s  ·  %s" % [tr(spec[1]), spec[2]]
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(150, 38)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.set_meta("sfx", "")
+		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_color_override("font_color", Color(0.95, 0.93, 0.86, 0.9))
+		b.add_theme_stylebox_override("normal", _key_style(Color(0.03, 0.05, 0.08, 0.45), 0.25))
+		b.add_theme_stylebox_override("hover", _key_style(Color(0.08, 0.1, 0.14, 0.6), 0.45))
+		b.add_theme_stylebox_override("pressed", _key_style(Color(0.45, 0.34, 0.12, 0.8), 0.8))
+		pc_box.add_child(b)
+		pc_keys[spec[0]] = b
+	pc_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	pc_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	pc_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pc_box.visible = false
+
 func _add_pad() -> void:
+	if _desktop():
+		_add_pc_keys()
+		return
 	if not ResourceLoader.exists(PAD_PATH):
 		return
 	touch_pad = load(PAD_PATH).new()
@@ -666,9 +712,9 @@ func _begin(fresh: bool = true) -> void:
 	if first.size() > 0:
 		t += ": " + _objective_text(first[0])
 	_show_banner(t, 4.5)
-	# The world loads and you smell it: the first Sense lights the scent trail to prey.
-	if fresh and engine.sense():
-		_show_banner(t + "\n" + tr("You catch a scent. Follow it on the air."), 5.0)
+	# The trail shows only after a Sense (owner 2026-12-13; the mission used to open with one already cast).
+	if fresh:
+		_show_banner(t + "\n" + tr("Use Sense to catch the scent."), 5.0)
 
 ## "text" - Who. The quote is translated, the author's name is kept as it is.
 func _quote_line(i: int) -> String:
@@ -682,6 +728,8 @@ func _show_banner(t: String, secs: float = 2.2) -> void:
 # ---------- input ----------
 
 func _pad_down(id: String) -> bool:
+	if pc_keys.has(id):
+		return pc_box.visible and (pc_keys[id] as Button).is_pressed()
 	return touch_pad != null and touch_pad.visible and touch_pad.is_down(id)
 
 func _inputs() -> Dictionary:
@@ -718,7 +766,7 @@ func _buttons(delta: float) -> void:
 		if leads and howl_down > 0.3 and not wheel_open:
 			wheel_open = true
 			wheel_idle = 0.0
-			SoundLib.play(self, "wolf/howl_lone", -8.0)   # the command wheel opens on a howl
+			SoundLib.play(self, "wolf/howl_lone", -3.0)   # the command wheel opens on a howl
 			_howl_rings()
 	elif prev_howl:
 		# A tap on Howl is a Rally (design §3); a hold opened the wheel.
@@ -730,7 +778,8 @@ func _buttons(delta: float) -> void:
 				if not told_leader:
 					told_leader = true
 					_show_banner(tr("Sable leads the hunt: follow her calls."), 2.5)
-			SoundLib.play(self, "wolf/howl_short", -4.0)
+			# A real howl (owner 2026-12-13: "howl should actually make the howl sound"; howl_short is a yip).
+			SoundLib.play(self, "wolf/howl_lone", 0.0)
 			_howl_rings()
 		howl_down = -1.0
 	prev_howl = howl_now
@@ -803,6 +852,8 @@ func _process(delta: float) -> void:
 	var playing: bool = started and not engine.is_over()
 	if touch_pad:
 		touch_pad.visible = playing
+	if pc_box:
+		pc_box.visible = playing
 	if not started and not engine.is_over():
 		return
 	delta = minf(delta, 0.05)
@@ -914,6 +965,8 @@ func _update_calm_hud(delta: float) -> void:
 	if touch_pad:
 		var cd: float = engine.sense_cd
 		touch_pad.set_state("x", {"fill": 1.0 if cd <= 0.0 else clampf(1.0 - cd / E.SENSE_COOLDOWN, 0.0, 0.99), "enabled": cd <= 0.0})
+	if pc_keys.has("x"):
+		(pc_keys["x"] as Button).modulate.a = 1.0 if engine.sense_cd <= 0.0 else 0.4
 
 func _update_music(delta: float, chase: bool) -> void:
 	music_t -= delta
@@ -1029,39 +1082,139 @@ func _game_over() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	var res: Dictionary = engine.result()
 	var win: bool = res.outcome == "win"
-	var msg := ""
+	var lines: Array = []
 	var buttons: Array = []
-	var secs: int = int(res.time)
 	if info:
 		info.add("Games played")
 		info.result("win" if win else "loss")
 	if win:
 		SoundLib.play(self, "jingles/win_succeeded")
-		msg = tr("Mission complete!") + "\n" + _stars_text(int(res.stars)) + "\n" + tr("Time: %d:%02d") % [secs / 60, secs % 60]
 		if str(setup.get("kind", "")) == "campaign":
-			msg += _campaign_result(res, buttons)
+			lines = _campaign_result(res, buttons)
 		else:
 			if info:
 				info.add("Quick missions won")
 			buttons = [{"text": tr("New Quick Mission"), "action": _quick_start_last},
 				{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home}]
 	else:
-		msg = tr("Mission failed.") + "\n" + (tr("The den has fallen.") if engine.fail_reason == "den" else tr("Time ran out."))
+		lines.append(tr("The den has fallen.") if engine.fail_reason == "den" else tr("Time ran out."))
 		buttons = [{"text": tr("Try Again"), "action": _restart},
 			{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home}]
-	msg += "\n\n" + _quote_line(quote_i)
-	if info:
-		msg += "\n" + info.summary(["Prey caught", "Missions won"])
-	if is_instance_valid(end_dialog):
-		end_dialog.queue_free()
-	end_dialog = UI.build_dialog("", buttons, true)
-	add_child(end_dialog)
-	end_dialog.get_meta("message_label").text = msg
-	end_dialog.visible = true
+	_show_result(win, int(res.get("stars", 0)) if win else 0, lines, buttons)
 	_music("stop", "")
 
-## Pays out renown, stores the stars, and reports a promotion. Returns text for the result.
-func _campaign_result(res: Dictionary, buttons: Array) -> String:
+## The result card, the pack's way (2026-12-13): the moon and the howlers, the stars as three paw prints,
+## then the quote. The owner asked for the lines "that talk about what we just did" to go (the time, the
+## mission's closing words, the renown) and for no "See board" button: the card is this game's own, not the
+## shared dialog, so the app adds nothing to it (no PanelContainer inside: that is how the app finds one).
+func _show_result(win: bool, stars: int, lines: Array, buttons: Array) -> void:
+	if is_instance_valid(end_dialog):
+		end_dialog.queue_free()
+	var title := tr("Mission complete!") if win else tr("Mission failed.")
+	var bone := Color("e8dcc0")
+	end_dialog = Control.new()
+	end_dialog.mouse_filter = Control.MOUSE_FILTER_STOP
+	end_dialog.draw.connect(_draw_result_dim.bind(end_dialog))
+	add_child(end_dialog)
+	end_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	end_dialog.set_meta("text", "\n".join([title] + lines))
+	var center := CenterContainer.new()
+	end_dialog.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var card := MarginContainer.new()
+	card.add_theme_constant_override("margin_left", 34)
+	card.add_theme_constant_override("margin_right", 34)
+	card.add_theme_constant_override("margin_top", 18)
+	card.add_theme_constant_override("margin_bottom", 26)
+	card.draw.connect(_draw_result_card.bind(card))
+	center.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	box.custom_minimum_size = Vector2(minf(520.0, size.x - 120.0), 0)
+	card.add_child(box)
+	var art := Control.new()
+	art.custom_minimum_size = Vector2(0, clampf(size.y * 0.26, 110.0, 190.0))
+	art.clip_contents = true
+	art.modulate = Color.WHITE if win else Color(0.75, 0.62, 0.62)
+	art.draw.connect(_draw_home_logo.bind(art))
+	box.add_child(art)
+	var tl := _label(title, 32, Color("ffd98a") if win else Color("ff9a86"))
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(tl)
+	if win and USE_3D and world != null and world.air != null:
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 14)
+		for i in 3:
+			var pw := TextureRect.new()
+			pw.texture = world.air.paw_texture()
+			pw.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pw.custom_minimum_size = Vector2(40, 40)
+			pw.modulate = Color("ffd24a") if i < stars else Color(1, 1, 1, 0.16)
+			row.add_child(pw)
+		box.add_child(row)
+	elif win:
+		var st := _label(_stars_text(stars), 28, Color("ffd24a"))
+		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(st)
+	for line in lines:
+		var ll := _label(str(line), 20, bone)
+		ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(ll)
+	var ql := _label(_quote_line(quote_i), 17, Color(0.72, 0.79, 0.9))
+	ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(ql)
+	if info:
+		var sl := _label(info.summary(["Prey caught", "Missions won"]), 15, Color(bone, 0.55))
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(sl)
+	var brow := HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	brow.add_theme_constant_override("separation", 10)
+	box.add_child(brow)
+	var first := true
+	for spec in buttons:
+		var b := Button.new()
+		b.text = str(spec.text)
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(150, 54)
+		b.add_theme_font_size_override("font_size", 19)
+		b.add_theme_color_override("font_color", Color(1, 0.97, 0.9))
+		var bg := Color(0.5, 0.37, 0.12, 0.97) if first else Color(0.1, 0.1, 0.11, 0.95)
+		b.add_theme_stylebox_override("normal", _key_style(bg, 0.55))
+		b.add_theme_stylebox_override("hover", _key_style(bg.lightened(0.12), 0.8))
+		b.add_theme_stylebox_override("pressed", _key_style(bg.darkened(0.15), 0.8))
+		b.pressed.connect(_result_pick.bind(spec.action))
+		brow.add_child(b)
+		first = false
+
+func _result_pick(action: Callable) -> void:
+	if is_instance_valid(end_dialog):
+		end_dialog.visible = false
+	if action.is_valid():
+		action.call()
+
+func _draw_result_dim(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.01, 0.02, 0.05, 0.7))
+
+func _draw_result_card(c: Control) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.035, 0.055, 0.1, 0.97)
+	sb.set_corner_radius_all(22)
+	sb.set_border_width_all(2)
+	sb.border_color = Color(0.91, 0.86, 0.75, 0.45)
+	sb.shadow_size = 14
+	sb.shadow_color = Color(0, 0, 0, 0.5)
+	c.draw_style_box(sb, Rect2(Vector2.ZERO, c.size))
+	# Three claw marks in the corner.
+	for j in 3:
+		var o := Vector2(c.size.x - 74.0 + j * 15.0, 20.0)
+		c.draw_line(o + Vector2(10, 0), o + Vector2(-8, 44), Color(0.91, 0.86, 0.75, 0.22), 3.0, true)
+
+## Pays out renown, stores the stars, and reports a promotion. Returns the lines for the result card:
+## a promotion and what it brings, and the last line of the story. (It also told the mission's closing
+## words and "Renown +n" until 2026-12-13.)
+func _campaign_result(res: Dictionary, buttons: Array) -> Array:
 	var m: Dictionary = Data.mission(str(setup.mission))
 	var first: bool = not camp.done.has(m.id)
 	var gain := Data.reward_for(m, int(res.stars), first)
@@ -1075,21 +1228,19 @@ func _campaign_result(res: Dictionary, buttons: Array) -> String:
 	if info:
 		info.add("Missions won")
 		info.high("Rank", new_rank + 1)
-	var out := ""
-	if m.has("outro"):
-		out += "\n\n" + tr(m.outro)
-	out += "\n" + tr("Renown +%d") % gain
+	var out: Array = []
 	if new_rank > old_rank:
-		out += "\n\n" + tr("Promoted to %s!") % tr(Data.rank(new_rank).name)
+		var promo: String = tr("Promoted to %s!") % tr(Data.rank(new_rank).name)
 		for g in Data.rank(new_rank).gain:
-			out += "\n• " + tr(g)
+			promo += "\n• " + tr(g)
+		out.append(promo)
 	var idx := Data.mission_index(m.id)
 	if idx + 1 < Data.MISSIONS.size():
 		buttons.append({"text": tr("Next Mission"), "action": _next_from_result.bind(Data.MISSIONS[idx + 1].id)})
 	else:
 		if info:
 			info.high("Rank", Data.RANKS.size())    # the whole story told: Elder of Stonewater
-		out += "\n\n" + tr("The valley is yours. The howl carries on.")
+		out.append(tr("The valley is yours. The howl carries on."))
 	buttons.append({"text": tr("Replay"), "action": _restart})
 	buttons.append({"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home})
 	return out
@@ -1679,14 +1830,9 @@ func _draw_emblem(c: CanvasItem, at: Vector2, r: float) -> void:
 	c.draw_circle(at, r + 7.0, Color(0.02, 0.04, 0.07, 0.5))
 	var moon := Color("f4f1de").lerp(Color("ff9a86"), clampf(1.0 - hf * 2.0, 0.0, 1.0))
 	c.draw_circle(at, r - 9.0, Color(moon, 0.92))
-	# (The Landing's sitting howler was a speck at this size: a head thrown back reads at a glance.)
-	var hk := (r - 9.0) * 0.86
-	var head := PackedVector2Array()
-	for q in [Vector2(-0.45, 0.98), Vector2(-0.6, 0.3), Vector2(-0.5, -0.12), Vector2(-0.56, -0.52), Vector2(-0.24, -0.3),
-			Vector2(0.02, -0.52), Vector2(0.52, -1.02), Vector2(0.7, -0.94), Vector2(0.66, -0.8), Vector2(0.26, -0.44),
-			Vector2(0.6, -0.6), Vector2(0.56, -0.44), Vector2(0.28, -0.1), Vector2(0.42, 0.98)]:
-		head.append(at + Vector2(-2, 1) + q * hk)
-	c.draw_colored_polygon(head, Color(0.03, 0.05, 0.09))
+	# (The Landing's sitting howler was a speck at this size; a head thrown back was tried next and the owner
+	# asked "a red and white circle... what is it?", 2026-12-13. Now a wolf's face, seen from the front.)
+	_wolf_head(c, at + Vector2(0, 1), (r - 9.0) * 0.86, Color(0.03, 0.05, 0.09), Color(moon, 0.95))
 	c.draw_arc(at, r, 0.0, TAU, 40, Color(1, 1, 1, 0.13), 5.0, true)
 	var hc := Color("ff6a5a") if hf > 0.3 else Color("ff6a5a").lerp(Color.WHITE, 0.4 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 110.0)))
 	if hf > 0.005:
@@ -1732,7 +1878,7 @@ func _draw_minimap_ctl() -> void:
 	_draw_minimap(minimap, Vector2(6, 6))
 
 func _draw_minimap(c: CanvasItem, at: Vector2) -> void:
-	var w := 170.0
+	var w := 250.0   # 170 until 2026-12-13 (owner: "make the map bigger")
 	var hgt: float = w * float(engine.H) / float(engine.W)
 	c.draw_style_box(_panel(), Rect2(at - Vector2(6, 6), Vector2(w + 12, hgt + 12)))
 	c.draw_rect(Rect2(at, Vector2(w, hgt)), Color(0.03, 0.04, 0.06))
@@ -1758,37 +1904,67 @@ func _draw_minimap(c: CanvasItem, at: Vector2) -> void:
 			c.draw_line(rp + Vector2(-3, 3), rp + Vector2(3, -3), Color("ff4a3a"), 2.0)
 	for wl in engine.pack:
 		c.draw_circle(at + wl.p * sc, 2.5, Color("8ad8ff"))
-	c.draw_circle(at + engine.hero.p * sc, 4.0, Color("ffd24a"))
+	# You: an arrowhead that turns as the wolf does.
+	var hp: Vector2 = at + engine.hero.p * sc
+	var hf: Vector2 = engine.hero.face
+	hf = hf.normalized() if hf.length() > 0.01 else Vector2.UP
+	var hs := Vector2(-hf.y, hf.x)
+	var arrow := PackedVector2Array([hp + hf * 10.0, hp - hf * 7.0 + hs * 7.0, hp - hf * 3.0, hp - hf * 7.0 - hs * 7.0])
+	c.draw_colored_polygon(arrow, Color("ffd24a"))
+	c.draw_polyline(arrow + PackedVector2Array([arrow[0]]), Color(0.05, 0.04, 0.02, 0.9), 1.5, true)
 
+## A wolf's face from the front: two ears, broad cheeks, a narrow muzzle, slanted eyes.
+func _wolf_head(c: CanvasItem, at: Vector2, k: float, col: Color, eye: Color) -> void:
+	var pts := PackedVector2Array()
+	for q in [Vector2(-0.66, -1.0), Vector2(-0.3, -0.52), Vector2(0.0, -0.6), Vector2(0.3, -0.52), Vector2(0.66, -1.0),
+			Vector2(0.84, -0.18), Vector2(0.62, 0.26), Vector2(0.3, 0.52), Vector2(0.17, 0.98), Vector2(-0.17, 0.98),
+			Vector2(-0.3, 0.52), Vector2(-0.62, 0.26), Vector2(-0.84, -0.18)]:
+		pts.append(at + q * k)
+	c.draw_colored_polygon(pts, col)
+	for sx in [-1.0, 1.0]:
+		c.draw_colored_polygon(PackedVector2Array([at + Vector2(0.54 * sx, -0.24) * k, at + Vector2(0.15 * sx, 0.02) * k, at + Vector2(0.42 * sx, 0.04) * k]), eye)
+
+## The command wheel, the pack's way (2026-12-13): the calls sit round a moon with the wolf's face,
+## each open call wears a paw print, a call not earned yet is crossed by three claw marks.
 func _draw_wheel(c: CanvasItem) -> void:
 	var ctr := _wheel_centre()
 	var rad := _wheel_radius()
 	var font := ThemeDB.fallback_font
-	c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.04, 0.1, 0.45))
-	var mouse := get_local_mouse_position()
-	var hover := _wheel_slice(mouse)
+	var bone := Color("e8dcc0")
+	c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.08, 0.55))
+	var hover := _wheel_slice(get_local_mouse_position())
 	var n := WHEEL.size()
+	var paw: Texture2D = world.air.paw_texture() if (USE_3D and world != null and world.air != null) else null
 	for i in n:
-		var a0 := -PI / 2.0 + TAU * float(i) / n
-		var a1 := a0 + TAU / n
+		var a0 := -PI / 2.0 + TAU * float(i) / n + 0.02
+		var a1 := a0 + TAU / n - 0.04
 		var pts := PackedVector2Array()
 		for j in 11:
 			pts.append(ctr + Vector2.RIGHT.rotated(lerpf(a0, a1, j / 10.0)) * rad)
 		for j in range(10, -1, -1):
-			pts.append(ctr + Vector2.RIGHT.rotated(lerpf(a0, a1, j / 10.0)) * rad * 0.3)
+			pts.append(ctr + Vector2.RIGHT.rotated(lerpf(a0, a1, j / 10.0)) * rad * 0.32)
 		var open: bool = engine.has_command(WHEEL[i][0])
 		var on: bool = WHEEL[i][0] == engine.command
-		var col := Color(0.12, 0.2, 0.32, 0.92) if open else Color(0.08, 0.09, 0.12, 0.92)
+		var lit: bool = open and (on or i == hover)
+		var col := Color(0.12, 0.11, 0.11, 0.93) if open else Color(0.06, 0.06, 0.07, 0.88)
 		if i == hover and open:
-			col = Color(0.3, 0.45, 0.65, 0.95)
+			col = Color(0.44, 0.31, 0.12, 0.96)
 		elif on:
-			col = Color(0.4, 0.34, 0.12, 0.95)
+			col = Color(0.52, 0.41, 0.14, 0.96)
 		c.draw_colored_polygon(pts, col)
-		c.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(1, 1, 1, 0.35), 2.0)
-		var mid := ctr + Vector2.RIGHT.rotated((a0 + a1) / 2.0) * rad * 0.65
-		var label := "%d  %s" % [i + 1, tr(WHEEL[i][1])] if open else "🔒 " + tr(WHEEL[i][1])
-		c.draw_string(font, mid + Vector2(-70, 8), label, HORIZONTAL_ALIGNMENT_CENTER, 140, 20, Color.WHITE if open else Color(1, 1, 1, 0.5))
-	c.draw_string(font, ctr + Vector2(-60, 6), tr("Command"), HORIZONTAL_ALIGNMENT_CENTER, 120, 18, Color(1, 1, 1, 0.85))
+		c.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(bone, 0.55 if open else 0.18), 2.0, true)
+		var mid := ctr + Vector2.RIGHT.rotated((a0 + a1) / 2.0) * rad * 0.67
+		if not open:
+			for j in 3:
+				var o := mid + Vector2(-12.0 + j * 12.0, -24.0)
+				c.draw_line(o + Vector2(5, -12), o + Vector2(-5, 12), Color(bone, 0.3), 3.0, true)
+		elif paw != null:
+			c.draw_texture_rect(paw, Rect2(mid + Vector2(-15, -40), Vector2(30, 30)), false, Color("ffd98a") if lit else Color(bone, 0.8))
+		var label := "%d  %s" % [i + 1, tr(WHEEL[i][1])] if open else tr(WHEEL[i][1])
+		c.draw_string(font, mid + Vector2(-70, 14), label, HORIZONTAL_ALIGNMENT_CENTER, 140, 19, Color(1, 0.97, 0.9) if open else Color(bone, 0.4))
+	c.draw_arc(ctr, rad * 1.05, 0.0, TAU, 72, Color(bone, 0.3), 2.0, true)
+	c.draw_circle(ctr, rad * 0.26, Color("f4f1de"))
+	_wolf_head(c, ctr + Vector2(0, 2), rad * 0.17, Color(0.03, 0.05, 0.09), Color("f4f1de"))
 
 ## Landing art: a big moon over a pine forest, three wolves howling on a rock.
 func _draw_home_logo(c: Control) -> void:

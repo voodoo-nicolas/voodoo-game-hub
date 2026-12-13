@@ -10962,7 +10962,7 @@
   },
   {
    "file": "games/wolf_pack/models/",
-   "what": "Stonewater 3D animals (Wolf, Stag = elk bulls, Deer = cows / calves / deer, Bull = bison, Fox = scenery) with walk, gallop, idle, attack, eating and death animations",
+   "what": "Stonewater 3D animals (Wolf, Stag = elk bulls, Deer = cows / calves / deer, Bull = bison, Horse = wild horses, Fox = scenery) with walk, gallop, idle, attack, eating and death animations",
    "source": "Ultimate Animated Animals (owner's copy D:/Dev/3d/quaternius/ultimateanimatedanimals)",
    "author": "Quaternius",
    "licence": "CC0 1.0",

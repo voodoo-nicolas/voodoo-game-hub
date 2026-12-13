@@ -71,7 +71,7 @@ func _run() -> void:
 	check(int(g.camp.renown) >= 100, "renown paid: %d" % int(g.camp.renown))
 	check(g.camp.done.has("c12"), "c12 stored")
 	check(is_instance_valid(g.end_dialog) and g.end_dialog.visible, "result dialog visible")
-	print("message: ", g.end_dialog.get_meta("message_label").text.replace("\n", " | "))
+	print("message: ", str(g.end_dialog.get_meta("text")).replace("\n", " | "))
 	# Rank is the story: the last pup mission (c17) done = promoted to Scout. A mission added to an
 	# earlier act later must not take a rank away (c12 above is already won: the rank stays Alpha).
 	check(g._rank() == 4, "rank never falls below a mission already won (%d)" % g._rank())
@@ -80,13 +80,17 @@ func _run() -> void:
 	g._start_setup({"kind": "campaign", "mission": "c17", "rank": 0})
 	for _i in 30:
 		await process_frame
-	check(g.engine.scent.pts.size() >= 2 and g.engine.scent.kind == "goal" and g.engine.scent_lit() >= 1.0, "the alpha's tracks are laid without a Sense")
+	check(g.engine.scent.pts.size() == 0 and g.engine.scent_lit() <= 0.0, "no trail before a Sense")
+	g.engine.sense()
+	for _i in 40:
+		await process_frame
+	check(g.engine.scent.pts.size() >= 2 and g.engine.scent.kind == "goal" and g.engine.scent_lit() >= 1.0, "a Sense shows the alpha's tracks")
 	g.engine._finish("win", "", [])
 	g.over_t = 5.0
 	await process_frame
 	await process_frame
 	check(g._rank() == 1, "promoted to Scout")
-	check("Promoted" in g.end_dialog.get_meta("message_label").text, "promotion text")
+	check("Promoted" in str(g.end_dialog.get_meta("text")), "promotion text")
 	# Quick missions: every role on every type runs frames without errors.
 	var n := 0
 	for ty in range(5):
@@ -113,7 +117,7 @@ func _run() -> void:
 	g.over_t = 5.0
 	await process_frame
 	await process_frame
-	check("failed" in g.end_dialog.get_meta("message_label").text, "fail text")
+	check("failed" in str(g.end_dialog.get_meta("text")), "fail text")
 	g._restart()
 	await process_frame
 	check(g.started and not g.engine.over, "retry restarts")

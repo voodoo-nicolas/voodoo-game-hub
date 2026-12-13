@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Stonewater in action: starts a campaign mission and saves frames while the hero runs about.
-##   godot --path . --resolution 1280x720 --script res://tools/shot_wolf_action.gd -- <out_dir> <mission id>[@view[@zoom[@herd|water|fall|fox|scent|nose]]] ...
+##   godot --path . --resolution 1280x720 --script res://tools/shot_wolf_action.gd -- <out_dir> <mission id>[@view[@zoom[@herd|horse|water|fall|fox|scent|nose|wheel|win|lose]]] ...
 ## Needs a window (no --headless). Removes the hunt save afterwards.
 
 var game: Control
@@ -48,6 +48,12 @@ func _run() -> void:
 				stare = game.world.foxes[0].p
 			if parts[3] == "herd" and game.engine.herd.size() > 0:
 				stare = game.engine.herd[0].p
+			if parts[3] == "horse":
+				for hh in game.engine.herd:
+					if str(hh.sp) == "horse":
+						at = hh.p + Vector2(380, 240)
+						stare = hh.p
+						break
 			game.engine.hero.p = at
 			if stare != Vector2.ZERO and game.world != null:
 				game.engine.hero.face = (stare - at).normalized()
@@ -73,6 +79,15 @@ func _run() -> void:
 				Input.action_release("ui_accept")
 				game.engine.hero.v = dirv * 300.0 if stare == Vector2.ZERO else Vector2.ZERO
 				await process_frame
+			# "@wheel": the command wheel open; "@win" / "@lose": the result card (last frame).
+			if parts.size() > 3 and parts[3] == "wheel":
+				game.wheel_open = true
+				game.wheel_idle = 0.0
+				await _wait(3)
+			if parts.size() > 3 and (parts[3] == "win" or parts[3] == "lose") and q == 3:
+				game.engine._finish(parts[3] if parts[3] == "win" else "loss", "" if parts[3] == "win" else "den", [])
+				game.over_t = 5.0
+				await _wait(8)
 			game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s_v%d_%d.png" % [id, game.view_i, q]))
 			print("SHOT ", id, " ", q, " pos=", game.engine.hero.p, " order=", game.engine.order_i, " fps=", Engine.get_frames_per_second())
 	game.started = false

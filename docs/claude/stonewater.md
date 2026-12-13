@@ -81,3 +81,14 @@ and result screen (still the plain kit look). Sable's real tracks (the prints ar
 where she actually stepped).
 New huntable species (the library also has Horse, Cow, Donkey, Alpaca, Husky, Shiba), birds, swimming /
 wading animation, a 3D Landing picture.
+
+## Owner round 2026-12-13 (second)
+- Every trail (scent plume, the alpha's paw prints, the pup's guide) shows only after a Sense and for `SCENT_SHOW` 5 s after it ends; a mission no longer opens with a free Sense. `guide_scent` is still read from the data but lights nothing.
+- Result card = the game's own `_show_result` (moon art, paw-print stars, promotion, quote). No PanelContainer inside, so GameInfo adds no "See board". Its text for tests: `end_dialog.get_meta("text")`. The time, the mission outro and "Renown +n" are not shown any more (owner).
+- Command wheel: moon + `_wolf_head` in the centre, paw print on open calls, three claw marks on locked ones. The emblem top-left is the same wolf face; its red ring = health.
+- Computer (`_desktop()`: `pc` feature, no touch screen): no Pad, four small buttons bottom-right (`pc_keys`: Bite Space, Sprint Shift, Sense E, Howl Q), click or key. `WOLF_TOUCH=1` shows the phone Pad on a PC.
+- Map 250 px wide, the hero is an arrowhead that turns. Howl tap plays `wolf/howl_lone` (`howl_short` is a yip).
+- Sizes (m, nose to tail): wolves 2.0, hero 2.2 x (0.38 + 0.62 x stage scale), boss 2.7; deer 1.7, weak elk 2.1, stag 2.5, horse 2.5, bison 3.1.
+- Gait follows the seen movement (`_animate` keeps the last position), so animals nudged without a velocity walk too.
+- More prey: `E.HERD_K` 1.4 on every herd, quick maps 4 herds, new species `horse` (model Horse.glb; maps valley, ridge, emberfall and quick maps).
+- Shot tool modes added: `@horse`, `@wheel`, `@win`, `@lose`.
