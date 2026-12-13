@@ -15406,5 +15406,10 @@
  "View: %s": "Vista: %s",
  "Zoom: %d%%": "Zoom: %d%%",
  "Angled": "En ángulo",
- "Behind": "Detrás"
+ "Behind": "Detrás",
+ "Drag the course to aim": "Arrastra el campo para apuntar",
+ "MINI GOLF 3D": "MINIGOLF 3D",
+ "Set how hard to putt on the Power meter at the bottom (touch or drag it; the arrow grows with it), then press the green HIT.": "Elige la fuerza del golpe en el medidor de Potencia de abajo (tócalo o arrástralo; la flecha crece con ella) y pulsa el botón verde GOLPEAR.",
+ "A soft light pillar marks the cup, so you can find it from the tee.": "Un suave pilar de luz marca el hoyo, para que lo encuentres desde la salida.",
+ "Drag anywhere with one finger to turn the camera round the ball: sideways turns it (the dotted arrow, your aim, turns with it), up and down tilts it. ◀ ▶ fine-tune the aim.": "Arrastra con un dedo en cualquier parte para girar la cámara alrededor de la bola: de lado la gira (la flecha de puntos, tu puntería, gira con ella), arriba y abajo la inclina. ◀ ▶ afinan la puntería."
 }
