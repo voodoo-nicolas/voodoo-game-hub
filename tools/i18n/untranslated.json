@@ -44,6 +44,10 @@
  "#3DFF9A": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
  ],
+ "#3ee07a": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_power_bar.gd",
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
  "#3fa34d": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
@@ -137,6 +141,7 @@
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#ff4f6d": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_power_bar.gd",
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#ff5a5a": [
@@ -172,6 +177,10 @@
  "#ffcf3f": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
+ "#ffd23f": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_power_bar.gd",
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
  "#ffd93f": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
@@ -200,6 +209,7 @@
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#fffaf0": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_power_bar.gd",
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#ffffff": [
@@ -621,6 +631,7 @@
   "scripts\\games\\knot_untie\\menu_carousel.gd",
   "scripts\\games\\water_flow\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
@@ -683,6 +694,7 @@
   "scripts\\games\\knot_untie\\menu_carousel.gd",
   "scripts\\games\\water_flow\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
@@ -870,6 +882,7 @@
   "scripts\\games\\knot_untie\\knot_untie_carousel.gd",
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Idle": [
@@ -936,6 +949,7 @@
   "scripts\\games\\water_flow\\menu_carousel.gd",
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"

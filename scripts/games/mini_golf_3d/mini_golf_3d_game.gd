@@ -4,10 +4,12 @@ extends Control
 ## (ramps, a windmill tunnel, loop-de-loops, sand, lily ponds). The 3D world
 ## (mini_golf_3d_world.gd) lives in a SubViewport; this script owns the HUD,
 ## the Landing kit, saving and stats. One finger drags the camera round the
-## ball (the aim follows); the bottom bar sets the power (slider, remembered)
-## and HIT putts.
+## ball (the aim follows); the bottom panel sets the power (a chunky touch
+## meter, remembered) and the big green HIT putts.
 ## Landing menu style: S11 Sticker Board (docs/MENU_STYLES.md): playful and
 ## crafty, matching the candy cartoon course (last two new games used S1).
+## 2026-12-13: menus moved to the carousel standard, stock tier
+## (mini_golf_3d_carousel.gd, games/mini_golf_3d/MENU_MAP.md); the S11 style stays in menu_styles.gd.
 ## Physics: the hub runs Godot Physics at 60 ticks; this game asks for 240
 ## while it is open (the ball stays on the loop's curve) and restores the
 ## old rate when it closes.
@@ -18,6 +20,8 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/mini_golf_3d/menu_styles.gd")
+const Carousel = preload("res://scripts/games/mini_golf_3d/mini_golf_3d_carousel.gd")
+const PowerBar = preload("res://scripts/games/mini_golf_3d/mini_golf_3d_power_bar.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/mini_golf_3d/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
@@ -26,6 +30,8 @@ const HELP := preload("res://scripts/games/mini_golf_3d/mini_golf_3d_help.gd")
 const SAVE_PATH := "user://mini_golf_3d_save.json"
 const PHYSICS_TICKS := 240
 const PINK := Color("ff6fa8")
+const GO := Color("2bd46a")
+const INK := Color("2a1e3a")
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
@@ -40,8 +46,8 @@ var view: SubViewport
 var hole_label: Label
 var score_label: Label
 var msg_label: Label
-var power_slider: HSlider
-var power_label: Label
+var power_bar: Control  # PowerBar (mini_golf_3d_power_bar.gd); replaced the HSlider, too small to catch on a phone
+var hint_label: Label
 var hit_btn: Button
 var next_btn: Button
 var msg_tw: Tween
@@ -121,45 +127,79 @@ func _build_ui() -> void:
 	spacer.custom_minimum_size = Vector2(76, 0)
 	bar.add_child(spacer)
 
+	# Bottom panel (owner 2026-12-13: "on the phone there's no way to adjust power and hit"):
+	# a big touch power meter with ◀ ▶ fine aim either side, and a full-width green HIT under it.
 	var bottom := MarginContainer.new()
-	bottom.add_theme_constant_override("margin_bottom", 40)
-	bottom.add_theme_constant_override("margin_left", 16)
-	bottom.add_theme_constant_override("margin_right", 16)
+	bottom.add_theme_constant_override("margin_bottom", 28)
+	bottom.add_theme_constant_override("margin_left", 14)
+	bottom.add_theme_constant_override("margin_right", 14)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bottom)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	# THE phone bug (packs v4-v6): anchored at the bottom with no height yet, the bar grew DOWN, off the
+	# screen (only the "Power" line showed). Grow up from the bottom edge instead.
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 10)
 	bottom.add_child(col)
-	power_label = _outlined(26)
-	col.add_child(power_label)
+	hint_label = _outlined(26)
+	hint_label.text = tr("Drag the course to aim")
+	col.add_child(hint_label)
+	var panel := PanelContainer.new()
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.1, 0.06, 0.18, 0.55)
+	psb.set_corner_radius_all(28)
+	psb.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", psb)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP  # taps between the buttons don't turn the camera
+	col.add_child(panel)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 12)
+	panel.add_child(inner)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(row)
+	inner.add_child(row)
+	var aim_btns: Array = []
 	for d in [-1, 1]:
 		var tb := Button.new()
 		tb.text = "◀" if d < 0 else "▶"
-		tb.custom_minimum_size = Vector2(72, 88)
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.custom_minimum_size = Vector2(84, 96)
+		tb.add_theme_font_size_override("font_size", 34)
 		tb.pressed.connect(_fine_turn.bind(d))
-		row.add_child(tb)
-	power_slider = HSlider.new()
-	power_slider.min_value = 0.05
-	power_slider.max_value = 1.0
-	power_slider.step = 0.01
-	power_slider.value = world.power
-	power_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	power_slider.custom_minimum_size = Vector2(0, 88)
-	power_slider.value_changed.connect(_on_power)
-	row.add_child(power_slider)
+		aim_btns.append(tb)
+	row.add_child(aim_btns[0])
+	power_bar = PowerBar.new()
+	power_bar.caption = tr("Power %d%%")
+	power_bar.set_value_no_signal(world.power)
+	power_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	power_bar.custom_minimum_size = Vector2(0, 96)
+	power_bar.value_changed.connect(_on_power)
+	row.add_child(power_bar)
+	row.add_child(aim_btns[1])
 	hit_btn = Button.new()
-	hit_btn.text = "HIT"
+	hit_btn.text = tr("HIT")
+	hit_btn.focus_mode = Control.FOCUS_NONE
 	hit_btn.set_meta("sfx", "hit")
-	hit_btn.custom_minimum_size = Vector2(150, 88)
-	hit_btn.add_theme_font_size_override("font_size", 34)
+	hit_btn.custom_minimum_size = Vector2(0, 116)
+	hit_btn.add_theme_font_size_override("font_size", 52)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = GO if st != "pressed" else GO.darkened(0.2)
+		if st == "disabled":
+			sb.bg_color = Color(0.35, 0.33, 0.42, 0.75)
+		sb.border_color = INK
+		sb.set_border_width_all(5)
+		sb.set_corner_radius_all(58)
+		sb.shadow_color = Color(GO, 0.45 if st != "disabled" else 0.0)
+		sb.shadow_size = 16
+		hit_btn.add_theme_stylebox_override(st, sb)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		hit_btn.add_theme_color_override(k, INK)
+	hit_btn.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.55))
 	hit_btn.pressed.connect(_on_hit)
-	row.add_child(hit_btn)
+	inner.add_child(hit_btn)
 
 	msg_label = _outlined(50)
 	msg_label.add_theme_color_override("font_color", Color("ffe14f"))
@@ -186,8 +226,17 @@ func _build_ui() -> void:
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S11 Sticker Board; candy pink/orange/violet.
-		"landing": "stickers",
-		"landing_style": MenuStyles,
+		# "landing": "stickers",
+		# "landing_style": MenuStyles,
+		# 2026-12-13: carousel standard, stock tier (games/mini_golf_3d/MENU_MAP.md).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"no_rotate": true,  # portrait-locked
 		"title_font": "res://games/mini_golf_3d/title.ttf",
 		"title_colors": [Color("ff6fa8"), Color("ffb347"), Color("9b7bff")],
 		"landing_colors": [Color("1c1030"), Color("2c1a48")],
@@ -202,6 +251,7 @@ func _build_ui() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
+		"play_sub": _play_text,
 		"restart": _restart_hole,
 		"helps": [{"text": "↩ Mulligan", "how": "Takes your last putt back.", "action": _help_mulligan}],
 		"board": "Birdies or better",
@@ -316,8 +366,10 @@ func _update_hud() -> void:
 	hole_label.text = tr("Hole %d/%d") % [h + 1, Engine3.HOLES.size()] + "  " + tr(hd.name)
 	var vs: int = engine.total() - engine.par_so_far()
 	score_label.text = tr("Par %d") % int(hd.par) + "   " + tr("Strokes %d") % world.strokes + "   " + tr("Total %s") % ("%+d" % vs if vs != 0 else "E")
-	power_label.text = tr("Power %d%%") % roundi(world.power * 100)
-	hit_btn.disabled = not world.at_rest()
+	var can_hit: bool = world.at_rest()
+	hit_btn.disabled = not can_hit
+	hit_btn.text = tr("HIT") if can_hit else "…"
+	hint_label.visible = can_hit and world.strokes == 0 and h == 0 and engine.total() == 0
 	if world.strokes >= Engine3.MAX_STROKES and not world.sunk and world.at_rest():
 		# picked up: counts as MAX_STROKES + 1
 		world.sunk = true
@@ -330,9 +382,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.keycode == KEY_RIGHT or e.keycode == KEY_D:
 			world.turn(0.1)
 		elif e.keycode == KEY_UP or e.keycode == KEY_W:
-			power_slider.value += 0.05
+			power_bar.set_value(power_bar.value + 0.05)
 		elif e.keycode == KEY_DOWN or e.keycode == KEY_S:
-			power_slider.value -= 0.05
+			power_bar.set_value(power_bar.value - 0.05)
 		elif e.keycode == KEY_SPACE or e.keycode == KEY_ENTER:
 			_on_hit()
 
@@ -372,6 +424,10 @@ func _resume_text() -> String:
 		return ""
 	return tr("Hole %d/%d") % [int((d.get("scores", []) as Array).size()) + 1, Engine3.HOLES.size()]
 
+## PLAY's line with no save: the round it starts.
+func _play_text() -> String:
+	return tr("9 holes")
+
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d == null or not d.has("scores"):
@@ -389,7 +445,7 @@ func _load_saved_game() -> void:
 	world.load_hole(engine.hole())
 	if d.has("pos"):
 		world.set_power(float(d.get("power", 0.5)))
-		power_slider.set_value_no_signal(world.power)
+		power_bar.set_value_no_signal(world.power)
 		world.place(Vector3(float(d.pos[0]), float(d.pos[1]), float(d.pos[2])), int(d.get("strokes", 0)), float(d.get("yaw", PI)))
 
 # ---------- skins ----------
