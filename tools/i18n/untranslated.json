@@ -2,12 +2,6 @@
  "  DEV": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
- " % [i + 1, tr(": [
-  "scripts\\games\\evolution\\evolution_screens.gd"
- ],
- " % [i + 1, tr(Data.ABILITIES[id].name) if id != ": [
-  "scripts\\games\\evolution\\evolution_screens.gd"
- ],
  " (forced)": [
   "scripts\\games\\wilson\\wilson_debug.gd",
   "scripts\\games\\beached2\\beached2_debug.gd"
@@ -783,6 +777,7 @@
   "scripts\\games\\sudoku\\menu_carousel.gd",
   "scripts\\games\\knot_untie\\menu_carousel.gd",
   "scripts\\games\\water_flow\\menu_carousel.gd",
+  "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
@@ -860,6 +855,8 @@
   "scripts\\games\\sudoku\\sudoku_carousel.gd",
   "scripts\\games\\knot_untie\\menu_carousel.gd",
   "scripts\\games\\water_flow\\menu_carousel.gd",
+  "scripts\\games\\evolution\\evolution_carousel.gd",
+  "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
@@ -1239,6 +1236,8 @@
   "scripts\\games\\knot_untie\\menu_carousel.gd",
   "scripts\\games\\water_flow\\menu_carousel.gd",
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
+  "scripts\\games\\evolution\\evolution_carousel.gd",
+  "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
@@ -1591,6 +1590,9 @@
  "Prev": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
+ "Preview": [
+  "scripts\\games\\evolution\\evolution_carousel.gd"
+ ],
  "Primeros auxilios": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -1644,6 +1646,7 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Records": [
+  "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\tank_clash\\tank_clash_carousel.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
@@ -1853,6 +1856,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Swatches": [
+  "scripts\\games\\evolution\\evolution_carousel.gd"
+ ],
  "Swim_Fwd_Loop": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -1958,6 +1964,9 @@
  ],
  "Walk_Loop": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Warn": [
+  "scripts\\games\\evolution\\evolution_carousel.gd"
  ],
  "Water is slippery and fast; ice too. Grass grips. Climbing a hill slows you down a little; the ground never stops your shots, only grey cliffs do.": [
   "scripts\\games\\hover_duel\\hover_duel_help.gd"
@@ -2837,6 +2846,30 @@
  "qqqqqqqqqqqqqaaiiiiaBBBBBBBvvvviiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqaaaaaaqaaaaaaaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "qships/Lifeboat": [
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "qsurv/Backpack": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qsurv/Knife": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qsurv/Pot": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qsurv/Pot_Small": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qsurv/Radio": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qsurv/Raft": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qsurv/Raft_Paddle": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
  "quietMove": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
@@ -3224,6 +3257,9 @@
  "stuff is hard to read": [
   "scripts\\games\\wilson\\wilson_slot.gd",
   "scripts\\games\\beached2\\beached2_slot.gd"
+ ],
+ "tap again": [
+  "scripts\\games\\evolution\\evolution_screens.gd"
  ],
  "tap to remove": [
   "scripts\\games\\rectangles\\rectangles_game.gd"

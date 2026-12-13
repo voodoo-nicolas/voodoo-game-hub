@@ -77,6 +77,7 @@ const MOVE_MULT := [0.0, 0.8, 0.9, 1.0, 1.08, 1.15]
 ## fins, arms, cilia, eye. `shape` is drawn by evolution_art.gd; the animals carry `fish` = their body plan
 ## (see `Art._fish`, `_jelly`, `_squid`, `_ray`, `_snake`, `_octopus`, `_turtle`; the rare ones `_star`,
 ## `_seahorse`, `_merfolk`).
+## `school` (fun pass 2026-12-13): [fewest, most] companions this fish often arrives with (engine `_spawn_school`).
 ## `adv` (toxic and rare ones, which are sized relative to you): the animal they turn into once they are
 ## size 3 or bigger, so a size 8 player never meets a giant bacterium. It has its own name.
 const SPECIES := [
@@ -104,23 +105,23 @@ const SPECIES := [
 	{"id": "phage", "name": "Phage", "shape": "phage", "role": "hunter", "col": Color("e0603a"), "mass": [50.0, 100.0], "tier": 3, "until": 3, "flee": 1.0, "feats": []},
 	{"id": "rota", "name": "Rotavirus", "shape": "spiky", "role": "hunter", "col": Color("78c43a"), "mass": [40.0, 80.0], "tier": 3, "until": 3, "flee": 1.0, "feats": []},
 	# From here on: animals. Prey first (by size), then hunters.
-	{"id": "guppy", "name": "Guppy", "shape": "fish", "role": "prey", "col": Color("ff9fd0"), "mass": [24.0, 46.0], "tier": 3, "flee": 0.6, "feats": [],
+	{"id": "guppy", "name": "Guppy", "shape": "fish", "role": "prey", "col": Color("ff9fd0"), "mass": [24.0, 46.0], "tier": 3, "flee": 0.6, "feats": [], "school": [2, 4],
 		"fish": {"len": 1.3, "hgt": 0.55, "tail": "fan", "spots": true}},
 	{"id": "perch", "name": "Perch", "shape": "fish", "role": "hunter", "col": Color("9ab84a"), "mass": [45.0, 90.0], "tier": 3, "flee": 1.0, "feats": [],
 		"fish": {"len": 1.45, "hgt": 0.55, "tail": "fork", "teeth": true, "stripes": true, "dorsal": 1}},
-	{"id": "fry", "name": "Fry", "shape": "fish", "role": "prey", "col": Color("8fd8ff"), "mass": [28.0, 50.0], "tier": 3, "flee": 0.7, "feats": [],
+	{"id": "fry", "name": "Fry", "shape": "fish", "role": "prey", "col": Color("8fd8ff"), "mass": [28.0, 50.0], "tier": 3, "flee": 0.7, "feats": [], "school": [3, 5],
 		"fish": {"len": 1.35, "hgt": 0.5, "tail": "fork"}},
 	{"id": "jelly", "name": "Jellyfish", "shape": "jelly", "role": "prey", "col": Color("c9a8ff"), "mass": [60.0, 115.0], "tier": 5, "flee": 0.7, "feats": [],
 		"fish": {"arms": 6}},
-	{"id": "darter", "name": "Darter", "shape": "fish", "role": "prey", "col": Color("ffd06a"), "mass": [65.0, 120.0], "tier": 4, "flee": 0.8, "feats": [],
+	{"id": "darter", "name": "Darter", "shape": "fish", "role": "prey", "col": Color("ffd06a"), "mass": [65.0, 120.0], "tier": 4, "flee": 0.8, "feats": [], "school": [2, 4],
 		"fish": {"len": 1.5, "hgt": 0.42, "tail": "fork", "stripes": true, "pect": true}},
 	{"id": "plated", "name": "Plated fish", "shape": "fish", "role": "prey", "col": Color("8fb0a0"), "mass": [80.0, 130.0], "tier": 4, "flee": 0.6, "feats": [],
 		"fish": {"len": 1.3, "hgt": 0.6, "tail": "fan", "plates": true, "pect": true}},
-	{"id": "silverfin", "name": "Silverfin", "shape": "fish", "role": "prey", "col": Color("c8d8e8"), "mass": [140.0, 240.0], "tier": 5, "flee": 0.8, "feats": [],
+	{"id": "silverfin", "name": "Silverfin", "shape": "fish", "role": "prey", "col": Color("c8d8e8"), "mass": [140.0, 240.0], "tier": 5, "flee": 0.8, "feats": [], "school": [2, 3],
 		"fish": {"len": 1.55, "hgt": 0.5, "tail": "fork", "pect": true, "dorsal": 1, "barbels": 2}},
 	{"id": "puffer", "name": "Pufferfish", "shape": "fish", "role": "prey", "col": Color("e8c36a"), "mass": [150.0, 260.0], "tier": 5, "flee": 0.5, "feats": [],
 		"fish": {"len": 1.05, "hgt": 0.9, "tail": "fan", "round": true, "spines": 9, "pect": true}},
-	{"id": "bluefin", "name": "Bluefin", "shape": "fish", "role": "prey", "col": Color("4f8fe0"), "mass": [300.0, 520.0], "tier": 6, "flee": 0.8, "feats": [],
+	{"id": "bluefin", "name": "Bluefin", "shape": "fish", "role": "prey", "col": Color("4f8fe0"), "mass": [300.0, 520.0], "tier": 6, "flee": 0.8, "feats": [], "school": [2, 3],
 		"fish": {"len": 1.7, "hgt": 0.55, "tail": "fork", "pect": true, "dorsal": 2, "stripes": true}},
 	{"id": "lionfish", "name": "Lionfish", "shape": "fish", "role": "prey", "col": Color("e0705a"), "mass": [330.0, 540.0], "tier": 6, "flee": 0.5, "feats": [],
 		"fish": {"len": 1.35, "hgt": 0.55, "tail": "fan", "stripes": true, "fans": true, "barbels": 2}},
