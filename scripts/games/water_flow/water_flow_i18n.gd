@@ -83,6 +83,7 @@ const STRINGS := {
 		"Sign in (hub ⚙ Options) to put your best score on the board.": "Inicia sesión (⚙ Opciones en el menú) para poner tu mejor puntaje en la tabla.",
 		"Single player": "Un jugador",
 		"Skull Mode": "Modo Calavera",
+		"Some levels have funnels, tubes and gates. A pressure plate flips the gate of its colour once a few drops rest on it: a closed gate opens, an open one shuts.": "Algunos niveles tienen embudos, tubos y compuertas. Una placa de presión cambia la compuerta de su color cuando unas gotas descansan sobre ella: una compuerta cerrada se abre, una abierta se cierra.",
 		"Stars": "Estrellas",
 		"Stars: 3 using at most half the ink, 2 using at most 80%, 1 otherwise.": "Estrellas: 3 usando como mucho la mitad de la tinta, 2 usando como mucho el 80%, 1 en otro caso.",
 		"Start": "Empezar",
