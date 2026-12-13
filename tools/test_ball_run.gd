@@ -32,6 +32,50 @@ func _initialize() -> void:
 					break
 			for o in e.objects:
 				seen["obj_" + str(o.k)] = true
+			seen["piece_" + e.last_piece] = true
+			# Street level and Underground: the road stays at street height (ramps and loops
+			# rise above it, nothing sinks under), tunnels only where there is a street.
+			if steps % 120 == 0:
+				for k2 in range(0, e.pts.size(), 3):
+					var gy: float = e.gys[k2]
+					if gy > -1.0e8:
+						seen["street"] = true
+						if (e.pts[k2] as Vector3).y < gy - 0.3:
+							print("FAIL seed %d: road %.2f m under the street at %d" % [seed, gy - (e.pts[k2] as Vector3).y, e.s0 + k2])
+							fails += 1
+							break
+					if e.tubes[k2] > 0:
+						seen["tube_%d" % e.tubes[k2]] = true
+						if gy < -1.0e8 or absf((e.ups[k2] as Vector3).y) < 0.98:
+							print("FAIL seed %d: tunnel on tilted or flying road at %d" % [seed, e.s0 + k2])
+							fails += 1
+							break
+			# Owner 2026-12-12: hazards a full jump apart, none just before a gap, none on
+			# the landing after a loop / twist / jump (checked on the road already laid).
+			if steps % 120 == 0:
+				var prev := -1000.0
+				for o in e.objects:
+					if not (str(o.k) in ["block", "saw", "laser", "gate"]):
+						continue
+					var hz: float = float(o.s)
+					var need: float = E.speed_at(hz) * E.HAZARD_GAP_S
+					if hz - prev > 0.01 and hz - prev < need * 0.98:
+						print("FAIL seed %d: hazards %.1f m apart at %.0f (need %.1f)" % [seed, hz - prev, hz, need])
+						fails += 1
+					prev = hz
+					if hz + need < e.last_s() - 40.0:
+						var at := hz
+						while at < hz + need * 0.95:
+							if e.kind_at(at) == E.GAP:
+								print("FAIL seed %d: %s %.1f m before a gap at %.0f" % [seed, o.k, at - hz, hz])
+								fails += 1
+								break
+							at += 1.0
+					for m in e.piece_marks:
+						var out: float = float(m.s) + float(m.len)
+						if hz > float(m.s) + 1.0 and hz < out + 9.5 and not (str(o.k) == "gate"):
+							print("FAIL seed %d: %s on / right after a %s at %.0f" % [seed, o.k, m.k, hz])
+							fails += 1
 		for m in e.piece_marks:
 			seen["piece_" + str(m.k)] = true
 		if e.dist < 3000.0:
@@ -65,9 +109,10 @@ func _initialize() -> void:
 	if flight < 7.0:
 		print("FAIL: slowest ramp flight %.1f m" % flight)
 		fails += 1
-	for k in ["piece_loop", "piece_twist", "piece_cork", "piece_helix", "piece_twist2", "piece_loop2", "checkpoint", "piece_jump", "piece_gap", "obj_saw", "obj_laser", "obj_boost", "obj_slow", "obj_shield", "obj_magnet", "obj_gate", "gem", "boost", "smash", "launch", "land"]:
+	for k in ["street", "tube_1", "tube_2", "piece_bend", "piece_sbend", "piece_loop", "piece_twist", "piece_cork", "piece_helix", "piece_twist2", "piece_loop2", "checkpoint", "piece_jump", "piece_gap", "obj_saw", "obj_laser", "obj_boost", "obj_slow", "obj_shield", "obj_magnet", "obj_gate", "gem", "boost", "smash", "launch", "land"]:
 		if not seen.has(k):
 			print("FAIL: never saw %s" % k)
 			fails += 1
 	print("ball_run engine: %s" % ("OK" if fails == 0 else "%d FAILURES" % fails))
 	quit(1 if fails else 0)
+

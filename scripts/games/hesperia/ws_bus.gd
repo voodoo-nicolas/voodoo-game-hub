@@ -4,3 +4,4 @@ extends RefCounted
 signal changed
 signal toast(text)
 signal quest_changed(id)
+signal saved   # the save file was just written (the hub mirrors it to the account: cloud progress)

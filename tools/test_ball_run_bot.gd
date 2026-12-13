@@ -7,7 +7,7 @@ extends SceneTree
 ## "the red lines near 1 km, how do you pass it?").
 const E = preload("res://scripts/games/ball_run/ball_run_engine.gd")
 const SEEDS := 24
-const RUN_M := 3600.0   # reaches the 7th district (Twister Heights, 3000-3500 m)
+const RUN_M := 4600.0   # reaches the 9th level (Twister Heights, 4000-4500 m)
 const BOT_RATE := 3.2
 const MAX_HITS_100M := 1.0
 const MIN_GAP_S := 0.45      # hazards closer in time than this count as "too tight"

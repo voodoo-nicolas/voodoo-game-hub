@@ -2,7 +2,8 @@ extends RefCounted
 
 ## Knot Untie: coloured ropes are stretched between pegs and cross each other.
 ## Own design (2026-11-30), rules reworked by the owner 2026-12-08:
-## - picking up a rope lifts it OVER every rope it crosses (draw order `order`);
+## - a rope keeps its place in the weave when picked up (it never passes through
+##   another rope); only crossings it makes NEW when placed lie under it;
 ## - a rope that no other rope crosses any more is sucked away (`gone`);
 ## - the board is won when every rope is gone;
 ## - boards are shaped (grid, honeycomb, diamond, rings, cross, scatter), not
@@ -24,6 +25,9 @@ var gone: Array = []          # bool per rope: sucked away
 var order: Array = []         # rope indices, bottom first: the last one is drawn on top
 var over: Dictionary = {}     # "i,j" (i < j) -> the rope that lies on top at that crossing (woven look)
 var nailed: Dictionary = {}   # "rope:end" -> true (that end can't move)
+var lens: Array = []          # max length per rope in board units (empty = ropes don't limit)
+var held := -1                # rope being carried right now
+var held_pairs: Dictionary = {}  # pair keys it crossed when picked up
 var moves := 0
 var par := 0
 var level := 1
@@ -50,7 +54,8 @@ static func spec(lv: int) -> Dictionary:
 	var size := 4 + mini(4, k / 25)          # board size parameter for the shape
 	var shape_: String = "grid" if lv <= 4 else SHAPES[(lv - 5) % SHAPES.size()]
 	return {"shape": shape_, "size": size, "ropes": 4 + mini(12, k / 9), "scramble": 3 + mini(14, k / 9),
-		"reach": 2.4 + minf(2.0, k / 50.0), "nails": 0 if lv < 6 else 1 + mini(4, (lv - 6) / 30)}
+		"reach": 2.4 + minf(2.0, k / 50.0), "nails": 0 if lv < 6 else 1 + mini(4, (lv - 6) / 30),
+		"limit": lv >= 7 and lv % 3 == 1}  # about a third of the levels: ropes have a max length
 
 func load_level(lv: int) -> void:
 	level = clampi(lv, 1, MAX_LEVEL)
@@ -130,11 +135,17 @@ func _generate(s: Dictionary, seed: int) -> void:
 		if ropes.size() < want:
 			continue
 		moved = {}
+		lens = []
+		if s.get("limit", false):  # the untangled board's rope plus some slack
+			for rp in ropes:
+				lens.append(peg_pos(rp[0]).distance_to(peg_pos(rp[1])) * 1.3 + 0.4)
 		for i in int(s.scramble) * 4:
 			var ri := r.randi() % ropes.size()
 			var e := r.randi() % 2
 			var to := r.randi() % peg_count()
 			if occupied(to) >= 0 or to == ropes[ri][1 - e]:
+				continue
+			if not lens.is_empty() and peg_pos(to).distance_to(peg_pos(ropes[ri][1 - e])) > lens[ri]:
 				continue
 			ropes[ri][e] = to
 			moved["%d:%d" % [ri, e]] = true
@@ -142,6 +153,7 @@ func _generate(s: Dictionary, seed: int) -> void:
 				break
 		# Ropes nothing crosses would vanish at once: drop them.
 		var keep: Array = []
+		var keep_lens: Array = []
 		var keep_moved := {}
 		for ri in ropes.size():
 			if crossings_of(ri) > 0:
@@ -149,7 +161,10 @@ func _generate(s: Dictionary, seed: int) -> void:
 					if moved.has("%d:%d" % [ri, e]):
 						keep_moved["%d:%d" % [keep.size(), e]] = true
 				keep.append(ropes[ri])
+				if not lens.is_empty():
+					keep_lens.append(lens[ri])
 		ropes = keep
+		lens = keep_lens
 		gone = []
 		gone.resize(ropes.size())
 		gone.fill(false)
@@ -176,6 +191,8 @@ func _generate(s: Dictionary, seed: int) -> void:
 				over[pair_key(i, j)] = i if r.randf() < 0.5 else j
 	par = moved.size()
 	moves = 0
+	held = -1
+	held_pairs = {}
 	history.clear()
 
 static func _cross(p1: Vector2, p2: Vector2, q1: Vector2, q2: Vector2) -> bool:
@@ -233,30 +250,63 @@ func can_move(rope: int, end: int) -> bool:
 static func pair_key(i: int, j: int) -> String:
 	return "%d,%d" % [mini(i, j), maxi(i, j)]
 
-## Which of two ropes lies on top where they meet (the one lifted last).
+## Which of two ropes lies on top where they meet. While one is carried it lies
+## under whatever it crossed when picked up, and over everything it didn't.
 func top_of(i: int, j: int) -> int:
-	var w: int = int(over.get(pair_key(i, j), -1))
+	var k := pair_key(i, j)
+	if held >= 0 and (i == held or j == held) and not held_pairs.has(k):
+		return held
+	var w: int = int(over.get(k, -1))
 	if w == i or w == j:
 		return w
 	return i if order.find(i) > order.find(j) else j
 
-## Puts a rope over every rope it crosses (picking it up lifts it over them).
-func lift(rope: int) -> void:
+## Pair keys of the live ropes crossing `rope` right now.
+func clash_keys(rope: int) -> Dictionary:
+	var out := {}
+	for j in ropes.size():
+		if j != rope and ropes_clash(rope, j):
+			out[pair_key(rope, j)] = true
+	return out
+
+## Picks a rope up: it keeps its place in the weave (no passing through others).
+func hold(rope: int) -> void:
+	held = rope
+	held_pairs = clash_keys(rope)
+
+func drop() -> void:
+	held = -1
+	held_pairs = {}
+
+## After `rope` moved: crossings that already existed keep their order, the new
+## ones lie under it (it was carried over them).
+func settle_layers(rope: int, before: Dictionary) -> void:
 	order.erase(rope)
 	order.append(rope)
 	for j in ropes.size():
 		if j != rope and ropes_clash(rope, j):
-			over[pair_key(rope, j)] = rope
+			var k := pair_key(rope, j)
+			if not before.has(k) or not over.has(k):
+				over[k] = rope
 
-## Moves one end of a rope to a free peg (lifting it on top); false if not allowed.
+## Longest the rope may be, in board units (INF when this level doesn't limit it).
+func max_len(rope: int) -> float:
+	return INF if lens.is_empty() or rope >= lens.size() else float(lens[rope])
+
+## Can this end of the rope sit on peg `to` (not stretched past its length)?
+func can_reach(rope: int, end: int, to: int) -> bool:
+	return peg_pos(to).distance_to(peg_pos(ropes[rope][1 - end])) <= max_len(rope) + 0.001
+
+## Moves one end of a rope to a free peg; false if not allowed.
 func move_end(rope: int, end: int, to: int) -> bool:
 	if not can_move(rope, end) or to < 0 or to >= peg_count():
 		return false
-	if to == ropes[rope][end] or occupied(to) >= 0:
+	if to == ropes[rope][end] or occupied(to) >= 0 or not can_reach(rope, end, to):
 		return false
+	var before := clash_keys(rope)
 	history.append([rope, end, ropes[rope][end], order.duplicate(), gone.duplicate(), nailed.duplicate(), over.duplicate()])
 	ropes[rope][end] = to
-	lift(rope)
+	settle_layers(rope, before)
 	moves += 1
 	return true
 
@@ -304,7 +354,7 @@ func to_dict() -> Dictionary:
 	var ps: Array = []
 	for p in pegs:
 		ps.append([p.x, p.y])
-	return {"shape": shape, "pegs": ps, "ropes": ropes, "gone": gone, "order": order, "nailed": nailed.keys(), "over": over, "moves": moves, "par": par, "level": level}
+	return {"shape": shape, "pegs": ps, "ropes": ropes, "gone": gone, "order": order, "nailed": nailed.keys(), "over": over, "lens": lens, "moves": moves, "par": par, "level": level}
 
 func from_dict(d: Dictionary) -> void:
 	pegs = []
@@ -336,6 +386,11 @@ func from_dict(d: Dictionary) -> void:
 	if od is Dictionary:
 		for k in od:
 			over[str(k)] = int(od[k])
+	lens = []
+	for l in d.get("lens", []):
+		lens.append(float(l))
+	held = -1
+	held_pairs = {}
 	moves = int(d.moves)
 	par = int(d.par)
 	level = int(d.level)

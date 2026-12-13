@@ -675,8 +675,11 @@ func _build_home() -> void:
 			{"text": "🙂 Easy", "row": "lvl", "color": HomeKit.LIME, "action": _start_level.bind(0)},
 			{"text": "😐 Normal", "row": "lvl", "color": HomeKit.CYAN, "action": _start_level.bind(1)},
 			{"text": "😈 Hard", "row": "lvl", "color": HomeKit.PINK, "action": _start_level.bind(2)},
-			# 2026-12-12: sand mode; uses the last difficulty picked (Easy 3 colours, Normal 4, Hard 5).
-			{"text": "⏳ Reloaded", "sub": "Blocks turn to sand. Join a colour wall to wall to clear it.", "color": HomeKit.GOLD, "action": _start_reloaded},
+		],
+		# 2026-12-12 (owner: Reloaded must be an option on the Landing): its own Landing button, one tap
+		# (N6), not buried in Single player. Uses the last difficulty picked (Easy 3 colours, Normal 4, Hard 5).
+		"play": [
+			{"text": "⏳ Reloaded", "sub": "Blocks turn to sand. Join a colour wall to wall to clear it.", "action": _start_reloaded},
 		],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
