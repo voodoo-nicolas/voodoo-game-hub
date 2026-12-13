@@ -6,7 +6,8 @@ const STRINGS := {
 	"es": {
 		"%d of %d unlocked": "%d de %d desbloqueados",
 		"%d ways to play": "%d formas de jugar",
-		"A rope that no other rope crosses (and that runs over no other rope's peg) is sucked away. Clear every rope to win.": "Una cuerda que ninguna otra cruza (y que no pasa sobre la clavija de otra cuerda) desaparece. Quita todas las cuerdas para ganar.",
+		"A rope that is free of every other rope (none crossing it, none hooked on it, and running over no other rope's peg) is sucked away. Clear every rope to win.": "Una cuerda libre de todas las demás (ninguna la cruza, ninguna está enganchada en ella y no pasa sobre la clavija de otra) desaparece. Quita todas las cuerdas para ganar.",
+		"A rope that lies UNDER another can't slip out: carry its end away and it stays hooked around the rope that covers it, more tangled than before. Carry that end back to unhook it, or move the rope on top first.": "Una cuerda que está DEBAJO de otra no puede salir: si te llevas su extremo, queda enganchada en la cuerda que la cubre, más enredada que antes. Devuelve ese extremo para desengancharla, o mueve primero la cuerda de encima.",
 		"All": "Todos",
 		"All stats": "Todas las estadísticas",
 		"All the rules": "Todas las reglas",
@@ -26,7 +27,7 @@ const STRINGS := {
 		"Daily knot": "Nudo del día",
 		"Daily streak": "Racha diaria",
 		"Daily streak: %d": "Racha diaria: %d",
-		"Drag a rope's end to any free peg. The rope you pick up goes OVER every rope it crosses.": "Arrastra el extremo de una cuerda a cualquier clavija libre. La cuerda que levantas pasa POR ENCIMA de todas las que cruza.",
+		"Drag a rope's end to any free peg. The end you carry goes OVER every rope it passes. A rope lying on top comes off that way.": "Arrastra el extremo de una cuerda a cualquier clavija libre. El extremo que llevas pasa POR ENCIMA de todas las cuerdas. Así se quita una cuerda que está encima.",
 		"Draws": "Empates",
 		"Earned": "Logrados",
 		"Easy": "Fácil",
