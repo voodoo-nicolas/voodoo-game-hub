@@ -269,6 +269,7 @@ const STRINGS := {
 		"Your turn": "Tu turno",
 		"Your turn (%s)": "Tu turno (%s)",
 		"game v%d": "juego v%d",
+		"vs %s": "vs %s",
 		"vs Computer": "vs Computadora",
 		"‹ Back": "‹ Volver",
 		"← Hub": "← Inicio",

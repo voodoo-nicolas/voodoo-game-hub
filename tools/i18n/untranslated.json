@@ -256,6 +256,9 @@
  "+points": [
   "scripts\\games\\bubble_pop\\bubble_pop_game.gd"
  ],
+ ", cull_disabled": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "-Command": [
   "scripts\\common\\pc_updater.gd"
  ],
@@ -386,13 +389,25 @@
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
  "Adreno": [
+  "scripts\\games\\arrow_cube\\arrow_cube_game.gd",
+  "scripts\\games\\sky_hop\\sky_hop_game.gd",
   "scripts\\games\\sky_hop\\sky_hop_world.gd",
+  "scripts\\games\\hover_duel\\hover_duel_game.gd",
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd",
+  "scripts\\games\\ancient_assassins\\aa_character.gd",
   "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd",
+  "scripts\\games\\ball_run\\ball_run_game.gd",
   "scripts\\games\\ball_run\\ball_run_world.gd",
+  "scripts\\games\\tower_drop\\tower_drop_game.gd",
   "scripts\\games\\tower_drop\\tower_drop_world.gd",
+  "scripts\\games\\bouncy_ball\\bouncy_ball_game.gd",
   "scripts\\games\\bouncy_ball\\bouncy_ball_world.gd",
+  "scripts\\games\\tank_clash\\tank_clash_game.gd",
   "scripts\\games\\tank_clash\\tank_clash_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd",
+  "scripts\\games\\star_runner\\star_runner_game.gd",
   "scripts\\games\\star_runner\\star_runner_world.gd",
   "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
  ],
@@ -432,6 +447,9 @@
  ],
  "Ataque de antojo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Attack_Kick": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "August": [
   "scripts\\account\\consent_screen.gd"
@@ -473,6 +491,21 @@
  "Bikinis": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
+ "BirchTree_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "BirchTree_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "BirchTree_3": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "BirchTree_Dead_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "BirchTree_Snow_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Bitstream Vera / Arev licence (free to use and redistribute)": [
   "scripts\\common\\third_party.gd"
  ],
@@ -488,10 +521,22 @@
  "Build next:": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
+ "Bush": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "BushBerries_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Bush_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Bush_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Bush_Snow_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Bush_Snow_2": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Busy/Label": [
@@ -599,7 +644,27 @@
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
  "CommonTree_%d": [
-  "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
+ "CommonTree_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "CommonTree_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "CommonTree_3": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "CommonTree_Autumn_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "CommonTree_Dead_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "CommonTree_Dead_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "CommonTree_Dead_Snow_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "CommonTree_Snow_1": [
@@ -727,6 +792,9 @@
  "Executioner": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
+ "Eye": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Fabrica algo": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
@@ -750,6 +818,9 @@
  ],
  "Finish a mission to unlock it here.": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+ ],
+ "Flowers": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
@@ -822,6 +893,15 @@
  ],
  "Gran captura": [
   "scripts\\games\\wilson\\wilson_quests.gd"
+ ],
+ "Grass": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Grass_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Grass_Short": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Grow to size N": [
   "scripts\\games\\evolution\\evolution_engine.gd"
@@ -990,7 +1070,8 @@
   "scripts\\common\\third_party.gd"
  ],
  "Lilypad": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
+  "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Llámame, tal vez": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -1009,6 +1090,9 @@
  ],
  "MPL 1.1 (option of the MPL/GPL/LGPL tri-licence)": [
   "scripts\\common\\third_party.gd"
+ ],
+ "Main_Light": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Mano verde": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -1058,6 +1142,18 @@
  ],
  "Museo del fracaso": [
   "scripts\\games\\wilson\\wilson_projects.gd"
+ ],
+ "Mushroom_Bottom": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Mushroom_Top": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "NEAR_A": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "NEAR_B": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "NO_TIER_BADGES": [
   "scripts\\common\\achievements.gd"
@@ -1169,32 +1265,56 @@
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
  "PineTree_%d": [
-  "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
+ "PineTree_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
- "PineTree_Snow_%d": [
+ "PineTree_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "PineTree_3": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "PineTree_4": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "PineTree_5": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "PineTree_Snow_1": [
-  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+  "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "PineTree_Snow_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "PineTree_Snow_3": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Planeador: Plan Z de escape": [
   "scripts\\games\\wilson\\wilson_projects.gd"
  ],
+ "Plant": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Plant_1": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
+  "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Plant_2": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "Plant_3": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
+  "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Plant_4": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "Plant_5": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
+  "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Pole position": [
   "scripts\\games\\wilson\\wilson_quests.gd"
@@ -1260,7 +1380,8 @@
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
  "Rock_%d": [
-  "scripts\\games\\hover_duel\\hover_duel_world.gd"
+  "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -1271,7 +1392,25 @@
  "Rock_3": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Rock_4": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_5": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_6": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_Moss_%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Rock_Moss_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_Moss_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_Moss_3": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_%d": [
@@ -1282,6 +1421,9 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Rock_Snow_3": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rosa": [
@@ -1442,6 +1584,12 @@
  "Trampilla": [
   "scripts\\games\\wilson\\wilson_quests.gd"
  ],
+ "TreeStump_Moss": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "TreeStump_Snow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Turn on Color names in ⚙ Options to see the name of a color when you pick it up, in your language or in English and Spanish.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
  ],
@@ -1493,8 +1641,20 @@
  "Wes": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Wheat": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Will you remember?": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+ ],
+ "Willow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Willow_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Willow_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Win ≈ 36%": [
   "scripts\\games\\video_poker\\video_poker_view.gd"
@@ -1503,6 +1663,12 @@
   "scripts\\common\\pc_updater.gd"
  ],
  "Wolf": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "WoodLog_Moss": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "WoodLog_Snow": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Yan": [
@@ -1550,6 +1716,9 @@
  "_OwnMusic": [
   "scripts\\games\\wilson\\wilson_music.gd",
   "scripts\\games\\ink_ninja\\ink_ninja_music.gd"
+ ],
+ "_Snow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "aaaaa...............................AB.AAA.........................aaaaaaaaaaaaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1614,6 +1783,9 @@
  "aggbbbbbyyyxxxxxxxxxyyypppppyyxxxxxxxxxxbbiivfkkkkkfffffAfffkkkicccppnnpppccccnn": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "almost a little too fast": [
+  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
+ ],
  "auto (controller)": [
   "scripts\\games\\wilson\\wilson_debug.gd"
  ],
@@ -1637,6 +1809,9 @@
  ],
  "c_<id>#<n>": [
   "scripts\\common\\achievements.gd"
+ ],
+ "can come down a little more": [
+  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
  "can't drop? can't store it?": [
   "scripts\\games\\wilson\\wilson_engine.gd"
@@ -2556,6 +2731,9 @@
  "smotheredMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
+ "soften / lower the elevation changes": [
+  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
+ ],
  "spark kit": [
   "scripts\\games\\wilson\\wilson_engine.gd"
  ],
@@ -2567,6 +2745,9 @@
  ],
  "starter '%s' is not an item": [
   "scripts\\games\\creation\\creation_engine.gd"
+ ],
+ "still a lil high for the first mission; with upgrades this could be the top speed": [
+  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
  "studyMs": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
@@ -2588,6 +2769,9 @@
  ],
  "trappedPiece": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
+ ],
+ "triangulation failed": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
  ],
  "truncated directory": [
   "scripts\\common\\catalog.gd"
