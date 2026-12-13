@@ -10961,6 +10961,39 @@
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
+   "file": "games/wolf_pack/art/landing_bg.jpg",
+   "what": "Stonewater Landing picture (wolf howling on a rock under the moon, the name painted in)",
+   "source": "owner-supplied, made with Gemini/ChatGPT (D:/Dev/Minigame Art/wolf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-13",
+   "processed_by": "resized, moved down with a blurred sky strip added on top, with Pillow (Claude Code)"
+  },
+  {
+   "file": "games/wolf_pack/art/howl.webp",
+   "what": "Stonewater howling wolf (result card)",
+   "source": "owner-supplied, made with Gemini/ChatGPT (D:/Dev/Minigame Art/wolf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-13",
+   "processed_by": "resized with Pillow (Claude Code)"
+  },
+  {
+   "file": "games/wolf_pack/art/howl_head.webp",
+   "what": "Stonewater wolf head (the icon top left, the command wheel): cut from the howling wolf",
+   "source": "owner-supplied, made with Gemini/ChatGPT (D:/Dev/Minigame Art/wolf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-13",
+   "processed_by": "cropped to a round window with Pillow (Claude Code)"
+  },
+  {
    "file": "games/wolf_pack/models/",
    "what": "Stonewater 3D animals (Wolf, Stag = elk bulls, Deer = cows / calves / deer, Bull = bison, Horse = wild horses, Fox = scenery) with walk, gallop, idle, attack, eating and death animations",
    "source": "Ultimate Animated Animals (owner's copy D:/Dev/3d/quaternius/ultimateanimatedanimals)",

@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Stonewater in action: starts a campaign mission and saves frames while the hero runs about.
-##   godot --path . --resolution 1280x720 --script res://tools/shot_wolf_action.gd -- <out_dir> <mission id>[@view[@zoom[@herd|horse|water|fall|fox|scent|nose|wheel|win|lose]]] ...
+##   godot --path . --resolution 1280x720 --script res://tools/shot_wolf_action.gd -- <out_dir> <mission id>[@view[@zoom[@herd|horse|water|fall|fox|scent|nose|wheel|win|lose|sneak|howl|bite|menu|options]]] ...
 ## Needs a window (no --headless). Removes the hunt save afterwards.
 
 var game: Control
@@ -23,6 +23,8 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/games/wolf_pack/wolf_pack.tscn")
 	await _wait(25)
 	game = current_scene
+	await _wait(20)
+	game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("landing.png"))
 	# Optional view levels: ids like "c01@1@3" = mission, view index, zoom index (see VIEWS / ZOOMS in the game).
 	for id_arg in ids:
 		var parts: PackedStringArray = str(id_arg).split("@")
@@ -79,6 +81,33 @@ func _run() -> void:
 				Input.action_release("ui_accept")
 				game.engine.hero.v = dirv * 300.0 if stare == Vector2.ZERO else Vector2.ZERO
 				await process_frame
+			# "@bite": holding the first animal (needs the PC buttons); "@menu": the wolf icon's pop-out; "@options".
+			if parts.size() > 3 and parts[3] == "bite" and game.engine.herd.size() > 0 and game.pc_keys.has("a"):
+				var prey: Dictionary = game.engine.herd[0]
+				game.pc_keys["a"].toggle_mode = true
+				game.pc_keys["a"].button_pressed = true
+				for j in 14 + q * 5:
+					prey.stam = 0.0
+					prey.kick_t = 2.0
+					game.engine.hero.p = prey.p + Vector2(60, 30)
+					game.engine.hero.v = Vector2.ZERO
+					await process_frame
+			if parts.size() > 3 and parts[3] == "menu":
+				if not game.menu_pop.visible:
+					game._toggle_menu_pop()
+				await _wait(3)
+			if parts.size() > 3 and parts[3] == "options" and q == 3:
+				game._pop_options()
+				await _wait(12)
+			# "@sneak": creeping; "@howl": mid-howl.
+			if parts.size() > 3 and parts[3] == "sneak":
+				game.sneak_on = true
+				for j in 40:
+					game.engine.hero.v = game.engine.hero.face * 120.0
+					await process_frame
+			if parts.size() > 3 and parts[3] == "howl":
+				game._howl()
+				await _wait(6)
 			# "@wheel": the command wheel open; "@win" / "@lose": the result card (last frame).
 			if parts.size() > 3 and parts[3] == "wheel":
 				game.wheel_open = true
