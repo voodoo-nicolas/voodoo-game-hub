@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Stonewater in action: starts a campaign mission and saves frames while the hero runs about.
-##   godot --path . --resolution 1280x720 --script res://tools/shot_wolf_action.gd -- <out_dir> <mission id>[@view[@zoom[@herd|water|fall|fox]]] ...
+##   godot --path . --resolution 1280x720 --script res://tools/shot_wolf_action.gd -- <out_dir> <mission id>[@view[@zoom[@herd|water|fall|fox|scent|nose]]] ...
 ## Needs a window (no --headless). Removes the hunt save afterwards.
 
 var game: Control
@@ -61,6 +61,15 @@ func _run() -> void:
 				var dirv := Vector2.RIGHT.rotated(q * 1.3 + game.engine.time * 0.2)
 				if mk != null:
 					dirv = (mk - game.engine.hero.p).normalized()
+				# "@scent": run along the scent path; "@nose": the same with Sense held on.
+				if parts.size() > 3 and (parts[3] == "scent" or parts[3] == "nose"):
+					if parts[3] == "nose":
+						game.engine.sense_t = 2.0
+					game.engine.scent_t = 10.0
+					var sp: PackedVector2Array = game.engine.scent.pts
+					if sp.size() > 1:
+						dirv = (sp[1] - game.engine.hero.p).normalized()
+						game.engine.hero.face = dirv
 				Input.action_release("ui_accept")
 				game.engine.hero.v = dirv * 300.0 if stare == Vector2.ZERO else Vector2.ZERO
 				await process_frame

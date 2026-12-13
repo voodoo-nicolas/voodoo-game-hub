@@ -1165,7 +1165,8 @@ func _pack_hunt(ev: Array) -> void:
 func _scent(delta: float) -> void:
 	scent_t = maxf(0.0, scent_t - delta)
 	_scent_cd -= delta
-	if not (scent_t > 0.0 or guide_scent or sense_t > 0.0):
+	# The alpha's tracks need no Sense: while she has called you somewhere, her prints are there to follow.
+	if not (scent_t > 0.0 or guide_scent or sense_t > 0.0 or order_marker() != null):
 		if scent.pts.size() > 0:
 			scent.pts = PackedVector2Array()
 		return
@@ -1179,6 +1180,22 @@ func _scent(delta: float) -> void:
 	scent.kind = g[1]
 	scent.to = g[0]
 	scent.pts = terrain.path(hero.p, g[0])
+
+## How strongly the trail shows, 0..1 (it fades out over the last three seconds after a Sense).
+func scent_lit() -> float:
+	if sense_t > 0.0 or guide_scent:
+		return 1.0
+	if str(scent.kind) == "goal" and order_marker() != null:
+		return 1.0
+	return clampf(scent_t / 3.0, 0.0, 1.0)
+
+## How far along the trail the nose reaches, in world px (further from the Scout rank on).
+func scent_reach() -> float:
+	if guide_scent:
+		return 3200.0
+	if str(scent.kind) == "goal":
+		return 2800.0
+	return 2400.0 if has_ability("far_sense") else 1500.0
 
 func _scent_goal() -> Array:
 	if bool(mission.get("duel", false)):

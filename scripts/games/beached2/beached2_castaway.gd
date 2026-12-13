@@ -10,7 +10,23 @@ extends Node
 ## `pose` / `job` say what she does, `facing` is -1 (west) or 1 (east). This node turns that into a model
 ## standing on the 3D ground, turned the way she walks or towards what she works on (`face_to`).
 
+## Since 2026-12-13 (owner: "wire in the new cartoon characters") every look is a TOON: one file from the
+## Quaternius Ultimate Animated Character Pack (big head, small body, its own 23-bone skeleton and 17 clips),
+## recoloured by material name (Skin, Hair, Shirt, Pants; Face = the eyes). The parts above stay as the
+## fallback for a look without a "toon" entry.
+
 const CH := "res://games/beached2/models/chars/"
+const TOON_DIR := "res://games/beached2/models/toon/"
+## The game's clip names (Universal Animation Library) -> the cartoon pack's clips.
+const TOON_OF := {"Idle_Loop": "Idle", "Walk_Loop": "Walk", "Jog_Fwd_Loop": "Run", "Crouch_Idle_Loop": "SitDown",
+	"Death01": "Death", "@lie": "Death", "Idle_Rail_Loop": "SitDown", "TreeChopping_Loop": "SwordSlash",
+	"Fixing_Kneeling": "PickUp", "Consume": "PickUp", "Idle_No_Loop": "Defeat", "Idle_Rail_Call": "Victory",
+	"Hit_Head": "RecieveHit", "Idle_FoldArms_Loop": "Defeat", "PickUp_Table": "PickUp", "Push_Loop": "Punch",
+	"Farm_PlantSeed": "PickUp", "Farm_Harvest": "PickUp", "Farm_Watering": "PickUp", "Sword_Attack": "SwordSlash",
+	"Idle_Torch_Loop": "Idle", "Interact": "PickUp", "OverhandThrow": "Punch", "Dance_Loop": "Victory",
+	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle"}
+const TOON_LOOPS := ["Idle", "Walk", "Run", "Walk_Carry", "Run_Carry"]
+const TOON_HOLD := ["SitDown", "Death", "Defeat"]      # these end in a pose and stay there
 const ANIMS := "res://games/beached2/anims/ual.res"
 const MODELS := "res://games/beached2/models/"
 
@@ -20,15 +36,15 @@ const PICK := ["male1", "male3", "male4", "female1", "female3", "female4", "fema
 const SPECIAL := ["nicolas"]
 ## Each look: body (m / f), outfit file, hairstyle, colours (multiplied onto the part), beard, height in metres.
 const LOOK_DEF := {
-	"male1": {"body": "m", "outfit": "Male_Peasant", "hair": "Hair_SimpleParted", "hair_col": "6a4a2c", "cloth": "ffffff", "beard": false, "h": 1.80},
-	"male2": {"body": "m", "outfit": "Male_Peasant", "hair": "Hair_Buzzed", "hair_col": "2a2018", "cloth": "d8e4f0", "beard": false, "h": 1.78},
-	"male3": {"body": "m", "outfit": "Male_Ranger", "hair": "Hair_Buzzed", "hair_col": "1c1612", "cloth": "ffffff", "beard": true, "h": 1.84},
-	"male4": {"body": "m", "outfit": "Male_Peasant", "hair": "Hair_Long", "hair_col": "b8b4ac", "cloth": "f0d8b8", "beard": true, "h": 1.76},
-	"female1": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_Long", "hair_col": "5a3a22", "cloth": "ffffff", "beard": false, "h": 1.68},
-	"female3": {"body": "f", "outfit": "Female_Ranger", "hair": "Hair_Buns", "hair_col": "20160f", "cloth": "ffffff", "beard": false, "h": 1.70},
-	"female4": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_BuzzedFemale", "hair_col": "181210", "cloth": "f2c8c0", "beard": false, "h": 1.66},
-	"female5": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_Long", "hair_col": "f0d27a", "cloth": "cfe6f4", "beard": false, "h": 1.69},
-	"nicolas": {"body": "m", "outfit": "Male_Ranger", "hair": "Hair_SimpleParted", "hair_col": "4a3320", "cloth": "e8e0d0", "beard": true, "h": 1.82},
+	"male1": {"body": "m", "outfit": "Male_Peasant", "hair": "Hair_SimpleParted", "hair_col": "6a4a2c", "cloth": "ffffff", "beard": false, "toon": "Casual_Male", "skin": "e9b68c", "hair2": "6a4a2c", "h": 1.62},
+	"male2": {"body": "m", "outfit": "Male_Peasant", "hair": "Hair_Buzzed", "hair_col": "2a2018", "cloth": "d8e4f0", "beard": false, "toon": "Casual2_Male", "skin": "d9a074", "hair2": "2a2018", "h": 1.60},
+	"male3": {"body": "m", "outfit": "Male_Ranger", "hair": "Hair_Buzzed", "hair_col": "1c1612", "cloth": "ffffff", "beard": true, "toon": "Casual3_Male", "skin": "b87a4e", "hair2": "1c1612", "h": 1.66},
+	"male4": {"body": "m", "outfit": "Male_Peasant", "hair": "Hair_Long", "hair_col": "b8b4ac", "cloth": "f0d8b8", "beard": true, "toon": "Casual2_Male", "skin": "e2b08a", "hair2": "c4c0b8", "shirt": "b9a27a", "h": 1.58},
+	"female1": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_Long", "hair_col": "5a3a22", "cloth": "ffffff", "beard": false, "toon": "Casual_Female", "skin": "edbc94", "hair2": "6b4426", "h": 1.52},
+	"female3": {"body": "f", "outfit": "Female_Ranger", "hair": "Hair_Buns", "hair_col": "20160f", "cloth": "ffffff", "beard": false, "toon": "Casual2_Female", "skin": "a9744a", "hair2": "20160f", "h": 1.54},
+	"female4": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_BuzzedFemale", "hair_col": "181210", "cloth": "f2c8c0", "beard": false, "toon": "Casual3_Female", "skin": "7a5234", "hair2": "181210", "h": 1.50},
+	"female5": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_Long", "hair_col": "f0d27a", "cloth": "cfe6f4", "beard": false, "toon": "Casual_Female", "skin": "f2c8a2", "hair2": "f0d27a", "shirt": "d9737f", "h": 1.53},
+	"nicolas": {"body": "m", "outfit": "Male_Ranger", "hair": "Hair_SimpleParted", "hair_col": "4a3320", "cloth": "e8e0d0", "beard": true, "toon": "Pirate_Male", "skin": "e2b08a", "hair2": "4a3320", "h": 1.64},
 }
 ## Outfit pieces a castaway does not wear.
 const HIDE := ["Hood", "Pauldron", "Bracer", "Kneepad", "KneePad", "Feet", "Belt"]
@@ -86,6 +102,7 @@ var _speed := 0.0
 var _anim := ""
 var _hand: BoneAttachment3D
 var _tool_key := ""
+var _toon := false          # a cartoon castaway (TOON_OF clips)
 var _native_h := 1.75      # the body file's own height, before the look's scale
 static var _lib: AnimationLibrary
 
@@ -110,6 +127,9 @@ func set_look(l: String) -> void:
 	_tool_key = ""
 	_anim = ""
 	var def: Dictionary = LOOK_DEF[look]
+	_toon = false
+	if def.has("toon") and _set_toon(def):
+		return
 	var body := _load("Superhero_Male_FullBody" if def.body == "m" else "Superhero_Female_FullBody")
 	if body == null:
 		_placeholder()
@@ -149,6 +169,54 @@ func set_look(l: String) -> void:
 	_hand = BoneAttachment3D.new()
 	_skel.add_child(_hand)
 	_hand.bone_name = "hand_r"
+
+## A cartoon castaway: one file, recoloured, with its own clips. False when the file is not in this pack.
+func _set_toon(def: Dictionary) -> bool:
+	var p := TOON_DIR + str(def.toon) + ".gltf"
+	if not ResourceLoader.exists(p):
+		return false
+	var body: Node3D = load(p).instantiate()
+	_skel = _find_skel(body)
+	if _skel == null:
+		body.free()
+		return false
+	rig.add_child(body)
+	var tint := {"Skin": Color(str(def.skin)), "Hair": Color(str(def.hair2)), "Face": Color("2a1c16")}
+	if def.has("shirt"):
+		tint["Shirt"] = Color(str(def.shirt))
+	for mi in body.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(s)
+			if m is BaseMaterial3D:
+				var d: BaseMaterial3D = m.duplicate()
+				d.metallic = 0.0
+				d.roughness = 0.85
+				var nm := str(m.resource_name)
+				for k in tint:
+					if nm.begins_with(k):
+						d.albedo_color = tint[k]
+				mi.set_surface_override_material(s, d)
+	var acc := [null]
+	_aabb(body, Transform3D.IDENTITY, acc)
+	_native_h = acc[0].size.y if acc[0] != null and acc[0].size.y > 0.01 else 1.75
+	rig.scale = Vector3.ONE * (float(def.h) / _native_h)
+	var aps := body.find_children("*", "AnimationPlayer", true, false)
+	if not aps.is_empty():
+		_ap = aps[0]
+		for an in TOON_LOOPS:
+			if _ap.has_animation(an):
+				_ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+		_ap.animation_finished.connect(_on_anim_done)
+	_hand = BoneAttachment3D.new()
+	_skel.add_child(_hand)
+	for i in _skel.get_bone_count():
+		var bn := _skel.get_bone_name(i)
+		if bn.begins_with("Fist") and bn.ends_with("R"):
+			_hand.bone_name = bn
+	_toon = true
+	return true
 
 func _load(name: String) -> Node3D:
 	var p := CH + name + ".gltf"
@@ -253,6 +321,8 @@ func head_global() -> Vector2:
 func head_lift() -> float:
 	if _anim == "@lie" or _anim == "Death01":
 		return 0.7
+	if _toon:
+		return 1.25 if (_anim in LOW or TOON_OF.get(_anim, "") in TOON_HOLD) else 1.9
 	if _anim in LOW:
 		return 1.35
 	return 2.05
@@ -331,7 +401,15 @@ func _animate() -> void:
 	var want := _wanted_anim()
 	if want != _anim:
 		_anim = want
-		if want == "@lie":      # lying down = the first frame of getting up
+		if _toon:
+			var clip := str(TOON_OF.get(want, "Idle"))
+			if not _ap.has_animation(clip):
+				clip = "Idle"
+			_ap.play(clip, 0.2)
+			if want == "@lie":      # lying down = the end of the fall
+				_ap.seek(_ap.get_animation(clip).length, true)
+				_ap.pause()
+		elif want == "@lie":      # lying down = the first frame of getting up
 			if _ap.has_animation("LayToIdle"):
 				_ap.play("LayToIdle", 0.3)
 				_ap.seek(0.0, true)
@@ -342,7 +420,7 @@ func _animate() -> void:
 			_ap.play("Idle_Loop", 0.22)
 		_hold_tool()
 	if _anim == "Walk_Loop":
-		_ap.speed_scale = clampf(_speed / 85.0, 0.6, 1.6)
+		_ap.speed_scale = clampf(_speed / (110.0 if _toon else 85.0), 0.6, 1.6)
 	elif _anim == "Jog_Fwd_Loop":
 		_ap.speed_scale = clampf(_speed / 190.0, 0.7, 1.3)
 	else:
@@ -350,6 +428,10 @@ func _animate() -> void:
 
 ## One-shot clips used for work (a throw, a spear thrust) start again while the job runs; the collapse stays down.
 func _on_anim_done(an: StringName) -> void:
+	if _toon:
+		if _ap and not (str(an) in TOON_HOLD) and str(an) == str(TOON_OF.get(_anim, "Idle")):
+			_ap.play(str(an), 0.1)
+		return
 	if str(an) == _anim and not (_anim in ["Death01", "@lie", "LayToIdle"]) and _ap:
 		_ap.play(_anim, 0.1)
 

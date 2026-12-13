@@ -344,7 +344,7 @@ func _look_preview(look_id: String) -> Control:
 	vp.add_child(sun)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
-	cam.position = Vector3(0, 1.0, 4.3)
+	cam.position = Vector3(0, 0.85, 3.6)
 	vp.add_child(cam)
 	var c = Castaway.new()
 	c.look = look_id

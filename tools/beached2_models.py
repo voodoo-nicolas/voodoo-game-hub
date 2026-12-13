@@ -59,6 +59,9 @@ CHARS = [(CHAR_BASE, "Superhero_Female_FullBody"), (CHAR_BASE, "Superhero_Male_F
 TEX_MAX = 1024
 
 # Quaternius Survival Pack (added 2026-12-13): raft, radio, cooking pots, backpack.
+# Quaternius Ultimate Animated Character Pack: the cartoon castaways (one self-contained file each, 17 clips).
+TOON = "Casual_Male Casual2_Male Casual3_Male Casual_Female Casual2_Female Casual3_Female Pirate_Male".split()
+
 QSURV = "Raft Raft_Paddle Radio Pot Pot_Small Pan Backpack Compass_Open Knife".split()
 
 
@@ -124,6 +127,8 @@ def main():
     copy_glbs("qpir", "quaternius/piratekit/glb", QPIR)
     copy_glbs("qsurv", "quaternius/survival/FBX", QSURV, ext=".fbx")      # FBX only: Godot imports it as it is
     copy_glbs("qships", "quaternius/ships/FBX", ["Lifeboat"], ext=".fbx")
+    copy_glbs("toon", "quaternius/ultimateanimatedcharacter/glTF", TOON, ext=".gltf")
+    copy_glbs("qfish", "quaternius/animatedfish/FBX", ["Dolphin"], ext=".fbx")
     copy_glbs("kwater", "kenney/watercraft-kit/Models/GLB format", ["buoy", "buoy-flag"], "Textures")
     for folder, name in CHARS:
         copy_char(folder, name)
