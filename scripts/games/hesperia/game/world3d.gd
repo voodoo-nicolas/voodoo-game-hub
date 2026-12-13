@@ -18,6 +18,7 @@ const Art = preload("res://scripts/games/hesperia/game/art.gd")
 const WorldState = preload("res://scripts/games/hesperia/world_state.gd")
 const GROUND := preload("res://scripts/games/hesperia/game/ground.gd")
 const People := preload("res://scripts/games/hesperia/game/people3d.gd")
+const Creatures := preload("res://scripts/games/hesperia/game/creatures3d.gd")
 const MODELS := "res://games/hesperia/models/"
 const T := 16.0
 const S := 1.0 / 16.0          # metres per world px
@@ -59,6 +60,8 @@ var _hero                      # people3d.gd person for the player; null = the h
 var _npcs: Array = []          # [npc def, person, Label3D talk mark]
 var _bats := {}                # enemy instance id -> [enemy, Node3D model] for every monster shown as a model
 var _picks := {"heart": [], "obol": []}   # pooled heart / coin models for drops
+var _boss3d                    # creatures3d.gd model of the area's boss (crab or Hydra)
+var _boss_id := 0              # instance id of the 2D boss node it follows
 var _was := {"sword": 0.0, "invuln": 0.0, "item": 0.0, "dead": false}
 
 static func available() -> bool:
@@ -853,6 +856,7 @@ static func _blob() -> Texture2D:
 func tick(dt: float) -> void:
 	_t += dt
 	_sync_people(dt)
+	_sync_boss(dt)
 	_sync_sprites()
 	_sync_things()
 	if dungeon:
@@ -929,7 +933,7 @@ func _sync_sprites() -> void:
 	for node in nodes:
 		if node == null or not is_instance_valid(node) or not node.visible:
 			continue
-		if (node == player and _hero != null) or _bats.has(node.get_instance_id()):
+		if (node == player and _hero != null) or _bats.has(node.get_instance_id()) or (_boss3d != null and node.get_instance_id() == _boss_id):
 			continue                               # shown as a 3D model (_sync_people)
 		var e = Art.captured.get(node.get_instance_id())
 		if e == null or frame - int(e["f"]) > 2:
@@ -1075,7 +1079,11 @@ func _sync_people(dt: float) -> void:
 		model.position = to3(en.position + Vector2(0, float(en.style["size"]) * 0.35 if up <= 0.0 else 0.0), up)
 		var step := Vector2(model.position.x - last.x, model.position.z - last.z)
 		model.set_meta("last", model.position)
-		if step.length() > 0.004 and en.kb.length() <= 1.0:
+		if model.has_meta("made"):
+			# the crab keeps its shell towards where it faces and walks sideways
+			model.rotation.y = lerp_angle(model.rotation.y, _yaw_of(Vector2(en.facing)), clampf(dt * 8.0, 0.0, 1.0))
+			model.get_meta("made").animate(dt, step.length() > 0.002)
+		elif step.length() > 0.004 and en.kb.length() <= 1.0:
 			model.rotation.y = lerp_angle(model.rotation.y, _yaw_of(step), clampf(dt * 8.0, 0.0, 1.0))
 		var ap: AnimationPlayer = model.get_meta("ap", null)
 		if ap != null and model.has_meta("move"):
@@ -1083,10 +1091,51 @@ func _sync_people(dt: float) -> void:
 			if ap.current_animation != want:
 				ap.play(want, 0.15)
 
+## The area's boss as a model built in code (creatures3d.gd): the crab follows boss_crab.gd, the Hydra's
+## five necks follow boss_hydra.gd head by head.
+func _sync_boss(dt: float) -> void:
+	var boss = area.boss_node
+	if boss == null or not is_instance_valid(boss) or boss.is_queued_for_deletion():
+		if _boss3d != null:
+			_boss3d.queue_free()
+			_boss3d = null
+		return
+	var bid := String(area.boss_def.get("id", ""))
+	if _boss3d == null:
+		if bid != "b00" and bid != "b01":
+			return
+		_boss3d = Creatures.new()
+		add_child(_boss3d)
+		_boss_id = boss.get_instance_id()
+		if bid == "b00":
+			_boss3d.make_crab(1.75, true)
+			_boss3d.rotation.y = _yaw_of(Vector2(boss.facing))
+		else:
+			_boss3d.make_hydra(boss.head_x.size(), absf(float(boss.head_x[-1]) - float(boss.head_x[0])) * S + 1.4)
+	if bid == "b00":
+		var moving: bool = boss.state == "charge" or boss.state == "idle"
+		_boss3d.visible = not (boss.flash > 0.0 and int(_t * 30.0) % 2 == 0)
+		_boss3d.position = to3(boss.position + Vector2(0, 4))
+		_boss3d.rotation.y = lerp_angle(_boss3d.rotation.y, _yaw_of(Vector2(boss.facing)), clampf(dt * 10.0, 0.0, 1.0))
+		_boss3d.animate(dt, moving, boss.state == "wind" or boss.state == "charge", boss.state == "stun")
+		_boss3d.set_hp(float(boss.hp) / float(maxi(1, boss.max_hp)))
+	else:
+		var mid := Vector2(float(boss.head_x[boss.head_x.size() / 2]), boss.base_y)
+		_boss3d.position = to3(mid + Vector2(0, -6))
+		_boss3d.hydra_tick(dt)
+		var regrow_full: float = boss.HydraEngine.REGROW_P2 if boss.eng.phase() == 2 else boss.HydraEngine.REGROW_P1
+		for i in boss.head_x.size():
+			var root := Vector3((float(boss.head_x[i]) - mid.x) * S * 0.8, 0.45, 0.35)
+			var target := Vector3((float(boss.head_x[i]) - mid.x) * S, 0.0, (48.0 + 6.0) * S)
+			_boss3d.hydra_pose(i, dt, root, target, String(boss.eng.heads[i]), String(boss.atk[i]["state"]),
+				clampf(1.0 - float(boss.eng.regrow[i]) / maxf(0.01, regrow_full), 0.0, 1.0) if String(boss.eng.heads[i]) == "stump" else 0.0, float(boss.flash[i]) > 0.0)
+		_boss3d.set_hp(float(boss.eng.hp) / float(maxi(1, boss.eng.max_hp)))
+
 ## Enemy id -> the kit model that plays it. size = longest side in tiles, up = how high it flies,
 ## move / idle = animation names (the end of the name is enough), tint = colour over the model's own.
 const MONSTERS := {
 	"e01": {"file": "chars/Pigeon.gltf", "size": 0.95, "up": 0.95, "move": "Fast_Flying", "idle": "Flying_Idle"},   # Giant Gull: the kit's pigeon, repainted white (tools/hesperia_models.py)
+	"e02": {"make": "crab", "size": 0.62},                                                                                             # Rock Crab (creatures3d.gd)
 	"e03": {"file": "chars/Frog.fbx", "size": 0.8, "move": "Frog_Jump", "idle": "Frog_Idle"},                                                # Marsh Frog
 	"e04": {"file": "chars/Snake.fbx", "size": 1.0, "move": "Snake_Walk", "idle": "Snake_Idle", "tint": Color(0.7, 0.95, 1.1)},              # Water Snake
 	"e07": {"file": "chars/Spider.fbx", "size": 1.05, "move": "Spider_Walk", "idle": "Spider_Idle", "tint": Color(1.9, 1.5, 1.5), "glow": true},                                        # Giant Spider
@@ -1097,6 +1146,14 @@ static var _tints := {}
 
 func _monster(id: String) -> Node3D:
 	var m: Dictionary = MONSTERS[id]
+	if m.has("make"):
+		var made = Creatures.new()
+		made.make_crab(float(m["size"]), false)
+		var hold := Node3D.new()
+		hold.add_child(made)
+		hold.set_meta("made", made)
+		add_child(hold)
+		return hold
 	var path := MODELS + String(m["file"])
 	if not ResourceLoader.exists(path):
 		return null

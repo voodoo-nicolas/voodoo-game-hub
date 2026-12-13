@@ -50,6 +50,27 @@ func _people(g) -> void:
 	WS.hair = "blonde"
 	g.game._load_area("d0_r1", Vector2(200, 150))
 	await _shot("p_dungeon")
+	if OS.get_cmdline_user_args().size() > 2:      # "people bosses": only the two bosses
+		g.game._load_area("d0_boss", Vector2(200, 170))
+		for i in 40:
+			await process_frame
+		await _shot("b_crab")
+		g.game.world3d.cam.fov = 16.0
+		await _shot("b_crab_close")
+		g.game._load_area("d1_boss", Vector2(200, 190))
+		for i in 60:
+			await process_frame
+		await _shot("b_hydra")
+		var hy = g.game.area.boss_node
+		hy.eng.sword_hit(1)
+		hy.atk[3] = {"state": "wind", "t": 0.7}
+		for i in 20:
+			await process_frame
+		g.game.world3d.cam.fov = 22.0
+		await _shot("b_hydra_close")
+		_eye(g, Vector2(float(hy.head_x[2]), hy.base_y + 70.0), 4.5)
+		await _shot("b_hydra_eye")
+		return
 	var seen := {}
 	for area_id in ["d0_r1", "d0_r2", "c7", "b6"]:
 		g.game._load_area(area_id, Vector2(200, 150))
