@@ -44,8 +44,15 @@ func _init() -> void:
 		print("FAILS: %d" % fails)
 		quit(1 if fails else 0)
 		return
+	# ... -- fun: only the streak / school / bloom / hunt / save checks (seconds)
+	if OS.get_cmdline_user_args().has("fun"):
+		_fun_and_save()
+		print("FAILS: %d" % fails)
+		quit(1 if fails else 0)
+		return
 	_magnet_modes_variety()
 	_bosses()
+	_fun_and_save()
 	var r: float = Ev.TUNING.eat_ratio
 	# Eat-ratio rule
 	check(Ev.can_eat(r * 10.0, 10.0), "exactly the ratio can eat")
@@ -1622,3 +1629,159 @@ func _bosses() -> void:
 	var hpg: float = d.player.hp
 	d.hurt(0.5, "snapjaw")
 	check(d.player.hp == hpg, "dev: god mode")
+
+## 2026-12-13: streaks and the feeding frenzy, schools, plankton blooms, hunts, and saving / resuming a run.
+func _fun_and_save() -> void:
+	# Streak: meals in a row count up; every `frenzy_every` starts a frenzy; a pause ends the streak.
+	var e := Ev.new()
+	_veteran(e, 900)
+	e.god = true
+	var n_frenzy := int(Ev.TUNING.frenzy_every)
+	var saw_streak := false
+	var saw_frenzy := false
+	for i in n_frenzy:
+		e.events.clear()
+		e._feed_streak(e.player.pos)
+		for ev in e.events:
+			saw_streak = saw_streak or ev.type == "streak"
+			saw_frenzy = saw_frenzy or ev.type == "frenzy"
+	check(e.streak == n_frenzy and e.best_streak == n_frenzy and saw_streak, "meals in a row make a streak")
+	check(saw_frenzy and e.frenzy_t > 0.0, "every %d meals in a row start a feeding frenzy" % n_frenzy)
+	var saw_end := false
+	for i in int((float(Ev.TUNING.streak_window) + 1.0) / 0.05):
+		e.npcs.clear()
+		e.food.clear()
+		e.step(0.05, Vector2.ZERO)
+		for ev in e.events:
+			saw_end = saw_end or ev.type == "streak_end"
+	check(e.streak == 0 and saw_end and e.best_streak == n_frenzy, "a streak ends when you stop eating (the best one is kept)")
+	check(e.frenzy_t <= 0.0, "the frenzy wears off")
+	# Schools: fish that have a `school` entry sometimes come as a group of one kind, with a shared id.
+	var schools := 0
+	var school_ok := true
+	for sd in 30:
+		var sg := Ev.new()
+		sg.reset(1200 + sd)
+		sg.sight_rank = 2
+		sg.player.mass = Data.LEVELS[4] + 1.0       # size 5: guppies, fry, darters
+		sg._sync_mass()
+		sg.npcs.clear()                             # the water was filled for a size-1 cell
+		for i in 80:
+			sg._top_up()
+		var by_school := {}
+		for n in sg.npcs:
+			if n.has("school"):
+				if not by_school.has(n.school):
+					by_school[n.school] = []
+				by_school[n.school].append(n)
+		for k in by_school:
+			var mates: Array = by_school[k]
+			if mates.size() >= 2:
+				schools += 1
+			for m in mates:
+				if m.species != mates[0].species or not Data.species_of(m.species).has("school"):
+					school_ok = false
+	check(schools > 0, "small fish come in schools (%d seen)" % schools)
+	check(school_ok, "a school is one kind of fish")
+	# Blooms: a cloud of food with a glow, announced.
+	var b := Ev.new()
+	_veteran(b, 901)
+	b.god = true
+	b.npcs.clear()
+	b._bloom_cd = 0.0
+	var food0: int = b.food.size()
+	b.step(0.05, Vector2.ZERO)
+	var saw_bloom := false
+	for ev in b.events:
+		saw_bloom = saw_bloom or ev.type == "bloom"
+	check(saw_bloom and b.blooms.size() == 1 and b.food.size() >= food0 + int(Ev.TUNING.bloom_food) - 2, "a plankton bloom drifts in with food")
+	# Hunts: the prey there is most of becomes a timed mission; out of time it goes away; done, it heals and charges.
+	var h := Ev.new()
+	_veteran(h, 902)
+	h.god = true
+	h.player.mass = Data.LEVELS[4] + 1.0
+	h._sync_mass()
+	h.npcs.clear()
+	for i in 4:
+		var pr := _npc(h.player.pos + Vector2(900.0 + i * 60.0, 300.0), float(Data.species_of("darter").mass[0]) + 5.0, "darter", "prey")
+		pr["id"] = 5000 + i
+		h.npcs.append(pr)
+	h._hunt_cd = 0.0
+	h._tick_hunt(0.05)
+	var hunt := {}
+	for m in h.missions:
+		if m.has("until"):
+			hunt = m
+	check(not hunt.is_empty() and hunt.species == "darter" and int(hunt.target) >= 3, "a hunt starts on the prey around you")
+	if not hunt.is_empty():
+		var rows: Array = h.mission_rows()
+		var has_clock := false
+		for r in rows:
+			has_clock = has_clock or r.has("left")
+		check(has_clock, "a hunt shows its clock")
+		check(not h.to_save().missions.has(hunt), "a hunt is not saved")
+		var saved_n := 0
+		for m in h.to_save().missions:
+			if m.has("until"):
+				saved_n += 1
+		check(saved_n == 0, "no timed mission in a save")
+		h.player.hp = h.max_hp() * 0.5
+		h.power = 0.0
+		h.events.clear()
+		h._complete(hunt)
+		check(h.player.hp > h.max_hp() * 0.5 and h.power >= Data.POWER_MAX - 0.01, "a finished hunt heals and fills the power bar")
+		# and one that runs out
+		var h2 := Ev.new()
+		_veteran(h2, 903)
+		h2._add_mission({"kind": "species", "species": "guppy", "target": 4, "text": "Hunt: %s ×%d", "args": ["Guppy", 4], "reward": "hunt", "until": h2.time + 1.0, "span": 45.0})
+		h2.time += 2.0
+		h2.events.clear()
+		h2._hunt_cd = 999.0
+		h2._tick_hunt(0.05)
+		var over := false
+		for ev in h2.events:
+			over = over or ev.type == "hunt_over"
+		check(over and h2.missions[-1].done, "a hunt that runs out of time goes away")
+	# Saving: the creature and its story come back; the water is new.
+	var s1 := Ev.new()
+	s1.reset(950, "hard")
+	s1.dev_skip_tutorial()
+	for i in 4:
+		s1.dev_xp(1.0)
+	s1.dev_dna(80)
+	for id in ["burst", "tail", "tail", "second_eye", "jaws", "fins", "growth", "growth_4", "spit"]:
+		s1.buy(id)
+	s1._gain_xp(s1.xp_span(s1.level()) * 0.4)
+	s1.player.hp = s1.max_hp() * 0.6
+	s1.eaten_species = {"guppy": 7}
+	s1.bosses_beaten = {"snapjaw": true}
+	s1.best_streak = 9
+	var text := JSON.stringify(s1.to_save())
+	var back = JSON.parse_string(text)
+	check(typeof(back) == TYPE_DICTIONARY and text.length() < 20000, "a save is a small JSON dictionary (%d chars)" % text.length())
+	var s2 := Ev.new()
+	check(s2.from_save(back), "a saved run loads")
+	check(s2.difficulty == "hard" and s2.level() == s1.level() and s2.dna == s1.dna and is_equal_approx(s2.xp, s1.xp), "difficulty, size, DNA and growth come back")
+	check(s2.owned == s1.owned and s2.slot_ids == s1.slot_ids and s2.move_rank == s1.move_rank and s2.sight_rank == s1.sight_rank, "traits and ability buttons come back")
+	check(s2.tree_unlocked and s2.cheated == s1.cheated and s2.best_streak == 9 and s2.bosses_beaten.has("snapjaw"), "the tree, the DEV mark, the best streak and beaten bosses come back")
+	check(int(s2.eaten_species.get("guppy", 0)) == 7 and typeof(s2.eaten_species.guppy) == TYPE_INT, "counters come back as whole numbers")
+	check(absf(s2.player.hp / s2.max_hp() - 0.6) < 0.01 and s2.alive, "health comes back")
+	check(s2.missions.size() == s1.to_save().missions.size(), "open missions come back")
+	check(s2.grace > 0.0 and not s2.npcs.is_empty() and s2.boss.is_empty(), "you come back safe, into fresh water")
+	var near_hunter := false
+	for n in s2.npcs:
+		if n.role == "hunter" and n.pos.distance_to(s2.player.pos) <= float(Ev.TUNING.hunter_safe):
+			near_hunter = true
+	check(not near_hunter, "no hunter on top of you after a resume")
+	for i in 400:
+		s2.step(0.05, Vector2.RIGHT)
+	check(s2.alive or s2.death_cause != "", "a resumed run plays on")
+	check(s2.buy("regen") or s2.dna < int(s2.cost_of("regen")) or not s2.can_buy("regen"), "a resumed run can still evolve")
+	var s3 := Ev.new()
+	check(not s3.from_save({}) and not s3.from_save({"v": 99, "difficulty": "normal"}) and not s3.from_save({"v": Ev.SAVE_VERSION, "difficulty": "nope"}), "a broken save is refused")
+	# a save from a tree that has since lost a trait: the unknown trait is dropped, the rest loads
+	var odd: Dictionary = back.duplicate(true)
+	odd.owned["no_such_trait"] = 2
+	odd.slot_ids = ["no_such_ability", "", "", ""]
+	var s4 := Ev.new()
+	check(s4.from_save(odd) and not s4.owned.has("no_such_trait") and s4.slot_ids[0] != "no_such_ability", "unknown traits in a save are dropped")

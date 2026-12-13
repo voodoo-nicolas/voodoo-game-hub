@@ -11533,6 +11533,28 @@
    "url": "https://quaternius.com/packs/animatedfish.html",
    "date": "2026-12-13",
    "processed_by": "unchanged"
+  },
+  {
+   "file": "games/the_runner/models/",
+   "what": "The Runner 3D ships: Striker, Spitfire, Insurgent, Imperial (the player's hull tiers), Omen, Executioner, Challenger, Dispatcher, Zenith (enemies)",
+   "source": "Ultimate Spaceships (owner's copy D:/Dev/3d/quaternius/ultimatespaceships)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatespaceships.html",
+   "date": "2026-12-13",
+   "processed_by": "gltf-transform optimize: textures 512 px WebP (the same files as games/hover_duel/models)"
+  },
+  {
+   "file": "games/the_runner/models/",
+   "what": "The Runner 3D ships: Spaceship (the Moth, called wingmates), Spaceship2, Spaceship3 (enemies)",
+   "source": "Spaceships (owner's copy D:/Dev/3d/quaternius/spaceships)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/spaceships.html",
+   "date": "2026-12-13",
+   "processed_by": "FBX converted to .glb with Godot 4.7.2 (the same files as games/hover_duel/models)"
   }
  ]
 }

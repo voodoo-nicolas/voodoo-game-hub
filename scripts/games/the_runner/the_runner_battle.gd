@@ -18,6 +18,12 @@ const EVADE_SECS := 2.5
 const EVADE_BONUS := 0.45
 const MOVE_EVA := 0.10            # extra evasion while moving fast
 const HACK_SECS := 6.0
+## The 3D battle screen (the_runner_battle3d.gd) flies the ship as a shooter: with `manual` on, the
+## guns fire only while `trigger` is held and the target is within AIM_CONE of the nose (`aim`, the
+## ship's heading in radians); an aimed shot is a little more accurate. Off (tests, the 10,000-trip
+## sim, the flat screen, the Auto-fire option): guns fire by themselves in range, as before.
+const AIM_CONE := 0.42
+const AIM_ACC := 1.15
 
 var rng := RandomNumberGenerator.new()
 var p := {}                       # the player: pos, vel, hull, max_hull, shield, max_shield, ...
@@ -36,6 +42,9 @@ var outcome := ""                 # "" while fighting; then won / boarded / fled
 var lucky_saved := false
 var broken := 0                   # enemies destroyed
 var _since_hit := 99.0
+var manual := false
+var trigger := false
+var aim := 0.0
 
 func setup(player: Dictionary, enemies: Array, seed_v: int = 0) -> void:
 	rng.seed = seed_v if seed_v != 0 else randi()
@@ -90,6 +99,10 @@ func foe_at(at: Vector2, r: float = 90.0) -> int:
 			bd = foes[i].pos.distance_to(at)
 			best = i
 	return best
+
+## Is the target inside the guns' cone (manual fire)?
+func aimed(t: Dictionary) -> bool:
+	return not t.is_empty() and absf(angle_difference(aim, (t.pos - p.pos).angle())) <= AIM_CONE
 
 func player_eva() -> float:
 	var e := float(p.eva)
@@ -189,9 +202,10 @@ func tick(dt: float, move: Vector2 = Vector2.ZERO) -> void:
 	# the player's guns
 	var t := target_foe()
 	p.fire_t = float(p.fire_t) - dt
-	if not t.is_empty() and flee_t < 0.0 and p.pos.distance_to(t.pos) <= RANGE and p.fire_t <= 0.0:
+	if not t.is_empty() and flee_t < 0.0 and p.pos.distance_to(t.pos) <= RANGE and p.fire_t <= 0.0 \
+			and (not manual or (trigger and aimed(t))):
 		p.fire_t = float(p.cd) / maxi(1, int(p.guns))
-		var hit := rng.randf() < clampf(float(p.acc) * (1.0 - float(t.eva)), 0.1, 0.95)
+		var hit := rng.randf() < clampf(float(p.acc) * (AIM_ACC if manual else 1.0) * (1.0 - float(t.eva)), 0.1, 0.95)
 		shots.append({"a": p.pos, "b": t.pos, "t": 0.18, "hit": hit, "mine": true})
 		if hit:
 			_hurt_foe(t, float(p.dmg))

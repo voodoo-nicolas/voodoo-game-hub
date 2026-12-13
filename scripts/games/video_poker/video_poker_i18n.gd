@@ -728,6 +728,7 @@ const STRINGS := {
 		"Video Poker": "Video póker",
 		"Video Poker (Jacks or Better): bet 1-5 coins of 10, 50 or 250 chips, tap cards to hold, then draw. 💡 shows the textbook hold.": "Video póker (Jotas o mejor): apuesta de 1 a 5 monedas de 10, 50 o 250 fichas, toca las cartas que guardas y luego cambia. 💡 muestra qué guardar según la estrategia clásica.",
 		"Video poker hands": "Manos de video póker",
+		"View": "Vista",
 		"Voodoo Master": "Maestro Vudú",
 		"Waiting for the host to deal...": "Esperando a que el anfitrión reparta...",
 		"Weak": "Débil",
