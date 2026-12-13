@@ -21,6 +21,7 @@ const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
 const SLOT_PARTS := ["a", "b", "x", "y"]   # slot i is this Pad button
 
 const Art = preload("res://scripts/games/evolution/evolution_art.gd")   # its cheap disc / arc / strip drawing
+const Icons = preload("res://scripts/games/evolution/evolution_icons.gd")
 const STICK_R := 97.5           # 25% smaller than the first version (130), 2026-10-22
 const KNOB_R := 37.5
 const STICK_ALPHA := 0.5         # drawn half see-through (owner 2026-10-31)
@@ -175,59 +176,7 @@ func _draw() -> void:
 func _icon(id: String, c: Vector2, a: float) -> void:
 	_icon_on(self, id, c, a)
 
-## The same icons on any CanvasItem (the Pad draws them on its buttons).
+## The same icons on any CanvasItem (the Pad draws them on its buttons). The drawings live in evolution_icons.gd
+## since 2026-12-13, so the evolution tree shows the same picture for an ability as its button.
 func _icon_on(ci: CanvasItem, id: String, c: Vector2, a: float) -> void:
-	var gold := Color(1, 0.9, 0.4, a)
-	var white := Color(1, 1, 1, a)
-	match id:
-		"burst":
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(6, -22), c + Vector2(-10, 3), c + Vector2(-1, 3), c + Vector2(-6, 22), c + Vector2(11, -5), c + Vector2(2, -5)]), gold)
-		"rush":
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-2, -22), c + Vector2(-18, 3), c + Vector2(-9, 3), c + Vector2(-14, 22), c + Vector2(3, -5), c + Vector2(-6, -5)]), gold)
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(10, -22), c + Vector2(-6, 3), c + Vector2(3, 3), c + Vector2(-2, 22), c + Vector2(15, -5), c + Vector2(6, -5)]), Color("ff9a3a", a))
-		"spit":
-			Art.disc(ci, c + Vector2(-8, 0), 8.0, Color("9bff5a", a))
-			Art.disc(ci, c + Vector2(6, -6), 4.0, Color("9bff5a", a))
-			Art.disc(ci, c + Vector2(12, 4), 3.0, Color("9bff5a", a))
-			Art.disc(ci, c + Vector2(18, -2), 2.0, Color("9bff5a", a))
-		"shock":
-			Art.strip(ci, PackedVector2Array([c + Vector2(-16, -14), c + Vector2(-2, -2), c + Vector2(-8, 2), c + Vector2(8, 14), c + Vector2(2, 2), c + Vector2(10, -2), c + Vector2(16, -14)]), Color("7be0ff", a), 4.0, true)
-		"spine":
-			for k in 8:
-				var d := Vector2.RIGHT.rotated(TAU * float(k) / 8.0)
-				ci.draw_line(c + d * 8.0, c + d * 20.0, white, 3.0, true)
-			Art.disc(ci, c, 7.0, white)
-		"lure":
-			ci.draw_line(c + Vector2(-14, 16), c + Vector2(4, -6), white, 3.0, true)
-			Art.disc(ci, c + Vector2(8, -10), 8.0, Color(1, 0.95, 0.5, a))
-			Art.arc(ci, c + Vector2(8, -10), 14.0, 0.0, TAU, 20, Color(1, 0.95, 0.5, a * 0.6), 2.0, true)
-		"ink":
-			for o in [Vector2(-9, 4), Vector2(0, -6), Vector2(10, 3), Vector2(2, 10)]:
-				Art.disc(ci, c + o, 9.0, Color(0.55, 0.45, 0.9, a))
-		"harpoon":
-			ci.draw_line(c + Vector2(-18, 14), c + Vector2(14, -14), Color("d58bff", a), 4.0, true)
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(20, -20), c + Vector2(6, -14), c + Vector2(14, -6)]), Color("f0c8ff", a))
-		"decoy":
-			Art.arc(ci, c + Vector2(-8, 0), 11.0, 0.0, TAU, 20, white, 3.0, true)
-			Art.arc(ci, c + Vector2(9, 0), 11.0, 0.0, TAU, 20, Color(1, 1, 1, a * 0.5), 3.0, true)
-		"limb":
-			Art.disc(ci, c + Vector2(-8, 4), 10.0, white)
-			ci.draw_line(c + Vector2(2, -2), c + Vector2(18, -14), Color(1, 0.4, 0.4, a), 4.0, true)
-			ci.draw_line(c + Vector2(10, -16), c + Vector2(20, -6), Color(1, 0.4, 0.4, a), 3.0, true)
-		"suction":
-			for k in 6:
-				var d2 := Vector2.RIGHT.rotated(TAU * float(k) / 6.0)
-				ci.draw_line(c + d2 * 20.0, c + d2 * 9.0, white, 3.0, true)
-			Art.disc(ci, c, 5.0, white)
-		"grab":
-			Art.arc(ci, c + Vector2(-6, 6), 14.0, PI, TAU * 0.9, 16, white, 4.0, true)
-			Art.arc(ci, c + Vector2(8, -4), 11.0, 0.0, PI * 1.4, 16, white, 4.0, true)
-		"sonar":
-			for k in 3:
-				Art.arc(ci, c + Vector2(-12, 0), 8.0 + 8.0 * float(k), -0.9, 0.9, 10, Color(0.48, 0.88, 1.0, a), 3.0, true)
-			Art.disc(ci, c + Vector2(-12, 0), 4.0, Color(0.48, 0.88, 1.0, a))
-		"camo":
-			Art.arc(ci, c, 16.0, PI, TAU, 16, white, 3.0, true)
-			Art.arc(ci, c, 16.0, 0.0, PI, 16, white, 3.0, true)
-			Art.disc(ci, c, 5.0, white)
-			ci.draw_line(c + Vector2(-16, 14), c + Vector2(16, -14), Color(1, 0.4, 0.4, a), 3.0, true)
+	Icons.ability(ci, id, c, a)

@@ -29,6 +29,40 @@ SHOWS it in 3D (`S` = 1/64 m per px, `HS` = 16 m of height). The 2D HUD and mark
   scenery only: the engine does not know them, they bolt from the pack; white on snow maps.
 - **Camera**: Behind = 5.8 m back, closer for a pup (stage scale); High = 58°.
 
+## Air, scent, tracks, calm screen (2026-12-13, owner: "too busy... add mist, fog... smelling prey like a
+## colored plume of air... following your leader like following footprints... add in more levels")
+- **`wolf_pack_air.gd`** (a child of the world, `world.air`): everything in the air is IN the 3D world, one
+  MultiMesh each. Mist cards in low / wet ground round the camera (re-laid when the camera changes a 12 m
+  cell), motes (`CPUParticles3D` riding with the camera: pollen, leaves, fireflies, embers), the scent
+  plume, paw prints, real tracks in snow (`add_track`).
+- **Scent plume**: `engine.scent.pts` (the path to prey / rival / den) is drawn as a ribbon of coloured air
+  (`RIBBON_SHADER`, a flat and an upright strip rebuilt every frame, streaks slide toward the goal) plus
+  wisps and a slow cloud over the animal. Colours = the game's `SCENT_COL`. `engine.scent_lit()` /
+  `scent_reach()` say how strongly and how far.
+- **Paw prints**: when the path's kind is `"goal"` (the alpha called you somewhere: an order with a marker)
+  the path is laid as her prints instead, anchored at the goal so they stay put, with a circle of prints at
+  the marker (gold for a "hold"). They need no Sense: `engine._scent` stays on while `order_marker()` exists.
+- **Sense**: `world._sat` drains the picture (`env.adjustment_saturation` 1.05 -> 0.3); the plume shaders
+  get `sat` and push their colour back, so scent is the one coloured thing. `game._focus()` (0..1) fades in
+  what only shows under Sense.
+- **Skies**: a mission's `"sky"` (`dawn`, `day`, `dusk`, `overcast`, `night`) picks light, sun angle, haze
+  distance, mist amount and motes from `world.SKIES`; `_mood(snowy, sky)` mixes it with the map type
+  (marsh keeps its mist, badlands gets embers, snow keeps the cold). Night has a full moon in `SKY_SHADER`.
+  No `"sky"` = day, or night for night maps and raids (`sky_id()`).
+- **Calm screen**: always on = the moon emblem only (howling head; red ring health, thin gold ring stamina
+  while not full) and ⏸. Hunger = five paws, shown when it changes or is under 45. The goal line shows 6 s
+  when it changes (during orders it is the alpha's call). Under Sense: the map, place names, role marks,
+  post paws from far, all prey marks. The map stays up in missions with a scout / mark goal. Rivals keep a
+  small cross when near; a fleeing animal's stamina bar shows only for the one nearest the hero.
+  View and zoom buttons moved to ⚙ Options (`_add_options`), keys V / Z still work. The Sense button
+  carries its cooldown ring. Gone: the three labelled bars, rank line, order line, command / Sense /
+  Pounce line, in-play quote, 2D scent dashes, the order ring, the 2D leaf motes.
+- **Missions**: 25 in 6 acts (c17-c25 new: one each in acts I, II, two in III, two in V, three in the new
+  act VI "The Elder", rank 5). New maps Mistwood (valleys), Emberfall (badlands), Starcrag (highlands),
+  Reedmere (marsh: its south-east is cut off by water, keep things north of y 2600 or test with
+  `terrain.path`). `_rank()` never drops when a mission is added to an earlier act.
+- Scent posts stand as stumps in 3D (`_build_places`); the 2D flag is a paw over them.
+
 ## Models
 `games/wolf_pack/models/` (60 `.glb`, ~10 MB): Quaternius Ultimate Nature + Ultimate Animated Animals (CC0),
 copied from the owner's library `D:/dev/3d` (`CATALOG.json` lists every pack). To add one: copy the `.glb`,
@@ -37,9 +71,37 @@ model's size, materials and animations. The three Sketchfab wolves in the librar
 static, one has a single animation (the pack needs walk / gallop / idle / attack / death), and they are CC BY.
 
 ## Pictures and speed
-`tools/shot_wolf_action.gd -- <out> c12@0@2@herd ...` (mission @ view @ zoom @ herd|water|fall|fox) saves
-frames and prints fps. On the dev PC (Intel UHD 600) old world 5-8 fps, new 6-14 fps. Not phone-tested.
+`tools/shot_wolf_action.gd -- <out> c12@0@2@herd ...` (mission @ view @ zoom @ herd|water|fall|fox|scent|nose;
+`scent` runs along the plume, `nose` the same with Sense held on) saves frames and prints fps. On the dev PC
+(Intel UHD 600) old world 5-8 fps, look pass 6-14 fps, with the air 9-13 fps. Not phone-tested.
 
 ## Not built
+Skull mode skin, cloud save, the browser description (`hub.py todo wolf_pack`). A wolf-themed command wheel
+and result screen (still the plain kit look). Sable's real tracks (the prints are laid along the route, not
+where she actually stepped).
 New huntable species (the library also has Horse, Cow, Donkey, Alpaca, Husky, Shiba), birds, swimming /
 wading animation, a 3D Landing picture.
+
+## Owner round 2026-12-13 (second)
+- Every trail (scent plume, the alpha's paw prints, the pup's guide) shows only after a Sense and for `SCENT_SHOW` 5 s after it ends; a mission no longer opens with a free Sense. `guide_scent` is still read from the data but lights nothing.
+- Result card = the game's own `_show_result` (moon art, paw-print stars, promotion, quote). No PanelContainer inside, so GameInfo adds no "See board". Its text for tests: `end_dialog.get_meta("text")`. The time, the mission outro and "Renown +n" are not shown any more (owner).
+- Command wheel: moon + `_wolf_head` in the centre, paw print on open calls, three claw marks on locked ones. The emblem top-left is the same wolf face; its red ring = health.
+- Computer (`_desktop()`: `pc` feature, no touch screen): no Pad, four small buttons bottom-right (`pc_keys`: Bite Space, Sprint Shift, Sense E, Howl Q), click or key. `WOLF_TOUCH=1` shows the phone Pad on a PC.
+- Map 250 px wide, the hero is an arrowhead that turns. Howl tap plays `wolf/howl_lone` (`howl_short` is a yip).
+- Sizes (m, nose to tail): wolves 2.0, hero 2.2 x (0.38 + 0.62 x stage scale), boss 2.7; deer 1.7, weak elk 2.1, stag 2.5, horse 2.5, bison 3.1.
+- Gait follows the seen movement (`_animate` keeps the last position), so animals nudged without a velocity walk too.
+- More prey: `E.HERD_K` 1.4 on every herd, quick maps 4 herds, new species `horse` (model Horse.glb; maps valley, ridge, emberfall and quick maps).
+- Shot tool modes added: `@horse`, `@wheel`, `@win`, `@lose`.
+
+## Owner round 2026-12-13 (third)
+- Owner art lives in `D:/dev/Minigame Art/wolf` (not `d/dev/minigame/wolf`): Landing picture -> `games/wolf_pack/art/landing_bg.jpg` (kit cfg `art` + `landing_art`, `hide_title`; the picture is moved down 130 px so the corner buttons clear the painted name; quote and drawn logo commented out), howling wolf -> `art/howl.webp` (result card) and `art/howl_head.webp` (emblem, wheel centre; `_wolf_head` is the fallback). The hub tile / hero pictures are APK-side and were not changed.
+- Following the alpha: `E.alpha_trail` records her real run (a point per `ALPHA_STEP` 56 px, not saved); for a `goal` scent `scent.tracks` is true and `scent.pts` = her trail from the point nearest the hero to where she is. `Air._lay_tracks` puts one print per point; the ring of prints shows only once she stands at the marker.
+- Howl Point is solid: `E._round_rock` (radius `LANDMARK_R` 105 px) inside `_move`, for every animal.
+- Bite: `E.bite_target()` = nearest in `BITE_REACH` 95 px, facing / weak / tired count as closer. `_draw_bite_hint` rings it (amber fresh, green tired) with the words; the white arc is the hold. Hold breaks past `HOLD_REACH` 140.
+- Sneak: input `sneak` (C switch, Ctrl held, the Sneak button; a sprint ends it). Speed x0.45, prey notices at `SNEAK_ALERT` 0.22 of its alert distance (the pack creeps too), a Bite on an animal that has not noticed = ambush (-60% stamina). Wolves go belly-low.
+- Attack look and sound: the hero plays Attack again and again while it holds (it only did against rivals before), turns on the animal and tugs; the animal plays its hit-react. Sounds `wolf/attack` on the bite, `wolf/snarl_growl` / `snarl_grumble` every 0.62 s while holding.
+- Howl: `_howl()` = `wolf/howl_lone` +2 dB, head back 2.4 s (`howl_pose`), rings, and the pack answers 1.1 s later (`howl_pack_medium`, faded out after 3.2 s).
+- Screen: the wolf icon is a button (`emblem_btn`) that brings out Pause and Options (`menu_pop`, 5 s); the corner pause button is hidden; GameInfo's floating ? tab is freed in `_process`. Words "Health n%" and "Hunger" show beside the ring and paws for the first 9 s, on change and under Sense.
+- Shot tool: a `landing.png` every run, modes `@sneak`, `@howl`, `@bite`, `@menu`, `@options`.
+- Opening words: one short line per mission from `START_LINES` in `wolf_pack_game.gd` (centre, 4.5 s, new missions only). The goal list stands top right under "Mission:" (always faintly there, bright on change and under Sense); goals read "Catch prey: 0/2". "Prey found! Howl at the den" shows only in missions with a `report` goal.
+- Command wheel = a paw print (`_wheel_items`, `_wheel_label_rect`, `_draw_wheel`, `_paw_big`): with more than 4 open calls all seven hang on spokes off an arc round the paw (the owner's sketch); with 4 or fewer they sit on the toes (not seen in play: an alpha has all seven). Opens by holding Howl (Q); the PC Howl button says so for an alpha.

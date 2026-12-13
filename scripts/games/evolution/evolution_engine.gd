@@ -145,6 +145,22 @@ const TUNING := {
 	"deep_dmg_per100": 0.6,     # ... plus this much per 100 m past your limit
 	"env_dmg_cap": 2.5,
 	"resist_step": 0.2,         # each rank of a resistance cuts its ailment's time by this share (5 = immune)
+	# Fun pass 2026-12-13 (docs/claude/evolution.md "Fun pass"): eating streaks, schools, plankton blooms, hunts.
+	"streak_window": 3.5,       # seconds after a meal in which the next one keeps the streak going
+	"frenzy_every": 5,          # every this many meals in a streak: a Frenzy
+	"frenzy_time": 4.0,         # ... this many seconds of faster swimming
+	"frenzy_speed": 1.18,       # ... this much faster (yours only: hunters keep their pace)
+	"frenzy_power": 25.0,       # ... and this much of the blue power bar back
+	"school_chance": 0.4,       # a schooling fish (Data.SPECIES "school") brings its school this often
+	"school_sep": 0.45,         # schoolmates keep this share of the usual distance from each other
+	"bloom_gap": [40.0, 70.0],  # seconds between plankton blooms
+	"bloom_food": 12,           # food specks in a bloom
+	"bloom_life": 45.0,         # seconds its glow stays (the specks stay until eaten or left behind)
+	"hunt_gap": [150.0, 210.0], # seconds between hunts
+	"hunt_time": 45.0,          # seconds a hunt lasts
+	"hunt_heal": 0.25,          # a finished hunt heals this share of your health ...
+	"hunt_dna": 0.5,            # ... and fills this much of the 🧬 bar (never a lump of DNA: the tree is already affordable)
+	"resume_grace": 3.0,        # seconds nothing can hurt you after Resume
 }
 
 ## Growth stages: [from mass, name]. Names are translated by the game. Each starts where a size starts
@@ -239,6 +255,16 @@ var killer := ""          # death_cause "boss": which one
 var cheated := false
 var god := false          # nothing hurts you
 var dev_cap: int = 0      # extra sizes the dev panel allows past the Growth cap
+# Fun pass 2026-12-13
+var streak: int = 0           # meals eaten in a row, each within `streak_window` of the last
+var streak_t: float = 0.0     # seconds left to keep the streak going
+var best_streak: int = 0      # the longest streak of this run
+var frenzy_t: float = 0.0     # seconds of Frenzy left (faster swimming)
+var blooms: Array = []        # plankton blooms: {"pos", "r", "t"} (the game draws their glow)
+var _bloom_cd: float = 30.0
+var _hunt_cd: float = 120.0
+var _school_id: int = 0
+var _school_dir := {}         # school id -> the direction its fish wander in this step
 
 # ---------- static rules ----------
 
@@ -637,7 +663,21 @@ func reset(seed_: int = -1, diff: String = "normal") -> void:
 	cheated = false
 	god = false
 	dev_cap = 0
+	streak = 0
+	streak_t = 0.0
+	best_streak = 0
+	frenzy_t = 0.0
+	blooms = []
+	_bloom_cd = 28.0
+	_hunt_cd = 110.0
+	_school_id = 0
+	_school_dir = {}
+	_cap_sent = false
 	_add_mission({"kind": "jolts", "target": 5, "text": "Move around", "reward": "none"})
+	_populate()
+
+## Fills the water around you (a new run, or a saved one coming back).
+func _populate() -> void:
 	# First meals near you, so the first steps have a goal (spread out, not in a clump).
 	var spawn_max := _spawn_max()
 	for i in 6:
@@ -799,7 +839,35 @@ func _spawn_npc(at: Vector2 = Vector2.INF) -> bool:
 	npcs.append(n)
 	if n.role == "hunter" and sight_rank >= 2:
 		_hunter_cd = t("hunter_gap")
+	_spawn_school(n)
 	return true
+
+## Schooling fish (Data.SPECIES "school": [fewest, most] companions) often arrive as a school: the same kind, close
+## together, wandering the same way (`_school_dir`) until something scares them apart. Never past the creature count.
+func _spawn_school(first: Dictionary) -> void:
+	var sp := Data.species_of(first.species)
+	if not sp.has("school") or rng.randf() >= t("school_chance"):
+		return
+	_school_id += 1
+	first["school"] = _school_id
+	var r0 := radius_of(first.mass)
+	var want: int = rng.randi_range(int(sp.school[0]), int(sp.school[1]))
+	# a school never breaks the "at most LEVEL_CAP creatures of one size" rule
+	var lv := size_level(first.mass)
+	var same := 0
+	for n in npcs:
+		if size_level(n.mass) == lv:
+			same += 1
+	for i in want:
+		if npcs.size() >= _npc_target() + 3 or same >= Data.LEVEL_CAP:
+			break
+		same += 1
+		_next_id += 1
+		var off := Vector2.RIGHT.rotated(rng.randf() * TAU) * r0 * rng.randf_range(2.6, 5.0)
+		var pos: Vector2 = first.pos + off
+		pos.y = maxf(pos.y, 24.0)
+		npcs.append({"id": _next_id, "pos": pos, "vel": Vector2.ZERO, "mass": clampf(first.mass * rng.randf_range(0.85, 1.1), float(sp.mass[0]), float(sp.mass[1])),
+			"species": first.species, "role": first.role, "flees": first.flees, "wander": first.wander, "t": first.t, "school": _school_id})
 
 # ---------- the step ----------
 
@@ -823,6 +891,13 @@ func step(delta: float, dir: Vector2) -> void:
 	ink_t = maxf(ink_t - delta, 0.0)
 	suction_t = maxf(suction_t - delta, 0.0)
 	sonar_t = maxf(sonar_t - delta, 0.0)
+	frenzy_t = maxf(frenzy_t - delta, 0.0)
+	if streak_t > 0.0:
+		streak_t -= delta
+		if streak_t <= 0.0:
+			if streak >= 3:
+				events.append({"type": "streak_end", "n": streak})
+			streak = 0
 	_update_decoy(delta)
 	_update_shots(delta)
 	_move_player(delta, dir)
@@ -833,6 +908,8 @@ func step(delta: float, dir: Vector2) -> void:
 	Boss.step(self, delta)
 	_top_up()
 	_recycle()
+	_tick_blooms(delta)
+	_tick_hunt(delta)
 	_check_level_up()
 	_track_missions(delta)
 	_tick_missions(delta)
@@ -850,7 +927,7 @@ func _move_player(delta: float, dir: Vector2) -> void:
 			events.append({"type": "jolt", "dir": dir.normalized()})
 		player.vel *= exp(-t("jolt_drag") * delta)
 	else:
-		var want: Vector2 = dir * top_speed()
+		var want: Vector2 = dir * top_speed() * (t("frenzy_speed") if frenzy_t > 0.0 else 1.0)
 		if dash_t > 0.0:
 			want = (dir.normalized() if dir.length() > 0.05 else player.vel.normalized()) * top_speed() * t("dash_mult") * (t("rush_mult") if rush else 1.0)
 		if too_cold > 0.0:
@@ -1078,6 +1155,7 @@ func _think(delta: float) -> void:
 		if dh < maxf(sense_floor, radius_of(n.mass) * 6.0):
 			near.append([dh, n.id])
 	near.sort_custom(_by_first)
+	_school_dir.clear()
 	var allowed := {}
 	for i in mini(near.size(), mini(int(Data.DIFFICULTY[difficulty].get("chasers", 3)), threat_cap())):
 		allowed[near[i][1]] = true
@@ -1167,6 +1245,13 @@ func _think(delta: float) -> void:
 			if n.t <= 0.0:
 				n.wander = Vector2.RIGHT.rotated(rng.randf() * TAU)
 				n.t = rng.randf_range(1.5, 4.0)
+			var sch: int = int(n.get("school", 0))
+			if sch > 0:
+				# a school wanders the way of its first fish this step (the others follow it)
+				if _school_dir.has(sch):
+					n.wander = _school_dir[sch]
+				else:
+					_school_dir[sch] = n.wander
 			steer = n.wander * 0.4
 			if move_rank == 0:
 				speed = t("drift_speed")
@@ -1202,6 +1287,7 @@ var _snap_pos := PackedVector2Array()
 var _snap_mass := PackedFloat64Array()
 var _snap_species: Array = []
 var _snap_fights := PackedByteArray()     # 1 = prey / equal / hunter (they hunt and flee each other)
+var _snap_school := PackedInt32Array()    # school id (0 = none): schoolmates swim closer together
 
 func _snapshot_npcs() -> void:
 	var c := npcs.size()
@@ -1209,12 +1295,14 @@ func _snapshot_npcs() -> void:
 	_snap_mass.resize(c)
 	_snap_species.resize(c)
 	_snap_fights.resize(c)
+	_snap_school.resize(c)
 	for i in c:
 		var n: Dictionary = npcs[i]
 		_snap_pos[i] = n.pos
 		_snap_mass[i] = n.mass
 		_snap_species[i] = n.species
 		_snap_fights[i] = 1 if (n.role == "prey" or n.role == "equal" or n.role == "hunter") else 0
+		_snap_school[i] = int(n.get("school", 0))
 
 ## Hunt a smaller creature of another species, run from a bigger one, keep apart from the rest.
 ## `idx` = its place in npcs (and in the snapshot).
@@ -1232,6 +1320,8 @@ func _social(n: Dictionary, idx: int) -> Dictionary:
 	var p: Vector2 = n.pos
 	var nm: float = n.mass
 	var sp: String = n.species
+	var sch: int = int(n.get("school", 0))
+	var mate_sep: float = near_sep * t("school_sep")
 	for j in _snap_pos.size():
 		if j == idx:
 			continue
@@ -1240,8 +1330,9 @@ func _social(n: Dictionary, idx: int) -> Dictionary:
 		if d2 >= reach2 or d2 < 0.0001:
 			continue
 		var dist := sqrt(d2)
-		if dist < near_sep:
-			sep -= dv / dist * (1.0 - dist / near_sep)
+		var ns: float = mate_sep if sch > 0 and _snap_school[j] == sch else near_sep
+		if dist < ns:
+			sep -= dv / dist * (1.0 - dist / ns)
 		if not hostile or _snap_fights[j] == 0 or _snap_species[j] == sp:
 			continue
 		var mm: float = _snap_mass[j]
@@ -1286,6 +1377,7 @@ func _resolve(delta: float) -> void:
 			worth = maxi(worth, 1)              # always worth eating (and always shown)
 		if worth > 0 and can_eat(player.mass, n.mass, ratio) and d < pr - nr * 0.35:
 			_gain_xp(float(worth) * gain_mult)
+			_feed_streak(n.pos)
 			eaten_cells += 1
 			kills += 1
 			eaten_value += worth
@@ -1328,6 +1420,94 @@ func _resolve(delta: float) -> void:
 	npcs = left
 	_npcs_eat_each_other()
 	peak_mass = maxf(peak_mass, player.mass)
+
+## Eating streak (fun pass 2026-12-13): each creature eaten within `streak_window` of the last one adds to the streak;
+## every `frenzy_every` meals is a Frenzy: a few seconds of faster swimming and some power back. No xp, no DNA:
+## the growth table and the 🧬 bar stay as the owner tuned them.
+func _feed_streak(at: Vector2) -> void:
+	streak += 1
+	streak_t = t("streak_window")
+	best_streak = maxi(best_streak, streak)
+	if streak >= 2:
+		events.append({"type": "streak", "n": streak, "pos": at})
+	if streak % int(t("frenzy_every")) == 0:
+		frenzy_t = t("frenzy_time")
+		power = minf(power + t("frenzy_power"), Data.POWER_MAX)
+		events.append({"type": "frenzy", "n": streak})
+
+## Plankton blooms: now and then a cloud of food specks drifts in just outside your sight, with a glow the game
+## draws (and ripples past your sight, like a rare creature's), so there is something to swim to.
+func _tick_blooms(delta: float) -> void:
+	var keep: Array = []
+	for b in blooms:
+		b.t -= delta
+		if b.t > 0.0 and b.pos.distance_to(player.pos) < _spawn_max() * 2.0:
+			keep.append(b)
+	blooms = keep
+	if sight_rank < 2 or not boss.is_empty():
+		return
+	_bloom_cd -= delta
+	if _bloom_cd > 0.0:
+		return
+	var gap: Array = t("bloom_gap")
+	_bloom_cd = rng.randf_range(float(gap[0]), float(gap[1]))
+	var c := _ring_pos(_spawn_min() * 1.05, _spawn_min() * 1.5)
+	var r := clampf(_spawn_min() * 0.22, 70.0, 600.0)
+	c.y = maxf(c.y, r + 30.0)
+	for i in int(t("bloom_food")):
+		food.append(c + Vector2.RIGHT.rotated(rng.randf() * TAU) * r * sqrt(rng.randf()))
+	blooms.append({"pos": c, "r": r, "t": float(t("bloom_life"))})
+	events.append({"type": "bloom", "pos": c})
+
+## Hunts: every few minutes one kind of prey around you becomes a timed hunt ("Hunt: Guppy ×4", a bar that runs
+## down). Done in time: some health, a full power bar and half a 🧬 bar. Missed: it just goes away.
+func _tick_hunt(delta: float) -> void:
+	for m in missions:
+		if not m.done and m.has("until") and time >= float(m.until):
+			m.done = true
+			m.linger = 0.0
+			m["failed"] = true
+			events.append({"type": "hunt_over"})
+	if _story < 4 or level() < 2 or not boss.is_empty() or boss_warn > 0.0:
+		return
+	_hunt_cd -= delta
+	if _hunt_cd > 0.0:
+		return
+	for m in missions:
+		if not m.done and m.has("until"):
+			return
+	if _open_count() >= 5:
+		_hunt_cd = 20.0
+		return
+	# the kind of prey there is most of around you right now (one you can eat, worth eating)
+	var counts := {}
+	var ratio := eat_ratio()
+	for n in npcs:
+		if n.role == "prey" and value_of(n.mass) > 0 and can_eat(player.mass, n.mass, ratio):
+			counts[n.species] = int(counts.get(n.species, 0)) + 1
+	var best := ""
+	for id in counts:
+		if best == "" or int(counts[id]) > int(counts[best]):
+			best = id
+	if best == "" or int(counts[best]) < 2:
+		_hunt_cd = 15.0
+		return
+	var gap: Array = t("hunt_gap")
+	_hunt_cd = rng.randf_range(float(gap[0]), float(gap[1]))
+	var want: int = clampi(int(counts[best]) + 1, 3, 5)
+	_add_mission({"kind": "species", "species": best, "target": want, "text": "Hunt: %s ×%d",
+		"args": [Data.species_of(best).name, want], "reward": "hunt", "until": time + float(t("hunt_time")), "span": float(t("hunt_time"))})
+	events.append({"type": "hunt", "species": best, "n": want})
+
+## How many traits you could buy right now (the game's 🧬 button shows it).
+func buyable_count() -> int:
+	if not tree_unlocked:
+		return 0
+	var c := 0
+	for n in Data.NODES:
+		if dna >= int(n.cost) and can_buy(n.id):
+			c += 1
+	return c
 
 ## How much of a bite gets through your defences: spikes, shell (and slippery skin), armour; brittle makes it worse.
 func _defense() -> float:
@@ -1836,6 +2016,15 @@ func _complete(m: Dictionary) -> void:
 		"dna":
 			dna += 1
 			events.append({"type": "dna"})
+		"hunt":
+			player.hp = minf(player.hp + max_hp() * t("hunt_heal"), max_hp())
+			power = Data.POWER_MAX
+			dna_bar += t("hunt_dna")
+			if dna_bar >= 1.0:
+				dna += 1
+				dna_bar = minf(dna_bar - 1.0, 0.999)
+				events.append({"type": "dna_tick"})
+			events.append({"type": "hunt_done"})
 	# The first missions are the tutorial, in order: move, tail, eye; the eye opens the tree (owner 2026-10-30;
 	# before, growing to size 2 opened it, and before that 10 kills after the eye, which came at size 4-5).
 	if _story == 0 and m.kind == "jolts":
@@ -1916,8 +2105,120 @@ func mission_rows() -> Array:
 			frac = xp_frac()        # the real progress to the next size (it used to start at 2/3 full: size / target size)
 		elif m.kind == "boss" and not m.done:
 			frac = 1.0 - boss.hp / boss.hp_max if not boss.is_empty() and boss.id == m.species else 0.0
-		out.append({"text": m.text, "args": m.args, "frac": frac, "done": m.done, "kind": m.kind})
+		var row := {"text": m.text, "args": m.args, "frac": frac, "done": m.done, "kind": m.kind}
+		if m.has("until") and not m.done:
+			row["left"] = clampf((float(m.until) - time) / maxf(float(m.get("span", 1.0)), 0.001), 0.0, 1.0)   # a hunt's clock
+		out.append(row)
 	return out
+
+# ---------- saving a run (2026-12-13: a run takes hours, so it must survive closing the app) ----------
+# What is kept is your creature and its story: size, DNA, traits, buttons, missions, what you met and beat. The
+# water around you is not kept: it is filled afresh (`_populate`), a boss fight in progress starts over later,
+# ailments and running abilities are gone, and you get `resume_grace` seconds of safety.
+
+const SAVE_VERSION := 1
+const SAVE_KEYS := ["difficulty", "xp", "dna", "dna_bar", "owned", "slot_ids", "specials", "ail_count", "move_rank",
+	"sight_rank", "tree_unlocked", "seen_surface", "surface_hit", "max_depth", "close_call_sent", "distance",
+	"max_stunned", "_depth_i", "seen", "missions_done", "_story", "_reward_n", "_rare_hint", "_grow_target",
+	"_mission_id", "bosses_beaten", "bosses_run", "eaten_food", "eaten_cells", "eaten_species", "eaten_value", "kills",
+	"jolts", "time", "deaths", "peak_mass", "_lvl_seen", "cheated", "dev_cap", "power", "escape_time", "best_streak",
+	"_hunt_cd", "_cap_sent"]
+
+func to_save() -> Dictionary:
+	_sync_mass()
+	var d := {"v": SAVE_VERSION, "hp_frac": clampf(player.hp / maxf(max_hp(), 0.001), 0.05, 1.0),
+		"x": player.pos.x, "y": player.pos.y, "level": level(), "stage": stage(), "plan": plan()}
+	for k in SAVE_KEYS:
+		d[k] = get(k)
+	var ms: Array = []
+	for m in missions:
+		if not m.done and m.kind != "boss" and not m.has("until"):     # the boss comes back with its own mission; a hunt is over
+			ms.append(m.duplicate(true))
+	d["missions"] = ms
+	return d
+
+## Whole numbers come back from JSON as floats: the ones a "%d" or a dictionary key needs are made ints again.
+static func _ints(v):
+	match typeof(v):
+		TYPE_FLOAT:
+			return int(v) if v == floorf(v) and absf(v) < 1.0e9 else v
+		TYPE_ARRAY:
+			var out: Array = []
+			for x in v:
+				out.append(_ints(x))
+			return out
+		TYPE_DICTIONARY:
+			var o := {}
+			for k in v:
+				o[k] = _ints(v[k])
+			return o
+	return v
+
+## Loads a run saved by `to_save`. False (and a fresh run) when the save is not usable.
+func from_save(d: Dictionary) -> bool:
+	if int(d.get("v", 0)) != SAVE_VERSION or not Data.DIFFICULTY.has(str(d.get("difficulty", ""))):
+		return false
+	reset(-1, str(d.difficulty))
+	for k in SAVE_KEYS:
+		if not d.has(k):
+			continue
+		var cur = get(k)
+		var v = d[k]
+		match typeof(cur):
+			TYPE_INT:
+				set(k, int(v))
+			TYPE_FLOAT:
+				set(k, float(v))
+			TYPE_BOOL:
+				set(k, bool(v))
+			TYPE_STRING:
+				set(k, str(v))
+			TYPE_DICTIONARY:
+				if typeof(v) == TYPE_DICTIONARY:
+					set(k, _ints(v))
+			TYPE_ARRAY:
+				if typeof(v) == TYPE_ARRAY:
+					set(k, _ints(v))
+	# traits that no longer exist (a tree edit) are dropped; the buttons must hold owned actives
+	for id in owned.keys():
+		if Data.node_of(id).is_empty():
+			owned.erase(id)
+	while slot_ids.size() < 4:
+		slot_ids.append("")
+	for i in 4:
+		slot_ids[i] = str(slot_ids[i])
+		if slot_ids[i] != "" and not (Data.ABILITIES.has(slot_ids[i]) and has(slot_ids[i])):
+			slot_ids[i] = ""
+	missions = []
+	for m in d.get("missions", []):
+		if typeof(m) == TYPE_DICTIONARY and m.has("kind") and m.has("target") and m.has("text"):
+			var mm: Dictionary = _ints(m)
+			mm["done"] = false
+			mm["linger"] = 0.0
+			mm["args"] = mm.get("args", [])
+			mm["reward"] = str(mm.get("reward", ""))
+			missions.append(mm)
+	player.mass = mass_of_xp(xp)
+	_mass_seen = player.mass
+	peak_mass = maxf(peak_mass, player.mass)
+	_recompute_ranks()
+	auto_assign()
+	player.hp = max_hp() * clampf(float(d.get("hp_frac", 1.0)), 0.05, 1.0)
+	player.pos = Vector2(float(d.get("x", 0.0)), clampf(float(d.get("y", t("start_depth"))), 30.0, max_depth_m() * t("units_per_m")))
+	player.vel = Vector2.ZERO
+	boss_cd = 25.0
+	grace = t("resume_grace")
+	food.clear()
+	npcs.clear()
+	_populate()
+	# no hunter right on top of you when you come back
+	var keep: Array = []
+	for n in npcs:
+		if n.role != "hunter" or n.pos.distance_to(player.pos) > t("hunter_safe"):
+			keep.append(n)
+	npcs = keep
+	events.clear()
+	return true
 
 # ---------- testing (the game's hidden dev panel) ----------
 

@@ -73,7 +73,7 @@ def write(lib: Path, packs):
         if p["note"]:
             o += [p["note"], ""]
         seen, names = set(), []
-        for m in p["models"]:
+        for m in p.get("models", []):
             if m["name"] not in seen:
                 seen.add(m["name"])
                 names.append(m["name"] + ("*" if m["anims"] else ""))
@@ -88,7 +88,7 @@ def main():
         lib = Path("D:/dev/3d")
         words = [w.lower() for w in args[1:]]
         for p in json.load(open(lib / "CATALOG.json", encoding="utf-8"))["packs"]:
-            for m in p["models"]:
+            for m in p.get("models", []):
                 if all(w in (m["name"] + " " + p["folder"]).lower() for w in words):
                     print("%s/%s  [%s%s%s]" % (p["folder"], m["file"], p["licence"], ", animated" if m["anims"] else "", "" if p["repo_ok"] else ", NOT for the repo"))
         return

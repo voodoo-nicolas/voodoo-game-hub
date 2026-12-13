@@ -96,8 +96,8 @@ Game cfg: `const MenuStyles = preload("res://scripts/games/<id>/menu_styles.gd")
 | fastest_finger | stickers (S11) | RacingSansOne (analogous yellow/orange/red) |
 | who_am_i | bento (S10) | ConcertOne (analogous lime/green/teal) |
 | geometry_wars | split (S8) | Audiowide (complementary cyan/red; key art kept dimmed) |
-| star_runner | monument (S4) | RacingSansOne (triadic magenta/cyan/yellow; key art dimmed) |
-| sky_raider | slabs (S6) | BlackOpsOne (complementary orange/blue; key art dimmed) |
+| star_runner | carousel since 2026-12-13 (was monument S4; `star_runner_carousel.gd`) | RacingSansOne (triadic magenta/cyan/yellow; key art dimmed) |
+| sky_raider | carousel since 2026-12-13 (was slabs S6; `sky_raider_carousel.gd`) | BlackOpsOne (complementary orange/blue; key art dimmed) |
 | crypt_crawler | ghost (S1) | Creepster (analogous amber/orange/red torchlight) |
 | turned | cinema (S7) | CinzelDecorative (palette crimson/bone/moonlight blue; key art dimmed) |
 | block_drop | bento (S10) | RubikMonoOne (triadic red/yellow/blue) |

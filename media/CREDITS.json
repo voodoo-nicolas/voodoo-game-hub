@@ -10961,8 +10961,41 @@
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
+   "file": "games/wolf_pack/art/landing_bg.jpg",
+   "what": "Stonewater Landing picture (wolf howling on a rock under the moon, the name painted in)",
+   "source": "owner-supplied, made with Gemini/ChatGPT (D:/Dev/Minigame Art/wolf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-13",
+   "processed_by": "resized, moved down with a blurred sky strip added on top, with Pillow (Claude Code)"
+  },
+  {
+   "file": "games/wolf_pack/art/howl.webp",
+   "what": "Stonewater howling wolf (result card)",
+   "source": "owner-supplied, made with Gemini/ChatGPT (D:/Dev/Minigame Art/wolf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-13",
+   "processed_by": "resized with Pillow (Claude Code)"
+  },
+  {
+   "file": "games/wolf_pack/art/howl_head.webp",
+   "what": "Stonewater wolf head (the icon top left, the command wheel): cut from the howling wolf",
+   "source": "owner-supplied, made with Gemini/ChatGPT (D:/Dev/Minigame Art/wolf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-13",
+   "processed_by": "cropped to a round window with Pillow (Claude Code)"
+  },
+  {
    "file": "games/wolf_pack/models/",
-   "what": "Stonewater 3D animals (Wolf, Stag = elk bulls, Deer = cows / calves / deer, Bull = bison, Fox = scenery) with walk, gallop, idle, attack, eating and death animations",
+   "what": "Stonewater 3D animals (Wolf, Stag = elk bulls, Deer = cows / calves / deer, Bull = bison, Horse = wild horses, Fox = scenery) with walk, gallop, idle, attack, eating and death animations",
    "source": "Ultimate Animated Animals (owner's copy D:/Dev/3d/quaternius/ultimateanimatedanimals)",
    "author": "Quaternius",
    "licence": "CC0 1.0",
@@ -11533,6 +11566,61 @@
    "url": "https://quaternius.com/packs/animatedfish.html",
    "date": "2026-12-13",
    "processed_by": "unchanged"
+  },
+  {
+   "file": "games/the_runner/models/",
+   "what": "The Runner 3D ships: Striker, Spitfire, Insurgent, Imperial (the player's hull tiers), Omen, Executioner, Challenger, Dispatcher, Zenith (enemies)",
+   "source": "Ultimate Spaceships (owner's copy D:/Dev/3d/quaternius/ultimatespaceships)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatespaceships.html",
+   "date": "2026-12-13",
+   "processed_by": "gltf-transform optimize: textures 512 px WebP (the same files as games/hover_duel/models)"
+  },
+  {
+   "file": "games/the_runner/models/",
+   "what": "The Runner 3D ships: Spaceship (the Moth, called wingmates), Spaceship2, Spaceship3 (enemies)",
+   "source": "Spaceships (owner's copy D:/Dev/3d/quaternius/spaceships)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/spaceships.html",
+   "date": "2026-12-13",
+   "processed_by": "FBX converted to .glb with Godot 4.7.2 (the same files as games/hover_duel/models)"
+  },
+  {
+   "file": "games/sky_raider/models/",
+   "what": "Sky Strike RELOADED: the player's jet (Spaceship3)",
+   "source": "Spaceships (owner's copy D:/Dev/3d/quaternius/spaceships)",
+   "url": "https://quaternius.com/packs/spaceships.html",
+   "processed_by": "the same file as games/the_runner/models/Spaceship3.glb (FBX converted to .glb with Godot 4.7.2)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-13"
+  },
+  {
+   "file": "games/star_runner/models/",
+   "what": "Star Runner Reloaded: the player's ship and wingmen (Omen)",
+   "source": "Ultimate Spaceships (owner's copy D:/Dev/3d/quaternius/ultimatespaceships)",
+   "url": "https://quaternius.com/packs/ultimatespaceships.html",
+   "processed_by": "the same files as games/the_runner/models/Omen.glb + Omen_Omen_Orange.webp (gltf-transform optimize: textures 512 px WebP)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-13"
+  },
+  {
+   "file": "games/star_runner/models/",
+   "what": "Star Runner Reloaded: boulders, asteroids and rock arches (Rock_1, Rock_4, Rock_6)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "processed_by": "unchanged",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-13"
   }
  ]
 }

@@ -35,7 +35,7 @@ func _init() -> void:
 			check(c in D.RANKS[i].cmds, "rank %d keeps command %s" % [i, c])
 		for a in D.RANKS[i - 1].abil:
 			check(a in D.RANKS[i].abil, "rank %d keeps ability %s" % [i, a])
-	check(D.MISSIONS.size() == 16, "16 missions")
+	check(D.MISSIONS.size() == 25, "25 missions")
 	var prev_rank := 0
 	var prev_act := 1
 	for m in D.MISSIONS:
@@ -44,7 +44,7 @@ func _init() -> void:
 		check(m.has("intro") and m.has("outro") and m.has("brief"), "%s: has its story text" % m.id)
 		prev_rank = int(m.rank)
 		prev_act = int(m.act)
-	check(D.mission("c01").rank == 0 and D.mission("c16").rank == 4, "pup first, alpha last")
+	check(D.mission("c01").rank == 0 and D.mission("c16").rank == 4 and D.MISSIONS.back().rank == 5, "pup first, alpha, elder last")
 	check(D.campaign_role(0) == "pup" and D.campaign_role(1) == "scout" and D.campaign_role(2) == "support" and D.campaign_role(4) == "leader", "campaign roles")
 	var duel_n := 0
 	for m in D.MISSIONS:

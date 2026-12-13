@@ -45,6 +45,11 @@ func start() -> void:
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_scene()
+	_build_hud()
+
+## The picture under the HUD (the 3D screen, the_runner_battle3d.gd, builds its own).
+func _build_scene() -> void:
 	add_child(UI.backdrop(art_id))
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.35)
@@ -56,6 +61,8 @@ func _build() -> void:
 	_field.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_field.draw.connect(_draw_field)
 	add_child(_field)
+
+func _build_hud() -> void:
 	# top: names and bars
 	var tp := UI.panel(0.8)
 	tp.anchor_left = 0.16
@@ -96,14 +103,7 @@ func _process(delta: float) -> void:
 	if sim == null or _ended or get_tree().paused:
 		return
 	_clock += delta
-	var move := Vector2.ZERO
-	if pad != null and is_instance_valid(pad) and pad.visible:
-		move = pad.get_vector("move")
-	elif InputMap.has_action("pad_move_left"):
-		move = Input.get_vector("pad_move_left", "pad_move_right", "pad_move_up", "pad_move_down")
-	if _dragging and _drag.length() > 12.0:
-		move = (_drag / 90.0).limit_length(1.0)
-	sim.tick(delta, move)
+	sim.tick(delta, _read_move(delta))
 	_sounds()
 	_field.queue_redraw()
 	_refresh_top()
@@ -113,6 +113,20 @@ func _process(delta: float) -> void:
 		if sim.outcome in ["won", "boarded"]:
 			SoundLib.play(self, "scifi/explosion_crunch")
 		finished.emit(sim.outcome, sim.result_info())
+
+## The stick (or a finger dragged on the field, or the keys) as the sim's move vector.
+func _stick() -> Vector2:
+	var move := Vector2.ZERO
+	if pad != null and is_instance_valid(pad) and pad.visible:
+		move = pad.get_vector("move")
+	elif InputMap.has_action("pad_move_left"):
+		move = Input.get_vector("pad_move_left", "pad_move_right", "pad_move_up", "pad_move_down")
+	if _dragging and _drag.length() > 12.0:
+		move = (_drag / 90.0).limit_length(1.0)
+	return move
+
+func _read_move(_delta: float) -> Vector2:
+	return _stick()
 
 func _sounds() -> void:
 	if sim.shots.size() > _shots_seen:

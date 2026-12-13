@@ -12,6 +12,8 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 ## Landing menu style: S6 Stone Slabs (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/sky_raider/menu_styles.gd")
+## Carousel-standard menus (menu-redesign skill, 2026-12-13): games/sky_raider/MENU_MAP.md.
+const Carousel = preload("res://scripts/games/sky_raider/sky_raider_carousel.gd")
 const HomeKit = preload("res://scripts/games/sky_raider/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -19,7 +21,7 @@ const SoundLib = preload("res://scripts/games/sky_raider/sound_lib.gd")
 const HELP := preload("res://scripts/games/sky_raider/sky_raider_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://sky_raider_save.json"
-## RELOADED mode (owner 2026-12-02): the canyon run, sky_raider_reloaded.gd.
+## RELOADED mode (owner 2026-12-02): the 3D run, sky_raider_reloaded.gd (neon city since 2026-12-13).
 const Reloaded = preload("res://scripts/games/sky_raider/sky_raider_reloaded.gd")
 const ROCK := Color("ff8a3a")   # Reloaded: its Landing buttons
 
@@ -59,7 +61,7 @@ var hud_label: Label
 var power_label: Label
 var bomb_btn: Button
 var end_dialog: Control
-var reloaded := false   # this run is the RELOADED canyon run
+var reloaded := false   # this run is the RELOADED neon-city run (the canyon until 2026-12-13)
 var rl                  # Reloaded renderer
 var streaks: Array = [] # Reloaded anamorphic streaks: [pos, life, size, color]
 var engine_loop: AudioStreamPlayer
@@ -173,8 +175,15 @@ func _build_ui() -> void:
 			"color": ROCK, "action": _new_game.bind(i, true)})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S6 Stone Slabs; colours complementary orange/blue.
-		"landing": "slabs",
-		"landing_style": MenuStyles,
+		# Was "landing": "slabs", "landing_style": MenuStyles until 2026-12-13; now the carousel
+		# standard (sky_raider_carousel.gd, menu-redesign skill).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
 		"title_font": "res://games/sky_raider/title.ttf",
 		"title_colors": [Color("ff8a1e"), Color("2e8bff")],
 		"landing_colors": [Color("04102a"), Color("0c2450")],
@@ -287,7 +296,7 @@ func _begin() -> void:
 func _stage_intro() -> void:
 	if reloaded:
 		rl.enter_canyon()
-		_show_banner(tr("Stage %d") % engine.stage + "\n" + tr("Into the canyon"), 2.4)
+		_show_banner(tr("Stage %d") % engine.stage + "\n" + tr("Into the city"), 2.4)
 	else:
 		_show_banner(tr("Stage %d") % engine.stage)
 
@@ -336,7 +345,7 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.05)
 	# The kit's Classic retro filter snaps colours to flat arcade tones:
-	# RELOADED's 3D canyon plays without it.
+	# RELOADED's 3D city plays without it.
 	var rf := get_node_or_null("RetroFilter") as CanvasItem
 	if rf:
 		rf.visible = not reloaded
@@ -402,11 +411,11 @@ func _process(delta: float) -> void:
 				_show_banner(tr("Warning: battleship!"))
 				_music("play", "techno", engine.stage - 1, 1.0)
 				if reloaded:
-					# Burst out of the canyon over the open desert: the swell.
+					# The towers sink: out over the bay, the swell.
 					rl.reveal()
 					SoundLib.play(self, "scifi/thruster_fire", -3.0)
 					SoundLib.play(self, "scifi/low_frequency_explosion", -6.0)
-					_show_banner(tr("Out of the canyon!") + "\n" + tr("Warning: battleship!"), 2.6)
+					_show_banner(tr("Out over the bay!") + "\n" + tr("Warning: battleship!"), 2.6)
 			"boss_phase":
 				_sfx("buzzer")
 				flash_t = 0.2
