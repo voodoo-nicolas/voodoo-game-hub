@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bergrqo677vnf"
+path="res://.godot/imported/Brick.obj-5a7b1b19d2bb883a33bdbee741004082.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Brick.obj-5a7b1b19d2bb883a33bdbee741004082.mesh"]
+
+source_file="res://games/hesperia/models/dungeon/Brick.obj"
+dest_files=["res://.godot/imported/Brick.obj-5a7b1b19d2bb883a33bdbee741004082.mesh", "res://.godot/imported/Brick.obj-5a7b1b19d2bb883a33bdbee741004082.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

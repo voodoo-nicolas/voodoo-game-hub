@@ -26,14 +26,31 @@ static func color_for(id: String) -> Color:
 static var capture_on: bool = false
 static var captured: Dictionary = {}
 
-static func _note(ci: CanvasItem, tx: Texture2D, src: Rect2, dst: Rect2, flip: bool, mod: Color) -> void:
+## Things drawn without actor() / anim() (boss bodies, necks, health bars) call these next to their own
+## draw call. `ground` = the y (in the item's own coordinates) where the thing stands; anything above it is
+## shown raised off the floor in 3D. Left out = it stands on its lower edge.
+static func note_tex(ci: CanvasItem, tx: Texture2D, top_left: Vector2, mod: Color = Color.WHITE, ground: float = INF) -> void:
+	if capture_on and tx != null:
+		_note(ci, tx, Rect2(Vector2.ZERO, tx.get_size()), Rect2(top_left, tx.get_size()), false, mod, ground)
+
+static var _white: Texture2D = null
+static func note_rect(ci: CanvasItem, r: Rect2, col: Color, ground: float = INF) -> void:
+	if not capture_on:
+		return
+	if _white == null:
+		var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		_white = ImageTexture.create_from_image(img)
+	_note(ci, _white, Rect2(0, 0, 2, 2), r.abs(), false, col, ground)
+
+static func _note(ci: CanvasItem, tx: Texture2D, src: Rect2, dst: Rect2, flip: bool, mod: Color, ground: float = INF) -> void:
 	var id := ci.get_instance_id()
 	var f := Engine.get_process_frames()
 	var e = captured.get(id)
 	if e == null or int(e["f"]) != f:
 		e = {"f": f, "items": []}
 		captured[id] = e
-	(e["items"] as Array).append([tx, src, dst, flip, mod])
+	(e["items"] as Array).append([tx, src, dst, flip, mod, ground])
 
 ## Draw an actor centred on `pos` (feet at pos + (0, size/2)).
 static func actor(ci: CanvasItem, id: String, pos: Vector2, size: float, col: Color, facing: Vector2i = Vector2i(0, 1)) -> void:

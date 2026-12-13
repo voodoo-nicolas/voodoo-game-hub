@@ -11047,6 +11047,17 @@
    "date": "2026-12-12",
    "url": "https://quaternius.com/packs/ultimatenature.html",
    "processed_by": "unchanged"
+  },
+  {
+   "file": "games/hesperia/models/dungeon/",
+   "what": "Hesperia 3D dungeons: wall, floor, arch, door bars, columns, torch, wood fire, banner, pedestal (the push block), brick, skull and other pieces (.obj + .mtl, flat colours)",
+   "source": "Modular Dungeon (owner's copy D:/Dev/3d/quaternius/modulardungeon)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/modulardungeon.html",
+   "date": "2026-12-12",
+   "processed_by": "unchanged (copied by tools/hesperia_models.py); colours converted from linear to sRGB when loaded (game/world3d.gd)"
   }
  ]
 }

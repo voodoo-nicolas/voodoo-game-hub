@@ -8,8 +8,11 @@ extends Node3D
 ##   barrels, crates, vases and furniture, placed from the map's letters and "props" list;
 ## - people, the hero and enemies: the owner's sprites, standing upright in the world. art.gd records what
 ##   each of them drew this frame (Art.captured) and this node shows it on Sprite3D quads.
-## The camera looks north at 45 degrees, so the controls are the same as in 2D. Dungeons stay 2D for now
-## (their plates, blocks, gates and bosses are drawn in code). 1 tile = 1 metre.
+## The camera looks north at 45 degrees, so the controls are the same as in 2D. 1 tile = 1 metre.
+## Dungeons (owner 2026-12-12: "do the dungeons in 3D with the dungeon kit"): Quaternius Modular Dungeon
+## walls, floors, arches, columns, torches and fires (models/dungeon/*.obj); plates, push blocks, gates,
+## the boss door and the portal are small 3D pieces kept in step with area.gd every frame; bosses report
+## their own drawing through Art.note_tex / note_rect.
 
 const Art = preload("res://scripts/games/hesperia/game/art.gd")
 const WorldState = preload("res://scripts/games/hesperia/world_state.gd")
@@ -26,6 +29,14 @@ const SPRITE_TALL := 1.0 / 0.7071   # upright sprites are seen from 45 degrees a
 var area
 var player
 var outdoor := true
+var dungeon := false
+var _gates: Array = []         # [Node3D, flag] bars shown until the flag is set
+var _locks: Array = []         # Node3D bars over the boss room's door while the boss lives
+var _plates: Array = []        # [MeshInstance3D, flag]
+var _blocks: Array = []        # Node3D per push block, same order as area.blocks
+var _flames: Array = []        # MeshInstance3D flames that flicker
+var _portal: MeshInstance3D
+var _lamp: OmniLight3D
 var cam: Camera3D
 var env: Environment
 var gw := 0
@@ -48,7 +59,7 @@ static func available() -> bool:
 	return ResourceLoader.exists(MODELS + "CommonTree_1.glb")
 
 static func supports(def: Dictionary) -> bool:
-	return String(def.get("kind", "outdoor")) != "dungeon"
+	return ["outdoor", "interior", "dungeon"].has(String(def.get("kind", "outdoor")))
 
 # ================================================================ build
 
@@ -56,6 +67,7 @@ func setup(a, p) -> void:
 	area = a
 	player = p
 	outdoor = String(area.def.get("kind", "outdoor")) == "outdoor"
+	dungeon = String(area.def.get("kind", "outdoor")) == "dungeon"
 	_light()
 	_build_heights()
 	if outdoor:
@@ -63,6 +75,8 @@ func setup(a, p) -> void:
 		_build_houses()
 		_build_nature()
 		_build_boards()
+	elif dungeon:
+		_build_dungeon()
 	else:
 		_build_room()
 	_build_props()
@@ -120,6 +134,19 @@ func _light() -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		sun.directional_shadow_max_distance = 34.0
 		sun.shadow_bias = 0.06
+	elif dungeon:
+		var dark: bool = bool(area.def.get("dark", false))
+		env.background_color = Color(0.02, 0.02, 0.03)
+		env.ambient_light_color = Color(0.62, 0.68, 0.85)
+		env.ambient_light_energy = 0.3 if dark else 1.0
+		sun.light_color = Color(0.85, 0.88, 1.0)
+		sun.light_energy = 0.15 if dark else 0.6
+		sun.rotation_degrees = Vector3(-58.0, -24.0, 0.0)
+		_lamp = OmniLight3D.new()            # the hero's own light
+		_lamp.light_color = Color(1.0, 0.8, 0.55)
+		_lamp.light_energy = 3.0 if dark else 1.2
+		_lamp.omni_range = 6.0 if dark else 7.0
+		add_child(_lamp)
 	else:
 		env.background_color = Color(0.05, 0.04, 0.05)
 		env.ambient_light_color = Color(1.0, 0.86, 0.68)
@@ -449,13 +476,157 @@ func _build_room() -> void:
 	_commit(wall, _mat(Color(0.86, 0.79, 0.66)))
 	_commit(dark, _mat(Color(0.35, 0.24, 0.15)))
 	for pr in area.def.get("props", []):
-		if String(pr["k"]) == "hearth" or String(pr["k"]) == "brazier":
+		if String(pr["k"]) == "hearth":
 			var l := OmniLight3D.new()
 			l.light_color = Color(1.0, 0.62, 0.3)
 			l.light_energy = 2.2
 			l.omni_range = 7.0
 			l.position = Vector3(float(pr["x"]) + float(pr.get("w", 1)) * 0.5, 1.0, float(pr["y"]) + 1.0)
 			add_child(l)
+
+# ---------------------------------------------------------------- dungeons (Modular Dungeon kit)
+
+func _walk(x: int, y: int) -> bool:
+	return x >= 0 and y >= 0 and x < area.w and y < area.h and area.rows[y][x] != "#"
+
+## A wall tile is built low when floor lies just north of it: at full height it would hide that floor (and
+## whoever stands on it) from the camera, which looks north.
+func _low(x: int, y: int) -> bool:
+	return _walk(x, y - 1) or _walk(x, y - 2)
+
+func _wall_run(a: float, n: int, fixed: float, yaw: float) -> void:
+	# kit wall pieces are 2 m wide: pairs of tiles get one piece, an odd tile gets a half-width piece
+	var k := 0
+	while k < n:
+		var wide: bool = n - k >= 2
+		var mid := a + k + (1.0 if wide else 0.5)
+		var pos := Vector3(mid, 1.0, fixed) if yaw == 0.0 else Vector3(fixed, 1.0, mid)
+		_put_xf("dungeon/Wall_Modular", Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3(1.0 if wide else 0.5, 1.0, 1.0)), pos))
+		k += 2 if wide else 1
+
+func _flame(pos: Vector3, size: float) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 8
+	sm.rings = 4
+	mi.mesh = sm
+	var m := _mat(Color(1.0, 0.62, 0.18), null, 2.2)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = m
+	mi.position = pos
+	mi.scale = Vector3(size * 0.7, size, size * 0.7)
+	mi.set_meta("size", size)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	_flames.append(mi)
+
+func _build_dungeon() -> void:
+	var has_wall: bool = not (_model("dungeon/Wall_Modular")["parts"] as Array).is_empty()
+	var has_floor: bool = not (_model("dungeon/Floor_Modular")["parts"] as Array).is_empty()
+	var stone := _new_st()
+	var low := _new_st()
+	var water := _new_st()
+	var deck := _new_st()
+	var plain := _new_st()
+	for y in area.h:
+		for x in area.w:
+			var c: String = area.rows[y][x]
+			if c == "#":
+				if _low(x, y):
+					_box(low, Vector3(x, 0, y), Vector3(x + 1, 0.55, y + 1))
+				else:
+					_box(stone, Vector3(x, 0, y), Vector3(x + 1, 2.0, y + 1))
+			elif c == "m" or c == "~":
+				_quad(water, Vector3(x, -0.16, y), Vector3(x + 1, -0.16, y), Vector3(x + 1, -0.16, y + 1), Vector3(x, -0.16, y + 1), Vector3.UP)
+			elif c == "=":
+				_quad(water, Vector3(x, -0.16, y), Vector3(x + 1, -0.16, y), Vector3(x + 1, -0.16, y + 1), Vector3(x, -0.16, y + 1), Vector3.UP)
+				_quad(deck, Vector3(x, 0.0, y), Vector3(x + 1, 0.0, y), Vector3(x + 1, 0.0, y + 1), Vector3(x, 0.0, y + 1), Vector3.UP, Rect2((x % 4) / 4.0, (y % 4) / 4.0, 0.25, 0.25))
+			elif not has_floor:
+				_quad(plain, Vector3(x, 0, y), Vector3(x + 1, 0, y), Vector3(x + 1, 0, y + 1), Vector3(x, 0, y + 1), Vector3.UP)
+	# floor: one 2 m kit slab per 2 x 2 tiles of plain floor, half-size slabs next to water and boards
+	if has_floor:
+		for cy in range(0, area.h, 2):
+			for cx in range(0, area.w, 2):
+				var whole := true
+				var any := false
+				for t in [Vector2i(cx, cy), Vector2i(cx + 1, cy), Vector2i(cx, cy + 1), Vector2i(cx + 1, cy + 1)]:
+					var tc := _tile(t.x, t.y) if (t.x < area.w and t.y < area.h) else "#"
+					if "FD".contains(tc):
+						any = true
+					elif tc != "#":
+						whole = false
+				if not any:
+					continue
+				if whole:
+					_put_xf("dungeon/Floor_Modular", Transform3D(Basis(), Vector3(cx + 1.0, -0.125, cy + 1.0)))
+				else:
+					for t in [Vector2i(cx, cy), Vector2i(cx + 1, cy), Vector2i(cx, cy + 1), Vector2i(cx + 1, cy + 1)]:
+						if t.x < area.w and t.y < area.h and "FD".contains(_tile(t.x, t.y)):
+							_put_xf("dungeon/Floor_Modular", Transform3D(Basis().scaled(Vector3.ONE * 0.5), Vector3(t.x + 0.5, -0.0625, t.y + 0.5)))
+	# kit walls on every tall face the camera can see: south faces, then east and west faces
+	if has_wall:
+		for y in area.h:
+			var x := 0
+			while x < area.w:
+				var n := 0
+				while x + n < area.w and area.rows[y][x + n] == "#" and not _low(x + n, y) and _walk(x + n, y + 1):
+					n += 1
+				if n > 0:
+					_wall_run(float(x), n, y + 1.0 - 0.08, 0.0)
+					for i in n:
+						var tx := x + i
+						if tx % 4 == 2:
+							_put_xf("dungeon/Torch", Transform3D(Basis().scaled(Vector3.ONE * 0.8), Vector3(tx + 0.5, 1.15, y + 1.0 + 0.22)))
+							_flame(Vector3(tx + 0.5, 1.82, y + 1.0 + 0.2), 0.22)
+						elif tx % 8 == 4:
+							_put_xf("dungeon/Banner_wall", Transform3D(Basis().scaled(Vector3.ONE * 0.5), Vector3(tx + 0.5, 1.9, y + 1.0 + 0.28)))
+				x += maxi(n, 1)
+		for x in area.w:
+			for side in [1, -1]:
+				var y := 0
+				while y < area.h:
+					var n := 0
+					while y + n < area.h and area.rows[y + n][x] == "#" and not _low(x, y + n) and _walk(x + side, y + n):
+						n += 1
+					if n > 0:
+						_wall_run(float(y), n, (x + 1.0 - 0.08) if side == 1 else (x + 0.08), PI * 0.5)
+					y += maxi(n, 1)
+	# an arch over each door in the far (north) wall
+	for d in area.def.get("doors", []):
+		if int(d["y"]) == 0:
+			_put_xf("dungeon/Arch", Transform3D(Basis().scaled(Vector3.ONE * 0.5), Vector3(float(d["x"]) + 0.5, 0.0, 0.76)))
+	_commit(stone, _mat(Color(0.17, 0.15, 0.15)))
+	_commit(low, _mat(Color(0.36, 0.29, 0.22)))
+	var wm := _mat(Color(0.05, 0.2, 0.24), null, 0.25)
+	_commit(water, wm, false)
+	_commit(deck, _mat(Color.WHITE, area._planks()), false)
+	_commit(plain, _mat(Color(0.3, 0.3, 0.33)))
+	# pieces that change while you play
+	for g in area.def.get("gates", []):
+		_gates.append([_spawn("dungeon/Arch_bars", Vector3(float(g["x"]) + 0.5, 0.0, float(g["y"]) + 0.5), 0.0, Vector3(1.0, 0, 0)), String(g["flag"])])
+	for d in area.def.get("doors", []):
+		if d.get("lock_in_boss", false):
+			_locks.append(_spawn("dungeon/Arch_bars", Vector3(float(d["x"]) + 0.5, 0.0, float(d["y"]) + 0.5), 0.0, Vector3(1.0, 0, 0)))
+	for pl in area.def.get("plates", []):
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.8, 0.1, 0.8)
+		mi.mesh = bm
+		mi.position = Vector3(float(pl["x"]) + 0.5, 0.05, float(pl["y"]) + 0.5)
+		add_child(mi)
+		_plates.append([mi, String(pl["flag"])])
+	_portal = MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.34
+	tm.outer_radius = 0.5
+	tm.rings = 20
+	tm.ring_segments = 8
+	_portal.mesh = tm
+	_portal.material_override = _mat(Color(0.5, 0.85, 1.0), null, 2.5)
+	_portal.visible = false
+	add_child(_portal)
 
 # ---------------------------------------------------------------- props from the map
 
@@ -514,6 +685,24 @@ func _build_props() -> void:
 				for i in int(pw * 2.0) + 1:
 					_box(misc, Vector3(x + i * 0.5 - 0.05, c.y, y + 0.45), Vector3(x + i * 0.5 + 0.05, c.y + 0.75, y + 0.55))
 				_box(misc, Vector3(x, c.y + 0.5, y + 0.47), Vector3(x + pw, c.y + 0.58, y + 0.53))
+			"brazier":
+				_put("dungeon/Woodfire", c, x, Vector3(0.75, 0, 0))
+				_flame(c + Vector3(0, 0.55, 0), 0.4)
+				if dungeon:
+					var bl := OmniLight3D.new()
+					bl.light_color = Color(1.0, 0.6, 0.28)
+					bl.light_energy = 2.0
+					bl.omni_range = 6.0
+					bl.position = c + Vector3(0, 1.0, 0)
+					add_child(bl)
+			"pillar":
+				_put("dungeon/Column", c, 0.0, Vector3(0.9, 0, 0))
+			"rubble":
+				_put("dungeon/Brick", c + Vector3(-0.2, 0, 0.1), 0.5 + x, Vector3(0.45, 0, 0))
+				_put("dungeon/Brick", c + Vector3(0.22, 0, -0.15), 2.1 + y, Vector3(0.4, 0, 0))
+				_put("dungeon/Brick", c + Vector3(0.1, 0.1, 0.2), 1.2 + x + y, Vector3(0.35, 0, 0))
+				if int(x + y) % 2 == 0:
+					_put("dungeon/Skull", c + Vector3(-0.1, 0, -0.25), x * 0.9, Vector3(0.3, 0, 0))
 			"rug":
 				_quad(rug, Vector3(x + 0.1, 0.012, y + 0.1), Vector3(x + pw - 0.1, 0.012, y + 0.1), Vector3(x + pw - 0.1, 0.012, y + ph - 0.1), Vector3(x + 0.1, 0.012, y + ph - 0.1), Vector3.UP)
 	for s in area.def.get("signs", []):
@@ -535,8 +724,26 @@ func _model(name: String) -> Dictionary:
 	if not ResourceLoader.exists(path):
 		path = MODELS + name + ".gltf"
 	if not ResourceLoader.exists(path):
+		path = MODELS + name + ".obj"
+	if not ResourceLoader.exists(path):
 		return d
 	var ps = load(path)
+	if ps is Mesh:
+		# the dungeon kit (.obj): flat colours written by Blender as linear values, which Godot reads as sRGB
+		# (near black): converted back, so the stone has the colour the kit's own pictures show
+		var mesh: Mesh = (ps as Mesh).duplicate()
+		for si in mesh.get_surface_count():
+			var sm = mesh.surface_get_material(si)
+			if sm is StandardMaterial3D:
+				var m2: StandardMaterial3D = (sm as StandardMaterial3D).duplicate()
+				var col := m2.albedo_color
+				m2.albedo_color = Color(pow(col.r, 0.4545), pow(col.g, 0.4545), pow(col.b, 0.4545))
+				m2.roughness = 1.0
+				m2.metallic_specular = 0.0
+				mesh.surface_set_material(si, m2)
+		d["parts"] = [[mesh, Transform3D.IDENTITY]]
+		d["box"] = mesh.get_aabb()
+		return d
 	if not (ps is PackedScene):
 		return d
 	var root: Node = ps.instantiate()
@@ -580,6 +787,14 @@ func _put(name: String, pos: Vector3, yaw: float, fit: Vector3) -> void:
 	if not _queue.has(name):
 		_queue[name] = []
 	(_queue[name] as Array).append(_fit(name, pos, yaw, fit))
+
+## A model with a ready transform (kit pieces that are laid on a grid, already the right size).
+func _put_xf(name: String, xf: Transform3D) -> void:
+	if (_model(name)["parts"] as Array).is_empty():
+		return
+	if not _queue.has(name):
+		_queue[name] = []
+	(_queue[name] as Array).append(xf)
 
 ## One MultiMesh per model part: a whole forest is a handful of draw calls.
 func _flush() -> void:
@@ -626,7 +841,49 @@ func tick(dt: float) -> void:
 	_t += dt
 	_sync_sprites()
 	_sync_things()
+	if dungeon:
+		_sync_dungeon(dt)
+	for fl in _flames:
+		var fs: float = float(fl.get_meta("size")) * (0.85 + 0.2 * sin(_t * 11.0 + fl.position.x * 3.0) + 0.08 * sin(_t * 23.0 + fl.position.z))
+		fl.scale = Vector3(fs * 0.7, fs, fs * 0.7)
 	_camera(dt)
+
+## Gates, the boss door, plates, push blocks and the portal follow area.gd.
+func _sync_dungeon(dt: float) -> void:
+	for g in _gates:
+		g[0].visible = not WorldState.has_flag(g[1])
+	var boss: bool = area.boss_alive()
+	for l in _locks:
+		l.visible = boss
+	for pl in _plates:
+		var on: bool = WorldState.has_flag(pl[1])
+		var mi: MeshInstance3D = pl[0]
+		mi.position.y = 0.0 if on else 0.05
+		mi.material_override = _ball_mat(Color(1.0, 0.85, 0.4)) if on else _plate_off()
+	while _blocks.size() < area.blocks.size():
+		var b := _spawn("dungeon/Pedestal", Vector3.ZERO, 0.0, Vector3(0.9, 0, 0))
+		var t0: Vector2i = area.blocks[_blocks.size()]
+		b.position = Vector3(t0.x + 0.5, 0.0, t0.y + 0.5)
+		_blocks.append(b)
+	for i in _blocks.size():
+		var node: Node3D = _blocks[i]
+		node.visible = i < area.blocks.size()
+		if node.visible:
+			var bt: Vector2i = area.blocks[i]
+			node.position = node.position.lerp(Vector3(bt.x + 0.5, 0.0, bt.y + 0.5), clampf(dt * 14.0, 0.0, 1.0))
+	_portal.visible = not area.portal.is_empty()
+	if _portal.visible:
+		var pt: Vector2i = area.portal["tile"]
+		_portal.position = Vector3(pt.x + 0.5, 0.75 + 0.06 * sin(_t * 3.0), pt.y + 0.5)
+		_portal.rotation = Vector3(PI * 0.5, _t * 2.5, 0.0)
+	if _lamp != null:
+		_lamp.position = to3(player.position, 1.3)
+
+var _plate_mat: StandardMaterial3D
+func _plate_off() -> StandardMaterial3D:
+	if _plate_mat == null:
+		_plate_mat = _mat(Color(0.6, 0.53, 0.3))
+	return _plate_mat
 
 func _sprite(i: int) -> Sprite3D:
 	while _sprites.size() <= i:
@@ -662,24 +919,29 @@ func _sync_sprites() -> void:
 		if e == null or frame - int(e["f"]) > 2:
 			continue
 		var origin: Vector2 = node.position if node != area else Vector2.ZERO
+		var k := 0
 		for it in e["items"]:
 			var src: Rect2 = it[1]
 			var dst: Rect2 = it[2]
-			var feet := origin + Vector2(dst.get_center().x, dst.end.y)
+			# where it stands; anything drawn above that line is lifted off the floor instead of pushed north
+			var raised: bool = it[5] != INF
+			var gy: float = float(it[5]) if raised else dst.end.y
+			var feet := origin + Vector2(dst.get_center().x, gy)
 			var sp := _sprite(n)
 			sp.texture = it[0]
 			sp.region_rect = src
 			sp.flip_h = it[3]
 			sp.modulate = it[4]
 			sp.offset = Vector2(0, src.size.y * 0.5)
-			sp.pixel_size = S * dst.size.y / maxf(1.0, src.size.y)
-			sp.position = to3(feet, 0.02)
+			sp.scale = Vector3(dst.size.x / maxf(1.0, src.size.x), dst.size.y / maxf(1.0, src.size.y) * SPRITE_TALL, 1.0)
+			sp.position = to3(feet, 0.02 + maxf(0.0, gy - dst.end.y) * S * SPRITE_TALL) + Vector3(0, 0, 0.004 * k)
 			sp.visible = true
 			var sh: MeshInstance3D = _shadows[n]
 			sh.position = to3(feet, 0.03) + Vector3(0, 0, -0.05)
 			sh.scale = Vector3(dst.size.x * S * 0.7, 1.0, dst.size.x * S * 0.36)
-			sh.visible = true
+			sh.visible = not raised
 			n += 1
+			k += 1
 	for i in range(n, _sprites.size()):
 		_sprites[i].visible = false
 		_shadows[i].visible = false

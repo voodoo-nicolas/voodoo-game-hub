@@ -3,6 +3,7 @@ games/hesperia/models, made small for a game pack:
 - Pirate Kit: the single-file .glb as it is (vertex colours, no textures);
 - Fantasy Props MegaKit: .gltf + .bin with only the base-colour sheets, shrunk to 512 px and shared by
   every prop (the kit's 2048 px normal / roughness sheets are left out);
+- Modular Dungeon: .obj + .mtl as they are (flat colours, no textures), into models/dungeon/;
 - trees and a bush: copied from games/wolf_pack/models (Ultimate Nature, already in the repo).
 Run:  python tools/hesperia_models.py [D:/dev/3d]      then  python tools/hub.py sync  (imports them)."""
 import json, os, shutil, sys
@@ -18,6 +19,9 @@ PIRATE = ["Environment_PalmTree_1", "Environment_PalmTree_2", "Environment_PalmT
           "Prop_Anchor", "Prop_Bucket_Fishes"]
 PROPS = ["Crate_Wooden", "Vase_2", "Vase_4", "Table_Large", "Bench", "Bed_Twin1", "Shelf_Simple", "Stall_Empty",
          "Barrel", "Cauldron", "Bookcase_2", "Stool"]
+DUNGEON = ["Wall_Modular", "Floor_Modular", "Column", "Column2", "Torch", "Woodfire", "Arch", "Arch_Door", "Arch_bars",
+           "Chest", "Chest_Gold", "Brick", "Skull", "Cobweb", "Banner_wall", "Pedestal", "Trap_spikes", "Barrel", "Crate",
+           "Vase", "Statue_Horse", "Decorative_Wall", "Coin_Pile", "Bag_Coins"]
 NATURE = ["CommonTree_1", "CommonTree_2", "Bush_1"]
 SHEET = 512
 
@@ -27,6 +31,10 @@ def main():
         shutil.copyfile(SRC / "quaternius/piratekit/glb" / (n + ".glb"), OUT / (n + ".glb"))
     for n in NATURE:
         shutil.copyfile(ROOT / "games/wolf_pack/models" / (n + ".glb"), OUT / (n + ".glb"))
+    (OUT / "dungeon").mkdir(exist_ok=True)
+    for n in DUNGEON:
+        for ext in (".obj", ".mtl"):
+            shutil.copyfile(SRC / "quaternius/modulardungeon/OBJ" / (n + ext), OUT / "dungeon" / (n + ext))
     src = SRC / "quaternius/fantasypropsmegakit/Exports/glTF"
     sheets = set()
     for n in PROPS:
@@ -59,8 +67,8 @@ def main():
             shutil.copyfile(src / b["uri"], OUT / b["uri"])
     for s in sorted(sheets):
         Image.open(src / s).convert("RGB").resize((SHEET, SHEET), Image.LANCZOS).save(OUT / s, optimize=True)
-    total = sum(f.stat().st_size for f in OUT.iterdir() if f.suffix != ".import")
-    print(f"{len(PIRATE) + len(NATURE)} glb, {len(PROPS)} gltf, {len(sheets)} sheets -> {OUT} ({total / 2**20:.1f} MiB)")
+    total = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file() and f.suffix != ".import")
+    print(f"{len(PIRATE) + len(NATURE)} glb, {len(PROPS)} gltf, {len(DUNGEON)} obj, {len(sheets)} sheets -> {OUT} ({total / 2**20:.1f} MiB)")
 
 if __name__ == "__main__":
     main()

@@ -93,6 +93,7 @@ func _draw() -> void:
 	var body := Art.tex("b01")
 	if body != null:
 		draw_texture(body, Vector2(float(head_x[2]) - body.get_width() * 0.5, base_y - body.get_height() + 6.0) - Vector2(0, position.y), Color(0.75, 0.8, 0.75))
+		Art.note_tex(self, body, Vector2(float(head_x[2]) - body.get_width() * 0.5, base_y - body.get_height() + 6.0) - Vector2(0, position.y), Color(0.75, 0.8, 0.75))
 	else:
 		draw_rect(Rect2(Vector2(float(head_x[2]) - 60.0, base_y - 14.0) - position, Vector2(120, 22)), Color(0.15, 0.3, 0.2))
 	var head_tex := Art.tex("b01_head")
@@ -108,15 +109,20 @@ func _draw() -> void:
 					col = Color(0.9, 0.5, 0.2)
 				var hr := head_rect(i)
 				draw_rect(Rect2(Vector2(x - 3, by), Vector2(6, hr.position.y - base_y + 4.0)), col.darkened(0.2))
+				Art.note_rect(self, Rect2(Vector2(x - 3, by), Vector2(6, hr.position.y - base_y + 4.0)), col.darkened(0.2), by)
 				if head_tex != null:
 					var mod := Color.WHITE if col == Color(0.25, 0.65, 0.35) else col.lightened(0.3)
 					draw_texture(head_tex, hr.get_center() - position - head_tex.get_size() * 0.5, mod)
+					Art.note_tex(self, head_tex, hr.get_center() - position - head_tex.get_size() * 0.5, mod, by)
 				else:
 					draw_rect(Rect2(hr.position - position, hr.size), col)
+					Art.note_rect(self, Rect2(hr.position - position, hr.size), col, by)
 			"stump":
 				var pct: float = clampf(float(eng.regrow[i]) / (HydraEngine.REGROW_P2 if eng.phase() == 2 else HydraEngine.REGROW_P1), 0.0, 1.0)
 				draw_rect(Rect2(Vector2(x - 4, by + 4), Vector2(8, 8)), Color(0.8, 0.25, 0.2))
+				Art.note_rect(self, Rect2(Vector2(x - 4, by + 4), Vector2(8, 8)), Color(0.8, 0.25, 0.2))
 				draw_rect(Rect2(Vector2(x - 4, by + 13), Vector2(8.0 * pct, 2)), Color(1, 0.85, 0.2))
 			"gone":
 				draw_rect(Rect2(Vector2(x - 4, by + 5), Vector2(8, 5)), Color(0.15, 0.1, 0.1))
 	draw_rect(Rect2(Vector2(float(head_x[2]) - 60.0, base_y - 34.0) - position, Vector2(120.0 * float(eng.hp) / float(eng.max_hp), 3)), Color(0.9, 0.2, 0.2))
+	Art.note_rect(self, Rect2(Vector2(float(head_x[2]) - 60.0, base_y - 34.0) - position, Vector2(120.0 * float(eng.hp) / float(eng.max_hp), 3)), Color(0.9, 0.2, 0.2), base_y - position.y)
