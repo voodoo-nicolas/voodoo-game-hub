@@ -36,7 +36,7 @@ const PICKUP_MAX := 3
 const LAVA_DPS := 9.0
 const KINDS := ["repair", "missiles", "mines", "shield"]
 ## Handling: the craft table's numbers are scaled up so the ships feel like jets, not barges.
-const SPEED_K := 2.5             # owner 2026-11-24: "movement quicker" (was 1.6); 2026-12-12 "fast, lively" (was 2.0)
+const SPEED_K := 1.85            # owner 2026-11-24: "movement quicker" (was 1.6); 2026-12-12 "fast, lively" (was 2.0); 2026-12-13 "almost a little too fast" on the phone (was 2.5), then "still a lil high for the first mission; with upgrades this could be the top speed" (was 2.2: three Top speed upgrades now bring it back to about 2.2)
 const ACCEL_K := 3.2             # was 2.2: reach top speed in under a second
 const TURN_K := 2.3              # was 2.0
 const DRAG := 0.55            # air friction (1/s); liquid and ice slide more
@@ -44,7 +44,7 @@ const GRIP := 4.0             # how fast sideways drift dies (1/s) on firm groun
 ## Hills as ramps (2026-12-12): the ground has a height in world units (HS per 1.0 of terrain
 ## height) and a craft keeps its own altitude. Crossing a crest fast, the ground falls away
 ## faster than gravity pulls the craft and it HOPS; it lands with a bounce, dust and a shake.
-const HS := 980.0                # was 150 on the 8-unit cells; x2.5 for the stretched map, x1.5 more for dramatic elevation (owner 2026-12-12)
+const HS := 600.0                # was 150 on the 8-unit cells; x2.5 for the stretched map, x1.5 more for dramatic elevation (owner 2026-12-12); 2026-12-13 "soften / lower the elevation changes" (was 980), then "can come down a little more" (was 720)
 const GRAV := 1500.0
 const AIR_TURN := 0.6            # steering left while airborne
 const AIR_ACCEL := 0.5
@@ -81,7 +81,7 @@ const HANGAR := ["skimmer", "gnat", "hornet", "comet", "stingray", "barge", "vip
 const STATS := ["attack", "armor", "accel", "speed", "handling"]
 const UP_MAX := 3                 # upgrade levels per stat
 ## Each upgrade level adds this much (fraction) to the stat behind the rating.
-const UP_STEP := {"attack": 0.08, "armor": 0.12, "accel": 0.07, "speed": 0.05, "handling": 0.07}
+const UP_STEP := {"attack": 0.08, "armor": 0.12, "accel": 0.07, "speed": 0.06, "handling": 0.07}   # speed was 0.05 (2026-12-13: the start is slower, upgrades earn the speed back)
 
 ## The craft's numbers with upgrades applied. up = {"attack": 0..3, ...}.
 static func spec_for(type: String, up: Dictionary = {}) -> Dictionary:
@@ -143,6 +143,9 @@ const THEMES := {
 		"sea_share": 0.12, "rock_share": 0.183, "terrain": {"ridge": 0.3}},
 }
 ## TerrainGen knobs every theme starts from (tools/templates/terrain_gen.gd).
+## Share of each theme's rock (cliffs nobody can cross) that is kept. Owner on the phone 2026-12-13:
+## "too many parts of the map cannot be climbed / passed. that's ok, but it's too many".
+const ROCK_K := 0.5
 const TERRAIN := {"hill": 36.0, "octaves": 5, "warp": 0.6, "macro": 0.9, "macro_size": 3.0, "ridge": 0.2,
 	"valleys": 0.5, "erosion": 1.0}   # valleys + erosion: 2026-11-23
 
@@ -228,7 +231,7 @@ func _make_map() -> void:
 	var opts: Dictionary = TERRAIN.duplicate()
 	opts.merge(theme.get("terrain", {}), true)
 	hgt = TerrainGen.generate(GW, GH, map_seed, opts)
-	TerrainGen.remap_shares(hgt, [[float(theme.sea_share), float(theme.sea)], [1.0 - float(theme.rock_share), float(theme.rock)]])
+	TerrainGen.remap_shares(hgt, [[float(theme.sea_share), float(theme.sea)], [1.0 - float(theme.rock_share) * ROCK_K, float(theme.rock)]])
 	for r in int(theme.rivers):
 		_carve_river()
 	# A border of rock so nobody leaves the map.

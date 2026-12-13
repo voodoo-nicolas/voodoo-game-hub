@@ -132,12 +132,16 @@ func _build_ui() -> void:
 	vc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view3d = SubViewport.new()
 	view3d.own_world_3d = true
-	view3d.msaa_3d = Viewport.MSAA_2X
+	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
+	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
+	var msaa_gpu := RenderingServer.get_video_adapter_name()
+	view3d.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
 	vc.add_child(view3d)
 	world = TcWorld.new()
 	view3d.add_child(world)
 	world.setup(engine, false)
 	world.snap_camera(0)
+	world.prewarm_fx()
 	hud = Control.new()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_STOP

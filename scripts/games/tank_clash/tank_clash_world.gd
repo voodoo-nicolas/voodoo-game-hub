@@ -837,6 +837,37 @@ func burst(p: Vector3, big: bool) -> void:
 	_marks(p, sc)
 	shake = 1.2 if big else 0.6
 
+## Draws every explosion material once, as specks beside tank 0, when the match opens: the
+## first real explosion then finds its sprites made and its shaders compiled (owner on the
+## phone 2026-12-13: "a little lag when the shell hits and the explosion begins").
+func prewarm_fx() -> void:
+	for kind in ["soft", "puff", "splat", "crater"]:
+		_tex(kind)
+	var p: Vector3 = engine.base(0) + Vector3(0, 0.5, 0)
+	var speck := {"amount": 1, "life": 0.3, "vel": [0.0, 0.0], "scale": [0.01, 0.01], "grav": Vector3.ZERO}
+	var a := speck.duplicate(); a["tex"] = _tex("puff")
+	var b := speck.duplicate(); b["tex"] = _tex("puff"); b["add"] = true
+	var c := speck.duplicate(); c["tex"] = _tex("soft"); c["add"] = true; c["stretch"] = true
+	var d := speck.duplicate(); d["mesh"] = "clod"; d["spin"] = true
+	for o in [a, b, c, d]:
+		_emit(p, o)
+	_fx_ball(p, 0.01, Color(1, 1, 1, 0.02), 0.3, "shock", Vector3.ZERO, 1.0)
+	var light := OmniLight3D.new()
+	light.omni_range = 0.5
+	light.light_energy = 0.05
+	light.position = p
+	add_child(light)
+	fx.append({"n": light, "age": 0.0, "life": 0.3, "kind": "node"})
+	if level != null:
+		for kind in ["crater", "splat"]:
+			var dc := Decal.new()
+			dc.texture_albedo = _tex(kind)
+			dc.size = Vector3(0.02, 0.5, 0.02)
+			dc.position = Vector3(p.x, engine.ground_h(p.x, p.z), p.z)
+			dc.cull_mask = 1
+			level.add_child(dc)
+			fx.append({"n": dc, "age": 0.0, "life": 0.3, "kind": "node"})
+
 ## A crater and mud splatters left on the ground (Decals; the web build draws none).
 func _marks(p: Vector3, sc: float) -> void:
 	var gy: float = engine.ground_h(p.x, p.z)
