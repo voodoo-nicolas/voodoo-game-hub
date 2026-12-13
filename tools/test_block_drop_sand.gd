@@ -65,6 +65,58 @@ func _initialize() -> void:
 	var d := s.to_save()
 	var s2 := Sand.new()
 	ok(s2.from_save(d) and s2.grains == s.grains and s2.score == s.score, "save round trip")
+	# Rising colours (owner 2026-12-13): one more colour per level, up to MAX_COLORS.
+	var r := Sand.new()
+	r.configure(10, 20, 1, 1.0, 3)
+	r.reset(9)
+	ok(r.colors == 3, "starts with 3 colours, got %d" % r.colors)
+	r.clears = 4
+	r.settling = true
+	_settle(r)
+	ok(r.level == 2 and r.colors == 4 and r.new_color, "level 2 adds a 4th colour (level %d, %d colours)" % [r.level, r.colors])
+	r.clears = 40
+	r.settling = true
+	_settle(r)
+	ok(r.colors == Sand.MAX_COLORS, "colours stop at %d, got %d" % [Sand.MAX_COLORS, r.colors])
+	var rs := Sand.new()
+	ok(rs.from_save(r.to_save()) and rs.colors == r.colors and rs.base_colors == 3, "rising colours survive a save")
+	# Colour Mix trial: only primaries fall; yellow landing on blue turns green, with the blue it touches.
+	var m := Sand.new()
+	m.configure(10, 20, 1, 1.0, 4, true)
+	m.reset(5)
+	var prim := true
+	for _i in 200:
+		m._spawn()
+		prim = prim and m.piece_col < Sand.PRIMARIES and m.next_col < Sand.PRIMARIES
+	ok(prim and m.colors == 3, "Colour Mix drops only red, yellow and blue")
+	m.reset(5)
+	for y in range(m.gh - Sand.G, m.gh):
+		for x in m.gw:
+			m.grains[y * m.gw + x] = 3  # blue
+	m.piece_col = 1  # yellow
+	m.hard_drop()
+	var green := 0
+	var yellow := 0
+	for v in m.grains:
+		green += 1 if v == 4 else 0
+		yellow += 1 if v == 2 else 0
+	ok(yellow == 0 and green > 4 * Sand.G * Sand.G and m.mixes == 1, "yellow on blue makes green (%d green, %d yellow)" % [green, yellow])
+	m.reset(6)
+	for y in range(m.gh - Sand.G, m.gh):
+		for x in m.gw:
+			m.grains[y * m.gw + x] = 3
+	m.piece_col = 2  # blue on blue
+	m.hard_drop()
+	ok(m.mixes == 0, "a primary on its own colour stays pure")
+	m.reset(7)
+	for y in range(m.gh - Sand.G, m.gh):
+		for x in m.gw:
+			m.grains[y * m.gw + x] = 4  # green (a mix)
+	m.piece_col = 0  # red
+	m.hard_drop()
+	ok(m.mixes == 0, "mixed colours never mix again")
+	var ms := Sand.new()
+	ok(ms.from_save(m.to_save()) and ms.mix, "Colour Mix survives a save")
 	# A whole random game ends (the well fills) without errors.
 	var g := Sand.new()
 	g.configure(10, 20, 1, 1.0, 5)

@@ -8,6 +8,9 @@ extends Control
 ##     retro filter); Skull mode keeps the neon city and every block carries a little skull.
 ##   - ⏳ Reloaded (block_drop_sand.gd): each piece is one colour and crumbles into sand when it
 ##     lands; a colour patch that reaches from wall to wall clears.
+## 2026-12-13 (owner: Reloaded "too easy... more colors should start"; also try primary colours
+## that mix, "try both methods and see which is better"): Reloaded adds a colour every level;
+## 🎨 Colour Mix is a second Landing button (a trial, to compare) where primaries mix on contact.
 
 const BDEngine = preload("res://scripts/games/block_drop/block_drop_engine.gd")
 const Sand = preload("res://scripts/games/block_drop/block_drop_sand.gd")
@@ -42,10 +45,15 @@ const COLORS := [Color("ff2bd6"), Color("7dff3a"), Color("ffae2b"), Color("ff4f9
 ## T green, S orange, Z purple, J yellow, L teal here).
 const CLASSIC_COLORS := [Color("e53935"), Color("1e88e5"), Color("43a047"), Color("fb8c00"),
 	Color("8e24aa"), Color("fdd835"), Color("00897b")]
-## Reloaded sand colours (classic, voodoo); Easy uses the first 3, Normal 4, Hard 5.
-const SAND_CLASSIC := [Color("e2504a"), Color("f2c14e"), Color("4a90d9"), Color("5cb85c"), Color("a66cc1")]
-const SAND_VOODOO := [Color("ff2bd6"), Color("ffae2b"), Color("29e6ff"), Color("7dff3a"), Color("9b4dff")]
-const SAND_COLORS_BY_DIFF := [3, 4, 5]
+## Reloaded sand colours (classic, voodoo), in the order they join: Easy and Normal start with 3,
+## Hard with 4, and every level adds the next one up to 6 (block_drop_sand.gd colors_for_level()).
+## (2026-12-12 was fixed 3 / 4 / 5 colours; owner 2026-12-13: too easy, more colours as you go.)
+const SAND_CLASSIC := [Color("e2504a"), Color("f2c14e"), Color("4a90d9"), Color("5cb85c"), Color("a66cc1"), Color("f27ab8")]
+const SAND_VOODOO := [Color("ff2bd6"), Color("ffae2b"), Color("29e6ff"), Color("7dff3a"), Color("9b4dff"), Color("f4f4ff")]
+const SAND_COLORS_BY_DIFF := [3, 3, 4]
+## Colour Mix palette (block_drop_sand.gd MIXES): red, yellow, blue, then green, purple, orange.
+const MIX_CLASSIC := [Color("e2504a"), Color("f2c14e"), Color("4a90d9"), Color("5cb85c"), Color("a66cc1"), Color("f0883a")]
+const MIX_VOODOO := [Color("ff3b5c"), Color("ffe03a"), Color("2b8cff"), Color("7dff3a"), Color("b04dff"), Color("ff9a2b")]
 ## Little skull (5 x 5, 1 = bone) drawn on every block in Skull mode: rects only, cheap to draw.
 const SKULL := ["01110", "11111", "10101", "11111", "01010"]
 var info = null  # GameInfo; null on apps without it, so guard every use
@@ -74,6 +82,9 @@ var sand_img: Image
 var sand_tex: ImageTexture
 var sand_speck := PackedByteArray()  # per-grain brightness wobble so sand looks grainy
 var best_sand: int = 0
+var sand_mix := false       # Reloaded's Colour Mix trial (owner 2026-12-13)
+var best_mix: int = 0
+var banner_t := 0.0         # seconds left on the "New colour!" banner
 func _ready() -> void:
 	preload("res://scripts/games/block_drop/block_drop_i18n.gd").install(self)
 	Orientation.lock_portrait()
@@ -83,6 +94,7 @@ func _ready() -> void:
 	if data != null:
 		best = int(data.get("best", 0))
 		best_sand = int(data.get("best_sand", 0))
+		best_mix = int(data.get("best_mix", 0))
 	var prefs = SaveUtil.read(PREFS_PATH)
 	if prefs != null:
 		difficulty = clampi(int(prefs.get("difficulty", 1)), 0, DIFFICULTIES.size() - 1)
@@ -257,8 +269,9 @@ func _start() -> void:
 	var d: Array = DIFFICULTIES[difficulty]
 	var b: Array = BOARDS[board_size]
 	if mode == "sand":
-		sand.configure(b[1], b[2], d[1], d[2], SAND_COLORS_BY_DIFF[difficulty])
+		sand.configure(b[1], b[2], d[1], d[2], SAND_COLORS_BY_DIFF[difficulty], sand_mix)
 		sand.reset()
+		banner_t = 0.0
 		_make_sand_image()
 	else:
 		engine.configure(b[1], b[2], d[1], d[2])
@@ -309,7 +322,7 @@ func _after_lock(_cleared: int) -> void:
 		SaveUtil.delete(SAVE_PATH)
 		if engine.score > best:
 			best = engine.score
-			SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand})
+			SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand, "best_mix": best_mix})
 			if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
 				cloud.saved()
 		if info:
@@ -489,6 +502,8 @@ func _piece_color(p: int) -> Color:
 	return (COLORS if skin == "voodoo" else CLASSIC_COLORS)[p]
 
 func _sand_color(i: int) -> Color:
+	if sand.mix:
+		return (MIX_VOODOO if skin == "voodoo" else MIX_CLASSIC)[i]
 	return (SAND_VOODOO if skin == "voodoo" else SAND_CLASSIC)[i]
 
 func _draw_board() -> void:
@@ -515,6 +530,8 @@ func _draw_board() -> void:
 			var v: int = engine.well[i]
 			if v != 0:
 				_block(board, Rect2(o + Vector2(i % engine.w, i / engine.w) * c, Vector2(c, c)), _piece_color(v - 1))
+	if mode == "sand" and banner_t > 0.0:
+		_draw_banner(well)
 	if g.over or (mode == "sand" and sand.settling):
 		return
 	var gy: int = g.ghost_y()
@@ -532,7 +549,7 @@ func _draw_side() -> void:
 	var y := 30.0
 	var rows := [[tr("Score"), g.score], [tr("Lines"), engine.lines], [tr("Level"), g.level], [tr("Best"), best]]
 	if mode == "sand":
-		rows = [[tr("Score"), sand.score], [tr("Clears"), sand.clears], [tr("Level"), sand.level], [tr("Best"), best_sand]]
+		rows = [[tr("Score"), sand.score], [tr("Clears"), sand.clears], [tr("Level"), sand.level], [tr("Best"), best_mix if sand.mix else best_sand]]
 	for pair in rows:
 		side.draw_string(font, Vector2(0, y), pair[0], HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 24, Color(0.65, 0.65, 0.75))
 		side.draw_string(font, Vector2(0, y + 36), str(pair[1]), HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 32, Color(1, 1, 1))
@@ -542,8 +559,35 @@ func _draw_side() -> void:
 	var ncol: Color = _sand_color(sand.next_col) if mode == "sand" else _piece_color(engine.next_piece)
 	for cell in g.cells(g.next_piece, 0, Vector2i.ZERO):
 		_block(side, Rect2(Vector2(side.size.x / 2.0 - 2 * c + cell.x * c, y + 20 + cell.y * c), Vector2(c, c)), ncol)
+	if mode == "sand":
+		_draw_sand_colors(font, y + 20 + 3 * c + 24)
+
+## Reloaded: the colours in play as little swatches (Colour Mix: the three primaries, then the
+## mixes they make), so a new colour is easy to spot.
+func _draw_sand_colors(font: Font, y: float) -> void:
+	side.draw_string(font, Vector2(0, y), tr("Colours"), HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 24, Color(0.65, 0.65, 0.75))
+	var n: int = 6 if sand.mix else sand.colors
+	var k: float = minf(22.0, (side.size.x - 8.0) / 3.0 - 6.0)
+	for i in n:
+		var col: int = i % 3
+		var row: int = i / 3
+		var r := Rect2(Vector2(side.size.x / 2.0 - 1.5 * (k + 6.0) + col * (k + 6.0) + 3.0, y + 14 + row * (k + 6.0)), Vector2(k, k))
+		side.draw_rect(r, _sand_color(i))
+		if sand.mix and i >= Sand.PRIMARIES:
+			side.draw_rect(r, Color(1, 1, 1, 0.6), false, 1.5)
 
 # ---------- Reloaded (sand) ----------
+
+## "New colour!" across the well for a moment after a level adds one, with the new colour's swatch.
+func _draw_banner(well: Rect2) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var a: float = clampf(banner_t / 0.4, 0.0, 1.0)
+	var col := _sand_color(sand.colors - 1)
+	var band := Rect2(well.position.x, well.position.y + well.size.y * 0.3, well.size.x, 84)
+	board.draw_rect(band, Color(0, 0, 0, 0.6 * a))
+	board.draw_rect(Rect2(band.position.x, band.position.y, band.size.x, 6), Color(col, a))
+	board.draw_rect(Rect2(band.position.x, band.end.y - 6, band.size.x, 6), Color(col, a))
+	board.draw_string(font, Vector2(band.position.x, band.position.y + 56), tr("New colour!"), HORIZONTAL_ALIGNMENT_CENTER, band.size.x, 40, Color(1, 1, 1, a))
 
 func _make_sand_image() -> void:
 	sand_img = Image.create(sand.gw, sand.gh, false, Image.FORMAT_RGBA8)
@@ -557,7 +601,7 @@ func _draw_sand(well: Rect2) -> void:
 	var data := PackedByteArray()
 	data.resize(n * 4)
 	var pal: Array = []
-	for i in SAND_CLASSIC.size():
+	for i in SAND_CLASSIC.size():  # every palette holds 6
 		pal.append(_sand_color(i))
 	var flash_on := sand.flash_steps > 0 and (sand.flash_steps / 3) % 2 == 0
 	for k in n:
@@ -582,6 +626,9 @@ func _draw_sand(well: Rect2) -> void:
 func _process(_delta: float) -> void:
 	if mode != "sand" or not running:
 		return
+	if banner_t > 0.0:
+		banner_t -= _delta
+		board.queue_redraw()
 	if sand.settling or sand.flash_steps > 0:
 		var before := sand.clears
 		for _i in 2:
@@ -589,6 +636,10 @@ func _process(_delta: float) -> void:
 		if sand.clears > before:
 			SoundLib.play(self, "impact/glass_medium", -4.0)
 			_sfx("merge")
+		if sand.new_color:
+			sand.new_color = false
+			banner_t = 2.2
+			_sfx("powerup")
 		if not sand.settling:
 			gravity.wait_time = sand.step_seconds()
 		if sand.over:
@@ -608,16 +659,26 @@ func _sand_over() -> void:
 	running = false
 	gravity.stop()
 	SaveUtil.delete(SAVE_PATH)
-	if sand.score > best_sand:
+	if sand.mix and sand.score > best_mix:
+		best_mix = sand.score
+		SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand, "best_mix": best_mix})
+		if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
+			cloud.saved()
+	elif not sand.mix and sand.score > best_sand:
 		best_sand = sand.score
-		SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand})
+		SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand, "best_mix": best_mix})
 		if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
 			cloud.saved()
 	if info:
 		info.add("Games played")
-		info.high("Reloaded best", best_sand)
+		if sand.mix:
+			info.high("Colour Mix best", best_mix)
+			info.high("Most mixes", sand.mixes)
+		else:
+			info.high("Reloaded best", best_sand)
+			info.high("Most colours", sand.colors)
 		info.high("Most sand clears", sand.clears)
-	over_dialog.get_meta("message_label").text = tr("Score: %d") % sand.score + "\n" + tr("Best: %d") % best_sand
+	over_dialog.get_meta("message_label").text = tr("Score: %d") % sand.score + "\n" + tr("Best: %d") % (best_mix if sand.mix else best_sand)
 	over_dialog.visible = true
 	_redraw()
 
@@ -680,6 +741,8 @@ func _build_home() -> void:
 		# (N6), not buried in Single player. Uses the last difficulty picked (Easy 3 colours, Normal 4, Hard 5).
 		"play": [
 			{"text": "⏳ Reloaded", "sub": "Blocks turn to sand. Join a colour wall to wall to clear it.", "action": _start_reloaded},
+			# 2026-12-13 trial (owner: "try both methods and see which is better"): keep or drop after testing.
+			{"text": "🎨 Colour Mix", "sub": "Sand in red, yellow and blue. Two primaries that touch mix: blue and yellow make green.", "action": _start_mix},
 		],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
@@ -726,6 +789,13 @@ func _start_level(level: int) -> void:
 func _start_reloaded() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	mode = "sand"
+	sand_mix = false
+	_start()
+
+func _start_mix() -> void:
+	SaveUtil.delete(SAVE_PATH)
+	mode = "sand"
+	sand_mix = true
 	_start()
 
 ## Kit: Classic or Skull mode (Options, or the Landing's skull badge). The kit's retro screen
@@ -759,7 +829,10 @@ func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d == null:
 		return ""
-	return (tr("⏳ Reloaded") + "  " if str(d.get("mode", "")) == "sand" else "") + tr("Score: %d") % int(d.get("score", 0))
+	var tag := ""
+	if str(d.get("mode", "")) == "sand":
+		tag = (tr("🎨 Colour Mix") if bool(d.get("mix", false)) else tr("⏳ Reloaded")) + "  "
+	return tag + tr("Score: %d") % int(d.get("score", 0))
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -770,6 +843,7 @@ func _load_saved_game() -> void:
 	board_size = clampi(int(d.get("board", board_size)), 0, BOARDS.size() - 1)
 	if str(d.get("mode", "")) == "sand":
 		mode = "sand"
+		sand_mix = bool(d.get("mix", false))
 		if not sand.from_save(d):
 			_start()
 			return
@@ -856,3 +930,4 @@ func _on_cloud_progress() -> void:
 	if data != null:
 		best = maxi(best, int(data.get("best", 0)))
 		best_sand = maxi(best_sand, int(data.get("best_sand", 0)))
+		best_mix = maxi(best_mix, int(data.get("best_mix", 0)))

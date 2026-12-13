@@ -7,17 +7,35 @@ extends RefCounted
 ## tools/test_block_drop.gd runs it headless.
 ##
 ## The well is w x h cells like the classic mode; every cell is G x G grains.
+##
+## 2026-12-13 (owner: "its too easy... as you clear more levels, more colors should start"; and,
+## to try side by side, "if its primary colors... blue and yellow make green"):
+##   - Rising colours: each level up adds one sand colour (start 3 / 3 / 4 by difficulty, at most
+##     MAX_COLORS), so the well gets harder to sort as the game goes on.
+##   - Colour Mix (mix = true, a trial): pieces are only the three primaries (red, yellow, blue);
+##     a primary that lands touching another primary mixes with it: the piece AND the sand it
+##     touches turn into the secondary (red+yellow orange, yellow+blue green, red+blue purple).
+##     Secondaries never mix again. Six colours to sort, three of them made by you.
 
 const BD = preload("res://scripts/games/block_drop/block_drop_engine.gd")
 const G := 4                         # grains per cell edge (4: cheap enough for phones)
-const COLOR_COUNT := 4               # sand colours (Easy 3, Normal 4, Hard 5: see configure())
+const COLOR_COUNT := 4               # starting sand colours when the caller gives none
+const MAX_COLORS := 6                # rising colours stop here (the palettes hold 6)
+## Colour Mix palette indices: 0 red, 1 yellow, 2 blue (primaries, the only ones that fall),
+## 3 green, 4 purple, 5 orange (made by mixing).
+const PRIMARIES := 3
+const MIXES := {Vector2i(0, 1): 5, Vector2i(1, 2): 3, Vector2i(0, 2): 4}
 const POINTS_PER_GRAIN := 1
 
 var w: int = 10                      # in cells
 var h: int = 20
 var gw: int = 40                     # in grains
 var gh: int = 80
-var colors: int = COLOR_COUNT
+var colors: int = COLOR_COUNT        # colours that can fall right now (rises with the level)
+var base_colors: int = COLOR_COUNT   # colours at the starting level
+var mix: bool = false                # Colour Mix trial (see the header)
+var mixes: int = 0                   # how many times two primaries mixed this game
+var new_color: bool = false          # a colour was just added (the view shows a banner, then clears it)
 var start_level: int = 1
 var speed_scale: float = 1.0
 var grains := PackedByteArray()      # gw*gh: 0 empty, else colour index + 1
@@ -39,14 +57,23 @@ var flash := PackedByteArray()       # grains that just cleared (for the view), 
 var flash_steps: int = 0
 var rng := RandomNumberGenerator.new()
 
-func configure(width: int, height: int, first_level: int = 1, slow: float = 1.0, n_colors: int = COLOR_COUNT) -> void:
+func configure(width: int, height: int, first_level: int = 1, slow: float = 1.0, n_colors: int = COLOR_COUNT, mix_mode: bool = false) -> void:
 	w = width
 	h = height
 	gw = w * G
 	gh = h * G
 	start_level = maxi(1, first_level)
 	speed_scale = slow
-	colors = clampi(n_colors, 2, 6)
+	mix = mix_mode
+	base_colors = PRIMARIES if mix else clampi(n_colors, 2, MAX_COLORS)
+	colors = base_colors
+
+## Colours that fall at the current level: one more per level gained (none in Colour Mix,
+## where mixing makes the extra colours).
+func colors_for_level(lv: int) -> int:
+	if mix:
+		return PRIMARIES
+	return mini(MAX_COLORS, base_colors + maxi(0, lv - start_level))
 
 func reset(seed_: int = -1) -> void:
 	if seed_ >= 0:
@@ -61,7 +88,10 @@ func reset(seed_: int = -1) -> void:
 	score = 0
 	cleared_grains = 0
 	clears = 0
+	mixes = 0
 	level = start_level
+	colors = colors_for_level(level)
+	new_color = false
 	over = false
 	settling = false
 	landed = false
@@ -171,8 +201,53 @@ func _lock() -> void:
 			var row: int = (c.y * G + gy) * gw + c.x * G
 			for gx in G:
 				grains[row + gx] = piece_col + 1
+	if mix:
+		_mix_landed()
 	settling = true
 	landed = true
+
+## Colour Mix: the landed piece looks at the sand in the cells right below and beside it. If a
+## different primary is there (the one with the most grains wins), the piece and those touching
+## grains of that colour become the mixed colour.
+func _mix_landed() -> void:
+	if piece_col >= PRIMARIES:
+		return
+	var mine := {}
+	for c in cells():
+		mine[c] = true
+	var near: Array = []
+	for c in cells():
+		for d in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+			var n: Vector2i = c + d
+			if not mine.has(n) and n.x >= 0 and n.x < w and n.y >= 0 and n.y < h and not near.has(n):
+				near.append(n)
+	var counts := [0, 0, 0]
+	for n in near:
+		for gy in G:
+			var row: int = (n.y * G + gy) * gw + n.x * G
+			for gx in G:
+				var v: int = grains[row + gx] - 1
+				if v >= 0 and v < PRIMARIES and v != piece_col:
+					counts[v] += 1
+	var other := -1
+	for i in PRIMARIES:
+		if counts[i] > 0 and (other < 0 or counts[i] > counts[other]):
+			other = i
+	if other < 0:
+		return
+	var m: int = MIXES[Vector2i(mini(piece_col, other), maxi(piece_col, other))]
+	for c in cells():
+		for gy in G:
+			var row: int = (c.y * G + gy) * gw + c.x * G
+			for gx in G:
+				grains[row + gx] = m + 1
+	for n in near:
+		for gy in G:
+			var row: int = (n.y * G + gy) * gw + n.x * G
+			for gx in G:
+				if grains[row + gx] == other + 1:
+					grains[row + gx] = m + 1
+	mixes += 1
 
 ## One sand step (call ~60 times a second while settling). Grains fall straight down if they can,
 ## else slide one grain diagonally. Returns how many grains moved. When nothing moves: look for
@@ -210,6 +285,10 @@ func sand_step() -> int:
 		if got == 0:
 			settling = false
 			level = start_level + clears / 4
+			var want := colors_for_level(level)
+			if want > colors:
+				colors = want
+				new_color = true
 			if landed:
 				landed = false
 				_spawn()
@@ -274,13 +353,13 @@ func step_seconds() -> float:
 # ---------- save ----------
 
 func to_save() -> Dictionary:
-	return {"w": w, "h": h, "colors": colors, "start_level": start_level, "speed": speed_scale,
+	return {"w": w, "h": h, "colors": base_colors, "mix": mix, "mixes": mixes, "start_level": start_level, "speed": speed_scale,
 		"grains": Marshalls.raw_to_base64(grains), "piece": piece, "col": piece_col, "rot": rot,
 		"pos": [pos.x, pos.y], "next": next_piece, "next_col": next_col, "bag": bag.duplicate(),
 		"score": score, "cleared": cleared_grains, "clears": clears, "level": level}
 
 func from_save(d: Dictionary) -> bool:
-	configure(int(d.get("w", 10)), int(d.get("h", 20)), int(d.get("start_level", 1)), float(d.get("speed", 1.0)), int(d.get("colors", COLOR_COUNT)))
+	configure(int(d.get("w", 10)), int(d.get("h", 20)), int(d.get("start_level", 1)), float(d.get("speed", 1.0)), int(d.get("colors", COLOR_COUNT)), bool(d.get("mix", false)))
 	reset()
 	var g := Marshalls.base64_to_raw(str(d.get("grains", "")))
 	if g.size() != gw * gh:
@@ -300,6 +379,9 @@ func from_save(d: Dictionary) -> bool:
 	cleared_grains = int(d.get("cleared", 0))
 	clears = int(d.get("clears", 0))
 	level = int(d.get("level", start_level))
+	mixes = int(d.get("mixes", 0))
+	colors = colors_for_level(level)
+	new_color = false
 	over = false
 	settling = true  # let any loose sand land first
 	landed = false
