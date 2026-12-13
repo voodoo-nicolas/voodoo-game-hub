@@ -92,3 +92,16 @@ wading animation, a 3D Landing picture.
 - Gait follows the seen movement (`_animate` keeps the last position), so animals nudged without a velocity walk too.
 - More prey: `E.HERD_K` 1.4 on every herd, quick maps 4 herds, new species `horse` (model Horse.glb; maps valley, ridge, emberfall and quick maps).
 - Shot tool modes added: `@horse`, `@wheel`, `@win`, `@lose`.
+
+## Owner round 2026-12-13 (third)
+- Owner art lives in `D:/dev/Minigame Art/wolf` (not `d/dev/minigame/wolf`): Landing picture -> `games/wolf_pack/art/landing_bg.jpg` (kit cfg `art` + `landing_art`, `hide_title`; the picture is moved down 130 px so the corner buttons clear the painted name; quote and drawn logo commented out), howling wolf -> `art/howl.webp` (result card) and `art/howl_head.webp` (emblem, wheel centre; `_wolf_head` is the fallback). The hub tile / hero pictures are APK-side and were not changed.
+- Following the alpha: `E.alpha_trail` records her real run (a point per `ALPHA_STEP` 56 px, not saved); for a `goal` scent `scent.tracks` is true and `scent.pts` = her trail from the point nearest the hero to where she is. `Air._lay_tracks` puts one print per point; the ring of prints shows only once she stands at the marker.
+- Howl Point is solid: `E._round_rock` (radius `LANDMARK_R` 105 px) inside `_move`, for every animal.
+- Bite: `E.bite_target()` = nearest in `BITE_REACH` 95 px, facing / weak / tired count as closer. `_draw_bite_hint` rings it (amber fresh, green tired) with the words; the white arc is the hold. Hold breaks past `HOLD_REACH` 140.
+- Sneak: input `sneak` (C switch, Ctrl held, the Sneak button; a sprint ends it). Speed x0.45, prey notices at `SNEAK_ALERT` 0.22 of its alert distance (the pack creeps too), a Bite on an animal that has not noticed = ambush (-60% stamina). Wolves go belly-low.
+- Attack look and sound: the hero plays Attack again and again while it holds (it only did against rivals before), turns on the animal and tugs; the animal plays its hit-react. Sounds `wolf/attack` on the bite, `wolf/snarl_growl` / `snarl_grumble` every 0.62 s while holding.
+- Howl: `_howl()` = `wolf/howl_lone` +2 dB, head back 2.4 s (`howl_pose`), rings, and the pack answers 1.1 s later (`howl_pack_medium`, faded out after 3.2 s).
+- Screen: the wolf icon is a button (`emblem_btn`) that brings out Pause and Options (`menu_pop`, 5 s); the corner pause button is hidden; GameInfo's floating ? tab is freed in `_process`. Words "Health n%" and "Hunger" show beside the ring and paws for the first 9 s, on change and under Sense.
+- Shot tool: a `landing.png` every run, modes `@sneak`, `@howl`, `@bite`, `@menu`, `@options`.
+- Opening words: one short line per mission from `START_LINES` in `wolf_pack_game.gd` (centre, 4.5 s, new missions only). The goal list stands top right under "Mission:" (always faintly there, bright on change and under Sense); goals read "Catch prey: 0/2". "Prey found! Howl at the den" shows only in missions with a `report` goal.
+- Command wheel = a paw print (`_wheel_items`, `_wheel_label_rect`, `_draw_wheel`, `_paw_big`): with more than 4 open calls all seven hang on spokes off an arc round the paw (the owner's sketch); with 4 or fewer they sit on the toes (not seen in play: an alpha has all seven). Opens by holding Howl (Q); the PC Howl button says so for an alpha.

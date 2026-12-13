@@ -591,6 +591,9 @@
  "Bracer": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "Bring down ...": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
+ ],
  "Buena puntería": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -1184,10 +1187,19 @@
  "Idle_2": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Idle_2_HeadLow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Idle_FoldArms_Loop": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Idle_Headlow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Idle_HitReact_Left": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Idle_HitReact_Right": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Idle_Loop": [
@@ -1278,7 +1290,9 @@
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
+  "scripts\\games\\star_runner\\star_runner_carousel.gd",
   "scripts\\games\\sky_raider\\menu_carousel.gd",
+  "scripts\\games\\sky_raider\\sky_raider_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],

@@ -474,7 +474,10 @@ func _tick_scent(e) -> void:
 	if str(e.scent.kind) == "goal":
 		_plume.visible_instance_count = 0
 		_ribbon_mi.visible = false
-		_lay_prints(e, pts, total, reach, lit)
+		if bool(e.scent.get("tracks", false)):
+			_lay_tracks(e, pts, reach, lit)
+		else:
+			_lay_prints(e, pts, total, reach, lit)
 	else:
 		_prints.visible_instance_count = 0
 		_blow_plume(e, pts, total, reach, lit)
@@ -505,6 +508,44 @@ func _lay_prints(e, pts: PackedVector2Array, total: float, reach: float, lit: fl
 	# The gathering circle, toes inward.
 	var mk = e.order_marker()
 	if mk != null and total < reach + 400.0:
+		var r: float = clampf(float(e.current_order().get("r", 200.0)) * 0.55, 90.0, 150.0)
+		var rc: Color = Color("ffd98a") if hold else col
+		for i in RING_N:
+			var ang: float = TAU * float(i) / RING_N + float(e.time) * 0.15
+			var off := Vector2.RIGHT.rotated(ang) * r
+			_prints.set_instance_transform(n, _print_xf((mk as Vector2) + off, -off.normalized(), 0.42))
+			_prints.set_instance_color(n, Color(rc, lit * (0.85 if snowy else 0.95)))
+			_prints.set_instance_custom_data(n, Color(float(i) * 1.7, 0, 0, 0))
+			n += 1
+	_prints.visible_instance_count = n
+
+## The alpha's real tracks: one print where each of her strides fell, from the hero's end of the trail to
+## where she is now. Nothing lies where she has not been. The circle of prints shows once she is at the place.
+func _lay_tracks(e, pts: PackedVector2Array, reach: float, lit: float) -> void:
+	var snowy: bool = e.terrain.snowy
+	var dark: bool = bool(look.get("dark", false))
+	var col: Color = Color("27364f") if snowy else (Color("d9e6ff") if dark else Color("fff1cf"))
+	var n := 0
+	var last := pts.size() - 1
+	var hp: Vector2 = e.hero.p
+	for i in pts.size():
+		if n >= PRINT_N:
+			break
+		var p: Vector2 = pts[i]
+		var d: float = p.distance_to(hp)
+		if d > reach:
+			continue
+		var dir: Vector2 = (pts[mini(i + 1, last)] - pts[maxi(i - 1, 0)]).normalized()
+		var side := 1.0 if (int(absf(p.x) * 0.37 + absf(p.y) * 0.61) & 1) == 0 else -1.0
+		_prints.set_instance_transform(n, _print_xf(p + dir.orthogonal() * side * 9.0, dir, 0.36))
+		var a: float = clampf((reach - d) / (reach * 0.35), 0.0, 1.0) * lit * (0.8 if snowy else 0.9)
+		_prints.set_instance_color(n, Color(col, a))
+		_prints.set_instance_custom_data(n, Color(d * world.S, 0, 0, 0))
+		n += 1
+	var mk = e.order_marker()
+	var al: Dictionary = e.alpha()
+	if mk != null and not al.is_empty() and (al.p as Vector2).distance_to(mk) < 260.0 and (mk as Vector2).distance_to(hp) < reach:
+		var hold: bool = str(e.current_order().get("k", "")) == "hold"
 		var r: float = clampf(float(e.current_order().get("r", 200.0)) * 0.55, 90.0, 150.0)
 		var rc: Color = Color("ffd98a") if hold else col
 		for i in RING_N:

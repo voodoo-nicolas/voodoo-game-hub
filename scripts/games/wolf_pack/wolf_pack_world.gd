@@ -1081,22 +1081,33 @@ func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, del
 		an = "Death"
 	elif act == "bite" and ap.has_animation("Attack"):
 		an = "Attack"
+	elif act == "held":
+		# A held animal throws itself from side to side.
+		an = "Idle_HitReact_Left" if fposmod(float(Time.get_ticks_msec()) / 1000.0, 1.1) < 0.55 else "Idle_HitReact_Right"
+		if not ap.has_animation(an):
+			an = "Idle_HitReact_Left" if ap.has_animation("Idle_HitReact_Left") else "Idle_2"
 	elif act == "kick" and ap.has_animation("Attack_Kick"):
 		an = "Attack_Kick"
-	elif sp > 230.0:
+	elif sp > 230.0 and act != "sneak":
 		an = "Gallop"
 	elif sp > 10.0:
 		an = "Walk"
+	elif act == "sneak" and ap.has_animation("Idle_2_HeadLow"):
+		an = "Idle_2_HeadLow"
 	elif act == "graze" and ap.has_animation("Eating"):
 		an = "Eating"
 	if ap.has_animation(an) and ap.assigned_animation != an:
-		ap.play(an, 0.2)
+		ap.play(an, 0.2 if an != "Attack" else 0.06)
+	elif (an == "Attack" or act == "held") and not ap.is_playing():
+		ap.play(an, 0.05)   # snap again while the bite goes on
 	if an == "Walk":
 		ap.speed_scale = clampf(sp / 140.0, 0.45, 1.6)
 	elif an == "Gallop":
 		ap.speed_scale = clampf(sp / 380.0, 0.7, 1.4)
 	elif an == "Attack":
-		ap.speed_scale = 1.5
+		ap.speed_scale = 1.9
+	elif act == "held":
+		ap.speed_scale = 1.6
 	else:
 		ap.speed_scale = 1.0
 
@@ -1107,12 +1118,12 @@ func _sync_animals(delta: float) -> void:
 	var want: Array = []
 	var ci := 1
 	for w in e.pack:
-		want.append([w, 2.0, COATS[ci % COATS.size()], "bite" if bool(w.get("biting", false)) else "", false])
+		want.append([w, 2.0, COATS[ci % COATS.size()], "bite" if bool(w.get("biting", false)) else ("sneak" if e.sneaking and (w.v as Vector2).length() < 440.0 else ""), false])
 		ci += 1
 	var sc: float = float(game.E.STAGES[e.stage].scale)
 	# Sizes 2026-12-13 (owner: "the wolves are a bit small... a deer is huge compared to the grown wolf, and even bigger
 	# compared to the cub"): wolves 1.6 -> 2.0 m, the hero 1.9 -> 2.2 m, a pup 0.55 -> 0.72 of that; deer 1.9 -> 1.7 m.
-	want.append([e.hero, 2.2 * (0.38 + 0.62 * sc), COATS[0], "bite" if e.hero_bite_t > 0.2 else "", false])
+	want.append([e.hero, 2.2 * (0.38 + 0.62 * sc), COATS[0], "bite" if (e.hero_bite_t > 0.2 or e.hold_id != -1 or float(game.get("bite_pose")) > 0.0) else ("sneak" if e.sneaking else ""), false])
 	for r in e.rivals:
 		want.append([r, 2.7 if r.boss else 2.0, COAT_BOSS if r.boss else COAT_RIVAL, "bite" if float(r.get("bite_t", 0.0)) > 0.55 else "", true])
 	while wolves.size() < want.size():
@@ -1126,10 +1137,28 @@ func _sync_animals(delta: float) -> void:
 		var alive: bool = bool(d.get("alive", true))
 		b.visible = alive or i < e.pack.size() + 1
 		var k: float = want[i][1]
-		b.scale = Vector3(k, k, k)
+		# A sneaking wolf goes belly-low.
+		var low: float = lerpf(float(b.get_meta("low", 1.0)), 0.8 if str(want[i][3]) == "sneak" else 1.0, minf(1.0, delta * 8.0))
+		b.set_meta("low", low)
+		b.scale = Vector3(k, k * low, k)
 		_coat(b, want[i][2], bool(want[i][4]) and (night or bool(d.get("boss", false))))
 		var face: Vector2 = d.get("face", Vector2.RIGHT) if d.has("face") else (d.v as Vector2)
-		_animate(b, d.p, d.v if float(d.get("down_t", 0.0)) <= 0.0 else Vector2.ZERO, face, str(want[i][3]), delta)
+		# The attack (owner 2026-12-13: "a better animation for when the wolf is actually attacking"): until now the
+		# hero only played its bite against rival wolves. Now it turns on the animal it holds, snaps again and
+		# again, and tugs at it; the animal struggles (see the herd below).
+		var mv: Vector2 = d.v if float(d.get("down_t", 0.0)) <= 0.0 else Vector2.ZERO
+		var held: Dictionary = e.animal(e.hold_id) if (i == e.pack.size() and e.hold_id != -1) else {}
+		if not held.is_empty():
+			face = ((held.p as Vector2) - (d.p as Vector2)).normalized()
+			mv = Vector2.ZERO
+		_animate(b, d.p, mv, face, str(want[i][3]), delta)
+		if not held.is_empty():
+			var tug: float = sin(e.time * 26.0)
+			b.rotation.y += tug * 0.2
+			b.position += to3(face * (14.0 + 10.0 * absf(tug))) - to3(Vector2.ZERO)
+		# The hero throws its head back to howl.
+		if i == e.pack.size() and float(game.get("howl_pose")) > 0.0:
+			b.rotation.x = lerp_angle(b.rotation.x, -0.5, minf(1.0, delta * 14.0))
 	# Herd: elk (bulls Stag, the weak Deer), deer, bison.
 	var seen := {}
 	for a in e.herd:
@@ -1158,11 +1187,15 @@ func _sync_animals(delta: float) -> void:
 			b.visible = true
 			b.set_meta("dead_t", 0.0)
 			var act := ""
-			if float(a.get("kick_t", 0.0)) > 0.0:
+			if id == e.hold_id:
+				act = "held"
+			elif float(a.get("kick_t", 0.0)) > 0.0:
 				act = "kick"
 			elif not bool(a.get("flee", false)) and fposmod(e.time * 0.07 + float(id) * 0.37, 1.0) < 0.6:
 				act = "graze"
 			_animate(b, a.p, a.v, Vector2.RIGHT.rotated(float(a.get("wander", 0.0))), act, delta)
+			if act == "held":
+				b.rotation.y += sin(e.time * 19.0 + 1.3) * 0.12
 		elif b.visible:
 			# The carcass stays where it fell for a while.
 			var dt: float = float(b.get_meta("dead_t", 0.0)) + delta
