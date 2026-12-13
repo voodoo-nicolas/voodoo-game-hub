@@ -66,6 +66,9 @@ func _run() -> void:
 		if np:
 			np.queue_free()
 		game._start_island("Robin", "female3")
+	if game.world:
+		game.world.auto_quality = false      # screenshots show the full picture
+		game.world._set_quality(0)
 	await _wait(10)
 	if game.info and "overlay" in game.info and game.info.overlay and game.info.overlay.visible:
 		game.info.close()

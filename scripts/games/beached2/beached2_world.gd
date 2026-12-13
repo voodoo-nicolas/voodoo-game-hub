@@ -67,8 +67,13 @@ void fragment() {
 }
 """
 
+## The sky is a big dome round the camera with an unshaded shader, NOT a Godot Sky resource: a Sky whose shader
+## uses TIME must rebuild its lighting cubemap every frame (measured 2026-12-13 on an Intel UHD 600: 100 ms a
+## frame, the game ran at 3 fps), and nothing here is lit by the sky anyway (ambient = a colour).
 const SKY_SHADER := """
-shader_type sky;
+shader_type spatial;
+render_mode unshaded, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
+varying vec3 v_dir;
 uniform vec3 top : source_color = vec3(0.24, 0.6, 0.84);
 uniform vec3 horizon : source_color = vec3(0.8, 0.93, 0.95);
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
@@ -90,11 +95,14 @@ float noise(vec2 p) {
 float fbm(vec2 p) {
 	float v = 0.0;
 	float a = 0.5;
-	for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+	for (int i = 0; i < 3; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
 	return v;
 }
-void sky() {
-	vec3 d = normalize(EYEDIR);
+void vertex() {
+	v_dir = VERTEX;
+}
+void fragment() {
+	vec3 d = normalize(v_dir);
 	float h = clamp(d.y, 0.0, 1.0);
 	vec3 col = mix(horizon, top, pow(h, 0.5));
 	float up = smoothstep(-0.02, 0.06, d.y);
@@ -125,7 +133,7 @@ void sky() {
 	float cov = smoothstep(0.78 - cloudiness * 0.55, 1.0 - cloudiness * 0.45, c + 0.18);
 	col = mix(col, cloud_col, cov * smoothstep(0.0, 0.14, d.y) * 0.92);
 	if (d.y < 0.0) { col = mix(horizon, horizon * 0.8, clamp(-d.y * 4.0, 0.0, 1.0)); }
-	COLOR = col;
+	ALBEDO = col;
 }
 """
 
@@ -179,6 +187,13 @@ var _curse_nodes: Array = []
 var _wind := 0.25
 var _t := 0.0
 var _old_msaa := -1
+var _old_scale := 1.0
+var _dome: MeshInstance3D    # the sky
+var quality := 0
+var auto_quality := true     # tools switch this off for screenshots
+var _q_frames := 0
+var _q_time := 0.0
+static var _kept_quality := 0
 var _blades: Array = []
 var _lamps: Array = []
 
@@ -334,26 +349,65 @@ func setup(e) -> void:
 	var vp := get_viewport()
 	if vp:
 		_old_msaa = vp.msaa_3d
-		vp.msaa_3d = Viewport.MSAA_2X
+		_old_scale = vp.scaling_3d_scale
+	_set_quality(_kept_quality)
 	sync()
 
 func _exit_tree() -> void:
 	var vp := get_viewport()
 	if vp and _old_msaa >= 0:
 		vp.msaa_3d = _old_msaa as Viewport.MSAA
+		vp.scaling_3d_scale = _old_scale
+
+## How much the picture costs: 0 = everything (smoothed edges, soft shadows, glow), 1 = no edge smoothing,
+## simpler shadows, 85 % sharpness, 2 = no shadows, no glow, 70 % sharpness. The world steps DOWN by itself
+## when frames run slow (`_watch_speed`), never up, and remembers the level for the next island.
+func _set_quality(q: int) -> void:
+	quality = clampi(q, 0, 2)
+	_kept_quality = quality
+	var vp := get_viewport()
+	if vp:
+		vp.msaa_3d = Viewport.MSAA_2X if quality == 0 else Viewport.MSAA_DISABLED
+		vp.scaling_3d_scale = [1.0, 0.85, 0.7][quality]
+	if sun:
+		sun.shadow_enabled = quality < 2
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality == 0 else DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 70.0 if quality == 0 else 42.0
+		sun.shadow_blur = 1.6 if quality == 0 else 0.6
+	if env:
+		env.glow_enabled = quality < 2
+
+func _watch_speed(dt: float) -> void:
+	_q_frames += 1
+	if _q_frames <= 12 or dt > 0.5:      # the first frames load models and build shaders: not a fair measure
+		return
+	_q_time += dt
+	if _q_frames >= 12 + 16:
+		var avg := _q_time / 16.0
+		_q_frames = 6      # a few frames to settle after a change, then measure again
+		_q_time = 0.0
+		if auto_quality and quality < 2 and avg > 0.042:      # under 24 frames a second
+			_set_quality(2 if avg > 0.11 else quality + 1)      # far too slow: straight to the lightest
 
 func _build_env() -> void:
 	env = Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
 	_sky_mat = ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = SKY_SHADER
 	_sky_mat.shader = sh
-	sky.sky_material = _sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_256      # a sky shader that uses TIME (drifting clouds) must be real-time
-	sky.process_mode = Sky.PROCESS_MODE_REALTIME
-	env.sky = sky
+	_dome = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 440.0
+	sm.height = 880.0
+	sm.radial_segments = 32
+	sm.rings = 16
+	_dome.mesh = sm
+	_dome.material_override = _sky_mat
+	_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dome.extra_cull_margin = 1000.0
+	root.add_child(_dome)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -965,6 +1019,9 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 	var dt := get_process_delta_time()
 	_t += dt
 	_wind = wind
+	_watch_speed(dt)
+	if _dome != null and cam != null:
+		_dome.position = cam.position
 	if _dolphin != null:      # one leap every 14 s, along a slow circle round the island
 		var ph := fmod(_t, 14.0)
 		var ang := _t * 0.035
