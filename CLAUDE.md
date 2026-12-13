@@ -34,12 +34,14 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `evolution.md`: Evolution (microbe pond: engine, endless mode, owner's trait list, what is not built)
   - `turned.md`: Turned (gothic vampire story game; the owner's story bible, brief and decisions are in `docs/turned/`; first slice = Prologue + Day 1; progressive-reveal rule)
   - `wilson.md`: Beached (castaway sim on the real clock: engine, sky, debug panel, tests; decisions in `docs/wilson/`)
+  - `beached2.md`: Beached 2 (id `beached2`, dev category: Beached remade in 3D; island units, 3D world / castaway / models files, asset tools, what is not built)
   - `the-runner.md`: The Runner (space smuggling: data file, engine, map / dock / Menu screens, 10,000-trip economy test; brief + decisions in `docs/runner/`)
   - `camera-hunter.md`: Camera Hunter (id `hue_hunt`: colour engine, room state machine, power-ups, Object rounds + ObjectJudge, shared CameraService; decisions in `docs/hue_hunt/`)
   - `stonewater.md`: Stonewater (id `wolf_pack`: the 3D world over the flat engine, ground / water shaders, scenery recipe, coats, foxes, model library `D:/dev/3d`)
   - `ink-ninja.md`: Ink Ninja (round 11: structures, lakes + drawbridge, spike boards, night stages, torch, secrets)
   - `neon-blast.md` (+ Sky Strike) · `poker.md` · `voodoo-iq.md` · `trace-it.md` · `creation.md` (alchemy game: data pipeline, tiers, monetization seam)
   - `menu-carousel.md`: the shared carousel menu base (`menu_carousel.gd`: screens, title, doors, layout, kit card look); with the `menu-redesign` skill
+  - `model-library.md`: the 3D model library (owner's disk `D:/dev/3d`, 43 packs: Quaternius, Kenney, KayKit, Sketchfab; every model by pack, licences, which packs may not go in the repo); search with `python tools/model_lib.py find <words>`
   - `pad.md`: the shared on-screen controller (`scripts/common/pad/`: layouts, looks, options) and the dev-only Pad Lab app; read before writing any touch controls
   - Hub shell internals (hub.gd, Catalog): `scripts/hub/CLAUDE.md`. Working on one game: you shouldn't need `hub.gd`; working on the hub: shouldn't need `scripts/games/`.
 
@@ -55,6 +57,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 - Music: only from the shared `Music` autoload (docs/claude/music.md).
 - Recorded sound effects: from the shared sound library `media/common/sfx/` via the game's `sound_lib.gd` (catalog `docs/claude/sfx-library.md`, rules in `docs/claude/i18n-gameinfo-sfx.md`); existing games switch with their next update.
 - Ready-made sprites (space, smoke, iso dungeon/library, gothic, village, forest, characters...): shared sprite library `media/common/sprites/` via the game's `sprite_lib.gd` (catalog `docs/claude/sprite-library.md`, pictures `docs/claude/sprite-sheets/`, usage in the header of `tools/templates/sprite_lib.gd`; add art with `python tools/sprite_import.py D:/dev/sprites`).
+- 3D models: from the model library (`docs/claude/model-library.md`, `python tools/model_lib.py find <words>`); copy only what the game uses into `games/<id>/models/` (shrunk, base-colour pictures only; `tools/hesperia_models.py` is the example), credit as any asset. Packs marked "Repo = no" there never go into the public repo.
 - `manifest.json` is committed last.
 
 ## STANDARDS digest (full text: docs/STANDARDS.md)

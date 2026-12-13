@@ -27,6 +27,7 @@ const W := 3.0                  # standard fairway width
 const TH := 0.3                 # floor thickness
 const WH := 0.28                # wall height
 const WT := 0.18                # wall thickness
+const AIM_DOTS := 9
 const CANDY := [Color("#ff6fa8"), Color("#ffb347"), Color("#9b7bff"), Color("#4fc3f7"), Color("#ff7a5c"), Color("#c06cff")]
 
 var hole_i := 0
@@ -61,7 +62,13 @@ var power := 0.5                # chosen on the HUD slider; HIT putts
 var faded: Array = []           # meshes made see-through this frame
 var sunk := false
 var time := 0.0
-var aim_arrow: MeshInstance3D
+var aim_arrow: Node3D          # the aim guide: dots marching out from the ball + an arrowhead
+var aim_dots: Array = []
+var aim_head: MeshInstance3D
+var aim_mat: StandardMaterial3D
+var trail: CPUParticles3D       # a short white streak behind a rolling ball
+var beacon: MeshInstance3D      # a soft light pillar over the cup (rebuilt with each hole)
+var beacon_mat: StandardMaterial3D
 var mats := {}
 var sink_tw: Tween
 var env: Environment
@@ -170,6 +177,9 @@ func _build_world() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_density = 0.008
+	env.adjustment_enabled = true   # a touch more candy: saturation + contrast
+	env.adjustment_saturation = 1.15
+	env.adjustment_contrast = 1.05
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
@@ -198,10 +208,17 @@ func _cloud_sea(center: Vector3) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234 + hole_i
 	var cm := _toon(Color("#fdf7ff"), true)
+	# keep clear of the course and the camera behind the tee: from inside a cloud the
+	# view was a white blur with its ink shell (2026-12-13)
+	var keep := Rect2(bx0 - 3.5, bz0 - 3.5, bx1 - bx0 + 7.0, bz1 - bz0 + 9.0)
 	for i in 26:
-		var ang := rng.randf() * TAU
-		var dist := rng.randf_range(9, 30)
-		var p := center + Vector3(cos(ang) * dist, rng.randf_range(-3.5, 2.5) + min_y, sin(ang) * dist)
+		var p := Vector3.ZERO
+		for _try in 12:
+			var ang := rng.randf() * TAU
+			var dist := rng.randf_range(9, 30)
+			p = center + Vector3(cos(ang) * dist, rng.randf_range(-3.5, 2.5) + min_y, sin(ang) * dist)
+			if not keep.has_point(Vector2(p.x, p.z)) or p.y < min_y - 2.0:
+				break
 		for k in rng.randi_range(3, 5):
 			_mesh(_sphere(rng.randf_range(0.6, 1.4)), cm, p + Vector3(k * 0.9 - 1.5, rng.randf_range(-0.2, 0.4), rng.randf_range(-0.4, 0.4)))
 
@@ -479,6 +496,21 @@ func set_cup(x: float, z: float, y: float) -> void:
 	var flag := _mesh(pm, _toon(Color("#ff4f6d")), cup + Vector3(0.12, 0.98, 0))
 	flag.rotation.z = -PI * 0.5
 	movers.append({"body": flag, "kind": "wave", "base_rot": flag.rotation})
+	# a soft light pillar over the cup, so it can be found from the tee (hidden near the cup)
+	beacon_mat = StandardMaterial3D.new()
+	beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beacon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beacon_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	beacon_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beacon_mat.albedo_color = Color(1.0, 0.85, 0.4, 0.22)
+	beacon = MeshInstance3D.new()
+	beacon.mesh = _cyl(0.07, CUP_R, 5.0, 12)
+	beacon.mesh.cap_top = false
+	beacon.mesh.cap_bottom = false
+	beacon.material_override = beacon_mat
+	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon.position = cup + Vector3(0, 2.5, 0)
+	course.add_child(beacon)
 
 func set_tee(x: float, z: float, y: float, yaw: float) -> void:
 	tee = Vector3(x, y, z)
@@ -834,6 +866,7 @@ func _fade_occluders() -> void:
 	for mi in faded:
 		if is_instance_valid(mi):
 			mi.transparency = 0.0
+			mi.visible = true
 	faded.clear()
 	var a := cam.global_position
 	var b := ball.global_position
@@ -845,6 +878,10 @@ func _fade_occluders() -> void:
 			if box.has_point(b) and box.size.y < 0.5:
 				continue  # low pieces the ball sits beside (walls, decals)
 			mi.transparency = FADE
+			# camera inside it: hide it (a faded mesh keeps its ink outline shell, which
+			# from inside covers the whole view)
+			if box.has_point(a):
+				mi.visible = false
 			faded.append(mi)
 
 # =====================================================================
@@ -868,17 +905,67 @@ func _build_ball() -> void:
 	ball.add_child(col)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _sphere(BALL_R)
-	mi.material_override = _toon(Color("#fffaf0"), false)
+	# a thin ink outline of its own (the course's 0.025 one read as a black ring on a ball this small)
+	var bm: StandardMaterial3D = _toon(Color("#fffaf0"), false).duplicate()
+	var bo: StandardMaterial3D = _outline().duplicate()
+	bo.grow_amount = 0.008
+	bm.next_pass = bo
+	mi.material_override = bm
 	ball.add_child(mi)
 	add_child(ball)
-	aim_arrow = MeshInstance3D.new()
-	aim_arrow.mesh = _box_mesh(Vector3(0.05, 0.01, 1.0))
-	var am := StandardMaterial3D.new()
-	am.albedo_color = Color(1, 0.9, 0.2, 0.9)
-	am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	aim_arrow.material_override = am
+	# Aim guide (was one flat yellow bar): dots that march out from the ball and an
+	# arrowhead; its length and colour (green -> yellow -> red) follow the power.
+	aim_arrow = Node3D.new()
 	add_child(aim_arrow)
+	aim_mat = StandardMaterial3D.new()
+	aim_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	aim_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	aim_mat.albedo_color = Color(1, 0.9, 0.2, 0.95)
+	var dot := _cyl(0.028, 0.028, 0.006, 12)
+	for i in AIM_DOTS:
+		var d := MeshInstance3D.new()
+		d.mesh = dot
+		d.material_override = aim_mat
+		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		aim_arrow.add_child(d)
+		aim_dots.append(d)
+	var head := PrismMesh.new()
+	head.size = Vector3(0.17, 0.15, 0.008)
+	aim_head = MeshInstance3D.new()
+	aim_head.mesh = head
+	aim_head.material_override = aim_mat
+	aim_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aim_head.rotation.x = PI / 2.0   # lies flat, tip pointing along the aim
+	aim_arrow.add_child(aim_head)
+	# trail: small white puffs left behind while the ball rolls fast
+	trail = CPUParticles3D.new()
+	trail.amount = 70
+	trail.lifetime = 0.35
+	trail.local_coords = false
+	trail.emitting = false
+	trail.gravity = Vector3.ZERO
+	trail.initial_velocity_min = 0.0
+	trail.initial_velocity_max = 0.05
+	var tm := SphereMesh.new()
+	tm.radius = BALL_R * 0.45
+	tm.height = BALL_R * 0.9
+	tm.radial_segments = 8
+	tm.rings = 4
+	var tmat := StandardMaterial3D.new()
+	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tmat.vertex_color_use_as_albedo = true
+	tm.material = tmat
+	trail.mesh = tm
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 1))
+	sc.add_point(Vector2(1, 0.1))
+	trail.scale_amount_curve = sc
+	var tg := Gradient.new()
+	tg.colors = PackedColorArray([Color(1, 1, 1, 0.7), Color(1, 0.9, 0.97, 0.0)])
+	trail.color_ramp = tg
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(trail)
 
 func _reset_ball(p: Vector3) -> void:
 	if sink_tw and sink_tw.is_valid():
@@ -1004,9 +1091,25 @@ func _process(delta: float) -> void:
 	aim_arrow.visible = show
 	if show:
 		var l := 0.4 + power * 1.6
-		aim_arrow.scale = Vector3(1, 1, l)
-		aim_arrow.global_position = ball.global_position + fwd * (BALL_R + l * 0.5) + Vector3(0, -BALL_R + 0.02, 0)
+		aim_arrow.global_position = ball.global_position + Vector3(0, -BALL_R + 0.02, 0)
 		aim_arrow.rotation = Vector3(0, aim_yaw, 0)
+		var c := Color("#3ee07a").lerp(Color("#ffd23f"), power * 2.0) if power < 0.5 else Color("#ffd23f").lerp(Color("#ff4f6d"), (power - 0.5) * 2.0)
+		aim_mat.albedo_color = Color(c, 0.95)
+		var march := fmod(Time.get_ticks_msec() / 900.0, 1.0)  # dots creep outward
+		for i in AIM_DOTS:
+			var u := (i + march) / AIM_DOTS
+			var d: MeshInstance3D = aim_dots[i]
+			d.position = Vector3(0, 0, BALL_R + 0.06 + u * l)
+			var k := 1.0 - u * 0.45
+			d.scale = Vector3(k, 1, k)
+		aim_head.position = Vector3(0, 0.002, BALL_R + 0.12 + l)
+	var speed := ball.linear_velocity.length()
+	trail.global_position = ball.global_position
+	trail.emitting = speed > 1.2 and not sunk
+	if is_instance_valid(beacon):
+		var dist := Vector2(ball.global_position.x - cup.x, ball.global_position.z - cup.z).length()
+		beacon.visible = dist > 1.2 and not sunk
+		beacon_mat.albedo_color.a = 0.16 + 0.08 * sin(Time.get_ticks_msec() / 400.0)
 
 ## One finger drags the camera round the ball: sideways turns it (the aim
 ## follows), up/down tilts it. Power is set on the HUD slider and the HIT

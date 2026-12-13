@@ -1,0 +1,36 @@
+# Beached 2 (id `beached2`, Beached remade in 3D; dev category, landscape)
+
+Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beached 2; copy everything and replace everything you can with 3D models"; characters = the Quaternius ones that fit the animations and outfits; the island must be bigger than Beached's; look to aim for: Pixar-like (soft, warm, rounded). Started as a full copy of Beached (`wilson`, docs/claude/wilson.md) on 2026-12-13: **rules, quests, crafting, weather, HUD, panels, Pad controls, saves are Beached's code under new names** (`wilson_*` -> `beached2_*`, save `user://beached2_save.json`, its own cloud save and stats). Not published; manifest category `dev` (testers only), `board: none`.
+
+## What changed against Beached
+| File (`scripts/games/beached2/`) | What |
+|---|---|
+| `beached2_world.gd` | NEW 3D island (replaces the painted plate): terrain mesh built in code, sea shader, sky shader (gradient, sun, moon phase, stars, clouds), sun + moon lights with shadows, fog, rain particles, scenery scatter (fixed seed), camera that follows the castaway, tap picking by ray, rim glow + bobbing arrows for objectives, puffs |
+| `beached2_models.gd` | NEW: which model(s) make each structure, debris, gather spot, palm; parts are `[model, x, y, z, turn, size, tilt, tint]` (size > 0 = height in m, < 0 = width); `#name` = a shape made in code (`World._shape`) |
+| `beached2_castaway.gd` | NEW 3D castaway: Quaternius base body + outfit + hair on one skeleton (outfit / hair keep their own skeleton and copy the body's bones each frame), animations from `games/beached2/anims/ual.res`; `POSE_ANIM` / `JOB_ANIM` map the game's poses and jobs to clips; `LOOK_DEF` = the 7 picks (+ male2, nicolas) |
+| `beached2_fire.gd` | NEW 3D campfire: pit model, flame / spark / smoke particles, a real flickering light |
+| `beached2_crabs.gd` | NEW: crabs built from round shapes in code (no free crab model with a licence) |
+| `beached2_data.gd` | layout constants rescaled (see units); the rest is Beached's |
+| `beached2_game.gd` | `_start_play` (3D world instead of canvas layers), `_update_sky` -> `world.set_sky(...)`, free walking (`World.walkable`), taps -> `world.hit_screen`, bubbles / menus -> `world.to_screen`, look picker shows 3D previews (`_look_preview`) |
+| removed | `beached2_skyview.gd`, `beached2_curse.gd` (2D sky and 2D spider); `beached2_props.gd` / `beached2_grade.gd` are still in the folder but unused |
+
+## Units and the island
+- The game still thinks in flat **island units** (Vector2: x east, y towards the camera, **60 units = 1 m**, origin near the camp). All of Beached's layout numbers were mapped `x' = (x - 1043) * 1.7`, `y' = (y - 470) * 5.5` (so the 3 depth lanes became a real beach about 6 m to 10 m deep), stand spots were pulled to ~85 units from their object, things in the water sit at y 650.
+- Island outline `|x/30|^3 + |(z+7)/17|^3 = 1` (metres): about **60 x 34 m** against Beached's walkable strip of about 20 x 2 m. Walkable (`World.walkable`): inside the outline (wading to 1.035), south of z = -13 m (the jungle band behind is scenery), outside the cave rock (`ROCK`, `ROCK_R`).
+- `World.n_of(p)` = 0 centre .. 1 waterline; `ground_h(p)` = height in metres; `to3(p, lift)`; `to_screen(p, lift)`; `from_screen(sp)`; `hit_screen(sp)` (ray against each thing's box, then the ground spot); `hit(p)` (by nearness, for the A button).
+- Camera: fixed angle from the sea side (fov 38, 7.2 m up, 11.2 m back), follows the castaway. Sun arc leans to the camera's side in the north (front-lit island), away in the south (sun visible).
+
+## Assets (all CC0; credits in `media/CREDITS.json`, proofs `media/licenses/models/`)
+- `python tools/beached2_models.py` copies the listed models from `D:/dev/3d` into `games/beached2/models/{ksurv,kpir,knat,qpir,chars}/` (Kenney Survival / Pirate / Nature kits, Quaternius Pirate Kit, Quaternius Universal Base Characters + Modular Character Outfits Fantasy + hairstyles). Character base-colour maps are shrunk to 1024 px, normal / roughness maps dropped.
+- `godot --headless --path . --script res://tools/beached2_anims.gd` builds `games/beached2/anims/ual.res` from Universal Animation Library 1 + 2 (34 clips; tracks re-pathed to `Skeleton3D:<bone>`, only the pelvis keeps its position track so one clip fits both bodies).
+- `tools/beached2_inspect.gd`: prints character scene trees and every model's size.
+- `godot --path . --resolution 1280x720 --audio-driver Dummy --script res://tools/shot_beached2.gd -- <dir>`: screenshots (backs up the save).
+- Still copied from Beached and still used: item icons, UI art, data JSON, music, intro film (`games/beached2/art`, `data`, `music`).
+
+## Not built / open
+- No Pixar-style character exists in the library: the castaway is the Quaternius realistic-proportion body. A custom stylised model on the same skeleton would drop in through `LOOK_DEF`.
+- Animations the library lacks (fishing cast and reel, drumming, yoga, sandcastle, a real sleeping loop) borrow the nearest clip (`JOB_ANIM`).
+- Easter-egg sheets (Heather / Emilia / Nicolas pictures), the 2D action pictures and the 2D skull-mode spider did not carry over.
+- Hub tile / hero art reuse Beached's (`media/hub/game_art/wilson/`).
+- Owner's files without a licence record, not used: `D:/dev/3d/crab.zip` (minecrab), `FBX-20261213T084242Z-1-001.zip` (Animated Woman).
+- Never phone-tested; frame rate on a phone unknown (shadows, MSAA 2x, sky shader, ~200 model instances).

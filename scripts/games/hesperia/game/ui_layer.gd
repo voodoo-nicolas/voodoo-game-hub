@@ -473,6 +473,7 @@ func _build_menu() -> void:
 			_row(Data.tr_ui("language"), "", _toggle_lang)   # the label already names the language
 			_row(Data.tr_ui("text_size"), "%.1f" % Prefs.text_scale, _cycle_scale)
 			_row("Touch", Prefs.touch_mode, _cycle_touch)
+			_row("3D", "on" if Prefs.view3d else "off", _toggle_3d)
 			_row(Data.tr_ui("save"), "", func(): emit_signal("save_requested"))
 			_row(Data.tr_ui("quit_title"), "", func(): close(); emit_signal("quit_to_title_requested"))
 	_spacer()
@@ -613,6 +614,12 @@ func _toggle_lang() -> void:
 
 func _cycle_scale() -> void:
 	Prefs.text_scale = 1.2 if Prefs.text_scale < 1.1 else (1.4 if Prefs.text_scale < 1.3 else 1.0)
+	Prefs.save_prefs()
+	emit_signal("language_changed")
+	_build_menu()
+
+func _toggle_3d() -> void:
+	Prefs.view3d = not Prefs.view3d
 	Prefs.save_prefs()
 	emit_signal("language_changed")
 	_build_menu()
