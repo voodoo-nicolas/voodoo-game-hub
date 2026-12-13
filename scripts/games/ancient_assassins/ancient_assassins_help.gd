@@ -12,7 +12,7 @@ const HOW := [
 	"While you hold, the striped ribbon shows the first stretch of the arc; the rest is up to you.",
 	"After your first throw, its flight stays on screen as a see-through arc, with its angle on the ruler: aim a little higher or lower from there.",
 	"Where it hits matters: head ×2 damage, body ×1, legs ×0.6. Both assassins start with 125 health.",
-	"Weapons, at the bottom: 🗡 Javelin (34, unlimited), 🪓 Throwing Axe (46, 2 per fight; heavy, it doesn't fly far) and ⭕ Chakram (26, 3 per fight; fast and flat).",
+	"Weapons, at the bottom: 🗡 Javelin (34, unlimited), 🪓 Throwing Axe (46, 2 per fight; heavy, it doesn't fly far) and ⭕ Chakram (26, 3 per fight; fast and flat, and its wide ring catches a near miss).",
 	"Rocks block throws; a throw that falls short lands in the water.",
 	"📜 Contracts: 8 rivals in a row, each tougher than the last, with stars for the health you keep. vs Computer: Easy, Normal, Hard or Expert. 2 Players: pass the phone each turn. 🌐 Online: play a friend on another phone.",
 	"After you let go, the camera follows your weapon and stays where it lands, so you see whether it hit.",
@@ -22,7 +22,7 @@ const HOW := [
 const TIPS := [
 	"Throw once, then use the see-through arc: if it fell short, go a few degrees higher; if it flew over, lower.",
 	"Up close, the axe hits hardest.",
-	"The chakram flies flat and fast: good when your rival stands high.",
+	"The chakram flies flat and fast, and its wide ring forgives a near miss: the easiest headshot.",
 	"The head is small but worth double: go for it once your throws land close.",
 ]
 const STATS := ["Wins", "Losses", "Best streak", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Wins (Expert)",

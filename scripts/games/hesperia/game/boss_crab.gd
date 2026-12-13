@@ -112,4 +112,5 @@ func _draw() -> void:
 	# hp bar
 	draw_rect(Rect2(Vector2(-15, -21), Vector2(30, 4)), Color(0.05, 0.03, 0.04, 0.85))
 	draw_rect(Rect2(Vector2(-14, -20), Vector2(28.0 * float(hp) / float(max_hp), 2)), Color(0.9, 0.2, 0.2))
+	Art.note_rect(self, Rect2(Vector2(-14, -20), Vector2(28.0 * float(hp) / float(max_hp), 2)), Color(0.9, 0.2, 0.2), 16.0)
 	draw_rect(Rect2(Vector2(-14, -20), Vector2(28.0 * float(hp) / float(max_hp), 1)), Color(1, 0.55, 0.5))

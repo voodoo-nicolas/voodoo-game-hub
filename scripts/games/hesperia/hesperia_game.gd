@@ -62,6 +62,7 @@ func _ready() -> void:
 	view.size = VIEW
 	view.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	view.handle_input_locally = true
+	view.own_world_3d = true      # the 3D view (game/world3d.gd) lives inside this viewport
 	box.add_child(view)
 	resized.connect(_fit)
 	_add_pad()

@@ -19,6 +19,14 @@ extends Node3D
 
 const AaCharacter = preload("res://scripts/games/ancient_assassins/aa_character.gd")
 const KENNEY := "res://games/ancient_assassins/models/kenney/"
+## Jungle pass (2026-12-13): models from the owner's 3D library (D:/dev/3d, all CC0):
+## palms, jungle plants and a lily pad (Quaternius Ultimate Nature), canoe + paddle,
+## stone idol head, obelisk, lilies, flowers (Kenney Nature Kit), bone piles for Skull
+## mode (Quaternius Pirate Kit). They are scenery only: the engine never sees them.
+const NATURE := "res://games/ancient_assassins/models/nature/"
+const PALMS := ["PalmTree_1", "PalmTree_2", "PalmTree_3", "PalmTree_4"]
+const PLANTS := ["Plant_1", "Plant_2", "Plant_3", "Plant_4", "Plant_5"]
+const FLOWERS := ["flower_redA", "flower_purpleA", "flower_yellowA"]
 const MAX_STUCK := 14
 const MAX_FOAM := 8
 const INTRO_LEN := 2.8
@@ -417,6 +425,8 @@ func _apply_mood() -> void:
 		foam.append(Vector4(isl.x, isl.z, isl.r * 1.12, 1.0))
 	for b in engine.blocks:
 		foam.append(Vector4(b.x, b.z, b.r * (1.25 if b.kind == "column" else 0.9), 1.0))
+	for it in _islets():
+		foam.append(Vector4(it.x, it.z, it.r * 1.05, 1.0))
 	while foam.size() < MAX_FOAM:
 		foam.append(Vector4(0, 0, 0, 0))
 	water_mat.set_shader_parameter("foam_c", PackedVector4Array(foam.slice(0, MAX_FOAM)))
@@ -498,7 +508,16 @@ func _make_scenery() -> void:
 		scenery.add_child(rock)
 		# Amazonia: jungle on every cliff (was one tree on 45% of them).
 		for t in 2 + r.randi() % 3:
-			_kenney(scenery, "tree-large" if t % 2 == 0 else "tree-shrub", p + Vector3(r.randf_range(-w * 0.4, w * 0.4), h * 0.62, r.randf_range(-w * 0.4, w * 0.4)), r.randf_range(3.0, 5.5), r.randf() * TAU)
+			var tp := p + Vector3(r.randf_range(-w * 0.4, w * 0.4), h * 0.62, r.randf_range(-w * 0.4, w * 0.4))
+			var ts := r.randf_range(3.0, 5.5)
+			var tr_ := r.randf() * TAU
+			# Was Kenney "tree-large" / "tree-shrub" only (flat cut-out trees: pale by day, dark
+			# rectangles in Skull mode); now palms with jungle plants under them, the old ones as the fallback.
+			if t % 2 == 0 and _nature(scenery, PALMS[(k + t) % PALMS.size()], tp, ts * 0.75, tr_, false) != null:
+				continue
+			if t % 2 == 1 and _nature(scenery, PLANTS[(k + t) % PLANTS.size()], tp, ts * 1.1, tr_, false) != null:
+				continue
+			_kenney(scenery, "tree-large" if t % 2 == 0 else "tree-shrub", tp, ts, tr_)
 	# Far ring: blue mountains in the haze (depth).
 	for k in 12:
 		var a := lerpf(-1.1, 1.1, k / 11.0) * PI * 0.6
@@ -514,18 +533,58 @@ func _make_scenery() -> void:
 	# A broken stone shrine in the trees on a far cliff, a dugout canoe, birds.
 	_kenney(scenery, "column-damaged", Vector3(-26, 9.5, 74), 3.0, 0.7)
 	for t in 5:
-		_kenney(scenery, "tree-large", Vector3(-34 + t * 4.0, 9.0, 76 + (t % 2) * 3.0), 4.0, t * 1.3)
+		var sp := Vector3(-34 + t * 4.0, 9.0, 76 + (t % 2) * 3.0)
+		if _nature(scenery, PALMS[t % PALMS.size()], sp, 3.0, t * 1.3, false) == null:
+			_kenney(scenery, "tree-large", sp, 4.0, t * 1.3)
 	boat = _make_boat()
 	boat.position = Vector3(38, 0, 120)
 	scenery.add_child(boat)
+	# Behind the near island (seen in the intro and when you win): a palm islet
+	# with a beached canoe, so the open side of the lagoon is not empty water.
+	for k in 3:
+		var ic := Vector3([-9.0, 7.5, -1.5][k], 0, [-17.0, -22.0, -34.0][k])
+		_islet(scenery, ic, [3.4, 2.8, 4.2][k], r, k == 0)
 	for k in 5:
 		var g := _make_gull()
 		scenery.add_child(g[0])
 		gulls.append([g[0], Vector3(r.randf_range(-15, 15), 0, r.randf_range(20, 45)), r.randf_range(10.0, 24.0),
 			r.randf_range(10.0, 18.0), r.randf_range(0.18, 0.32) * (1.0 if k % 2 == 0 else -1.0), r.randf() * TAU, g[1]])
 
+## A low rock islet with palms and undergrowth (scenery; nothing lands on it).
+func _islet(parent: Node3D, c: Vector3, rad: float, r: RandomNumberGenerator, with_canoe: bool = false) -> void:
+	var rock := MeshInstance3D.new()
+	rock.mesh = _rock_mesh(r.randi() % 4)
+	rock.scale = Vector3(rad * 2.2, 1.5, rad * 2.2)
+	rock.position = c + Vector3(0, -0.15, 0)
+	rock.rotation.y = r.randf() * TAU
+	rock.material_override = _rock_mat(0.04, 1.0)
+	rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(rock)
+	var top := c + Vector3(0, 0.5, 0)
+	for k in 2 + r.randi() % 2:
+		var a := r.randf() * TAU
+		var palm := _nature(parent, PALMS[r.randi() % PALMS.size()], top + Vector3(cos(a), 0, sin(a)) * rad * r.randf_range(0.1, 0.45), r.randf_range(1.5, 2.3), r.randf() * TAU)
+		if palm:
+			palm.rotation.z = r.randf_range(-0.12, 0.12)   # palms lean
+	for k in 4:
+		var a := r.randf() * TAU
+		_nature(parent, PLANTS[r.randi() % PLANTS.size()], top + Vector3(cos(a), -0.12, sin(a)) * rad * r.randf_range(0.3, 0.7), r.randf_range(0.9, 1.5), r.randf() * TAU, false)
+	if skull:
+		_nature(parent, "Environment_Skulls", top + Vector3(rad * 0.3, -0.1, -rad * 0.3), 0.35, r.randf() * TAU, false, true)
+	if with_canoe:
+		var cn := _nature(parent, "canoe", c + Vector3(rad * 0.95, 0.12, rad * 0.5), 4.2, 0.9)
+		if cn:
+			cn.rotation.z = 0.14   # pulled half up the rock
+		_nature(parent, "canoe_paddle", c + Vector3(rad * 0.55, 0.42, rad * 0.15), 4.2, 2.1)
+
 func _make_boat() -> Node3D:
 	var b := Node3D.new()
+	# The library's canoe with a paddle across it (was a stretched prism, kept below as the fallback).
+	if not skull and ResourceLoader.exists(NATURE + "canoe.glb"):
+		_nature(b, "canoe", Vector3.ZERO, 5.0, 0.0, false)
+		_nature(b, "canoe_paddle", Vector3(0, 0.45, 0.4), 5.0, 1.3, false)
+		b.rotation.y = 1.2
+		return b
 	var hull := MeshInstance3D.new()
 	var hm := PrismMesh.new()
 	hm.size = Vector3(1.6, 1.0, 6.0)
@@ -635,8 +694,19 @@ func _particles(n: int, life: float, col: Color, smin: float, smax: float) -> CP
 	ps.local_coords = false
 	return ps
 
+## A 3D-library model (NATURE). shadows off for far or tiny things; keep_mat keeps
+## its own colours in Skull mode (bones).
+func _nature(parent: Node3D, name: String, pos: Vector3, s: float, rot: float, shadows: bool = true, keep_mat: bool = false) -> Node3D:
+	var n := _model(NATURE + name + ".glb", parent, pos, s, rot, keep_mat)
+	if n and not shadows:
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
 func _kenney(parent: Node3D, name: String, pos: Vector3, s: float, rot: float) -> Node3D:
-	var path := KENNEY + name + ".glb"
+	return _model(KENNEY + name + ".glb", parent, pos, s, rot, false)
+
+func _model(path: String, parent: Node3D, pos: Vector3, s: float, rot: float, keep_mat: bool) -> Node3D:
 	if not ResourceLoader.exists(path):
 		return null
 	var n: Node3D = (load(path) as PackedScene).instantiate()
@@ -644,7 +714,7 @@ func _kenney(parent: Node3D, name: String, pos: Vector3, s: float, rot: float) -
 	n.scale = Vector3.ONE * s
 	n.rotation.y = rot
 	parent.add_child(n)
-	if skull:
+	if skull and not keep_mat:
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			var m := StandardMaterial3D.new()
 			m.albedo_color = Color("140a22")
@@ -731,13 +801,44 @@ func rebuild_level() -> void:
 			level.add_child(pb)
 		var fw: Vector3 = engine.forward(k)
 		var side := fw.cross(Vector3.UP)
+		var ct := c + Vector3(0, top, 0)
+		var jungle := ResourceLoader.exists(NATURE + "PalmTree_1.glb")
 		if k == 0:   # the near island: decor to her left, away from the camera
-			_kenney(level, "column-damaged", c + Vector3(0, top, 0) + fw * 0.9 - side * 2.5, 1.0, r.randf() * TAU)
-			_kenney(level, "tree-shrub", c + Vector3(0, top, 0) - fw * 0.6 - side * 2.4, 1.3, r.randf() * TAU)
+			if jungle:
+				# Was a Greek column + shrub: an obelisk, a leaning palm and undergrowth.
+				_nature(level, "statue_obelisk", ct + fw * 0.9 - side * 2.5, 2.0, r.randf() * TAU)
+				# Behind her left shoulder: out of the aiming view, a backdrop when she wins.
+				var palm := _nature(level, PALMS[r.randi() % PALMS.size()], ct - fw * 1.9 - side * 2.3, 1.1, r.randf() * TAU)
+				if palm:
+					palm.rotation.z = 0.1
+				_nature(level, PLANTS[r.randi() % PLANTS.size()], ct - fw * 0.2 - side * 2.6, 1.0, r.randf() * TAU)
+				# Low flowers and leaves along the front rim: in the foot of the aiming view, never in the way.
+				for j in 7:
+					var u := (j - 3.0) / 3.0
+					var at: Vector3 = ct + fw * (isl.r * 0.86 * cos(u * 0.9)) + side * (isl.r * 0.86 * sin(u * 0.9)) * 1.0
+					if j % 2 == 0:
+						_nature(level, FLOWERS[(j >> 1) % FLOWERS.size()], at, r.randf_range(1.4, 2.0), r.randf() * TAU, false)
+					else:
+						_nature(level, PLANTS[j % PLANTS.size()], at, r.randf_range(0.35, 0.5), r.randf() * TAU, false)
+			else:
+				_kenney(level, "column-damaged", c + Vector3(0, top, 0) + fw * 0.9 - side * 2.5, 1.0, r.randf() * TAU)
+				_kenney(level, "tree-shrub", c + Vector3(0, top, 0) - fw * 0.6 - side * 2.4, 1.3, r.randf() * TAU)
 		else:
-			_kenney(level, "column-damaged", c + Vector3(0, top, 0) - fw * 2.1 + side * 1.6, 1.0, r.randf() * TAU)
-			_kenney(level, "tree-shrub", c + Vector3(0, top, 0) - fw * 1.8 - side * 1.7, 1.3, r.randf() * TAU)
-			_kenney(level, "tree-large", c + Vector3(0, top, 0) - fw * 2.4 - side * 0.6, 2.2, r.randf() * TAU)
+			if jungle:
+				# The rival's island: a stone idol and palms behind her (fw here points back at you).
+				_nature(level, "statue_head", ct - fw * 2.2 + side * 1.5, 1.7, atan2(fw.x, fw.z) + 0.25)
+				var p1 := _nature(level, PALMS[r.randi() % PALMS.size()], ct - fw * 2.4 - side * 1.3, 1.35, r.randf() * TAU)
+				if p1:
+					p1.rotation.z = -0.12
+				_nature(level, PALMS[r.randi() % PALMS.size()], ct - fw * 1.6 - side * 2.3, 1.0, r.randf() * TAU)
+				for j in 5:
+					var a := PI * (0.15 + 0.7 * j / 4.0)   # the back half of the rim
+					var at: Vector3 = ct - fw * (isl.r * 0.82 * sin(a)) + side * (isl.r * 0.82 * cos(a))
+					_nature(level, PLANTS[(j + r.randi()) % PLANTS.size()], at, r.randf_range(0.7, 1.1), r.randf() * TAU, false)
+			else:
+				_kenney(level, "column-damaged", c + Vector3(0, top, 0) - fw * 2.1 + side * 1.6, 1.0, r.randf() * TAU)
+				_kenney(level, "tree-shrub", c + Vector3(0, top, 0) - fw * 1.8 - side * 1.7, 1.3, r.randf() * TAU)
+				_kenney(level, "tree-large", c + Vector3(0, top, 0) - fw * 2.4 - side * 0.6, 2.2, r.randf() * TAU)
 	for b in engine.blocks:
 		if b.kind == "column":
 			var m := StandardMaterial3D.new()
@@ -789,6 +890,25 @@ func rebuild_level() -> void:
 			rk.position = Vector3(b.x, 0, b.z)
 			rk.material_override = _rock_mat(-0.05, 1.0)
 			level.add_child(rk)
+	# Behind the rival: two palm islets flank the line (a backdrop to throw at; an
+	# overshoot flies between them), and lily pads drift by the shores.
+	for it in _islets():
+		_islet(level, Vector3(it.x, 0, it.z), it.r, r)
+	if not skull:
+		for k in 16:
+			var isl: Dictionary = engine.islands[k % 2]
+			var a := r.randf() * TAU
+			var d: float = isl.r * r.randf_range(1.55, 2.6)
+			var lp := Vector3(isl.x + cos(a) * d, 0.03, isl.z + sin(a) * d)
+			if k % 4 == 1:
+				_nature(level, "lily_small", lp, r.randf_range(2.6, 3.6), r.randf() * TAU, false)
+			elif k % 4 == 3:
+				_nature(level, "lily_large", lp, r.randf_range(2.2, 3.2), r.randf() * TAU, false)
+			else:
+				_nature(level, "Lilypad", lp, r.randf_range(0.5, 0.9), r.randf() * TAU, false)
+	else:
+		var far: Dictionary = engine.islands[1]
+		_nature(level, "Environment_LargeBones", Vector3(far.x - 5.5, -0.3, far.z + 4.0), 0.6, 0.6, false, true)
 	# A pennant on the near island: it streams the way the wind blows.
 	flag = MeshInstance3D.new()
 	var qm := QuadMesh.new()
@@ -819,6 +939,19 @@ func rebuild_level() -> void:
 	for i in 2:
 		chars[i].position = engine.feet(i)
 		_face(i, engine.forward(i))
+
+## The two scenery islets behind the rival's island: [{"x", "z", "r"}], from the map itself.
+func _islets() -> Array:
+	if engine == null or engine.islands.size() < 2:
+		return []
+	var far: Dictionary = engine.islands[1]
+	var fw: Vector3 = engine.forward(0)
+	var side := fw.cross(Vector3.UP).normalized()
+	var out: Array = []
+	for s in [-1.0, 1.0]:
+		var p: Vector3 = Vector3(far.x, 0, far.z) + fw * (10.5 + 3.0 * s) + side * s * 7.5   # clear of her outline
+		out.append({"x": p.x, "z": p.z, "r": 2.4 + 0.4 * s})
+	return out
 
 ## A tuft field: n blades (thin tapered triangles) scattered in a disc, one draw call.
 func _grass(centre: Vector3, radius: float, n: int, r: RandomNumberGenerator) -> void:

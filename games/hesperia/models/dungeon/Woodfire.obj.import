@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://b3iln0fqo04lf"
+path="res://.godot/imported/Woodfire.obj-56a932a11c795301d41131f74abb69cc.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Woodfire.obj-56a932a11c795301d41131f74abb69cc.mesh"]
+
+source_file="res://games/hesperia/models/dungeon/Woodfire.obj"
+dest_files=["res://.godot/imported/Woodfire.obj-56a932a11c795301d41131f74abb69cc.mesh", "res://.godot/imported/Woodfire.obj-56a932a11c795301d41131f74abb69cc.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

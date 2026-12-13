@@ -24,6 +24,7 @@ extends Control
 const AaEngine = preload("res://scripts/games/ancient_assassins/ancient_assassins_engine.gd")
 const AaWorld = preload("res://scripts/games/ancient_assassins/aa_world.gd")
 const AaCharacter = preload("res://scripts/games/ancient_assassins/aa_character.gd")
+const AaContracts = preload("res://scripts/games/ancient_assassins/aa_contracts.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -422,6 +423,10 @@ func _build_ui() -> void:
 		# from the setup screen ("extra") into ⚙ Game Options, with the difficulty.
 		"options": _add_game_options,
 		"aa_shop": _open_shop,
+		"aa_contracts": _open_contracts,   # the Contracts ladder (2026-12-13)
+		# One 🏆 Records screen (Top · Badges · Stats) from the Landing and the pause menu (STANDARDS §3a);
+		# they used to be three rows inside ⚙ Game Options.
+		"records": true,
 		"aa_wallet": _wallet,
 		"aa_quick": _quick_key,
 		"aa_avatar": _avatar_info,
@@ -842,8 +847,69 @@ func _update_ui() -> void:
 
 func _start_contract() -> void:
 	mode = "contract"
-	contract = _next_contract()
+	# The ladder's pick (2026-12-13); without one, the next contract still open (as before).
+	contract = contract_pick if contract_pick >= 0 else _next_contract()
+	contract_pick = -1
 	_restart()
+
+# ---------- the Contracts ladder (aa_contracts.gd) ----------
+
+var contract_pick := -1
+var ladder_info: Label
+
+func _contract_open(i: int) -> bool:
+	return i == 0 or int(progress.stars[i - 1]) > 0
+
+func _open_contracts() -> void:
+	var parts: Array = home._overlay(tr("Contracts"), GOLD, true)
+	var ov: Control = parts[0]
+	var col: VBoxContainer = parts[2]
+	((parts[1] as Control).get_parent() as Control).visible = false   # the card's scrolling list: this screen never scrolls
+	# The Landing picture, dimmed, behind the trail.
+	if ResourceLoader.exists(LANDING_ART):
+		var art := TextureRect.new()
+		art.texture = load(LANDING_ART)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.modulate = Color(0.3, 0.32, 0.29)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ov.add_child(art)
+		ov.move_child(art, 0)
+		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var stops: Array = []
+	for i in CONTRACTS.size():
+		var rc: Dictionary = CHARS[(my_char + 1 + i) % CHARS.size()]
+		stops.append({"place": tr(CONTRACTS[i].place), "name": rc.name, "col": rc.c1,
+			"stars": int(progress.stars[i]), "open": _contract_open(i)})
+	var trail = AaContracts.new()
+	trail.setup(stops, _next_contract(), _on_ladder_pick, title_font, ui_bold)
+	col.add_child(trail)
+	ladder_info = HomeKit.label("", 22, Color("f3e6c8"))
+	ladder_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ladder_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if ui_bold:
+		ladder_info.add_theme_font_override("font", ui_bold)
+	col.add_child(ladder_info)
+	var go := HomeKit.neon_button(tr("Start"), HomeKit.GO, 30, 84)
+	go.pressed.connect(_on_ladder_start.bind(ov))
+	col.add_child(go)
+	_on_ladder_pick(_next_contract())
+	home._show_overlay(ov)
+
+func _on_ladder_pick(i: int) -> void:
+	contract_pick = i
+	if ladder_info and is_instance_valid(ladder_info):
+		var c: Dictionary = CONTRACTS[i]
+		ladder_info.text = tr("Contract %d of 8") % (i + 1) + " · " + tr(c.place) + "\n" \
+			+ tr("vs %s") % str(CHARS[(my_char + 1 + i) % CHARS.size()].name) + " · " + tr(LEVELS[int(c.level)])
+
+func _on_ladder_start(ov: Control) -> void:
+	home._close_overlay(ov)
+	for m in home.cfg.get("modes", []):
+		if str(m.get("key", "")) == "contract":
+			home.start_mode(m)
+			return
+	home.play_now(_start_contract)
 
 func _new_vs_cpu(level: int) -> void:
 	mode = "cpu"
@@ -2104,6 +2170,13 @@ func _star(c: CanvasItem, centre: Vector2, r: float, col: Color, glow: bool) -> 
 	closed.append(pts[0])
 	c.draw_polyline(closed, Color(0, 0, 0, 0.5), 1.5, true)
 
+## The largest size up to fs at which `text` fits in w (text size Large / Extra large makes the
+## screen narrower in units, and Spanish runs longer): names, labels and banners never clip.
+func _fit(font: Font, text: String, fs: int, w: float) -> int:
+	while fs > 10 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+		fs -= 1
+	return fs
+
 func _text(c: CanvasItem, font: Font, pos: Vector2, text: String, fs: int, col: Color, align: int = HORIZONTAL_ALIGNMENT_CENTER, w: float = 640.0, outline: int = 6) -> void:
 	var p := pos
 	if align == HORIZONTAL_ALIGNMENT_CENTER:
@@ -2155,13 +2228,17 @@ func _draw_hud() -> void:
 		_draw_ruler(c, sz, skull)
 	if phase == "aim" and _my_turn():
 		var f: Dictionary = engine.fighters[engine.turn]
-		_text(c, ui_bold, Vector2(mid, sz.y - 104), tr(str(AaEngine.WEAPONS[int(f.weapon)].name)).to_upper(), 17, Color(GOLD, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 400, 5)
+		# The weapon in hand and what a body hit with it takes off (2026-12-13 audit: the chips showed ammo only).
+		var wpn: Dictionary = AaEngine.WEAPONS[int(f.weapon)]
+		var body_dmg: int = engine.damage(engine.turn, 1 - engine.turn, wpn, "body")
+		_text(c, ui_bold, Vector2(mid, sz.y - 104), tr(str(wpn.name)).to_upper() + "  ·  −%d" % body_dmg, 21, Color(GOLD, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 400, 5)
 		if not holding and held.is_empty():
 			var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 320.0)
 			var hint := tr("Hold, drag up or down, let go to throw")
-			var hw := ui_font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 36.0
+			var hfs := _fit(ui_font, hint, 18, sz.x - 60.0)
+			var hw := ui_font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs).x + 36.0
 			_glass(c, Rect2(mid - hw / 2.0, sz.y * 0.78 - 22, hw, 40), 20, 0.45 * pulse, Color(GOLD, 0.35 * pulse))
-			_text(c, ui_font, Vector2(mid, sz.y * 0.78 + 5), hint, 18, Color(1, 0.96, 0.88, pulse), HORIZONTAL_ALIGNMENT_CENTER, 600, 0)
+			_text(c, ui_font, Vector2(mid, sz.y * 0.78 + 5), hint, hfs, Color(1, 0.96, 0.88, pulse), HORIZONTAL_ALIGNMENT_CENTER, 600, 0)
 	if _is_online() and not engine.is_over():
 		_text(c, ui_font, Vector2(mid, sz.y - 136), online.status_text(engine.turn == my_seat, _name(engine.turn)), 18, Color.WHITE)
 	_draw_floats(c)
@@ -2197,7 +2274,8 @@ func _draw_bars(c: CanvasItem, sz: Vector2, skull: bool) -> void:
 		# Name above the bar.
 		var who := _who(i) if mode != "2p" else tr("Player %d") % (i + 1)
 		var name_x := plate.position.x + 54 if k == 0 else plate.end.x - 54
-		_text(c, ui_bold, Vector2(name_x, top + 19), str(ch.name).to_upper() + "  ·  " + who, 15, Color("f3e6c8"),
+		var plate_name := str(ch.name).to_upper() + "  ·  " + who
+		_text(c, ui_bold, Vector2(name_x, top + 19), plate_name, _fit(ui_bold, plate_name, 17, bw - 66), Color("f3e6c8"),   # was 15: too small on a phone
 			HORIZONTAL_ALIGNMENT_LEFT if k == 0 else HORIZONTAL_ALIGNMENT_RIGHT, bw - 64, 3)
 		# The bar.
 		var br := Rect2(plate.position.x + 52 if k == 0 else plate.position.x + 8, top + 26, bw - 60, 18)
@@ -2227,7 +2305,7 @@ func _draw_bars(c: CanvasItem, sz: Vector2, skull: bool) -> void:
 		for q in [0.25, 0.5, 0.75]:
 			var tx: float = inner.position.x + inner.size.x * q
 			c.draw_line(Vector2(tx, inner.position.y + 3), Vector2(tx, inner.end.y - 3), Color(0, 0, 0, 0.35), 1.0)
-		_text(c, ui_bold, Vector2(br.get_center().x, br.position.y + 15), str(int(ceilf(hp_disp[i]))), 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 80, 4)
+		_text(c, ui_bold, Vector2(br.get_center().x, br.position.y + 15), str(int(ceilf(hp_disp[i]))), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 80, 4)
 
 ## Wind: a glass pill, chevrons flowing the way it blows (faster when stronger).
 ## It blows along the line now: chevrons up = tailwind (the throw goes further),
@@ -2261,14 +2339,14 @@ func _draw_ruler(c: CanvasItem, sz: Vector2, skull: bool) -> void:
 	var rx := 12.0
 	_glass(c, Rect2(rx, ry0 - 10, 40, ry1 - ry0 + 20), 12, 0.38)
 	var lo := -10.0
-	var hi := 70.0
+	var hi := 80.0   # was 70: the aim goes to 80° (engine PITCH_RANGE), the tag stuck at the top
 	var deg := lo
 	while deg <= hi:
 		var y := lerpf(ry1, ry0, (deg - lo) / (hi - lo))
 		var big := int(deg) % 10 == 0
 		c.draw_line(Vector2(rx + 4, y), Vector2(rx + (24 if big else 13), y), Color(1, 0.96, 0.88, 0.85 if big else 0.45), 2.0 if big else 1.0)
 		if big and int(deg) % 20 == 0:
-			_text(c, ui_font, Vector2(rx + 27, y + 4), str(int(deg)), 10, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, 30, 0)
+			_text(c, ui_font, Vector2(rx + 27, y + 4), str(int(deg)), 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, 30, 0)
 		deg += 5.0
 	# The previous throw's angle: a see-through tag to correct from.
 	var lt: Dictionary = engine.last[engine.turn]
@@ -2322,9 +2400,10 @@ func _draw_banner(c: CanvasItem, sz: Vector2) -> void:
 	var y := sz.y * 0.33
 	var lines := banner.split("\n")
 	for j in lines.size():
-		var fs := int((38.0 if j == 0 else 22.0) * s)
 		var font := title_font if j == 0 else ui_bold
-		_text(c, font, Vector2(sz.x / 2.0, y + j * 44), lines[j].to_upper() if j == 0 else lines[j], fs, Color(GOLD if j == 0 else Color("f3e6c8"), a), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 8)
+		var line: String = lines[j].to_upper() if j == 0 else lines[j]
+		var fs := int(_fit(font, line, 38 if j == 0 else 22, sz.x - 28.0) * s)   # was a fixed 38 / 22
+		_text(c, font, Vector2(sz.x / 2.0, y + j * 44), line, fs, Color(GOLD if j == 0 else Color("f3e6c8"), a), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 8)
 	var grow := clampf(age * 3.0, 0.0, 1.0)
 	var half := sz.x * 0.36 * grow
 	var ly := y + 16

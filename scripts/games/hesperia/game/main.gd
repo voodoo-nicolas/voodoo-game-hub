@@ -9,6 +9,8 @@ const PLAYER := preload("res://scripts/games/hesperia/game/player.gd")
 const HUD := preload("res://scripts/games/hesperia/game/hud.gd")
 const UI := preload("res://scripts/games/hesperia/game/ui_layer.gd")
 const TOUCH := preload("res://scripts/games/hesperia/game/touch_controls.gd")
+const W3D := preload("res://scripts/games/hesperia/game/world3d.gd")
+const Art3 := preload("res://scripts/games/hesperia/game/art.gd")
 const AMBIENCE := preload("res://scripts/games/hesperia/game/ambience.gd")
 const GRADE := preload("res://games/hesperia/shaders/grade.gdshader")
 const IRIS := preload("res://games/hesperia/shaders/iris.gdshader")
@@ -34,6 +36,7 @@ var grade_rect: ColorRect
 var hurt_amt: float = 0.0
 var light_base: float = 0.0
 var vt: float = 0.0
+var world3d = null             # the 3D view of the current area (world3d.gd); null = 2D
 
 func _ready() -> void:
 	Data.load_all()
@@ -160,6 +163,11 @@ func _to_title() -> void:
 	hud.visible = false
 	touch.visible = false
 	fx_layer.visible = false
+	if world3d != null:
+		world3d.queue_free()
+		world3d = null
+		Art3.capture_on = false
+		world.modulate.a = 1.0
 	if area != null:
 		area.queue_free()
 		area = null
@@ -232,8 +240,33 @@ func _load_area(id: String, pos: Vector2) -> void:
 	player.dead = false
 	WorldState.area = id
 	WorldState.pos = pos
+	_apply_view()
 	_cam_snap()
 	_apply_grade()
+
+## 3D or 2D for the area just loaded (Options > 3D; dungeons are always 2D for now). In 3D the 2D world keeps
+## running and drawing its actors, unseen (art.gd notes their sprites for world3d.gd).
+func _apply_view() -> void:
+	if world3d != null:
+		world3d.queue_free()
+		world3d = null
+	if area == null:
+		return
+	var on: bool = Prefs.view3d and W3D.available() and W3D.supports(area.def)
+	Art3.capture_on = on
+	Art3.captured.clear()
+	world.modulate.a = 0.0 if on else 1.0
+	area.lite = on
+	area.npc3d = false
+	if area.ground != null:
+		area.ground.visible = not on
+	if area.shade != null:
+		area.shade.visible = not on
+	area.queue_redraw()
+	if on:
+		world3d = W3D.new()
+		add_child(world3d)
+		world3d.setup(area, player)
 
 func _on_read(t) -> void:
 	ui.show_text(t)
@@ -339,6 +372,8 @@ func _process(dt: float) -> void:
 	WorldState.pos = player.position
 	WorldState.area = area.map_id
 	_cam_follow()
+	if world3d != null:
+		world3d.tick(dt)
 	_update_fx(dt)
 	touch.visible = Prefs.touch_visible() and not ui.is_open()
 	if not ui.is_open() and not busy and not prologue_running:
@@ -363,6 +398,8 @@ func _cam_follow() -> void:
 
 func _cam_snap() -> void:
 	_cam_follow()
+	if world3d != null:
+		world3d.snap()
 
 func _manual_save() -> void:
 	if WorldState.save_game():
@@ -370,6 +407,9 @@ func _manual_save() -> void:
 
 func _on_prefs_changed() -> void:
 	hud.apply_text_size()
+	if in_game and area != null and (world3d != null) != (Prefs.view3d and W3D.available() and W3D.supports(area.def)):
+		_apply_view()
+		_apply_grade()
 
 func _notification(what: int) -> void:
 	# Android: autosave when the app is suspended (hub rule: pause/resume safe).
@@ -403,6 +443,11 @@ func _apply_grade() -> void:
 		amb = "marsh"
 	for k in g.keys():
 		grade.set_shader_parameter(k, g[k])
+	if world3d != null:      # the 3D view has its own sun, shade and room lights
+		grade.set_shader_parameter("clouds", 0.0)
+		grade.set_shader_parameter("darkness", 0.0)
+		g["light_radius"] = 0.0
+		grade.set_shader_parameter("light_radius", 0.0)
 	light_base = float(g["light_radius"])
 	ambience.set_kind(amb)
 	# music (hub Music styles): calm for the Cove, cliffs and marsh; lively in dungeons; techno while a boss lives
@@ -422,6 +467,8 @@ func _update_fx(dt: float) -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var sp: Vector2 = get_viewport().get_canvas_transform() * (player.global_position + Vector2(0, -4))
 	var uv := Vector2(sp.x / vs.x, sp.y / vs.y)
+	if world3d != null:
+		uv = world3d.screen_uv(player.position)
 	grade.set_shader_parameter("light_pos", uv)
 	if light_base > 0.0:   # torch flicker
 		grade.set_shader_parameter("light_radius", light_base * (1.0 + 0.025 * sin(vt * 11.0) + 0.015 * sin(vt * 23.0)))

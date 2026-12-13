@@ -20,11 +20,45 @@ static func color_for(id: String) -> Color:
 	var h := id.hash()
 	return Color.from_hsv(float(h % 360) / 360.0, 0.45, 0.85)
 
+## 3D view (world3d.gd): while capture_on, every sprite an actor draws through actor() / anim() is also noted
+## here (canvas item id -> {"f": frame, "items": [[texture, source rect, drawn rect, flipped, modulate], ...]}),
+## so the same sprite can be shown standing in the 3D world.
+static var capture_on: bool = false
+static var captured: Dictionary = {}
+
+## Things drawn without actor() / anim() (boss bodies, necks, health bars) call these next to their own
+## draw call. `ground` = the y (in the item's own coordinates) where the thing stands; anything above it is
+## shown raised off the floor in 3D. Left out = it stands on its lower edge.
+static func note_tex(ci: CanvasItem, tx: Texture2D, top_left: Vector2, mod: Color = Color.WHITE, ground: float = INF) -> void:
+	if capture_on and tx != null:
+		_note(ci, tx, Rect2(Vector2.ZERO, tx.get_size()), Rect2(top_left, tx.get_size()), false, mod, ground)
+
+static var _white: Texture2D = null
+static func note_rect(ci: CanvasItem, r: Rect2, col: Color, ground: float = INF) -> void:
+	if not capture_on:
+		return
+	if _white == null:
+		var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		_white = ImageTexture.create_from_image(img)
+	_note(ci, _white, Rect2(0, 0, 2, 2), r.abs(), false, col, ground)
+
+static func _note(ci: CanvasItem, tx: Texture2D, src: Rect2, dst: Rect2, flip: bool, mod: Color, ground: float = INF) -> void:
+	var id := ci.get_instance_id()
+	var f := Engine.get_process_frames()
+	var e = captured.get(id)
+	if e == null or int(e["f"]) != f:
+		e = {"f": f, "items": []}
+		captured[id] = e
+	(e["items"] as Array).append([tx, src, dst, flip, mod, ground])
+
 ## Draw an actor centred on `pos` (feet at pos + (0, size/2)).
 static func actor(ci: CanvasItem, id: String, pos: Vector2, size: float, col: Color, facing: Vector2i = Vector2i(0, 1)) -> void:
 	var t := tex(id)
 	if t != null:
 		ci.draw_texture(t, pos - t.get_size() * 0.5)
+		if capture_on:
+			_note(ci, t, Rect2(Vector2.ZERO, t.get_size()), Rect2(pos - t.get_size() * 0.5, t.get_size()), false, Color.WHITE)
 		return
 	ci.draw_rect(Rect2(pos - Vector2(size * 0.5, size * 0.5), Vector2(size, size)), col)
 	ci.draw_rect(Rect2(pos - Vector2(size * 0.5, size * 0.5), Vector2(size, size)), col.darkened(0.5), false, 1.0)
@@ -85,6 +119,8 @@ static func anim(ci: CanvasItem, key: String, pos: Vector2, t: float, want_dir: 
 	if m.has("ax") and f < (m["ax"] as Array).size():
 		ax = float(m["ax"][f])
 	var dst := Rect2(pos + Vector2(-fw * 0.5 - ax, feet - fh), Vector2(fw, fh))
+	if capture_on:
+		_note(ci, tx, Rect2(f * fw, 0, fw, fh), Rect2(Vector2(2.0 * pos.x - dst.end.x, dst.position.y), dst.size) if flip else dst, flip, mod)
 	if flip:
 		# mirror about pos.x with a transform: a negative-width rect is normalised by the renderer and lands a
 		# whole frame-width to the right (that was the "body jumps sideways when hitting left" bug)
