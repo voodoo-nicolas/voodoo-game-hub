@@ -36,7 +36,7 @@ const PICKUP_MAX := 3
 const LAVA_DPS := 9.0
 const KINDS := ["repair", "missiles", "mines", "shield"]
 ## Handling: the craft table's numbers are scaled up so the ships feel like jets, not barges.
-const SPEED_K := 2.5             # owner 2026-11-24: "movement quicker" (was 1.6); 2026-12-12 "fast, lively" (was 2.0)
+const SPEED_K := 2.2             # owner 2026-11-24: "movement quicker" (was 1.6); 2026-12-12 "fast, lively" (was 2.0); 2026-12-13 "almost a little too fast" on the phone (was 2.5)
 const ACCEL_K := 3.2             # was 2.2: reach top speed in under a second
 const TURN_K := 2.3              # was 2.0
 const DRAG := 0.55            # air friction (1/s); liquid and ice slide more
@@ -44,7 +44,7 @@ const GRIP := 4.0             # how fast sideways drift dies (1/s) on firm groun
 ## Hills as ramps (2026-12-12): the ground has a height in world units (HS per 1.0 of terrain
 ## height) and a craft keeps its own altitude. Crossing a crest fast, the ground falls away
 ## faster than gravity pulls the craft and it HOPS; it lands with a bounce, dust and a shake.
-const HS := 980.0                # was 150 on the 8-unit cells; x2.5 for the stretched map, x1.5 more for dramatic elevation (owner 2026-12-12)
+const HS := 720.0                # was 150 on the 8-unit cells; x2.5 for the stretched map, x1.5 more for dramatic elevation (owner 2026-12-12); 2026-12-13 "soften / lower the elevation changes" (was 980)
 const GRAV := 1500.0
 const AIR_TURN := 0.6            # steering left while airborne
 const AIR_ACCEL := 0.5
