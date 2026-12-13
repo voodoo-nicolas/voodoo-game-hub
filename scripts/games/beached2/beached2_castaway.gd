@@ -1,0 +1,403 @@
+extends Node
+
+## Beached 2: the castaway in 3D. Quaternius (CC0) parts that share one skeleton:
+##   body   Universal Base Characters (Superhero_Male / Superhero_Female _FullBody)
+##   outfit Modular Character Outfits - Fantasy (Peasant / Ranger; hoods, pauldrons, bracers, kneepads and
+##          boots are hidden: a castaway is barefoot and ragged)
+##   hair   the base pack's hairstyles (rigged to the head bone), tinted per look
+##   moves  Universal Animation Library 1 + 2 (games/beached2/anims/ual.res, tools/beached2_anims.gd)
+## The game still talks to it like Beached's 2D sprite: `position` is an island spot (Vector2, 60 units = 1 m),
+## `pose` / `job` say what she does, `facing` is -1 (west) or 1 (east). This node turns that into a model
+## standing on the 3D ground, turned the way she walks or towards what she works on (`face_to`).
+
+const CH := "res://games/beached2/models/chars/"
+const ANIMS := "res://games/beached2/anims/ual.res"
+const MODELS := "res://games/beached2/models/"
+
+const LOOKS := ["male1", "male2", "male3", "male4", "female1", "female3", "female4", "female5"]
+## The picker: 3 men, 4 women (same ids as Beached, so the engine and old habits carry over).
+const PICK := ["male1", "male3", "male4", "female1", "female3", "female4", "female5"]
+const SPECIAL := ["nicolas"]
+## Each look: body (m / f), outfit file, hairstyle, colours (multiplied onto the part), beard, height in metres.
+const LOOK_DEF := {
+	"male1": {"body": "m", "outfit": "Male_Peasant", "hair": "Hair_SimpleParted", "hair_col": "6a4a2c", "cloth": "ffffff", "beard": false, "h": 1.80},
+	"male2": {"body": "m", "outfit": "Male_Peasant", "hair": "Hair_Buzzed", "hair_col": "2a2018", "cloth": "d8e4f0", "beard": false, "h": 1.78},
+	"male3": {"body": "m", "outfit": "Male_Ranger", "hair": "Hair_Buzzed", "hair_col": "1c1612", "cloth": "ffffff", "beard": true, "h": 1.84},
+	"male4": {"body": "m", "outfit": "Male_Peasant", "hair": "Hair_Long", "hair_col": "b8b4ac", "cloth": "f0d8b8", "beard": true, "h": 1.76},
+	"female1": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_Long", "hair_col": "5a3a22", "cloth": "ffffff", "beard": false, "h": 1.68},
+	"female3": {"body": "f", "outfit": "Female_Ranger", "hair": "Hair_Buns", "hair_col": "20160f", "cloth": "ffffff", "beard": false, "h": 1.70},
+	"female4": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_BuzzedFemale", "hair_col": "181210", "cloth": "f2c8c0", "beard": false, "h": 1.66},
+	"female5": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_Long", "hair_col": "f0d27a", "cloth": "cfe6f4", "beard": false, "h": 1.69},
+	"nicolas": {"body": "m", "outfit": "Male_Ranger", "hair": "Hair_SimpleParted", "hair_col": "4a3320", "cloth": "e8e0d0", "beard": true, "h": 1.82},
+}
+## Outfit pieces a castaway does not wear.
+const HIDE := ["Hood", "Pauldron", "Bracer", "Kneepad", "KneePad", "Feet", "Belt"]
+
+## What she plays for a pose (the game's words) ...
+const POSE_ANIM := {"idle": "Idle_Loop", "walk": "Walk_Loop", "run": "Jog_Fwd_Loop", "sit": "Crouch_Idle_Loop",
+	"sleep": "@lie", "hammock": "@lie", "collapse": "Death01", "fish": "Idle_Rail_Loop", "chop": "TreeChopping_Loop",
+	"work": "Fixing_Kneeling", "craft": "Fixing_Kneeling", "eat": "Consume", "drink": "Consume", "shrug": "Idle_No_Loop",
+	"wave": "Idle_Rail_Call", "facepalm": "Hit_Head", "sulk": "Idle_FoldArms_Loop"}
+## ... and for a running job (action kind or pastime id), which wins over the pose.
+const JOB_ANIM := {"gather": "PickUp_Table", "haul": "Push_Loop", "shake": "Push_Loop", "shore": "PickUp_Table",
+	"seawater": "PickUp_Table", "empty_trap": "PickUp_Table", "plant": "Farm_PlantSeed", "harvest": "Farm_Harvest",
+	"spear": "Sword_Attack", "inspect": "Idle_Torch_Loop", "tally": "Interact",
+	"search_sand": "Farm_PlantSeed", "comb": "Farm_PlantSeed", "tidy": "PickUp_Table", "learn_plants": "Farm_Harvest",
+	"shake_rocks": "Farm_PlantSeed", "dig": "Farm_Harvest", "dig_clay": "Farm_Harvest", "skip_stone": "OverhandThrow",
+	"practise_cast": "OverhandThrow", "splash": "Dance_Loop", "swim": "Swim_Fwd_Loop", "stretch": "Dance_Loop", "yoga": "Dance_Loop",
+	"peek": "Idle_Torch_Loop", "horizon": "Idle_Torch_Loop", "read_sky": "Idle_Torch_Loop", "wave_nothing": "Idle_Rail_Call",
+	"fan_fire": "Crouch_Idle_Loop", "bank_embers": "Crouch_Idle_Loop", "practise_roast": "Crouch_Idle_Loop",
+	"catch_crab": "PickUp_Table", "grab_crab": "PickUp_Table", "draw": "Interact", "knot_practice": "Interact",
+	"fiddle_junk": "Interact", "sandcastle": "Fixing_Kneeling", "crab_race": "Crouch_Idle_Loop", "chat": "Idle_Talking_Loop",
+	"coconut_friend": "Idle_Talking_Loop", "stargaze": "@lie", "sunset": "Crouch_Idle_Loop", "drum": "Fixing_Kneeling",
+	"split_kindling": "TreeChopping_Loop", "water": "Farm_Watering"}
+## Poses close to the ground: where the thought bubble sits (metres above her feet).
+const LOW := ["Crouch_Idle_Loop", "Fixing_Kneeling", "Farm_PlantSeed", "Farm_Harvest"]
+
+var world                  # beached2_world.gd (set before _ready)
+var look := "male1"
+var pose := "idle"         # set by the game: idle / walk / work / chop / fish / sleep / hammock / collapse
+var facing := -1.0:        # -1 west, 1 east (the game's side-on idea of facing)
+	set(v):
+		facing = v
+		if not _moving and not _quiet:
+			_want_yaw = v * deg_to_rad(68.0)
+var position := Vector2.ZERO   # island spot
+var target := Vector2.ZERO
+var walking := false
+var mood := 60.0
+var job := ""
+var rig: Node3D
+var _skel: Skeleton3D
+var _ap: AnimationPlayer
+var _extra: Array = []     # [Skeleton3D, PackedInt32Array bone map] of outfit / hair parts that follow the body
+var _t := 0.0
+var _fidget := ""
+var _fidget_until := 0.0
+var _next_fidget := 8.0
+var _once := ""
+var _once_until := 0.0
+var _yaw := 0.3
+var _want_yaw := 0.3
+var _moving := false
+var _quiet := false
+var _last := Vector2.ZERO
+var _speed := 0.0
+var _anim := ""
+var _hand: BoneAttachment3D
+var _tool_key := ""
+var _native_h := 1.75      # the body file's own height, before the look's scale
+static var _lib: AnimationLibrary
+
+signal arrived
+
+func _ready() -> void:
+	rig = Node3D.new()
+	add_child(rig)
+	_last = position
+	set_look(look)
+
+func set_look(l: String) -> void:
+	if l == "female2":
+		l = "female5"
+	look = l if LOOK_DEF.has(l) else "male1"
+	for c in rig.get_children():
+		c.queue_free()
+	_extra.clear()
+	_skel = null
+	_ap = null
+	_hand = null
+	_tool_key = ""
+	_anim = ""
+	var def: Dictionary = LOOK_DEF[look]
+	var body := _load("Superhero_Male_FullBody" if def.body == "m" else "Superhero_Female_FullBody")
+	if body == null:
+		_placeholder()
+		return
+	rig.add_child(body)
+	_skel = _find_skel(body)
+	if _skel == null:
+		_placeholder()
+		return
+	# the body's own hair is swapped for the look's hairstyle
+	for mi in body.find_children("*", "MeshInstance3D", true, false):
+		var nm := str(mi.name).to_lower()
+		if "hair" in nm and not ("brow" in nm):
+			mi.visible = false
+	var acc0 := [null]
+	_aabb(body, Transform3D.IDENTITY, acc0)
+	_native_h = acc0[0].size.y if acc0[0] != null else 1.75
+	_follow(_load(str(def.outfit)), Color(str(def.cloth)), true)
+	_follow(_load(str(def.hair)), Color(str(def.hair_col)), false)
+	if def.beard:
+		_follow(_load("Hair_Beard"), Color(str(def.hair_col)), false)
+	# scale to the look's height
+	var acc := [null]
+	_aabb(body, Transform3D.IDENTITY, acc)
+	if acc[0] != null and acc[0].size.y > 0.01:
+		rig.scale = Vector3.ONE * (float(def.h) / acc[0].size.y)
+	# the moves
+	if _lib == null and ResourceLoader.exists(ANIMS):
+		_lib = load(ANIMS)
+	if _lib != null:
+		_skel.name = "Skeleton3D"
+		_ap = AnimationPlayer.new()
+		_skel.get_parent().add_child(_ap)
+		_ap.root_node = _ap.get_path_to(_skel.get_parent())
+		_ap.add_animation_library("", _lib)
+		_ap.animation_finished.connect(_on_anim_done)
+	_hand = BoneAttachment3D.new()
+	_skel.add_child(_hand)
+	_hand.bone_name = "hand_r"
+
+func _load(name: String) -> Node3D:
+	var p := CH + name + ".gltf"
+	if not ResourceLoader.exists(p):
+		return null
+	return load(p).instantiate()
+
+static func _find_skel(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n
+	for c in n.get_children():
+		var s := _find_skel(c)
+		if s:
+			return s
+	return null
+
+static func _aabb(n: Node, xf: Transform3D, acc: Array) -> void:
+	if n is Node3D:
+		xf = xf * n.transform
+	if n is MeshInstance3D and n.mesh and n.visible:
+		var b: AABB = xf * n.mesh.get_aabb()
+		acc[0] = b if acc[0] == null else acc[0].merge(b)
+	for c in n.get_children():
+		_aabb(c, xf, acc)
+
+## An outfit or hair file: it keeps its own skeleton, which copies the body's bones every frame.
+func _follow(part: Node3D, tint: Color, is_outfit: bool) -> void:
+	if part == null:
+		return
+	rig.add_child(part)
+	for mi in part.find_children("*", "MeshInstance3D", true, false):
+		if is_outfit:
+			for h in HIDE:
+				if h in str(mi.name):
+					mi.visible = false
+		if mi.mesh:
+			for s in mi.mesh.get_surface_count():
+				var m: Material = mi.get_active_material(s)
+				if m is BaseMaterial3D:
+					var d: BaseMaterial3D = m.duplicate()
+					d.albedo_color = d.albedo_color * tint
+					if is_outfit:      # clothes sit a finger's width off the skin, so the body never pokes through
+						d.grow = true
+						d.grow_amount = 0.012 * _native_h / 1.75
+					mi.set_surface_override_material(s, d)
+	var sk := _find_skel(part)
+	if sk == null or _skel == null:
+		return
+	var map := PackedInt32Array()
+	for i in sk.get_bone_count():
+		map.append(_skel.find_bone(sk.get_bone_name(i)))
+	_extra.append([sk, map])
+
+func _placeholder() -> void:
+	var mi := MeshInstance3D.new()
+	var c := CapsuleMesh.new()
+	c.radius = 0.25
+	c.height = 1.7
+	mi.mesh = c
+	mi.position.y = 0.85
+	rig.add_child(mi)
+
+## A short pose (eat, drink, wave, shrug, facepalm) for `secs` seconds.
+func play_once(p: String, secs := 1.6) -> void:
+	_once = p
+	_once_until = _t + secs
+
+func walk_to(p: Vector2) -> void:
+	target = p
+	walking = position.distance_to(p) > 2.0
+	if not walking:
+		arrived.emit()
+
+## Turn towards an island spot (what she works on).
+func face_to(p: Vector2) -> void:
+	var d := p - position
+	if d.length() > 4.0:
+		_want_yaw = atan2(d.x, d.y)
+
+## The way she looks, as an island direction.
+func forward() -> Vector2:
+	return Vector2(sin(_yaw), cos(_yaw))
+
+## Where she stands in the 3D scene.
+func spot3() -> Vector3:
+	return rig.position if rig else Vector3.ZERO
+
+## Which pose word is showing now (Beached's name for it).
+func current_pose() -> String:
+	if _once != "" and _t < _once_until and not walking and pose in ["idle", "work"]:
+		return _once
+	if walking or pose == "walk":
+		return "walk"
+	if pose == "idle":
+		return _fidget if _fidget != "" else "idle"
+	return pose
+
+func head_global() -> Vector2:
+	return position
+
+## Metres from her feet to just over her head, for the thought bubble.
+func head_lift() -> float:
+	if _anim == "@lie" or _anim == "Death01":
+		return 0.7
+	if _anim in LOW:
+		return 1.35
+	return 2.05
+
+func _process(dt: float) -> void:
+	_t += dt
+	if walking:
+		var to := target - position
+		var step := 150.0 * dt
+		if to.length() <= step:
+			position = target
+			walking = false
+			arrived.emit()
+		else:
+			position += to.normalized() * step
+	var moved := position - _last
+	_last = position
+	_speed = lerpf(_speed, moved.length() / maxf(dt, 0.0001), 0.35)
+	_moving = moved.length() > 0.5 and (walking or pose == "walk")
+	if _moving:
+		_want_yaw = atan2(moved.x, moved.y)
+		if absf(moved.x) > 0.3:
+			_quiet = true
+			facing = signf(moved.x)
+			_quiet = false
+	if pose == "idle" and not walking:
+		if _fidget == "" and _t > _next_fidget:
+			var pool := ["shrug", "facepalm", "sit", "idle"] if mood >= 35.0 else ["sulk", "facepalm", "sit"]
+			_fidget = pool[randi() % pool.size()]
+			_fidget_until = _t + (6.0 if _fidget in ["sit", "sulk"] else 2.2)
+		elif _fidget != "" and _t > _fidget_until:
+			_fidget = ""
+			_next_fidget = _t + randf_range(8.0, 16.0)
+	else:
+		_fidget = ""
+		_next_fidget = _t + randf_range(8.0, 16.0)
+	_yaw = lerp_angle(_yaw, _want_yaw, clampf(dt * 9.0, 0.0, 1.0))
+	_place()
+	_animate()
+	for e in _extra:      # outfit and hair follow the body's bones
+		var sk: Skeleton3D = e[0]
+		var map: PackedInt32Array = e[1]
+		for i in map.size():
+			if map[i] >= 0:
+				sk.set_bone_pose(i, _skel.get_bone_pose(map[i]))
+
+func _place() -> void:
+	if world == null:
+		return
+	var at: Vector3 = world.to3(position)
+	var cp := current_pose()
+	if cp == "hammock":
+		var rest: Array = world.hammock_rest()
+		at = world.to3(rest[0], float(rest[1]))
+		_want_yaw = PI / 2.0
+	elif job == "swim" and not walking:
+		at.y = -0.95
+	rig.position = at
+	rig.rotation.y = _yaw
+
+func _wanted_anim() -> String:
+	var cp := current_pose()
+	if cp == "walk":
+		return "Jog_Fwd_Loop" if _speed > 115.0 else "Walk_Loop"
+	if cp in ["sleep", "hammock", "collapse"]:
+		return str(POSE_ANIM[cp])
+	if _once != "" and cp == _once:
+		return str(POSE_ANIM.get(cp, "Idle_Loop"))
+	if job != "" and pose != "idle" and JOB_ANIM.has(job):
+		return str(JOB_ANIM[job])
+	return str(POSE_ANIM.get(cp, "Idle_Loop"))
+
+func _animate() -> void:
+	if _ap == null:
+		return
+	var want := _wanted_anim()
+	if want != _anim:
+		_anim = want
+		if want == "@lie":      # lying down = the first frame of getting up
+			if _ap.has_animation("LayToIdle"):
+				_ap.play("LayToIdle", 0.3)
+				_ap.seek(0.0, true)
+				_ap.pause()
+		elif _ap.has_animation(want):
+			_ap.play(want, 0.22)
+		else:
+			_ap.play("Idle_Loop", 0.22)
+		_hold_tool()
+	if _anim == "Walk_Loop":
+		_ap.speed_scale = clampf(_speed / 85.0, 0.6, 1.6)
+	elif _anim == "Jog_Fwd_Loop":
+		_ap.speed_scale = clampf(_speed / 190.0, 0.7, 1.3)
+	else:
+		_ap.speed_scale = 1.0
+
+## One-shot clips used for work (a throw, a spear thrust) start again while the job runs; the collapse stays down.
+func _on_anim_done(an: StringName) -> void:
+	if str(an) == _anim and not (_anim in ["Death01", "@lie", "LayToIdle"]) and _ap:
+		_ap.play(_anim, 0.1)
+
+## The axe, the shovel or the fishing rod in her right hand while she uses it.
+func _hold_tool() -> void:
+	if _hand == null:
+		return
+	var key := ""
+	if _anim == "TreeChopping_Loop":
+		key = "ksurv/tool-axe"
+	elif _anim == "Idle_Rail_Loop" and pose == "fish":
+		key = "#rod"
+	elif _anim == "Sword_Attack":
+		key = "#spear"
+	elif _anim == "Farm_Harvest" and job in ["dig", "dig_clay"]:
+		key = "ksurv/tool-shovel"
+	if key == _tool_key:
+		return
+	_tool_key = key
+	for c in _hand.get_children():
+		c.queue_free()
+	if key == "":
+		return
+	var holder := Node3D.new()
+	_hand.add_child(holder)
+	var s: float = 1.0 / maxf(rig.scale.x, 0.001)
+	if key.begins_with("#"):
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.008 if key == "#rod" else 0.004
+		cm.bottom_radius = 0.016
+		cm.height = 2.2 if key == "#rod" else 1.8
+		cm.radial_segments = 5
+		mi.mesh = cm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("8a6a3a")
+		mi.material_override = m
+		mi.position.y = cm.height * 0.38
+		holder.add_child(mi)
+		holder.scale = Vector3.ONE * s
+		holder.rotation = Vector3(deg_to_rad(70.0), 0, 0)
+	else:
+		var path := MODELS + key + ".glb"
+		if ResourceLoader.exists(path):
+			var t: Node3D = load(path).instantiate()
+			var acc := [null]
+			_aabb(t, Transform3D.IDENTITY, acc)
+			var k := 0.8 / maxf(acc[0].size.y, 0.001) if acc[0] != null else 1.0
+			t.scale = Vector3.ONE * k * s
+			t.position = Vector3(0, -0.2 * s, 0)
+			holder.add_child(t)

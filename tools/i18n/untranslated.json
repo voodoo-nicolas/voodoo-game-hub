@@ -9,7 +9,8 @@
   "scripts\\games\\evolution\\evolution_screens.gd"
  ],
  " (forced)": [
-  "scripts\\games\\wilson\\wilson_debug.gd"
+  "scripts\\games\\wilson\\wilson_debug.gd",
+  "scripts\\games\\beached2\\beached2_debug.gd"
  ],
  " else T.t(": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
@@ -130,8 +131,20 @@
  "#bfe9ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
+ "#blades": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
  "#c06cff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "#cloth": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#coconut": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
  ],
  "#fdf7ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
@@ -205,6 +218,35 @@
  "#ffffff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
+ "#hull": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#lamp": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#missing": [
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#rod": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "#shell": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#spear": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "#stick": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#wing": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
  "%d.webp": [
   "scripts\\games\\wilson\\wilson_castaway.gd"
  ],
@@ -212,7 +254,8 @@
   "scripts\\common\\achievements.gd"
  ],
  "%s  day %d  %s  doy %d  %s\nsunrise %.2f  sunset %.2f  moon %.3f  weather %s%s  tide %.2f\nmood %d  queue %d  t=%d": [
-  "scripts\\games\\wilson\\wilson_debug.gd"
+  "scripts\\games\\wilson\\wilson_debug.gd",
+  "scripts\\games\\beached2\\beached2_debug.gd"
  ],
  "%s/%s.v%d.pck": [
   "scripts\\common\\catalog.gd"
@@ -370,20 +413,26 @@
  "?mode=link": [
   "scripts\\common\\auth.gd"
  ],
+ "@lie": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "A very polite gull": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts\\games\\wilson\\wilson_data.gd",
+  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Abe": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Abrazaárboles": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Abril": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Acumulador": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Adreno": [
   "scripts\\games\\sky_hop\\sky_hop_world.gd",
@@ -403,19 +452,23 @@
   "scripts\\account\\consent_screen.gd"
  ],
  "Al rojo vivo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Alimenta el fuego 2 veces": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Allá arriba en los árboles": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Amara": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Amigo coco": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Ana": [
   "scripts\\games\\guess_person\\guess_person_engine.gd",
@@ -425,19 +478,23 @@
   "scripts\\account\\consent_screen.gd"
  ],
  "Artista del carbón": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Asado dominical": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Ataque de antojo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "August": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Autorretrato": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "BRIM#EA": [
   "scripts\\common\\game_teasers_rest.gd"
@@ -446,29 +503,38 @@
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
  "Baja presión": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Balsa n.º 1": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Balsa n.º 2 (mejorada)": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Barril amarillo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Bea": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Bebe 2 cosas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Belt": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Ben": [
   "scripts\\games\\guess_person\\guess_person_engine.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Bien alimentado": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Bikinis": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -477,13 +543,19 @@
   "scripts\\common\\third_party.gd"
  ],
  "Bodega": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Bol sobre bol": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Bracer": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Buena puntería": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Build next:": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -541,28 +613,35 @@
   "scripts\\games\\ancient_assassins\\aa_landing.gd"
  ],
  "Campamento de botas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Campeón de tareas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Captain Nobody": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts\\games\\wilson\\wilson_data.gd",
+  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Caracolófono": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Carla": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Carnada y cambio": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Casa del árbol": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Casi invierno": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Casual game": [
   "scripts\\games\\chess\\chess_engine.gd",
@@ -578,25 +657,31 @@
   "scripts\\games\\chess\\chess_carousel.gd"
  ],
  "Chiringuito de cangrejos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Chubasco pendiente": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Cien días": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Club del amanecer": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Cocina una comida": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Col": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
  "Come una comida cocida": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "CommonTree_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
@@ -604,6 +689,9 @@
  ],
  "CommonTree_Snow_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Consume": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Control": [
   "scripts\\games\\video_poker\\video_poker_game.gd",
@@ -632,16 +720,25 @@
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Croquetas de cangrejo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Crouch_Idle_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Cuenta que te cuenta": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Cámara fría": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "DEV (F9)": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
+ ],
+ "Dance_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Date": [
   "scripts\\games\\chess\\chess_engine.gd",
@@ -649,6 +746,9 @@
  ],
  "Death": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Death01": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "December": [
   "scripts\\account\\consent_screen.gd"
@@ -660,14 +760,16 @@
   "scripts\\common\\third_party.gd"
  ],
  "Desalinizadora": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Dev": [
   "scripts\\hub\\categories.gd",
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Devolver al remitente": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Diciembre": [
   "scripts\\account\\consent_screen.gd"
@@ -691,7 +793,8 @@
   "scripts\\games\\sudoku\\sudoku_carousel.gd"
  ],
  "Día de eclipse": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "ENABLE word list": [
   "scripts\\common\\third_party.gd"
@@ -700,7 +803,8 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "El compost ocurre": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Elsa": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -722,13 +826,25 @@
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "Fabrica algo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Farm_Harvest": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Farm_PlantSeed": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Farm_Watering": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Faro del disparate": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Faro del sinsentido": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Febrero": [
   "scripts\\account\\consent_screen.gd"
@@ -736,56 +852,82 @@
  "February": [
   "scripts\\account\\consent_screen.gd"
  ],
+ "Feet": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Female_Peasant": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Female_Ranger": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Femi": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Filósofo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Finish a mission to unlock it here.": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+ ],
+ "Fixing_Kneeling": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
  ],
  "Fénix": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "GP01": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP02": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP03": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP04": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP05": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP06": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP07": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP08": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP13": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP14": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP15": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GP16": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Gala": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -809,22 +951,27 @@
   "scripts\\account\\account_screen.gd"
  ],
  "Grab the crab": [
-  "scripts\\games\\wilson\\wilson_pastimes.gd"
+  "scripts\\games\\wilson\\wilson_pastimes.gd",
+  "scripts\\games\\beached2\\beached2_pastimes.gd"
  ],
  "Grabbed a crab off the sand. Dinner has legs.": [
-  "scripts\\games\\wilson\\wilson_pastimes.gd"
+  "scripts\\games\\wilson\\wilson_pastimes.gd",
+  "scripts\\games\\beached2\\beached2_pastimes.gd"
  ],
  "Gran captura": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Grow to size N": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "Guardián de la llama": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Guerra de cangrejos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Gus": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -834,26 +981,55 @@
   "scripts\\hub\\options_screen.gd"
  ],
  "Habitual": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Hair_Beard": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Hair_Buns": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Hair_Buzzed": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Hair_BuzzedFemale": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Hair_Long": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Hair_SimpleParted": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Hana": [
   "scripts\\games\\guess_person\\guess_person_engine.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Haz 3 tareas rápidas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Haz rebotar una piedra": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Heal + 3 lives": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
+ "Hit_Head": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Hood": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Hora dorada": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Hueso duro de roer": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Hugo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -878,8 +1054,29 @@
  "Idle_2": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Idle_FoldArms_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Idle_Headlow": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Idle_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Idle_No_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Idle_Rail_Call": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Idle_Rail_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Idle_Talking_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Idle_Torch_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Ilka": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -896,6 +1093,9 @@
  "Insurgent": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
+ "Interact": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Iris": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -911,6 +1111,9 @@
  "Joel": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Jog_Fwd_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Julio": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -924,10 +1127,12 @@
   "scripts\\account\\consent_screen.gd"
  ],
  "Junta 5 caracoles": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Junta 6 palitos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Keyword": [
   "scripts\\games\\chess\\menu_carousel.gd",
@@ -943,24 +1148,31 @@
  "Kim": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Kneepad": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Kofi": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "La grande": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Lady Six": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
  ],
  "Lector de nubes": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Lectura ligera": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Lee la botella de hoy": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Legendary": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -975,7 +1187,8 @@
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
  "Leñador": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "LibreOffice dictionaries; licence text in media/licenses/wordlists/": [
   "scripts\\common\\third_party.gd"
@@ -984,34 +1197,46 @@
   "scripts\\common\\third_party.gd"
  ],
  "Llámame, tal vez": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Loading": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
  "Lobo de mar": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Lucia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Lunged at a crab. Ate some sand. Got the crab.": [
-  "scripts\\games\\wilson\\wilson_pastimes.gd"
+  "scripts\\games\\wilson\\wilson_pastimes.gd",
+  "scripts\\games\\beached2\\beached2_pastimes.gd"
  ],
  "MPL 1.1 (option of the MPL/GPL/LGPL tri-licence)": [
   "scripts\\common\\third_party.gd"
  ],
+ "Male_Peasant": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Male_Ranger": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Mano verde": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Mansión de arena": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "March": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Marta (island 4)": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts\\games\\wilson\\wilson_data.gd",
+  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Marzo": [
   "scripts\\account\\consent_screen.gd"
@@ -1023,7 +1248,8 @@
   "scripts\\account\\consent_screen.gd"
  ],
  "Mensaje del día": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Mia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1032,23 +1258,27 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Mirastrellas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Mister Twitch": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
  ],
  "Moda ermitaña": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Molino de viento": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Move-Item -LiteralPath $n -Destination $p -Force -ErrorAction Stop;break}catch{Start-Sleep 1}};": [
   "scripts\\common\\pc_updater.gd"
  ],
  "Museo del fracaso": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "NO_TIER_BADGES": [
   "scripts\\common\\achievements.gd"
@@ -1057,16 +1287,19 @@
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
  "Needs": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "New recipe": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "Nico": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Niebla de guerra": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Noor": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1090,10 +1323,12 @@
   "scripts\\account\\consent_screen.gd"
  ],
  "Ojo de águila": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Old Bram": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts\\games\\wilson\\wilson_data.gd",
+  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Old Thorn": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
@@ -1109,40 +1344,55 @@
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "Otra vez con filo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Pablo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Papa caliente": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Parlanchín": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Pasatiempos de ola de calor": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Path": [
   "scripts\\games\\water_flow\\water_flow_carousel.gd"
  ],
+ "Pauldron": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Pesca 3 peces hoy": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Pesca lunar": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Pescadero": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Pia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "PickUp_Table": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Picoteo de medianoche": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Pies de barro": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "PineTree_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
@@ -1155,10 +1405,12 @@
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
  "Planeador: Plan Z de escape": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Pole position": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Portal": [
   "scripts\\games\\sky_hop\\sky_hop_world.gd"
@@ -1167,16 +1419,22 @@
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Primeros auxilios": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Priya (island 9)": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts\\games\\wilson\\wilson_data.gd",
+  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Public domain": [
   "scripts\\common\\third_party.gd"
  ],
  "Puro genio": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Push_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Quin": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1191,19 +1449,23 @@
   "scripts\\common\\game_teasers_puzzle.gd"
  ],
  "Racha seca": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Radio de coco": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Rami": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Rastrea la orilla 2 veces": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Rastreador de playa": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Raul": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1264,34 +1526,42 @@
   "scripts\\common\\third_party.gd"
  ],
  "SOS en la arena": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "ST#E": [
   "scripts\\common\\game_logos_rest.gd"
  ],
  "Sacude 3 palmeras": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Sal de la tierra": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Saltapiedras": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Salón de la vergüenza": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Sami": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Santuario del coco dorado": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Sed de coco": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Semillas de duda": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "September": [
   "scripts\\account\\consent_screen.gd"
@@ -1300,16 +1570,20 @@
   "scripts\\account\\consent_screen.gd"
  ],
  "Señales de humo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Show de talentos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Sinfonía de latas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Sintoniza": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Site": [
   "scripts\\games\\chess\\chess_engine.gd",
@@ -1326,13 +1600,16 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Solo de tambor": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Someone called Dot": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts\\games\\wilson\\wilson_data.gd",
+  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Sopa del día": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Spaceship": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
@@ -1353,25 +1630,43 @@
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Study the plants (+Foraging)": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "Submarino de barril": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Subtitle": [
   "scripts\\games\\tarot\\landing_styles.gd"
  ],
  "Suerte de olla": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Superhero_Female_FullBody": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Superhero_Male_FullBody": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Superviviente de tormentas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Susurrador de peces": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Swim_Fwd_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Sword_Attack": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Tabla de mareas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Tainá": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -1380,10 +1675,12 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Temporada de quemaduras": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Tesoro de la marea baja": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Theo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1392,16 +1689,23 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Toma 2 siestas": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Too wet to cook: wait for the rain to pass.": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts\\games\\wilson\\wilson_engine.gd",
+  "scripts\\games\\beached2\\beached2_engine.gd"
  ],
  "Torre del catalejo": [
-  "scripts\\games\\wilson\\wilson_projects.gd"
+  "scripts\\games\\wilson\\wilson_projects.gd",
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Trampilla": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "TreeChopping_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Turn on Color names in ⚙ Options to see the name of a color when you pick it up, in your language or in English and Spanish.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
@@ -1410,13 +1714,16 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Un hoyo de nada": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Un mes de domingos": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Una semana ya": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Update N games": [
   "scripts\\hub\\options_screen.gd"
@@ -1428,16 +1735,19 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Vida limpia": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Vientos de cambio": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "View": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
  "Vigía del tiempo": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "WAVE n CLEARED": [
   "scripts\\games\\sky_archers\\sky_archers_game.gd"
@@ -1445,11 +1755,15 @@
  "Walk": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Walk_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Water is slippery and fast; ice too. Grass grips. Climbing a hill slows you down a little; the ground never stops your shots, only grey cliffs do.": [
   "scripts\\games\\hover_duel\\hover_duel_help.gd"
  ],
  "Weather (auto = the seeded controller)": [
-  "scripts\\games\\wilson\\wilson_debug.gd"
+  "scripts\\games\\wilson\\wilson_debug.gd",
+  "scripts\\games\\beached2\\beached2_debug.gd"
  ],
  "Wes": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1473,7 +1787,8 @@
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
  "Yoga en la playa": [
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Yuki": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1510,6 +1825,7 @@
  ],
  "_OwnMusic": [
   "scripts\\games\\wilson\\wilson_music.gd",
+  "scripts\\games\\beached2\\beached2_music.gd",
   "scripts\\games\\ink_ninja\\ink_ninja_music.gd"
  ],
  "aaaaa...............................AB.AAA.........................aaaaaaaaaaaaa": [
@@ -1576,7 +1892,8 @@
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "auto (controller)": [
-  "scripts\\games\\wilson\\wilson_debug.gd"
+  "scripts\\games\\wilson\\wilson_debug.gd",
+  "scripts\\games\\beached2\\beached2_debug.gd"
  ],
  "backRankMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
@@ -1600,7 +1917,8 @@
   "scripts\\common\\achievements.gd"
  ],
  "can't drop? can't store it?": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts\\games\\wilson\\wilson_engine.gd",
+  "scripts\\games\\beached2\\beached2_engine.gd"
  ],
  "can't open": [
   "scripts\\common\\catalog.gd"
@@ -1609,7 +1927,8 @@
   "scripts\\common\\catalog.gd"
  ],
  "catch a fish... but what do I do?": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "ccccccccccccccccccccBBByyyttccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1653,10 +1972,12 @@
   "scripts\\games\\last_shift\\last_shift_health_bar.gd"
  ],
  "day:%d": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "day:<n>": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "ddddddddddddhhhhaaaqqBBBCCCqqqqqqaaahhhddddddddddddddddddseeeeeeeeeeeesssssskfff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1725,7 +2046,8 @@
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "ev:%s:%s": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts\\games\\wilson\\wilson_engine.gd",
+  "scripts\\games\\beached2\\beached2_engine.gd"
  ],
  "face_%s_%s": [
   "scripts\\games\\video_poker\\video_poker_cards.gd"
@@ -1779,7 +2101,8 @@
   "scripts\\games\\creation\\creation_engine.gd"
  ],
  "get the day started": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts\\games\\wilson\\wilson_engine.gd",
+  "scripts\\games\\beached2\\beached2_engine.gd"
  ],
  "ggccccccccggggg...gggggg.......ccccAAAAAAiiiiiiiiiiccccc.......ggggggg..gggggggg": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1863,7 +2186,8 @@
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
  "hard to read": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "head%d": [
   "scripts\\games\\star_runner\\star_runner_world.gd"
@@ -1931,6 +2255,9 @@
  "iioooollllkkkmmmmmmeeeeeeeemmmmmmkkiiizyddddaaaaaassuqqqrqqssnBBaabddfffccjiiokk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "in front": [
+  "scripts\\games\\beached2\\beached2_game.gd"
+ ],
  "in the menus": [
   "scripts\\hub\\hub.gd"
  ],
@@ -1981,6 +2308,75 @@
  ],
  "kkkkxxxxxkkkkkkkkkkBBBByyyttxxxxkkkkkkkkkkkkkjjjjjuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "knat/crops_bambooStageA": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/crops_bambooStageB": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/crops_cornStageC": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/crops_dirtDoubleRow": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/crops_leafsStageA": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/crops_leafsStageB": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/flower_purpleA": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/flower_redA": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/flower_yellowA": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/grass_leafsLarge": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/plant_bushDetailed": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/plant_bushLarge": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/plant_bushSmall": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/plant_flatShort": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/plant_flatTall": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/stone_largeA": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/stone_smallA": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/stone_smallB": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/stone_smallC": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/stump_roundDetailed": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/tree_palmBend": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/tree_palmDetailedTall": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "knat/tree_palmTall": [
+  "scripts\\games\\beached2\\beached2_models.gd"
  ],
  "lantern:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
@@ -2105,13 +2501,16 @@
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "palm:A": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "palm:B": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "palm:C": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "pinch to zoom": [
   "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
@@ -2139,6 +2538,58 @@
  ],
  "ppppppppppptttssstoooooovvoooottsoooAtpppttssstttppppppppppttssstddppppppppppppt": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "qpir/Characters_Skeleton": [
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "qpir/Environment_Cliff1": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Cliff2": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Cliff3": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Cliff4": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Dock_Broken": [
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "qpir/Environment_LargeBones": [
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "qpir/Environment_PalmTree_1": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_PalmTree_2": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_PalmTree_3": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Rock_1": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Rock_2": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Rock_3": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Rock_4": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Rock_5": [
+  "scripts\\games\\beached2\\beached2_models.gd"
+ ],
+ "qpir/Environment_Skulls": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "qpir/Prop_Skull": [
+  "scripts\\games\\beached2\\beached2_world.gd"
  ],
  "qqqqqqqqqqccbbbbbbiiBBCCCCibiiiiiiiiiqqqqqqqqqqqqqqqqqqqffffffffqqqqqqqqqqqqqqqq": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -2308,6 +2759,7 @@
   "scripts\\games\\the_runner\\home_kit.gd",
   "scripts\\games\\crypt_crawler\\home_kit.gd",
   "scripts\\games\\wilson\\home_kit.gd",
+  "scripts\\games\\beached2\\home_kit.gd",
   "scripts\\games\\ink_ninja\\home_kit.gd",
   "scripts\\games\\hesperia\\home_kit.gd",
   "scripts\\games\\yacht\\home_kit.gd",
@@ -2480,6 +2932,7 @@
   "scripts\\games\\the_runner\\home_kit.gd",
   "scripts\\games\\crypt_crawler\\home_kit.gd",
   "scripts\\games\\wilson\\home_kit.gd",
+  "scripts\\games\\beached2\\home_kit.gd",
   "scripts\\games\\ink_ninja\\home_kit.gd",
   "scripts\\games\\hesperia\\home_kit.gd",
   "scripts\\games\\yacht\\home_kit.gd",
@@ -2503,13 +2956,15 @@
   "scripts\\games\\guess_person\\home_kit.gd"
  ],
  "sleep:%s:%s|": [
-  "scripts\\games\\wilson\\wilson_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd",
+  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "smotheredMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
  "spark kit": [
-  "scripts\\games\\wilson\\wilson_engine.gd"
+  "scripts\\games\\wilson\\wilson_engine.gd",
+  "scripts\\games\\beached2\\beached2_engine.gd"
  ],
  "spend DNA on Growth": [
   "scripts\\games\\evolution\\evolution_engine.gd"
@@ -2524,7 +2979,8 @@
   "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
  ],
  "stuff is hard to read": [
-  "scripts\\games\\wilson\\wilson_slot.gd"
+  "scripts\\games\\wilson\\wilson_slot.gd",
+  "scripts\\games\\beached2\\beached2_slot.gd"
  ],
  "tap to remove": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
@@ -2533,7 +2989,8 @@
   "scripts\\games\\tarot\\tarot_engine.gd"
  ],
  "the bonfire won't build": [
-  "scripts\\games\\wilson\\wilson_data.gd"
+  "scripts\\games\\wilson\\wilson_data.gd",
+  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "the sea mist is weird": [
   "scripts\\games\\wilson\\wilson_world.gd"
@@ -2605,7 +3062,11 @@
   "scripts\\games\\wilson\\wilson_data.gd",
   "scripts\\games\\wilson\\wilson_engine.gd",
   "scripts\\games\\wilson\\wilson_pastimes.gd",
-  "scripts\\games\\wilson\\wilson_quests.gd"
+  "scripts\\games\\wilson\\wilson_quests.gd",
+  "scripts\\games\\beached2\\beached2_data.gd",
+  "scripts\\games\\beached2\\beached2_engine.gd",
+  "scripts\\games\\beached2\\beached2_pastimes.gd",
+  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "weekly-%d": [
   "scripts\\games\\rectangles\\rectangles_game.gd"

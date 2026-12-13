@@ -34,6 +34,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `evolution.md`: Evolution (microbe pond: engine, endless mode, owner's trait list, what is not built)
   - `turned.md`: Turned (gothic vampire story game; the owner's story bible, brief and decisions are in `docs/turned/`; first slice = Prologue + Day 1; progressive-reveal rule)
   - `wilson.md`: Beached (castaway sim on the real clock: engine, sky, debug panel, tests; decisions in `docs/wilson/`)
+  - `beached2.md`: Beached 2 (id `beached2`, dev category: Beached remade in 3D; island units, 3D world / castaway / models files, asset tools, what is not built)
   - `the-runner.md`: The Runner (space smuggling: data file, engine, map / dock / Menu screens, 10,000-trip economy test; brief + decisions in `docs/runner/`)
   - `camera-hunter.md`: Camera Hunter (id `hue_hunt`: colour engine, room state machine, power-ups, Object rounds + ObjectJudge, shared CameraService; decisions in `docs/hue_hunt/`)
   - `ink-ninja.md`: Ink Ninja (round 11: structures, lakes + drawbridge, spike boards, night stages, torch, secrets)
