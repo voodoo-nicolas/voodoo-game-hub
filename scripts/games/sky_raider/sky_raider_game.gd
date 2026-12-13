@@ -12,6 +12,8 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 ## Landing menu style: S6 Stone Slabs (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/sky_raider/menu_styles.gd")
+## Carousel-standard menus (menu-redesign skill, 2026-12-13): games/sky_raider/MENU_MAP.md.
+const Carousel = preload("res://scripts/games/sky_raider/sky_raider_carousel.gd")
 const HomeKit = preload("res://scripts/games/sky_raider/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -173,8 +175,15 @@ func _build_ui() -> void:
 			"color": ROCK, "action": _new_game.bind(i, true)})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S6 Stone Slabs; colours complementary orange/blue.
-		"landing": "slabs",
-		"landing_style": MenuStyles,
+		# Was "landing": "slabs", "landing_style": MenuStyles until 2026-12-13; now the carousel
+		# standard (sky_raider_carousel.gd, menu-redesign skill).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
 		"title_font": "res://games/sky_raider/title.ttf",
 		"title_colors": [Color("ff8a1e"), Color("2e8bff")],
 		"landing_colors": [Color("04102a"), Color("0c2450")],

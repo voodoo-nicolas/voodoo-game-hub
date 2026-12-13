@@ -19,6 +19,8 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Landing menu style: S4 Monument (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/star_runner/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/star_runner/home_kit.gd")
+## Carousel-standard menus (menu-redesign skill, 2026-12-13): games/star_runner/MENU_MAP.md.
+const Carousel = preload("res://scripts/games/star_runner/star_runner_carousel.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SoundLib = preload("res://scripts/games/star_runner/sound_lib.gd")
@@ -201,8 +203,15 @@ func _build_ui() -> void:
 			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S4 Monument; colours triadic magenta/cyan/yellow.
-		"landing": "monument",
-		"landing_style": MenuStyles,
+		# Was "landing": "monument", "landing_style": MenuStyles until 2026-12-13; now the carousel
+		# standard (star_runner_carousel.gd, menu-redesign skill).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
 		"title_font": "res://games/star_runner/title.ttf",
 		"title_colors": [Color("ff3cc8"), Color("3cf0ff"), Color("ffe23c")],
 		"landing_colors": [Color("080420"), Color("1c0a3a")],
@@ -217,7 +226,8 @@ func _build_ui() -> void:
 		"subtitle": "Reloaded: full throttle through a neon megacity. Grab power-ups, shoot everything, beat the bosses.",
 		"logo": _draw_home_logo,
 		"modes": modes,
-		"more": [["🕹 Retro look", HomeKit.PURPLE, _toggle_look]],
+		# "more": [["🕹 Retro look", HomeKit.PURPLE, _toggle_look]] until 2026-12-13: now ⚙ Options
+		# "3D worlds" On / Off (star_runner_carousel.gd options()).
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,

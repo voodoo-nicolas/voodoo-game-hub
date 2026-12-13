@@ -800,6 +800,8 @@
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\star_runner\\menu_carousel.gd",
+  "scripts\\games\\sky_raider\\menu_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
@@ -881,6 +883,8 @@
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\star_runner\\menu_carousel.gd",
+  "scripts\\games\\sky_raider\\menu_carousel.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
  "Doors2": [
@@ -1273,6 +1277,8 @@
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\star_runner\\menu_carousel.gd",
+  "scripts\\games\\sky_raider\\menu_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
@@ -1686,7 +1692,9 @@
  ],
  "Records": [
   "scripts\\games\\evolution\\evolution_carousel.gd",
-  "scripts\\games\\tank_clash\\tank_clash_carousel.gd"
+  "scripts\\games\\tank_clash\\tank_clash_carousel.gd",
+  "scripts\\games\\star_runner\\star_runner_carousel.gd",
+  "scripts\\games\\sky_raider\\sky_raider_carousel.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
