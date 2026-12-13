@@ -25,11 +25,14 @@ static func build(kit, home: Control) -> Control:
 static func options(kit, body: VBoxContainer) -> void:
 	body.add_child(kit._section(kit.tr("More")))
 	var rows: Array = [[kit.tr("❓ How to Play"), Callable(kit, "_show_overlay").bind(null, "info")]]
-	if kit._board_key() != "none":
+	# With 🏆 Records on the Landing (cfg "records", 2026-12-13) these three are its tabs, not rows here.
+	var on_landing := bool(kit.cfg.get("records", false))
+	if not on_landing and kit._board_key() != "none":
 		rows.append([kit.tr("🏆 Leaderboard"), Callable(kit, "_show_leaderboard")])
-	if kit.info and kit.info.has_method("achievement_rows"):
+	if not on_landing and kit.info and kit.info.has_method("achievement_rows"):
 		rows.append([kit.tr("🏅 Achievements"), Callable(kit, "_show_achievements")])
-	rows.append([kit.tr("📊 Statistics"), Callable(kit, "_show_stats")])
+	if not on_landing:
+		rows.append([kit.tr("📊 Statistics"), Callable(kit, "_show_stats")])
 	for r in rows:
 		var b: Button = kit.neon_button(str(r[0]), kit.BUTTON, 26, 66)
 		b.pressed.connect(r[1])
@@ -131,6 +134,9 @@ class AmazoniaLanding extends Control:
 		_group("👥  " + kit.tr("Multiplayer"), multi)
 		_shop = _button(_col, "", GOLD, _on_shop)
 		_rows.append(_shop)
+		# 🏆 Records on the Landing (STANDARDS §3a, 2026-12-13): one screen, Top · Badges · Stats.
+		if kit.has_method("show_records") and bool(kit.cfg.get("records", false)):
+			_rows.append(_button(_col, kit.tr("🏆 Records").replace("🏆 ", "🏆  "), Color.WHITE, _on_records))
 		_rows.append(_button(_col, "⚙  " + kit.tr("Game Options"), Color.WHITE, Callable(kit, "_show_options")))
 		_rows.append(_button(_col, "←  " + kit.tr("Hub"), Color(1, 1, 1, 0.75), Callable(kit, "_on_hub_pressed")))
 		resized.connect(_layout)
@@ -354,6 +360,10 @@ class AmazoniaLanding extends Control:
 			_stage.position = Vector2(x0, vs.y - sh - vs.y * 0.02)
 			_stage.size = Vector2(vs.x * 0.68, sh)
 
+	func _on_records() -> void:
+		if not kit._dragged():
+			kit.show_records(-1)
+
 	func _on_shop() -> void:
 		if kit._dragged():
 			return
@@ -362,6 +372,12 @@ class AmazoniaLanding extends Control:
 			a.call()
 
 	func _contract() -> void:
+		# The Contracts ladder (2026-12-13); a game without it starts the next contract as before.
+		var a = kit.cfg.get("aa_contracts")
+		if a is Callable:
+			if not kit._dragged():
+				a.call()
+			return
 		_mode_by_key("contract")
 
 	func _quick() -> void:

@@ -11445,6 +11445,39 @@
    "date": "2026-12-13",
    "url": "https://kenney.nl/assets/platformer-kit",
    "processed_by": "unchanged"
+  },
+  {
+   "file": "games/ancient_assassins/models/nature/",
+   "what": "Amazonia jungle scenery: 4 palm trees, 5 jungle plants, lily pad (PalmTree_1-4, Plant_1-5, Lilypad)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "date": "2026-12-13",
+   "processed_by": "FBX converted to .glb with Godot 4.7.2 (in the library)"
+  },
+  {
+   "file": "games/ancient_assassins/models/nature/",
+   "what": "Amazonia scenery: canoe + paddle, stone idol head, obelisk, lilies, flowers (canoe, canoe_paddle, statue_head, statue_obelisk, lily_large, lily_small, flower_redA / purpleA / yellowA)",
+   "source": "Kenney Nature Kit 2.1 (owner's copy D:/Dev/3d/kenney/nature-kit)",
+   "author": "Kenney (kenney.nl)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kenney_nature_kit_CC0.txt",
+   "url": "https://kenney.nl/assets/nature-kit",
+   "date": "2026-12-13",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/ancient_assassins/models/nature/",
+   "what": "Amazonia Skull-mode scenery: bone pile and skull pile (Environment_LargeBones, Environment_Skulls)",
+   "source": "Pirate Kit (owner's copy D:/Dev/3d/quaternius/piratekit)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/piratekit.html",
+   "date": "2026-12-13",
+   "processed_by": "unchanged"
   }
  ]
 }
