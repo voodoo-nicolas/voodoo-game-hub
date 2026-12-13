@@ -24,7 +24,7 @@ const ROCK := Vector3(-21.0, 0.0, -7.2)    # the cave rock (centre, metres); ROC
 const ROCK_R := 4.6
 const WADE := 1.035          # how far out she may wade (outline units)
 ## The camera, from the castaway's feet: low enough that the far sea and the sky sit in the top fifth of the screen.
-const CAM_OFF := Vector3(0, 3.5, 10.0)
+const CAM_OFF := Vector3(0, 3.0, 8.4)      # closer since the cartoon castaways (about 1.6 m tall)
 
 const SEA_SHADER := """
 shader_type spatial;
@@ -161,6 +161,7 @@ var _rim_mark: ShaderMaterial
 var _rim_focus: ShaderMaterial
 var _rimmed := {}            # node -> which rim it wears now
 var _arrows: Array = []
+var _dolphin: Node3D
 var cam_free := false        # tools: the camera stays where the tool put it
 var _packed := {}            # model key -> PackedScene (or null)
 var _matte := {}             # model key -> its materials were made matte
@@ -542,6 +543,9 @@ func _build_scenery() -> void:
 	boat.position = Vector3(-27.5, -0.35, 12.5)
 	boat.rotation = Vector3(deg_to_rad(-8.0), deg_to_rad(40.0), deg_to_rad(16.0))
 	root.add_child(boat)
+	_dolphin = _fit(_model("qfish/Dolphin"), -2.6)      # leaps past now and then, far out
+	_dolphin.position = Vector3(0, -6, 60)
+	root.add_child(_dolphin)
 	var buoy := _fit(_model("kwater/buoy-flag"), 2.2)
 	buoy.position = Vector3(9.0, -0.25, 24.0)
 	buoy.rotation.z = deg_to_rad(7.0)
@@ -961,6 +965,13 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 	var dt := get_process_delta_time()
 	_t += dt
 	_wind = wind
+	if _dolphin != null:      # one leap every 14 s, along a slow circle round the island
+		var ph := fmod(_t, 14.0)
+		var ang := _t * 0.035
+		var arc := sin(clampf(ph / 1.6, 0.0, 1.0) * PI)
+		_dolphin.position = Vector3(sin(ang) * 20.0 + ph * 2.2 - 3.0, -1.6 + arc * 2.6, 27.0 + cos(ang) * 4.0)
+		_dolphin.rotation = Vector3(0, PI / 2.0, 0)
+		_dolphin.rotation.z = deg_to_rad(lerpf(50.0, -50.0, clampf(ph / 1.6, 0.0, 1.0))) if ph < 1.6 else 0.0
 	_sea_mat.set_shader_parameter("amp", sea_amp)
 	_sea_mat.set_shader_parameter("night", night)
 	var tide: float = (engine.tide_level() - 0.5) * 0.3 if engine.has_method("tide_level") else 0.0

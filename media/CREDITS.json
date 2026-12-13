@@ -11511,6 +11511,28 @@
    "url": "https://kenney.nl/assets/watercraft-kit",
    "date": "2026-12-13",
    "processed_by": "unchanged"
+  },
+  {
+   "file": "games/beached2/models/toon/",
+   "what": "Beached 2 cartoon castaways: Casual (3 men, 3 women) and Pirate_Male, each with 17 animations",
+   "source": "Ultimate Animated Character Pack (owner's copy D:/Dev/3d/quaternius/ultimateanimatedcharacter)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatedanimatedcharacter.html",
+   "date": "2026-12-13",
+   "processed_by": "unchanged; skin, hair, eyes and some shirts recoloured in code"
+  },
+  {
+   "file": "games/beached2/models/qfish/",
+   "what": "Beached 2 scenery: the dolphin",
+   "source": "Animated Fish Pack (owner's copy D:/Dev/3d/quaternius/animatedfish)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/animatedfish.html",
+   "date": "2026-12-13",
+   "processed_by": "unchanged"
   }
  ]
 }
