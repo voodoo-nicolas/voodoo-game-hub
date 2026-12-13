@@ -276,7 +276,10 @@ func _build_ui() -> void:
 		vc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		view3d = SubViewport.new()
 		view3d.own_world_3d = true
-		view3d.msaa_3d = Viewport.MSAA_2X
+		# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
+		# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
+		var msaa_gpu := RenderingServer.get_video_adapter_name()
+		view3d.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
 		vc.add_child(view3d)
 		world = WpWorld.new()
 		view3d.add_child(world)
@@ -1146,6 +1149,8 @@ func _draw_field() -> void:
 	# Mud: slows everybody. Brown with a dashed edge, so it isn't colour alone.
 	for r in engine.mud:
 		var rr: Rect2 = r
+		if USE_3D and world != null and world.get("draws_mud") == true:
+			continue   # the 3D world lays the mud on the ground itself (2026-12-13)
 		if USE_3D:
 			# On the 3D ground: the four corners projected, brown with a dark rim.
 			var q := PackedVector2Array([_w2s(rr.position), _w2s(Vector2(rr.end.x, rr.position.y)), _w2s(rr.end), _w2s(Vector2(rr.position.x, rr.end.y))])
@@ -1427,6 +1432,10 @@ func _draw_animal(c: CanvasItem, e: Dictionary) -> void:
 		_draw_sprite_animal(c, Art.elk(e.weak, fr), p, d, k * 0.78, tint)
 	# Weak target marker (Sense): a diamond with an exclamation. Strong ones: a small ring.
 	var above := p + Vector2(0, -38) * k
+	if USE_3D and world != null:
+		if p.x < -9000.0:
+			return   # behind the camera (its far-away point broke the diamond: "triangulation failed")
+		above = world.screen_xy(e.p, 2.1 if sp == "deer" else 2.7)   # over the 3D animal's back
 	if engine.sense_t > 0.0:
 		if e.weak:
 			var r := 9.0 * zoom * 1.5
