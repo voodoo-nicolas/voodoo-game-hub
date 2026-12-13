@@ -57,7 +57,8 @@ var _focus := Vector3.ZERO
 var _t := 0.0
 var _hero                      # people3d.gd person for the player; null = the hero stays a sprite
 var _npcs: Array = []          # [npc def, person, Label3D talk mark]
-var _bats := {}                # enemy instance id -> [enemy, Node3D model]
+var _bats := {}                # enemy instance id -> [enemy, Node3D model] for every monster shown as a model
+var _picks := {"heart": [], "obol": []}   # pooled heart / coin models for drops
 var _was := {"sword": 0.0, "invuln": 0.0, "item": 0.0, "dead": false}
 
 static func available() -> bool:
@@ -1049,13 +1050,13 @@ func _sync_people(dt: float) -> void:
 		mark.visible = near
 		if near:
 			mark.position = who.position + Vector3(0.0, 1.95 * who.scale.y + 0.04 * sin(_t * 5.0), 0.0)
-	# cave bats: the Animated Monster kit's bat, flying
+	# monsters that have a kit model (MONSTERS); the rest stay sprites
 	for c in area.get_children():
-		if c is Node2D and c.get("style") != null and String(c.get("id")) == "e08" and not _bats.has(c.get_instance_id()):
-			var bat := _bat()
-			if bat == null:
-				break
-			_bats[c.get_instance_id()] = [c, bat]
+		if c is Node2D and c.get("style") != null and MONSTERS.has(String(c.get("id"))) and not _bats.has(c.get_instance_id()):
+			var mon := _monster(String(c.get("id")))
+			if mon == null:
+				continue
+			_bats[c.get_instance_id()] = [c, mon]
 	for id in _bats.keys():
 		var en = _bats[id][0]
 		var model: Node3D = _bats[id][1]
@@ -1063,45 +1064,95 @@ func _sync_people(dt: float) -> void:
 			model.queue_free()
 			_bats.erase(id)
 			continue
+		var m: Dictionary = MONSTERS[String(en.id)]
+		var up: float = float(m.get("up", 0.0))
+		if up > 0.0:
+			up += 0.12 * sin(_t * 4.0 + float(id % 7))
+		elif String(en.style["move"]) == "hop" and String(en.state) == "hop":
+			up = 0.35 * maxf(0.0, sin(clampf(float(en.t), 0.0, 1.0) * PI))      # frogs leave the ground
 		model.visible = en.visible and not (en.flash > 0.0 and int(_t * 30.0) % 2 == 0)
-		model.position = to3(en.position, 0.85 + 0.12 * sin(_t * 4.0 + float(id % 7)))
-		if (en.dir as Vector2).length() > 0.1:
-			model.rotation.y = lerp_angle(model.rotation.y, _yaw_of(en.dir), clampf(dt * 8.0, 0.0, 1.0))
+		var last: Vector3 = model.get_meta("last", model.position)
+		model.position = to3(en.position + Vector2(0, float(en.style["size"]) * 0.35 if up <= 0.0 else 0.0), up)
+		var step := Vector2(model.position.x - last.x, model.position.z - last.z)
+		model.set_meta("last", model.position)
+		if step.length() > 0.004 and en.kb.length() <= 1.0:
+			model.rotation.y = lerp_angle(model.rotation.y, _yaw_of(step), clampf(dt * 8.0, 0.0, 1.0))
+		var ap: AnimationPlayer = model.get_meta("ap", null)
+		if ap != null and model.has_meta("move"):
+			var want: String = model.get_meta("move") if step.length() > 0.002 or not model.has_meta("idle") else model.get_meta("idle")
+			if ap.current_animation != want:
+				ap.play(want, 0.15)
 
-func _bat() -> Node3D:
-	var path := MODELS + "chars/Bat.fbx"
+## Enemy id -> the kit model that plays it. size = longest side in tiles, up = how high it flies,
+## move / idle = animation names (the end of the name is enough), tint = colour over the model's own.
+const MONSTERS := {
+	"e01": {"file": "chars/Pigeon.gltf", "size": 0.95, "up": 0.95, "move": "Fast_Flying", "idle": "Flying_Idle"},   # Giant Gull: the kit's pigeon, repainted white (tools/hesperia_models.py)
+	"e03": {"file": "chars/Frog.fbx", "size": 0.8, "move": "Frog_Jump", "idle": "Frog_Idle"},                                                # Marsh Frog
+	"e04": {"file": "chars/Snake.fbx", "size": 1.0, "move": "Snake_Walk", "idle": "Snake_Idle", "tint": Color(0.7, 0.95, 1.1)},              # Water Snake
+	"e07": {"file": "chars/Spider.fbx", "size": 1.05, "move": "Spider_Walk", "idle": "Spider_Idle", "tint": Color(1.9, 1.5, 1.5), "glow": true},                                        # Giant Spider
+	"e08": {"file": "chars/Bat.fbx", "size": 0.8, "up": 0.85, "move": "Bat_Flying", "glow": true},                                           # Cave Bat
+	"e15": {"file": "chars/Snake.fbx", "size": 0.55, "move": "Snake_Walk", "idle": "Snake_Idle", "tint": Color(0.45, 0.12, 0.16), "flat": 0.45},   # Marsh Leech: a small dark snake kept low
+}
+static var _tints := {}
+
+func _monster(id: String) -> Node3D:
+	var m: Dictionary = MONSTERS[id]
+	var path := MODELS + String(m["file"])
 	if not ResourceLoader.exists(path):
 		return null
 	var ps = load(path)
 	if not (ps is PackedScene):
 		return null
 	var holder := Node3D.new()
-	var bat: Node3D = ps.instantiate()
-	holder.add_child(bat)
+	var body: Node3D = ps.instantiate()
+	holder.add_child(body)
 	var parts: Array = []
-	_collect(bat, Transform3D.IDENTITY, parts)
+	_collect(body, Transform3D.IDENTITY, parts)
 	var box := AABB()
 	for i in parts.size():
 		var b: AABB = (parts[i][1] as Transform3D) * (parts[i][0] as Mesh).get_aabb()
 		box = b if i == 0 else box.merge(b)
-	var k: float = 0.8 / maxf(0.001, maxf(box.size.x, box.size.z))
-	bat.scale = Vector3(k, k, k)
-	bat.position = -box.get_center() * k
-	var ap: AnimationPlayer = bat.find_child("AnimationPlayer", true, false)
+	var k: float = float(m["size"]) / maxf(0.001, maxf(box.size.x, box.size.z))
+	body.scale = Vector3(k, k * float(m.get("flat", 1.0)), k)
+	var flies: bool = float(m.get("up", 0.0)) > 0.0
+	body.position = Vector3(-box.get_center().x * k, (-box.get_center().y if flies else -box.position.y) * k * float(m.get("flat", 1.0)), -box.get_center().z * k)
+	if m.has("tint"):
+		_tint_all(body, m["tint"])
+	var ap: AnimationPlayer = body.find_child("AnimationPlayer", true, false)
 	if ap != null:
-		for a in ap.get_animation_list():
-			if String(a).ends_with("Flying"):
-				ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-				ap.play(a)
-				ap.seek(randf(), true)
-	var glow := OmniLight3D.new()                  # a dark bat in a dark cave: a faint light so it can be seen coming
-	glow.light_color = Color(0.75, 0.6, 1.0)
-	glow.light_energy = 0.9
-	glow.omni_range = 1.6
-	glow.position = Vector3(0.0, 0.5, 0.5)
-	holder.add_child(glow)
+		for key in ["move", "idle"]:
+			for a in ap.get_animation_list():
+				if m.has(key) and String(a).ends_with(String(m[key])):
+					ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+					holder.set_meta(key, String(a))
+		holder.set_meta("ap", ap)
+		if holder.has_meta("move"):
+			ap.play(holder.get_meta("move"))
+			ap.seek(randf(), true)
+	if m.get("glow", false):
+		var glow := OmniLight3D.new()                  # a dark bat in a dark cave: a faint light so it can be seen coming
+		glow.light_color = Color(0.75, 0.6, 1.0)
+		glow.light_energy = 0.9
+		glow.omni_range = 1.6
+		glow.position = Vector3(0.0, 0.5, 0.5)
+		holder.add_child(glow)
 	add_child(holder)
 	return holder
+
+func _tint_all(n: Node, col: Color) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for si in mi.mesh.get_surface_count():
+			var src = mi.mesh.surface_get_material(si)
+			if src is BaseMaterial3D:
+				var key := "%d %s" % [src.get_instance_id(), col.to_html()]
+				if not _tints.has(key):
+					var m2: BaseMaterial3D = src.duplicate()
+					m2.albedo_color = Color(m2.albedo_color.r * col.r, m2.albedo_color.g * col.g, m2.albedo_color.b * col.b)
+					_tints[key] = m2
+				mi.set_surface_override_material(si, _tints[key])
+	for c in n.get_children():
+		_tint_all(c, col)
 
 func _ball(i: int) -> MeshInstance3D:
 	while _balls.size() <= i:
@@ -1123,6 +1174,8 @@ func _ball_mat(col: Color) -> StandardMaterial3D:
 		_ball_mats[key] = _mat(col, null, 0.9)
 	return _ball_mats[key]
 
+const PICKUP := {"heart": "pickups/heart", "obol": "pickups/coin-gold"}   # Kenney Platformer Kit
+var _pick_n := {}
 ## Chests, sparkling finds, dropped hearts / coins, enemy bolts and hit sparks.
 func _sync_things() -> void:
 	var n := 0
@@ -1146,17 +1199,33 @@ func _sync_things() -> void:
 		var node: Node3D = _chests[i]
 		node.visible = shown
 		node.scale = Vector3(1.0, 0.55 if opened else 1.0, 1.0)      # an opened chest sits lower: its lid is off
+	_pick_n = {}
 	for d in area.drops:
 		if float(d["ttl"]) < 3.0 and int(float(d["ttl"]) * 8.0) % 2 == 0:
 			continue
 		var kind := String(d["kind"])
+		var dp: Vector3 = to3(d["pos"], 0.3 + 0.07 * sin(_t * 4.0 + float(d["pos"].x)))
+		if _picks.has(kind) and ResourceLoader.exists(MODELS + PICKUP[kind] + ".glb"):
+			var pool: Array = _picks[kind]
+			var used: int = int(_pick_n.get(kind, 0))
+			if pool.size() <= used:
+				pool.append(_spawn(PICKUP[kind], Vector3.ZERO, 0.0, Vector3(0.42, 0, 0)))
+			var pk: Node3D = pool[used]
+			_pick_n[kind] = used + 1
+			pk.position = dp - Vector3(0, 0.2, 0)
+			pk.rotation.y = _t * 3.0
+			pk.visible = true
+			continue
 		var b := _ball(n)
 		n += 1
 		b.material_override = _ball_mat(Color(0.9, 0.2, 0.3) if kind == "heart" else (Color(0.95, 0.8, 0.3) if kind == "obol" else Color(0.3, 0.75, 0.95)))
 		b.scale = Vector3(0.26, 0.26, 0.26 if kind != "obol" else 0.08)
 		b.rotation.y = _t * 3.0 if kind == "obol" else 0.0
-		b.position = to3(d["pos"], 0.3 + 0.07 * sin(_t * 4.0 + float(d["pos"].x)))
+		b.position = dp
 		b.visible = true
+	for kind in _picks:
+		for i in range(int(_pick_n.get(kind, 0)), (_picks[kind] as Array).size()):
+			_picks[kind][i].visible = false
 	for bl in area.bolts:
 		var b := _ball(n)
 		n += 1

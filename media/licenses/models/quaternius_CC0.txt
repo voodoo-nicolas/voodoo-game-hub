@@ -48,3 +48,6 @@ Modular Character Outfits - Fantasy [Standard], Universal Animation Library 2 [S
 downloaded by the owner 2026-12-12 from https://quaternius.com/packs/ (free tier), kept in D:/Dev/3d/quaternius/.
 Each is CC0 1.0 Universal (Public Domain Dedication), as stated in the License.txt shipped in the outfit and
 animation zips and on the pack pages (the Animated Monster zip has no licence file; its page states CC0).
+Easy Enemy Pack and Ultimate Monsters (downloaded by the owner 2026-12-13, kept in D:/Dev/3d/quaternius/): no licence
+file in the downloads; the pack pages https://quaternius.com/packs/easyenemy.html and
+https://quaternius.com/packs/ultimatemonsters.html state CC0 (checked 2026-12-13).

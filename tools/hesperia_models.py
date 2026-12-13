@@ -6,7 +6,9 @@ games/hesperia/models, made small for a game pack:
 - Modular Dungeon: .obj + .mtl as they are (flat colours, no textures), into models/dungeon/;
 - trees and a bush: copied from games/wolf_pack/models (Ultimate Nature, already in the repo);
 - people (models/chars/): Modular Character Outfits - Fantasy (peasant + ranger), the Universal Base Characters
-  bodies (light skin) and hair, base-colour sheets only, shrunk; the cave bat (.fbx) from the Animated Monster kit.
+  bodies (light skin) and hair, base-colour sheets only, shrunk; monsters: the cave bat (Animated Monster
+  Pack), frog, snake, spider (Easy Enemy Pack), pigeon (Ultimate Monsters); models/pickups/: heart and coin
+  (Kenney Platformer Kit).
   Their animations are baked apart by tools/hesperia_anims.gd (see its header).
 Run:  python tools/hesperia_models.py [D:/dev/3d]      then  python tools/hub.py sync  (imports them)."""
 import json, os, shutil, sys
@@ -64,6 +66,26 @@ def slim(src_dir, name, out_dir):
         shutil.copyfile(src_dir / b["uri"], out_dir / b["uri"])
     return [im["uri"] for im in imgs]
 
+def gull(src, out):
+    """The kit's pigeon is purple; its colours sit in a small palette picture inside the file. That picture
+    is taken out and its purples turned white / grey, so the bird reads as a gull (beak and feet keep theirs)."""
+    import base64, colorsys, io
+    g = json.load(open(src, encoding="utf-8"))
+    img = g["images"][0]
+    bv = g["bufferViews"][img.pop("bufferView")]
+    img.pop("mimeType", None)
+    raw = base64.b64decode(g["buffers"][bv["buffer"]]["uri"].split(",", 1)[1])
+    im = Image.open(io.BytesIO(raw[bv.get("byteOffset", 0):bv.get("byteOffset", 0) + bv["byteLength"]])).convert("RGB")
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            h, sat, v = colorsys.rgb_to_hsv(*[c / 255 for c in px[x, y]])
+            if 0.6 < h < 0.9:
+                px[x, y] = tuple(int(c * 255) for c in colorsys.hsv_to_rgb(0.6, sat * 0.08, min(1.0, 0.35 + v * 0.75)))
+    im.save(out / "Pigeon_palette.png")
+    img["uri"] = "Pigeon_palette.png"
+    json.dump(g, open(out / "Pigeon.gltf", "w", encoding="utf-8"), separators=(",", ":"))
+
 def chars():
     out = OUT / "chars"
     out.mkdir(exist_ok=True)
@@ -83,7 +105,17 @@ def chars():
                 im.save(out / uri, optimize=True)
             n += 1
     shutil.copyfile(q / "animatedmonster/FBX/Bat.fbx", out / "Bat.fbx")
-    return n + 1
+    for name in ("Frog", "Snake", "Spider"):       # Easy Enemy Pack (animated .fbx)
+        shutil.copyfile(q / "easyenemy/FBX" / (name + ".fbx"), out / (name + ".fbx"))
+    # Ultimate Monsters: the pigeon stands in for the giant gull (one file, picture inside)
+    gull(q / "ultimatemonsters/Flying/glTF/Pigeon.gltf", out)
+    pick = OUT / "pickups"                         # Kenney Platformer Kit: dropped hearts and coins
+    (pick / "Textures").mkdir(parents=True, exist_ok=True)
+    k = SRC / "kenney/platformer-kit/Models/GLB format"
+    for name in ("heart", "coin-gold"):
+        shutil.copyfile(k / (name + ".glb"), pick / (name + ".glb"))
+    shutil.copyfile(k / "Textures/colormap.png", pick / "Textures/colormap.png")
+    return n + 7
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)

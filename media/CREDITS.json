@@ -11113,6 +11113,39 @@
    "date": "2026-12-13",
    "url": "https://quaternius.com/packs/fantasypropsmegakit.html",
    "processed_by": "tools/hesperia_models.py: base-colour sheets only, 512 px"
+  },
+  {
+   "file": "games/hesperia/models/chars/",
+   "what": "Hesperia 3D monsters: marsh frog, water snake (also the leech, small and dark), giant spider (Frog.fbx, Snake.fbx, Spider.fbx, animated)",
+   "source": "Easy Enemy Pack (owner's copy D:/Dev/3d/quaternius/easyenemy)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-13",
+   "url": "https://quaternius.com/packs/easyenemy.html",
+   "processed_by": "unchanged; tinted in the game (game/world3d.gd MONSTERS)"
+  },
+  {
+   "file": "games/hesperia/models/chars/Pigeon.gltf",
+   "what": "Hesperia 3D giant gull (the kit's pigeon, animated) + Pigeon_palette.png",
+   "source": "Ultimate Monsters, Flying part (owner's copy D:/Dev/3d/quaternius/ultimatemonsters)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-13",
+   "url": "https://quaternius.com/packs/ultimatemonsters.html",
+   "processed_by": "tools/hesperia_models.py: the palette picture inside the file taken out and its purples turned white / grey"
+  },
+  {
+   "file": "games/hesperia/models/pickups/",
+   "what": "Hesperia 3D dropped heart and coin (heart.glb, coin-gold.glb, Textures/colormap.png)",
+   "source": "Kenney Platformer Kit (owner's copy D:/Dev/3d/kenney/platformer-kit)",
+   "author": "Kenney (kenney.nl)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kenney_platformer-kit_License.txt",
+   "date": "2026-12-13",
+   "url": "https://kenney.nl/assets/platformer-kit",
+   "processed_by": "unchanged"
   }
  ]
 }

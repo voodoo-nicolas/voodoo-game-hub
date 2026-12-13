@@ -50,11 +50,20 @@ func _people(g) -> void:
 	WS.hair = "blonde"
 	g.game._load_area("d0_r1", Vector2(200, 150))
 	await _shot("p_dungeon")
-	for c in g.game.area.get_children():
-		if c.get("style") != null and String(c.get("id")) == "e08":
-			_eye(g, c.position, 2.2)
-			await _shot("p_bat")
-			break
+	var seen := {}
+	for area_id in ["d0_r1", "d0_r2", "c7", "b6"]:
+		g.game._load_area(area_id, Vector2(200, 150))
+		for c in g.game.area.get_children():
+			if c.get("style") != null and not seen.has(String(c.get("id"))):
+				seen[String(c.get("id"))] = true
+				g.game.player.position = c.position + Vector2(22, 4)
+				g.game.player.invuln = 9.0
+				g.game.area.drops.append({"kind": "heart", "pos": c.position + Vector2(-14, 18), "ttl": 9.0})
+				g.game.area.drops.append({"kind": "obol", "pos": c.position + Vector2(8, 18), "ttl": 9.0})
+				c.set_process(false)
+				g.game.world3d.snap()
+				g.game.world3d.cam.fov = 13.0
+				await _shot("p_mon_" + String(c.get("id")))
 
 func _run() -> void:
 	var g = load("res://scenes/games/hesperia/hesperia.tscn").instantiate()
