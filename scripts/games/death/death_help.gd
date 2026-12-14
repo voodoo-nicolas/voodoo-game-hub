@@ -21,6 +21,7 @@ const HOW := [
 	"Soul Swap: tap a spot and press 🔥 to appear there. Coffin Plank: ⟳ turns it; tap where the wooden beam goes (near you), then press 🔥.",
 	"Blasts dig craters, throw skeletons and hurt the closer they are. Stone resists blasts. The sea at the bottom finishes any skeleton at once.",
 	"From turn 31 the sea rises a little between turns, so the match always ends.",
+	"Campaign: 12 missions, each on its own map with the weapons it hands out (new ones are shown before the fight). Win to open the next one. Stars: 3 if no skeleton of yours fell, 2 if at least half came home, 1 for any win.",
 	"vs Computer: you are the Bone Brigade. 2 Players: take turns on one phone. Drag the world to look around, pinch to zoom.",
 	"⏸ pauses; Resume on the game's start screen carries on from the start of the turn.",
 ]
@@ -33,5 +34,13 @@ const TIPS := [
 	"A Coffin Plank laid across a gap is a bridge; stood on its end, a wall.",
 	"Weapons with a number run out: keep the Raven Swarm for a crew bunched together.",
 ]
-const STATS := ["Wins", "Losses", "Draws", "Best streak", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Skeletons buried", "2-player games"]
-const NO_TIER_BADGES := ["Wins (Easy)", "Wins (Normal)", "2-player games"]
+const STATS := ["Wins", "Losses", "Draws", "Best streak", "Missions won", "Mission stars", "Flawless missions",
+		"Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Skeletons buried", "2-player games"]
+const NO_TIER_BADGES := ["Wins (Easy)", "Wins (Normal)", "2-player games", "Missions won", "Mission stars", "Flawless missions"]
+const ACHIEVEMENTS := [
+	{"id": "m1", "icon": "💀", "title": "First Night", "desc": "Win your first mission", "key": "Missions won", "at": 1},
+	{"id": "m6", "icon": "🕯", "title": "Halfway to Dawn", "desc": "Win 6 missions", "key": "Missions won", "at": 6},
+	{"id": "m12", "icon": "🔔", "title": "The Last Bell", "desc": "Win all 12 missions", "key": "Missions won", "at": 12},
+	{"id": "flawless5", "icon": "🦴", "title": "Not a Bone Lost", "desc": "Win 5 missions without losing a skeleton", "key": "Flawless missions", "at": 5},
+	{"id": "stars36", "icon": "⭐", "title": "Night Watch", "desc": "Earn all 36 campaign stars", "key": "Mission stars", "at": 36},
+]

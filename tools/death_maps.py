@@ -251,7 +251,136 @@ def twin_crypts() -> Map:
     return m
 
 
-MAPS = {"bone_hill": bone_hill, "twin_crypts": twin_crypts}
+# -- M2 campaign maps ------------------------------------------------------
+def lantern_cliffs() -> Map:
+    """A tall stone-faced cliff on the left with caves and ledges cut into it,
+    a low beach on the right with a wrecked boat, lantern posts on the path."""
+    m = Map(3303)
+    xs = np.arange(W, dtype=float)
+    cliff = 340 + 30 * np.sin(xs / 90.0)
+    beach = ridge_line(xs, m.rng, 830, [(1500, 260, 90), (1830, 120, 60)], 34)
+    ramp = np.clip((xs - 760) / 380.0, 0, 1)
+    ramp = ramp * ramp * (3 - 2 * ramp)
+    top = cliff * (1 - ramp) + beach * ramp
+    edge = np.clip((W - 110 - xs) / 140.0, -1, 1)
+    top = np.where(edge < 1, top + (1 - edge) * 240, top)
+    m.land(top.astype(int), 70, W)
+    m.ellipse(70, 700, 90, 420, solid=False)                     # the cliff's foot drops into the sea
+    # stone face on the cliff's steep side
+    noise = fbm(W, H, m.rng)
+    for x in range(560, 1000):                                   # a rocky skin 30-70 px deep
+        y0 = m.surface_y(x)
+        depth = 30 + int(40 * noise[min(H - 1, y0), x])
+        col = slice(y0, min(H, y0 + depth))
+        m.mat[col, x][m.solid[col, x]] = STONE
+    m.tunnel([(250, 520), (380, 560), (520, 540), (640, 600), (760, 590), (860, 560), (980, 600)], 30)   # caves, one open to the slope
+    m.tunnel([(300, 700), (450, 740), (600, 720)], 26)
+    m.rect(410, 600, 560, 612, mat=WOOD)                          # a ledge inside the lower cave
+    n = fbm(W, H, m.rng)
+    m.solid &= ~((n > 0.64) & (m.yy > 800) & (m.xx > 900))
+    # wrecked boat on the beach: a wooden hull with a broken mast
+    bx, by = 1640, m.surface_y(1640) + 8
+    m.poly([(bx - 110, by - 50), (bx + 110, by - 56), (bx + 80, by), (bx - 80, by + 4)], mat=WOOD)
+    m.poly([(bx - 96, by - 50), (bx + 96, by - 55), (bx + 70, by - 18), (bx - 70, by - 14)], solid=False)
+    m.rect(bx - 6, by - 150, bx + 4, by - 50, mat=WOOD)
+    for x in (180, 330, 480, 1080, 1250):                          # lantern posts
+        y = m.surface_y(x) + 4
+        m.rect(x - 3, y - 60, x + 3, y + 2, mat=WOOD)
+        m.rect(x - 9, y - 72, x + 9, y - 58, mat=STONE)
+    for x, k in ((560, 0), (1180, 2), (1380, 1), (1760, 0)):
+        m.tombstone(x, k)
+    m.dead_tree(250, 130)
+    m.bones(60, 420)
+    return m
+
+
+def ossuary_steps() -> Map:
+    """Stone terraces climbing to an ossuary on top, then a long slide down to
+    the sea; the earth is packed with old bones."""
+    m = Map(4404)
+    xs = np.arange(W, dtype=float)
+    top = ridge_line(xs, m.rng, 840, [(1150, 520, 420)], 20)
+    m.land(top.astype(int), 0, W)
+    # carve the left slope into steps, each faced with stone
+    for i, x0 in enumerate(range(260, 1000, 120)):
+        y = int(m.surface_y(x0 + 60))
+        m.rect(x0, y - 400, x0 + 120, y, solid=False)
+        m.rect(x0, y - 4, x0 + 120, y + 14, mat=STONE)
+        m.rect(x0 + 110, y - 60, x0 + 124, y + 14, mat=STONE)
+    edge = np.clip(np.minimum(xs - 100, W - 100 - xs) / 150.0, -1, 1)
+    sink = ((1 - edge) * 260).astype(int)
+    for x in range(W):
+        if sink[x] > 0:
+            m.solid[: min(H, m.surface_y(x) + sink[x]), x] = False
+    m.crypt(1180, 200, 130)                                      # the ossuary
+    m.tunnel([(1320, 640), (1460, 700), (1620, 760)], 30)        # a passage out of the hill
+    m.tunnel([(700, 800), (850, 820), (980, 790)], 24)
+    m.fence(1500, 1700)
+    for x, k in ((300, 1), (420, 0), (1450, 2), (1780, 0), (1840, 1)):
+        m.tombstone(x, k)
+    m.dead_tree(1920, 120)
+    m.bones(160, 520)
+    return m
+
+
+def drowned_chapel() -> Map:
+    """A low archipelago: a chapel on the middle island, small islands round
+    it joined by rotten bridges. Little high ground: the sea is close."""
+    m = Map(5505)
+    xs = np.arange(W, dtype=float)
+    isl = [(250, 170, 830), (690, 160, 860), (1060, 230, 800), (1440, 150, 850), (1830, 190, 820)]
+    for cx, half, base in isl:
+        top = ridge_line(xs, m.rng, base, [(cx, half * 0.6, 50)], 26)
+        m.land(top.astype(int), cx - half, cx + half)
+        m.ellipse(cx - half, 920, 60, 120, solid=False)
+        m.ellipse(cx + half, 920, 60, 120, solid=False)
+    m.crypt(1060, 190, 140)                                     # the chapel
+    for (a, _, _), (b, _, _) in zip(isl, isl[1:]):
+        x0, x1 = a + 120, b - 110
+        y = min(m.surface_y(x0), m.surface_y(x1)) - 2
+        m.bridge(x0, x1, y)
+        m.rect((x0 + x1) // 2 - 18, y, (x0 + x1) // 2 + 18, y + 12, solid=False)   # rotted through
+    for x, k in ((200, 0), (300, 2), (650, 1), (1420, 0), (1780, 2), (1880, 1)):
+        m.tombstone(x, k)
+    m.dead_tree(740, 110)
+    m.bones(40, 760)
+    return m
+
+
+def bell_tower() -> Map:
+    """A tall hollow bell tower in the middle (floors inside, a bell at the
+    top), graveyards either side, tunnels under the tower."""
+    m = Map(6606)
+    xs = np.arange(W, dtype=float)
+    top = ridge_line(xs, m.rng, 800, [(420, 260, 150), (1640, 260, 170), (1024, 200, 60)], 36)
+    edge = np.clip(np.minimum(xs - 120, W - 120 - xs) / 160.0, -1, 1)
+    top = np.where(edge < 1, top + (1 - edge) * 260, top)
+    m.land(top.astype(int), 0, W)
+    tx, ty = 1024, m.surface_y(1024) + 6
+    m.rect(tx - 120, ty - 10, tx + 120, ty + 60)                 # footing
+    m.rect(tx - 80, ty - 470, tx + 80, ty + 4, mat=STONE)          # the tower
+    m.rect(tx - 62, ty - 452, tx + 62, ty - 4, solid=False)         # hollow
+    for fy in (ty - 130, ty - 260, ty - 380):                     # wooden floors with a gap to climb
+        m.rect(tx - 62, fy, tx + 20, fy + 10, mat=WOOD)
+    m.rect(tx - 82, ty - 60, tx - 62, ty - 4, solid=False)          # doors
+    m.rect(tx + 62, ty - 60, tx + 82, ty - 4, solid=False)
+    m.rect(tx - 82, ty - 340, tx - 62, ty - 290, solid=False)       # windows
+    m.rect(tx + 62, ty - 220, tx + 82, ty - 170, solid=False)
+    m.poly([(tx - 100, ty - 468), (tx, ty - 600), (tx + 100, ty - 468)], mat=STONE)   # spire
+    m.ellipse(tx, ty - 420, 26, 22, mat=STONE)                      # the bell
+    m.ellipse(tx, ty - 410, 18, 16, solid=False)
+    m.tunnel([(760, 760), (900, 820), (1150, 830), (1290, 770)], 30)
+    for x, k in ((260, 0), (330, 1), (400, 2), (560, 0), (1500, 1), (1580, 0), (1720, 2), (1800, 1)):
+        m.tombstone(x, k)
+    m.fence(620, 780)
+    m.dead_tree(1880, 140)
+    m.dead_tree(170, 110)
+    m.bones(70, 600)
+    return m
+
+
+MAPS = {"bone_hill": bone_hill, "twin_crypts": twin_crypts, "lantern_cliffs": lantern_cliffs,
+        "ossuary_steps": ossuary_steps, "drowned_chapel": drowned_chapel, "bell_tower": bell_tower}
 
 PREVIEW = {EARTH: (92, 70, 64), STONE: (130, 130, 146), WOOD: (110, 74, 44), BONE: (222, 210, 180)}
 

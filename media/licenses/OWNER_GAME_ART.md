@@ -132,3 +132,6 @@ not apply). Generic pool hall and tables, no brand on them.
   (`media/hub/game_art/death/tile.webp` 320x180, `hero.webp` 960x540; proof
   `HUB_GAME_ART.md`).
 - Owner's AI art (Gemini or ChatGPT), sent in chat 2026-12-14.
+- Maps `games/death/maps/*.png` (Bone Hill, Twin Crypts; M2: Lantern Cliffs,
+  Ossuary Steps, Drowned Chapel, Bell Tower): drawn from code by
+  `tools/death_maps.py` (shapes + seeded noise), no outside art; own work.

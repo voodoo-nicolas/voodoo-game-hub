@@ -6,8 +6,10 @@ extends RefCounted
 ## "Death" title top-centre, a skeleton with a grenade on the right) with "the menu on the left half of the
 ## background image, under the title, in the empty portion". The picture carries the title: no second one
 ## (the painted title is a TextureRect "TitleArt" cut from the same picture, laid exactly over it).
-## Landing: PLAY (= Resume / last battle), VS CPU, 2 PLAYERS, 🏆 ⚙, ← Hub, footer (Viral logo, developer,
-## age rating, version, month made). VS CPU -> HOW HARD? (Easy / Normal / Hard doors).
+## Landing: PLAY (= Resume / last battle / next mission), CAMPAIGN, BATTLE, 🏆 ⚙, ← Hub, footer (Viral logo,
+## developer, age rating, version, month made). M2 (2026-12-14): CAMPAIGN -> a path of graves across a
+## moonlit hill, one per mission (stars on each; tap an open grave to play it). BATTLE -> four doors:
+## Easy / Normal / Hard (one, two, three skulls) and 2 Players (a red and a blue skull).
 ## Thread: a little skull bounces across each slide as it opens.
 
 const Base = preload("res://scripts/games/death/menu_carousel.gd")
@@ -18,7 +20,9 @@ const ACCENT := Color("e8343a")
 const BONE := Color("e9dcc2")
 const DIFF := [Color("7dff3a"), Color("ffb020"), Color("ff3a3a")]
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-const LEVEL_KEYS := ["cpu1", "cpu2", "cpu3"]
+const LEVEL_KEYS := ["cpu1", "cpu2", "cpu3", "2p"]
+const Campaign = preload("res://scripts/games/death/death_campaign.gd")
+const STEP := 190.0                                  # grave spacing on the CAMPAIGN path
 ## Where things sit in the picture (fractions of landing_bg.webp, measured from its pixels):
 const TITLE_BOX := Rect2(0.32, 0.015, 0.345, 0.215)   # the painted "Death"
 const MENU_X := Vector2(0.04, 0.6)                    # the empty smoke left of the skeleton
@@ -53,6 +57,9 @@ class Menu extends Base:
 	var footer: Control
 	var heroes := {}
 	var title_art: TextureRect
+	var scroll: ScrollContainer
+	var path: GravePath
+	var stars_lbl: Label
 
 	func accent() -> Color:
 		return ACCENT
@@ -87,16 +94,16 @@ class Menu extends Base:
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		play_sub.offset_top = -36
 		play_sub.offset_bottom = -6
-		var cpu := pill(kit.tr("VS CPU"), BONE, 30, 92, false)
-		cpu.name = "Cpu"
-		kit.role(cpu, "primary")
-		cpu.pressed.connect(kit.go_screen.bind("cpu"))
-		land.add_child(cpu)
-		var two := pill(kit.tr("2 PLAYERS"), ACCENT, 30, 92, false)
-		two.name = "Two"
-		kit.role(two, "primary")
-		two.pressed.connect(_start.bind("2p"))
-		land.add_child(two)
+		var cam := pill(kit.tr("CAMPAIGN"), BONE, 30, 92, false)
+		cam.name = "Cpu"   # (node names kept from M1: the layout and MENU_MAP use them)
+		kit.role(cam, "primary")
+		cam.pressed.connect(kit.go_screen.bind("campaign"))
+		land.add_child(cam)
+		var bat := pill(kit.tr("BATTLE"), ACCENT, 30, 92, false)
+		bat.name = "Two"
+		kit.role(bat, "primary")
+		bat.pressed.connect(kit.go_screen.bind("cpu"))
+		land.add_child(bat)
 		var rec := icon("🏆", kit.show_records)
 		rec.name = "Records"
 		land.add_child(rec)
@@ -105,13 +112,44 @@ class Menu extends Base:
 		land.add_child(opt)
 		footer = _footer()
 		land.add_child(footer)
-		# VS CPU: how hard (one decision, three doors; a door starts the battle).
+		# BATTLE: who you fight (one decision, four doors; a door starts the battle).
 		var sc := add_screen("cpu", "setup", _hero("cpu"))
 		corner(sc, "←", kit.back_screen)
-		title(sc, kit.tr("HOW HARD?"))
+		title(sc, kit.tr("BATTLE"))
 		var row := door_row(sc)
-		for i in 3:
-			doors.append(door(row, kit.tr(["EASY", "NORMAL", "HARD"][i]), Art.new("d%d" % i), _start.bind(LEVEL_KEYS[i])))
+		for i in 4:
+			doors.append(door(row, kit.tr(["EASY", "NORMAL", "HARD", "2 PLAYERS"][i]), Art.new("d%d" % i), _start.bind(LEVEL_KEYS[i])))
+		# CAMPAIGN: the missions as graves along a path (level select: horizontal scroll).
+		var cs := add_screen("campaign", "level_select", _hero("campaign"))
+		corner(cs, "←", kit.back_screen)
+		title(cs, kit.tr("CAMPAIGN"))
+		scroll = ScrollContainer.new()
+		scroll.name = "Path"
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		cs.add_child(scroll)
+		scroll.get_h_scroll_bar().modulate.a = 0.0   # no bar: the path running off the edge shows there is more
+		path = GravePath.new()
+		path.setup(kit, _on_mission)
+		scroll.add_child(path)
+		stars_lbl = kit.label("", 28, Color(1.0, 0.82, 0.3), false, true)
+		stars_lbl.name = "Stars"
+		stars_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stars_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		stars_lbl.add_theme_constant_override("outline_size", 8)
+		stars_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cs.add_child(stars_lbl)
+
+	func _on_mission(i: int) -> void:
+		if kit.cfg.has("pick_mission"):
+			kit.cfg.pick_mission.call(i)
+		_start("campaign")
+
+	func _campaign() -> Dictionary:
+		return kit.cfg.campaign.call() if kit.cfg.has("campaign") else {"progress": {"stars": {}}, "next": 0}
+
+	func _centre_current() -> void:
+		scroll.scroll_horizontal = int(maxf(0.0, path.node_pos(path.cur).x - scroll.size.x / 2.0))
 
 	func _hero(id: String) -> Control:
 		var h := Art.new("bg_" + id)
@@ -180,6 +218,11 @@ class Menu extends Base:
 			var last := str(kit._last_mode().get("key", "cpu2"))
 			for i in doors.size():
 				mark(doors[i], LEVEL_KEYS[i] == last)
+		if id == "campaign":
+			var c := _campaign()
+			path.rebuild(c["progress"], int(c["next"]))
+			stars_lbl.text = "★ %d / %d" % [Campaign.total_stars(c["progress"]), Campaign.count() * 3]
+			call_deferred("_centre_current")
 
 	func set_active(on: bool) -> void:
 		if on:
@@ -199,21 +242,23 @@ class Menu extends Base:
 	func _has_save() -> bool:
 		return kit.cfg.has("resume") and FileAccess.file_exists(str(kit.cfg.get("save_path", "")))
 
-	## PLAY: the saved battle, else the last kind of battle, else Normal.
+	## PLAY: the saved battle, else the last kind of battle (campaign: the next mission), else the campaign.
 	func _on_play() -> void:
 		if _has_save():
 			kit._on_resume()
 		elif not kit._last_mode().is_empty():
 			kit._on_quick()
 		else:
-			_start("cpu2")
+			_start("campaign")
 
 	func _mode_name(k: String) -> String:
 		match k:
 			"cpu1": return kit.tr("vs Computer · Easy")
 			"cpu3": return kit.tr("vs Computer · Hard")
 			"2p": return kit.tr("2 Players")
-		return kit.tr("vs Computer · Normal")
+			"cpu2": return kit.tr("vs Computer · Normal")
+		var n := int(_campaign()["next"])
+		return kit.tr("Mission %d · %s") % [n + 1, kit.tr(Campaign.mission(n)["name"])]
 
 	func refresh() -> void:
 		if play_btn == null:
@@ -223,7 +268,7 @@ class Menu extends Base:
 		if resume and kit.cfg.has("resume_text"):
 			play_sub.text = str(kit.cfg.resume_text.call())
 		else:
-			play_sub.text = _mode_name(str(kit._last_mode().get("key", "cpu2")))
+			play_sub.text = _mode_name(str(kit._last_mode().get("key", "campaign")))
 		if footer != null:
 			(footer.get_node("FooterText") as Label).text = _footer_text()
 
@@ -291,8 +336,27 @@ class Menu extends Base:
 		if th != null:
 			th.position = Vector2(s.x * 0.3, 40.0 + kh * 1.3 + 4.0)
 			th.size = Vector2(s.x * 0.4, s.y * 0.1)
+		# CAMPAIGN: the path fills the middle band, the star total under it
+		var cs: Control = screens["campaign"]
+		var ckw: Control = cs.get_node("Keyword")
+		ckw.position = Vector2(132.0, 40.0)
+		ckw.size = Vector2(s.x - 264.0, kh * 1.3)
+		Base.fit(ckw, int(kh), ckw.size.x)
+		var cth: Control = cs.get_node_or_null("Thread")
+		if cth != null:
+			cth.position = Vector2(s.x * 0.3, 40.0 + kh * 1.3 + 4.0)
+			cth.size = Vector2(s.x * 0.4, s.y * 0.08)
+		var ptop := 40.0 + kh * 1.3 + s.y * 0.08 + 8.0
+		# with vertical scrolling off the ScrollContainer is at least as tall as the path's minimum: drop that
+		# first (a taller first layout would otherwise stick), size the scroll, then give the path its height
+		path.custom_minimum_size = Vector2(STEP * Campaign.count() + 260.0, 0.0)
+		scroll.position = Vector2(0, ptop)
+		scroll.size = Vector2(s.x, s.y - ptop - 64.0)
+		path.custom_minimum_size.y = scroll.size.y
+		stars_lbl.position = Vector2(0, s.y - 58.0)
+		stars_lbl.size = Vector2(s.x, 44)
 		var row: Control = screens["cpu"].get_node("Doors")
-		var dw := minf(s.x - 48.0, 900.0)
+		var dw := minf(s.x - 48.0, 1100.0)
 		row.size = Vector2(dw, s.y * 0.42)
 		row.position = Vector2((s.x - dw) / 2.0, s.y * 0.5)
 		for b in row.get_children():
@@ -344,6 +408,8 @@ class Art extends Control:
 			_landing(s)
 		elif kind == "bg_cpu":
 			_zoomed(s)
+		elif kind == "bg_campaign":
+			_night(s)
 		elif kind == "thread":
 			_thread(s)
 		else:
@@ -419,8 +485,38 @@ class Art extends Control:
 		var y := h * 0.78 - hop * h * 0.55
 		_skull(Vector2(x, y), h * 0.16, ACCENT, 1.0)
 
-	## Difficulty door: one, two or three skulls, eyes glowing in the level's colour (pulsing).
+	## CAMPAIGN backdrop: a moonlit sky, two lines of graveyard hills (the path's ground in front).
+	func _night(s: Vector2) -> void:
+		var n := 16
+		for i in n:
+			var k := float(i) / n
+			draw_rect(Rect2(0, s.y * k, s.x, s.y / n + 1.0), Color("0d0a16").lerp(Color("2a1630"), k))
+		var mc := Vector2(s.x * 0.8, s.y * 0.2)
+		draw_circle(mc, s.y * 0.13, Color(0.9, 0.85, 0.7, 0.08))
+		draw_circle(mc, s.y * 0.08, Color("e9dcc2"))
+		draw_circle(mc + Vector2(s.y * 0.025, -s.y * 0.015), s.y * 0.016, Color(0.8, 0.74, 0.6))
+		for layer in 2:
+			var pts := PackedVector2Array([Vector2(0, s.y)])
+			var base := s.y * (0.62 + 0.12 * layer)
+			for x in range(0, int(s.x) + 40, 40):
+				pts.append(Vector2(x, base - (sin(x * 0.004 + layer * 2.0) * 0.5 + 0.5) * s.y * 0.1))
+			pts.append(Vector2(s.x, s.y))
+			draw_colored_polygon(pts, Color("1a1020") if layer == 0 else Color("120b17"))
+		for i in 7:   # crosses on the far hill
+			var x := s.x * (0.08 + i * 0.14)
+			var y := s.y * 0.6 - (sin(x * 0.004) * 0.5 + 0.5) * s.y * 0.1
+			draw_rect(Rect2(x - 2, y - 26, 4, 28), Color("241628"))
+			draw_rect(Rect2(x - 9, y - 19, 18, 4), Color("241628"))
+
+	## Difficulty door: one, two or three skulls, eyes glowing in the level's colour (pulsing);
+	## d 3 = 2 Players: a red skull and a blue one, face to face.
 	func _door(s: Vector2, d: int) -> void:
+		if d == 3:
+			var r2 := minf(s.x / 6.0, s.y * 0.24)
+			var g2 := 0.5 + 0.5 * sin(t * 2.5)
+			_skull(Vector2(s.x / 2.0 - r2 * 1.2, s.y * 0.5), r2, Color("ff4a3a"), g2)
+			_skull(Vector2(s.x / 2.0 + r2 * 1.2, s.y * 0.5), r2, Color("4a8cff"), 1.0 - g2)
+			return
 		var col: Color = DIFF[d]
 		var r := minf(s.x / 7.5, s.y * 0.22)
 		var glow := 0.5 + 0.5 * sin(t * (2.0 + d))
@@ -428,3 +524,147 @@ class Art extends Control:
 		for i in n:
 			var off := (i - (n - 1) / 2.0) * r * 2.3
 			_skull(Vector2(s.x / 2.0 + off, s.y * 0.5 - (r * 0.15 if i == n / 2 and n == 3 else 0.0)), r, col, glow)
+
+## The CAMPAIGN path: one grave per mission along a winding path. Won graves carry their stars, the next
+## one glows (green eyes on its skull), locked ones are dark and chained. A tap (not a drag) on an open
+## grave plays that mission.
+class GravePath extends Control:
+	var kit
+	var cb: Callable
+	var prog := {}
+	var cur := 0
+	var t := 0.0
+	var _down := Vector2.ZERO
+	var _pressed := false
+	var _disc: Texture2D = null
+	var _tri_pts := PackedVector2Array()   # every star of the path, drawn in one triangle batch
+	var _tri_cols := PackedColorArray()
+
+	func setup(p_kit, p_cb: Callable) -> void:
+		kit = p_kit
+		cb = p_cb
+		mouse_filter = Control.MOUSE_FILTER_PASS
+
+	func rebuild(p: Dictionary, next_i: int) -> void:
+		prog = p
+		cur = next_i
+		queue_redraw()
+
+	func node_pos(i: int) -> Vector2:
+		return Vector2(130.0 + STEP * float(i), size.y * 0.56 + sin(float(i) * 0.9) * size.y * 0.14)
+
+	func _process(delta: float) -> void:
+		if is_visible_in_tree():
+			t += delta
+			queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if event.pressed:
+			_down = event.position
+			_pressed = true
+		elif _pressed:
+			_pressed = false
+			if event.position.distance_to(_down) > 14.0:
+				return   # a drag scrolled the path
+			for i in Campaign.count():
+				var r := Rect2(node_pos(i) + Vector2(-60, -110), Vector2(120, 150))
+				if r.has_point(event.position) and Campaign.is_open(prog, i):
+					cb.call(i)
+					return
+
+	## A soft-edged white disc, tinted per use: one cheap texture draw instead of a draw_circle
+	## (each draw_circle is its own GPU buffer, 60-110 us; CLAUDE.md draw-cost gotcha).
+	func disc() -> Texture2D:
+		if _disc == null:
+			var gr := Gradient.new()
+			gr.offsets = PackedFloat32Array([0.0, 0.94, 1.0])
+			gr.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+			var gt := GradientTexture2D.new()
+			gt.gradient = gr
+			gt.fill = GradientTexture2D.FILL_RADIAL
+			gt.fill_from = Vector2(0.5, 0.5)
+			gt.fill_to = Vector2(1.0, 0.5)
+			gt.width = 128
+			gt.height = 128
+			_disc = gt
+		return _disc
+
+	func _circle(c: Vector2, r: float, col: Color) -> void:
+		draw_texture_rect(disc(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+	func _star(c: Vector2, r: float, col: Color) -> void:
+		var tips := []
+		for j in 10:
+			tips.append(c + Vector2.from_angle(-PI / 2.0 + j * PI / 5.0) * (r if j % 2 == 0 else r * 0.45))
+		for j in 10:   # a fan of 10 triangles round the centre
+			_tri_pts.append_array(PackedVector2Array([c, tips[j], tips[(j + 1) % 10]]))
+			_tri_cols.append_array(PackedColorArray([col, col, col]))
+
+	func _draw() -> void:
+		var n := Campaign.count()
+		_tri_pts = PackedVector2Array()
+		_tri_cols = PackedColorArray()
+		var pts := PackedVector2Array()
+		for i in n:
+			pts.append(node_pos(i) + Vector2(0, 30))
+		var smooth := PackedVector2Array()
+		for i in range(n - 1):
+			for k in 8:
+				var f := float(k) / 8.0
+				smooth.append(Vector2(lerpf(pts[i].x, pts[i + 1].x, f), lerpf(pts[i].y, pts[i + 1].y, f * f * (3.0 - 2.0 * f))))
+		smooth.append(pts[n - 1])
+		draw_polyline(smooth, Color(0.05, 0.03, 0.05, 0.9), 34.0)
+		draw_polyline(smooth, Color("3a2a22"), 24.0)
+		var walked := mini(smooth.size(), cur * 8 + 1)
+		if walked > 1:
+			draw_polyline(smooth.slice(0, walked), Color("6a5440"), 12.0)
+		var font := get_theme_default_font()
+		for i in n:
+			_grave(font, i, node_pos(i))
+		if not _tri_pts.is_empty():
+			var idx := PackedInt32Array()
+			for k in _tri_pts.size():
+				idx.append(k)
+			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, _tri_pts, _tri_cols)
+
+	func _grave(font: Font, i: int, p: Vector2) -> void:
+		var open := Campaign.is_open(prog, i)
+		var st := Campaign.stars(prog, i)
+		var now := i == cur
+		var stone := Color("8a8a98") if open else Color("3a3a44")
+		if now:
+			var pulse := 0.5 + 0.5 * sin(t * 3.0)
+			_circle(p + Vector2(0, -40), 74.0, Color(0.5, 1.0, 0.4, 0.10 + 0.08 * pulse))
+		# a headstone: rounded top, darker rim, a mound in front
+		_circle(p + Vector2(0, 28), 52.0, Color("2a1d18"))
+		draw_rect(Rect2(p.x - 46, p.y - 70, 92, 98), stone.darkened(0.35))
+		_circle(p + Vector2(0, -70), 46.0, stone.darkened(0.35))
+		draw_rect(Rect2(p.x - 40, p.y - 66, 80, 92), stone)
+		_circle(p + Vector2(0, -66), 40.0, stone)
+		var txt := str(i + 1)
+		var fs := 40
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(font, p + Vector2(-w / 2.0, -42), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+				Color("1e1418") if open else Color(0.1, 0.1, 0.12))
+		if now:   # a little skull on top of the next grave, eyes glowing
+			var sc := p + Vector2(0, -122)
+			_circle(sc, 15.0, BONE)
+			for sx in [-1.0, 1.0]:
+				_circle(sc + Vector2(sx * 6.0, 1.0), 4.0, Color("1a0d0d"))
+				_circle(sc + Vector2(sx * 6.0, 1.0), 2.0 + sin(t * 4.0), Color(0.5, 1.0, 0.4))
+		if not open:   # chains across a locked grave
+			draw_line(p + Vector2(-44, -60), p + Vector2(44, 10), Color(0.5, 0.5, 0.55, 0.8), 4.0)
+			draw_line(p + Vector2(44, -60), p + Vector2(-44, 10), Color(0.5, 0.5, 0.55, 0.8), 4.0)
+		for k in 3:   # stars under the number
+			var c := p + Vector2((k - 1) * 24.0, -6.0)
+			_star(c, 10.0, Color(1.0, 0.8, 0.25) if k < st else Color(0.2, 0.18, 0.2, 0.7))
+		var nm := str(kit.tr(Campaign.mission(i)["name"]))
+		var nfs := 20
+		while nfs > 12 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > STEP - 16.0:
+			nfs -= 1
+		var nw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
+		draw_string_outline(font, p + Vector2(-nw / 2.0, 72), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 6, Color(0, 0, 0, 0.9))
+		draw_string(font, p + Vector2(-nw / 2.0, 72), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs,
+				BONE if open else Color(0.6, 0.58, 0.6))

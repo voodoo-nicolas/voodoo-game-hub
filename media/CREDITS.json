@@ -11728,6 +11728,50 @@
    "processed_by": "tools/death_maps.py"
   },
   {
+   "file": "games/death/maps/lantern_cliffs.png",
+   "what": "DEATH map Lantern Cliffs (ground mask + materials)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "games/death/maps/ossuary_steps.png",
+   "what": "DEATH map Ossuary Steps (ground mask + materials)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "games/death/maps/drowned_chapel.png",
+   "what": "DEATH map Drowned Chapel (ground mask + materials)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "games/death/maps/bell_tower.png",
+   "what": "DEATH map Bell Tower (ground mask + materials)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
    "file": "media/hub/game_art/death/tile.webp",
    "what": "Hub art for death / DEATH (tile 16:9): skeleton bust holding a grenade, red Death title, smoke",
    "source": "owner's AI art, sent in chat 2026-12-14 (reference/art/games/death_thumbnail_src.webp)",

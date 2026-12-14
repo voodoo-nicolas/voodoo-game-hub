@@ -236,7 +236,7 @@ func _consider_trap() -> void:
 ## Sudden death: the sea is close below: Soul Swap up to high ground.
 func _consider_escape() -> void:
 	var u: Dictionary = e.unit()
-	if not e.has_ammo("swap") or e.turn_no < e.SUDDEN_TURN - 1 or u["pos"].y < e.water_y - 70.0:
+	if not e.has_ammo("swap") or e.turn_no < e.sudden_turn - 1 or u["pos"].y < e.water_y - 70.0:
 		return
 	var spots: Array = e.terrain.spawn_spots(6, e.water_y - 160.0, 60.0, rng)
 	var top := Vector2.INF

@@ -1617,7 +1617,8 @@
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Path": [
-  "scripts\\games\\water_flow\\water_flow_carousel.gd"
+  "scripts\\games\\water_flow\\water_flow_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Pauldron": [
   "scripts\\games\\beached2\\beached2_castaway.gd"

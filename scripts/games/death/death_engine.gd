@@ -52,6 +52,11 @@ const PLANK_W := 9.0
 const MAPS := [
 	{"id": "bone_hill", "name": "Bone Hill", "path": "res://games/death/maps/bone_hill.png", "water": 930.0},
 	{"id": "twin_crypts", "name": "Twin Crypts", "path": "res://games/death/maps/twin_crypts.png", "water": 930.0},
+	# M2 (campaign; also in Options' map list)
+	{"id": "lantern_cliffs", "name": "Lantern Cliffs", "path": "res://games/death/maps/lantern_cliffs.png", "water": 930.0},
+	{"id": "ossuary_steps", "name": "Ossuary Steps", "path": "res://games/death/maps/ossuary_steps.png", "water": 930.0},
+	{"id": "drowned_chapel", "name": "Drowned Chapel", "path": "res://games/death/maps/drowned_chapel.png", "water": 930.0},
+	{"id": "bell_tower", "name": "Bell Tower", "path": "res://games/death/maps/bell_tower.png", "water": 930.0},
 ]
 
 ## kind: rocket (flies straight, wind pushes it, bursts on contact),
@@ -121,6 +126,8 @@ var hurt_active := false
 var events := []
 # M1
 var max_unlock := 99
+# M2
+var sudden_turn := SUDDEN_TURN   # a campaign mission may bring the rising sea sooner
 var mines := []          # set Bone Traps: {pos, arm, fuse (-1 waiting), owner}
 var target := Vector2.INF    # the tapped world point for "target" weapons (INF = none yet)
 var plank_deg := 0.0     # the Coffin Plank's tilt
@@ -130,9 +137,13 @@ var rope_climb := 0
 var fly_x := 0           # ... and while the Bat Wings are out
 var fly_up := false
 
-func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlock_upto: int = 99) -> bool:
+## team_cfg entries: name, cpu (0 = a person, 1-3 = computer level), side, color, and (M2, campaign)
+## "crew" (this team's size, else per_team) and "hp" (each skeleton's starting health, else 100).
+## opts (M2): "sudden" = the turn the sea starts rising (else SUDDEN_TURN).
+func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlock_upto: int = 99, opts: Dictionary = {}) -> bool:
 	events = []
 	max_unlock = unlock_upto
+	sudden_turn = int(opts.get("sudden", SUDDEN_TURN))
 	mines = []
 	if seed_ >= 0:
 		rng.seed = seed_
@@ -150,14 +161,23 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 		var c: Dictionary = team_cfg[i]
 		teams.append({"name": c.get("name", TEAM_NAMES[i % 4]), "cpu": int(c.get("cpu", 0)),
 				"side": int(c.get("side", i)), "color": int(c.get("color", i)), "next": 0, "ammo": _full_ammo()})
-	var spots := terrain.spawn_spots(team_cfg.size() * per_team, water_y, 150.0, rng)
+	var sizes := []
+	var total := 0
+	for c in team_cfg:
+		sizes.append(clampi(int(c.get("crew", per_team)), 1, 4))
+		total += sizes[-1]
+	var spots := terrain.spawn_spots(total, water_y, 150.0, rng)
 	spots.shuffle()
 	var k := 0
-	for n in per_team:
+	for n in 4:
 		for t in teams.size():
+			if n >= sizes[t]:
+				continue
 			var p: Vector2 = spots[k] if k < spots.size() else Vector2(200 + k * 120, 200)
 			k += 1
-			units.append(_new_unit(t, UNIT_NAMES[t % 4][n % 4], p))
+			var u := _new_unit(t, UNIT_NAMES[t % 4][n % 4], p)
+			u["hp"] = int(team_cfg[t].get("hp", 100))
+			units.append(u)
 	for u in units:
 		u["facing"] = 1 if u["pos"].x < terrain.w / 2.0 else -1
 	turn_team = rng.randi_range(0, teams.size() - 1)
@@ -202,7 +222,7 @@ func alive_in(t: int) -> int:
 	return n
 
 func sudden_death() -> bool:
-	return turn_no > SUDDEN_TURN
+	return turn_no > sudden_turn
 
 func is_cpu_turn() -> bool:
 	return phase in ["intro", "aim"] and teams[turn_team]["cpu"] > 0
@@ -618,8 +638,8 @@ func _end_turn() -> void:
 ## Everything has stopped: dead skeletons fall, a winner is checked, next turn.
 func _resolve() -> void:
 	# sudden death: the sea rises between turns and takes whoever it reaches
-	if turn_no >= SUDDEN_TURN:
-		if turn_no == SUDDEN_TURN:
+	if turn_no >= sudden_turn:
+		if turn_no == sudden_turn:
 			events.append({"t": "sudden"})
 		water_y -= RISE
 		events.append({"t": "rise", "y": water_y})
@@ -645,11 +665,25 @@ func _resolve() -> void:
 	_new_wind()
 	_begin_turn()
 
+## Sides take turns (M2: two foe crews on one side do not get twice the turns); a side
+## with several crews moves the one that has played least ("played", kept in the save).
 func _next_team() -> void:
-	for k in teams.size():
-		turn_team = (turn_team + 1) % teams.size()
-		if alive_in(turn_team) > 0:
-			return
+	var side := int(teams[turn_team]["side"])
+	var nxt := -1
+	for k in range(1, teams.size() + 1):
+		var t := (turn_team + k) % teams.size()
+		if alive_in(t) > 0 and int(teams[t]["side"]) != side:
+			nxt = t
+			break
+	if nxt < 0:   # only this side is left (the match is over anyway)
+		return
+	var best := nxt
+	for t in teams.size():
+		if alive_in(t) > 0 and teams[t]["side"] == teams[nxt]["side"] \
+				and int(teams[t].get("played", 0)) < int(teams[best].get("played", 0)):
+			best = t
+	turn_team = best
+	teams[turn_team]["played"] = int(teams[turn_team].get("played", 0)) + 1
 
 func _begin_turn() -> void:
 	var t: Dictionary = teams[turn_team]
@@ -1081,7 +1115,7 @@ func to_dict() -> Dictionary:
 		ms.append({"x": m["pos"].x, "y": m["pos"].y, "arm": m["arm"], "owner": m["owner"]})
 	return {"v": 1, "map": map_index, "teams": teams.duplicate(true), "units": us, "turn_team": turn_team,
 			"active": active, "wind": wind, "water": water_y, "weapon": weapon, "fuse": fuse, "turn_no": turn_no,
-			"mines": ms, "max_unlock": max_unlock, "plank_deg": plank_deg,
+			"mines": ms, "max_unlock": max_unlock, "plank_deg": plank_deg, "sudden": sudden_turn,
 			"solid": Marshalls.raw_to_base64(terrain.to_png()),
 			"scorch": Marshalls.raw_to_base64(terrain.scorch_png())}
 
@@ -1099,12 +1133,14 @@ func from_dict(d: Dictionary) -> bool:
 		t["side"] = int(t["side"])
 		t["color"] = int(t["color"])
 		t["next"] = int(t["next"])
+		t["played"] = int(t.get("played", 0))
 		var am: Dictionary = t.get("ammo", _full_ammo())   # M0 saves have none: a full stock
 		for k in am:
 			am[k] = int(am[k])
 		t["ammo"] = am
 	max_unlock = int(d.get("max_unlock", 99))
 	plank_deg = float(d.get("plank_deg", 0.0))
+	sudden_turn = int(d.get("sudden", SUDDEN_TURN))
 	mines = []
 	for m in d.get("mines", []):
 		mines.append({"pos": Vector2(float(m["x"]), float(m["y"])), "arm": float(m["arm"]), "fuse": -1.0, "owner": int(m["owner"])})

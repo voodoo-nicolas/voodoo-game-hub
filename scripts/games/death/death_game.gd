@@ -25,6 +25,10 @@ extends Control
 ## Coffin Plank): tap the world to put the marker, then 🔥. On the Chain
 ## Hook: ◀ ▶ swing, ▲ ▼ climb, 🔥 or ⤴ lets go. Bat Wings: ▲ flaps, ◀ ▶
 ## steer, 🔥 folds them. ⟳ tilts the plank (PC: R).
+## M2 (2026-12-14): the campaign (death_campaign.gd): 12 missions on six maps,
+## each hands out its weapons and opens on a card naming the new ones; 1-3 stars
+## for the skeletons you bring home; progress in user://death_campaign.json,
+## mirrored to the account (CloudSave). Landing: PLAY / CAMPAIGN / BATTLE.
 
 const DeathEngine = preload("res://scripts/games/death/death_engine.gd")
 const DeathAI = preload("res://scripts/games/death/death_ai.gd")
@@ -36,6 +40,8 @@ const HomeKit = preload("res://scripts/games/death/home_kit.gd")
 const Icons = preload("res://scripts/games/death/death_icons.gd")
 const Carousel = preload("res://scripts/games/death/death_carousel.gd")
 const SoundLib = preload("res://scripts/games/death/sound_lib.gd")
+const Campaign = preload("res://scripts/games/death/death_campaign.gd")
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"   # STANDARDS §18; APK-side, load() guarded
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SAVE_PATH := "user://death_save.json"
 const PREFS_PATH := "user://death_prefs.json"
@@ -51,7 +57,11 @@ var sky: Node2D
 var hud: Control
 var touch: Control
 var started := false
-var mode := "cpu"            # cpu / local
+var mode := "cpu"            # cpu / local / campaign
+var mission := -1            # campaign mission index (mode "campaign")
+var pending_mission := -1    # the mission the CAMPAIGN screen picked
+var progress := {}           # campaign stars (death_campaign.gd)
+var cloud = null
 var cpu_level := 2
 var crew := 3
 var map_choice := -1         # -1 = random
@@ -93,6 +103,12 @@ var banner_t := 0.0
 var tray: PanelContainer
 var over_panel: PanelContainer
 var lbl_over: Label
+var stars_won := -1          # the result's stars (-1 = none shown)
+var stars_ctl: Control
+var btn_again: Button
+var btn_next: Button
+var intro_card: PanelContainer
+var intro_box: VBoxContainer
 var controls := []           # buttons hidden on the computer's turn
 var lbl_cpu: Label
 
@@ -102,7 +118,12 @@ func _ready() -> void:
 	engine = DeathEngine.new()
 	ai = DeathAI.new()
 	_load_prefs()
+	progress = Campaign.load_progress()
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("death", Campaign.PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	_new_match_quiet()
 
 func _notification(what: int) -> void:
@@ -146,6 +167,7 @@ func _build_ui() -> void:
 		"subtitle": "Skeleton crews. Destructible graveyards. Mind the wind.",
 		# "logo": _draw_home_logo,  (off: the carousel Landing shows the owner's picture, title painted in)
 		"modes": [
+			{"text": "💀 Campaign", "row": "Campaign", "key": "campaign", "action": _start_campaign},
 			{"text": "🤖 Easy", "row": "vs Computer", "key": "cpu1", "action": _start_cpu.bind(1)},
 			{"text": "🤖 Normal", "row": "vs Computer", "key": "cpu2", "action": _start_cpu.bind(2)},
 			{"text": "🤖 Hard", "row": "vs Computer", "key": "cpu3", "action": _start_cpu.bind(3)},
@@ -154,6 +176,8 @@ func _build_ui() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
+		"campaign": _campaign_info,         # the CAMPAIGN screen (death_carousel.gd) reads progress here ...
+		"pick_mission": _pick_mission,      # ... and picks a mission before starting mode "campaign"
 		"board": "Wins",
 		"extra": _add_setup,
 		"options": _add_options,           # crew size + map: ⚙ Options on the carousel
@@ -174,6 +198,8 @@ func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d is Dictionary and str(d.get("mode", "cpu")) == "local":
 		return tr("2 Players")
+	if d is Dictionary and str(d.get("mode", "cpu")) == "campaign":
+		return _mission_line(int(d.get("mission", 0)))
 	var lv := int(d.get("level", 2)) if d is Dictionary else 2
 	return tr("vs Computer · %s") % tr(LEVELS[clampi(lv, 1, 3)])
 
@@ -291,17 +317,36 @@ func _build_hud() -> void:
 	lbl_over.add_theme_font_size_override("font_size", 36)
 	lbl_over.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ob.add_child(lbl_over)
+	stars_ctl = Control.new()
+	stars_ctl.custom_minimum_size = Vector2(0, 64)
+	stars_ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stars_ctl.draw.connect(_draw_stars)
+	ob.add_child(stars_ctl)
+	btn_next = Button.new()
+	btn_next.text = tr("▶ Next mission")
+	btn_next.custom_minimum_size = Vector2(320, 70)
+	btn_next.add_theme_color_override("font_color", Color(0.6, 1, 0.6))
+	btn_next.pressed.connect(_next_mission)
+	ob.add_child(btn_next)
 	var again := Button.new()
 	again.text = tr("▶ Play again")
 	again.custom_minimum_size = Vector2(320, 70)
 	again.add_theme_color_override("font_color", Color(0.6, 1, 0.6))
 	again.pressed.connect(_restart)
 	ob.add_child(again)
+	btn_again = again
 	var hb := Button.new()
 	hb.text = tr("🏠 Home")
 	hb.custom_minimum_size = Vector2(320, 64)
 	hb.pressed.connect(_go_home)
 	ob.add_child(hb)
+	# campaign: the mission's opening card (what's new), tap to fight
+	intro_card = PanelContainer.new()
+	intro_card.visible = false
+	hud.add_child(intro_card)
+	intro_box = VBoxContainer.new()
+	intro_box.add_theme_constant_override("separation", 10)
+	intro_card.add_child(intro_box)
 
 ## A weapon icon drawn at the left of a button (w "" = the current weapon).
 func _icon_in(b: Button, w: String) -> void:
@@ -385,8 +430,12 @@ func _layout() -> void:
 		(tray_buttons[w] as Button).custom_minimum_size = cell
 	tray.reset_size()
 	tray.position = Vector2(size.x / 2.0 - (cell.x * 4.0 + 24.0 + 16.0) / 2.0, s.position.y + 64)
-	over_panel.position = size / 2.0 - Vector2(190, 140)
 	over_panel.custom_minimum_size = Vector2(380, 0)
+	over_panel.reset_size()
+	over_panel.position = (size - over_panel.size) / 2.0
+	intro_card.custom_minimum_size = Vector2(minf(640.0, s.size.x - 48.0), 0)
+	intro_card.reset_size()
+	intro_card.position = Vector2((size.x - intro_card.size.x) / 2.0, maxf(s.position.y + 8.0, (size.y - intro_card.size.y) / 2.0))
 	zoom = clampf(size.y / 640.0, 0.55, 2.2) if zoom == 1.0 else zoom
 
 # -- setup + starting ---------------------------------------------------------
@@ -435,8 +484,17 @@ func _add_options(body: Control) -> void:
 		l.text = r[0]
 		l.add_theme_font_size_override("font_size", 28)
 		body.add_child(l)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
+		var row: Container
+		if r[1].size() > 4:   # the map list (7 since M2): rows of 4
+			var g := GridContainer.new()
+			g.columns = 4
+			g.add_theme_constant_override("h_separation", 12)
+			g.add_theme_constant_override("v_separation", 12)
+			row = g
+		else:
+			var hb := HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 12)
+			row = hb
 		body.add_child(row)
 		var group := ButtonGroup.new()
 		for i in r[1].size():
@@ -496,11 +554,127 @@ func _start_local() -> void:
 	_start_match("local", 0, true)
 
 func _restart() -> void:
-	_start_match(mode, cpu_level, true)
+	if mode == "campaign":
+		_start_mission(mission)
+	else:
+		_start_match(mode, cpu_level, true)
+
+# -- campaign ---------------------------------------------------------------------
+func _campaign_info() -> Dictionary:
+	return {"progress": progress, "next": Campaign.next_mission(progress)}
+
+func _pick_mission(i: int) -> void:
+	pending_mission = i
+
+func _start_campaign() -> void:
+	var i := pending_mission if pending_mission >= 0 else Campaign.next_mission(progress)
+	pending_mission = -1
+	_start_mission(i)
+
+func _next_mission() -> void:
+	_start_mission(mini(mission + 1, Campaign.count() - 1))
+
+func _start_mission(i: int) -> void:
+	var m := Campaign.mission(i)
+	mode = "campaign"
+	mission = clampi(i, 0, Campaign.count() - 1)
+	cpu_level = 2
+	engine.new_match(int(m["map"]), Campaign.team_cfg(mission, tr("Bone Brigade"), [tr("Rattlebones"), tr("Crypt Kickers")]),
+			int(m["crew"]), int(m["seed"]), int(m["unlock"]), Campaign.opts(mission))
+	_match_ready(true)
+	_show_intro()
+
+## "Mission 3 · Lantern Cliffs"
+func _mission_line(i: int) -> String:
+	return tr("Mission %d · %s") % [i + 1, tr(Campaign.mission(i)["name"])]
+
+func _show_intro() -> void:
+	for c in intro_box.get_children():
+		c.queue_free()
+	var m := Campaign.mission(mission)
+	var head := Label.new()
+	head.text = tr("MISSION %d") % (mission + 1)
+	head.add_theme_font_size_override("font_size", 24)
+	head.add_theme_color_override("font_color", Color("e8343a").lightened(0.2))
+	intro_box.add_child(head)
+	var nm := Label.new()
+	nm.text = tr(m["name"])
+	nm.add_theme_font_size_override("font_size", 44)
+	intro_box.add_child(nm)
+	var br := Label.new()
+	br.text = tr(m["brief"])
+	br.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	br.add_theme_font_size_override("font_size", 22)
+	intro_box.add_child(br)
+	var news: Array = m["new"]
+	if not news.is_empty():
+		var nl := Label.new()
+		nl.text = tr("NEW")
+		nl.add_theme_font_size_override("font_size", 22)
+		nl.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
+		intro_box.add_child(nl)
+		var grid := GridContainer.new()
+		grid.columns = 2 if news.size() > 1 else 1
+		grid.add_theme_constant_override("h_separation", 18)
+		grid.add_theme_constant_override("v_separation", 8)
+		intro_box.add_child(grid)
+		for w in news:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			var ic := Control.new()
+			ic.custom_minimum_size = Vector2(48, 44)
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ic.set_meta("w", w)
+			ic.draw.connect(_draw_icon.bind(ic))
+			row.add_child(ic)
+			var wl := Label.new()
+			wl.text = tr(DeathEngine.WEAPONS[w]["name"])
+			wl.add_theme_font_size_override("font_size", 24)
+			row.add_child(wl)
+			grid.add_child(row)
+	var go := Button.new()
+	go.text = tr("▶ Fight!")
+	go.custom_minimum_size = Vector2(0, 72)
+	go.focus_mode = Control.FOCUS_NONE
+	go.add_theme_font_size_override("font_size", 30)
+	go.add_theme_color_override("font_color", Color(0.6, 1, 0.6))
+	go.pressed.connect(_close_intro)
+	intro_box.add_child(go)
+	intro_card.visible = true
+	tray.visible = false
+	call_deferred("_layout")
+
+func _close_intro() -> void:
+	intro_card.visible = false
+
+## Three stars, the earned ones gold (drawn: no star glyphs needed in the font).
+func _draw_stars() -> void:
+	var c := stars_ctl.size / 2.0
+	for i in 3:
+		var p := c + Vector2((i - 1) * 70.0, 0.0)
+		var pts := PackedVector2Array()
+		for k in 10:
+			var r := 28.0 if k % 2 == 0 else 12.0
+			pts.append(p + Vector2.from_angle(-PI / 2.0 + k * PI / 5.0) * r)
+		var col := Color(1.0, 0.8, 0.25) if i < stars_won else Color(0.3, 0.3, 0.36)
+		stars_ctl.draw_colored_polygon(pts, col)
+
+## CloudSave: progress = the stars earned in all.
+func _progress_score(d: Dictionary) -> int:
+	var n := 0
+	var st = d.get("stars", {})
+	if st is Dictionary:
+		for k in st:
+			n += int(st[k])
+	return n
+
+func _on_cloud_progress() -> void:
+	progress = Campaign.load_progress()
 
 func _start_match(m: String, level: int, real: bool) -> void:
 	mode = m
 	cpu_level = level
+	mission = -1
 	var mi := map_choice if map_choice >= 0 else randi() % DeathEngine.MAPS.size()
 	var cfg := [{"name": tr("Bone Brigade"), "cpu": 0, "side": 0, "color": 0},
 			{"name": tr("Grave Diggers") if m == "local" else tr("Rattlebones"), "cpu": level if m == "cpu" else 0, "side": 1, "color": 1}]
@@ -508,6 +682,10 @@ func _start_match(m: String, level: int, real: bool) -> void:
 		cfg[0]["cpu"] = 2
 		cfg[1]["cpu"] = 2
 	engine.new_match(mi, cfg, crew)
+	_match_ready(real)
+
+## After a new match is set up: the view, the HUD and the save.
+func _match_ready(real: bool) -> void:
 	if view.engine == null:
 		view.setup(engine, get_theme_default_font())
 	else:
@@ -515,6 +693,11 @@ func _start_match(m: String, level: int, real: bool) -> void:
 	started = real
 	result_done = false
 	over_panel.visible = false
+	intro_card.visible = false
+	stars_won = -1
+	stars_ctl.visible = false
+	btn_next.visible = false
+	btn_again.text = tr("▶ Play again")
 	tray.visible = false
 	charging = false
 	cpu_state = ""
@@ -533,6 +716,10 @@ func _load_saved_game() -> void:
 		return
 	mode = d.get("mode", "cpu")
 	cpu_level = int(d.get("level", 2))
+	mission = int(d.get("mission", -1))
+	if mode == "campaign" and mission < 0:
+		mode = "cpu"
+
 	crew = int(d.get("crew", crew))
 	view.rebuild()
 	started = true
@@ -546,7 +733,7 @@ func _load_saved_game() -> void:
 func _save_game() -> void:
 	if not started or result_done or snapshot.is_empty():
 		return
-	SaveUtil.write(SAVE_PATH, {"engine": snapshot, "mode": mode, "level": cpu_level, "crew": crew})
+	SaveUtil.write(SAVE_PATH, {"engine": snapshot, "mode": mode, "level": cpu_level, "crew": crew, "mission": mission})
 
 func _on_pause() -> void:
 	held.clear()
@@ -560,7 +747,7 @@ func _go_home() -> void:
 
 # -- helps ----------------------------------------------------------------------
 func _help_patch() -> bool:
-	if mode != "cpu" or not engine.can_act() or engine.is_cpu_turn():
+	if mode == "local" or not engine.can_act() or engine.is_cpu_turn():
 		return false
 	var u: Dictionary = engine.unit()
 	u["hp"] = mini(u["hp"] + 30, 130)
@@ -571,6 +758,10 @@ func _help_patch() -> bool:
 # -- per frame -------------------------------------------------------------------
 func _process(dt: float) -> void:
 	if engine.teams.is_empty():
+		return
+	if intro_card.visible:   # the mission card waits for ▶ Fight!
+		view.tick(dt)
+		_camera(dt)
 		return
 	_player_input(dt)
 	_cpu_turn(dt)
@@ -617,7 +808,7 @@ func _on_event(ev: Dictionary) -> void:
 		"fire":
 			_sound("fire_" + str(ev["w"]))
 		"death":
-			if started and mode == "cpu" and engine.teams[engine.units[ev["u"]]["team"]]["side"] != 0 and info:
+			if started and mode != "local" and engine.teams[engine.units[ev["u"]]["team"]]["side"] != 0 and info:
 				info.add("Skeletons buried")
 		"over":
 			_on_over(ev["winner"])
@@ -670,17 +861,46 @@ func _on_over(w: int) -> void:
 				break
 	lbl_over.text = text
 	over_panel.visible = started
+	if started and mode == "campaign":
+		_campaign_result(w)   # progress is kept even on an app without GameInfo
 	if not started or info == null:
 		if not started:
 			_new_match_quiet_later()
 		return
-	_sound("lose" if mode == "cpu" and w != 0 else "win")
-	if mode == "cpu":
+	_sound("lose" if mode != "local" and w != 0 else "win")
+	if mode == "campaign":
+		info.result("draw" if w == -1 else ("win" if w == 0 else "loss"))
+	elif mode == "cpu":
 		info.result("draw" if w == -1 else ("win" if w == 0 else "loss"))
 		if w == 0:
 			info.add("Wins (%s)" % LEVELS[cpu_level])
 	else:
 		info.add("2-player games")
+
+## A mission ends: stars for a win, the next mission opens, the cloud copy follows.
+func _campaign_result(w: int) -> void:
+	if w != 0:
+		lbl_over.text = tr("Mission lost")
+		btn_again.text = tr("▶ Try again")
+		return
+	var m := Campaign.mission(mission)
+	var st := Campaign.stars_for(engine.alive_in(0), int(m["crew"]))
+	lbl_over.text = tr("Mission won!")
+	stars_won = st
+	stars_ctl.visible = true
+	stars_ctl.queue_redraw()
+	if Campaign.record(progress, mission, st):
+		Campaign.save_progress(progress)
+		if cloud:
+			cloud.saved()
+			cloud.report_completion(Campaign.won(progress), Campaign.count())
+	if info:
+		info.high("Missions won", Campaign.won(progress))
+		info.high("Mission stars", Campaign.total_stars(progress))
+		if st == 3:
+			info.add("Flawless missions")
+	btn_next.visible = mission + 1 < Campaign.count()
+	call_deferred("_layout")
 
 func _new_match_quiet_later() -> void:
 	var t := create_tween()

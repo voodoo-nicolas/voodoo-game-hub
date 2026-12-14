@@ -8,16 +8,21 @@ extends SceneTree
 ## Scatter, Soul Seeker, Raven Swarm, Tombstone Drop, Bone Trap, Shovel,
 ## Chain Hook, Bat Wings, Soul Swap, Coffin Plank), ammo running out, and a
 ## save with set traps; the computer matches report which weapons it used.
+## M2: the campaign's data (maps, unlock levels, NEW weapons), progress and
+## stars, sides taking turns with two foe crews, and every mission played
+## computer-vs-computer to its end.
 ##   godot --headless --path . --script res://tools/test_death.gd
 
 var Engine_: GDScript = load("res://scripts/games/death/death_engine.gd")
 var AI: GDScript = load("res://scripts/games/death/death_ai.gd")
+var Camp: GDScript = load("res://scripts/games/death/death_campaign.gd")
 
 var fails := 0
 var think_total := 0.0
 var thinks := 0
 var used := {}
 var m1_done := false      # a script error inside _test_m1 stops it early: that must fail too
+var m2_done := false
 
 func _check(ok: bool, what: String) -> void:
 	if not ok:
@@ -36,8 +41,12 @@ func _init() -> void:
 	var turns_total := 0
 	var t0 := Time.get_ticks_msec()
 	for m in Engine_.new().MAPS.size():
-		for seed_ in [1, 2]:
+		for seed_ in ([1, 2] if m < 2 else [1]):
 			turns_total += _play(m, seed_)
+	_test_campaign_data()
+	for i in Camp.count():
+		turns_total += _play_mission(i)
+	_check(m2_done, "campaign tests ran to the end")
 	print("weapons the computer used: ", used)
 	print("matches done, %d turns in %d ms; computer thinks %.0f ms a turn on average" % [turns_total, Time.get_ticks_msec() - t0, think_total / maxi(1, thinks)])
 	print("DEATH TEST: %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])
@@ -90,10 +99,84 @@ func _test_walk_and_save() -> void:
 func _play(map_i: int, seed_: int) -> int:
 	var e = Engine_.new()
 	e.new_match(map_i, [{"cpu": 3}, {"cpu": 1 + seed_ % 3}], 3, seed_)
+	var n := _run_match(e, "map %d seed %d" % [map_i, seed_])
+	return n
+
+## Campaign mission i, the player's crew played by the computer (Normal).
+func _play_mission(i: int) -> int:
+	var e = Engine_.new()
+	var m: Dictionary = Camp.mission(i)
+	var cfg: Array = Camp.team_cfg(i, "Bone Brigade", ["Rattlebones", "Crypt Kickers"])
+	cfg[0]["cpu"] = 2
+	_check(e.new_match(int(m["map"]), cfg, int(m["crew"]), int(m["seed"]), int(m["unlock"]), Camp.opts(i)), "mission %d loads" % (i + 1))
+	var want := int(m["crew"])
+	for f in m["foes"]:
+		want += int(f["crew"])
+	_check(e.units.size() == want, "mission %d: %d skeletons (got %d)" % [i + 1, want, e.units.size()])
+	for u in e.units:
+		_check(u["pos"].y < e.water_y, "mission %d: spawned above water" % (i + 1))
+		if u["team"] > 0:
+			_check(u["hp"] == int(m["foes"][u["team"] - 1].get("hp", 100)), "mission %d: foe health" % (i + 1))
+	_check(e.sudden_turn == int(m.get("sudden", e.SUDDEN_TURN)), "mission %d: sudden death turn" % (i + 1))
+	for w in e.WEAPON_ORDER:
+		_check(e.unlocked(w) == (int(e.WEAPONS[w]["unlock"]) <= int(m["unlock"])), "mission %d: %s unlocked right" % [i + 1, w])
+	return _run_match(e, "mission %d (%s)" % [i + 1, m["name"]])
+
+func _test_campaign_data() -> void:
+	var e = Engine_.new()
+	_check(Camp.count() == 12, "12 missions")
+	var last_unlock := -1
+	var announced := {}
+	for i in Camp.count():
+		var m: Dictionary = Camp.mission(i)
+		_check(int(m["map"]) >= 0 and int(m["map"]) < e.MAPS.size(), "mission %d map exists" % (i + 1))
+		_check(int(m["unlock"]) >= last_unlock, "mission %d: unlocks never go back" % (i + 1))
+		last_unlock = int(m["unlock"])
+		for w in m["new"]:
+			_check(int(e.WEAPONS[w]["unlock"]) <= int(m["unlock"]) and not announced.has(w), "mission %d: NEW %s is handed out here first" % [i + 1, w])
+			announced[w] = true
+		for w in e.WEAPON_ORDER:   # every weapon this mission hands out was announced by now (Shove / Skip: basic)
+			if int(e.WEAPONS[w]["unlock"]) <= int(m["unlock"]) and not w in ["shove", "skip"]:
+				_check(announced.has(w), "mission %d: %s announced before or at its first mission" % [i + 1, w])
+	_check(last_unlock >= 7, "the campaign hands out every weapon")
+	# progress
+	var p := {"stars": {}}
+	_check(Camp.next_mission(p) == 0 and Camp.is_open(p, 0) and not Camp.is_open(p, 1), "only mission 1 open at first")
+	_check(Camp.record(p, 0, 2) and not Camp.record(p, 0, 1) and Camp.stars(p, 0) == 2, "best stars kept")
+	_check(Camp.next_mission(p) == 1 and Camp.is_open(p, 1) and not Camp.is_open(p, 2), "a win opens the next mission")
+	_check(Camp.record(p, 0, 3) and Camp.total_stars(p) == 3 and Camp.won(p) == 1, "star totals")
+	_check(Camp.stars_for(3, 3) == 3 and Camp.stars_for(2, 3) == 2 and Camp.stars_for(1, 3) == 1 and Camp.stars_for(1, 2) == 2, "stars for crews home")
+	var p2 = JSON.parse_string(JSON.stringify(p))
+	_check(Camp.stars(p2, 0) == 3, "progress survives JSON")
+	# two foe crews: sides take turns, the save keeps who has played
+	var cfg: Array = Camp.team_cfg(8, "A", ["B", "C"])
+	_check(cfg.size() == 3 and cfg[1]["side"] == 1 and cfg[2]["side"] == 1 and cfg[2]["color"] == 2, "two foe crews on one side")
+	for c in cfg:
+		c["cpu"] = 2
+	e.new_match(2, cfg, 2, 909)
+	var sides := []
+	var teams_seen := {}
+	for k in 6:
+		sides.append(e.teams[e.turn_team]["side"])
+		teams_seen[e.turn_team] = true
+		e._next_team()
+	var alt := true
+	for k in range(1, sides.size()):
+		alt = alt and sides[k] != sides[k - 1]
+	_check(alt, "sides take turns with two foe crews (%s)" % str(sides))
+	_check(teams_seen.size() == 3, "both foe crews get turns")
+	var e2 = Engine_.new()
+	e.sudden_turn = 12
+	_check(e2.from_dict(JSON.parse_string(JSON.stringify(e.to_dict()))) and e2.sudden_turn == 12 and e2.teams.size() == 3, "3-crew save restores")
+	m2_done = true
+
+## Steps a computer-vs-computer match to its end with the checks; returns the turns.
+func _run_match(e, label: String) -> int:
 	var ai = AI.new()
+	var last_side := -1
 	var hp := {}
 	for i in e.units.size():
-		hp[i] = 100
+		hp[i] = e.units[i]["hp"]
 	var dead := {}
 	var state := ""
 	var plan := {}
@@ -129,6 +212,9 @@ func _play(map_i: int, seed_: int) -> int:
 			if ev["t"] == "turn":
 				state = ""
 				_check(e.unit().is_empty() or e.unit()["alive"], "active skeleton alive")
+				var sd: int = e.teams[e.turn_team]["side"]
+				_check(sd != last_side, "%s: sides take turns" % label)
+				last_side = sd
 		for i in e.units.size():
 			var u: Dictionary = e.units[i]
 			_check(maxi(0, u["hp"]) <= hp[i], "health never rises")
@@ -137,8 +223,8 @@ func _play(map_i: int, seed_: int) -> int:
 				_check(not u["alive"], "dead stay dead")
 			if not u["alive"]:
 				dead[i] = true
-	_check(e.phase == "over", "match on map %d seed %d ends (turn %d)" % [map_i, seed_, e.turn_no])
-	print("map %d seed %d: %d turns, winner side %d, %d buried" % [map_i, seed_, e.turn_no, e.winner, dead.size()])
+	_check(e.phase == "over", "%s ends (turn %d)" % [label, e.turn_no])
+	print("%s: %d turns, winner side %d, %d buried" % [label, e.turn_no, e.winner, dead.size()])
 	return e.turn_no
 
 # -- M1 weapons and tools -----------------------------------------------------------
