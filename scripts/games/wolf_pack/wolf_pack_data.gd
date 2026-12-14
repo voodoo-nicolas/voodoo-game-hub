@@ -80,6 +80,11 @@ const SPECIES := {
 		"hold_weak": 3.2, "hold": 5.0, "kick": 14.0, "alert": 520.0, "herd": true},
 	"bison": {"name": "Bison", "speed": 350.0, "stam": 220.0, "stam_weak": 110.0, "hp": 220.0, "hp_weak": 140.0,
 		"hold_weak": 6.0, "hold": 9.0, "kick": 26.0, "alert": 380.0, "herd": true},
+	# Small game (2026-12-13, owner: "allow eating small game for food"; "in the beginning, hunting alone is
+	# difficult, really, small game, fish, rabbits"): one bite takes it, it feeds one wolf a little, it does not
+	# count as a kill for the pack. "small" = no hold, no kick; "food" = hunger given.
+	"rabbit": {"name": "Rabbit", "speed": 430.0, "stam": 45.0, "stam_weak": 30.0, "hp": 10.0, "hp_weak": 8.0,
+		"hold_weak": 0.2, "hold": 0.2, "kick": 0.0, "alert": 330.0, "herd": false, "small": true, "food": 14.0},
 	# Wild horses (2026-12-13): the fastest prey with the longest wind, and wary. A pack job.
 	"horse": {"name": "Wild Horse", "speed": 500.0, "stam": 150.0, "stam_weak": 60.0, "hp": 120.0, "hp_weak": 70.0,
 		"hold_weak": 3.4, "hold": 5.4, "kick": 18.0, "alert": 600.0, "herd": true},
@@ -126,6 +131,25 @@ const ROLE_ORDER := ["leader", "chaser", "attacker", "scout"]
 
 # ---------- campaign maps ----------
 const MAPS := {
+	# The open world (owner 2026-12-13: "ONE map, that grows and grows... a den, central"). First slice: the
+	# home valley round the den and the Westwood behind a ridge, opened by marking its pass. "regions": land
+	# that is closed until its pass is marked; "fish": pools (moved to the nearest water); "ridge" / "lakes" /
+	# "trail_more": for the terrain builder, in fractions of the map.
+	"home": {"name": "Stonewater", "w": 8192, "h": 4608, "seed": 77, "type": "hills",
+		"den": Vector2(5200, 2500), "landmark": Vector2(4600, 1900),
+		"herds": [{"at": Vector2(6800, 1500), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(5600, 2950), "n": 3, "sp": "rabbit", "weak": 1},
+			{"at": Vector2(4750, 2750), "n": 3, "sp": "rabbit", "weak": 1}, {"at": Vector2(6200, 1750), "n": 3, "sp": "rabbit", "weak": 1},
+			{"at": Vector2(7200, 3300), "n": 6, "sp": "elk", "weak": 2}, {"at": Vector2(6000, 800), "n": 4, "sp": "horse", "weak": 1},
+			{"at": Vector2(1500, 1500), "n": 7, "sp": "elk", "weak": 2}, {"at": Vector2(1200, 3300), "n": 5, "sp": "deer", "weak": 2},
+			{"at": Vector2(800, 2300), "n": 4, "sp": "bison", "weak": 1}, {"at": Vector2(2200, 3000), "n": 3, "sp": "rabbit", "weak": 1}],
+		"mud": [],
+		"posts": [Vector2(5800, 3300), Vector2(6600, 2400), Vector2(4200, 3200), Vector2(5400, 1300), Vector2(7300, 900),
+			Vector2(2000, 2000), Vector2(1300, 2800), Vector2(800, 1200)],
+		"rivals": [{"at": Vector2(700, 3700), "n": 2}],
+		"fish": [Vector2(5750, 2000), Vector2(6400, 3000), Vector2(3600, 1200)],
+		"regions": [{"id": "west", "name": "Westwood", "rect": Rect2(0, 0, 2900, 4608), "pass": Vector2(3020, 2400)}],
+		"ridge": {"x": 0.354, "gap": 0.52}, "lakes": [{"c": Vector2(5750, 2000), "r": Vector2(230, 207)}],
+		"trail_more": [Vector2(0.369, 0.52), Vector2(0.2, 0.45)]},
 	"valley": {"name": "Stonewater Valley", "w": 4096, "h": 3072, "seed": 11, "type": "hills",
 		"den": Vector2(700, 2500), "landmark": Vector2(2100, 1500),
 		"herds": [{"at": Vector2(3000, 900), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(3300, 2200), "n": 8, "sp": "elk", "weak": 2}, {"at": Vector2(1900, 600), "n": 5, "sp": "horse", "weak": 2}],
@@ -542,6 +566,56 @@ const MISSIONS := [
 
 ## Act names for the Campaign card.
 const ACTS := {1: "I · The Pup", 2: "II · The Scout", 3: "III · The Pack", 4: "IV · The Challenge", 5: "V · The Alpha", 6: "VI · The Elder"}
+
+# ---------- the open world ----------
+## Roaming has no goal of its own: Sable, waiting at Howl Point, hands out the tasks below one after another.
+const WORLD_MISSION := {"id": "world", "map": "home", "title": "Stonewater", "free": true, "hunger": 70,
+	"intro": "", "brief": "", "outro": "", "objectives": [], "par": 0, "reward": 0}
+
+## Sable's tasks, in order. "rank": the rank the wolf holds once the task is done (the pack grows with it).
+## The first one is the lesson (owner: "the first mission should explain the UI, the gameplay").
+const WORLD_TASKS := [
+	{"id": "w1", "title": "First Steps", "rank": 0, "reward": 40, "orders": [
+		{"k": "go", "at": Vector2(5450, 2250), "r": 200.0, "text": "Sable: come, little one. Move, and follow me."},
+		{"k": "go", "at": Vector2(5650, 2080), "r": 230.0, "text": "Sable: now run! Hold Sprint. The green bar is your energy: it fills again when you slow down."},
+		{"k": "drink", "text": "Sable: the blue bar is thirst. Stand in the water and drink."},
+		{"k": "sense", "text": "Sable: now press Sense. The colour on the air leads to food."},
+		{"k": "bite", "n": 1, "sp": "rabbit", "text": "Sable: a rabbit! Creep close with Sneak, then press Bite / Jump to leap on it. The orange bar is hunger."},
+		{"k": "howlpoint", "text": "Sable: up to Howl Point with me, and howl. The pack always answers, and shows you where it is."},
+		{"k": "mark", "n": 1, "text": "Sable: last lesson. Walk up to a scent post to mark it. Marked land is ours."}]},
+	{"id": "w2", "title": "The Fishing Pool", "rank": 1, "reward": 50, "orders": [
+		{"k": "fish", "n": 2, "text": "Sable: fish rise where the water ripples. Stand in the ripples and Bite."},
+		{"k": "bite", "n": 2, "sp": "rabbit", "text": "Sable: two more rabbits. A wolf that feeds itself is half grown."},
+		{"k": "den", "text": "Sable: home to the den. Tomorrow you scout for us."}]},
+	{"id": "w3", "title": "Eyes of the Pack", "rank": 1, "reward": 60, "orders": [
+		{"k": "spot", "more": 2, "text": "Sable: find two herds for the pack. Sense shows the way."},
+		{"k": "report", "text": "Sable: come back to the den and howl to report."},
+		{"k": "bite", "n": 1, "text": "Sable: well found! Now hunt with us: hold Bite on a tired one."},
+		{"k": "feed", "text": "Sable: eat. Stay by the kill while the pack feeds."}]},
+	{"id": "w4", "title": "The West Pass", "rank": 2, "reward": 80, "orders": [
+		{"k": "pass", "region": "west", "text": "Sable: beyond the ridge lies the Westwood. Find the pass and mark it."},
+		{"k": "spot", "more": 1, "text": "Sable: new land, new herds. Find one in the Westwood."},
+		{"k": "howlpoint", "text": "Sable: tell the valley. Howl from Howl Point."}]},
+	{"id": "w5", "title": "Westwood Hunt", "rank": 2, "reward": 100, "orders": [
+		{"k": "flank", "side": 1, "r": 200.0, "text": "Sable: flank wide on the left! I push from the front."},
+		{"k": "bite", "n": 1, "text": "Sable: now! Take the one that turns."},
+		{"k": "feed", "text": "Sable: eat. Stay by the kill while the pack feeds."},
+		{"k": "rivals", "n": 2, "text": "Sable: strangers in our new wood. Drive them off!"},
+		{"k": "den", "text": "Sable: good. Now home to the den."}]},
+]
+
+static func world_task(id: String) -> Dictionary:
+	for t in WORLD_TASKS:
+		if t.id == id:
+			return t
+	return {}
+
+## The rank a wolf holds with n of Sable's tasks done.
+static func world_rank(n: int) -> int:
+	var r := 0
+	for i in mini(n, WORLD_TASKS.size()):
+		r = maxi(r, int(WORLD_TASKS[i].rank))
+	return r
 
 static func mission(id: String) -> Dictionary:
 	for m in MISSIONS:

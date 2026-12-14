@@ -137,6 +137,11 @@ var reached := false
 var den_hp: float = 100.0
 var waves_i: int = 0
 var xp: int = 0
+## Places a wolf can discover (2026-12-13, owner: "as you explore, you gain markers"): {id, kind, name, p, r,
+## found}. Unfound ones show dark on the compass; reaching one finds it and puts it on the map.
+var places: Array = []
+const PLACE_REACH := 420.0
+const HEAL_EVERY := 5.0              # seconds per point of health for a fed wolf
 var hold_id: int = -1             # animal the hero is biting and holding
 var hold_progress: float = 0.0    # 0..1 on that animal
 var heir_used := false
@@ -149,6 +154,19 @@ var hgt := PackedFloat32Array()   # TGW x TGH heights 0..1, rebuilt from the see
 var rally_t: float = 0.0
 var rally_cd: float = 0.0
 var pounce_cd: float = 0.0
+## The open world (2026-12-13): free = no end, Sable hands out tasks; thirst; fish pools; closed regions.
+var free: bool = false
+var thirst: float = 100.0            # 0..100, the open world only
+var drinking: bool = false
+var fish: Array = []                 # [{p, t}]: a pool, and seconds until fish rise there again
+var fish_caught: int = 0
+var _fish_cd: float = 0.0
+var regions: Array = []              # [{id, name, rect, pass, open}]
+var _gate_t: float = 0.0
+var task_id: String = ""
+var order_spot0: int = 0
+var order_fish0: int = 0
+var order_water: Vector2 = Vector2.ZERO
 var spent: bool = false               # out of energy: a slow walk until half of it is back
 var _wet: bool = false
 var jump_t: float = 0.0              # seconds left in the air
@@ -308,6 +326,18 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 			if rg.get("alpha", false):
 				var ar: Dictionary = rivals.back()
 				_make_alpha(ar)
+	free = bool(mission_d.get("free", false))
+	thirst = 80.0
+	drinking = false
+	task_id = ""
+	fish_caught = 0
+	fish.clear()
+	for fp in map_d.get("fish", []):
+		fish.append({"p": terrain.wet_spot(fp, 0.2), "t": 0.0})
+	regions.clear()
+	for rg0 in map_d.get("regions", []):
+		regions.append({"id": str(rg0.id), "name": str(rg0.name), "rect": rg0.rect, "pass": terrain.dry_spot(rg0.pass), "open": false})
+	_build_places(map_d)
 	if not orders.is_empty():
 		_begin_order(pending_events)
 	raid_points = (map_d.get("raid", []) as Array).duplicate()
@@ -418,7 +448,10 @@ func _round_rock(p: Vector2) -> Vector2:
 	return landmark + (d.normalized() if d.length() > 0.01 else Vector2.RIGHT) * LANDMARK_R
 
 func _move(p: Vector2, v: Vector2, delta: float, can_climb: bool) -> Vector2:
-	return _round_rock(_move_free(p, v, delta, can_climb))
+	var np := _round_rock(_move_free(p, v, delta, can_climb))
+	if regions.is_empty():
+		return np
+	return _gate(p, np, p == (hero.p as Vector2))
 
 func _move_free(p: Vector2, v: Vector2, delta: float, can_climb: bool) -> Vector2:
 	var np := _clamp(p + v * delta)
@@ -441,6 +474,9 @@ func pick_target(from: Vector2, reach: float = 700.0) -> int:
 	var bs := 1e9
 	for e in herd:
 		if not e.alive:
+			continue
+		# Rabbits are a lone pup's meal: the pack does not hunt them, and only a pup's nose follows them.
+		if bool((Data.SPECIES[e.sp] as Dictionary).get("small", false)) and (role != "pup" or from != (hero.p as Vector2)):
 			continue
 		var d: float = e.p.distance_to(from)
 		if d > reach:
@@ -506,6 +542,16 @@ func step(delta: float, inp: Dictionary) -> Array:
 	hero_bite_t = maxf(0.0, hero_bite_t - delta)
 	hunger = maxf(0.0, hunger - 0.35 * delta * SPD_K / WORLD_K)
 	howled_t = maxf(0.0, howled_t - delta)
+	_gate_t = maxf(0.0, _gate_t - delta)
+	# A fed and watered wolf mends slowly: 1 health every 5 s while hunger (and, in the open land, thirst) is
+	# over half (owner 2026-12-13).
+	if hunger > 50.0 and (not free or thirst > 50.0) and float(hero.hp) > 0.0 and float(hero.hp) < float(hero.max_hp) and float(hero.get("down_t", 0.0)) <= 0.0:
+		hero.hp = minf(float(hero.max_hp), float(hero.hp) + delta / HEAL_EVERY)
+	_fish_cd = maxf(0.0, _fish_cd - delta)
+	for fs in fish:
+		fs.t = maxf(0.0, float(fs.t) - delta)
+	if free:
+		_thirst(delta, ev)
 	_auto_command(delta)
 	_orders(delta, ev)
 	_waves(ev)
@@ -521,7 +567,117 @@ func step(delta: float, inp: Dictionary) -> Array:
 	return ev
 
 func _regen_mult() -> float:
-	return 1.15 if hunger > 85.0 else (0.5 if hunger <= 0.0 else 1.0)
+	var m: float = 1.15 if hunger > 85.0 else (0.5 if hunger <= 0.0 else 1.0)
+	if free and thirst <= 0.0:
+		m *= 0.5
+	return m
+
+## Thirst (owner 2026-12-13: "drinking water for thirst"): it runs down in about eight minutes, faster on a
+## sprint; standing still in water fills it. A dry wolf gets its energy back at half speed.
+func _thirst(delta: float, ev: Array) -> void:
+	thirst = maxf(0.0, thirst - delta * (0.32 if sprinting else 0.2))
+	var now: bool = hero.down_t <= 0.0 and terrain != null and terrain.water_at(hero.p) > 0.06 and (hero.v as Vector2).length() < 90.0 and thirst < 99.5
+	if now:
+		thirst = minf(100.0, thirst + 30.0 * delta)
+		if not drinking:
+			ev.append(["drink", hero.p])
+	drinking = now
+
+## A closed region lets nobody in (prey that lives there stays in). Marking its pass opens it.
+func _gate(from: Vector2, to: Vector2, is_hero: bool) -> Vector2:
+	for rg in regions:
+		if not rg.open and (rg.rect as Rect2).has_point(to) and not (rg.rect as Rect2).has_point(from):
+			if is_hero and _gate_t <= 0.0:
+				_gate_t = 4.0
+				pending_events.append(["gate", rg.name])
+			return from
+	return to
+
+func region(id: String) -> Dictionary:
+	for rg in regions:
+		if rg.id == id:
+			return rg
+	return {}
+
+func open_region(id: String) -> void:
+	var rg: Dictionary = region(id)
+	if not rg.is_empty():
+		rg.open = true
+
+## Sable's task: its stages become the orders. The engine stretches the places like a mission's.
+func set_task(t: Dictionary) -> void:
+	if t.is_empty():
+		return
+	task_id = str(t.id)
+	orders = (_stretch(t.orders, WORLD_K) as Array).duplicate(true)
+	order_i = 0
+	order_count = 0
+	_begin_order(pending_events)
+
+## The wolf grows up without leaving the land: new abilities, a bigger body, and the wolves of its new rank
+## join at the den.
+func set_rank(r: int) -> void:
+	rank_i = clampi(r, 0, Data.RANKS.size() - 1)
+	var rk: Dictionary = Data.rank(rank_i)
+	abil = (rk.abil as Array).duplicate()
+	cmds_ok = (rk.cmds as Array).duplicate()
+	stage = str(rk.stage)
+	role = Data.campaign_role(rank_i)
+	var st: Dictionary = _hero_stats()
+	hero.max_hp = st.hp
+	hero.max_stam = st.stamina
+	hero.hp = minf(float(hero.hp), float(st.hp))
+	hero.stam = minf(float(hero.stam), float(st.stamina))
+	var have := {}
+	for w in pack:
+		have[w.role] = true
+	var i := pack.size()
+	for ro in rk.roster:
+		if have.has(ro):
+			continue
+		var rr: Dictionary = ROLES[ro]
+		pack.append({"role": ro, "name": rr.name, "p": den + Vector2(-60 - i * 40, 50 + i * 30), "v": Vector2.ZERO,
+			"hp": 100.0, "max_hp": 100.0, "stam": rr.stamina, "max_stam": rr.stamina, "biting": false, "down_t": 0.0})
+		i += 1
+
+## Sable is close enough to speak to, and has nothing running.
+func _place(id: String, kind: String, name: String, at: Vector2, r: float, found: bool = false) -> void:
+	places.append({"id": id, "kind": kind, "name": name, "p": at, "r": r, "found": found})
+
+func _build_places(map_d: Dictionary) -> void:
+	places.clear()
+	_place("den", "den", "The Den", den, 0.0, true)   # home is known from the start
+	_place("howl", "howl", "Howl Point", landmark, 0.0)
+	for i in terrain.lakes.size():
+		var lk: Dictionary = terrain.lakes[i]
+		_place("lake%d" % i, "water", "Watering Hole", lk.c, maxf(float(lk.r.x), float(lk.r.y)))
+	for i in terrain.falls.size():
+		_place("fall%d" % i, "fall", "Waterfall", terrain.falls[i], 0.0)
+	for i in fish.size():
+		_place("fish%d" % i, "fish", "Fishing Pool", fish[i].p, 0.0)
+	for rg in regions:
+		_place("pass_" + str(rg.id), "pass", str(rg.name), rg.pass, 0.0)
+	var k := 0
+	for rv in map_d.rivals:
+		if free:   # in a mission the rivals are the surprise; in the open land their den is a place
+			_place("rival%d" % k, "danger", "Rival Den", terrain.dry_spot(rv.at), 0.0)
+		k += 1
+
+func _found_ids() -> Array:
+	var out: Array = []
+	for pl in places:
+		if pl.found:
+			out.append(pl.id)
+	return out
+
+func places_found() -> int:
+	return _found_ids().size()
+
+func sable_near() -> bool:
+	if not free or task_id != "":
+		return false
+	var a: Dictionary = alpha()
+	return not a.is_empty() and (a.p as Vector2).distance_to(hero.p) < 330.0
 
 ## When the hero is not the leader, a packmate (Sable) calls the hunt: Drive while the
 ## prey is fresh, Flank as it tires, Strike when it can be held, Guard against rivals.
@@ -538,7 +694,7 @@ func _auto_command(delta: float) -> void:
 		return
 	if not orders.is_empty() and order_i < orders.size():
 		match str(orders[order_i].k):
-			"go", "report", "den", "howlpoint", "mark", "feed":
+			"go", "report", "den", "howlpoint", "mark", "feed", "pass", "drink", "sense", "fish":
 				_auto_set("rally")
 				return
 			"rivals":
@@ -677,10 +833,29 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 	var edge: bool = not _bite_prev
 	_bite_prev = true
 	if hold_id == -1:
+		# Fishing: a fresh Bite in the ripples of a pool. Fish are quick: about two tries in three land one.
+		if edge and _fish_cd <= 0.0 and terrain != null and terrain.water_at(h.p) > 0.06:
+			for fs in fish:
+				if float(fs.t) <= 0.0 and (fs.p as Vector2).distance_to(h.p) < 210.0:
+					_fish_cd = 1.0
+					if rng.randf() < 0.65:
+						fs.t = 40.0
+						fish_caught += 1
+						kills_by["fish"] = int(kills_by.get("fish", 0)) + 1
+						hunger = minf(100.0, hunger + 12.0)
+						xp += 5
+						ev.append(["fish", fs.p])
+					else:
+						ev.append(["fish_miss", fs.p])
+					return
 		var bid := bite_target()
 		if bid != -1:
 			var e: Dictionary = animal(bid)
 			var sp: Dictionary = Data.SPECIES[e.sp]
+			if bool(sp.get("small", false)):
+				ev.append(["bite", e.p])
+				_kill(e, ev)
+				return
 			# Ambush: a bite out of a sneak, on an animal that has not noticed, takes most of its wind.
 			if sneaking and not bool(e.flee):
 				e.stam = maxf(0.0, e.stam - e.max_stam * 0.6)
@@ -777,10 +952,19 @@ func _leap(delta: float, ev: Array) -> void:
 	var dir: Vector2 = ((tgt.p as Vector2) - jump_from).normalized()
 	var to: Vector2 = (tgt.p as Vector2) - dir * 55.0
 	var k: float = clampf(1.0 - jump_t / JUMP_TIME, 0.0, 1.0)
-	h.p = _round_rock(_clamp(jump_from.lerp(to, k)))
+	h.p = _gate(h.p, _round_rock(_clamp(jump_from.lerp(to, k))), true) if not regions.is_empty() else _round_rock(_clamp(jump_from.lerp(to, k)))
 	h.face = dir
 	h.v = dir * TROT
 	if jump_t > 0.0:
+		return
+	if jump_kind == "prey" and bool((Data.SPECIES[tgt.sp] as Dictionary).get("small", false)):
+		h.stam = maxf(0.0, h.stam - 6.0)
+		if bool(tgt.flee) and float(tgt.stam) > float(tgt.max_stam) * 0.5:
+			tgt.v = dir.rotated(1.2 if rng.randf() < 0.5 else -1.2) * 500.0   # it darts aside
+			ev.append(["miss", tgt.p])
+		else:
+			ev.append(["pounce", tgt.p])
+			_kill(tgt, ev)
 		return
 	if jump_kind == "prey":
 		var cut: float = 0.15
@@ -829,6 +1013,19 @@ func _hurt_wolf(w: Dictionary, dmg: float, ev: Array) -> void:
 		ev.append(["wolf_down", w.name])
 
 func _kill(e: Dictionary, ev: Array) -> void:
+	var spk: Dictionary = Data.SPECIES[e.sp]
+	if bool(spk.get("small", false)):
+		e.alive = false
+		hold_id = -1
+		hold_progress = 0.0
+		kills_by[e.sp] = int(kills_by.get(e.sp, 0)) + 1
+		xp += 8
+		hunger = minf(100.0, hunger + float(spk.get("food", 12.0)))
+		if target_id == e.id:
+			target_id = -1
+		ev.append(["kill", e.p])
+		ev.append(["snack", e.p])
+		return
 	e.alive = false
 	last_kill_p = e.p
 	hold_id = -1
@@ -919,6 +1116,9 @@ func _pack(delta: float, _ev: Array) -> void:
 				var ang: float = TAU * float(slot) / float(maxi(1, pack.size())) + 0.6
 				goal = h.p + Vector2.RIGHT.rotated(ang) * (110.0 if w.role == "guardian" else 150.0)
 		# Sable, the alpha, runs ahead to the place she has just called (acts I-III).
+		if w.role == "leader" and free and orders.is_empty():
+			goal = landmark + Vector2(190.0, 70.0)
+			sprinting_w = w.p.distance_to(goal) > 500.0
 		if w.role == "leader" and not orders.is_empty() and order_i < orders.size():
 			var mk = order_marker()
 			if mk != null:
@@ -1266,6 +1466,19 @@ func order_marker():
 			return den
 		"howlpoint":
 			return landmark
+		"pass":
+			var rgp: Dictionary = region(str(o.get("region", "")))
+			return rgp.pass if not rgp.is_empty() else null
+		"drink":
+			return order_water if order_water != Vector2.ZERO else null
+		"fish":
+			var fb = null
+			var fd := 1e9
+			for fs in fish:
+				if float(fs.t) <= 0.0 and (fs.p as Vector2).distance_to(hero.p) < fd:
+					fd = (fs.p as Vector2).distance_to(hero.p)
+					fb = fs.p
+			return fb
 		"feed":
 			return last_kill_p if last_kill_p != Vector2.ZERO else null
 		"mark":
@@ -1313,6 +1526,11 @@ func _begin_order(ev: Array) -> void:
 	var o: Dictionary = orders[order_i]
 	if o.has("sp"):
 		order_kills0 = int(kills_by.get(o.sp, 0))
+	order_spot0 = spotted.size()
+	order_fish0 = fish_caught
+	if str(o.k) == "drink" and terrain != null:
+		order_water = terrain.wet_spot(hero.p)
+		thirst = minf(thirst, 70.0)
 	if str(o.k) == "rivals":
 		_order_rivals(int(o.get("n", 1)))
 	if str(o.k) in ["flank", "cut", "bite"]:
@@ -1385,13 +1603,32 @@ func _orders(delta: float, ev: Array) -> void:
 					if cur.is_empty() or not cur.alive:
 						order_target = pick_target(hero.p, 4000.0)
 		"spot":
-			done = spotted.size() >= int(o.get("n", 1))
+			if o.has("more"):
+				done = spotted.size() - order_spot0 >= int(o.more)
+			else:
+				done = spotted.size() >= int(o.get("n", 1))
+		"drink":
+			done = thirst >= 95.0
+		"sense":
+			done = sense_t > 0.0
+		"fish":
+			done = fish_caught - order_fish0 >= int(o.get("n", 1))
+		"pass":
+			var rgq: Dictionary = region(str(o.get("region", "")))
+			done = rgq.is_empty() or bool(rgq.open)
 		"report":
 			done = reported
 	if done:
 		order_count += 1
 		ev.append(["order_done", order_i])
 		order_i += 1
+		if free and order_i >= orders.size():
+			# Sable's task is done: back to roaming.
+			ev.append(["task_done", task_id])
+			task_id = ""
+			orders = []
+			order_i = 0
+			return
 		_begin_order(ev)
 
 ## A herd comes to count as "found" once the hero is within sight (a blizzard shrinks the sight).
@@ -1402,7 +1639,7 @@ func _spot_check(ev: Array) -> void:
 	if sense_t > 0.0:
 		sight *= 1.6
 	for e in herd:
-		if e.alive and not spotted.has(e.g) and e.p.distance_to(hero.p) < sight:
+		if e.alive and not spotted.has(e.g) and e.p.distance_to(hero.p) < sight and not bool((Data.SPECIES[e.sp] as Dictionary).get("small", false)):
 			spotted[e.g] = true
 			ev.append(["spotted", e.g, e.p])
 	if not reported and spotted.size() >= 1 and hero.p.distance_to(den) < 300.0 and howled_t > 0.0:
@@ -1497,6 +1734,10 @@ func _scent_goal() -> Array:
 # ---------- posts, objectives ----------
 
 func _posts(ev: Array) -> void:
+	for pl in places:
+		if not pl.found and (pl.p as Vector2).distance_to(hero.p) < PLACE_REACH + float(pl.r):
+			pl.found = true
+			ev.append(["found", pl.id, pl.name, pl.kind])
 	if hero.down_t > 0.0:
 		return
 	for p in posts:
@@ -1504,6 +1745,11 @@ func _posts(ev: Array) -> void:
 			p.marked = true
 			xp += 10
 			ev.append(["post", p.p])
+	for rg in regions:
+		if not rg.open and (rg.pass as Vector2).distance_to(hero.p) < 130.0:
+			rg.open = true
+			xp += 30
+			ev.append(["pass", rg.id, rg.name])
 	if not reached and landmark.distance_to(hero.p) < 170.0:
 		var ok := pack.is_empty()
 		for w in pack:
@@ -1566,6 +1812,8 @@ func objectives() -> Array:
 	return out
 
 func _check(ev: Array) -> void:
+	if free:
+		return
 	if den_hp <= 0.0:
 		_finish("fail", "den", ev)
 		return
@@ -1660,11 +1908,30 @@ func to_dict() -> Dictionary:
 		"rivals": rs, "posts": pm, "den_hp": den_hp, "downs": downs, "driven_off": driven_off, "kills_by": kills_by,
 		"reached": reached, "waves_i": waves_i, "rally_cd": rally_cd, "pounce_cd": pounce_cd,
 		"hunger": hunger, "kills": kills, "xp": xp, "command": command, "heir": heir_used,
-		"order_i": order_i, "order_count": order_count, "order_t": order_t, "order_target": order_target, "order_off0": order_off0, "order_kills0": order_kills0, "spotted": spotted.keys(),
+		"order_i": order_i, "order_count": order_count, "order_t": order_t, "order_target": order_target, "order_off0": order_off0, "order_kills0": order_kills0, "order_spot0": order_spot0, "order_fish0": order_fish0,
+		"thirst": thirst, "task": task_id, "fish_caught": fish_caught, "open": _open_ids(), "found": _found_ids(), "rank": rank_i, "spotted": spotted.keys(),
 		"reported": reported, "alpha_yield": alpha_yield, "fog": Marshalls.raw_to_base64(revealed)}
+
+func _open_ids() -> Array:
+	var out: Array = []
+	for rg in regions:
+		if rg.open:
+			out.append(rg.id)
+	return out
 
 ## Call after start() with the same map / mission / rank / role / roster.
 func from_dict(d: Dictionary) -> void:
+	thirst = float(d.get("thirst", thirst))
+	fish_caught = int(d.get("fish_caught", 0))
+	var fnd: Array = d.get("found", [])
+	for pl in places:
+		if fnd.has(pl.id):
+			pl.found = true
+	for oid in d.get("open", []):
+		open_region(str(oid))
+	if free and str(d.get("task", "")) != "":
+		set_task(Data.world_task(str(d.task)))
+		pending_events.clear()
 	time = float(d.get("time", 0.0))
 	var hd: Array = d.get("hero", [])
 	if hd.size() == 4:
@@ -1718,6 +1985,8 @@ func from_dict(d: Dictionary) -> void:
 	order_i = clampi(int(d.get("order_i", 0)), 0, orders.size())
 	order_count = int(d.get("order_count", 0))
 	order_t = float(d.get("order_t", 0.0))
+	order_spot0 = int(d.get("order_spot0", 0))
+	order_fish0 = int(d.get("order_fish0", 0))
 	order_off0 = int(d.get("order_off0", driven_off))
 	order_target = int(d.get("order_target", -1))
 	order_kills0 = int(d.get("order_kills0", kills))

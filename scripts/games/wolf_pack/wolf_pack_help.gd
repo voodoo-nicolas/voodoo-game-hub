@@ -13,7 +13,8 @@ const HOW := [
 	"Press Sense (E) to smell the land: a plume of coloured air drifts toward what your nose has found, and its colour tells what that is (gold: a weak animal, blue: prey, red: rival wolves, green: the den). Run along it. It fades a few seconds after the Sense ends: press Sense again.",
 	"Sense also drains the colours and shows what a wolf knows: the map, the names of places, each packmate's role, which animals are weak (◆), and the goal of the mission.",
 	"Orders: in the early missions Sable calls the orders. When she calls you somewhere, press Sense: her paw prints show the way to a circle of prints. Her call stands at the top of the screen for a few seconds: go there, hold here, find prey, bite, flank wide, or cut the prey off.",
-	"The screen: the wolf in the ring, top left, is you. The red ring is your health, the thin gold ring your stamina. The paws beside it are the pack's hunger: five paws is a fed pack.",
+	"The screen: the strip at the top is your compass. Bars show at the bottom only while they matter and fade when they are full: health (red), energy (green), hunger (orange), thirst (blue). Health comes back slowly while hunger and thirst are both above half. The wolf's head, top left, opens the menu.",
+	"On a computer: W A S D move, Space bites or jumps, Shift sprints, E is Sense, Q howls (hold it for orders), C sneaks, M or Tab opens the map, V changes the camera, Z the zoom.",
 	"Scouting: find the herd with Sense and walk close to spot it, then return to the den and tap Howl (Q) to report. The pack goes hunting where you pointed.",
 	"Prey run when wolves come near, and a running animal gets tired. A herd always has a few weak animals, and the strong ones are much harder to catch. Deer are quick but small, elk tougher, bison enormous.",
 	"When an animal is tired, get close and hold Bite. A bar fills: each wolf biting helps, and a bigger bite holds faster. A healthy animal kicks, which breaks your hold and hurts; grab it again and the bar carries on.",
@@ -34,6 +35,8 @@ const TIPS := [
 	"Scouts and Sense show you where the herds are; the minimap remembers what you have seen.",
 	"Bite is also Jump: with no animal near it is a hop; with one close by it is a leap onto it and a bite; held down it is the hold.",
 	"Lost the pack? Howl: they answer, and for a few seconds a ring or an arrow shows where each wolf is.",
+	"Roam Stonewater is one open land: howl beside Sable at Howl Point for a task, or go your own way. Drink by standing in water, eat rabbits and fish, and mark a pass to open the land behind it.",
+	"The strip at the top is your compass. Dark signs on it are places you have not reached: go there to discover them. Found places go on the map (M, or tap the compass). The gold mark shows the way to your next task.",
 	"Keep a downed packmate safe: Rally and they rise again after a few seconds.",
 	"Biting: a ring marks the animal your Bite would go for, the nearest one you face. Amber ring: still fresh, a bite is only a nip and it may kick. Green ring: tired enough, so hold Bite and keep holding while the white ring fills. Chase an animal to tire it; weak ones tire fastest.",
 	"Sneak (C, or the Sneak button): belly low and slow, and prey notices you only from very close. A Bite out of a sneak is an ambush that takes most of the animal's wind. A sprint ends the sneak.",
@@ -41,8 +44,8 @@ const TIPS := [
 	"The camera (behind the wolf or high above) and the zoom are in ⚙ Options; keys V and Z change them too.",
 	"On ice, steer early: your paws slide. Prey slides too, so cut it off instead of chasing it.",
 ]
-const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Games played"]
-const NO_TIER_BADGES := ["Games played"]
+const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Games played"]
+const NO_TIER_BADGES := ["Games played", "Tasks done for Sable"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_prey", "icon": "🦌", "title": "First Catch", "key": "Prey caught", "at": 1, "xp": 5},

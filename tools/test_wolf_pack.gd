@@ -27,7 +27,7 @@ func run_orders(e) -> int:
 				e.hero.p = od.at
 			"spot":
 				for a in e.herd:
-					if a.alive and not e.spotted.has(a.g):
+					if a.alive and not e.spotted.has(a.g) and a.sp != "rabbit":
 						e.hero.p = a.p + Vector2(160, 0)
 						break
 			"bite":
@@ -45,6 +45,15 @@ func run_orders(e) -> int:
 				for r in e.rivals:
 					if r.alive:
 						r.hp = 1.0
+			"drink":
+				e.hero.p = e.order_marker()
+				e.hero.v = Vector2.ZERO
+			"sense":
+				e.sense()
+			"fish":
+				e.fish_caught += 1
+			"pass":
+				e.hero.p = e.order_marker()
 			"den", "report":
 				e.hero.p = e.den
 				e.howl_tap()
@@ -192,6 +201,81 @@ func _init() -> void:
 		check(e.over and e.outcome == "win", "%s won by its stages (%s)" % [m1.id, e.outcome])
 		if m1.id == "c13":
 			check(e.result().stars >= 2, "quick win gives 2+ stars")
+
+	# --- the open world: one land, Sable's tasks one after another, the pass opens the Westwood
+	var ew = E.new()
+	ew.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	check(ew.free and ew.regions.size() == 1 and ew.fish.size() == 3, "world: free, one closed region, three pools")
+	for fs in ew.fish:
+		check(ew.terrain.water_at(fs.p) > 0.06, "world: a pool lies in water")
+	check(ew.terrain.water_at(ew.terrain.wet_spot(ew.den)) > 0.06 and ew.terrain.wet_spot(ew.den).distance_to(ew.den) < 4000.0, "world: water near the den")
+	var rgw: Dictionary = ew.region("west")
+	check(not (rgw.rect as Rect2).has_point(rgw.pass), "world: the pass stands outside the closed land")
+	var edge_p := Vector2((rgw.rect as Rect2).end.x + 20.0, ew.den.y)
+	check(ew._gate(edge_p, edge_p - Vector2(60, 0), false) == edge_p, "world: the closed land lets nobody in")
+	# places: only the den is known; walking up to Howl Point finds it, and the save keeps it
+	var known := 0
+	var kinds := {}
+	for pl in ew.places:
+		kinds[pl.kind] = true
+		if pl.found:
+			known += 1
+	check(known == 1 and ew.places[0].id == "den", "world: only the den is known at first (%d)" % known)
+	check(kinds.has("howl") and kinds.has("water") and kinds.has("fish") and kinds.has("pass") and kinds.has("danger"), "world: the kinds of place are there (%s)" % str(kinds.keys()))
+	var pond_ok := false
+	for lk in ew.terrain.lakes:
+		if (lk.c as Vector2).distance_to(ew.den) < 3500.0:
+			pond_ok = true
+	check(pond_ok, "world: the hand-placed pond lies by the den")
+	var hero_was: Vector2 = ew.hero.p
+	ew.hero.p = ew.landmark + Vector2(120, 0)
+	var got_found := false
+	for ev in ew.step(0.05, {}):
+		if str(ev[0]) == "found" and str(ev[1]) == "howl":
+			got_found = true
+	check(got_found and ew.places_found() >= 2, "world: reaching Howl Point discovers it")
+	var ef = E.new()
+	ef.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	ef.from_dict(ew.to_dict())
+	check(ef.places_found() == ew.places_found(), "world: the save keeps the places found")
+	ew.hero.p = hero_was
+	for _i in 40:
+		ew.step(0.05, {})
+	check(not ew.over, "world: roaming never ends")
+	var tasks_done := 0
+	for tk in D.WORLD_TASKS:
+		ew.set_task(tk)
+		var nd := run_orders(ew)
+		check(nd == (tk.orders as Array).size(), "world %s: every stage done (%d of %d, stuck at %s)" % [tk.id, nd, (tk.orders as Array).size(), str(ew.current_order().get("k", "-"))])
+		if ew.task_id == "" and ew.orders.is_empty():
+			tasks_done += 1
+		ew.set_rank(int(tk.rank))
+	check(tasks_done == D.WORLD_TASKS.size(), "world: all of Sable's tasks can be done (%d)" % tasks_done)
+	check(bool(ew.region("west").open), "world: the pass opened the Westwood")
+	check(ew._gate(edge_p, edge_p - Vector2(60, 0), false) != edge_p, "world: the open land lets wolves in")
+	check(ew.pack.size() == (D.rank(2).roster as Array).size() and ew.role == "support", "world: the pack grew with the rank (%d)" % ew.pack.size())
+	var sw: Dictionary = ew.to_dict()
+	var ew2 = E.new()
+	ew2.start(D.MAPS.home, D.WORLD_MISSION, 2, D.campaign_role(2), D.rank(2).roster)
+	ew2.from_dict(sw)
+	check(bool(ew2.region("west").open) and absf(ew2.thirst - ew.thirst) < 0.01, "world: the save keeps the pass and the thirst")
+	# thirst: standing in water fills it
+	ew.thirst = 20.0
+	ew.hero.p = ew.terrain.wet_spot(ew.den)
+	ew.hero.v = Vector2.ZERO
+	for _i in 60:
+		ew.step(0.05, {})
+	check(ew.thirst > 60.0, "world: drinking fills thirst (%d)" % int(ew.thirst))
+	# a rabbit is one bite
+	var rb: Dictionary = {}
+	for a in ew.herd:
+		if a.alive and a.sp == "rabbit":
+			rb = a
+	check(not rb.is_empty(), "world: rabbits live here")
+	var k0: int = ew.kills
+	ew.hero.p = rb.p + Vector2(40, 0)
+	ew.step(0.05, {"bite": true})
+	check(not rb.alive and ew.kills == k0, "world: a rabbit is one bite, and no pack kill")
 
 	# scouting: mark every fog cell revealed
 	var m3: Dictionary = D.mission("c05")

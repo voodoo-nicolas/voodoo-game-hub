@@ -1170,6 +1170,10 @@ func _sync_animals(delta: float) -> void:
 	for a in e.herd:
 		var id: int = a.id
 		seen[id] = true
+		if not beasts.has(id) and str(a.sp) == "rabbit":
+			beasts[id] = _rabbit()
+			beasts[id].visible = a.alive
+			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
 		if not beasts.has(id):
 			var m := "Stag"
 			var ln := 2.5
@@ -1202,18 +1206,48 @@ func _sync_animals(delta: float) -> void:
 			_animate(b, a.p, a.v, Vector2.RIGHT.rotated(float(a.get("wander", 0.0))), act, delta)
 			if act == "held":
 				b.rotation.y += sin(e.time * 19.0 + 1.3) * 0.12
+			if b.has_meta("rabbit"):
+				var hop: float = clampf((a.v as Vector2).length() / 300.0, 0.0, 1.0)
+				b.position.y += absf(sin(e.time * (9.0 + 5.0 * hop) + float(id))) * 0.32 * hop
 		elif b.visible:
 			# The carcass stays where it fell for a while.
 			var dt: float = float(b.get_meta("dead_t", 0.0)) + delta
 			b.set_meta("dead_t", dt)
 			_animate(b, a.p, Vector2.ZERO, Vector2.ZERO, "dead", delta)
-			if dt > CARCASS_S:
+			if dt > CARCASS_S or str(a.sp) == "rabbit":   # small game is eaten on the spot
 				b.visible = false
 	for id in beasts.keys():
 		if not seen.has(id):
 			beasts[id].queue_free()
 			beasts.erase(id)
 	_tick_foxes(delta)
+
+## A rabbit: body, head, two ears and a white tail, made here (no model in the library; self-made, no licence
+## needed). It has no AnimationPlayer: it hops by its speed (see _tick_rabbit).
+func _rabbit() -> Node3D:
+	var holder := Node3D.new()
+	var fur := StandardMaterial3D.new()
+	fur.albedo_color = Color("f2f2f0") if (game.engine.terrain != null and game.engine.terrain.snowy) else Color("9a7b5a")
+	fur.roughness = 1.0
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color("f6f3ea")
+	var parts := [[Vector3(0, 0.2, 0), Vector3(0.2, 0.19, 0.3), fur], [Vector3(0, 0.34, 0.24), Vector3(0.13, 0.13, 0.15), fur],
+		[Vector3(-0.05, 0.52, 0.2), Vector3(0.035, 0.14, 0.05), fur], [Vector3(0.05, 0.52, 0.2), Vector3(0.035, 0.14, 0.05), fur],
+		[Vector3(0, 0.22, -0.3), Vector3(0.07, 0.07, 0.07), white]]
+	for pt in parts:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radial_segments = 10
+		sm.rings = 6
+		mi.mesh = sm
+		mi.position = pt[0]
+		mi.scale = (pt[1] as Vector3) * 2.0
+		mi.material_override = pt[2]
+		holder.add_child(mi)
+	holder.scale = Vector3.ONE * 1.5
+	holder.set_meta("rabbit", true)
+	add_child(holder)
+	return holder
 
 ## Foxes: part of the scenery (the engine does not know them). They potter about their own spot
 ## and bolt when a wolf comes near. White in the snow.

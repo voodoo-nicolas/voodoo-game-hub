@@ -113,3 +113,58 @@ wading animation, a 3D Landing picture.
 - Every howl calls `engine.howl_tap()`, the pack answers, and `_draw_pack_marks` shows each packmate for 7 s (ring + name + metres, or an arrow on the screen edge).
 - Missions are chains of stages: the order kinds grew by `feed` (stay by `last_kill_p`), `mark` (n posts in total), `rivals` (drive off n; `_order_rivals` brings strangers in if the land has too few), `den`, `howlpoint` (howl there), and `bite` takes `sp`. The alpha's missions (c12-c25 except the den sieges) and the scout's are chains too; with the player as alpha the pack never commands itself. Pars doubled. `tools/test_wolf_pack.gd` `run_orders` plays every chain to a win.
 - Not built, asked by the owner the same day: one growing open world (den in the middle; snow mountains N, tundra E, forest W, river + cabin + farmland S; passes that open land), a map screen with marks, small game (rabbits, fish), thirst, day/night clock, skills, the tutorial first mission, an achievement for one of each animal.
+
+## Open world, first slice (2026-12-13; not published)
+
+The owner's brief, decisions and idea bank: `docs/wolf_pack/OPEN_WORLD_BRIEF.md` (read it before the next slice).
+
+- **Landing**: "Roam Stonewater" (plays at once, `_start_world`) / Campaign / Quick Mission. The ⚡ Quick Mission
+  line left the Landing (one PLAY + two more); the old Campaign stays as it was.
+- **One land**: `Data.MAPS.home` (8192 x 4608 before the x3.5 stretch, type hills), den in the middle, hand-placed
+  pond (`lakes`), a ridge (`ridge: {x, gap}`, drawn by the terrain) with one pass. `regions` = closed lands:
+  `{id, name, rect, pass}`; the engine's `_gate()` stops every wolf at a closed rect (the ridge itself is only a
+  look), and walking up to the pass opens it (`open_region`, event `pass`). First region: Westwood (west).
+- **Free play**: `Data.WORLD_MISSION` has `free: true`: `_check` never ends the game. Saved on its own in
+  `user://wolf_pack_world.json` (`{n: tasks done, engine}`) as well as the usual resume file; Restart reloads it.
+- **Sable's tasks**: `Data.WORLD_TASKS` (w1 lesson, w2 fishing, w3 scouting, w4 the pass, w5 Westwood hunt), each an
+  order chain like a campaign mission. Sable (the leader packmate) waits by Howl Point; a howl beside her
+  (`engine.sable_near()`) gives task `world_n`. The last order emits `task_done`; `Data.world_rank(n)` raises the
+  rank (0, 1, 1, 2, 2, 3) and `engine.set_rank` adds the wolves and abilities without a restart. New order kinds:
+  `drink`, `sense`, `fish` (n), `pass` (region).
+- **Needs**: three bars by the emblem (hunger, thirst in the open world only, energy); the paw row is switched off,
+  not removed. Thirst falls 0.2/s (0.32 sprinting), fills by standing still in water, and low thirst halves energy
+  regain.
+- **Small game**: species `rabbit` (`small: true`, `food`): one bite, or a leap; a fresh, fleeing rabbit dodges the
+  leap (sneak up, or tire it). It does not count as a pack kill, is never "spotted", and only the hero hunts it.
+  Drawn from five spheres in `world._rabbit()` (no rabbit in the model library). Fish: `MAPS.home.fish` pools
+  (moved into water by `terrain.wet_spot`); Bite in the ripples, 65%, a pool rests 40 s.
+- Tests: `tools/test_wolf_pack.gd` "the open world" block (gate, every task chain, rank growth, save, drinking,
+  rabbit). Screenshots: `world` / `world2` ids with `@rabbit @pass @fish @sable`.
+- **Not built** (all in the brief): day / night, skills, north / east / south lands, cabin,
+  farm and farmer, other small prey, carcass scavenging, den interiors and den types, one-of-each achievement,
+  collectibles, wind, seasons, migration. Campaign progress does not carry into the open world.
+
+## The clean screen: compass, bars, map (2026-12-13; not published)
+
+Owner: "more like skyrim ... not much on the HUD, its clean" (two reference pictures: a play screen with only a
+compass strip and thin bars, and a full-screen map with small white signs). Same layout idea, own look. On in every
+mode (`CLEAN_HUD` in `wolf_pack_game.gd`; the old emblem rings, needs bars, paw row and corner map are switched off
+by it, not removed).
+
+- **Places** (`engine.places`, built by `_build_places`): den (known from the start), Howl Point, each lake
+  ("Watering Hole"), waterfall, fishing pool, pass, and in the open world the rivals' den. Reaching one
+  (`PLACE_REACH` 420 px + its radius) sets `found`, emits `["found", id, name, kind]` (the game shows
+  "DISCOVERED / name", plays a sound, saves). Saved as `found` ids.
+- **Compass** (`_draw_compass`): strip top centre, shows the half turn ahead of the camera (`_heading()` from
+  `world.forward2()`). N E S W; places within `COMPASS_RANGE` 6500 px, dark until found, then `PLACE_COL`, bigger
+  when near; a gold mark for `_quest_spot()` (the order marker, or Sable when a task waits) that sticks to the
+  strip's end when the way is behind. Under it: name + health of the animal held or chased, or a rival within 520.
+- **Bars** (`_draw_bottom_bars` / `_hud_bar`): health middle, energy right, hunger left, thirst above hunger (open
+  world only). Each fades in only while it matters (not full / low / just changed / Sense on / first seconds).
+- **Map** (`_toggle_map`: M, Tab, the Map key label, or a tap on the compass; `_draw_map`): the whole land from the
+  first day (its own 360 px picture from `terrain.map_color`; the old `map_cols` samples every 32 px and covers only
+  a corner of a land this size), closed regions shaded, signs and names only for found places, the gold mark, the
+  wolf's arrow. The engine does not step while it is open. `hub pause` closes it.
+- A new place kind = one line in `_build_places`, a colour in `PLACE_COL`, a shape in `_place_icon`.
+- Still on screen besides these: the wolf-head menu button (top left), the "Mission:" lines (top right), the key
+  labels on a computer.
