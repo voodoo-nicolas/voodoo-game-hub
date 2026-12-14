@@ -592,11 +592,16 @@ fits the game. Purpose: bring players back daily, without ads.
   is preferred (§16).
 ### 19b. Landing footer
 - The Landing kit draws one small footer at the bottom of every game's Landing, inside the safe area, low contrast, never over a
-  button: the small Viral skull logo (`res://media/hub/brand/` copy of `D:/Dev/hub/skull icon gray transparent.png`, ~24-32 dp
-  tall), the age rating if the game has one (manifest `"rating"`, e.g. "PEGI 12"), the version ("v" + manifest `version`) and the
-  creation month-year (manifest `"created": "YYYY-MM"`, shown as e.g. "Oct 2026"; EN/ES month names).
-- Missing `rating` or `created` = that part is left out; `hub.py check` warns. `created` comes from the first git commit of the game.
-- Built once in the kit (template + `hub.py sync`), never per game. Minimal and compact Landings show it too.
+  button: the small Viral skull logo (`res://media/hub/brand/viral_skull_gray.png`, a copy of `D:/Dev/hub/skull icon gray
+  transparent.png`, ~28 dp tall), the age rating ("Ages 12+" from manifest `content.min_age`, the hub's own rating), the version
+  ("v" + the installed pack's version) and the month-year the game was added (manifest `"added"`, shown as e.g. "Oct 2026"; EN/ES
+  month names). No separate `rating` / `created` fields (2026-12-14: the manifest already holds both, and older apps' Catalog
+  passes `min_age` / `added` but would drop new keys).
+- Missing `content.min_age` or `added` = that part is left out; `hub.py check` warns.
+- Built once in the kit (`make_footer()`, template + `hub.py sync`), never per game. Stack Landings: the last line of the stack.
+  Every styled Landing (menu styles, carousel, orbs/list, a game's own style): floating at the bottom, in the first spot clear of
+  buttons. Each game gets it with its next pack (`tools/kit_rollout.json` `landing_footer`, done in the Dec-2026 game audit);
+  games with their own earlier footer move to the kit's then.
 ### 19c. PC hub fit
 - On the PC build every screen (hub, Landing, setup, play, pause, results) fits the window at 16:9, 16:10, 21:9 and a portrait
   window: nothing clipped or stretched, extra space filled with the game's background, not black bars.
