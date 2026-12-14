@@ -161,6 +161,10 @@ func _measure(scr: Control, m: Dictionary) -> void:
 				overflow.append("%s \"%s\"" % [why, t.left(30)])
 			if c is Label and r.position.y < vis.size.y * title_zone:
 				title_px = maxf(title_px, float(c.get_theme_font_size("font_size")))
+		# A title picture (the game's logo art, a TextureRect named "TitleArt"): its letters stand about
+		# 0.7 of its height, as tall as text of that font size (2026-12-14, Archery Master).
+		if c is TextureRect and str(c.name) == "TitleArt" and r.position.y < vis.size.y * title_zone:
+			title_px = maxf(title_px, r.size.y * 0.7)
 		if c is BaseButton and c.mouse_filter != Control.MOUSE_FILTER_IGNORE and not c.disabled:
 			buttons.append(c)
 			if minf(r.size.x, r.size.y) < MIN_DP * dp - 0.5:

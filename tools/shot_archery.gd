@@ -53,4 +53,37 @@ func _run() -> void:
 	scene.engine.rush_tick(25.0)
 	scene._process(0.05)
 	await _snap("rush")
+	# Visual pass (2026-12-14): an arrow mid-flight, the hit, the pass cover, the end, Skull mode.
+	scene._new_game(1, "duel")
+	scene.title_a = 0.0
+	scene.home.visible = false
+	scene._fire(Vector2(0.2, -0.1))
+	for i in 9:
+		scene._process(0.05)
+	await _snap("duel_flight")
+	for i in 11:
+		scene._process(0.02)
+	await _snap("duel_hit")
+	scene._new_game(-1, "duel")
+	scene.title_a = 0.0
+	scene._fire(Vector2(0.1, 0.1))
+	for i in 60:
+		scene._process(0.05)
+	await _snap("two_pass")
+	scene._on_ready()
+	scene._set_voodoo(true)
+	scene._process(0.05)
+	await _snap("skull_aim")
+	scene._set_voodoo(false)
+	scene._new_game(0, "duel")
+	scene.title_a = 0.0
+	for k in 6000:
+		if scene.state == "end":
+			break
+		if scene.state == "idle":
+			scene._fire(Vector2(-scene.engine.drift().x, 0))
+		scene._process(0.05)
+	for i in 30:
+		scene._process(0.05)
+	await _snap("end_win")
 	quit()

@@ -814,7 +814,9 @@
   "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\mini_golf\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
+  "scripts\\games\\archery\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\geometry_wars\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
   "scripts\\games\\sky_raider\\menu_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
@@ -909,7 +911,11 @@
   "scripts\\games\\mini_golf\\menu_carousel.gd",
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd",
+  "scripts\\games\\archery\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
+  "scripts\\games\\geometry_wars\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
   "scripts\\games\\sky_raider\\menu_carousel.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
@@ -917,7 +923,8 @@
  "Doors2": [
   "scripts\\games\\chess\\chess_carousel.gd",
   "scripts\\games\\sudoku\\sudoku_carousel.gd",
-  "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
+  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd"
  ],
  "Día de eclipse": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -1021,7 +1028,9 @@
   "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
   "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
   "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
-  "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
+  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd",
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd"
  ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
@@ -1326,7 +1335,9 @@
   "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\mini_golf\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
+  "scripts\\games\\archery\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\geometry_wars\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
   "scripts\\games\\star_runner\\star_runner_carousel.gd",
   "scripts\\games\\sky_raider\\menu_carousel.gd",
@@ -1484,6 +1495,9 @@
  ],
  "NEAR_B": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "NEON BLAST": [
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd"
  ],
  "NO_TIER_BADGES": [
   "scripts\\common\\achievements.gd"
@@ -1749,7 +1763,9 @@
   "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
   "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd",
   "scripts\\games\\tank_clash\\tank_clash_carousel.gd",
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
   "scripts\\games\\star_runner\\star_runner_carousel.gd",
   "scripts\\games\\sky_raider\\sky_raider_carousel.gd"
  ],
@@ -1955,6 +1971,9 @@
  "Study the plants (+Foraging)": [
   "scripts\\games\\wilson\\wilson_game.gd",
   "scripts\\games\\beached2\\beached2_game.gd"
+ ],
+ "Sub": [
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd"
  ],
  "Submarino de barril": [
   "scripts\\games\\wilson\\wilson_projects.gd",
@@ -2773,7 +2792,8 @@
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
  "level%d": [
-  "scripts\\games\\sky_archers\\sky_archers_carousel.gd"
+  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd"
  ],
  "lfffffooooofAAwwdqqqqttyyqqqqqddwwweeeeeeeeeeeeeeeellfffllllcccieellhhhhhhhooooo": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"

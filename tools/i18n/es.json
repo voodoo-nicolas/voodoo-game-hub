@@ -4848,6 +4848,7 @@
  "🎵 Music": "🎵 Música",
  "Survive the swarm of neon shapes and score as many points as you can -- or clear the Adventure's 40 levels and beat its bosses.": "Sobrevive al enjambre de figuras de neón y suma todos los puntos que puedas, o supera los 40 niveles de la Aventura y vence a sus jefes.",
  "The maps are bigger than the screen: the view follows your ship, and the minimap at the bottom shows the whole arena.": "Los mapas son más grandes que la pantalla: la vista sigue a tu nave y el minimapa de abajo muestra toda la arena.",
+ "Every kill scores its points times your multiplier. Keep it growing: 5 seconds without a soul and it wears off back to ×1 (the bar under it shows the time left). Dying clears the screen and resets it too.": "Cada baja suma sus puntos por tu multiplicador. Mantenlo creciendo: 5 segundos sin un alma y se desvanece hasta ×1 (la barra de abajo muestra el tiempo que queda). Al morir se limpia la pantalla y también vuelve a empezar.",
  "Every kill scores its points times your multiplier. Dying clears the screen and resets the multiplier.": "Cada baja suma sus puntos por tu multiplicador. Al morir se limpia la pantalla y el multiplicador vuelve a empezar.",
  "💣 Bomb wipes out every enemy on screen and dents a boss. You earn more with points in some modes.": "💣 Bomba elimina a todos los enemigos de la pantalla y daña a un jefe. En algunos modos ganas más con los puntos.",
  "Snakes can only be killed by hitting the head. Rockets charge in straight lines. Repulsors aim, then charge: their orange front shrugs off shots, so hit them from behind.": "A las serpientes solo se las mata dándoles en la cabeza. Los cohetes cargan en línea recta. Los repulsores apuntan y luego embisten: su frente naranja resiste los disparos, así que dales por detrás.",
@@ -5000,6 +5001,7 @@
  "Fly a horned voodoo skull through a swarm of neon spirits: break them with a storm of pins and score as much as you can -- or clear the Campaign's 40 levels and beat its bosses.": "Vuela una calavera vudú con cuernos entre un enjambre de espíritus de neón: rómpelos con una tormenta de alfileres y suma todos los puntos que puedas, o supera los 40 niveles de la Campaña y vence a sus jefes.",
  "Hold the phone sideways. The left stick flies your skull, and it faces the way you steer. The right stick aims and fires without turning it.": "Sostén el teléfono de lado. La palanca izquierda mueve tu calavera, que mira hacia donde la diriges. La derecha apunta y dispara sin girarla.",
  "You fire bursts of three pins, ten bursts a second. The middle pin is faster and flies farther.": "Disparas ráfagas de tres alfileres, diez ráfagas por segundo. El del medio es más rápido y llega más lejos.",
+ "The maps are bigger than the screen: the view follows you as you fly.": "Los mapas son más grandes que la pantalla: la vista te sigue mientras vuelas.",
  "The maps are bigger than the screen: the view follows you, and the minimap in the corner shows the whole arena.": "Los mapas son más grandes que la pantalla: la vista te sigue y el minimapa de la esquina muestra toda la arena.",
  "Every spirit you break leaves souls: little flames. Fly over one to raise your score multiplier by 1 — they fade after 3 seconds. Small souls are yellow; big green ones are worth 10.": "Cada espíritu que rompes deja almas: pequeñas llamas. Pasa sobre una para subir tu multiplicador en 1; se apagan a los 3 segundos. Las almas pequeñas son amarillas; las grandes, verdes, valen 10.",
  "💣 Bomb wipes out every enemy on screen and dents a boss. Some modes give you more as you score.": "💣 Bomba elimina a todos los enemigos de la pantalla y daña a un jefe. En algunos modos ganas más al sumar puntos.",
@@ -15629,5 +15631,11 @@
  "MINI GOLF": "MINIGOLF",
  "Round": "Ronda",
  "Full round": "Ronda completa",
- "1 player": "1 jugador"
+ "1 player": "1 jugador",
+ "VS BOT": "VS BOT",
+ "Rush": "Contrarreloj",
+ "%d s left": "quedan %d s",
+ "Arrow %d / %d": "Flecha %d / %d",
+ "⏸ pauses the match. If you leave, it is saved: PLAY on the first screen carries on where you stopped.": "⏸ pausa el partido. Si sales, se guarda: JUGAR en la primera pantalla sigue donde lo dejaste.",
+ "🔒 Beat the boss of Campaign level %d to open it": "🔒 Vence al jefe del nivel %d de la Campaña para abrirlo"
 }
