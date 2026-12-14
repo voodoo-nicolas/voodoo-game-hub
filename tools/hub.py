@@ -1086,7 +1086,8 @@ def _valid_date(s) -> bool:
 def lint_layout_d(m: dict) -> tuple[list[str], list[str]]:
     """Every live game has a valid "category" (missing = Arcade + a warning), lowercase
     "tags", a real "added" date; "featured" / "starter" name live games; pack "updated"
-    dates are real dates. STANDARDS §2 (Layout D)."""
+    dates are real dates. STANDARDS §2 (Layout D). Missing "added" / content "min_age" also
+    leave a part out of the Landing footer (STANDARDS §19b): warnings."""
     errors, warnings = [], []
     ids = category_ids()
     if not ids:
@@ -1107,9 +1108,12 @@ def lint_layout_d(m: dict) -> tuple[list[str], list[str]]:
             if not isinstance(tags, list) or any(not isinstance(x, str) or not TAG_RE.match(x) for x in tags):
                 errors.append(f"{gid}: \"tags\" must be a list of lowercase words (a-z, 0-9, -): {tags!r}")
             if "added" not in g:
-                warnings.append(f"{gid}: no \"added\" date (Home 'New' row)")
+                warnings.append(f"{gid}: no \"added\" date (Home 'New' row; Landing footer month, STANDARDS §19b)")
             elif not _valid_date(g["added"]):
                 errors.append(f"{gid}: \"added\" must be a date YYYY-MM-DD, not {g['added']!r}")
+            content = g.get("content")
+            if not isinstance(content, dict) or not isinstance(content.get("min_age"), int):
+                warnings.append(f"{gid}: no \"content\".\"min_age\" -- the Landing footer shows no age rating (STANDARDS §19b)")
     for key in ("featured", "starter"):
         lst = m.get(key, [])
         if not isinstance(lst, list):

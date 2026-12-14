@@ -11636,6 +11636,18 @@
    "processed_by": "trimmed, scaled to 128 px (Claude Code)"
   },
   {
+   "file": "media/hub/brand/viral_skull_gray.png",
+   "what": "Small grey V-skull Viral logo in every game's Landing footer (STANDARDS §19b, Landing kit)",
+   "source": "owner picture D:/Dev/hub/skull icon gray transparent.png (same file as games/archery/viral_logo.png)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_BRAND_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "ai_tool": "owner art (Gemini or ChatGPT)",
+   "processed_by": "trimmed, scaled to 128 px (Claude Code)"
+  },
+  {
    "file": "games/archery/viral_logo.png",
    "what": "Archery Master: small grey V-skull Viral logo in the Landing footer",
    "source": "owner picture D:/Dev/hub/skull icon gray transparent.png (same file as games/sky_archers/viral_logo.png)",

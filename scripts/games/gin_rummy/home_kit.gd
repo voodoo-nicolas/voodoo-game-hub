@@ -140,6 +140,8 @@ extends Control
 const SOUND_OPTIONS_PATH := "res://scripts/common/sound_options.gd"
 const PAD_OPTIONS_PATH := "res://scripts/common/pad/pad_options.gd"
 const VOODOO_PATH := "res://scripts/common/voodoo.gd"
+const FOOTER_LOGO := "res://media/hub/brand/viral_skull_gray.png"  # APK side (app 0.50+); load() guarded
+const FOOTER_MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const ORIENTATION_PATH := "res://scripts/common/orientation.gd"
 const HUB_SCENE := "res://scenes/hub/hub.tscn"
 const MIN_TAP := 96.0  # 48 dp on the 360 dp design width (720 px): smallest tap target, MENU008
@@ -207,6 +209,8 @@ var _help_toast: Label  # in-game toast for helps (the pause one hides with the 
 var _logo: Control
 ## cfg "landing" + "landing_style" (docs/claude/landing-styles.md): the styled Landing's node, or null for the stack.
 var _style: Control = null
+var _footer: Control = null          # STANDARDS §19b Landing footer (inline or floating)
+var _footer_floats := false          # true: laid over a styled Landing, placed clear of its buttons
 var _paused_by_me: bool = false
 var _more: GridContainer
 var _more_toggle: Button = null  # cfg "compact": the ☰ More button that folds the cards out
@@ -463,6 +467,7 @@ func show_home() -> void:
 	refresh()
 	if _style != null:
 		_style.set_active(true)
+	_queue_place_footer()
 	_pause_tree()
 	_remove_drawer()
 
@@ -611,6 +616,7 @@ func _show_screen_node(id: String, instant: bool) -> void:
 		target.on_shown()
 	if _style != null and _style.has_method("on_screen"):
 		_style.on_screen(id)  # a Landing style refreshes its own screens' live numbers
+	_queue_place_footer()
 	if menu_canvas != null and is_instance_valid(menu_canvas):
 		var ui: Array = target.get_meta("stagger") if target.has_meta("stagger") else target.get_children()
 		menu_canvas.go_to(id, [] if instant else ui, str(screens[id].type) in ["options", "records"])
@@ -1004,6 +1010,7 @@ func _build_home() -> void:
 	if cfg.has("landing") and cfg.has("landing_style"):
 		_style = cfg.landing_style.build(self, home)
 		if _style != null:
+			_add_floating_footer()
 			return
 	var art_path: String = cfg.get("art", "")
 	if art_path != "" and ResourceLoader.exists(art_path):
@@ -1139,9 +1146,8 @@ func _build_home() -> void:
 		b.pressed.connect(_on_more.bind(it[2]))
 		more.add_child(b)
 	_add_fact_card(box)
-	var ver := _version_row()
-	if ver != null:
-		box.add_child(ver)
+	_footer = make_footer()   # STANDARDS §19b, inline at the end of the stack (it scrolls with it)
+	box.add_child(_footer)
 	if rating != null:
 		box.add_child(rating)
 	if _compact():
@@ -1209,28 +1215,163 @@ func _rating_row() -> Control:
 		col.add_child(help)
 	return col
 
-## The bottom of the Landing: "App v0.38.2 · game v9", so you can tell which build you are playing. The game
-## number is the pack you downloaded (the published one when the pack comes with the app). Older apps lack
-## Version / Catalog.local_version, so each part shows only when it exists.
+## Before STANDARDS §19b (2026-12-14) this was the Landing's "App v0.38.2 · game v9" line. Landing styles
+## (landing_styles.gd, a game's own style such as Bridge Master's landing_slabs.gd) still call it and hide
+## what it returns when space is short, but the footer must always show: so it returns null now and the
+## kit floats the footer over those Landings instead (_add_floating_footer).
 func _version_row() -> Control:
-	var parts: Array = []
-	if ResourceLoader.exists("res://scripts/common/version.gd"):
-		parts.append(tr("App v%s") % str(load("res://scripts/common/version.gd").VERSION))
-	var catalog := get_node_or_null("/root/Catalog")
-	if catalog != null and catalog.has_method("local_version") and catalog.has_method("get_game"):
-		var gid := str(consts.get("ID", ""))
-		if gid == "":
-			gid = _scene_game_id()
-		var v := int(catalog.local_version(gid))
-		if v <= 0:
-			v = int(catalog.get_game(gid).get("version", 0))
-		if v > 0:
-			parts.append(tr("game v%d") % v)
-	if parts.is_empty():
-		return null
-	var row := label(" · ".join(parts), 18, DIM, false, true)
+	return null
+
+## STANDARDS §19b: the small Landing footer: grey Viral skull logo, then "Ages 7+ · v14 · Oct 2026".
+## Built once here for every game (never per game). Each part shows only when known: the rating from the
+## manifest "content" block, the version of the pack you have (else the published one), the month-year the
+## game was added (manifest "added"). Older apps lack the logo file or Catalog: those parts are left out.
+func make_footer() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "KitFooter"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var logo_path := FOOTER_LOGO
+	if not ResourceLoader.exists(logo_path):
+		logo_path = "res://games/%s/viral_logo.png" % _footer_game_id()   # a pack that carries its own copy
+	if ResourceLoader.exists(logo_path):
+		var tex := TextureRect.new()
+		tex.name = "FooterLogo"
+		tex.texture = load(logo_path)
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.custom_minimum_size = Vector2(28, 28)
+		tex.modulate = Color(1, 1, 1, 0.6)
+		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(tex)
+	var text := footer_text()
+	if text != "":
+		var l := label(text, 17, Color(1, 1, 1, 0.55), false, false)
+		l.name = "FooterText"
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+		l.add_theme_constant_override("outline_size", 5)
+		row.add_child(l)
 	return row
+
+func _footer_game_id() -> String:
+	var gid := str(consts.get("ID", ""))
+	return gid if gid != "" else _scene_game_id()
+
+## "Ages 7+ · v14 · Oct 2026" (each part only when known).
+func footer_text() -> String:
+	var parts: Array = []
+	var catalog := get_node_or_null("/root/Catalog")
+	var game: Dictionary = {}
+	if catalog != null and catalog.has_method("get_game"):
+		game = catalog.get_game(_footer_game_id())
+	if bool(game.get("has_content", false)):
+		parts.append(tr("Ages %d+") % int(game.get("min_age", 3)))
+	var v := 0
+	if catalog != null and catalog.has_method("local_version"):
+		v = int(catalog.local_version(_footer_game_id()))
+	if v <= 0:
+		v = int(game.get("version", 0))
+	if v > 0:
+		parts.append("v%d" % v)
+	var when := footer_month(str(game.get("added", "")))
+	if when != "":
+		parts.append(when)
+	return " · ".join(parts)
+
+## "2026-10-04" (or "2026-10") -> "Oct 2026" / "Oct 2026" in Spanish ("Ene", "Feb"...); "" when unknown.
+func footer_month(date: String) -> String:
+	var bits := date.split("-")
+	if bits.size() < 2 or not bits[0].is_valid_int() or not bits[1].is_valid_int():
+		return ""
+	var m := bits[1].to_int()
+	if m < 1 or m > 12:
+		return ""
+	return "%s %s" % [tr(FOOTER_MONTHS[m - 1]), bits[0]]
+
+## A styled Landing (menu styles, carousel) draws its own layout: the footer floats over it, at the
+## bottom, in the first spot that covers no button (centre, then left, then right; above a bottom bar of
+## buttons that fills the row; logo only if the text doesn't fit anywhere; hidden if nothing fits). A game that still builds its own "Footer" keeps it.
+func _add_floating_footer() -> void:
+	_footer = make_footer()
+	_footer_floats = true
+	home.add_child(_footer)
+	_footer.visible = false
+	get_viewport().size_changed.connect(_queue_place_footer)
+	_queue_place_footer()
+
+func _queue_place_footer() -> void:
+	if _footer == null or not _footer_floats:
+		return
+	call_deferred("_place_footer")
+	# Landing rows slide / fade in: place again once they have settled.
+	get_tree().create_timer(0.7).timeout.connect(_place_footer)   # runs while the Landing pauses the tree
+
+func _place_footer() -> void:
+	if _footer == null or not is_instance_valid(_footer) or not _footer_floats:
+		return
+	if home.find_child("Footer", true, false) != null:   # the game's own (pre-§19b) footer
+		_footer.queue_free()
+		_footer = null
+		return
+	var on_landing := home.visible and (screens.is_empty() or current_screen() == "landing")
+	if not on_landing or home.size.x < 10.0:
+		_footer.visible = false
+		return
+	var blockers := _footer_blockers()
+	var text: Control = _footer.get_node_or_null("FooterText")
+	for logo_only in [false, true]:
+		if text != null:
+			text.visible = not logo_only
+		elif logo_only:
+			break
+		_footer.reset_size()
+		var sz := _footer.get_combined_minimum_size()
+		var y := home.size.y - sz.y - 10.0
+		# The bottom row first; if a bar of buttons fills it, just above that bar (twice at most).
+		for step in 3:
+			var xs := [(home.size.x - sz.x) * 0.5, 16.0, home.size.x - sz.x - 16.0]
+			var top := y
+			for x in xs:
+				var r := Rect2(Vector2(x, y), sz)
+				var clear := true
+				for b in blockers:
+					if (b as Rect2).intersects(r.grow(4.0)):
+						clear = false
+						top = minf(top, (b as Rect2).position.y)
+				if clear:
+					_footer.position = r.position
+					_footer.size = sz
+					_footer.visible = true
+					return
+			y = top - sz.y - 6.0
+			if y < home.size.y * 0.6:   # only in the bottom part of the Landing
+				break
+	_footer.visible = false
+
+## Rects (in home's space) of everything tappable on the Landing: buttons and small input-taking Controls.
+func _footer_blockers() -> Array:
+	var out: Array = []
+	var inv := home.get_global_transform().affine_inverse()
+	var area := home.size.x * home.size.y
+	var stack: Array = home.get_children()
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n == _footer or not (n is CanvasItem) or not (n as CanvasItem).visible:
+			continue
+		stack.append_array(n.get_children())
+		if not (n is Control):
+			continue
+		var c := n as Control
+		var tappable := c is BaseButton or (c.mouse_filter == Control.MOUSE_FILTER_STOP and c.size.x * c.size.y < area * 0.25)
+		if not tappable or c.size.x < 2.0 or c.size.y < 2.0:
+			continue
+		var g := c.get_global_transform()
+		var a: Vector2 = inv * (g * Vector2.ZERO)
+		var b: Vector2 = inv * (g * c.size)
+		out.append(Rect2(a, Vector2.ZERO).expand(b))
+	return out
 
 func _open_help() -> void:
 	var path := "res://scripts/common/consent.gd"
