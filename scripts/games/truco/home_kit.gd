@@ -234,7 +234,9 @@ var _screen_ids: Array = []
 var _screen_stack: Array = []
 var menu_canvas: Control = null
 var _records_tab: int = -1
-var _pause_corner: HBoxContainer = null
+var _pause_corner: BoxContainer = null
+var _pause_resume: Button = null   # carousel pause: RESUME and the title, sized down on short screens
+var _pause_title: Label = null
 
 ## A small copy of scripts/common/drag_scroll.gd (the kit can't rely on the
 ## app having it). `moved` is true once a press travels past THRESHOLD, until
@@ -2221,6 +2223,8 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 		title.add_theme_font_size_override("font_size", 40)
 		title.modulate.a = 0.75
 	var resume := neon_button(tr("▶  RESUME"), GO, 56, 190)
+	_pause_resume = resume
+	_pause_title = title
 	role(resume, "dominant")
 	resume.pressed.connect(resume_play)
 	box.add_child(resume)
@@ -2245,7 +2249,7 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 	for h in cfg.get("helps", []):
 		corner_specs.append([str(h.get("text", "💡 Hint")).split(" ")[0], _on_pause_help.bind(h.get("action", Callable())), true])
 	# corner icons, top-right inside the safe area
-	_pause_corner = HBoxContainer.new()
+	_pause_corner = BoxContainer.new()
 	_pause_corner.add_theme_constant_override("separation", 10)
 	pause_overlay.add_child(_pause_corner)
 	_pause_corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -2274,9 +2278,30 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 func _fit_pause_layout() -> void:
 	if str(cfg.get("pause", "")) == "carousel":
 		var v := get_viewport_rect().size
-		var cw: float = minf(320.0, (v.x - 70.0) / 2.0)
+		# Short screens (sideways phones, text size 1.4: ~400 high) used to push Options / Home off the
+		# bottom and put the corner icons on the title: smaller RESUME / title / buttons, icons in a
+		# column down the right edge (2026-12-13, Archery Clash review).
+		var short := v.y < 560.0
+		var cw: float = minf(320.0, (v.x - (254.0 if short else 70.0)) / 2.0)
 		for b in pause_grid.get_children():
 			b.custom_minimum_size.x = cw
+			b.custom_minimum_size.y = maxf(72.0 if short else 96.0, tap_floor)
+		if _pause_resume:
+			_pause_resume.custom_minimum_size.y = 104.0 if short else 190.0
+		if _pause_title and short:
+			_pause_title.add_theme_font_size_override("font_size", 60)
+		if _pause_corner:
+			_pause_corner.vertical = short
+			if short:
+				_pause_corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+				_pause_corner.offset_left = -120.0
+				_pause_corner.offset_right = -16.0
+				_pause_corner.offset_top = 16.0
+			else:
+				_pause_corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+				_pause_corner.offset_left = -110.0 * _pause_corner.get_child_count()
+				_pause_corner.offset_right = -20.0
+				_pause_corner.offset_top = 40.0
 		return
 	var view := get_viewport_rect().size
 	var two: bool = view.x > view.y or view.y < 1000.0

@@ -11633,6 +11633,18 @@
    "licence": "CC0 1.0",
    "proof": "media/licenses/models/quaternius_CC0.txt",
    "date": "2026-12-13"
+  },
+  {
+   "file": "games/sky_archers/viral_logo.png",
+   "what": "Archery Clash 2D: small grey V-skull Viral logo in the Landing footer",
+   "source": "owner picture D:/Dev/hub/skull icon gray transparent.png",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_BRAND_ART.md",
+   "url": "",
+   "date": "2026-12-13",
+   "ai_tool": "owner art (Gemini or ChatGPT)",
+   "processed_by": "trimmed, scaled to 128 px (Claude Code)"
   }
  ]
 }

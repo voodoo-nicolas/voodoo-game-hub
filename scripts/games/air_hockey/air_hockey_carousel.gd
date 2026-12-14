@@ -17,8 +17,7 @@ const DIFF := [Color("7dff3a"), Color("29e6ff"), Color("ff4f9a")]
 const TITLE_FONT := "res://games/air_hockey/title.ttf"
 const SKULL := "res://games/air_hockey/viral_skull.png"
 const BRAND := "res://scripts/common/brand.gd"
-const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August",
-	"September", "October", "November", "December"]
+const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]  # as Sky Archers' footer
 
 static func build(kit, home: Control) -> Control:
 	# the 3D arcade shows through: hide the kit's flat Landing backdrop
@@ -111,7 +110,7 @@ class Menu extends Base:
 		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		return h
 
-	## Developer skull + "Viral · Ages 3+ · v15 · October 2026": small, at the bottom of the Landing.
+	## Developer skull + "Viral · Ages 3+ · v15 · Oct 2026": small, at the bottom of the Landing.
 	func _footer() -> Control:
 		var row := HBoxContainer.new()
 		row.name = "Footer"
