@@ -1297,10 +1297,6 @@
  "Gus": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "HUB_OLD_MENU": [
-  "scripts\\hub\\hub.gd",
-  "scripts\\hub\\options_screen.gd"
- ],
  "Habitual": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"

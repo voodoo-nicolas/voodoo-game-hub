@@ -14,7 +14,6 @@ const Consent = preload("res://scripts/common/consent.gd")
 const CrisisHelp = preload("res://scripts/common/crisis_help.gd")
 const HubData = preload("res://scripts/common/hub_data.gd")
 const WEB = preload("res://scripts/common/web.gd")
-const NetflixBrowser = preload("res://scripts/hub/netflix_browser.gd")
 ## The title art: the V-skull + VIRAL wordmark (Brand.WORDMARK), its own
 ## backdrop faded out at the edges so the hub background shows through. If
 ## it's ever missing, the hub falls back to the plain text title.
@@ -80,8 +79,6 @@ const SORTS := [["cat", "By category"], ["az", "A–Z"], ["recent", "Recently pl
 const MODE_ICONS := {"cpu": "🤖", "local": "👥", "online": "🌐", "party": "🎉"}
 
 var list_container: VBoxContainer
-## The Game Browser view (netflix_browser.gd: sliding tiles or grid, Settings.hub_layout).
-var netflix: Control
 ## Home pieces that move between the portrait column and the landscape row.
 var home_col: VBoxContainer
 var home_row: HBoxContainer
@@ -165,17 +162,12 @@ func _ready() -> void:
 	move_child(art_layer, 1)
 
 	# Layout D (owner 2026-11-20): rail + Home + grids replace the home view and the Game
-	# Browser (their code stays; HUB_OLD_MENU=1 brings them back for comparison).
-	if OS.get_environment("HUB_OLD_MENU") != "1":
-		layout_d = LayoutD.new()
-		add_child(layout_d)
-		layout_d.setup(self)
-		get_tree().quit_on_go_back = false   # Android back moves inside the menu first
-	else:
-		_build_browser_view()
-		_build_home_view()
-		resized.connect(_apply_home_orientation)
-		_apply_home_orientation()
+	# Browser. The Game Browser was retired 2026-12-14 (owner; code kept in
+	# reference/retired/hub_game_browser/); the old home view below is no longer built.
+	layout_d = LayoutD.new()
+	add_child(layout_d)
+	layout_d.setup(self)
+	get_tree().quit_on_go_back = false   # Android back moves inside the menu first
 
 	# .unbind(2) rather than a lambda on purpose: Godot only auto-disconnects a
 	# signal when the connected Callable points at the freed object. A lambda is
@@ -203,7 +195,7 @@ func _ready() -> void:
 	# _rebuild_list()
 	# Owner 2026-11-20 (lag): netflix.setup() above already built the list; building it a
 	# second time cost ~0.8 s on a PC on every hub entry. The classic list still needs it.
-	if netflix == null and layout_d == null:
+	if layout_d == null:
 		_rebuild_list()
 	# Options' scene loads on a worker thread while the home shows: the first ⚙ tap is quick too.
 	if ResourceLoader.load_threaded_get_status(OPTIONS_SCENE) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -261,11 +253,6 @@ func _notification(what: int) -> void:
 		if not layout_d.handle_back():
 			get_tree().quit()   # on Home: leave the app, as before
 		return
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and browser_view and browser_view.visible \
-			and get_tree().get_nodes_in_group("modal_overlay").filter(func(n): return n.is_visible_in_tree()).is_empty():
-		if netflix != null and netflix.handle_back():
-			return  # closed Filtros or the open game; the next press leaves
-		_show_home()
 
 # ---------- home view (STANDARDS §2: fits one screen, no scrolling) ----------
 
@@ -635,9 +622,6 @@ func _show_browser_with(chip: String) -> void:
 
 # ---------- Game Browser (STANDARDS §2a) ----------
 
-func _build_browser_view() -> void:
-	_build_netflix_view()
-
 ## The retired accordion list (Classic look, until v0.36). Not used any more; kept here
 ## because it is the owner's code. The Filtros panel it shares is _build_filter_panel().
 func _build_classic_browser_view() -> void:
@@ -752,18 +736,6 @@ func _build_filter_panel(parent: Control) -> void:
 		b.pressed.connect(_on_sort.bind(so[0]))
 		sort_row.add_child(b)
 		_sort_buttons[so[0]] = b
-
-## The new Game Browser. It owns no state: chips, sort, search and favourites stay here.
-func _build_netflix_view() -> void:
-	netflix = NetflixBrowser.new()
-	add_child(netflix)
-	browser_view = netflix
-	sticky_layer = Control.new()   # unused here; _slide_to / _slide_done still toggle it
-	sticky_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	sticky_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(sticky_layer)
-	netflix.setup(self)
-	drag = netflix.scroller
 
 func _chip(text: String) -> Button:
 	var b := Button.new()
@@ -1040,9 +1012,6 @@ const GLASS := 0.78
 func _rebuild_list() -> void:
 	if layout_d != null:
 		layout_d.rebuild()
-		return
-	if netflix != null:
-		netflix.rebuild()
 		return
 	for child in list_container.get_children():
 		list_container.remove_child(child)

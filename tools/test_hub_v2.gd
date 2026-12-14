@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Hub v2 behaviours: browser filter combinations + search, Reduce motion,
+## Hub v2 behaviours: Reduce motion,
 ## and the delete-account confirmation (never actually deletes).
 ##   godot --headless --path . --script res://tools/test_hub_v2.gd
 ## Friend removal: tools/test_friends_ui.gd. XP: tools/test_xp.gd.
@@ -19,44 +19,14 @@ func _ids(hub) -> Array:
 	return out
 
 func _initialize() -> void:
-	# The Game Browser is the old menu since Layout D (0.43): its code stays, behind HUB_OLD_MENU
-	# (hub.gd). Switch it on here, or the browser is never built (audit 2026-12-14).
-	OS.set_environment("HUB_OLD_MENU", "1")
 	var settings = root.get_node("Settings")
 	var hub = load("res://scenes/hub/hub.tscn").instantiate()
 	root.add_child(hub)
 	for i in 5:
 		await process_frame
 
-	# ---- filters combine (all must match), and with search ----
-	hub.chips = {}
-	var all := _ids(hub)
-	hub.chips = {"quick": true}
-	var quick := _ids(hub)
-	hub.chips = {"original": true}
-	var original := _ids(hub)
-	hub.chips = {"quick": true, "original": true}
-	var both := _ids(hub)
-	var inter := quick.filter(func(id): return original.has(id))
-	_check(not all.is_empty() and quick.size() < all.size(), "quick narrows the list")
-	_check(both.size() == inter.size() and both.all(func(id): return inter.has(id)), "quick + original = the intersection (%d)" % both.size())
-	hub.chips = {"single": true, "two": true}
-	var solo_two := _ids(hub)
-	hub.chips = {"single": true}
-	var solo := _ids(hub)
-	hub.chips = {"two": true}
-	var two := _ids(hub)
-	_check(solo_two.all(func(id): return solo.has(id) and two.has(id)), "Solo + 2 Player only lists games in both")
-	hub.chips = {"quick": true}
-	hub.search_box.text = "zzzz-no-such-game"
-	_check(_ids(hub).is_empty(), "search with no match is empty even with a chip on")
-	hub.search_box.text = ""
-	hub.chips = {"fav": true, "unplayed": true, "learn": true}
-	var weird := _ids(hub)
-	for id in weird:
-		_check(not (root.get_node("Catalog").get_game(id).get("learn", []) as Array).is_empty(), "Learn chip: %s teaches nothing" % id)
-	hub.chips = {}
-
+	# The filter-chip checks went with the retired Game Browser (2026-12-14); Layout D's own search
+	# and chips are tested in tools/test_layout_d.gd.
 	# ---- reduce motion ----
 	var HubFx = load("res://scripts/common/hub_fx.gd")
 	var was: bool = settings.reduce_motion

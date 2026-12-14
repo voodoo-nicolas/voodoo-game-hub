@@ -211,20 +211,16 @@ func _build_ui() -> void:
 		names.append(Lang.NAMES[c])
 	_choice_row(display, tr("Language"), "", names, codes.find(Lang.current), _on_language)
 	# Since 0.43 the main menu is Layout D (scripts/hub/layout_d.gd): Sliding / Grid no longer
-	# apply, only Superlite (no pictures) does. The old three pills stay for HUB_OLD_MENU=1.
+	# apply, only Superlite (no pictures) does. The Game Browser (and its three pills) was retired 2026-12-14.
 	# _choice_row(display, tr("Games menu look"), tr("Sliding tiles, every game in a grid, or Superlite: the grid with no pictures, for older phones."),
 	# 		[tr("Sliding"), tr("Grid"), tr("Superlite")], maxi(0, LAYOUTS.find(Settings.hub_layout)), _on_hub_layout)
-	if _old_menu():
-		_choice_row(display, tr("Games menu look"), tr("Sliding tiles, every game in a grid, or Superlite: the grid with no pictures, for older phones."),
-				[tr("Sliding"), tr("Grid"), tr("Superlite")], maxi(0, LAYOUTS.find(Settings.hub_layout)), _on_hub_layout)
-	else:
-		_choice_row(display, tr("Games menu look"), tr("Standard, or Superlite: no pictures, for older phones."),
-				[tr("Standard"), tr("Superlite")], 1 if Settings.is_lite() else 0, _on_menu_look)
-		# _choice_row(display, tr("Side menu"), tr("Hides after 15 seconds; swipe in from the left edge to bring it back. Or always shown."),
-		# 		[tr("Hides"), tr("Always shown")], 1 if Settings.rail_fixed else 0, _on_rail_fixed)
-		# 2026-11-23 owner couldn't find the way back to the new menu: "Hides" didn't read as a style.
-		_choice_row(display, tr("Side menu style"), tr("Auto-hide (new): slides away when you leave it; swipe in from the left edge to bring it back. Always shown: the menu stays on screen."),
-				[tr("Auto-hide"), tr("Always shown")], 1 if Settings.rail_fixed else 0, _on_rail_fixed)
+	_choice_row(display, tr("Games menu look"), tr("Standard, or Superlite: no pictures, for older phones."),
+			[tr("Standard"), tr("Superlite")], 1 if Settings.is_lite() else 0, _on_menu_look)
+	# _choice_row(display, tr("Side menu"), tr("Hides after 15 seconds; swipe in from the left edge to bring it back. Or always shown."),
+	# 		[tr("Hides"), tr("Always shown")], 1 if Settings.rail_fixed else 0, _on_rail_fixed)
+	# 2026-11-23 owner couldn't find the way back to the new menu: "Hides" didn't read as a style.
+	_choice_row(display, tr("Side menu style"), tr("Auto-hide (new): slides away when you leave it; swipe in from the left edge to bring it back. Always shown: the menu stays on screen."),
+			[tr("Auto-hide"), tr("Always shown")], 1 if Settings.rail_fixed else 0, _on_rail_fixed)
 	_toggle_row(display, tr("✨ Menu animations"), tr("Smoke, floating sparks and the slowly moving background in the menus."),
 			Settings.menu_fx, _on_menu_fx)
 	_toggle_row(display, tr("🎞 Reduce motion"), tr("Menus switch instantly instead of sliding and fading."),
@@ -685,8 +681,8 @@ func _on_hub_layout(i: int) -> void:
 		Settings.set_hub_layout(layout)
 		_reload()   # lights the chosen pill
 
-## Layout D: 0 = Standard, 1 = Superlite. Standard keeps the old menu's Sliding / Grid choice
-## (it only matters with HUB_OLD_MENU=1), coming back from Superlite as Sliding.
+## Layout D: 0 = Standard, 1 = Superlite. Standard keeps whatever "strip" / "grid" value was saved
+## (the retired Game Browser's looks; Layout D ignores it), coming back from Superlite as "strip".
 func _on_menu_look(i: int) -> void:
 	var layout: String = "lite" if i == 1 else (Settings.hub_layout if not Settings.is_lite() else "strip")
 	if layout != Settings.hub_layout:
@@ -698,8 +694,6 @@ func _on_rail_fixed(i: int) -> void:
 		Settings.set_rail_fixed(i == 1)
 		_reload()   # lights the chosen pill
 
-func _old_menu() -> bool:
-	return OS.get_environment("HUB_OLD_MENU") == "1"
 
 func _on_theme(i: int) -> void:
 	var t := "light" if i == 1 else "dark"
