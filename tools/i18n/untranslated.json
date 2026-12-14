@@ -2046,6 +2046,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "WAVE n / 10": [
+  "scripts\\games\\sky_archers\\sky_archers_game.gd"
+ ],
  "WAVE n CLEARED": [
   "scripts\\games\\sky_archers\\sky_archers_game.gd"
  ],

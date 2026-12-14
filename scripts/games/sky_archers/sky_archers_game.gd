@@ -84,6 +84,9 @@ var unlock_t := 0.0
 var unlock_kind := 0
 var reduced := false
 var _save_t := 0.0
+var intro_wave := 0       # the wave whose "WAVE n / 10" banner was shown
+var wave_intro_t := 0.0   # that banner's time left
+var pip_bump := 0.0       # the objective pip that just filled pops
 var _hud_sb: StyleBoxFlat
 var _bar_sb: StyleBoxFlat
 static var _disc: Texture2D = null
@@ -293,6 +296,8 @@ func _begin() -> void:
 	last_coins = engine.coins
 	unlocked_seen = _unlocked_count()
 	unlock_t = 0.0
+	intro_wave = 0
+	wave_intro_t = 0.0
 	_refresh_buttons()
 
 func _unlocked_count() -> int:
@@ -502,6 +507,7 @@ func _process(delta: float) -> void:
 				SoundLib.play(self, "impact/soft_heavy", -2.0)
 			"kill":
 				SoundLib.play(self, "impact/punch_heavy")
+				pip_bump = 0.4
 			"blast":
 				SoundLib.play(self, "scifi/explosion_crunch", -4.0)
 				shake = maxf(shake, 0.3)
@@ -521,6 +527,13 @@ func _process(delta: float) -> void:
 			"won":
 				_won()
 	engine.events.clear()
+	# A new wave starts (also the first): say which one and what it takes (owner 2026-12-13: "its unclear
+	# what you have to do... just kill them nonstop til u die?").
+	if engine.break_t <= 0.0 and engine.wave() != intro_wave and not engine.won:
+		intro_wave = engine.wave()
+		wave_intro_t = 2.4
+	wave_intro_t = maxf(0.0, wave_intro_t - delta)
+	pip_bump = maxf(0.0, pip_bump - delta)
 	_watch_world(delta)
 	_btn_t += delta
 	if _btn_t > 0.25:
@@ -731,21 +744,25 @@ func _draw() -> void:
 	# (owner 2026-12-11: still unclear) The goal is now 10 waves of 5 archers.
 	# Was: "defeat the enemy archers before they empty your ❤ health." / "It never ends: more
 	# archers come each wave. How long can you last?"
-	if engine.kills < 3 and hint_t < 30.0:
-		var a := clampf(minf(hint_t / 0.5, (30.0 - hint_t) / 0.8), 0.0, 1.0)
-		var goal1 := tr("🎯 GOAL: clear %d waves. Defeat %d archers to clear a wave.") % [SkyEngine.WIN_WAVE, SkyEngine.WAVE_SIZE]
+	# (2026-12-13) the objective now lives in the strip under the HUD and the wave banners; this card
+	# follows the first banner. Was: "🎯 GOAL: clear %d waves. Defeat %d archers to clear a wave."
+	if engine.kills < 3 and hint_t > 2.4 and hint_t < 30.0:
+		var a := clampf(minf((hint_t - 2.4) / 0.5, (30.0 - hint_t) / 0.8), 0.0, 1.0)
+		var goal1 := tr("🏆 WIN: clear %d waves of %d archers.") % [SkyEngine.WIN_WAVE, SkyEngine.WAVE_SIZE]
 		var goal2 := tr("Each cleared wave gives coins and health back. Don't let your ❤ run out!")
-		var top_y := 140.0
+		var top_y := 200.0
 		var card := Rect2(w * 0.16, top_y - 34.0, w * 0.68, 80.0)
 		_panel(card, Color(0.02, 0.05, 0.14, 0.72 * a), Color(GOLD, 0.6 * a))
 		_text(f, Vector2(0, top_y), goal1, w, 24, Color(GOLD, a))
 		_text(f, Vector2(0, top_y + 30.0), goal2, w, 20, Color(1, 1, 1, 0.85 * a))
 	if wave_banner_t > 0.0:
 		_draw_wave_banner(w, h, f)
+	elif wave_intro_t > 0.0:
+		_draw_wave_intro(w, h, f)
 	if unlock_t > 0.0:
 		var ua := clampf(minf(unlock_t / 0.4, (2.4 - unlock_t) / 0.2), 0.0, 1.0)
-		var uy := TOP_H + 64.0 - (1.0 - ua) * 20.0
-		_panel(Rect2(w * 0.3, uy - 34, w * 0.4, 48), Color(0.02, 0.05, 0.14, 0.8 * ua), Color(KIND_COL[unlock_kind], ua))
+		var uy := h - BAR_H - 22.0 + (1.0 - ua) * 20.0   # just above the arrow bar, where the new arrow is
+		_panel(Rect2(w * 0.5 - minf(w * 0.4, 440.0) * 0.5, uy - 34, minf(w * 0.4, 440.0), 48), Color(0.02, 0.05, 0.14, 0.8 * ua), Color(KIND_COL[unlock_kind], ua))
 		_text(f, Vector2(0, uy), tr("New arrow: %s") % (KIND_ICON[unlock_kind] + " " + tr(KIND_NAME[unlock_kind])), w, 26, Color(KIND_COL[unlock_kind].lightened(0.3), ua))
 
 func _draw_wave_banner(w: float, h: float, f: Font) -> void:
@@ -762,6 +779,23 @@ func _draw_wave_banner(w: float, h: float, f: Font) -> void:
 	if engine.cleared() < SkyEngine.WIN_WAVE or engine.endless:
 		sub += "  ·  " + tr("Wave %d next") % engine.wave()
 	_text(f, Vector2(0, by + 40.0), sub, w, 24, Color(1, 1, 1, 0.9 * a))
+
+## "WAVE 4 / 10 · Defeat 5 archers" as each wave starts; "FINAL WAVE!" for the last one.
+func _draw_wave_intro(w: float, h: float, f: Font) -> void:
+	var life := 2.4 - wave_intro_t
+	var a := clampf(minf(life / 0.25, wave_intro_t / 0.5), 0.0, 1.0)
+	var by := h * 0.52   # open sky between the high islands and the low ones
+	var cw := minf(w * 0.5, 620.0)
+	_panel(Rect2((w - cw) * 0.5, by - 52.0, cw, 98.0), Color(0.02, 0.04, 0.12, 0.66 * a), Color(ORANGE, 0.7 * a), 18)
+	var head := tr("Wave %d") % engine.wave() if engine.endless else tr("Wave %d / %d") % [engine.wave(), SkyEngine.WIN_WAVE]
+	if not engine.endless and engine.wave() == SkyEngine.WIN_WAVE:
+		head = tr("FINAL WAVE!")
+	var pop := 1.0 + 0.2 * maxf(0.0, 1.0 - life / 0.2)
+	_text(f, Vector2(0, by), head.to_upper(), w, int(44 * pop), Color(1.0, 0.75, 0.35, a))
+	var sub := tr("Defeat %d archers") % SkyEngine.WAVE_SIZE
+	if engine.wave() == 1 and not engine.endless:
+		sub += "  ·  " + tr("clear %d waves to win") % SkyEngine.WIN_WAVE
+	_text(f, Vector2(0, by + 32.0), sub, w, 22, Color(1, 1, 1, 0.9 * a))
 
 ## Centred outlined text across width w.
 func _text(f: Font, at: Vector2, s: String, w: float, fs: int, col: Color) -> void:
@@ -1037,20 +1071,65 @@ func _draw_hud(w: float) -> void:
 	while k < 1.0:
 		draw_rect(Rect2(x2 + bw * k - 1, 46, 3, 22), Color(1, 1, 1, 0.75))
 		k += notch
-	var rx := x2 + bw + 34.0
-	_label(f, Vector2(rx, 60), "💀 %d" % engine.kills, 32)
-	_label(f, Vector2(rx + 118, 60), "🎯 %d" % engine.headshots, 32)
+	# (was: 💀 kills and 🎯 headshots, big, here; now small under the coins: the wave objective leads)
 	var cs := int(32 + 10 * coin_bump / 0.35)
 	draw_string_outline(f, Vector2(0, 60), "🪙 %d" % engine.coins, HORIZONTAL_ALIGNMENT_RIGHT, w - 30.0, cs, 6, Color(0, 0, 0, 0.7))
 	draw_string(f, Vector2(0, 60), "🪙 %d" % engine.coins, HORIZONTAL_ALIGNMENT_RIGHT, w - 30.0, cs, GOLD)
-	# Wave progress: "Wave 3 / 10 · 2 archers left", with a bar of WAVE_SIZE pips.
-	var wt := tr("Wave %d") % engine.wave() if engine.endless else tr("Wave %d / %d") % [engine.wave(), SkyEngine.WIN_WAVE]
-	wt += "  ·  " + tr("%d left") % engine.wave_left()
-	draw_string(f, Vector2(0, 86), wt, HORIZONTAL_ALIGNMENT_RIGHT, w - 30.0, 20, Color(1, 1, 1, 0.85))
+	draw_string(f, Vector2(0, 88), "💀 %d   🎯 %d" % [engine.kills, engine.headshots], HORIZONTAL_ALIGNMENT_RIGHT, w - 30.0, 20, Color(1, 1, 1, 0.85))
+	var mid_l := x2 + bw + 24.0
+	var mid_r := w - 180.0
+	if mid_r - mid_l >= _objective_width(f) + 16.0:
+		_draw_objective(f, (mid_l + mid_r) * 0.5, 57.0)
+	else:  # narrow (or big text): its own slim strip under the HUD
+		var ow := _objective_width(f) + 36.0
+		_panel(Rect2(w * 0.5 - ow * 0.5, 106, ow, 46), Color(0.02, 0.05, 0.14, 0.66), Color(1, 1, 1, 0.12), 16)
+		_draw_objective(f, w * 0.5, 129.0)
+
+func _objective_head() -> String:
+	var head := tr("Wave %d") % engine.wave() if engine.endless else tr("Wave %d / %d") % [engine.wave(), SkyEngine.WIN_WAVE]
+	return head.to_upper()
+
+const OBJ_FS := 26
+const PIP_R := 12.0
+const STEP_W := 10.0
+
+func _objective_width(f: Font) -> float:
+	var tw := f.get_string_size(_objective_head(), HORIZONTAL_ALIGNMENT_LEFT, -1, OBJ_FS).x + 16.0
+	tw += SkyEngine.WAVE_SIZE * PIP_R * 2.5
+	if not engine.endless:
+		tw += 18.0 + SkyEngine.WIN_WAVE * (STEP_W + 3.0) + 30.0
+	return tw
+
+## The objective, always in view (owner 2026-12-13: "its unclear what you have to do... just kill them
+## nonstop til u die?"): one row centred on (cx, yc): WAVE 3 / 10 · five archer heads that turn gold
+## with a tick as you defeat them · a ten-step track to the 🏆 (hidden when endless).
+## Was (2026-12-11): small "Wave 3 / 10 · 2 left" text and pips in the HUD's right corner.
+func _draw_objective(f: Font, cx: float, yc: float) -> void:
+	var x := cx - _objective_width(f) * 0.5
+	var head := _objective_head()
+	var base := yc + OBJ_FS * 0.36
+	draw_string_outline(f, Vector2(x, base), head, HORIZONTAL_ALIGNMENT_LEFT, -1, OBJ_FS, 6, Color(0, 0, 0, 0.75))
+	draw_string(f, Vector2(x, base), head, HORIZONTAL_ALIGNMENT_LEFT, -1, OBJ_FS, Color(1.0, 0.75, 0.35))
+	x += f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, OBJ_FS).x + 16.0
 	var done: int = SkyEngine.WAVE_SIZE - engine.wave_left()
+	var ink := Color(0.1, 0.06, 0.0)
 	for i in SkyEngine.WAVE_SIZE:
-		var px := w - 30.0 - (SkyEngine.WAVE_SIZE - i) * 20.0
-		draw_rect(Rect2(px, 91, 15, 6), GOLD if i < done else Color(1, 1, 1, 0.22))
+		var c := Vector2(x + PIP_R * 1.25 + i * PIP_R * 2.5, yc)
+		var r := PIP_R
+		if i == done - 1 and pip_bump > 0.0:
+			r *= 1.0 + 0.5 * pip_bump / 0.4
+		var col := GOLD if i < done else Color(BONE if voodoo_on else GREEN, 0.35)
+		draw_texture_rect(_disc_tex(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+		if i < done:
+			draw_line(c + Vector2(-r * 0.45, 0), c + Vector2(-r * 0.1, r * 0.4), ink, 3.0)
+			draw_line(c + Vector2(-r * 0.1, r * 0.4), c + Vector2(r * 0.5, -r * 0.4), ink, 3.0)
+	x += SkyEngine.WAVE_SIZE * PIP_R * 2.5 + 18.0
+	if engine.endless:
+		return
+	for i in SkyEngine.WIN_WAVE:
+		var col2 := GOLD if i < engine.cleared() else (Color(1, 0.75, 0.35, 0.5 + 0.5 * sin(anim_t * 6.0)) if i == engine.cleared() else Color(1, 1, 1, 0.2))
+		draw_rect(Rect2(x + i * (STEP_W + 3.0), yc - 8.0, STEP_W, 16), col2)
+	draw_string(f, Vector2(x + SkyEngine.WIN_WAVE * (STEP_W + 3.0) + 4.0, yc + 9.0), "🏆", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
 
 func _label(f: Font, at: Vector2, s: String, fs: int) -> void:
 	draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.7))

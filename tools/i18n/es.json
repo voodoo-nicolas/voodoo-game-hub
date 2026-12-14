@@ -15610,5 +15610,9 @@
  "Oct": "Oct",
  "Nov": "Nov",
  "Dec": "Dic",
- "⏸ pauses. Leaving keeps your run: PLAY on the menu picks it up at the same wave, coins and arrows.": "⏸ pausa. Si sales, tu partida se guarda: JUGAR en el menú la retoma en la misma oleada, con tus monedas y flechas."
+ "⏸ pauses. Leaving keeps your run: PLAY on the menu picks it up at the same wave, coins and arrows.": "⏸ pausa. Si sales, tu partida se guarda: JUGAR en el menú la retoma en la misma oleada, con tus monedas y flechas.",
+ "FINAL WAVE!": "¡ÚLTIMA OLEADA!",
+ "Defeat %d archers": "Derrota a %d arqueros",
+ "clear %d waves to win": "supera %d oleadas para ganar",
+ "🏆 WIN: clear %d waves of %d archers.": "🏆 GANAS: supera %d oleadas de %d arqueros."
 }
