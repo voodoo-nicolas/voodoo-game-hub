@@ -31,20 +31,47 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const PATH := "user://geometry_wars_campaign.json"
 
 ## The star maps. "nodes" are the levels in order, from "first": [x, y, r] in
-## the picture's pixels, r = the star's radius there. Bosses sit on the big
-## flaring stars and each map ends at its centre: the sun is level 24
-## (Titan), the black hole level 40 (Twin Terror). Positions were measured
+## the picture's pixels, r = the star's radius there. Positions were measured
 ## from the pictures (bright-spot detection), not guessed.
+## Order (owner 2026-12-14: "make your way around each orbital ring, along its curve"): the outer
+## ring first, clockwise, then each ring further in, ending at the centre: the sun is level 24
+## (Titan), the black hole level 40 (Twin Terror). Bosses 6, 30 and 33 sit on big flaring stars;
+## 12, 18 and 35 fall on ordinary ones (no ring-by-ring order keeps every boss on a big star).
+## Before: bosses all on big stars, the path hopping between rings. The old nodes, kept:
+##   sun:  [294, 757, 22], [35, 478, 16], [831, 111, 22], [1121, 145, 30], [1340, 252, 30], [1444, 406, 38],
+##         [638, 860, 28], [954, 708, 28], [517, 709, 26], [332, 640, 26], [278, 383, 26], [312, 213, 62],
+##         [632, 221, 26], [871, 263, 30], [1303, 370, 22], [1230, 598, 30], [1083, 503, 22], [1204, 801, 66],
+##         [1145, 382, 24], [579, 310, 26], [349, 489, 34], [486, 575, 16], [571, 417, 26], [770, 470, 125]
+##   hole: [67, 263, 28], [496, 55, 18], [792, 104, 20], [1202, 215, 26], [1491, 351, 18], [1598, 558, 56],
+##         [1194, 790, 30], [798, 811, 30], [371, 686, 42], [401, 407, 18], [172, 363, 56], [439, 239, 14],
+##         [734, 252, 14], [1134, 356, 14], [1025, 618, 18], [885, 447, 100]
 const MAPS := [
 	{"name": "☀ Solar Path", "image": "res://games/geometry_wars/map_sun.jpg", "size": Vector2(1547, 1017), "first": 1,
-		"nodes": [[294, 757, 22], [35, 478, 16], [831, 111, 22], [1121, 145, 30], [1340, 252, 30], [1444, 406, 38],
-			[638, 860, 28], [954, 708, 28], [517, 709, 26], [332, 640, 26], [278, 383, 26], [312, 213, 62],
-			[632, 221, 26], [871, 263, 30], [1303, 370, 22], [1230, 598, 30], [1083, 503, 22], [1204, 801, 66],
-			[1145, 382, 24], [579, 310, 26], [349, 489, 34], [486, 575, 16], [571, 417, 26], [770, 470, 125]]},
+		"nodes": [[35, 478, 16], [312, 213, 62], [831, 111, 22], [1121, 145, 30], [1340, 252, 30], [1444, 406, 38],
+			[1204, 801, 66], [638, 860, 28], [294, 757, 22],
+			[332, 640, 26], [278, 383, 26], [632, 221, 26], [1303, 370, 22], [1230, 598, 30], [954, 708, 28], [517, 709, 26],
+			[349, 489, 34], [579, 310, 26], [871, 263, 30],
+			[1145, 382, 24], [1083, 503, 22], [486, 575, 16], [571, 417, 26],
+			[770, 470, 125]]},
 	{"name": "🕳 Black Hole", "image": "res://games/geometry_wars/map_blackhole.jpg", "size": Vector2(1672, 941), "first": 25,
-		"nodes": [[67, 263, 28], [496, 55, 18], [792, 104, 20], [1202, 215, 26], [1491, 351, 18], [1598, 558, 56],
-			[1194, 790, 30], [798, 811, 30], [371, 686, 42], [401, 407, 18], [172, 363, 56], [439, 239, 14],
-			[734, 252, 14], [1134, 356, 14], [1025, 618, 18], [885, 447, 100]]},
+		"nodes": [[175, 95, 40], [496, 55, 18], [792, 104, 20], [1202, 215, 26], [1491, 351, 18], [1598, 558, 56],
+			[1194, 790, 30], [798, 811, 30], [371, 686, 42], [172, 363, 56], [67, 263, 28],
+			[439, 239, 14], [734, 252, 14], [1134, 356, 14], [1305, 628, 20],
+			[885, 447, 100]]},
+]
+## The rings the path follows: [levels on it, its ellipse [cx, cy, a, b, tilt] in picture pixels]
+## (least-squares fits to the stars and points along the drawn ring). A step between two levels on
+## one ring runs along it; a step to the next ring curves round the centre in "frame" (the outer
+## ring), blending the two stars' distances. Every step starts and ends exactly on its stars.
+const ORBITS := [
+	{"frame": [773.8, 488.8, 713.0, 379.2, -0.005], "rings": [
+		[[1, 2, 3, 4, 5, 6, 7, 8, 9], [773.8, 488.8, 713.0, 379.2, -0.005]],
+		[[10, 11, 12, 13, 14, 15, 16], [778.4, 467.7, 549.0, 261.8, -0.056]],
+		[[17, 18, 19], [756.1, 469.6, 419.6, 198.8, -0.2]],
+		[[20, 21, 22, 23], [804.9, 466.9, 349.7, 131.3, -0.2]]]},
+	{"frame": [835.8, 453.5, 743.2, 353.6, 0.147], "rings": [
+		[[25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35], [835.8, 453.5, 743.2, 353.6, 0.147]],
+		[[36, 37, 38, 39], [858.8, 432.8, 567.3, 154.6, 0.2]]]},
 ]
 ## Smallest tap target around a star, in screen units.
 const TAP_MIN := 30.0
@@ -242,7 +269,8 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	col.add_child(top)
-	var back := HomeKit.neon_button("◀ " + tr("Home"), HomeKit.BUTTON, 22, 52)
+	# STANDARDS N2: every screen but the Landing has 🏠 Home (was "◀ Home"; 2026-12-14).
+	var back := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 22, 52)
 	back.custom_minimum_size.x = 130
 	back.pressed.connect(_on_back)
 	top.add_child(back)
@@ -338,7 +366,7 @@ func _build_drones() -> void:
 	for k in open:
 		var b := HomeKit.neon_button(tr(str(Drones.LABELS[k])), HomeKit.BUTTON, 19, 48)
 		b.toggle_mode = true
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.x = 170  # 2026-12-14: was EXPAND_FILL (one familiar = a button half the screen wide)
 		b.set_pressed_no_signal(chosen == k)
 		b.tooltip_text = tr(str(Drones.DESCS[k]))
 		b.pressed.connect(_pick_drone.bind(k))
@@ -408,10 +436,14 @@ func _draw_map() -> void:
 	var first: int = MAPS[_map_i].first
 	var font := get_theme_default_font()
 	var nxt := _next_level()
-	# The path so far: a faint line through the levels already open.
+	# The path so far: a faint line through the levels already open, along the orbits.
+	# (Was a straight line from star to star, cutting across the rings.)
 	for i in range(1, nodes.size()):
 		if is_open(data, first + i, hardcore):
-			_map.draw_line(_node_pos(nodes[i - 1], r, k), _node_pos(nodes[i], r, k), Color(1, 0.95, 0.8, 0.35), 2.0, true)
+			var pts := _orbit_path(_map_i, first + i - 1, nodes[i - 1], nodes[i])
+			for j in pts.size():
+				pts[j] = r.position + pts[j] * k
+			_map.draw_polyline(pts, Color(1, 0.95, 0.8, 0.45), 2.5, true)
 	for i in nodes.size():
 		var id := first + i
 		var p := _node_pos(nodes[i], r, k)
@@ -444,6 +476,39 @@ func _draw_map() -> void:
 			var sp := p + Vector2(-sw / 2.0, rr + 20.0)
 			_map.draw_string_outline(font, sp, st, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0, 0, 0, 0.9))
 			_map.draw_string(font, sp, st, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, HomeKit.GOLD)
+
+## The step from level `id` (star n0) to the next (n1), in picture pixels, along the orbits (ORBITS).
+static func _orbit_path(map_i: int, id: int, n0: Array, n1: Array) -> PackedVector2Array:
+	var orb: Dictionary = ORBITS[map_i]
+	var f: Array = orb.frame
+	for ring in orb.rings:
+		if (ring[0] as Array).has(id) and (ring[0] as Array).has(id + 1):
+			f = ring[1]
+	var c := Vector2(float(f[0]), float(f[1]))
+	var a := float(f[2])
+	var b := float(f[3])
+	var th := float(f[4])
+	var p0 := Vector2(float(n0[0]), float(n0[1]))
+	var p1 := Vector2(float(n1[0]), float(n1[1]))
+	var q0 := (p0 - c).rotated(-th) / Vector2(a, b)
+	var q1 := (p1 - c).rotated(-th) / Vector2(a, b)
+	var r0 := q0.length()
+	var r1 := q1.length()
+	var f0 := q0.angle() if r0 > 0.05 else q1.angle()
+	var f1 := q1.angle() if r1 > 0.05 else f0
+	var df := wrapf(f1 - f0, -PI, PI)
+	var n := maxi(2, int(absf(df) / 0.06) + 1)
+	var pts := PackedVector2Array()
+	for i in n + 1:
+		var u := float(i) / n
+		var q := Vector2(cos(f0 + df * u), sin(f0 + df * u)) * lerpf(r0, r1, u)
+		pts.append(c + (q * Vector2(a, b)).rotated(th))
+	# land exactly on both stars (the ring fit is a few pixels off some of them)
+	var off0 := p0 - pts[0]
+	var off1 := p1 - pts[n]
+	for i in n + 1:
+		pts[i] += off0.lerp(off1, float(i) / n)
+	return pts
 
 func _node_pos(n: Array, r: Rect2, k: float) -> Vector2:
 	return r.position + Vector2(float(n[0]), float(n[1])) * k
