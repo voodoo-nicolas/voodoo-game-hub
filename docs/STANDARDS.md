@@ -608,8 +608,10 @@ fits the game. Purpose: bring players back daily, without ads.
 - Mouse hover state on every button; Esc = Android back (N4). Check with `tools/test_pc_overlay.gd` at 1280x720, 1920x1080
   and 720x1280.
 ### 19d. Skull-mode logo toggle
-- Wherever the animated "skull mode" logo shows (hub, and the Landing of games with the Voodoo/Reloaded skin), one click/tap on it
-  toggles Skull mode on or off at once, the same as the 💀 button: `Voodoo.set_on()`, then the game's `_set_voodoo(on)`, no scene
-  reload. A short animation and sound confirm it; the logo shows its state (lit = on).
+- The animated "Skull Mode" badge on the Landing of games with the Voodoo/Reloaded skin: one click/tap toggles Skull mode for
+  THAT game at once, the same per-game pick as ⚙ Options ▸ Look (§9): the game's `_set_skin()` / `_set_voodoo()`, no scene
+  reload. A short animation and sound confirm it; the badge shows its state (lit = on). The app-wide switch stays in hub
+  Options ("💀 Skull mode", the default for games with no pick of their own); the hub shows no skull logo to tap.
+  [CHANGED 2026-12-14, owner: was app-wide `Voodoo.set_on()`; built in `home_kit.gd` `_SkullBadge`.]
 - When ⚙ Options ▸ Safety ▸ occult is on, the logo is hidden (Skull mode stays off).
 
