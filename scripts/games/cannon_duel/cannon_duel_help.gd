@@ -12,8 +12,8 @@ const HOW := [
 	"The closer the blast, the more armour it takes: a direct hit with a Shell takes about 40 of 100. Your own shells can hurt you too.",
 	"Tap the weapon button to switch: Shell (unlimited), Mega Bomb (huge blast, 2 per game) and Triple Shot (three shells in a fan, 2 per game).",
 	"◀ ⛽ and ⛽ ▶ drive your cannon a little each turn, as far as its fuel goes — handy to get out of a crater or round a hill.",
-	"vs Computer: you're the cyan cannon on the left. 2 Players: pass the phone each turn.",
-	"⏸ pauses; Resume on the Home screen carries on the same battle.",
+	"vs Computer: you're the cannon on the left. 2 Players: pass the phone each turn.",
+	"⏸ pauses; PLAY on the game's start screen carries on the same battle.",
 ]
 const TIPS := [
 	"Your first shot is a sighter: see where it lands, then change only the power, a little at a time.",

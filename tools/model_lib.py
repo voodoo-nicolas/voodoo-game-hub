@@ -57,7 +57,8 @@ def write(lib: Path, packs):
          "- Every model a game ships: `media/CREDITS.json` entry + proof in `media/licenses/models/`. CC-BY packs need the author credit.",
          "- **Repo = no**: the licence forbids handing out the files themselves (Quaternius Asset License). Such models may ship inside an exported pack but must never be committed to the public repo.",
          "- Prefer glTF / GLB. FBX loads too (Godot 4.7). OBJ has no animation; Blender-written MTL colours are linear (convert, see `world3d.gd` `_model`).",
-         "- People: the Quaternius outfits, base bodies, hair and both animation libraries share one 65-bone skeleton (`people3d.gd`, `tools/hesperia_anims.gd` in Hesperia show how to combine and bake them).",
+         "- People: the Quaternius outfits, base bodies, hair and both animation libraries share one 65-bone skeleton (`tools/hesperia_anims.gd` shows how to bake them; Hesperia used them until 2026-12-14, see its git history for the old `people3d.gd`).",
+         "- Cartoon people (Hesperia since 2026-12-14): KayKit Adventurers on the Rig_Medium skeleton (KayKit Character Animations fit it as they are; sword / shield go on the `handslot.r` / `handslot.l` bones) and Quaternius Ultimate Animated Character (one 23-bone skeleton for all 50 people: animations baked once, models recoloured by material name). `tools/hesperia_toons.gd` bakes both into `.scn` / `.res` files that need no import.",
          "- Adding packs: unzip into `<source>/<pack>/`, add the pack to the library's `CREDITS.json`, rerun this tool.",
          "", "## Packs", "", "| Pack | Folder | Licence | Repo | Models | Animated |", "|---|---|---|---|---|---|"]
     for p in packs:
@@ -73,7 +74,7 @@ def write(lib: Path, packs):
         if p["note"]:
             o += [p["note"], ""]
         seen, names = set(), []
-        for m in p["models"]:
+        for m in p.get("models", []):
             if m["name"] not in seen:
                 seen.add(m["name"])
                 names.append(m["name"] + ("*" if m["anims"] else ""))
@@ -88,7 +89,7 @@ def main():
         lib = Path("D:/dev/3d")
         words = [w.lower() for w in args[1:]]
         for p in json.load(open(lib / "CATALOG.json", encoding="utf-8"))["packs"]:
-            for m in p["models"]:
+            for m in p.get("models", []):
                 if all(w in (m["name"] + " " + p["folder"]).lower() for w in words):
                     print("%s/%s  [%s%s%s]" % (p["folder"], m["file"], p["licence"], ", animated" if m["anims"] else "", "" if p["repo_ok"] else ", NOT for the repo"))
         return

@@ -445,6 +445,8 @@
   "scripts\\games\\arrow_cube\\arrow_cube_game.gd",
   "scripts\\games\\sky_hop\\sky_hop_game.gd",
   "scripts\\games\\sky_hop\\sky_hop_world.gd",
+  "scripts\\games\\air_hockey\\air_hockey_game.gd",
+  "scripts\\games\\air_hockey\\air_hockey_world.gd",
   "scripts\\games\\hover_duel\\hover_duel_game.gd",
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd",
@@ -525,6 +527,9 @@
  "BUILD_NUMBER": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
+ "Backdrop_": [
+  "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
+ ],
  "Baja presión": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -590,6 +595,9 @@
  ],
  "Bracer": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Bring down ...": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
  ],
  "Buena puntería": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -778,6 +786,9 @@
  "CommonTree_Snow_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Console": [
+  "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
+ ],
  "Consume": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -798,8 +809,16 @@
   "scripts\\games\\water_flow\\menu_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\air_hockey\\menu_carousel.gd",
+  "scripts\\games\\cannon_duel\\menu_carousel.gd",
+  "scripts\\games\\sky_archers\\menu_carousel.gd",
+  "scripts\\games\\mini_golf\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
+  "scripts\\games\\archery\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\geometry_wars\\menu_carousel.gd",
+  "scripts\\games\\star_runner\\menu_carousel.gd",
+  "scripts\\games\\sky_raider\\menu_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
@@ -808,6 +827,10 @@
  ],
  "Cover": [
   "scripts\\games\\guess_person\\guess_person_menu.gd"
+ ],
+ "Cpu": [
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd"
  ],
  "Croquetas de cangrejo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -879,13 +902,29 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\air_hockey\\menu_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
+  "scripts\\games\\cannon_duel\\menu_carousel.gd",
+  "scripts\\games\\sky_archers\\menu_carousel.gd",
+  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
+  "scripts\\games\\mini_golf\\menu_carousel.gd",
+  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd",
+  "scripts\\games\\archery\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
+  "scripts\\games\\geometry_wars\\menu_carousel.gd",
+  "scripts\\games\\star_runner\\menu_carousel.gd",
+  "scripts\\games\\sky_raider\\menu_carousel.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
  "Doors2": [
   "scripts\\games\\chess\\chess_carousel.gd",
-  "scripts\\games\\sudoku\\sudoku_carousel.gd"
+  "scripts\\games\\sudoku\\sudoku_carousel.gd",
+  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd"
  ],
  "Día de eclipse": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -985,6 +1024,14 @@
  "Flowers": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Footer": [
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
+  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
+  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd",
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd"
+ ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
  ],
@@ -1048,6 +1095,10 @@
  ],
  "Game speed: x%s": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
+ ],
+ "GeometryInstance3D": [
+  "scripts\\games\\star_runner\\star_runner_world.gd",
+  "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
  ],
  "Glints": [
   "scripts\\common\\hub_fx.gd"
@@ -1166,6 +1217,7 @@
   "scripts\\games\\knot_untie\\knot_untie_carousel.gd",
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
@@ -1176,10 +1228,19 @@
  "Idle_2": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Idle_2_HeadLow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Idle_FoldArms_Loop": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Idle_Headlow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Idle_HitReact_Left": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Idle_HitReact_Right": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Idle_Loop": [
@@ -1267,8 +1328,20 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\air_hockey\\menu_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
+  "scripts\\games\\cannon_duel\\menu_carousel.gd",
+  "scripts\\games\\sky_archers\\menu_carousel.gd",
+  "scripts\\games\\mini_golf\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
+  "scripts\\games\\archery\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
+  "scripts\\games\\geometry_wars\\menu_carousel.gd",
+  "scripts\\games\\star_runner\\menu_carousel.gd",
+  "scripts\\games\\star_runner\\star_runner_carousel.gd",
+  "scripts\\games\\sky_raider\\menu_carousel.gd",
+  "scripts\\games\\sky_raider\\sky_raider_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
@@ -1375,9 +1448,6 @@
  "Marzo": [
   "scripts\\account\\consent_screen.gd"
  ],
- "May": [
-  "scripts\\account\\consent_screen.gd"
- ],
  "Mayo": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -1425,6 +1495,9 @@
  ],
  "NEAR_B": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "NEON BLAST": [
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd"
  ],
  "NO_TIER_BADGES": [
   "scripts\\common\\achievements.gd"
@@ -1511,6 +1584,10 @@
  ],
  "PalmTree_4": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "Panel": [
+  "scripts\\games\\air_hockey\\air_hockey_game.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
  ],
  "Papa caliente": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -1682,7 +1759,15 @@
  ],
  "Records": [
   "scripts\\games\\evolution\\evolution_carousel.gd",
-  "scripts\\games\\tank_clash\\tank_clash_carousel.gd"
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
+  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
+  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd",
+  "scripts\\games\\tank_clash\\tank_clash_carousel.gd",
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
+  "scripts\\games\\star_runner\\star_runner_carousel.gd",
+  "scripts\\games\\sky_raider\\sky_raider_carousel.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
@@ -1742,9 +1827,6 @@
  ],
  "Rosa": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Round": [
-  "scripts\\games\\chess\\chess_engine.gd"
  ],
  "Row": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
@@ -1811,6 +1893,9 @@
  "Señales de humo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Shift": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
  ],
  "Shirt": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -1886,6 +1971,9 @@
  "Study the plants (+Foraging)": [
   "scripts\\games\\wilson\\wilson_game.gd",
   "scripts\\games\\beached2\\beached2_game.gd"
+ ],
+ "Sub": [
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd"
  ],
  "Submarino de barril": [
   "scripts\\games\\wilson\\wilson_projects.gd",
@@ -2012,8 +2100,14 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "WAVE n / 10": [
+  "scripts\\games\\sky_archers\\sky_archers_game.gd"
+ ],
  "WAVE n CLEARED": [
   "scripts\\games\\sky_archers\\sky_archers_game.gd"
+ ],
+ "WOLF_TOUCH": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
  ],
  "Walk": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
@@ -2165,6 +2259,9 @@
  "aaaaaaaaeeeeeeeeeeeeeeeeeeee....eeeeABeAAeee..eeeeeeeeeeeeeeeeeeaaaaaaaaaaaaaaaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "ac%d": [
+  "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
+ ],
  "after-1B": [
   "scripts\\games\\ink_ninja\\cutscene.gd"
  ],
@@ -2193,6 +2290,9 @@
  "backRankMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
+ "balls%d": [
+  "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
+ ],
  "bamboo:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
  ],
@@ -2207,6 +2307,9 @@
  ],
  "boss%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+ ],
+ "bridge_rune%d%s": [
+  "scripts\\games\\star_runner\\star_runner_world.gd"
  ],
  "c_<id>#<n>": [
   "scripts\\common\\achievements.gd"
@@ -2688,6 +2791,10 @@
  "lantern:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
+ "level%d": [
+  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
+  "scripts\\games\\archery\\archery_carousel.gd"
+ ],
  "lfffffooooofAAwwdqqqqttyyqqqqqddwwweeeeeeeeeeeeeeeellfffllllcccieellhhhhhhhooooo": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -2740,9 +2847,15 @@
  "mailto:%s?subject=%s&body=%s": [
   "scripts\\hub\\options_screen.gd"
  ],
+ "make more prey": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "make the bosses harder": [
   "scripts\\games\\evolution\\evolution_boss.gd",
   "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
+ "make the map bigger": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
  ],
  "mateIn1": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
@@ -2800,6 +2913,9 @@
  ],
  "not a pack": [
   "scripts\\common\\catalog.gd"
+ ],
+ "only when you hit sense, and few seconds later": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
  "oollllkkkmmmmmeeeeeeeee.eeeeemmmmmkkllliiiiddddaaanuuqqqqqqssssBaabddddffcjjiolk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -3131,6 +3247,9 @@
  "road_paths = ": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
+ "rock_core%d%s": [
+  "scripts\\games\\star_runner\\star_runner_world.gd"
+ ],
  "sea/%s.webp": [
   "scripts\\games\\wilson\\wilson_world.gd"
  ],
@@ -3305,6 +3424,9 @@
  ],
  "spend DNA on Growth": [
   "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
+ "spire_tip%d%s": [
+  "scripts\\games\\star_runner\\star_runner_world.gd"
  ],
  "sssssssssssssssssssssssssssssssssss..........aaaaaAA....eeeeeessssssssssssssssaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"

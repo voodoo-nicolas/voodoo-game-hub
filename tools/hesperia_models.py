@@ -10,6 +10,9 @@ games/hesperia/models, made small for a game pack:
   Pack), frog, snake, spider (Easy Enemy Pack), pigeon (Ultimate Monsters); models/pickups/: heart and coin
   (Kenney Platformer Kit).
   Their animations are baked apart by tools/hesperia_anims.gd (see its header).
+  Since 2026-12-14 the game shows cartoon people instead (tools/hesperia_toons.gd -> models/toons); the old
+  people, their anims.res and the bronze sword / wooden shield were taken out of the repo the same day (owner:
+  "remove them"). PEOPLE = False keeps them from being copied again; the monsters and pickups still are.
 Run:  python tools/hesperia_models.py [D:/dev/3d]      then  python tools/hub.py sync  (imports them)."""
 import json, os, shutil, sys
 from pathlib import Path
@@ -22,7 +25,9 @@ PIRATE = ["Environment_PalmTree_1", "Environment_PalmTree_2", "Environment_PalmT
           "Environment_Rock_2", "Environment_Rock_3", "Environment_Rock_4", "Environment_Rock_5", "Environment_Cliff1",
           "Environment_Cliff3", "Environment_Dock_Pole", "Ship_Small", "Prop_Chest_Closed", "Prop_Barrel",
           "Prop_Anchor", "Prop_Bucket_Fishes"]
-PROPS = ["Sword_Bronze", "Shield_Wooden", "Crate_Wooden", "Vase_2", "Vase_4", "Table_Large", "Bench", "Bed_Twin1", "Shelf_Simple", "Stall_Empty",
+PEOPLE = False                     # True copies the old people (+ their sword / shield) again
+OLD_GEAR = ["Sword_Bronze", "Shield_Wooden"]
+PROPS = (OLD_GEAR if PEOPLE else []) + ["Crate_Wooden", "Vase_2", "Vase_4", "Table_Large", "Bench", "Bed_Twin1", "Shelf_Simple", "Stall_Empty",
          "Barrel", "Cauldron", "Bookcase_2", "Stool"]
 DUNGEON = ["Wall_Modular", "Floor_Modular", "Column", "Column2", "Torch", "Woodfire", "Arch", "Arch_Door", "Arch_bars",
            "Chest", "Chest_Gold", "Brick", "Skull", "Cobweb", "Banner_wall", "Pedestal", "Trap_spikes", "Barrel", "Crate",
@@ -94,7 +99,7 @@ def chars():
               (q / "universalbasecharacters/Base Characters/Godot - UE", BODIES),
               (q / "universalbasecharacters/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)", HAIR)]
     n = 0
-    for src, names in places:
+    for src, names in (places if PEOPLE else []):
         for name in names:
             for uri in slim(src, name, out):
                 from_dir = q / "universalbasecharacters/Base Characters/Textures" if uri in SKIN else src

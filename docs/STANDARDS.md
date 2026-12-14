@@ -208,7 +208,8 @@ Contents (show only what applies to the game):
 
 **Menu review [ADDED 2026-12-07]** (menu-redesign skill §6-§7a): a redesigned menu is reviewed on its contact sheet. Measured
 layout blockers come first and are fixed before any reviewer round: MENU007 text that does not fit its box, MENU008
-tap targets under 48 dp, MENU009 overlapping buttons, MENU010 a title under 4.5% of the screen height (`hub.py
+tap targets under 48 dp, MENU009 overlapping buttons, MENU010 a title under 4.5% of the screen height (a title
+picture counts when it is a TextureRect named `TitleArt`, at 0.7 of its height [2026-12-14]) (`hub.py
 contact-sheet` prints them; `check` warns). Then at most 2 independent review rounds; a screen passes with no
 blockers; leftover nits go to the owner. Carousel menus build on the shared `menu_carousel.gd` (docs/claude/menu-carousel.md). Tiers [ADDED 2026-12-08]: simple games
 use the stock carousel (no bespoke screens, one review round); only flagship games get bespoke screens (skill §6 step 0).
@@ -580,3 +581,31 @@ fits the game. Purpose: bring players back daily, without ads.
 - 80 % alert: level games call `report_completion(done, total)`; the owner reads
   `public.completion_alerts` (migration 20261124000000). Adventure / story games (Turned, Beached, The
   Runner, Stonewater, Voyage of Aeneas, Adventure modes) don't report.
+
+## 19. Owner additions, Dec 2026 [NEW 2026-12-14, owner]
+### 19a. Controls: opacity and hide
+- Every game on the shared Pad (`scripts/common/pad/`) shows 🎮 Controls in ⚙ Options (§7 row "On-screen controller"; this
+  replaces "no game does yet"). It has: **UI opacity** slider 0-100 % (step 5, live preview), **Show joystick** on/off and
+  **Show buttons** on/off, set independently. Global, stored in `user://pad.json`.
+- Hidden or 0 % controls still work (touch zones stay live; keyboard / gamepad on PC keep working). The pause button is never
+  hidden and never below 40 % opacity.
+- Games with their own on-screen buttons (not the Pad) offer the same opacity slider when they are touched; moving them to the Pad
+  is preferred (§16).
+### 19b. Landing footer
+- The Landing kit draws one small footer at the bottom of every game's Landing, inside the safe area, low contrast, never over a
+  button: the small Viral skull logo (`res://media/hub/brand/` copy of `D:/Dev/hub/skull icon gray transparent.png`, ~24-32 dp
+  tall), the age rating if the game has one (manifest `"rating"`, e.g. "PEGI 12"), the version ("v" + manifest `version`) and the
+  creation month-year (manifest `"created": "YYYY-MM"`, shown as e.g. "Oct 2026"; EN/ES month names).
+- Missing `rating` or `created` = that part is left out; `hub.py check` warns. `created` comes from the first git commit of the game.
+- Built once in the kit (template + `hub.py sync`), never per game. Minimal and compact Landings show it too.
+### 19c. PC hub fit
+- On the PC build every screen (hub, Landing, setup, play, pause, results) fits the window at 16:9, 16:10, 21:9 and a portrait
+  window: nothing clipped or stretched, extra space filled with the game's background, not black bars.
+- Mouse hover state on every button; Esc = Android back (N4). Check with `tools/test_pc_overlay.gd` at 1280x720, 1920x1080
+  and 720x1280.
+### 19d. Skull-mode logo toggle
+- Wherever the animated "skull mode" logo shows (hub, and the Landing of games with the Voodoo/Reloaded skin), one click/tap on it
+  toggles Skull mode on or off at once, the same as the 💀 button: `Voodoo.set_on()`, then the game's `_set_voodoo(on)`, no scene
+  reload. A short animation and sound confirm it; the logo shows its state (lit = on).
+- When ⚙ Options ▸ Safety ▸ occult is on, the logo is hidden (Skull mode stays off).
+

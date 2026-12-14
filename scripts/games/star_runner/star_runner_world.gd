@@ -1,124 +1,234 @@
 extends Node3D
 
-## Star Runner Reloaded (owner 2026-12-02): the rail shooter flown through the neon
-## megacity of Ball Run (rain-soaked towers with lit rooms, invented-glyph signs,
-## flying traffic, bloom). Reads star_runner_engine.gd each frame; nothing here
-## changes the game, it only draws it.
+## Star Runner Reloaded: the rail shooter drawn in 3D. Reads star_runner_engine.gd
+## each frame; nothing here changes the game, it only draws it.
+## Owner 2026-12-13 ("star runner should be on different planets"): the neon city
+## moved to Sky Strike; every stage now flies over another world. Five planets
+## (red dunes, an ice moon under a ringed giant, a lava world, a jungle moon, a
+## crystal world), each with its own ground, sky, light, haze, weather and
+## glow, cycling with the stages. The ground is the shared terrain generator
+## (terrain_gen.gd): a valley round the flight lane with the land rising to
+## both sides. Stage looks: planet = low through the valley (towers are rock
+## spires with a glowing crystal tip), skyline = among the mesas (bridges are
+## rock arches across the lane), belt = high above the land between asteroids,
+## space = in orbit, the planet's curve below.
 ##
 ## Engine to world: X = x, Y = -y * VS, Z = -z (the ship sits at z 0, the camera
 ## Z0 behind it). The camera is an off-centre frustum that matches the Classic 2D
 ## projection exactly (_proj in star_runner_game.gd), so what you see is where the
-## hit tests are. The city scrolls towards the camera (two copies of one tower
-## strip, each a MultiMesh: few draw calls). Planet stages fly a street canyon;
-## the rock belt climbs over the roofs; deep space flies high above the city.
+## hit tests are. The land scrolls towards the camera (two copies of one strip of
+## terrain that tiles end to start).
 
+const TerrainGen = preload("res://scripts/games/star_runner/terrain_gen.gd")
 const VS := 1.6               # the Classic view's vertical stretch (V_STRETCH)
 const Z0 := 2.0
-const STRIP := 520.0          # length of one city strip
-const TOWERS := 150
-const SIGNS := 70
-const CARS := 28
+const STRIP := 240.0          # length of one strip of land
+const GW := 56                # terrain columns (finer near the lane)
+const GH := 120               # terrain rows along one strip
+const BLEND := 16             # rows blended so the strip's end meets its start
+const HALF_W := 75.0          # the land reaches this far to each side
+const ROCKS := 70             # boulders scattered along each strip
 const MAX_SHOTS := 96
-const SCHEMES := [
-	[Color(0.1, 1.0, 0.95), Color(1.0, 0.2, 0.85)],
-	[Color(1.0, 0.2, 0.85), Color(1.0, 0.55, 0.1)],
-	[Color(1.0, 0.55, 0.1), Color(0.1, 1.0, 0.95)],
+## Height of the land under the flight lane per stage look (how high above it we fly).
+const LIFT := {"planet": 0.0, "skyline": 0.0, "belt": 70.0, "space": 400.0}
+## The worlds, one per stage in turn. Colours are screen colours. glow: 0 none,
+## 1 lava in the lows, 2 veins on the slopes, 3 cracks in the ice. land: TerrainGen knobs.
+const PLANETS := [
+	{"name": "Red Dunes", "low": Color(0.46, 0.24, 0.14), "mid": Color(0.74, 0.47, 0.3), "high": Color(0.93, 0.77, 0.58),
+		"cliff": Color(0.36, 0.17, 0.1), "top": Color(0.16, 0.08, 0.1), "hor": Color(0.92, 0.62, 0.44),
+		"sun": Color(1.0, 0.85, 0.6), "glow": 0, "glow_col": Color(1.0, 0.5, 0.15), "moons": 2, "ring": 0.0,
+		"weather": "dust", "amp": 26.0, "land": {"hill": 9.0, "warp": 1.0, "ridge": 0.15, "macro": 0.6}},
+	{"name": "Ice Moon", "low": Color(0.5, 0.62, 0.76), "mid": Color(0.72, 0.82, 0.92), "high": Color(0.9, 0.95, 1.0),
+		"cliff": Color(0.26, 0.36, 0.52), "top": Color(0.02, 0.04, 0.12), "hor": Color(0.36, 0.6, 0.84),
+		"sun": Color(0.85, 0.95, 1.0), "glow": 3, "glow_col": Color(0.3, 0.9, 1.0), "moons": 0, "ring": 1.0,
+		"weather": "snow", "amp": 34.0, "land": {"hill": 8.0, "ridge": 0.7, "curve": 1.4, "macro": 0.8}},
+	{"name": "Lava World", "low": Color(0.12, 0.06, 0.05), "mid": Color(0.2, 0.12, 0.1), "high": Color(0.32, 0.22, 0.2),
+		"cliff": Color(0.08, 0.05, 0.05), "top": Color(0.06, 0.01, 0.02), "hor": Color(0.55, 0.16, 0.08),
+		"sun": Color(1.0, 0.55, 0.3), "glow": 1, "glow_col": Color(1.0, 0.38, 0.06), "moons": 1, "ring": 0.0,
+		"weather": "embers", "amp": 30.0, "land": {"hill": 10.0, "ridge": 0.45, "valleys": 0.4, "macro": 0.7}},
+	{"name": "Jungle Moon", "low": Color(0.08, 0.3, 0.22), "mid": Color(0.15, 0.5, 0.3), "high": Color(0.45, 0.7, 0.4),
+		"cliff": Color(0.2, 0.22, 0.25), "top": Color(0.1, 0.03, 0.2), "hor": Color(0.6, 0.35, 0.75),
+		"sun": Color(1.0, 0.9, 0.75), "glow": 2, "glow_col": Color(0.3, 1.0, 0.6), "moons": 2, "ring": 0.0,
+		"weather": "spores", "amp": 24.0, "land": {"hill": 12.0, "warp": 0.8, "ridge": 0.1, "macro": 1.0}},
+	{"name": "Crystal World", "low": Color(0.16, 0.1, 0.3), "mid": Color(0.3, 0.2, 0.5), "high": Color(0.6, 0.5, 0.85),
+		"cliff": Color(0.12, 0.08, 0.22), "top": Color(0.02, 0.01, 0.06), "hor": Color(0.45, 0.25, 0.8),
+		"sun": Color(0.9, 0.8, 1.0), "glow": 2, "glow_col": Color(0.85, 0.35, 1.0), "moons": 1, "ring": 1.0,
+		"weather": "sparkle", "amp": 30.0, "land": {"hill": 9.0, "terrace": 5, "terrace_soft": 0.3, "ridge": 0.3}},
 ]
-const SKULL_SCHEMES := [
-	[Color(0.25, 1.0, 0.4), Color(0.65, 0.2, 1.0)],
-	[Color(0.65, 0.2, 1.0), Color(1.0, 0.35, 0.05)],
-	[Color(1.0, 0.35, 0.05), Color(0.25, 1.0, 0.4)],
-]
-## Roof height under the flight lane per stage look (how high above the city we fly).
-## Skyline (owner 2026-12-02): half-way up the towers, the taller ones still rise beside you.
-const LIFT := {"planet": 0.0, "skyline": 32.0, "belt": 85.0, "space": 170.0}
+## The player's ship: a library model (Quaternius Ultimate Spaceships "Omen", CC0),
+## the model's nose is +Z (turned round here), about SHIP_LEN long. Older packs without
+## it fall back to the faceted delta fighter built in code.
+const SHIP_MODEL := "res://games/star_runner/models/Omen.glb"
+const SHIP_LEN := 0.78
+const ROCK_MODELS := ["res://games/star_runner/models/Rock_1.glb", "res://games/star_runner/models/Rock_4.glb",
+	"res://games/star_runner/models/Rock_6.glb"]
 
-const STREET_SHADER := """
-shader_type spatial;
-uniform float scroll = 0.0;
-uniform vec3 line_col = vec3(0.1, 1.0, 0.95);
-varying vec3 wp;
-void vertex() { wp = VERTEX; }
-void fragment() {
-	// Small numbers only (mobile half floats): scroll is kept below 64.
-	float z = wp.z + scroll;
-	float lane = 1.0 - smoothstep(0.03, 0.07, abs(fract(wp.x / 1.2 + 0.5) - 0.5));
-	float dash = step(0.5, fract(z / 4.0));
-	float edge = 1.0 - smoothstep(0.02, 0.06, abs(abs(wp.x) - 2.6));
-	float wet = 0.5 + 0.5 * sin(z * 0.9 + wp.x * 3.0);
-	ALBEDO = vec3(0.012, 0.014, 0.028);
-	METALLIC = 0.7;
-	ROUGHNESS = 0.08 + 0.2 * wet;
-	SPECULAR = 0.9;
-	EMISSION = line_col * (lane * dash * 0.18 + edge * 0.7);
+const NOISE := """
+// No sin(): it loses precision far from the origin on phones and makes blocky patterns.
+float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-"""
-const GLOW_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled;
-uniform float boost = 1.5;
-void fragment() {
-	ALBEDO = COLOR.rgb * boost;
-}
+float fbm(vec2 p) { return vnoise(p) * 0.6 + vnoise(p * 2.3) * 0.28 + vnoise(p * 5.1) * 0.12; }
+vec3 lin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }   // colours are picked as screen colours
 """
 
-const TOWER_SHADER := """
+## The land: coloured by height (UV.x, 0..1 from the generator), slope and noise;
+## lava / veins / ice cracks glow; distance haze in the sky's horizon colour
+## (Godot's fog washes it out). Noise uses the mesh's own coordinates so it
+## travels with the land.
+const LAND := """
 shader_type spatial;
+uniform vec3 c_low;
+uniform vec3 c_mid;
+uniform vec3 c_high;
+uniform vec3 c_cliff;
+uniform vec3 glow_col;
+uniform vec3 haze_col;
+uniform float glow_mode = 0.0;
+uniform float haze = 0.008;
+uniform float t = 0.0;
 varying vec3 lp;
-varying vec3 ln;
-varying vec3 sc;
-varying vec4 cd;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+varying vec3 wn;
+varying float hh;
+%s
 void vertex() {
-	sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	lp = VERTEX * sc;
-	ln = NORMAL;
-	cd = INSTANCE_CUSTOM;
+	lp = VERTEX;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	hh = UV.x;
 }
 void fragment() {
-	vec2 f = abs(ln.x) > 0.5 ? lp.zy : lp.xy;
-	vec2 cell = floor(f / vec2(1.2, 1.8));
-	vec2 inr = fract(f / vec2(1.2, 1.8));
-	float win = step(0.16, inr.x) * step(inr.x, 0.84) * step(0.22, inr.y) * step(inr.y, 0.8);
-	float hh = hash(cell + cd.x * 37.0);
-	float side = abs(ln.y) < 0.5 ? 1.0 : 0.0;
-	float lit = step(0.74 - cd.y * 0.12, hh) * win * side;
-	// Rooms: mostly warm, some in the tower's own neon tint, a few flickering.
-	vec3 room = mix(vec3(1.0, 0.72, 0.42), COLOR.rgb, step(0.86, hh));
-	room *= 0.25 + 0.5 * hash(cell * 1.7 + 3.0);
-	float crown = step(sc.y * 0.5 - 1.2, lp.y) * side;
-	float rib = (1.0 - step(0.25, abs(abs(f.x) - (abs(ln.x) > 0.5 ? sc.z : sc.x) * 0.5))) * step(0.5, cd.z) * side;
-	ALBEDO = vec3(0.015, 0.02, 0.035);
-	ROUGHNESS = 0.35;
-	METALLIC = 0.5;
-	EMISSION = room * lit * 0.9 + COLOR.rgb * (crown * 1.4 + rib * 1.0);
+	float slope = 1.0 - clamp(wn.y, 0.0, 1.0);
+	float n = fbm(lp.xz * 0.15);
+	float d = vnoise(lp.xz * 1.6);
+	vec3 col = mix(c_low, c_mid, smoothstep(0.08, 0.45, hh + (n - 0.5) * 0.3));
+	col = mix(col, c_high, smoothstep(0.55, 0.9, hh + (n - 0.5) * 0.2));
+	col = mix(col, c_cliff, smoothstep(0.3, 0.65, slope + (d - 0.5) * 0.2));
+	col *= 0.78 + 0.4 * d;
+	// Ripples on the valley floor (dunes, snow drifts, ash).
+	col *= 0.92 + 0.08 * sin(lp.z * 2.2 + lp.x * 0.6 + n * 9.0);
+	vec3 em = vec3(0.0);
+	if (glow_mode > 0.5 && glow_mode < 1.5) {
+		float lava = 1.0 - smoothstep(0.03, 0.16, hh + (n - 0.5) * 0.12);
+		float crack = 1.0 - smoothstep(0.0, 0.05, abs(fract(fbm(lp.xz * 0.35) * 5.0) - 0.5));
+		em = lin(glow_col) * (lava * (1.6 + 0.6 * sin(t * 1.7 + lp.z * 0.25)) + crack * 0.7 * (1.0 - lava) * step(slope, 0.5));
+	} else if (glow_mode > 1.5 && glow_mode < 2.5) {
+		float vein = 1.0 - smoothstep(0.0, 0.018, abs(fract(n * 5.0 + hh * 2.0) - 0.5));
+		em = lin(glow_col) * vein * (0.7 + 0.4 * sin(t * 2.0 + lp.z * 0.2)) * smoothstep(0.2, 0.6, hh + slope);
+	} else if (glow_mode > 2.5) {
+		float crack = 1.0 - smoothstep(0.0, 0.012, abs(fract(fbm(lp.xz * 0.5) * 4.0) - 0.5));
+		em = lin(glow_col) * crack * 0.35 * (1.0 - smoothstep(0.1, 0.35, hh));
+	}
+	vec3 al = lin(col);
+	float f = 1.0 - exp(-length(VERTEX) * haze);
+	al *= 1.0 - f;
+	em = em * (1.0 - f) + lin(haze_col) * f * 0.6;
+	ALBEDO = al;
+	ROUGHNESS = 0.92;
+	EMISSION = em;
 }
 """
 
-const SIGN_SHADER := """
+## Boulders on the land and the spires / arches in your path: tinted rock with the
+## same haze; `glow` lights the tips (crystals) where vertex height is high.
+const ROCK := """
 shader_type spatial;
-render_mode unshaded, cull_disabled;
-varying vec4 cd;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.743); }
-void vertex() { cd = INSTANCE_CUSTOM; }
+uniform vec3 tint;
+uniform vec3 glow_col;
+uniform vec3 haze_col;
+uniform float haze = 0.008;
+uniform float tip = 0.0;
+varying vec3 lp;
+%s
+void vertex() { lp = VERTEX; }
 void fragment() {
-	// A column of invented glyphs: each glyph is a 3 x 4 grid of strokes picked at random.
-	vec2 uv = UV * vec2(1.0, 5.0);
-	vec2 g = floor(uv);
-	vec2 q = fract(uv);
-	vec2 inner = (q - vec2(0.15, 0.1)) / vec2(0.7, 0.8);
-	float on = 0.0;
-	if (inner.x > 0.0 && inner.x < 1.0 && inner.y > 0.0 && inner.y < 1.0) {
-		vec2 b = floor(inner * vec2(3.0, 4.0));
-		vec2 bq = fract(inner * vec2(3.0, 4.0));
-		float pick = hash(g + b * 7.0 + cd.x * 91.0);
-		float hor = step(0.55, pick) * step(0.35, bq.y) * step(bq.y, 0.65);
-		float ver = step(pick, 0.4) * step(0.35, bq.x) * step(bq.x, 0.65);
-		on = max(hor, ver);
+	float d = vnoise(lp.xz * 4.0 + lp.y * 3.0);
+	vec3 al = lin(tint) * (0.7 + 0.5 * d);
+	vec3 em = lin(glow_col) * tip * smoothstep(0.75, 0.95, UV.y) * 2.0;
+	float f = 1.0 - exp(-length(VERTEX) * haze);
+	al *= 1.0 - f;
+	em = em * (1.0 - f) + lin(haze_col) * f * 0.6;
+	ALBEDO = al;
+	ROUGHNESS = 0.9;
+	EMISSION = em;
+}
+"""
+
+## The sky of each world: horizon to zenith, sun, moons, a ringed giant on some,
+## stars that come out as you climb (stars_k), and in orbit (orbit_k) the planet's
+## curved limb filling the bottom of the view with a glowing rim. Godot looks down -Z.
+const SKY := """
+shader_type sky;
+uniform vec3 top_col;
+uniform vec3 hor_col;
+uniform vec3 sun_col;
+uniform vec3 land_col;
+uniform vec3 land_col2;
+uniform float moons = 0.0;
+uniform float ring = 0.0;
+uniform float stars_k = 0.0;
+uniform float orbit_k = 0.0;
+uniform float clock = 0.0;
+%s
+void sky() {
+	vec3 rd = vec3(EYEDIR.x, EYEDIR.y, -EYEDIR.z);
+	float h = rd.y;
+	vec3 col = mix(hor_col, top_col, smoothstep(-0.05, 0.45, h));
+	col = mix(col, vec3(0.004, 0.005, 0.02), stars_k * smoothstep(-0.15, 0.3, h));
+	float st = step(0.996, hash(floor(vec2(atan(rd.x, rd.z) * 200.0, h * 200.0))));
+	col += vec3(st) * (0.15 + stars_k * 0.85) * smoothstep(0.02, 0.3, h + stars_k * 0.4);
+	vec3 sd = normalize(vec3(0.42, 0.16, 1.0));
+	float s = max(dot(rd, sd), 0.0);
+	col += sun_col * (pow(s, 12.0) * 0.45 + smoothstep(0.9993, 0.9996, s) * 2.5);
+	if (ring > 0.5) {
+		vec3 pc = normalize(vec3(-0.5, 0.3, 1.0));
+		vec2 v = rd.xy / max(rd.z, 0.05) - pc.xy / pc.z;
+		float R = 0.2;
+		float r = length(v);
+		float ca = cos(-0.3), sa = sin(-0.3);
+		vec2 e = vec2(ca * v.x - sa * v.y, sa * v.x + ca * v.y);
+		float re = length(vec2(e.x, e.y * 4.2));
+		float band = smoothstep(R * 1.35, R * 1.42, re) * (1.0 - smoothstep(R * 2.3, R * 2.4, re));
+		band *= 0.55 + 0.45 * sin(re * 90.0);
+		vec3 ringc = mix(hor_col, vec3(1.0), 0.5) * band * 0.8 * step(0.0, rd.z);
+		if (r < R && rd.z > 0.0) {
+			vec3 n = normalize(vec3(v / R, sqrt(max(1.0 - r * r / (R * R), 0.0))));
+			float lit = clamp(dot(n, normalize(vec3(0.9, 0.2, 0.4))), 0.0, 1.0);
+			vec3 pcol = mix(top_col * 0.6, mix(hor_col, vec3(1.0, 0.9, 0.8), 0.4), lit);
+			pcol *= 0.85 + 0.15 * sin(v.y * 60.0 + sin(v.x * 9.0));
+			col = pcol;
+			if (e.y < 0.0) col += ringc;
+		} else {
+			col += ringc;
+		}
 	}
-	float frame = 1.0 - step(0.04, min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y) * 5.0));
-	float flick = 0.85 + 0.15 * step(0.5, fract(TIME * (0.5 + cd.y) + cd.x));
-	ALBEDO = COLOR.rgb * (0.08 + on * 2.4 + frame * 1.6) * flick;
+	for (int i = 0; i < 2; i++) {
+		if (float(i) < moons) {
+			vec3 md = normalize(i == 0 ? vec3(-0.25, 0.28, 1.0) : vec3(0.18, 0.42, 1.0));
+			float m = dot(rd, md);
+			float rad = i == 0 ? 0.9985 : 0.9994;
+			float disc = smoothstep(rad, rad + 0.0003, m);
+			vec3 mc = mix(vec3(0.85, 0.82, 0.8), hor_col, 0.35);
+			col = mix(col, mc * (0.7 + 0.3 * vnoise(rd.xy * 400.0)), disc);
+		}
+	}
+	if (orbit_k > 0.0) {
+		float limb = -0.05 - 0.06 * rd.x * rd.x;
+		if (h < limb) {
+			vec2 q = rd.xz / max(-h, 0.02);
+			float b = fbm(q * 0.6 + vec2(0.0, clock * 0.02));
+			vec3 lc = mix(land_col, land_col2, smoothstep(0.35, 0.7, b));
+			lc *= 0.55 + 0.45 * smoothstep(0.4, 0.75, fbm(q * 1.7 + 3.0));
+			vec3 ground = mix(lc, hor_col, exp((h - limb) * 14.0) * 0.9);
+			col = mix(col, ground, orbit_k);
+		}
+		col += hor_col * exp(-abs(h - limb) * 40.0) * 0.8 * orbit_k;
+	}
+	COLOR = lin(col);
 }
 """
 
@@ -126,13 +236,17 @@ var engine
 var voodoo := false
 var env: Environment
 var cam: Camera3D
-var city: Node3D
-var city_copies: Array = []
-var street_mat: ShaderMaterial
-var towers_mm: MultiMesh
-var signs_mm: MultiMesh
-var cars_mm: MultiMesh
-var car_lanes: Array = []
+var sun: DirectionalLight3D
+var sky_mat: ShaderMaterial
+var land: Node3D                # both strips (moved up / down by the look's lift)
+var land_copies: Array = []
+var land_mat: ShaderMaterial
+var land_mesh: ArrayMesh
+var rock_mms: Array = []        # one MultiMesh per boulder model
+var rock_mat: ShaderMaterial
+var rock_tip_mat: ShaderMaterial   # the spires: same rock, a glowing crystal tip
+var rock_meshes: Array = []     # the library rocks' meshes (also used for the belt's asteroids)
+var spire_mesh: ArrayMesh
 var laser_mm: MultiMesh
 var shot_mms := {}            # weapon look -> MultiMesh (twin = laser_mm)
 var bolt_mm: MultiMesh
@@ -147,40 +261,49 @@ var boss_node: Node3D
 var boss_ring: Node3D
 var pools := {}               # kind -> Array of Node3D, reused in order every frame
 var mats := {}
+var shaders := {}
 var rng := RandomNumberGenerator.new()
 var clock := 0.0
 var lift := 0.0
+var planet_i := -1            # the world on screen (index into PLANETS)
+var look_now := ""
+var pixels := 380000.0        # the 3D's pixel budget (see tick)
 
 func setup(e) -> void:
 	engine = e
 	rng.seed = 2077
 	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	sky_mat = _smat(SKY % NOISE)
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_energy = 0.3
+	env.ambient_light_energy = 0.55
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# Glow loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52,
 	# 2020 driver: the app dies ~10 s into play, 2026-12-06), so those phones go without it.
 	var gpu_name := RenderingServer.get_video_adapter_name()
 	env.glow_enabled = not ("Adreno" in gpu_name and gpu_name.to_int() < 700)
-	env.glow_intensity = 0.7
+	env.glow_intensity = 0.6
 	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.1
+	env.glow_hdr_threshold = 1.15
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.set_glow_level(2, 1.0)
 	env.set_glow_level(4, 0.8)
-	env.fog_enabled = true
+	env.fog_enabled = false     # own haze in the shaders
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.2
-	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.05
+	env.adjustment_contrast = 1.05
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-45, 25, 0)
-	moon.light_energy = 0.3
-	moon.light_color = Color(0.55, 0.6, 1.0)
-	add_child(moon)
+	sun = DirectionalLight3D.new()
+	sun.light_energy = 1.1
+	add_child(sun)
+	sun.rotation = Vector3(-0.35, PI - 0.4, 0)   # low sun ahead and to the right, like the sky's
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_FRUSTUM
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
@@ -189,7 +312,7 @@ func setup(e) -> void:
 	cam.size = 0.09
 	add_child(cam)
 	cam.current = true
-	_build_city()
+	_build_land()
 	_build_ship()
 	_build_shots()
 	_build_boss()
@@ -199,6 +322,14 @@ static func _shader(code: String) -> Shader:
 	var sh := Shader.new()
 	sh.code = code
 	return sh
+
+## One Shader per code (a new Shader compiles again), a fresh material each call.
+func _smat(code: String) -> ShaderMaterial:
+	if not shaders.has(code):
+		shaders[code] = _shader(code)
+	var m := ShaderMaterial.new()
+	m.shader = shaders[code]
+	return m
 
 func _glow(c: Color, k: float = 1.8) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -240,150 +371,316 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> MeshInsta
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
-func _scheme() -> Array:
-	return (SKULL_SCHEMES if voodoo else SCHEMES)[(engine.stage - 1) % 3]
+func planet() -> Dictionary:
+	return PLANETS[maxi(0, planet_i)]
 
-func _tint() -> Color:
-	var pal: Array = SKULL_SCHEMES if voodoo else SCHEMES
-	return (pal[rng.randi() % 3] as Array)[rng.randi() % 2]
+## The world of stage n (1-based).
+static func planet_of(stage: int) -> Dictionary:
+	return PLANETS[(stage - 1) % PLANETS.size()]
+
+## For the game's banner and weather.
+func planet_name() -> String:
+	return planet_of(engine.stage).name
+
+## Weather drawn over the view by the game: dust, snow, embers, spores, sparkle, or
+## "" high up (belt, space).
+func weather() -> String:
+	var lk: String = engine.look()
+	return "" if lk in ["belt", "space"] else String(planet_of(engine.stage).weather)
 
 func ground_y() -> float:
 	return -float(engine.GROUND_Y) * VS
 
-# ---------- the city ----------
+## The glowing colour of the world (Skull Mode swaps it for its green / violet).
+func _glow_col() -> Color:
+	var p := planet()
+	if voodoo:
+		return Color(0.25, 1.0, 0.4) if p.glow != 2 else Color(0.65, 0.2, 1.0)
+	return p.glow_col
 
-func _build_city() -> void:
-	city = Node3D.new()
-	add_child(city)
-	towers_mm = MultiMesh.new()
-	towers_mm.transform_format = MultiMesh.TRANSFORM_3D
-	towers_mm.use_colors = true
-	towers_mm.use_custom_data = true
-	var tb := _box(Vector3.ONE)
-	var tmat := ShaderMaterial.new()
-	tmat.shader = _shader(TOWER_SHADER)
-	tb.material = tmat
-	towers_mm.mesh = tb
-	towers_mm.instance_count = TOWERS
-	signs_mm = MultiMesh.new()
-	signs_mm.transform_format = MultiMesh.TRANSFORM_3D
-	signs_mm.use_colors = true
-	signs_mm.use_custom_data = true
-	var q := QuadMesh.new()
-	var smat := ShaderMaterial.new()
-	smat.shader = _shader(SIGN_SHADER)
-	q.material = smat
-	signs_mm.mesh = q
-	signs_mm.instance_count = SIGNS
-	var g := ground_y()
-	var si := 0
-	for i in TOWERS:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var w := rng.randf_range(4.0, 12.0)
-		var d := rng.randf_range(4.0, 12.0)
-		# Near rows line the street canyon; the rest fill the city out to the sides.
-		var lat := (3.8 + w * 0.5 + rng.randf_range(0.0, 2.0)) if i % 3 != 2 else rng.randf_range(16.0, 90.0)
-		var z := -rng.randf() * STRIP
-		var top := g + rng.randf_range(8.0, 70.0)
-		var bottom := g - 120.0
-		var c := Vector3(side * lat, (top + bottom) * 0.5, z)
-		towers_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(w, top - bottom, d)), c))
-		towers_mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 1.0 if rng.randf() < 0.4 else 0.0, 0))
-		if si < SIGNS and rng.randf() < 0.55:
-			var sw := rng.randf_range(1.2, 2.2)
-			var sh := sw * rng.randf_range(4.0, 6.0)
-			var face := Vector3(-side, 0, 0)
-			var pos := Vector3(c.x - side * (w * 0.5 + 0.3), top - rng.randf_range(sh * 0.6, sh + 20.0), z + rng.randf_range(-d * 0.3, d * 0.3))
-			pos.y = maxf(pos.y, g + sh * 0.6)
-			signs_mm.set_instance_transform(si, Transform3D(Basis.looking_at(-face, Vector3.UP) * Basis.from_scale(Vector3(sw, sh, 1.0)), pos))
-			signs_mm.set_instance_custom_data(si, Color(rng.randf(), rng.randf(), 0, 0))
-			si += 1
-	signs_mm.visible_instance_count = si
+# ---------- the land ----------
+
+func _build_land() -> void:
+	land = Node3D.new()
+	add_child(land)
+	land_mat = _smat(LAND % NOISE)
+	rock_mat = _smat(ROCK % NOISE)
+	rock_tip_mat = _smat(ROCK % NOISE)
+	rock_tip_mat.set_shader_parameter("tip", 1.0)
+	land_mesh = ArrayMesh.new()
+	for path in ROCK_MODELS:
+		var m := _first_mesh(path)
+		if m:
+			rock_meshes.append(m)
+	if rock_meshes.is_empty():
+		rock_meshes.append(_sphere(0.5, 6))
+	for m in rock_meshes:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = m
+		mm.instance_count = ROCKS
+		mm.visible_instance_count = 0
+		rock_mms.append(mm)
 	for k in 2:
 		var copy := Node3D.new()
-		city.add_child(copy)
-		var ti := MultiMeshInstance3D.new()
-		ti.multimesh = towers_mm
-		ti.extra_cull_margin = 16384.0
-		copy.add_child(ti)
-		var sg := MultiMeshInstance3D.new()
-		sg.multimesh = signs_mm
-		sg.extra_cull_margin = 16384.0
-		copy.add_child(sg)
-		city_copies.append(copy)
-	# The street: a wet road with glowing lane lines, and dark ground round it.
-	street_mat = ShaderMaterial.new()
-	street_mat.shader = _shader(STREET_SHADER)
-	var street := PlaneMesh.new()
-	street.size = Vector2(7.2, 1200.0)
-	_part(city, street, street_mat, Vector3(0, g, -560.0))
-	var floor_ := PlaneMesh.new()
-	floor_.size = Vector2(400.0, 1200.0)
-	_part(city, floor_, _solid(Color(0.01, 0.012, 0.025), 0.3, 0.6), Vector3(0, g - 0.05, -560.0))
-	# Flying traffic.
-	cars_mm = MultiMesh.new()
-	cars_mm.transform_format = MultiMesh.TRANSFORM_3D
-	cars_mm.use_colors = true
-	var car := _box(Vector3(0.9, 0.35, 2.2))
-	var cmat := StandardMaterial3D.new()
-	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cmat.vertex_color_use_as_albedo = true
-	car.material = cmat
-	cars_mm.mesh = car
-	cars_mm.instance_count = CARS
-	var cars := MultiMeshInstance3D.new()
-	cars.multimesh = cars_mm
-	cars.extra_cull_margin = 16384.0
-	city.add_child(cars)
-	for i in CARS:
-		var lane_x := rng.randf_range(12.0, 70.0) * (1.0 if i % 2 == 0 else -1.0)
-		car_lanes.append({"x": lane_x, "y": g + rng.randf_range(10.0, 45.0), "v": rng.randf_range(-30.0, 30.0), "ph": rng.randf() * 600.0,
-			"col": Color(2.2, 0.25, 0.3) if i % 3 else Color(0.6, 1.8, 2.2)})
+		land.add_child(copy)
+		var mi := MeshInstance3D.new()
+		mi.mesh = land_mesh
+		mi.material_override = land_mat
+		mi.extra_cull_margin = 16384.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		copy.add_child(mi)
+		for mm in rock_mms:
+			var ri := MultiMeshInstance3D.new()
+			ri.multimesh = mm
+			ri.material_override = rock_mat
+			ri.extra_cull_margin = 16384.0
+			ri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			copy.add_child(ri)
+		land_copies.append(copy)
+	spire_mesh = _spire_mesh()
 
-func _recolour() -> void:
-	for i in TOWERS:
-		towers_mm.set_instance_color(i, _tint())
-	for i in SIGNS:
-		signs_mm.set_instance_color(i, _tint())
+## The first mesh inside a library model (null when the pack has no such file).
+func _first_mesh(path: String) -> Mesh:
+	if not ResourceLoader.exists(path):
+		return null
+	var ps = load(path)
+	if not (ps is PackedScene):
+		return null
+	var n: Node = (ps as PackedScene).instantiate()
+	var out: Mesh = null
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		out = (c as MeshInstance3D).mesh
+		break
+	n.free()
+	return out
+
+## Where column c of the land sits across: fine near the lane, coarse far out.
+static func _col_x(c: int) -> float:
+	var u := float(c) / float(GW - 1) * 2.0 - 1.0
+	return signf(u) * pow(absf(u), 1.7) * HALF_W
+
+## A new world: its land, rocks, sky, light and haze. Runs at each stage start
+## (a few ms of noise; the banner covers it).
+func _make_planet(i: int, lk: String) -> void:
+	planet_i = i
+	look_now = lk
+	var p: Dictionary = PLANETS[i]
+	var opts: Dictionary = (p.land as Dictionary).duplicate()
+	var amp: float = p.amp
+	if lk == "skyline":
+		# Among the mesas: taller land, cut into flat steps.
+		amp *= 1.35
+		opts["terrace"] = 4
+		opts["terrace_soft"] = 0.25
+	var rows := GH + BLEND
+	var h: PackedFloat32Array = TerrainGen.generate(GW, rows, 1000 + i * 77 + (engine.stage / PLANETS.size()) * 13, opts)
+	# The strip's last rows lead into its first, so two copies tile with no seam.
+	for r in BLEND:
+		var k := float(r) / float(BLEND)
+		for c in GW:
+			h[r * GW + c] = lerpf(h[(r + GH) * GW + c], h[r * GW + c], k)
+	var dz := STRIP / float(GH)
+	var g := ground_y() - 0.4
+	var ys := PackedFloat32Array()
+	ys.resize(GW * GH)
+	for r in GH:
+		for c in GW:
+			var x := _col_x(c)
+			var side := smoothstep(2.4, 16.0, absf(x))
+			var v: float = h[r * GW + c]
+			ys[r * GW + c] = g + side * v * amp + v * 0.5
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	verts.resize(GW * (GH + 1))
+	norms.resize(GW * (GH + 1))
+	uvs.resize(GW * (GH + 1))
+	for r in GH + 1:
+		var rr := r % GH
+		for c in GW:
+			var x := _col_x(c)
+			var y: float = ys[rr * GW + c]
+			var i_ := r * GW + c
+			verts[i_] = Vector3(x, y, -float(r) * dz)
+			var xl := _col_x(maxi(0, c - 1))
+			var xr := _col_x(mini(GW - 1, c + 1))
+			var yl: float = ys[rr * GW + maxi(0, c - 1)]
+			var yr: float = ys[rr * GW + mini(GW - 1, c + 1)]
+			var yb: float = ys[((rr + GH - 1) % GH) * GW + c]
+			var yf: float = ys[((rr + 1) % GH) * GW + c]
+			var gx := (yr - yl) / maxf(0.01, xr - xl)
+			var gz := (yf - yb) / (2.0 * dz)
+			norms[i_] = Vector3(-gx, 1.0, gz).normalized()
+			uvs[i_] = Vector2(h[rr * GW + c], 0.0)
+	var idx := PackedInt32Array()
+	for r in GH:
+		for c in GW - 1:
+			var a := r * GW + c
+			var b := a + 1
+			var d := a + GW
+			var e := d + 1
+			idx.append_array([a, d, b, b, d, e])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	land_mesh.clear_surfaces()
+	land_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	# Boulders along the valley sides, sitting on the land.
+	for mm in rock_mms:
+		var n := 0
+		for k in ROCKS:
+			var x := rng.randf_range(3.2, 26.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+			var r := rng.randf_range(0.0, float(GH - 1))
+			var c := 0
+			while c < GW - 1 and _col_x(c + 1) < x:
+				c += 1
+			var y: float = ys[int(r) * GW + c]
+			var s := rng.randf_range(0.6, 2.4) * (1.0 + absf(x) * 0.08)
+			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.7, 1.4), s))
+			mm.set_instance_transform(n, Transform3D(b, Vector3(x, y - 0.2, -r * dz)))
+			n += 1
+		mm.visible_instance_count = n
+	_paint_planet()
+
+## Colours, light and sky of the world on screen (also on a skin change).
+func _paint_planet() -> void:
+	var p := planet()
+	var gc := _glow_col()
+	land_mat.set_shader_parameter("c_low", p.low)
+	land_mat.set_shader_parameter("c_mid", p.mid)
+	land_mat.set_shader_parameter("c_high", p.high)
+	land_mat.set_shader_parameter("c_cliff", p.cliff)
+	land_mat.set_shader_parameter("glow_col", gc)
+	land_mat.set_shader_parameter("glow_mode", float(p.glow))
+	land_mat.set_shader_parameter("haze_col", p.hor)
+	for rm in [rock_mat, rock_tip_mat]:
+		rm.set_shader_parameter("tint", (p.cliff as Color).lerp(p.mid, 0.35))
+		rm.set_shader_parameter("glow_col", gc)
+		rm.set_shader_parameter("haze_col", p.hor)
+	sky_mat.set_shader_parameter("top_col", p.top if not voodoo else (p.top as Color).lerp(Color(0.05, 0.0, 0.08), 0.6))
+	sky_mat.set_shader_parameter("hor_col", p.hor if not voodoo else (p.hor as Color).lerp(Color(0.4, 0.15, 0.6), 0.45))
+	sky_mat.set_shader_parameter("sun_col", p.sun)
+	sky_mat.set_shader_parameter("land_col", p.mid)
+	sky_mat.set_shader_parameter("land_col2", p.high)
+	sky_mat.set_shader_parameter("moons", float(p.moons))
+	sky_mat.set_shader_parameter("ring", p.ring)
+	sun.light_color = p.sun
+	env.ambient_light_color = (p.hor as Color).lerp(Color(0.5, 0.5, 0.6), 0.4)
+	for kind in pools:
+		for n in pools[kind]:
+			n.queue_free()
+	pools.clear()
+
+## A rock spire, ~1 across and 1 tall (base at 0, tip at 1), jagged; UV.y = height
+## so the ROCK shader can light a crystal tip.
+static func _spire_mesh() -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var seg := 7
+	var rings := 6
+	var pts: Array = []
+	for j in rings + 1:
+		var y := float(j) / rings * 0.9
+		var rad := lerpf(0.5, 0.12, pow(y, 0.8))
+		var ring: Array = []
+		for k in seg:
+			var a := TAU * k / seg + j * 0.4
+			var q := rad * r.randf_range(0.8, 1.2)
+			ring.append(Vector3(cos(a) * q, y, sin(a) * q))
+		pts.append(ring)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in rings:
+		for k in seg:
+			var a: Vector3 = pts[j][k]
+			var b: Vector3 = pts[j][(k + 1) % seg]
+			var c: Vector3 = pts[j + 1][k]
+			var d: Vector3 = pts[j + 1][(k + 1) % seg]
+			for v in [a, c, b, b, c, d]:
+				st.set_uv(Vector2(0.0, v.y))
+				st.add_vertex(v)
+	var top := Vector3(0, 1.0, 0)
+	for k in seg:
+		for v in [pts[rings][k], top, pts[rings][(k + 1) % seg]]:
+			st.set_uv(Vector2(0.0, 1.0))
+			st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
 
 # ---------- ship, shots, boss ----------
+
+## A library model, fitted: nose turned to -Z, `length` long, centred.
+## Null when the pack has no such file (then the code-built fighter flies).
+func _library_model(path: String, length: float, yaw: float = PI) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var ps = load(path)
+	if not (ps is PackedScene):
+		return null
+	var inner: Node3D = (ps as PackedScene).instantiate()
+	var holder := Node3D.new()
+	holder.add_child(inner)
+	inner.rotation.y = yaw
+	var bb := _aabb(inner, holder)
+	var k := length / maxf(0.01, bb.size.z)
+	inner.scale = Vector3.ONE * k
+	inner.position = -bb.get_center() * k
+	for mi in inner.find_children("*", "GeometryInstance3D", true, false):
+		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return holder
+
+## Bounds of every mesh under `n`, in `space`'s coordinates.
+static func _aabb(n: Node3D, space: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		var tr := Transform3D.IDENTITY
+		var p: Node = mi
+		while p != null and p != space:
+			if p is Node3D:
+				tr = (p as Node3D).transform * tr
+			p = p.get_parent()
+		var a: AABB = tr * mi.get_aabb()
+		out = a if first else out.merge(a)
+		first = false
+	return out
 
 func _build_ship() -> void:
 	ship = Node3D.new()
 	add_child(ship)
-	# A faceted delta fighter (nose to -Z): hull, swept wings, twin engine pods, tail fins,
-	# neon edge strips, a canopy, and glowing exhausts. About 0.56 wide, a bit wider than the hit box.
 	var hull_mat := _solid(Color(0.55, 0.62, 0.75), 0.75, 0.32)
 	hull_mat.emission_enabled = true
 	hull_mat.emission = Color(0.06, 0.1, 0.16)
 	hull_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_part(ship, _ship_mesh(), hull_mat, Vector3.ZERO)
 	var edge := _mat("ship_edge", _glow.bind(Color(0.1, 1.0, 0.95), 2.4))
-	var pink := _mat("ship_pink", _glow.bind(Color(1.0, 0.2, 0.75), 2.0))
-	for sx in [-1.0, 1.0]:
-		# Leading edge of each wing, from the hull root out to the tip.
-		var a := Vector3(sx * 0.07, 0.0, -0.12)
-		var b := Vector3(sx * 0.29, -0.015, 0.2)
-		var strip := _part(ship, _box(Vector3(0.018, 0.018, a.distance_to(b))), edge, (a + b) * 0.5)
-		strip.look_at_from_position((a + b) * 0.5, b, Vector3.UP)
-		_part(ship, _box(Vector3(0.022, 0.05, 0.08)), pink, Vector3(sx * 0.29, 0.005, 0.2))
-		# Engine pod with a glowing exhaust ring and core.
-		var pod := _part(ship, CylinderMesh.new(), hull_mat, Vector3(sx * 0.1, -0.005, 0.17))
-		pod.scale = Vector3(0.05, 0.13, 0.05)
-		pod.rotation_degrees = Vector3(90, 0, 0)
-		_part(ship, _sphere(0.042, 10), _mat("ship_jet", _glow.bind(Color(0.4, 0.9, 1.0), 3.2)), Vector3(sx * 0.1, -0.005, 0.3))
-		# Tail fin.
-		var fin := _part(ship, PrismMesh.new(), hull_mat, Vector3(sx * 0.1, 0.06, 0.2))
-		fin.scale = Vector3(0.012, 0.09, 0.12)
-		fin.rotation_degrees = Vector3(0, 0, sx * -12.0)
-		_part(ship, _box(Vector3(0.014, 0.014, 0.1)), edge, Vector3(sx * 0.11, 0.1, 0.22))
-	# Spine stripe and canopy.
-	_part(ship, _box(Vector3(0.016, 0.012, 0.3)), pink, Vector3(0, 0.052, 0.04))
-	var canopy := _part(ship, _sphere(0.05, 12), _mat("ship_cockpit", _glow.bind(Color(0.3, 0.85, 1.0), 1.5)), Vector3(0, 0.05, -0.08))
-	canopy.scale = Vector3(0.9, 0.7, 2.0)
+	var model := _library_model(SHIP_MODEL, SHIP_LEN)
+	if model:
+		ship.add_child(model)
+		for sx in [-1.0, 1.0]:
+			_part(ship, _sphere(0.04, 10), _mat("ship_jet", _glow.bind(Color(0.4, 0.9, 1.0), 3.2)), Vector3(sx * 0.06, 0.0, SHIP_LEN * 0.5))
+	else:
+		# The faceted delta fighter (nose to -Z): hull, swept wings, twin engine pods, tail fins,
+		# neon edge strips, a canopy, and glowing exhausts. About 0.56 wide, a bit wider than the hit box.
+		_part(ship, _ship_mesh(), hull_mat, Vector3.ZERO)
+		var pink := _mat("ship_pink", _glow.bind(Color(1.0, 0.2, 0.75), 2.0))
+		for sx in [-1.0, 1.0]:
+			var a := Vector3(sx * 0.07, 0.0, -0.12)
+			var b := Vector3(sx * 0.29, -0.015, 0.2)
+			var strip := _part(ship, _box(Vector3(0.018, 0.018, a.distance_to(b))), edge, (a + b) * 0.5)
+			strip.look_at_from_position((a + b) * 0.5, b, Vector3.UP)
+			_part(ship, _box(Vector3(0.022, 0.05, 0.08)), pink, Vector3(sx * 0.29, 0.005, 0.2))
+			_part(ship, _sphere(0.042, 10), _mat("ship_jet", _glow.bind(Color(0.4, 0.9, 1.0), 3.2)), Vector3(sx * 0.1, -0.005, 0.3))
+		var canopy := _part(ship, _sphere(0.05, 12), _mat("ship_cockpit", _glow.bind(Color(0.3, 0.85, 1.0), 1.5)), Vector3(0, 0.05, -0.08))
+		canopy.scale = Vector3(0.9, 0.7, 2.0)
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.3, 0.9, 1.0)
 	light.omni_range = 4.0
@@ -396,7 +693,11 @@ func _build_ship() -> void:
 	for sx in [-1.0, 1.0]:
 		var w := Node3D.new()
 		add_child(w)
-		_part(w, _ship_mesh(), hull_mat, Vector3.ZERO).scale = Vector3.ONE * 0.5
+		var wm := _library_model(SHIP_MODEL, SHIP_LEN * 0.5)
+		if wm:
+			w.add_child(wm)
+		else:
+			_part(w, _ship_mesh(), hull_mat, Vector3.ZERO).scale = Vector3.ONE * 0.5
 		_part(w, _sphere(0.03, 8), _mat("wing_jet", _glow.bind(Color(1.0, 0.9, 0.2), 3.0)), Vector3(0, 0, 0.14))
 		w.set_meta("side", sx)
 		w.visible = false
@@ -414,7 +715,7 @@ func _build_ship() -> void:
 	ship_trail.extra_cull_margin = 16384.0
 	add_child(ship_trail)
 
-## The fighter's main body: one flat-shaded mesh of hull + wings, nose at -Z.
+## The fighter's main body: one flat-shaded mesh of hull + wings, nose at -Z (older packs' ship).
 static func _ship_mesh() -> ArrayMesh:
 	var nose := Vector3(0, 0.0, -0.42)
 	var top := Vector3(0, 0.06, 0.02)
@@ -582,17 +883,21 @@ func _make(kind: String) -> Node3D:
 				_part(n, _box(Vector3(0.04, 0.04, 0.24) * k), glow, Vector3(sx * 0.35 * k, 0, 0.05))
 			_part(n, _sphere(0.07 * k, 8), _mat("enemy_eye" + kind + str(voodoo), _glow.bind(col, 2.6)), Vector3(0, 0.03, 0.15))
 		"rock":
-			var r := _part(n, _sphere(1.0, 6), _mat("rock", _solid.bind(Color(0.13, 0.14, 0.2), 0.2, 0.8)), Vector3.ZERO)
+			# An asteroid: a library rock in the world's colours with a glowing seam.
+			var mesh: Mesh = rock_meshes[rng.randi() % rock_meshes.size()]
+			var r := _part(n, mesh, rock_mat, Vector3.ZERO)
 			r.name = "spin"
-			_part(r, _sphere(0.35, 6), _mat("rock_core" + str(voodoo), _glow.bind(sch[0], 1.4)), Vector3(0.55, 0.55, 0.3))
+			var bb := mesh.get_aabb()
+			r.scale = Vector3.ONE * (2.0 / maxf(0.01, maxf(bb.size.x, maxf(bb.size.y, bb.size.z))))
+			r.position = -bb.get_center() * r.scale.x
+			var core := _part(n, _sphere(0.22, 6), _mat("rock_core%d%s" % [planet_i, voodoo], _glow.bind(_glow_col(), 1.6)), Vector3(0.6, 0.5, 0.35))
+			core.name = "core"
 		"tower":
-			# A neon pylon from the street up to where it stops a ship (engine y -0.2).
-			var h := 60.0   # down past the street; the top sits where the engine says (o.top)
-			_part(n, _box(Vector3(0.6, h, 0.6)), _mat("pylon", _solid.bind(Color(0.04, 0.04, 0.07), 0.8, 0.3)), Vector3(0, -h * 0.5, 0))
-			var e := _mat("pylon_edge" + str(voodoo), _glow.bind(sch[1], 2.0))
-			for sx in [-1.0, 1.0]:
-				_part(n, _box(Vector3(0.05, h, 0.62)), e, Vector3(sx * 0.31, -h * 0.5, 0))
-			_part(n, _box(Vector3(0.66, 0.08, 0.66)), _mat("pylon_top" + str(voodoo), _glow.bind(sch[0], 2.4)), Vector3.ZERO)
+			# A rock spire from the valley floor up to where it stops a ship (o.top), a crystal on its tip.
+			var sp := _part(n, spire_mesh, rock_tip_mat, Vector3.ZERO)
+			sp.name = "spire"
+			var cr := _part(n, _sphere(0.14, 5), _mat("spire_tip%d%s" % [planet_i, voodoo], _glow.bind(_glow_col(), 2.4)), Vector3(0, 0.05, 0))
+			cr.scale = Vector3(1.0, 2.2, 1.0)
 		"drone":
 			var col: Color = Color(1.0, 0.85, 0.2) if not voodoo else Color(1.0, 0.4, 0.1)
 			_part(n, _sphere(0.14, 8), hull, Vector3.ZERO)
@@ -628,14 +933,22 @@ func _make(kind: String) -> Node3D:
 				_part(n, _box(Vector3(0.04, 0.04, 0.04) + ax * 0.5), g, Vector3.ZERO)
 			_part(n, _sphere(0.08, 8), g, Vector3.ZERO)
 		"bridge":
-			# A sky bridge right across the lane: go over it or under it.
+			# A natural rock arch right across the lane, glowing runes along it: go over it or under it.
 			var t: float = 0.22 * VS
-			var e := _mat("bridge_edge" + str(voodoo), _glow.bind(sch[0], 2.2))
-			_part(n, _box(Vector3(40.0, t * 2.0, 1.0)), _mat("pylon", _solid.bind(Color(0.04, 0.04, 0.07), 0.8, 0.3)), Vector3.ZERO)
-			for sy in [-1.0, 1.0]:
-				_part(n, _box(Vector3(40.0, 0.05, 1.02)), e, Vector3(0, sy * t, 0))
-			for k in 9:
-				_part(n, _box(Vector3(0.5, 0.15, 0.04)), _mat("bridge_win", _glow.bind(Color(1.0, 0.72, 0.42), 1.4)), Vector3(-4.0 + k, 0, 0.52))
+			var mesh: Mesh = rock_meshes[0]
+			var bb := mesh.get_aabb()
+			var slab := _part(n, mesh, rock_mat, Vector3.ZERO)
+			slab.scale = Vector3(40.0 / maxf(0.01, bb.size.x), t * 2.3 / maxf(0.01, bb.size.y), 1.6 / maxf(0.01, bb.size.z))
+			slab.position = -bb.get_center() * slab.scale
+			var rune := _mat("bridge_rune%d%s" % [planet_i, voodoo], _glow.bind(_glow_col(), 2.2))
+			# Crystals grown into the arch's face.
+			for k in 6:
+				var cr := _part(n, _sphere(0.09, 4), rune, Vector3(-2.75 + k * 1.1, (0.35 if k % 2 else -0.3) * t, 0.75))
+				cr.scale = Vector3(1.0, 1.8, 1.0)
+				cr.rotation.z = 0.4 * (k % 3 - 1)
+			for sx in [-1.0, 1.0]:
+				var leg := _part(n, spire_mesh, rock_mat, Vector3(sx * 6.5, -60.0, 0))
+				leg.scale = Vector3(3.0, 60.0, 2.0)
 		"power_w", "power_s", "power_t", "power_h":
 			var col: Color = {"power_w": Color(0.2, 0.9, 1.0), "power_s": Color(1.0, 0.55, 0.1),
 				"power_t": Color(1.0, 0.9, 0.2), "power_h": Color(0.4, 1.0, 0.4)}[kind]
@@ -668,6 +981,10 @@ func _sync_objects() -> void:
 		match kind:
 			"tower":
 				n.position.y = -float(o.get("top", -0.2)) * VS
+				var hgt := n.position.y - (ground_y() - 0.4) + 0.3
+				var sp := n.get_node("spire") as Node3D
+				sp.scale = Vector3(0.62, hgt, 0.62)
+				sp.position.y = -hgt
 			"drone", "mine", "power_w", "power_s", "power_t", "power_h":
 				var sp := n.get_node_or_null("spin") as Node3D
 				if sp:
@@ -747,20 +1064,22 @@ func _sync_objects() -> void:
 
 func set_skin(on: bool) -> void:
 	voodoo = on
-	env.background_color = Color(0.02, 0.025, 0.06) if not on else Color(0.025, 0.01, 0.035)
-	env.ambient_light_color = Color(0.25, 0.35, 0.6) if not on else Color(0.35, 0.2, 0.45)
-	env.fog_light_color = Color(0.04, 0.07, 0.13) if not on else Color(0.08, 0.03, 0.1)
-	env.fog_density = 0.006 if not on else 0.011
-	_recolour()
-	for kind in pools:
-		for n in pools[kind]:
-			n.queue_free()
-	pools.clear()
+	if planet_i >= 0:
+		_paint_planet()   # also rebuilds the pooled things in the new colours
+
+func _scheme() -> Array:
+	return [_glow_col(), (planet().hor as Color).lerp(Color.WHITE, 0.3)]
 
 ## field: where the Classic view is drawn, in this viewport's pixels; the camera
 ## matches its projection (_proj in star_runner_game.gd) exactly.
 func tick(dt: float, field: Rect2, view: Vector2) -> void:
 	clock += dt
+	# The 3D draws at most ~`pixels` pixels and is stretched to the screen (the 2D on top stays
+	# sharp): frame time follows the pixel count (2026-12-13, UHD 600 PC; Sky Strike's bench).
+	var vp := get_viewport() as SubViewport
+	if vp:
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = clampf(sqrt(pixels / maxf(1.0, float(vp.size.x * vp.size.y))), 0.4, 1.0)
 	var sv: Vector2 = engine.ship
 	var camv := sv * Vector2(0.55, 0.25) + Vector2(0.0, -0.6)
 	cam.position = Vector3(camv.x, -camv.y * VS, Z0)
@@ -770,20 +1089,24 @@ func tick(dt: float, field: Rect2, view: Vector2) -> void:
 		var center := field.position + Vector2(field.size.x / 2.0, field.size.y * 0.3)
 		var off := (view / 2.0 - center) * (cam.near / f)
 		cam.frustum_offset = Vector2(off.x, -off.y)
-	var want: float = LIFT.get(engine.look(), 0.0)
+	# A new stage: a new world (and the land shaped for its look).
+	var lk: String = engine.look()
+	var pi := (int(engine.stage) - 1) % PLANETS.size()
+	if pi != planet_i or lk != look_now:
+		_make_planet(pi, lk)
+	var want: float = LIFT.get(lk, 0.0)
 	lift = lerpf(lift, want, minf(1.0, dt * 0.6))
-	city.position.y = -lift
+	land.position.y = -lift
+	land.visible = lift < 200.0
 	var off_z := fmod(float(engine.travelled), STRIP)
-	city_copies[0].position.z = off_z
-	city_copies[1].position.z = off_z - STRIP
-	street_mat.set_shader_parameter("scroll", fmod(float(engine.travelled), 64.0))
-	var sc: Color = _scheme()[0]
-	street_mat.set_shader_parameter("line_col", Vector3(sc.r, sc.g, sc.b))
-	for i in CARS:
-		var L: Dictionary = car_lanes[i]
-		var z := fmod(float(L.ph) + float(engine.travelled) * 0.6 + clock * float(L.v) + 6000.0, 600.0) - 560.0
-		cars_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(L.x, L.y, z)))
-		cars_mm.set_instance_color(i, L.col)
+	land_copies[0].position.z = off_z
+	land_copies[1].position.z = off_z - STRIP
+	var high := clampf(lift / 70.0, 0.0, 1.0)
+	land_mat.set_shader_parameter("t", clock)
+	land_mat.set_shader_parameter("haze", lerpf(0.008, 0.004, high))
+	sky_mat.set_shader_parameter("stars_k", clampf(lift / 160.0, 0.0, 1.0))
+	sky_mat.set_shader_parameter("orbit_k", clampf((lift - 120.0) / 200.0, 0.0, 1.0))
+	sky_mat.set_shader_parameter("clock", clock)
 	ship.visible = engine.state != "dead" and (engine.invuln <= 0.0 or fmod(clock, 0.16) < 0.1)
 	ship.position = Vector3(sv.x, -sv.y * VS, 0.0)
 	ship.rotation = Vector3(0.0, 0.0, float(engine.ship_vx) * 0.12)

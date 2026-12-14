@@ -286,6 +286,7 @@ const ES := {
 	"Losses": "Derrotas",
 	"Makes text, buttons and boards bigger in every game.": "Agranda el texto, los botones y los tableros en todos los juegos.",
 	"Manage subscription": "Administrar suscripción",
+	"May": "May",
 	"Menus switch instantly instead of sliding and fading.": "Los menús cambian al instante, sin deslizarse ni desvanecerse.",
 	"Month": "Mes",
 	"More": "Más",

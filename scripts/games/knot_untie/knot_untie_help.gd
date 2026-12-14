@@ -8,7 +8,7 @@ const GOAL := "Untangle the ropes until every one is gone."
 const HOW := [
 	"Stretchy ropes hang between pegs on boards of many shapes, woven over and under each other. They swing and bend as you move them.",
 	"Drag a rope's end to any free peg. The end you carry goes OVER every rope it passes. A rope lying on top comes off that way.",
-	"A rope that lies UNDER another can't slip out: carry its end away and it stays hooked around the rope that covers it, more tangled than before. Carry that end back to unhook it, or move the rope on top first.",
+	"A rope that lies UNDER another can't be pulled out: while you carry its end it bends around the rope that holds it, that rope glows, and the end springs back. Move the rope on top first.",
 	"A rope that is free of every other rope (none crossing it, none hooked on it, and running over no other rope's peg) is sucked away. Clear every rope to win.",
 	"Ends with a black bolt are locked and can't move: plan the other ropes around them (from level 6).",
 	"Stars: 3 at par or fewer moves, 2 up to twice the par, 1 for any finish. ↶ takes a move back.",

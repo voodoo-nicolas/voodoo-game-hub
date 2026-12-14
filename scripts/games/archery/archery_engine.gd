@@ -251,6 +251,48 @@ func ring_point(pts: int) -> Vector2:
 	var a := rng.randf_range(-PI, PI)
 	return Vector2(cos(a), sin(a)) * d
 
+## Save / resume (2026-12-14): the whole match as plain JSON values (Vector2 -> [x, y]).
+func to_dict() -> Dictionary:
+	var sh := [[], []]
+	for p in 2:
+		for s in shots[p]:
+			sh[p].append({"x": (s["pos"] as Vector2).x, "y": (s["pos"] as Vector2).y, "pts": int(s["pts"])})
+	return {"mode": mode, "score": score.duplicate(), "shots": sh, "turn": turn, "wind": wind, "dist": dist,
+		"sudden": sudden, "sudden_round": sudden_round, "streak": streak.duplicate(), "best_streak": best_streak.duplicate(),
+		"cards": cards.duplicate(true), "marks": marks.duplicate(true), "rush_time": rush_time, "bonus_hits": bonus_hits}
+
+## Restores a match saved by to_dict(); false (nothing changed) if the data is unusable or the match was over.
+func from_dict(d: Dictionary) -> bool:
+	if not d.has("shots") or not d.has("score") or str(d.get("mode", "")) not in ["duel", "bingo", "rush"]:
+		return false
+	var sh: Array = d["shots"]
+	if sh.size() != 2:
+		return false
+	reset(0, str(d["mode"]))
+	for p in 2:
+		for s in sh[p]:
+			shots[p].append({"pos": Vector2(float(s.get("x", 0.0)), float(s.get("y", 0.0))), "pts": int(s.get("pts", 0))})
+		score[p] = int(d["score"][p])
+		streak[p] = int(d.get("streak", [0, 0])[p])
+		best_streak[p] = int(d.get("best_streak", [0, 0])[p])
+	turn = clampi(int(d.get("turn", 0)), 0, 1)
+	wind = float(d.get("wind", 0.0))
+	sudden = bool(d.get("sudden", false))
+	sudden_round = int(d.get("sudden_round", 0))
+	rush_time = float(d.get("rush_time", 0.0))
+	bonus_hits = int(d.get("bonus_hits", 0))
+	var c: Array = d.get("cards", [])
+	var m: Array = d.get("marks", [])
+	if c.size() == 2 and m.size() == 2 and (c[0] as Array).size() == 9 and (m[0] as Array).size() == 9:
+		for p in 2:
+			cards[p] = []
+			marks[p] = []
+			for i in 9:
+				cards[p].append(int(c[p][i]))
+				marks[p].append(bool(m[p][i]))
+	_set_dist()
+	return true
+
 ## CPU aim for this turn (it knows the wind, reads it imperfectly, and shakes by level).
 ## Bingo: it aims for the ring it needs, with a little less shake (a ring is a bigger target).
 func cpu_aim(level: int) -> Vector2:

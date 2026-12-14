@@ -5,9 +5,10 @@ extends RefCounted
 ## - a rope keeps its place in the weave when picked up (it never passes through
 ##   another rope); only crossings it makes NEW when placed lie under it;
 ## - real over/under (owner, 2026-12-13): the end you carry always travels OVER the
-##   other ropes. Carrying the top rope off a crossing frees it; carrying the bottom
-##   rope away leaves it hooked around the rope that covered it (more tangled), and
-##   carrying that same end back unhooks it. See `tw` and `_toggle`;
+##   other ropes. Carrying the top rope off a crossing frees it; the bottom rope
+##   can't be carried out from under the rope that covers it: it would end up hooked
+##   around it, so the move is refused and the end springs back (`HOOKS`, `caught_by`).
+##   See `tw` and `_toggle`;
 ## - a rope that is not woven with any other rope any more is sucked away (`gone`);
 ## - the board is won when every rope is gone;
 ## - boards are shaped (grid, honeycomb, diamond, rings, cross, scatter), not
@@ -21,6 +22,13 @@ extends RefCounted
 
 const MAX_LEVEL := 240
 const SHAPES := ["grid", "honey", "diamond", "rings", "cross", "scatter"]
+## Lasting hooks off (owner feedback 2026-12-13, "strands still behaving strangely"): a
+## hooked rope bends, and its bent legs cross other ropes on screen that the rules
+## (straight lines between pegs) don't see. So a rope lying under another is simply
+## caught: its end can't be put down where that would hook it (`caught_by`), it springs
+## back. Every allowed move can be taken back by an allowed move, so no board gets stuck.
+## true = the earlier behaviour (the hook stays on the board, shown bent).
+const HOOKS := false
 const NEAR := 0.2  # a rope passing this close to another rope's end peg clashes with it
 
 var pegs: Array = []          # Vector2 in board units (neighbours ~1 apart)
@@ -163,7 +171,7 @@ func _generate(s: Dictionary, seed: int) -> void:
 		if s.get("limit", false):  # the untangled board's rope plus some slack
 			for rp in ropes:
 				lens.append(peg_pos(rp[0]).distance_to(peg_pos(rp[1])) * 1.3 + 0.4)
-		for i in int(s.scramble) * 4:
+		for i in int(s.scramble) * 16:  # many tries: moves that would hook or run over a ring are skipped
 			var ri := r.randi() % ropes.size()
 			var e := r.randi() % 2
 			var to := r.randi() % peg_count()
@@ -176,7 +184,7 @@ func _generate(s: Dictionary, seed: int) -> void:
 			var from: int = ropes[ri][e]
 			var tw_before := tw.duplicate(true)
 			_shift(ri, e, to)  # same rules as a player's move: the moved rope goes over
-			if _has_hook():  # boards start with plain crossings only; hooks are the player's doing
+			if _has_hook() or _ring_passes(ri):  # boards start with plain, clear crossings: no hooks, no rope running over another rope's ring
 				ropes[ri][e] = from
 				tw = tw_before
 				continue
@@ -235,6 +243,13 @@ func _generate(s: Dictionary, seed: int) -> void:
 	moves = 0
 	held = -1
 	history.clear()
+
+## Does rope i run over another rope's ring (or another over its ring) without their lines crossing?
+func _ring_passes(i: int) -> bool:
+	for j in ropes.size():
+		if j != i and ropes_clash(i, j) and not _cross(end_pos(i, 0), end_pos(i, 1), end_pos(j, 0), end_pos(j, 1)):
+			return true
+	return false
 
 func _has_hook() -> bool:
 	for k in tw:
@@ -435,12 +450,47 @@ func move_end(rope: int, end: int, to: int) -> bool:
 		return false
 	if to == ropes[rope][end] or occupied(to) >= 0 or not can_reach(rope, end, to):
 		return false
+	if not HOOKS and caught_by(rope, end, to) >= 0:
+		return false
 	history.append(_snap(rope, end))
 	_shift(rope, end, to)
 	order.erase(rope)
 	order.append(rope)
 	moves += 1
 	return true
+
+## The rope that holds `rope` down if this end were put on peg `to` (the move would
+## leave it hooked around that rope), or -1 when the move is clean.
+func caught_by(rope: int, end: int, to: int) -> int:
+	var keep := tw.duplicate(true)
+	var old: int = ropes[rope][end]
+	var sizes := {}
+	for j in ropes.size():
+		sizes[j] = twist(rope, j).size()
+	_shift(rope, end, to)
+	var by := -1
+	for j in ropes.size():
+		var n: int = twist(rope, j).size() if j != rope else 0
+		if n >= 2 and n > int(sizes[j]):
+			by = j
+			break
+	ropes[rope][end] = old
+	tw = keep
+	return by
+
+## While an end is carried: the ropes it is hooked under right now (it can't be put down here).
+func carried_caught() -> Array:
+	var out: Array = []
+	if held < 0:
+		return out
+	for j in ropes.size():
+		if j == held:
+			continue
+		var n: int = twist(held, j).size()
+		var st = _held_tw.get(pair_key(held, j))
+		if n >= 2 and n > (st.t.size() if st != null else 0):
+			out.append(j)
+	return out
 
 ## The same move without counting it (💡 help); kept in the undo history.
 func nudge(rope: int, end: int, to: int) -> void:
@@ -450,6 +500,8 @@ func nudge(rope: int, end: int, to: int) -> void:
 
 ## How many crossings moving this end to peg `to` would take away (negative: adds).
 func gain(rope: int, end: int, to: int) -> int:
+	if not HOOKS and caught_by(rope, end, to) >= 0:
+		return -9999
 	var before := total_crossings()
 	var keep := tw.duplicate(true)
 	var old: int = ropes[rope][end]
