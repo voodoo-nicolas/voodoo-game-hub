@@ -15639,5 +15639,21 @@
  "%d s left": "quedan %d s",
  "Arrow %d / %d": "Flecha %d / %d",
  "⏸ pauses the match. If you leave, it is saved: PLAY on the first screen carries on where you stopped.": "⏸ pausa el partido. Si sales, se guarda: JUGAR en la primera pantalla sigue donde lo dejaste.",
- "🔒 Beat the boss of Campaign level %d to open it": "🔒 Vence al jefe del nivel %d de la Campaña para abrirlo"
+ "🔒 Beat the boss of Campaign level %d to open it": "🔒 Vence al jefe del nivel %d de la Campaña para abrirlo",
+ "Safety lock": "Bloqueo de seguridad",
+ "Choose a 4-digit PIN.": "Elige un PIN de 4 cifras.",
+ "Enter the PIN to change Safety.": "Escribe el PIN para cambiar la Seguridad.",
+ "Type the same PIN again.": "Escribe el mismo PIN otra vez.",
+ "Grown-up check: type this number in digits.": "Comprobación para adultos: escribe este número en cifras.",
+ "Too many wrong PINs. Try again in %d s.": "Demasiados PIN incorrectos. Prueba otra vez en %d s.",
+ "Wrong PIN.": "PIN incorrecto.",
+ "The PINs didn't match. Start again.": "Los PIN no coinciden. Empieza otra vez.",
+ "Not quite. Here is another one.": "No es correcto. Aquí tienes otro.",
+ "Forgot PIN?": "¿Olvidaste el PIN?",
+ "🔒 Lock with a PIN": "🔒 Bloquear con un PIN",
+ "🔒 Locked: turning a switch off asks for the PIN.": "🔒 Bloqueado: para desactivar una opción hace falta el PIN.",
+ "Turning a switch off or raising the age limit will ask for a 4-digit PIN.": "Para desactivar una opción o subir el límite de edad se pedirá un PIN de 4 cifras.",
+ "veintidós": null,
+ "veintitrés": null,
+ "veintiséis": null
 }

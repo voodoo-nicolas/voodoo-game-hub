@@ -18,6 +18,7 @@ const Mist = preload("res://scripts/common/mist.gd")
 const Brand = preload("res://scripts/common/brand.gd")
 const OldApkNotice = preload("res://scripts/common/old_apk_notice.gd")
 const SoundOptions = preload("res://scripts/common/sound_options.gd")
+const SafetyPin = preload("res://scripts/hub/safety_pin.gd")
 
 const FEEDBACK_URL := Config.REPO_URL + "/issues/new"
 const Consent = preload("res://scripts/common/consent.gd")
@@ -29,6 +30,8 @@ static var _open_sections: Dictionary = {}
 var _now_playing: Label
 var _music_btn: Button
 var _age_label: Label
+var _age_slider: HSlider
+var _pin_open := false
 var _ratings_box: Label
 
 var pal: Dictionary
@@ -272,6 +275,7 @@ func _build_ui() -> void:
 	slider.value = maxi(0, AGE_STEPS.find(Settings.safety_max_age()))
 	slider.value_changed.connect(_on_age_limit)
 	safety.add_child(slider)
+	_age_slider = slider
 	_show_age_limit()
 	_toggle_row(safety, tr("🔮 Hide the occult"), tr("Spirit Board, Tarot, Fortune Ball. Also keeps Skull mode off."),
 			Settings.safety_on("occult"), _on_safety.bind("occult"))
@@ -285,6 +289,13 @@ func _build_ui() -> void:
 			Settings.safety_on("online"), _on_safety.bind("online"))
 	_toggle_row(safety, tr("🙈 Hide other players' names"), tr("Leaderboards show ranks and scores only."),
 			Settings.safety_on("public_names"), _on_safety.bind("public_names"))
+	# Safety lock (STANDARDS §2, owner 2026-12-14): loosening asks for the PIN, tightening never does.
+	if Settings.has_method("has_safety_lock"):
+		var locked: bool = Settings.has_safety_lock()
+		_toggle_row(safety, tr("🔒 Lock with a PIN"),
+				tr("🔒 Locked: turning a switch off asks for the PIN.") if locked
+				else tr("Turning a switch off or raising the age limit will ask for a 4-digit PIN."),
+				locked, _on_safety_lock)
 
 	# ---- Updates (app + games together) ----
 	var updates := _section(list, tr("🔄 Updates"))
@@ -872,15 +883,62 @@ func _on_menu_fx(on: bool) -> void:
 	_reload()  # the backdrop drifts (or stops) from the start
 
 func _on_safety(on: bool, key: String) -> void:
+	if Settings.has_method("safety_needs_pin") and Settings.safety_needs_pin(key, on):
+		_ask_pin("check", _apply_safety.bind(on, key))
+		return
+	_apply_safety(on, key)
+
+func _apply_safety(on: bool, key: String) -> void:
 	Settings.set_safety(key, on)
 	Catalog.refilter()
 	if key == "occult" or key == "online":
 		_reload()  # hides / shows Skull mode and Friends
 
 func _on_age_limit(v: float) -> void:
-	Settings.set_safety("max_age", AGE_STEPS[int(v)])
+	var want: int = AGE_STEPS[int(v)]
+	if Settings.has_method("safety_needs_pin") and Settings.safety_needs_pin("max_age", want):
+		# back to the current limit until the PIN is right
+		_age_slider.set_value_no_signal(maxi(0, AGE_STEPS.find(Settings.safety_max_age())))
+		_ask_pin("check", _apply_age_limit.bind(want))
+		return
+	_apply_age_limit(want)
+
+func _apply_age_limit(want: int) -> void:
+	Settings.set_safety("max_age", want)
 	Catalog.refilter()
+	if _age_slider != null:
+		_age_slider.set_value_no_signal(maxi(0, AGE_STEPS.find(want)))
 	_show_age_limit()
+
+func _on_safety_lock(on: bool) -> void:
+	if on:
+		_ask_pin("set", _reload)
+	else:
+		_ask_pin("check", _clear_safety_lock)
+
+func _clear_safety_lock() -> void:
+	Settings.clear_safety_pin()
+	_reload()
+
+## The PIN pad over Options. then() runs when it is right; cancelled = the screen rebuilds so every
+## switch shows what is saved. "Forgot PIN?" clears the lock but leaves Safety as it was (STANDARDS).
+func _ask_pin(mode: String, then: Callable) -> void:
+	if _pin_open:
+		return
+	_pin_open = true
+	var pad: Control = SafetyPin.new().setup(mode, pal)
+	pad.done.connect(_on_pin_done.bind(mode, then))
+	add_child(pad)
+
+func _on_pin_done(ok: bool, mode: String, then: Callable) -> void:
+	_pin_open = false
+	if ok and mode == "check" and not Settings.has_safety_lock():
+		_reload()   # the PIN was cleared by the grown-up check: no other change
+		return
+	if ok:
+		then.call()
+	else:
+		_reload()
 
 func _show_age_limit() -> void:
 	var a := Settings.safety_max_age()

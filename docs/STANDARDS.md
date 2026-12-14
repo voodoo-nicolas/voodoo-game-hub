@@ -154,6 +154,15 @@ version, device and the log tail; nothing is uploaded; Game ratings explained, H
 also keeps Skull mode off), gambling, horror, violence (manifest `content.descriptors` + ids), no online play
 (no lobby, invites or Friends), hide other players' names on leaderboards. Permissions are asked only by the
 game that needs them (camera in Trace It), never at hub start.
+**Safety lock** [NEW 2026-12-14, owner]. Options ▸ Safety offers 🔒 **Lock with a PIN** (4 digits, typed twice; off by
+default). While locked: turning any Safety switch **off** or raising the age limit asks for the PIN; turning switches **on**
+or lowering the limit never asks (tightening is always allowed); turning the lock off asks too. Skull mode stays off while
+"Hide the occult" is on, and the section shows "🔒 Locked". After 5 wrong PINs the next try waits 1 minute. **Forgot PIN:**
+a grown-up check (a number written in words, typed in digits) clears the PIN and leaves every Safety setting as it is;
+clearing the app's data also clears it. The PIN stays on this device only (`settings.json`, salted SHA-256, never the
+digits), not on the account, never sent. It is no promise of child safety: no "parental control" wording in the store
+listing. Built in `settings.gd` (`set_safety_pin` / `check_safety_pin` / `safety_loosens`) + `scripts/hub/safety_pin.gd`;
+test `tools/test_settings.gd`. Hub-side only: ships with the app, packs need nothing.
 
 ## 3. Game Landing page [NEW — replaces "Home screen per game"]
 **[CHANGED 2026-12-07, owner — menu overhaul; overrides the older lines below where they disagree]**

@@ -108,6 +108,12 @@ var menu_fx: bool = true
 ## keeps Skull mode off. "public_names" hides other players' names on boards.
 const SAFETY_KEYS := ["occult", "gambling", "horror", "violence", "online", "public_names"]
 var safety: Dictionary = {"max_age": 0}
+## Safety lock (STANDARDS §2 "Safety lock", owner 2026-12-14): {"salt", "hash"} of a 4-digit PIN, plus
+## "fails" / "wait_until" (unix s) for the 1-minute wait after 5 wrong PINs. Empty = no lock.
+## Device only: never the digits, never sent anywhere.
+var safety_pin: Dictionary = {}
+const PIN_TRIES := 5
+const PIN_WAIT_SEC := 60
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -230,6 +236,58 @@ func safety_max_age() -> int:
 func set_safety(key: String, value: Variant) -> void:
 	safety[key] = value
 	_commit()
+
+# ---------- Safety lock ----------
+
+func has_safety_lock() -> bool:
+	return str(safety_pin.get("hash", "")) != ""
+
+## Would this change show more than now? (a switch going off, a higher or no age limit)
+func safety_loosens(key: String, value: Variant) -> bool:
+	if key == "max_age":
+		var cur := safety_max_age()
+		var want := int(value)
+		return cur != 0 and (want == 0 or want > cur)
+	return safety_on(key) and not bool(value)
+
+## Must this change ask for the PIN first?
+func safety_needs_pin(key: String, value: Variant) -> bool:
+	return has_safety_lock() and safety_loosens(key, value)
+
+static func _pin_hash(salt: String, pin: String) -> String:
+	return (salt + ":" + pin).sha256_text()
+
+func set_safety_pin(pin: String) -> void:
+	var salt := "%x%x" % [randi(), Time.get_ticks_usec()]
+	safety_pin = {"salt": salt, "hash": _pin_hash(salt, pin), "fails": 0, "wait_until": 0}
+	_save()
+	changed.emit()
+
+func clear_safety_pin() -> void:
+	safety_pin = {}
+	_save()
+	changed.emit()
+
+## Seconds before another PIN try is allowed (0 = now).
+func pin_wait_left() -> int:
+	return maxi(0, int(safety_pin.get("wait_until", 0)) - int(Time.get_unix_time_from_system()))
+
+## True if `pin` is right. Wrong PINs count; the 5th starts a 1-minute wait (no tries then).
+func check_safety_pin(pin: String) -> bool:
+	if not has_safety_lock():
+		return true
+	if pin_wait_left() > 0:
+		return false
+	if _pin_hash(str(safety_pin.get("salt", "")), pin) == str(safety_pin.get("hash", "")):
+		safety_pin["fails"] = 0
+		_save()
+		return true
+	safety_pin["fails"] = int(safety_pin.get("fails", 0)) + 1
+	if int(safety_pin.fails) >= PIN_TRIES:
+		safety_pin["fails"] = 0
+		safety_pin["wait_until"] = int(Time.get_unix_time_from_system()) + PIN_WAIT_SEC
+	_save()
+	return false
 
 func set_reduce_motion(on: bool) -> void:
 	reduce_motion = on
@@ -528,6 +586,8 @@ func _load() -> void:
 		safety = {"max_age": clampi(int(sf.get("max_age", 0)), 0, 18)}
 		for k in SAFETY_KEYS:
 			safety[k] = bool(sf.get(k, false))
+	var sp = data.get("safety_pin", {})
+	safety_pin = sp if typeof(sp) == TYPE_DICTIONARY and str(sp.get("hash", "")) != "" else {}
 	invites = str(data.get("invites", "all"))
 	if not INVITE_MODES.has(invites):
 		invites = "all"
@@ -538,4 +598,5 @@ func _save() -> void:
 			"volume": volume, "sound_groups": sound_groups,
 			"vibrate": vibrate, "keep_awake": keep_awake, "intro_video": intro_video, "reduce_motion": reduce_motion, "hub_layout": hub_layout, "invites": invites,
 			"menu_fx": menu_fx, "rail_fixed": rail_fixed, "safety": safety,
+			"safety_pin": safety_pin,
 		})
