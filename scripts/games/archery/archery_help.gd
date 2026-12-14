@@ -18,7 +18,7 @@ const HOW := [
 	"⏱ Rush: 60 seconds, every hit counts. From 10 seconds a small bonus target swings above the board, worth 15: lead it, the arrow takes about a second to get there.",
 	"🏹 Bows: win and hit golds to earn better bows (⚙ Options): steadier aim or less wind drift. Never sold.",
 	"Play the computer (Easy, Normal, Hard) or pass the phone for two players.",
-	"A match is short, so it isn't saved: ⏸ pauses it, but leaving ends it.",
+	"⏸ pauses the match. If you leave, it is saved: PLAY on the first screen carries on where you stopped.",
 ]
 const TIPS := [
 	"Aim slightly upwind: if the wind blows right, put the crosshair left of the middle.",

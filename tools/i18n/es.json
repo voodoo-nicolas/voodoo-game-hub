@@ -15629,5 +15629,10 @@
  "Round": "Ronda",
  "Full round": "Ronda completa",
  "1 player": "1 jugador",
+ "VS BOT": "VS BOT",
+ "Rush": "Contrarreloj",
+ "%d s left": "quedan %d s",
+ "Arrow %d / %d": "Flecha %d / %d",
+ "⏸ pauses the match. If you leave, it is saved: PLAY on the first screen carries on where you stopped.": "⏸ pausa el partido. Si sales, se guarda: JUGAR en la primera pantalla sigue donde lo dejaste.",
  "🔒 Beat the boss of Campaign level %d to open it": "🔒 Vence al jefe del nivel %d de la Campaña para abrirlo"
 }

@@ -14,7 +14,15 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const HomeKit = preload("res://scripts/games/archery/home_kit.gd")
-const ArcheryMenu = preload("res://scripts/games/archery/archery_menu.gd")
+# const ArcheryMenu = preload("res://scripts/games/archery/archery_menu.gd")  # the old Landing (until 2026-12-14; file kept)
+## Carousel-standard menus + the shared atmosphere (visual pass 2026-12-14).
+const Carousel = preload("res://scripts/games/archery/archery_carousel.gd")
+const Fx = preload("res://scripts/games/archery/archery_fx.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
+## The match in play (N5: leaving saves; ▶ Resume on the Landing carries on). Stays on the device.
+const SAVE_PATH := "user://archery_save.json"
+const FONT_PATH := "res://games/archery/menu.ttf"
+const GOLD_C := Color("f2b84b")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/archery/archery_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
@@ -24,6 +32,9 @@ const P_COLORS := [Color("ff5a4e"), Color("12b8ff")]
 const FLY_TIME := 0.95   # long enough for the camera to ride along with the arrow
 const SHOW_TIME := 1.6
 const ZOOM_MAX := 4.5    # camera push-in on the hit: deep enough for the close-up picture
+## Close-up edges (2026-12-14): false = the feathered close-up everywhere (it melts into the range). The
+## mirrored copies (true) showed as upside-down ghost boards above and below the target mid-zoom.
+const MIRROR_COVER := false
 ## Owner art. Measured: target centre + outer (white) ring radius in each picture, in its pixels.
 const TEX_BLANK := preload("res://games/archery/blank.jpg")
 const TEX_TARGET := preload("res://games/archery/target.jpg")
@@ -107,16 +118,33 @@ var end_dialog: Control
 var pass_cover: Control
 var pass_label: Label
 var panel_box := StyleBoxFlat.new()
+## Visual pass (2026-12-14): display font, effects clock, wood chips / confetti, screen shake.
+var font_big: Font
+var fx_t := 0.0
+var reduced := false
+var chips: Array = []      # world space: {p, v, t, c}
+var confetti: Array = []   # screen space: {p, v, t, c, r}
+var shake := 0.0
+var flash_t := -1.0        # hit flash at the arrow (world)
 
 func _ready() -> void:
 	preload("res://scripts/games/archery/archery_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = ArcheryEngine.new()
 	voodoo_on = Voodoo != null and Voodoo.is_on()
-	panel_box.bg_color = Color(0.25, 0.27, 0.33)
-	panel_box.set_corner_radius_all(16)
+	reduced = Fx.reduced()
+	font_big = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else ThemeDB.fallback_font
+	# Glass HUD panels with a thin gold edge (was flat grey, Color(0.25, 0.27, 0.33), radius 16).
+	panel_box.bg_color = Color(0.05, 0.07, 0.12, 0.72)
+	panel_box.set_corner_radius_all(20)
+	panel_box.set_border_width_all(2)
+	panel_box.border_color = Color(GOLD_C, 0.55)
+	panel_box.shadow_color = Color(0, 0, 0, 0.35)
+	panel_box.shadow_size = 10
+	panel_box.shadow_offset = Vector2(0, 4)
 	_build_ui()
 	engine.reset()
+	_music()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -125,20 +153,30 @@ func _build_ui() -> void:
 	gui_input.connect(_on_input)
 	resized.connect(queue_redraw)
 
+	# Round glass pause button, 96 px (48 dp). (Was a 76 x 64 theme button.)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
-	pause_btn.custom_minimum_size = Vector2(76, 64)
-	pause_btn.position = Vector2(16, 20)
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	pause_btn.custom_minimum_size = Vector2(96, 96)
+	pause_btn.size = Vector2(96, 96)
+	pause_btn.position = Vector2(16, 18)
+	pause_btn.add_theme_font_size_override("font_size", 38)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var sb: StyleBoxFlat = panel_box.duplicate()
+		sb.set_corner_radius_all(48)
+		if st == "pressed":
+			sb.bg_color = Color(GOLD_C, 0.35)
+		pause_btn.add_theme_stylebox_override(st, sb)
 	pause_btn.pressed.connect(_on_pause)
 	add_child(pause_btn)
 
 	# Result card (owner 2026-12-02): small, bottom corner, slides in; the big word is drawn
 	# at the top of the screen. (Was a full-screen UI.build_dialog.)
 	end_card = PanelContainer.new()
-	var cb := StyleBoxFlat.new()
-	cb.bg_color = Color(0.08, 0.12, 0.2, 0.82)
+	var cb: StyleBoxFlat = panel_box.duplicate()
+	cb.bg_color = Color(0.05, 0.07, 0.12, 0.85)
 	cb.set_corner_radius_all(26)
-	cb.set_content_margin_all(18)
+	cb.set_content_margin_all(22)
 	end_card.add_theme_stylebox_override("panel", cb)
 	end_card.visible = false
 	var ev := VBoxContainer.new()
@@ -146,10 +184,12 @@ func _build_ui() -> void:
 	end_card.add_child(ev)
 	end_score = Label.new()
 	end_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	end_score.add_theme_font_size_override("font_size", 28)
+	end_score.add_theme_font_size_override("font_size", 30)
+	end_score.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	end_score.add_theme_constant_override("outline_size", 6)
 	ev.add_child(end_score)
 	for b in [[tr("▶ Play Again"), _restart, HomeKit.GO], [tr("🏠 Home"), _go_home, HomeKit.BUTTON]]:
-		var btn: Button = HomeKit.neon_button(b[0], b[2], 26, 64)
+		var btn: Button = HomeKit.neon_button(b[0], b[2], 28, 96)
 		btn.custom_minimum_size.x = 250
 		btn.pressed.connect(b[1])
 		ev.add_child(btn)
@@ -158,8 +198,9 @@ func _build_ui() -> void:
 
 	# Pass-and-play cover: opaque so the next player can't see the last aim.
 	pass_cover = ColorRect.new()
-	pass_cover.color = Color("23304a")
+	pass_cover.color = Color("101827")  # (was 23304a; the player's colour glows behind the name now)
 	pass_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pass_cover.draw.connect(_draw_pass_cover)
 	pass_cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	pass_cover.visible = false
 	var pc := CenterContainer.new()
@@ -169,13 +210,16 @@ func _build_ui() -> void:
 	pv.add_theme_constant_override("separation", 24)
 	pc.add_child(pv)
 	pass_label = Label.new()
-	pass_label.add_theme_font_size_override("font_size", 40)
+	pass_label.add_theme_font_size_override("font_size", 44)
+	pass_label.add_theme_font_override("font", font_big)
+	pass_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	pass_label.add_theme_constant_override("outline_size", 10)
 	pass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pass_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pass_label.custom_minimum_size.x = 560
 	pv.add_child(pass_label)
-	var ready_btn := Button.new()
-	ready_btn.text = tr("I'm ready")
-	ready_btn.custom_minimum_size = Vector2(300, 90)
-	ready_btn.add_theme_font_size_override("font_size", 34)
+	var ready_btn: Button = HomeKit.neon_button(tr("I'm ready"), HomeKit.GO, 34, 110)
+	ready_btn.custom_minimum_size.x = 360
 	ready_btn.pressed.connect(_on_ready)
 	pv.add_child(ready_btn)
 	add_child(pass_cover)
@@ -183,28 +227,38 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	var modes: Array = []
+	# "key" = what PLAY remembers and the carousel doors start (archery_carousel.gd).
 	for i in LEVELS.size():
-		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "row": "cpu",
+		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "key": ["easy", "normal", "hard"][i], "row": "cpu",
 			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
-	modes.append({"text": "🎲 Bingo", "sub": "Fill a line on your card", "row": "cpu", "color": HomeKit.GOLD,"action": _new_game.bind(1, "bingo")})
-	modes.append({"text": "⏱ Rush", "sub": "60 seconds, every hit counts", "row": "cpu", "color": HomeKit.CYAN, "action": _new_game.bind(0, "rush")})
-	modes.append({"text": "👥 2 Players", "sub": "Pass the phone", "multi": true, "action": _new_game.bind(-1)})
+	modes.append({"text": "🎲 Bingo", "key": "bingo", "sub": "Fill a line on your card", "row": "cpu", "color": HomeKit.GOLD,"action": _new_game.bind(1, "bingo")})
+	modes.append({"text": "⏱ Rush", "key": "rush", "sub": "60 seconds, every hit counts", "row": "cpu", "color": HomeKit.CYAN, "action": _new_game.bind(0, "rush")})
+	modes.append({"text": "👥 2 Players", "key": "2p", "sub": "Pass the phone", "multi": true, "action": _new_game.bind(-1)})
 	home = HomeKit.new({
 		# Owner's range picture behind a compact menu, the cut-out title as the logo.
 		"art": "res://games/archery/blank.jpg",
-		# Own Landing (owner 2026-12-02, reference styles/5.jpg): dusk range, gold rail, spirit arrow.
-		"landing": "archery",
-		"landing_style": ArcheryMenu,
-		"compact": true,
+		# Carousel standard since 2026-12-14 (archery_carousel.gd; owner: "sleek, lean, easy to understand").
+		# Was the own Landing (owner 2026-12-02, reference styles/5.jpg): dusk range, gold rail, spirit arrow:
+		# "landing": "archery", "landing_style": ArcheryMenu, "compact": true,
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
 		"title": " ",
 		"logo_height": 230,
 		"help": HELP,
 		"info": info,
-		"accent": P_COLORS[0],
+		"accent": GOLD_C,  # (was P_COLORS[0]: the menus' gold now)
 		"solo_heading": "vs Computer",
 		"subtitle": "Read the wind. Hit the gold.",
 		"logo": _draw_home_logo,
 		"modes": modes,
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
 		"restart": _restart,
 		# (Was "Wins" / "Games won against the computer, at any level." until 2026-12-05.)
 		"board": "Best score",
@@ -228,9 +282,18 @@ func _new_game(level: int, p_mode: String = "duel") -> void:
 	_restart()
 
 func _restart() -> void:
+	SaveUtil.delete(SAVE_PATH)
 	_load_bow()
 	engine.reset(0, game_mode)
+	_begin_match()
+
+## Fresh or resumed: the match's screen state from the engine's.
+func _begin_match() -> void:
 	show_time = RUSH_SHOW if game_mode == "rush" else SHOW_TIME
+	chips.clear()
+	confetti.clear()
+	shake = 0.0
+	flash_t = -1.0
 	gold_t = -1.0
 	# Play starts over the same range picture: the title fades off it (from the Landing and
 	# from the end screen alike).
@@ -242,6 +305,61 @@ func _restart() -> void:
 	last_shot = {}
 	prev_shot = {}
 	_begin_turn()
+
+# ---------- save / resume (N5: leaving play saves; 2026-12-14) ----------
+
+## The match is kept while it can go on. The arrow in flight is not kept: its points already
+## count, so a resumed match starts at the next shooter's turn.
+func _save_game() -> void:
+	if not started:
+		return
+	if engine.over or state == "end":
+		SaveUtil.delete(SAVE_PATH)
+		return
+	SaveUtil.write(SAVE_PATH, {"level": cpu_level, "engine": engine.to_dict()})
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not d is Dictionary:
+		return ""
+	var e: Dictionary = d.get("engine", {})
+	var md := str(e.get("mode", "duel"))
+	var lv := int(d.get("level", 1))
+	var nm: String = tr("Rush") if md == "rush" else (tr("Bingo") if md == "bingo" else (tr("2 Players") if lv < 0 else tr(LEVELS[clampi(lv, 0, 2)])))
+	if md == "rush":
+		return nm + " · " + tr("%d s left") % int(ceil(maxf(0.0, RUSH_TIME - float(e.get("rush_time", 0.0)))))
+	var sh: Array = e.get("shots", [[], []])
+	var who := clampi(int(e.get("turn", 0)), 0, 1)
+	var per: int = ArcheryEngine.BINGO_ARROWS if md == "bingo" else ArcheryEngine.ARROWS + int(e.get("sudden_round", 0))
+	return nm + " · " + tr("Arrow %d / %d") % [mini((sh[who] as Array).size() + 1, per), per] if sh.size() == 2 else nm
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not d is Dictionary or not engine.from_dict(d.get("engine", {})):
+		_new_game(1)
+		return
+	cpu_level = clampi(int(d.get("level", 1)), -1, 2)
+	game_mode = engine.mode
+	_load_bow()
+	_begin_match()
+
+## hub.py contact-sheet: a Normal duel two arrows in, for the pause shot.
+func review_play() -> void:
+	for m in home._solo:
+		if str(m.get("key", "")) == "normal":
+			home.start_mode(m)
+	title_a = 0.0
+	for i in 400:
+		if engine.shots[0].size() + engine.shots[1].size() >= 2 and state == "idle":
+			break
+		if state == "idle":
+			_fire(Vector2(0.15, -0.1))
+		_process(0.05)
+
+func _music() -> void:
+	var m = get_node_or_null("/root/Music")
+	if m != null and m.has_method("play"):
+		m.play("calm", self, 0, 1.5)
 
 func _name_of(p: int) -> String:
 	if cpu_level >= 0:
@@ -261,7 +379,9 @@ func _begin_turn() -> void:
 	elif cpu_level < 0 and (engine.shots[0].size() + engine.shots[1].size()) > 0:
 		state = "pass"
 		pass_label.text = tr("Pass the phone to %s") % _name_of(engine.turn)
+		pass_label.add_theme_color_override("font_color", P_COLORS[engine.turn].lerp(Color.WHITE, 0.25))
 		pass_cover.visible = true
+		pass_cover.queue_redraw()
 	else:
 		_start_aiming()
 
@@ -271,6 +391,7 @@ func _start_aiming() -> void:
 
 func _on_ready() -> void:
 	pass_cover.visible = false
+	pass_label.remove_theme_color_override("font_color")
 	_start_aiming()
 
 func _fire(at: Vector2) -> void:
@@ -290,6 +411,7 @@ func _fire(at: Vector2) -> void:
 	SoundLib.play(self, "sword/swing_dagger", -4.0)
 
 func _process(delta: float) -> void:
+	_fx_step(minf(delta, 0.05))
 	if state == "end":
 		_end_step(delta)
 		return
@@ -329,6 +451,7 @@ func _process(delta: float) -> void:
 					SoundLib.play(self, "impact/wood_medium")
 				else:
 					SoundLib.play(self, "impact/soft_medium")
+				_hit_fx()
 		"show":
 			show_t += delta
 			if show_t >= show_time:
@@ -348,10 +471,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _game_over() -> void:
+	SaveUtil.delete(SAVE_PATH)
 	result_recorded = true
 	started = false
 	state = "end"
 	end_t = 0.0
+	dragging = false
 	var w: int = engine.winner
 	var msg: String
 	if game_mode == "rush":
@@ -366,6 +491,7 @@ func _game_over() -> void:
 				info.add("Bingo wins")
 		end_score.text = tr("Marks %d : %d") % [engine.score[0], engine.score[1]]
 		end_card.visible = false
+		_end_fx(w == 0)
 		return
 	if w == 2:
 		end_word = tr("DRAW!")
@@ -408,6 +534,7 @@ func _game_over() -> void:
 	var lead := tr("Marks %d : %d") % [engine.score[0], engine.score[1]] if game_mode == "bingo" else "%d : %d" % [engine.score[0], engine.score[1]]
 	end_score.text = lead + ("\n" + tally if tally != "" else "")
 	end_card.visible = false  # _end_step slides it in once the title is back
+	_end_fx(w == 0 or (cpu_level < 0 and w == 1))
 
 ## Rush over: the score is the result; it goes on the 🏆 board as "Best score".
 func _rush_over() -> void:
@@ -419,6 +546,94 @@ func _rush_over() -> void:
 	end_word = tr("NEW BEST!") if best else tr("TIME!")
 	end_score.text = tr("%d points") % total + "\n" + tr("Arrows %d · Bonus hits %d") % [engine.shots[0].size(), engine.bonus_hits]
 	end_card.visible = false
+	_end_fx(best or total > 0)
+
+## The result's sound, and confetti from the top on a win (screen space; none with Reduce effects).
+func _end_fx(won: bool) -> void:
+	SoundLib.play(self, "jingles/win_victory" if won else "jingles/lose_failed", -6.0, "results")
+	if not won or reduced:
+		return
+	var cols := [GOLD_C, P_COLORS[0], P_COLORS[1], Color("7ee06a"), Color.WHITE]
+	for i in 70:
+		confetti.append({"p": Vector2(randf() * size.x, -randf() * size.y * 0.4), "v": Vector2(randf_range(-60, 60), randf_range(160, 320)),
+			"t": randf() * TAU, "c": cols[i % cols.size()], "r": randf_range(6.0, 11.0)})
+
+# ---------- effects (visual pass 2026-12-14; looks only, never the scoring) ----------
+
+## Wood chips (or a puff of grass on a miss), a short shake and a flash where the arrow lands.
+func _hit_fx() -> void:
+	var r := _target_r()
+	var at: Vector2 = _tc() + (last_shot["pos"] as Vector2) * r
+	var pts := int(last_shot["pts"])
+	flash_t = 0.0
+	if reduced:
+		return
+	shake = 9.0 if pts >= ArcheryEngine.GOLD else (5.0 if pts > 0 else 2.5)
+	var cols: Array = [Color("e8d2a6"), Color("a8693f"), Color("6b3a20")] if pts > 0 else [Color("8fcf5a"), Color("5c9a3a"), Color("c8e6a0")]
+	if voodoo_on and pts > 0:
+		cols = [Color(1.0, 0.6, 0.2), Color(0.85, 0.78, 0.66), Color(0.5, 0.1, 0.1)]
+	for i in 14:
+		var a := randf() * TAU
+		chips.append({"p": at, "v": Vector2(cos(a), sin(a) - 0.6) * r * randf_range(0.6, 1.8), "t": 0.0, "c": cols[i % cols.size()], "s": r * randf_range(0.025, 0.05)})
+
+func _fx_step(delta: float) -> void:
+	fx_t += delta
+	shake = maxf(0.0, shake - delta * 40.0)
+	if flash_t >= 0.0:
+		flash_t += delta
+		if flash_t > 0.5:
+			flash_t = -1.0
+	if not chips.is_empty():
+		var g := _target_r() * 3.5
+		for c in chips:
+			c["t"] = float(c["t"]) + delta
+			c["v"] = (c["v"] as Vector2) + Vector2(0, g * delta)
+			c["p"] = (c["p"] as Vector2) + (c["v"] as Vector2) * delta
+		chips = chips.filter(func(c): return float(c["t"]) < 0.8)
+	if not confetti.is_empty():
+		for c in confetti:
+			c["t"] = float(c["t"]) + delta * 6.0
+			c["p"] = (c["p"] as Vector2) + ((c["v"] as Vector2) + Vector2(sin(float(c["t"])) * 50.0, 0)) * delta
+		confetti = confetti.filter(func(c): return (c["p"] as Vector2).y < size.y + 20.0)
+		if state == "end":
+			queue_redraw()
+
+func _draw_chips() -> void:
+	for c in chips:
+		var a := 1.0 - float(c["t"]) / 0.8
+		var sz: float = c["s"]
+		draw_rect(Rect2((c["p"] as Vector2) - Vector2(sz, sz) * 0.5, Vector2(sz, sz * 0.6)), Color(c["c"], a))
+	if flash_t >= 0.0 and not last_shot.is_empty():
+		var r := _target_r()
+		var at: Vector2 = _tc() + (last_shot["pos"] as Vector2) * r
+		var fr := r * (0.15 + flash_t * 0.9)
+		var gold := int(last_shot["pts"]) >= ArcheryEngine.GOLD
+		draw_texture_rect(Fx.glow(), Rect2(at - Vector2(fr, fr), Vector2(fr, fr) * 2.0), false,
+			Color(1.0, 0.85, 0.4, (0.9 if gold else 0.55) * (1.0 - flash_t / 0.5)))
+
+func _draw_confetti() -> void:
+	for c in confetti:
+		var t := float(c["t"])
+		var r: float = c["r"]
+		var w := absf(cos(t)) * r
+		draw_rect(Rect2((c["p"] as Vector2) - Vector2(w * 0.5, r * 0.3), Vector2(maxf(w, 1.5), r * 0.6)), c["c"])
+
+## Clouds and birds over the range picture (world space: the camera pushes past them on a shot).
+func _draw_sky_life() -> void:
+	var k := _art_k()
+	var band := Rect2(_art_o(), Vector2(TEX_BLANK.get_size().x * k, BLANK_GRASS_Y * 0.72 * k))
+	var t := 0.0 if reduced else fx_t
+	Fx.clouds(self, band, t, engine.wind * 6.0, voodoo_on)
+	if not reduced:
+		Fx.birds(self, band, t, voodoo_on)
+
+## The player's colour glowing behind "Pass the phone to P2".
+func _draw_pass_cover() -> void:
+	var s := pass_cover.size
+	var col: Color = P_COLORS[engine.turn]
+	var r := minf(s.x, s.y) * 0.7
+	pass_cover.draw_texture_rect(Fx.glow(), Rect2(s * 0.5 - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col, 0.35))
+	Fx.vignette_over(pass_cover, s, 0.8)
 
 func _drop_party() -> void:
 	# The shared victory show would stack on our result word and card (owner 2026-12-02).
@@ -656,7 +871,8 @@ func _draw() -> void:
 	# Everything else lives in the world and follows the camera.
 	var cam := _cam()
 	var z: float = cam[0]
-	draw_set_transform((cam[2] as Vector2) - (cam[1] as Vector2) * z, 0.0, Vector2(z, z))
+	var sh := Vector2(sin(fx_t * 61.0), cos(fx_t * 47.0)) * shake
+	draw_set_transform((cam[2] as Vector2) - (cam[1] as Vector2) * z + sh, 0.0, Vector2(z, z))
 	# The owner's range, then the close-up target fading in as the camera pushes in (lined up
 	# so its rings sit exactly on the range's target). The code-drawn mountains, trees, grass
 	# and lines this replaced: _tree() and _draw_target(), kept below.
@@ -664,6 +880,7 @@ func _draw() -> void:
 	draw_texture_rect(TEX_BLANK, Rect2(_art_o(), TEX_BLANK.get_size() * _art_k()), false, tint)
 	if voodoo_on:
 		_draw_night_sky()
+	_draw_sky_life()
 	var ca := clampf((z - 1.6) / 1.2, 0.0, 1.0)
 	if ca > 0.0:
 		# (Owner 2026-12-02: a blue box showed round the close-up when zoomed in: the picture is
@@ -678,7 +895,7 @@ func _draw() -> void:
 			maxf(at.y / TARGET_C.y, (h - at.y) / (cts.y - TARGET_C.y)))
 		# (Owner 2026-12-06: the box still showed. A negative-size draw_texture_rect isn't a mirror
 		# in Godot, so the copies never appeared. Now drawn always, flipped through UVs.)
-		if (need > sk or true) and w <= h:  # wide screens: feathered close-up below, no mirrored copies (owner 2026-12-08: a matrix of targets)
+		if MIRROR_COVER and (need > sk or true) and w <= h:  # wide screens: feathered close-up below, no mirrored copies (owner 2026-12-08: a matrix of targets)
 			# (Owner 2026-12-05: this scaled-up cover showed a hard border round the close-up, since
 			# its scenery didn't line up with the picture on top.) Now mirrored copies all round the
 			# close-up at the same scale: pixels match across every edge, so there is no seam.
@@ -705,7 +922,7 @@ func _draw() -> void:
 						PackedColorArray([col, col, col, col]),
 						PackedVector2Array([Vector2(u0, v0), Vector2(1.0 - u0, v0), Vector2(1.0 - u0, 1.0 - v0), Vector2(u0, 1.0 - v0)]),
 						TEX_TARGET)
-		if w <= h:
+		if MIRROR_COVER and w <= h:
 			draw_texture_rect(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), false, tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
 		else:
 			_draw_feathered(TEX_TARGET, Rect2(_tc() - TARGET_C * tk, TEX_TARGET.get_size() * tk), tint * Color(1, 1, 1, ca * ca * (3.0 - 2.0 * ca)))
@@ -722,10 +939,17 @@ func _draw() -> void:
 	if game_mode == "rush" and started:
 		_draw_bonus_target()
 	_draw_arrows()
+	_draw_chips()
 	if voodoo_on:
 		_draw_dark_fx()
 	_draw_crosshair()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Light and air over everything: the sun (Skull: a cold haze), pollen / fireflies, dark corners
+	# that close in a little while you hold the bow drawn.
+	Fx.sun(self, size, fx_t, voodoo_on)
+	if not reduced:
+		Fx.motes(self, size, fx_t, engine.wind * 6.0, voodoo_on)
+	Fx.vignette_over(self, size, 0.45 + (0.3 * minf(hold_t, 1.0) if state == "draw" else 0.0))
 	if voodoo_on and light_t > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.85, 1.0, light_t * 1.6))
 	_draw_gold_burst()
@@ -734,6 +958,7 @@ func _draw() -> void:
 	if state != "end" and title_a < 0.35:
 		_draw_hud()  # waits for the title to fade off first
 	_draw_title()
+	_draw_confetti()
 
 ## Rush: the small bonus target swinging on a rope above the board (worth BONUS_PTS). It is
 ## where it is now; an arrow takes about a second to get there, so lead it.
@@ -1015,10 +1240,12 @@ func _draw_target() -> void:
 	draw_arc(c, r, 0.0, TAU, 64, Color("111111"), maxf(1.5, r * 0.03))
 
 ## A stuck arrow: thick shaft poking out towards the camera, fletching at the end.
-func _arrow_at(p: Vector2, col: Color, a: float = 1.0) -> void:
+## `wob`: the shaft still quivering from the impact (-1..1), the tail swinging about the tip.
+func _arrow_at(p: Vector2, col: Color, a: float = 1.0, wob: float = 0.0) -> void:
 	var k := _target_r() / 60.0
 	var m := Color(1, 1, 1, a)
-	var tail := p + Vector2(11, 17) * k
+	var tail := p + (Vector2(11, 17) * k).rotated(wob * 0.22)
+	draw_line(p + Vector2(2, 3) * k, tail + Vector2(5, 3) * k, Color(0, 0, 0, 0.25 * a), 5.0 * k)  # shadow on the board
 	draw_line(p, tail, Color("4a2a1c") * m, 6.0 * k)
 	draw_line(p, tail, Color("8a5236") * m, 3.0 * k)
 	for off in [Vector2(-7, 2), Vector2(7, -2), Vector2(0, 7)]:
@@ -1038,7 +1265,10 @@ func _draw_arrows() -> void:
 		if not prev_shot.is_empty():
 			_arrow_at(c + prev_shot["pos"] * r, P_COLORS[int(prev_shot["player"])], 1.0 - _fly_k())
 	elif not last_shot.is_empty():
-		_arrow_at(c + last_shot["pos"] * r, P_COLORS[int(last_shot["player"])])
+		var wob := 0.0
+		if state == "show" and not reduced:
+			wob = sin(show_t * 46.0) * exp(-show_t * 6.0)
+		_arrow_at(c + last_shot["pos"] * r, P_COLORS[int(last_shot["player"])], 1.0, wob)
 	if state == "fly" and not last_shot.is_empty():
 		_draw_flying(P_COLORS[int(last_shot["player"])])
 	if state == "show" and not last_shot.is_empty():
@@ -1058,6 +1288,12 @@ func _draw_flying(col: Color) -> void:
 	var ln := lerpf(size.y * 0.2, r * 0.45, e)
 	var wd := lerpf(16.0, r * 0.1, e)
 	var tail := pos + back * ln
+	# Air trail: the path the arrow just flew, fading out behind the fletching.
+	var trail := PackedVector2Array()
+	for i in 6:
+		trail.append(_fly_pos(maxf(t - 0.03 * i - 0.02, 0.0)) + back * ln * 0.9)
+	for i in 5:
+		draw_line(trail[i], trail[i + 1], Color(1, 1, 1, 0.3 * (1.0 - i / 5.0)), wd * (1.2 - i * 0.18))
 	draw_line(pos, tail, Color("4a2a1c"), wd)
 	draw_line(pos, tail, Color("8a5236"), wd * 0.45)
 	var side := Vector2(-back.y, back.x)
@@ -1100,8 +1336,16 @@ func _draw_score_pop() -> void:
 		var pop := 1.0 + 0.3 * maxf(0.0, 1.0 - show_t * 5.0)
 		var fs := int(60 * pop)
 		var y := size.y * 0.34
-		draw_string_outline(f, Vector2(0, y), big, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 12, Color(0.35, 0.15, 0.0, a))
-		draw_string(f, Vector2(0, y), big, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1.0, 0.85, 0.3, a))
+		# The word in the game's display font, the streak (emoji) in the default one under it.
+		var word := big.get_slice("  ", 0)
+		var rest := big.substr(word.length()).strip_edges()
+		var gr := size.x * 0.45
+		draw_texture_rect(Fx.glow(), Rect2(Vector2(size.x * 0.5 - gr, y - fs * 0.9 - gr * 0.25), Vector2(gr * 2.0, gr * 0.5 + fs)), false, Color(1, 0.8, 0.3, 0.35 * a))
+		draw_string_outline(font_big, Vector2(0, y), word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 12, Color(0.35, 0.15, 0.0, a))
+		draw_string(font_big, Vector2(0, y), word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1.0, 0.85, 0.3, a))
+		if rest != "":
+			draw_string_outline(f, Vector2(0, y + 52), rest, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, 8, Color(0.35, 0.15, 0.0, a))
+			draw_string(f, Vector2(0, y + 52), rest, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, Color(1.0, 0.85, 0.3, a))
 
 func _draw_crosshair() -> void:
 	if state != "idle" and state != "draw" and state != "cpu":
@@ -1111,6 +1355,8 @@ func _draw_crosshair() -> void:
 	var p := c + _shown_aim() * r
 	var col: Color = P_COLORS[engine.turn]
 	var s := r / 60.0 * float(CROSS_SIZE[_lv()])
+	var gr := maxf(r * 0.35, 26.0 * maxf(s, 0.5))
+	draw_texture_rect(Fx.glow(), Rect2(p - Vector2(gr, gr), Vector2(gr, gr) * 2.0), false, Color(1, 1, 1, 0.35))  # reads on any ring
 	if s <= 0.0:
 		# Hard: just a point.
 		draw_circle(p, maxf(6.0, r * 0.08), Color(0, 0, 0, 0.55))
@@ -1121,7 +1367,11 @@ func _draw_crosshair() -> void:
 			draw_line(p + d * 6.0 * s, p + d * 20.0 * s, col, 3.0 * s)
 	if state == "idle":
 		var f := ThemeDB.fallback_font
-		draw_string(f, Vector2(0, size.y * 0.86), tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(0.9, 0.9, 1.0, 0.85) if voodoo_on else Color(0.1, 0.2, 0.1, 0.8))
+		# Light text with a dark edge, breathing gently (was dark green on the grass).
+		var ha := 0.7 + 0.3 * sin(fx_t * 2.4)
+		var hp := Vector2(0, size.y * 0.86)
+		draw_string_outline(f, hp, tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, 8, Color(0.02, 0.05, 0.03, 0.6 * ha))
+		draw_string(f, hp, tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(1, 0.97, 0.88, ha))
 
 ## Recurve bow held on the right edge: outlined limbs with recurved tips, wooden riser with
 ## a grip wrap, string pulled back while you hold, arrow nocked and resting on the riser.
@@ -1166,6 +1416,8 @@ func _draw_bow() -> void:
 		limb.append(Vector2(x, gy + t * span))
 		halfw.append(lerpf(11.0, 3.5, at))
 	var nock := Vector2(bx + w * 0.15 + pull, gy)
+	if state == "fly" and not reduced:
+		nock.x += sin(fly_t * 80.0) * exp(-fly_t * 9.0) * w * 0.025  # the string snaps forward and buzzes
 	# String first (behind the limbs).
 	draw_polyline(PackedVector2Array([limb[0], nock, limb[24]]), Color(0.1, 0.08, 0.06, 0.5), 4.0)
 	draw_polyline(PackedVector2Array([limb[0], nock, limb[24]]), Color("efe8d8"), 2.0)
@@ -1229,9 +1481,14 @@ func _draw_hud() -> void:
 		_draw_wind_pill(f, true)
 		return
 	draw_style_box(panel_box, Rect2(px, 24, pw, 104))
+	# The shooter's half glows in their colour; a colour bar on each outer edge.
+	var gl := pw * 0.5
+	draw_texture_rect(Fx.glow(), Rect2(px + (0.0 if engine.turn == 0 else pw * 0.5) - gl * 0.1, 14, gl * 1.2, 124), false, Color(P_COLORS[engine.turn], 0.22))
+	for side in 2:
+		draw_rect(Rect2(px + (8.0 if side == 0 else pw - 13.0), 40, 5, 72), Color(P_COLORS[side], 0.9))
 	var lvl: String = "Bingo" if game_mode == "bingo" else (LEVELS[cpu_level] if cpu_level >= 0 else "2P")
-	draw_string(f, Vector2(px, 52), tr(lvl).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, pw, 22, Color(0.8, 0.82, 0.88))
-	draw_string(f, Vector2(px, 108), "VS", HORIZONTAL_ALIGNMENT_CENTER, pw, 40, Color.WHITE)
+	draw_string(f, Vector2(px, 52), tr(lvl).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, pw, 22, Color(GOLD_C, 0.9))
+	draw_string(font_big, Vector2(px, 108), "VS", HORIZONTAL_ALIGNMENT_CENTER, pw, 36, Color(1, 1, 1, 0.9))
 	draw_string(f, Vector2(px + 18, 62), _name_of(0), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, P_COLORS[0])
 	draw_string(f, Vector2(px + 18, 112), str(engine.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 50, P_COLORS[0])
 	draw_string(f, Vector2(px, 62), _name_of(1), HORIZONTAL_ALIGNMENT_RIGHT, pw - 18, 26, P_COLORS[1])
@@ -1244,11 +1501,39 @@ func _draw_hud() -> void:
 		turn_txt = tr("BOT'S TURN")
 	else:
 		turn_txt = tr("YOUR TURN") if _name_of(engine.turn) == tr("YOU") else tr("%s'S TURN") % _name_of(engine.turn)
-	draw_style_box(panel_box, Rect2(px, 140, pw, 70))
+	var banner: StyleBoxFlat = panel_box.duplicate()
+	banner.border_color = Color(P_COLORS[engine.turn], 0.9)
+	banner.set_corner_radius_all(35)
+	draw_style_box(banner, Rect2(px, 140, pw, 70))
+	draw_string_outline(f, Vector2(px, 190), turn_txt, HORIZONTAL_ALIGNMENT_CENTER, pw, 40, 6, Color(0, 0, 0, 0.5))
 	draw_string(f, Vector2(px, 190), turn_txt, HORIZONTAL_ALIGNMENT_CENTER, pw, 40, P_COLORS[engine.turn])
 	var per: int = ArcheryEngine.BINGO_ARROWS if game_mode == "bingo" else ArcheryEngine.ARROWS + engine.sudden_round
-	draw_string(f, Vector2(px, 232), tr("Arrows left: %d / %d") % [engine.arrows_left(engine.turn), per] + "   📏 " + tr("%d m") % engine.dist,
-		HORIZONTAL_ALIGNMENT_CENTER, pw, 24, sub)
+	if game_mode == "bingo":
+		draw_string(f, Vector2(px, 232), tr("Arrows left: %d / %d") % [engine.arrows_left(engine.turn), per] + "   📏 " + tr("%d m") % engine.dist,
+			HORIZONTAL_ALIGNMENT_CENTER, pw, 24, sub)
+	else:
+		# Duel: the shooter's quiver as arrow pips (spent ones dim), then the distance.
+		var left: int = engine.arrows_left(engine.turn)
+		var dist_txt := "📏 " + tr("%d m") % engine.dist
+		var dw := f.get_string_size(dist_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var pip := 22.0
+		var x0 := w * 0.5 - (per * pip + 18.0 + dw) * 0.5
+		var lines := PackedVector2Array()
+		var dim := PackedVector2Array()
+		for i in per:
+			var on := i >= per - left
+			var x := x0 + i * pip + 8.0
+			var pts := PackedVector2Array([Vector2(x, 236), Vector2(x, 214), Vector2(x - 5, 222), Vector2(x, 214), Vector2(x + 5, 222), Vector2(x, 214)])
+			if on:
+				lines.append_array(pts)
+			else:
+				dim.append_array(pts)
+		if not lines.is_empty():
+			draw_multiline(lines, P_COLORS[engine.turn], 3.0)
+		if not dim.is_empty():
+			draw_multiline(dim, Color(sub, 0.3), 3.0)
+		draw_string_outline(f, Vector2(x0 + per * pip + 18.0, 234), dist_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 5, Color(0, 0, 0, 0.35) if not voodoo_on else Color(0, 0, 0, 0.6))
+		draw_string(f, Vector2(x0 + per * pip + 18.0, 234), dist_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, sub)
 	if game_mode == "bingo":
 		_draw_bingo_cards(f)
 	_draw_wind_pill(f, false)
@@ -1326,8 +1611,11 @@ func _draw_title() -> void:
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - (end_t - 0.3) * 4.0)
 		var fs := int(64 * pop)
 		var y := top + size.y * 0.12 + 80
-		draw_string_outline(f, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 14, Color(0.1, 0.15, 0.3, title_a))
-		draw_string(f, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1.0, 0.83, 0.35, title_a))
+		var gr := size.x * 0.5
+		draw_texture_rect(Fx.glow(), Rect2(Vector2(size.x * 0.5 - gr, y - fs - gr * 0.2), Vector2(gr * 2.0, fs + gr * 0.5)), false, Color(1, 0.8, 0.35, 0.3 * title_a))
+		var ef: Font = font_big if font_big.get_string_size(end_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x < size.x * 0.94 else f
+		draw_string_outline(ef, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 14, Color(0.1, 0.15, 0.3, title_a))
+		draw_string(ef, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1.0, 0.83, 0.35, title_a))
 
 # ---------- pause ----------
 
