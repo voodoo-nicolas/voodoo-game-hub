@@ -445,6 +445,8 @@
   "scripts\\games\\arrow_cube\\arrow_cube_game.gd",
   "scripts\\games\\sky_hop\\sky_hop_game.gd",
   "scripts\\games\\sky_hop\\sky_hop_world.gd",
+  "scripts\\games\\air_hockey\\air_hockey_game.gd",
+  "scripts\\games\\air_hockey\\air_hockey_world.gd",
   "scripts\\games\\hover_duel\\hover_duel_game.gd",
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd",
@@ -801,6 +803,7 @@
   "scripts\\games\\water_flow\\menu_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\air_hockey\\menu_carousel.gd",
   "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
@@ -814,6 +817,9 @@
  ],
  "Cover": [
   "scripts\\games\\guess_person\\guess_person_menu.gd"
+ ],
+ "Cpu": [
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd"
  ],
  "Croquetas de cangrejo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -885,6 +891,8 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\air_hockey\\menu_carousel.gd",
   "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
@@ -996,6 +1004,7 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Footer": [
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
   "scripts\\games\\sky_archers\\sky_archers_carousel.gd"
  ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
@@ -1293,6 +1302,8 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\air_hockey\\menu_carousel.gd",
   "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
@@ -1540,6 +1551,9 @@
  "PalmTree_4": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
+ "Panel": [
+  "scripts\\games\\air_hockey\\air_hockey_game.gd"
+ ],
  "Papa caliente": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -1710,6 +1724,7 @@
  ],
  "Records": [
   "scripts\\games\\evolution\\evolution_carousel.gd",
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
   "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
   "scripts\\games\\tank_clash\\tank_clash_carousel.gd",
   "scripts\\games\\star_runner\\star_runner_carousel.gd",
