@@ -94,6 +94,7 @@ extends Control
 ##             {"text": "🌐 Online", "sub": "Two phones", "action": online.open_lobby, "multi": true},
 ##         ],
 ##         "save_path": SAVE_PATH,           # Resume shows while this file exists
+##         "resume_label": "Continue",       # optional: another word for that line (Stonewater; STANDARDS Landing)
 ##         "resume": _load_saved_game,
 ##         "board": "Best score",            # the stat the 🏆 Leaderboard ranks ("none": no board)
 ##         "board_note": "How the score is counted.",
@@ -970,7 +971,7 @@ func refresh() -> void:
 	resume_btn.visible = can_resume
 	if can_resume:
 		var detail: String = str(cfg.resume_text.call()) if cfg.has("resume_text") else ""
-		resume_btn.text = "▶  " + tr("Resume") + ("   ·   " + detail if detail != "" else "")
+		resume_btn.text = "▶  " + tr(str(cfg.get("resume_label", "Resume"))) + ("   ·   " + detail if detail != "" else "")
 	var last := _last_mode()
 	# Quick Play only when there's a choice to skip (one way to play is
 	# already one tap on the Landing).

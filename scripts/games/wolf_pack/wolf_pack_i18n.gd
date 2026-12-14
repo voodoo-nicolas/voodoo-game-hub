@@ -82,6 +82,7 @@ const STRINGS := {
 		"Classic": "Clásico",
 		"Classic: the game's traditional colours. Voodoo: neon on black, with skulls.": "Clásico: los colores tradicionales del juego. Vudú: neón sobre negro, con calaveras.",
 		"Command the pack: Drive, Flank, Strike. The decisive bite is yours.": "Manda a la manada: Acosar, Flanquear, Atacar. La mordida decisiva es tuya.",
+		"Continue": "Continuar",
 		"Controls": "Controles",
 		"Couldn't load the leaderboard. Check your connection and try again.": "No se pudo cargar la clasificación. Revisa tu conexión e inténtalo de nuevo.",
 		"Cut Them Off": "Córtales el paso",

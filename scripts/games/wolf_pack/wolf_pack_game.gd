@@ -505,6 +505,7 @@ func _build_ui() -> void:
 			# {"text": "🗺 Quick Mission", "sub": "Pick a map type and a role", "action": _open_quick, "card": true},
 		],
 		"save_path": WORLD_PATH,
+		"resume_label": "Continue",   # owner 2026-12-13: "Say Continue" (one saved world, not a paused round)
 		"resume": _start_world,
 		"resume_text": _resume_text,
 		"restart": _restart,
