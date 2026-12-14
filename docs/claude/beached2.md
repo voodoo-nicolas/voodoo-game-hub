@@ -20,6 +20,11 @@ Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beache
 - The old realistic bodies + outfits (`models/chars/`, `anims/ual.res`) are still in the pack as the fallback for a look without `"toon"`; nothing uses them now (about 12 MB that could go).
 - Also added that day: Quaternius Survival Pack props (`qsurv`: raft, radio, pots, knife, backpack), the lifeboat (`qships`), a buoy (`kwater`), a dolphin that leaps every 14 s (`qfish`, moved in `World.tick`).
 
+## Speed (owner 2026-12-13: "doesn't get past the name entry screen, on PC")
+- It did start, at 3 frames a second (Intel UHD 600): a Godot `Sky` whose shader uses TIME rebuilds its lighting cubemap every frame (about 100 ms there). The sky is now a dome mesh round the camera with an unshaded shader (`_dome`, follows the camera in `tick`); background = plain colour; **never put a Sky resource back**.
+- `World.quality` 0 / 1 / 2 (`_set_quality`): edge smoothing, shadow splits and blur, glow, 3D sharpness (100 / 85 / 70 %). `_watch_speed` steps down when 16 frames average under 24 fps (straight to 2 when under 9 fps), never up; the level is kept for the session (`_kept_quality`). Tools set `auto_quality = false`.
+- Measured on that PC after the fix: quality 0 about 160 ms a frame, quality 2 about 36-50 ms; the Landing alone is 45 ms there. `tools/_repro_beached2.gd` (real button presses, frame times) is the measuring tool.
+
 ## Units and the island
 - The game still thinks in flat **island units** (Vector2: x east, y towards the camera, **60 units = 1 m**, origin near the camp). All of Beached's layout numbers were mapped `x' = (x - 1043) * 1.7`, `y' = (y - 470) * 5.5` (so the 3 depth lanes became a real beach about 6 m to 10 m deep), stand spots were pulled to ~85 units from their object, things in the water sit at y 650.
 - Island outline `|x/30|^3 + |(z+7)/17|^3 = 1` (metres): about **60 x 34 m** against Beached's walkable strip of about 20 x 2 m. Walkable (`World.walkable`): inside the outline (wading to 1.035), south of z = -13 m (the jungle band behind is scenery), outside the cave rock (`ROCK`, `ROCK_R`).
