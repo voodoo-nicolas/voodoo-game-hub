@@ -63,7 +63,9 @@ const GROUP_OF := {
 }
 
 var _players: Array[AudioStreamPlayer] = []
-var _next: int = 0
+var _next: int = 0  # hand-over counter (wraps at VOICES); the voice itself is picked by _voice()
+var _started: Dictionary = {}  # player -> Time.get_ticks_msec() it last started
+var _last_stream_ms: Dictionary = {}  # stream instance id -> ms of its last play_stream()
 var _cache: Dictionary = {}  # name -> AudioStream
 var _last_ms: Dictionary = {}  # name -> Time.get_ticks_msec() of last play
 var _warm_task: int = -1
@@ -136,18 +138,37 @@ func play(sound: String, volume_db: float = 0.0) -> void:
 func play_stream(stream: AudioStream, volume_db: float = 0.0, pitch: float = 1.0, group: String = "game") -> void:
 	if stream == null or _players.is_empty():
 		return
+	# The same stream again within REPEAT_GAP_MS is skipped, as for play(): a game firing one
+	# explosion several times in a frame would clip and take every voice (audit 2026-12-14).
+	var now := Time.get_ticks_msec()
+	var sid := stream.get_instance_id()
+	if now - int(_last_stream_ms.get(sid, -100000)) < REPEAT_GAP_MS:
+		return
+	_last_stream_ms[sid] = now
 	var settings = get_node_or_null("/root/Settings")
 	if settings:
 		var extra = settings.group_db(group)
 		if extra == null:
 			return
 		volume_db += float(extra)
-	var p := _players[_next]
-	_next = (_next + 1) % _players.size()
+	var p := _voice()
+	_started[p] = now
+	_next = (_next + 1) % _players.size()   # counts hand-overs (tools/test_sound_lib.gd reads it)
 	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
 	p.play()
+
+## A free voice, else the one that started longest ago. (Strict rotation used to cut a long sound,
+## a win jingle or a drumroll, after eight quick taps while other voices sat idle.)
+func _voice() -> AudioStreamPlayer:
+	var oldest: AudioStreamPlayer = _players[0]
+	for p in _players:
+		if not p.playing:
+			return p
+		if int(_started.get(p, 0)) < int(_started.get(oldest, 0)):
+			oldest = p
+	return oldest
 
 ## The stream for a library sound: a recording in assets/sfx/ if there is
 ## one, else the synthesized version. null for an unknown name.
