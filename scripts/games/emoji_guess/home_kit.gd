@@ -1953,11 +1953,17 @@ func _show_options() -> void:
 	_show_overlay(parts[0])
 
 ## The game's shared on-screen controller (scripts/common/pad/pad_controller.gd), or null.
-## A game opts in by defining `_pad() -> Control`; Options then shows its Controls section.
+## A game may define `_pad() -> Control`; otherwise any Pad inside the game is found by its group
+## (STANDARDS §19a: every Pad game shows 🎮 Controls; apps whose Pad has no group show none).
 func _game_pad() -> Control:
 	var g := get_parent()
 	if g != null and g.has_method("_pad"):
 		return g._pad()
+	if g == null or not is_inside_tree():
+		return null
+	for n in get_tree().get_nodes_in_group("viral_pad"):
+		if n is Control and g.is_ancestor_of(n) and not bool(n.get("preview")):
+			return n
 	return null
 
 ## "classic" or "voodoo" for this game: the player's pick in Options, else

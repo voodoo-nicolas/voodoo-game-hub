@@ -422,6 +422,8 @@ const ES := {
 	"Sexual content": "Contenido sexual",
 	"Shooting and fighting games, cartoon or realistic.": "Juegos de disparos y peleas, de dibujos o realistas.",
 	"Show button map": "Mostrar mapa de botones",
+	"Show buttons": "Mostrar botones",
+	"Show joystick": "Mostrar joystick",
 	"Show password": "Mostrar contraseña",
 	"Side menu style": "Estilo del menú lateral",
 	"Sign In": "Iniciar sesión",
