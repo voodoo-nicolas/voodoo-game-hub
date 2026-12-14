@@ -1399,6 +1399,12 @@ func _footer_blockers() -> Array:
 		if n == _footer or not (n is CanvasItem) or not (n as CanvasItem).visible:
 			continue
 		stack.append_array(n.get_children())
+		if n.has_method("footer_avoid"):
+			# drawn decoration a style asks the footer to keep off (landing_styles Rules: the ornament)
+			var gx: Transform2D = inv * (n as CanvasItem).get_global_transform()
+			for r in n.footer_avoid():
+				var rr: Rect2 = r
+				out.append(Rect2(gx * rr.position, Vector2.ZERO).expand(gx * rr.end))
 		if not (n is Control):
 			continue
 		var c := n as Control
