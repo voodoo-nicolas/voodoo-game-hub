@@ -13,6 +13,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 - Cost-conscious: free/CC0/self-made assets first; record every asset's licence.
 - Don't skip small steps. Changing a standard = update `docs/STANDARDS.md` in the same commit. If a request contradicts a standard, say so and propose the fix; don't silently pick.
 - After each step: `python tools/hub.py check` + `python tools/hub.py test <id>` on touched games, commit, summarize in ≤ 5 lines.
+- The owner also works in Claude chat (Drive tracker, scheduled audit tasks, skills). When something you find or decide affects those, end your message with a block headed TELL CLAUDE CHAT: with ready-to-paste text.
 - **Ask before**: `publish-packs`, `release`, `bump-app major`, deleting anything, Supabase schema changes, store-listing text.
 - At the start of each v2 phase (`docs/HUB_V2_PLAN.md` §2) propose a task list and wait for OK.
 
