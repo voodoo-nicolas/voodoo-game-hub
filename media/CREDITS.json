@@ -11682,6 +11682,50 @@
    "date": "2026-12-14",
    "ai_tool": "owner art (Gemini or ChatGPT)",
    "processed_by": "trimmed, scaled to 128 px (Claude Code)"
+  },
+  {
+   "file": "games/death/sprites/skeleton.png",
+   "what": "DEATH skeleton sprite sheet: 127 frames (idle, walk, jump, hit, death, emotes, turn-around, aim poses) rendered from the pirate-kit skeleton, armour keyed green for team colours, outline added",
+   "source": "Pirate Kit (owner's copy D:/Dev/3d/quaternius/piratekit), Characters_Skeleton.glb",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/piratekit.html",
+   "date": "2026-12-14",
+   "processed_by": "tools/death_bake.py"
+  },
+  {
+   "file": "games/death/sprites/skeleton.json",
+   "what": "DEATH skeleton sprite sheet frame data (clips, hand points, aim angles), written with the sheet",
+   "source": "Pirate Kit (owner's copy D:/Dev/3d/quaternius/piratekit), Characters_Skeleton.glb",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/piratekit.html",
+   "date": "2026-12-14",
+   "processed_by": "tools/death_bake.py"
+  },
+  {
+   "file": "games/death/maps/bone_hill.png",
+   "what": "DEATH map Bone Hill (ground mask + materials)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "games/death/maps/twin_crypts.png",
+   "what": "DEATH map Twin Crypts (ground mask + materials)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "processed_by": "tools/death_maps.py"
   }
  ]
 }

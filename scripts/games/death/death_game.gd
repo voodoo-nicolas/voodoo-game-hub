@@ -1,0 +1,857 @@
+extends Control
+
+## DEATH -- turn-based artillery with skeleton crews (owner's game, started
+## 2026-12-14; docs/claude/death.md). M0 slice: two pre-made maps, crews of
+## 2-4 skeletons, wind, four weapons, vs Computer (Easy / Normal / Hard) or
+## 2 players on one phone. Landscape.
+##
+## Pieces: death_engine.gd (rules + physics, headless), death_terrain.gd
+## (destructible pixel ground), death_ai.gd (computer), death_view.gd (world
+## drawing), death_sky.gd (backdrop). Skeleton sprites are baked from the 3D
+## model by tools/death_bake.py; maps are made by tools/death_maps.py.
+##
+## Menu style: the stock kit Landing for now (M0); the designed carousel
+## menus come with M4 (flagship tier, menu-redesign skill).
+##
+## Controls: ◀ ▶ walk (a skeleton turns round before walking back), ⤴ jump,
+## ▲ ▼ aim (or drag from your skeleton), hold 🔥 FIRE to charge and let go,
+## the weapon button picks a weapon, ⏱ sets the grenade fuse. Drag elsewhere
+## pans, pinch / wheel zooms. PC: arrows walk + aim, Enter jump, Space fire,
+## Tab weapon, 1-5 fuse, Esc pause.
+
+const DeathEngine = preload("res://scripts/games/death/death_engine.gd")
+const DeathAI = preload("res://scripts/games/death/death_ai.gd")
+const DeathView = preload("res://scripts/games/death/death_view.gd")
+const DeathSky = preload("res://scripts/games/death/death_sky.gd")
+const Orientation = preload("res://scripts/common/orientation.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
+const HomeKit = preload("res://scripts/games/death/home_kit.gd")
+const SoundLib = preload("res://scripts/games/death/sound_lib.gd")
+const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const SAVE_PATH := "user://death_save.json"
+const PREFS_PATH := "user://death_prefs.json"
+const LEVELS := ["", "Easy", "Normal", "Hard"]
+const CREW_SIZES := [2, 3, 4]
+
+var info = null
+var home
+var engine
+var ai
+var view: Node2D
+var sky: Node2D
+var hud: Control
+var touch: Control
+var started := false
+var mode := "cpu"            # cpu / local
+var cpu_level := 2
+var crew := 3
+var map_choice := -1         # -1 = random
+var snapshot := {}           # engine state at the start of the current turn
+var result_done := false
+
+# camera
+var zoom := 1.0
+var focus := Vector2(1024, 600)
+var manual_t := 0.0           # seconds left of player-chosen camera
+var drag_from := Vector2.ZERO
+var drag_mode := ""          # "", "aim", "pan"
+var touches := {}
+var pinch_d := 0.0
+
+# controls
+var held := {}
+var charging := false
+var power := 0.0
+
+# computer turn
+var cpu_state := ""          # think, face, aim, charge, walk, done
+var cpu_t := 0.0
+var cpu_plan := {}
+
+# hud parts
+var lbl_timer: Label
+var lbl_team: Label
+var lbl_wind: Label
+var wind_bar: Control
+var btn_weapon: Button
+var btn_fuse: Button
+var bars: Control
+var banner: Label
+var banner_t := 0.0
+var tray: PanelContainer
+var over_panel: PanelContainer
+var lbl_over: Label
+var controls := []           # buttons hidden on the computer's turn
+var lbl_cpu: Label
+
+func _ready() -> void:
+	Orientation.lock_landscape()
+	preload("res://scripts/games/death/death_i18n.gd").install(self)
+	engine = DeathEngine.new()
+	ai = DeathAI.new()
+	_load_prefs()
+	_build_ui()
+	_new_match_quiet()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_save_game()
+
+# -- building ---------------------------------------------------------------
+func _build_ui() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	theme = HomeKit.neon_theme()
+	clip_contents = true
+	sky = DeathSky.new()
+	sky.z_index = -10            # under the world's ground (-2) and skeletons (-1)
+	add_child(sky)
+	view = DeathView.new()
+	add_child(view)
+	touch = Control.new()
+	touch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	touch.mouse_filter = Control.MOUSE_FILTER_STOP
+	touch.gui_input.connect(_on_touch)
+	add_child(touch)
+	hud = Control.new()
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hud)
+	_build_hud()
+	if ResourceLoader.exists(GAME_INFO_PATH):
+		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/death/death_help.gd"))
+	home = HomeKit.new({
+		"help": preload("res://scripts/games/death/death_help.gd"),
+		"info": info,
+		"accent": HomeKit.MAGENTA,
+		"subtitle": "Skeleton crews. Destructible graveyards. Mind the wind.",
+		"logo": _draw_home_logo,
+		"modes": [
+			{"text": "🤖 Easy", "row": "vs Computer", "key": "cpu1", "action": _start_cpu.bind(1)},
+			{"text": "🤖 Normal", "row": "vs Computer", "key": "cpu2", "action": _start_cpu.bind(2)},
+			{"text": "🤖 Hard", "row": "vs Computer", "key": "cpu3", "action": _start_cpu.bind(3)},
+			{"text": "👥 2 Players", "sub": "One phone, take turns", "action": _start_local, "multi": true},
+		],
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"board": "Wins",
+		"extra": _add_setup,
+		"restart": _restart,
+		"helps": [{"text": "❤ Patch up", "how": "Your skeleton on the move gets +30 health (vs Computer only).", "action": _help_patch}],
+	})
+	add_child(home)
+	if info:
+		add_child(info)
+	resized.connect(_layout)
+	_layout()
+
+func _draw_home_logo(c: Control) -> void:
+	var s := c.size
+	HomeKit.glow_text(c, Vector2(s.x / 2.0, s.y * 0.42), "💀", int(s.y * 0.5), HomeKit.MAGENTA)
+	HomeKit.glow_text(c, Vector2(s.x / 2.0, s.y * 0.88), "DEATH", int(s.y * 0.2), HomeKit.MAGENTA)
+
+func _btn(text: String, size_: Vector2, parent: Control) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = size_
+	b.size = size_
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 30)
+	parent.add_child(b)
+	return b
+
+func _hold(b: Button, key: String) -> void:
+	b.button_down.connect(_on_hold.bind(key, true))
+	b.button_up.connect(_on_hold.bind(key, false))
+
+func _on_hold(key: String, down: bool) -> void:
+	held[key] = down
+	if key == "fire":
+		if down:
+			_fire_down()
+		else:
+			_fire_up()
+
+func _build_hud() -> void:
+	var pause := _btn("⏸", Vector2(64, 56), hud)
+	pause.pressed.connect(_on_pause)
+	pause.name = "Pause"
+	lbl_timer = _label(34, hud)
+	lbl_team = _label(20, hud)
+	lbl_wind = _label(16, hud)
+	lbl_wind.text = tr("Wind")
+	wind_bar = Control.new()
+	wind_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wind_bar.draw.connect(_draw_wind)
+	hud.add_child(wind_bar)
+	bars = Control.new()
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bars.draw.connect(_draw_bars)
+	hud.add_child(bars)
+	btn_weapon = _btn("", Vector2(230, 56), hud)
+	btn_weapon.add_theme_font_size_override("font_size", 20)
+	btn_weapon.pressed.connect(_toggle_tray)
+	btn_fuse = _btn("", Vector2(96, 56), hud)
+	btn_fuse.add_theme_font_size_override("font_size", 20)
+	btn_fuse.pressed.connect(_cycle_fuse)
+	var left := _btn("◀", Vector2(96, 96), hud)
+	left.name = "Left"
+	_hold(left, "left")
+	var right := _btn("▶", Vector2(96, 96), hud)
+	right.name = "Right"
+	_hold(right, "right")
+	var jump := _btn("⤴", Vector2(84, 84), hud)
+	jump.name = "Jump"
+	jump.pressed.connect(_on_jump)
+	var up := _btn("▲", Vector2(84, 72), hud)
+	up.name = "Up"
+	_hold(up, "up")
+	var down := _btn("▼", Vector2(84, 72), hud)
+	down.name = "Down"
+	_hold(down, "down")
+	var fire := _btn("🔥", Vector2(120, 120), hud)
+	fire.name = "Fire"
+	fire.add_theme_font_size_override("font_size", 44)
+	_hold(fire, "fire")
+	controls = [left, right, jump, up, down, fire, btn_weapon, btn_fuse]
+	banner = _label(34, hud)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_theme_constant_override("outline_size", 10)
+	banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	lbl_cpu = _label(22, hud)
+	lbl_cpu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_cpu.text = tr("The computer is thinking…")
+	# weapon tray
+	tray = PanelContainer.new()
+	tray.visible = false
+	hud.add_child(tray)
+	var tb := HBoxContainer.new()
+	tb.add_theme_constant_override("separation", 8)
+	tray.add_child(tb)
+	for w in DeathEngine.WEAPON_ORDER:
+		var b := Button.new()
+		b.text = _weapon_label(w)
+		b.custom_minimum_size = Vector2(150, 64)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(_pick_weapon.bind(w))
+		tb.add_child(b)
+	# match over
+	over_panel = PanelContainer.new()
+	over_panel.visible = false
+	hud.add_child(over_panel)
+	var ob := VBoxContainer.new()
+	ob.add_theme_constant_override("separation", 14)
+	over_panel.add_child(ob)
+	lbl_over = Label.new()
+	lbl_over.add_theme_font_size_override("font_size", 36)
+	lbl_over.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ob.add_child(lbl_over)
+	var again := Button.new()
+	again.text = tr("▶ Play again")
+	again.custom_minimum_size = Vector2(320, 70)
+	again.add_theme_color_override("font_color", Color(0.6, 1, 0.6))
+	again.pressed.connect(_restart)
+	ob.add_child(again)
+	var hb := Button.new()
+	hb.text = tr("🏠 Home")
+	hb.custom_minimum_size = Vector2(320, 64)
+	hb.pressed.connect(_go_home)
+	ob.add_child(hb)
+
+func _label(fs: int, parent: Control) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+func _safe() -> Rect2:
+	var r := Rect2(Vector2.ZERO, size)
+	var ws := DisplayServer.get_display_safe_area()
+	var win := DisplayServer.window_get_size()
+	if win.x > 0 and ws.size.x > 0 and not OS.has_feature("pc"):
+		var k := size.x / float(win.x)
+		r = Rect2(Vector2(ws.position) * k, Vector2(ws.size) * k)
+	return r.grow_individual(-12, -10, -12, -10)
+
+func _layout() -> void:
+	if hud == null:
+		return
+	var s := _safe()
+	sky.size = size
+	var p: Control = hud.get_node("Pause")
+	p.position = s.position
+	lbl_timer.position = s.position + Vector2(76, -4)
+	lbl_team.position = s.position + Vector2(140, 12)
+	wind_bar.position = Vector2(size.x / 2.0 - 110, s.position.y + 4)
+	wind_bar.size = Vector2(220, 26)
+	lbl_wind.position = Vector2(size.x / 2.0 - 20, s.position.y + 30)
+	bars.size = Vector2(200, 72)
+	bars.position = Vector2(s.end.x - 200, s.position.y)
+	btn_weapon.position = Vector2(s.end.x - 200 - 330 - 12, s.position.y)
+	btn_fuse.position = Vector2(s.end.x - 200 - 96 - 4, s.position.y)
+	btn_weapon.position.x = btn_fuse.position.x - 236
+	var b := s.end
+	hud.get_node("Left").position = Vector2(s.position.x, b.y - 96)
+	hud.get_node("Right").position = Vector2(s.position.x + 108, b.y - 96)
+	hud.get_node("Jump").position = Vector2(s.position.x + 54, b.y - 96 - 96)
+	hud.get_node("Fire").position = Vector2(b.x - 120, b.y - 120)
+	hud.get_node("Up").position = Vector2(b.x - 120 - 96, b.y - 160)
+	hud.get_node("Down").position = Vector2(b.x - 120 - 96, b.y - 80)
+	banner.position = Vector2(0, size.y * 0.2)
+	banner.size = Vector2(size.x, 50)
+	lbl_cpu.position = Vector2(0, s.end.y - 50)
+	lbl_cpu.size = Vector2(size.x, 40)
+	tray.position = Vector2(size.x / 2.0 - 400, s.position.y + 70)
+	over_panel.position = size / 2.0 - Vector2(190, 140)
+	over_panel.custom_minimum_size = Vector2(380, 0)
+	zoom = clampf(size.y / 640.0, 0.55, 2.2) if zoom == 1.0 else zoom
+
+# -- setup + starting ---------------------------------------------------------
+func _add_setup(box: Control) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	var l := Label.new()
+	l.text = tr("Skeletons per crew")
+	row.add_child(l)
+	for n in CREW_SIZES:
+		var b := Button.new()
+		b.text = str(n)
+		b.toggle_mode = true
+		b.button_pressed = n == crew
+		b.custom_minimum_size = Vector2(64, 56)
+		b.pressed.connect(_set_crew.bind(n, row))
+		row.add_child(b)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 8)
+	box.add_child(row2)
+	var l2 := Label.new()
+	l2.text = tr("Map")
+	row2.add_child(l2)
+	var names := [tr("Random")]
+	for m in DeathEngine.MAPS:
+		names.append(tr(m["name"]))
+	for k in names.size():
+		var b2 := Button.new()
+		b2.text = names[k]
+		b2.toggle_mode = true
+		b2.button_pressed = (k - 1) == map_choice
+		b2.custom_minimum_size = Vector2(0, 56)
+		b2.pressed.connect(_set_map.bind(k - 1, row2))
+		row2.add_child(b2)
+
+func _set_crew(n: int, row: HBoxContainer) -> void:
+	crew = n
+	for c in row.get_children():
+		if c is Button:
+			c.button_pressed = c.text == str(n)
+	_save_prefs()
+
+func _set_map(k: int, row: HBoxContainer) -> void:
+	map_choice = k
+	var i := -1
+	for c in row.get_children():
+		if c is Button:
+			c.button_pressed = i == k
+			i += 1
+	_save_prefs()
+
+func _load_prefs() -> void:
+	var d = SaveUtil.read(PREFS_PATH)
+	if d is Dictionary:
+		crew = clampi(int(d.get("crew", 3)), 2, 4)
+		map_choice = clampi(int(d.get("map", -1)), -1, DeathEngine.MAPS.size() - 1)
+
+func _save_prefs() -> void:
+	SaveUtil.write(PREFS_PATH, {"crew": crew, "map": map_choice})
+
+## The scene starts a match under the Landing so the world isn't empty.
+func _new_match_quiet() -> void:
+	_start_match("cpu", 2, false)
+
+func _start_cpu(level: int) -> void:
+	_start_match("cpu", level, true)
+
+func _start_local() -> void:
+	_start_match("local", 0, true)
+
+func _restart() -> void:
+	_start_match(mode, cpu_level, true)
+
+func _start_match(m: String, level: int, real: bool) -> void:
+	mode = m
+	cpu_level = level
+	var mi := map_choice if map_choice >= 0 else randi() % DeathEngine.MAPS.size()
+	var cfg := [{"name": tr("Bone Brigade"), "cpu": 0, "side": 0, "color": 0},
+			{"name": tr("Grave Diggers") if m == "local" else tr("Rattlebones"), "cpu": level if m == "cpu" else 0, "side": 1, "color": 1}]
+	if not real:
+		cfg[0]["cpu"] = 2
+		cfg[1]["cpu"] = 2
+	engine.new_match(mi, cfg, crew)
+	if view.engine == null:
+		view.setup(engine, get_theme_default_font())
+	else:
+		view.rebuild()
+	started = real
+	result_done = false
+	over_panel.visible = false
+	tray.visible = false
+	charging = false
+	cpu_state = ""
+	manual_t = 0.0
+	if engine.active >= 0:
+		focus = engine.unit()["pos"]
+	if real:
+		SaveUtil.delete(SAVE_PATH)
+		snapshot = engine.to_dict()
+	_refresh_hud()
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not (d is Dictionary) or not engine.from_dict(d.get("engine", {})):
+		_start_cpu(2)
+		return
+	mode = d.get("mode", "cpu")
+	cpu_level = int(d.get("level", 2))
+	crew = int(d.get("crew", crew))
+	view.rebuild()
+	started = true
+	result_done = false
+	over_panel.visible = false
+	cpu_state = ""
+	snapshot = d["engine"]
+	focus = engine.unit()["pos"] if engine.active >= 0 else focus
+	_refresh_hud()
+
+func _save_game() -> void:
+	if not started or result_done or snapshot.is_empty():
+		return
+	SaveUtil.write(SAVE_PATH, {"engine": snapshot, "mode": mode, "level": cpu_level, "crew": crew})
+
+func _on_pause() -> void:
+	held.clear()
+	charging = false
+	home.pause()
+
+func _go_home() -> void:
+	SaveUtil.delete(SAVE_PATH)
+	started = false
+	get_tree().reload_current_scene()
+
+# -- helps ----------------------------------------------------------------------
+func _help_patch() -> bool:
+	if mode != "cpu" or not engine.can_act() or engine.is_cpu_turn():
+		return false
+	var u: Dictionary = engine.unit()
+	u["hp"] = mini(u["hp"] + 30, 130)
+	view.fx.append({"k": "num", "pos": engine.centre(u) + Vector2(0, -30), "vel": Vector2(0, -40), "t": 0.0,
+			"life": 1.6, "text": "+30", "col": Color(0.5, 1.0, 0.5)})
+	return true
+
+# -- per frame -------------------------------------------------------------------
+func _process(dt: float) -> void:
+	if engine.teams.is_empty():
+		return
+	_player_input(dt)
+	_cpu_turn(dt)
+	var evs: Array = engine.step(dt)
+	view.on_events(evs)
+	for ev in evs:
+		_on_event(ev)
+	view.power = power if charging else -1.0
+	view.show_aim = not engine.is_cpu_turn() or cpu_state in ["aim", "charge"]
+	view.tick(dt)
+	_camera(dt)
+	if banner_t > 0.0:
+		banner_t -= dt
+		banner.modulate.a = clampf(banner_t / 0.4, 0.0, 1.0)
+	_refresh_hud()
+
+func _on_event(ev: Dictionary) -> void:
+	match ev["t"]:
+		"turn":
+			if started:
+				snapshot = engine.to_dict()
+			var u: Dictionary = engine.unit()
+			if not u.is_empty() and banner_t < 1.0:
+				var t: Dictionary = engine.teams[u["team"]]
+				banner.text = "%s — %s" % [t["name"], tr(u["name"])]
+				banner.add_theme_color_override("font_color", view.team_color(u["team"]).lightened(0.25))
+				banner_t = 1.6
+			manual_t = 0.0
+			cpu_state = ""
+			charging = false
+			tray.visible = false
+			if started:
+				_sound("begin" if engine.turn_no == 1 else "turn")
+		"explode":
+			_sound("big_explosion" if ev["r"] > 60.0 else "explosion")
+			_buzz(60 if ev["r"] < 60 else 120)
+		"splash":
+			_sound("splash")
+		"bounce":
+			_sound("bounce")
+		"land":
+			if ev["hard"]:
+				_sound("land")
+		"fire":
+			_sound("fire_" + str(ev["w"]))
+		"death":
+			if started and mode == "cpu" and engine.teams[engine.units[ev["u"]]["team"]]["side"] != 0 and info:
+				info.add("Skeletons buried")
+		"over":
+			_on_over(ev["winner"])
+		"sudden":
+			if started:
+				banner.text = tr("Sudden death! The sea is rising.")
+				banner.add_theme_color_override("font_color", Color(0.5, 0.85, 1.0))
+				banner_t = 2.6
+				_sound("sudden")
+
+func _on_over(w: int) -> void:
+	if result_done:
+		return
+	result_done = true
+	SaveUtil.delete(SAVE_PATH)
+	var text := tr("Draw!")
+	if w >= 0:
+		for t in engine.teams:
+			if t["side"] == w:
+				text = tr("%s win!") % t["name"]
+				break
+	lbl_over.text = text
+	over_panel.visible = started
+	if not started or info == null:
+		if not started:
+			_new_match_quiet_later()
+		return
+	_sound("lose" if mode == "cpu" and w != 0 else "win")
+	if mode == "cpu":
+		info.result("draw" if w == -1 else ("win" if w == 0 else "loss"))
+		if w == 0:
+			info.add("Wins (%s)" % LEVELS[cpu_level])
+	else:
+		info.add("2-player games")
+
+func _new_match_quiet_later() -> void:
+	var t := create_tween()
+	t.tween_interval(3.0)
+	t.tween_callback(_new_match_quiet)
+
+## Recorded sounds from the shared library (ids as full literals: hub.py sync
+## reads them to put the files in the pack).
+func _sound(name_: String) -> void:
+	match name_:
+		"explosion":
+			SoundLib.play(self, "scifi/explosion_crunch")
+		"big_explosion":
+			SoundLib.play(self, "scifi/low_frequency_explosion")
+		"splash":
+			SoundLib.play(self, "impact/soft_heavy")
+		"fire_launcher":
+			SoundLib.play(self, "scifi/thruster_fire")
+		"fire_grenade", "fire_keg":
+			SoundLib.play(self, "sword/swing_rpg")
+		"fire_shove":
+			SoundLib.play(self, "impact/punch_heavy")
+		"bounce":
+			SoundLib.play(self, "impact/wood_light")
+		"land":
+			SoundLib.play(self, "impact/soft_medium")
+		"turn":
+			SoundLib.play(self, "ui/select")
+		"win":
+			SoundLib.play(self, "jingles/win_victory")
+		"lose":
+			SoundLib.play(self, "jingles/lose_failed")
+		"begin":
+			SoundLib.play(self, "voice/fight")
+		"sudden":
+			SoundLib.play(self, "voice/sudden_death")
+
+func _buzz(ms: int) -> void:
+	var st = get_node_or_null("/root/Settings")
+	if st and st.get("vibration") == false:
+		return
+	Input.vibrate_handheld(ms)
+
+# -- player controls --------------------------------------------------------------
+func _human_turn() -> bool:
+	return started and not engine.is_cpu_turn() and engine.phase in ["aim", "retreat"]
+
+func _player_input(dt: float) -> void:
+	if not _human_turn():
+		return
+	var dir := 0
+	if held.get("left", false) or Input.is_key_pressed(KEY_LEFT):
+		dir -= 1
+	if held.get("right", false) or Input.is_key_pressed(KEY_RIGHT):
+		dir += 1
+	if dir != 0 and not charging:
+		engine.walk(dir, dt)
+		manual_t = 0.0
+	var aim := 0
+	if held.get("up", false) or Input.is_key_pressed(KEY_UP):
+		aim += 1
+	if held.get("down", false) or Input.is_key_pressed(KEY_DOWN):
+		aim -= 1
+	if aim != 0:
+		engine.aim_by(aim * 70.0 * dt)
+	if charging:
+		power = minf(1.0, power + dt / 1.25)
+		if power >= 1.0:
+			_fire_up()
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if not (ev is InputEventKey) or not ev.pressed or ev.echo:
+		if ev is InputEventKey and not ev.pressed and ev.keycode == KEY_SPACE:
+			_fire_up()
+		return
+	match ev.keycode:
+		KEY_SPACE:
+			_fire_down()
+		KEY_ENTER, KEY_KP_ENTER:
+			_on_jump()
+		KEY_TAB:
+			_cycle_weapon()
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+			engine.set_fuse(ev.keycode - KEY_0)
+		KEY_ESCAPE:
+			_on_pause()
+
+func _on_jump() -> void:
+	if _human_turn():
+		engine.jump()
+
+func _fire_down() -> void:
+	if not _human_turn() or not engine.can_act():
+		return
+	tray.visible = false
+	var kind: String = DeathEngine.WEAPONS[engine.weapon]["kind"]
+	if kind in ["rocket", "grenade"]:
+		charging = true
+		power = 0.0
+	else:
+		engine.fire(1.0)
+
+func _fire_up() -> void:
+	if not charging:
+		return
+	charging = false
+	engine.fire(power)
+	power = 0.0
+
+func _toggle_tray() -> void:
+	if _human_turn() and engine.can_act():
+		tray.visible = not tray.visible
+
+func _pick_weapon(w: String) -> void:
+	engine.set_weapon(w)
+	tray.visible = false
+
+func _cycle_weapon() -> void:
+	if not _human_turn():
+		return
+	var i := DeathEngine.WEAPON_ORDER.find(engine.weapon)
+	engine.set_weapon(DeathEngine.WEAPON_ORDER[(i + 1) % DeathEngine.WEAPON_ORDER.size()])
+
+func _cycle_fuse() -> void:
+	engine.set_fuse(engine.fuse % 5 + 1)
+
+func _weapon_label(w: String) -> String:
+	var icon: String = {"launcher": "🦴", "grenade": "💀", "keg": "🛢", "shove": "👊", "skip": "⏭"}.get(w, "")
+	return "%s %s" % [icon, tr(DeathEngine.WEAPONS[w]["name"])]
+
+## Touch on the world: drag from your skeleton aims, elsewhere pans; two fingers zoom.
+func _on_touch(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		if ev.pressed:
+			touches[ev.index] = ev.position
+		else:
+			touches.erase(ev.index)
+		pinch_d = _pinch_dist()
+		return
+	if ev is InputEventScreenDrag:
+		touches[ev.index] = ev.position
+		if touches.size() >= 2:
+			var d := _pinch_dist()
+			if pinch_d > 0.0 and d > 0.0:
+				_zoom_by(d / pinch_d)
+			pinch_d = d
+			drag_mode = ""
+		return
+	if ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP and ev.pressed:
+			_zoom_by(1.1)
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN and ev.pressed:
+			_zoom_by(1.0 / 1.1)
+		elif ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				tray.visible = false
+				drag_from = ev.position
+				var u: Dictionary = engine.unit()
+				var near := false
+				if not u.is_empty() and _human_turn() and engine.can_act():
+					near = _to_world(ev.position).distance_to(engine.centre(u)) < 70.0
+				drag_mode = "aim" if near else "pan"
+			else:
+				drag_mode = ""
+	elif ev is InputEventMouseMotion and drag_mode != "" and touches.size() < 2:
+		if drag_mode == "pan":
+			focus -= ev.relative / zoom
+			manual_t = 4.0
+		elif drag_mode == "aim" and engine.can_act():
+			var u2: Dictionary = engine.unit()
+			var v: Vector2 = _to_world(ev.position) - engine.centre(u2)
+			if v.length() > 12.0:
+				var f := 1 if v.x >= 0 else -1
+				if f != u2["facing"]:
+					engine.face(f)
+				engine.set_aim(rad_to_deg(atan2(-v.y, absf(v.x))))
+
+func _pinch_dist() -> float:
+	if touches.size() < 2:
+		return 0.0
+	var ks := touches.keys()
+	return (touches[ks[0]] as Vector2).distance_to(touches[ks[1]])
+
+func _zoom_by(k: float) -> void:
+	zoom = clampf(zoom * k, 0.45, 2.4)
+
+func _to_world(p: Vector2) -> Vector2:
+	return (p - view.position) / zoom
+
+# -- camera ------------------------------------------------------------------------
+func _camera(dt: float) -> void:
+	var target := focus
+	if manual_t > 0.0:
+		manual_t -= dt
+	else:
+		if not engine.projectiles.is_empty():
+			target = engine.projectiles[0]["pos"]
+		else:
+			var moving := Vector2.INF
+			for u in engine.units:
+				if u["alive"] and u["air"] and u["vel"].length() > 60.0:
+					moving = u["pos"]
+					break
+			if moving != Vector2.INF:
+				target = moving
+			elif engine.active >= 0:
+				target = engine.unit()["pos"] + Vector2(0, -40)
+		focus = focus.lerp(target, clampf(dt * 4.0, 0.0, 1.0))
+	var half := size / 2.0 / zoom
+	var w: float = engine.terrain.w
+	focus.x = clampf(focus.x, minf(half.x - 200.0, w / 2.0), maxf(w + 200.0 - half.x, w / 2.0))
+	focus.y = clampf(focus.y, -300.0 + half.y, maxf(engine.water_y + 140.0 - half.y, -300.0 + half.y))
+	view.scale = Vector2(zoom, zoom)
+	view.position = size / 2.0 - focus * zoom + view.shake()
+	sky.focus = focus
+	sky.zoom = zoom
+
+# -- computer ------------------------------------------------------------------------
+func _cpu_turn(dt: float) -> void:
+	if not engine.is_cpu_turn() or engine.phase != "aim":
+		return
+	var level: int = engine.teams[engine.turn_team]["cpu"]
+	cpu_t += dt
+	match cpu_state:
+		"":
+			ai.start(engine, level)
+			cpu_state = "think"
+			cpu_t = 0.0
+		"think":
+			if ai.think(5.0) and cpu_t > 0.9:
+				cpu_plan = ai.plan()
+				cpu_t = 0.0
+				cpu_state = "walk" if cpu_plan.has("walk") else "face"
+		"walk":
+			var moved: bool = engine.walk(cpu_plan["walk"], dt)
+			if cpu_t > 1.6 or (not moved and cpu_t > 0.5 and engine.unit()["turn_t"] <= 0.0):
+				if not engine.unit()["air"]:
+					ai.start(engine, level, true)
+					cpu_state = "think"
+					cpu_t = 0.0
+		"face":
+			engine.set_weapon(cpu_plan["weapon"])
+			engine.set_fuse(cpu_plan["fuse"])
+			engine.face(cpu_plan["facing"])
+			if cpu_t > 0.45:
+				cpu_state = "aim"
+				cpu_t = 0.0
+		"aim":
+			var u: Dictionary = engine.unit()
+			var want: float = cpu_plan["angle"]
+			var step := 60.0 * dt
+			engine.set_aim(u["aim"] + clampf(want - u["aim"], -step, step))
+			if absf(u["aim"] - want) < 0.5 and cpu_t > 0.3:
+				var kind: String = DeathEngine.WEAPONS[engine.weapon]["kind"]
+				if kind in ["rocket", "grenade"]:
+					cpu_state = "charge"
+					charging = true
+					power = 0.0
+				else:
+					engine.fire(1.0)
+					cpu_state = "done"
+		"charge":
+			power = minf(1.0, power + dt / 1.25)
+			if power >= cpu_plan["power"]:
+				charging = false
+				engine.fire(power)
+				power = 0.0
+				cpu_state = "done"
+
+# -- hud -----------------------------------------------------------------------------
+func _refresh_hud() -> void:
+	if engine.teams.is_empty():
+		return
+	var mine: bool = _human_turn() or (started and engine.phase == "intro" and not engine.is_cpu_turn())
+	for b in controls:
+		b.visible = started and mine and engine.phase != "over"
+	btn_fuse.visible = btn_fuse.visible and DeathEngine.WEAPONS[engine.weapon]["kind"] == "grenade"
+	btn_weapon.text = _weapon_label(engine.weapon)
+	btn_fuse.text = "⏱ %ds" % engine.fuse
+	lbl_cpu.visible = started and engine.is_cpu_turn() and engine.phase == "aim" and cpu_state in ["", "think", "walk"]
+	lbl_timer.text = str(ceili(engine.timer)) if engine.phase in ["aim", "intro"] else ""
+	if engine.sudden_death():
+		lbl_timer.text += " 🌊"
+	lbl_timer.add_theme_color_override("font_color", Color(1, 0.35, 0.3) if engine.timer < 10.0 else Color.WHITE)
+	var u: Dictionary = engine.unit()
+	if not u.is_empty():
+		lbl_team.text = engine.teams[u["team"]]["name"]
+		lbl_team.add_theme_color_override("font_color", view.team_color(u["team"]).lightened(0.2))
+	wind_bar.queue_redraw()
+	bars.queue_redraw()
+
+func _draw_wind() -> void:
+	var s := wind_bar.size
+	wind_bar.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.5))
+	wind_bar.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, 0.35), false, 1.5)
+	var mid := s.x / 2.0
+	var w: float = engine.wind
+	var len := absf(w) * (mid - 6.0)
+	var col := Color(0.55, 0.85, 1.0)
+	if w > 0:
+		wind_bar.draw_rect(Rect2(mid, 5, len, s.y - 10), col)
+		wind_bar.draw_colored_polygon(PackedVector2Array([Vector2(mid + len, 1), Vector2(mid + len + 10, s.y / 2), Vector2(mid + len, s.y - 1)]), col)
+	elif w < 0:
+		wind_bar.draw_rect(Rect2(mid - len, 5, len, s.y - 10), col)
+		wind_bar.draw_colored_polygon(PackedVector2Array([Vector2(mid - len, 1), Vector2(mid - len - 10, s.y / 2), Vector2(mid - len, s.y - 1)]), col)
+	wind_bar.draw_line(Vector2(mid, 0), Vector2(mid, s.y), Color.WHITE, 2.0)
+
+func _draw_bars() -> void:
+	var y := 4.0
+	var full := 100.0 * crew
+	for t in engine.teams.size():
+		var hp: int = engine.team_hp(t)
+		var col: Color = view.team_color(t)
+		var w := bars.size.x * clampf(hp / full, 0.0, 1.0)
+		bars.draw_rect(Rect2(0, y, bars.size.x, 18), Color(0, 0, 0, 0.5))
+		bars.draw_rect(Rect2(0, y, w, 18), col)
+		bars.draw_rect(Rect2(0, y, bars.size.x, 18), Color(1, 1, 1, 0.4), false, 1.0)
+		var f := get_theme_default_font()
+		bars.draw_string(f, Vector2(4, y + 14), "%s  %d" % [engine.teams[t]["name"], hp], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+		y += 24.0

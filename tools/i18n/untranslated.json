@@ -1374,6 +1374,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Left": [
+  "scripts\\games\\death\\death_game.gd"
+ ],
  "Legendary": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
@@ -1775,6 +1778,9 @@
  "Result": [
   "scripts\\games\\chess\\chess_engine.gd"
  ],
+ "Right": [
+  "scripts\\games\\death\\death_game.gd"
+ ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
@@ -2076,6 +2082,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Up": [
+  "scripts\\games\\death\\death_game.gd"
+ ],
  "Update N games": [
   "scripts\\hub\\options_screen.gd"
  ],
@@ -2279,6 +2288,9 @@
  ],
  "aggbbbbbyyyxxxxxxxxxyyypppppyyxxxxxxxxxxbbiivfkkkkkfffffAfffkkkicccppnnpppccccnn": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "aim_%d": [
+  "scripts\\games\\death\\death_view.gd"
  ],
  "almost a little too fast": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
@@ -3212,6 +3224,7 @@
   "scripts\\games\\beached2\\home_kit.gd",
   "scripts\\games\\ink_ninja\\home_kit.gd",
   "scripts\\games\\hesperia\\home_kit.gd",
+  "scripts\\games\\death\\home_kit.gd",
   "scripts\\games\\yacht\\home_kit.gd",
   "scripts\\games\\farkle\\home_kit.gd",
   "scripts\\games\\liars_dice\\home_kit.gd",
@@ -3388,6 +3401,7 @@
   "scripts\\games\\beached2\\home_kit.gd",
   "scripts\\games\\ink_ninja\\home_kit.gd",
   "scripts\\games\\hesperia\\home_kit.gd",
+  "scripts\\games\\death\\home_kit.gd",
   "scripts\\games\\yacht\\home_kit.gd",
   "scripts\\games\\farkle\\home_kit.gd",
   "scripts\\games\\liars_dice\\home_kit.gd",
