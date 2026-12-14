@@ -209,6 +209,7 @@ var _help_toast: Label  # in-game toast for helps (the pause one hides with the 
 var _logo: Control
 ## cfg "landing" + "landing_style" (docs/claude/landing-styles.md): the styled Landing's node, or null for the stack.
 var _style: Control = null
+var _skull_badge: Control = null     # the Landing's 💀 badge (STANDARDS §19d), null without skins
 var _footer: Control = null          # STANDARDS §19b Landing footer (inline or floating)
 var _footer_floats := false          # true: laid over a styled Landing, placed clear of its buttons
 var _paused_by_me: bool = false
@@ -285,6 +286,28 @@ class _SkullBadge extends Control:
 	var t := 0.0
 	var top_text := "Try this on"
 	var bot_text := "Skull Mode"
+	## STANDARDS §19d: the badge shows the state. Off = the "try this on" loop; on = lit (the skull held,
+	## a red glow). flip(on) plays the change once (toggle -> skull, or skull -> toggle).
+	var on := false
+	var off_text := "Try this on"   # top line while off
+	var on_text := "On"   # top line while on, over Skull Mode (the arc fits about 11 letters)
+	var _anim := -1.0   # 0..1 through a flip, -1 = none
+	var _from := 0.0
+	var _to := 0.0
+
+	func flip(to_on: bool) -> void:
+		on = to_on
+		top_text = on_text if on else off_text
+		_from = 12.0 if on else 80.0
+		_to = 50.0 if on else 100.0
+		_anim = 0.0
+		queue_redraw()
+
+	func set_state(to_on: bool) -> void:
+		on = to_on
+		top_text = on_text if on else off_text
+		_anim = -1.0
+		queue_redraw()
 	var _head := PackedVector2Array()
 	var _eye := PackedVector2Array()
 
@@ -312,6 +335,11 @@ class _SkullBadge extends Control:
 		if not is_visible_in_tree():
 			return
 		t = fmod(t + delta, LOOP)
+		if _anim >= 0.0:
+			_anim += delta / 0.7
+			if _anim >= 1.0:
+				_anim = -1.0
+				t = 0.0   # off: the loop starts from its idle frame
 		queue_redraw()
 
 	## Keyframes [[percent, value], ...] with ease-in-out between them (CSS-like).
@@ -329,6 +357,12 @@ class _SkullBadge extends Control:
 		var s := side / 400.0
 		var off := (size - Vector2(side, side)) / 2.0
 		var p := t / LOOP * 100.0
+		if _anim >= 0.0:
+			p = lerpf(_from, _to, _anim)
+		elif on:
+			p = 50.0
+			# lit: a soft red glow behind the held skull
+			draw_circle(off + Vector2(200, 206) * s, 150.0 * s, Color(RED, 0.16 + 0.06 * sin(t * TAU / LOOP)))
 		_arc_text(top_text, 95.0, true, off, s)
 		# Toggle
 		var tc: Color = _kf(p, [[0, GREY], [12, GREY], [24, RED], [91, RED], [98, GREY], [100, GREY]])
@@ -929,7 +963,11 @@ func help_toast(text: String, secs: float = 3.0) -> void:
 	var w: float = minf(620.0, view.x - 48.0)
 	_help_toast.text = text
 	_help_toast.custom_minimum_size = Vector2(w, 0)
+	# a wrapping Label measures its height at its current width: give it the width first, or the
+	# first toast (width 0) comes out as a tall, narrow box (audit 2026-12-14)
+	_help_toast.size = Vector2(w, 0)
 	_help_toast.reset_size()
+	_help_toast.size = Vector2(w, _help_toast.get_minimum_size().y)
 	_help_toast.position = Vector2((view.x - w) / 2.0, view.y * 0.72)
 	_help_toast.visible = true
 	_help_toast.modulate.a = 1.0
@@ -2044,7 +2082,7 @@ func _opt_note(body: Control, text: String) -> void:
 func _show_options() -> void:
 	var parts := _overlay(tr("⚙ Options"), BUTTON, true)
 	var body: VBoxContainer = parts[1]
-	if _has_skins():
+	if _has_skins() and not _occult_blocked():
 		body.add_child(_section(tr("Look")))
 		body.add_child(choice_row(["Classic", "💀 Voodoo"], 1 if skin_name() == "voodoo" else 0, _on_skin_pick, BUTTON))
 		_opt_note(body, tr("Classic: the game's traditional colours. Voodoo: neon on black, with skulls."))
@@ -2110,12 +2148,20 @@ func _game_pad() -> Control:
 ## "classic" or "voodoo" for this game: the player's pick in Options, else
 ## the game's own older choice, else the app-wide skull mode (off = Classic).
 func skin_name() -> String:
+	if _occult_blocked():
+		return "classic"   # Options > Safety > occult: Skull mode stays off, whatever this game saved (§19d)
 	if _prefs.has("skin"):
 		return str(_prefs.skin)
 	var g := get_parent()
 	if g and g.has_method("_current_skin"):
 		return str(g._current_skin())
 	return "voodoo" if ResourceLoader.exists(VOODOO_PATH) and load(VOODOO_PATH).is_on() else "classic"
+
+## Options > Safety > occult (hub Options): no Skull mode anywhere (owner 2026-11-13, STANDARDS §19d).
+## Older apps have no Safety: false there.
+func _occult_blocked() -> bool:
+	var st := get_node_or_null("/root/Settings")
+	return st != null and st.has_method("safety_on") and bool(st.safety_on("occult"))
 
 func _has_skins() -> bool:
 	var g := get_parent()
@@ -2127,12 +2173,15 @@ func _skin_on() -> bool:
 ## 💀 "Try this on / Skull Mode" badge in the Landing's bottom-right corner (above the icon bar), over
 ## whatever layout the game uses, on games that have a Skull mode.
 func _add_skull_badge() -> void:
-	if home == null or not _has_skins():
+	if home == null or not _has_skins() or _occult_blocked():
 		return
 	var badge := _SkullBadge.new()
-	badge.top_text = tr("Try this on")
+	badge.off_text = tr("Try this on")
+	badge.on_text = tr("On")
 	badge.bot_text = tr("Skull Mode")
+	badge.set_state(_skin_on())
 	badge.gui_input.connect(_on_skull_badge)
+	_skull_badge = badge
 	home.add_child(badge)
 	badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	badge.offset_left = -134
@@ -2146,12 +2195,19 @@ func _on_skull_badge(event: InputEvent) -> void:
 		if _dragged():
 			return
 		_on_skin_pick(0 if _skin_on() else 1)
+		if _skull_badge != null:
+			_skull_badge.flip(_skin_on())
+		var sfx := get_node_or_null("/root/Sfx")
+		if sfx != null and sfx.has_method("play"):
+			sfx.play("toggle")
 		help_toast(tr("💀 Skull mode") + ": " + (tr("On") if _skin_on() else tr("Off")), 1.6)
 
 func _on_skin_pick(i: int) -> void:
 	_prefs["skin"] = "voodoo" if i == 1 else "classic"
 	_save_prefs()
 	_push_skin()
+	if _skull_badge != null and _skull_badge.on != _skin_on():
+		_skull_badge.set_state(_skin_on())   # picked in ⚙ Options: the Landing's badge follows
 
 func _push_skin() -> void:
 	var g := get_parent()
