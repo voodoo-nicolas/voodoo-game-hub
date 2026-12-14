@@ -10,8 +10,9 @@ extends Control
 ## drawing), death_sky.gd (backdrop). Skeleton sprites are baked from the 3D
 ## model by tools/death_bake.py; maps are made by tools/death_maps.py.
 ##
-## Menu style: the stock kit Landing for now (M0); the designed carousel
-## menus come with M4 (flagship tier, menu-redesign skill).
+## Menu style: the stock kit Landing for M0 (until 2026-12-14); now the
+## carousel (death_carousel.gd, games/death/MENU_MAP.md): the owner's Landing
+## picture with the menu in its empty left half. The flagship menu pass is M4.
 ##
 ## Controls: ◀ ▶ walk (a skeleton turns round before walking back), ⤴ jump,
 ## ▲ ▼ aim (or drag from your skeleton), hold 🔥 FIRE to charge and let go,
@@ -26,6 +27,7 @@ const DeathSky = preload("res://scripts/games/death/death_sky.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const HomeKit = preload("res://scripts/games/death/home_kit.gd")
+const Carousel = preload("res://scripts/games/death/death_carousel.gd")
 const SoundLib = preload("res://scripts/games/death/sound_lib.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SAVE_PATH := "user://death_save.json"
@@ -120,29 +122,50 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/death/death_help.gd"))
 	home = HomeKit.new({
+		# Carousel standard since 2026-12-14 (death_carousel.gd): the owner's picture, menu on its left half.
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
 		"help": preload("res://scripts/games/death/death_help.gd"),
 		"info": info,
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Skeleton crews. Destructible graveyards. Mind the wind.",
-		"logo": _draw_home_logo,
+		# "logo": _draw_home_logo,  (off: the carousel Landing shows the owner's picture, title painted in)
 		"modes": [
 			{"text": "🤖 Easy", "row": "vs Computer", "key": "cpu1", "action": _start_cpu.bind(1)},
 			{"text": "🤖 Normal", "row": "vs Computer", "key": "cpu2", "action": _start_cpu.bind(2)},
 			{"text": "🤖 Hard", "row": "vs Computer", "key": "cpu3", "action": _start_cpu.bind(3)},
-			{"text": "👥 2 Players", "sub": "One phone, take turns", "action": _start_local, "multi": true},
+			{"text": "👥 2 Players", "sub": "One phone, take turns", "key": "2p", "action": _start_local, "multi": true},
 		],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
+		"resume_text": _resume_text,
 		"board": "Wins",
 		"extra": _add_setup,
+		"options": _add_options,           # crew size + map: ⚙ Options on the carousel
 		"restart": _restart,
 		"helps": [{"text": "❤ Patch up", "how": "Your skeleton on the move gets +30 health (vs Computer only).", "action": _help_patch}],
 	})
 	add_child(home)
+	# the world's name tags and effects draw at z 5 (death_view.gd "front"): the HUD and every menu sit above
+	hud.z_index = 8
+	home.z_index = 10
 	if info:
 		add_child(info)
 	resized.connect(_layout)
 	_layout()
+
+## PLAY's sub line while a battle is saved.
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	if d is Dictionary and str(d.get("mode", "cpu")) == "local":
+		return tr("2 Players")
+	var lv := int(d.get("level", 2)) if d is Dictionary else 2
+	return tr("vs Computer · %s") % tr(LEVELS[clampi(lv, 1, 3)])
 
 func _draw_home_logo(c: Control) -> void:
 	var s := c.size
@@ -342,6 +365,43 @@ func _add_setup(box: Control) -> void:
 		b2.custom_minimum_size = Vector2(0, 56)
 		b2.pressed.connect(_set_map.bind(k - 1, row2))
 		row2.add_child(b2)
+
+## ⚙ Options (carousel): the same two choices as _add_setup, as big buttons (48 dp tap targets).
+func _add_options(body: Control) -> void:
+	var names := [tr("Random")]
+	for m in DeathEngine.MAPS:
+		names.append(tr(m["name"]))
+	var rows := [[tr("Skeletons per crew"), CREW_SIZES.map(func(n): return str(n)), CREW_SIZES.find(crew), _pick_crew],
+			[tr("Map"), names, map_choice + 1, _pick_map]]
+	for r in rows:
+		var l := Label.new()
+		l.text = r[0]
+		l.add_theme_font_size_override("font_size", 28)
+		body.add_child(l)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var group := ButtonGroup.new()
+		for i in r[1].size():
+			var b := Button.new()
+			b.text = r[1][i]
+			b.toggle_mode = true
+			b.button_group = group
+			b.button_pressed = i == r[2]
+			b.focus_mode = Control.FOCUS_NONE
+			b.custom_minimum_size = Vector2(110, 100)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_theme_font_size_override("font_size", 28)
+			b.pressed.connect(r[3].bind(i))
+			row.add_child(b)
+
+func _pick_crew(i: int) -> void:
+	crew = CREW_SIZES[i]
+	_save_prefs()
+
+func _pick_map(i: int) -> void:
+	map_choice = i - 1
+	_save_prefs()
 
 func _set_crew(n: int, row: HBoxContainer) -> void:
 	crew = n

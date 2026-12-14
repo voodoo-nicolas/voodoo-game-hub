@@ -121,3 +121,14 @@ not apply). Generic pool hall and tables, no brand on them.
   `inventory.jpg`, `rare materials.jpg`, `camp builds.jpg`, `fire1/2/3.jpg`, `hud.jpg`, `horizon.jpg`,
   `grand.jpg`, `sky layer.jpg`, `sea layer.jpg`, `front waves.jpg`, `sea foam1/2.jpg`,
   `island only.jpg`. Shipped so far: cut-outs in `games/wilson/art/chars|icons|camp|fire|hud/`.
+
+## DEATH (2026-12-14)
+- `death_landing_src.jpg` (1344x756): smoky black background, red "Death"
+  title top-centre, a cartoon skeleton holding a grenade on the right. Shipped
+  as the Landing background `games/death/landing_bg.webp` (thin grey frame
+  line cropped off, 1288x703, WebP q80).
+- `death_thumbnail_src.webp` (1672x941): skeleton bust holding a grenade over
+  the red "Death" title. Shipped as the hub tile and preview
+  (`media/hub/game_art/death/tile.webp` 320x180, `hero.webp` 960x540; proof
+  `HUB_GAME_ART.md`).
+- Owner's AI art (Gemini or ChatGPT), sent in chat 2026-12-14.

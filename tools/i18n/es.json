@@ -15692,5 +15692,9 @@
  "🤖 Hard": "🤖 Difícil",
  "🤖 Normal": "🤖 Normal",
  "🦴 Bone Launcher: a rocket that bursts on contact. The wind (top of the screen, new every turn) pushes it.": "🦴 Lanzahuesos: un cohete que explota al tocar algo. El viento (arriba en la pantalla, nuevo en cada turno) lo empuja.",
- "Sudden death! The sea is rising.": "¡Muerte súbita! El mar está subiendo."
+ "Sudden death! The sea is rising.": "¡Muerte súbita! El mar está subiendo.",
+ "vs Computer · Easy": "contra la máquina · Fácil",
+ "vs Computer · Normal": "contra la máquina · Normal",
+ "vs Computer · Hard": "contra la máquina · Difícil",
+ "vs Computer · %s": "contra la máquina · %s"
 }

@@ -11726,6 +11726,54 @@
    "url": "",
    "date": "2026-12-14",
    "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "media/hub/game_art/death/tile.webp",
+   "what": "Hub art for death / DEATH (tile 16:9): skeleton bust holding a grenade, red Death title, smoke",
+   "source": "owner's AI art, sent in chat 2026-12-14 (reference/art/games/death_thumbnail_src.webp)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "ai_tool": "owner art (Gemini or ChatGPT)",
+   "processed_by": "cropped 1672x941 to 16:9, 320x180 WebP (Claude Code)"
+  },
+  {
+   "file": "media/hub/game_art/death/hero.webp",
+   "what": "Hub art for death / DEATH (hero, 16:9 preview): skeleton bust holding a grenade, red Death title, smoke",
+   "source": "owner's AI art, sent in chat 2026-12-14 (reference/art/games/death_thumbnail_src.webp)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "ai_tool": "owner art (Gemini or ChatGPT)",
+   "processed_by": "cropped 1672x941 to 16:9, 960x540 WebP (Claude Code)"
+  },
+  {
+   "file": "games/death/landing_bg.webp",
+   "what": "DEATH Landing background: smoky black, red Death title top-centre, skeleton with a grenade on the right",
+   "source": "owner's AI art, sent in chat 2026-12-14 (reference/art/games/death_landing_src.jpg)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "ai_tool": "owner art (Gemini or ChatGPT)",
+   "processed_by": "thin frame line cropped off (1344x756 to 1288x703), WebP q80 (Claude Code)"
+  },
+  {
+   "file": "games/death/viral_logo.png",
+   "what": "DEATH: small grey V-skull Viral logo in the Landing footer",
+   "source": "owner picture D:/Dev/hub/skull icon gray transparent.png (same file as games/cannon_duel/viral_logo.png)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_BRAND_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "ai_tool": "owner art (Gemini or ChatGPT)",
+   "processed_by": "trimmed, scaled to 128 px (Claude Code)"
   }
  ]
 }
