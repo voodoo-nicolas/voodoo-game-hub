@@ -786,6 +786,9 @@
  "CommonTree_Snow_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Console": [
+  "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
+ ],
  "Consume": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -807,6 +810,7 @@
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\air_hockey\\menu_carousel.gd",
+  "scripts\\games\\cannon_duel\\menu_carousel.gd",
   "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\mini_golf\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
@@ -823,7 +827,8 @@
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Cpu": [
-  "scripts\\games\\air_hockey\\air_hockey_carousel.gd"
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd"
  ],
  "Croquetas de cangrejo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -897,6 +902,8 @@
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
   "scripts\\games\\air_hockey\\menu_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
+  "scripts\\games\\cannon_duel\\menu_carousel.gd",
   "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
   "scripts\\games\\mini_golf\\menu_carousel.gd",
@@ -1012,6 +1019,7 @@
  ],
  "Footer": [
   "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
   "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
  ],
@@ -1313,6 +1321,8 @@
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
   "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
   "scripts\\games\\air_hockey\\menu_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
+  "scripts\\games\\cannon_duel\\menu_carousel.gd",
   "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\mini_golf\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
@@ -1562,7 +1572,8 @@
   "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "Panel": [
-  "scripts\\games\\air_hockey\\air_hockey_game.gd"
+  "scripts\\games\\air_hockey\\air_hockey_game.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
  ],
  "Papa caliente": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -1735,6 +1746,7 @@
  "Records": [
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
   "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
   "scripts\\games\\tank_clash\\tank_clash_carousel.gd",
