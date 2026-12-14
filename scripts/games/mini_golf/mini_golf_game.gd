@@ -11,15 +11,21 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+## Recorded sounds from the shared library (media/common/sfx/; docs/claude/sfx-library.md).
+const SoundLib = preload("res://scripts/games/mini_golf/sound_lib.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 ## Landing menu style: S10 Bento Grid (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/mini_golf/menu_styles.gd")
+## 2026-12-14: menus on the carousel standard, stock tier (games/mini_golf/MENU_MAP.md).
+const Carousel = preload("res://scripts/games/mini_golf/mini_golf_carousel.gd")
 const HomeKit = preload("res://scripts/games/mini_golf/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/mini_golf/mini_golf_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://mini_golf_save.json"
+## The course and number of players PLAY starts (last picked).
+const PREFS_PATH := "user://mini_golf_prefs.json"
 
 const COURSE_NAMES := ["Front 9", "Back 9", "18 holes", "Garden 9", "27 holes"]
 const BALL_COLORS := [Color("29e6ff"), Color("ff2bd6"), Color("7dff3a"), Color("ffae2b")]
@@ -64,9 +70,19 @@ var card_grid: GridContainer
 var card_totals: Label
 var card_btn: Button
 
+var scenery: Dictionary = {}  # what _draw_decor placed that moves or glows: ponds, fountains, lamps, spots
+var fx: Array = []             # particles: {p, v, life, max, col, size}
+var rings: Array = []          # expanding rings: {p, t, max, col, r}
+var sink_t := 0.0              # the ball dropping into the cup (s left)
+var prev_ball := Vector2.ZERO  # where the ball was last frame (a splash happens there)
+var banner_age := 0.0          # for the banner's pop-in
+var glow: Control              # Skull Mode lights (lamps, fireflies), not tinted by the night
+var curtain: ColorRect         # quick fade between holes
+var hud_panel: PanelContainer
 var mulligan: Dictionary = {}  # the ball before the last putt (solo), for the ↩ help
 
 func _ready() -> void:
+	_music("play", "calm", 0)
 	preload("res://scripts/games/mini_golf/mini_golf_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = MgEngine.new()
@@ -100,10 +116,23 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
+	# The hole / strokes read-out sits on a dark glass plate with a green rim (look pass 2026-12-14).
+	hud_panel = PanelContainer.new()
+	hud_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.03, 0.09, 0.05, 0.82)
+	plate.border_color = Color(GREEN, 0.55)
+	plate.set_border_width_all(2)
+	plate.set_corner_radius_all(18)
+	plate.shadow_color = Color(0, 0, 0, 0.35)
+	plate.shadow_size = 8
+	plate.content_margin_top = 4
+	plate.content_margin_bottom = 6
+	hud_panel.add_theme_stylebox_override("panel", plate)
+	bar.add_child(hud_panel)
 	var mid := VBoxContainer.new()
-	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.add_theme_constant_override("separation", 0)
-	bar.add_child(mid)
+	hud_panel.add_child(mid)
 	hole_label = HomeKit.label("", 28, GREEN.lerp(Color.WHITE, 0.4), false, true)
 	mid.add_child(hole_label)
 	turn_label = HomeKit.label("", 22, HomeKit.DIM, false, true)
@@ -139,16 +168,42 @@ func _build_ui() -> void:
 		field.add_child(layer)
 	static_layer.draw.connect(_draw_static)
 	dyn.draw.connect(_draw_dynamic)
+	# Skull Mode's lights: outside the night tint, additive, drawn only at night.
+	glow = Control.new()
+	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = add
+	glow.visible = false
+	field.add_child(glow)
+	glow.draw.connect(_draw_glow)
+	curtain = ColorRect.new()
+	curtain.color = Color("0b1f10")
+	curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curtain.modulate.a = 0.0
+	field.add_child(curtain)
 	field.resized.connect(static_layer.queue_redraw)
 
 	_build_card()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
+	_load_prefs()
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S10 Bento Grid; colours analogous green/sea green/lime.
-		"landing": "bento",
-		"landing_style": MenuStyles,
+		# "landing": "bento",
+		# "landing_style": MenuStyles,
+		# 2026-12-14: carousel standard, stock tier (games/mini_golf/MENU_MAP.md).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"no_rotate": true,  # portrait-locked
 		"title_font": "res://games/mini_golf/title.ttf",
 		"title_colors": [Color("4cd964"), Color("2ecc8a"), Color("a6e22e")],
 		"landing_colors": [Color("08200f"), Color("12381c")],
@@ -161,7 +216,7 @@ func _build_ui() -> void:
 		"multi_heading": "Pass the phone",
 		"subtitle": "Windmills, bumpers, water and sand. Pull back, let go, sink it.",
 		"logo": _draw_home_logo,
-		"extra": _add_course_picker,
+		# "extra": _add_course_picker,  (the course is picked on the COURSE slide now)
 		"modes": [
 			{"text": "⛳  Play", "sub": "Just you", "action": _new_game.bind(1)},
 			{"text": "2 Players", "row": "multi", "multi": true, "action": _new_game.bind(2)},
@@ -242,7 +297,25 @@ func _holes() -> Array:
 
 func _new_game(n: int) -> void:
 	players = n
+	set_choice(course, n)
 	_restart()
+
+## Remembers the course and players for PLAY (the carousel's COURSE / PLAYERS slides call it).
+func set_choice(c: int, n: int) -> void:
+	course = clampi(c, 0, COURSE_NAMES.size() - 1)
+	players = clampi(n, 1, 4)
+	SaveUtil.write(PREFS_PATH, {"course": course, "players": players})
+
+func _load_prefs() -> void:
+	var d = SaveUtil.read(PREFS_PATH)
+	if d is Dictionary:
+		course = clampi(int(d.get("course", 0)), 0, COURSE_NAMES.size() - 1)
+		players = clampi(int(d.get("players", 1)), 1, 4)
+
+## PLAY's sub line when no round is saved: "Front 9 · 1 player".
+func _play_text() -> String:
+	var who := tr("1 player") if players == 1 else tr("%d players") % players
+	return tr(COURSE_NAMES[course]) + " · " + who
 
 func _restart() -> void:
 	SaveUtil.delete(SAVE_PATH)
@@ -261,10 +334,19 @@ func _restart() -> void:
 
 func _start_hole_for(p: int) -> void:
 	cur = p
+	var new_hole: bool = _holes()[pos_in_course] != engine.index or engine.hole.is_empty()
 	engine.load_hole(_holes()[pos_in_course])
 	phase = "aim"
 	trail.clear()
+	fx.clear()
+	rings.clear()
+	sink_t = 0.0
+	prev_ball = engine.ball
 	pulling = false
+	if new_hole and curtain:
+		# A new hole fades up from green (0.35 s): the course doesn't just snap.
+		curtain.modulate.a = 1.0
+		create_tween().tween_property(curtain, "modulate:a", 0.0, 0.35).set_ease(Tween.EASE_OUT)
 	if players > 1:
 		_show_banner(tr("Player %d") % (cur + 1))
 	else:
@@ -276,6 +358,7 @@ func _start_hole_for(p: int) -> void:
 func _show_banner(text: String, t: float = 1.6) -> void:
 	banner = text
 	banner_t = t
+	banner_age = 0.0
 
 func _update_hud() -> void:
 	hole_label.text = tr("Hole %d") % (engine.index + 1) + " (%d/%d)" % [pos_in_course + 1, _holes().size()] + "  ·  " + tr("Par %d") % engine.par()
@@ -288,6 +371,7 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.05)
 	banner_t = maxf(0.0, banner_t - delta)
+	banner_age += delta
 	for k in bump_flash.keys():
 		bump_flash[k] -= delta
 		if bump_flash[k] <= 0.0:
@@ -297,31 +381,52 @@ func _process(delta: float) -> void:
 		phase = "roll"   # knocked by a windmill or a gate
 	for e in ev:
 		match e:
-			"wall", "mill":
-				_sfx("tick")
+			"wall":
+				SoundLib.play(self, "impact/generic_light", -10.0)
+				_burst(engine.ball, 5, Color(1, 1, 0.9), 90.0, 2.5)
+			"mill":
+				SoundLib.play(self, "impact/wood_medium", -6.0)
+				_burst(engine.ball, 6, Color("d8b07a"), 110.0, 3.0)
 			"bumper":
-				_sfx("hit")
+				SoundLib.play(self, "impact/soft_heavy", -2.0)
 				for b in engine.hole.get("bumpers", []):
 					if engine.ball.distance_to(Vector2(b[0], b[1])) < b[2] + 20:
 						bump_flash[str(b)] = 0.25
+						_ring(Vector2(b[0], b[1]), b[2], Color("ff8090"), 0.35)
+				_burst(engine.ball, 8, Color("ff6070"), 150.0, 3.0)
 			"water":
-				_sfx("invalid")
+				SoundLib.play(self, "scifi/slime", -4.0, "game", 0.8)
+				_ring(prev_ball, 8.0, Color(0.7, 0.9, 1.0), 0.6)
+				_ring(prev_ball, 4.0, Color(0.7, 0.9, 1.0), 0.45)
+				_burst(prev_ball, 14, Color("9fd8ff"), 160.0, 3.5)
 				_show_banner(tr("Splash! +1 stroke"))
 				phase = "aim"
 				trail.clear()
 				_update_hud()
 				_check_max()
 			"lip":
-				_sfx("tick")
+				SoundLib.play(self, "impact/tin_medium", -14.0)
 			"holed":
-				_sfx("pickup")
+				SoundLib.play(self, "impact/tin_medium", -3.0)
 				phase = "holed"
 				phase_t = 1.3
+				sink_t = 0.3
+				var cp: Vector2 = engine.cup()
+				_ring(cp, MgEngine.CUP_R, Color(1, 1, 0.8), 0.5)
+				var good: bool = engine.strokes < engine.par() or engine.strokes == 1
+				if good:
+					SoundLib.play(self, "jingles/win_succeeded", -4.0, "results")
+				else:
+					SoundLib.play(self, "reward/coin_short", -6.0, "results")
+				_confetti(cp, 34 if good else 14)
 				_show_banner(tr(MgEngine.score_name(engine.strokes, engine.par())), 1.4)
 			"stopped":
 				phase = "aim"
 				_update_hud()
 				_check_max()
+	prev_ball = engine.ball
+	_step_fx(delta)
+	sink_t = maxf(0.0, sink_t - delta)
 	if engine.moving:
 		if trail.is_empty() or (trail[trail.size() - 1] as Vector2).distance_to(engine.ball) > 12.0:
 			trail.append(engine.ball)
@@ -332,6 +437,8 @@ func _process(delta: float) -> void:
 		if phase_t <= 0.0:
 			_finish_hole_for_player()
 	dyn.queue_redraw()
+	if glow.visible:
+		glow.queue_redraw()
 
 ## Out of strokes: the ball is picked up with the maximum.
 func _check_max() -> void:
@@ -462,6 +569,7 @@ func _round_over() -> void:
 	if round_recorded or not info:
 		return
 	round_recorded = true
+	SoundLib.play(self, "jingles/win_victory", -4.0, "results")
 	info.add("Rounds played")
 	if players == 1:
 		var under := _total(0) - _par_total()
@@ -504,7 +612,8 @@ func _on_field_input(event: InputEvent) -> void:
 				engine.shoot(pull, power)
 				phase = "roll"
 				trail.clear()
-				_sfx("hit")
+				SoundLib.play(self, "impact/wood_light", lerpf(-12.0, -2.0, power), "game", lerpf(1.15, 0.9, power))
+				_burst(engine.ball - pull.normalized() * 6.0, int(4 + power * 8), Color("8fd14f"), 60.0 + power * 90.0, 2.5)
 				_update_hud()
 		dyn.queue_redraw()
 	elif event is InputEventMouseMotion and pulling:
@@ -726,28 +835,55 @@ static func _poly_bounds(poly: PackedVector2Array) -> Rect2:
 		r = r.expand(p)
 	return r
 
-## Bushes and flowers in the rough, the same every visit to a hole.
+## Scenery round the green (owner 2026-12-09 / 12-12 / 12-14: "add sprites around the green,
+## decorations"). Drawn once per hole into the static layer, the same every visit (seeded per hole),
+## filling whatever part of the world the phone shows. Layers, bottom to top:
+##   1. dappled ground (soft light and shade patches on the rough)
+##   2. a path round the course just outside the wall, edged per nine (flowers / paving + lanterns /
+##      a clipped hedge with roses)
+##   3. set pieces in the biggest clearings (pond with ducks, fountain, gazebo, flower roundabout,
+##      golf cart, clubhouse, big shade tree) and a wooden hole sign by the tee
+##   4. the scattered props (trees, bushes, rocks, benches, lamps, balloons, beds, picnics...)
+## Moving bits (ducks, fountain spray, butterflies / fireflies, petals, a bird's shadow) are drawn in
+## _draw_ambient() from what this pass records in `scenery`.
+const BORDER := 30.0          # the path's width outside the wall (world units)
+const HEDGE := 16.0           # Garden 9's hedge outside the path
+
 func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 1000 + engine.index
 	var flowers := [Color("ffffff"), Color("ffd93a"), Color("ff7ab0"), Color("b48cff")]
 	var th := _theme()
-	# Drawn in layers so nothing tall is painted over by something flat:
-	# ground props now, trees and bushes next, lamps and balloons on top.
+	var view := _view_rect().grow(30.0)
+	scenery = {"ponds": [], "fountains": [], "lamps": [], "spots": []}
+	# 1. Dappled ground: big soft patches of sun and shade, so the rough isn't one flat colour.
+	for i in 22:
+		var p := Vector2(r.randf_range(view.position.x, view.end.x), r.randf_range(view.position.y, view.end.y))
+		var light := r.randf() < 0.5
+		Art.disc(c, p, r.randf_range(70, 150), Color(1, 1, 0.7, 0.07) if light else Color(0, 0.08, 0, 0.12), true)
+	# 2. The path and its edging.
+	var nine: int = engine.index / 9
+	_draw_border(c, poly, nine, r)
+	var keep := WALL_T + BORDER + (HEDGE if nine == 2 else 0.0) + 10.0
+	# 3. Set pieces in the clearings, then the hole sign.
+	var taken: Array = []   # [centre, radius] already used
 	var tall: Array = []
 	var top: Array = []
-	for i in int(float(th.n) * 1.5):
-		var p := Vector2(r.randf_range(-60, MgEngine.W + 60), r.randf_range(-40, MgEngine.H + 40))
+	_place_set_pieces(c, view, keep, nine, r, taken, tall)
+	_place_hole_sign(c, view, keep, taken, top)
+	# 4. Scattered props. Drawn in layers so nothing tall is painted over by
+	# something flat: ground props now, trees and bushes next, lamps and balloons on top.
+	var n := int(float(th.n) * 1.5 * clampf(view.get_area() / (MgEngine.W * MgEngine.H * 1.3), 0.8, 1.8))
+	for i in n:
+		var p := Vector2(r.randf_range(view.position.x, view.end.x), r.randf_range(view.position.y, view.end.y))
 		var near := Geometry2D.is_point_in_polygon(p, poly)
-		var gap := INF   # room between this spot and the nearest wall
-		for sg in engine.segs:
-			gap = minf(gap, p.distance_to(Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])))
-		if near or gap < WALL_T + 22.0:
+		var gap := _wall_gap(p)   # room between this spot and the nearest wall
+		if near or gap < keep or _in_taken(p, taken, 10.0):
 			continue
 		var kind := r.randf()
 		# The wider props (balloons, benches, beds, picnics) need more room,
 		# so close to the wall they become bushes or flowers instead.
-		if kind >= 0.30 and kind < 0.47 and gap < WALL_T + 36.0:
+		if kind >= 0.30 and kind < 0.47 and gap < keep + 16.0:
 			kind = 0.5
 		if kind < 0.17:
 			tall.append(_prop_tree.bind(c, p, r.randf_range(26, 42), r.randf() < 0.45))
@@ -755,8 +891,10 @@ func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 			_prop_rock(c, p, r.randf_range(10, 20))
 		elif kind < 0.28:
 			_prop_mushrooms(c, p, r)
-		elif kind < 0.30:
+		elif kind < 0.29:
 			_prop_sign(c, p)
+		elif kind < 0.30:
+			_prop_gnome(c, p, r)
 		# More scenery (owner 2026-12-12: more sprites and decorations
 		# around the green): balloons, benches, lamps, flower beds, picnics.
 		elif kind < 0.35:
@@ -765,6 +903,7 @@ func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 			_prop_bench(c, p, r.randf() < 0.5)
 		elif kind < 0.41:
 			top.append(_prop_lamp.bind(c, p))
+			scenery.lamps.append(p)
 		elif kind < 0.45:
 			_prop_flowerbed(c, p, r)
 		elif kind < 0.47:
@@ -779,8 +918,347 @@ func _draw_decor(c: CanvasItem, poly: PackedVector2Array) -> void:
 				var q := p + Vector2(r.randf_range(-8, 8), r.randf_range(-8, 8))
 				Art.disc(c, q, 3.0, col)
 				Art.disc(c, q, 1.2, Color("ffcc33"))
+		if gap > keep + 30.0:
+			scenery.spots.append(p)   # where butterflies may wander
 	for f in tall + top:
 		(f as Callable).call()
+
+## World rectangle the field shows (the course is centred, the rest is scenery).
+func _view_rect() -> Rect2:
+	if field == null or field.size.x <= 1.0:
+		return Rect2(0, 0, MgEngine.W, MgEngine.H)
+	var g := _geom()
+	return Rect2(-g.o / g.k, field.size / g.k)
+
+func _wall_gap(p: Vector2) -> float:
+	var gap := INF
+	for sg in engine.segs:
+		gap = minf(gap, p.distance_to(Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])))
+	return gap
+
+static func _in_taken(p: Vector2, taken: Array, pad: float) -> bool:
+	for t_ in taken:
+		if p.distance_to(t_[0]) < float(t_[1]) + pad:
+			return true
+	return false
+
+## The path round the course: Front 9 pale gravel edged with flowers, Back 9 warm flagstones with
+## lantern posts, Garden 9 gravel inside a clipped hedge dotted with roses.
+func _draw_border(c: CanvasItem, poly: PackedVector2Array, nine: int, r: RandomNumberGenerator) -> void:
+	var outer := Geometry2D.offset_polygon(poly, WALL_T + BORDER, Geometry2D.JOIN_MITER)
+	if outer.is_empty():
+		return
+	var ring: PackedVector2Array = outer[0]
+	if nine == 2:
+		var hedge := Geometry2D.offset_polygon(poly, WALL_T + BORDER + HEDGE, Geometry2D.JOIN_ROUND)
+		if not hedge.is_empty():
+			var hp: PackedVector2Array = hedge[0]
+			var sh := PackedVector2Array()
+			for p in hp:
+				sh.append(p + Vector2(6, 9))
+			c.draw_colored_polygon(sh, Color(0, 0, 0, 0.3))
+			c.draw_colored_polygon(hp, Color("1e5a26"))
+			_ring_dots(c, hp, 13.0, Color("2f7a33"), 9.0, Vector2(-2, -2))
+			_ring_dots(c, hp, 13.0, Color("49983f"), 4.0, Vector2(-4, -5))
+			# roses tucked in the hedge
+			var cols := [Color("ff4f6d"), Color("ffffff"), Color("ff9ec4")]
+			var step := 0
+			for i in hp.size():
+				var a := hp[i]
+				var b := hp[(i + 1) % hp.size()]
+				var m := int(a.distance_to(b) / 46.0)
+				for j in m:
+					var q := a.lerp(b, (j + 0.5) / maxf(1.0, m)) + Vector2(r.randf_range(-4, 4), r.randf_range(-4, 4))
+					Art.disc(c, q, 4.5, cols[step % cols.size()])
+					Art.disc(c, q, 1.6, Color(1, 1, 0.6))
+					step += 1
+	var tint: Color = [Color(0.95, 0.93, 0.88), Color(0.98, 0.78, 0.62), Color(0.92, 0.9, 0.86)][nine]
+	var under := PackedVector2Array()
+	for p in ring:
+		under.append(p + Vector2(3, 4))
+	c.draw_colored_polygon(under, Color(0, 0, 0, 0.18))
+	if nine == 1:
+		c.draw_colored_polygon(ring, tint, _uv(ring, 80.0), Art.tex("stone"))
+		c.draw_colored_polygon(ring, Color(0.5, 0.32, 0.15, 0.18))
+	else:
+		c.draw_colored_polygon(ring, tint, _uv(ring, 64.0), Art.tex("sand"))
+		c.draw_colored_polygon(ring, Color(0.55, 0.55, 0.5, 0.35))
+	var edge := ring.duplicate()
+	edge.append(ring[0])
+	c.draw_polyline(edge, Color(0.25, 0.2, 0.12, 0.55), 3.0)
+	if nine == 0:
+		var cols0 := [Color("ffd93a"), Color("ff7ab0"), Color("ffffff"), Color("b48cff")]
+		var k := 0
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var m := int(a.distance_to(b) / 24.0)
+			var out_n := (b - a).orthogonal().normalized()
+			if Geometry2D.is_point_in_polygon((a + b) / 2.0 + out_n * 4.0, ring):
+				out_n = -out_n
+			for j in m:
+				var q := a.lerp(b, (j + 0.5) / maxf(1.0, m)) + out_n * 7.0
+				Art.disc(c, q, 6.0, Color("2f7330"))
+				Art.disc(c, q + Vector2(-1, -1), 3.6, cols0[k % cols0.size()])
+				Art.disc(c, q + Vector2(-1, -1), 1.3, Color("ffcc33"))
+				k += 1
+	elif nine == 1:
+		# lantern posts at the path's corners (they glow at night: _draw_glow)
+		for i in ring.size():
+			var q := ring[i]
+			Art.disc(c, q + Vector2(5, 7), 9.0, Color(0, 0, 0, 0.35), true)
+			Art.disc(c, q, 7.5, Color("2e2e33"))
+			Art.disc(c, q, 5.0, Color("ffd98a"))
+			Art.disc(c, q + Vector2(-1.5, -1.5), 1.8, Color.WHITE)
+			scenery.lamps.append(q)
+
+## Round blobs along a closed outline (the hedge's leafy edge).
+func _ring_dots(c: CanvasItem, pts: PackedVector2Array, step: float, col: Color, rad: float, off: Vector2) -> void:
+	for i in pts.size():
+		var a := pts[i]
+		var b := pts[(i + 1) % pts.size()]
+		var m := maxi(1, int(a.distance_to(b) / step))
+		for j in m:
+			Art.disc(c, a.lerp(b, float(j) / m) + off, rad, col)
+
+## Up to three set pieces, each in the biggest clearing left (a grid search), never two alike.
+func _place_set_pieces(c: CanvasItem, view: Rect2, keep: float, nine: int, r: RandomNumberGenerator, taken: Array, tall: Array) -> void:
+	var kinds: Array = [["pond", "roundabout", "gazebo", "cart", "tree"], ["clubhouse", "fountain", "cart", "tree", "pond"],
+		["fountain", "gazebo", "roundabout", "pond", "tree"]][nine]
+	var start := r.randi() % kinds.size()
+	var inner := view.grow(-24.0)
+	for n in 3:
+		var best := Vector2.ZERO
+		var best_room := 0.0
+		var y := inner.position.y
+		while y < inner.end.y:
+			var x := inner.position.x
+			while x < inner.end.x:
+				var p := Vector2(x, y)
+				if not Geometry2D.is_point_in_polygon(p, engine.poly):
+					var room := _wall_gap(p) - keep
+					for t_ in taken:
+						room = minf(room, p.distance_to(t_[0]) - float(t_[1]) - 12.0)
+					if room > best_room:
+						best_room = room
+						best = p
+				x += 24.0
+			y += 24.0
+		if best_room < 46.0:
+			return
+		var rad := minf(best_room, 110.0)
+		taken.append([best, rad])
+		var kind: String = kinds[(start + n) % kinds.size()]
+		match kind:
+			"pond":
+				_piece_pond(c, best, rad, r)
+			"fountain":
+				_piece_fountain(c, best, rad)
+			"roundabout":
+				_piece_roundabout(c, best, rad, r)
+			"gazebo":
+				tall.append(_piece_gazebo.bind(c, best, rad))
+			"cart":
+				_piece_cart(c, best, rad, r)
+			"clubhouse":
+				tall.append(_piece_clubhouse.bind(c, best, rad))
+			_:
+				tall.append(_piece_big_tree.bind(c, best, rad))
+
+## A little pond: reeds, lily pads, a stone edge; two ducks paddle on it (ambient).
+func _piece_pond(c: CanvasItem, p: Vector2, rad: float, r: RandomNumberGenerator) -> void:
+	var rx := rad * 0.92
+	var ry := rad * 0.68
+	var pts := PackedVector2Array()
+	var stones := PackedVector2Array()
+	for i in 24:
+		var a := TAU * i / 24.0
+		var wob := 1.0 + 0.08 * sin(a * 3.0 + float(r.randi() % 7))
+		pts.append(p + Vector2(cos(a) * rx, sin(a) * ry) * wob)
+	for q in pts:
+		stones.append(p + (q - p) * 1.1)
+	c.draw_colored_polygon(stones, Color("8b8f86"))
+	_ring_dots(c, stones, 10.0, Color("a7ab9f"), 5.5, Vector2.ZERO)
+	c.draw_colored_polygon(pts, Color.WHITE, _uv(pts, 90.0), Art.tex("water"))
+	var deep := PackedVector2Array()
+	for q in pts:
+		deep.append(p + (q - p) * 0.6)
+	c.draw_colored_polygon(deep, Color(0.0, 0.1, 0.3, 0.18))
+	for i in 5:   # lily pads
+		var a := r.randf() * TAU
+		var q := p + Vector2(cos(a) * rx, sin(a) * ry) * r.randf_range(0.3, 0.75)
+		var s := r.randf_range(7, 11)
+		Art.disc(c, q, s, Color("3d8a3a"))
+		Art.disc(c, q + Vector2(-s * 0.2, -s * 0.2), s * 0.6, Color("58a850"))
+		if i % 2 == 0:
+			Art.disc(c, q + Vector2(s * 0.3, -s * 0.1), 3.5, Color("ffb3d1"))
+	for i in 6:   # reeds on the far bank
+		var a := lerpf(PI * 1.1, PI * 1.6, i / 5.0)
+		var q := p + Vector2(cos(a) * rx * 1.08, sin(a) * ry * 1.08)
+		c.draw_line(q, q + Vector2(r.randf_range(-3, 3), -16), Color("4f7a2a"), 2.5)
+		c.draw_rect(Rect2(q + Vector2(-2, -20), Vector2(4, 8)), Color("6b4423"))
+	scenery.ponds.append([p, Vector2(rx, ry)])
+
+## A stone fountain: round basin, water, a pedestal; the spray moves (ambient).
+func _piece_fountain(c: CanvasItem, p: Vector2, rad: float) -> void:
+	var s := minf(rad * 0.75, 70.0)
+	Art.disc(c, p + Vector2(6, 9), s * 1.08, Color(0, 0, 0, 0.35), true)
+	# paving round it
+	Art.disc(c, p, s * 1.25, Color("cbbfa6"))
+	Art.disc(c, p, s * 1.25, Color(0.4, 0.3, 0.2, 0.12))
+	Art.disc(c, p, s, Color("9a9488"))
+	Art.disc(c, p, s * 0.86, Color("5fa8d8"))
+	Art.disc(c, p + Vector2(-s * 0.2, -s * 0.2), s * 0.5, Color(1, 1, 1, 0.18), true)
+	Art.disc(c, p, s * 0.3, Color("b5ad9e"))
+	Art.disc(c, p, s * 0.2, Color("8fd0f2"))
+	scenery.fountains.append([p, s])
+
+## A round flower bed in rings of colour round a little tree.
+func _piece_roundabout(c: CanvasItem, p: Vector2, rad: float, r: RandomNumberGenerator) -> void:
+	var s := minf(rad * 0.85, 80.0)
+	Art.disc(c, p + Vector2(4, 6), s * 1.05, Color(0, 0, 0, 0.25), true)
+	Art.disc(c, p, s, Color("e2d2b0"))
+	Art.disc(c, p, s * 0.9, Color("5a3a22"))
+	var rings := [Color("ff4f6d"), Color("ffd93a"), Color("b48cff"), Color("ffffff")]
+	var off := r.randi() % rings.size()
+	for k in 3:
+		var rr := s * (0.78 - k * 0.22)
+		var m := int(TAU * rr / 9.0)
+		for i in m:
+			var a := TAU * i / m + k * 0.3
+			var q := p + Vector2(cos(a), sin(a)) * rr
+			Art.disc(c, q, 5.0, Color("2f7330"))
+			Art.disc(c, q, 3.5, rings[(k + off) % rings.size()])
+	_prop_tree(c, p + Vector2(0, s * 0.1), s * 0.32, false)
+
+## A white gazebo from above: an eight-sided shingled roof with a finial.
+func _piece_gazebo(c: CanvasItem, p: Vector2, rad: float) -> void:
+	var s := minf(rad * 0.8, 72.0)
+	var oct := PackedVector2Array()
+	var sh := PackedVector2Array()
+	for i in 8:
+		var a := TAU * (i + 0.5) / 8.0
+		oct.append(p + Vector2(cos(a), sin(a)) * s)
+		sh.append(p + Vector2(cos(a), sin(a)) * s + Vector2(12, 16))
+	c.draw_colored_polygon(sh, Color(0, 0, 0, 0.32))
+	Art.disc(c, p, s * 1.15, Color("d8ccb4"))   # deck
+	c.draw_colored_polygon(oct, Color(0.85, 0.42, 0.38), _uv(oct, 48.0), Art.tex("roof"))
+	# ridges from each corner to the top, lit on the left
+	var lines := PackedVector2Array()
+	for i in 8:
+		lines.append_array([oct[i], p])
+	c.draw_multiline(lines, Color(1, 1, 1, 0.55), 2.0)
+	var right := PackedVector2Array([p, oct[7], oct[0], oct[1], oct[2]])
+	c.draw_colored_polygon(right, Color(0, 0, 0.1, 0.15))
+	var edge := oct.duplicate()
+	edge.append(oct[0])
+	c.draw_polyline(edge, Color("f4efe4"), 3.0)
+	Art.disc(c, p, 6.0, Color("f4efe4"))
+	Art.disc(c, p + Vector2(-1.5, -1.5), 2.5, Color.WHITE)
+
+## A golf cart parked on a little patch of path: white canopy, seats, wheels peeking out.
+func _piece_cart(c: CanvasItem, p: Vector2, rad: float, r: RandomNumberGenerator) -> void:
+	var s := minf(rad * 0.6, 44.0)
+	var up := r.randf() < 0.5
+	var sz := Vector2(s * 1.0, s * 1.6) if up else Vector2(s * 1.6, s * 1.0)
+	var o := p - sz / 2.0
+	Art.disc(c, p, s * 1.3, Color("d9c9a1"))
+	c.draw_rect(Rect2(o + Vector2(7, 9), sz), Color(0, 0, 0, 0.3))
+	var wheels := [Vector2(-0.08, 0.12), Vector2(0.92, 0.12), Vector2(-0.08, 0.72), Vector2(0.92, 0.72)]
+	for w in wheels:
+		var q := o + (Vector2(w.x * sz.x, w.y * sz.y) if up else Vector2(w.y * sz.x, w.x * sz.y))
+		c.draw_rect(Rect2(q, Vector2(s * 0.18, s * 0.3) if up else Vector2(s * 0.3, s * 0.18)), Color("26262a"))
+	c.draw_rect(Rect2(o, sz), Color("2d8a4a"))
+	var roof := Rect2(o + sz * 0.08, sz * Vector2(0.84, 0.55) if up else sz * Vector2(0.55, 0.84))
+	c.draw_rect(Rect2(roof.position + Vector2(3, 4), roof.size), Color(0, 0, 0, 0.25))
+	c.draw_rect(roof, Color("f4f1ea"))
+	c.draw_rect(roof, Color("b9b4a8"), false, 2.0)
+	var bag := o + (sz * Vector2(0.5, 0.82) if up else sz * Vector2(0.82, 0.5))
+	Art.disc(c, bag, s * 0.16, Color("c0392b"))
+	for i in 3:   # clubs sticking out of the bag
+		Art.disc(c, bag + Vector2(i - 1, -1) * s * 0.08, s * 0.05, Color("dcdcdc"))
+
+## The clubhouse from above: a pitched roof with a ridge, a chimney and a striped awning.
+func _piece_clubhouse(c: CanvasItem, p: Vector2, rad: float) -> void:
+	var s := minf(rad * 0.85, 84.0)
+	var rect := Rect2(p - Vector2(s, s * 0.7), Vector2(s * 2.0, s * 1.4))
+	c.draw_rect(Rect2(rect.position + Vector2(12, 16), rect.size), Color(0, 0, 0, 0.32))
+	var mid := rect.position.y + rect.size.y / 2.0
+	var top_half := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), Vector2(rect.end.x, mid), Vector2(rect.position.x, mid)])
+	var bot_half := PackedVector2Array([Vector2(rect.position.x, mid), Vector2(rect.end.x, mid), rect.end, Vector2(rect.position.x, rect.end.y)])
+	c.draw_colored_polygon(top_half, Color(0.95, 0.55, 0.45), _uv(top_half, 48.0), Art.tex("roof"))
+	c.draw_colored_polygon(bot_half, Color(0.75, 0.4, 0.33), _uv(bot_half, 48.0), Art.tex("roof"))
+	c.draw_line(Vector2(rect.position.x, mid), Vector2(rect.end.x, mid), Color("5a2a1e"), 4.0)
+	c.draw_rect(rect, Color("5a2a1e"), false, 2.5)
+	var ch := Rect2(rect.position + Vector2(rect.size.x * 0.72, rect.size.y * 0.12), Vector2(14, 14))
+	c.draw_rect(Rect2(ch.position + Vector2(4, 5), ch.size), Color(0, 0, 0, 0.3))
+	c.draw_rect(ch, Color("8a5a46"))
+	c.draw_rect(ch.grow(-3), Color("2a1a14"))
+	# awning over the door, striped
+	var aw := Rect2(Vector2(p.x - s * 0.45, rect.end.y), Vector2(s * 0.9, 14))
+	for i in 6:
+		c.draw_rect(Rect2(aw.position + Vector2(aw.size.x * i / 6.0, 0), Vector2(aw.size.x / 6.0, aw.size.y)), Color("2d8a4a") if i % 2 == 0 else Color("f4f1ea"))
+	c.draw_rect(aw, Color(0, 0, 0, 0.3), false, 1.5)
+
+## One great shade tree whose canopy spills its shadow over the grass.
+func _piece_big_tree(c: CanvasItem, p: Vector2, rad: float) -> void:
+	var s := minf(rad * 0.8, 74.0)
+	Art.disc(c, p + Vector2(s * 0.35, s * 0.45), s * 1.15, Color(0, 0, 0, 0.32), true)
+	var blobs := [Vector2(0, 0), Vector2(-0.45, -0.2), Vector2(0.42, -0.25), Vector2(-0.25, 0.4), Vector2(0.35, 0.35), Vector2(0, -0.5)]
+	for b in blobs:
+		Art.disc(c, p + b * s, s * 0.62, Color("1f5a24"))
+	for b in blobs:
+		Art.disc(c, p + b * s + Vector2(-s * 0.08, -s * 0.1), s * 0.45, Color("2f7a2e"))
+	for b in blobs:
+		Art.disc(c, p + b * s + Vector2(-s * 0.18, -s * 0.22), s * 0.2, Color("63b04a"))
+
+## A wooden sign near the tee: the hole number and its par.
+func _place_hole_sign(c: CanvasItem, view: Rect2, keep: float, taken: Array, top: Array) -> void:
+	var tee := Vector2(engine.hole.tee[0], engine.hole.tee[1])
+	var best := Vector2.INF
+	var best_d := INF
+	var inner := view.grow(-40.0)
+	for i in 48:
+		var a := TAU * i / 48.0
+		for dd in [keep + 30.0, keep + 60.0, keep + 100.0]:
+			# march out from the tee until we're outside the wall, then dd further
+			var dir := Vector2(cos(a), sin(a))
+			var p := tee
+			var steps := 0
+			while Geometry2D.is_point_in_polygon(p, engine.poly) and steps < 80:
+				p += dir * 12.0
+				steps += 1
+			p += dir * dd
+			if not inner.has_point(p) or _wall_gap(p) < keep + 22.0 or _in_taken(p, taken, 40.0):
+				continue
+			var d := p.distance_to(tee)
+			if d < best_d:
+				best_d = d
+				best = p
+	if best == Vector2.INF:
+		return
+	taken.append([best, 48.0])
+	top.append(_prop_hole_sign.bind(c, best))
+
+func _prop_hole_sign(c: CanvasItem, p: Vector2) -> void:
+	var w := 78.0
+	var h := 50.0
+	var board := Rect2(p - Vector2(w / 2.0, h), Vector2(w, h))
+	c.draw_rect(Rect2(p + Vector2(-3, -6), Vector2(6, 16)), Color("4a3018"))
+	c.draw_rect(Rect2(board.position + Vector2(6, 8), board.size), Color(0, 0, 0, 0.3))
+	c.draw_texture_rect(Art.tex("wood"), board, true, Color(1.1, 1.0, 0.9))
+	c.draw_rect(board, Color("3a2412"), false, 3.0)
+	var f := ThemeDB.fallback_font
+	c.draw_string(f, board.position + Vector2(0, 22), tr("Hole %d") % (engine.index + 1), HORIZONTAL_ALIGNMENT_CENTER, w, 17, Color("fff4dc"))
+	c.draw_string(f, board.position + Vector2(0, 42), tr("Par %d") % engine.par(), HORIZONTAL_ALIGNMENT_CENTER, w, 15, Color("ffd98a"))
+
+## A garden gnome: red hat, white beard, blue coat (from above, a little tilted).
+func _prop_gnome(c: CanvasItem, p: Vector2, r: RandomNumberGenerator) -> void:
+	Art.disc(c, p + Vector2(4, 6), 9.0, Color(0, 0, 0, 0.3), true)
+	Art.disc(c, p + Vector2(0, 3), 7.5, Color("3a6fd8") if r.randf() < 0.5 else Color("2d8a4a"))
+	Art.disc(c, p + Vector2(0, 1), 5.0, Color("f4f1ea"))
+	Art.disc(c, p + Vector2(0, -3), 4.0, Color("f2c9a0"))
+	c.draw_colored_polygon(PackedVector2Array([p + Vector2(-5, -4), p + Vector2(5, -4), p + Vector2(1, -15)]), Color("e0413f"))
 
 func _prop_bush(c: CanvasItem, p: Vector2, s: float) -> void:
 	Art.disc(c, p + Vector2(5, 7), s * 1.15, Color(0, 0, 0, 0.35), true)
@@ -931,6 +1409,7 @@ func _draw_dynamic() -> void:
 	var h: Dictionary = engine.hole
 	var tt: float = engine.t
 	c.draw_set_transform(o, 0.0, Vector2(k, k))
+	_draw_ambient(c, tt)
 	# Water: two layers drifting apart, a stone kerb round the pond.
 	var wt := Art.tex("water")
 	for w in h.get("water", []):
@@ -1013,6 +1492,11 @@ func _draw_dynamic() -> void:
 		Art.disc(c, trail[i], MgEngine.BALL_R * 0.55, Color(1, 1, 1, 0.05 + 0.3 * i / trail.size()))
 	var bp: Vector2 = engine.ball
 	var r_ := MgEngine.BALL_R
+	if engine.holed and sink_t > 0.0:
+		# the ball drops in: it shrinks into the cup's centre and darkens
+		var u := sink_t / 0.3
+		var sp: Vector2 = engine.cup().lerp(bp, u * 0.5)
+		Art.disc(c, sp, r_ * (0.35 + 0.65 * u), Color(1, 1, 1, 0.35 + 0.65 * u))
 	if not engine.holed:
 		Art.disc(c, bp + Vector2(3, 4), r_ * 1.4, Color(0, 0, 0, 0.45), true)
 		if players > 1:
@@ -1042,12 +1526,179 @@ func _draw_dynamic() -> void:
 			var mr := Rect2(bp + Vector2(24, -40), Vector2(10, 80))
 			c.draw_rect(mr.grow(2), Color(0, 0, 0, 0.5))
 			c.draw_rect(Rect2(Vector2(mr.position.x, mr.end.y - mr.size.y * power), Vector2(mr.size.x, mr.size.y * power)), pc)
+	_draw_fx(c)
 	c.draw_set_transform(Vector2.ZERO)
 	if not pulling and phase == "aim" and engine.strokes == 0 and pos_in_course == 0 and cur == 0:
 		var sp: Vector2 = o + bp * k
 		c.draw_string(ThemeDB.fallback_font, sp + Vector2(-160, 50 * k), tr("Pull back and let go"), HORIZONTAL_ALIGNMENT_CENTER, 320, 20, Color.WHITE)
 	if banner_t > 0.0:
-		HomeKit.glow_text(c, Vector2(c.size.x / 2.0, c.size.y * 0.42), banner, int(clampf(c.size.x / 15.0, 24, 44)), col.lerp(Color.WHITE, 0.3))
+		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - banner_age / 0.18) * sin(minf(banner_age / 0.18, 1.0) * PI)
+		var fade := clampf(banner_t / 0.25, 0.0, 1.0)
+		var bc: Color = col.lerp(Color.WHITE, 0.3)
+		bc.a = fade
+		HomeKit.glow_text(c, Vector2(c.size.x / 2.0, c.size.y * 0.42), banner, int(clampf(c.size.x / 15.0, 24, 44) * pop), bc)
+
+
+# ---------- effects (look pass 2026-12-14) ----------
+# Cheap on phones: every particle is one textured rect (Art.disc), capped at FX_MAX; rings are a few
+# arcs at most. Reduce motion (Settings) keeps the sounds and the banner, drops the particles.
+
+const FX_MAX := 90
+
+func _fx_on() -> bool:
+	var st = get_node_or_null("/root/Settings")
+	return not (st != null and "reduce_motion" in st and bool(st.get("reduce_motion")))
+
+func _burst(p: Vector2, n: int, col: Color, speed: float, size: float) -> void:
+	if not _fx_on():
+		return
+	for i in n:
+		if fx.size() >= FX_MAX:
+			fx.pop_front()
+		var a := randf() * TAU
+		var v := Vector2(cos(a), sin(a)) * speed * randf_range(0.4, 1.0)
+		var life := randf_range(0.25, 0.5)
+		fx.append({"p": p, "v": v, "life": life, "max": life, "col": col, "size": size * randf_range(0.7, 1.3)})
+
+## Confetti over the cup: many colours, slower, longer, drifting down the screen a little.
+func _confetti(p: Vector2, n: int) -> void:
+	if not _fx_on():
+		return
+	var cols := [Color("ff4f6d"), Color("ffd93a"), Color("4fc3f7"), Color("7dff3a"), Color("ff7ab0"), Color.WHITE]
+	for i in n:
+		if fx.size() >= FX_MAX:
+			fx.pop_front()
+		var a := randf() * TAU
+		var v := Vector2(cos(a), sin(a)) * randf_range(60.0, 220.0) + Vector2(0, -60)
+		var life := randf_range(0.7, 1.2)
+		fx.append({"p": p, "v": v, "life": life, "max": life, "col": cols[i % cols.size()], "size": randf_range(3.0, 5.0), "fall": true})
+
+func _ring(p: Vector2, r: float, col: Color, life: float) -> void:
+	if not _fx_on() or rings.size() > 6:
+		return
+	rings.append({"p": p, "t": life, "max": life, "col": col, "r": r})
+
+func _step_fx(delta: float) -> void:
+	var i := 0
+	while i < fx.size():
+		var f: Dictionary = fx[i]
+		f.life -= delta
+		if f.life <= 0.0:
+			fx.remove_at(i)
+			continue
+		f.p += f.v * delta
+		f.v *= 1.0 - minf(1.0, delta * (2.5 if f.has("fall") else 5.0))
+		if f.has("fall"):
+			f.v.y += 160.0 * delta
+		i += 1
+	i = 0
+	while i < rings.size():
+		rings[i].t -= delta
+		if rings[i].t <= 0.0:
+			rings.remove_at(i)
+		else:
+			i += 1
+
+func _draw_fx(c: CanvasItem) -> void:
+	for f in fx:
+		var u: float = f.life / f.max
+		var col: Color = f.col
+		col.a = u
+		Art.disc(c, f.p, f.size * (0.6 + 0.4 * u), col)
+	for rg in rings:
+		var u: float = 1.0 - rg.t / rg.max
+		var col: Color = rg.col
+		col.a = 1.0 - u
+		c.draw_arc(rg.p, rg.r + u * 34.0, 0.0, TAU, 28, col, 3.0 * (1.0 - u) + 1.0)
+
+## Life round the course (world units, in the dynamic layer): ducks paddling, fountain spray,
+## butterflies by day, drifting petals, now and then a bird's shadow sliding over.
+func _draw_ambient(c: CanvasItem, tt: float) -> void:
+	if scenery.is_empty():
+		return
+	var night := skin == "voodoo"
+	for pd in scenery.get("ponds", []):
+		var p: Vector2 = pd[0]
+		var rr: Vector2 = pd[1]
+		for d in 2:
+			var a := tt * (0.18 + d * 0.07) + d * 2.6
+			var q := p + Vector2(cos(a) * rr.x * 0.5, sin(a) * rr.y * 0.45)
+			var head := Vector2(-sin(a), cos(a)) * 7.0
+			Art.disc(c, q - head * 1.6, 5.0, Color(1, 1, 1, 0.25), true)   # wake
+			Art.disc(c, q, 7.0, Color("f4f1ea") if d == 0 else Color("8a6a46"))
+			Art.disc(c, q + head, 4.0, Color("2d8a4a") if d == 1 else Color("f4f1ea"))
+			Art.disc(c, q + head * 1.6, 2.0, Color("ffae2b"))
+	for fn in scenery.get("fountains", []):
+		var p: Vector2 = fn[0]
+		var s: float = fn[1]
+		var pulse := 0.5 + 0.5 * sin(tt * 3.0)
+		Art.disc(c, p, s * (0.42 + 0.06 * pulse), Color(1, 1, 1, 0.22), true)
+		var drops := PackedVector2Array()
+		for i in 10:
+			var a := TAU * i / 10.0 + tt * 0.6
+			var u := fmod(tt * 1.4 + i * 0.37, 1.0)
+			var q := p + Vector2(cos(a), sin(a)) * s * (0.2 + 0.5 * u)
+			drops.append_array([q, q + Vector2(cos(a), sin(a)) * 3.0])
+		c.draw_multiline(drops, Color(0.85, 0.95, 1.0, 0.8), 2.0)
+	var spots: Array = scenery.get("spots", [])
+	if not spots.is_empty() and not night:
+		for i in mini(4, spots.size()):
+			var home_: Vector2 = spots[(i * 7) % spots.size()]
+			var q := home_ + Vector2(sin(tt * 0.7 + i * 1.7) * 40.0, cos(tt * 0.5 + i * 2.3) * 26.0)
+			var flap := absf(sin(tt * 14.0 + i))
+			var col: Color = [Color("ffd93a"), Color("ff9ec4"), Color("8fd0f2"), Color("ffffff")][i]
+			Art.disc(c, q + Vector2(-4.0 * flap - 1.0, 0), 3.5 * (0.4 + 0.6 * flap), col)
+			Art.disc(c, q + Vector2(4.0 * flap + 1.0, 0), 3.5 * (0.4 + 0.6 * flap), col)
+			Art.disc(c, q, 1.3, Color("2a1e14"))
+	# petals (day) drifting across on the breeze: one batched multiline
+	if not night:
+		var view := _view_rect()
+		var pet := PackedVector2Array()
+		for i in 12:
+			var x := view.position.x + fposmod(i * 97.0 + tt * (22.0 + i % 3 * 8.0), view.size.x)
+			var y := view.position.y + fposmod(i * 211.0 + tt * 9.0 + sin(tt + i) * 20.0, view.size.y)
+			var q := Vector2(x, y)
+			if not Geometry2D.is_point_in_polygon(q, engine.poly):
+				pet.append_array([q, q + Vector2(3, 1.5)])
+		if pet.size() > 1:
+			c.draw_multiline(pet, Color(1, 0.85, 0.92, 0.7), 2.5)
+	# a bird's shadow crossing every ~16 s
+	var cyc := fmod(tt, 16.0)
+	if cyc < 4.0:
+		var view := _view_rect()
+		var u := cyc / 4.0
+		var q := Vector2(lerpf(view.position.x - 60.0, view.end.x + 60.0, u), view.position.y + view.size.y * (0.25 + 0.5 * fmod(floor(tt / 16.0) * 0.37, 1.0)))
+		var wing := sin(tt * 8.0) * 6.0
+		Art.disc(c, q, 7.0, Color(0, 0, 0, 0.16), true)
+		Art.disc(c, q + Vector2(-12, wing * 0.4), 7.0, Color(0, 0, 0, 0.12), true)
+		Art.disc(c, q + Vector2(12, wing * 0.4), 7.0, Color(0, 0, 0, 0.12), true)
+
+## Skull Mode (night): lamps and lanterns glow, fireflies drift, the cup shines. Additive, untinted.
+func _draw_glow() -> void:
+	if engine.hole.is_empty():
+		return
+	var c := glow
+	var g := _geom()
+	var k: float = g.k
+	c.draw_set_transform(g.o, 0.0, Vector2(k, k))
+	var tt: float = engine.t
+	for i in scenery.get("lamps", []).size():
+		var p: Vector2 = scenery.lamps[i]
+		var fl := 0.85 + 0.15 * sin(tt * 5.0 + i * 1.3)
+		Art.disc(c, p, 46.0 * fl, Color(1.0, 0.75, 0.35, 0.22), true)
+		Art.disc(c, p, 12.0, Color(1.0, 0.9, 0.6, 0.6), true)
+	for fn in scenery.get("fountains", []):
+		Art.disc(c, fn[0], float(fn[1]) * 0.9, Color(0.3, 0.6, 1.0, 0.18), true)
+	var cp: Vector2 = engine.cup()
+	Art.disc(c, cp, 40.0 + 6.0 * sin(tt * 2.0), Color(0.5, 1.0, 0.5, 0.16), true)
+	var spots: Array = scenery.get("spots", [])
+	for i in mini(10, spots.size()):
+		var home_: Vector2 = spots[(i * 5) % spots.size()]
+		var q := home_ + Vector2(sin(tt * 0.6 + i * 2.1) * 50.0, cos(tt * 0.45 + i * 1.3) * 36.0)
+		var blink := maxf(0.0, sin(tt * 2.2 + i * 1.9))
+		Art.disc(c, q, 10.0, Color(0.75, 1.0, 0.35, 0.35 * blink), true)
+		Art.disc(c, q, 2.2, Color(0.9, 1.0, 0.6, 0.9 * blink))
+	c.draw_set_transform(Vector2.ZERO)
 
 ## The aim line: straight from the ball, bent once off the first wall or block it meets.
 func _aim_path(from: Vector2, dir: Vector2, reach: float) -> PackedVector2Array:
@@ -1157,14 +1808,26 @@ func _load_saved_game() -> void:
 
 var skin := "classic"
 
-## Classic: a sunny course. Voodoo: the same course by moonlight.
+## Classic: a sunny course. Voodoo: the same course by moonlight, its lamps, lanterns and
+## fireflies glowing (the glow layer is outside the night tint).
 func _set_skin(name_: String) -> void:
 	skin = name_
 	if field:
-		field.modulate = Color(0.55, 0.62, 0.95) if skin == "voodoo" else Color.WHITE
+		var night := Color(0.5, 0.58, 0.95) if skin == "voodoo" else Color.WHITE
+		static_layer.modulate = night
+		dyn.modulate = night
+		glow.visible = skin == "voodoo"
+		curtain.color = Color("060a1c") if skin == "voodoo" else Color("0b1f10")
 
 func _current_skin() -> String:
 	return skin
+
+func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> void:
+	var m = get_node_or_null("/root/Music")
+	if m == null:
+		return
+	if what == "play":
+		m.play(style, self, index, fade)
 
 func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")

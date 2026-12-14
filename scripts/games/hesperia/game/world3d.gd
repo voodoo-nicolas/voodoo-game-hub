@@ -978,8 +978,7 @@ func _build_people() -> void:
 		_hero.queue_free()
 		_hero = null
 		return
-	_hero.sword = _hero.hold("Sword_Bronze", "hand_r", Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)).scaled(Vector3(0.75, 0.75, 0.75)), Vector3(0.0, 0.09, 0.03)))
-	_hero.shield = _hero.hold("Shield_Wooden", "lowerarm_l", Transform3D(Basis.from_euler(Vector3(0.0, 0.0, PI * 0.5)).scaled(Vector3(0.8, 0.8, 0.8)), Vector3(-0.06, 0.16, 0.0)))
+	_hero.arm()
 	_hero.face_now(_yaw_of(Vector2(player.facing)))
 	_was = {"sword": player.sword_t, "invuln": player.invuln, "item": player.item_t, "dead": player.dead}
 	for n in area.def.get("npcs", []):
@@ -1053,7 +1052,7 @@ func _sync_people(dt: float) -> void:
 		var mark: Label3D = e[2]
 		mark.visible = near
 		if near:
-			mark.position = who.position + Vector3(0.0, 1.95 * who.scale.y + 0.04 * sin(_t * 5.0), 0.0)
+			mark.position = who.position + Vector3(0.0, who.top + 0.15 + 0.04 * sin(_t * 5.0), 0.0)
 	# monsters that have a kit model (MONSTERS); the rest stay sprites
 	for c in area.get_children():
 		if c is Node2D and c.get("style") != null and MONSTERS.has(String(c.get("id"))) and not _bats.has(c.get_instance_id()):
