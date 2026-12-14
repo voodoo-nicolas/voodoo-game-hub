@@ -146,3 +146,15 @@ Engine test for all nine: `tools/test_new_games_2026_11.gd` (pure engines, no sa
 - A tagged enemy is a small arrow on the radar pointing the way he faces (`_radar_arrow`): yellow = hostile, not searching; red with a ring = searching (suspicious / alerted / in cover); fast pulsing red = combat (he has found you and shoots). Trucks can be tagged (orange "Vehicle"), like drums, generators and the lookout.
 - New stat "Targets tagged" (each new tag, saved at the contract's end) and the 🏷 Spotter medal (100).
 - Denser: +2/+3/+4 enemies per level over the contract table and two more patrols (`reset`); valley detail 260 items (was 150) with new parked cars and small sheds (`detail_items`, still kept out of every line of sight); more trees in the Alpine forest and the jungle canopy; more grass tufts.
+
+## Archery Master (`archery`, Action; menus + look pass 2026-12-14)
+Portrait. Engine `archery_engine.gd` (duel / bingo / rush; `to_dict` / `from_dict` since 2026-12-14), scene
+`archery_game.gd` over the owner's art (`blank.jpg` range, `target.jpg` close-up, `title.png`). Menus on the
+carousel standard, stock tier (`archery_carousel.gd`, `games/archery/MENU_MAP.md`): Landing PLAY (last way /
+Resume) + MODES (VS BOT -> LEVEL, 2 PLAYERS, BINGO, RUSH) + 🏆 ⚙ + footer. The old Landing `archery_menu.gd`
+is kept, unused. Matches save on leaving (`user://archery_save.json`, device only; stats + bows sync via the kit,
+`NO_CLOUD_SAVE`). Atmosphere shared by menus and range: `archery_fx.gd` (clouds drifting with the wind, sun
+shafts, birds, pollen / Skull fireflies, vignette; Reduce effects stills them). Hits: wood chips, shake, flash,
+quivering shaft, string snap; close-up is feathered on every screen (`MIRROR_COVER` off: mirrored copies showed
+as ghost boards). Music: library `calm`. Tests: `tools/test_archery.gd` (incl. save / resume), shots:
+`tools/shot_archery.gd`. Not phone-tested.
