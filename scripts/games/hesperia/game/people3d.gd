@@ -5,7 +5,7 @@ extends Node3D
 ## - villagers and gods are Quaternius Ultimate Animated Character people, recoloured per person by material
 ##   name (Skin, Hair, Face = the eyes, Shirt / Clothes / Armor...), animated by folk_anims.res.
 ## Models: games/hesperia/models/toons (tools/hesperia_toons.gd). The older realistic people (models/chars,
-## tools/hesperia_models.py + hesperia_anims.gd) are no longer used.
+## tools/hesperia_models.py + hesperia_anims.gd) were taken out of the repo on 2026-12-14.
 ## A look = {"kind": "kay" | "folk", "model": file name, "tint": {material name: Color}, "size": float,
 ##           "idle": animation name}.
 

@@ -11404,39 +11404,6 @@
    "processed_by": "unchanged (copied by tools/hesperia_models.py); colours converted from linear to sRGB when loaded (game/world3d.gd)"
   },
   {
-   "file": "games/hesperia/models/chars/",
-   "what": "Hesperia 3D people: peasant and ranger outfits, male and female (Male_/Female_Peasant, Male_/Female_Ranger .gltf + .bin, T_Peasant / T_Ranger_BaseColor.png)",
-   "source": "Modular Character Outfits - Fantasy [Standard] (owner's copy D:/Dev/3d/quaternius/modularcharacteroutfitsfantasy)",
-   "author": "Quaternius",
-   "licence": "CC0 1.0",
-   "proof": "media/licenses/models/quaternius_CC0.txt",
-   "date": "2026-12-13",
-   "url": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
-   "processed_by": "tools/hesperia_models.py: base-colour sheets only, shrunk from 4096 to 1024 px; normal / ORM sheets left out"
-  },
-  {
-   "file": "games/hesperia/models/chars/",
-   "what": "Hesperia 3D people: bodies (head, hands), eyes, hair and beard (Superhero_Male_/Female_FullBody, Hair_Long, Hair_Buns, Hair_SimpleParted, Hair_Buzzed, Hair_Beard .gltf + .bin, T_Superhero_*, T_Hair_*, T_Eye_Brown.png)",
-   "source": "Universal Base Characters [Standard] (owner's copy D:/Dev/3d/quaternius/universalbasecharacters)",
-   "author": "Quaternius",
-   "licence": "CC0 1.0",
-   "proof": "media/licenses/models/quaternius_CC0.txt",
-   "date": "2026-12-13",
-   "url": "https://quaternius.com/packs/universalbasecharacters.html",
-   "processed_by": "tools/hesperia_models.py: light-skin base-colour sheets shrunk to 512 px (saved under the names the models ask for); hair sheets turned light grey so the game can tint them; the game shows only head and forearms / hands (game/people3d.gd)"
-  },
-  {
-   "file": "games/hesperia/models/chars/anims.res",
-   "what": "Hesperia 3D people: 14 animations (idle, walk, jog, talk, hit, death, spell, sit, sword idle, two sword swings, shield, folded arms, consume)",
-   "source": "Universal Animation Library [Standard] (D:/Dev/Sprites/quaternius) and Universal Animation Library 2 [Standard] (D:/Dev/3d/quaternius/universalanimationlibrary2)",
-   "author": "Quaternius",
-   "licence": "CC0 1.0",
-   "proof": "media/licenses/models/quaternius_CC0.txt",
-   "date": "2026-12-13",
-   "url": "https://quaternius.com/packs/universalanimationlibrary.html , https://quaternius.com/packs/universalanimationlibrary2.html",
-   "processed_by": "tools/hesperia_anims.gd: 14 of the animations, rotations only (hip height scaled to the outfit body), finger tracks left out"
-  },
-  {
    "file": "games/hesperia/models/toons/",
    "what": "Hesperia 3D hero (cartoon look): KayKit Ranger (male) and Rogue (female), one-handed sword, round shield (Ranger, Rogue, sword_1handed, shield_round .scn with their colour sheets inside)",
    "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/Dev/3d/kaykit/adventurers)",
@@ -11479,17 +11446,6 @@
    "date": "2026-12-13",
    "url": "https://quaternius.com/packs/animatedmonster.html",
    "processed_by": "unchanged"
-  },
-  {
-   "file": "games/hesperia/models/",
-   "what": "Hesperia 3D hero's bronze sword and wooden shield (Sword_Bronze, Shield_Wooden .gltf + .bin)",
-   "source": "Fantasy Props MegaKit [Standard] (owner's copy D:/Dev/3d/quaternius/fantasypropsmegakit)",
-   "author": "Quaternius",
-   "licence": "CC0 1.0",
-   "proof": "media/licenses/models/quaternius_CC0.txt",
-   "date": "2026-12-13",
-   "url": "https://quaternius.com/packs/fantasypropsmegakit.html",
-   "processed_by": "tools/hesperia_models.py: base-colour sheets only, 512 px"
   },
   {
    "file": "games/hesperia/models/chars/",
