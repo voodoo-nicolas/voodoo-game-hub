@@ -131,6 +131,26 @@ func fill_circle(c: Vector2, r: float, mat: int = EARTH) -> void:
 	solid.blit_rect_mask(src, hole, Rect2i(0, 0, size, size), dst)
 	_grow_dirty(Rect2i(dst, Vector2i(size, size)))
 
+## Adds a solid block (a headstone).
+func fill_rect(r: Rect2, mat: int = STONE) -> void:
+	var ri := Rect2i(r).intersection(Rect2i(0, 0, w, h))
+	if ri.size.x <= 0 or ri.size.y <= 0:
+		return
+	solid.fill_rect(ri, Color(mat * 64.0 / 255.0, 0, 0, 1))
+	_grow_dirty(ri)
+
+## Adds a straight beam `thick` px wide from a to b (the Coffin Plank).
+func fill_segment(a: Vector2, b: Vector2, thick: float, mat: int = WOOD) -> void:
+	var box := Rect2(a, Vector2.ZERO).expand(b).grow(thick)
+	var ri := Rect2i(box).intersection(Rect2i(0, 0, w, h))
+	var col := Color(mat * 64.0 / 255.0, 0, 0, 1)
+	for y in range(ri.position.y, ri.end.y):
+		for x in range(ri.position.x, ri.end.x):
+			var p := Vector2(x + 0.5, y + 0.5)
+			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) <= thick / 2.0:
+				solid.set_pixel(x, y, col)
+	_grow_dirty(ri)
+
 func _has_stone(c: Vector2, r: float) -> bool:
 	for i in 10:
 		var a := TAU * float(i) / 10.0
