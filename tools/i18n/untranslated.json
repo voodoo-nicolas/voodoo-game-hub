@@ -801,6 +801,7 @@
   "scripts\\games\\water_flow\\menu_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
@@ -884,6 +885,8 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\sky_archers\\menu_carousel.gd",
+  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
@@ -991,6 +994,9 @@
  ],
  "Flowers": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Footer": [
+  "scripts\\games\\sky_archers\\sky_archers_carousel.gd"
  ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
@@ -1287,6 +1293,7 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\sky_archers\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
@@ -1397,9 +1404,6 @@
   "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Marzo": [
-  "scripts\\account\\consent_screen.gd"
- ],
- "May": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Mayo": [
@@ -1706,6 +1710,7 @@
  ],
  "Records": [
   "scripts\\games\\evolution\\evolution_carousel.gd",
+  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
   "scripts\\games\\tank_clash\\tank_clash_carousel.gd",
   "scripts\\games\\star_runner\\star_runner_carousel.gd",
   "scripts\\games\\sky_raider\\sky_raider_carousel.gd"
@@ -2725,6 +2730,9 @@
  ],
  "lantern:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
+ ],
+ "level%d": [
+  "scripts\\games\\sky_archers\\sky_archers_carousel.gd"
  ],
  "lfffffooooofAAwwdqqqqttyyqqqqqddwwweeeeeeeeeeeeeeeellfffllllcccieellhhhhhhhooooo": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"

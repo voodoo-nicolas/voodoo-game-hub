@@ -15580,5 +15580,20 @@
  "One last winter hunt.": "Una última cacería de invierno.",
  "Catch %s: %s": "Caza %s: %s",
  "hold: orders": "mantener: órdenes",
- "Mission": "Misión"
+ "Mission": "Misión",
+ "YOU FELL": "CAÍSTE",
+ "SKY HELD!": "¡CIELO DEFENDIDO!",
+ "New arrow: %s": "Flecha nueva: %s",
+ "Jan": "Ene",
+ "Feb": "Feb",
+ "Apr": "Abr",
+ "May": "May",
+ "Jun": "Jun",
+ "Jul": "Jul",
+ "Aug": "Ago",
+ "Sep": "Sep",
+ "Oct": "Oct",
+ "Nov": "Nov",
+ "Dec": "Dic",
+ "⏸ pauses. Leaving keeps your run: PLAY on the menu picks it up at the same wave, coins and arrows.": "⏸ pausa. Si sales, tu partida se guarda: JUGAR en el menú la retoma en la misma oleada, con tus monedas y flechas."
 }
