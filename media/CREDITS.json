@@ -11621,6 +11621,28 @@
    "licence": "CC0 1.0",
    "proof": "media/licenses/models/quaternius_CC0.txt",
    "date": "2026-12-13"
+  },
+  {
+   "file": "games/beached2/models/mix/",
+   "what": "Beached 2 blonde castaway: \"woman Model\" (rigged, Mixamo skeleton): woman.glb and its picture woman_0.png",
+   "source": "Sketchfab, picked by the owner (D:/Dev/3d/woman_model.glb)",
+   "author": "JonatanSantana",
+   "licence": "CC-BY 4.0",
+   "proof": "media/licenses/models/sketchfab_woman_model_CC-BY.txt",
+   "url": "https://sketchfab.com/3d-models/woman-model-8be2aa8fb0374d04a127ed1ee42050b1",
+   "date": "2026-12-14",
+   "processed_by": "tools/beached2_woman.py: clothes repainted torn (sleeves, trouser legs and holes painted as skin, stains), shoes removed, picture halved to 1024 px, shine picture and walk clip dropped"
+  },
+  {
+   "file": "games/beached2/models/mix/mixamo.res",
+   "what": "Beached 2 blonde castaway: 52 animation clips (idles, walking, tasks, swimming, sitting, emotes, dances)",
+   "source": "Mixamo, downloaded by the owner with his Adobe account (D:/Dev/3d/mixamo). NOT in the repo: the baked file exists only on the owner's PC and inside the exported pack",
+   "author": "Adobe (Mixamo)",
+   "licence": "Mixamo terms: royalty-free use inside games; the clips may not be redistributed as files",
+   "proof": "media/licenses/models/mixamo_terms.txt",
+   "url": "https://www.mixamo.com",
+   "date": "2026-12-14",
+   "processed_by": "tools/beached2_mixamo.gd: bone rotations and hip height only, renamed to the model's bones, baked into one library"
   }
  ]
 }

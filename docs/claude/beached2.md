@@ -32,6 +32,14 @@ Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beache
 - `walkable()` = everything inside the wading line except the cave rock; `NORTH_LIMIT` is retired (const kept). Trees and props have no collision.
 - A "Loading..." cover (`_after_cover`) is drawn before the island is built (new island and Resume).
 
+## The blonde castaway: Woman Model + Mixamo (owner 2026-12-14)
+- Look `female5` has `"mix": "woman"`: `_set_mix` in `beached2_castaway.gd` loads `models/mix/woman.glb` + `models/mix/mixamo.res`; if either is missing she is the cartoon blonde (`toon`).
+- **`mixamo.res` is in .gitignore** (Adobe: clips ship in a game, not as files). It exists only in the checkout that baked it: **export Beached 2 only from a checkout that has it**, or the pack ships the cartoon blonde. Rebuild: copy `D:/Dev/3d/mixamo/*.fbx` to `games/beached2/_mixsrc/` (spaces to `_`), import, `godot --headless --script res://tools/beached2_mixamo.gd -- bake`, then DELETE `_mixsrc` (46 MB, would go into the pack).
+- Clips fit directly (same `mixamorig` bones; the model's names carry a number suffix, `plain()` strips it). Rotations + hip height only; travelling clips are held in place (`IN_PLACE`).
+- `MIX_OF`: each game clip name -> several Mixamo clips, one picked at random each time and again whenever a clip ends (owner: "several that can be used interchangeably"). Idle fidgets for her: dance, exercise, wave, sit, shrug (owner: "if idle, random actions, like dance"); low mood: sulk, shrug, facepalm, sit. Unused so far: the Drunk clips, Injured Run, Crawling, Floating, Laying Moaning, Tonic Seizure, Swimming To Edge, Sit To Stand / Stand To Sit, the Farming Pack zip.
+- Ripped clothes = `tools/beached2_woman.py`. The model has NO body under its clothes (only head, hands, feet), so torn cloth is repainted as skin, never cut out; the shirt hem is only nibbled for the same reason. Rerun it to change the tears (`cut_top`, `cut_bottoms`, centimetres in T-pose).
+- Preview: `tools/shot_beached2_woman.gd` (poses on a plain floor). Medieval Woman (Trident.AI) was rejected: no skeleton, and its licence keeps the file out of the repo.
+
 ## Units and the island
 - The game still thinks in flat **island units** (Vector2: x east, y towards the camera, **60 units = 1 m**, origin near the camp). All of Beached's layout numbers were mapped `x' = (x - 1043) * 1.7`, `y' = (y - 470) * 5.5` (so the 3 depth lanes became a real beach about 6 m to 10 m deep), stand spots were pulled to ~85 units from their object, things in the water sit at y 650.
 - Island outline `|x/30|^3 + |(z+7)/17|^3 = 1` (metres): about **60 x 34 m** against Beached's walkable strip of about 20 x 2 m. Walkable (`World.walkable`): inside the outline (wading to 1.035), south of z = -13 m (the jungle band behind is scenery), outside the cave rock (`ROCK`, `ROCK_R`).

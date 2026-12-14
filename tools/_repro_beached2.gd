@@ -34,7 +34,7 @@ func _initialize() -> void:
 	await _avg("look picker")
 	var bs = picker.find_children("*", "Button", true, false)
 	print("REPRO look buttons: ", bs.size())
-	bs[4].pressed.emit()
+	bs[6].pressed.emit()
 	await _wait(20)
 	var np = game.get_node_or_null("NamePicker")
 	print("REPRO name picker: ", np)
