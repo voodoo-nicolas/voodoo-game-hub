@@ -68,7 +68,8 @@ func _run() -> void:
 	ok(ld != null, "the hub runs Layout D")
 
 	# Categories: 11 in one list, the rail hides those under MIN_GAMES_TO_SHOW.
-	ok(Categories.ids().size() == 11, "11 categories in categories.gd")
+	# 12 since Action (2026-12) and the testers-only "In development" (dev) joined
+	ok(Categories.ids().size() == 12 and Categories.ids().has("action") and Categories.ids().has("dev"), "12 categories in categories.gd (incl. action, dev)")
 	var shown: Array = ld._visible_categories()
 	for id in Categories.ids():
 		var n: int = cat.games_in(id).size()
@@ -126,6 +127,7 @@ func _run() -> void:
 	ok(ld.handle_back() and ld._dim == null, "back closes the game card first")
 
 	# Keyboard / controller: an arrow starts on the rail, Enter on a tile opens its card.
+	await _frames(3)   # the closed card is freed first (it held focus)
 	root.gui_release_focus()
 	_key("ui_down")
 	await _frames(2)
@@ -158,9 +160,9 @@ func _run() -> void:
 	ok(ld._rail_docked and ld._rail_idle.wait_time == 15.0 and not ld._rail_idle.is_stopped(), "rail idle timer runs (15 s)")
 	ld._rail_idle.stop()
 	ld._on_rail_idle()
-	for i in 60:
-		if not ld._rail_docked:
-			break
+	# the slide is a 0.22 s tween: wait by the clock, not by frames (headless frames are fast)
+	var t0 := Time.get_ticks_msec()
+	while (ld._rail_docked or ld._rail.visible) and Time.get_ticks_msec() - t0 < 2000:
 		await process_frame
 	await _frames(3)
 	ok(not ld._rail_docked and not ld._rail.visible and ld._main.position.x == 0.0, "idle: rail hides, games start at the left edge")
@@ -172,9 +174,13 @@ func _run() -> void:
 		_drag(Vector2(lx + 4 + dx, y))
 		await process_frame
 	_mouse(Vector2(lx + ld.rail_w + 24, y), false)
-	await _frames(30)
+	t0 = Time.get_ticks_msec()
+	while not (ld._rail_open and ld._rail.position.x == 0.0) and Time.get_ticks_msec() - t0 < 2000:
+		await process_frame
+	await _frames(3)
 	ok(ld._rail_open and ld._rail.visible and ld._rail.position.x == 0.0, "edge drag opens the rail over the games")
-	ok(ld._header_margin.get_theme_constant("margin_left") == int(ld.dp(16) + ld.rail_w), "the view's title moves clear of the open rail")
+	# owner 2026-12-07: a push drawer: the open rail pushes the games (and their title) right
+	ok(is_equal_approx(ld._main.position.x, ld._main_x() + ld.rail_w), "the open rail pushes the games and title right (never covers them)")
 	_hover(Vector2(lx + ld.rail_w / 2.0, y))
 	ok(ld._rail_idle.time_left > 14.0, "mouse on the rail: 15 s")
 	_hover(Vector2(lx + ld.rail_w + 60, y))
