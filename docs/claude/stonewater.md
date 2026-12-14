@@ -168,3 +168,5 @@ by it, not removed).
 - A new place kind = one line in `_build_places`, a colour in `PLACE_COL`, a shape in `_place_icon`.
 - Still on screen besides these: the wolf-head menu button (top left), the "Mission:" lines (top right), the key
   labels on a computer.
+
+- **Landing (owner, later the same day)**: only "Start new world" (asks before erasing a saved world) and the kit's Resume line (`save_path` = `WORLD_PATH`), plus Options. Campaign and Quick Mission keep their code but have no Landing line; the key labels left the play screen (Options -> Controls lists them); health mends 1 per `HEAL_EVERY` 5 s while hunger and thirst are over half.

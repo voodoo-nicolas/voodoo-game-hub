@@ -496,12 +496,16 @@ func _build_ui() -> void:
 		# "modes": [{"key": "quick", "text": "⚡ Quick Mission", "sub": "A new mission, same map type and role as last time", "action": _quick_start_last}],
 		"modes": [],
 		"play": [
-			{"text": "🐾 Roam Stonewater", "sub": "One wild land. Sable gives you tasks at Howl Point", "action": _start_world},
-			{"text": "🐺 Campaign", "sub": "Rise through the pack, mission by mission", "action": _open_campaign, "card": true},
-			{"text": "🗺 Quick Mission", "sub": "Pick a map type and a role", "action": _open_quick, "card": true},
+			# Owner 2026-12-13: "loose quick mission and campaign. it should just be Start new world & Continue (if
+			# applicable), and options". Continue is the kit's Resume line (it shows while a world is saved). The
+			# Campaign and Quick Mission code stays; only their Landing lines are switched off.
+			{"text": "🌍 Start new world", "sub": "A fresh land. Sable teaches you the first steps", "action": _ask_new_world, "card": true},
+			# {"text": "🐾 Roam Stonewater", "sub": "One wild land. Sable gives you tasks at Howl Point", "action": _start_world},
+			# {"text": "🐺 Campaign", "sub": "Rise through the pack, mission by mission", "action": _open_campaign, "card": true},
+			# {"text": "🗺 Quick Mission", "sub": "Pick a map type and a role", "action": _open_quick, "card": true},
 		],
-		"save_path": SAVE_PATH,
-		"resume": _load_saved_game,
+		"save_path": WORLD_PATH,
+		"resume": _start_world,
 		"resume_text": _resume_text,
 		"restart": _restart,
 		"helps": [{"text": "🍖 Meal", "how": "Fills the pack's hunger bar.", "action": _help_meal}],
@@ -856,6 +860,28 @@ func _quick_start_last() -> void:
 	_start_quick(q_type, q_role)
 
 # ---------- flow ----------
+
+## "Start new world": at once when nothing is saved; with a world saved it asks first, because the old one is lost.
+func _ask_new_world() -> void:
+	var d = SaveUtil.read(WORLD_PATH)
+	if not (d is Dictionary and d.has("engine")):
+		home.play_now(_new_world)
+		return
+	var parts: Array = home.card(tr("Start new world"))
+	var card: Control = parts[0]
+	(parts[1] as Control).add_child(_label(tr("You already have a world. Starting a new one erases it: the places you found, the pass you opened and Sable's tasks."), 24))
+	var go: Button = HomeKit.neon_button(tr("Erase it and start new"), HomeKit.GO, 28, 72)
+	go.pressed.connect(_new_world_from.bind(card))
+	(parts[2] as Control).add_child(go)
+	home.show_card(card)
+
+func _new_world_from(card: Control) -> void:
+	home.close_card(card)
+	home.play_now(_new_world)
+
+func _new_world() -> void:
+	SaveUtil.delete(WORLD_PATH)
+	_start_world()
 
 ## The open world: carries on from its own save, or begins with Sable's first lesson.
 func _start_world() -> void:
@@ -2954,8 +2980,8 @@ func _resume_text() -> String:
 	if not (d is Dictionary) or not d.has("engine") or not d.has("setup"):
 		return ""
 	var s: Dictionary = d.setup
-	if str(s.get("kind", "")) == "world":
-		return tr("Roam Stonewater")
+	if str(s.get("kind", "")) == "world" or FileAccess.file_exists(WORLD_PATH):
+		return ""   # there is only the one world now: "Resume" says it all
 	if str(s.get("kind", "")) == "campaign":
 		var m: Dictionary = Data.mission(str(s.get("mission", "")))
 		if m.is_empty():
