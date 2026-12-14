@@ -2981,7 +2981,7 @@ func _resume_text() -> String:
 	if not (d is Dictionary) or not d.has("engine") or not d.has("setup"):
 		return ""
 	var s: Dictionary = d.setup
-	if str(s.get("kind", "")) == "world" or FileAccess.file_exists(WORLD_PATH):
+	if str(s.get("kind", "")) == "world":
 		return ""   # there is only the one world now: "Resume" says it all
 	if str(s.get("kind", "")) == "campaign":
 		var m: Dictionary = Data.mission(str(s.get("mission", "")))
