@@ -15622,5 +15622,14 @@
  "MATCH POINT": "PUNTO DE PARTIDO",
  "First person": "Primera persona",
  "⚙ Options → View: First person (you stand at your end of the table) or Top-down.": "⚙ Opciones → Vista: Primera persona (estás de pie en tu lado de la mesa) o Desde arriba.",
- "⏸ pauses the match. Leave and it is kept: ▶ Resume on the menu picks it up at the same score.": "⏸ pausa el partido. Si sales, se guarda: ▶ Continuar en el menú lo retoma con el mismo marcador."
+ "⏸ pauses the match. Leave and it is kept: ▶ Resume on the menu picks it up at the same score.": "⏸ pausa el partido. Si sales, se guarda: ▶ Continuar en el menú lo retoma con el mismo marcador.",
+ "MINI GOLF": "MINIGOLF",
+ "Round": "Ronda",
+ "Full round": "Ronda completa",
+ "1 player": "1 jugador",
+ "VS BOT": "VS BOT",
+ "Rush": "Contrarreloj",
+ "%d s left": "quedan %d s",
+ "Arrow %d / %d": "Flecha %d / %d",
+ "⏸ pauses the match. If you leave, it is saved: PLAY on the first screen carries on where you stopped.": "⏸ pausa el partido. Si sales, se guarda: JUGAR en la primera pantalla sigue donde lo dejaste."
 }
