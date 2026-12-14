@@ -39,6 +39,7 @@ extends Node
 
 const PATH := "user://settings.json"
 const HubData = preload("res://scripts/common/hub_data.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
 const WEB := preload("res://scripts/common/web.gd")
 
 ## content_scale_factor per text size. 1.0 is the original look; players
@@ -498,9 +499,9 @@ func _on_node_added(node: Node) -> void:
 func _load() -> void:
 	for g in SOUND_GROUPS:
 		sound_groups[g[0]] = {"on": true, "vol": 100}
-	if not FileAccess.file_exists(PATH):
-		return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	# SaveUtil: atomic write + .tmp fallback. A crash while writing used to leave an empty or
+	# half file and every setting, Safety included, went back to the defaults (audit 2026-12-14).
+	var data = SaveUtil.read(PATH)
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	volume = clampi(int(data.get("volume", DEFAULT_VOLUME)), 0, 100)
@@ -532,11 +533,9 @@ func _load() -> void:
 		invites = "all"
 
 func _save() -> void:
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({
+	SaveUtil.write(PATH, {
 			"text_size": text_size, "theme": theme, "sound": sound,
 			"volume": volume, "sound_groups": sound_groups,
 			"vibrate": vibrate, "keep_awake": keep_awake, "intro_video": intro_video, "reduce_motion": reduce_motion, "hub_layout": hub_layout, "invites": invites,
 			"menu_fx": menu_fx, "rail_fixed": rail_fixed, "safety": safety,
-		}))
+		})
