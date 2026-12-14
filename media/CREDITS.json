@@ -11437,6 +11437,39 @@
    "processed_by": "tools/hesperia_anims.gd: 14 of the animations, rotations only (hip height scaled to the outfit body), finger tracks left out"
   },
   {
+   "file": "games/hesperia/models/toons/",
+   "what": "Hesperia 3D hero (cartoon look): KayKit Ranger (male) and Rogue (female), one-handed sword, round shield (Ranger, Rogue, sword_1handed, shield_round .scn with their colour sheets inside)",
+   "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/Dev/3d/kaykit/adventurers)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_adventurers_CC0.txt",
+   "date": "2026-12-14",
+   "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+   "processed_by": "tools/hesperia_toons.gd: read from glTF, animations left out, saved as Godot scenes"
+  },
+  {
+   "file": "games/hesperia/models/toons/kay_anims.res",
+   "what": "Hesperia 3D hero: 15 animations (idle, idle B, walk, run, hit, death, throw, use item, two sword swings, block, unarmed idle, wave, sit, cheer)",
+   "source": "KayKit Character Animations 1.1, Rig_Medium (owner's copy D:/Dev/3d/kaykit/character-animations)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_character_animations_CC0.txt",
+   "date": "2026-12-14",
+   "url": "https://kaylousberg.itch.io/kaykit-character-animations",
+   "processed_by": "tools/hesperia_toons.gd: 15 animations baked into one library, scale tracks left out"
+  },
+  {
+   "file": "games/hesperia/models/toons/",
+   "what": "Hesperia 3D villagers and gods (cartoon look): 16 people (Casual, Casual2, Casual3, Kimono male / female, Wizard, Witch, Elf, Chef_Female, Viking_Male, Knight_Male, OldClassy male / female .scn) and their 13 animations (folk_anims.res)",
+   "source": "Ultimate Animated Character Pack (owner's copy D:/Dev/3d/quaternius/ultimateanimatedcharacter)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-14",
+   "url": "https://quaternius.com/packs/ultimatedanimatedcharacter.html",
+   "processed_by": "tools/hesperia_toons.gd: animations taken out of every model and baked once into folk_anims.res; hats removed from Wizard, Witch, OldClassy; the game recolours skin, hair, eyes and clothes per person (game/people3d.gd)"
+  },
+  {
    "file": "games/hesperia/models/chars/Bat.fbx",
    "what": "Hesperia 3D cave bat (animated)",
    "source": "Animated Monster Pack (owner's copy D:/Dev/3d/quaternius/animatedmonster)",
