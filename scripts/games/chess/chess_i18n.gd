@@ -299,6 +299,7 @@ const STRINGS := {
 		"Resigned": "Abandono",
 		"Resume": "Continuar",
 		"Rose Garden": "Jardín de rosas",
+		"Round": "Ronda",
 		"Ruby & Sapphire": "Rubí y zafiro",
 		"Rule Master": "Maestro de las reglas",
 		"Sacrifice": "Sacrificio",

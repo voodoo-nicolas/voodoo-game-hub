@@ -11645,6 +11645,18 @@
    "date": "2026-12-13",
    "ai_tool": "owner art (Gemini or ChatGPT)",
    "processed_by": "trimmed, scaled to 128 px (Claude Code)"
+  },
+  {
+   "file": "games/mini_golf/viral_logo.png",
+   "what": "Mini Golf: small grey V-skull Viral logo in the Landing footer",
+   "source": "owner picture D:/Dev/hub/skull icon gray transparent.png",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_BRAND_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "ai_tool": "owner art (Gemini or ChatGPT)",
+   "processed_by": "trimmed, scaled to 128 px (Claude Code)"
   }
  ]
 }
