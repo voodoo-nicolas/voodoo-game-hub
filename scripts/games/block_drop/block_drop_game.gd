@@ -11,6 +11,9 @@ extends Control
 ## 2026-12-13 (owner: Reloaded "too easy... more colors should start"; also try primary colours
 ## that mix, "try both methods and see which is better"): Reloaded adds a colour every level;
 ## 🎨 Colour Mix is a second Landing button (a trial, to compare) where primaries mix on contact.
+## 2026-12-13 (owner: "i wouldnt have it start by giving you easy normal or hard options... just
+## start game... as you play, progression unlocks normal, and difficult"): the Landing has one
+## ▶ Start game; every game starts Easy and turns Normal, then Hard, as the level climbs (STAGES).
 
 const BDEngine = preload("res://scripts/games/block_drop/block_drop_engine.gd")
 const Sand = preload("res://scripts/games/block_drop/block_drop_sand.gd")
@@ -33,6 +36,10 @@ const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
 var cloud: Node = null  # CloudSave (STANDARDS §18): the best score follows the account
 ## [name, first level, step-time multiplier]
 const DIFFICULTIES := [["Easy", 1, 1.4], ["Normal", 1, 1.0], ["Hard", 5, 1.0]]
+## In-game progression (owner 2026-12-13), replacing the Easy/Normal/Hard picker:
+## [name, from level, step-time multiplier]. Classic levels come every 10 lines (Normal at 20 lines,
+## Hard at 50); Reloaded every 4 clears (Normal at 8 clears, Hard at 20).
+const STAGES := [["Easy", 1, 1.4], ["Normal", 3, 1.0], ["Hard", 6, 0.85]]
 ## [name, columns, rows]
 const BOARDS := [["Classic", 10, 20], ["Big", 12, 24], ["Huge", 14, 28]]
 ## Piece colours in PIECES order (I, O, T, S, Z, J, L), from the neon palette
@@ -84,7 +91,10 @@ var sand_speck := PackedByteArray()  # per-grain brightness wobble so sand looks
 var best_sand: int = 0
 var sand_mix := false       # Reloaded's Colour Mix trial (owner 2026-12-13)
 var best_mix: int = 0
-var banner_t := 0.0         # seconds left on the "New colour!" banner
+var banner_t := 0.0         # seconds left on the banner (a new colour, or the stage: Normal, Hard)
+var banner_text := ""
+var banner_col := Color.WHITE
+var stage: int = 0          # index into STAGES for the game in play
 func _ready() -> void:
 	preload("res://scripts/games/block_drop/block_drop_i18n.gd").install(self)
 	Orientation.lock_portrait()
@@ -217,7 +227,8 @@ func _add_mode_pickers(dialog: Control) -> void:
 	var msg: Label = dialog.get_meta("message_label")
 	var box: VBoxContainer = msg.get_parent()
 	var at := msg.get_index() + 1
-	var rows := [[tr("Difficulty"), DIFFICULTIES, "difficulty"], [tr("Board"), BOARDS, "board"]]
+	# 2026-12-13: no Difficulty row any more (the game goes Easy -> Normal -> Hard by itself).
+	var rows := [[tr("Board"), BOARDS, "board"]]
 	for spec in rows:
 		var label := Label.new()
 		label.text = spec[0]
@@ -266,12 +277,14 @@ func _ctrl(text: String, action: Callable) -> Button:
 	return b
 
 func _start() -> void:
-	var d: Array = DIFFICULTIES[difficulty]
+	# Every game starts at the Easy stage (owner 2026-12-13); _update_stage() moves it on.
+	var d: Array = STAGES[0]
 	var b: Array = BOARDS[board_size]
+	stage = 0
+	banner_t = 0.0
 	if mode == "sand":
-		sand.configure(b[1], b[2], d[1], d[2], SAND_COLORS_BY_DIFF[difficulty], sand_mix)
+		sand.configure(b[1], b[2], d[1], d[2], SAND_COLORS_BY_DIFF[0], sand_mix)
 		sand.reset()
-		banner_t = 0.0
 		_make_sand_image()
 	else:
 		engine.configure(b[1], b[2], d[1], d[2])
@@ -281,6 +294,28 @@ func _start() -> void:
 	gravity.wait_time = _step_seconds()
 	gravity.start()
 	_redraw()
+
+## Easy -> Normal -> Hard as the level climbs: sets the fall speed and, on a step up (not when
+## a saved game is loaded: quiet), shows a banner.
+func _update_stage(quiet: bool = false) -> void:
+	var g = _g()
+	var st := 0
+	for i in STAGES.size():
+		if g.level >= STAGES[i][1]:
+			st = i
+	g.speed_scale = STAGES[st][2]
+	if st > stage and not quiet:
+		_show_banner(tr("%s!") % tr(STAGES[st][0]), [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][st])
+	stage = st
+
+func _show_banner(text: String, col: Color) -> void:
+	if banner_t > 2.0:  # two at once (a level that adds a colour AND a stage): show both
+		banner_text += "  " + text
+	else:
+		banner_text = text
+		banner_col = col
+	banner_t = 2.2
+	_sfx("powerup")
 
 func _step_seconds() -> float:
 	return sand.step_seconds() if mode == "sand" else engine.step_seconds()
@@ -315,6 +350,7 @@ func _after_lock(_cleared: int) -> void:
 		SoundLib.play(self, "impact/glass_medium", -4.0)
 	else:
 		SoundLib.play(self, "impact/plate_light", -6.0)
+	_update_stage()
 	gravity.wait_time = engine.step_seconds()
 	if engine.over:
 		running = false
@@ -530,7 +566,7 @@ func _draw_board() -> void:
 			var v: int = engine.well[i]
 			if v != 0:
 				_block(board, Rect2(o + Vector2(i % engine.w, i / engine.w) * c, Vector2(c, c)), _piece_color(v - 1))
-	if mode == "sand" and banner_t > 0.0:
+	if banner_t > 0.0:
 		_draw_banner(well)
 	if g.over or (mode == "sand" and sand.settling):
 		return
@@ -578,16 +614,16 @@ func _draw_sand_colors(font: Font, y: float) -> void:
 
 # ---------- Reloaded (sand) ----------
 
-## "New colour!" across the well for a moment after a level adds one, with the new colour's swatch.
+## A banner across the well for a moment: "New colour!" (in that colour) or the new stage.
 func _draw_banner(well: Rect2) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var a: float = clampf(banner_t / 0.4, 0.0, 1.0)
-	var col := _sand_color(sand.colors - 1)
+	var col := banner_col
 	var band := Rect2(well.position.x, well.position.y + well.size.y * 0.3, well.size.x, 84)
 	board.draw_rect(band, Color(0, 0, 0, 0.6 * a))
 	board.draw_rect(Rect2(band.position.x, band.position.y, band.size.x, 6), Color(col, a))
 	board.draw_rect(Rect2(band.position.x, band.end.y - 6, band.size.x, 6), Color(col, a))
-	board.draw_string(font, Vector2(band.position.x, band.position.y + 56), tr("New colour!"), HORIZONTAL_ALIGNMENT_CENTER, band.size.x, 40, Color(1, 1, 1, a))
+	board.draw_string(font, Vector2(band.position.x, band.position.y + 56), banner_text, HORIZONTAL_ALIGNMENT_CENTER, band.size.x, 40, Color(1, 1, 1, a))
 
 func _make_sand_image() -> void:
 	sand_img = Image.create(sand.gw, sand.gh, false, Image.FORMAT_RGBA8)
@@ -624,11 +660,13 @@ func _draw_sand(well: Rect2) -> void:
 	board.draw_texture_rect(sand_tex, well, false)
 
 func _process(_delta: float) -> void:
-	if mode != "sand" or not running:
+	if not running:
 		return
 	if banner_t > 0.0:
 		banner_t -= _delta
 		board.queue_redraw()
+	if mode != "sand":
+		return
 	if sand.settling or sand.flash_steps > 0:
 		var before := sand.clears
 		for _i in 2:
@@ -638,9 +676,9 @@ func _process(_delta: float) -> void:
 			_sfx("merge")
 		if sand.new_color:
 			sand.new_color = false
-			banner_t = 2.2
-			_sfx("powerup")
+			_show_banner(tr("New colour!"), _sand_color(sand.colors - 1))
 		if not sand.settling:
+			_update_stage()
 			gravity.wait_time = sand.step_seconds()
 		if sand.over:
 			_sand_over()
@@ -732,13 +770,16 @@ func _build_home() -> void:
 		"subtitle": "Fill whole rows to clear them. Tap to rotate, drag to move, flick down to drop.",
 		"logo": _draw_home_logo,
 		"extra": _add_board_picker,
+		# 2026-12-13 (owner): no Easy / Normal / Hard choice; one Start, and the game itself goes
+		# Easy -> Normal -> Hard as you play (STAGES). Was:
+		# {"text": "🙂 Easy", "row": "lvl", "color": HomeKit.LIME, "action": _start_level.bind(0)},
+		# {"text": "😐 Normal", "row": "lvl", "color": HomeKit.CYAN, "action": _start_level.bind(1)},
+		# {"text": "😈 Hard", "row": "lvl", "color": HomeKit.PINK, "action": _start_level.bind(2)},
 		"modes": [
-			{"text": "🙂 Easy", "row": "lvl", "color": HomeKit.LIME, "action": _start_level.bind(0)},
-			{"text": "😐 Normal", "row": "lvl", "color": HomeKit.CYAN, "action": _start_level.bind(1)},
-			{"text": "😈 Hard", "row": "lvl", "color": HomeKit.PINK, "action": _start_level.bind(2)},
+			{"text": "▶ Start game", "color": HomeKit.LIME, "action": _start_level.bind(0)},
 		],
 		# 2026-12-12 (owner: Reloaded must be an option on the Landing): its own Landing button, one tap
-		# (N6), not buried in Single player. Uses the last difficulty picked (Easy 3 colours, Normal 4, Hard 5).
+		# (N6), not buried in Single player. Starts Easy with 3 colours like Start game (2026-12-13).
 		"play": [
 			{"text": "⏳ Reloaded", "sub": "Blocks turn to sand. Join a colour wall to wall to clear it.", "action": _start_reloaded},
 			# 2026-12-13 trial (owner: "try both methods and see which is better"): keep or drop after testing.
@@ -850,6 +891,8 @@ func _load_saved_game() -> void:
 		_make_sand_image()
 		over_dialog.visible = false
 		running = true
+		stage = 0
+		_update_stage(true)
 		gravity.wait_time = sand.step_seconds()
 		gravity.start()
 		_redraw()
@@ -877,6 +920,8 @@ func _load_saved_game() -> void:
 	engine.over = false
 	over_dialog.visible = false
 	running = true
+	stage = 0
+	_update_stage(true)
 	gravity.wait_time = engine.step_seconds()
 	gravity.start()
 	_redraw()
