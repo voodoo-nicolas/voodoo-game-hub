@@ -9,11 +9,18 @@ const GOAL := "Wipe out the other skeleton crew: knock their health to zero or b
 const HOW := [
 	"Crews take turns. On your turn one skeleton (the arrow over its head) has 45 seconds to move, aim and fire. The other crew then gets a turn, and so on.",
 	"◀ ▶ walk (a skeleton turns round before walking the other way), ⤴ jumps. Long falls hurt, and getting hurt on your own turn ends it.",
-	"▲ ▼ aim, or drag from your skeleton. Hold 🔥 to charge the power and let go to fire. The weapon button picks a weapon.",
+	"▲ ▼ aim, or drag from your skeleton. Hold 🔥 to charge the power and let go to fire. The weapon button opens the weapon grid; ×2 means your crew has 2 left this match.",
 	"🦴 Bone Launcher: a rocket that bursts on contact. The wind (top of the screen, new every turn) pushes it.",
 	"💀 Skull Grenade: bounces and goes off when its fuse runs out (⏱ 1-5 seconds). Wind does not move it.",
 	"🛢 Powder Keg: put it at your feet, then run. Big blast after 4 seconds. 👊 Shove: knock a skeleton next to you away. ⏭ Skip turn.",
+	"Bone Scatter: a grenade that breaks into 5 bone shards when its fuse runs out. Rib Rifle: two straight shots in one turn, no wind, no charging.",
+	"Soul Seeker: tap a target first, then aim and fire; after a moment it turns toward the target.",
+	"Raven Swarm (3 bombs) and Tombstone Drop (one heavy stone that stays as a headstone): tap where they fall from the sky, then press 🔥.",
+	"Bone Trap: tossed a short way ahead. It arms after 3 seconds and goes off when any skeleton comes near. Shovel: digs a tunnel the way you aim.",
+	"Chain Hook and Bat Wings do not end your turn. Hook: fire it at the ground above, then ◀ ▶ swing, ▲ ▼ climb, 🔥 let go. Wings: ▲ flap, ◀ ▶ steer, 4 seconds of flight.",
+	"Soul Swap: tap a spot and press 🔥 to appear there. Coffin Plank: ⟳ turns it; tap where the wooden beam goes (near you), then press 🔥.",
 	"Blasts dig craters, throw skeletons and hurt the closer they are. Stone resists blasts. The sea at the bottom finishes any skeleton at once.",
+	"From turn 31 the sea rises a little between turns, so the match always ends.",
 	"vs Computer: you are the Bone Brigade. 2 Players: take turns on one phone. Drag the world to look around, pinch to zoom.",
 	"⏸ pauses; Resume on the game's start screen carries on from the start of the turn.",
 ]
@@ -22,6 +29,9 @@ const TIPS := [
 	"Rockets into the wind need more power; with the wind behind, less.",
 	"Skeletons near the water's edge are one good blast from the sea.",
 	"Dig into a hill to hide from rockets.",
+	"The sea is rising and you are low? Soul Swap or the Chain Hook gets you to high ground.",
+	"A Coffin Plank laid across a gap is a bridge; stood on its end, a wall.",
+	"Weapons with a number run out: keep the Raven Swarm for a crew bunched together.",
 ]
 const STATS := ["Wins", "Losses", "Draws", "Best streak", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Skeletons buried", "2-player games"]
 const NO_TIER_BADGES := ["Wins (Easy)", "Wins (Normal)", "2-player games"]

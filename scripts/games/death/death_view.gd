@@ -16,10 +16,16 @@ extends Node2D
 ##   punch, aim poses.
 ## - Weapons in the hand, projectiles, explosions, smoke, debris, splashes,
 ##   damage numbers, names and health over heads, the sea in front.
+## - M1 (2026-12-14): the new shots (soul wisp, bone shards, raven bombs,
+##   the falling headstone, a tossed trap), set traps (jaws; red eye once
+##   armed, flashing when sprung), the Chain Hook's chain, Bat Wings on the
+##   flyer, the Rib Rifle's tracer, ravens crossing over a strike, the Soul
+##   Swap swirl, the target marker and the plank's ghost (`target_ui`).
 ## The camera is this node's own transform (set by the game).
 ## Layers (z_index): ground -2, skeletons -1, this node's own drawing 0
 ## (weapons in hand, shots, effects), `front` 5 (names, numbers, the sea).
 
+const Icons = preload("res://scripts/games/death/death_icons.gd")
 const SHEET := "res://games/death/sprites/skeleton.png"
 const META := "res://games/death/sprites/skeleton.json"
 const SCALE := 0.62
@@ -107,6 +113,7 @@ var disc: Texture2D          # soft round puff
 var power := -1.0            # charging power (0..1), -1 = not charging
 var show_aim := true
 var winner_side := -2
+var target_ui := false       # the player is picking a spot: draw the target marker / plank ghost
 
 func setup(e, font_: Font) -> void:
 	engine = e
@@ -210,6 +217,33 @@ func on_events(evs: Array) -> void:
 					_play(engine.active, "shrug")
 			"over":
 				winner_side = ev["winner"]
+			"shot":
+				fx.append({"k": "tracer", "a": ev["from"], "b": ev["to"], "t": 0.0, "life": 0.25})
+				fx.append({"k": "flash", "pos": ev["from"], "t": 0.0, "life": 0.1, "r": 14.0})
+			"strike":
+				if ev["w"] == "ravens":
+					for k in 3:
+						fx.append({"k": "raven", "pos": Vector2(ev["x"] - 520.0 - k * 40.0, -150.0 - k * 22.0), "vel": Vector2(560, 0),
+								"t": 0.0, "life": 2.0})
+			"shards":
+				_dust(ev["pos"], 6)
+			"dig":
+				_dust(ev["pos"], 3)
+				for k in 4:
+					var a := randf() * TAU
+					fx.append({"k": "bit", "pos": ev["pos"], "vel": Vector2(cos(a), sin(a) - 0.6) * randf_range(60, 160), "t": 0.0,
+							"life": 0.6, "col": Color(0.33, 0.24, 0.22), "s": randf_range(2.0, 3.5)})
+			"hook_miss":
+				var hu: Dictionary = engine.units[ev["u"]]
+				fx.append({"k": "chain", "a": engine.centre(hu), "b": ev["to"], "t": 0.0, "life": 0.35})
+			"swap":
+				_swirl(ev["from"] + Vector2(0, -11))
+				_swirl(ev["to"] + Vector2(0, -11))
+			"plank":
+				_dust((ev["a"] + ev["b"]) / 2.0, 6)
+			"trap_click":
+				fx.append({"k": "num", "pos": ev["pos"] + Vector2(0, -26), "vel": Vector2(0, -30), "t": 0.0,
+						"life": 0.8, "text": "!", "col": Color(1, 0.35, 0.3)})
 
 func _play(i: int, name_: String) -> void:
 	var a: Dictionary = anim[i]
@@ -238,6 +272,13 @@ func _splash(p: Vector2) -> void:
 		fx.append({"k": "bit", "pos": p, "vel": Vector2(cos(a), sin(a)) * randf_range(90, 300), "t": 0.0,
 				"life": randf_range(0.5, 1.0), "col": Color(0.6, 0.85, 1.0, 0.9), "s": randf_range(2.0, 4.0)})
 
+func _swirl(p: Vector2) -> void:
+	fx.append({"k": "flash", "pos": p, "t": 0.0, "life": 0.4, "r": 40.0, "col": Color(0.75, 0.45, 1.0)})
+	for i in 14:
+		var a := TAU * i / 14.0
+		fx.append({"k": "bit", "pos": p + Vector2(cos(a), sin(a)) * 18.0, "vel": Vector2(-sin(a), cos(a)) * 120.0 + Vector2(0, -40),
+				"t": 0.0, "life": 0.7, "col": Color(0.8, 0.55, 1.0, 0.9), "s": 3.0, "float": true})
+
 func _dust(p: Vector2, n: int) -> void:
 	for i in n:
 		fx.append({"k": "smoke", "pos": p + Vector2(randf_range(-6, 6), -2), "vel": Vector2(randf_range(-40, 40), randf_range(-30, -5)),
@@ -257,8 +298,10 @@ func tick(dt: float) -> void:
 	for f in fx:
 		f["t"] += dt
 		if f.has("vel"):
-			if f["k"] == "bit":
+			if f["k"] == "bit" and not f.get("float", false):
 				f["vel"].y += 600.0 * dt
+			elif f["k"] == "raven":
+				pass
 			else:
 				f["vel"] *= 0.92
 			f["pos"] += f["vel"] * dt
@@ -366,7 +409,7 @@ func _len(name_: String) -> float:
 	return float(c["count"]) / float(c["fps"])
 
 func _aims() -> bool:
-	return engine.WEAPONS[engine.weapon]["kind"] in ["rocket", "grenade"]
+	return engine.WEAPONS[engine.weapon]["kind"] in engine.AIMED and not engine.on_rope() and not engine.flying()
 
 func _aim_index(deg: float) -> int:
 	var angs: Array = meta.get("aim_angles", [0.0])
@@ -413,6 +456,9 @@ func _draw() -> void:
 				_draw_power(u)
 	for p in engine.projectiles:
 		_draw_projectile(p)
+	for m in engine.mines:
+		_draw_mine(m)
+	_draw_tools()
 	for f in fx:
 		_draw_fx(f)
 
@@ -447,6 +493,37 @@ func _draw_held(u: Dictionary, hand: Vector2) -> void:
 			_draw_keg(hand + Vector2(u["facing"] * 6.0, -2.0), 0.0)
 		"shove":
 			pass
+		"scatter":
+			_draw_skull(hand + d * 4.0, 5.0, 0.0)
+			for k in 3:
+				draw_line(hand + Vector2(-5 + k * 5, -7), hand + Vector2(-4 + k * 5, -11), Color(0.92, 0.88, 0.76), 2.0)
+		"seeker":
+			_draw_wisp(hand + d * 6.0, 0.8)
+		"rifle":
+			var back := hand - d * 10.0
+			var tip := hand + d * 22.0
+			draw_line(back, tip, Color(0.12, 0.08, 0.1), 6.0)
+			draw_line(back, tip, Color(0.88, 0.84, 0.72), 3.5)
+			for k in 3:
+				var q := back.lerp(tip, 0.35 + k * 0.18)
+				draw_line(q, q + d.orthogonal() * 4.0, Color(0.88, 0.84, 0.72), 1.5)
+		"ravens":
+			Icons._bird(self, hand + Vector2(0, -6), 6.0)
+		"tomb":
+			Icons._headstone(self, hand + Vector2(u["facing"] * 4.0, -4), 6.0)
+		"trap":
+			Icons._trap(self, hand + Vector2(u["facing"] * 4.0, 0), 6.0, true)
+		"shovel":
+			var sh := Vector2(u["facing"], 0.35).normalized()
+			draw_line(hand - sh * 10.0, hand + sh * 10.0, Color(0.45, 0.28, 0.16), 3.0)
+			draw_colored_polygon(PackedVector2Array([hand + sh * 10.0 + sh.orthogonal() * 4.0, hand + sh * 17.0,
+				hand + sh * 10.0 - sh.orthogonal() * 4.0]), Color(0.55, 0.57, 0.62))
+		"hook":
+			Icons.draw(self, "hook", hand + d * 4.0, 6.0)
+		"swap":
+			draw_texture_rect(disc, Rect2(hand - Vector2(9, 9), Vector2(18, 18)), false, Color(0.75, 0.45, 1.0, 0.8))
+		"plank":
+			draw_line(hand - Vector2(u["facing"] * 10.0, -6), hand + Vector2(u["facing"] * 10.0, -8), Color(0.58, 0.36, 0.18), 4.0)
 
 func _draw_skull(p: Vector2, r: float, rot: float) -> void:
 	draw_circle(p, r + 1.5, Color(0.1, 0.07, 0.09))
@@ -482,9 +559,99 @@ func _draw_projectile(p: Dictionary) -> void:
 		"keg":
 			_draw_keg(pos + Vector2(0, -8), 0.0)
 			_spark(pos + Vector2(3, -21), p["fuse"])
-	if p["kind"] != "rocket" and p["fuse"] > 0.0:
+		"seeker":
+			_draw_wisp(pos, 1.0)
+			if randf() < 0.8:
+				fx.append({"k": "smoke", "pos": pos, "vel": -p["vel"].normalized() * 20.0, "t": 0.0, "life": 0.6,
+						"r": randf_range(4, 7), "col": Color(0.4, 1.0, 0.75, 0.5)})
+		"shard":
+			var d2: Vector2 = p["vel"].normalized()
+			draw_line(pos - d2 * 5.0, pos + d2 * 5.0, Color(0.1, 0.07, 0.09), 4.5)
+			draw_line(pos - d2 * 4.0, pos + d2 * 4.0, Color(0.92, 0.88, 0.76), 2.5)
+		"bomb":
+			draw_circle(pos, 5.5, Color(0.1, 0.07, 0.09))
+			draw_circle(pos, 4.2, Color(0.25, 0.22, 0.26))
+			_spark(pos + Vector2(0, -7), 1.0)
+		"tomb":
+			Icons._headstone(self, pos + Vector2(0, -14), 16.0)
+		"trap":
+			Icons._trap(self, pos + Vector2(0, -4), 8.0, true)
+	if p["kind"] in ["grenade", "keg"] and p["fuse"] > 0.0:
 		var txt := str(ceili(p["fuse"]))
 		draw_string(font, pos + Vector2(-5, -24), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+
+## A soul wisp: glow, bright core, two dark eyes.
+func _draw_wisp(p: Vector2, k: float) -> void:
+	var r := 12.0 * k * (0.9 + 0.1 * sin(time * 12.0))
+	draw_texture_rect(disc, Rect2(p - Vector2(r, r) * 1.6, Vector2(r, r) * 3.2), false, Color(0.4, 1.0, 0.75, 0.45))
+	draw_circle(p, 5.0 * k, Color(0.75, 1.0, 0.88))
+	draw_rect(Rect2(p + Vector2(-3, -2) * k, Vector2(1.6, 2.0) * k), Color(0.05, 0.15, 0.1))
+	draw_rect(Rect2(p + Vector2(1.4, -2) * k, Vector2(1.6, 2.0) * k), Color(0.05, 0.15, 0.1))
+
+## A set Bone Trap: jaws open; a red eye once armed; shut and flashing when sprung.
+func _draw_mine(m: Dictionary) -> void:
+	var p: Vector2 = m["pos"]
+	var sprung: bool = m["fuse"] >= 0.0
+	Icons._trap(self, p + Vector2(0, -5), 8.0, not sprung)
+	if m["arm"] <= 0.0:
+		var blink := sprung or fmod(time, 1.2) < 0.25
+		if blink:
+			draw_texture_rect(disc, Rect2(p + Vector2(-7, -11), Vector2(14, 14)), false, Color(1, 0.25, 0.2, 0.8))
+
+## The chain of the Chain Hook and Bat Wings on whoever has them out.
+func _draw_tools() -> void:
+	for i in engine.units.size():
+		var u: Dictionary = engine.units[i]
+		if not u["alive"]:
+			continue
+		if not u["rope"].is_empty():
+			var a: Vector2 = u["rope"]["a"]
+			var h: Vector2 = engine.centre(u) + Vector2(0, -4)
+			_chain(h, a)
+			Icons.draw(self, "hook", a + Vector2(0, 3), 6.0)
+		if float(u["wings"]) > 0.0:
+			var flap := 0.5 + 0.5 * sin(time * 22.0)
+			var back: Vector2 = engine.centre(u) + Vector2(-u["facing"] * 3.0, -6)
+			Icons._wing(self, back, 16.0, 1.0, flap)
+			Icons._wing(self, back, 16.0, -1.0, flap)
+
+## A chain from a to b: a dark core with links along it (one multiline).
+func _chain(a: Vector2, b: Vector2) -> void:
+	var n := int(a.distance_to(b) / 7.0)
+	var pts := PackedVector2Array()
+	for k in n + 1:
+		var q := a.lerp(b, float(k) / maxf(1.0, n))
+		pts.append(q + Vector2(-1.5, 0))
+		pts.append(q + Vector2(1.5, 0))
+	draw_line(a, b, Color(0.1, 0.08, 0.1), 3.0)
+	draw_line(a, b, Color(0.55, 0.57, 0.62), 1.6)
+	if pts.size() >= 2:
+		draw_multiline(pts, Color(0.7, 0.72, 0.78), 2.0)
+
+## Where a "target" weapon will land; the Coffin Plank's ghost (red = can't).
+## Drawn on `front` so the ground never hides the marker.
+func _draw_target() -> void:
+	var ci: Node2D = front   # over the ground and the skeletons
+	var w: String = engine.weapon
+	var t: Vector2 = engine.target
+	if t == Vector2.INF or not engine.WEAPONS[w].get("target", false):
+		return
+	var pulse := 0.85 + 0.15 * sin(time * 7.0)
+	if w == "plank":
+		var ends: Array = engine.plank_ends(t)
+		var u: Dictionary = engine.unit()
+		var ok: bool = not u.is_empty() and t.distance_to(engine.centre(u)) <= engine.WEAPONS["plank"]["reach"]
+		var col := Color(0.58, 0.36, 0.18, 0.6) if ok else Color(1, 0.3, 0.3, 0.5)
+		ci.draw_line(ends[0], ends[1], col, engine.PLANK_W)
+		return
+	var col2 := Color(0.75, 0.45, 1.0) if w == "swap" else Color(1, 0.3, 0.3)
+	ci.draw_arc(t, 14.0 * pulse, 0, TAU, 24, col2, 2.5)
+	ci.draw_line(t + Vector2(-20, -20) * pulse, t + Vector2(-8, -8) * pulse, col2, 2.5)
+	ci.draw_line(t + Vector2(20, -20) * pulse, t + Vector2(8, -8) * pulse, col2, 2.5)
+	ci.draw_line(t + Vector2(-20, 20) * pulse, t + Vector2(-8, 8) * pulse, col2, 2.5)
+	ci.draw_line(t + Vector2(20, 20) * pulse, t + Vector2(8, 8) * pulse, col2, 2.5)
+	if engine.WEAPONS[w]["kind"] == "strike":
+		ci.draw_line(Vector2(t.x, t.y - 26), Vector2(t.x, t.y - 300), Color(col2, 0.25), 2.0)
 
 func _spark(p: Vector2, fuse_left: float) -> void:
 	var k := 0.6 + 0.4 * sin(time * 30.0)
@@ -495,12 +662,23 @@ func _draw_fx(f: Dictionary) -> void:
 	match f["k"]:
 		"flash":
 			var r: float = f["r"] * (0.6 + k * 0.6)
-			draw_texture_rect(disc, Rect2(f["pos"] - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.85, 0.45, 1.0 - k))
+			var fc: Color = f.get("col", Color(1.0, 0.85, 0.45))
+			fc.a = 1.0 - k
+			draw_texture_rect(disc, Rect2(f["pos"] - Vector2(r, r), Vector2(r, r) * 2.0), false, fc)
+		"tracer":
+			draw_line(f["a"], f["b"], Color(1.0, 0.95, 0.7, 1.0 - k), 2.5 * (1.0 - k) + 0.5)
+		"chain":
+			var cb: Vector2 = f["a"].lerp(f["b"], 1.0 - absf(1.0 - k * 2.0))
+			_chain(f["a"], cb)
+		"raven":
+			Icons._bird(self, f["pos"], 14.0 + 3.0 * sin(f["t"] * 18.0))
 		"ring":
 			draw_arc(f["pos"], f["r"] * (0.5 + k * 0.9), 0, TAU, 32, Color(1.0, 0.9, 0.6, 1.0 - k), 4.0 * (1.0 - k) + 1.0)
 		"smoke":
 			var r2: float = f["r"] * (0.7 + k * 0.8)
-			draw_texture_rect(disc, Rect2(f["pos"] - Vector2(r2, r2), Vector2(r2, r2) * 2.0), false, Color(0.25, 0.22, 0.26, 0.55 * (1.0 - k)))
+			var sc: Color = f.get("col", Color(0.25, 0.22, 0.26, 0.55))
+			sc.a *= 1.0 - k
+			draw_texture_rect(disc, Rect2(f["pos"] - Vector2(r2, r2), Vector2(r2, r2) * 2.0), false, sc)
 		"bit":
 			var s: float = f["s"]
 			var c: Color = f["col"]
@@ -509,6 +687,8 @@ func _draw_fx(f: Dictionary) -> void:
 
 ## Names, health, numbers and the sea, over the skeletons.
 func _draw_front() -> void:
+	if target_ui:
+		_draw_target()
 	var fsz := 13
 	for i in engine.units.size():
 		var u: Dictionary = engine.units[i]

@@ -19,6 +19,12 @@ extends Control
 ## the weapon button picks a weapon, ⏱ sets the grenade fuse. Drag elsewhere
 ## pans, pinch / wheel zooms. PC: arrows walk + aim, Enter jump, Space fire,
 ## Tab weapon, 1-5 fuse, Esc pause.
+## M1 (2026-12-14): the weapon button opens a 4 x 4 grid of every weapon and
+## tool (icons drawn in code, death_icons.gd; uses left per crew). Weapons
+## that need a spot (Soul Seeker, Raven Swarm, Tombstone Drop, Soul Swap,
+## Coffin Plank): tap the world to put the marker, then 🔥. On the Chain
+## Hook: ◀ ▶ swing, ▲ ▼ climb, 🔥 or ⤴ lets go. Bat Wings: ▲ flaps, ◀ ▶
+## steer, 🔥 folds them. ⟳ tilts the plank (PC: R).
 
 const DeathEngine = preload("res://scripts/games/death/death_engine.gd")
 const DeathAI = preload("res://scripts/games/death/death_ai.gd")
@@ -27,6 +33,7 @@ const DeathSky = preload("res://scripts/games/death/death_sky.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const HomeKit = preload("res://scripts/games/death/home_kit.gd")
+const Icons = preload("res://scripts/games/death/death_icons.gd")
 const Carousel = preload("res://scripts/games/death/death_carousel.gd")
 const SoundLib = preload("res://scripts/games/death/sound_lib.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -77,6 +84,9 @@ var lbl_wind: Label
 var wind_bar: Control
 var btn_weapon: Button
 var btn_fuse: Button
+var btn_tilt: Button
+var lbl_hint: Label
+var tray_buttons := {}       # weapon id -> Button in the grid
 var bars: Control
 var banner: Label
 var banner_t := 0.0
@@ -212,7 +222,12 @@ func _build_hud() -> void:
 	hud.add_child(bars)
 	btn_weapon = _btn("", Vector2(230, 56), hud)
 	btn_weapon.add_theme_font_size_override("font_size", 20)
+	btn_weapon.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	btn_weapon.pressed.connect(_toggle_tray)
+	_icon_in(btn_weapon, "")
+	btn_tilt = _btn("⟳", Vector2(96, 56), hud)
+	btn_tilt.add_theme_font_size_override("font_size", 20)
+	btn_tilt.pressed.connect(_on_tilt)
 	btn_fuse = _btn("", Vector2(96, 56), hud)
 	btn_fuse.add_theme_font_size_override("font_size", 20)
 	btn_fuse.pressed.connect(_cycle_fuse)
@@ -235,7 +250,7 @@ func _build_hud() -> void:
 	fire.name = "Fire"
 	fire.add_theme_font_size_override("font_size", 44)
 	_hold(fire, "fire")
-	controls = [left, right, jump, up, down, fire, btn_weapon, btn_fuse]
+	controls = [left, right, jump, up, down, fire, btn_weapon, btn_fuse, btn_tilt]
 	banner = _label(34, hud)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_theme_constant_override("outline_size", 10)
@@ -243,21 +258,28 @@ func _build_hud() -> void:
 	lbl_cpu = _label(22, hud)
 	lbl_cpu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_cpu.text = tr("The computer is thinking…")
-	# weapon tray
+	lbl_hint = _label(20, hud)
+	lbl_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# weapon tray: every weapon and tool, 4 x 4, uses left on each
 	tray = PanelContainer.new()
 	tray.visible = false
 	hud.add_child(tray)
-	var tb := HBoxContainer.new()
-	tb.add_theme_constant_override("separation", 8)
+	var tb := GridContainer.new()
+	tb.columns = 4
+	tb.add_theme_constant_override("h_separation", 8)
+	tb.add_theme_constant_override("v_separation", 8)
 	tray.add_child(tb)
 	for w in DeathEngine.WEAPON_ORDER:
 		var b := Button.new()
-		b.text = _weapon_label(w)
-		b.custom_minimum_size = Vector2(150, 64)
+		b.custom_minimum_size = Vector2(196, 64)
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 18)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_constant_override("h_separation", 0)
 		b.pressed.connect(_pick_weapon.bind(w))
+		_icon_in(b, w)
 		tb.add_child(b)
+		tray_buttons[w] = b
 	# match over
 	over_panel = PanelContainer.new()
 	over_panel.visible = false
@@ -280,6 +302,32 @@ func _build_hud() -> void:
 	hb.custom_minimum_size = Vector2(320, 64)
 	hb.pressed.connect(_go_home)
 	ob.add_child(hb)
+
+## A weapon icon drawn at the left of a button (w "" = the current weapon).
+func _icon_in(b: Button, w: String) -> void:
+	var ic := Control.new()
+	ic.name = "Icon"
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.set_meta("w", w)
+	ic.draw.connect(_draw_icon.bind(ic))
+	b.add_child(ic)
+	ic.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	ic.offset_left = 6
+	ic.offset_right = 54
+
+## Shrinks a button's font until its text fits `room` px (keeps it clear of the icon).
+func _fit_text(b: Button, max_fs: int, room: float) -> void:
+	var f: Font = b.get_theme_font("font")
+	var fs := max_fs
+	while fs > 12 and f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 1
+	b.add_theme_font_size_override("font_size", fs)
+
+func _draw_icon(ic: Control) -> void:
+	var w := str(ic.get_meta("w", ""))
+	if w == "":
+		w = engine.weapon if engine != null else "launcher"
+	Icons.draw(ic, w, ic.size / 2.0, minf(ic.size.x, ic.size.y) * 0.36)
 
 func _label(fs: int, parent: Control) -> Label:
 	var l := Label.new()
@@ -315,6 +363,7 @@ func _layout() -> void:
 	bars.position = Vector2(s.end.x - 200, s.position.y)
 	btn_weapon.position = Vector2(s.end.x - 200 - 330 - 12, s.position.y)
 	btn_fuse.position = Vector2(s.end.x - 200 - 96 - 4, s.position.y)
+	btn_tilt.position = btn_fuse.position
 	btn_weapon.position.x = btn_fuse.position.x - 236
 	var b := s.end
 	hud.get_node("Left").position = Vector2(s.position.x, b.y - 96)
@@ -327,7 +376,15 @@ func _layout() -> void:
 	banner.size = Vector2(size.x, 50)
 	lbl_cpu.position = Vector2(0, s.end.y - 50)
 	lbl_cpu.size = Vector2(size.x, 40)
-	tray.position = Vector2(size.x / 2.0 - 400, s.position.y + 70)
+	lbl_hint.position = Vector2(0, s.position.y + 64)
+	lbl_hint.size = Vector2(size.x, 30)
+	# the grid: 4 x 4 under the top bar, shrunk to fit a short screen (text size 1.4)
+	var room := Vector2(s.size.x - 24.0, s.end.y - (s.position.y + 64) - 8.0)
+	var cell := Vector2(clampf((room.x - 3 * 8.0 - 16.0) / 4.0, 120.0, 196.0), clampf((room.y - 3 * 8.0 - 16.0) / 4.0, 48.0, 64.0))
+	for w in tray_buttons:
+		(tray_buttons[w] as Button).custom_minimum_size = cell
+	tray.reset_size()
+	tray.position = Vector2(size.x / 2.0 - (cell.x * 4.0 + 24.0 + 16.0) / 2.0, s.position.y + 64)
 	over_panel.position = size / 2.0 - Vector2(190, 140)
 	over_panel.custom_minimum_size = Vector2(380, 0)
 	zoom = clampf(size.y / 640.0, 0.55, 2.2) if zoom == 1.0 else zoom
@@ -564,6 +621,35 @@ func _on_event(ev: Dictionary) -> void:
 				info.add("Skeletons buried")
 		"over":
 			_on_over(ev["winner"])
+		"refused":
+			if started and not engine.is_cpu_turn():
+				var why: String = {"ammo": "None left", "target": "Tap a spot first", "spot": "Can't go there",
+						"far": "Too far away"}.get(ev["why"], "")
+				banner.text = tr(why)
+				banner.add_theme_color_override("font_color", Color(1, 0.6, 0.5))
+				banner_t = 1.3
+				_sound("refused")
+		"shot":
+			_sound("shot")
+		"strike":
+			_sound("ravens" if ev["w"] == "ravens" else "tomb_fall")
+		"trap_set":
+			_sound("trap_set")
+		"trap_click":
+			_sound("trap_click")
+		"dig":
+			_sound("dig")
+		"hook":
+			_sound("hook")
+		"release":
+			_sound("release")
+		"wings":
+			if ev["on"]:
+				_sound("wings")
+		"swap":
+			_sound("swap")
+		"plank":
+			_sound("plank")
 		"sudden":
 			if started:
 				banner.text = tr("Sudden death! The sea is rising.")
@@ -631,6 +717,34 @@ func _sound(name_: String) -> void:
 			SoundLib.play(self, "voice/fight")
 		"sudden":
 			SoundLib.play(self, "voice/sudden_death")
+		"shot":
+			SoundLib.play(self, "impact/metal_heavy")
+		"fire_scatter":
+			SoundLib.play(self, "sword/swing_rpg")
+		"fire_seeker":
+			SoundLib.play(self, "scifi/force_field")
+		"ravens":
+			SoundLib.play(self, "creature/monster")
+		"tomb_fall":
+			SoundLib.play(self, "sword/swing_axe")
+		"trap_set":
+			SoundLib.play(self, "rpg/metal_latch")
+		"trap_click":
+			SoundLib.play(self, "rpg/metal_click")
+		"dig":
+			SoundLib.play(self, "impact/mining")
+		"hook":
+			SoundLib.play(self, "impact/metal_light")
+		"release":
+			SoundLib.play(self, "rpg/cloth")
+		"wings":
+			SoundLib.play(self, "rpg/cloth_belt")
+		"swap":
+			SoundLib.play(self, "scifi/laser_large")
+		"plank":
+			SoundLib.play(self, "impact/plank_medium")
+		"refused":
+			SoundLib.play(self, "impact/generic_light")
 
 func _buzz(ms: int) -> void:
 	var st = get_node_or_null("/root/Settings")
@@ -650,14 +764,25 @@ func _player_input(dt: float) -> void:
 		dir -= 1
 	if held.get("right", false) or Input.is_key_pressed(KEY_RIGHT):
 		dir += 1
-	if dir != 0 and not charging:
-		engine.walk(dir, dt)
-		manual_t = 0.0
 	var aim := 0
 	if held.get("up", false) or Input.is_key_pressed(KEY_UP):
 		aim += 1
 	if held.get("down", false) or Input.is_key_pressed(KEY_DOWN):
 		aim -= 1
+	# on the Chain Hook: swing and climb; Bat Wings: flap and steer
+	if engine.on_rope():
+		engine.rope_swing = dir
+		engine.rope_climb = -aim
+		manual_t = 0.0
+		return
+	if engine.flying():
+		engine.fly_x = dir
+		engine.fly_up = aim > 0
+		manual_t = 0.0
+		return
+	if dir != 0 and not charging:
+		engine.walk(dir, dt)
+		manual_t = 0.0
 	if aim != 0:
 		engine.aim_by(aim * 70.0 * dt)
 	if charging:
@@ -681,6 +806,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			engine.set_fuse(ev.keycode - KEY_0)
 		KEY_ESCAPE:
 			_on_pause()
+		KEY_R:
+			_on_tilt()
 
 func _on_jump() -> void:
 	if _human_turn():
@@ -691,11 +818,14 @@ func _fire_down() -> void:
 		return
 	tray.visible = false
 	var kind: String = DeathEngine.WEAPONS[engine.weapon]["kind"]
-	if kind in ["rocket", "grenade"]:
+	if engine.on_rope() or engine.flying():
+		engine.fire(1.0)          # lets go / folds the wings
+	elif kind in ["rocket", "grenade", "seeker"] and engine.has_ammo(engine.weapon) \
+			and not (kind == "seeker" and engine.target == Vector2.INF):
 		charging = true
 		power = 0.0
 	else:
-		engine.fire(1.0)
+		engine.fire(1.0)          # (refusals come back as events: the banner says why)
 
 func _fire_up() -> void:
 	if not charging:
@@ -707,6 +837,25 @@ func _fire_up() -> void:
 func _toggle_tray() -> void:
 	if _human_turn() and engine.can_act():
 		tray.visible = not tray.visible
+		if tray.visible:
+			_refresh_tray()
+
+## Grid labels: name + uses left; weapons not in this match hidden, used-up ones dimmed.
+func _refresh_tray() -> void:
+	for w in tray_buttons:
+		var b: Button = tray_buttons[w]
+		b.visible = engine.unlocked(w)
+		var n: int = engine.ammo_left(w)
+		b.text = "            " + tr(DeathEngine.WEAPONS[w]["name"]) + ("" if n < 0 else "  ×%d" % n)
+		b.disabled = n == 0
+		b.modulate = Color(1, 1, 1, 0.45) if n == 0 else Color.WHITE
+		var sel: bool = w == engine.weapon
+		b.add_theme_color_override("font_color", Color(1, 0.85, 0.5) if sel else Color.WHITE)
+		(b.get_node("Icon") as Control).queue_redraw()
+
+func _on_tilt() -> void:
+	if _human_turn() and engine.weapon == "plank":
+		engine.turn_plank(30.0)
 
 func _pick_weapon(w: String) -> void:
 	engine.set_weapon(w)
@@ -716,14 +865,19 @@ func _cycle_weapon() -> void:
 	if not _human_turn():
 		return
 	var i := DeathEngine.WEAPON_ORDER.find(engine.weapon)
-	engine.set_weapon(DeathEngine.WEAPON_ORDER[(i + 1) % DeathEngine.WEAPON_ORDER.size()])
+	for k in DeathEngine.WEAPON_ORDER.size():
+		var w: String = DeathEngine.WEAPON_ORDER[(i + 1 + k) % DeathEngine.WEAPON_ORDER.size()]
+		if engine.has_ammo(w):
+			engine.set_weapon(w)
+			return
 
 func _cycle_fuse() -> void:
 	engine.set_fuse(engine.fuse % 5 + 1)
 
+## The weapon button's text (its icon is drawn at the left): name + uses left.
 func _weapon_label(w: String) -> String:
-	var icon: String = {"launcher": "🦴", "grenade": "💀", "keg": "🛢", "shove": "👊", "skip": "⏭"}.get(w, "")
-	return "%s %s" % [icon, tr(DeathEngine.WEAPONS[w]["name"])]
+	var n: int = engine.ammo_left(w) if engine != null and not engine.teams.is_empty() else -1
+	return tr(DeathEngine.WEAPONS[w]["name"]) + ("" if n < 0 else " ×%d" % n)
 
 ## Touch on the world: drag from your skeleton aims, elsewhere pans; two fingers zoom.
 func _on_touch(ev: InputEvent) -> void:
@@ -749,6 +903,8 @@ func _on_touch(ev: InputEvent) -> void:
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN and ev.pressed:
 			_zoom_by(1.0 / 1.1)
 		elif ev.button_index == MOUSE_BUTTON_LEFT:
+			if not ev.pressed and drag_mode == "pan" and ev.position.distance_to(drag_from) < 14.0:
+				_tap_world(ev.position)
 			if ev.pressed:
 				tray.visible = false
 				drag_from = ev.position
@@ -771,6 +927,12 @@ func _on_touch(ev: InputEvent) -> void:
 				if f != u2["facing"]:
 					engine.face(f)
 				engine.set_aim(rad_to_deg(atan2(-v.y, absf(v.x))))
+
+## A tap (not a drag) on the world: puts the marker for weapons that need a spot.
+func _tap_world(p: Vector2) -> void:
+	if _human_turn() and engine.can_act() and engine.needs_target(engine.weapon):
+		engine.set_target(_to_world(p))
+		_sound("turn")
 
 func _pinch_dist() -> float:
 	if touches.size() < 2:
@@ -839,6 +1001,8 @@ func _cpu_turn(dt: float) -> void:
 			engine.set_weapon(cpu_plan["weapon"])
 			engine.set_fuse(cpu_plan["fuse"])
 			engine.face(cpu_plan["facing"])
+			if cpu_plan.has("target"):
+				engine.set_target(cpu_plan["target"])
 			if cpu_t > 0.45:
 				cpu_state = "aim"
 				cpu_t = 0.0
@@ -849,13 +1013,21 @@ func _cpu_turn(dt: float) -> void:
 			engine.set_aim(u["aim"] + clampf(want - u["aim"], -step, step))
 			if absf(u["aim"] - want) < 0.5 and cpu_t > 0.3:
 				var kind: String = DeathEngine.WEAPONS[engine.weapon]["kind"]
-				if kind in ["rocket", "grenade"]:
+				if kind in ["rocket", "grenade", "seeker"]:
 					cpu_state = "charge"
 					charging = true
 					power = 0.0
+				elif kind == "rifle":
+					engine.fire(1.0)
+					cpu_state = "rifle2"
+					cpu_t = 0.0
 				else:
 					engine.fire(1.0)
 					cpu_state = "done"
+		"rifle2":
+			if cpu_t > 0.55:
+				engine.fire(1.0)
+				cpu_state = "done"
 		"charge":
 			power = minf(1.0, power + dt / 1.25)
 			if power >= cpu_plan["power"]:
@@ -872,8 +1044,16 @@ func _refresh_hud() -> void:
 	for b in controls:
 		b.visible = started and mine and engine.phase != "over"
 	btn_fuse.visible = btn_fuse.visible and DeathEngine.WEAPONS[engine.weapon]["kind"] == "grenade"
-	btn_weapon.text = _weapon_label(engine.weapon)
+	btn_tilt.visible = btn_tilt.visible and engine.weapon == "plank"
+	btn_tilt.text = "⟳ %d°" % int(engine.plank_deg)
+	var wl := _weapon_label(engine.weapon)
+	if btn_weapon.text != wl:
+		btn_weapon.text = wl
+		_fit_text(btn_weapon, 20, btn_weapon.size.x - 72.0)
+	(btn_weapon.get_node("Icon") as Control).queue_redraw()
 	btn_fuse.text = "⏱ %ds" % engine.fuse
+	view.target_ui = _human_turn() and engine.phase == "aim"
+	lbl_hint.text = _hint() if (_human_turn() or (started and engine.phase == "intro" and not engine.is_cpu_turn())) else ""
 	lbl_cpu.visible = started and engine.is_cpu_turn() and engine.phase == "aim" and cpu_state in ["", "think", "walk"]
 	lbl_timer.text = str(ceili(engine.timer)) if engine.phase in ["aim", "intro"] else ""
 	if engine.sudden_death():
@@ -885,6 +1065,25 @@ func _refresh_hud() -> void:
 		lbl_team.add_theme_color_override("font_color", view.team_color(u["team"]).lightened(0.2))
 	wind_bar.queue_redraw()
 	bars.queue_redraw()
+
+## One line under the top bar telling what the current weapon or tool wants.
+func _hint() -> String:
+	if engine.on_rope():
+		return tr("◀ ▶ swing · ▲ ▼ climb · 🔥 let go")
+	if engine.flying():
+		return tr("▲ flap · ◀ ▶ steer · 🔥 fold the wings")
+	if engine.rifle_left > 0:
+		return tr("One more shot")
+	if engine.phase != "aim" or not engine.needs_target(engine.weapon) or engine.target != Vector2.INF:
+		return ""
+	match engine.weapon:
+		"swap":
+			return tr("Tap where to appear")
+		"plank":
+			return tr("Tap where the plank goes")
+		"seeker":
+			return tr("Tap the target, then aim and fire")
+	return tr("Tap where to strike")
 
 func _draw_wind() -> void:
 	var s := wind_bar.size

@@ -819,6 +819,7 @@
   "scripts\\games\\geometry_wars\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
   "scripts\\games\\sky_raider\\menu_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd",
   "scripts\\games\\death\\menu_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
@@ -1216,6 +1217,9 @@
  ],
  "IQ*": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+ ],
+ "Icon": [
+  "scripts\\games\\death\\death_game.gd"
  ],
  "Icons": [
   "scripts\\games\\chess\\chess_carousel.gd",
