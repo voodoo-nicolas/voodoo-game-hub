@@ -10,6 +10,8 @@ games/hesperia/models, made small for a game pack:
   Pack), frog, snake, spider (Easy Enemy Pack), pigeon (Ultimate Monsters); models/pickups/: heart and coin
   (Kenney Platformer Kit).
   Their animations are baked apart by tools/hesperia_anims.gd (see its header).
+  Since 2026-12-14 the game shows cartoon people instead (tools/hesperia_toons.gd -> models/toons); the
+  models/chars people are no longer used (the monsters and pickups still are).
 Run:  python tools/hesperia_models.py [D:/dev/3d]      then  python tools/hub.py sync  (imports them)."""
 import json, os, shutil, sys
 from pathlib import Path
