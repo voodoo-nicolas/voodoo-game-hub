@@ -51,7 +51,7 @@ const FRIENDS_SCENE := "res://scenes/hub/friends.tscn"
 ## (presence carries no game yet).
 const CHIPS := [
 	["single", "🧍 Solo"], ["two", "👫 2 Player"], ["party", "🎉 Group"],
-	["quick", "⚡ Quick (5 min)"], ["original", "⭐ Viral Original"],
+	["quick", "⚡ Quick (5 min)"], ["original", "⭐ %s Original"],
 	["local", "👥 Same phone"], ["online", "🌐 Online"],
 	["fav", "★ Favorites"], ["downloaded", "⬇ Downloaded"],
 	["unplayed", "✨ Never played"], ["learn", "🧠 Learn"],
@@ -733,7 +733,7 @@ func _build_filter_panel(parent: Control) -> void:
 	chip_flow.add_theme_constant_override("v_separation", 8)
 	filter_panel.add_child(chip_flow)
 	for c in CHIPS:
-		var b := _chip(tr(c[1]))
+		var b := _chip(tr(c[1]) % Brand.DEVELOPER if "%s" in c[1] else tr(c[1]))   # brand from Brand, never typed
 		b.pressed.connect(_on_chip.bind(c[0]))
 		chip_flow.add_child(b)
 		_chip_buttons[c[0]] = b

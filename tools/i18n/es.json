@@ -15655,5 +15655,11 @@
  "Turning a switch off or raising the age limit will ask for a 4-digit PIN.": "Para desactivar una opción o subir el límite de edad se pedirá un PIN de 4 cifras.",
  "veintidós": null,
  "veintitrés": null,
- "veintiséis": null
+ "veintiséis": null,
+ "⭐ %s Original": "⭐ Originales de %s",
+ "A short %s logo video when you open a game.": "Un breve vídeo del logo de %s al abrir un juego.",
+ "Code and games: %s. Sounds and most art are made in code.": "Código y juegos: %s. Los sonidos y casi todo el arte se hacen en código.",
+ "%s %s Power": "%s de Poder %s",
+ "%s Power": "Poder %s",
+ "Who can see your games, %s XP and achievements?": "¿Quién puede ver tus juegos, XP %s y logros?"
 }

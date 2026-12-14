@@ -63,7 +63,7 @@ func _build() -> void:
 			elif Achievements.WIN_KEYS.has(key):
 				wins += int(all[id][k])
 	var stats := section(tr("Your numbers"))
-	stats.add_child(_stat(tr("Viral Power"), Social.format_number(Achievements.local_power(Catalog.archived_ids.keys()))))
+	stats.add_child(_stat(tr("%s Power") % Brand.DEVELOPER, Social.format_number(Achievements.local_power(Catalog.archived_ids.keys()))))
 	stats.add_child(_stat(tr("Games tried"), str(Achievements.games_played(all))))
 	stats.add_child(_stat(tr("Games played"), str(plays)))
 	stats.add_child(_stat(tr("Wins"), str(wins)))
@@ -82,7 +82,7 @@ func _build() -> void:
 
 	if Auth.is_logged_in():
 		var privacy := section(tr("Privacy"))
-		privacy.add_child(dim(tr("Who can see your games, Viral XP and achievements?")))
+		privacy.add_child(dim(tr("Who can see your games, %s XP and achievements?") % Brand.DEVELOPER))
 		privacy.add_child(tabs([tr("Friends"), tr("Only me")], 1 if Social.visibility == "private" else 0, _on_visibility))
 
 	var lang := section(tr("Language"))

@@ -229,7 +229,7 @@ func _build_ui() -> void:
 			Settings.menu_fx, _on_menu_fx)
 	_toggle_row(display, tr("🎞 Reduce motion"), tr("Menus switch instantly instead of sliding and fading."),
 			Settings.reduce_motion, Settings.set_reduce_motion)
-	_toggle_row(display, tr("🎬 Intro video"), tr("A short Viral logo video when you open a game."),
+	_toggle_row(display, tr("🎬 Intro video"), tr("A short %s logo video when you open a game.") % Brand.DEVELOPER,
 			Settings.intro_video, Settings.set_intro_video)
 	_toggle_row(display, tr("☀ Keep screen on"), tr("The screen won't turn off while you play."),
 			Settings.keep_awake, Settings.set_keep_awake)
@@ -459,7 +459,7 @@ func _show_credits() -> void:
 		return
 	var data = JSON.parse_string(FileAccess.get_file_as_string("res://media/CREDITS.json"))
 	var assets: Array = data.get("assets", []) if data is Dictionary else []
-	credits_box.add_child(_body_label(tr("Code and games: Viral. Sounds and most art are made in code.")))
+	credits_box.add_child(_body_label(tr("Code and games: %s. Sounds and most art are made in code.") % Brand.DEVELOPER))
 	for a in assets:
 		# credits_box.add_child(_body_label("• %s — %s (%s)" % [str(a.get("what", a.get("file", ""))), str(a.get("author", "")), str(a.get("licence", ""))]))
 		var line := "• %s — %s (%s)" % [str(a.get("what", a.get("file", ""))), str(a.get("author", "")), str(a.get("licence", ""))]

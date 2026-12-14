@@ -1179,6 +1179,9 @@ def lint_hub_name() -> list[str]:
     # es.json already sorts literals into UI text and not-UI text (null), so
     # internal strings like the User-Agent are skipped.
     master = json.loads(I18N_MASTER.read_text(encoding="utf-8")) if I18N_MASTER.is_file() else {}
+    brand_src = (ROOT / "scripts/common/brand.gd").read_text(encoding="utf-8")
+    words = re.findall(r'^const (?:NAME|DEVELOPER) := "([^"]+)"', brand_src, re.M)
+    brand_re = re.compile(r"\b(" + "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)) + r")\b") if words else None
     errors = []
     for d in ("scripts/common", "scripts/common/pad", "scripts/hub", "scripts/account"):
         for f in sorted((ROOT / d).glob("*.gd")):
@@ -1189,6 +1192,12 @@ def lint_hub_name() -> list[str]:
                         and not (text in master and master[text] is None)):
                     errors.append(f"{f.relative_to(ROOT).as_posix()}: {text!r} names Voodoo -- use "
                                   "Brand.NAME (Voodoo is only the skin's name)")
+                # CLAUDE.md: the brand is read from brand.gd, never typed (the name awaits its
+                # trademark check, so a rename must stay a one-line change). Audit 2026-12-14.
+                elif (brand_re and brand_re.search(text) and f.name != "brand.gd"
+                        and not (text in master and master[text] is None)):
+                    errors.append(f"{f.relative_to(ROOT).as_posix()}: {text!r} types the brand -- use "
+                                  "\"%s\" % Brand.DEVELOPER / Brand.NAME")
     return errors
 
 
