@@ -445,6 +445,7 @@
   "scripts\\games\\arrow_cube\\arrow_cube_game.gd",
   "scripts\\games\\sky_hop\\sky_hop_game.gd",
   "scripts\\games\\sky_hop\\sky_hop_world.gd",
+  "scripts\\games\\air_hockey\\air_hockey_game.gd",
   "scripts\\games\\hover_duel\\hover_duel_game.gd",
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd",
@@ -494,9 +495,6 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
- "April": [
-  "scripts\\account\\consent_screen.gd"
- ],
  "Artista del carbón": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -511,9 +509,6 @@
  ],
  "Attack_Kick": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
- ],
- "August": [
-  "scripts\\account\\consent_screen.gd"
  ],
  "Autorretrato": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -801,6 +796,7 @@
   "scripts\\games\\water_flow\\menu_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\air_hockey\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
@@ -813,6 +809,9 @@
  ],
  "Cover": [
   "scripts\\games\\guess_person\\guess_person_menu.gd"
+ ],
+ "Cpu": [
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd"
  ],
  "Croquetas de cangrejo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -845,9 +844,6 @@
  ],
  "Death01": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "December": [
-  "scripts\\account\\consent_screen.gd"
  ],
  "Deco": [
   "scripts\\games\\gem_match\\gem_match_game.gd"
@@ -884,6 +880,8 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\air_hockey\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
@@ -961,9 +959,6 @@
  "Febrero": [
   "scripts\\account\\consent_screen.gd"
  ],
- "February": [
-  "scripts\\account\\consent_screen.gd"
- ],
  "Feet": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -991,6 +986,9 @@
  ],
  "Flowers": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Footer": [
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd"
  ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
@@ -1249,9 +1247,6 @@
  "Jade": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "January": [
-  "scripts\\account\\consent_screen.gd"
- ],
  "Joel": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1259,12 +1254,6 @@
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Julio": [
-  "scripts\\account\\consent_screen.gd"
- ],
- "July": [
-  "scripts\\account\\consent_screen.gd"
- ],
- "June": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Junio": [
@@ -1287,6 +1276,8 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\menu_carousel.gd",
   "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\air_hockey\\menu_carousel.gd",
   "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
   "scripts\\games\\tank_clash\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
@@ -1389,17 +1380,11 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
- "March": [
-  "scripts\\account\\consent_screen.gd"
- ],
  "Marta (island 4)": [
   "scripts\\games\\wilson\\wilson_data.gd",
   "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Marzo": [
-  "scripts\\account\\consent_screen.gd"
- ],
- "May": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Mayo": [
@@ -1480,13 +1465,7 @@
  "Noto Color Emoji font": [
   "scripts\\common\\third_party.gd"
  ],
- "November": [
-  "scripts\\account\\consent_screen.gd"
- ],
  "Noviembre": [
-  "scripts\\account\\consent_screen.gd"
- ],
- "October": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Octubre": [
@@ -1535,6 +1514,9 @@
  ],
  "PalmTree_4": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
+ ],
+ "Panel": [
+  "scripts\\games\\air_hockey\\air_hockey_game.gd"
  ],
  "Papa caliente": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -1706,6 +1688,7 @@
  ],
  "Records": [
   "scripts\\games\\evolution\\evolution_carousel.gd",
+  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
   "scripts\\games\\tank_clash\\tank_clash_carousel.gd",
   "scripts\\games\\star_runner\\star_runner_carousel.gd",
   "scripts\\games\\sky_raider\\sky_raider_carousel.gd"
@@ -1827,9 +1810,6 @@
  "Semillas de duda": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "September": [
-  "scripts\\account\\consent_screen.gd"
  ],
  "Septiembre": [
   "scripts\\account\\consent_screen.gd"

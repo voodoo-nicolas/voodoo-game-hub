@@ -5338,6 +5338,18 @@
    "date": "2026-11-13"
   },
   {
+   "file": "games/air_hockey/viral_skull.png",
+   "what": "Developer skull logo in the air_hockey Landing footer",
+   "source": "owner file D:/Dev/hub/skull icon gray transparent.png",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_BRAND_ART.md",
+   "url": "",
+   "date": "2026-12-13",
+   "ai_tool": "Gemini or ChatGPT (owner art)",
+   "processed_by": "cropped to its content, padded square, 128x128 PNG (Claude Code)"
+  },
+  {
    "file": "games/barrel_climb/title.ttf",
    "what": "Title font of the barrel_climb Landing (menu style, docs/MENU_STYLES.md)",
    "source": "Google Fonts: Rye",
