@@ -25,6 +25,7 @@ const ROCK := Vector3(-21.0, 0.0, -7.2)    # the cave rock (centre, metres); ROC
 const ROCK_R := 4.6
 const PALM_SOLID := 0.3        # trunk radius (m) she walks round (owner 2026-12-15: palms and the big rock are solid)
 const TREE_SOLID := 0.45
+const BAMBOO_SOLID := 0.75     # the clump's stems spread about 0.7 m from its centre
 const TREE_SLIM := 0.78        # palms and jungle trees are this much as wide as the model (owner 2026-12-15)
 const BUSH_COUNT := 170        # small bushes behind the beach (was 70 big ones)
 const WADE := 1.035          # how far out she may wade (outline units)
@@ -324,6 +325,8 @@ func setup(e) -> void:
 		_debris[id] = _group(M.DEBRIS.get(id, []), D.DEBRIS[id].pos)
 	for id in D.SPOTS:
 		_piles[id] = _group(M.SPOTS.get(id, []), D.SPOTS[id].pos)
+		if id == "bamboo":      # the bamboo clump is solid too (owner 2026-12-15); its stand spot stays clear
+			Solids.add(D.SPOTS[id].pos, BAMBOO_SOLID * U)
 	_shore = _group(M.SHORE, D.SHORE.pos)
 	castaway = Castaway.new()
 	castaway.world = self
