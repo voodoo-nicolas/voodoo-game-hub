@@ -15919,5 +15919,14 @@
  "PC: A D walk, W or Space jumps. Tab switches to aiming: W S aim, A D turn round, Q E (or the slider over 🔥) set the power, Space fires. Tab again to move. C picks the next weapon, 1-5 the fuse, R tilts the plank.": "PC: A D caminar, W o Espacio saltar. Tab cambia a apuntar: W S apuntar, A D darse vuelta, Q E (o el control junto a 🔥) fijan la potencia, Espacio dispara. Tab otra vez para moverte. C elige la siguiente arma, 1-5 la mecha, R inclina la tabla.",
  "AIM · W S aim · A D turn · Q E power %d%% · Space fire · Tab move": "APUNTAR · W S apuntar · A D girar · Q E potencia %d%% · Espacio disparar · Tab moverse",
  "MOVE · A D walk · W / Space jump · Tab aim": "MOVERSE · A D caminar · W / Espacio saltar · Tab apuntar",
- "Online (BATTLE ▸ FRIENDS): 2 to 4 friends, each on their own phone. Free for all: a crew each. Team up: you all fight the host's computer crews together. The host picks the map and crew size in ⚙ Options and shares the 5-letter code; the others tap JOIN.": "En línea (COMBATE ▸ AMIGOS): de 2 a 4 amigos, cada uno en su teléfono. Todos contra todos: un equipo cada uno. En equipo: luchan juntos contra los equipos de la computadora del anfitrión. El anfitrión elige el mapa y el tamaño de los equipos en ⚙ Opciones y comparte el código de 5 letras; los demás tocan UNIRSE."
+ "Online (BATTLE ▸ FRIENDS): 2 to 4 friends, each on their own phone. Free for all: a crew each. Team up: you all fight the host's computer crews together. The host picks the map and crew size in ⚙ Options and shares the 5-letter code; the others tap JOIN.": "En línea (COMBATE ▸ AMIGOS): de 2 a 4 amigos, cada uno en su teléfono. Todos contra todos: un equipo cada uno. En equipo: luchan juntos contra los equipos de la computadora del anfitrión. El anfitrión elige el mapa y el tamaño de los equipos en ⚙ Opciones y comparte el código de 5 letras; los demás tocan UNIRSE.",
+ "LOW = cheap here, buy. HIGH = dear here, sell. ◆ contraband trades in dirty credits and rides in the hidden hold.": "BAJO = barato aquí, compra. ALTO = caro aquí, vende. ◆ el contrabando se paga en créditos sucios y viaja en la bodega oculta.",
+ "NEW RUN": "NUEVA PARTIDA",
+ "Refit: %s": "Reforma: %s",
+ "Repair": "Reparar",
+ "Your ship": "Tu nave",
+ "crew %d · weapons %d · engines %d · shields %d · specials %d": "tripulación %d · armas %d · motores %d · escudos %d · especiales %d",
+ "Work": "Trabajo",
+ "Money": "Dinero",
+ "Faction": "Facción"
 }
