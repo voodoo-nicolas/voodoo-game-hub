@@ -1,0 +1,10 @@
+"woman Model" by JonatanSantana (https://sketchfab.com/JonatanSantana)
+https://sketchfab.com/3d-models/woman-model-8be2aa8fb0374d04a127ed1ee42050b1
+Licence: Creative Commons Attribution 4.0 (CC-BY 4.0), http://creativecommons.org/licenses/by/4.0/
+Read from the Sketchfab page and from the downloaded file's own "asset.extras" block on 2026-12-14:
+  author  JonatanSantana (https://sketchfab.com/JonatanSantana)
+  license CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  source  https://sketchfab.com/3d-models/woman-model-8be2aa8fb0374d04a127ed1ee42050b1
+  title   woman Model
+Changes made for Beached 2 (the licence asks that changes are stated): clothes repainted as torn and stained,
+shoes removed, picture halved, built-in walk clip dropped (tools/beached2_woman.py).
