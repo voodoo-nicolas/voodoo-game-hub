@@ -129,7 +129,8 @@ func _initialize() -> void:
 					if nm in IN_PLACE:
 						v = Vector3(p0.x, v.y, p0.z)
 					out.position_track_insert_key(nt2, best.track_get_key_time(t, i), v * k)
-		out.optimize(0.02, 0.02, 0.002)
+		# precision is a number of decimals (an int): 0.002 became 0 and froze every clip flat (2026-12-15)
+		out.optimize(0.01, 0.01, 3)
 		lib.add_animation(nm, out)
 		if mode == "inspect":
 			print("MIX ", nm, "  ", snappedf(out.length, 0.01), " s  tracks ", out.get_track_count())
