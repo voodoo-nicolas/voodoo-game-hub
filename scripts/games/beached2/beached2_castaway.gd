@@ -24,7 +24,9 @@ const TOON_OF := {"Idle_Loop": "Idle", "Walk_Loop": "Walk", "Jog_Fwd_Loop": "Run
 	"Hit_Head": "RecieveHit", "Idle_FoldArms_Loop": "Defeat", "PickUp_Table": "PickUp", "Push_Loop": "Punch",
 	"Farm_PlantSeed": "PickUp", "Farm_Harvest": "PickUp", "Farm_Watering": "PickUp", "Sword_Attack": "SwordSlash",
 	"Idle_Torch_Loop": "Idle", "Interact": "PickUp", "OverhandThrow": "Punch", "Dance_Loop": "Victory",
-	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle"}
+	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle", "Craft_Hands": "PickUp"}
+## Game clip names that only the Mixamo castaway has: what the realistic bodies (ual.res) play instead.
+const UAL_OF := {"Craft_Hands": "Fixing_Kneeling", "Exercise": "Idle_Loop"}
 const TOON_LOOPS := ["Idle", "Walk", "Run", "Walk_Carry", "Run_Carry"]
 const TOON_HOLD := ["SitDown", "Death", "Defeat"]      # these end in a pose and stay there
 ## The blonde castaway (owner, 2026-12-14): the "woman Model" with ripped clothes (tools/beached2_woman.py) and
@@ -33,19 +35,24 @@ const TOON_HOLD := ["SitDown", "Death", "Defeat"]      # these end in a pose and
 const MIX_MODEL := "res://games/beached2/models/mix/woman.glb"
 const MIX_ANIMS := "res://games/beached2/models/mix/mixamo.res"      # not in the repo (Adobe: clips ship in the game only)
 const MIX_OF := {"Idle_Loop": ["Idle", "Breathing_Idle", "Idle", "Breathing_Idle", "Thinking"], "Walk_Loop": ["Walking"],
-	"Jog_Fwd_Loop": ["Running"], "Crouch_Idle_Loop": ["Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap"],
+	"Jog_Fwd_Loop": ["Running"], "Crouch_Idle_Loop": ["Sitting_Idle"],
 	"Death01": ["Dying", "Falling_Flat_Impact"], "@lie": ["Sleeping_Idle"],
 	"Idle_Rail_Loop": ["Fishing_Idle", "Fishing_Idle", "Fishing_Cast"], "TreeChopping_Loop": ["Standing_Melee_Attack_Downward"],
 	"Fixing_Kneeling": ["Pull_Plant", "Opening_A_Lid", "Dig_And_Plant_Seeds"], "Consume": ["Pick_Fruit"],
 	"Idle_No_Loop": ["Rejected", "Loser", "Golf_Bad_Shot"], "Idle_Rail_Call": ["Standing_Greeting", "Excited", "Victory_Idle"],
-	"Hit_Head": ["Hit_Reaction", "Loser"], "Idle_FoldArms_Loop": ["Defeated", "Standing_Arguing", "Sitting_Angry"],
+	"Hit_Head": ["Hit_Reaction", "Loser"], "Idle_FoldArms_Loop": ["Defeated", "Standing_Arguing", "Rejected"],
 	"PickUp_Table": ["Picking_Up", "Pick_Fruit", "Pull_Plant"], "Push_Loop": ["Pull_Plant", "Pick_Fruit"],
 	"Farm_PlantSeed": ["Dig_And_Plant_Seeds", "Picking_Up"], "Farm_Harvest": ["Digging", "Pull_Plant"],
 	"Farm_Watering": ["Dig_And_Plant_Seeds"], "Sword_Attack": ["Standing_Melee_Attack_Downward"],
 	"Idle_Torch_Loop": ["Thinking", "Orc_Idle"], "Interact": ["Opening_A_Lid", "Thinking"], "OverhandThrow": ["Fishing_Cast"],
 	"Dance_Loop": ["Belly_Dance", "Twist_Dance", "Macarena_Dance", "Dancing_Twerk", "Excited", "Standing_Clap"],
 	"Swim_Fwd_Loop": ["Swimming", "Treading_Water"], "Idle_Talking_Loop": ["Standing_Arguing", "Standing_Greeting", "Standing_Clap"],
-	"Exercise": ["Start_Plank", "Jumping"]}
+	"Exercise": ["Start_Plank", "Jumping"],
+	# making things with her hands (owner 2026-12-15: "making a spark kit, she just kneels"): rubbing, working a lid,
+	# turning it over in her hands; never the kneel-and-pull clips
+	"Craft_Hands": ["Opening_A_Lid", "Pick_Fruit", "Opening_A_Lid", "Thinking"]}
+## Clips made for sitting on a chair (owner 2026-12-15: she sat on thin air): never used on the beach.
+## Sitting_Rubbing_Arm, Sitting_Clap, Sitting_Angry. Sitting_Idle is sitting on the ground and is fine.
 const MIX_LOOPS := ["Walking", "Running", "Swimming", "Treading_Water", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
 const MIX_HOLD := ["Dying", "Falling_Flat_Impact"]      # these end on the ground and stay there
 const MIX_LOW := ["Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap", "Sitting_Angry", "Pull_Plant", "Dig_And_Plant_Seeds", "Start_Plank"]
@@ -89,9 +96,17 @@ const JOB_ANIM := {"gather": "PickUp_Table", "haul": "Push_Loop", "shake": "Push
 	"catch_crab": "PickUp_Table", "grab_crab": "PickUp_Table", "draw": "Interact", "knot_practice": "Interact",
 	"fiddle_junk": "Interact", "sandcastle": "Fixing_Kneeling", "crab_race": "Crouch_Idle_Loop", "chat": "Idle_Talking_Loop",
 	"coconut_friend": "Idle_Talking_Loop", "stargaze": "@lie", "sunset": "Crouch_Idle_Loop", "drum": "Fixing_Kneeling",
-	"split_kindling": "TreeChopping_Loop", "water": "Farm_Watering"}
+	"split_kindling": "TreeChopping_Loop", "water": "Farm_Watering", "craft": "Craft_Hands"}
 ## Poses close to the ground: where the thought bubble sits (metres above her feet).
-const LOW := ["Crouch_Idle_Loop", "Fixing_Kneeling", "Farm_PlantSeed", "Farm_Harvest"]
+const LOW := ["Crouch_Idle_Loop", "Fixing_Kneeling", "Farm_PlantSeed", "Farm_Harvest", "Craft_Hands"]
+
+## Walking (owner 2026-12-15: "she won't walk"): every move used to be fast enough for the run clip (taps 150,
+## stick 190, run from 115). Now she walks at walking pace and runs only on long trips (tap far away, or the
+## stick held for a while: Game._pad_process). Island units a second, 60 = 1 m.
+const WALK_SPEED := 100.0      # about 1.7 m/s, the Walking clip at its own pace
+const RUN_SPEED := 210.0
+const RUN_FROM := 540.0        # a tap further than 9 m away: she runs, and walks the last bit
+const RUN_ABOVE := 150.0       # moving faster than this plays the run clip
 
 var world                  # beached2_world.gd (set before _ready)
 var look := "male1"
@@ -428,7 +443,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	if walking:
 		var to := target - position
-		var step := 150.0 * dt
+		var step := (RUN_SPEED if to.length() > RUN_FROM else WALK_SPEED) * dt
 		if to.length() <= step:
 			position = target
 			walking = false
@@ -487,7 +502,7 @@ func _place() -> void:
 func _wanted_anim() -> String:
 	var cp := current_pose()
 	if cp == "walk":
-		return "Jog_Fwd_Loop" if _speed > 115.0 else "Walk_Loop"
+		return "Jog_Fwd_Loop" if _speed > RUN_ABOVE else "Walk_Loop"
 	if cp in ["sleep", "hammock", "collapse"]:
 		return str(POSE_ANIM[cp])
 	if _once != "" and cp == _once:
@@ -517,15 +532,15 @@ func _animate() -> void:
 				_ap.play("LayToIdle", 0.3)
 				_ap.seek(0.0, true)
 				_ap.pause()
-		elif _ap.has_animation(want):
-			_ap.play(want, 0.22)
+		elif _ap.has_animation(str(UAL_OF.get(want, want))):
+			_ap.play(str(UAL_OF.get(want, want)), 0.22)
 		else:
 			_ap.play("Idle_Loop", 0.22)
 		_hold_tool()
 	if _anim == "Walk_Loop":
-		_ap.speed_scale = clampf(_speed / (110.0 if _toon else (95.0 if _mix else 85.0)), 0.6, 1.6)
+		_ap.speed_scale = clampf(_speed / (110.0 if _toon else (WALK_SPEED if _mix else 85.0)), 0.6, 1.35)
 	elif _anim == "Jog_Fwd_Loop":
-		_ap.speed_scale = clampf(_speed / (230.0 if _mix else 190.0), 0.7, 1.3)
+		_ap.speed_scale = clampf(_speed / (RUN_SPEED if _mix else 190.0), 0.75, 1.25)
 	else:
 		_ap.speed_scale = 1.0
 
@@ -539,8 +554,9 @@ func _on_anim_done(an: StringName) -> void:
 		if _ap and not (str(an) in TOON_HOLD) and str(an) == str(TOON_OF.get(_anim, "Idle")):
 			_ap.play(str(an), 0.1)
 		return
-	if str(an) == _anim and not (_anim in ["Death01", "@lie", "LayToIdle"]) and _ap:
-		_ap.play(_anim, 0.1)
+	var ual := str(UAL_OF.get(_anim, _anim))
+	if str(an) == ual and not (_anim in ["Death01", "@lie", "LayToIdle"]) and _ap:
+		_ap.play(ual, 0.1)
 
 ## The axe, the shovel or the fishing rod in her right hand while she uses it.
 func _hold_tool() -> void:

@@ -22,17 +22,22 @@ const CZ := -7.0
 const NORTH_LIMIT := -13.0   # the jungle starts here: nobody walks further back (metres)
 const ROCK := Vector3(-21.0, 0.0, -7.2)    # the cave rock (centre, metres); ROCK_R keeps feet out of it
 const ROCK_R := 4.6
+const TREE_SLIM := 0.78        # palms and jungle trees are this much as wide as the model (owner 2026-12-15)
+const BUSH_COUNT := 170        # small bushes behind the beach (was 70 big ones)
 const WADE := 1.035          # how far out she may wade (outline units)
 ## The camera, from the castaway's feet: low enough that the far sea and the sky sit in the top fifth of the screen.
 const CAM_OFF := Vector3(0, 3.0, 8.4)      # closer since the cartoon castaways (about 1.6 m tall)
 
 const SEA_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode unshaded, cull_disabled, fog_disabled;
 uniform vec3 shallow : source_color = vec3(0.30, 0.82, 0.80);
 uniform vec3 deep : source_color = vec3(0.05, 0.36, 0.62);
 uniform vec3 horizon_col : source_color = vec3(0.8, 0.93, 0.95);
 uniform vec3 tint : source_color = vec3(1.0);
+uniform vec3 far_col : source_color = vec3(0.27, 0.53, 0.72);   // the open sea far out (the sky dome uses it too)
+uniform vec3 fog_col : source_color = vec3(0.8, 0.93, 0.95);
+uniform float fog_d = 0.0015;
 uniform float amp = 0.4;
 uniform float night = 0.0;
 uniform float level = 0.0;
@@ -60,8 +65,11 @@ void fragment() {
 	vec3 sc = mix(vec3(1.0, 1.0, 0.92), vec3(0.4, 1.0, 0.95), night);
 	float spark = step(0.992, h) * tw * 0.7;
 	float dist = length(wp.xz - CAMERA_POSITION_WORLD.xz);
-	col = mix(col, horizon_col, smoothstep(50.0, 240.0, dist) * 0.9);
 	col = mix(col * tint, vec3(1.0) * mix(tint, vec3(1.0), 0.35), white) + sc * spark * mix(0.8, 1.3, night);
+	// far out it settles to the open-sea colour, then the weather's haze: the sky dome paints the same colour
+	// under its horizon, so the sea never ends and meets the sky in one clean line (owner 2026-12-15)
+	col = mix(col, far_col, smoothstep(40.0, 300.0, dist));
+	col = mix(col, fog_col, 1.0 - exp(-fog_d * min(dist, 440.0)));
 	ALBEDO = col;
 	ALPHA = clamp(mix(0.5, 0.97, smoothstep(0.0, 5.0, d)) + white * 0.4, 0.0, 1.0);
 }
@@ -85,6 +93,7 @@ uniform float stars = 0.0;
 uniform float cloudiness = 0.2;
 uniform vec3 cloud_col : source_color = vec3(1.0);
 uniform float curse = 0.0;
+uniform vec3 sea_col : source_color = vec3(0.4, 0.6, 0.75);   // the far sea, as the sea shader paints it
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
 	vec2 i = floor(p);
@@ -132,7 +141,9 @@ void fragment() {
 	float c = fbm(cuv * 1.6);
 	float cov = smoothstep(0.78 - cloudiness * 0.55, 1.0 - cloudiness * 0.45, c + 0.18);
 	col = mix(col, cloud_col, cov * smoothstep(0.0, 0.14, d.y) * 0.92);
-	if (d.y < 0.0) { col = mix(horizon, horizon * 0.8, clamp(-d.y * 4.0, 0.0, 1.0)); }
+	// under the horizon: the far sea, so it reaches all the way round (the sea mesh stops at the camera's far
+	// distance); a hair-thin soft edge keeps the line from shimmering
+	col = mix(col, sea_col, 1.0 - smoothstep(-0.0025, 0.0012, d.y));
 	ALBEDO = col;
 }
 """
@@ -295,6 +306,7 @@ func setup(e) -> void:
 		var p := _fit(_model(spec[0]), float(spec[1]))
 		p.position = to3(D.PALMS[id].pos, -0.1)
 		p.rotation.y = deg_to_rad(float(spec[2]))
+		p.scale = Vector3(TREE_SLIM, 1.0, TREE_SLIM)      # owner 2026-12-15: "make the trees a little thinner"
 		root.add_child(p)
 		_palms[id] = p
 		var st := _fit(_model(M.STUMP[0]), float(M.STUMP[1]))
@@ -535,7 +547,7 @@ func _build_terrain() -> void:
 func _build_sea() -> void:
 	water = MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(900, 900)
+	pm.size = Vector2(1000, 1000)      # follows the camera (tick): as far as the camera sees, every way
 	water.mesh = pm
 	_sea_mat = ShaderMaterial.new()
 	var sh := Shader.new()
@@ -559,16 +571,29 @@ func _build_scenery() -> void:
 		var t := _fit(_model(M.JUNGLE_TREES[rng.randi() % M.JUNGLE_TREES.size()]), rng.randf_range(5.5, 9.5))
 		t.position = to3(p, -0.1)
 		t.rotation.y = rng.randf() * TAU
+		t.scale = Vector3(TREE_SLIM, 1.0, TREE_SLIM)
 		root.add_child(t)
-	for i in 70:
-		var x := rng.randf_range(-25.0, 26.0)
-		var z := rng.randf_range(-22.0, -13.4)
-		var p := Vector2(x, z) * U
-		if n_of(p) > 0.88:
+	# bushes: smaller and more of them (owner 2026-12-15: "make the green bushes smaller and more plentiful";
+	# was 70 at 0.6-1.5 m). Their own random stream, so the flowers and rocks after them stay where they were.
+	var brng := RandomNumberGenerator.new()
+	brng.seed = 20261215
+	for i in 70:      # replay the old bush draws, so everything scattered after the bushes stays put
+		var ox := rng.randf_range(-25.0, 26.0)
+		var oz := rng.randf_range(-22.0, -13.4)
+		if n_of(Vector2(ox, oz) * U) > 0.88:
 			continue
-		var b := _fit(_model(M.BUSHES[rng.randi() % M.BUSHES.size()]), rng.randf_range(0.6, 1.5))
+		rng.randi()
+		rng.randf_range(0.6, 1.5)
+		rng.randf()
+	for i in BUSH_COUNT:
+		var x := brng.randf_range(-25.0, 26.0)
+		var z := brng.randf_range(-22.5, -12.8)
+		var p := Vector2(x, z) * U
+		if n_of(p) > 0.89:
+			continue
+		var b := _fit(_model(M.BUSHES[brng.randi() % M.BUSHES.size()]), brng.randf_range(0.3, 0.8))
 		b.position = to3(p)
-		b.rotation.y = rng.randf() * TAU
+		b.rotation.y = brng.randf() * TAU
 		root.add_child(b)
 	for i in 60:
 		var x := rng.randf_range(-24.0, 25.0)
@@ -1016,6 +1041,15 @@ func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: f
 	if skull:
 		water_light = Color(water_light.r * 0.9, water_light.g * 0.5, water_light.b * 0.6)
 	_sea_mat.set_shader_parameter("tint", water_light)
+	# the open sea far out: deep water in today's light, a little hazed by the horizon; the dome paints the same
+	# colour (plus the haze at its distance) under its horizon line
+	var deep: Color = _sea_mat.get_shader_parameter("deep") if _sea_mat.get_shader_parameter("deep") != null else Color(0.05, 0.36, 0.62)
+	var far := Color(deep.r * water_light.r, deep.g * water_light.g, deep.b * water_light.b).lerp(hor, 0.22)
+	var haze := env.fog_density * 0.5      # the open sea stays blue on a clear day; fog and storms still swallow it
+	_sea_mat.set_shader_parameter("far_col", far)
+	_sea_mat.set_shader_parameter("fog_col", hor)
+	_sea_mat.set_shader_parameter("fog_d", haze)
+	_sky_mat.set_shader_parameter("sea_col", far.lerp(hor, 1.0 - exp(-haze * 440.0)))
 	var raining := weather in ["rain", "storm", "drizzle"]
 	_rain.emitting = raining
 	_rain.amount = 420 if weather == "storm" else (260 if weather == "rain" else 90)
@@ -1044,6 +1078,8 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 	_watch_speed(dt)
 	if _dome != null and cam != null:
 		_dome.position = cam.position
+		water.position.x = cam.position.x      # the sea goes with the camera: it never ends
+		water.position.z = cam.position.z
 	if _dolphin != null:      # one leap every 14 s, along a slow circle round the island
 		var ph := fmod(_t, 14.0)
 		var ang := _t * 0.035

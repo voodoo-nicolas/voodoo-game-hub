@@ -40,6 +40,15 @@ Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beache
 - Ripped clothes = `tools/beached2_woman.py`. The model has NO body under its clothes (only head, hands, feet), so torn cloth is repainted as skin, never cut out; the shirt hem is only nibbled for the same reason. Rerun it to change the tears (`cut_top`, `cut_bottoms`, centimetres in T-pose).
 - Preview: `tools/shot_beached2_woman.gd` (poses on a plain floor). Medieval Woman (Trident.AI) was rejected: no skeleton, and its licence keeps the file out of the repo.
 
+## Owner round 2026-12-15 ("she won't walk", spark kit, sea, plants, messages)
+- **Walking**: every move used to be faster than the run threshold (taps 150, stick 190, run clip from 115), so she only ever ran. Now `Castaway.WALK_SPEED` 100 (walk clip), `RUN_SPEED` 210 only for taps further than `RUN_FROM` (9 m; she walks the last bit) or the stick held at full tilt for `Game.PAD_RUN_AFTER` (1.2 s). The run clip plays above `RUN_ABOVE` 150. `PAD_SPEED` is kept but unused.
+- **Crafting** (`job` "craft") has its own clip set `Craft_Hands` (Mixamo: Opening_A_Lid, Pick_Fruit, Thinking; cartoon: PickUp; realistic bodies: Fixing_Kneeling via `UAL_OF`). It used the kneel-and-pull clips before ("she just kneels").
+- **Chair clips are out**: Sitting_Rubbing_Arm, Sitting_Clap, Sitting_Angry are sitting on a chair; on the beach she sat on thin air. Only Sitting_Idle (on the ground) stays.
+- **Endless sea**: the sea mesh (1000 m) follows the camera; far out it settles to one open-sea colour (`far_col`, set in `set_sky`), then the weather's haze (`fog_d`, the sea draws its own haze: `fog_disabled`); the sky dome paints the same colour under its horizon (`sea_col`), so sea and sky meet in one line all the way round.
+- **Plants**: palms and jungle trees are `TREE_SLIM` (0.78) as wide as the model, same height; bushes 0.3-0.8 m and `BUSH_COUNT` 170 (were 70 at 0.6-1.5 m) from their own random stream (the old draws are replayed so flowers and rocks stay put).
+- **Messages** (toast, tutorial card) end `Game.MSG_BOTTOM` (112 px) above the bottom: the Pad's pause / menu pills sit below. The toast goes over the tutorial card when both are up.
+- The scenery boat is the lifeboat she came in on (half sunk, west beach), plus a broken pirate dock and a flag buoy: scenery only, nothing to tap.
+
 ## Units and the island
 - The game still thinks in flat **island units** (Vector2: x east, y towards the camera, **60 units = 1 m**, origin near the camp). All of Beached's layout numbers were mapped `x' = (x - 1043) * 1.7`, `y' = (y - 470) * 5.5` (so the 3 depth lanes became a real beach about 6 m to 10 m deep), stand spots were pulled to ~85 units from their object, things in the water sit at y 650.
 - Island outline `|x/30|^3 + |(z+7)/17|^3 = 1` (metres): about **60 x 34 m** against Beached's walkable strip of about 20 x 2 m. Walkable (`World.walkable`): inside the outline (wading to 1.035), south of z = -13 m (the jungle band behind is scenery), outside the cave rock (`ROCK`, `ROCK_R`).
