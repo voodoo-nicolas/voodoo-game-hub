@@ -3,14 +3,20 @@ extends Control
 ## Air Hockey: drag your mallet in your half and knock the puck into the
 ## other goal. Vs the computer (you're at the bottom) or two players on one
 ## phone, one at each end (multi-touch).
+##
+## The table is real 3D (air_hockey_world.gd, in a SubViewport): first person behind your
+## mallet against the computer, straight down for two players (or picked in ⚙ Options).
+## This node owns the engine, input, the HUD, saving and the Landing kit.
 
 const AhEngine = preload("res://scripts/games/air_hockey/air_hockey_engine.gd")
+const World = preload("res://scripts/games/air_hockey/air_hockey_world.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
-const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
-const UI = preload("res://scripts/common/ui.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
-## Landing menu style: S8 Diagonal Split (docs/MENU_STYLES.md).
+## Landing menu style: carousel standard, stock tier (games/air_hockey/MENU_MAP.md). Until 2026-12-13
+## it was S8 Diagonal Split (docs/MENU_STYLES.md, menu_styles.gd: kept, unused).
 const MenuStyles = preload("res://scripts/games/air_hockey/menu_styles.gd")
+const Carousel = preload("res://scripts/games/air_hockey/air_hockey_carousel.gd")
 const HomeKit = preload("res://scripts/games/air_hockey/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -18,10 +24,16 @@ const HELP := preload("res://scripts/games/air_hockey/air_hockey_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 
 const LEVELS := ["Easy", "Normal", "Hard"]
-const P_COLORS := [Color("29e6ff"), Color("ff2bd6")]
+const KEYS := ["easy", "normal", "hard"]
+## You / bottom player red, computer / top player blue: both stand out on the white
+## table (owner 2026-12-12: the cyan mallet matched the old blue table cover).
+const P_COLORS := [Color("ff3048"), Color("2f7dff")]
 const PUCK := Color("ffae2b")
+const SAVE_PATH := "user://air_hockey_save.json"
+const VIEW_FILE := "user://air_hockey_view.json"
+const HUD_H := 132.0     # the ⏸ / score bar over the top of the table (px)
 
-## Recorded sounds from the shared library (puck hits, goals); walls stay synth.
+## Recorded sounds from the shared library (puck hits, goals, the final whistle).
 const SoundLib = preload("res://scripts/games/air_hockey/sound_lib.gd")
 
 var info = null  # GameInfo; null on apps without it, so guard every use
@@ -31,97 +43,133 @@ var home  # HomeKit
 const VOODOO_PATH := "res://scripts/common/voodoo.gd"
 var Voodoo = load(VOODOO_PATH) if ResourceLoader.exists(VOODOO_PATH) else null
 var voodoo_on: bool = false
-var trail: Array = []  # recent puck positions (table units), newest last
-var trail_hue: float = 0.0
-const TRAIL_LEN := 28
 var engine
+var world  # air_hockey_world.gd
 var cpu_level: int = 1   # -1 = two players
 var started := false
 var result_recorded := false
+var view_3d := true      # saved choice (vs the computer); 2 players: always top-down
 var touches: Dictionary = {}  # touch index -> player
-var touch_seen := false
-var flash_t: float = 0.0
-var flash_col := Color.WHITE
+var _multi_touch := false
 
 var field: Control
-var score_label: Label
-var end_dialog: Control
+var score_bar: ScoreBar
+var banner: Label
+var end_card: Control
+var end_title: Label
+var end_score: Label
+var end_info: Label
 
 func _ready() -> void:
 	preload("res://scripts/games/air_hockey/air_hockey_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = AhEngine.new()
 	voodoo_on = Voodoo != null and Voodoo.is_on()
+	_multi_touch = DisplayServer.is_touchscreen_available()
+	_load_view()
 	_build_ui()
 	engine.reset()
+	_music("play", "lively", 2)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_game()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
-	add_child(HomeKit.backdrop())
+	# The 3D arcade fills the screen; touches go to `field`; the HUD floats on top.
+	var vc := SubViewportContainer.new()
+	vc.stretch = true
+	vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(vc)
+	vc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	# MSAA loses the Vulkan device on older Adreno drivers (Mini Golf 3D, checked on a Galaxy A52 2026-12-13).
+	var gpu := RenderingServer.get_video_adapter_name()
+	vp.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in gpu and gpu.to_int() < 700) else Viewport.MSAA_2X
+	vc.add_child(vp)
+	world = World.new()
+	world.hud_px = HUD_H
+	vp.add_child(world)
+	world.set_skin(voodoo_on)
+	world.set_view("attract", true)
 
-	var root := VBoxContainer.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 2)
-	add_child(root)
-
-	var top := MarginContainer.new()
-	top.add_theme_constant_override("margin_top", 14)
-	top.add_theme_constant_override("margin_left", 16)
-	top.add_theme_constant_override("margin_right", 16)
-	root.add_child(top)
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 10)
-	top.add_child(bar)
-	var pause_btn := Button.new()
-	pause_btn.text = "⏸"
-	pause_btn.custom_minimum_size = Vector2(76, 64)
-	pause_btn.pressed.connect(_on_pause)
-	bar.add_child(pause_btn)
-	score_label = Label.new()
-	score_label.add_theme_font_size_override("font_size", 40)
-	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bar.add_child(score_label)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(76, 0)
-	bar.add_child(spacer)
-
-	var fm := MarginContainer.new()
-	fm.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fm.add_theme_constant_override("margin_left", 9)
-	fm.add_theme_constant_override("margin_right", 9)
-	fm.add_theme_constant_override("margin_bottom", 8)
-	root.add_child(fm)
 	field = Control.new()
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
-	field.draw.connect(_draw_field)
 	field.gui_input.connect(_on_field_input)
-	field.resized.connect(field.queue_redraw)
-	fm.add_child(field)
+	add_child(field)
+	field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _restart},
-		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
-	], true)
-	add_child(end_dialog)
+	var pause_btn := Button.new()
+	pause_btn.text = "⏸"
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	pause_btn.add_theme_font_size_override("font_size", 34)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.02, 0.02, 0.06, 0.55 if st != "pressed" else 0.85)
+		sb.border_color = Color(1, 1, 1, 0.35)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(48)
+		pause_btn.add_theme_stylebox_override(st, sb)
+	pause_btn.pressed.connect(_on_pause)
+	pause_btn.name = "PauseButton"
+	pause_btn.visible = false  # the HUD shows once a match starts (never behind the Landing)
+	add_child(pause_btn)
+	pause_btn.position = Vector2(16, 18)
+	pause_btn.size = Vector2(96, 96)
+
+	score_bar = ScoreBar.new()
+	score_bar.visible = false
+	add_child(score_bar)
+	score_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	score_bar.offset_left = -170
+	score_bar.offset_right = 170
+	score_bar.offset_top = 16
+	score_bar.offset_bottom = 112
+
+	banner = Label.new()
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	banner.add_theme_font_size_override("font_size", 120)
+	banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	banner.add_theme_constant_override("outline_size", 22)
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_font(banner)
+	banner.visible = false
+	add_child(banner)
+	banner.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
+	banner.offset_top = -100
+	banner.offset_bottom = 100
+	banner.resized.connect(func(): banner.pivot_offset = banner.size / 2.0)
+
+	_build_end_card()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	var modes: Array = []
 	for i in LEVELS.size():
-		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "row": "cpu",
+		modes.append({"text": LEVELS[i], "key": KEYS[i], "row": "cpu",
 			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
-	modes.append({"text": "👥 2 Players", "sub": "One at each end of the phone", "multi": true, "action": _new_game.bind(-1)})
+	modes.append({"text": "2 Players", "key": "2p", "sub": "One at each end of the phone", "multi": true, "action": _new_game.bind(-1)})
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S8 Diagonal Split; colours complementary red/cyan.
-		"landing": "split",
-		"landing_style": MenuStyles,
+		# Carousel standard, stock tier (menu-redesign skill). Was "landing": "split" +
+		# MenuStyles (S8 Diagonal Split) until 2026-12-13.
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
 		"title_font": "res://games/air_hockey/title.ttf",
 		"title_colors": [Color("ff3e5a"), Color("3ee8ff")],
 		"landing_colors": [Color("060a14"), Color("101c30")],
 		"menu_color": Color("3ee8ff"),
-		"retro": true,
+		# Was "retro": true (Classic = the kit's colour-snapping screen filter). The
+		# drawn table has its own Classic look now (white table, red / blue mallets),
+		# so the game takes the skin itself through _set_skin (owner 2026-12-12).
 		"help": HELP,
 		"info": info,
 		"accent": P_COLORS[0],
@@ -129,22 +177,95 @@ func _build_ui() -> void:
 		"subtitle": "Drag your mallet, smash the puck, first to 7.",
 		"logo": _draw_home_logo,
 		"modes": modes,
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
 		"restart": _restart,
 		"helps": [{"text": "⏪ Take back a goal", "how": "Takes one goal away from the computer.", "action": _help_goal}],
 		"board": "Wins",
 		"board_note": "Games won against the computer, at any level.",
+		"options": _add_view_options,
 	})
 	add_child(home)
 	if info:
 		add_child(info)
-	var drawer := SettingsDrawer.new()
-	drawer.set("default_frac", 0.05)  # right of the score, off the table
-	add_child(drawer)
+
+func _title_font(l: Label) -> void:
+	var p := "res://games/air_hockey/title.ttf"
+	if ResourceLoader.exists(p):
+		l.add_theme_font_override("font", load(p))
+
+## Game over: who won, the score, the stats line; PLAY AGAIN (green) or 🏠 Home.
+func _build_end_card() -> void:
+	end_card = Control.new()
+	end_card.visible = false
+	end_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(end_card)
+	end_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.0, 0.04, 0.62)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	end_card.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.name = "Panel"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.03, 0.08, 0.92)
+	sb.border_color = Color("29e6ff")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(28)
+	sb.shadow_color = Color("29e6ff", 0.35)
+	sb.shadow_size = 24
+	for side in ["left", "right", "top", "bottom"]:
+		sb.set("content_margin_" + side, 36)
+	panel.add_theme_stylebox_override("panel", sb)
+	end_card.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.custom_minimum_size = Vector2(600, 0)
+	panel.offset_left = -300
+	panel.offset_right = 300
+	panel.offset_top = -330
+	panel.offset_bottom = 330
+	panel.resized.connect(func(): panel.pivot_offset = panel.size / 2.0)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 18)
+	panel.add_child(col)
+	end_title = HomeKit.label("", 72, Color.WHITE, true, true)
+	end_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	end_title.add_theme_constant_override("outline_size", 14)
+	_title_font(end_title)
+	col.add_child(end_title)
+	end_score = HomeKit.label("", 110, Color.WHITE, false, true)
+	_title_font(end_score)
+	col.add_child(end_score)
+	end_info = HomeKit.label("", 26, Color(0.8, 0.84, 0.95), true, true)
+	col.add_child(end_info)
+	var again := Button.new()
+	again.text = tr("PLAY AGAIN")
+	again.focus_mode = Control.FOCUS_NONE
+	again.custom_minimum_size = Vector2(0, 120)
+	again.add_theme_font_size_override("font_size", 44)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var b := StyleBoxFlat.new()
+		b.bg_color = Color("2bd46a") if st != "pressed" else Color("1f9e4f")
+		b.set_corner_radius_all(60)
+		b.shadow_color = Color("2bd46a", 0.45)
+		b.shadow_size = 14
+		again.add_theme_stylebox_override(st, b)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		again.add_theme_color_override(k, Color("07090c"))
+	again.pressed.connect(_restart)
+	col.add_child(again)
+	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 30, 96)
+	home_btn.pressed.connect(_go_home)
+	col.add_child(home_btn)
 
 # ---------- flow ----------
 
 func _new_game(level: int) -> void:
 	cpu_level = level
+	SaveUtil.delete(SAVE_PATH)
 	_restart()
 
 func _restart() -> void:
@@ -152,12 +273,16 @@ func _restart() -> void:
 	started = true
 	result_recorded = false
 	touches.clear()
-	end_dialog.visible = false
-	_update_score()
+	end_card.visible = false
+	banner.visible = false
+	score_bar.visible = true
+	get_node("PauseButton").visible = true
+	_apply_view()
+	score_bar.set_score(engine.score, cpu_level >= 0, false)
+	_music("play", "lively", 2)
 
-func _update_score() -> void:
-	score_label.text = "%d  :  %d" % [engine.score[0], engine.score[1]]
-	score_label.add_theme_color_override("font_color", Color(1, 1, 1))
+func _apply_view() -> void:
+	world.set_view("player" if view_3d and cpu_level >= 0 else "top")
 
 func _process(delta: float) -> void:
 	if not started:
@@ -165,180 +290,112 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	if cpu_level >= 0:
 		engine.aim(1, engine.cpu_target(cpu_level))
+	var before: Vector2 = engine.puck_v
 	var ev: Array = engine.step(delta)
 	for e in ev:
 		match e:
 			"hit":
-				SoundLib.play(self, "impact/generic_light")
+				var sp: float = engine.puck_v.length()
+				var who := 0 if engine.puck.distance_to(engine.mallets[0]) < engine.puck.distance_to(engine.mallets[1]) else 1
+				SoundLib.play(self, "impact/generic_light", -2.0 + minf(4.0, sp / 60.0), "game", 0.9 + minf(0.3, sp / 900.0))
+				world.on_hit(engine.puck, maxf(sp, before.length()), who)
+				_buzz(18 if sp > 180.0 else 10)
 			"wall":
-				_sfx("tick")
+				SoundLib.play(self, "impact/tin_medium", -12.0)
+				world.on_wall(engine.puck)
 			"goal1", "goal2":
+				var p := 1 if e == "goal1" else 2
 				SoundLib.play(self, "impact/metal_heavy")
-				flash_t = 0.6
-				flash_col = P_COLORS[0] if e == "goal1" else P_COLORS[1]
-				_update_score()
-	flash_t = maxf(0.0, flash_t - delta)
-	if voodoo_on:
-		trail.append(engine.puck)
-		if trail.size() > TRAIL_LEN:
-			trail.pop_front()
-		trail_hue = fposmod(trail_hue + delta * 0.6, 1.0)
+				world.on_goal(p)
+				score_bar.set_score(engine.score, cpu_level >= 0, true)
+				_goal_banner(p)
+				_buzz(60)
+	world.show_state(engine, delta)
 	if engine.winner != 0 and not result_recorded:
 		_game_over()
-	field.queue_redraw()
+
+## "GOAL!" slams in over the table in the scorer's colour, then fades.
+func _goal_banner(p: int) -> void:
+	if engine.winner != 0:
+		return
+	var near_win: bool = engine.score[0] == AhEngine.WIN_AT - 1 or engine.score[1] == AhEngine.WIN_AT - 1
+	banner.text = tr("GOAL!") + ("\n" + tr("MATCH POINT") if near_win else "")
+	banner.add_theme_font_size_override("font_size", 120 if not near_win else 96)
+	banner.add_theme_color_override("font_color", P_COLORS[p - 1].lightened(0.25))
+	banner.visible = true
+	banner.modulate.a = 1.0
+	banner.scale = Vector2(2.2, 2.2)
+	var tw := create_tween()
+	tw.tween_property(banner, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.55)
+	tw.tween_property(banner, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(banner.hide)
 
 func _game_over() -> void:
 	result_recorded = true
 	started = false
+	SaveUtil.delete(SAVE_PATH)
 	var w: int = engine.winner
-	var msg: String
+	var title: String
+	var line := ""
 	if cpu_level >= 0:
-		msg = tr("You win!") if w == 1 else tr("The computer wins!")
+		title = tr("You win!") if w == 1 else tr("The computer wins!")
 		if info:
 			info.result("win" if w == 1 else "loss")
 			if w == 1:
 				info.add("Wins (%s)" % LEVELS[cpu_level])
-			msg += "\n" + info.summary(["Wins", "Losses", "Best streak"])
+			line = info.summary(["Wins", "Losses", "Best streak"])
+		SoundLib.play(self, "jingles/win_victory" if w == 1 else "jingles/lose_failed", -4.0)
 	else:
-		msg = tr("Bottom player wins!") if w == 1 else tr("Top player wins!")
+		title = tr("Bottom player wins!") if w == 1 else tr("Top player wins!")
 		if info:
 			info.add("2-player games")
-			info.celebrate(msg)
-	msg = "%d : %d\n" % [engine.score[0], engine.score[1]] + msg
-	end_dialog.get_meta("message_label").text = msg
-	end_dialog.visible = true
+		SoundLib.play(self, "jingles/win_succeeded", -4.0)
+	var col: Color = P_COLORS[w - 1]
+	world.celebrate(col)
+	end_title.text = title
+	end_title.add_theme_color_override("font_color", col.lightened(0.35))
+	end_score.text = "%d : %d" % [engine.score[0], engine.score[1]]
+	end_info.text = line
+	end_info.visible = line != ""
+	end_card.visible = true
+	end_card.modulate.a = 0.0
+	var panel: Control = end_card.get_node("Panel")
+	panel.scale = Vector2(0.8, 0.8)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(end_card, "modulate:a", 1.0, 0.25).set_delay(0.5)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.4).set_delay(0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # ---------- input ----------
 
-func _to_world(p: Vector2) -> Vector2:
-	var g := _geom()
-	return (p - g.o) / g.k
-
 func _player_for(p: Vector2) -> int:
-	var w := _to_world(p)
-	var who := 0 if w.y > AhEngine.H / 2.0 else 1
 	if cpu_level >= 0:
-		who = 0
-	return who
+		return 0
+	return 0 if world.screen_to_table(p).y > AhEngine.H / 2.0 else 1
 
+## Phones send each touch twice (touch + emulated mouse): with a touchscreen only touches count,
+## so two players can drag at once; a PC drags with the mouse.
 func _on_field_input(event: InputEvent) -> void:
 	if not started:
 		return
 	if event is InputEventScreenTouch:
-		touch_seen = true
 		if event.pressed:
 			touches[event.index] = _player_for(event.position)
-			engine.aim(touches[event.index], _to_world(event.position))
+			engine.aim(touches[event.index], world.screen_to_table(event.position))
 		else:
 			touches.erase(event.index)
 	elif event is InputEventScreenDrag:
-		touch_seen = true
 		if touches.has(event.index):
-			engine.aim(touches[event.index], _to_world(event.position))
-	elif not touch_seen:
-		# Mouse on a PC: drag the bottom mallet (or whichever half you click).
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			touches[-1] = _player_for(event.position)
-			engine.aim(touches[-1], _to_world(event.position))
-		elif event is InputEventMouseButton and not event.pressed:
-			touches.erase(-1)
+			engine.aim(touches[event.index], world.screen_to_table(event.position))
+	elif not _multi_touch:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				touches[-1] = _player_for(event.position)
+				engine.aim(touches[-1], world.screen_to_table(event.position))
+			else:
+				touches.erase(-1)
 		elif event is InputEventMouseMotion and touches.has(-1):
-			engine.aim(touches[-1], _to_world(event.position))
-
-# ---------- drawing ----------
-
-func _geom() -> Dictionary:
-	var k: float = minf(field.size.x / AhEngine.W, field.size.y / AhEngine.H)
-	var o := (field.size - Vector2(AhEngine.W, AhEngine.H) * k) / 2.0
-	return {"k": k, "o": o}
-
-func _draw_field() -> void:
-	var g := _geom()
-	var k: float = g.k
-	var o: Vector2 = g.o
-	var rect := Rect2(o, Vector2(AhEngine.W, AhEngine.H) * k)
-	var cx: float = rect.get_center().x
-	var mid_y: float = o.y + AhEngine.H / 2.0 * k
-	# Table rim (dark metal with a bright edge), then the ice surface with a
-	# centre-bright vignette made of a few stacked rects (cheap draw calls).
-	var rim := 2.2 * k
-	field.draw_rect(rect.grow(rim), Color("10162a"))
-	field.draw_rect(rect.grow(rim), Color("55709a"), false, 1.5)
-	field.draw_rect(rect, Color("0b2a44"))
-	for i in 5:
-		field.draw_rect(rect.grow(-float(i) * 9.0 * k - 6.0 * k), Color("2f7fb0", 0.07))
-	# Faint puck-hole dots (air table) in a grid
-	var dot := Color("9fe8ff", 0.10)
-	var step := 12.0 * k
-	var yy := rect.position.y + step
-	while yy < rect.end.y - step * 0.5:
-		var xx := rect.position.x + step
-		while xx < rect.end.x - step * 0.5:
-			field.draw_rect(Rect2(xx - 1, yy - 1, 2, 2), dot)
-			xx += step
-		yy += step
-	if flash_t > 0.0:
-		field.draw_rect(rect, Color(flash_col, flash_t * 0.3))
-	# Markings: centre line + circle + dot, face-off dots, goal creases
-	var line_c := Color("e8f6ff", 0.55)
-	field.draw_line(Vector2(rect.position.x, mid_y), Vector2(rect.end.x, mid_y), Color("ff4d5e", 0.8), 3.0)
-	field.draw_arc(Vector2(cx, mid_y), 18 * k, 0, TAU, 48, Color("3ea0ff", 0.8), 3.0, true)
-	field.draw_circle(Vector2(cx, mid_y), 3.0 * k, Color("ff4d5e", 0.9))
-	for fy in [0.25, 0.75]:
-		for fx in [0.22, 0.78]:
-			var fp := Vector2(rect.position.x + rect.size.x * fx, rect.position.y + rect.size.y * fy)
-			field.draw_circle(fp, 2.4 * k, Color("ff4d5e", 0.7))
-			field.draw_arc(fp, 9 * k, 0, TAU, 32, Color("ff4d5e", 0.35), 1.5, true)
-	var gw := AhEngine.GOAL_W * k
-	field.draw_arc(Vector2(cx, rect.position.y), gw * 0.62, 0, PI, 32, line_c, 2.0, true)
-	field.draw_arc(Vector2(cx, rect.end.y), gw * 0.62, PI, TAU, 32, line_c, 2.0, true)
-	# Goal slots (dark mouth in the rim + neon line)
-	field.draw_rect(Rect2(cx - gw / 2.0, rect.position.y - rim, gw, rim), Color("02040a"))
-	field.draw_rect(Rect2(cx - gw / 2.0, rect.end.y, gw, rim), Color("02040a"))
-	HomeKit.glow_line(field, Vector2(cx - gw / 2.0, rect.position.y), Vector2(cx + gw / 2.0, rect.position.y), P_COLORS[1], 5.0)
-	HomeKit.glow_line(field, Vector2(cx - gw / 2.0, rect.end.y), Vector2(cx + gw / 2.0, rect.end.y), P_COLORS[0], 5.0)
-	HomeKit.glow_rect(field, rect, HomeKit.PURPLE, 2.0)
-	var font := ThemeDB.fallback_font
-	field.draw_string(font, Vector2(rect.position.x, mid_y + 52 * k), str(engine.score[0]), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, int(34 * k), Color(P_COLORS[0], 0.28))
-	field.draw_string(font, Vector2(rect.position.x, mid_y - 36 * k), str(engine.score[1]), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, int(34 * k), Color(P_COLORS[1], 0.28))
-	var pc: Vector2 = o + engine.puck * k
-	# Shadows under mallets and puck
-	for p in 2:
-		field.draw_circle(o + engine.mallets[p] * k + Vector2(2, 4) * k, AhEngine.MALLET_R * k, Color(0, 0, 0, 0.35))
-	field.draw_circle(pc + Vector2(1.5, 3) * k, AhEngine.PUCK_R * k, Color(0, 0, 0, 0.35))
-	# Mallets: rim, body, grip knob, shine
-	for p in 2:
-		var c: Vector2 = o + engine.mallets[p] * k
-		var r: float = AhEngine.MALLET_R * k
-		field.draw_circle(c, r * 1.08, Color(P_COLORS[p], 0.35))
-		field.draw_circle(c, r, P_COLORS[p].darkened(0.35))
-		field.draw_circle(c, r * 0.72, P_COLORS[p])
-		field.draw_circle(c, r * 0.46, P_COLORS[p].darkened(0.25))
-		field.draw_circle(c + Vector2(-r * 0.12, -r * 0.14), r * 0.28, P_COLORS[p].lightened(0.55))
-		HomeKit.glow_circle(field, c, r, P_COLORS[p], 2.0)
-	if voodoo_on:
-		_draw_skull_puck(pc, k)
-		return
-	var pr: float = AhEngine.PUCK_R * k
-	field.draw_circle(pc, pr * 1.3, Color(PUCK, 0.18))
-	field.draw_circle(pc, pr, PUCK.darkened(0.45))
-	field.draw_circle(pc, pr * 0.82, PUCK)
-	field.draw_arc(pc, pr * 0.55, 0, TAU, 24, PUCK.darkened(0.3), 1.5, true)
-	field.draw_circle(pc + Vector2(-pr * 0.25, -pr * 0.28), pr * 0.2, Color(1, 1, 1, 0.55))
-
-## Skull puck: rainbow trail (cheap draw_line segments, hue cycling along the tail
-## and over time), then a bone disc with a skull on it.
-func _draw_skull_puck(pc: Vector2, k: float) -> void:
-	var o: Vector2 = _geom().o
-	var n := trail.size()
-	var r := AhEngine.PUCK_R * k
-	for i in range(1, n):
-		var t := float(i) / n
-		var col := Color.from_hsv(fposmod(trail_hue + t * 0.8, 1.0), 0.9, 1.0, t * 0.85)
-		field.draw_line(o + trail[i - 1] * k, o + trail[i] * k, col, r * 1.8 * t + 1.0)
-	field.draw_circle(pc, r * 1.25, Color.from_hsv(trail_hue, 0.8, 1.0, 0.35))
-	field.draw_circle(pc, r, Voodoo.INK)
-	Voodoo.draw_skull(field, pc, r * 1.7, Voodoo.BONE, Voodoo.INK, Color(0, 0, 0, 0.6))
+			engine.aim(touches[-1], world.screen_to_table(event.position))
 
 func _draw_home_logo(c: Control) -> void:
 	var k := minf(c.size.y / 4.0, 40.0)
@@ -350,26 +407,91 @@ func _draw_home_logo(c: Control) -> void:
 	for i in 3:
 		c.draw_circle(o + Vector2(-k * 0.1 - i * k * 0.15, k * 0.35 + i * k * 0.2), 3.0, Color(PUCK, 0.6 - i * 0.18))
 
+# ---------- saving: the match in play (STANDARDS N5; resume from the Landing) ----------
+
+func _save_game() -> void:
+	if not started or engine.winner != 0:
+		return
+	SaveUtil.write(SAVE_PATH, {"level": cpu_level, "score": engine.score})
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not (d is Dictionary):
+		return ""
+	var lv := int(d.get("level", 1))
+	var sc: Array = d.get("score", [0, 0])
+	var who := tr("2 Players") if lv < 0 else tr(LEVELS[clampi(lv, 0, 2)])
+	return "%s · %d : %d" % [who, int(sc[0]), int(sc[1])]
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not (d is Dictionary):
+		_new_game(1)
+		return
+	cpu_level = clampi(int(d.get("level", 1)), -1, 2)
+	_restart()
+	var sc: Array = d.get("score", [0, 0])
+	engine.score = [clampi(int(sc[0]), 0, AhEngine.WIN_AT - 1), clampi(int(sc[1]), 0, AhEngine.WIN_AT - 1)]
+	score_bar.set_score(engine.score, cpu_level >= 0, false)
+
+# ---------- view option (⚙ Options) ----------
+
+func _load_view() -> void:
+	var f := FileAccess.open(VIEW_FILE, FileAccess.READ)
+	if f:
+		var d: Variant = JSON.parse_string(f.get_as_text())
+		if d is Dictionary:
+			view_3d = bool(d.get("3d", true))
+
+func _add_view_options(body: VBoxContainer) -> void:
+	body.add_child(home._section(tr("🎥 View")))
+	body.add_child(home.choice_row([tr("First person"), tr("Top-down")], 0 if view_3d else 1, _pick_view))
+
+func _pick_view(i: int) -> void:
+	view_3d = i == 0
+	var f := FileAccess.open(VIEW_FILE, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"3d": view_3d}))
+	if started:
+		_apply_view()
+
 # ---------- pause ----------
 
 func _on_pause() -> void:
 	touches.clear()
 	home.pause()
 
+## The kit's skin picker and the Skull Mode badge: "classic" (white table) or "voodoo"
+## (dark neon table, skull puck with a rainbow trail).
+func _set_skin(skin: String) -> void:
+	_set_voodoo(skin == "voodoo")
+
+func _current_skin() -> String:
+	return "voodoo" if voodoo_on else "classic"
+
 ## Called by the kit's skin picker (Classic / Skull); redraws in place.
 func _set_voodoo(on: bool) -> void:
 	voodoo_on = on and Voodoo != null
-	trail.clear()
-	if field:
-		field.queue_redraw()
+	if world:
+		world.set_skin(voodoo_on)
 
 func _go_home() -> void:
 	home.go_home()
 
-func _sfx(sound: String) -> void:
-	var s = get_node_or_null("/root/Sfx")
-	if s:
-		s.play(sound)
+func _buzz(ms: int) -> void:
+	var st = get_node_or_null("/root/Settings")
+	if st != null and st.has_method("buzz"):
+		st.buzz(ms)
+
+func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> void:
+	var m = get_node_or_null("/root/Music")
+	if m == null:
+		return
+	match what:
+		"play":
+			m.play(style, self, index, fade)
+		"prepare":
+			m.prepare(style, index)
 
 # ---------- helps (STANDARDS §17) ----------
 
@@ -378,5 +500,68 @@ func _help_goal() -> bool:
 	if not started or cpu_level < 0 or engine.winner != 0 or engine.score[1] <= 0:
 		return false
 	engine.score[1] -= 1
-	score_label.text = "%d  :  %d" % [engine.score[0], engine.score[1]]
+	score_bar.set_score(engine.score, true, false)
 	return true
+
+## The score at the top: a glass pill, each side's number in its colour over seven pips
+## (goals to win), a pop when a number changes. Redraws only while it animates.
+class ScoreBar extends Control:
+	var score := [0, 0]
+	var cpu := true
+	var pop := [0.0, 0.0]
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_score(s: Array, vs_cpu: bool, animate: bool) -> void:
+		for p in 2:
+			if animate and int(s[p]) != int(score[p]):
+				pop[p] = 1.0
+		score = [int(s[0]), int(s[1])]
+		cpu = vs_cpu
+		set_process(true)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		var busy := false
+		for p in 2:
+			if pop[p] > 0.0:
+				pop[p] = maxf(0.0, pop[p] - delta * 2.2)
+				busy = true
+		queue_redraw()
+		if not busy:
+			set_process(false)
+
+	func _draw() -> void:
+		var s := size
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.02, 0.02, 0.06, 0.62)
+		sb.border_color = Color(1, 1, 1, 0.18)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(int(s.y / 2.0))
+		draw_style_box(sb, Rect2(Vector2.ZERO, s))
+		var font := get_theme_default_font()
+		var names := [tr("You"), tr("CPU")] if cpu else [tr("Red"), tr("Blue")]
+		var cols := [Color("ff3048"), Color("2f7dff")]
+		for p in 2:
+			var cx := s.x * (0.27 if p == 0 else 0.73)
+			var col: Color = cols[p]
+			var k: float = 1.0 + sin(pop[p] * PI) * 0.45
+			var fs := 52
+			var txt := str(score[p])
+			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_set_transform(Vector2(cx, s.y * 0.5), 0.0, Vector2(k, k))
+			draw_string_outline(font, Vector2(-tw / 2.0, fs * 0.2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0, 0, 0.8))
+			draw_string(font, Vector2(-tw / 2.0, fs * 0.2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.lightened(0.25))
+			draw_set_transform(Vector2.ZERO)
+			var nfs := 17
+			var nw := font.get_string_size(names[p], HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
+			draw_string(font, Vector2(cx - nw / 2.0, s.y * 0.24), names[p], HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, Color(1, 1, 1, 0.7))
+			# goals-to-win pips (rects: cheap)
+			var pw := 9.0
+			var gap := 4.0
+			var total := AhEngine.WIN_AT * pw + (AhEngine.WIN_AT - 1) * gap
+			for i in AhEngine.WIN_AT:
+				var r := Rect2(cx - total / 2.0 + i * (pw + gap), s.y * 0.8, pw, 6)
+				draw_rect(r, col if i < score[p] else Color(1, 1, 1, 0.16))
+		draw_string(font, Vector2(s.x / 2.0 - 7, s.y * 0.6), ":", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(1, 1, 1, 0.55))

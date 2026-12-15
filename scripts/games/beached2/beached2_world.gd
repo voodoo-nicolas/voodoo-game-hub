@@ -1,0 +1,1324 @@
+extends Node
+
+## Beached 2: the island in real 3D. The game still thinks in flat "island units" (a Vector2: x east,
+## y towards the camera, 60 units = 1 metre, origin near the camp), exactly like Beached's plate pixels,
+## so the rules, the stand spots and the Pad code stay the same. This node turns those into a 3D scene:
+##   terrain (a sand island built in code, bigger than Beached's strip: about 60 x 34 m) -> sea (shader)
+##   -> sky (shader: gradient, sun, moon with phase, stars, clouds) + sun / moon lights with shadows
+##   -> models (beached2_models.gd) for palms, wreck debris, gather spots, structures, scenery
+##   -> the castaway (beached2_castaway.gd), the campfire (beached2_fire.gd), crabs (beached2_crabs.gd).
+## `to_screen()` / `from_screen()` / `hit_screen()` are how the game's taps and bubbles meet the 3D picture.
+
+const D = preload("res://scripts/games/beached2/beached2_data.gd")
+const M = preload("res://scripts/games/beached2/beached2_models.gd")
+const Fire = preload("res://scripts/games/beached2/beached2_fire.gd")
+const Castaway = preload("res://scripts/games/beached2/beached2_castaway.gd")
+
+const U := 60.0              # island units per metre
+# the island outline: a rounded box (|x/RX|^3 + |(z-CZ)/RZ|^3 = 1), metres
+const RX := 30.0
+const RZ := 17.0
+const CZ := -7.0
+const NORTH_LIMIT := -13.0   # the jungle starts here: nobody walks further back (metres)
+const ROCK := Vector3(-21.0, 0.0, -7.2)    # the cave rock (centre, metres); ROCK_R keeps feet out of it
+const ROCK_R := 4.6
+const WADE := 1.035          # how far out she may wade (outline units)
+## The camera, from the castaway's feet: low enough that the far sea and the sky sit in the top fifth of the screen.
+const CAM_OFF := Vector3(0, 3.0, 8.4)      # closer since the cartoon castaways (about 1.6 m tall)
+
+const SEA_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform vec3 shallow : source_color = vec3(0.30, 0.82, 0.80);
+uniform vec3 deep : source_color = vec3(0.05, 0.36, 0.62);
+uniform vec3 horizon_col : source_color = vec3(0.8, 0.93, 0.95);
+uniform vec3 tint : source_color = vec3(1.0);
+uniform float amp = 0.4;
+uniform float night = 0.0;
+uniform float level = 0.0;
+varying vec3 wp;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 q = abs(vec2(wp.x / 30.0, (wp.z + 7.0) / 17.0));
+	float n = pow(q.x * q.x * q.x + q.y * q.y * q.y, 1.0 / 3.0);
+	float d = (n - (1.0 - level / 4.0)) * 17.0;          // about metres out from the waterline
+	float dep = smoothstep(0.0, 1.0, clamp(d / 10.0, 0.0, 1.0));
+	vec3 col = mix(shallow, deep, dep);
+	float w = sin(wp.x * 0.8 + TIME * 0.9) + sin(wp.z * 1.1 - TIME * 0.7 + wp.x * 0.3);
+	col += 0.018 * w * (0.5 + amp);
+	// rollers that follow the shore and die on the sand
+	float wob = sin(wp.x * 0.35 + wp.z * 0.2 + TIME * 0.3) * 1.3;
+	float band = sin(d * 1.9 + wob + TIME * (0.9 + amp * 0.9));
+	float foam = smoothstep(0.80 - amp * 0.2, 1.0, band) * (1.0 - smoothstep(0.3, 4.0 + amp * 5.0, d)) * step(0.0, d);
+	float edge = (1.0 - smoothstep(0.0, 0.45 + 0.15 * sin(TIME * 1.3 + wp.x), d)) * step(-0.3, d);
+	float white = clamp(foam * 0.75 + edge * 0.9, 0.0, 1.0);
+	// sun sparkles by day, plankton glints by night
+	vec2 cell = floor(wp.xz * 2.2);
+	float h = hash(cell);
+	float tw = pow(max(0.0, sin(TIME * (1.5 + h * 3.0) + h * 40.0)), 24.0);
+	vec3 sc = mix(vec3(1.0, 1.0, 0.92), vec3(0.4, 1.0, 0.95), night);
+	float spark = step(0.992, h) * tw * 0.7;
+	float dist = length(wp.xz - CAMERA_POSITION_WORLD.xz);
+	col = mix(col, horizon_col, smoothstep(50.0, 240.0, dist) * 0.9);
+	col = mix(col * tint, vec3(1.0) * mix(tint, vec3(1.0), 0.35), white) + sc * spark * mix(0.8, 1.3, night);
+	ALBEDO = col;
+	ALPHA = clamp(mix(0.5, 0.97, smoothstep(0.0, 5.0, d)) + white * 0.4, 0.0, 1.0);
+}
+"""
+
+## The sky is a big dome round the camera with an unshaded shader, NOT a Godot Sky resource: a Sky whose shader
+## uses TIME must rebuild its lighting cubemap every frame (measured 2026-12-13 on an Intel UHD 600: 100 ms a
+## frame, the game ran at 3 fps), and nothing here is lit by the sky anyway (ambient = a colour).
+const SKY_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
+varying vec3 v_dir;
+uniform vec3 top : source_color = vec3(0.24, 0.6, 0.84);
+uniform vec3 horizon : source_color = vec3(0.8, 0.93, 0.95);
+uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
+uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.8);
+uniform vec3 moon_dir = vec3(0.0, -1.0, 0.0);
+uniform float moon_phase = 0.5;
+uniform float moon_flip = 1.0;
+uniform float stars = 0.0;
+uniform float cloudiness = 0.2;
+uniform vec3 cloud_col : source_color = vec3(1.0);
+uniform float curse = 0.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+	float v = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 3; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+	return v;
+}
+void vertex() {
+	v_dir = VERTEX;
+}
+void fragment() {
+	vec3 d = normalize(v_dir);
+	float h = clamp(d.y, 0.0, 1.0);
+	vec3 col = mix(horizon, top, pow(h, 0.5));
+	float up = smoothstep(-0.02, 0.06, d.y);
+	// stars
+	vec2 suv = d.xz / (abs(d.y) + 0.4) * 60.0;
+	float sh = hash(floor(suv));
+	float tw = 0.6 + 0.4 * sin(TIME * (1.0 + sh * 3.0) + sh * 50.0);
+	col += vec3(1.0, 0.97, 0.9) * step(0.985, sh) * tw * stars * up;
+	// sun: a disc, a tight glare and a wide warm wash
+	float sd = max(dot(d, normalize(sun_dir)), 0.0);
+	col += sun_col * (smoothstep(0.9990, 0.9994, sd) * 1.4 + pow(sd, 260.0) * 0.55 + pow(sd, 6.0) * 0.16) * up * step(-0.05, sun_dir.y);
+	// moon with its phase
+	vec3 md = normalize(moon_dir);
+	vec3 mr = normalize(cross(md, vec3(0.0, 1.0, 0.0)));
+	vec3 mu = cross(mr, md);
+	vec2 m = vec2(dot(d, mr) * moon_flip, dot(d, mu)) / 0.05;
+	float inside = step(length(m), 1.0) * step(0.0, dot(d, md)) * up;
+	float k = cos(moon_phase * 6.28318);
+	float limb = sqrt(max(0.0, 1.0 - m.y * m.y));
+	float lit = moon_phase < 0.5 ? step(k * limb, m.x) : step(m.x, -k * limb);
+	vec3 mcol = mix(vec3(0.95, 0.96, 1.0), vec3(0.85, 0.12, 0.1), curse);
+	lit = mix(lit, 1.0, curse);
+	col = mix(col, mix(col + vec3(0.04), mcol, lit), inside);
+	col += mcol * pow(max(dot(d, md), 0.0), 60.0) * 0.12 * up * step(0.0, md.y);
+	// clouds
+	vec2 cuv = d.xz / (d.y + 0.18) * 1.3 + vec2(TIME * 0.006, TIME * 0.002);
+	float c = fbm(cuv * 1.6);
+	float cov = smoothstep(0.78 - cloudiness * 0.55, 1.0 - cloudiness * 0.45, c + 0.18);
+	col = mix(col, cloud_col, cov * smoothstep(0.0, 0.14, d.y) * 0.92);
+	if (d.y < 0.0) { col = mix(horizon, horizon * 0.8, clamp(-d.y * 4.0, 0.0, 1.0)); }
+	ALBEDO = col;
+}
+"""
+
+## A soft pulsing rim laid over a model: the quest objective (gold) or what A would use (pale).
+const RIM_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back;
+uniform vec3 col : source_color = vec3(1.0, 0.8, 0.25);
+uniform float amount = 1.0;
+void fragment() {
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6);
+	float pulse = 0.6 + 0.4 * sin(TIME * 5.0);
+	ALBEDO = col * (0.16 + f * 1.1) * amount * pulse;
+}
+"""
+
+var engine
+var root: Node3D             # everything 3D hangs here
+var cam: Camera3D
+var castaway                 # Castaway node
+var fire                     # Fire node (only once built)
+var sorted: Node3D           # kept for the crabs (they add themselves here)
+var env: Environment
+var sun: DirectionalLight3D
+var moon: DirectionalLight3D
+var water: MeshInstance3D
+var focus_id := ""
+var mark_ids: Array = []
+var cursed := false
+var _sea_mat: ShaderMaterial
+var _sky_mat: ShaderMaterial
+var _rim_mark: ShaderMaterial
+var _rim_focus: ShaderMaterial
+var _rimmed := {}            # node -> which rim it wears now
+var _arrows: Array = []
+var _dolphin: Node3D
+var cam_free := false        # tools: the camera stays where the tool put it
+## The player turns the camera round the castaway (owner, 2026-12-14): `cam_yaw` 0 = from the sea looking
+## inland, `cam_pitch` = how high it looks down from, `cam_dist` = how far back (metres).
+var cam_yaw := 0.0
+var cam_pitch := 0.343
+var cam_dist := 8.92
+const CAM_PITCH_MIN := 0.09
+const CAM_PITCH_MAX := 1.25
+const CAM_DIST_MIN := 4.5
+const CAM_DIST_MAX := 16.0
+var _packed := {}            # model key -> PackedScene (or null)
+var _matte := {}             # model key -> its materials were made matte
+var _palms := {}             # id -> Node3D
+var _stumps := {}
+var _debris := {}
+var _props := {}             # structure id -> Node3D
+var _piles := {}             # spot id -> Node3D (its children vanish as the stock runs down)
+var _shore: Node3D
+var _garden_state := ""
+var _garden_extra: Node3D
+var _hammock: Node3D
+var _rain: CPUParticles3D
+var _curse_nodes: Array = []
+var _wind := 0.25
+var _t := 0.0
+var _old_msaa := -1
+var _old_scale := 1.0
+var _dome: MeshInstance3D    # the sky
+var _cam_foc := Vector3.INF
+var quality := 0
+var auto_quality := true     # tools switch this off for screenshots
+var _q_frames := 0
+var _q_time := 0.0
+static var _kept_quality := 2
+static var _kept_climb := true      # false once a level proved too slow: no more steps up
+var _blades: Array = []
+var _lamps: Array = []
+
+# ================================================================ the shape of the island (static)
+
+## How far out a spot is: 0 = the middle, 1 = the waterline (mean tide), more = out at sea.
+static func n_of(p: Vector2) -> float:
+	var x := absf(p.x / U / RX)
+	var z := absf((p.y / U - CZ) / RZ)
+	return pow(x * x * x + z * z * z, 1.0 / 3.0)
+
+## Ground height in metres at an island-unit spot (the sea is at 0, plus the tide).
+static func ground_h(p: Vector2) -> float:
+	var n := n_of(p)
+	if n >= 1.0:
+		return maxf(-(n - 1.0) * 4.0, -3.0)
+	var x := p.x / U
+	var z := p.y / U
+	var h := 1.15 * (1.0 - n * n)
+	h += 3.2 * exp(-((x + 3.0) * (x + 3.0) / 260.0 + (z + 20.0) * (z + 20.0) / 26.0))      # the ridge behind the palms
+	h += 0.05 * sin(x * 0.9 + z * 0.5) * sin(z * 0.7 - x * 0.3) * (1.0 - n)                # low dunes
+	return h
+
+static func walkable(p: Vector2) -> bool:
+	if n_of(p) > WADE:      # the whole island, jungle and ridge included (owner, 2026-12-14); NORTH_LIMIT is retired
+		return false
+	return Vector2(p.x / U - ROCK.x, p.y / U - ROCK.z).length() > ROCK_R
+
+## Nearest spot to `p` she may stand on.
+static func walk_point(p: Vector2) -> Vector2:
+	if walkable(p):
+		return p
+	var a := Vector2(0, -60)
+	var lo := 0.0
+	var hi := 1.0
+	for i in 18:
+		var mid := (lo + hi) / 2.0
+		if walkable(a.lerp(p, mid)):
+			lo = mid
+		else:
+			hi = mid
+	return a.lerp(p, lo)
+
+## Standing by the water (close enough to fish from here).
+static func near_water(p: Vector2) -> bool:
+	return n_of(p) > 0.9
+
+func to3(p: Vector2, lift := 0.0) -> Vector3:
+	return Vector3(p.x / U, ground_h(p) + lift, p.y / U)
+
+## Screen position of an island spot, `lift` metres above the ground.
+func to_screen(p: Vector2, lift := 0.0) -> Vector2:
+	if cam == null:
+		return Vector2.ZERO
+	return cam.unproject_position(to3(p, lift))
+
+## The island spot under a screen point.
+func from_screen(sp: Vector2) -> Vector2:
+	var o := cam.project_ray_origin(sp)
+	var dir := cam.project_ray_normal(sp)
+	var y := 0.3
+	var hit := Vector3.ZERO
+	for i in 3:      # the beach is nearly flat: two or three steps land on the real height
+		if absf(dir.y) < 0.001:
+			break
+		var t := (y - o.y) / dir.y
+		if t < 0.0:
+			t = 400.0
+		hit = o + dir * t
+		y = maxf(ground_h(Vector2(hit.x, hit.z) * U), 0.0)
+	return Vector2(hit.x, hit.z) * U
+
+# ================================================================ building the scene
+
+func setup(e) -> void:
+	engine = e
+	root = Node3D.new()
+	add_child(root)
+	sorted = root
+	_build_env()
+	_build_terrain()
+	_build_sea()
+	_rim_mark = _rim_mat(Color(1.0, 0.78, 0.2))
+	_rim_focus = _rim_mat(Color(1.0, 0.95, 0.8), 0.55)
+	_build_scenery()
+	for id in D.PALMS:
+		var spec: Array = M.PALMS[id]
+		var p := _fit(_model(spec[0]), float(spec[1]))
+		p.position = to3(D.PALMS[id].pos, -0.1)
+		p.rotation.y = deg_to_rad(float(spec[2]))
+		root.add_child(p)
+		_palms[id] = p
+		var st := _fit(_model(M.STUMP[0]), float(M.STUMP[1]))
+		st.position = to3(D.PALMS[id].pos)
+		st.visible = false
+		root.add_child(st)
+		_stumps[id] = st
+	for id in D.DEBRIS:
+		_debris[id] = _group(M.DEBRIS.get(id, []), D.DEBRIS[id].pos)
+	for id in D.SPOTS:
+		_piles[id] = _group(M.SPOTS.get(id, []), D.SPOTS[id].pos)
+	_shore = _group(M.SHORE, D.SHORE.pos)
+	castaway = Castaway.new()
+	castaway.world = self
+	castaway.look = engine.look
+	castaway.position = D.START_POS
+	root.add_child(castaway)
+	cam = Camera3D.new()
+	cam.fov = 40.0
+	cam.near = 0.3
+	cam.far = 500.0
+	root.add_child(cam)
+	cam.position = to3(D.START_POS) + CAM_OFF
+	cam.look_at(to3(D.START_POS, 1.3))
+	cam.make_current()
+	for i in 4:
+		var a := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.26
+		cm.bottom_radius = 0.0
+		cm.height = 0.5
+		cm.radial_segments = 4
+		a.mesh = cm
+		var am := StandardMaterial3D.new()
+		am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		am.albedo_color = Color(1.0, 0.82, 0.25)
+		a.material_override = am
+		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		a.visible = false
+		root.add_child(a)
+		_arrows.append(a)
+	_rain = CPUParticles3D.new()
+	_rain.amount = 260
+	_rain.lifetime = 0.9
+	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_rain.emission_box_extents = Vector3(16, 0.2, 12)
+	_rain.direction = Vector3(0.12, -1, 0)
+	_rain.spread = 2.0
+	_rain.gravity = Vector3.ZERO
+	_rain.initial_velocity_min = 16.0
+	_rain.initial_velocity_max = 20.0
+	var rm := QuadMesh.new()
+	rm.size = Vector2(0.025, 0.55)
+	var rmat := StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.albedo_color = Color(0.8, 0.88, 1.0, 0.45)
+	rmat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	rm.material = rmat
+	_rain.mesh = rm
+	_rain.emitting = false
+	root.add_child(_rain)
+	var vp := get_viewport()
+	if vp:
+		_old_msaa = vp.msaa_3d
+		_old_scale = vp.scaling_3d_scale
+	_set_quality(_kept_quality)
+	sync()
+
+func _exit_tree() -> void:
+	var vp := get_viewport()
+	if vp and _old_msaa >= 0:
+		vp.msaa_3d = _old_msaa as Viewport.MSAA
+		vp.scaling_3d_scale = _old_scale
+
+## How much the picture costs: 0 = everything (smoothed edges, soft shadows, glow), 1 = no edge smoothing,
+## simpler shadows, 85 % sharpness, 2 = no shadows, no glow, 70 % sharpness. `_watch_speed` picks the level
+## and remembers it for the next island.
+func _set_quality(q: int) -> void:
+	quality = clampi(q, 0, 2)
+	_kept_quality = quality
+	var vp := get_viewport()
+	if vp:
+		vp.msaa_3d = Viewport.MSAA_2X if quality == 0 else Viewport.MSAA_DISABLED
+		vp.scaling_3d_scale = [1.0, 0.85, 0.7][quality]
+	if sun:
+		sun.shadow_enabled = quality < 2
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality == 0 else DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 70.0 if quality == 0 else 42.0
+		sun.shadow_blur = 1.6 if quality == 0 else 0.6
+	if env:
+		env.glow_enabled = quality < 2
+
+## Starts on the lightest picture and climbs while there is room (owner's PC, 2026-12-14: starting on the
+## full picture and stepping down left a weak chip crawling for many seconds, and never stepped down at all
+## when every frame took over half a second). One step up at a time; a step that turns out too slow is taken
+## back and the climb ends for the session.
+func _watch_speed(dt: float) -> void:
+	if not auto_quality:
+		return
+	_q_frames += 1
+	if _q_frames <= 8:      # the first frames load models and build shaders: not a fair measure
+		return
+	_q_time += minf(dt, 1.0)
+	if _q_frames < 8 + 20:
+		return
+	var avg := _q_time / 20.0
+	_q_frames = 0
+	_q_time = 0.0
+	if avg > 0.045:      # under 22 frames a second: too slow here (or the last step up cost too much)
+		if quality < 2:
+			_set_quality(quality + 1)
+		_kept_climb = false
+	elif avg < 0.024 and quality > 0 and _kept_climb:      # over 40 frames a second: room for more
+		_set_quality(quality - 1)
+
+func _build_env() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
+	_sky_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = SKY_SHADER
+	_sky_mat.shader = sh
+	_dome = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 440.0
+	sm.height = 880.0
+	sm.radial_segments = 32
+	sm.rings = 16
+	_dome.mesh = sm
+	_dome.material_override = _sky_mat
+	_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dome.extra_cull_margin = 1000.0
+	root.add_child(_dome)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 2.2
+	env.glow_enabled = true
+	env.glow_intensity = 0.25
+	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 1.1
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.18
+	env.adjustment_contrast = 1.04
+	env.fog_enabled = true
+	env.fog_density = 0.0015
+	env.fog_sky_affect = 0.0
+	var we := WorldEnvironment.new()
+	we.environment = env
+	root.add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 70.0
+	sun.shadow_bias = 0.06
+	sun.shadow_blur = 1.6
+	root.add_child(sun)
+	moon = DirectionalLight3D.new()
+	moon.shadow_enabled = false
+	moon.light_color = Color(0.62, 0.72, 1.0)
+	root.add_child(moon)
+
+func _build_terrain() -> void:
+	var x0 := -52.0
+	var z0 := -42.0
+	var nx := 104
+	var nz := 76
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.09
+	var sand := Color(0.88, 0.77, 0.54)
+	var sand2 := Color(0.82, 0.70, 0.47)
+	var wet := Color(0.66, 0.55, 0.39)
+	var grass := Color(0.42, 0.66, 0.28)
+	var grass2 := Color(0.30, 0.55, 0.24)
+	var bed := Color(0.62, 0.74, 0.62)
+	for j in nz + 1:
+		for i in nx + 1:
+			var x := x0 + float(i)
+			var z := z0 + float(j)
+			var p := Vector2(x, z) * U
+			var h := ground_h(p)
+			verts.append(Vector3(x, h, z))
+			var e := 0.5
+			var hx := ground_h(p + Vector2(e * U, 0)) - ground_h(p - Vector2(e * U, 0))
+			var hz := ground_h(p + Vector2(0, e * U)) - ground_h(p - Vector2(0, e * U))
+			norms.append(Vector3(-hx, 2.0 * e, -hz).normalized())
+			uvs.append(Vector2(x, z) * 0.22)
+			var n := n_of(p)
+			var k := noise.get_noise_2d(x, z)
+			var c := sand.lerp(sand2, clampf(0.5 + k * 1.4, 0.0, 1.0))
+			var g := smoothstep(-9.5, -14.0, z + k * 3.0) * (1.0 - smoothstep(0.78, 0.9, n))
+			c = c.lerp(grass.lerp(grass2, clampf(0.5 + k * 2.0, 0.0, 1.0)), g)
+			c = c.lerp(wet, smoothstep(0.93, 0.985, n))
+			c = c.lerp(bed, smoothstep(1.02, 1.25, n))
+			cols.append(c)
+	for j in nz:
+		for i in nx:
+			var a := j * (nx + 1) + i
+			idx.append_array(PackedInt32Array([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	var nt := NoiseTexture2D.new()      # fine grain, so the sand is not a flat wash
+	nt.width = 256
+	nt.height = 256
+	nt.seamless = true
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.06
+	nt.noise = fn
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0.86, 0.86, 0.86))
+	gr.set_color(1, Color(1, 1, 1))
+	nt.color_ramp = gr
+	mat.albedo_texture = nt
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+func _build_sea() -> void:
+	water = MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(900, 900)
+	water.mesh = pm
+	_sea_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = SEA_SHADER
+	_sea_mat.shader = sh
+	water.material_override = _sea_mat
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(water)
+
+## Palms, bushes and flowers behind the beach, the cave rock, rocks along the shore and in the sea,
+## the wreck offshore. A fixed seed: the same island every time.
+func _build_scenery() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261213
+	for i in 24:      # palms behind the beach: thin enough that the sea and the sky show between them
+		var x := rng.randf_range(-24.0, 25.0)
+		var z := rng.randf_range(-22.5, -14.2)
+		var p := Vector2(x, z) * U
+		if n_of(p) > 0.86:
+			continue
+		var t := _fit(_model(M.JUNGLE_TREES[rng.randi() % M.JUNGLE_TREES.size()]), rng.randf_range(5.5, 9.5))
+		t.position = to3(p, -0.1)
+		t.rotation.y = rng.randf() * TAU
+		root.add_child(t)
+	for i in 70:
+		var x := rng.randf_range(-25.0, 26.0)
+		var z := rng.randf_range(-22.0, -13.4)
+		var p := Vector2(x, z) * U
+		if n_of(p) > 0.88:
+			continue
+		var b := _fit(_model(M.BUSHES[rng.randi() % M.BUSHES.size()]), rng.randf_range(0.6, 1.5))
+		b.position = to3(p)
+		b.rotation.y = rng.randf() * TAU
+		root.add_child(b)
+	for i in 60:
+		var x := rng.randf_range(-24.0, 25.0)
+		var z := rng.randf_range(-20.0, -11.5)
+		var p := Vector2(x, z) * U
+		if n_of(p) > 0.84:
+			continue
+		var f := _fit(_model(M.FLOWERS[rng.randi() % M.FLOWERS.size()]), rng.randf_range(0.25, 0.5))
+		f.position = to3(p)
+		f.rotation.y = rng.randf() * TAU
+		root.add_child(f)
+	# the cave rock: cliffs piled round a dark mouth that faces the camp
+	for c in [[0, 0.0, 0.0, 7.0, 0], [1, -3.2, 1.6, 5.2, 80], [2, 2.6, -2.2, 5.8, 200], [3, -1.0, -3.4, 6.4, 130], [1, 2.8, 2.6, 3.6, 300]]:
+		var cl := _fit(_model(M.CLIFFS[int(c[0])]), float(c[3]))
+		cl.position = Vector3(ROCK.x + float(c[1]), ground_h(Vector2(ROCK.x + float(c[1]), ROCK.z + float(c[2])) * U) - 0.5, ROCK.z + float(c[2]))
+		cl.rotation.y = deg_to_rad(float(c[4]))
+		root.add_child(cl)
+	var mouth := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.25
+	sm.height = 2.9
+	mouth.mesh = sm
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(0.03, 0.03, 0.05)
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mouth.material_override = mm
+	mouth.position = to3(D.CAVE.pos, 0.9) + Vector3(-0.9, 0, -0.5)
+	mouth.scale = Vector3(1.0, 1.0, 0.7)
+	root.add_child(mouth)
+	# rocks: along the far ends of the beach and out in the water
+	for i in 34:
+		var ang := rng.randf() * TAU
+		var n := rng.randf_range(0.98, 1.5)
+		var x := cos(ang) * RX * n
+		var z := CZ + sin(ang) * RZ * n
+		var p := Vector2(x, z) * U
+		if absf(x) < 19.0 and z > 0.0 and n_of(p) < 1.22:
+			continue      # the camp's own shore stays clear
+		var r := _fit(_model(M.ROCKS[rng.randi() % M.ROCKS.size()]), rng.randf_range(0.6, 2.6))
+		r.position = to3(p, -0.25)
+		r.rotation.y = rng.randf() * TAU
+		root.add_child(r)
+	var wreck := _fit(_model("kpir/ship-wreck"), -15.0)
+	wreck.position = Vector3(24.0, -1.1, 23.0)
+	wreck.rotation = Vector3(deg_to_rad(6.0), deg_to_rad(-35.0), deg_to_rad(-9.0))
+	root.add_child(wreck)
+	var boat := _fit(_model("qships/Lifeboat"), -4.2)      # the lifeboat she came in on, half sunk off the west beach
+	boat.position = Vector3(-27.5, -0.35, 12.5)
+	boat.rotation = Vector3(deg_to_rad(-8.0), deg_to_rad(40.0), deg_to_rad(16.0))
+	root.add_child(boat)
+	_dolphin = _fit(_model("qfish/Dolphin"), -2.6)      # leaps past now and then, far out
+	_dolphin.position = Vector3(0, -6, 60)
+	root.add_child(_dolphin)
+	var buoy := _fit(_model("kwater/buoy-flag"), 2.2)
+	buoy.position = Vector3(9.0, -0.25, 24.0)
+	buoy.rotation.z = deg_to_rad(7.0)
+	root.add_child(buoy)
+	var dock := _fit(_model("qpir/Environment_Dock_Broken"), -6.0)
+	dock.position = to3(Vector2(21.5, 8.6) * U, 0.1)
+	dock.position.y = 0.15
+	dock.rotation.y = deg_to_rad(60.0)
+	root.add_child(dock)
+	# Skull mode: a ghost ship on the horizon, bones on the sand (shown only when cursed)
+	var ghost := _fit(_model("kpir/ship-ghost"), -16.0)
+	ghost.position = Vector3(-34.0, -0.4, 46.0)
+	ghost.rotation.y = deg_to_rad(40.0)
+	_tint(ghost, Color(0.55, 1.0, 0.8))
+	root.add_child(ghost)
+	_curse_nodes.append(ghost)
+	for b in [["qpir/Environment_LargeBones", Vector2(14.0, 3.0), -3.0], ["qpir/Environment_Skulls", Vector2(-8.0, 6.5), -1.4],
+			["qpir/Prop_Skull", Vector2(6.0, 7.5), 0.4], ["qpir/Characters_Skeleton", Vector2(-13.0, 2.0), 1.8]]:
+		var bn := _fit(_model(b[0]), float(b[2]))
+		bn.position = to3(Vector2(b[1]) * U)
+		bn.rotation.y = rng.randf() * TAU
+		root.add_child(bn)
+		_curse_nodes.append(bn)
+	for nd in _curse_nodes:
+		nd.visible = false
+
+# ================================================================ models
+
+func _model(key: String) -> Node3D:
+	if key.begins_with("#"):
+		return _shape(key)
+	if not _packed.has(key):
+		var path := M.BASE + key + ".glb"
+		if not ResourceLoader.exists(path):
+			path = M.BASE + key + ".fbx"      # the Quaternius Survival Pack ships FBX only
+		_packed[key] = load(path) if ResourceLoader.exists(path) else null
+	var ps = _packed[key]
+	if ps == null:
+		return _shape("#missing")
+	var n: Node3D = ps.instantiate()
+	if not _matte.has(key):      # the kits' files leave "metallic" at glTF's default (1 = black without reflections)
+		_matte[key] = true
+		_make_matte(n)
+	return n
+
+static func _make_matte(n: Node) -> void:
+	if n is MeshInstance3D and n.mesh:
+		for s in n.mesh.get_surface_count():
+			var m: Material = n.mesh.surface_get_material(s)
+			if m is BaseMaterial3D:
+				m.metallic = 0.0
+				m.roughness = maxf(m.roughness, 0.8)
+				var c: Color = m.albedo_color      # the kits' leaf colour is a mint teal: a tropical green instead
+				if m.albedo_texture == null and c.g > 0.6 and c.b > 0.55 and c.g > c.r + 0.25 and c.b > c.r + 0.15:
+					m.albedo_color = Color(0.36, 0.66, 0.22)
+	for c in n.get_children():
+		_make_matte(c)
+
+static func _aabb_of(n: Node, xf: Transform3D, acc: Array) -> void:
+	if n is Node3D:
+		xf = xf * n.transform
+	if n is MeshInstance3D and n.mesh:
+		var b: AABB = xf * n.mesh.get_aabb()
+		acc[0] = b if acc[0] == null else acc[0].merge(b)
+	for c in n.get_children():
+		_aabb_of(c, xf, acc)
+
+## Wraps `inner` so it stands on the ground at its own centre, `size` metres high (size > 0) or wide (size < 0).
+static func _fit(inner: Node3D, size: float) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.add_child(inner)
+	var acc := [null]
+	_aabb_of(inner, Transform3D.IDENTITY, acc)
+	if acc[0] == null:
+		return pivot
+	var b: AABB = acc[0]
+	var ref := b.size.y if size > 0.0 else maxf(b.size.x, b.size.z)
+	var k := absf(size) / maxf(ref, 0.0001)
+	inner.scale = inner.scale * k
+	inner.position = inner.position * k - Vector3((b.position.x + b.size.x / 2.0) * k, b.position.y * k, (b.position.z + b.size.z / 2.0) * k)
+	return pivot
+
+## Multiplies every surface colour under `n` by `c` (its own copies of the materials).
+static func _tint(n: Node, c: Color) -> void:
+	if n is MeshInstance3D and n.mesh:
+		for s in n.mesh.get_surface_count():
+			var m: Material = n.get_active_material(s)
+			if m is BaseMaterial3D:
+				var d: BaseMaterial3D = m.duplicate()
+				d.albedo_color = d.albedo_color * c
+				n.set_surface_override_material(s, d)
+	for ch in n.get_children():
+		_tint(ch, c)
+
+static func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	return m
+
+## Shapes made in code for things no kit has: all about 1 unit big (then `_fit` scales them).
+func _shape(key: String) -> Node3D:
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	n.add_child(mi)
+	match key:
+		"#stick":
+			var c := CylinderMesh.new()
+			c.top_radius = 0.03
+			c.bottom_radius = 0.04
+			c.height = 1.0
+			c.radial_segments = 6
+			mi.mesh = c
+			mi.position.y = 0.5
+			mi.material_override = _mat(Color("7a5232"))
+		"#shell":
+			var s := SphereMesh.new()
+			s.radius = 0.5
+			s.height = 0.55
+			s.radial_segments = 10
+			s.rings = 5
+			mi.mesh = s
+			mi.position.y = 0.2
+			mi.material_override = _mat(Color(1.0, 0.86, 0.82), 0.4)
+		"#coconut":
+			var s := SphereMesh.new()
+			s.radius = 0.5
+			s.height = 1.0
+			s.radial_segments = 10
+			s.rings = 6
+			mi.mesh = s
+			mi.position.y = 0.5
+			mi.material_override = _mat(Color("6b4a2c"))
+		"#lamp":
+			var s := SphereMesh.new()
+			s.radius = 0.5
+			s.height = 1.0
+			mi.mesh = s
+			var lm := _mat(Color(1.0, 0.95, 0.7))
+			lm.emission_enabled = true
+			lm.emission = Color(1.0, 0.9, 0.55)
+			lm.emission_energy_multiplier = 2.5
+			mi.material_override = lm
+			var l := OmniLight3D.new()
+			l.light_color = Color(1.0, 0.9, 0.6)
+			l.omni_range = 14.0
+			l.light_energy = 0.0
+			n.add_child(l)
+			_lamps.append(l)
+		"#blades":
+			n.remove_child(mi)
+			mi.queue_free()
+			var hub := Node3D.new()
+			n.add_child(hub)
+			for i in 4:
+				var b := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.16, 0.5, 0.02)
+				b.mesh = bm
+				b.material_override = _mat(Color("ece4cf"))
+				b.position = Vector3(0, 0.27, 0).rotated(Vector3(0, 0, 1), i * PI / 2.0)
+				b.rotation.z = i * PI / 2.0
+				hub.add_child(b)
+			_blades.append(hub)
+		"#wing":
+			var bm := BoxMesh.new()
+			bm.size = Vector3(1.0, 0.02, 0.3)
+			mi.mesh = bm
+			mi.position.y = 0.01
+			mi.rotation.x = deg_to_rad(-8.0)
+			mi.material_override = _mat(Color("ece4cf"))
+		"#hull":
+			var cp := CapsuleMesh.new()
+			cp.radius = 0.16
+			cp.height = 1.0
+			mi.mesh = cp
+			mi.rotation.z = PI / 2.0
+			mi.position.y = 0.16
+			mi.material_override = _mat(Color(0.35, 0.4, 0.42), 0.5)
+		"#cloth":
+			# a sail washed up on the sand: a rippled sheet
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var seg := 10
+			for j in seg:
+				for i in seg:
+					for q in [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]:
+						var u := float(i + q[0]) / seg
+						var v := float(j + q[1]) / seg
+						var y := 0.03 + 0.03 * sin(u * 9.0) * cos(v * 7.0) + 0.02 * sin((u + v) * 13.0)
+						st.set_uv(Vector2(u, v))
+						st.add_vertex(Vector3(u - 0.5, y, (v - 0.5) * 0.7))
+			st.generate_normals()
+			mi.mesh = st.commit()
+			var cm := _mat(Color("ece4cf"))
+			cm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mi.material_override = cm
+		_:
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.6, 0.6, 0.6)
+			mi.mesh = bm
+			mi.position.y = 0.3
+			mi.material_override = _mat(Color(0.8, 0.3, 0.8))
+	return n
+
+## One part of a thing: see beached2_models.gd.
+func _part(spec: Array) -> Node3D:
+	var p := _fit(_model(str(spec[0])), float(spec[5]))
+	p.position = Vector3(float(spec[1]), float(spec[2]), float(spec[3]))
+	p.rotation.y = deg_to_rad(float(spec[4]))
+	if spec.size() > 6 and float(spec[6]) != 0.0:
+		p.rotation.x = deg_to_rad(float(spec[6]))
+	if spec.size() > 7:
+		_tint(p, Color(str(spec[7])))
+	return p
+
+## A thing made of parts, standing at island spot `pos`.
+func _group(specs: Array, pos: Vector2) -> Node3D:
+	var g := Node3D.new()
+	g.position = to3(pos)
+	if g.position.y < 0.0:
+		g.position.y = maxf(g.position.y, -0.35)      # things in the shallows stand in the water, not under it
+	for s in specs:
+		g.add_child(_part(s))
+	if specs.is_empty():
+		g.add_child(_fit(_shape("#missing"), 0.6))
+	root.add_child(g)
+	return g
+
+## A cloth hung between palms A and B.
+func _make_hammock() -> Node3D:
+	var a := to3(D.PALMS.A.pos, 1.55) + Vector3(0.25, 0, 0.1)
+	var b := to3(D.PALMS.B.pos, 1.55) + Vector3(-0.25, 0, 0.1)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := 14
+	var pts: Array = []
+	for i in seg + 1:
+		var f := float(i) / seg
+		var c := a.lerp(b, f)
+		var sag := 0.75 * (1.0 - pow(2.0 * f - 1.0, 2.0))
+		var half := 0.5 * sin(PI * clampf((f - 0.12) / 0.76, 0.0, 1.0))
+		pts.append([c - Vector3(0, sag, 0), half])
+	for i in seg:
+		var p0: Vector3 = pts[i][0]
+		var p1: Vector3 = pts[i + 1][0]
+		var h0: float = pts[i][1]
+		var h1: float = pts[i + 1][1]
+		var q := [p0 + Vector3(0, h0 * 0.35, -h0), p0 + Vector3(0, h0 * 0.35, h0), p1 + Vector3(0, h1 * 0.35, -h1), p1 + Vector3(0, h1 * 0.35, h1)]
+		for k in [0, 2, 1, 1, 2, 3]:
+			st.add_vertex(q[k])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := _mat(Color("d8c9a0"))
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	var n := Node3D.new()
+	n.add_child(mi)
+	root.add_child(n)
+	return n
+
+## Where she lies in the hammock (island spot + metres above the ground).
+func hammock_rest() -> Array:
+	var mid: Vector2 = (D.PALMS.A.pos + D.PALMS.B.pos) / 2.0
+	return [mid + Vector2(0, 6), 0.85]
+
+# ================================================================ in step with the engine
+
+## Matches what is on screen to the engine: debris, palms, structures, piles, the fire.
+func sync() -> void:
+	for id in _debris:
+		_debris[id].visible = engine.debris.get(id, false)
+	for id in _palms:
+		var felled: bool = float(engine.palms[id].felled) > 0.0
+		_palms[id].visible = not felled
+		_stumps[id].visible = felled
+	for id in D.CAMP:
+		var built: bool = engine.structures.has(id)
+		if built and not _props.has(id):
+			if id == "campfire":
+				fire = Fire.new()
+				fire.position = to3(D.CAMP[id].pos)
+				root.add_child(fire)
+				_props[id] = fire
+			elif id == "hammock":
+				_hammock = _make_hammock()
+				_props[id] = _hammock
+			else:
+				_props[id] = _group(M.STRUCT.get(id, []), D.CAMP[id].pos)
+				if id == "garden_plot":
+					_garden_state = ""
+		elif not built and _props.has(id):
+			_props[id].queue_free()
+			_props.erase(id)
+			if id == "campfire":
+				fire = null
+	if _props.has("garden_plot"):      # sprouts while something grows, crops when it is ready
+		var gs: String = engine.garden_state()
+		if gs != _garden_state:
+			_garden_state = gs
+			if _garden_extra != null and is_instance_valid(_garden_extra):
+				_garden_extra.queue_free()
+			_garden_extra = null
+			if M.GARDEN.has(gs):
+				_garden_extra = Node3D.new()
+				for s in M.GARDEN[gs]:
+					_garden_extra.add_child(_part(s))
+				_props.garden_plot.add_child(_garden_extra)
+	for id in _piles:      # fewer pieces as the stock runs down
+		var s: Dictionary = D.SPOTS[id]
+		var stock := float(engine.spots.get(id, 0.0))
+		var n: int = _piles[id].get_child_count()
+		var shown := int(ceil(clampf(stock / float(s.max), 0.0, 1.0) * n)) if stock >= 1.0 else 0
+		for i in n:
+			_piles[id].get_child(i).visible = i < shown
+	_shore.visible = not engine.shore.pile.is_empty()
+	if castaway and castaway.look != engine.shown_look():
+		castaway.set_look(engine.shown_look())
+
+## Sleeping or napping in the hammock right now.
+func in_hammock() -> bool:
+	if engine.sleep.is_empty():
+		return false
+	var bed := str(engine.sleep.get("bed", ""))
+	return bed == "hammock" or (bed == "shade" and engine.structures.has("hammock"))
+
+## The sky and the light for this moment (the game works them out from the real clock):
+## `sky` = the day's keyframe colours, `sun_arc` / `moon_arc` = x 0..1 across the sky, y = height (below 0 = down).
+func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: float, stars: float, cloudiness: float,
+		weather: String, south: bool, eclipse: float, skull: bool) -> void:
+	cursed = skull
+	for nd in _curse_nodes:
+		nd.visible = skull
+	var inten: float = float(sky.intensity)
+	var sd := _arc_dir(sun_arc, false)
+	var md := _arc_dir(moon_arc, true)
+	var wet := weather in ["overcast", "rain", "storm", "fog", "drizzle"]
+	var top: Color = sky.sky_top
+	var hor: Color = sky.horizon
+	if wet:
+		var grey := Color(0.5, 0.55, 0.6) * lerpf(0.25, 1.0, inten)
+		top = top.lerp(grey, 0.6)
+		hor = hor.lerp(grey.lightened(0.15), 0.6)
+	if eclipse > 0.0:
+		top = top.lerp(Color(0.05, 0.06, 0.12), eclipse)
+		hor = hor.lerp(Color(0.25, 0.2, 0.25), eclipse)
+	var tint: Color = sky.light_tint
+	_sky_mat.set_shader_parameter("top", top)
+	_sky_mat.set_shader_parameter("horizon", hor)
+	_sky_mat.set_shader_parameter("sun_dir", sd)
+	_sky_mat.set_shader_parameter("sun_col", Color(1.0, 0.93, 0.78).lerp(tint, 0.5) * (0.0 if wet and weather != "drizzle" else 1.0))
+	_sky_mat.set_shader_parameter("moon_dir", md)
+	_sky_mat.set_shader_parameter("moon_phase", moon_phase)
+	_sky_mat.set_shader_parameter("moon_flip", -1.0 if south else 1.0)
+	_sky_mat.set_shader_parameter("stars", stars * (1.0 - cloudiness * 0.8))
+	_sky_mat.set_shader_parameter("cloudiness", cloudiness)
+	var cc := Color(1, 1, 1).lerp(tint, 0.6) * lerpf(0.22, 1.0, inten)
+	if wet:
+		cc = cc.lerp(Color(0.45, 0.48, 0.52) * lerpf(0.3, 1.0, inten), 0.7)
+	_sky_mat.set_shader_parameter("cloud_col", cc)
+	_sky_mat.set_shader_parameter("curse", 1.0 if skull else 0.0)
+	# the sun: warm key light with shadows, fading out as it sets
+	var day := clampf(sun_arc.y * 3.0, 0.0, 1.0)
+	sun.visible = day > 0.01
+	if sun.visible:
+		sun.look_at_from_position(_key_from(sd) * 50.0, Vector3.ZERO, Vector3.UP)
+	sun.light_color = Color(1.0, 0.96, 0.88).lerp(tint, 0.75)
+	sun.light_energy = 1.0 * day * (0.45 if wet else 1.0) * (1.0 - eclipse * 0.9)
+	sun.shadow_opacity = 0.75 if not wet else 0.4
+	var lit := 1.0 - absf(moon_phase - 0.5) * 2.0
+	var mup := clampf(moon_arc.y * 3.0, 0.0, 1.0)
+	moon.visible = mup > 0.01 and day < 0.5
+	if moon.visible:
+		moon.look_at_from_position(_key_from(md) * 50.0, Vector3.ZERO, Vector3.UP)
+	moon.light_energy = 0.38 * mup * (0.25 + 0.75 * lit) * (1.0 - day)
+	if skull:
+		moon.light_color = Color(1.0, 0.45, 0.4)
+	else:
+		moon.light_color = Color(0.62, 0.72, 1.0)
+	# fill light from the sky: never black (the night stays playable)
+	var amb := hor.lerp(top, 0.45).lerp(Color(1, 1, 1), 0.25)
+	amb = amb * lerpf(0.0, 1.0, clampf(inten, 0.0, 1.0)) + Color(0.20, 0.25, 0.42) * (1.0 - clampf(inten, 0.0, 1.0))
+	if skull:
+		amb = Color(amb.r * 1.05, amb.g * 0.6, amb.b * 0.7)
+	env.ambient_light_color = amb
+	env.ambient_light_energy = lerpf(0.7, 0.5, day)
+	env.fog_light_color = hor
+	env.fog_density = {"fog": 0.03, "storm": 0.012, "rain": 0.008, "drizzle": 0.005, "overcast": 0.004}.get(weather, 0.0015)
+	_sea_mat.set_shader_parameter("horizon_col", hor)
+	var water_light := (tint * lerpf(0.3, 1.0, inten)).lerp(Color(0.6, 0.64, 0.7) * lerpf(0.3, 1.0, inten), 0.5 if wet else 0.0)
+	if skull:
+		water_light = Color(water_light.r * 0.9, water_light.g * 0.5, water_light.b * 0.6)
+	_sea_mat.set_shader_parameter("tint", water_light)
+	var raining := weather in ["rain", "storm", "drizzle"]
+	_rain.emitting = raining
+	_rain.amount = 420 if weather == "storm" else (260 if weather == "rain" else 90)
+	for l in _lamps:
+		if is_instance_valid(l):
+			l.light_energy = 2.5 * (1.0 - day)
+
+## A sky arc (x 0..1 from rise to set, y = height) as a direction in the sky the camera sees (over the far
+## sea): up on the right, over the top, down on the left, so sunrise and sunset are on screen.
+func _arc_dir(arc: Vector2, far_side: bool) -> Vector3:
+	var a := PI * clampf(arc.x, -0.2, 1.2)
+	var el := clampf(arc.y, -0.25, 1.0) * deg_to_rad(62.0)
+	var side := -1.0 if far_side else 1.0      # the moon crosses the other way
+	return Vector3(side * 0.52 * cos(a) * cos(el), sin(el), -0.86 * cos(el)).normalized()
+
+## Where the light comes FROM for a body at sky direction `d`: the same side and height, but from the
+## camera's side of the island, so faces and fronts are lit (a film's key light, not the real geometry).
+static func _key_from(d: Vector3) -> Vector3:
+	return Vector3(d.x * 1.6, maxf(d.y, 0.16), 0.55).normalized()
+
+## Every frame: sea motion from the weather, palms in the wind, the camera, the glows.
+func tick(night: float, sea_amp: float, wind: float) -> void:
+	var dt := get_process_delta_time()
+	_t += dt
+	_wind = wind
+	_watch_speed(dt)
+	if _dome != null and cam != null:
+		_dome.position = cam.position
+	if _dolphin != null:      # one leap every 14 s, along a slow circle round the island
+		var ph := fmod(_t, 14.0)
+		var ang := _t * 0.035
+		var arc := sin(clampf(ph / 1.6, 0.0, 1.0) * PI)
+		_dolphin.position = Vector3(sin(ang) * 20.0 + ph * 2.2 - 3.0, -1.6 + arc * 2.6, 27.0 + cos(ang) * 4.0)
+		_dolphin.rotation = Vector3(0, PI / 2.0, 0)
+		_dolphin.rotation.z = deg_to_rad(lerpf(50.0, -50.0, clampf(ph / 1.6, 0.0, 1.0))) if ph < 1.6 else 0.0
+	_sea_mat.set_shader_parameter("amp", sea_amp)
+	_sea_mat.set_shader_parameter("night", night)
+	var tide: float = (engine.tide_level() - 0.5) * 0.3 if engine.has_method("tide_level") else 0.0
+	water.position.y = tide
+	_sea_mat.set_shader_parameter("level", tide)
+	var k := 0
+	for id in _palms:
+		k += 1
+		_palms[id].rotation.z = sin(_t * 1.1 + k * 0.9) * (0.008 + wind * 0.03)
+		_palms[id].rotation.x = sin(_t * 0.8 + k * 1.7) * (0.006 + wind * 0.02)
+	for h in _blades:
+		if is_instance_valid(h):
+			h.rotation.z += dt * (0.6 + wind * 4.0)
+	if fire:
+		fire.state = engine.fire_state()
+		fire.level = engine.fire_level()
+		fire.night = night
+		fire.wind = wind
+	_follow(dt)
+	_update_glows()
+
+func _follow(dt: float) -> void:
+	if cam_free:
+		return
+	if castaway == null or cam == null:
+		return
+	var foc: Vector3 = castaway.spot3()
+	foc.y = maxf(foc.y, 0.0)
+	_cam_foc = foc if _cam_foc == Vector3.INF else _cam_foc.lerp(foc, clampf(dt * 4.0, 0.0, 1.0))
+	var at := _cam_foc + cam_offset()
+	at.y = maxf(at.y, maxf(ground_h(Vector2(at.x, at.z) * U), 0.0) + 0.6)      # never under the sand or the sea
+	cam.position = at
+	cam.look_at(_cam_foc + Vector3(0, 1.3, 0))
+	var fwd := -cam.global_transform.basis.z
+	_rain.position = cam.position + Vector3(fwd.x, 0, fwd.z).normalized() * 11.0 + Vector3(0, 3.0, 0)
+
+## Where the camera sits from the spot it watches.
+func cam_offset() -> Vector3:
+	var flat := cos(cam_pitch) * cam_dist
+	return Vector3(sin(cam_yaw) * flat, sin(cam_pitch) * cam_dist, cos(cam_yaw) * flat)
+
+func turn_camera(d_yaw: float, d_pitch: float, d_dist := 0.0) -> void:
+	cam_yaw = wrapf(cam_yaw + d_yaw, -PI, PI)
+	cam_pitch = clampf(cam_pitch + d_pitch, CAM_PITCH_MIN, CAM_PITCH_MAX)
+	cam_dist = clampf(cam_dist + d_dist, CAM_DIST_MIN, CAM_DIST_MAX)
+
+## A stick direction (x right, y down on the screen) as an island direction, for the way the camera faces.
+func stick_to_island(v: Vector2) -> Vector2:
+	return Vector2(cos(cam_yaw) * v.x + sin(cam_yaw) * v.y, -sin(cam_yaw) * v.x + cos(cam_yaw) * v.y)
+
+func set_wave_color(_c: Color) -> void:
+	pass      # the sea takes its light from set_sky()
+
+# ================================================================ tapping
+
+func _targets() -> Array:
+	var out: Array = []
+	for id in _debris:
+		if _debris[id].visible:
+			out.append({"id": "debris:" + str(id), "node": _debris[id], "pos": D.DEBRIS[id].pos})
+	for id in D.SPOTS:
+		out.append({"id": "spot:" + str(id), "node": _piles.get(id), "pos": D.SPOTS[id].pos})
+	for id in D.PALMS:
+		out.append({"id": "palm:" + str(id), "node": _palms[id] if _palms[id].visible else _stumps[id], "pos": D.PALMS[id].pos})
+	for id in _props:
+		out.append({"id": "structure:" + str(id), "node": _props[id], "pos": D.CAMP[id].pos})
+	if _shore and _shore.visible:
+		out.append({"id": "shore", "node": _shore, "pos": D.SHORE.pos})
+	return out
+
+## Everything the castaway can use: [{"probe": island spot, "id": text, "rect": a small box round it}].
+func interactables() -> Array:
+	var out: Array = []
+	for t in _targets():
+		var p: Vector2 = t.pos
+		out.append({"probe": p, "id": t.id, "rect": Rect2(p - Vector2(40, 40), Vector2(80, 80))})
+	out.append({"probe": D.SHALLOWS.pos, "id": "shallows", "rect": Rect2(D.SHALLOWS.pos - Vector2(120, 40), Vector2(240, 80))})
+	out.append({"probe": D.CAVE.pos, "id": "cave", "rect": Rect2(D.CAVE.pos - Vector2(80, 80), Vector2(160, 160))})
+	return out
+
+static func _hit_of(id: String) -> Dictionary:
+	if ":" in id:
+		return {"type": id.get_slice(":", 0), "id": id.get_slice(":", 1)}
+	return {"type": id}
+
+func _box(n: Node3D) -> AABB:
+	var acc := [null]
+	_aabb_of(n, Transform3D.IDENTITY, acc)      # includes n's own transform (its parent is `root` at the origin)
+	return acc[0] if acc[0] != null else AABB(n.position - Vector3(0.4, 0, 0.4), Vector3(0.8, 0.8, 0.8))
+
+## What is under a screen point: {"type": ..., "id": ...}; type "" = open ground.
+func hit_screen(sp: Vector2) -> Dictionary:
+	var o := cam.project_ray_origin(sp)
+	var dir := cam.project_ray_normal(sp)
+	var best := {"type": ""}
+	var bt := 1.0e9
+	if castaway:
+		var c3: Vector3 = castaway.spot3()
+		var hitc = AABB(c3 + Vector3(-0.4, 0, -0.4), Vector3(0.8, 1.9, 0.8)).intersects_ray(o, dir)
+		if hitc != null:
+			bt = o.distance_to(hitc)
+			best = {"type": "johnny"}
+	for t in _targets():
+		if t.node == null:
+			continue
+		var b := _box(t.node).grow(0.2)
+		if str(t.id).begins_with("palm:"):      # the trunk and the crown, not the air round them
+			b = AABB(b.position + Vector3(b.size.x * 0.25, 0, b.size.z * 0.25), Vector3(b.size.x * 0.5, b.size.y, b.size.z * 0.5))
+		var h = b.intersects_ray(o, dir)
+		if h != null and o.distance_to(h) < bt:
+			bt = o.distance_to(h)
+			best = _hit_of(str(t.id))
+	if str(best.type) != "":
+		return best
+	var cave = AABB(ROCK + Vector3(-ROCK_R, 0, -ROCK_R), Vector3(ROCK_R * 2.0, 6.0, ROCK_R * 2.0)).intersects_ray(o, dir)
+	if cave != null:
+		return {"type": "cave"}
+	return hit(from_screen(sp))
+
+## What is at an island spot (by nearness; the game's A button and the tests use this).
+func hit(p: Vector2) -> Dictionary:
+	if castaway and p.distance_to(castaway.position) < 30.0:
+		return {"type": "johnny"}
+	for t in _targets():
+		if p.distance_to(t.pos) < (70.0 if str(t.id).begins_with("structure") else 55.0):
+			return _hit_of(str(t.id))
+	if p.distance_to(D.CAVE.pos) < 140.0:
+		return {"type": "cave"}
+	var n := n_of(p)
+	if n > 0.985 and n < 1.4 and p.y > 0.0 and absf(p.x) < 1300.0:
+		return {"type": "shallows"}
+	return {"type": ""}
+
+# ================================================================ glows, arrows, puffs
+
+func _rim_mat(c: Color, amount := 1.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = RIM_SHADER
+	m.shader = sh
+	m.set_shader_parameter("col", c)
+	m.set_shader_parameter("amount", amount)
+	return m
+
+## Quest objectives: a golden rim on the model and a bobbing arrow over it. `ids` = interactable ids
+## (plus "johnny" / "shallows"); `rects` is unused here (Beached's 2D boxes).
+func set_marks(_rects: Array, ids: Array = []) -> void:
+	mark_ids = ids
+
+## What a button press would hit right now: a pale rim (empty = none).
+func set_focus(_r: Rect2, id: String = "") -> void:
+	focus_id = id
+
+func _node_of(id: String) -> Node3D:
+	for t in _targets():
+		if str(t.id) == id:
+			return t.node
+	return null
+
+static func _set_overlay(n: Node, m: Material) -> void:
+	if n is GeometryInstance3D:
+		n.material_overlay = m
+	for c in n.get_children():
+		_set_overlay(c, m)
+
+func _update_glows() -> void:
+	var want := {}
+	for id in mark_ids:
+		var n := _node_of(str(id))
+		if n and n.visible:
+			want[n] = _rim_mark
+	if focus_id != "" and not (focus_id in mark_ids):
+		var n := _node_of(focus_id)
+		if n and n.visible:
+			want[n] = _rim_focus
+	for n in _rimmed.keys():
+		if not is_instance_valid(n):
+			_rimmed.erase(n)
+		elif not want.has(n) or want[n] != _rimmed[n]:
+			_set_overlay(n, null)
+			_rimmed.erase(n)
+	for n in want:
+		if not _rimmed.has(n):
+			_set_overlay(n, want[n])
+			_rimmed[n] = want[n]
+	# arrows
+	var i := 0
+	for id in mark_ids:
+		if i >= _arrows.size():
+			break
+		var at := Vector3.ZERO
+		var ok := true
+		match str(id):
+			"johnny":
+				at = castaway.spot3() + Vector3(0, 2.4, 0)
+			"shallows":
+				at = to3(D.SHALLOWS.pos) * Vector3(1, 0, 1) + Vector3(0, 1.0, 0)
+			"cave":
+				at = to3(D.CAVE.pos, 3.2)
+			_:
+				var n := _node_of(str(id))
+				if n and n.visible:
+					var b := _box(n)
+					at = Vector3(b.position.x + b.size.x / 2.0, minf(b.end.y, b.position.y + 3.2) + 0.6, b.position.z + b.size.z / 2.0)
+				else:
+					ok = false
+		if ok:
+			_arrows[i].visible = true
+			_arrows[i].position = at + Vector3(0, 0.15 * sin(_t * 4.0), 0)
+			_arrows[i].rotation.y = _t * 2.0
+			i += 1
+	while i < _arrows.size():
+		_arrows[i].visible = false
+		i += 1
+
+## A one-shot puff at island spot `p`: "dust" (gather / salvage), "spark" (made / built), "chips" (crate).
+func burst(p: Vector2, kind: String) -> void:
+	var c := CPUParticles3D.new()
+	c.position = to3(p, 0.5)
+	c.one_shot = true
+	c.explosiveness = 0.95
+	c.direction = Vector3.UP
+	c.spread = 60.0
+	c.lifetime = 0.8
+	var col := Color(0.9, 0.78, 0.55, 0.8)
+	var size := 0.14
+	match kind:
+		"spark":
+			c.amount = 18
+			c.initial_velocity_min = 1.2
+			c.initial_velocity_max = 2.8
+			c.gravity = Vector3(0, -1.5, 0)
+			col = Color(1.0, 0.86, 0.4)
+			size = 0.07
+			c.position.y += 0.6
+		"chips":
+			c.amount = 14
+			c.initial_velocity_min = 1.5
+			c.initial_velocity_max = 3.5
+			c.gravity = Vector3(0, -6.0, 0)
+			col = Color(0.58, 0.4, 0.22)
+			size = 0.09
+		_:
+			c.amount = 12
+			c.initial_velocity_min = 0.5
+			c.initial_velocity_max = 1.4
+			c.gravity = Vector3(0, -0.8, 0)
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	if kind == "spark":
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	q.material = m
+	c.mesh = q
+	c.color = col
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 1))
+	ramp.set_color(1, Color(1, 1, 1, 0))
+	c.color_ramp = ramp
+	root.add_child(c)
+	c.emitting = true
+	var tm := Timer.new()
+	tm.one_shot = true
+	tm.wait_time = 1.8
+	c.add_child(tm)
+	tm.timeout.connect(c.queue_free)
+	tm.start()

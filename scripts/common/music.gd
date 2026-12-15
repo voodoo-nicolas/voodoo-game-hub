@@ -29,7 +29,9 @@ extends Node
 ##   synthesized track takes a moment the first time) -- e.g. from _ready().
 ## - stop(fade = 1.5).
 ## - While the tree is paused (pause menu, How to Play card) the music drops
-##   by PAUSED_DB and keeps going.
+##   by PAUSED_DB and keeps going. It dips a little under loud sound effects
+##   (DUCK_*: a compressor keyed by the SFX bus). With 🎵 off the players
+##   pause (no decoding for nothing) and pick up where they were.
 ## - The player's switch and volume are the Settings sound group "music"
 ##   (hub Options and every game's ⚙ Options); Mute all covers it too.
 ##   Everything plays on the "Music" bus, which feeds Master.
@@ -92,6 +94,14 @@ const GAMES_DIR := "res://scenes/games/"
 const HUB_STYLE := "hub"
 ## How fast the hub's music gets out of the way when a game opens.
 const HUB_FADE := 0.5
+## Ducking (2026-12-14): the music dips a little under the game's sound effects. A compressor on the
+## Music bus listens to the SFX bus (Sfx autoload): a loud effect takes the music down ~3-5 dB for a
+## moment. Gentle on purpose: puzzle taps barely move it, explosions do.
+const DUCK_BUS := "SFX"
+const DUCK_THRESHOLD_DB := -20.0
+const DUCK_RATIO := 2.0
+const DUCK_ATTACK_US := 20000.0
+const DUCK_RELEASE_MS := 350.0
 
 ## The downloaded tracks (music_library.gd); Options → Storage / Credits use it.
 var library: Node = null
@@ -102,6 +112,8 @@ var _auto := false         # started by the owner's "Where it plays", not a game
 var _fresh := {}           # style|genres -> true once a new track was fetched this run
 var _title := ""          # the downloaded track's title (Options > Audio shows it)
 var _paused := false       # Options > Audio pause button
+var _app_paused := false   # Android sent the app to the background
+var _muted := false        # 🎵 off (or volume 0): the players pause too, so nothing decodes for nothing
 var _ending := ""          # the downloaded track already handed over to the next
 
 var _tracks := {}          # "style:index" -> AudioStreamWAV (synthesized)
@@ -131,6 +143,7 @@ func _ready() -> void:
 		var i := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(i, BUS)
 		AudioServer.set_bus_send(i, "Master")
+	_add_ducking()
 	for i in 2:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS
@@ -147,8 +160,31 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_RESUMED:
-		for p in _players:
-			p.stream_paused = what == NOTIFICATION_APPLICATION_PAUSED
+		# Back from the background, music the player paused in Options stays paused (was resumed).
+		_app_paused = what == NOTIFICATION_APPLICATION_PAUSED
+		_sync_paused()
+
+## Every reason the players hold still, together: the Options pause, the app in the background, 🎵 off.
+func _sync_paused() -> void:
+	var hold := _paused or _app_paused or _muted
+	for p in _players:
+		p.stream_paused = hold
+
+## The ducking compressor on the Music bus, once (see DUCK_*).
+func _add_ducking() -> void:
+	var bus := AudioServer.get_bus_index(BUS)
+	if bus == -1:
+		return
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectCompressor:
+			return
+	var c := AudioEffectCompressor.new()
+	c.threshold = DUCK_THRESHOLD_DB
+	c.ratio = DUCK_RATIO
+	c.attack_us = DUCK_ATTACK_US
+	c.release_ms = DUCK_RELEASE_MS
+	c.sidechain = DUCK_BUS
+	AudioServer.add_bus_effect(bus, c)
 
 func _exit_tree() -> void:
 	if _task != -1:
@@ -276,8 +312,7 @@ func is_paused() -> bool:
 ## Pauses / resumes whatever plays, where it is (no fade, keeps the position).
 func set_paused(on: bool) -> void:
 	_paused = on
-	for p in _players:
-		p.stream_paused = on
+	_sync_paused()
 
 ## A few seconds of music for the Options volume slider, when none is on.
 func preview() -> void:
@@ -319,7 +354,11 @@ func _apply_volume(delta: float) -> void:
 		return
 	var s = get_node_or_null("/root/Settings")
 	var g = s.group_db("music") if s and s.has_method("group_db") else 0.0
-	if g == null:
+	var muted: bool = g == null
+	if muted != _muted:
+		_muted = muted
+		_sync_paused()
+	if muted:
 		AudioServer.set_bus_mute(bus, true)
 		return
 	var want: float = BASE_DB + float(g) + (PAUSED_DB if get_tree().paused else 0.0)
@@ -335,6 +374,7 @@ func _crossfade(stream: AudioStream, fade: float, from_pos: float = 0.0) -> void
 	incoming.stream = stream
 	incoming.volume_db = -40.0
 	incoming.play(from_pos)
+	_sync_paused()   # 🎵 off or app in the background: the new track waits too
 	if _tween:
 		_tween.kill()
 	_tween = create_tween().set_parallel(true)

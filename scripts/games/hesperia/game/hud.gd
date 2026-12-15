@@ -33,6 +33,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	theme = UiTheme.build()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # smooth text (the viewport default is NEAREST for the sprites)
 	quest_label = Label.new()
 	quest_label.position = Vector2(228, 5)
 	quest_label.size = Vector2(150, 40)
@@ -40,8 +41,8 @@ func _ready() -> void:
 	quest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	quest_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.82))
 	quest_label.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06))
-	quest_label.add_theme_constant_override("outline_size", 2)
-	quest_label.add_theme_constant_override("line_spacing", -1)
+	quest_label.add_theme_constant_override("outline_size", 1)
+	quest_label.add_theme_constant_override("line_spacing", -2)
 	add_child(quest_label)
 	toast_label = Label.new()
 	toast_label.position = Vector2(60, 30)
@@ -50,7 +51,7 @@ func _ready() -> void:
 	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	toast_label.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
 	toast_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	toast_label.add_theme_constant_override("outline_size", 2)
+	toast_label.add_theme_constant_override("outline_size", 1)
 	add_child(toast_label)
 	WorldState.bus.changed.connect(queue_redraw)
 	WorldState.bus.quest_changed.connect(_on_quest_changed)
@@ -58,7 +59,7 @@ func _ready() -> void:
 	apply_text_size()
 
 func apply_text_size() -> void:
-	quest_label.add_theme_font_size_override("font_size", Prefs.fs(8))
+	quest_label.add_theme_font_size_override("font_size", Prefs.fs(7))
 	toast_label.add_theme_font_size_override("font_size", Prefs.fs(9))
 	refresh_quest()
 
@@ -170,7 +171,7 @@ func _item_icon(id: String, c: Vector2) -> void:
 			draw_rect(Rect2(c + Vector2(-1, -4), Vector2(2, 3)), Color(0.8, 0.85, 0.9))
 			draw_rect(Rect2(c + Vector2(-1, 0), Vector2(1, 1)), Color(1, 0.85, 1))
 		_:
-			Art.label(self, Data.name_of(id).substr(0, 2), c + Vector2(-5, 3), 10, GOLD)
+			Art.label(self, Data.name_of(id).substr(0, 2), c + Vector2(-5, 3), 8, GOLD)
 
 func _draw() -> void:
 	var hearts := WorldState.max_half_hearts / 2
@@ -212,7 +213,7 @@ func _draw() -> void:
 		# button badge
 		draw_circle(Vector2(x + 1, 4), 4.0, Color(0.1, 0.08, 0.1))
 		draw_circle(Vector2(x + 1, 4), 3.4, BRONZE)
-		Art.label(self, pair[0], Vector2(x - 1, 7), 10, Color(0.1, 0.06, 0.03))
+		Art.label(self, pair[0], Vector2(x - 1.2, 6.2), 6, Color(0.1, 0.06, 0.03))
 		x += 24.0
 	# quest card behind the label
 	if quest_label.text != "":

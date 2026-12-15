@@ -26,6 +26,7 @@
 ## Sfx (`sfx.gd`, autoload `Sfx`; header lists every name)
 - Basic (tap, back, toggle, invalid, win, lose, draw, record, tick, notify) + sets (Cards, Board, Dice & Party, Arcade, Word). All synthesized in code on a worker thread at launch (web: one sound per frame). `assets/sfx/<name>.ogg` replaces one with a recording, no code change.
 - Free: every button press plays "tap"; GameInfo plays win/lose/draw/record. `btn.set_meta("sfx", "key")` changes it, `""` silences (when the game plays its own).
+- Voices (audit 2026-12-14): `play_stream` takes a free voice, else the one that started longest ago (strict rotation used to cut a long sound after 8 quick taps), and skips the same stream again within `REPEAT_GAP_MS` (as `play()` and `sound_lib.gd` already did). `_next` still counts hand-overs (`test_sound_lib.gd` reads it). Test: `tools/test_sfx.gd`. Music ducks under the SFX bus (docs/claude/music.md).
 - **Games never reference `Sfx` directly**: tiny `_sfx(name)` using `get_node_or_null("/root/Sfx")`. No `min_build`.
 - A sound only one game uses lives in its pack, played with `Sfx.play_stream(stream, 0.0, 1.0, group)`.
 - Every sound belongs to a group (`Sfx.GROUP_OF`; unlisted = "game"); `play_stream` applies Settings (`group_db`). New tap/result/alert library sounds must be added to `GROUP_OF`.

@@ -15,7 +15,13 @@ uniform float darkness = 0.0;
 uniform vec3 light_col = vec3(1.0, 0.75, 0.45);
 uniform float hurt = 0.0;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+uniform vec2 view_world = vec2(288.0, 162.0);   // world pixels the screen shows (384x216 / camera zoom)
+// sin-free hash (2026-12-12): the old fract(sin()) one broke into tile-sized blotches on some GPUs
+float hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 float vnoise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -29,11 +35,11 @@ void fragment() {
 	c = mix(vec3(l), c, saturation);
 	c = (c - 0.5) * contrast + 0.5;
 	c *= tint;
-	vec2 px = SCREEN_UV / SCREEN_PIXEL_SIZE;
 	if (clouds > 0.0) {
-		vec2 p = (px + cam) / 110.0 + vec2(TIME * 0.035, TIME * 0.014);
-		float n = vnoise(p) * 0.65 + vnoise(p * 2.1) * 0.35;
-		c *= 1.0 - clouds * smoothstep(0.5, 0.78, n);
+		// cloud shadows lie on the world (they stay put while the camera moves) and drift slowly
+		vec2 p = ((SCREEN_UV - 0.5) * view_world + cam) / 95.0 + vec2(TIME * 0.035, TIME * 0.014);
+		float n = vnoise(p) * 0.6 + vnoise(p * 2.1 + 7.3) * 0.3 + vnoise(p * 4.3 + 2.1) * 0.1;
+		c *= 1.0 - clouds * smoothstep(0.46, 0.8, n);
 	}
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
 	if (light_radius > 0.0) {

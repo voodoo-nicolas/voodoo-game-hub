@@ -11,7 +11,8 @@ extends Control
 ## built on the pad also plays on a PC. Layouts are data (pad_layouts.gd), the look is pad_draw.gd.
 ##
 ## Opacity 0 hides the controller completely; the buttons still work and a touched part lights up
-## faintly. The Options panel (pad_options.gd) changes everything below at runtime.
+## faintly. "Show joystick" / "Show buttons" off (STANDARDS §19a) hide those parts the same way, set
+## independently; the pause pill always shows, at 40% or more. The Options panel (pad_options.gd) changes everything below at runtime.
 ## A game reveals parts as its story or levels unlock them (`reveal("a")` pops the button in with a
 ## pulse ring; `set_hidden` is the instant version), puts a word under a button (`set_state("a",
 ## {"sub": "USE", "enabled": true, "ring": false, "icon": ""})`) and picks a layout the player has
@@ -33,6 +34,8 @@ const Prefs = preload("res://scripts/common/pad/pad_prefs.gd")
 const FIRE_AT := 0.35         # an aim stick fires beyond this deflection
 const TOUCH_ALPHA := 0.45     # a touched part never draws fainter than this (a little feedback)
 const MAP_COLOR := Color(1.0, 0.85, 0.2, 0.95)
+const PAUSE_MIN_ALPHA := 0.4  # STANDARDS §19a: the pause pill is never hidden and never fainter than this
+const GROUP := "viral_pad"    # the kit's Options finds a game's pad here (no per-game `_pad()` needed)
 const REVEAL_S := 0.35
 const PULSE_S := 1.1
 
@@ -91,6 +94,8 @@ static func ensure_actions() -> void:
 # ---------------------------------------------------------------- setup
 func _ready() -> void:
 	ensure_actions()
+	if not preview:
+		add_to_group(GROUP)
 	if prefs.is_empty():
 		prefs = Prefs.load_prefs()
 		_layout_chosen = Prefs.has_saved("layout")
@@ -148,6 +153,15 @@ func apply_prefs(p: Dictionary, save: bool = true) -> void:
 		prefs[k] = prefs_override[k]
 	if save and not preview:
 		var out := prefs.duplicate()
+		# A game's own fixed prefs (Turned's "ring" look, a shooter's floating sticks) are not the
+		# player's: keep the saved values so they never leak into other games.
+		if not prefs_override.is_empty():
+			var saved := Prefs.load_prefs()
+			for k in prefs_override:
+				if saved.has(k):
+					out[k] = saved[k]
+				else:
+					out.erase(k)
 		if default_layout != "" and not _layout_chosen:
 			out.erase("layout")   # keep following the game's default until the player picks one
 		Prefs.save_prefs(out)
@@ -534,7 +548,7 @@ func _draw() -> void:
 			vis.append(visibility_of(str(bid)))
 		vis.sort()
 		var k: float = vis[vis.size() - 2]
-		if k > 0.01:
+		if k > 0.01 and bool(prefs.get("show_buttons", true)):
 			_with_pop(el["pos"], k)
 			Draw.plate(self, el["pos"], el["r"], sk, base * k)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -545,8 +559,14 @@ func _draw() -> void:
 			continue
 		var held: bool = _held(id) or _lit(id)
 		var a := (maxf(base, TOUCH_ALPHA) if held else base) * k
+		if not _shown_by_prefs(el):
+			a = TOUCH_ALPHA * 0.5 * k if held else 0.0   # hidden: still works, a touched part lights faintly
 		var props: Dictionary = _props.get(id, {})
 		a *= clampf(float(props.get("alpha", 1.0)), 0.0, 1.0)
+		if _is_pause(el):
+			a = maxf(a, PAUSE_MIN_ALPHA * k)
+		if a <= 0.001:
+			continue
 		var look := clampf(float(props.get("look", 1.0)), 0.3, 1.5)     # drawn size only; _hit uses el["r"]
 		_with_pop(el["pos"], k)
 		match el["kind"]:
@@ -573,6 +593,20 @@ func _draw() -> void:
 			draw_arc(el["pos"], rr * (1.0 + (1.0 - p) * 0.7), 0.0, TAU, 48, Color(1.0, 0.8, 0.35, p * 0.9), 4.0, true)
 	if bool(prefs.get("show_map", false)) and not preview:
 		_draw_map()
+
+## Whether the player's "Show joystick" / "Show buttons" let this part draw (STANDARDS §19a).
+func _shown_by_prefs(el: Dictionary) -> bool:
+	match str(el["kind"]):
+		"stick", "dpad":
+			return bool(prefs.get("show_stick", true))
+		"button":
+			return bool(prefs.get("show_buttons", true))
+		"pill":
+			return _is_pause(el) or bool(prefs.get("show_buttons", true))
+	return true
+
+func _is_pause(el: Dictionary) -> bool:
+	return str(el["kind"]) == "pill" and (str(el["id"]) == "pause" or str(el.get("icon", "")) == "pause")
 
 func _with_pop(c: Vector2, k: float) -> void:
 	if k >= 0.999:

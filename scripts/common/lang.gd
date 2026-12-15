@@ -18,6 +18,7 @@ extends Node
 ## their _i18n.gd registers straight with TranslationServer.
 
 const CommonStrings = preload("res://scripts/common/strings_es.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
 
 const SETTINGS_PATH := "user://language.json"
 const SUPPORTED := ["en", "es"]
@@ -35,10 +36,9 @@ func _ready() -> void:
 	TranslationServer.add_translation(t)
 
 	var saved := ""
-	if FileAccess.file_exists(SETTINGS_PATH):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
-		if typeof(data) == TYPE_DICTIONARY:
-			saved = str(data.get("language", ""))
+	var data = SaveUtil.read(SETTINGS_PATH)   # .tmp fallback (audit 2026-12-15)
+	if typeof(data) == TYPE_DICTIONARY:
+		saved = str(data.get("language", ""))
 	# First launch: follow the phone's language.
 	_apply(saved if saved in SUPPORTED else _device_language())
 
@@ -49,9 +49,7 @@ func set_language(code: String) -> void:
 	if not code in SUPPORTED or code == current:
 		return
 	_apply(code)
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"language": code}))
+	SaveUtil.write(SETTINGS_PATH, {"language": code})   # temp file + rename: a cut-off write kept nothing
 	changed.emit(code)
 
 func toggle() -> void:

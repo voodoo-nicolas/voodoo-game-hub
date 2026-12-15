@@ -20,7 +20,16 @@ static func write(path: String, data: Dictionary) -> bool:
 	return DirAccess.rename_absolute(tmp_path, path) == OK
 
 ## Returns the saved Dictionary, or null if there's no save / it's corrupt.
+## Falls back to the write's ".tmp" copy when the file itself is missing or broken: on Windows (PC
+## build) Godot deletes the old file before renaming the new one in, so a crash between the two left
+## only the .tmp (audit 2026-12-14).
 static func read(path: String) -> Variant:
+	var parsed = _parse(path)
+	if parsed == null:
+		parsed = _parse(path + ".tmp")
+	return parsed
+
+static func _parse(path: String) -> Variant:
 	if not FileAccess.file_exists(path):
 		return null
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -34,5 +43,6 @@ static func read(path: String) -> Variant:
 	return parsed
 
 static func delete(path: String) -> void:
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
+	for p in [path, path + ".tmp"]:   # a left-over .tmp would bring the save back (read() falls back to it)
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)

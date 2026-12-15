@@ -26,7 +26,7 @@ const WORLDS := [
 		"haze": "7ac8ff", "nebula": "2a8acc", "body": "ringed", "jag": 0.8},
 	{"name": "Lava World", "g": 1.15, "wind": 7.0, "kinds": ["Canyon", "Spires", "Craters", "Staircase", "Canyon", "Craters", "Spires", "Canyon"],
 		"sky": ["0a0204", "5a1006"], "rock": ["4a3a3a", "120808"], "rim": "ff7a2a", "ridges": ["4a1408", "3a1006", "2a0c06", "1a0804"],
-		"haze": "ff5a1a", "nebula": "aa2a10", "body": "sun", "jag": 0.9},
+		"haze": "ff5a1a", "nebula": "aa2a10", "body": "sun", "jag": 0.9, "lava": true},
 	{"name": "Dune World", "g": 1.2, "wind": 12.0, "kinds": ["Hills", "Staircase", "Mesas", "Hills", "Canyon", "Staircase", "Mesas", "Hills"],
 		"sky": ["1a1206", "c08a4a"], "rock": ["e0b070", "5a3a18"], "rim": "fff0c8", "ridges": ["b07a40", "a06a34", "8a5a2a", "70461e"],
 		"haze": "ffd090", "nebula": "e0a050", "body": "twin_suns", "jag": 0.1},

@@ -102,6 +102,21 @@ func _engine_tests() -> void:
 	var rn: Dictionary = e.shoot(b, 5.0)   # before the bonus target shows: a miss
 	_check(not rn.bonus and rn.pts == 0, "no bonus before 10 s")
 	_check(not e.over and e.turn == 0, "rush stays on player 1 until the clock ends")
+	# Save / resume (2026-12-14): to_dict -> from_dict keeps the whole match, in every mode.
+	for md in ["duel", "bingo", "rush"]:
+		var e1 = E.new()
+		e1.reset(77, md)
+		if md == "rush":
+			e1.rush_tick(12.0)
+		for i in 5:
+			e1.shoot(Vector2(0.1 * i, -0.05 * i), 12.0)
+		var d: Dictionary = JSON.parse_string(JSON.stringify(e1.to_dict()))
+		var e2 = E.new()
+		_check(e2.from_dict(d), "%s: from_dict accepts its own save" % md)
+		_check(e2.score == e1.score and e2.turn == e1.turn and e2.dist == e1.dist and e2.shots[0].size() == e1.shots[0].size(),
+			"%s: resumed match matches (%s vs %s)" % [md, e2.score, e1.score])
+		_check(e2.cards == e1.cards and e2.marks == e1.marks and is_equal_approx(e2.rush_time, e1.rush_time), "%s: cards / clock kept" % md)
+	_check(not E.new().from_dict({}), "from_dict refuses junk")
 
 func _run_scene() -> void:
 	var scene: Control = load("res://scenes/games/archery/archery.tscn").instantiate()
@@ -125,6 +140,24 @@ func _run_scene() -> void:
 			await process_frame
 		_check(scene.state == "end", "%s: match did not end (%d frames)" % [spec, frames])
 		print("%s ended: %s %s" % [spec, scene.end_word, scene.end_score.text.replace("\n", " / ")])
+	# Scene save / resume: three arrows into a Hard duel, leave, come back.
+	scene._new_game(2, "duel")
+	for k in 600:
+		if scene.engine.shots[0].size() + scene.engine.shots[1].size() >= 3 and scene.state == "idle":
+			break
+		if scene.state == "idle":
+			scene._fire(Vector2.ZERO)
+		scene._process(0.05)
+	var score_before: Array = scene.engine.score.duplicate()
+	scene._save_game()
+	_check(FileAccess.file_exists(scene.SAVE_PATH), "leaving a match saves it")
+	_check(scene._resume_text().begins_with(scene.tr("Hard")), "resume text names the level: %s" % scene._resume_text())
+	scene.engine.reset()
+	scene.cpu_level = 0
+	scene._load_saved_game()
+	_check(scene.cpu_level == 2 and scene.engine.score == score_before and scene.started, "resumed: level %d score %s" % [scene.cpu_level, scene.engine.score])
+	scene._restart()
+	_check(not FileAccess.file_exists(scene.SAVE_PATH), "a new match drops the save")
 	var body := VBoxContainer.new()
 	scene.home.add_child(body)
 	scene._add_bow_options(body)

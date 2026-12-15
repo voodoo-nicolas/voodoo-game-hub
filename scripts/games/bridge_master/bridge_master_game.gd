@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/bridge_master/intro_film.gd")
+
 ## Bridge Master -- build a bridge across a gap, then send a vehicle over it.
 ## Drag from a joint (a bolt) to lay a piece of the chosen material; road pieces
 ## carry the vehicle, wood/steel make the truss, cables only pull. Test runs the
@@ -168,6 +170,7 @@ var _motes: CPUParticles2D
 var _dust: CPUParticles2D
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "bridge_master", "res://games/bridge_master/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	_road_load()
 	preload("res://scripts/games/bridge_master/bridge_master_i18n.gd").install(self)
 	Orientation.lock_landscape()
@@ -2719,3 +2722,6 @@ func _motor(on: bool) -> void:
 	if on:
 		engine_hum = SoundLib.loop(self, "scifi/engine_circular", -22.0)
 		engine_hum.pitch_scale = 0.55 if load_test else 0.5
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "bridge_master")

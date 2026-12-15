@@ -5,7 +5,7 @@
     "ev": "flag:prologue_done",
     "text": {
      "en": "Survive the raid on Halcyon Cove.",
-     "es": "Sobrevive a la incursión en Cala Halcyon."
+     "es": "Sobrevive a la incursi\u00f3n en Cala Halcyon."
     }
    }
   ],
@@ -43,7 +43,7 @@
     "ev": "kill:b00",
     "text": {
      "en": "Defeat the Stone-Back Crab in its lair. Strike it from behind!",
-     "es": "Derrota al Cangrejo Lomo de Piedra en su guarida. ¡Golpéalo por detrás!"
+     "es": "Derrota al Cangrejo Lomo de Piedra en su guarida. \u00a1Golp\u00e9alo por detr\u00e1s!"
     }
    }
   ],
@@ -74,7 +74,7 @@
     "ev": "flag:s01_rope",
     "text": {
      "en": "Ask Stavros the fisherman (west beach) for rope.",
-     "es": "Pídele soga a Stavros el pescador (playa oeste)."
+     "es": "P\u00eddele soga a Stavros el pescador (playa oeste)."
     }
    },
    {
@@ -122,12 +122,278 @@
     "ev": "kill:b01",
     "text": {
      "en": "Burn the Hydra's necks and defeat it.",
-     "es": "Quema los cuellos de la Hidra y derrótala."
+     "es": "Quema los cuellos de la Hidra y derr\u00f3tala."
     }
    }
   ],
   "reward": {
    "renown": 2
+  }
+ },
+ "s02": {
+  "steps": [
+   {
+    "ev": "kill:e01",
+    "text": {
+     "en": "Drive off the Giant Gulls on the Mycenor Cliffs (0/3)",
+     "es": "Ahuyenta a las gaviotas gigantes de los Acantilados de Micenor (0/3)"
+    }
+   },
+   {
+    "ev": "kill:e01",
+    "text": {
+     "en": "Drive off the Giant Gulls on the Mycenor Cliffs (1/3)",
+     "es": "Ahuyenta a las gaviotas gigantes de los Acantilados de Micenor (1/3)"
+    }
+   },
+   {
+    "ev": "kill:e01",
+    "text": {
+     "en": "Drive off the Giant Gulls on the Mycenor Cliffs (2/3)",
+     "es": "Ahuyenta a las gaviotas gigantes de los Acantilados de Micenor (2/3)"
+    }
+   },
+   {
+    "ev": "flag:s02_back",
+    "text": {
+     "en": "Tell Stavros the nets are safe (west beach).",
+     "es": "Dile a Stavros que las redes est\u00e1n a salvo (playa oeste)."
+    }
+   }
+  ],
+  "reward": {
+   "items": {
+    "obol": 15,
+    "heart_piece": 1
+   },
+   "renown": 1
+  }
+ },
+ "s03": {
+  "steps": [
+   {
+    "ev": "flag:s03_found",
+    "text": {
+     "en": "Search the cliffs' sandy hollow, north of the cove, for Melia's toy boat.",
+     "es": "Busca el barquito de Melia en la hondonada de arena de los acantilados, al norte de la cala."
+    }
+   },
+   {
+    "ev": "flag:s03_back",
+    "text": {
+     "en": "Bring the toy boat back to Melia.",
+     "es": "Devu\u00e9lvele el barquito a Melia."
+    }
+   }
+  ],
+  "reward": {
+   "items": {
+    "heart_piece": 1
+   },
+   "renown": 1
+  }
+ },
+ "s04": {
+  "steps": [
+   {
+    "ev": "item:reed",
+    "text": {
+     "en": "Gather marsh reeds in Lerna Marsh, east of the cove (0/3).",
+     "es": "Recoge juncos en el Pantano de Lerna, al este de la cala (0/3)."
+    }
+   },
+   {
+    "ev": "item:reed",
+    "text": {
+     "en": "Gather marsh reeds in Lerna Marsh, east of the cove (1/3).",
+     "es": "Recoge juncos en el Pantano de Lerna, al este de la cala (1/3)."
+    }
+   },
+   {
+    "ev": "item:reed",
+    "text": {
+     "en": "Gather marsh reeds in Lerna Marsh, east of the cove (2/3).",
+     "es": "Recoge juncos en el Pantano de Lerna, al este de la cala (2/3)."
+    }
+   },
+   {
+    "ev": "flag:s04_back",
+    "text": {
+     "en": "Bring the reeds to Old Nonna (west of the village).",
+     "es": "Lleva los juncos a la vieja Nonna (oeste de la aldea)."
+    }
+   }
+  ],
+  "reward": {
+   "items": {
+    "nectar": 1
+   },
+   "renown": 1,
+   "max_magic": 8
+  }
+ },
+ "s05": {
+  "steps": [
+   {
+    "ev": "kill:e03",
+    "text": {
+     "en": "Thin out the Marsh Frogs in Lerna Marsh (0/4)",
+     "es": "Reduce las ranas del Pantano de Lerna (0/4)"
+    }
+   },
+   {
+    "ev": "kill:e03",
+    "text": {
+     "en": "Thin out the Marsh Frogs in Lerna Marsh (1/4)",
+     "es": "Reduce las ranas del Pantano de Lerna (1/4)"
+    }
+   },
+   {
+    "ev": "kill:e03",
+    "text": {
+     "en": "Thin out the Marsh Frogs in Lerna Marsh (2/4)",
+     "es": "Reduce las ranas del Pantano de Lerna (2/4)"
+    }
+   },
+   {
+    "ev": "kill:e03",
+    "text": {
+     "en": "Thin out the Marsh Frogs in Lerna Marsh (3/4)",
+     "es": "Reduce las ranas del Pantano de Lerna (3/4)"
+    }
+   },
+   {
+    "ev": "flag:s05_back",
+    "text": {
+     "en": "Report to Pyrros at the north gate.",
+     "es": "Informa a Pirro en la puerta norte."
+    }
+   }
+  ],
+  "reward": {
+   "items": {
+    "obol": 25
+   },
+   "renown": 1
+  }
+ },
+ "s06": {
+  "steps": [
+   {
+    "ev": "item:heart_piece",
+    "text": {
+     "en": "Find laurel leaves: in hidden corners, caves and as thanks for good deeds (0/8). Every 4 = one heart.",
+     "es": "Encuentra hojas de laurel: en rincones ocultos, cuevas y como agradecimiento (0/8). Cada 4 = un coraz\u00f3n."
+    }
+   },
+   {
+    "ev": "item:heart_piece",
+    "text": {
+     "en": "Find laurel leaves: in hidden corners, caves and as thanks for good deeds (1/8). Every 4 = one heart.",
+     "es": "Encuentra hojas de laurel: en rincones ocultos, cuevas y como agradecimiento (1/8). Cada 4 = un coraz\u00f3n."
+    }
+   },
+   {
+    "ev": "item:heart_piece",
+    "text": {
+     "en": "Find laurel leaves: in hidden corners, caves and as thanks for good deeds (2/8). Every 4 = one heart.",
+     "es": "Encuentra hojas de laurel: en rincones ocultos, cuevas y como agradecimiento (2/8). Cada 4 = un coraz\u00f3n."
+    }
+   },
+   {
+    "ev": "item:heart_piece",
+    "text": {
+     "en": "Find laurel leaves: in hidden corners, caves and as thanks for good deeds (3/8). Every 4 = one heart.",
+     "es": "Encuentra hojas de laurel: en rincones ocultos, cuevas y como agradecimiento (3/8). Cada 4 = un coraz\u00f3n."
+    }
+   },
+   {
+    "ev": "item:heart_piece",
+    "text": {
+     "en": "Find laurel leaves: in hidden corners, caves and as thanks for good deeds (4/8). Every 4 = one heart.",
+     "es": "Encuentra hojas de laurel: en rincones ocultos, cuevas y como agradecimiento (4/8). Cada 4 = un coraz\u00f3n."
+    }
+   },
+   {
+    "ev": "item:heart_piece",
+    "text": {
+     "en": "Find laurel leaves: in hidden corners, caves and as thanks for good deeds (5/8). Every 4 = one heart.",
+     "es": "Encuentra hojas de laurel: en rincones ocultos, cuevas y como agradecimiento (5/8). Cada 4 = un coraz\u00f3n."
+    }
+   },
+   {
+    "ev": "item:heart_piece",
+    "text": {
+     "en": "Find laurel leaves: in hidden corners, caves and as thanks for good deeds (6/8). Every 4 = one heart.",
+     "es": "Encuentra hojas de laurel: en rincones ocultos, cuevas y como agradecimiento (6/8). Cada 4 = un coraz\u00f3n."
+    }
+   },
+   {
+    "ev": "item:heart_piece",
+    "text": {
+     "en": "Find laurel leaves: in hidden corners, caves and as thanks for good deeds (7/8). Every 4 = one heart.",
+     "es": "Encuentra hojas de laurel: en rincones ocultos, cuevas y como agradecimiento (7/8). Cada 4 = un coraz\u00f3n."
+    }
+   }
+  ],
+  "reward": {
+   "renown": 2
+  }
+ },
+ "s07": {
+  "steps": [
+   {
+    "ev": "flag:s07_pyrros",
+    "text": {
+     "en": "Deliver Mercator's parcel to Pyrros at the north gate.",
+     "es": "Entrega el paquete de Mercator a Pirro, en la puerta norte."
+    }
+   },
+   {
+    "ev": "flag:s07_iolaus",
+    "text": {
+     "en": "Deliver the sealed letter to Iolaus in the village.",
+     "es": "Entrega la carta sellada a Yolao, en la aldea."
+    }
+   },
+   {
+    "ev": "flag:s07_back",
+    "text": {
+     "en": "Collect your pay from Mercator's stall.",
+     "es": "Cobra tu paga en el puesto de Mercator."
+    }
+   }
+  ],
+  "reward": {
+   "items": {
+    "obol": 10,
+    "heart_piece": 1
+   },
+   "renown": 1
+  }
+ },
+ "s08": {
+  "steps": [
+   {
+    "ev": "item:gold_mask",
+    "text": {
+     "en": "Search the Gull Cave for anything the raiders left behind.",
+     "es": "Busca en la Cueva de las Gaviotas algo que dejaran los saqueadores."
+    }
+   },
+   {
+    "ev": "flag:s08_back",
+    "text": {
+     "en": "Show what you found to Iolaus.",
+     "es": "Mu\u00e9strale a Yolao lo que encontraste."
+    }
+   }
+  ],
+  "reward": {
+   "renown": 2,
+   "flags": [
+    "knows_order"
+   ]
   }
  }
 }

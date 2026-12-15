@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/evolution/intro_film.gd")
+
 ## Evolution: start as a blind one-cell blob in an endless dark pond. Missions give you a
 ## tail, an eye, size and DNA; spend DNA on the evolution tree. Landscape, with Last Shift's
 ## button layout. All rules live in the engine; this file is the screen.
@@ -17,6 +19,9 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const UI = preload("res://scripts/common/ui.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/evolution/home_kit.gd")
+const Carousel = preload("res://scripts/games/evolution/evolution_carousel.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SAVE_PATH := "user://evolution_run.json"     # the run in progress (2026-12-13): written on pause / leaving / every 20 s
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/evolution/evolution_help.gd")
@@ -242,7 +247,13 @@ var color3: Color = Data.COLORS[2][1]   # spots, stripes, small details
 var _mission_sig := ""
 var _swatches := {}                     # pref key -> its row of swatch buttons
 var _preview: Control
-var _creature_ui: Control               # the "Choose your creature" screen
+var restart_dialog: Control             # "Start a new run?" (pause > Restart would throw hours away)
+var _save_t := 0.0
+var shake := 0.0                        # screen shake, 0..1 (off with Options > Reduce motion)
+var streak_pop := 0.0                   # the streak counter jumps when it goes up
+var _streak_n := 0                      # the streak on screen (it lingers a moment after the streak ends)
+var _streak_fade := 0.0
+var _hunt_left := -1.0                  # the running hunt's clock, 0..1 (-1 = no hunt)
 
 var field: Control
 var overlay: ColorRect
@@ -286,6 +297,7 @@ var _dev_taps: Array = []
 var _god_btn: Button
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "evolution", "res://games/evolution/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/evolution/evolution_i18n.gd").install(self)
 	Orientation.lock_landscape()
 	_load_prefs()
@@ -561,69 +573,80 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	restart_dialog = UI.build_dialog("", [
+		{"text": tr("Keep playing"), "action": _restart_no},
+		{"text": tr("New run"), "action": _restart_yes},
+	], true)
+	restart_dialog.process_mode = Node.PROCESS_MODE_ALWAYS      # it pauses the pond while it asks
+	add_child(restart_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
+	# Menus: the carousel standard (evolution_carousel.gd, games/evolution/MENU_MAP.md) since 2026-12-13. Before:
+	# the kit's stack Landing over landing_bg.jpg ("art": LANDING_ART, "art_title": [0.22, 0.36]) with Easy /
+	# Normal / Hard as Quick Play buttons, a scrolling setup page ("extra") and "🎨 Your creature" under More.
 	home = HomeKit.new({
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": _thread_art,
 		"retro": true,
 		"help": HELP,
 		"info": info,
 		"accent": MINE,
+		"menu_color": MINE,
 		"subtitle": "Eat to grow. Evolve. Don't get eaten.",
 		"logo": _draw_home_logo,
-		"art": LANDING_ART,
-		"art_title": [0.22, 0.36],  # "Evolution" is painted in the art
-		"extra": _add_options,
-		"more": [["🎨 Your creature", HomeKit.BUTTON, _open_creature.bind(false)]],
 		"modes": [
-			{"text": "Easy", "key": "easy", "row": "diff", "action": _start_run.bind("easy")},
-			{"text": "Normal", "key": "normal", "row": "diff", "action": _start_run.bind("normal")},
-			{"text": "Hard", "key": "hard", "row": "diff", "action": _start_run.bind("hard")},
+			{"text": "Easy", "key": "easy", "action": _start_run.bind("easy")},
+			{"text": "Normal", "key": "normal", "action": _start_run.bind("normal")},
+			{"text": "Hard", "key": "hard", "action": _start_run.bind("hard")},
+			{"text": "Hardcore", "key": "hardcore", "action": _start_run.bind("hardcore")},
 		],
-		"restart": _new_game,
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
+		"quick_with_save": false,
+		"restart": _ask_restart,
 		"helps": [{"text": "❤ Extra life", "how": "After you die, brings you back at the start of your size, with everything you evolved.", "action": _help_life}],
 		"board": "Best score",
 	})
 	add_child(home)
 	if info:
 		add_child(info)
+		get_tree().process_frame.connect(_drop_info_tab, CONNECT_ONE_SHOT)
 	_update_hud()
 
-## The setup screen's own picker: the cell's primary colour and two secondary colours, with a live preview
-## (drawn with a tail, fins and spikes so the secondary colours show).
-func _add_options(body: VBoxContainer) -> void:
-	_add_colour_pickers(body)
-	body.add_child(home.section("When you die"))
-	# was ["Game over", "Endless"], Game over on the left (owner 2026-10-31: Normal left, Hardcore right)
-	body.add_child(home.choice_row(["Normal", "Hardcore"], 1 if bool(prefs.hardcore) else 0, _pick_hardcore))
-	var note := Label.new()
-	note.text = tr("Normal: you come back at the start of your size, keeping everything you evolved.") + "\n" + tr("Hardcore: one life, harder than Hard (whichever difficulty you tap), with its own badges.")
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(80, 0)
-	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	note.add_theme_font_size_override("font_size", 20)
-	note.add_theme_color_override("font_color", HomeKit.DIM)
-	body.add_child(note)
-	if not bool(prefs.picked):        # the player has now seen the colour pickers
-		prefs["picked"] = true
-		_save_prefs()
+# The "When you die" row (Normal / Hardcore) of the old setup page is the fourth door of the DIFFICULTY slide now.
+# was ["Game over", "Endless"], Game over on the left (owner 2026-10-31: Normal left, Hardcore right)
 
-func _pick_hardcore(i: int) -> void:
-	prefs["hardcore"] = i == 1
-	_save_prefs()
+## GameInfo's floating "?" tab (it builds one, deferred, when it finds no ⚙ drawer) sat on the right edge over the
+## menus, the pond and the tree; the kit's own check runs before the tab exists. How to Play is in Records and the
+## pause menu.
+func _drop_info_tab() -> void:
+	if info and "tab_button" in info and info.tab_button != null and is_instance_valid(info.tab_button):
+		info.tab_button.queue_free()
 
-## The cell's colours with a live preview (the setup screen and "Choose your creature" both use it).
-func _add_colour_pickers(body: VBoxContainer) -> void:
-	body.add_child(home.section("Your colour"))
+## The CREATURE slide's parts (evolution_carousel.gd places them): your creature drawn live with a tail, fins and
+## spikes so the secondary colours show, and the three rows of colour swatches.
+func make_preview() -> Control:
 	_preview = Control.new()
-	_preview.custom_minimum_size = Vector2(0, 150)
+	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview.draw.connect(_draw_preview)
-	body.add_child(_preview)
+	return _preview
+
+func make_swatches() -> VBoxContainer:
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
 	_swatches.clear()
 	_swatch_row(body, "color", "Main colour")
 	_swatch_row(body, "color2", "Secondary colour 1: tail, fins, spikes")
 	_swatch_row(body, "color3", "Secondary colour 2: spots, stripes, details")
 	_style_swatches()
+	return body
 
 func _swatch_row(body: VBoxContainer, key: String, title: String) -> void:
 	if title != "":
@@ -632,14 +655,15 @@ func _swatch_row(body: VBoxContainer, key: String, title: String) -> void:
 		l.add_theme_font_size_override("font_size", 20)
 		body.add_child(l)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 6)
 	body.add_child(row)
 	var btns: Array = []
 	for i in Data.COLORS.size():
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(56, 56)
+		b.custom_minimum_size = Vector2(56, 96)      # 48 dp tall
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.focus_mode = Control.FOCUS_NONE
+		HomeKit.role(b, "choice")
 		b.tooltip_text = tr(Data.COLORS[i][0])
 		b.pressed.connect(_pick_color.bind(key, i))
 		row.add_child(b)
@@ -671,7 +695,7 @@ func _draw_preview() -> void:
 	if _preview == null:
 		return
 	var s := _preview.size
-	var r := minf(s.y * 0.36, 58.0)
+	var r := minf(s.y * 0.2, s.x * 0.16)
 	Art.draw_player(_preview, s / 2.0 + Vector2(r * 0.7, 0), r, color, 0.0, pulse, {"move_rank": 2, "sight_rank": 3, "owned": {"fins": 1, "spikes": 1}, "speed": 0.2, "voodoo": voodoo, "col2": color2, "col3": color3})
 
 # ---------- input ----------
@@ -719,72 +743,71 @@ func _on_ability(i: int) -> void:
 
 # ---------- game flow ----------
 
+## A DIFFICULTY door: Easy / Normal / Hard come back at the start of their size when they die; Hardcore is one
+## life with its own difficulty (harder than Hard) and its own badges.
 func _start_run(d: String) -> void:
-	diff = d
-	prefs["diff"] = d
-	endless = not bool(prefs.hardcore)
-	_save_prefs()
-	if not bool(prefs.picked):
-		_open_creature(true)      # Quick Play skips the setup screen: the first run still asks for the colours
-		return
-	_new_game()
-
-## "Choose your creature": the three colours with a live preview. Opens by itself before the first run
-## (go = true: ▶ Start begins the run) and from the Landing's "🎨 Your creature" (✓ Done).
-func _open_creature(go: bool) -> void:
-	if _creature_ui != null and is_instance_valid(_creature_ui):
-		return
-	var ui := Control.new()
-	ui.process_mode = Node.PROCESS_MODE_ALWAYS
-	ui.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(ui)
-	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_creature_ui = ui
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.03, 0.07, 0.97)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(dim)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
-	margin.add_theme_constant_override("margin_top", 32)
-	ui.add_child(margin)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 12)
-	margin.add_child(page)
-	var title := Label.new()
-	title.text = tr("Choose your creature")
-	title.add_theme_font_size_override("font_size", 36)
-	title.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.5))
-	page.add_child(title)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	page.add_child(scroll)
-	var body := VBoxContainer.new()
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	scroll.add_child(body)
-	_add_colour_pickers(body)
-	var ok := Button.new()
-	ok.text = ("▶  " + tr("Start")) if go else ("✓  " + tr("Done"))
-	ok.custom_minimum_size = Vector2(0, 72)
-	ok.focus_mode = Control.FOCUS_NONE
-	ok.pressed.connect(_close_creature.bind(go))
-	page.add_child(ok)
-
-func _close_creature(go: bool) -> void:
+	prefs["hardcore"] = d == "hardcore"
+	if d != "hardcore":
+		diff = d
+		prefs["diff"] = d
 	prefs["picked"] = true
 	_save_prefs()
-	_swatches.clear()
-	_preview = null
-	if _creature_ui != null and is_instance_valid(_creature_ui):
-		_creature_ui.queue_free()
-	_creature_ui = null
-	if go:
+	_new_game()
+
+# ---------- saving the run (2026-12-13) ----------
+# A run takes hours, so it is kept: on pause, on leaving (the kit calls _save_game), when the app goes to the
+# background, and every 20 s while you play. The Landing's PLAY becomes RESUME while the file exists. Dying in
+# Hardcore or starting a new run deletes it. What is and is not kept: evolution_engine.gd `to_save`.
+
+func _save_game() -> void:
+	if engine == null or not started or not engine.alive:
+		return
+	SaveUtil.write(SAVE_PATH, {"run": engine.to_save(), "at": int(Time.get_unix_time_from_system())})
+
+func _saved_run() -> Dictionary:
+	var d = SaveUtil.read(SAVE_PATH)
+	if typeof(d) == TYPE_DICTIONARY and typeof(d.get("run")) == TYPE_DICTIONARY:
+		return d.run
+	return {}
+
+## "Size 6 · Predator" under RESUME.
+func _resume_text() -> String:
+	var d := _saved_run()
+	if d.is_empty():
+		return ""
+	var st := clampi(int(d.get("stage", 0)), 0, EvEngine.STAGES.size() - 1)
+	return tr("Size %d") % int(d.get("level", 1)) + "  ·  " + tr(EvEngine.STAGES[st][1])
+
+func _load_saved_game() -> void:
+	var d := _saved_run()
+	if d.is_empty() or not engine.from_save(d):
+		SaveUtil.delete(SAVE_PATH)
 		_new_game()
+		return
+	endless = engine.difficulty != "hardcore"
+	_enter_run()
+	eye_open = 1.0
+	tail_grow = 1.0
+	_apply_view(1.0, true)
+	_banner(tr("Welcome back!"))
+
+## Pause > Restart: a run is hours of evolving, so it asks first (not while you are still a blob).
+func _ask_restart() -> void:
+	if engine.level() < 2 and not engine.tree_unlocked:
+		_new_game()
+		return
+	get_tree().paused = true
+	restart_dialog.get_meta("message_label").text = tr("Start a new run?") + "\n" + tr("Your creature (size %d) will be gone.") % engine.level()
+	restart_dialog.visible = true
+
+func _restart_yes() -> void:
+	restart_dialog.visible = false
+	get_tree().paused = false
+	_new_game()
+
+func _restart_no() -> void:
+	restart_dialog.visible = false
+	get_tree().paused = false
 
 ## Sends this run's progress to the stats (lifetime totals behind the badges).
 func _flush_stats() -> void:
@@ -804,6 +827,7 @@ func _flush_stats() -> void:
 		_flushed.dist = float(_flushed.dist) + float(meters) * 10.0
 	info.high("Biggest size", engine.level())
 	info.high("Top speed", engine.speed_pct())
+	info.high("Best streak", engine.best_streak)
 	if engine.difficulty == "hardcore":
 		info.high("Best Hardcore size", engine.level())     # Best ...: a record, so no generic count badges
 
@@ -815,9 +839,21 @@ func _new_game() -> void:
 	zoom = 1.0
 	_apply_view(1.0, true)
 	endless = not bool(prefs.hardcore)
+	SaveUtil.delete(SAVE_PATH)
 	engine.reset(-1, _run_diff())
+	_enter_run()
+	_show_popup(tr("Survive"), tr("You must eat.\nYou must not be eaten.\nSome food will speed up your evolution greatly. Some may slow it down."))
+
+## Clears the screen state for a run that starts or resumes now.
+func _enter_run() -> void:
 	started = true
 	result_sent = false
+	_flushed = {"cells": engine.eaten_cells, "food": engine.eaten_food, "dist": engine.distance}
+	_save_t = 0.0
+	shake = 0.0
+	_streak_n = 0
+	_streak_fade = 0.0
+	_hunt_left = -1.0
 	_play_music()
 	particles.clear()
 	banners.clear()
@@ -832,8 +868,8 @@ func _new_game() -> void:
 	screens.close()
 	end_dialog.visible = false
 	dev_panel.visible = false
+	restart_dialog.visible = false
 	_update_hud()
-	_show_popup(tr("Survive"), tr("You must eat.\nYou must not be eaten.\nSome food will speed up your evolution greatly. Some may slow it down."))
 
 func _process(delta: float) -> void:
 	pulse += delta
@@ -856,6 +892,10 @@ func _process(delta: float) -> void:
 	if _flush_t >= 20.0:
 		_flush_t = 0.0
 		_flush_stats()
+	_save_t += delta
+	if _save_t >= 20.0:
+		_save_t = 0.0
+		_save_game()
 	_handle_events()
 	_update_particles(delta)
 	_check_danger()
@@ -903,6 +943,13 @@ func _boss_dark() -> float:
 
 func _animate(delta: float) -> void:
 	lurch = maxf(lurch - delta * 3.0, 0.0)
+	shake = maxf(shake - delta * 2.8, 0.0)
+	streak_pop = maxf(streak_pop - delta * 3.5, 0.0)
+	if engine.streak >= 2:
+		_streak_n = engine.streak
+		_streak_fade = 1.0
+	else:
+		_streak_fade = maxf(_streak_fade - delta * 1.6, 0.0)
 	eye_open = minf(eye_open + delta * 0.6, 1.0)
 	tail_grow = minf(tail_grow + delta * 0.9, 1.0)
 	if engine.player.vel.length() > 8.0:
@@ -965,6 +1012,7 @@ func _revive() -> void:
 
 func _game_over() -> void:
 	started = false
+	SaveUtil.delete(SAVE_PATH)
 	controls.release()
 	_sfx("explode")
 	var how := _death_text()
@@ -976,6 +1024,7 @@ func _game_over() -> void:
 		info.add("Missions done", engine.missions_done)
 		info.high("Biggest size", EvEngine.size_level(engine.peak_mass))
 		info.high("Close call", int(minf(engine.escape_time, 8.0)))
+		info.high("Best streak", engine.best_streak)
 		if info.high("Best score", engine.score()):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
@@ -1008,6 +1057,12 @@ func _update_hud() -> void:
 	controls.set_slots(ids, fills)
 	info_btn.visible = e.has_bars()
 	info_btn.text = "🧬 %d" % e.dna if e.dna > 0 else "🧬"
+	# green and breathing while there is something you can afford (the tree used to be easy to forget)
+	var can_evolve: bool = e.tree_unlocked and e.buyable_count() > 0
+	if can_evolve != bool(info_btn.get_meta("go", false)):
+		info_btn.set_meta("go", can_evolve)
+		_style_info_btn(can_evolve)
+	info_btn.scale = Vector2.ONE * (1.0 + 0.05 * sin(pulse * 5.0)) if can_evolve else Vector2.ONE
 	boss_box.visible = not e.boss.is_empty()
 	if boss_box.visible:
 		var bd: Dictionary = Data.boss_of(e.boss.id)
@@ -1019,6 +1074,21 @@ func _update_hud() -> void:
 	if e.cheated:
 		stage_label.text += "   DEV"
 	_update_missions()
+
+func _style_info_btn(go: bool) -> void:
+	info_btn.pivot_offset = info_btn.size / 2.0
+	for st in ["normal", "hover", "pressed", "focus"]:
+		if not go:
+			info_btn.remove_theme_stylebox_override(st)
+			continue
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("1f9d4f") if st != "pressed" else Color("167a3c")
+		sb.border_color = Color("b8ffd4")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(12)
+		sb.shadow_color = Color(0.24, 1.0, 0.54, 0.45)
+		sb.shadow_size = 10
+		info_btn.add_theme_stylebox_override(st, sb)
 
 ## 2026-11-25 look pass: bars glide to their new value (a bar that wraps round, e.g. the 🧬 bar after a full
 ## bar, jumps straight back down).
@@ -1077,8 +1147,11 @@ func _update_ailments() -> void:
 func _update_missions() -> void:
 	var rows: Array = engine.mission_rows()
 	var sig := ""
+	_hunt_left = -1.0
 	for r in rows:
-		sig += "%s|%d|%s;" % [r.text, int(r.frac * 20.0), str(r.done)]
+		sig += "%s|%d|%s|%d;" % [r.text, int(r.frac * 20.0), str(r.done), int(float(r.get("left", 0.0)) * 30.0)]
+		if r.has("left"):
+			_hunt_left = float(r.left)
 	if sig == _mission_sig:
 		return
 	_mission_sig = sig
@@ -1100,7 +1173,7 @@ func _update_missions() -> void:
 			for a in r.args:
 				args.append(tr(a) if typeof(a) == TYPE_STRING else a)
 			text = text % args
-		l.text = ("✔ " if r.done else "▸ ") + text
+		l.text = ("✔ " if r.done else ("⏱ " if r.has("left") else "▸ ")) + text
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size = Vector2(260, 0)
 		l.add_theme_font_size_override("font_size", 18)
@@ -1111,6 +1184,12 @@ func _update_missions() -> void:
 		bar.custom_minimum_size = Vector2(0, 8)
 		bar.value = r.frac
 		mission_box.add_child(bar)
+		if r.has("left"):                 # a hunt: its clock runs down under the progress bar
+			l.add_theme_color_override("font_color", Color("ffb37a"))
+			var clock := _bar(Color("ff7a3a"))
+			clock.custom_minimum_size = Vector2(0, 5)
+			clock.value = float(r.left)
+			mission_box.add_child(clock)
 
 func _open_info() -> void:
 	if screens.visible or not started or not engine.has_bars():
@@ -1248,6 +1327,7 @@ func _handle_events() -> void:
 			"boss_bitten":
 				_spawn_burst(ev.pos, Color("ffd479") if ev.dizzy else Color.WHITE, 10 if ev.dizzy else 6, 200.0, 4.0, 0.0)
 				bump = maxf(bump, 0.08)
+				_shake(0.6 if ev.dizzy else 0.35)
 				_snd("chomp", 0.8 if ev.dizzy else 1.0)
 			"boss_block":
 				_spawn_burst(ev.pos, Color(0.85, 0.9, 1.0), 6, 160.0, 3.0, 0.0)
@@ -1269,6 +1349,7 @@ func _handle_events() -> void:
 				_spawn_burst(ev.pos, Color("ffd23f"), 60, 520.0, 7.0, float(ev.r) * 1.5)
 				_spawn_burst(ev.pos, Color(bd2.col), 40, 380.0, 6.0, float(ev.r))
 				bump = 0.4
+				_shake(1.0)
 				_snd("roar", 0.5)
 				_snd("evolve")
 				_banner(tr("%s defeated! +%d DNA") % [tr(str(bd2.name)), int(ev.dna)])
@@ -1277,6 +1358,33 @@ func _handle_events() -> void:
 					inf.high("Best bosses in a run", int(ev.n))
 					if engine.difficulty == "hardcore":
 						inf.high("Best Hardcore bosses", int(ev.n))
+			"streak":
+				# each meal in a row sounds a note higher, and the counter jumps
+				streak_pop = 1.0
+				_snd("chime", minf(1.0 + 0.09 * float(int(ev.n) - 1), 2.4), -9.0)
+				if inf:
+					inf.high("Best streak", int(ev.n))
+			"frenzy":
+				_banner(tr("Feeding frenzy!"))
+				_snd("evolve", 1.3, -3.0)
+				_shake(0.5)
+				bump = maxf(bump, 0.3)
+				var fr0: float = EvEngine.radius_of(engine.player.mass)
+				_spawn_burst(engine.player.pos, Color("ffb13a"), 26, 380.0, 5.0, fr0 * 3.0)
+			"streak_end":
+				pass
+			"bloom":
+				_banner(tr("A plankton bloom is drifting by"))
+				_snd("chime", 0.7, -8.0)
+			"hunt":
+				_banner(tr("Hunt: %s ×%d") % [tr(str(Data.species_of(ev.species).name)), int(ev.n)])
+				_snd("roar", 1.6, -10.0)
+			"hunt_over":
+				_banner(tr("The hunt got away."))
+			"hunt_done":
+				_banner(tr("Hunt complete! Healed and charged."))
+				_snd("evolve")
+				_spawn_burst(engine.player.pos, Color("ff9a3a"), 30, 320.0, 5.0, EvEngine.radius_of(engine.player.mass) * 2.6)
 			"food":
 				_spawn_burst(ev.pos, FOOD[int(ev.pos.x) % FOOD.size()], 3, 70.0, 3.0, 0.0)
 				bump = maxf(bump, 0.03)
@@ -1381,6 +1489,7 @@ func _handle_events() -> void:
 				_snd("evolve")
 			"hurt":
 				hurt = 1.0
+				_shake(0.7)
 				_snd("bite")
 			"dash":
 				_spawn_burst(ev.pos, color, 10, 300.0, 4.0, 0.0)
@@ -1396,7 +1505,15 @@ func _handle_events() -> void:
 				_spawn_burst(ev.pos, shock_col, 24, 420.0, 4.0, ev.radius)
 				_snd("zap")
 			"death":
+				_shake(1.0)
 				_spawn_burst(ev.pos, color, 46, 420.0, 7.0, EvEngine.radius_of(engine.player.mass) * 2.2)
+
+## Screen shake (a hit, a boss bite, a frenzy). Never under Options > Reduce motion.
+func _shake(k: float) -> void:
+	var st = get_node_or_null("/root/Settings")
+	if st != null and bool(st.get("reduce_motion")):
+		return
+	shake = maxf(shake, k)
 
 ## A soft round glow (white centre fading to nothing), made once; tinted per draw.
 static var _glow: Texture2D
@@ -1428,7 +1545,9 @@ func _update_particles(delta: float) -> void:
 # ---------- drawing ----------
 
 func _w2s(p: Vector2) -> Vector2:
-	return (p - engine.player.pos) * zoom + field.size / 2.0
+	return (p - engine.player.pos) * zoom + field.size / 2.0 + _shake_off
+
+var _shake_off := Vector2.ZERO
 
 ## The cell parts on your body (nucleus, vacuoles ...) fade out between size 2 and size 3.
 func _cell_fade() -> float:
@@ -1450,10 +1569,21 @@ func _draw_field() -> void:
 	if engine == null:
 		return
 	_update_overlay(s)
+	_shake_off = Vector2(sin(pulse * 71.0), cos(pulse * 57.0)) * shake * shake * 9.0 if shake > 0.0 else Vector2.ZERO
 	_draw_surface(s)
 	var c := s / 2.0
 	var lim := vis_r * 1.3
 	var margin := 40.0
+	# Plankton blooms: a soft green-gold glow around the cloud of specks (seen from far, so you swim to it).
+	for b in engine.blooms:
+		var bp := _w2s(b.pos)
+		var br0: float = float(b.r) * zoom
+		if bp.x < -br0 * 2.0 or bp.y < -br0 * 2.0 or bp.x > s.x + br0 * 2.0 or bp.y > s.y + br0 * 2.0:
+			continue
+		var ba: float = clampf(float(b.t) / 6.0, 0.0, 1.0) * (0.75 + 0.25 * sin(pulse * 1.7))
+		var gt := _glow_tex()
+		field.draw_texture_rect(gt, Rect2(bp - Vector2.ONE * br0 * 1.9, Vector2.ONE * br0 * 3.8), false, Color(0.75, 1.0, 0.45, 0.2 * ba))
+		field.draw_texture_rect(gt, Rect2(bp - Vector2.ONE * br0 * 1.1, Vector2.ONE * br0 * 2.2), false, Color(1.0, 0.92, 0.5, 0.16 * ba))
 	# Food: glowing spores that breathe.
 	var fr: float = maxf(EvEngine.radius_of(EvEngine.TUNING.food_mass) * zoom, 3.0)
 	# Food specks are always there, at every size (owner 2026-10-24: they used to vanish at size 4); once they are
@@ -1740,6 +1870,26 @@ func _draw_fx() -> void:
 		var chill := clampf((engine.min_temp() + 3.0 - engine.temp()) / 6.0, 0.0, 1.0)   # icy tint as the water nears your cold limit
 		if chill > 0.0:
 			fx.draw_rect(Rect2(Vector2.ZERO, s), Color(0.55, 0.85, 1.0, 0.16 * chill))
+	if engine != null and started and engine.frenzy_t > 0.0:
+		# feeding frenzy: warm light at the top and bottom edges while it lasts
+		var fa: float = 0.2 * clampf(engine.frenzy_t, 0.0, 1.0) * (0.8 + 0.2 * sin(pulse * 9.0))
+		var fc := Color(1.0, 0.62, 0.15, fa)
+		var fz := Color(fc, 0.0)
+		var fh := s.y * 0.2
+		fx.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(s.x, 0), Vector2(s.x, fh), Vector2(0, fh)]), PackedColorArray([fc, fc, fz, fz]))
+		fx.draw_polygon(PackedVector2Array([Vector2(0, s.y), Vector2(s.x, s.y), Vector2(s.x, s.y - fh), Vector2(0, s.y - fh)]), PackedColorArray([fc, fc, fz, fz]))
+	if engine != null and started and _streak_fade > 0.0 and _streak_n >= 2:
+		# the streak: "×4" over your creature, bigger and warmer as it climbs; a thin ring shows the time left
+		var pr: float = EvEngine.radius_of(engine.player.mass) * zoom
+		var at := s / 2.0 + Vector2(0.0, -pr - 46.0)
+		var heat := clampf(float(_streak_n - 2) / 8.0, 0.0, 1.0)
+		var sc := Color("fff2b0").lerp(Color("ff7a2a"), heat)
+		sc.a = _streak_fade
+		var fsz := int((30.0 + 14.0 * heat) * (1.0 + 0.35 * streak_pop))
+		HomeKit.glow_text(fx, at, "×%d" % _streak_n, fsz, sc)
+		if engine.streak >= 2:
+			var left := clampf(engine.streak_t / float(EvEngine.TUNING.streak_window), 0.0, 1.0)
+			fx.draw_rect(Rect2(at.x - 26.0, at.y + float(fsz) * 0.62, 52.0 * left, 4.0), Color(sc, 0.85))
 	if hurt > 0.0:
 		var h := Color("ff4f9a")
 		h.a = 0.28 * minf(hurt, 1.0)
@@ -1931,4 +2081,44 @@ func _help_life() -> bool:
 	hurt = 0.0
 	_play_music()
 	_sfx("powerup")
+	_save_game()
 	return true
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "evolution")
+
+# ---------- menus (evolution_carousel.gd) ----------
+
+## The thread motif on the kit's cards (Records, Options, How to Play): your creature, in your colours.
+func _thread_art() -> Control:
+	return Carousel.Creature.new(self)
+
+## tools/contact_sheet.gd: a typical run for the pause shot (a size-6 creature with a few traits).
+func review_play() -> void:
+	_start_run("normal")
+	home.hide_home()
+	_popup_queue.clear()
+	popup.visible = false
+	engine.dev_skip_tutorial()
+	for i in 5:
+		engine.dev_xp(1.0)
+	engine.dev_dna(40)
+	for id in ["burst", "tail", "second_eye", "fins", "jaws", "growth", "growth_4", "growth_5"]:
+		engine.buy(id)
+	_update_hud()
+
+## How your creature looks on the menus: as it is in your saved run, or (no run) a young one with a tail and an eye.
+func menu_look() -> Dictionary:
+	var look := {"move_rank": 2, "sight_rank": 3, "owned": {"fins": 1, "spikes": 1}, "speed": 0.25, "voodoo": voodoo, "col2": color2, "col3": color3}
+	var d := _saved_run()
+	if d.is_empty():
+		return look
+	var lv := int(d.get("level", 1))
+	look["move_rank"] = int(d.get("move_rank", 0))
+	look["sight_rank"] = maxi(int(d.get("sight_rank", 1)), 1)
+	look["owned"] = EvEngine._ints(d.get("owned", {}))
+	look["specials"] = EvEngine._ints(d.get("specials", {}))
+	look["plan"] = str(d.get("plan", ""))
+	look["lvl"] = lv
+	look["cell"] = clampf(3.0 - float(lv), 0.0, 1.0)
+	return look

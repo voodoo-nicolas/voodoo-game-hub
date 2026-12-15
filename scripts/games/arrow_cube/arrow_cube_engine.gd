@@ -17,6 +17,10 @@ extends RefCounted
 ##   - anything else in the way (another arrow, its own body, a loop with no cliff) -> BUMP.
 ## Two-way arrows have a head at each end; the player picks the end. Forks have 2-3 heads:
 ## every head's ray must reach a cliff (stops count as walls for forks), then all of it leaves.
+## 2026-12-12 (owner: "a variety of arrows, with different colors and behaviours"):
+##   GHOST arrows glide straight through other arrows (only the shape's own edges matter);
+##   LOCKED arrows ("wait" > 0) stay put until that many other arrows have left the shape.
+## More shapes too, with holes and gaps (tunnel, window, frame, twin, pillars, gate).
 ##
 ## Levels are built backwards (see generate()): each new arrow must be free while only the
 ## arrows placed before it exist, so removing them in reverse order solves the level.
@@ -24,11 +28,12 @@ extends RefCounted
 const DIRS := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 const LEVEL_COUNT := 500
 const MAX_HEARTS := 3
-const GEN_VERSION := 2  # bump if generate() changes, and re-bake the levels file
+const GEN_VERSION := 3  # bump if generate() changes, and re-bake the levels file (3: ghosts, locks, holed shapes)
 
 const KIND_ONE := "one"   # one head
 const KIND_TWO := "two"   # a head at each end
 const KIND_FORK := "fork" # one tail, 2-3 heads
+const KIND_GHOST := "ghost" # one head; its ray passes through other arrows
 
 ## Named block shapes (coarse voxels). Original arrangements.
 const SHAPES := {
@@ -46,6 +51,17 @@ const SHAPES := {
 	"jack": [[1, 1, 1], [0, 1, 1], [2, 1, 1], [1, 0, 1], [1, 2, 1], [1, 1, 0], [1, 1, 2]],
 	"ring": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 1, 0], [2, 1, 0], [0, 2, 0], [1, 2, 0], [2, 2, 0]],
 	"zig": [[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1]],
+	# 2026-12-12: shapes with gaps and holes.
+	"twin": [[0, 0, 0], [2, 0, 0]],                                    # two cubes, a gap between
+	"pillars": [[0, 0, 0], [0, 1, 0], [2, 0, 0], [2, 1, 0], [1, 0, 1]],  # two towers on a footing
+	"gate": [[0, 0, 0], [0, 1, 0], [0, 2, 0], [1, 2, 0], [2, 2, 0], [2, 1, 0], [2, 0, 0], [1, 0, 1], [1, 2, 1]],
+	"tunnel": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 1, 0], [2, 1, 0], [0, 2, 0], [1, 2, 0], [2, 2, 0],
+		[0, 0, 1], [1, 0, 1], [2, 0, 1], [0, 1, 1], [2, 1, 1], [0, 2, 1], [1, 2, 1], [2, 2, 1]],  # a 3x3 hole straight through
+	"window": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0], [0, 1, 0], [3, 1, 0], [0, 2, 0], [3, 2, 0],
+		[0, 3, 0], [1, 3, 0], [2, 3, 0], [3, 3, 0], [1, 1, 1], [2, 2, 1]],
+	"frame": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 2, 0], [1, 2, 0], [2, 2, 0], [0, 1, 0], [2, 1, 0],
+		[0, 0, 2], [1, 0, 2], [2, 0, 2], [0, 2, 2], [1, 2, 2], [2, 2, 2], [0, 1, 2], [2, 1, 2],
+		[0, 0, 1], [2, 0, 1], [0, 2, 1], [2, 2, 1]],                  # the 12 edges of a big cube
 }
 
 # ---------- state ----------
@@ -54,7 +70,7 @@ var n: int = 3                 # small cubes per block edge
 var voxels: Dictionary = {}    # Vector3i block -> true
 var wraps: Dictionary = {}     # edge key -> true (convex edges an arrow bends over)
 var cells: Array = []          # every surface cell key (int)
-var arrows: Array = []         # [{id, kind, cells: [key...], heads: [{at, dir}], color}]
+var arrows: Array = []         # [{id, kind, cells: [key...], heads: [{at, dir}], color, wait}]
 var stops: Dictionary = {}     # cell key -> true
 var occ: Dictionary = {}       # cell key -> arrow id
 var hearts: int = MAX_HEARTS
@@ -174,7 +190,7 @@ func arrive_dir(a: int, b: int) -> int:
 
 ## Walk the ray from cell k heading d. Returns {"result": "exit"|"stop"|"blocked",
 ## "path": [cells walked, the stop or blocker included], "dir": dir at the last cell}.
-func ray(k: int, d: int, stops_are_walls: bool = false) -> Dictionary:
+func ray(k: int, d: int, stops_are_walls: bool = false, ghost: bool = false) -> Dictionary:
 	var path: Array = []
 	var cur := k
 	var dir := d
@@ -185,6 +201,8 @@ func ray(k: int, d: int, stops_are_walls: bool = false) -> Dictionary:
 		cur = int(s[0])
 		dir = int(s[1])
 		path.append(cur)
+		if ghost:
+			continue  # a ghost only cares about the shape's edges
 		if occ.has(cur):
 			return {"result": "blocked", "path": path, "dir": dir, "by": int(occ[cur])}
 		if stops.has(cur):
@@ -208,8 +226,8 @@ func _vacate(a: Dictionary) -> void:
 		if int(occ.get(int(c), -1)) == int(a.id):
 			occ.erase(int(c))
 
-func add_arrow(kind: String, path: Array, heads: Array, color: int = 0) -> Dictionary:
-	var a := {"id": _next_id, "kind": kind, "cells": path.duplicate(), "heads": heads.duplicate(true), "color": color}
+func add_arrow(kind: String, path: Array, heads: Array, color: int = 0, wait: int = 0) -> Dictionary:
+	var a := {"id": _next_id, "kind": kind, "cells": path.duplicate(), "heads": heads.duplicate(true), "color": color, "wait": wait}
 	_next_id += 1
 	arrows.append(a)
 	_occupy(a)
@@ -221,6 +239,9 @@ func remove_arrow(id: int) -> void:
 		return
 	_vacate(a)
 	arrows.erase(a)
+	for o in arrows:  # every arrow that leaves opens each lock one step
+		if int(o.get("wait", 0)) > 0:
+			o.wait = int(o.wait) - 1
 
 ## How many heads the player can choose between (forks fire all at once).
 static func choices(a: Dictionary) -> int:
@@ -232,6 +253,8 @@ func preview(id: int, hi: int = 0) -> Dictionary:
 	var a := arrow_by_id(id)
 	if a.is_empty():
 		return {"result": "blocked", "paths": [], "head": 0}
+	if int(a.get("wait", 0)) > 0:  # locked: does not move at all
+		return {"result": "blocked", "paths": [], "head": 0, "locked": true, "dir": int(a.heads[0].dir)}
 	if a.kind == KIND_FORK:
 		var paths: Array = []
 		var res := "exit"
@@ -243,7 +266,7 @@ func preview(id: int, hi: int = 0) -> Dictionary:
 		return {"result": res, "paths": paths, "head": 0}
 	hi = clampi(hi, 0, a.heads.size() - 1)
 	var h: Dictionary = a.heads[hi]
-	var r := ray(int(h.at), int(h.dir))
+	var r := ray(int(h.at), int(h.dir), false, a.kind == KIND_GHOST)
 	return {"result": r.result, "paths": [r.path], "dir": r.dir, "head": hi}
 
 ## Do the tap. Returns the preview plus "moved" (false = bump, which costs a heart).
@@ -354,7 +377,10 @@ func level_dict() -> Dictionary:
 		var hs: Array = []
 		for h in a.heads:
 			hs.append([int(h.at), int(h.dir)])
-		ar.append({"k": a.kind, "c": a.cells.duplicate(), "h": hs, "col": int(a.color)})
+		var ad := {"k": a.kind, "c": a.cells.duplicate(), "h": hs, "col": int(a.color)}
+		if int(a.get("wait", 0)) > 0:
+			ad["wt"] = int(a.wait)
+		ar.append(ad)
 	return {"n": n, "v": vx, "w": wraps.keys(), "s": stops.keys(), "a": ar}
 
 func load_dict(d: Dictionary) -> bool:
@@ -377,7 +403,7 @@ func load_dict(d: Dictionary) -> bool:
 		var cl: Array = []
 		for c in a.c:
 			cl.append(int(c))
-		add_arrow(str(a.k), cl, hs, int(a.get("col", 0)))
+		add_arrow(str(a.k), cl, hs, int(a.get("col", 0)), int(a.get("wt", 0)))
 	hearts = MAX_HEARTS
 	bumps = 0
 	history.clear()
@@ -447,7 +473,7 @@ func _solve(seen: Dictionary, budget: Array) -> Array:
 func _sig() -> String:
 	var parts: Array = []
 	for a in arrows:
-		parts.append(str(a.cells[0]) + ":" + str(a.cells[a.cells.size() - 1]))
+		parts.append(str(a.cells[0]) + ":" + str(a.cells[a.cells.size() - 1]) + ":" + str(a.get("wait", 0)))
 	parts.sort()
 	var st: Array = stops.keys()
 	st.sort()
@@ -472,6 +498,13 @@ static func params(lv: int) -> Dictionary:
 	if lv > 110:
 		shapes += ["stairs", "ring", "jack"]
 		shapes.erase("cube")
+	# 2026-12-12: holes and gaps. Added past the levels players had reached, so earlier levels keep their shape.
+	if lv > 60:
+		shapes += ["twin", "pillars"]
+	if lv > 95:
+		shapes += ["gate", "window"]
+	if lv > 140:
+		shapes += ["tunnel", "frame"]
 	var t := clampf(float(lv - 1) / (LEVEL_COUNT - 1), 0.0, 1.0)
 	return {
 		"shapes": shapes,
@@ -482,6 +515,8 @@ static func params(lv: int) -> Dictionary:
 		"two": 0.0 if lv < 25 else 0.16,
 		"stop": 0.0 if lv < 45 else 0.12,
 		"fork": 0.0 if lv < 70 else 0.14,
+		"ghost": 0.0 if lv < 30 else 0.08,   # 2026-12-12
+		"lock": 0.0 if lv < 50 else 0.1,     # 2026-12-12: share of one-way arrows that are locked
 		"pick": minf(0.97, 0.5 + lv * 0.005),        # how hard it tries to block earlier arrows
 		"turn": minf(0.5, 0.25 + lv * 0.002),
 	}
@@ -543,6 +578,14 @@ func generate(p: Dictionary, seed_: int) -> void:
 		if best.has("stop"):
 			stops[int(best.stop)] = true
 		_build_ray_map()
+	# Locks: an arrow may wait for up to 3 others to leave, never more than were placed after it
+	# (those all leave before it in the reverse-order solution, so the level stays solvable).
+	if float(p.get("lock", 0.0)) > 0.0:
+		for i in arrows.size():
+			var a: Dictionary = arrows[i]
+			var later := arrows.size() - 1 - i
+			if a.kind == KIND_ONE and later >= 1 and rng.randf() < float(p.lock):
+				a.wait = mini(later, rng.randi_range(1, 3))
 	hearts = MAX_HEARTS
 	bumps = 0
 	history.clear()
@@ -588,12 +631,14 @@ func _candidate(rng: RandomNumberGenerator, p: Dictionary) -> Dictionary:
 			kind = KIND_FORK
 		elif roll < float(p.fork) + float(p.two):
 			kind = KIND_TWO
+		elif roll < float(p.fork) + float(p.two) + float(p.get("ghost", 0.0)):
+			kind = KIND_GHOST  # (same roll as before, so levels without ghosts come out unchanged)
 		if kind == KIND_FORK:
 			var f := _make_fork(rng, head, d, p)
 			if not f.is_empty():
 				return f
 			continue
-		var minl := 1 if kind == KIND_ONE else 3
+		var minl := 3 if kind == KIND_TWO else 1
 		var body := _grow(rng, head, d, rng.randi_range(minl, int(p.max_len)), float(p.turn), r.path)
 		if body.size() < minl:
 			continue
@@ -605,7 +650,7 @@ func _candidate(rng: RandomNumberGenerator, p: Dictionary) -> Dictionary:
 			var tail_dir := arrive_dir(int(path[1]), int(path[0]))
 			heads = [{"at": int(path[0]), "dir": tail_dir}, {"at": head, "dir": d}]
 		var cand := {"kind": kind, "cells": path, "heads": heads}
-		if rng.randf() < float(p.stop) and r.path.size() >= 2:
+		if kind != KIND_GHOST and rng.randf() < float(p.stop) and r.path.size() >= 2:
 			cand["stop"] = int(r.path[rng.randi_range(1, r.path.size() - 1)])
 		return cand
 	return {}

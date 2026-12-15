@@ -27,6 +27,7 @@ const W := 3.0                  # standard fairway width
 const TH := 0.3                 # floor thickness
 const WH := 0.28                # wall height
 const WT := 0.18                # wall thickness
+const AIM_DOTS := 9
 const CANDY := [Color("#ff6fa8"), Color("#ffb347"), Color("#9b7bff"), Color("#4fc3f7"), Color("#ff7a5c"), Color("#c06cff")]
 
 var hole_i := 0
@@ -61,7 +62,13 @@ var power := 0.5                # chosen on the HUD slider; HIT putts
 var faded: Array = []           # meshes made see-through this frame
 var sunk := false
 var time := 0.0
-var aim_arrow: MeshInstance3D
+var aim_arrow: Node3D          # the aim guide: dots marching out from the ball + an arrowhead
+var aim_dots: Array = []
+var aim_head: MeshInstance3D
+var aim_mat: StandardMaterial3D
+var trail: CPUParticles3D       # a short white streak behind a rolling ball
+var beacon: MeshInstance3D      # a soft light pillar over the cup (rebuilt with each hole)
+var beacon_mat: StandardMaterial3D
 var mats := {}
 var sink_tw: Tween
 var env: Environment
@@ -170,6 +177,9 @@ func _build_world() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_density = 0.008
+	env.adjustment_enabled = true   # a touch more candy: saturation + contrast
+	env.adjustment_saturation = 1.15
+	env.adjustment_contrast = 1.05
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
@@ -198,10 +208,17 @@ func _cloud_sea(center: Vector3) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234 + hole_i
 	var cm := _toon(Color("#fdf7ff"), true)
+	# keep clear of the course and the camera behind the tee: from inside a cloud the
+	# view was a white blur with its ink shell (2026-12-13)
+	var keep := Rect2(bx0 - 3.5, bz0 - 3.5, bx1 - bx0 + 7.0, bz1 - bz0 + 9.0)
 	for i in 26:
-		var ang := rng.randf() * TAU
-		var dist := rng.randf_range(9, 30)
-		var p := center + Vector3(cos(ang) * dist, rng.randf_range(-3.5, 2.5) + min_y, sin(ang) * dist)
+		var p := Vector3.ZERO
+		for _try in 12:
+			var ang := rng.randf() * TAU
+			var dist := rng.randf_range(9, 30)
+			p = center + Vector3(cos(ang) * dist, rng.randf_range(-3.5, 2.5) + min_y, sin(ang) * dist)
+			if not keep.has_point(Vector2(p.x, p.z)) or p.y < min_y - 2.0:
+				break
 		for k in rng.randi_range(3, 5):
 			_mesh(_sphere(rng.randf_range(0.6, 1.4)), cm, p + Vector3(k * 0.9 - 1.5, rng.randf_range(-0.2, 0.4), rng.randf_range(-0.4, 0.4)))
 
@@ -479,6 +496,21 @@ func set_cup(x: float, z: float, y: float) -> void:
 	var flag := _mesh(pm, _toon(Color("#ff4f6d")), cup + Vector3(0.12, 0.98, 0))
 	flag.rotation.z = -PI * 0.5
 	movers.append({"body": flag, "kind": "wave", "base_rot": flag.rotation})
+	# a soft light pillar over the cup, so it can be found from the tee (hidden near the cup)
+	beacon_mat = StandardMaterial3D.new()
+	beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beacon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beacon_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	beacon_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beacon_mat.albedo_color = Color(1.0, 0.85, 0.4, 0.22)
+	beacon = MeshInstance3D.new()
+	beacon.mesh = _cyl(0.07, CUP_R, 5.0, 12)
+	beacon.mesh.cap_top = false
+	beacon.mesh.cap_bottom = false
+	beacon.material_override = beacon_mat
+	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon.position = cup + Vector3(0, 2.5, 0)
+	course.add_child(beacon)
 
 func set_tee(x: float, z: float, y: float, yaw: float) -> void:
 	tee = Vector3(x, y, z)
@@ -597,7 +629,9 @@ func _build_hole(i: int) -> void:
 			lolly_tree(-1.6, -5, 0, Color("#c06cff"))
 			lolly_tree(3.6, -18, 0.7, Color("#ffb347"))
 
-## Scenery around the course (owner 2026-12-09: sprites, decorations, balloons).
+## Scenery around the course (owner 2026-12-09: sprites, decorations, balloons;
+## 2026-12-12: more detail: floating grass islands, proper balloons with
+## strings that bob together, hot-air balloons, birds, bunting, a rainbow).
 ## Placed outside the floors' bounding box so nothing ever touches the ball's path.
 func _decorate(i: int) -> void:
 	if bx0 > bx1:
@@ -607,41 +641,179 @@ func _decorate(i: int) -> void:
 	var cloud := _toon(Color("#fdf7ff"), false)
 	var n := 0
 	var tries := 0
-	while n < 22 and tries < 200:
+	while n < 24 and tries < 220:
 		tries += 1
 		var p := Vector3(rng.randf_range(bx0 - 6.5, bx1 + 6.5), 0, rng.randf_range(bz0 - 6.0, bz1 + 5.0))
 		if p.x > bx0 - 1.6 and p.x < bx1 + 1.6 and p.z > bz0 - 1.6 and p.z < bz1 + 1.6:
 			continue
 		n += 1
 		var c: Color = CANDY[rng.randi() % CANDY.size()]
-		var kind := rng.randi() % 6
+		var kind := rng.randi() % 9
 		match kind:
 			0, 1:  # balloon bunch floating above, bobbing
 				var base := Vector3(p.x, rng.randf_range(1.6, 3.4), p.z)
+				var phase := rng.randf() * TAU
 				for b in rng.randi_range(2, 4):
-					var bc: Color = CANDY[rng.randi() % CANDY.size()]
 					var off := Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(0.0, 0.5), rng.randf_range(-0.35, 0.35))
-					var bal := _mesh(_sphere(0.34), _toon(bc), base + off)
-					bal.scale = Vector3(1, 1.2, 1)
-					_mesh(_cyl(0.008, 0.008, 1.3, 4), _toon(Color.WHITE, false), base + off - Vector3(0, 0.95, 0))
-					movers.append({"body": bal, "kind": "bob", "base": bal.position})
+					_balloon(base + off, CANDY[rng.randi() % CANDY.size()], phase + b * 0.7)
 			2:  # lollipop tree on a cloud puff
 				_mesh(_sphere(0.9, true), cloud, p + Vector3(0, -0.3, 0)).scale = Vector3(1, 0.5, 1)
 				lolly_tree(p.x, p.z, 0, c)
-			3:  # mushroom
+			3:  # mushroom on a little floating island
+				_island(p, 0.75)
 				_mesh(_cyl(0.12, 0.16, 0.5, 10), _toon(Color("#fff3d6")), p + Vector3(0, 0.25, 0))
 				_mesh(_sphere(0.5, true), _toon(Color("#ff4f6d")), p + Vector3(0, 0.5, 0))
 				for d in 4:
 					var a := d * TAU / 4.0 + 0.4
 					_mesh(_sphere(0.07), _toon(Color.WHITE, false), p + Vector3(cos(a) * 0.3, 0.68, sin(a) * 0.3))
-			4:  # gift box with ribbon
-				_mesh(_box_mesh(Vector3(0.6, 0.5, 0.6)), _toon(c), p + Vector3(0, 0.25, 0))
-				_mesh(_box_mesh(Vector3(0.64, 0.5, 0.12)), _toon(Color("#ffffff")), p + Vector3(0, 0.25, 0))
-				_mesh(_box_mesh(Vector3(0.12, 0.52, 0.64)), _toon(Color("#ffffff")), p + Vector3(0, 0.25, 0))
-				_mesh(_sphere(0.12), _toon(Color("#ffffff")), p + Vector3(0, 0.58, 0))
-			_:  # flower patch
-				for f in 4:
+			4:  # gift boxes on an island
+				_island(p, 0.85)
+				_gift(p + Vector3(-0.1, 0, 0.05), c, 0.6)
+				_gift(p + Vector3(0.38, 0, -0.3), CANDY[rng.randi() % CANDY.size()], 0.34)
+			5:  # ice-cream cone stuck in an island
+				_island(p, 0.7)
+				_ice_cream(p, c, CANDY[rng.randi() % CANDY.size()])
+			6:  # bunting: two candy poles with a string of pennants
+				_bunting(p, rng.randf() * PI, rng)
+			7:  # hot-air balloon drifting further out
+				var far := Vector3(p.x, rng.randf_range(2.5, 5.0), p.z)
+				far += Vector3(p.x - (bx0 + bx1) / 2.0, 0, p.z - (bz0 + bz1) / 2.0).normalized() * 4.0
+				_hot_air(far, c, rng.randf() * TAU)
+			_:  # flower patch on an island
+				_island(p, 0.9)
+				for f in 5:
 					flower(p.x + rng.randf_range(-0.5, 0.5), p.z + rng.randf_range(-0.5, 0.5), 0, CANDY[rng.randi() % CANDY.size()])
+	# A flock of birds circling high over the hole.
+	var mid := Vector3((bx0 + bx1) / 2.0, 0, (bz0 + bz1) / 2.0)
+	for b in 3:
+		_bird(mid + Vector3(0, 5.0 + b * 0.4, 0), 6.0 + b * 1.3, 0.35 + b * 0.05, b * 0.9)
+	_rainbow(Vector3(mid.x + rng.randf_range(-4, 4), min_y - 4.0, bz0 - 16.0))
+
+## One balloon: shiny body, knot and a string that hang together and bob.
+func _balloon(at: Vector3, col: Color, phase: float) -> void:
+	var g := Node3D.new()
+	g.position = at
+	course.add_child(g)
+	var bal := _mesh(_sphere(0.34), _toon(col), Vector3.ZERO, g)
+	bal.scale = Vector3(1, 1.2, 1)
+	var shine := _mesh(_sphere(0.08), _toon(Color(1, 1, 1), false), Vector3(-0.13, 0.17, 0.2), g)
+	shine.scale = Vector3(1, 1.5, 1)
+	var knot := CylinderMesh.new()
+	knot.top_radius = 0.0
+	knot.bottom_radius = 0.06
+	knot.height = 0.08
+	_mesh(knot, _toon(col.darkened(0.2), false), Vector3(0, -0.43, 0), g)
+	_mesh(_cyl(0.008, 0.008, 1.3, 4), _toon(Color.WHITE, false), Vector3(0, -1.12, 0), g)
+	movers.append({"body": g, "kind": "bob", "base": at, "phase": phase})
+
+## A floating grass island: a green top on a rocky cone (ground props stood
+## in mid-air before).
+func _island(p: Vector3, r: float) -> void:
+	_mesh(_cyl(r, r * 0.92, 0.16, 16), _toon(Color("#5fd35f")), p + Vector3(0, -0.08, 0))
+	_mesh(_cyl(r * 0.9, 0.05, r * 1.3, 12), _toon(Color("#a0785a")), p + Vector3(0, -0.16 - r * 0.65, 0))
+	_mesh(_sphere(r * 0.25), _toon(Color("#8a8f99")), p + Vector3(r * 0.4, -0.3, r * 0.3))
+
+func _gift(p: Vector3, col: Color, s: float) -> void:
+	var h := s * 0.85
+	_mesh(_box_mesh(Vector3(s, h, s)), _toon(col), p + Vector3(0, h / 2.0, 0))
+	_mesh(_box_mesh(Vector3(s * 1.04, h * 1.01, s * 0.2)), _toon(Color("#ffffff"), false), p + Vector3(0, h / 2.0, 0))
+	_mesh(_box_mesh(Vector3(s * 0.2, h * 1.02, s * 1.04)), _toon(Color("#ffffff"), false), p + Vector3(0, h / 2.0, 0))
+	for k in 2:
+		var bow := _mesh(_sphere(s * 0.14), _toon(Color("#ffffff")), p + Vector3((k - 0.5) * s * 0.3, h + s * 0.08, 0))
+		bow.scale = Vector3(1.3, 0.8, 0.8)
+
+func _ice_cream(p: Vector3, a: Color, b: Color) -> void:
+	_mesh(_cyl(0.26, 0.02, 0.8, 12), _toon(Color("#e0a35a")), p + Vector3(0, 0.4, 0))
+	_mesh(_sphere(0.27), _toon(a), p + Vector3(0, 0.88, 0))
+	_mesh(_sphere(0.22), _toon(b), p + Vector3(0.02, 1.18, 0))
+	_mesh(_sphere(0.07), _toon(Color("#e8143c")), p + Vector3(0.0, 1.43, 0))
+	for k in 6:
+		var ang := k * TAU / 6.0
+		_mesh(_box_mesh(Vector3(0.05, 0.02, 0.02)), _toon(CANDY[k % CANDY.size()], false), p + Vector3(cos(ang) * 0.2, 1.05 + (k % 2) * 0.1, sin(ang) * 0.2))
+
+## Two striped poles 3 m apart with a sagging line of triangle pennants.
+func _bunting(p: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
+	var dir := Vector3(cos(yaw), 0, sin(yaw)) * 1.5
+	var a := p - dir
+	var b := p + dir
+	for e in [a, b]:
+		_island(e, 0.45)
+		_mesh(_cyl(0.04, 0.04, 1.6, 8), _toon(Color.WHITE, true, _stripe_tex(Color("#ff4f6d"), Color("#ffffff"), 6)), e + Vector3(0, 0.8, 0))
+		_mesh(_sphere(0.07), _toon(Color("#ffd93f")), e + Vector3(0, 1.63, 0))
+	var count := 8
+	for k in count:
+		var t := (k + 0.5) / count
+		var q := a.lerp(b, t) + Vector3(0, 1.5 - sin(t * PI) * 0.35, 0)
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.24, 0.3, 0.02)
+		var flag := _mesh(pm, _toon(CANDY[(k + rng.randi()) % CANDY.size()], false), q - Vector3(0, 0.15, 0))
+		flag.rotation = Vector3(0, -yaw, PI)
+	for k in count:
+		var t0 := float(k) / count
+		var t1 := float(k + 1) / count
+		var q0 := a.lerp(b, t0) + Vector3(0, 1.5 - sin(t0 * PI) * 0.35, 0)
+		var q1 := a.lerp(b, t1) + Vector3(0, 1.5 - sin(t1 * PI) * 0.35, 0)
+		var seg := _mesh(_cyl(0.01, 0.01, q0.distance_to(q1), 4), _toon(Color.WHITE, false), (q0 + q1) / 2.0)
+		seg.look_at_from_position(seg.position, q1, Vector3.UP if absf((q1 - q0).normalized().y) < 0.99 else Vector3.RIGHT)
+		seg.rotate_object_local(Vector3.RIGHT, PI / 2.0)
+
+## Hot-air balloon: striped envelope, ropes, a wicker basket; slow bob.
+func _hot_air(at: Vector3, col: Color, phase: float) -> void:
+	var g := Node3D.new()
+	g.position = at
+	course.add_child(g)
+	var env_m := _mesh(_sphere(1.1), _toon(Color.WHITE, true, _stripe_tex(col, Color("#fff6e0"), 4)), Vector3(0, 0.6, 0), g)
+	env_m.scale = Vector3(1, 1.15, 1)
+	_mesh(_cyl(0.45, 0.25, 0.4, 16), _toon(col.darkened(0.15)), Vector3(0, -0.55, 0), g)
+	for k in 4:
+		var ang := k * TAU / 4.0 + PI / 4.0
+		var rope := _mesh(_cyl(0.012, 0.012, 0.75, 4), _toon(Color("#5a3a1e"), false), Vector3(cos(ang) * 0.28, -1.05, sin(ang) * 0.28), g)
+		rope.rotation = Vector3(sin(ang) * 0.12, 0, -cos(ang) * 0.12)
+	_mesh(_box_mesh(Vector3(0.5, 0.36, 0.5)), _toon(Color("#b07a44")), Vector3(0, -1.55, 0), g)
+	_mesh(_box_mesh(Vector3(0.54, 0.06, 0.54)), _toon(Color("#7a5230")), Vector3(0, -1.38, 0), g)
+	movers.append({"body": g, "kind": "bob", "base": at, "phase": phase, "amp": 0.3, "speed": 0.8})
+
+## A little bird (body + two wings) flying round a circle.
+func _bird(center: Vector3, radius: float, speed: float, phase: float) -> void:
+	var pivot := Node3D.new()
+	pivot.position = center
+	course.add_child(pivot)
+	var g := Node3D.new()
+	g.position = Vector3(radius, 0, 0)
+	g.rotation.y = PI   # beak (+z) faces the way the circle turns (-z here)
+	pivot.add_child(g)
+	var body := _mesh(_sphere(0.12), _toon(Color("#3a3355")), Vector3.ZERO, g)
+	body.scale = Vector3(0.8, 0.8, 1.6)
+	_mesh(_sphere(0.05), _toon(Color("#ffb347"), false), Vector3(0, 0, 0.2), g)
+	var wings: Array = []
+	for sd in [-1.0, 1.0]:
+		var w := _mesh(_box_mesh(Vector3(0.36, 0.02, 0.14)), _toon(Color("#4a4370")), Vector3(sd * 0.2, 0.02, 0), g)
+		wings.append(w)
+	pivot.rotation.y = phase
+	movers.append({"body": pivot, "kind": "orbit", "speed": speed, "wings": wings, "phase": phase})
+
+## A rainbow standing in the cloud sea behind the hole (its lower half is
+## hidden under the clouds).
+func _rainbow(at: Vector3) -> void:
+	var cols := [Color("#ff5a5a"), Color("#ffa64d"), Color("#ffe14d"), Color("#6ad66a"), Color("#4fc3f7"), Color("#9b7bff")]
+	for k in cols.size():
+		var t := TorusMesh.new()
+		var r_out := 14.0 - k * 0.5
+		t.outer_radius = r_out
+		t.inner_radius = r_out - 0.5
+		t.rings = 48
+		t.ring_segments = 6
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(cols[k], 0.75)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var mi := MeshInstance3D.new()
+		mi.mesh = t
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = at
+		mi.rotation.x = PI / 2.0
+		course.add_child(mi)
 
 func load_hole(i: int) -> void:
 	hole_i = i
@@ -694,6 +866,7 @@ func _fade_occluders() -> void:
 	for mi in faded:
 		if is_instance_valid(mi):
 			mi.transparency = 0.0
+			mi.visible = true
 	faded.clear()
 	var a := cam.global_position
 	var b := ball.global_position
@@ -705,6 +878,10 @@ func _fade_occluders() -> void:
 			if box.has_point(b) and box.size.y < 0.5:
 				continue  # low pieces the ball sits beside (walls, decals)
 			mi.transparency = FADE
+			# camera inside it: hide it (a faded mesh keeps its ink outline shell, which
+			# from inside covers the whole view)
+			if box.has_point(a):
+				mi.visible = false
 			faded.append(mi)
 
 # =====================================================================
@@ -728,17 +905,67 @@ func _build_ball() -> void:
 	ball.add_child(col)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _sphere(BALL_R)
-	mi.material_override = _toon(Color("#fffaf0"), false)
+	# a thin ink outline of its own (the course's 0.025 one read as a black ring on a ball this small)
+	var bm: StandardMaterial3D = _toon(Color("#fffaf0"), false).duplicate()
+	var bo: StandardMaterial3D = _outline().duplicate()
+	bo.grow_amount = 0.008
+	bm.next_pass = bo
+	mi.material_override = bm
 	ball.add_child(mi)
 	add_child(ball)
-	aim_arrow = MeshInstance3D.new()
-	aim_arrow.mesh = _box_mesh(Vector3(0.05, 0.01, 1.0))
-	var am := StandardMaterial3D.new()
-	am.albedo_color = Color(1, 0.9, 0.2, 0.9)
-	am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	aim_arrow.material_override = am
+	# Aim guide (was one flat yellow bar): dots that march out from the ball and an
+	# arrowhead; its length and colour (green -> yellow -> red) follow the power.
+	aim_arrow = Node3D.new()
 	add_child(aim_arrow)
+	aim_mat = StandardMaterial3D.new()
+	aim_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	aim_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	aim_mat.albedo_color = Color(1, 0.9, 0.2, 0.95)
+	var dot := _cyl(0.028, 0.028, 0.006, 12)
+	for i in AIM_DOTS:
+		var d := MeshInstance3D.new()
+		d.mesh = dot
+		d.material_override = aim_mat
+		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		aim_arrow.add_child(d)
+		aim_dots.append(d)
+	var head := PrismMesh.new()
+	head.size = Vector3(0.17, 0.15, 0.008)
+	aim_head = MeshInstance3D.new()
+	aim_head.mesh = head
+	aim_head.material_override = aim_mat
+	aim_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aim_head.rotation.x = PI / 2.0   # lies flat, tip pointing along the aim
+	aim_arrow.add_child(aim_head)
+	# trail: small white puffs left behind while the ball rolls fast
+	trail = CPUParticles3D.new()
+	trail.amount = 70
+	trail.lifetime = 0.35
+	trail.local_coords = false
+	trail.emitting = false
+	trail.gravity = Vector3.ZERO
+	trail.initial_velocity_min = 0.0
+	trail.initial_velocity_max = 0.05
+	var tm := SphereMesh.new()
+	tm.radius = BALL_R * 0.45
+	tm.height = BALL_R * 0.9
+	tm.radial_segments = 8
+	tm.rings = 4
+	var tmat := StandardMaterial3D.new()
+	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tmat.vertex_color_use_as_albedo = true
+	tm.material = tmat
+	trail.mesh = tm
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 1))
+	sc.add_point(Vector2(1, 0.1))
+	trail.scale_amount_curve = sc
+	var tg := Gradient.new()
+	tg.colors = PackedColorArray([Color(1, 1, 1, 0.7), Color(1, 0.9, 0.97, 0.0)])
+	trail.color_ramp = tg
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(trail)
 
 func _reset_ball(p: Vector3) -> void:
 	if sink_tw and sink_tw.is_valid():
@@ -763,7 +990,11 @@ func _physics_process(delta: float) -> void:
 			"spin_y": b.rotation.y += m.speed * delta
 			"slide_x": b.position = m.base + Vector3(sin(time * m.speed + m.phase) * m.travel, 0, 0)
 			"wave": b.rotation = m.base_rot + Vector3(0, sin(time * 3.0) * 0.25, 0)
-			"bob": b.position = m.base + Vector3(0, sin(time * 2.0) * 0.15, 0)
+			"bob": b.position = m.base + Vector3(0, sin(time * m.get("speed", 2.0) + m.get("phase", 0.0)) * m.get("amp", 0.15), 0)
+			"orbit":
+				b.rotation.y = m.phase + time * m.speed
+				for w in m.wings:
+					(w as Node3D).rotation.z = sin(time * 9.0 + m.phase) * 0.5 * (1.0 if (w as Node3D).position.x > 0 else -1.0)
 			"pulse": b.visible = fmod(time * 4.0 - m.phase, 3.0) < 1.6
 	for wm in water_mats:
 		(wm as StandardMaterial3D).uv1_offset = Vector3(time * 0.05, 0, time * 0.03)
@@ -860,9 +1091,25 @@ func _process(delta: float) -> void:
 	aim_arrow.visible = show
 	if show:
 		var l := 0.4 + power * 1.6
-		aim_arrow.scale = Vector3(1, 1, l)
-		aim_arrow.global_position = ball.global_position + fwd * (BALL_R + l * 0.5) + Vector3(0, -BALL_R + 0.02, 0)
+		aim_arrow.global_position = ball.global_position + Vector3(0, -BALL_R + 0.02, 0)
 		aim_arrow.rotation = Vector3(0, aim_yaw, 0)
+		var c := Color("#3ee07a").lerp(Color("#ffd23f"), power * 2.0) if power < 0.5 else Color("#ffd23f").lerp(Color("#ff4f6d"), (power - 0.5) * 2.0)
+		aim_mat.albedo_color = Color(c, 0.95)
+		var march := fmod(Time.get_ticks_msec() / 900.0, 1.0)  # dots creep outward
+		for i in AIM_DOTS:
+			var u := (i + march) / AIM_DOTS
+			var d: MeshInstance3D = aim_dots[i]
+			d.position = Vector3(0, 0, BALL_R + 0.06 + u * l)
+			var k := 1.0 - u * 0.45
+			d.scale = Vector3(k, 1, k)
+		aim_head.position = Vector3(0, 0.002, BALL_R + 0.12 + l)
+	var speed := ball.linear_velocity.length()
+	trail.global_position = ball.global_position
+	trail.emitting = speed > 1.2 and not sunk
+	if is_instance_valid(beacon):
+		var dist := Vector2(ball.global_position.x - cup.x, ball.global_position.z - cup.z).length()
+		beacon.visible = dist > 1.2 and not sunk
+		beacon_mat.albedo_color.a = 0.16 + 0.08 * sin(Time.get_ticks_msec() / 400.0)
 
 ## One finger drags the camera round the ball: sideways turns it (the aim
 ## follows), up/down tilts it. Power is set on the HUD slider and the HIT

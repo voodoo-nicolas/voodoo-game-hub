@@ -2,11 +2,14 @@ extends SceneTree
 
 ## Headless test for scripts/common/achievements.gd and its GameInfo hooks.
 ##   godot --headless --path . --script res://tools/test_achievements.gd
-## Uses a throwaway game id ("zz_ach_test") and removes its stats file, but
-## check_hub() writes user://achievements.json -- back up user data first.
+## Uses a throwaway game id ("zz_ach_test") and removes its files; puts user://achievements.json
+## back. The Auth autoload is renamed while it runs: before (audit 2026-12-15) GameInfo's cloud
+## pull wrote the zz stats file again after the test removed it (left in a real save folder since
+## 2026-12-03, its 3 badges counted in the hub) and the test's best score went to the server.
 
 const Achievements = preload("res://scripts/common/achievements.gd")
 const GameInfo = preload("res://scripts/common/game_info.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
 
 var fails := 0
 
@@ -28,6 +31,9 @@ func _run() -> void:
 	await process_frame
 	var path := "user://stats_zz_ach_test.json"
 	DirAccess.remove_absolute(path)
+	var auth := root.get_node_or_null("Auth")
+	if auth:
+		auth.name = "AuthOffForTest"   # nothing reaches the account (cloud stats, scores, awards)
 	var hub_before := FileAccess.get_file_as_string(Achievements.HUB_PATH) if FileAccess.file_exists(Achievements.HUB_PATH) else ""
 
 	# --- pure rules ---
@@ -78,9 +84,18 @@ func _run() -> void:
 
 	# --- hub-wide ---
 	var all := Achievements.all_stats()
-	ok(all.has("zz_ach_test"), "all_stats reads stats files")
-	ok(Achievements.games_played(all) >= 1, "games played counted")
-	ok(Achievements.load_hub().unlocked.has("hub_games_1"), "hub badge after the first game")
+	ok(FileAccess.file_exists(path) and not all.has("zz_ach_test"), "all_stats skips test ids (zz_...)")
+	ok(Achievements.games_played({"a": {"Wins": 1}, "b": {"_seen": 1}}) == 1, "games played = games with a real result")
+	# A save cut off mid-write leaves only the .tmp: the reads still find it (SaveUtil.read).
+	var ch_path := Achievements.challenges_path("zz_ach_cut")
+	Achievements.report("zz_ach_cut", {"id": "one", "title": "One"})
+	DirAccess.rename_absolute(ch_path, ch_path + ".tmp")
+	ok(not Achievements.report("zz_ach_cut", {"id": "one", "title": "One"}), "only the .tmp left: an earned challenge is still earned")
+	Achievements.report("zz_ach_cut", {"id": "two", "title": "Two"})
+	var cut = SaveUtil.read(ch_path)
+	ok(cut != null and cut.done.has("c_one") and cut.done.has("c_two"), "and a new one keeps the old ones")
+	for f in [ch_path, ch_path + ".tmp", path + ".tmp", Achievements.challenges_path("zz_ach_test")]:
+		DirAccess.remove_absolute(f)
 
 	DirAccess.remove_absolute(path)
 	if hub_before == "":
@@ -88,5 +103,9 @@ func _run() -> void:
 	else:
 		var f := FileAccess.open(Achievements.HUB_PATH, FileAccess.WRITE)
 		f.store_string(hub_before)
+		f.close()
+	DirAccess.remove_absolute(Achievements.HUB_PATH + ".tmp")
+	if auth:
+		auth.name = "Auth"
 	print("ACHIEVEMENTS TEST: %s (%d failure(s))" % ["PASS" if fails == 0 else "FAIL", fails])
 	quit(1 if fails else 0)

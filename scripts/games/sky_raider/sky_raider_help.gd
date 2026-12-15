@@ -14,7 +14,7 @@ const HOW := [
 	"💣 Bomb wipes every bullet off the screen and blasts every plane. You start with 2 (1 on Hard).",
 	"After about a minute the battleship arrives. Each one is tougher than the last: more armour, faster guns, and new attacks each time its armour passes a mark on its bar — streams, spirals, walls of bullets with one gap, escorts. When a red line blinks, get off it: the battleship slides over and fires a laser down it. Sink it to clear the stage.",
 	"Hard: faster and thicker fire, more islands and turrets, fewer drops, one bomb, and tougher battleships.",
-	"🔥 RELOADED: the same fight in 3D. Your fighter flies down a deep canyon lit by glowing seams, under rock arches and past floating boulders, to a synth score and an engine roar. When the battleship comes the walls sink away and you burst out over open desert under a huge ringed planet at sunrise. It has its own best score.",
+	"🔥 RELOADED: the same fight in 3D. Your jet races down a neon megacity at night: towers with lit windows, glowing signs, sky bridges overhead, traffic far below and rain. Towers rise out of the street into your path: steer round them. When the battleship comes the towers sink away and you burst out over the bay, the whole skyline on the horizon. It has its own best score.",
 	"⏸ pauses; Resume on the Home screen keeps your score, lives, bombs and guns and restarts that stage. 🎵 Music: ⚙ Options → Sound.",
 ]
 const TIPS := [

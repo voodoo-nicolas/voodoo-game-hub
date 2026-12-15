@@ -13,16 +13,20 @@ const HOW := [
 	"Two-way lines (green and yellow) have a head at each end. Tap near the end you want it to leave from.",
 	"Red stops: an arrow slides onto the stop and waits there. The stop is used up. Tap the arrow again to send it on.",
 	"Forks (orange) have several heads. Every head needs a clear way out, then the whole fork flies.",
+	"Ghost arrows (see-through violet) glide straight through other arrows: only the shape's edges matter to them.",
+	"Locked arrows (gold, with a number) stay put until that many other arrows have left the shape. The number counts down.",
+	"An arrow that bumps turns red until your next move.",
 	"↶ Undo takes back a move (not a heart). It matters with stops: a parked arrow can block others.",
 	"Helps: 👁 Safe lights up every arrow that can leave now. ✂ Remove takes away any arrow you pick.",
 	"Stars: 3 with no bump and no help, 2 with one, 1 otherwise. No timer: take your time.",
-	"The shapes grow and change as you go, and the levels never run out.",
+	"The shapes grow and change as you go: towers, rings, gates, shapes with gaps and tunnels right through. The levels never run out.",
 ]
 const TIPS := [
 	"Turn the shape all the way round before you tap: the free arrow is often on the back.",
 	"Follow the line in front of a head to the edge. Anything on it means \"not yet\".",
 	"Every level can be solved. An arrow that leaves never spoils it, so take any free one.",
 	"Watch the blue edges: a line can run round a corner and hit something on the next face.",
+	"Tunnels and gaps: an arrow on an inside wall may run into the far side. Turn the shape to look through the hole.",
 ]
 const STATS := ["Levels cleared", "Total stars", "3-star levels", "Highest level", "Arrows cleared", "Endless cleared", "Wins", "Losses"]
 ## STANDARDS §3b (1000 points per game): these counters get no tier badges.

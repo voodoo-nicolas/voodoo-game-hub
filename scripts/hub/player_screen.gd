@@ -65,7 +65,7 @@ func _build_overview(f: Dictionary) -> void:
 	card.add_child(label(str(f.get("display_name", "Player")), 36, pal.accent, true, true))
 	var hidden: bool = _overview is Dictionary and bool(_overview.get("private", false))
 	if f.has("viral_power") and not hidden:
-		card.add_child(label(tr("%s Viral Power") % Social.format_number(int(f.viral_power)), 28, null, true, true))
+		card.add_child(label(tr("%s %s Power") % [Social.format_number(int(f.viral_power)), Brand.DEVELOPER], 28, null, true, true))
 	card.add_child(label(Social.activity_text(f), 24, pal.text_dim, true, true))
 	var online: bool = bool(f.get("online", false))
 	var inv := pill(tr("🎮 Invite"), online, 26)

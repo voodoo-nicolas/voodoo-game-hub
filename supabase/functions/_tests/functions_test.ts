@@ -444,7 +444,7 @@ Deno.test("leaderboards: section gates, Voodoo IQ verification, Blitz bests, fil
     row(ME, "LOG", 1.0, 0.35, 20, 1), row(ME, "SPA", 0.8, 0.35, 20, 1), row(ME, "LIN", 0.9, 0.35, 20, 3),
     // OTHER: LOG with too few items -> provisional on the LOG board
     row(OTHER, "LOG", 2.0, 0.6, 8, 2),
-    // older than 90 days: ignored
+    // an old test still counts: boards are permanent (only pruned past 100 players)
     row(OTHER, "SPA", 2.5, 0.2, 40, 120),
   ];
   // nothing hidden: everyone with a standing is ranked by their estimate; verified marks the gates
@@ -453,7 +453,7 @@ Deno.test("leaderboards: section gates, Voodoo IQ verification, Blitz bests, fil
   assertEquals(log.rows[0].score, 100 + 15 * 2.0); // the estimate itself, not estimate - 2 SE
   assertEquals(log.provisional, []);
   assert(!JSON.stringify(log).includes(ME) && !JSON.stringify(log).includes(OTHER), "no user ids");
-  assertEquals((await call(leaderboard, db, ME, { board: "sec", sec: "SPA" })).rows.map((r: any) => r.nick), ["Nico"]);
+  assertEquals((await call(leaderboard, db, ME, { board: "sec", sec: "SPA" })).rows.map((r: any) => r.nick), ["Rival", "Nico"]);
   const viq = await call(leaderboard, db, ME, { board: "viq" });
   assertEquals(viq.rows.map((r: any) => [r.nick, r.verified]), [["Nico", true]]);
   assert(viq.rows[0].score > 100 && viq.rows[0].score < 130);

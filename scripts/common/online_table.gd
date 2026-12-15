@@ -71,9 +71,13 @@ func _ready() -> void:
 	if typeof(peek) == TYPE_DICTIONARY and str(peek.get("game", "")) == game_id \
 			and str(peek.get("code", "")).length() == OnlineRoom.TABLE_CODE_LENGTH and social.has_method("take_pending"):
 		lobby.call_deferred("auto_start", social.take_pending(game_id))
-	elif not room.is_empty():
+	elif not room.is_empty() and not _blocked_quiet():
 		lobby.rejoin_room = room
 		lobby.call_deferred("open")
+
+func _blocked_quiet() -> bool:
+	var cat = get_node_or_null("/root/Catalog")
+	return cat != null and cat.has_method("online_blocked") and cat.online_blocked()
 
 func _exit_tree() -> void:
 	if is_online() and FileAccess.file_exists(ROOM_PATH):
@@ -99,6 +103,8 @@ func _save_room() -> void:
 
 ## Host a table of up to `max_players` people; `note` describes it in the lobby.
 func host_table(max_players: int, note: String = "", min_players: int = 2) -> void:
+	if _online_blocked():
+		return
 	lobby.max_players = clampi(max_players, 2, 8)
 	lobby.min_players = clampi(min_players, 2, lobby.max_players)
 	lobby.note = note
@@ -106,8 +112,26 @@ func host_table(max_players: int, note: String = "", min_players: int = 2) -> vo
 
 ## Join a table by code (or rejoin the saved one).
 func open_lobby() -> void:
+	if _online_blocked():
+		return
 	lobby.note = ""
 	lobby.open()
+
+## Options > Safety > No online play: tables stay closed too (they skipped the check that
+## OnlineMatch.open_lobby makes; audit 2026-12-14). Says why instead of opening.
+func _online_blocked() -> bool:
+	var cat = get_node_or_null("/root/Catalog")
+	if cat == null or not cat.has_method("online_blocked") or not cat.online_blocked():
+		return false
+	var d := AcceptDialog.new()
+	d.title = tr("Online play is off")
+	d.dialog_text = tr("Options > Safety turned online play off on this device.")
+	d.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(d)
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	d.popup_centered()
+	return true
 
 func is_online() -> bool:
 	return my_player != 0

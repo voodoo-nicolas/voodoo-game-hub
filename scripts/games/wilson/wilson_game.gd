@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/wilson/intro_film.gd")
+
 ## Beached (codename wilson) in the hub: the Landing (Landing kit) and the island under it.
 ## Design: the owner's docs on Drive "viral game hub/wilson" (GDD, CRAFTING, QUESTS, DIALOGUE, KICKOFF);
 ## data: games/wilson/data/*.json; what was decided where the docs are silent: docs/wilson/DECISIONS.md.
@@ -126,6 +128,7 @@ var _rain: AudioStreamPlayer = null   # the rain / storm loop
 var auto_pause := true    # tools/shot_wilson.gd turns this off (its window loses focus)
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "wilson", "res://games/wilson/intro.ogv", 1.0)   # owner 2026-12-10: opened from the hub only
 	Orientation.lock_landscape()
 	preload("res://scripts/games/wilson/wilson_i18n.gd").install(self)
 	_load_debug()
@@ -2665,3 +2668,6 @@ func _save_game() -> void:
 	save_debug()
 	if info:
 		info.high("Most days survived", engine.day_number())
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "wilson")

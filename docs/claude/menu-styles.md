@@ -96,8 +96,8 @@ Game cfg: `const MenuStyles = preload("res://scripts/games/<id>/menu_styles.gd")
 | fastest_finger | stickers (S11) | RacingSansOne (analogous yellow/orange/red) |
 | who_am_i | bento (S10) | ConcertOne (analogous lime/green/teal) |
 | geometry_wars | split (S8) | Audiowide (complementary cyan/red; key art kept dimmed) |
-| star_runner | monument (S4) | RacingSansOne (triadic magenta/cyan/yellow; key art dimmed) |
-| sky_raider | slabs (S6) | BlackOpsOne (complementary orange/blue; key art dimmed) |
+| star_runner | carousel since 2026-12-13 (was monument S4; `star_runner_carousel.gd`) | RacingSansOne (triadic magenta/cyan/yellow; key art dimmed) |
+| sky_raider | carousel since 2026-12-13 (was slabs S6; `sky_raider_carousel.gd`) | BlackOpsOne (complementary orange/blue; key art dimmed) |
 | crypt_crawler | ghost (S1) | Creepster (analogous amber/orange/red torchlight) |
 | turned | cinema (S7) | CinzelDecorative (palette crimson/bone/moonlight blue; key art dimmed) |
 | block_drop | bento (S10) | RubikMonoOne (triadic red/yellow/blue) |
@@ -115,7 +115,7 @@ Game cfg: `const MenuStyles = preload("res://scripts/games/<id>/menu_styles.gd")
 | sky_hop | ring (S2) | Sniglet (analogous sky blue/blue/aqua) |
 | air_hockey | split (S8) | RussoOne (complementary red/cyan) |
 | barrel_climb | rail (S3) | Rye (palette rust/gold/steel blue) |
-| cannon_duel | slabs (S6) | LilitaOne (complementary red/teal) |
+| cannon_duel | carousel since 2026-12-14 (was slabs S6; `cannon_duel_carousel.gd`, live battlefield behind the Landing) | LilitaOne (complementary red/teal) |
 | mini_golf | bento (S10) | ConcertOne (analogous green/sea green/lime) |
 | pool | rail (S3) | Lobster (triadic yellow/red/blue balls) |
 | tilt_maze | cinema (S7) | Monoton (analogous violet/indigo/blue) |

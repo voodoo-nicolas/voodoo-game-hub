@@ -426,6 +426,30 @@ func _test_battles() -> void:
 	e2._open_battle("pirate", "")
 	e2.end_battle("cloaked", {"hull": 50, "used_calls": ["shadow_cloak"]})
 	check(not e2.call_ready("shadow_cloak"), "a call is gone for the rest of the run")
+	# the 3D screen's FIRE button (D-47): with `manual` on, the guns need the trigger and the target ahead
+	var e3 = _fresh(31)
+	e3._open_battle("pirate", "")
+	var b3 = B.new()
+	b3.setup(e3.battle_player(), e3.battle_enemies(), 5)
+	b3.manual = true
+	b3.aim = 0.0                       # the enemy starts to the right: dead ahead
+	for i in 90:
+		b3.tick(1.0 / 30.0, Vector2.ZERO)
+	check(b3.shots.filter(func(sh): return sh.mine).is_empty() and b3.foes[0].hull == b3.foes[0].max, "manual fire: no trigger, no shot")
+	b3.trigger = true
+	b3.aim = PI                        # nose turned away
+	var mine := 0
+	for i in 90:
+		b3.tick(1.0 / 30.0, Vector2.ZERO)
+		mine += b3.shots.filter(func(sh): return sh.mine and sh.t > 0.17).size()
+	check(mine == 0 and not b3.aimed(b3.target_foe()), "manual fire: trigger held but the target is behind, no shot")
+	for i in 240:
+		if b3.outcome != "":
+			break
+		b3.aim = (b3.target_foe().pos - b3.p.pos).angle() if not b3.target_foe().is_empty() else 0.0
+		b3.tick(1.0 / 30.0, Vector2.ZERO)
+		mine += b3.shots.filter(func(sh): return sh.mine).size()
+	check(mine > 0, "manual fire: trigger held and the nose on the target, the guns fire")
 
 func _test_launder() -> void:
 	var e = _fresh()

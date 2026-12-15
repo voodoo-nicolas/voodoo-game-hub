@@ -6,12 +6,13 @@ const ID := "knot_untie"
 const TITLE := "Knot Untie"
 const GOAL := "Untangle the ropes until every one is gone."
 const HOW := [
-	"Coloured ropes are stretched between pegs, on boards of many shapes. Ropes that cross others wobble.",
-	"Drag a rope's end to any free peg. The rope you pick up goes OVER every rope it crosses.",
-	"A rope that no other rope crosses (and that runs over no other rope's peg) is sucked away. Clear every rope to win.",
-	"Ends with a grey nail are locked and can't move: plan the other ropes around them (from level 6).",
+	"Stretchy ropes hang between pegs on boards of many shapes, woven over and under each other. They swing and bend as you move them.",
+	"Drag a rope's end to any free peg. The end you carry goes OVER every rope it passes. A rope lying on top comes off that way.",
+	"A rope that lies UNDER another can't be pulled out: while you carry its end it bends around the rope that holds it, that rope glows, and the end springs back. Move the rope on top first.",
+	"A rope that is free of every other rope (none crossing it, none hooked on it, and running over no other rope's peg) is sucked away. Clear every rope to win.",
+	"Ends with a black bolt are locked and can't move: plan the other ropes around them (from level 6).",
 	"Stars: 3 at par or fewer moves, 2 up to twice the par, 1 for any finish. ↶ takes a move back.",
-	"Helps on the bottom bar: ✂ cuts the most tangled rope, 🔓 pulls the nails out of one rope, 💡 moves one tangled end to a better peg (3 helps in all; one comes back 24 hours after the last use).",
+	"Helps on the bottom bar: ✂ cuts the most tangled rope, 🔓 pulls the bolts out of one rope, 💡 moves one tangled end to a better peg (3 helps in all; one comes back 24 hours after the last use).",
 	"▶ Levels: boards that grow bigger, busier and stranger in shape. 📅 Daily knot: one big board a day, the same for everyone.",
 	"⏸ pauses; Resume on the Landing carries on the same board.",
 ]

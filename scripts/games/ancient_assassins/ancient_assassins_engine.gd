@@ -33,10 +33,13 @@ const LEGS_R := 0.17
 const HAND_Y := 1.55
 const ZONE_MULT := {"head": 2.0, "body": 1.0, "legs": 0.6}
 ## speed m/s, gravity, wind factor, damage, ammo (-1 = unlimited).
+## "pad" (2026-12-13 audit): metres added to every hit zone for this weapon. With the wind and
+## the sideways aim gone the chakram was a weaker javelin with limited ammo; its wide ring now
+## makes it the forgiving throw (a head is twice as easy to clip), still for less damage.
 const WEAPONS := [
 	{"name": "Javelin", "speed": 22.0, "g": 9.8, "wind": 1.0, "dmg": 34, "ammo": -1},
 	{"name": "Throwing Axe", "speed": 19.0, "g": 9.8, "wind": 0.45, "dmg": 46, "ammo": 2},
-	{"name": "Chakram", "speed": 25.0, "g": 7.0, "wind": 1.6, "dmg": 26, "ammo": 3},
+	{"name": "Chakram", "speed": 25.0, "g": 7.0, "wind": 1.6, "dmg": 26, "ammo": 3, "pad": 0.12},
 ]
 ## Map styles: 0 = lagoon, 1 = ruins (columns in the way), 2 = cliffs (a rock to throw over).
 const STYLES := 3
@@ -256,7 +259,7 @@ func _hit_at(q: Vector3, s: Dictionary, wpn: Dictionary, real: bool) -> Dictiona
 		var f: Dictionary = fighters[i]
 		if absf(q.x - f.x) > 0.5 or absf(q.z - f.z) > 0.5 or (i == s.owner and s.age < 0.25) or f.hp <= 0:
 			continue
-		var zone := zone_at(i, q)
+		var zone := zone_at(i, q, float(wpn.get("pad", 0.0)))
 		if zone != "" and real and int(f.get("dodge", 0)) > 0 and _dodges(s, i, int(f.dodge)):
 			continue   # she slips it: the throw flies on through
 		if zone != "":
@@ -308,15 +311,15 @@ func _dodges(s: Dictionary, i: int, tenths: int) -> bool:
 	return bool(s[key])
 
 ## "head", "body", "legs" or "" for a point near fighter i.
-func zone_at(i: int, q: Vector3) -> String:
+func zone_at(i: int, q: Vector3, pad: float = 0.0) -> String:
 	var f: Dictionary = fighters[i]
 	var y: float = q.y - f.y
 	var d := Vector2(q.x - f.x, q.z - f.z).length()
-	if Vector2(d, y - HEAD_Y).length() <= HEAD_R:
+	if Vector2(d, y - HEAD_Y).length() <= HEAD_R + pad:
 		return "head"
-	if y >= BODY_Y[0] and y < BODY_Y[1] and d <= BODY_R:
+	if y >= BODY_Y[0] and y < BODY_Y[1] and d <= BODY_R + pad:
 		return "body"
-	if y >= 0.0 and y < BODY_Y[0] and d <= LEGS_R:
+	if y >= 0.0 and y < BODY_Y[0] and d <= LEGS_R + pad:
 		return "legs"
 	return ""
 

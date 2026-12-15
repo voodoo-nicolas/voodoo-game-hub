@@ -8,7 +8,7 @@ One controller for many games: a layout (stick / D-pad + buttons), a look (skin)
 | `pad_controller.gd` | the `Control` a game adds. Touch -> Godot actions, drawing, hit tests, `get_vector()`, `is_down()`, `set_map()`, `set_hidden()`, `set_button()`, `release_all()`, `apply_prefs()`, `step_layout()`, `step_skin()` |
 | `pad_layouts.gd` | layout catalogue as DATA (`LAYOUTS`) + `place()` -> pixel shapes. Add a layout = add a dictionary |
 | `pad_draw.gd` | looks (`SKINS`: neon, mono, outline; `ring` is game-only: `"hidden": true` keeps it out of `skin_ids()` / Options, a game sets it with `prefs_override = {"skin": "ring"}`, Turned does) + draw functions. Add a skin = add a dictionary |
-| `pad_prefs.gd` | `user://pad.json` (layout, skin, size, opacity, right_handed, floating, deadzone, dpad8, show_map) |
+| `pad_prefs.gd` | `user://pad.json` (layout, skin, size, opacity, right_handed, floating, deadzone, dpad8, show_map, show_stick, show_buttons) |
 | `pad_options.gd` | settings panel (layout cards with live previews, look, sliders, toggles). Same pattern as `sound_options.gd`; `hub.py i18n`/lint cover this folder |
 
 Layouts now: `stick_4`, `dpad_4`, `stick_2`, `dpad_2`, `stick_arc` (Evolution-style), `dual_stick` (move + aim, aim stick holds `pad_fire`), `stick_1`.
@@ -30,6 +30,12 @@ pad.set_map({"move": ["tn_left", "tn_right", "tn_up", "tn_down"], "a": ["tn_a"],
 - Sizing: `k = min(height/720, width/1280) * the player's size`: a tablet or portrait screen shrinks the pad instead of blowing it up.
 - **Opacity default 25%** (owner 2026-11-02: over a game the controller is almost transparent, always; a touched part lights up to 45%). `Prefs.VERSION` 2 drops an opacity saved before that, so phones that tried the Pad Lab get the new default. Opacity 0 = invisible but fully working (a touched part lights faintly). **Show button map** draws the hit areas and action names over the controller at full strength.
 - Guard for old apps: `ResourceLoader.exists("res://scripts/common/pad/pad_controller.gd")`, else keep the game's own controls.
+
+## STANDARDS §19a: player Controls in every Pad game (2026-12-14, owner)
+- The kit's ⚙ Options shows 🎮 Controls for **every** game whose scene holds a Pad: the controller joins group `viral_pad` (`PadController.GROUP`) and `home_kit.gd` `_game_pad()` finds it inside the game when the game has no `_pad()`. No per-game code; a game gets it with its next pack (kit copy; `tools/kit_rollout.json` `pad_controls`, done in the Dec-2026 game audit) on an app that carries the new Pad (older Pads have no group: no section). The section only appears while a Pad exists (during play, from the pause menu), not on the Landing.
+- Options: **Opacity** 0-100 % (step 5, live on the game behind), **Show joystick** / **Show buttons** (independent; hidden parts still work, a touched one lights faintly). The **pause pill always draws, at 40 % or more** (`PAUSE_MIN_ALPHA`); the info pill hides with the buttons.
+- A game's fixed choices get no control: no layout cards with `custom_layout` / `layout_override`; no Look row when `prefs_override` has `skin` (Turned's ring); no Floating toggle when it has `floating`; the 8-way toggle only with a D-pad.
+- Fixed 2026-12-14: `apply_prefs` used to save a game's `prefs_override` into the shared `pad.json` (Turned's hidden "ring" look or a shooter's floating sticks would have leaked into every other game); the saved values are now kept for those keys.
 
 ## Pad Lab (dev only, not in the catalog or manifest)
 `scenes/games/pad_lab/` + `scripts/games/pad_lab/`: a ship, targets, a live readout (stick vectors, buttons down, fingers, fps), top bar to cycle layout and look, a settings drawer between the thumbs, pause = settings, info = button map. The live APK excludes `scenes/games/*`, so the Lab never ships.
@@ -67,7 +73,7 @@ Not phone-tested. Portrait games: the Pad covers the bottom corners of Sky Raide
 `tools/templates/home_kit.gd`: `_show_options()` adds a "🎮 Controls" section (a `PadOptions` panel, one layout card per row) when the game defines `_pad() -> Control` (returns its PadController; `_game_pad()` in the kit) and `res://scripts/common/pad/pad_options.gd` exists (older apps: no section). Games without `_pad()` look unchanged. `hub.py sync` copied the kit into every game folder (112 files) and `hub.py i18n` regenerated the game translation files; **no pack was republished and no app version was bumped**: a game gets the new kit at its next pack bump, and the section only appears on apps that carry `scripts/common/pad/` (next app release). `tools/test_pad.gd` covers the hook with a fake game.
 
 ## Not built yet (say so, don't assume)
-- Pad options for players (layout / look / size / opacity in-game): built, hidden (see Adopters); owner: later. Turned is the planned first adopter (its HUD already has D-pad, A B X Y, pause, menu, missions); then Last Shift and Evolution.
+- Pad options for players: shown in every Pad game since STANDARDS §19a (2026-12-14, see above); reaches each game with its next pack. Turned is the planned first adopter (its HUD already has D-pad, A B X Y, pause, menu, missions); then Last Shift and Evolution.
 - Per-game layout memory, HUD widgets (HP/MP/XP bars, Missions chip from the mock-ups), the fantasy "gem" skin with icon buttons, sliding a thumb between face buttons, dragging parts to custom positions.
 - Universal overlay (Heather's idea): an APK-side layer that sits over any game and presses its actions. Needs a per-game `controls` map in the manifest; raw-touch games (Geometry Wars, Pool, card games) would need adapters.
 - APK side: `scripts/common/pad/`, `project.godot` (`run/main_scene.pad_lab`) changed, **no `bump-app` yet**. Packs that use the Pad need `min_build` or the `ResourceLoader.exists` fallback. Add a STANDARDS section + a `hub.py check` lint when the first game adopts it.

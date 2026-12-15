@@ -56,14 +56,17 @@ Goal: fewer buttons, no scrolling on the hub home.
 
 ### 2L. Layout D: the main menu [CURRENT since v0.43.0, 2026-11-20, owner]
 Replaces the hub home (§2 top bar + Continue card + 🎮 Games) and the Game Browser (§2a) as what the hub shows.
-Their code stays (`HUB_OLD_MENU=1` brings them back for comparison); §2 / §2a still describe that old menu.
+The Game Browser (§2a) was retired 2026-12-14 (owner; code kept in `reference/retired/hub_game_browser/`, no
+`HUB_OLD_MENU` any more); the old home view stays in hub.gd but is not built. §2 / §2a describe that old menu.
 Code: `scripts/hub/layout_d.gd` (+ `categories.gd`; tiles, the game card and the scroller are the Game Browser's
 `game_tile.gd`, `game_detail.gd`, `touch_scroll.gd`). Tests: `tools/test_layout_d.gd` (headless),
 `tools/perf_layout_d.gd` (window: switch / rotation timings), screenshots `tools/shot_layout_d.gd` → `docs/screens/hub_layout_d/`.
 - **Rail** (left, full height), top to bottom: **Profile & settings** (pinned; avatar + name, or 🔑 Sign in; opens
   Options as a layer) · divider · **Search** · **Home** · **Favorites** · divider · the categories of
   `scripts/hub/categories.gd`, in its order. A category with fewer than `MIN_GAMES_TO_SHOW` (= 6) live games is
-  hidden (Puzzle / Action / Sports at launch: intended). The selected item: tinted, accent bar on its left.
+  hidden (Puzzle / Action / Sports at launch: intended). **A game in the "In development" category (`dev`, testers
+  only) shows ONLY there** [owner 2026-12-14]: never in another list (New, Recently updated, Continue playing,
+  Favorites, the banner, search, the Multiplayer screen). `Catalog.is_dev()`; `layout_d.gd` `_listed()`. The selected item: tinted, accent bar on its left.
   Phone: icons only (long-press shows the name); tablet / PC: icon + label, rail as wide as the longest label
   (160-250 dp). Phone landscape: the list scrolls under the pinned Profile, a fade + chevron says there is more.
   **Auto-hide** [owner 2026-11-21]: 15 s (`RAIL_IDLE`) with no touch on the rail → it slides away and the games
@@ -73,7 +76,8 @@ Code: `scripts/hub/layout_d.gd` (+ `categories.gd`; tiles, the game card and the
   off it, or a tap lands on the games; owner 2026-11-21). While it is out over the games the view's title (a
   category's name, "N games") moves right so the rail never covers it. While it is away the left edge shows a glowing line that pulses, with
   ripples leaving it toward the centre every 1.2 s (`edge_hint.gd`; still line only with Reduce motion or Menu
-  animations off). **Options > Display > Side menu style**: **Auto-hide** (default, labelled "new" in its hint) or
+  animations off). [owner 2026-12-15] The ripples are wavy lines down the edge, not half circles, and the hint
+  fades out as the menu opens and back in when it closes. **Options > Display > Side menu style**: **Auto-hide** (default, labelled "new" in its hint) or
   **Always shown** (the 0.43.0 rail, never hides; `Settings.rail_fixed`). Switching back to Auto-hide: the rail goes
   3 s after Options closes, so the change shows (a dialog / Options up re-checks every 3 s). PC: the
   mouse pushed against the left edge opens it; keyboard / pad focus on the rail opens it and keeps it out.
@@ -106,8 +110,8 @@ Code: `scripts/hub/layout_d.gd` (+ `categories.gd`; tiles, the game card and the
   the first categories build in the background after Home shows; a new grid builds half a screen at once and the
   rest a few tiles per frame; tile pictures load on a worker thread, only near the screen. Rail switch to a built
   view ≈ 2-3 ms on a PC (`tools/perf_layout_d.gd`); keep a first-time category under 100 ms there.
-- **Options > Display > Games menu look**: **Standard** or **Superlite** (no image files anywhere in the hub).
-  Sliding / Grid only exist with `HUB_OLD_MENU=1`.
+- **Options > Display > Games menu look**: **Standard** or **Superlite** (code-drawn logos and teasers instead of pictures, each logo drawn once into a cached picture, `GameArt.logo_texture`; a game with no drawn logo shows its real tile and preview pictures [owner 2026-12-15]).
+  (Sliding / Grid belonged to the retired Game Browser.)
 - **Manifest fields** (since 0.43; older apps ignore them and keep reading the old `categories` groups):
   per game `"category"` (one id of `categories.gd`; missing = Arcade + a check warning), `"tags"` (lowercase
   words: `multiplayer`, `online`, `offline`, `quick`, `original`...), `"added"` (YYYY-MM-DD, from git history for the
@@ -121,12 +125,12 @@ Code: `scripts/hub/layout_d.gd` (+ `categories.gd`; tiles, the game card and the
   Never played · Downloaded · Favorites · New.
 - Sort: A–Z · Recently played · Rating · Newest.
 - Ratings: show stars only for well-rated games; **never surface which game is rated worst**.
-- Tile: landing art thumbnail, title, mode icons, downloaded/size badge, trial-days/owned badge (from `store.gd`).
+- Tile: landing art thumbnail, title, mode icons (Options > Display > Game mode icons hides them; owner 2026-12-15), downloaded/size badge, trial-days/owned badge (from `store.gd`).
 - Drinking Games category is **archived** (hidden everywhere; see `HUB_V2_PLAN.md` §6; 8 games, incl. Spin the Bottle
   and Would You Rather). No live game may reference alcohol, **except Turned** (owner decision 2026-10-23): alcohol may appear there only as a story location (a bar) and never promoted. Turned's manifest `content.descriptors` must then include `alcohol_reference` and the Play/IARC answers must match (`python tools/rating_report.py`).
   **Why the rule exists (owner, 2026-10-26):** the Drinking Games made drinking the *consequence* of play, almost obliging the player to drink. That is what is banned: drinking as a mechanic, penalty, reward, dare or goal; text or art that urges anyone to drink or to drink heavily; alcohol brands or labels; marketing built on drinking. **Incidental scenery is fine:** a plain glass with an amber drink on a casino or lounge table is just a prop, it tells nobody to drink (e.g. the Poker revamp art). Keep such props in the background, never a feature, never labelled, never tied to gameplay. Follow local laws, be smart, be responsible. If a prop makes a game's rating questionable, run `python tools/rating_report.py` and tell the owner.
 
-**Game Browser look (since v0.37; the old accordion list is retired).** Options > Games menu look: **Sliding** (default) or **Grid**. Both: full-screen art, `← Hub` top-left, 🔍 + Filtros, Continuar jugando first (ONLY the last game played; hidden when empty), ★ Favoritos second, then every manifest category with its count, in alphabetical order of the name shown (Spanish names sort in Spanish, "In development" last; `Categories.ids()`, since 2026-11-30). *Sliding*: a category bar and ONE strip of 16:9 tiles at the bottom (‹ › arrows in landscape, drag + momentum + snap, wheel, edge fades, next tile peeks). Opening Games shows the hub landing art; choosing a category crossfades the background to that category's art (`media/hub/categories`); selecting a game NEVER changes the background. *Grid*: every game in a grid divided by category. Tap a tile = detail (title + ★ favourite toggle, the version line under the title (`Catalog.version_text`: "Version N", or the newer version waiting and how to get it; since 2026-10-25), category · age, description, mode badges, ✕ Back, ▶ Play, the game's picture at the right; a card over the grid in Grid look); tap again or ▶ Play opens the game; long-press = favourite; Android back closes Filtros, then the detail, then leaves. Search/Filtros results: a "Results" tab / heading. [2026-11-13] Third look **Superlite** (`hub_layout = "lite"`): the Grid with no image files anywhere in the hub (code-drawn logos, gradients and mist only). Grid category headings fold / unfold on tap. Sliding rows: portrait bar + tiles x1.25; landscape bar text x1.15, tiles x1.05. A locked game (age bracket or Options > Safety) stays listed, greyed out under a drawn padlock, and can't be opened. The hub screens follow the sensor (`Orientation.lock_sensor()`): landscape = text over a left gradient; portrait = text above the bars. A downloaded game with a newer published pack shows 🔄 on its tile. Tile picture order: manifest `tile_art` (real art) > the game's code-drawn logo on its category-colour gradient (`scripts/common/game_art.gd`, since 2026-10-13) > `media/hub/game_art/<id>/tile.webp` placeholder (320x180; `hero.webp` is no longer used) > emoji on the gradient. The enlarged picture in the detail view is the manifest `hero_art` picture when the game has one (the owner's 16:9 preview art in `media/hub/game_art/<id>/hero.webp`, rounded frame, cover-cropped; since 2026-11-05), else the code-drawn teaser (`GameArt.draw_teaser`); no teaser = the bare logo/emoji on a transparent box. Optional manifest `desc` / `desc_es`. Code: `scripts/hub/netflix_browser.gd` (+ category_bar, game_strip, game_tile, game_detail, touch_scroll, hub_art, hub_look).
+**[RETIRED 2026-12-14: replaced by Layout D §2L; code in `reference/retired/hub_game_browser/`]** **Game Browser look (since v0.37; the old accordion list is retired).** Options > Games menu look: **Sliding** (default) or **Grid**. Both: full-screen art, `← Hub` top-left, 🔍 + Filtros, Continuar jugando first (ONLY the last game played; hidden when empty), ★ Favoritos second, then every manifest category with its count, in alphabetical order of the name shown (Spanish names sort in Spanish, "In development" last; `Categories.ids()`, since 2026-11-30). *Sliding*: a category bar and ONE strip of 16:9 tiles at the bottom (‹ › arrows in landscape, drag + momentum + snap, wheel, edge fades, next tile peeks). Opening Games shows the hub landing art; choosing a category crossfades the background to that category's art (`media/hub/categories`); selecting a game NEVER changes the background. *Grid*: every game in a grid divided by category. Tap a tile = detail (title + ★ favourite toggle, the version line under the title (`Catalog.version_text`: "Version N", or the newer version waiting and how to get it; since 2026-10-25), category · age, description, mode badges, ✕ Back, ▶ Play, the game's picture at the right; a card over the grid in Grid look); tap again or ▶ Play opens the game; long-press = favourite; Android back closes Filtros, then the detail, then leaves. Search/Filtros results: a "Results" tab / heading. [2026-11-13] Third look **Superlite** (`hub_layout = "lite"`): the Grid with no image files anywhere in the hub (code-drawn logos, gradients and mist only). Grid category headings fold / unfold on tap. Sliding rows: portrait bar + tiles x1.25; landscape bar text x1.15, tiles x1.05. A locked game (age bracket or Options > Safety) stays listed, greyed out under a drawn padlock, and can't be opened. The hub screens follow the sensor (`Orientation.lock_sensor()`): landscape = text over a left gradient; portrait = text above the bars. A downloaded game with a newer published pack shows 🔄 on its tile. Tile picture order: manifest `tile_art` (real art) > the game's code-drawn logo on its category-colour gradient (`scripts/common/game_art.gd`, since 2026-10-13) > `media/hub/game_art/<id>/tile.webp` placeholder (320x180; `hero.webp` is no longer used) > emoji on the gradient. The enlarged picture in the detail view is the manifest `hero_art` picture when the game has one (the owner's 16:9 preview art in `media/hub/game_art/<id>/hero.webp`, rounded frame, cover-cropped; since 2026-11-05), else the code-drawn teaser (`GameArt.draw_teaser`); no teaser = the bare logo/emoji on a transparent box. Optional manifest `desc` / `desc_es`. Code: `scripts/hub/netflix_browser.gd` (+ category_bar, game_strip, game_tile, game_detail, touch_scroll, hub_art, hub_look).
 
 ### 2b. Profile [CURRENT since v0.30.0 — ownership waits for the store; Delete account needs docs/delete_my_account.sql run once]
 Nickname, avatar, hub-wide stats (games played, time, wins), achievements across all games, ownership /
@@ -154,6 +158,15 @@ version, device and the log tail; nothing is uploaded; Game ratings explained, H
 also keeps Skull mode off), gambling, horror, violence (manifest `content.descriptors` + ids), no online play
 (no lobby, invites or Friends), hide other players' names on leaderboards. Permissions are asked only by the
 game that needs them (camera in Trace It), never at hub start.
+**Safety lock** [NEW 2026-12-14, owner]. Options ▸ Safety offers 🔒 **Lock with a PIN** (4 digits, typed twice; off by
+default). While locked: turning any Safety switch **off** or raising the age limit asks for the PIN; turning switches **on**
+or lowering the limit never asks (tightening is always allowed); turning the lock off asks too. Skull mode stays off while
+"Hide the occult" is on, and the section shows "🔒 Locked". After 5 wrong PINs the next try waits 1 minute. **Forgot PIN:**
+a grown-up check (a number written in words, typed in digits) clears the PIN and leaves every Safety setting as it is;
+clearing the app's data also clears it. The PIN stays on this device only (`settings.json`, salted SHA-256, never the
+digits), not on the account, never sent. It is no promise of child safety: no "parental control" wording in the store
+listing. Built in `settings.gd` (`set_safety_pin` / `check_safety_pin` / `safety_loosens`) + `scripts/hub/safety_pin.gd`;
+test `tools/test_settings.gd`. Hub-side only: ships with the app, packs need nothing.
 
 ## 3. Game Landing page [NEW — replaces "Home screen per game"]
 **[CHANGED 2026-12-07, owner — menu overhaul; overrides the older lines below where they disagree]**
@@ -182,6 +195,7 @@ Contents (show only what applies to the game):
 - [NEW 2026-11-20, owner] A **minimal Landing**: only Resume / the one way to play / ⚙ Options / ← Hub on screen; 🏆 🏅 📊 ❓
   move to the top of ⚙ Options ("More"), one tap deeper (the style's `options()` hook). First: Beached (`wilson_landing.gd`).
 - **Resume** (only if a save exists) · **Quick Play** (last-used mode + difficulty).
+  A game whose save is one lasting world rather than a paused round may call the line **Continue** (cfg `"resume_label"`; owner 2026-12-13, Stonewater). Everything else about it stays the same.
   [NEW 2026-10-14] A game where starting a new game deletes the save (story games: Last Shift) sets kit
   `"quick_with_save": false`: no Quick Play while Resume shows (Resume is the 1-tap then, N6), so one wrong tap
   can't throw away a long run.
@@ -207,7 +221,8 @@ Contents (show only what applies to the game):
 
 **Menu review [ADDED 2026-12-07]** (menu-redesign skill §6-§7a): a redesigned menu is reviewed on its contact sheet. Measured
 layout blockers come first and are fixed before any reviewer round: MENU007 text that does not fit its box, MENU008
-tap targets under 48 dp, MENU009 overlapping buttons, MENU010 a title under 4.5% of the screen height (`hub.py
+tap targets under 48 dp, MENU009 overlapping buttons, MENU010 a title under 4.5% of the screen height (a title
+picture counts when it is a TextureRect named `TitleArt`, at 0.7 of its height [2026-12-14]) (`hub.py
 contact-sheet` prints them; `check` warns). Then at most 2 independent review rounds; a screen passes with no
 blockers; leftover nits go to the owner. Carousel menus build on the shared `menu_carousel.gd` (docs/claude/menu-carousel.md). Tiers [ADDED 2026-12-08]: simple games
 use the stock carousel (no bespoke screens, one review round); only flagship games get bespoke screens (skill §6 step 0).
@@ -298,7 +313,7 @@ them too, but editing them changes the global value. Per-game items are stored p
 | Text size (1.0–1.4) | Global | `Settings.content_scale_factor` |
 | Rotate screen, keep screen on | Global | |
 | Notifications (invites) | Global | |
-| **On-screen controller** (layout, look, size, opacity, handedness) | Global (`user://pad.json`) | Only for games on the shared Pad (`scripts/common/pad/`, `docs/claude/pad.md`). The game defines `_pad()`; the kit's Options then shows "🎮 Controls" (no game does yet: owner 2026-10-29, options later). Default layout stick + 4 buttons, shooters twin sticks, no D-pad. [NEW 2026-10-23] |
+| **On-screen controller** (layout, look, size, opacity, handedness) | Global (`user://pad.json`) | Only for games on the shared Pad (`scripts/common/pad/`, `docs/claude/pad.md`). The kit's Options shows "🎮 Controls" for every game with a Pad in its scene (group `viral_pad`; `_pad()` still overrides), with opacity, Show joystick / Show buttons (§19a, 2026-12-14). Default layout stick + 4 buttons, shooters twin sticks, no D-pad. [NEW 2026-10-23] |
 | **Skin: Classic / Voodoo** | Per game; **default = Classic** (global "Voodoo mode" switch can flip all games) | §9 |
 | **Default difficulty / mode** | Per game | feeds Quick Play |
 | Game-specific toggles (hints, timer, auto-complete…) | Per game | declared by the game: kit `"options"` adds the game's own section to ⚙ Options (after Look) [NEW 2026-10-24; first: Chess's Show on/off per info panel, all on by default] |
@@ -316,6 +331,9 @@ Every game ships two skins when feasible. **Classic mode is the default**; Skull
 game's traditional colours (it does not follow the app's light/dark theme; only menus do).
 - [NEW 2026-10-29, owner] **Display names: "Classic mode" and "Skull mode".** Skull mode = the neon colours, skulls and
   other effects added in. Code id stays `voodoo` (saves and manifests use it; renaming needs owner OK).
+- [NEW 2026-12-15, owner] **Games without a Skull mode**: a game whose own look already is skulls and bones all the
+  way through ships one look and no Skull mode. Listed with the owner's reason in `hub.py` `NO_SKULL_MODE` (`todo`
+  stops asking). First: DEATH ("skull mode is not necessary. its all skull mode!").
 - **Classic mode**: the normal classic visual theme, the game's traditional look (e.g. Solitaire = red/blue card backs, white faces, green felt).
 - **Skull mode**: neon on near-black, per `reference/art/ART_STYLE.md`; pieces → skulls/bones, card backs →
   voodoo doll, accents → owner-provided **Lips** motif (`media/common/art/lips.*`, pending delivery).
@@ -391,6 +409,11 @@ Rules:
   Rolling, domain-warped hills over broad highlands and basins, full 0..1 height range; `max_slope` keeps every hill
   crossable, `remap_shares` keeps a game's share of water / walls fixed. Games pass their own knobs; never fork the
   generator into a game. Users: Thrust (hover_duel), Wolf Pack. Test: `tools/test_terrain_gen.gd`.
+  [2026-12-12, owner: "make that terrain generator better"] More tools, all off by default so older maps do not
+  change: `island` (coasts), `terrace` (plateaus), `fit(h, pins)` (bends the hills through a hand-drawn map: sea
+  low, cliffs high, village flat), `flow(h)` (where rain gathers: streams, damp ground), `scatter(h, ...)` (trees /
+  rocks / flowers in natural clumps by height, slope and a mask). A game with drawn maps keeps its own art and
+  takes hills, damp ground and scatter spots from the generator (Hesperia: `game/ground.gd`).
 - ~~[NEW 2026-10-07, owner] **Every game's music comes from the hub's shared library** (APK autoload `Music`,
   `scripts/common/music.gd`; CLAUDE.md "Music library"): a game picks a style (calm / lively / techno) and a track
   number, it never synthesizes or ships its own music. Real tracks are added to the library
@@ -574,3 +597,39 @@ fits the game. Purpose: bring players back daily, without ads.
 - 80 % alert: level games call `report_completion(done, total)`; the owner reads
   `public.completion_alerts` (migration 20261124000000). Adventure / story games (Turned, Beached, The
   Runner, Stonewater, Voyage of Aeneas, Adventure modes) don't report.
+
+## 19. Owner additions, Dec 2026 [NEW 2026-12-14, owner]
+### 19a. Controls: opacity and hide
+- Every game on the shared Pad (`scripts/common/pad/`) shows 🎮 Controls in ⚙ Options (§7 row "On-screen controller"; this
+  replaces "no game does yet"). It has: **UI opacity** slider 0-100 % (step 5, live preview), **Show joystick** on/off and
+  **Show buttons** on/off, set independently. Global, stored in `user://pad.json`.
+- Hidden or 0 % controls still work (touch zones stay live; keyboard / gamepad on PC keep working). The pause button is never
+  hidden and never below 40 % opacity.
+- Games with their own on-screen buttons (not the Pad) offer the same opacity slider when they are touched; moving them to the Pad
+  is preferred (§16).
+### 19b. Landing footer
+- The Landing kit draws one small footer at the bottom of every game's Landing, inside the safe area, low contrast, never over a
+  button: the small Viral skull logo (`res://media/hub/brand/viral_skull_gray.png`, a copy of `D:/Dev/hub/skull icon gray
+  transparent.png`, ~28 dp tall), the age rating ("Ages 12+" from manifest `content.min_age`, the hub's own rating), the version
+  ("v" + the installed pack's version) and the month-year the game was added (manifest `"added"`, shown as e.g. "Oct 2026"; EN/ES
+  month names). No separate `rating` / `created` fields (2026-12-14: the manifest already holds both, and older apps' Catalog
+  passes `min_age` / `added` but would drop new keys).
+- Missing `content.min_age` or `added` = that part is left out; `hub.py check` warns.
+- Built once in the kit (`make_footer()`, template + `hub.py sync`), never per game. Stack Landings: the last line of the stack.
+  Every styled Landing (menu styles, carousel, orbs/list, a game's own style): floating at the bottom, in the first spot clear of
+  buttons. Each game gets it with its next pack (`tools/kit_rollout.json` `landing_footer`, done in the Dec-2026 game audit);
+  games with their own earlier footer move to the kit's then.
+### 19c. PC hub fit
+- On the PC build every screen (hub, Landing, setup, play, pause, results) fits the window at 16:9, 16:10, 21:9 and a portrait
+  window: nothing clipped or stretched, extra space filled with the game's background, not black bars.
+- Mouse hover state on every button; Esc = Android back (N4): built app-wide 2026-12-15 (`Settings._unhandled_input` sends
+  the back notification for an Esc nobody used; skips the hub and the games that read Esc themselves, `ESC_OWN_GAMES`). Check with `tools/test_pc_overlay.gd` at 1280x720, 1920x1080
+  and 720x1280.
+### 19d. Skull-mode logo toggle
+- The animated "Skull Mode" badge on the Landing of games with the Voodoo/Reloaded skin: one click/tap toggles Skull mode for
+  THAT game at once, the same per-game pick as ⚙ Options ▸ Look (§9): the game's `_set_skin()` / `_set_voodoo()`, no scene
+  reload. A short animation and sound confirm it; the badge shows its state (lit = on). The app-wide switch stays in hub
+  Options ("💀 Skull mode", the default for games with no pick of their own); the hub shows no skull logo to tap.
+  [CHANGED 2026-12-14, owner: was app-wide `Voodoo.set_on()`; built in `home_kit.gd` `_SkullBadge`.]
+- When ⚙ Options ▸ Safety ▸ occult is on, the logo is hidden (Skull mode stays off).
+

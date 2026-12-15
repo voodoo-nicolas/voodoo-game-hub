@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/ball_run/intro_film.gd")
+
 ## Ball Run: roll a glowing ball along an endless 3D neon road through a megacity
 ## at night; steer, tap to jump, dodge saws and lasers, grab boosts, shields and
 ## gems; spend the gems in the Shop on new balls. Own design (2026-11-30), reworked
@@ -95,8 +97,35 @@ var view_box: SubViewportContainer
 var score_label: Label
 var coin_label: Label
 var end_dialog: Control
+var continue_btn: Button
+var resumed := false          # this run carried on from a checkpoint (Games played counts once)
+var gems_paid := 0            # gems already paid into the wallet this run (a checkpoint keeps the count)
+# First-meeting tips (owner 2026-12-12: "do you just avoid the ball? or jump the red?"):
+# the first TIP_TIMES times each kind of hazard comes up, a line says what to do.
+const TIP_TIMES := 2
+const TIPS_FOR := {
+	"block": "Blocks: go round or jump",
+	"saw": "Saw: dodge the spinning blade",
+	"laser": "Laser: jump over it",
+	"slow": "Speed trap: go round",
+	"gate": "Gate: roll over its orb first",
+	"gap": "Gap: tap to jump",
+}
+var tips_shown := {}          # kind -> times shown (this session)
+var tips_ids := {}            # object ids already announced
+# Testing panel (owner 2026-12-12: "give me an F9 function to enable god mode / dev options"):
+# F9, or 5 quick taps on the distance at the top. Any use marks the run DEV: no records,
+# stats or coins from it.
+const DEV_PIECES := ["loop", "loop2", "twist", "twist2", "cork", "helix", "bend", "sbend", "gap", "jump", "hill", "curve"]
+var dev_panel: Control
+var dev_god_btn: Button
+var dev_speed_btn: Button
+var dev_speed := 1.0
+var dev_taps := 0
+var dev_tap_t := 0.0
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "ball_run", "res://games/ball_run/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/ball_run/ball_run_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = BrEngine.new()
@@ -123,7 +152,10 @@ func _build_ui() -> void:
 	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_2X
+	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
+	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
+	var msaa_gpu := RenderingServer.get_video_adapter_name()
+	vp.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
 	view_box.add_child(vp)
 	world = World.new()
 	vp.add_child(world)
@@ -157,6 +189,8 @@ func _build_ui() -> void:
 	score_label.add_theme_constant_override("outline_size", 6)
 	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_label.mouse_filter = Control.MOUSE_FILTER_STOP   # 5 quick taps open the testing panel
+	score_label.gui_input.connect(_on_score_input)
 	bar.add_child(score_label)
 	coin_label = Label.new()
 	coin_label.add_theme_font_size_override("font_size", 28)
@@ -168,11 +202,17 @@ func _build_ui() -> void:
 	bar.add_child(coin_label)
 
 	end_dialog = UI.build_dialog("", [
+		# Owner 2026-12-12: "checkpoints to continue where you die". Text and visibility set at the end of a run.
+		{"text": "▶", "action": _continue_run},
 		{"text": tr("Run again"), "action": _new_run},
 		{"text": tr("🛒 Shop"), "action": _open_shop},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	for b in (end_dialog.get_meta("message_label") as Control).get_parent().get_children():
+		if b is Button:
+			continue_btn = b
+			break
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -215,6 +255,7 @@ func _build_ui() -> void:
 	add_child(home)
 	if info:
 		add_child(info)
+	_build_dev_panel()
 	var drawer := SettingsDrawer.new()
 	drawer.set("default_frac", 0.05)
 	add_child(drawer)
@@ -228,13 +269,40 @@ func _start(d: int) -> void:
 
 func _new_run() -> void:
 	engine.reset(0, diff)
-	world.snap_camera()
+	if dev_speed != 1.0:
+		engine.cheated = true   # the testing panel's game speed is still on
+	# world.snap_camera()
+	world.reset_road()
+	resumed = false
+	gems_paid = 0
 	started = true
 	shield = false
 	lives = LIVES
 	last_reward = 0
 	popup = ""
+	tips_ids.clear()
 	end_dialog.visible = false
+	_update()
+
+## After the last life: roll on from the last checkpoint, with 3 fresh lives and that
+## checkpoint's distance and score (gems already paid stay paid).
+func _continue_run() -> void:
+	if engine.checkpoint.is_empty():
+		_new_run()
+		return
+	gems_paid = engine.gems
+	var dev_run: bool = engine.cheated or dev_speed != 1.0
+	engine.resume(engine.checkpoint)
+	engine.cheated = engine.cheated or dev_run
+	gems_paid = mini(gems_paid, engine.gems)
+	world.reset_road()
+	resumed = true
+	started = true
+	shield = false
+	lives = LIVES
+	last_reward = 0
+	end_dialog.visible = false
+	_pop(tr("Checkpoint %d m") % int(engine.dist))
 	_update()
 
 func _help_shield() -> void:
@@ -246,8 +314,9 @@ func _help_magnet() -> void:
 	_pop(tr("🧲 Magnet"))
 
 func _update() -> void:
-	score_label.text = "%d m" % int(engine.dist)
-	coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (engine.gems if started else 0))
+	score_label.text = "%d m" % int(engine.dist) + ("  DEV" if engine.cheated else "")
+	# coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (engine.gems if started else 0))
+	coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (maxi(0, engine.gems - gems_paid) if started else 0))
 
 func _pop(t: String) -> void:
 	popup = t
@@ -267,8 +336,10 @@ func _process(delta: float) -> void:
 			k += 1.0
 		if k != 0.0:
 			engine.steer(engine.x + k * dt * 2.4)
-		for e in engine.step(dt):
+		# for e in engine.step(dt):
+		for e in engine.step(dt * dev_speed):
 			_on_event(e)
+		_tick_tips()
 		if engine.over:
 			if shield:
 				shield = false
@@ -297,7 +368,15 @@ func _on_event(e: String) -> void:
 	match e:
 		"zone":
 			_lib("reward/powerup", -6.0)
-			_pop(tr(engine.zone_name()))
+			# _pop(tr(engine.zone_name()))
+			_pop(tr("Level %d") % engine.level() + " · " + tr(engine.zone_name()))
+			popup_t = 2.0
+		"checkpoint":
+			if is_zero_approx(fmod(float(engine.checkpoint.dist), BrEngine.ZONE_LEN)):
+				return   # a level starts here: its own line is already up
+			_lib("reward/powerup", -4.0)
+			_flash(Color(0.3, 1.0, 0.5), 0.3)
+			_pop(tr("Checkpoint %d m") % int(engine.checkpoint.dist))
 		"gem":
 			_lib("reward/coin_short", -6.0)
 		"orb":
@@ -312,7 +391,8 @@ func _on_event(e: String) -> void:
 			_pop(tr("⚡ Boost!"))
 		"slow":
 			_lib("scifi/slime")
-			_flash(Color(1, 0.1, 0.2), 0.35)
+			# _flash(Color(1, 0.1, 0.2), 0.35)
+			_flash(World.SLOW_COL, 0.35)   # speed traps are lime now, not red
 			_pop(tr("Speed trap!"))
 		"shield":
 			_lib("reward/powerup")
@@ -348,19 +428,36 @@ func _game_over() -> void:
 		_lib("scifi/explosion_crunch")
 	_flash(Color(1, 0.3, 0.2), 0.6)
 	var d := int(engine.dist)
-	_pay(engine.gems)
+	# _pay(engine.gems)
+	var fresh: int = maxi(0, engine.gems - gems_paid)   # a checkpoint restart keeps the gems paid before
+	if engine.cheated:
+		fresh = 0   # testing panel used: nothing is earned
+	_pay(fresh)
+	gems_paid = engine.gems
 	var msg := tr("You rolled %d m") % d + "\n" + tr("Gems: %d") % engine.gems + " · " + tr("Gates: %d") % engine.gates_passed
-	if info:
-		info.add("Games played")
-		info.add("Gems collected", engine.gems)
+	if engine.cheated:
+		msg += "\n" + tr("Testing panel used: this run doesn't count.")
+	elif info:
+		if not resumed:
+			info.add("Games played")
+		# info.add("Gems collected", engine.gems)
+		info.add("Gems collected", fresh)
 		info.add("Gates passed", engine.gates_passed)
 		# info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())  # [2026-12-02] one mode now
-		info.high("Best score", engine.score())
-		if info.high("Best distance", d):
-			msg += "\n" + tr("New best!")
-			info.celebrate(tr("New best!"))
+		# Owner 2026-12-12: "best distance is ONE life" -- a run that used Continue sets no records.
+		if resumed:
+			msg += "\n" + tr("Continued runs don't count for records.")
+		else:
+			info.high("Best score", engine.score())
+			if info.high("Best distance", d):
+				msg += "\n" + tr("New best!")
+				info.celebrate(tr("New best!"))
 	msg += "\n" + tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
 	end_dialog.get_meta("message_label").text = msg
+	if continue_btn:
+		continue_btn.visible = not engine.checkpoint.is_empty()
+		if continue_btn.visible:
+			continue_btn.text = "▶  " + tr("Continue from %d m") % int(engine.checkpoint.dist)
 	var t := create_tween()
 	t.tween_interval(0.9)
 	t.tween_callback(_show_end)
@@ -394,11 +491,151 @@ func _jump() -> void:
 		_lib("scifi/laser_retro", -8.0)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+		_toggle_dev()
+		return
 	if not started:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_SPACE, KEY_UP, KEY_W]:
 			_jump()
+
+# ---------- first-meeting tips ----------
+
+func _tick_tips() -> void:
+	var reach: float = engine.speed * 1.6
+	if engine.kind_at(engine.s + reach) == BrEngine.GAP and engine.kind_at(engine.s) == BrEngine.SURF and engine.on_ground():
+		_tip("gap", -int(engine.s / 30.0) - 1)
+	for o in engine.objects:
+		var dz: float = float(o.s) - engine.s
+		if dz > reach:
+			break
+		if dz < 4.0 or o.hit or not TIPS_FOR.has(str(o.k)):
+			continue
+		_tip(str(o.k), int(o.id))
+
+func _tip(kind: String, id: int) -> void:
+	if tips_ids.has(id) or int(tips_shown.get(kind, 0)) >= TIP_TIMES:
+		return
+	if popup_t > 0.4:
+		return   # another line is still up: this one waits for its next turn
+	tips_ids[id] = true
+	tips_shown[kind] = int(tips_shown.get(kind, 0)) + 1
+	popup = tr(TIPS_FOR[kind])
+	popup_t = 1.8
+
+# ---------- testing panel (F9) ----------
+
+func _on_score_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		dev_taps = dev_taps + 1 if clock - dev_tap_t < 0.5 else 1
+		dev_tap_t = clock
+		if dev_taps >= 5:
+			dev_taps = 0
+			_toggle_dev()
+
+func _toggle_dev() -> void:
+	dev_panel.visible = not dev_panel.visible
+	_dev_refresh()
+
+func _build_dev_panel() -> void:
+	dev_panel = PanelContainer.new()
+	dev_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.03, 0.08, 0.88)
+	sb.border_color = TEAL
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(10)
+	dev_panel.add_theme_stylebox_override("panel", sb)
+	add_child(dev_panel)
+	dev_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	dev_panel.position = Vector2(12, 190)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	dev_panel.add_child(col)
+	var head := Label.new()
+	head.text = "DEV (F9)"
+	head.add_theme_color_override("font_color", TEAL)
+	head.add_theme_font_size_override("font_size", 20)
+	col.add_child(head)
+	dev_god_btn = _dev_button(col, "", _dev_god)
+	dev_speed_btn = _dev_button(col, "", _dev_speed)
+	_dev_button(col, "+250 m", _dev_skip.bind(250.0))
+	_dev_button(col, "Next level", _dev_skip.bind(-1.0))
+	_dev_button(col, "Heal + 3 lives", _dev_heal)
+	_dev_button(col, "Boost", _dev_power.bind("boost"))
+	_dev_button(col, "Shield", _dev_power.bind("shield"))
+	var lab := Label.new()
+	lab.text = "Build next:"
+	lab.add_theme_font_size_override("font_size", 18)
+	col.add_child(lab)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	col.add_child(grid)
+	for pk in DEV_PIECES:
+		_dev_button(grid, pk, _dev_piece.bind(pk))
+	_dev_button(col, "Close", _toggle_dev)
+
+func _dev_button(parent: Control, text_: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text_
+	b.add_theme_font_size_override("font_size", 18)
+	b.custom_minimum_size = Vector2(104, 40)
+	b.focus_mode = Control.FOCUS_NONE   # Space must keep jumping, not press the last button
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+func _dev_refresh() -> void:
+	dev_god_btn.text = "God mode: " + ("ON" if engine.god else "off")
+	dev_speed_btn.text = "Game speed: x%s" % str(dev_speed)
+	_update()
+
+func _dev_god() -> void:
+	engine.god = not engine.god
+	engine.cheated = true
+	_dev_refresh()
+
+func _dev_speed() -> void:
+	dev_speed = {1.0: 0.5, 0.5: 0.25, 0.25: 2.0, 2.0: 1.0}.get(dev_speed, 1.0)
+	engine.cheated = true
+	_dev_refresh()
+
+## +metres, or to the start of the next district when `by` < 0.
+func _dev_skip(by: float) -> void:
+	if not started:
+		return
+	var to: float = engine.dist + by
+	if by < 0.0:
+		to = (floorf(engine.dist / BrEngine.ZONE_LEN) + 1.0) * BrEngine.ZONE_LEN
+	engine.dev_warp(to)
+	world.reset_road()
+	_pop(tr("Level %d") % engine.level() + " · " + tr(engine.zone_name()))
+	_dev_refresh()
+
+func _dev_heal() -> void:
+	engine.hp = BrEngine.HP_MAX
+	engine.cheated = true
+	lives = LIVES
+	_dev_refresh()
+
+func _dev_power(k: String) -> void:
+	engine.cheated = true
+	if k == "boost":
+		engine.boost_t = BrEngine.BOOST_T * 3.0
+	else:
+		engine.shield_t = BrEngine.SHIELD_T * 3.0
+	_dev_refresh()
+
+func _dev_piece(k: String) -> void:
+	if not started:
+		return
+	engine.dev_piece(k)
+	world.reset_road()
+	_dev_refresh()
 
 # ---------- overlay: rain, bats, flashes, HUD extras ----------
 
@@ -507,7 +744,8 @@ func _draw_powerups(s: Vector2) -> void:
 	if engine.magnet_t > 0.0:
 		items.append(["🧲", minf(1.0, engine.magnet_t / BrEngine.MAGNET_T), HomeKit.GOLD])
 	if engine.slow_t > 0.0:
-		items.append(["🐌", engine.slow_t / BrEngine.SLOW_T, Color(1, 0.25, 0.3)])
+		# items.append(["🐌", engine.slow_t / BrEngine.SLOW_T, Color(1, 0.25, 0.3)])
+		items.append(["🐌", engine.slow_t / BrEngine.SLOW_T, World.SLOW_COL])
 	if shield:
 		items.append(["🛡+", 1.0, Color.WHITE])
 	if engine.color >= 0:
@@ -798,3 +1036,6 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(style, self, 0, 1.5)
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "ball_run")

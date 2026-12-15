@@ -188,8 +188,8 @@
   "es": "Hablar"
  },
  "slice_end": {
-  "en": "End of the vertical slice. Thank you for playing!",
-  "es": "Fin del avance. ¡Gracias por jugar!"
+  "en": "Seal I is yours. The Pythia waits in the west... End of this chapter. Halcyon's folk may still need you: check your quest log.",
+  "es": "El Sello I es tuyo. La Pitia espera en el oeste... Fin de este capítulo. La gente de Halcyon aún puede necesitarte: mira tu diario."
  },
  "obol": {
   "en": "Obols",
@@ -362,5 +362,49 @@
  "name.m03": {
   "en": "The Hydra of Lerna",
   "es": "La Hidra de Lerna"
+ },
+ "name.s02": {
+  "en": "Mended Nets",
+  "es": "Redes remendadas"
+ },
+ "name.s03": {
+  "en": "The Toy Trireme",
+  "es": "El trirreme de juguete"
+ },
+ "name.s04": {
+  "en": "Nonna's Remedy",
+  "es": "El remedio de Nonna"
+ },
+ "name.s05": {
+  "en": "Frogs on the Road",
+  "es": "Ranas en el camino"
+ },
+ "name.s06": {
+  "en": "Laurel Leaves",
+  "es": "Hojas de laurel"
+ },
+ "name.s07": {
+  "en": "Mercator's Courier",
+  "es": "El mensajero de Mercator"
+ },
+ "name.s08": {
+  "en": "The Gold Mask",
+  "es": "La máscara dorada"
+ },
+ "name.heart_piece": {
+  "en": "Laurel Leaf",
+  "es": "Hoja de laurel"
+ },
+ "name.reed": {
+  "en": "Marsh Reeds",
+  "es": "Juncos del pantano"
+ },
+ "name.gold_mask": {
+  "en": "Gold Mask",
+  "es": "Máscara dorada"
+ },
+ "laurel_heart": {
+  "en": "Laurel crown! +1 heart",
+  "es": "¡Corona de laurel! +1 corazón"
  }
 }

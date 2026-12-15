@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cw16vpfjp476v"
+path="res://.godot/imported/Chest_Gold.obj-f54f244f81902bd13b15488725bf38bf.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Chest_Gold.obj-f54f244f81902bd13b15488725bf38bf.mesh"]
+
+source_file="res://games/hesperia/models/dungeon/Chest_Gold.obj"
+dest_files=["res://.godot/imported/Chest_Gold.obj-f54f244f81902bd13b15488725bf38bf.mesh", "res://.godot/imported/Chest_Gold.obj-f54f244f81902bd13b15488725bf38bf.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -38,6 +38,12 @@ signal connection_changed(connected: bool)
 const HEARTBEAT_SEC := 25.0
 const RECONNECT_SEC := 3.0
 const JOIN_TIMEOUT_SEC := 8.0
+## A socket still not open after this many seconds (no network, a captive Wi-Fi page) is closed and
+## tried again; the host used to wait forever (audit 2026-12-14).
+const CONNECT_TIMEOUT_SEC := 10.0
+## WebSocketPeer's own buffers are 64 KB: a full-table "sync" (Poker, six players + history) can pass
+## that, and then the send fails or the packet is dropped. 1 MiB each, well under Realtime's limit.
+const WS_BUFFER := 1 << 20
 ## No 0/O/1/I/L: codes get read aloud and typed on phones.
 const CODE_CHARS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 const CODE_LENGTH := 4
@@ -60,6 +66,7 @@ var _heartbeat_left: float = HEARTBEAT_SEC
 var _reconnect_left: float = -1.0
 var _join_deadline: float = -1.0
 var _was_open: bool = false
+var _connecting_for: float = 0.0
 var _presence: Dictionary = {}  # presence key -> role
 var _names: Dictionary = {}     # presence key -> name
 
@@ -126,6 +133,9 @@ func _connect() -> void:
 	_channel_joined = false
 	_was_open = false
 	_ws = WebSocketPeer.new()
+	_ws.inbound_buffer_size = WS_BUFFER
+	_ws.outbound_buffer_size = WS_BUFFER
+	_connecting_for = 0.0
 	var url := Config.SUPABASE_URL.replace("https://", "wss://") \
 		+ "/realtime/v1/websocket?apikey=" + Config.SUPABASE_ANON_KEY + "&vsn=1.0.0"
 	if _ws.connect_to_url(url) != OK:
@@ -162,6 +172,11 @@ func _process(delta: float) -> void:
 			_push("phoenix", "heartbeat", {})
 		while _ws.get_available_packet_count() > 0:
 			_handle(JSON.parse_string(_ws.get_packet().get_string_from_utf8()))
+	elif state == WebSocketPeer.STATE_CONNECTING:
+		_connecting_for += delta
+		if _connecting_for > CONNECT_TIMEOUT_SEC:
+			_ws.close()
+			_schedule_reconnect()
 	elif state == WebSocketPeer.STATE_CLOSED:
 		if _channel_joined or _was_open:
 			connection_changed.emit(false)

@@ -10,6 +10,10 @@ extends Control
 ## the Pad steers), a story card or the ship computer (Menu, the_runner_computer.gd). Rules:
 ## the_runner_engine.gd. Landing -> play: 1 tap with a save (STANDARDS N6); a new run asks for a
 ## captain first (design doc v2 §2).
+## 3D (owner 2026-12-13: a 3D space shooter, seen from inside or outside the ship): the sector map
+## and the battle have 3D screens (the_runner_flight.gd, the_runner_battle3d.gd, kit
+## the_runner_space.gd) over the same rules; ⚙ Options picks 3D space or the flat map, the view
+## (outside / cockpit; also 🎥, the Pad's Y, key V) and FIRE button or auto-fire (_prefs).
 ## Pause (⏸, the Pad's pause, Esc, Android back, the app losing focus) -> the kit's pause menu, which
 ## saves (N5). Nothing is built in _ready(): a run starts when a mode or ▶ Resume is picked.
 
@@ -19,6 +23,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + look, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/the_runner/home_kit.gd")
 const HELP = preload("res://scripts/games/the_runner/the_runner_help.gd")
+const Carousel = preload("res://scripts/games/the_runner/the_runner_carousel.gd")
 const Engine_ = preload("res://scripts/games/the_runner/the_runner_engine.gd")
 const D = preload("res://scripts/games/the_runner/the_runner_data.gd")
 const UI = preload("res://scripts/games/the_runner/the_runner_ui.gd")
@@ -28,6 +33,8 @@ const ComputerView = preload("res://scripts/games/the_runner/the_runner_computer
 const CreateView = preload("res://scripts/games/the_runner/the_runner_create.gd")
 const BattleView = preload("res://scripts/games/the_runner/the_runner_battle_view.gd")
 const S = preload("res://scripts/games/the_runner/the_runner_spiral.gd")
+const FlightView = preload("res://scripts/games/the_runner/the_runner_flight.gd")
+const BattleView3D = preload("res://scripts/games/the_runner/the_runner_battle3d.gd")
 const SoundLib = preload("res://scripts/games/the_runner/sound_lib.gd")
 const SpriteLib = preload("res://scripts/games/the_runner/sprite_lib.gd")
 ## The app's shared on-screen controller; older apps don't have it (the game is all taps there).
@@ -39,6 +46,8 @@ const SAVE_PATH := "user://the_runner_save.json"
 ## new run does not refill them.
 const HINT_PATH := "user://the_runner_hints.json"
 const HINT_MAX := 3
+## The player's choices for the 3D screens (not part of a run: a new run keeps them).
+const PREFS_PATH := "user://the_runner_prefs.json"
 const HINT_REFILL := 86400
 const ACCENT := Color("4fc3ff")
 const ART := "res://games/the_runner/art/landing.webp"
@@ -65,11 +74,14 @@ var _story_queue: Array = []
 var _story_i := 0
 var _hints := {"left": HINT_MAX, "stamp": 0}
 var _won_reported := false
+var _prefs := {"flat": false, "cockpit": false, "auto_fire": false}
+var _pad_keys := ""              # which Pad buttons show now (set_hidden only when it changes)
 
 func _ready() -> void:
 	Orientation.lock_landscape()
 	preload("res://scripts/games/the_runner/the_runner_i18n.gd").install(self)
 	_load_hints()
+	_load_prefs()
 	_build_ui()
 
 func _build_ui() -> void:
@@ -82,11 +94,23 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": ACCENT,
 		"subtitle": "The Spiral is watching. Run the lanes.",
-		"logo": _draw_home_logo,
-		"art": ART,
-		"art_title": [0.02, 0.2],
+		# Carousel standard (the_runner_carousel.gd, games/the_runner/MENU_MAP.md): the Landing painting as the canvas.
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"menu_color": ACCENT,
+		"landing_colors": [Color("030810"), Color("0a1a2c")],
+		"resume_text": _resume_text,
+		# the old Landing's keys (S-style kit Landing), kept for reference:
+		# "logo": _draw_home_logo,
+		# "art": ART,
+		# "art_title": [0.02, 0.2],
 		"solo_heading": "🚀 Story",
-		"modes": [{"text": "🚀 New run", "sub": "Make a captain, owe Mother Kessel", "action": _new_game}],
+		"modes": [{"text": "🚀 New run", "key": "story", "action": _new_game}],
 		"save_path": SAVE_PATH,
 		"resume": _continue_game,
 		"restart": _new_game,
@@ -94,6 +118,7 @@ func _build_ui() -> void:
 		"board_note": "Your best net worth: clean credits, ship and cargo, 30% of dirty credits, minus debts.",
 		# A new run deletes the save: no ⚡ Quick Play next to ▶ Resume.
 		"quick_with_save": false,
+		"options": _add_options,
 	})
 	add_child(home)
 	if info:
@@ -102,6 +127,15 @@ func _build_ui() -> void:
 	add_child(SettingsDrawer.new())
 
 ## A ship's outline and a ringed planet in the kit's glow style.
+## Under RESUME on the Landing: "Day 12 · Luna Port".
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not (d is Dictionary) or not (d.get("engine") is Dictionary):
+		return ""
+	var loc := str(d.engine.get("loc", ""))
+	var where := UI.world_name(loc) if D.WORLDS.has(loc) else (UI.sector_name(str(d.engine.get("sector", ""))) if D.SECTORS.has(str(d.engine.get("sector", ""))) else "")
+	return (tr("Day %d") % int(d.engine.get("day", 1))) + (" · " + where if where != "" else "")
+
 func _draw_home_logo(c: Control) -> void:
 	var mid := c.size / 2.0
 	var u := minf(c.size.x, c.size.y * 1.6) / 220.0
@@ -199,6 +233,7 @@ func _add_pad() -> void:
 	pad.layout_override = "stick_4"
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(pad)
+	move_child(pad, home.get_index())   # under the kit: the pause menu and ⚙ Options cover it
 	pad.set_hidden("x", true)
 	pad.set_hidden("y", true)
 	pad.set_state("info", {"icon": "menu"})
@@ -214,7 +249,11 @@ func _on_pad(id: String) -> void:
 	if battle != null and is_instance_valid(battle):
 		match id:
 			"pause": home.pause()
-			"a": _battle_next_target()
+			"a":
+				if not use_3d():
+					_battle_next_target()   # in 3D, A is FIRE (held; the battle screen reads it)
+			"x": _battle_next_target()
+			"y": toggle_view()
 			"b": battle._use("shields")
 		return
 	match id:
@@ -226,6 +265,8 @@ func _on_pad(id: String) -> void:
 			_pad_a()
 		"b":
 			_pad_b()
+		"y":
+			toggle_view()
 
 func _battle_next_target() -> void:
 	var sim = battle.sim
@@ -264,8 +305,16 @@ func _update_pad() -> void:
 	var fighting: bool = battle != null and is_instance_valid(battle)
 	var on: bool = (screen == "map" and _over == null and (computer == null or not computer.visible)) or fighting
 	pad.visible = on
+	# Y = the view and X = next target exist only on the 3D screens
+	var keys := "%s%s" % [use_3d() and on, use_3d() and fighting]
+	if keys != _pad_keys:
+		_pad_keys = keys
+		pad.set_hidden("y", not (use_3d() and on))
+		pad.set_hidden("x", not (use_3d() and fighting))
+		pad.set_state("y", {"sub": UI.tr_s("View").to_upper(), "enabled": true})
+		pad.set_state("x", {"sub": UI.tr_s("Target").to_upper(), "enabled": true})
 	if fighting:
-		pad.set_state("a", {"sub": UI.tr_s("Target").to_upper(), "enabled": true})
+		pad.set_state("a", {"sub": UI.tr_s("Fire" if use_3d() else "Target").to_upper(), "enabled": true})
 		pad.set_state("b", {"sub": UI.tr_s("Shield").to_upper(), "enabled": true})
 	elif on and map != null:
 		var a_word := ""
@@ -290,7 +339,9 @@ func _process(_dt: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if engine == null or home.is_home_visible():
 		return
-	if event.is_action_pressed("pad_info"):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
+		toggle_view()
+	elif event.is_action_pressed("pad_info"):
 		open_computer()
 	elif event.is_action_pressed("pad_a") and pad == null:
 		_pad_a()
@@ -345,7 +396,12 @@ func refresh_hud() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hud_row.add_child(sp)
-	if screen == "map" and map != null:
+	var fighting: bool = battle != null and is_instance_valid(battle)
+	if use_3d() and ((screen == "map" and map != null) or fighting):
+		var cam := UI.button("🎥", toggle_view, UI.c("accent"), 20, 42)
+		cam.custom_minimum_size.x = 54
+		_hud_row.add_child(cam)
+	if screen == "map" and map != null and not fighting:
 		var ov := UI.button("🔭", _toggle_overview, UI.c("accent"), 20, 42)
 		ov.custom_minimum_size.x = 54
 		_hud_row.add_child(ov)
@@ -378,7 +434,9 @@ func _swap(view: Control) -> void:
 
 func show_map() -> void:
 	screen = "map"
-	map = MapView.new()
+	map = FlightView.new() if use_3d() else MapView.new()
+	if use_3d():
+		map.cockpit = bool(_prefs.cockpit)
 	map.engine = engine
 	map.pad = pad
 	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -477,6 +535,8 @@ func _on_world_tapped(w: String) -> void:
 	box.add_child(UI.label((UI.tr_s("About 1 day") if days == 1 else UI.tr_s("About %d days") % days) + " · " + UI.tr_s("%d s of flight") % int(ceil(engine.flight_seconds(dist))), 18))
 	if engine.can_sniff():
 		box.add_child(UI.label(UI.tr_s("Patrol scan chance: %d%%") % int(engine.scan_chance(w) * 100), 18, UI.c("warn")))
+	var raid := int(round(engine.raid_risk(dist) * 100.0))
+	box.add_child(UI.label(UI.tr_s("Raider risk on the way: %d%%") % raid, 18, UI.c("bad") if raid >= 15 else UI.c("text")))
 	if engine.seen_prices.has(w):
 		box.add_child(UI.label(UI.tr_s("Prices seen on day %d") % int(engine.seen_prices[w].get("_day", 0)), 16, UI.c("dim")))
 	var go := UI.button("🚀 " + UI.tr_s("Set course"), _set_course.bind(w), UI.c("go"), 22, 56)
@@ -736,7 +796,10 @@ func show_battle() -> void:
 		art = str(D.WORLDS[engine.loc].view)
 	elif str(e.get("enemy", "")) in ["pirate", "raider_base", "mine_layer"]:
 		art = "hazard_meteors"
-	battle = BattleView.new()
+	battle = BattleView3D.new() if use_3d() else BattleView.new()
+	if use_3d():
+		battle.cockpit = bool(_prefs.cockpit)
+		battle.auto_fire = bool(_prefs.auto_fire)
 	battle.game = self
 	battle.engine = engine
 	battle.pad = pad
@@ -748,6 +811,7 @@ func show_battle() -> void:
 	_music("techno")
 	_sfx_lib("scifi/force_field")
 	_update_pad()
+	refresh_hud()
 
 func _on_battle_end(outcome: String, binfo: Dictionary) -> void:
 	var lines: Array = engine.end_battle(outcome, binfo)
@@ -875,6 +939,69 @@ func close_computer() -> void:
 	if computer != null and is_instance_valid(computer):
 		computer.visible = false
 	refresh()
+
+# ================================================================ 3D: options and the view
+
+func use_3d() -> bool:
+	return not bool(_prefs.flat)
+
+func _load_prefs() -> void:
+	var d = SaveUtil.read(PREFS_PATH)
+	if d is Dictionary:
+		for k in _prefs:
+			_prefs[k] = bool(d.get(k, _prefs[k]))
+
+func _save_prefs() -> void:
+	SaveUtil.write(PREFS_PATH, _prefs)
+
+## 🎥, the Pad's Y, key V: from outside the ship to the pilot's seat and back.
+func toggle_view() -> void:
+	if not use_3d() or engine == null or home.is_home_visible():
+		return
+	_set_view(not bool(_prefs.cockpit))
+	_sfx("tap")
+
+func _set_view(inside: bool) -> void:
+	_prefs.cockpit = inside
+	_save_prefs()
+	if map != null and is_instance_valid(map) and map.has_method("set_cockpit"):
+		map.set_cockpit(inside)
+	if battle != null and is_instance_valid(battle) and battle.has_method("set_cockpit"):
+		battle.set_cockpit(inside)
+
+## The game's own part of ⚙ Options (the kit calls it with the page's body).
+func _add_options(body: Control) -> void:
+	body.add_child(home._section(tr("Space")))
+	body.add_child(home.choice_row(["3D space", "Flat map"], 1 if _prefs.flat else 0, _pick_flat))
+	home._opt_note(body, tr("3D space: fly the ship through the sector and fight in 3D. Flat map: the sector chart and battles seen from above (lighter on old phones)."))
+	body.add_child(home._section(tr("View")))
+	body.add_child(home.choice_row(["Outside the ship", "Cockpit"], 1 if _prefs.cockpit else 0, _pick_view))
+	body.add_child(home._section(tr("Guns")))
+	body.add_child(home.choice_row(["FIRE button", "Auto-fire"], 1 if _prefs.auto_fire else 0, _pick_fire))
+	home._opt_note(body, tr("FIRE button: hold it while the target is in front of you; aimed shots hit more often. Auto-fire: the guns shoot by themselves in range."))
+
+func _pick_flat(i: int) -> void:
+	if bool(_prefs.flat) == (i == 1):
+		return
+	_prefs.flat = i == 1
+	_save_prefs()
+	_pad_keys = ""
+	# the sector screen changes at once; a battle in progress keeps its screen until it ends
+	if engine != null and screen == "map" and map != null:
+		var sel: String = map.selected
+		var tgt: String = map.target
+		show_map()
+		map.selected = sel
+		map.target = tgt
+
+func _pick_view(i: int) -> void:
+	_set_view(i == 1)
+
+func _pick_fire(i: int) -> void:
+	_prefs.auto_fire = i == 1
+	_save_prefs()
+	if battle != null and is_instance_valid(battle) and "auto_fire" in battle:
+		battle.auto_fire = bool(_prefs.auto_fire)
 
 # ================================================================ hints
 

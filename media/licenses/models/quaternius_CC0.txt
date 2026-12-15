@@ -39,3 +39,15 @@ Consider supporting me on Patreon!
 
 https://www.patreon.com/quaternius
 
+
+=== Added 2026-12-12 ===
+Ultimate Animated Animals, Ultimate Nature, Ultimate Spaceships, Spaceships (quaternius.com/packs/...): CC0 1.0 per each pack page. Originals kept in D:/Dev/3d/quaternius/ (CREDITS.json there).
+
+=== Added 2026-12-13 (Hesperia 3D people) ===
+Modular Character Outfits - Fantasy [Standard], Universal Animation Library 2 [Standard] and Animated Monster Pack,
+downloaded by the owner 2026-12-12 from https://quaternius.com/packs/ (free tier), kept in D:/Dev/3d/quaternius/.
+Each is CC0 1.0 Universal (Public Domain Dedication), as stated in the License.txt shipped in the outfit and
+animation zips and on the pack pages (the Animated Monster zip has no licence file; its page states CC0).
+Easy Enemy Pack and Ultimate Monsters (downloaded by the owner 2026-12-13, kept in D:/Dev/3d/quaternius/): no licence
+file in the downloads; the pack pages https://quaternius.com/packs/easyenemy.html and
+https://quaternius.com/packs/ultimatemonsters.html state CC0 (checked 2026-12-13).

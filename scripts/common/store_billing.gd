@@ -48,6 +48,10 @@ var _ready_client: bool = false
 var _queued: Array = []        # Callables waiting for the connection
 var _restore_left: int = 0
 var _restore_found: int = 0
+## Quiet checks (launch / resume, audit 2026-12-15): Google wants apps to look for purchases that
+## finished while the app was closed (a pending payment paid later) and confirm them within 3 days,
+## or Play refunds them. Same plugin calls as Restore, but no "found N" message.
+var _quiet_left: int = 0
 var _sub_offers: Dictionary = {}  # base plan / offer ids from product details
 ## The subscription offer to buy ("" = the base plan at full price). Play only
 ## lists offers this Google account may still use, and the plugin applies an
@@ -87,7 +91,7 @@ func _ready() -> void:
 
 func query_prices(game_products: Array, sub_product: String) -> void:
 	if mode == "fake":
-		var prices := {sub_product: "$1.99", sub_product + ":intro": "", sub_product + ":trial_days": 15}
+		var prices := {sub_product: "$4.99", sub_product + ":intro": "$2.99", sub_product + ":trial_days": 15}   # owner 2026-12-15
 		for id in game_products:
 			prices[id] = "$1.00"
 		prices_ready.emit.call_deferred(prices)
@@ -110,7 +114,7 @@ func subscribe(product_id: String, account_id: String) -> void:
 		return
 	_when_ready(func():
 		_client.set_obfuscated_account_id(account_id)
-		# The 15-day free trial offer while this account may use it
+		# The 15-day trial (owner 2026-12-15) + intro price offer while this account may use it
 		# (once per Google account); the plain base plan after that.
 		_check_launch(_client.purchase_subscription(product_id, str(_sub_offers.get("base_plan", BASE_PLAN)),
 				str(_offer_ids.get(product_id, "")))))
@@ -122,6 +126,17 @@ func restore() -> void:
 	_when_ready(func():
 		_restore_left = 2
 		_restore_found = 0
+		_quiet_left = 0   # a quiet check still in flight: its answers count for Restore
+		_client.query_purchases(INAPP)
+		_client.query_purchases(SUBS))
+
+## Looks for purchases without telling the player (see _quiet_left). Each one found goes through
+## `purchased` like any other; Store skips the ones it already confirmed.
+func sync_quietly() -> void:
+	if mode != "play" or _quiet_left > 0 or _restore_left > 0:
+		return
+	_when_ready(func():
+		_quiet_left = 2
 		_client.query_purchases(INAPP)
 		_client.query_purchases(SUBS))
 
@@ -253,8 +268,11 @@ func _has_pending(list) -> bool:
 	return false
 
 func _on_purchases(r: Dictionary) -> void:
-	if int(r.get("response_code", -1)) == 0:
-		_restore_found += _emit_purchases(r.get("purchases", []))
+	var found := _emit_purchases(r.get("purchases", [])) if int(r.get("response_code", -1)) == 0 else 0
+	if _restore_left <= 0 and _quiet_left > 0:
+		_quiet_left -= 1   # a quiet check: no message
+		return
+	_restore_found += found
 	_restore_left -= 1
 	if _restore_left == 0:
 		restored.emit(_restore_found)

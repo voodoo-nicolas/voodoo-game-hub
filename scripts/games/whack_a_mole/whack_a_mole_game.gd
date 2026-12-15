@@ -42,6 +42,8 @@ var mole_visible_timer: Timer
 var pause_dialog: Control
 var bg_rect: ColorRect
 var lawn: PanelContainer
+var scenery: Control   # garden (or moonlit graveyard) drawn around the lawn
+var _disc_tex: Texture2D
 
 func _ready() -> void:
 	preload("res://scripts/games/whack_a_mole/whack_a_mole_i18n.gd").install(self)
@@ -56,13 +58,18 @@ func _ready() -> void:
 
 ## Skull mode: skulls and voodoo dolls pop up instead of moles. Called by the
 ## ⚙ drawer's toggle too, so it re-skins in place.
-## The kit's Look (Options): "classic" = the retro-arcade screen filter
-## (flat primaries, no glow), "voodoo" = skulls and dolls on neon.
+## The kit's Look (Options): "classic" = the drawn garden (until 2026-12-12:
+## the retro-arcade screen filter, flat primaries, no glow), "voodoo" =
+## skulls and dolls in a moonlit graveyard.
 func _set_skin(name: String) -> void:
 	var v: bool = name == "voodoo"
 	_set_voodoo(v)
 	if home:
-		home._set_retro(not v)
+		# Owner 2026-12-12 (background, mole climbing out of the hole): the
+		# retro filter snapped every brown and green to one flat colour, so
+		# the dirt, the mole and the garden ran together. Classic is now the
+		# drawn garden itself, unfiltered (as Mini Golf did).
+		home._set_retro(false)
 
 func _set_voodoo(on: bool) -> void:
 	voodoo_on = on and Voodoo != null
@@ -74,6 +81,10 @@ func _set_voodoo(on: bool) -> void:
 		_style_hole(h, COLOR_HOLE_VOODOO if voodoo_on else COLOR_HOLE)
 	bg_rect.color = Voodoo.BG if voodoo_on else HomeKit.BG
 	_style_lawn()
+	if scenery:
+		scenery.queue_redraw()
+	for m in mole_labels:
+		m.get_child(0).queue_redraw()
 
 func _process(delta: float) -> void:
 	if engine.running:
@@ -88,6 +99,13 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg_rect = HomeKit.backdrop()
 	add_child(bg_rect)
+	# Owner 2026-12-12: a background around the holes. A drawn garden
+	# (sky, fence, hedges, flowers) or, in Skull mode, a moonlit graveyard.
+	scenery = Control.new()
+	scenery.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scenery.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scenery.draw.connect(_draw_scenery)
+	add_child(scenery)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -131,16 +149,22 @@ func _build_ui() -> void:
 
 	score_label = Label.new()
 	score_label.add_theme_font_size_override("font_size", 26)
+	score_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	score_label.add_theme_constant_override("outline_size", 7)
 	score_label.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5))
 	stats_row.add_child(score_label)
 
 	time_label = Label.new()
 	time_label.add_theme_font_size_override("font_size", 26)
+	time_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	time_label.add_theme_constant_override("outline_size", 7)
 	time_label.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
 	stats_row.add_child(time_label)
 
 	best_label = Label.new()
 	best_label.add_theme_font_size_override("font_size", 26)
+	best_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	best_label.add_theme_constant_override("outline_size", 7)
 	best_label.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
 	stats_row.add_child(best_label)
 
@@ -167,6 +191,7 @@ func _build_ui() -> void:
 	lawn.add_child(grid)
 	box.add_child(lawn)
 	_style_lawn()
+	lawn.item_rect_changed.connect(scenery.queue_redraw)
 
 	for i in range(WhackEngine.HOLE_COUNT):
 		var hole := Button.new()
@@ -209,13 +234,12 @@ func _build_ui() -> void:
 		mole.visible = false
 		mole.position.y = hole_size * MOLE_DOWN
 		clip.add_child(mole)
-		var face := Label.new()
-		face.text = "🐹"
+		# A drawn mole (was the 🐹 emoji, 2026-12-12): furry body, snout,
+		# teeth and two paws that grip the rim as it climbs out.
+		var face := Control.new()
 		face.size = Vector2(hole_size, hole_size)
-		face.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		face.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		face.add_theme_font_size_override("font_size", int(hole_size * 0.55))
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.draw.connect(_draw_mole.bind(face))
 		mole.add_child(face)
 		if Voodoo:
 			var skin = Voodoo.new()
@@ -324,8 +348,13 @@ func _pop_mole() -> void:
 	m.scale = Vector2.ONE
 	m.position.y = m.size.y * MOLE_DOWN
 	m.visible = true
+	# Peek, then climb out: up to the eyes, a short look round, then all
+	# the way (0.2 s in all), with dirt kicked up from the rim.
 	var rise := m.create_tween()
-	rise.tween_property(m, "position:y", -m.size.y * MOLE_UP, 0.13).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	rise.tween_property(m, "position:y", m.size.y * 0.2, 0.07).set_ease(Tween.EASE_OUT)
+	rise.tween_interval(0.05)
+	rise.tween_property(m, "position:y", -m.size.y * MOLE_UP, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_dirt_puff(hole)
 
 	if is_instance_valid(mole_visible_timer):
 		mole_visible_timer.queue_free()
@@ -340,7 +369,7 @@ func _on_mole_timeout() -> void:
 	if engine.active_hole >= 0:
 		var gone: Control = mole_labels[engine.active_hole]
 		var sink := gone.create_tween()
-		sink.tween_property(gone, "position:y", gone.size.y * MOLE_DOWN, 0.1)
+		sink.tween_property(gone, "position:y", gone.size.y * MOLE_DOWN, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		sink.tween_callback(_hide_mole.bind(gone))
 		engine.hide_mole()
 	_schedule_next_pop()
@@ -362,7 +391,9 @@ func _hit_effect(hole: int) -> void:
 	var mole: Control = mole_labels[hole]
 	var squash := mole.create_tween()
 	squash.tween_property(mole, "scale", Vector2(1.25, 0.55), 0.07)
-	squash.tween_property(mole, "scale", Vector2(0.2, 0.2), 0.1)
+	# Knocked back down into the hole (it used to shrink away in mid-air).
+	squash.tween_property(mole, "position:y", mole.size.y * MOLE_DOWN, 0.12).set_ease(Tween.EASE_IN)
+	squash.parallel().tween_property(mole, "scale", Vector2(0.9, 1.0), 0.12)
 	squash.tween_callback(_hide_mole.bind(mole))
 	var hb: Button = hole_buttons[hole]
 	var s: float = hb.size.x
@@ -435,9 +466,9 @@ func _style_lawn() -> void:
 	if lawn == null:
 		return
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("3f8f3a") if not voodoo_on else Color("1b0f2c")
-	sb.border_color = Color("2a6a2a") if not voodoo_on else Color("7a2bd6")
-	sb.set_border_width_all(5)
+	sb.bg_color = Color("4f9e3f") if not voodoo_on else Color("1b0f2c")
+	sb.border_color = Color("8a5a2e") if not voodoo_on else Color("4a3a5a")   # wooden (or stone) garden-bed frame
+	sb.set_border_width_all(8)
 	sb.set_corner_radius_all(26)
 	sb.set_content_margin_all(10)
 	sb.shadow_color = Color(0, 0, 0, 0.45)
@@ -475,6 +506,23 @@ func _draw_hole_back(c: Control, hole: Button) -> void:
 	c.draw_colored_polygon(_ellipse(centre, s * 0.45, s * 0.25, 0, TAU, 28), dirt)
 	c.draw_colored_polygon(_ellipse(centre + Vector2(0, -s * 0.02), s * 0.38, s * 0.19, PI, TAU, 16), dirt_hi)
 	c.draw_colored_polygon(_ellipse(centre, s * 0.33, s * 0.15, 0, TAU, 28), Color("0d0806") if not skull else Color("08030f"))
+	# Inside wall of the burrow: a lighter band under the back rim, so the
+	# hole reads as a pit with depth.
+	c.draw_colored_polygon(_ellipse(centre + Vector2(0, -s * 0.005), s * 0.33, s * 0.15, PI, TAU, 16)
+			+ _ellipse(centre + Vector2(0, s * 0.035), s * 0.3, s * 0.11, TAU, PI, 16), dirt.darkened(0.55))
+	# Grass tufts and pebbles round the mound (cheap lines and rects).
+	var grass := Color("2f7a2a") if not skull else Color("3b2a55")
+	var tufts := PackedVector2Array()
+	for k in 7:
+		var a: float = PI * 0.15 + k * PI * 0.75 / 6.0 + (PI if k % 2 else 0.0)
+		var base := centre + Vector2(cos(a) * s * 0.47, sin(a) * s * 0.27)
+		for d in [-0.025, 0.0, 0.025]:
+			tufts.append_array([base, base + Vector2(d * s * 1.6, -s * (0.06 + absf(d)))])
+	c.draw_multiline(tufts, grass, maxf(1.5, s * 0.012))
+	for k in 3:
+		var a2: float = 0.5 + k * 2.1
+		var q := centre + Vector2(cos(a2) * s * 0.41, sin(a2) * s * 0.21)
+		c.draw_rect(Rect2(q, Vector2(s * 0.035, s * 0.025)), Color("9a8f80") if not skull else Color("6a6080"))
 
 func _draw_hole_front(c: Control, hole: Button) -> void:
 	var s: float = c.size.x
@@ -486,6 +534,183 @@ func _draw_hole_front(c: Control, hole: Button) -> void:
 	var lip := _ellipse(centre, s * 0.335, s * 0.155, 0.0, PI, 20)
 	c.draw_polyline(lip, dirt, s * 0.07, true)
 	c.draw_polyline(lip, dirt_hi, s * 0.025, true)
+
+## The mole, drawn in its holder (size s x s). Classic skin only; Skull mode
+## shows the Voodoo skull or doll child instead.
+func _draw_mole(c: Control) -> void:
+	var s: float = c.size.x
+	var fur := Color("4a3b38")      # dark velvet, so it stands out from the brown dirt
+	var fur_hi := Color("6e5a54")
+	var skin := Color("f4a7b0")
+	var ctr := Vector2(s * 0.5, s * 0.5)
+	# body/head: one tall rounded shape (its bottom is clipped by the hole)
+	c.draw_colored_polygon(_ellipse(ctr + Vector2(0, s * 0.08), s * 0.27, s * 0.36, 0, TAU, 28), fur.darkened(0.2))
+	c.draw_colored_polygon(_ellipse(ctr + Vector2(0, s * 0.06), s * 0.25, s * 0.34, 0, TAU, 28), fur)
+	c.draw_colored_polygon(_ellipse(ctr + Vector2(-s * 0.06, -s * 0.12), s * 0.12, s * 0.1, 0, TAU, 14), fur_hi)
+	# face mask and belly
+	c.draw_colored_polygon(_ellipse(ctr + Vector2(0, s * 0.05), s * 0.16, s * 0.13, 0, TAU, 18), Color("a88a78"))
+	# eyes (small, squinty: moles barely see)
+	for sx in [-1.0, 1.0]:
+		var e := ctr + Vector2(sx * s * 0.085, -s * 0.07)
+		c.draw_colored_polygon(_ellipse(e, s * 0.028, s * 0.022, 0, TAU, 10), Color("141010"))
+		c.draw_rect(Rect2(e + Vector2(-s * 0.012, -s * 0.014), Vector2(s * 0.012, s * 0.01)), Color(1, 1, 1, 0.9))
+	# snout + nose
+	c.draw_colored_polygon(_ellipse(ctr + Vector2(0, s * 0.02), s * 0.07, s * 0.05, 0, TAU, 14), skin)
+	c.draw_colored_polygon(_ellipse(ctr + Vector2(0, s * 0.005), s * 0.035, s * 0.025, 0, TAU, 10), Color("c23a5a"))
+	# whiskers
+	var wh := PackedVector2Array()
+	for sx in [-1.0, 1.0]:
+		for k in 3:
+			var o := ctr + Vector2(sx * s * 0.06, s * 0.02 + k * s * 0.018)
+			wh.append_array([o, o + Vector2(sx * s * 0.16, (k - 1) * s * 0.035)])
+	c.draw_multiline(wh, Color(0.1, 0.07, 0.05, 0.8), maxf(1.0, s * 0.008))
+	# two front teeth
+	c.draw_rect(Rect2(ctr + Vector2(-s * 0.022, s * 0.065), Vector2(s * 0.02, s * 0.035)), Color.WHITE)
+	c.draw_rect(Rect2(ctr + Vector2(s * 0.002, s * 0.065), Vector2(s * 0.02, s * 0.035)), Color.WHITE)
+	# paws gripping the rim, with claws
+	for sx in [-1.0, 1.0]:
+		var pw := ctr + Vector2(sx * s * 0.19, s * 0.15)
+		c.draw_colored_polygon(_ellipse(pw, s * 0.075, s * 0.045, 0, TAU, 14), skin.darkened(0.08))
+		for k in 3:
+			var cl := pw + Vector2((k - 1) * s * 0.03, s * 0.03)
+			c.draw_rect(Rect2(cl, Vector2(s * 0.012, s * 0.025)), Color("f6efe2"))
+
+## A few crumbs of dirt kicked up from the rim as a mole comes out.
+func _dirt_puff(hole: int) -> void:
+	var hb: Button = hole_buttons[hole]
+	var s: float = hb.size.x
+	var col := Color("6b4a2b") if not voodoo_on else Color("52306e")
+	for k in 6:
+		var bit := ColorRect.new()
+		bit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bit.color = col.lightened(randf_range(0.0, 0.25))
+		var sz := s * randf_range(0.025, 0.045)
+		bit.size = Vector2(sz, sz)
+		var from := Vector2(s * 0.5 + randf_range(-0.3, 0.3) * s, s * (HOLE_Y - 0.08))
+		bit.position = from
+		hb.add_child(bit)
+		var to := from + Vector2(randf_range(-0.12, 0.12) * s, -randf_range(0.08, 0.2) * s)
+		var tw := bit.create_tween()
+		tw.tween_property(bit, "position", to, 0.14).set_ease(Tween.EASE_OUT)
+		tw.tween_property(bit, "position:y", from.y + s * 0.04, 0.14).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(bit, "modulate:a", 0.0, 0.14)
+		tw.tween_callback(bit.queue_free)
+
+func _disc() -> Texture2D:
+	if _disc_tex == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length()
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(n / 2.0 - d, 0.0, 1.0)))
+		_disc_tex = ImageTexture.create_from_image(img)
+	return _disc_tex
+
+func _dot(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
+	c.draw_texture_rect(_disc(), Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+## The garden round the lawn: sky with clouds, hills, a picket fence on the
+## horizon, mown grass, hedges and flowers either side. Skull mode: a night
+## sky with a moon, tombstones and an iron fence. Only rects and disc
+## textures (cheap to draw every frame).
+func _draw_scenery() -> void:
+	var c := scenery
+	var w: float = c.size.x
+	var h: float = c.size.y
+	if lawn == null or w <= 0.0:
+		return
+	var lr := Rect2(lawn.global_position - c.global_position, lawn.size)
+	var night := voodoo_on
+	var horizon: float = maxf(lr.position.y - 70.0, h * 0.12)
+	# sky: banded gradient
+	var top := Color("3d7fd6") if not night else Color("0d0618")
+	var low := Color("a9dcff") if not night else Color("3a1a5a")
+	for k in 10:
+		c.draw_rect(Rect2(0, horizon * k / 10.0, w, horizon / 10.0 + 1.0), top.lerp(low, k / 9.0))
+	if night:
+		_dot(c, Vector2(w * 0.8, horizon * 0.35), 34.0, Color(1, 1, 0.85, 0.15))
+		_dot(c, Vector2(w * 0.8, horizon * 0.35), 22.0, Color("f3eed2"))
+		_dot(c, Vector2(w * 0.8 - 7, horizon * 0.35 - 5), 5.0, Color("d8d2b4"))
+		var r := RandomNumberGenerator.new()
+		r.seed = 9
+		for k in 26:
+			_dot(c, Vector2(r.randf() * w, r.randf() * horizon * 0.9), r.randf_range(0.8, 2.0), Color(1, 1, 1, r.randf_range(0.4, 0.9)))
+	else:
+		_dot(c, Vector2(w * 0.82, horizon * 0.3), 30.0, Color(1, 0.95, 0.6, 0.35))
+		_dot(c, Vector2(w * 0.82, horizon * 0.3), 18.0, Color("fff3a0"))
+		for cl in [Vector2(w * 0.18, horizon * 0.35), Vector2(w * 0.55, horizon * 0.22)]:
+			for k in 4:
+				_dot(c, cl + Vector2((k - 1.5) * 18.0, -8.0 if k % 3 else 0.0), 16.0 + (k % 2) * 5.0, Color(1, 1, 1, 0.9))
+	# hills on the horizon
+	var hill := Color("3f8a3a") if not night else Color("1c0f2a")
+	for k in 6:
+		_dot(c, Vector2(w * (k / 5.0), horizon + 30.0), w * 0.16 + (k % 2) * 22.0, hill.darkened(0.12 * (k % 2)))
+	# ground with mown stripes
+	var g1 := Color("5fae45") if not night else Color("22142e")
+	var g2 := Color("53a03c") if not night else Color("1b1026")
+	c.draw_rect(Rect2(0, horizon + 18.0, w, h - horizon), g1)
+	var y := horizon + 18.0
+	var band := 0
+	while y < h:
+		if band % 2 == 1:
+			c.draw_rect(Rect2(0, y, w, 34.0), g2)
+		y += 34.0
+		band += 1
+	# fence (picket or iron) along the horizon
+	var fy := horizon + 4.0
+	if not night:
+		c.draw_rect(Rect2(0, fy + 8.0, w, 5.0), Color("e9e2d0"))
+		c.draw_rect(Rect2(0, fy + 22.0, w, 5.0), Color("e9e2d0"))
+		var x := 4.0
+		while x < w:
+			c.draw_rect(Rect2(x, fy, 9.0, 34.0), Color("f6f1e4"))
+			c.draw_rect(Rect2(x + 2.0, fy - 4.0, 5.0, 4.0), Color("f6f1e4"))
+			c.draw_rect(Rect2(x + 7.0, fy + 2.0, 2.0, 32.0), Color("cfc6b2"))
+			x += 20.0
+	else:
+		c.draw_rect(Rect2(0, fy + 10.0, w, 3.0), Color("2a2238"))
+		var x := 6.0
+		while x < w:
+			c.draw_rect(Rect2(x, fy, 3.0, 34.0), Color("2a2238"))
+			c.draw_rect(Rect2(x - 1.0, fy - 5.0, 5.0, 5.0), Color("3a3050"))
+			x += 16.0
+	# sides of the lawn: hedges/tombstones and flowers, the same every visit
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 4242
+	var flower_cols := [Color("ffffff"), Color("ffd93a"), Color("ff7ab0"), Color("b48cff"), Color("ff5a5a")]
+	for k in 120:
+		var p := Vector2(r2.randf() * w, r2.randf_range(horizon + 50.0, h))
+		if lr.grow(18.0).has_point(p):
+			continue
+		var kind := r2.randf()
+		if kind < 0.35:
+			if night:
+				var tw := r2.randf_range(22, 32)
+				c.draw_rect(Rect2(p + Vector2(4, 4), Vector2(tw, tw * 1.2)), Color(0, 0, 0, 0.35))
+				c.draw_rect(Rect2(p, Vector2(tw, tw * 1.2)), Color("4a4458"))
+				_dot(c, p + Vector2(tw / 2.0, 0), tw / 2.0, Color("4a4458"))
+				c.draw_rect(Rect2(p + Vector2(tw * 0.45, tw * 0.15), Vector2(tw * 0.1, tw * 0.5)), Color("2a2438"))
+				c.draw_rect(Rect2(p + Vector2(tw * 0.28, tw * 0.28), Vector2(tw * 0.44, tw * 0.1)), Color("2a2438"))
+			else:
+				var bs := r2.randf_range(16, 26)
+				_dot(c, p + Vector2(5, 7), bs * 1.1, Color(0, 0, 0, 0.25))
+				_dot(c, p, bs, Color("2f7330"))
+				_dot(c, p + Vector2(-bs * 0.3, -bs * 0.3), bs * 0.65, Color("3f8f3a"))
+				_dot(c, p + Vector2(-bs * 0.4, -bs * 0.45), bs * 0.25, Color("6fc05a"))
+		elif kind < 0.5:
+			_dot(c, p + Vector2(3, 4), 9.0, Color(0, 0, 0, 0.25))
+			_dot(c, p, 8.0, Color("8b9097") if not night else Color("4a4458"))
+			_dot(c, p + Vector2(-2, -2), 4.0, Color("b6bbc2") if not night else Color("5e5870"))
+		else:
+			var fc: Color = flower_cols[r2.randi() % flower_cols.size()]
+			if night:
+				fc = Color("b48cff") if r2.randf() < 0.5 else Color("6a3aa0")
+			for j in 3:
+				var q := p + Vector2(r2.randf_range(-9, 9), r2.randf_range(-6, 6))
+				c.draw_line(q, q + Vector2(0, 8), Color("2f7330") if not night else Color("2a1a3a"), 1.5)
+				_dot(c, q, 4.0, fc)
+				_dot(c, q, 1.6, Color("ffcc33") if not night else Color("e8d8ff"))
 
 # ---------- persistence ----------
 

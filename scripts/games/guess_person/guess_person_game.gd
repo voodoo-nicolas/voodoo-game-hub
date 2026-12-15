@@ -29,13 +29,12 @@ const LEVEL_NAMES := ["Easy", "Normal", "Hard"]
 ## "q" = engine QUESTIONS indexes; "crook" = skull mode ("Guess the Criminal") only.
 const CATS := [
 	# Owner 2026-12-05: grouped as hair length / hair colour / skin colour / gender / accessories.
-	{"name": "Hair length", "icon": ["long", true], "q": [3, 10]},
-	{"name": "Hair colour", "icon": ["hair", "red"], "q": [5, 6, 7, 8, 9]},
+	# Owner 2026-12-11: Face (facial hair, eye colour) / Hair (length, colour) / Skin / Gender / Accessories (earrings, glasses, hat, necklace).
+	{"name": "Face", "icon": ["eyes", "blue"], "q": [2, 11, 12, 13]},
+	{"name": "Hair", "icon": ["hair", "red"], "q": [3, 10, 5, 6, 7, 8, 9]},
 	{"name": "Skin colour", "icon": ["tone", "medium"], "q": [25, 26, 27]},
 	{"name": "Gender", "icon": ["gender", "woman"], "q": [23, 24]},
-	{"name": "Eyes", "icon": ["eyes", "blue"], "q": [11, 12, 13]},
-	{"name": "Accessories", "icon": ["glasses", true], "q": [0, 1, 4]},
-	{"name": "Facial hair", "icon": ["beard", true], "q": [2]},
+	{"name": "Accessories", "icon": ["glasses", true], "q": [4, 0, 1, 32]},
 	{"name": "Disguise", "icon": ["disguise", "mask"], "q": [19, 20, 21, 30], "crook": true},
 	{"name": "Marks", "icon": ["scar", true], "q": [18, 22, 31], "crook": true},
 	{"name": "Weapon", "icon": ["weapon", "knife"], "q": [14, 15, 16, 17, 28, 29], "crook": true},
@@ -43,7 +42,7 @@ const CATS := [
 ## Short picture labels, one per engine question.
 const OPT_LABELS := ["Glasses", "Hat", "Beard", "Long hair", "Earrings", "Black", "Brown", "Blond", "Red", "Grey",
 	"Bald", "Brown eyes", "Blue eyes", "Green eyes", "Knife", "Bat", "Pistol", "Crowbar", "Scar", "Mask", "Eye patch", "Sunglasses", "Tattoo",
-	"Man", "Woman", "Light skin", "Medium skin", "Dark skin", "Axe", "Hammer", "Hoodie", "Neck tattoo"]
+	"Man", "Woman", "Light skin", "Medium skin", "Dark skin", "Axe", "Hammer", "Hoodie", "Neck tattoo", "Necklace"]
 
 var info = null
 var home
@@ -368,13 +367,14 @@ func _draw_option(c: Control, rect: Rect2, f: String, v) -> void:
 		return
 	var p := {"name": "A", "hair": "brown", "glasses": false, "hat": false, "beard": false, "long": false, "eyes": "brown",
 		"earrings": false, "skin": "f2c9a0", "weapon": "", "scar": false, "tattoo": false, "disguise": "none",
-		"gender": "man", "tone": "light", "shirt": "3d6fd8", "style": 0, "hat_c": "3d5a8a", "gshape": "square", "neck_tat": false}
+		"gender": "man", "tone": "light", "shirt": "3d6fd8", "style": 0, "hat_c": "6b4a2a", "gshape": "square", "neck_tat": false, "necklace": false, "face": "oval", "hat_t": "fedora", "ear_style": "hoop", "ear_c": "ffd23d", "ear_side": 1.0}
 	p[f] = v
 	if f == "tone":
 		p.skin = GpEngine.TONES[v][1]
 	elif f == "gender" and v == "woman":
 		p.long = true
 		p.shirt = "e86aa8"
+		p.face = "heart"
 	elif f == "long" or (f in ["earrings", "hair"] and v != "bald"):
 		p.gender = "woman" if f != "hair" else "man"
 	var side := minf(rect.size.x, rect.size.y) * 0.98
@@ -755,6 +755,8 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 	var woman: bool = str(p.get("gender", "man")) == "woman"
 	var lw := maxf(1.5, r * 0.06)
 	var ink := skin_c.darkened(0.55)
+	var shape := str(p.get("face", "oval"))  # owner 2026-12-11: very different face shapes
+	var hw := _head_w(shape)
 	# Long hair falls behind the head and shoulders.
 	if p.long and not bald:
 		var back := _ell(fc + Vector2(0, -r * 0.05), r * 1.16, r * 1.2, PI, TAU, 16)
@@ -799,19 +801,18 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 		c.draw_arc(nt, r * 0.11, 0, TAU, 8, tc, maxf(1.0, lw * 0.5))
 	# Ears, head.
 	for sx in [-1.0, 1.0]:
-		c.draw_circle(fc + Vector2(sx * r * 0.88, r * 0.05), r * 0.16, skin_c.darkened(0.08))
-	var head := _ell(fc, r * 0.88, r * 1.02, 0.0, TAU, 32)
-	head.remove_at(head.size() - 1)
+		c.draw_circle(fc + Vector2(sx * r * hw, r * 0.05), r * 0.16, skin_c.darkened(0.08))
+	var head := _head_pts(fc, r, shape)
 	_poly(c, head, skin_c, skin_c.darkened(0.3), maxf(1.0, lw * 0.6))
 	if crook and not p.beard:  # stubble
-		var stub := _ell(fc + Vector2(0, r * 0.02), r * 0.86, r * 0.98, 0.1, PI - 0.1, 12)
+		var stub := _ell(fc + Vector2(0, r * 0.02), r * (hw - 0.02), r * 0.98, 0.1, PI - 0.1, 12)
 		stub.append_array(_ell(fc + Vector2(0, r * 0.3), r * 0.55, r * 0.4, PI - 0.1, 0.1, 10))
 		_poly(c, stub, Color(0, 0, 0, 0.16))
 	if woman:
 		for sx in [-1.0, 1.0]:
 			c.draw_circle(fc + Vector2(sx * r * 0.5, r * 0.3), r * 0.15, Color(0.95, 0.4, 0.45, 0.22))
 	if not bald:
-		_draw_hair_top(c, fc, r, hair_c, int(p.get("style", 0)), woman)
+		_draw_hair_top(c, fc, r, hair_c, int(p.get("style", 0)), woman, hw / 0.88)
 	else:
 		c.draw_arc(fc + Vector2(-r * 0.15, -r * 0.55), r * 0.3, PI * 1.15, PI * 1.6, 8, Color(1, 1, 1, 0.35), r * 0.07)
 	# Brows, eyes.
@@ -859,7 +860,7 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 	# Beard (before the mouth, which sits on top of it).
 	if p.beard:
 		var bc := hair_c if not bald else Color("4a3020")
-		var bd := _ell(fc + Vector2(0, r * 0.02), r * 0.9, r * 1.04, 0.05, PI - 0.05, 14)
+		var bd := _ell(fc + Vector2(0, r * 0.02), r * (hw + 0.02), r * 1.04, 0.05, PI - 0.05, 14)
 		bd.append_array(_ell(fc + Vector2(0, r * 0.32), r * 0.48, r * 0.36, PI - 0.05, 0.05, 10))
 		_poly(c, bd, bc.darkened(0.05))
 		var bs := PackedVector2Array()
@@ -924,8 +925,24 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 		patch.remove_at(patch.size() - 1)
 		_poly(c, patch, strap, Color("3a3a44"), maxf(1.0, lw * 0.5))
 	if p.earrings:
-		for sx in [-1.0, 1.0]:
-			c.draw_arc(fc + Vector2(sx * r * 0.88, r * 0.3), r * 0.09, 0, TAU, 12, Color("ffd23d"), maxf(1.5, lw * 0.8), true)
+		# Women wear a pair, men one at most (owner 2026-12-11); style and metal vary.
+		var sides: Array = [-1.0, 1.0] if woman else [float(p.get("ear_side", 1.0))]
+		var ec := Color(str(p.get("ear_c", "ffd23d")))
+		var es := str(p.get("ear_style", "hoop"))
+		for sx in sides:
+			var lobe := fc + Vector2(sx * r * hw, r * 0.24)
+			match es:
+				"stud":
+					c.draw_circle(lobe + Vector2(0, r * 0.04), r * 0.07, ec)
+				"drop":
+					c.draw_line(lobe, lobe + Vector2(0, r * 0.2), ec, maxf(1.0, lw * 0.5))
+					c.draw_circle(lobe + Vector2(0, r * 0.26), r * 0.075, ec)
+				_:
+					c.draw_arc(lobe + Vector2(0, r * 0.08), r * 0.09, 0, TAU, 12, ec, maxf(1.5, lw * 0.8), true)
+	if p.get("necklace", false):
+		var nc := Color("e8c84a") if int(str(p.get("shirt", "0")).hash()) % 2 == 0 else Color("e8e8f0")
+		c.draw_polyline(_ell(fc + Vector2(0, r * 1.0), r * 0.36, r * 0.42, 0.15, PI - 0.15, 10), nc, maxf(1.5, lw * 0.7), true)
+		c.draw_circle(fc + Vector2(0, r * 1.42), r * 0.08, nc)
 	if crook and p.get("scar", false):  # stitched cheek scar
 		var sc := Color("a03030")
 		var a := fc + Vector2(-r * 0.7, -r * 0.0)
@@ -952,18 +969,89 @@ func _draw_face(c: CanvasItem, fc: Vector2, r: float, p: Dictionary, crook: bool
 				rib.append(fc + Vector2(x, -r * 0.5))
 				rib.append(fc + Vector2(x, -r * 0.28))
 			c.draw_multiline(rib, Color("15151a"), maxf(1.0, r * 0.03))
-		else:  # a felt hat with a band
-			var hc := Color(str(p.get("hat_c", "3d5a8a")))  # owner 2026-12-09: hats in different colours
-			var crown := PackedVector2Array([fc + Vector2(-r * 0.72, -r * 0.68), fc + Vector2(-r * 0.66, -r * 1.3), fc + Vector2(-r * 0.3, -r * 1.42),
+		else:
+			_draw_hat(c, fc, r, str(p.get("hat_t", "fedora")), Color(str(p.get("hat_c", "7a7a84"))), lw)
+
+## Hat kinds (owner 2026-12-11): fedora, cap, beanie, cowboy, beret, sun hat.
+func _draw_hat(c: CanvasItem, fc: Vector2, r: float, kind: String, hc: Color, lw: float) -> void:
+	var edge := hc.darkened(0.45)
+	match kind:
+		"cap":
+			var dome := _ell(fc + Vector2(0, -r * 0.5), r * 0.92, r * 0.72, PI, TAU, 16)
+			_poly(c, dome, hc, edge, lw * 0.8)
+			c.draw_circle(fc + Vector2(0, -r * 1.22), r * 0.06, edge)
+			_poly(c, PackedVector2Array([fc + Vector2(r * 0.1, -r * 0.55), fc + Vector2(r * 1.25, -r * 0.48), fc + Vector2(r * 1.2, -r * 0.34), fc + Vector2(r * 0.1, -r * 0.4)]), hc.darkened(0.2), edge, lw * 0.8)
+		"beanie":
+			var dome2 := _ell(fc + Vector2(0, -r * 0.42), r * 0.95, r * 0.8, PI, TAU, 16)
+			_poly(c, dome2, hc, edge, lw * 0.8)
+			c.draw_rect(Rect2(fc + Vector2(-r * 0.98, -r * 0.52), Vector2(r * 1.96, r * 0.26)), hc.lightened(0.18))
+			c.draw_circle(fc + Vector2(0, -r * 1.25), r * 0.14, hc.lightened(0.3))
+		"cowboy":
+			var crown := PackedVector2Array([fc + Vector2(-r * 0.62, -r * 0.66), fc + Vector2(-r * 0.58, -r * 1.25), fc + Vector2(-r * 0.25, -r * 1.32),
+				fc + Vector2(0, -r * 1.14), fc + Vector2(r * 0.25, -r * 1.32), fc + Vector2(r * 0.58, -r * 1.25), fc + Vector2(r * 0.62, -r * 0.66)])
+			_poly(c, crown, hc, edge, lw * 0.8)
+			var brim := PackedVector2Array([fc + Vector2(-r * 1.6, -r * 0.92), fc + Vector2(-r * 1.0, -r * 0.74), fc + Vector2(0, -r * 0.7), fc + Vector2(r * 1.0, -r * 0.74),
+				fc + Vector2(r * 1.6, -r * 0.92), fc + Vector2(r * 1.25, -r * 0.55), fc + Vector2(0, -r * 0.5), fc + Vector2(-r * 1.25, -r * 0.55)])
+			_poly(c, brim, hc.lightened(0.08), edge, lw * 0.8)
+		"beret":
+			var b := _ell(fc + Vector2(r * 0.12, -r * 0.78), r * 1.05, r * 0.42, 0.0, TAU, 20)
+			b.remove_at(b.size() - 1)
+			_poly(c, b, hc, edge, lw * 0.8)
+			c.draw_circle(fc + Vector2(r * 0.2, -r * 1.2), r * 0.06, edge)
+		"sun":
+			var dome3 := _ell(fc + Vector2(0, -r * 0.72), r * 0.7, r * 0.5, PI, TAU, 14)
+			_poly(c, dome3, hc, edge, lw * 0.8)
+			c.draw_rect(Rect2(fc + Vector2(-r * 0.7, -r * 0.9), Vector2(r * 1.4, r * 0.16)), hc.lightened(0.35).lerp(Color("e86aa8"), 0.4))
+			var sb := _ell(fc + Vector2(0, -r * 0.7), r * 1.75, r * 0.24, 0.0, TAU, 24)
+			sb.remove_at(sb.size() - 1)
+			_poly(c, sb, hc.lightened(0.1), edge, lw * 0.8)
+		_:  # fedora: a felt hat with a band
+			var crown2 := PackedVector2Array([fc + Vector2(-r * 0.72, -r * 0.68), fc + Vector2(-r * 0.66, -r * 1.3), fc + Vector2(-r * 0.3, -r * 1.42),
 				fc + Vector2(0, -r * 1.3), fc + Vector2(r * 0.3, -r * 1.42), fc + Vector2(r * 0.66, -r * 1.3), fc + Vector2(r * 0.72, -r * 0.68)])
-			_poly(c, crown, hc, hc.darkened(0.4), lw * 0.8)
+			_poly(c, crown2, hc, edge, lw * 0.8)
 			c.draw_rect(Rect2(fc + Vector2(-r * 0.71, -r * 0.88), Vector2(r * 1.42, r * 0.18)), hc.darkened(0.45))
-			var brim := _ell(fc + Vector2(0, -r * 0.68), r * 1.3, r * 0.17, 0.0, TAU, 20)
-			brim.remove_at(brim.size() - 1)
-			_poly(c, brim, hc.darkened(0.15), hc.darkened(0.45), lw * 0.8)
+			var brim2 := _ell(fc + Vector2(0, -r * 0.68), r * 1.3, r * 0.17, 0.0, TAU, 20)
+			brim2.remove_at(brim2.size() - 1)
+			_poly(c, brim2, hc.darkened(0.15), edge, lw * 0.8)
+
+## Half-width of the head (in r) per face shape.
+func _head_w(shape: String) -> float:
+	match shape:
+		"long": return 0.76
+		"round": return 0.96
+		"wide": return 1.0
+		"square": return 0.92
+		"heart": return 0.9
+	return 0.88
+
+## Head outline per face shape: oval, long, round, wide, square (flat jaw), heart (pointed chin).
+func _head_pts(fc: Vector2, r: float, shape: String) -> PackedVector2Array:
+	var w := _head_w(shape)
+	var h := 1.02
+	match shape:
+		"long": h = 1.16
+		"round": h = 0.96
+		"wide": h = 0.92
+		"square": h = 1.0
+		"heart": h = 1.06
+	var out := PackedVector2Array()
+	var n := 36
+	for k in n:
+		var a := TAU * k / n
+		var cs := cos(a)
+		var sn := sin(a)
+		var x := cs
+		var y := sn
+		if shape == "square":
+			x = signf(cs) * pow(absf(cs), 0.62 if sn > 0.0 else 0.85)
+			y = signf(sn) * pow(absf(sn), 0.62 if sn > 0.0 else 0.9)
+		elif shape == "heart" and sn > 0.0:
+			x *= lerpf(1.0, 0.5, sn * sn)
+		out.append(fc + Vector2(x * w * r, y * h * r))
+	return out
 
 ## The hair on top of the head: three cuts (side part, curls, fringe), strands and a shine.
-func _draw_hair_top(c: CanvasItem, fc: Vector2, r: float, hair_c: Color, style: int, woman: bool) -> void:
+func _draw_hair_top(c: CanvasItem, fc: Vector2, r: float, hair_c: Color, style: int, woman: bool, wx: float = 1.0) -> void:
 	var pts := PackedVector2Array()
 	var n := 24
 	for k in n + 1:
@@ -973,7 +1061,7 @@ func _draw_hair_top(c: CanvasItem, fc: Vector2, r: float, hair_c: Color, style: 
 			rad += 0.07 if k % 2 == 0 else 0.0
 		elif style == 2 and not woman and k > 3 and k < n - 3:
 			rad += 0.12 if k % 2 == 1 else 0.0
-		pts.append(fc + Vector2(cos(a) * r * 0.97 * rad, sin(a) * r * 1.12 * rad - r * 0.04))
+		pts.append(fc + Vector2(cos(a) * r * 0.97 * rad * wx, sin(a) * r * 1.12 * rad - r * 0.04))
 	var fringe: Array
 	match style:
 		1:
@@ -983,12 +1071,12 @@ func _draw_hair_top(c: CanvasItem, fc: Vector2, r: float, hair_c: Color, style: 
 		_:
 			fringe = [[0.52, -0.6], [0.12, -0.52], [-0.22, -0.7], [-0.6, -0.5]]
 	var side_y := 0.25 if woman else 0.12
-	pts.append(fc + Vector2(r * 0.88, r * side_y))
-	pts.append(fc + Vector2(r * 0.8, -r * 0.3))
+	pts.append(fc + Vector2(r * 0.88 * wx, r * side_y))
+	pts.append(fc + Vector2(r * 0.8 * wx, -r * 0.3))
 	for f in fringe:
-		pts.append(fc + Vector2(f[0] * r, f[1] * r))
-	pts.append(fc + Vector2(-r * 0.8, -r * 0.3))
-	pts.append(fc + Vector2(-r * 0.88, r * side_y))
+		pts.append(fc + Vector2(f[0] * r * wx, f[1] * r))
+	pts.append(fc + Vector2(-r * 0.8 * wx, -r * 0.3))
+	pts.append(fc + Vector2(-r * 0.88 * wx, r * side_y))
 	_poly(c, pts, hair_c, hair_c.darkened(0.4), maxf(1.0, r * 0.03))
 	var st := PackedVector2Array()
 	for f in fringe:

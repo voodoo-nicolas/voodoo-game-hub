@@ -19,6 +19,8 @@ const DEFAULTS := {
 	"deadzone": 0.15,
 	"dpad8": true,        # D-pad: 8 directions (two arrows at once) instead of 4
 	"show_map": false,    # draw the hit areas and action names over the controller
+	"show_stick": true,   # STANDARDS §19a: hide the stick(s) / D-pad; they still work
+	"show_buttons": true, # STANDARDS §19a: hide the face buttons and the info pill; they still work (pause always shows)
 }
 
 static func load_prefs() -> Dictionary:

@@ -10,7 +10,7 @@ extends RefCounted
 ##     var h: PackedFloat32Array = TerrainGen.generate(gw, gh, seed, {"hill": 40.0, ...})
 ##
 ## Output: one height per cell, row-major (y * gw + x), 0..1.
-## Users: Thrust (hover_duel), Wolf Pack (wolf_pack).
+## Users: Thrust (hover_duel), Wolf Pack (wolf_pack), Hesperia (hand-drawn maps: fit + flow + scatter).
 ##
 ## How it gets its depth (all knobs in DEFAULTS, override any of them):
 ## - rolling hills: fractal simplex noise, domain-warped so hills flow into
@@ -25,6 +25,13 @@ extends RefCounted
 ##   between connected low paths instead of in a random field;
 ## - erosion: simulated rain carves gullies down every slope and leaves soft
 ##   fans at the bottom, which is what makes land read as real depth.
+## [NEW 2026-12-12] more ways to shape and use the land (all off by default: older maps are unchanged):
+## - coasts: "island" sinks the land towards the map border along a wandering shore;
+## - plateaus: "terrace" cuts the heights into flat steps with short ramps (top-down RPG land);
+## - hand-drawn maps: fit(h, pins) bends the generated hills so they pass through heights a level
+##   designer fixed (sea low, cliffs high, village flat); everything not pinned stays natural;
+## - water: flow(h) says how much rain runs through each cell (gullies, streams, damp ground);
+## - dressing: scatter(h, ...) places trees / rocks / flowers in natural clumps by height, slope and a mask.
 ## Same seed + same options = same map on every device (FastNoiseLite is
 ## deterministic), so a save only needs the seed.
 
@@ -42,6 +49,10 @@ const DEFAULTS := {
 	"valleys": 0.0,      # 0..~0.6: long winding valleys cut through the hills (connected low paths)
 	"valley_size": 2.2,  # valley spacing, in hill sizes
 	"erosion": 0.0,      # 0..~1.5: rain erosion (gullies down the slopes, soft fans at the bottom); cost grows with it
+	# [NEW 2026-12-12]
+	"island": 0.0,       # 0..1: land sinks to 0 towards the map border (1 = sea all round), shoreline wanders
+	"terrace": 0,        # 0 = off; N = cut the heights into N flat steps (plateaus)
+	"terrace_soft": 0.35,  # 0..1 share of each step that is ramp (0 = sheer steps, 1 = no steps left)
 }
 
 static func generate(gw: int, gh: int, seed_v: int, opts: Dictionary = {}) -> PackedFloat32Array:
@@ -115,11 +126,164 @@ static func generate(gw: int, gh: int, seed_v: int, opts: Dictionary = {}) -> Pa
 	for i in h.size():
 		var t: float = (h[i] - lo) / span
 		h[i] = pow(t, curve) if curve != 1.0 else t
+	if float(o.island) > 0.0:
+		_sink_edges(h, gw, gh, seed_v, float(o.island), hill)
 	if float(o.erosion) > 0.0:
 		erode(h, gw, gh, seed_v, float(o.erosion))
+	if int(o.terrace) > 0:
+		terrace(h, int(o.terrace), float(o.terrace_soft))
 	if float(o.max_slope) > 0.0:
 		limit_slope(h, gw, gh, float(o.max_slope))
 	return h
+
+## "island": multiplies the heights by a falloff that is 1 in the middle and 0 at the border; a low
+## noise bends the distance so the coast is bays and headlands, not a rounded box.
+static func _sink_edges(h: PackedFloat32Array, gw: int, gh: int, seed_v: int, amount: float, hill: float) -> void:
+	var n := FastNoiseLite.new()
+	n.seed = seed_v * 19 + 23
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 1.0 / (hill * 1.5)
+	n.fractal_octaves = 3
+	var a := clampf(amount, 0.0, 1.0)
+	for y in gh:
+		var ny := absf(float(y) / maxf(1.0, gh - 1.0) * 2.0 - 1.0)
+		for x in gw:
+			var nx := absf(float(x) / maxf(1.0, gw - 1.0) * 2.0 - 1.0)
+			# rounded-box distance (0 centre, 1 border) + a wobble
+			var d := maxf(maxf(nx, ny), sqrt(nx * nx + ny * ny) * 0.82) + n.get_noise_2d(float(x), float(y)) * 0.16
+			var t := clampf((d - (1.0 - 0.55 * a)) / maxf(0.0001, 0.5 * a), 0.0, 1.0)
+			h[y * gw + x] *= 1.0 - a * t * t * (3.0 - 2.0 * t)
+
+## Cuts the heights into `steps` flat levels joined by short smooth ramps (`soft` = ramp share of a step).
+static func terrace(h: PackedFloat32Array, steps: int, soft: float = 0.35) -> void:
+	var s := clampf(soft, 0.0, 1.0)
+	for i in h.size():
+		var v: float = h[i] * steps
+		var f := v - floorf(v)
+		var r := clampf((f - 0.5 * (1.0 - s)) / maxf(0.0001, s), 0.0, 1.0)
+		h[i] = minf(1.0, (floorf(v) + r * r * (3.0 - 2.0 * r)) / float(steps))
+
+## Bends a height field through fixed heights. pins: one value per cell, a height 0..1 where the map
+## is decided (sea, cliff, road, village) and any negative number where the land is free.
+## Pinned cells get exactly their pin; the difference fades into the free land around them over about
+## `reach` cells, so generated hills lean down to a drawn shore and up to a drawn cliff, and stay as
+## generated far from any pin. Deterministic. Cost: gw * gh * reach * 2 steps (keep the grid modest).
+static func fit(h: PackedFloat32Array, gw: int, gh: int, pins: PackedFloat32Array, reach: float = 8.0) -> void:
+	var d := PackedFloat32Array()
+	d.resize(gw * gh)
+	for i in d.size():
+		d[i] = pins[i] - h[i] if pins[i] >= 0.0 else 0.0
+	var keep := 1.0 - 1.0 / maxf(2.0, reach * reach)     # how much of a pin's pull survives each step out
+	for it in int(maxf(2.0, reach) * 2.0):
+		var fwd := it % 2 == 0
+		for yy in gh:
+			var y: int = yy if fwd else gh - 1 - yy
+			for xx in gw:
+				var x: int = xx if fwd else gw - 1 - xx
+				var i: int = y * gw + x
+				if pins[i] >= 0.0:
+					continue
+				var sum := 0.0
+				var n := 0
+				if x > 0:
+					sum += d[i - 1]; n += 1
+				if x < gw - 1:
+					sum += d[i + 1]; n += 1
+				if y > 0:
+					sum += d[i - gw]; n += 1
+				if y < gh - 1:
+					sum += d[i + gw]; n += 1
+				d[i] = sum / float(n) * keep
+	for i in h.size():
+		h[i] = clampf(h[i] + d[i], 0.0, 1.0)
+
+## How much rain runs through each cell, 0..1 (0 = a hilltop, 1 = the biggest stream on the map).
+## Every cell gets one drop and hands all its water to its lowest neighbour, highest cells first, so
+## gullies gather into streams. Use it for rivers (>= ~0.75), damp ground and lusher plants (>= ~0.4).
+static func flow(h: PackedFloat32Array, gw: int, gh: int) -> PackedFloat32Array:
+	var n := gw * gh
+	var order: Array = range(n)
+	order.sort_custom(func(a: int, b: int) -> bool: return h[a] > h[b] or (h[a] == h[b] and a < b))
+	var acc := PackedFloat32Array()
+	acc.resize(n)
+	acc.fill(1.0)
+	var top := 1.0
+	for i: int in order:
+		var x := i % gw
+		var y := i / gw
+		var best := -1
+		var drop := 0.0
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var nx := x + dx
+				var ny := y + dy
+				if (dx == 0 and dy == 0) or nx < 0 or ny < 0 or nx >= gw or ny >= gh:
+					continue
+				var dd: float = (h[i] - h[ny * gw + nx]) * (0.7071 if dx != 0 and dy != 0 else 1.0)
+				if dd > drop:
+					drop = dd
+					best = ny * gw + nx
+		if best >= 0:
+			acc[best] += acc[i]
+			top = maxf(top, acc[best])
+	var lt := log(top) if top > 1.0 else 1.0
+	for i in n:
+		acc[i] = log(acc[i]) / lt
+	return acc
+
+const SCATTER := {
+	"spacing": 2.0,      # average distance between things, in cells
+	"jitter": 0.9,       # 0 = a neat grid, 1 = fully irregular
+	"chance": 1.0,       # share of the spots that get a thing, before the rules below
+	"min_h": 0.0,        # only between these heights...
+	"max_h": 1.0,
+	"max_slope": 0.0,    # ...and where the land is no steeper than this per cell (0 = anywhere)
+	"clump": 0.0,        # 0..1: 0 = even spread, 1 = dense groves with bare ground between
+	"clump_size": 8.0,   # size of a grove / clearing, in cells
+	# "mask": PackedFloat32Array, one weight per cell (0 = never here, 1 = fine); optional
+}
+
+## Places things (trees, rocks, flowers, enemies) on the land: positions in cell units, in natural
+## clumps, kept to the heights / slopes / mask asked for. Same seed = same spots.
+static func scatter(h: PackedFloat32Array, gw: int, gh: int, seed_v: int, opts: Dictionary = {}) -> PackedVector2Array:
+	var o := SCATTER.duplicate()
+	o.merge(opts, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v * 53 + 101
+	var groves := FastNoiseLite.new()
+	groves.seed = seed_v * 29 + 41
+	groves.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	groves.frequency = 1.0 / maxf(1.0, float(o.clump_size))
+	var step: float = maxf(0.25, float(o.spacing))
+	var jit: float = clampf(float(o.jitter), 0.0, 1.0) * step
+	var clump: float = clampf(float(o.clump), 0.0, 1.0)
+	var mask = o.get("mask", null)
+	var out := PackedVector2Array()
+	var y := step * 0.5
+	while y < gh - 1.0:
+		var x := step * 0.5
+		while x < gw - 1.0:
+			# always draw the same numbers per spot, so one rule change never moves the other things
+			var px := clampf(x + (rng.randf() - 0.5) * jit, 0.0, gw - 1.001)
+			var py := clampf(y + (rng.randf() - 0.5) * jit, 0.0, gh - 1.001)
+			var roll := rng.randf()
+			x += step
+			var want: float = float(o.chance)
+			if clump > 0.0:
+				var g := groves.get_noise_2d(px, py) * 0.5 + 0.5
+				want *= lerpf(1.0, clampf((g - 0.45) * 5.0, 0.0, 1.0), clump)
+			if mask != null:
+				want *= float(mask[int(py + 0.5) * gw + int(px + 0.5)]) if int(py + 0.5) < gh and int(px + 0.5) < gw else 0.0
+			if roll >= want:
+				continue
+			var hv := sample(h, gw, gh, px, py)
+			if hv < float(o.min_h) or hv > float(o.max_h):
+				continue
+			if float(o.max_slope) > 0.0 and gradient(h, gw, gh, px, py).length() > float(o.max_slope):
+				continue
+			out.append(Vector2(px, py))
+		y += step
+	return out
 
 ## Rain erosion (droplet model): each drop runs downhill, picks up soil where it
 ## speeds up and drops it where it slows, carving gullies and leaving soft fans.

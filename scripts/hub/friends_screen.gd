@@ -134,7 +134,7 @@ func _friend_row(f: Dictionary) -> Control:
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(name_l)
 	if f.has("viral_power"):
-		var power := dim(tr("%s Viral Power") % Social.format_number(int(f.viral_power)), 20)
+		var power := dim(tr("%s %s Power") % [Social.format_number(int(f.viral_power)), Brand.DEVELOPER], 20)
 		power.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(power)
 	var act := dim(Social.activity_text(f), 20)

@@ -54,7 +54,9 @@ func _initialize() -> void:
 	catalog._bundled_version[FAKE] = 3
 	fake.version = 6
 	catalog._mounted[FAKE] = true
-	_check(not catalog.needs_download(FAKE), "in use this session: waits for a restart")
+	# Since the overlay copy (catalog.needs_download): a mounted pack no longer blocks its own update;
+	# the new one downloads now and applies at the next start.
+	_check(catalog.needs_download(FAKE), "in use this session: downloads now, applies at the next start")
 	_check(not catalog.updates_available().has(FAKE) and catalog.updates_available(true).has(FAKE), "in use: only with include_mounted")
 	catalog._mounted.erase(FAKE)
 	DirAccess.remove_absolute(catalog._pack_path(FAKE))

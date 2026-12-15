@@ -31,7 +31,7 @@ func _init() -> void:
 		ok(e.fighters[0].z < e.fighters[1].z, "order")
 		ok(absf(e.wind) <= E.WIND_MAX + 0.001, "wind range")
 		for f in e.fighters:
-			ok(f.hp == 100 and f.y > 0.5, "fighter")
+			ok(f.hp == E.MAX_HP and f.y > 0.5, "fighter")   # was 100 until 2026-11-26
 	var a = E.new(); a.reset(1234)
 	var b = E.new(); b.reset(1234)
 	ok(JSON.stringify(a.snapshot()) == JSON.stringify(b.snapshot()), "map determinism")
@@ -39,13 +39,17 @@ func _init() -> void:
 	for n in 40:
 		ok(a.wind_for(n) == b.wind_for(n), "wind determinism")
 		winds[a.wind_for(n)] = true
-	ok(winds.size() > 8, "wind varies")
+	ok(winds.size() == 1 and winds.has(0.0), "no wind")   # was: wind varies (wind removed 2026-12-09)
 	var z = E.new(); z.reset(5)
 	var f1: Vector3 = z.feet(1)
 	ok(z.zone_at(1, f1 + Vector3(0, E.HEAD_Y, 0)) == "head", "head")
 	ok(z.zone_at(1, f1 + Vector3(0, 1.2, 0)) == "body", "body")
 	ok(z.zone_at(1, f1 + Vector3(0, 0.4, 0)) == "legs", "legs")
 	ok(z.zone_at(1, f1 + Vector3(0.6, 1.2, 0)) == "", "miss")
+	# The chakram's wide ring (pad): a near miss with the javelin still clips.
+	var cpad: float = E.WEAPONS[2].pad
+	ok(z.zone_at(1, f1 + Vector3(0.3, 1.2, 0)) == "" and z.zone_at(1, f1 + Vector3(0.3, 1.2, 0), cpad) == "body", "chakram pad body")
+	ok(z.zone_at(1, f1 + Vector3(0, E.HEAD_Y + 0.2, 0)) == "" and z.zone_at(1, f1 + Vector3(0, E.HEAD_Y + 0.2, 0), cpad) == "head", "chakram pad head")
 	print("maps ok %d ms" % (Time.get_ticks_msec() - t0))
 	# Prediction = the real throw, at an odd frame rate.
 	for k in 20:

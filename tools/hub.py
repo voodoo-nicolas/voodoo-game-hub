@@ -339,8 +339,8 @@ def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
     users = []
     for gid in ids:
         game_dir = ROOT / "scripts/games" / gid
-        # home_kit.gd documents landing_styles.gd in its header: that is not a game using it.
-        skip = {kit_file.name} | ({HOME_KIT.name} if kit_file == LANDING_STYLES else set())
+        # home_kit.gd and fx_lib.gd name landing_styles.gd in their headers: that is not a game using it.
+        skip = {kit_file.name} | ({HOME_KIT.name, "fx_lib.gd"} if kit_file == LANDING_STYLES else set())
         if any(kit_file.name in f.read_text(encoding="utf-8")
                for f in game_dir.glob("*.gd") if f.name not in skip):
             users.append(gid)
@@ -572,6 +572,14 @@ def validate() -> tuple[list[str], list[str]]:
     if not om or om.group(1).strip() != "6":
         errors.append("project.godot: window/handheld/orientation must be 6 (sensor) -- "
                       "anything else makes Play require a screen.* feature")
+    # The PC build draws with Forward+ (docs/claude/build-ship.md "PC renderer"): Godot 4.7's mobile
+    # renderer froze Beached 2 for good on the owner's Intel UHD 600 PC while building shaders.
+    if 'renderer/rendering_method.pc_build="forward_plus"' not in pg:
+        errors.append('project.godot: renderer/rendering_method.pc_build="forward_plus" is missing (PC build renderer)')
+    pm = re.search(r'name="%s"\n(?:.*\n)*?custom_features="([^"]*)"' % PC_PRESET,
+                   PRESETS.read_text(encoding="utf-8")) if PRESETS.is_file() else None
+    if not pm or "pc_build" not in pm.group(1).split(","):
+        errors.append(f'export_presets.cfg: preset {PC_PRESET} needs custom_features "pc_build" (PC build renderer)')
     return errors, warnings
 
 
@@ -579,7 +587,7 @@ def validate() -> tuple[list[str], list[str]]:
 # copy and supabase/functions/_shared/store.ts must say the same (lint_store).
 HUB_PRODUCT = "hub_monthly"
 GAME_PRODUCT = "game_%s_monthly"
-HUB_PRICE_USD = "1.99"
+HUB_PRICE_USD = "4.99"
 GAME_PRICE_USD = "1.00"
 
 
@@ -698,7 +706,21 @@ NO_CLOUD_SAVE = {
     "cannon_duel": "single battles, no levels or unlocks; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "charades": "60-second party rounds, nothing saved between rounds; scores are kit stats (synced)",
     "checkers": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "connect4": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "minesweeper": "random boards at three sizes; only the board in progress is saved (Resume); best times are kit stats (synced)",
+    "sudoku": "random puzzles at four difficulties; only the puzzle in progress is saved (Resume); best times and scores are kit stats (synced)",
+    "tictactoe": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "reversi": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "mancala": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "dots_boxes": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "sea_battle": "single battles vs the computer or a friend; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
+    "mini_golf": "single rounds, no levels or unlocks; only the round in progress is saved (Resume); best rounds and birdies are kit stats (synced)",
+}
+
+# Games that ship no Skull mode, with the owner's reason (STANDARDS §9): `todo` stops asking for one.
+NO_SKULL_MODE = {
+    "death": "owner 2026-12-15: \"skull mode is not necessary. its all skull mode!\" (skeleton crews, skulls everywhere)",
 }
 
 NO_HELPS = {
@@ -1085,7 +1107,8 @@ def _valid_date(s) -> bool:
 def lint_layout_d(m: dict) -> tuple[list[str], list[str]]:
     """Every live game has a valid "category" (missing = Arcade + a warning), lowercase
     "tags", a real "added" date; "featured" / "starter" name live games; pack "updated"
-    dates are real dates. STANDARDS §2 (Layout D)."""
+    dates are real dates. STANDARDS §2 (Layout D). Missing "added" / content "min_age" also
+    leave a part out of the Landing footer (STANDARDS §19b): warnings."""
     errors, warnings = [], []
     ids = category_ids()
     if not ids:
@@ -1106,9 +1129,12 @@ def lint_layout_d(m: dict) -> tuple[list[str], list[str]]:
             if not isinstance(tags, list) or any(not isinstance(x, str) or not TAG_RE.match(x) for x in tags):
                 errors.append(f"{gid}: \"tags\" must be a list of lowercase words (a-z, 0-9, -): {tags!r}")
             if "added" not in g:
-                warnings.append(f"{gid}: no \"added\" date (Home 'New' row)")
+                warnings.append(f"{gid}: no \"added\" date (Home 'New' row; Landing footer month, STANDARDS §19b)")
             elif not _valid_date(g["added"]):
                 errors.append(f"{gid}: \"added\" must be a date YYYY-MM-DD, not {g['added']!r}")
+            content = g.get("content")
+            if not isinstance(content, dict) or not isinstance(content.get("min_age"), int):
+                warnings.append(f"{gid}: no \"content\".\"min_age\" -- the Landing footer shows no age rating (STANDARDS §19b)")
     for key in ("featured", "starter"):
         lst = m.get(key, [])
         if not isinstance(lst, list):
@@ -1174,6 +1200,9 @@ def lint_hub_name() -> list[str]:
     # es.json already sorts literals into UI text and not-UI text (null), so
     # internal strings like the User-Agent are skipped.
     master = json.loads(I18N_MASTER.read_text(encoding="utf-8")) if I18N_MASTER.is_file() else {}
+    brand_src = (ROOT / "scripts/common/brand.gd").read_text(encoding="utf-8")
+    words = re.findall(r'^const (?:NAME|DEVELOPER) := "([^"]+)"', brand_src, re.M)
+    brand_re = re.compile(r"\b(" + "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)) + r")\b") if words else None
     errors = []
     for d in ("scripts/common", "scripts/common/pad", "scripts/hub", "scripts/account"):
         for f in sorted((ROOT / d).glob("*.gd")):
@@ -1184,6 +1213,12 @@ def lint_hub_name() -> list[str]:
                         and not (text in master and master[text] is None)):
                     errors.append(f"{f.relative_to(ROOT).as_posix()}: {text!r} names Voodoo -- use "
                                   "Brand.NAME (Voodoo is only the skin's name)")
+                # CLAUDE.md: the brand is read from brand.gd, never typed (the name awaits its
+                # trademark check, so a rename must stay a one-line change). Audit 2026-12-14.
+                elif (brand_re and brand_re.search(text) and f.name != "brand.gd"
+                        and not (text in master and master[text] is None)):
+                    errors.append(f"{f.relative_to(ROOT).as_posix()}: {text!r} types the brand -- use "
+                                  "\"%s\" % Brand.DEVELOPER / Brand.NAME")
     return errors
 
 
@@ -1346,7 +1381,7 @@ def cmd_products(_args) -> None:
                 continue
             rows.append((GAME_PRODUCT % gid, "subscription", "monthly", g.get("title", gid), GAME_PRICE_USD, "none (3-day trial is in-app, server-side)"))
     rows.append((HUB_PRODUCT, "subscription", "monthly", "All games", HUB_PRICE_USD,
-                 "15-day free trial (new subscribers), no intro price"))
+                 "15-day free trial + $2.99/month for 3 billing periods (new subscribers; trial 15 days: owner 2026-12-15)"))
     out = ROOT / "builds/play_products.csv"
     out.parent.mkdir(exist_ok=True)
     import csv
@@ -2291,9 +2326,9 @@ def todo_items() -> list:
         ("hero_art", "16:9 preview picture (manifest hero_art, media/hub/game_art/<id>/hero.webp)",
          lambda gid, g, pk, src: not g.get("hero_art")),
         ("landing", "designed Landing (a menu/landing style or its own \"art\" background)",
-         lambda gid, g, pk, src: not any(k in src for k in ("MenuStyles", "LandingStyles", "menu_styles.gd", "landing_styles.gd", '"art":'))),
+         lambda gid, g, pk, src: not any(k in src for k in ("MenuStyles", "LandingStyles", "menu_styles.gd", "landing_styles.gd", '"art":', '"landing_style":'))),  # "landing_style": carousel games (menu_carousel.gd)
         ("skull_mode", "Classic + Skull mode skins (manifest skins)",
-         lambda gid, g, pk, src: "voodoo" not in str(g.get("skins", ""))),
+         lambda gid, g, pk, src: gid not in NO_SKULL_MODE and "voodoo" not in str(g.get("skins", ""))),
         ("sound_lib", "recorded sounds from the shared library (sound_lib.gd)",
          lambda gid, g, pk, src: not (ROOT / "scripts" / "games" / gid / "sound_lib.gd").is_file()),
         ("cloud_save", "cloud progress (scripts/common/cloud_save.gd, STANDARDS §18; only games with progress to keep)",

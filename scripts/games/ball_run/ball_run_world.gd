@@ -22,6 +22,14 @@ const SKULL_SCHEMES := [
 	[Color(0.65, 0.2, 1.0), Color(1.0, 0.35, 0.05)],
 	[Color(1.0, 0.35, 0.05), Color(0.25, 1.0, 0.4)],
 ]
+## Gap marks: where the road stops, where it carries on.
+const GAP_COL := Color(1.0, 0.85, 0.2)
+const LAND_COL := Color(0.3, 1.0, 0.45)
+## One colour per hazard (owner 2026-12-12: "vary the obstacle colour so we know what we
+## are looking at"; everything was red): blocks amber, saws red, lasers violet, speed traps lime.
+const SAW_COL := Color(1.0, 0.12, 0.1)
+const LASER_COL := Color(0.72, 0.3, 1.0)
+const SLOW_COL := Color(0.7, 1.0, 0.1)
 const GATE_COLORS := [Color(1.0, 0.2, 0.85), Color(0.15, 0.95, 1.0), Color(1.0, 0.85, 0.15)]
 
 const ROAD_SHADER := """
@@ -783,6 +791,24 @@ func _build_chunk(c: int) -> Node3D:
 					var gc: Vector3 = gp + gr * side * hw
 					_gquad(glow, gc - gr * 0.12 - gf * 0.2, gc + gr * 0.12 - gf * 0.2, gc + gr * 0.12 + gf * 0.2, gc - gr * 0.12 + gf * 0.2, Color(1.0, 0.85, 0.2) * 0.7)
 				any_glow = true
+			# Owner 2026-12-12: "where there is no track... make a small light on the sides,
+			# something to mark the boundaries": a lit rail runs along each edge of the hole.
+			var hp1: Vector3 = engine.pts[i + 1]
+			var hu1: Vector3 = engine.ups[i + 1]
+			var hr1: Vector3 = (engine.fwds[i + 1] as Vector3).cross(hu1)
+			var hp0: Vector3 = engine.pts[i]
+			var hu0: Vector3 = engine.ups[i]
+			var hr0: Vector3 = (engine.fwds[i] as Vector3).cross(hu0)
+			for side in [-1.0, 1.0]:
+				var q0: Vector3 = hp0 + hr0 * side * hw
+				var q1: Vector3 = hp1 + hr1 * side * hw
+				_gquad(glow, q0 - hr0 * 0.07, q0 + hr0 * 0.07, q1 + hr1 * 0.07, q1 - hr1 * 0.07, GAP_COL * 1.3)
+				_gquad(glow, q0, q1, q1 + hu1 * 0.1, q0 + hu0 * 0.1, GAP_COL * 0.9)
+			any_glow = true
+			if _tube_at(i) > 0:
+				_tube_piece(node, road, glow, gi, i, hp0, hp1, hu0, hu1, hr0, hr1)
+			elif _ground_at(i) > -1.0e8:
+				_street_piece(road, glow, gi, i, hp0, hp1, hr0, hr1, true)
 			continue
 		var p0: Vector3 = engine.pts[i]
 		var p1: Vector3 = engine.pts[i + 1]
@@ -800,6 +826,25 @@ func _build_chunk(c: int) -> Node3D:
 		_quad(road, p1 - r1 * hw + d1, p1 + r1 * hw + d1, p0 + r0 * hw + d0, p0 - r0 * hw + d0, -u0, Vector2(0.25, 0.25), Vector2(0.25, 0.25))
 		_quad(road, p0 + r0 * hw, p0 + r0 * hw + d0, p1 + r1 * hw + d1, p1 + r1 * hw, r0, Vector2(0.25, 0.25), Vector2(0.25, 0.25))
 		_quad(road, p1 - r1 * hw, p1 - r1 * hw + d1, p0 - r0 * hw + d0, p0 - r0 * hw, -r0, Vector2(0.25, 0.25), Vector2(0.25, 0.25))
+		# Owner 2026-12-12: "just before a gap make a line, so you can see where it starts and
+		# ends": a bright bar across the road with a tall beacon each side -- yellow where the
+		# road stops (two thinner bars lead up to it), green where it carries on.
+		var f0: Vector3 = engine.fwds[i]
+		var kn: int = engine.kinds.size()
+		if engine.kinds[i + 1] == engine.GAP:
+			_gquad(glow, p1 - r1 * hw - f0 * 0.55 + u1 * 0.05, p1 + r1 * hw - f0 * 0.55 + u1 * 0.05, p1 + r1 * hw + u1 * 0.05, p1 - r1 * hw + u1 * 0.05, GAP_COL * 2.2)
+			_gquad(glow, p1 - r1 * hw, p1 + r1 * hw, p1 + r1 * hw - u1 * 0.35, p1 - r1 * hw - u1 * 0.35, GAP_COL * 1.6)
+			for side in [-1.0, 1.0]:
+				_beacon(glow, p1 + r1 * side * (hw + 0.2), u1, r1, f0, GAP_COL * 2.2)
+		else:
+			for ahead in [2, 3]:
+				if i + ahead < kn and engine.kinds[i + ahead] == engine.GAP and engine.kinds[i + ahead - 1] != engine.GAP:
+					_gquad(glow, p1 - r1 * hw * 0.8 - f0 * 0.18 + u1 * 0.05, p1 + r1 * hw * 0.8 - f0 * 0.18 + u1 * 0.05, p1 + r1 * hw * 0.8 + u1 * 0.05, p1 - r1 * hw * 0.8 + u1 * 0.05, GAP_COL * 1.1)
+		if i > 0 and engine.kinds[i - 1] == engine.GAP:
+			_gquad(glow, p0 - r0 * hw + u0 * 0.05, p0 + r0 * hw + u0 * 0.05, p0 + r0 * hw + f0 * 0.55 + u0 * 0.05, p0 - r0 * hw + f0 * 0.55 + u0 * 0.05, LAND_COL * 2.0)
+			_gquad(glow, p0 - r0 * hw, p0 + r0 * hw, p0 + r0 * hw - u0 * 0.35, p0 - r0 * hw - u0 * 0.35, LAND_COL * 1.6)
+			for side in [-1.0, 1.0]:
+				_beacon(glow, p0 + r0 * side * (hw + 0.2), u0, r0, f0, LAND_COL * 2.0)
 		# Neon edges: a lip on each side, and dashed lane marks.
 		var sch := _scheme(engine.tints[i])
 		var lift0 := u0 * 0.04
@@ -830,10 +875,19 @@ func _build_chunk(c: int) -> Node3D:
 				_gquad(glow, p0 + r0 * (lx - 0.03) + lift0 * 0.5, p0 + r0 * (lx + 0.03) + lift0 * 0.5,
 					p1 + r1 * (lx + 0.03) + lift1 * 0.5, p1 + r1 * (lx - 0.03) + lift1 * 0.5, col * 0.35)
 		any_glow = true
-		if tunnel.has(gi):
+		# Street level / Underground (owner 2026-12-12): the road lies on a street, or runs
+		# through a subway or sewer tunnel.
+		if _tube_at(i) > 0:
+			_tube_piece(node, road, glow, gi, i, p0, p1, u0, u1, r0, r1)
+		elif _ground_at(i) > -1.0e8:
+			_street_piece(road, glow, gi, i, p0, p1, r0, r1, false)
+		elif tunnel.has(gi):
 			_tunnel_piece(road, glow, gi, p0, p1, u0, u1, r0, r1, sch[0])
 		# Every 12 m a support pillar drops into the haze (not under loops or twists).
-		elif gi % 12 == 0 and absf(u0.y) > 0.95:
+		# elif gi % 12 == 0 and absf(u0.y) > 0.95:
+		# (That let the upside-down top of a loop drop a pillar straight through the loop, and a
+		# helix's upper turn through its lower one: owner 2026-12-12, "a wall goes through the loop".)
+		elif gi % 12 == 0 and u0.y > 0.95 and (i >= engine.bare.size() or engine.bare[i] == 0) and _ground_at(i) < -1.0e8:
 			_pillar(road, p0 - u0 * 0.35)
 	road.generate_normals()
 	var mi := MeshInstance3D.new()
@@ -898,6 +952,159 @@ func _gquad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col
 	for v in [a, b, c, a, c, d]:
 		st.set_color(col)
 		st.add_vertex(v)
+
+func _tube_at(i: int) -> int:
+	return int(engine.tubes[i]) if i >= 0 and i < engine.tubes.size() else 0
+
+func _ground_at(i: int) -> float:
+	return float(engine.gys[i]) if i >= 0 and i < engine.gys.size() else -1.0e9
+
+const STREET_W := 13.0                    # half width of the street under the road
+const LAMP_COL := Color(1.0, 0.82, 0.5)
+const SUBWAY_COL := Color(1.0, 0.7, 0.15)
+const SEWER_COL := Color(0.35, 1.0, 0.35)
+
+## One metre of street under the road: asphalt, lit kerbs, lane dashes, a zebra crossing
+## now and then, street lamps. `pit` = a gap in the road: the street is dug open there.
+func _street_piece(road: SurfaceTool, glow: SurfaceTool, gi: int, i: int, p0: Vector3, p1: Vector3, r0: Vector3, r1: Vector3, pit: bool) -> void:
+	var hw: float = engine.HW
+	var y: float = _ground_at(i) - 0.42
+	var a0 := Vector3(r0.x, 0.0, r0.z).normalized()
+	var a1 := Vector3(r1.x, 0.0, r1.z).normalized()
+	var c0 := Vector3(p0.x, y, p0.z)
+	var c1 := Vector3(p1.x, y, p1.z)
+	var z := Vector2(0.25, 0.25)
+	if pit:
+		# The trench: asphalt each side of the hole, a lit warning edge round it.
+		for side in [-1.0, 1.0]:
+			_quad(road, c0 + a0 * side * (hw + 0.6), c0 + a0 * side * STREET_W, c1 + a1 * side * STREET_W, c1 + a1 * side * (hw + 0.6), Vector3.UP, z, z)
+			_quad(road, c0 + a0 * side * STREET_W, c0 + a0 * side * (hw + 0.6), c1 + a1 * side * (hw + 0.6), c1 + a1 * side * STREET_W, Vector3.UP, z, z)
+		return
+	_quad(road, c0 - a0 * STREET_W, c0 + a0 * STREET_W, c1 + a1 * STREET_W, c1 - a1 * STREET_W, Vector3.UP, z, z)
+	var lift := Vector3(0, 0.03, 0)
+	var sch := _scheme(engine.tints[i])
+	for side in [-1.0, 1.0]:
+		# Kerb: a lit line and a low step up to the pavement.
+		var k0: Vector3 = c0 + a0 * side * (hw + 4.2)
+		var k1: Vector3 = c1 + a1 * side * (hw + 4.2)
+		var kc: Color = sch[0] if side < 0.0 else sch[1]
+		_gquad(glow, k0 + lift, k0 + a0 * side * 0.14 + lift, k1 + a1 * side * 0.14 + lift, k1 + lift, kc * 0.9)
+		_gquad(glow, k0 + a0 * side * 0.14, k1 + a1 * side * 0.14, k1 + a1 * side * 0.14 + Vector3(0, 0.22, 0), k0 + a0 * side * 0.14 + Vector3(0, 0.22, 0), kc * 0.3)
+		# Lane dashes on the street beside the ball's road.
+		if gi % 6 < 3:
+			var d0: Vector3 = c0 + a0 * side * (hw + 2.1) + lift
+			var d1: Vector3 = c1 + a1 * side * (hw + 2.1) + lift
+			_gquad(glow, d0 - a0 * 0.06, d0 + a0 * 0.06, d1 + a1 * 0.06, d1 - a1 * 0.06, Color(0.5, 0.5, 0.55))
+		# A zebra crossing every 48 m.
+		if gi % 48 < 3:
+			for b in 4:
+				var o: float = hw + 0.5 + b * 0.9
+				_gquad(glow, c0 + a0 * side * o + lift, c0 + a0 * side * (o + 0.5) + lift, c1 + a1 * side * (o + 0.5) + lift, c1 + a1 * side * o + lift, Color(0.55, 0.55, 0.6))
+		# Street lamps on the pavement, every 12 m, leaning their light over the street.
+		if gi % 12 == 6:
+			var base: Vector3 = c0 + a0 * side * (hw + 4.9)
+			var top: Vector3 = base + Vector3(0, 4.2, 0)
+			var fw := Vector3(-a0.z, 0.0, a0.x)
+			_gquad(glow, base - fw * 0.06, base + fw * 0.06, top + fw * 0.06, top - fw * 0.06, LAMP_COL * 0.35)
+			_gquad(glow, base - a0 * 0.06, base + a0 * 0.06, top + a0 * 0.06, top - a0 * 0.06, LAMP_COL * 0.35)
+			var arm: Vector3 = top - a0 * side * 1.4
+			_gquad(glow, top - fw * 0.05, top + fw * 0.05, arm + fw * 0.05, arm - fw * 0.05, LAMP_COL * 0.5)
+			_gquad(glow, arm - fw * 0.3 - Vector3(0, 0.08, 0), arm + fw * 0.3 - Vector3(0, 0.08, 0), arm + fw * 0.3 - a0 * side * 0.5 - Vector3(0, 0.08, 0), arm - fw * 0.3 - a0 * side * 0.5 - Vector3(0, 0.08, 0), LAMP_COL * 2.2)
+
+## One metre of subway or sewer tunnel round the road (seen from inside and from the street).
+func _tube_piece(node: Node3D, road: SurfaceTool, glow: SurfaceTool, gi: int, i: int, p0: Vector3, p1: Vector3, u0: Vector3, u1: Vector3, r0: Vector3, r1: Vector3) -> void:
+	var kind := _tube_at(i)
+	var sewer: bool = kind == engine.TUBE_SEWER
+	var col: Color = SEWER_COL if sewer else SUBWAY_COL
+	var hw: float = engine.HW
+	var w: float = hw + (1.5 if sewer else 1.1)
+	var th := TUNNEL_H
+	var ch := 1.6 if sewer else 0.0      # sewer: slanted corners, so it reads as a pipe
+	var z := Vector2(0.25, 0.25)
+	var is_gap: bool = engine.kinds[i] == engine.GAP
+	for side in [-1.0, 1.0]:
+		var a0: Vector3 = p0 + r0 * side * w - u0 * 0.4
+		var a1: Vector3 = p1 + r1 * side * w - u1 * 0.4
+		var b0: Vector3 = p0 + r0 * side * w + u0 * (th - ch)
+		var b1: Vector3 = p1 + r1 * side * w + u1 * (th - ch)
+		var t0: Vector3 = p0 + r0 * side * (w - ch) + u0 * th
+		var t1: Vector3 = p1 + r1 * side * (w - ch) + u1 * th
+		_quad2(road, a0, a1, b1, b0)
+		if sewer:
+			_quad2(road, b0, b1, t1, t0)
+		# The floor between the road and the wall: a platform edge (subway) or water (sewer).
+		var e0: Vector3 = p0 + r0 * side * (hw + 0.14) - u0 * 0.3
+		var e1: Vector3 = p1 + r1 * side * (hw + 0.14) - u1 * 0.3
+		if sewer:
+			var wave: float = 0.09 + 0.04 * sin(float(gi) * 0.9)
+			_gquad(glow, e0, a0 + u0 * 0.1, a1 + u1 * 0.1, e1, col * wave)
+		else:
+			_quad2(road, e0, a0 + u0 * 0.1, a1 + u1 * 0.1, e1)
+			if not is_gap:
+				_gquad(glow, e0 + u0 * 0.02, e0 + r0 * side * 0.12 + u0 * 0.02, e1 + r1 * side * 0.12 + u1 * 0.02, e1 + u1 * 0.02, Color(1.0, 0.9, 0.2) * 0.8)
+		# Lit bands along the wall.
+		var s0v: Vector3 = p0 + r0 * side * (w - 0.02)
+		var s1v: Vector3 = p1 + r1 * side * (w - 0.02)
+		if sewer:
+			_gquad(glow, s0v + u0 * 0.5, s1v + u1 * 0.5, s1v + u1 * 0.58, s0v + u0 * 0.58, col * 0.9)
+			# A rib round the pipe every 4 m.
+			if gi % 4 == 0:
+				_gquad(glow, s0v - u0 * 0.3, s0v + (p1 - p0) * 0.12 - u0 * 0.3, s0v + (p1 - p0) * 0.12 + u0 * (th - ch), s0v + u0 * (th - ch), col * 0.45)
+				var tr0: Vector3 = p0 + r0 * side * (w - ch - 0.02) + u0 * (th - 0.02)
+				_gquad(glow, s0v + u0 * (th - ch), s0v + (p1 - p0) * 0.12 + u0 * (th - ch), tr0 + (p1 - p0) * 0.12, tr0, col * 0.45)
+		else:
+			_gquad(glow, s0v + u0 * 1.3, s1v + u1 * 1.3, s1v + u1 * 1.55, s0v + u0 * 1.55, col * 1.1)
+			_gquad(glow, s0v + u0 * 2.6, s1v + u1 * 2.6, s1v + u1 * 2.66, s0v + u0 * 2.66, Color(0.8, 0.85, 1.0) * 0.5)
+			# Wall panels (adverts) every 8 m, a pillar light between them.
+			if gi % 8 < 3:
+				_gquad(glow, s0v + u0 * 3.0, s1v + u1 * 3.0, s1v + u1 * 4.6, s0v + u0 * 4.6, (GATE_COLORS[(gi / 8) % 3] as Color) * 0.3)
+			elif gi % 8 == 5:
+				_gquad(glow, s0v + u0 * 0.2, s0v + (p1 - p0) * 0.15 + u0 * 0.2, s0v + (p1 - p0) * 0.15 + u0 * (th - 0.3), s0v + u0 * (th - 0.3), Color(0.8, 0.85, 1.0) * 0.6)
+	var wr: float = w - ch
+	_quad2(road, p0 - r0 * wr + u0 * th, p1 - r1 * wr + u1 * th, p1 + r1 * wr + u1 * th, p0 + r0 * wr + u0 * th)
+	# Roof lights.
+	if gi % 3 == 0:
+		var lc: Color = col * 1.2 if sewer else Color(1.0, 0.97, 0.9) * 1.5
+		_gquad(glow, p0 - r0 * 0.7 + u0 * (th - 0.03), p0 + r0 * 0.7 + u0 * (th - 0.03), p0 + r0 * 0.7 + (p1 - p0) * 0.5 + u0 * (th - 0.03), p0 - r0 * 0.7 + (p1 - p0) * 0.5 + u0 * (th - 0.03), lc)
+	# Mouths: a lit frame, and a sign over the way in.
+	for end in [[i - 1, p0, u0, r0, true], [i + 1, p1, u1, r1, false]]:
+		if _tube_at(end[0]) > 0 or end[0] < 0 or end[0] >= engine.tubes.size():
+			continue
+		var p: Vector3 = end[1]
+		var u: Vector3 = end[2]
+		var r: Vector3 = end[3]
+		var fc: Color = col * 2.0
+		for side in [-1.0, 1.0]:
+			var e: Vector3 = p + r * side * w
+			_gquad(glow, e - r * side * 0.3 - u * 0.4, e - u * 0.4, e + u * (th - ch), e - r * side * 0.3 + u * (th - ch), fc)
+			if sewer:
+				var tp: Vector3 = p + r * side * (w - ch) + u * th
+				_gquad(glow, e + u * (th - ch), e - r * side * 0.3 + u * (th - ch), tp - u * 0.3, tp, fc)
+		_gquad(glow, p - r * wr + u * (th - 0.3), p + r * wr + u * (th - 0.3), p + r * wr + u * th, p - r * wr + u * th, fc)
+		if end[4]:
+			var lb := Label3D.new()
+			lb.text = tr("SEWER") if sewer else tr("SUBWAY")
+			lb.font_size = 96
+			lb.pixel_size = 0.012
+			lb.modulate = col
+			lb.outline_size = 14
+			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			node.add_child(lb)
+			lb.global_position = p + u * (th + 0.9)
+
+## A wall seen from both sides.
+func _quad2(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var z := Vector2(0.25, 0.25)
+	_quad(st, a, b, c, d, Vector3.ZERO, z, z)
+	_quad(st, b, a, d, c, Vector3.ZERO, z, z)
+
+## A tall glowing post (two crossed blades) at the edge of a gap.
+func _beacon(st: SurfaceTool, base: Vector3, u: Vector3, r: Vector3, f: Vector3, col: Color) -> void:
+	var h := 1.5
+	_gquad(st, base - r * 0.07, base + r * 0.07, base + r * 0.07 + u * h, base - r * 0.07 + u * h, col)
+	_gquad(st, base - f * 0.07, base + f * 0.07, base + f * 0.07 + u * h, base - f * 0.07 + u * h, col)
+	# A cap that reads from far off.
+	_gquad(st, base - r * 0.2 + u * h, base + r * 0.2 + u * h, base + r * 0.2 + u * (h + 0.16), base - r * 0.2 + u * (h + 0.16), col)
 
 func _pillar(st: SurfaceTool, top: Vector3) -> void:
 	var w := 0.5
@@ -970,21 +1177,42 @@ func _make_obj(o: Dictionary) -> Node3D:
 			disc.height = 0.06
 			disc.radial_segments = 20
 			var steel := _mat("steel", _solid.bind(Color(0.75, 0.78, 0.85), 1.0, 0.15))
-			_part(blade, disc, steel, Vector3.ZERO).rotation_degrees = Vector3(0, 0, 90)
-			for k in 10:
-				var a := TAU * k / 10.0
-				var tooth := _part(blade, _box(Vector3(0.05, 0.16, 0.12)), steel, Vector3(0, cos(a) * 0.55, sin(a) * 0.55))
-				tooth.rotation.x = -a + 0.5
-			_part(blade, _sphere(0.1), _mat("saw_hub", _glow.bind(Color(1.0, 0.15, 0.15), 2.0)), Vector3.ZERO)
+			# _part(blade, disc, steel, Vector3.ZERO).rotation_degrees = Vector3(0, 0, 90)
+			# for k in 10: tooth at Vector3(0, cos(a) * 0.55, sin(a) * 0.55), tooth.rotation.x = -a + 0.5
+			# [2026-12-12] The blade faced sideways: from behind it was a thin line with a red
+			# ball on it (owner: "do you just avoid the ball?"). It faces the player now -- a round
+			# toothed blade with a red-hot face -- and the rail it runs on is grey, not red.
+			_part(blade, disc, steel, Vector3.ZERO).rotation_degrees = Vector3(90, 0, 0)
+			for k in 12:
+				var a := TAU * k / 12.0
+				var tooth := _part(blade, _box(Vector3(0.14, 0.2, 0.05)), steel, Vector3(cos(a) * 0.56, sin(a) * 0.56, 0))
+				tooth.rotation.z = a - PI / 2.0 + 0.5
+			var face := CylinderMesh.new()
+			face.top_radius = 0.4
+			face.bottom_radius = 0.4
+			face.height = 0.08
+			face.radial_segments = 20
+			_part(blade, face, _mat("saw_face", _glow.bind(SAW_COL, 1.5)), Vector3.ZERO).rotation_degrees = Vector3(90, 0, 0)
+			for k in 3:
+				var sa := TAU * k / 3.0
+				var spoke := _part(blade, _box(Vector3(0.7, 0.07, 0.1)), steel, Vector3.ZERO)
+				spoke.rotation.z = sa
+			_part(blade, _sphere(0.1), steel, Vector3.ZERO)
 			# The slot it slides in.
-			var slot := _part(n, _box(Vector3(hw * 1.6, 0.02, 0.12)), _mat("slot", _glow.bind(Color(1.0, 0.1, 0.1), 1.2)), Vector3.ZERO)
+			# var slot := _part(n, _box(Vector3(hw * 1.6, 0.02, 0.12)), ...
+			# The slot shows the blade's real reach (2026-12-12: saws keep to one side now).
+			# var slot := _part(n, _box(Vector3(float(o.amp) * 2.0 * hw + 1.0, 0.02, 0.12)), _mat("slot", _glow.bind(Color(1.0, 0.1, 0.1), 1.2)), Vector3.ZERO)
+			var reach: float = float(o.amp) * 2.0 * hw + 1.0
+			var slot := _part(n, _box(Vector3(reach, 0.02, 0.14)), _mat("slot_grey", _glow.bind(Color(0.32, 0.36, 0.45), 1.0)), Vector3.ZERO)
 			slot.name = "slot"
+			for sx in [-1.0, 1.0]:
+				_part(slot, _box(Vector3(0.08, 0.3, 0.16)), _mat("slot_stop", _glow.bind(SAW_COL, 1.6)), Vector3(sx * reach * 0.5, 0.15, 0))
 			# A red danger glow round the blade so its reach reads at speed.
 			var ring := TorusMesh.new()
-			ring.inner_radius = 0.56
-			ring.outer_radius = 0.64
-			var halo_r := _part(blade, ring, _mat("saw_ring", _glow.bind(Color(1.0, 0.2, 0.1), 2.2)), Vector3.ZERO)
-			halo_r.rotation_degrees = Vector3(0, 0, 90)
+			ring.inner_radius = 0.62
+			ring.outer_radius = 0.7
+			var halo_r := _part(blade, ring, _mat("saw_ring", _glow.bind(SAW_COL, 2.4)), Vector3.ZERO)
+			halo_r.rotation_degrees = Vector3(90, 0, 0)
 		"laser":
 			var post := _mat("post", _solid.bind(Color(0.08, 0.08, 0.12), 0.8, 0.3))
 			for sx in [-1.0, 1.0]:
@@ -993,21 +1221,28 @@ func _make_obj(o: Dictionary) -> Node3D:
 			beams.name = "beams"
 			n.add_child(beams)
 			# A red line on the road marks where the beams cross (owner 2026-12-09).
-			_part(n, _box(Vector3(hw * 2.0, 0.015, 0.3)), _mat("laser_floor", _glow.bind(Color(1.0, 0.1, 0.1, 0.6), 1.4)), Vector3(0, 0.01, 0))
+			# _part(n, _box(Vector3(hw * 2.0, 0.015, 0.3)), _mat("laser_floor", _glow.bind(Color(1.0, 0.1, 0.1, 0.6), 1.4)), Vector3(0, 0.01, 0))
+			# for k in 3: ... _mat("beam", _glow.bind(Color(1.0, 0.08, 0.1), 2.6)) ...
+			# [2026-12-12] Violet, not red (owner: "there's also a red wall?"): the beams, the
+			# line on the road and a lit cap on each post.
+			_part(n, _box(Vector3(hw * 2.0, 0.015, 0.3)), _mat("laser_floor_v", _glow.bind(Color(LASER_COL.r, LASER_COL.g, LASER_COL.b, 0.6), 1.4)), Vector3(0, 0.01, 0))
+			for sx in [-1.0, 1.0]:
+				_part(n, _box(Vector3(0.24, 0.12, 0.24)), _mat("laser_cap", _glow.bind(LASER_COL, 2.2)), Vector3(sx * (hw + 0.05), 1.06, 0))
 			for k in 3:
-				_part(beams, _box(Vector3(hw * 2.0, 0.035, 0.035)), _mat("beam", _glow.bind(Color(1.0, 0.08, 0.1), 2.6)), Vector3(0, 0.16 + k * 0.2, 0))
+				_part(beams, _box(Vector3(hw * 2.0, 0.045, 0.045)), _mat("beam_v", _glow.bind(LASER_COL, 2.6)), Vector3(0, 0.16 + k * 0.2, 0))
 		"boost", "slow":
 			var boost: bool = o.k == "boost"
 			var ring := TorusMesh.new()
 			ring.inner_radius = 0.45
 			ring.outer_radius = 0.62
-			var col := Color(0.15, 1.0, 0.95) if boost else Color(1.0, 0.15, 0.2)
-			_part(n, ring, _mat(str(o.k), _glow.bind(col, 2.0)), Vector3(0, 0.03, 0))
+			# var col := Color(0.15, 1.0, 0.95) if boost else Color(1.0, 0.15, 0.2)
+			var col := Color(0.15, 1.0, 0.95) if boost else SLOW_COL   # speed trap: lime, not red
+			_part(n, ring, _mat(str(o.k) + "_ring", _glow.bind(col, 2.0)), Vector3(0, 0.03, 0))
 			var pad := CylinderMesh.new()
 			pad.top_radius = 0.45
 			pad.bottom_radius = 0.45
 			pad.height = 0.02
-			_part(n, pad, _mat(str(o.k) + "_in", _glow.bind(Color(col.r, col.g, col.b, 0.35), 1.0)), Vector3(0, 0.02, 0))
+			_part(n, pad, _mat(str(o.k) + "_pad", _glow.bind(Color(col.r, col.g, col.b, 0.35), 1.0)), Vector3(0, 0.02, 0))
 			if boost:
 				for k in 2:
 					var chev := _part(n, PrismMesh.new(), _mat("chev", _glow.bind(Color(1, 1, 1), 1.6)), Vector3(0, 0.05, -0.1 + k * 0.25))
@@ -1020,6 +1255,45 @@ func _make_obj(o: Dictionary) -> Node3D:
 			_part(n, _sphere(0.42), _mat("shell_" + str(o.k) + str(o.col), _glow.bind(Color(col2.r, col2.g, col2.b, 0.25), 1.0)), Vector3.ZERO)
 			if o.k == "orb":
 				_shape_mark(n, int(o.col), col2, 0.18, Vector3(0, 0.6, 0))
+		"cp":
+			# Checkpoint arch (owner 2026-12-12): green posts, a lit bar with the distance,
+			# a chequered line across the road.
+			var cpm := _mat("cp", _glow.bind(Color(0.3, 1.0, 0.5), 2.2))
+			for sx in [-1.0, 1.0]:
+				_part(n, _box(Vector3(0.2, 2.8, 0.2)), cpm, Vector3(sx * (hw + 0.15), 1.4, 0))
+			_part(n, _box(Vector3(hw * 2.0 + 0.5, 0.5, 0.12)), _mat("cp_bar", _solid.bind(Color(0.02, 0.08, 0.04), 0.5, 0.4)), Vector3(0, 2.75, 0))
+			_part(n, _box(Vector3(hw * 2.0 + 0.5, 0.06, 0.14)), cpm, Vector3(0, 3.02, 0))
+			_part(n, _box(Vector3(hw * 2.0 + 0.5, 0.06, 0.14)), cpm, Vector3(0, 2.48, 0))
+			for k in 12:
+				var cw := hw * 2.0 / 12.0
+				_part(n, _box(Vector3(cw, 0.015, 0.3)), _mat("cp_w" if k % 2 == 0 else "cp_g", _glow.bind(Color(1, 1, 1, 0.9) if k % 2 == 0 else Color(0.2, 1.0, 0.4, 0.9), 1.4)),
+					Vector3(-hw + cw * (k + 0.5), 0.01, 0))
+			var lb := Label3D.new()
+			# lb.text = tr("CHECKPOINT") + "  %d m" % int(float(o.n) * engine.CP_LEN)
+			var cp_at: float = float(o.n) * engine.CP_LEN
+			lb.text = tr("CHECKPOINT") + "  %d m" % int(cp_at)
+			# Owner 2026-12-12: "checkpoints that mark a new level": the arch where a level
+			# starts is gold, taller, and names the level.
+			if is_zero_approx(fmod(cp_at, engine.ZONE_LEN)):
+				var gold := _mat("cp_level", _glow.bind(Color(1.0, 0.8, 0.2), 2.4))
+				for sx in [-1.0, 1.0]:
+					_part(n, _box(Vector3(0.3, 4.6, 0.3)), gold, Vector3(sx * (hw + 0.5), 2.3, 0))
+				_part(n, _box(Vector3(hw * 2.0 + 1.3, 0.12, 0.2)), gold, Vector3(0, 4.6, 0))
+				_part(n, _box(Vector3(hw * 2.0 + 1.3, 0.12, 0.2)), gold, Vector3(0, 3.3, 0))
+				var ll := Label3D.new()
+				ll.text = tr("LEVEL %d") % engine.level_at(cp_at) + "\n" + tr(str(engine.ZONES[engine.zone_at(cp_at)].name))
+				ll.font_size = 80
+				ll.pixel_size = 0.005
+				ll.modulate = Color(1.0, 0.9, 0.5)
+				ll.outline_size = 12
+				ll.position = Vector3(0, 3.95, 0.1)
+				n.add_child(ll)
+			lb.font_size = 72
+			lb.pixel_size = 0.004
+			lb.modulate = Color(0.75, 1.0, 0.8)
+			lb.outline_size = 10
+			lb.position = Vector3(0, 2.75, 0.08)
+			n.add_child(lb)
 		"gate":
 			var gc: Color = GATE_COLORS[int(o.col)]
 			var frame := _mat("gate_" + str(o.col), _glow.bind(gc, 2.0))
@@ -1058,7 +1332,9 @@ func _place_obj(n: Node3D, o: Dictionary) -> void:
 	if sp:
 		if o.k == "saw":
 			sp.position = Vector3(0, 0.5, 0)
-			sp.rotation.x = -clock * 14.0
+			# sp.rotation.x = -clock * 14.0
+			sp.position = Vector3(0, 0.62, 0)
+			sp.rotation.z = -clock * 14.0
 		else:
 			sp.rotation.y = clock * 2.5
 			sp.position.y = 0.08 * sin(clock * 4.0 + float(o.s))
@@ -1117,6 +1393,18 @@ func tick(dt: float) -> void:
 func snap_camera() -> void:
 	cam_ready = false
 	tail_pts.clear()
+
+## A new road (new run or checkpoint restart): drop every piece of the old one, or the
+## chunks and objects it left ahead would stand where the new road goes.
+func reset_road() -> void:
+	for c in chunks.values():
+		c.queue_free()
+	chunks.clear()
+	tunnel.clear()
+	for id in obj_nodes.keys():
+		obj_nodes[id].queue_free()
+	obj_nodes.clear()
+	snap_camera()
 
 func _draw_tail() -> void:
 	tail_mesh.clear_surfaces()

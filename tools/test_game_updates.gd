@@ -54,12 +54,15 @@ func _initialize() -> void:
 	root.add_child(hub)
 	for i in 5:
 		await process_frame
-	var nx = hub.netflix
-	nx.select("chess")
+	# The game card of Layout D (the Game Browser was retired 2026-12-14).
+	var ld = hub.layout_d
+	ld._open_detail("chess")
 	await process_frame
-	_check(nx.detail._version.visible and nx.detail._version.text == "Version %d" % int(chess.version), "detail shows the version under the title")
-	var kids: Array = nx.detail.get_children()
-	_check(kids.find(nx.detail._version) == 1, "version line sits right under the title row")
+	var det: Node = _find_detail(ld)
+	_check(det != null and det._version.visible and det._version.text == "Version %d" % int(chess.version), "game card shows the version under the title")
+	var kids: Array = det.get_children() if det != null else []
+	_check(det != null and kids.find(det._version) == 1, "version line sits right under the title row")
+	ld._close_detail()
 	hub.queue_free()
 	await process_frame
 
@@ -86,3 +89,12 @@ func _initialize() -> void:
 	TranslationServer.set_locale(locale)
 	print("test_game_updates: %s" % ("OK" if fails == 0 else "%d FAIL(S)" % fails))
 	quit(1 if fails > 0 else 0)
+
+func _find_detail(n: Node) -> Node:
+	if n.has_method("show_game") and "_version" in n:   # game_detail.gd (no preload: it needs the autoloads)
+		return n
+	for c in n.get_children():
+		var d := _find_detail(c)
+		if d != null:
+			return d
+	return null

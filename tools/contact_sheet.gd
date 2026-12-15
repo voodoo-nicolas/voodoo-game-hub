@@ -57,6 +57,11 @@ func _set_text_size(i: int) -> void:
 func _run() -> void:
 	await _wait(1.5)
 	game = current_scene
+	# a game's intro film (intro_film.gd: a CanvasLayer on layer 99 over the Landing) would be all the shots show
+	if game:
+		for ch in game.get_children():
+			if ch is CanvasLayer and ch.layer == 99:
+				ch.queue_free()
 	kit = _find_kit(game) if game else null
 	if kit == null:
 		push_error("contact_sheet: no menu-router kit (register_screen) in this game")
@@ -135,7 +140,10 @@ func _shot(out: String, i: int, id: String) -> Dictionary:
 
 func _measure(scr: Control, m: Dictionary) -> void:
 	var vis := root.get_visible_rect()
-	var dp := vis.size.x / 360.0   # a 360 dp wide phone; text size 1.4 shrinks the canvas, so this follows it
+	# a phone whose short side is 360 dp (sideways games: the height; it used the width, which made every
+	# button of a landscape game measure ~27 dp); text size 1.4 shrinks the canvas, so this follows it
+	var dp := minf(vis.size.x, vis.size.y) / 360.0
+	var title_zone := 0.25 if vis.size.y >= vis.size.x else 0.4   # sideways, a card's title row sits lower
 	var ctrls: Array = []
 	_collect(scr, ctrls)
 	var overflow: Array = []
@@ -151,8 +159,12 @@ func _measure(scr: Control, m: Dictionary) -> void:
 			var why := _overflows(c, t, r)
 			if why != "":
 				overflow.append("%s \"%s\"" % [why, t.left(30)])
-			if c is Label and r.position.y < vis.size.y * 0.25:
+			if c is Label and r.position.y < vis.size.y * title_zone:
 				title_px = maxf(title_px, float(c.get_theme_font_size("font_size")))
+		# A title picture (the game's logo art, a TextureRect named "TitleArt"): its letters stand about
+		# 0.7 of its height, as tall as text of that font size (2026-12-14, Archery Master).
+		if c is TextureRect and str(c.name) == "TitleArt" and r.position.y < vis.size.y * title_zone:
+			title_px = maxf(title_px, r.size.y * 0.7)
 		if c is BaseButton and c.mouse_filter != Control.MOUSE_FILTER_IGNORE and not c.disabled:
 			buttons.append(c)
 			if minf(r.size.x, r.size.y) < MIN_DP * dp - 0.5:

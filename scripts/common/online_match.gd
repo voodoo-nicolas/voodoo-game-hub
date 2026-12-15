@@ -89,9 +89,14 @@ func _ready() -> void:
 		# Opened from a friend's invite or the hub's Multiplayer screen
 		# (Social.launch_online): host, join or show the lobby straight away.
 		lobby.call_deferred("auto_start", invite)
-	elif not room.is_empty():
+	elif not room.is_empty() and not _blocked_quiet():
 		lobby.rejoin_room = room
 		lobby.call_deferred("open")  # straight back to "Rejoin game XXXX"
+
+## Options > Safety > No online play: no "Rejoin game" lobby either (audit 2026-12-14).
+func _blocked_quiet() -> bool:
+	var cat = get_node_or_null("/root/Catalog")
+	return cat != null and cat.has_method("online_blocked") and cat.online_blocked()
 
 ## A 5-letter code is a table for up to six (OnlineTable, since v0.39): leave
 ## that invite for the game's OnlineTable.

@@ -5,8 +5,6 @@
 import { combine, composite, GATE, IQ } from "./irt.ts";
 import { CORE, SECS } from "./engine.ts";
 
-const DAY = 864e5;
-
 export interface ScoreRow {
   sec: string; day: string; theta: number; se: number; n: number; hard: number;
   lang: string | null; flagged: boolean; created_at: string;
@@ -14,12 +12,12 @@ export interface ScoreRow {
 
 export const capScore = (v: number, genius: boolean) => (v >= 130 && !genius) ? 129 : v;
 
-/** Last 3 unflagged ranked sessions within 90 days, combined; LIN filtered by language. */
+/** Last 3 unflagged ranked sessions (any age: boards are permanent, owner 2026-12-11), combined; LIN filtered by language. */
 export function secStanding(rows: ScoreRow[], sec: string, lang?: string | null, now = Date.now()) {
   const list = rows
     .filter((x) => x.sec === sec)
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
-    .filter((x) => !x.flagged && now - Date.parse(x.created_at) < 90 * DAY && (sec !== "LIN" || !lang || x.lang === lang))
+    .filter((x) => !x.flagged && (sec !== "LIN" || !lang || x.lang === lang))
     .slice(-3);
   if (!list.length) return null;
   const c = combine(list.map((x) => ({ theta: x.theta, se: x.se, n: x.n, hard: x.hard })));

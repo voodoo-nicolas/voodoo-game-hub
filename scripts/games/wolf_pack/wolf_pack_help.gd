@@ -1,21 +1,26 @@
 extends RefCounted
 
 ## How to Play text and stats for GameInfo (scripts/common/game_info.gd).
-## Stonewater: campaign (10 missions, ranks) + Quick Mission (map type + role).
+## Stonewater: campaign (25 missions in 6 acts) + Quick Mission (map type + role).
 
 const ID := "wolf_pack"
 const TITLE := "Stonewater"
-const GOAL := "Rise from pup to Elder: complete missions, earn renown and lead the pack."
+const GOAL := "Grow from a pup to the alpha: follow orders, scout, hunt with the pack, then beat the alpha and lead."
 const HOW := [
-	"Campaign: ten missions on hand-made maps. Each win earns renown, and renown raises your rank: Pup, Hunter, Tracker, Warden, Pack Leader, Elder. A new rank gives you a stronger body, new abilities, new orders and a new packmate.",
+	"Campaign: twenty-five missions in six acts. You start as a pup who follows Sable, the alpha, and learns to run and bite. Then you are a scout who finds prey and reports back, then a pack hunter who flanks and cuts the prey off on Sable's orders. After several missions of each, you face Sable at Howl Point. Beat her and you are the alpha: you lead the pack and direct the hunt. In the last act you are the elder, many winters on.",
 	"Quick Mission: pick a map type and a role (Leader, Chaser, Striker or Scout) and the game builds a short mission on a new map. Only the Leader gives orders; for the other roles, Sable leads the pack and you play your part.",
-	"Move with the stick (or W A S D). Hold Sprint (Shift) to run: it uses stamina, and the bar fills again when you stop. Hills slow you when you climb and help a little when you run down.",
+	"Move with the stick (or W A S D). Hold Sprint (Shift) to run: it uses stamina, and the bar fills again when you stop. Hills slow you when you climb, cliffs stop you, and wading a river slows you down. On ice your paws slip.",
+	"Press Sense (E) to smell the land: a plume of coloured air drifts toward what your nose has found, and its colour tells what that is (gold: a weak animal, blue: prey, red: rival wolves, green: the den). Run along it. It fades a few seconds after the Sense ends: press Sense again.",
+	"Sense also drains the colours and shows what a wolf knows: the map, the names of places, each packmate's role, which animals are weak (◆), and the goal of the mission.",
+	"Orders: in the early missions Sable calls the orders. When she calls you somewhere, press Sense: her paw prints show the way to a circle of prints. Her call stands at the top of the screen for a few seconds: go there, hold here, find prey, bite, flank wide, or cut the prey off.",
+	"The screen: the strip at the top is your compass. Bars show at the bottom only while they matter and fade when they are full: health (red), energy (green), hunger (orange), thirst (blue). Health comes back slowly while hunger and thirst are both above half. The wolf's head, top left, opens the menu.",
+	"On a computer: W A S D move, Space bites or jumps, Shift sprints, E is Sense, Q howls (hold it for orders), C sneaks, M or Tab opens the map, V changes the camera, Z the zoom.",
+	"Scouting: find the herd with Sense and walk close to spot it, then return to the den and tap Howl (Q) to report. The pack goes hunting where you pointed.",
 	"Prey run when wolves come near, and a running animal gets tired. A herd always has a few weak animals, and the strong ones are much harder to catch. Deer are quick but small, elk tougher, bison enormous.",
-	"Sense (E) shows scent trails, marks the weak animals with a ◆ and shows each one's stamina. The line on the bar is where an animal is tired enough to be held. It lasts a few seconds and then needs a rest.",
-	"Tap Howl (Q) to call the pack back to you. Hold Howl to open the command wheel (time slows down) and tap a command, or press 1 to 7. Orders you have not earned yet are locked.",
-	"Rally: follow me. Hold: stay here. Scout ahead: the scout runs in front. Drive: the chaser runs the prey down. Flank: wolves cut off its escape. Strike: the pack closes in and bites. Guard: the pack stays close and fights rivals.",
 	"When an animal is tired, get close and hold Bite. A bar fills: each wolf biting helps, and a bigger bite holds faster. A healthy animal kicks, which breaks your hold and hurts; grab it again and the bar carries on.",
-	"Tracker rank: Pounce. Sprint at a running animal and press Bite to leap on it. Warden rank: tap Rally for a Rallying Howl that heals the pack and makes it faster. Elder: every order works better.",
+	"As the alpha you can tap Howl (Q) for a Rally, or hold Howl to open the command wheel (time slows down) and tap Rally, Hold, Scout ahead, Drive, Flank, Strike or Guard. Drive tires the prey, Flank cuts it off, Strike closes in.",
+	"The duel: Sable circles you and lunges. Dodge the lunge, bite when she overreaches, and make her yield. Do not give up: she heals while you are down.",
+	"Snow: on winter maps it snows, your paws leave prints, and the ice of frozen lakes is slippery for wolves and prey alike. In a blizzard you can hardly see: follow the scent.",
 	"Scent posts: walk to a post to mark it. Rival wolves defend their ground: bite them, and the pack will join in. A rival with little strength left runs away, and that counts as driven off.",
 	"Defending the den: raiders walk in from the edge of the map. If they reach the den its bar drains, and when it is empty the mission is lost. Keep the pack close with Guard.",
 	"Stars: one for finishing, one for beating the par time, one for no wolf going down. Missions are unlocked in order. Replays pay a third of the renown.",
@@ -28,22 +33,34 @@ const TIPS := [
 	"A kicked bite isn't lost: grab again and the bar carries on.",
 	"Drive prey into the mud: it slows them more than you.",
 	"Scouts and Sense show you where the herds are; the minimap remembers what you have seen.",
+	"Bite is also Jump: with no animal near it is a hop; with one close by it is a leap onto it and a bite; held down it is the hold.",
+	"Lost the pack? Howl: they answer, and for a few seconds a ring or an arrow shows where each wolf is.",
+	"Roam Stonewater is one open land: howl beside Sable at Howl Point for a task, or go your own way. Drink by standing in water, eat rabbits and fish, and mark a pass to open the land behind it.",
+	"The strip at the top is your compass. Dark signs on it are places you have not reached: go there to discover them. Found places go on the map (M, or tap the compass). The gold mark shows the way to your next task.",
+	"The open land has day and night. In the dark, prey notices you later: a good hour for a lone hunter.",
+	"Skills grow by use: Agility by jumping, Strength by biting and hunting, Speed by sprinting, Sneak by creeping close to prey, Pack by howling, orders and group hunts. The map screen shows their levels.",
 	"Keep a downed packmate safe: Rally and they rise again after a few seconds.",
+	"Biting: a ring marks the animal your Bite would go for, the nearest one you face. Amber ring: still fresh, a bite is only a nip and it may kick. Green ring: tired enough, so hold Bite and keep holding while the white ring fills. Chase an animal to tire it; weak ones tire fastest.",
+	"Sneak (C, or the Sneak button): belly low and slow, and prey notices you only from very close. A Bite out of a sneak is an ambush that takes most of the animal's wind. A sprint ends the sneak.",
+	"Lost? Press Sense (E): the plume leads to prey or to the den, and the goal shows again at the top.",
+	"The camera (behind the wolf or high above) and the zoom are in ⚙ Options; keys V and Z change them too.",
+	"On ice, steer early: your paws slide. Prey slides too, so cut it off instead of chasing it.",
 ]
-const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Games played"]
-const NO_TIER_BADGES := ["Games played"]
+const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Games played"]
+const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_prey", "icon": "🦌", "title": "First Catch", "key": "Prey caught", "at": 1, "xp": 5},
 	{"id": "ten_prey", "icon": "🐺", "title": "Pack Hunters", "key": "Prey caught", "at": 10, "xp": 5},
 	{"id": "fifty_prey", "icon": "🍖", "title": "Full Bellies", "key": "Prey caught", "at": 50, "xp": 10},
-	{"id": "rank_hunter", "icon": "🦷", "title": "Hunter", "key": "Rank", "at": 2, "xp": 5},
-	{"id": "rank_tracker", "icon": "👃", "title": "Tracker", "key": "Rank", "at": 3, "xp": 5},
-	{"id": "rank_warden", "icon": "🛡", "title": "Warden", "key": "Rank", "at": 4, "xp": 10},
-	{"id": "rank_leader", "icon": "👑", "title": "Pack Leader", "key": "Rank", "at": 5, "xp": 10},
+	{"id": "rank_hunter", "icon": "🦷", "title": "Scout", "key": "Rank", "at": 2, "xp": 5},
+	{"id": "rank_tracker", "icon": "👃", "title": "Hunter", "key": "Rank", "at": 3, "xp": 5},
+	{"id": "rank_warden", "icon": "🛡", "title": "Challenger", "key": "Rank", "at": 4, "xp": 10},
+	{"id": "rank_leader", "icon": "👑", "title": "Alpha", "key": "Rank", "at": 5, "xp": 10},
 	{"id": "rank_elder", "icon": "🌕", "title": "Elder", "key": "Rank", "at": 6, "xp": 15},
 	{"id": "borders", "icon": "🚩", "title": "Border Keepers", "key": "Rival wolves driven off", "at": 20, "xp": 10},
-	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 5},
+	{"id": "one_of_each", "icon": "🐾", "title": "One of Each", "key": "Kinds of prey caught", "at": 6, "xp": 5},
+	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 0},   # 5 until 2026-12-14: Quick Mission has no Landing line now; its points went to One of Each (1000 cap)
 ]
 
 ## Learning hook (STANDARDS §15): checked facts only.

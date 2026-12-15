@@ -31,7 +31,7 @@ const LEVELS := [
 	{"tap": [120, 120], "glass": [460, 860, 120, 130], "walls": [], "need": 0.21, "ink": 900},
 	{"tap": [300, 100], "glass": [120, 860, 120, 130], "walls": [[200, 420, 600, 420]], "need": 0.21, "ink": 900},
 	{"tap": [480, 100], "glass": [480, 860, 120, 130], "walls": [[380, 380, 600, 380]], "need": 0.21, "ink": 900},
-	{"tap": [300, 90], "glass": [300, 860, 110, 140], "walls": [[150, 350, 450, 350]], "need": 0.19, "ink": 900},   # [2026-12-01] need was 0.21 (reached only through the leaky old physics)
+	{"tap": [300, 90], "glass": [300, 860, 110, 140], "walls": [[150, 350, 450, 350]], "need": 0.19, "ink": 900},  # [2026-12-01] need was 0.21 (reached only through the leaky old physics)
 	{"tap": [80, 100], "glass": [520, 600, 110, 120], "walls": [[400, 600, 600, 600]], "need": 0.18, "ink": 1000},
 	{"tap": [300, 90], "glass": [300, 860, 100, 140], "walls": [[200, 300, 300, 420], [300, 420, 400, 300], [100, 650, 250, 650], [350, 650, 500, 650]], "need": 0.19, "ink": 1000},
 	{"tap": [520, 90], "glass": [300, 860, 100, 130], "walls": [[200, 250, 200, 750], [400, 250, 400, 750]], "need": 0.17, "ink": 1100},
@@ -50,29 +50,54 @@ const LEVELS := [
 	{"tap": [80, 90], "glass": [300, 860, 80, 130], "walls": [[0, 250, 220, 250], [380, 250, 600, 250], [0, 500, 220, 500], [380, 500, 600, 500], [150, 720, 230, 720], [370, 720, 450, 720]], "need": 0.14, "ink": 1300},
 	{"tap": [300, 90], "glass": [520, 860, 90, 130], "walls": [[200, 150, 200, 450], [400, 300, 400, 650], [0, 600, 300, 600]], "need": 0.16, "ink": 1500},
 	{"tap": [300, 90], "glass": [300, 860, 80, 130], "walls": [[100, 200, 260, 280], [500, 200, 340, 280], [0, 420, 220, 420], [380, 420, 600, 420], [100, 600, 260, 680], [500, 600, 340, 680]], "need": 0.14, "ink": 1500},
-	# ---- levels 23-44: generated and solved by tools/gen_water_flow.gd (owner 2026-11-30: more levels) ----
-	{"tap": [300, 90], "glass": [330, 533, 108, 120], "walls": [[289, 544, 556, 565], [73, 607, 253, 640]], "need": 0.17, "ink": 800},
-	{"tap": [300, 90], "glass": [354, 627, 110, 120], "walls": [[95, 221, 248, 185], [122, 722, 425, 689], [208, 627, 443, 602]], "need": 0.18, "ink": 800},
-	{"tap": [300, 90], "glass": [345, 667, 111, 120], "walls": [[318, 406, 599, 378], [324, 253, 324, 383]], "need": 0.18, "ink": 800},
-	{"tap": [300, 90], "glass": [371, 602, 87, 120], "walls": [[364, 400, 600, 372], [327, 293, 585, 239], [319, 671, 600, 685]], "need": 0.14, "ink": 800},
-	{"tap": [300, 90], "glass": [267, 725, 114, 120], "walls": [[292, 167, 292, 412], [252, 292, 252, 482], [275, 160, 275, 264]], "need": 0.18, "ink": 800},
-	{"tap": [300, 90], "glass": [452, 717, 101, 120], "walls": [[422, 164, 422, 352], [295, 689, 562, 646], [327, 280, 600, 298], [183, 733, 394, 697]], "need": 0.16, "ink": 800},
-	{"tap": [80, 90], "glass": [330, 728, 89, 120], "walls": [[150, 739, 301, 727], [426, 83, 426, 260], [352, 249, 539, 274], [359, 472, 600, 518]], "need": 0.14, "ink": 800},
-	{"tap": [80, 90], "glass": [442, 650, 93, 120], "walls": [[380, 65, 380, 306], [312, 717, 522, 708], [177, 551, 470, 544]], "need": 0.15, "ink": 800},
-	{"tap": [80, 90], "glass": [197, 860, 106, 120], "walls": [[303, 528, 303, 686], [218, 657, 484, 611], [311, 754, 574, 722]], "need": 0.17, "ink": 900},
-	{"tap": [300, 90], "glass": [279, 860, 100, 120], "walls": [[269, 692, 443, 719], [337, 417, 600, 427]], "need": 0.16, "ink": 900},
-	{"tap": [520, 90], "glass": [373, 843, 104, 120], "walls": [[64, 587, 237, 565], [37, 259, 223, 247], [183, 379, 475, 337]], "need": 0.17, "ink": 950},
-	{"tap": [520, 90], "glass": [338, 860, 91, 120], "walls": [[360, 163, 360, 336], [385, 11, 385, 227]], "need": 0.15, "ink": 950},
-	{"tap": [80, 90], "glass": [378, 835, 85, 120], "walls": [[331, 235, 331, 448], [269, 350, 506, 328]], "need": 0.14, "ink": 950},
-	{"tap": [520, 90], "glass": [287, 860, 98, 120], "walls": [[68, 421, 283, 398], [208, 97, 208, 290]], "need": 0.16, "ink": 1000},
-	{"tap": [520, 90], "glass": [338, 860, 96, 120], "walls": [[353, 267, 353, 451], [124, 514, 429, 550]], "need": 0.15, "ink": 1000},
-	{"tap": [520, 90], "glass": [216, 860, 114, 120], "walls": [[285, 669, 506, 689], [298, 311, 298, 487], [273, 52, 273, 262]], "need": 0.18, "ink": 1050},
-	{"tap": [80, 90], "glass": [487, 860, 86, 120], "walls": [[267, 248, 534, 239], [223, 436, 223, 568]], "need": 0.14, "ink": 1050},
-	{"tap": [300, 90], "glass": [100, 860, 91, 120], "walls": [[177, 487, 177, 587], [285, 147, 285, 265]], "need": 0.15, "ink": 1100},
-	{"tap": [80, 90], "glass": [476, 860, 115, 120], "walls": [[372, 316, 372, 547], [331, 634, 536, 659]], "need": 0.18, "ink": 1150},
-	{"tap": [520, 90], "glass": [175, 860, 85, 120], "walls": [[169, 608, 339, 549], [371, 489, 600, 449]], "need": 0.14, "ink": 1150},
-	{"tap": [520, 90], "glass": [211, 860, 96, 120], "walls": [[389, 318, 389, 492], [323, 388, 600, 377]], "need": 0.15, "ink": 1150},
-	{"tap": [80, 90], "glass": [499, 852, 102, 120], "walls": [[277, 449, 277, 659], [237, 684, 458, 673], [368, 314, 368, 501]], "need": 0.16, "ink": 1350},
+	# ---- levels 23-44 [2026-12-12] composed (shelves fixed to a wall, pillars, funnels, tubes), made and solved by
+	# tools/gen_water_flow.gd; the random mid-air bars they replace are kept below, commented out ----
+	{"tap": [300, 90], "glass": [133, 642, 107, 120], "walls": [[0, 242, 380, 259], [600, 464, 265, 489], [0, 642, 216, 642]], "need": 0.17, "ink": 1000},
+	{"tap": [300, 90], "glass": [407, 684, 105, 120], "walls": [[600, 248, 232, 292], [0, 463, 321, 479], [600, 684, 325, 684]], "need": 0.17, "ink": 1000},
+	{"tap": [80, 90], "glass": [417, 860, 98, 120], "walls": [], "funnels": [[376, 416, 273, 61, 137]], "need": 0.16, "ink": 1000},
+	{"tap": [80, 90], "glass": [300, 860, 92, 120], "walls": [], "funnels": [[251, 362, 247, 63, 142]], "need": 0.15, "ink": 1000},
+	{"tap": [520, 90], "glass": [249, 860, 112, 120], "walls": [[0, 320, 312, 350]], "tubes": [[365, 561, 864, 51]], "need": 0.18, "ink": 1000},
+	{"tap": [80, 90], "glass": [497, 860, 99, 120], "walls": [], "tubes": [[334, 598, 864, 51]], "need": 0.16, "ink": 1000},
+	{"tap": [80, 90], "glass": [298, 860, 104, 120], "walls": [], "tubes": [[278, 369, 583, 74]], "need": 0.17, "ink": 1000},
+	{"tap": [520, 90], "glass": [192, 860, 109, 120], "walls": [], "tubes": [[310, 281, 464, 70]], "need": 0.18, "ink": 1000},
+	{"tap": [300, 90], "glass": [140, 597, 95, 120], "walls": [[0, 267, 327, 308], [600, 426, 273, 445], [0, 597, 217, 597]], "need": 0.15, "ink": 1000},
+	{"tap": [520, 90], "glass": [109, 860, 92, 120], "walls": [[0, 233, 359, 254], [600, 454, 268, 481]], "need": 0.15, "ink": 1000},
+	{"tap": [300, 90], "glass": [277, 860, 112, 120], "walls": [], "funnels": [[276, 260, 249, 63, 117]], "need": 0.18, "ink": 1000},
+	{"tap": [300, 90], "glass": [211, 860, 98, 120], "walls": [[600, 617, 265, 642]], "funnels": [[312, 411, 273, 61, 114]], "need": 0.16, "ink": 1000},
+	{"tap": [520, 90], "glass": [258, 860, 94, 120], "walls": [], "tubes": [[378, 527, 864, 45]], "need": 0.15, "ink": 1000},
+	{"tap": [520, 90], "glass": [121, 642, 93, 120], "walls": [[0, 285, 359, 315], [0, 642, 197, 642]], "tubes": [[399, 526, 864, 43]], "need": 0.15, "ink": 1000},
+	{"tap": [300, 90], "glass": [256, 860, 112, 120], "walls": [[0, 631, 314, 661]], "tubes": [[349, 269, 467, 68]], "need": 0.18, "ink": 1000},
+	{"tap": [80, 90], "glass": [154, 860, 103, 120], "walls": [[600, 713, 254, 743]], "tubes": [[232, 380, 641, 68]], "need": 0.17, "ink": 1000},
+	{"tap": [300, 90], "glass": [412, 860, 89, 120], "walls": [], "tubes": [[149, 657, 864, 46]], "funnels": [[235, 320, 241, 60, 128]], "need": 0.14, "ink": 1000},
+	{"tap": [300, 90], "glass": [431, 860, 112, 120], "walls": [], "tubes": [[200, 607, 864, 46]], "funnels": [[253, 303, 226, 60, 134]], "need": 0.18, "ink": 1000},
+	{"tap": [300,  90], "glass": [117,  560,  89,  120], "walls": [[0,  256,  325,  301],  [600,  451,  253,  485],  [0,  560,  191,  560]], "need": 0.14, "ink": 1000},
+	{"tap": [300,  90], "glass": [269,  860,  88,  120], "walls": [[0,  649,  260,  674]], "funnels": [[248,  392,  276,  61,  131]], "need": 0.14, "ink": 1000},
+	{"tap": [520,  90], "glass": [217,  860,  99,  120], "walls": [[0,  360,  371,  390]], "tubes": [[400,  540,  864,  44]], "need": 0.16, "ink": 1000},
+	{"tap": [300,  90], "glass": [440,  860,  108,  120], "walls": [], "tubes": [[336,  276,  540,  63]], "need": 0.17, "ink": 1000},
+	# replaced 2026-12-12 (bars floating in mid air, some through the glass):
+	# {"tap": [300, 90], "glass": [330, 533, 108, 120], "walls": [[289, 564, 556, 585], [73, 607, 253, 640]], "need": 0.17, "ink": 800},
+	# {"tap": [300, 90], "glass": [354, 627, 110, 120], "walls": [[95, 221, 248, 185], [122, 722, 425, 689], [140, 640, 260, 622]], "need": 0.18, "ink": 800},
+	# {"tap": [300, 90], "glass": [345, 667, 111, 120], "walls": [[318, 406, 599, 378], [324, 253, 324, 383]], "need": 0.18, "ink": 800},
+	# {"tap": [300, 90], "glass": [371, 602, 87, 120], "walls": [[364, 400, 600, 372], [327, 293, 585, 239], [319, 671, 600, 685]], "need": 0.14, "ink": 800},
+	# {"tap": [300, 90], "glass": [267, 725, 114, 120], "walls": [[292, 167, 292, 412], [252, 292, 252, 482], [275, 160, 275, 264]], "need": 0.18, "ink": 800},
+	# {"tap": [300, 90], "glass": [452, 717, 101, 120], "walls": [[422, 164, 422, 352], [150, 600, 330, 575], [327, 280, 600, 298], [183, 733, 350, 705]], "need": 0.16, "ink": 800},
+	# {"tap": [80, 90], "glass": [330, 728, 89, 120], "walls": [[110, 745, 250, 735], [426, 83, 426, 260], [352, 249, 539, 274], [359, 472, 600, 518]], "need": 0.14, "ink": 800},
+	# {"tap": [80, 90], "glass": [442, 650, 93, 120], "walls": [[380, 65, 380, 306], [312, 717, 522, 708], [177, 551, 330, 545]], "need": 0.15, "ink": 800},  # [2026-12-12] level 30: the shelf ran through the glass (was [177, 551, 470, 544]): impossible
+	# {"tap": [80, 90], "glass": [197, 860, 106, 120], "walls": [[303, 528, 303, 686], [218, 657, 484, 611], [311, 754, 574, 722]], "need": 0.17, "ink": 900},
+	# {"tap": [300, 90], "glass": [279, 860, 100, 120], "walls": [[269, 692, 443, 719], [337, 417, 600, 427]], "need": 0.16, "ink": 900},
+	# {"tap": [520, 90], "glass": [373, 843, 104, 120], "walls": [[64, 587, 237, 565], [37, 259, 223, 247], [183, 379, 475, 337]], "need": 0.17, "ink": 950},
+	# {"tap": [520, 90], "glass": [338, 860, 91, 120], "walls": [[360, 163, 360, 336], [385, 11, 385, 227]], "need": 0.15, "ink": 950},
+	# {"tap": [80, 90], "glass": [378, 835, 85, 120], "walls": [[331, 235, 331, 448], [269, 350, 506, 328]], "need": 0.14, "ink": 950},
+	# {"tap": [520, 90], "glass": [287, 860, 98, 120], "walls": [[68, 421, 283, 398], [208, 97, 208, 290]], "need": 0.16, "ink": 1000},
+	# {"tap": [520, 90], "glass": [338, 860, 96, 120], "walls": [[353, 267, 353, 451], [124, 514, 429, 550]], "need": 0.15, "ink": 1000},
+	# {"tap": [520, 90], "glass": [216, 860, 114, 120], "walls": [[285, 669, 506, 689], [298, 311, 298, 487], [273, 52, 273, 262]], "need": 0.18, "ink": 1050},
+	# {"tap": [80, 90], "glass": [487, 860, 86, 120], "walls": [[267, 248, 534, 239], [223, 436, 223, 568]], "need": 0.14, "ink": 1050},
+	# {"tap": [300, 90], "glass": [100, 860, 91, 120], "walls": [[177, 487, 177, 587], [285, 147, 285, 265]], "need": 0.15, "ink": 1100},
+	# replaced 2026-12-13 (levels 41-44, random bars):
+	# {"tap": [80, 90], "glass": [476, 860, 115, 120], "walls": [[372, 316, 372, 547], [331, 634, 536, 659]], "need": 0.18, "ink": 1150},
+	# {"tap": [520, 90], "glass": [175, 860, 85, 120], "walls": [[169, 608, 339, 549], [371, 489, 600, 449]], "need": 0.14, "ink": 1150},
+	# {"tap": [520, 90], "glass": [211, 860, 96, 120], "walls": [[389, 318, 389, 492], [323, 388, 600, 377]], "need": 0.15, "ink": 1150},
+	# {"tap": [80, 90], "glass": [499, 852, 102, 120], "walls": [[277, 449, 277, 659], [237, 684, 458, 673], [368, 314, 368, 501]], "need": 0.16, "ink": 1350},
 	# ---- levels 45+: two or three glasses, then two liquids (owner 2026-12-04); every one
 	# checked by tools/test_water_flow_multi.gd with a drawn solution ----
 	{"tap": [300, 90], "glass": [150, 860, 100, 120], "glasses": [[150, 860, 100, 120, 0], [450, 860, 100, 120, 0]], "walls": [], "need": 0.2, "ink": 1200},
@@ -94,6 +119,16 @@ const LEVELS := [
 	# ---- 2026-12-09 (owner: more levels with several cups / several liquids) ----
 	{"tap": [300, 90], "glass": [100, 860, 90, 120], "glasses": [[100, 860, 90, 120, 0], [300, 640, 90, 110, 0], [500, 860, 90, 120, 0]], "walls": [], "need": 0.08, "ink": 1300},
 	{"tap": [250, 90], "glass": [110, 760, 100, 120], "taps": [[250, 90, 0], [350, 90, 1]], "glasses": [[110, 760, 100, 120, 0], [490, 860, 100, 120, 1]], "walls": [[0, 500, 60, 500]], "need": 0.16, "ink": 1100},
+	# ---- 2026-12-12 (owner: tubes, pipes, funnels, gates, pressure plates). "sol" = a drawn solution, checked by
+	# tools/test_water_flow_sol.gd ----
+	{"tap": [150, 90], "glass": [450, 860, 100, 120], "walls": [[96, 380, 96, 420], [524, 600, 524, 718]], "plates": [[150, 420, 100, 0]], "gates": [[400, 715, 500, 715, 0, 0]], "need": 0.18, "ink": 700,
+		"sol": [[[195, 440], [260, 490], [360, 580], [450, 670]]]},
+	{"tap": [100, 90], "glass": [480, 860, 100, 120], "walls": [], "funnels": [[300, 300, 260, 60, 150]], "need": 0.18, "ink": 800,
+		"sol": [[[90, 160], [205, 275]], [[290, 470], [400, 560], [480, 700]]]},
+	{"tap": [500, 90], "glass": [140, 860, 100, 120], "walls": [], "tubes": [[300, 250, 520, 70]], "need": 0.18, "ink": 900,
+		"sol": [[[500, 150], [330, 228]], [[300, 545], [230, 640], [140, 730]]]},
+	{"tap": [300, 90], "glass": [100, 500, 100, 110], "walls": [[0, 500, 250, 500], [350, 500, 600, 500]], "plates": [[300, 350, 100, 0]], "gates": [[250, 500, 350, 500, 0, 1]], "need": 0.15, "ink": 700,
+		"sol": [[[250, 345], [150, 380]]]},
 ]
 
 var level := 0
@@ -113,7 +148,50 @@ func load_level(i: int) -> void:
 	level = clampi(i, 0, LEVELS.size() - 1)
 	lines.clear()
 	ink_used = 0.0
+	_build_walls()
 	reset_water()
+
+## [2026-12-12] Level furniture beyond plain walls (owner: tubes, pipes, funnels, gates, pressure plates):
+##   "tubes":   [[x, y0, y1, width], ...]            two vertical walls the water can run down between
+##   "funnels": [[cx, y, top_w, bottom_w, h], ...]    two slanted walls, wide at the top, narrow at the bottom
+##   "gates":   [[x0, y0, x1, y1, id, starts_open], ...]  a wall that is there, or not, depending on its plate
+##   "plates":  [[x, y, w, id], ...]                 a pad: PLATE_NEED drops resting on it flip every gate with
+##                                                   its id for good (a closed gate opens, an open one shuts)
+## Plain walls stay [x0, y0, x1, y1]; walls() returns every solid wall as [x0, y0, x1, y1, kind]
+## (kind 0 plain, 1 tube, 2 funnel) so the look can differ without the physics knowing.
+const PLATE_NEED := 4
+var _walls: Array = []
+var triggered := {}          # plate id -> true once pressed
+var plate_down: Array = []   # per plate: drops on it right now
+
+func _build_walls() -> void:
+	_walls = []
+	var sp := spec()
+	for w in sp.walls:
+		_walls.append([float(w[0]), float(w[1]), float(w[2]), float(w[3]), 0])
+	for t in sp.get("tubes", []):
+		var hw: float = float(t[3]) / 2.0
+		_walls.append([t[0] - hw, t[1], t[0] - hw, t[2], 1])
+		_walls.append([t[0] + hw, t[1], t[0] + hw, t[2], 1])
+	for f in sp.get("funnels", []):
+		var cx: float = f[0]
+		_walls.append([cx - f[2] / 2.0, f[1], cx - f[3] / 2.0, f[1] + f[4], 2])
+		_walls.append([cx + f[2] / 2.0, f[1], cx + f[3] / 2.0, f[1] + f[4], 2])
+
+func walls() -> Array:
+	return _walls
+
+func gates() -> Array:
+	return spec().get("gates", [])
+
+func plates() -> Array:
+	return spec().get("plates", [])
+
+## Is gate gi solid right now?
+func gate_closed(gi: int) -> bool:
+	var g: Array = gates()[gi]
+	var hit: bool = triggered.has(int(g[4]))
+	return hit if int(g[5]) == 1 else not hit
 
 func reset_water() -> void:
 	drops.clear()
@@ -124,6 +202,10 @@ func reset_water() -> void:
 	win_t = 0.0
 	finished = false
 	won = false
+	triggered = {}
+	plate_down = []
+	plate_down.resize(plates().size())
+	plate_down.fill(0)
 
 func spec() -> Dictionary:
 	return LEVELS[level]
@@ -232,8 +314,14 @@ func spoiled() -> int:
 
 func _all_segs() -> Array:
 	var out: Array = []
-	for w in spec().walls:
+	for w in _walls:
 		out.append([Vector2(w[0], w[1]), Vector2(w[2], w[3]), 9.0])
+	for gi in gates().size():
+		if gate_closed(gi):
+			var g: Array = gates()[gi]
+			out.append([Vector2(g[0], g[1]), Vector2(g[2], g[3]), 9.0])
+	for p in plates():
+		out.append([Vector2(float(p[0]) - float(p[2]) / 2.0, p[1]), Vector2(float(p[0]) + float(p[2]) / 2.0, p[1]), 6.0])
 	for gi in glasses().size():
 		for gs in glass_segs(gi):
 			out.append([gs[0], gs[1], 5.0])
@@ -248,6 +336,7 @@ func step(dt: float) -> void:
 	var segs := _all_segs()
 	var tl := taps()
 	pour_t += dt
+	_press_plates()
 	while released < DROPS and released < int(pour_t * POUR_RATE):
 		# [2026-12-01] a tighter jet (was x +-6, vx +-20, vy 60) so the pour reads as one stream
 		var tap: Array = tl[released % tl.size()]   # several taps take turns
@@ -302,6 +391,20 @@ func step(dt: float) -> void:
 		if settle_t > 1.0 or pour_t > 14.0:
 			finished = true
 			won = fill() >= 1.0 and spoiled() < 0
+
+## Counts the drops resting on each plate; PLATE_NEED of them flips that plate's gates (and keeps them).
+func _press_plates() -> void:
+	var ps := plates()
+	for pi in ps.size():
+		var p: Array = ps[pi]
+		var n := 0
+		for d in drops:
+			var q: Vector2 = d[0]
+			if absf(q.x - float(p[0])) < float(p[2]) / 2.0 + 4.0 and q.y > float(p[1]) - 26.0 and q.y < float(p[1]) + 4.0:
+				n += 1
+		plate_down[pi] = n
+		if n >= PLATE_NEED:
+			triggered[int(p[3])] = true
 
 ## Segments binned into SEG_CELL cells (by their box grown by the touch distance).
 const SEG_CELL := 40.0

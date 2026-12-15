@@ -6,7 +6,7 @@ const ID := "evolution"
 const TITLE := "Evolution"
 const GOAL := "Start as a blind one-cell blob and evolve: eat to grow, finish missions for new body parts and DNA, and survive the bigger creatures."
 const HOW := [
-	"Pick your colours (one main colour and two secondary ones for the tail, fins, spikes, spots and stripes) and difficulty on the setup screen. The game plays sideways on a phone.",
+	"Tap NEW RUN to pick how hard the pond is: Easy, Normal, Hard or Hardcore. CREATURE on the first screen sets your colours (one main colour and two secondary ones for the tail, fins, spikes, spots and stripes). The game plays sideways on a phone.",
 	"Steer with the stick on the left. On a PC use the arrow keys or WASD, Space for the jump boost, Tab for the creature screen.",
 	"The pond has no edges. At first your cell can only jerk sideways, and you can only see a small, blurry circle around you.",
 	"You must eat. You must not be eaten. Some food will speed up your evolution greatly; some may slow it down.",
@@ -14,7 +14,8 @@ const HOW := [
 	"The smallest dots are worth the least; the bigger the creature, the more it is worth. Things far smaller than you are worth nothing.",
 	"The red bar is your health, the gold bar your growth. Bigger creatures bite when they touch you; they glow red. If your health runs out the run is over. Different kinds of creature also hunt each other.",
 	"Getting the eye opens the evolution tree and gives 2 DNA. After that, everything you eat fills the green 🧬 bar under your growth bar: each time it is full you get 1 DNA. Bigger meals fill it faster. Rare creatures give extra DNA.",
-	"Once the tree is open, use the 🧬 screen (middle, next to pause): the game stops while you look. It shows your creature's size, speed, strength and health, and lets you spend DNA on the evolution tree: offense, senses, movement, defense and habitat. A trait shows a ? until you own the traits before it.",
+	"Once the tree is open, tap the 🧬 button (middle, next to pause; it turns green when you can afford something): the game stops while you look. The evolution tree is a map you drag and pinch. Every trait has a picture, its name and its price; a green ring means you can afford it. Tap a trait to read what it does, then Evolve.",
+	"On the tree screen, the buttons along the top jump to a branch (offense, senses, movement, defense, habitat, body plan), and \"Grow to size N\" on the right buys Growth. A trait shows a ? until you own the traits before it: tap it to see what it needs. The other tab shows your creature's size, speed, strength and health, and which ability sits on which button.",
 	"Creatures that can eat you glow red. Toxic ones glow yellow-green, and each kind always causes the same ailment: spiky spores make you brittle, glow spores make you glow, gut worms give a bottomless appetite, mold spores slow your healing. A bar under your health shows how long the ailment lasts.",
 	"Get the same ailment often enough and your body learns to resist it, for free: 10 times for 1/5, then every 20 more, up to 5/5 (immune). The 🧬 screen shows how far you are.",
 	"Rare creatures glow gold, shimmer and send ripples through the water, even just past what you can see. Eat one for a free trait. The bigger you are, the more kinds turn up, and the rarest ones also give DNA.",
@@ -22,8 +23,10 @@ const HOW := [
 	"To fight a boss, swim into it to bite it: each bite chips its health bar and pushes you back off it. Watch for its warning (a glowing snout, a flaring lure, a raised claw, rearing tentacles, a deep breath) and get out of the way. After its attack it is dizzy (stars over its head): bite it then for double. Shocks stun it too, and acid and harpoons hurt it from afar.",
 	"Swim far away from a boss and it gives up, then comes back later. Beat one for a big lump of DNA (15 to 40). In Normal, dying sends it away for a while.",
 	"Under your health bar: your depth and the water temperature, with the limits your body can take. Water that is too cold slows you down and hurts; too deep, the pressure hurts. The Habitat branch (Antifreeze, Pressure cells and more) lets you swim colder and deeper.",
-	"When you die (setup screen): Normal brings you back at the start of your size with everything you evolved. Hardcore gives you one life, is harder than Hard whichever difficulty you tap, and has its own badges for each size you reach.",
-	"Nothing is saved mid-run, so there is no Resume: every run starts as a tiny cell.",
+	"When you die: on Easy, Normal and Hard you come back at the start of your size with everything you evolved. Hardcore gives you one life, is harder than Hard, and has its own badges for each size you reach.",
+	"Eat creatures quickly one after another for a streak (the ×N over your creature). Every 5 in a row starts a feeding frenzy: a few seconds of extra speed and a boost to your power bar.",
+	"Small fish swim in schools. Now and then a plankton bloom (a soft glow) drifts by with a cloud of food, and a hunt appears in the missions (⏱): eat that many of one kind before its clock runs out for health, a full power bar and half a 🧬 bar.",
+	"Your run is saved by itself when you pause, leave or close the game: RESUME on the first screen brings you back as the same creature. The water around you is new, and a boss fight starts over later. Starting a new run, or dying in Hardcore, ends it.",
 ]
 const TIPS := [
 	"Eat while the big creatures are far away; grow first, hunt later.",
@@ -33,7 +36,7 @@ const TIPS := [
 	"Bosses: never bite them head-on unless they are dizzy. Old Snapjaw's snout jabs back and Ironclaw's shell blocks you: go round the side.",
 	"Toxic creatures are tempting: a glow makes hunters notice you, brittle makes bites hurt more. Wait out the ailment somewhere quiet.",
 ]
-const STATS := ["Best score", "Biggest size", "Cells eaten", "Rare eaten", "Food eaten", "Distance swum (m)", "Missions done", "Games played"]
+const STATS := ["Best score", "Biggest size", "Best streak", "Cells eaten", "Rare eaten", "Food eaten", "Distance swum (m)", "Missions done", "Games played"]
 ## Owner 2026-11-08 (STANDARDS §3b, 1000 points per game): these counters get no tier
 ## badges (app v0.40+; badges already earned keep their XP).
 const NO_TIER_BADGES := ["Cells eaten", "Rare eaten", "Food eaten", "Distance swum (m)"]

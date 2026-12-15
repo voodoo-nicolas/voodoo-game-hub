@@ -33,6 +33,7 @@ For the caller's user id, in this order. Missing tables are skipped.
 | `certificates` | `user_id` | IQ result certificates |
 | `scores` | `user_id` | leaderboard rows |
 | `player_awards` | `user_id` | achievements earned |
+| `iq_genius` | `user_id` | permanent ★130+ IQ genius stars |
 | `game_progress` | `user_id` | cloud saves / progress |
 | `completion_alerts` | `user_id` | 80 % completion alerts for the owner |
 | `user_favorites` | `user_id` | ★ favorites across devices (since 2026-11-20; also cascades from `auth.users`) |

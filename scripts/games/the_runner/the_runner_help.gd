@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## How to Play text and stats for GameInfo (scripts/common/game_info.gd).
-## Written from the game's code (the_runner_engine.gd, the_runner_battle.gd, the_runner_game.gd,
+## Written from the game's code (the_runner_engine.gd, the_runner_battle.gd, the_runner_game.gd, the_runner_flight.gd, the_runner_battle3d.gd,
 ## the_runner_dock.gd, the_runner_computer.gd, the_runner_create.gd): design doc v2 and the Quest
 ## Expansion v2.2 (Acts I to III, the Hollow Deep, the endings). FACTS are checked astronomy (the worlds and hazards of the game)
 ## and one economics fact (the markets); STANDARDS §15.
@@ -12,11 +12,13 @@ const GOAL := "Make a captain, fly a broke courier's ship through the Spiral, ru
 const HOW := [
 	"A new run starts with your captain: a name, a race (each has two perks and a flaw), a home faction and two more perks of your choice.",
 	"Hold the phone sideways. At a dock, the left column lists what the port offers: Job board, Crew for hire, Market, Shipyard, Fixer jobs, Faction office, Refuel, Repair. 🚀 Launch takes you to the sector map.",
-	"On the map, tap a world to see its law level, fuel cost and flight time, then Set course: trips take 20 to 45 seconds. Or fly by hand with the stick; near a world, A docks. 🔭 shows the whole sector.",
+	"On the map you fly the ship in 3D. Tap a world to see its law level, fuel cost, flight time and the raider risk on the way, then Set course: trips take 20 to 45 seconds. Or fly by hand: the stick turns the nose and pushes the ship on (pull back to brake); near a world, A docks. 🔭 shows the whole sector as a chart.",
+	"Two views: outside the ship or from the cockpit. Switch with 🎥, the Y button or the V key, any time, also in a battle.",
 	"Buy low, sell high. Each world makes some goods cheap and pays well for others. Prices move when you trade and when news breaks.",
 	"◆ Contraband pays far more, but only black markets buy it, and it pays in dirty credits. Dirty credits count only 30% toward your net worth: wash them at a laundry.",
 	"Accord patrols scan ships that dock at lawful worlds. Keep contraband in the hidden hold. A failed scan: bribe, bluff, dump the cargo, run, fight or take the fine.",
-	"Battles are in real time: steer with the stick (or drag), tap an enemy to target it, your guns fire by themselves in range. Shields, Evade and Flee have cooldowns. Lose and they take your cargo and half your dirty credits.",
+	"Battles are 3D dogfights: the stick turns the ship and sets its speed (up = full burn, which also dodges better). Hold FIRE (A) while the target is in front of you; X or a tap on an enemy changes target, B raises shields. Evade and Flee have cooldowns. Lose and they take your cargo and half your dirty credits.",
+	"⚙ Options: 3D space or the flat map of before, the view you start in, and FIRE button or auto-fire.",
 	"Ten factions keep a rep with you (−50% to 100%). Quests change only the factions they list. At 10% a faction gives you work, at 25% and 50% discounts, at 50 / 75 / 100% a bonus each. Below −25% their ships attack you.",
 	"Quests also fill one of two bars, Paragon or Outlaw. They never go down, and each gives titles and bonuses at 10, 30, 50, 75 and 100.",
 	"Crew: do someone's quest on their planet, then hire them there. Each brings two perks and half a flaw, needs a free slot and a wage, and won't share a ship with a race they hate. After three quests together they offer their own ♥ quest: their perk goes to Rank II.",
@@ -32,6 +34,7 @@ const TIPS := [
 	"Donating at a faction office buys rep up to 50%; the rest you earn.",
 	"Blind spots like Scrapyard Gamma cool your heat twice as fast, and their wrecks hide cargo.",
 	"Moving fast in a battle makes you harder to hit.",
+	"In a 3D battle, keep the enemy inside the ring ahead of your nose: the brackets turn green when your guns can hit.",
 ]
 const STATS := ["Best net worth", "Runs", "Scans passed", "Most contracts done"]
 const ACHIEVEMENTS := [

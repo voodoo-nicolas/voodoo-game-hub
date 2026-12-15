@@ -1,5 +1,7 @@
 extends Control
 
+const IntroFilm = preload("res://scripts/games/tower_drop/intro_film.gd")
+
 ## Tower Drop: tap to slam the ball through the sliding trapdoors before the
 ## crusher comes down. Own design (2026-11-30).
 ## Renamed Ball Drop (owner 2026-12-01; id stays tower_drop). Same day: drag or
@@ -63,6 +65,7 @@ var mode_switch: CheckButton # Landing: Classic ◀▶ Reloaded (Reloaded is the
 var play_level := 0          # Reloaded: the level to play next (0 = the furthest one)
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "tower_drop", "res://games/tower_drop/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/tower_drop/tower_drop_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = TdEngine.new()
@@ -89,7 +92,10 @@ func _build_ui() -> void:
 	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_2X
+	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
+	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
+	var msaa_gpu := RenderingServer.get_video_adapter_name()
+	vp.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
 	view_box.add_child(vp)
 	world = World.new()
 	vp.add_child(world)
@@ -876,3 +882,6 @@ func _on_mode_switch(on: bool, save := true) -> void:
 	if save:
 		_write_progress()
 
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "tower_drop")

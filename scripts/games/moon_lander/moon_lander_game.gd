@@ -267,6 +267,13 @@ func _update_hud() -> void:
 	hud_label.text = tr("Level %d") % engine.level + ("  · " + tr(engine.kind) if reloaded else "") + "\n" + "▲".repeat(maxi(0, engine.landers))
 
 func _process(delta: float) -> void:
+	# The kit's Classic retro filter snaps every saturated colour to one flat primary: on
+	# RELOADED's warm worlds (Mars, Dune World) the whole map turned one flat orange with no
+	# definition (owner 2026-12-11, "level 10, 11 ... all just yellow, orange"). RELOADED
+	# keeps its own painted look, as in City Defense and Sky Hop.
+	var rf := get_node_or_null("RetroFilter") as CanvasItem
+	if rf:
+		rf.visible = not reloaded
 	_pad_tick()
 	if not started:
 		return
