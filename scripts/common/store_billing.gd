@@ -91,7 +91,7 @@ func _ready() -> void:
 
 func query_prices(game_products: Array, sub_product: String) -> void:
 	if mode == "fake":
-		var prices := {sub_product: "$1.99", sub_product + ":intro": "", sub_product + ":trial_days": 15}   # owner 2026-12-15
+		var prices := {sub_product: "$4.99", sub_product + ":intro": "$2.99", sub_product + ":trial_days": 15}   # owner 2026-12-15
 		for id in game_products:
 			prices[id] = "$1.00"
 		prices_ready.emit.call_deferred(prices)
@@ -114,7 +114,7 @@ func subscribe(product_id: String, account_id: String) -> void:
 		return
 	_when_ready(func():
 		_client.set_obfuscated_account_id(account_id)
-		# The free-trial offer (15 days since 2026-12-15) while this account may use it
+		# The 15-day trial (owner 2026-12-15) + intro price offer while this account may use it
 		# (once per Google account); the plain base plan after that.
 		_check_launch(_client.purchase_subscription(product_id, str(_sub_offers.get("base_plan", BASE_PLAN)),
 				str(_offer_ids.get(product_id, "")))))

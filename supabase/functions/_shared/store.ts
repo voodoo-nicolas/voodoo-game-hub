@@ -8,7 +8,7 @@ import type { PlayApi, ProductPurchase, SubscriptionPurchase } from "./play.ts";
 
 // Product ids: keep in step with scripts/common/config.gd (STORE_*) and
 // docs/BILLING.md. Since 2026-11-19 every product is a monthly subscription:
-// the hub ($1.99, owner 2026-12-15) and one per game ($1). The old ids (hub_all, game_<id>
+// the hub ($4.99) and one per game ($1). The old ids (hub_all, game_<id>
 // one-time) were never live.
 export const HUB_PRODUCT = "hub_monthly";
 const GAME_PRODUCT = /^game_([a-z0-9_]{1,40})_monthly$/;
