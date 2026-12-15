@@ -118,6 +118,18 @@ func _run() -> void:
 	ok(cat_rows.size() == ld._visible_categories().size() and ld._row_title("cat:board") == Categories.label("board"), "Home: a row per shown category (%d)" % cat_rows.size())
 	ok(ld._row_games("cat:board", 1000).size() == cat.games_in("board").filter(ld._listed).size(), "category row = the category's games")
 	ok(cat.featured.all(func(id): return not cat.get_game(id).is_empty()), "featured lists only live games")
+	# Owner rule 2026-12-14 (STANDARDS §2L): a game in development shows only in its own category.
+	var was_dev: bool = cat.dev_access
+	cat.dev_access = true   # as a tester sees it
+	var devs: Array = cat.games_in("dev")
+	var dev_ids: Array = devs.map(func(g): return str(g.id))
+	var leak := false
+	for row in ["new", "updated", "start", "favs", "recent"]:
+		leak = leak or ld._row_games(row, 1000).any(func(g): return dev_ids.has(str(g.id)))
+	leak = leak or ld.search("", {}).any(func(g): return dev_ids.has(str(g.id)))
+	ok(devs.size() > 0 and not leak and ld._row_games("cat:dev", 1000).size() == devs.size(),
+		"games in development (%d) show only in In development" % devs.size())
+	cat.dev_access = was_dev
 
 	# Back: grid -> Home; Home -> not handled (the hub leaves the app).
 	ld._show("cat:arcade", false)

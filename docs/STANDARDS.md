@@ -64,7 +64,9 @@ Code: `scripts/hub/layout_d.gd` (+ `categories.gd`; tiles, the game card and the
 - **Rail** (left, full height), top to bottom: **Profile & settings** (pinned; avatar + name, or 🔑 Sign in; opens
   Options as a layer) · divider · **Search** · **Home** · **Favorites** · divider · the categories of
   `scripts/hub/categories.gd`, in its order. A category with fewer than `MIN_GAMES_TO_SHOW` (= 6) live games is
-  hidden (Puzzle / Action / Sports at launch: intended). The selected item: tinted, accent bar on its left.
+  hidden (Puzzle / Action / Sports at launch: intended). **A game in the "In development" category (`dev`, testers
+  only) shows ONLY there** [owner 2026-12-14]: never in another list (New, Recently updated, Continue playing,
+  Favorites, the banner, search, the Multiplayer screen). `Catalog.is_dev()`; `layout_d.gd` `_listed()`. The selected item: tinted, accent bar on its left.
   Phone: icons only (long-press shows the name); tablet / PC: icon + label, rail as wide as the longest label
   (160-250 dp). Phone landscape: the list scrolls under the pinned Profile, a fade + chevron says there is more.
   **Auto-hide** [owner 2026-11-21]: 15 s (`RAIL_IDLE`) with no touch on the rail → it slides away and the games

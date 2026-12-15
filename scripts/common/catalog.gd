@@ -418,6 +418,12 @@ func all_games() -> Array:
 				out.append(g)
 	return out
 
+## A game in the hidden "dev" category. Owner rule 2026-12-14 (STANDARDS §2): it shows only in
+## In development, never in another list (New, Recently updated, Continue playing, Favorites, the
+## banner, search, Multiplayer...).
+func is_dev(g: Dictionary) -> bool:
+	return str(g.get("category", "")) == DEV_CATEGORY
+
 func set_dev_access(ok: bool) -> void:
 	if ok == dev_access:
 		return

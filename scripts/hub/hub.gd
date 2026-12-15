@@ -806,6 +806,8 @@ func _filtering() -> bool:
 	return (search_box != null and search_box.text.strip_edges() != "") or not chips.is_empty() or sort_mode != "cat"
 
 func _matches(game: Dictionary, recent: Dictionary) -> bool:
+	if Catalog.is_dev(game):
+		return false   # games in development show only in their own category (STANDARDS §2)
 	var q := search_box.text.strip_edges().to_lower()
 	if q != "" and not Lang.pick(game, "title").to_lower().contains(q) and not str(game.get("title", "")).to_lower().contains(q):
 		return false

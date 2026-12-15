@@ -996,10 +996,16 @@ func _row_games(key: String, limit: int) -> Array:
 		"favs":
 			out = _favorites()
 	if key.begins_with("cat:"):
-		out = Catalog.games_in(key.trim_prefix("cat:")).filter(_listed)   # the grid's order
+		out = Catalog.games_in(key.trim_prefix("cat:")).filter(_listed_in_cat)   # the grid's order
 	return out.slice(0, limit)
 
+## Listed in Home rows, the banner, Favorites, search: never a game in development (owner rule
+## 2026-12-14, STANDARDS §2: those show only in their own In development view).
 func _listed(g: Dictionary) -> bool:
+	return _listed_in_cat(g) and not Catalog.is_dev(g)
+
+## Listed in a category's own view (In development lists its games here).
+func _listed_in_cat(g: Dictionary) -> bool:
 	return not g.is_empty() and str(g.get("id", "")) != "" and not Catalog.is_archived(str(g.id))
 
 ## Visible tiles in a row by device: phone portrait 3, tablet portrait 5, else 6-8 across the
@@ -1668,6 +1674,8 @@ static func search(text: String, chips: Dictionary) -> Array:
 	var words := text.strip_edges().to_lower().split(" ", false)
 	var out: Array = []
 	for g in Catalog.all_games():
+		if Catalog.is_dev(g):
+			continue   # games in development show only in their own category (STANDARDS §2)
 		var tags: Array = g.get("tags", [])
 		if chips.has("multiplayer") and not tags.has("multiplayer"):
 			continue
