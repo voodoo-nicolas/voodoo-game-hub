@@ -1071,6 +1071,9 @@
  "Fixing_Kneeling": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "Floating": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Flowers": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
@@ -3298,9 +3301,6 @@
  "qpir/Environment_Cliff4": [
   "scripts\\games\\beached2\\beached2_models.gd"
  ],
- "qpir/Environment_Dock_Broken": [
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
  "qpir/Environment_LargeBones": [
   "scripts\\games\\beached2\\beached2_world.gd"
  ],
@@ -3343,9 +3343,6 @@
  ],
  "qqqqqqqqqqqqqaaiiiiaBBBBBBBvvvviiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqaaaaaaqaaaaaaaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
- ],
- "qships/Lifeboat": [
-  "scripts\\games\\beached2\\beached2_world.gd"
  ],
  "qsurv/Backpack": [
   "scripts\\games\\beached2\\beached2_models.gd"

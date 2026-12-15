@@ -22,6 +22,8 @@ const HELP = preload("res://scripts/games/beached2/beached2_help.gd")
 const Engine_ = preload("res://scripts/games/beached2/beached2_engine.gd")
 const D = preload("res://scripts/games/beached2/beached2_data.gd")
 const Quests = preload("res://scripts/games/beached2/beached2_quests.gd")
+## Messages (toast, tutorial card) end this far above the bottom edge: the Pad's pause / menu pills live below.
+const MSG_BOTTOM := 112
 const Projects = preload("res://scripts/games/beached2/beached2_projects.gd")
 const Pastimes = preload("res://scripts/games/beached2/beached2_pastimes.gd")
 const Astro = preload("res://scripts/games/beached2/beached2_sky.gd")
@@ -56,7 +58,8 @@ var _crab_spot := Vector2.ZERO   # spiders crawling over the island (beached2_cu
 const DEBUG_PATH := "user://beached2_debug.json"
 const ART := "res://games/beached2/art/landing_logo.webp"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"  # APK-side: packs on older apps keep taps only
-const PAD_SPEED := 190.0       # plate pixels a second at full stick
+const PAD_SPEED := 190.0       # plate pixels a second at full stick (Beached 2: unused since 2026-12-15, see _pad_process)
+const PAD_RUN_AFTER := 1.2     # seconds of full stick before she runs
 const PAD_REACH := 200.0       # how far A looks for something to use
 const FOCUS_REACH := 170.0     # how close he must be for the glow
 const ACCENT := Color("ffb35a")
@@ -103,6 +106,7 @@ var _sleep_row: Control = null
 var _craft_btn: Button = null
 var pad: Control = null          # the shared Pad (older apps do not have it: taps and the 💤 😴 buttons only)
 var _pad_busy_said := false
+var _pad_held := 0.0            # seconds the stick has been held at full tilt (run after PAD_RUN_AFTER)
 var _bars_panel: PanelContainer
 var _bar_rows := {}              # bar id -> its row (hidden until the opening introduces it)
 var _hud_btns := {}              # journal / bag / craft / pause -> button
@@ -325,6 +329,9 @@ func _set_clock_to_dawn() -> void:
 
 ## A card with the 8 looks; `done` gets the look id.
 func _pick_look(done: Callable) -> void:
+	if Castaway.PICK.size() == 1:      # one castaway for now (owner 2026-12-15): no picker, straight to her name
+		done.call(Castaway.PICK[0])
+		return
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _card_style())
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -407,6 +414,8 @@ func _continue_game() -> void:
 	if not (d is Dictionary) or not (d.get("engine") is Dictionary) or not engine.from_dict(d.engine):
 		new_island()
 		return
+	if not (str(engine.look) in Castaway.PICK):      # only the blonde for now: an older island gets her too
+		engine.look = Castaway.PICK[0]
 	started = true
 	_start_play()
 	catch_up(false)
@@ -629,6 +638,7 @@ func _pad_process(dt: float) -> void:
 	var v := Input.get_vector("pad_move_left", "pad_move_right", "pad_move_up", "pad_move_down")
 	if v.length() < 0.15:
 		_pad_busy_said = false
+		_pad_held = 0.0
 		return
 	if not engine.sleep.is_empty():
 		engine.wake()
@@ -644,7 +654,10 @@ func _pad_process(dt: float) -> void:
 	# Each axis on its own: walking right along a lane must never slide him up and left when the lane
 	# narrows (owner, 2026-11-09: "facing the cave and walking right pushes you up and left").
 	v = world.stick_to_island(v)      # the stick follows the camera: up = away from it
-	var step := v * PAD_SPEED * dt
+	# walk first; held for a while at full tilt she breaks into a run (owner 2026-12-15: "she won't walk")
+	_pad_held = _pad_held + dt if v.length() > 0.85 else 0.0
+	var pace: float = Castaway.RUN_SPEED if _pad_held > PAD_RUN_AFTER else Castaway.WALK_SPEED * 1.1
+	var step := v.limit_length(1.0) * pace * dt
 	var np: Vector2 = c.position + step
 	if not World.walkable(np):      # Beached 2: free walking on the whole beach; at its edge she slides along it
 		if World.walkable(c.position + Vector2(step.x, 0)):
@@ -904,7 +917,9 @@ func _stand_spot(kind: String, target: String) -> Vector2:
 				return _crab_spot if _crab_spot != Vector2.ZERO else (world.castaway.position if world else D.START_POS)
 			var st = Pastimes.get_pastime(target).get("stand", null)
 			if st is String:      # "water": a step into the shallows; "campfire": next to the fire
-				return D.SHALLOWS.stand + Vector2(0, 150) if st == "water" else D.CAMP.campfire.stand
+				if st == "water":      # swim: wade out to where it is deep enough; splash: a step in
+					return D.SHALLOWS.stand + Vector2(0, 330 if str(target) == "swim" else 150)
+				return D.CAMP.campfire.stand
 			return st if st != null else (world.castaway.position if world else D.START_POS)
 		"craft":
 			var r := D.recipe(target)
@@ -1690,8 +1705,10 @@ func _build_hud() -> void:
 	_tut_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_tut_card.offset_left = -270
 	_tut_card.offset_right = 270
-	_tut_card.offset_top = -150
-	_tut_card.offset_bottom = -20
+	# above the Pad's pause / menu pills at the bottom centre (owner 2026-12-15: "the messages come up right at
+	# the bottom, covering the pause button"); was -150 / -20
+	_tut_card.offset_top = -MSG_BOTTOM - 130
+	_tut_card.offset_bottom = -MSG_BOTTOM
 	_tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var tcol := VBoxContainer.new()
 	tcol.add_theme_constant_override("separation", 8)
@@ -1727,8 +1744,8 @@ func _build_hud() -> void:
 	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	_toast.add_theme_constant_override("outline_size", 3)
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.offset_top = -120
-	_toast.offset_bottom = -80
+	_toast.offset_top = -MSG_BOTTOM - 40      # was -120 / -80: on top of the pause pill
+	_toast.offset_bottom = -MSG_BOTTOM
 	_toast.offset_left = -400
 	_toast.offset_right = 400
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1975,6 +1992,11 @@ func _show_toast(text: String) -> void:
 	_toast.offset_left = -tw_px / 2.0      # the pill hugs its text
 	_toast.offset_right = tw_px / 2.0
 	_toast.pivot_offset = Vector2(tw_px / 2.0, 20.0)
+	var lift := float(MSG_BOTTOM)      # over the tutorial card when it is up, never on it
+	if _tut_card and _tut_card.visible:
+		lift += _tut_card.size.y + 10.0
+	_toast.offset_bottom = -lift
+	_toast.offset_top = -lift - 40.0
 	_pop_in(_toast)
 	_toast_until = Time.get_ticks_msec() / 1000.0 + 3.0
 

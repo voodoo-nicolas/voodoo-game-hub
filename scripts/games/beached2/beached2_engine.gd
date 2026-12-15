@@ -566,9 +566,14 @@ func _weather_tick() -> void:
 	if not weather_auto:
 		return
 	var w := weather_at(t)
+	if weather == "storm":
+		_storm_tick()
 	if w == weather:
 		return
+	var was := weather
 	weather = w
+	if was == "storm":
+		_after_storm()
 	if float(flags.get("fc_cover", 0.0)) >= t:
 		bump("forecast_ok")   # the barometer / tower saw this coming
 	bump("wx:" + w)
@@ -850,6 +855,58 @@ func _shore_delivery() -> void:
 		shore.pile["bottle"] = int(shore.pile.get("bottle", 0)) + D.FOG_EXTRA_BOTTLE
 	log_entry("Something washed ashore.")
 	events.append({"type": "shore"})
+
+## Storms wash things in (owner 2026-12-15: "storms should bring in stuff, like messages in a bottle, or other
+## items, with a higher frequency than normal... much higher"): while it blows, a few things every
+## STORM_DROP_H hours (half the time a bottle with them); when it passes, a full storm delivery. The first storm
+## to pass brings the buoy. No boat ever (owner 2026-12-15: "THERE IS NO ESCAPE").
+const STORM_DROP_H := 1.5
+const WASHED_IN := ["buoy"]
+
+func _storm_tick() -> void:
+	var last := float(flags.get("storm_drop_t", 0.0))
+	if last <= 0.0 or t - last > 12.0 * 3600.0:      # a new storm: the first drop comes STORM_DROP_H in
+		flags["storm_drop_t"] = t
+		return
+	if t - last < STORM_DROP_H * 3600.0:
+		return
+	flags["storm_drop_t"] = t
+	_storm_drop(2, 0.5)
+	log_entry("The storm threw something up the beach.")
+	events.append({"type": "shore"})
+
+func _after_storm() -> void:
+	flags["storm_drop_t"] = 0.0
+	var table: Dictionary = D.balance().get("shore_drops", {}).get("storm", {})
+	_storm_drop(int(table.get("rolls", 6)), 1.0)
+	var came := ""
+	for k in WASHED_IN:
+		if not bool(flags.get("washed_" + k, false)):
+			flags["washed_" + k] = true
+			came = k
+			break
+	if came == "buoy":
+		log_entry("A red buoy came in with the storm and anchored itself off the beach. Rude, but pretty.")
+	else:
+		log_entry("The storm has passed. The beach is covered in presents.")
+	events.append({"type": "shore"})
+
+## `rolls` storm-table finds on the shore pile, and a bottle with a note at chance `bottle`.
+func _storm_drop(rolls: int, bottle: float) -> void:
+	var weights: Dictionary = D.balance().get("shore_drops", {}).get("storm", {}).get("weights", {}).duplicate()
+	if structures.has("shrine"):
+		for r in ["uncommon", "rare", "mythic"]:
+			weights[r] = float(weights.get(r, 0)) * D.SHRINE_LUCK
+	for i in rolls:
+		var id := _shore_item(roll_rarity(weights))
+		if id != "":
+			shore.pile[id] = int(shore.pile.get(id, 0)) + 1
+	if rng.randf() < bottle:
+		shore.pile["bottle_note"] = int(shore.pile.get("bottle_note", 0)) + 1
+
+## Something that washed in with a storm (the buoy): shown on the island once true.
+func washed_in(k: String) -> bool:
+	return bool(flags.get("washed_" + k, false))
 
 ## Weighted pick from {"common": 70, ...}.
 func roll_rarity(weights: Dictionary) -> String:
