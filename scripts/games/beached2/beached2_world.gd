@@ -194,6 +194,7 @@ const CAM_DIST_MAX := 16.0
 var _packed := {}            # model key -> PackedScene (or null)
 var _matte := {}             # model key -> its materials were made matte
 var _palms := {}             # id -> Node3D
+var _washed := {}            # buoy -> Node3D, shown once a storm brought it (Engine.washed_in)
 var _stumps := {}
 var _debris := {}
 var _props := {}             # structure id -> Node3D
@@ -636,14 +637,9 @@ func _build_scenery() -> void:
 		r.position = to3(p, -0.25)
 		r.rotation.y = rng.randf() * TAU
 		root.add_child(r)
-	var wreck := _fit(_model("kpir/ship-wreck"), -15.0)
-	wreck.position = Vector3(24.0, -1.1, 23.0)
-	wreck.rotation = Vector3(deg_to_rad(6.0), deg_to_rad(-35.0), deg_to_rad(-9.0))
-	root.add_child(wreck)
-	var boat := _fit(_model("qships/Lifeboat"), -4.2)      # the lifeboat she came in on, half sunk off the west beach
-	boat.position = Vector3(-27.5, -0.35, 12.5)
-	boat.rotation = Vector3(deg_to_rad(-8.0), deg_to_rad(40.0), deg_to_rad(16.0))
-	root.add_child(boat)
+	# no shipwreck and no lifeboat (owner 2026-12-15: "it makes you think she could escape the island. THERE IS NO
+	# ESCAPE. plus people will want to get in it. same w the broken boat, they will want to explore it").
+	# Only the buoy comes, with a storm (Engine.WASHED_IN).
 	_dolphin = _fit(_model("qfish/Dolphin"), -2.6)      # leaps past now and then, far out
 	_dolphin.position = Vector3(0, -6, 60)
 	root.add_child(_dolphin)
@@ -651,11 +647,11 @@ func _build_scenery() -> void:
 	buoy.position = Vector3(9.0, -0.25, 24.0)
 	buoy.rotation.z = deg_to_rad(7.0)
 	root.add_child(buoy)
-	var dock := _fit(_model("qpir/Environment_Dock_Broken"), -6.0)
-	dock.position = to3(Vector2(21.5, 8.6) * U, 0.1)
-	dock.position.y = 0.15
-	dock.rotation.y = deg_to_rad(60.0)
-	root.add_child(dock)
+	_washed["buoy"] = buoy
+	for k in _washed:
+		_washed[k].visible = engine.has_method("washed_in") and engine.washed_in(k)
+	# the broken dock is gone (owner 2026-12-15: "remove it all, perhaps the dock can be built later on");
+	# the model qpir/Environment_Dock_Broken stays in the pack for that
 	# Skull mode: a ghost ship on the horizon, bones on the sand (shown only when cursed)
 	var ghost := _fit(_model("kpir/ship-ghost"), -16.0)
 	ghost.position = Vector3(-34.0, -0.4, 46.0)
@@ -920,6 +916,8 @@ func hammock_rest() -> Array:
 func sync() -> void:
 	for id in _debris:
 		_debris[id].visible = engine.debris.get(id, false)
+	for k in _washed:
+		_washed[k].visible = engine.has_method("washed_in") and engine.washed_in(k)
 	for id in _palms:
 		var felled: bool = float(engine.palms[id].felled) > 0.0
 		_palms[id].visible = not felled

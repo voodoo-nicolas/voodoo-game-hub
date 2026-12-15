@@ -24,9 +24,9 @@ const TOON_OF := {"Idle_Loop": "Idle", "Walk_Loop": "Walk", "Jog_Fwd_Loop": "Run
 	"Hit_Head": "RecieveHit", "Idle_FoldArms_Loop": "Defeat", "PickUp_Table": "PickUp", "Push_Loop": "Punch",
 	"Farm_PlantSeed": "PickUp", "Farm_Harvest": "PickUp", "Farm_Watering": "PickUp", "Sword_Attack": "SwordSlash",
 	"Idle_Torch_Loop": "Idle", "Interact": "PickUp", "OverhandThrow": "Punch", "Dance_Loop": "Victory",
-	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle", "Craft_Hands": "PickUp"}
+	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle", "Craft_Hands": "PickUp", "Tread_Water": "Idle"}
 ## Game clip names that only the Mixamo castaway has: what the realistic bodies (ual.res) play instead.
-const UAL_OF := {"Craft_Hands": "Fixing_Kneeling", "Exercise": "Idle_Loop"}
+const UAL_OF := {"Craft_Hands": "Fixing_Kneeling", "Exercise": "Idle_Loop", "Tread_Water": "Swim_Fwd_Loop"}
 const TOON_LOOPS := ["Idle", "Walk", "Run", "Walk_Carry", "Run_Carry"]
 const TOON_HOLD := ["SitDown", "Death", "Defeat"]      # these end in a pose and stay there
 ## The blonde castaway (owner, 2026-12-14): the "woman Model" with ripped clothes (tools/beached2_woman.py) and
@@ -46,14 +46,14 @@ const MIX_OF := {"Idle_Loop": ["Idle", "Breathing_Idle", "Idle", "Breathing_Idle
 	"Farm_Watering": ["Dig_And_Plant_Seeds"], "Sword_Attack": ["Standing_Melee_Attack_Downward"],
 	"Idle_Torch_Loop": ["Thinking", "Orc_Idle"], "Interact": ["Opening_A_Lid", "Thinking"], "OverhandThrow": ["Fishing_Cast"],
 	"Dance_Loop": ["Belly_Dance", "Twist_Dance", "Macarena_Dance", "Dancing_Twerk", "Excited", "Standing_Clap"],
-	"Swim_Fwd_Loop": ["Swimming", "Treading_Water"], "Idle_Talking_Loop": ["Standing_Arguing", "Standing_Greeting", "Standing_Clap"],
+	"Swim_Fwd_Loop": ["Swimming"], "Tread_Water": ["Treading_Water", "Floating"], "Idle_Talking_Loop": ["Standing_Arguing", "Standing_Greeting", "Standing_Clap"],
 	"Exercise": ["Start_Plank", "Jumping"],
 	# making things with her hands (owner 2026-12-15: "making a spark kit, she just kneels"): rubbing, working a lid,
 	# turning it over in her hands; never the kneel-and-pull clips
 	"Craft_Hands": ["Opening_A_Lid", "Pick_Fruit", "Opening_A_Lid", "Thinking"]}
 ## Clips made for sitting on a chair (owner 2026-12-15: she sat on thin air): never used on the beach.
 ## Sitting_Rubbing_Arm, Sitting_Clap, Sitting_Angry. Sitting_Idle is sitting on the ground and is fine.
-const MIX_LOOPS := ["Walking", "Running", "Swimming", "Treading_Water", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
+const MIX_LOOPS := ["Walking", "Running", "Swimming", "Treading_Water", "Floating", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
 const MIX_HOLD := ["Dying", "Falling_Flat_Impact"]      # these end on the ground and stay there
 const MIX_LOW := ["Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap", "Sitting_Angry", "Pull_Plant", "Dig_And_Plant_Seeds", "Start_Plank"]
 const ANIMS := "res://games/beached2/anims/ual.res"
@@ -61,7 +61,10 @@ const MODELS := "res://games/beached2/models/"
 
 const LOOKS := ["male1", "male2", "male3", "male4", "female1", "female3", "female4", "female5"]
 ## The picker: 3 men, 4 women (same ids as Beached, so the engine and old habits carry over).
-const PICK := ["male1", "male3", "male4", "female1", "female3", "female4", "female5"]
+## Owner 2026-12-15: "right now, make it so only the blonde is playable ... later we can add in the other player
+## options". The full list, for then:
+## const PICK := ["male1", "male3", "male4", "female1", "female3", "female4", "female5"]
+const PICK := ["female5"]
 const SPECIAL := ["nicolas"]
 ## Each look: body (m / f), outfit file, hairstyle, colours (multiplied onto the part), beard, height in metres.
 const LOOK_DEF := {
@@ -155,7 +158,7 @@ func _ready() -> void:
 	set_look(look)
 
 func set_look(l: String) -> void:
-	if l == "female2":
+	if l == "female2" or not (l in PICK):      # only the blonde for now (old saves with another look too)
 		l = "female5"
 	look = l if LOOK_DEF.has(l) else "male1"
 	for c in rig.get_children():
@@ -494,12 +497,32 @@ func _place() -> void:
 		var rest: Array = world.hammock_rest()
 		at = world.to3(rest[0], float(rest[1]))
 		_want_yaw = PI / 2.0
-	elif job == "swim" and not walking:
-		at.y = -0.95
+	elif _swimming():
+		# out in the water (owner 2026-12-15: "make sure she can get in the water and swim/float a little"):
+		# slow laps round the spot she waded out to, then a rest treading water; body at the surface
+		var sea: float = world.water.position.y if world.water else 0.0
+		var lap := _t * 0.22
+		if _swim_tread():
+			at.y = sea - 1.15
+		else:
+			at += Vector3(sin(lap) * 2.2, 0.0, cos(lap) * 1.2)
+			at.y = sea - 0.42
+			_want_yaw = atan2(cos(lap) * 2.2, -sin(lap) * 1.2)
+		at.y += sin(_t * 1.7) * 0.04      # the swell
 	rig.position = at
 	rig.rotation.y = _yaw
 
+## Swimming: the swim job, arrived at the water spot.
+func _swimming() -> bool:
+	return job == "swim" and not walking and pose != "idle"
+
+## Swim laps for 14 s, then 7 s treading water, round and round.
+func _swim_tread() -> bool:
+	return fmod(_t, 21.0) > 14.0
+
 func _wanted_anim() -> String:
+	if _swimming():
+		return "Tread_Water" if _swim_tread() else "Swim_Fwd_Loop"
 	var cp := current_pose()
 	if cp == "walk":
 		return "Jog_Fwd_Loop" if _speed > RUN_ABOVE else "Walk_Loop"

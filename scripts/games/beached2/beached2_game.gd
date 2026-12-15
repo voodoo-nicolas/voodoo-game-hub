@@ -329,6 +329,9 @@ func _set_clock_to_dawn() -> void:
 
 ## A card with the 8 looks; `done` gets the look id.
 func _pick_look(done: Callable) -> void:
+	if Castaway.PICK.size() == 1:      # one castaway for now (owner 2026-12-15): no picker, straight to her name
+		done.call(Castaway.PICK[0])
+		return
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _card_style())
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -411,6 +414,8 @@ func _continue_game() -> void:
 	if not (d is Dictionary) or not (d.get("engine") is Dictionary) or not engine.from_dict(d.engine):
 		new_island()
 		return
+	if not (str(engine.look) in Castaway.PICK):      # only the blonde for now: an older island gets her too
+		engine.look = Castaway.PICK[0]
 	started = true
 	_start_play()
 	catch_up(false)
@@ -912,7 +917,9 @@ func _stand_spot(kind: String, target: String) -> Vector2:
 				return _crab_spot if _crab_spot != Vector2.ZERO else (world.castaway.position if world else D.START_POS)
 			var st = Pastimes.get_pastime(target).get("stand", null)
 			if st is String:      # "water": a step into the shallows; "campfire": next to the fire
-				return D.SHALLOWS.stand + Vector2(0, 150) if st == "water" else D.CAMP.campfire.stand
+				if st == "water":      # swim: wade out to where it is deep enough; splash: a step in
+					return D.SHALLOWS.stand + Vector2(0, 330 if str(target) == "swim" else 150)
+				return D.CAMP.campfire.stand
 			return st if st != null else (world.castaway.position if world else D.START_POS)
 		"craft":
 			var r := D.recipe(target)
