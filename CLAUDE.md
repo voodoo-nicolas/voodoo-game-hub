@@ -39,6 +39,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `camera-hunter.md`: Camera Hunter (id `hue_hunt`: colour engine, room state machine, power-ups, Object rounds + ObjectJudge, shared CameraService; decisions in `docs/hue_hunt/`)
   - `stonewater.md`: Stonewater (id `wolf_pack`: the 3D world over the flat engine, ground / water shaders, scenery recipe, coats, foxes, model library `D:/dev/3d`)
   - `ink-ninja.md`: Ink Ninja (round 11: structures, lakes + drawbridge, spike boards, night stages, torch, secrets)
+  - `death.md`: DEATH (id `death`: skeleton artillery; sprite bake from the 3D skeleton, map maker, terrain shader, computer player, milestones M0-M4)
   - `neon-blast.md` (+ Sky Strike) · `poker.md` · `voodoo-iq.md` · `trace-it.md` · `creation.md` (alchemy game: data pipeline, tiers, monetization seam)
   - `menu-carousel.md`: the shared carousel menu base (`menu_carousel.gd`: screens, title, doors, layout, kit card look); with the `menu-redesign` skill
   - `model-library.md`: the 3D model library (owner's disk `D:/dev/3d`, 43 packs: Quaternius, Kenney, KayKit, Sketchfab; every model by pack, licences, which packs may not go in the repo); search with `python tools/model_lib.py find <words>`
@@ -70,7 +71,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 - Don't market as kids' education (Google Play Families policy conflicts with Drinking Games).
 
 ## Definition of done (any game you touch)
-Every applicable STANDARDS section: navigation rules, Landing, setup screens, pause/save/resume, options, 🏆 RECORDS (leaderboard + achievements + stats tabs), menu contact sheet reviewed (menu-redesign skill §6), both skins (or documented why not), safe area, text scale 1.0–1.4, EN+ES complete, shared media tiers where possible, `CREDITS.json`, IP checklist, `hub.py check` green. Modify an old game → bring it to standard or tell the owner what's missing. No sweep across games: apply as each is touched.
+Every applicable STANDARDS section: navigation rules, Landing, setup screens, pause/save/resume, options, 🏆 RECORDS (leaderboard + achievements + stats tabs), menu contact sheet reviewed (menu-redesign skill §6), both skins (or documented why not), safe area, text scale 1.0–1.4, EN+ES complete, shared media tiers where possible, `CREDITS.json`, IP checklist, `hub.py check` green. Modify an old game → bring it to standard or tell the owner what's missing. Sweeps across games are allowed when the owner approves them (first: the Dec-2026 audit, skills `shared-systems-audit-dec-2026` + `game-audit-dec-2026`), as long as games stay varied: each keeps or picks its own layout/menu style from the templates (`docs/MENU_STYLES.md`, landing styles), no two games in a category end up looking the same, and the carousel design ideas apply where they fit (one big image, short headline, few words, lots of air, a thread across screens: `D:/Dev/menu-redesign/SKILL.md` §1-2). Otherwise apply as each game is touched.
 
 ## Build / ship / architecture (read `docs/claude/build-ship.md` before exporting, shipping, signing or touching APK-side code)
 Covers: architecture (Option B packs, manifest, autoloads), `tools/hub.py` commands, the 8-step shipping flow, app signing, local tool paths, rename safety. Hard rules that stay here:

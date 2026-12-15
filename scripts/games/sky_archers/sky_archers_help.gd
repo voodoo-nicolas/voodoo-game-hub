@@ -17,7 +17,8 @@ const HOW := [
 	"Clearing a wave sends its last archers home and gives you a short breather, coins and some health back.",
 	"Each wave brings more archers at once, tougher and faster to shoot. Clear wave 10 to win.",
 	"After the win you can keep going, endless, for a bigger Best kills record.",
-	"A run is short, so it isn't saved: ⏸ pauses it, but leaving ends it.",
+	# "A run is short, so it isn't saved: ⏸ pauses it, but leaving ends it." (before 2026-12-13)
+	"⏸ pauses. Leaving keeps your run: PLAY on the menu picks it up at the same wave, coins and arrows.",
 ]
 const TIPS := [
 	"Aim for the head: one clean shot beats three body hits.",

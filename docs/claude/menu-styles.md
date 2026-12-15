@@ -115,7 +115,7 @@ Game cfg: `const MenuStyles = preload("res://scripts/games/<id>/menu_styles.gd")
 | sky_hop | ring (S2) | Sniglet (analogous sky blue/blue/aqua) |
 | air_hockey | split (S8) | RussoOne (complementary red/cyan) |
 | barrel_climb | rail (S3) | Rye (palette rust/gold/steel blue) |
-| cannon_duel | slabs (S6) | LilitaOne (complementary red/teal) |
+| cannon_duel | carousel since 2026-12-14 (was slabs S6; `cannon_duel_carousel.gd`, live battlefield behind the Landing) | LilitaOne (complementary red/teal) |
 | mini_golf | bento (S10) | ConcertOne (analogous green/sea green/lime) |
 | pool | rail (S3) | Lobster (triadic yellow/red/blue balls) |
 | tilt_maze | cinema (S7) | Monoton (analogous violet/indigo/blue) |

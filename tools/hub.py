@@ -339,8 +339,8 @@ def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
     users = []
     for gid in ids:
         game_dir = ROOT / "scripts/games" / gid
-        # home_kit.gd documents landing_styles.gd in its header: that is not a game using it.
-        skip = {kit_file.name} | ({HOME_KIT.name} if kit_file == LANDING_STYLES else set())
+        # home_kit.gd and fx_lib.gd name landing_styles.gd in their headers: that is not a game using it.
+        skip = {kit_file.name} | ({HOME_KIT.name, "fx_lib.gd"} if kit_file == LANDING_STYLES else set())
         if any(kit_file.name in f.read_text(encoding="utf-8")
                for f in game_dir.glob("*.gd") if f.name not in skip):
             users.append(gid)
@@ -699,6 +699,7 @@ NO_CLOUD_SAVE = {
     "charades": "60-second party rounds, nothing saved between rounds; scores are kit stats (synced)",
     "checkers": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
+    "mini_golf": "single rounds, no levels or unlocks; only the round in progress is saved (Resume); best rounds and birdies are kit stats (synced)",
 }
 
 NO_HELPS = {

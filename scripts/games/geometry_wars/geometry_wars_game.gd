@@ -15,7 +15,7 @@ const IntroFilm = preload("res://scripts/games/geometry_wars/intro_film.gd")
 ## (drawing + the springy grid).
 ##
 ## The maps are bigger than the screen: the view shows 19 grid squares top
-## to bottom and a camera follows the ship (a minimap shows the rest).
+## to bottom and a camera follows the ship (a minimap showed the rest until 2026-12-14; hidden now).
 
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -32,8 +32,11 @@ const Campaign = preload("res://scripts/games/geometry_wars/geometry_wars_campai
 ## explosions layered under the synth bomb, death and boss kill (audit
 ## 2026-12-12). The synth kit (_sounds.gd) still plays everything else.
 const SoundLib = preload("res://scripts/games/geometry_wars/sound_lib.gd")
-## Landing menu style: S8 Diagonal Split (docs/MENU_STYLES.md).
+## Landing menu style: S8 Diagonal Split (docs/MENU_STYLES.md). Unused since 2026-12-14 (carousel below); kept.
 const MenuStyles = preload("res://scripts/games/geometry_wars/menu_styles.gd")
+## Menus on the carousel standard (2026-12-14, owner: "sleek, lean, and easy to understand"):
+## geometry_wars_carousel.gd, games/geometry_wars/MENU_MAP.md.
+const Carousel = preload("res://scripts/games/geometry_wars/geometry_wars_carousel.gd")
 const HomeKit = preload("res://scripts/games/geometry_wars/home_kit.gd")
 const ArenaCanvas = preload("res://scripts/games/geometry_wars/arena_canvas.gd")
 ## Look pass 2026-11-25: space backdrop, vignette, flashes, UI pops.
@@ -106,6 +109,10 @@ const SPAWN_PACE := 0.8
 const KING_ZONE_R := 3.6
 const KING_ZONE_LIFE := 7.0
 const MULT_MILESTONES := [10, 25, 50, 100, 200, 500, 1000, 2000, 5000]
+## The multiplier wears off (owner 2026-12-14: "if more geoms aren't collected within 5 seconds to
+## keep it growing"): MULT_HOLD seconds after the last pickup it drains back to ×1 over MULT_DRAIN.
+const MULT_HOLD := 5.0
+const MULT_DRAIN := 0.8
 ## A close call: an enemy or shot passing this near (squares, beyond the
 ## two hit circles) without touching you.
 const GRAZE_MARGIN := 0.45
@@ -125,6 +132,8 @@ var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
 var sounds: Node
 var campaign: Control
+var hud_plate: Control  # Fx.HudPlate behind the top bar
+var glow: Node2D  # Fx.Glow: additive light over the arena (look only)
 
 ## The rules of the game being played (a classic mode or a campaign level).
 var rules: Dictionary = {}
@@ -171,6 +180,8 @@ var gate_combo: int = 0
 var gate_combo_t: float = 0.0
 var geom_chain: int = 0
 var geom_chain_t: float = 0.0
+var mult_t: float = MULT_HOLD  ## seconds left before the multiplier starts to wear off
+var mult_drain_from: int = 0  ## the multiplier when it started draining (0 = not draining)
 var ev_next: Array = []
 var gate_t: float = 0.0
 var wave_t: float = 0.0
@@ -192,6 +203,9 @@ var enemies: Array = []
 var bullets: Array = []
 var ebullets: Array = []
 var particles: Array = []
+## Light pools left by explosions (drawn by Fx.Glow, additive): {pos, col, r, age, life}. Look only.
+var lights: Array = []
+const MAX_LIGHTS := 24
 ## Dropped by every kill; each one picked up adds 1 to the score multiplier.
 ## They fade after Core.CRYSTAL_LIFE seconds. Dying resets the multiplier.
 var crystals: Array = []
@@ -240,6 +254,7 @@ var lives_label: Label
 ## too small and dim to read mid-fight (audit 2026-12-12).
 var bombs_label: Label
 var combo_label: Label
+var mult_bar: ColorRect  ## the wear-off clock under the multiplier
 var goal_label: Label
 var banner: Label
 var bomb_button: Button
@@ -532,6 +547,7 @@ func _process(delta: float) -> void:
 		_add_geoms(picked)
 	geom_chain_t -= delta
 	gate_combo_t -= delta
+	_wear_multiplier(delta)
 
 	_step_effects(delta)
 
@@ -555,7 +571,7 @@ func _process(delta: float) -> void:
 	_update_hud()
 	arena_canvas.queue_redraw()
 	joystick_canvas.queue_redraw()
-	minimap.queue_redraw()
+	# minimap.queue_redraw()  (minimap hidden 2026-12-14)
 	boss_bar.queue_redraw()
 
 ## Sparks, popups, snipe rays, the wake of bullets in the grid.
@@ -568,6 +584,10 @@ func _step_effects(delta: float) -> void:
 			continue
 		p.pos += p.vel * delta
 		p.vel *= maxf(0.0, 1.0 - 2.4 * delta)
+	for i in range(lights.size() - 1, -1, -1):
+		lights[i].age = float(lights[i].age) + delta
+		if float(lights[i].age) >= float(lights[i].life):
+			lights.remove_at(i)
 	for i in range(popups.size() - 1, -1, -1):
 		popups[i].age = float(popups[i].age) + delta
 		if float(popups[i].age) >= 1.2:
@@ -596,6 +616,11 @@ func _fire_burst(dir: Vector2) -> void:
 ## A shower of sparks in `color`.
 func _spark_burst(pos: Vector2, color: Color, n: int, speed: float = 1.0) -> void:
 	var u: float = Core.U
+	# One light pool per burst, bigger for bigger blasts (look only).
+	if n >= 5:
+		if lights.size() >= MAX_LIGHTS:
+			lights.remove_at(0)
+		lights.append({"pos": pos, "col": color, "r": clampf(1.6 + n * 0.08, 2.0, 9.0) * u * speed, "age": 0.0, "life": clampf(0.25 + n * 0.006, 0.3, 1.1)})
 	for i in n:
 		if particles.size() >= MAX_PARTICLES:
 			return
@@ -941,11 +966,28 @@ func _add_geoms(v: int) -> void:
 	peak_mult = maxi(peak_mult, multiplier)
 	geom_chain = geom_chain + 1 if geom_chain_t > 0.0 else 0
 	geom_chain_t = 0.35
+	mult_t = MULT_HOLD
+	mult_drain_from = 0
 	_sfx("geom", -2.0, 1.0 + minf(geom_chain, 14) * 0.055, 20)
 	for m in MULT_MILESTONES:
 		if before < m and multiplier >= m:
 			_sfx("mult", 0.0, 1.0, 0)
 			_popup(player_pos + Vector2(0, -1.5) * Core.U, "×%d!" % m, Color(0.4, 1.0, 0.55), 30)
+
+## No pickup for MULT_HOLD seconds: the multiplier drains back to ×1 over MULT_DRAIN seconds
+## (a pickup during the drain keeps what is left and starts the clock again).
+func _wear_multiplier(delta: float) -> void:
+	if multiplier <= 1:
+		mult_t = MULT_HOLD
+		mult_drain_from = 0
+		return
+	mult_t -= delta
+	if mult_t > 0.0:
+		return
+	if mult_drain_from == 0:
+		mult_drain_from = multiplier
+		_sfx("mult", -10.0, 0.55, 300)
+	multiplier = maxi(1, roundi(lerpf(float(mult_drain_from), 1.0, clampf(-mult_t / MULT_DRAIN, 0.0, 1.0))))
 
 func _drop_geom(pos: Vector2, v: int) -> void:
 	if crystals.size() < MAX_CRYSTALS:
@@ -1317,6 +1359,8 @@ func _on_player_hit() -> void:
 	crystals.clear()
 	mines.clear()
 	multiplier = 1
+	mult_t = MULT_HOLD
+	mult_drain_from = 0
 	geom_chain = 0
 	gate_combo = 0
 	if sounds:
@@ -1665,6 +1709,14 @@ func _update_hud() -> void:
 	else:
 		lives_label.text = "♥ %d" % lives
 	combo_label.text = "×%d" % multiplier
+	# The wear-off clock: the bar under the multiplier empties; it dims and blinks near the end.
+	var left := clampf(mult_t / MULT_HOLD, 0.0, 1.0) if multiplier > 1 else 1.0
+	mult_bar.visible = multiplier > 1
+	mult_bar.size = Vector2(maxf(0.0, (combo_label.size.x - 24.0) * left), 4.0)
+	mult_bar.position = Vector2(12.0, combo_label.size.y - 6.0)
+	mult_bar.color = Color(0.4, 1.0, 0.55).lerp(Color(1.0, 0.4, 0.35), 1.0 - left)
+	var warn := multiplier > 1 and mult_t < 1.5
+	combo_label.modulate.a = (0.55 + 0.45 * absf(sin(elapsed_seconds * 9.0))) if warn else 1.0
 	# The multiplier punches when it climbs; the score breathes on big gains.
 	if multiplier > _shown_combo and _shown_combo >= 0:
 		Fx.pop(combo_label, 0.45, 0.4)
@@ -1845,6 +1897,10 @@ func _build_game_screen() -> void:
 	arena_canvas = ArenaCanvas.new()
 	arena_canvas.game = self
 	view_clip.add_child(arena_canvas)
+	glow = Fx.Glow.new()
+	glow.game = self
+	glow.classic = Core.classic
+	arena_canvas.add_child(glow)
 
 	overlay = Fx.Overlay.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1860,15 +1916,23 @@ func _build_game_screen() -> void:
 	banner.visible = false
 	game_screen.add_child(banner)
 
+	# The minimap (owner 2026-12-14: "i dont think that's necessary"): kept, hidden, never drawn.
 	minimap = Control.new()
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap.draw.connect(_draw_minimap)
+	minimap.visible = false
 	game_screen.add_child(minimap)
 
 	boss_bar = Control.new()
 	boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_bar.draw.connect(_draw_boss_bar)
 	game_screen.add_child(boss_bar)
+
+	# The HUD's glass strip (2026-12-14 overhaul): the top bar sits on it.
+	hud_plate = Fx.HudPlate.new()
+	hud_plate.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hud_plate.offset_bottom = HUD_H
+	game_screen.add_child(hud_plate)
 
 	var top_margin := MarginContainer.new()
 	top_margin.add_theme_constant_override("margin_top", 8)
@@ -1893,15 +1957,21 @@ func _build_game_screen() -> void:
 	top_bar.add_child(finish_button)
 
 	score_label = _stat_label("0")
+	score_label.add_theme_font_size_override("font_size", 32)
+	score_label.add_theme_color_override("font_color", Color(1.0, 0.97, 0.85))
 	lives_label = _stat_label("♥ 3")
+	lives_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.55))
 	bombs_label = _stat_label("💣 3")
 	bombs_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.6))
 	combo_label = _stat_label("×1")
 	combo_label.add_theme_color_override("font_color", Color(0.4, 1.0, 0.55))
+	mult_bar = ColorRect.new()
+	mult_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combo_label.add_child(mult_bar)
 	goal_label = _stat_label("")
 	goal_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
 	for l in [score_label, lives_label, bombs_label, combo_label, goal_label]:
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER  # chips hug their text
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		top_bar.add_child(l)
 
@@ -2026,6 +2096,17 @@ func _stat_label(text: String) -> Label:
 	l.add_theme_color_override("font_color", Color(0.95, 0.95, 0.95))
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	l.add_theme_constant_override("outline_size", 6)
+	# A dark glass chip behind each number (2026-12-14 overhaul): reads over any arena colour.
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.05, 0.12, 0.7)
+	sb.border_color = Color(1, 1, 1, 0.1)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(18)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	l.add_theme_stylebox_override("normal", sb)
 	return l
 
 func _build_result_dialog() -> void:
@@ -2149,6 +2230,8 @@ func _begin(fresh: bool = true) -> void:
 		lives = int(rules.lives)
 		score = 0
 		multiplier = 1
+		mult_t = MULT_HOLD
+		mult_drain_from = 0
 		peak_mult = 1
 		bombs = int(rules.bombs)
 		next_bomb_at = int(int(rules.bomb_every) / EXTRA_EASE)
@@ -2190,6 +2273,7 @@ func _begin(fresh: bool = true) -> void:
 		spawn_timer = 0.6
 		next_entity_id = 1
 	particles = []
+	lights = []
 	popups = []
 	rays = []
 	beams = []
@@ -2213,6 +2297,8 @@ func _begin(fresh: bool = true) -> void:
 	_release_sticks()
 	cam = player_pos - view_size / 2.0
 	_update_camera(1.0)
+	if fresh and overlay:
+		overlay.open_in()  # the arena opens out of black
 	game_active = true
 	game_over = false
 	finish_button.visible = cleared
@@ -2260,7 +2346,7 @@ func _save_game() -> void:
 		return
 	var state := {
 		"mode": mode, "level": level_id, "hardcore": hardcore, "drone": drone_kind, "U": Core.U,
-		"player": player_pos, "lives": lives, "score": score, "multiplier": multiplier, "peak": peak_mult,
+		"player": player_pos, "lives": lives, "score": score, "multiplier": multiplier, "peak": peak_mult, "mult_t": mult_t,
 		"bombs": bombs, "next_bomb_at": next_bomb_at, "next_life_at": next_life_at,
 		"bombs_given": bombs_given, "lives_given": lives_given,
 		"elapsed": elapsed_seconds, "kills": kills, "gates": gates_passed, "geoms": geoms_got,
@@ -2313,6 +2399,8 @@ func _load_saved_game() -> bool:
 	lives = int(s.lives)
 	score = int(s.score)
 	multiplier = int(s.multiplier)
+	mult_t = float(s.get("mult_t", MULT_HOLD))
+	mult_drain_from = 0
 	peak_mult = int(s.peak)
 	bombs = int(s.bombs)
 	next_bomb_at = int(s.next_bomb_at)
@@ -2360,12 +2448,23 @@ func _set_skin(skin: String) -> void:
 		arena_canvas.queue_redraw()
 	if backdrop:
 		backdrop.set_classic(Core.classic)
+	if glow:
+		glow.classic = Core.classic
+	if hud_plate:
+		hud_plate.set_color(Color(0.3, 0.85, 1.0) if Core.classic else Color(1.0, 0.3, 0.45))
 
 func _build_home() -> void:
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S8 Diagonal Split; colours complementary cyan/red.
-		"landing": "split",
-		"landing_style": MenuStyles,
+		# Carousel standard since 2026-12-14 (geometry_wars_carousel.gd; owner: "sleek, lean, easy to understand").
+		# Was: Menu style (docs/MENU_STYLES.md): S8 Diagonal Split; colours complementary cyan/red.
+		# "landing": "split",
+		# "landing_style": MenuStyles,
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
 		"title_font": "res://games/geometry_wars/title.ttf",
 		"title_colors": [Color("30e0ff"), Color("ff3355")],
 		"landing_colors": [Color("050a1a"), Color("1a0614")],
@@ -2403,17 +2502,17 @@ const MODE_BUTTONS := {
 	"bossrush": {"text": "☠ Boss Rush", "sub": "Every boss"},
 }
 
+## Since the carousel menus (2026-12-14) every mode is listed with a "key"; the menu shows the ones a
+## boss has not opened yet as locked doors (geometry_wars_carousel.gd) instead of hiding them.
 func _home_modes() -> Array:
-	var data := Campaign.load_progress()
 	var modes: Array = [
-		{"text": "💀  Endless", "sub": "3 lives, bombs, the full swarm", "action": _start_mode.bind("evolved")},
-		{"text": "🗺  Campaign", "sub": "Beat bosses to unlock modes", "action": _open_campaign.bind(false), "color": HomeKit.GOLD},
+		{"key": "evolved", "text": "💀  Endless", "sub": "3 lives, bombs, the full swarm", "action": _start_mode.bind("evolved")},
+		{"key": "campaign", "text": "🗺  Campaign", "sub": "Beat bosses to unlock modes", "action": _open_campaign.bind(false), "color": HomeKit.GOLD},
 	]
 	var n := 0
 	for m in Levels.MODE_ORDER:
-		if not Campaign.mode_open(data, m):
-			continue
 		var b: Dictionary = (MODE_BUTTONS[m] as Dictionary).duplicate()
+		b.key = m
 		b.row = 1 + n / 3
 		b.action = _start_mode.bind(m)
 		modes.append(b)

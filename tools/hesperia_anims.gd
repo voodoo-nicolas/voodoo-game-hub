@@ -4,6 +4,8 @@ extends SceneTree
 ## The libraries were made on a mannequin with other bone lengths than the outfit bodies, so only the
 ## rotations are kept (plus the hip height, scaled to the outfit body); finger tracks are left out (too small
 ## to see in this game).
+## Not used since 2026-12-14: the game shows cartoon people (tools/hesperia_toons.gd) and the old people
+## and anims.res were taken out of the repo; this needs tools/hesperia_models.py with PEOPLE = True first.
 ## Run (after tools/hesperia_models.py):
 ##   godot --headless --path . --script res://tools/hesperia_anims.gd -- "<UAL1_Standard.glb>" "<UAL2_Standard.glb>"
 

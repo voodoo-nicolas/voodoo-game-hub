@@ -80,6 +80,35 @@ func reset(diff: int = 1) -> void:
 	popups.clear()
 	events.clear()
 
+## Save / resume (2026-12-13, owner: "make sure there's resume"): the run's numbers survive; the archers
+## and arrows in the air do not (a fresh archer comes after a short calm, as after a wave break).
+const SAVE_KEYS := ["difficulty", "hp", "arm", "coins", "kills", "headshots", "shots", "hits", "shield",
+	"triple", "helmet", "endless", "time"]
+
+func to_dict() -> Dictionary:
+	var d := {"v": 1}
+	for k in SAVE_KEYS:
+		d[k] = get(k)
+	return d
+
+func from_dict(d: Dictionary) -> bool:
+	if int(d.get("v", 0)) != 1 or float(d.get("hp", 0.0)) <= 0.0:
+		return false
+	reset(int(d.get("difficulty", 1)))
+	for k in SAVE_KEYS:
+		if d.has(k):
+			var cur = get(k)
+			match typeof(cur):
+				TYPE_INT:
+					set(k, int(d[k]))
+				TYPE_BOOL:
+					set(k, bool(d[k]))
+				_:
+					set(k, float(d[k]))
+	break_t = 2.0
+	spawn_t = 0.0
+	return true
+
 func wave() -> int:
 	return 1 + kills / WAVE_SIZE
 
