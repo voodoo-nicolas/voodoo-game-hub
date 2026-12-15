@@ -3,12 +3,19 @@
 The Runner copied (2026-12-15) and taken into 3D on foot: you walk your ship and the ports, and fight
 on foot. Rules, data, quests, 3D flight and dogfights are The Runner's files copied with the prefix
 `runner2_` (see `the-runner.md` for those). Save: `user://runner2_save.json`. Story proposal and the
-stand-alone plan: `docs/runner2/STORY_AND_PLAN.md` (not approved yet). Menus: `games/runner2/MENU_MAP.md`.
+stand-alone plan: `docs/runner2/STORY_AND_PLAN.md` (story approved 2026-12-15). Menus: `games/runner2/MENU_MAP.md`.
 
 ## New files
 - `runner2_levels.gd`: places as text maps (one letter = one 4 m cell, row 0 = north) + a legend per
   place: `SHIP`, `PORT`, `WRECK`, `DECK`; `USES` = sign icon + name per usable id. Add a place = add a
   const here and a branch in `runner2_game.gd` `show_walk()`.
+- Ports (2026-12-15): every world has its own port = a floor plan (`PORT_PLANS`: hall, ring, street, yard,
+  citadel, spire, camp) + a look (`LOOKS`, mostly one per faction: floor, walls, lamp and sun colour,
+  scenery for the plan's c / b / p letters, the crowd) + its planet in the sky; `WORLD_PORT` says which,
+  `Levels.port(world, view)` builds the level. In a plan keep `@` at least 3 rows north of `R` or in
+  another column (the ship door hides the captain otherwise). Robot (Synthesis ports) and Alien_Helmet
+  (Brimstone Reach) in a crowd are stand-ins until those races have models.
+  `tools/shot_runner2.gd -- <dir> ports` photographs all 22.
 - `runner2_walk.gd` (WalkView): builds a place in a SubViewport, grid collision (no physics), fixed
   camera looking north (south walls are left out), signs ("chips") over usable things, port walkers,
   fights (`ENEMIES`: robot, drone, alien; hold A = shoot nearest in sight, B = roll). Signals
@@ -33,6 +40,6 @@ cell (`wall()` turns them); people are fitted to 1.75 m by height; all people sh
 port, market, shipyard, ship, fight, pause; it backs up and restores the save.
 
 ## Not built
-A gun in the hand, different port layouts per world, bigger ship interiors, the new story, alien
+A gun in the hand, bigger ship interiors, the new story, alien
 people models, own tile / browser pictures, Skull look, cloud save. `modularspacekit` is unpacked in
 the library but unused.

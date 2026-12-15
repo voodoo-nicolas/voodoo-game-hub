@@ -59,6 +59,23 @@ func _run() -> void:
 	e.dirty = 1200
 	game.refresh_hud()
 	await _shot("03_port")
+	if OS.get_cmdline_user_args().has("ports"):
+		# the port of every world (pass "ports" after the folder), then stop
+		var worlds: Dictionary = load("res://scripts/games/runner2/runner2_data.gd").WORLDS
+		for id in worlds:
+			e.loc = id
+			e.sector = str(worlds[id].sector)
+			game.show_walk("port")
+			await _wait(45)
+			await _shot("port_" + str(id))
+		if backup != "":
+			var bf := FileAccess.open(SAVE, FileAccess.WRITE)
+			bf.store_string(backup)
+			bf.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
 	# walk towards the market corner
 	game.walk._pos = Vector3(10.0, 0, 10.0)
 	await _wait(30)

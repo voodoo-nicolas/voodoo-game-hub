@@ -522,7 +522,7 @@ func show_walk(where: String) -> void:
 	w.game = self
 	w.engine = engine
 	w.pad = pad
-	w.level = {"ship": Levels.SHIP, "port": Levels.PORT, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
+	w.level = {"ship": Levels.SHIP, "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", ""))), "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
 	w.sector = engine.sector
 	w.fight = where in ["wreck", "deck"]
 	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")

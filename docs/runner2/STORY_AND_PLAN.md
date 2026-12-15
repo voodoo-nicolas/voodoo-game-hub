@@ -1,7 +1,6 @@
 # The Runner 2 — story proposal and the road to a stand-alone game
 
-Written 2026-12-15 with the first build. **Proposal: nothing below is in the game until the owner says
-yes.** The build today still plays The Runner's quest spine (docs/runner/GAME_DESIGN_THE_RUNNER_V2.md),
+Written 2026-12-15 with the first build. **Story approved by the owner 2026-12-15; plan step 1 started the same day.** The build today still plays The Runner's quest spine (docs/runner/GAME_DESIGN_THE_RUNNER_V2.md),
 with one extra prologue card. The world, the nine races and the ten factions are the owner's and are
 kept exactly as that doc has them.
 
@@ -47,7 +46,7 @@ people in the ports.
 
 ## 3. Ways to finish it as a stand-alone game (suggested order)
 
-1. **Make the ports different.** Today every port is one room. Give each of the 22 worlds a layout
+1. **Make the ports different.** *(First pass DONE 2026-12-15: 7 floor plans, 14 looks, each world's planet in the sky; still to do: alien people, look-specific props beyond the kits.)* Today every port is one room. Give each of the 22 worlds a layout
    and a kit look (Concord clean white, Meridian neon and grime, Bloomfall overgrown, Abyssal Reef
    glass and water, Cinder Fort iron), and fill them with the right races. Biggest single step from
    "minigame" to "place". Needs: alien people models (see §4).

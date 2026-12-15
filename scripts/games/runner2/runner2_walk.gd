@@ -21,6 +21,7 @@ const CELL := 4.0
 const TALL := 1.75               # a Terran's height
 const SPEED := 5.6
 const SKINS := [Color(0.93, 0.74, 0.6), Color(0.8, 0.58, 0.42), Color(0.62, 0.43, 0.3), Color(0.42, 0.28, 0.2), Color(0.96, 0.8, 0.68)]
+const OWN_ANIMS := ["Robot", "Alien", "Alien_Helmet"]
 const REACH := 3.4               # how near "usable" is
 const CAM_OFF := Vector3(0.0, 7.4, 9.6)
 const CAM_AIM := Vector3(0.0, 1.0, -3.4)   # the camera looks a little ahead of the captain
@@ -67,6 +68,7 @@ var _t := 0.0
 var _chips: Control
 var _kills := 0
 var _lamps: Array = []
+var _world: Node3D = null
 static var _anims: AnimationLibrary = null
 
 func _ready() -> void:
@@ -88,7 +90,7 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-58, 28, 0)
 	sun.light_energy = 0.4 if dark else 0.7
-	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun.light_color = level.get("sun", Color(1.0, 0.96, 0.9))
 	sun.shadow_enabled = not Space._old_adreno()
 	sun.directional_shadow_max_distance = 60.0
 	_root.add_child(sun)
@@ -101,6 +103,7 @@ func _ready() -> void:
 	_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_chips)
 	_build()
+	_backdrop()
 	_cam.position = _pos + CAM_OFF
 	_cam.look_at(_pos + CAM_AIM)
 	var hud := _Hud.new()
@@ -261,7 +264,7 @@ func _build() -> void:
 	for y in range(1, _map.size(), 3):
 		for x in range(2, String(_map[y]).length(), 4):
 			if _open(x, y):
-				_lamp(_cell_pos(x, y) + Vector3(0, 3.4, 0), Color(level.glow), 11.0, 1.1 if level.get("dark", false) else 1.6)
+				_lamp(_cell_pos(x, y) + Vector3(0, 3.4, 0), Color(level.glow), 11.0, float(level.get("lamp", 1.1 if level.get("dark", false) else 1.6)))
 	var p := person(hero_model)
 	_hero = p[0]
 	_hero_anim = p[1]
@@ -332,15 +335,49 @@ func _has_service(s: String) -> bool:
 	return engine.has_service(s)
 
 func _add_walkers() -> void:
-	if level != Levels.PORT:
+	if not level.get("port", false):
 		return
-	var models := ["Casual_Male", "Casual2_Female", "Worker_Male", "Suit_Female", "Doctor_Male_Young", "BlueSoldier_Male"]
-	for i in 5:
-		var p := person(models[i % models.size()])
+	var models: Array = level.get("crowd", ["Casual_Male"])
+	for i in int(level.get("folk", 4)):
+		var model := str(models[i % models.size()])
 		var at := _random_floor()
-		(p[0] as Node3D).position = at
-		_root.add_child(p[0])
-		_walkers.append({"node": p[0], "anim": p[1], "pos": at, "goal": at, "wait": randf() * 3.0})
+		var w := {"pos": at, "goal": at, "wait": randf() * 3.0, "walk": "walk", "idle": "idle"}
+		if model in OWN_ANIMS:
+			# a robot or an alien: its own skeleton and animation names
+			var node := fit(model, 1.75, true)
+			var ap: AnimationPlayer = node.find_child("AnimationPlayer", true, false)
+			w.walk = ""
+			w.idle = ""
+			if ap != null:
+				for a in ap.get_animation_list():
+					var low := String(a).to_lower()
+					if w.walk == "" and low.contains("walk"):
+						w.walk = a
+					if w.idle == "" and low.contains("idle"):
+						w.idle = a
+				for a in [w.walk, w.idle]:
+					if a != "":
+						ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+			w.node = node
+			w.anim = ap
+		else:
+			var p := person(model)
+			w.node = p[0]
+			w.anim = p[1]
+		(w.node as Node3D).position = at
+		_root.add_child(w.node)
+		_walkers.append(w)
+
+## The world this port belongs to, huge and low in the sky beyond the far wall.
+func _backdrop() -> void:
+	var view := str(level.get("view", ""))
+	if view == "" or not Space.PLANETS.has(view):
+		return
+	var wide := float(String(_map[0]).length()) * CELL
+	var ball := Space.planet(view, 170.0, float(level.get("seed", 1.0)))
+	ball.position = Vector3(wide * 0.5 + 60.0, -95.0, -330.0)
+	_root.add_child(ball)
+	_world = ball
 
 func _random_floor() -> Vector3:
 	for i in 40:
@@ -428,6 +465,8 @@ func _process(dt: float) -> void:
 		_play(_hero_anim, anim, 1.25 if anim == "run" else 1.0)
 	for w in _walkers:
 		_walker_tick(w, dt)
+	if _world != null:
+		_world.rotate_y(dt * 0.01)
 	for i in range(_beams.size() - 1, -1, -1):
 		var b: Dictionary = _beams[i]
 		b.t -= dt
@@ -445,7 +484,8 @@ func _walker_tick(w: Dictionary, dt: float) -> void:
 	var node: Node3D = w.node
 	if float(w.wait) > 0.0:
 		w.wait = float(w.wait) - dt
-		_play(w.anim, "idle")
+		if str(w.idle) != "":
+			_play(w.anim, str(w.idle))
 		if float(w.wait) <= 0.0:
 			w.goal = _random_floor()
 		return
@@ -460,7 +500,8 @@ func _walker_tick(w: Dictionary, dt: float) -> void:
 	w.pos = np
 	node.position = np
 	node.rotation.y = lerp_angle(node.rotation.y, atan2(step.x, step.z), clampf(dt * 8.0, 0.0, 1.0))
-	_play(w.anim, "walk")
+	if str(w.walk) != "":
+		_play(w.anim, str(w.walk))
 
 # ================================================================ using things
 
