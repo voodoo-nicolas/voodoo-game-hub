@@ -110,5 +110,16 @@ Each mission has a fixed seed (same spawn spots and winds on every try). Stars: 
 - **⚙ Options** gained Turn time (30 / 45 / 60 s, engine `turn_time`, saved with the match) and Crates (On / Off). Every battle takes them through `_match_opts()` (a mission's own opts on top); online, the host's go to everyone inside the match state. Prefs file keys `turn`, `crates`.
 - **Online quick messages** (💬 top right, online only): Nice shot! / Oops! / Ha ha! / Good game, sent as a key with `send_event("emote")`, shown with the sender's name over their skeleton (banner when they have none left); one per 3 s. No typing, no chat (manifest content note: names only).
 
+## Flagship menu pass (2026-12-15, after pack v3; not published yet)
+Tier flagship (games/death/MENU_MAP.md). A BATTLE door (Easy / Normal / Hard, or 2 Players on apps without
+online tables) opens **MAP**: the six maps one at a time, as the game draws them (pictures
+`games/death/maps/thumbs/<id>.webp`, rendered by `tools/death_map_thumbs.gd` with a window, re-run after
+changing a map, then any Godot import), swipe / ◀ ▶ / tap a neighbour, card 0 = any map, START. The choice is
+remembered (`death_prefs.json` "map") and used by PLAY, SAME PHONE (straight in, N6) and online tables; the map
+row left ⚙ Options. The kit's cards sit on the owner's picture: Options / How to Play dimmed with the skeleton
+on the right, Records zoomed into the picture's lower right (legs in the smoke). Review: 2 rounds, all 9
+screens pass; nits left: the FRIENDS slide shares BATTLE's backdrop, "HOW TO PLAY" is 3 words (kit title),
+Records' picture is dark.
+
 ## Not built yet (after M4 so far)
-The flagship menu pass (Landing, BATTLE and CAMPAIGN are on the stock carousel now; menu-redesign skill), phone testing (online between real phones above all).
+Phone testing (online between real phones above all).

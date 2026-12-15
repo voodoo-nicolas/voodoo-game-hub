@@ -11676,6 +11676,72 @@
    "processed_by": "tools/death_maps.py"
   },
   {
+   "file": "games/death/maps/thumbs/bone_hill.webp",
+   "what": "DEATH menu picture of the map Bone Hill (the game's own render)",
+   "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_map_thumbs.gd"
+  },
+  {
+   "file": "games/death/maps/thumbs/twin_crypts.webp",
+   "what": "DEATH menu picture of the map Twin Crypts (the game's own render)",
+   "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_map_thumbs.gd"
+  },
+  {
+   "file": "games/death/maps/thumbs/lantern_cliffs.webp",
+   "what": "DEATH menu picture of the map Lantern Cliffs (the game's own render)",
+   "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_map_thumbs.gd"
+  },
+  {
+   "file": "games/death/maps/thumbs/ossuary_steps.webp",
+   "what": "DEATH menu picture of the map Ossuary Steps (the game's own render)",
+   "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_map_thumbs.gd"
+  },
+  {
+   "file": "games/death/maps/thumbs/drowned_chapel.webp",
+   "what": "DEATH menu picture of the map Drowned Chapel (the game's own render)",
+   "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_map_thumbs.gd"
+  },
+  {
+   "file": "games/death/maps/thumbs/bell_tower.webp",
+   "what": "DEATH menu picture of the map Bell Tower (the game's own render)",
+   "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_map_thumbs.gd"
+  },
+  {
    "file": "media/hub/game_art/death/tile.webp",
    "what": "Hub art for death / DEATH (tile 16:9): skeleton bust holding a grenade, red Death title, smoke",
    "source": "owner's AI art, sent in chat 2026-12-14 (reference/art/games/death_thumbnail_src.webp)",
