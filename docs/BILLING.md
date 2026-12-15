@@ -25,6 +25,8 @@ one-time $0.99 game purchases and `hub_all` were never live).
 - Restore = query Google Play for this account's subscriptions → each token goes to `purchase-verify` → Supabase entitlements re-synced → hub redraws.
 - The whole store stays off until the manifest says `"store": {"enabled": true}`.
 
+- Audit 2026-12-15: while the store is on, the app quietly asks Play for the player's purchases at launch, on every resume and after sign-in (`StoreBilling.sync_quietly`), so a purchase that finished while the app was closed (a pending payment paid later) still reaches `purchase-verify`, which acknowledges it (Play refunds purchases not acknowledged within 3 days). Tokens already confirmed are cached in `user://store.json` (`verified`) and not sent again.
+
 ## Steps for you in Play Console
 1. Monetize → Subscriptions → create `hub_monthly`, base plan `monthly`, USD 4.99, then the offer (free trial 7 days + intro USD 2.99 × 3 periods, eligibility: new customers).
 2. Create `game_<id>_monthly` for each row in `builds/play_products.csv` (base plan `monthly`, USD 1.00).

@@ -77,6 +77,9 @@ var _promo: Dictionary = {"games": 0, "last": 0}
 var _last_fetch_msec: int = -1000000
 var _fetching: bool = false
 var _verifying: Dictionary = {}
+## Purchase tokens purchase-verify already confirmed (cached): the quiet launch / resume check
+## finds them again every time and must not send each one to the server again.
+var _verified: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -93,11 +96,13 @@ func _ready() -> void:
 	if enabled():
 		refresh(true)
 		_ask_prices()
+		billing.sync_quietly()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		if enabled():
 			refresh()
+			billing.sync_quietly()
 
 # ---------- switches ----------
 
@@ -375,6 +380,8 @@ func _on_purchased(product_id: String, token: String) -> void:
 	if token.begins_with("fake-"):
 		_grant_fake(product_id)
 		return
+	if _verified.has(token):
+		return   # confirmed before (the quiet check finds every live purchase each time)
 	_pending_purchases[token] = product_id
 	_save()
 	_verify(product_id, token)
@@ -424,6 +431,7 @@ func _on_verified(result: int, code: int, _h: PackedStringArray, raw: PackedByte
 	_pending_purchases.erase(token)
 	var data = JSON.parse_string(raw.get_string_from_utf8())
 	if code >= 200 and code < 300 and data is Dictionary and data.get("status") is Dictionary:
+		_verified[token] = true
 		_apply_status(data.status)
 		purchase_done.emit(product_id)
 		return
@@ -434,6 +442,8 @@ func _on_verified(result: int, code: int, _h: PackedStringArray, raw: PackedByte
 		_pending_purchases[token] = product_id  # check again later
 		_save()
 	else:
+		_verified[token] = true   # a definite refusal: the quiet check must not send it at every launch
+		_save()
 		purchase_failed.emit(tr("This purchase couldn't be confirmed. If you were charged, use Restore purchases."))
 
 func _grant_fake(product_id: String) -> void:
@@ -507,14 +517,17 @@ func game_count() -> int:
 func _on_signed_in() -> void:
 	status = {}
 	_pending_trials.clear()
+	_verified.clear()
 	_load()
 	if enabled():
 		refresh(true)
+		billing.sync_quietly()   # a purchase made signed out (or lost at sign-out) gets confirmed
 
 func _on_signed_out() -> void:
 	status = {}
 	_pending_trials.clear()
-	_pending_purchases.clear()
+	_pending_purchases.clear()   # the quiet check finds them again at the next launch / resume
+	_verified.clear()
 	_save()
 	changed.emit()
 
@@ -541,6 +554,8 @@ func _load() -> void:
 		_pending_trials = data.pending_trials
 	if data.get("pending_purchases") is Dictionary:
 		_pending_purchases = data.pending_purchases
+	if data.get("verified") is Dictionary:
+		_verified = data.verified
 
 func _save() -> void:
 	var keep: Dictionary = status.duplicate(true)
@@ -550,7 +565,7 @@ func _save() -> void:
 			real.append(e)
 	keep["entitlements"] = real
 	SaveUtil.write(CACHE_PATH, {"user": Auth.user_id, "status": keep, "pending_trials": _pending_trials,
-			"pending_purchases": _pending_purchases, "promo": _promo})
+			"pending_purchases": _pending_purchases, "promo": _promo, "verified": _verified})
 
 static func _done(cb: Callable, ok: bool) -> void:
 	if cb.is_valid():

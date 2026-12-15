@@ -32,6 +32,7 @@ func _run() -> void:
 	var cache_before := FileAccess.get_file_as_string(CACHE_PATH) if FileAccess.file_exists(CACHE_PATH) else ""
 	_pure_rules()
 	await _live_autoload()
+	_quiet_check()
 	if cache_before != "":
 		var f := FileAccess.open(CACHE_PATH, FileAccess.WRITE)
 		f.store_string(cache_before)
@@ -105,7 +106,9 @@ func _live_autoload() -> void:
 	ok(store != null and catalog != null, "Store and Catalog autoloads")
 	if store == null:
 		return
-	ok(not store.enabled() or OS.get_environment("HUB_STORE") == "1", "off unless the manifest says so")
+	# The live manifest decides (on since 2026-12-11, 9fef250e); HUB_STORE=1 forces it on a PC.
+	ok(store.enabled() == (bool(catalog.store_config.get("enabled", false)) if catalog.store_config is Dictionary else false)
+			or OS.get_environment("HUB_STORE") == "1", "on only when the manifest says so")
 	var was: Dictionary = catalog.store_config
 	catalog.store_config = {"enabled": true, "trial_days": 3, "promos": true}
 	ok(store.enabled(), "manifest switch")
@@ -153,3 +156,31 @@ func _live_autoload() -> void:
 	store.status = saved_status
 	catalog.store_config = was
 	await process_frame
+
+## The quiet launch / resume purchase check (audit 2026-12-15): answers go out as `purchased`,
+## no "found N" message; a Restore in flight still gets its message; Store skips confirmed tokens.
+func _quiet_check() -> void:
+	var b = load("res://scripts/common/store_billing.gd").new()
+	var got: Array = []
+	var msgs: Array = []
+	b.purchased.connect(func(pid, tok): got.append([pid, tok]))
+	b.restored.connect(func(n): msgs.append(n))
+	var one := {"response_code": 0, "purchases": [{"purchase_state": 1, "product_ids": ["hub_monthly"], "purchase_token": "t1"}]}
+	b._quiet_left = 2
+	b._on_purchases(one)
+	b._on_purchases({"response_code": 0, "purchases": []})
+	ok(got.size() == 1 and msgs.is_empty() and b._quiet_left == 0, "quiet check: purchase passed on, no message")
+	b._restore_left = 2
+	b._restore_found = 0
+	b._on_purchases(one)
+	b._on_purchases({"response_code": 0, "purchases": []})
+	ok(msgs == [1], "Restore still reports what it found")
+	b.free()
+	var store = root.get_node("Store")
+	var v_before: Dictionary = store._verified.duplicate()
+	var p_before: Dictionary = store._pending_purchases.duplicate()
+	store._verified["zz_tok"] = true
+	store._on_purchased("hub_monthly", "zz_tok")
+	ok(not store._pending_purchases.has("zz_tok"), "a confirmed token is not sent again")
+	store._verified = v_before
+	store._pending_purchases = p_before
