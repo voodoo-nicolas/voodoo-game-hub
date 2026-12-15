@@ -59,6 +59,57 @@ func _run() -> void:
 	e.dirty = 1200
 	game.refresh_hud()
 	await _shot("03_port")
+	if OS.get_cmdline_user_args().has("story"):
+		# Prologue + Act I on foot (pass "story" after the folder): the crate, then berth Gamma 7
+		print("QUESTS start ", e.active_quests())
+		game._on_used("ship")
+		await _wait(40)
+		await _shot("story_1_moth")
+		game._on_used("hold")
+		await _wait(30)
+		await _shot("story_2_crate_card")
+		while game._story_queue.size() > 0:
+			game._skip_story()
+			await _wait(5)
+		print("K01 ", e.quest_state("K01"), " flags ", e.flags.keys())
+		e.quests["N01"] = {"state": "done", "progress": 0}
+		e.accept_quest("N02")
+		e.debt = 0
+		game._after_missions(e.auto_complete())
+		game._flush_story()
+		await _wait(10)
+		while game._story_queue.size() > 0:
+			game._skip_story()
+			await _wait(5)
+		var offered := []
+		for o in e.quest_offers():
+			if str(o[0]).begins_with("K"):
+				offered.append(o)
+		print("after debt: ", e.active_quests(), " K offers ", offered)
+		e.loc = "scrapyard_gamma"
+		game.show_walk("port")
+		await _wait(45)
+		await _shot("story_3_gamma_port")
+		game._on_used("story")
+		await _wait(60)
+		await _shot("story_4_gamma_fight")
+		for f in game.walk._foes:
+			if f.alive:
+				game.walk._kill(f)
+		await _wait(110)
+		await _shot("story_5_gamma_won")
+		print("N03 ", e.quest_state("N03"), " ship ", e.ship, " active ", e.active_quests())
+		game._after_encounter()
+		await _wait(20)
+		await _shot("story_6_core_card")
+		if backup != "":
+			var tf := FileAccess.open(SAVE, FileAccess.WRITE)
+			tf.store_string(backup)
+			tf.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
 	if OS.get_cmdline_user_args().has("ships"):
 		# the decks of every hull (pass "ships" after the folder), parts and crew growing with the tier
 		game.show_walk("ship")

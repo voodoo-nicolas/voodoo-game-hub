@@ -34,6 +34,21 @@ stand-alone plan: `docs/runner2/STORY_AND_PLAN.md` (story approved 2026-12-15). 
   dock page over the walk), `start_fight()`, `deck_job_open()`, `_on_fight_over()`.
 - Only Terrans can be picked: `runner2_create.gd` `OPEN_RACES`.
 
+## Story ("The Keeper's Debt", approved 2026-12-15)
+Prologue + Act I are in (2026-12-15); Acts II-IV still run The Runner's quests and cards unchanged.
+- Quest step type `flag` {flag} (engine): done when the game sets `engine.flags[flag]`, for things done on
+  foot. `runner2_game.gd` `_story_flag()` sets one and runs the usual auto-complete.
+- K01 What Marrow Left: use the cargo hold aboard the Moth (sign reads "Marrow's crate") -> `r2_crate`.
+  A new run takes K01 and N01 together (never chain a quest with `give` behind another: a full hold
+  would drop it).
+- K02 The Clean Licence (Okonkwo, Paragon) and K03 Mother's Errand (Kessel, Outlaw): optional, on the
+  Job board after N02.
+- N03 Dead Man's Ship: no longer "reach". At Scrapyard Gamma a red key card two steps from the captain
+  (`Levels.port(..., story)`, `_story_spot()`) starts the fight `Levels.GAMMA`; winning sets
+  `r2_gamma_clear`, N03 completes, the ship becomes the Runner. Marrow is NOT dead in this story (a
+  recording; he returns in Act IV): later cards that say otherwise must be rewritten with their act.
+- `tools/shot_runner2.gd -- <dir> story` plays that chain and prints the quest states.
+
 ## Models
 `games/runner2/models/` (100 files, 6.5 MB, all Quaternius CC0) is **baked**, not imported:
 `godot --headless --path . --script res://tools/runner2_bake.gd` reads `D:/dev/3d` and writes `.scn`
@@ -47,6 +62,6 @@ cell (`wall()` turns them); people are fitted to 1.75 m by height; all people sh
 port, market, shipyard, ship, fight, pause; it backs up and restores the save.
 
 ## Not built
-A gun in the hand, the new story, alien
+A gun in the hand, story Acts II-IV, faces for named characters, alien
 people models, own tile / browser pictures, Skull look, cloud save. `modularspacekit` is unpacked in
 the library but unused.

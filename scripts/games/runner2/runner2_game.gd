@@ -457,7 +457,7 @@ func refresh_hud() -> void:
 		_hud_row.add_child(ov)
 	var where := UI.world_name(engine.loc) if engine.loc != "" else UI.sector_name(engine.sector)
 	if walk != null and is_instance_valid(walk) and place != "port":
-		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck"}.get(place, "")) + " · " + where
+		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck", "gamma": "Berth Gamma 7"}.get(place, "")) + " · " + where
 	_hud_row.add_child(UI.label("📍 " + where, 20, UI.c("accent")))
 
 func _toggle_overview() -> void:
@@ -522,9 +522,9 @@ func show_walk(where: String) -> void:
 	w.game = self
 	w.engine = engine
 	w.pad = pad
-	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", ""))), "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
+	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot()), "gamma": Levels.GAMMA, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
 	w.sector = engine.sector
-	w.fight = where in ["wreck", "deck"]
+	w.fight = where in ["wreck", "deck", "gamma"]
 	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")
 	w.gun = 12.0 + 2.0 * float(engine.tier)
 	w.hp_max = 100.0 + 10.0 * engine.crew.size()
@@ -544,7 +544,23 @@ func _ship_info() -> Dictionary:
 		var cd: Dictionary = S.CREW.get(str(c.id), {})
 		who.append({"name": str(cd.get("name", "")), "race": str(cd.get("race", "terran"))})
 	return {"ship": engine.ship, "tier": engine.tier, "modules": engine.modules, "specials": engine.specials,
-		"fill": float(engine.used(engine.cargo)) / maxf(1.0, float(engine.cargo_cap())), "crew": who}
+		"fill": float(engine.used(engine.cargo)) / maxf(1.0, float(engine.cargo_cap())), "crew": who,
+		"hold_label": "📦  " + UI.tr_s("Marrow's crate") if engine.quest_state("K01") == "active" else ""}
+
+## The story's on-foot business at this port right now: the sign's words, "" = none.
+func _story_spot() -> String:
+	if engine.loc == "scrapyard_gamma" and engine.quest_state("N03") == "active":
+		return "❗  " + UI.tr_s("Berth Gamma 7")
+	return ""
+
+## A step of the story done on foot: its flag, then whatever quest that finishes.
+func _story_flag(flag: String) -> void:
+	engine.flags[flag] = true
+	var done: Array = engine.auto_complete()
+	_after_missions(done)
+	refresh()
+	_flush_story()
+	_save_game()
 
 func crew_here() -> bool:
 	for cid in S.CREW_ORDER:
@@ -582,7 +598,16 @@ func _on_used(id: String) -> void:
 		"crew", "captain":
 			open_computer(id)
 		"hold":
-			open_computer("inventory")
+			if engine.quest_state("K01") == "active":
+				_story_flag("r2_crate")   # the prologue: Marrow's crate
+				show_walk("ship")
+				_flush_story()
+			else:
+				open_computer("inventory")
+		"story":
+			if _story_spot() != "":
+				_sfx_lib("scifi/door_open")
+				start_fight("gamma", 0, "story")
 
 ## A port's page (market, shipyard...) over the walk; ‹ Back closes it.
 func open_service(page: String) -> void:
@@ -634,7 +659,9 @@ func _on_fight_over(won: bool, binfo: Dictionary) -> void:
 	var where := str(_fight.get("where", "wreck"))
 	if won:
 		var pay := int(_fight.get("pay", 0))
-		if str(_fight.get("money", "dirty")) == "dirty":
+		if where == "gamma":
+			lines.append(UI.tr_s("The last machine drops. Berth Gamma 7 is quiet."))
+		elif str(_fight.get("money", "dirty")) == "dirty":
 			engine.dirty += pay
 			lines.append(UI.tr_s("The wreck is yours. You strip it for %s.") % UI.dirty_txt(pay))
 		else:
@@ -651,11 +678,16 @@ func _on_fight_over(won: bool, binfo: Dictionary) -> void:
 	if where == "deck":
 		engine.flags["r2_deck_" + engine.loc] = int(engine.day)
 	_fight = {}
+	if won and where == "gamma":
+		engine.flags["r2_gamma_clear"] = true
+		var done: Array = engine.auto_complete()
+		_after_missions(done)
 	if engine.loc != "":
 		show_walk("port")
 	else:
 		show_map()
-	_show_result(lines)
+	_show_result(lines, _flush_story if won and where == "gamma" else Callable())
+	_save_game()
 
 func _show_dock_list() -> void:
 	screen = "dock"

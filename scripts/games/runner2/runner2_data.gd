@@ -380,21 +380,34 @@ const STORY := {
 		["sky_milkyway", "The Spiral", "Eons ago the Architects seeded life across a chain of galaxies joined by Gates, and built the Ledger to record every world, trade and life."],
 		["sky_dragon", "The Silence", "Then they went silent and the Gates went dark. Three hundred years ago the Gates woke up, and nine species who had never met poured through."],
 		["system_1", "Two blocs", "The Luminary Accord keeps the law and the Ledger. The Eclipse Pact lives in its blind spots. The Sskarn Hunt-Guilds sell to both."],
-		["port_moon", "Cradle Station", "You are %s, a small-time courier flying a rented skiff, the Moth. You owe Mother Kessel 3,000 credits."],
-		["port_moon", "Kessel's collector", "\"Run the dockmaster's cargo, keep your mouth shut, and pay Mother back. Or the Moth goes for parts.\""],
-		["port_hangar", "On your own two feet", "The Moth sits behind the green door. Walk the port: the Port desk has the dockmaster's first run, the Market fills your hold, and the Helm takes you out."],
+		["port_moon", "Cradle Station", "You are %s, a Terran dock rat. Old Marrow, the smuggler who raised you on these docks, went out one night and did not come back."],
+		["port_hangar", "What he left", "He left you three things: the Moth, a skiff that flies, mostly. A crate in her hold that he never let you touch. And his debt."],
+		["port_moon", "Kessel's collector", "\"Marrow owed Mother Kessel 3,000. Now you do. Run the dockmaster's cargo, keep your mouth shut, and pay Mother back. Or the Moth goes for parts.\""],
+		["port_hangar", "On your own two feet", "The Moth sits behind the green door. Go aboard and look in her cargo hold. Then walk the port: the Port desk has the dockmaster's first run, the Market fills your hold, and the Helm takes you out."],
+	],
+	"done_k01": [
+		["ship_layout", "Marrow's crate", "It is the size of a sea chest and it hums, low, like something asleep. There is no lock you can see, and it will not open."],
+		["ship_layout", "The tag", "A cargo tag hangs off one handle, in Marrow's hand: GAMMA 7. Nothing else. Whatever this is, he hid the rest of it somewhere he trusted."],
+	],
+	"done_k02": [
+		["world_ice", "The Clean Licence", "The clinic signs for the med kits. A day later a licence arrives with the Commissioner's seal, and one line: \"Marrow never took this offer. I am glad one of you did.\""],
+	],
+	"done_k03": [
+		["world_fire", "Mother's Errand", "The buyer counts the IDs and pays without a word. Back on Cradle, the collector almost smiles. \"Mother says you fly like him. She means it kindly. Mostly.\""],
 	],
 	"done_n01": [
 		["world_ice", "Frostline", "Cargo delivered. The dockmaster knows a man who knows a man: every port with a black market will now trade with you."],
 		["world_ice", "Dirty credits", "Black markets pay in dirty credits: they spend on contraband, black-market parts, bribes and debts, not in legal shops. Wash them at the laundry on Cradle Station."],
 	],
 	"done_n02": [
-		["port_moon", "Paid in full", "The collector counts the credits twice. \"Mother's pleased. And a message came for you: Scrapyard Gamma. Ask for Marrow.\""],
+		["port_moon", "Paid in full", "The collector counts the credits twice. \"Mother's pleased. She has work for a pilot who pays on time.\""],
+		["port_moon", "Two offers", "On your way out a Concord clerk stops you: Commissioner Okonkwo wants a word too. Both offers wait at the Job board. And the crate's tag still says GAMMA 7."],
 	],
 	"done_n03": [
-		["earth", "Scrapyard Gamma", "In the wreck ring, a ship hangs dark. Inside, an old smuggler is dying."],
-		["ship_layout", "Old Marrow", "\"She's yours. They can't see you. Don't let them find out why.\""],
-		["ship_layout", "The Runner", "You have a new ship, the Runner, a Skiff with a strange core of Architect make: the Ghost Core. Shipyards can refit her into bigger hulls."],
+		["earth", "Berth Gamma 7", "Behind the last machine, a ship hangs dark in the ring: lean, patched, and nothing like the Moth. On her bridge there is an empty cradle the exact size of the crate."],
+		["ship_layout", "The Ghost Core", "You set the crate in the cradle and it opens like a hand. Inside: a core of Architect make. Every light aboard comes up at once."],
+		["ship_layout", "Old Marrow", "A recording, his voice: \"If you're hearing this, I'm late. She's yours. With the Core in her the Ledger can't see you. Don't let them find out why.\""],
+		["ship_layout", "The Runner", "You have a new ship, the Runner, a Skiff with the Ghost Core in her heart. Shipyards can refit her into bigger hulls. The Moth goes back to Kessel."],
 	],
 	"vane": [
 		["port_dock", "Marshal Idris Vane", "\"A ship the Ledger can't see. Interesting. I'll be watching the places you can't hide.\""],
@@ -411,7 +424,7 @@ const STORY := {
 	],
 	"done_n12": [
 		["port_moon", "Debt Day", "Whatever you did, Mother Kessel's books are closed on you, one way or the other."],
-		["sky_dragon", "Act I complete", "Cold Cargo is over. Act II, Fractured Lanes: three Blind Nodes, and the Ledger's secret."],
+		["sky_dragon", "Act I complete", "The debt is settled. Act II, The Veil: three Blind Nodes, and the Ledger's secret."],
 	],
 	"m05": [
 		["system_2", "Through the Veil", "The far side of the gate. New stars, new laws, and a Ghost Core that every patrol here would love to take apart."],

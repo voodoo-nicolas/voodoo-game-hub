@@ -1783,6 +1783,9 @@
  "Pickup_Jar": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
+ "Pickup_KeyCard": [
+  "scripts\\games\\runner2\\runner2_levels.gd"
+ ],
  "Pickup_Sphere": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
@@ -2127,6 +2130,9 @@
  ],
  "Ship_": [
   "scripts\\games\\runner2\\runner2_space.gd"
+ ],
+ "Ship_Striker": [
+  "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Shirt": [
   "scripts\\games\\beached2\\beached2_castaway.gd"

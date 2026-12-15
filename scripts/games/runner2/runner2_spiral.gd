@@ -293,19 +293,35 @@ const LOYALTY_PAID := 1             # gained per paid day (up to 100)
 ## bar_min / done (quests). Faction quests also need 10% rep with the giver's faction (§7.4;
 ## "giver_faction" overrides the giver world's faction, "open" skips the gate for an intro quest).
 ## "recruit": the crew member this discovery quest opens. "story": a card set shown when done.
+## The Runner 2 ("The Keeper's Debt", docs/runner2/STORY_AND_PLAN.md): step "flag" {flag} is done when
+## the game sets that flag, for things done on foot (K01 the crate in the hold, N03 Marrow's ship).
 const QUESTS := {
+	# ---- The Keeper's Debt: Prologue and Act I
+	"K01": {"kind": "main", "title": "What Marrow Left", "sub": "prologue", "giver": "cradle_station", "who": "Old Marrow",
+		"brief": "Old Marrow is gone. He left you the Moth, his debt, and a crate in her hold. Go aboard through the green door and look in the cargo hold.",
+		"step": {"type": "flag", "flag": "r2_crate"}, "credits": 0, "xp": 30, "story": "done_k01"},
+	"K02": {"kind": "paragon", "title": "The Clean Licence", "sub": "Act I", "giver": "cradle_station", "who": "Commissioner Hale Okonkwo",
+		"giver_faction": "terran_concord", "open": true, "prereq": {"done": ["N02"]},
+		"brief": "The Commissioner will put a Concord licence in your name, if Marrow's heir flies honest for once. Frostline's clinic is out of med kits: bring three.",
+		"step": {"type": "deliver", "good": "medicine", "qty": 3, "to": "frostline"},
+		"credits": 900, "money": "clean", "faction": {"terran_concord": 100}, "bars": {"paragon": 1}, "xp": 80, "story": "done_k02"},
+	"K03": {"kind": "outlaw", "title": "Mother's Errand", "sub": "Act I", "giver": "cradle_station", "who": "Mother Kessel",
+		"giver_faction": "black_meridian", "open": true, "prereq": {"done": ["N02"]},
+		"brief": "Mother Kessel liked how Marrow flew. Two packs of forged IDs go to Port Vermillion in your hidden hold. Don't get scanned.",
+		"give": {"forged_ids": 2}, "step": {"type": "deliver", "good": "forged_ids", "qty": 2, "to": "port_vermillion"},
+		"credits": 1200, "money": "dirty", "faction": {"black_meridian": 100}, "bars": {"outlaw": 1}, "xp": 80, "story": "done_k03"},
 	# ---- Neutral / story intro (§11.1)
 	"N01": {"kind": "main", "title": "Cold Cargo", "sub": "tutorial run", "giver": "cradle_station", "who": "Dockmaster",
 		"brief": "The dockmaster needs three crates of food in Frostline before the ration day. Fly them there and hand them over.",
 		"give": {"food": 3}, "step": {"type": "deliver", "good": "food", "qty": 3, "to": "frostline"},
 		"credits": 500, "money": "clean", "xp": 60, "unlock": "black_market", "next": "N02", "story": "done_n01"},
 	"N02": {"kind": "main", "title": "Kessel's Terms", "sub": "pay the debt", "giver": "cradle_station", "who": "Mother Kessel",
-		"brief": "You owe Mother Kessel 3,000. Clean or dirty, she doesn't care. Pay her collector on Cradle Station.",
+		"brief": "Marrow owed Mother Kessel 3,000, and a debt outlives the man. Clean or dirty, she doesn't care. Pay her collector on Cradle Station.",
 		"step": {"type": "pay", "amount": 3000}, "credits": 0, "faction": {"black_meridian": 50},
 		"xp": 120, "points": 1, "unlock": "black_shipyard", "next": "N03", "story": "done_n02"},
 	"N03": {"kind": "main", "title": "Dead Man's Ship", "sub": "receive the Runner", "giver": "cradle_station", "who": "Old Marrow",
-		"brief": "A coded message: coordinates in the wreck ring of Scrapyard Gamma, and a name. Old Marrow.",
-		"step": {"type": "reach", "to": "scrapyard_gamma"}, "credits": 0, "xp": 150, "ship": "runner", "next": ["N04", "N09"], "story": "done_n03"},
+		"brief": "The crate's tag reads GAMMA 7. Marrow kept something in the wreck ring of Scrapyard Gamma. Fly there, and take a gun: scavenger machines crawl over everything in the ring.",
+		"step": {"type": "flag", "flag": "r2_gamma_clear"}, "credits": 0, "xp": 150, "ship": "runner", "next": ["N04", "N09"], "story": "done_n03"},
 	"N04": {"kind": "main", "title": "Ghost in the Net", "sub": "learn the Core", "giver": "scrapyard_gamma", "who": "Marrow's log",
 		"brief": "Marrow said they can't see you. Prove it: get through three scans with contraband aboard.",
 		"step": {"type": "scans", "n": 3}, "credits": 0, "xp": 300, "next": "N10", "story": "done_n04"},
@@ -990,9 +1006,9 @@ const RANK2_PERK := 1.5
 const RANK2_QUIRK := 0.25
 const LOYAL_BONUS := 25
 const NODE_STEALTH := 0.10
-const MAIN_ORDER := ["N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
+const MAIN_ORDER := ["K01", "N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
 	"M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15"]
-const QUEST_ORDER := ["N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
+const QUEST_ORDER := ["K01", "K02", "K03", "N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
 	"M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15",
 	"N05", "N06", "N07", "N08",
 	"C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14", "C15", "C16",

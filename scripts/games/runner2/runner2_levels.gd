@@ -205,6 +205,8 @@ static func ship(info: Dictionary) -> Dictionary:
 		legend["h"] = {"prop": "Ess_Prop_Chest", "size": 1.5, "light": Color(0.6, 0.4, 1.0)}
 	elif hid == 3:
 		legend["h"] = {"prop": "Ess_Prop_Locker", "size": 2.2, "tall": true, "light": Color(0.7, 0.4, 1.0)}
+	if str(info.get("hold_label", "")) != "":
+		legend["G"]["label"] = str(info.hold_label)
 	var crew: Array = info.get("crew", [])
 	for i in mini(crew.size(), 4):
 		var race := str(crew[i].get("race", "terran"))
@@ -391,7 +393,9 @@ const WORLD_PORT := {
 
 ## The port of a world as a level for the walk view. `view` = the world's planet picture key (it hangs in
 ## the sky beyond the far wall).
-static func port(world: String, view: String = "") -> Dictionary:
+## `story`: a label for a story spot (a red key card two steps from where the captain stands, use id
+## "story"); "" = none.
+static func port(world: String, view: String = "", story: String = "") -> Dictionary:
 	var pick: Array = WORLD_PORT.get(world, ["hall", "concord"])
 	var look: Dictionary = LOOKS.get(str(pick[1]), LOOKS.concord)
 	var map: Array = PORT_PLANS.get(str(pick[0]), PORT_PLANS.hall)
@@ -409,6 +413,19 @@ static func port(world: String, view: String = "") -> Dictionary:
 				var east := x == row.length() - 1 or row[x + 1] == "#"
 				var north := y == 0 or str(map[y - 1])[x] == "#"
 				legend[ch]["turn"] = 0.0 if north else (90.0 if west else (-90.0 if east else 0.0))
+	if story != "":
+		map = map.duplicate()
+		for y in map.size():
+			var at := str(map[y]).find("@")
+			if at < 0:
+				continue
+			for dx in [2, -2, 1, -1]:
+				var row := str(map[y])
+				if at + dx > 0 and at + dx < row.length() and row[at + dx] == ".":
+					map[y] = row.substr(0, at + dx) + "Q" + row.substr(at + dx + 1)
+					legend["Q"] = {"prop": "Pickup_KeyCard", "size": 1.2, "use": "story", "label": story, "block": false, "light": Color(1.0, 0.3, 0.25)}
+					break
+			break
 	return {"port": true, "plan": pick[0], "look": pick[1], "map": map, "legend": legend, "floor": look.floor, "walls": look.walls,
 		"glow": look.glow, "sun": look.sun, "dark": look.get("dark", false), "lamp": look.get("lamp", 1.6),
 		"crowd": look.crowd, "folk": look.folk, "view": view, "seed": float(hash(world) % 1000) / 37.0}
@@ -462,10 +479,40 @@ const DECK := {
 	},
 }
 
+## Act I set piece (quest N03): berth Gamma 7 in the wreck ring, Marrow's real ship dark at the far end,
+## scavenger machines all over the dock.
+const GAMMA := {
+	"floor": "Platform_Squares", "walls": ["WallAstra_Straight", "WallBand_Straight", "WallAstra_Straight_Window"],
+	"glow": Color(1.0, 0.62, 0.3), "dark": true, "view": "earth", "seed": 7.0,
+	"map": [
+		"###############",
+		"#......Z......#",
+		"#.e....r....e.#",
+		"#..c.......c..#",
+		"####..d.d..####",
+		"#.............#",
+		"#x..c..h..c..x#",
+		"#......b......#",
+		"#..h...@......#",
+		"###############",
+	],
+	"legend": {
+		"Z": {"prop": "Ship_Striker", "size": 10.0, "light": Color(0.4, 0.7, 1.0)},
+		"r": {"prop": "Prop_Rail_4", "size": 3.0},
+		"e": {"enemy": "robot"},
+		"d": {"enemy": "drone"},
+		"x": {"enemy": "alien"},
+		"c": {"prop": "Prop_Crate3", "size": 2.2},
+		"b": {"prop": "Rover_2", "size": 2.8},
+		"h": {"prop": "Ess_Prop_HealthPack", "size": 0.8, "pickup": "health", "block": false, "light": Color(0.3, 1.0, 0.4)},
+	},
+}
+
 ## What stands at a usable spot: [icon, English name] (the game translates the name).
 const USES := {
 	"helm": ["🚀", "Helm"], "computer": ["☰", "Ship computer"], "crew": ["🧑‍🚀", "Crew"], "captain": ["⭐", "Captain's desk"],
 	"hold": ["📦", "Cargo hold"], "airlock": ["🚪", "Airlock"], "market": ["🛒", "Market"], "jobs": ["❗", "Job board"],
 	"fixer": ["🤝", "Fixer"], "office": ["🏛", "Faction office"], "shipyard": ["🔧", "Shipyard"], "laundry": ["🧺", "The laundry"],
 	"kessel": ["💰", "Kessel's collector"], "desk": ["⚓", "Port desk"], "crew_hire": ["🧑‍🚀", "Crew for hire"], "ship": ["🚀", "Your ship"],
+	"story": ["❗", "Story"],
 }

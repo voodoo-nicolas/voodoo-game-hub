@@ -170,6 +170,7 @@ func reset(p_seed: int = 0, cap: Dictionary = {}) -> void:
 	fuel = float(tank())
 	hull = max_hull()
 	ship_pos = pos_of(loc)
+	accept_quest("K01")
 	accept_quest("N01")
 	_remember_prices(loc)
 
@@ -1886,6 +1887,7 @@ func quest_progress(id: String) -> Array:
 		"battle": return [int(quests[id].progress), 1]
 		"crew": return [mini(crew.size(), int(st.n)), int(st.n)]
 		"reach": return [1 if loc == st.to else 0, 1]
+		"flag": return [1 if flags.has(str(st.flag)) else 0, 1]
 		"jump": return [1 if sector == st.to else 0, 1]
 		"tour": return [Array(quests[id].get("visited", [])).size(), st.to.size()]
 	return [0, 1]
@@ -1903,6 +1905,7 @@ func can_complete(id: String) -> bool:
 		"battle": return int(quests[id].progress) >= 1
 		"crew": return crew.size() >= int(st.n)
 		"reach": return loc == st.to
+		"flag": return flags.has(str(st.flag))   # set by the game: something done on foot
 		"jump": return loc != "" and sector == st.to
 		"tour": return loc != "" and Array(quests[id].get("visited", [])).size() >= st.to.size()
 	return false
