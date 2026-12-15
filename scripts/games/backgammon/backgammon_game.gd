@@ -599,7 +599,7 @@ const TITLE_FOR_HOME := preload("res://scripts/games/backgammon/backgammon_help.
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S3 Rail List, own title font + colours.
-		"landing": "rail",
+		"landing": "tavern",  # S15 Tavern Board (2026-12-15 audit): was "rail", the same as Checkers in the board category; S12 Crest tried, weaker (logo under the rows)
 		"landing_style": MenuStyles,
 		"title_font": "res://games/backgammon/title.ttf",
 		"title_colors": [Color("e8d2a6"), Color("c0392b")],

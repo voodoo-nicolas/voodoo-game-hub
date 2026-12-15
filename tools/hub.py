@@ -558,6 +558,7 @@ def validate() -> tuple[list[str], list[str]]:
     warnings += lint_legal()
     warnings += lint_game_xp(m)  # older games over the cap get trimmed as each is touched
     warnings += lint_level_counts(m)  # STANDARDS §18: fixed as each game is touched
+    warnings += lint_board_width()  # STANDARDS §8: fixed as each game is audited
     sys.path.insert(0, str(ROOT / "tools"))
     import rating_report
     rating_errors, _flags = rating_report.problems(m)
@@ -712,6 +713,9 @@ NO_CLOUD_SAVE = {
     "tictactoe": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "reversi": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "mancala": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "morris": "single games vs the computer or a friend; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "peg_solitaire": "one board, no levels or unlocks; only the board in progress is saved (Resume); solves are kit stats (synced)",
+    "lights_out": "random puzzles, no levels or unlocks; only the puzzle in progress is saved (Resume); solves and fewest moves are kit stats (synced)",
     "dots_boxes": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "sea_battle": "single battles vs the computer or a friend; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
@@ -1309,6 +1313,41 @@ def game_xp(gid: str) -> int:
 def lint_game_xp(m: dict) -> list[str]:
     return [f"{gid}: its achievements pay {xp} points in all; the most a game may offer is {GAME_XP_MAX}"
             f" (STANDARDS §3b)" for gid in catalog_ids(m) if (xp := game_xp(gid)) > GAME_XP_MAX]
+
+
+# STANDARDS §8 (2026-12-15, docs/audit/LESSONS.md): Sudoku, Dots and Boxes and Light Flip sized
+# their board from the window WIDTH only, so on a PC window (~1540 x 720) it ran off the bottom.
+_VIEWPORT = r"(?:get_viewport_rect\(\)|get_visible_rect\(\)|get_viewport\(\)\.size)"
+_WIDTH_VAR = re.compile(r"var\s+(\w+)[^\n=]*=[^\n]*" + _VIEWPORT + r"[^\n]*\.x\b")
+_WIDTH_DIRECT = re.compile(_VIEWPORT + r"(?:\.size)?\.x\b")
+_BOARD_SIZE = re.compile(r"(?:var\s+)?(\w*(?:cell|tile|board|grid|square)\w*(?:size|side|px|_w))\b[^\n=]*=([^\n]*)", re.I)
+_FUNC = re.compile(r"^(?:static )?func [^\n]*\n((?:[ \t][^\n]*\n|[ \t]*\n)*)", re.M)
+
+
+def lint_board_width() -> list[str]:
+    """A cell/tile/board size computed from the viewport width, in a function that never looks
+    at the height. Cap it by the height left after the HUD. A size that is really meant to follow
+    the width only (a single row) carries the comment `# width-only ok: <reason>` on its line."""
+    warnings = []
+    kit_names = {k.name for k in KITS}
+    for f in sorted((ROOT / "scripts/games").rglob("*.gd")):
+        if f.name in kit_names:
+            continue
+        text = f.read_text(encoding="utf-8")
+        for fm in _FUNC.finditer(text):
+            body = fm.group(1)
+            if not re.search(_VIEWPORT, body) or re.search(r"\.y\b|height", body, re.I):
+                continue
+            width_vars = {m.group(1) for m in _WIDTH_VAR.finditer(body)}
+            for bm in _BOARD_SIZE.finditer(body):
+                rhs = bm.group(2)
+                if "width-only ok" in rhs:
+                    continue
+                if _WIDTH_DIRECT.search(rhs) or any(re.search(r"\b%s\b" % v, rhs) for v in width_vars):
+                    line = text.count("\n", 0, fm.start(1)) + body.count("\n", 0, bm.start()) + 1
+                    warnings.append(f"{f.relative_to(ROOT).as_posix()}:{line}: {bm.group(1)} comes from the "
+                                    "window width only -- cap it by the height too (STANDARDS §8; a PC window is ~1540 x 720)")
+    return warnings
 
 
 def lint_web_threads() -> list[str]:
