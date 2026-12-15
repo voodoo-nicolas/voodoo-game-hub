@@ -618,7 +618,8 @@ fits the game. Purpose: bring players back daily, without ads.
 ### 19c. PC hub fit
 - On the PC build every screen (hub, Landing, setup, play, pause, results) fits the window at 16:9, 16:10, 21:9 and a portrait
   window: nothing clipped or stretched, extra space filled with the game's background, not black bars.
-- Mouse hover state on every button; Esc = Android back (N4). Check with `tools/test_pc_overlay.gd` at 1280x720, 1920x1080
+- Mouse hover state on every button; Esc = Android back (N4): built app-wide 2026-12-15 (`Settings._unhandled_input` sends
+  the back notification for an Esc nobody used; skips the hub and the games that read Esc themselves, `ESC_OWN_GAMES`). Check with `tools/test_pc_overlay.gd` at 1280x720, 1920x1080
   and 720x1280.
 ### 19d. Skull-mode logo toggle
 - The animated "Skull Mode" badge on the Landing of games with the Voodoo/Reloaded skin: one click/tap toggles Skull mode for

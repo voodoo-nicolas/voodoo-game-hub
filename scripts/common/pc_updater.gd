@@ -62,6 +62,8 @@ func _on_completed(result: int, code: int, _headers: PackedStringArray, _body: P
 		_fail(tr("Couldn't save the download. Check your free space."))
 	elif result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_fail(tr("Download failed. Check your connection and try again."))
+	elif not _complete(_new_path, _http.get_body_size()):
+		_fail(tr("The download was damaged. Please try again."))   # cut off: never swap a short .pck in
 	elif not _looks_like_pack(_new_path):
 		_fail(tr("The download was damaged. Please try again."))
 	else:
@@ -88,6 +90,15 @@ func _fail(message: String) -> void:
 ## A single quote inside a PowerShell single-quoted string is doubled.
 static func _q(s: String) -> String:
 	return s.replace("'", "''")
+
+## The file is as long as the server said (audit 2026-12-15: a download cut off with a 200 reply
+## passed the header check, and the swapped-in short .pck kept the PC app from starting).
+## size <= 0 = the server sent no length: nothing to compare.
+static func _complete(path: String, size: int) -> bool:
+	if size <= 0:
+		return true
+	var f := FileAccess.open(path, FileAccess.READ)
+	return f != null and f.get_length() == size
 
 static func _looks_like_pack(path: String) -> bool:
 	var f := FileAccess.open(path, FileAccess.READ)

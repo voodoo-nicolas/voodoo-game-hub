@@ -118,6 +118,26 @@ var safety_pin: Dictionary = {}
 const PIN_TRIES := 5
 const PIN_WAIT_SEC := 60
 
+# ---------- PC: Esc = Android back (STANDARDS §19c, audit 2026-12-15) ----------
+## Every screen already answers Android's back (NOTIFICATION_WM_GO_BACK_REQUEST: Landing -> hub,
+## play -> pause menu). On a computer an Esc nobody used sends the same notification, so every
+## game gets it without a pack update. Games that read Esc themselves are skipped, or one press
+## would count twice.
+const ESC_OWN_GAMES := ["evolution", "hesperia", "ink_ninja", "last_shift", "turned"]
+
+func _unhandled_input(e: InputEvent) -> void:
+	if OS.has_feature("mobile") or not (e is InputEventKey) or not e.pressed or e.echo \
+			or (e as InputEventKey).keycode != KEY_ESCAPE:
+		return
+	var scene := get_tree().current_scene
+	if scene != null and scene.scene_file_path == "res://scenes/hub/hub.tscn":
+		return   # the hub reads Esc itself; its back on Home would quit the app
+	var social = get_node_or_null("/root/Social")
+	if social != null and str(social.get("current_game")) in ESC_OWN_GAMES:
+		return
+	get_viewport().set_input_as_handled()
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# The PC window title shows the brand. project.godot's config/name stays
