@@ -33,6 +33,20 @@ static func install_fonts() -> void:
 		list.append_array(extra)
 		font.fallbacks = list
 
+## 2026-12-15: GitHub refuses files over 100 MB, so the page is the hub
+## (index.pck) plus the games in games-1.pck, games-2.pck... (`hub.py web`). The
+## page downloads them all before the engine starts and puts them here; Catalog
+## mounts them before it looks for the bundled games. Returns how many.
+const GAME_PACK := "/games-%d.pck"
+
+static func mount_game_packs() -> int:
+	var n := 0
+	while FileAccess.file_exists(GAME_PACK % (n + 1)):
+		n += 1
+		if not ProjectSettings.load_resource_pack(GAME_PACK % n, false):
+			push_error("Web: couldn't mount " + GAME_PACK % n)
+	return n
+
 ## The web build's "update": GitHub Pages always serves the newest build.
 static func reload() -> void:
 	JavaScriptBridge.eval("location.reload()")
