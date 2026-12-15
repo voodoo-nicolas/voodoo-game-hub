@@ -530,6 +530,9 @@
  "BUILD_NUMBER": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
+ "Backdrop": [
+  "scripts\\games\\death\\death_carousel.gd"
+ ],
  "Backdrop_": [
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
  ],
@@ -1946,7 +1949,8 @@
   "scripts\\games\\sky_hop\\sky_hop_world.gd"
  ],
  "Prev": [
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Preview": [
   "scripts\\games\\evolution\\evolution_carousel.gd"

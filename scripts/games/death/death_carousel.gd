@@ -13,6 +13,9 @@ extends RefCounted
 ## M3 (2026-12-14): on apps with online tables the fourth BATTLE door is FRIENDS (four skulls in the crew
 ## colours), opening FRIENDS: SAME PHONE (2 players) / FREE FOR ALL / TEAM UP / JOIN (online_host / online_join).
 ## Thread: a little skull bounces across each slide as it opens.
+## Flagship pass (M4, 2026-12-15): a BATTLE door opens MAP (the battlefield, one map at a time drawn as the
+## game shows it: swipe or ◀ ▶, START; the choice is remembered and leaves ⚙ Options); the kit's Records /
+## Options / How to Play cards sit on the owner's picture, dimmed.
 
 const Base = preload("res://scripts/games/death/menu_carousel.gd")
 const ART := "res://games/death/landing_bg.webp"
@@ -25,6 +28,8 @@ const CREWS := [Color("ff4a3a"), Color("4a8cff"), Color("7dff3a"), Color("ffb020
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const LEVEL_KEYS := ["cpu1", "cpu2", "cpu3", "2p"]
 const Campaign = preload("res://scripts/games/death/death_campaign.gd")
+const Eng = preload("res://scripts/games/death/death_engine.gd")   # (the MAPS list only)
+const THUMBS := "res://games/death/maps/thumbs/%s.webp"           # tools/death_map_thumbs.gd
 const STEP := 190.0                                  # grave spacing on the CAMPAIGN path
 ## Where things sit in the picture (fractions of landing_bg.webp, measured from its pixels):
 const TITLE_BOX := Rect2(0.32, 0.015, 0.345, 0.215)   # the painted "Death"
@@ -45,6 +50,15 @@ static func options(_kit, _body: VBoxContainer) -> void:
 
 static func card_look(overlay: Control, title_lbl: Label, nav: Button, color: Color = ACCENT) -> void:
 	Base.card_look(overlay, title_lbl, nav, color)
+	# flagship: the card sits on the owner's picture, dimmed, the skeleton on the right (not a flat black card)
+	# Records gets its own camera (a corner of the picture: the skeleton's legs in the smoke; review round 1)
+	var rec := str(TranslationServer.translate("🏆 Records")).to_upper()
+	var is_rec: bool = rec.ends_with(title_lbl.text) or title_lbl.text == "RECORDS"
+	var bd := Art.new("bg_records" if is_rec else "bg_card")
+	bd.name = "Backdrop"
+	overlay.add_child(bd)
+	overlay.move_child(bd, 0)
+	bd.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 static func pause_look(title_lbl: Label, color: Color = ACCENT) -> void:
 	Base.pause_look(title_lbl, color)
@@ -63,6 +77,9 @@ class Menu extends Base:
 	var scroll: ScrollContainer
 	var path: GravePath
 	var stars_lbl: Label
+	var map_pick: MapPick
+	var map_kw: Label
+	var map_key := ""          # the BATTLE door that opened MAP (its START starts that battle)
 
 	func accent() -> Color:
 		return ACCENT
@@ -122,9 +139,9 @@ class Menu extends Base:
 		var row := door_row(sc)
 		var net: bool = kit.cfg.get("online_ok", false)
 		for i in 3:
-			doors.append(door(row, kit.tr(["EASY", "NORMAL", "HARD"][i]), Art.new("d%d" % i), _start.bind(LEVEL_KEYS[i])))
+			doors.append(door(row, kit.tr(["EASY", "NORMAL", "HARD"][i]), Art.new("d%d" % i), _to_map.bind(LEVEL_KEYS[i])))
 		if not net:
-			doors.append(door(row, kit.tr("2 PLAYERS"), Art.new("d3"), _start.bind("2p")))
+			doors.append(door(row, kit.tr("2 PLAYERS"), Art.new("d3"), _to_map.bind("2p")))
 		else:
 			# max 4 choices a screen (MENU003): FRIENDS opens one phone or online
 			doors.append(door(row, kit.tr("FRIENDS"), Art.new("d4"), kit.go_screen.bind("online")))
@@ -132,10 +149,28 @@ class Menu extends Base:
 			corner(on, "←", kit.back_screen)
 			title(on, kit.tr("FRIENDS"))
 			var orow := door_row(on)
-			door(orow, kit.tr("SAME PHONE"), Art.new("d3"), _start.bind("2p"))
+			door(orow, kit.tr("SAME PHONE"), Art.new("d3"), _start.bind("2p"))   # (straight in: Landing -> play stays 2 screens, N6; the last map)
 			door(orow, kit.tr("FREE FOR ALL"), Art.new("d5"), _online.bind("ffa"))
 			door(orow, kit.tr("TEAM UP"), Art.new("d6"), _online.bind("team"))
 			door(orow, kit.tr("JOIN"), Art.new("d7"), _online.bind("join"))
+		# MAP: the battlefield (one decision; the map as the game draws it, swipe or ◀ ▶; START).
+		map_pick = MapPick.new()
+		map_pick.name = "MapPick"
+		add_child(map_pick)
+		move_child(map_pick, 0)
+		map_pick.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		heroes["map"] = map_pick
+		map_pick.changed.connect(_on_map_changed)
+		var ms := add_screen("map", "setup", map_pick)
+		corner(ms, "←", kit.back_screen)
+		map_kw = title(ms, kit.tr("ANY MAP"))
+		for k in [["Prev", "◀", -1], ["Next", "▶", 1]]:
+			var ab := round_button(k[1], 96)
+			ab.name = k[0]
+			kit.role(ab, "choice")
+			ab.pressed.connect(map_pick.go.bind(k[2]))
+			ms.add_child(ab)
+		ms.add_child(go_button("START", _go_map))
 		# CAMPAIGN: the missions as graves along a path (level select: horizontal scroll).
 		var cs := add_screen("campaign", "level_select", _hero("campaign"))
 		corner(cs, "←", kit.back_screen)
@@ -161,6 +196,19 @@ class Menu extends Base:
 		if kit.cfg.has("pick_mission"):
 			kit.cfg.pick_mission.call(i)
 		_start("campaign")
+
+	func _to_map(k: String) -> void:
+		map_key = k
+		kit.go_screen("map")
+
+	func _go_map() -> void:
+		if kit.cfg.has("pick_map"):
+			kit.cfg.pick_map.call(map_pick.sel)   # 0 = any map, 1.. = MAPS + 1 (remembered)
+		_start(map_key if map_key != "" else "cpu2")
+
+	func _on_map_changed() -> void:
+		map_kw.text = map_pick.name_of(kit)
+		Base.fit(map_kw, int(minf(size.y * 0.1, 96.0)), map_kw.size.x)
 
 	func _online(k: String) -> void:
 		if k == "join":
@@ -241,6 +289,9 @@ class Menu extends Base:
 			var last := str(kit._last_mode().get("key", "cpu2"))
 			for i in doors.size():
 				mark(doors[i], LEVEL_KEYS[i] == last)   # (the 4th, 2 PLAYERS or FRIENDS, is "2p")
+		if id == "map":
+			map_pick.set_sel(int(kit.cfg.map_choice.call()) + 1 if kit.cfg.has("map_choice") else 0)
+			_on_map_changed()
 		if id == "campaign":
 			var c := _campaign()
 			path.rebuild(c["progress"], int(c["next"]))
@@ -387,6 +438,29 @@ class Menu extends Base:
 			row.position = Vector2((s.x - dw) / 2.0, s.y * 0.5)
 			for b in row.get_children():
 				b.custom_minimum_size.y = s.y * 0.42
+		# MAP: the picture between the title and START, the arrows beside it, the skull hops under it
+		var ms: Control = screens["map"]
+		var mkw: Control = ms.get_node("Keyword")
+		mkw.position = Vector2(132.0, 40.0)
+		mkw.size = Vector2(s.x - 264.0, kh * 1.3)
+		Base.fit(mkw, int(kh), mkw.size.x)
+		var go: Control = ms.get_node("Start")
+		var gy := maxf(s.y * 0.7, s.y - 24.0 - 110.0)
+		go.size = Vector2(minf(s.x - 48.0, 560.0), 110.0)
+		go.position = Vector2((s.x - go.size.x) / 2.0, gy)
+		var ctop := 40.0 + kh * 1.3 + 8.0
+		var cbot := gy - 44.0
+		var arrow: Control = ms.get_node("Prev")
+		var cw := minf((cbot - ctop) * 2.0, s.x - 2.0 * (arrow.size.x + 56.0))
+		var card := Rect2((s.x - cw) / 2.0, ctop + ((cbot - ctop) - cw / 2.0) / 2.0, cw, cw / 2.0)
+		map_pick.card = card
+		map_pick.queue_redraw()
+		ms.get_node("Prev").position = Vector2(maxf(24.0, card.position.x - arrow.size.x - 24.0), card.get_center().y - arrow.size.y / 2.0)
+		ms.get_node("Next").position = Vector2(minf(s.x - 24.0 - arrow.size.x, card.end.x + 24.0), card.get_center().y - arrow.size.y / 2.0)
+		var mth: Control = ms.get_node_or_null("Thread")
+		if mth != null:
+			mth.position = Vector2(s.x * 0.35, card.end.y + 2.0)
+			mth.size = Vector2(s.x * 0.3, maxf(gy - card.end.y - 4.0, 24.0))
 		if screens.has("online"):
 			var okw: Control = screens["online"].get_node("Keyword")
 			okw.position = Vector2(132.0, 40.0)
@@ -445,6 +519,10 @@ class Art extends Control:
 			_zoomed(s)
 		elif kind == "bg_campaign":
 			_night(s)
+		elif kind == "bg_card":
+			_card(s)
+		elif kind == "bg_records":
+			_records(s)
 		elif kind == "thread":
 			_thread(s)
 		else:
@@ -477,6 +555,39 @@ class Art extends Control:
 				gt.height = 4
 				_fades.append(gt)
 		return _fades[i]
+
+	## The kit's cards (Records, Options, How to Play): the picture dimmed, the skeleton on the right, black
+	## melting in from the left where the card's text runs.
+	func _card(s: Vector2) -> void:
+		draw_rect(Rect2(Vector2.ZERO, s), Color.BLACK)
+		if tex == null:
+			return
+		var r: Rect2 = art_rect(s, tex)
+		draw_texture_rect(tex, r, false, Color(0.34, 0.3, 0.3))
+		var fw := s.x * 0.7
+		draw_texture_rect(_fade(0), Rect2(0, 0, fw, s.y), false)
+		draw_texture_rect(_fade(0), Rect2(0, 0, fw * 0.6, s.y), false)
+		if r.position.x > 0.0:
+			draw_texture_rect(_fade(1), Rect2(r.end.x - r.size.x * 0.08, 0, r.size.x * 0.08, s.y), false)
+		# the painted title fades out at the top: the card's own title reads there
+		var n := 10
+		for i in n:
+			draw_rect(Rect2(0, s.y * 0.3 * i / n, s.x, s.y * 0.3 / n + 1.0), Color(0, 0, 0, 0.85 * (1.0 - float(i) / n)))
+
+	## Records: the camera zoomed into the picture's lower right (legs, smoke, cracked ground), dim, black
+	## melting in from the left and the top.
+	func _records(s: Vector2) -> void:
+		draw_rect(Rect2(Vector2.ZERO, s), Color.BLACK)
+		if tex == null:
+			return
+		var ts := tex.get_size()
+		var w := ts.x * 0.42
+		var src := Rect2(ts.x - w, ts.y - w * s.y / s.x, w, w * s.y / s.x)
+		draw_texture_rect_region(tex, Rect2(Vector2(s.x * 0.25, 0), Vector2(s.x * 0.75, s.y)), src, Color(0.38, 0.33, 0.33))
+		draw_texture_rect(_fade(0), Rect2(s.x * 0.25, 0, s.x * 0.45, s.y), false)
+		var n := 10
+		for i in n:
+			draw_rect(Rect2(0, s.y * 0.3 * i / n, s.x, s.y * 0.3 / n + 1.0), Color(0, 0, 0, 0.85 * (1.0 - float(i) / n)))
 
 	## Camera moved in on the skeleton and its grenade (top right of the picture), dark at the bottom.
 	func _zoomed(s: Vector2) -> void:
@@ -589,6 +700,107 @@ class Art extends Control:
 		for i in n:
 			var off := (i - (n - 1) / 2.0) * r * 2.3
 			_skull(Vector2(s.x / 2.0 + off, s.y * 0.5 - (r * 0.15 if i == n / 2 and n == 3 else 0.0)), r, col, glow)
+
+## MAP: the battlefields one at a time, as the game draws them (pictures by tools/death_map_thumbs.gd).
+## The chosen one big in a frame, its neighbours peeking at the sides, the whole screen behind it a dark
+## blow-up of the same map. Swipe, tap a neighbour or use ◀ ▶. Card 0 = any map (a mosaic and a "?").
+class MapPick extends Control:
+	signal changed
+	var sel := 0
+	var texs: Array = []
+	var card := Rect2()
+	var slide := 0.0          # -1..1: the old card's side while the new one slides in
+	var press_x := -1.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		for m in Eng.MAPS:
+			var p := THUMBS % str(m["id"])
+			texs.append(load(p) if ResourceLoader.exists(p) else null)
+
+	func count() -> int:
+		return texs.size() + 1
+
+	func set_sel(i: int) -> void:
+		sel = clampi(i, 0, count() - 1)
+		slide = 0.0
+		queue_redraw()
+
+	func go(d: int) -> void:
+		sel = posmod(sel + d, count())
+		slide = float(d)
+		changed.emit()
+		queue_redraw()
+
+	func name_of(k) -> String:
+		return k.tr("ANY MAP") if sel == 0 else k.tr(str(Eng.MAPS[sel - 1]["name"])).to_upper()
+
+	func _process(delta: float) -> void:
+		if slide != 0.0 and is_visible_in_tree():
+			slide = move_toward(slide, 0.0, delta * 4.0)
+			queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		var mb := event as InputEventMouseButton   # (a phone's tap also comes as a mouse click: one path)
+		if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			press_x = mb.position.x
+		elif press_x >= 0.0:
+			var dx := mb.position.x - press_x
+			press_x = -1.0
+			if absf(dx) > 48.0:
+				go(-1 if dx > 0.0 else 1)
+			elif mb.position.x < card.position.x:
+				go(-1)
+			elif mb.position.x > card.end.x:
+				go(1)
+
+	func _pic(i: int, r: Rect2, dim: float) -> void:
+		var c := Color(dim, dim, dim)
+		if i > 0:
+			if texs[i - 1] != null:
+				draw_texture_rect(texs[i - 1], r, false, c)
+			return
+		# any map: four maps in a 2 x 2 mosaic, dark, a big "?" over them
+		for k in 4:
+			var q := Rect2(r.position + Vector2(k % 2, k / 2) * r.size / 2.0, r.size / 2.0)
+			if texs.size() > k and texs[k] != null:
+				draw_texture_rect(texs[k], q, false, c * 0.8)
+		var f := get_theme_default_font()
+		var fs := int(r.size.y * 0.6)
+		var w := f.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var at := Vector2(r.get_center().x - w / 2.0, r.get_center().y + fs * 0.35)
+		draw_string_outline(f, at, "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 16, Color(0, 0, 0, 0.9))
+		draw_string(f, at, "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BONE * Color(1, 1, 1, dim))
+
+	func _draw() -> void:
+		var s := size
+		draw_rect(Rect2(Vector2.ZERO, s), Color.BLACK)
+		if card.size.x <= 1.0:
+			return
+		# the backdrop: the same map blown up to cover the screen, dark
+		var bw := maxf(s.x, s.y * 2.0)
+		_pic(sel, Rect2((s.x - bw) / 2.0, (s.y - bw / 2.0) / 2.0, bw, bw / 2.0), 0.3)
+		# neighbours peeking at the sides
+		var small := card.size * 0.62
+		for d in [-1, 1]:
+			var c := card.get_center() + Vector2(d * (card.size.x / 2.0 + small.x * 0.3), 0)
+			_pic(posmod(sel + d, count()), Rect2(c - small / 2.0, small), 0.5)
+		# the chosen one, sliding in from the side it came from
+		var r := card
+		r.position.x += slide * card.size.x * 0.3
+		draw_rect(r.grow(10.0), Color(0, 0, 0, 0.7))
+		_pic(sel, r, 1.0 - absf(slide) * 0.5)
+		draw_rect(r.grow(3.0), ACCENT, false, 4.0)
+		# one dot per card on the picture's foot
+		var n := count()
+		var dx := 22.0
+		var x0 := r.get_center().x - (n - 1) * dx / 2.0
+		for i in n:
+			var p := Vector2(x0 + i * dx, r.end.y - 18.0)
+			draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), ACCENT if i == sel else Color(BONE, 0.5))
 
 ## The CAMPAIGN path: one grave per mission along a winding path. Won graves carry their stars, the next
 ## one glows (green eyes on its skull), locked ones are dark and chained. A tap (not a drag) on an open

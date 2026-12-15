@@ -225,12 +225,14 @@ func _build_ui() -> void:
 		"resume_text": _resume_text,
 		"campaign": _campaign_info,         # the CAMPAIGN screen (death_carousel.gd) reads progress here ...
 		"pick_mission": _pick_mission,      # ... and picks a mission before starting mode "campaign"
+		"map_choice": _map_choice,          # the MAP slide (flagship pass): -1 = any map, else MAPS index
+		"pick_map": _pick_map,              # (its card index: 0 = any map)
 		"online_ok": table != null,         # the BATTLE screen's ONLINE door (M3)
 		"online_host": _host_online,        # ("ffa" / "team")
 		"online_join": _join_online,
 		"board": "Wins",
 		"extra": _add_setup,
-		"options": _add_options,           # crew size + map: ⚙ Options on the carousel
+		"options": _add_options,           # crew size, turn time, crates: ⚙ Options on the carousel (the map: MAP slide)
 		"restart": _restart,
 		"helps": [{"text": "❤ Patch up", "how": "Your skeleton on the move gets +30 health (vs Computer only).", "action": _help_patch}],
 	})
@@ -561,11 +563,9 @@ func _add_setup(box: Control) -> void:
 
 ## ⚙ Options (carousel): the same two choices as _add_setup, as big buttons (48 dp tap targets).
 func _add_options(body: Control) -> void:
-	var names := [tr("Random")]
-	for m in DeathEngine.MAPS:
-		names.append(tr(m["name"]))
+	# the map row moved to the MAP slide (flagship pass 2026-12-15: a BATTLE door opens it; one decision a slide):
+	# [tr("Map"), ["Random", <map names>], map_choice + 1, _pick_map],
 	var rows := [[tr("Skeletons per crew"), CREW_SIZES.map(func(n): return str(n)), CREW_SIZES.find(crew), _pick_crew],
-			[tr("Map"), names, map_choice + 1, _pick_map],
 			[tr("Turn time"), TURN_TIMES.map(func(n): return tr("%d s") % n), TURN_TIMES.find(turn_secs), _pick_turn],
 			[tr("Crates"), [tr("On"), tr("Off")], 0 if crates_pref else 1, _pick_crates]]
 	for r in rows:
@@ -602,6 +602,9 @@ func _add_options(body: Control) -> void:
 func _pick_crew(i: int) -> void:
 	crew = CREW_SIZES[i]
 	_save_prefs()
+
+func _map_choice() -> int:
+	return map_choice
 
 func _pick_map(i: int) -> void:
 	map_choice = i - 1
