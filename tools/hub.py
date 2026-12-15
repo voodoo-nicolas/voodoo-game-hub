@@ -698,6 +698,10 @@ NO_CLOUD_SAVE = {
     "cannon_duel": "single battles, no levels or unlocks; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "charades": "60-second party rounds, nothing saved between rounds; scores are kit stats (synced)",
     "checkers": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "connect4": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "minesweeper": "random boards at three sizes; only the board in progress is saved (Resume); best times are kit stats (synced)",
+    "sudoku": "random puzzles at four difficulties; only the puzzle in progress is saved (Resume); best times and scores are kit stats (synced)",
+    "tictactoe": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
     "mini_golf": "single rounds, no levels or unlocks; only the round in progress is saved (Resume); best rounds and birdies are kit stats (synced)",
 }
@@ -2292,7 +2296,7 @@ def todo_items() -> list:
         ("hero_art", "16:9 preview picture (manifest hero_art, media/hub/game_art/<id>/hero.webp)",
          lambda gid, g, pk, src: not g.get("hero_art")),
         ("landing", "designed Landing (a menu/landing style or its own \"art\" background)",
-         lambda gid, g, pk, src: not any(k in src for k in ("MenuStyles", "LandingStyles", "menu_styles.gd", "landing_styles.gd", '"art":'))),
+         lambda gid, g, pk, src: not any(k in src for k in ("MenuStyles", "LandingStyles", "menu_styles.gd", "landing_styles.gd", '"art":', '"landing_style":'))),  # "landing_style": carousel games (menu_carousel.gd)
         ("skull_mode", "Classic + Skull mode skins (manifest skins)",
          lambda gid, g, pk, src: "voodoo" not in str(g.get("skins", ""))),
         ("sound_lib", "recorded sounds from the shared library (sound_lib.gd)",

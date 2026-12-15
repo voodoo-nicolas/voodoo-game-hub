@@ -8,6 +8,8 @@ const SudokuHints = preload("res://scripts/games/sudoku/sudoku_hints.gd")
 ## Only for the shared helps pool (STANDARDS §17): 3 hints, one back 24 h after the last one used.
 const HelpPool = preload("res://scripts/games/sudoku/home_kit.gd")
 const HomeKit = HelpPool  # the Landing kit (same file): Landing, Records, Options, Pause
+## Recorded sounds from the shared library (docs/claude/sfx-library.md).
+const SoundLib = preload("res://scripts/games/sudoku/sound_lib.gd")
 const Carousel = preload("res://scripts/games/sudoku/sudoku_carousel.gd")  # the menus (stock tier, MENU_MAP.md)
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -901,7 +903,10 @@ func _place_number(r: int, c: int, n: int) -> void:
 	_clear_hint()
 
 	if n == solution[r][c]:
-		_sfx("digit_done" if _digit_complete(n) else "place")
+		if _digit_complete(n):
+			SoundLib.play(self, "reward/accomplished", -6.0)  # was: _sfx("digit_done")
+		else:
+			SoundLib.play(self, "impact/wood_light", -10.0)  # was: _sfx("place")
 		snap["peers"] = _clear_peer_notes(r, c, n)
 		snap["peer_digit"] = n
 		if not scored_cells.has(r * 9 + c):

@@ -1,0 +1,6 @@
+game_id,category,menu_style,landing_type,background,palette,font,carousel_idea,date
+chess,board,carousel (flagship),full,art (landing_bg),gold / dark wood,title.ttf,y,2026-12-14
+sudoku,board,carousel (stock),compact,drawn grid,blue 6fb6ff / white,kit,y,2026-12-14
+minesweeper,board,S10 Bento,full,art (landing_bg.jpg),own art palette,title.ttf,n,2026-12-14
+tictactoe,board,S11 Stickers,full,drawn,sticker colours,title.ttf,n,2026-12-14
+connect4,board,S9 Marquee,full,drawn,red / yellow discs,title.ttf,n,2026-12-14
