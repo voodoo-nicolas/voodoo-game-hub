@@ -41,6 +41,7 @@ const SpriteLib = preload("res://scripts/games/the_runner/sprite_lib.gd")
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # STANDARDS §18; APK-side, load() guarded
 const SAVE_PATH := "user://the_runner_save.json"
 ## Hints (owner 2026-11-01: 3 at most, +1 every 24 h, per game). Kept apart from the run's save, so a
 ## new run does not refill them.
@@ -55,6 +56,7 @@ const ART := "res://games/the_runner/art/landing.webp"
 const HUD_H := 54.0
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var cloud: Node = null  # CloudSave; null on apps without it
 var home  # HomeKit
 var engine = null
 var started := false
@@ -121,6 +123,12 @@ func _build_ui() -> void:
 		"options": _add_options,
 	})
 	add_child(home)
+	# Cloud progress (owner 2026-12-15: "new save wins"): the copy saved last is kept, so a new run is
+	# never replaced by an older run's cloud copy. The score is the save's time stamp, not the day.
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("the_runner", SAVE_PATH, _saved_at, _on_cloud_loaded)
+		add_child(cloud)
 	if info:
 		add_child(info)
 	# Must stay the last child so its tab sits above any dialog (the kit frees it).
@@ -1088,10 +1096,22 @@ func _notification(what: int) -> void:
 
 ## Called by the kit on pause / 🏠 Home / app suspend (STANDARDS N5). A run not started yet never
 ## writes (the Landing must not overwrite a save).
+## CloudSave's progress number: when the run was saved (unix seconds; 0 for saves older than this field).
+func _saved_at(d: Dictionary) -> int:
+	return int(d.get("saved_at", 0))
+
+## A newer save came from the account. On the Landing: RESUME now shows it. In the middle of a run the
+## run on screen goes on (its next save is the newest again).
+func _on_cloud_loaded() -> void:
+	if home != null and home.is_home_visible():
+		home.refresh()
+
 func _save_game() -> void:
 	if not started or engine == null:
 		return
-	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict(), "screen": screen})
+	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict(), "screen": screen, "saved_at": int(Time.get_unix_time_from_system())})
+	if cloud:
+		cloud.saved()
 	_report_stats()
 
 # ================================================================ skins
