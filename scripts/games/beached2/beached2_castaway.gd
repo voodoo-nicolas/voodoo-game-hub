@@ -27,6 +27,28 @@ const TOON_OF := {"Idle_Loop": "Idle", "Walk_Loop": "Walk", "Jog_Fwd_Loop": "Run
 	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle"}
 const TOON_LOOPS := ["Idle", "Walk", "Run", "Walk_Carry", "Run_Carry"]
 const TOON_HOLD := ["SitDown", "Death", "Defeat"]      # these end in a pose and stay there
+## The blonde castaway (owner, 2026-12-14): the "woman Model" with ripped clothes (tools/beached2_woman.py) and
+## the owner's Mixamo clips (tools/beached2_mixamo.gd). Each of the game's clip names has SEVERAL Mixamo clips:
+## one is picked at random every time, so she never does the same thing twice in a row.
+const MIX_MODEL := "res://games/beached2/models/mix/woman.glb"
+const MIX_ANIMS := "res://games/beached2/models/mix/mixamo.res"      # not in the repo (Adobe: clips ship in the game only)
+const MIX_OF := {"Idle_Loop": ["Idle", "Breathing_Idle", "Idle", "Breathing_Idle", "Thinking"], "Walk_Loop": ["Walking"],
+	"Jog_Fwd_Loop": ["Running"], "Crouch_Idle_Loop": ["Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap"],
+	"Death01": ["Dying", "Falling_Flat_Impact"], "@lie": ["Sleeping_Idle"],
+	"Idle_Rail_Loop": ["Fishing_Idle", "Fishing_Idle", "Fishing_Cast"], "TreeChopping_Loop": ["Standing_Melee_Attack_Downward"],
+	"Fixing_Kneeling": ["Pull_Plant", "Opening_A_Lid", "Dig_And_Plant_Seeds"], "Consume": ["Pick_Fruit"],
+	"Idle_No_Loop": ["Rejected", "Loser", "Golf_Bad_Shot"], "Idle_Rail_Call": ["Standing_Greeting", "Excited", "Victory_Idle"],
+	"Hit_Head": ["Hit_Reaction", "Loser"], "Idle_FoldArms_Loop": ["Defeated", "Standing_Arguing", "Sitting_Angry"],
+	"PickUp_Table": ["Picking_Up", "Pick_Fruit", "Pull_Plant"], "Push_Loop": ["Pull_Plant", "Pick_Fruit"],
+	"Farm_PlantSeed": ["Dig_And_Plant_Seeds", "Picking_Up"], "Farm_Harvest": ["Digging", "Pull_Plant"],
+	"Farm_Watering": ["Dig_And_Plant_Seeds"], "Sword_Attack": ["Standing_Melee_Attack_Downward"],
+	"Idle_Torch_Loop": ["Thinking", "Orc_Idle"], "Interact": ["Opening_A_Lid", "Thinking"], "OverhandThrow": ["Fishing_Cast"],
+	"Dance_Loop": ["Belly_Dance", "Twist_Dance", "Macarena_Dance", "Dancing_Twerk", "Excited", "Standing_Clap"],
+	"Swim_Fwd_Loop": ["Swimming", "Treading_Water"], "Idle_Talking_Loop": ["Standing_Arguing", "Standing_Greeting", "Standing_Clap"],
+	"Exercise": ["Start_Plank", "Jumping"]}
+const MIX_LOOPS := ["Walking", "Running", "Swimming", "Treading_Water", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
+const MIX_HOLD := ["Dying", "Falling_Flat_Impact"]      # these end on the ground and stay there
+const MIX_LOW := ["Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap", "Sitting_Angry", "Pull_Plant", "Dig_And_Plant_Seeds", "Start_Plank"]
 const ANIMS := "res://games/beached2/anims/ual.res"
 const MODELS := "res://games/beached2/models/"
 
@@ -43,7 +65,7 @@ const LOOK_DEF := {
 	"female1": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_Long", "hair_col": "5a3a22", "cloth": "ffffff", "beard": false, "toon": "Casual_Female", "skin": "edbc94", "hair2": "6b4426", "h": 1.52},
 	"female3": {"body": "f", "outfit": "Female_Ranger", "hair": "Hair_Buns", "hair_col": "20160f", "cloth": "ffffff", "beard": false, "toon": "Casual2_Female", "skin": "a9744a", "hair2": "20160f", "h": 1.54},
 	"female4": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_BuzzedFemale", "hair_col": "181210", "cloth": "f2c8c0", "beard": false, "toon": "Casual3_Female", "skin": "7a5234", "hair2": "181210", "h": 1.50},
-	"female5": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_Long", "hair_col": "f0d27a", "cloth": "cfe6f4", "beard": false, "toon": "Casual_Female", "skin": "f2c8a2", "hair2": "f0d27a", "shirt": "d9737f", "h": 1.53},
+	"female5": {"body": "f", "outfit": "Female_Peasant", "hair": "Hair_Long", "hair_col": "f0d27a", "cloth": "cfe6f4", "beard": false, "mix": "woman", "toon": "Casual_Female", "skin": "f2c8a2", "hair2": "f0d27a", "shirt": "d9737f", "h": 1.53},
 	"nicolas": {"body": "m", "outfit": "Male_Ranger", "hair": "Hair_SimpleParted", "hair_col": "4a3320", "cloth": "e8e0d0", "beard": true, "toon": "Pirate_Male", "skin": "e2b08a", "hair2": "4a3320", "h": 1.64},
 }
 ## Outfit pieces a castaway does not wear.
@@ -53,7 +75,8 @@ const HIDE := ["Hood", "Pauldron", "Bracer", "Kneepad", "KneePad", "Feet", "Belt
 const POSE_ANIM := {"idle": "Idle_Loop", "walk": "Walk_Loop", "run": "Jog_Fwd_Loop", "sit": "Crouch_Idle_Loop",
 	"sleep": "@lie", "hammock": "@lie", "collapse": "Death01", "fish": "Idle_Rail_Loop", "chop": "TreeChopping_Loop",
 	"work": "Fixing_Kneeling", "craft": "Fixing_Kneeling", "eat": "Consume", "drink": "Consume", "shrug": "Idle_No_Loop",
-	"wave": "Idle_Rail_Call", "facepalm": "Hit_Head", "sulk": "Idle_FoldArms_Loop"}
+	"wave": "Idle_Rail_Call", "facepalm": "Hit_Head", "sulk": "Idle_FoldArms_Loop",
+	"dance": "Dance_Loop", "exercise": "Exercise"}      # idle fidgets of the Mixamo castaway (owner, 2026-12-14)
 ## ... and for a running job (action kind or pastime id), which wins over the pose.
 const JOB_ANIM := {"gather": "PickUp_Table", "haul": "Push_Loop", "shake": "Push_Loop", "shore": "PickUp_Table",
 	"seawater": "PickUp_Table", "empty_trap": "PickUp_Table", "plant": "Farm_PlantSeed", "harvest": "Farm_Harvest",
@@ -103,6 +126,8 @@ var _anim := ""
 var _hand: BoneAttachment3D
 var _tool_key := ""
 var _toon := false          # a cartoon castaway (TOON_OF clips)
+var _mix := false           # the Mixamo castaway (MIX_OF clips)
+var _mix_clip := ""         # the clip she plays now
 var _native_h := 1.75      # the body file's own height, before the look's scale
 static var _lib: AnimationLibrary
 
@@ -128,6 +153,10 @@ func set_look(l: String) -> void:
 	_anim = ""
 	var def: Dictionary = LOOK_DEF[look]
 	_toon = false
+	_mix = false
+	_mix_clip = ""
+	if def.has("mix") and _set_mix(def):
+		return
 	if def.has("toon") and _set_toon(def):
 		return
 	var body := _load("Superhero_Male_FullBody" if def.body == "m" else "Superhero_Female_FullBody")
@@ -171,6 +200,72 @@ func set_look(l: String) -> void:
 	_hand.bone_name = "hand_r"
 
 ## A cartoon castaway: one file, recoloured, with its own clips. False when the file is not in this pack.
+func _set_mix(def: Dictionary) -> bool:
+	if not ResourceLoader.exists(MIX_MODEL) or not ResourceLoader.exists(MIX_ANIMS):
+		return false      # a checkout without the clips: she is the cartoon blonde
+	var lib = load(MIX_ANIMS)
+	if not (lib is AnimationLibrary):
+		return false
+	var body: Node3D = load(MIX_MODEL).instantiate()
+	_skel = _find_skel(body)
+	if _skel == null:
+		body.free()
+		return false
+	rig.add_child(body)
+	for mi in body.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(s)
+			if m is BaseMaterial3D:
+				var d: BaseMaterial3D = m.duplicate()
+				d.metallic = 0.0
+				d.roughness = 0.9
+				d.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR      # the tears in her clothes
+				d.alpha_scissor_threshold = 0.35
+				d.cull_mode = BaseMaterial3D.CULL_DISABLED
+				mi.set_surface_override_material(s, d)
+	var acc := [null]
+	_aabb(body, Transform3D.IDENTITY, acc)
+	_native_h = acc[0].size.y if acc[0] != null and acc[0].size.y > 0.01 else 1.75
+	rig.scale = Vector3.ONE * (float(def.get("h", 1.62)) / _native_h)
+	for old in body.find_children("*", "AnimationPlayer", true, false):
+		old.queue_free()
+	_ap = AnimationPlayer.new()
+	_skel.get_parent().add_child(_ap)
+	_ap.root_node = _ap.get_path_to(_skel.get_parent())
+	_ap.add_animation_library("", lib)
+	for an in MIX_LOOPS:
+		if _ap.has_animation(an):
+			_ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+	_ap.animation_finished.connect(_on_anim_done)
+	_hand = BoneAttachment3D.new()
+	_skel.add_child(_hand)
+	for i in _skel.get_bone_count():
+		var bn := _skel.get_bone_name(i)
+		if "RightHand" in bn and not ("Thumb" in bn or "Index" in bn or "Middle" in bn or "Ring" in bn or "Pinky" in bn):
+			_hand.bone_name = bn
+	_mix = true
+	return true
+
+## One of the Mixamo clips for a game clip name, never the one just played when there is a choice.
+func _mix_pick(want: String) -> String:
+	var pool: Array = MIX_OF.get(want, MIX_OF["Idle_Loop"])
+	var ok: Array = []
+	for c in pool:
+		if _ap.has_animation(str(c)) and (str(c) != _mix_clip or pool.size() == 1):
+			ok.append(str(c))
+	if ok.is_empty():
+		return "Idle" if _ap.has_animation("Idle") else ""
+	return ok[randi() % ok.size()]
+
+func _mix_play(want: String, blend: float) -> void:
+	var clip := _mix_pick(want)
+	if clip == "":
+		return
+	_mix_clip = clip
+	_ap.play(clip, blend)
+
 func _set_toon(def: Dictionary) -> bool:
 	var p := TOON_DIR + str(def.toon) + ".gltf"
 	if not ResourceLoader.exists(p):
@@ -321,6 +416,8 @@ func head_global() -> Vector2:
 func head_lift() -> float:
 	if _anim == "@lie" or _anim == "Death01":
 		return 0.7
+	if _mix:
+		return 1.3 if (_mix_clip in MIX_LOW or _mix_clip in MIX_HOLD) else 1.95
 	if _toon:
 		return 1.25 if (_anim in LOW or TOON_OF.get(_anim, "") in TOON_HOLD) else 1.9
 	if _anim in LOW:
@@ -351,8 +448,12 @@ func _process(dt: float) -> void:
 	if pose == "idle" and not walking:
 		if _fidget == "" and _t > _next_fidget:
 			var pool := ["shrug", "facepalm", "sit", "idle"] if mood >= 35.0 else ["sulk", "facepalm", "sit"]
+			if _mix:      # left alone she finds something to do: a dance, a stretch, a wave at nobody
+				pool = ["dance", "dance", "wave", "exercise", "sit", "shrug", "idle"] if mood >= 35.0 else ["sulk", "sulk", "shrug", "facepalm", "sit"]
 			_fidget = pool[randi() % pool.size()]
 			_fidget_until = _t + (6.0 if _fidget in ["sit", "sulk"] else 2.2)
+			if _mix:
+				_fidget_until = _t + {"dance": 9.0, "exercise": 4.5, "wave": 5.0, "sit": 9.0, "sulk": 6.5, "shrug": 4.5, "facepalm": 3.0}.get(_fidget, 2.2)
 		elif _fidget != "" and _t > _fidget_until:
 			_fidget = ""
 			_next_fidget = _t + randf_range(8.0, 16.0)
@@ -401,7 +502,9 @@ func _animate() -> void:
 	var want := _wanted_anim()
 	if want != _anim:
 		_anim = want
-		if _toon:
+		if _mix:
+			_mix_play(want, 0.25)
+		elif _toon:
 			var clip := str(TOON_OF.get(want, "Idle"))
 			if not _ap.has_animation(clip):
 				clip = "Idle"
@@ -420,14 +523,18 @@ func _animate() -> void:
 			_ap.play("Idle_Loop", 0.22)
 		_hold_tool()
 	if _anim == "Walk_Loop":
-		_ap.speed_scale = clampf(_speed / (110.0 if _toon else 85.0), 0.6, 1.6)
+		_ap.speed_scale = clampf(_speed / (110.0 if _toon else (95.0 if _mix else 85.0)), 0.6, 1.6)
 	elif _anim == "Jog_Fwd_Loop":
-		_ap.speed_scale = clampf(_speed / 190.0, 0.7, 1.3)
+		_ap.speed_scale = clampf(_speed / (230.0 if _mix else 190.0), 0.7, 1.3)
 	else:
 		_ap.speed_scale = 1.0
 
 ## One-shot clips used for work (a throw, a spear thrust) start again while the job runs; the collapse stays down.
 func _on_anim_done(an: StringName) -> void:
+	if _mix:      # a finished clip is followed by another of the same kind (variety), the collapse stays down
+		if _ap and str(an) == _mix_clip and not (_mix_clip in MIX_HOLD):
+			_mix_play(_anim, 0.3)
+		return
 	if _toon:
 		if _ap and not (str(an) in TOON_HOLD) and str(an) == str(TOON_OF.get(_anim, "Idle")):
 			_ap.play(str(an), 0.1)

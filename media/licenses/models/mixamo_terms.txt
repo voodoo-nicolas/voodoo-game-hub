@@ -1,0 +1,8 @@
+Mixamo animations (Adobe), https://www.mixamo.com, downloaded by the owner with his Adobe account on 2026-12-14.
+As understood on 2026-12-14 (Adobe's Mixamo FAQ, "Can I use characters and animations for commercial projects?"):
+royalty-free use in personal and commercial projects, including inside video games; the files themselves may not
+be handed out or resold on their own. NOT re-read word for word that day: check Adobe's current terms before a
+store release.
+Because of the "not as files" part, the clips and the library baked from them
+(games/beached2/models/mix/mixamo.res) are in .gitignore and never go into the public repo: they ship only
+inside the exported Beached 2 pack. A checkout without the file shows the cartoon blonde instead.

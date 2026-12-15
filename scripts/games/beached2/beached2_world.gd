@@ -171,6 +171,15 @@ var _rimmed := {}            # node -> which rim it wears now
 var _arrows: Array = []
 var _dolphin: Node3D
 var cam_free := false        # tools: the camera stays where the tool put it
+## The player turns the camera round the castaway (owner, 2026-12-14): `cam_yaw` 0 = from the sea looking
+## inland, `cam_pitch` = how high it looks down from, `cam_dist` = how far back (metres).
+var cam_yaw := 0.0
+var cam_pitch := 0.343
+var cam_dist := 8.92
+const CAM_PITCH_MIN := 0.09
+const CAM_PITCH_MAX := 1.25
+const CAM_DIST_MIN := 4.5
+const CAM_DIST_MAX := 16.0
 var _packed := {}            # model key -> PackedScene (or null)
 var _matte := {}             # model key -> its materials were made matte
 var _palms := {}             # id -> Node3D
@@ -189,11 +198,13 @@ var _t := 0.0
 var _old_msaa := -1
 var _old_scale := 1.0
 var _dome: MeshInstance3D    # the sky
+var _cam_foc := Vector3.INF
 var quality := 0
 var auto_quality := true     # tools switch this off for screenshots
 var _q_frames := 0
 var _q_time := 0.0
-static var _kept_quality := 0
+static var _kept_quality := 2
+static var _kept_climb := true      # false once a level proved too slow: no more steps up
 var _blades: Array = []
 var _lamps: Array = []
 
@@ -218,7 +229,7 @@ static func ground_h(p: Vector2) -> float:
 	return h
 
 static func walkable(p: Vector2) -> bool:
-	if n_of(p) > WADE or p.y / U < NORTH_LIMIT:
+	if n_of(p) > WADE:      # the whole island, jungle and ridge included (owner, 2026-12-14); NORTH_LIMIT is retired
 		return false
 	return Vector2(p.x / U - ROCK.x, p.y / U - ROCK.z).length() > ROCK_R
 
@@ -360,8 +371,8 @@ func _exit_tree() -> void:
 		vp.scaling_3d_scale = _old_scale
 
 ## How much the picture costs: 0 = everything (smoothed edges, soft shadows, glow), 1 = no edge smoothing,
-## simpler shadows, 85 % sharpness, 2 = no shadows, no glow, 70 % sharpness. The world steps DOWN by itself
-## when frames run slow (`_watch_speed`), never up, and remembers the level for the next island.
+## simpler shadows, 85 % sharpness, 2 = no shadows, no glow, 70 % sharpness. `_watch_speed` picks the level
+## and remembers it for the next island.
 func _set_quality(q: int) -> void:
 	quality = clampi(q, 0, 2)
 	_kept_quality = quality
@@ -377,17 +388,28 @@ func _set_quality(q: int) -> void:
 	if env:
 		env.glow_enabled = quality < 2
 
+## Starts on the lightest picture and climbs while there is room (owner's PC, 2026-12-14: starting on the
+## full picture and stepping down left a weak chip crawling for many seconds, and never stepped down at all
+## when every frame took over half a second). One step up at a time; a step that turns out too slow is taken
+## back and the climb ends for the session.
 func _watch_speed(dt: float) -> void:
-	_q_frames += 1
-	if _q_frames <= 12 or dt > 0.5:      # the first frames load models and build shaders: not a fair measure
+	if not auto_quality:
 		return
-	_q_time += dt
-	if _q_frames >= 12 + 16:
-		var avg := _q_time / 16.0
-		_q_frames = 6      # a few frames to settle after a change, then measure again
-		_q_time = 0.0
-		if auto_quality and quality < 2 and avg > 0.042:      # under 24 frames a second
-			_set_quality(2 if avg > 0.11 else quality + 1)      # far too slow: straight to the lightest
+	_q_frames += 1
+	if _q_frames <= 8:      # the first frames load models and build shaders: not a fair measure
+		return
+	_q_time += minf(dt, 1.0)
+	if _q_frames < 8 + 20:
+		return
+	var avg := _q_time / 20.0
+	_q_frames = 0
+	_q_time = 0.0
+	if avg > 0.045:      # under 22 frames a second: too slow here (or the last step up cost too much)
+		if quality < 2:
+			_set_quality(quality + 1)
+		_kept_climb = false
+	elif avg < 0.024 and quality > 0 and _kept_climb:      # over 40 frames a second: room for more
+		_set_quality(quality - 1)
 
 func _build_env() -> void:
 	env = Environment.new()
@@ -1057,10 +1079,27 @@ func _follow(dt: float) -> void:
 		return
 	var foc: Vector3 = castaway.spot3()
 	foc.y = maxf(foc.y, 0.0)
-	foc.x = clampf(foc.x, -25.0, 25.0)
-	cam.position = cam.position.lerp(foc + CAM_OFF, clampf(dt * 4.0, 0.0, 1.0))
-	cam.look_at(cam.position - CAM_OFF + Vector3(0, 1.3, 0))
-	_rain.position = cam.position + Vector3(0, 3.0, -11.0)
+	_cam_foc = foc if _cam_foc == Vector3.INF else _cam_foc.lerp(foc, clampf(dt * 4.0, 0.0, 1.0))
+	var at := _cam_foc + cam_offset()
+	at.y = maxf(at.y, maxf(ground_h(Vector2(at.x, at.z) * U), 0.0) + 0.6)      # never under the sand or the sea
+	cam.position = at
+	cam.look_at(_cam_foc + Vector3(0, 1.3, 0))
+	var fwd := -cam.global_transform.basis.z
+	_rain.position = cam.position + Vector3(fwd.x, 0, fwd.z).normalized() * 11.0 + Vector3(0, 3.0, 0)
+
+## Where the camera sits from the spot it watches.
+func cam_offset() -> Vector3:
+	var flat := cos(cam_pitch) * cam_dist
+	return Vector3(sin(cam_yaw) * flat, sin(cam_pitch) * cam_dist, cos(cam_yaw) * flat)
+
+func turn_camera(d_yaw: float, d_pitch: float, d_dist := 0.0) -> void:
+	cam_yaw = wrapf(cam_yaw + d_yaw, -PI, PI)
+	cam_pitch = clampf(cam_pitch + d_pitch, CAM_PITCH_MIN, CAM_PITCH_MAX)
+	cam_dist = clampf(cam_dist + d_dist, CAM_DIST_MIN, CAM_DIST_MAX)
+
+## A stick direction (x right, y down on the screen) as an island direction, for the way the camera faces.
+func stick_to_island(v: Vector2) -> Vector2:
+	return Vector2(cos(cam_yaw) * v.x + sin(cam_yaw) * v.y, -sin(cam_yaw) * v.x + cos(cam_yaw) * v.y)
 
 func set_wave_color(_c: Color) -> void:
 	pass      # the sea takes its light from set_sky()

@@ -182,6 +182,7 @@ Contents (show only what applies to the game):
 - [NEW 2026-11-20, owner] A **minimal Landing**: only Resume / the one way to play / ⚙ Options / ← Hub on screen; 🏆 🏅 📊 ❓
   move to the top of ⚙ Options ("More"), one tap deeper (the style's `options()` hook). First: Beached (`wilson_landing.gd`).
 - **Resume** (only if a save exists) · **Quick Play** (last-used mode + difficulty).
+  A game whose save is one lasting world rather than a paused round may call the line **Continue** (cfg `"resume_label"`; owner 2026-12-13, Stonewater). Everything else about it stays the same.
   [NEW 2026-10-14] A game where starting a new game deletes the save (story games: Last Shift) sets kit
   `"quick_with_save": false`: no Quick Play while Resume shows (Resume is the 1-tap then, N6), so one wrong tap
   can't throw away a long run.
