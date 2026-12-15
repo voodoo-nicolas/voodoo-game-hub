@@ -15775,5 +15775,19 @@
  "💀 Campaign": "💀 Campaña",
  "BATTLE": "COMBATE",
  "NEW": "NUEVO",
- "Mission stars": "Estrellas de misión"
+ "Mission stars": "Estrellas de misión",
+ "%s is away": "%s no está",
+ "JOIN": "UNIRSE",
+ "TEAM UP": "EN EQUIPO",
+ "FREE FOR ALL": "TODOS CONTRA TODOS",
+ "The host can start another battle.": "El anfitrión puede empezar otra batalla.",
+ "Waiting for the host's battle...": "Esperando la batalla del anfitrión...",
+ "Free for all · %d skeletons each": "Todos contra todos · %d esqueletos cada uno",
+ "Team up against the bones · %d skeletons each": "En equipo contra los huesos · %d esqueletos cada uno",
+ "Online, every phone shows the whole battle; you only move on your own crew's turn. If someone drops out, their turn runs out on its own and they can rejoin. Online battles are not saved and leave your saved battle alone.": "En línea, cada teléfono muestra toda la batalla; solo te mueves en el turno de tu equipo. Si alguien se desconecta, su turno se acaba solo y puede volver a unirse. Las batallas en línea no se guardan y no tocan tu batalla guardada.",
+ "🦴 Bone Launcher: a rocket that bursts on contact. The wind (top of the screen, new every turn) pushes it. The top of the power bar is much stronger: at full power it flies off the map.": "🦴 Lanzahuesos: un cohete que explota al tocar algo. El viento (arriba en la pantalla, nuevo en cada turno) lo empuja. La parte alta de la barra de potencia es mucho más fuerte: a toda potencia sale volando del mapa.",
+ "PC: A D walk, W or Space jumps. Tab switches to aiming: W S aim, A D turn round, Q E (or the slider over 🔥) set the power, Space fires. Tab again to move. C picks the next weapon, 1-5 the fuse, R tilts the plank.": "PC: A D caminar, W o Espacio saltar. Tab cambia a apuntar: W S apuntar, A D darse vuelta, Q E (o el control junto a 🔥) fijan la potencia, Espacio dispara. Tab otra vez para moverte. C elige la siguiente arma, 1-5 la mecha, R inclina la tabla.",
+ "AIM · W S aim · A D turn · Q E power %d%% · Space fire · Tab move": "APUNTAR · W S apuntar · A D girar · Q E potencia %d%% · Espacio disparar · Tab moverse",
+ "MOVE · A D walk · W / Space jump · Tab aim": "MOVERSE · A D caminar · W / Espacio saltar · Tab apuntar",
+ "Online (BATTLE ▸ FRIENDS): 2 to 4 friends, each on their own phone. Free for all: a crew each. Team up: you all fight the host's computer crews together. The host picks the map and crew size in ⚙ Options and shares the 5-letter code; the others tap JOIN.": "En línea (COMBATE ▸ AMIGOS): de 2 a 4 amigos, cada uno en su teléfono. Todos contra todos: un equipo cada uno. En equipo: luchan juntos contra los equipos de la computadora del anfitrión. El anfitrión elige el mapa y el tamaño de los equipos en ⚙ Opciones y comparte el código de 5 letras; los demás tocan UNIRSE."
 }

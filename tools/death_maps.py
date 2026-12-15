@@ -147,7 +147,132 @@ class Map:
             self.poly([(x - 3, y - 30), (x, y - 37), (x + 3, y - 30)], mat=WOOD)
 
     def bones(self, count: int, y_min: int) -> None:
-        """Old bones buried in the earth: just colour, the ground stays earth-solid."""
+        """Old bones buried in the earth: just colour, the ground stays earth-solid.
+        Owner 2026-12-14: "complete or half complete fossils ... not just loose bones": mostly whole
+        or broken skeletons (fossil()), a few stray bones between them."""
+        for _ in range(max(4, count // 9)):
+            x = int(self.rng.integers(80, W - 80))
+            top = self.surface_y(x)
+            if top >= WATER_Y - 40:
+                continue
+            y = int(self.rng.integers(max(top + 50, y_min), max(top + 51, WATER_Y + 40)))
+            self.fossil(x, y)
+        self.loose_bones(count // 6, y_min)
+
+    def fossil(self, x: int, y: int) -> None:
+        """One buried skeleton, drawn on a small canvas, turned, then laid into the earth as bone:
+        a person, a big beast with a tail, a fish or an ammonite shell; whole, or broken off
+        (a cut across it) with parts missing."""
+        kind = str(self.rng.choice(["person", "person", "person", "beast", "beast", "fish", "fish", "shell"]))
+        whole = self.rng.random() < 0.45
+        keep = 1.0 if whole else 0.7
+        S = 280
+        img = Image.new("L", (S, S), 0)
+        d = ImageDraw.Draw(img)
+        c = S / 2
+        rnd = self.rng.random
+
+        def bone(x0, y0, x1, y1, w=5):
+            if rnd() > keep:
+                return
+            d.line((x0, y0, x1, y1), fill=255, width=w)
+            r = w * 0.8
+            for (px, py) in ((x0, y0), (x1, y1)):
+                d.ellipse((px - r, py - r, px + r, py + r), fill=255)
+
+        def skull(cx, cy, r, snout=0.0):
+            d.ellipse((cx - r, cy - r * 0.85, cx + r, cy + r * 0.85), fill=255)
+            if snout:
+                d.polygon([(cx + r * 0.5, cy - r * 0.5), (cx + r + snout, cy - r * 0.1), (cx + r + snout, cy + r * 0.25),
+                           (cx + r * 0.5, cy + r * 0.6)], fill=255)
+            d.ellipse((cx - r * 0.1, cy - r * 0.35, cx + r * 0.35, cy + r * 0.05), fill=0)   # eye hole
+
+        def spine(pts, w=5, step=9):
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                n = max(1, int(math.hypot(bx - ax, by - ay) / step))
+                for i in range(n):
+                    if rnd() > keep + 0.15:
+                        continue
+                    t = i / n
+                    px, py = ax + (bx - ax) * t, ay + (by - ay) * t
+                    d.ellipse((px - w * 0.7, py - w * 0.7, px + w * 0.7, py + w * 0.7), fill=255)
+
+        if kind == "person":          # lying on its back: skull, spine, ribs, pelvis, arms, legs
+            sc = 0.8 + rnd() * 0.5
+            def P(px, py):
+                return c + px * sc, c + py * sc
+            skull(*P(-70, 0), 13 * sc)
+            spine([P(-55, 0), P(10, 2)], 5)
+            for i in range(5):
+                rx = -45 + i * 10
+                for sgn in (-1, 1):
+                    if rnd() < keep + 0.1:
+                        d.arc((*P(rx - 8, -16 if sgn < 0 else 0), *P(rx + 8, 0 if sgn < 0 else 16)),
+                              180 if sgn < 0 else 0, 360 if sgn < 0 else 180, fill=255, width=3)
+            if rnd() < keep + 0.2:
+                d.ellipse((*P(10, -12), *P(28, 12)), fill=255)
+                d.ellipse((*P(15, -5), *P(23, 5)), fill=0)
+            for sgn in (-1, 1):
+                bone(*P(-45, sgn * 12), *P(-15, sgn * 26))
+                bone(*P(-15, sgn * 26), *P(12, sgn * 30), 4)
+                bone(*P(26, sgn * 8), *P(62, sgn * 12), 6)
+                bone(*P(62, sgn * 12), *P(96, sgn * 14), 5)
+        elif kind == "beast":         # a big four-legged thing: long skull, neck, back, tail, ribs, legs
+            sc = 1.0 + rnd() * 0.5
+            def P(px, py):
+                return c + px * sc, c + py * sc
+            skull(*P(-92, -22), 12 * sc, snout=16 * sc)
+            d.line((*P(-88, -12), *P(-66, -8)), fill=255, width=3)   # jaw
+            spine([P(-78, -14), P(-50, 0), P(0, -4), P(40, 2), P(80, 14), P(110, 30)], 6, 8)
+            for i in range(6):
+                rx = -40 + i * 11
+                if rnd() < keep + 0.1:
+                    d.arc((*P(rx - 9, -4), *P(rx + 9, 34)), 0, 180, fill=255, width=3)
+            for lx in (-36, -24, 22, 34):
+                bone(*P(lx, 2), *P(lx - 6, 32), 6)
+                bone(*P(lx - 6, 32), *P(lx + 2, 58), 5)
+        elif kind == "fish":          # head, a spine of little bones, ribs fanned both ways, a forked tail
+            sc = 0.7 + rnd() * 0.5
+            def P(px, py):
+                return c + px * sc, c + py * sc
+            skull(*P(-60, 0), 15 * sc, snout=8 * sc)
+            spine([P(-44, 0), P(60, 0)], 4, 7)
+            for i in range(9):
+                rx = -36 + i * 11
+                h = 26 - abs(i - 3) * 3
+                for sgn in (-1, 1):
+                    if rnd() < keep + 0.1:
+                        d.line((*P(rx, 0), *P(rx + 6, sgn * h)), fill=255, width=2)
+            d.polygon([P(58, 0), P(82, -20), P(74, 0), P(82, 20)], fill=255)
+        else:                         # an ammonite: a spiral shell with ridges
+            sc = 0.4 + rnd() * 0.35
+            pts = []
+            for i in range(140):
+                a = i * 0.11
+                r = 4 + a * 5.2
+                pts.append((c + math.cos(a) * r * sc, c + math.sin(a) * r * sc))
+            d.line(pts, fill=255, width=max(3, int(5 * sc)), joint="curve")
+            for i in range(10, 140, 9):
+                a = i * 0.11
+                r = 4 + a * 5.2
+                d.line((c + math.cos(a) * (r - 5) * sc, c + math.sin(a) * (r - 5) * sc,
+                        c + math.cos(a) * (r + 5) * sc, c + math.sin(a) * (r + 5) * sc), fill=255, width=2)
+        if not whole:                 # broken off: everything past a random cut is gone
+            ang = rnd() * math.pi * 2
+            nx, ny = math.cos(ang), math.sin(ang)
+            off = (rnd() - 0.1) * 40
+            arr = np.array(img)
+            yy, xx = np.mgrid[0:S, 0:S]
+            arr[((xx - c) * nx + (yy - c) * ny) > off] = 0
+            img = Image.fromarray(arr)
+        img = img.rotate(float(rnd() * 50 - 25 + (180 if rnd() < 0.5 else 0)), resample=Image.NEAREST)
+        full = Image.new("L", (W, H), 0)
+        full.paste(img, (int(x - c), int(y - c)))
+        m = (np.array(full) > 127) & self.solid & (self.mat == EARTH)
+        self.mat[m] = BONE
+
+    def loose_bones(self, count: int, y_min: int) -> None:
+        """A few stray bones between the fossils."""
         for _ in range(count):
             x = int(self.rng.integers(40, W - 40))
             top = self.surface_y(x)

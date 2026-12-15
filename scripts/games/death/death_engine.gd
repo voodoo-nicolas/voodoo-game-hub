@@ -25,6 +25,10 @@ extends RefCounted
 ##   {"t": "release", "u"}             {"t": "wings", "u", "on"}
 ##   {"t": "swap", "u", "from", "to"}  {"t": "plank", "a", "b"}
 ##   {"t": "refused", "why"} (no ammo / no target / bad spot: the game shows why)
+## M3 (online, 2026-12-14): every phone runs the match. The phone whose crew is
+## up drives it; the others watch with `hold` on (no turn ends, no resolving:
+## the driver's end-of-turn state, from_dict, takes them on), follow the
+## skeleton with live_state() / apply_live() and play each shot themselves.
 
 const Terrain = preload("res://scripts/games/death/death_terrain.gd")
 
@@ -128,6 +132,8 @@ var events := []
 var max_unlock := 99
 # M2
 var sudden_turn := SUDDEN_TURN   # a campaign mission may bring the rising sea sooner
+# M3
+var hold := false        # a watching phone online: the turn ends and resolves only on the driver's phone
 var mines := []          # set Bone Traps: {pos, arm, fuse (-1 waiting), owner}
 var target := Vector2.INF    # the tapped world point for "target" weapons (INF = none yet)
 var plank_deg := 0.0     # the Coffin Plank's tilt
@@ -160,7 +166,8 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 	for i in team_cfg.size():
 		var c: Dictionary = team_cfg[i]
 		teams.append({"name": c.get("name", TEAM_NAMES[i % 4]), "cpu": int(c.get("cpu", 0)),
-				"side": int(c.get("side", i)), "color": int(c.get("color", i)), "next": 0, "ammo": _full_ammo()})
+				"side": int(c.get("side", i)), "color": int(c.get("color", i)), "next": 0, "ammo": _full_ammo(),
+				"owner": int(c.get("owner", 0)), "played": 0})   # M3: the online player number who plays it (0 = nobody / the host's computer)
 	var sizes := []
 	var total := 0
 	for c in team_cfg:
@@ -345,6 +352,16 @@ func jump() -> void:
 	u["pos"].y -= 2
 	events.append({"t": "jump", "u": active})
 
+## Launch speed for a power 0..1. Rockets (owner 2026-12-14: "full power on the rockets should make a
+## rocket go off screen"): as before up to 60 %, then the top of the bar climbs to twice the speed,
+## so a full-power Bone Launcher shot leaves the map (range ~4 map widths at 45°).
+func launch_speed(w_id: String, power: float) -> float:
+	var w: Dictionary = WEAPONS[w_id]
+	var p := clampf(power, 0.08, 1.0)
+	if w["kind"] == "rocket":
+		p += pow(maxf(0.0, (p - 0.6) / 0.4), 2.0)
+	return float(w["speed"]) * p
+
 ## Fires the chosen weapon; power 0..1.
 func fire(power: float) -> void:
 	if not can_act():
@@ -371,7 +388,7 @@ func fire(power: float) -> void:
 			_end_turn()
 			return
 		"rocket", "grenade", "seeker":
-			var v: Vector2 = aim_dir(u) * w["speed"] * clampf(power, 0.08, 1.0)
+			var v: Vector2 = aim_dir(u) * launch_speed(weapon, power)
 			var pr := {"kind": kind, "w": weapon, "pos": muzzle(u), "vel": v,
 					"fuse": float(fuse), "owner": active, "age": 0.0, "rest": false}
 			if kind == "seeker":
@@ -578,8 +595,9 @@ func step(dt: float) -> Array:
 			timer -= dt
 			if timer <= 0.0:
 				timer = 0.0
-				events.append({"t": "timeout"})
-				_end_turn()
+				if not hold:
+					events.append({"t": "timeout"})
+					_end_turn()
 		"act":
 			# the Shovel at work: no moving or firing until it's done
 			var du := unit()
@@ -594,7 +612,7 @@ func step(dt: float) -> Array:
 			phase_t += dt
 			if projectiles.is_empty() and _all_still() and not _mine_ticking():
 				calm_t += dt
-				if calm_t > 0.45:
+				if calm_t > 0.45 and not hold:
 					_resolve()
 			else:
 				calm_t = 0.0
@@ -1115,7 +1133,7 @@ func to_dict() -> Dictionary:
 		ms.append({"x": m["pos"].x, "y": m["pos"].y, "arm": m["arm"], "owner": m["owner"]})
 	return {"v": 1, "map": map_index, "teams": teams.duplicate(true), "units": us, "turn_team": turn_team,
 			"active": active, "wind": wind, "water": water_y, "weapon": weapon, "fuse": fuse, "turn_no": turn_no,
-			"mines": ms, "max_unlock": max_unlock, "plank_deg": plank_deg, "sudden": sudden_turn,
+			"mines": ms, "max_unlock": max_unlock, "plank_deg": plank_deg, "sudden": sudden_turn, "winner": winner,
 			"solid": Marshalls.raw_to_base64(terrain.to_png()),
 			"scorch": Marshalls.raw_to_base64(terrain.scorch_png())}
 
@@ -1134,6 +1152,7 @@ func from_dict(d: Dictionary) -> bool:
 		t["color"] = int(t["color"])
 		t["next"] = int(t["next"])
 		t["played"] = int(t.get("played", 0))
+		t["owner"] = int(t.get("owner", 0))
 		var am: Dictionary = t.get("ammo", _full_ammo())   # M0 saves have none: a full stock
 		for k in am:
 			am[k] = int(am[k])
@@ -1166,9 +1185,52 @@ func from_dict(d: Dictionary) -> bool:
 	target = Vector2.INF
 	if not WEAPONS.has(weapon) or not has_ammo(weapon):
 		weapon = "launcher"
-	winner = -2
+	winner = int(d.get("winner", -2))
 	timer = TURN_TIME
-	phase = "intro"
+	phase = "intro" if winner == -2 else "over"   # an online match handed over at its end
 	phase_t = INTRO_TIME
 	fired = false
+	return true
+
+# -- online (M3) --------------------------------------------------------------
+## The skeleton on the move, small enough to send several times a second.
+func live_state() -> Dictionary:
+	var u := unit()
+	if u.is_empty():
+		return {}
+	var d := {"turn": turn_no, "x": u["pos"].x, "y": u["pos"].y, "vx": u["vel"].x, "vy": u["vel"].y,
+			"air": u["air"], "f": u["facing"], "aim": u["aim"], "w": weapon, "fuse": fuse, "pd": plank_deg,
+			"timer": timer, "wings": u["wings"], "dig": u["dig"], "ddx": u["dig_dir"].x, "ddy": u["dig_dir"].y,
+			"in": [rope_swing, rope_climb, fly_x, 1 if fly_up else 0]}
+	if target != Vector2.INF:
+		d["tx"] = target.x
+		d["ty"] = target.y
+	if not u["rope"].is_empty():
+		d["ra"] = [u["rope"]["a"].x, u["rope"]["a"].y, u["rope"]["len"]]
+	return d
+
+## A watching phone takes the driver's skeleton as it is now; false if it is another turn's.
+func apply_live(d: Dictionary) -> bool:
+	var u := unit()
+	if u.is_empty() or int(d.get("turn", -1)) != turn_no or phase in ["settle", "over"]:
+		return false
+	u["pos"] = Vector2(float(d["x"]), float(d["y"]))
+	u["vel"] = Vector2(float(d["vx"]), float(d["vy"]))
+	u["air"] = bool(d["air"])
+	u["facing"] = int(d["f"])
+	u["aim"] = float(d["aim"])
+	u["turn_t"] = 0.0
+	u["wings"] = float(d.get("wings", 0.0))
+	u["dig"] = float(d.get("dig", 0.0))
+	u["dig_dir"] = Vector2(float(d.get("ddx", 1.0)), float(d.get("ddy", 0.0)))
+	var ra = d.get("ra")
+	u["rope"] = {"a": Vector2(float(ra[0]), float(ra[1])), "len": float(ra[2])} if ra is Array and ra.size() == 3 else {}
+	if WEAPONS.has(str(d.get("w", ""))):
+		weapon = str(d["w"])
+	fuse = clampi(int(d.get("fuse", fuse)), 1, 5)
+	plank_deg = float(d.get("pd", plank_deg))
+	target = Vector2(float(d["tx"]), float(d["ty"])) if d.has("tx") else Vector2.INF
+	timer = float(d.get("timer", timer))
+	if phase == "intro":
+		phase = "aim"
 	return true
