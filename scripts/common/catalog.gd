@@ -119,6 +119,8 @@ func _ready() -> void:
 		if not _apply_manifest(_read_json_file(BUNDLED_MANIFEST)):
 			push_error("Catalog: bundled manifest.json is missing or malformed")
 
+	if OS.has_feature("web"):  # the games come in their own files beside the hub's (web.gd)
+		load("res://scripts/common/web.gd").mount_game_packs()
 	for id in _games_by_id:
 		if ResourceLoader.exists(_games_by_id[id].scene):
 			_bundled[id] = true

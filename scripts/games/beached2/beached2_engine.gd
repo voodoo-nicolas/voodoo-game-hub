@@ -1944,6 +1944,13 @@ func _finish_craft(q: Dictionary) -> void:
 		else:
 			say("craft")
 		log_entry("Built a %s.", ["@" + str(r.out)])
+		if r.out == "raft_section":
+			# The raft stays a joke (owner, 2026-12-15: "THERE IS NO ESCAPE"; keep it like the glider).
+			bump("escape_fails")
+			if int(stats.get("made:" + str(r.id), 0)) <= 1:
+				log_entry("Pushed the raft out for a test. A wave pushed it right back. The island is not done with me.")
+			else:
+				log_entry("Raft, improved. A shark swam over, looked at it, and I swear it laughed. Back to the beach.")
 		_emit("structure_built", {"id": r.out})
 	elif r.id == "bottle_post":
 		# No bottle mail yet (owner, 2026-11-08): the bottle goes out to sea, and now and then one comes
