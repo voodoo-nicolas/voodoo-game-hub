@@ -1397,10 +1397,13 @@ func _launch(game: Dictionary, show_intro: bool = true) -> void:
 	if error == "":
 		BootCover.cover(get_tree())  # hides the orientation switch while the game loads
 		Engine.set_meta(BootCover.FROM_GAME_META, true)
-	if error == "" and get_tree().change_scene_to_file(game.scene) != OK:
+	# Godot 4.7 takes the hub out of the tree inside change_scene_to_file, so get_tree() is null
+	# after it: keep the tree from before (the intro clip had stopped playing; fixed 2026-12-15).
+	var tree := get_tree()
+	if error == "" and tree.change_scene_to_file(game.scene) != OK:
 		error = tr("Something went wrong opening this game.")
 	if error == "" and show_intro:
-		IntroVideo.play(get_tree())  # plays over the game while it loads; skipped when off
+		IntroVideo.play(tree)  # plays over the game while it loads; skipped when off
 	if error != "":
 		busy = false
 		_rebuild_list()  # a damaged pack was removed; its tile is blue again

@@ -6818,7 +6818,8 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-10",
-   "ai_tool": "owner (tool not recorded)"
+   "ai_tool": "Dola AI (its watermark was on the video; cropped out 2026-12-15)",
+   "processed_by": "ffmpeg 2026-12-15: cropped to the centre 340x340 (from x 14, y 2) and scaled back to 368x368 to cut the generator's 'Dola AI' watermark (bottom right); Theora q7 + Vorbis q4 (Claude Code)"
   },
   {
    "file": "games/evolution/intro.ogv",
@@ -11093,7 +11094,8 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-10",
-   "ai_tool": "owner (tool not recorded)"
+   "ai_tool": "Dola AI (its watermark was on the video; cropped out 2026-12-15)",
+   "processed_by": "ffmpeg 2026-12-15: cropped to the centre 340x340 (from x 14, y 2) and scaled back to 368x368 to cut the generator's 'Dola AI' watermark (bottom right); Theora q7 + Vorbis q4 (Claude Code)"
   },
   {
    "file": "games/beached2/music/feel_good_island_loop.ogg",
