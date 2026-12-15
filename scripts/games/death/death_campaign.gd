@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## DEATH campaign (M2, 2026-12-14; docs/claude/death.md): 12 missions on the six
-## pre-made maps. Each mission hands out the weapons of its `unlock` level (the
+## pre-made maps (15 with M4, 17 after pack v6: Ghost Ship + Catacombs). Each mission hands out the weapons of its `unlock` level (the
 ## engine's WEAPONS "unlock"), announces the new ones on its opening card, and
 ## pays 1-3 stars for the skeletons you bring home. Pure data + progress
 ## helpers: no Nodes, headless-testable (tools/test_death.gd plays every mission).
@@ -34,7 +34,7 @@ const MISSIONS := [
 		"map": 0, "crew": 4, "foes": [{"crew": 4, "cpu": 2}], "unlock": 6, "new": ["ravens"], "seed": 707},
 	{"name": "Stone Rain", "brief": "One crew too many. Drop a headstone on them.",
 		"map": 1, "crew": 3, "foes": [{"crew": 4, "cpu": 2}], "unlock": 7, "new": ["tomb"], "seed": 808},
-	{"name": "Two Crews", "brief": "Two crews have joined against you.",
+	{"name": "Two Crews", "brief": "Two rival crews and you between them. They hate each other too.",
 		"map": 2, "crew": 3, "foes": [{"crew": 2, "cpu": 2}, {"crew": 2, "cpu": 2}], "unlock": 7, "new": [], "seed": 909},
 	{"name": "The Deep Steps", "brief": "Their best gunners. Every weapon you have.",
 		"map": 3, "crew": 3, "foes": [{"crew": 4, "cpu": 3}], "unlock": 7, "new": [], "seed": 1010},
@@ -52,6 +52,13 @@ const MISSIONS := [
 	{"name": "Hold the Hill", "brief": "Two tough crews. You don't have to beat them: stay standing for 6 turns.",
 		"map": 0, "crew": 3, "foes": [{"crew": 3, "cpu": 3, "hp": 150}, {"crew": 3, "cpu": 3, "hp": 150}], "unlock": 7, "new": [],
 		"seed": 1515, "goal": {"k": "survive", "n": 6}},
+	# after pack v6: the two newer maps (Ghost Ship, Catacombs) and a fossil-skull goal
+	{"name": "Grave Robbers", "brief": "Two fossil skulls lie in the wreck. Break both before their crew breaks one.",
+		"map": 6, "crew": 3, "foes": [{"crew": 3, "cpu": 2}], "unlock": 7, "new": [], "seed": 1616,
+		"goal": {"k": "relics", "n": 2}},
+	{"name": "The Catacombs", "brief": "Two crews hide in the galleries under the hill. Dig them out.",
+		"map": 7, "crew": 4, "foes": [{"crew": 3, "cpu": 3}, {"crew": 3, "cpu": 3}], "unlock": 7, "new": [],
+		"seed": 1717, "sudden": 18},
 ]
 const FOE_NAMES := ["Rattlebones", "Crypt Kickers"]
 
@@ -126,7 +133,8 @@ static func team_cfg(i: int, you_name: String, foe_names: Array) -> Array:
 	var foes: Array = m["foes"]
 	for k in foes.size():
 		var f: Dictionary = foes[k]
-		cfg.append({"name": foe_names[k % foe_names.size()], "cpu": int(f["cpu"]), "side": 1, "color": 1 + k,
+		# each foe crew is its own side (owner 2026-12-15: two crews must fight each other too)
+		cfg.append({"name": foe_names[k % foe_names.size()], "cpu": int(f["cpu"]), "side": 1 + k, "color": 1 + k,
 				"crew": int(f["crew"]), "hp": int(f.get("hp", 100))})
 	return cfg
 
@@ -137,6 +145,8 @@ static func opts(i: int) -> Dictionary:
 		o["sudden"] = int(m["sudden"])
 	if m.has("goal"):
 		o["goal"] = (m["goal"] as Dictionary).duplicate()
+	if (m["foes"] as Array).size() > 1:
+		o["solo"] = true   # you out = the match is over (the rival crews don't play on)
 	return o
 
 ## The weapons this mission hands out, in grid order.

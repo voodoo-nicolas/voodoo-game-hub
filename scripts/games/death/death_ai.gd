@@ -15,6 +15,9 @@ extends RefCounted
 ## from the rising sea, and the Shovel when it is shut in. It never uses the
 ## Chain Hook, Bat Wings or Coffin Plank. Limited weapons only while the crew
 ## has them (engine.has_ammo).
+##
+## After pack v6: a shot that would break a fossil skull scores a bonus
+## (_relic_bonus), so with no foe in reach it goes for a skull it can reach.
 
 var e                      # DeathEngine
 var level := 2
@@ -134,7 +137,18 @@ func _score(at: Vector2, r: float, dmg: float) -> float:
 				s += 10.0
 	if s == 0.0:
 		s = maxf(0.0, 5.0 - nearest / 60.0)   # near misses beat wild ones
-	return s
+	return s + _relic_bonus(at, r)
+
+## Pack v7: a burst that would break a fossil skull (engine._hit_relics' reach)
+## is worth more than a near miss, less than a real blow to a foe. Easy cares less.
+const RELIC_BONUS := 14.0
+func _relic_bonus(at: Vector2, r: float) -> float:
+	if not e.has_method("relics_left"):
+		return 0.0
+	for rl in e.relics_left():
+		if (rl["pos"] as Vector2).distance_to(at) <= r + float(rl["r"]) * 0.6:
+			return RELIC_BONUS * (0.5 if level == 1 else 1.0)
+	return 0.0
 
 func _consider_shove() -> void:
 	var u: Dictionary = e.unit()

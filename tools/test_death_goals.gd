@@ -1,7 +1,8 @@
 extends SceneTree
 ## DEATH M4 mission goals (engine `goal`): protect (the Bellkeeper falls: you lose), limit (not
 ## won by your Nth turn: you lose), survive (standing after your Nth turn: you win), save round
-## trip, and missions 13-15 set up. Run:
+## trip, and missions 13-15 set up; after pack v6 relics (break N fossil skulls: you win; the foes
+## leave too few: you lose) and missions 16-17. Run:
 ##   godot --headless --path . --script res://tools/test_death_goals.gd
 
 const Engine_ = preload("res://scripts/games/death/death_engine.gd")
@@ -18,6 +19,14 @@ func _match(goal: Dictionary) -> RefCounted:
 	var e = Engine_.new()
 	check(e.new_match(0, [{"cpu": 0, "side": 0}, {"cpu": 0, "side": 1}], 2, 5, 99, {"goal": goal, "crates": false}), "new match")
 	return e
+
+## Makes a skeleton of `side` the one on the move.
+func _on_side(e, side: int) -> void:
+	for i in e.units.size():
+		if int(e.teams[e.units[i]["team"]]["side"]) == side:
+			e.active = i
+			e.turn_team = int(e.units[i]["team"])
+			return
 
 ## Ends the turn in progress (nobody fires) and lets it resolve; returns the events.
 func _pass(e) -> Array:
@@ -83,11 +92,32 @@ func _initialize() -> void:
 	_pass(e)
 	check(e.weapon == "launcher", "the next turn starts on the Bone Launcher (got %s)" % e.weapon)
 
-	# missions 13-15
-	check(Campaign.count() == 15, "15 missions")
-	for i in [12, 13, 14]:
+	# relics (after pack v6): you break both: you win; a foe breaks one of two: you lose
+	e = _match({"k": "relics", "n": 2})
+	_on_side(e, 0)
+	e.explode(e.relics[0]["pos"], 30.0, 0.0)
+	check(e.relics_got() == 1 and e.phase != "over", "relics: one of two broken, the match goes on")
+	e.explode(e.relics[1]["pos"], 30.0, 0.0)
+	var revs := _pass(e)
+	check(e.phase == "over" and e.winner == 0, "relics: both broken by you, you win (phase %s winner %d)" % [e.phase, e.winner])
+	check(revs.any(func(v): return v["t"] == "goal" and v["k"] == "relics_won"), "relics_won event")
+	e = _match({"k": "relics", "n": 2})
+	_on_side(e, 1)
+	e.explode(e.relics[1]["pos"], 30.0, 0.0)
+	revs = _pass(e)
+	check(e.phase == "over" and e.winner == 1 and e.relics_got() == 0, "relics: a foe broke one, you lose (winner %d)" % e.winner)
+	check(revs.any(func(v): return v["t"] == "goal" and v["k"] == "relics_lost"), "relics_lost event")
+	e = _match({"k": "relics", "n": 2})
+	_on_side(e, 0)
+	e.explode(e.relics[0]["pos"], 30.0, 0.0)
+	var e6 = Engine_.new()
+	check(e6.from_dict(JSON.parse_string(JSON.stringify(e.to_dict()))) and e6.relics_got() == 1, "relics: the count survives a save")
+
+	# missions 13-17
+	check(Campaign.count() == 17, "17 missions")
+	for i in [12, 13, 14, 15, 16]:
 		var o: Dictionary = Campaign.opts(i)
-		check(o.has("goal"), "mission %d has a goal" % (i + 1))
+		check(o.has("goal") == (i != 16), "mission %d has a goal (17: none)" % (i + 1))
 		var em = Engine_.new()
 		var m: Dictionary = Campaign.mission(i)
 		check(em.new_match(int(m["map"]), Campaign.team_cfg(i, "You", ["A", "B"]), int(m["crew"]), int(m["seed"]), int(m["unlock"]), o),

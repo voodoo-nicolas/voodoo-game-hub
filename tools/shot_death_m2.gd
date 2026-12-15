@@ -6,7 +6,8 @@ extends SceneTree
 ## the battle under it, the result panel with stars, and the CAMPAIGN path with
 ## that result on it. Touches the real saves: it removes the DEATH save and the
 ## campaign progress it made (user://death_campaign.json) at the end, so run it
-## only where no real campaign progress exists (or back it up first).
+## only where no real campaign progress exists (or back it up first). Never seed progress before the
+## game opens on a signed-in PC: CloudSave's first pull would upload it (keeps the higher copy).
 
 var g
 var out := "user://"
@@ -63,6 +64,10 @@ func _do(what: String) -> void:
 		"battle":
 			g.home.go_screen("cpu")
 		"end":
+			# never let the made-up progress reach the account: CloudSave pushes a waiting copy on exit
+			# (2026-12-15: a windowed shot run on a signed-in PC uploaded fake stars)
+			if g.cloud and g.cloud.get("_timer") != null:
+				g.cloud._timer.stop()
 			for f in ["user://death_save.json", "user://death_campaign.json"]:
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 			quit()

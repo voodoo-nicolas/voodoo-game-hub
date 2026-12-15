@@ -161,8 +161,14 @@ var relics := []         # fossil skulls: {pos, r, gone}; saved with the match
 ##   {"k": "protect", "vip": name}  your skeleton with that name must live (it falls: you lose)
 ##   {"k": "limit", "n": N}         win before your Nth turn is over, or lose
 ##   {"k": "survive", "n": N}       still standing when your Nth turn is over: you win
+##   {"k": "relics", "n": N}        (after pack v6) break N fossil skulls: you win; too few left
+##                                  for you (the foes broke them): you lose. "got" = yours broken
 ## "used" counts side 0's turns begun. {} = no goal.
 var goal := {}
+## Campaign with rival foe crews (owner 2026-12-15: "the other 2 teams only attacked me"): each foe crew is
+## its own side, so they fight each other too; "solo" ends the match as soon as side 0 (you) is out,
+## won by the side with the most health left, instead of letting the computers play on.
+var solo := false
 var turn_time := TURN_TIME   # M4: ⚙ Options turn time (30 / 45 / 60 s; opts "turn_time"), saved with the match
 var target := Vector2.INF    # the tapped world point for "target" weapons (INF = none yet)
 var plank_deg := 0.0     # the Coffin Plank's tilt
@@ -183,9 +189,12 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 	crates = []
 	crates_on = bool(opts.get("crates", true))
 	turn_time = clampf(float(opts.get("turn_time", TURN_TIME)), 15.0, 120.0)
+	solo = bool(opts.get("solo", false))
 	goal = (opts.get("goal", {}) as Dictionary).duplicate()
 	if not goal.is_empty():
 		goal["used"] = 0
+		if goal.get("k", "") == "relics":
+			goal["got"] = 0
 	if seed_ >= 0:
 		rng.seed = seed_
 	else:
@@ -738,6 +747,19 @@ func _resolve() -> void:
 		winner = sides.keys()[0] if sides.size() == 1 else -1
 		events.append({"t": "over", "winner": winner})
 		return
+	if solo and not sides.has(0):   # you are out: the strongest rival crew takes the night
+		var best_hp := -1
+		for sd in sides:
+			var hp := 0
+			for u in units:
+				if u["alive"] and int(teams[u["team"]]["side"]) == int(sd):
+					hp += int(u["hp"])
+			if hp > best_hp:
+				best_hp = hp
+				winner = int(sd)
+		phase = "over"
+		events.append({"t": "over", "winner": winner})
+		return
 	_next_team()
 	_new_wind()
 	_drop_crate()
@@ -1240,7 +1262,7 @@ func to_dict() -> Dictionary:
 	return {"v": 1, "map": map_index, "teams": teams.duplicate(true), "units": us, "turn_team": turn_team,
 			"active": active, "wind": wind, "water": water_y, "weapon": weapon, "fuse": fuse, "turn_no": turn_no,
 			"mines": ms, "max_unlock": max_unlock, "plank_deg": plank_deg, "sudden": sudden_turn, "winner": winner,
-			"crates": cs, "crates_on": crates_on, "goal": goal, "turn_time": turn_time, "relics": rs,
+			"crates": cs, "crates_on": crates_on, "goal": goal, "turn_time": turn_time, "relics": rs, "solo": solo,
 			"solid": Marshalls.raw_to_base64(terrain.to_png()),
 			"scorch": Marshalls.raw_to_base64(terrain.scorch_png())}
 
@@ -1283,11 +1305,14 @@ func from_dict(d: Dictionary) -> bool:
 		for rl in relics:
 			rl["gone"] = not terrain.is_solid(rl["pos"].x, rl["pos"].y)
 	turn_time = float(d.get("turn_time", TURN_TIME))
+	solo = bool(d.get("solo", false))
 	goal = d.get("goal", {}) if d.get("goal", {}) is Dictionary else {}
 	if goal.has("used"):
 		goal["used"] = int(goal["used"])
 	if goal.has("n"):
 		goal["n"] = int(goal["n"])
+	if goal.has("got"):
+		goal["got"] = int(goal["got"])
 	units = []
 	for e in d["units"]:
 		var u := _new_unit(int(e["team"]), e["name"], Vector2(e["x"], e["y"]))
@@ -1388,6 +1413,8 @@ func _hit_relics(at: Vector2, r: float) -> void:
 		if active >= 0 and active < units.size():
 			team = int(units[active]["team"])
 		var ev := {"t": "relic", "pos": rl["pos"], "team": team, "u": active, "w": "", "n": 0}
+		if team >= 0 and goal.get("k", "") == "relics" and int(teams[team]["side"]) == 0:
+			goal["got"] = int(goal.get("got", 0)) + 1
 		if team >= 0:
 			var pool := []
 			for id in WEAPON_ORDER:
@@ -1509,6 +1536,10 @@ func goal_turns_left() -> int:
 		return -1
 	return maxi(0, int(goal["n"]) - int(goal.get("used", 0)))
 
+## Fossil skulls your side has broken under a "relics" goal.
+func relics_got() -> int:
+	return int(goal.get("got", 0))
+
 ## Checked as a turn resolves (deaths done): ends the match when the goal decides it.
 func _goal_over() -> bool:
 	var k: String = goal.get("k", "")
@@ -1528,6 +1559,13 @@ func _goal_over() -> bool:
 				w = 1
 				events.append({"t": "goal", "k": "vip_lost"})
 				break
+	if k == "relics" and mine > 0:
+		if relics_got() >= int(goal["n"]):
+			w = 0
+			events.append({"t": "goal", "k": "relics_won"})
+		elif relics_got() + relics_left().size() < int(goal["n"]):
+			w = 1
+			events.append({"t": "goal", "k": "relics_lost"})
 	if w == -2 and mine > 0 and foes > 0 and int(teams[turn_team]["side"]) == 0 and goal_turns_left() == 0:
 		# your last turn is over
 		if k == "limit":
