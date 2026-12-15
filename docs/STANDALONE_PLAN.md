@@ -1,112 +1,114 @@
-# Standalone games: plan (draft 2026-12-15, waiting for the owner's OK)
+# Standalone games: plan (2026-12-15, PLANNING: no game changes yet, owner's order)
 
-Goal: a few of the hub's best games also ship as their own small Google Play apps. Each one is a
-free, ad-free, complete game that sends players to the hub. One codebase: a standalone is a new
-**export flavor** of this Godot project, never a fork or a second repo.
+Business model (owner, 2026-12-15): the hub holds every game, with a trial, then a subscription.
+Games that are **not** standalone exist **only in the hub**. A few games **also** ship as their own
+Google Play apps; they are the shop window that pushes players to the hub subscription.
+One codebase: a standalone is an **export flavor** of this Godot project, never a fork or a second repo.
 
-Status: nothing built. Google Play listings wait for the DUNS number (organization account).
+Status: nothing built. Start on the current (personal) Play account now; don't wait for DUNS.
 Per-game store checklist: the `standalone-game-release` skill.
 
-## 1. Which games
+## 1. Prices (owner, 2026-12-15)
 
-Picked for: polish (pack version, `hub.py todo`), a distinct hook that makes a good store page,
-no IP risk in the name, works offline, no content that complicates the rating.
-
-**Wave 1** (closest to ready)
-
-| Game (id) | Why | Gaps (`hub.py todo`, 2026-12-15) |
+| What | Price | Where it's defined |
 |---|---|---|
-| Neon Blast (`geometry_wars`) | Most polished arcade game (pack v35); trailer-friendly | none |
-| Ink Ninja (`ink_ninja`) | Featured; missions, secrets, night stages | desc, Skull badge |
-| Beached (`wilson`) | Nothing like it on the store: castaway life on the real clock, daily return | none |
-| Bridge Master (`bridge_master`) | Physics puzzle, broad audience, levels | per-level fail count |
-| Water Flow (`water_flow`) | 66 levels, broad audience, "water puzzle" searches | none |
+| Hub, all games | $4.99/month; Play offer: 7-day free trial, then $2.99 for the first 3 months | `config.gd` `STORE_*`, `docs/BILLING.md` (unchanged) |
+| One paid game inside the hub | $1/month (our 3-day trial) | same (unchanged) |
+| **Standalone app** | **$1.99/month** | new: one subscription product per standalone app |
 
-**Wave 2** (search-volume funnels, or still has gaps)
+- Why someone switches: "this game alone $1.99/month, **or every game for $2.99**" (intro), then $4.99 for 150+.
+- A game is cheaper inside the hub ($1) than as a standalone ($1.99). That's on purpose: it
+  also pulls people to the hub.
+- A Play subscription only works inside the app that sold it. **Supabase entitlements bridge
+  it:** a hub subscriber who signs in to a standalone gets it unlocked. So "subscribe to the hub,
+  get this game too" is true. It needs sign-in in the standalone.
+- Billing is not live: `feature/launch-billing` is not merged. Paid standalones depend on it.
+- When this is built: new product ids go in `config.gd` + `docs/BILLING.md` + `_shared/store.ts`
+  (`hub.py check` keeps them in step), and STANDARDS gets the standalone rule in the same commit.
 
-| Game (id) | Why | Gaps |
+## 2. Which games (owner's list, 2026-12-15)
+
+Gaps = `python tools/hub.py todo <id>` on 2026-12-15. **None is phone-tested.**
+
+**Wave 1**: our own ideas, or games nobody owns (chess, poker, pipe puzzles).
+
+| Game (id) | Gaps | Notes |
 |---|---|---|
-| Voodoo IQ (`voodoo_iq`) | "IQ test" is a huge search; the hub's one priced game ($1.99 plan) | Landing, Skull, sounds, cloud save, desc; store text must not claim a certified IQ |
-| Sudoku (`sudoku`) | Keyword magnet, crowded market, cheap to ship | none |
-| Chess (`chess`) | Keyword magnet; puzzles + Daily games | none (chess_daily SQL not run) |
-| Evolution (`evolution`) | Original | sounds, cloud save, desc |
-| Stonewater (`wolf_pack`) | Open-world 3D wolves, strong screenshots | Skull, cloud save, desc; 3D size and phone speed unknown |
+| Ink Ninja (`ink_ninja`) | desc, Skull badge | achievements pay 2140 pts (cap 1000) |
+| Beached (`wilson`) | none | real-clock castaway sim |
+| Wire Up (`pipe_flow`) | sounds, per-level fail count, desc, Skull badge | |
+| Chess (`chess`) | none | `chess_daily` SQL not run (Daily games) |
+| Poker (`video_poker`) | cloud save, desc | Play "simulated gambling": declare it, rating likely Teen / PEGI 12+; no real money, no buying chips (already so) |
+| Camera Hunter (`hue_hunt`) | none | CAMERA permission + Data Safety; check no picture leaves the phone; torch needs native code (not built) |
+| Stonewater (`wolf_pack`) | Skull, cloud save, desc | 3D: app size and phone speed unknown |
 
-**Not as standalones**: party / Truth or Dare (drinking-game history, Families policy); casino games
-(Video Poker, Blackjack: "simulated gambling" rating; the Casino split in `docs/claude/poker-revamp.md`
-is a separate decision); Turned (bar setting, first slice only); Camera Hunter (camera permission);
-dev-category games (DEATH, Beached 2); anything whose title is someone's trademark
-(the `wordle` id, Geometry Wars: only the Neon Blast name ever shows).
+**Wave 2**: modelled on a specific known game (owner, 2026-12-15). Before listing, each gets an
+IP review (`docs/IP_AUDIT.md`): rules and genre are free to use; names, art, level layouts, the
+other game's look and lists (e.g. alchemy recipes) are not.
 
-**Hard rule from Play policy**: no clones. Google's spam / repetitive-content policy can suspend
-the whole developer account (and the hub with it) for many near-identical template apps. A few
-distinct, complete games; never "one app per game".
+| Game (id) | Gaps | Notes |
+|---|---|---|
+| Neon Blast (`geometry_wars`) | none | only "Neon Blast" may show anywhere (the id is a trademark); package id from the title |
+| Water Flow (`water_flow`) | none | |
+| Bridge Master (`bridge_master`) | per-level fail count | |
+| Creation (`creation`) | sounds, cloud save, desc | check its recipe list is ours |
+| Evolution (`evolution`) | sounds, cloud save, desc | |
+| DEATH (`death`) | dev category, M0-M2 only | once complete |
 
-**Every one is not phone-tested.** A standalone faces store review and fresh players with no hub
-around it: phone-test each on the A52 before its closed test.
+**Later**: Thrust (`hover_duel`, gap: desc) after online multiplayer is added.
 
-## 2. How each standalone draws players to the hub
+14 apps in all. That's fine under Play's spam / repetitive-content policy because every one is a
+different game. It is still the ceiling: never template-clone apps, the whole account (hub
+included) is at stake.
 
-1. **Landing "← Hub" becomes "More games"** (N1 keeps its place): opens the hub if installed
-   (deep link to this game's spot), else the hub's Play page with an install referrer
-   (`utm_source=<id>`) so we can see which standalone brings players.
-2. **One gentle card at a natural stop** (after a win or a finished day, max once a session, never
-   mid-play): "Liked this? N more games free, no ads: Get the hub". N from the manifest.
-   Not an ad (our own app, no ad network), so the no-ads rule holds.
-3. **Progress follows the player**: same Supabase account and CloudSave keys as the hub; sign in in
-   the hub and your Beached island / Ink Ninja missions are already there. Same leaderboards
-   ("top players across Viral").
-4. **Sister-game shelf** on the Options/Credits screen: 3-4 hub game tiles that open the hub.
-5. **Store pages**: title "<Game> by Viral" (from `Brand`), first line of the description
-   "Part of <hub>: N free games, no ads". Same icon frame on every app so the developer page reads as
-   one family; Play's "More by Viral" row does the rest.
-6. **No rewards for installing the hub** (Play restricts incentivised installs). Skins stay free.
-7. Each standalone takes its own keywords (sudoku, IQ test, castaway survival...) the hub listing
-   can't rank for: that's the main reason to do this.
+**Before each one's closed test:** close its gaps, phone-test on the A52; a standalone player sees
+the game cold, with no hub around it.
 
-## 3. What has to change
+## 3. How each standalone pushes players to the hub
 
-**Build (APK-side, one-time)**
-- A `solo` mode: feature tag `solo_<id>` per standalone preset; `run/main_scene.solo_<id>` (like
-  the existing `trace_dev`) boots a small `solo_boot` scene: brand intro → the game's Landing.
-  No hub home, browser, profile, friends, store.
-- `Config.SOLO_GAME` (read from the feature tag) so the kit knows: `home_kit.gd go_hub()` and
-  `ui.gd` / `settings_drawer.gd` hub links go to "More games" instead of `hub.tscn`.
-- Game bundled in the app (like the PC/web presets: game folder + shared kit + its media tiers);
-  no pack download. Updates go through Play. This also stays clear of Play's rule on downloading
-  code, which the hub's pack system has to keep in mind anyway.
-- `hub.py`: a `STANDALONE` table (id → package id, app name, version code), `sync` writes one
-  preset each, `hub.py solo <id>` builds the signed `.aab`, `check` lints the table. Version codes
-  per standalone, separate from the hub's `BUILD_NUMBER`.
-- Target API 36 (Play's rule since 2026-08-31): check what Godot 4.7.2's Android template sets.
-  Strip unused permissions (INTERNET stays only if sign-in/leaderboards are in).
-- Sign-in: Supabase OAuth redirect + Google sign-in need each new package id (and its SHA-1)
-  registered; deep-link scheme per app.
+1. **Landing "← Hub" becomes "More games"** (same place, N1): opens the hub if installed, else
+   the hub's Play page with an install referrer (`utm_source=<id>`) to see which app brings players.
+2. **The trial-end / paywall screen** shows both prices side by side: $1.99 this game, or the hub
+   (7 days free, $2.99 for 3 months, 150+ games).
+3. **One gentle card at a natural stop** (after a win or a finished day, max once a session, never
+   mid-play): "N more games, no ads: Get the hub". Our own app, no ad network: no-ads rule holds.
+4. **Progress follows the player**: same Supabase account, CloudSave keys and leaderboards as the
+   hub. Install the hub, sign in, your save is already there.
+5. **Sister-game shelf** in Options/Credits: a few hub-only game tiles that open the hub.
+6. **Store pages**: "<Game> by Viral" (names from `Brand`), first line "Part of <hub>: 150+ games,
+   no ads"; same icon frame on every app so the developer page reads as one family.
+7. **No reward for installing the hub** (Play restricts incentivised installs).
+8. Each standalone ranks for its own keywords (chess, poker, castaway survival...) the hub can't.
 
-**Per game**
-- Close its `hub.py todo` gaps (table above); standalone players see the game cold.
-- Icon 512, adaptive icon layers, feature graphic 1024×500, 4-8 screenshots, EN+ES store text
-  (owner approves store-listing text), privacy policy section, Data Safety answers (Supabase
-  account, leaderboards), IARC rating.
-- Credits screen from `media/CREDITS.json` (licences already recorded).
+## 4. What has to change (when planning ends)
 
-**Account / timing**
-- DUNS → organization account. Check before it lands: whether the hub app (`com.viral.gamehub`) moves
-  to it by Play's app transfer (package id kept) or the personal account stays.
-- If the apps stay on the personal account, each new app needs its own closed test: **12 testers
-  opted in for 14 days**. One Google Group of testers can join every app at once, so all wave-1
-  closed tests can run in parallel while we wait for DUNS. Organization accounts are reported to
-  be exempt (not confirmed on Google's page).
+**Build (APK-side, once for all standalones)**
+- `solo` flavor: feature tag `solo_<id>` per preset; `run/main_scene.solo_<id>` (like `trace_dev`)
+  boots a small brand intro → the game's Landing. No hub home, browser, profile, friends.
+- `Config.SOLO_GAME` from the feature tag: `home_kit.gd go_hub()`, `ui.gd`, `settings_drawer.gd`
+  send "More games" to the hub instead of `hub.tscn`.
+- Game bundled in the app (like the PC/web presets: game folder + shared kit + its media tiers); no
+  pack download; updates through Play.
+- Store in solo mode: one product `solo_<id>_monthly`, trial, the side-by-side hub offer, entitlement
+  check against Supabase for hub subscribers.
+- `hub.py`: `STANDALONE` table (id → package id, app name, version code); `sync` writes the presets;
+  `hub.py solo <id>` builds the signed `.aab`; `check` lints it.
+- Target API 36 (Play rule since 2026-08-31): check Godot 4.7.2's template. Only the permissions
+  each app uses (INTERNET for sign-in/billing; CAMERA for Camera Hunter).
+- Sign-in: each new package id (+ SHA-1) registered for Google sign-in and the Supabase redirect.
 
-## 4. Open decisions (owner)
-1. Package ids: permanent once uploaded. Proposal `com.viral.<name>` (e.g. `com.viral.neonblast`),
-   next to the hub's `com.viral.gamehub`. (The release skill says `com.viralgamehub.<name>`: pick one.)
-2. Wave 1 list as above?
-3. Standalones: sign-in + cloud save + leaderboards in (stronger hub link, needs INTERNET and
-   Data Safety "account data"), or fully offline?
-4. Personal account closed tests now, or wait for the organization account?
+**Per game**: gaps above; 512 icon + adaptive layers, 1024×500 feature graphic, 4-8 screenshots,
+EN+ES store text (owner approves), privacy policy section, Data Safety, IARC rating, credits screen
+from `media/CREDITS.json`.
 
-## Order of work once agreed
-1. `solo` boot + kit "More games" + `hub.py solo` (APK-side; one app release later carries the kit change).
-2. First standalone end to end: Water Flow or Neon Blast (fewest gaps), internal test on the A52.
-3. Remaining wave 1, store assets, closed tests.
+**Account / timing**: personal account → each app: closed test, 12 testers opted in 14 days. One
+Google Group joins every app, so all clocks run at once. When DUNS comes, Play's app transfer moves
+apps to the organization account, keeping package ids.
+
+## 5. Still open (owner)
+1. Package ids (permanent): proposal `com.viral.<name>` (`com.viral.neonblast`), beside
+   `com.viral.gamehub`. The release skill says `com.viralgamehub.<name>`: pick one.
+2. Standalone trial: 3 days like paid hub games, or 7 like the hub?
+3. Thrust multiplayer: its own planning task.
+4. Which wave-1 game goes first (proposal: Beached or Chess, fewest gaps).
+5. What's free forever in a standalone after the trial (nothing, or first levels)?
