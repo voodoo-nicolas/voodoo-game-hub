@@ -1,0 +1,707 @@
+extends Control
+
+## The Runner 2 on foot: the captain walks a place built in 3D from a small text map (runner2_levels.gd)
+## with the owner's sci-fi kits (games/runner2/models, baked by tools/runner2_bake.gd): the ship's decks,
+## a space port's concourse, and the fights aboard wrecks and stations.
+## The stick (or WASD / arrows) walks; near something usable its chip lights up: A, Enter or a tap uses it
+## (`used(id)`). In a fight (`fight` = true): hold A to shoot the nearest enemy in sight, B rolls clear
+## (no damage while rolling), green packs heal; `fight_over(won, info)` ends it.
+## Collision is the grid itself (walls and props block a cell): no physics bodies.
+## The camera follows from above and behind, looking north; the near (south) walls are left out so
+## nothing hides the captain.
+
+signal used(id: String)
+signal fight_over(won: bool, info: Dictionary)
+
+const Space = preload("res://scripts/games/runner2/runner2_space.gd")
+const Levels = preload("res://scripts/games/runner2/runner2_levels.gd")
+const UI = preload("res://scripts/games/runner2/runner2_ui.gd")
+const MODELS := "res://games/runner2/models/"
+const CELL := 4.0
+const TALL := 1.75               # a Terran's height
+const SPEED := 5.6
+const SKINS := [Color(0.93, 0.74, 0.6), Color(0.8, 0.58, 0.42), Color(0.62, 0.43, 0.3), Color(0.42, 0.28, 0.2), Color(0.96, 0.8, 0.68)]
+const REACH := 3.4               # how near "usable" is
+const CAM_OFF := Vector3(0.0, 7.4, 9.6)
+const CAM_AIM := Vector3(0.0, 1.0, -3.4)   # the camera looks a little ahead of the captain
+const ENEMIES := {
+	"robot": {"model": "Robot", "tall": 2.0, "hp": 46, "speed": 2.6, "range": 11.0, "dmg": 7, "cool": 1.3, "col": Color(1.0, 0.45, 0.2)},
+	"drone": {"model": "Ess_Enemy_EyeDrone", "tall": 1.1, "hp": 26, "speed": 3.6, "range": 9.0, "dmg": 5, "cool": 0.9, "col": Color(1.0, 0.25, 0.3), "fly": 1.5},
+	"alien": {"model": "Alien", "tall": 2.0, "hp": 60, "speed": 4.4, "range": 1.7, "dmg": 11, "cool": 0.9, "col": Color(0.5, 1.0, 0.3)},
+}
+
+var game: Control
+var engine = null
+var pad: Control = null
+var level: Dictionary = Levels.SHIP
+var fight := false
+var gun := 12.0                  # damage per shot
+var hp := 100.0
+var hp_max := 100.0
+var paused := false              # a page is open over the walk
+var sector := "cradle_reach"
+var hero_model := "Soldier_Male"
+
+var _vp: SubViewport
+var _root: Node3D
+var _cam: Camera3D
+var _map: Array = []
+var _blocked := {}               # Vector2i -> true
+var _hero: Node3D
+var _hero_anim: AnimationPlayer
+var _hero_now := ""
+var _pos := Vector3.ZERO
+var _yaw := 0.0
+var _uses: Array = []            # {id, pos, chip}
+var _near := -1
+var _walkers: Array = []         # {node, anim, pos, goal, wait}
+var _foes: Array = []
+var _packs: Array = []           # {node, pos}
+var _beams: Array = []           # {mi, t}
+var _fire_cd := 0.0
+var _roll := 0.0
+var _roll_dir := Vector3.ZERO
+var _hurt := 0.0
+var _done := false
+var _t := 0.0
+var _chips: Control
+var _kills := 0
+var _lamps: Array = []
+static var _anims: AnimationLibrary = null
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vp = Space.viewport(self)
+	_root = Node3D.new()
+	_vp.add_child(_root)
+	var we := Space.environment(sector)
+	var dark: bool = level.get("dark", false)
+	we.environment.ambient_light_color = Color(level.glow).lerp(Color(0.75, 0.82, 1.0), 0.65)
+	we.environment.ambient_light_energy = 0.42 if dark else 0.62
+	we.environment.glow_intensity = 0.9
+	we.environment.glow_bloom = 0.12
+	we.environment.adjustment_enabled = true
+	we.environment.adjustment_contrast = 1.08
+	we.environment.adjustment_saturation = 1.12
+	_root.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-58, 28, 0)
+	sun.light_energy = 0.4 if dark else 0.7
+	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun.shadow_enabled = not Space._old_adreno()
+	sun.directional_shadow_max_distance = 60.0
+	_root.add_child(sun)
+	_cam = Camera3D.new()
+	_cam.fov = 58.0
+	_cam.far = 400.0
+	_root.add_child(_cam)
+	_chips = Control.new()
+	_chips.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_chips)
+	_build()
+	_cam.position = _pos + CAM_OFF
+	_cam.look_at(_pos + CAM_AIM)
+	var hud := _Hud.new()
+	hud.view = self
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hud)
+	# arriving: the picture fades up from black
+	var fade := ColorRect.new()
+	fade.color = Color.BLACK
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(fade)
+	var tw := create_tween()
+	tw.tween_property(fade, "color:a", 0.0, 0.45)
+	tw.tween_callback(fade.queue_free)
+
+# ================================================================ models
+
+static func has_models() -> bool:
+	return ResourceLoader.exists(MODELS + "folk_anims.res")
+
+static func _inst(name: String) -> Node3D:
+	var path := MODELS + name + ".scn"
+	if not ResourceLoader.exists(path):
+		return null
+	return (load(path) as PackedScene).instantiate() as Node3D
+
+## A kit model fitted to `size` metres (its longest ground side, or its height with `tall`), standing on
+## y = 0 and centred. A missing model becomes a plain box, so a place is never empty.
+static func fit(name: String, size: float, tall: bool = false, flat: bool = false) -> Node3D:
+	var holder := Node3D.new()
+	var n := _inst(name)
+	if n == null:
+		var mi := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(size, 0.1 if flat else size * 0.6, size) * (1.0 if flat else 0.6)
+		mi.mesh = bx
+		mi.position.y = bx.size.y / 2.0 - (bx.size.y if flat else 0.0)
+		mi.material_override = Space._metal(Color(0.32, 0.36, 0.42))
+		holder.add_child(mi)
+		return holder
+	var box: AABB = n.get_meta("aabb", AABB(Vector3(-0.5, 0, -0.5), Vector3.ONE))
+	var c := box.get_center()
+	if flat:
+		# a floor tile: stretched to the cell, its top at y = 0
+		var kx := size / maxf(box.size.x, 0.01)
+		var kz := size / maxf(box.size.z, 0.01)
+		n.scale = Vector3(kx, (kx + kz) * 0.5, kz)
+		n.position = Vector3(-c.x * kx, -box.end.y * n.scale.y, -c.z * kz)
+		holder.add_child(n)
+		return holder
+	var k := size / maxf(box.size.y if tall else maxf(box.size.x, box.size.z), 0.01)
+	n.scale = Vector3.ONE * k
+	n.position = Vector3(-c.x, -box.position.y, -c.z) * k
+	holder.add_child(n)
+	return holder
+
+## A wall piece as the kit made it: 4 m long, standing on the WEST edge of a cell centred on the origin,
+## its face turned east into the room. Turn the holder about Y for the other edges.
+static func wall(name: String) -> Node3D:
+	var holder := Node3D.new()
+	var n := _inst(name)
+	if n == null:
+		var mi := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(0.3, 3.0, CELL)
+		mi.mesh = bx
+		mi.position = Vector3(-CELL / 2.0 - 0.15, 1.5, 0)
+		mi.material_override = Space._metal(Color(0.26, 0.3, 0.36))
+		holder.add_child(mi)
+		return holder
+	holder.add_child(n)
+	return holder
+
+## A Terran: the model at human height with the shared animations. Returns [node, AnimationPlayer].
+static func person(model: String, tall: float = TALL) -> Array:
+	var holder := fit(model, tall, true)
+	var ap: AnimationPlayer = null
+	# the pack's people all come with one near-black skin: give each model a skin tone of its own
+	for mi in holder.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for si in (mesh.get_surface_count() if mesh != null else 0):
+			var m := mesh.surface_get_material(si) as BaseMaterial3D
+			if m != null and m.resource_name == "Skin" and m.albedo_color.v < 0.25:
+				var skin := m.duplicate() as BaseMaterial3D
+				skin.albedo_color = SKINS[absi(hash(model)) % SKINS.size()]
+				skin.roughness = 0.75
+				(mi as MeshInstance3D).set_surface_override_material(si, skin)
+	if holder.get_child_count() > 0 and holder.get_child(0).find_child("Skeleton3D", true, false) != null:
+		if _anims == null and ResourceLoader.exists(MODELS + "folk_anims.res"):
+			_anims = load(MODELS + "folk_anims.res")
+		if _anims != null:
+			ap = AnimationPlayer.new()
+			holder.get_child(0).add_child(ap)
+			ap.add_animation_library("", _anims)
+			ap.playback_default_blend_time = 0.14
+			ap.play("idle")
+	return [holder, ap]
+
+static func _play(ap: AnimationPlayer, anim: String, speed: float = 1.0) -> void:
+	if ap == null or not ap.has_animation(anim):
+		return
+	if ap.current_animation != anim:
+		ap.play(anim)
+	ap.speed_scale = speed
+
+# ================================================================ building the place
+
+func _cell_pos(x: int, y: int) -> Vector3:
+	return Vector3((x + 0.5) * CELL, 0.0, (y + 0.5) * CELL)
+
+func _ch(x: int, y: int) -> String:
+	if y < 0 or y >= _map.size() or x < 0 or x >= String(_map[y]).length():
+		return "#"
+	return String(_map[y])[x]
+
+func _open(x: int, y: int) -> bool:
+	return _ch(x, y) != "#"
+
+func _lamp(at: Vector3, col: Color, rng: float = 9.0, energy: float = 2.2) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = rng
+	l.position = at
+	l.shadow_enabled = false
+	_root.add_child(l)
+	_lamps.append([l, energy, randf() * TAU])
+
+func _build() -> void:
+	_map = level.map
+	var legend: Dictionary = level.legend
+	var walls: Array = level.walls
+	var wi := 0
+	for y in _map.size():
+		for x in String(_map[y]).length():
+			var ch := _ch(x, y)
+			if ch == "#":
+				continue
+			var at := _cell_pos(x, y)
+			var fl := fit(str(level.floor), CELL, false, true)
+			fl.position = at
+			_root.add_child(fl)
+			# walls on the far and side edges (the near edge stays open for the camera)
+			for edge in [[0, -1, -PI / 2.0], [-1, 0, 0.0], [1, 0, PI]]:
+				if not _open(x + int(edge[0]), y + int(edge[1])):
+					var w := wall(str(walls[wi % walls.size()]))
+					wi += 1
+					w.position = at
+					w.rotation.y = float(edge[2])
+					_root.add_child(w)
+			if ch == "@":
+				_pos = at
+			elif legend.has(ch):
+				_place(ch, legend[ch], at, Vector2i(x, y))
+	# a soft lamp every few cells so no corner is black
+	for y in range(1, _map.size(), 3):
+		for x in range(2, String(_map[y]).length(), 4):
+			if _open(x, y):
+				_lamp(_cell_pos(x, y) + Vector3(0, 3.4, 0), Color(level.glow), 11.0, 1.1 if level.get("dark", false) else 1.6)
+	var p := person(hero_model)
+	_hero = p[0]
+	_hero_anim = p[1]
+	_hero.position = _pos
+	_root.add_child(_hero)
+	if not fight:
+		_add_walkers()
+
+func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
+	if d.has("enemy"):
+		if fight:
+			_add_foe(str(d.enemy), at)
+		return
+	if d.has("need") and not _has_service(str(d.need)):
+		return
+	var node: Node3D
+	if str(d.get("prop", "")) == "@ship":
+		node = Node3D.new()
+		var ship: Node3D = Space.player_ship(engine) if engine != null else Space.ship("Striker", 4.0)
+		ship.scale = Vector3.ONE * (float(d.size) / 4.0)
+		ship.position.y = 2.6
+		ship.rotation.y = PI
+		node.add_child(ship)
+		for dx in [-1, 0, 1]:
+			_blocked[cell + Vector2i(dx, 0)] = true
+	else:
+		node = fit(str(d.prop), float(d.size), d.get("tall", false))
+	node.position = at
+	node.rotation.y = deg_to_rad(float(d.get("turn", 0.0)))
+	_root.add_child(node)
+	if d.get("block", true):
+		_blocked[cell] = true
+	if d.has("light"):
+		_lamp(at + Vector3(0, 2.6, 0.6), d.light, 8.0, 2.6)
+	if d.has("pickup"):
+		_packs.append({"node": node, "pos": at})
+		return
+	if d.has("npc") and not fight:
+		var p := person(str(d.npc))
+		var who: Node3D = p[0]
+		# the keeper stands on the open side of the counter, facing the room
+		var side := Vector3(0, 0, 1.9)
+		if not _open(cell.x, cell.y + 1) or absf(float(d.get("turn", 0.0))) > 1.0:
+			side = Vector3(1.9 if float(d.get("turn", 0.0)) > 0.0 else -1.9, 0, 0.6)
+		who.position = at + side
+		who.rotation.y = atan2(-side.x, -side.z) + PI
+		_root.add_child(who)
+	if d.has("use"):
+		var id := str(d.use)
+		var info: Array = Levels.USES.get(id, ["•", id])
+		var chip := Button.new()
+		chip.text = "%s  %s" % [info[0], UI.tr_s(str(info[1]))]
+		chip.focus_mode = Control.FOCUS_NONE
+		chip.add_theme_font_size_override("font_size", 20)
+		chip.custom_minimum_size = Vector2(0, 52)
+		UI.style(chip, UI.c("accent"))
+		chip.pressed.connect(_chip_pressed.bind(_uses.size()))
+		_chips.add_child(chip)
+		_uses.append({"id": id, "pos": at, "chip": chip})
+
+func _has_service(s: String) -> bool:
+	if engine == null:
+		return true
+	if s == "_crew":
+		return game != null and game.has_method("crew_here") and game.crew_here()
+	if s == "front":
+		return engine.has_service("front") and engine.flags.has("black_market")
+	return engine.has_service(s)
+
+func _add_walkers() -> void:
+	if level != Levels.PORT:
+		return
+	var models := ["Casual_Male", "Casual2_Female", "Worker_Male", "Suit_Female", "Doctor_Male_Young", "BlueSoldier_Male"]
+	for i in 5:
+		var p := person(models[i % models.size()])
+		var at := _random_floor()
+		(p[0] as Node3D).position = at
+		_root.add_child(p[0])
+		_walkers.append({"node": p[0], "anim": p[1], "pos": at, "goal": at, "wait": randf() * 3.0})
+
+func _random_floor() -> Vector3:
+	for i in 40:
+		var y := randi() % _map.size()
+		var x := randi() % String(_map[y]).length()
+		if _open(x, y) and not _blocked.has(Vector2i(x, y)):
+			return _cell_pos(x, y)
+	return _pos
+
+# ================================================================ moving
+
+func _free_at(p: Vector3, r: float = 0.55) -> bool:
+	for o in [Vector2(-r, -r), Vector2(r, -r), Vector2(-r, r), Vector2(r, r)]:
+		var c := Vector2i(int(floor((p.x + o.x) / CELL)), int(floor((p.z + o.y) / CELL)))
+		if not _open(c.x, c.y) or _blocked.has(c):
+			return false
+	return true
+
+func _slide(from: Vector3, step: Vector3, r: float = 0.55) -> Vector3:
+	var to := from + step
+	if _free_at(to, r):
+		return to
+	if _free_at(from + Vector3(step.x, 0, 0), r):
+		return from + Vector3(step.x, 0, 0)
+	if _free_at(from + Vector3(0, 0, step.z), r):
+		return from + Vector3(0, 0, step.z)
+	return from
+
+func _sight(a: Vector3, b: Vector3) -> bool:
+	var n := int(a.distance_to(b) / 1.0) + 1
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / float(n))
+		if not _open(int(floor(p.x / CELL)), int(floor(p.z / CELL))):
+			return false
+	return true
+
+func _stick() -> Vector2:
+	if pad != null and is_instance_valid(pad) and pad.visible:
+		var v: Vector2 = pad.get_vector("move")
+		if v.length() > 0.05:
+			return v
+	var k := Vector2.ZERO
+	if InputMap.has_action("pad_move_left"):
+		k = Input.get_vector("pad_move_left", "pad_move_right", "pad_move_up", "pad_move_down")
+	if k.length() < 0.05:
+		k = Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
+	return k.limit_length(1.0)
+
+func _fire_held() -> bool:
+	if pad != null and is_instance_valid(pad) and pad.visible and pad.is_down("a"):
+		return true
+	if InputMap.has_action("pad_a") and Input.is_action_pressed("pad_a"):
+		return true
+	return Input.is_key_pressed(KEY_SPACE)
+
+func _process(dt: float) -> void:
+	if paused or _done and not fight:
+		return
+	_t += dt
+	for l in _lamps:
+		(l[0] as OmniLight3D).light_energy = float(l[1]) * (0.92 + 0.08 * sin(_t * 2.3 + float(l[2])))
+	var move := _stick() if hp > 0.0 else Vector2.ZERO
+	var step := Vector3(move.x, 0, move.y) * SPEED * dt
+	if _roll > 0.0:
+		_roll -= dt
+		step = _roll_dir * SPEED * 2.3 * dt
+	if step.length() > 0.0005:
+		_pos = _slide(_pos, step)
+		_yaw = lerp_angle(_yaw, atan2(step.x, step.z), clampf(dt * 14.0, 0.0, 1.0))
+	_hero.position = _pos
+	_hero.rotation.y = _yaw
+	var anim := "idle"
+	if hp <= 0.0:
+		anim = "death"
+	elif _roll > 0.0:
+		anim = "roll"
+	elif move.length() > 0.1:
+		anim = "run"
+	if fight and hp > 0.0:
+		_fight_tick(dt, move.length() > 0.1)
+		if _fire_held() and _roll <= 0.0 and move.length() <= 0.1:
+			anim = "shoot"
+	if anim != _hero_now:
+		_hero_now = anim
+		_play(_hero_anim, anim, 1.25 if anim == "run" else 1.0)
+	for w in _walkers:
+		_walker_tick(w, dt)
+	for i in range(_beams.size() - 1, -1, -1):
+		var b: Dictionary = _beams[i]
+		b.t -= dt
+		(b.mi as MeshInstance3D).transparency = clampf(1.0 - float(b.t) / 0.12, 0.0, 1.0)
+		if float(b.t) <= 0.0:
+			(b.mi as Node).queue_free()
+			_beams.remove_at(i)
+	_hurt = maxf(0.0, _hurt - dt)
+	var want := _pos + CAM_OFF
+	_cam.position = _cam.position.lerp(want, clampf(dt * 6.0, 0.0, 1.0))
+	_cam.look_at(_cam.position - CAM_OFF + CAM_AIM)
+	_update_chips()
+
+func _walker_tick(w: Dictionary, dt: float) -> void:
+	var node: Node3D = w.node
+	if float(w.wait) > 0.0:
+		w.wait = float(w.wait) - dt
+		_play(w.anim, "idle")
+		if float(w.wait) <= 0.0:
+			w.goal = _random_floor()
+		return
+	var to: Vector3 = (w.goal as Vector3) - (w.pos as Vector3)
+	if to.length() < 0.4:
+		w.wait = 1.5 + randf() * 4.0
+		return
+	var step := to.normalized() * 1.7 * dt
+	var np := _slide(w.pos, step, 0.4)
+	if np.distance_to(w.pos) < step.length() * 0.3:
+		w.wait = 0.6 + randf()
+	w.pos = np
+	node.position = np
+	node.rotation.y = lerp_angle(node.rotation.y, atan2(step.x, step.z), clampf(dt * 8.0, 0.0, 1.0))
+	_play(w.anim, "walk")
+
+# ================================================================ using things
+
+func _update_chips() -> void:
+	_near = -1
+	var best := REACH
+	for i in _uses.size():
+		var d: float = (_uses[i].pos as Vector3).distance_to(_pos)
+		if d < best:
+			best = d
+			_near = i
+	for i in _uses.size():
+		var u: Dictionary = _uses[i]
+		var chip: Button = u.chip
+		var p: Vector3 = (u.pos as Vector3) + Vector3(0, 3.1, 0)
+		if _cam.is_position_behind(p) or fight:
+			chip.visible = false
+			continue
+		chip.visible = true
+		var on := i == _near
+		chip.modulate = Color(1, 1, 1, 1.0 if on else 0.72)
+		chip.scale = Vector2.ONE * (1.12 + 0.04 * sin(_t * 5.0) if on else 0.86)
+		chip.pivot_offset = chip.size / 2.0
+		var s := _cam.unproject_position(p)
+		if s.x < 40.0 or s.x > size.x - 40.0 or s.y < 40.0 or s.y > size.y - 20.0:
+			chip.visible = false          # off the picture: no sign stuck to the screen's edge
+			continue
+		chip.position = (s - chip.size / 2.0).clamp(Vector2(8, 60), size - chip.size - Vector2(8, 8))
+		chip.z_index = 1 if on else 0
+
+func near_id() -> String:
+	return str(_uses[_near].id) if _near >= 0 and not fight else ""
+
+func near_name() -> String:
+	var id := near_id()
+	return UI.tr_s(str(Levels.USES.get(id, ["", ""])[1])) if id != "" else ""
+
+func use_near() -> void:
+	if _near >= 0 and not fight and not paused:
+		used.emit(str(_uses[_near].id))
+
+func _chip_pressed(i: int) -> void:
+	if paused or fight or i >= _uses.size():
+		return
+	# a far chip walks nowhere: only the lit one (in reach) opens; a tap on another says how
+	if i == _near:
+		used.emit(str(_uses[i].id))
+	else:
+		_pulse(_uses[i].chip)
+
+func _pulse(c: Control) -> void:
+	var tw := c.create_tween()
+	tw.tween_property(c, "modulate", Color(1.6, 1.6, 1.6, 1.0), 0.08)
+	tw.tween_property(c, "modulate", Color(1, 1, 1, 0.72), 0.2)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if paused or not is_visible_in_tree():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ENTER or event.keycode == KEY_E:
+			use_near()
+		elif event.keycode == KEY_SHIFT:
+			roll()
+
+# ================================================================ fights
+
+func _add_foe(kind: String, at: Vector3) -> void:
+	var k: Dictionary = ENEMIES[kind]
+	var holder := fit(str(k.model), float(k.tall), true)
+	holder.position = at + Vector3(0, float(k.get("fly", 0.0)), 0)
+	_root.add_child(holder)
+	var ap: AnimationPlayer = holder.find_child("AnimationPlayer", true, false)
+	var walk := ""
+	var idle := ""
+	if ap != null:
+		for a in ap.get_animation_list():
+			var low := String(a).to_lower()
+			if walk == "" and (low.contains("walk") or low.contains("run")):
+				walk = a
+			if idle == "" and low.contains("idle"):
+				idle = a
+		for a in [walk, idle]:
+			if a != "":
+				ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	var eye := OmniLight3D.new()
+	eye.light_color = k.col
+	eye.light_energy = 0.8
+	eye.omni_range = 5.0
+	eye.position.y = float(k.tall) + 1.4
+	holder.add_child(eye)
+	_foes.append({"kind": kind, "node": holder, "anim": ap, "walk": walk, "idle": idle, "pos": at, "hp": float(k.hp),
+		"cd": 1.0 + randf(), "alive": true, "awake": false})
+
+func foes_left() -> int:
+	var n := 0
+	for f in _foes:
+		if f.alive:
+			n += 1
+	return n
+
+func _beam(a: Vector3, b: Vector3, col: Color, w: float = 0.07) -> void:
+	var mi := Space.beam(col)
+	_root.add_child(mi)
+	Space.place_beam(mi, a, b, w, 1.0)
+	_beams.append({"mi": mi, "t": 0.12})
+
+func _fight_tick(dt: float, moving: bool) -> void:
+	_fire_cd -= dt
+	# the captain's gun: the nearest enemy in sight
+	if _fire_held() and _fire_cd <= 0.0 and _roll <= 0.0:
+		var best := -1
+		var bd := 18.0
+		for i in _foes.size():
+			var f: Dictionary = _foes[i]
+			var d: float = (f.pos as Vector3).distance_to(_pos)
+			if f.alive and d < bd and _sight(_pos, f.pos):
+				bd = d
+				best = i
+		_fire_cd = 0.24
+		var muzzle := _pos + Vector3(0, 1.25, 0)
+		if best >= 0:
+			var f: Dictionary = _foes[best]
+			var tgt: Vector3 = (f.node as Node3D).position + Vector3(0, float(ENEMIES[f.kind].tall) * 0.55, 0)
+			_yaw = atan2(tgt.x - _pos.x, tgt.z - _pos.z)
+			_beam(muzzle, tgt, Color(0.4, 0.9, 1.0))
+			var hit := randf() < (0.72 if moving else 0.9)
+			if hit:
+				f.hp = float(f.hp) - gun
+				for g in _foes:
+					g.awake = true   # a shot wakes the whole deck
+				Space.explode(_root, tgt, 0.35, Color(0.5, 0.9, 1.0))
+				if float(f.hp) <= 0.0:
+					_kill(f)
+			if game != null:
+				game._sfx_lib("scifi/laser_small")
+		else:
+			var fwd := Vector3(sin(_yaw), 0, cos(_yaw))
+			_beam(muzzle, muzzle + fwd * 14.0, Color(0.4, 0.9, 1.0, 0.6), 0.05)
+	for f in _foes:
+		if f.alive:
+			_foe_tick(f, dt)
+	for i in range(_packs.size() - 1, -1, -1):
+		var pk: Dictionary = _packs[i]
+		(pk.node as Node3D).rotation.y += dt * 2.0
+		if (pk.pos as Vector3).distance_to(_pos) < 1.4 and hp < hp_max:
+			hp = minf(hp_max, hp + 40.0)
+			(pk.node as Node).queue_free()
+			_packs.remove_at(i)
+			if game != null:
+				game._sfx("win")
+	if not _done and foes_left() == 0:
+		_end(true)
+
+func _foe_tick(f: Dictionary, dt: float) -> void:
+	var k: Dictionary = ENEMIES[f.kind]
+	var node: Node3D = f.node
+	var to: Vector3 = _pos - (f.pos as Vector3)
+	var d := to.length()
+	var sees := d < 15.0 and _sight(f.pos, _pos)
+	if sees:
+		f.awake = true
+	var moving := false
+	if f.awake and (d > float(k.range) * 0.8 or not sees):
+		var step := to.normalized() * float(k.speed) * dt
+		var np := _slide(f.pos, step, 0.5)
+		moving = np.distance_to(f.pos) > step.length() * 0.2
+		f.pos = np
+	node.position = (f.pos as Vector3) + Vector3(0, float(k.get("fly", 0.0)) + (0.15 * sin(_t * 3.0 + float(f.hp)) if k.has("fly") else 0.0), 0)
+	if f.awake:
+		node.rotation.y = lerp_angle(node.rotation.y, atan2(to.x, to.z), clampf(dt * 6.0, 0.0, 1.0))
+	if f.anim != null:
+		var want: String = f.walk if moving and str(f.walk) != "" else f.idle
+		if want != "" and (f.anim as AnimationPlayer).current_animation != want:
+			(f.anim as AnimationPlayer).play(want)
+	f.cd = float(f.cd) - dt
+	if f.awake and sees and d <= float(k.range) and float(f.cd) <= 0.0:
+		f.cd = float(k.cool) * (0.85 + randf() * 0.3)
+		var melee := float(k.range) < 3.0
+		if not melee:
+			_beam(node.position + Vector3(0, float(k.tall) * 0.6, 0), _pos + Vector3(0, 1.1, 0), k.col)
+		if _roll <= 0.0 and (melee or randf() < 0.62):
+			hp -= float(k.dmg)
+			_hurt = 0.35
+			if game != null:
+				game._sfx_lib("scifi/force_field")
+			if hp <= 0.0 and not _done:
+				hp = 0.0
+				_end(false)
+
+func _kill(f: Dictionary) -> void:
+	f.alive = false
+	_kills += 1
+	var node: Node3D = f.node
+	Space.explode(_root, node.position + Vector3(0, 1.0, 0), 1.6, ENEMIES[f.kind].col)
+	if game != null:
+		game._sfx_lib("scifi/explosion_crunch")
+	var tw := node.create_tween()
+	tw.tween_property(node, "scale", Vector3.ONE * 0.05, 0.25)
+	tw.tween_callback(node.queue_free)
+
+## B: a roll in the direction walked (or faced). No damage lands while rolling.
+func roll() -> void:
+	if not fight or _roll > 0.0 or hp <= 0.0:
+		return
+	var m := _stick()
+	_roll_dir = Vector3(m.x, 0, m.y).normalized() if m.length() > 0.1 else Vector3(sin(_yaw), 0, cos(_yaw))
+	_roll = 0.42
+
+func _end(won: bool) -> void:
+	_done = true
+	var tw := create_tween()
+	tw.tween_interval(1.1)
+	tw.tween_callback(_emit_end.bind(won))
+
+func _emit_end(won: bool) -> void:
+	fight_over.emit(won, {"kills": _kills, "hp": int(hp)})
+
+# ================================================================ the fight's HUD (hull-style bars, drawn)
+
+class _Hud extends Control:
+	var view
+
+	func _process(_dt: float) -> void:
+		if view.fight or view._hurt > 0.0:
+			queue_redraw()
+
+	func _draw() -> void:
+		if not view.fight:
+			return
+		var s := size
+		var f := get_theme_default_font()
+		if view._hurt > 0.0:
+			var a: float = view._hurt / 0.35 * 0.28
+			draw_rect(Rect2(Vector2.ZERO, Vector2(s.x, 26)), Color(1, 0.1, 0.1, a))
+			draw_rect(Rect2(Vector2(0, s.y - 26), Vector2(s.x, 26)), Color(1, 0.1, 0.1, a))
+			draw_rect(Rect2(Vector2.ZERO, Vector2(26, s.y)), Color(1, 0.1, 0.1, a))
+			draw_rect(Rect2(Vector2(s.x - 26, 0), Vector2(26, s.y)), Color(1, 0.1, 0.1, a))
+		var w := minf(360.0, s.x * 0.34)
+		var at := Vector2((s.x - w) / 2.0, 74.0)
+		draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, 24)), Color(0, 0, 0, 0.55))
+		var frac: float = clampf(view.hp / view.hp_max, 0.0, 1.0)
+		draw_rect(Rect2(at, Vector2(w * frac, 18)), UI.c("go") if frac > 0.35 else UI.c("bad"))
+		draw_string(f, at + Vector2(0, 44), "%s %d   ·   %s %d" % [UI.tr_s("Health"), int(view.hp), UI.tr_s("Hostiles"), view.foes_left()],
+			HORIZONTAL_ALIGNMENT_CENTER, w, 20, UI.c("text"))

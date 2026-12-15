@@ -1,0 +1,134 @@
+extends SceneTree
+
+## Screenshots of The Runner 2 (needs a window, not --headless):
+##   godot --path . --resolution 1280x720 --script res://tools/shot_runner2.gd -- <out_dir>
+## The Landing, creation, the port on foot, the Port desk, Market, Shipyard (two tabs), the ship's decks,
+## a fight on the cargo deck, space, the pause card. It writes the game's autosave and puts the
+## owner's real one back afterwards.
+
+const SAVE := "user://runner2_save.json"
+
+var out_dir := ""
+var game: Control
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	out_dir = args[0] if args.size() > 0 else "user://runner2_shots"
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	_run()
+
+func _shot(name: String) -> void:
+	await process_frame
+	await process_frame
+	await process_frame
+	root.get_texture().get_image().save_png(out_dir.path_join(name + ".png"))
+	print("SHOT ", name)
+
+func _wait(frames: int) -> void:
+	for i in frames:
+		await process_frame
+
+func _run() -> void:
+	var backup := FileAccess.get_file_as_string(SAVE) if FileAccess.file_exists(SAVE) else ""
+	if FileAccess.file_exists(SAVE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	await _wait(3)
+	change_scene_to_file("res://scenes/games/runner2/runner2.tscn")
+	await _wait(40)
+	game = current_scene
+	await _shot("01_landing")
+	game.home.start_mode(game.home.cfg["modes"][0])
+	await _wait(10)
+	if game.info and "overlay" in game.info and game.info.overlay and game.info.overlay.visible:
+		game.info.close()
+	var c = game.creator
+	c.cap.name = "Mira Vale"
+	c.cap.gender = "Female"
+	c._go("race")
+	await _shot("02_create_race")
+	c._go("perks")
+	c._toggle("G07")
+	c._toggle("G12")
+	c._go("summary")
+	c._finish()
+	await _wait(8)
+	game._skip_story()
+	await _wait(40)
+	var e = game.engine
+	e.clean = 9000
+	e.dirty = 1200
+	game.refresh_hud()
+	await _shot("03_port")
+	# walk towards the market corner
+	game.walk._pos = Vector3(10.0, 0, 10.0)
+	await _wait(30)
+	await _shot("04_port_market_near")
+	game.open_service("list")
+	await _wait(20)
+	await _shot("05_port_desk")
+	game.open_service("market")
+	await _wait(20)
+	await _shot("06_market")
+	game.dock._buy("water")
+	game.dock._set_qty(5)
+	game.dock._buy("food")
+	await _wait(20)
+	await _shot("07_market_bought")
+	game.open_service("shipyard")
+	await _wait(30)
+	await _shot("08_shipyard_hull")
+	for slot in ["engine", "weapons"]:
+		game.dock.set_meta("slot", slot)
+		game.dock.rebuild()
+		await _wait(12)
+		await _shot("09_shipyard_" + slot)
+	game.open_service("jobs")
+	await _wait(12)
+	await _shot("10_jobs")
+	game.close_service()
+	game._on_used("ship")
+	await _wait(40)
+	await _shot("11_ship")
+	game.walk._pos = Vector3(22.0, 0, 10.0)
+	await _wait(30)
+	await _shot("12_ship_bridge")
+	game.open_computer()
+	await _wait(10)
+	await _shot("13_computer")
+	game.close_computer()
+	game.start_fight("deck", 300, "clean")
+	await _wait(60)
+	await _shot("14_fight_start")
+	var w = game.walk
+	Input.action_press("pad_a") if InputMap.has_action("pad_a") else null
+	for i in 5:
+		if not is_instance_valid(w):
+			break   # the fight ended already
+		w._pos = Vector3(30.0, 0, 22.0 - i * 2.0)
+		await _wait(40)
+	await _shot("15_fight")
+	if InputMap.has_action("pad_a"):
+		Input.action_release("pad_a")
+	for f in (w._foes if is_instance_valid(w) else []):
+		if f.alive:
+			w._kill(f)
+	await _wait(100)
+	await _shot("16_fight_won")
+	game._after_encounter()
+	await _wait(10)
+	game._on_used("ship")
+	await _wait(20)
+	game._on_used("helm")
+	await _wait(40)
+	await _shot("17_space")
+	game.home.pause()
+	await _wait(20)
+	await _shot("18_pause")
+	await _wait(3)
+	if backup != "":
+		var f := FileAccess.open(SAVE, FileAccess.WRITE)
+		f.store_string(backup)
+		f.close()
+	elif FileAccess.file_exists(SAVE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	quit()

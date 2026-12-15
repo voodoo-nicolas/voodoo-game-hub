@@ -11682,6 +11682,30 @@
    "date": "2026-12-14",
    "ai_tool": "owner art (Gemini or ChatGPT)",
    "processed_by": "trimmed, scaled to 128 px (Claude Code)"
+  },
+  {
+   "file": "games/runner2/models/",
+   "what": "The Runner 2 3D models (.scn baked scenes, shared materials in mat/, shared 512 px colour sheets in tex/, folk_anims.res): rooms, floors, walls, doors, columns and props (Modular SciFi MegaKit, free part; Sci-Fi Essentials Kit, free part), Terran people and their animations (Ultimate Animated Character), robot and alien enemies (Animated Robot, Animated Alien, the MegaKit aliens, the Essentials drones), rovers, parked ships and pickups (Ultimate Space Kit vehicles / items), flying ships (Ultimate Spaceships, Spaceships)",
+   "source": "Quaternius packs, owner's copies in D:/Dev/3d/quaternius (modularscifimegakit, scifiessentialskit, ultimateanimatedcharacter, animatedrobot, animatedalien, spacevehicles, spaceitems, ultimatespaceships, spaceships)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com",
+   "date": "2026-12-15",
+   "processed_by": "tools/runner2_bake.gd: read from glTF / FBX, base-colour sheets shrunk to 512 px (lossy WebP), saved as Godot scenes. Kit licence files: media/licenses/models/quaternius_modular_scifi_megakit_CC0.txt, quaternius_scifi_essentials_kit_CC0.txt"
+  },
+  {
+   "file": "games/runner2/art/",
+   "what": "The Runner 2: the owner's paintings of The Runner (Landing, worlds, ports, skies, hazards, race portraits), the same 37 files as games/the_runner/art (see those entries, one per picture)",
+   "source": "D:/dev/minigame art/runner/ (copied from games/the_runner/art)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "ai_tool": "ChatGPT or Google Gemini (owner's account; see the per-picture entries under games/the_runner/art)",
+   "ai_plan": "plan not stated by the owner",
+   "processed_by": "copied as they are from games/the_runner/art"
   }
  ]
 }
