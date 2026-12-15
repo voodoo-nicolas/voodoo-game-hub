@@ -9,7 +9,8 @@ extends RefCounted
 ## A mission: name, brief, map (engine MAPS index), crew (your skeletons),
 ## foes (crews: crew, cpu level 1-3, hp), unlock (weapons up to this level),
 ## new (weapon ids shown as NEW), seed (spawn spots + wind: the same layout on
-## every try), sudden (the turn the sea starts rising; else the engine's 30).
+## every try), sudden (the turn the sea starts rising; else the engine's 30),
+## goal (M4: the engine's goal, e.g. protect a skeleton / win in N turns / hold N turns).
 ## Progress: user://death_campaign.json {"stars": {"1": 3, ...}}, mirrored to the
 ## account by CloudSave (score = stars in all).
 
@@ -41,6 +42,16 @@ const MISSIONS := [
 		"map": 4, "crew": 3, "foes": [{"crew": 3, "cpu": 3}], "unlock": 7, "new": [], "seed": 1111, "sudden": 10},
 	{"name": "The Last Bell", "brief": "Two crews, the tower, the last bell. End the night.",
 		"map": 5, "crew": 4, "foes": [{"crew": 3, "cpu": 3, "hp": 120}, {"crew": 3, "cpu": 3}], "unlock": 7, "new": [], "seed": 1212},
+	# M4 (2026-12-15): missions with a goal besides "wipe them out" (engine `goal`)
+	{"name": "The Bellkeeper", "brief": "Keep the Bellkeeper standing. If the Bellkeeper falls, the night is lost.",
+		"map": 2, "crew": 3, "foes": [{"crew": 3, "cpu": 2}], "unlock": 7, "new": [], "seed": 1313,
+		"goal": {"k": "protect", "vip": "Bellkeeper"}},
+	{"name": "Before the Tide", "brief": "Win before your 8th turn is over. After that the tide takes the island.",
+		"map": 4, "crew": 3, "foes": [{"crew": 3, "cpu": 2}], "unlock": 7, "new": [], "seed": 1414,
+		"goal": {"k": "limit", "n": 8}},
+	{"name": "Hold the Hill", "brief": "Two tough crews. You don't have to beat them: stay standing for 6 turns.",
+		"map": 0, "crew": 3, "foes": [{"crew": 3, "cpu": 3, "hp": 150}, {"crew": 3, "cpu": 3, "hp": 150}], "unlock": 7, "new": [],
+		"seed": 1515, "goal": {"k": "survive", "n": 6}},
 ]
 const FOE_NAMES := ["Rattlebones", "Crypt Kickers"]
 
@@ -121,7 +132,12 @@ static func team_cfg(i: int, you_name: String, foe_names: Array) -> Array:
 
 static func opts(i: int) -> Dictionary:
 	var m := mission(i)
-	return {"sudden": int(m["sudden"])} if m.has("sudden") else {}
+	var o := {}
+	if m.has("sudden"):
+		o["sudden"] = int(m["sudden"])
+	if m.has("goal"):
+		o["goal"] = (m["goal"] as Dictionary).duplicate()
+	return o
 
 ## The weapons this mission hands out, in grid order.
 static func arsenal(i: int, order: Array, weapons: Dictionary) -> Array:

@@ -411,6 +411,9 @@
  ".godot/imported/%s-%s.": [
   "scripts\\common\\catalog.gd"
  ],
+ "10 losses": [
+  "scripts\\games\\death\\death_help.gd"
+ ],
  "<boss>_<pose>[_hard]": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],

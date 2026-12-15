@@ -244,6 +244,19 @@ func on_events(evs: Array) -> void:
 			"trap_click":
 				fx.append({"k": "num", "pos": ev["pos"] + Vector2(0, -26), "vel": Vector2(0, -30), "t": 0.0,
 						"life": 0.8, "text": "!", "col": Color(1, 0.35, 0.3)})
+			"crate_land":
+				_dust(ev["pos"], 4)
+			"crate_break":
+				for k in 6:
+					var a3 := randf() * TAU
+					fx.append({"k": "bit", "pos": ev["pos"] + Vector2(0, -8), "vel": Vector2(cos(a3), sin(a3) - 0.7) * randf_range(70, 170),
+							"t": 0.0, "life": 0.7, "col": Color(0.55, 0.36, 0.2), "s": randf_range(2.5, 4.5)})
+			"pickup":
+				var pu: Dictionary = engine.units[ev["u"]]
+				var txt: String = "+%d" % ev["n"] if ev["kind"] == "hp" else "+1 " + tr(engine.WEAPONS[ev["w"]]["name"])
+				fx.append({"k": "num", "pos": engine.centre(pu) + Vector2(0, -34), "vel": Vector2(0, -36), "t": 0.0,
+						"life": 1.8, "text": txt, "col": Color(0.55, 1.0, 0.6) if ev["kind"] == "hp" else Color(1.0, 0.85, 0.45)})
+				_swirl(engine.centre(pu))
 
 func _play(i: int, name_: String) -> void:
 	var a: Dictionary = anim[i]
@@ -358,6 +371,9 @@ func _animate(i: int, dt: float) -> void:
 			var ca := _clip("air")
 			frame = ca["start"] + int(a["t"] * ca["fps"]) % ca["count"]
 	else:
+		if a["thrown"]:   # on the ground: never spinning, whether a land event came or not
+			a["thrown"] = false
+			a["spin"] = 0.0
 		# facing changed: play the turn-around first
 		if a["dir"] != u["facing"]:
 			a["dir"] = u["facing"]
@@ -458,6 +474,8 @@ func _draw() -> void:
 		_draw_projectile(p)
 	for m in engine.mines:
 		_draw_mine(m)
+	for c in engine.crates:
+		_draw_crate(c)
 	_draw_tools()
 	for f in fx:
 		_draw_fx(f)
@@ -598,6 +616,36 @@ func _draw_mine(m: Dictionary) -> void:
 		if blink:
 			draw_texture_rect(disc, Rect2(p + Vector2(-7, -11), Vector2(14, 14)), false, Color(1, 0.25, 0.2, 0.8))
 
+## M4: a crate (bottom centre at pos): a coffin-wood box with a bone cross (health: green glow) or
+## a skull (weapons: gold), under a tattered bat-wing parachute while it falls.
+func _draw_crate(c: Dictionary) -> void:
+	var p: Vector2 = c["pos"]
+	var bob := sin(time * 3.0 + p.x) * 2.0 if c["air"] else 0.0
+	var b := Rect2(p + Vector2(-9, -18 + bob), Vector2(18, 18))
+	if c["air"]:
+		var top := p + Vector2(0, -44 + bob)
+		var wc := Color(0.16, 0.1, 0.16)
+		draw_colored_polygon(PackedVector2Array([top + Vector2(-22, 6), top + Vector2(-12, -6), top + Vector2(0, -2),
+				top + Vector2(12, -6), top + Vector2(22, 6), top + Vector2(14, 3), top + Vector2(7, 7), top + Vector2(0, 3),
+				top + Vector2(-7, 7), top + Vector2(-14, 3)]), wc)
+		draw_line(top + Vector2(-20, 5), b.position, Color(0.8, 0.75, 0.6, 0.8), 1.0)
+		draw_line(top + Vector2(20, 5), b.position + Vector2(18, 0), Color(0.8, 0.75, 0.6, 0.8), 1.0)
+	var glow := Color(0.4, 1.0, 0.5, 0.25) if c["kind"] == "hp" else Color(1.0, 0.8, 0.3, 0.25)
+	glow.a *= 0.7 + 0.3 * sin(time * 4.0)
+	draw_texture_rect(disc, b.grow(10), false, glow)
+	draw_rect(b.grow(1), Color(0.08, 0.05, 0.04))
+	draw_rect(b, Color(0.5, 0.31, 0.16))
+	draw_rect(Rect2(b.position + Vector2(0, 5), Vector2(18, 2)), Color(0.33, 0.2, 0.1))
+	draw_rect(Rect2(b.position + Vector2(0, 11), Vector2(18, 2)), Color(0.33, 0.2, 0.1))
+	var m := b.get_center()
+	if c["kind"] == "hp":
+		draw_rect(Rect2(m + Vector2(-1.5, -6), Vector2(3, 12)), Color(0.92, 0.9, 0.8))
+		draw_rect(Rect2(m + Vector2(-6, -1.5), Vector2(12, 3)), Color(0.92, 0.9, 0.8))
+		draw_rect(Rect2(m + Vector2(-1, -5), Vector2(2, 10)), Color(0.35, 0.85, 0.45))
+		draw_rect(Rect2(m + Vector2(-5, -1), Vector2(10, 2)), Color(0.35, 0.85, 0.45))
+	else:
+		_draw_skull(m, 5.0, 0.0)
+
 ## The chain of the Chain Hook and Bat Wings on whoever has them out.
 func _draw_tools() -> void:
 	for i in engine.units.size():
@@ -710,6 +758,13 @@ func _draw_front() -> void:
 		front.draw_rect(Rect2(top + Vector2(-hw / 2.0 - 4, -9), Vector2(hw + 8, 16)), Color(0, 0, 0, 0.6))
 		front.draw_rect(Rect2(top + Vector2(-hw / 2.0 - 4, -9), Vector2(hw + 8, 16)), col, false, 1.5)
 		front.draw_string(font, top + Vector2(-hw / 2.0, 4), hp_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz + 1, Color.WHITE)
+		if u.get("vip", false):   # M4: the skeleton a mission says to protect wears a gold bell
+			var bc := top + Vector2(nw / 2.0 + 12.0, -19)
+			var gold := Color(1.0, 0.8, 0.3)
+			front.draw_colored_polygon(PackedVector2Array([bc + Vector2(-6, 5), bc + Vector2(-4, -3), bc + Vector2(0, -6),
+					bc + Vector2(4, -3), bc + Vector2(6, 5)]), gold)
+			front.draw_rect(Rect2(bc + Vector2(-7, 4), Vector2(14, 2)), gold.darkened(0.3))
+			front.draw_rect(Rect2(bc + Vector2(-1.5, 6), Vector2(3, 3)), gold.darkened(0.3))
 	for f in fx:
 		if f["k"] == "num":
 			var k: float = f["t"] / f["life"]

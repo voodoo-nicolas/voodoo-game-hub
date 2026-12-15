@@ -23,7 +23,8 @@ const HOW := [
 	"From turn 31 the sea rises a little between turns, so the match always ends.",
 	"Campaign: 12 missions, each on its own map with the weapons it hands out (new ones are shown before the fight). Win to open the next one. Stars: 3 if no skeleton of yours fell, 2 if at least half came home, 1 for any win.",
 	"vs Computer: you are the Bone Brigade. 2 Players: take turns on one phone. Drag the world to look around, pinch to zoom.",
-	"Online (BATTLE ▸ FRIENDS): 2 to 4 friends, each on their own phone. Free for all: a crew each. Team up: you all fight the host's computer crews together. The host picks the map and crew size in ⚙ Options and shares the 5-letter code; the others tap JOIN.",
+	"Crates: now and then a crate drifts down between turns. Walk a skeleton into it: a green cross heals 25, a gold skull gives your crew one more of a limited weapon. A blast breaks crates, and a weapon crate goes off.",
+	"Online (BATTLE ▸ FRIENDS): 2 to 4 friends, each on their own phone. Free for all: a crew each. Team up: you all fight the host's computer crews together. The host picks the map, crew size, turn time and crates in ⚙ Options and shares the 5-letter code; the others tap JOIN. 💬 sends a quick message (Nice shot!, Oops!...) over your skeleton.",
 	"Online, every phone shows the whole battle; you only move on your own crew's turn. If someone drops out, their turn runs out on its own and they can rejoin. Online battles are not saved and leave your saved battle alone.",
 	"PC: A D walk, W or Space jumps. Tab switches to aiming: W S aim, A D turn round, Q E (or the slider over 🔥) set the power, Space fires. Tab again to move. C picks the next weapon, 1-5 the fuse, R tilts the plank.",
 	"⏸ pauses; Resume on the game's start screen carries on from the start of the turn.",
@@ -39,11 +40,15 @@ const TIPS := [
 ]
 const STATS := ["Wins", "Losses", "Draws", "Best streak", "Missions won", "Mission stars", "Flawless missions",
 		"Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Skeletons buried", "2-player games"]
-const NO_TIER_BADGES := ["Wins (Easy)", "Wins (Normal)", "2-player games", "Missions won", "Mission stars", "Flawless missions"]
+const NO_TIER_BADGES := ["Wins (Easy)", "Wins (Normal)", "2-player games", "Missions won", "Mission stars", "Flawless missions",
+		"Losses"]   # M4: no "10 losses" badge either, to stay under the 1000-point cap with missions 13-15
 const ACHIEVEMENTS := [
 	{"id": "m1", "icon": "💀", "title": "First Night", "desc": "Win your first mission", "key": "Missions won", "at": 1},
 	{"id": "m6", "icon": "🕯", "title": "Halfway to Dawn", "desc": "Win 6 missions", "key": "Missions won", "at": 6},
-	{"id": "m12", "icon": "🔔", "title": "The Last Bell", "desc": "Win all 12 missions", "key": "Missions won", "at": 12},
+	{"id": "m12", "icon": "🔔", "title": "The Last Bell", "desc": "Win 12 missions", "key": "Missions won", "at": 12},
 	{"id": "flawless5", "icon": "🦴", "title": "Not a Bone Lost", "desc": "Win 5 missions without losing a skeleton", "key": "Flawless missions", "at": 5},
-	{"id": "stars36", "icon": "⭐", "title": "Night Watch", "desc": "Earn all 36 campaign stars", "key": "Mission stars", "at": 36},
+	{"id": "stars36", "icon": "⭐", "title": "Night Watch", "desc": "Earn 36 campaign stars", "key": "Mission stars", "at": 36},
+	# M4 (2026-12-15): missions 13-15 (ids above kept: they are save keys; texts changed from "all 12" / "all 36")
+	{"id": "m15", "icon": "🌅", "title": "Dawn", "desc": "Win all 15 missions", "key": "Missions won", "at": 15},
+	{"id": "stars45", "icon": "🌟", "title": "Bone Perfect", "desc": "Earn all 45 campaign stars", "key": "Mission stars", "at": 45},
 ]

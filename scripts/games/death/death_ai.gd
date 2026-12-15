@@ -75,6 +75,9 @@ func think(budget_ms: float) -> bool:
 ## {"weapon", "facing", "angle", "power", "fuse"} or {"walk": dir} when no
 ## shot is worth taking and it has not walked yet.
 func plan() -> Dictionary:
+	var grab := _crate_near()   # M4: a crate a short walk away comes first (Easy: only when hurt)
+	if grab != 0 and not walked:
+		return {"walk": grab}
 	if best.is_empty() or (best_score < 6.0 and not walked):
 		return {"walk": _toward_enemy()}
 	if best_score < 6.0 and walked and e.has_ammo("shovel") and _shut_in():
@@ -269,6 +272,24 @@ static func execute(engine, p: Dictionary) -> void:
 		engine.fire(1.0)
 	else:
 		engine.fire(float(p["power"]))
+
+## -1 / 1: a landed crate lies within one walk (~70 px) on about the same level; 0 = none worth it.
+func _crate_near() -> int:
+	var u: Dictionary = e.unit()
+	if u.is_empty() or not ("crates" in e):
+		return 0
+	if level <= 1 and int(u["hp"]) >= 60:
+		return 0
+	var best_dx := 1.0e9
+	var dir := 0
+	for c in e.crates:
+		if c["air"]:
+			continue
+		var d: Vector2 = c["pos"] - u["pos"]
+		if absf(d.x) < 70.0 and absf(d.y) < 24.0 and absf(d.x) < best_dx:
+			best_dx = absf(d.x)
+			dir = 1 if d.x >= 0.0 else -1
+	return dir
 
 func _toward_enemy() -> int:
 	var u: Dictionary = e.unit()
