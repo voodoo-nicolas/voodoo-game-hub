@@ -159,6 +159,13 @@ func _play(id: String, host: Node, guest: Node) -> int:
 			ok(false, "%s: states differ after action %d" % [id, actions])
 			return actions
 	ok(_ended(id, host), "%s: game didn't end" % id)
+	if not _ended(id, host):
+		print("  tree paused: %s" % paused)
+	if not _ended(id, host) and id == "memory":   # what each phone was waiting for (stall diagnosis)
+		for g in [host, guest]:
+			print("  %s: active %s, resolving %s, turn %d, me %d, flipped %s, opp here %s, over %s" % [
+				"host" if g == host else "guest", g.game_active, g.waiting_for_resolve, g.turn_player,
+				g.my_player, g.engine.flipped, g.online.opponent_here, g.engine.is_over()])
 	return actions
 
 func _can_act(id: String, g: Node) -> bool:
@@ -203,6 +210,13 @@ func _act(id: String, g: Node) -> void:
 			for i in g.engine.deck.size():
 				if not g.engine.matched[i] and not g.engine.flipped.has(i):
 					choices.append(i)
+			# Half the time the second card is the pair (a player who remembers): fully random play
+			# on 18 pairs could not finish inside the 2-minute limit (audit 2026-12-14).
+			if g.engine.flipped.size() == 1 and randf() < 0.5:
+				var want = g.engine.deck[g.engine.flipped[0]]
+				var pair: Array = choices.filter(func(i): return g.engine.deck[i] == want)
+				if not pair.is_empty():
+					choices = pair
 			g._on_cell_pressed(choices.pick_random())
 		"five_in_row":
 			var i: int = g.engine.candidates().pick_random()
