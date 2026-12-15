@@ -257,7 +257,7 @@ const TITLE_FOR_HOME := preload("res://scripts/games/peg_solitaire/peg_solitaire
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S10 Bento Grid, own title font + colours.
-		"landing": "stagger",  # S17 Staircase (2026-12-15 audit): was "bento", the same as Mines in the board category
+		"landing": "monument",  # S4 Monument (2026-12-15 audit): was "bento", the same as Mines in the board category; S17 Staircase tried, its plate column looked broken with one row
 		"menu_color": Color("ff8a3c"),
 		"landing_style": MenuStyles,
 		"title_font": "res://games/peg_solitaire/title.ttf",
