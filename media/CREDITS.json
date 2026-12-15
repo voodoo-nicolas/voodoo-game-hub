@@ -11676,6 +11676,28 @@
    "processed_by": "tools/death_maps.py"
   },
   {
+   "file": "games/death/maps/ghost_ship.png",
+   "what": "DEATH map Ghost Ship (ground mask + materials)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "games/death/maps/catacombs.png",
+   "what": "DEATH map Catacombs (ground mask + materials)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
    "file": "games/death/maps/thumbs/bone_hill.webp",
    "what": "DEATH menu picture of the map Bone Hill (the game's own render)",
    "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
@@ -11733,6 +11755,28 @@
   {
    "file": "games/death/maps/thumbs/bell_tower.webp",
    "what": "DEATH menu picture of the map Bell Tower (the game's own render)",
+   "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_map_thumbs.gd"
+  },
+  {
+   "file": "games/death/maps/thumbs/ghost_ship.webp",
+   "what": "DEATH menu picture of the map Ghost Ship (the game's own render)",
+   "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_map_thumbs.gd"
+  },
+  {
+   "file": "games/death/maps/thumbs/catacombs.webp",
+   "what": "DEATH menu picture of the map Catacombs (the game's own render)",
    "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",
    "author": "Viral (self-made)",
    "licence": "own work",

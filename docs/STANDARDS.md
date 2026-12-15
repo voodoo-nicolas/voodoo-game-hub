@@ -321,6 +321,9 @@ them too, but editing them changes the global value. Per-game items are stored p
 ## 8. Layout [CURRENT]
 - Everything inside the safe area (camera cutout ≈ 24 units top). Nothing important clipped.
 - Fit viewport width, not a fixed 720. Landscape scales 1280/720. Test at text scale 1.0 and 1.4.
+- [NEW 2026-12-15, owner] **Never size a game board from the width alone**: cap the cell/tile size by the height left
+  after the HUD too, and check a PC window (~1540 x 720). `hub.py check` warns (board width lint); a size that really
+  follows the width only (one row) carries `# width-only ok: <reason>` on its line.
 - [NEW 2026-12-07] Navigation screens never scroll vertically (exceptions: level select horizontal, Options).
 - [NEW 2026-12-07] Every menu screen follows the carousel rules in the menu-redesign skill §2; screens register with
   the Landing kit (`register_screen(id, type)`) and `hub.py check` lints them (MENU001-MENU006);

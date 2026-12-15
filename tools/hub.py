@@ -558,6 +558,7 @@ def validate() -> tuple[list[str], list[str]]:
     warnings += lint_legal()
     warnings += lint_game_xp(m)  # older games over the cap get trimmed as each is touched
     warnings += lint_level_counts(m)  # STANDARDS §18: fixed as each game is touched
+    warnings += lint_board_width()  # STANDARDS §8: fixed as each game is audited
     sys.path.insert(0, str(ROOT / "tools"))
     import rating_report
     rating_errors, _flags = rating_report.problems(m)
@@ -712,6 +713,9 @@ NO_CLOUD_SAVE = {
     "tictactoe": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "reversi": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "mancala": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "morris": "single games vs the computer or a friend; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "peg_solitaire": "one board, no levels or unlocks; only the board in progress is saved (Resume); solves are kit stats (synced)",
+    "lights_out": "random puzzles, no levels or unlocks; only the puzzle in progress is saved (Resume); solves and fewest moves are kit stats (synced)",
     "dots_boxes": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "sea_battle": "single battles vs the computer or a friend; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
@@ -1309,6 +1313,41 @@ def game_xp(gid: str) -> int:
 def lint_game_xp(m: dict) -> list[str]:
     return [f"{gid}: its achievements pay {xp} points in all; the most a game may offer is {GAME_XP_MAX}"
             f" (STANDARDS §3b)" for gid in catalog_ids(m) if (xp := game_xp(gid)) > GAME_XP_MAX]
+
+
+# STANDARDS §8 (2026-12-15, docs/audit/LESSONS.md): Sudoku, Dots and Boxes and Light Flip sized
+# their board from the window WIDTH only, so on a PC window (~1540 x 720) it ran off the bottom.
+_VIEWPORT = r"(?:get_viewport_rect\(\)|get_visible_rect\(\)|get_viewport\(\)\.size)"
+_WIDTH_VAR = re.compile(r"var\s+(\w+)[^\n=]*=[^\n]*" + _VIEWPORT + r"[^\n]*\.x\b")
+_WIDTH_DIRECT = re.compile(_VIEWPORT + r"(?:\.size)?\.x\b")
+_BOARD_SIZE = re.compile(r"(?:var\s+)?(\w*(?:cell|tile|board|grid|square)\w*(?:size|side|px|_w))\b[^\n=]*=([^\n]*)", re.I)
+_FUNC = re.compile(r"^(?:static )?func [^\n]*\n((?:[ \t][^\n]*\n|[ \t]*\n)*)", re.M)
+
+
+def lint_board_width() -> list[str]:
+    """A cell/tile/board size computed from the viewport width, in a function that never looks
+    at the height. Cap it by the height left after the HUD. A size that is really meant to follow
+    the width only (a single row) carries the comment `# width-only ok: <reason>` on its line."""
+    warnings = []
+    kit_names = {k.name for k in KITS}
+    for f in sorted((ROOT / "scripts/games").rglob("*.gd")):
+        if f.name in kit_names:
+            continue
+        text = f.read_text(encoding="utf-8")
+        for fm in _FUNC.finditer(text):
+            body = fm.group(1)
+            if not re.search(_VIEWPORT, body) or re.search(r"\.y\b|height", body, re.I):
+                continue
+            width_vars = {m.group(1) for m in _WIDTH_VAR.finditer(body)}
+            for bm in _BOARD_SIZE.finditer(body):
+                rhs = bm.group(2)
+                if "width-only ok" in rhs:
+                    continue
+                if _WIDTH_DIRECT.search(rhs) or any(re.search(r"\b%s\b" % v, rhs) for v in width_vars):
+                    line = text.count("\n", 0, fm.start(1)) + body.count("\n", 0, bm.start()) + 1
+                    warnings.append(f"{f.relative_to(ROOT).as_posix()}:{line}: {bm.group(1)} comes from the "
+                                    "window width only -- cap it by the height too (STANDARDS §8; a PC window is ~1540 x 720)")
+    return warnings
 
 
 def lint_web_threads() -> list[str]:
@@ -1917,6 +1956,14 @@ def cmd_pc_zip(_args) -> None:
 # ---- web build (Safari on iPhone, any browser)
 
 WEB_PRESET = "Web"  # all_resources: every game bundled, like the PC build
+# 2026-12-15: one file grew to 186 MB and GitHub refuses files over 100 MB. `web` now
+# exports the Web preset as the hub alone (index.pck) and the games as extra files
+# games-1.pck, games-2.pck... of about WEB_CHUNK_MB each (as many as needed), through
+# presets it writes for the export only. The page downloads them all before the
+# engine starts; Catalog mounts them (web.gd mount_game_packs).
+WEB_CHUNK_MB = 80
+WEB_FILE_LIMIT = 100 * 1024 * 1024  # GitHub refuses bigger files
+WEB_GAME_DIRS = ("games", "scenes/games", "scripts/games")
 WEB_OUT = ROOT / "builds/web"
 WEB_SITE = ROOT / "docs/play"  # GitHub Pages serves docs/ from master
 WEB_URL = "https://voodoo-nicolas.github.io/voodoo-game-hub/play/"
@@ -2028,9 +2075,116 @@ def _web_missing_chars() -> list[int]:
     return sorted(cp for cp in used if cp >= 0x2000 and cp not in have)
 
 
+def _web_exported_size(path: Path) -> int:
+    """Roughly what one file adds to a pack: its imported copy when Godot imports
+    it (the biggest one in this checkout's cache: a pack takes one per platform),
+    else the file itself."""
+    imp = path.with_name(path.name + ".import")
+    if imp.is_file():
+        text = imp.read_text(encoding="utf-8", errors="replace")
+        if re.search(r'(?m)^importer="skip"', text):
+            return 0
+        dests = re.findall(r'"res://(\.godot/imported/[^"]+)"', text)
+        return max([(ROOT / d).stat().st_size for d in set(dests) if (ROOT / d).is_file()], default=0)
+    return path.stat().st_size
+
+
+def _web_tree_size(folder: Path) -> int:
+    """A folder's share of a pack; folders with a .gdignore (review shots) never ship."""
+    if (folder / ".gdignore").exists():
+        return 0
+    return sum(_web_tree_size(f) if f.is_dir() else _web_exported_size(f)
+               for f in folder.iterdir() if f.is_dir() or f.suffix not in (".import", ".uid"))
+
+
+def web_chunks() -> list[list[str]]:
+    """The game files of the web build: game folders (and, in the first, the shared
+    sound and sprite libraries as "*") packed biggest-first into files of about
+    WEB_CHUNK_MB each."""
+    sizes: dict[str, int] = {}
+    for top in WEB_GAME_DIRS:
+        for d in (ROOT / top).iterdir() if (ROOT / top).is_dir() else []:
+            if d.is_dir():
+                sizes[d.name] = sizes.get(d.name, 0) + _web_tree_size(d)
+    used = {f.split("/")[3] for gid in sizes for f in game_sprites(gid)[0]}
+    shared = _web_tree_size(SFX_LIB) + sum(_web_tree_size(d) for d in SPRITE_DIR.iterdir()
+                                           if d.is_dir() and d.name in used) if SPRITE_DIR.is_dir() else 0
+    cap = WEB_CHUNK_MB * 1_000_000
+    chunks: list[list[str]] = [["*"]]
+    room = [cap - shared]
+    for gid in sorted(sizes, key=lambda g: (-sizes[g], g)):
+        i = next((i for i, r in enumerate(room) if r >= sizes[gid]), None)
+        if i is None:
+            chunks.append([])
+            room.append(cap)
+            i = len(chunks) - 1
+        chunks[i].append(gid)
+        room[i] -= sizes[gid]
+    return chunks
+
+
+def web_presets(chunks: list[list[str]]) -> str:
+    """export_presets.cfg for the web export only: the Web preset as the hub alone
+    (like the APK) and one WebGames<n> preset per game file (like a game pack)."""
+    presets = split_presets(PRESETS.read_text(encoding="utf-8"))
+    web = next((p for p in presets if p["name"] == WEB_PRESET), None)
+    if web is None:
+        raise ToolError(f"no {WEB_PRESET} preset in export_presets.cfg")
+    body = web["body"]
+    m = re.search(r'(?m)^exclude_filter="(.*)"$', body)
+    unused_sprites = [p.strip() for p in (m.group(1) if m else "").split(",")
+                      if p.strip().startswith("media/common/sprites/")]
+    hub_only = 'exclude_selected_resources'
+    body = re.sub(r'(?m)^export_filter=.*$', f'export_filter="{hub_only}"', body, count=1)
+    body = re.sub(r'(?m)^include_filter=.*$', 'include_filter=""', body, count=1)
+    body = re.sub(r'(?m)^exclude_filter=.*$', 'exclude_filter="' + ", ".join(
+        f"{top}/*" for top in WEB_GAME_DIRS) + ', media/common/sfx/*, media/common/sprites/*"', body, count=1)
+    split = re.split(r"(?m)^\[preset\.\d+\.options\][ \t]*$", body, maxsplit=1)
+    options = split[1] if len(split) > 1 else "\n"
+    out =[p["body"] if p is not web else body for p in presets]
+    n = len(presets)
+    for k, chunk in enumerate(chunks, 1):
+        inc = [f"{top}/{gid}/*" for gid in chunk if gid != "*" for top in WEB_GAME_DIRS]
+        if "*" in chunk:
+            inc += ["media/common/sfx/*", "media/common/sprites/*"]
+        out.append(f'''[preset.{n}]
+
+name="WebGames{k}"
+platform="Web"
+runnable=false
+advanced_options=false
+dedicated_server=false
+custom_features="game_pack"
+export_filter="resources"
+export_files=PackedStringArray()
+include_filter="{", ".join(inc)}"
+exclude_filter="{", ".join([PACK_EXCLUDE] + unused_sprites)}"
+export_path="builds/web/games-{k}.pck"
+encryption_include_filters=""
+encryption_exclude_filters=""
+encrypt_pck=false
+encrypt_directory=false
+script_export_mode=2
+
+[preset.{n}.options]
+{options}''')
+        n += 1
+    return "\n".join(b.rstrip("\n") + "\n" for b in out)
+
+
+## Loads the game files beside the main one: the engine starts only once all are in
+## (Godot's own startGame waits for index.pck alone). They land at /games-<n>.pck.
+WEB_PAGE_PATCH = """\t\tconst GAME_PACKS = %s;  // hub.py web: the games, in files under GitHub's 100 MB limit
+\t\tconst gamePacks = GAME_PACKS.map((f) => engine.preloadFile(f, '/' + f));
+\t\tconst startEngine = engine.start.bind(engine);
+\t\tengine.start = (override) => Promise.all(gamePacks).then(() => startEngine(override));
+"""
+
+
 def cmd_web(args) -> None:
     """The browser version: every game bundled into one page, for iPhones
-    (Safari) and anything else with a browser. --publish copies it into
+    (Safari) and anything else with a browser: the hub in index.pck, the games in
+    games-<n>.pck beside it (web_chunks). --publish copies it into
     docs/play/, which GitHub Pages serves once the commit is pushed."""
     missing = _web_missing_chars()
     if missing:
@@ -2045,10 +2199,27 @@ def cmd_web(args) -> None:
         shutil.rmtree(WEB_OUT)
     WEB_OUT.mkdir(parents=True)
     (WEB_OUT / ".gdignore").touch()  # or Godot imports the exported icons into later builds
-    code, log = run_godot("--export-release", WEB_PRESET, str(WEB_OUT / "index.html"), timeout=900)
-    if code != 0 or not (WEB_OUT / "index.wasm").is_file():
-        print(log)
-        raise ToolError("web export failed")
+    # code, log = run_godot("--export-release", WEB_PRESET, str(WEB_OUT / "index.html"), timeout=900)
+    # if code != 0 or not (WEB_OUT / "index.wasm").is_file():
+    #     print(log)
+    #     raise ToolError("web export failed")
+    chunks = web_chunks()
+    saved = PRESETS.read_text(encoding="utf-8")
+    try:
+        PRESETS.write_text(web_presets(chunks), encoding="utf-8", newline="\n")
+        code, log = run_godot("--export-release", WEB_PRESET, str(WEB_OUT / "index.html"), timeout=900)
+        if code != 0 or not (WEB_OUT / "index.wasm").is_file():
+            print(log)
+            raise ToolError("web export failed")
+        for k in range(1, len(chunks) + 1):
+            out = WEB_OUT / f"games-{k}.pck"
+            code, log = run_godot("--export-pack", f"WebGames{k}", str(out), timeout=900)
+            if code != 0 or not out.is_file():
+                print(log)
+                raise ToolError(f"web export of {out.name} failed")
+    finally:
+        PRESETS.write_text(saved, encoding="utf-8", newline="\n")
+    packs = [f"games-{k}.pck" for k in range(1, len(chunks) + 1)]
     # Godot titles the page with config/name, which stays "Voodoo" (the PC
     # save folder): show Brand.NAME on the tab and under the Home Screen icon.
     page = WEB_OUT / "index.html"
@@ -2058,16 +2229,31 @@ def cmd_web(args) -> None:
                       f'<meta name="apple-mobile-web-app-title" content="{name}">', html, count=1)
     if n != 1:
         raise ToolError("couldn't find <title> in the exported index.html")
+    # The game files: their sizes for the progress bar, and loaded before the engine starts.
+    m = re.search(r'"fileSizes":\{([^}]*)\}', html)
+    if not m:
+        raise ToolError("couldn't find fileSizes in the exported index.html")
+    sizes = m.group(1) + "".join(f',"{p}":{(WEB_OUT / p).stat().st_size}' for p in packs)
+    html = html[:m.start(1)] + sizes + html[m.end(1):]
+    html, n = re.subn(r"(?m)^(\s*)engine\.startGame\(\{",
+                      lambda s: (WEB_PAGE_PATCH % json.dumps(packs)) + s.group(0), html, count=1)
+    if n != 1:
+        raise ToolError("couldn't find engine.startGame in the exported index.html")
     page.write_text(html, encoding="utf-8", newline="\n")
-    for f in sorted(WEB_OUT.glob("index.*")):
+    built = sorted(WEB_OUT.glob("index.*")) + [WEB_OUT / p for p in packs]
+    for f in built:
         print(f"  {f.relative_to(ROOT)} ({f.stat().st_size:,} bytes)")
+    too_big = [f.name for f in built if f.stat().st_size >= WEB_FILE_LIMIT]
+    if too_big:
+        raise ToolError("over GitHub's 100 MB file limit: " + ", ".join(too_big) +
+                        " -- lower WEB_CHUNK_MB, or shrink more (web_shrink.py)")
     if not args.publish:
         print("  try it: python -m http.server 8060 --directory builds/web  ->  http://localhost:8060")
         return
     WEB_SITE.mkdir(parents=True, exist_ok=True)
-    for old in WEB_SITE.glob("index.*"):
+    for old in list(WEB_SITE.glob("index.*")) + list(WEB_SITE.glob("games-*.pck")):
         old.unlink()
-    for f in WEB_OUT.glob("index.*"):
+    for f in built:
         shutil.copyfile(f, WEB_SITE / f.name)
     for lic in WEB_FONTS.glob("*LICENSE*"):
         shutil.copyfile(lic, WEB_SITE / lic.name)
