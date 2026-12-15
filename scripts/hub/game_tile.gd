@@ -101,7 +101,8 @@ func setup(g: Dictionary, category_name: String, tile_size: Vector2, scroller_no
 	clip.add_child(_art)
 
 	var icons := ""
-	for m in str(g.get("modes", "")).split(",", false):
+	var show_modes: bool = Settings.get("tile_modes") != false   # Options > Display > Game mode icons
+	for m in (str(g.get("modes", "")).split(",", false) if show_modes else PackedStringArray()):
 		icons += str(MODE_ICONS.get(m.strip_edges(), ""))
 	if icons != "":
 		var pill := PanelContainer.new()

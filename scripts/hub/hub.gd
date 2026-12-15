@@ -924,7 +924,7 @@ func _exit_tree() -> void:
 func _look_signature() -> String:
 	return var_to_str([Settings.text_size, Settings.theme, Settings.hub_layout, Settings.menu_fx,
 		Settings.reduce_motion, Settings.safety, Settings.is_lite(), TranslationServer.get_locale(),
-		Voodoo.is_on(), Settings.invites, Settings.rail_fixed])
+		Voodoo.is_on(), Settings.invites, Settings.rail_fixed, Settings.get("tile_modes")])
 
 func _gap(h: float) -> Control:
 	var c := Control.new()

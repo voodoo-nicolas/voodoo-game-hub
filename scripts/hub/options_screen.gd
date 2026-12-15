@@ -223,6 +223,8 @@ func _build_ui() -> void:
 			[tr("Auto-hide"), tr("Always shown")], 1 if Settings.rail_fixed else 0, _on_rail_fixed)
 	_toggle_row(display, tr("✨ Menu animations"), tr("Smoke, floating sparks and the slowly moving background in the menus."),
 			Settings.menu_fx, _on_menu_fx)
+	_toggle_row(display, tr("🎮 Game mode icons"), tr("The small icons on game pictures: vs computer, two on one phone, online, party."),
+			Settings.tile_modes, Settings.set_tile_modes)
 	_toggle_row(display, tr("🎞 Reduce motion"), tr("Menus switch instantly instead of sliding and fading."),
 			Settings.reduce_motion, Settings.set_reduce_motion)
 	_toggle_row(display, tr("🎬 Intro video"), tr("A short %s logo video when you open a game.") % Brand.DEVELOPER,

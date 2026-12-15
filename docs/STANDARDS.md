@@ -76,7 +76,8 @@ Code: `scripts/hub/layout_d.gd` (+ `categories.gd`; tiles, the game card and the
   off it, or a tap lands on the games; owner 2026-11-21). While it is out over the games the view's title (a
   category's name, "N games") moves right so the rail never covers it. While it is away the left edge shows a glowing line that pulses, with
   ripples leaving it toward the centre every 1.2 s (`edge_hint.gd`; still line only with Reduce motion or Menu
-  animations off). **Options > Display > Side menu style**: **Auto-hide** (default, labelled "new" in its hint) or
+  animations off). [owner 2026-12-15] The ripples are wavy lines down the edge, not half circles, and the hint
+  fades out as the menu opens and back in when it closes. **Options > Display > Side menu style**: **Auto-hide** (default, labelled "new" in its hint) or
   **Always shown** (the 0.43.0 rail, never hides; `Settings.rail_fixed`). Switching back to Auto-hide: the rail goes
   3 s after Options closes, so the change shows (a dialog / Options up re-checks every 3 s). PC: the
   mouse pushed against the left edge opens it; keyboard / pad focus on the rail opens it and keeps it out.
@@ -124,7 +125,7 @@ Code: `scripts/hub/layout_d.gd` (+ `categories.gd`; tiles, the game card and the
   Never played · Downloaded · Favorites · New.
 - Sort: A–Z · Recently played · Rating · Newest.
 - Ratings: show stars only for well-rated games; **never surface which game is rated worst**.
-- Tile: landing art thumbnail, title, mode icons, downloaded/size badge, trial-days/owned badge (from `store.gd`).
+- Tile: landing art thumbnail, title, mode icons (Options > Display > Game mode icons hides them; owner 2026-12-15), downloaded/size badge, trial-days/owned badge (from `store.gd`).
 - Drinking Games category is **archived** (hidden everywhere; see `HUB_V2_PLAN.md` §6; 8 games, incl. Spin the Bottle
   and Would You Rather). No live game may reference alcohol, **except Turned** (owner decision 2026-10-23): alcohol may appear there only as a story location (a bar) and never promoted. Turned's manifest `content.descriptors` must then include `alcohol_reference` and the Play/IARC answers must match (`python tools/rating_report.py`).
   **Why the rule exists (owner, 2026-10-26):** the Drinking Games made drinking the *consequence* of play, almost obliging the player to drink. That is what is banned: drinking as a mechanic, penalty, reward, dare or goal; text or art that urges anyone to drink or to drink heavily; alcohol brands or labels; marketing built on drinking. **Incidental scenery is fine:** a plain glass with an amber drink on a casino or lounge table is just a prop, it tells nobody to drink (e.g. the Poker revamp art). Keep such props in the background, never a feature, never labelled, never tied to gameplay. Follow local laws, be smart, be responsible. If a prop makes a game's rating questionable, run `python tools/rating_report.py` and tell the owner.

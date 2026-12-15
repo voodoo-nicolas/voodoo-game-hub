@@ -102,6 +102,9 @@ var rail_fixed: bool = false
 ## Menu decoration (embers, smoke, drifting backdrop) -- Options > Display.
 ## Separate from reduce_motion, which also stops slides and fades.
 var menu_fx: bool = true
+## The small mode icons on game tiles (🤖 vs computer, 👥 same phone, 🌐 online, 🎉 party) --
+## Options > Display (owner 2026-12-15: a switch to hide them).
+var tile_modes: bool = true
 ## Options > Safety (owner 2026-11-13, all off by default). max_age 0 = off,
 ## else games rated above it are greyed out with a padlock. The rest hide a
 ## kind of game (Catalog.SAFETY_TAGS lists which game is which); "occult" also
@@ -225,6 +228,10 @@ func is_lite() -> bool:
 
 func set_menu_fx(on: bool) -> void:
 	menu_fx = on
+	_commit()
+
+func set_tile_modes(on: bool) -> void:
+	tile_modes = on
 	_commit()
 
 func safety_on(key: String) -> bool:
@@ -580,6 +587,7 @@ func _load() -> void:
 	if str(data.get("hub_layout", "")) == "lite":
 		hub_layout = "lite"
 	menu_fx = bool(data.get("menu_fx", true))
+	tile_modes = bool(data.get("tile_modes", true))
 	rail_fixed = bool(data.get("rail_fixed", false))
 	var sf = data.get("safety", {})
 	if typeof(sf) == TYPE_DICTIONARY:
@@ -597,6 +605,6 @@ func _save() -> void:
 			"text_size": text_size, "theme": theme, "sound": sound,
 			"volume": volume, "sound_groups": sound_groups,
 			"vibrate": vibrate, "keep_awake": keep_awake, "intro_video": intro_video, "reduce_motion": reduce_motion, "hub_layout": hub_layout, "invites": invites,
-			"menu_fx": menu_fx, "rail_fixed": rail_fixed, "safety": safety,
+			"menu_fx": menu_fx, "tile_modes": tile_modes, "rail_fixed": rail_fixed, "safety": safety,
 			"safety_pin": safety_pin,
 		})

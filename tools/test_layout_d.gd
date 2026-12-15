@@ -179,6 +179,7 @@ func _run() -> void:
 	await _frames(3)
 	ok(not ld._rail_docked and not ld._rail.visible and ld._main.position.x == 0.0, "idle: rail hides, games start at the left edge")
 	ok(ld._rail_handle.visible, "edge tab shows while the rail is away")
+	ok(ld._rail_handle.has_method("fade_to"), "edge hint can fade (fade_to)")
 	var lx: float = ld.get_global_rect().position.x
 	var y: float = ld.size.y / 2.0
 	_mouse(Vector2(lx + 4, y), true)
@@ -208,7 +209,7 @@ func _run() -> void:
 	await _frames(30)
 	ok(not ld._rail_open and not ld._rail.visible, "idle again: rail slides away")
 	ok(ld._header_margin.get_theme_constant("margin_left") == int(ld.dp(16)), "title back at the edge once the rail hides")
-	ok(ld._rail_handle.visible and ld._rail_handle.get_script() == preload("res://scripts/hub/edge_hint.gd") and ld._rail_handle.mouse_filter == Control.MOUSE_FILTER_IGNORE, "edge line + ripples show, never take input")
+	ok(ld._rail_handle.visible and ld._rail_handle.get_script() == preload("res://scripts/hub/edge_hint.gd") and ld._rail_handle.mouse_filter == Control.MOUSE_FILTER_IGNORE, "edge line + waves show, never take input")
 	# Options > Display > Side menu: Always shown (the 0.43.0 rail). Not saved: the var only.
 	root.get_node("Settings").rail_fixed = true
 	ld._build()
