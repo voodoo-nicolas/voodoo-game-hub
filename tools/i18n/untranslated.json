@@ -45,6 +45,9 @@
  "#..BT....#": [
   "scripts\\common\\game_teasers_puzzle.gd"
  ],
+ "#..S..KP..S..L#": [
+  "scripts\\games\\runner2\\runner2_levels.gd"
+ ],
  "#.c..rSr..O.#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],

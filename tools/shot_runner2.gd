@@ -102,10 +102,68 @@ func _run() -> void:
 		game._after_encounter()
 		await _wait(20)
 		await _shot("story_6_core_card")
+		# ---- Act II: through the Veil, office nine on Sunken Orbital, a crew member who is not Terran
+		game._story_i = game._story_queue.size()
+		game._show_story_card()
+		await _wait(6)
+		e.quests["M05"] = {"state": "active", "progress": 0}
+		e.sector = "veil_expanse"
+		e.loc = "sunken_orbital"
+		e.complete("M05", 0)
+		game._after_missions(["M05"])
+		print("ACT2 M05 ", e.quest_state("M05"), " active ", e.active_quests())
+		game._flush_story()
+		await _wait(10)
+		await _shot("story_7_recording_card")
+		game._story_i = game._story_queue.size()
+		game._show_story_card()
+		await _wait(6)
+		game.show_walk("port")
+		await _wait(40)
+		await _shot("story_8_sunken_port")
+		game._on_used("story")
+		await _wait(60)
+		await _shot("story_9_office_fight")
+		if game.walk != null and is_instance_valid(game.walk):
+			for f in game.walk._foes:
+				if f.alive:
+					game.walk._kill(f)
+			await _wait(110)
+		print("K04 ", e.quest_state("K04"), " flag ", e.flags.has("r2_office_clear"))
+		game._after_encounter()
+		await _wait(20)
+		await _shot("story_10_office_card")
+		e.crew.append({"id": "C04", "loyalty": 60})
+		game._after_missions(e.auto_complete())
+		print("K05 ", e.quest_state("K05"), " M07 pick ", game.S.QUESTS.M07.pick)
 		if backup != "":
 			var tf := FileAccess.open(SAVE, FileAccess.WRITE)
 			tf.store_string(backup)
 			tf.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
+	if OS.get_cmdline_user_args().has("races"):
+		# a line-up of every race, close (pass "races" after the folder)
+		var w0 = game.walk
+		w0.set_process(false)
+		var races := ["terran", "kestrai", "mycelari", "verdanti", "thalassi", "ssaryn", "ssaryn_ash", "noctari", "synthari", "sskarn"]
+		var models := ["Casual_Male", "Casual2_Female", "Worker_Male", "Doctor_Female_Young", "Suit_Female", "Soldier_Male", "Soldier_Female", "Suit_Male", "Casual_Male", "Casual_Male"]
+		for i in races.size():
+			var pp: Array = w0.person(models[i], 1.75, races[i])
+			(pp[0] as Node3D).position = w0._pos + Vector3((i - 4.5) * 1.25, 0, 3.0)
+			w0._root.add_child(pp[0])
+		w0._hero.visible = false
+		w0._cam.position = w0._pos + Vector3(0, 1.9, 9.2)
+		w0._cam.look_at(w0._pos + Vector3(0, 1.0, 3.0))
+		w0._cam.fov = 50.0
+		await _wait(30)
+		await _shot("races")
+		if backup != "":
+			var rf := FileAccess.open(SAVE, FileAccess.WRITE)
+			rf.store_string(backup)
+			rf.close()
 		elif FileAccess.file_exists(SAVE):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 		quit()
@@ -142,9 +200,12 @@ func _run() -> void:
 		quit()
 		return
 	if OS.get_cmdline_user_args().has("ports"):
-		# the port of every world (pass "ports" after the folder), then stop
+		# the port of every world (pass "ports" after the folder; world ids after it = only those), then stop
 		var worlds: Dictionary = load("res://scripts/games/runner2/runner2_data.gd").WORLDS
+		var only: Array = Array(OS.get_cmdline_user_args()).slice(2)
 		for id in worlds:
+			if not only.is_empty() and not only.has(id):
+				continue
 			e.loc = id
 			e.sector = str(worlds[id].sector)
 			game.show_walk("port")

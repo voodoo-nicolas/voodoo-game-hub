@@ -1885,12 +1885,22 @@ func quest_progress(id: String) -> Array:
 		"spend": return [mini(total_credits(), int(st.amount)), int(st.amount)]
 		"scans", "fights", "salvage": return [int(quests[id].progress), int(st.n)]
 		"battle": return [int(quests[id].progress), 1]
-		"crew": return [mini(crew.size(), int(st.n)), int(st.n)]
+		"crew": return [mini(_crew_count(st), int(st.n)), int(st.n)]
 		"reach": return [1 if loc == st.to else 0, 1]
 		"flag": return [1 if flags.has(str(st.flag)) else 0, 1]
 		"jump": return [1 if sector == st.to else 0, 1]
 		"tour": return [Array(quests[id].get("visited", [])).size(), st.to.size()]
 	return [0, 1]
+
+## Crew that count for a "crew" step: all of them, or with "not_race" only those of another race.
+func _crew_count(st: Dictionary) -> int:
+	if not st.has("not_race"):
+		return crew.size()
+	var n := 0
+	for c in crew:
+		if str(S.CREW.get(str(c.id), {}).get("race", "")) != str(st.not_race):
+			n += 1
+	return n
 
 ## Can it be handed in here, now?
 func can_complete(id: String) -> bool:
@@ -1903,7 +1913,7 @@ func can_complete(id: String) -> bool:
 		"spend": return loc != "" and can_pay(int(st.amount), "any")
 		"scans", "fights", "salvage": return int(quests[id].progress) >= int(st.n)
 		"battle": return int(quests[id].progress) >= 1
-		"crew": return crew.size() >= int(st.n)
+		"crew": return _crew_count(st) >= int(st.n)
 		"reach": return loc == st.to
 		"flag": return flags.has(str(st.flag))   # set by the game: something done on foot
 		"jump": return loc != "" and sector == st.to

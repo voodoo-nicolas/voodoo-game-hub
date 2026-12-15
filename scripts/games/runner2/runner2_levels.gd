@@ -210,8 +210,8 @@ static func ship(info: Dictionary) -> Dictionary:
 	var crew: Array = info.get("crew", [])
 	for i in mini(crew.size(), 4):
 		var race := str(crew[i].get("race", "terran"))
-		var model: String = "Robot" if race == "synthari" else CREW_FOLK[absi(hash(str(crew[i].get("name", i)))) % CREW_FOLK.size()]
-		legend[str(i + 1)] = {"npc": model, "use": "crew", "label": str(crew[i].get("name", "")), "block": false}
+		var model: String = CREW_FOLK[absi(hash(str(crew[i].get("name", i)))) % CREW_FOLK.size()]
+		legend[str(i + 1)] = {"npc": model, "race": race, "use": "crew", "label": str(crew[i].get("name", "")), "block": false}
 	# crates by how full the hold is; special parts onto their stations in order
 	var total := 0
 	for row in src:
@@ -334,7 +334,8 @@ const PORT_PLANS := {
 
 ## A look: floor, walls (cycled), "glow" lamp colour, "sun" colour, "dark", "lamp" strength, the scenery
 ## models for the plan's c / b / p letters, and who walks about ("crowd", "folk" = how many).
-## Robot and Alien_Helmet in a crowd are STAND-INS until the Synthari and Sskarn have models of their own.
+## "race": who lives there; the walk view marks them (skin, hair, a head feature: runner2_walk.gd
+## _race_head). Robot = Synthari and Alien_Helmet = Sskarn, the two races with a kit body of their own.
 const LOOKS := {
 	"concord": {"floor": "Platform_Metal", "walls": ["WallBand_Straight", "WallAstra_Straight_Window", "WallBand_Straight", "WallAstra_Straight"],
 		"glow": Color(1.0, 0.86, 0.66), "sun": Color(1.0, 0.96, 0.9), "c": ["Ess_Prop_Crate_Large", 2.4], "b": ["Prop_Barrel_Large", 1.6], "p": ["Column_Astra", 4.2],
@@ -342,31 +343,31 @@ const LOOKS := {
 	"meridian": {"floor": "Platform_DarkPlates", "walls": ["WallAstra_Straight_Flat", "WallWindow_Straight", "WallAstra_Straight_Flat"],
 		"glow": Color(1.0, 0.25, 0.75), "sun": Color(0.55, 0.65, 1.0), "dark": true, "lamp": 2.3, "c": ["Prop_Crate4", 2.0], "b": ["Prop_Light_Floor", 1.2], "p": ["Column_Round", 4.2],
 		"crowd": ["Suit_Male", "Suit_Female", "OldClassy_Male", "Casual2_Male", "Casual_Female", "Soldier_Male"], "folk": 6},
-	"verdant": {"floor": "Platform_Simple", "walls": ["WallWindow_Straight", "WallAstra_Straight_Window", "WallWindow_Straight", "WallBand_Straight"],
+	"verdant": {"race": "verdanti", "floor": "Platform_Simple", "walls": ["WallWindow_Straight", "WallAstra_Straight_Window", "WallWindow_Straight", "WallBand_Straight"],
 		"glow": Color(0.62, 1.0, 0.45), "sun": Color(1.0, 0.93, 0.7), "c": ["Pickup_Jar", 1.5], "b": ["Prop_ItemHolder", 1.6], "p": ["Column_Pipes", 4.2],
 		"crowd": ["Doctor_Female_Young", "Doctor_Male_Young", "Casual_Female", "Worker_Female", "Casual2_Male"], "folk": 4},
-	"aerie": {"floor": "Platform_3Plates", "walls": ["WallWindow_Straight", "WallAstra_Straight_Window"],
+	"aerie": {"race": "kestrai", "floor": "Platform_3Plates", "walls": ["WallWindow_Straight", "WallAstra_Straight_Window"],
 		"glow": Color(0.6, 0.85, 1.0), "sun": Color(0.92, 0.97, 1.0), "lamp": 1.9, "c": ["Rover_Round", 2.6], "b": ["Ess_Prop_SatelliteDish", 2.0], "p": ["Column_Simple", 4.2],
 		"crowd": ["BlueSoldier_Female", "BlueSoldier_Male", "Casual_Male", "Worker_Female"], "folk": 4},
-	"deepcourt": {"floor": "Platform_CenterPlate", "walls": ["WallWindow_Straight", "WallAstra_Straight_Flat", "WallWindow_Straight"],
+	"deepcourt": {"race": "thalassi", "floor": "Platform_CenterPlate", "walls": ["WallWindow_Straight", "WallAstra_Straight_Flat", "WallWindow_Straight"],
 		"glow": Color(0.2, 0.75, 0.95), "sun": Color(0.45, 0.7, 1.0), "dark": true, "lamp": 2.1, "c": ["Pickup_Sphere", 1.4], "b": ["Prop_Light_Floor", 1.2], "p": ["Column_Round", 4.2],
 		"crowd": ["Doctor_Female_Young", "Suit_Female", "Casual2_Female", "BlueSoldier_Male"], "folk": 4},
 	"synthesis": {"floor": "Platform_CenterPlate", "walls": ["WallAstra_Straight_Flat", "WallAstra_Straight"],
 		"glow": Color(0.7, 0.95, 1.0), "sun": Color(0.95, 0.98, 1.0), "lamp": 2.0, "c": ["Prop_Computer", 2.0], "b": ["Prop_AccessPoint", 1.6], "p": ["Column_Simple", 4.2],
 		"crowd": ["Robot", "Robot", "Doctor_Male_Young", "Robot", "Suit_Female"], "folk": 5},
-	"sunscale": {"floor": "Platform_X", "walls": ["WallBand_Straight", "WallAstra_Straight_Flat", "WallBand_Straight"],
+	"sunscale": {"race": "ssaryn", "floor": "Platform_X", "walls": ["WallBand_Straight", "WallAstra_Straight_Flat", "WallBand_Straight"],
 		"glow": Color(1.0, 0.68, 0.22), "sun": Color(1.0, 0.82, 0.55), "lamp": 2.0, "c": ["Prop_Chest", 1.8], "b": ["Prop_Light_Floor", 1.2], "p": ["Column_Astra", 4.2],
 		"crowd": ["Soldier_Male", "Soldier_Female", "BlueSoldier_Male", "Worker_Male"], "folk": 4},
-	"veilbound": {"floor": "Platform_DarkPlates", "walls": ["WallAstra_Straight", "WallBand_Straight", "WallAstra_Straight_Flat"],
+	"veilbound": {"race": "noctari", "floor": "Platform_DarkPlates", "walls": ["WallAstra_Straight", "WallBand_Straight", "WallAstra_Straight_Flat"],
 		"glow": Color(0.66, 0.38, 1.0), "sun": Color(0.6, 0.55, 0.9), "dark": true, "lamp": 2.2, "c": ["Ess_Prop_Crate_Tarp", 2.6], "b": ["Ess_Prop_Chest", 1.5], "p": ["Column_Pipes", 4.2],
 		"crowd": ["Casual2_Male", "Casual2_Female", "OldClassy_Male", "Suit_Male", "Casual_Male", "Worker_Female"], "folk": 6},
-	"bloom": {"floor": "Platform_Squares", "walls": ["WallAstra_Straight", "WallWindow_Straight"],
+	"bloom": {"race": "mycelari", "floor": "Platform_Squares", "walls": ["WallAstra_Straight", "WallWindow_Straight"],
 		"glow": Color(0.75, 1.0, 0.35), "sun": Color(0.85, 0.7, 0.9), "dark": true, "lamp": 2.0, "c": ["Pickup_Jar", 1.8], "b": ["Prop_Vent_Big", 1.8], "p": ["Column_Pipes", 4.2],
 		"crowd": ["Worker_Male", "Worker_Female", "Casual_Female"], "folk": 3},
 	"hunt": {"floor": "Platform_3Plates", "walls": ["WallBand_Straight", "WallAstra_Straight"],
 		"glow": Color(1.0, 0.32, 0.2), "sun": Color(1.0, 0.7, 0.55), "dark": true, "lamp": 2.1, "c": ["Ess_Prop_Ammo", 1.4], "b": ["Ess_Prop_Barrel1", 1.5], "p": ["Column_Round", 4.2],
 		"crowd": ["Alien_Helmet", "Soldier_Male", "Alien_Helmet", "Soldier_Female", "Worker_Male"], "folk": 5},
-	"ashscale": {"floor": "Platform_X", "walls": ["WallAstra_Straight_Flat", "WallBand_Straight"],
+	"ashscale": {"race": "ssaryn_ash", "floor": "Platform_X", "walls": ["WallAstra_Straight_Flat", "WallBand_Straight"],
 		"glow": Color(1.0, 0.42, 0.12), "sun": Color(1.0, 0.6, 0.4), "dark": true, "lamp": 2.3, "c": ["Ess_Prop_Ammo", 1.4], "b": ["Prop_Barrel_Large", 1.6], "p": ["Column_Astra", 4.2],
 		"crowd": ["Soldier_Male", "Soldier_Female", "Soldier_Male", "Worker_Male"], "folk": 4},
 	"scrap": {"floor": "Platform_Squares", "walls": ["WallAstra_Straight", "WallBand_Straight", "WallAstra_Straight"],
@@ -384,7 +385,7 @@ const WORLD_PORT := {
 	"cradle_station": ["hall", "concord"], "scrapyard_gamma": ["yard", "scrap"], "frostline": ["camp", "concord"],
 	"port_vermillion": ["street", "pirate"], "brass_garden": ["ring", "verdant"],
 	"aerie_spire": ["spire", "aerie"], "chorus_nebula": ["camp", "deepcourt"], "abyssal_reef": ["ring", "deepcourt"],
-	"sunken_orbital": ["yard", "concord"], "halcyon_core": ["citadel", "synthesis"], "sunspire_citadel": ["citadel", "sunscale"],
+	"sunken_orbital": ["yard", "deepcourt"], "halcyon_core": ["citadel", "synthesis"], "sunspire_citadel": ["citadel", "sunscale"],
 	"drift_market": ["street", "veilbound"], "bloomfall": ["yard", "bloom"], "wreck_of_the_starlight": ["camp", "scrap"],
 	"meridian_station": ["ring", "meridian"], "the_gilded_rock": ["hall", "veilbound"], "null_point": ["camp", "pirate"],
 	"brimstone_reach": ["hall", "hunt"], "the_cinder_fort": ["citadel", "ashscale"],
@@ -428,7 +429,7 @@ static func port(world: String, view: String = "", story: String = "") -> Dictio
 			break
 	return {"port": true, "plan": pick[0], "look": pick[1], "map": map, "legend": legend, "floor": look.floor, "walls": look.walls,
 		"glow": look.glow, "sun": look.sun, "dark": look.get("dark", false), "lamp": look.get("lamp", 1.6),
-		"crowd": look.crowd, "folk": look.folk, "view": view, "seed": float(hash(world) % 1000) / 37.0}
+		"crowd": look.crowd, "folk": look.folk, "race": look.get("race", "terran"), "view": view, "seed": float(hash(world) % 1000) / 37.0}
 
 ## A raider's crippled ship, boarded after a won dogfight.
 const WRECK := {
@@ -481,6 +482,38 @@ const DECK := {
 
 ## Act I set piece (quest N03): berth Gamma 7 in the wreck ring, Marrow's real ship dark at the far end,
 ## scavenger machines all over the dock.
+## Act II set piece: office nine on Sunken Orbital, a Thalassi station half under water ("flood" = the
+## water's height in metres over the floor). Marrow's desk is behind the north wall; the Ledger's audit
+## machines still hold the hall.
+const OFFICE := {
+	"floor": "Platform_CenterPlate", "walls": ["WallWindow_Straight", "WallAstra_Straight_Flat", "WallWindow_Straight"],
+	"glow": Color(0.25, 0.8, 0.9), "dark": true, "view": "water", "seed": 9.0, "flood": 0.22,
+	"map": [
+		"###############",
+		"#..S..KP..S..L#",
+		"#.e....C....e.#",
+		"######...######",
+		"#d.....d.....d#",
+		"#..c...h...c..#",
+		"#e...........d#",
+		"#......b......#",
+		"#..h...@......#",
+		"###############",
+	],
+	"legend": {
+		"K": {"prop": "Ess_Prop_Desk_L", "size": 3.0, "light": Color(0.3, 0.9, 1.0), "sign": "M. Marrow"},
+		"P": {"prop": "Prop_Computer", "size": 1.6},
+		"C": {"prop": "Ess_Prop_Chair", "size": 1.2},
+		"S": {"prop": "Ess_Prop_Shelves_WideTall", "size": 3.0},
+		"L": {"prop": "Ess_Prop_Locker", "size": 2.2},
+		"e": {"enemy": "robot"},
+		"d": {"enemy": "drone"},
+		"c": {"prop": "Ess_Prop_Crate_Large", "size": 2.4},
+		"b": {"prop": "Prop_Barrel_Large", "size": 1.6},
+		"h": {"prop": "Ess_Prop_HealthPack", "size": 0.8, "pickup": "health", "block": false, "light": Color(0.3, 1.0, 0.4)},
+	},
+}
+
 const GAMMA := {
 	"floor": "Platform_Squares", "walls": ["WallAstra_Straight", "WallBand_Straight", "WallAstra_Straight_Window"],
 	"glow": Color(1.0, 0.62, 0.3), "dark": true, "view": "earth", "seed": 7.0,

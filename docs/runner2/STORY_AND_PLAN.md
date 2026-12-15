@@ -53,7 +53,7 @@ people in the ports.
 2. **Ship interiors per ship tier.** *(DONE 2026-12-15, kept small on the owner's word: cockpit, sleeping bay, galley, cargo area, engine room; fitted parts, cargo and crew show aboard.)* The Moth is one deck. The Courier, Freighter and above should be
    bigger, and what you install in the shipyard should appear aboard (a gun rack, a med bay, a
    hidden-hold hatch in the floor).
-3. **Story acts 0-4 above** *(Prologue + Act I DONE 2026-12-15: the crate aboard the Moth, Okonkwo's and Kessel's offers, berth Gamma 7 on foot; Acts II-IV and character faces not yet)*, with spoken-style dialogue cards, a face for every named character and
+3. **Story acts 0-4 above** *(Prologue + Act I DONE 2026-12-15: the crate aboard the Moth, Okonkwo's and Kessel's offers, berth Gamma 7 on foot; Act II DONE 2026-12-15: office nine on Sunken Orbital, a crew member from the Veil, the four Veil envoys; races marked on foot by colour and a head feature; Acts III-IV and character faces not yet)*, with spoken-style dialogue cards, a face for every named character and
    the five set-piece levels.
 4. **On-foot combat depth**: a weapon in the hand (today the captain shoots without a visible gun),
    3-4 weapons bought at ports, cover, grenades, a boss per act, crew fighting beside you.

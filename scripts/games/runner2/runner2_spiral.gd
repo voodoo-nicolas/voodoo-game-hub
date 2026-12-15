@@ -592,21 +592,28 @@ const QUESTS := {
 			{"label": "Burn her ledger", "faction": {"black_meridian": -150}, "bars": {"outlaw": 1}, "flag": "kessel_nemesis"}]},
 
 	# ---- Main story spine, Act II and III (M05-M15)
-	"M05": {"kind": "main", "title": "Through the Veil", "sub": "the first gate", "giver": "frostline", "who": "Marrow's log",
+	"M05": {"kind": "main", "title": "Through the Veil", "sub": "the first gate", "giver": "frostline", "who": "Marrow's recording",
 		"brief": "Take the gate at the edge of the Reach into the Veil Expanse and dock anywhere there. A Concord blockade guards the far side: run it, bribe it, or show a forged pass.",
-		"step": {"type": "jump", "to": "veil_expanse"}, "credits": 2000, "money": "clean", "xp": 200, "next": "M06", "story": "m05",
+		"step": {"type": "jump", "to": "veil_expanse"}, "credits": 2000, "money": "clean", "xp": 200, "next": ["M06", "K04", "K05"], "story": "m05",
 		"choices": [
 			{"label": "Run the blockade", "faction": {"terran_concord": -100, "black_meridian": 50}, "bars": {"outlaw": 1}},
 			{"label": "Bribe the officers (1,500)", "cost": 1500, "faction": {"terran_concord": -25}},
 			{"label": "Show a forged pass (1 crate of forged IDs)", "needs": {"forged_ids": 1}, "faction": {"veilbound": 100}}]},
+	# The Runner 2, Act II (docs/runner2/STORY_AND_PLAN.md): Marrow's trail and the first crew from the Veil.
+	"K04": {"kind": "main", "title": "Office Nine", "sub": "Marrow's trail", "giver": "sunken_orbital", "who": "Marrow's recording",
+		"brief": "The Core plays a second recording: an office number on Sunken Orbital, a Thalassi station half under water. Dock there and go through the door marked with a red key card. Go armed: the Ledger still audits the place.",
+		"step": {"type": "flag", "flag": "r2_office_clear"}, "credits": 3000, "money": "clean", "xp": 300, "story": "done_k04"},
+	"K05": {"kind": "main", "title": "A Voice from the Veil", "sub": "first crew", "giver": "aerie_spire", "who": "The Runner",
+		"brief": "The Veil's lanes are not Terran lanes, and the Runner was built for more than one pair of hands. Take on a crew member who is not Terran: look for them in the ports, each has a job for you first.",
+		"step": {"type": "crew", "n": 1, "not_race": "terran"}, "credits": 1500, "money": "clean", "xp": 150, "story": "done_k05"},
 	"M06": {"kind": "main", "title": "Blind Node I", "sub": "Voidglass Vault", "giver": "aerie_spire", "who": "Marrow's log",
 		"brief": "A derelict Architect vault drifts in the Chorus Nebula. Its guardian drones still work. Get past them to the first Blind Node.",
 		"step": {"type": "battle", "to": "chorus_nebula", "enemy": "vault_guard"}, "credits": 8000, "money": "clean", "xp": 300,
 		"node": 1, "next": "M07", "story": "m06"},
 	"M07": {"kind": "main", "title": "Pick a Patron", "giver": "chorus_nebula", "who": "Four envoys",
-		"brief": "Word of the Ghost Core is out. Four factions send envoys to the Gilded Rock, each with a lead. Meet them there and choose one.",
+		"brief": "Word of the Ghost Core is out. Four powers of the Veil send envoys to the Gilded Rock: the Synthesis would study it, the High Aerie would share it, the Deepcourt would map with it, the Sunscale would lock it away. Meet them there and choose one.",
 		"step": {"type": "reach", "to": "the_gilded_rock"}, "credits": 5000, "money": "clean", "xp": 200, "next": "M08",
-		"pick": ["terran_concord", "sunscale_covenant", "black_meridian", "veilbound"], "pick_fp": 150},
+		"pick": ["synthesis", "high_aerie", "thalassi_deepcourt", "sunscale_covenant"], "pick_fp": 150},
 	"M08": {"kind": "main", "title": "Safehouse", "giver": "the_gilded_rock", "who": "Your patron",
 		"brief": "Every runner needs a hole to hide in. Pay 4,000 to set up a safehouse: your heat cools twice as fast from now on.",
 		"step": {"type": "spend", "amount": 4000}, "credits": 0, "xp": 150, "unlock": "safehouse", "next": "M09"},
@@ -1007,9 +1014,9 @@ const RANK2_QUIRK := 0.25
 const LOYAL_BONUS := 25
 const NODE_STEALTH := 0.10
 const MAIN_ORDER := ["K01", "N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
-	"M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15"]
+	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15"]
 const QUEST_ORDER := ["K01", "K02", "K03", "N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
-	"M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15",
+	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15",
 	"N05", "N06", "N07", "N08",
 	"C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14", "C15", "C16",
 	"CL01", "CL02", "CL03", "CL04", "CL05", "CL06", "CL07", "CL08", "CL09", "CL10", "CL11", "CL12", "CL13", "CL14", "CL15", "CL16",

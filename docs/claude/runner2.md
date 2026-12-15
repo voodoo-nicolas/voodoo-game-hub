@@ -35,7 +35,7 @@ stand-alone plan: `docs/runner2/STORY_AND_PLAN.md` (story approved 2026-12-15). 
 - Only Terrans can be picked: `runner2_create.gd` `OPEN_RACES`.
 
 ## Story ("The Keeper's Debt", approved 2026-12-15)
-Prologue + Act I are in (2026-12-15); Acts II-IV still run The Runner's quests and cards unchanged.
+Prologue, Act I and Act II are in (2026-12-15); Acts III-IV still run The Runner's quests and cards unchanged.
 - Quest step type `flag` {flag} (engine): done when the game sets `engine.flags[flag]`, for things done on
   foot. `runner2_game.gd` `_story_flag()` sets one and runs the usual auto-complete.
 - K01 What Marrow Left: use the cargo hold aboard the Moth (sign reads "Marrow's crate") -> `r2_crate`.
@@ -47,7 +47,25 @@ Prologue + Act I are in (2026-12-15); Acts II-IV still run The Runner's quests a
   (`Levels.port(..., story)`, `_story_spot()`) starts the fight `Levels.GAMMA`; winning sets
   `r2_gamma_clear`, N03 completes, the ship becomes the Runner. Marrow is NOT dead in this story (a
   recording; he returns in Act IV): later cards that say otherwise must be rewritten with their act.
-- `tools/shot_runner2.gd -- <dir> story` plays that chain and prints the quest states.
+- Act II (2026-12-15): M05 now opens K04, K05 and M06 together. K04 Office Nine = the fight `Levels.OFFICE`
+  at Sunken Orbital (level key `flood` = standing water, one see-through sheet); K05 A Voice from the Veil =
+  a crew member who is not Terran (crew step key `not_race`); M07's four envoys are now the Synthesis, High
+  Aerie, Deepcourt and Sunscale. M06, M08 and M09 are still The Runner's.
+- A story fight on foot = one line in `STORY_FIGHTS` (runner2_game.gd: port, quest, flag, name, win line)
+  + a level in runner2_levels.gd + a `flag` quest. The port shows its red key card while the quest is active.
+- `tools/shot_runner2.gd -- <dir> story` plays the chain through Act II and prints the quest states. If the
+  window loses focus the game pauses and the fights never end: run it again.
+
+## Races on foot (owner 2026-12-15: "what can we do about the other races?")
+The kits have a body for two races only: `Robot` = Synthari, `Alien_Helmet` = Sskarn. The other seven are
+shown on the Terran-shaped people: `WalkView.person(model, tall, race)` recolours skin and hair
+(`RACE_LOOKS`) and `_race_head()` fixes a mark built from simple shapes to the head bone: Kestrai beak +
+feather crest, Mycelari mushroom cap, Verdanti leaf crown, Thalassi ear fins + head fin, Ssaryn horns +
+snout (Sunscale gold, Ashscale grey / red), Noctari glowing eyes. A port's look names its `race`: two of
+three in its crowd are that race, the third Terran; crew aboard show their own race.
+`tools/shot_runner2.gd -- <dir> races` = a line-up. Library models that could replace a stand-in later
+(none are humanoid, so none can use the people's walk): Quaternius Ultimate Monsters `Birb`, `Mushnub`,
+`Cactoro`, `Fish`, `Squidle`, `Dragon`, `Tribal`.
 
 ## Models
 `games/runner2/models/` (100 files, 6.5 MB, all Quaternius CC0) is **baked**, not imported:
@@ -62,6 +80,6 @@ cell (`wall()` turns them); people are fitted to 1.75 m by height; all people sh
 port, market, shipyard, ship, fight, pause; it backs up and restores the save.
 
 ## Not built
-A gun in the hand, story Acts II-IV, faces for named characters, alien
+A gun in the hand, story Acts III-IV, faces for named characters, real alien
 people models, own tile / browser pictures, Skull look, cloud save. `modularspacekit` is unpacked in
 the library but unused.

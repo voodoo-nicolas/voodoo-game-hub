@@ -457,7 +457,7 @@ func refresh_hud() -> void:
 		_hud_row.add_child(ov)
 	var where := UI.world_name(engine.loc) if engine.loc != "" else UI.sector_name(engine.sector)
 	if walk != null and is_instance_valid(walk) and place != "port":
-		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck", "gamma": "Berth Gamma 7"}.get(place, "")) + " · " + where
+		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck", "gamma": "Berth Gamma 7", "office": "Office nine"}.get(place, "")) + " · " + where
 	_hud_row.add_child(UI.label("📍 " + where, 20, UI.c("accent")))
 
 func _toggle_overview() -> void:
@@ -522,9 +522,9 @@ func show_walk(where: String) -> void:
 	w.game = self
 	w.engine = engine
 	w.pad = pad
-	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot()), "gamma": Levels.GAMMA, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
+	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot()), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
 	w.sector = engine.sector
-	w.fight = where in ["wreck", "deck", "gamma"]
+	w.fight = where in ["wreck", "deck"] or STORY_FIGHTS.has(where)
 	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")
 	w.gun = 12.0 + 2.0 * float(engine.tier)
 	w.hp_max = 100.0 + 10.0 * engine.crew.size()
@@ -548,9 +548,24 @@ func _ship_info() -> Dictionary:
 		"hold_label": "📦  " + UI.tr_s("Marrow's crate") if engine.quest_state("K01") == "active" else ""}
 
 ## The story's on-foot business at this port right now: the sign's words, "" = none.
+## The story's fights on foot: the port and quest that open each one (a red key-card sign in the port),
+## the flag a win sets (the quest's "flag" step), and the lines shown. Levels: runner2_levels.gd.
+const STORY_FIGHTS := {
+	"gamma": {"world": "scrapyard_gamma", "quest": "N03", "flag": "r2_gamma_clear", "name": "Berth Gamma 7",
+		"win": "The last machine drops. Berth Gamma 7 is quiet."},
+	"office": {"world": "sunken_orbital", "quest": "K04", "flag": "r2_office_clear", "name": "Office nine",
+		"win": "The last audit machine sinks under the water. The office is yours."},
+}
+
 func _story_spot() -> String:
-	if engine.loc == "scrapyard_gamma" and engine.quest_state("N03") == "active":
-		return "❗  " + UI.tr_s("Berth Gamma 7")
+	var f := _story_fight()
+	return "" if f == "" else "❗  " + UI.tr_s(str(STORY_FIGHTS[f].name))
+
+## The story fight waiting at this port ("" = none).
+func _story_fight() -> String:
+	for f in STORY_FIGHTS:
+		if engine.loc == str(STORY_FIGHTS[f].world) and engine.quest_state(str(STORY_FIGHTS[f].quest)) == "active":
+			return f
 	return ""
 
 ## A step of the story done on foot: its flag, then whatever quest that finishes.
@@ -607,7 +622,7 @@ func _on_used(id: String) -> void:
 		"story":
 			if _story_spot() != "":
 				_sfx_lib("scifi/door_open")
-				start_fight("gamma", 0, "story")
+				start_fight(_story_fight(), 0, "story")
 
 ## A port's page (market, shipyard...) over the walk; ‹ Back closes it.
 func open_service(page: String) -> void:
@@ -659,8 +674,8 @@ func _on_fight_over(won: bool, binfo: Dictionary) -> void:
 	var where := str(_fight.get("where", "wreck"))
 	if won:
 		var pay := int(_fight.get("pay", 0))
-		if where == "gamma":
-			lines.append(UI.tr_s("The last machine drops. Berth Gamma 7 is quiet."))
+		if STORY_FIGHTS.has(where):
+			lines.append(UI.tr_s(str(STORY_FIGHTS[where].win)))
 		elif str(_fight.get("money", "dirty")) == "dirty":
 			engine.dirty += pay
 			lines.append(UI.tr_s("The wreck is yours. You strip it for %s.") % UI.dirty_txt(pay))
@@ -678,15 +693,15 @@ func _on_fight_over(won: bool, binfo: Dictionary) -> void:
 	if where == "deck":
 		engine.flags["r2_deck_" + engine.loc] = int(engine.day)
 	_fight = {}
-	if won and where == "gamma":
-		engine.flags["r2_gamma_clear"] = true
+	if won and STORY_FIGHTS.has(where):
+		engine.flags[str(STORY_FIGHTS[where].flag)] = true
 		var done: Array = engine.auto_complete()
 		_after_missions(done)
 	if engine.loc != "":
 		show_walk("port")
 	else:
 		show_map()
-	_show_result(lines, _flush_story if won and where == "gamma" else Callable())
+	_show_result(lines, _flush_story if won and STORY_FIGHTS.has(where) else Callable())
 	_save_game()
 
 func _show_dock_list() -> void:

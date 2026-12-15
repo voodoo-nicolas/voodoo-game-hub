@@ -427,7 +427,16 @@ const STORY := {
 		["sky_dragon", "Act I complete", "The debt is settled. Act II, The Veil: three Blind Nodes, and the Ledger's secret."],
 	],
 	"m05": [
-		["system_2", "Through the Veil", "The far side of the gate. New stars, new laws, and a Ghost Core that every patrol here would love to take apart."],
+		["system_2", "Through the Veil", "The far side of the gate. New stars, new laws, and nobody here who owes Mother Kessel anything."],
+		["ship_layout", "The second recording", "The Core wakes on its own. Marrow's voice again: \"If you made it through, go to Sunken Orbital. Office nine. I left the lights on.\""],
+	],
+	"done_k04": [
+		["water", "Office nine", "The water is knee deep and the desk is bolted down. On the door, under the salt: M. MARROW, KEEPER OF THE LEDGER."],
+		["ship_layout", "The first Keeper", "He did not steal the Ghost Core from the Ledger. He built the Ledger, and the Core is the one thing he made that it cannot see."],
+		["sky_milkyway", "AUDITOR", "A screen that has been dark for years lights up. \"KEEPER'S KEY DETECTED. HOLDER UNKNOWN. STATE YOUR ACCOUNT.\" Then, before you can answer: \"NO MATTER. EVERY ACCOUNT IS SETTLED.\""],
+	],
+	"done_k05": [
+		["sky_ridge", "Not a Terran ship any more", "A second voice on the bridge, and it does not sound like the docks you grew up on. The Runner flies better for it."],
 	],
 	"m06": [
 		["sky_milkyway", "Blind Node I", "Inside the Voidglass Vault, a node of Architect glass clicks into the Ghost Core. The Core grows quieter. You grow harder to see."],

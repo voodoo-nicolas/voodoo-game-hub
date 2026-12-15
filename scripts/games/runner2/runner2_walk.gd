@@ -21,6 +21,16 @@ const CELL := 4.0
 const TALL := 1.75               # a Terran's height
 const SPEED := 5.6
 const SKINS := [Color(0.93, 0.74, 0.6), Color(0.8, 0.58, 0.42), Color(0.62, 0.43, 0.3), Color(0.42, 0.28, 0.2), Color(0.96, 0.8, 0.68)]
+## Skin, hair and the head mark's colour for the races shown on a Terran-shaped body (see _race_head).
+const RACE_LOOKS := {
+	"kestrai": {"skin": Color(0.72, 0.8, 0.9), "hair": Color(0.95, 0.96, 1.0), "mark": Color(0.3, 0.6, 0.95)},
+	"mycelari": {"skin": Color(0.8, 0.72, 0.85), "hair": Color(0.6, 0.45, 0.7), "mark": Color(0.72, 0.2, 0.5)},
+	"verdanti": {"skin": Color(0.42, 0.34, 0.22), "hair": Color(0.25, 0.5, 0.2), "mark": Color(0.3, 0.65, 0.25)},
+	"thalassi": {"skin": Color(0.3, 0.6, 0.8), "hair": Color(0.15, 0.35, 0.55), "mark": Color(0.2, 0.85, 0.8)},
+	"ssaryn": {"skin": Color(0.55, 0.62, 0.25), "hair": Color(0.7, 0.55, 0.15), "mark": Color(0.95, 0.75, 0.25)},
+	"ssaryn_ash": {"skin": Color(0.42, 0.4, 0.4), "hair": Color(0.3, 0.12, 0.1), "mark": Color(0.75, 0.2, 0.12)},
+	"noctari": {"skin": Color(0.13, 0.1, 0.2), "hair": Color(0.05, 0.04, 0.1), "mark": Color(0.75, 0.5, 1.0)},
+}
 const OWN_ANIMS := ["Robot", "Alien", "Alien_Helmet"]
 const REACH := 3.4               # how near "usable" is
 const CAM_OFF := Vector3(0.0, 7.4, 9.6)
@@ -182,7 +192,12 @@ static func wall(name: String) -> Node3D:
 	return holder
 
 ## A Terran: the model at human height with the shared animations. Returns [node, AnimationPlayer].
-static func person(model: String, tall: float = TALL) -> Array:
+static func person(model: String, tall: float = TALL, race: String = "terran") -> Array:
+	# the two races that have a body of their own in the kits
+	if race == "synthari":
+		model = "Robot"
+	elif race == "sskarn":
+		model = "Alien_Helmet"
 	var holder := fit(model, tall, true)
 	var ap: AnimationPlayer = null
 	if model in OWN_ANIMS:
@@ -200,11 +215,18 @@ static func person(model: String, tall: float = TALL) -> Array:
 		var mesh: Mesh = (mi as MeshInstance3D).mesh
 		for si in (mesh.get_surface_count() if mesh != null else 0):
 			var m := mesh.surface_get_material(si) as BaseMaterial3D
-			if m != null and m.resource_name == "Skin" and m.albedo_color.v < 0.25:
+			var look: Dictionary = RACE_LOOKS.get(race, {})
+			if m != null and m.resource_name == "Hair" and look.has("hair"):
+				var hair := m.duplicate() as BaseMaterial3D
+				hair.albedo_color = look.hair
+				(mi as MeshInstance3D).set_surface_override_material(si, hair)
+			if m != null and m.resource_name == "Skin" and (m.albedo_color.v < 0.25 or look.has("skin")):
 				var skin := m.duplicate() as BaseMaterial3D
-				skin.albedo_color = SKINS[absi(hash(model)) % SKINS.size()]
+				skin.albedo_color = look.get("skin", SKINS[absi(hash(model)) % SKINS.size()])
 				skin.roughness = 0.75
 				(mi as MeshInstance3D).set_surface_override_material(si, skin)
+	if RACE_LOOKS.has(race):
+		_race_head(holder, race)
 	if holder.get_child_count() > 0 and holder.get_child(0).find_child("Skeleton3D", true, false) != null:
 		if _anims == null and ResourceLoader.exists(MODELS + "folk_anims.res"):
 			_anims = load(MODELS + "folk_anims.res")
@@ -215,6 +237,93 @@ static func person(model: String, tall: float = TALL) -> Array:
 			ap.playback_default_blend_time = 0.14
 			ap.play("idle")
 	return [holder, ap]
+
+## What marks a race on a Terran-shaped body, built here and fixed to the head bone (owner 2026-12-15:
+## "what can we do about the other races?"): skin and hair colour in RACE_LOOKS, and
+##   kestrai  beak + feather crest      mycelari  a mushroom cap      verdanti  a crown of leaves
+##   thalassi  ear fins + a head fin    ssaryn / ssaryn_ash  horns + snout      noctari  glowing eyes
+## Sizes are in the model's own units (a head is about 1.1 across, its bone sits at the neck).
+static func _race_head(holder: Node3D, race: String) -> void:
+	var sk: Skeleton3D = holder.find_child("Skeleton3D", true, false)
+	if sk == null or sk.find_bone("Head") < 0:
+		return
+	var at := BoneAttachment3D.new()
+	at.bone_name = "Head"
+	sk.add_child(at)
+	var look: Dictionary = RACE_LOOKS[race]
+	var col: Color = look.get("mark", Color.WHITE)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.roughness = 0.8
+	var parts := []   # [mesh, position, rotation degrees, material]
+	match race:
+		"kestrai":
+			var beak := CylinderMesh.new()
+			beak.top_radius = 0.0
+			beak.bottom_radius = 0.2
+			beak.height = 0.6
+			var bm := mat.duplicate() as StandardMaterial3D
+			bm.albedo_color = Color(1.0, 0.7, 0.2)
+			parts.append([beak, Vector3(0, 0.45, 0.72), Vector3(90, 0, 0), bm])
+			for i in 3:
+				var f := BoxMesh.new()
+				f.size = Vector3(0.1, 0.75 - 0.12 * i, 0.34)
+				parts.append([f, Vector3(0, 1.3 - 0.05 * i, 0.1 - 0.32 * i), Vector3(-25 - 22 * i, 0, 0), mat])
+		"mycelari":
+			var cap := SphereMesh.new()
+			cap.radius = 1.0
+			cap.height = 0.9
+			cap.is_hemisphere = true
+			parts.append([cap, Vector3(0, 0.95, 0), Vector3.ZERO, mat])
+			var dot := mat.duplicate() as StandardMaterial3D
+			dot.albedo_color = Color(0.95, 0.92, 0.8)
+			for a in 5:
+				var d := SphereMesh.new()
+				d.radius = 0.14
+				d.height = 0.12
+				var ang := a * TAU / 5.0
+				parts.append([d, Vector3(cos(ang) * 0.6, 1.25, sin(ang) * 0.6), Vector3.ZERO, dot])
+		"verdanti":
+			for a in 6:
+				var leaf := PrismMesh.new()
+				leaf.size = Vector3(0.36, 0.8, 0.06)
+				var ang := a * TAU / 6.0
+				parts.append([leaf, Vector3(cos(ang) * 0.42, 1.3, sin(ang) * 0.42), Vector3(cos(ang) * -28.0 * 0 + 20.0 * sin(ang), rad_to_deg(-ang) + 90.0, -20.0 * cos(ang)), mat])
+		"thalassi":
+			for sx in [-1.0, 1.0]:
+				var fin := PrismMesh.new()
+				fin.size = Vector3(0.6, 0.7, 0.05)
+				parts.append([fin, Vector3(sx * 0.72, 0.6, -0.05), Vector3(0, 0, -sx * 70.0), mat])
+			var top := PrismMesh.new()
+			top.size = Vector3(0.9, 0.55, 0.06)
+			parts.append([top, Vector3(0, 1.3, -0.1), Vector3(0, 90, 0), mat])
+		"ssaryn", "ssaryn_ash":
+			for sx in [-1.0, 1.0]:
+				var horn := CylinderMesh.new()
+				horn.top_radius = 0.0
+				horn.bottom_radius = 0.13
+				horn.height = 0.7
+				parts.append([horn, Vector3(sx * 0.35, 1.3, -0.2), Vector3(-30, 0, -sx * 18.0), mat])
+			var snout := BoxMesh.new()
+			snout.size = Vector3(0.5, 0.32, 0.4)
+			var sm := mat.duplicate() as StandardMaterial3D
+			sm.albedo_color = look.skin
+			parts.append([snout, Vector3(0, 0.36, 0.62), Vector3.ZERO, sm])
+		"noctari":
+			var glow := Space.glow_mat(col, 3.0, false)
+			for sx in [-1.0, 1.0]:
+				var eye := SphereMesh.new()
+				eye.radius = 0.11
+				eye.height = 0.22
+				parts.append([eye, Vector3(sx * 0.25, 0.6, 0.56), Vector3.ZERO, glow])
+	for part in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = part[0]
+		mi.position = part[1]
+		mi.rotation_degrees = part[2]
+		mi.material_override = part[3]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		at.add_child(mi)
 
 static func _play(ap: AnimationPlayer, anim: String, speed: float = 1.0) -> void:
 	if ap == null or not ap.has_animation(anim):
@@ -248,6 +357,23 @@ func _lamp(at: Vector3, col: Color, rng: float = 9.0, energy: float = 2.2) -> vo
 
 func _build() -> void:
 	_map = level.map
+	if level.has("flood"):
+		# standing water over the whole floor (Sunken Orbital): one see-through sheet
+		var rows: int = _map.size()
+		var cols: int = String(_map[0]).length()
+		var sheet := PlaneMesh.new()
+		sheet.size = Vector2(cols * CELL, rows * CELL)
+		var wm := StandardMaterial3D.new()
+		wm.albedo_color = Color(0.1, 0.45, 0.6, 0.5)
+		wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wm.roughness = 0.08
+		wm.metallic = 0.3
+		var water := MeshInstance3D.new()
+		water.mesh = sheet
+		water.material_override = wm
+		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		water.position = (_cell_pos(0, 0) + _cell_pos(cols - 1, rows - 1)) * 0.5 + Vector3(0, float(level.flood), 0)
+		_root.add_child(water)
 	var legend: Dictionary = level.legend
 	var walls: Array = level.walls
 	var wi := 0
@@ -334,7 +460,7 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 		_packs.append({"node": node, "pos": at})
 		return
 	if d.has("npc") and not fight:
-		var p := person(str(d.npc))
+		var p := person(str(d.npc), TALL, str(d.get("race", level.get("race", "terran"))))
 		var who: Node3D = p[0]
 		# the keeper stands on the open side of the counter, facing the room
 		var side := Vector3(0, 0, 1.9)
@@ -426,7 +552,7 @@ func _add_walkers() -> void:
 			w.node = node
 			w.anim = ap
 		else:
-			var p := person(model)
+			var p := person(model, TALL, str(level.get("race", "terran")) if i % 3 != 2 else "terran")
 			w.node = p[0]
 			w.anim = p[1]
 		(w.node as Node3D).position = at
