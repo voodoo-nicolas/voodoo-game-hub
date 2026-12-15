@@ -59,7 +59,8 @@ const DEBUG_PATH := "user://beached2_debug.json"
 const ART := "res://games/beached2/art/landing_logo.webp"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"  # APK-side: packs on older apps keep taps only
 const PAD_SPEED := 190.0       # plate pixels a second at full stick (Beached 2: unused since 2026-12-15, see _pad_process)
-const PAD_RUN_AFTER := 1.2     # seconds of full stick before she runs
+const PAD_RUN_AFTER := 1.2     # (retired 2026-12-15: she walks; Shift or a double tap on the sand runs)
+const DOUBLE_TAP := 0.35        # seconds: a second tap on the sand this soon makes her run there
 const PAD_REACH := 200.0       # how far A looks for something to use
 const FOCUS_REACH := 170.0     # how close he must be for the glow
 const ACCENT := Color("ffb35a")
@@ -106,7 +107,9 @@ var _sleep_row: Control = null
 var _craft_btn: Button = null
 var pad: Control = null          # the shared Pad (older apps do not have it: taps and the 💤 😴 buttons only)
 var _pad_busy_said := false
-var _pad_held := 0.0            # seconds the stick has been held at full tilt (run after PAD_RUN_AFTER)
+var _pad_held := 0.0            # seconds the stick has been held at full tilt (no longer makes her run)
+var _last_tap_ms := -100000     # the last tap on the sand (a double tap runs)
+var _last_tap_at := Vector2.ZERO
 var _bars_panel: PanelContainer
 var _bar_rows := {}              # bar id -> its row (hidden until the opening introduces it)
 var _hud_btns := {}              # journal / bag / craft / pause -> button
@@ -597,10 +600,10 @@ func _add_pad() -> void:
 	add_child(pad)
 	move_child(pad, home.get_index())       # over the world and the HUD, under the kit
 	pad.button_pressed.connect(_on_pad_button)
-	pad.set_state("a", {"sub": tr("USE")})
-	pad.set_state("b", {"sub": tr("BACK")})
-	pad.set_state("x", {"sub": tr("BAG")})
-	pad.set_state("y", {"sub": tr("JOBS")})
+	pad.set_state("a", {"sub": tr("JUMP")})
+	pad.set_state("b", {"sub": tr("CROUCH")})
+	pad.set_state("x", {"sub": tr("USE")})
+	pad.set_state("y", {"sub": tr("CRAFT")})
 	pad.set_state("info", {"icon": "menu"})
 	if _sleep_row:
 		_sleep_row.visible = false
@@ -621,18 +624,19 @@ func _pad_process(dt: float) -> void:
 		return
 	var c = world.castaway
 	# the face buttons (keyboard K L J I too: the Pad registers those actions)
+	# owner 2026-12-15: "A jump, B crouch. Y craft, X use item (nearby)". The bag keeps its 🎒 button and
+	# the jobs list opens by tapping her.
 	if Input.is_action_just_pressed("pad_a") and engine.tut_reached("a"):
 		_tut_a = true
-		_pad_use()
+		_pad_jump()
 	if Input.is_action_just_pressed("pad_b") and engine.tut_reached("b"):
 		_pad_back()
 		if _tut_a:
 			engine.tut_event("ab")
-	if Input.is_action_just_pressed("pad_y") and engine.tut < 0:
-		_pad_actions()
-	if Input.is_action_just_pressed("pad_x") and engine.tut_reached("bag"):
-		_close_popup()
-		_open_bag()
+	if Input.is_action_just_pressed("pad_y"):
+		_pad_craft()
+	if Input.is_action_just_pressed("pad_x") and engine.tut_reached("a"):
+		_pad_use()
 	if Input.is_action_just_pressed("pad_info") and engine.tut_reached("journal"):
 		_open_journal()
 	var v := Input.get_vector("pad_move_left", "pad_move_right", "pad_move_up", "pad_move_down")
@@ -656,7 +660,11 @@ func _pad_process(dt: float) -> void:
 	v = world.stick_to_island(v)      # the stick follows the camera: up = away from it
 	# walk first; held for a while at full tilt she breaks into a run (owner 2026-12-15: "she won't walk")
 	_pad_held = _pad_held + dt if v.length() > 0.85 else 0.0
-	var pace: float = Castaway.RUN_SPEED if _pad_held > PAD_RUN_AFTER else Castaway.WALK_SPEED * 1.1
+	# she walks; Shift held runs (owner 2026-12-15: "make sure she walks using the joystick, clicking the sand, or using WASD")
+	var fast := Input.is_key_pressed(KEY_SHIFT)
+	c.run = fast
+	c.crouching = false
+	var pace: float = Castaway.RUN_SPEED if fast else Castaway.WALK_SPEED
 	var step := v.limit_length(1.0) * pace * dt
 	var np: Vector2 = World.Solids.push_out(c.position + step)      # palms, trees and rocks slide her round them
 	if not World.walkable(np):      # Beached 2: free walking on the whole beach; at its edge she slides along it
@@ -847,13 +855,31 @@ func _pad_actions() -> void:
 	var c = world.castaway
 	_johnny_menu(world.to_screen(c.position, 1.4))
 
-## B: close a menu, else cancel the action in progress.
+## B: close a menu, else cancel the action in progress, else crouch (or stand up).
 func _pad_back() -> void:
 	if _popup:
 		_close_popup()
 	elif engine.busy():
 		engine.cancel(0)
 		after_change()
+	elif world and world.castaway:
+		world.castaway.toggle_crouch()
+
+## A: jump (a menu open: close it first).
+func _pad_jump() -> void:
+	if _popup:
+		_close_popup()
+		return
+	if world and world.castaway and engine.sleep.is_empty() and not engine.busy():
+		world.castaway.jump()
+
+## Y: the crafting screen, once the tutorial has shown it (the 🔨 button).
+func _pad_craft() -> void:
+	_close_popup()
+	if not engine.tut_reached("craft"):
+		_show_toast(tr("Nothing to craft with yet. Gather first."))
+		return
+	_open_craft()
 
 # ================================================================ Johnny on screen
 
@@ -1148,6 +1174,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_toast("⏩ x%d" % int(time_scale))
 			get_viewport().set_input_as_handled()
 			return
+		# keyboard twins of the buttons (WASD walks through the Pad's own actions; K L J I are A B X Y too)
+		var key_btn := {KEY_SPACE: _pad_jump, KEY_C: _pad_back, KEY_E: _pad_use, KEY_Q: _pad_craft}
+		if key_btn.has(event.keycode) and started and not _panel and not home.is_home_visible():
+			key_btn[event.keycode].call()
+			get_viewport().set_input_as_handled()
+			return
 		var dir := {KEY_LEFT: Vector2(-80, 0), KEY_RIGHT: Vector2(80, 0), KEY_UP: Vector2(0, -50), KEY_DOWN: Vector2(0, 50)}
 		if dir.has(event.keycode):
 			_walk_to(world.castaway.position + world.stick_to_island(dir[event.keycode]))
@@ -1236,7 +1268,12 @@ func _walk_to(p: Vector2) -> void:
 	if engine.busy():
 		_show_toast(tr("Busy. Tap an action in the list to cancel it."))
 		return
-	world.castaway.walk_to(World.walk_point(p))
+	# she walks there; a second tap close by within DOUBLE_TAP runs (owner 2026-12-15)
+	var now := Time.get_ticks_msec()
+	var fast := (now - _last_tap_ms < int(DOUBLE_TAP * 1000.0) and p.distance_to(_last_tap_at) < 90.0) or Input.is_key_pressed(KEY_SHIFT)
+	_last_tap_ms = now
+	_last_tap_at = p
+	world.castaway.walk_to(World.walk_point(p), fast)
 
 ## Queues an action, or says why not.
 func _try(kind: String, target: String, extra: Dictionary = {}) -> void:
