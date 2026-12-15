@@ -148,6 +148,9 @@ var _mix := false           # the Mixamo castaway (MIX_OF clips)
 var _mix_clip := ""         # the clip she plays now
 var _native_h := 1.75      # the body file's own height, before the look's scale
 static var _lib: AnimationLibrary
+const Solids = preload("res://scripts/games/beached2/beached2_solids.gd")
+var _stuck_d := INF     # closest she has got to `target` on this walk
+var _stuck_t := 0.0     # seconds without getting closer
 
 signal arrived
 
@@ -398,8 +401,10 @@ func play_once(p: String, secs := 1.6) -> void:
 	_once_until = _t + secs
 
 func walk_to(p: Vector2) -> void:
-	target = p
-	walking = position.distance_to(p) > 2.0
+	target = Solids.outside(p, position)      # never into a palm or a rock (owner 2026-12-15)
+	_stuck_d = INF
+	_stuck_t = 0.0
+	walking = position.distance_to(target) > 2.0
 	if not walking:
 		arrived.emit()
 
@@ -452,7 +457,18 @@ func _process(dt: float) -> void:
 			walking = false
 			arrived.emit()
 		else:
-			position += to.normalized() * step
+			# round the palms, trees and rocks in the way (owner 2026-12-15: "i can walk right thru it")
+			position = Solids.push_out(position + Solids.steer(position, target) * step)
+			var left := position.distance_to(target)
+			if left < _stuck_d - 4.0:
+				_stuck_d = left
+				_stuck_t = 0.0
+			else:
+				_stuck_t += dt
+				if _stuck_t > 6.0:      # wedged between two of them: give up the detour rather than walk on the spot
+					position = target
+					walking = false
+					arrived.emit()
 	var moved := position - _last
 	_last = position
 	_speed = lerpf(_speed, moved.length() / maxf(dt, 0.0001), 0.35)

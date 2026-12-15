@@ -658,7 +658,7 @@ func _pad_process(dt: float) -> void:
 	_pad_held = _pad_held + dt if v.length() > 0.85 else 0.0
 	var pace: float = Castaway.RUN_SPEED if _pad_held > PAD_RUN_AFTER else Castaway.WALK_SPEED * 1.1
 	var step := v.limit_length(1.0) * pace * dt
-	var np: Vector2 = c.position + step
+	var np: Vector2 = World.Solids.push_out(c.position + step)      # palms, trees and rocks slide her round them
 	if not World.walkable(np):      # Beached 2: free walking on the whole beach; at its edge she slides along it
 		if World.walkable(c.position + Vector2(step.x, 0)):
 			np = c.position + Vector2(step.x, 0)

@@ -13,6 +13,7 @@ const D = preload("res://scripts/games/beached2/beached2_data.gd")
 const M = preload("res://scripts/games/beached2/beached2_models.gd")
 const Fire = preload("res://scripts/games/beached2/beached2_fire.gd")
 const Castaway = preload("res://scripts/games/beached2/beached2_castaway.gd")
+const Solids = preload("res://scripts/games/beached2/beached2_solids.gd")
 
 const U := 60.0              # island units per metre
 # the island outline: a rounded box (|x/RX|^3 + |(z-CZ)/RZ|^3 = 1), metres
@@ -22,6 +23,8 @@ const CZ := -7.0
 const NORTH_LIMIT := -13.0   # the jungle starts here: nobody walks further back (metres)
 const ROCK := Vector3(-21.0, 0.0, -7.2)    # the cave rock (centre, metres); ROCK_R keeps feet out of it
 const ROCK_R := 4.6
+const PALM_SOLID := 0.3        # trunk radius (m) she walks round (owner 2026-12-15: palms and the big rock are solid)
+const TREE_SOLID := 0.45
 const TREE_SLIM := 0.78        # palms and jungle trees are this much as wide as the model (owner 2026-12-15)
 const BUSH_COUNT := 170        # small bushes behind the beach (was 70 big ones)
 const WADE := 1.035          # how far out she may wade (outline units)
@@ -243,7 +246,7 @@ static func ground_h(p: Vector2) -> float:
 static func walkable(p: Vector2) -> bool:
 	if n_of(p) > WADE:      # the whole island, jungle and ridge included (owner, 2026-12-14); NORTH_LIMIT is retired
 		return false
-	return Vector2(p.x / U - ROCK.x, p.y / U - ROCK.z).length() > ROCK_R
+	return Vector2(p.x / U - ROCK.x, p.y / U - ROCK.z).length() > ROCK_R and not Solids.blocked(p)
 
 ## Nearest spot to `p` she may stand on.
 static func walk_point(p: Vector2) -> Vector2:
@@ -301,6 +304,7 @@ func setup(e) -> void:
 	_build_sea()
 	_rim_mark = _rim_mat(Color(1.0, 0.78, 0.2))
 	_rim_focus = _rim_mat(Color(1.0, 0.95, 0.8), 0.55)
+	Solids.clear()
 	_build_scenery()
 	for id in D.PALMS:
 		var spec: Array = M.PALMS[id]
@@ -310,6 +314,7 @@ func setup(e) -> void:
 		p.scale = Vector3(TREE_SLIM, 1.0, TREE_SLIM)      # owner 2026-12-15: "make the trees a little thinner"
 		root.add_child(p)
 		_palms[id] = p
+		Solids.add(D.PALMS[id].pos, PALM_SOLID * U)
 		var st := _fit(_model(M.STUMP[0]), float(M.STUMP[1]))
 		st.position = to3(D.PALMS[id].pos)
 		st.visible = false
@@ -574,6 +579,7 @@ func _build_scenery() -> void:
 		t.rotation.y = rng.randf() * TAU
 		t.scale = Vector3(TREE_SLIM, 1.0, TREE_SLIM)
 		root.add_child(t)
+		Solids.add(p, TREE_SOLID * U)
 	# bushes: smaller and more of them (owner 2026-12-15: "make the green bushes smaller and more plentiful";
 	# was 70 at 0.6-1.5 m). Their own random stream, so the flowers and rocks after them stay where they were.
 	var brng := RandomNumberGenerator.new()
@@ -612,6 +618,7 @@ func _build_scenery() -> void:
 		cl.position = Vector3(ROCK.x + float(c[1]), ground_h(Vector2(ROCK.x + float(c[1]), ROCK.z + float(c[2])) * U) - 0.5, ROCK.z + float(c[2]))
 		cl.rotation.y = deg_to_rad(float(c[4]))
 		root.add_child(cl)
+		Solids.add(Vector2(ROCK.x + float(c[1]), ROCK.z + float(c[2])) * U, _footprint(cl) * U)
 	var mouth := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 1.25
@@ -634,6 +641,8 @@ func _build_scenery() -> void:
 		if absf(x) < 19.0 and z > 0.0 and n_of(p) < 1.22:
 			continue      # the camp's own shore stays clear
 		var r := _fit(_model(M.ROCKS[rng.randi() % M.ROCKS.size()]), rng.randf_range(0.6, 2.6))
+		if n_of(p) < WADE + 0.05:      # only the ones she could reach
+			Solids.add(p, _footprint(r) * U)
 		r.position = to3(p, -0.25)
 		r.rotation.y = rng.randf() * TAU
 		root.add_child(r)
@@ -709,6 +718,15 @@ static func _aabb_of(n: Node, xf: Transform3D, acc: Array) -> void:
 		acc[0] = b if acc[0] == null else acc[0].merge(b)
 	for c in n.get_children():
 		_aabb_of(c, xf, acc)
+
+## Radius (m) of a placed model's ground footprint, before it is moved: the mean of its half-width and half-depth,
+## a little in (rocks and cliffs are wider at the top than where they meet the sand).
+static func _footprint(n: Node3D) -> float:
+	var acc := [null]
+	_aabb_of(n, n.transform.affine_inverse(), acc)
+	if acc[0] == null:
+		return 0.5
+	return (acc[0].size.x + acc[0].size.z) / 4.0 * 0.85
 
 ## Wraps `inner` so it stands on the ground at its own centre, `size` metres high (size > 0) or wide (size < 0).
 static func _fit(inner: Node3D, size: float) -> Node3D:
