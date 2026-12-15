@@ -10,6 +10,8 @@ extends RefCounted
 ## developer, age rating, version, month made). M2 (2026-12-14): CAMPAIGN -> a path of graves across a
 ## moonlit hill, one per mission (stars on each; tap an open grave to play it). BATTLE -> four doors:
 ## Easy / Normal / Hard (one, two, three skulls) and 2 Players (a red and a blue skull).
+## M3 (2026-12-14): on apps with online tables the fourth BATTLE door is FRIENDS (four skulls in the crew
+## colours), opening FRIENDS: SAME PHONE (2 players) / FREE FOR ALL / TEAM UP / JOIN (online_host / online_join).
 ## Thread: a little skull bounces across each slide as it opens.
 
 const Base = preload("res://scripts/games/death/menu_carousel.gd")
@@ -19,6 +21,7 @@ const BRAND := "res://scripts/common/brand.gd"
 const ACCENT := Color("e8343a")
 const BONE := Color("e9dcc2")
 const DIFF := [Color("7dff3a"), Color("ffb020"), Color("ff3a3a")]
+const CREWS := [Color("ff4a3a"), Color("4a8cff"), Color("7dff3a"), Color("ffb020")]   # ONLINE door skulls
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const LEVEL_KEYS := ["cpu1", "cpu2", "cpu3", "2p"]
 const Campaign = preload("res://scripts/games/death/death_campaign.gd")
@@ -117,8 +120,22 @@ class Menu extends Base:
 		corner(sc, "←", kit.back_screen)
 		title(sc, kit.tr("BATTLE"))
 		var row := door_row(sc)
-		for i in 4:
-			doors.append(door(row, kit.tr(["EASY", "NORMAL", "HARD", "2 PLAYERS"][i]), Art.new("d%d" % i), _start.bind(LEVEL_KEYS[i])))
+		var net: bool = kit.cfg.get("online_ok", false)
+		for i in 3:
+			doors.append(door(row, kit.tr(["EASY", "NORMAL", "HARD"][i]), Art.new("d%d" % i), _start.bind(LEVEL_KEYS[i])))
+		if not net:
+			doors.append(door(row, kit.tr("2 PLAYERS"), Art.new("d3"), _start.bind("2p")))
+		else:
+			# max 4 choices a screen (MENU003): FRIENDS opens one phone or online
+			doors.append(door(row, kit.tr("FRIENDS"), Art.new("d4"), kit.go_screen.bind("online")))
+			var on := add_screen("online", "setup", _hero("online"))
+			corner(on, "←", kit.back_screen)
+			title(on, kit.tr("FRIENDS"))
+			var orow := door_row(on)
+			door(orow, kit.tr("SAME PHONE"), Art.new("d3"), _start.bind("2p"))
+			door(orow, kit.tr("FREE FOR ALL"), Art.new("d5"), _online.bind("ffa"))
+			door(orow, kit.tr("TEAM UP"), Art.new("d6"), _online.bind("team"))
+			door(orow, kit.tr("JOIN"), Art.new("d7"), _online.bind("join"))
 		# CAMPAIGN: the missions as graves along a path (level select: horizontal scroll).
 		var cs := add_screen("campaign", "level_select", _hero("campaign"))
 		corner(cs, "←", kit.back_screen)
@@ -144,6 +161,12 @@ class Menu extends Base:
 		if kit.cfg.has("pick_mission"):
 			kit.cfg.pick_mission.call(i)
 		_start("campaign")
+
+	func _online(k: String) -> void:
+		if k == "join":
+			kit.cfg["online_join"].call()
+		else:
+			kit.cfg["online_host"].call(k)
 
 	func _campaign() -> Dictionary:
 		return kit.cfg.campaign.call() if kit.cfg.has("campaign") else {"progress": {"stars": {}}, "next": 0}
@@ -217,7 +240,7 @@ class Menu extends Base:
 		if id == "cpu":
 			var last := str(kit._last_mode().get("key", "cpu2"))
 			for i in doors.size():
-				mark(doors[i], LEVEL_KEYS[i] == last)
+				mark(doors[i], LEVEL_KEYS[i] == last)   # (the 4th, 2 PLAYERS or FRIENDS, is "2p")
 		if id == "campaign":
 			var c := _campaign()
 			path.rebuild(c["progress"], int(c["next"]))
@@ -355,12 +378,24 @@ class Menu extends Base:
 		path.custom_minimum_size.y = scroll.size.y
 		stars_lbl.position = Vector2(0, s.y - 58.0)
 		stars_lbl.size = Vector2(s.x, 44)
-		var row: Control = screens["cpu"].get_node("Doors")
-		var dw := minf(s.x - 48.0, 1100.0)
-		row.size = Vector2(dw, s.y * 0.42)
-		row.position = Vector2((s.x - dw) / 2.0, s.y * 0.5)
-		for b in row.get_children():
-			b.custom_minimum_size.y = s.y * 0.42
+		for id in ["cpu", "online"]:
+			if not screens.has(id):
+				continue
+			var row: Control = screens[id].get_node("Doors")
+			var dw := minf(s.x - 48.0, 1100.0)
+			row.size = Vector2(dw, s.y * 0.42)
+			row.position = Vector2((s.x - dw) / 2.0, s.y * 0.5)
+			for b in row.get_children():
+				b.custom_minimum_size.y = s.y * 0.42
+		if screens.has("online"):
+			var okw: Control = screens["online"].get_node("Keyword")
+			okw.position = Vector2(132.0, 40.0)
+			okw.size = Vector2(s.x - 264.0, kh * 1.3)
+			Base.fit(okw, int(kh), okw.size.x)
+			var oth: Control = screens["online"].get_node_or_null("Thread")
+			if oth != null:
+				oth.position = Vector2(s.x * 0.3, 40.0 + kh * 1.3 + 4.0)
+				oth.size = Vector2(s.x * 0.4, s.y * 0.1)
 
 ## Menu pictures: "bg_landing" (the owner's picture, fitted), "bg_cpu" (the same picture, the camera moved
 ## in on the skeleton and its grenade, darkened under the doors), "thread" (a little skull bounces across),
@@ -406,7 +441,7 @@ class Art extends Control:
 			return
 		if kind == "bg_landing":
 			_landing(s)
-		elif kind == "bg_cpu":
+		elif kind == "bg_cpu" or kind == "bg_online":
 			_zoomed(s)
 		elif kind == "bg_campaign":
 			_night(s)
@@ -462,6 +497,33 @@ class Art extends Control:
 			var a := 0.6 * (1.0 - float(i) / n)
 			draw_rect(Rect2(0, s.y * 0.25 * i / n, s.x, s.y * 0.25 / n + 1.0), Color(0, 0, 0, a))
 
+	## Online doors: d4 ONLINE (four skulls in the crew colours), d5 FREE FOR ALL (the four facing out),
+	## d6 TEAM UP (red and blue side by side against a green-eyed computer skull), d7 JOIN (a skull over
+	## the five boxes of a table code).
+	func _net_door(s: Vector2, d: int) -> void:
+		var g := 0.5 + 0.5 * sin(t * 2.2)
+		var c := Vector2(s.x / 2.0, s.y * 0.5)
+		match d:
+			4, 5:
+				var r := minf(s.x / 9.0, s.y * 0.15)
+				var sp := 1.15 if d == 4 else 1.45
+				for i in 4:
+					var off := Vector2(-1 if i % 2 == 0 else 1, -1 if i < 2 else 1) * r * sp
+					_skull(c + off, r, CREWS[i], g if i % 2 == 0 else 1.0 - g)
+			6:
+				var r2 := minf(s.x / 8.0, s.y * 0.17)
+				_skull(c + Vector2(-r2 * 1.9, -r2 * 0.6), r2, CREWS[0], g)
+				_skull(c + Vector2(-r2 * 1.9, r2 * 1.5), r2, CREWS[1], 1.0 - g)
+				_skull(c + Vector2(r2 * 1.5, r2 * 0.4), r2 * 1.35, DIFF[1], g)
+			7:
+				var r3 := minf(s.x / 7.0, s.y * 0.17)
+				_skull(c + Vector2(0, -r3 * 0.55), r3, CREWS[2], g)
+				var bw := r3 * 0.55
+				for i in 5:
+					var x := c.x + (i - 2) * bw * 1.25 - bw / 2.0
+					draw_rect(Rect2(x, c.y + r3 * 0.95, bw, bw * 1.2), Color(1, 1, 1, 0.12 + 0.25 * float(int(t * 2.0) % 5 >= i)))
+					draw_rect(Rect2(x, c.y + r3 * 0.95, bw, bw * 1.2), BONE, false, 2.0)
+
 	## A cartoon skull: bone dome, jaw, dark eye holes with a glow of `eye`.
 	func _skull(c: Vector2, r: float, eye: Color, glow: float) -> void:
 		draw_circle(c, r, BONE)
@@ -511,6 +573,9 @@ class Art extends Control:
 	## Difficulty door: one, two or three skulls, eyes glowing in the level's colour (pulsing);
 	## d 3 = 2 Players: a red skull and a blue one, face to face.
 	func _door(s: Vector2, d: int) -> void:
+		if d >= 4:
+			_net_door(s, d)
+			return
 		if d == 3:
 			var r2 := minf(s.x / 6.0, s.y * 0.24)
 			var g2 := 0.5 + 0.5 * sin(t * 2.5)

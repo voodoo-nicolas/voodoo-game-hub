@@ -95,7 +95,7 @@ func _try(c: Array) -> void:
 	var dir := Vector2(cos(a) * c[1], -sin(a))
 	var w: Dictionary = e.WEAPONS[c[0]]
 	var from: Vector2 = e.centre(u) + dir * 16.0
-	var hit = e.predict(c[0], from, dir * w["speed"] * c[3], 3.0, e.active)
+	var hit = e.predict(c[0], from, dir * e.launch_speed(c[0], c[3]), 3.0, e.active)
 	var s := -40.0
 	if hit != null:
 		s = _score(hit, w["r"], w["dmg"])
