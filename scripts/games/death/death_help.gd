@@ -10,7 +10,7 @@ const HOW := [
 	"Crews take turns. On your turn one skeleton (the arrow over its head) has 45 seconds to move, aim and fire. The other crew then gets a turn, and so on.",
 	"◀ ▶ walk (a skeleton turns round before walking the other way), ⤴ jumps. Long falls hurt, and getting hurt on your own turn ends it.",
 	"▲ ▼ aim, or drag from your skeleton. Hold 🔥 to charge the power and let go to fire. The weapon button opens the weapon grid; ×2 means your crew has 2 left this match.",
-	"🦴 Bone Launcher: a rocket that bursts on contact. The wind (top of the screen, new every turn) pushes it.",
+	"🦴 Bone Launcher: a rocket that bursts on contact. The wind (top of the screen, new every turn) pushes it. The top of the power bar is much stronger: at full power it flies off the map.",
 	"💀 Skull Grenade: bounces and goes off when its fuse runs out (⏱ 1-5 seconds). Wind does not move it.",
 	"🛢 Powder Keg: put it at your feet, then run. Big blast after 4 seconds. 👊 Shove: knock a skeleton next to you away. ⏭ Skip turn.",
 	"Bone Scatter: a grenade that breaks into 5 bone shards when its fuse runs out. Rib Rifle: two straight shots in one turn, no wind, no charging.",
@@ -23,6 +23,9 @@ const HOW := [
 	"From turn 31 the sea rises a little between turns, so the match always ends.",
 	"Campaign: 12 missions, each on its own map with the weapons it hands out (new ones are shown before the fight). Win to open the next one. Stars: 3 if no skeleton of yours fell, 2 if at least half came home, 1 for any win.",
 	"vs Computer: you are the Bone Brigade. 2 Players: take turns on one phone. Drag the world to look around, pinch to zoom.",
+	"Online (BATTLE ▸ FRIENDS): 2 to 4 friends, each on their own phone. Free for all: a crew each. Team up: you all fight the host's computer crews together. The host picks the map and crew size in ⚙ Options and shares the 5-letter code; the others tap JOIN.",
+	"Online, every phone shows the whole battle; you only move on your own crew's turn. If someone drops out, their turn runs out on its own and they can rejoin. Online battles are not saved and leave your saved battle alone.",
+	"PC: A D walk, W or Space jumps. Tab switches to aiming: W S aim, A D turn round, Q E (or the slider over 🔥) set the power, Space fires. Tab again to move. C picks the next weapon, 1-5 the fuse, R tilts the plank.",
 	"⏸ pauses; Resume on the game's start screen carries on from the start of the turn.",
 ]
 const TIPS := [

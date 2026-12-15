@@ -702,8 +702,17 @@ NO_CLOUD_SAVE = {
     "minesweeper": "random boards at three sizes; only the board in progress is saved (Resume); best times are kit stats (synced)",
     "sudoku": "random puzzles at four difficulties; only the puzzle in progress is saved (Resume); best times and scores are kit stats (synced)",
     "tictactoe": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "reversi": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "mancala": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "dots_boxes": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "sea_battle": "single battles vs the computer or a friend; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
     "mini_golf": "single rounds, no levels or unlocks; only the round in progress is saved (Resume); best rounds and birdies are kit stats (synced)",
+}
+
+# Games that ship no Skull mode, with the owner's reason (STANDARDS §9): `todo` stops asking for one.
+NO_SKULL_MODE = {
+    "death": "owner 2026-12-15: \"skull mode is not necessary. its all skull mode!\" (skeleton crews, skulls everywhere)",
 }
 
 NO_HELPS = {
@@ -2298,7 +2307,7 @@ def todo_items() -> list:
         ("landing", "designed Landing (a menu/landing style or its own \"art\" background)",
          lambda gid, g, pk, src: not any(k in src for k in ("MenuStyles", "LandingStyles", "menu_styles.gd", "landing_styles.gd", '"art":', '"landing_style":'))),  # "landing_style": carousel games (menu_carousel.gd)
         ("skull_mode", "Classic + Skull mode skins (manifest skins)",
-         lambda gid, g, pk, src: "voodoo" not in str(g.get("skins", ""))),
+         lambda gid, g, pk, src: gid not in NO_SKULL_MODE and "voodoo" not in str(g.get("skins", ""))),
         ("sound_lib", "recorded sounds from the shared library (sound_lib.gd)",
          lambda gid, g, pk, src: not (ROOT / "scripts" / "games" / gid / "sound_lib.gd").is_file()),
         ("cloud_save", "cloud progress (scripts/common/cloud_save.gd, STANDARDS §18; only games with progress to keep)",

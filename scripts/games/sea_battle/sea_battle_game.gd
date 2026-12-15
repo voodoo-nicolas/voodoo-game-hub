@@ -22,6 +22,9 @@ const COLOR_SUNK := Color(0.45, 0.06, 0.2)
 const COLOR_MISS := Color(0.75, 0.85, 1.0)
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SAVE_PATH := "user://sea_battle_save.json"
+const SoundLib = preload("res://scripts/games/sea_battle/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md): a hit; a miss keeps the Sfx splash (the library has no water sound); others fall back to Sfx.
+const LIB_SOUNDS := {"explode": "scifi/explosion_crunch"}
 
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
@@ -463,6 +466,9 @@ func _resume_text() -> String:
 	return tr("2 Players") if bool(d.get("two", false)) else tr("vs Computer")
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var sx = get_node_or_null("/root/Sfx")
 	if sx:
 		sx.play(sound)

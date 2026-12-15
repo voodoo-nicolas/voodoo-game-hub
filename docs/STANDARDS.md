@@ -318,6 +318,9 @@ Every game ships two skins when feasible. **Classic mode is the default**; Skull
 game's traditional colours (it does not follow the app's light/dark theme; only menus do).
 - [NEW 2026-10-29, owner] **Display names: "Classic mode" and "Skull mode".** Skull mode = the neon colours, skulls and
   other effects added in. Code id stays `voodoo` (saves and manifests use it; renaming needs owner OK).
+- [NEW 2026-12-15, owner] **Games without a Skull mode**: a game whose own look already is skulls and bones all the
+  way through ships one look and no Skull mode. Listed with the owner's reason in `hub.py` `NO_SKULL_MODE` (`todo`
+  stops asking). First: DEATH ("skull mode is not necessary. its all skull mode!").
 - **Classic mode**: the normal classic visual theme, the game's traditional look (e.g. Solitaire = red/blue card backs, white faces, green felt).
 - **Skull mode**: neon on near-black, per `reference/art/ART_STYLE.md`; pieces → skulls/bones, card backs →
   voodoo doll, accents → owner-provided **Lips** motif (`media/common/art/lips.*`, pending delivery).

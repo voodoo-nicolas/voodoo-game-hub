@@ -3465,6 +3465,9 @@
  "still a lil high for the first mission; with upgrades this could be the top speed": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
+ "still here": [
+  "scripts\\games\\death\\death_game.gd"
+ ],
  "studyMs": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
  ],
