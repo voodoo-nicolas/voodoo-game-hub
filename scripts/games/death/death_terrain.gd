@@ -22,6 +22,7 @@ var solid: Image
 var scorch: Image
 var dirty := true
 var dirty_rect := Rect2i()
+var changes := 0          # bumped by every carve: a skeleton put to rest stays put until its ground changes
 var _brushes := {}      # radius -> [hole Image, ring Image]
 var _clears := {}      # size -> transparent Image
 
@@ -94,6 +95,7 @@ func normal_at(c: Vector2, r: float = 6.0) -> Vector2:
 ## Removes a circle of ground and burns a ring round it.
 ## Stone resists: its pixels survive in the outer part of the blast.
 func carve(c: Vector2, r: float) -> void:
+	changes += 1
 	var ri := maxi(2, int(r))
 	var br := _brush(ri)
 	var hole: Image = br[0]

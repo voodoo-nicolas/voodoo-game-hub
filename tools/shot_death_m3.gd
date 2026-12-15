@@ -20,7 +20,7 @@ func _init() -> void:
 	g = load("res://scenes/games/death/death.tscn").instantiate()
 	root.add_child(g)
 	steps = [
-		[30, "start"], [60, "aim"], [10, "snap:m3_01_aim"], [5, "move"], [10, "snap:m3_02_move"],
+		[30, "start"], [60, "aim"], [10, "snap:m3_01_aim"], [5, "move"], [10, "snap:m3_02_move"], [5, "crates"], [45, "snap:m4_crates"],
 		[5, "fossils"], [40, "snap:m3_03_fossils"], [5, "home"], [30, "battle"], [40, "snap:m3_04_battle"],
 		[5, "online"], [40, "snap:m3_05_online"], [5, "end"],
 	]
@@ -46,6 +46,15 @@ func _do(what: String) -> void:
 			g.power_slider.set_value_no_signal(0.85)
 		"move":
 			g.aim_mode = false
+		"crates":   # M4: one crate under its parachute, two on the ground beside the active skeleton
+			var u: Dictionary = g.engine.unit()
+			var p: Vector2 = u["pos"]
+			g.engine.crates = [
+				{"pos": p + Vector2(70, -150), "kind": "hp", "w": "", "air": true},
+				{"pos": p + Vector2(-90, 0), "kind": "ammo", "w": "keg", "air": true},
+				{"pos": p + Vector2(130, 0), "kind": "hp", "w": "", "air": true}]
+			g.engine.crates[1]["pos"].y -= 30
+			g.engine.crates[2]["pos"].y -= 30
 		"fossils":
 			g.zoom = 0.62
 			g.focus = Vector2(1024, 640)

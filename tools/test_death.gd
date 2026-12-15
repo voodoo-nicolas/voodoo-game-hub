@@ -23,6 +23,7 @@ var thinks := 0
 var used := {}
 var m1_done := false      # a script error inside _test_m1 stops it early: that must fail too
 var m2_done := false
+var crates_taken := {}   # M4: crates the computer picked up, by kind
 
 func _check(ok: bool, what: String) -> void:
 	if not ok:
@@ -34,10 +35,28 @@ func _init() -> void:
 		print("DEATH TEST: FAIL (scripts do not compile)")
 		quit(1)
 		return
+	# `-- missions=13-15`: only play those campaign missions (quick check of new ones)
+	var only := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("missions="):
+			var r: PackedStringArray = a.substr(9).split("-")
+			for n in range(int(r[0]), int(r[-1]) + 1):
+				only.append(n - 1)
+	if not only.is_empty():
+		_test_campaign_data()
+		for i in only:
+			_play_mission(i)
+		print("DEATH TEST: %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])
+		quit(0 if fails == 0 else 1)
+		return
 	_test_terrain()
 	_test_walk_and_save()
 	_test_m1()
 	_check(m1_done, "M1 tests ran to the end")
+	if OS.get_cmdline_user_args().has("quick"):   # `-- quick`: the engine checks only, no full matches
+		print("DEATH TEST: %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])
+		quit(0 if fails == 0 else 1)
+		return
 	var turns_total := 0
 	var t0 := Time.get_ticks_msec()
 	for m in Engine_.new().MAPS.size():
@@ -48,6 +67,7 @@ func _init() -> void:
 		turns_total += _play_mission(i)
 	_check(m2_done, "campaign tests ran to the end")
 	print("weapons the computer used: ", used)
+	print("crates taken: ", crates_taken)
 	print("matches done, %d turns in %d ms; computer thinks %.0f ms a turn on average" % [turns_total, Time.get_ticks_msec() - t0, think_total / maxi(1, thinks)])
 	print("DEATH TEST: %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])
 	quit(0 if fails == 0 else 1)
@@ -124,7 +144,7 @@ func _play_mission(i: int) -> int:
 
 func _test_campaign_data() -> void:
 	var e = Engine_.new()
-	_check(Camp.count() == 12, "12 missions")
+	_check(Camp.count() == 15, "15 missions")
 	var last_unlock := -1
 	var announced := {}
 	for i in Camp.count():
@@ -215,9 +235,13 @@ func _run_match(e, label: String) -> int:
 				var sd: int = e.teams[e.turn_team]["side"]
 				_check(sd != last_side, "%s: sides take turns" % label)
 				last_side = sd
+			elif ev["t"] == "pickup":
+				crates_taken[ev["kind"]] = crates_taken.get(ev["kind"], 0) + 1
+				if ev["kind"] == "hp":
+					hp[ev["u"]] += int(ev["n"])   # a health crate is the one way up
 		for i in e.units.size():
 			var u: Dictionary = e.units[i]
-			_check(maxi(0, u["hp"]) <= hp[i], "health never rises")
+			_check(maxi(0, u["hp"]) <= hp[i], "health never rises (except by a health crate)")
 			hp[i] = maxi(0, u["hp"])
 			if dead.has(i):
 				_check(not u["alive"], "dead stay dead")

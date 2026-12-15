@@ -191,6 +191,18 @@ func _table(kind: String, n: int) -> void:
 				ok(int(t["side"]) == 1 and int(t["cpu"]) > 0, "team: computer crews on the other side")
 		ok(people == n and foes >= 1, "team: %d friends and %d computer crews" % [people, foes])
 	ok(_all_same(games), "%s: same battle on every phone at the start" % kind)
+	# M4: the host's turn time reaches everyone; a quick message shows on every phone, once per 3 s
+	for g in games:
+		ok(is_equal_approx(g.engine.turn_time, host.engine.turn_time), "%s: the host's turn time everywhere" % kind)
+	# (old effects leave the front of view.fx as they end: search the whole list, not from an index)
+	games[1]._send_emote("nice")
+	games[1]._send_emote("gg")   # too soon: dropped
+	await _frames(6)
+	for k in games.size():
+		var got: Array = games[k].view.fx.filter(func(f): return f.get("k") == "num" and str(f.get("text", "")).contains("Nice shot!"))
+		var gg: Array = games[k].view.fx.filter(func(f): return f.get("k") == "num" and str(f.get("text", "")).contains("Good game"))
+		ok(got.size() == 1 or games[k].banner.text.contains("Nice shot!"), "%s: phone %d shows the message" % [kind, k + 1])
+		ok(gg.is_empty(), "%s: phone %d: a second message within 3 s is dropped" % [kind, k + 1])
 	print("%s: match state %d bytes as JSON" % [kind, JSON.stringify(host._online_state()).length()])
 	var turns := 0
 	var last_turn: int = e.turn_no
@@ -199,11 +211,26 @@ func _table(kind: String, n: int) -> void:
 	var back := false
 	var t0 := Time.get_ticks_msec()
 	var sent0: int = server.sent
+	var turn_at := Time.get_ticks_msec()
 	while not host.result_done and Time.get_ticks_msec() - t0 < 900000:
 		for g in games:
 			_play(g)
 		await process_frame
+		if Time.get_ticks_msec() - turn_at > 120000:   # no new turn for 2 minutes: say where it is stuck
+			print("STUCK at turn %d" % e.turn_no)
+			for g in games:
+				var ge = g.engine
+				var au: Dictionary = ge.unit()
+				print("  phone %d: phase %s turn %d team %d timer %.1f hold %s waiting %s driving %s mine %s cpu_state '%s' projectiles %d mines %d crates %s active %s air %s" % [
+					games.find(g) + 1, ge.phase, ge.turn_no, ge.turn_team, ge.timer, ge.hold, g.waiting, g._driving(0.0), g._mine(),
+					g.cpu_state, ge.projectiles.size(), ge.mines.size(), str(ge.crates.map(func(c): return c["air"])),
+					au.get("name", "-"), au.get("air", "-")])
+				for v in ge.units:
+					if v["alive"] and v["air"]:
+						print("     in the air: %s at %s vel %s air_t %s" % [v["name"], v["pos"], v["vel"], v.get("air_t")])
+			break
 		if e.turn_no != last_turn:
+			turn_at = Time.get_ticks_msec()
 			last_turn = e.turn_no
 			turns += 1
 			await _frames(3)
@@ -268,10 +295,19 @@ func _play(g: Node) -> void:
 	st["shots"] = 1
 	g._fire(float(p["power"]))
 
+## A crate still falling is a few px apart from phone to phone (frame timing); it lands on the same
+## floor, and the turn-start check compares it exactly. Its height is left out here.
+func _state(g: Node) -> String:
+	var d: Dictionary = g.engine.to_dict()
+	for c in d.get("crates", []):
+		if c["air"]:
+			c.erase("y")
+	return JSON.stringify(d)
+
 func _all_same(games: Array) -> bool:
-	var a := JSON.stringify(games[0].engine.to_dict())
+	var a := _state(games[0])
 	for g in games.slice(1):
-		var b := JSON.stringify(g.engine.to_dict())
+		var b := _state(g)
 		if a != b:
 			print("  phone %d differs from the host (waiting %s, driving here %s)" % [games.find(g), g.waiting, g._driving(0.0)])
 			var da: Dictionary = games[0].engine.to_dict()
