@@ -57,11 +57,47 @@ void fragment() {
 }
 """
 
+## Rendered at 1/SHRINK of the screen and scaled up (audit 2026-12-15): full size it cost 37 ms of GPU a
+## frame on a PC at 1080x1920 (15 noise layers per pixel), so Superlite, which uses it as the whole
+## backdrop, was the heaviest menu. Smoke is soft: a quarter size looks the same. With Options >
+## Reduce motion or Menu animations off it draws once and stands still (no cost after that).
+const SHRINK := 4
+
+var _vp: SubViewport
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	color = Color(0.025, 0.008, 0.05)   # base_color, shown until the first small frame lands
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.stretch_shrink = SHRINK
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(box)
+	_vp = SubViewport.new()
+	_vp.disable_3d = true
+	_vp.transparent_bg = false
+	box.add_child(_vp)
+	var smoke := ColorRect.new()
+	smoke.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	smoke.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shader := Shader.new()
 	shader.code = SHADER
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
-	material = mat
+	smoke.material = mat
+	_vp.add_child(smoke)
+	if _still():
+		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		resized.connect(_redraw_once)   # a rotation: draw the still picture again at the new shape
+
+func _redraw_once() -> void:
+	if _vp:
+		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+## Reduce motion, or Menu animations off (older APKs have no menu_fx: it moves).
+func _still() -> bool:
+	var st = get_node_or_null("/root/Settings")
+	return st != null and (bool(st.get("reduce_motion")) or st.get("menu_fx") == false)

@@ -109,7 +109,7 @@ Code: `scripts/hub/layout_d.gd` (+ `categories.gd`; tiles, the game card and the
   the first categories build in the background after Home shows; a new grid builds half a screen at once and the
   rest a few tiles per frame; tile pictures load on a worker thread, only near the screen. Rail switch to a built
   view ≈ 2-3 ms on a PC (`tools/perf_layout_d.gd`); keep a first-time category under 100 ms there.
-- **Options > Display > Games menu look**: **Standard** or **Superlite** (no image files anywhere in the hub).
+- **Options > Display > Games menu look**: **Standard** or **Superlite** (code-drawn logos and teasers instead of pictures, each logo drawn once into a cached picture, `GameArt.logo_texture`; a game with no drawn logo shows its real tile and preview pictures [owner 2026-12-15]).
   (Sliding / Grid belonged to the retired Game Browser.)
 - **Manifest fields** (since 0.43; older apps ignore them and keep reading the old `categories` groups):
   per game `"category"` (one id of `categories.gd`; missing = Arcade + a check warning), `"tags"` (lowercase
