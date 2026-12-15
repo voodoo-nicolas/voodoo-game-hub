@@ -61,6 +61,13 @@ const CRATE_HP := 25
 const CRATE_FALL := 90.0         # px/s under the parachute
 const CRATE_R := 9.0
 const CRATE_BLAST := [34.0, 26.0]  # r, dmg
+## Fossil skulls (owner 2026-12-15: "destroying the skull to the fossil can give a power up"): each map has two
+## fossils with a skull (tools/death_maps.py writes <map>.json next to the map). A blast, a rifle hit or the
+## Shovel that reaches a skull breaks it: the crew whose turn it is gets +RELIC_AMMO of a limited weapon
+## (one the match has unlocked; picked without the rng so every phone online agrees), or +RELIC_HP health
+## for the skeleton playing when there is none.
+const RELIC_AMMO := 2
+const RELIC_HP := 30
 
 const MAPS := [
 	{"id": "bone_hill", "name": "Bone Hill", "path": "res://games/death/maps/bone_hill.png", "water": 930.0},
@@ -149,6 +156,7 @@ var hold := false        # a watching phone online: the turn ends and resolves o
 var mines := []          # set Bone Traps: {pos, arm, fuse (-1 waiting), owner}
 var crates := []         # M4: {pos, kind "hp"|"ammo", w (ammo crates: the weapon), air}
 var crates_on := true    # a match may switch crates off (opts "crates": false)
+var relics := []         # fossil skulls: {pos, r, gone}; saved with the match
 ## M4 mission goals besides "wipe them out" (opts "goal"), always for side 0 (you):
 ##   {"k": "protect", "vip": name}  your skeleton with that name must live (it falls: you lose)
 ##   {"k": "limit", "n": N}         win before your Nth turn is over, or lose
@@ -187,6 +195,7 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 	water_y = m["water"]
 	if not terrain.load_map(m["path"]):
 		return false
+	relics = _load_relics(map_index)
 	teams = []
 	units = []
 	projectiles = []
@@ -532,6 +541,7 @@ func _rifle_shot(u: Dictionary, w: Dictionary) -> void:
 	elif terrain.is_solid(p.x, p.y):
 		terrain.carve(p, w["r"])
 		events.append({"t": "explode", "pos": p, "r": w["r"]})
+		_hit_relics(p, w["r"])
 
 ## Raven Swarm / Tombstone Drop: drops from above the target.
 func _strike(w_id: String, w: Dictionary) -> void:
@@ -933,6 +943,7 @@ func _step_dig(i: int, u: Dictionary, dt: float) -> void:
 		var at: Vector2 = centre(u) + d * 9.0
 		terrain.carve(at, 13.0)
 		events.append({"t": "dig", "pos": at})
+		_hit_relics(at, 13.0)
 	var np: Vector2 = u["pos"] + d * DIG_SPEED * dt
 	if np.x > 4 and np.x < terrain.w - 4 and not terrain.circle_hits(np + Vector2(0, -UNIT_C), UNIT_R - 2.0):
 		u["pos"] = np
@@ -1183,6 +1194,7 @@ func explode(at: Vector2, r: float, dmg: float) -> void:
 	for m in mines:
 		if m["fuse"] < 0.0 and (m["pos"] as Vector2).distance_to(at) < reach:
 			m["fuse"] = 0.35        # a blast sets set traps off
+	_hit_relics(at, r)
 	var gone := []
 	for c in crates:
 		if (c["pos"] as Vector2).distance_to(at) < r + CRATE_R:
@@ -1222,10 +1234,13 @@ func to_dict() -> Dictionary:
 	var cs := []
 	for c in crates:
 		cs.append({"x": c["pos"].x, "y": c["pos"].y, "kind": c["kind"], "w": c["w"], "air": c["air"]})
+	var rs := []
+	for rl in relics:
+		rs.append([rl["pos"].x, rl["pos"].y, rl["r"], rl["gone"]])
 	return {"v": 1, "map": map_index, "teams": teams.duplicate(true), "units": us, "turn_team": turn_team,
 			"active": active, "wind": wind, "water": water_y, "weapon": weapon, "fuse": fuse, "turn_no": turn_no,
 			"mines": ms, "max_unlock": max_unlock, "plank_deg": plank_deg, "sudden": sudden_turn, "winner": winner,
-			"crates": cs, "crates_on": crates_on, "goal": goal, "turn_time": turn_time,
+			"crates": cs, "crates_on": crates_on, "goal": goal, "turn_time": turn_time, "relics": rs,
 			"solid": Marshalls.raw_to_base64(terrain.to_png()),
 			"scorch": Marshalls.raw_to_base64(terrain.scorch_png())}
 
@@ -1259,6 +1274,14 @@ func from_dict(d: Dictionary) -> bool:
 	for c in d.get("crates", []):   # M3 and older saves: none
 		crates.append({"pos": Vector2(float(c["x"]), float(c["y"])), "kind": str(c["kind"]), "w": str(c.get("w", "")), "air": bool(c.get("air", true))})   # landed ones stay landed (no landing again on every phone)
 	crates_on = bool(d.get("crates_on", true))
+	relics = []
+	if d.get("relics") is Array:
+		for e in d["relics"]:
+			relics.append({"pos": Vector2(float(e[0]), float(e[1])), "r": float(e[2]), "gone": bool(e[3])})
+	else:   # a save from before the fossil skulls: the map's, minus any already blown away
+		relics = _load_relics(map_index)
+		for rl in relics:
+			rl["gone"] = not terrain.is_solid(rl["pos"].x, rl["pos"].y)
 	turn_time = float(d.get("turn_time", TURN_TIME))
 	goal = d.get("goal", {}) if d.get("goal", {}) is Dictionary else {}
 	if goal.has("used"):
@@ -1338,6 +1361,56 @@ func apply_live(d: Dictionary) -> bool:
 	if phase == "intro":
 		phase = "aim"
 	return true
+
+# -- fossil skulls ----------------------------------------------------------------
+## The map's fossil skulls from <map>.json (none if the file is missing).
+func _load_relics(mi: int) -> Array:
+	var out := []
+	var path := str(MAPS[clampi(mi, 0, MAPS.size() - 1)]["path"]).get_basename() + ".json"
+	if not FileAccess.file_exists(path):
+		return out
+	var f := FileAccess.open(path, FileAccess.READ)
+	var d = JSON.parse_string(f.get_as_text()) if f else null
+	if d is Dictionary and d.get("skulls") is Array:
+		for e in d["skulls"]:
+			if e is Array and e.size() >= 3:
+				out.append({"pos": Vector2(float(e[0]), float(e[1])), "r": float(e[2]), "gone": false})
+	return out
+
+## A blast / bite of radius r at `at`: any skull it reaches breaks and pays out.
+func _hit_relics(at: Vector2, r: float) -> void:
+	for k in relics.size():
+		var rl: Dictionary = relics[k]
+		if rl["gone"] or (rl["pos"] as Vector2).distance_to(at) > r + float(rl["r"]) * 0.6:
+			continue
+		rl["gone"] = true
+		var team := -1
+		if active >= 0 and active < units.size():
+			team = int(units[active]["team"])
+		var ev := {"t": "relic", "pos": rl["pos"], "team": team, "u": active, "w": "", "n": 0}
+		if team >= 0:
+			var pool := []
+			for id in WEAPON_ORDER:
+				if unlocked(id) and int(WEAPONS[id]["ammo"]) > 0:
+					pool.append(id)
+			if not pool.is_empty():
+				var w: String = pool[(turn_no + k) % pool.size()]
+				var a: Dictionary = teams[team]["ammo"]
+				a[w] = int(a.get(w, 0)) + RELIC_AMMO
+				ev["w"] = w
+				ev["n"] = RELIC_AMMO
+			elif units[active]["alive"]:
+				units[active]["hp"] = int(units[active]["hp"]) + RELIC_HP
+				ev["n"] = RELIC_HP
+		events.append(ev)
+
+## Fossil skulls still in the ground (for the view's glow and the computer).
+func relics_left() -> Array:
+	var out := []
+	for rl in relics:
+		if not rl["gone"]:
+			out.append(rl)
+	return out
 
 # -- crates (M4) ----------------------------------------------------------------
 ## Between turns: maybe a crate drifts down somewhere over dry land.

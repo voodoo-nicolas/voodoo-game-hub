@@ -990,6 +990,13 @@ func _on_event(ev: Dictionary) -> void:
 		"pickup":
 			_sound("pickup")
 			_buzz(40)
+		"relic":   # a fossil skull broken (owner 2026-12-15)
+			_sound("pickup")
+			_buzz(60)
+			if started and int(ev["team"]) >= 0:
+				banner.text = tr("%s broke a fossil skull!") % tr(str(engine.teams[int(ev["team"])]["name"]))
+				banner.add_theme_color_override("font_color", Color(0.85, 0.65, 1.0))
+				banner_t = 2.0
 		"sudden":
 			if started:
 				banner.text = tr("Sudden death! The sea is rising.")
