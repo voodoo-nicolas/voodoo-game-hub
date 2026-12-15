@@ -572,6 +572,14 @@ def validate() -> tuple[list[str], list[str]]:
     if not om or om.group(1).strip() != "6":
         errors.append("project.godot: window/handheld/orientation must be 6 (sensor) -- "
                       "anything else makes Play require a screen.* feature")
+    # The PC build draws with Forward+ (docs/claude/build-ship.md "PC renderer"): Godot 4.7's mobile
+    # renderer froze Beached 2 for good on the owner's Intel UHD 600 PC while building shaders.
+    if 'renderer/rendering_method.pc_build="forward_plus"' not in pg:
+        errors.append('project.godot: renderer/rendering_method.pc_build="forward_plus" is missing (PC build renderer)')
+    pm = re.search(r'name="%s"\n(?:.*\n)*?custom_features="([^"]*)"' % PC_PRESET,
+                   PRESETS.read_text(encoding="utf-8")) if PRESETS.is_file() else None
+    if not pm or "pc_build" not in pm.group(1).split(","):
+        errors.append(f'export_presets.cfg: preset {PC_PRESET} needs custom_features "pc_build" (PC build renderer)')
     return errors, warnings
 
 
