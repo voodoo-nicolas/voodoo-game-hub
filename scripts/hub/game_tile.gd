@@ -71,12 +71,16 @@ func setup(g: Dictionary, category_name: String, tile_size: Vector2, scroller_no
 	var drawn_logo := not HubArt.has_custom_tile(g) and GameArt.has_logo(id)
 	_has_art = not drawn_logo and HubArt.tile_path(g) != ""
 	if drawn_logo:
-		var logo := Control.new()
+		# The logo as a picture drawn once (GameArt.logo_texture): drawing it live on every tile
+		# made Superlite heavier than the picture menu (audit 2026-12-15).
+		var logo := TextureRect.new()
 		var ls := tile_size.y * 0.92
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.texture = GameArt.logo_texture(id)
 		logo.size = Vector2(ls, ls)
 		logo.position = Vector2((tile_size.x - ls) / 2.0, (tile_size.y - ls) / 2.0)
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		logo.draw.connect(GameArt.draw_logo.bind(logo, id))
 		clip.add_child(logo)
 	elif not _has_art:
 		var emoji := Label.new()

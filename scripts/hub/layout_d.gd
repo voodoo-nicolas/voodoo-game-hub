@@ -1294,10 +1294,10 @@ func _grid(games: Array, empty_text: String) -> Control:
 func _empty_trash() -> void:
 	var t0 := Time.get_ticks_usec()
 	while not _trash.is_empty() and Time.get_ticks_usec() - t0 < TRASH_BUDGET_USEC:
-		var node: Node = _trash[0]
-		if not is_instance_valid(node):
+		if not is_instance_valid(_trash[0]):   # checked before the typed var: assigning a freed node errors
 			_trash.pop_front()
 			continue
+		var node: Node = _trash[0]
 		var tile := _first_tile(node)
 		if tile != null:
 			tile.free()   # hidden and disabled: safe to free here, outside any signal

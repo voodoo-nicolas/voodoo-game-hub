@@ -5,6 +5,7 @@ extends SceneTree
 ##       --script res://tools/shot_layout_d.gd -- <out_dir> <name> [all]
 ## Shoots Home; with "all" also a category grid, search ("a" + the Quick play chip), a game card and
 ## the rail hidden (edge line + ripples); "edge" shoots only Home and the hidden rail.
+## HUB_LITE=1 shoots the Superlite look (drawn logos; real pictures for games with none).
 ## Writes no save data (no tile is opened, nothing is starred).
 
 func _initialize() -> void:
@@ -25,6 +26,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	await _wait(3)
 	load("res://scripts/common/consent.gd").prompted = true
+	if OS.get_environment("HUB_LITE") == "1":   # Superlite look, in memory only (never saved)
+		root.get_node("Settings").hub_layout = "lite"
 	change_scene_to_file("res://scenes/hub/hub.tscn")
 	await _wait(60)
 	# This checkout's manifest (the Layout D fields), not the live / cached one.
