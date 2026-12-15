@@ -22,8 +22,23 @@ Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beache
 
 ## Speed (owner 2026-12-13: "doesn't get past the name entry screen, on PC")
 - It did start, at 3 frames a second (Intel UHD 600): a Godot `Sky` whose shader uses TIME rebuilds its lighting cubemap every frame (about 100 ms there). The sky is now a dome mesh round the camera with an unshaded shader (`_dome`, follows the camera in `tick`); background = plain colour; **never put a Sky resource back**.
-- `World.quality` 0 / 1 / 2 (`_set_quality`): edge smoothing, shadow splits and blur, glow, 3D sharpness (100 / 85 / 70 %). `_watch_speed` steps down when 16 frames average under 24 fps (straight to 2 when under 9 fps), never up; the level is kept for the session (`_kept_quality`). Tools set `auto_quality = false`.
+- `World.quality` 0 / 1 / 2 (`_set_quality`): edge smoothing, shadow splits and blur, glow, 3D sharpness (100 / 85 / 70 %). Starts at 2 (lightest); `_watch_speed` climbs one level when 20 frames average over 40 fps, steps back and stops climbing for the session when they average under 22 fps (`_kept_quality`, `_kept_climb`). Owner 2026-12-14 "still won't load": the first version started at 0 and ignored frames over 0.5 s, so a crawling PC never got lighter. Tools set `auto_quality = false`.
 - Measured on that PC after the fix: quality 0 about 160 ms a frame, quality 2 about 36-50 ms; the Landing alone is 45 ms there. `tools/_repro_beached2.gd` (real button presses, frame times) is the measuring tool.
+
+## Camera and walking (owner 2026-12-14: "camera can rotate freely, walk all over the island")
+- `World.cam_yaw / cam_pitch / cam_dist` + `turn_camera()`; `_follow` orbits the castaway and keeps the camera above sand and sea. Nothing stops it sitting inside a palm crown.
+- Input in `Game._unhandled_input`: a drag on the scene turns (`_cam_drag`), a press that does not move is a tap (taps now act on release), wheel or two-finger pinch = nearer / further. After the first real touch the emulated mouse is ignored (`_touch_seen`).
+- The stick follows the camera: `World.stick_to_island(v)`. Arrow keys too.
+- `walkable()` = everything inside the wading line except the cave rock; `NORTH_LIMIT` is retired (const kept). Trees and props have no collision.
+- A "Loading..." cover (`_after_cover`) is drawn before the island is built (new island and Resume).
+
+## The blonde castaway: Woman Model + Mixamo (owner 2026-12-14)
+- Look `female5` has `"mix": "woman"`: `_set_mix` in `beached2_castaway.gd` loads `models/mix/woman.glb` + `models/mix/mixamo.res`; if either is missing she is the cartoon blonde (`toon`).
+- **`mixamo.res` is in .gitignore** (Adobe: clips ship in a game, not as files). It exists only in the checkout that baked it: **export Beached 2 only from a checkout that has it**, or the pack ships the cartoon blonde. Rebuild: copy `D:/Dev/3d/mixamo/*.fbx` to `games/beached2/_mixsrc/` (spaces to `_`), import, `godot --headless --script res://tools/beached2_mixamo.gd -- bake`, then DELETE `_mixsrc` (46 MB, would go into the pack).
+- Clips fit directly (same `mixamorig` bones; the model's names carry a number suffix, `plain()` strips it). Rotations + hip height only; travelling clips are held in place (`IN_PLACE`).
+- `MIX_OF`: each game clip name -> several Mixamo clips, one picked at random each time and again whenever a clip ends (owner: "several that can be used interchangeably"). Idle fidgets for her: dance, exercise, wave, sit, shrug (owner: "if idle, random actions, like dance"); low mood: sulk, shrug, facepalm, sit. Unused so far: the Drunk clips, Injured Run, Crawling, Floating, Laying Moaning, Tonic Seizure, Swimming To Edge, Sit To Stand / Stand To Sit, the Farming Pack zip.
+- Ripped clothes = `tools/beached2_woman.py`. The model has NO body under its clothes (only head, hands, feet), so torn cloth is repainted as skin, never cut out; the shirt hem is only nibbled for the same reason. Rerun it to change the tears (`cut_top`, `cut_bottoms`, centimetres in T-pose).
+- Preview: `tools/shot_beached2_woman.gd` (poses on a plain floor). Medieval Woman (Trident.AI) was rejected: no skeleton, and its licence keeps the file out of the repo.
 
 ## Units and the island
 - The game still thinks in flat **island units** (Vector2: x east, y towards the camera, **60 units = 1 m**, origin near the camp). All of Beached's layout numbers were mapped `x' = (x - 1043) * 1.7`, `y' = (y - 470) * 5.5` (so the 3 depth lanes became a real beach about 6 m to 10 m deep), stand spots were pulled to ~85 units from their object, things in the water sit at y 650.
