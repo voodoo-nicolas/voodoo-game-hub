@@ -52,6 +52,15 @@ const WING_LIFT := 900.0         # px/s^2 up while Bat Wings flap (gravity is 62
 const WING_STEER := 420.0
 const DIG_SPEED := 40.0          # px/s through the ground with the Shovel
 const PLANK_W := 9.0
+## M4 crates (2026-12-15): between turns a crate may drift down from the sky on a little bat-wing
+## parachute. A skeleton touching it takes it: "hp" heals CRATE_HP, "ammo" gives the crew one more of
+## a limited weapon. A blast breaks a crate (an ammo crate goes off: CRATE_BLAST). Saved with the match.
+const CRATE_CHANCE := 0.4        # per turn, while fewer than CRATE_MAX lie about
+const CRATE_MAX := 3
+const CRATE_HP := 25
+const CRATE_FALL := 90.0         # px/s under the parachute
+const CRATE_R := 9.0
+const CRATE_BLAST := [34.0, 26.0]  # r, dmg
 
 const MAPS := [
 	{"id": "bone_hill", "name": "Bone Hill", "path": "res://games/death/maps/bone_hill.png", "water": 930.0},
@@ -135,6 +144,15 @@ var sudden_turn := SUDDEN_TURN   # a campaign mission may bring the rising sea s
 # M3
 var hold := false        # a watching phone online: the turn ends and resolves only on the driver's phone
 var mines := []          # set Bone Traps: {pos, arm, fuse (-1 waiting), owner}
+var crates := []         # M4: {pos, kind "hp"|"ammo", w (ammo crates: the weapon), air}
+var crates_on := true    # a match may switch crates off (opts "crates": false)
+## M4 mission goals besides "wipe them out" (opts "goal"), always for side 0 (you):
+##   {"k": "protect", "vip": name}  your skeleton with that name must live (it falls: you lose)
+##   {"k": "limit", "n": N}         win before your Nth turn is over, or lose
+##   {"k": "survive", "n": N}       still standing when your Nth turn is over: you win
+## "used" counts side 0's turns begun. {} = no goal.
+var goal := {}
+var turn_time := TURN_TIME   # M4: ⚙ Options turn time (30 / 45 / 60 s; opts "turn_time"), saved with the match
 var target := Vector2.INF    # the tapped world point for "target" weapons (INF = none yet)
 var plank_deg := 0.0     # the Coffin Plank's tilt
 var rifle_left := 0      # Rib Rifle shots left this turn after the first
@@ -151,6 +169,12 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 	max_unlock = unlock_upto
 	sudden_turn = int(opts.get("sudden", SUDDEN_TURN))
 	mines = []
+	crates = []
+	crates_on = bool(opts.get("crates", true))
+	turn_time = clampf(float(opts.get("turn_time", TURN_TIME)), 15.0, 120.0)
+	goal = (opts.get("goal", {}) as Dictionary).duplicate()
+	if not goal.is_empty():
+		goal["used"] = 0
 	if seed_ >= 0:
 		rng.seed = seed_
 	else:
@@ -187,6 +211,12 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 			units.append(u)
 	for u in units:
 		u["facing"] = 1 if u["pos"].x < terrain.w / 2.0 else -1
+	if goal.get("k", "") == "protect":   # your first skeleton takes the name and the halo
+		for u in units:
+			if int(teams[u["team"]]["side"]) == 0:
+				u["name"] = str(goal.get("vip", "Bellkeeper"))
+				u["vip"] = true
+				break
 	turn_team = rng.randi_range(0, teams.size() - 1)
 	turn_no = 0
 	winner = -2
@@ -618,12 +648,23 @@ func step(dt: float) -> Array:
 				calm_t = 0.0
 				if phase_t > 12.0:
 					projectiles = []          # safety net: a stuck shot never blocks the match
+				if phase_t > 15.0:            # hard cap: whatever still moves is put to rest; the turn always ends
+					for i in units.size():
+						if units[i]["alive"] and units[i]["air"]:
+							_rest(i)
+					for c in crates:
+						c["air"] = false
+						c["pin"] = terrain.changes
+					for m in mines:
+						if m["fuse"] >= 0.0:
+							m["fuse"] = 0.0
 	var u := unit()
 	if not u.is_empty() and u["turn_t"] > 0.0:
 		u["turn_t"] -= dt
 	_step_projectiles(dt)
 	_step_units(dt)
 	_step_mines(dt)
+	_step_crates(dt)
 	rope_swing = 0
 	rope_climb = 0
 	fly_x = 0
@@ -638,6 +679,9 @@ func _take_events() -> Array:
 func _all_still() -> bool:
 	for u in units:
 		if u["alive"] and u["air"]:
+			return false
+	for c in crates:
+		if c["air"]:
 			return false
 	return true
 
@@ -670,6 +714,8 @@ func _resolve() -> void:
 			u["alive"] = false
 			u["hp"] = 0
 			events.append({"t": "death", "u": i})
+	if _goal_over():
+		return
 	var sides := {}
 	for t in teams.size():
 		if alive_in(t) > 0:
@@ -681,6 +727,7 @@ func _resolve() -> void:
 		return
 	_next_team()
 	_new_wind()
+	_drop_crate()
 	_begin_turn()
 
 ## Sides take turns (M2: two foe crews on one side do not get twice the turns); a side
@@ -717,7 +764,9 @@ func _begin_turn() -> void:
 			t["next"] = (mine.find(i) + 1) % mine.size()
 			break
 	turn_no += 1
-	timer = TURN_TIME
+	timer = turn_time
+	if not goal.is_empty() and int(teams[turn_team]["side"]) == 0:
+		goal["used"] = int(goal.get("used", 0)) + 1
 	phase = "intro"
 	phase_t = INTRO_TIME
 	fired = false
@@ -725,8 +774,9 @@ func _begin_turn() -> void:
 	rifle_left = 0
 	fired_rifle_once = false
 	target = Vector2.INF
-	if WEAPONS[weapon]["kind"] == "skip" or not has_ammo(weapon):
-		weapon = "launcher"
+	# owner 2026-12-15: "ALWAYS have the basic weapon selected, the bone launcher" (the computer's last
+	# weapon used to stay picked for the player's turn). Was: kept unless skip / out of ammo.
+	weapon = "launcher"
 	events.append({"t": "turn", "u": active})
 
 func _new_wind() -> void:
@@ -791,16 +841,17 @@ func _step_units(dt: float) -> void:
 			_step_rope(i, u, dt)
 			continue
 		if not u["air"]:
-			if not _on_ground(u) and not _wedged(u):
+			# put to rest by a safety net (pin = the ground as it was then): stays until the ground changes
+			if not _on_ground(u) and not _wedged(u) and int(u.get("pin", -1)) != terrain.changes:
 				u["air"] = true
 				u["vel"] = Vector2.ZERO
 			continue
 		u["air_t"] = u.get("air_t", 0.0) + dt
-		if u["air_t"] > 6.0 and u["vel"].length() < 60.0:
-			# safety net: never wait forever on a skeleton that can't settle
-			u["air"] = false
-			u["vel"] = Vector2.ZERO
-			u["air_t"] = 0.0
+		if u["air_t"] > 10.0 or (u["air_t"] > 6.0 and u["vel"].length() < 60.0):
+			# safety net: never wait forever on a skeleton that can't settle (owner 2026-12-15: one thrown
+			# skeleton spun on the spot forever and the turn never ended: it was put down here, found no
+			# floor next frame, went back up, 6 s later the same, ... now it stays put and lands for the view)
+			_rest(i)
 			continue
 		u["vel"].y += GRAVITY * dt
 		if float(u["wings"]) > 0.0 and i == active:
@@ -939,11 +990,19 @@ func _land(i: int) -> void:
 			u["pos"].y -= 1
 			break
 	if not _on_ground(u) and not (_wedged(u) and u["vel"].length() < 40.0):
+		# no floor where it touched down: slide on. Four misses in a row = it is caught on something
+		# (the owner's endless spin, 2026-12-15): put it down there.
+		u["land_miss"] = int(u.get("land_miss", 0)) + 1
+		if int(u["land_miss"]) >= 4:
+			_rest(i)
+			return
 		u["vel"] = Vector2(u["vel"].x * 0.5, 30.0)
 		return
 	u["air"] = false
 	u["vel"] = Vector2.ZERO
 	u["air_t"] = 0.0
+	u.erase("pin")
+	u["land_miss"] = 0
 	if float(u["wings"]) > 0.0:
 		u["wings"] = 0.0          # wings fold on landing; a flown landing never hurts
 		events.append({"t": "wings", "u": i, "on": false})
@@ -952,6 +1011,20 @@ func _land(i: int) -> void:
 	events.append({"t": "land", "u": i, "hard": hard})
 	if hard:
 		_hurt(i, mini(40, int((vy - SAFE_FALL) * 0.12) + 4))
+
+## Puts a skeleton down where it is (safety nets): still, landed for the view, and pinned so it
+## stays down until the ground round it changes.
+func _rest(i: int) -> void:
+	var u: Dictionary = units[i]
+	u["air"] = false
+	u["vel"] = Vector2.ZERO
+	u["air_t"] = 0.0
+	u["pin"] = terrain.changes
+	u["land_miss"] = 0
+	if not u["rope"].is_empty():
+		u["rope"] = {}
+	u["wings"] = 0.0
+	events.append({"t": "land", "u": i, "hard": false})
 
 func _drown(i: int) -> void:
 	var u: Dictionary = units[i]
@@ -1098,6 +1171,7 @@ func explode(at: Vector2, r: float, dmg: float) -> void:
 		dir = (dir + Vector2(0, -0.55)).normalized()
 		u["air"] = true
 		u["vel"] = dir * (dmg * 6.5 * k + 70.0)
+		u["land_miss"] = 0
 	for p in projectiles:
 		var d2: Vector2 = p["pos"] - at
 		if d2.length() < reach:
@@ -1106,6 +1180,16 @@ func explode(at: Vector2, r: float, dmg: float) -> void:
 	for m in mines:
 		if m["fuse"] < 0.0 and (m["pos"] as Vector2).distance_to(at) < reach:
 			m["fuse"] = 0.35        # a blast sets set traps off
+	var gone := []
+	for c in crates:
+		if (c["pos"] as Vector2).distance_to(at) < r + CRATE_R:
+			gone.append(c)
+	for c in gone:   # taken out first, so a crate's own blast can't break it twice
+		crates.erase(c)
+		events.append({"t": "crate_break", "pos": c["pos"], "kind": c["kind"]})
+	for c in gone:
+		if c["kind"] == "ammo":
+			explode(c["pos"] + Vector2(0, -CRATE_R), CRATE_BLAST[0], CRATE_BLAST[1])
 
 ## Where a shot would burst (null = lost in the sea), for the computer.
 func predict(w: String, from: Vector2, vel: Vector2, fuse_s: float, owner: int, aim_at: Vector2 = Vector2.INF) -> Variant:
@@ -1127,13 +1211,18 @@ func to_dict() -> Dictionary:
 	var us := []
 	for u in units:
 		us.append({"team": u["team"], "name": u["name"], "x": u["pos"].x, "y": u["pos"].y, "hp": u["hp"],
-				"alive": u["alive"], "facing": u["facing"], "aim": u["aim"], "drowned": u["drowned"]})
+				"alive": u["alive"], "facing": u["facing"], "aim": u["aim"], "drowned": u["drowned"],
+				"vip": u.get("vip", false)})
 	var ms := []
 	for m in mines:
 		ms.append({"x": m["pos"].x, "y": m["pos"].y, "arm": m["arm"], "owner": m["owner"]})
+	var cs := []
+	for c in crates:
+		cs.append({"x": c["pos"].x, "y": c["pos"].y, "kind": c["kind"], "w": c["w"], "air": c["air"]})
 	return {"v": 1, "map": map_index, "teams": teams.duplicate(true), "units": us, "turn_team": turn_team,
 			"active": active, "wind": wind, "water": water_y, "weapon": weapon, "fuse": fuse, "turn_no": turn_no,
 			"mines": ms, "max_unlock": max_unlock, "plank_deg": plank_deg, "sudden": sudden_turn, "winner": winner,
+			"crates": cs, "crates_on": crates_on, "goal": goal, "turn_time": turn_time,
 			"solid": Marshalls.raw_to_base64(terrain.to_png()),
 			"scorch": Marshalls.raw_to_base64(terrain.scorch_png())}
 
@@ -1163,6 +1252,16 @@ func from_dict(d: Dictionary) -> bool:
 	mines = []
 	for m in d.get("mines", []):
 		mines.append({"pos": Vector2(float(m["x"]), float(m["y"])), "arm": float(m["arm"]), "fuse": -1.0, "owner": int(m["owner"])})
+	crates = []
+	for c in d.get("crates", []):   # M3 and older saves: none
+		crates.append({"pos": Vector2(float(c["x"]), float(c["y"])), "kind": str(c["kind"]), "w": str(c.get("w", "")), "air": bool(c.get("air", true))})   # landed ones stay landed (no landing again on every phone)
+	crates_on = bool(d.get("crates_on", true))
+	turn_time = float(d.get("turn_time", TURN_TIME))
+	goal = d.get("goal", {}) if d.get("goal", {}) is Dictionary else {}
+	if goal.has("used"):
+		goal["used"] = int(goal["used"])
+	if goal.has("n"):
+		goal["n"] = int(goal["n"])
 	units = []
 	for e in d["units"]:
 		var u := _new_unit(int(e["team"]), e["name"], Vector2(e["x"], e["y"]))
@@ -1171,6 +1270,8 @@ func from_dict(d: Dictionary) -> bool:
 		u["facing"] = int(e["facing"])
 		u["aim"] = float(e["aim"])
 		u["drowned"] = e.get("drowned", false)
+		if e.get("vip", false):
+			u["vip"] = true
 		units.append(u)
 	projectiles = []
 	turn_team = int(d["turn_team"])
@@ -1186,7 +1287,7 @@ func from_dict(d: Dictionary) -> bool:
 	if not WEAPONS.has(weapon) or not has_ammo(weapon):
 		weapon = "launcher"
 	winner = int(d.get("winner", -2))
-	timer = TURN_TIME
+	timer = turn_time
 	phase = "intro" if winner == -2 else "over"   # an online match handed over at its end
 	phase_t = INTRO_TIME
 	fired = false
@@ -1233,4 +1334,135 @@ func apply_live(d: Dictionary) -> bool:
 	timer = float(d.get("timer", timer))
 	if phase == "intro":
 		phase = "aim"
+	return true
+
+# -- crates (M4) ----------------------------------------------------------------
+## Between turns: maybe a crate drifts down somewhere over dry land.
+func _drop_crate() -> void:
+	if not crates_on or crates.size() >= CRATE_MAX or rng.randf() >= CRATE_CHANCE:
+		return
+	var x := 0.0
+	var ok := false
+	for k in 12:   # a column with ground above the sea
+		x = rng.randf_range(80.0, terrain.w - 80.0)
+		var top := _surface(x)
+		if top < water_y - 20.0:
+			ok = true
+			break
+	if not ok:
+		return
+	var kind := "hp" if rng.randf() < 0.5 else "ammo"
+	var w := ""
+	if kind == "ammo":
+		var pool := []
+		for id in WEAPON_ORDER:
+			if unlocked(id) and int(WEAPONS[id]["ammo"]) > 0:
+				pool.append(id)
+		if pool.is_empty():
+			kind = "hp"
+		else:
+			w = pool[rng.randi_range(0, pool.size() - 1)]
+	var c := {"pos": Vector2(x, -30.0), "kind": kind, "w": w, "air": true}
+	crates.append(c)
+	events.append({"t": "crate", "pos": c["pos"], "kind": kind})
+
+## The first solid pixel from the top in a column (terrain.w wide; INF = none).
+func _surface(x: float) -> float:
+	var y := 0.0
+	while y < water_y:
+		if terrain.circle_hits(Vector2(x, y), 1.0):
+			return y
+		y += 4.0
+	return INF
+
+func _step_crates(dt: float) -> void:
+	var lost := []
+	for c in crates:
+		var p: Vector2 = c["pos"]
+		if not c["air"]:
+			if not _crate_floor(p) and int(c.get("pin", -1)) != terrain.changes:   # its ground was blown away
+				c["air"] = true
+			else:
+				continue
+		var np := p + Vector2(0, CRATE_FALL * dt)
+		if _crate_floor(np):   # the same test both ways, so a crate never flickers between landed and falling
+			c["air"] = false
+			c["pos"] = np   # on the floor it found (the stay test then finds it too)
+			events.append({"t": "crate_land", "pos": np})
+		else:
+			c["pos"] = np
+			if np.y > water_y + 10.0:
+				lost.append(c)
+	for c in lost:
+		crates.erase(c)
+		events.append({"t": "splash", "pos": c["pos"]})
+	# a skeleton touching a crate takes it
+	var taken := []
+	for c in crates:
+		for i in units.size():
+			var u: Dictionary = units[i]
+			if u["alive"] and centre(u).distance_to(c["pos"] + Vector2(0, -CRATE_R)) < UNIT_R + CRATE_R + 4.0:
+				taken.append(c)
+				_take_crate(i, c)
+				break
+	for c in taken:
+		crates.erase(c)
+
+## Ground within 3 px under a crate's bottom middle (pos), or under either bottom corner.
+func _crate_floor(p: Vector2) -> bool:
+	for dx in [0.0, -6.0, 6.0]:
+		for dy in [1.0, 3.0]:
+			if terrain.is_solid(p.x + dx, p.y + dy):
+				return true
+	return false
+
+func _take_crate(i: int, c: Dictionary) -> void:
+	var u: Dictionary = units[i]
+	if c["kind"] == "hp":
+		u["hp"] = int(u["hp"]) + CRATE_HP
+		events.append({"t": "pickup", "u": i, "kind": "hp", "n": CRATE_HP})
+	else:
+		var a: Dictionary = teams[u["team"]]["ammo"]
+		a[c["w"]] = int(a.get(c["w"], 0)) + 1
+		events.append({"t": "pickup", "u": i, "kind": "ammo", "w": c["w"], "n": 1})
+
+# -- mission goals (M4) ----------------------------------------------------------
+## Your turns left under a "limit" / "survive" goal (-1: no such goal).
+func goal_turns_left() -> int:
+	if not goal.get("k", "") in ["limit", "survive"]:
+		return -1
+	return maxi(0, int(goal["n"]) - int(goal.get("used", 0)))
+
+## Checked as a turn resolves (deaths done): ends the match when the goal decides it.
+func _goal_over() -> bool:
+	var k: String = goal.get("k", "")
+	if k == "":
+		return false
+	var mine := 0
+	var foes := 0
+	for t in teams.size():
+		if int(teams[t]["side"]) == 0:
+			mine += alive_in(t)
+		else:
+			foes += alive_in(t)
+	var w := -2
+	if k == "protect":
+		for u in units:
+			if u.get("vip", false) and not u["alive"]:
+				w = 1
+				events.append({"t": "goal", "k": "vip_lost"})
+				break
+	if w == -2 and mine > 0 and foes > 0 and int(teams[turn_team]["side"]) == 0 and goal_turns_left() == 0:
+		# your last turn is over
+		if k == "limit":
+			w = 1
+			events.append({"t": "goal", "k": "time_up"})
+		elif k == "survive":
+			w = 0
+			events.append({"t": "goal", "k": "held"})
+	if w == -2:
+		return false
+	phase = "over"
+	winner = w
+	events.append({"t": "over", "winner": winner})
 	return true

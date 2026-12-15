@@ -60,6 +60,10 @@ const SAVE_PATH := "user://death_save.json"
 const PREFS_PATH := "user://death_prefs.json"
 const LEVELS := ["", "Easy", "Normal", "Hard"]
 const CREW_SIZES := [2, 3, 4]
+const TURN_TIMES := [30, 45, 60]   # M4: ⚙ Options (online: the host's)
+## M4 online emotes: a fixed set (no typing, no chat: names only, as the content rating says). Sent as a key.
+const EMOTES := {"nice": "Nice shot!", "oops": "Oops!", "haha": "Ha ha!", "gg": "Good game"}
+const EMOTE_GAP := 3.0        # seconds between two of yours
 
 var info = null
 var home
@@ -78,6 +82,11 @@ var cloud = null
 var cpu_level := 2
 var crew := 3
 var map_choice := -1         # -1 = random
+var turn_secs := 45          # M4 ⚙ Options
+var crates_pref := true      # M4 ⚙ Options
+var btn_emote: Button
+var emote_row: HBoxContainer
+var emote_t := 0.0
 var snapshot := {}           # engine state at the start of the current turn
 var result_done := false
 
@@ -107,6 +116,7 @@ var cpu_plan := {}
 # hud parts
 var lbl_timer: Label
 var lbl_team: Label
+var lbl_goal: Label          # M4: the mission goal under the crew name
 var lbl_wind: Label
 var wind_bar: Control
 var btn_weapon: Button
@@ -148,6 +158,7 @@ func _ready() -> void:
 	ai = DeathAI.new()
 	_load_prefs()
 	progress = Campaign.load_progress()
+	_music("calm")   # menus: slow (gothic when the library has it); battles switch to lively
 	_build_ui()
 	if ResourceLoader.exists(CLOUD_SAVE):
 		cloud = load(CLOUD_SAVE).new()
@@ -279,8 +290,21 @@ func _build_hud() -> void:
 	var pause := _btn("⏸", Vector2(64, 56), hud)
 	pause.pressed.connect(_on_pause)
 	pause.name = "Pause"
+	btn_emote = _btn("💬", Vector2(64, 56), hud)   # M4: online only
+	btn_emote.pressed.connect(_toggle_emotes)
+	btn_emote.visible = false
+	emote_row = HBoxContainer.new()
+	emote_row.add_theme_constant_override("separation", 8)
+	emote_row.visible = false
+	hud.add_child(emote_row)
+	for k in EMOTES:
+		var eb := _btn(tr(EMOTES[k]), Vector2(0, 56), emote_row)
+		eb.add_theme_font_size_override("font_size", 22)
+		eb.pressed.connect(_send_emote.bind(k))
 	lbl_timer = _label(34, hud)
 	lbl_team = _label(20, hud)
+	lbl_goal = _label(17, hud)
+	lbl_goal.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
 	lbl_wind = _label(16, hud)
 	lbl_wind.text = tr("Wind")
 	wind_bar = Control.new()
@@ -457,11 +481,15 @@ func _layout() -> void:
 	p.position = s.position
 	lbl_timer.position = s.position + Vector2(76, -4)
 	lbl_team.position = s.position + Vector2(140, 12)
+	lbl_goal.position = s.position + Vector2(140, 40)
 	wind_bar.position = Vector2(size.x / 2.0 - 110, s.position.y + 4)
 	wind_bar.size = Vector2(220, 26)
 	lbl_wind.position = Vector2(size.x / 2.0 - 20, s.position.y + 30)
 	bars.size = Vector2(200, 72)
 	bars.position = Vector2(s.end.x - 200, s.position.y)
+	btn_emote.position = Vector2(s.end.x - 64, s.position.y + 84)
+	emote_row.reset_size()
+	emote_row.position = Vector2(btn_emote.position.x - 8 - emote_row.size.x, btn_emote.position.y)
 	btn_weapon.position = Vector2(s.end.x - 200 - 330 - 12, s.position.y)
 	btn_fuse.position = Vector2(s.end.x - 200 - 96 - 4, s.position.y)
 	btn_tilt.position = btn_fuse.position
@@ -537,7 +565,9 @@ func _add_options(body: Control) -> void:
 	for m in DeathEngine.MAPS:
 		names.append(tr(m["name"]))
 	var rows := [[tr("Skeletons per crew"), CREW_SIZES.map(func(n): return str(n)), CREW_SIZES.find(crew), _pick_crew],
-			[tr("Map"), names, map_choice + 1, _pick_map]]
+			[tr("Map"), names, map_choice + 1, _pick_map],
+			[tr("Turn time"), TURN_TIMES.map(func(n): return tr("%d s") % n), TURN_TIMES.find(turn_secs), _pick_turn],
+			[tr("Crates"), [tr("On"), tr("Off")], 0 if crates_pref else 1, _pick_crates]]
 	for r in rows:
 		var l := Label.new()
 		l.text = r[0]
@@ -577,6 +607,14 @@ func _pick_map(i: int) -> void:
 	map_choice = i - 1
 	_save_prefs()
 
+func _pick_turn(i: int) -> void:
+	turn_secs = TURN_TIMES[i]
+	_save_prefs()
+
+func _pick_crates(i: int) -> void:
+	crates_pref = i == 0
+	_save_prefs()
+
 func _set_crew(n: int, row: HBoxContainer) -> void:
 	crew = n
 	for c in row.get_children():
@@ -598,9 +636,17 @@ func _load_prefs() -> void:
 	if d is Dictionary:
 		crew = clampi(int(d.get("crew", 3)), 2, 4)
 		map_choice = clampi(int(d.get("map", -1)), -1, DeathEngine.MAPS.size() - 1)
+		turn_secs = int(d.get("turn", 45)) if TURN_TIMES.has(int(d.get("turn", 45))) else 45
+		crates_pref = bool(d.get("crates", true))
 
 func _save_prefs() -> void:
-	SaveUtil.write(PREFS_PATH, {"crew": crew, "map": map_choice})
+	SaveUtil.write(PREFS_PATH, {"crew": crew, "map": map_choice, "turn": turn_secs, "crates": crates_pref})
+
+## M4: the match options every battle takes from ⚙ Options (a mission adds its own on top).
+func _match_opts(more: Dictionary = {}) -> Dictionary:
+	var o := {"turn_time": float(turn_secs), "crates": crates_pref}
+	o.merge(more, true)
+	return o
 
 ## The scene starts a match under the Landing so the world isn't empty.
 func _new_match_quiet() -> void:
@@ -643,7 +689,7 @@ func _start_mission(i: int) -> void:
 	mission = clampi(i, 0, Campaign.count() - 1)
 	cpu_level = 2
 	engine.new_match(int(m["map"]), Campaign.team_cfg(mission, tr("Bone Brigade"), [tr("Rattlebones"), tr("Crypt Kickers")]),
-			int(m["crew"]), int(m["seed"]), int(m["unlock"]), Campaign.opts(mission))
+			int(m["crew"]), int(m["seed"]), int(m["unlock"]), _match_opts(Campaign.opts(mission)))
 	_match_ready(true)
 	_show_intro()
 
@@ -744,7 +790,7 @@ func _start_match(m: String, level: int, real: bool) -> void:
 	if not real:
 		cfg[0]["cpu"] = 2
 		cfg[1]["cpu"] = 2
-	engine.new_match(mi, cfg, crew)
+	engine.new_match(mi, cfg, crew, -1, 99, _match_opts())
 	_match_ready(real)
 
 ## After a new match is set up: the view, the HUD and the save.
@@ -754,6 +800,8 @@ func _match_ready(real: bool) -> void:
 	else:
 		view.rebuild()
 	started = real
+	if real:
+		_music("lively")
 	result_done = false
 	over_panel.visible = false
 	intro_card.visible = false
@@ -854,6 +902,7 @@ func _process(dt: float) -> void:
 	view.show_aim = not engine.is_cpu_turn() or cpu_state in ["aim", "charge"]
 	view.tick(dt)
 	_camera(dt)
+	emote_t = maxf(0.0, emote_t - dt)
 	if banner_t > 0.0:
 		banner_t -= dt
 		banner.modulate.a = clampf(banner_t / 0.4, 0.0, 1.0)
@@ -922,6 +971,22 @@ func _on_event(ev: Dictionary) -> void:
 			_sound("swap")
 		"plank":
 			_sound("plank")
+		"crate":   # M4
+			if started:
+				banner.text = tr("A crate is coming down!")
+				banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+				banner_t = 1.5
+		"goal":   # M4 mission goals
+			if started:
+				banner.text = tr({"vip_lost": "The Bellkeeper has fallen!", "time_up": "Out of turns!",
+						"held": "You held on!"}.get(ev["k"], ""))
+				banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+				banner_t = 2.4
+		"crate_land", "crate_break":
+			_sound("crate")
+		"pickup":
+			_sound("pickup")
+			_buzz(40)
 		"sudden":
 			if started:
 				banner.text = tr("Sudden death! The sea is rising.")
@@ -1011,8 +1076,10 @@ func _sound(name_: String) -> void:
 			SoundLib.play(self, "sword/swing_rpg")
 		"fire_shove":
 			SoundLib.play(self, "impact/punch_heavy")
-		"bounce":
+		"bounce", "crate":
 			SoundLib.play(self, "impact/wood_light")
+		"pickup":
+			SoundLib.play(self, "reward/powerup")
 		"land":
 			SoundLib.play(self, "impact/soft_medium")
 		"turn":
@@ -1061,8 +1128,10 @@ func _buzz(ms: int) -> void:
 	Input.vibrate_handheld(ms)
 
 # -- player controls --------------------------------------------------------------
+## (Owner 2026-12-15: "just after the computer fires, i can control their skeleton for a few seconds":
+## is_cpu_turn() is only true while it aims, not in the retreat after its shot. So: whose crew it is.)
 func _human_turn() -> bool:
-	return started and not engine.is_cpu_turn() and engine.phase in ["aim", "retreat"] and _mine() \
+	return started and int(engine.teams[engine.turn_team]["cpu"]) == 0 and engine.phase in ["aim", "retreat"] and _mine() \
 			and not (mode == "online" and get_tree().paused)
 
 func _player_input(dt: float) -> void:
@@ -1422,8 +1491,29 @@ func _refresh_hud() -> void:
 	if not u.is_empty():
 		lbl_team.text = engine.teams[u["team"]]["name"]
 		lbl_team.add_theme_color_override("font_color", view.team_color(u["team"]).lightened(0.2))
+	lbl_goal.text = _goal_line()
+	btn_emote.visible = _online() and started and not waiting
+	if not btn_emote.visible:
+		emote_row.visible = false
 	wind_bar.queue_redraw()
 	bars.queue_redraw()
+
+## M4: the mission goal, kept in view ("" without one).
+func _goal_line() -> String:
+	if not started:
+		return ""
+	# your turns still to play, counting the one in progress
+	var n: int = engine.goal_turns_left()
+	if n >= 0 and engine.active >= 0 and int(engine.teams[engine.turn_team]["side"]) == 0:
+		n += 1
+	match str(engine.goal.get("k", "")):
+		"protect":
+			return tr("Protect the Bellkeeper")
+		"limit":
+			return tr("Last turn to win!") if n <= 1 else tr("Win within %d of your turns") % n
+		"survive":
+			return tr("Hold on: this is the last turn") if n <= 1 else tr("Hold on for %d of your turns") % n
+	return ""
 
 ## One line under the top bar telling what the current weapon or tool wants.
 func _hint() -> String:
@@ -1557,7 +1647,7 @@ func _new_online_match() -> void:
 					"crew": mini(4, crew + (1 if foes < people.size() else 0)),
 					"hp": 100 + 50 * maxi(0, people.size() - foes)})
 	var mi := map_choice if map_choice >= 0 else randi() % DeathEngine.MAPS.size()
-	engine.new_match(mi, cfg, crew)
+	engine.new_match(mi, cfg, crew, -1, 99, _match_opts())   # the host's options: the whole match goes to everyone
 	waiting = false
 	_match_ready(true)
 	res_evs = []
@@ -1655,6 +1745,10 @@ func _watch_input(dt: float) -> void:
 		engine.walk(int(watch_in[4]), dt)
 
 func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
+	if event == "emote":   # M4: from anyone, at any time (not live state)
+		if _online() and not waiting:
+			_show_emote(_from, str(p.get("k", "")))
+		return
 	if not _online() or waiting or _driving(0.0):
 		return
 	var d: Dictionary = p.get("live", p) if typeof(p.get("live")) == TYPE_DICTIONARY else p
@@ -1698,3 +1792,47 @@ func _net_line() -> String:
 func review_play() -> void:
 	home.hide_home()
 	_start_cpu(2)
+
+## M4 (2026-12-15): music from the shared Music autoload only (owner rule, docs/claude/music.md). Gothic tracks
+## first; the library falls back to any track of that pace. Older apps without Music: silence.
+func _music(style: String) -> void:
+	var m = get_node_or_null("/root/Music")
+	if m != null and m.has_method("play"):
+		m.play(style, self, 0, 1.5, "gothic")   # same index again = no-op (online calls this per resync)
+
+# -- online emotes (M4) -------------------------------------------------------------
+func _toggle_emotes() -> void:
+	emote_row.visible = not emote_row.visible
+	_layout()
+
+func _send_emote(k: String) -> void:
+	emote_row.visible = false
+	if not _online() or emote_t > 0.0:
+		return
+	emote_t = EMOTE_GAP
+	table.send_event("emote", {"k": k})
+	_show_emote(my_player, k)
+
+## Over the sender's skeleton on the move (or any of theirs), with their name.
+func _show_emote(from: int, k: String) -> void:
+	if not EMOTES.has(k):
+		return
+	var at := Vector2.INF
+	var u: Dictionary = engine.unit()
+	if not u.is_empty() and int(engine.teams[u["team"]].get("owner", 0)) == from:
+		at = engine.centre(u)
+	else:
+		for v in engine.units:
+			if v["alive"] and int(engine.teams[v["team"]].get("owner", 0)) == from:
+				at = engine.centre(v)
+				break
+	var who: String = table.name_of(from) if table else ""
+	var txt := "%s: %s" % [who, tr(EMOTES[k])] if who != "" else tr(EMOTES[k])
+	if at == Vector2.INF:   # no skeleton left: the banner
+		banner.text = txt
+		banner.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+		banner_t = 2.0
+	else:
+		view.fx.append({"k": "num", "pos": at + Vector2(0, -78), "vel": Vector2(0, -14), "t": 0.0, "life": 2.6,
+				"text": txt, "col": Color(0.85, 0.9, 1.0)})
+	_sound("turn")

@@ -411,6 +411,9 @@
  ".godot/imported/%s-%s.": [
   "scripts\\common\\catalog.gd"
  ],
+ "10 losses": [
+  "scripts\\games\\death\\death_help.gd"
+ ],
  "<boss>_<pose>[_hard]": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
@@ -1208,6 +1211,7 @@
   "scripts\\games\\ink_ninja\\home_kit.gd",
   "scripts\\games\\hesperia\\home_kit.gd",
   "scripts\\games\\death\\death_carousel.gd",
+  "scripts\\games\\death\\home_kit.gd",
   "scripts\\games\\yacht\\home_kit.gd",
   "scripts\\games\\farkle\\home_kit.gd",
   "scripts\\games\\liars_dice\\home_kit.gd",
