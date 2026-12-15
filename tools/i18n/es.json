@@ -15905,5 +15905,15 @@
  "💀 Campaign": "💀 Campaña",
  "BATTLE": "COMBATE",
  "NEW": "NUEVO",
- "Mission stars": "Estrellas de misión"
+ "Mission stars": "Estrellas de misión",
+ "Agility": "Agilidad",
+ "Pack": "Manada",
+ "Skill": "Habilidad",
+ "Night falls. Prey sees less in the dark.": "Cae la noche. Las presas ven menos en la oscuridad.",
+ "Dawn. Day %d.": "Amanece. Día %d.",
+ "One of Each": "Uno de cada",
+ "Kinds of prey caught": "Tipos de presa atrapados",
+ "The open land has day and night. In the dark, prey notices you later: a good hour for a lone hunter.": "La tierra abierta tiene día y noche. En la oscuridad, las presas te notan más tarde: buena hora para un cazador solitario.",
+ "Skills grow by use: Agility by jumping, Strength by biting and hunting, Speed by sprinting, Sneak by creeping close to prey, Pack by howling, orders and group hunts. The map screen shows their levels.": "Las habilidades crecen con el uso: Agilidad al saltar, Fuerza al morder y cazar, Velocidad al correr, Sigilo al acercarte a las presas sin ser visto, Manada al aullar, cumplir órdenes y cazar en grupo. El mapa muestra sus niveles.",
+ "Swiftness": "Rapidez"
 }

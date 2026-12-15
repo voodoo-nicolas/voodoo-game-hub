@@ -322,6 +322,8 @@ func rebuild() -> void:
 	land = Node3D.new()
 	add_child(land)
 	var t = game.engine.terrain
+	_clock_vals = {}
+	_clock_was = -1.0
 	_mood(t.snowy, sky_id())
 	_build_ground(t)
 	_build_rim(t)
@@ -346,7 +348,8 @@ func sky_id() -> String:
 func is_dark() -> bool:
 	return bool(look.get("dark", false))
 
-func _mood(snowy: bool, sky: String) -> void:
+## Sets this hour's look (and returns its numbers; apply = false only works them out, for set_clock).
+func _mood(snowy: bool, sky: String, apply: bool = true) -> Dictionary:
 	var top := Color("3f7fc8")
 	var hor := Color("cfe2ee")
 	var fog := Color("c3d6e2")
@@ -398,24 +401,71 @@ func _mood(snowy: bool, sky: String) -> void:
 		mist = 1.0
 	look.mist = mist
 	look.motes = motes
-	sky_mat.set_shader_parameter("top_color", top)
-	sky_mat.set_shader_parameter("horizon_color", hor)
-	sky_mat.set_shader_parameter("sun_color", sun_c)
-	sky_mat.set_shader_parameter("cloud_color", cloud)
-	sky_mat.set_shader_parameter("cloud_amt", cl)
-	sky_mat.set_shader_parameter("stars", float(sk.get("stars", 0.0)))
-	sky_mat.set_shader_parameter("moon", 1.0 if look.dark else 0.0)
-	env.fog_light_color = fog
-	# Depth fog: clear near the pack, hazy only where the forest stops being drawn (nearer under a heavy sky).
+	var v := {"top": top, "hor": hor, "fog": fog, "sun_c": sun_c, "cloud": cloud, "cl": cl, "energy": energy, "amb": amb,
+		"stars": float(sk.get("stars", 0.0)), "moon": 1.0 if look.dark else 0.0,
+		# Depth fog: clear near the pack, hazy only where the forest stops being drawn (nearer under a heavy sky).
+		"fog0": float(sk.get("fog0", 45.0)), "fog1": float(sk.get("fog1", VIS_FAR + 30.0)),
+		"sun": sk.get("sun", Vector2(-46, -135)),   # from the top-left, like the 2D look
+		"mist": mist, "mist_color": look.mist_color}
+	if apply:
+		_apply_sky(v)
+	return v
+
+func _apply_sky(v: Dictionary) -> void:
+	sky_mat.set_shader_parameter("top_color", v.top)
+	sky_mat.set_shader_parameter("horizon_color", v.hor)
+	sky_mat.set_shader_parameter("sun_color", v.sun_c)
+	sky_mat.set_shader_parameter("cloud_color", v.cloud)
+	sky_mat.set_shader_parameter("cloud_amt", v.cl)
+	sky_mat.set_shader_parameter("stars", v.stars)
+	sky_mat.set_shader_parameter("moon", v.moon)
+	env.fog_light_color = v.fog
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = float(sk.get("fog0", 45.0))
-	env.fog_depth_end = float(sk.get("fog1", VIS_FAR + 30.0))
+	env.fog_depth_begin = v.fog0
+	env.fog_depth_end = v.fog1
 	env.fog_density = 1.0
-	sun.light_color = sun_c
-	sun.light_energy = energy
-	var sr: Vector2 = sk.get("sun", Vector2(-46, -135))   # from the top-left, like the 2D look
+	sun.light_color = v.sun_c
+	sun.light_energy = v.energy
+	var sr: Vector2 = v.sun
 	sun.rotation_degrees = Vector3(sr.x, sr.y, 0)
-	env.ambient_light_energy = amb
+	env.ambient_light_energy = v.amb
+
+## The open world's day: the sky, light and haze move through dawn, day, dusk and night with the engine's
+## clock (0 = sunrise). Each hour's look is the same one a mission's "sky" key picks; here two are mixed.
+const CLOCK_KEYS := [[0.0, "dawn"], [0.08, "day"], [0.54, "day"], [0.61, "dusk"], [0.68, "night"], [0.93, "night"], [1.0, "dawn"]]
+var _clock_vals := {}
+var _clock_was: float = -1.0
+
+func set_clock(c: float) -> void:
+	if absf(c - _clock_was) < 0.0004 or sky_mat == null:
+		return
+	_clock_was = c
+	if _clock_vals.is_empty():
+		var keep: Dictionary = look
+		for id in ["dawn", "day", "dusk", "night"]:
+			_clock_vals[id] = _mood(game.engine.terrain.snowy, id, false)
+		look = keep
+	var k := 0
+	while k < CLOCK_KEYS.size() - 2 and c >= float(CLOCK_KEYS[k + 1][0]):
+		k += 1
+	var a: Dictionary = _clock_vals[CLOCK_KEYS[k][1]]
+	var b: Dictionary = _clock_vals[CLOCK_KEYS[k + 1][1]]
+	var t: float = clampf((c - float(CLOCK_KEYS[k][0])) / (float(CLOCK_KEYS[k + 1][0]) - float(CLOCK_KEYS[k][0])), 0.0, 1.0)
+	t = smoothstep(0.0, 1.0, t)
+	var v := {}
+	for key in a:
+		if a[key] is Color:
+			v[key] = (a[key] as Color).lerp(b[key], t)
+		elif a[key] is Vector2:
+			v[key] = Vector2(lerpf(a[key].x, b[key].x, t), rad_to_deg(lerp_angle(deg_to_rad(a[key].y), deg_to_rad(b[key].y), t)))
+		else:
+			v[key] = lerpf(float(a[key]), float(b[key]), t)
+	_apply_sky(v)
+	var near: String = str(CLOCK_KEYS[k][1]) if t < 0.5 else str(CLOCK_KEYS[k + 1][1])
+	look.id = near
+	look.dark = float(v.moon) > 0.5
+	look.mist = v.mist
+	look.mist_color = v.mist_color
 
 ## Ground height in metres: the map's height plus small bumps (none in water, so beds stay under the sheet).
 func ground_y(p: Vector2) -> float:
@@ -1309,6 +1359,8 @@ func _tick_foxes(delta: float) -> void:
 func tick(delta: float, view: int, zoom: float) -> void:
 	if game.engine.terrain == null or not is_instance_valid(land):
 		return
+	if game.engine.free:
+		set_clock(game.engine.clock)
 	_sync_animals(delta)
 	_camera(delta, view, zoom)
 	air.tick(delta)

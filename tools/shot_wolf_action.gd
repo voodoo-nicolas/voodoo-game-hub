@@ -141,6 +141,14 @@ func _run() -> void:
 					if not str(pl.id).begins_with("rival"):
 						pl.found = true
 				game._toggle_map()
+			# "@night" / "@dusk": the open world's clock set to that hour; "@skill": the line a grown skill shows.
+			if parts.size() > 3 and parts[3] == "night":
+				game.engine.clock = 0.8
+			if parts.size() > 3 and parts[3] == "dusk":
+				game.engine.clock = 0.61
+			if parts.size() > 3 and parts[3] == "skill" and q == 2:
+				game.engine.skill_xp = {"agility": 130.0, "speed": 300.0, "sneak": 60.0}
+				game._handle([["skill", "agility", 3]])
 			if parts.size() > 3 and parts[3] == "hurt":
 				game.engine.hero.hp = game.engine.hero.max_hp * 0.55
 				game.engine.hunger = 30.0
