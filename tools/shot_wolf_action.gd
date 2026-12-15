@@ -9,6 +9,14 @@ var game: Control
 func _initialize() -> void:
 	_run()
 
+func _world(game, n: int) -> void:
+	game.setup = {}          # an empty setup is never saved
+	game.world_n = n
+	game._build_world({"kind": "world"})
+	if n == 0:
+		game.engine.set_task(game.Data.WORLD_TASKS[0])
+	game._begin()
+
 func _wait(frames: int) -> void:
 	for i in frames:
 		await process_frame
@@ -33,7 +41,11 @@ func _run() -> void:
 			game.view_i = int(parts[1])
 			game.zoom_i = int(parts[2]) if parts.size() > 2 else 2
 		var m: Dictionary = game.Data.mission(id)
-		game.home.play_now(game._start_setup.bind({"kind": "campaign", "mission": id, "rank": int(m.rank)}))
+		# "world" / "world2": the open world, new (the lesson running) or with two tasks done. Nothing is saved.
+		if id.begins_with("world"):
+			game.home.play_now(_world.bind(game, 2 if id == "world2" else 0))
+		else:
+			game.home.play_now(game._start_setup.bind({"kind": "campaign", "mission": id, "rank": int(m.rank)}))
 		await _wait(20)
 		# "c02@0@2@herd" starts beside the first herd; "@water" at the first lake; "@fall" at the first waterfall.
 		var stare := Vector2.ZERO   # "@herd" / "@fox": stand still and look at it
@@ -50,6 +62,21 @@ func _run() -> void:
 				stare = game.world.foxes[0].p
 			if parts[3] == "herd" and game.engine.herd.size() > 0:
 				stare = game.engine.herd[0].p
+			if parts[3] == "rabbit":
+				for hh in game.engine.herd:
+					if str(hh.sp) == "rabbit":
+						at = hh.p + Vector2(150, 110)
+						stare = hh.p
+						break
+			if parts[3] == "pass" and game.engine.regions.size() > 0:
+				stare = game.engine.regions[0].pass
+				at = stare + Vector2(900, 200)
+			if parts[3] == "fish" and game.engine.fish.size() > 0:
+				stare = game.engine.fish[0].p
+				at = stare + Vector2(330, 180)
+			if parts[3] == "sable":
+				at = game.engine.landmark + Vector2(120, 200)
+				stare = game.engine.landmark + Vector2(190, 70)
 			if parts[3] == "horse":
 				for hh in game.engine.herd:
 					if str(hh.sp) == "horse":
@@ -109,6 +136,24 @@ func _run() -> void:
 				game._howl()
 				await _wait(6)
 			# "@wheel": the command wheel open; "@win" / "@lose": the result card (last frame).
+			if parts.size() > 3 and parts[3] == "map" and q == 2 and not game.map_open:
+				for pl in game.engine.places:   # as if half the land had been walked
+					if not str(pl.id).begins_with("rival"):
+						pl.found = true
+				game._toggle_map()
+			# "@night" / "@dusk": the open world's clock set to that hour; "@skill": the line a grown skill shows.
+			if parts.size() > 3 and parts[3] == "night":
+				game.engine.clock = 0.8
+			if parts.size() > 3 and parts[3] == "dusk":
+				game.engine.clock = 0.61
+			if parts.size() > 3 and parts[3] == "skill" and q == 2:
+				game.engine.skill_xp = {"agility": 130.0, "speed": 300.0, "sneak": 60.0}
+				game._handle([["skill", "agility", 3]])
+			if parts.size() > 3 and parts[3] == "hurt":
+				game.engine.hero.hp = game.engine.hero.max_hp * 0.55
+				game.engine.hunger = 30.0
+				game.engine.thirst = 35.0
+				game.engine.hero.stam = game.engine.hero.max_stam * 0.4
 			if parts.size() > 3 and parts[3] == "wheel":
 				game.wheel_open = true
 				game.wheel_idle = 0.0
@@ -117,7 +162,7 @@ func _run() -> void:
 				game.engine._finish(parts[3] if parts[3] == "win" else "loss", "" if parts[3] == "win" else "den", [])
 				game.over_t = 5.0
 				await _wait(8)
-			game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s_v%d_%d.png" % [id, game.view_i, q]))
+			game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s%s_v%d_%d.png" % [id, ("_" + parts[3]) if parts.size() > 3 else "", game.view_i, q]))
 			print("SHOT ", id, " ", q, " pos=", game.engine.hero.p, " order=", game.engine.order_i, " fps=", Engine.get_frames_per_second())
 	game.started = false
 	if not had_save:

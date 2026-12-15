@@ -13,6 +13,9 @@ const Ui = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const SAVE_PATH := "user://mancala_save.json"
+const SoundLib = preload("res://scripts/games/mancala/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md): stones sown; landing in the store; a capture; others fall back to Sfx.
+const LIB_SOUNDS := {"slide": "casino/chips_handle", "merge": "casino/chips_stack", "capture": "rpg/handle_coins"}
 ## Not preloaded: apps older than v0.14 don't have it, and the game must still
 ## run there (without the Online button).
 const ONLINE_MATCH_PATH := "res://scripts/common/online_match.gd"
@@ -492,6 +495,9 @@ func _load_saved_game() -> bool:
 	return true
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

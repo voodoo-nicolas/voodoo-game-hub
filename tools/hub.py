@@ -572,6 +572,14 @@ def validate() -> tuple[list[str], list[str]]:
     if not om or om.group(1).strip() != "6":
         errors.append("project.godot: window/handheld/orientation must be 6 (sensor) -- "
                       "anything else makes Play require a screen.* feature")
+    # The PC build draws with Forward+ (docs/claude/build-ship.md "PC renderer"): Godot 4.7's mobile
+    # renderer froze Beached 2 for good on the owner's Intel UHD 600 PC while building shaders.
+    if 'renderer/rendering_method.pc_build="forward_plus"' not in pg:
+        errors.append('project.godot: renderer/rendering_method.pc_build="forward_plus" is missing (PC build renderer)')
+    pm = re.search(r'name="%s"\n(?:.*\n)*?custom_features="([^"]*)"' % PC_PRESET,
+                   PRESETS.read_text(encoding="utf-8")) if PRESETS.is_file() else None
+    if not pm or "pc_build" not in pm.group(1).split(","):
+        errors.append(f'export_presets.cfg: preset {PC_PRESET} needs custom_features "pc_build" (PC build renderer)')
     return errors, warnings
 
 
@@ -698,8 +706,21 @@ NO_CLOUD_SAVE = {
     "cannon_duel": "single battles, no levels or unlocks; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "charades": "60-second party rounds, nothing saved between rounds; scores are kit stats (synced)",
     "checkers": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "connect4": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "minesweeper": "random boards at three sizes; only the board in progress is saved (Resume); best times are kit stats (synced)",
+    "sudoku": "random puzzles at four difficulties; only the puzzle in progress is saved (Resume); best times and scores are kit stats (synced)",
+    "tictactoe": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "reversi": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "mancala": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "dots_boxes": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "sea_battle": "single battles vs the computer or a friend; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
     "mini_golf": "single rounds, no levels or unlocks; only the round in progress is saved (Resume); best rounds and birdies are kit stats (synced)",
+}
+
+# Games that ship no Skull mode, with the owner's reason (STANDARDS §9): `todo` stops asking for one.
+NO_SKULL_MODE = {
+    "death": "owner 2026-12-15: \"skull mode is not necessary. its all skull mode!\" (skeleton crews, skulls everywhere)",
 }
 
 NO_HELPS = {
@@ -2305,9 +2326,9 @@ def todo_items() -> list:
         ("hero_art", "16:9 preview picture (manifest hero_art, media/hub/game_art/<id>/hero.webp)",
          lambda gid, g, pk, src: not g.get("hero_art")),
         ("landing", "designed Landing (a menu/landing style or its own \"art\" background)",
-         lambda gid, g, pk, src: not any(k in src for k in ("MenuStyles", "LandingStyles", "menu_styles.gd", "landing_styles.gd", '"art":'))),
+         lambda gid, g, pk, src: not any(k in src for k in ("MenuStyles", "LandingStyles", "menu_styles.gd", "landing_styles.gd", '"art":', '"landing_style":'))),  # "landing_style": carousel games (menu_carousel.gd)
         ("skull_mode", "Classic + Skull mode skins (manifest skins)",
-         lambda gid, g, pk, src: "voodoo" not in str(g.get("skins", ""))),
+         lambda gid, g, pk, src: gid not in NO_SKULL_MODE and "voodoo" not in str(g.get("skins", ""))),
         ("sound_lib", "recorded sounds from the shared library (sound_lib.gd)",
          lambda gid, g, pk, src: not (ROOT / "scripts" / "games" / gid / "sound_lib.gd").is_file()),
         ("cloud_save", "cloud progress (scripts/common/cloud_save.gd, STANDARDS §18; only games with progress to keep)",

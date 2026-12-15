@@ -195,6 +195,7 @@ Contents (show only what applies to the game):
 - [NEW 2026-11-20, owner] A **minimal Landing**: only Resume / the one way to play / ⚙ Options / ← Hub on screen; 🏆 🏅 📊 ❓
   move to the top of ⚙ Options ("More"), one tap deeper (the style's `options()` hook). First: Beached (`wilson_landing.gd`).
 - **Resume** (only if a save exists) · **Quick Play** (last-used mode + difficulty).
+  A game whose save is one lasting world rather than a paused round may call the line **Continue** (cfg `"resume_label"`; owner 2026-12-13, Stonewater). Everything else about it stays the same.
   [NEW 2026-10-14] A game where starting a new game deletes the save (story games: Last Shift) sets kit
   `"quick_with_save": false`: no Quick Play while Resume shows (Resume is the 1-tap then, N6), so one wrong tap
   can't throw away a long run.
@@ -330,6 +331,9 @@ Every game ships two skins when feasible. **Classic mode is the default**; Skull
 game's traditional colours (it does not follow the app's light/dark theme; only menus do).
 - [NEW 2026-10-29, owner] **Display names: "Classic mode" and "Skull mode".** Skull mode = the neon colours, skulls and
   other effects added in. Code id stays `voodoo` (saves and manifests use it; renaming needs owner OK).
+- [NEW 2026-12-15, owner] **Games without a Skull mode**: a game whose own look already is skulls and bones all the
+  way through ships one look and no Skull mode. Listed with the owner's reason in `hub.py` `NO_SKULL_MODE` (`todo`
+  stops asking). First: DEATH ("skull mode is not necessary. its all skull mode!").
 - **Classic mode**: the normal classic visual theme, the game's traditional look (e.g. Solitaire = red/blue card backs, white faces, green felt).
 - **Skull mode**: neon on near-black, per `reference/art/ART_STYLE.md`; pieces → skulls/bones, card backs →
   voodoo doll, accents → owner-provided **Lips** motif (`media/common/art/lips.*`, pending delivery).

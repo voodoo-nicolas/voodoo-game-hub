@@ -4,6 +4,8 @@ extends Control
 const MenuStyles = preload("res://scripts/games/tictactoe/menu_styles.gd")
 const TicTacToeEngine = preload("res://scripts/games/tictactoe/tictactoe_engine.gd")
 const HomeKit = preload("res://scripts/games/tictactoe/home_kit.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md).
+const SoundLib = preload("res://scripts/games/tictactoe/sound_lib.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -289,7 +291,7 @@ func _on_cell_pressed(i: int) -> void:
 		_after_move()
 
 func _after_move() -> void:
-	_sfx("place")
+	SoundLib.play(self, "impact/wood_light", -4.0)  # was: _sfx("place")
 	_render()
 	if engine.is_over():
 		_show_result()

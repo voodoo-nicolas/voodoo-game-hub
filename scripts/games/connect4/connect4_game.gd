@@ -4,6 +4,8 @@ extends Control
 const MenuStyles = preload("res://scripts/games/connect4/menu_styles.gd")
 const Connect4Engine = preload("res://scripts/games/connect4/connect4_engine.gd")
 const HomeKit = preload("res://scripts/games/connect4/home_kit.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md).
+const SoundLib = preload("res://scripts/games/connect4/sound_lib.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -355,7 +357,7 @@ func _on_column_pressed(col: int) -> void:
 	_after_move()
 
 func _after_move() -> void:
-	_sfx("place")
+	SoundLib.play(self, "casino/chips_stack", -2.0)  # a disc landing; was: _sfx("place")
 	_render()
 	if engine.is_over():
 		_show_result()

@@ -55,15 +55,14 @@ func _run() -> void:
 	g.engine.time = 0.0
 	g._load_saved_game()
 	check(g.started and absf(g.engine.time - 0.0) < 100.0, "resume ok")
-	# Win it: two kills.
-	var killed := 0
-	for e in g.engine.herd:
-		if killed < 2:
-			g.engine._kill(e, [])
-			killed += 1
+	# Win it: c12 is a chain of stages now (2026-12-13); jump to the last one, Howl Point, and howl there.
+	g.engine.order_i = g.engine.orders.size() - 1
+	g.engine.order_count = g.engine.orders.size() - 1
+	g.engine.hero.p = g.engine.landmark + Vector2(150, 0)
+	g.engine.howl_tap()
 	for _i in 3:
 		await process_frame
-	check(g.engine.is_over() and g.engine.outcome == "win", "mission won by two kills")
+	check(g.engine.is_over() and g.engine.outcome == "win", "mission won at Howl Point")
 	g.over_t = 5.0
 	await process_frame
 	await process_frame

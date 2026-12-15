@@ -94,6 +94,7 @@ extends Control
 ##             {"text": "🌐 Online", "sub": "Two phones", "action": online.open_lobby, "multi": true},
 ##         ],
 ##         "save_path": SAVE_PATH,           # Resume shows while this file exists
+##         "resume_label": "Continue",       # optional: another word for that line (Stonewater; STANDARDS Landing)
 ##         "resume": _load_saved_game,
 ##         "board": "Best score",            # the stat the 🏆 Leaderboard ranks ("none": no board)
 ##         "board_note": "How the score is counted.",
@@ -1016,7 +1017,7 @@ func refresh() -> void:
 	resume_btn.visible = can_resume
 	if can_resume:
 		var detail: String = str(cfg.resume_text.call()) if cfg.has("resume_text") else ""
-		resume_btn.text = "▶  " + tr("Resume") + ("   ·   " + detail if detail != "" else "")
+		resume_btn.text = "▶  " + tr(str(cfg.get("resume_label", "Resume"))) + ("   ·   " + detail if detail != "" else "")
 	var last := _last_mode()
 	# Quick Play only when there's a choice to skip (one way to play is
 	# already one tap on the Landing).
@@ -2884,7 +2885,7 @@ const OWN_BG_GAMES := ["geometry_wars", "snake", "block_drop", "paddle_ball", "b
 	"bird_hop", "alien_attack", "frog_crossing", "gem_match", "simon", "whack_a_mole",
 	"reaction_test", "bubble_pop", "rock_blaster", "city_defense", "maze_muncher", "moon_lander",
 	"stack_tower", "sky_hop", "air_hockey", "barrel_climb", "cannon_duel", "crypt_crawler", "wilson", "beached2",
-	"star_runner", "sky_raider", "mini_golf", "pool", "last_shift", "turned", "the_runner", "tilt_maze", "bug_chain", "hover_duel", "ink_ninja", "wolf_pack", "mini_golf_3d", "hesperia", "ancient_assassins", "sniper_hold", "red_mist", "sky_archers", "archery", "ball_run", "tower_drop", "bouncy_ball", "tank_clash"]
+	"star_runner", "sky_raider", "mini_golf", "pool", "last_shift", "turned", "the_runner", "tilt_maze", "bug_chain", "hover_duel", "ink_ninja", "wolf_pack", "mini_golf_3d", "hesperia", "ancient_assassins", "sniper_hold", "red_mist", "sky_archers", "archery", "ball_run", "tower_drop", "bouncy_ball", "tank_clash", "death"]
 const BG_DIR := "res://media/hub/backgrounds/"  # in the APK (v0.34+); older apps: no texture
 
 ## The scene's game id, from res://scenes/games/<id>/<id>.tscn ("" if unknown).

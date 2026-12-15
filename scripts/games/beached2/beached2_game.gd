@@ -162,7 +162,7 @@ func _build_ui() -> void:
 		"landing_style": load("res://scripts/games/beached2/beached2_landing.gd"),
 		"modes": [{"text": "🏝 New island", "sub": "Day 1: wake up on the beach", "action": new_island}],
 		"save_path": SAVE_PATH,
-		"resume": _continue_game,
+		"resume": _begin_continue,
 		"restart": new_island,
 		"board": "Most days survived",
 		"board_note": "Days on the island, counted from Day 1.",
@@ -193,7 +193,7 @@ func new_island() -> void:
 
 ## New island, step 1 done (the look): now ask for the name, then start.
 func _new_island_look(look_id: String) -> void:
-	_ask_name(_start_island.bind(look_id), "")
+	_ask_name(_begin_island.bind(look_id), "")
 
 ## What the castaway is called on screen (the player's own words; "Castaway" until they type one).
 func castaway_name() -> String:
@@ -255,6 +255,47 @@ func _change_name(n: String) -> void:
 	engine.cname = n
 	_save_game()
 	after_change()
+
+## Building the 3D island holds the screen for a few seconds (longer the first time, while the graphics chip
+## prepares its shaders): a "Loading..." cover is drawn first, so the name screen never looks stuck
+## (owner, 2026-12-14).
+var _load_cover: Control
+
+func _show_load_cover() -> void:
+	if _load_cover != null and is_instance_valid(_load_cover):
+		return
+	_load_cover = ColorRect.new()
+	(_load_cover as ColorRect).color = Color(0.05, 0.09, 0.12)
+	_load_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_load_cover.z_index = 100
+	var l := Label.new()
+	l.text = tr("Loading...")
+	l.add_theme_font_size_override("font_size", 34)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_load_cover.add_child(l)
+	add_child(_load_cover)
+
+func _after_cover(then: Callable) -> void:
+	_show_load_cover()
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_interval(0.12)      # long enough for the cover to be drawn
+	tw.tween_callback(then)
+	tw.tween_interval(0.25)      # the first island frames are the slow ones: keep them covered
+	tw.tween_callback(_drop_load_cover)
+
+func _drop_load_cover() -> void:
+	if _load_cover != null and is_instance_valid(_load_cover):
+		_load_cover.queue_free()
+	_load_cover = null
+
+func _begin_island(name_text: String, look_id: String) -> void:
+	_after_cover(_start_island.bind(name_text, look_id))
+
+func _begin_continue() -> void:
+	_after_cover(_continue_game)
 
 func _start_island(name_text: String, look_id: String) -> void:
 	SaveUtil.delete(SAVE_PATH)
@@ -602,6 +643,7 @@ func _pad_process(dt: float) -> void:
 	_close_popup()
 	# Each axis on its own: walking right along a lane must never slide him up and left when the lane
 	# narrows (owner, 2026-11-09: "facing the cave and walking right pushes you up and left").
+	v = world.stick_to_island(v)      # the stick follows the camera: up = away from it
 	var step := v * PAD_SPEED * dt
 	var np: Vector2 = c.position + step
 	if not World.walkable(np):      # Beached 2: free walking on the whole beach; at its edge she slides along it
@@ -1058,6 +1100,25 @@ func _update_bubble() -> void:
 
 # ================================================================ input
 
+var _touch_seen := false
+var _drags := {}      # pointer (-1 = mouse, else finger) -> [where it went down, where it is, has it moved]
+
+func _cam_drag(id: int, pos: Vector2) -> void:
+	var d: Array = _drags[id]
+	var rel: Vector2 = pos - d[1]
+	if not d[2] and pos.distance_to(d[0]) < 14.0:
+		return
+	if _drags.size() >= 2:      # two fingers: their distance is the zoom
+		var other: Vector2 = pos
+		for k in _drags:
+			if k != id:
+				other = _drags[k][1]
+		world.turn_camera(0.0, 0.0, (d[1].distance_to(other) - pos.distance_to(other)) * 0.02)
+	elif d[2]:
+		world.turn_camera(-rel.x * 0.006, rel.y * 0.004)
+	d[1] = pos
+	d[2] = true
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not started or engine == null or world == null:
 		return
@@ -1074,12 +1135,42 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var dir := {KEY_LEFT: Vector2(-80, 0), KEY_RIGHT: Vector2(80, 0), KEY_UP: Vector2(0, -50), KEY_DOWN: Vector2(0, 50)}
 		if dir.has(event.keycode):
-			_walk_to(world.castaway.position + dir[event.keycode])
+			_walk_to(world.castaway.position + world.stick_to_island(dir[event.keycode]))
 			get_viewport().set_input_as_handled()
 		return
-	# phones send each tap as a touch and an emulated mouse click: take the mouse one only
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	# Beached 2 (owner, 2026-12-14): dragging on the scene turns the camera, a press that does not move is a
+	# tap; the wheel or a pinch moves the camera nearer or further. Touches the pad took never arrive here.
+	# Phones send each touch also as an emulated mouse event: once a real touch is seen the mouse is ignored.
+	if event is InputEventMouseButton and event.pressed and not _touch_seen and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		world.turn_camera(0.0, 0.0, -0.7 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.7)
+		get_viewport().set_input_as_handled()
 		return
+	var tap_pos := Vector2.INF
+	if event is InputEventScreenTouch:
+		_touch_seen = true
+		if event.pressed:
+			_drags[event.index] = [event.position, event.position, false]
+		elif _drags.has(event.index):
+			var d: Array = _drags[event.index]
+			_drags.erase(event.index)
+			if not d[2]:
+				tap_pos = d[0]
+	elif event is InputEventScreenDrag and _drags.has(event.index):
+		_cam_drag(event.index, event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not _touch_seen:
+		if event.pressed:
+			_drags[-1] = [event.position, event.position, false]
+		elif _drags.has(-1):
+			var d2: Array = _drags[-1]
+			_drags.erase(-1)
+			if not d2[2]:
+				tap_pos = d2[0]
+	elif event is InputEventMouseMotion and _drags.has(-1) and not _touch_seen:
+		_cam_drag(-1, event.position)
+	if tap_pos == Vector2.INF:
+		return
+	event = InputEventMouseButton.new()
+	event.position = tap_pos
 	get_viewport().set_input_as_handled()
 	if _popup:
 		_close_popup()

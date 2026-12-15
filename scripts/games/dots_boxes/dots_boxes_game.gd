@@ -13,6 +13,9 @@ const Ui = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const SAVE_PATH := "user://dots_boxes_save.json"
+const SoundLib = preload("res://scripts/games/dots_boxes/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md): a line drawn; a box won; others fall back to Sfx.
+const LIB_SOUNDS := {"place": "impact/generic_light", "merge": "reward/coin_short"}
 ## Not preloaded: apps older than v0.14 don't have it, and the game must still
 ## run there (without the Online button).
 const ONLINE_MATCH_PATH := "res://scripts/common/online_match.gd"
@@ -142,7 +145,7 @@ func _build_home() -> void:
 			"color": HomeKit.PURPLE, "action": online.open_lobby})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S11 Sticker Board, own title font + colours.
-		"landing": "stickers",
+		"landing": "ransom",  # S14 Cut-out (2026-12-14 audit): was "stickers", the same as Tic-Tac-Toe in the board category
 		"landing_style": MenuStyles,
 		"title_font": "res://games/dots_boxes/title.ttf",
 		"title_colors": [Color("3cb4ff"), Color("ff5a5a"), Color("f5f5f5")],
@@ -809,6 +812,10 @@ func _build_board() -> void:
 	var board_margin := 12.0
 	var max_dim: int = max(rows, cols)
 	var cell_size: float = floor((viewport_width - board_margin * 2.0 - BOARD_PADDING * 2.0) / max_dim)
+	# [2026-12-14] fit the height too: a PC window (~1540 x 720) made the width-sized
+	# board run off the bottom of the screen. Leave ~260 for the title, score and turn.
+	var height_cell: float = floor((get_viewport_rect().size.y - 260.0 - BOARD_PADDING * 2.0) / max_dim)
+	cell_size = maxf(16.0, minf(cell_size, height_cell))
 	var board_w: float = cell_size * cols + BOARD_PADDING * 2.0
 	var board_h: float = cell_size * rows + BOARD_PADDING * 2.0
 	var touch_thickness: float = max(20.0, cell_size * 0.32)
@@ -1066,6 +1073,9 @@ func _to_int_grid(grid: Array) -> Array:
 	return out
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
