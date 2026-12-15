@@ -11,6 +11,9 @@ const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SAVE_PATH := "user://lights_out_save.json"
+const SoundLib = preload("res://scripts/games/lights_out/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md): a light switch clicked; others fall back to Sfx.
+const LIB_SOUNDS := {"toggle": "ui/click"}
 
 const COLOR_ON := HomeKit.GOLD
 const COLOR_OFF := HomeKit.BLUE
@@ -95,6 +98,11 @@ func _build_ui() -> void:
 	var separation := 6
 	var size := LightsOutEngine.SIZE
 	var cell_size: float = floor((viewport_width - outer_margin * 2.0 - separation * (size - 1)) / size)
+	# [2026-12-15 audit] fit the height too: on a PC window (~1540 x 720) the width-sized
+	# grid ran off the bottom of the screen (docs/audit/LESSONS.md). Leave ~300 for the
+	# title bar, move count and the helps row.
+	var height_cell: float = floor((get_viewport_rect().size.y - 300.0 - separation * (size - 1)) / size)
+	cell_size = maxf(32.0, minf(cell_size, height_cell))
 
 	var grid := GridContainer.new()
 	grid.columns = size
@@ -109,7 +117,7 @@ func _build_ui() -> void:
 			cell.custom_minimum_size = Vector2(cell_size, cell_size)
 			cell.flat = false
 			cell.focus_mode = Control.FOCUS_NONE
-			cell.set_meta("sfx", "toggle")
+			cell.set_meta("sfx", "")  # the game plays its own recorded click (_on_cell_pressed)
 			cell.pressed.connect(_on_cell_pressed.bind(r, c))
 			grid.add_child(cell)
 			row.append(cell)
@@ -184,6 +192,7 @@ func _on_cell_pressed(r: int, c: int) -> void:
 		return
 	engine.press(r, c)
 	_render()
+	_sfx("toggle")
 	if engine.is_solved():
 		SaveUtil.delete(SAVE_PATH)
 		win_label.text = tr("Solved in %d moves!") % engine.moves
@@ -307,6 +316,9 @@ func _load_saved_game() -> void:
 	_render()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

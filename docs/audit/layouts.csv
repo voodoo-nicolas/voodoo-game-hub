@@ -9,3 +9,8 @@ reversi,board,S8 Split,full,drawn,lime green / black / white,Racing Sans One,n,2
 sea_battle,board,art landing (own picture),full,art (landing_bg.jpg),navy / steel,kit,n,2026-12-15
 dots_boxes,board,S14 Ransom (was S11 Stickers),full,drawn,cyan / red / paper grey,Permanent Marker,n,2026-12-15
 mancala,board,S1 Corner Ghost,full,drawn,wood browns,Shrikhand,n,2026-12-15
+backgammon,board,S15 Tavern (was S3 Rail),full,drawn,dark wood / cream / red,title.ttf,n,2026-12-15
+morris,board,S2 Center Ring,full,drawn,cream / gold on slate,title.ttf,n,2026-12-15
+peg_solitaire,board,S17 Staircase (was S10 Bento),full,drawn,orange / teal / violet on navy,title.ttf,n,2026-12-15
+lights_out,board,S7 Diegetic Cinema,full,drawn,yellow / cyan / magenta on black,title.ttf,n,2026-12-15
+box_pusher,board,S6 Stone Slabs,full,drawn,amber / tan / green on brown,title.ttf,n,2026-12-15
