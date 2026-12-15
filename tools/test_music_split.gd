@@ -4,7 +4,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/test_music_split.gd
 ## Hub screen -> hub track; Beached / Ink Ninja -> the hub track is gone within HUB_FADE and the
 ## game plays only its own files; back in the hub -> the same hub track resumes; a game asking
-## the shared library never gets the hub's track; nobody can ask for the "hub" style.
+## the shared library never gets the hub's track; nobody can ask for the "hub" style. Also (audit
+## 2026-12-14): the Options pause survives the app coming back, 🎵 off pauses the players, ducking.
 
 const HUB_SCENE := "res://scenes/hub/options.tscn"
 const HUB_DIR := "res://media/hub/music/"
@@ -76,6 +77,31 @@ func _run() -> void:
 	ok(M._style == "calm" and not _hub_audible(), "a library game gets library music, not the hub's")
 	M.play(M.HUB_STYLE, game)
 	ok(M._style != M.HUB_STYLE, "no game can ask for the hub style")
+	# Audit 2026-12-14: one pause state; ducking; 🎵 off pauses the players.
+	M.set_paused(true)
+	M._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	M._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	ok(M._players[0].stream_paused, "back from the background, music paused in Options stays paused")
+	M.set_paused(false)
+	ok(not M._players[0].stream_paused, "Options pause off: playing again")
+	M._muted = true
+	M._sync_paused()
+	ok(M._players[0].stream_paused, "🎵 off: the playing track holds still")
+	M._muted = false
+	M._sync_paused()
+	ok(not M._players[0].stream_paused, "🎵 on again: playing")
+	var bus := AudioServer.get_bus_index(M.BUS)
+	var comp: AudioEffectCompressor = null
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectCompressor:
+			comp = AudioServer.get_bus_effect(bus, i)
+	ok(comp != null and str(comp.sidechain) == M.DUCK_BUS, "the Music bus ducks under the SFX bus")
+	M._add_ducking()
+	var n := 0
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectCompressor:
+			n += 1
+	ok(n == 1, "the ducking compressor is added once")
 	game.queue_free()
 
 	print("music split: %d failure(s)" % fails)

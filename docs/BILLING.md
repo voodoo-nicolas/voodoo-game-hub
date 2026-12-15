@@ -10,7 +10,7 @@ one-time $0.99 game purchases and `hub_all` were never live).
 
 | Product id | Base plan | Price | Offers |
 |---|---|---|---|
-| `hub_monthly` | `monthly` (auto-renewing, 1 month) | USD 4.99 | One offer for new subscribers: **7-day free trial**, then **USD 2.99/month for 3 billing periods**, then USD 4.99 |
+| `hub_monthly` | `monthly` (auto-renewing, 1 month) | USD 4.99 | One offer for new subscribers: **15-day free trial**, then **USD 2.99/month for 3 billing periods**, then USD 4.99 (owner 2026-12-15; the trial was 7 days) |
 | `game_<id>_monthly` (one per paid game) | `monthly` (auto-renewing, 1 month) | USD 1.00 | none |
 
 - Per-game trial: **3 days**, ours, server-side (`store_trials`, no card, signed-in players only). Set by the manifest's `"store": {"trial_days": 3}`.
@@ -25,7 +25,9 @@ one-time $0.99 game purchases and `hub_all` were never live).
 - Restore = query Google Play for this account's subscriptions → each token goes to `purchase-verify` → Supabase entitlements re-synced → hub redraws.
 - The whole store stays off until the manifest says `"store": {"enabled": true}`.
 
+- Audit 2026-12-15: while the store is on, the app quietly asks Play for the player's purchases at launch, on every resume and after sign-in (`StoreBilling.sync_quietly`), so a purchase that finished while the app was closed (a pending payment paid later) still reaches `purchase-verify`, which acknowledges it (Play refunds purchases not acknowledged within 3 days). Tokens already confirmed are cached in `user://store.json` (`verified`) and not sent again.
+
 ## Steps for you in Play Console
-1. Monetize → Subscriptions → create `hub_monthly`, base plan `monthly`, USD 4.99, then the offer (free trial 7 days + intro USD 2.99 × 3 periods, eligibility: new customers).
+1. Monetize → Subscriptions → create `hub_monthly`, base plan `monthly`, USD 4.99, then the offer (free trial 15 days + intro USD 2.99 × 3 periods, eligibility: new customers). (Owner 2026-12-15; the trial was 7 days.)
 2. Create `game_<id>_monthly` for each row in `builds/play_products.csv` (base plan `monthly`, USD 1.00).
 3. License testers + closed testing track; server go-live steps in `docs/monetization/LAUNCH_CHECKLIST.md`.

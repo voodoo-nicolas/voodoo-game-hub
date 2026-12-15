@@ -135,7 +135,9 @@ const MAPS := {
 	# home valley round the den and the Westwood behind a ridge, opened by marking its pass. "regions": land
 	# that is closed until its pass is marked; "fish": pools (moved to the nearest water); "ridge" / "lakes" /
 	# "trail_more": for the terrain builder, in fractions of the map.
-	"home": {"name": "Stonewater", "w": 8192, "h": 4608, "seed": 77, "type": "hills",
+	# "grow": the whole land and every spot in it, this much bigger again (owner 2026-12-14: "make the map 25%
+	# bigger"); the engine multiplies it into its stretch, so the numbers below stay as they were.
+	"home": {"name": "Stonewater", "w": 8192, "h": 4608, "seed": 77, "type": "hills", "grow": 1.25,
 		"den": Vector2(5200, 2500), "landmark": Vector2(4600, 1900),
 		"herds": [{"at": Vector2(6800, 1500), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(5600, 2950), "n": 3, "sp": "rabbit", "weak": 1},
 			{"at": Vector2(4750, 2750), "n": 3, "sp": "rabbit", "weak": 1}, {"at": Vector2(6200, 1750), "n": 3, "sp": "rabbit", "weak": 1},

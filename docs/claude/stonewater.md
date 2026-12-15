@@ -140,9 +140,28 @@ The owner's brief, decisions and idea bank: `docs/wolf_pack/OPEN_WORLD_BRIEF.md`
   (moved into water by `terrain.wet_spot`); Bite in the ripples, 65%, a pool rests 40 s.
 - Tests: `tools/test_wolf_pack.gd` "the open world" block (gate, every task chain, rank growth, save, drinking,
   rabbit). Screenshots: `world` / `world2` ids with `@rabbit @pass @fish @sable`.
-- **Not built** (all in the brief): day / night, skills, north / east / south lands, cabin,
+- **Not built** (all in the brief): north / east / south lands, cabin,
   farm and farmer, other small prey, carcass scavenging, den interiors and den types, one-of-each achievement,
   collectibles, wind, seasons, migration. Campaign progress does not carry into the open world.
+
+## Open world, second slice (2026-12-14; not published)
+
+- **A quarter bigger**: `MAPS.home` has `"grow": 1.25`; the engine's stretch is `map_k` = `WORLD_K` x grow (10240 x
+  5760 before `WORLD_K`), so every spot in the map and in Sable's tasks moves out with it and the numbers in the
+  data stay as they were. A save carries `k`; an older save's positions are multiplied on load (the wolf is put on
+  dry ground), its fog is dropped (size differs).
+- **Day and night** (open world only): `engine.clock` 0..1 (0 = sunrise), `DAY_LEN` 720 s, night from `NIGHT_FROM`
+  0.66 to `NIGHT_TO` 0.95, `day_n` counts dawns; events `night`, `dawn`. At night prey notices a wolf from
+  `NIGHT_ALERT` 0.75 of the distance. The sky: `world.set_clock` mixes the four hour looks of `SKIES` along
+  `CLOCK_KEYS` (`_mood(.., apply = false)` works a look out, `_apply_sky` sets it); motes do not change with the hour.
+- **Skills by use** (open world only; owner's five): `engine.skill_xp`, `skill_level(id)` 1..10 (level L at
+  `SKILL_STEP` 40 x (L-1) x L / 2 points), `_train(id, pts, ev)`, event `["skill", id, level]`. Agility: +4 a jump,
+  +5% jump reach and +3% hop speed a level. Strength: bites, kills, fish; +6% bite. Speed (shown as "Swiftness":
+  the word Speed is a card game's name in es.json): 1 a second of sprint; +1.5% speed. Sneak: creeping inside 55%
+  of a prey's alert distance, +8 an ambush; prey notices 5% later a level. Pack: howl (every 20 s), each order done,
+  pack kills; rally +0.5 s and packmates +1.5% a level. Shown on the map screen (row under the land, with the day).
+- **One of Each** badge: stat "Kinds of prey caught" = `engine.kills_by.size()` in the open world (deer, elk, bison,
+  wild horse, rabbit, fish = 6).
 
 ## The clean screen: compass, bars, map (2026-12-13; not published)
 

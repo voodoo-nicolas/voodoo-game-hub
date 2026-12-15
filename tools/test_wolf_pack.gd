@@ -407,5 +407,48 @@ func _init() -> void:
 	check(e9.revealed == e8.revealed, "fog round trip")
 	check(e9.pack[0].down_t > 0.0, "wolf down time kept")
 
+	# --- the open world: the land is a quarter bigger, day and night, skills by use
+	var eg = E.new()
+	eg.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	check(is_equal_approx(eg.W, 8192.0 * E.WORLD_K * 1.25) and is_equal_approx(eg.H, 4608.0 * E.WORLD_K * 1.25), "world: a quarter bigger")
+	check(eg.den.is_equal_approx(Vector2(5200, 2500) * E.WORLD_K * 1.25), "world: the den moved out with the land")
+	check(not eg.is_night() and eg.day_n == 1, "world: starts by day")
+	var saw_night := false
+	var saw_dawn := false
+	for _i in int(E.DAY_LEN / 0.5) + 4:
+		for x in eg.step(0.5, {}):
+			if x[0] == "night":
+				saw_night = true
+			if x[0] == "dawn":
+				saw_dawn = true
+	check(saw_night and saw_dawn and eg.day_n == 2, "world: a night passes and day 2 dawns")
+	check(eg.skill_level("speed") == 1 and eg.skill_part("speed") == 0.0, "skills start at 1")
+	var j0: float = eg.hero_stats().speed
+	var got_skill := false
+	for _i in 100:
+		eg.hero.stam = eg.hero.max_stam
+		eg.spent = false
+		for x in eg.step(0.5, {"move": Vector2(0, -1) if _i % 2 == 0 else Vector2(0, 1), "sprint": true}):
+			if x[0] == "skill" and x[1] == "speed":
+				got_skill = true
+	check(got_skill and eg.skill_level("speed") == 2 and eg.hero_stats().speed > j0, "sprinting raises Speed, and Speed makes the wolf faster")
+	var b0: float = eg.hero_stats().bite
+	eg._train("strength", 40.0, [])
+	check(eg.skill_level("strength") == 2 and eg.hero_stats().bite > b0, "Strength makes the bite bigger")
+	var eg2 = E.new()
+	eg2.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	var gd: Dictionary = JSON.parse_string(JSON.stringify(eg.to_dict()))
+	eg2.from_dict(gd)
+	check(eg2.day_n == eg.day_n and absf(eg2.clock - eg.clock) < 0.001 and eg2.skill_level("speed") == 2 and eg2.hero.p.distance_to(eg.hero.p) < 1.0, "world: day, clock, skills and place survive a save")
+	gd["k"] = E.WORLD_K
+	var eg3 = E.new()
+	eg3.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	eg3.from_dict(gd)
+	check(eg3.hero.p.distance_to(eg.hero.p * 1.25) < 2500.0 and eg3.terrain.water_at(eg3.hero.p) < 0.06, "world: an older, smaller save moves out with the land")
+	var ecx = E.new()
+	ecx.start(D.map_for(D.mission("c12")), D.mission("c12"), 4, "leader", D.rank(4).roster)
+	ecx._train("speed", 999.0, [])
+	check(ecx.skill_level("speed") == 1 and not ecx.is_night(), "no skills or night outside the open world")
+
 	print("wolf_pack test: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails > 0 else 0)

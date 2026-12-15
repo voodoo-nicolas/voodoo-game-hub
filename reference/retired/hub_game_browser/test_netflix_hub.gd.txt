@@ -13,6 +13,9 @@ func _check(ok: bool, msg: String) -> void:
 		fails += 1
 
 func _initialize() -> void:
+	# The Game Browser is the old menu since Layout D (0.43): its code stays, behind HUB_OLD_MENU
+	# (hub.gd). Switch it on here, or the browser is never built (audit 2026-12-14).
+	OS.set_environment("HUB_OLD_MENU", "1")
 	var settings = root.get_node("Settings")
 	var catalog = root.get_node("Catalog")
 	await process_frame   # autoloads load their saved data in _ready

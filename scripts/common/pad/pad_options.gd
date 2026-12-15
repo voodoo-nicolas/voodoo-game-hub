@@ -7,7 +7,9 @@ extends VBoxContainer
 ##   Layout   cards that preview each layout in the chosen look; tap one to pick it
 ##   Look     Neon / Mono / Outline
 ##   Size, Opacity (0 = invisible, buttons still work), Dead zone
+##   Show joystick, Show buttons (STANDARDS §19a: set independently; hidden parts still work),
 ##   Right-handed, Floating sticks, 8-way D-pad, Show button map
+##   A game's fixed choices (custom / forced layout, `prefs_override` keys) get no control.
 ##
 ##   var opts = PadOptions.new(Settings.palette(), pad)
 ##   box.add_child(opts)
@@ -43,6 +45,50 @@ func _ready() -> void:
 	prefs = target.prefs.duplicate() if target != null and not target.prefs.is_empty() else Prefs.load_prefs()
 	if target != null and target.has_method("layout_id") and not target.allowed_layouts.is_empty() and not target.allowed_layouts.has(str(prefs["layout"])):
 		prefs["layout"] = target.layout_id()   # the layout actually shown, not a saved one this game can't use
+	_build_layouts()
+	if not _fixed("skin"):
+		_build_looks()
+	_slider(tr("Size"), "size", 0.6, 1.4, 0.05)
+	_slider(tr("Opacity (0 = invisible, still works)"), "opacity", 0.0, 1.0, 0.05)
+	_slider(tr("Dead zone"), "deadzone", 0.05, 0.4, 0.01)
+	_toggle(tr("Show joystick"), "show_stick")
+	_toggle(tr("Show buttons"), "show_buttons")
+	_toggle(tr("Right-handed"), "right_handed")
+	if not _fixed("floating"):
+		_toggle(tr("Floating sticks"), "floating")
+	if target == null or _has_dpad():
+		_toggle(tr("8-way D-pad"), "dpad8")
+	_toggle(tr("Show button map"), "show_map")
+	var reset := Button.new()
+	reset.text = tr("Reset controls")
+	reset.custom_minimum_size = Vector2(0, 60)
+	reset.focus_mode = Control.FOCUS_NONE
+	reset.add_theme_font_size_override("font_size", 24)
+	reset.pressed.connect(_on_reset)
+	add_child(reset)
+	_refresh()
+
+## A pref the game fixes for itself (`prefs_override`): no control for it here.
+func _fixed(key: String) -> bool:
+	return target != null and "prefs_override" in target and (target.prefs_override as Dictionary).has(key)
+
+## The game's layout is its own (custom or forced): no layout cards to pick from.
+func _layout_fixed() -> bool:
+	if target == null:
+		return false
+	return ("custom_layout" in target and not (target.custom_layout as Dictionary).is_empty()) or ("layout_override" in target and str(target.layout_override) != "")
+
+func _has_dpad() -> bool:
+	if not target.has_method("parts"):
+		return true
+	for el in target.parts():
+		if str(el.get("kind", "")) == "dpad":
+			return true
+	return false
+
+func _build_layouts() -> void:
+	if _layout_fixed():
+		return
 	add_child(_label(tr("Layout"), 28, pal.text))
 	var grid := GridContainer.new()
 	grid.columns = columns
@@ -53,6 +99,8 @@ func _ready() -> void:
 	for l in Layouts.LAYOUTS:
 		if allowed.is_empty() or allowed.has(l["id"]):
 			grid.add_child(_card(l))
+
+func _build_looks() -> void:
 	add_child(_label(tr("Look"), 28, pal.text))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -66,21 +114,6 @@ func _ready() -> void:
 		b.pressed.connect(_on_skin.bind(sid))
 		row.add_child(b)
 		_skin_buttons[sid] = b
-	_slider(tr("Size"), "size", 0.6, 1.4, 0.05)
-	_slider(tr("Opacity (0 = invisible, still works)"), "opacity", 0.0, 1.0, 0.05)
-	_slider(tr("Dead zone"), "deadzone", 0.05, 0.4, 0.01)
-	_toggle(tr("Right-handed"), "right_handed")
-	_toggle(tr("Floating sticks"), "floating")
-	_toggle(tr("8-way D-pad"), "dpad8")
-	_toggle(tr("Show button map"), "show_map")
-	var reset := Button.new()
-	reset.text = tr("Reset controls")
-	reset.custom_minimum_size = Vector2(0, 60)
-	reset.focus_mode = Control.FOCUS_NONE
-	reset.add_theme_font_size_override("font_size", 24)
-	reset.pressed.connect(_on_reset)
-	add_child(reset)
-	_refresh()
 
 # ---------------------------------------------------------------- building
 func _label(text: String, size: int, color: Color) -> Label:

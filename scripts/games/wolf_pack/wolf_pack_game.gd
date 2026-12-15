@@ -195,6 +195,9 @@ var _map_tex_key := ""
 var compass_btn: Button = null
 var found_t: float = 0.0             # seconds the "Discovered" line still shows
 var found_name := ""
+var found_head := ""                 # the small line above it: "Discovered" or "Skill"
+const SKILL_NAMES := {"agility": "Agility", "strength": "Strength", "speed": "Swiftness", "sneak": "Sneak", "pack": "Pack"}
+const KINDS_ALL := 6                 # deer, elk, bison, wild horse, rabbit, fish: the "One of Each" badge
 var _bar_a := {}                     # bar id -> how visible it is now
 var pack_show_t: float = 0.0          # seconds the pack's places stay marked after a howl
 var sneak_on := false                 # Sneak is a switch (C, or its button); Ctrl held does the same; a sprint ends it
@@ -1371,13 +1374,28 @@ func _handle(evs: Array) -> void:
 			"fish":
 				_burst(e[1], 10, Color("cfe9ff"), 170.0, 0.6, 9.0, 4.0)
 				_show_banner(tr("A fish!"), 1.6)
+				_kinds_stat()
 				SoundLib.play(self, "wolf/attack", -8.0)
 			"fish_miss":
 				_burst(e[1], 6, Color("cfe9ff"), 120.0, 0.5, 8.0, 4.0)
 				_show_banner(tr("It slipped away. Bite again."), 1.4)
 			"miss":
 				_show_banner(tr("It darted aside. Sneak closer, or tire it first."), 2.2)
+			"skill":
+				# A skill grew by use: the same quiet line as a discovery.
+				found_head = tr("Skill")
+				found_name = "%s  %d" % [tr(str(SKILL_NAMES[e[1]])), int(e[2])]
+				found_t = 4.5
+				SoundLib.play(self, "reward/powerup", -10.0)
+			"night":
+				_show_banner(tr("Night falls. Prey sees less in the dark."), 4.0)
+			"dawn":
+				_show_banner(tr("Dawn. Day %d.") % int(e[1]), 3.5)
+				_save_game()
+			"snack":
+				_kinds_stat()
 			"found":
+				found_head = tr("Discovered")
 				found_name = _place_name({"name": e[2], "kind": e[3]})
 				found_t = 4.5
 				SoundLib.play(self, "reward/accomplished", -8.0)
@@ -1413,6 +1431,7 @@ func _handle(evs: Array) -> void:
 				SoundLib.play(self, "creature/roar", -6.0)
 				if info:
 					info.add("Prey caught")
+				_kinds_stat()
 				_show_banner(tr("Down! The pack eats."))
 			"fed":
 				hunger_t = 4.0
@@ -2256,7 +2275,7 @@ func _draw_hud() -> void:
 	if found_t > 0.0:
 		var fa := clampf(found_t, 0.0, 1.0) * clampf((4.5 - found_t) * 2.0, 0.0, 1.0)
 		var fy := size.y * 0.42
-		var small := tr("Discovered").to_upper()
+		var small := found_head.to_upper()
 		c.draw_string_outline(font, Vector2(0, fy), small, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, 6, Color(0.02, 0.04, 0.1, 0.8 * fa))
 		c.draw_string(font, Vector2(0, fy), small, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color(0.86, 0.82, 0.7, fa))
 		c.draw_line(Vector2(size.x / 2.0 - 150.0, fy + 9.0), Vector2(size.x / 2.0 + 150.0, fy + 9.0), Color(0.9, 0.86, 0.75, 0.6 * fa), 1.5)
@@ -2681,7 +2700,7 @@ func _draw_map() -> void:
 		map_tex = ImageTexture.create_from_image(img)
 		_map_tex_key = str(engine.seed_used) + str(engine.W)
 	var top := 64.0
-	var bot := 54.0
+	var bot := 96.0 if engine.free else 54.0
 	var asp: float = float(engine.W) / float(engine.H)
 	var mh: float = size.y - top - bot
 	var mw: float = mh * asp
@@ -2722,6 +2741,18 @@ func _draw_map() -> void:
 	c.draw_colored_polygon(arrow, Color("ffd24a"))
 	c.draw_polyline(arrow + PackedVector2Array([arrow[0]]), Color(0.05, 0.04, 0.02, 0.9), 1.5, true)
 	var title: String = tr(engine.mission.title)
+	if engine.free:
+		title += "  ·  " + tr("Day %d") % engine.day_n + ("  ☾" if engine.is_night() else "")
+		# Skills, one row under the land: name, level, and how far the next level is.
+		var cw: float = minf(170.0, (size.x - 60.0) / 5.0)
+		var x0: float = (size.x - cw * 5.0) / 2.0
+		var sy: float = size.y - bot + 30.0
+		for si in engine.SKILLS.size():
+			var sid: String = engine.SKILLS[si]
+			var sx: float = x0 + cw * si
+			c.draw_string(font, Vector2(sx, sy), "%s  %d" % [tr(str(SKILL_NAMES[sid])), engine.skill_level(sid)], HORIZONTAL_ALIGNMENT_CENTER, cw, 15, Color(0.95, 0.93, 0.86))
+			c.draw_rect(Rect2(sx + cw * 0.2, sy + 7.0, cw * 0.6, 3.0), Color(1, 1, 1, 0.16))
+			c.draw_rect(Rect2(sx + cw * 0.2, sy + 7.0, cw * 0.6 * engine.skill_part(sid), 3.0), Color("ffd24a"))
 	c.draw_string(font, Vector2(0, 42.0), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(0.96, 0.93, 0.86))
 	c.draw_line(Vector2(0, size.y - bot + 8.0), Vector2(size.x, size.y - bot + 8.0), Color(0.92, 0.88, 0.76, 0.35), 1.0)
 	c.draw_string(font, Vector2(30.0, size.y - 18.0), tr("Places found: %d / %d") % [n_found, engine.places.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.87, 0.78))
@@ -2968,6 +2999,11 @@ func _on_pause() -> void:
 
 func _go_home() -> void:
 	home.go_home()
+
+## How many kinds of animal this wolf has caught in the open world (owner 2026-12-13: "one of each animal").
+func _kinds_stat() -> void:
+	if info and engine.free:
+		info.high("Kinds of prey caught", engine.kills_by.size())
 
 func _save_game() -> void:
 	if not started or engine.is_over() or setup.is_empty():

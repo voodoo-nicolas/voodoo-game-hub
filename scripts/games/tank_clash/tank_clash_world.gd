@@ -1083,6 +1083,9 @@ func _fx_ball(p: Vector3, rad: float, col: Color, life: float, kind: String, v: 
 func _tick_fx(delta: float) -> void:
 	for f in fx:
 		f.age += delta
+		if not is_instance_valid(f.n):
+			f.age = f.life   # its node went with a rebuilt round (rematch): drop the entry (audit 2026-12-14)
+			continue
 		var node: Node3D = f.n
 		var k: float = clampf(f.age / f.life, 0.0, 1.0)
 		match str(f.kind):
@@ -1117,7 +1120,7 @@ func _tick_fx(delta: float) -> void:
 				else:
 					m.albedo_color.a = float(f.a0) * (1.0 - k)
 	for f in fx:
-		if f.age >= f.life:
+		if f.age >= f.life and is_instance_valid(f.n):
 			(f.n as Node).queue_free()
 	fx = fx.filter(func(f): return f.age < f.life)
 

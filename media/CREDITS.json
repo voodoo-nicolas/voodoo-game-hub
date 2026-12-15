@@ -6818,7 +6818,8 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-10",
-   "ai_tool": "owner (tool not recorded)"
+   "ai_tool": "Dola AI (its watermark was on the video; cropped out 2026-12-15)",
+   "processed_by": "ffmpeg 2026-12-15: cropped to the centre 340x340 (from x 14, y 2) and scaled back to 368x368 to cut the generator's 'Dola AI' watermark (bottom right); Theora q7 + Vorbis q4 (Claude Code)"
   },
   {
    "file": "games/evolution/intro.ogv",
@@ -7520,28 +7521,6 @@
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
-   "file": "media/hub/game_art/last_shift/tile.webp",
-   "what": "Hub art for last_shift (tile 16:9)",
-   "source": "owner preview picture D:/Dev/Minigame Art/Last Shift Preview Image.jpg",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-11-30",
-   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
-   "file": "media/hub/game_art/last_shift/hero.webp",
-   "what": "Hub art for last_shift (hero 16:9)",
-   "source": "owner preview picture D:/Dev/Minigame Art/Last Shift Preview Image.jpg",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-11-30",
-   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
    "file": "media/hub/game_art/archery/tile.webp",
    "what": "Hub art for archery (tile 16:9)",
    "source": "owner preview picture D:/Dev/Minigame Art/3/drive-download-20261130T014148Z-1-001/Archery/Archery Master.jpg",
@@ -8017,28 +7996,6 @@
    "file": "media/hub/game_art/barrel_climb/hero.webp",
    "what": "Hub art for barrel_climb (hero 16:9)",
    "source": "owner preview picture D:/Dev/Minigame Art/Barrel Climb/title.jpg",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-12-02",
-   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
-   "file": "media/hub/game_art/ball_run/tile.webp",
-   "what": "Hub art for ball_run (tile 16:9)",
-   "source": "owner preview picture D:/Dev/Minigame Art/ball run/2.jpg",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-12-02",
-   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
-   "file": "media/hub/game_art/ball_run/hero.webp",
-   "what": "Hub art for ball_run (hero 16:9)",
-   "source": "owner preview picture D:/Dev/Minigame Art/ball run/2.jpg",
    "author": "Viral (owner art, Gemini/ChatGPT)",
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
@@ -9917,28 +9874,6 @@
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
-   "file": "media/hub/game_art/crypt_crawler/tile.webp",
-   "what": "Hub art for crypt_crawler (tile 16:9)",
-   "source": "owner preview picture D:/Dev/Minigame Art/cryptscrawler.jpg",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-12-07",
-   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
-   "file": "media/hub/game_art/crypt_crawler/hero.webp",
-   "what": "Hub art for crypt_crawler (hero 16:9)",
-   "source": "owner preview picture D:/Dev/Minigame Art/cryptscrawler.jpg",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-12-07",
-   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
    "file": "media/hub/game_art/yacht/tile.webp",
    "what": "Hub art for yacht (tile 16:9)",
    "source": "owner preview picture D:/Dev/Minigame Art/Yacht Dice.png",
@@ -10511,28 +10446,6 @@
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
-   "file": "media/hub/game_art/evolution/tile.webp",
-   "what": "Hub art for evolution (tile 16:9)",
-   "source": "owner preview picture D:/Dev/Minigame Art/evolution/Neon Evolution_ From Cell to Creature.png",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-12-08",
-   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
-   "file": "media/hub/game_art/evolution/hero.webp",
-   "what": "Hub art for evolution (hero 16:9)",
-   "source": "owner preview picture D:/Dev/Minigame Art/evolution/Neon Evolution_ From Cell to Creature.png",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-12-08",
-   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
    "file": "media/hub/game_art/solitaire/tile.webp",
    "what": "Hub art for solitaire (tile 16:9)",
    "source": "owner preview picture D:/Dev/Minigame Art/Solitaire/Solitaire.jpg",
@@ -10907,28 +10820,6 @@
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
-   "file": "media/hub/game_art/wilson/tile.webp",
-   "what": "Hub art for wilson (tile 16:9)",
-   "source": "owner preview picture D:/dev/Wilson/thumbnail.jpg",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-12-08",
-   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
-   "file": "media/hub/game_art/wilson/hero.webp",
-   "what": "Hub art for wilson (hero 16:9)",
-   "source": "owner preview picture D:/dev/Wilson/thumbnail.jpg",
-   "author": "Viral (owner art, Gemini/ChatGPT)",
-   "licence": "owner-proprietary",
-   "proof": "media/licenses/HUB_GAME_ART.md",
-   "url": "",
-   "date": "2026-12-08",
-   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
-  },
-  {
    "file": "media/hub/game_art/geometry_wars/tile.webp",
    "what": "Hub art for geometry_wars (tile 16:9)",
    "source": "owner preview picture D:/Dev/Minigame Art/neon blast/Neon Blast preview.webp",
@@ -11093,7 +10984,8 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-10",
-   "ai_tool": "owner (tool not recorded)"
+   "ai_tool": "Dola AI (its watermark was on the video; cropped out 2026-12-15)",
+   "processed_by": "ffmpeg 2026-12-15: cropped to the centre 340x340 (from x 14, y 2) and scaled back to 368x368 to cut the generator's 'Dola AI' watermark (bottom right); Theora q7 + Vorbis q4 (Claude Code)"
   },
   {
    "file": "games/beached2/music/feel_good_island_loop.ogg",
@@ -11636,6 +11528,18 @@
    "processed_by": "trimmed, scaled to 128 px (Claude Code)"
   },
   {
+   "file": "media/hub/brand/viral_skull_gray.png",
+   "what": "Small grey V-skull Viral logo in every game's Landing footer (STANDARDS §19b, Landing kit)",
+   "source": "owner picture D:/Dev/hub/skull icon gray transparent.png (same file as games/archery/viral_logo.png)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_BRAND_ART.md",
+   "url": "",
+   "date": "2026-12-14",
+   "ai_tool": "owner art (Gemini or ChatGPT)",
+   "processed_by": "trimmed, scaled to 128 px (Claude Code)"
+  },
+  {
    "file": "games/archery/viral_logo.png",
    "what": "Archery Master: small grey V-skull Viral logo in the Landing footer",
    "source": "owner picture D:/Dev/hub/skull icon gray transparent.png (same file as games/sky_archers/viral_logo.png)",
@@ -11840,6 +11744,116 @@
    "url": "https://www.mixamo.com",
    "date": "2026-12-14",
    "processed_by": "tools/beached2_mixamo.gd: bone rotations and hip height only, renamed to the model's bones, baked into one library"
+  },
+  {
+   "file": "media/hub/game_art/crypt_crawler/tile.webp",
+   "what": "Hub art for crypt_crawler (tile 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/cryptscrawler.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/crypt_crawler/hero.webp",
+   "what": "Hub art for crypt_crawler (hero 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/cryptscrawler.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/last_shift/tile.webp",
+   "what": "Hub art for last_shift (tile 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Last Shift Preview Image.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/last_shift/hero.webp",
+   "what": "Hub art for last_shift (hero 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Last Shift Preview Image.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/ball_run/tile.webp",
+   "what": "Hub art for ball_run (tile 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ball run/2.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/ball_run/hero.webp",
+   "what": "Hub art for ball_run (hero 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/ball run/2.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/evolution/tile.webp",
+   "what": "Hub art for evolution (tile 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/evolution/Neon Evolution_ From Cell to Creature.png",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/evolution/hero.webp",
+   "what": "Hub art for evolution (hero 16:9)",
+   "source": "owner preview picture D:/Dev/Minigame Art/evolution/Neon Evolution_ From Cell to Creature.png",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/wilson/tile.webp",
+   "what": "Hub art for wilson (tile 16:9)",
+   "source": "owner preview picture games/wilson/art/landing_logo.webp",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "media/hub/game_art/wilson/hero.webp",
+   "what": "Hub art for wilson (hero 16:9)",
+   "source": "owner preview picture games/wilson/art/landing_logo.webp",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   }
  ]
 }

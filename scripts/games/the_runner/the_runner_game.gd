@@ -23,6 +23,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + look, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/the_runner/home_kit.gd")
 const HELP = preload("res://scripts/games/the_runner/the_runner_help.gd")
+const Carousel = preload("res://scripts/games/the_runner/the_runner_carousel.gd")
 const Engine_ = preload("res://scripts/games/the_runner/the_runner_engine.gd")
 const D = preload("res://scripts/games/the_runner/the_runner_data.gd")
 const UI = preload("res://scripts/games/the_runner/the_runner_ui.gd")
@@ -93,11 +94,23 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": ACCENT,
 		"subtitle": "The Spiral is watching. Run the lanes.",
-		"logo": _draw_home_logo,
-		"art": ART,
-		"art_title": [0.02, 0.2],
+		# Carousel standard (the_runner_carousel.gd, games/the_runner/MENU_MAP.md): the Landing painting as the canvas.
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"records": true,
+		"pause": "carousel",
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"menu_color": ACCENT,
+		"landing_colors": [Color("030810"), Color("0a1a2c")],
+		"resume_text": _resume_text,
+		# the old Landing's keys (S-style kit Landing), kept for reference:
+		# "logo": _draw_home_logo,
+		# "art": ART,
+		# "art_title": [0.02, 0.2],
 		"solo_heading": "🚀 Story",
-		"modes": [{"text": "🚀 New run", "sub": "Make a captain, owe Mother Kessel", "action": _new_game}],
+		"modes": [{"text": "🚀 New run", "key": "story", "action": _new_game}],
 		"save_path": SAVE_PATH,
 		"resume": _continue_game,
 		"restart": _new_game,
@@ -114,6 +127,15 @@ func _build_ui() -> void:
 	add_child(SettingsDrawer.new())
 
 ## A ship's outline and a ringed planet in the kit's glow style.
+## Under RESUME on the Landing: "Day 12 · Luna Port".
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not (d is Dictionary) or not (d.get("engine") is Dictionary):
+		return ""
+	var loc := str(d.engine.get("loc", ""))
+	var where := UI.world_name(loc) if D.WORLDS.has(loc) else (UI.sector_name(str(d.engine.get("sector", ""))) if D.SECTORS.has(str(d.engine.get("sector", ""))) else "")
+	return (tr("Day %d") % int(d.engine.get("day", 1))) + (" · " + where if where != "" else "")
+
 func _draw_home_logo(c: Control) -> void:
 	var mid := c.size / 2.0
 	var u := minf(c.size.x, c.size.y * 1.6) / 220.0

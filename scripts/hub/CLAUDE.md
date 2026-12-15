@@ -98,7 +98,7 @@ game starts but "which packs are mounted", "did we fetch the manifest" and
   packs can't be downloaded, so `state_of` turns an unbundled game amber
   ("Update app" reloads the page) and `check_app_update` reports nothing.
 
-- **Game Browser** (`netflix_browser.gd`, Settings.hub_layout strip/grid): see `docs/claude/hub-v2.md`. The accordion described above is retired (`_build_classic_browser_view`, unused); `_rebuild_list()` forwards to `netflix.rebuild()`.
+- **Game Browser** (retired 2026-12-14; code in `reference/retired/hub_game_browser/`; the main menu is Layout D, `layout_d.gd`): see `docs/claude/hub-v2.md`. The accordion described above is retired (`_build_classic_browser_view`, unused); `_rebuild_list()` forwards to `netflix.rebuild()`.
 
 ## Things that look like bugs but aren't
 

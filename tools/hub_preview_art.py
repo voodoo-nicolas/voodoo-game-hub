@@ -76,7 +76,8 @@ ART = {
     "mini_golf_3d": "minigolf3d.png",
     "sniper_hold": "The Hunt.png",
     "tank_clash": "tankclash2.jpg",
-    "crypt_crawler": "cryptscrawler.jpg",
+    # "crypt_crawler": "cryptscrawler.jpg",
+    "crypt_crawler": ("cryptscrawler.jpg", 0.0),  # owner 2026-12-15: picture down, the whole title shows
     "yacht": "Yacht Dice.png",
     "farkle": "farkle.jpg",
     "liars_dice": "liarsdice.jpg",
@@ -96,7 +97,8 @@ ART = {
     "brick_breaker": "Brick Breaker.jpg",
     "red_mist": "Red Mist/Gemini_Generated_Image_rt9lntrt9lntrt9l.jpg",
     "hue_hunt": "Camera Hunt/CameraHuntPreview.png",
-    "last_shift": "Last Shift Preview Image.jpg",
+    # "last_shift": "Last Shift Preview Image.jpg",
+    "last_shift": ("Last Shift Preview Image.jpg", 0.0),  # owner 2026-12-15: picture down, the whole title shows
     "archery": "3/drive-download-20261130T014148Z-1-001/Archery/Archery Master.jpg",
     "sky_archers": "3/drive-download-20261130T014148Z-1-001/Archery Clash/Archery Clash preview.jpg",
     "wolf_pack": "Stonewater preview.jpg",
@@ -143,7 +145,8 @@ ART = {
     "color_sort": ("color sort/color sort.jpg", 0.0),  # keep the title
     "voodoo_iq": ("iq test/IQ test.jpg", 0.25),
     "creation": "Creation/Creation_ banner.png",
-    "evolution": ("evolution/Neon Evolution_ From Cell to Creature.png", 0.0),
+    # "evolution": ("evolution/Neon Evolution_ From Cell to Creature.png", 0.0),
+    "evolution": ("evolution/Neon Evolution_ From Cell to Creature.png", 0.18),  # owner 2026-12-15: picture up, title centred
     "solitaire": "Solitaire/Solitaire.jpg",
     "video_poker": "Poker/Poker1.jpg",
     "snake": "Snake/snake.png",
@@ -159,10 +162,18 @@ ART = {
     "bridge_master": "bridge Master/Landing1.jpg",
     "maze_trail": "maze trail/1.jpg",
     "tilt_maze": ("tilt maze/1.jpg", 0.0),
-    "wilson": "D:/dev/Wilson/thumbnail.jpg",
+    # "wilson": "D:/dev/Wilson/thumbnail.jpg",
+    "wilson": str(ROOT / "games/wilson/art/landing_logo.webp"),  # owner 2026-12-15: show the title (the game's Landing art has it painted)
     "geometry_wars": "neon blast/Neon Blast preview.webp",  # sent in chat 2026-12-08
     "pipe_flow": "Wire Up/WhatsApp Image 2026-11-03 at 03.51.00 (1).jpeg",  # 320x180 only: hero is upscaled  # absolute: Beached art lives in its own folder
 }
+
+def _shown_path(p):
+    """A source inside the repo is credited by its repo path (no local user folder in a public file)."""
+    try:
+        return Path(p).resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return Path(p).as_posix()
 
 def trim_frame(im):
     """Drop a plain border (black, grey...: the corner pixel's colour) around the picture,
@@ -204,7 +215,7 @@ for gid, rel in ART.items():
         f = f"media/hub/game_art/{gid}/{name}"
         items[:] = [e for e in items if e.get("file") != f]
         items.append({"file": f, "what": f"Hub art for {gid} ({'tile' if name[0] == 't' else 'hero'} 16:9)",
-                      "source": f"owner preview picture {(SRC / rel).as_posix()}",
+                      "source": f"owner preview picture {_shown_path(SRC / rel)}",
                       "author": "Viral (owner art, Gemini/ChatGPT)", "licence": "owner-proprietary",
                       "proof": "media/licenses/HUB_GAME_ART.md", "url": "", "date": str(date.today()),
                       "processed_by": f"cover-cropped to 16:9, {w}x{h} WebP q85 (tools/hub_preview_art.py)"})

@@ -37,6 +37,8 @@ const TIPS := [
 	"Lost the pack? Howl: they answer, and for a few seconds a ring or an arrow shows where each wolf is.",
 	"Roam Stonewater is one open land: howl beside Sable at Howl Point for a task, or go your own way. Drink by standing in water, eat rabbits and fish, and mark a pass to open the land behind it.",
 	"The strip at the top is your compass. Dark signs on it are places you have not reached: go there to discover them. Found places go on the map (M, or tap the compass). The gold mark shows the way to your next task.",
+	"The open land has day and night. In the dark, prey notices you later: a good hour for a lone hunter.",
+	"Skills grow by use: Agility by jumping, Strength by biting and hunting, Speed by sprinting, Sneak by creeping close to prey, Pack by howling, orders and group hunts. The map screen shows their levels.",
 	"Keep a downed packmate safe: Rally and they rise again after a few seconds.",
 	"Biting: a ring marks the animal your Bite would go for, the nearest one you face. Amber ring: still fresh, a bite is only a nip and it may kick. Green ring: tired enough, so hold Bite and keep holding while the white ring fills. Chase an animal to tire it; weak ones tire fastest.",
 	"Sneak (C, or the Sneak button): belly low and slow, and prey notices you only from very close. A Bite out of a sneak is an ambush that takes most of the animal's wind. A sprint ends the sneak.",
@@ -44,8 +46,8 @@ const TIPS := [
 	"The camera (behind the wolf or high above) and the zoom are in ⚙ Options; keys V and Z change them too.",
 	"On ice, steer early: your paws slide. Prey slides too, so cut it off instead of chasing it.",
 ]
-const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Games played"]
-const NO_TIER_BADGES := ["Games played", "Tasks done for Sable"]
+const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Games played"]
+const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_prey", "icon": "🦌", "title": "First Catch", "key": "Prey caught", "at": 1, "xp": 5},
@@ -57,7 +59,8 @@ const ACHIEVEMENTS := [
 	{"id": "rank_leader", "icon": "👑", "title": "Alpha", "key": "Rank", "at": 5, "xp": 10},
 	{"id": "rank_elder", "icon": "🌕", "title": "Elder", "key": "Rank", "at": 6, "xp": 15},
 	{"id": "borders", "icon": "🚩", "title": "Border Keepers", "key": "Rival wolves driven off", "at": 20, "xp": 10},
-	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 5},
+	{"id": "one_of_each", "icon": "🐾", "title": "One of Each", "key": "Kinds of prey caught", "at": 6, "xp": 5},
+	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 0},   # 5 until 2026-12-14: Quick Mission has no Landing line now; its points went to One of Each (1000 cap)
 ]
 
 ## Learning hook (STANDARDS §15): checked facts only.

@@ -195,6 +195,15 @@ class Menu extends Base:
 		if ver is Label:
 			parts.append((ver as Label).text)
 			ver.free()
+		elif ver == null:
+			# kits from 2026-12-14 return no version row (the Landing footer, STANDARDS §19b, shows it):
+			# the installed pack version, else the published one
+			var cat_v: Node = get_node_or_null("/root/Catalog")
+			var pv := int(cat_v.local_version("geometry_wars")) if cat_v != null and cat_v.has_method("local_version") else 0
+			if pv <= 0:
+				pv = int(game.get("version", 0))
+			if pv > 0:
+				parts.append("v%d" % pv)
 		var made := str(game.get("added", CREATED))
 		var ym := made.split("-")
 		if ym.size() >= 2:

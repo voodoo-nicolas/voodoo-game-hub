@@ -193,14 +193,31 @@ static func _label(key: String) -> String:
 ## {game_id: stats} for every game this player has stats for.
 static func all_stats() -> Dictionary:
 	var out := {}
+	for gid in _ids_with("stats_"):
+		var data = SaveUtil.read("user://stats_%s.json" % gid)
+		if typeof(data) == TYPE_DICTIONARY:
+			out[gid] = data
+	return out
+
+## Game ids that have a `<prefix><id>.json` file, or only its `.tmp` (a save cut off mid-write).
+## Every read here goes through SaveUtil.read, which falls back to that .tmp (audit 2026-12-15:
+## report() read the file directly, found nothing after a cut-off save and wrote an empty list
+## over every challenge that game had earned). Test ids ("zz_...") never count.
+static func _ids_with(prefix: String) -> Array:
+	var out: Array = []
 	var dir := DirAccess.open("user://")
 	if dir == null:
 		return out
 	for f in dir.get_files():
-		if f.begins_with("stats_") and f.ends_with(".json"):
-			var data = JSON.parse_string(FileAccess.get_file_as_string("user://" + f))
-			if typeof(data) == TYPE_DICTIONARY:
-				out[f.trim_prefix("stats_").trim_suffix(".json")] = data
+		if not f.begins_with(prefix):
+			continue
+		var gid := ""
+		if f.ends_with(".json"):
+			gid = f.trim_prefix(prefix).trim_suffix(".json")
+		elif f.ends_with(".json.tmp"):
+			gid = f.trim_prefix(prefix).trim_suffix(".json.tmp")
+		if gid != "" and not gid.begins_with("zz_") and not out.has(gid):
+			out.append(gid)
 	return out
 
 ## Games with at least one real result recorded (not just the How to Play card opened).
@@ -230,12 +247,11 @@ static func game_total(stats: Dictionary) -> int:
 	return maxi(total, have)
 
 static func load_hub() -> Dictionary:
-	if FileAccess.file_exists(HUB_PATH):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(HUB_PATH))
-		if typeof(data) == TYPE_DICTIONARY:
-			if typeof(data.get("unlocked")) != TYPE_DICTIONARY:
-				data["unlocked"] = {}
-			return data
+	var data = SaveUtil.read(HUB_PATH)
+	if typeof(data) == TYPE_DICTIONARY:
+		if typeof(data.get("unlocked")) != TYPE_DICTIONARY:
+			data["unlocked"] = {}
+		return data
 	return {"unlocked": {}}
 
 static func save_hub(data: Dictionary) -> void:
@@ -272,7 +288,7 @@ static func backfill_all() -> int:
 	var n := 0
 	for id in all_stats():
 		var path := "user://stats_%s.json" % id
-		var stats = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var stats = SaveUtil.read(path)
 		if typeof(stats) != TYPE_DICTIONARY:
 			continue
 		var got := check({}, stats)
@@ -381,12 +397,11 @@ static func report(game_id: String, c: Dictionary) -> bool:
 		return false
 	var path := challenges_path(game_id)
 	var data := {"done": {}, "rep": {}}
-	if FileAccess.file_exists(path):
-		var loaded = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if typeof(loaded) == TYPE_DICTIONARY and typeof(loaded.get("done")) == TYPE_DICTIONARY:
-			data = loaded
-			if typeof(data.get("rep")) != TYPE_DICTIONARY:
-				data["rep"] = {}
+	var loaded = SaveUtil.read(path)
+	if typeof(loaded) == TYPE_DICTIONARY and typeof(loaded.get("done")) == TYPE_DICTIONARY:
+		data = loaded
+		if typeof(data.get("rep")) != TYPE_DICTIONARY:
+			data["rep"] = {}
 	var key := "c_" + id
 	if bool(c.get("repeatable", false)):
 		var n := int(data.rep.get(id, 0))
@@ -426,22 +441,17 @@ static func collect_awards(skip_games: Array = []) -> Array:
 				continue
 			out.append({"game": gid, "id": str(id), "title": str(v[2]), "icon": str(v[1]),
 					"xp": clampi(int(v[4]), 0, XP_CHALLENGE_MAX) if v.size() > 4 else xp_for(str(id)), "at": int(v[0])})
-	var dir := DirAccess.open("user://")
-	if dir != null:
-		for f in dir.get_files():
-			if not (f.begins_with("challenges_") and f.ends_with(".json")):
-				continue
-			var gid2 := f.trim_prefix("challenges_").trim_suffix(".json")
-			if skip_games.has(gid2):
-				continue
-			var data = JSON.parse_string(FileAccess.get_file_as_string("user://" + f))
-			if typeof(data) != TYPE_DICTIONARY or typeof(data.get("done")) != TYPE_DICTIONARY:
-				continue
-			for key in data.done:
-				var v2 = data.done[key]
-				if typeof(v2) == TYPE_ARRAY and v2.size() >= 5:
-					out.append({"game": gid2, "id": str(key), "title": str(v2[2]), "icon": str(v2[1]),
-							"xp": clampi(int(v2[4]), 0, XP_CHALLENGE_MAX), "at": int(v2[0])})
+	for gid2 in _ids_with("challenges_"):
+		if skip_games.has(gid2):
+			continue
+		var data = SaveUtil.read(challenges_path(gid2))
+		if typeof(data) != TYPE_DICTIONARY or typeof(data.get("done")) != TYPE_DICTIONARY:
+			continue
+		for key in data.done:
+			var v2 = data.done[key]
+			if typeof(v2) == TYPE_ARRAY and v2.size() >= 5:
+				out.append({"game": gid2, "id": str(key), "title": str(v2[2]), "icon": str(v2[1]),
+						"xp": clampi(int(v2[4]), 0, XP_CHALLENGE_MAX), "at": int(v2[0])})
 	var hub := load_hub()
 	for h in HUB:
 		if hub.unlocked.has(h[0]):
