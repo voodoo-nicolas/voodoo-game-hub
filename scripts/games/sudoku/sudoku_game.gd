@@ -23,6 +23,9 @@ const SAVE_PATH := "user://sudoku_save.json"
 const DIFFICULTIES := ["easy", "medium", "hard", "expert"]
 const DIFFICULTY_MULTIPLIER := {"easy": 1.0, "medium": 1.5, "hard": 2.0, "expert": 3.0}
 const CORRECT_CELL_POINTS := 10
+## Height the game screen keeps for everything but the board (top bar, stats,
+## actions, number pad, gaps), so the board fits a wide PC window.
+const BOARD_RESERVED_H := 480.0
 const MISTAKE_PENALTY := 5
 const TIME_BONUS_CAP_SECONDS := 600
 const STARTING_HINTS := 3
@@ -380,6 +383,19 @@ func _build_game_screen() -> void:
 	var board_margin := 8.0
 	var separation := 2.0
 	var cell_size: float = floor((viewport_width - board_margin * 2.0 - separation * 8.0) / 9.0)
+	# A wide window (PC, landscape) made the width-sized board taller than the
+	# screen (owner, 2026-12-14: "too big to play on the PC"). There the board
+	# fills the height and the stats, actions and number pad go in a column at
+	# its right (see the end of this function); a narrow window that is still
+	# short also caps the board by height.
+	var viewport_height: float = get_viewport_rect().size.y
+	var wide: bool = viewport_width > viewport_height * 1.2
+	if wide:
+		# room left beside a 420-wide side column, 40 gap and 24 margins
+		cell_size = floor(minf(viewport_height - 48.0, viewport_width - 420.0 - 40.0 - 48.0) / 9.0 - separation)
+	else:
+		cell_size = minf(cell_size, floor((viewport_height - BOARD_RESERVED_H - separation * 8.0) / 9.0))
+	cell_size = maxf(24.0, cell_size)
 	var board_size: float = cell_size * 9.0 + separation * 8.0
 
 	var board_wrap := Control.new()
@@ -479,6 +495,22 @@ func _build_game_screen() -> void:
 		nb.pressed.connect(_on_number_pressed.bind(n))
 		pad.add_child(nb)
 		number_buttons.append(nb)
+
+	if wide:
+		# Board on the left at full height; everything else in a column beside it.
+		var side_w: float = clampf(viewport_width - board_size - 96.0, 360.0, 620.0)
+		var wide_row := HBoxContainer.new()
+		wide_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		wide_row.add_theme_constant_override("separation", 40)
+		root.remove_child(board_center)
+		game_screen.remove_child(root)
+		game_screen.add_child(wide_row)
+		wide_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		wide_row.add_child(board_center)
+		wide_row.add_child(root)
+		root.custom_minimum_size.x = side_w
+		pad.columns = 3
+		pad.add_theme_constant_override("v_separation", 4)
 
 ## The hint's explanation, in the stats row's place; hidden until 💡 is tapped.
 ## Tapping it closes it.
