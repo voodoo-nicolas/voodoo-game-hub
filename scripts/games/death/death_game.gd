@@ -17,8 +17,9 @@ extends Control
 ## Controls: ◀ ▶ walk (a skeleton turns round before walking back), ⤴ jump,
 ## ▲ ▼ aim (or drag from your skeleton), hold 🔥 FIRE to charge and let go,
 ## the weapon button picks a weapon, ⏱ sets the grenade fuse. Drag elsewhere
-## pans, pinch / wheel zooms. PC: arrows walk + aim, Enter jump, Space fire,
-## Tab weapon, 1-5 fuse, Esc pause.
+## pans, pinch / wheel zooms. PC (owner 2026-12-14): A / D walk, W or Space jumps; Tab switches to
+## aiming: W / S aim, A / D turn round, Q / E (or the slider by 🔥) set the power, Space fires at it.
+## Arrows still walk + aim, Enter jumps, C next weapon, 1-5 fuse, R tilts the plank, Esc pause.
 ## M1 (2026-12-14): the weapon button opens a 4 x 4 grid of every weapon and
 ## tool (icons drawn in code, death_icons.gd; uses left per crew). Weapons
 ## that need a spot (Soul Seeker, Raven Swarm, Tombstone Drop, Soul Swap,
@@ -29,6 +30,15 @@ extends Control
 ## each hands out its weapons and opens on a card naming the new ones; 1-3 stars
 ## for the skeletons you bring home; progress in user://death_campaign.json,
 ## mirrored to the account (CloudSave). Landing: PLAY / CAMPAIGN / BATTLE.
+## M3 (2026-12-14): online tables of 2-4 friends (OnlineTable, APK-side, load()
+## guarded): Free for all (a crew each) or Team up (the friends on one side
+## against the host's computer crews). Every phone runs the match; the phone
+## whose crew is up drives the turn (the host drives the computer crews and a
+## friend who has been away 6 s), the others watch with engine.hold on: "live"
+## events carry the moving skeleton, "shot" / "jump" events replay those
+## actions, and at the turn's end the driver's whole match ("end" move) is
+## taken by everyone, so small differences never last past a turn. Online
+## matches are never saved and never touch the local save.
 
 const DeathEngine = preload("res://scripts/games/death/death_engine.gd")
 const DeathAI = preload("res://scripts/games/death/death_ai.gd")
@@ -42,6 +52,9 @@ const Carousel = preload("res://scripts/games/death/death_carousel.gd")
 const SoundLib = preload("res://scripts/games/death/sound_lib.gd")
 const Campaign = preload("res://scripts/games/death/death_campaign.gd")
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"   # STANDARDS §18; APK-side, load() guarded
+const ONLINE_TABLE_PATH := "res://scripts/common/online_table.gd"   # APK-side (v0.39+): never preload
+const FORWARD := ["death", "sudden", "rise", "over", "turn"]        # what the driver's turn end tells the others
+const FOE_NAMES := ["Rattlebones", "Crypt Kickers"]
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SAVE_PATH := "user://death_save.json"
 const PREFS_PATH := "user://death_prefs.json"
@@ -57,7 +70,7 @@ var sky: Node2D
 var hud: Control
 var touch: Control
 var started := false
-var mode := "cpu"            # cpu / local / campaign
+var mode := "cpu"            # cpu / local / campaign / online
 var mission := -1            # campaign mission index (mode "campaign")
 var pending_mission := -1    # the mission the CAMPAIGN screen picked
 var progress := {}           # campaign stars (death_campaign.gd)
@@ -81,6 +94,10 @@ var pinch_d := 0.0
 var held := {}
 var charging := false
 var power := 0.0
+var aim_mode := false        # PC: Tab switches WASD between moving and aiming
+var pc_power := 0.6          # PC: the power slider (Space fires at it while aiming)
+var power_slider: VSlider
+var lbl_mode: Label
 
 # computer turn
 var cpu_state := ""          # think, face, aim, charge, walk, done
@@ -111,6 +128,18 @@ var intro_card: PanelContainer
 var intro_box: VBoxContainer
 var controls := []           # buttons hidden on the computer's turn
 var lbl_cpu: Label
+# M3: online
+var table = null             # OnlineTable (null on apps without it)
+var my_player := 0           # 1 = host
+var online_kind := "ffa"     # ffa (a crew each) / team (friends together vs the computer)
+var waiting := false         # a guest before the host's match arrives
+var live_t := 0.0
+var live_last := ""
+var live_in := []            # the driver's held controls this frame (rope / wings / walking)
+var walk_dir := 0
+var res_evs := []            # the turn's resolution events, sent with the driver's turn end
+var away_t := 0.0            # how long the person on the move has been gone (the host takes over at 6 s)
+var watch_in := []           # a watcher: the driver's controls from the last "live"
 
 func _ready() -> void:
 	Orientation.lock_landscape()
@@ -152,6 +181,13 @@ func _build_ui() -> void:
 	_build_hud()
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/death/death_help.gd"))
+	if ResourceLoader.exists(ONLINE_TABLE_PATH):
+		table = load(ONLINE_TABLE_PATH).new("death", "DEATH", _online_state)
+		table.started.connect(_on_table_started)
+		table.remote_move.connect(_on_remote_move)
+		table.remote_state.connect(_on_remote_state)
+		table.remote_event.connect(_on_remote_event)
+		table.status_changed.connect(_refresh_hud)
 	home = HomeKit.new({
 		# Carousel standard since 2026-12-14 (death_carousel.gd): the owner's picture, menu on its left half.
 		"landing": "carousel",
@@ -178,6 +214,9 @@ func _build_ui() -> void:
 		"resume_text": _resume_text,
 		"campaign": _campaign_info,         # the CAMPAIGN screen (death_carousel.gd) reads progress here ...
 		"pick_mission": _pick_mission,      # ... and picks a mission before starting mode "campaign"
+		"online_ok": table != null,         # the BATTLE screen's ONLINE door (M3)
+		"online_host": _host_online,        # ("ffa" / "team")
+		"online_join": _join_online,
 		"board": "Wins",
 		"extra": _add_setup,
 		"options": _add_options,           # crew size + map: ⚙ Options on the carousel
@@ -185,6 +224,12 @@ func _build_ui() -> void:
 		"helps": [{"text": "❤ Patch up", "how": "Your skeleton on the move gets +30 health (vs Computer only).", "action": _help_patch}],
 	})
 	add_child(home)
+	if table:
+		add_child(table)
+		# the kit only knows two-player lobbies: this one hides / shows Home itself (as Poker's tables)
+		table.lobby.cancelled.connect(_on_lobby_cancelled)
+		table.lobby.visibility_changed.connect(_on_lobby_shown)
+		table.z_index = 12
 	# the world's name tags and effects draw at z 5 (death_view.gd "front"): the HUD and every menu sit above
 	hud.z_index = 8
 	home.z_index = 10
@@ -284,6 +329,17 @@ func _build_hud() -> void:
 	lbl_cpu = _label(22, hud)
 	lbl_cpu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_cpu.text = tr("The computer is thinking…")
+	power_slider = VSlider.new()
+	power_slider.min_value = 0.05
+	power_slider.max_value = 1.0
+	power_slider.step = 0.01
+	power_slider.value = pc_power
+	power_slider.focus_mode = Control.FOCUS_NONE
+	power_slider.size = Vector2(44, 230)
+	power_slider.value_changed.connect(func(v: float) -> void: pc_power = v)
+	hud.add_child(power_slider)
+	lbl_mode = _label(18, hud)
+	lbl_mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	lbl_hint = _label(20, hud)
 	lbl_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# weapon tray: every weapon and tool, 4 x 4, uses left on each
@@ -415,6 +471,9 @@ func _layout() -> void:
 	hud.get_node("Right").position = Vector2(s.position.x + 108, b.y - 96)
 	hud.get_node("Jump").position = Vector2(s.position.x + 54, b.y - 96 - 96)
 	hud.get_node("Fire").position = Vector2(b.x - 120, b.y - 120)
+	power_slider.position = Vector2(b.x - 52, b.y - 120 - 12 - 230)
+	lbl_mode.size = Vector2(520, 26)
+	lbl_mode.position = Vector2(b.x - 120 - 96 - 12 - 520, b.y - 30)
 	hud.get_node("Up").position = Vector2(b.x - 120 - 96, b.y - 160)
 	hud.get_node("Down").position = Vector2(b.x - 120 - 96, b.y - 80)
 	banner.position = Vector2(0, size.y * 0.2)
@@ -554,6 +613,10 @@ func _start_local() -> void:
 	_start_match("local", 0, true)
 
 func _restart() -> void:
+	if mode == "online":
+		if table and table.is_host():
+			_new_online_match()
+		return
 	if mode == "campaign":
 		_start_mission(mission)
 	else:
@@ -698,6 +761,7 @@ func _match_ready(real: bool) -> void:
 	stars_ctl.visible = false
 	btn_next.visible = false
 	btn_again.text = tr("▶ Play again")
+	btn_again.visible = true
 	tray.visible = false
 	charging = false
 	cpu_state = ""
@@ -705,7 +769,8 @@ func _match_ready(real: bool) -> void:
 	if engine.active >= 0:
 		focus = engine.unit()["pos"]
 	if real:
-		SaveUtil.delete(SAVE_PATH)
+		if mode != "online":
+			SaveUtil.delete(SAVE_PATH)
 		snapshot = engine.to_dict()
 	_refresh_hud()
 
@@ -731,7 +796,7 @@ func _load_saved_game() -> void:
 	_refresh_hud()
 
 func _save_game() -> void:
-	if not started or result_done or snapshot.is_empty():
+	if not started or result_done or snapshot.is_empty() or mode == "online":
 		return
 	SaveUtil.write(SAVE_PATH, {"engine": snapshot, "mode": mode, "level": cpu_level, "crew": crew, "mission": mission})
 
@@ -741,13 +806,14 @@ func _on_pause() -> void:
 	home.pause()
 
 func _go_home() -> void:
-	SaveUtil.delete(SAVE_PATH)
+	if mode != "online":
+		SaveUtil.delete(SAVE_PATH)
 	started = false
 	get_tree().reload_current_scene()
 
 # -- helps ----------------------------------------------------------------------
 func _help_patch() -> bool:
-	if mode == "local" or not engine.can_act() or engine.is_cpu_turn():
+	if mode in ["local", "online"] or not engine.can_act() or engine.is_cpu_turn():
 		return false
 	var u: Dictionary = engine.unit()
 	u["hp"] = mini(u["hp"] + 30, 130)
@@ -763,12 +829,27 @@ func _process(dt: float) -> void:
 		view.tick(dt)
 		_camera(dt)
 		return
+	if waiting:   # a guest before the host's match arrives: the world idles under the banner
+		view.tick(dt)
+		_camera(dt)
+		_refresh_hud()
+		return
+	var online := _online()
+	var driving := _driving(dt)
+	engine.hold = online and not driving
+	walk_dir = 0
 	_player_input(dt)
 	_cpu_turn(dt)
+	if online and not driving:
+		_watch_input(dt)
+	live_in = [engine.rope_swing, engine.rope_climb, engine.fly_x, 1 if engine.fly_up else 0, walk_dir]
+	var before: String = engine.phase
 	var evs: Array = engine.step(dt)
 	view.on_events(evs)
 	for ev in evs:
 		_on_event(ev)
+	if online and driving:
+		_drive_net(dt, before, evs)
 	view.power = power if charging else -1.0
 	view.show_aim = not engine.is_cpu_turn() or cpu_state in ["aim", "charge"]
 	view.tick(dt)
@@ -808,7 +889,7 @@ func _on_event(ev: Dictionary) -> void:
 		"fire":
 			_sound("fire_" + str(ev["w"]))
 		"death":
-			if started and mode != "local" and engine.teams[engine.units[ev["u"]]["team"]]["side"] != 0 and info:
+			if started and mode != "local" and engine.teams[engine.units[ev["u"]]["team"]]["side"] != _my_side() and info:
 				info.add("Skeletons buried")
 		"over":
 			_on_over(ev["winner"])
@@ -852,7 +933,8 @@ func _on_over(w: int) -> void:
 	if result_done:
 		return
 	result_done = true
-	SaveUtil.delete(SAVE_PATH)
+	if mode != "online":
+		SaveUtil.delete(SAVE_PATH)
 	var text := tr("Draw!")
 	if w >= 0:
 		for t in engine.teams:
@@ -867,8 +949,13 @@ func _on_over(w: int) -> void:
 		if not started:
 			_new_match_quiet_later()
 		return
-	_sound("lose" if mode != "local" and w != 0 else "win")
-	if mode == "campaign":
+	_sound("lose" if mode != "local" and w != _my_side() else "win")
+	if mode == "online":
+		info.result("draw" if w == -1 else ("win" if w == _my_side() else "loss"), true)
+		btn_again.visible = table != null and table.is_host()
+		if not btn_again.visible:
+			lbl_over.text += "\n" + tr("The host can start another battle.")
+	elif mode == "campaign":
 		info.result("draw" if w == -1 else ("win" if w == 0 else "loss"))
 	elif mode == "cpu":
 		info.result("draw" if w == -1 else ("win" if w == 0 else "loss"))
@@ -918,7 +1005,8 @@ func _sound(name_: String) -> void:
 		"splash":
 			SoundLib.play(self, "impact/soft_heavy")
 		"fire_launcher":
-			SoundLib.play(self, "scifi/thruster_fire")
+			# (was scifi/thruster_fire: a 5 s hiss on every shot; owner 2026-12-14 "static/wind sound ... remove that")
+			SoundLib.play(self, "sword/swing_katana")
 		"fire_grenade", "fire_keg":
 			SoundLib.play(self, "sword/swing_rpg")
 		"fire_shove":
@@ -974,7 +1062,8 @@ func _buzz(ms: int) -> void:
 
 # -- player controls --------------------------------------------------------------
 func _human_turn() -> bool:
-	return started and not engine.is_cpu_turn() and engine.phase in ["aim", "retreat"]
+	return started and not engine.is_cpu_turn() and engine.phase in ["aim", "retreat"] and _mine() \
+			and not (mode == "online" and get_tree().paused)
 
 func _player_input(dt: float) -> void:
 	if not _human_turn():
@@ -989,6 +1078,18 @@ func _player_input(dt: float) -> void:
 		aim += 1
 	if held.get("down", false) or Input.is_key_pressed(KEY_DOWN):
 		aim -= 1
+	# PC WASD: moving (A / D walk; W jumps, in _unhandled_input) or, after Tab, aiming (W / S aim, A / D turn)
+	var wasd_x := (1 if Input.is_key_pressed(KEY_D) else 0) - (1 if Input.is_key_pressed(KEY_A) else 0)
+	var wasd_y := (1 if Input.is_key_pressed(KEY_W) else 0) - (1 if Input.is_key_pressed(KEY_S) else 0)
+	if engine.on_rope() or engine.flying():
+		dir = clampi(dir + wasd_x, -1, 1)
+		aim = clampi(aim + wasd_y, -1, 1)
+	elif aim_mode:
+		aim = clampi(aim + wasd_y, -1, 1)
+		if wasd_x != 0:
+			engine.face(wasd_x)
+	else:
+		dir = clampi(dir + wasd_x, -1, 1)
 	# on the Chain Hook: swing and climb; Bat Wings: flap and steer
 	if engine.on_rope():
 		engine.rope_swing = dir
@@ -1002,6 +1103,7 @@ func _player_input(dt: float) -> void:
 		return
 	if dir != 0 and not charging:
 		engine.walk(dir, dt)
+		walk_dir = dir
 		manual_t = 0.0
 	if aim != 0:
 		engine.aim_by(aim * 70.0 * dt)
@@ -1011,17 +1113,32 @@ func _player_input(dt: float) -> void:
 			_fire_up()
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if not (ev is InputEventKey) or not ev.pressed or ev.echo:
-		if ev is InputEventKey and not ev.pressed and ev.keycode == KEY_SPACE:
-			_fire_up()
+	if ev is InputEventKey and ev.pressed and ev.echo and ev.keycode in [KEY_Q, KEY_E]:
+		pass   # holding Q / E keeps moving the power
+	elif not (ev is InputEventKey) or not ev.pressed or ev.echo:
 		return
 	match ev.keycode:
 		KEY_SPACE:
-			_fire_down()
+			if aim_mode or engine.on_rope() or engine.flying():
+				_fire_at_slider()
+			else:
+				_on_jump()
+		KEY_W:
+			if not aim_mode and not engine.on_rope() and not engine.flying():
+				_on_jump()
 		KEY_ENTER, KEY_KP_ENTER:
 			_on_jump()
 		KEY_TAB:
+			aim_mode = not aim_mode
+			_refresh_hud()
+		KEY_C:
 			_cycle_weapon()
+		KEY_Q:
+			pc_power = clampf(pc_power - 0.05, 0.05, 1.0)
+			power_slider.set_value_no_signal(pc_power)
+		KEY_E:
+			pc_power = clampf(pc_power + 0.05, 0.05, 1.0)
+			power_slider.set_value_no_signal(pc_power)
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 			engine.set_fuse(ev.keycode - KEY_0)
 		KEY_ESCAPE:
@@ -1031,7 +1148,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _on_jump() -> void:
 	if _human_turn():
-		engine.jump()
+		_jump()
 
 func _fire_down() -> void:
 	if not _human_turn() or not engine.can_act():
@@ -1039,19 +1156,27 @@ func _fire_down() -> void:
 	tray.visible = false
 	var kind: String = DeathEngine.WEAPONS[engine.weapon]["kind"]
 	if engine.on_rope() or engine.flying():
-		engine.fire(1.0)          # lets go / folds the wings
+		_fire(1.0)          # lets go / folds the wings
 	elif kind in ["rocket", "grenade", "seeker"] and engine.has_ammo(engine.weapon) \
 			and not (kind == "seeker" and engine.target == Vector2.INF):
 		charging = true
 		power = 0.0
 	else:
-		engine.fire(1.0)          # (refusals come back as events: the banner says why)
+		_fire(1.0)          # (refusals come back as events: the banner says why)
+
+## PC: fire at the slider's power (no charging); weapons without power just go.
+func _fire_at_slider() -> void:
+	if not _human_turn() or not engine.can_act():
+		return
+	tray.visible = false
+	var kind: String = DeathEngine.WEAPONS[engine.weapon]["kind"]
+	_fire(pc_power if kind in ["rocket", "grenade", "seeker"] else 1.0)
 
 func _fire_up() -> void:
 	if not charging:
 		return
 	charging = false
-	engine.fire(power)
+	_fire(power)
 	power = 0.0
 
 func _toggle_tray() -> void:
@@ -1198,6 +1323,8 @@ func _camera(dt: float) -> void:
 func _cpu_turn(dt: float) -> void:
 	if not engine.is_cpu_turn() or engine.phase != "aim":
 		return
+	if mode == "online" and not (table and table.is_host()):
+		return   # online the host plays the computer crews
 	var level: int = engine.teams[engine.turn_team]["cpu"]
 	cpu_t += dt
 	match cpu_state:
@@ -1212,6 +1339,7 @@ func _cpu_turn(dt: float) -> void:
 				cpu_state = "walk" if cpu_plan.has("walk") else "face"
 		"walk":
 			var moved: bool = engine.walk(cpu_plan["walk"], dt)
+			walk_dir = int(cpu_plan["walk"])
 			if cpu_t > 1.6 or (not moved and cpu_t > 0.5 and engine.unit()["turn_t"] <= 0.0):
 				if not engine.unit()["air"]:
 					ai.start(engine, level, true)
@@ -1238,21 +1366,21 @@ func _cpu_turn(dt: float) -> void:
 					charging = true
 					power = 0.0
 				elif kind == "rifle":
-					engine.fire(1.0)
+					_fire(1.0)
 					cpu_state = "rifle2"
 					cpu_t = 0.0
 				else:
-					engine.fire(1.0)
+					_fire(1.0)
 					cpu_state = "done"
 		"rifle2":
 			if cpu_t > 0.55:
-				engine.fire(1.0)
+				_fire(1.0)
 				cpu_state = "done"
 		"charge":
 			power = minf(1.0, power + dt / 1.25)
 			if power >= cpu_plan["power"]:
 				charging = false
-				engine.fire(power)
+				_fire(power)
 				power = 0.0
 				cpu_state = "done"
 
@@ -1272,9 +1400,20 @@ func _refresh_hud() -> void:
 		_fit_text(btn_weapon, 20, btn_weapon.size.x - 72.0)
 	(btn_weapon.get_node("Icon") as Control).queue_redraw()
 	btn_fuse.text = "⏱ %ds" % engine.fuse
+	var pc := not DisplayServer.is_touchscreen_available()
+	var kind_now: String = DeathEngine.WEAPONS[engine.weapon]["kind"]
+	power_slider.visible = pc and _human_turn() and engine.phase == "aim" and kind_now in ["rocket", "grenade", "seeker"]
+	lbl_mode.visible = pc and _human_turn()
+	lbl_mode.text = tr("AIM · W S aim · A D turn · Q E power %d%% · Space fire · Tab move") % roundi(pc_power * 100.0) if aim_mode \
+			else tr("MOVE · A D walk · W / Space jump · Tab aim")
+	view.power = pc_power if power_slider.visible and not charging and aim_mode else view.power
 	view.target_ui = _human_turn() and engine.phase == "aim"
 	lbl_hint.text = _hint() if (_human_turn() or (started and engine.phase == "intro" and not engine.is_cpu_turn())) else ""
 	lbl_cpu.visible = started and engine.is_cpu_turn() and engine.phase == "aim" and cpu_state in ["", "think", "walk"]
+	if _online() or waiting:
+		var line := _net_line()
+		if line != "":
+			lbl_hint.text = line
 	lbl_timer.text = str(ceili(engine.timer)) if engine.phase in ["aim", "intro"] else ""
 	if engine.sudden_death():
 		lbl_timer.text += " 🌊"
@@ -1334,3 +1473,228 @@ func _draw_bars() -> void:
 		var f := get_theme_default_font()
 		bars.draw_string(f, Vector2(4, y + 14), "%s  %d" % [engine.teams[t]["name"], hp], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 		y += 24.0
+
+# -- online (M3) -------------------------------------------------------------------
+func _online() -> bool:
+	return mode == "online" and table != null and table.is_online()
+
+## My crew's side (0 off line: the Bone Brigade).
+func _my_side() -> int:
+	if mode != "online":
+		return 0
+	for t in engine.teams:
+		if int(t.get("owner", 0)) == my_player:
+			return int(t["side"])
+	return -9
+
+## Is the crew on the move mine to play with on this phone?
+func _mine() -> bool:
+	return mode != "online" or engine.teams.is_empty() or int(engine.teams[engine.turn_team].get("owner", 0)) == my_player
+
+## Does this phone drive the match now (runs the turn, ends it, tells the others)?
+func _driving(dt: float) -> bool:
+	if not _online():
+		return true
+	var o := int(engine.teams[engine.turn_team].get("owner", 0))
+	if o == my_player:
+		return true
+	if not table.is_host():
+		return false
+	if o == 0:
+		return true   # the computer crews
+	away_t = away_t + dt if not table.here(o) else 0.0
+	return away_t > 6.0   # a friend who dropped out: their turn runs out on the host's phone
+
+## The host's table choice, for the lobby.
+func _host_online(kind: String) -> void:
+	if table == null:
+		return
+	online_kind = kind
+	var note := tr("Free for all · %d skeletons each") % crew if kind == "ffa" \
+			else tr("Team up against the bones · %d skeletons each") % crew
+	table.host_table(4 if kind == "ffa" else 3, note)
+
+func _join_online() -> void:
+	if table:
+		table.open_lobby()
+
+func _on_lobby_shown() -> void:
+	if table.lobby.visible:
+		home.hide_home()
+
+func _on_lobby_cancelled() -> void:
+	if not _online():
+		home.show_home()
+
+func _online_state() -> Dictionary:
+	return {"e": engine.to_dict(), "kind": online_kind, "crew": crew}
+
+func _on_table_started(p: int) -> void:
+	my_player = p
+	mode = "online"
+	mission = -1
+	process_mode = Node.PROCESS_MODE_ALWAYS   # the match goes on under the pause menu: the others are playing
+	home.hide_home()
+	over_panel.visible = false
+	intro_card.visible = false
+	if table.is_host() and not table.adopting:
+		_new_online_match()
+	else:
+		waiting = true   # a guest (or a host back from a drop-out): the others send the match
+		started = false
+
+## Host: the people at the table get a crew each; Team up adds computer crews on the other side.
+func _new_online_match() -> void:
+	var people: Array = table.players()
+	var cfg := []
+	for i in people.size():
+		cfg.append({"name": str(people[i]["name"]), "cpu": 0, "side": i if online_kind == "ffa" else 0,
+				"color": i, "owner": int(people[i]["n"])})
+	if online_kind == "team":
+		var foes := maxi(1, 4 - people.size())
+		for k in foes:
+			cfg.append({"name": tr(FOE_NAMES[k % 2]), "cpu": 2, "side": 1, "color": people.size() + k,
+					"crew": mini(4, crew + (1 if foes < people.size() else 0)),
+					"hp": 100 + 50 * maxi(0, people.size() - foes)})
+	var mi := map_choice if map_choice >= 0 else randi() % DeathEngine.MAPS.size()
+	engine.new_match(mi, cfg, crew)
+	waiting = false
+	_match_ready(true)
+	res_evs = []
+	table.send_move({"k": "new"})
+
+## A whole match from the host (start, a rejoin, a resync).
+func _on_remote_state(state: Dictionary) -> void:
+	_take_match(state, [], true)
+
+func _on_remote_move(p: Dictionary) -> void:
+	if typeof(p.get("state")) != TYPE_DICTIONARY:
+		return
+	match str(p.get("k", "")):
+		"new":
+			_take_match(p["state"], [], true)
+		"end":
+			_take_match(p["state"], p.get("ev", []), false)
+
+## Takes the match someone else's phone sent: a new one (fresh view) or a turn's end (its events replayed).
+func _take_match(state: Dictionary, evs: Array, fresh: bool) -> void:
+	if typeof(state.get("e")) != TYPE_DICTIONARY:
+		return
+	online_kind = str(state.get("kind", online_kind))
+	crew = int(state.get("crew", crew))
+	if not engine.from_dict(state["e"]):
+		return
+	engine.terrain.dirty = true
+	if fresh or waiting or not started or view.sprites.size() != engine.units.size():
+		waiting = false
+		_match_ready(true)
+		if engine.phase == "over":
+			_on_over(engine.winner)
+		return
+	away_t = 0.0
+	var out := []
+	for e in evs:
+		if typeof(e) != TYPE_DICTIONARY or not str(e.get("t", "")) in FORWARD:
+			continue
+		var ev := {"t": str(e["t"])}
+		if e.has("u"):
+			ev["u"] = int(e["u"])
+		if e.has("winner"):
+			ev["winner"] = int(e["winner"])
+		if e.has("y"):
+			ev["y"] = float(e["y"])
+		out.append(ev)
+	view.on_events(out)
+	for ev in out:
+		_on_event(ev)
+	if engine.phase == "over" and not result_done:
+		_on_over(engine.winner)
+
+## The driver: the skeleton a few times a second, and the turn's end with the whole match.
+func _drive_net(dt: float, before: String, evs: Array) -> void:
+	var ended := false
+	for ev in evs:
+		var t := str(ev["t"])
+		if before == "settle" and t in FORWARD:
+			res_evs.append(ev)
+		if t == "turn" or t == "over":
+			ended = true
+	if ended and before == "settle":
+		table.send_move({"k": "end", "ev": res_evs})
+		res_evs = []
+		live_last = ""
+		return
+	if not engine.phase in ["intro", "aim", "retreat", "act"]:
+		return
+	live_t -= dt
+	if live_t > 0.0:
+		return
+	live_t = 0.1
+	var d: Dictionary = engine.live_state()
+	if d.is_empty():
+		return
+	d["in"] = live_in
+	var tm: float = d["timer"]
+	d.erase("timer")
+	var key := JSON.stringify(d)
+	d["timer"] = tm
+	if key == live_last and int(Time.get_ticks_msec() / 1000) % 2 == 0:
+		return   # nothing moved: one "still here" every other second is enough
+	live_last = key
+	table.send_event("live", d)
+
+## A watcher: keeps doing what the driver's controls were doing until the next "live".
+func _watch_input(dt: float) -> void:
+	if watch_in.size() < 5:
+		return
+	engine.rope_swing = int(watch_in[0])
+	engine.rope_climb = int(watch_in[1])
+	engine.fly_x = int(watch_in[2])
+	engine.fly_up = int(watch_in[3]) == 1
+	if int(watch_in[4]) != 0:
+		engine.walk(int(watch_in[4]), dt)
+
+func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
+	if not _online() or waiting or _driving(0.0):
+		return
+	var d: Dictionary = p.get("live", p) if typeof(p.get("live")) == TYPE_DICTIONARY else p
+	if not engine.apply_live(d):
+		return
+	watch_in = d.get("in", []) if typeof(d.get("in")) == TYPE_ARRAY else []
+	match event:
+		"shot":
+			watch_in = []
+			engine.fire(float(p.get("p", 1.0)))
+		"jump":
+			engine.jump()
+
+## Fire (players and the computer): online, the others see the same shot.
+func _fire(pw: float) -> void:
+	if _online():
+		table.send_event("shot", {"live": engine.live_state(), "p": pw})
+	engine.fire(pw)
+
+func _jump() -> void:
+	if _online():
+		table.send_event("jump", {"live": engine.live_state()})
+	engine.jump()
+
+## The online line under the top bar: whose turn, who is away.
+func _net_line() -> String:
+	if waiting:
+		return tr("Waiting for the host's battle...")
+	if not _online():
+		return ""
+	if not table.host_here():
+		return tr("%s (the host) is away — waiting...") % table.name_of(1)
+	var o := int(engine.teams[engine.turn_team].get("owner", 0))
+	if o != 0 and o != my_player and engine.phase in ["intro", "aim", "retreat"]:
+		if not table.here(o):
+			return tr("%s is away") % table.name_of(o)
+		return tr("%s's turn") % table.name_of(o)
+	return ""
+
+## The contact sheet's pause shot (tools/contact_sheet.gd): a battle vs the computer, whatever was played last.
+func review_play() -> void:
+	home.hide_home()
+	_start_cpu(2)

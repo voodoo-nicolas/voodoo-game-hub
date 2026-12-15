@@ -15,6 +15,9 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const VOODOO_PATH := "res://scripts/common/voodoo.gd"
 
 const SAVE_PATH := "user://reversi_save.json"
+const SoundLib = preload("res://scripts/games/reversi/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md): a disc laid; several discs flipping; others fall back to Sfx.
+const LIB_SOUNDS := {"place": "casino/chip_lay", "capture": "casino/chips_collide"}
 ## Not preloaded: apps older than v0.14 don't have it, and the game must still
 ## run there (without the Online button).
 const ONLINE_MATCH_PATH := "res://scripts/common/online_match.gd"
@@ -130,7 +133,9 @@ func _build_ui() -> void:
 	root.add_child(center)
 
 	var viewport_width: float = get_viewport_rect().size.x
-	var board_margin := maxf(16.0, viewport_width * 0.05)  # [2026-11-23] "no fly zone" between board and screen edge
+	# [2026-11-23] "no fly zone" between board and screen edge
+	# [2026-12-14] from the SHORT side: on a wide PC window 5% of the width left a tiny board
+	var board_margin := maxf(16.0, minf(viewport_width, get_viewport_rect().size.y) * 0.05)
 	# [2026-11-23] fit height too (PC windows are wider than tall): leave ~300 px for the bars and status.
 	var avail: float = minf(viewport_width, get_viewport_rect().size.y - 300.0)
 	var cell_size: float = floor((avail - board_margin * 2.0) / 8.0)
@@ -559,6 +564,9 @@ func _load_saved_game() -> bool:
 	return true
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

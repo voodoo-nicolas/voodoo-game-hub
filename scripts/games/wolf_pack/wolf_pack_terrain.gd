@@ -74,6 +74,12 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 	for k in int(kn.rivers):
 		rivers.append(_auto_river(r, size, den, lm, 0.8 if k == 0 else 0.6))
 	var lk: Array = []
+	# The open world (2026-12-13) places a pond by hand, next to the den: {c, r} in map px (like every other
+	# spot in a map, so the engine's stretch scales them too).
+	for q0 in map_d.get("lakes", []):
+		lk.append({"c": (q0.c as Vector2) / size, "r": (q0.r as Vector2) / size})
+	for q1 in map_d.get("trail_more", []):
+		trail_pts.append(q1)
 	for k in int(kn.lakes):
 		for _t in 12:
 			var c := Vector2(r.randf_range(0.12, 0.88), r.randf_range(0.12, 0.88))
@@ -85,7 +91,7 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 				lk.append({"c": c, "r": Vector2(r.randf_range(0.04, 0.075), r.randf_range(0.045, 0.08)) * (1.5 if str(map_d.get("type", "")) == "ice" else 1.0)})
 				break
 	return {"seed": int(map_d.seed), "den": den / size, "landmark": lm / size, "meadow": meadow / size, "rivers": rivers,
-		"lakes": lk, "trail": trail_pts, "knobs": kn, "tilt_dir": Vector2.from_angle(r.randf() * TAU)}
+		"lakes": lk, "trail": trail_pts, "knobs": kn, "ridge": map_d.get("ridge", {}), "tilt_dir": Vector2.from_angle(r.randf() * TAU)}
 
 static func _auto_river(r: RandomNumberGenerator, size: Vector2, den: Vector2, lm: Vector2, w: float) -> Dictionary:
 	var a := _edge_point(r)
@@ -156,6 +162,11 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	var meadow: Vector2 = recipe.meadow * size
 	var tilt: Vector2 = recipe.tilt_dir
 	var tilt_k: float = float(kn.tilt)
+	# A ridge across the map with one pass through it (the open world's border of a region): {x, gap} in
+	# fractions of the map. West of it the woods are thicker.
+	var ridge: Dictionary = recipe.get("ridge", {})
+	var ridge_x: float = float(ridge.get("x", -1.0))
+	var ridge_gap: float = float(ridge.get("gap", 0.5))
 	# 1. Raw height: noise over a tilt towards one corner (high country), a hill under Howl Point.
 	for y in gh:
 		for x in gw:
@@ -168,6 +179,11 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 			# Flat ground at the den and in the meadow (soft pull to one level).
 			hv = lerpf(hv, 0.33, exp(-p.distance_squared_to(den) / (900.0 * K * 900.0 * K)))
 			hv = lerpf(hv, 0.5, 0.8 * exp(-p.distance_squared_to(meadow) / (1700.0 * K * 1700.0 * K)))
+			if ridge_x >= 0.0:
+				var rdx: float = (f.x - ridge_x) / 0.02
+				var rgy: float = (f.y - ridge_gap) / 0.045
+				hv = lerpf(hv, 0.92, exp(-rdx * rdx) * (1.0 - exp(-rgy * rgy)))
+				hv = lerpf(hv, 0.42, exp(-rdx * rdx * 0.25) * exp(-rgy * rgy))
 			height[i] = clampf(hv, 0.0, 0.999)
 	# 2. Trail mask first: the trail ramps through the ledges instead of cliffing.
 	var tr_pts: Array = []
@@ -217,6 +233,8 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 			var i := y * gw + x
 			var p := Vector2(x, y) * CELL
 			var fo := smoothstep(0.42 - 0.06 * minf(fk, 1.3), 0.62 - 0.04 * minf(fk, 1.3), woods[i]) * minf(1.0, fk + 0.2)
+			if ridge_x >= 0.0 and float(x) / gw < ridge_x - 0.02:
+				fo = maxf(fo, smoothstep(0.3, 0.46, woods[i]))
 			fo *= 1.0 - clampf(water[i] * 6.0, 0.0, 1.0)
 			fo *= 1.0 - trail[i]
 			fo *= smoothstep(500.0, 900.0, p.distance_to(den))
@@ -350,6 +368,20 @@ func slope_at(p: Vector2) -> float:
 
 ## Nearest dry, gentle ground to p (herds, posts and rivals are placed with it, so none
 ## start in a river or on a cliff face).
+## The nearest point with water at least `deep` (0..1) to p, or p itself when the map has none.
+func wet_spot(p: Vector2, deep: float = 0.12) -> Vector2:
+	var best := p
+	var bd := 1e18
+	for y in gh:
+		for x in gw:
+			if water[y * gw + x] >= deep:
+				var q := Vector2(x, y) * CELL
+				var d := q.distance_squared_to(p)
+				if d < bd:
+					bd = d
+					best = q
+	return best
+
 func dry_spot(p: Vector2, max_ring: int = 24) -> Vector2:
 	if _spot_ok(p):
 		return p

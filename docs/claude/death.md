@@ -6,7 +6,8 @@ Owner, 2026-12-14: a game in the turn-based artillery genre (destructible ground
 - **M0 (built 2026-12-14, not published)**: pixel terrain, 2 pre-made maps, crews of 2-4 skeletons, wind, Bone Launcher / Skull Grenade / Powder Keg / Shove / Skip, vs Computer (Easy / Normal / Hard), 2 players on one phone, save at each turn start, sudden death (the sea rises 28 px a turn from turn 30), stock kit Landing (carousel Landing on the owner's picture since 2026-12-14).
 - **M1 (built 2026-12-14, not published)**: 11 more weapons and tools (table below), ammo per crew per match, the weapon grid with icons drawn in code, an unlock level per weapon (for M2), the computer uses Bone Scatter, Rib Rifle, Soul Seeker, Raven Swarm, Tombstone Drop, Bone Trap, Shovel, and Soul Swap to escape the rising sea.
 - **M2 (built 2026-12-14, not published)**: the campaign: 12 missions (`death_campaign.gd`) on six maps (4 new: Lantern Cliffs, Ossuary Steps, Drowned Chapel, Bell Tower), weapons handed out mission by mission with a NEW card before each fight, 1-3 stars, cloud progress, CAMPAIGN path + BATTLE doors on the Landing, sides take turns (two foe crews share one side's turns), per-crew size and health, per-mission sudden death.
-- M3: online (OnlineTable seats; humans + computer allies or foes on any side; host runs the computer players; each shot sent as aim + power + wind, the shooter's end state corrects drift). M4: designed carousel menus (flagship tier, menu-redesign skill), Skull mode (voodoo dolls: no model yet, owner's AI art), polish, phone pass.
+- **M3 (built 2026-12-14, not published)**: online tables of 2-4 friends (OnlineTable). BATTLE ▸ FRIENDS ▸ FREE FOR ALL (a crew each, every crew its own side) / TEAM UP (2-3 friends on one side against the host's computer crews: 4 - friends crews, Normal; with 3 friends one crew of crew+1 skeletons at 150 health) / JOIN (code); SAME PHONE there is the old 2 PLAYERS (BATTLE keeps 4 doors). Map and crew size come from the host's ⚙ Options. M4: designed carousel menus (flagship tier, menu-redesign skill), polish, phone pass.
+- **Owner decision 2026-12-15: no Skull mode** ("skull mode is not necessary. its all skull mode!"): DEATH is skull-themed all the way through and ships one look (`hub.py` `NO_SKULL_MODE`, STANDARDS §9).
 
 ## Files
 | File | What |
@@ -23,6 +24,7 @@ Owner, 2026-12-14: a game in the turn-based artillery genre (destructible ground
 | `tools/death_bake.gd` + `tools/death_bake.py` | the sprite bake (below) |
 | `tools/death_maps.py` | the map maker (below) |
 | `tools/test_death.gd` | headless test: terrain carve, walking + turning, save round trip, every M1 weapon and tool in a carved test room (`_arena()`), ammo, computer-vs-computer matches; prints the computer's think time and which weapons it used |
+| `tools/test_death_online.gd` | the online test (headless, fake server) |
 | `tools/shot_death_m2.gd` | 5 screenshots: mission card, battle, result stars, CAMPAIGN path, BATTLE doors (window run like the M1 one; deletes the campaign progress it makes) |
 | `tools/shot_death_m1.gd` | 13 screenshots of the M1 weapons in play (grid, target, ravens, hook, wings, plank, seeker, trap, rifle, shovel, tomb); run Godot with a window: `--resolution 1280x720 -s res://tools/shot_death_m1.gd -- <out dir>` |
 
@@ -74,6 +76,18 @@ Refusals come back as a `refused` event and show as a banner (None left / Tap a 
 | 12 | The Last Bell | Bell Tower | 4 | 3 (Hard, 120 health) + 3 (Hard) | 7 | |
 Each mission has a fixed seed (same spawn spots and winds on every try). Stars: 3 = no skeleton of yours fell, 2 = at least half home, 1 = a win. A win opens the next mission; PLAY on the Landing plays the next mission when the campaign was the last thing played (and on a first launch). Stats: Missions won, Mission stars, Flawless missions (achievements on 1 / 6 / 12 missions, 5 flawless, all 36 stars). CloudSave keeps whichever copy has more stars.
 
+## Owner feedback 2026-12-14 (after M2)
+- "A static/wind sound plays on and off": the Bone Launcher fired with `scifi/thruster_fire`, a 5 s thruster hiss on most shots. Now `sword/swing_katana` (short whoosh).
+- "Complete or half complete fossils, not just loose bones": `death_maps.py` `fossil()` buries whole or broken skeletons (a person lying on its back, a four-legged beast with a tail, a fish, an ammonite shell; a cut drops part of the broken ones) in bone material, plus a few stray bones. Blasts break them like any ground. Regenerate the maps, then re-import (`hub.run_godot("--import")`): the game loads the imported texture, so new PNGs show only after that.
+- PC controls: A / D walk, W or Space jump; Tab switches to aiming (W / S aim, A / D turn round, Q / E or the slider over 🔥 set the power, Space fires at the slider's power, no charging). C next weapon (was Tab), Enter still jumps, arrows still work. The slider only shows without a touchscreen.
+- "Full power on the rockets should make a rocket go off screen": `launch_speed()` (rockets only): unchanged up to 60 % power, then climbs to twice the speed at 100 % (range ~4 map widths at 45°). The computer aims with the same curve.
+
+## Online (M3)
+- Every phone runs the whole match. `teams[].owner` = the player number who plays that crew (0 = computer). The phone whose crew is up **drives** (`_driving()`): the owner's phone; the host for computer crews and for a friend away more than 6 s (their turn then simply runs out). The others watch with `engine.hold` on: no timeout, no resolving.
+- Driver → others: `send_event("live", engine.live_state())` ~10 a second while something changes (skeleton position, speed, aim, weapon, target, rope, wings, dig, timer, held controls; one "still here" every other second otherwise); `"shot"` / `"jump"` (live state + power) so watchers fire the same shot on their own engine; at the turn's end `send_move({"k": "end", "ev": [death / sudden / rise / over / turn events]})` carrying the whole match (`_online_state()` = engine.to_dict() incl. the ground PNGs, ~50 KB as JSON; ~60 messages a turn in the test), which everyone takes (`from_dict`), so differences last at most one turn. The host's "new" move starts a match / Play again; a returning player gets OnlineTable's sync.
+- Online matches are never saved (`_save_game`, `_match_ready`, `_on_over`, `_go_home` leave `death_save.json` alone); no ❤ Patch up online; results go to GameInfo as online (Online wins / losses). The game runs under the pause menu online (process_mode ALWAYS; controls ignored while paused).
+- Test: `tools/test_death_online.gd` (fake Realtime server copied from `test_online_table.gd`; 3 phones Free for all with a drop-out and return, 2 phones Team up; every turn all phones equal; Play again; local save untouched).
+
 ## Rules worth knowing
 - Sides take turns; a side with two crews moves the crew that has played least (`teams[].played`, saved).
 - Turn 45 s; after firing, 3 s to retreat (Powder Keg 5 s); hurt on your own turn = turn over; the sea kills at once; dead skeletons stay as a bone heap (death clip's last frame).
@@ -82,5 +96,5 @@ Each mission has a fixed seed (same spawn spots and winds on every try). Stars: 
 - Saves: the engine state at the start of each turn (`snapshot`), written on pause / leave / app suspend; Resume replays that turn from its start.
 - Helps: ❤ Patch up (+30 health, vs Computer only; refuses in 2-player games).
 
-## Not built yet (after M2)
-Crates, mission goals other than "win" (time limits, protect a skeleton...), online, Skull mode, the flagship menu pass (M4; Landing, BATTLE and CAMPAIGN are on the stock carousel now), music track, phone testing.
+## Not built yet (after M3)
+Crates, mission goals other than "win" (time limits, protect a skeleton...), online emotes / chat, a turn timer choice online, the flagship menu pass (M4; Landing, BATTLE and CAMPAIGN are on the stock carousel now), music track, phone testing.

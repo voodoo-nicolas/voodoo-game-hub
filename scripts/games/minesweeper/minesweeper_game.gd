@@ -8,6 +8,8 @@ extends Control
 const MenuStyles = preload("res://scripts/games/minesweeper/menu_styles.gd")
 const MinesweeperEngine = preload("res://scripts/games/minesweeper/minesweeper_engine.gd")
 const HomeKit = preload("res://scripts/games/minesweeper/home_kit.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md).
+const SoundLib = preload("res://scripts/games/minesweeper/sound_lib.gd")
 ## The Landing background (the owner's picture, see media/CREDITS.json).
 const ART := "res://games/minesweeper/landing_bg.jpg"
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -264,7 +266,10 @@ func _on_cell_pressed(r: int, c: int) -> void:
 		return
 	timer_running = true
 	_render()
-	_sfx("explode" if result == "lost" else "tick")
+	if result == "lost":
+		SoundLib.play(self, "scifi/low_frequency_explosion", -6.0)
+	else:
+		_sfx("tick")
 	if result == "lost":
 		_finish(false)
 	elif result == "won":
@@ -274,7 +279,7 @@ func _flag(r: int, c: int) -> void:
 	if engine.game_over:
 		return
 	engine.toggle_flag(r, c)
-	_sfx("toggle")
+	SoundLib.play(self, "rpg/cloth", -8.0)  # was: _sfx("toggle") (a flag being planted)
 	_render()
 
 func _finish(won: bool) -> void:

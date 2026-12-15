@@ -322,6 +322,8 @@ func rebuild() -> void:
 	land = Node3D.new()
 	add_child(land)
 	var t = game.engine.terrain
+	_clock_vals = {}
+	_clock_was = -1.0
 	_mood(t.snowy, sky_id())
 	_build_ground(t)
 	_build_rim(t)
@@ -346,7 +348,8 @@ func sky_id() -> String:
 func is_dark() -> bool:
 	return bool(look.get("dark", false))
 
-func _mood(snowy: bool, sky: String) -> void:
+## Sets this hour's look (and returns its numbers; apply = false only works them out, for set_clock).
+func _mood(snowy: bool, sky: String, apply: bool = true) -> Dictionary:
 	var top := Color("3f7fc8")
 	var hor := Color("cfe2ee")
 	var fog := Color("c3d6e2")
@@ -398,24 +401,71 @@ func _mood(snowy: bool, sky: String) -> void:
 		mist = 1.0
 	look.mist = mist
 	look.motes = motes
-	sky_mat.set_shader_parameter("top_color", top)
-	sky_mat.set_shader_parameter("horizon_color", hor)
-	sky_mat.set_shader_parameter("sun_color", sun_c)
-	sky_mat.set_shader_parameter("cloud_color", cloud)
-	sky_mat.set_shader_parameter("cloud_amt", cl)
-	sky_mat.set_shader_parameter("stars", float(sk.get("stars", 0.0)))
-	sky_mat.set_shader_parameter("moon", 1.0 if look.dark else 0.0)
-	env.fog_light_color = fog
-	# Depth fog: clear near the pack, hazy only where the forest stops being drawn (nearer under a heavy sky).
+	var v := {"top": top, "hor": hor, "fog": fog, "sun_c": sun_c, "cloud": cloud, "cl": cl, "energy": energy, "amb": amb,
+		"stars": float(sk.get("stars", 0.0)), "moon": 1.0 if look.dark else 0.0,
+		# Depth fog: clear near the pack, hazy only where the forest stops being drawn (nearer under a heavy sky).
+		"fog0": float(sk.get("fog0", 45.0)), "fog1": float(sk.get("fog1", VIS_FAR + 30.0)),
+		"sun": sk.get("sun", Vector2(-46, -135)),   # from the top-left, like the 2D look
+		"mist": mist, "mist_color": look.mist_color}
+	if apply:
+		_apply_sky(v)
+	return v
+
+func _apply_sky(v: Dictionary) -> void:
+	sky_mat.set_shader_parameter("top_color", v.top)
+	sky_mat.set_shader_parameter("horizon_color", v.hor)
+	sky_mat.set_shader_parameter("sun_color", v.sun_c)
+	sky_mat.set_shader_parameter("cloud_color", v.cloud)
+	sky_mat.set_shader_parameter("cloud_amt", v.cl)
+	sky_mat.set_shader_parameter("stars", v.stars)
+	sky_mat.set_shader_parameter("moon", v.moon)
+	env.fog_light_color = v.fog
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = float(sk.get("fog0", 45.0))
-	env.fog_depth_end = float(sk.get("fog1", VIS_FAR + 30.0))
+	env.fog_depth_begin = v.fog0
+	env.fog_depth_end = v.fog1
 	env.fog_density = 1.0
-	sun.light_color = sun_c
-	sun.light_energy = energy
-	var sr: Vector2 = sk.get("sun", Vector2(-46, -135))   # from the top-left, like the 2D look
+	sun.light_color = v.sun_c
+	sun.light_energy = v.energy
+	var sr: Vector2 = v.sun
 	sun.rotation_degrees = Vector3(sr.x, sr.y, 0)
-	env.ambient_light_energy = amb
+	env.ambient_light_energy = v.amb
+
+## The open world's day: the sky, light and haze move through dawn, day, dusk and night with the engine's
+## clock (0 = sunrise). Each hour's look is the same one a mission's "sky" key picks; here two are mixed.
+const CLOCK_KEYS := [[0.0, "dawn"], [0.08, "day"], [0.54, "day"], [0.61, "dusk"], [0.68, "night"], [0.93, "night"], [1.0, "dawn"]]
+var _clock_vals := {}
+var _clock_was: float = -1.0
+
+func set_clock(c: float) -> void:
+	if absf(c - _clock_was) < 0.0004 or sky_mat == null:
+		return
+	_clock_was = c
+	if _clock_vals.is_empty():
+		var keep: Dictionary = look
+		for id in ["dawn", "day", "dusk", "night"]:
+			_clock_vals[id] = _mood(game.engine.terrain.snowy, id, false)
+		look = keep
+	var k := 0
+	while k < CLOCK_KEYS.size() - 2 and c >= float(CLOCK_KEYS[k + 1][0]):
+		k += 1
+	var a: Dictionary = _clock_vals[CLOCK_KEYS[k][1]]
+	var b: Dictionary = _clock_vals[CLOCK_KEYS[k + 1][1]]
+	var t: float = clampf((c - float(CLOCK_KEYS[k][0])) / (float(CLOCK_KEYS[k + 1][0]) - float(CLOCK_KEYS[k][0])), 0.0, 1.0)
+	t = smoothstep(0.0, 1.0, t)
+	var v := {}
+	for key in a:
+		if a[key] is Color:
+			v[key] = (a[key] as Color).lerp(b[key], t)
+		elif a[key] is Vector2:
+			v[key] = Vector2(lerpf(a[key].x, b[key].x, t), rad_to_deg(lerp_angle(deg_to_rad(a[key].y), deg_to_rad(b[key].y), t)))
+		else:
+			v[key] = lerpf(float(a[key]), float(b[key]), t)
+	_apply_sky(v)
+	var near: String = str(CLOCK_KEYS[k][1]) if t < 0.5 else str(CLOCK_KEYS[k + 1][1])
+	look.id = near
+	look.dark = float(v.moon) > 0.5
+	look.mist = v.mist
+	look.mist_color = v.mist_color
 
 ## Ground height in metres: the map's height plus small bumps (none in water, so beds stay under the sheet).
 func ground_y(p: Vector2) -> float:
@@ -1079,6 +1129,8 @@ func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, del
 	var an := "Idle_2" if ap.has_animation("Idle_2") else "Idle_Headlow"
 	if act == "dead":
 		an = "Death"
+	elif act == "jump":
+		an = "Gallop_Jump" if ap.has_animation("Gallop_Jump") else "Gallop"
 	elif act == "bite" and ap.has_animation("Attack"):
 		an = "Attack"
 	elif act == "held":
@@ -1123,7 +1175,7 @@ func _sync_animals(delta: float) -> void:
 	var sc: float = float(game.E.STAGES[e.stage].scale)
 	# Sizes 2026-12-13 (owner: "the wolves are a bit small... a deer is huge compared to the grown wolf, and even bigger
 	# compared to the cub"): wolves 1.6 -> 2.0 m, the hero 1.9 -> 2.2 m, a pup 0.55 -> 0.72 of that; deer 1.9 -> 1.7 m.
-	want.append([e.hero, 2.2 * (0.38 + 0.62 * sc), COATS[0], "bite" if (e.hero_bite_t > 0.2 or e.hold_id != -1 or float(game.get("bite_pose")) > 0.0) else ("sneak" if e.sneaking else ""), false])
+	want.append([e.hero, 2.2 * (0.38 + 0.62 * sc), COATS[0], "jump" if e.jump_t > 0.0 else "bite" if (e.hero_bite_t > 0.2 or e.hold_id != -1 or float(game.get("bite_pose")) > 0.0) else ("sneak" if e.sneaking else ""), false])
 	for r in e.rivals:
 		want.append([r, 2.7 if r.boss else 2.0, COAT_BOSS if r.boss else COAT_RIVAL, "bite" if float(r.get("bite_t", 0.0)) > 0.55 else "", true])
 	while wolves.size() < want.size():
@@ -1156,6 +1208,10 @@ func _sync_animals(delta: float) -> void:
 			var tug: float = sin(e.time * 26.0)
 			b.rotation.y += tug * 0.2
 			b.position += to3(face * (14.0 + 10.0 * absf(tug))) - to3(Vector2.ZERO)
+		# A jump (Bite with nothing in reach): up and over, nose first.
+		if i == e.pack.size() and e.jump_t > 0.0:
+			b.position.y += e.jump_h() * 1.25
+			b.rotation.x = lerpf(-0.5, 0.45, clampf(1.0 - e.jump_t / e.JUMP_TIME, 0.0, 1.0))
 		# The hero throws its head back to howl.
 		if i == e.pack.size() and float(game.get("howl_pose")) > 0.0:
 			b.rotation.x = lerp_angle(b.rotation.x, -0.5, minf(1.0, delta * 14.0))
@@ -1164,6 +1220,10 @@ func _sync_animals(delta: float) -> void:
 	for a in e.herd:
 		var id: int = a.id
 		seen[id] = true
+		if not beasts.has(id) and str(a.sp) == "rabbit":
+			beasts[id] = _rabbit()
+			beasts[id].visible = a.alive
+			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
 		if not beasts.has(id):
 			var m := "Stag"
 			var ln := 2.5
@@ -1196,18 +1256,48 @@ func _sync_animals(delta: float) -> void:
 			_animate(b, a.p, a.v, Vector2.RIGHT.rotated(float(a.get("wander", 0.0))), act, delta)
 			if act == "held":
 				b.rotation.y += sin(e.time * 19.0 + 1.3) * 0.12
+			if b.has_meta("rabbit"):
+				var hop: float = clampf((a.v as Vector2).length() / 300.0, 0.0, 1.0)
+				b.position.y += absf(sin(e.time * (9.0 + 5.0 * hop) + float(id))) * 0.32 * hop
 		elif b.visible:
 			# The carcass stays where it fell for a while.
 			var dt: float = float(b.get_meta("dead_t", 0.0)) + delta
 			b.set_meta("dead_t", dt)
 			_animate(b, a.p, Vector2.ZERO, Vector2.ZERO, "dead", delta)
-			if dt > CARCASS_S:
+			if dt > CARCASS_S or str(a.sp) == "rabbit":   # small game is eaten on the spot
 				b.visible = false
 	for id in beasts.keys():
 		if not seen.has(id):
 			beasts[id].queue_free()
 			beasts.erase(id)
 	_tick_foxes(delta)
+
+## A rabbit: body, head, two ears and a white tail, made here (no model in the library; self-made, no licence
+## needed). It has no AnimationPlayer: it hops by its speed (see _tick_rabbit).
+func _rabbit() -> Node3D:
+	var holder := Node3D.new()
+	var fur := StandardMaterial3D.new()
+	fur.albedo_color = Color("f2f2f0") if (game.engine.terrain != null and game.engine.terrain.snowy) else Color("9a7b5a")
+	fur.roughness = 1.0
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color("f6f3ea")
+	var parts := [[Vector3(0, 0.2, 0), Vector3(0.2, 0.19, 0.3), fur], [Vector3(0, 0.34, 0.24), Vector3(0.13, 0.13, 0.15), fur],
+		[Vector3(-0.05, 0.52, 0.2), Vector3(0.035, 0.14, 0.05), fur], [Vector3(0.05, 0.52, 0.2), Vector3(0.035, 0.14, 0.05), fur],
+		[Vector3(0, 0.22, -0.3), Vector3(0.07, 0.07, 0.07), white]]
+	for pt in parts:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radial_segments = 10
+		sm.rings = 6
+		mi.mesh = sm
+		mi.position = pt[0]
+		mi.scale = (pt[1] as Vector3) * 2.0
+		mi.material_override = pt[2]
+		holder.add_child(mi)
+	holder.scale = Vector3.ONE * 1.5
+	holder.set_meta("rabbit", true)
+	add_child(holder)
+	return holder
 
 ## Foxes: part of the scenery (the engine does not know them). They potter about their own spot
 ## and bolt when a wolf comes near. White in the snow.
@@ -1269,6 +1359,8 @@ func _tick_foxes(delta: float) -> void:
 func tick(delta: float, view: int, zoom: float) -> void:
 	if game.engine.terrain == null or not is_instance_valid(land):
 		return
+	if game.engine.free:
+		set_clock(game.engine.clock)
 	_sync_animals(delta)
 	_camera(delta, view, zoom)
 	air.tick(delta)

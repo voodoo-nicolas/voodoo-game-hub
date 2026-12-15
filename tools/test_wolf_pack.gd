@@ -15,6 +15,58 @@ const D = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
 
 var fails := 0
 
+## Plays a mission's stages the short way: stands the hero where each one wants it, or does its deed for it.
+func run_orders(e) -> int:
+	var done := 0
+	var guard := 0
+	while not e.over and e.order_i < e.orders.size() and guard < 6000:
+		guard += 1
+		var od: Dictionary = e.current_order()
+		match str(od.k):
+			"go", "hold":
+				e.hero.p = od.at
+			"spot":
+				for a in e.herd:
+					if a.alive and not e.spotted.has(a.g) and a.sp != "rabbit":
+						e.hero.p = a.p + Vector2(160, 0)
+						break
+			"bite":
+				for a in e.herd:
+					if a.alive and (not od.has("sp") or a.sp == od.sp):
+						e._kill(a, [])
+						break
+			"feed":
+				e.hero.p = e.last_kill_p
+			"mark", "flank", "cut":
+				var mk = e.order_marker()
+				if mk != null:
+					e.hero.p = mk
+			"rivals":
+				for r in e.rivals:
+					if r.alive:
+						r.hp = 1.0
+			"drink":
+				e.hero.p = e.order_marker()
+				e.hero.v = Vector2.ZERO
+			"sense":
+				e.sense()
+			"fish":
+				e.fish_caught += 1
+			"pass":
+				e.hero.p = e.order_marker()
+			"den", "report":
+				e.hero.p = e.den
+				e.howl_tap()
+			"howlpoint":
+				e.hero.p = e.landmark + Vector2(150, 0)
+				e.howl_tap()
+		e.hero.hp = e.hero.max_hp
+		e.hero.down_t = 0.0
+		for ev in e.step(0.05, {}):
+			if ev[0] == "order_done":
+				done += 1
+	return done
+
 func check(ok: bool, msg: String) -> void:
 	if not ok:
 		print("FAIL ", msg)
@@ -134,21 +186,96 @@ func _init() -> void:
 						check(int(o.n) <= (mp3.posts as Array).size(), "quick marks")
 
 	# --- objectives and stars (c13: mark posts + drive off rivals)
-	var m1: Dictionary = D.mission("c13")
-	var e = E.new()
-	e.start(D.map_for(m1), m1, 4, "leader", D.rank(4).roster)
-	for p in e.posts:
-		e.hero.p = p.p
-		e.step(0.05, {})
-	check(e.marked_count() >= int(m1.objectives[0].n), "posts marked")
-	check(not e.over, "not over with rivals left")
-	for _k in 4:
-		for r in e.rivals:
-			r.hp = 1.0
-		e.step(0.05, {})
-	check(e.over and e.outcome == "win", "mission won (%s, driven %d)" % [e.outcome, e.driven_off])
-	var res: Dictionary = e.result()
-	check(res.stars >= 2, "quick win gives 2+ stars: %d" % res.stars)
+	# Every mission that runs on a chain of stages can be played to the end (2026-12-13: the alpha's missions
+	# are chains now too: find, hunt, feed, mark, drive off, howl).
+	for m1 in D.MISSIONS:
+		if not m1.has("orders"):
+			continue
+		var e = E.new()
+		var rk1: int = int(m1.rank)
+		e.start(D.map_for(m1), m1, rk1, D.campaign_role(rk1), D.rank(rk1).roster)
+		for i in e.revealed.size():
+			e.revealed[i] = 1
+		var n_done := run_orders(e)
+		check(n_done == (m1.orders as Array).size(), "%s: every stage done (%d of %d, stuck at %s)" % [m1.id, n_done, (m1.orders as Array).size(), str(e.current_order().get("k", "-"))])
+		check(e.over and e.outcome == "win", "%s won by its stages (%s)" % [m1.id, e.outcome])
+		if m1.id == "c13":
+			check(e.result().stars >= 2, "quick win gives 2+ stars")
+
+	# --- the open world: one land, Sable's tasks one after another, the pass opens the Westwood
+	var ew = E.new()
+	ew.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	check(ew.free and ew.regions.size() == 1 and ew.fish.size() == 3, "world: free, one closed region, three pools")
+	for fs in ew.fish:
+		check(ew.terrain.water_at(fs.p) > 0.06, "world: a pool lies in water")
+	check(ew.terrain.water_at(ew.terrain.wet_spot(ew.den)) > 0.06 and ew.terrain.wet_spot(ew.den).distance_to(ew.den) < 4000.0, "world: water near the den")
+	var rgw: Dictionary = ew.region("west")
+	check(not (rgw.rect as Rect2).has_point(rgw.pass), "world: the pass stands outside the closed land")
+	var edge_p := Vector2((rgw.rect as Rect2).end.x + 20.0, ew.den.y)
+	check(ew._gate(edge_p, edge_p - Vector2(60, 0), false) == edge_p, "world: the closed land lets nobody in")
+	# places: only the den is known; walking up to Howl Point finds it, and the save keeps it
+	var known := 0
+	var kinds := {}
+	for pl in ew.places:
+		kinds[pl.kind] = true
+		if pl.found:
+			known += 1
+	check(known == 1 and ew.places[0].id == "den", "world: only the den is known at first (%d)" % known)
+	check(kinds.has("howl") and kinds.has("water") and kinds.has("fish") and kinds.has("pass") and kinds.has("danger"), "world: the kinds of place are there (%s)" % str(kinds.keys()))
+	var pond_ok := false
+	for lk in ew.terrain.lakes:
+		if (lk.c as Vector2).distance_to(ew.den) < 3500.0:
+			pond_ok = true
+	check(pond_ok, "world: the hand-placed pond lies by the den")
+	var hero_was: Vector2 = ew.hero.p
+	ew.hero.p = ew.landmark + Vector2(120, 0)
+	var got_found := false
+	for ev in ew.step(0.05, {}):
+		if str(ev[0]) == "found" and str(ev[1]) == "howl":
+			got_found = true
+	check(got_found and ew.places_found() >= 2, "world: reaching Howl Point discovers it")
+	var ef = E.new()
+	ef.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	ef.from_dict(ew.to_dict())
+	check(ef.places_found() == ew.places_found(), "world: the save keeps the places found")
+	ew.hero.p = hero_was
+	for _i in 40:
+		ew.step(0.05, {})
+	check(not ew.over, "world: roaming never ends")
+	var tasks_done := 0
+	for tk in D.WORLD_TASKS:
+		ew.set_task(tk)
+		var nd := run_orders(ew)
+		check(nd == (tk.orders as Array).size(), "world %s: every stage done (%d of %d, stuck at %s)" % [tk.id, nd, (tk.orders as Array).size(), str(ew.current_order().get("k", "-"))])
+		if ew.task_id == "" and ew.orders.is_empty():
+			tasks_done += 1
+		ew.set_rank(int(tk.rank))
+	check(tasks_done == D.WORLD_TASKS.size(), "world: all of Sable's tasks can be done (%d)" % tasks_done)
+	check(bool(ew.region("west").open), "world: the pass opened the Westwood")
+	check(ew._gate(edge_p, edge_p - Vector2(60, 0), false) != edge_p, "world: the open land lets wolves in")
+	check(ew.pack.size() == (D.rank(2).roster as Array).size() and ew.role == "support", "world: the pack grew with the rank (%d)" % ew.pack.size())
+	var sw: Dictionary = ew.to_dict()
+	var ew2 = E.new()
+	ew2.start(D.MAPS.home, D.WORLD_MISSION, 2, D.campaign_role(2), D.rank(2).roster)
+	ew2.from_dict(sw)
+	check(bool(ew2.region("west").open) and absf(ew2.thirst - ew.thirst) < 0.01, "world: the save keeps the pass and the thirst")
+	# thirst: standing in water fills it
+	ew.thirst = 20.0
+	ew.hero.p = ew.terrain.wet_spot(ew.den)
+	ew.hero.v = Vector2.ZERO
+	for _i in 60:
+		ew.step(0.05, {})
+	check(ew.thirst > 60.0, "world: drinking fills thirst (%d)" % int(ew.thirst))
+	# a rabbit is one bite
+	var rb: Dictionary = {}
+	for a in ew.herd:
+		if a.alive and a.sp == "rabbit":
+			rb = a
+	check(not rb.is_empty(), "world: rabbits live here")
+	var k0: int = ew.kills
+	ew.hero.p = rb.p + Vector2(40, 0)
+	ew.step(0.05, {"bite": true})
+	check(not rb.alive and ew.kills == k0, "world: a rabbit is one bite, and no pack kill")
 
 	# scouting: mark every fog cell revealed
 	var m3: Dictionary = D.mission("c05")
@@ -163,14 +290,7 @@ func _init() -> void:
 	var ec = E.new()
 	ec.start(D.map_for(mc), mc, 0, "pup", D.rank(0).roster)
 	check(ec.current_order().k == "go" and ec.order_marker() != null, "first order is a go with a marker")
-	var done_events := 0
-	for od in ec.orders.duplicate(true):   # the engine's own copy: positions are stretched by WORLD_K
-		if od.k == "go" or od.k == "hold":
-			ec.hero.p = od.at
-		for _i in int(float(od.get("secs", 0.1)) / 0.05) + 4:
-			for ev_c in ec.step(0.05, {}):
-				if ev_c[0] == "order_done":
-					done_events += 1
+	var done_events := run_orders(ec)
 	check(done_events == (mc.orders as Array).size(), "every order reported done (%d)" % done_events)
 	check(ec.over and ec.outcome == "win", "c01 won by following the orders (%s)" % ec.outcome)
 
@@ -188,14 +308,6 @@ func _init() -> void:
 				spotted = true
 	check(spotted, "prey spotted when the scout is close")
 	check(not es.over, "not won before the report")
-	es.hero.p = es.den
-	es.howl_tap()
-	var reported := false
-	for _i in 6:
-		for ev_r in es.step(0.05, {}):
-			if ev_r[0] == "reported":
-				reported = true
-	check(reported and es.over and es.outcome == "win", "report back wins c04 (%s)" % es.outcome)
 
 	# --- the alpha duel (c11): she yields, the mission is won
 	var md: Dictionary = D.mission("c11")
@@ -294,6 +406,49 @@ func _init() -> void:
 	check(absf(e9.time - e8.time) < 0.001 and e9.downs == e8.downs and e9.kills == e8.kills, "save round trip")
 	check(e9.revealed == e8.revealed, "fog round trip")
 	check(e9.pack[0].down_t > 0.0, "wolf down time kept")
+
+	# --- the open world: the land is a quarter bigger, day and night, skills by use
+	var eg = E.new()
+	eg.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	check(is_equal_approx(eg.W, 8192.0 * E.WORLD_K * 1.25) and is_equal_approx(eg.H, 4608.0 * E.WORLD_K * 1.25), "world: a quarter bigger")
+	check(eg.den.is_equal_approx(Vector2(5200, 2500) * E.WORLD_K * 1.25), "world: the den moved out with the land")
+	check(not eg.is_night() and eg.day_n == 1, "world: starts by day")
+	var saw_night := false
+	var saw_dawn := false
+	for _i in int(E.DAY_LEN / 0.5) + 4:
+		for x in eg.step(0.5, {}):
+			if x[0] == "night":
+				saw_night = true
+			if x[0] == "dawn":
+				saw_dawn = true
+	check(saw_night and saw_dawn and eg.day_n == 2, "world: a night passes and day 2 dawns")
+	check(eg.skill_level("speed") == 1 and eg.skill_part("speed") == 0.0, "skills start at 1")
+	var j0: float = eg.hero_stats().speed
+	var got_skill := false
+	for _i in 100:
+		eg.hero.stam = eg.hero.max_stam
+		eg.spent = false
+		for x in eg.step(0.5, {"move": Vector2(0, -1) if _i % 2 == 0 else Vector2(0, 1), "sprint": true}):
+			if x[0] == "skill" and x[1] == "speed":
+				got_skill = true
+	check(got_skill and eg.skill_level("speed") == 2 and eg.hero_stats().speed > j0, "sprinting raises Speed, and Speed makes the wolf faster")
+	var b0: float = eg.hero_stats().bite
+	eg._train("strength", 40.0, [])
+	check(eg.skill_level("strength") == 2 and eg.hero_stats().bite > b0, "Strength makes the bite bigger")
+	var eg2 = E.new()
+	eg2.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	var gd: Dictionary = JSON.parse_string(JSON.stringify(eg.to_dict()))
+	eg2.from_dict(gd)
+	check(eg2.day_n == eg.day_n and absf(eg2.clock - eg.clock) < 0.001 and eg2.skill_level("speed") == 2 and eg2.hero.p.distance_to(eg.hero.p) < 1.0, "world: day, clock, skills and place survive a save")
+	gd["k"] = E.WORLD_K
+	var eg3 = E.new()
+	eg3.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	eg3.from_dict(gd)
+	check(eg3.hero.p.distance_to(eg.hero.p * 1.25) < 2500.0 and eg3.terrain.water_at(eg3.hero.p) < 0.06, "world: an older, smaller save moves out with the land")
+	var ecx = E.new()
+	ecx.start(D.map_for(D.mission("c12")), D.mission("c12"), 4, "leader", D.rank(4).roster)
+	ecx._train("speed", 999.0, [])
+	check(ecx.skill_level("speed") == 1 and not ecx.is_night(), "no skills or night outside the open world")
 
 	print("wolf_pack test: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails > 0 else 0)
