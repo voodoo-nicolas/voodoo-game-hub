@@ -16,6 +16,13 @@ stand-alone plan: `docs/runner2/STORY_AND_PLAN.md` (story approved 2026-12-15). 
   another column (the ship door hides the captain otherwise). Robot (Synthesis ports) and Alien_Helmet
   (Brimstone Reach) in a crowd are stand-ins until those races have models.
   `tools/shot_runner2.gd -- <dir> ports` photographs all 22.
+- Ship decks (2026-12-15; owner: keep them small, five rooms): `MOTH_DECK` and `DECKS[tier - 1]` =
+  cockpit / sleeping bay + galley / cargo area / engine room on one corridor. `Levels.ship(info)` fills
+  the plan from the save: crates by how full the hold is, drive / shield / weapons / scanner / hidden-hold
+  props by the fitted part's level, special parts on their stations, crew at their posts with a name sign
+  (Terran models stand in for the other races, Robot for Synthari). Bunks are built in code
+  (`_bunk()`, the kits have no bed). Walls nearer the camera than the captain are hidden each frame.
+  `tools/shot_runner2.gd -- <dir> ships` photographs every hull.
 - `runner2_walk.gd` (WalkView): builds a place in a SubViewport, grid collision (no physics), fixed
   camera looking north (south walls are left out), signs ("chips") over usable things, port walkers,
   fights (`ENEMIES`: robot, drone, alien; hold A = shoot nearest in sight, B = roll). Signals
@@ -40,6 +47,6 @@ cell (`wall()` turns them); people are fitted to 1.75 m by height; all people sh
 port, market, shipyard, ship, fight, pause; it backs up and restores the save.
 
 ## Not built
-A gun in the hand, bigger ship interiors, the new story, alien
+A gun in the hand, the new story, alien
 people models, own tile / browser pictures, Skull look, cloud save. `modularspacekit` is unpacked in
 the library but unused.

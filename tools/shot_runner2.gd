@@ -59,6 +59,37 @@ func _run() -> void:
 	e.dirty = 1200
 	game.refresh_hud()
 	await _shot("03_port")
+	if OS.get_cmdline_user_args().has("ships"):
+		# the decks of every hull (pass "ships" after the folder), parts and crew growing with the tier
+		game.show_walk("ship")
+		await _wait(45)
+		await _shot("ship_0_moth")
+		e.ship = "runner"
+		var crew_ids := ["C01", "C02", "C03", "C05"]
+		var spc := ["spc_ecm", "spc_tractor", "spc_nanites", "spc_veil"]
+		for t in [1, 2, 3, 4]:
+			e.tier = t
+			var lv := str(mini(t, 3))
+			e.modules = {"engine": "eng_" + lv, "cargo": "car_" + lv, "hidden": "hid_" + lv, "shields": "shd_" + lv, "weapons": "wpn_" + lv, "scanner": "scn_" + lv}
+			e.specials = spc.slice(0, t)
+			e.crew = []
+			for i in t:
+				e.crew.append({"id": crew_ids[i], "loyalty": 50})
+			e.cargo = {"water": int(e.cargo_cap() * 0.25 * t)}
+			game.show_walk("ship")
+			await _wait(45)
+			await _shot("ship_%d" % t)
+			game.walk._pos += Vector3(0, 0, 12.0 + 4.0 * maxi(0, t - 2))
+			await _wait(40)
+			await _shot("ship_%d_aft" % t)
+		if backup != "":
+			var sf := FileAccess.open(SAVE, FileAccess.WRITE)
+			sf.store_string(backup)
+			sf.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
 	if OS.get_cmdline_user_args().has("ports"):
 		# the port of every world (pass "ports" after the folder), then stop
 		var worlds: Dictionary = load("res://scripts/games/runner2/runner2_data.gd").WORLDS

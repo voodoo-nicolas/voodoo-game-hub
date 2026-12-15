@@ -75,6 +75,169 @@ const PORT := {
 	},
 }
 
+## ---------------------------------------------------------------- the ship's decks, one plan per hull
+## Small on purpose (owner 2026-12-15): five rooms from bow (north) to stern, joined by one corridor:
+## cockpit / sleeping bay (west) and galley (east) / cargo area / engine room. MOTH_DECK is the rented
+## skiff; Old Marrow's Runner grows a little with its tier (DECKS[tier - 1]). Letters beside SHIP's:
+##   u  a bunk     t  the mess table     k  the galley counter     m  med corner
+##   c  a cargo crate (as many show as the hold is full)      E / e  the drive and its side units
+##   V  shield generator     W  weapons locker     X  scanner dish     h  the hidden hold's way in
+##   s  a special part's station     1-4  a crew member's post
+## ship() below fills them from what is fitted, so the shipyard's parts are things you walk past.
+const MOTH_DECK := [
+	"#######",
+	"##H.N##",
+	"###.###",
+	"#u.@.k#",
+	"#BC..K#",
+	"###.###",
+	"#G.c.A#",
+	"#c.E.c#",
+	"#######",
+]
+const DECKS := [
+	[
+		"#########",
+		"###H.N###",
+		"##X.1.C##",
+		"####.####",
+		"#uK...tk#",
+		"#B..@...#",
+		"####.####",
+		"#c.....V#",
+		"#G.c.h.A#",
+		"####.####",
+		"#W..E..s#",
+		"#########",
+	],
+	[
+		"###########",
+		"####H.N####",
+		"###X.1.C###",
+		"#####.#####",
+		"#uu.#.#t.k#",
+		"#B.K..@..2#",
+		"#####.#####",
+		"#c.c...c.V#",
+		"#G.c.h.c.A#",
+		"#####.#####",
+		"#W.e.E.e.s#",
+		"#s........#",
+		"###########",
+	],
+	[
+		"#############",
+		"#####H.N#####",
+		"####X.1.C####",
+		"######.######",
+		"#uu.3#.#t.tk#",
+		"#uu..#.#...2#",
+		"#B.K...@...m#",
+		"######.######",
+		"#c.c.....c.V#",
+		"#G.c..h..c.A#",
+		"#c.c.....c.b#",
+		"######.######",
+		"#W.e..E..e.s#",
+		"#s.........s#",
+		"#############",
+	],
+	[
+		"###############",
+		"######H.N######",
+		"#####X.1.C#####",
+		"#######.#######",
+		"#uu.u#...#t.tk#",
+		"#uu.u#...#...2#",
+		"#B.K.4.@.....m#",
+		"#######.#######",
+		"#c.c.c...c.c.V#",
+		"#G.c.c.h.c.c.A#",
+		"#c.c.c...c.c.b#",
+		"#######.#######",
+		"#W.e...E...e.s#",
+		"#s.3.........s#",
+		"#s............#",
+		"###############",
+	],
+]
+const SPECIAL_PROPS := {
+	"spc_ecm": {"prop": "Prop_AccessPoint", "size": 1.7, "light": Color(1.0, 0.3, 0.9)},
+	"spc_veil": {"prop": "Prop_Light_Wide", "size": 1.8, "light": Color(0.5, 0.4, 1.0)},
+	"spc_tractor": {"prop": "Rover_Round", "size": 2.2, "light": Color(0.3, 0.8, 1.0)},
+	"spc_nanites": {"prop": "Pickup_Health", "size": 1.3, "light": Color(0.3, 1.0, 0.5)},
+}
+const CREW_FOLK := ["Casual_Male", "Casual2_Female", "Worker_Male", "Doctor_Female_Young", "Soldier_Female", "Suit_Male", "Worker_Female", "Casual2_Male"]
+
+static func _lvl(modules: Dictionary, slot: String) -> int:
+	var id := str(modules.get(slot, ""))
+	return clampi(int(id.right(1)), 1, 3) if id != "" else 1
+
+## The player's ship as a level. info: "ship" ("moth" / "runner"), "tier" 1-4, "modules" slot -> id,
+## "specials" ids, "fill" 0-1 (how full the hold is), "crew" [{name, race}].
+static func ship(info: Dictionary) -> Dictionary:
+	var runner := str(info.get("ship", "moth")) != "moth"
+	var modules: Dictionary = info.get("modules", {})
+	var src: Array = DECKS[clampi(int(info.get("tier", 1)), 1, DECKS.size()) - 1] if runner else MOTH_DECK
+	var legend: Dictionary = SHIP.legend.duplicate(true)
+	legend["u"] = {"prop": "@bunk", "size": 2.0, "sign": "Sleeping bay"}
+	legend["k"] = {"prop": "Ess_Prop_Shelves_WideShort", "size": 2.4, "light": Color(1.0, 0.8, 0.5), "sign": "Galley"}
+	legend["m"] = {"prop": "Ess_Prop_HealthPack", "size": 1.1, "light": Color(0.3, 1.0, 0.5)}
+	legend["t"] = {"prop": "Ess_Prop_Desk_Small", "size": 1.9}
+	legend["c"] = [{"prop": "Ess_Prop_Crate", "size": 1.7}, {"prop": "Ess_Prop_Crate_Large", "size": 2.3}, {"prop": "Prop_Crate3", "size": 2.4}][_lvl(modules, "cargo") - 1]
+	var eng := _lvl(modules, "engine")
+	legend["E"] = [{"prop": "Prop_Vent_Big", "size": 2.2, "light": Color(1.0, 0.6, 0.25)}, {"prop": "Prop_Vent_Big", "size": 2.6, "light": Color(0.3, 0.7, 1.0)},
+		{"prop": "Pickup_Sphere", "size": 2.2, "light": Color(0.75, 0.4, 1.0)}][eng - 1]
+	legend["E"]["sign"] = "Engine room"
+	if eng >= 2:
+		legend["e"] = {"prop": "Prop_Fan_Small", "size": 1.6}
+	legend["V"] = [{"prop": "Prop_ItemHolder", "size": 1.5, "light": Color(0.3, 0.8, 1.0)}, {"prop": "Pickup_Thunder", "size": 1.7, "light": Color(0.3, 0.8, 1.0)},
+		{"prop": "Pickup_Thunder", "size": 2.3, "light": Color(0.5, 1.0, 1.0)}][_lvl(modules, "shields") - 1]
+	legend["W"] = [{"prop": "Ess_Prop_Ammo", "size": 1.4}, {"prop": "Prop_Crate4", "size": 2.0, "light": Color(1.0, 0.35, 0.25)},
+		{"prop": "Prop_Chest", "size": 2.0, "light": Color(1.0, 0.5, 0.9)}][_lvl(modules, "weapons") - 1]
+	var scn := _lvl(modules, "scanner")
+	if scn >= 2:
+		legend["X"] = {"prop": "Ess_Prop_SatelliteDish", "size": 1.7}
+		if scn == 3:
+			legend["X"]["light"] = Color(0.4, 1.0, 0.6)
+	var hid := _lvl(modules, "hidden")
+	if hid == 2:
+		legend["h"] = {"prop": "Ess_Prop_Chest", "size": 1.5, "light": Color(0.6, 0.4, 1.0)}
+	elif hid == 3:
+		legend["h"] = {"prop": "Ess_Prop_Locker", "size": 2.2, "tall": true, "light": Color(0.7, 0.4, 1.0)}
+	var crew: Array = info.get("crew", [])
+	for i in mini(crew.size(), 4):
+		var race := str(crew[i].get("race", "terran"))
+		var model: String = "Robot" if race == "synthari" else CREW_FOLK[absi(hash(str(crew[i].get("name", i)))) % CREW_FOLK.size()]
+		legend[str(i + 1)] = {"npc": model, "use": "crew", "label": str(crew[i].get("name", "")), "block": false}
+	# crates by how full the hold is; special parts onto their stations in order
+	var total := 0
+	for row in src:
+		total += str(row).count("c")
+	var show := int(ceil(clampf(float(info.get("fill", 0.0)), 0.0, 1.0) * total))
+	var specials: Array = info.get("specials", [])
+	var map: Array = []
+	var seen_c := 0
+	var seen_s := 0
+	for row in src:
+		var out := ""
+		for ch in str(row):
+			if ch == "c":
+				out += "c" if seen_c < show else "."
+				seen_c += 1
+			elif ch == "s":
+				var key: String = "." if seen_s >= specials.size() or not SPECIAL_PROPS.has(str(specials[seen_s])) else ["5", "6", "7", "8"][mini(seen_s, 3)]
+				if key != ".":
+					legend[key] = SPECIAL_PROPS[str(specials[seen_s])]
+				out += key
+				seen_s += 1
+			else:
+				out += ch
+		map.append(out)
+	return {"map": map, "legend": legend, "floor": "Platform_3Plates" if runner else SHIP.floor,
+		"walls": ["WallAstra_Straight", "WallAstra_Straight_Window", "WallAstra_Straight_Flat"] if runner else SHIP.walls,
+		"glow": Color(0.45, 0.75, 1.0) if runner else Color(1.0, 0.8, 0.6)}
+
 ## ---------------------------------------------------------------- ports, one per world
 ## A port = a floor plan (PORT_PLANS) + a look (LOOKS, mostly one per faction) + the world's own planet
 ## in the sky. All plans use PORT's legend letters; a service the world lacks is plain floor, and the

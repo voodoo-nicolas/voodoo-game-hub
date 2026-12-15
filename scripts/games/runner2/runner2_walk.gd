@@ -69,6 +69,8 @@ var _chips: Control
 var _kills := 0
 var _lamps: Array = []
 var _world: Node3D = null
+var _walls: Array = []            # [node, z]: walls nearer the camera than the captain are hidden
+var _signs := {}
 static var _anims: AnimationLibrary = null
 
 func _ready() -> void:
@@ -183,6 +185,16 @@ static func wall(name: String) -> Node3D:
 static func person(model: String, tall: float = TALL) -> Array:
 	var holder := fit(model, tall, true)
 	var ap: AnimationPlayer = null
+	if model in OWN_ANIMS:
+		# a robot or an alien: its own skeleton, its own idle
+		ap = holder.find_child("AnimationPlayer", true, false)
+		if ap != null:
+			for a in ap.get_animation_list():
+				if String(a).to_lower().contains("idle"):
+					ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+					ap.play(a)
+					break
+		return [holder, ap]
 	# the pack's people all come with one near-black skin: give each model a skin tone of its own
 	for mi in holder.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (mi as MeshInstance3D).mesh
@@ -256,6 +268,7 @@ func _build() -> void:
 					w.position = at
 					w.rotation.y = float(edge[2])
 					_root.add_child(w)
+					_walls.append([w, at.z - (CELL * 0.5 if int(edge[1]) != 0 else 0.0)])
 			if ch == "@":
 				_pos = at
 			elif legend.has(ch):
@@ -290,6 +303,10 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 		node.add_child(ship)
 		for dx in [-1, 0, 1]:
 			_blocked[cell + Vector2i(dx, 0)] = true
+	elif not d.has("prop"):
+		node = Node3D.new()   # somebody's post: nothing but the person
+	elif str(d.prop) == "@bunk":
+		node = _bunk(not _open(cell.x - 1, cell.y) or not _open(cell.x + 1, cell.y))
 	else:
 		node = fit(str(d.prop), float(d.size), d.get("tall", false))
 	node.position = at
@@ -297,6 +314,20 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 	_root.add_child(node)
 	if d.get("block", true):
 		_blocked[cell] = true
+	if d.has("sign") and not _signs.has(d.sign):
+		# the room's name, once, over the first thing that carries it
+		_signs[d.sign] = true
+		var lb := Label3D.new()
+		lb.text = UI.tr_s(str(d.sign)).to_upper()
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.no_depth_test = true
+		lb.font_size = 56
+		lb.pixel_size = 0.008
+		lb.outline_size = 14
+		lb.modulate = Color(level.glow).lerp(Color.WHITE, 0.6)
+		lb.outline_modulate = Color(0.02, 0.05, 0.1, 0.9)
+		lb.position = at + Vector3(0, 3.3, 0)
+		_root.add_child(lb)
 	if d.has("light"):
 		_lamp(at + Vector3(0, 2.6, 0.6), d.light, 8.0, 2.6)
 	if d.has("pickup"):
@@ -307,16 +338,18 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 		var who: Node3D = p[0]
 		# the keeper stands on the open side of the counter, facing the room
 		var side := Vector3(0, 0, 1.9)
-		if not _open(cell.x, cell.y + 1) or absf(float(d.get("turn", 0.0))) > 1.0:
+		if not d.has("prop"):
+			side = Vector3.ZERO
+		elif not _open(cell.x, cell.y + 1) or absf(float(d.get("turn", 0.0))) > 1.0:
 			side = Vector3(1.9 if float(d.get("turn", 0.0)) > 0.0 else -1.9, 0, 0.6)
 		who.position = at + side
-		who.rotation.y = atan2(-side.x, -side.z) + PI
+		who.rotation.y = atan2(-side.x, -side.z) + PI if side != Vector3.ZERO else 0.0
 		_root.add_child(who)
 	if d.has("use"):
 		var id := str(d.use)
 		var info: Array = Levels.USES.get(id, ["•", id])
 		var chip := Button.new()
-		chip.text = "%s  %s" % [info[0], UI.tr_s(str(info[1]))]
+		chip.text = "%s  %s" % [info[0], str(d.label) if str(d.get("label", "")) != "" else UI.tr_s(str(info[1]))]
 		chip.focus_mode = Control.FOCUS_NONE
 		chip.add_theme_font_size_override("font_size", 20)
 		chip.custom_minimum_size = Vector2(0, 52)
@@ -324,6 +357,38 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 		chip.pressed.connect(_chip_pressed.bind(_uses.size()))
 		_chips.add_child(chip)
 		_uses.append({"id": id, "pos": at, "chip": chip})
+
+## A two-high bunk, made here (the kits have no bed): frame, two mattresses, pillows, a blanket each.
+func _bunk(along_wall: bool) -> Node3D:
+	var n := Node3D.new()
+	var frame := Space._metal(Color(0.3, 0.34, 0.4))
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.86, 0.88, 0.92)
+	cloth.roughness = 0.95
+	var rug := StandardMaterial3D.new()
+	rug.albedo_color = Color(0.22, 0.42, 0.62)
+	rug.roughness = 0.95
+	var parts := []
+	for lv in 2:
+		var y := 0.45 + lv * 1.15
+		parts.append([Vector3(1.0, 0.1, 2.1), Vector3(0, y, 0), frame])
+		parts.append([Vector3(0.9, 0.16, 2.0), Vector3(0, y + 0.13, 0), cloth])
+		parts.append([Vector3(0.92, 0.18, 1.2), Vector3(0, y + 0.15, 0.38), rug])
+		parts.append([Vector3(0.6, 0.14, 0.4), Vector3(0, y + 0.26, -0.72), cloth])
+	for sx in [-0.5, 0.5]:
+		for sz in [-1.05, 1.05]:
+			parts.append([Vector3(0.08, 2.1, 0.08), Vector3(sx, 1.05, sz), frame])
+	for part in parts:
+		var mi := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = part[0]
+		mi.mesh = bx
+		mi.position = part[1]
+		mi.material_override = part[2]
+		n.add_child(mi)
+	if not along_wall:
+		n.rotation.y = PI / 2.0
+	return n
 
 func _has_service(s: String) -> bool:
 	if engine == null:
@@ -467,6 +532,8 @@ func _process(dt: float) -> void:
 		_walker_tick(w, dt)
 	if _world != null:
 		_world.rotate_y(dt * 0.01)
+	for w in _walls:
+		(w[0] as Node3D).visible = float(w[1]) < _pos.z + 1.0
 	for i in range(_beams.size() - 1, -1, -1):
 		var b: Dictionary = _beams[i]
 		b.t -= dt

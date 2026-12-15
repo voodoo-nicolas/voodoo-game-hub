@@ -50,7 +50,7 @@ people in the ports.
    and a kit look (Concord clean white, Meridian neon and grime, Bloomfall overgrown, Abyssal Reef
    glass and water, Cinder Fort iron), and fill them with the right races. Biggest single step from
    "minigame" to "place". Needs: alien people models (see §4).
-2. **Ship interiors per ship tier.** The Moth is one deck. The Courier, Freighter and above should be
+2. **Ship interiors per ship tier.** *(DONE 2026-12-15, kept small on the owner's word: cockpit, sleeping bay, galley, cargo area, engine room; fitted parts, cargo and crew show aboard.)* The Moth is one deck. The Courier, Freighter and above should be
    bigger, and what you install in the shipyard should appear aboard (a gun rack, a med bay, a
    hidden-hold hatch in the floor).
 3. **Story acts 0-4 above**, with spoken-style dialogue cards, a face for every named character and

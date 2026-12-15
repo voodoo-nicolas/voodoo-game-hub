@@ -15671,5 +15671,8 @@
  "Your ship": "Tu nave",
  "crew %d · weapons %d · engines %d · shields %d · specials %d": "tripulación %d · armas %d · motores %d · escudos %d · especiales %d",
  "On your own two feet": "Por tu propio pie",
- "The Moth sits behind the green door. Walk the port: the Port desk has the dockmaster's first run, the Market fills your hold, and the Helm takes you out.": "La Polilla espera tras la puerta verde. Recorre el puerto: el Mostrador del puerto tiene el primer encargo del jefe de muelle, el Mercado llena tu bodega y el Timón te saca de aquí."
+ "The Moth sits behind the green door. Walk the port: the Port desk has the dockmaster's first run, the Market fills your hold, and the Helm takes you out.": "La Polilla espera tras la puerta verde. Recorre el puerto: el Mostrador del puerto tiene el primer encargo del jefe de muelle, el Mercado llena tu bodega y el Timón te saca de aquí.",
+ "Sleeping bay": "Dormitorio",
+ "Galley": "Cocina",
+ "Engine room": "Sala de máquinas"
 }

@@ -522,7 +522,7 @@ func show_walk(where: String) -> void:
 	w.game = self
 	w.engine = engine
 	w.pad = pad
-	w.level = {"ship": Levels.SHIP, "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", ""))), "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
+	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", ""))), "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
 	w.sector = engine.sector
 	w.fight = where in ["wreck", "deck"]
 	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")
@@ -536,6 +536,15 @@ func show_walk(where: String) -> void:
 	_pad_keys = ""
 	refresh_hud()
 	_music("techno" if w.fight else "calm")
+
+## What the ship's decks show: hull, parts fitted, how full the hold is, who is aboard.
+func _ship_info() -> Dictionary:
+	var who: Array = []
+	for c in engine.crew:
+		var cd: Dictionary = S.CREW.get(str(c.id), {})
+		who.append({"name": str(cd.get("name", "")), "race": str(cd.get("race", "terran"))})
+	return {"ship": engine.ship, "tier": engine.tier, "modules": engine.modules, "specials": engine.specials,
+		"fill": float(engine.used(engine.cargo)) / maxf(1.0, float(engine.cargo_cap())), "crew": who}
 
 func crew_here() -> bool:
 	for cid in S.CREW_ORDER:
