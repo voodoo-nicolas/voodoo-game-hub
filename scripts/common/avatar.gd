@@ -106,15 +106,12 @@ static func encode(image: Image) -> String:
 # ---------- my avatar ----------
 
 static func mine() -> String:
-	if not FileAccess.file_exists(PATH):
-		return ""
-	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var data = load("res://scripts/common/save_util.gd").read(PATH)
 	return str(data.get("avatar", "")) if data is Dictionary else ""
 
+## Written safely (temp file + rename, audit 2026-12-15): a cut-off write kept nothing.
 static func save_mine(avatar: String) -> void:
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"avatar": avatar}))
+	load("res://scripts/common/save_util.gd").write(PATH, {"avatar": avatar})
 	var loop := Engine.get_main_loop()
 	if loop is SceneTree:
 		var social = (loop as SceneTree).root.get_node_or_null("Social")

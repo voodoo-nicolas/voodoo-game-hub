@@ -14,6 +14,8 @@ All in `scripts/common/` / `scripts/hub/`: every game gets them with no game cod
 - Schema/RLS SQL lives in the Supabase dashboard (and `supabase/migrations/`, `docs/*.sql` run by the owner). Claude cannot touch prod (see memory `no-prod-db`).
 - **Free Supabase projects pause after ~1 week idle**: the domain stops resolving; sign-in, score sync and online play fail. Owner restores it at supabase.com/dashboard.
 
+- Audit 2026-12-15: `avatar.json`, `consent.json`, `awards_synced.json`, `social_prefs.json` are read through `SaveUtil.read` (falls back to `.tmp`); `known_accounts.dat` (encrypted) is written to `.tmp` and renamed, read from `.tmp` if the file is gone. A failed `xp_report` / presence call pauses that call for `Social.RETRY_SEC` (300 s), then the next good heartbeat tries again (it used to stop for the whole session); signing in resets both and runs a first badge sync for the new account. Test: `tools/test_account_files.gd`.
+
 ## Online two-player (Realtime; no tables, nothing stored)
 - `scripts/common/online_session.gd`: Supabase Realtime Phoenix WebSocket. Room = broadcast channel `voodoo-<game_id>-<4-letter code>`; presence gives roles `host`/`guest`; moves are broadcasts. Works with the anon key. `online_lobby.gd` = shared Host / Join-by-code screen.
 - **Wire a game with `scripts/common/online_match.gd` (`OnlineMatch`)**; its header is the how-to. Game supplies `_online_state()` (JSON-safe whole game), applies `remote_move`/`remote_state`, calls `send_move()` after a local move. Host = player 1 = authority: pushes full state when the guest (re)appears/asks; every move carries the sender's resulting state, a mismatch triggers resync. Online games are never saved locally; an online game ending must not delete the local save.

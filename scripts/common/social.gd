@@ -61,6 +61,12 @@ var visibility: String = "friends"
 var _awards_busy: bool = false
 var _awards_ok: bool = true
 var _synced_once: bool = false
+## A failed xp_report / presence call (offline, or the SQL not run) pauses that call, then the
+## next good heartbeat tries again after RETRY_SEC (audit 2026-12-15: one offline moment used to
+## stop XP sync for the whole session).
+const RETRY_SEC := 300.0
+var _awards_retry_at: float = 0.0
+var _presence_retry_at: float = 0.0
 ## The account whose awards were checked against the server this session.
 var _restored_for: String = ""
 var _restore_left: int = 0
@@ -76,7 +82,7 @@ var _seen_invites: Dictionary = {}  # "sender|code" -> true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var prefs = JSON.parse_string(FileAccess.get_file_as_string(PREFS_PATH)) if FileAccess.file_exists(PREFS_PATH) else null
+	var prefs = SaveUtil.read(PREFS_PATH)
 	if prefs is Dictionary and str(prefs.get("visibility", "")) == "private":
 		visibility = "private"
 	Auth.signed_in.connect(_on_signed_in.unbind(2))
@@ -111,6 +117,9 @@ func _notification(what: int) -> void:
 
 func _on_signed_in() -> void:
 	_beat_left = 0.1
+	_synced_once = false   # another account in the same session gets its first sync too
+	_awards_ok = true
+	_presence_ok = true
 	_inbox_left = 2.0
 	preload("res://scripts/common/hub_data.gd").sync_favorites()   # ★ follow the account (2026-11-20)
 
@@ -150,6 +159,9 @@ func _on_me(ok: bool, result: Variant) -> void:
 	if not _synced_once:
 		_synced_once = true
 		sync_awards()
+	elif not _awards_ok and _now() >= _awards_retry_at:
+		_awards_ok = true
+		sync_awards()
 
 func _on_list(ok: bool, result: Variant) -> void:
 	_busy_beat = false
@@ -168,13 +180,19 @@ func set_game(game_id: String) -> void:
 	current_game = game_id
 	_send_presence()
 
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
 func _send_presence() -> void:
+	if not _presence_ok and _now() >= _presence_retry_at:
+		_presence_ok = true
 	if _presence_ok and Auth.is_logged_in():
 		Auth.db_call("social_set_presence", {"p_game": current_game}, _on_presence)
 
 func _on_presence(ok: bool, _result: Variant) -> void:
 	if not ok:
-		_presence_ok = false  # SQL not run yet: stop asking this session
+		_presence_ok = false  # SQL not run yet (or offline): pause, retried after RETRY_SEC
+		_presence_retry_at = _now() + RETRY_SEC
 
 ## Sends badges earned since the last sync to the server as Viral XP awards
 ## (new ones only; the server ignores repeats). Safe to call any time; does
@@ -197,7 +215,8 @@ func sync_awards() -> void:
 func _on_awards(ok: bool, result: Variant, sent: Array) -> void:
 	_awards_busy = false
 	if not ok:
-		_awards_ok = false  # SQL not run yet (or offline): stop asking this session
+		_awards_ok = false  # SQL not run yet (or offline): pause, retried after RETRY_SEC
+		_awards_retry_at = _now() + RETRY_SEC
 		return
 	var done := _synced_keys()
 	for a in sent:
@@ -245,10 +264,9 @@ func _on_restore_game(ok: bool, result: Variant, game_id: String) -> void:
 		toast("🏅  " + tr("%d achievements restored from your account") % _restored_n)
 
 func _synced_keys() -> Dictionary:
-	if FileAccess.file_exists(SYNCED_PATH):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(SYNCED_PATH))
-		if data is Dictionary and str(data.get("user", "")) == Auth.user_id and data.get("keys") is Dictionary:
-			return data["keys"]
+	var data = SaveUtil.read(SYNCED_PATH)   # with its .tmp fallback (a lost file re-sends every badge)
+	if data is Dictionary and str(data.get("user", "")) == Auth.user_id and data.get("keys") is Dictionary:
+		return data["keys"]
 	return {}
 
 func set_visibility(vis: String) -> void:
