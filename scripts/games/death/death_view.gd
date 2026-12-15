@@ -257,6 +257,20 @@ func on_events(evs: Array) -> void:
 				fx.append({"k": "num", "pos": engine.centre(pu) + Vector2(0, -34), "vel": Vector2(0, -36), "t": 0.0,
 						"life": 1.8, "text": txt, "col": Color(0.55, 1.0, 0.6) if ev["kind"] == "hp" else Color(1.0, 0.85, 0.45)})
 				_swirl(engine.centre(pu))
+			"relic":   # a fossil skull broken: bone chips, its soul rises, the reward over the crew's skeleton
+				var rp: Vector2 = ev["pos"]
+				_swirl(rp)
+				for k in 10:
+					var a4 := randf() * TAU
+					fx.append({"k": "bit", "pos": rp, "vel": Vector2(cos(a4), sin(a4) - 0.7) * randf_range(80, 220), "t": 0.0,
+							"life": 0.9, "col": Color(0.92, 0.88, 0.76), "s": randf_range(2.5, 4.5)})
+				fx.append({"k": "soul", "pos": rp, "vel": Vector2(0, -70), "t": 0.0, "life": 1.6})
+				if int(ev["n"]) > 0:
+					var ru: int = ev["u"]
+					var at: Vector2 = engine.centre(engine.units[ru]) if ru >= 0 and ru < engine.units.size() else rp
+					var rtxt: String = ("+%d " % ev["n"]) + tr(engine.WEAPONS[ev["w"]]["name"]) if ev["w"] != "" else "+%d" % ev["n"]
+					fx.append({"k": "num", "pos": at + Vector2(0, -34), "vel": Vector2(0, -36), "t": 0.0, "life": 2.2,
+							"text": rtxt, "col": Color(0.85, 0.65, 1.0)})
 
 func _play(i: int, name_: String) -> void:
 	var a: Dictionary = anim[i]
@@ -313,7 +327,7 @@ func tick(dt: float) -> void:
 		if f.has("vel"):
 			if f["k"] == "bit" and not f.get("float", false):
 				f["vel"].y += 600.0 * dt
-			elif f["k"] == "raven":
+			elif f["k"] == "raven" or f["k"] == "soul":
 				pass
 			else:
 				f["vel"] *= 0.92
@@ -476,6 +490,11 @@ func _draw() -> void:
 		_draw_mine(m)
 	for c in engine.crates:
 		_draw_crate(c)
+	# fossil skulls still in the ground glow faintly (owner 2026-12-15: breaking one gives a power-up)
+	for rl in engine.relics_left() if engine.has_method("relics_left") else []:
+		var gr: float = float(rl["r"]) * (2.2 + 0.25 * sin(time * 2.4))
+		draw_texture_rect(disc, Rect2(rl["pos"] - Vector2(gr, gr), Vector2(gr, gr) * 2.0), false,
+				Color(0.75, 0.55, 1.0, 0.22 + 0.1 * sin(time * 2.4)))
 	_draw_tools()
 	for f in fx:
 		_draw_fx(f)
@@ -713,6 +732,8 @@ func _draw_fx(f: Dictionary) -> void:
 			var fc: Color = f.get("col", Color(1.0, 0.85, 0.45))
 			fc.a = 1.0 - k
 			draw_texture_rect(disc, Rect2(f["pos"] - Vector2(r, r), Vector2(r, r) * 2.0), false, fc)
+		"soul":
+			_draw_wisp(f["pos"], 1.3 * (1.0 - k * 0.6))
 		"tracer":
 			draw_line(f["a"], f["b"], Color(1.0, 0.95, 0.7, 1.0 - k), 2.5 * (1.0 - k) + 0.5)
 		"chain":

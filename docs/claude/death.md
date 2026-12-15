@@ -125,5 +125,9 @@ Records' picture is dark.
 - Two new maps, Ghost Ship and Catacombs (map maker section above); engine `MAPS` has 8. Pictures by `tools/death_map_thumbs.gd` (run Godot itself with a window: `hub.run_godot` adds `--headless` and the pictures come out empty). Re-rendering changes the old six pictures' bytes (crews stand elsewhere): keep the old ones unless a map changed.
 - Review nits fixed: FRIENDS has its own backdrop (`Art._field`: the Twin Crypts picture filling the screen); Records' picture brighter (0.52 instead of 0.38).
 
+## Fossil skulls (owner 2026-12-15, after pack v5; not published)
+- "limit the underground fossils to 2 per map": `death_maps.py` `bones()` now lays exactly two fossils (person / beast / fish, no ammonites: they have no skull), one in each half, the skull always kept (a broken-off fossil is cut at the other end), in earth, 60-260 px under the ground and above the sea. Stray bones stay. The ground masks are unchanged (only bone colour moved), so spawn spots and missions are the same.
+- "destroying the skull to the fossil can give a power up": the maker writes `games/death/maps/<id>.json` (`{"skulls": [[x, y, r], ...]}`); the engine loads them as `relics` (saved with the match; saves from before take them from the map minus blown-away ones). A blast (`explode`), a Rib Rifle hit or a Shovel bite reaching a skull (`r + 0.6 * skull r`) breaks it: the crew whose turn it is gets +2 (`RELIC_AMMO`) of an unlocked limited weapon, picked as `pool[(turn_no + skull index) % size]` (no rng: every phone online agrees), or +30 health for the skeleton playing when none is unlocked. Event `relic`: bone chips, a soul rising, the reward over the skeleton, a banner "X broke a fossil skull!". Intact skulls glow faintly purple. Test: `tools/test_death_relics.gd`. The computer does not aim at skulls.
+
 ## Not built yet (after M4 so far)
 Phone testing (online between real phones above all).

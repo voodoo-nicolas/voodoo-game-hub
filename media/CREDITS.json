@@ -11621,6 +11621,17 @@
    "processed_by": "tools/death_maps.py"
   },
   {
+   "file": "games/death/maps/bone_hill.json",
+   "what": "DEATH map Bone Hill: where its two fossil skulls lie (power-ups)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
    "file": "games/death/maps/twin_crypts.png",
    "what": "DEATH map Twin Crypts (ground mask + materials)",
    "source": "Made in code by tools/death_maps.py",
@@ -11629,6 +11640,17 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-14",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "games/death/maps/twin_crypts.json",
+   "what": "DEATH map Twin Crypts: where its two fossil skulls lie (power-ups)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
    "processed_by": "tools/death_maps.py"
   },
   {
@@ -11643,6 +11665,17 @@
    "processed_by": "tools/death_maps.py"
   },
   {
+   "file": "games/death/maps/lantern_cliffs.json",
+   "what": "DEATH map Lantern Cliffs: where its two fossil skulls lie (power-ups)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
    "file": "games/death/maps/ossuary_steps.png",
    "what": "DEATH map Ossuary Steps (ground mask + materials)",
    "source": "Made in code by tools/death_maps.py",
@@ -11651,6 +11684,17 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-14",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "games/death/maps/ossuary_steps.json",
+   "what": "DEATH map Ossuary Steps: where its two fossil skulls lie (power-ups)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
    "processed_by": "tools/death_maps.py"
   },
   {
@@ -11665,6 +11709,17 @@
    "processed_by": "tools/death_maps.py"
   },
   {
+   "file": "games/death/maps/drowned_chapel.json",
+   "what": "DEATH map Drowned Chapel: where its two fossil skulls lie (power-ups)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
    "file": "games/death/maps/bell_tower.png",
    "what": "DEATH map Bell Tower (ground mask + materials)",
    "source": "Made in code by tools/death_maps.py",
@@ -11673,6 +11728,17 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-14",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "games/death/maps/bell_tower.json",
+   "what": "DEATH map Bell Tower: where its two fossil skulls lie (power-ups)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
    "processed_by": "tools/death_maps.py"
   },
   {
@@ -11687,8 +11753,30 @@
    "processed_by": "tools/death_maps.py"
   },
   {
+   "file": "games/death/maps/ghost_ship.json",
+   "what": "DEATH map Ghost Ship: where its two fossil skulls lie (power-ups)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
    "file": "games/death/maps/catacombs.png",
    "what": "DEATH map Catacombs (ground mask + materials)",
+   "source": "Made in code by tools/death_maps.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_maps.py"
+  },
+  {
+   "file": "games/death/maps/catacombs.json",
+   "what": "DEATH map Catacombs: where its two fossil skulls lie (power-ups)",
    "source": "Made in code by tools/death_maps.py",
    "author": "Viral (self-made)",
    "licence": "own work",

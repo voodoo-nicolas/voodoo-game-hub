@@ -9,12 +9,16 @@ Red channel = material (see MAT): the game's terrain shader paints each
 material its own way (earth, stone, wood, bone), so the PNG stays tiny
 (a few dozen KB) and a phone never has to generate anything.
 
+Next to each map, <id>.json lists its two fossil skulls ({"skulls": [[x, y, r], ...]}):
+the game gives a power-up to the crew that breaks one (death_engine.gd "relics").
+
 Every map is drawn from code here (shapes + seeded noise), so it is
 repeatable: change a recipe, run again, the same map comes out.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import math
 from pathlib import Path
 
@@ -75,6 +79,7 @@ class Map:
         self.solid = np.zeros((H, W), dtype=bool)
         self.mat = np.zeros((H, W), dtype=np.uint8)
         self.yy, self.xx = np.mgrid[0:H, 0:W]
+        self.skulls: list[list[float]] = []   # fossil skulls [x, y, r]: breaking one gives a power-up (<id>.json)
 
     # -- shapes ------------------------------------------------------------
     def land(self, top: np.ndarray, x0: int, x1: int, bottom: np.ndarray | None = None) -> None:
@@ -149,26 +154,45 @@ class Map:
     def bones(self, count: int, y_min: int) -> None:
         """Old bones buried in the earth: just colour, the ground stays earth-solid.
         Owner 2026-12-14: "complete or half complete fossils ... not just loose bones": mostly whole
-        or broken skeletons (fossil()), a few stray bones between them."""
-        for _ in range(max(4, count // 9)):
-            x = int(self.rng.integers(80, W - 80))
-            top = self.surface_y(x)
-            if top >= WATER_Y - 40:
-                continue
-            y = int(self.rng.integers(max(top + 50, y_min), max(top + 51, WATER_Y + 40)))
-            self.fossil(x, y)
+        or broken skeletons (fossil()), a few stray bones between them.
+        Owner 2026-12-15: "limit the underground fossils to 2 per map" + "destroying the skull to the fossil
+        can give a power up": exactly two, one in each half of the map, each with its skull in reach
+        (above the sea, at most ~260 px under the ground); the skulls go to self.skulls."""
+        # (before 2026-12-15: max(4, count // 9) fossils anywhere, ammonites too, some under the sea)
+        for half in (0, 1):
+            for _ in range(300):
+                x = int(self.rng.integers(140 + half * W // 2, W // 2 - 140 + half * W // 2))
+                top = self.surface_y(x)
+                lo, hi = top + 60, min(top + 260, WATER_Y - 50)
+                if hi <= lo:
+                    continue
+                y = int(self.rng.integers(lo, hi))
+                bone_m, skull_m = self.fossil(x, y)
+                earth = self.solid & (self.mat == EARTH)
+                sk = skull_m & earth
+                if skull_m.sum() == 0 or sk.sum() < 0.7 * skull_m.sum():
+                    continue                  # the skull would sit in a cave or off the ground
+                ys, xs = np.nonzero(sk)
+                cy, cx = float(ys.mean()), float(xs.mean())
+                if cy > WATER_Y - 30:
+                    continue
+                self.mat[bone_m & earth] = BONE
+                self.skulls.append([round(cx, 1), round(cy, 1), round(math.sqrt(sk.sum() / math.pi) + 2.0, 1)])
+                break
         self.loose_bones(count // 6, y_min)
 
-    def fossil(self, x: int, y: int) -> None:
-        """One buried skeleton, drawn on a small canvas, turned, then laid into the earth as bone:
-        a person, a big beast with a tail, a fish or an ammonite shell; whole, or broken off
-        (a cut across it) with parts missing."""
-        kind = str(self.rng.choice(["person", "person", "person", "beast", "beast", "fish", "fish", "shell"]))
+    def fossil(self, x: int, y: int) -> tuple[np.ndarray, np.ndarray]:
+        """One buried skeleton, drawn on a small canvas, turned, then placed at (x, y): a person,
+        a big beast with a tail or a fish; whole, or broken off (a cut across it, never through the
+        skull) with parts missing. Returns the full-map masks of its bones and of its skull."""
+        kind = str(self.rng.choice(["person", "person", "person", "beast", "beast", "fish", "fish"]))   # (no "shell": an ammonite has no skull)
         whole = self.rng.random() < 0.45
         keep = 1.0 if whole else 0.7
         S = 280
         img = Image.new("L", (S, S), 0)
         d = ImageDraw.Draw(img)
+        simg = Image.new("L", (S, S), 0)          # the skull alone
+        sd = ImageDraw.Draw(simg)
         c = S / 2
         rnd = self.rng.random
 
@@ -182,6 +206,7 @@ class Map:
 
         def skull(cx, cy, r, snout=0.0):
             d.ellipse((cx - r, cy - r * 0.85, cx + r, cy + r * 0.85), fill=255)
+            sd.ellipse((cx - r, cy - r * 0.85, cx + r, cy + r * 0.85), fill=255)
             if snout:
                 d.polygon([(cx + r * 0.5, cy - r * 0.5), (cx + r + snout, cy - r * 0.1), (cx + r + snout, cy + r * 0.25),
                            (cx + r * 0.5, cy + r * 0.6)], fill=255)
@@ -244,7 +269,7 @@ class Map:
                     if rnd() < keep + 0.1:
                         d.line((*P(rx, 0), *P(rx + 6, sgn * h)), fill=255, width=2)
             d.polygon([P(58, 0), P(82, -20), P(74, 0), P(82, 20)], fill=255)
-        else:                         # an ammonite: a spiral shell with ridges
+        else:                         # an ammonite: a spiral shell with ridges (no longer picked: no skull)
             sc = 0.4 + rnd() * 0.35
             pts = []
             for i in range(140):
@@ -263,13 +288,21 @@ class Map:
             off = (rnd() - 0.1) * 40
             arr = np.array(img)
             yy, xx = np.mgrid[0:S, 0:S]
+            sarr = np.array(simg)
+            sy, sx = np.nonzero(sarr)
+            if len(sx) and ((sx.mean() - c) * nx + (sy.mean() - c) * ny) > off - 20:
+                nx, ny = -nx, -ny             # the cut takes the other end: the skull stays
             arr[((xx - c) * nx + (yy - c) * ny) > off] = 0
+            arr[sarr > 127] = 255
             img = Image.fromarray(arr)
-        img = img.rotate(float(rnd() * 50 - 25 + (180 if rnd() < 0.5 else 0)), resample=Image.NEAREST)
+        rot = float(rnd() * 50 - 25 + (180 if rnd() < 0.5 else 0))
+        img = img.rotate(rot, resample=Image.NEAREST)
+        simg = simg.rotate(rot, resample=Image.NEAREST)
         full = Image.new("L", (W, H), 0)
         full.paste(img, (int(x - c), int(y - c)))
-        m = (np.array(full) > 127) & self.solid & (self.mat == EARTH)
-        self.mat[m] = BONE
+        sfull = Image.new("L", (W, H), 0)
+        sfull.paste(simg, (int(x - c), int(y - c)))
+        return np.array(full) > 127, np.array(sfull) > 127
 
     def loose_bones(self, count: int, y_min: int) -> None:
         """A few stray bones between the fossils."""
@@ -589,7 +622,7 @@ def catacombs() -> Map:
     m.fence(760, 880)
     m.dead_tree(1200, 120)
     m.dead_tree(1900, 100)
-    m.loose_bones(20, 600)
+    m.bones(120, 600)                                              # two fossils + 20 stray bones
     return m
 
 
@@ -610,7 +643,8 @@ def main() -> None:
         m = make()
         img = m.image()
         img.save(OUT / f"{mid}.png", optimize=True)
-        print(f"{mid}: {(OUT / f'{mid}.png').stat().st_size // 1024} KB")
+        (OUT / f"{mid}.json").write_text(json.dumps({"skulls": m.skulls}) + "\n", encoding="utf-8")
+        print(f"{mid}: {(OUT / f'{mid}.png').stat().st_size // 1024} KB, skulls {m.skulls}")
         if a.preview and a.out:
             prev = np.zeros((H, W, 3), dtype=np.uint8)
             prev[:] = (40, 36, 60)
