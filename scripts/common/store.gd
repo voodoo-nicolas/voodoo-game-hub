@@ -4,7 +4,8 @@ extends Node
 ## hub's own promo cards (docs/monetization/PLAN.md -- the decisions live there).
 ## Since 2026-11-19 (docs/BILLING.md): games are $1/month subscriptions (3-day
 ## trial, ours), the hub $4.99/month (Play offer: 7-day free trial, then $2.99
-## for 3 months). Product ids come from Config.STORE_*.
+## for 3 months). Owner 2026-12-15: the hub is $1.99/month with a 15-day free
+## trial (Play offer), no intro price. Product ids come from Config.STORE_*.
 ##
 ## Switched on by the live manifest, never by an app update:
 ##     "store": {"enabled": true, "trial_days": 3, "promos": true}
@@ -45,8 +46,10 @@ const DEFAULT_TRIAL_DAYS := 3
 ## Don't ask the server more often than this (hub visits, app resumes).
 const REFRESH_SEC := 300
 ## Shown until Play tells us the player's own prices (and on PC builds).
-const FALLBACK_PRICES := {"game": "$1.00", HUB_PRODUCT: "$4.99",
-		HUB_PRODUCT + ":intro": "$2.99", HUB_PRODUCT + ":trial_days": 7}
+# const FALLBACK_PRICES := {"game": "$1.00", HUB_PRODUCT: "$4.99",
+# 		HUB_PRODUCT + ":intro": "$2.99", HUB_PRODUCT + ":trial_days": 7}
+const FALLBACK_PRICES := {"game": "$1.00", HUB_PRODUCT: "$1.99",
+		HUB_PRODUCT + ":intro": "", HUB_PRODUCT + ":trial_days": 15}   # owner 2026-12-15
 const INTRO_MONTHS := 3
 const SUBSCRIPTIONS_URL := "https://play.google.com/store/account/subscriptions?sku=%s&package=%s"
 const PACKAGE := Config.PLAY_PACKAGE
@@ -317,7 +320,7 @@ func price(product_id: String) -> String:
 		return str(FALLBACK_PRICES[product_id])
 	return str(FALLBACK_PRICES.game)
 
-## "7 days free, then $2.99/month for 3 months, then $4.99/month" -- from the
+## "15 days free, then $1.99/month" (an intro price, if Play reports one, goes in between) -- from the
 ## offer Play reports, or the planned one until it answers.
 func subscription_terms() -> String:
 	var parts: Array = []

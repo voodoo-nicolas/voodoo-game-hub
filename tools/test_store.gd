@@ -113,12 +113,12 @@ func _live_autoload() -> void:
 	catalog.store_config = {"enabled": true, "trial_days": 3, "promos": true}
 	ok(store.enabled(), "manifest switch")
 	ok(store.game_count() >= 100, "game count from the catalog")
-	# Since 2026-11-19: every game $1/month, hub $4.99 (docs/BILLING.md).
-	ok(store.price(store.game_product("chess")) == "$1.00" and store.price(store.HUB_PRODUCT) == "$4.99", "fallback prices")
+	# Since 2026-11-19: every game $1/month; hub $1.99 with a 15-day trial since 2026-12-15 (docs/BILLING.md).
+	ok(store.price(store.game_product("chess")) == "$1.00" and store.price(store.HUB_PRODUCT) == "$1.99", "fallback prices")
 	ok(store.game_product("voodoo_iq") == "game_voodoo_iq_monthly" and store.game_of("game_voodoo_iq_monthly") == "voodoo_iq"
 			and store.game_of("hub_monthly") == "", "product ids")
 	ok(store.trial_end_text(3) != "", "trial end date")
-	ok(store.subscription_terms() == "7 days free, then $2.99/month for 3 months, then $4.99/month", "subscription terms: " + store.subscription_terms())
+	ok(store.subscription_terms() == "15 days free, then $1.99/month", "subscription terms: " + store.subscription_terms())
 
 	# server_now never runs behind the server's last answer.
 	var saved_status: Dictionary = store.status
