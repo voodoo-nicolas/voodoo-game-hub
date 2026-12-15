@@ -44,5 +44,8 @@ under the title, in the empty portion of the image").
 Screen shapes checked 2026-12-14: 16:9 (contact sheet, text 1.0 and 1.4), 20:9, 3.2:1, 16:10, 4:3. Narrower
 than the picture keeps its right side (the skeleton); wider centres it and fades its edges into black.
 
+## Thread (owner 2026-12-15)
+The bouncing skull is removed on every screen; the thread is now a slow smoky haze low across every backdrop (and real fog in the CAMPAIGN cemetery). The CAMPAIGN path is a cemetery: one plot (mound + baked aged headstone) per mission.
+
 ## Art requests
 None now. Owner art: `landing_bg.webp` (Landing), hub tile / hero from the owner's thumbnail.

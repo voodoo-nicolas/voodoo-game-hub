@@ -21,7 +21,7 @@ const HOW := [
 	"Soul Swap: tap a spot and press 🔥 to appear there. Coffin Plank: ⟳ turns it; tap where the wooden beam goes (near you), then press 🔥.",
 	"Blasts dig craters, throw skeletons and hurt the closer they are. Stone resists blasts. The sea at the bottom finishes any skeleton at once.",
 	"From turn 31 the sea rises a little between turns, so the match always ends.",
-	"Campaign: 12 missions, each on its own map with the weapons it hands out (new ones are shown before the fight). Win to open the next one. Stars: 3 if no skeleton of yours fell, 2 if at least half came home, 1 for any win.",
+	"Campaign: 17 missions across the maps, each with the weapons it hands out (new ones are shown before the fight); some have a goal of their own, shown at the top. Win to open the next one. Stars: 3 if no skeleton of yours fell, 2 if at least half came home, 1 for any win.",
 	"vs Computer: you are the Bone Brigade. 2 Players: take turns on one phone. Drag the world to look around, pinch to zoom.",
 	"Crates: now and then a crate drifts down between turns. Walk a skeleton into it: a green cross heals 25, a gold skull gives your crew one more of a limited weapon. A blast breaks crates, and a weapon crate goes off.",
 	"Fossil skulls: every map hides two fossils in the ground, each skull glowing faintly purple. Break a skull with a blast, a Rib Rifle shot or the Shovel and the crew whose turn it is gets 2 more of a limited weapon.",
@@ -50,6 +50,7 @@ const ACHIEVEMENTS := [
 	{"id": "flawless5", "icon": "🦴", "title": "Not a Bone Lost", "desc": "Win 5 missions without losing a skeleton", "key": "Flawless missions", "at": 5},
 	{"id": "stars36", "icon": "⭐", "title": "Night Watch", "desc": "Earn 36 campaign stars", "key": "Mission stars", "at": 36},
 	# M4 (2026-12-15): missions 13-15 (ids above kept: they are save keys; texts changed from "all 12" / "all 36")
-	{"id": "m15", "icon": "🌅", "title": "Dawn", "desc": "Win all 15 missions", "key": "Missions won", "at": 15},
-	{"id": "stars45", "icon": "🌟", "title": "Bone Perfect", "desc": "Earn all 45 campaign stars", "key": "Mission stars", "at": 45},
+	# after pack v6: 17 missions / 51 stars; texts changed from "all 15" / "all 45" (no new badge: 975 of the 1000-point cap)
+	{"id": "m15", "icon": "🌅", "title": "Dawn", "desc": "Win 15 missions", "key": "Missions won", "at": 15},
+	{"id": "stars45", "icon": "🌟", "title": "Bone Perfect", "desc": "Earn 45 campaign stars", "key": "Mission stars", "at": 45},
 ]

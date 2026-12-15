@@ -13,6 +13,8 @@ extends RefCounted
 ## M3 (2026-12-14): on apps with online tables the fourth BATTLE door is FRIENDS (four skulls in the crew
 ## colours), opening FRIENDS: SAME PHONE (2 players) / FREE FOR ALL / TEAM UP / JOIN (online_host / online_join).
 ## Thread: a little skull bounces across each slide as it opens.
+## Owner 2026-12-15: "remove that [the bouncing skull] ... add in that smokey haze fog that moves around,
+## that's enough of an animation": the thread now draws nothing; every backdrop carries a slow low haze.
 ## Flagship pass (M4, 2026-12-15): a BATTLE door opens MAP (the battlefield, one map at a time drawn as the
 ## game shows it: swipe or ◀ ▶, START; the choice is remembered and leaves ⚙ Options); the kit's Records /
 ## Options / How to Play cards sit on the owner's picture, dimmed.
@@ -30,7 +32,7 @@ const LEVEL_KEYS := ["cpu1", "cpu2", "cpu3", "2p"]
 const Campaign = preload("res://scripts/games/death/death_campaign.gd")
 const Eng = preload("res://scripts/games/death/death_engine.gd")   # (the MAPS list only)
 const THUMBS := "res://games/death/maps/thumbs/%s.webp"           # tools/death_map_thumbs.gd
-const STEP := 190.0                                  # grave spacing on the CAMPAIGN path
+const STEP := 240.0                                  # plot spacing on the CAMPAIGN cemetery (was 190 before the baked stones)
 ## Where things sit in the picture (fractions of landing_bg.webp, measured from its pixels):
 const TITLE_BOX := Rect2(0.32, 0.015, 0.345, 0.215)   # the painted "Death"
 const MENU_X := Vector2(0.04, 0.6)                    # the empty smoke left of the skeleton
@@ -501,13 +503,14 @@ class Art extends Control:
 		resized.connect(queue_redraw)
 
 	func _restart() -> void:
-		t = 0.0
+		if not kind.begins_with("bg_"):   # the haze keeps drifting, no jump when a screen comes back
+			t = 0.0
 		queue_redraw()
 
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
-		if kind == "thread" and t < 2.2 or kind.begins_with("d"):
+		if kind.begins_with("d") or kind.begins_with("bg_"):   # doors breathe, backdrops' haze drifts
 			t += delta
 			queue_redraw()
 
@@ -528,9 +531,40 @@ class Art extends Control:
 		elif kind == "bg_records":
 			_records(s)
 		elif kind == "thread":
-			_thread(s)
+			pass   # was _thread(s), the bouncing skull (owner 2026-12-15: removed)
 		else:
 			_door(s, int(kind.substr(1)))
+		if kind.begins_with("bg_"):
+			_haze(s, 0.55 if kind in ["bg_card", "bg_records"] else 1.0)
+
+	## A smoky haze drifting slowly along the lower half of every menu screen (owner 2026-12-15).
+	## Soft blobs from one small texture: ~8 cheap draws a frame.
+	func _haze(s: Vector2, strength: float) -> void:
+		var span := s.x * 1.8
+		for q in 8:
+			var h := fposmod(sin(float(q) * 12.9898 + 1.7) * 43758.5453, 1.0)
+			var h2 := fposmod(sin(float(q) * 78.233 + 0.3) * 12345.678, 1.0)
+			var w := s.x * (0.45 + 0.4 * h2)
+			var x := fposmod(h * span + t * (7.0 + 8.0 * h2), span) - s.x * 0.4
+			var y := s.y * (0.62 + 0.3 * h) + sin(t * 0.21 + q * 1.9) * s.y * 0.025
+			var a := (0.11 + 0.07 * h2) * strength * (0.75 + 0.25 * sin(t * 0.33 + q * 2.3))
+			draw_texture_rect(_haze_tex(), Rect2(x - w / 2.0, y - s.y * 0.09, w, s.y * 0.18), false, Color(0.78, 0.76, 0.86, a))
+
+	static var _soft: Texture2D = null
+	static func _haze_tex() -> Texture2D:
+		if _soft == null:
+			var gr := Gradient.new()
+			gr.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+			gr.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.4), Color(1, 1, 1, 0)])
+			var gt := GradientTexture2D.new()
+			gt.gradient = gr
+			gt.fill = GradientTexture2D.FILL_RADIAL
+			gt.fill_from = Vector2(0.5, 0.5)
+			gt.fill_to = Vector2(1.0, 0.5)
+			gt.width = 128
+			gt.height = 128
+			_soft = gt
+		return _soft
 
 	func _landing(s: Vector2) -> void:
 		draw_rect(Rect2(Vector2.ZERO, s), Color.BLACK)
@@ -829,15 +863,34 @@ class MapPick extends Control:
 ## The CAMPAIGN path: one grave per mission along a winding path. Won graves carry their stars, the next
 ## one glows (green eyes on its skull), locked ones are dark and chained. A tap (not a drag) on an open
 ## grave plays that mission.
+## CAMPAIGN as a cemetery at night (owner 2026-12-15: "like a cemetery ... you moving from one plot to the
+## next"; "wrought iron fences, old lamp posts, dark and gloomy"; "a misty fog low to the ground, creeping
+## along slowly"). Every mission is a plot: a dirt mound and an aged headstone baked from the Kenney
+## Graveyard Kit (games/death/cemetery, tools/death_graves_bake.py) with the number carved in its face.
+## Back to front: the far fence row with lamp posts, pines and crypts (slower parallax), fog, scenery
+## between the plots, the gravel path, the plots, fog over their feet. The little skull hops from the
+## last plot won to the next one each time the screen opens. Without the atlas (an old pack's files) it
+## falls back to plain drawn stones.
 class GravePath extends Control:
+	const CEM_TEX := "res://games/death/cemetery/cemetery.png"
+	const CEM_JSON := "res://games/death/cemetery/cemetery.json"
+	const FACE_STONES := ["stone_round", "stone_bevel", "stone_roof", "stone_deco", "stone_wide",
+			"stone_round_b", "stone_bevel_b", "stone_cross", "stone_roof_b", "stone_deco_b"]
+	const BETWEEN := ["stone_cross_l", "stone_broken", "urn", "cross_wood", "stone_wide", "debris", "rocks",
+			"stone_cross_l", "lantern", "obelisk", "shovel", "border"]
+	const FAR := ["pine", "crypt", "obelisk", "pine_b", "stone_cross_l", "wall", "pine", "stone_cross"]
 	var kit
 	var cb: Callable
 	var prog := {}
 	var cur := 0
 	var t := 0.0
+	var hop_t := 1.0            # 0..1 while the skull hops from the plot before to the current one
 	var _down := Vector2.ZERO
 	var _pressed := false
 	var _disc: Texture2D = null
+	var _fog: Texture2D = null
+	var atlas: Texture2D = null
+	var spr := {}
 	var _tri_pts := PackedVector2Array()   # every star of the path, drawn in one triangle batch
 	var _tri_cols := PackedColorArray()
 
@@ -845,18 +898,33 @@ class GravePath extends Control:
 		kit = p_kit
 		cb = p_cb
 		mouse_filter = Control.MOUSE_FILTER_PASS
+		if ResourceLoader.exists(CEM_TEX) and FileAccess.file_exists(CEM_JSON):
+			var d = JSON.parse_string(FileAccess.get_file_as_string(CEM_JSON))
+			if d is Dictionary and d.get("sprites") is Dictionary:
+				atlas = load(CEM_TEX)
+				spr = d["sprites"]
 
 	func rebuild(p: Dictionary, next_i: int) -> void:
 		prog = p
 		cur = next_i
+		hop_t = 1.0   # owner 2026-12-15: no bouncing; the skull just sits on the next plot
 		queue_redraw()
 
+	## Scale of the scenery: the path band's height against the 1280x720 layout it was drawn for.
+	func k() -> float:
+		return clampf(size.y / 460.0, 0.6, 1.6)
+
 	func node_pos(i: int) -> Vector2:
-		return Vector2(130.0 + STEP * float(i), size.y * 0.56 + sin(float(i) * 0.9) * size.y * 0.14)
+		return Vector2(150.0 + STEP * float(i), size.y * 0.64 + sin(float(i) * 0.9) * size.y * 0.07)
+
+	func stone_of(i: int) -> String:
+		return FACE_STONES[(i * 5 + 1) % FACE_STONES.size()]
 
 	func _process(delta: float) -> void:
 		if is_visible_in_tree():
 			t += delta
+			if hop_t < 1.0:
+				hop_t = minf(1.0, hop_t + delta / 1.6)
 			queue_redraw()
 
 	func _gui_input(event: InputEvent) -> void:
@@ -870,7 +938,7 @@ class GravePath extends Control:
 			if event.position.distance_to(_down) > 14.0:
 				return   # a drag scrolled the path
 			for i in Campaign.count():
-				var r := Rect2(node_pos(i) + Vector2(-60, -110), Vector2(120, 150))
+				var r := Rect2(node_pos(i) + Vector2(-80, -170) * k(), Vector2(160, 230) * k())
 				if r.has_point(event.position) and Campaign.is_open(prog, i):
 					cb.call(i)
 					return
@@ -879,21 +947,33 @@ class GravePath extends Control:
 	## (each draw_circle is its own GPU buffer, 60-110 us; CLAUDE.md draw-cost gotcha).
 	func disc() -> Texture2D:
 		if _disc == null:
-			var gr := Gradient.new()
-			gr.offsets = PackedFloat32Array([0.0, 0.94, 1.0])
-			gr.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
-			var gt := GradientTexture2D.new()
-			gt.gradient = gr
-			gt.fill = GradientTexture2D.FILL_RADIAL
-			gt.fill_from = Vector2(0.5, 0.5)
-			gt.fill_to = Vector2(1.0, 0.5)
-			gt.width = 128
-			gt.height = 128
-			_disc = gt
+			_disc = _radial(PackedFloat32Array([0.0, 0.94, 1.0]), PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)]))
 		return _disc
+
+	## A very soft blob for the fog and the lamp glows.
+	func fog() -> Texture2D:
+		if _fog == null:
+			_fog = _radial(PackedFloat32Array([0.0, 0.45, 1.0]), PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)]))
+		return _fog
+
+	func _radial(offs: PackedFloat32Array, cols: PackedColorArray) -> Texture2D:
+		var gr := Gradient.new()
+		gr.offsets = offs
+		gr.colors = cols
+		var gt := GradientTexture2D.new()
+		gt.gradient = gr
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 128
+		gt.height = 128
+		return gt
 
 	func _circle(c: Vector2, r: float, col: Color) -> void:
 		draw_texture_rect(disc(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+	func _blob(c: Vector2, w: float, h: float, col: Color) -> void:
+		draw_texture_rect(fog(), Rect2(c - Vector2(w, h) / 2.0, Vector2(w, h)), false, col)
 
 	func _star(c: Vector2, r: float, col: Color) -> void:
 		var tips := []
@@ -903,42 +983,222 @@ class GravePath extends Control:
 			_tri_pts.append_array(PackedVector2Array([c, tips[j], tips[(j + 1) % 10]]))
 			_tri_cols.append_array(PackedColorArray([col, col, col]))
 
+	## One baked sprite, its foot on `foot`, scaled; returns its rect on screen (for the face / top).
+	func _spr(name_: String, foot: Vector2, sc: float, mod: Color, flip := false) -> Rect2:
+		var d = spr.get(name_)
+		if d == null or atlas == null:
+			return Rect2()
+		var r: Array = d["rect"]
+		var src := Rect2(r[0], r[1], r[2], r[3])
+		var f := Vector2(d["foot"][0], d["foot"][1])
+		draw_set_transform(foot, 0.0, Vector2(-sc if flip else sc, sc))
+		draw_texture_rect_region(atlas, Rect2(-f, src.size), src, mod)
+		draw_set_transform(Vector2.ZERO)
+		return Rect2(foot - f * sc, src.size * sc)
+
+	func _hash(i: int) -> float:
+		return fposmod(sin(float(i) * 12.9898 + 4.1) * 43758.5453, 1.0)
+
 	func _draw() -> void:
 		var n := Campaign.count()
+		var kk := k()
+		var sx := 0.0
+		var vw := size.x
+		var sc_parent := get_parent() as ScrollContainer
+		if sc_parent != null:
+			sx = float(sc_parent.scroll_horizontal)
+			vw = sc_parent.size.x
+		var x0 := sx - 200.0 * kk
+		var x1 := sx + vw + 200.0 * kk
 		_tri_pts = PackedVector2Array()
 		_tri_cols = PackedColorArray()
+		var horizon := size.y * 0.34
+		# the ground: dark earth darkening towards the viewer, a mist line on the horizon
+		for j in 10:
+			var f := float(j) / 10.0
+			draw_rect(Rect2(x0, horizon + (size.y - horizon) * f, x1 - x0, (size.y - horizon) / 10.0 + 1.0),
+					Color("1c1824").lerp(Color("0b090f"), f))
+		if atlas != null:
+			_far_row(horizon, sx, x0, x1, kk)
+			_fog_layer(horizon + 18.0 * kk, sx, vw, kk, 0, 0.17)
+			_between(n, kk, x0, x1)
+		# the gravel path between the plots
 		var pts := PackedVector2Array()
 		for i in n:
-			pts.append(node_pos(i) + Vector2(0, 30))
+			pts.append(node_pos(i) + Vector2(0, 26) * kk)
 		var smooth := PackedVector2Array()
 		for i in range(n - 1):
-			for k in 8:
-				var f := float(k) / 8.0
+			for q in 8:
+				var f := float(q) / 8.0
 				smooth.append(Vector2(lerpf(pts[i].x, pts[i + 1].x, f), lerpf(pts[i].y, pts[i + 1].y, f * f * (3.0 - 2.0 * f))))
 		smooth.append(pts[n - 1])
-		draw_polyline(smooth, Color(0.05, 0.03, 0.05, 0.9), 34.0)
-		draw_polyline(smooth, Color("3a2a22"), 24.0)
+		draw_polyline(smooth, Color(0.03, 0.02, 0.03, 0.9), 40.0 * kk)
+		draw_polyline(smooth, Color("2e2a2c"), 30.0 * kk)
 		var walked := mini(smooth.size(), cur * 8 + 1)
 		if walked > 1:
-			draw_polyline(smooth.slice(0, walked), Color("6a5440"), 12.0)
+			draw_polyline(smooth.slice(0, walked), Color("4a4440"), 14.0 * kk)
 		var font := get_theme_default_font()
 		for i in n:
-			_grave(font, i, node_pos(i))
+			if node_pos(i).x > x0 - STEP and node_pos(i).x < x1 + STEP:
+				if atlas != null:
+					_plot(font, i, node_pos(i), kk)
+				else:
+					_grave(font, i, node_pos(i))
+		if atlas != null:
+			_fog_layer(size.y * 0.66, sx, vw, kk, 1, 0.2)
+		_hop_skull(kk)
 		if not _tri_pts.is_empty():
 			var idx := PackedInt32Array()
-			for k in _tri_pts.size():
-				idx.append(k)
+			for q in _tri_pts.size():
+				idx.append(q)
 			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, _tri_pts, _tri_cols)
+		for i in n:   # names last: over the fog
+			if node_pos(i).x > x0 - STEP and node_pos(i).x < x1 + STEP:
+				_name(font, i, node_pos(i), kk)
 
-	func _grave(font: Font, i: int, p: Vector2) -> void:
+	## The far row: a wrought iron fence all along, lamp posts glowing, pines, crypts and tall stones
+	## behind it; drawn at 45% of the scroll speed, so it slides by slower than the plots.
+	func _far_row(horizon: float, sx: float, x0: float, x1: float, kk: float) -> void:
+		var par := sx * 0.55            # how far the row lags behind the path
+		var seg := 132.0 * kk           # one fence panel at this scale
+		var j0 := int(floor((x0 - par) / seg)) - 1
+		var j1 := int(ceil((x1 - par) / seg)) + 1
+		var dim := Color(0.34, 0.34, 0.46)
+		for j in range(j0, j1):   # behind the fence
+			var h := _hash(j)
+			if h < 0.45:
+				var nm: String = FAR[int(h * 100.0) % FAR.size()]
+				var big := 0.5 if nm.begins_with("pine") or nm == "crypt" or nm == "wall" else 0.42
+				_spr(nm, Vector2(par + j * seg + seg * 0.5, horizon - 4.0 * kk), big * kk, dim.darkened(0.25), h < 0.2)
+		for j in range(j0, j1):   # the fence and its lamps
+			var p := Vector2(par + j * seg, horizon + 6.0 * kk)
+			_spr("fence_broken" if _hash(j + 50) < 0.2 else "fence", p + Vector2(seg * 0.5, 0), 0.46 * kk, dim)
+			if posmod(j, 4) == 0:
+				var r := _spr("lamp", p, 0.5 * kk, dim)
+				var top := r.position + Vector2(r.size.x * 0.62, r.size.y * 0.12)
+				var fl := 0.85 + 0.15 * sin(t * 7.0 + j) * sin(t * 2.3 + j * 1.7)
+				_blob(top, 120.0 * kk, 120.0 * kk, Color(1.0, 0.72, 0.35, 0.22 * fl))
+				_blob(top, 26.0 * kk, 26.0 * kk, Color(1.0, 0.85, 0.55, 0.85 * fl))
+
+	## Old stones, urns, crosses between the plots, behind the path.
+	func _between(n: int, kk: float, x0: float, x1: float) -> void:
+		for i in range(-1, n + 1):
+			var a := node_pos(clampi(i, 0, n - 1)) + Vector2(STEP * (0.5 if i < n else -0.5), 0)
+			if i < 0:
+				a = node_pos(0) - Vector2(STEP * 0.5, 0)
+			if a.x < x0 or a.x > x1:
+				continue
+			for q in 2:
+				var h := _hash(i * 7 + q * 31 + 3)
+				var nm: String = BETWEEN[int(h * 1000.0) % BETWEEN.size()]
+				var p := a + Vector2((q - 0.5) * STEP * 0.38 + (h - 0.5) * 20.0, -size.y * (0.1 + 0.05 * q) - 6.0)
+				var sc := (0.32 + 0.06 * q) * kk
+				_spr(nm, p, sc, Color(0.5, 0.5, 0.6).darkened(0.12 * q), h < 0.5)
+
+	## Fog drifting slowly to the right along the ground; layer 1 lies over the feet of the plots.
+	func _fog_layer(y: float, sx: float, vw: float, kk: float, layer: int, alpha: float) -> void:
+		var span := vw + 900.0 * kk
+		var cnt := 9
+		for q in cnt:
+			var h := _hash(q * 13 + layer * 101)
+			var speed := (9.0 + 9.0 * h) * (1.0 if layer == 0 else 1.4)
+			var x := sx - 450.0 * kk + fposmod(h * span + t * speed, span)
+			var yy := y + sin(t * 0.25 + q * 1.3) * 6.0 * kk + (h - 0.5) * 30.0 * kk
+			var w := (380.0 + 300.0 * _hash(q + 7)) * kk
+			var a := alpha * (0.7 + 0.3 * sin(t * 0.4 + q * 2.1))
+			_blob(Vector2(x, yy), w, w * 0.16, Color(0.72, 0.74, 0.86, a))
+
+	## One mission's plot: the mound, the headstone (number carved in its face, stars under it),
+	## candles and a glow at the next one, chains on locked ones.
+	func _plot(font: Font, i: int, p: Vector2, kk: float) -> void:
 		var open := Campaign.is_open(prog, i)
 		var st := Campaign.stars(prog, i)
 		var now := i == cur
-		var stone := Color("8a8a98") if open else Color("3a3a44")
 		if now:
 			var pulse := 0.5 + 0.5 * sin(t * 3.0)
-			_circle(p + Vector2(0, -40), 74.0, Color(0.5, 1.0, 0.4, 0.10 + 0.08 * pulse))
-		# a headstone: rounded top, darker rim, a mound in front
+			_blob(p + Vector2(0, -70) * kk, 260.0 * kk, 260.0 * kk, Color(0.45, 1.0, 0.4, 0.10 + 0.06 * pulse))
+		var nm := stone_of(i)
+		var tint := Color(0.72, 0.72, 0.84) if open else Color(0.32, 0.32, 0.4)
+		if now:
+			tint = Color(0.86, 0.88, 0.95)
+		var stone := _spr(nm, p, 0.62 * kk, tint, _hash(i + 900) < 0.5 and not nm.ends_with("_b"))
+		# the mound in front: a dark earth heap with a lighter rim
+		_blob(p + Vector2(0, 22) * kk, 150.0 * kk, 46.0 * kk, Color(0.0, 0.0, 0.0, 0.55))
+		draw_texture_rect(disc(), Rect2(p + Vector2(-62, 4) * kk, Vector2(124, 34) * kk), false, Color("241a16"))
+		draw_texture_rect(disc(), Rect2(p + Vector2(-54, 4) * kk, Vector2(108, 16) * kk), false, Color("3a2c22"))
+		var d: Dictionary = spr.get(nm, {})
+		if d.has("face") and stone.size != Vector2.ZERO:
+			var fb: Array = d["face"]
+			var sc := 0.62 * kk
+			var flip := _hash(i + 900) < 0.5 and not nm.ends_with("_b")
+			var fx := float(fb[0]) * sc
+			if flip:   # mirrored: the face box mirrors round the foot
+				var r: Array = d["rect"]
+				fx = (float(r[2]) - float(fb[0]) - float(fb[2])) * sc
+			var face := Rect2(stone.position + Vector2(fx, float(fb[1]) * sc), Vector2(float(fb[2]), float(fb[3])) * sc)
+			var txt := str(i + 1)
+			var fs := int(clampf(face.size.y * 0.42, 14.0, 64.0))
+			var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var at := Vector2(face.get_center().x - w / 2.0, face.position.y + face.size.y * 0.5)
+			draw_string(font, at + Vector2(0, 1.5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.85, 0.85, 0.95, 0.22))
+			draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.07, 0.06, 0.08, 0.9) if open else Color(0.05, 0.05, 0.06, 0.8))
+			var sr := clampf(face.size.x * 0.11, 6.0, 12.0)
+			for q in 3:   # stars carved under the number, gold once earned
+				var c := Vector2(face.get_center().x + (q - 1) * sr * 2.3, face.position.y + face.size.y * 0.76)
+				_star(c, sr, Color(1.0, 0.8, 0.25) if q < st else Color(0.12, 0.11, 0.13, 0.75))
+			if not open:   # chains across a locked stone
+				draw_line(face.position, face.end, Color(0.42, 0.42, 0.48, 0.85), 4.0 * kk)
+				draw_line(Vector2(face.end.x, face.position.y), Vector2(face.position.x, face.end.y), Color(0.42, 0.42, 0.48, 0.85), 4.0 * kk)
+		if now and atlas != null:   # candles by the next plot, flickering
+			var cp := p + Vector2(64, 30) * kk
+			var r2 := _spr("candles", cp, 0.36 * kk, Color(0.55, 0.5, 0.5))
+			for q in 3:
+				var fl := 0.8 + 0.2 * sin(t * (9.0 + q) + q * 2.0)
+				var fp := r2.position + Vector2(r2.size.x * (0.22 + 0.3 * q), r2.size.y * (0.05 + 0.18 * float(q % 2)))
+				_blob(fp, 70.0 * kk, 70.0 * kk, Color(1.0, 0.7, 0.3, 0.16 * fl))
+				_blob(fp, 9.0 * kk * fl, 14.0 * kk * fl, Color(1.0, 0.9, 0.6, 0.95))
+
+	func _name(font: Font, i: int, p: Vector2, kk: float) -> void:
+		var open := Campaign.is_open(prog, i)
+		var nm := str(kit.tr(Campaign.mission(i)["name"]))
+		var nfs := int(20 * clampf(kk, 0.8, 1.2))
+		while nfs > 12 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > STEP - 16.0:
+			nfs -= 1
+		var nw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
+		var at := p + Vector2(-nw / 2.0, 64.0 * kk)
+		draw_string_outline(font, at, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 6, Color(0, 0, 0, 0.9))
+		draw_string(font, at, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, BONE if open else Color(0.6, 0.58, 0.6))
+
+	## Where the little skull sits on plot i: on top of its headstone.
+	func _skull_at(i: int, kk: float) -> Vector2:
+		var p := node_pos(i)
+		var d: Dictionary = spr.get(stone_of(i), {})
+		if d.has("top") and d.has("foot"):
+			return p - Vector2(0, (float(d["foot"][1]) - float(d["top"][1])) * 0.62 * kk + 14.0 * kk)
+		return p + Vector2(0, -122)
+
+	## The skull on the next plot (it used to hop over from the plot before; owner: no bouncing).
+	func _hop_skull(kk: float) -> void:
+		if cur < 0 or cur >= Campaign.count():
+			return
+		var sc := _skull_at(cur, kk)
+		if hop_t < 1.0 and cur > 0:
+			var a := _skull_at(cur - 1, kk)
+			var e := hop_t * hop_t * (3.0 - 2.0 * hop_t)
+			var hops := 3.0
+			var ph := fposmod(e * hops, 1.0)
+			sc = a.lerp(sc, e) - Vector2(0, sin(ph * PI) * 36.0 * kk)
+		var r := 15.0 * kk
+		_circle(sc, r, BONE)
+		for sxx in [-1.0, 1.0]:
+			_circle(sc + Vector2(sxx * 6.0, 1.0) * kk, 4.0 * kk, Color("1a0d0d"))
+			_circle(sc + Vector2(sxx * 6.0, 1.0) * kk, (2.0 + sin(t * 4.0)) * kk, Color(0.5, 1.0, 0.4))
+
+	## Fallback without the baked art: the old drawn headstone.
+	func _grave(font: Font, i: int, p: Vector2) -> void:
+		var open := Campaign.is_open(prog, i)
+		var st := Campaign.stars(prog, i)
+		var stone := Color("8a8a98") if open else Color("3a3a44")
 		_circle(p + Vector2(0, 28), 52.0, Color("2a1d18"))
 		draw_rect(Rect2(p.x - 46, p.y - 70, 92, 98), stone.darkened(0.35))
 		_circle(p + Vector2(0, -70), 46.0, stone.darkened(0.35))
@@ -949,23 +1209,8 @@ class GravePath extends Control:
 		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(font, p + Vector2(-w / 2.0, -42), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 				Color("1e1418") if open else Color(0.1, 0.1, 0.12))
-		if now:   # a little skull on top of the next grave, eyes glowing
-			var sc := p + Vector2(0, -122)
-			_circle(sc, 15.0, BONE)
-			for sx in [-1.0, 1.0]:
-				_circle(sc + Vector2(sx * 6.0, 1.0), 4.0, Color("1a0d0d"))
-				_circle(sc + Vector2(sx * 6.0, 1.0), 2.0 + sin(t * 4.0), Color(0.5, 1.0, 0.4))
-		if not open:   # chains across a locked grave
+		if not open:
 			draw_line(p + Vector2(-44, -60), p + Vector2(44, 10), Color(0.5, 0.5, 0.55, 0.8), 4.0)
 			draw_line(p + Vector2(44, -60), p + Vector2(-44, 10), Color(0.5, 0.5, 0.55, 0.8), 4.0)
-		for k in 3:   # stars under the number
-			var c := p + Vector2((k - 1) * 24.0, -6.0)
-			_star(c, 10.0, Color(1.0, 0.8, 0.25) if k < st else Color(0.2, 0.18, 0.2, 0.7))
-		var nm := str(kit.tr(Campaign.mission(i)["name"]))
-		var nfs := 20
-		while nfs > 12 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > STEP - 16.0:
-			nfs -= 1
-		var nw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
-		draw_string_outline(font, p + Vector2(-nw / 2.0, 72), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 6, Color(0, 0, 0, 0.9))
-		draw_string(font, p + Vector2(-nw / 2.0, 72), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs,
-				BONE if open else Color(0.6, 0.58, 0.6))
+		for q in 3:
+			_star(p + Vector2((q - 1) * 24.0, -6.0), 10.0, Color(1.0, 0.8, 0.25) if q < st else Color(0.2, 0.18, 0.2, 0.7))

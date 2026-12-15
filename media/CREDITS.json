@@ -11786,6 +11786,28 @@
    "processed_by": "tools/death_maps.py"
   },
   {
+   "file": "games/death/cemetery/cemetery.png",
+   "what": "DEATH campaign cemetery: aged headstones, mounds, wrought iron fence, lamp posts, pines, crypt, urns, candles (one atlas)",
+   "source": "Kenney Graveyard Kit 5.0 models (owner's library D:/dev/3d/kenney/graveyard-kit), repainted, aged and rendered by tools/death_graves_bake.gd + .py (cracks, ivy, grass drawn in code)",
+   "author": "Kenney Vleugels (Kenney.nl); bake by Viral",
+   "licence": "CC0",
+   "proof": "media/licenses/models/kenney_graveyard_kit_CC0.txt",
+   "url": "https://kenney.nl/assets/graveyard-kit",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_graves_bake.py"
+  },
+  {
+   "file": "games/death/cemetery/cemetery.json",
+   "what": "DEATH campaign cemetery: where each sprite sits in the atlas, its foot and its carved face",
+   "source": "Kenney Graveyard Kit 5.0 models (owner's library D:/dev/3d/kenney/graveyard-kit), repainted, aged and rendered by tools/death_graves_bake.gd + .py (cracks, ivy, grass drawn in code)",
+   "author": "Kenney Vleugels (Kenney.nl); bake by Viral",
+   "licence": "CC0",
+   "proof": "media/licenses/models/kenney_graveyard_kit_CC0.txt",
+   "url": "https://kenney.nl/assets/graveyard-kit",
+   "date": "2026-12-15",
+   "processed_by": "tools/death_graves_bake.py"
+  },
+  {
    "file": "games/death/maps/thumbs/bone_hill.webp",
    "what": "DEATH menu picture of the map Bone Hill (the game's own render)",
    "source": "Rendered from games/death/maps by tools/death_map_thumbs.gd",

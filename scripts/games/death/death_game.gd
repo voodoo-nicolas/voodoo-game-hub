@@ -26,7 +26,7 @@ extends Control
 ## Coffin Plank): tap the world to put the marker, then 🔥. On the Chain
 ## Hook: ◀ ▶ swing, ▲ ▼ climb, 🔥 or ⤴ lets go. Bat Wings: ▲ flaps, ◀ ▶
 ## steer, 🔥 folds them. ⟳ tilts the plank (PC: R).
-## M2 (2026-12-14): the campaign (death_campaign.gd): 12 missions on six maps,
+## M2 (2026-12-14): the campaign (death_campaign.gd): 12 missions on six maps (17 on eight after pack v6),
 ## each hands out its weapons and opens on a card naming the new ones; 1-3 stars
 ## for the skeletons you bring home; progress in user://death_campaign.json,
 ## mirrored to the account (CloudSave). Landing: PLAY / CAMPAIGN / BATTLE.
@@ -982,7 +982,8 @@ func _on_event(ev: Dictionary) -> void:
 		"goal":   # M4 mission goals
 			if started:
 				banner.text = tr({"vip_lost": "The Bellkeeper has fallen!", "time_up": "Out of turns!",
-						"held": "You held on!"}.get(ev["k"], ""))
+						"held": "You held on!", "relics_won": "Both skulls are yours!",
+						"relics_lost": "They broke a fossil skull first!"}.get(ev["k"], ""))
 				banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
 				banner_t = 2.4
 		"crate_land", "crate_break":
@@ -1523,6 +1524,8 @@ func _goal_line() -> String:
 			return tr("Last turn to win!") if n <= 1 else tr("Win within %d of your turns") % n
 		"survive":
 			return tr("Hold on: this is the last turn") if n <= 1 else tr("Hold on for %d of your turns") % n
+		"relics":   # after pack v6
+			return tr("Fossil skulls broken: %d of %d") % [engine.relics_got(), int(engine.goal.get("n", 2))]
 	return ""
 
 ## One line under the top bar telling what the current weapon or tool wants.
