@@ -20,7 +20,7 @@ under the title, in the empty portion of the image").
 | Landing → vs Computer → 🤖 Easy / Normal / Hard | start vs the computer | Landing BATTLE → four doors (EASY / NORMAL / HARD) → MAP → START (flagship 2026-12-15) |
 | Landing → Multiplayer → 👥 2 Players | two players, one phone | Landing BATTLE → 2 PLAYERS door → MAP → START (M1: its own Landing button; apps with online tables: FRIENDS → SAME PHONE, straight in) |
 | (new, M3) online with friends | host / join a table | Landing BATTLE → FRIENDS door → FREE FOR ALL / TEAM UP (host: the shared table lobby, code + invites) / JOIN (the lobby's code entry); SAME PHONE = the old 2 PLAYERS |
-| Setup pickers: Map (7 since M2) | match setup | ~~⚙ OPTIONS, rows of 4~~ → MAP slide (flagship, 2026-12-15): a BATTLE door opens it; one map at a time, swipe / ◀ ▶ / tap a neighbour, START; card 0 = any map; remembered (also for the same-phone door on FRIENDS, online tables and PLAY) |
+| Setup pickers: Map (7 since M2; 9 with Ghost Ship + Catacombs, 2026-12-15) | match setup | ~~⚙ OPTIONS, rows of 4~~ → MAP slide (flagship, 2026-12-15): a BATTLE door opens it; one map at a time, swipe / ◀ ▶ / tap a neighbour, START; card 0 = any map; remembered (also for the same-phone door on FRIENDS, online tables and PLAY) |
 | Setup pickers: Skeletons per crew (2/3/4), Map (Random / Bone Hill / Twin Crypts) | match setup | ⚙ OPTIONS, the game's own section (remembered in `user://death_prefs.json`, used by every start); M4 adds Turn time and Crates there; the map is on the MAP slide |
 | Landing 🏆 / 🏅 / 📊 | records | Landing 🏆 RECORDS (one screen, three tabs) |
 | Landing ❓ How to Play | rules | first play, Pause ❓, Records |
@@ -35,10 +35,10 @@ under the title, in the empty portion of the image").
 |---|---|---|---|---|
 | Landing | painted title · PLAY · 2 secondary (CAMPAIGN, BATTLE) · 🏆 ⚙ · ← · footer | (painted "Death") | the whole picture, fitted to the height; menu in the empty smoke left of the skeleton | — |
 | BATTLE | 4 doors (the 4th is FRIENDS, four skulls in the crew colours, on apps with online tables): one / two / three skulls (green / amber / red eyes), a red and a blue skull for 2 PLAYERS | BATTLE | moved in on the skeleton's skull and grenade, darkened under the doors | a little skull bounces across |
-| FRIENDS (M3; apps with online tables only; replaces the 2 PLAYERS door so BATTLE keeps 4 choices) | 4 doors: a red and a blue skull (SAME PHONE), four skulls facing out (FREE FOR ALL), red + blue skulls against an amber-eyed one (TEAM UP), a skull over five code boxes (JOIN) | FRIENDS | as BATTLE | a little skull bounces across |
+| FRIENDS (M3; apps with online tables only; replaces the 2 PLAYERS door so BATTLE keeps 4 choices) | 4 doors: a red and a blue skull (SAME PHONE), four skulls facing out (FREE FOR ALL), red + blue skulls against an amber-eyed one (TEAM UP), a skull over five code boxes (JOIN) | FRIENDS | a battlefield: Twin Crypts as the game draws it, both crews standing on it, darkened under the doors (own backdrop since 2026-12-15; was BATTLE's) | a little skull bounces across |
 | MAP (flagship) | one decision: the map big in a red frame, its neighbours peeking, ◀ ▶, dots on its foot, START | the map's name (ANY MAP for card 0) | the same map blown up behind, dark | the skull hops under the picture |
 | CAMPAIGN (level select) | 12 graves on a winding path (number, stars, name; the next one glows with a skull on top, locked ones chained), ★ total | CAMPAIGN | a moonlit sky and graveyard hills drawn in code; horizontal scroll, the next grave centred on open | a little skull bounces across |
-| Records / Options / How to Play | kit cards, red accent | — | the owner's picture dimmed, black melting in from the left (flagship) | the bouncing skull, top-right |
+| Records / Options / How to Play | kit cards, red accent | — | the owner's picture dimmed, black melting in from the left (flagship); Records: the picture's lower right, a bit brighter since 2026-12-15 | the bouncing skull, top-right |
 | Pause | RESUME huge + Restart · Records · Options · Home, ❓ 📸 | PAUSED | live battle, dimmed | — |
 
 Screen shapes checked 2026-12-14: 16:9 (contact sheet, text 1.0 and 1.4), 20:9, 3.2:1, 16:10, 4:3. Narrower

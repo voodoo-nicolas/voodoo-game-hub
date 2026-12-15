@@ -504,8 +504,98 @@ def bell_tower() -> Map:
     return m
 
 
+# -- after pack v4 ------------------------------------------------------------
+def ghost_ship() -> Map:
+    """A wrecked ship lying in the bay between two small shores: a wooden hull
+    with an upper deck, a lower deck, hatches to drop through, a stern castle,
+    two masts with lookouts, holes to the sea; stepping rocks in the water."""
+    m = Map(7707)
+    xs = np.arange(W, dtype=float)
+    left = ridge_line(xs, m.rng, 780, [(200, 150, 130)], 30)
+    right = ridge_line(xs, m.rng, 770, [(1860, 160, 150)], 30)
+    m.land(left.astype(int), 0, 470)
+    m.land(right.astype(int), 1600, W)
+    m.ellipse(470, 900, 70, 170, solid=False)
+    m.ellipse(1600, 900, 70, 170, solid=False)
+    n = fbm(W, H, m.rng)
+    m.solid &= ~((n > 0.62) & (m.yy > 800) & ((m.xx < 480) | (m.xx > 1590)))
+    m.ellipse(545, 925, 42, 52, mat=STONE)                       # stepping rocks
+    m.ellipse(1535, 920, 46, 58, mat=STONE)
+    # the hull: raised bow on the left, deck at 650, stern castle on the right
+    m.poly([(540, 575), (625, 650), (1420, 650), (1500, 560), (1525, 560), (1470, 800), (1300, 965),
+            (760, 965), (600, 800)], mat=WOOD)
+    m.poly([(650, 672), (1400, 672), (1430, 700), (1285, 940), (775, 940), (640, 770)], solid=False)
+    m.rect(1300, 560, 1470, 652, mat=WOOD)                       # stern castle, hollow, a door each side
+    m.rect(1318, 578, 1452, 650, solid=False)
+    m.rect(1296, 600, 1320, 648, solid=False)
+    m.rect(1450, 600, 1474, 648, solid=False)
+    m.rect(1290, 548, 1480, 560, mat=WOOD)                        # its roof
+    m.rect(690, 800, 1370, 812, mat=WOOD)                         # lower deck
+    m.rect(1000, 800, 1050, 812, solid=False)                     # a gap in it
+    m.rect(880, 648, 935, 674, solid=False)                       # hatches in the upper deck
+    m.rect(1160, 648, 1215, 674, solid=False)
+    m.ellipse(700, 870, 34, 26, solid=False)                      # holes in the hull to the sea
+    m.ellipse(1340, 880, 30, 24, solid=False)
+    for mx, top, nest in ((780, 330, 70), (1060, 280, 80)):      # masts with a lookout and a yard
+        m.rect(mx - 6, top, mx + 6, 652, mat=WOOD)
+        m.rect(mx - nest // 2, top + 40, mx + nest // 2, top + 52, mat=WOOD)
+        m.rect(mx - nest // 2, top + 22, mx - nest // 2 + 6, top + 40, mat=WOOD)
+        m.rect(mx + nest // 2 - 6, top + 22, mx + nest // 2, top + 40, mat=WOOD)
+        m.rect(mx - 70, top + 130, mx + 70, top + 138, mat=WOOD)
+    m.poly([(540, 575), (440, 520), (446, 512), (552, 566)], mat=WOOD)   # bowsprit
+    for x, k in ((120, 0), (190, 1), (330, 2), (1700, 1), (1780, 0), (1950, 2)):
+        m.tombstone(x, k)
+    m.dead_tree(410, 100)
+    m.fence(1650, 1760)
+    m.bones(40, 700)
+    return m
+
+
+def catacombs() -> Map:
+    """A broad hill hollowed out underneath: three bone-walled galleries joined by
+    shafts, chambers along them, two mausoleums on top with stairs down, and a
+    caved-in pit in the middle where the galleries open to the sky."""
+    m = Map(8808)
+    xs = np.arange(W, dtype=float)
+    top = ridge_line(xs, m.rng, 560, [(420, 220, 90), (1620, 240, 110), (1024, 300, -40)], 30)
+    edge = np.clip(np.minimum(xs - 110, W - 110 - xs) / 170.0, -1, 1)
+    top = np.where(edge < 1, top + (1 - edge) * 380, top)
+    m.land(top.astype(int), 0, W)
+    before = m.solid.copy()
+    m.tunnel([(260, 650), (520, 640), (800, 660), (1050, 650), (1300, 640), (1560, 655), (1800, 650)], 24)
+    m.tunnel([(330, 770), (600, 780), (900, 770), (1200, 785), (1500, 770), (1720, 780)], 24)
+    m.tunnel([(450, 880), (750, 890), (1050, 880), (1350, 890), (1600, 880)], 23)
+    for x, y0, y1 in ((330, 650, 770), (700, 650, 780), (1000, 770, 880), (1400, 650, 770),
+                      (1700, 650, 780), (480, 770, 880), (1580, 770, 880)):
+        m.tunnel([(x, y0), (x + 10, y1)], 22)                     # shafts between galleries
+    for cx, cy in ((560, 640), (1180, 650), (840, 780), (1460, 775), (1050, 880)):
+        m.ellipse(cx, cy - 8, 70, 40, solid=False)                # burial chambers
+    m.ellipse(1024, 560, 120, 90, solid=False)                    # the caved-in pit
+    m.tunnel([(1024, 560), (1030, 650)], 40)
+    # bone walls: earth within 14 px of anything carved underground turns to bone
+    carved = before & ~m.solid & (m.yy > 600)
+    near = carved.copy()
+    for dx, dy in ((14, 0), (-14, 0), (0, 14), (0, -14), (10, 10), (-10, 10), (10, -10), (-10, -10), (7, 0),
+                   (-7, 0), (0, 7), (0, -7)):
+        near |= np.roll(np.roll(carved, dy, axis=0), dx, axis=1)
+    m.mat[near & m.solid & (m.mat == EARTH)] = BONE
+    fl = [m.surface_y(420), m.surface_y(1640)]                    # crypt floors (crypt() sits on these)
+    m.crypt(420, 150, 105)                                        # two mausoleums with stairs down
+    m.crypt(1640, 160, 110)
+    m.tunnel([(420, fl[0] - 20), (400, fl[0] + 80), (330, 650)], 22)
+    m.tunnel([(1640, fl[1] - 20), (1665, fl[1] + 80), (1720, 650)], 22)
+    for x, k in ((230, 1), (600, 0), (680, 2), (1320, 0), (1400, 1), (1840, 2)):
+        m.tombstone(x, k)
+    m.fence(760, 880)
+    m.dead_tree(1200, 120)
+    m.dead_tree(1900, 100)
+    m.loose_bones(20, 600)
+    return m
+
+
 MAPS = {"bone_hill": bone_hill, "twin_crypts": twin_crypts, "lantern_cliffs": lantern_cliffs,
-        "ossuary_steps": ossuary_steps, "drowned_chapel": drowned_chapel, "bell_tower": bell_tower}
+        "ossuary_steps": ossuary_steps, "drowned_chapel": drowned_chapel, "bell_tower": bell_tower,
+        "ghost_ship": ghost_ship, "catacombs": catacombs}
 
 PREVIEW = {EARTH: (92, 70, 64), STONE: (130, 130, 146), WOOD: (110, 74, 44), BONE: (222, 210, 180)}
 

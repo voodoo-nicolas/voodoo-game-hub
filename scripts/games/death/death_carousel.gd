@@ -482,7 +482,9 @@ class Art extends Control:
 	func _init(k: String) -> void:
 		kind = k
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if k.begins_with("bg_") and ResourceLoader.exists(ART):
+		if k == "bg_online" and ResourceLoader.exists(THUMBS % "twin_crypts"):
+			tex = load(THUMBS % "twin_crypts")   # FRIENDS: a battlefield with both crews standing on it
+		elif k.begins_with("bg_") and ResourceLoader.exists(ART):
 			tex = load(ART)
 
 	## Where the picture lands on a screen of size s: fit to the height; a screen narrower than the picture
@@ -515,8 +517,10 @@ class Art extends Control:
 			return
 		if kind == "bg_landing":
 			_landing(s)
-		elif kind == "bg_cpu" or kind == "bg_online":
+		elif kind == "bg_cpu":
 			_zoomed(s)
+		elif kind == "bg_online":
+			_field(s)
 		elif kind == "bg_campaign":
 			_night(s)
 		elif kind == "bg_card":
@@ -583,11 +587,31 @@ class Art extends Control:
 		var ts := tex.get_size()
 		var w := ts.x * 0.42
 		var src := Rect2(ts.x - w, ts.y - w * s.y / s.x, w, w * s.y / s.x)
-		draw_texture_rect_region(tex, Rect2(Vector2(s.x * 0.25, 0), Vector2(s.x * 0.75, s.y)), src, Color(0.38, 0.33, 0.33))
+		draw_texture_rect_region(tex, Rect2(Vector2(s.x * 0.25, 0), Vector2(s.x * 0.75, s.y)), src, Color(0.52, 0.46, 0.46))
 		draw_texture_rect(_fade(0), Rect2(s.x * 0.25, 0, s.x * 0.45, s.y), false)
 		var n := 10
 		for i in n:
 			draw_rect(Rect2(0, s.y * 0.3 * i / n, s.x, s.y * 0.3 / n + 1.0), Color(0, 0, 0, 0.85 * (1.0 - float(i) / n)))
+
+	## FRIENDS: a map as the game draws it (Twin Crypts, the crews standing small), filling the screen around
+	## its middle, dark at the bottom where the doors sit.
+	func _field(s: Vector2) -> void:
+		draw_rect(Rect2(Vector2.ZERO, s), Color.BLACK)
+		if tex == null:
+			return
+		var ts := tex.get_size()
+		var k := maxf(s.x / ts.x, s.y / ts.y)
+		var src_sz := s / k
+		var src := Rect2((ts - src_sz) / 2.0, src_sz)
+		draw_texture_rect_region(tex, Rect2(Vector2.ZERO, s), src, Color(0.6, 0.55, 0.6))
+		var n := 12
+		var b0 := s.y * 0.42
+		for i in n:
+			var a := 0.85 * float(i + 1) / n
+			draw_rect(Rect2(0, b0 + (s.y - b0) * i / n, s.x, (s.y - b0) / n + 1.0), Color(0, 0, 0, a))
+		for i in n:
+			var a := 0.6 * (1.0 - float(i) / n)
+			draw_rect(Rect2(0, s.y * 0.25 * i / n, s.x, s.y * 0.25 / n + 1.0), Color(0, 0, 0, a))
 
 	## Camera moved in on the skeleton and its grenade (top right of the picture), dark at the bottom.
 	func _zoomed(s: Vector2) -> void:

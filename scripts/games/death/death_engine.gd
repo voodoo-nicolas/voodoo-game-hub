@@ -70,6 +70,9 @@ const MAPS := [
 	{"id": "ossuary_steps", "name": "Ossuary Steps", "path": "res://games/death/maps/ossuary_steps.png", "water": 930.0},
 	{"id": "drowned_chapel", "name": "Drowned Chapel", "path": "res://games/death/maps/drowned_chapel.png", "water": 930.0},
 	{"id": "bell_tower", "name": "Bell Tower", "path": "res://games/death/maps/bell_tower.png", "water": 930.0},
+	# after pack v4: a wrecked ship in the bay, a hill hollowed into catacombs
+	{"id": "ghost_ship", "name": "Ghost Ship", "path": "res://games/death/maps/ghost_ship.png", "water": 930.0},
+	{"id": "catacombs", "name": "Catacombs", "path": "res://games/death/maps/catacombs.png", "water": 930.0},
 ]
 
 ## kind: rocket (flies straight, wind pushes it, bursts on contact),
