@@ -628,6 +628,14 @@ fits the game. Purpose: bring players back daily, without ads.
 - Mouse hover state on every button; Esc = Android back (N4): built app-wide 2026-12-15 (`Settings._unhandled_input` sends
   the back notification for an Esc nobody used; skips the hub and the games that read Esc themselves, `ESC_OWN_GAMES`). Check with `tools/test_pc_overlay.gd` at 1280x720, 1920x1080
   and 720x1280.
+### 19e. Gamepad (Xbox / XInput) [NEW 2026-12-15, owner: "for ALL GAMES"]
+- Every game plays with a gamepad, built once on the APK side, no per-game code: a game on the shared Pad gets the sticks and
+  buttons from the Pad (left stick + D-pad move, right stick aims, A B X Y, RT fire, Start pause, View info; the on-screen
+  controller hides while the gamepad is used); every other screen (hub, Landings, menus, pause menu, tap / drag games) gets the
+  gamepad pointer (`scripts/common/gamepad_cursor.gd`: stick / D-pad move it, A taps or drags, right stick scrolls, B / Start =
+  back, N4). A game reading the gamepad itself during play joins `GAMEPAD_OWN_GAMES` there.
+- New controls go on the Pad (§16) rather than custom touch buttons: that is what makes them gamepad-ready. Details:
+  `docs/claude/pad.md` "Gamepad".
 ### 19d. Skull-mode logo toggle
 - The animated "Skull Mode" badge on the Landing of games with the Voodoo/Reloaded skin: one click/tap toggles Skull mode for
   THAT game at once, the same per-game pick as ⚙ Options ▸ Look (§9): the game's `_set_skin()` / `_set_voodoo()`, no scene

@@ -150,6 +150,8 @@ func _ready() -> void:
 		DisplayServer.window_set_title.call_deferred(preload("res://scripts/common/brand.gd").NAME)
 	_load()
 	_apply()
+	# A gamepad drives a pointer that taps like a finger on every screen (Pad games: the Pad).
+	add_child(load("res://scripts/common/gamepad_cursor.gd").new())
 	# Every button, in every scene (packs included), ticks when pressed.
 	get_tree().node_added.connect(_on_node_added)
 	get_tree().scene_changed.connect(_fit_scene)
