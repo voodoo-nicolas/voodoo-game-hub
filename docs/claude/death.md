@@ -144,7 +144,8 @@ Records' picture is dark.
 - QUICK GAME → HOW HARD? EASY / NORMAL / HARD / INSANE → `death_quick.gd` `make(level, rng, maps, names)`: the owner's crew counts (Easy 1v1 or you+ally vs 1-3; Normal vs 2-3 or ally vs 3-4; Hard vs 4-6 or ally vs 6; Insane vs 7-8), line-up random: each crew for itself / all on one side (your crew 4, theirs at 70-85 hp) / two packs (90 hp). Crew sizes shrink to keep ~18 skeletons. Fixed 45 s turns + crates. Modes `quick0..3`; stat "Wins (Insane)" (no tier badges). Test `tools/test_death_quick.gd`.
 - CREATE GAME: crews (2-6) each with team A-D, Player / Computer Easy-Normal-Hard, size 1-4; Turn / Crates / Map (MAP slide, back to the form); START; ONLINE → FREE FOR ALL / TEAM UP / JOIN. Mode `custom`; the first Player's team is remapped to side 0; with 2+ Players it counts as a same-phone game. Prefs keys `quick`, `custom`.
 - ⚙ Options has no DEATH rows any more (cfg `options` commented out). Engine: 9 crew names / skeleton name sets, 9 colours (view), slimmer HUD bars past 4 crews.
-- Not built: Insane/9-crew battles not hand-played or phone-tested; the online table setup still uses the remembered crew size (3) rather than a CREATE GAME setting.
+- Not built: Insane/9-crew battles not hand-played or phone-tested.
+- After v8: online tables take the crew size from your Player crew in CREATE GAME (`_online_crew()`; turn time, crates, map were already CREATE GAME's). Off line, once no person's skeleton stands (your ally or rival computers still fighting) the battle runs at 3x with a banner (`_humans_alive()`, var `fast`). The computer does not plan to dig down to a fossil skull buried deeper than one blast reaches (blasts break skulls through the ground, and it aims at any within reach).
 
 ## Not built yet (after M4 so far)
 Phone testing (online between real phones above all).
