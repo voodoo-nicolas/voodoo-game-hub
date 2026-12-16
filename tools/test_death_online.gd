@@ -128,6 +128,7 @@ func _run() -> void:
 	marker = null
 	await _table("ffa", 3)
 	await _table("team", 2)
+	await _table("custom", 2)
 	ok(FileAccess.file_exists(SAVE) and "marker" in FileAccess.get_file_as_string(SAVE), "the local save is untouched")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	print("DEATH ONLINE TEST: %s (%d failure(s))" % ["PASS" if fails == 0 else "FAIL", fails])
@@ -154,6 +155,13 @@ func _table(kind: String, n: int) -> void:
 	var host: Node = games[0]
 	ok(host.table != null, "DEATH has online tables on this app")
 	host.crew = 2 if kind == "ffa" else 1   # small crews: a short match (ffa: long enough for the drop-out)
+	# (since 2026-12-15 hosting takes the crew size from CREATE GAME's Player crew: set it there, in memory only)
+	host.custom = [{"who": "human", "team": 0, "size": host.crew}, {"who": "cpu2", "team": 1, "size": 1}]
+	if kind == "custom":   # CREATE GAME online: two people on two teams, a computer crew with the guest
+		host.custom = [{"who": "human", "team": 0, "size": 1}, {"who": "human", "team": 1, "size": 1}, {"who": "cpu1", "team": 1, "size": 1}]
+		host.rules = host.rules.duplicate()
+		host.rules["hp"] = 50
+		host.rules["wind"] = 0
 	host.map_choice = 0 if kind == "ffa" else 3
 	host._host_online(kind)
 	await _frames(4)
@@ -179,6 +187,13 @@ func _table(kind: String, n: int) -> void:
 		for t in e.teams:
 			sides[int(t["side"])] = true
 		ok(sides.size() == n, "ffa: every crew on its own side")
+	elif kind == "custom":
+		ok(e.teams.size() == 3, "custom: the form's three crews")
+		ok(int(e.teams[0]["owner"]) == 1 and int(e.teams[0]["side"]) == 0, "custom: the host plays the first Player crew")
+		ok(int(e.teams[1]["owner"]) == 2 and int(e.teams[1]["side"]) == 1, "custom: the guest takes the second Player crew")
+		ok(int(e.teams[2]["cpu"]) == 1 and int(e.teams[2]["side"]) == 1, "custom: the computer crew on the guest's team")
+		for g in games:
+			ok(g.engine.wind_k == 0.0 and int(g.engine.units[0]["hp"]) == 50, "custom: the host's rules on every phone")
 	else:
 		var people := 0
 		var foes := 0
@@ -244,8 +259,19 @@ func _table(kind: String, n: int) -> void:
 			elif dropped and not back and turns == 4:
 				games[2].table.session.come_back()
 				back = true
-				await _frames(12)
-				ok(_all_same(games), "ffa: the guest who came back has the battle")
+				# (was _all_same after a flat 12 frames: the live engines may differ while the new driver walks,
+				# see _same_turn_start. The returning phone gets the match as it is mid-turn, so its turn-start
+				# copy matches the host's from the next turn start on: wait for that, up to 3000 frames)
+				var got := -1
+				for f in 3000:
+					if games[0].engine.phase == "over":
+						break
+					await _frames(1)
+					if _same_turn_start(games):
+						got = f + 1
+						break
+				print("rejoin: the returning guest had the battle after %d frames" % got)
+				ok(got > 0, "ffa: the guest who came back has the battle")
 	await _frames(12)
 	ok(host.result_done, "%s: the battle ended (%d turns)" % [kind, turns])
 	ok(mismatched == 0, "%s: same battle after every turn (%d turns differed)" % [kind, mismatched])
