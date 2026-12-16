@@ -14,3 +14,8 @@ morris,board,S2 Center Ring,full,drawn,cream / gold on slate,title.ttf,n,2026-12
 peg_solitaire,board,S4 Monument (was S10 Bento; S17 tried),full,drawn,orange / teal / violet on navy,title.ttf,n,2026-12-15
 lights_out,board,S7 Diegetic Cinema,full,drawn,yellow / cyan / magenta on black,title.ttf,n,2026-12-15
 box_pusher,board,S6 Stone Slabs,full,drawn,amber / tan / green on brown,title.ttf,n,2026-12-15
+fifteen_puzzle,board,S12 Filigree Crest (was S8 Split; S16 Brass tried),full,drawn,blue / white / yellow on navy,title.ttf,n,2026-12-15
+g2048,board,S18 Diamond Tree (was S2 Center Ring),full,drawn,orange / coral / yellow on brown,title.ttf,n,2026-12-15
+kakuro,board,S13 Holo Panel (was S4 Monument),full,drawn,cyan / amber / red on charcoal,title.ttf,n,2026-12-15
+nonogram,board,S16 Brass Plaque (was S10 Bento; S5 Scroll not built),full,drawn,pixel pink / cyan / yellow / green on slate,title.ttf,n,2026-12-15
+code_breaker,board,S17 Staircase (was S7 Cinema),full,drawn,cyan / magenta / yellow + deep red on black,title.ttf,n,2026-12-15

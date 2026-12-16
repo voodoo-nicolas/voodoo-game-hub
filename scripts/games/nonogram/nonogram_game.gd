@@ -20,6 +20,9 @@ const COLOR_CELL := Color(0.06, 0.08, 0.16)
 const COLOR_CLUE := Color("ffae2b")
 const COLOR_CLUE_DONE := Color(0.4, 0.42, 0.5)
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/nonogram/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-15 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"tick": "impact/soft_medium"}
 const SAVE_PATH := "user://nonogram_save.json"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
@@ -292,7 +295,7 @@ const TITLE_FOR_HOME := preload("res://scripts/games/nonogram/nonogram_help.gd")
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S10 Bento Grid, own title font + colours.
-		"landing": "bento",
+		"landing": "brass",  # S16 Brass Plaque (2026-12-15 audit): was "bento", the same as Minesweeper; S5 Scroll is documented but not built in menu_styles.gd
 		"landing_style": MenuStyles,
 		"title_font": "res://games/nonogram/title.ttf",
 		"title_colors": [Color("ff5c9a"), Color("5ce1ff"), Color("ffd23f"), Color("7ae36a")],
@@ -388,6 +391,9 @@ func _load_saved_game() -> void:
 	board.queue_redraw()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
