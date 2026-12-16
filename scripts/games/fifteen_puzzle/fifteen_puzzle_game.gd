@@ -10,6 +10,9 @@ const HomeKit = preload("res://scripts/games/fifteen_puzzle/home_kit.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/fifteen_puzzle/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-15 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"slide": "impact/wood_light"}
 const UI = preload("res://scripts/common/ui.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
@@ -123,6 +126,11 @@ func _build_ui() -> void:
 	center.add_child(grid)
 	var width: float = get_viewport_rect().size.x - 60.0
 	var tile_size: float = floor((width - 30) / FifteenPuzzleEngine.SIZE)
+	# [2026-12-15 audit] fit the height too: on a PC window (~1540 x 720) the width-sized
+	# board ran off the bottom (docs/audit/LESSONS.md, STANDARDS §8). Leave ~320 for the
+	# top bar, the moves line, the helps and the bottom spacer.
+	var height_tile: float = floor((get_viewport_rect().size.y - 320.0 - 30) / FifteenPuzzleEngine.SIZE)
+	tile_size = maxf(48.0, minf(tile_size, height_tile))
 	for i in range(FifteenPuzzleEngine.SIZE * FifteenPuzzleEngine.SIZE):
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(tile_size, tile_size)
@@ -275,7 +283,7 @@ const TITLE_FOR_HOME := preload("res://scripts/games/fifteen_puzzle/fifteen_puzz
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S8 Diagonal Split, own title font + colours.
-		"landing": "split",
+		"landing": "crest",  # S12 Filigree Crest (2026-12-15 audit): was "split", the same as Reversi in the board category; S16 Brass tried, its plate stood empty round one row in portrait
 		"landing_style": MenuStyles,
 		"title_font": "res://games/fifteen_puzzle/title.ttf",
 		"title_colors": [Color("3cb4ff"), Color("ffffff"), Color("ffcf3c")],
@@ -319,6 +327,9 @@ func _resume_saved() -> void:
 		_new_game()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

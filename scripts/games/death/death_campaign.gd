@@ -78,7 +78,10 @@ static func load_progress() -> Dictionary:
 	if raw is Dictionary:
 		for k in raw:
 			st[str(k)] = clampi(int(raw[k]), 0, 3)   # JSON numbers come back as floats
-	return {"stars": st}
+	var out := {"stars": st}
+	if d.has("run"):
+		out["run"] = clampi(int(d["run"]), 0, MISSIONS.size() - 1)
+	return out
 
 static func save_progress(p: Dictionary) -> void:
 	SaveUtil.write(PATH, p)
@@ -105,6 +108,22 @@ static func next_mission(p: Dictionary) -> int:
 		if stars(p, i) == 0:
 			return i
 	return MISSIONS.size() - 1
+
+## CONTINUE on the Landing (owner 2026-12-15: "click campaign can make 2 options pop out, continue or new"):
+## the mission the current run is on ("run", set by NEW and moved on by each win), else the first not won.
+static func continue_mission(p: Dictionary) -> int:
+	if p.has("run"):
+		return clampi(int(p["run"]), 0, MISSIONS.size() - 1)
+	return next_mission(p)
+
+## NEW: a fresh run from Mission 1. The stars stay (they are your best; the account copy keeps the
+## higher score anyway, so wiping them would not hold).
+static func new_run(p: Dictionary) -> void:
+	p["run"] = 0
+
+## A win moves the run on (never back: replaying an earlier grave from the cemetery keeps the run).
+static func advance_run(p: Dictionary, i: int) -> void:
+	p["run"] = maxi(int(p.get("run", next_mission(p))), mini(i + 1, MISSIONS.size() - 1))
 
 ## Open: every mission won (in any order: cloud copies may differ), and the next one.
 static func is_open(p: Dictionary, i: int) -> bool:

@@ -1378,7 +1378,8 @@ func _camera(delta: float, view: int, zoom: float) -> void:
 	var want_look: Vector3
 	if view == 0:
 		if d.length() > 0.01:
-			cam_yaw = lerp_angle(cam_yaw, atan2(d.x, d.y), minf(1.0, delta * 2.2))
+			# 3.0 (was 2.2): the wolf now turns at a set speed (game TURNS), so the camera keeps up closer.
+			cam_yaw = lerp_angle(cam_yaw, atan2(d.x, d.y), minf(1.0, delta * 3.0))
 		var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
 		# Closer and lower than the first 3D pass (7.5 back, 4.4 up): the wolf was a speck.
 		var small := clampf(0.45 + 0.55 * float(game.E.STAGES[game.engine.stage].scale), 0.6, 1.1)   # a pup gets a closer camera

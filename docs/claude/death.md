@@ -92,7 +92,7 @@ Each mission has a fixed seed (same spawn spots and winds on every try). Stars: 
 - Sides take turns; a side with two crews moves the crew that has played least (`teams[].played`, saved).
 - Turn 45 s; after firing, 3 s to retreat (Powder Keg 5 s); hurt on your own turn = turn over; the sea kills at once; dead skeletons stay as a bone heap (death clip's last frame).
 - Stone keeps the outer 28% of a blast (rocks resist).
-- Crew size and map: ⚙ Options (the carousel has no setup pickers), remembered in `user://death_prefs.json`.
+- Crew size and map: ~~⚙ Options~~ CREATE GAME since 2026-12-15 (map via the MAP slide), remembered in `user://death_prefs.json`.
 - Saves: the engine state at the start of each turn (`snapshot`), written on pause / leave / app suspend; Resume replays that turn from its start.
 - Helps: ❤ Patch up (+30 health, vs Computer only; refuses in 2-player games).
 
@@ -137,6 +137,15 @@ Records' picture is dark.
 - CAMPAIGN screen = a cemetery at night (`death_carousel.gd` `GravePath`): far row (wrought iron fence, lamp posts glowing, pines, crypts, tall stones; 55% parallax), low fog in two layers drifting slowly right, old stones / urns / crosses between plots, gravel path, each mission a plot (dirt mound + aged headstone with the number carved in its face and the stars under it; chains on locked ones; candles and a green glow at the next), the skull sits still on the next stone (owner: no bouncing). `STEP` 240. Falls back to the old drawn stones without the atlas.
 - Art: `python tools/death_graves_bake.py` renders the Kenney Graveyard Kit (CC0, `D:/dev/3d/kenney/graveyard-kit`) in a throwaway project through an "aged" shader (weathered stone, near-black rusty iron, dark pine, old wood; grain, rain streaks, lichen, moss on tops and feet, dirt), then adds cracks, chipped edges, ivy and grass in Python and packs `games/death/cemetery/cemetery.png` (atlas, imported lossy 0.85) + `cemetery.json` (rect, foot, top, face box per sprite; the face = the patch whose view normal matches the stone's middle). `--keep <dir>` reuses a raw render.
 - Menus: the thread's bouncing skull is gone (owner: "remove that ... add in that smokey haze fog that moves around"): every `bg_*` backdrop draws `_haze()` (8 soft blobs drifting along the lower half; weaker behind Records / Options cards).
+
+## New Landing menu (owner 2026-12-15, after pack v7; not published)
+- Landing: RESUME (saved battle) else CAMPAIGN as the big button; pills CAMPAIGN (only with a save) / QUICK GAME / CREATE GAME; 🏆 ⚙. Action map + budget exception in `games/death/MENU_MAP.md`.
+- CAMPAIGN pop-up: CONTINUE / NEW / MISSIONS. Progress file gains `"run"` (the mission the run is on; NEW sets 0, a win moves it on, never back). Stars are kept on NEW (the cloud copy keeps the higher score anyway). `Campaign.continue_mission / new_run / advance_run`.
+- QUICK GAME → HOW HARD? EASY / NORMAL / HARD / INSANE → `death_quick.gd` `make(level, rng, maps, names)`: the owner's crew counts (Easy 1v1 or you+ally vs 1-3; Normal vs 2-3 or ally vs 3-4; Hard vs 4-6 or ally vs 6; Insane vs 7-8), line-up random: each crew for itself / all on one side (your crew 4, theirs at 70-85 hp) / two packs (90 hp). Crew sizes shrink to keep ~18 skeletons. Fixed 45 s turns + crates. Modes `quick0..3`; stat "Wins (Insane)" (no tier badges). Test `tools/test_death_quick.gd`.
+- CREATE GAME: crews (2-6) each with team A-D, Player / Computer Easy-Normal-Hard, size 1-4; Turn / Crates / Map (MAP slide, back to the form); START; ONLINE → FREE FOR ALL / TEAM UP / JOIN. Mode `custom`; the first Player's team is remapped to side 0; with 2+ Players it counts as a same-phone game. Prefs keys `quick`, `custom`.
+- ⚙ Options has no DEATH rows any more (cfg `options` commented out). Engine: 9 crew names / skeleton name sets, 9 colours (view), slimmer HUD bars past 4 crews.
+- Not built: Insane/9-crew battles not hand-played or phone-tested.
+- After v8: online tables take the crew size from your Player crew in CREATE GAME (`_online_crew()`; turn time, crates, map were already CREATE GAME's). Off line, once no person's skeleton stands (your ally or rival computers still fighting) the battle runs at 3x with a banner (`_humans_alive()`, var `fast`). The computer does not plan to dig down to a fossil skull buried deeper than one blast reaches (blasts break skulls through the ground, and it aims at any within reach).
 
 ## Not built yet (after M4 so far)
 Phone testing (online between real phones above all).

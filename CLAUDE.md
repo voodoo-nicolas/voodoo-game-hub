@@ -78,6 +78,7 @@ Every applicable STANDARDS section: navigation rules, Landing, setup screens, pa
 ## Build / ship / architecture (read `docs/claude/build-ship.md` before exporting, shipping, signing or touching APK-side code)
 Covers: architecture (Option B packs, manifest, autoloads), `tools/hub.py` commands, the 8-step shipping flow, app signing, local tool paths, rename safety. Hard rules that stay here:
 - APK holds only shared code (`scripts/common/`, `scripts/hub/`, `scripts/account/`); games live in packs and never reference hub internals.
+- Any APK-side change (or hub art in `media/hub/`) adds one line to `docs/NEXT_APP_RELEASE.md` (the list the next app release ships from).
 - Package ID `com.viral.voodoo`, keystore `voodoo-release.*`, repo name, tag `packs-v1`, game ids, Supabase names, save keys: NEVER rename. Never commit the keystore or print its password.
 - `python tools/hub.py check` is read-only: run before committing. Set `PYTHONIOENCODING=utf-8` before `hub.py` in Bash.
 - `manifest.json` is committed last, only after packs are uploaded.

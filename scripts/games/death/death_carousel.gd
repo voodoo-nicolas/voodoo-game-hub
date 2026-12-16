@@ -28,7 +28,8 @@ const BONE := Color("e9dcc2")
 const DIFF := [Color("7dff3a"), Color("ffb020"), Color("ff3a3a")]
 const CREWS := [Color("ff4a3a"), Color("4a8cff"), Color("7dff3a"), Color("ffb020")]   # ONLINE door skulls
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-const LEVEL_KEYS := ["cpu1", "cpu2", "cpu3", "2p"]
+const LEVEL_KEYS := ["cpu1", "cpu2", "cpu3", "2p"]   # (the old BATTLE doors; kept for old saves' last mode)
+const QUICK_KEYS := ["quick0", "quick1", "quick2", "quick3"]   # RANDOM QUICK GAME (owner 2026-12-15)
 const Campaign = preload("res://scripts/games/death/death_campaign.gd")
 const Eng = preload("res://scripts/games/death/death_engine.gd")   # (the MAPS list only)
 const THUMBS := "res://games/death/maps/thumbs/%s.webp"           # tools/death_map_thumbs.gd
@@ -81,7 +82,10 @@ class Menu extends Base:
 	var stars_lbl: Label
 	var map_pick: MapPick
 	var map_kw: Label
-	var map_key := ""          # the BATTLE door that opened MAP (its START starts that battle)
+	var map_key := ""          # the BATTLE door that opened MAP (its START starts that battle); "custom": CREATE GAME
+	var create: CreateForm
+	var camp_pop: Control
+	var pop_go: Button
 
 	func accent() -> Color:
 		return ACCENT
@@ -116,16 +120,24 @@ class Menu extends Base:
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		play_sub.offset_top = -36
 		play_sub.offset_bottom = -6
+		# Owner 2026-12-15: RESUME (if there is one) / CAMPAIGN / RANDOM QUICK GAME / CREATE GAME. Without a
+		# saved battle the big button is CAMPAIGN and the CAMPAIGN pill hides (1 + 2 secondaries); with one,
+		# three secondaries (the documented exception in MENU_MAP.md).
 		var cam := pill(kit.tr("CAMPAIGN"), BONE, 30, 92, false)
 		cam.name = "Cpu"   # (node names kept from M1: the layout and MENU_MAP use them)
 		kit.role(cam, "primary")
-		cam.pressed.connect(kit.go_screen.bind("campaign"))
+		cam.pressed.connect(_campaign_pop)
 		land.add_child(cam)
-		var bat := pill(kit.tr("BATTLE"), ACCENT, 30, 92, false)
+		var bat := pill(kit.tr("QUICK GAME"), ACCENT, 30, 92, false)
 		bat.name = "Two"
 		kit.role(bat, "primary")
 		bat.pressed.connect(kit.go_screen.bind("cpu"))
 		land.add_child(bat)
+		var mk := pill(kit.tr("CREATE GAME"), ACCENT, 30, 92, false)
+		mk.name = "Create"
+		kit.role(mk, "primary")
+		mk.pressed.connect(kit.go_screen.bind("create"))
+		land.add_child(mk)
 		var rec := icon("🏆", kit.show_records)
 		rec.name = "Records"
 		land.add_child(rec)
@@ -134,24 +146,39 @@ class Menu extends Base:
 		land.add_child(opt)
 		footer = _footer()
 		land.add_child(footer)
-		# BATTLE: who you fight (one decision, four doors; a door starts the battle).
+		# QUICK GAME (was BATTLE; owner 2026-12-15 "Random quick game ... a difficulty slider"): how hard,
+		# then a random battle starts at once (death_quick.gd makes the line-up, any map). Four doors.
+		# (Before: EASY / NORMAL / HARD / 2 PLAYERS or FRIENDS, each opening the MAP slide.)
 		var sc := add_screen("cpu", "setup", _hero("cpu"))
 		corner(sc, "←", kit.back_screen)
-		title(sc, kit.tr("BATTLE"))
+		title(sc, kit.tr("HOW HARD?"))
 		var row := door_row(sc)
 		var net: bool = kit.cfg.get("online_ok", false)
-		for i in 3:
-			doors.append(door(row, kit.tr(["EASY", "NORMAL", "HARD"][i]), Art.new("d%d" % i), _to_map.bind(LEVEL_KEYS[i])))
-		if not net:
-			doors.append(door(row, kit.tr("2 PLAYERS"), Art.new("d3"), _to_map.bind("2p")))
-		else:
-			# max 4 choices a screen (MENU003): FRIENDS opens one phone or online
-			doors.append(door(row, kit.tr("FRIENDS"), Art.new("d4"), kit.go_screen.bind("online")))
+		for i in 4:
+			doors.append(door(row, kit.tr(["EASY", "NORMAL", "HARD", "INSANE"][i]), Art.new("d%d" % (i if i < 3 else 8)), _start.bind(QUICK_KEYS[i])))
+		# CREATE GAME (owner 2026-12-15): crews (people on this phone or computers), their teams and sizes,
+		# turn time, crates, the map; ONLINE ("inside create game would be the option to make it multiplayer").
+		var cg := add_screen("create", "setup", _hero("create"))
+		corner(cg, "←", kit.back_screen)
+		title(cg, kit.tr("CREATE GAME"))
+		create = CreateForm.new()
+		create.name = "Form"
+		create.setup(self)
+		cg.add_child(create)
+		var cgo := go_button("START", _start.bind("custom"), 96)
+		cgo.name = "Go"
+		cg.add_child(cgo)
+		if net:
+			var onb := pill(kit.tr("ONLINE"), ACCENT, 28, 96, false)
+			onb.name = "Online"
+			kit.role(onb, "primary")
+			onb.pressed.connect(kit.go_screen.bind("online"))
+			cg.add_child(onb)
 			var on := add_screen("online", "setup", _hero("online"))
 			corner(on, "←", kit.back_screen)
-			title(on, kit.tr("FRIENDS"))
+			title(on, kit.tr("ONLINE"))
 			var orow := door_row(on)
-			door(orow, kit.tr("SAME PHONE"), Art.new("d3"), _start.bind("2p"))   # (straight in: Landing -> play stays 2 screens, N6; the last map)
+			# (SAME PHONE moved into CREATE GAME's crews: "Player" crews take turns on this phone)
 			door(orow, kit.tr("FREE FOR ALL"), Art.new("d5"), _online.bind("ffa"))
 			door(orow, kit.tr("TEAM UP"), Art.new("d6"), _online.bind("team"))
 			door(orow, kit.tr("JOIN"), Art.new("d7"), _online.bind("join"))
@@ -193,6 +220,132 @@ class Menu extends Base:
 		stars_lbl.add_theme_constant_override("outline_size", 8)
 		stars_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cs.add_child(stars_lbl)
+		# the CAMPAIGN pop-up on the Landing (owner 2026-12-15: "continue or new"; MISSIONS = the cemetery)
+		camp_pop = _build_camp_pop()
+		land.add_child(camp_pop)
+
+	func _build_camp_pop() -> Control:
+		var pop := Control.new()
+		pop.name = "CampPop"
+		pop.visible = false
+		pop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var dim := Button.new()   # a tap outside closes it
+		dim.name = "Dim"
+		dim.flat = true
+		dim.focus_mode = Control.FOCUS_NONE
+		dim.set_meta("sfx", "")
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0.6)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			dim.add_theme_stylebox_override(st, sb)
+		dim.pressed.connect(_close_pop)
+		pop.add_child(dim)
+		dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var box := VBoxContainer.new()
+		box.name = "Box"
+		box.add_theme_constant_override("separation", 16)
+		pop.add_child(box)
+		var head: Label = kit.label(kit.tr("CAMPAIGN"), 48, BONE, false, true)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		head.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		head.add_theme_constant_override("outline_size", 12)
+		box.add_child(head)
+		pop_go = pill(kit.tr("CONTINUE"), GO, 40, 110, true)
+		pop_go.name = "Continue"
+		kit.role(pop_go, "dominant")
+		pop_go.pressed.connect(_pop_continue)
+		var sub: Label = kit.label("", 20, INK, false, true)
+		sub.name = "Sub"
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pop_go.add_child(sub)
+		sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		sub.offset_top = -32
+		sub.offset_bottom = -6
+		box.add_child(pop_go)
+		var nb := pill(kit.tr("NEW"), ACCENT, 32, 92, false)
+		nb.name = "New"
+		kit.role(nb, "primary")
+		nb.pressed.connect(_pop_new)
+		box.add_child(nb)
+		var mb := pill(kit.tr("MISSIONS"), BONE, 26, 80, false)
+		mb.name = "Missions"
+		kit.role(mb, "primary")
+		mb.pressed.connect(_pop_missions)
+		box.add_child(mb)
+		return pop
+
+	## CAMPAIGN: CONTINUE / NEW / MISSIONS; with nothing played yet it starts Mission 1 straight away.
+	func _campaign_pop() -> void:
+		var c := _campaign()
+		var p: Dictionary = c["progress"]
+		if (p.get("stars", {}) as Dictionary).is_empty() and not p.has("run"):
+			_start("campaign")
+			return
+		var n := int(c.get("cont", c["next"]))
+		(pop_go.get_node("Sub") as Label).text = kit.tr("Mission %d · %s") % [n + 1, kit.tr(Campaign.mission(n)["name"])]
+		camp_pop.visible = true
+		_layout_pop(size)
+
+	func _close_pop() -> void:
+		camp_pop.visible = false
+
+	func _pop_continue() -> void:
+		camp_pop.visible = false
+		_start("campaign")
+
+	func _pop_new() -> void:
+		camp_pop.visible = false
+		if kit.cfg.has("campaign_new"):
+			kit.cfg.campaign_new.call()   # a fresh run: Mission 1 next
+		_start("campaign")
+
+	func _pop_missions() -> void:
+		camp_pop.visible = false
+		kit.go_screen("campaign")
+
+	## CREATE GAME: the title, the form in the middle, START + ONLINE at the bottom.
+	func _layout_create(s: Vector2, kh: float) -> void:
+		if not screens.has("create"):
+			return
+		var cg: Control = screens["create"]
+		var kw: Control = cg.get_node("Keyword")
+		kw.position = Vector2(132.0, 40.0)
+		kw.size = Vector2(s.x - 264.0, kh * 1.3)
+		Base.fit(kw, int(kh), kw.size.x)
+		var th: Control = cg.get_node_or_null("Thread")
+		if th != null:
+			th.size = Vector2.ZERO   # no room for a thread over the form
+		var go: Control = cg.get_node("Go")
+		var on: Control = cg.get_node_or_null("Online")
+		var bw := minf((s.x - 48.0 - (14.0 if on else 0.0)) / (2.0 if on else 1.0), 420.0)
+		var by := s.y - 24.0 - 96.0
+		var total := bw * (2.0 if on else 1.0) + (14.0 if on else 0.0)
+		go.size = Vector2(bw, 96.0)
+		go.position = Vector2((s.x - total) / 2.0, by)
+		Base.fit(go, 46, bw - 60.0)
+		if on:
+			on.size = Vector2(bw, 96.0)
+			on.position = Vector2(go.position.x + bw + 14.0, by)
+		var cn: Control = cg.get_node("Corner")
+		var top := maxf(40.0 + kh * 1.3 + 8.0, cn.position.y + cn.size.y + 12.0)   # never under the ← corner
+		var fw := minf(s.x - 48.0, 1200.0)
+		create.position = Vector2((s.x - fw) / 2.0, top)
+		create.size = Vector2(fw, maxf(by - 16.0 - top, 120.0))
+		var cols := 2 if fw >= 1100.0 else 1
+		var g: GridContainer = create.box.get_child(0) if create.box.get_child_count() > 0 else null
+		if g != null and g.columns != cols:
+			create.rebuild()
+
+	func _layout_pop(s: Vector2) -> void:
+		if camp_pop == null:
+			return
+		var box: Control = camp_pop.get_node("Box")
+		var w := minf(s.x - 48.0, 520.0)
+		box.size = Vector2(w, 0)
+		box.reset_size()
+		box.size.x = w
+		box.position = Vector2((s.x - w) / 2.0, maxf(24.0, (s.y - box.get_combined_minimum_size().y) / 2.0))
+		Base.fit(pop_go, 40, w - 60.0)
 
 	func _on_mission(i: int) -> void:
 		if kit.cfg.has("pick_mission"):
@@ -206,6 +359,9 @@ class Menu extends Base:
 	func _go_map() -> void:
 		if kit.cfg.has("pick_map"):
 			kit.cfg.pick_map.call(map_pick.sel)   # 0 = any map, 1.. = MAPS + 1 (remembered)
+		if map_key == "custom":   # CREATE GAME's map: back to the form
+			kit.back_screen()
+			return
 		_start(map_key if map_key != "" else "cpu2")
 
 	func _on_map_changed() -> void:
@@ -288,10 +444,16 @@ class Menu extends Base:
 		if id == "" or id == "landing":
 			refresh()
 		if id == "cpu":
-			var last := str(kit._last_mode().get("key", "cpu2"))
+			var last := str(kit._last_mode().get("key", "quick1"))
 			for i in doors.size():
-				mark(doors[i], LEVEL_KEYS[i] == last)   # (the 4th, 2 PLAYERS or FRIENDS, is "2p")
+				mark(doors[i], QUICK_KEYS[i] == last)
+		if id == "create" and create != null:
+			create.rebuild()
+		if camp_pop != null:
+			camp_pop.visible = false
 		if id == "map":
+			# from CREATE GAME the slide only picks the map (review 2026-12-15): OK, back to the form
+			(screens["map"].get_node("Start") as Button).text = kit.tr("OK") if map_key == "custom" else kit.tr("START")
 			map_pick.set_sel(int(kit.cfg.map_choice.call()) + 1 if kit.cfg.has("map_choice") else 0)
 			_on_map_changed()
 		if id == "campaign":
@@ -318,17 +480,19 @@ class Menu extends Base:
 	func _has_save() -> bool:
 		return kit.cfg.has("resume") and FileAccess.file_exists(str(kit.cfg.get("save_path", "")))
 
-	## PLAY: the saved battle, else the last kind of battle (campaign: the next mission), else the campaign.
+	## The big button: RESUME the saved battle, else CAMPAIGN (its pop-up: CONTINUE / NEW / MISSIONS).
+	## (Before 2026-12-15 it was PLAY: the saved battle, else the last kind of battle, else the campaign.)
 	func _on_play() -> void:
 		if _has_save():
 			kit._on_resume()
-		elif not kit._last_mode().is_empty():
-			kit._on_quick()
 		else:
-			_start("campaign")
+			_campaign_pop()
 
 	func _mode_name(k: String) -> String:
+		if k.begins_with("quick"):
+			return kit.tr("Quick game · %s") % kit.tr(["Easy", "Normal", "Hard", "Insane"][clampi(int(k.substr(5)), 0, 3)])
 		match k:
+			"custom": return kit.tr("Custom game")
 			"cpu1": return kit.tr("vs Computer · Easy")
 			"cpu3": return kit.tr("vs Computer · Hard")
 			"2p": return kit.tr("2 Players")
@@ -340,11 +504,15 @@ class Menu extends Base:
 		if play_btn == null:
 			return
 		var resume := _has_save()
-		play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
+		play_btn.text = kit.tr("RESUME") if resume else kit.tr("CAMPAIGN")
 		if resume and kit.cfg.has("resume_text"):
 			play_sub.text = str(kit.cfg.resume_text.call())
 		else:
-			play_sub.text = _mode_name(str(kit._last_mode().get("key", "campaign")))
+			play_sub.text = _mode_name("campaign")
+		var cam_b: Control = screens["landing"].get_node_or_null("Cpu")
+		if cam_b != null and cam_b.visible != resume:
+			cam_b.visible = resume   # without a saved battle the big button is the campaign
+			_layout()
 		if footer != null:
 			(footer.get_node("FooterText") as Label).text = _footer_text()
 
@@ -368,13 +536,16 @@ class Menu extends Base:
 		var bottom := s.y - foot_h - 18.0
 		var c: Button = land.get_node("Cpu")
 		var t: Button = land.get_node("Two")
+		var mk: Button = land.get_node("Create")
 		var rec: Control = land.get_node("Records")
 		var opt: Control = land.get_node("Options")
 		# heights shrink to the room left (text 1.4 shrinks the canvas), never under a 48 dp tap target
+		# with a saved battle: CAMPAIGN shares the 🏆 ⚙ row (review 2026-12-15: a row of its own pushed the
+		# icons off the bottom at text 1.4), QUICK GAME | CREATE GAME under it; else QUICK | CREATE, then 🏆 ⚙
 		var room := bottom - top - rec.size.y - 2.0 * 14.0
 		var hp := clampf(room * 0.55, 84.0, 130.0)
-		var hs := clampf(room - hp, 72.0, 96.0)
 		hp = maxf(hp, play_btn.get_combined_minimum_size().y)
+		var hs := clampf(room - hp, 72.0, 96.0)   # (after RESUME's own minimum: text 1.4 grows it)
 		var y := top
 		play_btn.custom_minimum_size.y = hp
 		play_btn.size = Vector2(colw, hp)
@@ -382,18 +553,31 @@ class Menu extends Base:
 		Base.fit(play_btn, 46, colw - 60.0)
 		y += hp + 14.0
 		var half := (colw - 14.0) / 2.0
-		for b in [c, t]:
+		if c.visible:
+			var cw := colw - 2.0 * (rec.size.x + 14.0)
+			c.custom_minimum_size.y = rec.size.y
+			c.size = Vector2(cw, rec.size.y)
+			Base.fit(c, 30, cw - 52.0)
+			c.position = Vector2(cx, y)
+			rec.position = Vector2(cx + cw + 14.0, y)
+			opt.position = Vector2(rec.position.x + rec.size.x + 14.0, y)
+			y += rec.size.y + 14.0
+		for b in [t, mk]:
 			b.custom_minimum_size.y = hs
 			b.size = Vector2(half, hs)
 			Base.fit(b, 30, half - 52.0)
-		c.position = Vector2(cx, y)
-		t.position = Vector2(cx + half + 14.0, y)
+		var fs := mini(t.get_theme_font_size("font_size"), mk.get_theme_font_size("font_size"))
+		for b in [t, mk]:
+			b.add_theme_font_size_override("font_size", fs)   # the pair in one size
+		t.position = Vector2(cx, y)
+		mk.position = Vector2(cx + half + 14.0, y)
 		y += hs + 14.0
-		rec.position = Vector2(cx, y)
-		opt.position = Vector2(cx + rec.size.x + 20.0, y)
 		var fw := maxf(colw, 300.0)
 		footer.position = Vector2(cx, s.y - foot_h - 10.0)
-		if y + rec.size.y > footer.position.y - 4.0:
+		if not c.visible:
+			rec.position = Vector2(cx, y)
+			opt.position = Vector2(cx + rec.size.x + 20.0, y)
+		if not c.visible and y + rec.size.y > footer.position.y - 4.0:
 			# no room under the icons (text 1.4): the footer sits beside them
 			var fx := opt.position.x + opt.size.x + 20.0
 			fw = maxf(cx + colw - fx, 160.0)
@@ -412,6 +596,8 @@ class Menu extends Base:
 		if th != null:
 			th.position = Vector2(s.x * 0.3, 40.0 + kh * 1.3 + 4.0)
 			th.size = Vector2(s.x * 0.4, s.y * 0.1)
+		_layout_pop(s)
+		_layout_create(s, kh)
 		# CAMPAIGN: the path fills the middle band, the star total under it
 		var cs: Control = screens["campaign"]
 		var ckw: Control = cs.get_node("Keyword")
@@ -473,6 +659,135 @@ class Menu extends Base:
 				oth.position = Vector2(s.x * 0.3, 40.0 + kh * 1.3 + 4.0)
 				oth.size = Vector2(s.x * 0.4, s.y * 0.1)
 
+## CREATE GAME (owner 2026-12-15): the crews in two columns (each: team, who plays it, its size, ✕),
+## + ADD CREW, then turn time / crates / map in one row. The rules that left ⚙ Options live here.
+## Every change goes straight to the game (cfg custom_set) and is remembered.
+class CreateForm extends ScrollContainer:
+	var m   # the Menu
+	var box: VBoxContainer
+	var row_h := 96.0   # 48 dp tap targets (MENU008)
+	const WHO := ["human", "cpu1", "cpu2", "cpu3"]
+	const TURNS := [30, 45, 60]
+
+	func setup(menu) -> void:
+		m = menu
+		horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO   # only at big text sizes, when it can't fit
+		box = VBoxContainer.new()
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_theme_constant_override("separation", 14)
+		add_child(box)
+
+	func _read() -> Dictionary:
+		return m.kit.cfg.custom_get.call() if m.kit.cfg.has("custom_get") else \
+				{"crews": [{"who": "human", "team": 0, "size": 3}, {"who": "cpu2", "team": 1, "size": 3}], "map": -1, "turn": 45, "crates": true, "max": 6}
+
+	func _write(k: String, v) -> void:
+		if m.kit.cfg.has("custom_set"):
+			m.kit.cfg.custom_set.call(k, v)
+		call_deferred("rebuild")   # (not inside the pressed button's own signal: rebuild frees it)
+
+	func _who_text(w: String) -> String:
+		match w:
+			"human": return "👤 " + m.kit.tr("Player")
+			"cpu1": return "🤖 " + m.kit.tr("Easy")
+			"cpu3": return "🤖 " + m.kit.tr("Hard")
+		return "🤖 " + m.kit.tr("Normal")
+
+	func rebuild() -> void:
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
+		var d := _read()
+		var crews: Array = (d["crews"] as Array).duplicate(true)
+		var grid := GridContainer.new()
+		grid.columns = 2 if size.x >= 1100.0 else 1
+		grid.add_theme_constant_override("h_separation", 24)
+		grid.add_theme_constant_override("v_separation", 12)
+		box.add_child(grid)
+		for i in crews.size():
+			grid.add_child(_crew_row(crews, i))
+		if crews.size() < int(d.get("max", 6)):
+			var add: Button = m.pill(m.kit.tr("+ ADD CREW"), BONE, 26, row_h, false)
+			add.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			m.kit.role(add, "choice")
+			add.pressed.connect(_add_crew.bind(crews))
+			grid.add_child(add)
+		var rules := HBoxContainer.new()
+		rules.add_theme_constant_override("separation", 14)
+		box.add_child(rules)
+		var turn := int(d.get("turn", 45))
+		var tb: Button = m.pill(m.kit.tr("Turn: %d s") % turn, ACCENT, 26, row_h, false)
+		tb.pressed.connect(_write.bind("turn", TURNS[(TURNS.find(turn) + 1) % TURNS.size()]))
+		var cr := bool(d.get("crates", true))
+		var cb: Button = m.pill(m.kit.tr("Crates: On") if cr else m.kit.tr("Crates: Off"), ACCENT, 26, row_h, false)
+		cb.pressed.connect(_write.bind("crates", not cr))
+		var mi := int(d.get("map", -1))
+		var mname: String = m.kit.tr("Any map") if mi < 0 else m.kit.tr(str(Eng.MAPS[clampi(mi, 0, Eng.MAPS.size() - 1)]["name"]))
+		var mb: Button = m.pill(m.kit.tr("Map: %s") % mname, ACCENT, 26, row_h, false)
+		mb.pressed.connect(_to_map)
+		for b in [tb, cb, mb]:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.clip_text = true
+			m.kit.role(b, "choice")
+			rules.add_child(b)
+		mb.size_flags_stretch_ratio = 1.6
+
+	func _crew_row(crews: Array, i: int) -> Control:
+		var c: Dictionary = crews[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var team := clampi(int(c.get("team", 0)), 0, 3)
+		var tb: Button = m.pill("ABCD"[team], CREWS[team], 34, row_h, true)
+		tb.custom_minimum_size.x = row_h
+		tb.tooltip_text = m.kit.tr("Team")
+		tb.pressed.connect(_change.bind(crews, i, "team", (team + 1) % 4))
+		row.add_child(tb)
+		var w := str(c.get("who", "cpu2"))
+		var wb: Button = m.pill(_who_text(w), BONE if w == "human" else ACCENT, 24, row_h, false)
+		wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wb.clip_text = true
+		wb.pressed.connect(_change.bind(crews, i, "who", WHO[(WHO.find(w) + 1) % WHO.size()]))
+		row.add_child(wb)
+		var n := clampi(int(c.get("size", 3)), 1, 4)
+		# the crew's size: one button, each tap one more skeleton (4 -> 1); was − 💀3 + (too small at 48 dp)
+		var sz: Button = m.pill("💀 %d" % n, BONE, 28, row_h, false)
+		sz.custom_minimum_size.x = 132
+		sz.pressed.connect(_change.bind(crews, i, "size", n % 4 + 1))
+		row.add_child(sz)
+		var x: Button = m.round_button("✕", row_h)
+		x.disabled = crews.size() <= 2
+		x.pressed.connect(_remove.bind(crews, i))
+		row.add_child(x)
+		for b in [tb, wb, sz, x]:
+			m.kit.role(b, "choice")
+		return row
+
+	func _change(crews: Array, i: int, k: String, v) -> void:
+		crews[i][k] = v
+		_write("crews", crews)
+
+	func _remove(crews: Array, i: int) -> void:
+		crews.remove_at(i)
+		_write("crews", crews)
+
+	func _add_crew(crews: Array) -> void:
+		var used := {}
+		for c in crews:
+			used[int(c.get("team", 0))] = true
+		var team := 1
+		for k in 4:
+			if not used.has(k):
+				team = k
+				break
+		crews.append({"who": "cpu2", "team": team, "size": 3})
+		_write("crews", crews)
+
+	func _to_map() -> void:
+		m.map_key = "custom"
+		m.kit.go_screen("map")
+
 ## Menu pictures: "bg_landing" (the owner's picture, fitted), "bg_cpu" (the same picture, the camera moved
 ## in on the skeleton and its grenade, darkened under the doors), "thread" (a little skull bounces across),
 ## "d0".."d2" (difficulty doors: one, two, three skulls glaring in the level's colour).
@@ -526,7 +841,7 @@ class Art extends Control:
 			_field(s)
 		elif kind == "bg_campaign":
 			_night(s)
-		elif kind == "bg_card":
+		elif kind == "bg_card" or kind == "bg_create":   # (CREATE GAME: the card backdrop, quiet behind a form)
 			_card(s)
 		elif kind == "bg_records":
 			_records(s)
@@ -535,7 +850,7 @@ class Art extends Control:
 		else:
 			_door(s, int(kind.substr(1)))
 		if kind.begins_with("bg_"):
-			_haze(s, 0.55 if kind in ["bg_card", "bg_records"] else 1.0)
+			_haze(s, 0.55 if kind in ["bg_card", "bg_records", "bg_create"] else 1.0)
 
 	## A smoky haze drifting slowly along the lower half of every menu screen (owner 2026-12-15).
 	## Soft blobs from one small texture: ~8 cheap draws a frame.
@@ -673,6 +988,12 @@ class Art extends Control:
 		var g := 0.5 + 0.5 * sin(t * 2.2)
 		var c := Vector2(s.x / 2.0, s.y * 0.5)
 		match d:
+			8:   # INSANE (quick games, 2026-12-15): five skulls in an arc, eyes burning a deep red
+				var r8 := minf(s.x / 11.0, s.y * 0.15)
+				for i in 5:
+					var a := PI * (1.15 + 0.175 * i)
+					var p := c + Vector2(cos(a), sin(a) + 0.75) * r8 * 2.6
+					_skull(p, r8 * (1.15 if i == 2 else 0.95), Color("ff1030"), g if i % 2 == 0 else 1.0 - g)
 			4, 5:
 				var r := minf(s.x / 9.0, s.y * 0.15)
 				var sp := 1.15 if d == 4 else 1.45

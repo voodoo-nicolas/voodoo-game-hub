@@ -21,6 +21,14 @@ extends Control
 ## Every finger is tracked by its own index (stick + buttons at once). Phones send emulated mouse
 ## events for each touch, so once a real touch is seen the mouse is ignored.
 ##
+## Gamepad (Xbox / XInput, 2026-12-15): left stick + D-pad = move, right stick = aim (an aim stick
+## that `fires` fires past FIRE_AT, like touch), A B X Y = a b x y, RT = fire, Start = pause,
+## View = info. The pad polls the gamepad and presses the same actions (and the game's `set_map`
+## names, and `button_pressed` signals) a finger would, so every Pad game plays with a controller
+## without changes. While the gamepad is the last input the on-screen controller is not drawn; a
+## touch or click brings it back. The pad takes every gamepad event while it is shown and running;
+## otherwise (menus, pause menu) the shared gamepad cursor (scripts/common/gamepad_cursor.gd) has them.
+##
 ## Packs must work on older apps: load this with load(), guard with ResourceLoader.exists().
 
 signal button_pressed(id: String)
@@ -38,6 +46,12 @@ const PAUSE_MIN_ALPHA := 0.4  # STANDARDS §19a: the pause pill is never hidden 
 const GROUP := "viral_pad"    # the kit's Options finds a game's pad here (no per-game `_pad()` needed)
 const REVEAL_S := 0.35
 const PULSE_S := 1.1
+const JOY_DEADZONE := 0.2     # gamepad sticks: radial dead zone (worn sticks drift)
+const JOY_TRIGGER := 0.5      # RT counts as held past this
+const JOY_BUTTONS := {
+	JOY_BUTTON_A: "a", JOY_BUTTON_B: "b", JOY_BUTTON_X: "x", JOY_BUTTON_Y: "y",
+	JOY_BUTTON_START: "pause", JOY_BUTTON_BACK: "info",
+}
 
 const KEYS := {
 	"pad_move_left": [KEY_A], "pad_move_right": [KEY_D], "pad_move_up": [KEY_W], "pad_move_down": [KEY_S],
@@ -80,6 +94,11 @@ var _rv := {}                  # part id -> 0..1 reveal progress (missing = full
 var _pulse := {}               # part id -> 1..0 pulse ring after a reveal
 var _clock := 0.0
 var _layout_chosen := false    # the player picked a layout (a game's default_layout then no longer applies)
+var _joy := false              # a gamepad was the last input: poll it, don't draw the controller
+var _joy_dev := 0
+var _joy_held := {}            # part id -> true while its gamepad button holds it
+var _joy_block := {}           # part id -> true: held through a release_all, ignored until let go
+var _joy_vec := {"move": Vector2.ZERO, "aim": Vector2.ZERO}
 
 static func ensure_actions() -> void:
 	for action in KEYS:
@@ -112,6 +131,8 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_fit_to_viewport)
 	resized.connect(_replace)
 	visibility_changed.connect(_on_visibility)
+	if not preview:
+		Input.joy_connection_changed.connect(_on_joy_connection)
 	_replace()
 
 func _exit_tree() -> void:
@@ -259,8 +280,10 @@ func _process(delta: float) -> void:
 			_pulse.erase(id)
 		else:
 			busy = true
+	if _joy:
+		_joy_poll()
 	queue_redraw()
-	if not busy:
+	if not busy and not _joy:
 		set_process(false)
 
 # ---------------------------------------------------------------- what the game reads
@@ -308,6 +331,17 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	var used := false
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		# Shown and running: every gamepad event is the pad's (no GUI focus press, no cursor).
+		var strong: bool = event is InputEventJoypadButton or absf(event.axis_value) >= JOY_DEADZONE
+		if strong and (not _joy or event.device != _joy_dev):
+			_joy_dev = event.device
+			_set_joy(true)
+		get_viewport().set_input_as_handled()
+		return
+	if _joy and ((event is InputEventScreenTouch and event.pressed) \
+			or (event is InputEventMouseButton and event.pressed and not _touch_seen)):
+		_set_joy(false)   # a finger or a click: show the controller again
 	if event is InputEventScreenTouch:
 		_touch_seen = true
 		used = _press(event.index, _local(event.position), event.pressed)
@@ -468,7 +502,11 @@ func _set_button(id: String, down: bool) -> void:
 	if _down.get(id, false) == down:
 		return
 	_down[id] = down
-	for n in action_names(id):
+	var names := action_names(id)
+	if names.is_empty():   # a gamepad button for a part this layout lacks: press its actions anyway
+		names = ["pad_" + id]
+		names.append_array(_map.get(id, []))
+	for n in names:
 		_press_name(str(n), 1.0 if down else 0.0)
 	if down:
 		button_pressed.emit(id)
@@ -494,6 +532,16 @@ func release_all() -> void:
 					_set_button(el["id"], false)
 		if el.get("fires", false):
 			_press_name("pad_fire", 0.0)
+	for id in _down.keys():   # buttons held by a gamepad that are not in the layout
+		if _down[id]:
+			_set_button(str(id), false)
+	for id in _joy_vec:
+		if _joy_vec[id] != Vector2.ZERO:
+			_stick_actions(id, Vector2.ZERO)
+			_joy_vec[id] = Vector2.ZERO
+	for id in _joy_held:      # a button still held through a pause does not press again on resume
+		_joy_block[id] = true
+	_joy_held.clear()
 	_pointers.clear()
 	_down.clear()
 	_vec.clear()
@@ -501,6 +549,70 @@ func release_all() -> void:
 	_origin.clear()
 	_dpad_cur.clear()
 	queue_redraw()
+
+# ---------------------------------------------------------------- gamepad
+## Whether a gamepad is driving the pad right now (the controller is then not drawn).
+func gamepad_active() -> bool:
+	return _joy
+
+func _on_joy_connection(device: int, connected: bool) -> void:
+	if not connected and device == _joy_dev:
+		_set_joy(false)   # unplugged: the touch controller comes back
+
+func _set_joy(on: bool) -> void:
+	if on == _joy:
+		return
+	release_all()
+	_joy = on
+	if on:
+		set_process(true)
+	queue_redraw()
+
+## One stick with a radial dead zone, rescaled so the edge of the dead zone is 0.
+static func _joy_axes(dev: int, ax: int, ay: int) -> Vector2:
+	var v := Vector2(Input.get_joy_axis(dev, ax), Input.get_joy_axis(dev, ay)).limit_length(1.0)
+	var m := v.length()
+	if m <= JOY_DEADZONE:
+		return Vector2.ZERO
+	return v / m * ((m - JOY_DEADZONE) / (1.0 - JOY_DEADZONE))
+
+func _joy_poll() -> void:
+	if not is_visible_in_tree():
+		return
+	var d := _joy_dev
+	var mv := _joy_axes(d, JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+	var dp := Vector2(float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT)),
+		float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)))
+	if dp != Vector2.ZERO:
+		mv = dp.normalized()
+	_joy_stick("move", mv)
+	var aim := _joy_axes(d, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	_joy_stick("aim", aim)
+	var fire := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > JOY_TRIGGER
+	if bool(_find("aim").get("fires", false)) and aim.length() > FIRE_AT:
+		fire = true
+	_joy_button("fire", fire)
+	for b in JOY_BUTTONS:
+		_joy_button(JOY_BUTTONS[b], Input.is_joy_button_pressed(d, b))
+
+func _joy_stick(id: String, v: Vector2) -> void:
+	if v.is_equal_approx(_joy_vec[id]):
+		return
+	_joy_vec[id] = v
+	_stick_actions(id, v)
+
+func _joy_button(id: String, down: bool) -> void:
+	if not down:
+		_joy_block.erase(id)
+	if _joy_block.has(id) or down == bool(_joy_held.get(id, false)):
+		return
+	if down and has_part(id) and visibility_of(id) < 0.5:
+		return   # the game hid this part (not unlocked yet): a finger could not press it either
+	if down:
+		_joy_held[id] = true
+	else:
+		_joy_held.erase(id)
+	_set_button(id, down)
 
 # ---------------------------------------------------------------- drawing
 ## A part pops in with a little overshoot (reveal).
@@ -535,7 +647,7 @@ func _dir_of(id: String) -> Vector2:
 	return v
 
 func _draw() -> void:
-	if prefs.is_empty() or _placed.is_empty():
+	if prefs.is_empty() or _placed.is_empty() or (_joy and not preview):
 		return
 	var sk := Draw.skin(str(prefs["skin"]))
 	var base := float(prefs["opacity"])

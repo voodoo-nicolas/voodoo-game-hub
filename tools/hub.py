@@ -716,6 +716,14 @@ NO_CLOUD_SAVE = {
     "morris": "single games vs the computer or a friend; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "peg_solitaire": "one board, no levels or unlocks; only the board in progress is saved (Resume); solves are kit stats (synced)",
     "lights_out": "random puzzles, no levels or unlocks; only the puzzle in progress is saved (Resume); solves and fewest moves are kit stats (synced)",
+    "fifteen_puzzle": "random shuffles, no levels or unlocks; only the puzzle in progress is saved (Resume); solves, fewest moves and best time are kit stats (synced)",
+    "g2048": "single endless games, no levels or unlocks; only the game in progress is saved (Resume); best score and best tile are kit stats (synced)",
+    "kakuro": "random puzzles in two sizes, no levels or unlocks; only the puzzle in progress is saved (Resume); solves and best times are kit stats (synced)",
+    "nonogram": "random pictures in three sizes, no levels or unlocks; only the puzzle in progress is saved (Resume); solves and best times are kit stats (synced)",
+    "code_breaker": "random codes, no levels or unlocks; only the game in progress is saved (Resume); wins and fewest tries are kit stats (synced)",
+    "hanoi": "3-8 discs, all open, no unlocks; only the puzzle in progress is saved (Resume); solves, perfect solves and most discs are kit stats (synced); the local fewest-moves file only colours the HUD",
+    "five_in_row": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "mahjong": "three layouts, all open, no unlocks; only the game in progress is saved (Resume); solves and best times are kit stats (synced)",
     "dots_boxes": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "sea_battle": "single battles vs the computer or a friend; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",
@@ -725,6 +733,7 @@ NO_CLOUD_SAVE = {
 # Games that ship no Skull mode, with the owner's reason (STANDARDS §9): `todo` stops asking for one.
 NO_SKULL_MODE = {
     "death": "owner 2026-12-15: \"skull mode is not necessary. its all skull mode!\" (skeleton crews, skulls everywhere)",
+    "wolf_pack": "owner 2026-12-15: \"NO SKULL MODE FOR THIS GAME\" (Stonewater: a natural 3D wolf world)",
 }
 
 NO_HELPS = {

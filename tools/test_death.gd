@@ -170,7 +170,8 @@ func _test_campaign_data() -> void:
 	_check(Camp.stars(p2, 0) == 3, "progress survives JSON")
 	# two foe crews: sides take turns, the save keeps who has played
 	var cfg: Array = Camp.team_cfg(8, "A", ["B", "C"])
-	_check(cfg.size() == 3 and cfg[1]["side"] == 1 and cfg[2]["side"] == 1 and cfg[2]["color"] == 2, "two foe crews on one side")
+	# (rival crews since 2026-12-15: each foe crew is its own side, they fight each other too)
+	_check(cfg.size() == 3 and cfg[1]["side"] == 1 and cfg[2]["side"] == 2 and cfg[2]["color"] == 2, "two foe crews, each its own side")
 	for c in cfg:
 		c["cpu"] = 2
 	e.new_match(2, cfg, 2, 909)

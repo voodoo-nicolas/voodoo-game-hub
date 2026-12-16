@@ -1,0 +1,27 @@
+# Next app release: what goes in (started 2026-12-15, owner: "collect stuff to do for the app release")
+
+Last release: **0.51.0 (build 74)**, 2026-12-15 (gamepad). This file gathers everything that needs the
+next APK (shared code in `scripts/common/`, `scripts/hub/`, `scripts/account/`, `project.godot`, hub art in `media/hub/`)
+so it ships as ONE release. Packs need no app release; don't list them here.
+Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per item: what, where it is (branch / commit), state.
+When an item ships, move it to "Shipped" with the version, or delete the line.
+
+## Ready (code done, waiting for the release)
+- (nothing yet)
+
+## On a branch, not merged to master yet (merge first, with the owner's OK)
+- **Trial days fallback 7 -> 15 + refreshed legal text** (`game_info.gd`, `legal_text.gd`): branch `claude/cranky-pare-9f3355`
+  (PR that also holds `grant_one_year_free.sql`, not run). Check the legal text against master's before merging. Left out of 0.51.0.
+
+## To check before releasing
+- `python tools/hub.py check` green (2026-12-15 it has 2 errors already on master: hub rating 16+ note; `beached2/models/mix/mixamo.res`
+  listed in CREDITS but missing).
+- Release also rebuilds PC (`builds/voodoo-pc-v<version>.pck`) and web (`hub.py web`, split build) from the same commit.
+- Owner-only, outside the code: Play Console hub offer (15-day trial, $2.99 x 3, then $4.99/mo) still to set (HUB_BOARD).
+
+## Ideas waiting for a decision (not built)
+- Gamepad extras: on-screen A/B button pictures, rumble, right-stick camera for 3D games without the Pad, 2-player local with two controllers.
+
+## Shipped
+- **0.51.0 (build 74), 2026-12-15**: gamepad (Xbox / XInput) in every game (STANDARDS §19e; branch `claude/xbox-gamepad`).
+  Checked before release and already on master: Neon Blast ES browser strings, Red Mist hub art.
