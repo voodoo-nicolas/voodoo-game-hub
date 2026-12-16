@@ -111,7 +111,11 @@ const POSE_ANIM := {"idle": "Idle_Loop", "walk": "Walk_Loop", "run": "Jog_Fwd_Lo
 	"wave": "Idle_Rail_Call", "facepalm": "Hit_Head", "sulk": "Idle_FoldArms_Loop",
 	"dance": "Dance_Loop", "exercise": "Exercise", "clap": "Clap", "cheer": "Cheer", "complain": "Complain"}      # idle fidgets of the Mixamo castaway (owner, 2026-12-14)
 ## ... and for a running job (action kind or pastime id), which wins over the pose.
-const JOB_ANIM := {"gather": "PickUp_Table", "haul": "Push_Loop", "shake": "Push_Loop", "shore": "PickUp_Table",
+# const JOB_ANIM := {"gather": "PickUp_Table", "haul": "Push_Loop", "shake": "Push_Loop", "shore": "PickUp_Table",
+# owner 2026-12-16: "open the crate - shes pushing", "on the cloth" too, "shaking a palm... This is when she could
+# push!": the crate is opened (lid), other salvage picked up, palms pushed; the opening's look-around spots
+const JOB_ANIM := {"gather": "PickUp_Table", "haul": "PickUp_Table", "open_crate": "Open_Box", "shake": "Push_Loop",
+	"look": "Look_Out", "dismantle": "PickUp_Table", "shore": "PickUp_Table",
 	"seawater": "PickUp_Table", "empty_trap": "PickUp_Table", "plant": "Farm_PlantSeed", "harvest": "Farm_Harvest",
 	"spear": "Sword_Attack", "inspect": "Idle_Torch_Loop", "tally": "Interact", "fish": "@fish",
 	"search_sand": "Farm_PlantSeed", "comb": "Farm_PlantSeed", "tidy": "PickUp_Table", "learn_plants": "Farm_Harvest",
@@ -741,6 +745,11 @@ func _place_held() -> void:
 		return
 	var fwd := Vector3(sin(_yaw), 0.0, cos(_yaw))
 	var hand: Vector3 = _hand.global_position
+	if _tool_key in ["ksurv/tool-axe", "ksurv/tool-shovel", "#spear"]:
+		# turns with her hand (the swing shows), the handle across her fist
+		var hb: Basis = _hand.global_transform.basis.orthonormalized()
+		_held.global_transform = Transform3D(hb * Basis.from_euler(TOOL_TURN), hand)
+		return
 	if _tool_key == "ksurv/fish":
 		_held.global_transform = Transform3D(Basis(Vector3.UP, _yaw + PI / 2.0).rotated(fwd, 0.25 * sin(_t * 9.0)), hand + Vector3.UP * 0.12 + fwd * 0.1)
 		return
@@ -838,6 +847,9 @@ func _on_anim_done(an: StringName) -> void:
 	if str(an) == ual and not (_anim in ["Death01", "@lie", "LayToIdle"]) and _ap:
 		_ap.play(ual, 0.1)
 
+## How a tool (axe, shovel, spear) sits in her fist, against her hand bone (radians).
+const TOOL_TURN := Vector3(PI / 2.0, 0.0, 0.0)
+
 ## The axe, the shovel or the fishing rod in her right hand while she uses it.
 func _hold_tool() -> void:
 	if _hand == null:
@@ -863,10 +875,12 @@ func _hold_tool() -> void:
 		return
 	var holder := Node3D.new()
 	_hand.add_child(holder)
-	if key == "#rod" or key == "ksurv/fish":
+	# the blonde's hand bone sits in a skeleton of another scale: on it the axe came out too small to see (owner
+	# 2026-12-16: "chopping w nothing in my hand"); so on her every tool is placed in metres too (_place_held)
+	if key == "#rod" or key == "ksurv/fish" or _mix:
 		holder.top_level = true      # placed by _place_held, in metres
 		_held = holder
-	var s: float = 1.0 / maxf(rig.scale.x, 0.001)
+	var s: float = 1.0 if holder.top_level else 1.0 / maxf(rig.scale.x, 0.001)
 	if key.begins_with("#"):
 		var mi := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
