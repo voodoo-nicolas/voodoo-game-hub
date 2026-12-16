@@ -45,9 +45,13 @@ const TIPS := [
 	"Lost? Press Sense (E): the plume leads to prey or to the den, and the goal shows again at the top.",
 	"The camera (behind the wolf or high above) and the zoom are in ⚙ Options; keys V and Z change them too.",
 	"On ice, steer early: your paws slide. Prey slides too, so cut it off instead of chasing it.",
+	"Hungry and alone? Bite beside a red berry bush, eat at an old kill (stand still), or catch small game: rabbits, snow hares in the north, and grouse that burst out of the grass. Bushes and old kills fill again at dawn.",
+	"Old bones, antlers and feathers lie about the land. Walk up to one to keep it; the map counts what you have found.",
+	"North of Howl Point a pass leads into the Snowpeaks. Deep snow slows you off the trail; the Frost Cave is shelter where you mend fast.",
+	"Gamepad: left stick moves, right stick turns the camera, A Bite, B or RT Sprint, X Sense, Y Howl, LB Sneak, View the map, Start pause.",
 ]
-const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Games played"]
-const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught"]
+const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played"]
+const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught", "Things found"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_prey", "icon": "🦌", "title": "First Catch", "key": "Prey caught", "at": 1, "xp": 5},
@@ -58,8 +62,10 @@ const ACHIEVEMENTS := [
 	{"id": "rank_warden", "icon": "🛡", "title": "Challenger", "key": "Rank", "at": 4, "xp": 10},
 	{"id": "rank_leader", "icon": "👑", "title": "Alpha", "key": "Rank", "at": 5, "xp": 10},
 	{"id": "rank_elder", "icon": "🌕", "title": "Elder", "key": "Rank", "at": 6, "xp": 15},
-	{"id": "borders", "icon": "🚩", "title": "Border Keepers", "key": "Rival wolves driven off", "at": 20, "xp": 10},
-	{"id": "one_of_each", "icon": "🐾", "title": "One of Each", "key": "Kinds of prey caught", "at": 6, "xp": 5},
+	{"id": "borders", "icon": "🚩", "title": "Border Keepers", "key": "Rival wolves driven off", "at": 20, "xp": 5},   # xp 10 until 2026-12-16: 5 went to Keeper of Bones (1000 cap)
+	# One of Each was at 6 until 2026-12-16 (snow hare and grouse added: 8 kinds)
+	{"id": "one_of_each", "icon": "🐾", "title": "One of Each", "key": "Kinds of prey caught", "at": 8, "xp": 5},
+	{"id": "bone_keeper", "icon": "🦴", "title": "Keeper of Bones", "key": "Things found", "at": 12, "xp": 5},
 	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 0},   # 5 until 2026-12-14: Quick Mission has no Landing line now; its points went to One of Each (1000 cap)
 ]
 

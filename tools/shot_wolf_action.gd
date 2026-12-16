@@ -77,6 +77,39 @@ func _run() -> void:
 			if parts[3] == "sable":
 				at = game.engine.landmark + Vector2(120, 200)
 				stare = game.engine.landmark + Vector2(190, 70)
+			# 2026-12-16: the North and the extras. "@northpass" from the valley up at the pass; "@north" in the snow
+			# looking at the peaks; "@cave"; "@hare" / "@grouse"; "@kill" an old kill; "@berry"; "@find".
+			if parts[3] in ["north", "cave", "hare", "northpass"]:
+				for rg in game.engine.regions:
+					game.engine.open_region(rg.id)
+			if parts[3] == "northpass":
+				stare = game.engine.region("north").pass + Vector2(0, -1600)
+				at = game.engine.terrain.dry_spot(game.engine.region("north").pass + Vector2(700, 2600))
+			if parts[3] == "north":
+				at = game.engine.terrain.dry_spot(Vector2(5900, 1500) * game.engine.map_k)
+				stare = at + Vector2(-800, -3000)
+			if parts[3] == "cave":
+				for pl in game.engine.places:
+					if pl.kind == "cave":
+						stare = pl.p
+						at = pl.p + Vector2(60, 420)
+			for sp_name in ["hare", "grouse"]:
+				if parts[3] == sp_name:
+					for hh in game.engine.herd:
+						if str(hh.sp) == sp_name:
+							at = game.engine.terrain.dry_spot(hh.p + Vector2(330, 200))
+							stare = hh.p
+							break
+			if parts[3] == "kill" and game.engine.carcasses.size() > 1:
+				stare = game.engine.carcasses[1].p
+				at = stare + Vector2(380, 240)
+			if parts[3] == "berry" and game.engine.berries.size() > 0:
+				stare = game.engine.berries[0].p
+				at = stare + Vector2(360, 220)
+			if parts[3] == "find" and game.engine.finds.size() > 0:
+				stare = game.engine.finds[0].p
+				at = stare + Vector2(300, 190)
+				game.engine.sense_t = 3.0
 			if parts[3] == "horse":
 				for hh in game.engine.herd:
 					if str(hh.sp) == "horse":

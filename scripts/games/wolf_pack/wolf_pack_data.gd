@@ -88,6 +88,13 @@ const SPECIES := {
 	# Wild horses (2026-12-13): the fastest prey with the longest wind, and wary. A pack job.
 	"horse": {"name": "Wild Horse", "speed": 500.0, "stam": 150.0, "stam_weak": 60.0, "hp": 120.0, "hp_weak": 70.0,
 		"hold_weak": 3.4, "hold": 5.4, "kick": 18.0, "alert": 600.0, "herd": true},
+	# More small game (2026-12-16, owner: "extras to find, hunt and eat"; brief: "hares, ground birds"):
+	# the snow hare is quicker and warier than a rabbit and feeds more; the grouse sits tight, then bursts away
+	# very fast but tires at once ("flies" = the 3D bird lifts off while it flees).
+	"hare": {"name": "Snow Hare", "speed": 480.0, "stam": 55.0, "stam_weak": 35.0, "hp": 10.0, "hp_weak": 8.0,
+		"hold_weak": 0.2, "hold": 0.2, "kick": 0.0, "alert": 380.0, "herd": false, "small": true, "food": 18.0},
+	"grouse": {"name": "Grouse", "speed": 560.0, "stam": 22.0, "stam_weak": 14.0, "hp": 6.0, "hp_weak": 5.0,
+		"hold_weak": 0.2, "hold": 0.2, "kick": 0.0, "alert": 240.0, "herd": false, "small": true, "food": 10.0, "flies": true},
 }
 
 # ---------- terrain types ----------
@@ -137,20 +144,52 @@ const MAPS := {
 	# "trail_more": for the terrain builder, in fractions of the map.
 	# "grow": the whole land and every spot in it, this much bigger again (owner 2026-12-14: "make the map 25%
 	# bigger"); the engine multiplies it into its stretch, so the numbers below stay as they were.
-	"home": {"name": "Stonewater", "w": 8192, "h": 4608, "seed": 77, "type": "hills", "grow": 1.25,
-		"den": Vector2(5200, 2500), "landmark": Vector2(4600, 1900),
-		"herds": [{"at": Vector2(6800, 1500), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(5600, 2950), "n": 3, "sp": "rabbit", "weak": 1},
-			{"at": Vector2(4750, 2750), "n": 3, "sp": "rabbit", "weak": 1}, {"at": Vector2(6200, 1750), "n": 3, "sp": "rabbit", "weak": 1},
-			{"at": Vector2(7200, 3300), "n": 6, "sp": "elk", "weak": 2}, {"at": Vector2(6000, 800), "n": 4, "sp": "horse", "weak": 1},
-			{"at": Vector2(1500, 1500), "n": 7, "sp": "elk", "weak": 2}, {"at": Vector2(1200, 3300), "n": 5, "sp": "deer", "weak": 2},
-			{"at": Vector2(800, 2300), "n": 4, "sp": "bison", "weak": 1}, {"at": Vector2(2200, 3000), "n": 3, "sp": "rabbit", "weak": 1}],
+	"home": {"name": "Stonewater", "w": 8192, "h": 7168, "seed": 77, "type": "hills", "grow": 1.25, "north": 2560,
+		"den": Vector2(5200, 5060), "landmark": Vector2(4600, 4460),
+		"herds": [{"at": Vector2(6800, 4060), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(5600, 5510), "n": 3, "sp": "rabbit", "weak": 1},
+			{"at": Vector2(4750, 5310), "n": 3, "sp": "rabbit", "weak": 1}, {"at": Vector2(6200, 4310), "n": 3, "sp": "rabbit", "weak": 1},
+			{"at": Vector2(7200, 5860), "n": 6, "sp": "elk", "weak": 2}, {"at": Vector2(6000, 3360), "n": 4, "sp": "horse", "weak": 1},
+			{"at": Vector2(1500, 4060), "n": 7, "sp": "elk", "weak": 2}, {"at": Vector2(1200, 5860), "n": 5, "sp": "deer", "weak": 2},
+			{"at": Vector2(800, 4860), "n": 4, "sp": "bison", "weak": 1}, {"at": Vector2(2200, 5560), "n": 3, "sp": "rabbit", "weak": 1},
+			# The North and the extras (2026-12-16; new herds go last so a saved world's animals keep their ids).
+			{"at": Vector2(6000, 1400), "n": 5, "sp": "elk", "weak": 2}, {"at": Vector2(4500, 1800), "n": 4, "sp": "hare", "weak": 1},
+			{"at": Vector2(6600, 900), "n": 3, "sp": "hare", "weak": 1}, {"at": Vector2(2600, 1500), "n": 3, "sp": "hare", "weak": 1},
+			{"at": Vector2(5600, 2000), "n": 3, "sp": "grouse", "weak": 1}, {"at": Vector2(3000, 900), "n": 3, "sp": "grouse", "weak": 1},
+			{"at": Vector2(6600, 6400), "n": 3, "sp": "grouse", "weak": 1}, {"at": Vector2(3800, 5000), "n": 3, "sp": "grouse", "weak": 1},
+			{"at": Vector2(1600, 6300), "n": 3, "sp": "grouse", "weak": 1}],
+		# The old meadow (the mean of the first ten herds): the land's shape does not move when herds are added.
+		"meadow": Vector2(4225, 4875),
 		"mud": [],
-		"posts": [Vector2(5800, 3300), Vector2(6600, 2400), Vector2(4200, 3200), Vector2(5400, 1300), Vector2(7300, 900),
-			Vector2(2000, 2000), Vector2(1300, 2800), Vector2(800, 1200)],
-		"rivals": [{"at": Vector2(700, 3700), "n": 2}],
-		"fish": [Vector2(5750, 2000), Vector2(6400, 3000), Vector2(3600, 1200)],
-		"regions": [{"id": "west", "name": "Westwood", "rect": Rect2(0, 0, 2900, 4608), "pass": Vector2(3020, 2400)}],
-		"ridge": {"x": 0.354, "gap": 0.52}, "lakes": [{"c": Vector2(5750, 2000), "r": Vector2(230, 207)}],
+		"posts": [Vector2(5800, 5860), Vector2(6600, 4960), Vector2(4200, 5760), Vector2(5400, 3860), Vector2(7300, 3460),
+			Vector2(2000, 4560), Vector2(1300, 5360), Vector2(800, 3760), Vector2(4200, 1900), Vector2(6800, 1700)],
+		"rivals": [{"at": Vector2(700, 6260), "n": 2}],
+		"fish": [Vector2(5750, 4560), Vector2(6400, 5560), Vector2(3600, 3760)],
+		"regions": [{"id": "west", "name": "Westwood", "rect": Rect2(0, 2560, 2900, 4608), "pass": Vector2(3020, 4960)},
+			{"id": "north", "name": "The Snowpeaks", "rect": Rect2(0, 0, 8192, 2330), "pass": Vector2(5080, 2520)}],
+		# The North (owner 2026-12-13: "North: snowy mountains"; built 2026-12-16): `north` map px added on top of
+		# the old land, a wall of peaks along the old edge with one pass (pass_x, a fraction of the width), a snowy
+		# upland behind it. `trail` = the way from the pass to the cave; `flat` = level ground (the cave, a meadow).
+		"north_land": {"pass_x": 0.62, "trail": [Vector2(5080, 2700), Vector2(5080, 2150), Vector2(4300, 1500), Vector2(3600, 1100)],
+			"flat": [Vector2(3600, 1100), Vector2(5900, 1350)]},
+		"caves": [{"id": "frost", "name": "Frost Cave", "at": Vector2(3600, 1100)}],
+		# Things to find (owner's idea bank: "animal remains"): a wolf walks up to one and keeps it. kind = the look.
+		"finds": [{"id": "f1", "kind": "antler", "name": "Shed Antler", "at": Vector2(6900, 4500)},
+			{"id": "f2", "kind": "feather", "name": "Hawk Feather", "at": Vector2(4000, 6200)},
+			{"id": "f3", "kind": "skull", "name": "Old Elk Skull", "at": Vector2(7600, 6500)},
+			{"id": "f4", "kind": "bone", "name": "Gnawed Bone", "at": Vector2(5600, 6700)},
+			{"id": "f5", "kind": "skull", "name": "Bison Skull", "at": Vector2(1000, 4400)},
+			{"id": "f6", "kind": "antler", "name": "Great Antler", "at": Vector2(2000, 6600)},
+			{"id": "f7", "kind": "feather", "name": "Owl Feather", "at": Vector2(600, 5900)},
+			{"id": "f8", "kind": "antler", "name": "Frozen Antler", "at": Vector2(5900, 1100)},
+			{"id": "f9", "kind": "skull", "name": "Ancient Wolf Skull", "at": Vector2(3300, 1350)},
+			{"id": "f10", "kind": "feather", "name": "Eagle Feather", "at": Vector2(7200, 700)},
+			{"id": "f11", "kind": "bone", "name": "Mammoth Tusk", "at": Vector2(2400, 650)},
+			{"id": "f12", "kind": "bone", "name": "Wolf Tooth", "at": Vector2(5200, 2150)}],
+		# Old kills to scavenge (owner's food list: "animal carcasses, leftover kills"): meat that comes back at dawn.
+		"carcasses": [{"at": Vector2(5200, 1700), "sp": "elk"}, {"at": Vector2(6300, 6600), "sp": "deer"}, {"at": Vector2(1700, 5200), "sp": "bison"}],
+		# Berry bushes: a mouthful each, picked clean until the next dawn.
+		"berries": [Vector2(4800, 5900), Vector2(6900, 5200), Vector2(3500, 4400), Vector2(2300, 4300), Vector2(7400, 4100)],
+		"ridge": {"x": 0.354, "gap": 0.52}, "lakes": [{"c": Vector2(5750, 4560), "r": Vector2(230, 207)}],
 		"trail_more": [Vector2(0.369, 0.52), Vector2(0.2, 0.45)]},
 	"valley": {"name": "Stonewater Valley", "w": 4096, "h": 3072, "seed": 11, "type": "hills",
 		"den": Vector2(700, 2500), "landmark": Vector2(2100, 1500),
@@ -578,8 +617,8 @@ const WORLD_MISSION := {"id": "world", "map": "home", "title": "Stonewater", "fr
 ## The first one is the lesson (owner: "the first mission should explain the UI, the gameplay").
 const WORLD_TASKS := [
 	{"id": "w1", "title": "First Steps", "rank": 0, "reward": 40, "orders": [
-		{"k": "go", "at": Vector2(5450, 2250), "r": 200.0, "text": "Sable: come, little one. Move, and follow me."},
-		{"k": "go", "at": Vector2(5650, 2080), "r": 230.0, "text": "Sable: now run! Hold Sprint. The green bar is your energy: it fills again when you slow down."},
+		{"k": "go", "at": Vector2(5450, 4810), "r": 200.0, "text": "Sable: come, little one. Move, and follow me."},
+		{"k": "go", "at": Vector2(5650, 4640), "r": 230.0, "text": "Sable: now run! Hold Sprint. The green bar is your energy: it fills again when you slow down."},
 		{"k": "drink", "text": "Sable: the blue bar is thirst. Stand in the water and drink."},
 		{"k": "sense", "text": "Sable: now press Sense. The colour on the air leads to food."},
 		{"k": "bite", "n": 1, "sp": "rabbit", "text": "Sable: a rabbit! Creep close with Sneak, then press Bite / Jump to leap on it. The orange bar is hunger."},
@@ -604,6 +643,17 @@ const WORLD_TASKS := [
 		{"k": "feed", "text": "Sable: eat. Stay by the kill while the pack feeds."},
 		{"k": "rivals", "n": 2, "text": "Sable: strangers in our new wood. Drive them off!"},
 		{"k": "den", "text": "Sable: good. Now home to the den."}]},
+	# 2026-12-16: the North, and the food a lone wolf finds.
+	{"id": "w6", "title": "The Snowpeaks", "rank": 2, "reward": 100, "orders": [
+		{"k": "pass", "region": "north", "text": "Sable: north of Howl Point the peaks part. Find the pass and mark it."},
+		{"k": "go", "at": Vector2(3600, 1100), "r": 300.0, "text": "Sable: an old cave lies up in the snow. Find it: rest there and the cold cannot reach you."},
+		{"k": "bite", "n": 1, "sp": "hare", "text": "Sable: the hares wear white up here. Catch one."},
+		{"k": "howlpoint", "text": "Sable: come down and howl from Howl Point. Let the valley know."}]},
+	{"id": "w7", "title": "What the Land Gives", "rank": 2, "reward": 80, "orders": [
+		{"k": "berries", "n": 2, "text": "Sable: lean times teach a wolf to eat berries. Find a red bush and Bite it."},
+		{"k": "scavenge", "text": "Sable: something else made a kill and left meat behind. Sense finds it. Eat."},
+		{"k": "bite", "n": 1, "sp": "grouse", "text": "Sable: a grouse sits tight in the grass, then bursts away. Sneak, then leap."},
+		{"k": "find", "n": 1, "text": "Sable: the old ones left bones, antlers, feathers. Find one and keep it."}]},
 ]
 
 static func world_task(id: String) -> Dictionary:

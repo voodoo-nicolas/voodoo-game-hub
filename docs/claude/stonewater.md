@@ -198,3 +198,30 @@ by it, not removed).
   started on. ⚙ Options -> "Turning", saved with view / zoom in `user://wolf_pack_view.json` (`turn`). The High view
   (north up) is not limited. Camera follow 3.0 (was 2.2) so it lags less.
 - No Skull mode for this game (owner 2026-12-15): `hub.py` `NO_SKULL_MODE`.
+
+## The North, extras, gamepad, browser text (2026-12-16; not published; owner: "add the browser description,
+## make sure its ready for the joystick, start building that missing land and adding in extras to find, hunt and eat")
+- Browser text: `manifest.json` wolf_pack `desc` / `desc_es`.
+- **The Snowpeaks (north).** The home map grew 2560 units on top (`"north": 2560`, h 7168); everything old moved
+  down by that much (den, landmark, tasks, herds). `terrain.build` keeps the old land bit-for-bit: the core noise
+  image is made exactly as before (`get_image` normalises over the whole image, so it must not grow) and the north
+  rows use `get_noise_2d` scaled by the core's min/max; core fractions (rivers, lakes, `trail_more`) map through
+  `core`. `_north_height`: a wall of peaks with a gap at `north_land.pass_x`, an upland behind, peaks at the top.
+  `terrain.snow` (info picture alpha) whitens the ground in `GROUND_SHADER`; snowy cells take tundra trees, snow
+  rocks / bushes (`_build_scenery`), frosted-green leaves. Deep snow (`snow_at > 0.5`) off the trail slows.
+  Region `north` closed until its pass (5080, 2520) is marked. Frost Cave (3600, 1100): rest = heal + energy.
+- Old saves: `to_dict` stores `north`; `from_dict` moves positions down by `mapd.north - d.north * kf`.
+- **Extras** (`engine._extras`, `_eat_berries`, `_restock` at dawn): 12 finds (antler / skull / feather / bone, walk
+  up to keep, glow under Sense, stat "Things found", badge Keeper of Bones), 3 old kills (stand still to eat, meat
+  45), 5 berry bushes (Bite with nothing in reach, 3 berries, BushBerries_1 / Bush_1 model swap), snow hares
+  (white `_rabbit(true)`), grouse (`_grouse()`, self-made, bursts up and flies low while fleeing). Dawn refills
+  meat and berries and brings dead animals back away from the wolf. Tasks w6 "The Snowpeaks", w7 "What the Land
+  Gives". New order kinds `berries`, `scavenge`, `find`. Clear ground round the cave mouth, kills, bushes, finds.
+- **Gamepad**: on PC the first pad press shows the shared Pad (it reads the controller; `joy_map` B = Sprint) and
+  `_joy_extras` adds Start pause, View map, LB sneak, RB zoom, R3 view, right stick orbits the camera
+  (`world.orbit`, auto-follow waits 1.4 s), Y wheel picks with the left stick + A. A mouse click hands back.
+  Not tried with a real controller yet.
+- Tests: "the North and the extras" block in `tools/test_wolf_pack.gd`; screenshots `world2@..@northpass|north|cave|
+  hare|grouse|kill|berry|find`.
+- **Still not built**: east tundra, south farmland (no sheep / farmer model in the library), river cabin, den
+  interiors, wind, seasons, migration, cloud save.

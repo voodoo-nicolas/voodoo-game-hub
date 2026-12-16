@@ -160,6 +160,15 @@ const TURNS := [["Gentle", 75.0], ["Medium", 115.0], ["Brisk", 170.0], ["Instant
 const TURN_STILL := 1.8   # standing, a wolf pivots this much quicker
 var turn_i: int = 1
 var _turn_sign: float = 0.0
+## Gamepad (owner 2026-12-16: "make sure its ready for the joystick"; STANDARDS §19e). The shared Pad turns the
+## left stick, A B X Y and RT into Move, Bite, Sprint, Sense, Howl (APK side, app 0.51+). On a computer the Pad
+## is shown only while a gamepad drives (`joy_mode`; it draws nothing then) and a mouse click hands play back
+## to the keys. The rest the game reads itself: Start pause, View map, LB sneak, RB zoom, right stick camera,
+## B closes the map, and with the wheel open the left stick points at a call and A gives it.
+var joy_mode := false
+var _joy_prev := {}                  # gamepad button -> held last frame
+var wheel_joy := Vector2(-1, -1)     # the wheel point the left stick picks (-1 = the mouse)
+const JOY_CAM_SPEED := 2.4           # right stick: camera turn, radians a second at full push
 var tilt: float = 1.0
 var view_btn: Button
 var zoom_btn: Button
@@ -194,7 +203,8 @@ var world_n: int = 0
 ## the bottom that show only when they matter, and a map (M, or tap the compass) that holds only what was found.
 const CLEAN_HUD := true
 const PLACE_COL := {"den": Color("ffd27a"), "howl": Color("f4f1e6"), "water": Color("6cc4ff"), "fall": Color("bfe6ff"),
-	"fish": Color("9ff0e0"), "pass": Color("ffb25a"), "danger": Color("ff6a5a")}
+	"fish": Color("9ff0e0"), "pass": Color("ffb25a"), "danger": Color("ff6a5a"),
+	"cave": Color("d8e4f0"), "carcass": Color("d9826a"), "berries": Color("e0557a")}
 const COMPASS_RANGE := 6500.0
 var map_open := false
 var map_ui: Control = null
@@ -205,7 +215,8 @@ var found_t: float = 0.0             # seconds the "Discovered" line still shows
 var found_name := ""
 var found_head := ""                 # the small line above it: "Discovered" or "Skill"
 const SKILL_NAMES := {"agility": "Agility", "strength": "Strength", "speed": "Swiftness", "sneak": "Sneak", "pack": "Pack"}
-const KINDS_ALL := 6                 # deer, elk, bison, wild horse, rabbit, fish: the "One of Each" badge
+# const KINDS_ALL := 6               # deer, elk, bison, wild horse, rabbit, fish (until 2026-12-16)
+const KINDS_ALL := 8                 # + snow hare, grouse (2026-12-16): the "One of Each" badge
 var _bar_a := {}                     # bar id -> how visible it is now
 var pack_show_t: float = 0.0          # seconds the pack's places stay marked after a howl
 var sneak_on := false                 # Sneak is a switch (C, or its button); Ctrl held does the same; a sprint ends it
@@ -315,9 +326,13 @@ func _add_options(body: Control) -> void:
 	body.add_child(home.choice_row(tn, turn_i, _pick_turn))
 	body.add_child(home.section("Controls"))
 	var cl := _label(tr("Move: W A S D\nBite / Jump: Space\nSprint: Shift\nSense: E\nHowl: Q (hold for orders)\nSneak: C\nMap: M or Tab\nCamera: V     Zoom: Z") if _desktop() else tr("Move with the stick. The round buttons are Bite / Jump, Sprint, Sense and Howl (hold Howl for orders). Tap the compass for the map."), 18, Color(0.9, 0.92, 0.96))
+	var gp := _label(tr("Gamepad: left stick moves, right stick turns the camera. A Bite / Jump, B or RT Sprint, X Sense, Y Howl (hold for orders: point with the stick, A to call). LB Sneak, RB Zoom, View Map, Start Pause."), 18, Color(0.9, 0.92, 0.96))
 	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	body.add_child(cl)
+	gp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gp.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	body.add_child(gp)
 
 func _pick_view(i: int) -> void:
 	view_i = clampi(i, 0, VIEWS.size() - 1)
@@ -675,6 +690,7 @@ func _set_sneak(on: bool) -> void:
 func _add_pad() -> void:
 	if _desktop():
 		_add_pc_keys()
+		_make_pad()
 		return
 	# Phones: the four round buttons are taken, so Sneak is a small switch beside them.
 	sneak_btn = _sneak_button(tr("Sneak"))
@@ -687,6 +703,9 @@ func _add_pad() -> void:
 	sneak_btn.offset_top = -84
 	sneak_btn.offset_bottom = -32
 	sneak_btn.visible = false
+	_make_pad()
+
+func _make_pad() -> void:
 	if not ResourceLoader.exists(PAD_PATH):
 		return
 	touch_pad = load(PAD_PATH).new()
@@ -699,6 +718,8 @@ func _add_pad() -> void:
 	touch_pad.set_state("b", {"sub": tr("Sprint")})
 	touch_pad.set_state("x", {"sub": tr("Sense")})
 	touch_pad.set_state("y", {"sub": tr("Howl")})
+	if "joy_map" in touch_pad:
+		touch_pad.joy_map = {"fire": "b"}   # RT sprints too (older apps have no joy_map)
 	touch_pad.visible = false
 
 # ---------- cards: campaign, briefing, quick mission ----------
@@ -1014,8 +1035,8 @@ func _show_banner(t: String, secs: float = 2.2) -> void:
 # ---------- input ----------
 
 func _pad_down(id: String) -> bool:
-	if pc_keys.has(id):
-		return pc_box.visible and (pc_keys[id] as Button).is_pressed()
+	if pc_keys.has(id) and pc_box.visible and (pc_keys[id] as Button).is_pressed():
+		return true
 	return touch_pad != null and touch_pad.visible and touch_pad.is_down(id)
 
 func _inputs(delta: float = 0.0) -> Dictionary:
@@ -1058,6 +1079,67 @@ func _turn_limit(mv: Vector2, delta: float) -> Vector2:
 	_turn_sign = signf(diff)
 	var step := deg_to_rad(rate) * delta
 	return face.normalized().rotated(clampf(diff, -step, step)) * mv.length()
+
+## Gamepad buttons the Pad does not carry (see joy_mode). Read straight from every connected pad.
+func _joy_extras(delta: float) -> void:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		wheel_joy = Vector2(-1, -1)
+		return
+	var held := {}
+	var rs := Vector2.ZERO
+	var ls := Vector2.ZERO
+	for d in pads:
+		for b in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_B, JOY_BUTTON_A, JOY_BUTTON_RIGHT_STICK]:
+			if Input.is_joy_button_pressed(d, b):
+				held[b] = true
+		var r := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
+		if r.length() > rs.length():
+			rs = r
+		var l := Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
+		if l.length() > ls.length():
+			ls = l
+	var just := {}
+	for b in held:
+		if not _joy_prev.get(b, false):
+			just[b] = true
+	_joy_prev = held
+	if just.has(JOY_BUTTON_START):
+		_on_pause()
+		return
+	if just.has(JOY_BUTTON_BACK):
+		_toggle_map()
+	elif map_open and just.has(JOY_BUTTON_B):
+		_toggle_map()
+	if just.has(JOY_BUTTON_LEFT_SHOULDER):
+		sneak_on = not sneak_on
+	if just.has(JOY_BUTTON_RIGHT_SHOULDER):
+		_cycle_zoom()
+	if just.has(JOY_BUTTON_RIGHT_STICK):
+		_cycle_view()
+	# Right stick: turn the camera round the wolf (Behind view); it eases back behind her a moment later.
+	if absf(rs.x) > 0.25 and USE_3D and view_i == 0 and world != null and world.has_method("orbit"):
+		world.orbit(signf(rs.x) * (absf(rs.x) - 0.25) / 0.75 * JOY_CAM_SPEED * delta)
+	# The command wheel: the left stick points at a call, A gives it.
+	if wheel_open and ls.length() > 0.5:
+		wheel_joy = _wheel_centre() + ls.normalized() * _wheel_radius() * 0.85
+	elif not wheel_open:
+		wheel_joy = Vector2(-1, -1)
+	if wheel_open and wheel_joy.x >= 0.0 and just.has(JOY_BUTTON_A):
+		var sl := _wheel_pick(wheel_joy)
+		if sl >= 0:
+			_command(WHEEL[sl][0])
+
+## The wheel slice nearest a point (for the stick: _wheel_slice wants the point right on a label).
+func _wheel_pick(p: Vector2) -> int:
+	var best := -1
+	var bd := 1e9
+	for it in _wheel_items():
+		var d: float = p.distance_to(it[1])
+		if d < bd:
+			bd = d
+			best = int(it[0])
+	return best
 
 ## Sense and Howl are edge / hold buttons: read them once per frame.
 func _buttons(delta: float) -> void:
@@ -1166,6 +1248,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## The wheel is chosen with a tap or click on a slice (a MouseButton only: phones send taps twice).
 func _input(event: InputEvent) -> void:
+	# A computer: the first gamepad touch during play shows the Pad (drawing nothing) and hands it the event.
+	if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and _desktop() and touch_pad != null \
+			and not joy_mode and started and not engine.is_over():
+		var strong: bool = event is InputEventJoypadButton or absf(event.axis_value) >= 0.35
+		if strong:
+			joy_mode = true
+			touch_pad.visible = true
+			if touch_pad.has_method("_input"):
+				touch_pad._input(event)
+			get_viewport().set_input_as_handled()
+			return
+	if joy_mode and event is InputEventMouseButton and event.pressed:
+		joy_mode = false
 	if not wheel_open or not (event is InputEventMouseButton) or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	var local: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
@@ -1185,7 +1280,9 @@ func _wheel_radius() -> float:
 func _process(delta: float) -> void:
 	var playing: bool = started and not engine.is_over()
 	if touch_pad:
-		touch_pad.visible = playing
+		if joy_mode and touch_pad.visible and touch_pad.has_method("gamepad_active") and not touch_pad.gamepad_active():
+			joy_mode = false   # a click took the PC back from the gamepad
+		touch_pad.visible = playing and (joy_mode or not _desktop())
 	if pc_box:
 		pc_box.visible = playing and not CLEAN_HUD   # the key labels left the screen (owner 2026-12-13): Options lists them
 	if sneak_btn:
@@ -1218,6 +1315,7 @@ func _process(delta: float) -> void:
 	if not started and not engine.is_over():
 		return
 	delta = minf(delta, 0.05)
+	_joy_extras(delta)
 	_buttons(delta)
 	time_scale = lerpf(time_scale, 0.3 if wheel_open else 1.0, minf(1.0, delta * 10.0))
 	var sd := delta * time_scale
@@ -1432,6 +1530,24 @@ func _handle(evs: Array) -> void:
 				_save_game()
 			"snack":
 				_kinds_stat()
+			"find":
+				found_head = tr("Found")
+				found_name = tr(str(e[2]))
+				found_t = 4.5
+				_burst(e[4], 10, Color("f3e7c6"), 140.0, 0.6, 8.0, 4.0)
+				SoundLib.play(self, "reward/accomplished", -6.0)
+				if info:
+					info.high("Things found", engine.finds_got())
+				_save_game()
+			"berries":
+				_burst(e[1], 8, Color("e0557a"), 110.0, 0.5, 7.0, 4.0)
+				_show_banner(tr("Berries!") if int(e[2]) > 0 else tr("Berries! The bush is bare until dawn."), 1.8)
+				SoundLib.play(self, "impact/footstep_grass", -6.0)
+			"scavenge":
+				_show_banner(tr("An old kill. Stand still and eat."), 2.4)
+				SoundLib.play(self, "wolf/snarl_grumble", -6.0)
+			"cave":
+				_show_banner(tr("%s: out of the cold. Rest here and mend.") % tr(str(e[1])), 3.0)
 			"found":
 				found_head = tr("Discovered")
 				found_name = _place_name({"name": e[2], "kind": e[3]})
@@ -2593,6 +2709,16 @@ func _place_icon(c: CanvasItem, kind: String, at: Vector2, r: float, col: Color)
 		"pass":
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, r * 0.8), at + Vector2(-r * 0.55, -r * 0.8), at + Vector2(-r * 0.1, r * 0.8)]), col)
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(r * 0.1, r * 0.8), at + Vector2(r * 0.55, -r * 0.8), at + Vector2(r, r * 0.8)]), col)
+		"cave":
+			c.draw_arc(at + Vector2(0, r * 0.7), r, PI, TAU, 12, col, maxf(2.0, r * 0.3), true)
+			c.draw_circle(at + Vector2(0, r * 0.55), r * 0.42, Color(0, 0, 0, 0.7))
+		"carcass":
+			for i in 3:
+				c.draw_line(at + Vector2(-r * 0.8, (i - 1) * r * 0.55), at + Vector2(r * 0.8, (i - 1) * r * 0.55), col, maxf(2.0, r * 0.24))
+			c.draw_line(at + Vector2(0, -r), at + Vector2(0, r), col, maxf(2.0, r * 0.24))
+		"berries":
+			for o in [Vector2(-0.45, 0.25), Vector2(0.45, 0.25), Vector2(0, -0.45)]:
+				c.draw_circle(at + o * r, r * 0.42, col)
 		"danger":
 			c.draw_line(at + Vector2(-r, -r) * 0.8, at + Vector2(r, r) * 0.8, col, maxf(2.5, r * 0.32))
 			c.draw_line(at + Vector2(-r, r) * 0.8, at + Vector2(r, -r) * 0.8, col, maxf(2.5, r * 0.32))
@@ -2793,7 +2919,10 @@ func _draw_map() -> void:
 			c.draw_rect(Rect2(sx + cw * 0.2, sy + 7.0, cw * 0.6 * engine.skill_part(sid), 3.0), Color("ffd24a"))
 	c.draw_string(font, Vector2(0, 42.0), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(0.96, 0.93, 0.86))
 	c.draw_line(Vector2(0, size.y - bot + 8.0), Vector2(size.x, size.y - bot + 8.0), Color(0.92, 0.88, 0.76, 0.35), 1.0)
-	c.draw_string(font, Vector2(30.0, size.y - 18.0), tr("Places found: %d / %d") % [n_found, engine.places.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.87, 0.78))
+	var foot: String = tr("Places found: %d / %d") % [n_found, engine.places.size()]
+	if engine.finds.size() > 0:
+		foot += "     " + tr("Things found: %d / %d") % [engine.finds_got(), engine.finds.size()]
+	c.draw_string(font, Vector2(30.0, size.y - 18.0), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.87, 0.78))
 	c.draw_string(font, Vector2(0, size.y - 18.0), tr("M or tap: close"), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 30.0, 16, Color(0.9, 0.87, 0.78))
 
 ## The open world's own marks: the pass of a closed region, fish rising in a pool, and what to do beside Sable.
@@ -2930,7 +3059,7 @@ func _draw_wheel(c: CanvasItem) -> void:
 	var bone := Color("e8dcc0")
 	var gold := Color("ffd24a")
 	c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.08, 0.55))
-	var hover := _wheel_slice(get_local_mouse_position())
+	var hover := _wheel_pick(wheel_joy) if wheel_joy.x >= 0.0 else _wheel_slice(get_local_mouse_position())
 	var items := _wheel_items()
 	var toes: bool = items.size() <= 4
 	var paw: Texture2D = _paw_big()

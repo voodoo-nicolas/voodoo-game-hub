@@ -182,6 +182,27 @@ var _gate_t: float = 0.0
 var task_id: String = ""
 var order_spot0: int = 0
 var order_fish0: int = 0
+## Extras to find, hunt and eat (2026-12-16, owner: "adding in extras to find, hunt and eat").
+## finds: [{id, kind, name, p, got}] old bones, antlers, feathers: walk up to one and keep it.
+## carcasses: [{p, sp, meat}] an old kill: stand at it to eat; the meat is back at dawn.
+## berries: [{p, n}] a bush: Bite beside it for a mouthful; picked clean until dawn.
+## In the open world dead animals come back to their herd at dawn, so the land never empties.
+var finds: Array = []
+var carcasses: Array = []
+var berries: Array = []
+var berries_eaten: int = 0
+var scavenged: int = 0
+var eating := false
+var in_cave := ""                 # the cave the hero rests in ("" = none)
+var order_find0: int = 0
+var order_berry0: int = 0
+var order_scav0: int = 0
+const FIND_REACH := 170.0
+const MEAT := 45.0
+const BERRY_N := 3
+const BERRY_REACH := 190.0
+const CARCASS_REACH := 210.0
+const CAVE_R := 330.0
 var order_water: Vector2 = Vector2.ZERO
 var spent: bool = false               # out of energy: a slow walk until half of it is back
 var _wet: bool = false
@@ -355,6 +376,19 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	fish.clear()
 	for fp in map_d.get("fish", []):
 		fish.append({"p": terrain.wet_spot(fp, 0.2), "t": 0.0})
+	finds.clear()
+	for fd in map_d.get("finds", []):
+		finds.append({"id": str(fd.id), "kind": str(fd.kind), "name": str(fd.name), "p": terrain.dry_spot(fd.at), "got": false})
+	carcasses.clear()
+	for cc in map_d.get("carcasses", []):
+		carcasses.append({"p": terrain.dry_spot(cc.at), "sp": str(cc.sp), "meat": MEAT})
+	berries.clear()
+	for bp in map_d.get("berries", []):
+		berries.append({"p": terrain.dry_spot(bp), "n": BERRY_N})
+	berries_eaten = 0
+	scavenged = 0
+	eating = false
+	in_cave = ""
 	regions.clear()
 	for rg0 in map_d.get("regions", []):
 		regions.append({"id": str(rg0.id), "name": str(rg0.name), "rect": rg0.rect, "pass": terrain.dry_spot(rg0.pass), "open": false})
@@ -383,7 +417,7 @@ static func _stretch(v, k: float):
 		TYPE_DICTIONARY:
 			var d := {}
 			for key in v:
-				if (key == "w" or key == "h") and (typeof(v[key]) == TYPE_INT or typeof(v[key]) == TYPE_FLOAT):
+				if (key == "w" or key == "h" or key == "north") and (typeof(v[key]) == TYPE_INT or typeof(v[key]) == TYPE_FLOAT):
 					d[key] = int(float(v[key]) * k)
 				else:
 					d[key] = _stretch(v[key], k)
@@ -455,6 +489,7 @@ func _day(delta: float, ev: Array) -> void:
 	elif was and not now:
 		day_n += 1
 		ev.append(["dawn", day_n])
+		_restock()
 
 func animal(id: int) -> Dictionary:
 	for e in herd:
@@ -489,7 +524,7 @@ func ground_speed(p: Vector2) -> float:
 		if terrain.frozen:
 			return 0.97
 		return SWIM if w > 0.45 else WADE
-	if terrain.snowy and terrain.trail_at(p) < 0.35:
+	if (terrain.snowy or terrain.snow_at(p) > 0.5) and terrain.trail_at(p) < 0.35:
 		return DEEP_SNOW
 	return 1.0
 
@@ -629,6 +664,7 @@ func step(delta: float, inp: Dictionary) -> Array:
 	_spot_check(ev)
 	_scent(delta)
 	_posts(ev)
+	_extras(delta, ev)
 	_reveal()
 	_check(ev)
 	return ev
@@ -724,6 +760,13 @@ func _build_places(map_d: Dictionary) -> void:
 		_place("fish%d" % i, "fish", "Fishing Pool", fish[i].p, 0.0)
 	for rg in regions:
 		_place("pass_" + str(rg.id), "pass", str(rg.name), rg.pass, 0.0)
+	for cv in map_d.get("caves", []):
+		_place("cave_" + str(cv.id), "cave", str(cv.name), terrain.dry_spot(cv.at), 0.0)
+	# Food spots are places too: once seen they are on the map and the compass.
+	for i in carcasses.size():
+		_place("kill%d" % i, "carcass", "Old Kill", carcasses[i].p, 0.0)
+	for i in berries.size():
+		_place("berry%d" % i, "berries", "Berry Bush", berries[i].p, 0.0)
 	var k := 0
 	for rv in map_d.rivals:
 		if free:   # in a mission the rivals are the surprise; in the open land their den is a place
@@ -918,6 +961,8 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 						ev.append(["fish_miss", fs.p])
 					return
 		var bid := bite_target()
+		if bid == -1 and edge and _eat_berries(ev):
+			return
 		if bid != -1:
 			var e: Dictionary = animal(bid)
 			var sp: Dictionary = Data.SPECIES[e.sp]
@@ -1564,6 +1609,12 @@ func order_marker():
 			return fb
 		"feed":
 			return last_kill_p if last_kill_p != Vector2.ZERO else null
+		"berries":
+			return _nearest_of(berries, _has_berries)
+		"scavenge":
+			return _nearest_of(carcasses, _has_meat)
+		"find":
+			return _nearest_of(finds, _not_got)
 		"mark":
 			var bp = null
 			var bd := 1e9
@@ -1611,6 +1662,9 @@ func _begin_order(ev: Array) -> void:
 		order_kills0 = int(kills_by.get(o.sp, 0))
 	order_spot0 = spotted.size()
 	order_fish0 = fish_caught
+	order_find0 = finds_got()
+	order_berry0 = berries_eaten
+	order_scav0 = scavenged
 	if str(o.k) == "drink" and terrain != null:
 		order_water = terrain.wet_spot(hero.p)
 		thirst = minf(thirst, 70.0)
@@ -1696,6 +1750,15 @@ func _orders(delta: float, ev: Array) -> void:
 			done = sense_t > 0.0
 		"fish":
 			done = fish_caught - order_fish0 >= int(o.get("n", 1))
+		"berries":
+			done = berries_eaten - order_berry0 >= int(o.get("n", 1))
+		"scavenge":
+			# Eaten at an old kill for a moment (or come with a full belly: the meat was found).
+			if eating:
+				order_t += delta
+			done = order_t >= float(o.get("secs", 2.5)) or (scavenged > order_scav0 and hunger >= 99.0)
+		"find":
+			done = finds_got() - order_find0 >= int(o.get("n", 1))
 		"pass":
 			var rgq: Dictionary = region(str(o.get("region", "")))
 			done = rgq.is_empty() or bool(rgq.open)
@@ -1814,6 +1877,106 @@ func _scent_goal() -> Array:
 		var a: Dictionary = animal(id)
 		return [a.p, "weak" if a.weak else "prey"]
 	return []
+
+# ---------- extras: finds, old kills, berries, caves ----------
+
+## Each frame: pick up a find in reach, eat at an old kill while standing at it, rest in a cave.
+func _extras(delta: float, ev: Array) -> void:
+	if hero.down_t > 0.0:
+		eating = false
+		return
+	for fd in finds:
+		if not fd.got and (fd.p as Vector2).distance_to(hero.p) < FIND_REACH:
+			fd.got = true
+			xp += 15
+			ev.append(["find", fd.id, fd.name, fd.kind, fd.p])
+	# Scavenging: stand at an old kill (not running) and eat; it is rest too, a little.
+	var now := false
+	if (hero.v as Vector2).length() < 120.0 and hunger < 99.5:
+		for cc in carcasses:
+			if float(cc.meat) > 0.0 and (cc.p as Vector2).distance_to(hero.p) < CARCASS_REACH:
+				var bite_n: float = minf(float(cc.meat), 9.0 * delta)
+				cc.meat = float(cc.meat) - bite_n
+				hunger = minf(100.0, hunger + bite_n)
+				hero.hp = minf(float(hero.max_hp), float(hero.hp) + 2.0 * delta)
+				now = true
+				if not eating:
+					scavenged += 1
+					ev.append(["scavenge", cc.p])
+				break
+	eating = now
+	# A cave (the snow country's shelter): health and energy come back quickly inside.
+	var cave := ""
+	for pl in places:
+		if str(pl.kind) == "cave" and (pl.p as Vector2).distance_to(hero.p) < CAVE_R:
+			cave = str(pl.name)
+	if cave != "":
+		hero.hp = minf(float(hero.max_hp), float(hero.hp) + 3.0 * delta)
+		hero.stam = minf(float(hero.max_stam), float(hero.stam) + STAM_REGEN * delta)
+		if in_cave == "":
+			ev.append(["cave", cave])
+	in_cave = cave
+
+## A fresh Bite with no animal in reach, beside a bush that still has berries: a mouthful.
+func _eat_berries(ev: Array) -> bool:
+	for bb in berries:
+		if int(bb.n) > 0 and (bb.p as Vector2).distance_to(hero.p) < BERRY_REACH:
+			bb.n = int(bb.n) - 1
+			berries_eaten += 1
+			hunger = minf(100.0, hunger + 6.0)
+			ev.append(["berries", bb.p, int(bb.n)])
+			return true
+	return false
+
+## Dawn: the old kills have meat again, the bushes berries, and the open land's dead animals are back with
+## their herd (another of their kind walks in), so the land never runs empty.
+func _restock() -> void:
+	for cc in carcasses:
+		cc.meat = MEAT
+	for bb in berries:
+		bb.n = BERRY_N
+	if not free:
+		return
+	for e in herd:
+		if e.alive:
+			continue
+		var sp: Dictionary = Data.SPECIES[e.sp]
+		var p: Vector2 = (e.home as Vector2) + Vector2(rng.randf_range(-260, 260), rng.randf_range(-200, 200))
+		if p.distance_to(hero.p) < 900.0:
+			continue   # not out of thin air in front of the wolf: tomorrow
+		e.alive = true
+		e.flee = false
+		e.p = terrain.dry_spot(_clamp(p)) if terrain != null else p
+		e.v = Vector2.ZERO
+		e.hp = float(sp.hp_weak) if e.weak else float(sp.hp)
+		e.stam = e.max_stam
+		e.prog = 0.0
+
+func finds_got() -> int:
+	var n := 0
+	for fd in finds:
+		if fd.got:
+			n += 1
+	return n
+
+## The nearest of a list of {p, ...} that passes ok, or null.
+func _nearest_of(list: Array, ok: Callable):
+	var best = null
+	var bd := 1e18
+	for it in list:
+		if ok.call(it) and (it.p as Vector2).distance_squared_to(hero.p) < bd:
+			bd = (it.p as Vector2).distance_squared_to(hero.p)
+			best = it.p
+	return best
+
+static func _has_meat(c: Dictionary) -> bool:
+	return float(c.meat) > 0.0
+
+static func _has_berries(b: Dictionary) -> bool:
+	return int(b.n) > 0
+
+static func _not_got(f: Dictionary) -> bool:
+	return not bool(f.got)
 
 # ---------- posts, objectives ----------
 
@@ -1994,7 +2157,17 @@ func to_dict() -> Dictionary:
 		"hunger": hunger, "kills": kills, "xp": xp, "command": command, "heir": heir_used,
 		"order_i": order_i, "order_count": order_count, "order_t": order_t, "order_target": order_target, "order_off0": order_off0, "order_kills0": order_kills0, "order_spot0": order_spot0, "order_fish0": order_fish0,
 		"thirst": thirst, "clock": clock, "day": day_n, "skills": skill_xp, "k": map_k, "task": task_id, "fish_caught": fish_caught, "open": _open_ids(), "found": _found_ids(), "rank": rank_i, "spotted": spotted.keys(),
-		"reported": reported, "alpha_yield": alpha_yield, "fog": Marshalls.raw_to_base64(revealed)}
+		"reported": reported, "alpha_yield": alpha_yield, "fog": Marshalls.raw_to_base64(revealed),
+		"north": float(mapd.get("north", 0.0)), "finds": _got_ids(), "meat": carcasses.map(func(c): return float(c.meat)),
+		"berries": berries.map(func(b): return int(b.n)), "berries_eaten": berries_eaten, "scavenged": scavenged,
+		"order_find0": order_find0, "order_berry0": order_berry0, "order_scav0": order_scav0}
+
+func _got_ids() -> Array:
+	var out: Array = []
+	for fd in finds:
+		if fd.got:
+			out.append(fd.id)
+	return out
 
 func _open_ids() -> Array:
 	var out: Array = []
@@ -2016,6 +2189,23 @@ func from_dict(d: Dictionary) -> void:
 				skill_xp[sid] = float(sx[sid])
 	# A world saved before the land grew: every saved spot moves out with it.
 	var kf: float = map_k / float(d.get("k", WORLD_K))
+	# A world saved before the North was added (2026-12-16): the old land now lies further down the map.
+	var off := Vector2(0.0, float(mapd.get("north", 0.0)) - float(d.get("north", 0.0)) * kf)
+	var moved: bool = kf != 1.0 or off != Vector2.ZERO
+	var got: Array = d.get("finds", [])
+	for fd in finds:
+		fd.got = got.has(fd.id)
+	var meat: Array = d.get("meat", [])
+	for i in mini(meat.size(), carcasses.size()):
+		carcasses[i].meat = float(meat[i])
+	var bn: Array = d.get("berries", [])
+	for i in mini(bn.size(), berries.size()):
+		berries[i].n = int(bn[i])
+	berries_eaten = int(d.get("berries_eaten", 0))
+	scavenged = int(d.get("scavenged", 0))
+	order_find0 = int(d.get("order_find0", 0))
+	order_berry0 = int(d.get("order_berry0", 0))
+	order_scav0 = int(d.get("order_scav0", 0))
 	fish_caught = int(d.get("fish_caught", 0))
 	var fnd: Array = d.get("found", [])
 	for pl in places:
@@ -2029,14 +2219,14 @@ func from_dict(d: Dictionary) -> void:
 	time = float(d.get("time", 0.0))
 	var hd: Array = d.get("hero", [])
 	if hd.size() == 4:
-		hero.p = Vector2(float(hd[0]), float(hd[1])) * kf
-		if kf != 1.0 and terrain != null:
+		hero.p = Vector2(float(hd[0]), float(hd[1])) * kf + off
+		if moved and terrain != null:
 			hero.p = terrain.dry_spot(_clamp(hero.p))
 		hero.hp = float(hd[2])
 		hero.stam = float(hd[3])
 	var pd: Array = d.get("pack", [])
 	for i in mini(pd.size(), pack.size()):
-		pack[i].p = Vector2(float(pd[i][0]), float(pd[i][1])) * kf
+		pack[i].p = Vector2(float(pd[i][0]), float(pd[i][1])) * kf + off
 		pack[i].hp = float(pd[i][2])
 		pack[i].stam = float(pd[i][3])
 		if pd[i].size() > 4:
@@ -2044,7 +2234,7 @@ func from_dict(d: Dictionary) -> void:
 	for hs in d.get("herd", []):
 		var e: Dictionary = animal(int(hs[0]))
 		if not e.is_empty():
-			e.p = Vector2(float(hs[1]), float(hs[2])) * kf
+			e.p = Vector2(float(hs[1]), float(hs[2])) * kf + off
 			e.stam = float(hs[3])
 			e.alive = bool(hs[5])
 			if hs.size() > 6:
@@ -2053,7 +2243,7 @@ func from_dict(d: Dictionary) -> void:
 		rivals.clear()
 		_next_rival = 0
 		for rs in d.rivals:
-			_spawn_rival(Vector2(float(rs[0]), float(rs[1])) * kf, bool(rs[4]), str(rs[5]), Vector2(float(rs[6]), float(rs[7])) * kf)
+			_spawn_rival(Vector2(float(rs[0]), float(rs[1])) * kf + off, bool(rs[4]), str(rs[5]), Vector2(float(rs[6]), float(rs[7])) * kf + off)
 			var r: Dictionary = rivals.back()
 			r.hp = float(rs[2])
 			r.max_hp = float(rs[3])
