@@ -9,6 +9,10 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/knot_untie/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"tap": "rpg/cloth", "place": "impact/wood_light", "match": "reward/coin_short", "invalid": "ui/wrong"}
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [2026-12-16 audit] STANDARDS §18; APK-side, load() guarded
 const Carousel = preload("res://scripts/games/knot_untie/knot_untie_carousel.gd")
 const HomeKit = preload("res://scripts/games/knot_untie/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -19,6 +23,7 @@ const ROPE_COLORS := [Color("ff4d4d"), Color("3d8bff"), Color("ffc93d"), Color("
 	Color("37d4e6"), Color("ff8a2e"), Color("9be23d"), Color("6d6dff"), Color("ffffff"), Color("c88a5a"), Color("ff5c9a"), Color("5cffd6")]
 
 var info = null
+var cloud: Node = null
 var home
 var engine
 var started := false
@@ -50,6 +55,10 @@ func _ready() -> void:
 	engine = KuEngine.new()
 	_load_progress()
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("knot_untie", PROGRESS_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	engine.load_level(int(progress.level))
 	_music("calm")
 
@@ -188,6 +197,22 @@ func _load_progress() -> void:
 
 func _save_progress() -> void:
 	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+		cloud.report_completion(int(progress.level) - 1, KuEngine.MAX_LEVEL)
+
+## Cloud vs device (STANDARDS §18): the copy further along wins, then more stars.
+func _progress_score(d: Dictionary) -> int:
+	var total := 0
+	var st = d.get("stars", {})
+	if st is Dictionary:
+		for k in st:
+			total += int(st[k])
+	return int(d.get("level", 1)) * 10000 + total
+
+## The cloud copy replaced the local file: read it again.
+func _on_cloud_progress() -> void:
+	_load_progress()
 
 static func _today() -> String:
 	return Time.get_date_string_from_system()
@@ -208,6 +233,8 @@ func _start_daily() -> void:
 func _start_level(lv: int) -> void:
 	SaveUtil.delete(SAVE_PATH)
 	engine.load_level(lv)
+	if info and info.has_method("level_start"):  # [2026-12-16 audit] STANDARDS §6b: fails per level decide the win show
+		info.level_start(lv)
 	_begin()
 
 func _begin() -> void:
@@ -992,6 +1019,9 @@ func _current_skin() -> String:
 	return skin
 
 func _sfx(n: String) -> void:
+	if LIB_SOUNDS.has(n):
+		SoundLib.play(self, LIB_SOUNDS[n], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(n)

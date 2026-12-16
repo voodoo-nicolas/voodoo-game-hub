@@ -11,6 +11,10 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/paint_numbers/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"place": "impact/soft_medium", "invalid": "ui/wrong"}
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [2026-12-16 audit] STANDARDS §18; APK-side, load() guarded
 const MenuStyles = preload("res://scripts/games/paint_numbers/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/paint_numbers/home_kit.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -19,6 +23,7 @@ const SAVE_PATH := "user://paint_numbers_save.json"
 const PROGRESS_PATH := "user://paint_numbers_progress.json"
 
 var info = null
+var cloud: Node = null
 var home
 var engine
 var started := false
@@ -46,12 +51,30 @@ func _ready() -> void:
 	preload("res://scripts/games/paint_numbers/paint_numbers_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = PnEngine.new()
+	_load_progress()
+	engine.load_picture(_next_picture())
+	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("paint_numbers", PROGRESS_PATH, _progress_score, _load_progress)
+		add_child(cloud)
+	_music("calm")
+
+## Pictures painted (index -> stars). Also the cloud's "copy replaced" callback (STANDARDS §18).
+func _load_progress() -> void:
 	var d = SaveUtil.read(PROGRESS_PATH)
 	if d is Dictionary and d.get("done") is Dictionary:
 		progress.done = d.done
-	engine.load_picture(_next_picture())
-	_build_ui()
-	_music("calm")
+
+## Cloud vs device: the copy with more pictures painted wins, then more stars.
+func _progress_score(d: Dictionary) -> int:
+	var done = d.get("done", {})
+	if not done is Dictionary:
+		return 0
+	var stars := 0
+	for k in done:
+		stars += int(done[k])
+	return done.size() * 1000 + stars
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -452,6 +475,9 @@ func _check_done() -> void:
 	var st: int = engine.stars()
 	progress.done[str(engine.index)] = maxi(st, int(progress.done.get(str(engine.index), 0)))
 	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+		cloud.report_completion(progress.done.size(), Pics.count())
 	if info:
 		info.result("win")
 		info.add("Games played")
@@ -564,6 +590,9 @@ func _current_skin() -> String:
 	return skin
 
 func _sfx(n: String) -> void:
+	if LIB_SOUNDS.has(n):
+		SoundLib.play(self, LIB_SOUNDS[n], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(n)
