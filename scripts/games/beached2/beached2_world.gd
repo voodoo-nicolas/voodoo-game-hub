@@ -14,6 +14,7 @@ const M = preload("res://scripts/games/beached2/beached2_models.gd")
 const Fire = preload("res://scripts/games/beached2/beached2_fire.gd")
 const Castaway = preload("res://scripts/games/beached2/beached2_castaway.gd")
 const Solids = preload("res://scripts/games/beached2/beached2_solids.gd")
+const Nature = preload("res://scripts/games/beached2/beached2_nature.gd")
 
 const U := 60.0              # island units per metre
 # the island outline: a rounded box (|x/RX|^3 + |(z-CZ)/RZ|^3 = 1), metres
@@ -28,6 +29,11 @@ const TREE_SOLID := 0.45
 const BAMBOO_SOLID := 0.75     # the clump's stems spread about 0.7 m from its centre
 const TREE_SLIM := 0.78        # palms and jungle trees are this much as wide as the model (owner 2026-12-15)
 const BUSH_COUNT := 170        # small bushes behind the beach (was 70 big ones)
+## Built things she walks round (2026-12-16: she could stand in the campfire). Beds, shelters, the hammock, the
+## garden and things in the water stay walk-through: she sleeps or works on them.
+const SOLID_BUILT := ["campfire", "crafting_stump", "rain_catcher", "water_still", "drying_rack", "kiln", "smokehouse",
+	"sundial", "sos_flag", "wood_chest", "birdcage", "desalinator", "windmill", "lighthouse", "spyglass_tower",
+	"shellphone", "coconut_radio", "museum", "shrine"]
 const WADE := 1.035          # how far out she may wade (outline units)
 ## The camera, from the castaway's feet: low enough that the far sea and the sky sit in the top fifth of the screen.
 const CAM_OFF := Vector3(0, 3.0, 8.4)      # closer since the cartoon castaways (about 1.6 m tall)
@@ -185,6 +191,7 @@ var _rim_focus: ShaderMaterial
 var _rimmed := {}            # node -> which rim it wears now
 var _arrows: Array = []
 var _dolphin: Node3D
+var nature                   # beached2_nature.gd: weather you see and hear, the island's animals (2026-12-16)
 var cam_free := false        # tools: the camera stays where the tool put it
 ## The player turns the camera round the castaway (owner, 2026-12-14): `cam_yaw` 0 = from the sea looking
 ## inland, `cam_pitch` = how high it looks down from, `cam_dist` = how far back (metres).
@@ -357,6 +364,9 @@ func setup(e) -> void:
 		a.visible = false
 		root.add_child(a)
 		_arrows.append(a)
+	nature = Nature.new()
+	add_child(nature)
+	nature.setup(self)
 	_rain = CPUParticles3D.new()
 	_rain.amount = 260
 	_rain.lifetime = 0.9
@@ -770,6 +780,62 @@ func _shape(key: String) -> Node3D:
 	var mi := MeshInstance3D.new()
 	n.add_child(mi)
 	match key:
+		"#cage":      # a bamboo birdcage on a post: a ring of bars, a cap and a perch (the parrot is Nature's)
+			mi.queue_free()
+			var bam := _mat(Color("b59a5a"))
+			var post := MeshInstance3D.new()
+			var pc := CylinderMesh.new()
+			pc.top_radius = 0.04
+			pc.bottom_radius = 0.05
+			pc.height = 0.45
+			pc.radial_segments = 6
+			post.mesh = pc
+			post.position.y = 0.225
+			post.material_override = bam
+			n.add_child(post)
+			for k in 12:
+				var bar := MeshInstance3D.new()
+				var bc := CylinderMesh.new()
+				bc.top_radius = 0.012
+				bc.bottom_radius = 0.012
+				bc.height = 0.5
+				bc.radial_segments = 4
+				bar.mesh = bc
+				bar.position = Vector3(cos(TAU * k / 12.0) * 0.22, 0.7, sin(TAU * k / 12.0) * 0.22)
+				bar.material_override = bam
+				n.add_child(bar)
+			for y in [0.45, 0.95]:
+				var ring := MeshInstance3D.new()
+				var tm := TorusMesh.new()
+				tm.inner_radius = 0.2
+				tm.outer_radius = 0.24
+				tm.rings = 16
+				tm.ring_segments = 4
+				ring.mesh = tm
+				ring.position.y = y
+				ring.material_override = bam
+				n.add_child(ring)
+			var cap := MeshInstance3D.new()
+			var cc := CylinderMesh.new()
+			cc.top_radius = 0.02
+			cc.bottom_radius = 0.25
+			cc.height = 0.18
+			cc.radial_segments = 12
+			cap.mesh = cc
+			cap.position.y = 1.04
+			cap.material_override = _mat(Color("8a6a3a"))
+			n.add_child(cap)
+			var perch := MeshInstance3D.new()
+			var pm := CylinderMesh.new()
+			pm.top_radius = 0.012
+			pm.bottom_radius = 0.012
+			pm.height = 0.4
+			pm.radial_segments = 4
+			perch.mesh = pm
+			perch.rotation_degrees = Vector3(0, 0, 90)
+			perch.position.y = 0.55
+			perch.material_override = bam
+			n.add_child(perch)
 		"#stick":
 			var c := CylinderMesh.new()
 			c.top_radius = 0.03
@@ -958,6 +1024,9 @@ func sync() -> void:
 				_props[id] = _group(M.STRUCT.get(id, []), D.CAMP[id].pos)
 				if id == "garden_plot":
 					_garden_state = ""
+			if id in SOLID_BUILT:
+				var r := 0.55 if id == "campfire" else clampf(_footprint(_props[id]), 0.25, 1.6)
+				Solids.add(D.CAMP[id].pos, r * U)
 		elif not built and _props.has(id):
 			_props[id].queue_free()
 			_props.erase(id)
@@ -1069,6 +1138,8 @@ func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: f
 	_sea_mat.set_shader_parameter("fog_col", hor)
 	_sea_mat.set_shader_parameter("fog_d", haze)
 	_sky_mat.set_shader_parameter("sea_col", far.lerp(hor, 1.0 - exp(-haze * 440.0)))
+	if nature:
+		nature.set_weather(weather, day)
 	var raining := weather in ["rain", "storm", "drizzle"]
 	_rain.emitting = raining
 	_rain.amount = 420 if weather == "storm" else (260 if weather == "rain" else 90)
@@ -1126,6 +1197,11 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 		fire.wind = wind
 	_follow(dt)
 	_update_glows()
+	if nature:
+		nature.tick(dt)
+		var fl: float = nature.flash()
+		if fl > 0.0:      # lightning lights the whole island for a moment
+			env.ambient_light_energy = lerpf(env.ambient_light_energy, 2.2, fl)
 
 func _follow(dt: float) -> void:
 	if cam_free:

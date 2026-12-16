@@ -1292,10 +1292,26 @@ func _react_to_command() -> void:
 
 ## A line from D.LINES in her bubble (her own cheers and grumbles).
 func _on_mood_line(cat: String) -> void:
+	var egg := str(engine.egg()) if engine else ""
+	if egg in ["heather", "emilia"] and randf() < 0.4:      # her own lines now and then (owner 2026-12-16)
+		cat = "egg_" + egg
 	var lines: Array = D.LINES.get(cat, [])
 	if lines.is_empty() or _bubble_queue.size() >= 2:
 		return
 	_bubble_queue.append(lines[randi() % lines.size()])
+
+## The pet parrot: a line back, a little cheer (once an hour counts).
+func _talk_parrot() -> void:
+	_close_popup()
+	var lines: Array = D.LINES.get("parrot", [])
+	if not lines.is_empty():
+		_bubble_queue.append(lines[randi() % lines.size()])
+	if engine.t - float(engine.flags.get("parrot_talk", 0.0)) > 3600.0:
+		engine.flags["parrot_talk"] = engine.t
+		engine.mood = clampf(engine.mood + 3.0, 0.0, 100.0)
+		engine.bump("parrot_talks")
+	world.castaway.play_once("wave", 2.0)
+	after_change()
 
 ## Queues an action, or says why not.
 func _try(kind: String, target: String, extra: Dictionary = {}) -> void:
@@ -1582,6 +1598,11 @@ func _structure_menu(id: String, screen: Vector2) -> void:
 			for r in engine.craft_list():
 				if str(r.get("station", "")) == "rack":
 					opts.append(_opt("craft", str(r.id)))
+		"wood_chest":      # the chest holds the camp stash: tap it to open the bag (2026-12-16)
+			_open_bag()
+			return
+		"birdcage":
+			opts.append(["🦜 " + tr("Talk to the parrot"), _talk_parrot, ""])
 	if opts.is_empty():
 		for pr in Projects.LIST:
 			if pr.key == id:

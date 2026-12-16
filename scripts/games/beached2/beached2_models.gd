@@ -30,6 +30,9 @@ const STRUCT := {
 	"kiln": [["knat/stone_largeA", 0, 0, 0, 0, 1.1], ["knat/campfire_stones", 0, 0, 0.8, 0, -0.9], ["knat/pot_large", 0.9, 0, 0.5, 0, 0.6], ["qsurv/Pot", -0.9, 0, 0.5, 30, 0.4]],
 	"sundial": [["ksurv/rock-flat", 0, 0, 0, 0, -1.3], ["#stick", 0, 0.15, 0, 0, 0.8, 25.0]],
 	"raft_section": [["qsurv/Raft", 0, 0.02, 0, 10, -2.8], ["qsurv/Raft_Paddle", 0.3, 0.3, 0.2, 60, -1.6]],
+	# 2026-12-16: a chest for the camp stash (+bag space), a bamboo cage for the pet parrot (Nature puts it in)
+	"wood_chest": [["ksurv/chest", 0, 0, 0, 15, -0.9]],
+	"birdcage": [["#cage", 0, 0, 0, 0, 1.0]],
 	"treehouse": [["kpir/structure-platform", 0, 0, 0, 0, -3.0], ["ksurv/structure", 0, 1.05, 0, 0, 2.2], ["knat/grass_leafsLarge", 0.9, 1.05, 1.0, 0, 0.4]],
 	"spyglass_tower": [["kpir/tower-watch", 0, 0, 0, 0, 3.4], ["#stick", 0, 3.4, 0, 0, 0.9, 70.0]],
 	"shellphone": [["ksurv/signpost", 0, 0, 0, 0, 1.3], ["#shell", 0.1, 1.05, 0.12, 0, 0.3]],

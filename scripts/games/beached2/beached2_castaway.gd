@@ -30,7 +30,8 @@ const UAL_OF := {"Crouch_Hold": "Crouch_Idle_Loop", "Craft_Hands": "Fixing_Kneel
 	"Sneak": "Walk_Loop", "Squat": "Crouch_Idle_Loop", "Fish_Cast": "OverhandThrow", "Fish_Wait": "Idle_Rail_Loop",
 	"Fish_Bite": "Idle_Rail_Call", "Fish_Reel": "Push_Loop", "Fish_Catch": "Yes", "Fish_Miss": "Idle_No_Loop",
 	"Look_Out": "Idle_Rail_Loop", "Kneel_Work": "Fixing_Kneeling", "Haul_Walk": "Walk_Carry_Loop", "Open_Box": "Chest_Open", "Nod": "Yes",
-	"Clap": "Idle_Rail_Call", "Cheer": "Dance_Loop", "Complain": "Idle_No_Loop", "Crawl": "Walk_Loop", "Jump": "Idle_Loop"}
+	"Clap": "Idle_Rail_Call", "Cheer": "Dance_Loop", "Complain": "Idle_No_Loop", "Crawl": "Walk_Loop", "Jump": "Idle_Loop",
+	"Freak": "Idle_No_Loop", "Hair": "Idle_Talking_Loop", "Phone": "Idle_Talking_Loop", "Cry": "Idle_FoldArms_Loop", "Scream": "Idle_No_Loop", "Pose": "Yes"}
 const TOON_LOOPS := ["Idle", "Walk", "Run", "Walk_Carry", "Run_Carry"]
 const TOON_HOLD := ["SitDown", "Death", "Defeat"]      # these end in a pose and stay there
 ## The blonde castaway (owner, 2026-12-14): the "woman Model" with ripped clothes (tools/beached2_woman.py) and
@@ -66,6 +67,9 @@ const MIX_OF := {"Idle_Loop": ["Idle", "Breathing_Idle", "Idle", "Breathing_Idle
 	"Fish_Reel": ["Pull_Plant"], "Fish_Catch": ["Victory_Idle", "Excited"], "Fish_Miss": ["Golf_Bad_Shot", "Rejected"],
 	"Look_Out": ["U_Idle_Rail_Loop", "Thinking"], "Kneel_Work": ["U_Fixing_Kneeling"], "Haul_Walk": ["U_Walk_Carry_Loop"],
 	"Open_Box": ["U_Chest_Open"], "Nod": ["U_Yes"],
+	# Heather / Emilia's secret jobs (owner 2026-12-16)
+	"Freak": ["Rejected", "Hit_Reaction", "Standing_Arguing"], "Hair": ["U_Idle_TalkingPhone_Loop"], "Phone": ["U_Idle_TalkingPhone_Loop"],
+	"Cry": ["Defeated", "Laying_Moaning"], "Scream": ["Standing_Arguing"], "Pose": ["Victory_Idle", "Excited"],
 	# owner 2026-12-16: crouched she moves on all fours; idle in a good mood she claps and cheers, in a bad one complains
 	"Crawl": ["Crawling"], "Clap": ["Standing_Clap"], "Cheer": ["Excited", "Victory_Idle", "Excited"],
 	"Complain": ["Standing_Arguing", "Rejected", "Golf_Bad_Shot", "Standing_Arguing", "Defeated"]}
@@ -74,7 +78,7 @@ const MIX_OF := {"Idle_Loop": ["Idle", "Breathing_Idle", "Idle", "Breathing_Idle
 const MIX_LOOPS := ["U_Crouch_Idle_Loop", "U_Crouch_Fwd_Loop", "U_Walk_Carry_Loop", "U_Idle_Rail_Loop", "U_TreeChopping_Loop",
 	"U_Push_Loop", "U_Idle_Lantern_Loop", "Crawling", "Walking", "Running", "Swimming", "Treading_Water", "Floating", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
 const MIX_HOLD := ["Dying", "Falling_Flat_Impact", "Jumping"]      # these end on the ground and stay there
-const MIX_LOW := ["U_Crouch_Idle_Loop", "U_Crouch_Fwd_Loop", "U_Fixing_Kneeling", "U_Farm_Harvest", "U_Farm_PlantSeed", "Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap", "Sitting_Angry", "Pull_Plant", "Dig_And_Plant_Seeds", "Start_Plank"]
+const MIX_LOW := ["Laying_Moaning", "U_Crouch_Idle_Loop", "U_Crouch_Fwd_Loop", "U_Fixing_Kneeling", "U_Farm_Harvest", "U_Farm_PlantSeed", "Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap", "Sitting_Angry", "Pull_Plant", "Dig_And_Plant_Seeds", "Start_Plank"]
 const ANIMS := "res://games/beached2/anims/ual.res"
 const MODELS := "res://games/beached2/models/"
 
@@ -118,7 +122,10 @@ const JOB_ANIM := {"gather": "PickUp_Table", "haul": "Push_Loop", "shake": "Push
 	"catch_crab": "PickUp_Table", "grab_crab": "PickUp_Table", "draw": "Interact", "knot_practice": "Interact",
 	"fiddle_junk": "Interact", "sandcastle": "Kneel_Work", "crab_race": "Squat", "chat": "Idle_Talking_Loop",
 	"coconut_friend": "Idle_Talking_Loop", "stargaze": "@lie", "sunset": "Crouch_Idle_Loop", "drum": "Kneel_Work",
-	"split_kindling": "TreeChopping_Loop", "water": "Farm_Watering", "craft": "Craft_Hands"}
+	"split_kindling": "TreeChopping_Loop", "water": "Farm_Watering", "craft": "Craft_Hands",
+	"egg_freak": "Freak", "egg_hair": "Hair", "egg_soothe": "Crouch_Idle_Loop", "egg_drink": "Consume", "egg_cry": "Cry",
+	"egg_beber": "Consume", "egg_llorar": "Cry", "egg_scream": "Scream", "egg_pose": "Pose", "egg_sunbathe": "@lie",
+	"egg_phone": "Phone", "egg_bailar": "Dance_Loop", "egg_gritar": "Scream"}
 ## Poses close to the ground: where the thought bubble sits (metres above her feet).
 const LOW := ["Crouch_Idle_Loop", "Fixing_Kneeling", "Farm_PlantSeed", "Farm_Harvest", "Craft_Hands"]
 
