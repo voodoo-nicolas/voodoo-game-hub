@@ -10,7 +10,28 @@ computer levels and a same-phone two-player game; M2 adds the campaign (a level-
 (`games/death/landing_bg.webp`, owner 2026-12-14: "make the menu on the left half of the background image,
 under the title, in the empty portion of the image").
 
-## Action map
+## New Landing (owner 2026-12-15)
+The owner's list: "resume (if applicable) / campaign / Random quick game / Create game"; CAMPAIGN pops out
+"continue or new"; quick game = "a difficulty slider" then a random battle; CREATE GAME holds every match
+setting ("in the game options, you shouldnt be allowed to adjust things specific to that game") and
+multiplayer ("inside create game, would be the option to make it multiplayer").
+
+| Old location | Action | New location |
+|---|---|---|
+| Landing PLAY (Resume / last battle / next mission) | carry on | big green button: RESUME when a battle is saved, else CAMPAIGN |
+| Landing CAMPAIGN → cemetery | play the campaign | CAMPAIGN → pop-up: CONTINUE (the run's mission) / NEW (Mission 1, stars kept) / MISSIONS (the cemetery); nothing played yet → Mission 1 straight away |
+| Landing BATTLE → EASY / NORMAL / HARD → MAP → START | fight the computer | QUICK GAME → HOW HARD? (EASY / NORMAL / HARD / INSANE) → the battle starts (random line-up and map, `death_quick.gd`) |
+| BATTLE → 2 PLAYERS / FRIENDS → SAME PHONE | people on one phone | CREATE GAME: set a crew to "Player" (any number take turns) |
+| BATTLE → FRIENDS → FREE FOR ALL / TEAM UP / JOIN | online | CREATE GAME → ONLINE → the same three doors |
+| ⚙ OPTIONS: Skeletons per crew, Turn time, Crates; MAP slide | match settings | CREATE GAME: each crew's size (1-4), team (A-D), who plays it; Turn / Crates / Map (opens the MAP slide, back to the form) |
+
+**Budget exception (owner's list, 2026-12-15):** with a saved battle the Landing has RESUME + three
+secondaries (CAMPAIGN / QUICK GAME / CREATE GAME), one over the skill's budget of two. Without a save the
+CAMPAIGN pill hides (the big button is CAMPAIGN) and the budget holds. CREATE GAME is a form (several
+decisions on one screen): the owner asked for one place to set up a whole game; it scrolls only when text
+1.4 leaves no room. Quick games always play 45 s turns with crates.
+
+## Action map (before 2026-12-15)
 
 | Old location | Action | New location |
 |---|---|---|

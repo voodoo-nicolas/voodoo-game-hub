@@ -138,6 +138,16 @@ func _shot(out: String, i: int, id: String) -> Dictionary:
 
 # ---------- layout measurements (hub.py MENU007-MENU010) ----------
 
+## The part of a control actually on screen: its rect cut by every ancestor that clips (a ScrollContainer).
+func _shown(c: Control) -> Rect2:
+	var r := c.get_global_rect()
+	var p := c.get_parent()
+	while p is Control:
+		if (p as Control).clip_contents:
+			r = r.intersection((p as Control).get_global_rect())
+		p = p.get_parent()
+	return r
+
 func _measure(scr: Control, m: Dictionary) -> void:
 	var vis := root.get_visible_rect()
 	# a phone whose short side is 360 dp (sideways games: the height; it used the width, which made every
@@ -152,8 +162,8 @@ func _measure(scr: Control, m: Dictionary) -> void:
 	var title_px := 0.0
 	for c in ctrls:
 		var r: Rect2 = c.get_global_rect()
-		if not r.intersects(vis):
-			continue
+		if not r.intersects(vis) or not _shown(c).has_area():
+			continue   # (also hidden by a scrolling list that clips it, 2026-12-15 DEATH CREATE GAME)
 		var t := str(c.get("text")) if (c is Label or c is Button) else ""
 		if t.strip_edges() != "":
 			var why := _overflows(c, t, r)
@@ -176,7 +186,7 @@ func _measure(scr: Control, m: Dictionary) -> void:
 			var bb: Control = buttons[b]
 			if ba.is_ancestor_of(bb) or bb.is_ancestor_of(ba):
 				continue
-			var x := ba.get_global_rect().intersection(bb.get_global_rect())
+			var x := _shown(ba).intersection(_shown(bb))   # the parts on screen: a scroll list clips its rows
 			if x.size.x > 4.0 and x.size.y > 4.0:
 				overlap.append("\"%s\" / \"%s\"" % [str(ba.get("text")).left(16), str(bb.get("text")).left(16)])
 	m["overflow"] = overflow
