@@ -41,6 +41,7 @@ const FlightView = preload("res://scripts/games/runner2/runner2_flight.gd")
 const BattleView3D = preload("res://scripts/games/runner2/runner2_battle3d.gd")
 const WalkView = preload("res://scripts/games/runner2/runner2_walk.gd")
 const Arms = preload("res://scripts/games/runner2/runner2_arms.gd")
+const CrewTalk = preload("res://scripts/games/runner2/runner2_crew_talk.gd")
 const Levels = preload("res://scripts/games/runner2/runner2_levels.gd")
 const Carousel = preload("res://scripts/games/runner2/runner2_carousel.gd")
 const SoundLib = preload("res://scripts/games/runner2/sound_lib.gd")
@@ -640,6 +641,40 @@ func _story_flag(flag: String) -> void:
 	_flush_story()
 	_save_game()
 
+## The captain talks to the crew member at post `i` aboard: their next line (three each, in turn). The
+## first talk of a day with each is worth a little loyalty; somebody unpaid and angry says one thing only.
+func _talk(i: int) -> void:
+	if i < 0 or i >= engine.crew.size():
+		return
+	var c: Dictionary = engine.crew[i]
+	var cid := str(c.id)
+	var who := str(S.CREW.get(cid, {}).get("name", ""))
+	var lines: Array = CrewTalk.LINES.get(cid, [])
+	var out := []
+	if int(c.get("loyalty", 50)) < CrewTalk.LOW_AT or lines.is_empty():
+		out.append("%s: \"%s\"" % [who, UI.tr_s(CrewTalk.LOW)])
+	else:
+		var n := int(engine.flags.get("r2_talk_" + cid, 0))
+		engine.flags["r2_talk_" + cid] = n + 1
+		out.append("%s: \"%s\"" % [who, UI.tr_s(str(lines[n % lines.size()]))])
+		if int(engine.flags.get("r2_talked_" + cid, -1)) != int(engine.day):
+			engine.flags["r2_talked_" + cid] = int(engine.day)
+			if int(c.get("loyalty", 50)) < 100:
+				c["loyalty"] = mini(100, int(c.get("loyalty", 50)) + CrewTalk.TALK_LOYALTY)
+				out.append(UI.tr_s("Loyalty +%d") % CrewTalk.TALK_LOYALTY)
+			var today := 0
+			for m in engine.crew:
+				if int(engine.flags.get("r2_talked_" + str(m.id), -1)) == int(engine.day):
+					today += 1
+			if info:
+				info.high("Crew talked to in a day", today)
+	_show_result(out, _close_over, [["🧑‍🚀 " + UI.tr_s("Crew page"), _talk_page]])
+	_save_game()
+
+func _talk_page() -> void:
+	_close_over()
+	open_computer("crew")
+
 ## An armourer keeps a counter in every port but the small outposts (the "camp" plan).
 func arms_here() -> bool:
 	return WalkView.has_models() and str(Levels.WORLD_PORT.get(engine.loc, ["hall"])[0]) != "camp"
@@ -658,6 +693,9 @@ func crew_here() -> bool:
 ## The captain used something on foot.
 func _on_used(id: String) -> void:
 	_sfx("tap")
+	if id.begins_with("talk"):
+		_talk(int(id.substr(4)) - 1)
+		return
 	match id:
 		"market", "shipyard", "fixer", "jobs", "office", "laundry", "kessel":
 			open_service(id)

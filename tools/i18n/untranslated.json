@@ -3771,6 +3771,9 @@
   "scripts\\games\\wilson\\wilson_slot.gd",
   "scripts\\games\\beached2\\beached2_slot.gd"
  ],
+ "talk%d": [
+  "scripts\\games\\runner2\\runner2_levels.gd"
+ ],
  "tap again": [
   "scripts\\games\\evolution\\evolution_screens.gd"
  ],

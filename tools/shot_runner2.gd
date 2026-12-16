@@ -226,6 +226,34 @@ func _run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 		quit()
 		return
+	if OS.get_cmdline_user_args().has("talk"):
+		# plan step 5 (pass "talk" after the folder): the crew at their posts answer
+		e.ship = "runner"
+		e.tier = 2
+		e.crew = [{"id": "C01", "loyalty": 50}, {"id": "C09", "loyalty": 20}]
+		game.show_walk("ship")
+		await _wait(40)
+		print("TALK uses ", game.walk._uses.map(func(u): return str(u.id)).filter(func(x): return x.begins_with("talk")))
+		game._on_used("talk1")
+		await _wait(15)
+		await _shot("talk_1")
+		game._close_over()
+		game._on_used("talk1")
+		await _wait(15)
+		await _shot("talk_2")
+		game._close_over()
+		game._on_used("talk2")
+		await _wait(15)
+		await _shot("talk_3_low")
+		print("TALK loyalty ", e.crew[0].loyalty, " ", e.crew[1].loyalty, " count ", e.flags.get("r2_talk_C01"), " day flag ", e.flags.get("r2_talked_C01"), " day ", e.day)
+		if backup != "":
+			var kf := FileAccess.open(SAVE, FileAccess.WRITE)
+			kf.store_string(backup)
+			kf.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
 	if OS.get_cmdline_user_args().has("combat"):
 		# plan step 4 (pass "combat" after the folder): the port's fish tank, the armourer, every gun in the
 		# hand, the crew beside the captain, a grenade, and the bosses

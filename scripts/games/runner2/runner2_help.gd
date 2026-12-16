@@ -38,11 +38,17 @@ const TIPS := [
 	"Donating at a faction office buys rep up to 50%; the rest you earn.",
 	"Blind spots like Scrapyard Gamma cool your heat twice as fast, and their wrecks hide cargo.",
 	"Moving fast in a battle makes you harder to hit.",
+	"Talk to your crew at their posts aboard. The first talk of a day with each one raises their loyalty a little.",
 	"In a 3D battle, keep the enemy inside the ring ahead of your nose: the brackets turn green when your guns can hit.",
 ]
 const STATS := ["Best net worth", "Runs", "Scans passed", "Most contracts done", "Most fights won on foot", "Ledger shards found"]
 ## No generic tier badges for these: the game's own achievements below cover them (1000-point cap).
-const NO_TIER_BADGES := ["Most fights won on foot", "Ledger shards found", "Scans passed", "Most contracts done", "Best net worth", "Runs"]
+## Every counter the game records is listed, not only STATS: the app gives tier badges to any counter it
+## has seen (scripts/common/achievements.gd defs_for), while `hub.py check` adds up STATS alone.
+const NO_TIER_BADGES := ["Most fights won on foot", "Ledger shards found", "Scans passed", "Most contracts done", "Best net worth", "Runs",
+	"Act I", "Runner", "Debt paid", "Fights won", "Skills learned", "Laundered", "Office nine cleared", "Brig cleared", "Ledger Core cleared",
+	"Bosses beaten", "Guns owned", "Crew talked to in a day", "Times the cat was petted",
+	"Ending: unify", "Ending: off", "Ending: rule", "Ending: quiet", "Ending: ghost", "Wins", "Games played", "Best streak"]
 const ACHIEVEMENTS := [
 	{"id": "kessel", "icon": "💸", "title": "Square with Kessel", "desc": "Pay off Mother Kessel", "key": "Debt paid", "at": 1, "xp": 25},
 	{"id": "runner", "icon": "🚀", "title": "Dead Man's Ship", "desc": "Get the Runner", "key": "Runner", "at": 1, "xp": 25},
@@ -78,6 +84,7 @@ const ACHIEVEMENTS := [
 	{"id": "boss4", "icon": "👹", "title": "Four Closed Accounts", "desc": "Beat the boss of all four story fights", "key": "Bosses beaten", "at": 4, "xp": 40},
 	{"id": "arsenal", "icon": "🔫", "title": "Walking Armoury", "desc": "Own all four guns", "key": "Guns owned", "at": 4, "xp": 30},
 	{"id": "nade3", "icon": "💣", "title": "Three for One", "desc": "Down 3 enemies with one grenade", "key": "Most enemies downed by one grenade", "at": 3, "xp": 30},
+	{"id": "talk4", "icon": "💬", "title": "Open Door", "desc": "Talk to four of your crew in one day", "key": "Crew talked to in a day", "at": 4, "xp": 10},
 	{"id": "cat", "icon": "🐈", "title": "Debt Collector", "desc": "Pet the ship's cat 10 times", "key": "Times the cat was petted", "at": 10, "xp": 10},
 	{"id": "ending", "icon": "🌀", "title": "The Ledger's Fate", "desc": "Reach an ending of the story", "key": "Most endings reached", "at": 1, "xp": 50},
 ]

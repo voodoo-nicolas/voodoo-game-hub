@@ -79,7 +79,7 @@ The whole story is in, Prologue to endings (2026-12-15); the quests it did not t
   a looping tween), use `tank`. Models `Cat`, `Fish` = Quaternius Ultimate Monsters; bake only
   those with `runner2_bake.gd -- D:/dev/3d Cat Fish` (their materials are pack "pet": the pack's `Atlas`
   material must not overwrite the Space Kit's).
-- Achievements: 36 own = 950 points, 990 with the two record badges (cap 1000; `NO_TIER_BADGES` switches the generic tier badges off). Hard ones: all 22 shards, clear the Ledger Core with 70+ health,
+- Achievements: 37 own = 960 points, 1000 with the two record badges: the cap is full, a new one needs an old one's points. `NO_TIER_BADGES` must list EVERY counter the game records (not only `STATS`): the app gives tier badges to any counter it has seen, and `hub.py check` adds up `STATS` alone. Hard ones: all 22 shards, clear the Ledger Core with 70+ health,
   25 fights on foot, the Switch It Off and Ghost endings.
 - NOT built: animals in the ports, a wandering cat (it sits), shard list in the ship computer.
 
@@ -104,6 +104,15 @@ The whole story is in, Prologue to endings (2026-12-15); the quests it did not t
 - `tools/shot_runner2.gd -- <dir> combat` plays this through with a captain who cannot die.
 - NOT built: enemy grenades, crew who can be hurt, a boss with more than one attack, gun upgrades, ammo.
   Difficulty is untested by hand.
+
+## Crew you can talk to, plan step 5 (2026-12-16)
+Crew stand at their posts aboard (letters 1-4, use `talk1`..`talk4`). `game._talk(i)` shows their next
+line from `runner2_crew_talk.gd` (three each for the 16 crew, in turn; the roles and races are the
+owner's, the lines only voice them). The first talk of a day with each gives `TALK_LOYALTY` (2); under
+30 loyalty they say one line only (`LOW`). The card's second button opens the Crew page. Each crew
+member's own ♥ quest is The Runner's (engine, unchanged). Stat "Crew talked to in a day".
+`tools/shot_runner2.gd -- <dir> talk` checks it. NOT built: talk that changes with the story, crew
+talking to each other, crew walking about the ship.
 
 ## Races on foot (owner 2026-12-15: "what can we do about the other races?")
 The kits have a body for two races only: `Robot` = Synthari, `Alien_Helmet` = Sskarn. The other seven are

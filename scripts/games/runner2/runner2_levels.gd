@@ -218,7 +218,8 @@ static func ship(info: Dictionary) -> Dictionary:
 	for i in mini(crew.size(), 4):
 		var race := str(crew[i].get("race", "terran"))
 		var model: String = CREW_FOLK[absi(hash(str(crew[i].get("name", i)))) % CREW_FOLK.size()]
-		legend[str(i + 1)] = {"npc": model, "race": race, "use": "crew", "label": str(crew[i].get("name", "")), "block": false}
+		# use "talk1".."talk4": the captain talks to them (runner2_game.gd _talk)
+		legend[str(i + 1)] = {"npc": model, "race": race, "use": "talk%d" % (i + 1), "label": str(crew[i].get("name", "")), "block": false}
 	# crates by how full the hold is; special parts onto their stations in order
 	var total := 0
 	for row in src:
@@ -671,4 +672,5 @@ const USES := {
 	"story": ["❗", "Story"],
 	"cat": ["🐈", "Debt, the cat"], "tank": ["🐟", "Fish tank"], "shard": ["💠", "Ledger shard"],
 	"arms": ["🔫", "Armourer"],
+	"talk1": ["💬", "Talk"], "talk2": ["💬", "Talk"], "talk3": ["💬", "Talk"], "talk4": ["💬", "Talk"],
 }
