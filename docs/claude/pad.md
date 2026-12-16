@@ -22,7 +22,7 @@ add_child(pad)
 pad.set_map({"move": ["tn_left", "tn_right", "tn_up", "tn_down"], "a": ["tn_a"], "pause": ["tn_pause"]})  # optional: your own action names
 # in _physics_process: pad.get_vector("move") (analog), pad.is_down("a"); or just read the actions
 ```
-- Actions pressed: `pad_move_left/right/up/down` (analog strength), `pad_aim_*`, `pad_a/b/x/y`, `pad_pause`, `pad_info`, `pad_fire`. Keyboard defaults are registered in code (`ensure_actions`): WASD move, arrows aim, K L J I = A B X Y, Space fire, Esc pause, Tab info, so a pad game also plays on PC.
+- Actions pressed: `pad_move_left/right/up/down` (analog strength), `pad_aim_*`, `pad_a/b/x/y`, `pad_pause`, `pad_info`, `pad_fire`. Keyboard defaults are registered in code (`ensure_actions`): WASD move, arrows aim, K L J I = A B X Y, Space fire, Esc pause, Tab info, so a pad game also plays on PC; a gamepad works too (see Gamepad below).
 - `layout_override = "stick_2"` forces a layout; the player's look/size/opacity still apply. `default_layout` = what the game wants until the player picks one in Options (changing size/opacity does not lock it). `allowed_layouts` = the layouts the game can work with (e.g. needs A, B, Pause and Menu): Options offers only those and a saved one outside the list is ignored.
 - Progressive reveal: `set_hidden(id, true)` hides a part at once (parts the game never uses: X, Y, the aim stick); `reveal(id)` shows it with a pop-in + pulse ring; `visibility_of(id)`. The face-button plate appears once two of its buttons are shown.
 - `set_state(id, {"sub": "USE", "enabled": bool, "ring": bool, "icon": "menu"})`: a word under a button (shrunk to fit), dimmed when not usable (still pressable), an amber ring (sneaking), a pill's icon (pause / info / menu). `set_button(id, label, enabled)` is the older form.
@@ -36,6 +36,32 @@ pad.set_map({"move": ["tn_left", "tn_right", "tn_up", "tn_down"], "a": ["tn_a"],
 - Options: **Opacity** 0-100 % (step 5, live on the game behind), **Show joystick** / **Show buttons** (independent; hidden parts still work, a touched one lights faintly). The **pause pill always draws, at 40 % or more** (`PAUSE_MIN_ALPHA`); the info pill hides with the buttons.
 - A game's fixed choices get no control: no layout cards with `custom_layout` / `layout_override`; no Look row when `prefs_override` has `skin` (Turned's ring); no Floating toggle when it has `floating`; the 8-way toggle only with a D-pad.
 - Fixed 2026-12-14: `apply_prefs` used to save a game's `prefs_override` into the shared `pad.json` (Turned's hidden "ring" look or a shooter's floating sticks would have leaked into every other game); the saved values are now kept for those keys.
+
+## Gamepad (Xbox / XInput, 2026-12-15, owner: "for ALL GAMES"; APK side, needs an app release)
+- **Pad games**: `pad_controller.gd` polls the gamepad (`_joy_poll`) and presses exactly what a finger would (pad_* actions, the
+  game's `set_map` names, `button_pressed` / `button_released` signals), so every Pad game plays without changes: left stick
+  (radial dead zone `JOY_DEADZONE` 0.2, analog) + D-pad = `move`; right stick = `aim` (a `fires` aim stick fires past `FIRE_AT`,
+  as on touch); A B X Y = `a b x y` (Godot's JOY_BUTTON_A/B/X/Y are the Xbox labels); RT = `fire`; Start = `pause`; View = `info`.
+  A button the layout lacks still presses its `pad_*` action (like the keyboard); a part the game hid ignores the gamepad (like
+  fingers). A button held through a pause does not press again on resume (`_joy_block`).
+- While the gamepad is the last input (`gamepad_active()`), the controller is not drawn; a touch or click brings it back, and so
+  does unplugging. The pad takes every gamepad event while it is shown and running (marked handled: no GUI focus press under it).
+- **Everything else**: `scripts/common/gamepad_cursor.gd` (a child of the `Settings` autoload, layer 128) draws a pointer while the
+  gamepad is used and no Pad owns it: left stick (squared speed curve) / D-pad move it, A taps (hold A + move = drag / swipe),
+  right stick scrolls (wheel at the pointer), B / Start = back (hub: `ui_cancel`; `Settings.ESC_OWN_GAMES`: an Esc key; others the
+  Android back notification, so Landing -> hub, play -> pause menu). Taps are a finger (`ScreenTouch`, which Godot also turns into
+  a mouse click) on touch devices and a mouse click elsewhere: what the game already gets from a real tap. It eats gamepad events,
+  so Godot's `ui_*` focus moves never fire under it (the hub's keyboard focus ring is keyboard-only now with a gamepad).
+- `GAMEPAD_OWN_GAMES` (cursor): games that read the gamepad in their own code while `playing` (Red Mist); their menus still get the pointer.
+- Older packs on the new app: they get both for free (the Pad and the cursor are APK code). New packs on an older app: no gamepad,
+  as before; nothing to guard.
+- Test: `tools/test_gamepad.gd` (headless; gamepad faked with `Input.parse_input_event`): A / mapped action / signal, analog stick
+  + dead zone, D-pad, aim, RT, Start, View, hold-through-pause, hidden part, touch switches back, hidden pad leaves the gamepad
+  alone, 2-button layout X, twin-stick aim fires; cursor on, tap hits a button, misses, stick moves, dead zone, Pad takes over,
+  real click hides it.
+- Not built: a 3D game without the Pad gets the pointer only (no right-stick camera); pinch zoom; multi-touch games that read only
+  `ScreenTouch` on PC (they read the mouse there, fine); vibration; button glyphs on screen (A / B pictures instead of the touch
+  pad); per-game remapping; a second controller as player 2 (local versus games).
 
 ## Pad Lab (dev only, not in the catalog or manifest)
 `scenes/games/pad_lab/` + `scripts/games/pad_lab/`: a ship, targets, a live readout (stick vectors, buttons down, fingers, fps), top bar to cycle layout and look, a settings drawer between the thumbs, pause = settings, info = button map. The live APK excludes `scenes/games/*`, so the Lab never ships.
