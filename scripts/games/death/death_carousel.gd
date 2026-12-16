@@ -84,6 +84,7 @@ class Menu extends Base:
 	var map_kw: Label
 	var map_key := ""          # the BATTLE door that opened MAP (its START starts that battle); "custom": CREATE GAME
 	var create: CreateForm
+	var rules_grid: RulesGrid
 	var camp_pop: Control
 	var pop_go: Button
 
@@ -165,6 +166,13 @@ class Menu extends Base:
 		create.name = "Form"
 		create.setup(self)
 		cg.add_child(create)
+		var rs := add_screen("rules", "setup", _hero("rules"))
+		corner(rs, "←", kit.back_screen)
+		title(rs, kit.tr("RULES"))
+		rules_grid = RulesGrid.new()
+		rules_grid.name = "Grid"
+		rules_grid.setup(self)
+		rs.add_child(rules_grid)
 		var cgo := go_button("START", _start.bind("custom"), 96)
 		cgo.name = "Go"
 		cg.add_child(cgo)
@@ -179,6 +187,8 @@ class Menu extends Base:
 			title(on, kit.tr("ONLINE"))
 			var orow := door_row(on)
 			# (SAME PHONE moved into CREATE GAME's crews: "Player" crews take turns on this phone)
+			# HOST GAME (2026-12-15): this CREATE GAME setup at an online table, friends take its Player crews
+			door(orow, kit.tr("HOST GAME"), Art.new("d4"), _online.bind("custom"))
 			door(orow, kit.tr("FREE FOR ALL"), Art.new("d5"), _online.bind("ffa"))
 			door(orow, kit.tr("TEAM UP"), Art.new("d6"), _online.bind("team"))
 			door(orow, kit.tr("JOIN"), Art.new("d7"), _online.bind("join"))
@@ -331,6 +341,20 @@ class Menu extends Base:
 		var fw := minf(s.x - 48.0, 1200.0)
 		create.position = Vector2((s.x - fw) / 2.0, top)
 		create.size = Vector2(fw, maxf(by - 16.0 - top, 120.0))
+		if screens.has("rules"):   # RULES: the title, the eight buttons under it
+			var rsc: Control = screens["rules"]
+			var rkw: Control = rsc.get_node("Keyword")
+			rkw.position = Vector2(132.0, 40.0)
+			rkw.size = Vector2(s.x - 264.0, kh * 1.3)
+			Base.fit(rkw, int(kh), rkw.size.x)
+			var rth: Control = rsc.get_node_or_null("Thread")
+			if rth != null:
+				rth.size = Vector2.ZERO
+			rules_grid.position = Vector2((s.x - fw) / 2.0, top + 12.0)
+			rules_grid.size = Vector2(fw, maxf(s.y - 24.0 - top - 12.0, 120.0))
+			var rcols := 4 if fw >= 1100.0 else 2
+			if rules_grid.grid.columns != rcols:
+				rules_grid.rebuild()
 		var cols := 2 if fw >= 1100.0 else 1
 		var g: GridContainer = create.box.get_child(0) if create.box.get_child_count() > 0 else null
 		if g != null and g.columns != cols:
@@ -449,6 +473,8 @@ class Menu extends Base:
 				mark(doors[i], QUICK_KEYS[i] == last)
 		if id == "create" and create != null:
 			create.rebuild()
+		if id == "rules" and rules_grid != null:
+			rules_grid.rebuild()
 		if camp_pop != null:
 			camp_pop.visible = false
 		if id == "map":
@@ -716,17 +742,14 @@ class CreateForm extends ScrollContainer:
 		var rules := HBoxContainer.new()
 		rules.add_theme_constant_override("separation", 14)
 		box.add_child(rules)
-		var turn := int(d.get("turn", 45))
-		var tb: Button = m.pill(m.kit.tr("Turn: %d s") % turn, ACCENT, 26, row_h, false)
-		tb.pressed.connect(_write.bind("turn", TURNS[(TURNS.find(turn) + 1) % TURNS.size()]))
-		var cr := bool(d.get("crates", true))
-		var cb: Button = m.pill(m.kit.tr("Crates: On") if cr else m.kit.tr("Crates: Off"), ACCENT, 26, row_h, false)
-		cb.pressed.connect(_write.bind("crates", not cr))
+		# (Turn and Crates moved to the RULES screen with the other factors, 2026-12-15)
 		var mi := int(d.get("map", -1))
 		var mname: String = m.kit.tr("Any map") if mi < 0 else m.kit.tr(str(Eng.MAPS[clampi(mi, 0, Eng.MAPS.size() - 1)]["name"]))
 		var mb: Button = m.pill(m.kit.tr("Map: %s") % mname, ACCENT, 26, row_h, false)
 		mb.pressed.connect(_to_map)
-		for b in [tb, cb, mb]:
+		var rb: Button = m.pill(m.kit.tr("RULES ▸"), BONE, 26, row_h, false)
+		rb.pressed.connect(m.kit.go_screen.bind("rules"))
+		for b in [mb, rb]:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.clip_text = true
 			m.kit.role(b, "choice")
@@ -788,6 +811,62 @@ class CreateForm extends ScrollContainer:
 		m.map_key = "custom"
 		m.kit.go_screen("map")
 
+## RULES (CREATE GAME, owner 2026-12-15: "the turn times ... crates, etc. and other factors of the game"):
+## eight buttons, each tap the next choice: turn time, crates, health, wind, the sea rising, fossil skulls,
+## weapons, ammo. Remembered with the crews (cfg custom_get / custom_set).
+class RulesGrid extends ScrollContainer:
+	var m
+	var grid: GridContainer
+	const ORDER := ["turn", "crates", "hp", "wind", "sea", "relics", "weapons", "ammo"]
+	const CHOICES := {"turn": [30, 45, 60], "crates": [true, false], "hp": [50, 100, 150, 200], "wind": [0, 1, 2],
+			"sea": [10, 20, 30, 0], "relics": [true, false], "weapons": ["all", "basic"], "ammo": [1, 2]}
+
+	func setup(menu) -> void:
+		m = menu
+		horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO   # only at big text sizes
+		grid = GridContainer.new()
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 16)
+		grid.add_theme_constant_override("v_separation", 16)
+		add_child(grid)
+
+	func _text(k: String, v) -> String:
+		var t: Callable = m.kit.tr
+		match k:
+			"turn": return t.call("Turn: %d s") % int(v)
+			"crates": return t.call("Crates: On") if v else t.call("Crates: Off")
+			"hp": return t.call("Health: %d") % int(v)
+			"wind": return t.call(["Wind: Off", "Wind: Normal", "Wind: Strong"][int(v)])
+			"sea": return t.call("Sea rises: never") if int(v) == 0 else t.call("Sea rises: turn %d") % int(v)
+			"relics": return t.call("Fossil skulls: On") if v else t.call("Fossil skulls: Off")
+			"weapons": return t.call("Weapons: All") if str(v) == "all" else t.call("Weapons: Basic")
+		return t.call("Ammo: Double") if int(v) == 2 else t.call("Ammo: Normal")
+
+	func rebuild() -> void:
+		for c in grid.get_children():
+			grid.remove_child(c)
+			c.queue_free()
+		var d: Dictionary = m.kit.cfg.custom_get.call() if m.kit.cfg.has("custom_get") else {}
+		grid.columns = 4 if size.x >= 1100.0 else 2
+		for k in ORDER:
+			var ch: Array = CHOICES[k]
+			var v = d.get(k, ch[0])
+			if typeof(v) == TYPE_FLOAT:
+				v = int(v)
+			var i := maxi(0, ch.find(v))
+			var b: Button = m.pill(_text(k, ch[i]), ACCENT, 26, 96, false)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.clip_text = true
+			m.kit.role(b, "choice")
+			b.pressed.connect(_next.bind(k, ch[(i + 1) % ch.size()]))
+			grid.add_child(b)
+
+	func _next(k: String, v) -> void:
+		if m.kit.cfg.has("custom_set"):
+			m.kit.cfg.custom_set.call(k, v)
+		call_deferred("rebuild")   # (not inside the pressed button's own signal)
+
 ## Menu pictures: "bg_landing" (the owner's picture, fitted), "bg_cpu" (the same picture, the camera moved
 ## in on the skeleton and its grenade, darkened under the doors), "thread" (a little skull bounces across),
 ## "d0".."d2" (difficulty doors: one, two, three skulls glaring in the level's colour).
@@ -841,7 +920,7 @@ class Art extends Control:
 			_field(s)
 		elif kind == "bg_campaign":
 			_night(s)
-		elif kind == "bg_card" or kind == "bg_create":   # (CREATE GAME: the card backdrop, quiet behind a form)
+		elif kind == "bg_card" or kind == "bg_create" or kind == "bg_rules":   # (CREATE GAME: the card backdrop, quiet behind a form)
 			_card(s)
 		elif kind == "bg_records":
 			_records(s)
@@ -850,7 +929,7 @@ class Art extends Control:
 		else:
 			_door(s, int(kind.substr(1)))
 		if kind.begins_with("bg_"):
-			_haze(s, 0.55 if kind in ["bg_card", "bg_records", "bg_create"] else 1.0)
+			_haze(s, 0.55 if kind in ["bg_card", "bg_records", "bg_create", "bg_rules"] else 1.0)
 
 	## A smoky haze drifting slowly along the lower half of every menu screen (owner 2026-12-15).
 	## Soft blobs from one small texture: ~8 cheap draws a frame.

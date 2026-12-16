@@ -147,5 +147,10 @@ Records' picture is dark.
 - Not built: Insane/9-crew battles not hand-played or phone-tested.
 - After v8: online tables take the crew size from your Player crew in CREATE GAME (`_online_crew()`; turn time, crates, map were already CREATE GAME's). Off line, once no person's skeleton stands (your ally or rival computers still fighting) the battle runs at 3x with a banner (`_humans_alive()`, var `fast`). The computer does not plan to dig down to a fossil skull buried deeper than one blast reaches (blasts break skulls through the ground, and it aims at any within reach).
 
+## CREATE GAME rules + online crews (owner 2026-12-15 after v9: "build the other factors and online crews, finish the game")
+- RULES screen (CREATE GAME ▸ RULES ▸, `RulesGrid` in death_carousel.gd): eight tap-to-cycle buttons: Turn 30/45/60, Crates, Health 50/100/150/200, Wind Off/Normal/Strong, Sea rises turn 10/20/30/never, Fossil skulls On/Off, Weapons All/Basic (unlock 1: launcher, grenade, rifle, keg, hook, shove), Ammo Normal/Double. The form keeps Map + RULES ▸.
+- Game: `rules` dict (prefs key `rules`), `_custom_opts()` / `_custom_unlock()`; each crew's `hp` = Health. Engine opts `wind` (0/1/2 → `wind_k` 0/1/1.8), `relics` false, `ammo` 2; team `hp0` (health bar full); all saved with the match (online guests get them in the state).
+- ONLINE screen: HOST GAME (online_kind `custom`) / FREE FOR ALL / TEAM UP / JOIN. HOST GAME = the form's crews at a table of as many seats as Player crews (2-6): people take the Player crews in seat order (host first), an empty Player crew plays as a Normal computer; the host's rules go to everyone. Tests: `tools/test_death_rules.gd`, `test_death_online.gd` custom table.
+
 ## Not built yet (after M4 so far)
 Phone testing (online between real phones above all).
