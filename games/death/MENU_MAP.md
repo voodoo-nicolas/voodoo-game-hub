@@ -26,6 +26,7 @@ multiplayer ("inside create game, would be the option to make it multiplayer").
 | ⚙ OPTIONS: Skeletons per crew, Turn time, Crates; MAP slide | match settings | CREATE GAME: each crew's size (1-4), team (A-D), who plays it; Turn / Crates / Map (opens the MAP slide, back to the form) |
 | (new, 2026-12-15 after v9) other factors | match rules | CREATE GAME → RULES ▸ (eight buttons, each tap the next choice: turn, crates, health, wind, sea rises, fossil skulls, weapons, ammo) |
 | (new, 2026-12-15 after v9) host the custom game online | online with friends | CREATE GAME → ONLINE → HOST GAME (friends take the Player crews) |
+| (new, 2026-12-16 after v10) sky and fog | match rules | CREATE GAME → RULES ▸ (now ten buttons: + Sky Random/Night/Dusk/Gloom, Fog Light/Thick/Off) |
 
 **Budget exception (owner's list, 2026-12-15):** with a saved battle the Landing has RESUME + three
 secondaries (CAMPAIGN / QUICK GAME / CREATE GAME), one over the skill's budget of two. Without a save the

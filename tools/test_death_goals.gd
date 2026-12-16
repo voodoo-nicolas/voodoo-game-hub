@@ -114,7 +114,7 @@ func _initialize() -> void:
 	check(e6.from_dict(JSON.parse_string(JSON.stringify(e.to_dict()))) and e6.relics_got() == 1, "relics: the count survives a save")
 
 	# missions 13-17
-	check(Campaign.count() == 17, "17 missions")
+	check(Campaign.count() == 23, "23 missions")   # (17 until 2026-12-16: six more on the new maps)
 	for i in [12, 13, 14, 15, 16]:
 		var o: Dictionary = Campaign.opts(i)
 		check(o.has("goal") == (i != 16), "mission %d has a goal (17: none)" % (i + 1))

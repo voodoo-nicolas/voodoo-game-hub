@@ -96,10 +96,13 @@ var custom_humans := 1       # people on this phone in the custom game being pla
 ## CREATE GAME rules (owner 2026-12-15: "the turn times, enemies per team, crates, etc. and other factors"):
 ## hp = each skeleton's starting health, wind 0 off / 1 normal / 2 strong, sea = the turn the sea starts
 ## rising (0 = never), relics = fossil skulls on the map, weapons "all" / "basic", ammo 1 normal / 2 double
-var rules := {"hp": 100, "wind": 1, "sea": 30, "relics": true, "weapons": "all", "ammo": 1}
+var rules := {"hp": 100, "wind": 1, "sea": 30, "relics": true, "weapons": "all", "ammo": 1, "sky": "random", "fog": 1}
 const RULE_CHOICES := {"hp": [50, 100, 150, 200], "wind": [0, 1, 2], "sea": [10, 20, 30, 0], "relics": [true, false],
-		"weapons": ["all", "basic"], "ammo": [1, 2]}
+		"weapons": ["all", "basic"], "ammo": [1, 2], "sky": ["random", "night", "dusk", "gloom"], "fog": [1, 2, 0]}
 var fast := false            # the battle runs at 3x: no person's skeleton is left standing
+var howl_t := 35.0
+var ctl_opacity := 100       # Dec-2026 audit (STANDARDS §19a): the on-screen buttons' opacity, 0-100 % (⚙ Options)
+const CTL_NODES := ["Left", "Right", "Jump", "Up", "Down", "Fire"]           # 2026-12-16: seconds to the next far-off wolf howl on a night battle
 var btn_emote: Button
 var emote_row: HBoxContainer
 var emote_t := 0.0
@@ -255,6 +258,7 @@ func _build_ui() -> void:
 		"board": "Wins",
 		"extra": _add_setup,
 		# "options": _add_options,  (owner 2026-12-15: match settings are not Options; they live in CREATE GAME)
+		"options": _add_controls_options,  # Dec-2026 audit (STANDARDS §19a): only the on-screen buttons' opacity
 		"custom_get": _custom_get,         # CREATE GAME reads and changes the crews and rules here
 		"custom_set": _custom_set,
 		"restart": _restart,
@@ -457,8 +461,10 @@ func _build_hud() -> void:
 	intro_box = VBoxContainer.new()
 	intro_box.add_theme_constant_override("separation", 10)
 	intro_card.add_child(intro_box)
+	_apply_opacity()   # (Dec-2026 audit: the remembered button opacity)
 
 ## A weapon icon drawn at the left of a button (w "" = the current weapon).
+
 func _icon_in(b: Button, w: String) -> void:
 	var ic := Control.new()
 	ic.name = "Icon"
@@ -666,6 +672,7 @@ func _load_prefs() -> void:
 	var d = SaveUtil.read(PREFS_PATH)
 	if d is Dictionary:
 		quick_level = clampi(int(d.get("quick", 1)), 0, 3)
+		ctl_opacity = clampi(int(d.get("ctl_opacity", 100)), 0, 100)
 		var rd = d.get("rules", {})
 		if rd is Dictionary:
 			for k in RULE_CHOICES:
@@ -690,9 +697,47 @@ func _load_prefs() -> void:
 		turn_secs = int(d.get("turn", 45)) if TURN_TIMES.has(int(d.get("turn", 45))) else 45
 		crates_pref = bool(d.get("crates", true))
 
+## ⚙ Options (Dec-2026 audit, STANDARDS §19a): DEATH's own on-screen buttons are not the shared Pad, so they get the
+## Pad's opacity slider here: 0-100 % in steps of 5, live. Faded buttons still work; ⏸ never goes below 40 %.
+func _add_controls_options(body: VBoxContainer) -> void:
+	body.add_child(home.section(tr("Controls")))
+	var lbl := Label.new()
+	lbl.text = tr("Button opacity: %d%%") % ctl_opacity
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(lbl)
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = 100
+	sl.step = 5
+	sl.value = ctl_opacity
+	sl.custom_minimum_size = Vector2(320, 48)
+	sl.value_changed.connect(_on_opacity.bind(lbl))
+	body.add_child(sl)
+
+func _on_opacity(v: float, lbl: Label) -> void:
+	ctl_opacity = int(v)
+	lbl.text = tr("Button opacity: %d%%") % ctl_opacity
+	_apply_opacity()
+	_save_prefs()   # (a tap on the bar changes it without a drag: save every step, the file is tiny)
+
+func _apply_opacity() -> void:
+	if hud == null:
+		return
+	var a := ctl_opacity / 100.0
+	for n in CTL_NODES:
+		var c: Control = hud.get_node_or_null(n)
+		if c:
+			c.modulate.a = a
+	for c in [btn_weapon, btn_tilt, btn_fuse, btn_emote, power_slider]:
+		if c:
+			c.modulate.a = a
+	var p: Control = hud.get_node_or_null("Pause")
+	if p:
+		p.modulate.a = maxf(a, 0.4)
+
 func _save_prefs() -> void:
 	SaveUtil.write(PREFS_PATH, {"crew": crew, "map": map_choice, "turn": turn_secs, "crates": crates_pref,
-			"quick": quick_level, "custom": custom, "rules": rules})
+			"quick": quick_level, "custom": custom, "rules": rules, "ctl_opacity": ctl_opacity})
 
 ## M4: the match options every battle takes from ⚙ Options (a mission adds its own on top).
 func _match_opts(more: Dictionary = {}) -> Dictionary:
@@ -777,7 +822,8 @@ func _custom_set(k: String, v) -> void:
 ## The engine options and the weapons' unlock level a CREATE GAME match plays with (here and online).
 func _custom_opts() -> Dictionary:
 	return _match_opts({"wind": int(rules["wind"]), "relics": bool(rules["relics"]), "ammo": int(rules["ammo"]),
-			"sudden": int(rules["sea"]) if int(rules["sea"]) > 0 else 9999})
+			"sudden": int(rules["sea"]) if int(rules["sea"]) > 0 else 9999,
+			"sky": "" if str(rules["sky"]) == "random" else str(rules["sky"]), "fog": int(rules["fog"])})
 
 func _custom_unlock() -> int:
 	return 1 if str(rules["weapons"]) == "basic" else 99   # basic: launcher, grenade, rifle, keg, hook, shove
@@ -1592,6 +1638,14 @@ func _camera(dt: float) -> void:
 	view.position = size / 2.0 - focus * zoom + view.shake()
 	sky.focus = focus
 	sky.zoom = zoom
+	sky.mood = engine.sky                     # 2026-12-16: the battle's sky; the moon / sun moves as the turns go by
+	sky.progress = clampf(float(engine.turn_no - 1) / 36.0, 0.0, 1.0)
+	sky.wind = engine.wind
+	if started and not result_done and engine.sky == "night" and not get_tree().paused:
+		howl_t -= dt                            # now and then a wolf howls far off
+		if howl_t <= 0.0:
+			howl_t = randf_range(70.0, 140.0)
+			SoundLib.play(self, "wolf/howl_lone", -16.0)
 
 # -- computer ------------------------------------------------------------------------
 func _cpu_turn(dt: float) -> void:
