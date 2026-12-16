@@ -190,7 +190,7 @@ by it, not removed).
 
 - **Landing (owner, later the same day)**: only "Start new world" (asks before erasing a saved world) and the kit's Resume line (`save_path` = `WORLD_PATH`), plus Options. Campaign and Quick Mission keep their code but have no Landing line; the key labels left the play screen (Options -> Controls lists them); health mends 1 per `HEAL_EVERY` 5 s while hunger and thirst are over half.
 
-## Turning (2026-12-15, owner: "the animal turns a lot, then the camera turns to catch up")
+## Turning (pack v19 LIVE 2026-12-15, owner: "the animal turns a lot, then the camera turns to catch up")
 - Cause: in the Behind view the stick is read from the camera, so a sideways push snapped the wolf 90°, the camera
   swung after it, and the same push then pointed further round: a spiral.
 - Now `game._turn_limit` turns the wolf toward the push at most `TURNS[turn_i]` °/s (Gentle 75, Medium 115 = default,
