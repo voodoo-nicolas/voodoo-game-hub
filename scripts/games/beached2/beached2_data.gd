@@ -242,6 +242,11 @@ const CAMP := {
 	"cellar": {"pos": Vector2(-544, 451), "stand": Vector2(-491, 385)},
 	"museum": {"pos": Vector2(-207, 429), "stand": Vector2(-142, 375)},
 	"shrine": {"pos": Vector2(930, 138), "stand": Vector2(863, 86)},
+	# the four built 2026-12-16 (GP09-GP12)
+	"slingshot": {"pos": Vector2(-380, 330), "stand": Vector2(-330, 260)},
+	"seagull_post": {"pos": Vector2(560, -90), "stand": Vector2(540, -10)},
+	"arcade": {"pos": Vector2(-330, -60), "stand": Vector2(-330, 20)},
+	"cinema": {"pos": Vector2(-620, 160), "stand": Vector2(-560, 230)},
 }
 ## Structures drawn from the owner's camp-builds sheet: [sprite, width on screen in plate pixels,
 ## lift (hanging hammock)].
@@ -316,6 +321,20 @@ const CHIME_MOOD := 2.0            # wind chime (doubled when the wind blows)
 ## A bottle thrown back into the sea (recipe bottle_post): the chance tomorrow's delivery brings an extra one.
 const BOTTLE_REPLY_CHANCE := 0.5
 const BOTTLE_REPLY_MAX := 2
+## Grand Projects for bottles (2026-12-16): the Bottle Slingshot throws them farther, the Seagull Express
+## carries them (every bottle gets a reply), and the gull brings a gift every GULL_GIFT_DAYS mornings.
+const SLING_REPLY_CHANCE := 0.8
+const SLING_REPLY_MAX := 4
+const GULL_REPLY_MAX := 6
+const GULL_GIFT_DAYS := 2
+const GULL_GIFTS := ["shell", "shell", "sea_glass", "fish_small", "rope", "old_coin"]
+## Beach Arcade and Home Cinema (2026-12-16): a small lift by being there, a bigger one (once an hour) for
+## a game or a film.
+const ARCADE_MOOD := 3.0
+const CINEMA_NIGHT_MOOD := 3.0
+const FUN_MOOD := 5.0
+## Crab Whack: seconds a round lasts.
+const ARCADE_SECONDS := 30.0
 ## Mood changes how fast he works (the opening's card says "a good mood makes everything a little better").
 const MOOD_HIGH := 80.0
 const MOOD_HIGH_SPEED := 0.95

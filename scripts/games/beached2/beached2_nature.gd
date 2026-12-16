@@ -43,6 +43,7 @@ var _parrot_to := Vector3.ZERO
 var _parrot_fly := 0.0        # 0..1 along the hop, -1 = perched
 var _parrot_next := 3.0
 var _pet: Node3D              # the one in the birdcage
+var _post_gull: Array = []    # the Seagull Express gull on its post (GP10, 2026-12-16): _make_gull's array
 var _lizards: Array = []      # [Node3D, target Vector2, pause until, body]
 var _leaper: Node3D
 var _leap_from := Vector3.ZERO
@@ -311,6 +312,8 @@ func _build_animals() -> void:
 	_pet.scale = Vector3.ONE * 0.9
 	_pet.visible = false
 	world.root.add_child(_pet)
+	_post_gull = _make_gull(9)
+	_post_gull[0].visible = false
 	for i in 4:
 		var lz := _make_lizard(i)
 		var spot := Vector2(randf_range(-700, 800), randf_range(-150, 420))
@@ -580,6 +583,17 @@ func _animals_tick(dt: float) -> void:
 		if _next_parrot_call <= 0.0:
 			_next_parrot_call = randf_range(18.0, 40.0)
 			_play("squawk", -14.0, 1.25)
+	# the Seagull Express gull: sits on its post, looks about, stretches its wings now and then; off on a
+	# delivery in storms
+	var post = world._props.get("seagull_post")
+	var pg: Node3D = _post_gull[0]
+	pg.visible = post != null and weather != "storm"
+	if pg.visible:
+		pg.position = (post as Node3D).global_position + Vector3(0, 2.32, 0)
+		pg.rotation = Vector3(0, sin(_t * 0.4) * 1.4, 0)
+		var st := sin(_t * 9.0) * 0.7 if fmod(_t, 11.0) < 0.8 else 0.9      # wings folded down, a stretch
+		_post_gull[1].rotation.z = st
+		_post_gull[2].rotation.z = -st
 	# lizards: dash, stop, bob their heads; in the warm sun only
 	var sunny := day and weather in ["clear", "cloudy", "heatwave", "wind"]
 	for lz in _lizards:
