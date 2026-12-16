@@ -93,6 +93,7 @@ var quick := {}              # the quick battle being played (Restart plays the 
 ## CREATE GAME's crews: who plays ("human" on this phone, "cpu1".."cpu3"), team (0-3 = A-D), size (1-4)
 var custom := [{"who": "human", "team": 0, "size": 3}, {"who": "cpu2", "team": 1, "size": 3}]
 var custom_humans := 1       # people on this phone in the custom game being played
+var fast := false            # the battle runs at 3x: no person's skeleton is left standing
 var btn_emote: Button
 var emote_row: HBoxContainer
 var emote_t := 0.0
@@ -941,6 +942,7 @@ func _match_ready(real: bool) -> void:
 	if real:
 		_music("lively")
 	result_done = false
+	fast = false
 	over_panel.visible = false
 	intro_card.visible = false
 	stars_won = -1
@@ -979,6 +981,7 @@ func _load_saved_game() -> void:
 	view.rebuild()
 	started = true
 	result_done = false
+	fast = false
 	over_panel.visible = false
 	cpu_state = ""
 	snapshot = d["engine"]
@@ -1041,6 +1044,21 @@ func _process(dt: float) -> void:
 		_on_event(ev)
 	if online and driving:
 		_drive_net(dt, before, evs)
+	# 2026-12-15: every person's crew is down but the battle goes on (your ally, rival computer crews):
+	# it plays at 3x so nobody sits through the computers' turns (not online: the others watch live)
+	if not online and started and engine.phase != "over" and not _humans_alive():
+		if not fast:
+			fast = true
+			banner.text = tr("Your crew is down. The battle plays on fast.")
+			banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+			banner_t = 2.6
+		for k in 2:
+			_cpu_turn(dt)
+			var more: Array = engine.step(dt)
+			view.on_events(more)
+			for ev in more:
+				_on_event(ev)
+			view.tick(dt)
 	view.power = power if charging else -1.0
 	view.show_aim = not engine.is_cpu_turn() or cpu_state in ["aim", "charge"]
 	view.tick(dt)
@@ -1735,6 +1753,13 @@ func _draw_bars() -> void:
 func _online() -> bool:
 	return mode == "online" and table != null and table.is_online()
 
+## Does any crew played by a person still have a skeleton standing?
+func _humans_alive() -> bool:
+	for u in engine.units:
+		if u["alive"] and int(engine.teams[u["team"]]["cpu"]) == 0:
+			return true
+	return false
+
 ## My crew's side (0 off line: the Bone Brigade).
 func _my_side() -> int:
 	if mode != "online":
@@ -1767,9 +1792,18 @@ func _host_online(kind: String) -> void:
 	if table == null:
 		return
 	online_kind = kind
+	crew = _online_crew()
 	var note := tr("Free for all · %d skeletons each") % crew if kind == "ffa" \
 			else tr("Team up against the bones · %d skeletons each") % crew
 	table.host_table(4 if kind == "ffa" else 3, note)
+
+## Online crew size (2026-12-15: crew size left ⚙ Options): your own crew's size in CREATE GAME (its first
+## Player crew; turn time, crates and map come from CREATE GAME too).
+func _online_crew() -> int:
+	for c in custom:
+		if str(c.get("who", "")) == "human":
+			return clampi(int(c.get("size", 3)), 1, 4)
+	return 3
 
 func _join_online() -> void:
 	if table:
