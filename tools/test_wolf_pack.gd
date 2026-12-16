@@ -510,7 +510,8 @@ func _init() -> void:
 		if a.sp == "grouse":
 			grouse += 1
 	check(hares >= 6 and grouse >= 10, "extras: snow hares (%d) and grouse (%d)" % [hares, grouse])
-	check(en.finds.size() == 20 and en.carcasses.size() == 4 and en.berries.size() == 8, "extras: 20 finds, 4 old kills, 8 berry bushes")
+	var hm: Dictionary = D.MAPS.home
+	check(en.finds.size() == (hm.finds as Array).size() and en.finds.size() >= 12 and en.carcasses.size() == (hm.carcasses as Array).size() and en.berries.size() == (hm.berries as Array).size(), "extras: every find, old kill and berry bush of the map (%d, %d, %d)" % [en.finds.size(), en.carcasses.size(), en.berries.size()])
 	for fd in en.finds:
 		check(inside(fd.p, {"w": en.W, "h": en.H}) and en.terrain.water_at(fd.p) < 0.03, "extras: find %s on dry land" % fd.id)
 	# a find: walk up to it
@@ -573,7 +574,8 @@ func _init() -> void:
 	# the den's things. The old land must not move: the den and Howl Point keep their ground.
 	var wz2 = E.new()
 	wz2.start(D.MAPS.home, D.WORLD_MISSION, 4, D.campaign_role(4), D.rank(4).roster)
-	check(wz2.wild != null and wz2.wild.bears.size() == 3 and wz2.wild.people.size() == 5 and wz2.wild.dogs.size() == 2 and wz2.wild.things.size() == 8, "wild: 3 bears, 5 people, 2 dogs, 8 den things")
+	var hm2: Dictionary = D.MAPS.home
+	check(wz2.wild != null and wz2.wild.bears.size() == (hm2.bears as Array).size() and wz2.wild.people.size() == (hm2.people as Array).size() and wz2.wild.dogs.size() == (hm2.dogs as Array).size() and wz2.wild.things.size() == (hm2.den_things as Array).size() and wz2.wild.bears.size() > 0 and wz2.wild.people.size() > 0, "wild: every bear, person, dog and den thing of the map")
 	for id in ["east", "south"]:
 		var wrg2: Dictionary = wz2.region(id)
 		check(not wrg2.is_empty() and not (wrg2.rect as Rect2).has_point(wrg2.pass), "%s: the pass stands outside the closed land" % id)
@@ -609,12 +611,12 @@ func _init() -> void:
 	for pp in wz2.wild.people:
 		if str(pp.act) == "inside":
 			whome += 1
-	check(wout == 5 and whome == 5, "people: out by day (%d), indoors at night (%d)" % [wout, whome])
+	check(wout == wz2.wild.people.size() and whome == wz2.wild.people.size(), "people: out by day (%d), indoors at night (%d)" % [wout, whome])
 	var wasleep := 0
 	for b in wz2.wild.bears:
 		if str(b.mode) == "sleep":
 			wasleep += 1
-	check(wasleep == 3, "bears sleep in their dens at night (%d)" % wasleep)
+	check(wasleep == wz2.wild.bears.size(), "bears sleep in their dens at night (%d)" % wasleep)
 	# a bear warns, charges and gives up when bitten enough
 	wz2.clock = 0.3
 	var wbz: Dictionary = wz2.wild.bears[0]
