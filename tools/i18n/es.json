@@ -16362,7 +16362,6 @@
  "%d crabs. Best: %d.": "%d cangrejos. Mejor: %d.",
  "No films yet. Find some messages in bottles first.": "Aún no hay películas. Primero encuentra mensajes en botellas.",
  "Crabs: %d": "Cangrejos: %d",
-<<<<<<< HEAD
  "A new run starts with your captain: a name, a home faction and two perks of your choice. For now every captain is a Terran; the other races crew your ship and run the ports.": "Una partida nueva empieza con tu capitán: un nombre, una facción de origen y dos ventajas a tu elección. Por ahora todo capitán es terrano; las otras razas tripulan tu nave y dirigen los puertos.",
  "Aboard the wreck": "A bordo del pecio",
  "Aboard your ship": "A bordo de tu nave",
@@ -16750,8 +16749,7 @@
  "Furniture: %d of %d": "Muebles: %d de %d",
  "Berths owned": "Amarres propios",
  "Furniture owned": "Muebles comprados",
- "Something that lasts: at any open port the Port desk sells you a berth of your own. It gives you a warehouse there (20 crates: buy low, leave it, sell when the price is right) and fuel and repairs 20% cheaper. Your first berth is home: a door in the hall leads to your quarters, and the house terminal sells eight pieces of furniture (a bed to sleep a day and cheer the crew, a chart desk, a strongbox for 20 more crates, a fish tank...). Factions give you a rank as your rep grows: from 25% their office lets you wear their uniform, from 50% fly their colours on your ship.": "Algo que perdura: en cualquier puerto abierto el Mostrador del puerto te vende un amarre propio. Te da un almacén allí (20 cajas: compra barato, déjalo, vende cuando el precio sea bueno) y combustible y reparaciones un 20% más baratos. Tu primer amarre es tu casa: una puerta en la sala lleva a tu alojamiento, y la terminal de la casa vende ocho muebles (una cama para dormir un día y animar a la tripulación, una mesa de cartas, una caja fuerte para 20 cajas más, una pecera...). Las facciones te dan un rango según crece tu reputación: desde el 25% su oficina te deja llevar su uniforme, desde el 50% lucir sus colores en tu nave."
-=======
+ "Something that lasts: at any open port the Port desk sells you a berth of your own. It gives you a warehouse there (20 crates: buy low, leave it, sell when the price is right) and fuel and repairs 20% cheaper. Your first berth is home: a door in the hall leads to your quarters, and the house terminal sells eight pieces of furniture (a bed to sleep a day and cheer the crew, a chart desk, a strongbox for 20 more crates, a fish tank...). Factions give you a rank as your rep grows: from 25% their office lets you wear their uniform, from 50% fly their colours on your ship.": "Algo que perdura: en cualquier puerto abierto el Mostrador del puerto te vende un amarre propio. Te da un almacén allí (20 cajas: compra barato, déjalo, vende cuando el precio sea bueno) y combustible y reparaciones un 20% más baratos. Tu primer amarre es tu casa: una puerta en la sala lleva a tu alojamiento, y la terminal de la casa vende ocho muebles (una cama para dormir un día y animar a la tripulación, una mesa de cartas, una caja fuerte para 20 cajas más, una pecera...). Las facciones te dan un rango según crece tu reputación: desde el 25% su oficina te deja llevar su uniforme, desde el 50% lucir sus colores en tu nave.",
  "A bamboo pole, rope and the hook.": "Una caña de bambú, soga y el anzuelo.",
  "A jumps, B crouches. X uses what is close, Y opens crafting. Press A, then B.": "A salta, B se agacha. X usa lo que está cerca, Y abre la fabricación. Pulsa A y luego B.",
  "A puddle in the rocks. ...Salt water. Nope.": "Un charco entre las rocas. ...Agua salada. No.",
@@ -16848,5 +16846,4 @@
  "Walk to the water's edge under the arrow and press X, or tap the water.": "Camina hasta la orilla bajo la flecha y pulsa X, o toca el agua.",
  "Walk to the wrecked crate and press X, or tap it.": "Camina hasta el cajón del naufragio y pulsa X, o tócalo.",
  "Wash up": "Náufraga en la orilla"
->>>>>>> claude/beached-missions-bugs-febdcd
 }
