@@ -46,6 +46,14 @@ const STRUCT := {
 	"cellar": [["ksurv/floor-hole", 0, 0.02, 0, 0, -1.8], ["ksurv/resource-planks", 1.1, 0, 0.2, 30, -1.0]],
 	"museum": [["ksurv/structure-canvas", 0, 0, 0, 0, 2.5], ["ksurv/chest", 0, 0, 0.3, 0, 0.6], ["knat/statue_head", 0.9, 0, 0.6, -20, 0.8]],
 	"shrine": [["knat/statue_obelisk", 0, 0, 0, 0, 2.3], ["knat/statue_ring", 0, 0, 0.7, 0, 0.5], ["qpir/Environment_Skulls", -0.7, 0, 0.5, 20, -0.9]],
+	# GP09-GP12, 2026-12-16 (the gull on the post is Nature's)
+	"slingshot": [["#slingshot", 0, 0, 0, 0, 2.0], ["kpir/bottle", 0.6, 0, 0.5, 30, 0.35], ["kpir/bottle", 0.85, 0, 0.2, 0, 0.35],
+		["ksurv/barrel", -0.85, 0, 0.3, 0, 0.8]],
+	"seagull_post": [["#stick", 0, 0, 0, 0, 2.2], ["ksurv/box", 0, 2.1, 0, 0, 0.35], ["#bell", 0.32, 1.55, 0, 0, 0.3],
+		["#stick", 0.18, 1.85, 0, 90, 0.42, 90.0], ["ksurv/rock-sand-a", 0.2, 0, 0.2, 0, 0.35]],
+	"arcade": [["#cabinet", 0, 0, 0, 0, 1.8], ["ksurv/resource-planks", 0.95, 0, 0.3, 20, -0.8], ["knat/stump_round", 0, 0, 0.95, 0, 0.45]],
+	"cinema": [["#sheet", 0, 0, 0, 0, -2.6], ["knat/log", 0, 0, 1.7, 0, -1.7], ["#candle", -1.45, 0, 0.45, 0, 0.32],
+		["#candle", 1.45, 0, 0.45, 0, 0.32], ["#candle", -0.5, 0, 2.2, 0, 0.26]],
 }
 
 ## What the garden plot grows (added on top of its dirt rows).

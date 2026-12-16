@@ -1313,6 +1313,49 @@ func _talk_parrot() -> void:
 	world.castaway.play_once("wave", 2.0)
 	after_change()
 
+## Beach Arcade (GP11): a round of Crab Whack in a panel; the best score is kept in the stats.
+func _play_arcade() -> void:
+	var body := _open_panel("🕹 " + tr("Crab Whack"))
+	var info := Label.new()
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 18)
+	info.text = tr("Tap the crabs before they hide. Golden crabs count three.") + "\n" + \
+		tr("Best: %d") % int(engine.stats.get("arcade_best", 0))
+	body.add_child(info)
+	var game = load("res://scripts/games/beached2/beached2_arcade.gd").new()
+	game.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(game)
+	game.finished.connect(_arcade_over.bind(info, body))
+
+func _arcade_over(score: int, info: Label, body: VBoxContainer) -> void:
+	var best: bool = engine.arcade_played(score)
+	_sfx("record" if best and score > 0 else "win")
+	info.text = (tr("New record: %d crabs!") if best and score > 0 else tr("%d crabs. Best: %d.")) % \
+		([score] if best and score > 0 else [score, int(engine.stats.get("arcade_best", 0))])
+	if is_instance_valid(body):
+		var again := Button.new()
+		again.text = "🔁 " + tr("Play again")
+		again.custom_minimum_size = Vector2(220, 50)
+		again.pressed.connect(_play_arcade)
+		body.add_child(again)
+		body.move_child(again, 1)
+	after_change()
+
+## Home Cinema (GP12): tonight's shadow-puppet film, from a bottle note already read.
+func _watch_film() -> void:
+	_close_popup()
+	var film: Dictionary = engine.watch_film()
+	if film.is_empty():
+		_show_toast("🎬 " + tr("No films yet. Find some messages in bottles first."))
+		return
+	var body := _open_panel("🎬 " + tr("Home Cinema"))
+	var screen = load("res://scripts/games/beached2/beached2_cinema.gd").new()
+	screen.title = str(film.title)
+	screen.note = str(film.note)
+	screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(screen)
+	after_change()
+
 ## Queues an action, or says why not.
 func _try(kind: String, target: String, extra: Dictionary = {}) -> void:
 	_close_popup()
@@ -1603,6 +1646,10 @@ func _structure_menu(id: String, screen: Vector2) -> void:
 			return
 		"birdcage":
 			opts.append(["🦜 " + tr("Talk to the parrot"), _talk_parrot, ""])
+		"arcade":          # GP11 (2026-12-16)
+			opts.append(["🕹 " + tr("Play Crab Whack"), _play_arcade, ""])
+		"cinema":          # GP12 (2026-12-16)
+			opts.append(["🎬 " + tr("Watch a film"), _watch_film, ""])
 	if opts.is_empty():
 		for pr in Projects.LIST:
 			if pr.key == id:

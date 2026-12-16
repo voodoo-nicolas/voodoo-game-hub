@@ -33,7 +33,7 @@ const BUSH_COUNT := 170        # small bushes behind the beach (was 70 big ones)
 ## garden and things in the water stay walk-through: she sleeps or works on them.
 const SOLID_BUILT := ["campfire", "crafting_stump", "rain_catcher", "water_still", "drying_rack", "kiln", "smokehouse",
 	"sundial", "sos_flag", "wood_chest", "birdcage", "desalinator", "windmill", "lighthouse", "spyglass_tower",
-	"shellphone", "coconut_radio", "museum", "shrine"]
+	"shellphone", "coconut_radio", "museum", "shrine", "slingshot", "seagull_post", "arcade", "cinema"]
 const WADE := 1.035          # how far out she may wade (outline units)
 ## The camera, from the castaway's feet: low enough that the far sea and the sky sit in the top fifth of the screen.
 const CAM_OFF := Vector3(0, 3.0, 8.4)      # closer since the cartoon castaways (about 1.6 m tall)
@@ -909,6 +909,132 @@ func _shape(key: String) -> Node3D:
 			mi.rotation.z = PI / 2.0
 			mi.position.y = 0.16
 			mi.material_override = _mat(Color(0.35, 0.4, 0.42), 0.5)
+		"#slingshot":      # GP09: a forked post with a rubber band (2026-12-16)
+			n.remove_child(mi)
+			mi.queue_free()
+			var wood := _mat(Color("7a5232"))
+			_cyl(n, wood, 0.06, 1.1, Vector3(0, 0.55, 0), 0.0)
+			_cyl(n, wood, 0.045, 0.8, Vector3(-0.17, 1.42, 0), 25.0)
+			_cyl(n, wood, 0.045, 0.8, Vector3(0.17, 1.42, 0), -25.0)
+			var band := MeshInstance3D.new()
+			var bb := BoxMesh.new()
+			bb.size = Vector3(0.7, 0.04, 0.04)
+			band.mesh = bb
+			band.position = Vector3(0, 1.72, 0.06)
+			band.material_override = _mat(Color(0.18, 0.14, 0.12), 0.6)
+			n.add_child(band)
+			var cup := MeshInstance3D.new()
+			var cb := BoxMesh.new()
+			cb.size = Vector3(0.16, 0.1, 0.18)
+			cup.mesh = cb
+			cup.position = Vector3(0, 1.72, 0.18)
+			cup.material_override = _mat(Color(0.45, 0.32, 0.2))
+			n.add_child(cup)
+		"#bell":           # GP10: a small brass bell
+			var c := CylinderMesh.new()
+			c.top_radius = 0.18
+			c.bottom_radius = 0.42
+			c.height = 0.6
+			mi.mesh = c
+			mi.position.y = 0.3
+			mi.material_override = _mat(Color(0.85, 0.66, 0.25), 0.35)
+		"#cabinet":        # GP11: a wooden arcade cabinet with a glowing sea-glass screen
+			n.remove_child(mi)
+			mi.queue_free()
+			var body := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(0.8, 1.8, 0.6)
+			body.mesh = b
+			body.position.y = 0.9
+			body.material_override = _mat(Color("5a3a22"))
+			n.add_child(body)
+			var scr := MeshInstance3D.new()
+			var sb := BoxMesh.new()
+			sb.size = Vector3(0.62, 0.46, 0.03)
+			scr.mesh = sb
+			scr.position = Vector3(0, 1.3, 0.3)
+			scr.rotation.x = deg_to_rad(-12.0)
+			var sm := _mat(Color(0.3, 0.9, 0.85), 0.3)
+			sm.emission_enabled = true
+			sm.emission = Color(0.25, 0.95, 0.8)
+			sm.emission_energy_multiplier = 1.6
+			scr.material_override = sm
+			n.add_child(scr)
+			var top := MeshInstance3D.new()
+			var tb := BoxMesh.new()
+			tb.size = Vector3(0.8, 0.18, 0.1)
+			top.mesh = tb
+			top.position = Vector3(0, 1.72, 0.3)
+			var tm := _mat(Color(1.0, 0.55, 0.3), 0.4)
+			tm.emission_enabled = true
+			tm.emission = Color(1.0, 0.5, 0.25)
+			tm.emission_energy_multiplier = 1.2
+			top.material_override = tm
+			n.add_child(top)
+			var desk := MeshInstance3D.new()
+			var db := BoxMesh.new()
+			db.size = Vector3(0.8, 0.08, 0.3)
+			desk.mesh = db
+			desk.position = Vector3(0, 0.95, 0.42)
+			desk.rotation.x = deg_to_rad(12.0)
+			desk.material_override = _mat(Color("3a2616"))
+			n.add_child(desk)
+			for k in 3:
+				var btn := MeshInstance3D.new()
+				var bs := SphereMesh.new()
+				bs.radius = 0.035
+				bs.height = 0.05
+				btn.mesh = bs
+				btn.position = Vector3(-0.2 + 0.2 * k, 1.0, 0.45)
+				btn.material_override = _mat([Color(0.9, 0.2, 0.15), Color(0.95, 0.85, 0.2), Color(0.2, 0.5, 0.95)][k], 0.4)
+				n.add_child(btn)
+			var gl := OmniLight3D.new()
+			gl.light_color = Color(0.4, 1.0, 0.85)
+			gl.omni_range = 4.0
+			gl.position = Vector3(0, 1.3, 0.8)
+			gl.light_energy = 0.0
+			n.add_child(gl)
+			_lamps.append(gl)
+		"#sheet":          # GP12: a sailcloth screen between two posts
+			n.remove_child(mi)
+			mi.queue_free()
+			var wood := _mat(Color("7a5232"))
+			_cyl(n, wood, 0.05, 2.2, Vector3(-1.15, 1.1, 0), 0.0)
+			_cyl(n, wood, 0.05, 2.2, Vector3(1.15, 1.1, 0), 0.0)
+			var sh := MeshInstance3D.new()
+			var shb := BoxMesh.new()
+			shb.size = Vector3(2.2, 1.3, 0.02)
+			sh.mesh = shb
+			sh.position = Vector3(0, 1.4, 0)
+			var cm := _mat(Color("f1ead6"))
+			cm.emission_enabled = true
+			cm.emission = Color(1.0, 0.85, 0.6)
+			cm.emission_energy_multiplier = 0.15
+			sh.material_override = cm
+			n.add_child(sh)
+		"#candle":         # a wax candle with a flame that lights at night
+			n.remove_child(mi)
+			mi.queue_free()
+			_cyl(n, _mat(Color(0.95, 0.9, 0.78), 0.5), 0.07, 0.3, Vector3(0, 0.15, 0), 0.0)
+			var fl := MeshInstance3D.new()
+			var fs := SphereMesh.new()
+			fs.radius = 0.04
+			fs.height = 0.11
+			fl.mesh = fs
+			fl.position.y = 0.35
+			var fm := _mat(Color(1.0, 0.8, 0.4))
+			fm.emission_enabled = true
+			fm.emission = Color(1.0, 0.7, 0.3)
+			fm.emission_energy_multiplier = 3.0
+			fl.material_override = fm
+			n.add_child(fl)
+			var cl := OmniLight3D.new()
+			cl.light_color = Color(1.0, 0.75, 0.45)
+			cl.omni_range = 3.5
+			cl.position.y = 0.45
+			cl.light_energy = 0.0
+			n.add_child(cl)
+			_lamps.append(cl)
 		"#cloth":
 			# a sail washed up on the sand: a rippled sheet
 			var st := SurfaceTool.new()
@@ -934,6 +1060,20 @@ func _shape(key: String) -> Node3D:
 			mi.position.y = 0.3
 			mi.material_override = _mat(Color(0.8, 0.3, 0.8))
 	return n
+
+## A cylinder of `h` metres centred at `at`, leaning `lean` degrees sideways (round the z axis).
+func _cyl(parent: Node3D, m: Material, r: float, h: float, at: Vector3, lean: float) -> void:
+	var c := CylinderMesh.new()
+	c.top_radius = r * 0.85
+	c.bottom_radius = r
+	c.height = h
+	c.radial_segments = 6
+	var mi := MeshInstance3D.new()
+	mi.mesh = c
+	mi.position = at
+	mi.rotation.z = deg_to_rad(lean)
+	mi.material_override = m
+	parent.add_child(mi)
 
 ## One part of a thing: see beached2_models.gd.
 func _part(spec: Array) -> Node3D:

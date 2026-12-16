@@ -486,6 +486,45 @@ func _project_done(p: Dictionary) -> void:
 	elif p.key == "shrine":
 		log_entry("The shrine hums. The shore feels a little friendlier.")
 
+## [chance a thrown bottle brings a reply, most replies waiting at once]: better with the Bottle Slingshot,
+## certain with the Seagull Express (2026-12-16).
+func bottle_reply_odds() -> Array:
+	if structures.has("seagull_post"):
+		return [1.0, D.GULL_REPLY_MAX]
+	if structures.has("slingshot"):
+		return [D.SLING_REPLY_CHANCE, D.SLING_REPLY_MAX]
+	return [D.BOTTLE_REPLY_CHANCE, D.BOTTLE_REPLY_MAX]
+
+## A round of Crab Whack on the Beach Arcade ended. Returns true on a new best.
+func arcade_played(score: int) -> bool:
+	bump("arcade_games")
+	var best := int(stats.get("arcade_best", 0)) < score
+	if best:
+		stats["arcade_best"] = score
+	_fun_lift("arcade_fun")
+	if best and score > 0:
+		log_entry("New Crab Whack record: %d crabs. The crabs have filed a complaint.", [score])
+	return best
+
+## Tonight's film at the Home Cinema: {"title", "note"}, or {} when no bottle note has been read yet.
+func watch_film() -> Dictionary:
+	var n := int(shore.get("bottles", 0))
+	if n <= 0:
+		return {}
+	var i := int(stats.get("films", 0))
+	bump("films")
+	_fun_lift("film_fun")
+	var title: String = Projects.FILM_TITLES[i % Projects.FILM_TITLES.size()]
+	var note: String = D.BOTTLE_NOTES[(i % n) % D.BOTTLE_NOTES.size()]
+	log_entry("Watched a shadow-puppet film: %s.", ["#" + title])
+	return {"title": title, "note": note}
+
+## A mood lift for a game or a film, at most once an hour each.
+func _fun_lift(flag: String) -> void:
+	if t - float(flags.get(flag, 0.0)) > 3600.0:
+		flags[flag] = t
+		mood = clampf(mood + D.FUN_MOOD, 0.0, 100.0)
+
 ## Once each morning: the radio, a ship in the spyglass, the lighthouse's bad luck.
 func _project_daily(today: int) -> void:
 	var n := today - start_day
@@ -506,6 +545,10 @@ func _project_daily(today: int) -> void:
 		log_entry("%s", ["#" + Projects.LIGHTHOUSE_FAILS[(n / 3) % Projects.LIGHTHOUSE_FAILS.size()]])
 		if not "beacon_fail" in gags:
 			gags.append("beacon_fail")
+	if structures.has("seagull_post") and n % D.GULL_GIFT_DAYS == 0:
+		var gift: String = D.GULL_GIFTS[(n / D.GULL_GIFT_DAYS) % D.GULL_GIFTS.size()]
+		shore.pile[gift] = int(shore.pile.get(gift, 0)) + 1
+		log_entry("%s", ["#" + Projects.GULL_NEWS[(n / D.GULL_GIFT_DAYS) % Projects.GULL_NEWS.size()]])
 
 # ================================================================ what the player can read off
 
@@ -770,6 +813,10 @@ func _mood_tick(h: float) -> void:
 		target += 4.0
 	if structures.has("birdcage"):
 		target += D.PARROT_MOOD      # a pet parrot (2026-12-16)
+	if structures.has("arcade"):
+		target += D.ARCADE_MOOD
+	if structures.has("cinema") and not is_day():
+		target += D.CINEMA_NIGHT_MOOD
 	if not is_day() and not fire_lit() and (count("fish_oil_lamp") > 0 or count("torch") > 0):
 		target += D.NIGHT_LIGHT_MOOD      # a light of his own when the fire is out
 	if count("wind_chime") > 0:
@@ -1963,7 +2010,9 @@ func _finish_craft(q: Dictionary) -> void:
 		# No bottle mail yet (owner, 2026-11-08): the bottle goes out to sea, and now and then one comes
 		# back with tomorrow's delivery. (It used to land in the bag as a note "from a pen pal".)
 		mood = clampf(mood + 3.0, 0.0, 100.0)
-		if int(shore.get("replies", 0)) < D.BOTTLE_REPLY_MAX and rng.randf() < D.BOTTLE_REPLY_CHANCE:
+		# if int(shore.get("replies", 0)) < D.BOTTLE_REPLY_MAX and rng.randf() < D.BOTTLE_REPLY_CHANCE:
+		var rep := bottle_reply_odds()      # [chance, most waiting] (slingshot / seagull, 2026-12-16)
+		if int(shore.get("replies", 0)) < int(rep[1]) and rng.randf() < float(rep[0]):
 			shore["replies"] = int(shore.get("replies", 0)) + 1
 		_xp(D.recipe_skill(r), 2)
 		say("bottle_sent")
