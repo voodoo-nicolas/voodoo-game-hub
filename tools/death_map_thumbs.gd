@@ -16,6 +16,9 @@ var mi := 0
 var wait := 0
 
 func _init() -> void:
+	for a in OS.get_cmdline_user_args():   # `-- from=8`: only the maps from that index on (keeps the older pictures)
+		if a.begins_with("from="):
+			mi = int(a.substr(5))
 	root.size = Vector2i(1280, 640)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	g = load("res://scenes/games/death/death.tscn").instantiate()
@@ -33,6 +36,8 @@ func _frame() -> void:
 	g.focus = Vector2(1024, 512)
 	g.manual_t = 60.0
 	g.engine.phase = "intro"
+	g.engine.sky = "night"     # (2026-12-16: battles pick a sky; the pictures keep the night one, no fog)
+	g.engine.fog = 0
 	g.view.front.visible = false
 	g.view.fx = []
 	g.view.show_aim = false

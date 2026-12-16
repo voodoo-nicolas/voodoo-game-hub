@@ -96,10 +96,11 @@ var custom_humans := 1       # people on this phone in the custom game being pla
 ## CREATE GAME rules (owner 2026-12-15: "the turn times, enemies per team, crates, etc. and other factors"):
 ## hp = each skeleton's starting health, wind 0 off / 1 normal / 2 strong, sea = the turn the sea starts
 ## rising (0 = never), relics = fossil skulls on the map, weapons "all" / "basic", ammo 1 normal / 2 double
-var rules := {"hp": 100, "wind": 1, "sea": 30, "relics": true, "weapons": "all", "ammo": 1}
+var rules := {"hp": 100, "wind": 1, "sea": 30, "relics": true, "weapons": "all", "ammo": 1, "sky": "random", "fog": 1}
 const RULE_CHOICES := {"hp": [50, 100, 150, 200], "wind": [0, 1, 2], "sea": [10, 20, 30, 0], "relics": [true, false],
-		"weapons": ["all", "basic"], "ammo": [1, 2]}
+		"weapons": ["all", "basic"], "ammo": [1, 2], "sky": ["random", "night", "dusk", "gloom"], "fog": [1, 2, 0]}
 var fast := false            # the battle runs at 3x: no person's skeleton is left standing
+var howl_t := 35.0           # 2026-12-16: seconds to the next far-off wolf howl on a night battle
 var btn_emote: Button
 var emote_row: HBoxContainer
 var emote_t := 0.0
@@ -777,7 +778,8 @@ func _custom_set(k: String, v) -> void:
 ## The engine options and the weapons' unlock level a CREATE GAME match plays with (here and online).
 func _custom_opts() -> Dictionary:
 	return _match_opts({"wind": int(rules["wind"]), "relics": bool(rules["relics"]), "ammo": int(rules["ammo"]),
-			"sudden": int(rules["sea"]) if int(rules["sea"]) > 0 else 9999})
+			"sudden": int(rules["sea"]) if int(rules["sea"]) > 0 else 9999,
+			"sky": "" if str(rules["sky"]) == "random" else str(rules["sky"]), "fog": int(rules["fog"])})
 
 func _custom_unlock() -> int:
 	return 1 if str(rules["weapons"]) == "basic" else 99   # basic: launcher, grenade, rifle, keg, hook, shove
@@ -1592,6 +1594,14 @@ func _camera(dt: float) -> void:
 	view.position = size / 2.0 - focus * zoom + view.shake()
 	sky.focus = focus
 	sky.zoom = zoom
+	sky.mood = engine.sky                     # 2026-12-16: the battle's sky; the moon / sun moves as the turns go by
+	sky.progress = clampf(float(engine.turn_no - 1) / 36.0, 0.0, 1.0)
+	sky.wind = engine.wind
+	if started and not result_done and engine.sky == "night" and not get_tree().paused:
+		howl_t -= dt                            # now and then a wolf howls far off
+		if howl_t <= 0.0:
+			howl_t = randf_range(70.0, 140.0)
+			SoundLib.play(self, "wolf/howl_lone", -16.0)
 
 # -- computer ------------------------------------------------------------------------
 func _cpu_turn(dt: float) -> void:

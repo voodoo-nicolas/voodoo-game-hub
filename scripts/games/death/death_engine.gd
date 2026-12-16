@@ -80,7 +80,18 @@ const MAPS := [
 	# after pack v4: a wrecked ship in the bay, a hill hollowed into catacombs
 	{"id": "ghost_ship", "name": "Ghost Ship", "path": "res://games/death/maps/ghost_ship.png", "water": 930.0},
 	{"id": "catacombs", "name": "Catacombs", "path": "res://games/death/maps/catacombs.png", "water": 930.0},
+	# after pack v10 (2026-12-16, Heather's ideas: a cemetery, the huts, all kinds of ruins; tools/death_maps.py).
+	# Always add at the end: saves, missions and online tables keep the map's index.
+	{"id": "cemetery", "name": "Old Cemetery", "path": "res://games/death/maps/cemetery.png", "water": 930.0},
+	{"id": "witch_hut", "name": "Witch's Hut", "path": "res://games/death/maps/witch_hut.png", "water": 930.0},
+	{"id": "witch_doctor", "name": "Witch Doctor's Hut", "path": "res://games/death/maps/witch_doctor.png", "water": 930.0},
+	{"id": "cathedral_ruins", "name": "Cathedral Ruins", "path": "res://games/death/maps/cathedral_ruins.png", "water": 930.0},
+	{"id": "castle_ruins", "name": "Castle Ruins", "path": "res://games/death/maps/castle_ruins.png", "water": 930.0},
+	{"id": "temple_ruins", "name": "Sunken Temple", "path": "res://games/death/maps/temple_ruins.png", "water": 930.0},
 ]
+## The sky over a battle (2026-12-16, "DOOM AND GLOOM"): night (moon, stars, bats), dusk (a red sun going
+## down), gloom (grey overcast, a pale sun, lightning far off). Fog: 0 off, 1 light, 2 thick (death_view.gd).
+const SKIES := ["night", "dusk", "gloom"]
 
 ## kind: rocket (flies straight, wind pushes it, bursts on contact),
 ## grenade (bounces, fuse), keg (placed at the feet, fuse), melee, skip.
@@ -180,6 +191,8 @@ var solo := false
 ## 1 normal, 2 strong), fossil skulls on the map (opts "relics": false = none), limited weapons' ammo
 ## (opts "ammo": 2 = double); starting health is each team's "hp", sea rising "sudden", weapons unlock_upto.
 var wind_k := 1.0
+var sky := "night"         # SKIES; picked per battle (CREATE GAME "Sky"), saved with the match
+var fog := 1               # 0 off, 1 light, 2 thick (CREATE GAME "Fog"); only drawn
 var turn_time := TURN_TIME   # M4: ⚙ Options turn time (30 / 45 / 60 s; opts "turn_time"), saved with the match
 var target := Vector2.INF    # the tapped world point for "target" weapons (INF = none yet)
 var plank_deg := 0.0     # the Coffin Plank's tilt
@@ -217,6 +230,11 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 	if not terrain.load_map(m["path"]):
 		return false
 	relics = _load_relics(map_index) if bool(opts.get("relics", true)) else []
+	# the sky: as asked, else one from the seed without drawing from rng (the battle itself stays as it was)
+	sky = str(opts.get("sky", ""))
+	if not sky in SKIES:
+		sky = SKIES[posmod(hash(str(rng.state) + ":" + str(map_index)), SKIES.size())]
+	fog = clampi(int(opts.get("fog", 1)), 0, 2)
 	teams = []
 	units = []
 	projectiles = []
@@ -1286,6 +1304,7 @@ func to_dict() -> Dictionary:
 			"active": active, "wind": wind, "water": water_y, "weapon": weapon, "fuse": fuse, "turn_no": turn_no,
 			"mines": ms, "max_unlock": max_unlock, "plank_deg": plank_deg, "sudden": sudden_turn, "winner": winner,
 			"crates": cs, "crates_on": crates_on, "goal": goal, "turn_time": turn_time, "relics": rs, "solo": solo, "wind_k": wind_k,
+			"sky": sky, "fog": fog,
 			"solid": Marshalls.raw_to_base64(terrain.to_png()),
 			"scorch": Marshalls.raw_to_base64(terrain.scorch_png())}
 
@@ -1314,6 +1333,8 @@ func from_dict(d: Dictionary) -> bool:
 	plank_deg = float(d.get("plank_deg", 0.0))
 	sudden_turn = int(d.get("sudden", SUDDEN_TURN))
 	wind_k = float(d.get("wind_k", 1.0))
+	sky = str(d.get("sky", "night")) if str(d.get("sky", "night")) in SKIES else "night"   # (saves from before: the old night sky)
+	fog = clampi(int(d.get("fog", 1)), 0, 2)
 	mines = []
 	for m in d.get("mines", []):
 		mines.append({"pos": Vector2(float(m["x"]), float(m["y"])), "arm": float(m["arm"]), "fuse": -1.0, "owner": int(m["owner"])})

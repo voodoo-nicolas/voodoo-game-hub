@@ -115,6 +115,14 @@ var power := -1.0            # charging power (0..1), -1 = not charging
 var show_aim := true
 var winner_side := -2
 var target_ui := false       # the player is picking a spot: draw the target marker / plank ghost
+# 2026-12-16 ("DOOM AND GLOOM"): the map's lights (lanterns, windows, fires, a cauldron, a rose window: <map>.json
+# "lights", made by tools/death_maps.py) glow, added on top (`glow`, z 3), until the ground holding them is blown
+# away; banks of fog drift over the battlefield with the wind (`fog_layer`, z 4; engine.fog: 0 off, 1 light, 2 thick).
+var glow: Node2D
+var fog_layer: Node2D
+var lights := []             # [pos, r, kind, anchor]
+var banks := []              # fog banks: {x, y, w, h, a, sp}
+const FOG_COL := {"night": Color(0.62, 0.58, 0.78), "dusk": Color(0.78, 0.56, 0.6), "gloom": Color(0.66, 0.7, 0.68)}
 
 func setup(e, font_: Font) -> void:
 	engine = e
@@ -135,6 +143,17 @@ func setup(e, font_: Font) -> void:
 	terrain_sprite.material = sm
 	terrain_sprite.z_index = -2
 	add_child(terrain_sprite)
+	glow = Node2D.new()
+	glow.z_index = 3
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = add
+	glow.draw.connect(_draw_glow)
+	add_child(glow)
+	fog_layer = Node2D.new()
+	fog_layer.z_index = 4
+	fog_layer.draw.connect(_draw_fog)
+	add_child(fog_layer)
 	front = Node2D.new()
 	front.z_index = 5
 	front.draw.connect(_draw_front)
@@ -156,6 +175,8 @@ func rebuild() -> void:
 	anim = []
 	fx = []
 	winner_side = -2
+	_load_lights()
+	_make_banks()
 	var tint := Shader.new()
 	tint.code = TINT_SHADER
 	for i in engine.units.size():
@@ -336,8 +357,15 @@ func tick(dt: float) -> void:
 		if f["t"] < f["life"]:
 			keep.append(f)
 	fx = keep
+	if engine.fog > 0:
+		var drift: float = 8.0 + engine.wind * 46.0
+		var span: float = engine.terrain.w + 1400.0
+		for b in banks:
+			b["x"] = fposmod(b["x"] + drift * b["sp"] * dt + 700.0, span) - 700.0
 	queue_redraw()
 	front.queue_redraw()
+	glow.queue_redraw()
+	fog_layer.queue_redraw()
 
 func shake() -> Vector2:
 	for f in fx:
@@ -820,6 +848,90 @@ func _draw_sea() -> void:
 		lines.append(Vector2(x2 + 14.0, y + sin((x2 + 14.0) / 70.0 + time * 1.4) * 5.0))
 		x2 += 48.0
 	front.draw_multiline(lines, Color(0.75, 0.9, 1.0, 0.35), 2.0)
+
+# -- lights and fog (2026-12-16) -----------------------------------------------------
+func _load_lights() -> void:
+	lights = []
+	var path := str(engine.MAPS[clampi(engine.map_index, 0, engine.MAPS.size() - 1)]["path"]).get_basename() + ".json"
+	if not FileAccess.file_exists(path):
+		return
+	var f := FileAccess.open(path, FileAccess.READ)
+	var d = JSON.parse_string(f.get_as_text()) if f else null
+	if d is Dictionary and d.get("lights") is Array:
+		for e in d["lights"]:
+			if e is Array and e.size() >= 6:
+				lights.append([Vector2(float(e[0]), float(e[1])), float(e[2]), str(e[3]), Vector2(float(e[4]), float(e[5]))])
+
+## Fog banks hug the ground: most low over the sea and the valleys, some higher up; thick fog has more, denser.
+func _make_banks() -> void:
+	banks = []
+	var r := RandomNumberGenerator.new()
+	r.seed = 9000 + engine.map_index
+	var n := 10 if engine.fog <= 1 else 18
+	for i in n:
+		var high := r.randf() < 0.3
+		banks.append({"x": r.randf_range(-700.0, engine.terrain.w + 700.0),
+				"y": engine.water_y - (r.randf_range(260.0, 520.0) if high else r.randf_range(10.0, 240.0)),
+				"w": r.randf_range(520.0, 980.0), "h": r.randf_range(110.0, 210.0), "a": r.randf_range(0.6, 1.0),
+				"sp": r.randf_range(0.6, 1.4)})
+
+const LIGHT_COL := {"lantern": Color(1.0, 0.78, 0.4), "window": Color(1.0, 0.62, 0.25), "fire": Color(1.0, 0.5, 0.15),
+		"torch": Color(1.0, 0.55, 0.2), "candle": Color(1.0, 0.82, 0.5), "cauldron": Color(0.35, 1.0, 0.45),
+		"rose": Color(0.8, 0.35, 0.9)}
+
+func _draw_glow() -> void:
+	var t: float = time
+	for i in lights.size():
+		var l: Array = lights[i]
+		if not engine.terrain.is_solid(l[3].x, l[3].y):
+			continue                                    # blown away: the light is out
+		var p: Vector2 = l[0]
+		var r: float = l[1]
+		var kind: String = l[2]
+		var col: Color = LIGHT_COL.get(kind, Color(1, 0.8, 0.5))
+		var flick := 1.0
+		if kind in ["fire", "torch", "candle"]:
+			flick = 0.85 + 0.1 * sin(t * 11.0 + i * 1.7) + 0.06 * sin(t * 23.0 + i)
+		elif kind == "cauldron":
+			flick = 0.85 + 0.15 * sin(t * 2.2 + i)
+		var rr := r * flick
+		var c := col
+		c.a = 0.28
+		glow.draw_texture_rect(disc, Rect2(p - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, c)
+		if kind == "rose":                             # stained glass: red, blue and gold behind the tracery
+			for k in 3:
+				var cc: Color = [Color(0.9, 0.2, 0.25, 0.35), Color(0.25, 0.35, 1.0, 0.35), Color(1.0, 0.75, 0.3, 0.3)][k]
+				var o := Vector2(cos(k * 2.1 + t * 0.3), sin(k * 2.1 + t * 0.3)) * r * 0.18
+				glow.draw_texture_rect(disc, Rect2(p + o - Vector2(r, r) * 0.45, Vector2(r, r) * 0.9), false, cc)
+			continue
+		var core := c.lightened(0.4)
+		core.a = 0.55
+		var cr := 4.0 + r * 0.08
+		if kind in ["fire", "torch", "candle"]:       # a little flame licking up
+			var fl := cr * (1.0 + 0.3 * sin(t * 17.0 + i))
+			glow.draw_texture_rect(disc, Rect2(p + Vector2(-fl, -fl * 2.2), Vector2(fl * 2.0, fl * 3.0)), false, core)
+		elif kind == "cauldron":                       # bubbles rising off the brew
+			for k in 4:
+				var ph := fposmod(t * 0.6 + k * 0.25, 1.0)
+				var bp := p + Vector2(sin(k * 2.3 + t) * 14.0, -ph * 50.0)
+				var bc := Color(0.5, 1.0, 0.55, 0.6 * (1.0 - ph))
+				glow.draw_texture_rect(disc, Rect2(bp - Vector2(4, 4), Vector2(8, 8)), false, bc)
+		else:
+			glow.draw_texture_rect(disc, Rect2(p - Vector2(cr, cr), Vector2(cr, cr) * 2.0), false, core)
+
+func _draw_fog() -> void:
+	if engine.fog <= 0:
+		return
+	var col: Color = FOG_COL.get(engine.sky, FOG_COL["night"])
+	var base := 0.16 if engine.fog == 1 else 0.3
+	for b in banks:
+		var c := col
+		c.a = base * float(b["a"]) * (0.85 + 0.15 * sin(time * 0.4 + float(b["sp"]) * 5.0))
+		fog_layer.draw_texture_rect(disc, Rect2(b["x"] - b["w"] / 2.0, b["y"] - b["h"] / 2.0, b["w"], b["h"]), false, c)
+	if engine.fog == 2:                                # thick: a veil over the whole field too
+		var v := col
+		v.a = 0.12
+		fog_layer.draw_rect(Rect2(-800, -600, engine.terrain.w + 1600.0, engine.water_y + 600.0), v)
 
 func _make_disc() -> Texture2D:
 	var g := Gradient.new()

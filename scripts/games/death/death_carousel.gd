@@ -813,13 +813,15 @@ class CreateForm extends ScrollContainer:
 
 ## RULES (CREATE GAME, owner 2026-12-15: "the turn times ... crates, etc. and other factors of the game"):
 ## eight buttons, each tap the next choice: turn time, crates, health, wind, the sea rising, fossil skulls,
-## weapons, ammo. Remembered with the crews (cfg custom_get / custom_set).
+## weapons, ammo; since 2026-12-16 also the sky (random / night / dusk / gloom) and fog (light / thick / off).
+## Remembered with the crews (cfg custom_get / custom_set).
 class RulesGrid extends ScrollContainer:
 	var m
 	var grid: GridContainer
-	const ORDER := ["turn", "crates", "hp", "wind", "sea", "relics", "weapons", "ammo"]
+	const ORDER := ["turn", "crates", "hp", "wind", "sea", "relics", "weapons", "ammo", "sky", "fog"]
 	const CHOICES := {"turn": [30, 45, 60], "crates": [true, false], "hp": [50, 100, 150, 200], "wind": [0, 1, 2],
-			"sea": [10, 20, 30, 0], "relics": [true, false], "weapons": ["all", "basic"], "ammo": [1, 2]}
+			"sea": [10, 20, 30, 0], "relics": [true, false], "weapons": ["all", "basic"], "ammo": [1, 2],
+			"sky": ["random", "night", "dusk", "gloom"], "fog": [1, 2, 0]}
 
 	func setup(menu) -> void:
 		m = menu
@@ -841,6 +843,8 @@ class RulesGrid extends ScrollContainer:
 			"sea": return t.call("Sea rises: never") if int(v) == 0 else t.call("Sea rises: turn %d") % int(v)
 			"relics": return t.call("Fossil skulls: On") if v else t.call("Fossil skulls: Off")
 			"weapons": return t.call("Weapons: All") if str(v) == "all" else t.call("Weapons: Basic")
+			"sky": return t.call({"random": "Sky: Random", "night": "Sky: Night", "dusk": "Sky: Dusk", "gloom": "Sky: Gloom"}.get(str(v), "Sky: Random"))
+			"fog": return t.call(["Fog: Off", "Fog: Light", "Fog: Thick"][clampi(int(v), 0, 2)])
 		return t.call("Ammo: Double") if int(v) == 2 else t.call("Ammo: Normal")
 
 	func rebuild() -> void:
