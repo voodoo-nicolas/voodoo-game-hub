@@ -287,4 +287,20 @@ by it, not removed).
   calls `game.butterfly_chased()` (banner, stat "Butterflies chased"; once per butterfly). Badge Butterfly
   Chaser (1 chase, 10 points); Collector 35 -> 25 to stay at 1000.
 - Screenshot mode `@bugs` (+ `@dusk` / `@night`) puts the bugs just ahead of the wolf.
-- Not built: dragonflies, bees, moths; a firefly light that lights the ground; no sound for bugs.
+- Not built (then): dragonflies, bees, moths; a firefly light that lights the ground; no sound for bugs.
+- Pack v21 LIVE 2026-12-16 (the above).
+
+## Dragonflies, bees, moths; the intro film (2026-12-16; not published; owner: "add dragonflies, bees and moths
+## too" + "D:/Dev/hub/Wolf Cub and the Fireflies.mp4 video for intro!")
+- Dragonflies (4): by day over water within ~2200 px (`_water_near`), hover then dart to a new spot round home.
+  Bees (8): by day in meadows (not forest > 0.5, not water), buzzing tight loops round a flower. Moths (8): at
+  night round the lit farm / cabin / mill / camp (`_lamps`, filled in `_build_site`) when one is within 2400 px,
+  else fluttering over the grass. All three go through `_bug_scare` (flit, then off). Only butterflies count as
+  a chase. Models are made in code (`_dragonfly`, `_bee`, `_moth`).
+- Fireflies a little smaller (glow card 0.55 m).
+- Intro film `games/wolf_pack/intro.ogv` ("Wolf Cub and the Fireflies", 15 s, ends on the Viral logo; 1280x720
+  Theora q5 + Vorbis q3, 4.4 MB; CREDITS entry). Played by `scripts/games/wolf_pack/intro_film.gd` (copy of
+  Beached's) when the game is opened from the hub; tap or Skip ends it. Stonewater's copy skips a reload within
+  8 s (Beached: 2 s) because this scene is slow to reload. `tools/shot_wolf_action.gd` sets the meta so shots
+  have no film.
+- Not built: bug sounds (buzz, wings); bees have no hive; a firefly light that lights the ground.

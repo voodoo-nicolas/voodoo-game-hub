@@ -19,6 +19,7 @@ extends Control
 const E = preload("res://scripts/games/wolf_pack/wolf_pack_engine.gd")
 const Data = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
+const IntroFilm = preload("res://scripts/games/wolf_pack/intro_film.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/wolf_pack/menu_styles.gd")
@@ -265,6 +266,7 @@ var _q_rows: VBoxContainer
 var _q_blurb: Label
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "wolf_pack", "res://games/wolf_pack/intro.ogv")   # owner 2026-12-16: "Wolf Cub and the Fireflies", opened from the hub only
 	Orientation.lock_landscape()
 	preload("res://scripts/games/wolf_pack/wolf_pack_i18n.gd").install(self)
 	engine = E.new()
@@ -294,6 +296,9 @@ func _migrate_old_save() -> void:
 		var d = SaveUtil.read(SAVE_PATH)
 		if not (d is Dictionary) or not d.has("setup"):
 			SaveUtil.delete(SAVE_PATH)
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "wolf_pack")   # 🏠 Home reloads the scene: no film then
 
 func _camp_load() -> void:
 	var d = SaveUtil.read(CAMP_PATH)

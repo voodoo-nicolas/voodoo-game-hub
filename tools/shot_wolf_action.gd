@@ -28,6 +28,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	var had_save := FileAccess.file_exists("user://wolf_pack_save.json")
 	await _wait(3)
+	set_meta("intro_left_wolf_pack", Time.get_ticks_msec() + 100000000)   # no intro film over the shots
 	change_scene_to_file("res://scenes/games/wolf_pack/wolf_pack.tscn")
 	await _wait(25)
 	game = current_scene
@@ -172,7 +173,8 @@ func _run() -> void:
 						at = hh.p + Vector2(380, 240)
 						stare = hh.p
 						break
-			# "@bugs" (2026-12-16): butterflies (by day) or fireflies ("@bugs@dusk" / "@bugs@night") put down just ahead.
+			# "@bugs" (2026-12-16): butterflies, bees, dragonflies (by day) or fireflies, moths ("@bugs@dusk" / "@bugs@night")
+			# put down just ahead (dragonflies only stay where there is water).
 			if parts[3] == "bugs":
 				at = game.engine.terrain.dry_spot(game.engine.den + Vector2(1600, 900))
 				stare = at + Vector2(0, -900)
@@ -182,10 +184,11 @@ func _run() -> void:
 				var fw: Vector2 = (stare - at).normalized()
 				var j := 0
 				for a in w3._amb:
-					if str(a.kind) in ["butterfly", "firefly"]:
-						var bp: Vector2 = at + fw * randf_range(250.0, 900.0) + fw.orthogonal() * randf_range(-450.0, 450.0)
-						a.p = game.world.to3(bp, 0.2 if str(a.kind) == "butterfly" else 0.4)
+					if str(a.kind) in ["butterfly", "firefly", "dragonfly", "bee", "moth"]:
+						var bp: Vector2 = at + fw * randf_range(150.0, 600.0) + fw.orthogonal() * randf_range(-300.0, 300.0)
+						a.p = game.world.to3(bp, {"butterfly": 0.2, "bee": 0.5, "moth": 1.2, "dragonfly": 1.0}.get(str(a.kind), 0.4))
 						a.home = a.p
+						a.to = a.p
 						a.seed = float(j)
 						a.state = 1 if j % 2 == 0 else 4
 						a.n.visible = true

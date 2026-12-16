@@ -31,6 +31,7 @@ var _fire_light: OmniLight3D
 var _wheels: Array = []
 var _smoke: Array = []
 var _flash: MeshInstance3D
+var _lamps: Array = []          # world spots with lit windows or a fire at night: moths gather there
 var _amb: Array = []           # {kind, n, p (Vector3), v, t, home, state}
 var _rain: CPUParticles3D
 var _rain_mat: StandardMaterial3D
@@ -173,6 +174,7 @@ func rebuild(t) -> void:
 		if is_instance_valid(a.n):
 			a.n.queue_free()
 	_amb.clear()
+	_lamps.clear()
 	_flame = null
 	_fire_light = null
 	if not on():
@@ -258,6 +260,8 @@ func rebuild(t) -> void:
 	sync(0.0)
 
 func _build_site(kind: String, p: Vector2, sl: Dictionary) -> void:
+	if kind in ["farm", "cabin", "mill", "camp"]:
+		_lamps.append(p)
 	match kind:
 		"farm":
 			var n := _site(p, 0.2)
@@ -663,6 +667,61 @@ func _butterfly() -> Node3D:
 	add_child(h)
 	return h
 
+## Dragonflies, bees and moths (owner 2026-12-16: "add dragonflies, bees and moths too").
+func _dragonfly() -> Node3D:
+	var h := Node3D.new()
+	var body: String = ["2a8a9a", "3a6ac8", "8a3a2a"][randi() % 3]
+	piece(h, _sph, Vector3(0, 0, -0.05), Vector3(0.035, 0.035, 0.42), mat(body))
+	piece(h, _sph, Vector3(0, 0, 0.17), Vector3(0.07, 0.06, 0.07), mat("1e2a2e"))
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.85, 0.95, 1.0, 0.45)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for sx in [-1.0, 1.0]:
+		var wg := Node3D.new()
+		wg.set_meta("wing", sx)
+		h.add_child(wg)
+		piece(wg, _sph, Vector3(sx * 0.16, 0, 0.08), Vector3(0.32, 0.005, 0.06), wm)
+		piece(wg, _sph, Vector3(sx * 0.15, 0, -0.02), Vector3(0.3, 0.005, 0.06), wm)
+	add_child(h)
+	return h
+
+func _bee() -> Node3D:
+	var h := Node3D.new()
+	piece(h, _sph, Vector3.ZERO, Vector3(0.09, 0.08, 0.13), mat("e8b020"))
+	piece(h, _sph, Vector3(0, 0, -0.03), Vector3(0.092, 0.082, 0.03), mat("1e1a14"))
+	piece(h, _sph, Vector3(0, 0, 0.03), Vector3(0.092, 0.082, 0.025), mat("1e1a14"))
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(1, 1, 1, 0.55)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for sx in [-1.0, 1.0]:
+		var wg := Node3D.new()
+		wg.set_meta("wing", sx)
+		h.add_child(wg)
+		piece(wg, _sph, Vector3(sx * 0.06, 0.05, 0), Vector3(0.1, 0.005, 0.05), wm)
+	add_child(h)
+	return h
+
+func _moth() -> Node3D:
+	var h := Node3D.new()
+	var col: String = ["c8bca0", "a89a80", "e0d8c8"][randi() % 3]
+	piece(h, _sph, Vector3.ZERO, Vector3(0.05, 0.05, 0.14), mat("8a7a62"))
+	for sx in [-1.0, 1.0]:
+		var wg := Node3D.new()
+		wg.set_meta("wing", sx)
+		h.add_child(wg)
+		piece(wg, _sph, Vector3(sx * 0.1, 0, -0.01), Vector3(0.2, 0.01, 0.15), mat(col, 0.25))
+	add_child(h)
+	return h
+
+## A point on water near the hero (for dragonflies), or Vector2.INF.
+func _water_near(hp: Vector2, t) -> Vector2:
+	for i in 10:
+		var q: Vector2 = hp + Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 2200.0
+		if float(t.water_at(q)) > 0.5:
+			return q
+	return Vector2.INF
+
 ## Fireflies (owner 2026-12-16): a soft light that blinks, drawn as a glow card that always faces the camera.
 const FIREFLIES := 28
 
@@ -670,7 +729,7 @@ func _firefly() -> Node3D:
 	if not _mats.has("firefly"):
 		var g := Gradient.new()
 		g.set_color(0, Color(1.0, 1.0, 0.75, 1.0))
-		g.add_point(0.18, Color(0.85, 1.0, 0.35, 0.85))
+		g.add_point(0.12, Color(0.85, 1.0, 0.35, 0.7))
 		g.set_color(g.get_point_count() - 1, Color(0.6, 0.9, 0.2, 0.0))
 		var gt := GradientTexture2D.new()
 		gt.gradient = g
@@ -689,7 +748,7 @@ func _firefly() -> Node3D:
 		m.albedo_color = Color(1, 1, 1, 1)
 		_mats["firefly"] = m
 		var q := QuadMesh.new()
-		q.size = Vector2(0.8, 0.8)
+		q.size = Vector2(0.55, 0.55)
 		_mats["firefly_q"] = q
 	var h := Node3D.new()
 	var mi := MeshInstance3D.new()
@@ -701,7 +760,7 @@ func _firefly() -> Node3D:
 	add_child(h)
 	return h
 
-## A flying bug (butterfly, firefly) the wolf comes near: it flits round the spot it was on for a few
+## A flying bug (butterfly, firefly, dragonfly, bee, moth) the wolf comes near: it flits round the spot it was on for a few
 ## seconds, then takes off fast, away from the wolf and up (owner 2026-12-16). A resting one gets up first.
 func _bug_scare(a: Dictionary, h3: Vector3, hero_v: float, delta: float, near: float) -> void:
 	var st := int(a.state)
@@ -750,6 +809,12 @@ func _spawn_ambient() -> void:
 		_amb.append({"kind": "duck", "n": _bird("5a4a3a", "2a6a3a", 0.55), "p": Vector3.ZERO, "v": Vector3.ZERO, "t": 0.0, "state": 0})
 	for i in 4:
 		_amb.append({"kind": "bat", "n": _bat(), "p": Vector3.ZERO, "t": randf() * 5.0, "state": 0})
+	for i in 4:
+		_amb.append({"kind": "dragonfly", "n": _dragonfly(), "p": Vector3.ZERO, "t": randf() * 5.0, "state": 0})
+	for i in 8:
+		_amb.append({"kind": "bee", "n": _bee(), "p": Vector3.ZERO, "t": randf() * 5.0, "state": 0})
+	for i in 8:
+		_amb.append({"kind": "moth", "n": _moth(), "p": Vector3.ZERO, "t": randf() * 5.0, "state": 0})
 	for i in FIREFLIES:
 		_amb.append({"kind": "firefly", "n": _firefly(), "p": Vector3.ZERO, "t": randf() * 9.0, "state": 0})
 	for a in _amb:
@@ -891,6 +956,91 @@ func _tick_ambient(delta: float) -> void:
 						n.position = a.p
 						n.rotation = Vector3(-0.4, atan2((a.v as Vector3).x, (a.v as Vector3).z), 0)
 						_flap(n, sin(float(a.t) * 40.0) * 1.2)
+			"dragonfly":
+				# By day over water (lakes, rivers, the bog), darting and hovering; not in rain or on snow.
+				if not day or wet or snowy:
+					n.visible = false
+					a.state = 0
+					continue
+				if int(a.state) == 0 or (n.position as Vector3).distance_to(h3) > 40.0:
+					var wq: Vector2 = _water_near(hp, t)
+					if wq == Vector2.INF:
+						n.visible = false
+						continue
+					a.home = Vector3(world.to3(wq).x, world.water_y(wq) + 0.7, world.to3(wq).z)
+					a.p = a.home
+					a.to = a.home
+					a.state = 4
+					a.seed = randf() * 10.0
+					n.visible = true
+				_bug_scare(a, h3, hero_v, delta, 5.0)
+				if int(a.state) == 4:
+					# Hover, then a quick dart to a new spot near home.
+					if fposmod(float(a.t) + float(a.seed), 1.4) < delta * 1.5:
+						a.to = (a.home as Vector3) + Vector3(randf_range(-2.5, 2.5), randf_range(-0.3, 0.4), randf_range(-2.5, 2.5))
+					var old: Vector3 = a.p
+					a.p = old.lerp(a.to, clampf(delta * 7.0, 0.0, 1.0))
+					var mv: Vector3 = (a.p as Vector3) - old
+					if mv.length() > 0.002:
+						n.rotation.y = atan2(mv.x, mv.z)
+				elif int(a.state) == 3:
+					n.rotation.y = atan2((a.v as Vector3).x, (a.v as Vector3).z)
+				n.position = a.p
+				_flap(n, sin(float(a.t) * 55.0) * 0.35)
+			"bee":
+				# By day in meadows (not deep forest, not snow, not wet): buzzing round a flower.
+				if not day or wet or snowy or wx == "cloudy":
+					n.visible = false
+					a.state = 0
+					continue
+				if int(a.state) == 0 or (n.position as Vector3).distance_to(h3) > 35.0:
+					var bq: Vector2 = hp + fwd * randf_range(250.0, 1800.0) + fwd.orthogonal() * randf_range(-1100.0, 1100.0)
+					if float(t.water_at(bq)) > 0.05 or float(t.forest_at(bq)) > 0.5:
+						continue
+					a.home = world.to3(bq, 0.35)
+					a.p = a.home
+					a.state = 4
+					a.seed = randf() * 10.0
+					n.visible = true
+				_bug_scare(a, h3, hero_v, delta, 4.0)
+				if int(a.state) == 4:
+					var kb: float = float(a.t) * 3.1 + float(a.seed)
+					a.p = (a.home as Vector3) + Vector3(sin(kb) * 0.6 + sin(kb * 2.7) * 0.15, 0.15 + 0.2 * sin(kb * 1.9), cos(kb * 1.3) * 0.6)
+					n.rotation.y = kb + PI * 0.5
+				elif int(a.state) == 3:
+					n.rotation.y = atan2((a.v as Vector3).x, (a.v as Vector3).z)
+				n.position = a.p
+				_flap(n, sin(float(a.t) * 70.0) * 0.6)
+			"moth":
+				# At night: round the lit windows and the campfire when one is near, else fluttering over the grass.
+				if not night or wx in ["rain", "storm"] or snowy:
+					n.visible = false
+					a.state = 0
+					continue
+				if int(a.state) == 0 or (n.position as Vector3).distance_to(h3) > 40.0:
+					var lamp := Vector2.INF
+					for lp in _lamps:
+						if (lp as Vector2).distance_to(hp) < 2400.0:
+							lamp = lp
+							break
+					if lamp != Vector2.INF:
+						a.home = world.to3(lamp + Vector2(randf_range(-260.0, 260.0), randf_range(-260.0, 260.0)), 2.6)
+					else:
+						var mq: Vector2 = hp + Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 1800.0
+						a.home = world.to3(mq, 1.0)
+					a.p = a.home
+					a.state = 4
+					a.seed = randf() * 10.0
+					n.visible = true
+				_bug_scare(a, h3, hero_v, delta, 4.0)
+				if int(a.state) == 4:
+					var km: float = float(a.t) * 2.2 + float(a.seed)
+					a.p = (a.home as Vector3) + Vector3(cos(km) * 0.8 + sin(km * 3.3) * 0.3, 0.4 * sin(km * 2.1), sin(km) * 0.8 + cos(km * 2.9) * 0.3)
+					n.rotation.y = -km
+				elif int(a.state) == 3:
+					n.rotation.y = atan2((a.v as Vector3).x, (a.v as Vector3).z)
+				n.position = a.p
+				_flap(n, sin(float(a.t) * 30.0) * 1.0)
 			"firefly":
 				# Out from dusk to the end of the night, not in rain, storms or on snow.
 				if not (e.clock > 0.6 and e.clock < 0.97) or wx in ["rain", "storm"] or snowy:

@@ -12305,6 +12305,18 @@
    "url": "https://kenney.nl/assets/nature-kit",
    "date": "2026-12-16",
    "processed_by": "unchanged"
+  },
+  {
+   "file": "games/wolf_pack/intro.ogv",
+   "what": "Stonewater intro film \"Wolf Cub and the Fireflies\" (15 s, Ogg Theora + Vorbis), ends on the Viral logo",
+   "source": "owner video D:/Dev/hub/Wolf Cub and the Fireflies.mp4, converted with ffmpeg 2026-12-16",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-16",
+   "ai_tool": "owner's AI video tool (no watermark seen in the frames)",
+   "processed_by": "ffmpeg 2026-12-16: scaled 1920x1080 -> 1280x720, Theora q5 + Vorbis q3, 4.4 MB (Claude Code)"
   }
  ]
 }
