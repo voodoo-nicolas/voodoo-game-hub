@@ -226,6 +226,89 @@ func _run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 		quit()
 		return
+	if OS.get_cmdline_user_args().has("events"):
+		# convoys and blockades (pass "events" after the folder)
+		game.launch()
+		await _wait(40)
+		e.launch()
+		var mp = game.map
+		while e.blockade().is_empty() and e.day < 200:
+			e.day += 1
+		var blk: Dictionary = e.blockade()
+		print("BLOCKADE day ", e.day, " ", blk, " prices x", e.BLOCKADE_PRICES)
+		await _wait(50)
+		var bw: Vector2 = e.pos_of(blk.world)
+		var ring: float = float(mp.D.WORLDS[blk.world].r) + mp.BLOCKADE_LINE
+		e.ship_pos = bw + Vector2(ring + 30.0, 0)
+		mp._heading = PI
+		await _wait(40)
+		await _shot("events_1_blockade_seen")
+		mp.set_process(false)
+		mp._blk_inside = false
+		mp._fly(Vector2(-34.0, 0), 0.016)
+		mp.set_process(true)
+		await _wait(20)
+		print("LINE encounter ", e.encounter.get("kind", ""), " toll ", e.encounter.get("toll", 0), " ships ", mp._blk_ships.size())
+		await _shot("events_2_blockade_card")
+		game._choose("back")
+		await _wait(20)
+		print("BACK dist-ring ", int(e.ship_pos.distance_to(bw) - ring), " enc ", e.encounter.is_empty())
+		game._close_over()
+		mp.set_process(false)
+		mp._fly(Vector2(-20.0, 0), 0.016)
+		mp.set_process(true)
+		await _wait(10)
+		game._choose("fight")
+		await _wait(60)
+		print("FIGHT kind ", e.encounter.get("kind", ""), " enemy ", e.encounter.get("enemy", ""), " battle ", game.battle != null)
+		await _shot("events_3_blockade_fight")
+		var rep_before: int = e.rep_of(str(blk.by))
+		game._on_battle_end("won", {"hull": e.hull})
+		await _wait(20)
+		await _shot("events_4_blockade_broken")
+		print("BROKEN now ", e.blockade().is_empty(), " rep by ", rep_before, " -> ", e.rep_of(str(blk.by)), " wins ", e.flags.get("r2_blk_wins", 0))
+		game._close_over()
+		await _wait(40)
+		print("SHIPS after ", mp._blk_ships.size())
+		# convoys: escort the first, raid the second
+		var leads: Array = mp._traffic.filter(func(t): return t.lead and str(t.faction) != "")
+		print("CONVOYS ", leads.map(func(t): return [t.cid, t.faction]))
+		for i in 2:
+			var t: Dictionary = leads[i]
+			mp.set_process(false)
+			mp.target = ""
+			mp._convoy_near = ""
+			e.ship_pos = t.pos + Vector2(8, 6)
+			mp._fly(Vector2(-1.0, 0), 0.016)
+			mp.set_process(true)
+			await _wait(15)
+			print("CONVOY enc ", e.encounter.get("kind", ""), " ", e.encounter.get("faction", ""))
+			await _shot("events_5_convoy_card_%d" % i)
+			var f := str(t.faction)
+			var r0: int = e.rep_of(f)
+			var c0: int = e.clean
+			game._choose("escort" if i == 0 else "raid")
+			await _wait(15)
+			if not e.encounter.is_empty():
+				game._close_over()
+				game.show_battle()
+				await _wait(40)
+				await _shot("events_6_convoy_fight_%d" % i)
+				game._on_battle_end("won", {"hull": e.hull})
+				await _wait(15)
+				await _shot("events_7_convoy_won_%d" % i)
+			print("CONVOY ", "escort" if i == 0 else "raid", " rep ", r0, " -> ", e.rep_of(f), " clean ", c0, " -> ", e.clean, " cargo ", e.cargo, " saved ", e.flags.get("r2_convoy_saved", 0), " raided ", e.flags.get("r2_convoy_raided", 0))
+			game._close_over()
+			await _wait(10)
+			print("AGAIN same day opens ", e.open_convoy(f, str(t.cid)))
+		if backup != "":
+			var pf2 := FileAccess.open(SAVE, FileAccess.WRITE)
+			pf2.store_string(backup)
+			pf2.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
 	if OS.get_cmdline_user_args().has("space"):
 		# plan step 6 (pass "space" after the folder): stations, the docking approach, a field, a wreck
 		game.launch()

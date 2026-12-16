@@ -728,6 +728,8 @@ func base_price(good: String, w: String = "") -> int:
 	if g.contraband:
 		f *= 1.0 + 0.12 * law_at(w)   # risk premium
 	f *= _event_mult(w, good) * _supply(w, good)
+	if str(blockade().get("world", "")) == w:
+		f *= BLOCKADE_PRICES      # a blockaded port is short of everything
 	return maxi(1, int(round(float(g.base) * f)))
 
 ## What you pay for one unit at `w`.
@@ -1103,6 +1105,10 @@ func pass_days(days: int) -> void:
 			curses.erase(c)
 			_invalidate()
 	_expire_contracts()
+	var blk := blockade()
+	if not blk.is_empty() and str(flags.get("r2_blk_news", "")) != str(blk.key):
+		flags["r2_blk_news"] = str(blk.key)
+		news.push_front(_l("%s ships blockade %s. Prices there are up; getting in is your problem.", [S.FACTIONS[blk.by].name, D.WORLDS[blk.world].name]))
 	while news.size() > 12:
 		news.pop_back()
 
@@ -1246,6 +1252,13 @@ func options() -> Array:
 			return [["tow", _l("Call a tow (%d)", [TOW_PRICE]), true]]
 		"salvage_site":
 			return [["salvage", "Search the wrecks", true], ["leave", "Not now", true]]
+		"convoy":
+			return [["escort", "Fly escort", true], ["raid", "Raid it", true], ["leave", "Fly on", true]]
+		"blockade":
+			return [["toll", _l("Pay the toll (%d)", [int(e.toll)]), can_pay(int(e.toll), "any")],
+				["colours", "Show your colours", rep_of(str(e.by)) >= BLOCKADE_FRIEND],
+				["slip", _l("Slip through (%d%%)", [int(round(flee_chance() * 100.0))]), true],
+				["fight", "Fight", true], ["back", "Turn back", true]]
 	return [["ok", "Continue", true]]
 
 ## Raiders want a cut of the cargo (and a little of your purse), never a share of your fortune.
@@ -1387,6 +1400,15 @@ func choose(opt: String) -> Array:
 				out = [_l("A Faustian bargain: +%d dirty credits, and %s for %d days.", [int(e.cash), S.PERKS[e.curse].name, S.CURSE_DAYS])]
 		"no_fuel":
 			out = _tow()
+		"convoy":
+			out = _convoy(opt)
+			if str(encounter.get("kind", "")) == "battle":
+				return out
+		"blockade":
+			out = _blockade(opt)
+			if str(encounter.get("kind", "")) == "battle":
+				encounter["log"] = out
+				return out
 		"sun":
 			var dmg := rng.randi_range(10, 20)
 			hull = maxi(1, hull - dmg)
@@ -1623,9 +1645,18 @@ func end_battle(outcome: String, info: Dictionary = {}) -> Array:
 				for c in contracts:
 					if c.id == e.contract:
 						c["done"] = true
+			if e.has("convoy"):
+				_convoy_won(e, out)
+			if e.has("blockade"):
+				_blockade_won(e, out)
 		"fled", "cloaked":
 			if e.get("patrol", false):
 				add_heat("accord", 10)
+			if e.has("blockade"):
+				flags["r2_blk_turn"] = true      # the flight view puts the ship back outside the line
+			if e.get("escort", false):
+				add_rep(str(e.convoy), -20)
+				out.append(_l("%s will remember who left their convoy.", [S.FACTIONS[e.convoy].name]))
 			out.append("You break away and run." if outcome == "fled" else "The Shadow Cloak folds around you. You're gone.")
 		"duel_lost":
 			hull = maxi(1, hull)
@@ -1680,6 +1711,154 @@ func _salvage(site: bool) -> Array:
 		return out + ["Scavengers want the same wrecks."]
 	add_xp(10)
 	return out
+
+# ================================================================ convoys and blockades (plan step 6)
+# The factions' own traffic in open space (the 3D flight shows it, runner2_flight.gd).
+# A convoy: fly escort for its faction (raiders may come; pay and rep) or raid it (loot and Outlaw
+# standing; that faction turns colder, and a Paragon one raises Heat). Once a day per convoy.
+# A blockade: every BLOCKADE_DAYS days a sector may have one world shut in by a faction of the other
+# bloc (worked out from the run's seed, the sector and the day: nothing to save). Prices there are up
+# BLOCKADE_PRICES. To get in: pay the toll, be their friend (rep 25%+), slip through (your flee chance)
+# or fight the line. Winning that fight breaks the blockade until the next one.
+
+const BLOCKADE_DAYS := 4
+const BLOCKADE_CHANCE := 0.6
+const BLOCKADE_PRICES := 1.3
+const BLOCKADE_FRIEND := 250
+const CONVOY_RAIDERS := 0.65       # an escort run meets raiders this often
+
+var _blk_key := ""
+var _blk := {}
+
+## The blockade in this sector today: {"world", "by" (faction), "key", "until" (day)} or {}.
+func blockade() -> Dictionary:
+	var period := int(day / BLOCKADE_DAYS)
+	var key := "%s_%d" % [sector, period]
+	var ck := key + str(flags.get("r2_blk_broken", "")) + str(seed_value)
+	if ck == _blk_key:
+		return _blk
+	_blk_key = ck
+	_blk = {}
+	if str(flags.get("r2_blk_broken", "")) == key or day < 6:
+		return _blk
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("blk" + key + str(seed_value))
+	if r.randf() > BLOCKADE_CHANCE:
+		return _blk
+	var ws := worlds_in(sector).filter(func(w): return bloc_of_world(w) != "neutral")
+	if ws.is_empty():
+		return _blk
+	var w: String = ws[r.randi() % ws.size()]
+	var rivals := []
+	for f in S.FACTIONS:
+		var b := str(S.FACTIONS[f].bloc)
+		if b != "neutral" and b != bloc_of_world(w):
+			rivals.append(f)
+	_blk = {"world": w, "by": str(rivals[r.randi() % rivals.size()]), "key": key, "until": (period + 1) * BLOCKADE_DAYS}
+	return _blk
+
+## Did this ship already get through today's line (toll, friends, slipped by)?
+func blockade_cleared() -> bool:
+	var b := blockade()
+	return b.is_empty() or str(flags.get("r2_blk_pass", "")) == str(b.key)
+
+func blockade_toll() -> int:
+	return 150 + 100 * tier + mini(1500, int(cargo_value() * 0.08))
+
+## The ship reached the line round a blockaded world.
+func open_blockade() -> bool:
+	var b := blockade()
+	if b.is_empty() or blockade_cleared() or not encounter.is_empty():
+		return false
+	_open({"kind": "blockade", "world": b.world, "by": b.by, "key": b.key, "blockade": b.key, "enemy": "blockade_wing",
+		"toll": blockade_toll(), "why": "The line closes round you."})
+	return true
+
+func _blockade(opt: String) -> Array:
+	var e := encounter
+	var who: String = S.FACTIONS[e.by].name
+	match opt:
+		"toll":
+			pay(int(e.toll), "any")
+			flags["r2_blk_pass"] = str(e.key)
+			return [_l("%s takes the toll and opens the line.", [who])]
+		"colours":
+			flags["r2_blk_pass"] = str(e.key)
+			return [_l("%s knows your ship. The line opens.", [who])]
+		"slip":
+			if rng.randf() < flee_chance():
+				flags["r2_blk_pass"] = str(e.key)
+				flags["r2_blk_runs"] = int(flags.get("r2_blk_runs", 0)) + 1
+				add_xp(25)
+				return ["Engines cold, lights out. You drift through between two of their ships."]
+			encounter["kind"] = "battle"
+			return ["A searchlight finds you. Weapons hot."]
+		"fight":
+			encounter["kind"] = "battle"
+			return []
+	flags["r2_blk_turn"] = true
+	return ["You turn the ship round."]
+
+func _blockade_won(e: Dictionary, out: Array) -> void:
+	flags["r2_blk_broken"] = str(e.key)
+	flags["r2_blk_pass"] = str(e.key)
+	flags["r2_blk_wins"] = int(flags.get("r2_blk_wins", 0)) + 1
+	var holder := faction_of(str(e.world))
+	add_rep(holder, 40)
+	add_rep(str(e.by), -60)
+	add_bar(bloc_of_world(str(e.world)), 2)
+	out.append(_l("The line breaks. %s is open again.", [D.WORLDS[e.world].name]))
+	news.push_front(_l("The blockade of %s is broken.", [D.WORLDS[e.world].name]))
+
+## A convoy of `f` in reach (`cid`: which one; one meeting a day each).
+func open_convoy(f: String, cid: String) -> bool:
+	if not encounter.is_empty() or not S.FACTIONS.has(f) or int(flags.get("r2_convoy_" + cid, -9)) == day:
+		return false
+	_open({"kind": "convoy", "faction": f, "cid": cid})
+	return true
+
+func _convoy(opt: String) -> Array:
+	var e := encounter
+	var f := str(e.faction)
+	var who: String = S.FACTIONS[f].name
+	if opt == "escort":
+		flags["r2_convoy_" + str(e.cid)] = day
+		if rng.randf() < CONVOY_RAIDERS:
+			_open_battle("pirate", "Raiders dive on the convoy.", {"convoy": f, "escort": true})
+			return ["You fall in beside the freighter. Then the scope lights up. Weapons hot."]
+		var tip := rng.randi_range(200, 400)
+		clean += tip
+		add_rep(f, 10)
+		return [_l("A quiet run. %s pays %d clean credits for the company.", [who, tip])]
+	if opt == "raid":
+		flags["r2_convoy_" + str(e.cid)] = day
+		_open_battle("convoy_guard", "The escorts turn on you.", {"convoy": f, "raid": true})
+		return ["You cut across the freighter's bow. The escorts turn on you. Weapons hot."]
+	return []
+
+func _convoy_won(e: Dictionary, out: Array) -> void:
+	var f := str(e.convoy)
+	var who: String = S.FACTIONS[f].name
+	var bloc := str(S.FACTIONS[f].bloc)
+	if e.get("escort", false):
+		var fee := int(rng.randi_range(500, 900) * (1.0 + 0.25 * (tier - 1)))
+		clean += fee
+		add_rep(f, 30)
+		add_bar(bloc, 1)
+		flags["r2_convoy_saved"] = int(flags.get("r2_convoy_saved", 0)) + 1
+		out.append(_l("The convoy is safe. %s pays %d clean credits.", [who, fee]))
+	else:
+		var g: String = ["food", "ore", "alloys", "medicine", "electronics"][rng.randi() % 5]
+		var n := mini(rng.randi_range(2, 4), space_for(g))
+		if n > 0:
+			_stow(g, n)
+			out.append(_l("From the freighter's hold: %d x %s.", [n, D.GOODS[g].name]))
+		add_rep(f, -80)
+		add_bar("outlaw", 2)
+		if bloc == "paragon":
+			add_heat("accord", 15)
+		flags["r2_convoy_raided"] = int(flags.get("r2_convoy_raided", 0)) + 1
+		out.append(_l("%s will not forget this.", [who]))
 
 ## A wreck field: search it from the dock (one day).
 func start_salvage() -> bool:

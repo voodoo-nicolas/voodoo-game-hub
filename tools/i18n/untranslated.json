@@ -1144,6 +1144,7 @@
  "Executioner": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Eye": [

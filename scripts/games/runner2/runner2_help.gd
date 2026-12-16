@@ -18,6 +18,7 @@ const HOW := [
 	"Your gun is in your hand in a fight. The Armourer in most ports sells three more guns and grenades: X (or Q) changes gun, Y (or G) throws a grenade at the nearest enemy. Stand close behind a crate or a barrel and shots from its far side mostly miss. Two of your crew fight beside you. A story fight ends with a boss: when its thin red line finds you, roll or get behind a crate before it fires.",
 	"On the map you fly the ship in 3D. Tap a world to see its law level, fuel cost, flight time and the raider risk on the way, then Set course: trips take 20 to 45 seconds. Or fly by hand: the stick turns the nose and pushes the ship on (pull back to brake); near a world, A docks. 🔭 shows the whole sector as a chart.",
 	"Out in space every world has its own station to fly round, and other ships work the lanes. Press A near a world and the ship makes its docking approach (A again goes straight in). Each sector also has two asteroid fields and two drifting wrecks: fly into one and press A to cut ore (three loads a day from a field) or to strip the wreck (credit chips and parts; a stripped wreck is empty for six days). Moving the stick breaks the work off.",
+	"The factions use the lanes too. Fly up to a convoy's freighter by hand and its captain hails you: fly escort (raiders may come; clean credits and better standing with that faction) or raid it (two escorts to beat, then cargo; that faction turns colder). Some days warships of a rival bloc blockade a world: prices inside are up 30%. At their line you can pay the toll, pass free as their friend (25% rep), slip through on your flee chance, fight, or turn back. Beat the line and the blockade is over.",
 	"Two views: outside the ship or from the cockpit. Switch with 🎥, the Y button or the V key, any time, also in a battle.",
 	"Buy low, sell high. Each world makes some goods cheap and pays well for others. Prices move when you trade and when news breaks.",
 	"◆ Contraband pays far more, but only black markets buy it, and it pays in dirty credits. Dirty credits count only 30% toward your net worth: wash them at a laundry.",
@@ -48,7 +49,7 @@ const STATS := ["Best net worth", "Runs", "Scans passed", "Most contracts done",
 ## has seen (scripts/common/achievements.gd defs_for), while `hub.py check` adds up STATS alone.
 const NO_TIER_BADGES := ["Most fights won on foot", "Ledger shards found", "Scans passed", "Most contracts done", "Best net worth", "Runs",
 	"Act I", "Runner", "Debt paid", "Fights won", "Skills learned", "Laundered", "Office nine cleared", "Brig cleared", "Ledger Core cleared",
-	"Bosses beaten", "Guns owned", "Crew talked to in a day", "Ore mined", "Wrecks stripped in space", "Times the cat was petted",
+	"Bosses beaten", "Guns owned", "Crew talked to in a day", "Ore mined", "Wrecks stripped in space", "Blockades slipped", "Blockades broken", "Convoys escorted", "Convoys raided", "Times the cat was petted",
 	"Ending: unify", "Ending: off", "Ending: rule", "Ending: quiet", "Ending: ghost", "Wins", "Games played", "Best streak"]
 const ACHIEVEMENTS := [
 	{"id": "kessel", "icon": "💸", "title": "Square with Kessel", "desc": "Pay off Mother Kessel", "key": "Debt paid", "at": 1, "xp": 25},

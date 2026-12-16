@@ -58,7 +58,7 @@ people in the ports.
 4. **On-foot combat depth** *(first pass DONE 2026-12-16: gun in the hand, four guns and grenades from the Armourer, cover, a boss in each story level, two crew fighting beside you; not hand-played)*: a weapon in the hand (today the captain shoots without a visible gun),
    3-4 weapons bought at ports, cover, grenades, a boss per act, crew fighting beside you.
 5. **Crew you can see** *(DONE 2026-12-16: they stand at their posts, each has three lines of their own, a talk a day raises loyalty; the ♥ loyalty quests were already in the engine)*: hired crew stand at their posts aboard, talk, and have one loyalty job each.
-6. **Space** *(mostly DONE 2026-12-16: a station of its own shape at every world, a docking approach, asteroid fields to mine and wrecks to strip, other ships on the lanes; convoy and blockade EVENTS not built; not hand-played)*: stations and planets you can see and fly round before docking, a docking approach,
+6. **Space** *(DONE 2026-12-16: a station of its own shape at every world, a docking approach, asteroid fields to mine and wrecks to strip, faction convoys to escort or raid, blockades to pay, slip or break; not hand-played)*: stations and planets you can see and fly round before docking, a docking approach,
    mining and salvage, convoy and blockade events between factions.
 7. **Progress that lasts 15-20 hours**: ship tiers already exist; add owned berths, a home port you
    furnish, faction ranks with uniforms / ship paint.

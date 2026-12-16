@@ -1103,13 +1103,15 @@ func _after_missions(done: Array) -> void:
 const ENC_ART := {"inspect": "", "scan_pass": "", "scan_clean": "", "scan_blind": "", "scan_lucky": "", "pirates": "sky_dragon",
 	"battle": "sky_dragon", "battle_offer": "", "derelict": "world_asteroid", "salvage_site": "", "distress": "sky_milkyway",
 	"pod": "sky_milkyway", "bargain": "sky_ridge", "no_fuel": "sky_ridge", "sun": "system_star", "black_hole": "hazard_blackholes",
-	"meteors": "hazard_meteors", "flare": "system_star", "tip": "sky_ridge"}
+	"meteors": "hazard_meteors", "flare": "system_star", "tip": "sky_ridge", "convoy": "sky_milkyway", "blockade": "sky_dragon"}
 const ENC_TITLE := {"inspect": "Patrol inspection", "scan_pass": "Patrol scan", "scan_clean": "Patrol scan",
 	"scan_blind": "Patrol scan", "scan_lucky": "Patrol scan", "pirates": "Raiders", "battle": "Combat",
 	"battle_offer": "Ships ahead", "derelict": "A derelict", "salvage_site": "The wreck field", "distress": "Distress beacon",
 	"pod": "A cargo pod", "bargain": "A Faustian bargain", "no_fuel": "Out of fuel", "sun": "Stellar heat",
-	"black_hole": "A black hole", "meteors": "Meteor shower", "flare": "Solar flare", "tip": "An informant"}
+	"black_hole": "A black hole", "meteors": "Meteor shower", "flare": "Solar flare", "tip": "An informant", "convoy": "A convoy", "blockade": "Blockade"}
 const ENC_TEXT := {
+	"convoy": "A freighter and two escorts, holding the lane. Their captain asks your business.",
+	"blockade": "Warships hold a line round the port. Nobody gets in without their say.",
 	"inspect": "The scan found something. An officer is coming aboard.",
 	"scan_pass": "A patrol sweeps your ship. The hidden hold stays hidden.",
 	"scan_clean": "A patrol sweeps your ship. Nothing to find.",
@@ -1197,6 +1199,14 @@ func _fill_encounter(box: VBoxContainer) -> void:
 	box.add_child(UI.label(UI.tr_s(ENC_TEXT.get(kind, "")), 20, UI.c("text"), true))
 	if kind == "inspect":
 		box.add_child(UI.label(UI.tr_s("Contraband aboard: %d crates") % engine.contraband_aboard(), 18, UI.c("warn")))
+	if kind == "convoy":
+		var cf := str(e.faction)
+		box.add_child(UI.label("%s · %s %d%%" % [UI.faction_name(cf), UI.tr_s("your rep"), engine.rep_pct(cf)], 18, UI.c("warn")))
+		box.add_child(UI.label(UI.tr_s("Escort: raiders may come; they pay clean credits and remember it. Raid: two escorts to beat, then their cargo; they remember that too."), 16, UI.c("dim"), true))
+	if kind == "blockade":
+		var bf := str(e.by)
+		box.add_child(UI.label("%s → %s · %s %d%%" % [UI.faction_name(bf), UI.world_name(str(e.world)), UI.tr_s("your rep"), engine.rep_pct(bf)], 18, UI.c("warn")))
+		box.add_child(UI.label(UI.tr_s("Inside, everything sells for more while the line holds. Friends of theirs (25% rep) pass free. Beat the line and the blockade is over."), 16, UI.c("dim"), true))
 	if kind == "bargain":
 		var c := str(e.curse)
 		box.add_child(UI.label(UI.tr_s("The price: %s (%s) for %d days.") % [UI.perk_name(c), UI.perk_desc(c), S.CURSE_DAYS], 18, UI.c("bad"), true))
@@ -1218,7 +1228,10 @@ func _choose(opt: String) -> void:
 	var kind := str(engine.encounter.get("kind", ""))
 	var won_before: int = engine.stats.fights_won
 	var passed_before: int = engine.stats.scans_passed
+	var runs_before := int(engine.flags.get("r2_blk_runs", 0))
 	var lines: Array = engine.choose(opt)
+	if int(engine.flags.get("r2_blk_runs", 0)) > runs_before and info:
+		info.add("Blockades slipped")
 	if engine.stats.fights_won > won_before:
 		_sfx_lib("scifi/explosion_crunch")
 		if info:
@@ -1298,10 +1311,15 @@ func show_battle() -> void:
 	refresh_hud()
 
 func _on_battle_end(outcome: String, binfo: Dictionary) -> void:
+	var was: Dictionary = engine.encounter.duplicate()
 	var lines: Array = engine.end_battle(outcome, binfo)
 	if info:
 		if outcome in ["won", "boarded"]:
 			info.add("Fights won")
+			if was.has("blockade"):
+				info.add("Blockades broken")
+			if was.has("convoy"):
+				info.add("Convoys escorted" if was.get("escort", false) else "Convoys raided")
 	if battle != null and is_instance_valid(battle):
 		battle.queue_free()
 	battle = null

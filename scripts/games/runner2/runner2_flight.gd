@@ -18,7 +18,11 @@ extends "res://scripts/games/runner2/runner2_map.gd"
 ##    `arrived` fires as before;
 ##  - asteroid fields and drifting wrecks (runner2_sites.gd): near one, `site_changed` fires and
 ##    start_work() cuts ore / strips the wreck over a few seconds (`site_done`; the game pays out);
-##  - other ships fly the lanes between the worlds, alone and in convoys (scenery, never hostile).
+##  - other ships fly the lanes between the worlds, alone and in convoys. A convoy belongs to the
+##    faction of the world it set out from: fly up to its freighter by hand (CONVOY_REACH) and the
+##    engine's convoy card opens (escort / raid; runner2_engine.gd "convoys and blockades");
+##  - a blockade (engine.blockade()): warships of the other bloc circle a world; crossing their line
+##    (BLOCKADE_LINE outside the world's rim) opens the engine's blockade card, on autopilot too.
 
 const Space = preload("res://scripts/games/runner2/runner2_space.gd")
 const Sites = preload("res://scripts/games/runner2/runner2_sites.gd")
@@ -33,6 +37,8 @@ const TURN := 1.9              # radians per second at full stick
 const RADAR_RANGE := 520.0     # map px from the scope's centre to its rim
 const DOCK_SECS := 3.0         # the docking approach
 const STATION := 13.0          # a station's size in metres (the ship is 3 to 6)
+const CONVOY_REACH := 24.0     # map px from a convoy's freighter
+const BLOCKADE_LINE := 44.0    # map px outside a world's radius (docking range is 26)
 const TRAFFIC_MODELS := ["Dispatcher", "Challenger", "Spaceship2", "Zenith", "Omen"]
 
 var cockpit := false
@@ -67,6 +73,11 @@ var _dock_from := Vector2.ZERO
 var _work := {}                # {"site", "t", "dur"}: cutting ore / stripping a wreck
 var _work_beam: MeshInstance3D = null
 var _traffic: Array = []       # {node, from, to, k, speed, off}
+var _convoy_near := ""         # the convoy the ship is beside (so its card opens once per visit)
+var _blk := {}                 # the blockade shown (engine.blockade())
+var _blk_ships: Array = []
+var _blk_inside := false       # the ship is inside the line
+var _blk_check := 0.0
 
 func _ready() -> void:
 	super._ready()
@@ -139,6 +150,9 @@ func _build_sector() -> void:
 		return Space.rock_xform(rng, at, rng.randf_range(0.8, 4.5))))
 	_build_sites()
 	_build_traffic()
+	_blk = {}
+	_blk_ships = []
+	_blk_check = 0.0
 	_work = {}
 	_docking = ""
 	_work_beam = Space.beam(Color(1.0, 0.75, 0.3))
@@ -422,6 +436,17 @@ func _draw_over() -> void:
 					_text(sp3.at + Vector2(0, 16), str(int(sdist)), Color(UI.c("dim"), 0.9), 12)
 	for t in _traffic:
 		blips.append([_blip(t.pos), Color(0.7, 0.72, 0.8), 3.0])
+		if t.lead and str(t.faction) != "" and engine.ship_pos.distance_to(t.pos) < 260.0:
+			var tp := Space.project(_cam3, (t.node as Node3D).position + Vector3.UP * 3.0)
+			if tp.ok and Rect2(Vector2.ZERO, sz).grow(-30.0).has_point(tp.at):
+				_text(tp.at, "🚚 %s · %s" % [UI.tr_s("Convoy"), UI.faction_name(str(t.faction))], Color(0.85, 0.88, 0.95), 14)
+	if not _blk.is_empty():
+		for n in _blk_ships:
+			var np: Vector3 = (n as Node3D).position
+			blips.append([_blip(Vector2(np.x, np.z)), UI.c("bad"), 4.0])
+		var bp := Space.project(_cam3, (_planets[_blk.world].node as Node3D).position + Vector3.UP * (float(_planets[_blk.world].r) + 14.0)) if _planets.has(_blk.world) else {"ok": false}
+		if bp.ok and Rect2(Vector2.ZERO, sz).grow(-30.0).has_point(bp.at):
+			_text(bp.at + Vector2(0, -20), "⛔ %s · %s" % [UI.tr_s("Blockade"), UI.faction_name(str(_blk.by))], UI.c("bad"), 16)
 	if _docking != "":
 		var kd2 := clampf(_dock_t / DOCK_SECS, 0.0, 1.0)
 		_text(Vector2(sz.x / 2.0, 92.0), "⚓ %s · %s" % [UI.tr_s("Docking"), UI.world_name(_docking)], UI.c("go"), 22)
@@ -458,6 +483,79 @@ func _text(at: Vector2, text: String, col: Color, fs: int) -> void:
 	var lp := at - Vector2(tw / 2.0, 0)
 	_over.draw_string_outline(_font, lp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.9))
 	_over.draw_string(_font, lp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+# ---------------------------------------------------------------- convoys and blockades
+
+func _fly(step: Vector2, secs: float) -> void:
+	super._fly(step, secs)
+	if not engine.encounter.is_empty() or engine.loc != "":
+		return
+	# a blockade line, crossed inward
+	if not _blk.is_empty():
+		var wp: Vector2 = engine.pos_of(_blk.world)
+		var inside: bool = engine.ship_pos.distance_to(wp) < float(D.WORLDS[_blk.world].r) + BLOCKADE_LINE
+		if inside and not _blk_inside and engine.open_blockade():
+			_blk_inside = true
+			encounter_opened.emit()
+			return
+		_blk_inside = inside
+	# a convoy's freighter, flown up to by hand
+	if target != "":
+		return
+	var beside := ""
+	for t in _traffic:
+		if t.lead and str(t.faction) != "" and engine.ship_pos.distance_to(t.pos) < CONVOY_REACH:
+			beside = str(t.cid)
+			if _convoy_near != beside and engine.open_convoy(str(t.faction), beside):
+				_convoy_near = beside
+				encounter_opened.emit()
+				return
+	if beside == "" and _convoy_near != "":
+		var far := true
+		for t in _traffic:
+			if str(t.cid) == _convoy_near and t.lead and engine.ship_pos.distance_to(t.pos) < CONVOY_REACH * 2.0:
+				far = false
+		if far:
+			_convoy_near = ""
+
+## Keep the warships of today's blockade in step with the engine (it changes with the day, and ends
+## when the line is broken), and put the ship back outside after "Turn back" or a lost run.
+func _tick_blockade(delta: float) -> void:
+	_blk_check -= delta
+	if _blk_check <= 0.0:
+		_blk_check = 0.5
+		var b: Dictionary = engine.blockade()
+		if str(b.get("key", "")) + str(b.get("world", "")) != str(_blk.get("key", "")) + str(_blk.get("world", "")):
+			for n in _blk_ships:
+				(n as Node3D).queue_free()
+			_blk_ships = []
+			_blk = b
+			if not b.is_empty():
+				var bloc := str(engine.S.FACTIONS[b.by].bloc)
+				for i in 5:
+					var n := Space.ship("Executioner" if i % 2 == 0 else "Omen", 5.5, [0.95, 1.2, 0.9] if bloc == "outlaw" else [0.55, 1.0, 1.0])
+					_space.add_child(n)
+					_blk_ships.append(n)
+				_blk_inside = engine.ship_pos.distance_to(engine.pos_of(b.world)) < float(D.WORLDS[b.world].r) + BLOCKADE_LINE
+	if _blk.is_empty():
+		return
+	var wp: Vector2 = engine.pos_of(_blk.world)
+	var ring := float(D.WORLDS[_blk.world].r) + BLOCKADE_LINE
+	for i in _blk_ships.size():
+		var a := _clock * 0.07 + TAU * i / _blk_ships.size()
+		var p := wp + Vector2.from_angle(a) * ring
+		(_blk_ships[i] as Node3D).position = Space.to3(p, 1.0, _dome(p) + 2.0)
+		(_blk_ships[i] as Node3D).rotation.y = Space.yaw_of(a + PI / 2.0)
+	if engine.flags.has("r2_blk_turn"):
+		engine.flags.erase("r2_blk_turn")
+		var out: Vector2 = engine.ship_pos - wp
+		if out.length() < 1.0:
+			out = Vector2.RIGHT
+		engine.ship_pos = wp + out.normalized() * (ring + 14.0)
+		_heading = out.angle()
+		target = ""
+		_throttle = 0.0
+		_blk_inside = false
 
 # ---------------------------------------------------------------- stations
 
@@ -744,13 +842,21 @@ func _build_traffic() -> void:
 		var k := rng.randf()
 		var speed := rng.randf_range(9.0, 15.0)
 		var look := [rng.randf(), 0.9, 1.0]
+		var owner_f: String = engine.faction_of(from)
+		if owner_f == "none":
+			for w2 in worlds:
+				if engine.faction_of(w2) != "none":
+					owner_f = engine.faction_of(w2)
+					break
 		for j in (3 if g < 2 else 1):
 			var node := Space.ship(TRAFFIC_MODELS[(g + j) % TRAFFIC_MODELS.size()], 3.6 if j == 0 else 2.6, look)
 			_space.add_child(node)
 			_traffic.append({"node": node, "from": from, "to": to, "k": k, "speed": speed, "pos": engine.pos_of(from),
-				"off": Vector2.ZERO if j == 0 else Vector2(-7.0, 6.0 if j == 1 else -6.0), "lead": j == 0, "lane": 9.0 + 2.5 * g})
+				"off": Vector2.ZERO if j == 0 else Vector2(-7.0, 6.0 if j == 1 else -6.0), "lead": j == 0, "lane": 9.0 + 2.5 * g,
+				"faction": owner_f if g < 2 else "", "cid": "%s_c%d" % [engine.sector, g]})
 
 func _tick_scenery(delta: float) -> void:
+	_tick_blockade(delta)
 	var worlds: Array = engine.worlds_in(engine.sector)
 	for t in _traffic:
 		var a: Vector2 = engine.pos_of(t.from)
