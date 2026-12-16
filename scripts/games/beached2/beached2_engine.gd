@@ -768,6 +768,8 @@ func _mood_tick(h: float) -> void:
 		target += 4.0
 	if structures.has("museum"):
 		target += 4.0
+	if structures.has("birdcage"):
+		target += D.PARROT_MOOD      # a pet parrot (2026-12-16)
 	if not is_day() and not fire_lit() and (count("fish_oil_lamp") > 0 or count("torch") > 0):
 		target += D.NIGHT_LIGHT_MOOD      # a light of his own when the fire is out
 	if count("wind_chime") > 0:
@@ -939,7 +941,8 @@ func capacity() -> int:
 	return slot_count + (int(inv.get("barrel_bonus", 20)) if count("barrel") > 0 else 0) \
 		+ int(inv.get("jar_bonus", 10)) * count("clay_jar") \
 		+ (int(inv.get("basket_bonus", 18)) if count("palm_basket") > 0 else 0) \
-		+ (D.CELLAR_SLOTS if structures.has("cellar") else 0)
+		+ (D.CELLAR_SLOTS if structures.has("cellar") else 0) \
+		+ (int(inv.get("chest_bonus", 30)) if structures.has("wood_chest") else 0)      # 2026-12-16: the chest was in balance.json but never built
 
 func count(id: String) -> int:
 	var n := 0
@@ -1951,6 +1954,10 @@ func _finish_craft(q: Dictionary) -> void:
 				log_entry("Pushed the raft out for a test. A wave pushed it right back. The island is not done with me.")
 			else:
 				log_entry("Raft, improved. A shark swam over, looked at it, and I swear it laughed. Back to the beach.")
+		if r.out == "birdcage":
+			log_entry("Built a birdcage and left the door open. The red parrot moved in at once. It has opinions.")
+		if r.out == "wood_chest":
+			log_entry("Nailed together a chest. More room for my stuff. A girl needs storage.")
 		_emit("structure_built", {"id": r.out})
 	elif r.id == "bottle_post":
 		# No bottle mail yet (owner, 2026-11-08): the bottle goes out to sea, and now and then one comes

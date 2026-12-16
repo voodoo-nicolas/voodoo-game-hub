@@ -26,7 +26,12 @@ const TOON_OF := {"Idle_Loop": "Idle", "Walk_Loop": "Walk", "Jog_Fwd_Loop": "Run
 	"Idle_Torch_Loop": "Idle", "Interact": "PickUp", "OverhandThrow": "Punch", "Dance_Loop": "Victory",
 	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle", "Craft_Hands": "PickUp", "Tread_Water": "Idle"}
 ## Game clip names that only the Mixamo castaway has: what the realistic bodies (ual.res) play instead.
-const UAL_OF := {"Crouch_Hold": "Crouch_Idle_Loop", "Craft_Hands": "Fixing_Kneeling", "Exercise": "Idle_Loop", "Tread_Water": "Swim_Fwd_Loop"}
+const UAL_OF := {"Crouch_Hold": "Crouch_Idle_Loop", "Craft_Hands": "Fixing_Kneeling", "Exercise": "Idle_Loop", "Tread_Water": "Swim_Fwd_Loop",
+	"Sneak": "Walk_Loop", "Squat": "Crouch_Idle_Loop", "Fish_Cast": "OverhandThrow", "Fish_Wait": "Idle_Rail_Loop",
+	"Fish_Bite": "Idle_Rail_Call", "Fish_Reel": "Push_Loop", "Fish_Catch": "Yes", "Fish_Miss": "Idle_No_Loop",
+	"Look_Out": "Idle_Rail_Loop", "Kneel_Work": "Fixing_Kneeling", "Haul_Walk": "Walk_Carry_Loop", "Open_Box": "Chest_Open", "Nod": "Yes",
+	"Clap": "Idle_Rail_Call", "Cheer": "Dance_Loop", "Complain": "Idle_No_Loop", "Crawl": "Walk_Loop", "Jump": "Idle_Loop",
+	"Freak": "Idle_No_Loop", "Hair": "Idle_Talking_Loop", "Phone": "Idle_Talking_Loop", "Cry": "Idle_FoldArms_Loop", "Scream": "Idle_No_Loop", "Pose": "Yes"}
 const TOON_LOOPS := ["Idle", "Walk", "Run", "Walk_Carry", "Run_Carry"]
 const TOON_HOLD := ["SitDown", "Death", "Defeat"]      # these end in a pose and stay there
 ## The blonde castaway (owner, 2026-12-14): the "woman Model" with ripped clothes (tools/beached2_woman.py) and
@@ -37,29 +42,43 @@ const MIX_ANIMS := "res://games/beached2/models/mix/mixamo.res"      # not in th
 const MIX_OF := {"Idle_Loop": ["Idle", "Breathing_Idle", "Idle", "Breathing_Idle", "Thinking"], "Walk_Loop": ["Walking"],
 	"Jog_Fwd_Loop": ["Running"], "Crouch_Idle_Loop": ["Sitting_Idle"],
 	"Death01": ["Dying", "Falling_Flat_Impact"], "@lie": ["Sleeping_Idle"],
-	"Idle_Rail_Loop": ["Fishing_Idle", "Fishing_Idle", "Fishing_Cast"], "TreeChopping_Loop": ["Standing_Melee_Attack_Downward"],
-	"Fixing_Kneeling": ["Pull_Plant", "Opening_A_Lid", "Dig_And_Plant_Seeds"], "Consume": ["Pick_Fruit"],
+	"Idle_Rail_Loop": ["Fishing_Idle", "Fishing_Idle", "Fishing_Cast"], "TreeChopping_Loop": ["U_TreeChopping_Loop"],
+	"Fixing_Kneeling": ["Pull_Plant", "Opening_A_Lid", "Dig_And_Plant_Seeds"], "Consume": ["U_Consume"],
 	"Idle_No_Loop": ["Rejected", "Loser", "Golf_Bad_Shot"], "Idle_Rail_Call": ["Standing_Greeting", "Excited", "Victory_Idle"],
 	"Hit_Head": ["Hit_Reaction", "Loser"], "Idle_FoldArms_Loop": ["Defeated", "Standing_Arguing", "Rejected"],
-	"PickUp_Table": ["Picking_Up", "Pick_Fruit", "Pull_Plant"], "Push_Loop": ["Pull_Plant", "Pick_Fruit"],
-	"Farm_PlantSeed": ["Dig_And_Plant_Seeds", "Picking_Up"], "Farm_Harvest": ["Digging", "Pull_Plant"],
-	"Farm_Watering": ["Dig_And_Plant_Seeds"], "Sword_Attack": ["Standing_Melee_Attack_Downward"],
-	"Idle_Torch_Loop": ["Thinking", "Orc_Idle"], "Interact": ["Opening_A_Lid", "Thinking"], "OverhandThrow": ["Fishing_Cast"],
+	"PickUp_Table": ["Picking_Up", "U_PickUp_Table", "Pick_Fruit"], "Push_Loop": ["U_Push_Loop"],
+	"Farm_PlantSeed": ["U_Farm_PlantSeed", "Dig_And_Plant_Seeds"], "Farm_Harvest": ["U_Farm_Harvest", "Digging", "Pull_Plant"],
+	"Farm_Watering": ["U_Farm_Watering"], "Sword_Attack": ["U_Sword_Attack", "Standing_Melee_Attack_Downward"],
+	"Idle_Torch_Loop": ["Thinking", "U_Idle_Lantern_Loop"], "Interact": ["U_Interact", "Opening_A_Lid", "Thinking"],
+	"OverhandThrow": ["U_OverhandThrow"],
 	"Dance_Loop": ["Belly_Dance", "Twist_Dance", "Macarena_Dance", "Dancing_Twerk", "Excited", "Standing_Clap"],
 	"Swim_Fwd_Loop": ["Swimming"], "Tread_Water": ["Treading_Water", "Floating"], "Idle_Talking_Loop": ["Standing_Arguing", "Standing_Greeting", "Standing_Clap"],
 	"Exercise": ["Start_Plank", "Jumping"],
 	# making things with her hands (owner 2026-12-15: "making a spark kit, she just kneels"): rubbing, working a lid,
 	# turning it over in her hands; never the kneel-and-pull clips
 	"Craft_Hands": ["Opening_A_Lid", "Pick_Fruit", "Opening_A_Lid", "Thinking"],
-	"Jump": ["Jumping"], "Crouch_Hold": ["Pull_Plant"],      # A jump, B crouch (owner 2026-12-15)
+	"Jump": ["Jumping"],      # A jump, B crouch (owner 2026-12-15)
+	# a real crouch, low on her feet (owner 2026-12-16: "make the crouch a real crouch, not a kneel"): Quaternius'
+	# crouch clips moved onto her skeleton by tools/beached2_retarget.gd (U_ = from the Universal Animation Library)
+	"Crouch_Hold": ["U_Crouch_Idle_Loop"], "Sneak": ["U_Crouch_Fwd_Loop"], "Squat": ["U_Crouch_Idle_Loop"],
+	# fishing from start to end (owner 2026-12-16: "make sure she has the entire fishing animations"): cast, wait
+	# with the rod, a bite, reel in, then a fish held up or a shrug, and cast again (`_fish_phase`)
+	"Fish_Cast": ["Fishing_Cast"], "Fish_Wait": ["Fishing_Idle"], "Fish_Bite": ["U_Idle_Rail_Call"],
+	"Fish_Reel": ["Pull_Plant"], "Fish_Catch": ["Victory_Idle", "Excited"], "Fish_Miss": ["Golf_Bad_Shot", "Rejected"],
+	"Look_Out": ["U_Idle_Rail_Loop", "Thinking"], "Kneel_Work": ["U_Fixing_Kneeling"], "Haul_Walk": ["U_Walk_Carry_Loop"],
+	"Open_Box": ["U_Chest_Open"], "Nod": ["U_Yes"],
+	# Heather / Emilia's secret jobs (owner 2026-12-16)
+	"Freak": ["Rejected", "Hit_Reaction", "Standing_Arguing"], "Hair": ["U_Idle_TalkingPhone_Loop"], "Phone": ["U_Idle_TalkingPhone_Loop"],
+	"Cry": ["Defeated", "Laying_Moaning"], "Scream": ["Standing_Arguing"], "Pose": ["Victory_Idle", "Excited"],
 	# owner 2026-12-16: crouched she moves on all fours; idle in a good mood she claps and cheers, in a bad one complains
 	"Crawl": ["Crawling"], "Clap": ["Standing_Clap"], "Cheer": ["Excited", "Victory_Idle", "Excited"],
 	"Complain": ["Standing_Arguing", "Rejected", "Golf_Bad_Shot", "Standing_Arguing", "Defeated"]}
 ## Clips made for sitting on a chair (owner 2026-12-15: she sat on thin air): never used on the beach.
 ## Sitting_Rubbing_Arm, Sitting_Clap, Sitting_Angry. Sitting_Idle is sitting on the ground and is fine.
-const MIX_LOOPS := ["Crawling", "Walking", "Running", "Swimming", "Treading_Water", "Floating", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
+const MIX_LOOPS := ["U_Crouch_Idle_Loop", "U_Crouch_Fwd_Loop", "U_Walk_Carry_Loop", "U_Idle_Rail_Loop", "U_TreeChopping_Loop",
+	"U_Push_Loop", "U_Idle_Lantern_Loop", "Crawling", "Walking", "Running", "Swimming", "Treading_Water", "Floating", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
 const MIX_HOLD := ["Dying", "Falling_Flat_Impact", "Jumping"]      # these end on the ground and stay there
-const MIX_LOW := ["Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap", "Sitting_Angry", "Pull_Plant", "Dig_And_Plant_Seeds", "Start_Plank"]
+const MIX_LOW := ["Laying_Moaning", "U_Crouch_Idle_Loop", "U_Crouch_Fwd_Loop", "U_Fixing_Kneeling", "U_Farm_Harvest", "U_Farm_PlantSeed", "Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap", "Sitting_Angry", "Pull_Plant", "Dig_And_Plant_Seeds", "Start_Plank"]
 const ANIMS := "res://games/beached2/anims/ual.res"
 const MODELS := "res://games/beached2/models/"
 
@@ -94,16 +113,19 @@ const POSE_ANIM := {"idle": "Idle_Loop", "walk": "Walk_Loop", "run": "Jog_Fwd_Lo
 ## ... and for a running job (action kind or pastime id), which wins over the pose.
 const JOB_ANIM := {"gather": "PickUp_Table", "haul": "Push_Loop", "shake": "Push_Loop", "shore": "PickUp_Table",
 	"seawater": "PickUp_Table", "empty_trap": "PickUp_Table", "plant": "Farm_PlantSeed", "harvest": "Farm_Harvest",
-	"spear": "Sword_Attack", "inspect": "Idle_Torch_Loop", "tally": "Interact",
+	"spear": "Sword_Attack", "inspect": "Idle_Torch_Loop", "tally": "Interact", "fish": "@fish",
 	"search_sand": "Farm_PlantSeed", "comb": "Farm_PlantSeed", "tidy": "PickUp_Table", "learn_plants": "Farm_Harvest",
 	"shake_rocks": "Farm_PlantSeed", "dig": "Farm_Harvest", "dig_clay": "Farm_Harvest", "skip_stone": "OverhandThrow",
-	"practise_cast": "OverhandThrow", "splash": "Dance_Loop", "swim": "Swim_Fwd_Loop", "stretch": "Dance_Loop", "yoga": "Dance_Loop",
-	"peek": "Idle_Torch_Loop", "horizon": "Idle_Torch_Loop", "read_sky": "Idle_Torch_Loop", "wave_nothing": "Idle_Rail_Call",
-	"fan_fire": "Crouch_Idle_Loop", "bank_embers": "Crouch_Idle_Loop", "practise_roast": "Crouch_Idle_Loop",
+	"practise_cast": "Fish_Cast", "splash": "Dance_Loop", "swim": "Swim_Fwd_Loop", "stretch": "Exercise", "yoga": "Exercise",
+	"peek": "Look_Out", "horizon": "Look_Out", "read_sky": "Look_Out", "wave_nothing": "Idle_Rail_Call",
+	"fan_fire": "Squat", "bank_embers": "Squat", "practise_roast": "Squat", "light": "Squat", "fuel": "Squat",
 	"catch_crab": "PickUp_Table", "grab_crab": "PickUp_Table", "draw": "Interact", "knot_practice": "Interact",
-	"fiddle_junk": "Interact", "sandcastle": "Fixing_Kneeling", "crab_race": "Crouch_Idle_Loop", "chat": "Idle_Talking_Loop",
-	"coconut_friend": "Idle_Talking_Loop", "stargaze": "@lie", "sunset": "Crouch_Idle_Loop", "drum": "Fixing_Kneeling",
-	"split_kindling": "TreeChopping_Loop", "water": "Farm_Watering", "craft": "Craft_Hands"}
+	"fiddle_junk": "Interact", "sandcastle": "Kneel_Work", "crab_race": "Squat", "chat": "Idle_Talking_Loop",
+	"coconut_friend": "Idle_Talking_Loop", "stargaze": "@lie", "sunset": "Crouch_Idle_Loop", "drum": "Kneel_Work",
+	"split_kindling": "TreeChopping_Loop", "water": "Farm_Watering", "craft": "Craft_Hands",
+	"egg_freak": "Freak", "egg_hair": "Hair", "egg_soothe": "Crouch_Idle_Loop", "egg_drink": "Consume", "egg_cry": "Cry",
+	"egg_beber": "Consume", "egg_llorar": "Cry", "egg_scream": "Scream", "egg_pose": "Pose", "egg_sunbathe": "@lie",
+	"egg_phone": "Phone", "egg_bailar": "Dance_Loop", "egg_gritar": "Scream"}
 ## Poses close to the ground: where the thought bubble sits (metres above her feet).
 const LOW := ["Crouch_Idle_Loop", "Fixing_Kneeling", "Farm_PlantSeed", "Farm_Harvest", "Craft_Hands"]
 
@@ -120,7 +142,9 @@ const JUMP_SECS := 1.45        # the Jumping clip (1.9 s) played a little quicke
 const JUMP_MOVING_SECS := 0.75 # on the move: from take-off (JUMP_TAKEOFF in the clip) to landing, no wind-up
 const JUMP_TAKEOFF := 0.42
 const JUMP_LIFT := 0.3         # metres she leaves the ground on the move (the clip's own hips do the rest)
-const CRAWL_SPEED := 45.0      # on all fours (B held down and moving)
+const CRAWL_SPEED := 45.0      # crouched and moving (B, then walk): was on all fours, now a low sneak (2026-12-16)
+## The fishing cycle in seconds (cast, wait, bite, reel, catch or miss): one turn is FISH_TURN long.
+const FISH_STEPS := [["Fish_Cast", 1.9], ["Fish_Wait", 7.0], ["Fish_Bite", 1.2], ["Fish_Reel", 2.4], ["Fish_End", 2.6]]
 
 var world                  # beached2_world.gd (set before _ready)
 var look := "male1"
@@ -142,6 +166,13 @@ var _jump_from := 0.0
 var _jump_moving := false
 var _react := ""           # a reaction to a command (cheer / complain): she does it before setting off
 var _react_until := 0.0
+var _fish_from := -1.0     # when this fishing trip started (her own clock), -1 = not fishing
+var _fish_luck := 0        # which turn of the fishing cycle we are on (the catch / miss alternates by it)
+var _fish_line: MeshInstance3D      # the line from the rod tip to the float
+var _fish_float: MeshInstance3D
+## The rod and the fish she holds up are placed in the world each frame from her hand (owner 2026-12-16: "she
+## was fishing, but i didnt see the pole": hung on the hand bone the rod pointed straight down, thin and pale).
+var _held: Node3D
 ## She cheers or grumbles by herself (cat = a D.LINES key): the game shows a line in her bubble.
 signal mood_line(cat: String)
 var mood := 60.0
@@ -566,6 +597,8 @@ func _process(dt: float) -> void:
 	_yaw = lerp_angle(_yaw, _want_yaw, clampf(dt * 9.0, 0.0, 1.0))
 	_place()
 	_animate()
+	_place_held()
+	_fishing_line()
 	for e in _extra:      # outfit and hair follow the body's bones
 		var sk: Skeleton3D = e[0]
 		var map: PackedInt32Array = e[1]
@@ -616,7 +649,7 @@ func _wanted_anim() -> String:
 	var cp := current_pose()
 	if cp == "walk":
 		if crouching:
-			return "Crawl"
+			return "Sneak"
 		return "Jog_Fwd_Loop" if run else "Walk_Loop"
 	if crouching and cp in ["idle", "shrug", "facepalm", "sit", "sulk", "dance", "wave", "exercise"]:
 		return "Crouch_Hold"
@@ -625,21 +658,138 @@ func _wanted_anim() -> String:
 	if _once != "" and cp == _once:
 		return str(POSE_ANIM.get(cp, "Idle_Loop"))
 	if job != "" and pose != "idle" and JOB_ANIM.has(job):
+		if str(JOB_ANIM[job]) == "@fish":
+			return _fish_phase()
 		return str(JOB_ANIM[job])
 	return str(POSE_ANIM.get(cp, "Idle_Loop"))
+
+## Which step of the fishing cycle she is on (cast, wait, bite, reel, then a fish held up or a shrug).
+func _fish_phase() -> String:
+	if _fish_from < 0.0:
+		_fish_from = _t
+	var turn := 0.0
+	for st in FISH_STEPS:
+		turn += float(st[1])
+	var into := fmod(_t - _fish_from, turn)
+	_fish_luck = int((_t - _fish_from) / turn)
+	for st in FISH_STEPS:
+		if into < float(st[1]):
+			if str(st[0]) == "Fish_End":      # two turns in three bring something up
+				return "Fish_Miss" if _fish_luck % 3 == 2 else "Fish_Catch"
+			return str(st[0])
+		into -= float(st[1])
+	return "Fish_Wait"
+
+## The line and the float while she fishes: from the rod tip to a float bobbing 6 m out.
+func _fishing_line() -> void:
+	var on := _anim in ["Fish_Wait", "Fish_Bite", "Fish_Reel"] and _hand != null and world != null
+	if not on:
+		if _fish_line:
+			_fish_line.visible = false
+			_fish_float.visible = false
+		return
+	if _fish_line == null:
+		_fish_line = MeshInstance3D.new()
+		_fish_line.mesh = ImmediateMesh.new()
+		var lm := StandardMaterial3D.new()
+		lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lm.albedo_color = Color(0.92, 0.92, 0.88, 0.8)
+		lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_fish_line.material_override = lm
+		_fish_line.top_level = true
+		add_child(_fish_line)
+		_fish_float = MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.06
+		sm.height = 0.12
+		sm.radial_segments = 8
+		sm.rings = 4
+		_fish_float.mesh = sm
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = Color("e2483d")
+		_fish_float.material_override = fm
+		_fish_float.top_level = true
+		add_child(_fish_float)
+	_fish_line.visible = true
+	_fish_float.visible = true
+	var sea: float = world.water.position.y if world.water else 0.0
+	var cast_dir := Vector3(sin(_yaw), 0.0, cos(_yaw)).rotated(Vector3.UP, deg_to_rad(-20.0))
+	var out: Vector3 = rig.global_position + cast_dir * 6.0
+	var bob := sin(_t * 2.3) * 0.03
+	if _anim == "Fish_Bite":
+		bob = -0.08 + sin(_t * 18.0) * 0.05      # a bite: the float ducks and shivers
+	elif _anim == "Fish_Reel":
+		var f := clampf((_t - _fish_from - 10.1 - _fish_luck * _fish_turn()) / 2.4, 0.0, 1.0)
+		out = out.lerp(rig.global_position + cast_dir * 1.2, f)
+	out.y = sea + bob
+	_fish_float.global_position = out
+	var tip: Vector3 = _rod_tip()
+	var im: ImmediateMesh = _fish_line.mesh
+	im.clear_surfaces()
+	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+	for i in 9:      # a slack curve down to the float
+		var k := i / 8.0
+		var p := tip.lerp(out, k)
+		p.y -= sin(k * PI) * 0.35
+		im.surface_add_vertex(p)
+	im.surface_end()
+
+## The rod points out over the water from her hand: swung back over her shoulder on the cast, shaking on a
+## bite, lifted as she reels in. The fish is held up in front of her.
+func _place_held() -> void:
+	if _held == null or _hand == null:
+		return
+	var fwd := Vector3(sin(_yaw), 0.0, cos(_yaw))
+	var hand: Vector3 = _hand.global_position
+	if _tool_key == "ksurv/fish":
+		_held.global_transform = Transform3D(Basis(Vector3.UP, _yaw + PI / 2.0).rotated(fwd, 0.25 * sin(_t * 9.0)), hand + Vector3.UP * 0.12 + fwd * 0.1)
+		return
+	var lift := 35.0      # degrees above level
+	var into := _ap.current_animation_position / maxf(_ap.current_animation_length, 0.01) if _ap and _ap.is_playing() else 0.0
+	match _anim:
+		"Fish_Cast":
+			lift = lerpf(110.0, 25.0, smoothstep(0.35, 0.65, into))      # back over the shoulder, then whipped out
+		"Fish_Bite":
+			lift = 30.0 + sin(_t * 22.0) * 6.0
+		"Fish_Reel":
+			lift = 40.0 + 30.0 * absf(sin(_t * 2.6))
+		"Fish_Miss":
+			lift = 15.0
+	var a := deg_to_rad(lift)
+	# held out a little to her right, so it reads as a rod even from straight in front (the camera is on the sea side)
+	var out_dir := fwd.rotated(Vector3.UP, deg_to_rad(-35.0))
+	var dir := (out_dir * cos(a) + Vector3.UP * sin(a)).normalized()
+	var side := dir.cross(Vector3.UP).normalized()
+	if side.length() < 0.5:
+		side = fwd.cross(Vector3.UP).normalized()
+	var b := Basis(side, dir, side.cross(dir).normalized())
+	_held.global_transform = Transform3D(b, hand)
+
+## Where the rod's tip is (for the line), or her hand when she holds none.
+func _rod_tip() -> Vector3:
+	if _held and _tool_key == "#rod":
+		return _held.global_transform * Vector3(0, 2.2 * 0.38 + 1.1, 0)
+	return _hand.global_position if _hand else rig.global_position + Vector3.UP * 1.4
+
+func _fish_turn() -> float:
+	var turn := 0.0
+	for st in FISH_STEPS:
+		turn += float(st[1])
+	return turn
 
 func _animate() -> void:
 	if _ap == null:
 		return
 	var want := _wanted_anim()
+	if not (job == "fish" and pose == "fish"):
+		_fish_from = -1.0
 	if want != _anim:
 		_anim = want
 		if _mix:
 			_mix_play(want, 0.12 if want == "Jump" else 0.25)
 			if want == "Jump" and _jump_moving and _ap.is_playing():
 				_ap.seek(JUMP_TAKEOFF, true)
-			if want == "Crouch_Hold" and _ap.is_playing():      # the dig clip from just before she is down: held there
-				_ap.seek(CROUCH_FROM, true)
+			# (2026-12-16: the crouch is a real crouch clip now, no longer the dig clip seeked to CROUCH_FROM and held)
 		elif _toon:
 			var clip := str(TOON_OF.get(want, "Idle"))
 			if not _ap.has_animation(clip):
@@ -665,12 +815,8 @@ func _animate() -> void:
 			_ap.speed_scale = (1.3 - JUMP_TAKEOFF) / JUMP_MOVING_SECS      # take-off to landing in JUMP_MOVING_SECS
 		else:
 			_ap.speed_scale = 1.9 / JUMP_SECS
-	elif _anim == "Crawl":
+	elif _anim == "Crawl" or _anim == "Sneak":
 		_ap.speed_scale = clampf(_speed / CRAWL_SPEED, 0.5, 1.4)
-	elif _anim == "Crouch_Hold":
-		_ap.speed_scale = 1.0
-		if _mix and _ap.is_playing() and _ap.current_animation_position >= CROUCH_AT:
-			_ap.pause()      # down on her heels (pausing mid-blend would freeze her half standing)
 	elif _anim == "Walk_Loop":
 		_ap.speed_scale = clampf(_speed / (110.0 if _toon else (WALK_SPEED if _mix else 85.0)), 0.6, 1.35)
 	elif _anim == "Jog_Fwd_Loop":
@@ -699,8 +845,10 @@ func _hold_tool() -> void:
 	var key := ""
 	if _anim == "TreeChopping_Loop":
 		key = "ksurv/tool-axe"
-	elif _anim == "Idle_Rail_Loop" and pose == "fish":
+	elif (_anim == "Idle_Rail_Loop" or _anim.begins_with("Fish_")) and pose == "fish" and _anim != "Fish_Catch":
 		key = "#rod"
+	elif _anim == "Fish_Catch":
+		key = "ksurv/fish"
 	elif _anim == "Sword_Attack":
 		key = "#spear"
 	elif _anim == "Farm_Harvest" and job in ["dig", "dig_clay"]:
@@ -710,26 +858,43 @@ func _hold_tool() -> void:
 	_tool_key = key
 	for c in _hand.get_children():
 		c.queue_free()
+	_held = null
 	if key == "":
 		return
 	var holder := Node3D.new()
 	_hand.add_child(holder)
+	if key == "#rod" or key == "ksurv/fish":
+		holder.top_level = true      # placed by _place_held, in metres
+		_held = holder
 	var s: float = 1.0 / maxf(rig.scale.x, 0.001)
 	if key.begins_with("#"):
 		var mi := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.008 if key == "#rod" else 0.004
-		cm.bottom_radius = 0.016
+		cm.top_radius = 0.009 if key == "#rod" else 0.004
+		cm.bottom_radius = 0.024 if key == "#rod" else 0.016
 		cm.height = 2.2 if key == "#rod" else 1.8
-		cm.radial_segments = 5
+		cm.radial_segments = 6
 		mi.mesh = cm
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color("8a6a3a")
+		m.albedo_color = Color("5a3d1e") if key == "#rod" else Color("8a6a3a")
 		mi.material_override = m
 		mi.position.y = cm.height * 0.38
 		holder.add_child(mi)
-		holder.scale = Vector3.ONE * s
-		holder.rotation = Vector3(deg_to_rad(70.0), 0, 0)
+		if key == "#rod":      # a cord grip at her hand
+			var grip := MeshInstance3D.new()
+			var gm := CylinderMesh.new()
+			gm.top_radius = 0.03
+			gm.bottom_radius = 0.03
+			gm.height = 0.22
+			gm.radial_segments = 6
+			grip.mesh = gm
+			var g := StandardMaterial3D.new()
+			g.albedo_color = Color("c9b07a")
+			grip.material_override = g
+			holder.add_child(grip)
+		else:
+			holder.scale = Vector3.ONE * s
+			holder.rotation = Vector3(deg_to_rad(70.0), 0, 0)
 	else:
 		var path := MODELS + key + ".glb"
 		if ResourceLoader.exists(path):
@@ -737,6 +902,8 @@ func _hold_tool() -> void:
 			var acc := [null]
 			_aabb(t, Transform3D.IDENTITY, acc)
 			var k := 0.8 / maxf(acc[0].size.y, 0.001) if acc[0] != null else 1.0
+			if key == "ksurv/fish" and acc[0] != null:      # the catch, held up: about 35 cm long, in metres
+				k = 0.35 / maxf(maxf(acc[0].size.x, acc[0].size.z), 0.001) / s
 			t.scale = Vector3.ONE * k * s
-			t.position = Vector3(0, -0.2 * s, 0)
+			t.position = Vector3.ZERO if key == "ksurv/fish" else Vector3(0, -0.2 * s, 0)
 			holder.add_child(t)

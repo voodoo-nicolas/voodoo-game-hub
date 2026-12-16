@@ -84,6 +84,20 @@ const LIST := [
 		"lines": ["Drank a whole coconut in one go. Regrets: one."]},
 	{"id": "egg_llorar", "group": "quick", "egg": "emilia", "en": "¡Llorar!", "icon": "😭", "min": 0.15, "energy": 0.0, "mood": 1.5, "pose": "sit", "say": "!@#%&#!",
 		"lines": ["Had a good cry. The sea is salty enough already."]},
+	# more for Heather and Emilia in 3D (owner 2026-12-16: "blonde female called Heather or Emilia, having extra
+	# dialogue/actions"); each has its own clip (Castaway.JOB_ANIM)
+	{"id": "egg_scream", "group": "quick", "egg": "heather", "en": "Scream at the sea", "icon": "😤", "min": 0.1, "energy": 0.0, "mood": 1.5, "pose": "idle", "say": "AAAAAAH!",
+		"lines": ["Screamed at the sea. The sea did not apologise."]},
+	{"id": "egg_pose", "group": "quick", "egg": "heather", "en": "Strike a pose", "icon": "💃", "min": 0.1, "energy": 0.0, "mood": 1.0, "pose": "idle", "say": "Fierce.",
+		"lines": ["Struck a pose for nobody. Nailed it anyway."]},
+	{"id": "egg_sunbathe", "group": "quick", "egg": "heather", "en": "Sunbathe", "icon": "🌞", "min": 0.5, "energy": -1.0, "mood": 2.0, "pose": "sit", "say": "Tan lines, here I come.",
+		"lines": ["Lay in the sun. Turned a nice shade of lobster."]},
+	{"id": "egg_phone", "group": "quick", "egg": "heather", "en": "Call Mum on a shell", "icon": "🐚", "min": 0.15, "energy": 0.0, "mood": 1.0, "pose": "idle", "say": "Mum? MUM?!",
+		"lines": ["Held a shell to my ear and called Mum. Straight to voicemail. It was the sea."]},
+	{"id": "egg_bailar", "group": "quick", "egg": "emilia", "en": "¡Bailar!", "icon": "💃", "min": 0.15, "energy": 0.3, "mood": 1.5, "pose": "idle", "say": "¡Olé!",
+		"lines": ["Danced until the crabs clapped. Probably."]},
+	{"id": "egg_gritar", "group": "quick", "egg": "emilia", "en": "¡Gritar al mar!", "icon": "😤", "min": 0.1, "energy": 0.0, "mood": 1.5, "pose": "idle", "say": "¡AAAAAH!",
+		"lines": ["Screamed at the sea. The sea did not apologise."]},
 	# ---------------------------------------------------------------- longer pastimes
 	{"id": "stargaze", "group": "long", "en": "Stargaze", "icon": "🌌", "min": 45.0, "energy": 2.0, "mood": 8.0, "stand": Vector2(-151, 358), "pose": "sit",
 		"lines": ["Counted stars until I lost count. The Southern Cross points roughly at the south pole.",
