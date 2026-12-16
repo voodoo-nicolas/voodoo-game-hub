@@ -427,6 +427,16 @@ const QUEST_JOURNAL := [
 # ------------------------------------------------------------------ lines (DIALOGUE.md, EN; ES in es.json)
 
 const LINES := {
+	# her own cheers and grumbles (owner 2026-12-16): idle by mood, and now and then when told to do something
+	"idle_happy": ["Woo! Still alive!", "Look at me, thriving.", "Best. Island. Ever.", "Who needs Wi-Fi?"],
+	"idle_elated": ["WOOHOO! I LOVE THIS ROCK!", "I am the queen of this beach!", "Nothing can stop me now!"],
+	"idle_grumpy": ["Sand. In everything. Again.", "My feet hurt. My everything hurts.", "This island has terrible reviews.",
+		"I want a sandwich. A real one."],
+	"idle_miserable": ["Why me? Why THIS island?", "I hate sand. I hate coconuts. I hate the sea.", "Nobody is coming. Nobody."],
+	"cmd_happy": ["On it!", "Sure thing!", "Happy to!"],
+	"cmd_elated": ["YES! Let's GO!", "Best idea ever!", "Watch me!"],
+	"cmd_grumpy": ["Fine. FINE.", "Do it yourself... oh wait.", "Ugh. Okay."],
+	"cmd_miserable": ["Why do I even bother?", "Whatever. Nothing matters.", "Can't a castaway just lie down?"],
 	"wake": ["Another day in paradise. Said no one, ever.", "Oh good, you're back. I was talking to the coconut.",
 		"I've decided the sea owes me money."],
 	"day1": ["Day 1. Still here. Shocking."],
