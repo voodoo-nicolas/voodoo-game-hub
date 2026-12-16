@@ -586,6 +586,7 @@ const STRINGS := {
 		"Skarn, alpha of Ashmaw, wants the valley. This is the last winter of the old fight. Break his line, and bring the valley back.": "Skarn, alfa de Ashmaw, quiere el valle. Es el último invierno de la vieja lucha. Rompe su línea y recupera el valle.",
 		"Skill": "Habilidad",
 		"Skills grow by use: Agility by jumping, Strength by biting and hunting, Speed by sprinting, Sneak by creeping close to prey, Pack by howling, orders and group hunts. The map screen shows their levels.": "Las habilidades crecen con el uso: Agilidad al saltar, Fuerza al morder y cazar, Velocidad al correr, Sigilo al acercarte a las presas sin ser visto, Manada al aullar, cumplir órdenes y cazar en grupo. El mapa muestra sus niveles.",
+		"Skip": "Saltar",
 		"Skull Mode": "Modo Calavera",
 		"Smell the wind. Somewhere on the far slope there is a herd, and you are old enough to be hungry.": "Huele el viento. En alguna parte de la ladera lejana hay una manada, y ya tienes edad para tener hambre.",
 		"Smooth River Stones": "Piedras lisas de río",
