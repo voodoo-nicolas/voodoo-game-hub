@@ -65,7 +65,7 @@ Refusals come back as a `refused` event and show as a banner (None left / Tap a 
 | 1 | First Night | Bone Hill | 2 | 2 (Easy) | 0 | Bone Launcher, Skull Grenade |
 | 2 | Powder and Ribs | Twin Crypts | 3 | 3 (Easy) | 1 | Powder Keg, Rib Rifle, Chain Hook |
 | 3 | Lantern Cliffs | Lantern Cliffs | 3 | 3 (Normal) | 2 | Bone Scatter, Soul Swap |
-| 4 | Ossuary Steps | Ossuary Steps | 3 | 3 (Normal) | 3 | Bone Trap, Bat Wings |
+| 4 | Ossuary Steps | Ossuary Steps | 3 | 3 (Normal, 75 health) | 3 | Bone Trap, Bat Wings |
 | 5 | Drowned Chapel | Drowned Chapel | 3 | 4 (Normal), sea rises from turn 20 | 4 | Shovel, Coffin Plank |
 | 6 | The Bell Tower | Bell Tower | 3 | 3 (Normal, 120 health) | 5 | Soul Seeker |
 | 7 | Raven Moon | Bone Hill | 4 | 4 (Normal) | 6 | Raven Swarm |
@@ -164,6 +164,15 @@ Records' picture is dark.
 ## Dec-2026 audit (2026-12-16, skill game-audit-dec-2026)
 - Pass. Gap fixed: ⚙ Options → Controls → Button opacity (STANDARDS §19a; DEATH's buttons are its own, not the Pad): `ctl_opacity` (prefs), `_add_controls_options` / `_apply_opacity` (◀ ▶ ⤴ ▲ ▼ 🔥, weapon, fuse, tilt, 💬, power bar; ⏸ min 40 %). The older `_add_options` (match settings) stays unused, as the owner moved those to CREATE GAME.
 - Checked: navigation and Landing (flagship carousel on the owner's picture), pause / save / resume, cloud progress, helps (❤ Patch up), music (Music autoload) + library sounds, footer (min_age 7, added 2026-12-14), PC window 1540x720, text 1.4 (contact sheet), EN/ES. No Skull mode by owner decision. Open: the age rating 7 waits for the owner's OK (manifest note); real-phone online play untested.
+
+## Owner playtest 2026-12-16 (after pack v11)
+- CAMPAIGN pop-up on the Landing drew over the Landing menu: now the Landing's buttons hide while it is open and the pop-up sits in their column (`_menu_shown`, `menu_col`); the dim is lighter (0.35).
+- Skeletons started in sealed caves (mission 1 right, mission 2 bottom left; nothing but rockets to get out): `spawn_spots()` takes spots under the open sky first (`_open_sky`: nothing solid straight up to the top of the map, x and x ± 6); covered spots (caves, galleries, under overhangs) only after 2000 tries without enough sky spots. Every spawn on every map moves (seeds give new line-ups). Mission 17's brief no longer says the crews hide in the galleries.
+- Mission card: no box any more (mission 2's ran off the bottom): black words straight over the map on a soft white radial fog (`intro_fog`), new weapons side by side, "▶ Fight! / Tap to start"; tap anywhere, Space or Enter; shrinks to fit a short screen (`_layout_intro`).
+- Walking "shake": the engine moves whole pixels (44 px/s ≈ 0.7 px a frame), so on frames without a pixel the idle pose flashed between walk frames; the view holds the stride 0.15 s (`walk_hold`), keeps it through small step-downs (< 0.2 s in the air) and skips the land clip for a soft landing mid-walk.
+- Easy aim arc: dotted flight path (`engine.aim_path`, view `_draw_arc_dots`, disc texture) for launcher / grenades / seeker, while aiming, when every enemy computer crew is Easy (campaign 1-2, QUICK GAME Easy, CREATE GAME with Easy foes); never online. It shows the charging power, the PC slider's, or the last shot's (0.6 at first).
+- Rib Rifle point blank: hits count against the whole body (`_body_dist`: a stroke 4-20 px over the feet, radius 8.5) and the line starts at the shooter's middle, so a skeleton touching the muzzle is hit.
+- Mission 4 (Ossuary Steps) easier: foes 75 health (was 100).
 
 ## Not built yet (after M4 so far)
 Phone testing (online between real phones above all).

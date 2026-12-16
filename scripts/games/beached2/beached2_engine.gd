@@ -608,7 +608,7 @@ func _weather_tick() -> void:
 	_was_low = low
 	if not weather_auto:
 		return
-	var w := weather_at(t)
+	var w := _story_weather(weather_at(t))
 	if weather == "storm":
 		_storm_tick()
 	if w == weather:
@@ -635,6 +635,21 @@ func _weather_tick() -> void:
 		log_entry("Fog. The horizon has been cancelled.")
 	elif w == "heatwave":
 		log_entry("Heatwave. Even the sand is sweating.")
+
+## The opening's weather (owner 2026-12-16): no storm before the shelter mission; windy while the shelter goes up
+## (the storm holds off until it stands), then a storm while she sleeps in it.
+func _story_weather(w: String) -> String:
+	var sw := str(flags.get("story_wx", ""))
+	if sw == "storm":
+		if t < float(flags.get("story_storm_until", 0.0)):
+			return "storm"
+		flags.erase("story_wx")
+		return w
+	if sw == "brewing":
+		return "wind"
+	if tut >= 0 and w == "storm":
+		return "overcast"
+	return w
 
 ## 0 = lowest, 1 = highest. A full cycle is 12 h 25 min.
 func tide_level(at: float = -1.0) -> float:
@@ -1243,6 +1258,16 @@ func open_bottle() -> String:
 
 # ================================================================ sleep and naps
 
+## The recipe a built thing came from, when it can be taken apart for its materials ({} = it can't). Only the
+## frond bed so far (the opening's shelter roof takes its fronds, owner 2026-12-16).
+func dismantle_recipe(id: String) -> Dictionary:
+	if not id in D.DISMANTLE:
+		return {}
+	for r in D.recipes().values():
+		if str(r.get("out", "")) == id and str(r.get("out_type", "")) == "structure":
+			return r
+	return {}
+
 func bed_available(bed: String) -> bool:
 	match bed:
 		"sand":
@@ -1282,6 +1307,8 @@ func sleep_rate(bed: String, at: float = -1.0) -> float:
 ## How long "Sleep" lasts if started now: through the night to just after sunrise, or by day until
 ## rested (at most DAY_NAP_MAX_H).
 func sleep_hours_for(bed: String) -> float:
+	if tut >= 0 and D.OPENING_SLEEP_H.has(bed):      # the opening's sleeps have set lengths (owner 2026-12-16)
+		return float(D.OPENING_SLEEP_H[bed])
 	var h := hour()
 	if h >= sunset_h() - 1.0 or h < sunrise_h():
 		return (next_hour(sunrise_h() + 0.5) - t) / 3600.0
@@ -1289,7 +1316,7 @@ func sleep_hours_for(bed: String) -> float:
 	return clampf((100.0 - bars.energy) / rate, 0.5, D.DAY_NAP_MAX_H)
 
 func start_sleep(bed: String, hours: float) -> void:
-	sleep = {"kind": "sleep", "bed": bed, "start": t, "until": t + hours * 3600.0}
+	sleep = {"kind": "sleep", "bed": bed, "start": t, "until": t + hours * 3600.0, "story": tut >= 0 and D.OPENING_SLEEP_H.has(bed)}
 	stats["slept:" + bed] = 1
 	stats["slept"] = int(stats.get("slept", 0)) + 1
 	var kinds := 0
@@ -1349,7 +1376,18 @@ func wake() -> void:
 		_:
 			var rb: Dictionary = D.balance().get("rested_buff", {})
 			var bed := str(s.bed)
-			if hrs >= float(rb.get("min_sleep_h", 6)) and D.BED_RANK.find(bed) >= D.BED_RANK.find(str(rb.get("min_bed", "hammock"))):
+			var planned := (float(s.until) - float(s.start)) / 3600.0
+			var full := hrs >= planned - 0.02
+			var story: bool = s.get("story", false)
+			if full:
+				_emit("woke", {"id": bed})      # the opening waits for a whole sleep (waking her early does not count)
+			if story and full and bed == "frond_bed":
+				log_entry("Slept half an hour on the frond bed. Badly.")
+			elif story and full and bed != "frond_bed":      # the opening's hammock / shelter nights count as a real sleep
+				buffs["rested"] = t + D.RESTED_H * 3600.0
+				buffs.erase("sandy")
+				log_entry("Slept %s h on the %s. Rested.", [snappedf(hrs, 0.1), "@" + bed])
+			elif hrs >= float(rb.get("min_sleep_h", 6)) and D.BED_RANK.find(bed) >= D.BED_RANK.find(str(rb.get("min_bed", "hammock"))):
 				buffs["rested"] = t + D.RESTED_H * 3600.0
 				buffs.erase("sandy")
 				say("rested")
@@ -1417,7 +1455,8 @@ func craft_visible(r: Dictionary) -> bool:
 		return false
 	# listed only when everything it needs is in the bag at least once (the amount may still be short);
 	# in the opening only the spark kit and the campfire (owner, 2026-11-09: "give me the stuff as I need it")
-	if tut >= 0 and not str(r.id) in ["spark_kit", "campfire"]:
+	# if tut >= 0 and not str(r.id) in ["spark_kit", "campfire"]:
+	if tut >= 0 and not str(r.id) in opening_crafts():
 		return false
 	for part in recipe_parts(r):
 		if count(str(part[0])) <= 0:
@@ -1627,12 +1666,24 @@ func action_block(kind: String, target: String, extra: Dictionary = {}, self_q =
 		"gather":
 			if float(spots.get(target, 0.0)) < 1.0:
 				return "Nothing left here. Come back later."
+		"look":
+			if not D.LOOKS.has(target):
+				return "Nothing there."
+		"dismantle":
+			if not structures.has(target) or dismantle_recipe(target).is_empty():
+				return "Nothing to take apart."
+			for q in queue:
+				if q.kind == "dismantle" and q.target == target and not is_same(q, self_q):
+					return "Already queued."
 		"shake":
 			if float(palms[target].felled) > 0.0:
 				return "That palm is a stump now."
 		"chop":
 			if not D.PALMS[target].choppable:
 				return "Palms A and B hold the hammock. Not those."
+			for q in queue:      # one palm at a time
+				if q.kind == "chop" and not is_same(q, self_q):
+					return "Already chopping a palm."
 			if float(palms[target].felled) > 0.0:
 				return "That palm is a stump now."
 			if count("stone_axe") <= 0:
@@ -1728,6 +1779,8 @@ func _minutes(kind: String, target: String) -> float:
 func duration_of(kind: String, target: String) -> float:
 	if kind == "nap":       # a nap is a fixed length: the menu said 45 min (low energy x1.5), the nap ran 30 (owner, 2026-11-19)
 		return float(D.balance().get("power_nap", {}).get("minutes", 30)) * 60.0
+	if kind == "craft" and D.recipe(target).has("fixed_min"):      # the frond shelter: an hour, no speed-ups (owner 2026-12-16)
+		return float(D.recipe(target).fixed_min) * 60.0
 	var secs := _minutes(kind, target) * 60.0
 	var le: Dictionary = D.balance().get("low_energy", {})
 	if bars.energy < float(le.get("threshold", 20)):
@@ -1960,6 +2013,17 @@ func _finish(q: Dictionary) -> void:
 		"inspect":
 			say("cave")
 			log_entry("Listened at the big rock. It sounds hollow.")
+		"look":
+			stats["looked:" + tgt] = 1
+			events.append({"type": "say", "text": str(D.LOOKS[tgt].line)})
+			log_entry(str(D.LOOKS[tgt].line))
+			_check_tut()
+		"dismantle":
+			var r := dismantle_recipe(tgt)
+			structures.erase(tgt)
+			give_list(r.get("in", []))
+			log_entry("Took the %s apart.", ["@" + tgt])
+			_emit("dismantled", {"id": tgt})
 
 func fire_fail_chance() -> float:
 	var c := D.FIRE_FAIL_CHANCE * maxf(0.3, 1.0 - float(xp.get("fire", 0)) / 50.0)
@@ -2125,15 +2189,65 @@ func intro_step() -> Dictionary:
 func tut_step() -> Dictionary:
 	if tut < 0 or tut >= D.TUT.size():
 		return {}
-	var out: Dictionary = D.TUT[tut].duplicate()
+	return _step_progress(D.TUT[tut])
+
+## A step with its progress: have / need summed over its reqs.
+func _step_progress(st: Dictionary) -> Dictionary:
+	var out: Dictionary = st.duplicate()
 	var have := 0
 	var need := 0
 	for r in out.get("reqs", []):
-		have += mini(int(stats.get(str(r[0]), 0)), int(r[1]))
+		have += mini(req_have(str(r[0])), int(r[1]))
 		need += int(r[1])
 	out["have"] = have
 	out["need"] = need
 	return out
+
+## How far a step requirement is: a stat counter, or "have:<item>" = how many are in the bag now.
+func req_have(key: String) -> int:
+	if key.begins_with("have:"):
+		return count(key.substr(5))
+	return int(stats.get(key, 0))
+
+## The opening's current main mission: {id, title, steps: [{short, have, need, state}]} (state "done", "now"
+## or "todo"; "Got it" cards are not listed). {} when the opening is off or over.
+func mission() -> Dictionary:
+	if tut < 0 or tut >= D.TUT.size():
+		return {}
+	var mid := str(D.TUT[tut].get("mission", ""))
+	var steps: Array = []
+	for i in D.TUT.size():
+		var st: Dictionary = D.TUT[i]
+		if str(st.get("mission", "")) != mid or st.get("card", false):
+			continue
+		var p := _step_progress(st)
+		p["state"] = "done" if i < tut else ("now" if i == tut else "todo")
+		steps.append(p)
+	return {"id": mid, "title": str(D.MISSIONS.get(mid, {}).get("title", mid)), "steps": steps}
+
+## The opening's look-around spot to visit next ("" = none now).
+func next_look() -> String:
+	var st := tut_step()
+	for r in st.get("reqs", []):
+		var k := str(r[0])
+		if k.begins_with("looked:") and int(stats.get(k, 0)) < 1:
+			return k.substr(7)
+	return ""
+
+## The palms that may be chopped now (owner 2026-12-16: "it shouldnt matter which palm i cut... as long as its
+## not the hammock ones").
+func choppable_palms() -> Array:
+	var out: Array = []
+	for id in D.PALMS:
+		if D.PALMS[id].choppable and float(palms[id].felled) <= 0.0:
+			out.append(id)
+	return out
+
+## Starts the opening story on a new island (the game calls it): the old quest chain waits until it is over.
+func start_opening() -> void:
+	tut = 0
+	quest = ""
+	_step_started(D.TUT[0])
 
 ## How far into the opening we are: true when step `id` was reached (so its HUD part shows).
 func tut_reached(id: String) -> bool:
@@ -2155,19 +2269,74 @@ func _check_tut() -> void:
 	while tut >= 0 and tut < D.TUT.size():
 		var st: Dictionary = D.TUT[tut]
 		for r in st.get("reqs", []):
-			if int(stats.get(str(r[0]), 0)) < int(r[1]):
+			if req_have(str(r[0])) < int(r[1]):
 				return
 		# a step with a card waits for "Got it" (tut:ack counted per step)
 		if st.get("card", false):
 			var k := "tut:ack:" + str(st.id)
 			if int(stats.get(k, 0)) < 1:
 				return
+		if st.has("done_say"):
+			events.append({"type": "say", "text": str(st.done_say)})
+		var was := str(st.get("mission", ""))
 		tut += 1
 		events.append({"type": "tut", "id": st.id})
+		if tut < D.TUT.size():
+			var nx: Dictionary = D.TUT[tut]
+			if str(nx.get("mission", "")) != was:
+				log_entry("Done: %s.", ["~" + str(D.MISSIONS.get(was, {}).get("title", was))])
+				events.append({"type": "mission", "done": was, "next": str(nx.get("mission", ""))})
+			_step_started(nx)
 	if tut >= D.TUT.size():
 		tut = -1
 		events.append({"type": "tut_done"})
-		tap_johnny()      # T01 ("get the day started") is what the opening was
+		_opening_done()
+
+## A step begins: her line, and the story events it brings.
+func _step_started(st: Dictionary) -> void:
+	if st.has("say"):
+		events.append({"type": "say", "text": str(st.say)})
+	for ev in st.get("on", []):
+		match str(ev):
+			"storm_brewing":      # owner 2026-12-16: "(make it windy/cloudy) looks like a storm is coming!"
+				flags["story_wx"] = "brewing"
+				log_entry("The wind is picking up. Dark clouds out at sea.")
+				_weather_tick()
+			"storm":      # the shelter stands: now it may come
+				flags["story_wx"] = "storm"
+				flags["story_storm_until"] = t + D.OPENING_STORM_H * 3600.0
+				_weather_tick()
+			"fire_fuel":      # the fire is still going for the first meal
+				if structures.has("campfire"):
+					var c: Dictionary = structures.campfire
+					c.fuel_until = maxf(float(c.get("fuel_until", 0.0)), t + 2.0 * 3600.0)
+
+## The opening is over: the old quests it covered count as done (their rewards, no journal lines), and the
+## story goes on with the basket (S01).
+func _opening_done() -> void:
+	for id in D.OPENING_COVERS:
+		if id in quests_done:
+			continue
+		quests_done.append(id)
+		var rw: Dictionary = D.quest(id).get("reward", {})
+		for f in rw.get("flags", []):
+			flags[f] = true
+		for k in rw.get("xp", {}):
+			_xp(k, int(rw.xp[k]))
+		var rec: String = str(rw.get("recipe", ""))
+		if rec != "" and not rec in unlocked:
+			unlocked.append(rec)
+	flags["intro_all"] = true
+	quest = "S01"
+	log_entry("A roof, a fire, a hammock and a full belly. I might just survive this.")
+	_complete_if_met()
+
+## Recipes the 🔨 list offers during the opening: those its steps have handed out so far.
+func opening_crafts() -> Array:
+	var out: Array = []
+	for i in mini(tut + 1, D.TUT.size()):
+		out.append_array(D.TUT[i].get("crafts", []))
+	return out
 
 ## "Got it" on a tutorial card.
 func tut_ack() -> void:
@@ -2178,7 +2347,7 @@ func tut_ack() -> void:
 
 func _check_intro() -> void:
 	_check_tut()
-	if flags.get("intro_all", false):
+	if flags.get("intro_all", false) or tut >= 0:      # the opening story replaces the Day 1 checklist
 		return
 	if intro_step().is_empty():
 		flags["intro_all"] = true

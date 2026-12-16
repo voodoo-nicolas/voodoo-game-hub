@@ -210,6 +210,7 @@ var _stumps := {}
 var _debris := {}
 var _props := {}             # structure id -> Node3D
 var _piles := {}             # spot id -> Node3D (its children vanish as the stock runs down)
+var _looks := {}             # the opening's look-around spots (D.LOOKS): a glowing ring, shown only while it is the goal
 var _shore: Node3D
 var _garden_state := ""
 var _garden_extra: Node3D
@@ -334,6 +335,8 @@ func setup(e) -> void:
 		_piles[id] = _group(M.SPOTS.get(id, []), D.SPOTS[id].pos)
 		if id == "bamboo":      # the bamboo clump is solid too (owner 2026-12-15); its stand spot stays clear
 			Solids.add(D.SPOTS[id].pos, BAMBOO_SOLID * U)
+	for id in D.LOOKS:
+		_looks[id] = _look_ring(D.LOOKS[id].pos)
 	_shore = _group(M.SHORE, D.SHORE.pos)
 	castaway = Castaway.new()
 	castaway.world = self
@@ -767,6 +770,28 @@ static func _tint(n: Node, c: Color) -> void:
 				n.set_surface_override_material(s, d)
 	for ch in n.get_children():
 		_tint(ch, c)
+
+## A soft golden ring on the sand: where she should go and look around (the opening, owner 2026-12-16).
+func _look_ring(p: Vector2) -> Node3D:
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.55
+	tm.outer_radius = 0.68
+	tm.rings = 24
+	tm.ring_segments = 4
+	mi.mesh = tm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.82, 0.3, 0.75)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m
+	mi.scale = Vector3(1.0, 0.15, 1.0)
+	n.add_child(mi)
+	n.position = to3(p, 0.05)
+	n.visible = false
+	root.add_child(n)
+	return n
 
 static func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -1390,6 +1415,9 @@ func _targets() -> Array:
 		out.append({"id": "structure:" + str(id), "node": _props[id], "pos": D.CAMP[id].pos})
 	if _shore and _shore.visible:
 		out.append({"id": "shore", "node": _shore, "pos": D.SHORE.pos})
+	for id in _looks:
+		if _looks[id].visible:
+			out.append({"id": "look:" + str(id), "node": _looks[id], "pos": D.LOOKS[id].pos})
 	return out
 
 ## Everything the castaway can use: [{"probe": island spot, "id": text, "rect": a small box round it}].
@@ -1488,6 +1516,10 @@ static func _set_overlay(n: Node, m: Material) -> void:
 		_set_overlay(c, m)
 
 func _update_glows() -> void:
+	for id in _looks:
+		_looks[id].visible = ("look:" + str(id)) in mark_ids
+		if _looks[id].visible:
+			_looks[id].rotation.y = _t * 0.8
 	var want := {}
 	for id in mark_ids:
 		var n := _node_of(str(id))

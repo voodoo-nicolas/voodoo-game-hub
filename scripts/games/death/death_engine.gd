@@ -303,6 +303,12 @@ func _full_ammo() -> Dictionary:
 func unit() -> Dictionary:
 	return units[active] if active >= 0 and active < units.size() else {}
 
+## How far p is from a skeleton's body: a stroke from 4 px over the feet to 20 px over them (the skull).
+func _body_dist(p: Vector2, u: Dictionary) -> float:
+	var f: Vector2 = u["pos"]
+	var y := clampf(p.y, f.y - 20.0, f.y - 4.0)
+	return p.distance_to(Vector2(f.x, y))
+
 func centre(u: Dictionary) -> Vector2:
 	return u["pos"] + Vector2(0, -UNIT_C)
 
@@ -566,18 +572,21 @@ var fired_rifle_once := false
 func _rifle_shot(u: Dictionary, w: Dictionary) -> void:
 	var d := aim_dir(u)
 	var from := muzzle(u)
-	var p := from
+	var p := centre(u)
 	var hit_u := -1
-	var dist := 0.0
+	var dist := -16.0   # (from the shooter's middle: a skeleton pressed against the muzzle is hit too)
+	# Owner 2026-12-16 "rib rifle didn't hit the person at point blank range": only a 7 px circle round the
+	# middle of a skeleton counted, and the line (aimed 20° up by default) passed over it at close range.
+	# Now the whole body counts: a stroke from the shins to the skull (_body_dist).
 	while dist < w["range"]:
 		p += d * 3.0
 		dist += 3.0
-		if terrain.is_solid(p.x, p.y) or p.y > water_y:
+		if dist > 0.0 and (terrain.is_solid(p.x, p.y) or p.y > water_y):
 			break
 		for i in units.size():
 			if i == active or not units[i]["alive"]:
 				continue
-			if p.distance_to(centre(units[i])) < UNIT_R + 1.5:
+			if _body_dist(p, units[i]) < UNIT_R + 1.5:
 				hit_u = i
 				break
 		if hit_u >= 0:
@@ -1283,6 +1292,34 @@ func predict(w: String, from: Vector2, vel: Vector2, fuse_s: float, owner: int, 
 			return p.get("hit")
 		t += 1.0 / 24.0
 	return p["pos"]
+
+## The flight of the active skeleton's shot at this power, as points (the Easy aim arc, owner 2026-12-16:
+## "on easy add a projectile arc"); empty for weapons that don't fly. Ends where it would burst, or after max_t.
+func aim_path(power: float, max_t: float = 1.8) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	if active < 0 or active >= units.size():
+		return pts
+	var w: Dictionary = WEAPONS[weapon]
+	var kind: String = w["kind"]
+	if not kind in ["rocket", "grenade", "seeker"]:
+		return pts
+	var u := unit()
+	var p := {"kind": kind, "w": weapon, "pos": muzzle(u), "vel": aim_dir(u) * launch_speed(weapon, power),
+			"fuse": float(fuse), "owner": active, "age": 0.0, "rest": false, "target": target}
+	pts.append(p["pos"])
+	var t := 0.0
+	while t < max_t:
+		var go := _step_projectile(p, 1.0 / 30.0, false)
+		t += 1.0 / 30.0
+		if not go:
+			var h = p.get("hit")   # (null when it left the map)
+			if h is Vector2:
+				pts.append(h)
+			break
+		pts.append(p["pos"])
+		if bool(p["rest"]):
+			break
+	return pts
 
 # -- save / resume ----------------------------------------------------------
 func to_dict() -> Dictionary:
