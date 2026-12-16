@@ -1,6 +1,6 @@
 # Next app release: what goes in (started 2026-12-15, owner: "collect stuff to do for the app release")
 
-Last release: **0.50.0 (build 73)**, 2026-12-15 (`a21fb9d1`, shared systems audit). This file gathers everything that needs the
+Last release: **0.51.0 (build 74)**, 2026-12-15 (gamepad). This file gathers everything that needs the
 next APK (shared code in `scripts/common/`, `scripts/hub/`, `scripts/account/`, `project.godot`, hub art in `media/hub/`)
 so it ships as ONE release. Packs need no app release; don't list them here.
 Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per item: what, where it is (branch / commit), state.
