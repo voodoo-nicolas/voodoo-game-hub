@@ -13,6 +13,9 @@ const PipeEngine = preload("res://scripts/games/pipe_flow/pipe_flow_engine.gd")
 const WireSfx = preload("res://scripts/games/pipe_flow/pipe_flow_sfx.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/pipe_flow/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-15 audit): a wire turning clicks; the electric sounds stay WireSfx.
+const LIB_SOUNDS := {"turn": "rpg/metal_click"}
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/pipe_flow/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
@@ -324,6 +327,8 @@ func _start_level(lvl: int) -> void:
 	SaveUtil.delete(SAVE_PATH)
 	_close_map()
 	_begin("campaign", lvl, PipeEngine.seed_for(lvl))
+	if info and info.has_method("level_start"):  # [2026-12-15 audit] STANDARDS §6b: fails per level decide the win show
+		info.level_start(lvl)
 
 func _start_daily() -> void:
 	SaveUtil.delete(SAVE_PATH)
@@ -933,6 +938,9 @@ func _close_map() -> void:
 # ---------- sound and sparks ----------
 
 func _play(sound: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], volume_db - 4.0, "game", pitch)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s and s.has_method("play_stream"):
 		s.play_stream(WireSfx.stream(sound), volume_db, pitch, "game")

@@ -5,6 +5,9 @@ const MenuStyles = preload("res://scripts/games/g2048/menu_styles.gd")
 const G2048Engine = preload("res://scripts/games/g2048/g2048_engine.gd")
 const HomeKit = preload("res://scripts/games/g2048/home_kit.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/g2048/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-15 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"slide": "impact/generic_light", "merge": "impact/glass_light"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const Ui = preload("res://scripts/common/ui.gd")
@@ -467,7 +470,7 @@ const TITLE_FOR_HOME := preload("res://scripts/games/g2048/g2048_help.gd").TITLE
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S2 Center Ring, own title font + colours.
-		"landing": "ring",
+		"landing": "diamond",  # S18 Diamond Tree (2026-12-15 audit): was "ring", the same as Nine Men's Morris
 		"landing_style": MenuStyles,
 		"title_font": "res://games/g2048/title.ttf",
 		"title_colors": [Color("ffb347"), Color("ff6b5a"), Color("ffe36b")],
@@ -511,6 +514,9 @@ func _resume_saved() -> void:
 		_start_new_game()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

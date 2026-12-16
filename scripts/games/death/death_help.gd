@@ -40,9 +40,9 @@ const TIPS := [
 	"Weapons with a number run out: keep the Raven Swarm for a crew bunched together.",
 ]
 const STATS := ["Wins", "Losses", "Draws", "Best streak", "Missions won", "Mission stars", "Flawless missions",
-		"Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Skeletons buried", "2-player games"]
+		"Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Skeletons buried", "2-player games", "Wins (Insane)"]   # (Insane: quick games, 2026-12-15)
 const NO_TIER_BADGES := ["Wins (Easy)", "Wins (Normal)", "2-player games", "Missions won", "Mission stars", "Flawless missions",
-		"Losses"]   # M4: no "10 losses" badge either, to stay under the 1000-point cap with missions 13-15
+		"Losses", "Wins (Insane)"]   # (Insane: no tier badges either, the 1000-point cap)   # M4: no "10 losses" badge either, to stay under the 1000-point cap with missions 13-15
 const ACHIEVEMENTS := [
 	{"id": "m1", "icon": "💀", "title": "First Night", "desc": "Win your first mission", "key": "Missions won", "at": 1},
 	{"id": "m6", "icon": "🕯", "title": "Halfway to Dawn", "desc": "Win 6 missions", "key": "Missions won", "at": 6},
