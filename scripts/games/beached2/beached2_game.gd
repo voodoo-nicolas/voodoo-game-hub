@@ -434,6 +434,8 @@ func _start_play() -> void:
 	add_child(world)
 	move_child(world, 0)
 	world.setup(engine)
+	if world.castaway:
+		world.castaway.mood_line.connect(_on_mood_line)
 	_crabs = preload("res://scripts/games/beached2/beached2_crabs.gd").new()
 	_crabs.engine = engine
 	_crabs.world = world
@@ -663,8 +665,9 @@ func _pad_process(dt: float) -> void:
 	# she walks; Shift held runs (owner 2026-12-15: "make sure she walks using the joystick, clicking the sand, or using WASD")
 	var fast := Input.is_key_pressed(KEY_SHIFT)
 	c.run = fast
-	c.crouching = false
-	var pace: float = Castaway.RUN_SPEED if fast else Castaway.WALK_SPEED
+	if fast:
+		c.crouching = false      # running stands her up; crouched she crawls (owner 2026-12-16: "walk and crouch no")
+	var pace: float = Castaway.CRAWL_SPEED if c.crouching else (Castaway.RUN_SPEED if fast else Castaway.WALK_SPEED)
 	var step := v.limit_length(1.0) * pace * dt
 	var np: Vector2 = World.Solids.push_out(c.position + step)      # palms, trees and rocks slide her round them
 	if not World.walkable(np):      # Beached 2: free walking on the whole beach; at its edge she slides along it
@@ -1275,6 +1278,25 @@ func _walk_to(p: Vector2) -> void:
 	_last_tap_at = p
 	world.castaway.walk_to(World.walk_point(p), fast)
 
+## Sometimes she reacts to being told what to do, more often the happier or unhappier she is (owner 2026-12-16:
+## "do that when she recieves a command too, sometimes. more on extreme emotions").
+func _react_to_command() -> void:
+	var m: float = engine.mood
+	var chance := 0.5 if (m >= 85.0 or m <= 15.0) else (0.15 if (m >= 65.0 or m <= 30.0) else 0.04)
+	if randf() >= chance or not engine.sleep.is_empty():
+		return
+	var happy := m >= 50.0
+	world.castaway.react("cheer" if happy else "complain", 1.8 if happy else 2.4)
+	var cat := ("cmd_elated" if m >= 85.0 else "cmd_happy") if happy else ("cmd_miserable" if m <= 15.0 else "cmd_grumpy")
+	_on_mood_line(cat)
+
+## A line from D.LINES in her bubble (her own cheers and grumbles).
+func _on_mood_line(cat: String) -> void:
+	var lines: Array = D.LINES.get(cat, [])
+	if lines.is_empty() or _bubble_queue.size() >= 2:
+		return
+	_bubble_queue.append(lines[randi() % lines.size()])
+
 ## Queues an action, or says why not.
 func _try(kind: String, target: String, extra: Dictionary = {}) -> void:
 	_close_popup()
@@ -1282,6 +1304,9 @@ func _try(kind: String, target: String, extra: Dictionary = {}) -> void:
 	if why != "":
 		_show_toast(_why(why))
 		_sfx("invalid")
+	elif world and world.castaway:
+		world.castaway.crouching = false
+		_react_to_command()
 	_handle_events(engine.pop_events())
 	after_change()
 

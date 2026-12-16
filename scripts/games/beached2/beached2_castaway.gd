@@ -51,10 +51,13 @@ const MIX_OF := {"Idle_Loop": ["Idle", "Breathing_Idle", "Idle", "Breathing_Idle
 	# making things with her hands (owner 2026-12-15: "making a spark kit, she just kneels"): rubbing, working a lid,
 	# turning it over in her hands; never the kneel-and-pull clips
 	"Craft_Hands": ["Opening_A_Lid", "Pick_Fruit", "Opening_A_Lid", "Thinking"],
-	"Jump": ["Jumping"], "Crouch_Hold": ["Pull_Plant"]}      # A jump, B crouch (owner 2026-12-15)
+	"Jump": ["Jumping"], "Crouch_Hold": ["Pull_Plant"],      # A jump, B crouch (owner 2026-12-15)
+	# owner 2026-12-16: crouched she moves on all fours; idle in a good mood she claps and cheers, in a bad one complains
+	"Crawl": ["Crawling"], "Clap": ["Standing_Clap"], "Cheer": ["Excited", "Victory_Idle", "Excited"],
+	"Complain": ["Standing_Arguing", "Rejected", "Golf_Bad_Shot", "Standing_Arguing", "Defeated"]}
 ## Clips made for sitting on a chair (owner 2026-12-15: she sat on thin air): never used on the beach.
 ## Sitting_Rubbing_Arm, Sitting_Clap, Sitting_Angry. Sitting_Idle is sitting on the ground and is fine.
-const MIX_LOOPS := ["Walking", "Running", "Swimming", "Treading_Water", "Floating", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
+const MIX_LOOPS := ["Crawling", "Walking", "Running", "Swimming", "Treading_Water", "Floating", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
 const MIX_HOLD := ["Dying", "Falling_Flat_Impact", "Jumping"]      # these end on the ground and stay there
 const MIX_LOW := ["Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap", "Sitting_Angry", "Pull_Plant", "Dig_And_Plant_Seeds", "Start_Plank"]
 const ANIMS := "res://games/beached2/anims/ual.res"
@@ -87,7 +90,7 @@ const POSE_ANIM := {"idle": "Idle_Loop", "walk": "Walk_Loop", "run": "Jog_Fwd_Lo
 	"sleep": "@lie", "hammock": "@lie", "collapse": "Death01", "fish": "Idle_Rail_Loop", "chop": "TreeChopping_Loop",
 	"work": "Fixing_Kneeling", "craft": "Fixing_Kneeling", "eat": "Consume", "drink": "Consume", "shrug": "Idle_No_Loop",
 	"wave": "Idle_Rail_Call", "facepalm": "Hit_Head", "sulk": "Idle_FoldArms_Loop",
-	"dance": "Dance_Loop", "exercise": "Exercise"}      # idle fidgets of the Mixamo castaway (owner, 2026-12-14)
+	"dance": "Dance_Loop", "exercise": "Exercise", "clap": "Clap", "cheer": "Cheer", "complain": "Complain"}      # idle fidgets of the Mixamo castaway (owner, 2026-12-14)
 ## ... and for a running job (action kind or pastime id), which wins over the pose.
 const JOB_ANIM := {"gather": "PickUp_Table", "haul": "Push_Loop", "shake": "Push_Loop", "shore": "PickUp_Table",
 	"seawater": "PickUp_Table", "empty_trap": "PickUp_Table", "plant": "Farm_PlantSeed", "harvest": "Farm_Harvest",
@@ -114,6 +117,10 @@ const RUN_ABOVE := 150.0       # (retired 2026-12-15: the run clip follows `run`
 const CROUCH_FROM := 0.6       # the Pull_Plant clip from here (she squats down)...
 const CROUCH_AT := 1.6         # ...and holds here, hips at half height
 const JUMP_SECS := 1.45        # the Jumping clip (1.9 s) played a little quicker
+const JUMP_MOVING_SECS := 0.75 # on the move: from take-off (JUMP_TAKEOFF in the clip) to landing, no wind-up
+const JUMP_TAKEOFF := 0.42
+const JUMP_LIFT := 0.3         # metres she leaves the ground on the move (the clip's own hips do the rest)
+const CRAWL_SPEED := 45.0      # on all fours (B held down and moving)
 
 var world                  # beached2_world.gd (set before _ready)
 var look := "male1"
@@ -131,6 +138,12 @@ var walking := false
 var run := false
 var crouching := false     # B: down on her heels until B again or she moves
 var _jump_until := 0.0
+var _jump_from := 0.0
+var _jump_moving := false
+var _react := ""           # a reaction to a command (cheer / complain): she does it before setting off
+var _react_until := 0.0
+## She cheers or grumbles by herself (cat = a D.LINES key): the game shows a line in her bubble.
+signal mood_line(cat: String)
 var mood := 60.0
 var job := ""
 var rig: Node3D
@@ -411,7 +424,8 @@ func play_once(p: String, secs := 1.6) -> void:
 
 func walk_to(p: Vector2, fast := false) -> void:
 	run = fast
-	crouching = false
+	if fast:
+		crouching = false      # running stands her up; a plain walk keeps her crawling (owner 2026-12-16)
 	target = Solids.outside(p, position)      # never into a palm or a rock (owner 2026-12-15)
 	_stuck_d = INF
 	_stuck_t = 0.0
@@ -424,12 +438,22 @@ func jump() -> bool:
 	if _t < _jump_until or _swimming() or pose in ["sleep", "hammock", "collapse"]:
 		return false
 	crouching = false
-	_jump_until = _t + JUMP_SECS
+	# on the move she jumps as she goes, from take-off, a little off the ground (owner 2026-12-16: "walk and jump no")
+	_jump_moving = walking or pose == "walk" or _moving
+	_jump_from = _t
+	_jump_until = _t + (JUMP_MOVING_SECS if _jump_moving else JUMP_SECS)
+	_anim = ""      # start the clip again even if the last jump just ended
 	return true
+
+## A reaction before she does what she was told: "cheer" or "complain", `secs` long, standing where she is.
+func react(kind: String, secs := 1.8) -> void:
+	_react = kind
+	_react_until = _t + secs
+	_fidget = ""
 
 ## B: crouch down, or stand up again. False when she can't.
 func toggle_crouch() -> bool:
-	if _swimming() or pose in ["sleep", "hammock", "collapse"] or walking:
+	if _swimming() or pose in ["sleep", "hammock", "collapse"]:
 		return false
 	crouching = not crouching
 	return true
@@ -450,6 +474,8 @@ func spot3() -> Vector3:
 
 ## Which pose word is showing now (Beached's name for it).
 func current_pose() -> String:
+	if _react != "" and _t < _react_until:
+		return _react
 	if _once != "" and _t < _once_until and not walking and pose in ["idle", "work"]:
 		return _once
 	if walking or pose == "walk":
@@ -477,7 +503,9 @@ func _process(dt: float) -> void:
 	_t += dt
 	if walking:
 		var to := target - position
-		var step := (RUN_SPEED if run else WALK_SPEED) * dt
+		var step := (CRAWL_SPEED if crouching else (RUN_SPEED if run else WALK_SPEED)) * dt
+		if _t < _react_until:
+			step = 0.0      # she says her piece first
 		if to.length() <= step:
 			position = target
 			walking = false
@@ -508,15 +536,30 @@ func _process(dt: float) -> void:
 	if pose == "idle" and not walking:
 		if _fidget == "" and _t > _next_fidget:
 			var pool := ["shrug", "facepalm", "sit", "idle"] if mood >= 35.0 else ["sulk", "facepalm", "sit"]
-			if _mix:      # left alone she finds something to do: a dance, a stretch, a wave at nobody
-				pool = ["dance", "dance", "wave", "exercise", "sit", "shrug", "idle"] if mood >= 35.0 else ["sulk", "sulk", "shrug", "facepalm", "sit"]
+			if _mix:      # left alone she finds something to do (owner 2026-12-16: "in good mood: do random things...
+				# dance...wave, clap.. yell... excersize; in a bad mood: complain"; more so at the extremes)
+				if mood >= 80.0:
+					pool = ["dance", "dance", "cheer", "cheer", "clap", "wave", "exercise"]
+				elif mood >= 45.0:
+					pool = ["dance", "wave", "clap", "cheer", "exercise", "sit", "idle"]
+				elif mood >= 20.0:
+					pool = ["complain", "complain", "sulk", "shrug", "facepalm", "sit"]
+				else:
+					pool = ["complain", "complain", "complain", "sulk", "facepalm"]
 			_fidget = pool[randi() % pool.size()]
+			if _fidget == "cheer" or (_fidget in ["dance", "clap"] and randf() < 0.3):
+				mood_line.emit("idle_happy" if mood < 80.0 else "idle_elated")
+			elif _fidget == "complain" or (_fidget == "sulk" and randf() < 0.4):
+				mood_line.emit("idle_grumpy" if mood >= 20.0 else "idle_miserable")
 			_fidget_until = _t + (6.0 if _fidget in ["sit", "sulk"] else 2.2)
 			if _mix:
-				_fidget_until = _t + {"dance": 9.0, "exercise": 4.5, "wave": 5.0, "sit": 9.0, "sulk": 6.5, "shrug": 4.5, "facepalm": 3.0}.get(_fidget, 2.2)
+				_fidget_until = _t + {"dance": 9.0, "exercise": 4.5, "wave": 5.0, "sit": 9.0, "sulk": 6.5, "shrug": 4.5, "facepalm": 3.0,
+					"clap": 4.0, "cheer": 3.5, "complain": 5.0}.get(_fidget, 2.2)
 		elif _fidget != "" and _t > _fidget_until:
 			_fidget = ""
-			_next_fidget = _t + randf_range(8.0, 16.0)
+			# the further from calm, the busier she is (very happy or very unhappy: half the wait)
+			var calm := 1.0 - absf(mood - 50.0) / 100.0
+			_next_fidget = _t + randf_range(8.0, 16.0) * calm
 	else:
 		_fidget = ""
 		_next_fidget = _t + randf_range(8.0, 16.0)
@@ -551,6 +594,9 @@ func _place() -> void:
 			at.y = sea - 0.42
 			_want_yaw = atan2(cos(lap) * 2.2, -sin(lap) * 1.2)
 		at.y += sin(_t * 1.7) * 0.04      # the swell
+	if _jump_moving and _t < _jump_until:      # an arc off the ground for a jump on the move
+		var f := clampf((_t - _jump_from) / JUMP_MOVING_SECS, 0.0, 1.0)
+		at.y += JUMP_LIFT * 4.0 * f * (1.0 - f)
 	rig.position = at
 	rig.rotation.y = _yaw
 
@@ -569,6 +615,8 @@ func _wanted_anim() -> String:
 		return "Jump"
 	var cp := current_pose()
 	if cp == "walk":
+		if crouching:
+			return "Crawl"
 		return "Jog_Fwd_Loop" if run else "Walk_Loop"
 	if crouching and cp in ["idle", "shrug", "facepalm", "sit", "sulk", "dance", "wave", "exercise"]:
 		return "Crouch_Hold"
@@ -588,6 +636,8 @@ func _animate() -> void:
 		_anim = want
 		if _mix:
 			_mix_play(want, 0.12 if want == "Jump" else 0.25)
+			if want == "Jump" and _jump_moving and _ap.is_playing():
+				_ap.seek(JUMP_TAKEOFF, true)
 			if want == "Crouch_Hold" and _ap.is_playing():      # the dig clip from just before she is down: held there
 				_ap.seek(CROUCH_FROM, true)
 		elif _toon:
@@ -609,7 +659,14 @@ func _animate() -> void:
 			_ap.play("Idle_Loop", 0.22)
 		_hold_tool()
 	if _anim == "Jump":
-		_ap.speed_scale = 1.9 / JUMP_SECS if _mix else 1.0
+		if not _mix:
+			_ap.speed_scale = 1.0
+		elif _jump_moving:
+			_ap.speed_scale = (1.3 - JUMP_TAKEOFF) / JUMP_MOVING_SECS      # take-off to landing in JUMP_MOVING_SECS
+		else:
+			_ap.speed_scale = 1.9 / JUMP_SECS
+	elif _anim == "Crawl":
+		_ap.speed_scale = clampf(_speed / CRAWL_SPEED, 0.5, 1.4)
 	elif _anim == "Crouch_Hold":
 		_ap.speed_scale = 1.0
 		if _mix and _ap.is_playing() and _ap.current_animation_position >= CROUCH_AT:
