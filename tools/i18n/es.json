@@ -532,7 +532,7 @@
  "Cambiar un pañal": null,
  "Camel": null,
  "Camello": null,
- "Camera": null,
+ "Camera": "Cámara",
  "Can't play? Tap the deck to draw until you can. If the deck is empty too, you pass.": "¿No puedes jugar? Toca el mazo para robar hasta que puedas. Si el mazo también está vacío, pasas.",
  "Cancel": "Cancelar",
  "Candle": null,
@@ -16080,5 +16080,9 @@
  "Walk to the water's edge under the arrow and press X, or tap the water. The fishing pole does the rest.": "Camina hasta la orilla bajo la flecha y pulsa X, o toca el agua. La caña hace el resto.",
  "CROUCH": "AGACHARSE",
  "CRAFT": "FABRICAR",
- "Nothing to craft with yet. Gather first.": "Aún no tienes con qué fabricar. Recoge cosas primero."
+ "Nothing to craft with yet. Gather first.": "Aún no tienes con qué fabricar. Recoge cosas primero.",
+ "Turning": "Giro",
+ "Gentle": "Suave",
+ "Brisk": "Ágil",
+ "Instant": "Al instante"
 }

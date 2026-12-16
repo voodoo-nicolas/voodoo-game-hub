@@ -76,7 +76,7 @@ static, one has a single animation (the pack needs walk / gallop / idle / attack
 (Intel UHD 600) old world 5-8 fps, look pass 6-14 fps, with the air 9-13 fps. Not phone-tested.
 
 ## Not built
-Skull mode skin, cloud save, the browser description (`hub.py todo wolf_pack`). A wolf-themed command wheel
+Cloud save, the browser description (`hub.py todo wolf_pack`; no Skull mode: owner). A wolf-themed command wheel
 and result screen (still the plain kit look). Sable's real tracks (the prints are laid along the route, not
 where she actually stepped).
 New huntable species (the library also has Horse, Cow, Donkey, Alpaca, Husky, Shiba), birds, swimming /
@@ -189,3 +189,12 @@ by it, not removed).
   labels on a computer.
 
 - **Landing (owner, later the same day)**: only "Start new world" (asks before erasing a saved world) and the kit's Resume line (`save_path` = `WORLD_PATH`), plus Options. Campaign and Quick Mission keep their code but have no Landing line; the key labels left the play screen (Options -> Controls lists them); health mends 1 per `HEAL_EVERY` 5 s while hunger and thirst are over half.
+
+## Turning (2026-12-15, owner: "the animal turns a lot, then the camera turns to catch up")
+- Cause: in the Behind view the stick is read from the camera, so a sideways push snapped the wolf 90°, the camera
+  swung after it, and the same push then pointed further round: a spiral.
+- Now `game._turn_limit` turns the wolf toward the push at most `TURNS[turn_i]` °/s (Gentle 75, Medium 115 = default,
+  Brisk 170, Instant = the old snap), x `TURN_STILL` 1.8 when standing; pushed straight back it keeps the side it
+  started on. ⚙ Options -> "Turning", saved with view / zoom in `user://wolf_pack_view.json` (`turn`). The High view
+  (north up) is not limited. Camera follow 3.0 (was 2.2) so it lags less.
+- No Skull mode for this game (owner 2026-12-15): `hub.py` `NO_SKULL_MODE`.
