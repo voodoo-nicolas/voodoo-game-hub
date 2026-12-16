@@ -161,5 +161,9 @@ Records' picture is dark.
 - Campaign missions 18-23 on the new maps, each with its sky: 18 The Old Cemetery (night), 19 Witch's Brew (gloom, thick fog, sea from 16), 20 The Witch Doctor (dusk, two rival crews, break both fossil skulls), 21 Cathedral Ruins (dusk, protect the Abbot), 22 Castle Ruins (gloom, win within 10 turns), 23 The Sunken Temple (night, thick fog, sea from 14, two crews). 23 missions / 69 stars; no new badge (975 of 1000 points).
 - Tests: `test_death_rules.gd` (sky / fog kept, saved, old saves, same seed same sky, sky doesn't move spawns, all skies turn up, every new map: 16 skeletons placed, none in the sea, two skulls, lights on ground), `test_death.gd -- missions=18-23`.
 
+## Dec-2026 audit (2026-12-16, skill game-audit-dec-2026)
+- Pass. Gap fixed: ⚙ Options → Controls → Button opacity (STANDARDS §19a; DEATH's buttons are its own, not the Pad): `ctl_opacity` (prefs), `_add_controls_options` / `_apply_opacity` (◀ ▶ ⤴ ▲ ▼ 🔥, weapon, fuse, tilt, 💬, power bar; ⏸ min 40 %). The older `_add_options` (match settings) stays unused, as the owner moved those to CREATE GAME.
+- Checked: navigation and Landing (flagship carousel on the owner's picture), pause / save / resume, cloud progress, helps (❤ Patch up), music (Music autoload) + library sounds, footer (min_age 7, added 2026-12-14), PC window 1540x720, text 1.4 (contact sheet), EN/ES. No Skull mode by owner decision. Open: the age rating 7 waits for the owner's OK (manifest note); real-phone online play untested.
+
 ## Not built yet (after M4 so far)
 Phone testing (online between real phones above all).
