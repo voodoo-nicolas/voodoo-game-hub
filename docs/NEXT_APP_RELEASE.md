@@ -7,15 +7,11 @@ Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
-- **Gamepad (Xbox / XInput) in every game** (STANDARDS §19e): Pad games get sticks + buttons, every other screen a pointer.
-  Branch `claude/xbox-gamepad` (79d900c3). Headless tests pass; **owner testing on PC 2026-12-15** with a real controller.
+- (nothing yet)
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)
 - **Trial days fallback 7 -> 15 + refreshed legal text** (`game_info.gd`, `legal_text.gd`): branch `claude/cranky-pare-9f3355`
-  (PR that also holds `grant_one_year_free.sql`, not run). Check the legal text against master's before merging.
-- **Red Mist hub tile / preview art**: master already has `media/hub/game_art/red_mist/`; the game code is on `red-mist/look`
-  (memory says the art needed that branch: re-check before release, may already be done).
-- **Neon Blast browser description in Spanish** (`scripts/common/strings_es.gd`, +2 lines): branch `neon-blast-audit`.
+  (PR that also holds `grant_one_year_free.sql`, not run). Check the legal text against master's before merging. Left out of 0.51.0.
 
 ## To check before releasing
 - `python tools/hub.py check` green (2026-12-15 it has 2 errors already on master: hub rating 16+ note; `beached2/models/mix/mixamo.res`
@@ -27,4 +23,5 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
 - Gamepad extras: on-screen A/B button pictures, rumble, right-stick camera for 3D games without the Pad, 2-player local with two controllers.
 
 ## Shipped
-- (nothing yet since 0.50.0)
+- **0.51.0 (build 74), 2026-12-15**: gamepad (Xbox / XInput) in every game (STANDARDS §19e; branch `claude/xbox-gamepad`).
+  Checked before release and already on master: Neon Blast ES browser strings, Red Mist hub art.
