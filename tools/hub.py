@@ -733,6 +733,7 @@ NO_CLOUD_SAVE = {
 # Games that ship no Skull mode, with the owner's reason (STANDARDS §9): `todo` stops asking for one.
 NO_SKULL_MODE = {
     "death": "owner 2026-12-15: \"skull mode is not necessary. its all skull mode!\" (skeleton crews, skulls everywhere)",
+    "wolf_pack": "owner 2026-12-15: \"NO SKULL MODE FOR THIS GAME\" (Stonewater: a natural 3D wolf world)",
 }
 
 NO_HELPS = {

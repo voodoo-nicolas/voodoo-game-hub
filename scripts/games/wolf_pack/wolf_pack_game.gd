@@ -152,6 +152,14 @@ const ZOOMS := [0.7, 0.85, 1.0, 1.25, 1.55]
 const VIEW_PATH := "user://wolf_pack_view.json"
 var view_i: int = 0
 var zoom_i: int = 2
+## Turning (owner 2026-12-15: "when i touch left or right, the animal turns a lot, then the camera turns to
+## catch up"): in the Behind view the stick is read from the camera, so a sideways push snapped the wolf
+## sideways, the camera swung after it and the push pointed further round again. Now the wolf turns toward
+## the push at most this many degrees a second (0 = at once, the old way); picked in Options.
+const TURNS := [["Gentle", 75.0], ["Medium", 115.0], ["Brisk", 170.0], ["Instant", 0.0]]
+const TURN_STILL := 1.8   # standing, a wolf pivots this much quicker
+var turn_i: int = 1
+var _turn_sign: float = 0.0
 var tilt: float = 1.0
 var view_btn: Button
 var zoom_btn: Button
@@ -300,6 +308,11 @@ func _add_options(body: Control) -> void:
 	for z in ZOOMS:
 		zn.append("%d%%" % int(float(z) * 100.0))
 	body.add_child(home.choice_row(zn, zoom_i, _pick_zoom))
+	body.add_child(home.section("Turning"))
+	var tn: Array = []
+	for t in TURNS:
+		tn.append(t[0])
+	body.add_child(home.choice_row(tn, turn_i, _pick_turn))
 	body.add_child(home.section("Controls"))
 	var cl := _label(tr("Move: W A S D\nBite / Jump: Space\nSprint: Shift\nSense: E\nHowl: Q (hold for orders)\nSneak: C\nMap: M or Tab\nCamera: V     Zoom: Z") if _desktop() else tr("Move with the stick. The round buttons are Bite / Jump, Sprint, Sense and Howl (hold Howl for orders). Tap the compass for the map."), 18, Color(0.9, 0.92, 0.96))
 	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -314,15 +327,20 @@ func _pick_zoom(i: int) -> void:
 	zoom_i = clampi(i, 0, ZOOMS.size() - 1)
 	_view_save()
 
+func _pick_turn(i: int) -> void:
+	turn_i = clampi(i, 0, TURNS.size() - 1)
+	_view_save()
+
 func _view_load() -> void:
 	var d = SaveUtil.read(VIEW_PATH)
 	if d is Dictionary:
 		view_i = clampi(int(d.get("view", 0)), 0, VIEWS.size() - 1)
 		zoom_i = clampi(int(d.get("zoom", 2)), 0, ZOOMS.size() - 1)
+		turn_i = clampi(int(d.get("turn", 1)), 0, TURNS.size() - 1)
 	tilt = float(VIEWS[view_i][1])
 
 func _view_save() -> void:
-	SaveUtil.write(VIEW_PATH, {"view": view_i, "zoom": zoom_i})
+	SaveUtil.write(VIEW_PATH, {"view": view_i, "zoom": zoom_i, "turn": turn_i})
 
 func _cycle_view() -> void:
 	view_i = (view_i + 1) % VIEWS.size()
@@ -1000,7 +1018,7 @@ func _pad_down(id: String) -> bool:
 		return pc_box.visible and (pc_keys[id] as Button).is_pressed()
 	return touch_pad != null and touch_pad.visible and touch_pad.is_down(id)
 
-func _inputs() -> Dictionary:
+func _inputs(delta: float = 0.0) -> Dictionary:
 	var mv := Vector2(float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
 	var sprint := Input.is_key_pressed(KEY_SHIFT)
@@ -1017,9 +1035,29 @@ func _inputs() -> Dictionary:
 		# Behind the hero: up on the stick = where the camera looks.
 		var f: Vector2 = world.forward2()
 		mv = f * -mv.y + Vector2(-f.y, f.x) * mv.x
+		mv = _turn_limit(mv, delta)
 	if sprint:
 		sneak_on = false
 	return {"move": mv.limit_length(1.0), "sprint": sprint, "bite": bite, "sneak": sneak_on or Input.is_key_pressed(KEY_CTRL)}
+
+## The push turned into a heading the wolf can reach this frame: from where it faces now toward the push,
+## at most TURNS[turn_i] degrees a second (quicker standing still); the push's strength is kept.
+func _turn_limit(mv: Vector2, delta: float) -> Vector2:
+	var rate: float = float(TURNS[turn_i][1])
+	if rate <= 0.0 or mv.length() < 0.05 or engine == null or engine.hero.is_empty():
+		return mv
+	var face: Vector2 = engine.hero.face
+	if face.length() < 0.01:
+		return mv
+	if (engine.hero.v as Vector2).length() < 40.0:
+		rate *= TURN_STILL
+	var diff := face.angle_to(mv)
+	# Pushed straight back: keep turning the way it started, or the wolf wobbles between left and right.
+	if absf(diff) > deg_to_rad(160.0) and _turn_sign != 0.0:
+		diff = absf(diff) * _turn_sign
+	_turn_sign = signf(diff)
+	var step := deg_to_rad(rate) * delta
+	return face.normalized().rotated(clampf(diff, -step, step)) * mv.length()
 
 ## Sense and Howl are edge / hold buttons: read them once per frame.
 func _buttons(delta: float) -> void:
@@ -1186,7 +1224,7 @@ func _process(delta: float) -> void:
 	if map_open:
 		sd = 0.0   # the land waits while the map is open
 	else:
-		_handle(engine.step(sd, _inputs()))
+		_handle(engine.step(sd, _inputs(sd)))
 	banner_t = maxf(0.0, banner_t - delta)
 	quote_t = maxf(0.0, quote_t - delta)
 	shake = maxf(0.0, shake - delta * 2.5)

@@ -18,6 +18,7 @@ const STRINGS := {
 		"Back": "Volver",
 		"Badges": "Logros",
 		"Best score": "Mejor puntaje",
+		"Camera": "Cámara",
 		"Categories": "Categorías",
 		"Charades": "Charadas",
 		"Choose how to play": "Elige cómo jugar",
