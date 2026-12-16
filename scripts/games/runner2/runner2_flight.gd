@@ -11,11 +11,29 @@ extends "res://scripts/games/runner2/runner2_map.gd"
 ## opens the flat sector chart (the parent's drawing) to pick a far world.
 ## Views: outside (a chase camera) or cockpit (the camera in the nose, the canopy and dashboard
 ## drawn over the picture); `cockpit` is set by the game (🎥, the Pad's Y, key V).
+## Plan step 6 (owner 2026-12-16, "do the space step"):
+##  - every world has a station of its own shape beside it (the shape follows the port's floor plan in
+##    runner2_levels.gd WORLD_PORT), big enough to fly round, with a lit docking bay;
+##  - docking is an approach: the ship glides in to the bay over DOCK_SECS (A again skips it), then
+##    `arrived` fires as before;
+##  - asteroid fields and drifting wrecks (runner2_sites.gd): near one, `site_changed` fires and
+##    start_work() cuts ore / strips the wreck over a few seconds (`site_done`; the game pays out);
+##  - other ships fly the lanes between the worlds, alone and in convoys (scenery, never hostile).
 
 const Space = preload("res://scripts/games/runner2/runner2_space.gd")
+const Sites = preload("res://scripts/games/runner2/runner2_sites.gd")
+const Levels = preload("res://scripts/games/runner2/runner2_levels.gd")
+
+signal site_changed(site: Dictionary)   # a field or wreck in reach ({} = none)
+signal site_done(site: Dictionary)      # the work on it finished
+signal work_started
+signal docking_started
 
 const TURN := 1.9              # radians per second at full stick
 const RADAR_RANGE := 520.0     # map px from the scope's centre to its rim
+const DOCK_SECS := 3.0         # the docking approach
+const STATION := 13.0          # a station's size in metres (the ship is 3 to 6)
+const TRAFFIC_MODELS := ["Dispatcher", "Challenger", "Spaceship2", "Zenith", "Omen"]
 
 var cockpit := false
 var _vp: SubViewport
@@ -39,6 +57,16 @@ var _vis_h := -PI / 2.0        # the heading the ship model shows (turns smoothl
 var _cam_h := -PI / 2.0
 var _speed := 0.0              # map px per second, for the dust and the gauge
 var _ship_len := 3.4
+var site_open := Callable()    # set by the game: site -> bool (ore left today / wreck not stripped)
+var sites: Array = []          # this sector's fields and wrecks (runner2_sites.gd)
+var near_site := {}
+var _site_nodes := {}          # site id -> {"node", "glow"}
+var _docking := ""             # the world being approached
+var _dock_t := 0.0
+var _dock_from := Vector2.ZERO
+var _work := {}                # {"site", "t", "dur"}: cutting ore / stripping a wreck
+var _work_beam: MeshInstance3D = null
+var _traffic: Array = []       # {node, from, to, k, speed, off}
 
 func _ready() -> void:
 	super._ready()
@@ -91,9 +119,9 @@ func _build_sector() -> void:
 		var ball := Space.planet(str(wd.view), r, float(hash(w) % 1000) / 37.0)
 		ball.position = Space.to3(wp)
 		_space.add_child(ball)
-		var st := Space.station(4.2, _world_color(w))
-		st.position = Space.to3(wp, 1.0, r + 3.5) + Vector3(9.0, 0, -13.0)
-		st.rotation_degrees.x = 18
+		var st := _station(str(Levels.WORLD_PORT.get(w, ["hall"])[0]), STATION, _world_color(w))
+		# beside the top of its world, far enough out that the ship can fly round it
+		st.position = Space.to3(wp, 1.0, r + 9.0) + Vector3(STATION * 1.5, 0, -STATION * 1.2)
 		_space.add_child(st)
 		_planets[w] = {"node": ball, "r": r, "station": st}
 		_bodies.append([wp, r])
@@ -109,6 +137,12 @@ func _build_sector() -> void:
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var at := Vector3(rng.randf_range(-200.0, m.x + 200.0), side * rng.randf_range(16.0, 70.0), rng.randf_range(-200.0, m.y + 200.0))
 		return Space.rock_xform(rng, at, rng.randf_range(0.8, 4.5))))
+	_build_sites()
+	_build_traffic()
+	_work = {}
+	_docking = ""
+	_work_beam = Space.beam(Color(1.0, 0.75, 0.3))
+	_space.add_child(_work_beam)
 	_dust = Space.dust()
 	_space.add_child(_dust)
 	_cam3 = Camera3D.new()
@@ -181,8 +215,13 @@ func _process(delta: float) -> void:
 	elif _ship_sig != _sig():
 		_build_ship()
 	var before: Vector2 = engine.ship_pos
-	if not hold and is_visible_in_tree() and engine.encounter.is_empty():
-		_fly_step(delta)
+	if _docking != "":
+		_dock_step(delta)
+	elif not hold and is_visible_in_tree() and engine.encounter.is_empty():
+		if not _work.is_empty():
+			_work_step(delta)
+		else:
+			_fly_step(delta)
 	else:
 		_throttle = lerpf(_throttle, 0.0, clampf(delta * 4.0, 0.0, 1.0))
 		_moving = false
@@ -274,9 +313,22 @@ func _sync(delta: float) -> void:
 		var back := Vector3(cos(_cam_h), 0.0, sin(_cam_h))
 		_cam3.position = pos - back * _ship_len * 3.3 + Vector3.UP * _ship_len * 1.05
 		_cam3.look_at(pos + fwd * _ship_len * 2.2 + Vector3.UP * _ship_len * 0.35)
+	if _docking != "" and not cockpit:
+		# the approach: the camera moves out to the side away from the station and looks at both
+		var kd := smoothstep(0.0, 0.35, clampf(_dock_t / DOCK_SECS, 0.0, 1.0))
+		var st3: Vector3 = (_planets[_docking].station as Node3D).position
+		var away := pos - st3
+		away.y = 0.0
+		var side_at := pos + away.normalized() * _ship_len * 4.5 + Vector3.UP * _ship_len * 1.6
+		_cam3.position = _cam3.position.lerp(side_at, kd)
+		_cam3.look_at(pos.lerp(st3, 0.4 * kd) + Vector3.UP * _ship_len * 0.35 * (1.0 - kd))
 	for w in _planets:
 		(_planets[w].node as Node3D).rotate_y(delta * 0.03)
-		(_planets[w].station as Node3D).rotate_object_local(Vector3.UP, delta * 0.4)
+		var stn: Node3D = _planets[w].station
+		stn.get_node("Turn").rotate_y(delta * 0.12)
+		# the bay's lamp: slow green pulse; quick while a ship is coming in
+		(stn.get_node("Bay") as OmniLight3D).light_energy = 1.2 + (1.4 * absf(sin(_clock * 9.0)) if w == _docking else 0.5 * sin(_clock * 2.0))
+	_tick_scenery(delta)
 	if _gate != null:
 		_gate.get_node("Spin").rotate_z(delta * 0.5)
 	Space.update_dust(_dust, _cam3.position, fwd * _speed)
@@ -357,6 +409,29 @@ func _draw_over() -> void:
 				_text(at + Vector2(0, 30) * (-1.0 if at.y > sz.y * 0.7 else 1.0), UI.world_name(w), col, 15)
 	var gate_map: Vector2 = engine.gate_pos()
 	blips.append([_blip(gate_map), Color(0.8, 0.6, 1.0), 6.0])
+	for sd in sites:
+		var open := _site_is_open(sd)
+		var scol: Color = (Color(1.0, 0.8, 0.3) if str(sd.kind) == "field" else Color(0.6, 0.9, 1.0)) if open else Color(0.5, 0.5, 0.55)
+		blips.append([_blip(sd.pos), scol, 4.0])
+		var sdist: float = engine.ship_pos.distance_to(sd.pos)
+		if sdist < 420.0:
+			var sp3 := Space.project(_cam3, Space.to3(sd.pos, 1.0, 9.0))
+			if sp3.ok and Rect2(Vector2.ZERO, sz).grow(-30.0).has_point(sp3.at):
+				_text(sp3.at, ("⛏ " + UI.tr_s("Asteroid field")) if str(sd.kind) == "field" else ("🛰 " + UI.tr_s("Wreck")), Color(scol, 0.95), 15)
+				if sdist > float(sd.r):
+					_text(sp3.at + Vector2(0, 16), str(int(sdist)), Color(UI.c("dim"), 0.9), 12)
+	for t in _traffic:
+		blips.append([_blip(t.pos), Color(0.7, 0.72, 0.8), 3.0])
+	if _docking != "":
+		var kd2 := clampf(_dock_t / DOCK_SECS, 0.0, 1.0)
+		_text(Vector2(sz.x / 2.0, 92.0), "⚓ %s · %s" % [UI.tr_s("Docking"), UI.world_name(_docking)], UI.c("go"), 22)
+		_over.draw_rect(Rect2(sz.x / 2.0 - 140.0, 104.0, 280.0, 8.0), Color(0, 0, 0, 0.55))
+		_over.draw_rect(Rect2(sz.x / 2.0 - 140.0, 104.0, 280.0 * kd2, 8.0), UI.c("go"))
+	elif not _work.is_empty():
+		var kw := clampf(float(_work.t) / float(_work.dur), 0.0, 1.0)
+		_text(Vector2(sz.x / 2.0, 92.0), ("⛏ " + UI.tr_s("Cutting ore")) if str(_work.site.kind) == "field" else ("🛰 " + UI.tr_s("Stripping the wreck")), UI.c("warn"), 22)
+		_over.draw_rect(Rect2(sz.x / 2.0 - 140.0, 104.0, 280.0, 8.0), Color(0, 0, 0, 0.55))
+		_over.draw_rect(Rect2(sz.x / 2.0 - 140.0, 104.0, 280.0 * kw, 8.0), UI.c("warn"))
 	var gp := Space.project(_cam3, _gate.position + Vector3.UP * 19.0)
 	if gp.ok:
 		_text(gp.at, "⟁ " + UI.tr_s("Gate"), Color(0.85, 0.7, 1.0), 16)
@@ -383,3 +458,339 @@ func _text(at: Vector2, text: String, col: Color, fs: int) -> void:
 	var lp := at - Vector2(tw / 2.0, 0)
 	_over.draw_string_outline(_font, lp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.9))
 	_over.draw_string(_font, lp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+# ---------------------------------------------------------------- stations
+
+static func _part(mesh: Mesh, mat: Material, at: Vector3 = Vector3.ZERO, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = at
+	mi.rotation_degrees = rot
+	return mi
+
+static func _box(x: float, y: float, z: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(x, y, z)
+	return b
+
+static func _cyl(top: float, bottom: float, h: float, segs: int = 12) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = top
+	c.bottom_radius = bottom
+	c.height = h
+	c.radial_segments = segs
+	return c
+
+static func _torus(inner: float, outer: float) -> TorusMesh:
+	var t := TorusMesh.new()
+	t.inner_radius = inner
+	t.outer_radius = outer
+	t.rings = 28
+	t.ring_segments = 8
+	return t
+
+## A world's station, built from simple shapes. `plan` = the port's floor plan (runner2_levels.gd), so
+## the outside matches the inside: hall = one ring, ring = two rings, street = a long spine of modules,
+## yard = scaffolding round a half-built hull, citadel = a keep with fins, spire = a needle, camp = a pod
+## with two panels. `s` = its size; `col` = the port's colour (windows and lamps). Node "Turn" is the
+## part that spins slowly; light "Bay" is the docking bay's lamp (a green frame on the near side).
+func _station(plan: String, s: float, col: Color) -> Node3D:
+	var n := Node3D.new()
+	var turn := Node3D.new()
+	turn.name = "Turn"
+	n.add_child(turn)
+	var hullm := Space._metal(Color(0.55, 0.58, 0.64))
+	var dark := Space._metal(Color(0.32, 0.35, 0.42))
+	var lit := Space._metal(Color(0.42, 0.45, 0.52), col, 1.5)
+	var glow := Space.glow_mat(col, 1.8, false)
+	var panel := Space._metal(Color(0.1, 0.16, 0.36), Color(0.1, 0.25, 0.7), 0.35)
+	match plan:
+		"ring":
+			for y in [-0.22, 0.22]:
+				turn.add_child(_part(_torus(s * 0.8, s), hullm, Vector3(0, s * y, 0)))
+				turn.add_child(_part(_torus(s * 1.0, s * 1.03), glow, Vector3(0, s * y, 0)))
+			turn.add_child(_part(_cyl(s * 0.2, s * 0.2, s * 1.3), lit))
+			for i in 4:
+				turn.add_child(_part(_box(s * 1.7, s * 0.06, s * 0.06), dark, Vector3.ZERO, Vector3(0, i * 45.0, 0)))
+		"street":
+			turn.add_child(_part(_box(s * 2.6, s * 0.16, s * 0.16), dark))
+			for i in 7:
+				var side := 1.0 if i % 2 == 0 else -1.0
+				turn.add_child(_part(_box(s * 0.3, s * (0.24 + 0.08 * (i % 3)), s * 0.34), lit if i % 3 == 0 else hullm, Vector3(s * (-1.1 + 0.37 * i), s * 0.2 * side, 0)))
+			turn.add_child(_part(_box(s * 2.5, s * 0.03, s * 0.03), glow, Vector3(0, 0, s * 0.1)))
+			for sx in [-1.0, 1.0]:
+				turn.add_child(_part(_box(s * 0.5, s * 0.02, s * 0.9), panel, Vector3(sx * s * 1.05, 0, 0)))
+		"yard":
+			for i in 3:
+				turn.add_child(_part(_box(s * 1.9, s * 0.05, s * 0.05), dark, Vector3(0, s * (-0.4 + 0.4 * i), -s * 0.4)))
+				turn.add_child(_part(_box(s * 1.9, s * 0.05, s * 0.05), dark, Vector3(0, s * (-0.4 + 0.4 * i), s * 0.4)))
+			for i in 5:
+				turn.add_child(_part(_box(s * 0.05, s * 0.85, s * 0.85), dark, Vector3(s * (-0.9 + 0.45 * i), 0, 0)))
+			# the hull on the slip, half its plates missing
+			turn.add_child(_part(_box(s * 1.1, s * 0.3, s * 0.36), hullm, Vector3(-s * 0.2, 0, 0)))
+			turn.add_child(_part(_box(s * 0.4, s * 0.2, s * 0.26), lit, Vector3(s * 0.55, s * 0.02, 0)))
+			turn.add_child(_part(_box(s * 0.3, s * 0.34, s * 0.3), hullm, Vector3(-s * 0.95, s * 0.5, s * 0.5)))
+		"citadel":
+			turn.add_child(_part(_cyl(s * 0.42, s * 0.55, s * 1.1, 8), hullm))
+			turn.add_child(_part(_cyl(s * 0.6, s * 0.6, s * 0.12, 8), lit, Vector3(0, s * 0.3, 0)))
+			turn.add_child(_part(_cyl(0.0, s * 0.42, s * 0.5, 8), dark, Vector3(0, s * 0.8, 0)))
+			for i in 4:
+				var a := i * PI / 2.0
+				turn.add_child(_part(_box(s * 0.08, s * 1.3, s * 0.5), dark, Vector3(cos(a) * s * 0.75, -s * 0.1, sin(a) * s * 0.75), Vector3(0, -rad_to_deg(a), 0)))
+			turn.add_child(_part(_torus(s * 0.62, s * 0.65), glow, Vector3(0, s * 0.3, 0)))
+		"spire":
+			turn.add_child(_part(_cyl(0.0, s * 0.22, s * 1.5, 8), hullm, Vector3(0, s * 0.75, 0)))
+			turn.add_child(_part(_cyl(s * 0.22, 0.0, s * 0.9, 8), dark, Vector3(0, -s * 0.45, 0)))
+			turn.add_child(_part(_torus(s * 0.5, s * 0.58), lit))
+			turn.add_child(_part(_torus(s * 0.58, s * 0.6), glow))
+			for i in 3:
+				turn.add_child(_part(_box(s * 1.1, s * 0.03, s * 0.03), dark, Vector3.ZERO, Vector3(0, i * 60.0, 0)))
+		"camp":
+			turn.add_child(_part(_cyl(s * 0.26, s * 0.26, s * 0.5, 10), hullm))
+			turn.add_child(_part(_cyl(s * 0.28, s * 0.28, s * 0.08, 10), lit, Vector3(0, s * 0.1, 0)))
+			for sx in [-1.0, 1.0]:
+				turn.add_child(_part(_box(s * 0.5, s * 0.03, s * 0.03), dark, Vector3(sx * s * 0.45, 0, 0)))
+				turn.add_child(_part(_box(s * 0.6, s * 0.02, s * 0.4), panel, Vector3(sx * s * 0.95, 0, 0)))
+		_:
+			turn.add_child(_part(_torus(s * 0.8, s), hullm))
+			turn.add_child(_part(_torus(s * 1.0, s * 1.03), glow))
+			turn.add_child(_part(_cyl(s * 0.22, s * 0.22, s * 0.9), lit))
+			turn.add_child(_part(_cyl(s * 0.1, s * 0.1, s * 1.6), dark))
+			for i in 3:
+				turn.add_child(_part(_box(s * 1.7, s * 0.07, s * 0.07), dark, Vector3.ZERO, Vector3(0, i * 60.0, 0)))
+	# the docking bay: an arm out toward the world with a green frame at its end (it does not spin)
+	var arm_to := Vector3(-s * 1.1, -s * 0.25, s * 0.9)
+	var arm := _part(_box(s * 0.07, s * 0.07, arm_to.length()), dark, arm_to * 0.5)
+	n.add_child(arm)
+	arm.look_at_from_position(arm_to * 0.5, arm_to, Vector3.UP)
+	var bay_glow := Space.glow_mat(Color(0.3, 1.0, 0.5), 2.2, false)
+	for part in [[_box(s * 0.36, s * 0.03, s * 0.03), Vector3(0, s * 0.12, 0)], [_box(s * 0.36, s * 0.03, s * 0.03), Vector3(0, -s * 0.12, 0)],
+			[_box(s * 0.03, s * 0.27, s * 0.03), Vector3(s * 0.18, 0, 0)], [_box(s * 0.03, s * 0.27, s * 0.03), Vector3(-s * 0.18, 0, 0)]]:
+		n.add_child(_part(part[0], bay_glow, arm_to + part[1]))
+	var bay := OmniLight3D.new()
+	bay.name = "Bay"
+	bay.light_color = Color(0.3, 1.0, 0.5)
+	bay.omni_range = s * 1.4
+	bay.position = arm_to
+	n.add_child(bay)
+	# two navigation lamps, red and green
+	n.add_child(_part(_box(s * 0.05, s * 0.05, s * 0.05), Space.glow_mat(Color(1.0, 0.2, 0.2), 2.5, false), Vector3(0, s * 0.95, 0)))
+	n.add_child(_part(_box(s * 0.05, s * 0.05, s * 0.05), Space.glow_mat(Color(0.3, 1.0, 0.4), 2.5, false), Vector3(0, -s * 0.95, 0)))
+	return n
+
+# ---------------------------------------------------------------- docking approach
+
+func set_course(w: String) -> void:
+	if _docking != "":
+		return
+	_work = {}
+	super.set_course(w)
+
+## A at a world in reach: the approach begins. A again while it runs: straight in.
+func dock_here() -> void:
+	if _docking != "":
+		_dock_t = DOCK_SECS
+		return
+	super.dock_here()
+
+func _arrive(w: String) -> void:
+	if not _planets.has(w) or not is_visible_in_tree() or overview:
+		super._arrive(w)
+		return
+	target = ""
+	near = ""
+	_work = {}
+	_docking = w
+	_dock_t = 0.0
+	_dock_from = engine.ship_pos
+	docking_started.emit()
+
+func _dock_step(delta: float) -> void:
+	_dock_t += delta
+	var k := clampf(_dock_t / DOCK_SECS, 0.0, 1.0)
+	var goal: Vector2 = engine.pos_of(_docking)
+	var at: Vector2 = _dock_from.lerp(goal, smoothstep(0.0, 1.0, k))
+	if at.distance_to(engine.ship_pos) > 0.01:
+		_heading = (at - engine.ship_pos).angle()
+	engine.ship_pos = at          # no engine.fly(): nothing happens to a ship on its final approach
+	_throttle = lerpf(_throttle, 0.35 * (1.0 - k), clampf(delta * 4.0, 0.0, 1.0))
+	_moving = k < 1.0
+	if k >= 1.0:
+		var w := _docking
+		_docking = ""
+		super._arrive(w)
+
+# ---------------------------------------------------------------- asteroid fields and wrecks
+
+func _site_is_open(sd: Dictionary) -> bool:
+	return not site_open.is_valid() or bool(site_open.call(sd))
+
+func _build_sites() -> void:
+	sites = Sites.make(engine)
+	_site_nodes = {}
+	near_site = {}
+	for sd in sites:
+		var root := Node3D.new()
+		root.position = Space.to3(sd.pos)
+		_space.add_child(root)
+		var glow: Node3D
+		if str(sd.kind) == "field":
+			var reach: float = sd.r
+			root.add_child(Space.rocks(46, hash(str(sd.id)) % 9000, func(_i: int, rng: RandomNumberGenerator) -> Transform3D:
+				var a := rng.randf() * TAU
+				var d := sqrt(rng.randf()) * reach * 0.9
+				# above and below the plane the ship flies in: it passes between them, never through one
+				var up := rng.randf_range(4.0, 11.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+				return Space.rock_xform(rng, Vector3(cos(a) * d, up, sin(a) * d), rng.randf_range(0.7, 2.4))))
+			# the ore: a few bright seams among the rocks, gone while the field is mined out
+			glow = Node3D.new()
+			var orem := Space.glow_mat(Color(0.3, 1.0, 0.85), 2.2, false)
+			var rng2 := RandomNumberGenerator.new()
+			rng2.seed = hash(str(sd.id))
+			for i in 7:
+				var sm := SphereMesh.new()
+				sm.radius = rng2.randf_range(0.35, 0.8)
+				sm.height = sm.radius * 2.0
+				sm.radial_segments = 8
+				sm.rings = 4
+				var a2 := rng2.randf() * TAU
+				glow.add_child(_part(sm, orem, Vector3(cos(a2) * rng2.randf_range(4.0, reach * 0.6), rng2.randf_range(2.5, 6.0) * (1.0 if i % 2 == 0 else -1.0), sin(a2) * rng2.randf_range(4.0, reach * 0.6))))
+			root.add_child(glow)
+		else:
+			var hulk := Space.ship(TRAFFIC_MODELS[absi(hash(str(sd.id))) % TRAFFIC_MODELS.size()], 12.0, [0.0, 0.3, 0.65])
+			hulk.name = "Hulk"
+			hulk.rotation = Vector3(0.6, float(hash(str(sd.id)) % 628) / 100.0, 0.9)
+			hulk.position.y = 5.0
+			root.add_child(hulk)
+			root.add_child(Space.rocks(14, hash(str(sd.id)) % 9000, func(_i: int, rng: RandomNumberGenerator) -> Transform3D:
+				var a := rng.randf() * TAU
+				return Space.rock_xform(rng, Vector3(cos(a) * rng.randf_range(5.0, 16.0), 5.0 + rng.randf_range(-5.0, 5.0), sin(a) * rng.randf_range(5.0, 16.0)), rng.randf_range(0.25, 0.9))))
+			# a distress lamp that still blinks while there is something left to take
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.3, 0.2)
+			lamp.omni_range = 16.0
+			lamp.position.y = 7.0
+			root.add_child(lamp)
+			glow = lamp
+		_site_nodes[str(sd.id)] = {"node": root, "glow": glow}
+
+## The point a site's beam aims at (an ore seam / the hulk).
+func _site_aim(sd: Dictionary) -> Vector3:
+	var nodes: Dictionary = _site_nodes.get(str(sd.id), {})
+	if nodes.is_empty():
+		return Space.to3(sd.pos)
+	if str(sd.kind) == "field" and (nodes.glow as Node3D).get_child_count() > 0:
+		var best: Node3D = (nodes.glow as Node3D).get_child(0)
+		for ch in (nodes.glow as Node3D).get_children():
+			if (ch as Node3D).global_position.distance_to(_ship_root.position) < best.global_position.distance_to(_ship_root.position):
+				best = ch
+		return best.global_position
+	return (nodes.node as Node3D).position + Vector3(0, 5.0, 0)
+
+func _update_near() -> void:
+	super._update_near()
+	var found := {}
+	if engine.loc == "" and near == "" and not at_gate:
+		for sd in sites:
+			if engine.ship_pos.distance_to(sd.pos) < float(sd.r):
+				found = sd
+	if str(found.get("id", "")) != str(near_site.get("id", "")):
+		near_site = found
+		site_changed.emit(near_site)
+
+func site_ready() -> bool:
+	return not near_site.is_empty() and _work.is_empty() and _docking == "" and target == "" and _site_is_open(near_site)
+
+## Cut ore / strip the wreck in reach. The ship holds still; the stick breaks it off.
+func start_work() -> void:
+	if not site_ready():
+		return
+	_work = {"site": near_site, "t": 0.0, "dur": 3.5 if str(near_site.kind) == "field" else 5.0}
+	work_started.emit()
+
+func _work_step(delta: float) -> void:
+	_throttle = lerpf(_throttle, 0.0, clampf(delta * 5.0, 0.0, 1.0))
+	_moving = false
+	if _stick().length() > 0.5:
+		_work = {}
+		return
+	_work.t = float(_work.t) + delta
+	var aim := _site_aim(_work.site)
+	var flat: Vector2 = Vector2(aim.x, aim.z) - engine.ship_pos
+	if flat.length() > 0.5:
+		_heading = lerp_angle(_heading, flat.angle(), clampf(delta * 3.0, 0.0, 1.0))
+	if float(_work.t) >= float(_work.dur):
+		var sd: Dictionary = _work.site
+		_work = {}
+		Space.explode(_space, aim, 1.4, Color(0.4, 1.0, 0.85) if str(sd.kind) == "field" else Color(1.0, 0.7, 0.3))
+		site_done.emit(sd)
+
+# ---------------------------------------------------------------- other ships on the lanes
+
+func _build_traffic() -> void:
+	_traffic = []
+	var worlds: Array = engine.worlds_in(engine.sector)
+	if worlds.size() < 2:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(engine.sector + "traffic")
+	# two convoys of three (a freighter and two that keep station on it) and two ships alone
+	for g in 4:
+		var from: String = worlds[rng.randi() % worlds.size()]
+		var to: String = worlds[rng.randi() % worlds.size()]
+		if to == from:
+			to = worlds[(worlds.find(from) + 1) % worlds.size()]
+		var k := rng.randf()
+		var speed := rng.randf_range(9.0, 15.0)
+		var look := [rng.randf(), 0.9, 1.0]
+		for j in (3 if g < 2 else 1):
+			var node := Space.ship(TRAFFIC_MODELS[(g + j) % TRAFFIC_MODELS.size()], 3.6 if j == 0 else 2.6, look)
+			_space.add_child(node)
+			_traffic.append({"node": node, "from": from, "to": to, "k": k, "speed": speed, "pos": engine.pos_of(from),
+				"off": Vector2.ZERO if j == 0 else Vector2(-7.0, 6.0 if j == 1 else -6.0), "lead": j == 0, "lane": 9.0 + 2.5 * g})
+
+func _tick_scenery(delta: float) -> void:
+	var worlds: Array = engine.worlds_in(engine.sector)
+	for t in _traffic:
+		var a: Vector2 = engine.pos_of(t.from)
+		var b: Vector2 = engine.pos_of(t.to)
+		var dist := maxf(a.distance_to(b), 1.0)
+		t.k = float(t.k) + float(t.speed) * delta / dist
+		if float(t.k) >= 1.0 and t.lead:
+			# the leader picks the next port; its two followers take the same leg
+			var nxt: String = worlds[(worlds.find(t.to) + 1 + int(_clock) % maxi(1, worlds.size() - 1)) % worlds.size()]
+			if nxt == t.to:
+				nxt = worlds[(worlds.find(t.to) + 1) % worlds.size()]
+			for u in _traffic:
+				if u.from == t.from and u.to == t.to and not u.lead and is_equal_approx(float(u.speed), float(t.speed)):
+					u.from = t.to
+					u.to = nxt
+					u.k = 0.0
+			t.from = t.to
+			t.to = nxt
+			t.k = 0.0
+			continue
+		var dir := (b - a) / dist
+		var p: Vector2 = a.lerp(b, clampf(float(t.k), 0.0, 1.0)) + dir * float(t.off.x) + dir.orthogonal() * float(t.off.y)
+		t.pos = p
+		var node: Node3D = t.node
+		node.position = Space.to3(p, 1.0, _dome(p) + float(t.lane))
+		node.rotation.y = Space.yaw_of(dir.angle())
+	for sd in sites:
+		var nodes: Dictionary = _site_nodes.get(str(sd.id), {})
+		if nodes.is_empty():
+			continue
+		var open := _site_is_open(sd)
+		if str(sd.kind) == "field":
+			(nodes.glow as Node3D).visible = open
+			(nodes.node as Node3D).rotate_y(delta * 0.01)
+		else:
+			(nodes.node.get_node("Hulk") as Node3D).rotate_object_local(Vector3(0.3, 1.0, 0.2).normalized(), delta * 0.12)
+			(nodes.glow as OmniLight3D).light_energy = (2.5 if fmod(_clock, 1.6) < 0.25 else 0.0) if open else 0.0
+	if _work_beam != null:
+		if _work.is_empty():
+			_work_beam.visible = false
+		else:
+			var fwd := Vector3(cos(_vis_h), 0.0, sin(_vis_h))
+			Space.place_beam(_work_beam, _ship_root.position + fwd * _ship_len * 0.5, _site_aim(_work.site), 0.12 + 0.05 * sin(_clock * 40.0), 0.85)

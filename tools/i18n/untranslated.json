@@ -614,6 +614,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Bay": [
+  "scripts\\games\\runner2\\runner2_flight.gd"
+ ],
  "Bea": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -984,6 +987,7 @@
  "Dispatcher": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Doctor_Female_Young": [
@@ -1385,6 +1389,9 @@
  "Hugo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Hulk": [
+  "scripts\\games\\runner2\\runner2_flight.gd"
+ ],
  "IQ %d  ±%d": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
@@ -1753,6 +1760,7 @@
  "Omen": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Otra vez con filo": [
@@ -2239,6 +2247,7 @@
  "Spaceship2": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Spaceship3": [
@@ -2505,6 +2514,7 @@
  "Zenith": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Zoe": [

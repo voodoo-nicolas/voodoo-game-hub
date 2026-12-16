@@ -42,6 +42,7 @@ const BattleView3D = preload("res://scripts/games/runner2/runner2_battle3d.gd")
 const WalkView = preload("res://scripts/games/runner2/runner2_walk.gd")
 const Arms = preload("res://scripts/games/runner2/runner2_arms.gd")
 const CrewTalk = preload("res://scripts/games/runner2/runner2_crew_talk.gd")
+const Sites = preload("res://scripts/games/runner2/runner2_sites.gd")
 const Levels = preload("res://scripts/games/runner2/runner2_levels.gd")
 const Carousel = preload("res://scripts/games/runner2/runner2_carousel.gd")
 const SoundLib = preload("res://scripts/games/runner2/sound_lib.gd")
@@ -301,7 +302,9 @@ func _battle_next_target() -> void:
 func _pad_a() -> void:
 	if map == null or screen != "map" or _over != null:
 		return
-	if map.near != "" and engine.loc == "":
+	if map.has_method("site_ready") and map.site_ready():
+		map.start_work()
+	elif map.near != "" and engine.loc == "":
 		map.dock_here()
 	elif map.at_gate:
 		_on_gate(true)
@@ -355,7 +358,9 @@ func _update_pad() -> void:
 		pad.set_state("b", {"sub": UI.tr_s("Shield").to_upper(), "enabled": true})
 	elif on and map != null:
 		var a_word := ""
-		if map.near != "" and engine.loc == "":
+		if map.has_method("site_ready") and map.site_ready():
+			a_word = "Ore" if str(map.near_site.kind) == "field" else "Salvage"
+		elif map.near != "" and engine.loc == "":
 			a_word = "Dock"
 		elif map.at_gate:
 			a_word = "Jump"
@@ -513,6 +518,13 @@ func show_map() -> void:
 	map.encounter_opened.connect(show_encounter)
 	map.near_changed.connect(_on_near)
 	map.gate_changed.connect(_on_gate)
+	if map.has_signal("site_changed"):
+		# the 3D flight only: asteroid fields, wrecks and the docking approach
+		map.site_open = site_open
+		map.site_changed.connect(_on_site)
+		map.site_done.connect(_on_site_done)
+		map.work_started.connect(_sfx_lib.bind("scifi/laser_small"))
+		map.docking_started.connect(_on_docking)
 	if engine.loc != "":
 		_on_world_tapped(engine.loc)
 	refresh_hud()
@@ -958,6 +970,77 @@ func _on_near(w: String) -> void:
 	var box := _side_card()
 	box.add_child(UI.label(UI.world_name(w), 26, UI.c("accent")))
 	box.add_child(UI.button("⚓ " + UI.tr_s("Dock here"), map.dock_here, UI.c("go"), 22, 56))
+
+func _on_docking() -> void:
+	_close_card()
+	_sfx_lib("scifi/thruster_fire")
+
+# ---------------------------------------------------------------- asteroid fields and wrecks (3D flight)
+
+## Is there anything left at a site: ore today (Sites.FIELD_PULLS loads a day) / a wreck not yet stripped.
+func site_open(sd: Dictionary) -> bool:
+	if str(sd.kind) == "field":
+		return _field_left(sd) > 0
+	return int(engine.day) - int(engine.flags.get("r2_wreck_" + str(sd.id), -99)) >= Sites.WRECK_DAYS
+
+func _field_left(sd: Dictionary) -> int:
+	var st: Array = engine.flags.get("r2_field_" + str(sd.id), [-1, 0])
+	return Sites.FIELD_PULLS - (int(st[1]) if int(st[0]) == int(engine.day) else 0)
+
+## The ship is in reach of a field or a wreck (sd = {} when it leaves).
+func _on_site(sd: Dictionary) -> void:
+	if map == null or map.target != "":
+		return
+	if sd.is_empty():
+		_close_card()
+		return
+	var box := _side_card()
+	var field := str(sd.kind) == "field"
+	box.add_child(UI.label(("⛏ " + UI.tr_s("Asteroid field")) if field else ("🛰 " + UI.tr_s("Wreck")), 26, UI.c("accent")))
+	if field:
+		var left := _field_left(sd)
+		box.add_child(UI.label(UI.tr_s("Ore seams left today: %d of %d.") % [left, Sites.FIELD_PULLS] if left > 0 else UI.tr_s("Mined out for today. The seams show again tomorrow."), 17, UI.c("dim"), true))
+		if left > 0:
+			box.add_child(UI.button("⛏ " + UI.tr_s("Cut ore"), map.start_work, UI.c("go"), 22, 56))
+	elif site_open(sd):
+		box.add_child(UI.label(UI.tr_s("A dead ship, tumbling. Nobody has been through it yet."), 17, UI.c("dim"), true))
+		box.add_child(UI.button("🛰 " + UI.tr_s("Strip the wreck"), map.start_work, UI.c("go"), 22, 56))
+	else:
+		box.add_child(UI.label(UI.tr_s("Picked clean. Something new may drift in within %d days.") % Sites.WRECK_DAYS, 17, UI.c("dim"), true))
+
+## The cutting beam finished its work: the hold fills (ore; now and then alloys) or the wreck pays out
+## (the engine's own salvage rule, the one a derelict met in flight uses).
+func _on_site_done(sd: Dictionary) -> void:
+	var lines := []
+	if str(sd.kind) == "field":
+		var room: int = engine.space_for("ore")
+		if room <= 0:
+			_show_result([UI.tr_s("No room in the hold.")], _site_after)
+			return
+		var n: int = mini(engine.rng.randi_range(1, 3), room)
+		engine._stow("ore", n)
+		lines.append(UI.tr_s("The beam cuts a seam loose: %d x %s into the hold.") % [n, UI.good_name("ore")])
+		if engine.rng.randf() < 0.15 and engine.space_for("alloys") > 0:
+			engine._stow("alloys", 1)
+			lines.append(UI.tr_s("And a lump somebody already smelted: 1 x %s.") % UI.good_name("alloys"))
+		var used: int = Sites.FIELD_PULLS - _field_left(sd)
+		engine.flags["r2_field_" + str(sd.id)] = [int(engine.day), used + 1]
+		if info:
+			info.add("Ore mined", n)
+	else:
+		engine.flags["r2_wreck_" + str(sd.id)] = int(engine.day)
+		lines = engine._salvage(false)
+		if info:
+			info.add("Wrecks stripped in space")
+	_sfx("win")
+	refresh()
+	_show_result(lines, _site_after)
+	_save_game()
+
+func _site_after() -> void:
+	_close_over()
+	if map != null and map.has_method("site_ready") and not map.near_site.is_empty():
+		_on_site(map.near_site)
 
 ## The sector's gate: jump to another sector (Veil Expanse and Ember Drift open after Act I).
 func _on_gate(at: bool) -> void:

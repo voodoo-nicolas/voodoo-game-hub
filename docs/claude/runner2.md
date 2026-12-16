@@ -114,6 +114,15 @@ member's own ♥ quest is The Runner's (engine, unchanged). Stat "Crew talked to
 `tools/shot_runner2.gd -- <dir> talk` checks it. NOT built: talk that changes with the story, crew
 talking to each other, crew walking about the ship.
 
+## Space, plan step 6 (2026-12-16)
+All in the 3D flight (`runner2_flight.gd`); the flat map (Options) has none of it.
+- **Stations**: `_station(plan, size, col)` builds one from boxes, tubes and rings, shaped after the port's floor plan (`Levels.WORLD_PORT`): hall = one ring, ring = two rings, street = a spine of modules, yard = scaffolding round a hull, citadel = a keep with fins, spire = a needle, camp = a pod with panels. Size `STATION` 13 m (was 4.2), beside the top of its world; child "Turn" spins, light "Bay" is the green docking frame. `Space.station()` is no longer used by the flight.
+- **Docking approach**: `_arrive()` is overridden: the ship glides to the world over `DOCK_SECS` (3 s) with a side camera and a bar, then the parent's `_arrive` fires `arrived`. A again (`dock_here`) finishes at once. No `engine.fly()` during it (no events on final approach). The flat chart and off-screen arrivals skip it.
+- **Fields and wrecks** (`runner2_sites.gd`): two asteroid fields and two wrecks per sector, placed from the sector's name (same every run, clear of worlds, star, gate). In reach: `site_changed` → the game's side card; A / the card button → `start_work()` (3.5 s / 5 s beam, the stick breaks it off) → `site_done` → `runner2_game.gd _on_site_done`: a field gives 1-3 ore (15% one alloy too), `Sites.FIELD_PULLS` 3 loads a day (flag `r2_field_<id>` = [day, loads]); a wreck runs the engine's own `_salvage(false)` and is empty for `Sites.WRECK_DAYS` 6 days (flag `r2_wreck_<id>` = day). Counters "Ore mined", "Wrecks stripped in space" (in `NO_TIER_BADGES`; no achievements, the game is at the 1000-point cap).
+- **Traffic**: two convoys of three and two single ships fly world to world above the lanes (scenery only; grey blips on the scope).
+- Test: `shot_runner2.gd ... space` (stations, ore, wreck, docking; prints FIELD / ORE / WRECK / DOCKED).
+- Not built: convoy and blockade *events* between factions (traffic cannot be hailed, robbed or escorted), flying under or over things by hand (the ship still rides one plane), collisions, ore prices or a refinery, mining gear to buy.
+
 ## Races on foot (owner 2026-12-15: "what can we do about the other races?")
 The kits have a body for two races only: `Robot` = Synthari, `Alien_Helmet` = Sskarn. The other seven are
 shown on the Terran-shaped people: `WalkView.person(model, tall, race)` recolours skin and hair

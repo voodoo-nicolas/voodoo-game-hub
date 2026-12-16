@@ -226,6 +226,83 @@ func _run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 		quit()
 		return
+	if OS.get_cmdline_user_args().has("space"):
+		# plan step 6 (pass "space" after the folder): stations, the docking approach, a field, a wreck
+		game.launch()
+		await _wait(50)
+		var mp = game.map
+		print("SPACE view ", mp.get_script().resource_path.get_file(), " sites ", mp.sites.map(func(x): return [x.id, x.kind, Vector2i(x.pos)]), " traffic ", mp._traffic.size())
+		await _shot("space_1_launch")
+		var seen_plans := {}
+		for w in e.worlds_in(e.sector):
+			var plan := str(load("res://scripts/games/runner2/runner2_levels.gd").WORLD_PORT[w][0])
+			if seen_plans.has(plan):
+				continue
+			seen_plans[plan] = true
+			var stn: Node3D = mp._planets[w].station
+			mp.set_process(false)
+			mp._cam3.position = stn.position + Vector3(-14.0, 8.0, 30.0)
+			mp._cam3.look_at(stn.position)
+			await _wait(8)
+			await _shot("space_2_station_" + plan)
+			mp.set_process(true)
+		# a field: fly there, cut ore
+		var fld: Dictionary = mp.sites[0]
+		e.launch()
+		e.ship_pos = fld.pos + Vector2(20, 12)
+		mp._heading = PI
+		await _wait(30)
+		mp._update_near()
+		await _wait(10)
+		await _shot("space_3_field")
+		print("FIELD near ", mp.near_site.get("id", ""), " ready ", mp.site_ready(), " open ", game.site_open(fld))
+		game._pad_a()
+		await _wait(12)
+		await _shot("space_4_cutting")
+		if not mp._work.is_empty():
+			mp._work.t = 99.0
+		await _wait(12)
+		await _shot("space_5_ore")
+		print("ORE cargo ", e.cargo, " flag ", e.flags.get("r2_field_" + str(fld.id)))
+		game._close_over()
+		# a wreck
+		var wr: Dictionary = mp.sites[2]
+		e.ship_pos = wr.pos + Vector2(16, 10)
+		await _wait(20)
+		mp._update_near()
+		await _wait(10)
+		await _shot("space_6_wreck")
+		game._pad_a()
+		await _wait(8)
+		if not mp._work.is_empty():
+			mp._work.t = 99.0
+		await _wait(12)
+		await _shot("space_7_salvaged")
+		print("WRECK open after ", game.site_open(wr), " dirty ", e.dirty, " cargo ", e.cargo, " hidden ", e.hidden)
+		game._close_over()
+		# the docking approach
+		var tw: String = e.worlds_in(e.sector)[1]
+		e.ship_pos = e.pos_of(tw) + Vector2(float(mp.D.WORLDS[tw].r) + 12.0, 0)
+		await _wait(10)
+		mp._update_near()
+		print("DOCK near ", mp.near)
+		game._pad_a()
+		await _wait(6)
+		mp._dock_t = mp.DOCK_SECS * 0.5
+		await _wait(3)
+		await _shot("space_8_docking")
+		mp._dock_t = mp.DOCK_SECS
+		await _wait(30)
+		print("DOCKED loc ", e.loc, " walking ", game.walk != null)
+		await _shot("space_9_docked")
+		if backup != "":
+			var pf := FileAccess.open(SAVE, FileAccess.WRITE)
+			pf.store_string(backup)
+			pf.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
 	if OS.get_cmdline_user_args().has("talk"):
 		# plan step 5 (pass "talk" after the folder): the crew at their posts answer
 		e.ship = "runner"
