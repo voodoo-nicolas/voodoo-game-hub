@@ -192,6 +192,11 @@ Contents (show only what applies to the game):
 - [NEW 2026-11-13, owner] Menu styles, reference only: `docs/MENU_STYLES.md` (S1-S18; S12-S18 added 2026-11-30). A new game picks one (not used by the last 2
   games) and notes it in its `<id>_game.gd` header; when editing an existing game, offer the owner a style change. Same items and nav rules.
   Optional smoke/glitter obey ⚙ Options ▸ ✨ Effects (Reduced), app-wide. First: Tarot of Destiny.
+- [NEW 2026-12-15, owner] **Repeated styles in a big category.** Pick a style no other game in the category uses while one is
+  left. Once every built style is used there (Puzzle & Board reached that on 2026-12-15: 17 built styles, ~40 games), a style
+  may repeat when the game has its own palette, its own title font and its own art, and the style is not the one used by
+  the previous 2 games audited or changed. Record it in `docs/audit/layouts.csv` as "(kept; also <other game>)".
+  Only pick styles that are built (`MenuStyles.STYLES`; S5 Ornate Scroll is documented but not built).
 - [NEW 2026-11-20, owner] A **minimal Landing**: only Resume / the one way to play / ⚙ Options / ← Hub on screen; 🏆 🏅 📊 ❓
   move to the top of ⚙ Options ("More"), one tap deeper (the style's `options()` hook). First: Beached (`wilson_landing.gd`).
 - **Resume** (only if a save exists) · **Quick Play** (last-used mode + difficulty).
