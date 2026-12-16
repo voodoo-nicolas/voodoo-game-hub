@@ -26,7 +26,7 @@ const TOON_OF := {"Idle_Loop": "Idle", "Walk_Loop": "Walk", "Jog_Fwd_Loop": "Run
 	"Idle_Torch_Loop": "Idle", "Interact": "PickUp", "OverhandThrow": "Punch", "Dance_Loop": "Victory",
 	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle", "Craft_Hands": "PickUp", "Tread_Water": "Idle"}
 ## Game clip names that only the Mixamo castaway has: what the realistic bodies (ual.res) play instead.
-const UAL_OF := {"Craft_Hands": "Fixing_Kneeling", "Exercise": "Idle_Loop", "Tread_Water": "Swim_Fwd_Loop"}
+const UAL_OF := {"Crouch_Hold": "Crouch_Idle_Loop", "Craft_Hands": "Fixing_Kneeling", "Exercise": "Idle_Loop", "Tread_Water": "Swim_Fwd_Loop"}
 const TOON_LOOPS := ["Idle", "Walk", "Run", "Walk_Carry", "Run_Carry"]
 const TOON_HOLD := ["SitDown", "Death", "Defeat"]      # these end in a pose and stay there
 ## The blonde castaway (owner, 2026-12-14): the "woman Model" with ripped clothes (tools/beached2_woman.py) and
@@ -50,11 +50,12 @@ const MIX_OF := {"Idle_Loop": ["Idle", "Breathing_Idle", "Idle", "Breathing_Idle
 	"Exercise": ["Start_Plank", "Jumping"],
 	# making things with her hands (owner 2026-12-15: "making a spark kit, she just kneels"): rubbing, working a lid,
 	# turning it over in her hands; never the kneel-and-pull clips
-	"Craft_Hands": ["Opening_A_Lid", "Pick_Fruit", "Opening_A_Lid", "Thinking"]}
+	"Craft_Hands": ["Opening_A_Lid", "Pick_Fruit", "Opening_A_Lid", "Thinking"],
+	"Jump": ["Jumping"], "Crouch_Hold": ["Pull_Plant"]}      # A jump, B crouch (owner 2026-12-15)
 ## Clips made for sitting on a chair (owner 2026-12-15: she sat on thin air): never used on the beach.
 ## Sitting_Rubbing_Arm, Sitting_Clap, Sitting_Angry. Sitting_Idle is sitting on the ground and is fine.
 const MIX_LOOPS := ["Walking", "Running", "Swimming", "Treading_Water", "Floating", "Sleeping_Idle", "Sitting_Idle", "Fishing_Idle", "Idle", "Breathing_Idle"]
-const MIX_HOLD := ["Dying", "Falling_Flat_Impact"]      # these end on the ground and stay there
+const MIX_HOLD := ["Dying", "Falling_Flat_Impact", "Jumping"]      # these end on the ground and stay there
 const MIX_LOW := ["Sitting_Idle", "Sitting_Rubbing_Arm", "Sitting_Clap", "Sitting_Angry", "Pull_Plant", "Dig_And_Plant_Seeds", "Start_Plank"]
 const ANIMS := "res://games/beached2/anims/ual.res"
 const MODELS := "res://games/beached2/models/"
@@ -108,8 +109,11 @@ const LOW := ["Crouch_Idle_Loop", "Fixing_Kneeling", "Farm_PlantSeed", "Farm_Har
 ## stick held for a while: Game._pad_process). Island units a second, 60 = 1 m.
 const WALK_SPEED := 100.0      # about 1.7 m/s, the Walking clip at its own pace
 const RUN_SPEED := 210.0
-const RUN_FROM := 540.0        # a tap further than 9 m away: she runs, and walks the last bit
-const RUN_ABOVE := 150.0       # moving faster than this plays the run clip
+const RUN_FROM := 540.0        # (retired 2026-12-15: she runs only when asked, `run`)
+const RUN_ABOVE := 150.0       # (retired 2026-12-15: the run clip follows `run`, not her measured speed)
+const CROUCH_FROM := 0.6       # the Pull_Plant clip from here (she squats down)...
+const CROUCH_AT := 1.6         # ...and holds here, hips at half height
+const JUMP_SECS := 1.45        # the Jumping clip (1.9 s) played a little quicker
 
 var world                  # beached2_world.gd (set before _ready)
 var look := "male1"
@@ -122,6 +126,11 @@ var facing := -1.0:        # -1 west, 1 east (the game's side-on idea of facing)
 var position := Vector2.ZERO   # island spot
 var target := Vector2.ZERO
 var walking := false
+## She walks unless told to run (owner 2026-12-15: "she was walking and now shes not again": the stick held
+## at full tilt and long taps made her run). The game sets it: Shift, or a double tap on the sand.
+var run := false
+var crouching := false     # B: down on her heels until B again or she moves
+var _jump_until := 0.0
 var mood := 60.0
 var job := ""
 var rig: Node3D
@@ -400,13 +409,30 @@ func play_once(p: String, secs := 1.6) -> void:
 	_once = p
 	_once_until = _t + secs
 
-func walk_to(p: Vector2) -> void:
+func walk_to(p: Vector2, fast := false) -> void:
+	run = fast
+	crouching = false
 	target = Solids.outside(p, position)      # never into a palm or a rock (owner 2026-12-15)
 	_stuck_d = INF
 	_stuck_t = 0.0
 	walking = position.distance_to(target) > 2.0
 	if not walking:
 		arrived.emit()
+
+## A: a jump on the spot (or as she walks). False when she can't (asleep, swimming, mid-jump).
+func jump() -> bool:
+	if _t < _jump_until or _swimming() or pose in ["sleep", "hammock", "collapse"]:
+		return false
+	crouching = false
+	_jump_until = _t + JUMP_SECS
+	return true
+
+## B: crouch down, or stand up again. False when she can't.
+func toggle_crouch() -> bool:
+	if _swimming() or pose in ["sleep", "hammock", "collapse"] or walking:
+		return false
+	crouching = not crouching
+	return true
 
 ## Turn towards an island spot (what she works on).
 func face_to(p: Vector2) -> void:
@@ -451,7 +477,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	if walking:
 		var to := target - position
-		var step := (RUN_SPEED if to.length() > RUN_FROM else WALK_SPEED) * dt
+		var step := (RUN_SPEED if run else WALK_SPEED) * dt
 		if to.length() <= step:
 			position = target
 			walking = false
@@ -539,9 +565,13 @@ func _swim_tread() -> bool:
 func _wanted_anim() -> String:
 	if _swimming():
 		return "Tread_Water" if _swim_tread() else "Swim_Fwd_Loop"
+	if _t < _jump_until:
+		return "Jump"
 	var cp := current_pose()
 	if cp == "walk":
-		return "Jog_Fwd_Loop" if _speed > RUN_ABOVE else "Walk_Loop"
+		return "Jog_Fwd_Loop" if run else "Walk_Loop"
+	if crouching and cp in ["idle", "shrug", "facepalm", "sit", "sulk", "dance", "wave", "exercise"]:
+		return "Crouch_Hold"
 	if cp in ["sleep", "hammock", "collapse"]:
 		return str(POSE_ANIM[cp])
 	if _once != "" and cp == _once:
@@ -557,7 +587,9 @@ func _animate() -> void:
 	if want != _anim:
 		_anim = want
 		if _mix:
-			_mix_play(want, 0.25)
+			_mix_play(want, 0.12 if want == "Jump" else 0.25)
+			if want == "Crouch_Hold" and _ap.is_playing():      # the dig clip from just before she is down: held there
+				_ap.seek(CROUCH_FROM, true)
 		elif _toon:
 			var clip := str(TOON_OF.get(want, "Idle"))
 			if not _ap.has_animation(clip):
@@ -576,7 +608,13 @@ func _animate() -> void:
 		else:
 			_ap.play("Idle_Loop", 0.22)
 		_hold_tool()
-	if _anim == "Walk_Loop":
+	if _anim == "Jump":
+		_ap.speed_scale = 1.9 / JUMP_SECS if _mix else 1.0
+	elif _anim == "Crouch_Hold":
+		_ap.speed_scale = 1.0
+		if _mix and _ap.is_playing() and _ap.current_animation_position >= CROUCH_AT:
+			_ap.pause()      # down on her heels (pausing mid-blend would freeze her half standing)
+	elif _anim == "Walk_Loop":
 		_ap.speed_scale = clampf(_speed / (110.0 if _toon else (WALK_SPEED if _mix else 85.0)), 0.6, 1.35)
 	elif _anim == "Jog_Fwd_Loop":
 		_ap.speed_scale = clampf(_speed / (RUN_SPEED if _mix else 190.0), 0.75, 1.25)

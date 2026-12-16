@@ -16073,5 +16073,12 @@
  "🎲 Quick Normal": "🎲 Rápida normal",
  "🎲 Quick Hard": "🎲 Rápida difícil",
  "🎲 Quick Insane": "🎲 Rápida demencial",
- "🛠 Custom": "🛠 Personalizada"
+ "🛠 Custom": "🛠 Personalizada",
+ "Push the left stick (or WASD) to walk around the beach, or tap the sand. Shift or a double tap runs.": "Empuja el stick izquierdo (o WASD) para caminar por la playa, o toca la arena. Shift o un doble toque para correr.",
+ "X uses what is close. A jumps, B crouches. Y opens crafting. Press A, then B.": "X usa lo que tienes cerca. A salta, B se agacha. Y abre la fabricación. Pulsa A y después B.",
+ "Walk to the stones on the left and press X.": "Camina hasta las piedras de la izquierda y pulsa X.",
+ "Walk to the water's edge under the arrow and press X, or tap the water. The fishing pole does the rest.": "Camina hasta la orilla bajo la flecha y pulsa X, o toca el agua. La caña hace el resto.",
+ "CROUCH": "AGACHARSE",
+ "CRAFT": "FABRICAR",
+ "Nothing to craft with yet. Gather first.": "Aún no tienes con qué fabricar. Recoge cosas primero."
 }

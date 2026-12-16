@@ -375,7 +375,7 @@ const QUEST_HINTS := {
 	"T02": "Tap the wrecked crate to open it.",
 	"T03": "🔨 Craft a fishing pole (stick + rope + hook, needs the knife).",
 	# "T04": "Tap the shallows to fish.",
-	"T04": "Walk to the water's edge under the arrow and press A, or tap the water. The fishing pole does the rest.",
+	"T04": "Walk to the water's edge under the arrow and press X, or tap the water. The fishing pole does the rest.",
 	"T05": "Make a spark kit, then build a campfire (8 stones, 5 sticks).",
 	"T06": "Salvage the sailcloth, then hang the hammock between palms A and B.",
 	"T07": "Shake a palm for a coconut, then drink it from the 🎒 bag.",
@@ -554,9 +554,9 @@ const INTRO := [
 ## `reqs` = [stat key, amount]; `card` = a "Got it" card explains the HUD part. `short` is the HUD line
 ## (under 5 words); `long` is the journal's fuller text.
 const TUT := [
-	{"id": "walk", "short": "Learn to walk", "long": "Push the left stick to walk around the beach.", "reqs": [["tut:walk", 1]]},
-	{"id": "buttons", "short": "Learn the buttons", "long": "A uses what is close. B goes back. Press A, then B.", "reqs": [["tut:ab", 1]], "show": ["a", "b"]},
-	{"id": "pebble", "short": "Pick up a pebble", "long": "Walk to the stones on the left and press A.", "reqs": [["got:stone", 1]], "objective": ["spot:stones"]},
+	{"id": "walk", "short": "Learn to walk", "long": "Push the left stick (or WASD) to walk around the beach, or tap the sand. Shift or a double tap runs.", "reqs": [["tut:walk", 1]]},
+	{"id": "buttons", "short": "Learn the buttons", "long": "X uses what is close. A jumps, B crouches. Y opens crafting. Press A, then B.", "reqs": [["tut:ab", 1]], "show": ["a", "b"]},
+	{"id": "pebble", "short": "Pick up a pebble", "long": "Walk to the stones on the left and press X.", "reqs": [["got:stone", 1]], "objective": ["spot:stones"]},
 	{"id": "bag", "short": "Open your inventory", "long": "Tap the backpack, top right.", "reqs": [["tut:bag", 1]], "show": ["bag"]},
 	{"id": "pebbles", "short": "Gather more pebbles", "long": "A campfire needs plenty of stones. Keep picking them up.", "reqs": [["got:stone", 9]], "objective": ["spot:stones"]},
 	{"id": "wood", "short": "Collect wood", "long": "Six sticks from the pile in the middle, and one dry frond from the pile on the right.", "reqs": [["got:stick", 6], ["got:dry_frond", 1]], "objective": ["spot:sticks", "spot:dry_fronds"]},
