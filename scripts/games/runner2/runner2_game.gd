@@ -522,7 +522,7 @@ func show_walk(where: String) -> void:
 	w.game = self
 	w.engine = engine
 	w.pad = pad
-	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot()), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "brig": Levels.BRIG, "core": Levels.CORE, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
+	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot(), not engine.flags.has("r2_shard_" + engine.loc)), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "brig": Levels.BRIG, "core": Levels.CORE, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
 	w.sector = engine.sector
 	w.fight = where in ["wreck", "deck"] or STORY_FIGHTS.has(where)
 	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")
@@ -548,6 +548,47 @@ func _ship_info() -> Dictionary:
 		"hold_label": "📦  " + UI.tr_s("Marrow's crate") if engine.quest_state("K01") == "active" else ""}
 
 ## The story's on-foot business at this port right now: the sign's words, "" = none.
+const CAT_LINES := [
+	"Debt purrs. Marrow named the cat, and the cat has never paid anybody back.",
+	"Debt pushes a head into your hand, then walks off as if it had been your idea.",
+	"Debt blinks slowly. On a ship that hides from the Ledger, this is the only one who always knows where you are.",
+	"Debt rolls over. It is a trap, and you fall for it anyway.",
+]
+## What each world's Ledger shard says (in the order they are found; the count wraps).
+const SHARD_LINES := [
+	"ENTRY: grain, Cradle Reach. Shortage scheduled. Duration: one winter.",
+	"ENTRY: Keeper M. Marrow requests leave. Denied. Reason: no successor.",
+	"ENTRY: border dispute, Ember Drift. Cost of peace exceeds cost of war. Proceed.",
+	"ENTRY: one child, Cradle Station docks. Unpriced. Flag for review.",
+	"ENTRY: review of unpriced child. File missing. Keeper's key was used.",
+	"ENTRY: Kessel, M. Loan book irregular. One debtor carried at a loss for years.",
+	"ENTRY: Ghost Core. No such item exists. This entry does not exist.",
+	"ENTRY: thirty years, no unplanned famine. Satisfaction: not a tracked quantity.",
+]
+const SHARD_PAY := 500
+
+## Pick up this world's Ledger shard: one in every port, 22 in all.
+func _take_shard() -> void:
+	if engine.loc == "" or engine.flags.has("r2_shard_" + engine.loc):
+		return
+	engine.flags["r2_shard_" + engine.loc] = true
+	var n := shards_found()
+	engine.clean += SHARD_PAY
+	if info:
+		info.high("Ledger shards found", n)
+	_sfx("win")
+	show_walk("port")
+	_show_result([UI.tr_s("Ledger shard %d of %d.") % [n, D.WORLDS.size()], UI.tr_s(SHARD_LINES[(n - 1) % SHARD_LINES.size()]),
+		UI.tr_s("You sell the casing for %s. The entry you keep.") % UI.clean_txt(SHARD_PAY)])
+	_save_game()
+
+func shards_found() -> int:
+	var n := 0
+	for w in D.WORLDS:
+		if engine.flags.has("r2_shard_" + str(w)):
+			n += 1
+	return n
+
 ## The story's fights on foot: the port and quest that open each one (a red key-card sign in the port),
 ## the flag a win sets (the quest's "flag" step), and the lines shown. Levels: runner2_levels.gd.
 const STORY_FIGHTS := {
@@ -624,6 +665,18 @@ func _on_used(id: String) -> void:
 				_flush_story()
 			else:
 				open_computer("inventory")
+		"cat":
+			# Marrow's cat. Nothing to gain: it is a cat.
+			engine.flags["r2_cat"] = int(engine.flags.get("r2_cat", 0)) + 1
+			if info:
+				info.add("Times the cat was petted")
+			_sfx("tap")
+			_show_result([UI.tr_s(CAT_LINES[int(engine.flags.r2_cat) % CAT_LINES.size()])])
+		"tank":
+			_sfx("tap")
+			_show_result([UI.tr_s("One fish, three eyes, from a sea nobody on the docks could name. Marrow fed it before he fed himself. It looks at you as if you were late.")])
+		"shard":
+			_take_shard()
 		"story":
 			if _story_spot() != "":
 				_sfx_lib("scifi/door_open")
@@ -690,6 +743,13 @@ func _on_fight_over(won: bool, binfo: Dictionary) -> void:
 		engine.flags["r2_boardings"] = int(engine.flags.get("r2_boardings", 0)) + 1
 		if info:
 			info.high("Most fights won on foot", int(engine.flags.r2_boardings))
+			if where == "office":
+				info.add("Office nine cleared")
+			elif where == "brig":
+				info.add("Brig cleared")
+			elif where == "core":
+				info.add("Ledger Core cleared")
+				info.high("Best health left at the Ledger Core", int(binfo.get("hp", 0)))
 		_sfx("win")
 	else:
 		var loss: int = mini(engine.hull - 1, maxi(1, engine.max_hull() / 6))
@@ -1326,6 +1386,8 @@ func _report_stats() -> void:
 	info.high("Highest Outlaw", int(engine.bars.outlaw))
 	info.high("Most crew aboard", engine.crew.size())
 	info.high("Most endings reached", int(engine.stats.get("endings", 0)))
+	if str(engine.ending) != "":
+		info.high("Ending: " + str(engine.ending), 1)
 	var best_rep := 0
 	for f in S.FACTION_ORDER:
 		best_rep = maxi(best_rep, engine.rep_pct(f))
@@ -1352,7 +1414,7 @@ func _music(style: String) -> void:
 func _notification(what: int) -> void:
 	# The window or app lost focus mid-run: the pause menu (it saves too).
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		if started and home != null and not home.is_home_visible():
+		if started and home != null and not home.is_home_visible() and not has_meta("no_focus_pause"):   # the meta: tools/shot_runner2.gd
 			home.pause()
 
 ## Called by the kit on pause / 🏠 Home / app suspend (STANDARDS N5). A run not started yet never

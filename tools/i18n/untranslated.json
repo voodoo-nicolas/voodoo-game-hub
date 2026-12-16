@@ -277,22 +277,25 @@
   "scripts\\games\\beached2\\beached2_models.gd",
   "scripts\\games\\beached2\\beached2_world.gd"
  ],
- "#uK...tk#": [
+ "#uKp..tk#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "#uu.#.#t.k#": [
+ "#up@fk#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "#uu..#.#...2#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "#uu.3#.#t.tk#": [
-  "scripts\\games\\runner2\\runner2_levels.gd"
- ],
  "#uu.u#...#...2#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "#uu.u#...#t.tk#": [
+ "#uup#.#tfk#": [
+  "scripts\\games\\runner2\\runner2_levels.gd"
+ ],
+ "#uup3#.#tftk#": [
+  "scripts\\games\\runner2\\runner2_levels.gd"
+ ],
+ "#uupu#...#tftk#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "#wing": [
@@ -476,6 +479,10 @@
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "@ship": [
+  "scripts\\games\\runner2\\runner2_levels.gd",
+  "scripts\\games\\runner2\\runner2_walk.gd"
+ ],
+ "@tank": [
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
@@ -1043,6 +1050,9 @@
  "En desarrollo": [
   "scripts\\hub\\categories.gd"
  ],
+ "Ending: ": [
+  "scripts\\games\\runner2\\runner2_game.gd"
+ ],
  "Enero": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -1370,7 +1380,8 @@
  ],
  "Idle": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
-  "scripts\\games\\beached2\\beached2_castaway.gd"
+  "scripts\\games\\beached2\\beached2_castaway.gd",
+  "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Idle_2": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -2378,7 +2389,8 @@
  ],
  "Walk": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
-  "scripts\\games\\beached2\\beached2_castaway.gd"
+  "scripts\\games\\beached2\\beached2_castaway.gd",
+  "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Walk_Carry": [
   "scripts\\games\\beached2\\beached2_castaway.gd"

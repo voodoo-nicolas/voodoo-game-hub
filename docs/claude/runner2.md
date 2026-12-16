@@ -67,6 +67,19 @@ The whole story is in, Prologue to endings (2026-12-15); the quests it did not t
 - `tools/shot_runner2.gd -- <dir> story` plays the chain through Act II and prints the quest states. If the
   window loses focus the game pauses and the fights never end: run it again.
 
+## Extras (owner 2026-12-16: collectibles, hard achievements, animals, a fish tank)
+- Ledger shards: one in every port (22). `Levels.port(..., shard)` puts a glowing sphere (use `shard`) on
+  one open cell, the same one every visit; `_take_shard()` sets flag `r2_shard_<world>`, pays `SHARD_PAY`
+  and shows one of 8 Ledger entries (`SHARD_LINES`, they repeat after the 8th). Stat "Ledger shards found".
+- Debt, the cat (Marrow's): letter `p` on every deck by the bunks, use `cat` (4 lines, nothing to gain).
+  Fish tank with a three-eyed alien fish: letter `f` in the galley, prop `@tank` (built in `_tank()`, the
+  fish swims on a looping tween), use `tank`. Models `Cat`, `Fish` = Quaternius Ultimate Monsters; bake only
+  those with `runner2_bake.gd -- D:/dev/3d Cat Fish` (their materials are pack "pet": the pack's `Atlas`
+  material must not overwrite the Space Kit's).
+- Achievements: 33 own = 850 points, 890 with the two record badges (cap 1000; `NO_TIER_BADGES` switches the generic tier badges off). Hard ones: all 22 shards, clear the Ledger Core with 70+ health,
+  25 fights on foot, the Switch It Off and Ghost endings.
+- NOT built: animals in the ports, a wandering cat (it sits), shard list in the ship computer.
+
 ## Races on foot (owner 2026-12-15: "what can we do about the other races?")
 The kits have a body for two races only: `Robot` = Synthari, `Alien_Helmet` = Sskarn. The other seven are
 shown on the Terran-shaped people: `WalkView.person(model, tall, race)` recolours skin and hair

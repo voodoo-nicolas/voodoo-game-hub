@@ -240,6 +240,52 @@ static func person(model: String, tall: float = TALL, race: String = "terran") -
 			ap.play("idle")
 	return [holder, ap]
 
+## The galley's fish tank, built here: a dark base, see-through glass and water, and an alien fish that
+## swims from end to end (a looping tween on this view, so it stops with it).
+func _tank() -> Node3D:
+	var root := Node3D.new()
+	var base := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.4, 0.7, 1.1)
+	base.mesh = bm
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.12, 0.14, 0.18)
+	dark.metallic = 0.6
+	dark.roughness = 0.4
+	base.material_override = dark
+	base.position.y = 0.35
+	root.add_child(base)
+	var glass := MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(2.3, 1.2, 1.0)
+	glass.mesh = gm
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.2, 0.75, 0.85, 0.32)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.roughness = 0.05
+	wm.emission_enabled = true
+	wm.emission = Color(0.1, 0.5, 0.6)
+	wm.emission_energy_multiplier = 0.5
+	glass.material_override = wm
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glass.position.y = 1.3
+	root.add_child(glass)
+	if has_models():
+		var fish := fit("Fish", 0.55, true)
+		var fap: AnimationPlayer = fish.find_child("AnimationPlayer", true, false)
+		if fap != null and fap.has_animation("Walk"):
+			fap.get_animation("Walk").loop_mode = Animation.LOOP_LINEAR
+			fap.play("Walk")
+		fish.position = Vector3(-0.7, 0.95, 0)
+		fish.rotation.y = PI * 0.5
+		root.add_child(fish)
+		var tw := create_tween().set_loops()
+		tw.tween_property(fish, "position:x", 0.7, 3.2).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(fish, "rotation:y", -PI * 0.5, 0.5)
+		tw.tween_property(fish, "position:x", -0.7, 3.2).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(fish, "rotation:y", PI * 0.5, 0.5)
+	return root
+
 ## What marks a race on a Terran-shaped body, built here and fixed to the head bone (owner 2026-12-15:
 ## "what can we do about the other races?"): skin and hair colour in RACE_LOOKS, and
 ##   kestrai  beak + feather crest      mycelari  a mushroom cap      verdanti  a crown of leaves
@@ -435,11 +481,18 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 		node = Node3D.new()   # somebody's post: nothing but the person
 	elif str(d.prop) == "@bunk":
 		node = _bunk(not _open(cell.x - 1, cell.y) or not _open(cell.x + 1, cell.y))
+	elif str(d.prop) == "@tank":
+		node = _tank()
 	else:
 		node = fit(str(d.prop), float(d.size), d.get("tall", false))
 	node.position = at
 	node.rotation.y = deg_to_rad(float(d.get("turn", 0.0)))
 	_root.add_child(node)
+	# a living prop (the cat): its own idle, looping
+	var pap: AnimationPlayer = node.find_child("AnimationPlayer", true, false) if d.has("prop") and not str(d.prop).begins_with("@") else null
+	if pap != null and pap.has_animation("Idle"):
+		pap.get_animation("Idle").loop_mode = Animation.LOOP_LINEAR
+		pap.play("Idle")
 	if d.get("block", true):
 		_blocked[cell] = true
 	if d.has("sign") and not _signs.has(d.sign):
@@ -461,7 +514,7 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 	if d.has("pickup"):
 		_packs.append({"node": node, "pos": at})
 		return
-	if d.has("npc") and not fight:
+	if d.has("npc") and (not fight or d.get("still", false)):
 		var p := person(str(d.npc), TALL, str(d.get("race", level.get("race", "terran"))))
 		var who: Node3D = p[0]
 		# the keeper stands on the open side of the counter, facing the room

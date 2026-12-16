@@ -36,6 +36,7 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/games/runner2/runner2.tscn")
 	await _wait(40)
 	game = current_scene
+	game.set_meta("no_focus_pause", true)   # the owner may be using the PC: losing focus must not pause the run
 	await _shot("01_landing")
 	game.home.start_mode(game.home.cfg["modes"][0])
 	await _wait(10)
@@ -221,6 +222,48 @@ func _run() -> void:
 			var rf := FileAccess.open(SAVE, FileAccess.WRITE)
 			rf.store_string(backup)
 			rf.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
+	if OS.get_cmdline_user_args().has("extras"):
+		# the cat, the fish tank and a Ledger shard (pass "extras" after the folder)
+		game.show_walk("ship")
+		await _wait(40)
+		var w1 = game.walk
+		w1.set_process(false)
+		for u in w1._uses:
+			if str(u.id) == "tank":
+				w1._cam.position = (u.pos as Vector3) + Vector3(-1.5, 2.6, 5.0)
+				w1._cam.look_at((u.pos as Vector3) + Vector3(-1.5, 1.0, 0))
+		await _wait(20)
+		await _shot("extra_1_cat_tank")
+		w1._hero.visible = false
+		for u in w1._uses:
+			if str(u.id) == "cat":
+				w1._cam.position = (u.pos as Vector3) + Vector3(0.4, 1.3, 2.6)
+				w1._cam.look_at((u.pos as Vector3) + Vector3(0, 0.35, 0))
+		await _wait(20)
+		await _shot("extra_2_cat")
+		game.show_walk("port")
+		await _wait(40)
+		var w2 = game.walk
+		w2.set_process(false)
+		for u in w2._uses:
+			if str(u.id) == "shard":
+				w2._cam.position = (u.pos as Vector3) + Vector3(0, 4.0, 7.0)
+				w2._cam.look_at((u.pos as Vector3) + Vector3(0, 0.6, 0))
+		await _wait(20)
+		await _shot("extra_3_shard")
+		game._on_used("shard")
+		game._on_used("cat")
+		await _wait(20)
+		await _shot("extra_4_shard_line")
+		print("SHARDS ", game.shards_found(), " flag ", e.flags.has("r2_shard_" + e.loc), " cat ", e.flags.get("r2_cat"))
+		if backup != "":
+			var xf := FileAccess.open(SAVE, FileAccess.WRITE)
+			xf.store_string(backup)
+			xf.close()
 		elif FileAccess.file_exists(SAVE):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 		quit()

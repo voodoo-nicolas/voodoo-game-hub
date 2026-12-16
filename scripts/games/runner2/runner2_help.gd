@@ -39,7 +39,9 @@ const TIPS := [
 	"Moving fast in a battle makes you harder to hit.",
 	"In a 3D battle, keep the enemy inside the ring ahead of your nose: the brackets turn green when your guns can hit.",
 ]
-const STATS := ["Best net worth", "Runs", "Scans passed", "Most contracts done", "Most fights won on foot"]
+const STATS := ["Best net worth", "Runs", "Scans passed", "Most contracts done", "Most fights won on foot", "Ledger shards found"]
+## No generic tier badges for these: the game's own achievements below cover them (1000-point cap).
+const NO_TIER_BADGES := ["Most fights won on foot", "Ledger shards found", "Scans passed", "Most contracts done", "Best net worth", "Runs"]
 const ACHIEVEMENTS := [
 	{"id": "kessel", "icon": "💸", "title": "Square with Kessel", "desc": "Pay off Mother Kessel", "key": "Debt paid", "at": 1, "xp": 25},
 	{"id": "runner", "icon": "🚀", "title": "Dead Man's Ship", "desc": "Get the Runner", "key": "Runner", "at": 1, "xp": 25},
@@ -62,6 +64,17 @@ const ACHIEVEMENTS := [
 	{"id": "rep50", "icon": "🤝", "title": "Trusted", "desc": "Reach 50% rep with a faction", "key": "Best faction rep", "at": 50, "xp": 20},
 	{"id": "rep100", "icon": "🏛", "title": "Inner Circle", "desc": "Reach 100% rep with a faction", "key": "Best faction rep", "at": 100, "xp": 20},
 	{"id": "quests25", "icon": "📜", "title": "Job Hunter", "desc": "Finish 25 quests", "key": "Most quests done", "at": 25, "xp": 20},
+	{"id": "office", "icon": "🌊", "title": "Office Nine", "desc": "Clear Marrow's office on Sunken Orbital", "key": "Office nine cleared", "at": 1, "xp": 25},
+	{"id": "brig", "icon": "⛓", "title": "Nobody Left Behind", "desc": "Free your dock hand from the raider's brig", "key": "Brig cleared", "at": 1, "xp": 25},
+	{"id": "core", "icon": "🪑", "title": "The Keeper's Chair", "desc": "Fight your way to the Keeper's chair", "key": "Ledger Core cleared", "at": 1, "xp": 40},
+	{"id": "core_hard", "icon": "🛡", "title": "Untouched Account", "desc": "Clear the Ledger Core with 70 health or more left", "key": "Best health left at the Ledger Core", "at": 70, "xp": 40},
+	{"id": "foot25", "icon": "🥾", "title": "Boots on Deck", "desc": "Win 25 fights on foot", "key": "Most fights won on foot", "at": 25, "xp": 30},
+	{"id": "shards5", "icon": "💠", "title": "Loose Pages", "desc": "Find 5 Ledger shards", "key": "Ledger shards found", "at": 5, "xp": 20},
+	{"id": "shards22", "icon": "📖", "title": "The Whole Ledger", "desc": "Find the Ledger shard in all 22 ports", "key": "Ledger shards found", "at": 22, "xp": 50},
+	{"id": "end_off", "icon": "🔌", "title": "Weather Again", "desc": "End the story by switching the Ledger off", "key": "Ending: off", "at": 1, "xp": 30},
+	{"id": "end_quiet", "icon": "🎁", "title": "Rich and Gone", "desc": "End the story by giving the Core back", "key": "Ending: quiet", "at": 1, "xp": 20},
+	{"id": "end_ghost", "icon": "👻", "title": "Nobody at All", "desc": "End the story as the Ghost", "key": "Ending: ghost", "at": 1, "xp": 40},
+	{"id": "cat", "icon": "🐈", "title": "Debt Collector", "desc": "Pet the ship's cat 10 times", "key": "Times the cat was petted", "at": 10, "xp": 10},
 	{"id": "ending", "icon": "🌀", "title": "The Ledger's Fate", "desc": "Reach an ending of the story", "key": "Most endings reached", "at": 1, "xp": 50},
 ]
 const FACTS := [

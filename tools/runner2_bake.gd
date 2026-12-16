@@ -8,7 +8,7 @@ extends SceneTree
 ## - robot, aliens, drones: Animated Robot / Animated Alien (FBX), the MegaKit aliens, the Essentials enemies.
 ## - rovers, parked ships, pickups: Space Kit vehicles / items; flying ships: Ultimate Spaceships + Spaceships.
 ## Every root carries meta "aabb" (the model's box), so the game can fit a piece to a grid cell.
-## Run:  godot --headless --path . --script res://tools/runner2_bake.gd -- [D:/dev/3d]
+## Run:  godot --headless --path . --script res://tools/runner2_bake.gd -- [D:/dev/3d] [piece names: only those]
 ## Prints one line per model (size, animations).
 
 var OUT := "res://games/runner2/models/"
@@ -34,6 +34,8 @@ const PIECES := {
 		"Spaceship_FinnTheFrog", "Spaceship_RaeTheRedPanda"],
 	"quaternius/spaceitems/GLTF/": ["Pickup_Crate", "Pickup_Health", "Pickup_KeyCard", "Pickup_Sphere", "Pickup_Thunder",
 		"Pickup_Bullets", "Pickup_Jar"],
+	# the ship's cat and the alien fish in the galley tank (Ultimate Monsters, CC0)
+	"quaternius/ultimatemonsters/Blob/glTF/": ["Cat", "Fish"],
 }
 ## Two kits both have a Prop_Chest: every Essentials model is saved as Ess_<name>.
 const SHIPS := {"quaternius/ultimatespaceships/glb/": ["Challenger", "Dispatcher", "Executioner", "Imperial", "Insurgent", "Omen",
@@ -229,15 +231,22 @@ func _init() -> void:
 		lib = args[0].trim_suffix("/") + "/"
 	for sub in ["", "tex", "mat"]:
 		DirAccess.make_dir_recursive_absolute(_abs(OUT + sub))
+	# names after the library path = bake only those pieces (the rest stays as it is)
+	var only: Array = Array(args).slice(1)
 	for dir in PIECES:
-		var pack := "ess" if dir == ESS else ("mega" if dir.begins_with(MEGA) else "kit")
+		var pack := "ess" if dir == ESS else ("mega" if dir.begins_with(MEGA) else ("pet" if dir.contains("ultimatemonsters") else "kit"))   # "pet": its Atlas is not the Space Kit's
 		for name in PIECES[dir]:
+			if not only.is_empty() and not only.has(name):
+				continue
 			var n := _load(dir + name + ".gltf")
 			if n == null:
 				continue
 			_slim(n, dir + name + ".gltf", pack)
 			_save(n, ("Ess_" + name) if dir == ESS else name)
 			n.free()
+	if not only.is_empty():
+		quit()
+		return
 	for dir in SHIPS:
 		for name in SHIPS[dir]:
 			var n := _load(dir + name + ".glb")

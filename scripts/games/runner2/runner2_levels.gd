@@ -88,7 +88,7 @@ const MOTH_DECK := [
 	"#######",
 	"##H.N##",
 	"###.###",
-	"#u.@.k#",
+	"#up@fk#",
 	"#BC..K#",
 	"###.###",
 	"#G.c.A#",
@@ -101,8 +101,8 @@ const DECKS := [
 		"###H.N###",
 		"##X.1.C##",
 		"####.####",
-		"#uK...tk#",
-		"#B..@...#",
+		"#uKp..tk#",
+		"#B..@..f#",
 		"####.####",
 		"#c.....V#",
 		"#G.c.h.A#",
@@ -115,7 +115,7 @@ const DECKS := [
 		"####H.N####",
 		"###X.1.C###",
 		"#####.#####",
-		"#uu.#.#t.k#",
+		"#uup#.#tfk#",
 		"#B.K..@..2#",
 		"#####.#####",
 		"#c.c...c.V#",
@@ -130,7 +130,7 @@ const DECKS := [
 		"#####H.N#####",
 		"####X.1.C####",
 		"######.######",
-		"#uu.3#.#t.tk#",
+		"#uup3#.#tftk#",
 		"#uu..#.#...2#",
 		"#B.K...@...m#",
 		"######.######",
@@ -147,7 +147,7 @@ const DECKS := [
 		"######H.N######",
 		"#####X.1.C#####",
 		"#######.#######",
-		"#uu.u#...#t.tk#",
+		"#uupu#...#tftk#",
 		"#uu.u#...#...2#",
 		"#B.K.4.@.....m#",
 		"#######.#######",
@@ -182,6 +182,9 @@ static func ship(info: Dictionary) -> Dictionary:
 	var legend: Dictionary = SHIP.legend.duplicate(true)
 	legend["u"] = {"prop": "@bunk", "size": 2.0, "sign": "Sleeping bay"}
 	legend["k"] = {"prop": "Ess_Prop_Shelves_WideShort", "size": 2.4, "light": Color(1.0, 0.8, 0.5), "sign": "Galley"}
+	# the extras (owner 2026-12-16): Marrow's cat by the bunks, an alien fish in a tank in the galley
+	legend["p"] = {"prop": "Cat", "size": 0.75, "use": "cat", "block": false, "turn": 25.0}
+	legend["f"] = {"prop": "@tank", "size": 2.0, "use": "tank", "light": Color(0.3, 0.9, 0.8)}
 	legend["m"] = {"prop": "Ess_Prop_HealthPack", "size": 1.1, "light": Color(0.3, 1.0, 0.5)}
 	legend["t"] = {"prop": "Ess_Prop_Desk_Small", "size": 1.9}
 	legend["c"] = [{"prop": "Ess_Prop_Crate", "size": 1.7}, {"prop": "Ess_Prop_Crate_Large", "size": 2.3}, {"prop": "Prop_Crate3", "size": 2.4}][_lvl(modules, "cargo") - 1]
@@ -396,7 +399,7 @@ const WORLD_PORT := {
 ## the sky beyond the far wall).
 ## `story`: a label for a story spot (a red key card two steps from where the captain stands, use id
 ## "story"); "" = none.
-static func port(world: String, view: String = "", story: String = "") -> Dictionary:
+static func port(world: String, view: String = "", story: String = "", shard: bool = false) -> Dictionary:
 	var pick: Array = WORLD_PORT.get(world, ["hall", "concord"])
 	var look: Dictionary = LOOKS.get(str(pick[1]), LOOKS.concord)
 	var map: Array = PORT_PLANS.get(str(pick[0]), PORT_PLANS.hall)
@@ -427,6 +430,35 @@ static func port(world: String, view: String = "", story: String = "") -> Dictio
 					legend["Q"] = {"prop": "Pickup_KeyCard", "size": 1.2, "use": "story", "label": story, "block": false, "light": Color(1.0, 0.3, 0.25)}
 					break
 			break
+	if shard:
+		map = map.duplicate()   # the plans are constants
+		# this world's Ledger shard (the collectible): one open cell well away from the berth, the same
+		# one every visit
+		var at_y := -1
+		var at_x := -1
+		for y in map.size():
+			if String(map[y]).find("@") >= 0:
+				at_y = y
+				at_x = String(map[y]).find("@")
+		var cells := []
+		for y in map.size():
+			for x in String(map[y]).length():
+				if String(map[y])[x] != "." or absi(x - at_x) + absi(y - at_y) < 4:
+					continue
+				# open floor all round: never under a counter's keeper or against a wall
+				var clear := true
+				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var ny: int = y + o.y
+					var nx: int = x + o.x
+					if ny < 0 or ny >= map.size() or nx < 0 or nx >= String(map[ny]).length() or String(map[ny])[nx] != ".":
+						clear = false
+				if clear:
+					cells.append(Vector2i(x, y))
+		if not cells.is_empty():
+			var c: Vector2i = cells[absi(hash(world + "shard")) % cells.size()]
+			var row: String = map[c.y]
+			map[c.y] = row.substr(0, c.x) + "q" + row.substr(c.x + 1)
+			legend["q"] = {"prop": "Pickup_Sphere", "size": 0.9, "use": "shard", "block": false, "light": Color(0.75, 0.45, 1.0)}
 	return {"port": true, "plan": pick[0], "look": pick[1], "map": map, "legend": legend, "floor": look.floor, "walls": look.walls,
 		"glow": look.glow, "sun": look.sun, "dark": look.get("dark", false), "lamp": look.get("lamp", 1.6),
 		"crowd": look.crowd, "folk": look.folk, "race": look.get("race", "terran"), "view": view, "seed": float(hash(world) % 1000) / 37.0}
@@ -504,7 +536,7 @@ const CORE := {
 		"###############",
 	],
 	"legend": {
-		"K": {"npc": "Suit_Male", "light": Color(0.75, 0.5, 1.0), "sign": "Keeper"},
+		"K": {"npc": "OldClassy_Male", "still": true, "light": Color(0.75, 0.5, 1.0), "sign": "Keeper"},
 		"P": {"prop": "Prop_Computer", "size": 1.6},
 		"S": {"prop": "Ess_Prop_Shelves_WideTall", "size": 3.0},
 		"e": {"enemy": "robot"},
@@ -534,7 +566,7 @@ const BRIG := {
 		"###############",
 	],
 	"legend": {
-		"J": {"npc": "Worker_Male", "light": Color(0.4, 0.8, 1.0), "sign": "Brig"},
+		"J": {"npc": "Worker_Male", "still": true, "light": Color(0.4, 0.8, 1.0), "sign": "Brig"},
 		"r": {"enemy": "raider"},
 		"d": {"enemy": "drone"},
 		"c": {"prop": "Ess_Prop_Crate_Large", "size": 2.4},
@@ -609,4 +641,5 @@ const USES := {
 	"fixer": ["🤝", "Fixer"], "office": ["🏛", "Faction office"], "shipyard": ["🔧", "Shipyard"], "laundry": ["🧺", "The laundry"],
 	"kessel": ["💰", "Kessel's collector"], "desk": ["⚓", "Port desk"], "crew_hire": ["🧑‍🚀", "Crew for hire"], "ship": ["🚀", "Your ship"],
 	"story": ["❗", "Story"],
+	"cat": ["🐈", "Debt, the cat"], "tank": ["🐟", "Fish tank"], "shard": ["💠", "Ledger shard"],
 }
