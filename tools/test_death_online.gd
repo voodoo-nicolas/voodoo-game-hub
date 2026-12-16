@@ -227,7 +227,7 @@ func _table(kind: String, n: int) -> void:
 	var t0 := Time.get_ticks_msec()
 	var sent0: int = server.sent
 	var turn_at := Time.get_ticks_msec()
-	while not host.result_done and Time.get_ticks_msec() - t0 < 900000:
+	while not host.result_done and Time.get_ticks_msec() - t0 < 1500000:   # (was 15 min: a busy PC ran out of it at turn 36; STUCK still catches a hang)
 		for g in games:
 			_play(g)
 		await process_frame
