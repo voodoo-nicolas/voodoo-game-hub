@@ -2186,6 +2186,9 @@ func ending_block(id: String) -> Dictionary:
 		"rule":
 			if int(bars.outlaw) < 100 or bloc_count("outlaw", 750) < 3:
 				return _l("Needs Outlaw 100 and 3 Pact factions at 75%")
+		"off":
+			if int(bars.paragon) < 50:
+				return _l("Needs Paragon %d", [50])
 		"ghost":
 			if int(bars.paragon) >= 100 or int(bars.outlaw) >= 100:
 				return _l("Neither bar may be at 100")
@@ -2200,6 +2203,8 @@ func _end_story(id: String, _credits: int) -> Array:
 	ending = id
 	stats.endings += 1
 	pending_story.append("ending_" + id)
+	if id == "quiet":
+		clean += S.QUIET_PAY   # Marrow buys the Core back
 	return [_l("Ending: %s.", [S.ENDINGS[id].title])]
 
 ## Burned (the fail ending): heat at 100 and a crew member at loyalty 20 or less. They sell you out

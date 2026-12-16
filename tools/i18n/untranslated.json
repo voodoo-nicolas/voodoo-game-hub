@@ -1592,6 +1592,9 @@
  "March": [
   "scripts\\account\\consent_screen.gd"
  ],
+ "Marrow": [
+  "scripts\\games\\runner2\\runner2_data.gd"
+ ],
  "Marta (island 4)": [
   "scripts\\games\\wilson\\wilson_data.gd",
   "scripts\\games\\beached2\\beached2_data.gd"

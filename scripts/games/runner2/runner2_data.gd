@@ -463,15 +463,32 @@ const STORY := {
 		["world_fire", "Blind Node III", "The Oath Vault opens. The last node fits. The Ghost Core sings."],
 	],
 	"m12": [
-		["earth", "The Keeper Revealed", "Old Marrow is alive. He was the Ledger's first Keeper."],
-		["ship_layout", "The Ledger's secret", "\"It doesn't just watch the Spiral. It steers markets and wars to keep it stable, and it is slowly ending free choice.\""],
-		["sky_dragon", "Act III, The Ledger Core", "\"The Ledger lives in the Hollow Deep. To reach it you need a fleet behind you.\""],
+		["earth", "The last recording", "Berth Gamma 7, where the Runner hung dark. The Core plays it once. \"By now you know what I built. I went back in to stop it, and it kept me.\""],
+		["ship_layout", "Marrow is alive", "\"I am in the Hollow Deep. I am part of it now: its first Keeper, and its last. It steers the Spiral to keep it quiet, and every year there is less left to choose.\""],
+		["sky_dragon", "Act IV, The Hollow", "\"Bring the Core. Bring a fleet, because it will not let you walk in. And %s: whatever I say when you get here, do not trust that it is only me talking.\""],
 	],
 	"m13": [
 		["hazard_blackholes", "The muster", "Ships gather at your call. The gate to the Hollow Deep opens."],
 	],
 	"m14": [
 		["hazard_blackholes", "Into the Hollow", "The sentinels fall. Beyond Hollow Gate Alpha, at the lip of the Abyss, the Ledger Core waits."],
+	],
+	"m15": [
+		["hazard_blackholes", "The dock opens", "Vane's flagship goes dark and drifts. Under it, a dock nobody has used in thirty years turns its lights on, one by one, as if it had been expecting you."],
+	],
+	"core_talk": [
+		["sky_dragon", "The Keeper's chair", "He is in the chair, and the chair is in him: cables where the collar of his old dock coat used to be. \"You got tall,\" Marrow says."],
+		["ship_layout", "AUDITOR", "The same mouth, a flatter voice. \"KEEPER'S KEY PRESENT. THIRTY YEARS WITHOUT A FAMINE THAT WAS NOT PLANNED. STATE WHAT YOU WOULD CHANGE.\""],
+		["earth", "Marrow", "\"It is not lying. It keeps the peace, and the peace costs everything else. I built the Core so one person could stand outside it and choose. I raised you so that person would be worth it.\""],
+		["sky_milkyway", "Your account", "\"Open it to everyone. Switch it off. Sit down here in my place. Or hand me that box, take the money, and fly. I will not blame you for any of them.\""],
+	],
+	"ending_off": [
+		["sky_milkyway", "Switch it off", "You pull the Core's last node and the Ledger goes quiet, sector by sector. Marrow breathes out like a man putting down a crate. \"Thirty years,\" he says, and closes his eyes."],
+		["system_2", "Weather", "Prices swing. A war starts that nobody ordered, and ends because people got tired. It is worse, and it is theirs. You can keep flying; nobody is steering now."],
+	],
+	"ending_quiet": [
+		["ship_layout", "Give it back", "You set the crate on the deck beside his chair. It hums, low, like something asleep. \"That is the kindest thing anyone has done for me,\" Marrow says. \"Now go, before it counts you.\""],
+		["system_3", "Rich and gone", "The Runner clears Hollow Gate Alpha with her hold full of credits and nothing aboard the Ledger wants. Behind you the Spiral stays exactly as quiet as it was. You can keep flying."],
 	],
 	"ending_unify": [
 		["sky_milkyway", "Unify the Spiral", "The Accord names you Archon. The Ledger becomes a public record, open to anyone who asks."],

@@ -167,6 +167,32 @@ func _run() -> void:
 		game._after_encounter()
 		await _wait(20)
 		await _shot("story_14_brig_card")
+		# ---- Act IV: the Ledger Core on foot, the talk, an ending
+		game._story_i = game._story_queue.size()
+		game._show_story_card()
+		e.accept_quest("K09")
+		e.sector = "hollow_deep"
+		e.loc = "the_ledger_core"
+		game.show_walk("port")
+		await _wait(40)
+		await _shot("story_15_core_port")
+		game._on_used("story")
+		await _wait(60)
+		await _shot("story_16_core_fight")
+		if game.walk != null and is_instance_valid(game.walk):
+			for f in game.walk._foes:
+				if f.alive:
+					game.walk._kill(f)
+			await _wait(110)
+		game._after_encounter()
+		await _wait(20)
+		await _shot("story_17_core_talk")
+		var blocks := []
+		for i in e.choice_count("K09"):
+			blocks.append([game.S.ENDING_ORDER[i], e.choice_block("K09", i).is_empty()])
+		print("K09 ", e.quest_state("K09"), " can ", e.can_complete("K09"), " endings open ", blocks, " sign ", game._story_spot())
+		var before: int = e.clean
+		print("QUIET ", e.complete("K09", game.S.ENDING_ORDER.find("quiet")), " +", e.clean - before, " ending ", e.ending, " story ", e.pending_story)
 		if backup != "":
 			var tf := FileAccess.open(SAVE, FileAccess.WRITE)
 			tf.store_string(backup)

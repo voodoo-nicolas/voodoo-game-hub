@@ -645,8 +645,8 @@ const QUESTS := {
 		"brief": "The last node is in the Oath Vault at Brimstone Reach. The Hunt-Guilds let you in if you pass their three trials, fought to the first broken shield.",
 		"step": {"type": "battle", "to": "brimstone_reach", "enemy": "oath_wardens"}, "credits": 10000, "money": "clean", "xp": 400,
 		"faction": {"hunt_guilds": 150}, "node": 1, "next": "M12", "story": "m11"},
-	"M12": {"kind": "main", "title": "The Keeper Revealed", "giver": "brimstone_reach", "who": "Old Marrow",
-		"brief": "Three nodes, and a signal from the wreck ring of Scrapyard Gamma, in Marrow's code. Go home.",
+	"M12": {"kind": "main", "title": "The Last Recording", "giver": "brimstone_reach", "who": "Marrow's recording",
+		"brief": "Three nodes, and the Core unlocks its last recording. It will only play where it started: berth Gamma 7, Scrapyard Gamma. Go home.",
 		"step": {"type": "reach", "to": "scrapyard_gamma"}, "credits": 0, "xp": 400, "story": "m12",
 		"choices": [
 			{"label": "Stand with the Accord", "faction": {"terran_concord": 100}, "bars": {"paragon": 3}},
@@ -672,8 +672,13 @@ const QUESTS := {
 		"step": {"type": "battle", "to": "hollow_gate_alpha", "enemy": "hollow_drones"}, "credits": 40000, "money": "clean", "xp": 600,
 		"next": "M15", "story": "m14"},
 	"M15": {"kind": "main", "title": "AUDITOR", "sub": "the end", "giver": "hollow_gate_alpha", "who": "Old Marrow",
-		"brief": "The Ledger Core. Marshal Vane's flagship guards it, and AUDITOR, the Ledger's mind, fights beside him. Win, then decide what the Ledger becomes.",
-		"step": {"type": "battle", "to": "the_ledger_core", "enemy": "auditor"}, "credits": 100000, "money": "clean", "xp": 1000,
+		"brief": "The Ledger Core. Marshal Vane's flagship guards it, and AUDITOR, the Ledger's mind, fights beside him. Break them, and the Core's dock opens.",
+		"step": {"type": "battle", "to": "the_ledger_core", "enemy": "auditor"}, "credits": 40000, "money": "clean", "xp": 600,
+		"next": "K09", "story": "m15"},
+	# The Runner 2, Act IV: the Ledger Core on foot, then the endings (handed in at any port desk).
+	"K09": {"kind": "main", "title": "The Keeper's Chair", "sub": "the end", "giver": "the_ledger_core", "who": "Old Marrow",
+		"brief": "Dock at the Ledger Core and go through the door marked with a red key card. Fight to the Keeper's chair, hear Marrow and AUDITOR out, then hand this in at a port and decide what the Ledger becomes.",
+		"step": {"type": "flag", "flag": "r2_core_clear"}, "credits": 100000, "money": "clean", "xp": 1000,
 		"endings": true},
 
 	# ---- Paragon (P15-P28)
@@ -1009,9 +1014,13 @@ const QUESTS := {
 const ENDINGS := {
 	"unify": {"title": "Unify the Spiral", "bloc": "paragon", "money": "clean", "req": "Paragon 100 and 4 Accord factions at 75%"},
 	"rule": {"title": "Rule the Spiral", "bloc": "outlaw", "money": "dirty", "req": "Outlaw 100 and 3 Pact factions at 75%"},
+	"off": {"title": "Switch It Off", "bloc": "paragon", "money": "clean", "req": "Paragon 50"},
+	"quiet": {"title": "Give It Back", "bloc": "neutral", "money": "clean", "req": "Always open: Marrow takes the Core, you take 150,000 and fly"},
 	"ghost": {"title": "The Ghost", "bloc": "neutral", "money": "clean", "req": "Neither bar at 100, 3 Blind Nodes, Pip, Halcyon and Tessa Quill recruited"},
 }
-const ENDING_ORDER := ["unify", "rule", "ghost"]
+const ENDING_ORDER := ["unify", "off", "rule", "quiet", "ghost"]
+## The quiet ending: what Marrow pays for the Core.
+const QUIET_PAY := 150000
 const GHOST_CREW := ["C01", "C08", "C13"]
 const BURN_LOYALTY := 20
 ## Tributary worlds pay this many dirty credits a day (O25).
@@ -1024,9 +1033,9 @@ const RANK2_QUIRK := 0.25
 const LOYAL_BONUS := 25
 const NODE_STEALTH := 0.10
 const MAIN_ORDER := ["K01", "N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
-	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "K06", "K08", "M10", "K07", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15"]
+	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "K06", "K08", "M10", "K07", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15", "K09"]
 const QUEST_ORDER := ["K01", "K02", "K03", "N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
-	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "K06", "K08", "M10", "K07", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15",
+	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "K06", "K08", "M10", "K07", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15", "K09",
 	"N05", "N06", "N07", "N08",
 	"C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14", "C15", "C16",
 	"CL01", "CL02", "CL03", "CL04", "CL05", "CL06", "CL07", "CL08", "CL09", "CL10", "CL11", "CL12", "CL13", "CL14", "CL15", "CL16",

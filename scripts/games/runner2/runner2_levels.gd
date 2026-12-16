@@ -482,6 +482,40 @@ const DECK := {
 
 ## Act I set piece (quest N03): berth Gamma 7 in the wreck ring, Marrow's real ship dark at the far end,
 ## scavenger machines all over the dock.
+## Act IV set piece: the Ledger Core, the long fight. Two halls and the Keeper's room; Marrow sits at
+## the north wall. More machines than any other level and four health packs.
+const CORE := {
+	"floor": "Platform_CenterPlate", "walls": ["WallAstra_Straight_Flat", "WallWindow_Straight", "WallAstra_Straight_Flat"],
+	"glow": Color(0.7, 0.4, 1.0), "dark": true, "view": "hazard_blackholes", "seed": 12.0,
+	"map": [
+		"###############",
+		"#..S...K...S..#",
+		"#.e..x.P.x..e.#",
+		"#......h......#",
+		"#####.....#####",
+		"#d.....e.....d#",
+		"#..c.......c..#",
+		"#x..h.....h..x#",
+		"#####.....#####",
+		"#e.....d.....e#",
+		"#..c...h...c..#",
+		"#d.....b.....d#",
+		"#......@......#",
+		"###############",
+	],
+	"legend": {
+		"K": {"npc": "Suit_Male", "light": Color(0.75, 0.5, 1.0), "sign": "Keeper"},
+		"P": {"prop": "Prop_Computer", "size": 1.6},
+		"S": {"prop": "Ess_Prop_Shelves_WideTall", "size": 3.0},
+		"e": {"enemy": "robot"},
+		"d": {"enemy": "drone"},
+		"x": {"enemy": "alien"},
+		"c": {"prop": "Ess_Prop_Crate_Large", "size": 2.4},
+		"b": {"prop": "Prop_Barrel_Large", "size": 1.6},
+		"h": {"prop": "Ess_Prop_HealthPack", "size": 0.8, "pickup": "health", "block": false, "light": Color(0.3, 1.0, 0.4)},
+	},
+}
+
 ## Act III set piece: the brig of an Ashscale raider docked at the Cinder Fort. The prisoner waits
 ## behind the north wall; "raider" = an Ashscale Ssaryn with a gun (runner2_walk.gd ENEMIES).
 const BRIG := {

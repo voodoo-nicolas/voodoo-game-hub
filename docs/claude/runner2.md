@@ -35,7 +35,7 @@ stand-alone plan: `docs/runner2/STORY_AND_PLAN.md` (story approved 2026-12-15). 
 - Only Terrans can be picked: `runner2_create.gd` `OPEN_RACES`.
 
 ## Story ("The Keeper's Debt", approved 2026-12-15)
-Prologue and Acts I-III are in (2026-12-15); Act IV and the endings still run The Runner's quests and cards unchanged.
+The whole story is in, Prologue to endings (2026-12-15); the quests it did not touch still run The Runner's quests and cards unchanged.
 - Quest step type `flag` {flag} (engine): done when the game sets `engine.flags[flag]`, for things done on
   foot. `runner2_game.gd` `_story_flag()` sets one and runs the usual auto-complete.
 - K01 What Marrow Left: use the cargo hold aboard the Moth (sign reads "Marrow's crate") -> `r2_crate`.
@@ -56,6 +56,12 @@ Prologue and Acts I-III are in (2026-12-15); Act IV and the endings still run Th
   Brig = the fight `Levels.BRIG` at the Cinder Fort. Enemy kind `raider` = a person with a gun dressed as a
   race (`ENEMIES` key `race`). NOT built: the Outlaw-path variant (a Concord patrol instead of the raider);
   the prisoner is a nameless dock hand, no crew member really leaves or joins.
+- Act IV (2026-12-15): M12 = Marrow's last recording at Scrapyard Gamma (alive, part of the Ledger). M15 is
+  now only the space battle and opens K09 The Keeper's Chair: the fight `Levels.CORE` at the Ledger Core
+  (14 machines), then the `core_talk` cards (`STORY_FIGHTS` key `cards`), then the endings, handed in at any
+  port's dock list. Endings: `unify` (open it to everyone), `off` (switch it off, Paragon 50), `rule` (take
+  the chair), `quiet` (give the Core back, +`S.QUIET_PAY`, always open so the story can always end) and The
+  Runner's `ghost`. M13 (the musters) and M14 are still The Runner's.
 - A story fight on foot = one line in `STORY_FIGHTS` (runner2_game.gd: port, quest, flag, name, win line)
   + a level in runner2_levels.gd + a `flag` quest. The port shows its red key card while the quest is active.
 - `tools/shot_runner2.gd -- <dir> story` plays the chain through Act II and prints the quest states. If the
@@ -85,6 +91,6 @@ cell (`wall()` turns them); people are fitted to 1.75 m by height; all people sh
 port, market, shipyard, ship, fight, pause; it backs up and restores the save.
 
 ## Not built
-A gun in the hand, story Act IV and endings, faces for named characters, real alien
+A gun in the hand, faces for named characters, real alien
 people models, own tile / browser pictures, Skull look, cloud save. `modularspacekit` is unpacked in
 the library but unused.

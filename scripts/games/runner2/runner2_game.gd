@@ -457,7 +457,7 @@ func refresh_hud() -> void:
 		_hud_row.add_child(ov)
 	var where := UI.world_name(engine.loc) if engine.loc != "" else UI.sector_name(engine.sector)
 	if walk != null and is_instance_valid(walk) and place != "port":
-		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck", "gamma": "Berth Gamma 7", "office": "Office nine", "brig": "Raider's brig"}.get(place, "")) + " · " + where
+		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck", "gamma": "Berth Gamma 7", "office": "Office nine", "brig": "Raider's brig", "core": "The Keeper's chair"}.get(place, "")) + " · " + where
 	_hud_row.add_child(UI.label("📍 " + where, 20, UI.c("accent")))
 
 func _toggle_overview() -> void:
@@ -522,7 +522,7 @@ func show_walk(where: String) -> void:
 	w.game = self
 	w.engine = engine
 	w.pad = pad
-	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot()), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "brig": Levels.BRIG, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
+	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot()), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "brig": Levels.BRIG, "core": Levels.CORE, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
 	w.sector = engine.sector
 	w.fight = where in ["wreck", "deck"] or STORY_FIGHTS.has(where)
 	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")
@@ -557,6 +557,9 @@ const STORY_FIGHTS := {
 		"win": "The last audit machine sinks under the water. The office is yours."},
 	"brig": {"world": "the_cinder_fort", "quest": "K07", "flag": "r2_brig_clear", "name": "Raider's brig",
 		"win": "The last raider drops her gun. The brig door is open."},
+	# "cards": story cards shown after the win (the quest itself waits for its hand-in: the endings)
+	"core": {"world": "the_ledger_core", "quest": "K09", "flag": "r2_core_clear", "name": "The Keeper's chair",
+		"win": "The last sentinel falls. The Keeper's room is open.", "cards": "core_talk"},
 }
 
 func _story_spot() -> String:
@@ -566,7 +569,7 @@ func _story_spot() -> String:
 ## The story fight waiting at this port ("" = none).
 func _story_fight() -> String:
 	for f in STORY_FIGHTS:
-		if engine.loc == str(STORY_FIGHTS[f].world) and engine.quest_state(str(STORY_FIGHTS[f].quest)) == "active":
+		if engine.loc == str(STORY_FIGHTS[f].world) and engine.quest_state(str(STORY_FIGHTS[f].quest)) == "active" and not engine.flags.has(str(STORY_FIGHTS[f].flag)):
 			return f
 	return ""
 
@@ -696,6 +699,8 @@ func _on_fight_over(won: bool, binfo: Dictionary) -> void:
 		engine.flags["r2_deck_" + engine.loc] = int(engine.day)
 	_fight = {}
 	if won and STORY_FIGHTS.has(where):
+		if not engine.flags.has(str(STORY_FIGHTS[where].flag)) and STORY_FIGHTS[where].has("cards"):
+			engine.pending_story.append(str(STORY_FIGHTS[where].cards))
 		engine.flags[str(STORY_FIGHTS[where].flag)] = true
 		var done: Array = engine.auto_complete()
 		_after_missions(done)
