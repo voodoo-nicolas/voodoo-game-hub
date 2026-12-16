@@ -482,6 +482,33 @@ const DECK := {
 
 ## Act I set piece (quest N03): berth Gamma 7 in the wreck ring, Marrow's real ship dark at the far end,
 ## scavenger machines all over the dock.
+## Act III set piece: the brig of an Ashscale raider docked at the Cinder Fort. The prisoner waits
+## behind the north wall; "raider" = an Ashscale Ssaryn with a gun (runner2_walk.gd ENEMIES).
+const BRIG := {
+	"floor": "Platform_Metal", "walls": ["WallBand_Straight", "WallAstra_Straight"],
+	"glow": Color(1.0, 0.4, 0.2), "dark": true, "view": "world_fire", "seed": 3.0,
+	"map": [
+		"###############",
+		"#..c...J...c..#",
+		"#.r.........r.#",
+		"######...######",
+		"#r.....d.....r#",
+		"#..c...h...c..#",
+		"#d.....r.....d#",
+		"#......b......#",
+		"#..h...@......#",
+		"###############",
+	],
+	"legend": {
+		"J": {"npc": "Worker_Male", "light": Color(0.4, 0.8, 1.0), "sign": "Brig"},
+		"r": {"enemy": "raider"},
+		"d": {"enemy": "drone"},
+		"c": {"prop": "Ess_Prop_Crate_Large", "size": 2.4},
+		"b": {"prop": "Prop_Barrel_Large", "size": 1.6},
+		"h": {"prop": "Ess_Prop_HealthPack", "size": 0.8, "pickup": "health", "block": false, "light": Color(0.3, 1.0, 0.4)},
+	},
+}
+
 ## Act II set piece: office nine on Sunken Orbital, a Thalassi station half under water ("flood" = the
 ## water's height in metres over the floor). Marrow's desk is behind the north wall; the Ledger's audit
 ## machines still hold the hall.

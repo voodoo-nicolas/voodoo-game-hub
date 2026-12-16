@@ -136,6 +136,37 @@ func _run() -> void:
 		e.crew.append({"id": "C04", "loyalty": 60})
 		game._after_missions(e.auto_complete())
 		print("K05 ", e.quest_state("K05"), " M07 pick ", game.S.QUESTS.M07.pick)
+		# ---- Act III: Kessel at home, the hunters, the raider's brig
+		game._story_i = game._story_queue.size()
+		game._show_story_card()
+		for q in ["K06", "K08", "K07"]:
+			e.accept_quest(q)
+		e.sector = "ember_drift"
+		e.loc = "meridian_station"
+		e.quests["K08"].progress = 2
+		game._after_missions(e.auto_complete())
+		print("ACT3 K06 ", e.quest_state("K06"), " K08 ", e.quest_state("K08"))
+		game._flush_story()
+		await _wait(10)
+		await _shot("story_11_kessel_card")
+		game._story_i = game._story_queue.size()
+		game._show_story_card()
+		e.loc = "the_cinder_fort"
+		game.show_walk("port")
+		await _wait(40)
+		await _shot("story_12_cinder_port")
+		game._on_used("story")
+		await _wait(60)
+		await _shot("story_13_brig_fight")
+		if game.walk != null and is_instance_valid(game.walk):
+			for f in game.walk._foes:
+				if f.alive:
+					game.walk._kill(f)
+			await _wait(110)
+		print("K07 ", e.quest_state("K07"), " flag ", e.flags.has("r2_brig_clear"))
+		game._after_encounter()
+		await _wait(20)
+		await _shot("story_14_brig_card")
 		if backup != "":
 			var tf := FileAccess.open(SAVE, FileAccess.WRITE)
 			tf.store_string(backup)

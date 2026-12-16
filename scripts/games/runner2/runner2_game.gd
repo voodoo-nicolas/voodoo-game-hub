@@ -457,7 +457,7 @@ func refresh_hud() -> void:
 		_hud_row.add_child(ov)
 	var where := UI.world_name(engine.loc) if engine.loc != "" else UI.sector_name(engine.sector)
 	if walk != null and is_instance_valid(walk) and place != "port":
-		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck", "gamma": "Berth Gamma 7", "office": "Office nine"}.get(place, "")) + " · " + where
+		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck", "gamma": "Berth Gamma 7", "office": "Office nine", "brig": "Raider's brig"}.get(place, "")) + " · " + where
 	_hud_row.add_child(UI.label("📍 " + where, 20, UI.c("accent")))
 
 func _toggle_overview() -> void:
@@ -522,7 +522,7 @@ func show_walk(where: String) -> void:
 	w.game = self
 	w.engine = engine
 	w.pad = pad
-	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot()), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
+	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot()), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "brig": Levels.BRIG, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
 	w.sector = engine.sector
 	w.fight = where in ["wreck", "deck"] or STORY_FIGHTS.has(where)
 	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")
@@ -555,6 +555,8 @@ const STORY_FIGHTS := {
 		"win": "The last machine drops. Berth Gamma 7 is quiet."},
 	"office": {"world": "sunken_orbital", "quest": "K04", "flag": "r2_office_clear", "name": "Office nine",
 		"win": "The last audit machine sinks under the water. The office is yours."},
+	"brig": {"world": "the_cinder_fort", "quest": "K07", "flag": "r2_brig_clear", "name": "Raider's brig",
+		"win": "The last raider drops her gun. The brig door is open."},
 }
 
 func _story_spot() -> String:

@@ -619,15 +619,25 @@ const QUESTS := {
 		"step": {"type": "spend", "amount": 4000}, "credits": 0, "xp": 150, "unlock": "safehouse", "next": "M09"},
 	"M09": {"kind": "main", "title": "Blind Node II", "sub": "Ember Archive", "giver": "the_gilded_rock", "who": "Marrow's log",
 		"brief": "The second node sits in the Ember Archive at Null Point. Go there and take it: steal it, talk your way in, or buy it outright.",
-		"step": {"type": "reach", "to": "null_point"}, "credits": 12000, "money": "clean", "xp": 350, "node": 1, "next": "M10", "story": "m09",
+		"step": {"type": "reach", "to": "null_point"}, "credits": 12000, "money": "clean", "xp": 350, "node": 1, "next": ["M10", "K06", "K08"], "story": "m09",
 		"choices": [
 			{"label": "Heist", "faction": {"veilbound": 100, "terran_concord": -100}, "bars": {"outlaw": 2}},
 			{"label": "Negotiate", "faction": {"sunscale_covenant": 100}, "bars": {"paragon": 2}},
 			{"label": "Buy it (20,000)", "cost": 20000}]},
+	# The Runner 2, Act III (docs/runner2/STORY_AND_PLAN.md): Kessel at home, the hunters, the raider's brig.
+	"K06": {"kind": "main", "title": "Mother at Home", "sub": "Meridian Station", "giver": "meridian_station", "who": "Mother Kessel",
+		"brief": "Kessel sends one line: come to Meridian Station and she will tell you what Marrow really owed her. Dock there.",
+		"step": {"type": "reach", "to": "meridian_station"}, "credits": 0, "xp": 250, "faction": {"black_meridian": 50}, "story": "done_k06"},
+	"K08": {"kind": "main", "title": "Hunters' Mark", "sub": "Sskarn contract", "giver": "null_point", "who": "Sskarn Hunt-Guild",
+		"brief": "A Sskarn Hunt-Guild has taken a contract on whoever carries the Ghost Core, and it does not care which side you fly for. Win two fights in space to show them what the contract costs.",
+		"step": {"type": "fights", "n": 2}, "credits": 4000, "money": "clean", "xp": 300, "story": "done_k08"},
+	"K07": {"kind": "main", "title": "The Raider's Brig", "sub": "on foot", "giver": "the_cinder_fort", "who": "The Runner",
+		"brief": "When Vask's raiders took the Core they also took the hand on watch at your berth. One raider at the Cinder Fort still holds them. Dock there and go through the door marked with a red key card.",
+		"step": {"type": "flag", "flag": "r2_brig_clear"}, "credits": 5000, "money": "dirty", "xp": 350, "story": "done_k07"},
 	"M10": {"kind": "main", "title": "Vask's Gambit", "sub": "boss", "giver": "null_point", "who": "Queen Vask",
 		"brief": "Queen Vask's raiders stole the Ghost Core while you slept. Without it every scanner sees you. Her flagship waits over the Cinder Fort.",
 		"step": {"type": "battle", "to": "the_cinder_fort", "enemy": "vask_flagship"}, "credits": 15000, "money": "clean", "xp": 500,
-		"on_accept": "core_stolen", "next": "M11", "story": "m10",
+		"on_accept": "core_stolen", "next": ["M11", "K07"], "story": "m10",
 		"choices": [
 			{"label": "Take the Core back and leave her broken", "faction": {"ashscale_warbands": -200}, "bars": {"paragon": 2}},
 			{"label": "Bargain: she keeps her throne, you keep the Core", "faction": {"ashscale_warbands": 200, "sunscale_covenant": -100}, "bars": {"outlaw": 2}}]},
@@ -1014,9 +1024,9 @@ const RANK2_QUIRK := 0.25
 const LOYAL_BONUS := 25
 const NODE_STEALTH := 0.10
 const MAIN_ORDER := ["K01", "N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
-	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15"]
+	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "K06", "K08", "M10", "K07", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15"]
 const QUEST_ORDER := ["K01", "K02", "K03", "N01", "N02", "N03", "N04", "N09", "N10", "N11", "N12",
-	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15",
+	"M05", "K04", "K05", "M06", "M07", "M08", "M09", "K06", "K08", "M10", "K07", "M11", "M12", "M13a", "M13b", "M13c", "M14", "M15",
 	"N05", "N06", "N07", "N08",
 	"C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14", "C15", "C16",
 	"CL01", "CL02", "CL03", "CL04", "CL05", "CL06", "CL07", "CL08", "CL09", "CL10", "CL11", "CL12", "CL13", "CL14", "CL15", "CL16",

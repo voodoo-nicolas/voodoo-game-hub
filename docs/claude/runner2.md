@@ -35,7 +35,7 @@ stand-alone plan: `docs/runner2/STORY_AND_PLAN.md` (story approved 2026-12-15). 
 - Only Terrans can be picked: `runner2_create.gd` `OPEN_RACES`.
 
 ## Story ("The Keeper's Debt", approved 2026-12-15)
-Prologue, Act I and Act II are in (2026-12-15); Acts III-IV still run The Runner's quests and cards unchanged.
+Prologue and Acts I-III are in (2026-12-15); Act IV and the endings still run The Runner's quests and cards unchanged.
 - Quest step type `flag` {flag} (engine): done when the game sets `engine.flags[flag]`, for things done on
   foot. `runner2_game.gd` `_story_flag()` sets one and runs the usual auto-complete.
 - K01 What Marrow Left: use the cargo hold aboard the Moth (sign reads "Marrow's crate") -> `r2_crate`.
@@ -51,6 +51,11 @@ Prologue, Act I and Act II are in (2026-12-15); Acts III-IV still run The Runner
   at Sunken Orbital (level key `flood` = standing water, one see-through sheet); K05 A Voice from the Veil =
   a crew member who is not Terran (crew step key `not_race`); M07's four envoys are now the Synthesis, High
   Aerie, Deepcourt and Sunscale. M06, M08 and M09 are still The Runner's.
+- Act III (2026-12-15): M09 opens M10, K06 Mother at Home (reach Meridian Station: what Marrow's debt
+  was) and K08 Hunters' Mark (win 2 space fights; the Sskarn contract). M10 opens M11 and K07 The Raider's
+  Brig = the fight `Levels.BRIG` at the Cinder Fort. Enemy kind `raider` = a person with a gun dressed as a
+  race (`ENEMIES` key `race`). NOT built: the Outlaw-path variant (a Concord patrol instead of the raider);
+  the prisoner is a nameless dock hand, no crew member really leaves or joins.
 - A story fight on foot = one line in `STORY_FIGHTS` (runner2_game.gd: port, quest, flag, name, win line)
   + a level in runner2_levels.gd + a `flag` quest. The port shows its red key card while the quest is active.
 - `tools/shot_runner2.gd -- <dir> story` plays the chain through Act II and prints the quest states. If the
@@ -80,6 +85,6 @@ cell (`wall()` turns them); people are fitted to 1.75 m by height; all people sh
 port, market, shipyard, ship, fight, pause; it backs up and restores the save.
 
 ## Not built
-A gun in the hand, story Acts III-IV, faces for named characters, real alien
+A gun in the hand, story Act IV and endings, faces for named characters, real alien
 people models, own tile / browser pictures, Skull look, cloud save. `modularspacekit` is unpacked in
 the library but unused.

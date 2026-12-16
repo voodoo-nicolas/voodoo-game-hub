@@ -38,6 +38,8 @@ const CAM_AIM := Vector3(0.0, 1.0, -3.4)   # the camera looks a little ahead of 
 const ENEMIES := {
 	"robot": {"model": "Robot", "tall": 2.0, "hp": 46, "speed": 2.6, "range": 11.0, "dmg": 7, "cool": 1.3, "col": Color(1.0, 0.45, 0.2)},
 	"drone": {"model": "Ess_Enemy_EyeDrone", "tall": 1.1, "hp": 26, "speed": 3.6, "range": 9.0, "dmg": 5, "cool": 0.9, "col": Color(1.0, 0.25, 0.3), "fly": 1.5},
+	# a person with a gun: "race" dresses a Terran-shaped body (RACE_LOOKS) and it uses the people's walk
+	"raider": {"model": "Soldier_Male", "race": "ssaryn_ash", "tall": 1.75, "hp": 50, "speed": 3.2, "range": 10.0, "dmg": 8, "cool": 1.2, "col": Color(1.0, 0.3, 0.15)},
 	"alien": {"model": "Alien", "tall": 2.0, "hp": 60, "speed": 4.4, "range": 1.7, "dmg": 11, "cool": 0.9, "col": Color(0.5, 1.0, 0.3)},
 }
 
@@ -763,13 +765,22 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _add_foe(kind: String, at: Vector3) -> void:
 	var k: Dictionary = ENEMIES[kind]
-	var holder := fit(str(k.model), float(k.tall), true)
-	holder.position = at + Vector3(0, float(k.get("fly", 0.0)), 0)
-	_root.add_child(holder)
-	var ap: AnimationPlayer = holder.find_child("AnimationPlayer", true, false)
+	var holder: Node3D
+	var ap: AnimationPlayer
 	var walk := ""
 	var idle := ""
-	if ap != null:
+	if k.has("race"):
+		var p := person(str(k.model), float(k.tall), str(k.race))
+		holder = p[0]
+		ap = p[1]
+		walk = "walk"
+		idle = "idle"
+	else:
+		holder = fit(str(k.model), float(k.tall), true)
+		ap = holder.find_child("AnimationPlayer", true, false)
+	holder.position = at + Vector3(0, float(k.get("fly", 0.0)), 0)
+	_root.add_child(holder)
+	if ap != null and not k.has("race"):
 		for a in ap.get_animation_list():
 			var low := String(a).to_lower()
 			if walk == "" and (low.contains("walk") or low.contains("run")):

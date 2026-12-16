@@ -443,6 +443,18 @@ const STORY := {
 	],
 	"m09": [
 		["sky_ridge", "Blind Node II", "The Ember Archive gives up its node. Two of three. Someone has noticed."],
+		["market", "What the Archive kept", "Ten years of prices, and beside each one a note in the Ledger's hand. A grain shortage ordered here. A border war ordered there, to end it. None of it was weather. None of it was luck."],
+	],
+	"done_k06": [
+		["cradle_station", "Mother at home", "No guards and no ledger on the table. Kessel pours tea for two. \"Marrow never owed me a credit. He paid me to keep you busy, close and poor, where nothing that counts would look at you.\""],
+		["market", "The debt", "\"The Ledger prices everything it can see. He wanted one child it could not. Now it can see you anyway, so here is my advice for free: finish it, or it finishes you.\""],
+	],
+	"done_k08": [
+		["hazard_blackholes", "Hunters' mark", "The second hunter breaks off. On the open channel a Sskarn voice, calm as a clerk: \"Contract suspended. The Guild will watch what you do next. Come to Brimstone Reach when you want to be judged.\""],
+	],
+	"done_k07": [
+		["port_hangar", "The brig", "The cell opens. Your dock hand walks out on their own feet, looks at the raiders on the deck and then at you. \"Took you long enough, Captain.\""],
+		["ship_layout", "Whichever side", "Accord or Pact, somebody was always going to come for your people. The Runner is not a ship any more. It is a crew."],
 	],
 	"m10": [
 		["world_rocky", "Vask's Gambit", "Queen Vask's flagship breaks apart over the Cinder Fort. The Ghost Core is yours again, and the scanners go blind."],
