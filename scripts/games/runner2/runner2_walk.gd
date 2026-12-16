@@ -71,6 +71,7 @@ var hp_max := 100.0
 var paused := false              # a page is open over the walk
 var sector := "cradle_reach"
 var hero_model := "Soldier_Male"
+var uniform := Color(0, 0, 0, 0)   # a faction's uniform: the captain's clothes take this colour (alpha 0 = none)
 
 var _vp: SubViewport
 var _root: Node3D
@@ -332,6 +333,20 @@ func _tank() -> Node3D:
 		tw.tween_property(fish, "rotation:y", PI * 0.5, 0.5)
 	return root
 
+## A uniform: everything a person wears takes the colour (skin, hair and eyes stay their own).
+static func dress(holder: Node3D, col: Color) -> void:
+	for mi in holder.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		if (mi as Node).get_parent() is BoneAttachment3D:
+			continue      # the gun in the hand
+		for si in (mesh.get_surface_count() if mesh != null else 0):
+			var m := mesh.surface_get_material(si) as BaseMaterial3D
+			if m == null or m.resource_name in ["Skin", "Hair", "Eyes", "Eye", "Teeth", "Mouth"]:
+				continue
+			var cloth := m.duplicate() as BaseMaterial3D
+			cloth.albedo_color = m.albedo_color.lerp(col, 0.6)
+			(mi as MeshInstance3D).set_surface_override_material(si, cloth)
+
 ## What marks a race on a Terran-shaped body, built here and fixed to the head bone (owner 2026-12-15:
 ## "what can we do about the other races?"): skin and hair colour in RACE_LOOKS, and
 ##   kestrai  beak + feather crest      mycelari  a mushroom cap      verdanti  a crown of leaves
@@ -501,6 +516,8 @@ func _build() -> void:
 	var p := person(hero_model)
 	_hero = p[0]
 	_hero_anim = p[1]
+	if uniform.a > 0.0:
+		dress(_hero, uniform)
 	_hero.position = _pos
 	_root.add_child(_hero)
 	if not fight:

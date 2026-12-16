@@ -408,7 +408,46 @@ const TANK_WORLDS := ["cradle_station", "abyssal_reef", "sunken_orbital", "merid
 ## the sky beyond the far wall).
 ## `story`: a label for a story spot (a red key card two steps from where the captain stands, use id
 ## "story"); "" = none.
-static func port(world: String, view: String = "", story: String = "", shard: bool = false) -> Dictionary:
+## Your quarters at your home port (plan step 7; runner2_estate.gd). One room: the door back to the
+## port (R), the house terminal (T: berth, warehouse, furniture) and a place for each piece of
+## furniture, empty floor until you buy it:
+##   u bed   s trophy shelves   f fish tank   k gun locker   d chart desk   l lamp   a strongbox   v rover
+const HOME_MAP := [
+	"###########",
+	"#u.s.T.f.k#",
+	"#.........#",
+	"#d.......l#",
+	"#....@....#",
+	"#a...R...v#",
+	"###########",
+]
+const HOME_LEGEND := {
+	"R": {"prop": "Door_Frame_Square", "size": 3.8, "use": "home_out", "block": false, "light": Color(0.3, 1.0, 0.5)},
+	"T": {"prop": "Prop_Computer", "size": 2.0, "use": "furnish", "light": Color(0.4, 0.9, 1.0)},
+	"u": {"prop": "@bunk", "size": 2.0, "use": "bed", "light": Color(1.0, 0.8, 0.5)},
+	"s": {"prop": "Ess_Prop_Shelves_WideTall", "size": 2.8, "use": "trophy", "light": Color(1.0, 0.85, 0.3)},
+	"f": {"prop": "@tank", "size": 2.0, "use": "tank", "light": Color(0.3, 0.9, 0.8)},
+	"k": {"prop": "Ess_Prop_Locker", "size": 2.2, "tall": true, "use": "locker", "light": Color(1.0, 0.4, 0.3)},
+	"d": {"prop": "Ess_Prop_Desk_L", "size": 2.6, "use": "chart", "turn": 90.0, "light": Color(0.5, 0.7, 1.0)},
+	"l": {"prop": "Prop_Light_Floor", "size": 1.6, "light": Color(1.0, 0.75, 0.4)},
+	"a": {"prop": "Ess_Prop_Chest", "size": 1.6, "use": "store", "turn": 90.0, "light": Color(1.0, 0.85, 0.3)},
+	"v": {"prop": "Rover_Round", "size": 1.6, "use": "rover", "light": Color(0.3, 0.8, 1.0)},
+}
+
+## `letters`: the plan letters of the furniture owned (Estate.FURNITURE[id].letter).
+static func home(letters: Array) -> Dictionary:
+	var map := []
+	for row in HOME_MAP:
+		var r := ""
+		for ch in String(row):
+			r += "." if "usfkdlav".contains(ch) and not letters.has(ch) else ch
+		map.append(r)
+	return {"map": map, "legend": HOME_LEGEND.duplicate(true), "floor": "Platform_Squares",
+		"walls": ["WallAstra_Straight_Flat", "WallAstra_Straight_Window", "WallAstra_Straight_Flat"],
+		"glow": Color(1.0, 0.8, 0.55), "lamp": 1.9 if letters.has("l") else 1.2}
+
+## `home`: the sign's words when this port is your home ("" = it is not): a door to your quarters.
+static func port(world: String, view: String = "", story: String = "", shard: bool = false, home: String = "") -> Dictionary:
 	var pick: Array = WORLD_PORT.get(world, ["hall", "concord"])
 	var look: Dictionary = LOOKS.get(str(pick[1]), LOOKS.concord)
 	var map: Array = PORT_PLANS.get(str(pick[0]), PORT_PLANS.hall)
@@ -453,6 +492,20 @@ static func port(world: String, view: String = "", story: String = "", shard: bo
 			var trow: String = map[t.y]
 			map[t.y] = trow.substr(0, t.x) + "f" + trow.substr(t.x + 1)
 			legend["f"] = {"prop": "@tank", "size": 2.0, "use": "tank", "light": Color(0.3, 0.9, 0.8)}
+	if home != "":
+		map = map.duplicate()
+		# your quarters' door: against the far wall like the tank, a spot of its own
+		var doors := []
+		for y in range(1, map.size() - 1):
+			var row := String(map[y])
+			for x in range(1, row.length() - 1):
+				if row[x] == "." and String(map[y - 1])[x] == "#" and row[x - 1] == "." and row[x + 1] == "." and String(map[y + 1])[x] == ".":
+					doors.append(Vector2i(x, y))
+		if not doors.is_empty():
+			var hd: Vector2i = doors[absi(hash(world + "home")) % doors.size()]
+			var hrow: String = map[hd.y]
+			map[hd.y] = hrow.substr(0, hd.x) + "H" + hrow.substr(hd.x + 1)
+			legend["H"] = {"prop": "Door_Simple", "size": 3.4, "use": "home", "label": home, "light": Color(1.0, 0.8, 0.5)}
 	if shard:
 		map = map.duplicate()   # the plans are constants
 		# this world's Ledger shard (the collectible): one open cell well away from the berth, the same
@@ -672,5 +725,8 @@ const USES := {
 	"story": ["❗", "Story"],
 	"cat": ["🐈", "Debt, the cat"], "tank": ["🐟", "Fish tank"], "shard": ["💠", "Ledger shard"],
 	"arms": ["🔫", "Armourer"],
+	"home": ["🏠", "Your quarters"], "home_out": ["🚪", "Back to the port"], "furnish": ["🏠", "House terminal"],
+	"bed": ["🛏", "Bed"], "trophy": ["🏆", "Trophy shelves"], "locker": ["🔫", "Gun locker"], "chart": ["🗺", "Chart desk"],
+	"store": ["🧰", "Strongbox"], "rover": ["🤖", "The rover"],
 	"talk1": ["💬", "Talk"], "talk2": ["💬", "Talk"], "talk3": ["💬", "Talk"], "talk4": ["💬", "Talk"],
 }

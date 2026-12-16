@@ -875,7 +875,9 @@ func _remember_prices(w: String) -> void:
 # ================================================================ fuel, repair, laundering
 
 func fuel_price() -> int:
-	return FUEL_PRICE + (5 if law_at(loc) >= 4 else 0)
+	var fp := FUEL_PRICE + (5 if law_at(loc) >= 4 else 0)
+	# a berth of your own (runner2_estate.gd): fuel and repairs 20% cheaper there
+	return int(round(fp * 0.8)) if (flags.get("r2_berths", []) as Array).has(loc) else fp
 
 func buy_fuel(units: int = -1) -> int:
 	if not has_service("fuel"):
@@ -893,7 +895,8 @@ func buy_fuel(units: int = -1) -> int:
 func repair_unit() -> float:
 	if local_bonus("free_repair", loc) > 0:
 		return 0.0
-	return maxf(1.0, REPAIR_PRICE * (1.0 + stat("repair_cost") + local_bonus("repair_cost", loc)))
+	return maxf(1.0, REPAIR_PRICE * (1.0 + stat("repair_cost") + local_bonus("repair_cost", loc))
+		* (0.8 if (flags.get("r2_berths", []) as Array).has(loc) else 1.0))
 
 func repair_cost() -> int:
 	return int(ceil((max_hull() - hull) * repair_unit()))

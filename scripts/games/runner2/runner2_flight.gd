@@ -177,8 +177,8 @@ func _world_color(w: String) -> Color:
 	return UI.c("accent")
 
 func _sig() -> String:
-	return "%s:%s:%s:%s:%d" % [Space.player_key(engine), engine.flags.get("paint", ""), engine.flags.get("paint_on", true),
-		engine.ghost_core(), engine.sockets("engines")]
+	return "%s:%s:%s:%s:%d:%s" % [Space.player_key(engine), engine.flags.get("paint", ""), engine.flags.get("paint_on", true),
+		engine.ghost_core(), engine.sockets("engines"), engine.flags.get("r2_paint", "")]
 
 func _build_ship() -> void:
 	if _ship_root != null and is_instance_valid(_ship_root):

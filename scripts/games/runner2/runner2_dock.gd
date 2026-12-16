@@ -12,6 +12,7 @@ const S = preload("res://scripts/games/runner2/runner2_spiral.gd")
 const UI = preload("res://scripts/games/runner2/runner2_ui.gd")
 const Shop = preload("res://scripts/games/runner2/runner2_shop.gd")
 const Arms = preload("res://scripts/games/runner2/runner2_arms.gd")
+const Estate = preload("res://scripts/games/runner2/runner2_estate.gd")
 
 var game: Control
 var page := ""                  # "" = the dock, else market / shipyard / fixer / jobs / crew / office / laundry / kessel / handin
@@ -51,6 +52,7 @@ func rebuild() -> void:
 		"laundry": _laundry()
 		"kessel": _kessel()
 		"arms": _arms()
+		"berth": _berth()
 		"handin": _handin()
 		_: _dock()
 
@@ -136,6 +138,8 @@ func _dock() -> void:
 		box.add_child(UI.button("🧺 " + UI.tr_s("The laundry"), open.bind("laundry"), UI.c("accent"), 22, 52))
 	if game.arms_here():
 		box.add_child(UI.button("🔫 " + UI.tr_s("Armourer"), open.bind("arms"), UI.c("accent"), 22, 52))
+	if not e.port_closed():
+		box.add_child(UI.button("⚓ " + (UI.tr_s("Your berth") if Estate.owns(e, e.loc) else UI.tr_s("Buy a berth here")), open.bind("berth"), UI.c("accent"), 22, 52))
 	if e.has_service("collector"):
 		box.add_child(UI.button("💰 " + UI.tr_s("Kessel's collector"), open.bind("kessel"), UI.c("accent"), 22, 52))
 	if e.has_service("salvage"):
@@ -469,6 +473,21 @@ func _office() -> void:
 	for t in ["50", "75", "100"]:
 		var on: bool = e.rep_of(f) >= int(t) * 10
 		box.add_child(UI.label("%s %s%%: %s" % ["✔" if on else "○", t, UI.tr_s(fd.bonuses[t].text)], 16, UI.c("go") if on else UI.c("text"), true))
+	# rank, uniform and ship paint (runner2_estate.gd): looks you earn
+	var rk: int = Estate.rank(e, f)
+	var next_txt := "" if rk >= Estate.RANKS.size() else "  ·  " + UI.tr_s("next: %s at %d%%") % [UI.tr_s(str(Estate.RANKS[rk][1])), int(Estate.RANKS[rk][0]) / 10]
+	box.add_child(UI.label(UI.tr_s("Your rank: %s") % (UI.tr_s(Estate.rank_name(e, f)) if rk > 0 else UI.tr_s("none")) + next_txt, 18, UI.c("warn"), true))
+	var looks := UI.hbox(10)
+	var worn: bool = str(e.flags.get("r2_uniform", "")) == f
+	var ub := UI.button(("✓ " if worn else "") + UI.tr_s("Wear their uniform"), _toggle_look.bind("r2_uniform", f), UI.c("go") if worn else UI.c("accent"), 18, 46)
+	ub.disabled = e.rep_of(f) < Estate.UNIFORM_AT
+	looks.add_child(ub)
+	var flown: bool = str(e.flags.get("r2_paint", "")) == f
+	var pb := UI.button(("✓ " if flown else "") + UI.tr_s("Fly their colours"), _toggle_look.bind("r2_paint", f), UI.c("go") if flown else UI.c("accent"), 18, 46)
+	pb.disabled = e.rep_of(f) < Estate.PAINT_AT
+	looks.add_child(pb)
+	box.add_child(looks)
+	box.add_child(UI.label(UI.tr_s("The uniform from Associate (25%), the ship's paint from Agent (50%). Looks only; tap again to take them off."), 15, UI.c("dim"), true))
 	box.add_child(UI.label(UI.tr_s("A donation buys +10% rep for 1,000 credits, up to 50%. Rep above that is earned."), 16, UI.c("dim"), true))
 	var b := UI.button(UI.tr_s("Donate 1,000 (+10%)"), _buy_rep.bind(f), UI.c("go"), 20, 50)
 	b.disabled = not e.can_buy_rep(f)
@@ -793,6 +812,112 @@ func _arms() -> void:
 
 func _nothing() -> void:
 	pass
+
+func _toggle_look(key: String, f: String) -> void:
+	var e = _e()
+	e.flags[key] = "" if str(e.flags.get(key, "")) == f else f
+	game.trade_sound()
+	_changed()
+
+# ================================================================ your berth, warehouse and home (runner2_estate.gd)
+
+func _berth() -> void:
+	var e = _e()
+	var w: String = e.loc
+	var box := _column(0.1, 0.9)
+	_page_head(box, "⚓ " + UI.tr_s("Berth at %s") % UI.world_name(w))
+	if not Estate.owns(e, w):
+		box.add_child(UI.label(UI.tr_s("A berth of your own: a warehouse for %d crates, and fuel and repairs 20%% cheaper here. Your first berth becomes your home, with quarters you can furnish.") % Estate.STORE_CAP, 18, UI.c("text"), true))
+		box.add_child(UI.label(UI.tr_s("Berths owned: %d") % Estate.berths(e).size(), 16, UI.c("dim")))
+		var bb := UI.button(UI.tr_s("Buy this berth: %s") % UI.num(Estate.berth_price(e, w)), _buy_berth, UI.c("go"), 22, 54)
+		bb.disabled = not e.can_pay(Estate.berth_price(e, w), "any")
+		box.add_child(bb)
+		return
+	var is_home: bool = Estate.home(e) == w
+	box.add_child(UI.label(("🏠 " + UI.tr_s("This is your home port. Your quarters are through the door in the hall.")) if is_home else UI.tr_s("Yours. Fuel and repairs are 20% cheaper here."), 18, UI.c("go"), true))
+	if not is_home:
+		var hb := UI.button("🏠 " + UI.tr_s("Move home here: %s") % UI.num(Estate.HOME_MOVE), _move_home, UI.c("accent"), 18, 46)
+		hb.disabled = not e.can_pay(Estate.HOME_MOVE, "any")
+		box.add_child(hb)
+	# the warehouse
+	box.add_child(UI.label("📦 " + UI.tr_s("Warehouse: %d of %d crates") % [Estate.stored(e, w), Estate.store_cap(e, w)], 22, UI.c("accent")))
+	var st: Dictionary = Estate.store(e, w)
+	var any := false
+	for g in D.GOOD_ORDER:
+		var aboard: int = e.qty(g)
+		var here := int(st.get(g, 0))
+		if aboard == 0 and here == 0:
+			continue
+		any = true
+		var row := UI.hbox(8)
+		var gl := UI.label("%s%s  ·  %s" % ["◆ " if D.GOODS[g].contraband else "", UI.good_name(g), UI.tr_s("aboard %d, stored %d") % [aboard, here]], 18, UI.c("text"))
+		gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(gl)
+		var pb := UI.button(UI.tr_s("Store 1"), _store.bind(g, 1), UI.c("accent"), 16, 44)
+		pb.disabled = aboard <= 0 or Estate.stored(e, w) >= Estate.store_cap(e, w)
+		row.add_child(pb)
+		var pa := UI.button(UI.tr_s("Store all"), _store.bind(g, 999), UI.c("accent"), 16, 44)
+		pa.disabled = pb.disabled
+		row.add_child(pa)
+		var tb := UI.button(UI.tr_s("Take 1"), _unstore.bind(g, 1), UI.c("go"), 16, 44)
+		tb.disabled = here <= 0 or e.space_for(g) <= 0
+		row.add_child(tb)
+		var ta := UI.button(UI.tr_s("Take all"), _unstore.bind(g, 999), UI.c("go"), 16, 44)
+		ta.disabled = tb.disabled
+		row.add_child(ta)
+		box.add_child(row)
+	if not any:
+		box.add_child(UI.label(UI.tr_s("Nothing aboard and nothing stored. Buy low, leave it here, sell when the price is right."), 16, UI.c("dim"), true))
+	if not is_home:
+		return
+	# furniture for the quarters
+	box.add_child(UI.label("🏠 " + UI.tr_s("Furniture: %d of %d") % [Estate.furniture(e).size(), Estate.FURNITURE_ORDER.size()], 22, UI.c("accent")))
+	for id in Estate.FURNITURE_ORDER:
+		var fd: Dictionary = Estate.FURNITURE[id]
+		var row := UI.hbox(10)
+		var txt := UI.vbox(0)
+		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		txt.add_child(UI.label("%s  %s" % [fd.icon, UI.tr_s(str(fd.name))], 20, UI.c("text")))
+		txt.add_child(UI.label(UI.tr_s(str(fd.note)), 15, UI.c("dim"), true))
+		row.add_child(txt)
+		var b: Button
+		if Estate.furniture(e).has(id):
+			b = UI.button("✓ " + UI.tr_s("Yours"), _nothing, UI.c("go"), 18, 46)
+			b.disabled = true
+		else:
+			b = UI.button(UI.tr_s("Buy %s") % UI.num(int(fd.price)), _buy_furn.bind(id), UI.c("go"), 18, 46)
+			b.disabled = not e.can_pay(int(fd.price), "any")
+		b.custom_minimum_size.x = 170
+		row.add_child(b)
+		box.add_child(row)
+
+func _buy_berth() -> void:
+	if Estate.buy_berth(_e(), _e().loc):
+		game.trade_sound()
+		game.estate_changed()
+	_changed()
+
+func _move_home() -> void:
+	if Estate.set_home(_e(), _e().loc):
+		game.trade_sound()
+		game.estate_changed()
+	_changed()
+
+func _store(g: String, n: int) -> void:
+	if Estate.put(_e(), _e().loc, g, n) > 0:
+		game.trade_sound()
+	_changed()
+
+func _unstore(g: String, n: int) -> void:
+	if Estate.take(_e(), _e().loc, g, n) > 0:
+		game.trade_sound()
+	_changed()
+
+func _buy_furn(id: String) -> void:
+	if Estate.buy_furniture(_e(), id):
+		game.trade_sound()
+		game.estate_changed()
+	_changed()
 
 func _carry(id: String) -> void:
 	_e().flags["r2_gun"] = id

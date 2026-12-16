@@ -43,6 +43,7 @@ const WalkView = preload("res://scripts/games/runner2/runner2_walk.gd")
 const Arms = preload("res://scripts/games/runner2/runner2_arms.gd")
 const CrewTalk = preload("res://scripts/games/runner2/runner2_crew_talk.gd")
 const Sites = preload("res://scripts/games/runner2/runner2_sites.gd")
+const Estate = preload("res://scripts/games/runner2/runner2_estate.gd")
 const Levels = preload("res://scripts/games/runner2/runner2_levels.gd")
 const Carousel = preload("res://scripts/games/runner2/runner2_carousel.gd")
 const SoundLib = preload("res://scripts/games/runner2/sound_lib.gd")
@@ -473,7 +474,7 @@ func refresh_hud() -> void:
 		_hud_row.add_child(ov)
 	var where := UI.world_name(engine.loc) if engine.loc != "" else UI.sector_name(engine.sector)
 	if walk != null and is_instance_valid(walk) and place != "port":
-		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck", "gamma": "Berth Gamma 7", "office": "Office nine", "brig": "Raider's brig", "core": "The Keeper's chair"}.get(place, "")) + " · " + where
+		where = UI.tr_s({"ship": "Aboard your ship", "wreck": "Aboard the wreck", "deck": "Cargo deck", "gamma": "Berth Gamma 7", "office": "Office nine", "brig": "Raider's brig", "core": "The Keeper's chair", "home": "Your quarters"}.get(place, "")) + " · " + where
 	_hud_row.add_child(UI.label("📍 " + where, 20, UI.c("accent")))
 
 func _toggle_overview() -> void:
@@ -545,11 +546,12 @@ func show_walk(where: String) -> void:
 	w.game = self
 	w.engine = engine
 	w.pad = pad
-	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot(), not engine.flags.has("r2_shard_" + engine.loc)), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "brig": Levels.BRIG, "core": Levels.CORE, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
+	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot(), not engine.flags.has("r2_shard_" + engine.loc), UI.tr_s("Your quarters") if engine.loc != "" and Estate.home(engine) == engine.loc else ""), "home": Levels.home(_home_letters()), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "brig": Levels.BRIG, "core": Levels.CORE, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
 	w.sector = engine.sector
 	w.fight = where in ["wreck", "deck"] or STORY_FIGHTS.has(where)
 	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")
 	w.gun = 12.0 + 2.0 * float(engine.tier)
+	w.uniform = Estate.uniform_color(engine)
 	w.weapons = Arms.owned(engine.flags)
 	w.weapon = Arms.in_hand(engine.flags)
 	w.grenades = int(engine.flags.get("r2_nades", 0))
@@ -566,6 +568,22 @@ func show_walk(where: String) -> void:
 	_pad_keys = ""
 	refresh_hud()
 	_music("techno" if w.fight else "calm")
+
+## A berth, a home or a piece of furniture was bought: count it, save, and show it in the room.
+var _estate_dirty := false
+func estate_changed() -> void:
+	if info:
+		info.high("Berths owned", Estate.berths(engine).size())
+		info.high("Furniture owned", Estate.furniture(engine).size())
+	_estate_dirty = true
+	_save_game()
+
+func _home_letters() -> Array:
+	var out := []
+	for id in Estate.furniture(engine):
+		if Estate.FURNITURE.has(id):
+			out.append(str(Estate.FURNITURE[id].letter))
+	return out
 
 ## What the ship's decks show: hull, parts fitted, how full the hold is, who is aboard.
 func _ship_info() -> Dictionary:
@@ -750,9 +768,47 @@ func _on_used(id: String) -> void:
 				info.add("Times the cat was petted")
 			_sfx("tap")
 			_show_result([UI.tr_s(CAT_LINES[int(engine.flags.r2_cat) % CAT_LINES.size()])])
+		"home":
+			_sfx_lib("scifi/door_open")
+			show_walk("home")
+		"home_out":
+			_sfx_lib("scifi/door_open")
+			show_walk("port")
+		"furnish", "store":
+			open_service("berth")
+		"bed":
+			if Estate.can_rest(engine):
+				var slept: Array = Estate.rest(engine, Arms.GRENADE_MAX)
+				refresh()
+				_save_game()
+				_show_result(slept.map(func(l): return UI.tr_s(l)), show_walk.bind("home"))
+			else:
+				_show_result([UI.tr_s("You slept here last night. The bed will still be here tomorrow.")])
+		"trophy":
+			var shards := 0
+			for k in engine.flags:
+				if str(k).begins_with("r2_shard_"):
+					shards += 1
+			var bosses := 0
+			for k in engine.flags:
+				if str(k).begins_with("r2_boss_"):
+					bosses += 1
+			_show_result([UI.tr_s("On the shelves: %d of 22 Ledger shards, %d of 4 bosses' badges, and room for more.") % [shards, bosses]])
+		"locker":
+			_show_result([UI.tr_s("Your guns, oiled, in a row. Sleeping at home fills your grenade belt.")])
+		"chart":
+			var bt: Array = engine.best_trade()
+			if bt.is_empty():
+				_show_result([UI.tr_s("You read the lanes for an hour. Nothing worth hauling from here today.")])
+			else:
+				_show_result([UI.tr_s("Your own reading of the lanes: buy %s here, sell on %s, about %s profit per crate.") % [UI.good_name(bt[0]), UI.world_name(bt[1]), UI.num(int(bt[2]))]])
+		"rover":
+			_show_result([UI.tr_s("The rover turns its one eye to you, beeps twice, and goes back to following the lamp.")])
 		"tank":
 			_sfx("tap")
-			if place == "ship":
+			if place == "home":
+				_show_result([UI.tr_s("Your own fish. Three eyes, all of them on you. You have fed it; it has decided that proves nothing.")])
+			elif place == "ship":
 				_show_result([UI.tr_s("A ship big enough for a fish at last. One fish, three eyes. It watches you eat and judges every bite.")])
 			else:
 				_show_result([UI.tr_s("The port's tank. One fish, three eyes, from a sea nobody on the docks could name. It follows your finger along the glass, then looks at you as if you were late.")])
@@ -780,6 +836,9 @@ func open_service(page: String) -> void:
 func close_service() -> void:
 	_close_service()
 	_update_pad()
+	if _estate_dirty and walk != null and is_instance_valid(walk) and place in ["port", "home"]:
+		_estate_dirty = false
+		show_walk.call_deferred(place)      # the new door / the new furniture stands there now
 
 func _close_service() -> void:
 	if dock != null and is_instance_valid(dock):

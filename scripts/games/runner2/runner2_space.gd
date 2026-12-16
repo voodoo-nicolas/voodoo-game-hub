@@ -185,6 +185,7 @@ uniform float use_vc = 0.0;
 uniform float metal = 0.35;
 uniform float rough = 0.5;
 uniform float ghost = 0.0;
+uniform vec4 tint : source_color = vec4(0.0);   // a faction's paint: colour, alpha = how much
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
 	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -202,7 +203,9 @@ void fragment() {
 	h.x = fract(h.x + hue);
 	h.y = clamp(h.y * sat, 0.0, 1.0);
 	h.z = clamp(h.z * val, 0.0, 1.0);
-	ALBEDO = hsv2rgb(h);
+	vec3 outc = hsv2rgb(h);
+	float luma = dot(outc, vec3(0.3, 0.59, 0.11));
+	ALBEDO = mix(outc, tint.rgb * (0.35 + luma), tint.a);
 	METALLIC = metal;
 	ROUGHNESS = rough;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
@@ -582,6 +585,7 @@ static func _paint(src: Material, look: Array, ghost: float) -> Material:
 	m.set_shader_parameter("sat", float(look[1]))
 	m.set_shader_parameter("val", float(look[2]))
 	m.set_shader_parameter("ghost", ghost)
+	m.set_shader_parameter("tint", look[3] if look.size() > 3 else Color(0, 0, 0, 0))
 	_ship_mats[key] = m
 	return m
 
@@ -623,6 +627,9 @@ static func player_ship(e) -> Node3D:
 	var look := [0.0, 1.0, 1.0]
 	if e.ship != "runner":
 		look = [0.30, 0.8, 0.95]
+	var fpaint: Array = load("res://scripts/games/runner2/runner2_estate.gd").paint_look(e)   # a faction's colours
+	if not fpaint.is_empty():
+		look = fpaint
 	if str(e.flags.get("paint", "")) == "vend" and e.flags.get("paint_on", true):
 		look = [0.03, 1.4, 1.1]
 	return ship(str(PLAYER_MODELS[key]), float(PLAYER_LENGTH[key]), look, 0.5 if e.ghost_core() else 0.0)

@@ -127,6 +127,16 @@ All in the 3D flight (`runner2_flight.gd`); the flat map (Options) has none of i
   - Counters (all in `NO_TIER_BADGES`): Blockades slipped / broken, Convoys escorted / raided. Test: `shot_runner2.gd ... events`.
 - Not built: convoys you can follow to their port or that fight back on the map (the fight is the normal dogfight screen), blockades in the flat map option, faction wars that change who holds a world, flying under or over things by hand (the ship still rides one plane), collisions, ore prices or a refinery, mining gear to buy.
 
+## Berths, home, ranks: plan step 7 (2026-12-16)
+Rules in `runner2_estate.gd` (static, state in the engine's flags: `r2_berths`, `r2_home`, `r2_store`, `r2_furn`, `r2_rest_day`, `r2_uniform`, `r2_paint`; nothing new in the save).
+- **Berth**: port list / Port desk → "Buy a berth here" (dock page `berth`). Price 3000 + 500 x law, +2000 outside Cradle Reach. Gives a warehouse (20 crates, any goods, `Estate.put` / `take`) and fuel and repairs x0.8 there (two lines in the engine: `fuel_price`, `repair_unit`). Not sold at a port closed to you.
+- **Home**: the first berth; moving it costs 1000 (furniture moves too). The home port gets a door `H` (use `home`) → level `Levels.home(letters)`, one room (`HOME_MAP`): door back `R`, house terminal `T` (opens the berth page) and a spot per piece of furniture.
+- **Furniture** (`Estate.FURNITURE`, 8 pieces, 800 to 4000): bed (use `bed`: once a day, a day passes, every crew member +1 loyalty), gun locker (the night's sleep refills grenades), chart desk (`engine.best_trade()` for free), strongbox (+20 warehouse crates at home), trophy shelves (counts shards and bosses), fish tank, rover, lamp (looks). After a purchase the room is rebuilt when the page closes (`game.estate_changed()`).
+- **Ranks**: from rep with a faction: Associate 25%, Agent 50%, Officer 75%, Champion 100% (shown in the Faction office). There: "Wear their uniform" (25%+; `WalkView.dress()` colours the captain's clothes with the faction's race colour) and "Fly their colours" (50%+; a tint in the ship shader, `look[3]`, so it shows on every hull, the grey Moth too). Looks only; the VEND-O-MATIC gold paint still wins when on.
+- Counters "Berths owned", "Furniture owned" (in `NO_TIER_BADGES`; no achievements: the 1000-point cap is full).
+- Test: `shot_runner2.gd ... estate`.
+- Not built: rank perks or rank missions, uniforms as different clothes (it is a colour), a way to change looks away from that faction's office, selling a berth, crew or the cat visiting your quarters, placing furniture yourself, rent or upkeep, warehouse goods at risk (raids, seizures).
+
 ## Races on foot (owner 2026-12-15: "what can we do about the other races?")
 The kits have a body for two races only: `Robot` = Synthari, `Alien_Helmet` = Sskarn. The other seven are
 shown on the Terran-shaped people: `WalkView.person(model, tall, race)` recolours skin and hair

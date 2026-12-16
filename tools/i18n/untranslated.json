@@ -999,6 +999,9 @@
  "Door_Frame_Square": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
+ "Door_Simple": [
+  "scripts\\games\\runner2\\runner2_levels.gd"
+ ],
  "Doors": [
   "scripts\\games\\chess\\chess_carousel.gd",
   "scripts\\games\\chess\\menu_carousel.gd",
@@ -1148,7 +1151,8 @@
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Eye": [
-  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
+  "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Fabrica algo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -1672,6 +1676,9 @@
  "Molino de viento": [
   "scripts\\games\\wilson\\wilson_projects.gd",
   "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
+ "Mouth": [
+  "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Move-Item -LiteralPath $n -Destination $p -Force -ErrorAction Stop;break}catch{Start-Sleep 1}};": [
   "scripts\\common\\pc_updater.gd"
@@ -2329,6 +2336,9 @@
  ],
  "Tara": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Teeth": [
+  "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Temporada de quemaduras": [
   "scripts\\games\\wilson\\wilson_quests.gd",
