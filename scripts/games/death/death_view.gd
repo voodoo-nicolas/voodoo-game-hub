@@ -29,7 +29,8 @@ const Icons = preload("res://scripts/games/death/death_icons.gd")
 const SHEET := "res://games/death/sprites/skeleton.png"
 const META := "res://games/death/sprites/skeleton.json"
 const SCALE := 0.62
-const TEAM_COLORS := [Color(0.92, 0.27, 0.22), Color(0.28, 0.55, 0.98), Color(0.36, 0.82, 0.32), Color(0.97, 0.78, 0.2)]
+const TEAM_COLORS := [Color(0.92, 0.27, 0.22), Color(0.28, 0.55, 0.98), Color(0.36, 0.82, 0.32), Color(0.97, 0.78, 0.2),
+		Color(0.68, 0.38, 0.95), Color(0.2, 0.85, 0.85), Color(1.0, 0.55, 0.15), Color(0.98, 0.45, 0.75), Color(0.85, 0.85, 0.8)]
 
 const TERRAIN_SHADER := """
 shader_type canvas_item;

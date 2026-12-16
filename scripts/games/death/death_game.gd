@@ -58,6 +58,8 @@ const FOE_NAMES := ["Rattlebones", "Crypt Kickers"]
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SAVE_PATH := "user://death_save.json"
 const PREFS_PATH := "user://death_prefs.json"
+const Quick = preload("res://scripts/games/death/death_quick.gd")
+const CUSTOM_MAX := 6        # CREATE GAME: up to 6 crews (the map holds ~18 skeletons)
 const LEVELS := ["", "Easy", "Normal", "Hard"]
 const CREW_SIZES := [2, 3, 4]
 const TURN_TIMES := [30, 45, 60]   # M4: ⚙ Options (online: the host's)
@@ -83,7 +85,14 @@ var cpu_level := 2
 var crew := 3
 var map_choice := -1         # -1 = random
 var turn_secs := 45          # M4 ⚙ Options
-var crates_pref := true      # M4 ⚙ Options
+var crates_pref := true      # M4 ⚙ Options (since 2026-12-15: CREATE GAME)
+## Owner 2026-12-15 menu: RANDOM QUICK GAME (a difficulty, then a random battle, death_quick.gd) and CREATE
+## GAME (crews, teams, sizes, turn time, crates, map; on this phone or online). Match settings left ⚙ Options.
+var quick_level := 1         # the last quick game's difficulty (0 Easy .. 3 Insane)
+var quick := {}              # the quick battle being played (Restart plays the same line-up again)
+## CREATE GAME's crews: who plays ("human" on this phone, "cpu1".."cpu3"), team (0-3 = A-D), size (1-4)
+var custom := [{"who": "human", "team": 0, "size": 3}, {"who": "cpu2", "team": 1, "size": 3}]
+var custom_humans := 1       # people on this phone in the custom game being played
 var btn_emote: Button
 var emote_row: HBoxContainer
 var emote_t := 0.0
@@ -219,12 +228,18 @@ func _build_ui() -> void:
 			{"text": "🤖 Normal", "row": "vs Computer", "key": "cpu2", "action": _start_cpu.bind(2)},
 			{"text": "🤖 Hard", "row": "vs Computer", "key": "cpu3", "action": _start_cpu.bind(3)},
 			{"text": "👥 2 Players", "sub": "One phone, take turns", "key": "2p", "action": _start_local, "multi": true},
+			{"text": "🎲 Quick Easy", "key": "quick0", "action": _start_quick.bind(0)},
+			{"text": "🎲 Quick Normal", "key": "quick1", "action": _start_quick.bind(1)},
+			{"text": "🎲 Quick Hard", "key": "quick2", "action": _start_quick.bind(2)},
+			{"text": "🎲 Quick Insane", "key": "quick3", "action": _start_quick.bind(3)},
+			{"text": "🛠 Custom", "key": "custom", "action": _start_custom},
 		],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"campaign": _campaign_info,         # the CAMPAIGN screen (death_carousel.gd) reads progress here ...
 		"pick_mission": _pick_mission,      # ... and picks a mission before starting mode "campaign"
+		"campaign_new": _campaign_new,      # the CAMPAIGN pop-up's NEW (owner 2026-12-15)
 		"map_choice": _map_choice,          # the MAP slide (flagship pass): -1 = any map, else MAPS index
 		"pick_map": _pick_map,              # (its card index: 0 = any map)
 		"online_ok": table != null,         # the BATTLE screen's ONLINE door (M3)
@@ -232,7 +247,9 @@ func _build_ui() -> void:
 		"online_join": _join_online,
 		"board": "Wins",
 		"extra": _add_setup,
-		"options": _add_options,           # crew size, turn time, crates: ⚙ Options on the carousel (the map: MAP slide)
+		# "options": _add_options,  (owner 2026-12-15: match settings are not Options; they live in CREATE GAME)
+		"custom_get": _custom_get,         # CREATE GAME reads and changes the crews and rules here
+		"custom_set": _custom_set,
 		"restart": _restart,
 		"helps": [{"text": "❤ Patch up", "how": "Your skeleton on the move gets +30 health (vs Computer only).", "action": _help_patch}],
 	})
@@ -254,6 +271,10 @@ func _build_ui() -> void:
 ## PLAY's sub line while a battle is saved.
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
+	if d is Dictionary and str(d.get("mode", "")) == "quick":
+		return tr("Quick game · %s") % tr(Quick.LEVELS[clampi(int(d.get("level", 1)), 0, 3)])
+	if d is Dictionary and str(d.get("mode", "")) == "custom":
+		return tr("Custom game")
 	if d is Dictionary and str(d.get("mode", "cpu")) == "local":
 		return tr("2 Players")
 	if d is Dictionary and str(d.get("mode", "cpu")) == "campaign":
@@ -637,13 +658,25 @@ func _set_map(k: int, row: HBoxContainer) -> void:
 func _load_prefs() -> void:
 	var d = SaveUtil.read(PREFS_PATH)
 	if d is Dictionary:
+		quick_level = clampi(int(d.get("quick", 1)), 0, 3)
+		var cs = d.get("custom", null)
+		if cs is Array and cs.size() >= 2:
+			var ok := []
+			for c in cs.slice(0, CUSTOM_MAX):
+				if c is Dictionary:
+					var w := str(c.get("who", "cpu2"))
+					ok.append({"who": w if w in ["human", "cpu1", "cpu2", "cpu3"] else "cpu2", "team": clampi(int(c.get("team", 0)), 0, 3),
+								"size": clampi(int(c.get("size", 3)), 1, 4)})
+			if ok.size() >= 2:
+				custom = ok
 		crew = clampi(int(d.get("crew", 3)), 2, 4)
 		map_choice = clampi(int(d.get("map", -1)), -1, DeathEngine.MAPS.size() - 1)
 		turn_secs = int(d.get("turn", 45)) if TURN_TIMES.has(int(d.get("turn", 45))) else 45
 		crates_pref = bool(d.get("crates", true))
 
 func _save_prefs() -> void:
-	SaveUtil.write(PREFS_PATH, {"crew": crew, "map": map_choice, "turn": turn_secs, "crates": crates_pref})
+	SaveUtil.write(PREFS_PATH, {"crew": crew, "map": map_choice, "turn": turn_secs, "crates": crates_pref,
+			"quick": quick_level, "custom": custom})
 
 ## M4: the match options every battle takes from ⚙ Options (a mission adds its own on top).
 func _match_opts(more: Dictionary = {}) -> Dictionary:
@@ -668,18 +701,120 @@ func _restart() -> void:
 		return
 	if mode == "campaign":
 		_start_mission(mission)
+	elif mode == "quick":
+		_play_quick(quick if not quick.is_empty() else Quick.make(quick_level, _rng(), DeathEngine.MAPS.size(), _team_names()))
+	elif mode == "custom":
+		_start_custom()
 	else:
 		_start_match(mode, cpu_level, true)
 
+# -- quick games + CREATE GAME (owner 2026-12-15) ------------------------------------
+func _rng() -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	return r
+
+func _team_names() -> Array:
+	return DeathEngine.TEAM_NAMES.map(func(n): return tr(n))
+
+func _start_quick(level: int) -> void:
+	quick_level = clampi(level, 0, 3)
+	_save_prefs()
+	_play_quick(Quick.make(quick_level, _rng(), DeathEngine.MAPS.size(), _team_names()))
+
+func _play_quick(q: Dictionary) -> void:
+	quick = q
+	mode = "quick"
+	mission = -1
+	cpu_level = int(q.get("level", 1))
+	engine.new_match(int(q["map"]), q["teams"], int(q["crew"]), -1, 99, _match_opts(q["opts"]).merged({"turn_time": 45.0, "crates": true}, true))
+	_match_ready(true)
+	var parts: Array = Quick.line_parts(q)
+	var line := tr(parts[0]) + " " + (tr(parts[1]) % int(parts[2]) if "%d" in str(parts[1]) else tr(parts[1]))
+	if str(parts[3]) != "":
+		line += " · " + tr(parts[3])
+	banner.text = tr(Quick.LEVELS[quick_level]).to_upper() + "  ·  " + line
+	banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	banner_t = 3.5
+
+func _custom_get() -> Dictionary:
+	return {"crews": custom, "map": map_choice, "turn": turn_secs, "crates": crates_pref, "max": CUSTOM_MAX}
+
+## CREATE GAME changes one thing: k = "crews" (the whole list), "turn", "crates" or "map".
+func _custom_set(k: String, v) -> void:
+	match k:
+		"crews":
+			custom = v
+		"turn":
+			turn_secs = int(v) if TURN_TIMES.has(int(v)) else 45
+		"crates":
+			crates_pref = bool(v)
+		"map":
+			map_choice = clampi(int(v), -1, DeathEngine.MAPS.size() - 1)
+	_save_prefs()
+
+## The engine's team list for CREATE GAME: people on this phone play their crews in turn. The first
+## person's team becomes side 0 (the game reads a side-0 win as yours).
+func _custom_cfg() -> Array:
+	var cfg := []
+	var humans := 0
+	for c in custom:
+		if str(c.get("who", "")) == "human":
+			humans += 1
+	custom_humans = humans
+	var first := -1
+	var pn := 0
+	for i in custom.size():
+		var c: Dictionary = custom[i]
+		var who := str(c.get("who", "cpu2"))
+		var nm := ""
+		var cpu := 0
+		var team := clampi(int(c.get("team", i)), 0, 3)
+		if who == "human":
+			pn += 1
+			nm = tr("Bone Brigade") if humans == 1 else tr("Player %d") % pn
+			if first < 0:
+				first = team
+		else:
+			cpu = clampi(int(who.substr(3)), 1, 3)
+			nm = tr(DeathEngine.TEAM_NAMES[(i + 1) % DeathEngine.TEAM_NAMES.size()])
+		cfg.append({"name": nm, "cpu": cpu, "side": team, "color": i % 9, "crew": clampi(int(c.get("size", 3)), 1, 4)})
+	if first > 0:   # swap the first person's team with team A
+		for c in cfg:
+			c["side"] = 0 if c["side"] == first else (first if c["side"] == 0 else c["side"])
+	return cfg
+
+func _start_custom() -> void:
+	mode = "custom"
+	mission = -1
+	cpu_level = 2
+	var cfg := _custom_cfg()
+	var sides := {}
+	for c in cfg:
+		sides[c["side"]] = true
+	if sides.size() < 2:   # everyone on one team: the last crew goes to its own
+		cfg[-1]["side"] = (int(cfg[0]["side"]) + 1) % 4
+	var mi := map_choice if map_choice >= 0 else randi() % DeathEngine.MAPS.size()
+	engine.new_match(mi, cfg, 3, -1, 99, _match_opts())
+	_match_ready(true)
+
 # -- campaign ---------------------------------------------------------------------
 func _campaign_info() -> Dictionary:
-	return {"progress": progress, "next": Campaign.next_mission(progress)}
+	return {"progress": progress, "next": Campaign.next_mission(progress), "cont": Campaign.continue_mission(progress)}
+
+## NEW on the CAMPAIGN pop-up: a fresh run from Mission 1 (stars kept).
+func _campaign_new() -> void:
+	Campaign.new_run(progress)
+	Campaign.save_progress(progress)
+	if cloud:
+		cloud.saved()
+	pending_mission = 0   # the carousel then starts mode "campaign" (the kit hides the Landing)
 
 func _pick_mission(i: int) -> void:
 	pending_mission = i
 
 func _start_campaign() -> void:
-	var i := pending_mission if pending_mission >= 0 else Campaign.next_mission(progress)
+	var i := pending_mission if pending_mission >= 0 else Campaign.continue_mission(progress)
 	pending_mission = -1
 	_start_mission(i)
 
@@ -835,6 +970,10 @@ func _load_saved_game() -> void:
 	mission = int(d.get("mission", -1))
 	if mode == "campaign" and mission < 0:
 		mode = "cpu"
+	custom_humans = int(d.get("humans", 1))
+	if mode == "quick":
+		quick_level = cpu_level
+		quick = {}   # Restart after a resume makes a new line-up of the same difficulty
 
 	crew = int(d.get("crew", crew))
 	view.rebuild()
@@ -849,7 +988,8 @@ func _load_saved_game() -> void:
 func _save_game() -> void:
 	if not started or result_done or snapshot.is_empty() or mode == "online":
 		return
-	SaveUtil.write(SAVE_PATH, {"engine": snapshot, "mode": mode, "level": cpu_level, "crew": crew, "mission": mission})
+	SaveUtil.write(SAVE_PATH, {"engine": snapshot, "mode": mode, "level": cpu_level, "crew": crew, "mission": mission,
+			"humans": custom_humans})
 
 func _on_pause() -> void:
 	held.clear()
@@ -1025,7 +1165,8 @@ func _on_over(w: int) -> void:
 		if not started:
 			_new_match_quiet_later()
 		return
-	_sound("lose" if mode != "local" and w != _my_side() else "win")
+	var hot_seat := mode == "local" or (mode == "custom" and custom_humans != 1)
+	_sound("lose" if not hot_seat and w != _my_side() else "win")
 	if mode == "online":
 		info.result("draw" if w == -1 else ("win" if w == _my_side() else "loss"), true)
 		btn_again.visible = table != null and table.is_host()
@@ -1037,6 +1178,10 @@ func _on_over(w: int) -> void:
 		info.result("draw" if w == -1 else ("win" if w == 0 else "loss"))
 		if w == 0:
 			info.add("Wins (%s)" % LEVELS[cpu_level])
+	elif mode == "quick" or (mode == "custom" and custom_humans == 1):
+		info.result("draw" if w == -1 else ("win" if w == 0 else "loss"))
+		if w == 0 and mode == "quick":
+			info.add("Wins (%s)" % Quick.LEVELS[clampi(quick_level, 0, 3)])
 	else:
 		info.add("2-player games")
 
@@ -1052,7 +1197,9 @@ func _campaign_result(w: int) -> void:
 	stars_won = st
 	stars_ctl.visible = true
 	stars_ctl.queue_redraw()
-	if Campaign.record(progress, mission, st):
+	var run_before := int(progress.get("run", -1))
+	Campaign.advance_run(progress, mission)
+	if Campaign.record(progress, mission, st) or int(progress.get("run", -1)) != run_before:
 		Campaign.save_progress(progress)
 		if cloud:
 			cloud.saved()
@@ -1565,17 +1712,24 @@ func _draw_wind() -> void:
 
 func _draw_bars() -> void:
 	var y := 4.0
-	var full := 100.0 * crew
-	for t in engine.teams.size():
+	var n: int = engine.teams.size()
+	var bh := 18.0 if n <= 4 else 14.0      # up to 9 crews (quick / custom games): slimmer bars
+	var step := bh + (6.0 if n <= 4 else 3.0)
+	for t in n:
 		var hp: int = engine.team_hp(t)
+		var size_t := 0
+		for u in engine.units:
+			if u["team"] == t:
+				size_t += 1
+		var full := 100.0 * maxf(1.0, float(size_t))   # each crew against its own size
 		var col: Color = view.team_color(t)
 		var w := bars.size.x * clampf(hp / full, 0.0, 1.0)
-		bars.draw_rect(Rect2(0, y, bars.size.x, 18), Color(0, 0, 0, 0.5))
-		bars.draw_rect(Rect2(0, y, w, 18), col)
-		bars.draw_rect(Rect2(0, y, bars.size.x, 18), Color(1, 1, 1, 0.4), false, 1.0)
+		bars.draw_rect(Rect2(0, y, bars.size.x, bh), Color(0, 0, 0, 0.5))
+		bars.draw_rect(Rect2(0, y, w, bh), col)
+		bars.draw_rect(Rect2(0, y, bars.size.x, bh), Color(1, 1, 1, 0.4), false, 1.0)
 		var f := get_theme_default_font()
-		bars.draw_string(f, Vector2(4, y + 14), "%s  %d" % [engine.teams[t]["name"], hp], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
-		y += 24.0
+		bars.draw_string(f, Vector2(4, y + bh - 4.0), "%s  %d" % [engine.teams[t]["name"], hp], HORIZONTAL_ALIGNMENT_LEFT, -1, 13 if n <= 4 else 11, Color.WHITE)
+		y += step
 
 # -- online (M3) -------------------------------------------------------------------
 func _online() -> bool:

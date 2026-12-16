@@ -118,12 +118,19 @@ const CONTACT := ["rocket", "seeker", "shard", "bomb", "tomb"]
 ## Kinds the skeleton aims (arm pose, aim cross).
 const AIMED := ["rocket", "grenade", "seeker", "rifle", "hook", "dig"]
 
-const TEAM_NAMES := ["Bone Brigade", "Grave Diggers", "Rattlebones", "Crypt Kickers"]
+## Up to 9 crews since the quick / custom games (owner 2026-12-15: "insane 1 vs 7-8 computers").
+const TEAM_NAMES := ["Bone Brigade", "Grave Diggers", "Rattlebones", "Crypt Kickers", "Marrow Gang", "Tomb Rats",
+		"Skull Lords", "Night Howlers", "Ossuary Crew"]
 const UNIT_NAMES := [
 	["Femur", "Tibia", "Rattles", "Marrow"],
 	["Ulna", "Sternum", "Skully", "Jawbone"],
 	["Patella", "Ribsy", "Coccyx", "Clavicle"],
 	["Radius", "Mandible", "Bonnie", "Spine"],
+	["Hipster", "Knuckles", "Vertebra", "Pelvis"],
+	["Scapula", "Phalanx", "Cranky", "Molar"],
+	["Hyoid", "Talus", "Grin", "Socket"],
+	["Carpal", "Fibula", "Hollow", "Sacrum"],
+	["Ilium", "Rib Eye", "Dusty", "Tarsal"],
 ]
 
 var terrain := Terrain.new()
@@ -210,7 +217,7 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 	projectiles = []
 	for i in team_cfg.size():
 		var c: Dictionary = team_cfg[i]
-		teams.append({"name": c.get("name", TEAM_NAMES[i % 4]), "cpu": int(c.get("cpu", 0)),
+		teams.append({"name": c.get("name", TEAM_NAMES[i % TEAM_NAMES.size()]), "cpu": int(c.get("cpu", 0)),
 				"side": int(c.get("side", i)), "color": int(c.get("color", i)), "next": 0, "ammo": _full_ammo(),
 				"owner": int(c.get("owner", 0)), "played": 0})   # M3: the online player number who plays it (0 = nobody / the host's computer)
 	var sizes := []
@@ -219,7 +226,12 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 		sizes.append(clampi(int(c.get("crew", per_team)), 1, 4))
 		total += sizes[-1]
 	var spots := terrain.spawn_spots(total, water_y, 150.0, rng)
-	spots.shuffle()
+	# spots.shuffle()  (used the global random: a seeded match could start differently each time)
+	for i in range(spots.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = spots[i]
+		spots[i] = spots[j]
+		spots[j] = tmp
 	var k := 0
 	for n in 4:
 		for t in teams.size():
@@ -227,7 +239,7 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 				continue
 			var p: Vector2 = spots[k] if k < spots.size() else Vector2(200 + k * 120, 200)
 			k += 1
-			var u := _new_unit(t, UNIT_NAMES[t % 4][n % 4], p)
+			var u := _new_unit(t, UNIT_NAMES[t % UNIT_NAMES.size()][n % 4], p)
 			u["hp"] = int(team_cfg[t].get("hp", 100))
 			units.append(u)
 	for u in units:
