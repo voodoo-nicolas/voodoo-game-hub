@@ -55,7 +55,7 @@ people in the ports.
    hidden-hold hatch in the floor).
 3. **Story acts 0-4 above** *(Prologue + Act I DONE 2026-12-15: the crate aboard the Moth, Okonkwo's and Kessel's offers, berth Gamma 7 on foot; Act II DONE 2026-12-15: office nine on Sunken Orbital, a crew member from the Veil, the four Veil envoys; races marked on foot by colour and a head feature; Act III DONE 2026-12-15: Kessel at home, the Sskarn contract, the raider's brig on foot (Outlaw variant not built); Act IV + endings DONE 2026-12-15: the last recording, the Ledger Core on foot, the talk with Marrow and AUDITOR, five endings; character faces and the Outlaw boarding variant not yet; none of it hand-played)*, with spoken-style dialogue cards, a face for every named character and
    the five set-piece levels.
-4. **On-foot combat depth**: a weapon in the hand (today the captain shoots without a visible gun),
+4. **On-foot combat depth** *(first pass DONE 2026-12-16: gun in the hand, four guns and grenades from the Armourer, cover, a boss in each story level, two crew fighting beside you; not hand-played)*: a weapon in the hand (today the captain shoots without a visible gun),
    3-4 weapons bought at ports, cover, grenades, a boss per act, crew fighting beside you.
 5. **Crew you can see**: hired crew stand at their posts aboard, talk, and have one loyalty job each.
 6. **Space**: stations and planets you can see and fly round before docking, a docking approach,

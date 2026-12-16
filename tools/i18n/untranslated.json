@@ -280,7 +280,7 @@
  "#uKp..tk#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "#up@fk#": [
+ "#up@.k#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "#uu..#.#...2#": [
@@ -289,10 +289,10 @@
  "#uu.u#...#...2#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "#uup#.#tfk#": [
+ "#uup#.#t.k#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "#uup3#.#tftk#": [
+ "#uup3#.#t.tk#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "#uupu#...#tftk#": [
@@ -1068,6 +1068,26 @@
  "Ess_Enemy_EyeDrone": [
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
+ "Ess_Enemy_QuadShell": [
+  "scripts\\games\\runner2\\runner2_walk.gd"
+ ],
+ "Ess_Enemy_Trilobite": [
+  "scripts\\games\\runner2\\runner2_walk.gd"
+ ],
+ "Ess_Gun_Pistol": [
+  "scripts\\games\\runner2\\runner2_arms.gd",
+  "scripts\\games\\runner2\\runner2_walk.gd"
+ ],
+ "Ess_Gun_Revolver": [
+  "scripts\\games\\runner2\\runner2_arms.gd"
+ ],
+ "Ess_Gun_Rifle": [
+  "scripts\\games\\runner2\\runner2_arms.gd",
+  "scripts\\games\\runner2\\runner2_walk.gd"
+ ],
+ "Ess_Gun_Sniper": [
+  "scripts\\games\\runner2\\runner2_arms.gd"
+ ],
  "Ess_Prop_Ammo": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
@@ -1173,6 +1193,9 @@
  ],
  "Fist": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fist.R": [
+  "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Fixing_Kneeling": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -2186,7 +2209,8 @@
  ],
  "Soldier_Female": [
   "scripts\\games\\runner2\\runner2_game.gd",
-  "scripts\\games\\runner2\\runner2_levels.gd"
+  "scripts\\games\\runner2\\runner2_levels.gd",
+  "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Soldier_Male": [
   "scripts\\games\\runner2\\runner2_game.gd",
@@ -3829,7 +3853,7 @@
  "vvwwwwbbvvvvvAbAb....bbvvvvvbbbbbuuubbbwwwvvvvvvvAb...bbbvvbddvvvvwbbwwwdbbvvvvv": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "walk%s%s": [
+ "walk%s%s%s%s": [
   "scripts\\games\\runner2\\runner2_game.gd"
  ],
  "weather sense": [

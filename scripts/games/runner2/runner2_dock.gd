@@ -11,6 +11,7 @@ const D = preload("res://scripts/games/runner2/runner2_data.gd")
 const S = preload("res://scripts/games/runner2/runner2_spiral.gd")
 const UI = preload("res://scripts/games/runner2/runner2_ui.gd")
 const Shop = preload("res://scripts/games/runner2/runner2_shop.gd")
+const Arms = preload("res://scripts/games/runner2/runner2_arms.gd")
 
 var game: Control
 var page := ""                  # "" = the dock, else market / shipyard / fixer / jobs / crew / office / laundry / kessel / handin
@@ -49,6 +50,7 @@ func rebuild() -> void:
 		"office": _office()
 		"laundry": _laundry()
 		"kessel": _kessel()
+		"arms": _arms()
 		"handin": _handin()
 		_: _dock()
 
@@ -132,6 +134,8 @@ func _dock() -> void:
 		box.add_child(UI.button("🏛 " + UI.tr_s("Faction office"), open.bind("office"), UI.c("accent"), 22, 52))
 	if e.has_service("front") and e.flags.has("black_market"):
 		box.add_child(UI.button("🧺 " + UI.tr_s("The laundry"), open.bind("laundry"), UI.c("accent"), 22, 52))
+	if game.arms_here():
+		box.add_child(UI.button("🔫 " + UI.tr_s("Armourer"), open.bind("arms"), UI.c("accent"), 22, 52))
 	if e.has_service("collector"):
 		box.add_child(UI.button("💰 " + UI.tr_s("Kessel's collector"), open.bind("kessel"), UI.c("accent"), 22, 52))
 	if e.has_service("salvage"):
@@ -745,3 +749,71 @@ func _pay(amt: int) -> void:
 	game._after_missions(done)
 	game._flush_story()
 	_changed(UI.tr_s("Paid %s.") % UI.num(paid) if paid > 0 else "")
+
+# ================================================================ the armourer (guns and grenades on foot)
+
+func _arms() -> void:
+	var e = _e()
+	var box := _column(0.12, 0.88, true)
+	_page_head(box, "🔫 " + UI.tr_s("Armourer"))
+	box.add_child(UI.label(UI.tr_s("\"Guns for people who walk into places. In a fight, X changes gun and Y throws a grenade.\""), 18, UI.c("dim"), true))
+	var have: Array = Arms.owned(e.flags)
+	var hand: String = Arms.in_hand(e.flags)
+	for id in Arms.ORDER:
+		var w: Dictionary = Arms.WEAPONS[id]
+		var row := UI.hbox(10)
+		var txt := UI.vbox(0)
+		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		txt.add_child(UI.label("%s  %s" % [w.icon, UI.tr_s(str(w.name))], 22, UI.c("accent") if id == hand else UI.c("text")))
+		txt.add_child(UI.label(UI.tr_s(str(w.note)), 16, UI.c("dim"), true))
+		txt.add_child(UI.label(UI.tr_s("Damage %d · %s shots a second · reach %d m") % [int(w.dmg), String.num(1.0 / float(w.cool), 1), int(w.range)], 16, UI.c("text"), true))
+		row.add_child(txt)
+		var b: Button
+		if id == hand:
+			b = UI.button("✓ " + UI.tr_s("In hand"), _nothing, UI.c("go"), 18, 48)
+			b.disabled = true
+		elif have.has(id):
+			b = UI.button(UI.tr_s("Carry"), _carry.bind(id), UI.c("accent"), 18, 48)
+		else:
+			b = UI.button(UI.tr_s("Buy %s") % UI.num(int(w.price)), _buy_gun.bind(id), UI.c("go"), 18, 48)
+			b.disabled = not e.can_pay(int(w.price), "any")
+		b.custom_minimum_size.x = 170
+		row.add_child(b)
+		box.add_child(row)
+	var n := int(e.flags.get("r2_nades", 0))
+	var grow := UI.hbox(10)
+	var gl := UI.label("💣  " + UI.tr_s("Grenades: %d of %d") % [n, Arms.GRENADE_MAX], 22, UI.c("text"))
+	gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grow.add_child(gl)
+	var gb := UI.button(UI.tr_s("Buy %s") % UI.num(Arms.GRENADE_PRICE), _buy_nade, UI.c("go"), 18, 48)
+	gb.disabled = n >= Arms.GRENADE_MAX or not e.can_pay(Arms.GRENADE_PRICE, "any")
+	gb.custom_minimum_size.x = 170
+	grow.add_child(gb)
+	box.add_child(grow)
+
+func _nothing() -> void:
+	pass
+
+func _carry(id: String) -> void:
+	_e().flags["r2_gun"] = id
+	_changed()
+
+func _buy_gun(id: String) -> void:
+	var e = _e()
+	if Arms.owned(e.flags).has(id) or not e.pay(int(Arms.WEAPONS[id].price), "any"):
+		return
+	var guns: Array = (e.flags.get("r2_guns", []) as Array).duplicate()
+	guns.append(id)
+	e.flags["r2_guns"] = guns
+	e.flags["r2_gun"] = id
+	game.trade_sound()
+	game.gun_bought()
+	_changed(UI.tr_s("Yours. It is in your hand."))
+
+func _buy_nade() -> void:
+	var e = _e()
+	if int(e.flags.get("r2_nades", 0)) >= Arms.GRENADE_MAX or not e.pay(Arms.GRENADE_PRICE, "any"):
+		return
+	e.flags["r2_nades"] = int(e.flags.get("r2_nades", 0)) + 1
+	game.trade_sound()
+	_changed()

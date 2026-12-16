@@ -15,6 +15,7 @@ const HOW := [
 	"Hold the phone sideways. Docked, you stand in the port: walk with the stick, and when a sign lights up near you, press A (or tap the sign) to use it. Market, Job board, Fixer, Faction office, Shipyard, and the Port desk for fuel, repairs, hand-ins and a quick launch.",
 	"The green door leads aboard your ship. Walk her decks: the Helm launches (or takes the controls back in flight), the cargo hold shows what you carry, the consoles open the ship computer. In flight, 🚶 leaves the helm.",
 	"Fights on foot: after a dogfight you win you can board the wreck, and the Port desk sometimes has a security job on the cargo deck. Hold A to shoot the nearest enemy you can see, B rolls clear (nothing hits you while you roll), green packs heal. Win for credits; lose and your hull pays.",
+	"Your gun is in your hand in a fight. The Armourer in most ports sells three more guns and grenades: X (or Q) changes gun, Y (or G) throws a grenade at the nearest enemy. Stand close behind a crate or a barrel and shots from its far side mostly miss. Two of your crew fight beside you. A story fight ends with a boss: when its thin red line finds you, roll or get behind a crate before it fires.",
 	"On the map you fly the ship in 3D. Tap a world to see its law level, fuel cost, flight time and the raider risk on the way, then Set course: trips take 20 to 45 seconds. Or fly by hand: the stick turns the nose and pushes the ship on (pull back to brake); near a world, A docks. 🔭 shows the whole sector as a chart.",
 	"Two views: outside the ship or from the cockpit. Switch with 🎥, the Y button or the V key, any time, also in a battle.",
 	"Buy low, sell high. Each world makes some goods cheap and pays well for others. Prices move when you trade and when news breaks.",
@@ -74,6 +75,9 @@ const ACHIEVEMENTS := [
 	{"id": "end_off", "icon": "🔌", "title": "Weather Again", "desc": "End the story by switching the Ledger off", "key": "Ending: off", "at": 1, "xp": 30},
 	{"id": "end_quiet", "icon": "🎁", "title": "Rich and Gone", "desc": "End the story by giving the Core back", "key": "Ending: quiet", "at": 1, "xp": 20},
 	{"id": "end_ghost", "icon": "👻", "title": "Nobody at All", "desc": "End the story as the Ghost", "key": "Ending: ghost", "at": 1, "xp": 40},
+	{"id": "boss4", "icon": "👹", "title": "Four Closed Accounts", "desc": "Beat the boss of all four story fights", "key": "Bosses beaten", "at": 4, "xp": 40},
+	{"id": "arsenal", "icon": "🔫", "title": "Walking Armoury", "desc": "Own all four guns", "key": "Guns owned", "at": 4, "xp": 30},
+	{"id": "nade3", "icon": "💣", "title": "Three for One", "desc": "Down 3 enemies with one grenade", "key": "Most enemies downed by one grenade", "at": 3, "xp": 30},
 	{"id": "cat", "icon": "🐈", "title": "Debt Collector", "desc": "Pet the ship's cat 10 times", "key": "Times the cat was petted", "at": 10, "xp": 10},
 	{"id": "ending", "icon": "🌀", "title": "The Ledger's Fate", "desc": "Reach an ending of the story", "key": "Most endings reached", "at": 1, "xp": 50},
 ]

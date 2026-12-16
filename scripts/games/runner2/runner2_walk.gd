@@ -6,6 +6,11 @@ extends Control
 ## The stick (or WASD / arrows) walks; near something usable its chip lights up: A, Enter or a tap uses it
 ## (`used(id)`). In a fight (`fight` = true): hold A to shoot the nearest enemy in sight, B rolls clear
 ## (no damage while rolling), green packs heal; `fight_over(won, info)` ends it.
+## Fights, plan step 4 (owner 2026-12-16): the gun is in the captain's hand (runner2_arms.gd: four guns,
+## X or Q changes gun), Y or G throws a grenade, standing close behind a crate or barrel is cover (shots
+## from its far side mostly miss), up to two of the crew fight beside the captain, and a story level
+## has a boss (ENEMIES with "boss": a health bar of its own and a heavy shot it aims first: a thin red
+## line, then the shot; roll or be in cover).
 ## Collision is the grid itself (walls and props block a cell): no physics bodies.
 ## The camera follows from above and behind, looking north; the near (south) walls are left out so
 ## nothing hides the captain.
@@ -16,6 +21,7 @@ signal fight_over(won: bool, info: Dictionary)
 const Space = preload("res://scripts/games/runner2/runner2_space.gd")
 const Levels = preload("res://scripts/games/runner2/runner2_levels.gd")
 const UI = preload("res://scripts/games/runner2/runner2_ui.gd")
+const Arms = preload("res://scripts/games/runner2/runner2_arms.gd")
 const MODELS := "res://games/runner2/models/"
 const CELL := 4.0
 const TALL := 1.75               # a Terran's height
@@ -41,14 +47,25 @@ const ENEMIES := {
 	# a person with a gun: "race" dresses a Terran-shaped body (RACE_LOOKS) and it uses the people's walk
 	"raider": {"model": "Soldier_Male", "race": "ssaryn_ash", "tall": 1.75, "hp": 50, "speed": 3.2, "range": 10.0, "dmg": 8, "cool": 1.2, "col": Color(1.0, 0.3, 0.15)},
 	"alien": {"model": "Alien", "tall": 2.0, "hp": 60, "speed": 4.4, "range": 1.7, "dmg": 11, "cool": 0.9, "col": Color(0.5, 1.0, 0.3)},
+	# the bosses, one per story level ("boss" = the name on its bar, "heavy" = its aimed shot's damage)
+	"warden": {"model": "Ess_Enemy_QuadShell", "tall": 3.0, "hp": 300, "speed": 2.0, "range": 12.0, "dmg": 8, "cool": 1.0, "col": Color(1.0, 0.55, 0.15), "boss": "Dock Warden", "heavy": 22},
+	"engine": {"model": "Ess_Enemy_Trilobite", "tall": 3.4, "hp": 380, "speed": 1.8, "range": 12.0, "dmg": 9, "cool": 0.9, "col": Color(0.2, 0.9, 1.0), "boss": "Audit Engine", "heavy": 24},
+	"chief": {"model": "Soldier_Female", "race": "ssaryn_ash", "tall": 2.2, "hp": 420, "speed": 3.0, "range": 11.0, "dmg": 10, "cool": 0.9, "col": Color(1.0, 0.25, 0.1), "boss": "Raider Chief", "heavy": 26},
+	"prime": {"model": "Robot", "tall": 3.3, "hp": 520, "speed": 2.2, "range": 13.0, "dmg": 10, "cool": 0.9, "col": Color(0.8, 0.4, 1.0), "boss": "Sentinel Prime", "heavy": 28},
 }
+const COVER_NEAR := 4.2          # how close to a crate counts as being behind it
+const COVER_HIT := 0.15          # an enemy's chance to hit the captain in cover (0.62 in the open)
 
 var game: Control
 var engine = null
 var pad: Control = null
 var level: Dictionary = Levels.SHIP
 var fight := false
-var gun := 12.0                  # damage per shot
+var gun := 12.0                  # the sidearm's damage per shot (the other guns scale with it)
+var weapons: Array = ["pistol"]  # guns carried (runner2_arms.gd ids)
+var weapon := "pistol"           # the one in hand
+var grenades := 0
+var allies_info: Array = []      # crew who fight beside the captain: {name, race, model} (two at most)
 var hp := 100.0
 var hp_max := 100.0
 var paused := false              # a page is open over the walk
@@ -83,6 +100,16 @@ var _lamps: Array = []
 var _world: Node3D = null
 var _walls: Array = []            # [node, z]: walls nearer the camera than the captain are hidden
 var _signs := {}
+var _gun_node: Node3D = null      # the model in the captain's hand
+var _cover_at := {}               # Vector2i -> true: cells whose prop is cover in a fight
+var _cover := false               # the captain is covered from at least one enemy that sees them
+var _cover_cd := 0.0
+var _allies: Array = []           # {node, anim, pos, cd, side}
+var _nades: Array = []            # grenades in the air: {node, a, b, t}
+var _boss = null                  # the level's boss (its _foes entry)
+var _swap_cd := 0.0
+var _nade_cd := 0.0
+var _nade_best := 0               # most enemies one grenade downed in this fight
 static var _anims: AnimationLibrary = null
 
 func _ready() -> void:
@@ -240,7 +267,26 @@ static func person(model: String, tall: float = TALL, race: String = "terran") -
 			ap.play("idle")
 	return [holder, ap]
 
-## The galley's fish tank, built here: a dark base, see-through glass and water, and an alien fish that
+## A gun model in somebody's right fist (`holder` = what person() returned). `length` in metres.
+## Returns the gun's node (null when the body has no fist bone or the model is missing).
+static func hold_gun(holder: Node3D, model: String, length: float) -> Node3D:
+	var sk: Skeleton3D = holder.find_child("Skeleton3D", true, false)
+	var g := _inst(model)
+	if sk == null or sk.find_bone("Fist.R") < 0 or g == null:
+		return null
+	var at := BoneAttachment3D.new()
+	at.bone_name = "Fist.R"
+	sk.add_child(at)
+	var box: AABB = g.get_meta("aabb", AABB(Vector3(-0.4, -0.1, -0.05), Vector3(0.5, 0.3, 0.1)))
+	# the kit's guns point along -X with the grip at the origin; a fist bone's +Y runs out along the hand.
+	# The body is scaled to a person's height, so the length is divided by that scale.
+	var body: Node3D = holder.get_child(0)
+	var k := (length / maxf(body.scale.y, 0.01)) / maxf(box.size.x, 0.01)
+	g.transform = Transform3D(Basis(Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)).scaled(Vector3.ONE * k), Vector3(0, 0.22, 0.05))
+	at.add_child(g)
+	return at
+
+## A fish tank, built here: a dark base, see-through glass and water, and an alien fish that
 ## swims from end to end (a looping tween on this view, so it stops with it).
 func _tank() -> Node3D:
 	var root := Node3D.new()
@@ -459,6 +505,11 @@ func _build() -> void:
 	_root.add_child(_hero)
 	if not fight:
 		_add_walkers()
+	else:
+		if not weapons.has(weapon):
+			weapon = "pistol"
+		_show_gun()
+		_add_allies()
 
 func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 	if d.has("enemy"):
@@ -495,6 +546,8 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 		pap.play("Idle")
 	if d.get("block", true):
 		_blocked[cell] = true
+		if fight and d.has("prop") and not d.has("npc"):
+			_cover_at[cell] = true
 	if d.has("sign") and not _signs.has(d.sign):
 		# the room's name, once, over the first thing that carries it
 		_signs[d.sign] = true
@@ -813,6 +866,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			use_near()
 		elif event.keycode == KEY_SHIFT:
 			roll()
+		elif event.keycode == KEY_Q:
+			next_weapon()
+		elif event.keycode == KEY_G:
+			grenade()
 
 # ================================================================ fights
 
@@ -828,6 +885,7 @@ func _add_foe(kind: String, at: Vector3) -> void:
 		ap = p[1]
 		walk = "walk"
 		idle = "idle"
+		hold_gun(holder, "Ess_Gun_Rifle", 0.85 * float(k.tall) / TALL)
 	else:
 		holder = fit(str(k.model), float(k.tall), true)
 		ap = holder.find_child("AnimationPlayer", true, false)
@@ -849,8 +907,19 @@ func _add_foe(kind: String, at: Vector3) -> void:
 	eye.omni_range = 5.0
 	eye.position.y = float(k.tall) + 1.4
 	holder.add_child(eye)
-	_foes.append({"kind": kind, "node": holder, "anim": ap, "walk": walk, "idle": idle, "pos": at, "hp": float(k.hp),
-		"cd": 1.0 + randf(), "alive": true, "awake": false})
+	var foe := {"kind": kind, "node": holder, "anim": ap, "walk": walk, "idle": idle, "pos": at, "hp": float(k.hp),
+		"cd": 1.0 + randf(), "alive": true, "awake": false}
+	if k.has("boss"):
+		# the line it aims its heavy shot along, shown while it charges
+		var aim := Space.beam(Color(1.0, 0.15, 0.1))
+		_root.add_child(aim)
+		foe["aim"] = aim
+		foe["charge"] = 0.0
+		foe["heavy_cd"] = 3.5
+		eye.light_energy = 1.8
+		eye.omni_range = 9.0
+		_boss = foe
+	_foes.append(foe)
 
 func foes_left() -> int:
 	var n := 0
@@ -867,36 +936,66 @@ func _beam(a: Vector3, b: Vector3, col: Color, w: float = 0.07) -> void:
 
 func _fight_tick(dt: float, moving: bool) -> void:
 	_fire_cd -= dt
-	# the captain's gun: the nearest enemy in sight
+	_swap_cd -= dt
+	_nade_cd -= dt
+	_cover_cd -= dt
+	if _cover_cd <= 0.0:
+		# "in cover" on the HUD: some enemy that shoots has a crate between it and the captain
+		_cover_cd = 0.2
+		_cover = false
+		for f in _foes:
+			if f.alive and f.awake and float(ENEMIES[f.kind].range) >= 3.0 and _covered_from(f.pos):
+				_cover = true
+				break
+	# the captain's gun
+	var w: Dictionary = Arms.WEAPONS[weapon]
 	if _fire_held() and _fire_cd <= 0.0 and _roll <= 0.0:
-		var best := -1
-		var bd := 18.0
-		for i in _foes.size():
-			var f: Dictionary = _foes[i]
-			var d: float = (f.pos as Vector3).distance_to(_pos)
-			if f.alive and d < bd and _sight(_pos, f.pos):
-				bd = d
-				best = i
-		_fire_cd = 0.24
-		var muzzle := _pos + Vector3(0, 1.25, 0)
-		if best >= 0:
-			var f: Dictionary = _foes[best]
-			var tgt: Vector3 = (f.node as Node3D).position + Vector3(0, float(ENEMIES[f.kind].tall) * 0.55, 0)
-			_yaw = atan2(tgt.x - _pos.x, tgt.z - _pos.z)
-			_beam(muzzle, tgt, Color(0.4, 0.9, 1.0))
-			var hit := randf() < (0.72 if moving else 0.9)
-			if hit:
-				f.hp = float(f.hp) - gun
-				for g in _foes:
-					g.awake = true   # a shot wakes the whole deck
-				Space.explode(_root, tgt, 0.35, Color(0.5, 0.9, 1.0))
-				if float(f.hp) <= 0.0:
-					_kill(f)
-			if game != null:
-				game._sfx_lib("scifi/laser_small")
-		else:
+		_fire_cd = float(w.cool)
+		var seen := _targets(_pos, float(w.range))
+		var muzzle := _pos + Vector3(sin(_yaw), 0, cos(_yaw)) * 0.6 + Vector3(0, 1.25, 0)
+		var col: Color = w.col
+		if seen.is_empty():
 			var fwd := Vector3(sin(_yaw), 0, cos(_yaw))
-			_beam(muzzle, muzzle + fwd * 14.0, Color(0.4, 0.9, 1.0, 0.6), 0.05)
+			_beam(muzzle, muzzle + fwd * minf(14.0, float(w.range)), Color(col, 0.6), 0.05)
+		else:
+			var first: Dictionary = _foes[seen[0]]
+			_yaw = atan2(first.pos.x - _pos.x, first.pos.z - _pos.z)
+			muzzle = _pos + Vector3(sin(_yaw), 0, cos(_yaw)) * 0.6 + Vector3(0, 1.25, 0)
+			var hits: Array = []
+			if w.get("pierce", false):
+				# everybody close to the line through the first target
+				var dir := Vector3(first.pos.x - _pos.x, 0, first.pos.z - _pos.z).normalized()
+				var far := 0.0
+				for i in seen:
+					var rel: Vector3 = (_foes[i].pos as Vector3) - _pos
+					rel.y = 0.0
+					var along := rel.dot(dir)
+					if along > 0.0 and (rel - dir * along).length() < 1.3:
+						hits.append(i)
+						far = maxf(far, along)
+				_beam(muzzle, muzzle + dir * (far + 2.0), col, 0.12)
+			else:
+				hits = seen.slice(0, int(w.get("spread", 1)))
+			for i in hits:
+				var f: Dictionary = _foes[i]
+				var tgt: Vector3 = (f.node as Node3D).position + Vector3(0, float(ENEMIES[f.kind].tall) * 0.55, 0)
+				if not w.get("pierce", false):
+					_beam(muzzle, tgt, col)
+				if randf() < float(w.aim) * (0.8 if moving else 1.0):
+					_hurt_foe(f, float(w.dmg) * gun / 12.0, tgt, col)
+		if game != null:
+			game._sfx_lib("scifi/laser_small")
+	for a in _allies:
+		_ally_tick(a, dt)
+	for i in range(_nades.size() - 1, -1, -1):
+		var g: Dictionary = _nades[i]
+		g.t = float(g.t) + dt / 0.55
+		var k := clampf(float(g.t), 0.0, 1.0)
+		(g.node as Node3D).position = (g.a as Vector3).lerp(g.b, k) + Vector3(0, 3.2 * sin(k * PI), 0)
+		if k >= 1.0:
+			(g.node as Node).queue_free()
+			_nades.remove_at(i)
+			_blast(g.b)
 	for f in _foes:
 		if f.alive:
 			_foe_tick(f, dt)
@@ -934,23 +1033,189 @@ func _foe_tick(f: Dictionary, dt: float) -> void:
 		if want != "" and (f.anim as AnimationPlayer).current_animation != want:
 			(f.anim as AnimationPlayer).play(want)
 	f.cd = float(f.cd) - dt
+	var eye_at := node.position + Vector3(0, float(k.tall) * 0.6, 0)
+	if k.has("boss"):
+		# the heavy shot: a thin red line for 0.9 s (time to roll or get behind a crate), then it fires
+		var aim: MeshInstance3D = f.aim
+		if float(f.charge) > 0.0:
+			f.charge = float(f.charge) - dt
+			if not sees:
+				f.charge = 0.0
+				f.heavy_cd = 2.0
+				aim.visible = false
+			elif float(f.charge) <= 0.0:
+				aim.visible = false
+				f.heavy_cd = 4.5
+				_beam(eye_at, _pos + Vector3(0, 1.1, 0), Color(1.0, 0.2, 0.1), 0.3)
+				Space.explode(_root, _pos + Vector3(0, 1.0, 0), 0.9, Color(1.0, 0.3, 0.1))
+				if game != null:
+					game._sfx_lib("scifi/explosion_crunch")
+				if _roll <= 0.0 and not _covered_from(f.pos):
+					_hit_me(float(k.heavy))
+			else:
+				Space.place_beam(aim, eye_at, _pos + Vector3(0, 1.1, 0), 0.04 + 0.03 * sin(_t * 30.0), 0.75)
+			return
+		f.heavy_cd = float(f.heavy_cd) - dt
+		if f.awake and sees and d <= 17.0 and float(f.heavy_cd) <= 0.0:
+			f.charge = 0.9
+			return
 	if f.awake and sees and d <= float(k.range) and float(f.cd) <= 0.0:
 		f.cd = float(k.cool) * (0.85 + randf() * 0.3)
 		var melee := float(k.range) < 3.0
 		if not melee:
-			_beam(node.position + Vector3(0, float(k.tall) * 0.6, 0), _pos + Vector3(0, 1.1, 0), k.col)
-		if _roll <= 0.0 and (melee or randf() < 0.62):
-			hp -= float(k.dmg)
-			_hurt = 0.35
-			if game != null:
-				game._sfx_lib("scifi/force_field")
-			if hp <= 0.0 and not _done:
-				hp = 0.0
-				_end(false)
+			_beam(eye_at, _pos + Vector3(0, 1.1, 0), k.col)
+		var chance := COVER_HIT if not melee and _covered_from(f.pos) else 0.62
+		if _roll <= 0.0 and (melee or randf() < chance):
+			_hit_me(float(k.dmg))
+
+func _hit_me(dmg: float) -> void:
+	hp -= dmg
+	_hurt = 0.35
+	if game != null:
+		game._sfx_lib("scifi/force_field")
+	if hp <= 0.0 and not _done:
+		hp = 0.0
+		_end(false)
+
+## Living enemies within `rng` of `from` that it can see, nearest first (indices into _foes).
+func _targets(from: Vector3, rng: float) -> Array:
+	var found := []
+	for i in _foes.size():
+		var f: Dictionary = _foes[i]
+		var d: float = (f.pos as Vector3).distance_to(from)
+		if f.alive and d < rng and _sight(from, f.pos):
+			found.append([d, i])
+	found.sort_custom(func(x, y): return x[0] < y[0])
+	return found.map(func(x): return x[1])
+
+func _hurt_foe(f: Dictionary, dmg: float, at: Vector3, col: Color) -> bool:
+	f.hp = float(f.hp) - dmg
+	for g in _foes:
+		g.awake = true   # a shot wakes the whole deck
+	Space.explode(_root, at, 0.35, col.lerp(Color.WHITE, 0.3))
+	if float(f.hp) <= 0.0 and f.alive:
+		_kill(f)
+		return true
+	return false
+
+## Is there a crate or barrel the captain stands close behind, between `from` and the captain?
+func _covered_from(from: Vector3) -> bool:
+	var n := int(from.distance_to(_pos) / 0.8) + 1
+	for i in range(1, n):
+		var p := from.lerp(_pos, float(i) / float(n))
+		var c := Vector2i(int(floor(p.x / CELL)), int(floor(p.z / CELL)))
+		if _cover_at.has(c) and _cell_pos(c.x, c.y).distance_to(_pos) < COVER_NEAR:
+			return true
+	return false
+
+# ---------------------------------------------------------------- the gun in hand, grenades, crew
+
+func _show_gun() -> void:
+	if _gun_node != null and is_instance_valid(_gun_node):
+		_gun_node.queue_free()
+	var w: Dictionary = Arms.WEAPONS[weapon]
+	_gun_node = hold_gun(_hero, str(w.model), float(w.len))
+
+## X / Q: the next gun carried.
+func next_weapon() -> void:
+	if not fight or paused or weapons.size() < 2 or _swap_cd > 0.0 or hp <= 0.0:
+		return
+	_swap_cd = 0.25
+	weapon = str(weapons[(weapons.find(weapon) + 1) % weapons.size()])
+	_fire_cd = 0.3
+	_show_gun()
+	if game != null:
+		game._sfx("tap")
+
+## Y / G: a grenade at the nearest enemy in sight (or straight ahead).
+func grenade() -> void:
+	if not fight or paused or grenades <= 0 or _nade_cd > 0.0 or hp <= 0.0 or _roll > 0.0:
+		return
+	_nade_cd = 0.8
+	grenades -= 1
+	var seen := _targets(_pos, Arms.GRENADE_THROW)
+	var to := _pos + Vector3(sin(_yaw), 0, cos(_yaw)) * 8.0
+	if not seen.is_empty():
+		to = _foes[seen[0]].pos
+		_yaw = atan2(to.x - _pos.x, to.z - _pos.z)
+	var ball := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.16
+	sm.height = 0.32
+	ball.mesh = sm
+	ball.material_override = Space.glow_mat(Color(1.0, 0.6, 0.2), 2.5, false)
+	_root.add_child(ball)
+	_nades.append({"node": ball, "a": _pos + Vector3(0, 1.3, 0), "b": Vector3(to.x, 0.3, to.z), "t": 0.0})
+	if game != null:
+		game._sfx("tap")
+
+func _blast(at: Vector3) -> void:
+	Space.explode(_root, at + Vector3(0, 0.8, 0), 3.2, Color(1.0, 0.6, 0.2))
+	if game != null:
+		game._sfx_lib("scifi/explosion_crunch")
+	var down := 0
+	for f in _foes:
+		if f.alive and (f.pos as Vector3).distance_to(at) <= Arms.GRENADE_REACH:
+			if _hurt_foe(f, Arms.GRENADE_DMG, (f.node as Node3D).position + Vector3(0, 1.0, 0), Color(1.0, 0.6, 0.2)):
+				down += 1
+	_nade_best = maxi(_nade_best, down)
+
+func _add_allies() -> void:
+	for i in mini(allies_info.size(), 2):
+		var who: Dictionary = allies_info[i]
+		var p := person(str(who.get("model", "Casual_Male")), TALL, str(who.get("race", "terran")))
+		var node: Node3D = p[0]
+		hold_gun(node, "Ess_Gun_Pistol", 0.34)
+		var side := -1.0 if i == 0 else 1.0
+		var at := _slide(_pos, Vector3(side * 1.7, 0, 1.2), 0.4)
+		node.position = at
+		_root.add_child(node)
+		var lb := Label3D.new()
+		lb.text = str(who.get("name", ""))
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.no_depth_test = true
+		lb.font_size = 40
+		lb.pixel_size = 0.007
+		lb.outline_size = 10
+		lb.modulate = Color(0.6, 1.0, 0.7)
+		lb.position = Vector3(0, 2.25, 0)
+		node.add_child(lb)
+		_allies.append({"node": node, "anim": p[1], "pos": at, "cd": 0.5 + randf(), "side": side})
+
+## A crew member in the fight: keeps to the captain's side and shoots what they can see. The enemy
+## aims at the captain only, so the crew are never hurt.
+func _ally_tick(a: Dictionary, dt: float) -> void:
+	var node: Node3D = a.node
+	var want := _pos + Vector3(float(a.side) * 1.7, 0, 1.5)
+	var to: Vector3 = want - (a.pos as Vector3)
+	var moving := false
+	if to.length() > 0.7:
+		var step := to.normalized() * minf(SPEED * 1.05 * dt, to.length())
+		var np := _slide(a.pos, step, 0.4)
+		moving = np.distance_to(a.pos) > step.length() * 0.2
+		a.pos = np
+		node.rotation.y = lerp_angle(node.rotation.y, atan2(step.x, step.z), clampf(dt * 10.0, 0.0, 1.0))
+	node.position = a.pos
+	var seen := _targets(a.pos, 14.0)
+	a.cd = float(a.cd) - dt
+	if not seen.is_empty():
+		var f: Dictionary = _foes[seen[0]]
+		if not moving:
+			node.rotation.y = lerp_angle(node.rotation.y, atan2(f.pos.x - a.pos.x, f.pos.z - a.pos.z), clampf(dt * 10.0, 0.0, 1.0))
+		if float(a.cd) <= 0.0:
+			a.cd = 0.8 + randf() * 0.3
+			var tgt: Vector3 = (f.node as Node3D).position + Vector3(0, float(ENEMIES[f.kind].tall) * 0.55, 0)
+			_beam((a.pos as Vector3) + Vector3(0, 1.25, 0), tgt, Color(0.5, 1.0, 0.6), 0.05)
+			if randf() < 0.7:
+				_hurt_foe(f, 5.0 * gun / 12.0, tgt, Color(0.5, 1.0, 0.6))
+	_play(a.anim, "run" if moving else ("shoot" if not seen.is_empty() else "idle"))
 
 func _kill(f: Dictionary) -> void:
 	f.alive = false
 	_kills += 1
+	if f.has("aim"):
+		(f.aim as Node).queue_free()
+		f.erase("aim")
 	var node: Node3D = f.node
 	Space.explode(_root, node.position + Vector3(0, 1.0, 0), 1.6, ENEMIES[f.kind].col)
 	if game != null:
@@ -974,7 +1239,8 @@ func _end(won: bool) -> void:
 	tw.tween_callback(_emit_end.bind(won))
 
 func _emit_end(won: bool) -> void:
-	fight_over.emit(won, {"kills": _kills, "hp": int(hp)})
+	fight_over.emit(won, {"kills": _kills, "hp": int(hp), "nades": grenades, "gun": weapon, "boss": _boss != null and not _boss.alive,
+		"nade_best": _nade_best})
 
 # ================================================================ the fight's HUD (hull-style bars, drawn)
 
@@ -1003,3 +1269,20 @@ class _Hud extends Control:
 		draw_rect(Rect2(at, Vector2(w * frac, 18)), UI.c("go") if frac > 0.35 else UI.c("bad"))
 		draw_string(f, at + Vector2(0, 44), "%s %d   ·   %s %d" % [UI.tr_s("Health"), int(view.hp), UI.tr_s("Hostiles"), view.foes_left()],
 			HORIZONTAL_ALIGNMENT_CENTER, w, 20, UI.c("text"))
+		# the gun in hand, grenades left, and whether a crate is covering the captain
+		var gw: Dictionary = Arms.WEAPONS[view.weapon]
+		var line := "%s %s" % [gw.icon, UI.tr_s(str(gw.name))]
+		if view.grenades > 0:
+			line += "   ·   💣 %d" % view.grenades
+		draw_string(f, at + Vector2(0, 68), line, HORIZONTAL_ALIGNMENT_CENTER, w, 18, UI.c("dim"))
+		if view._cover:
+			draw_string(f, at + Vector2(0, 92), "🛡 " + UI.tr_s("In cover"), HORIZONTAL_ALIGNMENT_CENTER, w, 18, UI.c("go"))
+		# the boss: its name and bar under the captain's own lines (the bottom edge belongs to the pad)
+		var boss = view._boss
+		if boss != null and boss.alive and boss.awake:
+			var bk: Dictionary = view.ENEMIES[boss.kind]
+			var bw := minf(520.0, s.x * 0.44)
+			var bat := Vector2((s.x - bw) / 2.0, 208.0)
+			draw_rect(Rect2(bat - Vector2(3, 3), Vector2(bw + 6, 20)), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(bat, Vector2(bw * clampf(float(boss.hp) / float(bk.hp), 0.0, 1.0), 14)), Color(bk.col))
+			draw_string(f, bat + Vector2(0, -10), UI.tr_s(str(bk.boss)).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, bw, 20, UI.c("text"))

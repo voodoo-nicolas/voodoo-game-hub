@@ -40,6 +40,7 @@ const S = preload("res://scripts/games/runner2/runner2_spiral.gd")
 const FlightView = preload("res://scripts/games/runner2/runner2_flight.gd")
 const BattleView3D = preload("res://scripts/games/runner2/runner2_battle3d.gd")
 const WalkView = preload("res://scripts/games/runner2/runner2_walk.gd")
+const Arms = preload("res://scripts/games/runner2/runner2_arms.gd")
 const Levels = preload("res://scripts/games/runner2/runner2_levels.gd")
 const Carousel = preload("res://scripts/games/runner2/runner2_carousel.gd")
 const SoundLib = preload("res://scripts/games/runner2/sound_lib.gd")
@@ -270,6 +271,8 @@ func _on_pad(id: String) -> void:
 			"info": open_computer()
 			"a": walk.use_near()
 			"b": walk.roll()
+			"x": walk.next_weapon()
+			"y": walk.grenade()
 		return
 	match id:
 		"pause":
@@ -322,12 +325,15 @@ func _update_pad() -> void:
 	var on: bool = (screen == "map" and map != null and _over == null and (computer == null or not computer.visible)) or fighting or walking
 	pad.visible = on
 	if walking:
-		var key := "walk%s%s" % [walk.fight, walk.near_id()]
+		var key := "walk%s%s%s%s" % [walk.fight, walk.near_id(), walk.weapons.size(), walk.grenades]
 		if key != _pad_keys:
 			_pad_keys = key
-			pad.set_hidden("y", true)
-			pad.set_hidden("x", true)
+			# in a fight: X = the next gun (with two or more), Y = a grenade (while any are left)
+			pad.set_hidden("x", not (walk.fight and walk.weapons.size() > 1))
+			pad.set_hidden("y", not (walk.fight and walk.grenades > 0))
 			if walk.fight:
+				pad.set_state("x", {"sub": UI.tr_s("Gun").to_upper(), "enabled": true})
+				pad.set_state("y", {"sub": "💣 %d" % walk.grenades, "enabled": true})
 				pad.set_state("a", {"sub": UI.tr_s("Fire").to_upper(), "enabled": true})
 				pad.set_state("b", {"sub": UI.tr_s("Roll").to_upper(), "enabled": true})
 			else:
@@ -384,6 +390,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			walk.use_near()
 		elif event.is_action_pressed("pad_b"):
 			walk.roll()
+		elif InputMap.has_action("pad_x") and event.is_action_pressed("pad_x"):
+			walk.next_weapon()
+		elif InputMap.has_action("pad_y") and event.is_action_pressed("pad_y"):
+			walk.grenade()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
 		toggle_view()
@@ -527,6 +537,13 @@ func show_walk(where: String) -> void:
 	w.fight = where in ["wreck", "deck"] or STORY_FIGHTS.has(where)
 	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")
 	w.gun = 12.0 + 2.0 * float(engine.tier)
+	w.weapons = Arms.owned(engine.flags)
+	w.weapon = Arms.in_hand(engine.flags)
+	w.grenades = int(engine.flags.get("r2_nades", 0))
+	# the first two of the crew come along to a fight
+	for c in _ship_info().crew:
+		if w.allies_info.size() < 2:
+			w.allies_info.append({"name": c.name, "race": c.race, "model": Levels.CREW_FOLK[absi(hash(str(c.name))) % Levels.CREW_FOLK.size()]})
 	w.hp_max = 100.0 + 10.0 * engine.crew.size()
 	w.hp = w.hp_max
 	_swap(w)
@@ -623,6 +640,15 @@ func _story_flag(flag: String) -> void:
 	_flush_story()
 	_save_game()
 
+## An armourer keeps a counter in every port but the small outposts (the "camp" plan).
+func arms_here() -> bool:
+	return WalkView.has_models() and str(Levels.WORLD_PORT.get(engine.loc, ["hall"])[0]) != "camp"
+
+func gun_bought() -> void:
+	if info:
+		info.high("Guns owned", Arms.owned(engine.flags).size())
+	_save_game()
+
 func crew_here() -> bool:
 	for cid in S.CREW_ORDER:
 		if str(S.CREW[cid].planet) == engine.loc and engine.recruitable.has(cid):
@@ -637,6 +663,8 @@ func _on_used(id: String) -> void:
 			open_service(id)
 		"crew_hire":
 			open_service("crew")
+		"arms":
+			open_service("arms")
 		"desk":
 			open_service("list")
 		"ship":
@@ -674,7 +702,10 @@ func _on_used(id: String) -> void:
 			_show_result([UI.tr_s(CAT_LINES[int(engine.flags.r2_cat) % CAT_LINES.size()])])
 		"tank":
 			_sfx("tap")
-			_show_result([UI.tr_s("One fish, three eyes, from a sea nobody on the docks could name. Marrow fed it before he fed himself. It looks at you as if you were late.")])
+			if place == "ship":
+				_show_result([UI.tr_s("A ship big enough for a fish at last. One fish, three eyes. It watches you eat and judges every bite.")])
+			else:
+				_show_result([UI.tr_s("The port's tank. One fish, three eyes, from a sea nobody on the docks could name. It follows your finger along the glass, then looks at you as if you were late.")])
 		"shard":
 			_take_shard()
 		"story":
@@ -730,6 +761,11 @@ func deck_job_open() -> bool:
 func _on_fight_over(won: bool, binfo: Dictionary) -> void:
 	var lines := []
 	var where := str(_fight.get("where", "wreck"))
+	# grenades thrown are gone, win or lose; the gun in hand stays in hand
+	engine.flags["r2_nades"] = int(binfo.get("nades", 0))
+	engine.flags["r2_gun"] = str(binfo.get("gun", "pistol"))
+	if info and int(binfo.get("nade_best", 0)) > 0:
+		info.high("Most enemies downed by one grenade", int(binfo.nade_best))
 	if won:
 		var pay := int(_fight.get("pay", 0))
 		if STORY_FIGHTS.has(where):
@@ -741,6 +777,10 @@ func _on_fight_over(won: bool, binfo: Dictionary) -> void:
 			engine.clean += pay
 			lines.append(UI.tr_s("The deck is clear. The port pays you %s.") % UI.clean_txt(pay))
 		engine.flags["r2_boardings"] = int(engine.flags.get("r2_boardings", 0)) + 1
+		if binfo.get("boss", false) and not engine.flags.has("r2_boss_" + where):
+			engine.flags["r2_boss_" + where] = true
+			if info:
+				info.add("Bosses beaten")
 		if info:
 			info.high("Most fights won on foot", int(engine.flags.r2_boardings))
 			if where == "office":

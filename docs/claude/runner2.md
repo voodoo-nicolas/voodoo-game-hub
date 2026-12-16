@@ -72,13 +72,38 @@ The whole story is in, Prologue to endings (2026-12-15); the quests it did not t
   one open cell, the same one every visit; `_take_shard()` sets flag `r2_shard_<world>`, pays `SHARD_PAY`
   and shows one of 8 Ledger entries (`SHARD_LINES`, they repeat after the 8th). Stat "Ledger shards found".
 - Debt, the cat (Marrow's): letter `p` on every deck by the bunks, use `cat` (4 lines, nothing to gain).
-  Fish tank with a three-eyed alien fish: letter `f` in the galley, prop `@tank` (built in `_tank()`, the
-  fish swims on a looping tween), use `tank`. Models `Cat`, `Fish` = Quaternius Ultimate Monsters; bake only
+  Fish tank with a three-eyed alien fish: **in ports, not on the ship** (owner 2026-12-16: "i meant in the
+  port... the space ship is supposed to be small in the beginning. perhaps a big ship at the end of the
+  game could have a fishtank"). `Levels.TANK_WORLDS` (8 ports) get one against the far wall; aboard only
+  the Cruiser's galley (`DECKS[3]`, letter `f`) has one. Prop `@tank` (built in `_tank()`, the fish swims on
+  a looping tween), use `tank`. Models `Cat`, `Fish` = Quaternius Ultimate Monsters; bake only
   those with `runner2_bake.gd -- D:/dev/3d Cat Fish` (their materials are pack "pet": the pack's `Atlas`
   material must not overwrite the Space Kit's).
-- Achievements: 33 own = 850 points, 890 with the two record badges (cap 1000; `NO_TIER_BADGES` switches the generic tier badges off). Hard ones: all 22 shards, clear the Ledger Core with 70+ health,
+- Achievements: 36 own = 950 points, 990 with the two record badges (cap 1000; `NO_TIER_BADGES` switches the generic tier badges off). Hard ones: all 22 shards, clear the Ledger Core with 70+ health,
   25 fights on foot, the Switch It Off and Ghost endings.
 - NOT built: animals in the ports, a wandering cat (it sits), shard list in the ship computer.
+
+## Fights on foot, plan step 4 (2026-12-16)
+- Guns: `runner2_arms.gd` (constants only): Sidearm (free), Scatter gun (hits 3), Pulse rifle (fast), Long
+  lance (goes through a line). Owned guns in `engine.flags.r2_guns`, the one in hand `r2_gun`, grenades
+  `r2_nades` (3 at most). Damage scales with the hull tier as before (`walk.gun / 12`).
+- The Armourer: port letter `g` (use `arms`, page `_arms()` in `runner2_dock.gd`), in every plan but
+  `camp`; `game.arms_here()`.
+- The gun is in the hand: `WalkView.hold_gun(holder, model, length)` fixes the kit's gun to bone `Fist.R`
+  (the kit's guns point along -X; the fist bone's +Y runs along the hand). Raiders and the crew hold one too.
+- In a fight: X / Q = next gun, Y / G = grenade (arcs to the nearest enemy in sight, `GRENADE_DMG` to all
+  within `GRENADE_REACH`). Cover: a blocking prop's cell between an enemy and the captain, with the captain
+  within `COVER_NEAR` of it, drops that enemy's hit chance from 0.62 to `COVER_HIT` and stops a boss's
+  heavy shot; the HUD says "In cover".
+- Crew: the first two of the crew fight beside the captain (`allies_info`); enemies aim at the captain
+  only, so the crew are never hurt.
+- Bosses: letter `B` in the four story levels, kinds in `ENEMIES` with `"boss"` (name) and `"heavy"`:
+  warden (Gamma 7), engine (office nine), chief (brig), prime (Ledger Core). A boss has its own bar and a
+  heavy shot: a thin red line for 0.9 s, then the shot (roll, or be in cover). Flag `r2_boss_<level>`,
+  stat "Bosses beaten".
+- `tools/shot_runner2.gd -- <dir> combat` plays this through with a captain who cannot die.
+- NOT built: enemy grenades, crew who can be hurt, a boss with more than one attack, gun upgrades, ammo.
+  Difficulty is untested by hand.
 
 ## Races on foot (owner 2026-12-15: "what can we do about the other races?")
 The kits have a body for two races only: `Robot` = Synthari, `Alien_Helmet` = Sskarn. The other seven are
@@ -104,6 +129,6 @@ cell (`wall()` turns them); people are fitted to 1.75 m by height; all people sh
 port, market, shipyard, ship, fight, pause; it backs up and restores the save.
 
 ## Not built
-A gun in the hand, faces for named characters, real alien
+Faces for named characters, real alien
 people models, own tile / browser pictures, Skull look, cloud save. `modularspacekit` is unpacked in
 the library but unused.

@@ -226,6 +226,107 @@ func _run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 		quit()
 		return
+	if OS.get_cmdline_user_args().has("combat"):
+		# plan step 4 (pass "combat" after the folder): the port's fish tank, the armourer, every gun in the
+		# hand, the crew beside the captain, a grenade, and the bosses
+		game.show_walk("port")
+		await _wait(40)
+		var wp = game.walk
+		wp.set_process(false)
+		for u in wp._uses:
+			if str(u.id) == "tank":
+				wp._cam.position = (u.pos as Vector3) + Vector3(0, 2.6, 6.0)
+				wp._cam.look_at((u.pos as Vector3) + Vector3(0, 1.0, 0))
+		await _wait(20)
+		await _shot("combat_0_port_tank")
+		for u in wp._uses:
+			if str(u.id) == "arms":
+				wp._cam.position = (u.pos as Vector3) + Vector3(0, 3.0, 7.0)
+				wp._cam.look_at((u.pos as Vector3) + Vector3(0, 1.0, 0))
+		await _wait(20)
+		await _shot("combat_1_armourer")
+		wp.set_process(true)
+		game._on_used("arms")
+		await _wait(20)
+		await _shot("combat_2_arms_page")
+		game.dock._buy_gun("scatter")
+		game.dock._buy_nade()
+		await _wait(10)
+		await _shot("combat_3_arms_bought")
+		print("ARMS ", e.flags.get("r2_guns"), " hand ", e.flags.get("r2_gun"), " nades ", e.flags.get("r2_nades"), " tanks ", wp._uses.filter(func(u): return str(u.id) == "tank").size())
+		game.close_service()
+		e.flags["r2_guns"] = ["scatter", "rifle", "lance"]
+		e.flags["r2_nades"] = 3
+		e.crew = [{"id": "C01", "loyalty": 50}, {"id": "C02", "loyalty": 50}]
+		e.flags["r2_gun"] = "rifle"
+		game.start_fight("gamma", 0, "story")
+		await _wait(30)
+		var wg = game.walk
+		wg.hp_max = 100000.0     # the tool stands in the open: it must outlive the shots
+		wg.hp = 100000.0
+		wg.set_process(false)
+		wg._play(wg._hero_anim, "shoot")
+		wg._cam.position = wg._pos + Vector3(2.6, 1.7, 3.4)
+		wg._cam.look_at(wg._pos + Vector3(0, 1.1, 0))
+		await _wait(25)
+		await _shot("combat_4_gun_rifle")
+		wg.set_process(true)
+		await _wait(20)
+		await _shot("combat_5_start")
+		# up the dock behind a crate, hold FIRE, change gun, throw
+		wg._pos += Vector3(0, 0, -6.0)
+		for f in wg._foes:
+			f.awake = true
+		Input.action_press("pad_a")
+		await _wait(40)
+		var before: String = wg.weapon
+		wg.next_weapon()
+		print("SWAP ", before, " -> ", wg.weapon, " foes ", wg.foes_left(), " cover ", wg._cover, " cover cells ", wg._cover_at.size())
+		await _shot("combat_6_firing")
+		wg.grenade()
+		await _wait(20)
+		await _shot("combat_7_grenade")
+		print("FIGHT foes ", wg.foes_left(), " nades ", wg.grenades, " allies ", wg._allies.size(), " boss ", wg._boss != null, " boss hp ", wg._boss.hp, " charge ", wg._boss.charge)
+		Input.action_release("pad_a")
+		for lvl in ["office", "brig", "core"]:
+			game.start_fight(lvl, 0, "story")
+			await _wait(30)
+			var wb = game.walk
+			wb.hp_max = 100000.0
+			wb.hp = 100000.0
+			for f in wb._foes:
+				f.awake = true
+			var bp: Vector3 = wb._boss.pos
+			wb.set_process(false)
+			wb._cam.position = bp + Vector3(0, 4.5, 9.0)
+			wb._cam.look_at(bp + Vector3(0, 1.4, 0))
+			await _wait(25)
+			await _shot("combat_8_boss_" + lvl)
+		# a boss falls: the win is counted once
+		var wk = game.walk
+		wk.set_process(true)
+		for f in wk._foes:
+			if f.alive:
+				wk._kill(f)
+		await _wait(120)
+		print("AFTER core flag ", e.flags.has("r2_core_clear"), " boss flag ", e.flags.has("r2_boss_core"), " nades ", e.flags.get("r2_nades"), " gun ", e.flags.get("r2_gun"))
+		e.ship = "runner"
+		e.tier = 4
+		game.show_walk("ship")
+		await _wait(40)
+		print("CRUISER tank ", game.walk._uses.filter(func(u): return str(u.id) == "tank").size())
+		e.tier = 3
+		game.show_walk("ship")
+		await _wait(40)
+		print("CORVETTE tank ", game.walk._uses.filter(func(u): return str(u.id) == "tank").size())
+		if backup != "":
+			var cf := FileAccess.open(SAVE, FileAccess.WRITE)
+			cf.store_string(backup)
+			cf.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
 	if OS.get_cmdline_user_args().has("extras"):
 		# the cat, the fish tank and a Ledger shard (pass "extras" after the folder)
 		game.show_walk("ship")

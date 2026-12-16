@@ -27,7 +27,7 @@ const PIECES := {
 	MEGA + "Props/": ["Prop_Computer", "Prop_AccessPoint", "Prop_Barrel_Large", "Prop_Crate3", "Prop_Crate4", "Prop_Chest",
 		"Prop_Light_Floor", "Prop_Light_Wide", "Prop_Light_Small", "Prop_Vent_Big", "Prop_ItemHolder", "Prop_Fan_Small", "Prop_Rail_4"],
 	MEGA + "Aliens/": ["Alien_Cyclop", "Alien_Scolitex", "Alien_Oculichrysalis"],
-	ESS: ["Enemy_EyeDrone", "Enemy_QuadShell", "Enemy_Trilobite", "Gun_Pistol", "Gun_Rifle", "Prop_Crate", "Prop_Crate_Large",
+	ESS: ["Enemy_EyeDrone", "Enemy_QuadShell", "Enemy_Trilobite", "Gun_Pistol", "Gun_Rifle", "Gun_Sniper", "Gun_Revolver", "Prop_Crate", "Prop_Crate_Large",
 		"Prop_Crate_Tarp", "Prop_Barrel1", "Prop_Chair", "Prop_Desk_Small", "Prop_Shelves_WideShort", "Prop_Mug", "Prop_Desk_L", "Prop_Desk_Medium", "Prop_Locker", "Prop_Shelves_WideTall",
 		"Prop_HealthPack", "Prop_SatelliteDish", "Prop_Chest", "Prop_Ammo"],
 	"quaternius/spacevehicles/GLTF/": ["Rover_1", "Rover_2", "Rover_Round", "Spaceship_BarbaraTheBee", "Spaceship_FernandoTheFlamingo",

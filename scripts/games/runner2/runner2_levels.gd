@@ -72,6 +72,8 @@ const PORT := {
 		"p": {"prop": "Column_Astra", "size": 4.2, "tall": true},
 		"c": {"prop": "Ess_Prop_Crate_Large", "size": 2.4},
 		"b": {"prop": "Prop_Barrel_Large", "size": 1.6},
+		# the armourer: guns and grenades for the fights on foot (every port but the small outposts)
+		"g": {"prop": "Ess_Prop_Shelves_WideShort", "size": 2.4, "use": "arms", "npc": "BlueSoldier_Male", "light": Color(1.0, 0.4, 0.3)},
 	},
 }
 
@@ -83,12 +85,13 @@ const PORT := {
 ##   c  a cargo crate (as many show as the hold is full)      E / e  the drive and its side units
 ##   V  shield generator     W  weapons locker     X  scanner dish     h  the hidden hold's way in
 ##   s  a special part's station     1-4  a crew member's post
+##   p  Debt the cat     f  a fish tank (the Cruiser's galley only)
 ## ship() below fills them from what is fitted, so the shipyard's parts are things you walk past.
 const MOTH_DECK := [
 	"#######",
 	"##H.N##",
 	"###.###",
-	"#up@fk#",
+	"#up@.k#",
 	"#BC..K#",
 	"###.###",
 	"#G.c.A#",
@@ -102,7 +105,7 @@ const DECKS := [
 		"##X.1.C##",
 		"####.####",
 		"#uKp..tk#",
-		"#B..@..f#",
+		"#B..@...#",
 		"####.####",
 		"#c.....V#",
 		"#G.c.h.A#",
@@ -115,7 +118,7 @@ const DECKS := [
 		"####H.N####",
 		"###X.1.C###",
 		"#####.#####",
-		"#uup#.#tfk#",
+		"#uup#.#t.k#",
 		"#B.K..@..2#",
 		"#####.#####",
 		"#c.c...c.V#",
@@ -130,7 +133,7 @@ const DECKS := [
 		"#####H.N#####",
 		"####X.1.C####",
 		"######.######",
-		"#uup3#.#tftk#",
+		"#uup3#.#t.tk#",
 		"#uu..#.#...2#",
 		"#B.K...@...m#",
 		"######.######",
@@ -182,7 +185,8 @@ static func ship(info: Dictionary) -> Dictionary:
 	var legend: Dictionary = SHIP.legend.duplicate(true)
 	legend["u"] = {"prop": "@bunk", "size": 2.0, "sign": "Sleeping bay"}
 	legend["k"] = {"prop": "Ess_Prop_Shelves_WideShort", "size": 2.4, "light": Color(1.0, 0.8, 0.5), "sign": "Galley"}
-	# the extras (owner 2026-12-16): Marrow's cat by the bunks, an alien fish in a tank in the galley
+	# the extras (owner 2026-12-16): Marrow's cat by the bunks. The fish tank is a port thing (port()
+	# below); aboard, only the biggest hull has room for one ("a big ship at the end of the game").
 	legend["p"] = {"prop": "Cat", "size": 0.75, "use": "cat", "block": false, "turn": 25.0}
 	legend["f"] = {"prop": "@tank", "size": 2.0, "use": "tank", "light": Color(0.3, 0.9, 0.8)}
 	legend["m"] = {"prop": "Ess_Prop_HealthPack", "size": 1.1, "light": Color(0.3, 1.0, 0.5)}
@@ -250,7 +254,7 @@ static func ship(info: Dictionary) -> Dictionary:
 const PORT_PLANS := {
 	"hall": [
 		"#################",
-		"#M...J...F...O..#",
+		"#M...J...F...O.g#",
 		"#...............#",
 		"#..p....t....p..#",
 		"#...............#",
@@ -263,7 +267,7 @@ const PORT_PLANS := {
 	# a concourse round a central core
 	"ring": [
 		"###################",
-		"#M....J.....F....O#",
+		"#M.g..J.....F....O#",
 		"#........t........#",
 		"#..p...#####...p..#",
 		"#L.....#####.....Y#",
@@ -277,7 +281,7 @@ const PORT_PLANS := {
 	# one long market street
 	"street": [
 		"#######################",
-		"#M..J..F..O..t..Y....W#",
+		"#M..J..F..O..t..Y.g..W#",
 		"#.....................#",
 		"#.c..p....b...p...c...#",
 		"#L......@.R...........#",
@@ -287,7 +291,7 @@ const PORT_PLANS := {
 	# a yard that grew without a plan
 	"yard": [
 		"#################",
-		"###M...J....#####",
+		"###M...J..g.#####",
 		"###.........#####",
 		"#F....p.....t..O#",
 		"#...............#",
@@ -306,7 +310,7 @@ const PORT_PLANS := {
 		"#....p.......p....#",
 		"#....@............#",
 		"#L...p.......p...W#",
-		"#D.......R....t...#",
+		"#D.......R....t..g#",
 		"#...c...rSr...b...#",
 		"###################",
 	],
@@ -318,12 +322,12 @@ const PORT_PLANS := {
 		"#M..p.p..Y#",
 		"#......@..#",
 		"#L.......W#",
-		"#.........#",
+		"#........g#",
 		"#D..tR....#",
 		"#...rSr.b.#",
 		"###########",
 	],
-	# an outpost: one room and a landing pad
+	# an outpost: one room and a landing pad (no armourer: too small)
 	"camp": [
 		"#############",
 		"#M..J..F..Y.#",
@@ -395,6 +399,10 @@ const WORLD_PORT := {
 	"hollow_gate_alpha": ["yard", "hollow"], "architect_ruins": ["camp", "hollow"], "the_ledger_core": ["spire", "hollow"],
 }
 
+## Ports with a fish tank against the far wall (owner 2026-12-16: "i meant in the port"): the Thalassi
+## water worlds, the first port and a few rich ones. The alien fish is the same three-eyed kind.
+const TANK_WORLDS := ["cradle_station", "abyssal_reef", "sunken_orbital", "meridian_station", "brass_garden", "drift_market", "halcyon_core", "aerie_spire"]
+
 ## The port of a world as a level for the walk view. `view` = the world's planet picture key (it hangs in
 ## the sky beyond the far wall).
 ## `story`: a label for a story spot (a red key card two steps from where the captain stands, use id
@@ -430,6 +438,20 @@ static func port(world: String, view: String = "", story: String = "", shard: bo
 					legend["Q"] = {"prop": "Pickup_KeyCard", "size": 1.2, "use": "story", "label": story, "block": false, "light": Color(1.0, 0.3, 0.25)}
 					break
 			break
+	if world in TANK_WORLDS:
+		map = map.duplicate()
+		# against the far wall, floor on both sides and in front, the same spot every visit
+		var spots := []
+		for y in range(1, map.size() - 1):
+			var row := String(map[y])
+			for x in range(1, row.length() - 1):
+				if row[x] == "." and String(map[y - 1])[x] == "#" and row[x - 1] == "." and row[x + 1] == "." and String(map[y + 1])[x] == ".":
+					spots.append(Vector2i(x, y))
+		if not spots.is_empty():
+			var t: Vector2i = spots[absi(hash(world + "tank")) % spots.size()]
+			var trow: String = map[t.y]
+			map[t.y] = trow.substr(0, t.x) + "f" + trow.substr(t.x + 1)
+			legend["f"] = {"prop": "@tank", "size": 2.0, "use": "tank", "light": Color(0.3, 0.9, 0.8)}
 	if shard:
 		map = map.duplicate()   # the plans are constants
 		# this world's Ledger shard (the collectible): one open cell well away from the berth, the same
@@ -512,6 +534,8 @@ const DECK := {
 	},
 }
 
+## Every story level has one boss, letter B (plan step 4; the kinds are in runner2_walk.gd ENEMIES):
+## "warden" at Gamma 7, "engine" in office nine, "chief" in the brig, "prime" at the Ledger Core.
 ## Act I set piece (quest N03): berth Gamma 7 in the wreck ring, Marrow's real ship dark at the far end,
 ## scavenger machines all over the dock.
 ## Act IV set piece: the Ledger Core, the long fight. Two halls and the Keeper's room; Marrow sits at
@@ -523,7 +547,7 @@ const CORE := {
 		"###############",
 		"#..S...K...S..#",
 		"#.e..x.P.x..e.#",
-		"#......h......#",
+		"#....B.h......#",
 		"#####.....#####",
 		"#d.....e.....d#",
 		"#..c.......c..#",
@@ -537,6 +561,7 @@ const CORE := {
 	],
 	"legend": {
 		"K": {"npc": "OldClassy_Male", "still": true, "light": Color(0.75, 0.5, 1.0), "sign": "Keeper"},
+		"B": {"enemy": "prime"},
 		"P": {"prop": "Prop_Computer", "size": 1.6},
 		"S": {"prop": "Ess_Prop_Shelves_WideTall", "size": 3.0},
 		"e": {"enemy": "robot"},
@@ -556,7 +581,7 @@ const BRIG := {
 	"map": [
 		"###############",
 		"#..c...J...c..#",
-		"#.r.........r.#",
+		"#.r....B....r.#",
 		"######...######",
 		"#r.....d.....r#",
 		"#..c...h...c..#",
@@ -567,6 +592,7 @@ const BRIG := {
 	],
 	"legend": {
 		"J": {"npc": "Worker_Male", "still": true, "light": Color(0.4, 0.8, 1.0), "sign": "Brig"},
+		"B": {"enemy": "chief"},
 		"r": {"enemy": "raider"},
 		"d": {"enemy": "drone"},
 		"c": {"prop": "Ess_Prop_Crate_Large", "size": 2.4},
@@ -586,7 +612,7 @@ const OFFICE := {
 		"#..S..KP..S..L#",
 		"#.e....C....e.#",
 		"######...######",
-		"#d.....d.....d#",
+		"#d.....B.....d#",
 		"#..c...h...c..#",
 		"#e...........d#",
 		"#......b......#",
@@ -599,6 +625,7 @@ const OFFICE := {
 		"C": {"prop": "Ess_Prop_Chair", "size": 1.2},
 		"S": {"prop": "Ess_Prop_Shelves_WideTall", "size": 3.0},
 		"L": {"prop": "Ess_Prop_Locker", "size": 2.2},
+		"B": {"enemy": "engine"},
 		"e": {"enemy": "robot"},
 		"d": {"enemy": "drone"},
 		"c": {"prop": "Ess_Prop_Crate_Large", "size": 2.4},
@@ -614,7 +641,7 @@ const GAMMA := {
 		"###############",
 		"#......Z......#",
 		"#.e....r....e.#",
-		"#..c.......c..#",
+		"#..c...B...c..#",
 		"####..d.d..####",
 		"#.............#",
 		"#x..c..h..c..x#",
@@ -624,6 +651,7 @@ const GAMMA := {
 	],
 	"legend": {
 		"Z": {"prop": "Ship_Striker", "size": 10.0, "light": Color(0.4, 0.7, 1.0)},
+		"B": {"enemy": "warden"},
 		"r": {"prop": "Prop_Rail_4", "size": 3.0},
 		"e": {"enemy": "robot"},
 		"d": {"enemy": "drone"},
@@ -642,4 +670,5 @@ const USES := {
 	"kessel": ["💰", "Kessel's collector"], "desk": ["⚓", "Port desk"], "crew_hire": ["🧑‍🚀", "Crew for hire"], "ship": ["🚀", "Your ship"],
 	"story": ["❗", "Story"],
 	"cat": ["🐈", "Debt, the cat"], "tank": ["🐟", "Fish tank"], "shard": ["💠", "Ledger shard"],
+	"arms": ["🔫", "Armourer"],
 }
