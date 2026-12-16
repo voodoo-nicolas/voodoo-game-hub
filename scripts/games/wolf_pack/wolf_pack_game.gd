@@ -389,6 +389,12 @@ func _view_size() -> Vector2:
 		return Vector2(7000, 7000)   # 3D: the camera sees far; overlays cull themselves off screen
 	return Vector2(size.x / zoom, size.y / (zoom * tilt))
 
+## Called by the 3D world (wolf_pack_wild3d.gd) when the wolf stayed on a fleeing butterfly's tail.
+func butterfly_chased() -> void:
+	_show_banner(tr("You chased a butterfly!"), 1.8)
+	if info:
+		info.add("Butterflies chased")
+
 func _camp_save() -> void:
 	SaveUtil.write(CAMP_PATH, camp)
 	if cloud:

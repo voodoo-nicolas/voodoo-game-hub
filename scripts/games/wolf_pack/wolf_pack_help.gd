@@ -55,11 +55,11 @@ const TIPS := [
 	"Gamepad: left stick moves, right stick turns the camera, A Bite, B or RT Sprint, X Sense, Y Howl, LB Sneak, View the map, Start pause.",
 ]
 const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played",
-	"Bears driven off", "Den things", "Lands opened", "Weathers seen"]
+	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased"]
 # "Quick missions won" joined this list 2026-12-16: Quick Mission has no Landing line, so its 220 tier points were
 # out of reach; they went to the collectables and dangers below (owner: "adjust them so they add up to 1000").
 const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Quick missions won",
-	"Bears driven off", "Den things", "Lands opened", "Weathers seen"]
+	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_prey", "icon": "🦌", "title": "First Catch", "key": "Prey caught", "at": 1, "xp": 5},
@@ -76,12 +76,13 @@ const ACHIEVEMENTS := [
 	{"id": "bone_keeper", "icon": "🦴", "title": "Keeper of Bones", "key": "Things found", "at": 12, "xp": 10},   # xp 5 until 2026-12-16 (second round)
 	# The second round (2026-12-16): the steppe, Millbrook, bears, the den's things, the weather.
 	{"id": "every_kind", "icon": "🦬", "title": "Every Kind", "key": "Kinds of prey caught", "at": 11, "xp": 25},
-	{"id": "collector", "icon": "🪶", "title": "Collector", "key": "Things found", "at": 20, "xp": 35},
+	{"id": "collector", "icon": "🪶", "title": "Collector", "key": "Things found", "at": 20, "xp": 25},   # 35 until 2026-12-16 (10 went to Butterfly Chaser; 1000 cap)
 	{"id": "bear_chaser", "icon": "🐻", "title": "Bear Chaser", "key": "Bears driven off", "at": 1, "xp": 15},
 	{"id": "bear_wise", "icon": "🏔", "title": "Bear Wise", "key": "Bears driven off", "at": 5, "xp": 25},
 	{"id": "furnisher", "icon": "🌿", "title": "First Furnishing", "key": "Den things", "at": 1, "xp": 10},
 	{"id": "home_den", "icon": "🏡", "title": "Home Sweet Den", "key": "Den things", "at": 8, "xp": 40},
 	{"id": "far_wanderer", "icon": "🧭", "title": "Far Wanderer", "key": "Lands opened", "at": 4, "xp": 35},
+	{"id": "butterfly_chase", "icon": "🦋", "title": "Butterfly Chaser", "key": "Butterflies chased", "at": 1, "xp": 10},   # owner 2026-12-16
 	{"id": "weathered", "icon": "⛈", "title": "Weathered", "key": "Weathers seen", "at": 5, "xp": 20},
 	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 0},   # 5 until 2026-12-14: Quick Mission has no Landing line now; its points went to One of Each (1000 cap)
 ]

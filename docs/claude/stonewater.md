@@ -273,3 +273,18 @@ by it, not removed).
   muskox|caribou|chicken[@rain|storm|fog|cloudy|night|dusk]`.
 - **Still not built**: cloud save, den interiors (the things lie round the den mouth), seasons and migration,
   swimming animation, people's voices / a real gunshot sound, eagles that hunt. Not hand-played, not phone-tested.
+
+## Fireflies and skittish bugs (2026-12-16; not published; owner: "add fireflies... any flying bug, when you
+## get close, it starts to fly... fly around in a small area for a few seconds then take off hurriedly... chasing a
+## butterfly could be an achievement")
+- `wolf_pack_wild3d.gd`: 28 fireflies (`FIREFLIES`) from dusk to the end of the night (clock 0.6-0.97), not in
+  rain / storm or on snow: an additive glow card that faces the camera and blinks by scale (cheap: no lights).
+  Some rest in the grass (dim), most drift round a home spot; bigger in fog. The owner will say why fireflies later.
+- `_bug_scare()` (butterflies + fireflies): a resting or drifting bug that the wolf comes within 6 m (5 m for
+  fireflies) of flits round its spot for 2.5-4.5 s, then shoots off away from the wolf and up (state 1 rest,
+  4 drift, 2 flit, 3 flee, 0 put down again). Two in three butterflies now rest on a flower.
+- Chase: a wolf on the move (speed > 110) that stays within 4.5 m of a flitting / fleeing butterfly for 1.6 s
+  calls `game.butterfly_chased()` (banner, stat "Butterflies chased"; once per butterfly). Badge Butterfly
+  Chaser (1 chase, 10 points); Collector 35 -> 25 to stay at 1000.
+- Screenshot mode `@bugs` (+ `@dusk` / `@night`) puts the bugs just ahead of the wolf.
+- Not built: dragonflies, bees, moths; a firefly light that lights the ground; no sound for bugs.

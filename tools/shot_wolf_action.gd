@@ -172,7 +172,25 @@ func _run() -> void:
 						at = hh.p + Vector2(380, 240)
 						stare = hh.p
 						break
+			# "@bugs" (2026-12-16): butterflies (by day) or fireflies ("@bugs@dusk" / "@bugs@night") put down just ahead.
+			if parts[3] == "bugs":
+				at = game.engine.terrain.dry_spot(game.engine.den + Vector2(1600, 900))
+				stare = at + Vector2(0, -900)
 			game.engine.hero.p = at
+			if parts[3] == "bugs" and game.world != null:
+				var w3 = game.world.wild3d
+				var fw: Vector2 = (stare - at).normalized()
+				var j := 0
+				for a in w3._amb:
+					if str(a.kind) in ["butterfly", "firefly"]:
+						var bp: Vector2 = at + fw * randf_range(250.0, 900.0) + fw.orthogonal() * randf_range(-450.0, 450.0)
+						a.p = game.world.to3(bp, 0.2 if str(a.kind) == "butterfly" else 0.4)
+						a.home = a.p
+						a.seed = float(j)
+						a.state = 1 if j % 2 == 0 else 4
+						a.n.visible = true
+						a.n.position = a.p
+						j += 1
 			if stare != Vector2.ZERO and game.world != null:
 				game.engine.hero.face = (stare - at).normalized()
 				game.world.cam_yaw = atan2(game.engine.hero.face.x, game.engine.hero.face.y)
