@@ -430,6 +430,11 @@ func make(kind: String) -> Node3D:
 			spec = {"fur": "f0ece2", "light": "2a2624", "len": 0.75, "body": Vector3(0.75, 0.7, 1.05), "y": 0.62, "leg": 0.5, "head": 0.3, "dark_head": true}
 		"boar":
 			spec = {"fur": "4a3a2e", "light": "8a6a5a", "len": 0.85, "body": Vector3(0.6, 0.7, 1.25), "y": 0.55, "leg": 0.42, "head": 0.38, "tusks": true}
+		# 2026-12-16 (encounters): a badger (grey, white face) and an otter (long, low, sleek brown).
+		"badger":
+			spec = {"fur": "5e5a54", "light": "eeeae2", "len": 0.75, "body": Vector3(0.7, 0.5, 1.2), "y": 0.34, "leg": 0.22, "head": 0.34}
+		"otter":
+			spec = {"fur": "5a3e28", "light": "a88a68", "len": 1.0, "body": Vector3(0.42, 0.36, 1.4), "y": 0.24, "leg": 0.16, "head": 0.26}
 		"chicken":
 			return _chicken()
 	var s: float = float(spec.len)

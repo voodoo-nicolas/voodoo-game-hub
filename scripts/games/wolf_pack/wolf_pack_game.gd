@@ -1738,6 +1738,8 @@ func _handle(evs: Array) -> void:
 				SoundLib.play(self, "reward/accomplished", -8.0)
 				if info and engine.free:
 					info.high("Places found", engine.places_found())
+					if str(e[3]) == "peak":
+						info.high("Skyfang climbed", 1)
 				if str(setup.get("kind", "")) == "world":
 					_save_game()
 			# The big land's places (2026-12-16, third round).
@@ -2041,6 +2043,7 @@ func _campaign_result(res: Dictionary, buttons: Array) -> Array:
 	var new_rank := _rank()
 	if info:
 		info.add("Missions won")
+		info.high("Missions done", camp.done.size())   # different missions won (2026-12-16: badge The Whole Tale)
 		info.high("Rank", new_rank + 1)
 	var out: Array = []
 	if new_rank > old_rank:
@@ -3284,6 +3287,19 @@ func _draw_map() -> void:
 		for k in range(0, engine.terrain.peak_trail.size(), 3):
 			line.append(org + (engine.terrain.peak_trail[k] as Vector2) * sc)
 		c.draw_polyline(line, Color(0.95, 0.9, 0.78, 0.55), 1.5)
+	# Migration routes (2026-12-16): a dashed line once the route is on the map; where the herd is now once you have
+	# walked it (a gold dot).
+	for pl in engine.places:
+		if str(pl.kind) != "migration" or not bool(pl.seen) or not pl.has("route"):
+			continue
+		var rp: Array = pl.route
+		for k in range(1, rp.size()):
+			c.draw_dashed_line(org + (rp[k - 1] as Vector2) * sc, org + (rp[k] as Vector2) * sc, Color(0.97, 0.83, 0.54, 0.6), 1.5, 6.0)
+		var rt: Dictionary = engine.route_of(str(pl.id))
+		if bool(pl.found) and not rt.is_empty():
+			var hp: Vector2 = org + (rt.home as Vector2) * sc
+			if area.has_point(hp):
+				c.draw_rect(Rect2(hp - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.97, 0.83, 0.54, 0.95))
 	# Kept things (collectibles): a small dot where each was found.
 	for fd in engine.finds:
 		if bool(fd.got):

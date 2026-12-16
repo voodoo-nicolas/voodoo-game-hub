@@ -120,6 +120,21 @@ func _run() -> void:
 						stare = pl.p
 						at = game.engine.terrain.dry_spot(pl.p + Vector2(500, 750))
 						break
+			# (fourth round) "@enc<N>": encounter N's scene from close by; "@inden" / "@inold" / "@incave": inside the
+			# home den's / the first old den's / the first hidden cave's hollow, looking out of its mouth.
+			if parts[3].begins_with("enc") and parts[3].substr(3).is_valid_int():
+				for pl in game.engine.places:
+					if str(pl.kind) == "encounter" and int(pl.n) == int(parts[3].substr(3)):
+						stare = pl.p
+						at = game.engine.terrain.dry_spot(pl.p + Vector2(420, 620))
+						break
+			if parts[3] in ["inden", "inold", "incave"] and not game.engine.hollows.is_empty():
+				var want_k: String = {"inden": "den", "inold": "oldden", "incave": "cave"}[parts[3]]
+				for hh in game.engine.hollows:
+					if str(hh.kind) == want_k:
+						at = (hh.c as Vector2) + Vector2.from_angle(float(hh.mouth) + PI) * 90.0
+						stare = (hh.c as Vector2) + Vector2.from_angle(float(hh.mouth)) * 900.0
+						break
 			if parts[3] == "mountain" and game.engine.terrain.peak.x >= 0.0:
 				var tp: Vector2 = game.engine.terrain.peak
 				stare = tp

@@ -851,6 +851,77 @@ func _init() -> void:
 	check(bl.plants_eaten == 1, "plant: only once a day")
 	bl._restock()
 	check(not plant.used, "plant: it grows again at dawn")
+	var Pl0 = load("res://scripts/games/wolf_pack/wolf_pack_places.gd")
+	# migrating herds walk their route by day, there and back, and the herd follows (2026-12-16, fourth round)
+	for pl in bl.places:
+		if str(pl.kind) == "migration":
+			print("  migration %s: route of %d stops, land %s" % [pl.name, (pl.get("route", []) as Array).size(), Pl0.land_of(pl.p, bl.mapd)])
+	check(bl.routes.size() == 4, "migration: four herds have a route (%d)" % bl.routes.size())
+	var mg0: int = bl.routes.keys()[0]
+	var mr0: Dictionary = bl.routes[mg0]
+	var mstart0: Vector2 = mr0.home
+	var mwalked := 0.0
+	var mlastp: Vector2 = mstart0
+	for k in 600:
+		bl.clock = 0.3   # keep it day
+		bl._migrate(1.0)
+		mwalked += (mr0.home as Vector2).distance_to(mlastp)
+		mlastp = mr0.home
+	check(mwalked > 15000.0, "migration: the herd walks its route (%d px in ten minutes)" % int(mwalked))
+	for an in bl.herd:
+		if int(an.g) == mg0:
+			an.p = mr0.home
+			an.home = mr0.home
+	var mmembers := 0
+	var mnear := 0
+	for k2 in 200:
+		bl.clock = 0.3
+		bl.step(0.5, {})
+	for an in bl.herd:
+		if int(an.g) == mg0 and an.alive:
+			mmembers += 1
+			if (an.p as Vector2).distance_to(mr0.home) < 1600.0:
+				mnear += 1
+	check(mmembers > 0 and mnear * 2 >= mmembers, "migration: the animals keep up with their herd (%d of %d)" % [mnear, mmembers])
+	var mnight_at: Vector2 = mr0.home
+	bl.clock = 0.85
+	if bl.is_night():
+		bl._migrate(30.0)
+		check((mr0.home as Vector2).distance_to(mnight_at) < 1.0, "migration: the herd rests at night")
+	var mrsd: Dictionary = JSON.parse_string(JSON.stringify(bl.to_dict()))
+	var mbl4 = E.new()
+	mbl4.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	mbl4.from_dict(mrsd)
+	check((mbl4.routes[mg0].home as Vector2).distance_to(mr0.home) < 300.0, "migration: the save keeps where the herd has got to")
+	# den hollows: the home den, the old dens and the hidden caves; the wall stops you, the mouth lets you in
+	var mn_old := 0
+	var mn_cave := 0
+	for h in bl.hollows:
+		if str(h.kind) == "oldden":
+			mn_old += 1
+		elif str(h.kind) == "cave":
+			mn_cave += 1
+	check(bl.hollows.size() == 1 + mn_old + mn_cave and mn_old == 7 and mn_cave == 5, "hollows: the den, 7 old dens, 5 caves (%d, %d, %d)" % [bl.hollows.size(), mn_old, mn_cave])
+	var mhh: Dictionary = bl.hollows[0]
+	var mback_a: float = float(mhh.mouth) + PI
+	var moutside: Vector2 = (mhh.c as Vector2) + Vector2.from_angle(mback_a) * 420.0
+	bl.hero.p = moutside
+	var mstopped: Vector2 = moutside
+	for k in 60:
+		mstopped = bl._move(mstopped, Vector2.from_angle(mback_a + PI) * 300.0, 1.0 / 30.0, true)
+		bl.hero.p = mstopped
+	check(mstopped.distance_to(mhh.c) > float(mhh.r_out) - 5.0, "hollows: the back wall stops the wolf (%d px from the middle)" % int(mstopped.distance_to(mhh.c)))
+	var mfront: Vector2 = (mhh.c as Vector2) + Vector2.from_angle(float(mhh.mouth)) * 420.0
+	bl.hero.p = mfront
+	var mwent: Vector2 = mfront
+	for k in 60:
+		mwent = bl._move(mwent, Vector2.from_angle(float(mhh.mouth) + PI) * 300.0, 1.0 / 30.0, true)
+		bl.hero.p = mwent
+	check(not bl.hollow_at(mwent).is_empty(), "hollows: through the mouth the wolf walks in (%d px from the middle)" % int(mwent.distance_to(mhh.c)))
+	# every encounter has its scene in 3D
+	var M3 = load("res://scripts/games/wolf_pack/wolf_pack_meet3d.gd")
+	var Pl = load("res://scripts/games/wolf_pack/wolf_pack_places.gd")
+	check(M3.CAST.size() == Pl.ENCOUNTERS.size(), "encounters: a scene for each of the %d" % Pl.ENCOUNTERS.size())
 	# your own mark and the map survive a save
 	bl.marker = Vector2(5000, 6000)
 	var bsd: Dictionary = JSON.parse_string(JSON.stringify(bl.to_dict()))

@@ -16589,5 +16589,13 @@
  "The old wolf path, stone worn smooth by paws. It runs all the way round Stonewater.": "La vieja senda de los lobos, piedra pulida por las patas. Rodea todo Stonewater.",
  "@pool": null,
  "@plant": null,
- "GeometryInstance3D": null
+ "GeometryInstance3D": null,
+ "First Mission": "Primera misión",
+ "Seasoned": "Curtido",
+ "The Whole Tale": "La historia entera",
+ "First Encounter": "Primer encuentro",
+ "Tale Gatherer": "Recolector de historias",
+ "Secret Finder": "Buscador de secretos",
+ "Top of Skyfang": "Cima de Colmillo del Cielo",
+ "Skyfang climbed": "Colmillo del Cielo escalado"
 }

@@ -240,6 +240,7 @@ const SKIES := {
 }
 const Air = preload("res://scripts/games/wolf_pack/wolf_pack_air.gd")
 const Wild3D = preload("res://scripts/games/wolf_pack/wolf_pack_wild3d.gd")
+const Meet3D = preload("res://scripts/games/wolf_pack/wolf_pack_meet3d.gd")
 
 var game                       # wolf_pack_game.gd (for the map and settings)
 var cam: Camera3D
@@ -267,6 +268,7 @@ var draws_mud := true          # the game skips its flat mud drawing when the wo
 var air: Node3D                # wolf_pack_air.gd: mist, motes, the scent plume, paw prints
 var look := {}                 # this mission's sky (see SKIES)
 var wild3d: Node3D             # wolf_pack_wild3d.gd: people's places, people, bears, scenery wildlife, weather
+var meet3d: Node3D             # wolf_pack_meet3d.gd: the encounters' scenes, den hollows (2026-12-16)
 var sky_v := {}                # the sky values last set by the clock (the weather darkens them)
 var _sat := 1.05               # colour strength now (Sense drains it: the nose takes over from the eyes)
 
@@ -329,6 +331,9 @@ func setup(g) -> void:
 	wild3d = Wild3D.new()
 	add_child(wild3d)
 	wild3d.setup(self)
+	meet3d = Meet3D.new()
+	add_child(meet3d)
+	meet3d.setup(self)
 
 ## Applies the Display settings (picked in ⚙ Options). The plants near the wolf are built again when they change.
 func set_gfx(q: int, vd: int) -> void:
@@ -415,6 +420,7 @@ func rebuild() -> void:
 	_streamed_at = game.engine.hero.p
 	_stream(true)
 	wild3d.rebuild(t)
+	meet3d.rebuild(t)
 	_spawn_foxes(t)
 	air.rebuild(look)
 	var h: Dictionary = game.engine.hero
@@ -1310,11 +1316,13 @@ func _multi(name: String, items: Array, vis: float, shadows: bool, parent: Node3
 ## The den (a ring of big boulders, a log and a stump) and Howl Point (a tall rock with two at its foot).
 func _build_places(t) -> void:
 	var den: Vector2 = game.engine.den
-	for i in 5:
+	# On the big land the den is a hollow in a rock mound (wolf_pack_meet3d.gd): the boulder ring would stand in it.
+	for i in (0 if not game.engine.hollows.is_empty() else 5):
 		var a := TAU * i / 5.0 + 0.4
 		_prop(("Rock_%d" % (1 + i % 3)) if _warm else ("Rock_Moss_%d" % (1 + i % 3)) if not t.snowy else ("Rock_Snow_%d" % (1 + i % 3)), den + Vector2.RIGHT.rotated(a) * 270.0, 1.7 + 0.5 * (i % 2), a)
-	_prop("WoodLog_Snow" if t.snowy else "WoodLog_Moss", den + Vector2(150, -120), 0.6, 0.8)
-	_prop("TreeStump_Snow" if t.snowy else "TreeStump_Moss", den + Vector2(-170, 110), 0.55, 2.0)
+	var out_k: float = 2.2 if not game.engine.hollows.is_empty() else 1.0   # outside the hollow's wall
+	_prop("WoodLog_Snow" if t.snowy else "WoodLog_Moss", den + Vector2(150, -120) * out_k, 0.6, 0.8)
+	_prop("TreeStump_Snow" if t.snowy else "TreeStump_Moss", den + Vector2(-170, 110) * out_k, 0.55, 2.0)
 	var lm: Vector2 = game.engine.landmark
 	var spire := _prop("Rock_2" if not t.snowy else "Rock_Snow_2", lm, 7.5, 0.3)
 	if spire:
@@ -1330,7 +1338,7 @@ func _build_places(t) -> void:
 
 ## Open ground round the big land's places (2026-12-16), world px.
 const CLEAR_R := {"landmark": 480.0, "lookout": 280.0, "oldden": 360.0, "spring": 240.0, "hcamp": 650.0, "peak": 320.0,
-	"trailhead": 160.0, "plant": 120.0, "danger": 300.0}
+	"trailhead": 160.0, "plant": 120.0, "danger": 300.0, "cave": 380.0, "encounter": 380.0}   # cave + encounter: hollows and encounter scenes (2026-12-16)
 
 ## The big land's places in 3D (2026-12-16). Most are built with the scenery cell they stand in (_cell_props: they come
 ## and go with it); landmarks and the summit's cairn stand in the land itself, so they show from far and guide the eye.
@@ -1379,10 +1387,11 @@ func _build_poi(t) -> void:
 				list.append([rk % 3, p + Vector2(160, -90), 1.4, yaw + 1.0])
 				list.append([rk % 2, p + Vector2(-150, 110), 1.1, yaw + 2.0])
 			"oldden":
-				for i in 4:
+				# the old den itself is a hollow now (wolf_pack_meet3d.gd); the stones round it only on maps without
+				for i in (0 if not game.engine.hollow_at(p).is_empty() else 4):
 					var a3 := TAU * i / 4.0 + yaw
 					list.append([rk % (1 + i % 3), p + Vector2.from_angle(a3) * 220.0, 1.6 + 0.4 * (i % 2), a3])
-				list.append(["WoodLog_Snow" if sn else "WoodLog_Moss", p + Vector2(110, -60), 0.55, yaw])
+				list.append(["WoodLog_Snow" if sn else "WoodLog_Moss", p + Vector2(110, -60) * (3.3 if not game.engine.hollow_at(p).is_empty() else 1.0), 0.55, yaw])
 			"spring":
 				list.append(["@pool", p, 0.0, 0.0])
 				for i in 5:
@@ -2062,6 +2071,8 @@ func _build_extras(t) -> void:
 	for pl in e.places:
 		if str(pl.kind) != "cave":
 			continue
+		if not e.hollow_at(pl.p).is_empty():
+			continue   # the big land's hidden caves are hollows (wolf_pack_meet3d.gd)
 		var c: Vector2 = pl.p
 		# Boulders heaped round the north side; the mouth looks south, down the trail.
 		var rk: String = "Rock_Snow_%d" if float(t.snow_at(c)) > 0.4 else "Rock_%d"   # Wind Hollow is out on the grass
@@ -2186,6 +2197,7 @@ func tick(delta: float, view: int, zoom: float) -> void:
 	_sync_animals(delta)
 	_sync_extras(delta)
 	wild3d.sync(delta)
+	meet3d.sync(delta)
 	_camera(delta, view, zoom)
 	air.tick(delta)
 	# Sense: the colours drain (the eyes step back) and the scent in the air is what stands out.

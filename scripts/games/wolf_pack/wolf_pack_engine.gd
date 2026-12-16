@@ -123,6 +123,11 @@ var time: float = 0.0
 var stage := "leader"
 var hero := {}                    # p, v, face, hp, max_hp, stam, max_stam, down_t, inv
 var pack: Array = []              # {role, name, p, v, hp, stam, max_stam, biting, down_t}
+## Migrating herds (2026-12-16): herd group -> {pts, i (the stop it walks to), dir (+1 / -1), home (where the herd is
+## now), pid (its place)}. By day the home walks the route, there and back; the animals follow it.
+var routes := {}
+const MIGRATE_SPD := 34.0         # px a second: a slow grazing walk, ~1 km in eight minutes
+var _route_t := 0.0
 var herd: Array = []              # {id, g, sp, p, v, hp, stam, max_stam, weak, kick_t, prog, alive, flee, wander, home}
 var rivals: Array = []            # {id, p, v, hp, max_hp, boss, mode, home, alive, bite_t, flee_t, wander}
 var posts: Array = []             # {p, marked}
@@ -383,6 +388,7 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 			"hp": 100.0, "max_hp": 100.0, "stam": r.stamina, "max_stam": r.stamina, "biting": false, "down_t": 0.0})
 		i += 1
 	herd.clear()
+	routes.clear()
 	var gi := 0
 	var aid := 0
 	for hd in map_d.herds:
@@ -397,6 +403,8 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 				"weak": weak, "kick_t": 0.0, "prog": 0.0, "alive": true, "flee": false,
 				"wander": rng.randf() * TAU, "home": hd.at})
 			aid += 1
+		if hd.has("route") and (hd.route as Array).size() > 1:
+			routes[gi] = {"pts": hd.route, "i": 1, "dir": 1, "home": hd.at, "pid": str(hd.get("pid", ""))}
 		gi += 1
 	posts.clear()
 	for pp in map_d.posts:
@@ -598,6 +606,8 @@ func _round_rock(p: Vector2) -> Vector2:
 
 func _move(p: Vector2, v: Vector2, delta: float, can_climb: bool) -> Vector2:
 	var np := _round_rock(_move_free(p, v, delta, can_climb))
+	if not hollows.is_empty() and p == (hero.p as Vector2):
+		np = _hollow_walls(p, np)
 	if regions.is_empty():
 		return np
 	return _gate(p, np, p == (hero.p as Vector2))
@@ -713,6 +723,7 @@ func step(delta: float, inp: Dictionary) -> Array:
 	_hero(delta, inp, ev)
 	_pack(delta, ev)
 	_herd(delta, ev)
+	_migrate(delta)
 	_rivals(delta, ev)
 	if wild != null:
 		wild.step(delta, ev)
@@ -783,6 +794,40 @@ func region_at(p: Vector2) -> String:
 		if (rg.rect as Rect2).has_point(p):
 			return str(rg.id)
 	return ""
+
+## The migrating herds walk on by day (they rest at night with everyone else), and every 0.5 s each animal's home
+## is set to where its herd has got to, so the herd drifts along behind it and a chase never loses it for good.
+func _migrate(delta: float) -> void:
+	if routes.is_empty() or not free:
+		return
+	if not is_night():
+		for g in routes:
+			var r: Dictionary = routes[g]
+			var pts: Array = r.pts
+			var goal: Vector2 = pts[int(r.i)]
+			var h: Vector2 = r.home
+			if h.distance_to(goal) < 60.0:
+				var ni: int = int(r.i) + int(r.dir)
+				if ni < 0 or ni >= pts.size():
+					r.dir = -int(r.dir)
+					ni = int(r.i) + int(r.dir)
+				r.i = ni
+				goal = pts[ni]
+			r.home = h.move_toward(goal, MIGRATE_SPD * delta)
+	_route_t -= delta
+	if _route_t > 0.0:
+		return
+	_route_t = 0.5
+	for e in herd:
+		if routes.has(int(e.g)):
+			e.home = routes[int(e.g)].home
+
+## Where a migrating herd is now (its place id), or (-1, -1).
+func route_of(pid: String) -> Dictionary:
+	for g in routes:
+		if str(routes[g].pid) == pid:
+			return routes[g]
+	return {}
 
 ## The den mends a resting wolf, the better the more things it holds (2026-12-16: the den's things).
 func _den_rest(delta: float) -> void:
@@ -881,6 +926,56 @@ func _build_places(map_d: Dictionary) -> void:
 		d.seen = false
 		d.used = false
 		places.append(d)
+	_build_hollows()
+
+## Den hollows (2026-12-16, owner: "den interiors"): on the big land the home den, every old den and every hidden
+## cave is a chamber in a rock mound with one mouth. Its wall stops the player's wolf (not the pack: they would
+## stick on it); inside, the 3D world lifts the roof off so you see in. {c, r_in, r_out, mouth (angle), mw, kind}.
+const HOLLOW_R := [190.0, 300.0]
+var hollows: Array = []
+
+func _build_hollows() -> void:
+	hollows.clear()
+	if poi.is_empty():
+		return
+	var to_lm: Vector2 = landmark - den
+	hollows.append({"c": den, "r_in": HOLLOW_R[0], "r_out": HOLLOW_R[1], "mouth": to_lm.angle(), "mw": 1.0, "kind": "den", "id": "den"})
+	var hr := RandomNumberGenerator.new()
+	hr.seed = seed_used * 31 + 5
+	for pl in places:
+		# old dens, and the big land's hidden caves (ids cave0, cave1...; the map's own caves, "cave_<id>", have their own rocks)
+		if str(pl.kind) == "oldden" or (str(pl.kind) == "cave" and not str(pl.id).begins_with("cave_")):
+			hollows.append({"c": pl.p, "r_in": HOLLOW_R[0], "r_out": HOLLOW_R[1], "mouth": hr.randf() * TAU, "mw": 1.0, "kind": str(pl.kind), "id": str(pl.id)})
+
+## The hollow the point is inside of (its chamber), or {}.
+func hollow_at(p: Vector2) -> Dictionary:
+	for h in hollows:
+		if p.distance_to(h.c) < float(h.r_in):
+			return h
+	return {}
+
+## The player's wolf slides along a hollow's wall; only its mouth lets it in or out.
+func _hollow_walls(p: Vector2, np: Vector2) -> Vector2:
+	for h in hollows:
+		var c: Vector2 = h.c
+		var d: Vector2 = np - c
+		var l: float = d.length()
+		var ri: float = h.r_in
+		var ro: float = h.r_out
+		if l <= ri or l >= ro or l < 0.01:
+			continue
+		if absf(angle_difference(float(h.mouth), d.angle())) < float(h.mw) * 0.5:
+			continue
+		var was_in: bool = (p - c).length() < (ri + ro) * 0.5
+		return c + d / l * ((ri - 2.0) if was_in else (ro + 2.0))
+	return np
+
+func _routes_save() -> Dictionary:
+	var out := {}
+	for g in routes:
+		var r: Dictionary = routes[g]
+		out[str(g)] = [int(r.i), int(r.dir), (r.home as Vector2).x / map_k, (r.home as Vector2).y / map_k]
+	return out
 
 func _found_ids() -> Array:
 	var out: Array = []
@@ -1487,6 +1582,8 @@ func _herd(delta: float, ev: Array) -> void:
 			var back0: Vector2 = (e.home as Vector2) - e.p
 			if back0.length() > 700.0:
 				want0 += back0.normalized() * 40.0
+			if routes.has(int(e.g)) and back0.length() > 260.0:
+				want0 = back0.normalized() * (55.0 if back0.length() < 1500.0 else 120.0)   # a migrating herd walks on together
 			e.v = want0
 			e.p = _move(e.p, e.v, delta * 4.0, false)
 			continue
@@ -1545,6 +1642,8 @@ func _herd(delta: float, ev: Array) -> void:
 			var back: Vector2 = (e.home as Vector2) - e.p
 			if back.length() > 700.0:
 				want += back.normalized() * 40.0
+			if routes.has(int(e.g)) and back.length() > 260.0:
+				want = back.normalized() * (55.0 if back.length() < 1500.0 else 120.0)
 		# Boar and musk oxen (2026-12-16) stand their ground while fresh: they turn on a wolf that comes close and charge.
 		if bool(sp.get("fights", false)) and not e.weak and e.stam > e.max_stam * 0.45 and hero.down_t <= 0.0 and e.p.distance_to(hero.p) < 320.0:
 			var to_h: Vector2 = (hero.p as Vector2) - e.p
@@ -2426,6 +2525,7 @@ func to_dict() -> Dictionary:
 		"berries": berries.map(func(b): return int(b.n)), "berries_eaten": berries_eaten, "scavenged": scavenged,
 		"order_find0": order_find0, "order_berry0": order_berry0, "order_scav0": order_scav0,
 		"east": float(mapd.get("east", 0.0)), "south": float(mapd.get("south", 0.0)), "fog_w": FOG_W, "fog_h": FOG_H,
+		"routes": _routes_save(),
 		"wild": wild.to_dict() if wild != null else {}, "order_thing0": order_thing0, "order_bear0": order_bear0,
 		"seen": _seen_ids(), "used": _used_ids(), "marker": [marker.x / map_k, marker.y / map_k] if marker.x >= 0.0 else [],
 		"plants_eaten": plants_eaten, "springs_drunk": springs_drunk, "encounters": encounters_met, "secrets": secrets_found}
@@ -2474,6 +2574,19 @@ func from_dict(d: Dictionary) -> void:
 	# A world saved before the North was added (2026-12-16): the old land now lies further down the map.
 	var off := Vector2(0.0, float(mapd.get("north", 0.0)) - float(d.get("north", 0.0)) * kf)
 	var moved: bool = kf != 1.0 or off != Vector2.ZERO
+	# Migrating herds: where each had got to (saved in the land's own units, like the marker).
+	var rsv: Dictionary = d.get("routes", {}) if d.get("routes", {}) is Dictionary else {}
+	for key in rsv:
+		var g: int = int(key)
+		var arr: Array = rsv[key]
+		if routes.has(g) and arr.size() >= 4:
+			var r: Dictionary = routes[g]
+			r.i = clampi(int(arr[0]), 0, (r.pts as Array).size() - 1)
+			r.dir = 1 if int(arr[1]) >= 0 else -1
+			r.home = terrain.dry_spot(Vector2(float(arr[2]), float(arr[3])) * map_k)
+			for e in herd:
+				if int(e.g) == g:
+					e.home = r.home
 	var got: Array = d.get("finds", [])
 	for fd in finds:
 		fd.got = got.has(fd.id)

@@ -218,9 +218,17 @@ class Gen:
 			seen_g[key] = true
 			_add("hunt", "ground", str(GROUND_NAMES[sp]), at, {"r": 300.0})
 		for m in MIGRATIONS:
-			var mp = _spread("migration", "ground", str(m[0]), str(m[2]), 9.0 * u, {"r": 500.0})
+			var mp = null
+			for cl in [9.0, 6.0, 4.0, 2.5]:   # crowded lands: a smaller clear ring rather than no route at all
+				mp = _spread("migration", "ground", str(m[0]), str(m[2]), cl * u, {"r": 500.0})
+				if mp != null:
+					break
 			if mp != null:
-				out.herds.append({"at": mp, "n": int(m[3]), "sp": str(m[1]), "weak": 2})
+				# The route the herd walks by day, there and back (2026-12-16): five stops across its land.
+				var pl: Dictionary = out.places.back()
+				var route := _route(mp, str(m[2]), 11.0 * u)
+				pl["route"] = route
+				out.herds.append({"at": mp, "n": int(m[3]), "sp": str(m[1]), "weak": 2, "route": route, "pid": str(pl.id)})
 		for i in 8:
 			_fish_spot(3.0 * u)
 		for i in 8:
@@ -283,6 +291,27 @@ class Gen:
 		else:
 			_add(kind, tier, name, best, extra)
 		return best
+
+	## A migration route from `from`: four more stops about `leg` apart, each on good ground in the same land, turning
+	## gently so the herd sweeps across the country instead of pacing a line.
+	func _route(from: Vector2, land: String, leg: float) -> Array:
+		var pts: Array = [from]
+		var dir := Vector2.RIGHT.rotated(rng.randf() * TAU)
+		for k in 4:
+			var last: Vector2 = pts.back()
+			var got = null
+			for tries in 16:
+				var a: float = rng.randf_range(-0.7, 0.7) + (PI if tries >= 8 else 0.0)
+				var q: Vector2 = last + dir.rotated(a) * leg * rng.randf_range(0.8, 1.2)
+				q = q.clamp(size * 0.03, size * 0.97)
+				if str(land_of(q, map_d)) == land and t.water_at(q) < 0.03 and t.sheer_at(q) < 0.05:
+					got = q
+					dir = (q - last).normalized()
+					break
+			if got == null:
+				break
+			pts.append(got)
+		return pts
 
 	func _ground_ok(p: Vector2) -> bool:
 		return t.water_at(p) < 0.03 and t.slope_at(p) < 0.06 and t.sheer_at(p) < 0.05 and t.trail_at(p) < 0.4

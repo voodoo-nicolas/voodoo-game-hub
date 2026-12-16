@@ -347,5 +347,33 @@ by it, not removed).
   Redrawn only when something changes (`_map_dirty`). Gamepad: left stick moves, RB / LB zoom, A sets the mark.
 - Stats Places found, Encounters, Secrets found (no new badges: the 1000-point cap).
 - Tests: "the big land" block in `tools/test_wolf_pack.gd`; screenshots `world2@0@2@poi_<kind>|mountain|peak|map|mapzoom`.
-- **Not built**: herds that really walk their migration route, encounter animals in 3D (an encounter is a story card),
-  den interiors, achievements for the new places. Not hand-played, not phone-tested.
+- (Then) not built: herds that walk their migration route, encounter animals in 3D, den interiors, place badges. Done
+  in the fourth round below.
+
+## Migration, encounters in 3D, den hollows, place badges (2026-12-16, fourth round; owner: "fix what's missing, adjust the achievement points")
+- **Migration** (`wolf_pack_places.gd` `_route`, engine `routes` / `_migrate`): each of the 4 migration places has a
+  route of 5 stops in its land (place key `route`); its herd's home walks it by day at `MIGRATE_SPD` 34 px/s, there and
+  back, resting at night; the animals follow (within 260 px they wander, beyond it they walk on together). Saved
+  (`routes`: stop, direction, home / map_k). Map: the route is a dashed line once the place is seen, the herd a gold
+  square once found. A crowded land gets a smaller clear ring rather than no route.
+- **Encounters in 3D** (`wolf_pack_meet3d.gd`, `CAST`: one scene per `Places.ENCOUNTERS` entry, same order; a test
+  keeps the sizes equal): library beasts (Wolf, Deer, Stag, Fox, Husky, Bull), wild3d's made-here ones (bears, new
+  `badger` / `otter`, birds, moths, bees) and simple things made in code (snare, trap, bones, cart, standing stones,
+  bell, tusk, paw stones, aurora). Built within view distance + 40 m, freed beyond 1.4x. Before meeting, the animals
+  idle (stags shove, cubs tumble, grouse dance, salmon leap); once met they walk or fly off for 7 s and are gone; the
+  things stay. Scenery is cleared 380 px round each encounter (`CLEAR_R`).
+- **Den hollows** (engine `hollows`, `hollow_at`, `_hollow_walls`; 3D in `wolf_pack_meet3d.gd`): the home den, the 7
+  old dens and the 5 hidden caves of the big land are chambers (r 190 in, 300 out) inside a rock mound with one mouth.
+  The wall stops only the wolf (not the pack or prey); in through the mouth the roof (turf-topped dome) lifts off.
+  Inside: earth floor, a warm glow (blue in caves; brighter at night), bones and fur in old dens, drips / icicles in
+  caves, a grass bed in the home den. The old boulder ring and cave heap are skipped where a hollow stands; the den's
+  log and stump moved outside. Maps without places (old missions) have no hollows.
+- **Badges, 1000 points re-split** (`wolf_pack_help.gd`): the generic tiers of "Missions won" (220 points, mostly
+  replays) are off (`NO_TIER_BADGES`, also "Missions done", "Skyfang climbed"); in their place First Mission 10,
+  Seasoned (10 won) 20, The Whole Tale (25 missions done) 40, Pathfinder (25 places) 15, Cartographer (150) 35,
+  First Encounter 10, Tale Gatherer (30) 30, Secret Finder 10, Keeper of Secrets (30) 30, Top of Skyfang 20 = 220.
+  `hub.game_xp('wolf_pack')` = 1000. New stats: Missions done (highest count of story missions done), Skyfang climbed.
+- Tests: migration (walks > 15,000 px in 10 min, herd keeps up, rests at night, saved), hollows (count, back wall
+  stops, mouth lets in), CAST size. Screenshots `world2@0@2@enc<N>`, `@inden`, `@inold`, `@incave`.
+- **Not built**: a den hollow is only a room (no sleeping inside, no pups' corner); encounter animals have no sound;
+  migrating herds do not cross rivers on purpose. Not hand-played, not phone-tested.
