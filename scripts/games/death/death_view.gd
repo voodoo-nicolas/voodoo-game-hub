@@ -112,6 +112,7 @@ var font: Font
 var time := 0.0
 var disc: Texture2D          # soft round puff
 var power := -1.0            # charging power (0..1), -1 = not charging
+var arc_power := -1.0        # Easy: the power the dotted flight arc is drawn for (-1 = no arc)
 var show_aim := true
 var winner_side := -2
 var target_ui := false       # the player is picking a spot: draw the target marker / plank ghost
@@ -225,7 +226,8 @@ func on_events(evs: Array) -> void:
 				var a2: Dictionary = anim[ev["u"]]
 				a2["thrown"] = false
 				a2["spin"] = 0.0
-				_play(ev["u"], "land")
+				if not (a2["name"] == "walk" and not ev["hard"]):   # a step down mid-walk keeps walking
+					_play(ev["u"], "land")
 				if ev["hard"]:
 					_dust(engine.units[ev["u"]]["pos"], 10)
 			"jump":
@@ -406,6 +408,10 @@ func _animate(i: int, dt: float) -> void:
 		frame = c2["start"] + mini(3, c2["count"] - 1)
 		a["spin"] += dt * 9.0 * (1.0 if u["vel"].x >= 0 else -1.0)
 		rot = a["spin"]
+	elif u["air"] and name_ == "walk" and a.get("walk_hold", 0.0) > 0.0 and float(u.get("air_t", 0.0)) < 0.2:
+		# stepping off a little ledge while walking: keep the stride (it flickered to the falling pose)
+		a["walk_hold"] = a["walk_hold"] - dt
+		frame = a.get("frame", _clip("walk")["start"])
 	elif u["air"]:
 		if name_ == "jump" and a["t"] < 0.4:
 			var cj := _clip("jump")
@@ -436,6 +442,13 @@ func _animate(i: int, dt: float) -> void:
 			a["stride"] += moved * 12.0 / 38.0
 			frame = cw["start"] + int(a["stride"]) % cw["count"]
 			a["name"] = "walk"
+			a["walk_hold"] = 0.15
+		elif name_ == "walk" and a.get("walk_hold", 0.0) > 0.0 and i == engine.active:
+			# Owner 2026-12-16 "walking forward sometimes makes the skele shake": the engine moves whole
+			# pixels (44 px/s = 0.7 px a frame), so every few frames nothing moved and the idle pose
+			# flashed between two walk frames. Hold the stride a moment over those frames.
+			a["walk_hold"] = a["walk_hold"] - dt
+			frame = a.get("frame", _clip("walk")["start"])
 		elif name_ in ["land", "punch", "shrug", "cheer", "hit", "jump", "wave"] and a["t"] < _len(name_):
 			var cl := _clip(name_ if name_ != "jump" else "land")
 			frame = cl["start"] + mini(int(a["t"] * cl["fps"]), cl["count"] - 1)
@@ -462,6 +475,32 @@ func _animate(i: int, dt: float) -> void:
 	var local_piv := Vector2((cell[0] - piv[0]) if flip else piv[0], piv[1]) * SCALE
 	var body: Vector2 = u["pos"] + centre_off
 	s.position = body - (local_piv + centre_off).rotated(rot)
+
+## Easy battles: the shot's flight as fading dots (disc texture: draw_circle is slow on Godot 4.7).
+func _draw_arc_dots(pw: float) -> void:
+	var pts: PackedVector2Array = engine.aim_path(pw)
+	var n := pts.size()
+	if n < 2:
+		return
+	var total := 0.0
+	for k in range(1, n):
+		total += pts[k - 1].distance_to(pts[k])
+	# a dot every 16 px along the flight (the steps are far apart at full power), fading out
+	var gap := 16.0
+	var next := 22.0   # (the first one clear of the launcher)
+	var run := 0.0
+	for k in range(1, n):
+		var a := pts[k - 1]
+		var seg := a.distance_to(pts[k])
+		while next <= run + seg and seg > 0.0:
+			var q := a.lerp(pts[k], (next - run) / seg)
+			var f := 1.0 - next / maxf(total, 1.0)
+			draw_texture_rect(disc, Rect2(q - Vector2(7, 7), Vector2(14, 14)), false, Color(0, 0, 0, 0.35 * f + 0.1))
+			draw_rect(Rect2(q - Vector2(2.5, 2.5), Vector2(5, 5)), Color(1.0, 0.95, 0.7, 0.45 + 0.5 * f))
+			next += gap
+		run += seg
+	var e := pts[n - 1]   # where it bursts
+	draw_texture_rect(disc, Rect2(e - Vector2(12, 12), Vector2(24, 24)), false, Color(1.0, 0.85, 0.4, 0.8))
 
 func _len(name_: String) -> float:
 	var c := _clip(name_ if name_ != "jump" else "land")
@@ -513,6 +552,8 @@ func _draw() -> void:
 			draw_line(cross + Vector2(0, 13), cross + Vector2(0, 5), Color(1, 0.3, 0.3), 2.0)
 			if power >= 0.0:
 				_draw_power(u)
+			if arc_power >= 0.0:
+				_draw_arc_dots(arc_power)
 	for p in engine.projectiles:
 		_draw_projectile(p)
 	for m in engine.mines:
