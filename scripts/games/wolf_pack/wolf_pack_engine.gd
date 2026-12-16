@@ -13,6 +13,7 @@ const Data = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
 ## Ground, water, cliffs, forest and snow (2026-12-12 world-gen pass: recipes per map type).
 const T = preload("res://scripts/games/wolf_pack/wolf_pack_terrain.gd")
 const Wild = preload("res://scripts/games/wolf_pack/wolf_pack_wild.gd")
+const Places = preload("res://scripts/games/wolf_pack/wolf_pack_places.gd")
 
 ## World stretch (owner 2026-12-12: land like Thrust's, 3.5x bigger): every map and mission position is
 ## multiplied by WORLD_K when a world starts; wolves, prey and rivals run SPD_K times faster so a hunt
@@ -141,6 +142,7 @@ var xp: int = 0
 ## Places a wolf can discover (2026-12-13, owner: "as you explore, you gain markers"): {id, kind, name, p, r,
 ## found}. Unfound ones show dark on the compass; reaching one finds it and puts it on the map.
 var places: Array = []
+var poi: Array = []               # the generated places of this land (wolf_pack_places.gd), added to `places`
 const PLACE_REACH := 420.0
 # Day and night (owner 2026-12-13: "day / night timer"), the open world only. clock: 0 = sunrise.
 const DAY_LEN := 720.0               # seconds for one day and night
@@ -167,6 +169,8 @@ var outcome := ""                 # "" while playing, then "win" or "fail"
 var fail_reason := ""             # "den", "time"
 var trails: Array = []            # [animal id, pos, age]
 var revealed := PackedByteArray()
+var revealed_new := PackedInt32Array()   # cells uncovered since the map picture last looked (it repaints only those)
+var revealed_gen := 0                     # +1 whenever the whole fog is replaced (new land, a load): repaint it all
 var hgt := PackedFloat32Array()   # TGW x TGH heights 0..1, rebuilt from the seed (not saved)
 var rally_t: float = 0.0
 var rally_cd: float = 0.0
@@ -208,6 +212,22 @@ const BERRY_N := 3
 const BERRY_REACH := 190.0
 const CARCASS_REACH := 210.0
 const CAVE_R := 330.0
+## The big land's places (2026-12-16, third round: wolf_pack_places.gd). Each kind's tier (map labels, compass
+## range); kinds not listed are minor. A spring fills thirst, a rare plant mends and grows again at dawn.
+const KIND_TIER := {"den": "major", "howl": "major", "water": "major", "fall": "major", "pass": "major", "cave": "major",
+	"danger": "major", "bear": "major", "farm": "major", "cabin": "major", "mill": "major", "camp": "major", "tower": "major",
+	"bridge": "major", "pasture": "major", "landmark": "major", "oldden": "major", "hcamp": "major", "peak": "major",
+	"fish": "ground", "berries": "ground", "hunt": "ground", "migration": "ground"}
+const REACH_K := {"major": 2.8, "minor": 1.4, "ground": 1.6}   # x PLACE_REACH; encounters and secrets: up close
+const SPRING_R := 260.0
+const PLANT_R := 200.0
+const PLANT_HEAL := 35.0
+var plants_eaten: int = 0
+var springs_drunk: int = 0
+var encounters_met: int = 0
+var secrets_found: int = 0
+var marker := Vector2(-1, -1)      # the player's own mark on the map (-1 = none)
+var _spring_was := false
 var order_water: Vector2 = Vector2.ZERO
 var spent: bool = false               # out of energy: a slow walk until half of it is back
 var _wet: bool = false
@@ -338,6 +358,23 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	guide_scent = bool(mission_d.get("guide", false))
 	revealed = PackedByteArray()
 	revealed.resize(FOG_W * FOG_H)
+	revealed_new.clear()
+	revealed_gen += 1
+	# The big land's places (2026-12-16): laid out over the built land, with the herds, fish, finds, kills, bushes,
+	# posts and rival packs that come with them, added after the map's own (their ids keep their numbers).
+	poi = []
+	if bool(map_d.get("poi", false)):
+		var gen: Dictionary = Places.generate(terrain, map_d)
+		poi = gen.places
+		for key in ["herds", "fish", "finds", "carcasses", "berries", "posts", "rivals"]:
+			if not map_d.has(key):
+				map_d[key] = []
+			(map_d[key] as Array).append_array(gen[key])
+	plants_eaten = 0
+	springs_drunk = 0
+	encounters_met = 0
+	secrets_found = 0
+	marker = Vector2(-1, -1)
 	pack.clear()
 	var i := 0
 	for ro in roster:
@@ -572,7 +609,8 @@ func _move_free(p: Vector2, v: Vector2, delta: float, can_climb: bool) -> Vector
 	var c: float = terrain.climb(p, np)
 	if c <= T.CLIFF_SLOPE:
 		return np
-	if can_climb:
+	# The great mountain's flanks are sheer (2026-12-16): no scrambling there, only its spiral trail goes up.
+	if can_climb and terrain.sheer_at(np) < 0.5:
 		return _clamp(p + v * delta * 0.6)   # wolves scramble up (0.3 until 2026-12-13)
 	for alt in [Vector2(v.x, 0.0), Vector2(0.0, v.y)]:
 		var ap := _clamp(p + alt * delta)
@@ -703,6 +741,20 @@ func _thirst(delta: float, ev: Array) -> void:
 		if not drinking:
 			ev.append(["drink", hero.p])
 	drinking = now
+	# A spring (2026-12-16): clear water to drink without wading in, quickly, and it mends a little.
+	var at_spring := false
+	if hero.down_t <= 0.0:
+		for pl in places:
+			if str(pl.kind) == "spring" and (pl.p as Vector2).distance_to(hero.p) < SPRING_R:
+				at_spring = true
+				break
+	if at_spring:
+		thirst = minf(100.0, thirst + 45.0 * delta)
+		hero.hp = minf(float(hero.max_hp), float(hero.hp) + 1.5 * delta)
+		if not _spring_was and thirst < 99.0:
+			springs_drunk += 1
+			ev.append(["spring", hero.p])
+	_spring_was = at_spring
 
 ## A closed region lets nobody in (prey that lives there stays in). Marking its pass opens it.
 func _gate(from: Vector2, to: Vector2, is_hero: bool) -> Vector2:
@@ -778,8 +830,11 @@ func set_rank(r: int) -> void:
 		i += 1
 
 ## Sable is close enough to speak to, and has nothing running.
+## A place: `found` = the wolf has been there; `seen` = it is on the map (found, or shown by a view, an encounter,
+## a new land opening). Undiscovered places are on neither the map nor the compass (owner 2026-12-16).
 func _place(id: String, kind: String, name: String, at: Vector2, r: float, found: bool = false) -> void:
-	places.append({"id": id, "kind": kind, "name": name, "p": at, "r": r, "found": found})
+	places.append({"id": id, "kind": kind, "name": name, "p": at, "r": r, "found": found, "seen": found,
+		"tier": str(KIND_TIER.get(kind, "minor")), "hidden": kind == "cave", "view": 0.0, "n": -1, "used": false})
 
 func _build_places(map_d: Dictionary) -> void:
 	places.clear()
@@ -811,8 +866,21 @@ func _build_places(map_d: Dictionary) -> void:
 	var k := 0
 	for rv in map_d.rivals:
 		if free:   # in a mission the rivals are the surprise; in the open land their den is a place
-			_place("rival%d" % k, "danger", "Rival Den", terrain.dry_spot(rv.at), 0.0)
+			# (a generated rival pack's den is its own place, with its own name)
+			var own := false
+			for gp in poi:
+				if str(gp.kind) == "danger" and (gp.p as Vector2).distance_to(rv.at) < 10.0:
+					own = true
+			if not own:
+				_place("rival%d" % k, "danger", "Rival Den", terrain.dry_spot(rv.at), 0.0)
 		k += 1
+	for gp in poi:
+		var d: Dictionary = (gp as Dictionary).duplicate()
+		d.p = terrain.dry_spot(d.p) if str(d.kind) != "peak" and str(d.kind) != "trailhead" else d.p
+		d.found = false
+		d.seen = false
+		d.used = false
+		places.append(d)
 
 func _found_ids() -> Array:
 	var out: Array = []
@@ -2017,7 +2085,7 @@ func _extras(delta: float, ev: Array) -> void:
 	# A cave (the snow country's shelter): health and energy come back quickly inside.
 	var cave := ""
 	for pl in places:
-		if str(pl.kind) == "cave" and (pl.p as Vector2).distance_to(hero.p) < CAVE_R:
+		if (str(pl.kind) == "cave" or str(pl.kind) == "oldden") and (pl.p as Vector2).distance_to(hero.p) < CAVE_R:
 			cave = str(pl.name)
 	if cave != "":
 		hero.hp = minf(float(hero.max_hp), float(hero.hp) + 3.0 * delta)
@@ -2028,6 +2096,17 @@ func _extras(delta: float, ev: Array) -> void:
 
 ## A fresh Bite with no animal in reach, beside a bush that still has berries: a mouthful.
 func _eat_berries(ev: Array) -> bool:
+	# A rare plant (2026-12-16): one bite mends, once a day each.
+	for pl in places:
+		if str(pl.kind) == "plant" and not bool(pl.used) and (pl.p as Vector2).distance_to(hero.p) < PLANT_R:
+			pl.used = true
+			pl.found = true
+			pl.seen = true
+			plants_eaten += 1
+			hero.hp = minf(float(hero.max_hp), float(hero.hp) + PLANT_HEAL)
+			hunger = minf(100.0, hunger + 4.0)
+			ev.append(["plant", str(pl.name)])
+			return true
 	for bb in berries:
 		if int(bb.n) > 0 and (bb.p as Vector2).distance_to(hero.p) < BERRY_REACH:
 			bb.n = int(bb.n) - 1
@@ -2040,6 +2119,8 @@ func _eat_berries(ev: Array) -> bool:
 ## Dawn: the old kills have meat again, the bushes berries, and the open land's dead animals are back with
 ## their herd (another of their kind walks in), so the land never runs empty.
 func _restock() -> void:
+	for pl in places:
+		pl.used = false   # rare plants grow again
 	for cc in carcasses:
 		cc.meat = MEAT
 	for bb in berries:
@@ -2101,9 +2182,13 @@ static func _not_got(f: Dictionary) -> bool:
 
 func _posts(ev: Array) -> void:
 	for pl in places:
-		if not pl.found and (pl.p as Vector2).distance_to(hero.p) < PLACE_REACH + float(pl.r):
+		# Big places are found from further off (2026-12-16: the land doubled; a landmark is seen, not stepped on).
+		var reach: float = PLACE_REACH * float(REACH_K.get(str(pl.get("tier", "minor")), 1.0)) + float(pl.r)
+		if not pl.found and (pl.p as Vector2).distance_to(hero.p) < reach:
 			pl.found = true
+			pl.seen = true
 			ev.append(["found", pl.id, pl.name, pl.kind])
+			_on_found(pl, ev)
 	if hero.down_t > 0.0:
 		return
 	for p in posts:
@@ -2116,6 +2201,14 @@ func _posts(ev: Array) -> void:
 			rg.open = true
 			xp += 30
 			ev.append(["pass", rg.id, rg.name])
+			# A new land opens: its landmarks show on the map (the first thing a wolf sees over the pass).
+			var shown := 0
+			for pl in places:
+				if str(pl.kind) == "landmark" and not pl.seen and (rg.rect as Rect2).has_point(pl.p):
+					pl.seen = true
+					shown += 1
+			if shown > 0:
+				ev.append(["revealed", shown, str(rg.name)])
 	if not reached and landmark.distance_to(hero.p) < 170.0:
 		var ok := pack.is_empty()
 		for w in pack:
@@ -2124,6 +2217,52 @@ func _posts(ev: Array) -> void:
 		if ok:
 			reached = true
 			ev.append(["reached"])
+
+## What finding a place does: a view shows the places round it, an encounter shows its secret, both give XP.
+func _on_found(pl: Dictionary, ev: Array) -> void:
+	match str(pl.kind):
+		"landmark", "lookout", "peak":
+			xp += 25 if str(pl.kind) == "peak" else 10
+			var n := reveal_round(pl.p, float(pl.view))
+			if n > 0:
+				ev.append(["view", str(pl.name), n])
+		"encounter":
+			encounters_met += 1
+			xp += 40
+			var sec: Dictionary = {}
+			for q in places:
+				if str(q.kind) == "secret" and int(q.n) == int(pl.n):
+					sec = q
+			var txt: String = str(Places.ENCOUNTERS[int(pl.n)][1]) if int(pl.n) >= 0 and int(pl.n) < Places.ENCOUNTERS.size() else ""
+			var shown_sec := ""
+			if not sec.is_empty() and not bool(sec.seen):
+				sec.seen = true
+				shown_sec = str(sec.name)
+			ev.append(["encounter", str(pl.name), txt, shown_sec])
+		"secret":
+			secrets_found += 1
+			xp += 60
+			var txt2: String = str(Places.SECRETS[int(pl.n)][1]) if int(pl.n) >= 0 and int(pl.n) < Places.SECRETS.size() else ""
+			ev.append(["secret", str(pl.name), txt2])
+
+## Every place within r of p that is not hidden goes on the map. Returns how many were new.
+func reveal_round(p: Vector2, r: float) -> int:
+	var n := 0
+	if r <= 0.0:
+		return 0
+	for q in places:
+		if not bool(q.seen) and not bool(q.hidden) and (q.p as Vector2).distance_to(p) < r:
+			q.seen = true
+			n += 1
+	return n
+
+## Places on the map (found or shown), and those really walked to.
+func places_seen() -> int:
+	var n := 0
+	for pl in places:
+		if pl.seen:
+			n += 1
+	return n
 
 func marked_count() -> int:
 	var n := 0
@@ -2226,7 +2365,13 @@ func _reveal() -> void:
 		for y in range(maxi(0, cy - r), mini(FOG_H, cy + r + 1)):
 			for x in range(maxi(0, cx - r), mini(FOG_W, cx + r + 1)):
 				if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r:
-					revealed[y * FOG_W + x] = 1
+					var fi: int = y * FOG_W + x
+					if revealed[fi] == 0:
+						revealed[fi] = 1
+						revealed_new.append(fi)
+	if revealed_new.size() > 100000:   # nobody is looking (a test, a headless run): repaint all when someone does
+		revealed_new.clear()
+		revealed_gen += 1
 
 func _clamp(p: Vector2) -> Vector2:
 	return Vector2(clampf(p.x, 30.0, W - 30.0), clampf(p.y, 30.0, H - 30.0))
@@ -2281,7 +2426,23 @@ func to_dict() -> Dictionary:
 		"berries": berries.map(func(b): return int(b.n)), "berries_eaten": berries_eaten, "scavenged": scavenged,
 		"order_find0": order_find0, "order_berry0": order_berry0, "order_scav0": order_scav0,
 		"east": float(mapd.get("east", 0.0)), "south": float(mapd.get("south", 0.0)), "fog_w": FOG_W, "fog_h": FOG_H,
-		"wild": wild.to_dict() if wild != null else {}, "order_thing0": order_thing0, "order_bear0": order_bear0}
+		"wild": wild.to_dict() if wild != null else {}, "order_thing0": order_thing0, "order_bear0": order_bear0,
+		"seen": _seen_ids(), "used": _used_ids(), "marker": [marker.x / map_k, marker.y / map_k] if marker.x >= 0.0 else [],
+		"plants_eaten": plants_eaten, "springs_drunk": springs_drunk, "encounters": encounters_met, "secrets": secrets_found}
+
+func _seen_ids() -> Array:
+	var out: Array = []
+	for pl in places:
+		if pl.seen and not pl.found:
+			out.append(pl.id)
+	return out
+
+func _used_ids() -> Array:
+	var out: Array = []
+	for pl in places:
+		if pl.used:
+			out.append(pl.id)
+	return out
 
 func _got_ids() -> Array:
 	var out: Array = []
@@ -2333,9 +2494,21 @@ func from_dict(d: Dictionary) -> void:
 	order_bear0 = int(d.get("order_bear0", 0))
 	fish_caught = int(d.get("fish_caught", 0))
 	var fnd: Array = d.get("found", [])
+	var sn: Array = d.get("seen", [])
+	var us: Array = d.get("used", [])
 	for pl in places:
 		if fnd.has(pl.id):
 			pl.found = true
+			pl.seen = true
+		elif sn.has(pl.id):
+			pl.seen = true
+		pl.used = us.has(pl.id)
+	var mk: Array = d.get("marker", [])
+	marker = Vector2(float(mk[0]), float(mk[1])) * map_k if mk.size() == 2 else Vector2(-1, -1)
+	plants_eaten = int(d.get("plants_eaten", 0))
+	springs_drunk = int(d.get("springs_drunk", 0))
+	encounters_met = int(d.get("encounters", 0))
+	secrets_found = int(d.get("secrets", 0))
 	for oid in d.get("open", []):
 		open_region(str(oid))
 	if free and str(d.get("task", "")) != "":
@@ -2407,10 +2580,33 @@ func from_dict(d: Dictionary) -> void:
 	reported = bool(d.get("reported", false))
 	alpha_yield = bool(d.get("alpha_yield", false))
 	var fog = d.get("fog", "")
+	revealed_gen += 1   # the map picture repaints the whole fog
+	revealed_new.clear()
 	if fog is String and fog != "":
 		var raw := Marshalls.base64_to_raw(fog)
-		if raw.size() == FOG_W * FOG_H:
+		if raw.size() == FOG_W * FOG_H and kf == 1.0:
 			revealed = raw
+		elif kf != 1.0 and int(d.get("fog_w", 0)) > 0 and raw.size() == int(d.get("fog_w", 0)) * int(d.get("fog_h", 0)):
+			# A save from a smaller land (2026-12-16: the land doubled): each seen old cell paints the block of new
+			# cells it grew into, so the seen country stays where it was.
+			var ow2: int = int(d.fog_w)
+			var oh2: int = int(d.fog_h)
+			var dy2: float = off.y / TCELL
+			var blk: int = int(ceil(kf))
+			for oy in oh2:
+				for ox in ow2:
+					if raw[oy * ow2 + ox] == 0:
+						continue
+					var nx0: int = int(floor(ox * kf))
+					var ny0: int = int(floor(oy * kf + dy2))
+					for by in blk:
+						var ny: int = ny0 + by
+						if ny < 0 or ny >= FOG_H:
+							continue
+						for bx in blk:
+							var nx: int = nx0 + bx
+							if nx < FOG_W:
+								revealed[ny * FOG_W + nx] = 1
 		else:
 			# A smaller land's fog (2026-12-16: the steppe and Millbrook grew the map right and down): copy it into
 			# the top-left corner (row offset for a save from before the North).

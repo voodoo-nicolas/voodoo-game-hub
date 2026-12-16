@@ -1171,8 +1171,13 @@ func _weather(delta: float) -> void:
 		var grey := Color(0.5, 0.53, 0.58)
 		world.sky_mat.set_shader_parameter("top_color", (v.top as Color).lerp(grey * (0.6 if world.is_dark() else 1.0), float(_wxv.cl) * 0.8))
 		world.sky_mat.set_shader_parameter("horizon_color", (v.hor as Color).lerp(Color(0.72, 0.75, 0.78) * (0.4 if world.is_dark() else 1.0), float(_wxv.cl) * 0.7))
-		world.env.fog_depth_begin = lerpf(float(v.fog0), 4.0, float(_wxv.fog))
-		world.env.fog_depth_end = lerpf(float(v.fog1), 42.0, float(_wxv.fog))
+		# From the world's haze (view distance + height, 2026-12-16; was the sky's own numbers, which undid both).
+		# High on the mountain the wolf stands above the fog.
+		var wf: float = float(_wxv.fog) * (1.0 - world.high()) if world.has_method("high") else float(_wxv.fog)
+		var fb: float = float(world.get("fog_b")) if world.get("fog_b") != null else float(v.fog0)
+		var fe: float = float(world.get("fog_e")) if world.get("fog_e") != null else float(v.fog1)
+		world.env.fog_depth_begin = lerpf(fb, 4.0, wf)
+		world.env.fog_depth_end = lerpf(fe, 42.0, wf)
 		world.env.fog_light_color = (v.fog as Color).lerp(Color(0.72, 0.75, 0.78) * (0.35 if world.is_dark() else 1.0), float(_wxv.fog) * 0.8)
 		var fl: float = float(e.wild.flash)
 		world.sun.light_energy = float(v.energy) * (1.0 - float(_wxv.dark)) + fl * 1.8

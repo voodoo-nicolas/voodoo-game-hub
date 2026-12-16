@@ -163,6 +163,10 @@ const TURNS := [["Gentle", 75.0], ["Medium", 115.0], ["Brisk", 170.0], ["Instant
 const TURN_STILL := 1.8   # standing, a wolf pivots this much quicker
 var turn_i: int = 1
 var _turn_sign: float = 0.0
+## Display (owner 2026-12-16: "a way to adjust the graphics to improve game quality / not lose FPS (like lowering
+## view distance)"): quality and view distance, indexes into world.QUALITY / world.VIEW_DIST; saved with the view.
+var gfx_q: int = 1
+var view_d: int = 1
 ## Gamepad (owner 2026-12-16: "make sure its ready for the joystick"; STANDARDS §19e). The shared Pad turns the
 ## left stick, A B X Y and RT into Move, Bite, Sprint, Sense, Howl (APK side, app 0.51+). On a computer the Pad
 ## is shown only while a gamepad drives (`joy_mode`; it draws nothing then) and a mouse click hands play back
@@ -207,8 +211,23 @@ var world_n: int = 0
 const CLEAN_HUD := true
 const PLACE_COL := {"den": Color("ffd27a"), "howl": Color("f4f1e6"), "water": Color("6cc4ff"), "fall": Color("bfe6ff"),
 	"fish": Color("9ff0e0"), "pass": Color("ffb25a"), "danger": Color("ff6a5a"),
-	"cave": Color("d8e4f0"), "carcass": Color("d9826a"), "berries": Color("e0557a")}
-const COMPASS_RANGE := 6500.0
+	"cave": Color("d8e4f0"), "carcass": Color("d9826a"), "berries": Color("e0557a"),
+	# The big land's places (2026-12-16, third round).
+	"landmark": Color("f0e2b6"), "lookout": Color("e6d7a8"), "oldden": Color("e8b878"), "spring": Color("8fdcff"),
+	"plant": Color("b6f08a"), "border": Color("f2a07a"), "hunt": Color("f0c27a"), "migration": Color("f7d38a"),
+	"hcamp": Color("ff8a6a"), "encounter": Color("c9a8ff"), "secret": Color("ffe27a"), "peak": Color("ffffff"),
+	"trailhead": Color("e8eef6"), "bear": Color("c98a5a")}
+const COMPASS_RANGE := 9000.0          # 6500 until the land doubled (2026-12-16); minor places show within half of it
+const COMPASS_MAX := 28                # the nearest this many places on the map show on the compass
+## The map (2026-12-16, owner: "the player can place a custom marker... the map can contain LOTS of discovered
+## locations"): zoom 1..MAP_ZOOM_MAX round map_center, drag to move, tap to set your mark (tap it again to clear it).
+const MAP_ZOOM_MAX := 6.0
+var map_zoom := 1.0
+var map_center := Vector2(-1, -1)      # world px at the middle of the map view (-1 = the wolf)
+var _map_dirty := true
+var _map_press := Vector2(-1, -1)      # where a press on the map began (screen px)
+var _map_drag := false
+var _map_btns := {}                    # button id -> Rect2 on screen (drawn by _draw_map)
 var map_open := false
 var map_ui: Control = null
 var map_tex: ImageTexture = null
@@ -342,6 +361,20 @@ func _add_options(body: Control) -> void:
 	for t in TURNS:
 		tn.append(t[0])
 	body.add_child(home.choice_row(tn, turn_i, _pick_turn))
+	if USE_3D:
+		body.add_child(home.section("Display"))
+		var qn: Array = []
+		for q in WpWorld.QUALITY:
+			qn.append(tr(str(q[0])))
+		body.add_child(home.choice_row(qn, gfx_q, _pick_quality))
+		var dn: Array = []
+		for d in WpWorld.VIEW_DIST:
+			dn.append(tr(str(d[0])))
+		body.add_child(home.section("View distance"))
+		body.add_child(home.choice_row(dn, view_d, _pick_view_dist))
+		var hint := _label(tr("Lower settings run smoother on older phones. Far views cost the most."), 16, Color(0.8, 0.84, 0.9))
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(hint)
 	body.add_child(home.section("Controls"))
 	var cl := _label(tr("Move: W A S D\nBite / Jump: Space\nSprint: Shift\nSense: E\nHowl: Q (hold for orders)\nSneak: C\nMap: M or Tab\nCamera: V     Zoom: Z") if _desktop() else tr("Move with the stick. The round buttons are Bite / Jump, Sprint, Sense and Howl (hold Howl for orders). Tap the compass for the map."), 18, Color(0.9, 0.92, 0.96))
 	var gp := _label(tr("Gamepad: left stick moves, right stick turns the camera. A Bite / Jump, B or RT Sprint, X Sense, Y Howl (hold for orders: point with the stick, A to call). LB Sneak, RB Zoom, View Map, Start Pause."), 18, Color(0.9, 0.92, 0.96))
@@ -364,16 +397,40 @@ func _pick_turn(i: int) -> void:
 	turn_i = clampi(i, 0, TURNS.size() - 1)
 	_view_save()
 
+func _pick_quality(i: int) -> void:
+	gfx_q = clampi(i, 0, WpWorld.QUALITY.size() - 1)
+	_view_save()
+	_apply_gfx()
+
+func _pick_view_dist(i: int) -> void:
+	view_d = clampi(i, 0, WpWorld.VIEW_DIST.size() - 1)
+	_view_save()
+	_apply_gfx()
+
+## The Display settings into the 3D world; quality Low also drops the edge smoothing (MSAA).
+var _msaa_was := -1
+func _apply_gfx() -> void:
+	if world == null:
+		return
+	world.set_gfx(gfx_q, view_d)
+	var vp := world.get_viewport()
+	if vp != null:
+		if _msaa_was < 0:
+			_msaa_was = vp.msaa_3d
+		vp.msaa_3d = Viewport.MSAA_DISABLED if gfx_q == 0 else _msaa_was
+
 func _view_load() -> void:
 	var d = SaveUtil.read(VIEW_PATH)
 	if d is Dictionary:
 		view_i = clampi(int(d.get("view", 0)), 0, VIEWS.size() - 1)
 		zoom_i = clampi(int(d.get("zoom", 2)), 0, ZOOMS.size() - 1)
 		turn_i = clampi(int(d.get("turn", 1)), 0, TURNS.size() - 1)
+		gfx_q = clampi(int(d.get("gfx", 1)), 0, WpWorld.QUALITY.size() - 1)
+		view_d = clampi(int(d.get("dist", 1)), 0, WpWorld.VIEW_DIST.size() - 1)
 	tilt = float(VIEWS[view_i][1])
 
 func _view_save() -> void:
-	SaveUtil.write(VIEW_PATH, {"view": view_i, "zoom": zoom_i, "turn": turn_i})
+	SaveUtil.write(VIEW_PATH, {"view": view_i, "zoom": zoom_i, "turn": turn_i, "gfx": gfx_q, "dist": view_d})
 
 func _cycle_view() -> void:
 	view_i = (view_i + 1) % VIEWS.size()
@@ -506,6 +563,7 @@ func _build_ui() -> void:
 	# view_btn = _view_button("👁", 100.0, _cycle_view)
 	# zoom_btn = _view_button("🔍", 172.0, _cycle_zoom)
 	_view_load()
+	_apply_gfx()
 	minimap = Control.new()
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap.position = Vector2(14, 122)
@@ -1142,6 +1200,17 @@ func _joy_extras(delta: float) -> void:
 		_toggle_map()
 	elif map_open and just.has(JOY_BUTTON_B):
 		_toggle_map()
+	if map_open:
+		# On the map: the left stick moves it, RB / LB zoom, A sets or clears your mark at the middle (the cross).
+		if ls.length() > 0.2:
+			_map_pan(ls * delta * 900.0)
+		if just.has(JOY_BUTTON_RIGHT_SHOULDER):
+			_map_zoom_by(1.5, size / 2.0)
+		if just.has(JOY_BUTTON_LEFT_SHOULDER):
+			_map_zoom_by(1.0 / 1.5, size / 2.0)
+		if just.has(JOY_BUTTON_A):
+			_map_tap(size / 2.0)
+		return
 	if just.has(JOY_BUTTON_LEFT_SHOULDER):
 		sneak_on = not sneak_on
 	if just.has(JOY_BUTTON_RIGHT_SHOULDER):
@@ -1331,7 +1400,9 @@ func _process(delta: float) -> void:
 		if map_open and not playing:
 			map_open = false
 		map_ui.visible = map_open
-		if map_open:
+		if map_open and _map_dirty:
+			# Only when something changed: hundreds of signs are drawn, too dear for every frame.
+			_map_dirty = false
 			map_ui.queue_redraw()
 	found_t = maxf(0.0, found_t - delta)
 	if emblem_btn:
@@ -1663,9 +1734,43 @@ func _handle(evs: Array) -> void:
 				found_head = tr("Discovered")
 				found_name = _place_name({"name": e[2], "kind": e[3]})
 				found_t = 4.5
+				_map_dirty = true
 				SoundLib.play(self, "reward/accomplished", -8.0)
+				if info and engine.free:
+					info.high("Places found", engine.places_found())
 				if str(setup.get("kind", "")) == "world":
 					_save_game()
+			# The big land's places (2026-12-16, third round).
+			"view":
+				_show_banner(tr("From %s you can see far: %d new places on your map.") % [tr(str(e[1])), int(e[2])], 3.6)
+				_map_dirty = true
+			"revealed":
+				_show_banner(tr("%s opens before you: %d landmarks on your map.") % [tr(str(e[2])), int(e[1])], 3.4)
+				_map_dirty = true
+			"encounter":
+				found_head = tr("Encounter")
+				found_name = tr(str(e[1]))
+				found_t = 5.5
+				var say: String = tr(str(e[2]))
+				if str(e[3]) != "":
+					say += "\n" + tr("On your map: %s") % tr(str(e[3]))
+				_show_banner(say, 7.0)
+				_map_dirty = true
+				if info:
+					info.add("Encounters")
+			"secret":
+				found_head = tr("Secret")
+				found_name = tr(str(e[1]))
+				found_t = 5.5
+				_show_banner(tr(str(e[2])), 6.5)
+				SoundLib.play(self, "reward/accomplished", -4.0)
+				if info:
+					info.add("Secrets found")
+			"spring":
+				_show_banner(tr("Cold, clear spring water. You drink deep."), 2.0)
+			"plant":
+				_show_banner(tr("%s: bitter, but your wounds feel better.") % tr(str(e[1])), 2.6)
+				SoundLib.play(self, "impact/soft_medium", -8.0)
 			"splash":
 				_burst(e[1], 9, Color("cfe9ff"), 150.0, 0.5, 9.0, 4.0)
 				_ring(e[1], Color(0.8, 0.93, 1.0, 0.6), 60.0, 0.4)
@@ -2022,21 +2127,40 @@ func _free_ground(p: Vector2) -> bool:
 	return p.distance_to(engine.den) > 260.0 and p.distance_to(engine.landmark) > 200.0 \
 		and t.trail_at(p) < 0.35 and t.slope_at(p) < 0.06
 
+## The map's fog picture. Painted whole only for a new land or a load; after that only the cells the pack has
+## just uncovered (2026-12-16: the doubled land has ~1.1 million cells, a whole repaint every half second
+## took ~0.5 s and froze the game twice a second).
+var _fog_img: Image
+var _fog_gen := -1
+
 func _update_fog() -> void:
-	var img := Image.create(engine.FOG_W, engine.FOG_H, false, Image.FORMAT_RGBA8)
 	var unseen := Color(0.03, 0.04, 0.06)
-	for y in engine.FOG_H:
-		for x in engine.FOG_W:
-			var i: int = y * engine.FOG_W + x
-			var seen: bool = engine.revealed[i] == 1
-			img.set_pixel(x, y, map_cols[i] if seen and i < map_cols.size() else unseen)
+	var fw: int = engine.FOG_W
+	if _fog_img == null or _fog_gen != engine.revealed_gen or _fog_img.get_width() != fw or _fog_img.get_height() != engine.FOG_H:
+		_fog_gen = engine.revealed_gen
+		_fog_img = Image.create(fw, engine.FOG_H, false, Image.FORMAT_RGBA8)
+		_fog_img.fill(unseen)
+		for i in engine.revealed.size():
+			if engine.revealed[i] == 1:
+				_fog_img.set_pixel(i % fw, i / fw, _fog_col(i))
+		engine.revealed_new.clear()
+		fog_tex = ImageTexture.create_from_image(_fog_img)
+		return
+	if engine.revealed_new.is_empty():
+		return
+	for i in engine.revealed_new:
+		_fog_img.set_pixel(i % fw, i / fw, _fog_col(i))
+	engine.revealed_new.clear()
+	fog_tex.update(_fog_img)
+
+## One seen cell's colour: the land's, or mud brown.
+func _fog_col(i: int) -> Color:
+	var fw: int = engine.FOG_W
+	var p := Vector2(i % fw, i / fw) * 32.0
 	for r in engine.mud:
-		var rr: Rect2 = r
-		for y in range(int(rr.position.y / 32.0), int(rr.end.y / 32.0)):
-			for x in range(int(rr.position.x / 32.0), int(rr.end.x / 32.0)):
-				if x < engine.FOG_W and y < engine.FOG_H and engine.revealed[y * engine.FOG_W + x] == 1:
-					img.set_pixel(x, y, Color(0.35, 0.26, 0.15))
-	fog_tex = ImageTexture.create_from_image(img)
+		if (r as Rect2).has_point(p):
+			return Color(0.35, 0.26, 0.15)
+	return map_cols[i] if i < map_cols.size() else Color(0.03, 0.04, 0.06)
 
 # ---------- drawing ----------
 
@@ -2771,12 +2895,117 @@ func _toggle_map() -> void:
 		return
 	map_open = not map_open
 	wheel_open = false
+	_map_dirty = true
+	if map_open:
+		map_center = Vector2(-1, -1)   # opens on the wolf
 	SoundLib.play(self, "ui/select", -8.0)
 
+## The map's input: drag moves it, the wheel / pinch / + - zoom, a tap sets your mark (or presses a map button).
+## (Until 2026-12-16 any tap closed it: now ✕, M, Tab or the pad's B do.)
 func _map_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_toggle_map()
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_map_zoom_by(1.2, mb.position)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_map_zoom_by(1.0 / 1.2, mb.position)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_map_press = mb.position
+				_map_drag = false
+			else:
+				if not _map_drag and _map_press.x >= 0.0:
+					_map_tap(mb.position)
+				_map_press = Vector2(-1, -1)
 		map_ui.accept_event()
+	elif event is InputEventMouseMotion and _map_press.x >= 0.0:
+		var mm := event as InputEventMouseMotion
+		if _map_drag or mm.position.distance_to(_map_press) > 12.0:
+			_map_drag = true
+			_map_pan(-mm.relative / _map_scale())
+		map_ui.accept_event()
+	elif event is InputEventMagnifyGesture:
+		_map_zoom_by((event as InputEventMagnifyGesture).factor, (event as InputEventMagnifyGesture).position)
+		map_ui.accept_event()
+
+## The map's frame on screen: [top-left of the land at the current zoom and centre, px per world px, the view rect].
+func _map_frame() -> Array:
+	var top := 64.0
+	var bot := 96.0 if engine.free else 54.0
+	var area := Rect2(0.0, top, size.x, size.y - top - bot)
+	var asp: float = float(engine.W) / float(engine.H)
+	var mh: float = area.size.y - 10.0
+	var mw: float = mh * asp
+	if mw > size.x - 60.0:
+		mw = size.x - 60.0
+		mh = mw / asp
+	var sc: float = mw / float(engine.W) * map_zoom
+	var c: Vector2 = map_center if map_center.x >= 0.0 else (engine.hero.p as Vector2)
+	if map_zoom <= 1.001:
+		c = Vector2(engine.W, engine.H) / 2.0
+	# Keep the land on screen: the centre may not go so far that an edge comes in past the frame.
+	var half: Vector2 = area.size / 2.0 / sc
+	c.x = clampf(c.x, minf(half.x, engine.W / 2.0), maxf(engine.W - half.x, engine.W / 2.0))
+	c.y = clampf(c.y, minf(half.y, engine.H / 2.0), maxf(engine.H - half.y, engine.H / 2.0))
+	var org: Vector2 = area.get_center() - c * sc
+	return [org, sc, area]
+
+func _map_scale() -> float:
+	return float(_map_frame()[1])
+
+func _map_pan(d: Vector2) -> void:
+	if map_zoom <= 1.001:
+		return
+	var f := _map_frame()
+	map_center = ((f[2] as Rect2).get_center() - (f[0] as Vector2)) / float(f[1]) + d
+	_map_dirty = true
+
+func _map_zoom_by(k: float, at: Vector2) -> void:
+	var f := _map_frame()
+	var world_at: Vector2 = (at - (f[0] as Vector2)) / float(f[1])
+	var was := map_zoom
+	map_zoom = clampf(map_zoom * k, 1.0, MAP_ZOOM_MAX)
+	if absf(map_zoom - was) < 0.001:
+		return
+	# The point under the finger stays under it.
+	var area: Rect2 = f[2]
+	var sc2: float = float(f[1]) / was * map_zoom
+	map_center = world_at - (at - area.get_center()) / sc2
+	_map_dirty = true
+
+func _map_tap(at: Vector2) -> void:
+	for id in _map_btns:
+		if (_map_btns[id] as Rect2).has_point(at):
+			match str(id):
+				"close":
+					_toggle_map()
+				"in":
+					_map_zoom_by(1.6, size / 2.0)
+				"out":
+					_map_zoom_by(1.0 / 1.6, size / 2.0)
+				"me":
+					map_center = Vector2(-1, -1)
+					if map_zoom < 2.0:
+						map_zoom = 2.5
+					_map_dirty = true
+			return
+	var f := _map_frame()
+	var area: Rect2 = f[2]
+	if not area.has_point(at):
+		return
+	var w: Vector2 = (at - (f[0] as Vector2)) / float(f[1])
+	if w.x < 0.0 or w.y < 0.0 or w.x > engine.W or w.y > engine.H:
+		return
+	if engine.marker.x >= 0.0 and ((f[0] as Vector2) + engine.marker * float(f[1])).distance_to(at) < 26.0:
+		engine.marker = Vector2(-1, -1)
+		_show_banner(tr("Your mark is cleared."), 1.6)
+	else:
+		engine.marker = w
+		_show_banner(tr("Your mark is set. Follow it on the compass."), 2.0)
+	SoundLib.play(self, "ui/select", -8.0)
+	_map_dirty = true
+	if str(setup.get("kind", "")) == "world":
+		_save_game()
 
 func _place_name(pl: Dictionary) -> String:
 	if str(pl.kind) == "pass":
@@ -2833,6 +3062,46 @@ func _place_icon(c: CanvasItem, kind: String, at: Vector2, r: float, col: Color)
 		"danger":
 			c.draw_line(at + Vector2(-r, -r) * 0.8, at + Vector2(r, r) * 0.8, col, maxf(2.5, r * 0.32))
 			c.draw_line(at + Vector2(-r, r) * 0.8, at + Vector2(r, -r) * 0.8, col, maxf(2.5, r * 0.32))
+		# The big land's places (2026-12-16).
+		"landmark":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.35, r), at + Vector2(-r * 0.15, -r), at + Vector2(r * 0.25, -r * 0.7), at + Vector2(r * 0.4, r)]), col)
+		"lookout":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, r * 0.7), at + Vector2(0, -r * 0.7), at + Vector2(r, r * 0.7)]), col)
+			c.draw_rect(Rect2(at + Vector2(-r * 0.2, -r), Vector2(r * 0.4, r * 0.3)), col)
+		"peak":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 1.2, r * 0.8), at + Vector2(0, -r * 1.1), at + Vector2(r * 1.2, r * 0.8)]), col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.4, -r * 0.3), at + Vector2(0, -r * 1.1), at + Vector2(r * 0.4, -r * 0.3)]), Color(0.75, 0.85, 1.0, col.a))
+		"trailhead":
+			c.draw_line(at + Vector2(0, r), at + Vector2(0, -r), col, maxf(2.0, r * 0.25))
+			c.draw_rect(Rect2(at + Vector2(0, -r), Vector2(r * 0.9, r * 0.6)), col)
+		"oldden":
+			c.draw_arc(at + Vector2(0, r * 0.5), r, PI, TAU, 10, col, maxf(2.0, r * 0.22), false)
+		"spring":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.6, r * 0.2), at + Vector2(0, r * 0.8), at + Vector2(-r * 0.6, r * 0.2)]), col)
+		"plant":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.55, 0), at + Vector2(0, r * 0.3), at + Vector2(-r * 0.55, 0)]), col)
+			c.draw_line(at + Vector2(0, r * 0.3), at + Vector2(0, r), col, maxf(1.5, r * 0.2))
+		"border":
+			c.draw_line(at + Vector2(-r * 0.45, -r), at + Vector2(-r * 0.45, r), col, maxf(2.0, r * 0.25))
+			c.draw_line(at + Vector2(r * 0.45, -r), at + Vector2(r * 0.45, r), col, maxf(2.0, r * 0.25))
+		"hunt":
+			c.draw_rect(Rect2(at + Vector2(-r * 0.4, -r * 0.1), Vector2(r * 0.8, r * 0.75)), col)
+			for o in [Vector2(-0.6, -0.55), Vector2(-0.2, -0.85), Vector2(0.2, -0.85), Vector2(0.6, -0.55)]:
+				c.draw_rect(Rect2(at + o * r - Vector2(r * 0.14, r * 0.14), Vector2(r * 0.28, r * 0.28)), col)
+		"migration":
+			for k in 2:
+				var ox: float = (k - 0.5) * r * 0.9
+				c.draw_colored_polygon(PackedVector2Array([at + Vector2(ox - r * 0.45, -r * 0.6), at + Vector2(ox + r * 0.45, 0), at + Vector2(ox - r * 0.45, r * 0.6)]), col)
+		"hcamp", "camp":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, r * 0.8), at + Vector2(0, -r), at + Vector2(r, r * 0.8)]), col)
+			c.draw_line(at + Vector2(0, -r * 0.1), at + Vector2(0, r * 0.8), Color(0, 0, 0, 0.6 * col.a), maxf(1.5, r * 0.2))
+		"encounter":
+			var pts := PackedVector2Array()
+			for k in 10:
+				pts.append(at + Vector2.from_angle(-PI / 2.0 + k * PI / 5.0) * (r if k % 2 == 0 else r * 0.45))
+			c.draw_colored_polygon(pts, col)
+		"secret":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 1.1), at + Vector2(r * 0.3, -r * 0.3), at + Vector2(r * 1.1, 0), at + Vector2(r * 0.3, r * 0.3), at + Vector2(0, r * 1.1), at + Vector2(-r * 0.3, r * 0.3), at + Vector2(-r * 1.1, 0), at + Vector2(-r * 0.3, -r * 0.3)]), col)
 		_:
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)]), col)
 
@@ -2868,23 +3137,41 @@ func _draw_compass(c: CanvasItem) -> void:
 		else:
 			c.draw_line(Vector2(x, y - 5.0), Vector2(x, y + 5.0), Color(1, 0.97, 0.88, 0.55 * a), 1.5)
 	var hp: Vector2 = engine.hero.p
+	# Only places on the map (owner 2026-12-16: "Undiscovered locations shouldn't be displayed as map markers"; until
+	# then unfound places showed dark here). Majors from COMPASS_RANGE, the rest from half of it; the nearest few.
+	var near_pl: Array = []
 	for pl in engine.places:
-		var d: Vector2 = (pl.p as Vector2) - hp
-		var dist: float = d.length()
-		if dist > COMPASS_RANGE or dist < 60.0:
+		if not bool(pl.seen):
 			continue
+		var dist0: float = (pl.p as Vector2).distance_to(hp)
+		var rng0: float = COMPASS_RANGE if str(pl.get("tier", "minor")) == "major" else COMPASS_RANGE * 0.5
+		if dist0 <= rng0 and dist0 >= 60.0:
+			near_pl.append([dist0, pl, rng0])
+	near_pl.sort_custom(func(a, b): return a[0] < b[0])
+	for k in mini(near_pl.size(), COMPASS_MAX):
+		var pl: Dictionary = near_pl[k][1]
+		var d: Vector2 = (pl.p as Vector2) - hp
+		var dist: float = near_pl[k][0]
 		var rel2: float = wrapf(atan2(d.x, -d.y) - head, -PI, PI)
 		if absf(rel2) >= span:
 			continue
-		var near: float = clampf(1.0 - dist / COMPASS_RANGE, 0.0, 1.0)
+		var near: float = clampf(1.0 - dist / float(near_pl[k][2]), 0.0, 1.0)
 		var a2: float = clampf((1.0 - absf(rel2) / span) * 5.0, 0.0, 1.0)
 		var px: float = cx + rel2 / span * half
 		var rr: float = lerpf(5.0, 10.5, near * near)
-		if bool(pl.found):
-			_place_icon(c, str(pl.kind), Vector2(px, y), rr, Color(PLACE_COL.get(str(pl.kind), Color.WHITE), a2))
-		else:
-			_place_icon(c, str(pl.kind), Vector2(px, y), rr + 1.2, Color(0.75, 0.75, 0.78, 0.35 * a2))
-			_place_icon(c, str(pl.kind), Vector2(px, y), rr, Color(0.13, 0.14, 0.17, 0.95 * a2))
+		var col: Color = PLACE_COL.get(str(pl.kind), Color.WHITE)
+		if not bool(pl.found):
+			col = col.lerp(Color(0.6, 0.62, 0.66), 0.45)   # on the map, not yet visited
+		_place_icon(c, str(pl.kind), Vector2(px, y), rr, Color(col, a2))
+	# Your own mark: a pale blue pin, always on the compass (at the strip's end when behind you).
+	if engine.marker.x >= 0.0:
+		var dm: Vector2 = engine.marker - hp
+		if dm.length() > 60.0:
+			var rm: float = clampf(wrapf(atan2(dm.x, -dm.y) - head, -PI, PI), -span, span)
+			var mx: float = cx + rm / span * half
+			var blue := Color("9fd4ff")
+			c.draw_colored_polygon(PackedVector2Array([Vector2(mx - 7.0, y - 20.0), Vector2(mx + 7.0, y - 20.0), Vector2(mx, y - 8.0)]), blue)
+			c.draw_line(Vector2(mx, y - 8.0), Vector2(mx, y + 10.0), blue, 2.0)
 	var q = _quest_spot()
 	if q != null:
 		var dq: Vector2 = (q as Vector2) - hp
@@ -2964,8 +3251,8 @@ func _draw_map() -> void:
 		return
 	if map_tex == null or _map_tex_key != str(engine.seed_used) + str(engine.W):
 		# Its own picture of the whole land (the old corner map's colours are sampled every 32 px, which covers
-		# only a corner of a land this size).
-		var iw := 360
+		# only a corner of a land this size). 480 px across since the land doubled and the map zooms (360 before).
+		var iw := 480
 		var ih: int = maxi(8, int(round(iw * float(engine.H) / float(engine.W))))
 		var img := Image.create(iw, ih, false, Image.FORMAT_RGBA8)
 		var stp: float = float(engine.W) / float(iw)
@@ -2974,40 +3261,72 @@ func _draw_map() -> void:
 				img.set_pixel(xx, yy, engine.terrain.map_color((Vector2(xx, yy) + Vector2(0.5, 0.5)) * stp))
 		map_tex = ImageTexture.create_from_image(img)
 		_map_tex_key = str(engine.seed_used) + str(engine.W)
-	var top := 64.0
 	var bot := 96.0 if engine.free else 54.0
-	var asp: float = float(engine.W) / float(engine.H)
-	var mh: float = size.y - top - bot
-	var mw: float = mh * asp
-	if mw > size.x - 60.0:
-		mw = size.x - 60.0
-		mh = mw / asp
-	var org := Vector2((size.x - mw) / 2.0, top + (size.y - top - bot - mh) / 2.0)
-	var sc: float = mw / float(engine.W)
-	c.draw_texture_rect(map_tex, Rect2(org, Vector2(mw, mh)), false, Color(0.8, 0.86, 0.9))
-	c.draw_rect(Rect2(org, Vector2(mw, mh)), Color(0.75, 0.82, 0.9, 0.1))   # a thin haze, as if seen from high up
+	var f := _map_frame()
+	var org: Vector2 = f[0]
+	var sc: float = f[1]
+	var area: Rect2 = f[2]
+	var land_r := Rect2(org, Vector2(engine.W, engine.H) * sc)
+	c.draw_texture_rect(map_tex, land_r, false, Color(0.8, 0.86, 0.9))
+	c.draw_rect(land_r, Color(0.75, 0.82, 0.9, 0.1))   # a thin haze, as if seen from high up
 	for rg in engine.regions:
 		if not bool(rg.open):
 			var rr: Rect2 = rg.rect
 			c.draw_rect(Rect2(org + rr.position * sc, rr.size * sc), Color(0.04, 0.05, 0.08, 0.5))
-	c.draw_rect(Rect2(org, Vector2(mw, mh)), Color(0.92, 0.88, 0.76, 0.55), false, 2.0)
-	c.draw_string(font, org + Vector2(mw - 24.0, 24.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.97, 0.88, 0.9))
-	var n_found := 0
+	c.draw_rect(land_r, Color(0.92, 0.88, 0.76, 0.55), false, 2.0)
+	# The great mountain's trail, once its foot or summit is known.
+	var tr_known := false
 	for pl in engine.places:
-		if not bool(pl.found):
+		if (str(pl.kind) == "trailhead" or str(pl.kind) == "peak") and bool(pl.seen):
+			tr_known = true
+	if tr_known and engine.terrain.peak_trail.size() > 1:
+		var line := PackedVector2Array()
+		for k in range(0, engine.terrain.peak_trail.size(), 3):
+			line.append(org + (engine.terrain.peak_trail[k] as Vector2) * sc)
+		c.draw_polyline(line, Color(0.95, 0.9, 0.78, 0.55), 1.5)
+	# Kept things (collectibles): a small dot where each was found.
+	for fd in engine.finds:
+		if bool(fd.got):
+			var fp: Vector2 = org + (fd.p as Vector2) * sc
+			if area.has_point(fp):
+				c.draw_rect(Rect2(fp - Vector2(2, 2), Vector2(4, 4)), Color(0.95, 0.92, 0.8, 0.8))
+	var n_found := 0
+	var n_seen := 0
+	var labels: Array = []
+	for pl in engine.places:
+		if bool(pl.found):
+			n_found += 1
+		if not bool(pl.seen):
 			continue
-		n_found += 1
+		n_seen += 1
 		var at: Vector2 = org + (pl.p as Vector2) * sc
-		_place_icon(c, str(pl.kind), at, 12.0, Color(0.02, 0.03, 0.05, 0.8))
-		_place_icon(c, str(pl.kind), at, 10.0, Color.WHITE)
-		var nm := _place_name(pl)
-		c.draw_string_outline(font, at + Vector2(-90.0, 26.0), nm, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, 5, Color(0.02, 0.04, 0.1, 0.85))
-		c.draw_string(font, at + Vector2(-90.0, 26.0), nm, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color(0.95, 0.93, 0.86))
+		if not area.grow(-4.0).has_point(at):
+			continue
+		var tier := str(pl.get("tier", "minor"))
+		var big: bool = tier == "major"
+		var rr2: float = (10.0 if big else 7.0) * clampf(0.85 + map_zoom * 0.08, 0.85, 1.3)
+		var col: Color = Color.WHITE if bool(pl.found) else Color(0.78, 0.8, 0.84, 0.85)
+		_place_icon(c, str(pl.kind), at, rr2 + 2.0, Color(0.02, 0.03, 0.05, 0.8))
+		_place_icon(c, str(pl.kind), at, rr2, col)
+		if big or map_zoom >= 2.4:
+			labels.append([at, _place_name(pl), big, col])
+	for lb in labels:
+		var fs: int = 13 if lb[2] else 11
+		c.draw_string_outline(font, (lb[0] as Vector2) + Vector2(-90.0, 24.0), lb[1], HORIZONTAL_ALIGNMENT_CENTER, 180, fs, 5, Color(0.02, 0.04, 0.1, 0.85))
+		c.draw_string(font, (lb[0] as Vector2) + Vector2(-90.0, 24.0), lb[1], HORIZONTAL_ALIGNMENT_CENTER, 180, fs, Color(0.95, 0.93, 0.86) if bool(lb[3] == Color.WHITE) else Color(0.8, 0.82, 0.86))
 	var q = _quest_spot()
 	if q != null:
 		var qa: Vector2 = org + (q as Vector2) * sc
 		var gold := Color("ffd24a")
 		c.draw_colored_polygon(PackedVector2Array([qa + Vector2(-8, -22), qa + Vector2(8, -22), qa + Vector2(0, -8)]), gold)
+	if engine.marker.x >= 0.0:
+		var ma: Vector2 = org + engine.marker * sc
+		var blue := Color("9fd4ff")
+		c.draw_line(ma, ma + Vector2(0, -26), Color(0.02, 0.04, 0.1, 0.9), 4.0)
+		c.draw_line(ma, ma + Vector2(0, -26), blue, 2.0)
+		c.draw_colored_polygon(PackedVector2Array([ma + Vector2(0, -26), ma + Vector2(16, -20), ma + Vector2(0, -14)]), blue)
+		c.draw_string_outline(font, ma + Vector2(-60, 18), tr("Your mark"), HORIZONTAL_ALIGNMENT_CENTER, 120, 12, 5, Color(0.02, 0.04, 0.1, 0.85))
+		c.draw_string(font, ma + Vector2(-60, 18), tr("Your mark"), HORIZONTAL_ALIGNMENT_CENTER, 120, 12, blue)
 	var hp: Vector2 = org + (engine.hero.p as Vector2) * sc
 	var hd := _heading()
 	var hf := Vector2(sin(hd), -cos(hd))
@@ -3015,6 +3334,14 @@ func _draw_map() -> void:
 	var arrow := PackedVector2Array([hp + hf * 13.0, hp - hf * 9.0 + hs * 9.0, hp - hf * 4.0, hp - hf * 9.0 - hs * 9.0])
 	c.draw_colored_polygon(arrow, Color("ffd24a"))
 	c.draw_polyline(arrow + PackedVector2Array([arrow[0]]), Color(0.05, 0.04, 0.02, 0.9), 1.5, true)
+	if joy_mode:
+		var mc: Vector2 = area.get_center()
+		c.draw_line(mc + Vector2(-10, 0), mc + Vector2(10, 0), Color(1, 1, 1, 0.7), 1.5)
+		c.draw_line(mc + Vector2(0, -10), mc + Vector2(0, 10), Color(1, 1, 1, 0.7), 1.5)
+	# Top and bottom bands cover what a zoomed map draws past its frame.
+	c.draw_rect(Rect2(0, 0, size.x, area.position.y), Color(0.02, 0.03, 0.05, 1.0))
+	c.draw_rect(Rect2(0, area.end.y, size.x, size.y - area.end.y), Color(0.02, 0.03, 0.05, 1.0))
+	c.draw_string(font, Vector2(area.end.x - 34.0, area.position.y + 24.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.97, 0.88, 0.9))
 	var title: String = tr(engine.mission.title)
 	if engine.free:
 		title += "  ·  " + tr("Day %d") % engine.day_n + ("  ☾" if engine.is_night() else "")
@@ -3030,11 +3357,24 @@ func _draw_map() -> void:
 			c.draw_rect(Rect2(sx + cw * 0.2, sy + 7.0, cw * 0.6 * engine.skill_part(sid), 3.0), Color("ffd24a"))
 	c.draw_string(font, Vector2(0, 42.0), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(0.96, 0.93, 0.86))
 	c.draw_line(Vector2(0, size.y - bot + 8.0), Vector2(size.x, size.y - bot + 8.0), Color(0.92, 0.88, 0.76, 0.35), 1.0)
+	# Map buttons, top right: zoom out, zoom in, back to the wolf, close.
+	_map_btns.clear()
+	var bx: float = size.x - 24.0
+	for bd in [["close", "✕"], ["in", "+"], ["out", "−"], ["me", "◎"]]:
+		var r := Rect2(bx - 52.0, 8.0, 48.0, 46.0)
+		_map_btns[bd[0]] = r
+		c.draw_rect(r, Color(0.12, 0.14, 0.18, 0.9))
+		c.draw_rect(r, Color(0.92, 0.88, 0.76, 0.5), false, 1.5)
+		c.draw_string(font, r.position + Vector2(0, 32), str(bd[1]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, Color(0.96, 0.93, 0.86))
+		bx -= 56.0
 	var foot: String = tr("Places found: %d / %d") % [n_found, engine.places.size()]
+	if n_seen > n_found:
+		foot += "  " + tr("(%d more on the map)") % (n_seen - n_found)
 	if engine.finds.size() > 0:
 		foot += "     " + tr("Things found: %d / %d") % [engine.finds_got(), engine.finds.size()]
 	c.draw_string(font, Vector2(30.0, size.y - 18.0), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.87, 0.78))
-	c.draw_string(font, Vector2(0, size.y - 18.0), tr("M or tap: close"), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 30.0, 16, Color(0.9, 0.87, 0.78))
+	var help: String = tr("Drag to move, +/− to zoom. Tap: set your mark (tap it again to clear it).") if not joy_mode else tr("Left stick moves, RB / LB zoom, A sets your mark, B closes.")
+	c.draw_string(font, Vector2(0, size.y - 40.0 if engine.free else size.y - 36.0), help, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color(0.9, 0.87, 0.78, 0.8))
 
 ## The open world's own marks: the pass of a closed region, fish rising in a pool, and what to do beside Sable.
 func _draw_world_marks(c: CanvasItem) -> void:
@@ -3065,6 +3405,22 @@ func _draw_world_marks(c: CanvasItem) -> void:
 		if (fs.p as Vector2).distance_to(engine.hero.p) < 600.0:
 			c.draw_string_outline(font, fp + Vector2(-80, -22), tr("Fish"), HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 6, Color(0.02, 0.04, 0.1, 0.85))
 			c.draw_string(font, fp + Vector2(-80, -22), tr("Fish"), HORIZONTAL_ALIGNMENT_CENTER, 160, 15, Color(0.82, 0.94, 1.0))
+	# The big land's places (2026-12-16): under Sense the nose finds what the eyes miss, a faint ring over a hidden
+	# encounter or secret near by; beside a rare plant, how to eat it.
+	var fk: float = _focus()
+	for pl in engine.places:
+		var kd := str(pl.kind)
+		if fk > 0.25 and (kd == "encounter" or kd == "secret") and not bool(pl.found) and (pl.p as Vector2).distance_to(engine.hero.p) < 2600.0:
+			var sp2: Vector2 = world.screen_xy(pl.p, 0.4)
+			if sp2.x > -9000.0 and whole.has_point(sp2):
+				var ph2: float = fposmod(engine.time * 0.5, 1.0)
+				c.draw_arc(sp2, 10.0 + 26.0 * ph2, 0.0, TAU, 20, Color(PLACE_COL[kd], fk * 0.7 * (1.0 - ph2)), 2.0, true)
+		elif kd == "plant" and not bool(pl.used) and (pl.p as Vector2).distance_to(engine.hero.p) < engine.PLANT_R:
+			var sp3: Vector2 = world.screen_xy(pl.p, 1.0)
+			if sp3.x > -9000.0 and whole.has_point(sp3):
+				var lab3: String = tr("Bite: eat the %s") % tr(str(pl.name))
+				c.draw_string_outline(font, sp3 + Vector2(-130, -18), lab3, HORIZONTAL_ALIGNMENT_CENTER, 260, 16, 6, Color(0.02, 0.04, 0.1, 0.85))
+				c.draw_string(font, sp3 + Vector2(-130, -18), lab3, HORIZONTAL_ALIGNMENT_CENTER, 260, 16, Color(0.8, 1.0, 0.7))
 	_draw_wild_marks(c, whole)
 	if engine.sable_near() and not wheel_open:
 		var say: String = tr("Howl to ask Sable what to do next.") if world_n < Data.WORLD_TASKS.size() else tr("Sable has no more tasks for now. The land is yours to roam.")

@@ -55,11 +55,11 @@ const TIPS := [
 	"Gamepad: left stick moves, right stick turns the camera, A Bite, B or RT Sprint, X Sense, Y Howl, LB Sneak, View the map, Start pause.",
 ]
 const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played",
-	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased"]
+	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found"]
 # "Quick missions won" joined this list 2026-12-16: Quick Mission has no Landing line, so its 220 tier points were
 # out of reach; they went to the collectables and dangers below (owner: "adjust them so they add up to 1000").
 const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Quick missions won",
-	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased"]
+	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_prey", "icon": "🦌", "title": "First Catch", "key": "Prey caught", "at": 1, "xp": 5},

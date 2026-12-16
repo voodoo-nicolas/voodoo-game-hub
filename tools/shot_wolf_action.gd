@@ -111,6 +111,22 @@ func _run() -> void:
 				stare = game.engine.finds[0].p
 				at = stare + Vector2(300, 190)
 				game.engine.sense_t = 3.0
+			# 2026-12-16 (third round, the big land): "@poi_<kind>" (landmark, lookout, oldden, spring, plant, hcamp,
+			# border, cave, trailhead...) looks at the first place of that kind; "@mountain" at Skyfang from its foot;
+			# "@peak" from the summit, looking south over the land; "@map" / "@mapzoom" the map half walked, a mark set.
+			if parts[3].begins_with("poi_"):
+				for pl in game.engine.places:
+					if str(pl.kind) == parts[3].substr(4):
+						stare = pl.p
+						at = game.engine.terrain.dry_spot(pl.p + Vector2(500, 750))
+						break
+			if parts[3] == "mountain" and game.engine.terrain.peak.x >= 0.0:
+				var tp: Vector2 = game.engine.terrain.peak
+				stare = tp
+				at = game.engine.terrain.dry_spot(tp + Vector2(0.55, 0.85).normalized() * game.engine.terrain.peak_r * 1.7)
+			if parts[3] == "peak" and game.engine.terrain.peak.x >= 0.0:
+				at = game.engine.terrain.peak + Vector2(0, 160)
+				stare = at + Vector2(1500, 9000)
 			# 2026-12-16 (second round): "@site_farm" / "@site_cabin" / "@site_mill" / "@site_camp" / "@site_tower" /
 			# "@site_bridge" / "@site_pasture"; "@bear" (standing up); "@hunter"; "@dog"; "@steppe"; "@thing" (one lying
 			# out); "@denfull" (all eight home); "@sheep" / "@cow" / "@boar" / "@muskox" / "@caribou" / "@chicken".
@@ -246,11 +262,18 @@ func _run() -> void:
 				game._howl()
 				await _wait(6)
 			# "@wheel": the command wheel open; "@win" / "@lose": the result card (last frame).
-			if parts.size() > 3 and parts[3] == "map" and q == 2 and not game.map_open:
-				for pl in game.engine.places:   # as if half the land had been walked
-					if not str(pl.id).begins_with("rival"):
-						pl.found = true
+			if parts.size() > 3 and (parts[3] == "map" or parts[3] == "mapzoom") and q == 2 and not game.map_open:
+				var k_pl := 0
+				for pl in game.engine.places:   # as if half the land had been walked (2026-12-16: half found, a third more shown)
+					k_pl += 1
+					if not str(pl.id).begins_with("rival") and not bool(pl.get("hidden", false)):
+						pl.found = k_pl % 2 == 0
+						pl.seen = k_pl % 3 != 0
+				game.engine.marker = game.engine.hero.p + Vector2(9000, -6000)
 				game._toggle_map()
+				if parts[3] == "mapzoom":
+					game.map_zoom = 3.0
+					game._map_dirty = true
 			# "@night" / "@dusk": the open world's clock set to that hour; "@skill": the line a grown skill shows.
 			if parts.size() > 3 and parts[3] == "night":
 				game.engine.clock = 0.8

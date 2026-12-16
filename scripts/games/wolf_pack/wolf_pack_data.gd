@@ -177,7 +177,9 @@ const MAPS := {
 	# "grow": the whole land and every spot in it, this much bigger again (owner 2026-12-14: "make the map 25%
 	# bigger"); the engine multiplies it into its stretch, so the numbers below stay as they were.
 	# w 8192 / h 7168 until 2026-12-16 (second round): the Greymane Steppe (east, 3584) and Millbrook (south, 2560) added.
-	"home": {"name": "Stonewater", "w": 11776, "h": 9728, "seed": 77, "type": "hills", "grow": 1.25, "north": 2560,
+	# "grow" 1.25 until 2026-12-16 (third round, owner: "the map needs to be DOUBLE the size. MUCH MUCH BIGGER... really
+	# stretch out the map"): 2.5, twice as wide and twice as long (four times the land); everything spreads out with it.
+	"home": {"name": "Stonewater", "w": 11776, "h": 9728, "seed": 77, "type": "hills", "grow": 2.5, "north": 2560, "poi": true,
 		"east": 3584, "south": 2560,
 		"den": Vector2(5200, 5060), "landmark": Vector2(4600, 4460),
 		"herds": [{"at": Vector2(6800, 4060), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(5600, 5510), "n": 3, "sp": "rabbit", "weak": 1},
@@ -187,8 +189,8 @@ const MAPS := {
 			{"at": Vector2(800, 4860), "n": 4, "sp": "bison", "weak": 1}, {"at": Vector2(2200, 5560), "n": 3, "sp": "rabbit", "weak": 1},
 			# The North and the extras (2026-12-16; new herds go last so a saved world's animals keep their ids).
 			{"at": Vector2(6000, 1400), "n": 5, "sp": "elk", "weak": 2}, {"at": Vector2(4500, 1800), "n": 4, "sp": "hare", "weak": 1},
-			{"at": Vector2(6600, 900), "n": 3, "sp": "hare", "weak": 1}, {"at": Vector2(2600, 1500), "n": 3, "sp": "hare", "weak": 1},
-			{"at": Vector2(5600, 2000), "n": 3, "sp": "grouse", "weak": 1}, {"at": Vector2(3000, 900), "n": 3, "sp": "grouse", "weak": 1},
+			{"at": Vector2(6600, 900), "n": 3, "sp": "hare", "weak": 1}, {"at": Vector2(3000, 2050), "n": 3, "sp": "hare", "weak": 1},
+			{"at": Vector2(5600, 2000), "n": 3, "sp": "grouse", "weak": 1}, {"at": Vector2(3250, 800), "n": 3, "sp": "grouse", "weak": 1},
 			{"at": Vector2(6600, 6400), "n": 3, "sp": "grouse", "weak": 1}, {"at": Vector2(3800, 5000), "n": 3, "sp": "grouse", "weak": 1},
 			{"at": Vector2(1600, 6300), "n": 3, "sp": "grouse", "weak": 1},
 			# 2026-12-16 (second round): every land its own animals. Westwood: wild boar. The Greymane Steppe: caribou,
@@ -218,7 +220,12 @@ const MAPS := {
 		# the old land, a wall of peaks along the old edge with one pass (pass_x, a fraction of the width), a snowy
 		# upland behind it. `trail` = the way from the pass to the cave; `flat` = level ground (the cave, a meadow).
 		"north_land": {"pass_x": 0.62, "trail": [Vector2(5080, 2700), Vector2(5080, 2150), Vector2(4300, 1500), Vector2(3600, 1100)],
-			"flat": [Vector2(3600, 1100), Vector2(5900, 1350)]},
+			"flat": [Vector2(3600, 1100), Vector2(5900, 1350)],
+			# Skyfang, the great mountain (2026-12-16, owner: "in the north... a HUGE mountain, that takes a while to climb,
+			# and offers a good view of the world"): centre c, foot radius r (a Vector2 so the stretch scales it), height h
+			# in height units (16 m each: ~150 m over the upland), its trail's foot turn0 of a turn round from the east.
+			"peak": {"c": Vector2(1900, 1150), "r": Vector2(950, 950), "top": 8.5, "turn0": 0.1},
+			"trail_peak": [Vector2(3600, 1100), Vector2(3150, 1500), Vector2(2760, 1760)]},
 		# The Greymane Steppe (2026-12-16): a wall of hills along the old east edge with one gap (pass_y = a fraction of
 		# the old land's height), open windy grassland behind it, snowy peaks in its north. Few trees: no cover.
 		"east_land": {"pass_y": 0.45, "flat": [Vector2(10000, 5200), Vector2(11200, 3800)],
@@ -283,7 +290,7 @@ const MAPS := {
 			{"id": "f8", "kind": "antler", "name": "Frozen Antler", "at": Vector2(5900, 1100)},
 			{"id": "f9", "kind": "skull", "name": "Ancient Wolf Skull", "at": Vector2(3300, 1350)},
 			{"id": "f10", "kind": "feather", "name": "Eagle Feather", "at": Vector2(7200, 700)},
-			{"id": "f11", "kind": "bone", "name": "Mammoth Tusk", "at": Vector2(2400, 650)},
+			{"id": "f11", "kind": "bone", "name": "Mammoth Tusk", "at": Vector2(3300, 600)},
 			{"id": "f12", "kind": "bone", "name": "Wolf Tooth", "at": Vector2(5200, 2150)},
 			# 2026-12-16 (second round): the steppe and Millbrook.
 			{"id": "f13", "kind": "antler", "name": "Caribou Antler", "at": Vector2(10300, 3500)},

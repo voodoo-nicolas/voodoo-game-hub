@@ -26,6 +26,22 @@ const CELL_M := 32.0           # scenery cell, metres
 const VIS_FAR := 110.0         # trees and big rocks further than this are not drawn (fog hides the edge)
 const VIS_NEAR := 38.0         # ground cover
 # const VIS_END := 62.0        # (before 2026-12-13: one range for everything)
+## Display settings (owner 2026-12-16: "in the display section of options, a way to adjust the graphics to improve
+## game quality / not lose FPS (like lowering view distance)"). Quality: [name, ground cover range m, share of grass and
+## flowers drawn, shadows (0 off, 1 near, 2 far), 3D render scale]. View distance: [name, trees and rocks m, camera m].
+const QUALITY := [["Low quality", 24.0, 0.45, 0, 0.75], ["Medium quality", 38.0, 1.0, 1, 1.0], ["High quality", 55.0, 1.0, 2, 1.0]]
+const VIEW_DIST := [["Near", 75.0, 320.0], ["Medium", 110.0, 450.0], ["Far", 160.0, 650.0], ["Very far", 230.0, 950.0]]
+var gfx_q := 1
+var view_d := 1
+var vis_far := VIS_FAR
+var vis_near := VIS_NEAR
+var cover_k := 1.0
+var _cam_far := 450.0
+var _alt_k := 1.0               # high on the mountain the haze thins and the camera sees further (_altitude)
+var fog_b := 45.0                # the haze as the view distance and the height make it (m); the weather starts from it
+var fog_e := 130.0
+const ALT_FAR := 6.0            # at the summit the camera sees this many times further (2.6 at first: still a whiteout)
+var _cell_props := {}           # Vector2i scenery cell -> [[model, map point, height m, turn]] built with that cell
 const RIM_M := 150.0           # how far the backdrop hills reach past the map edge
 const CARCASS_S := 30.0        # a dead animal stays this long
 const OFF_SCREEN := Vector2(-20000, -20000)   # screen_xy() for a point the camera cannot see
@@ -237,7 +253,7 @@ var _mats := {}                # material key -> Material
 var _noise_tex: ImageTexture
 var _nrm_tex: ImageTexture
 var _bump: FastNoiseLite
-var _wl := PackedFloat32Array()   # water surface height per terrain mesh corner (-INF = dry)
+var _wl := PackedFloat32Array()   # (not filled since 2026-12-16: water levels are kept per corner in _wlc)
 var _wnx := 0
 var _wny := 0
 var wolves: Array = []         # Node3D per pack wolf, then the hero, then rivals
@@ -306,12 +322,63 @@ func setup(g) -> void:
 	cam.far = 420.0
 	add_child(cam)
 	cam.current = true
+	set_gfx(int(g.gfx_q) if "gfx_q" in g else 1, int(g.view_d) if "view_d" in g else 1)
 	air = Air.new()
 	add_child(air)
 	air.setup(self)
 	wild3d = Wild3D.new()
 	add_child(wild3d)
 	wild3d.setup(self)
+
+## Applies the Display settings (picked in ⚙ Options). The plants near the wolf are built again when they change.
+func set_gfx(q: int, vd: int) -> void:
+	q = clampi(q, 0, QUALITY.size() - 1)
+	vd = clampi(vd, 0, VIEW_DIST.size() - 1)
+	var changed: bool = q != gfx_q or vd != view_d
+	gfx_q = q
+	view_d = vd
+	var qq: Array = QUALITY[q]
+	var vv: Array = VIEW_DIST[vd]
+	vis_far = float(vv[1])
+	vis_near = float(qq[1])
+	cover_k = float(qq[2])
+	_cam_far = float(vv[2])
+	cam.far = _cam_far * _alt_k
+	sun.shadow_enabled = int(qq[3]) > 0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(qq[3]) > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 90.0 if int(qq[3]) > 1 else 60.0
+	if is_inside_tree():
+		get_viewport().scaling_3d_scale = float(qq[4])
+	if changed and is_instance_valid(land) and game.engine.terrain != null:
+		_restream()
+	_fog()
+
+## Haze: the sky's own begin / end, pushed out with the view distance and with height (the mountain's view).
+func _fog() -> void:
+	if sky_v.is_empty():
+		return
+	var fk: float = vis_far / VIS_FAR
+	# High up the haze opens to (nearly) the far clip, so from the summit the whole land lies below, blue with distance.
+	var a: float = high()
+	fog_b = lerpf(float(sky_v.fog0) * fk, 140.0, a)
+	fog_e = lerpf(float(sky_v.fog1) * fk, cam.far * 0.97 if cam else float(sky_v.fog1) * fk, a)
+	env.fog_depth_begin = fog_b
+	env.fog_depth_end = fog_e
+
+## 0 down in the land .. 1 at the summit: how far the high clear air has opened (the weather uses it too).
+func high() -> float:
+	return (_alt_k - 1.0) / (ALT_FAR - 1.0)
+
+## High up (the Snowpeaks' great mountain, 2026-12-16) the air is clear: the haze moves out and the camera sees
+## further, up to ALT_FAR (6x) at the top, the haze out to the far clip. Eased, so the view opens as the wolf climbs.
+func _altitude(delta: float) -> void:
+	var h: float = ground_y(game.engine.hero.p)
+	var want: float = lerpf(1.0, ALT_FAR, smoothstep(40.0, 115.0, h))
+	if absf(want - _alt_k) < 0.005:
+		return
+	_alt_k = move_toward(_alt_k, want, delta * 2.5)
+	cam.far = _cam_far * _alt_k
+	_fog()
 
 # ---------- building a map ----------
 
@@ -341,9 +408,12 @@ func rebuild() -> void:
 	_build_rim(t)
 	_build_water(t)
 	_build_mud()
-	_build_scenery(t)
 	_build_places(t)
+	_build_poi(t)
+	_build_scenery(t)
 	_build_extras(t)
+	_streamed_at = game.engine.hero.p
+	_stream(true)
 	wild3d.rebuild(t)
 	_spawn_foxes(t)
 	air.rebuild(look)
@@ -438,6 +508,7 @@ func _apply_sky(v: Dictionary) -> void:
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = v.fog0
 	env.fog_depth_end = v.fog1
+	_fog()   # the Display setting's view distance and the height move it out
 	env.fog_density = 1.0
 	sun.light_color = v.sun_c
 	sun.light_energy = v.energy
@@ -555,29 +626,237 @@ func _grid_mesh(nx: int, ny: int, x0: int, y0: int, x1: int, y1: int, hs: Packed
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return mesh
 
-## The ground: chunks of one height grid (so what is behind the camera is not drawn), one shader.
+## The ground (2026-12-16, the big land; owner: "the map needs to be DOUBLE the size... perhaps breaking it up into 5
+## parts, that load individually"). Not five parts with a load between them: the land is cut into squares that load
+## on their own, round the wolf, as it runs (`_stream`). The whole land is there once as a coarse mesh (a corner
+## every COARSE grid steps: the far view, the view from the mountain); the full-detail ground, water and plants are
+## built only in the squares near the wolf and dropped behind it. A full-detail square hides the coarse one under it
+## (and hangs a short skirt round its edge, so no crack shows against its coarse neighbours).
 var _ground_mat: ShaderMaterial
-var _hs := PackedFloat32Array()
+var _water_mat: ShaderMaterial
+const COARSE := 4                 # the coarse ground: one corner every COARSE fine grid steps (6 m)
+const SKIRT := 1.5                # m: the full-detail square's edge hangs this far down
+var _coarse := {}                 # Vector2i square -> MeshInstance3D (coarse ground)
+var _coarse_w := {}               # Vector2i square -> MeshInstance3D (coarse water)
+var _fine := {}                   # Vector2i square -> [ground MeshInstance3D, water MeshInstance3D or null]
+var _cells := {}                  # Vector2i scenery cell (CELL_M) -> Node3D with its plants and rocks
+var _stream_t := 0.0
+var _stream_busy := false         # squares still waiting to be built (stream again next frame)
+
+## Ground height (m) at a corner of the fine grid.
+func _gh(x: int, y: int) -> float:
+	var t = game.engine.terrain
+	return ground_y(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
+
+## The corners from a to b every `step` (b always included).
+static func _steps(a: int, b: int, step: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var v := a
+	while v < b:
+		out.append(v)
+		v += step
+	out.append(b)
+	return out
+
 func _build_ground(t) -> void:
-	var nx := int(ceil(t.world.x / STEP)) + 1
-	var ny := int(ceil(t.world.y / STEP)) + 1
-	_hs = PackedFloat32Array()
-	_hs.resize(nx * ny)
-	for y in ny:
-		for x in nx:
-			_hs[y * nx + x] = ground_y(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
-	_wnx = nx
-	_wny = ny
+	_wnx = int(ceil(t.world.x / STEP)) + 1
+	_wny = int(ceil(t.world.y / STEP)) + 1
+	_wlc.clear()
+	_coarse.clear()
+	_coarse_w.clear()
+	_fine.clear()
+	_cells.clear()
 	_ground_mat = _ground_material(t)
-	for cy in range(0, ny - 1, TCHUNK):
-		for cx in range(0, nx - 1, TCHUNK):
-			var mesh := _grid_mesh(nx, ny, cx, cy, mini(cx + TCHUNK, nx - 1), mini(cy + TCHUNK, ny - 1), _hs, Vector2.ZERO, STEP * S)
-			if mesh == null:
+	_water_mat = null
+	for cy in range(0, _wny - 1, TCHUNK):
+		for cx in range(0, _wnx - 1, TCHUNK):
+			var c := Vector2i(cx / TCHUNK, cy / TCHUNK)
+			var x1 := mini(cx + TCHUNK, _wnx - 1)
+			var y1 := mini(cy + TCHUNK, _wny - 1)
+			var mesh := _chunk_mesh(cx, cy, x1, y1, COARSE, 0.0)
+			if mesh != null:
+				var mi := MeshInstance3D.new()
+				mi.mesh = mesh
+				mi.material_override = _ground_mat
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				land.add_child(mi)
+				_coarse[c] = mi
+			var wm := _water_mesh(cx, cy, x1, y1, COARSE)
+			if wm != null:
+				_coarse_w[c] = _water_node(wm)
+
+## One square of ground from fine grid corner (x0, y0) to (x1, y1), a corner every `step`; smooth normals from
+## the neighbours (a ring of heights round the square, so squares meet without a seam in the light).
+func _chunk_mesh(x0: int, y0: int, x1: int, y1: int, step: int, skirt: float) -> ArrayMesh:
+	var xs := _steps(x0, x1, step)
+	var ys := _steps(y0, y1, step)
+	var w := xs.size()
+	var hn := ys.size()
+	if w < 2 or hn < 2:
+		return null
+	var rx := PackedInt32Array([maxi(xs[0] - step, 0)])
+	rx.append_array(xs)
+	rx.append(mini(xs[w - 1] + step, _wnx - 1))
+	var ry := PackedInt32Array([maxi(ys[0] - step, 0)])
+	ry.append_array(ys)
+	ry.append(mini(ys[hn - 1] + step, _wny - 1))
+	var rw := w + 2
+	var hs := PackedFloat32Array()
+	hs.resize(rw * (hn + 2))
+	for j in hn + 2:
+		for i in rw:
+			hs[j * rw + i] = _gh(rx[i], ry[j])
+	var sm := STEP * S
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	verts.resize(w * hn)
+	norms.resize(w * hn)
+	for j in hn:
+		for i in w:
+			var k := (j + 1) * rw + i + 1
+			verts[j * w + i] = Vector3(xs[i] * sm, hs[k], ys[j] * sm)
+			var dxm: float = maxf(float(rx[i + 2] - rx[i]) * sm, 0.01)
+			var dym: float = maxf(float(ry[j + 2] - ry[j]) * sm, 0.01)
+			norms[j * w + i] = Vector3((hs[k - 1] - hs[k + 1]) / dxm, 1.0, (hs[k - rw] - hs[k + rw]) / dym).normalized()
+	var idx := PackedInt32Array()
+	for j in hn - 1:
+		for i in w - 1:
+			var a := j * w + i
+			idx.append_array(PackedInt32Array([a, a + 1, a + w, a + 1, a + w + 1, a + w]))
+	if skirt > 0.0:
+		# The edge, walked round once; each edge corner gets a twin hung `skirt` m lower, joined both ways round.
+		var ring := PackedInt32Array()
+		for i in w:
+			ring.append(i)
+		for j in range(1, hn):
+			ring.append(j * w + w - 1)
+		for i in range(w - 2, -1, -1):
+			ring.append((hn - 1) * w + i)
+		for j in range(hn - 2, 0, -1):
+			ring.append(j * w)
+		var base := verts.size()
+		for r in ring:
+			verts.append(verts[r] - Vector3(0, skirt, 0))
+			norms.append(norms[r])
+		var rn := ring.size()
+		for q in rn:
+			var a: int = ring[q]
+			var b: int = ring[(q + 1) % rn]
+			var a2: int = base + q
+			var b2: int = base + (q + 1) % rn
+			idx.append_array(PackedInt32Array([a, b, a2, b, b2, a2, a, a2, b, b, a2, b2]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+## Builds the full-detail ground and water of one square and hides the coarse square under it.
+func _fine_chunk(c: Vector2i) -> void:
+	var cx := c.x * TCHUNK
+	var cy := c.y * TCHUNK
+	var x1 := mini(cx + TCHUNK, _wnx - 1)
+	var y1 := mini(cy + TCHUNK, _wny - 1)
+	var g: MeshInstance3D = null
+	var mesh := _chunk_mesh(cx, cy, x1, y1, 1, SKIRT)
+	if mesh != null:
+		g = MeshInstance3D.new()
+		g.mesh = mesh
+		g.material_override = _ground_mat
+		land.add_child(g)
+	var wn: MeshInstance3D = null
+	var wm := _water_mesh(cx, cy, x1, y1, 1)
+	if wm != null:
+		wn = _water_node(wm)
+	_fine[c] = [g, wn]
+	if _coarse.has(c):
+		(_coarse[c] as Node3D).visible = false
+	if _coarse_w.has(c):
+		(_coarse_w[c] as Node3D).visible = false
+
+func _drop_fine(c: Vector2i) -> void:
+	for n in _fine[c]:
+		if n != null:
+			n.queue_free()
+	_fine.erase(c)
+	if _coarse.has(c):
+		(_coarse[c] as Node3D).visible = true
+	if _coarse_w.has(c):
+		(_coarse_w[c] as Node3D).visible = true
+
+## What is near the wolf gets built, what is far behind is dropped. `force`: build everything needed now (a new
+## world, a jump across the map, new display settings); otherwise ~5 ms of building a frame, nearest first.
+func _stream(force: bool) -> void:
+	var t = game.engine.terrain
+	if t == null or not is_instance_valid(land):
+		return
+	var hm: Vector2 = (game.engine.hero.p as Vector2) * S
+	var chunk_m: float = TCHUNK * STEP * S
+	var rf: float = clampf(vis_far * 0.8, 60.0, 150.0)
+	var rc: float = vis_far + CELL_M * 0.75
+	for c in _fine.keys():
+		if Rect2(Vector2(c) * chunk_m, Vector2(chunk_m, chunk_m)).get_center().distance_to(hm) > rf + chunk_m + 30.0:
+			_drop_fine(c)
+	for c in _cells.keys():
+		if Rect2(Vector2(c) * CELL_M, Vector2(CELL_M, CELL_M)).get_center().distance_to(hm) > rc + CELL_M + 30.0:
+			(_cells[c] as Node3D).queue_free()
+			_cells.erase(c)
+	var want: Array = []
+	var wm: Vector2 = t.world * S
+	var a := Vector2i(floori((hm.x - rf) / chunk_m), floori((hm.y - rf) / chunk_m))
+	var b := Vector2i(floori((hm.x + rf) / chunk_m), floori((hm.y + rf) / chunk_m))
+	for cy in range(maxi(a.y, 0), b.y + 1):
+		for cx in range(maxi(a.x, 0), b.x + 1):
+			var c := Vector2i(cx, cy)
+			if _fine.has(c) or cx * TCHUNK >= _wnx - 1 or cy * TCHUNK >= _wny - 1:
 				continue
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.material_override = _ground_mat
-			land.add_child(mi)
+			var r := Rect2(Vector2(c) * chunk_m, Vector2(chunk_m, chunk_m))
+			var d: float = hm.distance_to(hm.clamp(r.position, r.end))
+			if d <= rf:
+				want.append([d, 0, c])
+	a = Vector2i(floori((hm.x - rc) / CELL_M), floori((hm.y - rc) / CELL_M))
+	b = Vector2i(floori((hm.x + rc) / CELL_M), floori((hm.y + rc) / CELL_M))
+	for cy in range(maxi(a.y, 0), b.y + 1):
+		for cx in range(maxi(a.x, 0), b.x + 1):
+			var c := Vector2i(cx, cy)
+			if _cells.has(c) or cx * CELL_M >= wm.x or cy * CELL_M >= wm.y:
+				continue
+			var r := Rect2(Vector2(c) * CELL_M, Vector2(CELL_M, CELL_M))
+			var d: float = hm.distance_to(hm.clamp(r.position, r.end))
+			if d <= rc:
+				want.append([d, 1, c])
+	want.sort_custom(func(p, q): return p[0] < q[0])
+	var t0 := Time.get_ticks_usec()
+	_stream_busy = false
+	for wv in want:
+		if not force and Time.get_ticks_usec() - t0 > 5000:
+			_stream_busy = true
+			break
+		if int(wv[1]) == 0:
+			_fine_chunk(wv[2])
+		else:
+			_build_cell(wv[2])
+
+## Drops every full-detail square and plant cell and builds them again (display settings changed).
+func _restream() -> void:
+	for c in _fine.keys():
+		_drop_fine(c)
+	for c in _cells.keys():
+		(_cells[c] as Node3D).queue_free()
+	_cells.clear()
+	_stream(true)
+
+func _tick_stream(delta: float) -> void:
+	_stream_t -= delta
+	if _stream_busy or _stream_t <= 0.0:
+		_stream_t = 0.25
+		var far: bool = (game.engine.hero.p as Vector2).distance_to(_streamed_at) > 3840.0   # 60 m at once: a jump (a load, a test)
+		_streamed_at = game.engine.hero.p
+		_stream(far)
+var _streamed_at := Vector2(-1e9, -1e9)
 
 ## Hills beyond the map edge, so the land does not end in sky: the edge's own height, rising outwards.
 func _build_rim(t) -> void:
@@ -616,71 +895,92 @@ func _build_rim(t) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	land.add_child(mi)
 
-## Water: one sheet over every wet corner of the ground grid. A wet corner's surface sits just above
-## its bed; dry corners next to water take their wet neighbours' level, so the sheet has no steps.
-func _build_water(t) -> void:
-	var nx := _wnx
-	var ny := _wny
-	var wet := PackedFloat32Array()
-	wet.resize(nx * ny)
-	_wl = PackedFloat32Array()
-	_wl.resize(nx * ny)
-	_wl.fill(-INF)
-	if t.frozen:
-		return
-	var any := false
-	for y in ny:
-		for x in nx:
-			var i := y * nx + x
-			var w: float = t.water_at(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
-			wet[i] = w
-			if w > 0.1:
-				_wl[i] = _hs[i] + 0.34
-				any = true
-	if not any:
-		return
-	var lvl := _wl.duplicate()
-	for y in ny:
-		for x in nx:
-			var i := y * nx + x
-			if _wl[i] > -INF:
-				continue
+## Water (2026-12-16: by square, like the ground). A wet corner's surface sits just above its bed; a dry corner next
+## to water takes its wet neighbours' level, so the sheet has no steps. Levels are worked out when first asked for
+## and kept (`_wlc`), so the coarse sheet, the full-detail squares and water_y() all agree.
+var _wlc := {}                    # fine corner index -> water level (m), -INF = none
+
+func _wet(x: int, y: int) -> float:
+	var t = game.engine.terrain
+	return t.water_at(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
+
+func _wlevel(x: int, y: int) -> float:
+	x = clampi(x, 0, _wnx - 1)
+	y = clampi(y, 0, _wny - 1)
+	var i := y * _wnx + x
+	if _wlc.has(i):
+		return _wlc[i]
+	if _wlc.size() > 400000:
+		_wlc.clear()   # a long run across the land: start the store again rather than grow it for ever
+	var v := -INF
+	if not game.engine.terrain.frozen:
+		if _wet(x, y) > 0.1:
+			v = _gh(x, y) + 0.34
+		else:
 			var sum := 0.0
 			var n := 0
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
 					var qx := x + dx
 					var qy := y + dy
-					if qx >= 0 and qy >= 0 and qx < nx and qy < ny and _wl[qy * nx + qx] > -INF:
-						sum += _wl[qy * nx + qx]
+					if (dx != 0 or dy != 0) and qx >= 0 and qy >= 0 and qx < _wnx and qy < _wny and _wet(qx, qy) > 0.1:
+						sum += _gh(qx, qy) + 0.34
 						n += 1
 			if n > 0:
-				lvl[i] = sum / n
+				v = sum / n
+	_wlc[i] = v
+	return v
+
+## The water of one square (corners every `step`), or null when it has none.
+func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
+	if game.engine.terrain.frozen:
+		return null
+	var xs := _steps(x0, x1, step)
+	var ys := _steps(y0, y1, step)
+	var w := xs.size()
+	var hn := ys.size()
+	var wet := PackedFloat32Array()
+	wet.resize(w * hn)
+	var any := false
+	for j in hn:
+		for i in w:
+			var v := _wet(xs[i], ys[j])
+			wet[j * w + i] = v
+			any = any or v > 0.1
+	if not any:
+		return null
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var norms := PackedVector3Array()
 	var tans := PackedFloat32Array()
 	var sm := STEP * S
-	for y in ny - 1:
-		for x in nx - 1:
-			var ids := [y * nx + x, y * nx + x + 1, (y + 1) * nx + x + 1, (y + 1) * nx + x]
-			var ok := true
+	for j in hn - 1:
+		for i in w - 1:
+			var ids := [j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i]
 			var mx := 0.0
 			for k in ids:
-				if lvl[k] == -INF:
-					ok = false
 				mx = maxf(mx, wet[k])
-			if not ok or mx <= 0.1:
+			if mx <= 0.1:
 				continue
-			var q := [Vector2(x, y), Vector2(x + 1, y), Vector2(x + 1, y + 1), Vector2(x, y + 1)]
-			for j in [0, 1, 2, 0, 2, 3]:
-				verts.append(Vector3(q[j].x * sm, lvl[ids[j]], q[j].y * sm))
-				cols.append(Color(1, 1, 1, clampf(wet[ids[j]], 0.0, 1.0) if wet[ids[j]] > 0.1 else 0.0))
+			var q := [Vector2i(xs[i], ys[j]), Vector2i(xs[i + 1], ys[j]), Vector2i(xs[i + 1], ys[j + 1]), Vector2i(xs[i], ys[j + 1])]
+			var lv: Array = []
+			var ok := true
+			for k in 4:
+				var l := _wlevel(q[k].x, q[k].y)
+				if l == -INF:
+					ok = false
+					break
+				lv.append(l)
+			if not ok:
+				continue
+			for k in [0, 1, 2, 0, 2, 3]:
+				verts.append(Vector3(q[k].x * sm, lv[k], q[k].y * sm))
+				var wv: float = wet[ids[k]]
+				cols.append(Color(1, 1, 1, clampf(wv, 0.0, 1.0) if wv > 0.1 else 0.0))
 				norms.append(Vector3.UP)
 				tans.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
-	_wl = lvl
 	if verts.is_empty():
-		return
+		return null
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
@@ -689,18 +989,26 @@ func _build_water(t) -> void:
 	arr[Mesh.ARRAY_COLOR] = cols
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+func _water_node(mesh: ArrayMesh) -> MeshInstance3D:
+	if _water_mat == null:
+		_water_mat = _shader_mat("water", WATER_SHADER)
+		_water_mat.set_shader_parameter("nrm_tex", _nrm_tex)
+		_water_mat.set_shader_parameter("noise_tex", _noise_tex)
+		var marsh := _type() == "marsh"
+		_water_mat.set_shader_parameter("shallow", Color("5a7a5c") if marsh else Color("3f8fa6"))
+		_water_mat.set_shader_parameter("deep", Color("2c4a40") if marsh else Color("1a4a72"))
 	var wm := MeshInstance3D.new()
 	wm.mesh = mesh
-	var mat := _shader_mat("water", WATER_SHADER)
-	mat.set_shader_parameter("nrm_tex", _nrm_tex)
-	mat.set_shader_parameter("noise_tex", _noise_tex)
-	var marsh := _type() == "marsh"
-	mat.set_shader_parameter("shallow", Color("5a7a5c") if marsh else Color("3f8fa6"))
-	mat.set_shader_parameter("deep", Color("2c4a40") if marsh else Color("1a4a72"))
-	wm.material_override = mat
+	wm.material_override = _water_mat
 	wm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	land.add_child(wm)
-	# Mist where a river drops over a ledge.
+	return wm
+
+## The water is built square by square with the ground (_build_ground / _fine_chunk); here only the mist where a
+## river drops over a ledge.
+func _build_water(t) -> void:
 	for f in t.falls:
 		var cp := CPUParticles3D.new()
 		cp.amount = 26
@@ -735,16 +1043,14 @@ func _build_water(t) -> void:
 		qm.material = pm
 		cp.mesh = qm
 		cp.position = to3(f, 0.6)
-		cp.visibility_range_end = VIS_FAR
+		cp.visibility_range_end = vis_far
 		land.add_child(cp)
 
 ## Water surface height at a map point (-INF where there is none).
 func water_y(p: Vector2) -> float:
-	if _wl.is_empty():
+	if _wnx == 0:
 		return -INF
-	var x := clampi(int(round(p.x / STEP)), 0, _wnx - 1)
-	var y := clampi(int(round(p.y / STEP)), 0, _wny - 1)
-	return _wl[y * _wnx + x]
+	return _wlevel(int(round(p.x / STEP)), int(round(p.y / STEP)))
 
 ## Mud (slows everybody): a dark wet patch draped on the ground.
 func _build_mud() -> void:
@@ -805,15 +1111,14 @@ func _pick(r: RandomNumberGenerator, list: Array) -> Array:
 			return it
 	return list[0]
 
-## The whole map's plants and rocks, from the map seed (same seed = same forest), one MultiMesh
-## per model per 32 m cell so far cells drop out by distance. Each cell is a grove of two tree kinds.
+## The plants and rocks, from the map seed (same seed = same forest), one MultiMesh per model per 32 m cell so far
+## cells drop out by distance. Each cell is a grove of two tree kinds. Since 2026-12-16 a cell is built only when the
+## wolf comes near it (_stream -> _build_cell); what every cell needs is worked out once here.
+var _scn := {}
 func _build_scenery(t) -> void:
 	var e = game.engine
 	var snowy_all: bool = t.snowy
 	var bio_all: Dictionary = BIOMES[_type()]
-	var cell := CELL_M / S
-	var cx_n := int(ceil(t.world.x / cell))
-	var cy_n := int(ceil(t.world.y / cell))
 	var rocks_all := ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"] if snowy_all else ["Rock_1", "Rock_2", "Rock_3", "Rock_4", "Rock_5", "Rock_6", "Rock_Moss_1", "Rock_Moss_2", "Rock_Moss_3"]
 	var bushes_all := ["Bush_Snow_1", "Bush_Snow_2"] if snowy_all else ["Bush_1", "Bush_2"]   # BushBerries_1 is kept for the real berry bushes (the extras)
 	var dry := _type() == "badlands"
@@ -830,6 +1135,8 @@ func _build_scenery(t) -> void:
 		elif str(pl.id).begins_with("site_"):
 			# People's places (2026-12-16): the yard, the camp, the bridge ends kept open.
 			clear_spots.append([pl.p, {"farm": 1500.0, "pasture": 900.0, "cabin": 650.0, "mill": 650.0, "camp": 650.0, "tower": 420.0, "bridge": 900.0}.get(str(pl.kind), 500.0)])
+		elif CLEAR_R.has(str(pl.kind)):
+			clear_spots.append([pl.p, float(CLEAR_R[str(pl.kind)])])   # the big land's places (2026-12-16)
 	if e.wild != null:
 		for th in e.wild.things:
 			clear_spots.append([th.p, 220.0])
@@ -839,100 +1146,127 @@ func _build_scenery(t) -> void:
 		clear_spots.append([bb.p, 240.0])
 	for fd in e.finds:
 		clear_spots.append([fd.p, 220.0])
-	for cy in cy_n:
-		for cx in cx_n:
-			var r := RandomNumberGenerator.new()
-			r.seed = hash(Vector3i(cx, cy, int(e.seed_used) + 4242))
-			var far := {}
-			var near := {}
-			var o := Vector2(cx, cy) * cell
-			# The open world's North (2026-12-16): a snowy cell takes the tundra's trees, snow rocks and bushes.
-			var snowy: bool = snowy_all or float(t.snow_at(o + Vector2(cell, cell) * 0.5)) > 0.5
-			var bio: Dictionary = bio_all if (snowy_all or not snowy) else BIOMES.tundra
-			var rocks: Array = rocks_all if (snowy_all or not snowy) else ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"]
-			var bushes: Array = bushes_all if (snowy_all or not snowy) else ["Bush_Snow_1", "Bush_Snow_2"]
-			var grove := [_pick(r, bio.trees), _pick(r, bio.trees)]
-			var spots: Array = []
-			var cell_r := Rect2(o, Vector2(cell, cell))
-			for cs in clear_spots:
-				if cell_r.grow(float(cs[1])).has_point(cs[0]):
-					spots.append(cs)
-			# Trees on a ~4.5 m grid: a wood you can run through.
-			var tg := cell / 7.0
-			for gy in 7:
-				for gx in 7:
-					var p := o + (Vector2(gx, gy) + Vector2(r.randf(), r.randf())) * tg
-					var roll := r.randf()
-					var k := r.randf()
-					var kind: Array = grove[0] if k < 0.6 else (grove[1] if k < 0.9 else _pick(r, bio.trees))
-					var sc := r.randf_range(0.68, 1.05)
-					var yaw := r.randf() * TAU
-					var tint := r.randf_range(0.82, 1.08)
-					if not _clear(t, p, 0.06, 0.3) or _in_spots(spots, p):
-						continue
-					var fo: float = t.forest_at(p)
-					var near_water: bool = not t.frozen and maxf(maxf(t.water_at(p + Vector2(380, 0)), t.water_at(p - Vector2(380, 0))), maxf(t.water_at(p + Vector2(0, 380)), t.water_at(p - Vector2(0, 380)))) > 0.1
-					if near_water and (bio.water as Array).size() > 0 and roll < 0.3:
-						_add(far, str(bio.water[int(k * 97.0) % (bio.water as Array).size()]), to3(p, -0.15), 6.5 * sc, yaw, tint)
-					elif roll < fo * 0.72 or roll < 0.012:
-						_add(far, str(kind[0]), to3(p, -0.15), float(kind[2]) * sc, yaw, tint)
-			# Rocks, logs, bushes and ground cover on a ~2 m grid.
-			var ug := cell / 16.0
-			for gy in 16:
-				for gx in 16:
-					var p := o + (Vector2(gx, gy) + Vector2(r.randf(), r.randf())) * ug
-					var roll := r.randf()
-					var v := r.randi()
-					var sc := r.randf_range(0.75, 1.3)
-					var yaw := r.randf() * TAU
-					var tint := r.randf_range(0.8, 1.1)
-					if p.x < 40.0 or p.y < 40.0 or p.x > t.world.x - 40.0 or p.y > t.world.y - 40.0:
-						continue
-					var w: float = t.water_at(p)
-					if w >= 0.03:
-						if t.frozen or snowy:
-							continue
-						if w < 0.22 and roll < 0.4 and t.trail_at(p) < 0.3:
-							_add(near, "Wheat", to3(p, -0.1), 1.25 * sc, yaw, tint)   # reeds in the shallows
-						elif w > 0.55 and roll < 0.035 and water_y(p) > -INF:
-							var q := to3(p)
-							q.y = water_y(p) + 0.02
-							_add(near, "Lilypad", q, 0.16 * sc, yaw, tint)
-						continue
-					if not _clear(t, p, 0.1, 0.3) or _in_spots(spots, p):
-						continue
-					var fo: float = t.forest_at(p)
-					var slope: float = t.slope_at(p)
-					var by_cliff: bool = maxf(maxf(t.slope_at(p + Vector2(0, -150)), t.slope_at(p + Vector2(0, 150))), maxf(t.slope_at(p + Vector2(150, 0)), t.slope_at(p + Vector2(-150, 0)))) > 0.1
-					if by_cliff and roll < 0.3:
-						var big := r.randf() < 0.35
-						_add(far if big else near, rocks[v % rocks.size()], to3(p, -0.25), (r.randf_range(1.3, 2.6) if big else r.randf_range(0.4, 1.0)), yaw, tint)
-					elif slope > 0.06:
-						continue
-					elif roll < 0.006:
-						_add(far, rocks[v % rocks.size()], to3(p, -0.3), r.randf_range(1.0, 2.0), yaw, tint)
-					elif fo > 0.3:
-						if roll < 0.03:
-							_add(near, ["WoodLog", "WoodLog_Moss", "TreeStump", "TreeStump_Moss"][v % 4] if not snowy else ["WoodLog_Snow", "TreeStump_Snow"][v % 2], to3(p, -0.05), 0.55 * sc, yaw, 1.0)
-						elif roll < 0.09:
-							_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.0 * sc, yaw, tint)
-						elif roll < 0.2 and not snowy:
-							_add(near, ["Plant_1", "Plant_3", "Plant_3"][v % 3], to3(p, -0.05), 0.55 * sc, yaw, tint)
-					elif fo > 0.05 and roll < 0.1:
-						_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.1 * sc, yaw, tint)
-					elif not snowy:
-						if dry:
-							if roll < 0.12:
-								_add(near, "Wheat", to3(p, -0.08), 0.7 * sc, yaw, tint)   # dry grass
-						elif roll < 0.34:
-							_add(near, ["Grass", "Grass_2", "Grass_Short", "Grass_Short"][v % 4], to3(p, -0.05), [0.55, 0.65, 0.3, 0.3][v % 4] * sc, yaw, tint, 3.0)
-						elif roll < 0.385:
-							_add(near, ["Flowers", "Flowers", "Plant_5"][v % 3], to3(p, -0.04), [0.5, 0.5, 0.45][v % 3] * sc, yaw, 1.0, 1.4)
-			for name in far.keys():
-				_multi(name, far[name], VIS_FAR, true)
-			for name in near.keys():
-				_multi(name, near[name], VIS_NEAR, false)
+	_scn = {"snowy_all": snowy_all, "bio_all": bio_all, "rocks_all": rocks_all, "bushes_all": bushes_all, "dry": dry, "clear_spots": clear_spots}
 
+## One scenery cell (cc in CELL_M squares) into its own node.
+func _build_cell(cc: Vector2i) -> void:
+	var t = game.engine.terrain
+	var e = game.engine
+	var snowy_all: bool = _scn.snowy_all
+	var bio_all: Dictionary = _scn.bio_all
+	var rocks_all: Array = _scn.rocks_all
+	var bushes_all: Array = _scn.bushes_all
+	var dry: bool = _scn.dry
+	var clear_spots: Array = _scn.clear_spots
+	var cell := CELL_M / S
+	var cx := cc.x
+	var cy := cc.y
+	var node := Node3D.new()
+	land.add_child(node)
+	_cells[cc] = node
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(Vector3i(cx, cy, int(e.seed_used) + 4242))
+	var far := {}
+	var near := {}
+	var o := Vector2(cx, cy) * cell
+	# The open world's North (2026-12-16): a snowy cell takes the tundra's trees, snow rocks and bushes.
+	var snowy: bool = snowy_all or float(t.snow_at(o + Vector2(cell, cell) * 0.5)) > 0.5
+	var bio: Dictionary = bio_all if (snowy_all or not snowy) else BIOMES.tundra
+	var rocks: Array = rocks_all if (snowy_all or not snowy) else ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"]
+	var bushes: Array = bushes_all if (snowy_all or not snowy) else ["Bush_Snow_1", "Bush_Snow_2"]
+	var grove := [_pick(r, bio.trees), _pick(r, bio.trees)]
+	var spots: Array = []
+	var cell_r := Rect2(o, Vector2(cell, cell))
+	for cs in clear_spots:
+		if cell_r.grow(float(cs[1])).has_point(cs[0]):
+			spots.append(cs)
+	# Trees on a ~4.5 m grid: a wood you can run through.
+	var tg := cell / 7.0
+	for gy in 7:
+		for gx in 7:
+			var p := o + (Vector2(gx, gy) + Vector2(r.randf(), r.randf())) * tg
+			var roll := r.randf()
+			var k := r.randf()
+			var kind: Array = grove[0] if k < 0.6 else (grove[1] if k < 0.9 else _pick(r, bio.trees))
+			var sc := r.randf_range(0.68, 1.05)
+			var yaw := r.randf() * TAU
+			var tint := r.randf_range(0.82, 1.08)
+			if not _clear(t, p, 0.06, 0.3) or _in_spots(spots, p):
+				continue
+			var fo: float = t.forest_at(p)
+			var near_water: bool = not t.frozen and maxf(maxf(t.water_at(p + Vector2(380, 0)), t.water_at(p - Vector2(380, 0))), maxf(t.water_at(p + Vector2(0, 380)), t.water_at(p - Vector2(0, 380)))) > 0.1
+			if near_water and (bio.water as Array).size() > 0 and roll < 0.3:
+				_add(far, str(bio.water[int(k * 97.0) % (bio.water as Array).size()]), to3(p, -0.15), 6.5 * sc, yaw, tint)
+			elif roll < fo * 0.72 or roll < 0.012:
+				_add(far, str(kind[0]), to3(p, -0.15), float(kind[2]) * sc, yaw, tint)
+	# Rocks, logs, bushes and ground cover on a ~2 m grid.
+	var ug := cell / 16.0
+	for gy in 16:
+		for gx in 16:
+			var p := o + (Vector2(gx, gy) + Vector2(r.randf(), r.randf())) * ug
+			var roll := r.randf()
+			var v := r.randi()
+			var sc := r.randf_range(0.75, 1.3)
+			var yaw := r.randf() * TAU
+			var tint := r.randf_range(0.8, 1.1)
+			if p.x < 40.0 or p.y < 40.0 or p.x > t.world.x - 40.0 or p.y > t.world.y - 40.0:
+				continue
+			var w: float = t.water_at(p)
+			if w >= 0.03:
+				if t.frozen or snowy:
+					continue
+				if w < 0.22 and roll < 0.4 and t.trail_at(p) < 0.3:
+					_add(near, "Wheat", to3(p, -0.1), 1.25 * sc, yaw, tint)   # reeds in the shallows
+				elif w > 0.55 and roll < 0.035 and water_y(p) > -INF:
+					var q := to3(p)
+					q.y = water_y(p) + 0.02
+					_add(near, "Lilypad", q, 0.16 * sc, yaw, tint)
+				continue
+			if not _clear(t, p, 0.1, 0.3) or _in_spots(spots, p):
+				continue
+			var fo: float = t.forest_at(p)
+			var slope: float = t.slope_at(p)
+			var by_cliff: bool = maxf(maxf(t.slope_at(p + Vector2(0, -150)), t.slope_at(p + Vector2(0, 150))), maxf(t.slope_at(p + Vector2(150, 0)), t.slope_at(p + Vector2(-150, 0)))) > 0.1
+			if by_cliff and roll < 0.3:
+				var big := r.randf() < 0.35
+				_add(far if big else near, rocks[v % rocks.size()], to3(p, -0.25), (r.randf_range(1.3, 2.6) if big else r.randf_range(0.4, 1.0)), yaw, tint)
+			elif slope > 0.06:
+				continue
+			elif roll < 0.006:
+				_add(far, rocks[v % rocks.size()], to3(p, -0.3), r.randf_range(1.0, 2.0), yaw, tint)
+			elif fo > 0.3:
+				if roll < 0.03:
+					_add(near, ["WoodLog", "WoodLog_Moss", "TreeStump", "TreeStump_Moss"][v % 4] if not snowy else ["WoodLog_Snow", "TreeStump_Snow"][v % 2], to3(p, -0.05), 0.55 * sc, yaw, 1.0)
+				elif roll < 0.09:
+					_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.0 * sc, yaw, tint)
+				elif roll < 0.2 and not snowy:
+					_add(near, ["Plant_1", "Plant_3", "Plant_3"][v % 3], to3(p, -0.05), 0.55 * sc, yaw, tint)
+			elif fo > 0.05 and roll < 0.1:
+				_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.1 * sc, yaw, tint)
+			elif not snowy:
+				if dry:
+					if roll < 0.12:
+						_add(near, "Wheat", to3(p, -0.08), 0.7 * sc, yaw, tint)   # dry grass
+				elif roll < 0.34:
+					_add(near, ["Grass", "Grass_2", "Grass_Short", "Grass_Short"][v % 4], to3(p, -0.05), [0.55, 0.65, 0.3, 0.3][v % 4] * sc, yaw, tint, 3.0)
+				elif roll < 0.385:
+					_add(near, ["Flowers", "Flowers", "Plant_5"][v % 3], to3(p, -0.04), [0.5, 0.5, 0.45][v % 3] * sc, yaw, 1.0, 1.4)
+	for name in far.keys():
+		_multi(name, far[name], vis_far, true, node)
+	for name in near.keys():
+		var items: Array = near[name]
+		if cover_k < 1.0 and (str(name).begins_with("Grass") or str(name).begins_with("Flowers") or str(name).begins_with("Plant")):
+			# Display quality Low: fewer grass tufts and flowers (every plant keeps its place; some are left out).
+			items = []
+			for ii in (near[name] as Array).size():
+				if fposmod(float(ii) * 0.618034, 1.0) < cover_k:
+					items.append(near[name][ii])
+		_multi(name, items, vis_near, false, node)
+	for pr in _cell_props.get(cc, []):
+		if str(pr[0]).begins_with("@"):
+			_poi_special(str(pr[0]), pr[1], float(pr[3]), node)
+		else:
+			_prop(str(pr[0]), pr[1], float(pr[2]), float(pr[3]), node)
 static func _in_spots(spots: Array, p: Vector2) -> bool:
 	for cs in spots:
 		if p.distance_to(cs[0]) < float(cs[1]):
@@ -945,9 +1279,9 @@ func _add(by: Dictionary, name: String, at: Vector3, hgt: float, yaw: float, tin
 		by[name] = []
 	by[name].append([at, hgt, yaw, tint, wide])
 
-func _multi(name: String, items: Array, vis: float, shadows: bool) -> void:
+func _multi(name: String, items: Array, vis: float, shadows: bool, parent: Node3D = null) -> void:
 	var src := _scene(name)
-	if src == null:
+	if src == null or items.is_empty():
 		return
 	var k: float = _norm.get(name + ":h", 1.0)
 	for mi in _meshes(src):
@@ -971,7 +1305,7 @@ func _multi(name: String, items: Array, vis: float, shadows: bool) -> void:
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED   # fading made the whole forest see-through
 		if not shadows:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		land.add_child(mmi)
+		(parent if parent != null else land).add_child(mmi)
 
 ## The den (a ring of big boulders, a log and a stump) and Howl Point (a tall rock with two at its foot).
 func _build_places(t) -> void:
@@ -994,8 +1328,132 @@ func _build_places(t) -> void:
 		_prop("TreeStump_Snow" if t.snowy else "TreeStump_Moss" if not _warm else "TreeStump", po.p, 0.95, pi * 1.9)
 		pi += 1
 
+## Open ground round the big land's places (2026-12-16), world px.
+const CLEAR_R := {"landmark": 480.0, "lookout": 280.0, "oldden": 360.0, "spring": 240.0, "hcamp": 650.0, "peak": 320.0,
+	"trailhead": 160.0, "plant": 120.0, "danger": 300.0}
+
+## The big land's places in 3D (2026-12-16). Most are built with the scenery cell they stand in (_cell_props: they come
+## and go with it); landmarks and the summit's cairn stand in the land itself, so they show from far and guide the eye.
+func _build_poi(t) -> void:
+	_cell_props.clear()
+	for pl in game.engine.places:
+		var p: Vector2 = pl.p
+		var sn: bool = t.snowy or float(t.snow_at(p)) > 0.4
+		var rk: String = "Rock_Snow_%d" if sn else ("Rock_%d" if _warm else "Rock_Moss_%d")
+		var hv: int = absi(hash(str(pl.id)))
+		var yaw: float = float(hv % 628) / 100.0
+		var list: Array = []
+		match str(pl.kind):
+			"landmark":
+				match hv % 4:
+					0:   # a lone spire
+						var sp := _prop(rk % 2, p, 9.5, yaw)
+						if sp:
+							sp.scale.x *= 0.55
+							sp.scale.z *= 0.55
+						_prop(rk % 1, p + Vector2(-140, 90), 2.2, yaw + 1.0)
+					1:   # standing stones in a ring
+						for i in 6:
+							var a := TAU * i / 6.0 + yaw
+							var st := _prop(rk % (1 + i % 3), p + Vector2.from_angle(a) * 300.0, 4.6 + 0.8 * (i % 2), a)
+							if st:
+								st.scale.x *= 0.45
+								st.scale.z *= 0.45
+					2:   # a great dead tree
+						_prop("CommonTree_Dead_Snow_1" if sn else ("CommonTree_Dead_2" if hv % 8 < 4 else "CommonTree_Dead_1"), p, 15.0, yaw)
+						_prop(rk % 3, p + Vector2(120, 80), 1.4, yaw)
+					_:   # a heap of great boulders
+						_prop(rk % 1, p, 7.0, yaw)
+						_prop(rk % 2, p + Vector2(230, 60), 5.2, yaw + 2.0)
+						_prop(rk % 3, p + Vector2(-180, 130), 4.0, yaw + 4.0)
+			"peak":   # the summit cairn
+				for i in 5:
+					var a2 := TAU * i / 5.0
+					_prop("Rock_Snow_%d" % (1 + i % 3), p + Vector2.from_angle(a2) * 120.0, 1.3, a2)
+				var cairn := _prop("Rock_Snow_2", p, 3.4, 0.3)
+				if cairn:
+					cairn.scale.x *= 0.5
+					cairn.scale.z *= 0.5
+			"lookout":
+				list.append([rk % 1, p, 3.2, yaw])
+				list.append([rk % 3, p + Vector2(160, -90), 1.4, yaw + 1.0])
+				list.append([rk % 2, p + Vector2(-150, 110), 1.1, yaw + 2.0])
+			"oldden":
+				for i in 4:
+					var a3 := TAU * i / 4.0 + yaw
+					list.append([rk % (1 + i % 3), p + Vector2.from_angle(a3) * 220.0, 1.6 + 0.4 * (i % 2), a3])
+				list.append(["WoodLog_Snow" if sn else "WoodLog_Moss", p + Vector2(110, -60), 0.55, yaw])
+			"spring":
+				list.append(["@pool", p, 0.0, 0.0])
+				for i in 5:
+					var a4 := TAU * i / 5.0 + yaw
+					list.append([rk % (1 + i % 3), p + Vector2.from_angle(a4) * 150.0, 0.55, a4])
+			"plant":
+				list.append(["@plant", p, 0.0, yaw])
+			"hcamp":
+				list.append(["tent_detailedOpen", p + Vector2(-220, -80), 2.3, yaw])
+				list.append(["tent_smallClosed", p + Vector2(210, -140), 1.9, yaw + 1.2])
+				list.append(["campfire_logs", p + Vector2(0, 110), 0.55, 0.0])
+				list.append(["log_stackLarge", p + Vector2(260, 160), 1.0, yaw])
+			"trailhead":
+				list.append(["sign", p + Vector2(0, 60), 1.6, yaw])
+		if list.is_empty():
+			continue
+		var c := Vector2i(floori(p.x * S / CELL_M), floori(p.y * S / CELL_M))
+		if not _cell_props.has(c):
+			_cell_props[c] = []
+		(_cell_props[c] as Array).append_array(list)
+
+## A spring's little pool, or a rare plant (flowers with a soft glow), in a scenery cell.
+func _poi_special(kind: String, p: Vector2, yaw: float, node: Node3D) -> void:
+	if kind == "@pool":
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.7
+		cm.bottom_radius = 1.5
+		cm.height = 0.08
+		cm.radial_segments = 18
+		mi.mesh = cm
+		if not _mats.has("spring"):
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color("3f8fa6")
+			m.metallic = 0.3
+			m.roughness = 0.06
+			_mats["spring"] = m
+		mi.material_override = _mats["spring"]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = to3(p, 0.03)
+		node.add_child(mi)
+	elif kind == "@plant":
+		_prop("Flowers", p, 0.85, yaw, node)
+		_prop("Plant_5", p + Vector2(45, 25), 0.55, yaw + 1.0, node)
+		var gl := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.6, 1.6)
+		gl.mesh = qm
+		if not _mats.has("plant_glow"):
+			var gm := StandardMaterial3D.new()
+			gm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			var gt := GradientTexture2D.new()
+			gt.fill = GradientTexture2D.FILL_RADIAL
+			gt.fill_from = Vector2(0.5, 0.5)
+			gt.fill_to = Vector2(1.0, 0.5)
+			var gr := Gradient.new()
+			gr.set_color(0, Color(0.75, 1.0, 0.55, 0.55))
+			gr.set_color(1, Color(0.75, 1.0, 0.55, 0.0))
+			gt.gradient = gr
+			gm.albedo_texture = gt
+			_mats["plant_glow"] = gm
+		gl.material_override = _mats["plant_glow"]
+		gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gl.position = to3(p, 0.6)
+		node.add_child(gl)
+
 ## One model standing on the ground at p, hgt metres tall.
-func _prop(name: String, p: Vector2, hgt: float, yaw: float) -> Node3D:
+func _prop(name: String, p: Vector2, hgt: float, yaw: float, parent: Node3D = null) -> Node3D:
 	var src := _scene(name)
 	if src == null:
 		return null
@@ -1004,7 +1462,7 @@ func _prop(name: String, p: Vector2, hgt: float, yaw: float) -> Node3D:
 	n.scale = n.scale * k   # keeps the model's own axis turn
 	n.rotate_y(yaw)
 	n.position = to3(p, -0.2)
-	land.add_child(n)
+	(parent if parent != null else land).add_child(n)
 	return n
 
 ## [mesh, transform relative to the model root] for every mesh in a model.
@@ -1583,6 +2041,7 @@ func _build_extras(t) -> void:
 		fm.scale = Vector3.ONE * 1.4
 		fm.visible = not bool(fd.got)
 		land.add_child(fm)
+		_near_only(fm, 70.0)   # 120 more of them since the big land (2026-12-16): small things, drawn only near
 		_finds_n[fd.id] = fm
 	for cc in e.carcasses:
 		var km: Array = _kill_model()
@@ -1591,10 +2050,13 @@ func _build_extras(t) -> void:
 		kn.rotation.y = fposmod((cc.p as Vector2).x * 0.013, TAU)
 		kn.scale = Vector3.ONE * (1.9 if str(cc.sp) == "bison" else 1.5)
 		land.add_child(kn)
+		_near_only(kn, 90.0)
 		_kills_n.append(km)
 	for bb in e.berries:
 		var full := _prop("BushBerries_1", bb.p, 1.3, fposmod((bb.p as Vector2).y * 0.01, TAU))
 		var bare := _prop("Bush_1", bb.p, 1.25, fposmod((bb.p as Vector2).y * 0.01, TAU))
+		_near_only(full, 90.0)
+		_near_only(bare, 90.0)
 		_berry_n.append([full, bare])
 	# The cave: a dark hollow under a heap of big snowy boulders, an opening facing south.
 	for pl in e.places:
@@ -1621,6 +2083,15 @@ func _build_extras(t) -> void:
 		hole.scale = Vector3(3.2, 2.4, 1.6)
 		hole.position = to3(c + Vector2(0, -90), 0.6)
 		land.add_child(hole)
+
+## Everything drawn in n stops being drawn past `m` metres.
+static func _near_only(n: Node, m: float) -> void:
+	if n == null:
+		return
+	for g in n.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).visibility_range_end = m
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).visibility_range_end = m
 
 ## Finds vanish once kept and glint under Sense (the nose finds them before the eyes); meat goes as it is eaten;
 ## a bush shows its berries only while it has some.
@@ -1710,6 +2181,8 @@ func tick(delta: float, view: int, zoom: float) -> void:
 		return
 	if game.engine.free:
 		set_clock(game.engine.clock)
+	_tick_stream(delta)
+	_altitude(delta)
 	_sync_animals(delta)
 	_sync_extras(delta)
 	wild3d.sync(delta)
@@ -1784,6 +2257,8 @@ func screen_xy(p: Vector2, up: float = 0.0) -> Vector2:
 
 ## The model templates live outside the tree: free them with the world (else they leak at exit).
 func _exit_tree() -> void:
+	if is_inside_tree():
+		get_viewport().scaling_3d_scale = 1.0   # the Display setting is this game's own; the hub draws at full size
 	for n in _scenes.values():
 		if n != null and is_instance_valid(n):
 			n.free()
