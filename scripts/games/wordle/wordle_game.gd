@@ -5,15 +5,20 @@ extends Control
 
 const WordleEngine = preload("res://scripts/games/wordle/wordle_engine.gd")
 const HomeKit = preload("res://scripts/games/wordle/home_kit.gd")
+const MenuStyles = preload("res://scripts/games/wordle/menu_styles.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/wordle/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"key": "ui/click", "back": "ui/select", "invalid": "ui/wrong", "letter_right": "reward/coin_short", "letter_wrong": "impact/wood_light", "powerup": "reward/powerup"}
 const UI = preload("res://scripts/common/ui.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const STATS_PATH := "user://wordle_stats.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [2026-12-16 audit] STANDARDS §18; APK-side, load() guarded
 const KEY_ROWS := ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]
 const KEY_ROWS_ES := ["QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM"]
 const COLOR_BG := HomeKit.BG
@@ -28,6 +33,7 @@ const MARK_COLORS := {
 const SAVE_PATH := "user://wordle_save.json"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var cloud: Node = null  # CloudSave: the win streak follows the account (STANDARDS §18)
 var home  # HomeKit: Home screen + pause menu
 var engine
 var current: String = ""
@@ -49,14 +55,26 @@ func _ready() -> void:
 	engine = WordleEngine.new()
 	# Language is fixed for the visit: switching happens in the hub.
 	engine.spanish = TranslationServer.get_locale().begins_with("es")
+	_load_stats()
+	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("wordle", STATS_PATH, _stats_score, _load_stats)
+		add_child(cloud)
+	_new_game()
+	playing = false
+	_chill_music()
+
+## Played / won / streak. Also the cloud's "copy replaced" callback (STANDARDS §18).
+func _load_stats() -> void:
 	var data = SaveUtil.read(STATS_PATH)
 	if data != null:
 		for k in stats:
 			stats[k] = int(data.get(k, 0))
-	_build_ui()
-	_new_game()
-	playing = false
-	_chill_music()
+
+## Which copy has more progress: the one with more words played.
+func _stats_score(d: Dictionary) -> int:
+	return int(d.get("played", 0))
 
 ## Chill background music from the hub's Music library (apps before v0.33 play none).
 func _chill_music() -> void:
@@ -253,6 +271,9 @@ func _submit() -> void:
 
 ## Plays a sound from the app's library (silent on apps from before v0.23).
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
@@ -273,6 +294,8 @@ func _record_result(won: bool) -> void:
 	else:
 		stats.streak = 0
 	SaveUtil.write(STATS_PATH, stats)
+	if cloud:
+		cloud.saved()
 	if info:
 		info.result("win" if won else "loss")
 		if won:
@@ -368,6 +391,11 @@ const TITLE_FOR_HOME := preload("res://scripts/games/wordle/wordle_help.gd").TIT
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		# Menu style (docs/MENU_STYLES.md): S9 Arcade Marquee (2026-12-16 audit; first in Word), tile colours.
+		"landing": "marquee",
+		"landing_style": MenuStyles,
+		"title_colors": [Color("7dff3a"), Color("ffe03a")],
+		"landing_colors": [Color("0b0f1e"), Color("1b2448")],
 		"help": preload("res://scripts/games/wordle/wordle_help.gd"),
 		"info": info,
 		"accent": HomeKit.LIME,

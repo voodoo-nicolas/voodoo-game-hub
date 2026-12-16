@@ -726,6 +726,8 @@ NO_CLOUD_SAVE = {
     "mahjong": "three layouts, all open, no unlocks; only the game in progress is saved (Resume); solves and best times are kit stats (synced)",
     "flood_it": "random boards in three sizes, all open, no unlocks; only the board in progress is saved (Resume); solves and fewest moves are kit stats (synced)",
     "hex": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "hangman": "single words, no levels or unlocks; only the word in progress is saved (Resume); wins are kit stats (synced)",
+    "word_search": "random puzzles in three sizes, all open, no unlocks; only the puzzle in progress is saved (Resume); solves and best times are kit stats (synced)",
     "dots_boxes": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "sea_battle": "single battles vs the computer or a friend; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",

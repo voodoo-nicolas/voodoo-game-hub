@@ -37,3 +37,8 @@ bridge_master,puzzle,S6 Stone Slabs (kept; also Box Pusher + Block Collapse),ful
 lot_escape,board,S11 Stickers (kept; also Tic-Tac-Toe + Color Flood),full,drawn,red / yellow / white stickers on slate,kit,n,2026-12-16
 knot_untie,puzzle,carousel (stock),full,drawn (rope logo),rope red / blue / yellow on navy,kit,y,2026-12-16
 paint_numbers,puzzle,S3 Rail (kept; also Checkers + Calcudoku),full,drawn (blurred tiles + pixel picture),pink / yellow / cyan title on dark,kit,n,2026-12-16
+water_flow,puzzle,carousel (stock; own Landing; wide-window layout added),full,drawn (tap + glass),water blue / green PLAY on near-black,kit,y,2026-12-16
+block_escape,puzzle,S10 Bento (kept; also Mines + Arrow Pop),full,art (landing.jpg blocks),red / green / purple / orange blocks on navy,title.ttf,n,2026-12-16
+hangman,word,S4 Monument (kept),full,drawn (neon gallows) + light rays,bone / lime on olive black,title.ttf,n,2026-12-16
+wordle,word,S9 Marquee (new; was old stacked kit Landing; first Marquee in Word),full,drawn (WORDS / VIRAL tiles),green / yellow tiles on night blue,kit,n,2026-12-16
+word_search,word,S6 Stone Slabs (kept),full,drawn (letter grid) over hills,yellow / pink / teal slabs on dusk blue,title.ttf,n,2026-12-16

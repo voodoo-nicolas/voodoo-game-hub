@@ -7,6 +7,9 @@ const MenuStyles = preload("res://scripts/games/word_search/menu_styles.gd")
 const WSEngine = preload("res://scripts/games/word_search/word_search_engine.gd")
 const HomeKit = preload("res://scripts/games/word_search/home_kit.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/word_search/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"letter_right": "reward/coin_plingy"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -284,6 +287,9 @@ func _after_found() -> void:
 		_sfx("letter_right")
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var sfx = get_node_or_null("/root/Sfx")
 	if sfx:
 		sfx.play(sound)
