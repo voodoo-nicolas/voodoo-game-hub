@@ -80,7 +80,18 @@ const MAPS := [
 	# after pack v4: a wrecked ship in the bay, a hill hollowed into catacombs
 	{"id": "ghost_ship", "name": "Ghost Ship", "path": "res://games/death/maps/ghost_ship.png", "water": 930.0},
 	{"id": "catacombs", "name": "Catacombs", "path": "res://games/death/maps/catacombs.png", "water": 930.0},
+	# after pack v10 (2026-12-16, Heather's ideas: a cemetery, the huts, all kinds of ruins; tools/death_maps.py).
+	# Always add at the end: saves, missions and online tables keep the map's index.
+	{"id": "cemetery", "name": "Old Cemetery", "path": "res://games/death/maps/cemetery.png", "water": 930.0},
+	{"id": "witch_hut", "name": "Witch's Hut", "path": "res://games/death/maps/witch_hut.png", "water": 930.0},
+	{"id": "witch_doctor", "name": "Witch Doctor's Hut", "path": "res://games/death/maps/witch_doctor.png", "water": 930.0},
+	{"id": "cathedral_ruins", "name": "Cathedral Ruins", "path": "res://games/death/maps/cathedral_ruins.png", "water": 930.0},
+	{"id": "castle_ruins", "name": "Castle Ruins", "path": "res://games/death/maps/castle_ruins.png", "water": 930.0},
+	{"id": "temple_ruins", "name": "Sunken Temple", "path": "res://games/death/maps/temple_ruins.png", "water": 930.0},
 ]
+## The sky over a battle (2026-12-16, "DOOM AND GLOOM"): night (moon, stars, bats), dusk (a red sun going
+## down), gloom (grey overcast, a pale sun, lightning far off). Fog: 0 off, 1 light, 2 thick (death_view.gd).
+const SKIES := ["night", "dusk", "gloom"]
 
 ## kind: rocket (flies straight, wind pushes it, bursts on contact),
 ## grenade (bounces, fuse), keg (placed at the feet, fuse), melee, skip.
@@ -176,6 +187,12 @@ var goal := {}
 ## its own side, so they fight each other too; "solo" ends the match as soon as side 0 (you) is out,
 ## won by the side with the most health left, instead of letting the computers play on.
 var solo := false
+## CREATE GAME rules (owner 2026-12-15 "and other factors of the game"): wind strength (opts "wind": 0 off,
+## 1 normal, 2 strong), fossil skulls on the map (opts "relics": false = none), limited weapons' ammo
+## (opts "ammo": 2 = double); starting health is each team's "hp", sea rising "sudden", weapons unlock_upto.
+var wind_k := 1.0
+var sky := "night"         # SKIES; picked per battle (CREATE GAME "Sky"), saved with the match
+var fog := 1               # 0 off, 1 light, 2 thick (CREATE GAME "Fog"); only drawn
 var turn_time := TURN_TIME   # M4: ⚙ Options turn time (30 / 45 / 60 s; opts "turn_time"), saved with the match
 var target := Vector2.INF    # the tapped world point for "target" weapons (INF = none yet)
 var plank_deg := 0.0     # the Coffin Plank's tilt
@@ -198,6 +215,7 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 	turn_time = clampf(float(opts.get("turn_time", TURN_TIME)), 15.0, 120.0)
 	solo = bool(opts.get("solo", false))
 	goal = (opts.get("goal", {}) as Dictionary).duplicate()
+	wind_k = [0.0, 1.0, 1.8][clampi(int(opts.get("wind", 1)), 0, 2)]
 	if not goal.is_empty():
 		goal["used"] = 0
 		if goal.get("k", "") == "relics":
@@ -211,7 +229,12 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 	water_y = m["water"]
 	if not terrain.load_map(m["path"]):
 		return false
-	relics = _load_relics(map_index)
+	relics = _load_relics(map_index) if bool(opts.get("relics", true)) else []
+	# the sky: as asked, else one from the seed without drawing from rng (the battle itself stays as it was)
+	sky = str(opts.get("sky", ""))
+	if not sky in SKIES:
+		sky = SKIES[posmod(hash(str(rng.state) + ":" + str(map_index)), SKIES.size())]
+	fog = clampi(int(opts.get("fog", 1)), 0, 2)
 	teams = []
 	units = []
 	projectiles = []
@@ -219,7 +242,13 @@ func new_match(map_i: int, team_cfg: Array, per_team: int, seed_: int = -1, unlo
 		var c: Dictionary = team_cfg[i]
 		teams.append({"name": c.get("name", TEAM_NAMES[i % TEAM_NAMES.size()]), "cpu": int(c.get("cpu", 0)),
 				"side": int(c.get("side", i)), "color": int(c.get("color", i)), "next": 0, "ammo": _full_ammo(),
-				"owner": int(c.get("owner", 0)), "played": 0})   # M3: the online player number who plays it (0 = nobody / the host's computer)
+				"owner": int(c.get("owner", 0)), "played": 0,   # M3: the online player number who plays it (0 = nobody / the host's computer)
+				"hp0": int(c.get("hp", 100))})   # hp0: each skeleton's starting health (the health bar's full)
+		var ak := clampi(int(opts.get("ammo", 1)), 1, 3)   # CREATE GAME "Ammo: Double"
+		if ak > 1:
+			var am: Dictionary = teams[-1]["ammo"]
+			for w in am:
+				am[w] = int(am[w]) * ak
 	var sizes := []
 	var total := 0
 	for c in team_cfg:
@@ -827,7 +856,7 @@ func _begin_turn() -> void:
 	events.append({"t": "turn", "u": active})
 
 func _new_wind() -> void:
-	wind = clampf(rng.randfn(0.0, 0.45), -1.0, 1.0)
+	wind = clampf(rng.randfn(0.0, 0.45 * wind_k), -1.0, 1.0)   # (wind_k 0: calm all match)
 	wind = snappedf(wind, 0.05)
 
 # -- units -------------------------------------------------------------------
@@ -1274,7 +1303,8 @@ func to_dict() -> Dictionary:
 	return {"v": 1, "map": map_index, "teams": teams.duplicate(true), "units": us, "turn_team": turn_team,
 			"active": active, "wind": wind, "water": water_y, "weapon": weapon, "fuse": fuse, "turn_no": turn_no,
 			"mines": ms, "max_unlock": max_unlock, "plank_deg": plank_deg, "sudden": sudden_turn, "winner": winner,
-			"crates": cs, "crates_on": crates_on, "goal": goal, "turn_time": turn_time, "relics": rs, "solo": solo,
+			"crates": cs, "crates_on": crates_on, "goal": goal, "turn_time": turn_time, "relics": rs, "solo": solo, "wind_k": wind_k,
+			"sky": sky, "fog": fog,
 			"solid": Marshalls.raw_to_base64(terrain.to_png()),
 			"scorch": Marshalls.raw_to_base64(terrain.scorch_png())}
 
@@ -1294,6 +1324,7 @@ func from_dict(d: Dictionary) -> bool:
 		t["next"] = int(t["next"])
 		t["played"] = int(t.get("played", 0))
 		t["owner"] = int(t.get("owner", 0))
+		t["hp0"] = int(t.get("hp0", 100))
 		var am: Dictionary = t.get("ammo", _full_ammo())   # M0 saves have none: a full stock
 		for k in am:
 			am[k] = int(am[k])
@@ -1301,6 +1332,9 @@ func from_dict(d: Dictionary) -> bool:
 	max_unlock = int(d.get("max_unlock", 99))
 	plank_deg = float(d.get("plank_deg", 0.0))
 	sudden_turn = int(d.get("sudden", SUDDEN_TURN))
+	wind_k = float(d.get("wind_k", 1.0))
+	sky = str(d.get("sky", "night")) if str(d.get("sky", "night")) in SKIES else "night"   # (saves from before: the old night sky)
+	fog = clampi(int(d.get("fog", 1)), 0, 2)
 	mines = []
 	for m in d.get("mines", []):
 		mines.append({"pos": Vector2(float(m["x"]), float(m["y"])), "arm": float(m["arm"]), "fuse": -1.0, "owner": int(m["owner"])})

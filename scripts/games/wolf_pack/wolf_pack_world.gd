@@ -77,6 +77,7 @@ uniform vec3 dirt_c : source_color;
 uniform vec3 shore_c : source_color;
 uniform vec3 rock_a : source_color;
 uniform vec3 rock_b : source_color;
+uniform vec3 snow_c : source_color = vec3(0.9, 0.93, 0.97);
 uniform float shore_rough = 1.0;
 varying vec3 wp;
 varying vec3 wn;
@@ -89,7 +90,8 @@ void fragment() {
 	float n2 = texture(noise_tex, wp.xz * 0.17 + 0.37).r;
 	float n3 = texture(noise_tex, wp.xz * 0.83 + 0.11).r;
 	vec2 uv = (wp.xz / cell_m + 0.5 + (vec2(n2, n1) - 0.5) * 0.8) / grid;
-	vec3 info = texture(info_tex, uv).rgb;
+	vec4 inf = texture(info_tex, uv);
+	vec3 info = inf.rgb;
 	vec3 g = mix(grass_a, grass_b, smoothstep(0.3, 0.7, n1 * 0.65 + n2 * 0.35));
 	g *= 0.86 + 0.28 * n3;
 	g = mix(g, forest_c * (0.8 + 0.4 * n2), smoothstep(0.12, 0.55, info.b + (n2 - 0.5) * 0.3));
@@ -99,6 +101,10 @@ void fragment() {
 	float rk = smoothstep(0.13, 0.25, 1.0 - normalize(wn).y + (n2 - 0.5) * 0.07);
 	float strata = texture(noise_tex, vec2(wp.y * 0.45, (wp.x + wp.z) * 0.04)).r;
 	vec3 rock = mix(rock_a, rock_b, n1) * (0.72 + 0.56 * strata);
+	// Snow lying in patches (the open world's North, info alpha): white ground, rock dusted where it is less steep.
+	float sn = smoothstep(0.3, 0.7, inf.a + (n1 - 0.5) * 0.35);
+	g = mix(g, snow_c * (0.9 + 0.12 * n3), sn);
+	rock = mix(rock, snow_c * (0.82 + 0.1 * strata), sn * smoothstep(0.45, 0.2, 1.0 - normalize(wn).y) * 0.85);
 	ALBEDO = mix(g, rock, rk);
 	ROUGHNESS = mix(1.0, shore_rough, sh * (1.0 - rk));
 	SPECULAR = 0.25;
@@ -217,6 +223,7 @@ const SKIES := {
 		"sun": Vector2(-27, -150), "fog0": 30.0, "mist": 0.6, "mist_color": "5f7096", "motes": ["fireflies"], "dark": true, "stars": 1.0},
 }
 const Air = preload("res://scripts/games/wolf_pack/wolf_pack_air.gd")
+const Wild3D = preload("res://scripts/games/wolf_pack/wolf_pack_wild3d.gd")
 
 var game                       # wolf_pack_game.gd (for the map and settings)
 var cam: Camera3D
@@ -243,6 +250,8 @@ var _warm := false              # badlands: every plant and rock is tinted dry a
 var draws_mud := true          # the game skips its flat mud drawing when the world lays mud on the ground
 var air: Node3D                # wolf_pack_air.gd: mist, motes, the scent plume, paw prints
 var look := {}                 # this mission's sky (see SKIES)
+var wild3d: Node3D             # wolf_pack_wild3d.gd: people's places, people, bears, scenery wildlife, weather
+var sky_v := {}                # the sky values last set by the clock (the weather darkens them)
 var _sat := 1.05               # colour strength now (Sense drains it: the nose takes over from the eyes)
 
 func setup(g) -> void:
@@ -300,6 +309,9 @@ func setup(g) -> void:
 	air = Air.new()
 	add_child(air)
 	air.setup(self)
+	wild3d = Wild3D.new()
+	add_child(wild3d)
+	wild3d.setup(self)
 
 # ---------- building a map ----------
 
@@ -331,6 +343,8 @@ func rebuild() -> void:
 	_build_mud()
 	_build_scenery(t)
 	_build_places(t)
+	_build_extras(t)
+	wild3d.rebuild(t)
 	_spawn_foxes(t)
 	air.rebuild(look)
 	var h: Dictionary = game.engine.hero
@@ -412,6 +426,7 @@ func _mood(snowy: bool, sky: String, apply: bool = true) -> Dictionary:
 	return v
 
 func _apply_sky(v: Dictionary) -> void:
+	sky_v = v
 	sky_mat.set_shader_parameter("top_color", v.top)
 	sky_mat.set_shader_parameter("horizon_color", v.hor)
 	sky_mat.set_shader_parameter("sun_color", v.sun_c)
@@ -794,18 +809,36 @@ func _pick(r: RandomNumberGenerator, list: Array) -> Array:
 ## per model per 32 m cell so far cells drop out by distance. Each cell is a grove of two tree kinds.
 func _build_scenery(t) -> void:
 	var e = game.engine
-	var snowy: bool = t.snowy
-	var bio: Dictionary = BIOMES[_type()]
+	var snowy_all: bool = t.snowy
+	var bio_all: Dictionary = BIOMES[_type()]
 	var cell := CELL_M / S
 	var cx_n := int(ceil(t.world.x / cell))
 	var cy_n := int(ceil(t.world.y / cell))
-	var sfx := "_Snow" if snowy else ""
-	var rocks := ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"] if snowy else ["Rock_1", "Rock_2", "Rock_3", "Rock_4", "Rock_5", "Rock_6", "Rock_Moss_1", "Rock_Moss_2", "Rock_Moss_3"]
-	var bushes := ["Bush_Snow_1", "Bush_Snow_2"] if snowy else ["Bush_1", "Bush_2", "BushBerries_1"]
+	var rocks_all := ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"] if snowy_all else ["Rock_1", "Rock_2", "Rock_3", "Rock_4", "Rock_5", "Rock_6", "Rock_Moss_1", "Rock_Moss_2", "Rock_Moss_3"]
+	var bushes_all := ["Bush_Snow_1", "Bush_Snow_2"] if snowy_all else ["Bush_1", "Bush_2"]   # BushBerries_1 is kept for the real berry bushes (the extras)
 	var dry := _type() == "badlands"
 	_warm = dry
 	if dry:
-		rocks = ["Rock_1", "Rock_2", "Rock_3", "Rock_4", "Rock_5", "Rock_6"]
+		rocks_all = ["Rock_1", "Rock_2", "Rock_3", "Rock_4", "Rock_5", "Rock_6"]
+	# Open ground round the extras (2026-12-16): no tree in front of the cave's mouth, an old kill or a find.
+	var clear_spots: Array = []
+	for pl in e.places:
+		if str(pl.kind) == "cave":
+			clear_spots.append([pl.p, 700.0])
+		elif str(pl.kind) == "bear":
+			clear_spots.append([pl.p, 750.0])
+		elif str(pl.id).begins_with("site_"):
+			# People's places (2026-12-16): the yard, the camp, the bridge ends kept open.
+			clear_spots.append([pl.p, {"farm": 1500.0, "pasture": 900.0, "cabin": 650.0, "mill": 650.0, "camp": 650.0, "tower": 420.0, "bridge": 900.0}.get(str(pl.kind), 500.0)])
+	if e.wild != null:
+		for th in e.wild.things:
+			clear_spots.append([th.p, 220.0])
+	for cc in e.carcasses:
+		clear_spots.append([cc.p, 320.0])
+	for bb in e.berries:
+		clear_spots.append([bb.p, 240.0])
+	for fd in e.finds:
+		clear_spots.append([fd.p, 220.0])
 	for cy in cy_n:
 		for cx in cx_n:
 			var r := RandomNumberGenerator.new()
@@ -813,7 +846,17 @@ func _build_scenery(t) -> void:
 			var far := {}
 			var near := {}
 			var o := Vector2(cx, cy) * cell
+			# The open world's North (2026-12-16): a snowy cell takes the tundra's trees, snow rocks and bushes.
+			var snowy: bool = snowy_all or float(t.snow_at(o + Vector2(cell, cell) * 0.5)) > 0.5
+			var bio: Dictionary = bio_all if (snowy_all or not snowy) else BIOMES.tundra
+			var rocks: Array = rocks_all if (snowy_all or not snowy) else ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"]
+			var bushes: Array = bushes_all if (snowy_all or not snowy) else ["Bush_Snow_1", "Bush_Snow_2"]
 			var grove := [_pick(r, bio.trees), _pick(r, bio.trees)]
+			var spots: Array = []
+			var cell_r := Rect2(o, Vector2(cell, cell))
+			for cs in clear_spots:
+				if cell_r.grow(float(cs[1])).has_point(cs[0]):
+					spots.append(cs)
 			# Trees on a ~4.5 m grid: a wood you can run through.
 			var tg := cell / 7.0
 			for gy in 7:
@@ -825,7 +868,7 @@ func _build_scenery(t) -> void:
 					var sc := r.randf_range(0.68, 1.05)
 					var yaw := r.randf() * TAU
 					var tint := r.randf_range(0.82, 1.08)
-					if not _clear(t, p, 0.06, 0.3):
+					if not _clear(t, p, 0.06, 0.3) or _in_spots(spots, p):
 						continue
 					var fo: float = t.forest_at(p)
 					var near_water: bool = not t.frozen and maxf(maxf(t.water_at(p + Vector2(380, 0)), t.water_at(p - Vector2(380, 0))), maxf(t.water_at(p + Vector2(0, 380)), t.water_at(p - Vector2(0, 380)))) > 0.1
@@ -856,7 +899,7 @@ func _build_scenery(t) -> void:
 							q.y = water_y(p) + 0.02
 							_add(near, "Lilypad", q, 0.16 * sc, yaw, tint)
 						continue
-					if not _clear(t, p, 0.1, 0.3):
+					if not _clear(t, p, 0.1, 0.3) or _in_spots(spots, p):
 						continue
 					var fo: float = t.forest_at(p)
 					var slope: float = t.slope_at(p)
@@ -889,6 +932,12 @@ func _build_scenery(t) -> void:
 				_multi(name, far[name], VIS_FAR, true)
 			for name in near.keys():
 				_multi(name, near[name], VIS_NEAR, false)
+
+static func _in_spots(spots: Array, p: Vector2) -> bool:
+	for cs in spots:
+		if p.distance_to(cs[0]) < float(cs[1]):
+			return true
+	return false
 
 ## One plant for a cell's list: [where, height m, turn, brightness, width factor].
 func _add(by: Dictionary, name: String, at: Vector3, hgt: float, yaw: float, tint: float, wide: float = 1.0) -> void:
@@ -1019,6 +1068,8 @@ func _recolor(model: String, mesh: Mesh) -> void:
 					col = Color(str(MODEL_GREEN[pre]))
 					if mname == "DarkGreen":
 						col = col.darkened(0.18)
+		if leafy and model.contains("_Snow") and (mname == "Green" or mname == "DarkGreen"):
+			col = Color("4e7458") if mname == "Green" else Color("3e5f49")   # frosted green under the snow (was the summer lime)
 		if model == "Wheat" and _type() != "badlands":
 			col = Color("8aa04a")   # reeds
 		var key := "%s:%s:%s" % [col.to_html(false), leafy, cover]
@@ -1220,8 +1271,11 @@ func _sync_animals(delta: float) -> void:
 	for a in e.herd:
 		var id: int = a.id
 		seen[id] = true
-		if not beasts.has(id) and str(a.sp) == "rabbit":
-			beasts[id] = _rabbit()
+		if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken"]:
+			if str(a.sp) in ["sheep", "boar", "chicken"]:
+				beasts[id] = wild3d.make(str(a.sp))   # made here (2026-12-16): no sheep, boar or hen in the library
+			else:
+				beasts[id] = _grouse() if str(a.sp) == "grouse" else _rabbit(str(a.sp) == "hare")
 			beasts[id].visible = a.alive
 			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
 		if not beasts.has(id):
@@ -1236,10 +1290,23 @@ func _sync_animals(delta: float) -> void:
 			elif str(a.sp) == "horse":
 				m = "Horse"
 				ln = 2.5
+			elif str(a.sp) == "cow":
+				m = "Cow"
+				ln = 2.4
+			elif str(a.sp) == "muskox":
+				m = "Bull"
+				ln = 2.3
+			elif str(a.sp) == "caribou":
+				m = "Stag"
+				ln = 2.2
 			elif a.weak:
 				m = "Deer"
 				ln = 2.1
 			beasts[id] = _beast(m, ln)
+			if str(a.sp) == "muskox":
+				_coat(beasts[id], ["3a2e26", "6a5a48"])   # shaggy dark brown, pale saddle
+			elif str(a.sp) == "caribou":
+				_coat(beasts[id], ["7a6a58", "e2dccd"])
 			beasts[id].visible = a.alive   # one that was dead when the map came back has no carcass
 			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
 		var b: Node3D = beasts[id]
@@ -1256,15 +1323,28 @@ func _sync_animals(delta: float) -> void:
 			_animate(b, a.p, a.v, Vector2.RIGHT.rotated(float(a.get("wander", 0.0))), act, delta)
 			if act == "held":
 				b.rotation.y += sin(e.time * 19.0 + 1.3) * 0.12
+			if b.has_meta("legs"):
+				wild3d.swing(b, float(b.get_meta("sp", 0.0)), delta)
+				if bool(a.get("rest", false)) and str(a.sp) == "sheep":
+					b.position.y -= 0.2   # lying down
 			if b.has_meta("rabbit"):
 				var hop: float = clampf((a.v as Vector2).length() / 300.0, 0.0, 1.0)
 				b.position.y += absf(sin(e.time * (9.0 + 5.0 * hop) + float(id))) * 0.32 * hop
+			if b.has_meta("bird"):
+				# A fleeing grouse bursts up and skims away low, wings beating; settled, it walks and pecks.
+				var lift: float = lerpf(float(b.get_meta("lift", 0.0)), 1.4 if bool(a.get("flee", false)) else 0.0, minf(1.0, delta * 3.0))
+				b.set_meta("lift", lift)
+				b.position.y += lift
+				var flap: float = sin(e.time * 34.0 + float(id)) * 0.9 * clampf(lift, 0.0, 1.0)
+				for wg in b.get_children():
+					if wg.has_meta("wing"):
+						wg.rotation.z = float(wg.get_meta("wing")) * (0.25 + flap)
 		elif b.visible:
 			# The carcass stays where it fell for a while.
 			var dt: float = float(b.get_meta("dead_t", 0.0)) + delta
 			b.set_meta("dead_t", dt)
 			_animate(b, a.p, Vector2.ZERO, Vector2.ZERO, "dead", delta)
-			if dt > CARCASS_S or str(a.sp) == "rabbit":   # small game is eaten on the spot
+			if dt > CARCASS_S or str(a.sp) in ["rabbit", "hare", "grouse"]:   # small game is eaten on the spot
 				b.visible = false
 	for id in beasts.keys():
 		if not seen.has(id):
@@ -1274,10 +1354,10 @@ func _sync_animals(delta: float) -> void:
 
 ## A rabbit: body, head, two ears and a white tail, made here (no model in the library; self-made, no licence
 ## needed). It has no AnimationPlayer: it hops by its speed (see _tick_rabbit).
-func _rabbit() -> Node3D:
+func _rabbit(hare: bool = false) -> Node3D:
 	var holder := Node3D.new()
 	var fur := StandardMaterial3D.new()
-	fur.albedo_color = Color("f2f2f0") if (game.engine.terrain != null and game.engine.terrain.snowy) else Color("9a7b5a")
+	fur.albedo_color = Color("f2f2f0") if (hare or (game.engine.terrain != null and game.engine.terrain.snowy)) else Color("9a7b5a")
 	fur.roughness = 1.0
 	var white := StandardMaterial3D.new()
 	white.albedo_color = Color("f6f3ea")
@@ -1294,10 +1374,279 @@ func _rabbit() -> Node3D:
 		mi.scale = (pt[1] as Vector3) * 2.0
 		mi.material_override = pt[2]
 		holder.add_child(mi)
-	holder.scale = Vector3.ONE * 1.5
+	holder.scale = Vector3.ONE * (1.75 if hare else 1.5)
+	if hare:
+		# A snow hare: longer ears with dark tips.
+		var tip := StandardMaterial3D.new()
+		tip.albedo_color = Color("2c2a28")
+		for sx in [-0.05, 0.05]:
+			var ear := MeshInstance3D.new()
+			var em := SphereMesh.new()
+			em.radial_segments = 8
+			em.rings = 4
+			ear.mesh = em
+			ear.position = Vector3(sx, 0.7, 0.18)
+			ear.scale = Vector3(0.05, 0.12, 0.06)
+			ear.material_override = tip
+			holder.add_child(ear)
 	holder.set_meta("rabbit", true)
 	add_child(holder)
 	return holder
+
+## A grouse: a round brown bird with a fan tail and a red brow, made here (no model in the library; self-made).
+## Its wings are two flat discs that beat while it flies (see _sync_animals).
+func _grouse() -> Node3D:
+	var holder := Node3D.new()
+	var snowy: bool = game.engine.terrain != null and game.engine.terrain.snowy
+	var body := StandardMaterial3D.new()
+	body.albedo_color = Color("e9e6df") if snowy else Color("7a5d3e")
+	body.roughness = 1.0
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("3b2c20")
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color("c8342a")
+	var parts := [[Vector3(0, 0.2, 0), Vector3(0.17, 0.15, 0.24), body], [Vector3(0, 0.36, 0.17), Vector3(0.09, 0.09, 0.09), body],
+		[Vector3(0, 0.41, 0.2), Vector3(0.07, 0.025, 0.05), red], [Vector3(0, 0.27, -0.24), Vector3(0.16, 0.12, 0.04), dark],
+		[Vector3(0, 0.35, 0.26), Vector3(0.02, 0.02, 0.04), dark]]
+	for pt in parts:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radial_segments = 10
+		sm.rings = 6
+		mi.mesh = sm
+		mi.position = pt[0]
+		mi.scale = (pt[1] as Vector3) * 2.0
+		mi.material_override = pt[2]
+		holder.add_child(mi)
+	for side in [-1.0, 1.0]:
+		var pivot := Node3D.new()
+		pivot.position = Vector3(side * 0.14, 0.26, 0.0)
+		pivot.set_meta("wing", side)
+		var wing := MeshInstance3D.new()
+		var wm := SphereMesh.new()
+		wm.radial_segments = 8
+		wm.rings = 4
+		wing.mesh = wm
+		wing.position = Vector3(side * 0.16, 0, 0)
+		wing.scale = Vector3(0.34, 0.04, 0.3)
+		wing.material_override = body
+		pivot.add_child(wing)
+		holder.add_child(pivot)
+	holder.scale = Vector3.ONE * 1.6
+	holder.set_meta("bird", true)
+	add_child(holder)
+	return holder
+
+# ---------- the extras: finds, old kills, berry bushes, the cave (2026-12-16) ----------
+var _finds_n := {}             # find id -> Node3D
+var _kills_n: Array = []       # per carcass: [Node3D bones, Node3D meat]
+var _berry_n: Array = []       # per bush: [Node3D with berries, Node3D bare]
+var _glint_t := 0.0
+
+func _bone_mat() -> StandardMaterial3D:
+	if not _mats.has("bone"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("e8dcc0")
+		m.roughness = 0.8
+		m.emission_enabled = true
+		m.emission = Color("fff1c8")
+		m.emission_energy_multiplier = 0.0
+		_mats["bone"] = m
+	return _mats["bone"]
+
+func _piece(parent: Node3D, mesh: Mesh, at: Vector3, sc: Vector3, rot: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = at
+	mi.scale = sc
+	mi.rotation = rot
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+## One find, by its kind: antler, skull, feather or bone (simple shapes, self-made).
+func _find_model(kind: String) -> Node3D:
+	var n := Node3D.new()
+	# Under Sense a soft pale glow rises from it (the nose finds it before the eyes).
+	if not _mats.has("find_glow"):
+		var gm := StandardMaterial3D.new()
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		gm.albedo_color = Color(1.0, 0.93, 0.7, 0.0)
+		gm.no_depth_test = false
+		_mats["find_glow"] = gm
+	var gl := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.05
+	cm.bottom_radius = 0.45
+	cm.height = 3.0
+	cm.radial_segments = 10
+	cm.cap_top = false
+	cm.cap_bottom = false
+	gl.mesh = cm
+	gl.position = Vector3(0, 1.5, 0)
+	gl.material_override = _mats["find_glow"]
+	gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(gl)
+	var bone := _bone_mat()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.5
+	cyl.bottom_radius = 0.5
+	cyl.height = 1.0
+	cyl.radial_segments = 6
+	var sph := SphereMesh.new()
+	sph.radial_segments = 10
+	sph.rings = 6
+	match kind:
+		"antler":
+			_piece(n, cyl, Vector3(0, 0.08, 0), Vector3(0.07, 0.9, 0.07), Vector3(0, 0, PI / 2.0 - 0.15), bone)
+			for k in 3:
+				_piece(n, cyl, Vector3(-0.25 + k * 0.25, 0.25, 0), Vector3(0.05, 0.4, 0.05), Vector3(0.2, 0, -0.4 + k * 0.1), bone)
+		"skull":
+			_piece(n, sph, Vector3(0, 0.15, 0), Vector3(0.36, 0.26, 0.46), Vector3.ZERO, bone)
+			_piece(n, sph, Vector3(0, 0.1, 0.32), Vector3(0.2, 0.15, 0.36), Vector3.ZERO, bone)
+			var hole := StandardMaterial3D.new()
+			hole.albedo_color = Color("2a2420")
+			for sx in [-0.1, 0.1]:
+				_piece(n, sph, Vector3(sx, 0.2, 0.2), Vector3(0.09, 0.08, 0.06), Vector3.ZERO, hole)
+		"feather":
+			var fm := StandardMaterial3D.new()
+			fm.albedo_color = Color("6b5a49")
+			fm.emission_enabled = true
+			fm.emission = Color("fff1c8")
+			fm.emission_energy_multiplier = 0.0
+			_mats["feather%d" % _finds_n.size()] = fm
+			_piece(n, sph, Vector3(0, 0.04, 0), Vector3(0.12, 0.015, 0.5), Vector3(0, 0.6, 0.1), fm)
+			_piece(n, cyl, Vector3(0, 0.05, 0), Vector3(0.012, 0.6, 0.012), Vector3(PI / 2.0, 0.6, 0), bone)
+		"horseshoe":
+			var iron := StandardMaterial3D.new()
+			iron.albedo_color = Color("6a625a")
+			iron.metallic = 0.6
+			iron.roughness = 0.5
+			for k in 7:
+				var a2 := -PI * 0.1 + float(k) / 6.0 * PI * 1.2
+				_piece(n, cyl, Vector3(cos(a2) * 0.22, 0.03, sin(a2) * 0.22), Vector3(0.06, 0.14, 0.06), Vector3(PI / 2.0, -a2, 0), iron)
+		"bell":
+			var brass := StandardMaterial3D.new()
+			brass.albedo_color = Color("c9a040")
+			brass.metallic = 0.7
+			brass.roughness = 0.35
+			var bell := CylinderMesh.new()
+			bell.top_radius = 0.1
+			bell.bottom_radius = 0.2
+			bell.height = 0.3
+			_piece(n, bell, Vector3(0, 0.16, 0), Vector3.ONE, Vector3(0, 0, 1.2), brass)
+			var strap := StandardMaterial3D.new()
+			strap.albedo_color = Color("5a3a22")
+			_piece(n, cyl, Vector3(-0.2, 0.03, 0), Vector3(0.06, 0.5, 0.04), Vector3(0, 0, PI / 2.0), strap)
+		_:
+			_piece(n, cyl, Vector3(0, 0.07, 0), Vector3(0.08, 0.7, 0.08), Vector3(PI / 2.0, 0.4, 0), bone)
+			for sz in [-0.35, 0.35]:
+				_piece(n, sph, Vector3(0, 0.07, sz).rotated(Vector3.UP, 0.4), Vector3(0.14, 0.12, 0.12), Vector3.ZERO, bone)
+	return n
+
+## An old kill: a ribcage of bones, and a dark red heap of meat while any is left.
+func _kill_model() -> Array:
+	var n := Node3D.new()
+	var bone := _bone_mat()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.5
+	cyl.bottom_radius = 0.5
+	cyl.height = 1.0
+	cyl.radial_segments = 6
+	_piece(n, cyl, Vector3(0, 0.12, 0), Vector3(0.08, 1.4, 0.08), Vector3(PI / 2.0, 0, 0), bone)
+	for k in 5:
+		for side in [-1.0, 1.0]:
+			_piece(n, cyl, Vector3(side * 0.18, 0.26, -0.45 + k * 0.22), Vector3(0.04, 0.55, 0.04), Vector3(0, 0, side * 0.55), bone)
+	var meat_mat := StandardMaterial3D.new()
+	meat_mat.albedo_color = Color("6e2420")
+	meat_mat.roughness = 0.55
+	var meat := Node3D.new()
+	var sph := SphereMesh.new()
+	sph.radial_segments = 10
+	sph.rings = 6
+	_piece(meat, sph, Vector3(0, 0.18, 0.1), Vector3(0.6, 0.3, 0.9), Vector3.ZERO, meat_mat)
+	n.add_child(meat)
+	return [n, meat]
+
+func _build_extras(t) -> void:
+	_finds_n.clear()
+	_kills_n.clear()
+	_berry_n.clear()
+	var e = game.engine
+	for fd in e.finds:
+		var fm := _find_model(str(fd.kind))
+		fm.position = to3(fd.p, 0.02)
+		fm.rotation.y = float(hash(str(fd.id)) % 628) / 100.0
+		fm.scale = Vector3.ONE * 1.4
+		fm.visible = not bool(fd.got)
+		land.add_child(fm)
+		_finds_n[fd.id] = fm
+	for cc in e.carcasses:
+		var km: Array = _kill_model()
+		var kn: Node3D = km[0]
+		kn.position = to3(cc.p, 0.0)
+		kn.rotation.y = fposmod((cc.p as Vector2).x * 0.013, TAU)
+		kn.scale = Vector3.ONE * (1.9 if str(cc.sp) == "bison" else 1.5)
+		land.add_child(kn)
+		_kills_n.append(km)
+	for bb in e.berries:
+		var full := _prop("BushBerries_1", bb.p, 1.3, fposmod((bb.p as Vector2).y * 0.01, TAU))
+		var bare := _prop("Bush_1", bb.p, 1.25, fposmod((bb.p as Vector2).y * 0.01, TAU))
+		_berry_n.append([full, bare])
+	# The cave: a dark hollow under a heap of big snowy boulders, an opening facing south.
+	for pl in e.places:
+		if str(pl.kind) != "cave":
+			continue
+		var c: Vector2 = pl.p
+		# Boulders heaped round the north side; the mouth looks south, down the trail.
+		var rk: String = "Rock_Snow_%d" if float(t.snow_at(c)) > 0.4 else "Rock_%d"   # Wind Hollow is out on the grass
+		for i in 9:
+			var a := -PI * 0.92 + float(i) / 8.0 * PI * 0.84
+			_prop(rk % (1 + i % 3), c + Vector2.from_angle(a) * 300.0, 4.6 + 1.2 * (i % 2), a)
+		_prop(rk % 2, c + Vector2(0, -230), 8.0, 0.4)
+		_prop(rk % 1, c + Vector2(-150, -170), 6.0, 1.7)
+		_prop(rk % 3, c + Vector2(160, -160), 6.2, 2.9)
+		var hole := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radial_segments = 12
+		hm.rings = 6
+		hole.mesh = hm
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_color = Color("0b0c10")
+		hmat.roughness = 1.0
+		hole.material_override = hmat
+		hole.scale = Vector3(3.2, 2.4, 1.6)
+		hole.position = to3(c + Vector2(0, -90), 0.6)
+		land.add_child(hole)
+
+## Finds vanish once kept and glint under Sense (the nose finds them before the eyes); meat goes as it is eaten;
+## a bush shows its berries only while it has some.
+func _sync_extras(delta: float) -> void:
+	var e = game.engine
+	_glint_t += delta
+	var glint: float = float(game._focus()) if game.has_method("_focus") else 0.0
+	var bm := _bone_mat()
+	bm.emission_energy_multiplier = glint * (0.9 + 0.5 * sin(_glint_t * 5.0))
+	if _mats.has("find_glow"):
+		(_mats["find_glow"] as StandardMaterial3D).albedo_color.a = glint * (0.22 + 0.08 * sin(_glint_t * 3.0))
+	for fd in e.finds:
+		var n: Node3D = _finds_n.get(fd.id)
+		if n != null:
+			n.visible = not bool(fd.got)
+	for i in mini(_kills_n.size(), e.carcasses.size()):
+		var meat: Node3D = _kills_n[i][1]
+		var k: float = clampf(float(e.carcasses[i].meat) / float(e.MEAT), 0.0, 1.0)
+		meat.visible = k > 0.02
+		meat.scale = Vector3.ONE * (0.4 + 0.6 * k)
+	for i in mini(_berry_n.size(), e.berries.size()):
+		var has: bool = int(e.berries[i].n) > 0
+		if _berry_n[i][0] != null:
+			_berry_n[i][0].visible = has
+		if _berry_n[i][1] != null:
+			_berry_n[i][1].visible = not has
 
 ## Foxes: part of the scenery (the engine does not know them). They potter about their own spot
 ## and bolt when a wolf comes near. White in the snow.
@@ -1362,6 +1711,8 @@ func tick(delta: float, view: int, zoom: float) -> void:
 	if game.engine.free:
 		set_clock(game.engine.clock)
 	_sync_animals(delta)
+	_sync_extras(delta)
+	wild3d.sync(delta)
 	_camera(delta, view, zoom)
 	air.tick(delta)
 	# Sense: the colours drain (the eyes step back) and the scent in the air is what stands out.
@@ -1377,7 +1728,9 @@ func _camera(delta: float, view: int, zoom: float) -> void:
 	var want_pos: Vector3
 	var want_look: Vector3
 	if view == 0:
-		if d.length() > 0.01:
+		if _orbit_t > 0.0:
+			_orbit_t -= delta   # the player turned the camera: hold it a moment before easing back
+		elif d.length() > 0.01:
 			# 3.0 (was 2.2): the wolf now turns at a set speed (game TURNS), so the camera keeps up closer.
 			cam_yaw = lerp_angle(cam_yaw, atan2(d.x, d.y), minf(1.0, delta * 3.0))
 		var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
@@ -1408,6 +1761,13 @@ func snap() -> void:
 	_camera(1.0, game.view_i, float(game.ZOOMS[game.zoom_i]))
 	for i in 3:
 		_camera(1.0, game.view_i, float(game.ZOOMS[game.zoom_i]))
+
+## The gamepad's right stick turns the camera round the wolf; it stays put ORBIT_HOLD seconds.
+const ORBIT_HOLD := 1.4
+var _orbit_t := 0.0
+func orbit(dyaw: float) -> void:
+	cam_yaw = wrapf(cam_yaw - dyaw, -PI, PI)
+	_orbit_t = ORBIT_HOLD
 
 ## Ground-plane forward of the camera in world px axes (for camera-relative steering).
 func forward2() -> Vector2:

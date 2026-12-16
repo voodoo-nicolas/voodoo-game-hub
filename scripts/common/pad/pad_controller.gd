@@ -51,6 +51,8 @@ const JOY_TRIGGER := 0.5      # RT counts as held past this
 const JOY_BUTTONS := {
 	JOY_BUTTON_A: "a", JOY_BUTTON_B: "b", JOY_BUTTON_X: "x", JOY_BUTTON_Y: "y",
 	JOY_BUTTON_START: "pause", JOY_BUTTON_BACK: "info",
+	JOY_BUTTON_LEFT_SHOULDER: "lb", JOY_BUTTON_RIGHT_SHOULDER: "rb",
+	JOY_BUTTON_LEFT_STICK: "ls", JOY_BUTTON_RIGHT_STICK: "rs",
 }
 
 const KEYS := {
@@ -58,6 +60,8 @@ const KEYS := {
 	"pad_aim_left": [KEY_LEFT], "pad_aim_right": [KEY_RIGHT], "pad_aim_up": [KEY_UP], "pad_aim_down": [KEY_DOWN],
 	"pad_a": [KEY_K], "pad_b": [KEY_L], "pad_x": [KEY_J], "pad_y": [KEY_I],
 	"pad_fire": [KEY_SPACE], "pad_pause": [KEY_ESCAPE], "pad_info": [KEY_TAB],
+	# gamepad-only buttons (2026-12-16, owner: "map all buttons"): no keys, games often own Q / E / Shift
+	"pad_lb": [], "pad_rb": [], "pad_lt": [], "pad_ls": [], "pad_rs": [],
 }
 
 var prefs: Dictionary = {}
@@ -77,6 +81,10 @@ var default_layout := ""
 var allowed_layouts: Array = []
 ## By default the pad stops with the game's pause (the kit's pause menu is drawn over the game).
 var works_while_paused := false
+## Gamepad: send a gamepad button to another part instead of its own action, per game, e.g.
+## {"lb": "x", "lt": "b"} (LB works as X, LT as B). Ids: a b x y lb rb lt ls rs fire pause info.
+## Unset, LB / RB / LT / L3 / R3 press their own pad_lb / pad_rb / pad_lt / pad_ls / pad_rs actions.
+var joy_map: Dictionary = {}
 
 var _placed: Array = []
 var _layout: Dictionary = {}
@@ -337,6 +345,11 @@ func _input(event: InputEvent) -> void:
 		if strong and (not _joy or event.device != _joy_dev):
 			_joy_dev = event.device
 			_set_joy(true)
+		# Press the actions now, in the input phase, like a touch: a press made later in _process is
+		# already a frame old when the game's next _process asks is_action_just_pressed (Beached 2's
+		# A / B / X / Y did nothing on 0.51.0; the stick, read every frame, worked).
+		if _joy and event.device == _joy_dev:
+			_joy_poll()
 		get_viewport().set_input_as_handled()
 		return
 	if _joy and ((event is InputEventScreenTouch and event.pressed) \
@@ -591,9 +604,19 @@ func _joy_poll() -> void:
 	var fire := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > JOY_TRIGGER
 	if bool(_find("aim").get("fires", false)) and aim.length() > FIRE_AT:
 		fire = true
-	_joy_button("fire", fire)
+	_joy_button(_joy_id("fire"), fire)
+	_joy_button(_joy_id("lt"), Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > JOY_TRIGGER)
+	# Several gamepad buttons may lead to one part (joy_map): it is held while any of them is.
+	var want := {}
 	for b in JOY_BUTTONS:
-		_joy_button(JOY_BUTTONS[b], Input.is_joy_button_pressed(d, b))
+		var id := _joy_id(str(JOY_BUTTONS[b]))
+		want[id] = bool(want.get(id, false)) or Input.is_joy_button_pressed(d, b)
+	for id in want:
+		if id != _joy_id("fire") and id != _joy_id("lt"):
+			_joy_button(id, want[id])
+
+func _joy_id(id: String) -> String:
+	return str(joy_map.get(id, id))
 
 func _joy_stick(id: String, v: Vector2) -> void:
 	if v.is_equal_approx(_joy_vec[id]):

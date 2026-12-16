@@ -30,6 +30,12 @@ var falls: Array = []                # world positions of waterfalls
 var lake_c := Vector2.ZERO
 var lakes: Array = []                # [{c: world pos, r: Vector2 radii}]
 var snowy := false                   # snow on the ground (shader + trees + weather)
+var snow := PackedFloat32Array()     # 0..1 snow lying here (the open world's North; a snowy map type is all snow)
+var north_rows: int = 0              # grid rows added on top of the old land (the North); 0 on every other map
+var east_cols: int = 0               # grid columns added right of the old land (the Greymane Steppe)
+var south_rows: int = 0              # grid rows added under the old land (Millbrook)
+var core_gw: int = 0                 # the old land's grid size (it never changes, so its noise and shape do not either)
+var core_gh: int = 0
 var frozen := false                  # water is ice: walkable, slippery
 var _path_grid: AStarGrid2D = null
 
@@ -65,33 +71,82 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 		for hd in herds:
 			sum += hd.at as Vector2
 		meadow = sum / float(herds.size())
+	# A map that names its meadow keeps it when herds are added (the open world, 2026-12-16).
+	meadow = map_d.get("meadow", meadow)
 	trail_pts.append(lm / size)
 	if herds.size() > 0:
 		trail_pts.append((herds[0].at as Vector2) / size)
+	# The North (2026-12-16): `north` map px were added on top of the old land. The random rivers and lake are
+	# drawn in the old land's fractions (`core`) and moved into the new map, so the old land keeps its shape.
+	var north: float = float(map_d.get("north", 0.0))
+	# The Greymane Steppe (east) and Millbrook (south) were added the same way (2026-12-16, second round).
+	var east: float = float(map_d.get("east", 0.0))
+	var south: float = float(map_d.get("south", 0.0))
+	var core := Rect2(0.0, north / size.y, (size.x - east) / size.x, (size.y - north - south) / size.y)
+	var core_size := Vector2(size.x - east, size.y - north - south)
+	var den_c := den - Vector2(0, north)
+	var lm_c := lm - Vector2(0, north)
 	# Rivers: from a random point on one edge to a point on another, with bends; they keep
 	# clear of the den and the Howl Point (pushed aside in _auto_river).
 	var rivers: Array = []
 	for k in int(kn.rivers):
-		rivers.append(_auto_river(r, size, den, lm, 0.8 if k == 0 else 0.6))
+		var rv: Dictionary = _auto_river(r, core_size, den_c, lm_c, 0.8 if k == 0 else 0.6)
+		var pts2: Array = []
+		for q in rv.pts:
+			pts2.append(core.position + (q as Vector2) * core.size)
+		rv.pts = pts2
+		rivers.append(rv)
 	var lk: Array = []
+	var lk_core: Array = []   # the same lakes in old-land fractions, for the spacing test below
 	# The open world (2026-12-13) places a pond by hand, next to the den: {c, r} in map px (like every other
 	# spot in a map, so the engine's stretch scales them too).
 	for q0 in map_d.get("lakes", []):
 		lk.append({"c": (q0.c as Vector2) / size, "r": (q0.r as Vector2) / size})
+		lk_core.append(((q0.c as Vector2) - Vector2(0, north)) / core_size)
 	for q1 in map_d.get("trail_more", []):
-		trail_pts.append(q1)
+		trail_pts.append(core.position + (q1 as Vector2) * core.size)   # (old land's fractions: the line keeps its way)
 	for k in int(kn.lakes):
 		for _t in 12:
 			var c := Vector2(r.randf_range(0.12, 0.88), r.randf_range(0.12, 0.88))
-			var ok := (c * size).distance_to(den) > 1400.0 * K and (c * size).distance_to(lm) > 1100.0 * K
-			for q in lk:
-				if (q.c as Vector2).distance_to(c) < 0.25:
+			var ok := (c * core_size).distance_to(den_c) > 1400.0 * K and (c * core_size).distance_to(lm_c) > 1100.0 * K
+			for q in lk_core:
+				if (q as Vector2).distance_to(c) < 0.25:
 					ok = false
 			if ok:
-				lk.append({"c": c, "r": Vector2(r.randf_range(0.04, 0.075), r.randf_range(0.045, 0.08)) * (1.5 if str(map_d.get("type", "")) == "ice" else 1.0)})
+				var rr: Vector2 = Vector2(r.randf_range(0.04, 0.075), r.randf_range(0.045, 0.08)) * (1.5 if str(map_d.get("type", "")) == "ice" else 1.0)
+				lk.append({"c": core.position + c * core.size, "r": rr * core.size})
+				lk_core.append(c)
 				break
-	return {"seed": int(map_d.seed), "den": den / size, "landmark": lm / size, "meadow": meadow / size, "rivers": rivers,
+	# Lakes and rivers of the new lands go after the old ones (the old ones keep their numbers: places are saved by them).
+	for q4 in map_d.get("lakes_more", []):
+		lk.append({"c": (q4.c as Vector2) / size, "r": (q4.r as Vector2) / size})
+	var sl: Dictionary = map_d.get("south_land", {})
+	if (sl.get("river", []) as Array).size() > 1:
+		rivers.append({"pts": (sl.river as Array).map(func(q5): return (q5 as Vector2) / size), "w": 1.3, "fixed": true})
+	var out := {"seed": int(map_d.seed), "den": den / size, "landmark": lm / size, "meadow": meadow / size, "rivers": rivers,
 		"lakes": lk, "trail": trail_pts, "knobs": kn, "ridge": map_d.get("ridge", {}), "tilt_dir": Vector2.from_angle(r.randf() * TAU)}
+	if north > 0.0:
+		var nd: Dictionary = map_d.get("north_land", {})
+		var nt: Array = []
+		for q2 in nd.get("trail", []):
+			nt.append((q2 as Vector2) / size)
+		out["north"] = {"frac": north / size.y, "pass_x": float(nd.get("pass_x", 0.5)), "trail": nt,
+			"flat": ((nd.get("flat", []) as Array).map(func(q3): return (q3 as Vector2) / size))}
+	if east > 0.0:
+		var ed: Dictionary = map_d.get("east_land", {})
+		out["east"] = {"frac": east / size.x, "pass_y": float(ed.get("pass_y", 0.5)),
+			"trail": (ed.get("trail", []) as Array).map(func(q6): return (q6 as Vector2) / size),
+			"flat": (ed.get("flat", []) as Array).map(func(q7): return (q7 as Vector2) / size)}
+	if south > 0.0:
+		var roads: Array = []
+		for rd in sl.get("road", []):
+			roads.append((rd as Array).map(func(q8): return (q8 as Vector2) / size))
+		var fields: Array = []
+		for fr in sl.get("fields", []):
+			fields.append(Rect2((fr as Rect2).position / size, (fr as Rect2).size / size))
+		out["south"] = {"frac": south / size.y, "pass_x": float(sl.get("pass_x", 0.5)), "road": roads, "fields": fields,
+			"flat": (sl.get("flat", []) as Array).map(func(q9): return (q9 as Vector2) / size)}
+	return out
 
 static func _auto_river(r: RandomNumberGenerator, size: Vector2, den: Vector2, lm: Vector2, w: float) -> Dictionary:
 	var a := _edge_point(r)
@@ -125,7 +180,7 @@ static var _cache := {}
 
 ## Built maps are kept (one per recipe seed, type and size): building one takes a moment.
 static func get_map(map_d: Dictionary):
-	var key := "%d_%s_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h)]
+	var key := "%d_%s_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0))]
 	if not _cache.has(key):
 		if _cache.size() > 6:
 			_cache.clear()
@@ -146,8 +201,21 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	water.resize(n)
 	trail.resize(n)
 	forest.resize(n)
+	snow.resize(n)
 	water.fill(0.0)
 	trail.fill(0.0)
+	snow.fill(1.0 if snowy else 0.0)
+	# The North: whole grid rows on top of the old land. The noise is shifted by as many rows, so every old
+	# cell reads the same noise it always did; `fc` below is a cell's place in the old land's fractions.
+	var nrec: Dictionary = recipe.get("north", {})
+	north_rows = int(round(float(nrec.get("frac", 0.0)) * size.y / CELL))
+	var erec: Dictionary = recipe.get("east", {})
+	var srec: Dictionary = recipe.get("south", {})
+	east_cols = int(round(float(erec.get("frac", 0.0)) * size.x / CELL))
+	south_rows = int(round(float(srec.get("frac", 0.0)) * size.y / CELL))
+	core_gw = gw - east_cols
+	core_gh = gh - north_rows - south_rows
+	_noise_rows = north_rows
 	falls.clear()
 	lakes.clear()
 	_path_grid = null
@@ -162,6 +230,9 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	var meadow: Vector2 = recipe.meadow * size
 	var tilt: Vector2 = recipe.tilt_dir
 	var tilt_k: float = float(kn.tilt)
+	var core_hf: float = float(core_gh)
+	var outer: bool = north_rows > 0 or east_cols > 0 or south_rows > 0
+	var bigs := _noise(sd + 21, 0.05, 3) if outer else PackedFloat32Array()
 	# A ridge across the map with one pass through it (the open world's border of a region): {x, gap} in
 	# fractions of the map. West of it the woods are thicker.
 	var ridge: Dictionary = recipe.get("ridge", {})
@@ -172,7 +243,7 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 		for x in gw:
 			var i := y * gw + x
 			var p := Vector2(x, y) * CELL
-			var f := Vector2(float(x) / gw, float(y) / gh)
+			var f := Vector2(float(x) / core_gw, float(y - north_rows) / core_hf)
 			var along: float = (f - Vector2(0.5, 0.5)).dot(tilt) + 0.5
 			var hv: float = big[i] * 0.62 + mid[i] * 0.16 + along * tilt_k + (0.5 - tilt_k * 0.5) * 0.4 - 0.12
 			hv += 0.30 * exp(-p.distance_squared_to(lm) / (1500.0 * K * 1500.0 * K))
@@ -184,12 +255,39 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 				var rgy: float = (f.y - ridge_gap) / 0.045
 				hv = lerpf(hv, 0.92, exp(-rdx * rdx) * (1.0 - exp(-rgy * rgy)))
 				hv = lerpf(hv, 0.42, exp(-rdx * rdx * 0.25) * exp(-rgy * rgy))
+			if x >= core_gw:
+				height[i] = clampf(_east_height(hv, f, i, big, mid, bigs, erec, p), 0.0, 2.4)
+				continue
+			if y >= north_rows + core_gh:
+				height[i] = clampf(_south_height(hv, f, i, big, mid, srec, p), 0.0, 1.6)
+				continue
+			if f.y < 0.0:
+				hv = _north_height(hv, f, i, big, mid, bigs, nrec, p)
+				height[i] = clampf(hv, 0.0, 2.4)
+				continue
 			height[i] = clampf(hv, 0.0, 0.999)
 	# 2. Trail mask first: the trail ramps through the ledges instead of cliffing.
 	var tr_pts: Array = []
 	for q in recipe.trail:
 		tr_pts.append((q as Vector2) * size)
 	_stamp_line(_wiggle(tr_pts, sd + 9, 80.0 * K), 1.6, trail)
+	if north_rows > 0:
+		var nt_pts: Array = []
+		for q in nrec.get("trail", []):
+			nt_pts.append((q as Vector2) * size)
+		if nt_pts.size() > 1:
+			_stamp_line(_wiggle(nt_pts, sd + 19, 60.0 * K), 1.9, trail)
+	if east_cols > 0:
+		var et_pts: Array = (erec.get("trail", []) as Array).map(func(q): return (q as Vector2) * size)
+		if et_pts.size() > 1:
+			_stamp_line(_wiggle(et_pts, sd + 23, 70.0 * K), 1.7, trail)
+	# Millbrook's road (2026-12-16): people made it, so it runs nearly straight and wide.
+	var ri := 0
+	for rd in srec.get("road", []):
+		var rd_pts: Array = (rd as Array).map(func(q): return (q as Vector2) * size)
+		if rd_pts.size() > 1:
+			_stamp_line(_wiggle(rd_pts, sd + 31 + ri, 14.0 * K), 2.1, trail)
+		ri += 1
 	# 3. Terraces: sharp ledges, soft ramps where the ramp noise is low or on the trail.
 	var cliff_k: float = float(kn.cliff)
 	for i in n:
@@ -221,7 +319,7 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 		var pts: Array = []
 		for q in rv.pts:
 			pts.append((q as Vector2) * size)
-		_carve_river(_wiggle(pts, sd + pts.size(), 140.0 * K), float(rv.w), level)
+		_carve_river(_wiggle(pts, sd + pts.size(), (30.0 if rv.get("fixed", false) else 140.0) * K), float(rv.w), level)
 	# 5. Fords: where the trail crosses water it is shallow.
 	for i in n:
 		if trail[i] > 0.5 and water[i] > 0.0:
@@ -233,29 +331,128 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 			var i := y * gw + x
 			var p := Vector2(x, y) * CELL
 			var fo := smoothstep(0.42 - 0.06 * minf(fk, 1.3), 0.62 - 0.04 * minf(fk, 1.3), woods[i]) * minf(1.0, fk + 0.2)
-			if ridge_x >= 0.0 and float(x) / gw < ridge_x - 0.02:
+			if ridge_x >= 0.0 and float(x) / core_gw < ridge_x - 0.02:
 				fo = maxf(fo, smoothstep(0.3, 0.46, woods[i]))
 			fo *= 1.0 - clampf(water[i] * 6.0, 0.0, 1.0)
 			fo *= 1.0 - trail[i]
 			fo *= smoothstep(500.0, 900.0, p.distance_to(den))
 			fo *= smoothstep(900.0, 1700.0, p.distance_to(meadow)) * 0.85 + 0.15
 			fo *= smoothstep(350.0, 600.0, p.distance_to(lm))
+			if x >= core_gw:
+				# The steppe: open grass, a few stands, more up in its snowy north. No cover for a hunter.
+				fo *= (0.55 if y < north_rows else 0.16) * (1.0 - smoothstep(1.1, 1.5, height[i]))
+			elif y >= north_rows + core_gh:
+				# Millbrook: woods in the west round the cabin, hedgerow clumps elsewhere, none on the fields.
+				var fx := float(x) / core_gw
+				fo *= 0.3 + 0.9 * smoothstep(0.36, 0.14, fx)
+				for fr in srec.get("fields", []):
+					if (Rect2((fr as Rect2).position * size, (fr as Rect2).size * size)).grow(260.0).has_point(p):
+						fo = 0.0
+				for q in srec.get("flat", []):
+					fo *= smoothstep(300.0 * K * 0.5, 560.0 * K * 0.5, p.distance_to((q as Vector2) * size))
+			elif y < north_rows:
+				# The North: thin pine stands in the snow, none on the bare peaks.
+				fo *= 0.6 * (1.0 - smoothstep(1.1, 1.5, height[i]))
 			forest[i] = fo
-
+	# 7. Snow: everything past the wall of peaks, and the wall's tops.
+	if north_rows > 0:
+		for y in north_rows + 2:
+			for x in gw:
+				var i := y * gw + x
+				var fy := float(y - north_rows) / core_hf
+				snow[i] = maxf(snow[i], maxf(smoothstep(-0.025, -0.06, fy), smoothstep(0.85, 1.15, height[i])))
+	# The steppe's high ground keeps snow too (its peaks, the tops of its wall).
+	for y in gh:
+		for x in range(core_gw, gw):
+			var i := y * gw + x
+			snow[i] = maxf(snow[i], smoothstep(0.95, 1.2, height[i]))
 ## Noise as a flat array (FastNoiseLite's image is made in C++, quick on phones).
+var _noise_rows: int = 0   # the North's extra rows: the noise moves down by them (old cells keep their noise)
+
+## The North's height for a cell above the old land (f.y < 0): a wall of peaks along the old edge with one pass,
+## a snowy upland behind it, and high peaks along the far edge. Heights go past 1 here (taller than the valley).
+func _north_height(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: PackedFloat32Array, bigs: PackedFloat32Array, nrec: Dictionary, p: Vector2) -> float:
+	var nf := -f.y                                   # 0 at the old edge .. ~0.55 at the top
+	var upland: float = 0.6 + (big[i] - 0.5) * 0.55 + mid[i] * 0.12 + smoothstep(0.3, 0.55, nf) * 1.05 + maxf(0.0, bigs[i] - 0.58) * 1.6
+	for q in nrec.get("flat", []):
+		var c: Vector2 = (q as Vector2) * world
+		upland = lerpf(upland, 0.72, exp(-p.distance_squared_to(c) / (420.0 * K * 420.0 * K)))
+	var h := lerpf(hv, upland, smoothstep(0.0, 0.05, nf))
+	var wall := exp(-pow((nf - 0.042) / 0.02, 2.0))
+	var gap := exp(-pow((f.x - float(nrec.get("pass_x", 0.5))) / 0.03, 2.0))
+	h = lerpf(h, 1.3 + big[i] * 0.35, wall * (1.0 - gap))
+	h = lerpf(h, 0.6, wall * gap)
+	return h
+
+## The Greymane Steppe (f.x > 1): a wall of hills along the old east edge with one gap (pass_y, in the old land's
+## height fractions), open rolling grass behind it, snowy peaks where it runs up beside the Snowpeaks.
+func _east_height(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: PackedFloat32Array, bigs: PackedFloat32Array, erec: Dictionary, p: Vector2) -> float:
+	var ef := f.x - 1.0
+	var steppe: float = 0.42 + (big[i] - 0.5) * 0.32 + mid[i] * 0.08
+	if f.y < 0.0:
+		steppe += smoothstep(0.0, -0.35, f.y) * 1.0 + maxf(0.0, bigs[i] - 0.55) * 1.3
+	for q in erec.get("flat", []):
+		var c: Vector2 = (q as Vector2) * world
+		steppe = lerpf(steppe, 0.44, exp(-p.distance_squared_to(c) / (420.0 * K * 420.0 * K)))
+	var h := lerpf(hv, steppe, smoothstep(0.0, 0.05, ef))
+	var wall := exp(-pow((ef - 0.03) / 0.017, 2.0))
+	var gap := exp(-pow((f.y - float(erec.get("pass_y", 0.5))) / 0.035, 2.0))
+	h = lerpf(h, 1.25 + big[i] * 0.3, wall * (1.0 - gap))
+	h = lerpf(h, 0.46, wall * gap)
+	return h
+
+## Millbrook (f.y > 1): low hills along the old south edge with a gap for the road (pass_x), then flat farmland
+## with level ground for the buildings; a little higher and wooded in the west.
+func _south_height(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: PackedFloat32Array, srec: Dictionary, p: Vector2) -> float:
+	var sf := f.y - 1.0
+	var farm: float = 0.3 + (big[i] - 0.5) * 0.14 + mid[i] * 0.04 + smoothstep(0.38, 0.05, f.x) * 0.22 * big[i]
+	for q in srec.get("flat", []):
+		var c: Vector2 = (q as Vector2) * world
+		farm = lerpf(farm, 0.3, exp(-p.distance_squared_to(c) / (380.0 * K * 380.0 * K)))
+	for fr in srec.get("fields", []):
+		if (Rect2((fr as Rect2).position * world, (fr as Rect2).size * world)).grow(200.0).has_point(p):
+			farm = 0.3
+	var h := lerpf(hv, farm, smoothstep(0.0, 0.05, sf))
+	var wall := exp(-pow((sf - 0.035) / 0.016, 2.0))
+	var gap := exp(-pow((f.x - float(srec.get("pass_x", 0.5))) / 0.03, 2.0))
+	h = lerpf(h, 0.95 + big[i] * 0.25, wall * (1.0 - gap))
+	h = lerpf(h, 0.36, wall * gap)
+	return h
+
 func _noise(sd: int, freq: float, octaves: int) -> PackedFloat32Array:
 	var nz := FastNoiseLite.new()
 	nz.seed = sd
 	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	nz.frequency = freq
 	nz.fractal_octaves = octaves
-	var img := nz.get_image(gw, gh, false, false, true)
+	# The old land's rows come from one picture exactly as before the North was added (same size, so the
+	# same normalising); the North's rows are read point by point above it, on the same scale.
+	var cw := core_gw if core_gw > 0 else gw
+	var core_h := core_gh if core_gh > 0 else gh - _noise_rows
+	var img := nz.get_image(cw, core_h, false, false, true)
 	var raw := img.get_data()
 	var out := PackedFloat32Array()
 	out.resize(gw * gh)
-	var bpp := raw.size() / (gw * gh)
-	for i in gw * gh:
-		out[i] = raw[i * bpp] / 255.0
+	var bpp := raw.size() / (cw * core_h)
+	for y in core_h:
+		var base := (y + _noise_rows) * gw
+		for x in cw:
+			out[base + x] = raw[(y * cw + x) * bpp] / 255.0
+	if cw < gw or core_h + _noise_rows < gh or _noise_rows > 0:
+		var lo := INF
+		var hi := -INF
+		for y in range(0, core_h, 2):
+			for x in range(0, cw, 2):
+				var v := nz.get_noise_2d(float(x), float(y))
+				lo = minf(lo, v)
+				hi = maxf(hi, v)
+		var span := maxf(hi - lo, 0.0001)
+		for y in gh:
+			var inside_y: bool = y >= _noise_rows and y < _noise_rows + core_h
+			for x in gw:
+				if inside_y and x < cw:
+					continue
+				out[y * gw + x] = clampf((nz.get_noise_2d(float(x), float(y - _noise_rows)) - lo) / span, 0.0, 1.0)
 	return out
 
 ## Densifies a polyline (every ~half a cell) and bends it so it meanders.
@@ -351,6 +548,9 @@ func forest_at(p: Vector2) -> float:
 
 func trail_at(p: Vector2) -> float:
 	return sample(trail, p)
+
+func snow_at(p: Vector2) -> float:
+	return sample(snow, p) if snow.size() == gw * gh else (1.0 if snowy else 0.0)
 
 ## Height gained per cell moving from a to b (negative = going down).
 func climb(a: Vector2, b: Vector2) -> float:
@@ -467,13 +667,13 @@ func height_image() -> Image:
 			img.set_pixel(x, y, Color(height[y * gw + x], 0, 0))
 	return img
 
-## r water, g trail, b forest.
+## r water, g trail, b forest, a snow lying in patches (the North; a snowy map type has its own palette, so 0).
 func info_image() -> Image:
 	var img := Image.create(gw, gh, false, Image.FORMAT_RGBA8)
 	for y in gh:
 		for x in gw:
 			var i := y * gw + x
-			img.set_pixel(x, y, Color(water[i], trail[i], forest[i], 1.0))
+			img.set_pixel(x, y, Color(water[i], trail[i], forest[i], 0.0 if snowy else snow[i]))
 	return img
 
 ## Minimap colour of a spot.
@@ -485,10 +685,11 @@ func map_color(p: Vector2) -> Color:
 		return Color(0.16, 0.36, 0.5).lerp(Color(0.08, 0.2, 0.34), w)
 	var h := height_at(p)
 	var c := Color(0.36, 0.5, 0.2).lerp(Color(0.5, 0.52, 0.46), smoothstep(0.75, 1.0, h))
-	if snowy:
-		c = Color(0.82, 0.88, 0.94).lerp(Color(0.62, 0.68, 0.76), smoothstep(0.5, 1.0, h))
-	c = c.lerp(Color(0.12, 0.28, 0.14) if not snowy else Color(0.2, 0.32, 0.34), forest_at(p) * 0.8)
+	var sn: float = 1.0 if snowy else snow_at(p)
+	if sn > 0.0:
+		c = c.lerp(Color(0.82, 0.88, 0.94).lerp(Color(0.62, 0.68, 0.76), smoothstep(0.5, 1.0, minf(h, 1.0))), sn)
+	c = c.lerp(Color(0.12, 0.28, 0.14).lerp(Color(0.2, 0.32, 0.34), sn), forest_at(p) * 0.8)
 	c = c.lerp(Color(0.5, 0.38, 0.22), trail_at(p) * 0.8)
 	if slope_at(p) > CLIFF_SLOPE * 1.2:
 		c = Color(0.42, 0.42, 0.4)
-	return c * (0.7 + 0.5 * h)
+	return c * (0.7 + 0.5 * minf(h, 1.15))

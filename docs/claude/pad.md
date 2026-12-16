@@ -52,6 +52,18 @@ pad.set_map({"move": ["tn_left", "tn_right", "tn_up", "tn_down"], "a": ["tn_a"],
   Android back notification, so Landing -> hub, play -> pause menu). Taps are a finger (`ScreenTouch`, which Godot also turns into
   a mouse click) on touch devices and a mouse click elsewhere: what the game already gets from a real tap. It eats gamepad events,
   so Godot's `ui_*` focus moves never fire under it (the hub's keyboard focus ring is keyboard-only now with a gamepad).
+- **Fixed after 0.51.0 (2026-12-16, owner: Beached 2's A / B / X / Y did nothing, the stick worked)**: the pad pressed button
+  actions in its own `_process`, a frame after the game's `_process` (the game is the pad's parent and runs first), so
+  `is_action_just_pressed` was never true when the game asked. Now `_input` polls on every gamepad event, so presses land in the
+  input phase like a touch. `tools/test_gamepad.gd` `_frame_test` runs real frames with a game-style parent and fails on the old code.
+- **Every button (2026-12-16, owner: "map all buttons")**: LB / RB / LT / L3 / R3 press `pad_lb` / `pad_rb` / `pad_lt` / `pad_ls` /
+  `pad_rs` (no keyboard keys: games often own Q / E / Shift). A game sends any gamepad button to another part with
+  `pad.joy_map = {"lb": "x", "lt": "b"}` (several buttons may lead to one part; it is held while any is). The cursor: LB / RB =
+  a page up / down. The GameSir G7 SE's back buttons are set inside the controller (right = D-pad down, left = nothing out of the box).
+  Not built: players remapping buttons in Options.
+- **Pad Lab controller check**: the yellow panel shows each controller's name, GUID, known mapping, held buttons by raw number,
+  axes, the last raw events and "games saw (just pressed)" counts per action (the Lab is the pad's parent, like a game). PC:
+  Desktop shortcut "Pad Lab (controller test)" runs the scene from this worktree with Godot; phone: preset PadLabDev (below).
 - `GAMEPAD_OWN_GAMES` (cursor): games that read the gamepad in their own code while `playing` (Red Mist); their menus still get the pointer.
 - Older packs on the new app: they get both for free (the Pad and the cursor are APK code). New packs on an older app: no gamepad,
   as before; nothing to guard.

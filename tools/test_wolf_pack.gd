@@ -27,7 +27,7 @@ func run_orders(e) -> int:
 				e.hero.p = od.at
 			"spot":
 				for a in e.herd:
-					if a.alive and not e.spotted.has(a.g) and a.sp != "rabbit":
+					if a.alive and not e.spotted.has(a.g) and not bool(D.SPECIES[a.sp].get("small", false)):
 						e.hero.p = a.p + Vector2(160, 0)
 						break
 			"bite":
@@ -52,6 +52,35 @@ func run_orders(e) -> int:
 				e.sense()
 			"fish":
 				e.fish_caught += 1
+			"berries":
+				e.hero.p = e.order_marker()
+				e._bite_prev = false
+				for ev in e.step(0.05, {"bite": true}) + e.step(0.05, {}):
+					if ev[0] == "order_done":
+						done += 1
+			"scavenge":
+				e.hero.p = e.order_marker()
+				e.hero.v = Vector2.ZERO
+				e.hunger = 30.0
+			"find":
+				e.hero.p = e.order_marker()
+			"denthing":
+				# Walk over the thing Ash asks for, then home to the den.
+				var tk: Dictionary = e.wild.asked()
+				if not tk.is_empty():
+					e.hero.p = tk.p
+					e.step(0.05, {})
+					e.hero.p = e.den
+					for ev in e.step(0.05, {}):
+						if ev[0] == "order_done":
+							done += 1
+			"bear":
+				for b in e.wild.bears:
+					b.mode = "charge"
+					b.t = 0.0
+					b.hp = float(b.max_hp) * 0.3
+					e.hero.p = (b.p as Vector2) + Vector2(400, 0)
+					break
 			"pass":
 				e.hero.p = e.order_marker()
 			"den", "report":
@@ -205,7 +234,7 @@ func _init() -> void:
 	# --- the open world: one land, Sable's tasks one after another, the pass opens the Westwood
 	var ew = E.new()
 	ew.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
-	check(ew.free and ew.regions.size() == 1 and ew.fish.size() == 3, "world: free, one closed region, three pools")
+	check(ew.free and ew.regions.size() == 4 and ew.fish.size() == 3, "world: free, four closed lands (west, north, east, south), three pools")
 	for fs in ew.fish:
 		check(ew.terrain.water_at(fs.p) > 0.06, "world: a pool lies in water")
 	check(ew.terrain.water_at(ew.terrain.wet_spot(ew.den)) > 0.06 and ew.terrain.wet_spot(ew.den).distance_to(ew.den) < 4000.0, "world: water near the den")
@@ -252,8 +281,10 @@ func _init() -> void:
 		ew.set_rank(int(tk.rank))
 	check(tasks_done == D.WORLD_TASKS.size(), "world: all of Sable's tasks can be done (%d)" % tasks_done)
 	check(bool(ew.region("west").open), "world: the pass opened the Westwood")
+	check(bool(ew.region("north").open), "world: the north pass opened the Snowpeaks")
 	check(ew._gate(edge_p, edge_p - Vector2(60, 0), false) != edge_p, "world: the open land lets wolves in")
-	check(ew.pack.size() == (D.rank(2).roster as Array).size() and ew.role == "support", "world: the pack grew with the rank (%d)" % ew.pack.size())
+	var last_rank: int = int(D.WORLD_TASKS[D.WORLD_TASKS.size() - 1].rank)
+	check(ew.pack.size() >= (D.rank(last_rank).roster as Array).size() and ew.pack.size() > (D.rank(2).roster as Array).size() and ew.role == D.campaign_role(last_rank), "world: the pack grows and the role follows the rank (%d, %s)" % [ew.pack.size(), ew.role])
 	var sw: Dictionary = ew.to_dict()
 	var ew2 = E.new()
 	ew2.start(D.MAPS.home, D.WORLD_MISSION, 2, D.campaign_role(2), D.rank(2).roster)
@@ -410,8 +441,8 @@ func _init() -> void:
 	# --- the open world: the land is a quarter bigger, day and night, skills by use
 	var eg = E.new()
 	eg.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
-	check(is_equal_approx(eg.W, 8192.0 * E.WORLD_K * 1.25) and is_equal_approx(eg.H, 4608.0 * E.WORLD_K * 1.25), "world: a quarter bigger")
-	check(eg.den.is_equal_approx(Vector2(5200, 2500) * E.WORLD_K * 1.25), "world: the den moved out with the land")
+	check(is_equal_approx(eg.W, 11776.0 * E.WORLD_K * 1.25) and is_equal_approx(eg.H, 9728.0 * E.WORLD_K * 1.25), "world: a quarter bigger, the North on top, the steppe east and Millbrook south")
+	check(eg.den.is_equal_approx(Vector2(5200, 5060) * E.WORLD_K * 1.25), "world: the den moved out with the land")
 	check(not eg.is_night() and eg.day_n == 1, "world: starts by day")
 	var saw_night := false
 	var saw_dawn := false
@@ -444,7 +475,211 @@ func _init() -> void:
 	var eg3 = E.new()
 	eg3.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
 	eg3.from_dict(gd)
-	check(eg3.hero.p.distance_to(eg.hero.p * 1.25) < 2500.0 and eg3.terrain.water_at(eg3.hero.p) < 0.06, "world: an older, smaller save moves out with the land")
+	# (the land grows from the old land's corner, which now lies below the North)
+	var nth: float = float(eg.mapd.north)
+	var want3: Vector2 = (eg.hero.p - Vector2(0, nth)) * 1.25 + Vector2(0, nth)
+	check(eg3.hero.p.distance_to(want3) < 2500.0 and eg3.terrain.water_at(eg3.hero.p) < 0.06, "world: an older, smaller save moves out with the land")
+	# --- the North and the extras (2026-12-16)
+	var en = E.new()
+	en.start(D.MAPS.home, D.WORLD_MISSION, 2, D.campaign_role(2), D.rank(2).roster)
+	var rgn: Dictionary = en.region("north")
+	check(not rgn.is_empty() and not (rgn.rect as Rect2).has_point(rgn.pass), "north: the pass stands outside the closed land")
+	var cave: Dictionary = {}
+	for pl in en.places:
+		if pl.kind == "cave" and cave.is_empty():
+			cave = pl   # the Frost Cave is the first; Wind Hollow (the steppe) comes after
+	check(not cave.is_empty() and (rgn.rect as Rect2).has_point(cave.p), "north: the Frost Cave lies in the Snowpeaks")
+	check(en.terrain.snow_at(cave.p) > 0.5 and en.terrain.snow_at(en.den) < 0.05 and en.terrain.snow_at(en.landmark) < 0.05, "north: snow up north, none at the den or Howl Point")
+	var way: PackedVector2Array = en.terrain.path(en.landmark, cave.p)
+	check(way.size() > 3 and way[way.size() - 1].distance_to(cave.p) < 1.0, "north: a walkable way from Howl Point to the cave (%d)" % way.size())
+	var gp: Vector2 = rgn.pass
+	check(en._gate(gp, gp - Vector2(0, 2000), true) == gp, "north: closed until the pass is marked")
+	var off_trail := Vector2.ZERO
+	for _t in 200:
+		var q := Vector2(randf_range(0.0, en.W), randf_range(0.0, (rgn.rect as Rect2).end.y))
+		if en.terrain.snow_at(q) > 0.8 and en.terrain.trail_at(q) < 0.2 and en.terrain.water_at(q) < 0.03:
+			off_trail = q
+			break
+	check(off_trail != Vector2.ZERO and en.ground_speed(off_trail) < 1.0, "north: deep snow off the trail slows the wolf")
+	var hares := 0
+	var grouse := 0
+	for a in en.herd:
+		if a.sp == "hare":
+			hares += 1
+			check(en.terrain.snow_at(a.p) > 0.3, "north: hares live in the snow")
+		if a.sp == "grouse":
+			grouse += 1
+	check(hares >= 6 and grouse >= 10, "extras: snow hares (%d) and grouse (%d)" % [hares, grouse])
+	var hm: Dictionary = D.MAPS.home
+	check(en.finds.size() == (hm.finds as Array).size() and en.finds.size() >= 12 and en.carcasses.size() == (hm.carcasses as Array).size() and en.berries.size() == (hm.berries as Array).size(), "extras: every find, old kill and berry bush of the map (%d, %d, %d)" % [en.finds.size(), en.carcasses.size(), en.berries.size()])
+	for fd in en.finds:
+		check(inside(fd.p, {"w": en.W, "h": en.H}) and en.terrain.water_at(fd.p) < 0.03, "extras: find %s on dry land" % fd.id)
+	# a find: walk up to it
+	var fd0: Dictionary = en.finds[0]
+	en.hero.p = fd0.p + Vector2(60, 0)
+	var got_find := false
+	for x in en.step(0.05, {}):
+		if x[0] == "find" and x[1] == fd0.id:
+			got_find = true
+	check(got_find and fd0.got and en.finds_got() == 1, "extras: walking up to a find keeps it")
+	# berries: a fresh Bite beside a bush, nothing to hunt in reach
+	var bb: Dictionary = en.berries[0]
+	for a in en.herd:
+		if a.p.distance_to(bb.p) < 400.0:
+			a.alive = false
+	en.hero.p = bb.p + Vector2(80, 0)
+	en.hunger = 40.0
+	en._bite_prev = false
+	en.step(0.05, {"bite": true})
+	check(int(bb.n) == en.BERRY_N - 1 and en.hunger > 45.0 and en.berries_eaten == 1, "extras: Bite at a bush eats berries (%d left)" % int(bb.n))
+	# an old kill: stand still beside it and eat
+	var cc: Dictionary = en.carcasses[1]
+	en.hero.p = cc.p + Vector2(90, 0)
+	en.hero.v = Vector2.ZERO
+	en.hunger = 30.0
+	var saw_scav := false
+	for _i in 40:
+		for x in en.step(0.05, {}):
+			if x[0] == "scavenge":
+				saw_scav = true
+	check(saw_scav and en.hunger > 40.0 and float(cc.meat) < en.MEAT, "extras: eating at an old kill fills hunger (%d)" % int(en.hunger))
+	# dawn: meat and berries come back, dead animals rejoin their herd
+	var dead: Dictionary = {}
+	for a in en.herd:
+		if a.sp == "elk" and a.alive and (a.home as Vector2).distance_to(en.hero.p) > 3000.0:
+			dead = a
+			break
+	dead.alive = false
+	en._restock()
+	check(float(cc.meat) == en.MEAT and int(bb.n) == en.BERRY_N and dead.alive, "extras: dawn restocks the land")
+	# save: finds, berries and meat kept
+	cc.meat = 10.0
+	bb.n = 1
+	var nsd: Dictionary = JSON.parse_string(JSON.stringify(en.to_dict()))
+	var en2 = E.new()
+	en2.start(D.MAPS.home, D.WORLD_MISSION, 2, D.campaign_role(2), D.rank(2).roster)
+	en2.from_dict(nsd)
+	check(en2.finds_got() == 1 and absf(float(en2.carcasses[1].meat) - 10.0) < 0.01 and int(en2.berries[0].n) == 1, "extras: the save keeps finds, meat and berries")
+	# an old save (before the North): the wolf comes back to the same spot in the old land, now further down
+	var oldd: Dictionary = nsd.duplicate(true)
+	oldd.erase("north")
+	var north_px: float = 2560.0 * E.WORLD_K * 1.25
+	oldd["hero"] = [en.den.x + 200.0, en.den.y - north_px, 50.0, 50.0]
+	var en3 = E.new()
+	en3.start(D.MAPS.home, D.WORLD_MISSION, 2, D.campaign_role(2), D.rank(2).roster)
+	en3.from_dict(oldd)
+	check(en3.hero.p.distance_to(en.den + Vector2(200, 0)) < 400.0, "north: an older save's wolf lands where it was (%s)" % str(en3.hero.p - en.den))
+
+	# --- the second round (2026-12-16): the Greymane Steppe (east), Millbrook (south), bears, people, weather,
+	# the den's things. The old land must not move: the den and Howl Point keep their ground.
+	var wz2 = E.new()
+	wz2.start(D.MAPS.home, D.WORLD_MISSION, 4, D.campaign_role(4), D.rank(4).roster)
+	var hm2: Dictionary = D.MAPS.home
+	check(wz2.wild != null and wz2.wild.bears.size() == (hm2.bears as Array).size() and wz2.wild.people.size() == (hm2.people as Array).size() and wz2.wild.dogs.size() == (hm2.dogs as Array).size() and wz2.wild.things.size() == (hm2.den_things as Array).size() and wz2.wild.bears.size() > 0 and wz2.wild.people.size() > 0, "wild: every bear, person, dog and den thing of the map")
+	for id in ["east", "south"]:
+		var wrg2: Dictionary = wz2.region(id)
+		check(not wrg2.is_empty() and not (wrg2.rect as Rect2).has_point(wrg2.pass), "%s: the pass stands outside the closed land" % id)
+		var wway: PackedVector2Array = wz2.terrain.path(wz2.den, (wrg2.rect as Rect2).get_center())
+		check(wway.size() > 3, "%s: a walkable way from the den" % id)
+		check(wz2._gate(wrg2.pass, (wrg2.rect as Rect2).get_center(), true) == wrg2.pass, "%s: closed until the pass is marked" % id)
+	for pl in wz2.places:
+		if str(pl.id).begins_with("site_") and str(pl.kind) != "bridge":
+			check(wz2.terrain.water_at(pl.p) < 0.03 and wz2.terrain.slope_at(pl.p) < 0.08, "south: %s stands on dry, level ground" % pl.id)
+	var wsl2: Dictionary = wz2.mapd.south_land
+	var wroad := true
+	for rd in wsl2.road:
+		for q in rd:
+			if wz2.terrain.trail_at(q) < 0.5:
+				wroad = false
+	check(wroad, "south: one road joins the farm, the cabin, the mill, the camp and the tower")
+	for rg3 in wz2.regions:
+		rg3.open = true
+	check(D.activity("deer", 0.3) < D.activity("deer", 0.62) and D.activity("bison", 0.3) > D.activity("bison", 0.8), "wildlife: deer feed at dusk, bison by day")
+	# people: out by day, home at night
+	wz2.clock = 0.25
+	for i in 40:
+		wz2.step(0.25, {})
+	var wout := 0
+	for pp in wz2.wild.people:
+		if str(pp.act) != "inside":
+			wout += 1
+	wz2.clock = 0.67
+	for i in 300:
+		wz2.step(0.25, {})
+		wz2.hero.hp = wz2.hero.max_hp
+	var whome := 0
+	for pp in wz2.wild.people:
+		if str(pp.act) == "inside":
+			whome += 1
+	check(wout == wz2.wild.people.size() and whome == wz2.wild.people.size(), "people: out by day (%d), indoors at night (%d)" % [wout, whome])
+	var wasleep := 0
+	for b in wz2.wild.bears:
+		if str(b.mode) == "sleep":
+			wasleep += 1
+	check(wasleep == wz2.wild.bears.size(), "bears sleep in their dens at night (%d)" % wasleep)
+	# a bear warns, charges and gives up when bitten enough
+	wz2.clock = 0.3
+	var wbz: Dictionary = wz2.wild.bears[0]
+	wbz.mode = "roam"
+	wz2.hero.p = (wbz.p as Vector2) + Vector2(300, 0)
+	wz2.hero.down_t = 0.0
+	var wseen := {}
+	for i in 2000:
+		if wz2.wild.bears_off >= 1:
+			break
+		wz2.hero.hp = wz2.hero.max_hp
+		wz2.hero.down_t = 0.0
+		if str(wbz.mode) == "charge" or i > 60:
+			wz2.hero.p = (wbz.p as Vector2) + Vector2(70, 0)
+		for ev in wz2.step(0.05, {"bite": i % 3 == 0}):
+			wseen[ev[0]] = true
+		wz2._bite_prev = false
+	check(wseen.has("bear_warn") and wseen.has("bear_charge") and wseen.has("bear_off") and wz2.wild.bears_off == 1, "bear: warns, charges, gives up (%s)" % str(wseen.keys()))
+	# a hunter by day sees a wolf in the open, aims, then shoots
+	wz2.clock = 0.3
+	var whu: Dictionary = wz2.wild.people[0]
+	wseen.clear()
+	for i in 200:
+		wz2.hero.p = (whu.p as Vector2) + Vector2(600, 0)
+		wz2.hero.v = Vector2.ZERO
+		wz2.hero.hp = wz2.hero.max_hp
+		for ev in wz2.step(0.05, {}):
+			wseen[ev[0]] = true
+	check(wseen.has("aim") and wseen.has("shot"), "hunter: aims, then shoots")
+	# Fog hides the wolf from prey
+	var wdeer0: Dictionary = {}
+	for a in wz2.herd:
+		if a.sp == "deer":
+			wdeer0 = a
+			break
+	wz2.wild.set_weather("clear", [])
+	var wkclear: float = wz2.wild.alert_k(wdeer0.p, wz2.hero.p)
+	wz2.wild.set_weather("fog", [])
+	check(wz2.wild.alert_k(wdeer0.p, wz2.hero.p) < wkclear, "weather: fog hides the wolf from prey")
+	# the den's things: carry one home; the save keeps it
+	var wtk0: Dictionary = wz2.wild.asked()
+	wz2.hero.p = wtk0.p
+	wz2.step(0.05, {})
+	check(wz2.wild.carrying == str(wtk0.id), "den: walk over a thing to carry it")
+	wz2.hero.p = wz2.den
+	wz2.step(0.05, {})
+	check(wz2.wild.things_home == 1 and int(wtk0.state) == 2, "den: the thing is home")
+	var wsd2: Dictionary = JSON.parse_string(JSON.stringify(wz2.to_dict()))
+	var wz3 = E.new()
+	wz3.start(D.MAPS.home, D.WORLD_MISSION, 4, D.campaign_role(4), D.rank(4).roster)
+	wz3.from_dict(wsd2)
+	check(wz3.wild.things_home == 1 and wz3.wild.bears_off == 1 and wz3.wild.wx == "fog", "wild: the save keeps the den's things, bears driven off and the weather")
+	# an older save (before the steppe and Millbrook): same spot
+	var wold2: Dictionary = wsd2.duplicate(true)
+	wold2.erase("east")
+	wold2.erase("south")
+	wold2.erase("wild")
+	wold2["hero"] = [wz2.den.x + 150.0, wz2.den.y, 50.0, 50.0]
+	var wz4 = E.new()
+	wz4.start(D.MAPS.home, D.WORLD_MISSION, 4, D.campaign_role(4), D.rank(4).roster)
+	wz4.from_dict(wold2)
+	check(wz4.hero.p.distance_to(wz2.den + Vector2(150, 0)) < 400.0 and wz4.wild.things_home == 0, "wild: a save from before keeps the wolf's spot")
+
 	var ecx = E.new()
 	ecx.start(D.map_for(D.mission("c12")), D.mission("c12"), 4, "leader", D.rank(4).roster)
 	ecx._train("speed", 999.0, [])

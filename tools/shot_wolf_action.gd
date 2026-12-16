@@ -77,6 +77,95 @@ func _run() -> void:
 			if parts[3] == "sable":
 				at = game.engine.landmark + Vector2(120, 200)
 				stare = game.engine.landmark + Vector2(190, 70)
+			# 2026-12-16: the North and the extras. "@northpass" from the valley up at the pass; "@north" in the snow
+			# looking at the peaks; "@cave"; "@hare" / "@grouse"; "@kill" an old kill; "@berry"; "@find".
+			if parts[3] in ["north", "cave", "hare", "northpass"]:
+				for rg in game.engine.regions:
+					game.engine.open_region(rg.id)
+			if parts[3] == "northpass":
+				stare = game.engine.region("north").pass + Vector2(0, -1600)
+				at = game.engine.terrain.dry_spot(game.engine.region("north").pass + Vector2(700, 2600))
+			if parts[3] == "north":
+				at = game.engine.terrain.dry_spot(Vector2(5900, 1500) * game.engine.map_k)
+				stare = at + Vector2(-800, -3000)
+			if parts[3] == "cave":
+				for pl in game.engine.places:
+					if pl.kind == "cave":
+						stare = pl.p
+						at = pl.p + Vector2(60, 420)
+			for sp_name in ["hare", "grouse"]:
+				if parts[3] == sp_name:
+					for hh in game.engine.herd:
+						if str(hh.sp) == sp_name:
+							at = game.engine.terrain.dry_spot(hh.p + Vector2(330, 200))
+							stare = hh.p
+							break
+			if parts[3] == "kill" and game.engine.carcasses.size() > 1:
+				stare = game.engine.carcasses[1].p
+				at = stare + Vector2(380, 240)
+			if parts[3] == "berry" and game.engine.berries.size() > 0:
+				stare = game.engine.berries[0].p
+				at = stare + Vector2(360, 220)
+			if parts[3] == "find" and game.engine.finds.size() > 0:
+				stare = game.engine.finds[0].p
+				at = stare + Vector2(300, 190)
+				game.engine.sense_t = 3.0
+			# 2026-12-16 (second round): "@site_farm" / "@site_cabin" / "@site_mill" / "@site_camp" / "@site_tower" /
+			# "@site_bridge" / "@site_pasture"; "@bear" (standing up); "@hunter"; "@dog"; "@steppe"; "@thing" (one lying
+			# out); "@denfull" (all eight home); "@sheep" / "@cow" / "@boar" / "@muskox" / "@caribou" / "@chicken".
+			# A fifth part sets the weather or the hour: "@rain", "@storm", "@fog", "@cloudy", "@night", "@dusk".
+			if game.engine.wild != null:
+				for rg in game.engine.regions:
+					game.engine.open_region(rg.id)
+				var w = game.engine.wild
+				if parts[3].begins_with("site_"):
+					for pl in game.engine.places:
+						if str(pl.id) == parts[3]:
+							stare = pl.p
+							at = game.engine.terrain.dry_spot(pl.p + Vector2(900, 1400))
+				if parts[3] == "bear" and w.bears.size() > 0:
+					var b0: Dictionary = w.bears[1]
+					b0.p = game.engine.terrain.dry_spot(b0.den + Vector2(0, 500))
+					b0.mode = "warn"
+					b0.t = -100.0
+					stare = b0.p
+					at = b0.p + Vector2(450, 380)
+				if parts[3] == "hunter" and w.people.size() > 0:
+					stare = w.people[0].p
+					at = stare + Vector2(380, 300)
+					w.people[0].aim_t = 0.5
+				if parts[3] == "dog" and w.dogs.size() > 0:
+					stare = w.dogs[0].p
+					at = stare + Vector2(360, 260)
+				if parts[3] == "steppe":
+					at = game.engine.terrain.dry_spot(Vector2(9800, 4600) * game.engine.map_k)
+					stare = at + Vector2(2000, -1500)
+				if parts[3] == "thing" and w.things.size() > 0:
+					stare = w.things[0].p
+					at = stare + Vector2(300, 220)
+				if parts[3] == "denfull":
+					for th in w.things:
+						th.state = 2
+					stare = game.engine.den
+					at = game.engine.den + Vector2(300, 420)
+				for sp2 in ["sheep", "cow", "boar", "muskox", "caribou", "chicken"]:
+					if parts[3] == sp2:
+						for hh in game.engine.herd:
+							if str(hh.sp) == sp2:
+								at = game.engine.terrain.dry_spot(hh.p + Vector2(420, 260))
+								stare = hh.p
+								break
+				if parts.size() > 4:
+					if parts[4] in ["rain", "storm", "fog", "cloudy", "clear"]:
+						w.set_weather(parts[4], [])
+						w.wx_k = 1.0
+						w.wx_t = 9999.0
+						if game.world != null:
+							game.world.wild3d._wxv = {"cl": {"cloudy": 0.55, "fog": 0.5, "rain": 0.85, "storm": 1.0}.get(parts[4], 0.0), "dark": {"cloudy": 0.2, "fog": 0.25, "rain": 0.4, "storm": 0.58}.get(parts[4], 0.0), "fog": {"fog": 1.0, "rain": 0.45, "storm": 0.6, "cloudy": 0.1}.get(parts[4], 0.0)}
+					if parts[4] == "night":
+						game.engine.clock = 0.8
+					if parts[4] == "dusk":
+						game.engine.clock = 0.63
 			if parts[3] == "horse":
 				for hh in game.engine.herd:
 					if str(hh.sp) == "horse":

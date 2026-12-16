@@ -93,7 +93,16 @@ var quick := {}              # the quick battle being played (Restart plays the 
 ## CREATE GAME's crews: who plays ("human" on this phone, "cpu1".."cpu3"), team (0-3 = A-D), size (1-4)
 var custom := [{"who": "human", "team": 0, "size": 3}, {"who": "cpu2", "team": 1, "size": 3}]
 var custom_humans := 1       # people on this phone in the custom game being played
+## CREATE GAME rules (owner 2026-12-15: "the turn times, enemies per team, crates, etc. and other factors"):
+## hp = each skeleton's starting health, wind 0 off / 1 normal / 2 strong, sea = the turn the sea starts
+## rising (0 = never), relics = fossil skulls on the map, weapons "all" / "basic", ammo 1 normal / 2 double
+var rules := {"hp": 100, "wind": 1, "sea": 30, "relics": true, "weapons": "all", "ammo": 1, "sky": "random", "fog": 1}
+const RULE_CHOICES := {"hp": [50, 100, 150, 200], "wind": [0, 1, 2], "sea": [10, 20, 30, 0], "relics": [true, false],
+		"weapons": ["all", "basic"], "ammo": [1, 2], "sky": ["random", "night", "dusk", "gloom"], "fog": [1, 2, 0]}
 var fast := false            # the battle runs at 3x: no person's skeleton is left standing
+var howl_t := 35.0
+var ctl_opacity := 100       # Dec-2026 audit (STANDARDS §19a): the on-screen buttons' opacity, 0-100 % (⚙ Options)
+const CTL_NODES := ["Left", "Right", "Jump", "Up", "Down", "Fire"]           # 2026-12-16: seconds to the next far-off wolf howl on a night battle
 var btn_emote: Button
 var emote_row: HBoxContainer
 var emote_t := 0.0
@@ -249,6 +258,7 @@ func _build_ui() -> void:
 		"board": "Wins",
 		"extra": _add_setup,
 		# "options": _add_options,  (owner 2026-12-15: match settings are not Options; they live in CREATE GAME)
+		"options": _add_controls_options,  # Dec-2026 audit (STANDARDS §19a): only the on-screen buttons' opacity
 		"custom_get": _custom_get,         # CREATE GAME reads and changes the crews and rules here
 		"custom_set": _custom_set,
 		"restart": _restart,
@@ -451,8 +461,10 @@ func _build_hud() -> void:
 	intro_box = VBoxContainer.new()
 	intro_box.add_theme_constant_override("separation", 10)
 	intro_card.add_child(intro_box)
+	_apply_opacity()   # (Dec-2026 audit: the remembered button opacity)
 
 ## A weapon icon drawn at the left of a button (w "" = the current weapon).
+
 func _icon_in(b: Button, w: String) -> void:
 	var ic := Control.new()
 	ic.name = "Icon"
@@ -660,6 +672,16 @@ func _load_prefs() -> void:
 	var d = SaveUtil.read(PREFS_PATH)
 	if d is Dictionary:
 		quick_level = clampi(int(d.get("quick", 1)), 0, 3)
+		ctl_opacity = clampi(int(d.get("ctl_opacity", 100)), 0, 100)
+		var rd = d.get("rules", {})
+		if rd is Dictionary:
+			for k in RULE_CHOICES:
+				if rd.has(k):
+					var v = rd[k]
+					if typeof(v) == TYPE_FLOAT:
+						v = int(v)   # JSON numbers come back as floats
+					if v in RULE_CHOICES[k]:
+						rules[k] = v
 		var cs = d.get("custom", null)
 		if cs is Array and cs.size() >= 2:
 			var ok := []
@@ -675,9 +697,47 @@ func _load_prefs() -> void:
 		turn_secs = int(d.get("turn", 45)) if TURN_TIMES.has(int(d.get("turn", 45))) else 45
 		crates_pref = bool(d.get("crates", true))
 
+## ⚙ Options (Dec-2026 audit, STANDARDS §19a): DEATH's own on-screen buttons are not the shared Pad, so they get the
+## Pad's opacity slider here: 0-100 % in steps of 5, live. Faded buttons still work; ⏸ never goes below 40 %.
+func _add_controls_options(body: VBoxContainer) -> void:
+	body.add_child(home.section(tr("Controls")))
+	var lbl := Label.new()
+	lbl.text = tr("Button opacity: %d%%") % ctl_opacity
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(lbl)
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = 100
+	sl.step = 5
+	sl.value = ctl_opacity
+	sl.custom_minimum_size = Vector2(320, 48)
+	sl.value_changed.connect(_on_opacity.bind(lbl))
+	body.add_child(sl)
+
+func _on_opacity(v: float, lbl: Label) -> void:
+	ctl_opacity = int(v)
+	lbl.text = tr("Button opacity: %d%%") % ctl_opacity
+	_apply_opacity()
+	_save_prefs()   # (a tap on the bar changes it without a drag: save every step, the file is tiny)
+
+func _apply_opacity() -> void:
+	if hud == null:
+		return
+	var a := ctl_opacity / 100.0
+	for n in CTL_NODES:
+		var c: Control = hud.get_node_or_null(n)
+		if c:
+			c.modulate.a = a
+	for c in [btn_weapon, btn_tilt, btn_fuse, btn_emote, power_slider]:
+		if c:
+			c.modulate.a = a
+	var p: Control = hud.get_node_or_null("Pause")
+	if p:
+		p.modulate.a = maxf(a, 0.4)
+
 func _save_prefs() -> void:
 	SaveUtil.write(PREFS_PATH, {"crew": crew, "map": map_choice, "turn": turn_secs, "crates": crates_pref,
-			"quick": quick_level, "custom": custom})
+			"quick": quick_level, "custom": custom, "rules": rules, "ctl_opacity": ctl_opacity})
 
 ## M4: the match options every battle takes from ⚙ Options (a mission adds its own on top).
 func _match_opts(more: Dictionary = {}) -> Dictionary:
@@ -739,7 +799,9 @@ func _play_quick(q: Dictionary) -> void:
 	banner_t = 3.5
 
 func _custom_get() -> Dictionary:
-	return {"crews": custom, "map": map_choice, "turn": turn_secs, "crates": crates_pref, "max": CUSTOM_MAX}
+	var d := {"crews": custom, "map": map_choice, "turn": turn_secs, "crates": crates_pref, "max": CUSTOM_MAX}
+	d.merge(rules)
+	return d
 
 ## CREATE GAME changes one thing: k = "crews" (the whole list), "turn", "crates" or "map".
 func _custom_set(k: String, v) -> void:
@@ -752,7 +814,19 @@ func _custom_set(k: String, v) -> void:
 			crates_pref = bool(v)
 		"map":
 			map_choice = clampi(int(v), -1, DeathEngine.MAPS.size() - 1)
+		_:
+			if RULE_CHOICES.has(k) and v in RULE_CHOICES[k]:
+				rules[k] = v
 	_save_prefs()
+
+## The engine options and the weapons' unlock level a CREATE GAME match plays with (here and online).
+func _custom_opts() -> Dictionary:
+	return _match_opts({"wind": int(rules["wind"]), "relics": bool(rules["relics"]), "ammo": int(rules["ammo"]),
+			"sudden": int(rules["sea"]) if int(rules["sea"]) > 0 else 9999,
+			"sky": "" if str(rules["sky"]) == "random" else str(rules["sky"]), "fog": int(rules["fog"])})
+
+func _custom_unlock() -> int:
+	return 1 if str(rules["weapons"]) == "basic" else 99   # basic: launcher, grenade, rifle, keg, hook, shove
 
 ## The engine's team list for CREATE GAME: people on this phone play their crews in turn. The first
 ## person's team becomes side 0 (the game reads a side-0 win as yours).
@@ -779,7 +853,8 @@ func _custom_cfg() -> Array:
 		else:
 			cpu = clampi(int(who.substr(3)), 1, 3)
 			nm = tr(DeathEngine.TEAM_NAMES[(i + 1) % DeathEngine.TEAM_NAMES.size()])
-		cfg.append({"name": nm, "cpu": cpu, "side": team, "color": i % 9, "crew": clampi(int(c.get("size", 3)), 1, 4)})
+		cfg.append({"name": nm, "cpu": cpu, "side": team, "color": i % 9, "crew": clampi(int(c.get("size", 3)), 1, 4),
+				"hp": int(rules["hp"])})
 	if first > 0:   # swap the first person's team with team A
 		for c in cfg:
 			c["side"] = 0 if c["side"] == first else (first if c["side"] == 0 else c["side"])
@@ -796,7 +871,7 @@ func _start_custom() -> void:
 	if sides.size() < 2:   # everyone on one team: the last crew goes to its own
 		cfg[-1]["side"] = (int(cfg[0]["side"]) + 1) % 4
 	var mi := map_choice if map_choice >= 0 else randi() % DeathEngine.MAPS.size()
-	engine.new_match(mi, cfg, 3, -1, 99, _match_opts())
+	engine.new_match(mi, cfg, 3, -1, _custom_unlock(), _custom_opts())
 	_match_ready(true)
 
 # -- campaign ---------------------------------------------------------------------
@@ -1563,6 +1638,14 @@ func _camera(dt: float) -> void:
 	view.position = size / 2.0 - focus * zoom + view.shake()
 	sky.focus = focus
 	sky.zoom = zoom
+	sky.mood = engine.sky                     # 2026-12-16: the battle's sky; the moon / sun moves as the turns go by
+	sky.progress = clampf(float(engine.turn_no - 1) / 36.0, 0.0, 1.0)
+	sky.wind = engine.wind
+	if started and not result_done and engine.sky == "night" and not get_tree().paused:
+		howl_t -= dt                            # now and then a wolf howls far off
+		if howl_t <= 0.0:
+			howl_t = randf_range(70.0, 140.0)
+			SoundLib.play(self, "wolf/howl_lone", -16.0)
 
 # -- computer ------------------------------------------------------------------------
 func _cpu_turn(dt: float) -> void:
@@ -1739,7 +1822,7 @@ func _draw_bars() -> void:
 		for u in engine.units:
 			if u["team"] == t:
 				size_t += 1
-		var full := 100.0 * maxf(1.0, float(size_t))   # each crew against its own size
+		var full := float(engine.teams[t].get("hp0", 100)) * maxf(1.0, float(size_t))   # each crew against its own size and health
 		var col: Color = view.team_color(t)
 		var w := bars.size.x * clampf(hp / full, 0.0, 1.0)
 		bars.draw_rect(Rect2(0, y, bars.size.x, bh), Color(0, 0, 0, 0.5))
@@ -1793,6 +1876,13 @@ func _host_online(kind: String) -> void:
 		return
 	online_kind = kind
 	crew = _online_crew()
+	if kind == "custom":   # CREATE GAME's crews: friends take its Player crews in seat order
+		var seats := 0
+		for c in custom:
+			if str(c.get("who", "")) == "human":
+				seats += 1
+		table.host_table(clampi(seats, 2, 6), tr("Custom game · %d crews") % custom.size())
+		return
 	var note := tr("Free for all · %d skeletons each") % crew if kind == "ffa" \
 			else tr("Team up against the bones · %d skeletons each") % crew
 	table.host_table(4 if kind == "ffa" else 3, note)
@@ -1837,6 +1927,9 @@ func _on_table_started(p: int) -> void:
 ## Host: the people at the table get a crew each; Team up adds computer crews on the other side.
 func _new_online_match() -> void:
 	var people: Array = table.players()
+	if online_kind == "custom":
+		_new_online_custom(people)
+		return
 	var cfg := []
 	for i in people.size():
 		cfg.append({"name": str(people[i]["name"]), "cpu": 0, "side": i if online_kind == "ffa" else 0,
@@ -1849,6 +1942,37 @@ func _new_online_match() -> void:
 					"hp": 100 + 50 * maxi(0, people.size() - foes)})
 	var mi := map_choice if map_choice >= 0 else randi() % DeathEngine.MAPS.size()
 	engine.new_match(mi, cfg, crew, -1, 99, _match_opts())   # the host's options: the whole match goes to everyone
+	waiting = false
+	_match_ready(true)
+	res_evs = []
+	table.send_move({"k": "new"})
+
+## Host, CREATE GAME online (owner 2026-12-15: "inside create game, would be the option to make it
+## multiplayer, that where you would add your friend"): the form's crews as they are; its Player crews go
+## to the people at the table in seat order (host first), a Player crew nobody took plays as a Normal computer.
+func _new_online_custom(people: Array) -> void:
+	var cfg := []
+	var seat := 0
+	for i in custom.size():
+		var c: Dictionary = custom[i]
+		var who := str(c.get("who", "cpu2"))
+		var e := {"side": clampi(int(c.get("team", i)), 0, 3), "color": i % 9, "crew": clampi(int(c.get("size", 3)), 1, 4),
+				"hp": int(rules["hp"]), "cpu": 2, "name": tr(DeathEngine.TEAM_NAMES[(i + 1) % DeathEngine.TEAM_NAMES.size()])}
+		if who == "human" and seat < people.size():
+			e["cpu"] = 0
+			e["owner"] = int(people[seat]["n"])
+			e["name"] = str(people[seat]["name"])
+			seat += 1
+		elif who != "human":
+			e["cpu"] = clampi(int(who.substr(3)), 1, 3)
+		cfg.append(e)
+	var sides := {}
+	for e in cfg:
+		sides[e["side"]] = true
+	if sides.size() < 2:
+		cfg[-1]["side"] = (int(cfg[0]["side"]) + 1) % 4
+	var mi := map_choice if map_choice >= 0 else randi() % DeathEngine.MAPS.size()
+	engine.new_match(mi, cfg, 3, -1, _custom_unlock(), _custom_opts())
 	waiting = false
 	_match_ready(true)
 	res_evs = []

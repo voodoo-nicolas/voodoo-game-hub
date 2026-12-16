@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## DEATH campaign (M2, 2026-12-14; docs/claude/death.md): 12 missions on the six
-## pre-made maps (15 with M4, 17 after pack v6: Ghost Ship + Catacombs). Each mission hands out the weapons of its `unlock` level (the
+## pre-made maps (15 with M4, 17 after pack v6: Ghost Ship + Catacombs; 23 after pack v10: the six new maps). Each mission hands out the weapons of its `unlock` level (the
 ## engine's WEAPONS "unlock"), announces the new ones on its opening card, and
 ## pays 1-3 stars for the skeletons you bring home. Pure data + progress
 ## helpers: no Nodes, headless-testable (tools/test_death.gd plays every mission).
@@ -59,6 +59,25 @@ const MISSIONS := [
 	{"name": "The Catacombs", "brief": "Two crews hide in the galleries under the hill. Dig them out.",
 		"map": 7, "crew": 4, "foes": [{"crew": 3, "cpu": 3}, {"crew": 3, "cpu": 3}], "unlock": 7, "new": [],
 		"seed": 1717, "sudden": 18},
+	# after pack v10 (2026-12-16): the six new maps (Heather's ideas), each mission under its own sky ("sky",
+	# "fog": engine opts). Missions 18-23; no new badge (975 of the 1000-point cap).
+	{"name": "The Old Cemetery", "brief": "They hide among the graves. The vault under the hill has room for one more crew.",
+		"map": 8, "crew": 3, "foes": [{"crew": 4, "cpu": 2}], "unlock": 7, "new": [], "seed": 1818, "sky": "night"},
+	{"name": "Witch's Brew", "brief": "Thick fog on the bog. The black water takes anyone who slips.",
+		"map": 9, "crew": 3, "foes": [{"crew": 3, "cpu": 3}], "unlock": 7, "new": [], "seed": 1919, "sudden": 16,
+		"sky": "gloom", "fog": 2},
+	{"name": "The Witch Doctor", "brief": "Two crews want the hill. Break both fossil skulls before they do.",
+		"map": 10, "crew": 3, "foes": [{"crew": 3, "cpu": 2}, {"crew": 2, "cpu": 2}], "unlock": 7, "new": [], "seed": 2020,
+		"goal": {"k": "relics", "n": 2}, "sky": "dusk"},
+	{"name": "Cathedral Ruins", "brief": "Keep the Abbot standing among the broken pillars. If the Abbot falls, the night is lost.",
+		"map": 11, "crew": 3, "foes": [{"crew": 4, "cpu": 3}], "unlock": 7, "new": [], "seed": 2121,
+		"goal": {"k": "protect", "vip": "Abbot"}, "sky": "dusk"},
+	{"name": "Castle Ruins", "brief": "Their crew holds the keep. Beat them before your 10th turn is over.",
+		"map": 12, "crew": 4, "foes": [{"crew": 4, "cpu": 3, "hp": 120}], "unlock": 7, "new": [], "seed": 2222,
+		"goal": {"k": "limit", "n": 10}, "sky": "gloom"},
+	{"name": "The Sunken Temple", "brief": "The last night. Two crews, and the temple sinks a little more every turn.",
+		"map": 13, "crew": 4, "foes": [{"crew": 4, "cpu": 3, "hp": 130}, {"crew": 3, "cpu": 3}], "unlock": 7, "new": [],
+		"seed": 2323, "sudden": 14, "sky": "night", "fog": 2},
 ]
 const FOE_NAMES := ["Rattlebones", "Crypt Kickers"]
 
@@ -164,6 +183,10 @@ static func opts(i: int) -> Dictionary:
 		o["sudden"] = int(m["sudden"])
 	if m.has("goal"):
 		o["goal"] = (m["goal"] as Dictionary).duplicate()
+	if m.has("sky"):
+		o["sky"] = str(m["sky"])
+	if m.has("fog"):
+		o["fog"] = int(m["fog"])
 	if (m["foes"] as Array).size() > 1:
 		o["solo"] = true   # you out = the match is over (the rival crews don't play on)
 	return o

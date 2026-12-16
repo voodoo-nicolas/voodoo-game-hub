@@ -144,7 +144,7 @@ func _play_mission(i: int) -> int:
 
 func _test_campaign_data() -> void:
 	var e = Engine_.new()
-	_check(Camp.count() == 17, "17 missions")
+	_check(Camp.count() == 23, "23 missions")   # (17 until 2026-12-16: six more on the new maps)
 	var last_unlock := -1
 	var announced := {}
 	for i in Camp.count():

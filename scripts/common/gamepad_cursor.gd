@@ -4,7 +4,7 @@ extends CanvasLayer
 ## screen is built for fingers, so a controller drives a pointer that taps like a finger:
 ##   left stick / D-pad  move the pointer (it speeds up the further the stick is pushed)
 ##   A                   tap (hold A and move = drag / swipe)
-##   right stick         scroll (mouse wheel at the pointer)
+##   right stick         scroll (mouse wheel at the pointer); LB / RB a page up / down
 ##   B / Start           back (Android back: Landing -> hub, play -> pause menu; the hub's own back)
 ## A game with the shared Pad on screen gets the gamepad itself (pad_controller.gd: sticks and
 ## buttons, not a pointer); the pointer comes back in its menus and pause menu. Games that read
@@ -29,6 +29,8 @@ var _dev := 0
 var _a_down := false
 var _back_down := false
 var _scroll_t := 0.0
+var _page_down := {}           # shoulder button -> held last frame
+const PAGE_STEPS := 6          # wheel steps per LB / RB press
 var _idle := 0.0
 var _dot: Control
 
@@ -144,6 +146,14 @@ func _process(delta: float) -> void:
 		_back()
 		_idle = 0.0
 	_back_down = back
+	# LB / RB: a page up / down
+	for pair in [[JOY_BUTTON_LEFT_SHOULDER, MOUSE_BUTTON_WHEEL_UP], [JOY_BUTTON_RIGHT_SHOULDER, MOUSE_BUTTON_WHEEL_DOWN]]:
+		var held := Input.is_joy_button_pressed(_dev, pair[0])
+		if held and not _page_down.get(pair[0], false):
+			for i in PAGE_STEPS:
+				_send_wheel(pair[1])
+			_idle = 0.0
+		_page_down[pair[0]] = held
 	# right stick: scroll
 	var sy := Input.get_joy_axis(_dev, JOY_AXIS_RIGHT_Y)
 	var sx := Input.get_joy_axis(_dev, JOY_AXIS_RIGHT_X)

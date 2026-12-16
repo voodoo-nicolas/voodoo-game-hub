@@ -1,6 +1,6 @@
 # Next app release: what goes in (started 2026-12-15, owner: "collect stuff to do for the app release")
 
-Last release: **0.51.0 (build 74)**, 2026-12-15 (gamepad). This file gathers everything that needs the
+Last release: **0.51.1 (build 75)**, 2026-12-16 (gamepad buttons fix). This file gathers everything that needs the
 next APK (shared code in `scripts/common/`, `scripts/hub/`, `scripts/account/`, `project.godot`, hub art in `media/hub/`)
 so it ships as ONE release. Packs need no app release; don't list them here.
 Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per item: what, where it is (branch / commit), state.
@@ -23,5 +23,8 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
 - Gamepad extras: on-screen A/B button pictures, rumble, right-stick camera for 3D games without the Pad, 2-player local with two controllers.
 
 ## Shipped
+- **0.51.1 (build 75), 2026-12-16**: gamepad buttons reach games (0.51.0 pressed them a frame late: Beached 2's A/B/X/Y did
+  nothing), LB / RB / LT / L3 / R3 mapped (`pad_lb` ... + per-game `joy_map`), pointer LB / RB page scroll. Owner-tested in
+  Pad Lab on PC and on the phone (GameSir G7 SE, USB-C).
 - **0.51.0 (build 74), 2026-12-15**: gamepad (Xbox / XInput) in every game (STANDARDS §19e; branch `claude/xbox-gamepad`).
   Checked before release and already on master: Neon Blast ES browser strings, Red Mist hub art.

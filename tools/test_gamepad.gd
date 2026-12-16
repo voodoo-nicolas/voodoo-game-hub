@@ -54,7 +54,9 @@ func _axis(a: JoyAxis, v: float) -> void:
 func _clear() -> void:
 	for a in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_AXIS_TRIGGER_RIGHT]:
 		_axis(a, 0.0)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	for b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_START, JOY_BUTTON_BACK,
+			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK,
 			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
 		_btn(b, false)
 
@@ -68,6 +70,7 @@ func _run() -> void:
 	Pad.ensure_actions()
 	_pad_tests()
 	_cursor_tests()
+	await _frame_test()
 	print("test_gamepad: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -168,6 +171,40 @@ func _pad_tests() -> void:
 	_btn(JOY_BUTTON_A, false)
 	c.free()
 	_clear()
+	# LB / RB / LT / stick clicks press their own actions; joy_map sends them to another part per game
+	c = _make("stick_4")
+	for pair in [[JOY_BUTTON_LEFT_SHOULDER, "lb"], [JOY_BUTTON_RIGHT_SHOULDER, "rb"], [JOY_BUTTON_LEFT_STICK, "ls"], [JOY_BUTTON_RIGHT_STICK, "rs"]]:
+		_btn(pair[0], true)
+		c._process(0.016)
+		check("%s presses pad_%s" % [pair[1], pair[1]], c.is_down(pair[1]), true)
+		_btn(pair[0], false)
+		c._process(0.016)
+		check("%s let go" % pair[1], c.is_down(pair[1]), false)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	c._process(0.016)
+	check("LT presses pad_lt", c.is_down("lt"), true)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	c._process(0.016)
+	check("LT let go", c.is_down("lt"), false)
+	c.joy_map = {"lb": "x", "lt": "b"}
+	_btn(JOY_BUTTON_LEFT_SHOULDER, true)
+	c._process(0.016)
+	check("joy_map: LB works as X", c.is_down("x"), true)
+	check("joy_map: LB no longer presses pad_lb", c.is_down("lb"), false)
+	_btn(JOY_BUTTON_X, true)
+	_btn(JOY_BUTTON_LEFT_SHOULDER, false)
+	c._process(0.016)
+	check("X still held by the X button after LB lets go", c.is_down("x"), true)
+	_btn(JOY_BUTTON_X, false)
+	c._process(0.016)
+	check("X let go", c.is_down("x"), false)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	c._process(0.016)
+	check("joy_map: LT works as B", c.is_down("b"), true)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	c._process(0.016)
+	c.free()
+	_clear()
 	# a layout without X still presses pad_x (as K L J I do on a keyboard)
 	c = _make("stick_2")
 	_btn(JOY_BUTTON_X, true)
@@ -187,6 +224,37 @@ func _pad_tests() -> void:
 	c._process(0.016)
 	check("twin-stick aim let go stops firing", c.is_down("fire"), false)
 	c.free()
+	_clear()
+
+## Real frames, like a game: the game node (parent, so it runs before the pad) asks
+## is_action_just_pressed in its _process. 0.51.0 pressed the actions in the pad's _process,
+## a frame too late: Beached 2's A / B / X / Y never fired (owner, 2026-12-16).
+func _frame_test() -> void:
+	var gs := GDScript.new()
+	gs.source_code = "extends Node\nvar seen := {}\nfunc _process(_d):\n\tfor a in [\"pad_a\", \"pad_b\", \"pad_x\", \"pad_y\"]:\n\t\tif Input.is_action_just_pressed(a): seen[a] = true\n"
+	gs.reload()
+	var game := Node.new()
+	game.set_script(gs)
+	root.add_child(game)
+	var p: Dictionary = Prefs.DEFAULTS.duplicate()
+	p["layout"] = "stick_4"
+	var c: Control = Pad.new()
+	c.prefs = p
+	game.add_child(c)
+	c.size = SIZE
+	c._replace()
+	for b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]:
+		for down in [true, false]:
+			var e := InputEventJoypadButton.new()
+			e.device = DEV
+			e.button_index = b
+			e.pressed = down
+			Input.parse_input_event(e)   # no flush: the main loop delivers it, as a real pad's would be
+			for i in 3:
+				await process_frame
+	for a in ["pad_a", "pad_b", "pad_x", "pad_y"]:
+		check("game sees %s just pressed (real frames)" % a, game.seen.get(a, false), true)
+	game.free()
 	_clear()
 
 var clicks := 0
