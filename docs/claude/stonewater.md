@@ -223,5 +223,53 @@ by it, not removed).
   Not tried with a real controller yet.
 - Tests: "the North and the extras" block in `tools/test_wolf_pack.gd`; screenshots `world2@..@northpass|north|cave|
   hare|grouse|kill|berry|find`.
-- **Still not built**: east tundra, south farmland (no sheep / farmer model in the library), river cabin, den
+- **Still not built** (then): east tundra, south farmland, river cabin, den
   interiors, wind, seasons, migration, cloud save.
+
+## The steppe, Millbrook, bears, people, weather, the den's things (2026-12-16, second round; owner: "build the
+## areas, making each section harder and harder... dangers for the wolf, like bears and humans... collectables to
+## furnish the den... humans more active during the day... all types of wildlife... weather of all types")
+- **Map**: home `w` 11776 / `h` 9728, `"east": 3584` (the Greymane Steppe), `"south": 2560` (Millbrook). The old
+  land keeps every cell (`terrain.core_gw` / `core_gh`; outer cells from `get_noise_2d` scaled by the core's
+  min/max; only the trail and road crossing the seam differ, 10 cells). East/south need no save offset (they grow
+  right and down); the fog of an older save is copied into the bigger grid (`fog_w` / `fog_h` saved now).
+  `_east_height`: a hill wall at the old edge with a gap at `east_land.pass_y`, open rolling grass, snowy peaks
+  north. `_south_height`: low hills with a road gap at `south_land.pass_x`, flat farmland, level spots for the
+  buildings and fields. `south_land.road` (4 polylines) is stamped into the trail mask: farm, cabin, mill, camp,
+  tower, bridge. `south_land.river` is a fixed river (little wiggle). New lakes in `lakes_more` go AFTER the auto
+  lakes (place ids are saved by order).
+- **Difficulty by land**: valley (easy) -> Westwood -> Snowpeaks (cold: hunger burns twice as fast at night or in a
+  blizzard on snow) -> Greymane Steppe (no cover, caribou alert 600, wind strongest, grizzly, Greymane pack + boss)
+  -> Millbrook (hunters with rifles by day, dogs, the farm's alarm). Tasks w8 (rank 3), w9 and w10 (rank 4).
+- **`wolf_pack_wild.gd`** (engine side, open world only; `engine.wild`): bears (sleep at night in their den, roam
+  and eat den-side berries by day, warn -> charge -> swipe; bitten to 35 % they go home until dawn; "bear_off" +60
+  XP), hunters (road patrol by day, sight cut by sneak / forest / fog / rain / dusk / night, aim 1.5 s then a shot
+  of 30, hit chance lower on the run; dusk at the camp fire, night asleep, storms send everyone home), farmers and
+  the woodsman (work their round, shout at a wolf near -> alarm), farm dogs (bark, chase, nip; bitten run home),
+  `alarm_t` (a farm-animal kill or a shout calls the hunters for 100 s), weather (clear / cloudy / fog / rain /
+  storm; on snow rain falls as snow and a storm as a blizzard; lightning), wind (`alert_k`: downwind prey smells
+  the wolf sooner; fog / rain hide it), the den's eight things (walk over to carry, deliver at the den, Ash asks
+  for them one by one as lands open; each thing home mends a resting wolf faster).
+- **Sleep cycles**: `Data.ACTIVE` + `Data.activity(sp, clock)`: a resting animal hardly moves and notices 35 %
+  less. Far animals (2600+ px from every wolf) step every 4th frame (the land doubled; step cost 6.5 ms, was 9.7).
+  Boar and musk oxen stand and charge while fresh (`fights`). Rival packs refill at dawn away from the wolf.
+- **`wolf_pack_wild3d.gd`** (3D): buildings from boxes + PrismMesh roofs (farmhouse, red barn, silo, log cabin,
+  stone mill with turning wheel, watchtower, bridge), Kenney Nature Kit props (tents, campfire, log stack, stump,
+  pumpkins, corn and wheat fields as MultiMesh, sign, fence), windows glow from dusk, chimney smoke, camp fire +
+  OmniLight from dusk; people (Quaternius UAC baked by `tools/wolf_pack_people.gd`, hunters with a rifle on
+  `Fist.R`); bears, sheep, boar, hens made in code (`make()`, legs swing by speed; a warning bear rears on its
+  `inner` node); Husky dogs, Cow, musk ox = Bull recoloured, caribou = Stag recoloured; scenery-only wildlife round
+  the hero (eagles circling, crows / songbirds that burst up, squirrels that dash up trees, butterflies, ducks
+  on lakes, bats at night); weather look over `world.sky_v` (cloud, darker light, fog closing to 42 m, rain
+  particles round the camera, lightning). Clear ground round sites, bear dens and den things.
+- Game: banners for every new event, Ash's line under the mission, red aim line + "!" over an aiming hunter, ring +
+  health bar over an angry bear, ring over the thing Ash asks for, wind arrow by the compass, lightning flash,
+  rain loop sound (`weather/thunder_rain`), roars / barks from the shared library (no gunshot in it: metal_heavy).
+- Achievements: still exactly 1000. "Quick missions won" moved to NO_TIER_BADGES (no Landing line; 220 points out
+  of reach) and paid for Every Kind, Collector, Bear Chaser, Bear Wise, First Furnishing, Home Sweet Den, Far
+  Wanderer, Weathered, and +5 back on Border Keepers, One of Each, Keeper of Bones.
+- Tests: "the second round" block in `tools/test_wolf_pack.gd`; screenshots `world2@0@2@site_farm|site_cabin|
+  site_mill|site_camp|site_tower|site_bridge|site_pasture|bear|hunter|dog|steppe|thing|denfull|sheep|cow|boar|
+  muskox|caribou|chicken[@rain|storm|fog|cloudy|night|dusk]`.
+- **Still not built**: cloud save, den interiors (the things lie round the den mouth), seasons and migration,
+  swimming animation, people's voices / a real gunshot sound, eagles that hunt. Not hand-played, not phone-tested.

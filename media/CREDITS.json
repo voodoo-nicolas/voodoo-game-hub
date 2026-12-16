@@ -12074,6 +12074,39 @@
    "url": "",
    "date": "2026-12-15",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
+  },
+  {
+   "file": "games/wolf_pack/models/people/",
+   "what": "Stonewater people (second round): two hunters (Cowboy_Male, Cowboy_Female), two farmers (Worker_Male, Worker_Female), the woodsman (Casual2_Male) .scn, and their 8 animations (people_anims.res: idle, walk, run, aim, work, sit, carry, cheer)",
+   "source": "Ultimate Animated Character Pack (owner's copy D:/Dev/3d/quaternius/ultimateanimatedcharacter)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatedanimatedcharacter.html",
+   "date": "2026-12-16",
+   "processed_by": "tools/wolf_pack_people.gd: animations taken out of every model and baked once into people_anims.res (scale tracks left out); the game recolours skin and eyes (wolf_pack_wild3d.gd)"
+  },
+  {
+   "file": "games/wolf_pack/models/",
+   "what": "Stonewater farm animals and dogs (second round): Cow.glb (Millbrook's cows), Husky.glb (the farm dogs); musk oxen are Bull.glb and caribou Stag.glb recoloured in code",
+   "source": "Ultimate Animated Animals (owner's copy D:/Dev/3d/quaternius/ultimateanimatedanimals)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+   "date": "2026-12-16",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/wolf_pack/models/",
+   "what": "Stonewater people's places (second round): tent_detailedOpen, tent_smallClosed, campfire_logs, log_stackLarge, stump_round, crop_pumpkin, crops_cornStageD, crops_wheatStageB, fence_simple, sign (.glb); the houses, barn, mill, watchtower and bridge are made in code",
+   "source": "Nature Kit 2.1 (owner's copy D:/Dev/3d/kenney/nature-kit)",
+   "author": "Kenney (www.kenney.nl)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kenney_nature_kit_CC0.txt",
+   "url": "https://kenney.nl/assets/nature-kit",
+   "date": "2026-12-16",
+   "processed_by": "unchanged"
   }
  ]
 }

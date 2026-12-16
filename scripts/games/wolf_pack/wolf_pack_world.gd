@@ -223,6 +223,7 @@ const SKIES := {
 		"sun": Vector2(-27, -150), "fog0": 30.0, "mist": 0.6, "mist_color": "5f7096", "motes": ["fireflies"], "dark": true, "stars": 1.0},
 }
 const Air = preload("res://scripts/games/wolf_pack/wolf_pack_air.gd")
+const Wild3D = preload("res://scripts/games/wolf_pack/wolf_pack_wild3d.gd")
 
 var game                       # wolf_pack_game.gd (for the map and settings)
 var cam: Camera3D
@@ -249,6 +250,8 @@ var _warm := false              # badlands: every plant and rock is tinted dry a
 var draws_mud := true          # the game skips its flat mud drawing when the world lays mud on the ground
 var air: Node3D                # wolf_pack_air.gd: mist, motes, the scent plume, paw prints
 var look := {}                 # this mission's sky (see SKIES)
+var wild3d: Node3D             # wolf_pack_wild3d.gd: people's places, people, bears, scenery wildlife, weather
+var sky_v := {}                # the sky values last set by the clock (the weather darkens them)
 var _sat := 1.05               # colour strength now (Sense drains it: the nose takes over from the eyes)
 
 func setup(g) -> void:
@@ -306,6 +309,9 @@ func setup(g) -> void:
 	air = Air.new()
 	add_child(air)
 	air.setup(self)
+	wild3d = Wild3D.new()
+	add_child(wild3d)
+	wild3d.setup(self)
 
 # ---------- building a map ----------
 
@@ -338,6 +344,7 @@ func rebuild() -> void:
 	_build_scenery(t)
 	_build_places(t)
 	_build_extras(t)
+	wild3d.rebuild(t)
 	_spawn_foxes(t)
 	air.rebuild(look)
 	var h: Dictionary = game.engine.hero
@@ -419,6 +426,7 @@ func _mood(snowy: bool, sky: String, apply: bool = true) -> Dictionary:
 	return v
 
 func _apply_sky(v: Dictionary) -> void:
+	sky_v = v
 	sky_mat.set_shader_parameter("top_color", v.top)
 	sky_mat.set_shader_parameter("horizon_color", v.hor)
 	sky_mat.set_shader_parameter("sun_color", v.sun_c)
@@ -817,6 +825,14 @@ func _build_scenery(t) -> void:
 	for pl in e.places:
 		if str(pl.kind) == "cave":
 			clear_spots.append([pl.p, 700.0])
+		elif str(pl.kind) == "bear":
+			clear_spots.append([pl.p, 750.0])
+		elif str(pl.id).begins_with("site_"):
+			# People's places (2026-12-16): the yard, the camp, the bridge ends kept open.
+			clear_spots.append([pl.p, {"farm": 1500.0, "pasture": 900.0, "cabin": 650.0, "mill": 650.0, "camp": 650.0, "tower": 420.0, "bridge": 900.0}.get(str(pl.kind), 500.0)])
+	if e.wild != null:
+		for th in e.wild.things:
+			clear_spots.append([th.p, 220.0])
 	for cc in e.carcasses:
 		clear_spots.append([cc.p, 320.0])
 	for bb in e.berries:
@@ -1255,8 +1271,11 @@ func _sync_animals(delta: float) -> void:
 	for a in e.herd:
 		var id: int = a.id
 		seen[id] = true
-		if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse"]:
-			beasts[id] = _grouse() if str(a.sp) == "grouse" else _rabbit(str(a.sp) == "hare")
+		if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken"]:
+			if str(a.sp) in ["sheep", "boar", "chicken"]:
+				beasts[id] = wild3d.make(str(a.sp))   # made here (2026-12-16): no sheep, boar or hen in the library
+			else:
+				beasts[id] = _grouse() if str(a.sp) == "grouse" else _rabbit(str(a.sp) == "hare")
 			beasts[id].visible = a.alive
 			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
 		if not beasts.has(id):
@@ -1271,10 +1290,23 @@ func _sync_animals(delta: float) -> void:
 			elif str(a.sp) == "horse":
 				m = "Horse"
 				ln = 2.5
+			elif str(a.sp) == "cow":
+				m = "Cow"
+				ln = 2.4
+			elif str(a.sp) == "muskox":
+				m = "Bull"
+				ln = 2.3
+			elif str(a.sp) == "caribou":
+				m = "Stag"
+				ln = 2.2
 			elif a.weak:
 				m = "Deer"
 				ln = 2.1
 			beasts[id] = _beast(m, ln)
+			if str(a.sp) == "muskox":
+				_coat(beasts[id], ["3a2e26", "6a5a48"])   # shaggy dark brown, pale saddle
+			elif str(a.sp) == "caribou":
+				_coat(beasts[id], ["7a6a58", "e2dccd"])
 			beasts[id].visible = a.alive   # one that was dead when the map came back has no carcass
 			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
 		var b: Node3D = beasts[id]
@@ -1291,6 +1323,10 @@ func _sync_animals(delta: float) -> void:
 			_animate(b, a.p, a.v, Vector2.RIGHT.rotated(float(a.get("wander", 0.0))), act, delta)
 			if act == "held":
 				b.rotation.y += sin(e.time * 19.0 + 1.3) * 0.12
+			if b.has_meta("legs"):
+				wild3d.swing(b, float(b.get_meta("sp", 0.0)), delta)
+				if bool(a.get("rest", false)) and str(a.sp) == "sheep":
+					b.position.y -= 0.2   # lying down
 			if b.has_meta("rabbit"):
 				var hop: float = clampf((a.v as Vector2).length() / 300.0, 0.0, 1.0)
 				b.position.y += absf(sin(e.time * (9.0 + 5.0 * hop) + float(id))) * 0.32 * hop
@@ -1484,6 +1520,27 @@ func _find_model(kind: String) -> Node3D:
 			_mats["feather%d" % _finds_n.size()] = fm
 			_piece(n, sph, Vector3(0, 0.04, 0), Vector3(0.12, 0.015, 0.5), Vector3(0, 0.6, 0.1), fm)
 			_piece(n, cyl, Vector3(0, 0.05, 0), Vector3(0.012, 0.6, 0.012), Vector3(PI / 2.0, 0.6, 0), bone)
+		"horseshoe":
+			var iron := StandardMaterial3D.new()
+			iron.albedo_color = Color("6a625a")
+			iron.metallic = 0.6
+			iron.roughness = 0.5
+			for k in 7:
+				var a2 := -PI * 0.1 + float(k) / 6.0 * PI * 1.2
+				_piece(n, cyl, Vector3(cos(a2) * 0.22, 0.03, sin(a2) * 0.22), Vector3(0.06, 0.14, 0.06), Vector3(PI / 2.0, -a2, 0), iron)
+		"bell":
+			var brass := StandardMaterial3D.new()
+			brass.albedo_color = Color("c9a040")
+			brass.metallic = 0.7
+			brass.roughness = 0.35
+			var bell := CylinderMesh.new()
+			bell.top_radius = 0.1
+			bell.bottom_radius = 0.2
+			bell.height = 0.3
+			_piece(n, bell, Vector3(0, 0.16, 0), Vector3.ONE, Vector3(0, 0, 1.2), brass)
+			var strap := StandardMaterial3D.new()
+			strap.albedo_color = Color("5a3a22")
+			_piece(n, cyl, Vector3(-0.2, 0.03, 0), Vector3(0.06, 0.5, 0.04), Vector3(0, 0, PI / 2.0), strap)
 		_:
 			_piece(n, cyl, Vector3(0, 0.07, 0), Vector3(0.08, 0.7, 0.08), Vector3(PI / 2.0, 0.4, 0), bone)
 			for sz in [-0.35, 0.35]:
@@ -1545,12 +1602,13 @@ func _build_extras(t) -> void:
 			continue
 		var c: Vector2 = pl.p
 		# Boulders heaped round the north side; the mouth looks south, down the trail.
+		var rk: String = "Rock_Snow_%d" if float(t.snow_at(c)) > 0.4 else "Rock_%d"   # Wind Hollow is out on the grass
 		for i in 9:
 			var a := -PI * 0.92 + float(i) / 8.0 * PI * 0.84
-			_prop("Rock_Snow_%d" % (1 + i % 3), c + Vector2.from_angle(a) * 300.0, 4.6 + 1.2 * (i % 2), a)
-		_prop("Rock_Snow_2", c + Vector2(0, -230), 8.0, 0.4)
-		_prop("Rock_Snow_1", c + Vector2(-150, -170), 6.0, 1.7)
-		_prop("Rock_Snow_3", c + Vector2(160, -160), 6.2, 2.9)
+			_prop(rk % (1 + i % 3), c + Vector2.from_angle(a) * 300.0, 4.6 + 1.2 * (i % 2), a)
+		_prop(rk % 2, c + Vector2(0, -230), 8.0, 0.4)
+		_prop(rk % 1, c + Vector2(-150, -170), 6.0, 1.7)
+		_prop(rk % 3, c + Vector2(160, -160), 6.2, 2.9)
 		var hole := MeshInstance3D.new()
 		var hm := SphereMesh.new()
 		hm.radial_segments = 12
@@ -1654,6 +1712,7 @@ func tick(delta: float, view: int, zoom: float) -> void:
 		set_clock(game.engine.clock)
 	_sync_animals(delta)
 	_sync_extras(delta)
+	wild3d.sync(delta)
 	_camera(delta, view, zoom)
 	air.tick(delta)
 	# Sense: the colours drain (the eyes step back) and the scent in the air is what stands out.

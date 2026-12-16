@@ -30,6 +30,8 @@ const HELP := preload("res://scripts/games/wolf_pack/wolf_pack_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://wolf_pack_save.json"
 const CAMP_PATH := "user://wolf_pack_campaign.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"   # APK-side: load() guarded, older apps stay local
+var cloud: Node = null
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
 const Art = preload("res://scripts/games/wolf_pack/wolf_pack_art.gd")
 ## The 3D world (owner 2026-12-12: not 2D top-down any more). The 2D drawing code stays for the
@@ -248,6 +250,11 @@ var minimap: Control
 var goal_t: float = 0.0               # seconds the goal line still shows
 var _goal_seen := ""
 var _goal_lines: Array = []
+const WEATHER_SAY := {"clear": "The sky clears.", "cloudy": "Clouds roll in.",
+	"fog": "Fog. Prey and people cannot see far: a good time to stalk.",
+	"rain": "Rain. It hides your scent trail and your steps.",
+	"storm": "A storm! People go indoors. Thunder covers your steps."}
+var _rain_snd: AudioStreamPlayer
 var hunger_t: float = 0.0             # seconds the hunger paws still show
 var _hunger_seen: float = -1.0
 var _chase_id: int = -1               # the fleeing animal nearest the hero: the one whose stamina shows
@@ -263,6 +270,12 @@ func _ready() -> void:
 	engine = E.new()
 	_migrate_old_save()
 	_camp_load()
+	# Cloud progress (STANDARDS §18, 2026-12-16): the campaign file (missions won, renown) follows the account.
+	# The open world's save (fog of war, herds) stays on the device: too big to mirror every few seconds.
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("wolf_pack", CAMP_PATH, _camp_score, _camp_load)
+		add_child(cloud)
 	quote_i = randi() % HELP.QUOTES.size()
 	_build_ui()
 	var m = get_node_or_null("/root/Music")
@@ -378,6 +391,13 @@ func _view_size() -> Vector2:
 
 func _camp_save() -> void:
 	SaveUtil.write(CAMP_PATH, camp)
+	if cloud:
+		cloud.saved()
+
+## Progress for the cloud's "keep the copy with more": missions won first, then renown.
+func _camp_score(d: Dictionary) -> int:
+	var done = d.get("done", {})
+	return (done.size() if done is Dictionary else 0) * 100000 + int(d.get("renown", 0))
 
 ## The hero's standing: the rank of the next mission to play (the story, not a renown score).
 func _rank() -> int:
@@ -1397,10 +1417,12 @@ func _goal_text() -> Array:
 	var od: Dictionary = engine.current_order()
 	if od.has("text"):
 		out.append(tr(od.text))
+		_den_goal(out)
 		return out
 	if engine.free:
 		if world_n < Data.WORLD_TASKS.size():
 			out.append(tr("Find Sable at Howl Point for your next task."))
+		_den_goal(out)
 		return out
 	var objs: Array = engine.objectives()
 	var mo: Array = engine.mission.objectives
@@ -1408,6 +1430,18 @@ func _goal_text() -> Array:
 		if not objs[i].done:
 			out.append(_objective_text(mo[i], int(objs[i].have)))
 	return out
+
+## Ash's line under the mission (2026-12-16): what she asks for next, or "carry it home" while the wolf holds it.
+func _den_goal(out: Array) -> void:
+	var w = engine.wild
+	if w == null:
+		return
+	if w.carrying != "":
+		out.append(tr("Carry the %s home to the den.") % tr(str(w.thing(w.carrying).name)))
+		return
+	var tk: Dictionary = w.asked()
+	if not tk.is_empty() and world_n >= 1:
+		out.append(tr(str(tk.ask)))
 
 ## Missions about the land itself (scouting, marking the border) keep the map up.
 func _map_mission() -> bool:
@@ -1499,6 +1533,12 @@ func _handle(evs: Array) -> void:
 				_save_game()
 			"pass":
 				_show_banner(tr("The pass is marked. The %s is yours to roam.") % tr(str(e[2])), 5.0)
+				if info:
+					var opened := 0
+					for rg in engine.regions:
+						if bool(rg.open):
+							opened += 1
+					info.high("Lands opened", opened)
 				SoundLib.play(self, "reward/powerup", -6.0)
 				_howl_rings()
 				_save_game()
@@ -1546,6 +1586,66 @@ func _handle(evs: Array) -> void:
 			"scavenge":
 				_show_banner(tr("An old kill. Stand still and eat."), 2.4)
 				SoundLib.play(self, "wolf/snarl_grumble", -6.0)
+			# The wild side (2026-12-16): bears, people, dogs, weather, the den's things.
+			"bear_warn":
+				_show_banner(tr("A %s stands up and huffs. Back away, or fight it with the pack.") % tr(str(e[2])), 3.0)
+				SoundLib.play(self, "creature/roar", -6.0, "game", 0.7)
+			"bear_wake":
+				_show_banner(tr("You woke a %s!") % tr(str(e[2])), 2.2)
+				SoundLib.play(self, "creature/roar", -3.0, "game", 0.65)
+			"bear_charge":
+				_show_banner(tr("It charges! Run, or bite with the pack round you."), 2.2)
+				SoundLib.play(self, "creature/roar", -2.0, "game", 0.6)
+				shake = maxf(shake, 0.4)
+			"bear_swipe":
+				shake = maxf(shake, 0.5)
+				SoundLib.play(self, "impact/punch_heavy", -4.0)
+			"bear_off":
+				_show_banner(tr("The %s gives up and lumbers home.") % tr(str(e[2])), 3.0)
+				SoundLib.play(self, "reward/powerup", -6.0)
+				_howl_rings()
+				if info:
+					info.add("Bears driven off")
+				_save_game()
+			"aim":
+				SoundLib.play(self, "impact/metal_light", -10.0, "game", 0.6)
+			"shot":
+				SoundLib.play(self, "impact/metal_heavy", -2.0, "game", 0.5)
+				shake = maxf(shake, 0.35 if bool(e[2]) else 0.15)
+				_show_banner(tr("Shot! Get out of sight: trees, the dark and fog hide you.") if bool(e[2]) else tr("A shot! It missed."), 2.4)
+			"alarm_people":
+				if str(e[2]) == "farm":
+					_show_banner(tr("The farm is up in arms! The hunters are coming."), 3.0)
+				elif str(e[2]) == "shout":
+					_show_banner(tr("Someone shouts. The hunters will come."), 2.4)
+			"bark":
+				SoundLib.play(self, "creature/barking", -5.0)
+			"dog_off":
+				_show_banner(tr("The dog runs home, tail down."), 2.0)
+			"weather":
+				_show_banner(tr(str(WEATHER_SAY.get(str(e[1]), ""))), 3.0)
+				if info:
+					var kinds := 0
+					for wk in WEATHER_SAY:
+						if engine.wild.seen_wx.has(wk):
+							kinds += 1
+					info.high("Weathers seen", kinds)
+			"thunder":
+				SoundLib.play(self, "weather/thunder_rain", -8.0)
+			"pick":
+				found_head = tr("Carrying")
+				found_name = tr(str(e[2]))
+				found_t = 3.5
+				SoundLib.play(self, "impact/soft_medium", -6.0)
+			"den_thing":
+				found_head = tr("For the den")
+				found_name = tr(str(e[2]))
+				found_t = 4.5
+				_show_banner(tr("Ash: thank you. The den is warmer for the pups."), 3.0)
+				SoundLib.play(self, "reward/accomplished", -6.0)
+				if info:
+					info.high("Den things", int(engine.wild.things_home))
+				_save_game()
 			"cave":
 				_show_banner(tr("%s: out of the cold. Rest here and mend.") % tr(str(e[1])), 3.0)
 			"found":
@@ -2954,11 +3054,61 @@ func _draw_world_marks(c: CanvasItem) -> void:
 		if (fs.p as Vector2).distance_to(engine.hero.p) < 600.0:
 			c.draw_string_outline(font, fp + Vector2(-80, -22), tr("Fish"), HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 6, Color(0.02, 0.04, 0.1, 0.85))
 			c.draw_string(font, fp + Vector2(-80, -22), tr("Fish"), HORIZONTAL_ALIGNMENT_CENTER, 160, 15, Color(0.82, 0.94, 1.0))
+	_draw_wild_marks(c, whole)
 	if engine.sable_near() and not wheel_open:
 		var say: String = tr("Howl to ask Sable what to do next.") if world_n < Data.WORLD_TASKS.size() else tr("Sable has no more tasks for now. The land is yours to roam.")
 		var y: float = size.y - 150.0
 		c.draw_string_outline(font, Vector2(150, y), say, HORIZONTAL_ALIGNMENT_CENTER, size.x - 300, 22, 8, Color(0.02, 0.04, 0.1, 0.9))
 		c.draw_string(font, Vector2(150, y), say, HORIZONTAL_ALIGNMENT_CENTER, size.x - 300, 22, Color(1.0, 0.92, 0.7))
+
+## The wild side's marks (2026-12-16): a red line from a hunter taking aim (the warning before the shot), a ring
+## over a bear that is warning or charging, a soft ring over the den thing Ash asks for (close, or under Sense),
+## the wind's arrow under the compass, and the lightning's flash.
+func _draw_wild_marks(c: CanvasItem, whole: Rect2) -> void:
+	var w = engine.wild
+	if w == null:
+		return
+	var font := ThemeDB.fallback_font
+	for pp in w.people:
+		if float(pp.aim_t) > 0.0:
+			var a: Vector2 = world.screen_xy(pp.p, 1.4)
+			var b: Vector2 = world.screen_xy(engine.hero.p, 0.6)
+			if a.x > -9000.0 and b.x > -9000.0:
+				var k: float = clampf(float(pp.aim_t) / w.HUNTER_AIM, 0.0, 1.0)
+				c.draw_line(a, b, Color(1.0, 0.25, 0.2, 0.25 + 0.55 * k), 1.5 + 2.0 * k)
+			if a.x > -9000.0 and whole.has_point(a):
+				c.draw_string_outline(font, a + Vector2(-60, -40), "!", HORIZONTAL_ALIGNMENT_CENTER, 120, 34, 8, Color(0.02, 0.04, 0.1, 0.9))
+				c.draw_string(font, a + Vector2(-60, -40), "!", HORIZONTAL_ALIGNMENT_CENTER, 120, 34, Color(1.0, 0.35, 0.25))
+	for b2 in w.bears:
+		if str(b2.mode) in ["warn", "charge"]:
+			var bp: Vector2 = world.screen_xy(b2.p, 3.2)
+			if bp.x > -9000.0 and whole.has_point(bp):
+				c.draw_arc(bp, 18.0, 0.0, TAU, 20, Color(1.0, 0.35, 0.25, 0.9), 3.0, true)
+				var hf: float = clampf(float(b2.hp) / float(b2.max_hp), 0.0, 1.0)
+				c.draw_rect(Rect2(bp + Vector2(-40, -36), Vector2(80, 7)), Color(0, 0, 0, 0.55))
+				c.draw_rect(Rect2(bp + Vector2(-40, -36), Vector2(80.0 * hf, 7)), Color("e8604a"))
+	var tk: Dictionary = w.asked() if w.carrying == "" else {}
+	if not tk.is_empty() and ((tk.p as Vector2).distance_to(engine.hero.p) < 1800.0 or _focus() > 0.3):
+		var tp: Vector2 = world.screen_xy(tk.p, 0.6)
+		if tp.x > -9000.0 and whole.has_point(tp):
+			var pl: float = 1.0 + 0.12 * sin(engine.time * 3.0)
+			c.draw_arc(tp, 16.0 * pl, 0.0, TAU, 20, Color(1.0, 0.86, 0.55, 0.85), 2.5, true)
+			c.draw_string_outline(font, tp + Vector2(-110, -26), tr(str(tk.name)), HORIZONTAL_ALIGNMENT_CENTER, 220, 15, 6, Color(0.02, 0.04, 0.1, 0.85))
+			c.draw_string(font, tp + Vector2(-110, -26), tr(str(tk.name)), HORIZONTAL_ALIGNMENT_CENTER, 220, 15, Color(1.0, 0.9, 0.66))
+	# The wind: an arrow under the compass, turned the way it blows on screen.
+	if CLEAN_HUD:
+		var ctr := Vector2(size.x / 2.0 + 330.0, 31.0)
+		var yaw: float = world.cam_yaw
+		var wd: Vector2 = w.wind
+		var sd := Vector2(-wd.x * cos(yaw) + wd.y * sin(yaw), -(wd.x * sin(yaw) + wd.y * cos(yaw)))
+		var ln: float = 8.0 + 10.0 * float(w.wind_k)
+		var col := Color(0.86, 0.92, 1.0, 0.85)
+		c.draw_line(ctr - sd * ln, ctr + sd * ln, col, 2.0, true)
+		c.draw_line(ctr + sd * ln, ctr + sd * ln - sd.rotated(0.5) * 7.0, col, 2.0, true)
+		c.draw_line(ctr + sd * ln, ctr + sd * ln - sd.rotated(-0.5) * 7.0, col, 2.0, true)
+		c.draw_string(font, ctr + Vector2(-40, 30), tr("Wind"), HORIZONTAL_ALIGNMENT_CENTER, 80, 12, Color(0.86, 0.92, 1.0, 0.7))
+	if float(w.flash) > 0.0:
+		c.draw_rect(whole, Color(0.92, 0.95, 1.0, 0.45 * float(w.flash)))
 
 ## Hunger, thirst and energy as three small bars beside the wolf (owner 2026-12-13: "add a hunger/thirst/
 ## energy bar"). Thirst only counts in the open world; elsewhere its bar is left out.
@@ -3342,17 +3492,27 @@ func _update_fx(delta: float, h: Dictionary) -> void:
 		for i in 34:
 			motes.append([Vector2(randf() * size.x, randf() * size.y), Vector2(randf_range(18, 40), randf_range(6, 18)), randf() * TAU, i % 3 == 0])
 	_update_snow(delta)
+	_update_rain_sound()
 	for m in motes:
 		m[2] += delta
 		m[0] += (m[1] + Vector2(sin(m[2] * 1.3) * 14.0, cos(m[2] * 0.9) * 6.0)) * delta
 		if m[0].x > size.x + 20.0 or m[0].y > size.y + 20.0:
 			m[0] = Vector2(-10.0, randf() * size.y) if randf() < 0.6 else Vector2(randf() * size.x, -10.0)
 
+## Rain on the leaves while it rains or storms in the open world (the shared library's thunder-and-rain loop).
+func _update_rain_sound() -> void:
+	var want: bool = engine.wild != null and str(engine.weather) in ["rain", "storm"]
+	if want and _rain_snd == null:
+		_rain_snd = SoundLib.loop(self, "weather/thunder_rain", -14.0 if str(engine.weather) == "rain" else -9.0)
+	elif not want and _rain_snd != null:
+		_rain_snd.queue_free()
+		_rain_snd = null
+
 ## Snowfall in screen space, two layers (near flakes big and fast, far ones small and slow).
 ## Camera motion drags the flakes the other way, so the snow stays in the world.
 func _update_snow(delta: float) -> void:
 	var kind: String = str(engine.weather)
-	if kind == "" or size.x <= 0.0:
+	if kind not in ["snow", "blizzard"] or size.x <= 0.0:   # rain and storms fall in the 3D world (wolf_pack_wild3d.gd)
 		flakes.clear()
 		return
 	var want: int = 420 if kind == "blizzard" else 170
@@ -3400,7 +3560,7 @@ func _draw_atmo() -> void:
 		return
 	var c := atmo
 	var soft := Art.tex("soft", 0)
-	var cold: bool = str(engine.weather) != ""
+	var cold: bool = str(engine.weather) in ["snow", "blizzard"]
 	var sky_id: String = str(world.look.get("id", "day")) if (USE_3D and world != null) else "day"
 	if not cold and sky_id != "night" and sky_id != "overcast":
 		# The low sun of dawn and dusk warms the picture more than noon does.

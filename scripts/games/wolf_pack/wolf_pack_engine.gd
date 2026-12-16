@@ -12,6 +12,7 @@ const TerrainGen = preload("res://scripts/games/wolf_pack/terrain_gen.gd")
 const Data = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
 ## Ground, water, cliffs, forest and snow (2026-12-12 world-gen pass: recipes per map type).
 const T = preload("res://scripts/games/wolf_pack/wolf_pack_terrain.gd")
+const Wild = preload("res://scripts/games/wolf_pack/wolf_pack_wild.gd")
 
 ## World stretch (owner 2026-12-12: land like Thrust's, 3.5x bigger): every map and mission position is
 ## multiplied by WORLD_K when a world starts; wolves, prey and rivals run SPD_K times faster so a hunt
@@ -187,6 +188,10 @@ var order_fish0: int = 0
 ## carcasses: [{p, sp, meat}] an old kill: stand at it to eat; the meat is back at dawn.
 ## berries: [{p, n}] a bush: Bite beside it for a mouthful; picked clean until dawn.
 ## In the open world dead animals come back to their herd at dawn, so the land never empties.
+var wild = null                   # wolf_pack_wild.gd in the open world (bears, people, dogs, weather, the den's things)
+var order_thing0: int = 0
+var _herd_frame: int = 0
+var order_bear0: int = 0
 var finds: Array = []
 var carcasses: Array = []
 var berries: Array = []
@@ -393,6 +398,10 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	for rg0 in map_d.get("regions", []):
 		regions.append({"id": str(rg0.id), "name": str(rg0.name), "rect": rg0.rect, "pass": terrain.dry_spot(rg0.pass), "open": false})
 	_build_places(map_d)
+	wild = null
+	if free and (map_d.has("bears") or map_d.has("people") or map_d.has("den_things")):
+		wild = Wild.new()
+		wild.setup(self, map_d)
 	if not orders.is_empty():
 		_begin_order(pending_events)
 	raid_points = (map_d.get("raid", []) as Array).duplicate()
@@ -417,7 +426,7 @@ static func _stretch(v, k: float):
 		TYPE_DICTIONARY:
 			var d := {}
 			for key in v:
-				if (key == "w" or key == "h" or key == "north") and (typeof(v[key]) == TYPE_INT or typeof(v[key]) == TYPE_FLOAT):
+				if (key == "w" or key == "h" or key == "north" or key == "east" or key == "south") and (typeof(v[key]) == TYPE_INT or typeof(v[key]) == TYPE_FLOAT):
 					d[key] = int(float(v[key]) * k)
 				else:
 					d[key] = _stretch(v[key], k)
@@ -490,6 +499,8 @@ func _day(delta: float, ev: Array) -> void:
 		day_n += 1
 		ev.append(["dawn", day_n])
 		_restock()
+		if wild != null:
+			wild.dawn()
 
 func animal(id: int) -> Dictionary:
 	for e in herd:
@@ -641,7 +652,11 @@ func step(delta: float, inp: Dictionary) -> Array:
 	rally_cd = maxf(0.0, rally_cd - delta)
 	pounce_cd = maxf(0.0, pounce_cd - delta)
 	hero_bite_t = maxf(0.0, hero_bite_t - delta)
-	hunger = maxf(0.0, hunger - 0.35 * delta * SPD_K / WORLD_K)
+	# Cold country (the open world's snow, 2026-12-16): a night or a blizzard out in the snow burns food twice as fast.
+	var cold := 1.0
+	if free and terrain != null and float(terrain.snow_at(hero.p)) > 0.5 and (is_night() or weather == "blizzard") and in_cave == "":
+		cold = 2.0
+	hunger = maxf(0.0, hunger - 0.35 * cold * delta * SPD_K / WORLD_K)
 	howled_t = maxf(0.0, howled_t - delta)
 	_gate_t = maxf(0.0, _gate_t - delta)
 	# A fed and watered wolf mends slowly: 1 health every 5 s while hunger (and, in the open land, thirst) is
@@ -661,6 +676,9 @@ func step(delta: float, inp: Dictionary) -> Array:
 	_pack(delta, ev)
 	_herd(delta, ev)
 	_rivals(delta, ev)
+	if wild != null:
+		wild.step(delta, ev)
+		_den_rest(delta)
 	_spot_check(ev)
 	_scent(delta)
 	_posts(ev)
@@ -706,6 +724,22 @@ func open_region(id: String) -> void:
 	var rg: Dictionary = region(id)
 	if not rg.is_empty():
 		rg.open = true
+
+## The id of the closed-off land p lies in ("" = the old valley).
+func region_at(p: Vector2) -> String:
+	for rg in regions:
+		if (rg.rect as Rect2).has_point(p):
+			return str(rg.id)
+	return ""
+
+## The den mends a resting wolf, the better the more things it holds (2026-12-16: the den's things).
+func _den_rest(delta: float) -> void:
+	if wild == null or wild.things_home <= 0 or hero.down_t > 0.0:
+		return
+	if (hero.p as Vector2).distance_to(den) < 330.0 and (hero.v as Vector2).length() < 120.0:
+		var k: float = 0.4 * float(wild.things_home)
+		hero.hp = minf(float(hero.max_hp), float(hero.hp) + k * delta)
+		hero.stam = minf(float(hero.max_stam), float(hero.stam) + STAM_REGEN * 0.15 * float(wild.things_home) * delta)
 
 ## Sable's task: its stages become the orders. The engine stretches the places like a mission's.
 func set_task(t: Dictionary) -> void:
@@ -767,6 +801,13 @@ func _build_places(map_d: Dictionary) -> void:
 		_place("kill%d" % i, "carcass", "Old Kill", carcasses[i].p, 0.0)
 	for i in berries.size():
 		_place("berry%d" % i, "berries", "Berry Bush", berries[i].p, 0.0)
+	# People's places and bear dens (2026-12-16).
+	for st in map_d.get("sites", []):
+		_place("site_" + str(st.id), str(st.kind), str(st.name), terrain.dry_spot(st.at), 0.0)
+	var bk := 0
+	for bd in map_d.get("bears", []):
+		_place("bear%d" % bk, "bear", "Bear Den", terrain.dry_spot(bd.den), 0.0)
+		bk += 1
 	var k := 0
 	for rv in map_d.rivals:
 		if free:   # in a mission the rivals are the surprise; in the open land their den is a place
@@ -988,6 +1029,9 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 				if rng.randf() < 0.5:
 					_hurt_hero(float(sp.kick) * 0.7, e.p, ev)
 			return
+		# A bear or a farm dog in reach (the open world).
+		if wild != null and wild.bite(power, ev):
+			return
 		# No prey in reach: a bite at a rival wolf.
 		if hero_bite_t <= 0.0:
 			var rv: Dictionary = _nearest_rival(h.p, 85.0)
@@ -1144,6 +1188,8 @@ func _kill(e: Dictionary, ev: Array) -> void:
 			target_id = -1
 		ev.append(["kill", e.p])
 		ev.append(["snack", e.p])
+		if wild != null:
+			wild.on_kill(e, ev)
 		return
 	e.alive = false
 	last_kill_p = e.p
@@ -1164,6 +1210,8 @@ func _kill(e: Dictionary, ev: Array) -> void:
 		target_id = -1
 	ev.append(["kill", e.p])
 	ev.append(["fed"])
+	if wild != null:
+		wild.on_kill(e, ev)
 
 # ---------- pack ----------
 
@@ -1346,10 +1394,34 @@ func _herd(delta: float, ev: Array) -> void:
 			wolves.append(w.p)
 			creep.append(sneaking and (w.v as Vector2).length() < 440.0)
 	var alarm := false
+	_herd_frame += 1
 	for e in herd:
 		if not e.alive:
 			continue
 		var sp: Dictionary = Data.SPECIES[e.sp]
+		# Far from every wolf and calm (2026-12-16, the land doubled): no threat to work out, and it ambles on
+		# every fourth step only (cheap on phones).
+		var near_any := false
+		for wp0 in wolves:
+			if (e.p as Vector2).distance_squared_to(wp0) < 2600.0 * 2600.0:
+				near_any = true
+				break
+		if not near_any and not bool(e.flee) and e.id != hold_id:
+			if (_herd_frame + int(e.id)) % 4 != 0:
+				continue
+			e.stam = minf(e.max_stam, e.stam + ELK_REGEN * delta * 4.0)
+			e.prog = maxf(0.0, float(e.prog) - 0.48 * delta)
+			e.kick_t = maxf(0.0, e.kick_t - delta * 4.0)
+			var act0: float = Data.activity(str(e.sp), clock) if free else 1.0
+			e["rest"] = act0 < 0.4
+			e.wander += rng.randf_range(-1.2, 1.2) * delta * 2.0
+			var want0: Vector2 = Vector2.RIGHT.rotated(e.wander) * 28.0 * (0.12 if bool(e.rest) else 1.0)
+			var back0: Vector2 = (e.home as Vector2) - e.p
+			if back0.length() > 700.0:
+				want0 += back0.normalized() * 40.0
+			e.v = want0
+			e.p = _move(e.p, e.v, delta * 4.0, false)
+			continue
 		e.kick_t = maxf(0.0, e.kick_t - delta) if e.id != hold_id else e.kick_t
 		if e.id != hold_id:
 			e.prog = maxf(0.0, float(e.prog) - 0.12 * delta)
@@ -1358,6 +1430,10 @@ func _herd(delta: float, ev: Array) -> void:
 			continue
 		var centre: Vector2 = (sums[e.g] as Vector2) / float(counts[e.g])
 		var threat := Vector2.ZERO
+		# Sleep cycles (2026-12-16): a resting animal notices less and hardly moves.
+		var act: float = Data.activity(str(e.sp), clock) if free else 1.0
+		e["rest"] = act < 0.4 and not bool(e.flee)
+		var awake_k: float = 0.65 if bool(e.rest) else 1.0
 		for wi in wolves.size():
 			var wp: Vector2 = wolves[wi]
 			var d: float = e.p.distance_to(wp)
@@ -1368,7 +1444,9 @@ func _herd(delta: float, ev: Array) -> void:
 				# Creeping inside the distance at which a walking wolf would have been noticed: that is the practice.
 				if wi == 0 and d < float(sp.alert) * 0.55 and hero.v.length() > 20.0:
 					_train("sneak", 1.5 * delta, ev)
-			var reach: float = float(sp.alert) * quiet * (0.7 if weather == "blizzard" else 1.0) * (NIGHT_ALERT if is_night() else 1.0)
+			var reach: float = float(sp.alert) * quiet * (0.7 if weather == "blizzard" else 1.0) * (NIGHT_ALERT if is_night() else 1.0) * awake_k
+			if wild != null and d < reach * 1.6:
+				reach *= wild.alert_k(e.p, wp)
 			if d < reach:
 				threat += (e.p - wp).normalized() * (reach - d)
 		var want := Vector2.ZERO
@@ -1395,10 +1473,18 @@ func _herd(delta: float, ev: Array) -> void:
 			e.flee = false
 			e.stam = minf(e.max_stam, e.stam + ELK_REGEN * delta)
 			e.wander += rng.randf_range(-1.2, 1.2) * delta
-			want = Vector2.RIGHT.rotated(e.wander) * 28.0
+			want = Vector2.RIGHT.rotated(e.wander) * 28.0 * (0.12 if bool(e.get("rest", false)) else 1.0)
 			var back: Vector2 = (e.home as Vector2) - e.p
 			if back.length() > 700.0:
 				want += back.normalized() * 40.0
+		# Boar and musk oxen (2026-12-16) stand their ground while fresh: they turn on a wolf that comes close and charge.
+		if bool(sp.get("fights", false)) and not e.weak and e.stam > e.max_stam * 0.45 and hero.down_t <= 0.0 and e.p.distance_to(hero.p) < 320.0:
+			var to_h: Vector2 = (hero.p as Vector2) - e.p
+			want = to_h.normalized() * float(sp.speed) * SPD_K * 0.75
+			e.stam = maxf(0.0, e.stam - ELK_DRAIN * 0.6 * delta)
+			if to_h.length() < 120.0 and e.kick_t <= 0.0:
+				e.kick_t = 1.7
+				_hurt_hero(float(sp.kick) * 0.8, e.p, ev)
 		e.v = (e.v as Vector2).lerp(want, minf(1.0, delta * 4.0))
 		e.p = _move(e.p, e.v, delta, false)
 	_trails(delta)
@@ -1615,6 +1701,23 @@ func order_marker():
 			return _nearest_of(carcasses, _has_meat)
 		"find":
 			return _nearest_of(finds, _not_got)
+		"denthing":
+			if wild == null:
+				return null
+			if wild.carrying != "":
+				return den
+			var tk: Dictionary = wild.asked()
+			return tk.p if not tk.is_empty() else null
+		"bear":
+			if wild == null:
+				return null
+			var bp2 = null
+			var bd2 := 1e18
+			for b in wild.bears:
+				if str(b.mode) in ["roam", "warn", "charge", "sleep"] and (b.p as Vector2).distance_squared_to(hero.p) < bd2:
+					bd2 = (b.p as Vector2).distance_squared_to(hero.p)
+					bp2 = b.p
+			return bp2
 		"mark":
 			var bp = null
 			var bd := 1e9
@@ -1665,6 +1768,8 @@ func _begin_order(ev: Array) -> void:
 	order_find0 = finds_got()
 	order_berry0 = berries_eaten
 	order_scav0 = scavenged
+	order_thing0 = wild.things_home if wild != null else 0
+	order_bear0 = wild.bears_off if wild != null else 0
 	if str(o.k) == "drink" and terrain != null:
 		order_water = terrain.wet_spot(hero.p)
 		thirst = minf(thirst, 70.0)
@@ -1759,6 +1864,10 @@ func _orders(delta: float, ev: Array) -> void:
 			done = order_t >= float(o.get("secs", 2.5)) or (scavenged > order_scav0 and hunger >= 99.0)
 		"find":
 			done = finds_got() - order_find0 >= int(o.get("n", 1))
+		"denthing":
+			done = wild == null or wild.things_home - order_thing0 >= int(o.get("n", 1)) or wild.asked().is_empty()
+		"bear":
+			done = wild == null or wild.bears_off - order_bear0 >= int(o.get("n", 1))
 		"pass":
 			var rgq: Dictionary = region(str(o.get("region", "")))
 			done = rgq.is_empty() or bool(rgq.open)
@@ -1937,6 +2046,16 @@ func _restock() -> void:
 		bb.n = BERRY_N
 	if not free:
 		return
+	# Rival packs fill up again overnight (2026-12-16): a land once cleared does not stay empty.
+	for rg in mapd.get("rivals", []):
+		var have := 0
+		for r in rivals:
+			if r.alive and (r.home as Vector2).distance_to(rg.at) < 10.0:
+				have += 1
+		if (rg.at as Vector2).distance_to(hero.p) < 2500.0:
+			continue
+		for k in maxi(0, int(rg.n) - have):
+			_spawn_rival(terrain.dry_spot(rg.at), bool(rg.get("boss", false)) and k == 0 and have == 0, "patrol", rg.at)
 	for e in herd:
 		if e.alive:
 			continue
@@ -2160,7 +2279,9 @@ func to_dict() -> Dictionary:
 		"reported": reported, "alpha_yield": alpha_yield, "fog": Marshalls.raw_to_base64(revealed),
 		"north": float(mapd.get("north", 0.0)), "finds": _got_ids(), "meat": carcasses.map(func(c): return float(c.meat)),
 		"berries": berries.map(func(b): return int(b.n)), "berries_eaten": berries_eaten, "scavenged": scavenged,
-		"order_find0": order_find0, "order_berry0": order_berry0, "order_scav0": order_scav0}
+		"order_find0": order_find0, "order_berry0": order_berry0, "order_scav0": order_scav0,
+		"east": float(mapd.get("east", 0.0)), "south": float(mapd.get("south", 0.0)), "fog_w": FOG_W, "fog_h": FOG_H,
+		"wild": wild.to_dict() if wild != null else {}, "order_thing0": order_thing0, "order_bear0": order_bear0}
 
 func _got_ids() -> Array:
 	var out: Array = []
@@ -2206,6 +2327,10 @@ func from_dict(d: Dictionary) -> void:
 	order_find0 = int(d.get("order_find0", 0))
 	order_berry0 = int(d.get("order_berry0", 0))
 	order_scav0 = int(d.get("order_scav0", 0))
+	if wild != null and d.get("wild", {}) is Dictionary:
+		wild.from_dict(d.get("wild", {}))
+	order_thing0 = int(d.get("order_thing0", 0))
+	order_bear0 = int(d.get("order_bear0", 0))
 	fish_caught = int(d.get("fish_caught", 0))
 	var fnd: Array = d.get("found", [])
 	for pl in places:
@@ -2286,3 +2411,20 @@ func from_dict(d: Dictionary) -> void:
 		var raw := Marshalls.base64_to_raw(fog)
 		if raw.size() == FOG_W * FOG_H:
 			revealed = raw
+		else:
+			# A smaller land's fog (2026-12-16: the steppe and Millbrook grew the map right and down): copy it into
+			# the top-left corner (row offset for a save from before the North).
+			var ow: int = int(d.get("fog_w", 0))
+			var oh: int = int(d.get("fog_h", 0))
+			if ow <= 0:
+				var old_w: float = W - float(mapd.get("east", 0.0))
+				ow = int(old_w / TCELL)
+				oh = raw.size() / maxi(1, ow)
+			var dy: int = int(round(off.y / TCELL))
+			if ow * oh == raw.size() and ow <= FOG_W:
+				for y in oh:
+					var ny: int = y + dy
+					if ny < 0 or ny >= FOG_H:
+						continue
+					for x in ow:
+						revealed[ny * FOG_W + x] = raw[y * ow + x]

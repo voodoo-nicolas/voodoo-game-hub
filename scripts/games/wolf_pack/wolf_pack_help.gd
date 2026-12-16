@@ -48,10 +48,18 @@ const TIPS := [
 	"Hungry and alone? Bite beside a red berry bush, eat at an old kill (stand still), or catch small game: rabbits, snow hares in the north, and grouse that burst out of the grass. Bushes and old kills fill again at dawn.",
 	"Old bones, antlers and feathers lie about the land. Walk up to one to keep it; the map counts what you have found.",
 	"North of Howl Point a pass leads into the Snowpeaks. Deep snow slows you off the trail; the Frost Cave is shelter where you mend fast.",
+	"Bears sleep at night and roam by day. One that stands up and huffs is warning you: back off, or fight it with the pack beside you until it gives up.",
+	"Hunters walk Millbrook's road by day. A red line means one is aiming: get behind trees, into the dark or the fog. At night they sleep at their camp.",
+	"Ash asks for things for the den: moss, boughs, straw, wool... Walk over one to pick it up, carry it home. A furnished den mends you faster.",
+	"Fog and rain hide you from prey and people. The wind carries your smell: come at prey with the wind in your face (the arrow under the compass).",
 	"Gamepad: left stick moves, right stick turns the camera, A Bite, B or RT Sprint, X Sense, Y Howl, LB Sneak, View the map, Start pause.",
 ]
-const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played"]
-const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught", "Things found"]
+const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played",
+	"Bears driven off", "Den things", "Lands opened", "Weathers seen"]
+# "Quick missions won" joined this list 2026-12-16: Quick Mission has no Landing line, so its 220 tier points were
+# out of reach; they went to the collectables and dangers below (owner: "adjust them so they add up to 1000").
+const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Quick missions won",
+	"Bears driven off", "Den things", "Lands opened", "Weathers seen"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_prey", "icon": "🦌", "title": "First Catch", "key": "Prey caught", "at": 1, "xp": 5},
@@ -62,10 +70,19 @@ const ACHIEVEMENTS := [
 	{"id": "rank_warden", "icon": "🛡", "title": "Challenger", "key": "Rank", "at": 4, "xp": 10},
 	{"id": "rank_leader", "icon": "👑", "title": "Alpha", "key": "Rank", "at": 5, "xp": 10},
 	{"id": "rank_elder", "icon": "🌕", "title": "Elder", "key": "Rank", "at": 6, "xp": 15},
-	{"id": "borders", "icon": "🚩", "title": "Border Keepers", "key": "Rival wolves driven off", "at": 20, "xp": 5},   # xp 10 until 2026-12-16: 5 went to Keeper of Bones (1000 cap)
+	{"id": "borders", "icon": "🚩", "title": "Border Keepers", "key": "Rival wolves driven off", "at": 20, "xp": 10},   # 5 for a few hours on 2026-12-16, 10 again with the second round
 	# One of Each was at 6 until 2026-12-16 (snow hare and grouse added: 8 kinds)
-	{"id": "one_of_each", "icon": "🐾", "title": "One of Each", "key": "Kinds of prey caught", "at": 8, "xp": 5},
-	{"id": "bone_keeper", "icon": "🦴", "title": "Keeper of Bones", "key": "Things found", "at": 12, "xp": 5},
+	{"id": "one_of_each", "icon": "🐾", "title": "One of Each", "key": "Kinds of prey caught", "at": 8, "xp": 10},   # xp 5 until 2026-12-16 (second round)
+	{"id": "bone_keeper", "icon": "🦴", "title": "Keeper of Bones", "key": "Things found", "at": 12, "xp": 10},   # xp 5 until 2026-12-16 (second round)
+	# The second round (2026-12-16): the steppe, Millbrook, bears, the den's things, the weather.
+	{"id": "every_kind", "icon": "🦬", "title": "Every Kind", "key": "Kinds of prey caught", "at": 11, "xp": 25},
+	{"id": "collector", "icon": "🪶", "title": "Collector", "key": "Things found", "at": 20, "xp": 35},
+	{"id": "bear_chaser", "icon": "🐻", "title": "Bear Chaser", "key": "Bears driven off", "at": 1, "xp": 15},
+	{"id": "bear_wise", "icon": "🏔", "title": "Bear Wise", "key": "Bears driven off", "at": 5, "xp": 25},
+	{"id": "furnisher", "icon": "🌿", "title": "First Furnishing", "key": "Den things", "at": 1, "xp": 10},
+	{"id": "home_den", "icon": "🏡", "title": "Home Sweet Den", "key": "Den things", "at": 8, "xp": 40},
+	{"id": "far_wanderer", "icon": "🧭", "title": "Far Wanderer", "key": "Lands opened", "at": 4, "xp": 35},
+	{"id": "weathered", "icon": "⛈", "title": "Weathered", "key": "Weathers seen", "at": 5, "xp": 20},
 	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 0},   # 5 until 2026-12-14: Quick Mission has no Landing line now; its points went to One of Each (1000 cap)
 ]
 
