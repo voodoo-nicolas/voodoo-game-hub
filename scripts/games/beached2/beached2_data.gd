@@ -171,7 +171,9 @@ const PALMS := {
 	"C": {"pos": Vector2(777, -209), "top": Vector2(748, -979), "choppable": true},     # was y 412: hung over the waterline (owner, 2026-11-19)
 	"D": {"pos": Vector2(964, -66), "top": Vector2(1049, -918), "choppable": true},
 	"E": {"pos": Vector2(250, -363), "top": Vector2(428, -1859), "choppable": true},
-	"F": {"pos": Vector2(-736, -121), "top": Vector2(-750, -1018), "choppable": false}      # a young palm: shake only,
+	# "F": {"pos": Vector2(-736, -121), "top": Vector2(-750, -1018), "choppable": false}      # a young palm: shake only,
+	# owner 2026-12-16: "it shouldnt matter which palm i cut... as long as its not the hammock ones"
+	"F": {"pos": Vector2(-736, -121), "top": Vector2(-750, -1018), "choppable": true}
 }
 ## Where Johnny stands to work a palm.
 const PALM_STAND := {"A": Vector2(-487, -261), "B": Vector2(-255, -261), "C": Vector2(751, -128), "D": Vector2(943, 16),
@@ -208,7 +210,9 @@ const SHORE := {"pos": Vector2(345, 539), "stand": Vector2(345, 454)}
 const CAMP := {
 	"campfire": {"pos": Vector2(129, 275), "stand": Vector2(195, 328)},
 	"frond_bed": {"pos": Vector2(-469, 165), "stand": Vector2(-411, 103)},
-	"hammock": {"pos": Vector2(-372, -396), "stand": Vector2(-372, -311)},
+	# "hammock": {"pos": Vector2(-372, -396), "stand": Vector2(-372, -311)},
+	# she ties it on at palm A, not from the air between the palms (owner 2026-12-16)
+	"hammock": {"pos": Vector2(-372, -396), "stand": Vector2(-487, -261)},
 	# "frond_shelter": {"pos": Vector2(-702, 0), "stand": Vector2(-631, 46)},
 	# moved right off the rocks (owner, 2026-12-07)
 	"frond_shelter": {"pos": Vector2(-617, 0), "stand": Vector2(-546, 46)},
@@ -281,6 +285,8 @@ const ACT := {
 	# minutes are REAL minutes (0.1 = 6 s). Early actions are quick on purpose (owner, 2026-11-09);
 	# energy is per action, scaled down with the time (the old 10-minute hauls cost 10).
 	"haul": {"min": 0.35, "energy": 4.0},
+	"look": {"min": 0.08, "energy": 0.0},      # the opening's "look around" spots (LOOKS)
+	"dismantle": {"min": 0.2, "energy": 1.0},  # take a built thing apart (the frond bed, for the shelter roof)
 	"gather": {"min": 0.2, "energy": 1.5},
 	"shake": {"min": 0.2, "energy": 1.5},
 	"chop": {"min": 6.0, "energy": 6.0},
@@ -401,8 +407,10 @@ const QUEST_HINTS := {
 	"T05": "Make a spark kit, then build a campfire (8 stones, 5 sticks).",
 	"T06": "Salvage the sailcloth, then hang the hammock between palms A and B.",
 	"T07": "Shake a palm for a coconut, then drink it from the 🎒 bag.",
-	"T08": "Make a stone axe, then chop palm C (right of the rocks).",
-	"T09": "Build a frond shelter (25 fronds, 6 sticks, 4 rope).",
+	# "T08": "Make a stone axe, then chop palm C (right of the rocks).",
+	"T08": "Make a stone axe, then chop down a palm (any but A and B: they hold the hammock).",
+	# "T09": "Build a frond shelter (25 fronds, 6 sticks, 4 rope).",
+	"T09": "Build a frond shelter on the crafting stump (20 fronds, 6 sticks, 4 rope, 1 trunk).",
 	"S01": "Bag too full? Weave a palm basket (6 fronds, 1 rope): +18 bag slots while it is in the bag.",
 	"T10": "The sea brings a bottle every morning. Haul it in and open it.",
 	"T11": "Take a power nap in the shade.",
@@ -469,7 +477,9 @@ const LINES := {
 		"¿Alguien tiene protector solar?", "Emilia no nació para esto.", "¡Ay, mi pelo!"],
 	"wake": ["Another day in paradise. Said no one, ever.", "Oh good, you're back. I was talking to the coconut.",
 		"I've decided the sea owes me money."],
-	"day1": ["Day 1. Still here. Shocking."],
+	# "day1": ["Day 1. Still here. Shocking."],
+	# her very first words on a new island (owner 2026-12-16: "first thing she says... doesnt make any sense!")
+	"day1": ["Ugh... where am I? A beach. A wreck. Okay. Okay. Don't panic."],
 	"idle": ["If I stare at the horizon long enough, it'll blink.", "I name this rock Gary.", "Seagull: 1. Me: 0.",
 		"Is that a ship? ...No. Cloud. Always a cloud."],
 	"fire_fail": ["Humanity's first invention. I'm failing humanity's first invention.", "Fire! ...Smoke. It's mostly smoke.",
@@ -590,27 +600,136 @@ const INTRO := [
 	{"key": "slept", "need": 1, "hint": "Go to bed", "long": "Tired? Go to bed: 💤 (or the Y button)."},
 ]
 
-## The guided opening (owner, 2026-11-09): the HUD builds up one part at a time. `show` = the parts that
-## appear when the step starts: a, b, bag, craft, hp, food, water, energy, mood, clock, journal, pause.
-## `reqs` = [stat key, amount]; `card` = a "Got it" card explains the HUD part. `short` is the HUD line
-## (under 5 words); `long` is the journal's fuller text.
+## The opening story (owner 2026-12-16, "a Main mission, and that main mission have parts / steps listed
+## underneath"): MISSIONS are the main missions, TUT their steps in order (each names its `mission`). The HUD
+## shows the current mission with all its steps (done / now / to come); a step with `card` is a "Got it" card
+## about a HUD part, not a task, and is not listed.
+## Step keys: `show` = HUD parts that appear when the step starts (a, b, bag, craft, hp, food, water, energy,
+## mood, clock, journal, pause); `reqs` = [stat key, amount] ("have:<item>" = in the bag now, "looked:<spot>" =
+## a LOOKS spot inspected); `objective` = what glows; `say` = her line when the step starts, `done_say` when it
+## is done; `on` = story events when it starts (storm_brewing, fire_fuel); `crafts` = recipes the 🔨 list
+## offers from this step on (the opening hands them out as they are needed).
+## The old opening (walk / buttons / pebble / bag / pebbles / wood / spark / fire / hp / food / water / energy /
+## mood / clock / journal) and the Day 1 checklist (INTRO) were replaced on 2026-12-16; INTRO still runs for
+## islands started before.
+const MISSIONS := {
+	"wash_up": {"title": "Wash up"},
+	"fire": {"title": "Make a fire"},
+	"bed": {"title": "Make a bed"},
+	"sleep": {"title": "Get some sleep"},
+	"water": {"title": "Find something to drink"},
+	"food": {"title": "Find something to eat"},
+	"rest": {"title": "Sleep better"},
+	"shelter": {"title": "Make a shelter"},
+}
 const TUT := [
-	{"id": "walk", "short": "Learn to walk", "long": "Push the left stick (or WASD) to walk around the beach, or tap the sand. Shift or a double tap runs.", "reqs": [["tut:walk", 1]]},
-	{"id": "buttons", "short": "Learn the buttons", "long": "X uses what is close. A jumps, B crouches. Y opens crafting. Press A, then B.", "reqs": [["tut:ab", 1]], "show": ["a", "b"]},
-	{"id": "pebble", "short": "Pick up a pebble", "long": "Walk to the stones on the left and press X.", "reqs": [["got:stone", 1]], "objective": ["spot:stones"]},
-	{"id": "bag", "short": "Open your inventory", "long": "Tap the backpack, top right.", "reqs": [["tut:bag", 1]], "show": ["bag"]},
-	{"id": "pebbles", "short": "Gather more pebbles", "long": "A campfire needs plenty of stones. Keep picking them up.", "reqs": [["got:stone", 9]], "objective": ["spot:stones"]},
-	{"id": "wood", "short": "Collect wood", "long": "Six sticks from the pile in the middle, and one dry frond from the pile on the right.", "reqs": [["got:stick", 6], ["got:dry_frond", 1]], "objective": ["spot:sticks", "spot:dry_fronds"]},
-	{"id": "spark", "short": "Make a spark kit", "long": "Open the hammer button, top right. Craft a spark kit first.", "reqs": [["made:spark_kit", 1]], "show": ["craft"], "objective": ["craft"]},
-	{"id": "fire", "short": "Build a campfire", "long": "Craft a campfire: 8 stones and 5 sticks.", "reqs": [["ev:structure_built:campfire", 1]], "objective": ["craft"]},
-	{"id": "hp", "short": "Meet your health", "long": "Health. Look after the other bars and it looks after you.", "card": true, "show": ["hp"]},
-	{"id": "food", "short": "Meet your hunger", "long": "Food. Fish, coconuts and cooked meals fill it.", "card": true, "show": ["food"]},
-	{"id": "water", "short": "Meet your thirst", "long": "Water. Coconuts and rain catchers fill it. The sea does not.", "card": true, "show": ["water"]},
-	{"id": "energy", "short": "Meet your energy", "long": "Energy. Work uses it. Sleep in a bed brings it back.", "card": true, "show": ["energy"]},
-	{"id": "mood", "short": "Watch your mood", "long": "Mood. A good mood makes everything a little better.", "card": true, "show": ["mood"]},
-	{"id": "clock", "short": "Check the day", "long": "The day counter. The island runs on real time, even while you are away.", "card": true, "show": ["clock"]},
-	{"id": "journal", "short": "Open your journal", "long": "Tap the notebook, top right. Quests and news live there.", "reqs": [["tut:journal", 1]], "show": ["journal", "pause"]},
+	{"id": "walk", "mission": "wash_up", "short": "Walk around", "long": "Push the left stick (or WASD) to walk, or tap the sand. Shift or a double tap runs.",
+		"reqs": [["tut:walk", 1]], "show": ["a", "b", "bag", "craft", "pause"]},
+	{"id": "buttons", "mission": "wash_up", "short": "Try A and B", "long": "A jumps, B crouches. X uses what is close, Y opens crafting. Press A, then B.",
+		"reqs": [["tut:ab", 1]]},
+	{"id": "crate", "mission": "wash_up", "short": "Open the crate", "long": "Walk to the wrecked crate and press X, or tap it.",
+		"reqs": [["ev:crate_opened", 1]], "objective": ["debris:crate"]},
+	{"id": "bag", "mission": "wash_up", "short": "Look in your bag", "long": "Tap the backpack, top right. Rope, a hook and a knife!",
+		"reqs": [["tut:bag", 1]], "done_say": "Rope, a hook, a knife. Okay. I can work with this."},
+	{"id": "pebbles", "mission": "fire", "short": "Gather pebbles", "long": "Walk to the stones on the left and press X.",
+		"reqs": [["got:stone", 9]], "objective": ["spot:stones"], "say": "First things first: fire. Fire means... civilisation. Sort of.",
+		"crafts": ["spark_kit", "campfire"]},
+	{"id": "sticks", "mission": "fire", "short": "Gather sticks", "long": "Six sticks from the pile by the palms.",
+		"reqs": [["got:stick", 6]], "objective": ["spot:sticks"]},
+	{"id": "dry_frond", "mission": "fire", "short": "Find a dry frond", "long": "One dry frond from the pile on the right: it catches the spark.",
+		"reqs": [["got:dry_frond", 1]], "objective": ["spot:dry_fronds"]},
+	{"id": "spark", "mission": "fire", "short": "Make a spark kit", "long": "Press Y (or the 🔨 button) and make a spark kit.",
+		"reqs": [["made:spark_kit", 1]], "objective": ["craft"]},
+	{"id": "fire", "mission": "fire", "short": "Build a campfire", "long": "Craft a campfire: 8 stones and 5 sticks.",
+		"reqs": [["ev:structure_built:campfire", 1]], "objective": ["craft"]},
+	{"id": "fronds", "mission": "bed", "short": "Gather palm fronds", "long": "Ten fronds from the pile under the palms.",
+		"reqs": [["got:frond", 10]], "objective": ["spot:fronds"], "say": "It'll get dark eventually. I need somewhere to sleep that isn't sand.",
+		"crafts": ["frond_bed"]},
+	{"id": "frond_bed", "mission": "bed", "short": "Make a frond bed", "long": "Press Y (or 🔨) and make a frond bed.",
+		"reqs": [["made:frond_bed", 1]], "objective": ["craft"]},
+	{"id": "sleep_bed", "mission": "sleep", "short": "Sleep on the frond bed", "long": "Tap the bed (or tap her) and choose Sleep. Half an hour.",
+		"reqs": [["ev:woke:frond_bed", 1]], "objective": ["structure:frond_bed"], "say": "So tired. Just a quick lie-down...",
+		"done_say": "Ow. My back. Fronds are NOT a mattress. Worst sleep of my life."},
+	{"id": "water", "mission": "water", "short": "Meet your thirst", "long": "Water. Coconuts and rain catchers fill it. The sea does not.",
+		"card": true, "show": ["water"], "say": "And I'm SO thirsty. My mouth is like sandpaper."},
+	{"id": "look_water", "mission": "water", "short": "Look around for water", "long": "Walk to each arrow. She looks around on her own.",
+		"reqs": [["looked:w_rocks", 1], ["looked:w_jungle", 1], ["looked:w_palm", 1]], "objective": ["look"]},
+	{"id": "shake", "mission": "water", "short": "Shake a palm", "long": "Stand by a palm and press X: shake it for a coconut.",
+		"reqs": [["have:coconut", 1]], "objective": ["palm:E"]},
+	{"id": "drink", "mission": "water", "short": "Drink the coconut", "long": "Open the 🎒 bag and tap the coconut.",
+		"reqs": [["ev:drank:coconut", 1]], "done_say": "Oh, that's GOOD. Coconut water: the sea's apology."},
+	{"id": "food", "mission": "food", "short": "Meet your hunger", "long": "Food. Fish, coconuts and cooked meals fill it.",
+		"card": true, "show": ["food"], "say": "Better! ...But now I'm starving. What is there to eat around here?"},
+	{"id": "look_food", "mission": "food", "short": "Look around for food", "long": "Walk to each arrow. She looks around on her own.",
+		"reqs": [["looked:f_crabs", 1], ["looked:f_weed", 1], ["looked:f_fish", 1]], "objective": ["look"]},
+	{"id": "bamboo", "mission": "food", "short": "Cut some bamboo", "long": "The bamboo clump at the edge of the jungle: press X.",
+		"reqs": [["got:bamboo", 1]], "objective": ["spot:bamboo"], "crafts": ["bamboo_pole", "bamboo_fishing_pole", "cook_fish"]},
+	{"id": "bamboo_pole", "mission": "food", "short": "Split the bamboo", "long": "Press Y (or 🔨) and split the bamboo into poles with the knife.",
+		"reqs": [["ev:crafted:bamboo_pole", 1]], "objective": ["craft"]},
+	{"id": "pole", "mission": "food", "short": "Make a fishing pole", "long": "A bamboo pole, rope and the hook.",
+		"reqs": [["ev:crafted:fishing_pole", 1]], "objective": ["craft"]},
+	{"id": "catch", "mission": "food", "short": "Catch a fish", "long": "Walk to the water's edge under the arrow and press X, or tap the water.",
+		"reqs": [["ev:caught", 1]], "objective": ["shallows"]},
+	{"id": "cook", "mission": "food", "short": "Cook the fish", "long": "Tap the campfire, or press Y (🔨) by the fire: cook the fish.",
+		"reqs": [["ev:crafted:fish_cooked", 1]], "objective": ["structure:campfire"], "on": ["fire_fuel"]},
+	{"id": "eat", "mission": "food", "short": "Eat the fish", "long": "Open the 🎒 bag and tap the cooked fish.",
+		"reqs": [["ev:ate:fish_cooked", 1]], "done_say": "Mmm! Yummy. ...But that bed was NOT comfy."},
+	{"id": "energy", "mission": "rest", "short": "Meet your energy", "long": "Energy. Work uses it. Sleep in a bed brings it back.",
+		"card": true, "show": ["energy"]},
+	{"id": "sailcloth", "mission": "rest", "short": "Salvage the sailcloth", "long": "The torn sailcloth down by the water: press X.",
+		"reqs": [["ev:hauled:sailcloth", 1]], "objective": ["debris:sailcloth"], "say": "That sail by the water... that's a hammock waiting to happen.",
+		"crafts": ["hammock"]},
+	{"id": "hammock", "mission": "rest", "short": "Hang the hammock", "long": "Press Y (or 🔨): hang the hammock between the two palms.",
+		"reqs": [["ev:structure_built:hammock", 1]], "objective": ["craft"]},
+	{"id": "sleep_hammock", "mission": "rest", "short": "Sleep in the hammock", "long": "Tap the hammock (or tap her) and choose Sleep. Four hours.",
+		"reqs": [["ev:woke:hammock", 1]], "objective": ["structure:hammock"],
+		"done_say": "Now THAT is sleep. I feel like a whole new castaway."},
+	{"id": "hp", "mission": "rest", "short": "Meet your health", "long": "Health. Look after the other bars and it looks after you.", "card": true, "show": ["hp"]},
+	{"id": "mood", "mission": "rest", "short": "Watch your mood", "long": "Mood. A good mood makes everything a little better.", "card": true, "show": ["mood"]},
+	{"id": "clock", "mission": "rest", "short": "Check the day", "long": "The day counter. The island runs on real time, even while you are away.", "card": true, "show": ["clock"]},
+	{"id": "journal", "mission": "rest", "short": "Open your journal", "long": "Tap the notebook, top right. Missions and news live there.",
+		"reqs": [["tut:journal", 1]], "show": ["journal"]},
+	{"id": "supplies", "mission": "shelter", "short": "Grab pebbles and a stick", "long": "Two pebbles and a stick: for the axe and the crafting stump.",
+		"reqs": [["have:stone", 2], ["have:stick", 1]], "objective": ["spot:stones", "spot:sticks"], "on": ["storm_brewing"],
+		"say": "Look at those clouds... A storm is coming! This hammock won't do.", "crafts": ["stone_axe", "crafting_stump", "frond_shelter"]},
+	{"id": "axe", "mission": "shelter", "short": "Make a stone axe", "long": "Press Y (or 🔨): a stone, a stick and rope.",
+		"reqs": [["ev:crafted:stone_axe", 1]], "objective": ["craft"]},
+	{"id": "chop", "mission": "shelter", "short": "Chop down a palm", "long": "Any palm but the two holding the hammock: stand by it and press X.",
+		"reqs": [["ev:tree_felled", 1]], "objective": ["chop"]},
+	{"id": "stump", "mission": "shelter", "short": "Build a crafting stump", "long": "Press Y (or 🔨): a trunk and a stone. The shelter is made on it.",
+		"reqs": [["ev:structure_built:crafting_stump", 1]], "objective": ["craft"]},
+	{"id": "take_bed", "mission": "shelter", "short": "Take the frond bed apart", "long": "Tap the frond bed and take it apart: its fronds go into the roof.",
+		"reqs": [["ev:dismantled:frond_bed", 1]], "objective": ["structure:frond_bed"]},
+	{"id": "roof", "mission": "shelter", "short": "Gather fronds and sticks", "long": "The roof needs 20 fronds and 6 sticks.",
+		"reqs": [["have:frond", 20], ["have:stick", 6]], "objective": ["spot:fronds", "spot:sticks"]},
+	{"id": "build", "mission": "shelter", "short": "Build the frond shelter", "long": "Press Y (or 🔨): the shelter takes an hour. The storm is holding off. Just.",
+		"reqs": [["ev:structure_built:frond_shelter", 1]], "objective": ["craft"]},
+	{"id": "sleep_storm", "mission": "shelter", "short": "Sleep through the storm", "long": "Tap the shelter (or tap her) and choose Sleep. Six hours, warm and dry.",
+		"reqs": [["ev:woke:frond_shelter", 1]], "objective": ["structure:frond_shelter"],
+		"on": ["storm"], "say": "Just in time! Let it blow.", "done_say": "Still standing. The shelter AND me."},
 ]
+## The opening's sleeps (owner 2026-12-16: "palm fronds... 30min? she slept bad! then the hammock, 4 hours.
+## shelter...6"): hours per bed while the opening runs.
+const OPENING_SLEEP_H := {"frond_bed": 0.5, "hammock": 4.0, "frond_shelter": 6.0}
+## The old quests the opening covers: marked done (rewards, no journal lines) when it ends; the story goes on with S01.
+const OPENING_COVERS := ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T13"]
+## Places she inspects while looking for water / food (island units): pos = where the arrow is, stand = where she
+## looks from, line = what she says. Walking up to one (or X / a tap) starts the look.
+const LOOKS := {
+	"w_rocks": {"pos": Vector2(-955, -310), "stand": Vector2(-905, -255), "line": "A puddle in the rocks. ...Salt water. Nope."},
+	"w_jungle": {"pos": Vector2(-150, -340), "stand": Vector2(-150, -255), "line": "A stream bed. Dry as a bone. Of course."},
+	"w_palm": {"pos": Vector2(300, -330), "stand": Vector2(290, -250), "line": "Coconuts! Way up there. There's water in those!"},
+	"f_crabs": {"pos": Vector2(500, 430), "stand": Vector2(460, 400), "line": "Crabs! ...Fast. And pinchy. Not today."},
+	"f_weed": {"pos": Vector2(40, 560), "stand": Vector2(40, 490), "line": "Seaweed. I'm not THAT hungry. Yet."},
+	"f_fish": {"pos": Vector2(-440, 610), "stand": Vector2(-440, 520), "line": "Fish! Right there in the shallows. ...I need a fishing pole."},
+}
+## The order she visits them in (the arrow shows the next one only).
+const LOOK_ORDER := ["w_rocks", "w_jungle", "w_palm", "f_crabs", "f_weed", "f_fish"]
+## Storm in the opening: windy and cloudy from the shelter mission until the shelter stands, then a storm
+## while she sleeps (hours).
+const OPENING_STORM_H := 6.5
+## Built things that can be taken apart (their recipe's materials come back).
+const DISMANTLE := ["frond_bed"]
 
 ## HUD quest lines (under 5 words); the journal keeps the full QUEST_HINTS text.
 const QUEST_SHORT := {

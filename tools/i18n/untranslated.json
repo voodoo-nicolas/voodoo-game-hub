@@ -126,6 +126,10 @@
  "#a9b8ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
+ "#bell": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
  "#bfe9ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
@@ -136,7 +140,15 @@
  "#c06cff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
+ "#cabinet": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
  "#cage": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#candle": [
   "scripts\\games\\beached2\\beached2_models.gd",
   "scripts\\games\\beached2\\beached2_world.gd"
  ],
@@ -240,7 +252,15 @@
  "#rod": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "#sheet": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
  "#shell": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#slingshot": [
   "scripts\\games\\beached2\\beached2_models.gd",
   "scripts\\games\\beached2\\beached2_world.gd"
  ],
@@ -282,6 +302,9 @@
  ],
  "'%s' is unreachable from the starters": [
   "scripts\\games\\creation\\creation_engine.gd"
+ ],
+ "(make it windy/cloudy) looks like a storm is coming!": [
+  "scripts\\games\\beached2\\beached2_engine.gd"
  ],
  ") % _clock_text() + ": [
   "scripts\\games\\color_sort\\color_sort_game.gd"
@@ -731,6 +754,7 @@
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Casual2_Male": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd",
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Casual3_Female": [
@@ -771,6 +795,9 @@
  "Cien días": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Cine en casa": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Club del amanecer": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -861,6 +888,12 @@
  ],
  "Cover": [
   "scripts\\games\\guess_person\\guess_person_menu.gd"
+ ],
+ "Cowboy_Female": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd"
+ ],
+ "Cowboy_Male": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd"
  ],
  "Cpu": [
   "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
@@ -1132,6 +1165,9 @@
  "Fist": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "Fist.R": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+ ],
  "Fixing_Kneeling": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -1347,6 +1383,18 @@
   "scripts\\games\\wilson\\wilson_projects.gd",
   "scripts\\games\\beached2\\beached2_projects.gd"
  ],
+ "GP09": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
+ "GP10": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
+ "GP11": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
+ "GP12": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
  "GP13": [
   "scripts\\games\\wilson\\wilson_projects.gd",
   "scripts\\games\\beached2\\beached2_projects.gd"
@@ -1374,6 +1422,9 @@
  ],
  "Game speed: x%s": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
+ ],
+ "Gaviota Exprés": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GeometryInstance3D": [
   "scripts\\games\\star_runner\\star_runner_world.gd",
@@ -2118,6 +2169,9 @@
   "scripts\\games\\the_runner\\the_runner_carousel.gd",
   "scripts\\games\\death\\death_carousel.gd"
  ],
+ "Recreativa de playa": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
  ],
@@ -2156,6 +2210,7 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Moss_%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Moss_1": [
@@ -2168,6 +2223,7 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_1": [
@@ -2290,6 +2346,7 @@
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Skin": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Sleeping_Idle": [
@@ -2427,6 +2484,9 @@
  ],
  "Thumb": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Tirachinas de botellas": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Tom": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -2632,11 +2692,22 @@
  "Wolf": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Wolf Cub and the Fireflies": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
+ ],
  "WoodLog_Moss": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "WoodLog_Snow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Worker_Female": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd"
+ ],
+ "Worker_Male": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd"
  ],
  "Yan": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -2778,8 +2849,14 @@
  "bbbbbbbbbbbbbbbbbbbbbddddAAAAAAAAAAbbbbbbbbbbbbbbbbbbbbbbbbgggbbbbbbbbbbbbblllll": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "bear%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "before:%d": [
   "scripts\\games\\ink_ninja\\cutscene.gd"
+ ],
+ "berry%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
  "big spots": [
   "scripts\\games\\bug_chain\\bug_chain_art.gd"
@@ -2837,6 +2914,12 @@
  ],
  "cliff_%s_r": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
+ ],
+ "crops_cornStageD": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+ ],
+ "crops_wheatStageB": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
  ],
  "d:<dance>": [
   "scripts\\games\\ancient_assassins\\aa_character.gd"
@@ -2941,6 +3024,9 @@
  "fast, lively": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
+ "feather%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "fffffffccccccccccbbBBCCCCCibbiiibiiibbbqqfffffffffffffffffffffffffffffffffffffff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -2989,6 +3075,9 @@
  "foedrown:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
  ],
+ "folk:%d:%s": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+ ],
  "for($i=0;$i -lt 60;$i++){try{Copy-Item -LiteralPath $p -Destination ($p+'.bak') -Force -ErrorAction Stop;": [
   "scripts\\common\\pc_updater.gd"
  ],
@@ -2996,8 +3085,7 @@
   "scripts\\games\\creation\\creation_engine.gd"
  ],
  "get the day started": [
-  "scripts\\games\\wilson\\wilson_engine.gd",
-  "scripts\\games\\beached2\\beached2_engine.gd"
+  "scripts\\games\\wilson\\wilson_engine.gd"
  ],
  "ggccccccccggggg...gggggg.......ccccAAAAAAiiiiiiiiiiccccc.......ggggggg..gggggggg": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -3189,6 +3277,9 @@
  "job_%s_": [
   "scripts\\games\\wilson\\wilson_castaway.gd"
  ],
+ "kill%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkeeeeeeccccccccccceeee...aaaaaakkcccceekkkkkkkkkkAA..": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -3325,6 +3416,12 @@
  "llllllllpttttttssooooooovvoooootooooAtppppttsstttppllllllpptttssttpplllllllllppt": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "log_stackLarge": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+ ],
+ "look around": [
+  "scripts\\games\\beached2\\beached2_data.gd"
+ ],
  "lvl%d": [
   "scripts\\games\\color_sort\\color_sort_game.gd",
   "scripts\\games\\color_sort\\color_sort_menu.gd"
@@ -3408,6 +3505,9 @@
  "oooollllkkkmmmeeeeeeeeeeeeeemmmmmmkkllliiiddddaaaassuqqqqqqssnBBaabddddffcjiiokk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "open the crate - shes pushing": [
+  "scripts\\games\\beached2\\beached2_game.gd"
+ ],
  "palm:A": [
   "scripts\\games\\wilson\\wilson_game.gd",
   "scripts\\games\\beached2\\beached2_game.gd"
@@ -3417,8 +3517,10 @@
   "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "palm:C": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
+  "scripts\\games\\wilson\\wilson_game.gd"
+ ],
+ "palm:E": [
+  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "pinch to zoom": [
   "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
@@ -3939,6 +4041,12 @@
  ],
  "tarot-day-%d": [
   "scripts\\games\\tarot\\tarot_engine.gd"
+ ],
+ "tent_detailedOpen": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+ ],
+ "tent_smallClosed": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
  ],
  "the bonfire won't build": [
   "scripts\\games\\wilson\\wilson_data.gd",

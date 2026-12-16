@@ -276,7 +276,7 @@ func test_queue_offline() -> void:
 	# closed the app: 1 hour later everything is done, by timestamp
 	e.advance(t0 + 3600.0, false)
 	ok(e.queue.is_empty(), "offline: queue processed")
-	ok(e.count("rope") == 6 and e.count("hook") == 1 and e.count("knife") == 1, "crate loot")
+	ok(e.count("rope") == 10 and e.count("hook") == 1 and e.count("knife") == 1, "crate loot")
 	ok(e.count("plank") == 6 and e.count("nail") == 18, "planks loot")
 	ok(e.count("barrel") == 1, "other debris loot")
 	ok(e.debris.size() == 2, "three debris gone, oar and sailcloth left")
@@ -331,7 +331,7 @@ func test_tutorial() -> void:
 	ok(e.quest == "T02", "T01 done by tapping Johnny")
 	act("haul", "crate")
 	ok(e.quest == "T03", "T02 done (crate)")
-	ok(e.count("rope") == 6, "T02 loot not given twice (rope 6, got %d)" % e.count("rope"))
+	ok(e.count("rope") == 10, "T02 loot not given twice (rope 10, got %d)" % e.count("rope"))
 	act("haul", "barrel")
 	ok(e.capacity() == 36, "barrel in the bag: 16 + 20 slots")
 	act("gather", "sticks")
@@ -379,6 +379,8 @@ func test_tutorial() -> void:
 	for i in 8:
 		act("gather", "fronds")
 	act("gather", "sticks")
+	act("gather", "stones")
+	act("craft", "crafting_stump")      # the shelter is made on the stump (2026-12-16)
 	act("craft", "frond_shelter")
 	ok(e.quest == "S01", "T09 done: the basket quest is next")
 	e.add("frond", 6)
@@ -394,7 +396,6 @@ func test_tutorial() -> void:
 	ok(e.quest == "T11", "T10 done")
 	act("nap")
 	ok(e.quest == "T12", "T11 done")
-	act("craft", "crafting_stump")
 	act("tally")
 	ok(e.quest == "T13" and e.quests_done.size() == 13, "T12 done: the story goes on with T13 (%d)" % e.quests_done.size())
 	ok("tally_marks" in e.decor, "tally decor")
@@ -1038,6 +1039,7 @@ func test_m10_ux() -> void:
 	ok(not "tent" in ids and not "frond_shelter" in ids and not "canopy" in ids, "tier 2 stays hidden at first (the tree)")
 	e.add("frond", 10)
 	e.add("rope", 4)
+	e.add("trunk", 1)      # the shelter takes a trunk since 2026-12-16
 	e.stats["made:spark_kit"] = 1
 	e.stats["made:rope_fiber"] = 1
 	ids = []
@@ -1187,63 +1189,129 @@ func test_m12_discovery() -> void:
 # ---------------------------------------------------------------- guided opening (HUD builds up step by step)
 
 func test_guided_opening() -> void:
+	# the opening story (owner 2026-12-16): main missions with steps, end to end
 	var e = Engine_.new()
 	e.reset(at(2026, 6, 21, 6, 30), 0, "south", 7)
 	ok(e.tut == -1 and e.tut_reached("craft"), "off by default: everything is visible (old saves, tests)")
-	e.tut = 0
-	ok(not e.tut_reached("a") and not e.tut_reached("bag") and not e.tut_reached("hp"), "step 1: only the stick")
-	ok(str(e.tut_step().id) == "walk", "first quest: walk")
+	e.weather_auto = true
+	e.slot_count = 60
+	e.start_opening()
+	tut = e
+	_fill()
+	ok(e.tut == 0 and e.quest == "", "opening on, the old quest chain waits")
+	ok(e.tut_reached("a") and e.tut_reached("b") and e.tut_reached("bag") and e.tut_reached("craft"), "A B X Y from the start")
+	ok(not e.tut_reached("water") and not e.tut_reached("food") and not e.tut_reached("energy"), "the bars come later")
+	var m: Dictionary = e.mission()
+	ok(str(m.title) == "Wash up" and m.steps.size() == 4 and str(m.steps[0].state) == "now", "mission 1 with its 4 steps")
+	ok(e.craft_visible_list().is_empty(), "nothing to craft on an empty beach")
 	e.tut_event("walk")
-	ok(e.tut_reached("a") and e.tut_reached("b") and not e.tut_reached("bag"), "step 2: A and B appear")
 	e.tut_event("ab")
-	ok(str(e.tut_step().id) == "pebble", "third quest: a pebble")
-	e.slot_count = 40
-	e.enqueue("gather", "stones")
-	e.advance(e.t + 14.0, false)
-	ok(str(e.tut_step().id) == "bag" and e.tut_reached("bag") and not e.tut_reached("craft"), "pebble done: the bag button appears")
+	ok(str(e.tut_step().id) == "crate", "then: open the crate")
+	act("haul", "crate")
+	ok(e.count("rope") == 10, "the crate holds 10 rope (hammock 4, pole 1, axe 1, shelter 4)")
 	e.tut_event("bag")
-	for i in 4:
-		e.enqueue("gather", "stones")
-		e.advance(e.t + 14.0, false)
-	ok(str(e.tut_step().id) == "wood", "nine pebbles: collect wood (%s)" % str(e.tut_step().get("id")))
+	ok(str(e.mission().title) == "Make a fire" and str(e.tut_step().id) == "pebbles", "mission 2: a fire")
+	ok(e.mission().steps[0].need == 9, "nine pebbles (8 for the fire, 1 for the spark kit)")
 	for i in 3:
-		e.enqueue("gather", "sticks")
-		e.advance(e.t + 14.0, false)
+		act("gather", "stones")
 	for i in 2:
-		e.enqueue("gather", "sticks")
-		e.advance(e.t + 14.0, false)
-	e.enqueue("gather", "dry_fronds")
-	e.advance(e.t + 14.0, false)
-	ok(str(e.tut_step().id) == "spark" and e.tut_reached("craft"), "wood done: the craft button appears")
-	e.add("stone", 12)
-	e.add("stick", 6)
-	e.add("dry_frond", 2)
-	e.fire_fails = 99
-	for i in 6:
-		if int(e.stats.get("made:spark_kit", 0)) == 0:
-			e.enqueue("craft", "spark_kit")
-			e.advance(e.t + 600.0, false)
-	ok(int(e.stats.get("made:spark_kit", 0)) > 0, "spark kit made")
-	ok(str(e.tut_step().id) == "fire", "next: the campfire")
-	e.enqueue("craft", "campfire")
-	e.advance(e.t + 1200.0, false)
-	ok(e.structures.has("campfire") and str(e.tut_step().id) == "hp", "campfire built: the health bar is introduced")
-	ok(e.tut_reached("hp") and not e.tut_reached("food"), "only health shows so far")
+		act("gather", "sticks")
+	act("gather", "dry_fronds")
+	ok(str(e.tut_step().id) == "spark", "spark kit next (%s)" % str(e.tut_step().get("id")))
+	var vis: Array = e.craft_visible_list().map(func(r): return str(r.id))
+	ok("spark_kit" in vis and not "fishing_pole" in vis, "only the fire's recipes are offered (%s)" % str(vis))
+	act("craft", "spark_kit")
+	act("craft", "campfire")
+	ok(str(e.mission().title) == "Make a bed", "mission 3: a bed")
+	for i in 3:
+		act("gather", "fronds")
+	act("craft", "frond_bed")
+	ok(str(e.tut_step().id) == "sleep_bed", "mission 4: sleep")
+	near(e.sleep_hours_for("frond_bed"), 0.5, 1e-6, "the frond bed: half an hour")
+	var t0: float = e.t
+	act("sleep", "frond_bed")
+	ok(e.t - t0 < 3600.0 + 1.0 and int(e.stats.get("ev:woke:frond_bed", 0)) == 1, "woke after the short sleep")
+	ok(str(e.tut_step().id) == "water" and e.tut_reached("water") and not e.tut_reached("food"), "thirst: its bar now")
 	e.tut_ack()
-	ok(str(e.tut_step().id) == "food", "Got it: next bar")
-	for id in ["food", "water", "energy", "mood", "clock"]:
+	ok(e.next_look() == "w_rocks", "look around: the rocks first")
+	for lk in ["w_rocks", "w_jungle", "w_palm"]:
+		act("look", lk)
+	ok(str(e.tut_step().id) == "shake", "found the coconuts: shake a palm")
+	act("shake", "E")
+	e.consume("coconut")
+	ok(str(e.mission().title) == "Find something to eat" and e.tut_reached("food"), "drank: now hungry")
+	e.tut_ack()
+	for lk in ["f_crabs", "f_weed", "f_fish"]:
+		act("look", lk)
+	act("gather", "bamboo")
+	act("craft", "bamboo_pole")
+	act("craft", "bamboo_fishing_pole")
+	ok(str(e.tut_step().id) == "catch", "a pole: go fishing (%s)" % str(e.tut_step().get("id")))
+	act("fish")
+	ok(str(e.tut_step().id) == "cook" and e.fire_lit(), "caught one; the fire still burns for it")
+	act("craft", "cook_fish")
+	e.consume("fish_cooked")
+	ok(str(e.mission().title) == "Sleep better" and e.tut_reached("energy"), "fed: now the bad bed")
+	e.tut_ack()
+	act("haul", "sailcloth")
+	act("craft", "hammock")
+	near(e.sleep_hours_for("hammock"), 4.0, 1e-6, "the hammock: four hours")
+	act("sleep", "hammock")
+	ok(e.has_buff("rested"), "woke rested after the hammock")
+	for i in 3:
 		e.tut_ack()
-	ok(str(e.tut_step().id) == "journal" and e.tut_reached("pause"), "tour done: the journal")
+	ok(str(e.tut_step().id) == "journal", "then the journal")
 	e.tut_event("journal")
-	ok(e.tut == -1 and e.quest == "T02", "opening over: T01 done, T02 next (%s)" % e.quest)
-	# the campfire was built during the opening: T05 completes the moment T04 does
-	e.quest = "T04"
-	e.bump("noop")
-	e._complete(D.quest("T04"), "caught", {})
-	ok(e.quest == "T06" and "T05" in e.quests_done, "T05 was already met by the opening (%s)" % e.quest)
+	ok(str(e.mission().title) == "Make a shelter" and e.weather == "wind", "storm brewing: windy (%s)" % e.weather)
+	ok(e.tut_reached("hp") and e.tut_reached("clock"), "every HUD part shows now")
+	act("gather", "stones")
+	act("gather", "sticks")
+	act("craft", "stone_axe")
+	ok(e.enqueue("chop", "A") != "", "the hammock palms stay")
+	act("chop", "F")
+	ok(str(e.tut_step().id) == "stump", "any other palm will do (F, the young one)")
+	act("craft", "crafting_stump")
+	ok(e.enqueue("dismantle", "frond_bed") == "", "the frond bed can be taken apart")
+	_play()
+	ok(not e.structures.has("frond_bed") and e.count("frond") >= 10, "its fronds came back")
+	ok(e.weather == "wind", "the storm holds off while the shelter goes up")
+	while str(e.tut_step().id) == "roof":
+		act("gather", "fronds" if e.count("frond") < 20 else "sticks")
+	near(e.duration_of("craft", "frond_shelter"), 3600.0, 0.5, "the shelter takes an hour")
+	act("craft", "frond_shelter")
+	ok(str(e.tut_step().id) == "sleep_storm" and e.weather == "storm", "shelter up: the storm hits (%s)" % e.weather)
+	near(e.sleep_hours_for("frond_shelter"), 6.0, 1e-6, "the shelter: six hours")
+	act("sleep", "frond_shelter")
+	ok(e.tut == -1 and e.quest == "S01", "opening over: the basket quest is next (%s)" % e.quest)
+	for id in D.OPENING_COVERS:
+		ok(id in e.quests_done, "covered quest %s counted" % id)
+	ok(e.craft_block("coconut_bowl") != "Not known yet.", "the coconut bowl recipe was handed out")
+	ok(e.intro_step().is_empty() or e.flags.get("intro_all", false), "no Day 1 checklist after the opening")
+	e.advance(e.t + 12.0 * 3600.0, true)
+	ok(e.weather != "storm" or e.weather_at(e.t) == "storm", "the story storm passes")
 	var d: Dictionary = e.to_dict()
 	var e2 = Engine_.new()
-	ok(e2.from_dict(d) and e2.tut == -1, "tut round trip")
+	ok(e2.from_dict(d) and e2.tut == -1 and e2.quest == "S01", "round trip")
+	# a save in the middle of the opening keeps its place
+	var e3 = Engine_.new()
+	e3.reset(at(2026, 6, 21, 6, 30), 0, "south", 7)
+	e3.start_opening()
+	e3.tut_event("walk")
+	var e4 = Engine_.new()
+	ok(e4.from_dict(e3.to_dict()) and e4.tut == 1 and e4.quest == "", "mid-opening round trip")
+	# every step's text and every look spot
+	for st in D.TUT:
+		ok(D.MISSIONS.has(str(st.mission)), "step %s has a mission" % st.id)
+	for lk in D.LOOK_ORDER:
+		ok(D.LOOKS.has(lk), "look spot %s" % lk)
+
+## Plays until the queue and any sleep are done.
+func _play() -> void:
+	var guard := 0
+	while (not tut.queue.is_empty() or not tut.sleep.is_empty()) and guard < 50:
+		guard += 1
+		tut.advance(tut.t + 600.0, true)
+		_fill()
 
 # ================================================================ 2026-11-09: review round (new items, quests, fixes)
 
