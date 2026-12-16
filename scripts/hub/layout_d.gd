@@ -559,7 +559,7 @@ func _on_rail_pressed(key: String) -> void:
 ## After a (re)build: a docked rail stays put; an undocked one starts away, above the games.
 func _place_rail() -> void:
 	_edge_drag = false
-	# The glowing, pulsing edge line + ripples toward the centre (edge_hint.gd), while away.
+	# The glowing, pulsing edge line + sparks out of the edge (edge_hint.gd), while away.
 	# _rail_handle = Panel.new()   (2026-11-21 v0.43.1: a plain 4 x 48 dp accent tab)
 	var hint = EdgeHint.new()
 	hint.u = u
@@ -581,10 +581,19 @@ func _place_rail() -> void:
 		if _rail_open:
 			_rail_idle.start(RAIL_IDLE)
 
+## The edge hint fades out when the menu comes out and back in when it goes (owner 2026-12-15).
+func _hint(on: bool) -> void:
+	if _rail_handle == null or not is_instance_valid(_rail_handle):
+		return
+	if _rail_handle.has_method("fade_to"):
+		_rail_handle.fade_to(on)
+	else:
+		_rail_handle.visible = on
+
 func _set_rail_x(x: float) -> void:
 	_rail.position.x = x
 	_rail.visible = x > -rail_w + 0.5
-	_rail_handle.visible = not _rail_docked and x <= -rail_w + 0.5
+	_hint(not _rail_docked and x <= -rail_w + 0.5)
 	_fit_header()
 
 ## The view's title (a category's name, "N games") moves right while the rail is out over the
@@ -606,7 +615,7 @@ func _slide_rail(to_x: float, done: Callable = Callable()) -> void:
 	if _rail_tween != null and _rail_tween.is_valid():
 		_rail_tween.kill()
 	_rail.visible = true
-	_rail_handle.visible = false
+	_hint(false)
 	if Settings.reduce_motion:
 		_set_rail_x(to_x)
 		if done.is_valid():
@@ -724,7 +733,7 @@ func _input(e: InputEvent) -> void:
 			if _rail_tween != null and _rail_tween.is_valid():
 				_rail_tween.kill()
 			_rail.visible = true
-			_rail_handle.visible = false
+			_hint(false)
 			_rail.position.x = clampf(-rail_w + dx, -rail_w, 0.0)   # the rail follows the finger
 			_fit_header()
 		elif e.button_mask == 0 and not _rail_open and edge_x <= dp(4) and not touch:
@@ -996,10 +1005,16 @@ func _row_games(key: String, limit: int) -> Array:
 		"favs":
 			out = _favorites()
 	if key.begins_with("cat:"):
-		out = Catalog.games_in(key.trim_prefix("cat:")).filter(_listed)   # the grid's order
+		out = Catalog.games_in(key.trim_prefix("cat:")).filter(_listed_in_cat)   # the grid's order
 	return out.slice(0, limit)
 
+## Listed in Home rows, the banner, Favorites, search: never a game in development (owner rule
+## 2026-12-14, STANDARDS §2: those show only in their own In development view).
 func _listed(g: Dictionary) -> bool:
+	return _listed_in_cat(g) and not Catalog.is_dev(g)
+
+## Listed in a category's own view (In development lists its games here).
+func _listed_in_cat(g: Dictionary) -> bool:
 	return not g.is_empty() and str(g.get("id", "")) != "" and not Catalog.is_archived(str(g.id))
 
 ## Visible tiles in a row by device: phone portrait 3, tablet portrait 5, else 6-8 across the
@@ -1288,10 +1303,10 @@ func _grid(games: Array, empty_text: String) -> Control:
 func _empty_trash() -> void:
 	var t0 := Time.get_ticks_usec()
 	while not _trash.is_empty() and Time.get_ticks_usec() - t0 < TRASH_BUDGET_USEC:
-		var node: Node = _trash[0]
-		if not is_instance_valid(node):
+		if not is_instance_valid(_trash[0]):   # checked before the typed var: assigning a freed node errors
 			_trash.pop_front()
 			continue
+		var node: Node = _trash[0]
 		var tile := _first_tile(node)
 		if tile != null:
 			tile.free()   # hidden and disabled: safe to free here, outside any signal
@@ -1668,6 +1683,8 @@ static func search(text: String, chips: Dictionary) -> Array:
 	var words := text.strip_edges().to_lower().split(" ", false)
 	var out: Array = []
 	for g in Catalog.all_games():
+		if Catalog.is_dev(g):
+			continue   # games in development show only in their own category (STANDARDS §2)
 		var tags: Array = g.get("tags", [])
 		if chips.has("multiplayer") and not tags.has("multiplayer"):
 			continue

@@ -22,6 +22,9 @@ const COLOR_SELECTED := Color(0.1, 0.25, 0.45)
 const COLOR_INK := Color(0.93, 0.97, 1.0)
 const COLOR_BAD := Color("ff4f6a")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/kakuro/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-15 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"place": "impact/generic_light"}
 const SAVE_PATH := "user://kakuro_save.json"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
@@ -139,6 +142,8 @@ func _pad_button(text: String, v: int) -> Button:
 	b.add_theme_font_size_override("font_size", 34)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(_on_number.bind(v))
+	if v > 0:
+		b.set_meta("sfx", "")  # the game plays its own recorded tap
 	return b
 
 func _cycle_size() -> void:
@@ -160,6 +165,8 @@ func _on_number(v: int) -> void:
 		return
 	engine.values[selected] = v
 	board.queue_redraw()
+	if v > 0:
+		_sfx("place")
 	if engine.is_solved():
 		SaveUtil.delete(SAVE_PATH)
 		var secs := 0.0
@@ -175,6 +182,14 @@ func _on_number(v: int) -> void:
 			if record:
 				win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
 		win_dialog.visible = true
+
+func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
+	var s = get_node_or_null("/root/Sfx")
+	if s:
+		s.play(sound)
 
 ## A keyboard works too: 1-9 / numpad enter a digit, Backspace / Delete / 0
 ## erase, arrows move the selection.
@@ -319,7 +334,8 @@ const TITLE_FOR_HOME := preload("res://scripts/games/kakuro/kakuro_help.gd").TIT
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S4 Monument, own title font + colours.
-		"landing": "monument",
+		"landing": "holo",  # S13 Holo Panel (2026-12-15 audit): was "monument", the same as Peg Solitaire
+		"menu_color": Color("3cd8ff"),
 		"landing_style": MenuStyles,
 		"title_font": "res://games/kakuro/title.ttf",
 		"title_colors": [Color("ff5a3c"), Color("ffffff"), Color("ffd23c")],

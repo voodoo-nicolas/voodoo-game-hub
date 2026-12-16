@@ -15,3 +15,7 @@ art_inbox/
 
 # Gradle build template for the Play AAB (extracted from the export templates)
 android/
+
+# Beached 2: the owner's Mixamo clips (Adobe: they ship inside the game, never as files in a public repo)
+games/beached2/_mixsrc/
+games/beached2/models/mix/mixamo.res

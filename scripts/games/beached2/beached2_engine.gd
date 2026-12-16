@@ -486,6 +486,45 @@ func _project_done(p: Dictionary) -> void:
 	elif p.key == "shrine":
 		log_entry("The shrine hums. The shore feels a little friendlier.")
 
+## [chance a thrown bottle brings a reply, most replies waiting at once]: better with the Bottle Slingshot,
+## certain with the Seagull Express (2026-12-16).
+func bottle_reply_odds() -> Array:
+	if structures.has("seagull_post"):
+		return [1.0, D.GULL_REPLY_MAX]
+	if structures.has("slingshot"):
+		return [D.SLING_REPLY_CHANCE, D.SLING_REPLY_MAX]
+	return [D.BOTTLE_REPLY_CHANCE, D.BOTTLE_REPLY_MAX]
+
+## A round of Crab Whack on the Beach Arcade ended. Returns true on a new best.
+func arcade_played(score: int) -> bool:
+	bump("arcade_games")
+	var best := int(stats.get("arcade_best", 0)) < score
+	if best:
+		stats["arcade_best"] = score
+	_fun_lift("arcade_fun")
+	if best and score > 0:
+		log_entry("New Crab Whack record: %d crabs. The crabs have filed a complaint.", [score])
+	return best
+
+## Tonight's film at the Home Cinema: {"title", "note"}, or {} when no bottle note has been read yet.
+func watch_film() -> Dictionary:
+	var n := int(shore.get("bottles", 0))
+	if n <= 0:
+		return {}
+	var i := int(stats.get("films", 0))
+	bump("films")
+	_fun_lift("film_fun")
+	var title: String = Projects.FILM_TITLES[i % Projects.FILM_TITLES.size()]
+	var note: String = D.BOTTLE_NOTES[(i % n) % D.BOTTLE_NOTES.size()]
+	log_entry("Watched a shadow-puppet film: %s.", ["#" + title])
+	return {"title": title, "note": note}
+
+## A mood lift for a game or a film, at most once an hour each.
+func _fun_lift(flag: String) -> void:
+	if t - float(flags.get(flag, 0.0)) > 3600.0:
+		flags[flag] = t
+		mood = clampf(mood + D.FUN_MOOD, 0.0, 100.0)
+
 ## Once each morning: the radio, a ship in the spyglass, the lighthouse's bad luck.
 func _project_daily(today: int) -> void:
 	var n := today - start_day
@@ -506,6 +545,10 @@ func _project_daily(today: int) -> void:
 		log_entry("%s", ["#" + Projects.LIGHTHOUSE_FAILS[(n / 3) % Projects.LIGHTHOUSE_FAILS.size()]])
 		if not "beacon_fail" in gags:
 			gags.append("beacon_fail")
+	if structures.has("seagull_post") and n % D.GULL_GIFT_DAYS == 0:
+		var gift: String = D.GULL_GIFTS[(n / D.GULL_GIFT_DAYS) % D.GULL_GIFTS.size()]
+		shore.pile[gift] = int(shore.pile.get(gift, 0)) + 1
+		log_entry("%s", ["#" + Projects.GULL_NEWS[(n / D.GULL_GIFT_DAYS) % Projects.GULL_NEWS.size()]])
 
 # ================================================================ what the player can read off
 
@@ -566,9 +609,14 @@ func _weather_tick() -> void:
 	if not weather_auto:
 		return
 	var w := weather_at(t)
+	if weather == "storm":
+		_storm_tick()
 	if w == weather:
 		return
+	var was := weather
 	weather = w
+	if was == "storm":
+		_after_storm()
 	if float(flags.get("fc_cover", 0.0)) >= t:
 		bump("forecast_ok")   # the barometer / tower saw this coming
 	bump("wx:" + w)
@@ -763,6 +811,12 @@ func _mood_tick(h: float) -> void:
 		target += 4.0
 	if structures.has("museum"):
 		target += 4.0
+	if structures.has("birdcage"):
+		target += D.PARROT_MOOD      # a pet parrot (2026-12-16)
+	if structures.has("arcade"):
+		target += D.ARCADE_MOOD
+	if structures.has("cinema") and not is_day():
+		target += D.CINEMA_NIGHT_MOOD
 	if not is_day() and not fire_lit() and (count("fish_oil_lamp") > 0 or count("torch") > 0):
 		target += D.NIGHT_LIGHT_MOOD      # a light of his own when the fire is out
 	if count("wind_chime") > 0:
@@ -851,6 +905,58 @@ func _shore_delivery() -> void:
 	log_entry("Something washed ashore.")
 	events.append({"type": "shore"})
 
+## Storms wash things in (owner 2026-12-15: "storms should bring in stuff, like messages in a bottle, or other
+## items, with a higher frequency than normal... much higher"): while it blows, a few things every
+## STORM_DROP_H hours (half the time a bottle with them); when it passes, a full storm delivery. The first storm
+## to pass brings the buoy. No boat ever (owner 2026-12-15: "THERE IS NO ESCAPE").
+const STORM_DROP_H := 1.5
+const WASHED_IN := ["buoy"]
+
+func _storm_tick() -> void:
+	var last := float(flags.get("storm_drop_t", 0.0))
+	if last <= 0.0 or t - last > 12.0 * 3600.0:      # a new storm: the first drop comes STORM_DROP_H in
+		flags["storm_drop_t"] = t
+		return
+	if t - last < STORM_DROP_H * 3600.0:
+		return
+	flags["storm_drop_t"] = t
+	_storm_drop(2, 0.5)
+	log_entry("The storm threw something up the beach.")
+	events.append({"type": "shore"})
+
+func _after_storm() -> void:
+	flags["storm_drop_t"] = 0.0
+	var table: Dictionary = D.balance().get("shore_drops", {}).get("storm", {})
+	_storm_drop(int(table.get("rolls", 6)), 1.0)
+	var came := ""
+	for k in WASHED_IN:
+		if not bool(flags.get("washed_" + k, false)):
+			flags["washed_" + k] = true
+			came = k
+			break
+	if came == "buoy":
+		log_entry("A red buoy came in with the storm and anchored itself off the beach. Rude, but pretty.")
+	else:
+		log_entry("The storm has passed. The beach is covered in presents.")
+	events.append({"type": "shore"})
+
+## `rolls` storm-table finds on the shore pile, and a bottle with a note at chance `bottle`.
+func _storm_drop(rolls: int, bottle: float) -> void:
+	var weights: Dictionary = D.balance().get("shore_drops", {}).get("storm", {}).get("weights", {}).duplicate()
+	if structures.has("shrine"):
+		for r in ["uncommon", "rare", "mythic"]:
+			weights[r] = float(weights.get(r, 0)) * D.SHRINE_LUCK
+	for i in rolls:
+		var id := _shore_item(roll_rarity(weights))
+		if id != "":
+			shore.pile[id] = int(shore.pile.get(id, 0)) + 1
+	if rng.randf() < bottle:
+		shore.pile["bottle_note"] = int(shore.pile.get("bottle_note", 0)) + 1
+
+## Something that washed in with a storm (the buoy): shown on the island once true.
+func washed_in(k: String) -> bool:
+	return bool(flags.get("washed_" + k, false))
+
 ## Weighted pick from {"common": 70, ...}.
 func roll_rarity(weights: Dictionary) -> String:
 	var total := 0.0
@@ -882,7 +988,8 @@ func capacity() -> int:
 	return slot_count + (int(inv.get("barrel_bonus", 20)) if count("barrel") > 0 else 0) \
 		+ int(inv.get("jar_bonus", 10)) * count("clay_jar") \
 		+ (int(inv.get("basket_bonus", 18)) if count("palm_basket") > 0 else 0) \
-		+ (D.CELLAR_SLOTS if structures.has("cellar") else 0)
+		+ (D.CELLAR_SLOTS if structures.has("cellar") else 0) \
+		+ (int(inv.get("chest_bonus", 30)) if structures.has("wood_chest") else 0)      # 2026-12-16: the chest was in balance.json but never built
 
 func count(id: String) -> int:
 	var n := 0
@@ -1887,12 +1994,25 @@ func _finish_craft(q: Dictionary) -> void:
 		else:
 			say("craft")
 		log_entry("Built a %s.", ["@" + str(r.out)])
+		if r.out == "raft_section":
+			# The raft stays a joke (owner, 2026-12-15: "THERE IS NO ESCAPE"; keep it like the glider).
+			bump("escape_fails")
+			if int(stats.get("made:" + str(r.id), 0)) <= 1:
+				log_entry("Pushed the raft out for a test. A wave pushed it right back. The island is not done with me.")
+			else:
+				log_entry("Raft, improved. A shark swam over, looked at it, and I swear it laughed. Back to the beach.")
+		if r.out == "birdcage":
+			log_entry("Built a birdcage and left the door open. The red parrot moved in at once. It has opinions.")
+		if r.out == "wood_chest":
+			log_entry("Nailed together a chest. More room for my stuff. A girl needs storage.")
 		_emit("structure_built", {"id": r.out})
 	elif r.id == "bottle_post":
 		# No bottle mail yet (owner, 2026-11-08): the bottle goes out to sea, and now and then one comes
 		# back with tomorrow's delivery. (It used to land in the bag as a note "from a pen pal".)
 		mood = clampf(mood + 3.0, 0.0, 100.0)
-		if int(shore.get("replies", 0)) < D.BOTTLE_REPLY_MAX and rng.randf() < D.BOTTLE_REPLY_CHANCE:
+		# if int(shore.get("replies", 0)) < D.BOTTLE_REPLY_MAX and rng.randf() < D.BOTTLE_REPLY_CHANCE:
+		var rep := bottle_reply_odds()      # [chance, most waiting] (slingshot / seagull, 2026-12-16)
+		if int(shore.get("replies", 0)) < int(rep[1]) and rng.randf() < float(rep[0]):
 			shore["replies"] = int(shore.get("replies", 0)) + 1
 		_xp(D.recipe_skill(r), 2)
 		say("bottle_sent")

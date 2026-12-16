@@ -76,7 +76,7 @@ static, one has a single animation (the pack needs walk / gallop / idle / attack
 (Intel UHD 600) old world 5-8 fps, look pass 6-14 fps, with the air 9-13 fps. Not phone-tested.
 
 ## Not built
-Skull mode skin, cloud save, the browser description (`hub.py todo wolf_pack`). A wolf-themed command wheel
+Cloud save, the browser description (`hub.py todo wolf_pack`; no Skull mode: owner). A wolf-themed command wheel
 and result screen (still the plain kit look). Sable's real tracks (the prints are laid along the route, not
 where she actually stepped).
 New huntable species (the library also has Horse, Cow, Donkey, Alpaca, Husky, Shiba), birds, swimming /
@@ -105,3 +105,202 @@ wading animation, a 3D Landing picture.
 - Shot tool: a `landing.png` every run, modes `@sneak`, `@howl`, `@bite`, `@menu`, `@options`.
 - Opening words: one short line per mission from `START_LINES` in `wolf_pack_game.gd` (centre, 4.5 s, new missions only). The goal list stands top right under "Mission:" (always faintly there, bright on change and under Sense); goals read "Catch prey: 0/2". "Prey found! Howl at the den" shows only in missions with a `report` goal.
 - Command wheel = a paw print (`_wheel_items`, `_wheel_label_rect`, `_draw_wheel`, `_paw_big`): with more than 4 open calls all seven hang on spokes off an arc round the paw (the owner's sketch); with 4 or fewer they sit on the toes (not seen in play: an alpha has all seven). Opens by holding Howl (Q); the PC Howl button says so for an alpha.
+
+## Owner round 2026-12-13 (fourth; not published)
+- Speed: hills cost at most 10% (`SLOPE_MIN` 0.9, `SLOPE_K` 1.2), shallow water nothing (`WADE` 1.0, a `splash` event on entering), deep water `SWIM` 0.8. Out of energy = `spent`: half speed, no sprint, until energy is back to 50% (`SPENT_UNTIL`).
+- Bite is also Jump (`_bite` on a fresh press, `_leap`, `jump_h`): nothing within `JUMP_REACH` 330 px = a hop; an animal or rival inside it = a leap onto it (15% of its stamina; 40% for a sprinting Tracker, the old pounce; 60% out of a sneak); held = the hold as before.
+- Sense has no cooldown.
+- Every howl calls `engine.howl_tap()`, the pack answers, and `_draw_pack_marks` shows each packmate for 7 s (ring + name + metres, or an arrow on the screen edge).
+- Missions are chains of stages: the order kinds grew by `feed` (stay by `last_kill_p`), `mark` (n posts in total), `rivals` (drive off n; `_order_rivals` brings strangers in if the land has too few), `den`, `howlpoint` (howl there), and `bite` takes `sp`. The alpha's missions (c12-c25 except the den sieges) and the scout's are chains too; with the player as alpha the pack never commands itself. Pars doubled. `tools/test_wolf_pack.gd` `run_orders` plays every chain to a win.
+- Not built, asked by the owner the same day: one growing open world (den in the middle; snow mountains N, tundra E, forest W, river + cabin + farmland S; passes that open land), a map screen with marks, small game (rabbits, fish), thirst, day/night clock, skills, the tutorial first mission, an achievement for one of each animal.
+
+## Open world, first slice (2026-12-13; not published)
+
+The owner's brief, decisions and idea bank: `docs/wolf_pack/OPEN_WORLD_BRIEF.md` (read it before the next slice).
+
+- **Landing**: "Roam Stonewater" (plays at once, `_start_world`) / Campaign / Quick Mission. The ⚡ Quick Mission
+  line left the Landing (one PLAY + two more); the old Campaign stays as it was.
+- **One land**: `Data.MAPS.home` (8192 x 4608 before the x3.5 stretch, type hills), den in the middle, hand-placed
+  pond (`lakes`), a ridge (`ridge: {x, gap}`, drawn by the terrain) with one pass. `regions` = closed lands:
+  `{id, name, rect, pass}`; the engine's `_gate()` stops every wolf at a closed rect (the ridge itself is only a
+  look), and walking up to the pass opens it (`open_region`, event `pass`). First region: Westwood (west).
+- **Free play**: `Data.WORLD_MISSION` has `free: true`: `_check` never ends the game. Saved on its own in
+  `user://wolf_pack_world.json` (`{n: tasks done, engine}`) as well as the usual resume file; Restart reloads it.
+- **Sable's tasks**: `Data.WORLD_TASKS` (w1 lesson, w2 fishing, w3 scouting, w4 the pass, w5 Westwood hunt), each an
+  order chain like a campaign mission. Sable (the leader packmate) waits by Howl Point; a howl beside her
+  (`engine.sable_near()`) gives task `world_n`. The last order emits `task_done`; `Data.world_rank(n)` raises the
+  rank (0, 1, 1, 2, 2, 3) and `engine.set_rank` adds the wolves and abilities without a restart. New order kinds:
+  `drink`, `sense`, `fish` (n), `pass` (region).
+- **Needs**: three bars by the emblem (hunger, thirst in the open world only, energy); the paw row is switched off,
+  not removed. Thirst falls 0.2/s (0.32 sprinting), fills by standing still in water, and low thirst halves energy
+  regain.
+- **Small game**: species `rabbit` (`small: true`, `food`): one bite, or a leap; a fresh, fleeing rabbit dodges the
+  leap (sneak up, or tire it). It does not count as a pack kill, is never "spotted", and only the hero hunts it.
+  Drawn from five spheres in `world._rabbit()` (no rabbit in the model library). Fish: `MAPS.home.fish` pools
+  (moved into water by `terrain.wet_spot`); Bite in the ripples, 65%, a pool rests 40 s.
+- Tests: `tools/test_wolf_pack.gd` "the open world" block (gate, every task chain, rank growth, save, drinking,
+  rabbit). Screenshots: `world` / `world2` ids with `@rabbit @pass @fish @sable`.
+- **Not built** (all in the brief): north / east / south lands, cabin,
+  farm and farmer, other small prey, carcass scavenging, den interiors and den types, one-of-each achievement,
+  collectibles, wind, seasons, migration. Campaign progress does not carry into the open world.
+
+## Open world, second slice (2026-12-14; not published)
+
+- **A quarter bigger**: `MAPS.home` has `"grow": 1.25`; the engine's stretch is `map_k` = `WORLD_K` x grow (10240 x
+  5760 before `WORLD_K`), so every spot in the map and in Sable's tasks moves out with it and the numbers in the
+  data stay as they were. A save carries `k`; an older save's positions are multiplied on load (the wolf is put on
+  dry ground), its fog is dropped (size differs).
+- **Day and night** (open world only): `engine.clock` 0..1 (0 = sunrise), `DAY_LEN` 720 s, night from `NIGHT_FROM`
+  0.66 to `NIGHT_TO` 0.95, `day_n` counts dawns; events `night`, `dawn`. At night prey notices a wolf from
+  `NIGHT_ALERT` 0.75 of the distance. The sky: `world.set_clock` mixes the four hour looks of `SKIES` along
+  `CLOCK_KEYS` (`_mood(.., apply = false)` works a look out, `_apply_sky` sets it); motes do not change with the hour.
+- **Skills by use** (open world only; owner's five): `engine.skill_xp`, `skill_level(id)` 1..10 (level L at
+  `SKILL_STEP` 40 x (L-1) x L / 2 points), `_train(id, pts, ev)`, event `["skill", id, level]`. Agility: +4 a jump,
+  +5% jump reach and +3% hop speed a level. Strength: bites, kills, fish; +6% bite. Speed (shown as "Swiftness":
+  the word Speed is a card game's name in es.json): 1 a second of sprint; +1.5% speed. Sneak: creeping inside 55%
+  of a prey's alert distance, +8 an ambush; prey notices 5% later a level. Pack: howl (every 20 s), each order done,
+  pack kills; rally +0.5 s and packmates +1.5% a level. Shown on the map screen (row under the land, with the day).
+- **One of Each** badge: stat "Kinds of prey caught" = `engine.kills_by.size()` in the open world (deer, elk, bison,
+  wild horse, rabbit, fish = 6).
+
+## The clean screen: compass, bars, map (2026-12-13; not published)
+
+Owner: "more like skyrim ... not much on the HUD, its clean" (two reference pictures: a play screen with only a
+compass strip and thin bars, and a full-screen map with small white signs). Same layout idea, own look. On in every
+mode (`CLEAN_HUD` in `wolf_pack_game.gd`; the old emblem rings, needs bars, paw row and corner map are switched off
+by it, not removed).
+
+- **Places** (`engine.places`, built by `_build_places`): den (known from the start), Howl Point, each lake
+  ("Watering Hole"), waterfall, fishing pool, pass, and in the open world the rivals' den. Reaching one
+  (`PLACE_REACH` 420 px + its radius) sets `found`, emits `["found", id, name, kind]` (the game shows
+  "DISCOVERED / name", plays a sound, saves). Saved as `found` ids.
+- **Compass** (`_draw_compass`): strip top centre, shows the half turn ahead of the camera (`_heading()` from
+  `world.forward2()`). N E S W; places within `COMPASS_RANGE` 6500 px, dark until found, then `PLACE_COL`, bigger
+  when near; a gold mark for `_quest_spot()` (the order marker, or Sable when a task waits) that sticks to the
+  strip's end when the way is behind. Under it: name + health of the animal held or chased, or a rival within 520.
+- **Bars** (`_draw_bottom_bars` / `_hud_bar`): health middle, energy right, hunger left, thirst above hunger (open
+  world only). Each fades in only while it matters (not full / low / just changed / Sense on / first seconds).
+- **Map** (`_toggle_map`: M, Tab, the Map key label, or a tap on the compass; `_draw_map`): the whole land from the
+  first day (its own 360 px picture from `terrain.map_color`; the old `map_cols` samples every 32 px and covers only
+  a corner of a land this size), closed regions shaded, signs and names only for found places, the gold mark, the
+  wolf's arrow. The engine does not step while it is open. `hub pause` closes it.
+- A new place kind = one line in `_build_places`, a colour in `PLACE_COL`, a shape in `_place_icon`.
+- Still on screen besides these: the wolf-head menu button (top left), the "Mission:" lines (top right), the key
+  labels on a computer.
+
+- **Landing (owner, later the same day)**: only "Start new world" (asks before erasing a saved world) and the kit's Resume line (`save_path` = `WORLD_PATH`), plus Options. Campaign and Quick Mission keep their code but have no Landing line; the key labels left the play screen (Options -> Controls lists them); health mends 1 per `HEAL_EVERY` 5 s while hunger and thirst are over half.
+
+## Turning (pack v19 LIVE 2026-12-15, owner: "the animal turns a lot, then the camera turns to catch up")
+- Cause: in the Behind view the stick is read from the camera, so a sideways push snapped the wolf 90°, the camera
+  swung after it, and the same push then pointed further round: a spiral.
+- Now `game._turn_limit` turns the wolf toward the push at most `TURNS[turn_i]` °/s (Gentle 75, Medium 115 = default,
+  Brisk 170, Instant = the old snap), x `TURN_STILL` 1.8 when standing; pushed straight back it keeps the side it
+  started on. ⚙ Options -> "Turning", saved with view / zoom in `user://wolf_pack_view.json` (`turn`). The High view
+  (north up) is not limited. Camera follow 3.0 (was 2.2) so it lags less.
+- No Skull mode for this game (owner 2026-12-15): `hub.py` `NO_SKULL_MODE`.
+
+## The North, extras, gamepad, browser text (2026-12-16; not published; owner: "add the browser description,
+## make sure its ready for the joystick, start building that missing land and adding in extras to find, hunt and eat")
+- Browser text: `manifest.json` wolf_pack `desc` / `desc_es`.
+- **The Snowpeaks (north).** The home map grew 2560 units on top (`"north": 2560`, h 7168); everything old moved
+  down by that much (den, landmark, tasks, herds). `terrain.build` keeps the old land bit-for-bit: the core noise
+  image is made exactly as before (`get_image` normalises over the whole image, so it must not grow) and the north
+  rows use `get_noise_2d` scaled by the core's min/max; core fractions (rivers, lakes, `trail_more`) map through
+  `core`. `_north_height`: a wall of peaks with a gap at `north_land.pass_x`, an upland behind, peaks at the top.
+  `terrain.snow` (info picture alpha) whitens the ground in `GROUND_SHADER`; snowy cells take tundra trees, snow
+  rocks / bushes (`_build_scenery`), frosted-green leaves. Deep snow (`snow_at > 0.5`) off the trail slows.
+  Region `north` closed until its pass (5080, 2520) is marked. Frost Cave (3600, 1100): rest = heal + energy.
+- Old saves: `to_dict` stores `north`; `from_dict` moves positions down by `mapd.north - d.north * kf`.
+- **Extras** (`engine._extras`, `_eat_berries`, `_restock` at dawn): 12 finds (antler / skull / feather / bone, walk
+  up to keep, glow under Sense, stat "Things found", badge Keeper of Bones), 3 old kills (stand still to eat, meat
+  45), 5 berry bushes (Bite with nothing in reach, 3 berries, BushBerries_1 / Bush_1 model swap), snow hares
+  (white `_rabbit(true)`), grouse (`_grouse()`, self-made, bursts up and flies low while fleeing). Dawn refills
+  meat and berries and brings dead animals back away from the wolf. Tasks w6 "The Snowpeaks", w7 "What the Land
+  Gives". New order kinds `berries`, `scavenge`, `find`. Clear ground round the cave mouth, kills, bushes, finds.
+- **Gamepad**: on PC the first pad press shows the shared Pad (it reads the controller; `joy_map` B = Sprint) and
+  `_joy_extras` adds Start pause, View map, LB sneak, RB zoom, R3 view, right stick orbits the camera
+  (`world.orbit`, auto-follow waits 1.4 s), Y wheel picks with the left stick + A. A mouse click hands back.
+  Not tried with a real controller yet.
+- Tests: "the North and the extras" block in `tools/test_wolf_pack.gd`; screenshots `world2@..@northpass|north|cave|
+  hare|grouse|kill|berry|find`.
+- **Still not built** (then): east tundra, south farmland, river cabin, den
+  interiors, wind, seasons, migration, cloud save.
+
+## The steppe, Millbrook, bears, people, weather, the den's things (2026-12-16, second round; owner: "build the
+## areas, making each section harder and harder... dangers for the wolf, like bears and humans... collectables to
+## furnish the den... humans more active during the day... all types of wildlife... weather of all types")
+- **Map**: home `w` 11776 / `h` 9728, `"east": 3584` (the Greymane Steppe), `"south": 2560` (Millbrook). The old
+  land keeps every cell (`terrain.core_gw` / `core_gh`; outer cells from `get_noise_2d` scaled by the core's
+  min/max; only the trail and road crossing the seam differ, 10 cells). East/south need no save offset (they grow
+  right and down); the fog of an older save is copied into the bigger grid (`fog_w` / `fog_h` saved now).
+  `_east_height`: a hill wall at the old edge with a gap at `east_land.pass_y`, open rolling grass, snowy peaks
+  north. `_south_height`: low hills with a road gap at `south_land.pass_x`, flat farmland, level spots for the
+  buildings and fields. `south_land.road` (4 polylines) is stamped into the trail mask: farm, cabin, mill, camp,
+  tower, bridge. `south_land.river` is a fixed river (little wiggle). New lakes in `lakes_more` go AFTER the auto
+  lakes (place ids are saved by order).
+- **Difficulty by land**: valley (easy) -> Westwood -> Snowpeaks (cold: hunger burns twice as fast at night or in a
+  blizzard on snow) -> Greymane Steppe (no cover, caribou alert 600, wind strongest, grizzly, Greymane pack + boss)
+  -> Millbrook (hunters with rifles by day, dogs, the farm's alarm). Tasks w8 (rank 3), w9 and w10 (rank 4).
+- **`wolf_pack_wild.gd`** (engine side, open world only; `engine.wild`): bears (sleep at night in their den, roam
+  and eat den-side berries by day, warn -> charge -> swipe; bitten to 35 % they go home until dawn; "bear_off" +60
+  XP), hunters (road patrol by day, sight cut by sneak / forest / fog / rain / dusk / night, aim 1.5 s then a shot
+  of 30, hit chance lower on the run; dusk at the camp fire, night asleep, storms send everyone home), farmers and
+  the woodsman (work their round, shout at a wolf near -> alarm), farm dogs (bark, chase, nip; bitten run home),
+  `alarm_t` (a farm-animal kill or a shout calls the hunters for 100 s), weather (clear / cloudy / fog / rain /
+  storm; on snow rain falls as snow and a storm as a blizzard; lightning), wind (`alert_k`: downwind prey smells
+  the wolf sooner; fog / rain hide it), the den's eight things (walk over to carry, deliver at the den, Ash asks
+  for them one by one as lands open; each thing home mends a resting wolf faster).
+- **Sleep cycles**: `Data.ACTIVE` + `Data.activity(sp, clock)`: a resting animal hardly moves and notices 35 %
+  less. Far animals (2600+ px from every wolf) step every 4th frame (the land doubled; step cost 6.5 ms, was 9.7).
+  Boar and musk oxen stand and charge while fresh (`fights`). Rival packs refill at dawn away from the wolf.
+- **`wolf_pack_wild3d.gd`** (3D): buildings from boxes + PrismMesh roofs (farmhouse, red barn, silo, log cabin,
+  stone mill with turning wheel, watchtower, bridge), Kenney Nature Kit props (tents, campfire, log stack, stump,
+  pumpkins, corn and wheat fields as MultiMesh, sign, fence), windows glow from dusk, chimney smoke, camp fire +
+  OmniLight from dusk; people (Quaternius UAC baked by `tools/wolf_pack_people.gd`, hunters with a rifle on
+  `Fist.R`); bears, sheep, boar, hens made in code (`make()`, legs swing by speed; a warning bear rears on its
+  `inner` node); Husky dogs, Cow, musk ox = Bull recoloured, caribou = Stag recoloured; scenery-only wildlife round
+  the hero (eagles circling, crows / songbirds that burst up, squirrels that dash up trees, butterflies, ducks
+  on lakes, bats at night); weather look over `world.sky_v` (cloud, darker light, fog closing to 42 m, rain
+  particles round the camera, lightning). Clear ground round sites, bear dens and den things.
+- Game: banners for every new event, Ash's line under the mission, red aim line + "!" over an aiming hunter, ring +
+  health bar over an angry bear, ring over the thing Ash asks for, wind arrow by the compass, lightning flash,
+  rain loop sound (`weather/thunder_rain`), roars / barks from the shared library (no gunshot in it: metal_heavy).
+- Achievements: still exactly 1000. "Quick missions won" moved to NO_TIER_BADGES (no Landing line; 220 points out
+  of reach) and paid for Every Kind, Collector, Bear Chaser, Bear Wise, First Furnishing, Home Sweet Den, Far
+  Wanderer, Weathered, and +5 back on Border Keepers, One of Each, Keeper of Bones.
+- Tests: "the second round" block in `tools/test_wolf_pack.gd`; screenshots `world2@0@2@site_farm|site_cabin|
+  site_mill|site_camp|site_tower|site_bridge|site_pasture|bear|hunter|dog|steppe|thing|denfull|sheep|cow|boar|
+  muskox|caribou|chicken[@rain|storm|fog|cloudy|night|dusk]`.
+- **Still not built**: cloud save, den interiors (the things lie round the den mouth), seasons and migration,
+  swimming animation, people's voices / a real gunshot sound, eagles that hunt. Not hand-played, not phone-tested.
+
+## Fireflies and skittish bugs (2026-12-16; not published; owner: "add fireflies... any flying bug, when you
+## get close, it starts to fly... fly around in a small area for a few seconds then take off hurriedly... chasing a
+## butterfly could be an achievement")
+- `wolf_pack_wild3d.gd`: 28 fireflies (`FIREFLIES`) from dusk to the end of the night (clock 0.6-0.97), not in
+  rain / storm or on snow: an additive glow card that faces the camera and blinks by scale (cheap: no lights).
+  Some rest in the grass (dim), most drift round a home spot; bigger in fog. The owner will say why fireflies later.
+- `_bug_scare()` (butterflies + fireflies): a resting or drifting bug that the wolf comes within 6 m (5 m for
+  fireflies) of flits round its spot for 2.5-4.5 s, then shoots off away from the wolf and up (state 1 rest,
+  4 drift, 2 flit, 3 flee, 0 put down again). Two in three butterflies now rest on a flower.
+- Chase: a wolf on the move (speed > 110) that stays within 4.5 m of a flitting / fleeing butterfly for 1.6 s
+  calls `game.butterfly_chased()` (banner, stat "Butterflies chased"; once per butterfly). Badge Butterfly
+  Chaser (1 chase, 10 points); Collector 35 -> 25 to stay at 1000.
+- Screenshot mode `@bugs` (+ `@dusk` / `@night`) puts the bugs just ahead of the wolf.
+- Not built (then): dragonflies, bees, moths; a firefly light that lights the ground; no sound for bugs.
+- Pack v21 LIVE 2026-12-16 (the above).
+
+## Dragonflies, bees, moths; the intro film (2026-12-16; not published; owner: "add dragonflies, bees and moths
+## too" + "D:/Dev/hub/Wolf Cub and the Fireflies.mp4 video for intro!")
+- Dragonflies (4): by day over water within ~2200 px (`_water_near`), hover then dart to a new spot round home.
+  Bees (8): by day in meadows (not forest > 0.5, not water), buzzing tight loops round a flower. Moths (8): at
+  night round the lit farm / cabin / mill / camp (`_lamps`, filled in `_build_site`) when one is within 2400 px,
+  else fluttering over the grass. All three go through `_bug_scare` (flit, then off). Only butterflies count as
+  a chase. Models are made in code (`_dragonfly`, `_bee`, `_moth`).
+- Fireflies a little smaller (glow card 0.55 m).
+- Intro film `games/wolf_pack/intro.ogv` ("Wolf Cub and the Fireflies", 15 s, ends on the Viral logo; 1280x720
+  Theora q5 + Vorbis q3, 4.4 MB; CREDITS entry). Played by `scripts/games/wolf_pack/intro_film.gd` (copy of
+  Beached's) when the game is opened from the hub; tap or Skip ends it. Stonewater's copy skips a reload within
+  8 s (Beached: 2 s) because this scene is slow to reload. `tools/shot_wolf_action.gd` sets the meta so shots
+  have no film.
+- Not built: bug sounds (buzz, wings); bees have no hive; a firefly light that lights the ground.

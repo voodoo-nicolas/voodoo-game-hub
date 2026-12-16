@@ -147,6 +147,15 @@ class Menu extends Base:
 		var ver: Control = kit._version_row() if kit.has_method("_version_row") else null
 		if ver is Label:
 			parts.append((ver as Label).text)
+		else:
+			# kits from 2026-12-14 return no version row (the Landing footer, STANDARDS §19b, shows it):
+			# the installed pack version, else the published one
+			var cat_v: Node = get_node_or_null("/root/Catalog")
+			var pv := int(cat_v.local_version("archery")) if cat_v != null and cat_v.has_method("local_version") else 0
+			if pv <= 0 and cat_v != null and cat_v.has_method("get_game"):
+				pv = int(cat_v.get_game("archery").get("version", 0))
+			if pv > 0:
+				parts.append("v%d" % pv)
 		if ver != null:
 			ver.free()
 		var made := str(game.get("added", CREATED))
@@ -220,6 +229,9 @@ class Menu extends Base:
 		var ph := clampf(s.y * 0.08, 104.0, 124.0)
 		var gap := 16.0
 		var py := maxf(s.y * 0.66, s.y - 56.0 - 18.0 - 96.0 - 18.0 - ph)
+		# a short window (PC landscape, 720 tall): lift the block so PLAY, the row and the footer all
+		# fit; it pushed the footer 27 px off the bottom (audit 2026-12-14)
+		py = minf(py, s.y - (ph + 18.0 + 96.0 + 10.0 + 44.0 + 8.0))
 		play_btn.size = Vector2(colw, ph)
 		play_btn.position = Vector2(cx, py)
 		fit(play_btn, 44, colw - 60.0)

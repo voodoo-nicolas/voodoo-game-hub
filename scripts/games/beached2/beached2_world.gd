@@ -13,6 +13,8 @@ const D = preload("res://scripts/games/beached2/beached2_data.gd")
 const M = preload("res://scripts/games/beached2/beached2_models.gd")
 const Fire = preload("res://scripts/games/beached2/beached2_fire.gd")
 const Castaway = preload("res://scripts/games/beached2/beached2_castaway.gd")
+const Solids = preload("res://scripts/games/beached2/beached2_solids.gd")
+const Nature = preload("res://scripts/games/beached2/beached2_nature.gd")
 
 const U := 60.0              # island units per metre
 # the island outline: a rounded box (|x/RX|^3 + |(z-CZ)/RZ|^3 = 1), metres
@@ -22,17 +24,30 @@ const CZ := -7.0
 const NORTH_LIMIT := -13.0   # the jungle starts here: nobody walks further back (metres)
 const ROCK := Vector3(-21.0, 0.0, -7.2)    # the cave rock (centre, metres); ROCK_R keeps feet out of it
 const ROCK_R := 4.6
+const PALM_SOLID := 0.3        # trunk radius (m) she walks round (owner 2026-12-15: palms and the big rock are solid)
+const TREE_SOLID := 0.45
+const BAMBOO_SOLID := 0.75     # the clump's stems spread about 0.7 m from its centre
+const TREE_SLIM := 0.78        # palms and jungle trees are this much as wide as the model (owner 2026-12-15)
+const BUSH_COUNT := 170        # small bushes behind the beach (was 70 big ones)
+## Built things she walks round (2026-12-16: she could stand in the campfire). Beds, shelters, the hammock, the
+## garden and things in the water stay walk-through: she sleeps or works on them.
+const SOLID_BUILT := ["campfire", "crafting_stump", "rain_catcher", "water_still", "drying_rack", "kiln", "smokehouse",
+	"sundial", "sos_flag", "wood_chest", "birdcage", "desalinator", "windmill", "lighthouse", "spyglass_tower",
+	"shellphone", "coconut_radio", "museum", "shrine", "slingshot", "seagull_post", "arcade", "cinema"]
 const WADE := 1.035          # how far out she may wade (outline units)
 ## The camera, from the castaway's feet: low enough that the far sea and the sky sit in the top fifth of the screen.
 const CAM_OFF := Vector3(0, 3.0, 8.4)      # closer since the cartoon castaways (about 1.6 m tall)
 
 const SEA_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode unshaded, cull_disabled, fog_disabled;
 uniform vec3 shallow : source_color = vec3(0.30, 0.82, 0.80);
 uniform vec3 deep : source_color = vec3(0.05, 0.36, 0.62);
 uniform vec3 horizon_col : source_color = vec3(0.8, 0.93, 0.95);
 uniform vec3 tint : source_color = vec3(1.0);
+uniform vec3 far_col : source_color = vec3(0.27, 0.53, 0.72);   // the open sea far out (the sky dome uses it too)
+uniform vec3 fog_col : source_color = vec3(0.8, 0.93, 0.95);
+uniform float fog_d = 0.0015;
 uniform float amp = 0.4;
 uniform float night = 0.0;
 uniform float level = 0.0;
@@ -60,8 +75,11 @@ void fragment() {
 	vec3 sc = mix(vec3(1.0, 1.0, 0.92), vec3(0.4, 1.0, 0.95), night);
 	float spark = step(0.992, h) * tw * 0.7;
 	float dist = length(wp.xz - CAMERA_POSITION_WORLD.xz);
-	col = mix(col, horizon_col, smoothstep(50.0, 240.0, dist) * 0.9);
 	col = mix(col * tint, vec3(1.0) * mix(tint, vec3(1.0), 0.35), white) + sc * spark * mix(0.8, 1.3, night);
+	// far out it settles to the open-sea colour, then the weather's haze: the sky dome paints the same colour
+	// under its horizon, so the sea never ends and meets the sky in one clean line (owner 2026-12-15)
+	col = mix(col, far_col, smoothstep(40.0, 300.0, dist));
+	col = mix(col, fog_col, 1.0 - exp(-fog_d * min(dist, 440.0)));
 	ALBEDO = col;
 	ALPHA = clamp(mix(0.5, 0.97, smoothstep(0.0, 5.0, d)) + white * 0.4, 0.0, 1.0);
 }
@@ -85,6 +103,7 @@ uniform float stars = 0.0;
 uniform float cloudiness = 0.2;
 uniform vec3 cloud_col : source_color = vec3(1.0);
 uniform float curse = 0.0;
+uniform vec3 sea_col : source_color = vec3(0.4, 0.6, 0.75);   // the far sea, as the sea shader paints it
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
 	vec2 i = floor(p);
@@ -132,7 +151,9 @@ void fragment() {
 	float c = fbm(cuv * 1.6);
 	float cov = smoothstep(0.78 - cloudiness * 0.55, 1.0 - cloudiness * 0.45, c + 0.18);
 	col = mix(col, cloud_col, cov * smoothstep(0.0, 0.14, d.y) * 0.92);
-	if (d.y < 0.0) { col = mix(horizon, horizon * 0.8, clamp(-d.y * 4.0, 0.0, 1.0)); }
+	// under the horizon: the far sea, so it reaches all the way round (the sea mesh stops at the camera's far
+	// distance); a hair-thin soft edge keeps the line from shimmering
+	col = mix(col, sea_col, 1.0 - smoothstep(-0.0025, 0.0012, d.y));
 	ALBEDO = col;
 }
 """
@@ -170,10 +191,21 @@ var _rim_focus: ShaderMaterial
 var _rimmed := {}            # node -> which rim it wears now
 var _arrows: Array = []
 var _dolphin: Node3D
+var nature                   # beached2_nature.gd: weather you see and hear, the island's animals (2026-12-16)
 var cam_free := false        # tools: the camera stays where the tool put it
+## The player turns the camera round the castaway (owner, 2026-12-14): `cam_yaw` 0 = from the sea looking
+## inland, `cam_pitch` = how high it looks down from, `cam_dist` = how far back (metres).
+var cam_yaw := 0.0
+var cam_pitch := 0.343
+var cam_dist := 8.92
+const CAM_PITCH_MIN := 0.09
+const CAM_PITCH_MAX := 1.25
+const CAM_DIST_MIN := 4.5
+const CAM_DIST_MAX := 16.0
 var _packed := {}            # model key -> PackedScene (or null)
 var _matte := {}             # model key -> its materials were made matte
 var _palms := {}             # id -> Node3D
+var _washed := {}            # buoy -> Node3D, shown once a storm brought it (Engine.washed_in)
 var _stumps := {}
 var _debris := {}
 var _props := {}             # structure id -> Node3D
@@ -189,11 +221,13 @@ var _t := 0.0
 var _old_msaa := -1
 var _old_scale := 1.0
 var _dome: MeshInstance3D    # the sky
+var _cam_foc := Vector3.INF
 var quality := 0
 var auto_quality := true     # tools switch this off for screenshots
 var _q_frames := 0
 var _q_time := 0.0
-static var _kept_quality := 0
+static var _kept_quality := 2
+static var _kept_climb := true      # false once a level proved too slow: no more steps up
 var _blades: Array = []
 var _lamps: Array = []
 
@@ -218,9 +252,9 @@ static func ground_h(p: Vector2) -> float:
 	return h
 
 static func walkable(p: Vector2) -> bool:
-	if n_of(p) > WADE or p.y / U < NORTH_LIMIT:
+	if n_of(p) > WADE:      # the whole island, jungle and ridge included (owner, 2026-12-14); NORTH_LIMIT is retired
 		return false
-	return Vector2(p.x / U - ROCK.x, p.y / U - ROCK.z).length() > ROCK_R
+	return Vector2(p.x / U - ROCK.x, p.y / U - ROCK.z).length() > ROCK_R and not Solids.blocked(p)
 
 ## Nearest spot to `p` she may stand on.
 static func walk_point(p: Vector2) -> Vector2:
@@ -278,14 +312,17 @@ func setup(e) -> void:
 	_build_sea()
 	_rim_mark = _rim_mat(Color(1.0, 0.78, 0.2))
 	_rim_focus = _rim_mat(Color(1.0, 0.95, 0.8), 0.55)
+	Solids.clear()
 	_build_scenery()
 	for id in D.PALMS:
 		var spec: Array = M.PALMS[id]
 		var p := _fit(_model(spec[0]), float(spec[1]))
 		p.position = to3(D.PALMS[id].pos, -0.1)
 		p.rotation.y = deg_to_rad(float(spec[2]))
+		p.scale = Vector3(TREE_SLIM, 1.0, TREE_SLIM)      # owner 2026-12-15: "make the trees a little thinner"
 		root.add_child(p)
 		_palms[id] = p
+		Solids.add(D.PALMS[id].pos, PALM_SOLID * U)
 		var st := _fit(_model(M.STUMP[0]), float(M.STUMP[1]))
 		st.position = to3(D.PALMS[id].pos)
 		st.visible = false
@@ -295,6 +332,8 @@ func setup(e) -> void:
 		_debris[id] = _group(M.DEBRIS.get(id, []), D.DEBRIS[id].pos)
 	for id in D.SPOTS:
 		_piles[id] = _group(M.SPOTS.get(id, []), D.SPOTS[id].pos)
+		if id == "bamboo":      # the bamboo clump is solid too (owner 2026-12-15); its stand spot stays clear
+			Solids.add(D.SPOTS[id].pos, BAMBOO_SOLID * U)
 	_shore = _group(M.SHORE, D.SHORE.pos)
 	castaway = Castaway.new()
 	castaway.world = self
@@ -325,6 +364,9 @@ func setup(e) -> void:
 		a.visible = false
 		root.add_child(a)
 		_arrows.append(a)
+	nature = Nature.new()
+	add_child(nature)
+	nature.setup(self)
 	_rain = CPUParticles3D.new()
 	_rain.amount = 260
 	_rain.lifetime = 0.9
@@ -360,8 +402,8 @@ func _exit_tree() -> void:
 		vp.scaling_3d_scale = _old_scale
 
 ## How much the picture costs: 0 = everything (smoothed edges, soft shadows, glow), 1 = no edge smoothing,
-## simpler shadows, 85 % sharpness, 2 = no shadows, no glow, 70 % sharpness. The world steps DOWN by itself
-## when frames run slow (`_watch_speed`), never up, and remembers the level for the next island.
+## simpler shadows, 85 % sharpness, 2 = no shadows, no glow, 70 % sharpness. `_watch_speed` picks the level
+## and remembers it for the next island.
 func _set_quality(q: int) -> void:
 	quality = clampi(q, 0, 2)
 	_kept_quality = quality
@@ -377,17 +419,28 @@ func _set_quality(q: int) -> void:
 	if env:
 		env.glow_enabled = quality < 2
 
+## Starts on the lightest picture and climbs while there is room (owner's PC, 2026-12-14: starting on the
+## full picture and stepping down left a weak chip crawling for many seconds, and never stepped down at all
+## when every frame took over half a second). One step up at a time; a step that turns out too slow is taken
+## back and the climb ends for the session.
 func _watch_speed(dt: float) -> void:
-	_q_frames += 1
-	if _q_frames <= 12 or dt > 0.5:      # the first frames load models and build shaders: not a fair measure
+	if not auto_quality:
 		return
-	_q_time += dt
-	if _q_frames >= 12 + 16:
-		var avg := _q_time / 16.0
-		_q_frames = 6      # a few frames to settle after a change, then measure again
-		_q_time = 0.0
-		if auto_quality and quality < 2 and avg > 0.042:      # under 24 frames a second
-			_set_quality(2 if avg > 0.11 else quality + 1)      # far too slow: straight to the lightest
+	_q_frames += 1
+	if _q_frames <= 8:      # the first frames load models and build shaders: not a fair measure
+		return
+	_q_time += minf(dt, 1.0)
+	if _q_frames < 8 + 20:
+		return
+	var avg := _q_time / 20.0
+	_q_frames = 0
+	_q_time = 0.0
+	if avg > 0.045:      # under 22 frames a second: too slow here (or the last step up cost too much)
+		if quality < 2:
+			_set_quality(quality + 1)
+		_kept_climb = false
+	elif avg < 0.024 and quality > 0 and _kept_climb:      # over 40 frames a second: room for more
+		_set_quality(quality - 1)
 
 func _build_env() -> void:
 	env = Environment.new()
@@ -513,7 +566,7 @@ func _build_terrain() -> void:
 func _build_sea() -> void:
 	water = MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(900, 900)
+	pm.size = Vector2(1000, 1000)      # follows the camera (tick): as far as the camera sees, every way
 	water.mesh = pm
 	_sea_mat = ShaderMaterial.new()
 	var sh := Shader.new()
@@ -537,16 +590,30 @@ func _build_scenery() -> void:
 		var t := _fit(_model(M.JUNGLE_TREES[rng.randi() % M.JUNGLE_TREES.size()]), rng.randf_range(5.5, 9.5))
 		t.position = to3(p, -0.1)
 		t.rotation.y = rng.randf() * TAU
+		t.scale = Vector3(TREE_SLIM, 1.0, TREE_SLIM)
 		root.add_child(t)
-	for i in 70:
-		var x := rng.randf_range(-25.0, 26.0)
-		var z := rng.randf_range(-22.0, -13.4)
-		var p := Vector2(x, z) * U
-		if n_of(p) > 0.88:
+		Solids.add(p, TREE_SOLID * U)
+	# bushes: smaller and more of them (owner 2026-12-15: "make the green bushes smaller and more plentiful";
+	# was 70 at 0.6-1.5 m). Their own random stream, so the flowers and rocks after them stay where they were.
+	var brng := RandomNumberGenerator.new()
+	brng.seed = 20261215
+	for i in 70:      # replay the old bush draws, so everything scattered after the bushes stays put
+		var ox := rng.randf_range(-25.0, 26.0)
+		var oz := rng.randf_range(-22.0, -13.4)
+		if n_of(Vector2(ox, oz) * U) > 0.88:
 			continue
-		var b := _fit(_model(M.BUSHES[rng.randi() % M.BUSHES.size()]), rng.randf_range(0.6, 1.5))
+		rng.randi()
+		rng.randf_range(0.6, 1.5)
+		rng.randf()
+	for i in BUSH_COUNT:
+		var x := brng.randf_range(-25.0, 26.0)
+		var z := brng.randf_range(-22.5, -12.8)
+		var p := Vector2(x, z) * U
+		if n_of(p) > 0.89:
+			continue
+		var b := _fit(_model(M.BUSHES[brng.randi() % M.BUSHES.size()]), brng.randf_range(0.3, 0.8))
 		b.position = to3(p)
-		b.rotation.y = rng.randf() * TAU
+		b.rotation.y = brng.randf() * TAU
 		root.add_child(b)
 	for i in 60:
 		var x := rng.randf_range(-24.0, 25.0)
@@ -564,6 +631,7 @@ func _build_scenery() -> void:
 		cl.position = Vector3(ROCK.x + float(c[1]), ground_h(Vector2(ROCK.x + float(c[1]), ROCK.z + float(c[2])) * U) - 0.5, ROCK.z + float(c[2]))
 		cl.rotation.y = deg_to_rad(float(c[4]))
 		root.add_child(cl)
+		Solids.add(Vector2(ROCK.x + float(c[1]), ROCK.z + float(c[2])) * U, _footprint(cl) * U)
 	var mouth := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 1.25
@@ -586,17 +654,14 @@ func _build_scenery() -> void:
 		if absf(x) < 19.0 and z > 0.0 and n_of(p) < 1.22:
 			continue      # the camp's own shore stays clear
 		var r := _fit(_model(M.ROCKS[rng.randi() % M.ROCKS.size()]), rng.randf_range(0.6, 2.6))
+		if n_of(p) < WADE + 0.05:      # only the ones she could reach
+			Solids.add(p, _footprint(r) * U)
 		r.position = to3(p, -0.25)
 		r.rotation.y = rng.randf() * TAU
 		root.add_child(r)
-	var wreck := _fit(_model("kpir/ship-wreck"), -15.0)
-	wreck.position = Vector3(24.0, -1.1, 23.0)
-	wreck.rotation = Vector3(deg_to_rad(6.0), deg_to_rad(-35.0), deg_to_rad(-9.0))
-	root.add_child(wreck)
-	var boat := _fit(_model("qships/Lifeboat"), -4.2)      # the lifeboat she came in on, half sunk off the west beach
-	boat.position = Vector3(-27.5, -0.35, 12.5)
-	boat.rotation = Vector3(deg_to_rad(-8.0), deg_to_rad(40.0), deg_to_rad(16.0))
-	root.add_child(boat)
+	# no shipwreck and no lifeboat (owner 2026-12-15: "it makes you think she could escape the island. THERE IS NO
+	# ESCAPE. plus people will want to get in it. same w the broken boat, they will want to explore it").
+	# Only the buoy comes, with a storm (Engine.WASHED_IN).
 	_dolphin = _fit(_model("qfish/Dolphin"), -2.6)      # leaps past now and then, far out
 	_dolphin.position = Vector3(0, -6, 60)
 	root.add_child(_dolphin)
@@ -604,11 +669,11 @@ func _build_scenery() -> void:
 	buoy.position = Vector3(9.0, -0.25, 24.0)
 	buoy.rotation.z = deg_to_rad(7.0)
 	root.add_child(buoy)
-	var dock := _fit(_model("qpir/Environment_Dock_Broken"), -6.0)
-	dock.position = to3(Vector2(21.5, 8.6) * U, 0.1)
-	dock.position.y = 0.15
-	dock.rotation.y = deg_to_rad(60.0)
-	root.add_child(dock)
+	_washed["buoy"] = buoy
+	for k in _washed:
+		_washed[k].visible = engine.has_method("washed_in") and engine.washed_in(k)
+	# the broken dock is gone (owner 2026-12-15: "remove it all, perhaps the dock can be built later on");
+	# the model qpir/Environment_Dock_Broken stays in the pack for that
 	# Skull mode: a ghost ship on the horizon, bones on the sand (shown only when cursed)
 	var ghost := _fit(_model("kpir/ship-ghost"), -16.0)
 	ghost.position = Vector3(-34.0, -0.4, 46.0)
@@ -667,6 +732,15 @@ static func _aabb_of(n: Node, xf: Transform3D, acc: Array) -> void:
 	for c in n.get_children():
 		_aabb_of(c, xf, acc)
 
+## Radius (m) of a placed model's ground footprint, before it is moved: the mean of its half-width and half-depth,
+## a little in (rocks and cliffs are wider at the top than where they meet the sand).
+static func _footprint(n: Node3D) -> float:
+	var acc := [null]
+	_aabb_of(n, n.transform.affine_inverse(), acc)
+	if acc[0] == null:
+		return 0.5
+	return (acc[0].size.x + acc[0].size.z) / 4.0 * 0.85
+
 ## Wraps `inner` so it stands on the ground at its own centre, `size` metres high (size > 0) or wide (size < 0).
 static func _fit(inner: Node3D, size: float) -> Node3D:
 	var pivot := Node3D.new()
@@ -706,6 +780,62 @@ func _shape(key: String) -> Node3D:
 	var mi := MeshInstance3D.new()
 	n.add_child(mi)
 	match key:
+		"#cage":      # a bamboo birdcage on a post: a ring of bars, a cap and a perch (the parrot is Nature's)
+			mi.queue_free()
+			var bam := _mat(Color("b59a5a"))
+			var post := MeshInstance3D.new()
+			var pc := CylinderMesh.new()
+			pc.top_radius = 0.04
+			pc.bottom_radius = 0.05
+			pc.height = 0.45
+			pc.radial_segments = 6
+			post.mesh = pc
+			post.position.y = 0.225
+			post.material_override = bam
+			n.add_child(post)
+			for k in 12:
+				var bar := MeshInstance3D.new()
+				var bc := CylinderMesh.new()
+				bc.top_radius = 0.012
+				bc.bottom_radius = 0.012
+				bc.height = 0.5
+				bc.radial_segments = 4
+				bar.mesh = bc
+				bar.position = Vector3(cos(TAU * k / 12.0) * 0.22, 0.7, sin(TAU * k / 12.0) * 0.22)
+				bar.material_override = bam
+				n.add_child(bar)
+			for y in [0.45, 0.95]:
+				var ring := MeshInstance3D.new()
+				var tm := TorusMesh.new()
+				tm.inner_radius = 0.2
+				tm.outer_radius = 0.24
+				tm.rings = 16
+				tm.ring_segments = 4
+				ring.mesh = tm
+				ring.position.y = y
+				ring.material_override = bam
+				n.add_child(ring)
+			var cap := MeshInstance3D.new()
+			var cc := CylinderMesh.new()
+			cc.top_radius = 0.02
+			cc.bottom_radius = 0.25
+			cc.height = 0.18
+			cc.radial_segments = 12
+			cap.mesh = cc
+			cap.position.y = 1.04
+			cap.material_override = _mat(Color("8a6a3a"))
+			n.add_child(cap)
+			var perch := MeshInstance3D.new()
+			var pm := CylinderMesh.new()
+			pm.top_radius = 0.012
+			pm.bottom_radius = 0.012
+			pm.height = 0.4
+			pm.radial_segments = 4
+			perch.mesh = pm
+			perch.rotation_degrees = Vector3(0, 0, 90)
+			perch.position.y = 0.55
+			perch.material_override = bam
+			n.add_child(perch)
 		"#stick":
 			var c := CylinderMesh.new()
 			c.top_radius = 0.03
@@ -779,6 +909,132 @@ func _shape(key: String) -> Node3D:
 			mi.rotation.z = PI / 2.0
 			mi.position.y = 0.16
 			mi.material_override = _mat(Color(0.35, 0.4, 0.42), 0.5)
+		"#slingshot":      # GP09: a forked post with a rubber band (2026-12-16)
+			n.remove_child(mi)
+			mi.queue_free()
+			var wood := _mat(Color("7a5232"))
+			_cyl(n, wood, 0.06, 1.1, Vector3(0, 0.55, 0), 0.0)
+			_cyl(n, wood, 0.045, 0.8, Vector3(-0.17, 1.42, 0), 25.0)
+			_cyl(n, wood, 0.045, 0.8, Vector3(0.17, 1.42, 0), -25.0)
+			var band := MeshInstance3D.new()
+			var bb := BoxMesh.new()
+			bb.size = Vector3(0.7, 0.04, 0.04)
+			band.mesh = bb
+			band.position = Vector3(0, 1.72, 0.06)
+			band.material_override = _mat(Color(0.18, 0.14, 0.12), 0.6)
+			n.add_child(band)
+			var cup := MeshInstance3D.new()
+			var cb := BoxMesh.new()
+			cb.size = Vector3(0.16, 0.1, 0.18)
+			cup.mesh = cb
+			cup.position = Vector3(0, 1.72, 0.18)
+			cup.material_override = _mat(Color(0.45, 0.32, 0.2))
+			n.add_child(cup)
+		"#bell":           # GP10: a small brass bell
+			var c := CylinderMesh.new()
+			c.top_radius = 0.18
+			c.bottom_radius = 0.42
+			c.height = 0.6
+			mi.mesh = c
+			mi.position.y = 0.3
+			mi.material_override = _mat(Color(0.85, 0.66, 0.25), 0.35)
+		"#cabinet":        # GP11: a wooden arcade cabinet with a glowing sea-glass screen
+			n.remove_child(mi)
+			mi.queue_free()
+			var body := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(0.8, 1.8, 0.6)
+			body.mesh = b
+			body.position.y = 0.9
+			body.material_override = _mat(Color("5a3a22"))
+			n.add_child(body)
+			var scr := MeshInstance3D.new()
+			var sb := BoxMesh.new()
+			sb.size = Vector3(0.62, 0.46, 0.03)
+			scr.mesh = sb
+			scr.position = Vector3(0, 1.3, 0.3)
+			scr.rotation.x = deg_to_rad(-12.0)
+			var sm := _mat(Color(0.3, 0.9, 0.85), 0.3)
+			sm.emission_enabled = true
+			sm.emission = Color(0.25, 0.95, 0.8)
+			sm.emission_energy_multiplier = 1.6
+			scr.material_override = sm
+			n.add_child(scr)
+			var top := MeshInstance3D.new()
+			var tb := BoxMesh.new()
+			tb.size = Vector3(0.8, 0.18, 0.1)
+			top.mesh = tb
+			top.position = Vector3(0, 1.72, 0.3)
+			var tm := _mat(Color(1.0, 0.55, 0.3), 0.4)
+			tm.emission_enabled = true
+			tm.emission = Color(1.0, 0.5, 0.25)
+			tm.emission_energy_multiplier = 1.2
+			top.material_override = tm
+			n.add_child(top)
+			var desk := MeshInstance3D.new()
+			var db := BoxMesh.new()
+			db.size = Vector3(0.8, 0.08, 0.3)
+			desk.mesh = db
+			desk.position = Vector3(0, 0.95, 0.42)
+			desk.rotation.x = deg_to_rad(12.0)
+			desk.material_override = _mat(Color("3a2616"))
+			n.add_child(desk)
+			for k in 3:
+				var btn := MeshInstance3D.new()
+				var bs := SphereMesh.new()
+				bs.radius = 0.035
+				bs.height = 0.05
+				btn.mesh = bs
+				btn.position = Vector3(-0.2 + 0.2 * k, 1.0, 0.45)
+				btn.material_override = _mat([Color(0.9, 0.2, 0.15), Color(0.95, 0.85, 0.2), Color(0.2, 0.5, 0.95)][k], 0.4)
+				n.add_child(btn)
+			var gl := OmniLight3D.new()
+			gl.light_color = Color(0.4, 1.0, 0.85)
+			gl.omni_range = 4.0
+			gl.position = Vector3(0, 1.3, 0.8)
+			gl.light_energy = 0.0
+			n.add_child(gl)
+			_lamps.append(gl)
+		"#sheet":          # GP12: a sailcloth screen between two posts
+			n.remove_child(mi)
+			mi.queue_free()
+			var wood := _mat(Color("7a5232"))
+			_cyl(n, wood, 0.05, 2.2, Vector3(-1.15, 1.1, 0), 0.0)
+			_cyl(n, wood, 0.05, 2.2, Vector3(1.15, 1.1, 0), 0.0)
+			var sh := MeshInstance3D.new()
+			var shb := BoxMesh.new()
+			shb.size = Vector3(2.2, 1.3, 0.02)
+			sh.mesh = shb
+			sh.position = Vector3(0, 1.4, 0)
+			var cm := _mat(Color("f1ead6"))
+			cm.emission_enabled = true
+			cm.emission = Color(1.0, 0.85, 0.6)
+			cm.emission_energy_multiplier = 0.15
+			sh.material_override = cm
+			n.add_child(sh)
+		"#candle":         # a wax candle with a flame that lights at night
+			n.remove_child(mi)
+			mi.queue_free()
+			_cyl(n, _mat(Color(0.95, 0.9, 0.78), 0.5), 0.07, 0.3, Vector3(0, 0.15, 0), 0.0)
+			var fl := MeshInstance3D.new()
+			var fs := SphereMesh.new()
+			fs.radius = 0.04
+			fs.height = 0.11
+			fl.mesh = fs
+			fl.position.y = 0.35
+			var fm := _mat(Color(1.0, 0.8, 0.4))
+			fm.emission_enabled = true
+			fm.emission = Color(1.0, 0.7, 0.3)
+			fm.emission_energy_multiplier = 3.0
+			fl.material_override = fm
+			n.add_child(fl)
+			var cl := OmniLight3D.new()
+			cl.light_color = Color(1.0, 0.75, 0.45)
+			cl.omni_range = 3.5
+			cl.position.y = 0.45
+			cl.light_energy = 0.0
+			n.add_child(cl)
+			_lamps.append(cl)
 		"#cloth":
 			# a sail washed up on the sand: a rippled sheet
 			var st := SurfaceTool.new()
@@ -804,6 +1060,20 @@ func _shape(key: String) -> Node3D:
 			mi.position.y = 0.3
 			mi.material_override = _mat(Color(0.8, 0.3, 0.8))
 	return n
+
+## A cylinder of `h` metres centred at `at`, leaning `lean` degrees sideways (round the z axis).
+func _cyl(parent: Node3D, m: Material, r: float, h: float, at: Vector3, lean: float) -> void:
+	var c := CylinderMesh.new()
+	c.top_radius = r * 0.85
+	c.bottom_radius = r
+	c.height = h
+	c.radial_segments = 6
+	var mi := MeshInstance3D.new()
+	mi.mesh = c
+	mi.position = at
+	mi.rotation.z = deg_to_rad(lean)
+	mi.material_override = m
+	parent.add_child(mi)
 
 ## One part of a thing: see beached2_models.gd.
 func _part(spec: Array) -> Node3D:
@@ -873,6 +1143,8 @@ func hammock_rest() -> Array:
 func sync() -> void:
 	for id in _debris:
 		_debris[id].visible = engine.debris.get(id, false)
+	for k in _washed:
+		_washed[k].visible = engine.has_method("washed_in") and engine.washed_in(k)
 	for id in _palms:
 		var felled: bool = float(engine.palms[id].felled) > 0.0
 		_palms[id].visible = not felled
@@ -892,6 +1164,9 @@ func sync() -> void:
 				_props[id] = _group(M.STRUCT.get(id, []), D.CAMP[id].pos)
 				if id == "garden_plot":
 					_garden_state = ""
+			if id in SOLID_BUILT:
+				var r := 0.55 if id == "campfire" else clampf(_footprint(_props[id]), 0.25, 1.6)
+				Solids.add(D.CAMP[id].pos, r * U)
 		elif not built and _props.has(id):
 			_props[id].queue_free()
 			_props.erase(id)
@@ -994,6 +1269,17 @@ func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: f
 	if skull:
 		water_light = Color(water_light.r * 0.9, water_light.g * 0.5, water_light.b * 0.6)
 	_sea_mat.set_shader_parameter("tint", water_light)
+	# the open sea far out: deep water in today's light, a little hazed by the horizon; the dome paints the same
+	# colour (plus the haze at its distance) under its horizon line
+	var deep: Color = _sea_mat.get_shader_parameter("deep") if _sea_mat.get_shader_parameter("deep") != null else Color(0.05, 0.36, 0.62)
+	var far := Color(deep.r * water_light.r, deep.g * water_light.g, deep.b * water_light.b).lerp(hor, 0.22)
+	var haze := env.fog_density * 0.5      # the open sea stays blue on a clear day; fog and storms still swallow it
+	_sea_mat.set_shader_parameter("far_col", far)
+	_sea_mat.set_shader_parameter("fog_col", hor)
+	_sea_mat.set_shader_parameter("fog_d", haze)
+	_sky_mat.set_shader_parameter("sea_col", far.lerp(hor, 1.0 - exp(-haze * 440.0)))
+	if nature:
+		nature.set_weather(weather, day)
 	var raining := weather in ["rain", "storm", "drizzle"]
 	_rain.emitting = raining
 	_rain.amount = 420 if weather == "storm" else (260 if weather == "rain" else 90)
@@ -1022,6 +1308,8 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 	_watch_speed(dt)
 	if _dome != null and cam != null:
 		_dome.position = cam.position
+		water.position.x = cam.position.x      # the sea goes with the camera: it never ends
+		water.position.z = cam.position.z
 	if _dolphin != null:      # one leap every 14 s, along a slow circle round the island
 		var ph := fmod(_t, 14.0)
 		var ang := _t * 0.035
@@ -1049,6 +1337,11 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 		fire.wind = wind
 	_follow(dt)
 	_update_glows()
+	if nature:
+		nature.tick(dt)
+		var fl: float = nature.flash()
+		if fl > 0.0:      # lightning lights the whole island for a moment
+			env.ambient_light_energy = lerpf(env.ambient_light_energy, 2.2, fl)
 
 func _follow(dt: float) -> void:
 	if cam_free:
@@ -1057,10 +1350,27 @@ func _follow(dt: float) -> void:
 		return
 	var foc: Vector3 = castaway.spot3()
 	foc.y = maxf(foc.y, 0.0)
-	foc.x = clampf(foc.x, -25.0, 25.0)
-	cam.position = cam.position.lerp(foc + CAM_OFF, clampf(dt * 4.0, 0.0, 1.0))
-	cam.look_at(cam.position - CAM_OFF + Vector3(0, 1.3, 0))
-	_rain.position = cam.position + Vector3(0, 3.0, -11.0)
+	_cam_foc = foc if _cam_foc == Vector3.INF else _cam_foc.lerp(foc, clampf(dt * 4.0, 0.0, 1.0))
+	var at := _cam_foc + cam_offset()
+	at.y = maxf(at.y, maxf(ground_h(Vector2(at.x, at.z) * U), 0.0) + 0.6)      # never under the sand or the sea
+	cam.position = at
+	cam.look_at(_cam_foc + Vector3(0, 1.3, 0))
+	var fwd := -cam.global_transform.basis.z
+	_rain.position = cam.position + Vector3(fwd.x, 0, fwd.z).normalized() * 11.0 + Vector3(0, 3.0, 0)
+
+## Where the camera sits from the spot it watches.
+func cam_offset() -> Vector3:
+	var flat := cos(cam_pitch) * cam_dist
+	return Vector3(sin(cam_yaw) * flat, sin(cam_pitch) * cam_dist, cos(cam_yaw) * flat)
+
+func turn_camera(d_yaw: float, d_pitch: float, d_dist := 0.0) -> void:
+	cam_yaw = wrapf(cam_yaw + d_yaw, -PI, PI)
+	cam_pitch = clampf(cam_pitch + d_pitch, CAM_PITCH_MIN, CAM_PITCH_MAX)
+	cam_dist = clampf(cam_dist + d_dist, CAM_DIST_MIN, CAM_DIST_MAX)
+
+## A stick direction (x right, y down on the screen) as an island direction, for the way the camera faces.
+func stick_to_island(v: Vector2) -> Vector2:
+	return Vector2(cos(cam_yaw) * v.x + sin(cam_yaw) * v.y, -sin(cam_yaw) * v.x + cos(cam_yaw) * v.y)
 
 func set_wave_color(_c: Color) -> void:
 	pass      # the sea takes its light from set_sky()

@@ -322,8 +322,8 @@ func games_with_mode(mode: String) -> Array:
 	var out: Array = []
 	for cat in Catalog.categories:
 		for g in cat.get("games", []):
-			if g.has("id") and mode in str(g.get("modes", "")).split(","):
-				out.append(g)
+			if g.has("id") and mode in str(g.get("modes", "")).split(",") and not Catalog.is_dev(g):
+				out.append(g)   # games in development show only in their own category (STANDARDS §2)
 	return out
 
 ## Picks an online game to invite `friend` into, then opens it hosting.

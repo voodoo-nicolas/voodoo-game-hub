@@ -28,6 +28,9 @@ const COLOR_HILITE := Color("7dff3a")
 const COLOR_REMOVE := Color("ff4f6a")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SAVE_PATH := "user://morris_save.json"
+const SoundLib = preload("res://scripts/games/morris/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md): a man placed or moved; a man taken; a mill; others fall back to Sfx.
+const LIB_SOUNDS := {"place": "impact/wood_light", "capture": "impact/wood_heavy", "powerup": "reward/powerup"}
 
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
@@ -551,6 +554,9 @@ func _load_saved_game() -> void:
 		cpu_timer.start()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

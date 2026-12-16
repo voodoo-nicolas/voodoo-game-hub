@@ -249,7 +249,7 @@ func test_json() -> void:
 		for k in ["tool", "needs"]:
 			if r.has(k):
 				ok(ids.has(r[k]), "recipe %s %s %s exists" % [r.id, k, r[k]])
-	ok(rids.size() == 54, "54 recipes (got %d)" % rids.size())
+	ok(rids.size() == 56, "56 recipes (got %d)" % rids.size())      # +wood_chest, birdcage (2026-12-16)
 	for k in D.json("recipes").debris_loot:
 		for pair in D.json("recipes").debris_loot[k]:
 			ok(ids.has(pair[0]), "debris %s loot %s exists" % [k, pair[0]])
@@ -464,7 +464,7 @@ func test_m3_combine() -> void:
 	ok(h.ok and h.recipe == "rope_fiber" and h.queued, "fiber + fiber = rope")
 	ok(g.undiscovered().size() > 0, "some recipes left to find")
 
-## Every one of the 54 recipes can be made: give its parts, build its station, play it through.
+## Every one of the 56 recipes can be made: give its parts, build its station, play it through.
 func test_m3_all_recipes() -> void:
 	ok(D.MAX_TIER == 4, "all four tiers on")
 	var made := 0
@@ -491,7 +491,7 @@ func test_m3_all_recipes() -> void:
 		else:
 			ok(e.count(r.out) >= int(r.get("qty", 1)), "recipe %s made %s" % [r.id, r.out])
 		made += 1
-	ok(made == 54, "54 recipes made (got %d)" % made)
+	ok(made == 56, "56 recipes made (got %d)" % made)
 
 func test_m3_wear_spoil() -> void:
 	var e = fresh(at(2026, 6, 21, 9))
@@ -793,6 +793,37 @@ func test_m6_projects() -> void:
 			if D.item(k).get("r", "C") in ["R", "M"]:
 				r2 += int(s2.shore.pile[k])
 	ok(r2 >= r1, "shrine: no fewer rares (%d vs %d)" % [r2, r1])
+	# GP09-GP12 (built 2026-12-16): sixteen projects, each with a spot and a model on the island
+	ok(P.LIST.size() == 16, "16 Grand Projects (%d)" % P.LIST.size())
+	var M = load("res://scripts/games/beached2/beached2_models.gd")
+	var placed := true
+	for p in P.LIST:
+		if not D.CAMP.has(str(p.key)) or not M.STRUCT.has(str(p.key)):
+			placed = false
+	ok(placed, "every project has a spot (D.CAMP) and a model (STRUCT)")
+	var bo = fresh(at(2026, 6, 21, 9))
+	ok(bo.bottle_reply_odds() == [D.BOTTLE_REPLY_CHANCE, D.BOTTLE_REPLY_MAX], "bottles: plain odds")
+	bo.structures["slingshot"] = {"built": bo.t}
+	ok(bo.bottle_reply_odds() == [D.SLING_REPLY_CHANCE, D.SLING_REPLY_MAX], "slingshot: better odds")
+	bo.structures["seagull_post"] = {"built": bo.t}
+	ok(float(bo.bottle_reply_odds()[0]) == 1.0, "seagull: every bottle gets a reply")
+	var gifts := 0
+	for d in 4:
+		bo.shore.pile = {}
+		bo._project_daily(bo.start_day + d)
+		for k in bo.shore.pile:
+			gifts += int(bo.shore.pile[k])
+	ok(gifts >= 2, "seagull: a gift every %d mornings (%d in 4)" % [D.GULL_GIFT_DAYS, gifts])
+	var ar = fresh(at(2026, 6, 21, 9))
+	var m0: float = ar.mood
+	ok(ar.arcade_played(12) and int(ar.stats.arcade_best) == 12, "arcade: first score is a record")
+	ok(not ar.arcade_played(5) and int(ar.stats.arcade_best) == 12, "arcade: a lower score keeps the record")
+	ok(ar.mood >= m0 + D.FUN_MOOD - 0.01 and ar.mood < m0 + 2.0 * D.FUN_MOOD, "arcade: mood lift once an hour")
+	var ci = fresh(at(2026, 6, 21, 9))
+	ok(ci.watch_film().is_empty(), "cinema: no films before a bottle note")
+	ci.shore.bottles = 2
+	var film: Dictionary = ci.watch_film()
+	ok(str(film.get("title", "")) != "" and str(film.get("note", "")) in D.BOTTLE_NOTES, "cinema: a film from a bottle note")
 	# save round trip
 	var sv = fresh(at(2026, 6, 21, 9))
 	sv.projects = {"GP01": {"start": sv.t, "done": sv.t + 86400.0}}

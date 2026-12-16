@@ -94,6 +94,7 @@ extends Control
 ##             {"text": "🌐 Online", "sub": "Two phones", "action": online.open_lobby, "multi": true},
 ##         ],
 ##         "save_path": SAVE_PATH,           # Resume shows while this file exists
+##         "resume_label": "Continue",       # optional: another word for that line (Stonewater; STANDARDS Landing)
 ##         "resume": _load_saved_game,
 ##         "board": "Best score",            # the stat the 🏆 Leaderboard ranks ("none": no board)
 ##         "board_note": "How the score is counted.",
@@ -140,6 +141,8 @@ extends Control
 const SOUND_OPTIONS_PATH := "res://scripts/common/sound_options.gd"
 const PAD_OPTIONS_PATH := "res://scripts/common/pad/pad_options.gd"
 const VOODOO_PATH := "res://scripts/common/voodoo.gd"
+const FOOTER_LOGO := "res://media/hub/brand/viral_skull_gray.png"  # APK side (app 0.50+); load() guarded
+const FOOTER_MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const ORIENTATION_PATH := "res://scripts/common/orientation.gd"
 const HUB_SCENE := "res://scenes/hub/hub.tscn"
 const MIN_TAP := 96.0  # 48 dp on the 360 dp design width (720 px): smallest tap target, MENU008
@@ -207,6 +210,9 @@ var _help_toast: Label  # in-game toast for helps (the pause one hides with the 
 var _logo: Control
 ## cfg "landing" + "landing_style" (docs/claude/landing-styles.md): the styled Landing's node, or null for the stack.
 var _style: Control = null
+var _skull_badge: Control = null     # the Landing's 💀 badge (STANDARDS §19d), null without skins
+var _footer: Control = null          # STANDARDS §19b Landing footer (inline or floating)
+var _footer_floats := false          # true: laid over a styled Landing, placed clear of its buttons
 var _paused_by_me: bool = false
 var _more: GridContainer
 var _more_toggle: Button = null  # cfg "compact": the ☰ More button that folds the cards out
@@ -281,6 +287,28 @@ class _SkullBadge extends Control:
 	var t := 0.0
 	var top_text := "Try this on"
 	var bot_text := "Skull Mode"
+	## STANDARDS §19d: the badge shows the state. Off = the "try this on" loop; on = lit (the skull held,
+	## a red glow). flip(on) plays the change once (toggle -> skull, or skull -> toggle).
+	var on := false
+	var off_text := "Try this on"   # top line while off
+	var on_text := "On"   # top line while on, over Skull Mode (the arc fits about 11 letters)
+	var _anim := -1.0   # 0..1 through a flip, -1 = none
+	var _from := 0.0
+	var _to := 0.0
+
+	func flip(to_on: bool) -> void:
+		on = to_on
+		top_text = on_text if on else off_text
+		_from = 12.0 if on else 80.0
+		_to = 50.0 if on else 100.0
+		_anim = 0.0
+		queue_redraw()
+
+	func set_state(to_on: bool) -> void:
+		on = to_on
+		top_text = on_text if on else off_text
+		_anim = -1.0
+		queue_redraw()
 	var _head := PackedVector2Array()
 	var _eye := PackedVector2Array()
 
@@ -308,6 +336,11 @@ class _SkullBadge extends Control:
 		if not is_visible_in_tree():
 			return
 		t = fmod(t + delta, LOOP)
+		if _anim >= 0.0:
+			_anim += delta / 0.7
+			if _anim >= 1.0:
+				_anim = -1.0
+				t = 0.0   # off: the loop starts from its idle frame
 		queue_redraw()
 
 	## Keyframes [[percent, value], ...] with ease-in-out between them (CSS-like).
@@ -325,6 +358,12 @@ class _SkullBadge extends Control:
 		var s := side / 400.0
 		var off := (size - Vector2(side, side)) / 2.0
 		var p := t / LOOP * 100.0
+		if _anim >= 0.0:
+			p = lerpf(_from, _to, _anim)
+		elif on:
+			p = 50.0
+			# lit: a soft red glow behind the held skull
+			draw_circle(off + Vector2(200, 206) * s, 150.0 * s, Color(RED, 0.16 + 0.06 * sin(t * TAU / LOOP)))
 		_arc_text(top_text, 95.0, true, off, s)
 		# Toggle
 		var tc: Color = _kf(p, [[0, GREY], [12, GREY], [24, RED], [91, RED], [98, GREY], [100, GREY]])
@@ -463,6 +502,7 @@ func show_home() -> void:
 	refresh()
 	if _style != null:
 		_style.set_active(true)
+	_queue_place_footer()
 	_pause_tree()
 	_remove_drawer()
 
@@ -611,6 +651,7 @@ func _show_screen_node(id: String, instant: bool) -> void:
 		target.on_shown()
 	if _style != null and _style.has_method("on_screen"):
 		_style.on_screen(id)  # a Landing style refreshes its own screens' live numbers
+	_queue_place_footer()
 	if menu_canvas != null and is_instance_valid(menu_canvas):
 		var ui: Array = target.get_meta("stagger") if target.has_meta("stagger") else target.get_children()
 		menu_canvas.go_to(id, [] if instant else ui, str(screens[id].type) in ["options", "records"])
@@ -923,7 +964,11 @@ func help_toast(text: String, secs: float = 3.0) -> void:
 	var w: float = minf(620.0, view.x - 48.0)
 	_help_toast.text = text
 	_help_toast.custom_minimum_size = Vector2(w, 0)
+	# a wrapping Label measures its height at its current width: give it the width first, or the
+	# first toast (width 0) comes out as a tall, narrow box (audit 2026-12-14)
+	_help_toast.size = Vector2(w, 0)
 	_help_toast.reset_size()
+	_help_toast.size = Vector2(w, _help_toast.get_minimum_size().y)
 	_help_toast.position = Vector2((view.x - w) / 2.0, view.y * 0.72)
 	_help_toast.visible = true
 	_help_toast.modulate.a = 1.0
@@ -972,7 +1017,7 @@ func refresh() -> void:
 	resume_btn.visible = can_resume
 	if can_resume:
 		var detail: String = str(cfg.resume_text.call()) if cfg.has("resume_text") else ""
-		resume_btn.text = "▶  " + tr("Resume") + ("   ·   " + detail if detail != "" else "")
+		resume_btn.text = "▶  " + tr(str(cfg.get("resume_label", "Resume"))) + ("   ·   " + detail if detail != "" else "")
 	var last := _last_mode()
 	# Quick Play only when there's a choice to skip (one way to play is
 	# already one tap on the Landing).
@@ -1004,6 +1049,7 @@ func _build_home() -> void:
 	if cfg.has("landing") and cfg.has("landing_style"):
 		_style = cfg.landing_style.build(self, home)
 		if _style != null:
+			_add_floating_footer()
 			return
 	var art_path: String = cfg.get("art", "")
 	if art_path != "" and ResourceLoader.exists(art_path):
@@ -1139,9 +1185,8 @@ func _build_home() -> void:
 		b.pressed.connect(_on_more.bind(it[2]))
 		more.add_child(b)
 	_add_fact_card(box)
-	var ver := _version_row()
-	if ver != null:
-		box.add_child(ver)
+	_footer = make_footer()   # STANDARDS §19b, inline at the end of the stack (it scrolls with it)
+	box.add_child(_footer)
 	if rating != null:
 		box.add_child(rating)
 	if _compact():
@@ -1209,28 +1254,169 @@ func _rating_row() -> Control:
 		col.add_child(help)
 	return col
 
-## The bottom of the Landing: "App v0.38.2 · game v9", so you can tell which build you are playing. The game
-## number is the pack you downloaded (the published one when the pack comes with the app). Older apps lack
-## Version / Catalog.local_version, so each part shows only when it exists.
+## Before STANDARDS §19b (2026-12-14) this was the Landing's "App v0.38.2 · game v9" line. Landing styles
+## (landing_styles.gd, a game's own style such as Bridge Master's landing_slabs.gd) still call it and hide
+## what it returns when space is short, but the footer must always show: so it returns null now and the
+## kit floats the footer over those Landings instead (_add_floating_footer).
 func _version_row() -> Control:
-	var parts: Array = []
-	if ResourceLoader.exists("res://scripts/common/version.gd"):
-		parts.append(tr("App v%s") % str(load("res://scripts/common/version.gd").VERSION))
-	var catalog := get_node_or_null("/root/Catalog")
-	if catalog != null and catalog.has_method("local_version") and catalog.has_method("get_game"):
-		var gid := str(consts.get("ID", ""))
-		if gid == "":
-			gid = _scene_game_id()
-		var v := int(catalog.local_version(gid))
-		if v <= 0:
-			v = int(catalog.get_game(gid).get("version", 0))
-		if v > 0:
-			parts.append(tr("game v%d") % v)
-	if parts.is_empty():
-		return null
-	var row := label(" · ".join(parts), 18, DIM, false, true)
+	return null
+
+## STANDARDS §19b: the small Landing footer: grey Viral skull logo, then "Ages 7+ · v14 · Oct 2026".
+## Built once here for every game (never per game). Each part shows only when known: the rating from the
+## manifest "content" block, the version of the pack you have (else the published one), the month-year the
+## game was added (manifest "added"). Older apps lack the logo file or Catalog: those parts are left out.
+func make_footer() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "KitFooter"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var logo_path := FOOTER_LOGO
+	if not ResourceLoader.exists(logo_path):
+		logo_path = "res://games/%s/viral_logo.png" % _footer_game_id()   # a pack that carries its own copy
+	if ResourceLoader.exists(logo_path):
+		var tex := TextureRect.new()
+		tex.name = "FooterLogo"
+		tex.texture = load(logo_path)
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.custom_minimum_size = Vector2(28, 28)
+		tex.modulate = Color(1, 1, 1, 0.6)
+		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(tex)
+	var text := footer_text()
+	if text != "":
+		var l := label(text, 17, Color(1, 1, 1, 0.55), false, false)
+		l.name = "FooterText"
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+		l.add_theme_constant_override("outline_size", 5)
+		row.add_child(l)
 	return row
+
+func _footer_game_id() -> String:
+	var gid := str(consts.get("ID", ""))
+	return gid if gid != "" else _scene_game_id()
+
+## "Ages 7+ · v14 · Oct 2026" (each part only when known).
+func footer_text() -> String:
+	var parts: Array = []
+	var catalog := get_node_or_null("/root/Catalog")
+	var game: Dictionary = {}
+	if catalog != null and catalog.has_method("get_game"):
+		game = catalog.get_game(_footer_game_id())
+	if bool(game.get("has_content", false)):
+		parts.append(tr("Ages %d+") % int(game.get("min_age", 3)))
+	var v := 0
+	if catalog != null and catalog.has_method("local_version"):
+		v = int(catalog.local_version(_footer_game_id()))
+	if v <= 0:
+		v = int(game.get("version", 0))
+	if v > 0:
+		parts.append("v%d" % v)
+	var when := footer_month(str(game.get("added", "")))
+	if when != "":
+		parts.append(when)
+	return " · ".join(parts)
+
+## "2026-10-04" (or "2026-10") -> "Oct 2026" / "Oct 2026" in Spanish ("Ene", "Feb"...); "" when unknown.
+func footer_month(date: String) -> String:
+	var bits := date.split("-")
+	if bits.size() < 2 or not bits[0].is_valid_int() or not bits[1].is_valid_int():
+		return ""
+	var m := bits[1].to_int()
+	if m < 1 or m > 12:
+		return ""
+	return "%s %s" % [tr(FOOTER_MONTHS[m - 1]), bits[0]]
+
+## A styled Landing (menu styles, carousel) draws its own layout: the footer floats over it, at the
+## bottom, in the first spot that covers no button (centre, then left, then right; above a bottom bar of
+## buttons that fills the row; logo only if the text doesn't fit anywhere; hidden if nothing fits). A game that still builds its own "Footer" keeps it.
+func _add_floating_footer() -> void:
+	_footer = make_footer()
+	_footer_floats = true
+	home.add_child(_footer)
+	_footer.visible = false
+	get_viewport().size_changed.connect(_queue_place_footer)
+	_queue_place_footer()
+
+func _queue_place_footer() -> void:
+	if _footer == null or not _footer_floats:
+		return
+	call_deferred("_place_footer")
+	# Landing rows slide / fade in: place again once they have settled.
+	get_tree().create_timer(0.7).timeout.connect(_place_footer)   # runs while the Landing pauses the tree
+
+func _place_footer() -> void:
+	if _footer == null or not is_instance_valid(_footer) or not _footer_floats:
+		return
+	if home.find_child("Footer", true, false) != null:   # the game's own (pre-§19b) footer
+		_footer.queue_free()
+		_footer = null
+		return
+	var on_landing := home.visible and (screens.is_empty() or current_screen() == "landing")
+	if not on_landing or home.size.x < 10.0:
+		_footer.visible = false
+		return
+	var blockers := _footer_blockers()
+	var text: Control = _footer.get_node_or_null("FooterText")
+	for logo_only in [false, true]:
+		if text != null:
+			text.visible = not logo_only
+		elif logo_only:
+			break
+		_footer.reset_size()
+		var sz := _footer.get_combined_minimum_size()
+		var y := home.size.y - sz.y - 10.0
+		# The bottom row first; if a bar of buttons fills it, just above that bar (twice at most).
+		for step in 3:
+			var xs := [(home.size.x - sz.x) * 0.5, 16.0, home.size.x - sz.x - 16.0]
+			var top := y
+			for x in xs:
+				var r := Rect2(Vector2(x, y), sz)
+				var clear := true
+				for b in blockers:
+					if (b as Rect2).intersects(r.grow(4.0)):
+						clear = false
+						top = minf(top, (b as Rect2).position.y)
+				if clear:
+					_footer.position = r.position
+					_footer.size = sz
+					_footer.visible = true
+					return
+			y = top - sz.y - 6.0
+			if y < home.size.y * 0.6:   # only in the bottom part of the Landing
+				break
+	_footer.visible = false
+
+## Rects (in home's space) of everything tappable on the Landing: buttons and small input-taking Controls.
+func _footer_blockers() -> Array:
+	var out: Array = []
+	var inv := home.get_global_transform().affine_inverse()
+	var area := home.size.x * home.size.y
+	var stack: Array = home.get_children()
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n == _footer or not (n is CanvasItem) or not (n as CanvasItem).visible:
+			continue
+		stack.append_array(n.get_children())
+		if n.has_method("footer_avoid"):
+			# drawn decoration a style asks the footer to keep off (landing_styles Rules: the ornament)
+			var gx: Transform2D = inv * (n as CanvasItem).get_global_transform()
+			for r in n.footer_avoid():
+				var rr: Rect2 = r
+				out.append(Rect2(gx * rr.position, Vector2.ZERO).expand(gx * rr.end))
+		if not (n is Control):
+			continue
+		var c := n as Control
+		var tappable := c is BaseButton or (c.mouse_filter == Control.MOUSE_FILTER_STOP and c.size.x * c.size.y < area * 0.25)
+		if not tappable or c.size.x < 2.0 or c.size.y < 2.0:
+			continue
+		var g := c.get_global_transform()
+		var a: Vector2 = inv * (g * Vector2.ZERO)
+		var b: Vector2 = inv * (g * c.size)
+		out.append(Rect2(a, Vector2.ZERO).expand(b))
+	return out
 
 func _open_help() -> void:
 	var path := "res://scripts/common/consent.gd"
@@ -1903,7 +2089,7 @@ func _opt_note(body: Control, text: String) -> void:
 func _show_options() -> void:
 	var parts := _overlay(tr("⚙ Options"), BUTTON, true)
 	var body: VBoxContainer = parts[1]
-	if _has_skins():
+	if _has_skins() and not _occult_blocked():
 		body.add_child(_section(tr("Look")))
 		body.add_child(choice_row(["Classic", "💀 Voodoo"], 1 if skin_name() == "voodoo" else 0, _on_skin_pick, BUTTON))
 		_opt_note(body, tr("Classic: the game's traditional colours. Voodoo: neon on black, with skulls."))
@@ -1953,22 +2139,36 @@ func _show_options() -> void:
 	_show_overlay(parts[0])
 
 ## The game's shared on-screen controller (scripts/common/pad/pad_controller.gd), or null.
-## A game opts in by defining `_pad() -> Control`; Options then shows its Controls section.
+## A game may define `_pad() -> Control`; otherwise any Pad inside the game is found by its group
+## (STANDARDS §19a: every Pad game shows 🎮 Controls; apps whose Pad has no group show none).
 func _game_pad() -> Control:
 	var g := get_parent()
 	if g != null and g.has_method("_pad"):
 		return g._pad()
+	if g == null or not is_inside_tree():
+		return null
+	for n in get_tree().get_nodes_in_group("viral_pad"):
+		if n is Control and g.is_ancestor_of(n) and not bool(n.get("preview")):
+			return n
 	return null
 
 ## "classic" or "voodoo" for this game: the player's pick in Options, else
 ## the game's own older choice, else the app-wide skull mode (off = Classic).
 func skin_name() -> String:
+	if _occult_blocked():
+		return "classic"   # Options > Safety > occult: Skull mode stays off, whatever this game saved (§19d)
 	if _prefs.has("skin"):
 		return str(_prefs.skin)
 	var g := get_parent()
 	if g and g.has_method("_current_skin"):
 		return str(g._current_skin())
 	return "voodoo" if ResourceLoader.exists(VOODOO_PATH) and load(VOODOO_PATH).is_on() else "classic"
+
+## Options > Safety > occult (hub Options): no Skull mode anywhere (owner 2026-11-13, STANDARDS §19d).
+## Older apps have no Safety: false there.
+func _occult_blocked() -> bool:
+	var st := get_node_or_null("/root/Settings")
+	return st != null and st.has_method("safety_on") and bool(st.safety_on("occult"))
 
 func _has_skins() -> bool:
 	var g := get_parent()
@@ -1980,12 +2180,15 @@ func _skin_on() -> bool:
 ## 💀 "Try this on / Skull Mode" badge in the Landing's bottom-right corner (above the icon bar), over
 ## whatever layout the game uses, on games that have a Skull mode.
 func _add_skull_badge() -> void:
-	if home == null or not _has_skins():
+	if home == null or not _has_skins() or _occult_blocked():
 		return
 	var badge := _SkullBadge.new()
-	badge.top_text = tr("Try this on")
+	badge.off_text = tr("Try this on")
+	badge.on_text = tr("On")
 	badge.bot_text = tr("Skull Mode")
+	badge.set_state(_skin_on())
 	badge.gui_input.connect(_on_skull_badge)
+	_skull_badge = badge
 	home.add_child(badge)
 	badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	badge.offset_left = -134
@@ -1999,12 +2202,19 @@ func _on_skull_badge(event: InputEvent) -> void:
 		if _dragged():
 			return
 		_on_skin_pick(0 if _skin_on() else 1)
+		if _skull_badge != null:
+			_skull_badge.flip(_skin_on())
+		var sfx := get_node_or_null("/root/Sfx")
+		if sfx != null and sfx.has_method("play"):
+			sfx.play("toggle")
 		help_toast(tr("💀 Skull mode") + ": " + (tr("On") if _skin_on() else tr("Off")), 1.6)
 
 func _on_skin_pick(i: int) -> void:
 	_prefs["skin"] = "voodoo" if i == 1 else "classic"
 	_save_prefs()
 	_push_skin()
+	if _skull_badge != null and _skull_badge.on != _skin_on():
+		_skull_badge.set_state(_skin_on())   # picked in ⚙ Options: the Landing's badge follows
 
 func _push_skin() -> void:
 	var g := get_parent()
@@ -2675,7 +2885,7 @@ const OWN_BG_GAMES := ["geometry_wars", "snake", "block_drop", "paddle_ball", "b
 	"bird_hop", "alien_attack", "frog_crossing", "gem_match", "simon", "whack_a_mole",
 	"reaction_test", "bubble_pop", "rock_blaster", "city_defense", "maze_muncher", "moon_lander",
 	"stack_tower", "sky_hop", "air_hockey", "barrel_climb", "cannon_duel", "crypt_crawler", "wilson", "beached2",
-	"star_runner", "sky_raider", "mini_golf", "pool", "last_shift", "turned", "the_runner", "runner2", "tilt_maze", "bug_chain", "hover_duel", "ink_ninja", "wolf_pack", "mini_golf_3d", "hesperia", "ancient_assassins", "sniper_hold", "red_mist", "sky_archers", "archery", "ball_run", "tower_drop", "bouncy_ball", "tank_clash"]
+	"star_runner", "sky_raider", "mini_golf", "pool", "last_shift", "turned", "the_runner", "runner2", "tilt_maze", "bug_chain", "hover_duel", "ink_ninja", "wolf_pack", "mini_golf_3d", "hesperia", "ancient_assassins", "sniper_hold", "red_mist", "sky_archers", "archery", "ball_run", "tower_drop", "bouncy_ball", "tank_clash", "death"]
 const BG_DIR := "res://media/hub/backgrounds/"  # in the APK (v0.34+); older apps: no texture
 
 ## The scene's game id, from res://scenes/games/<id>/<id>.tscn ("" if unknown).

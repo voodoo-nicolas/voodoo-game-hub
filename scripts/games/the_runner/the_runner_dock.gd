@@ -10,6 +10,7 @@ extends Control
 const D = preload("res://scripts/games/the_runner/the_runner_data.gd")
 const S = preload("res://scripts/games/the_runner/the_runner_spiral.gd")
 const UI = preload("res://scripts/games/the_runner/the_runner_ui.gd")
+const Shop = preload("res://scripts/games/the_runner/the_runner_shop.gd")
 
 var game: Control
 var page := ""                  # "" = the dock, else market / shipyard / fixer / jobs / crew / office / laundry / kessel / handin
@@ -31,13 +32,13 @@ func rebuild() -> void:
 	var wd: Dictionary = D.WORLDS[e.loc]
 	add_child(UI.backdrop(str(wd.view) if page == "" else str(wd.dock)))
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.18 if page == "" else 0.42)
+	shade.color = Color(0, 0, 0, 0.18 if page == "" else 0.5)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 	match page:
-		"market": _market()
-		"shipyard": _shipyard()
+		"market": Shop.market(self)   # card screens (the_runner_shop.gd); _market() below is the old list, kept
+		"shipyard": Shop.shipyard(self)
 		"fixer": _fixer()
 		"jobs": _jobs()
 		"crew": _crew()
@@ -109,42 +110,59 @@ func _dock() -> void:
 	for c in e.deliverable_contracts():
 		var t := UI.tr_s("Deliver %d x %s") % [c.qty, UI.good_name(c.good)] if c.kind == "carry" else UI.tr_s("Collect the bounty")
 		box.add_child(UI.button("📦 " + t, _deliver.bind(c.id), UI.c("go"), 20, 50))
+	# the services in four short groups (owner 2026-12-15: lean, easy to read), each under a small heading
 	var jobs: Array = e.quest_offers()
+	var work := []
 	if not jobs.is_empty():
 		var open_n: int = jobs.filter(func(j): return j[1].is_empty()).size()
-		box.add_child(UI.button("❗ " + UI.tr_s("Job board (%d)") % open_n, open.bind("jobs"), UI.c("warn"), 22, 52))
-	if _crew_here().size() > 0:
-		box.add_child(UI.button("🧑‍🚀 " + UI.tr_s("Crew for hire"), open.bind("crew"), UI.c("warn"), 22, 52))
-	if e.has_service("market"):
-		box.add_child(UI.button("🛒 " + UI.tr_s("Market"), open.bind("market"), UI.c("accent"), 22, 52))
-	if e.has_service("shipyard"):
-		box.add_child(UI.button("🔧 " + UI.tr_s("Shipyard"), open.bind("shipyard"), UI.c("accent"), 22, 52))
+		work.append(UI.button("❗ " + UI.tr_s("Job board (%d)") % open_n, open.bind("jobs"), UI.c("warn"), 20, 42))
 	if e.has_service("fixer"):
-		box.add_child(UI.button("🤝 " + UI.tr_s("Fixer: jobs"), open.bind("fixer"), UI.c("accent"), 22, 52))
-	if e.has_service("office"):
-		box.add_child(UI.button("🏛 " + UI.tr_s("Faction office"), open.bind("office"), UI.c("accent"), 22, 52))
-	if e.has_service("front") and e.flags.has("black_market"):
-		box.add_child(UI.button("🧺 " + UI.tr_s("The laundry"), open.bind("laundry"), UI.c("accent"), 22, 52))
-	if e.has_service("collector"):
-		box.add_child(UI.button("💰 " + UI.tr_s("Kessel's collector"), open.bind("kessel"), UI.c("accent"), 22, 52))
+		work.append(UI.button("🤝 " + UI.tr_s("Fixer: jobs"), open.bind("fixer"), UI.c("accent"), 20, 42))
+	if _crew_here().size() > 0:
+		work.append(UI.button("🧑‍🚀 " + UI.tr_s("Crew for hire"), open.bind("crew"), UI.c("warn"), 20, 42))
 	if e.has_service("salvage"):
-		box.add_child(UI.button("🔍 " + UI.tr_s("Search the wrecks (1 day)"), _salvage, UI.c("accent"), 22, 52))
+		work.append(UI.button("🔍 " + UI.tr_s("Search the wrecks (1 day)"), _salvage, UI.c("accent"), 20, 42))
+	_group(box, "Work", work)
+	var trade := []
+	if e.has_service("market"):
+		trade.append(UI.button("🛒 " + UI.tr_s("Market"), open.bind("market"), UI.c("accent"), 20, 42))
+	if e.has_service("front") and e.flags.has("black_market"):
+		trade.append(UI.button("🧺 " + UI.tr_s("The laundry"), open.bind("laundry"), UI.c("accent"), 20, 42))
+	if e.has_service("collector"):
+		trade.append(UI.button("💰 " + UI.tr_s("Kessel's collector"), open.bind("kessel"), UI.c("accent"), 20, 42))
+	if e.can_borrow():
+		trade.append(UI.button("💸 " + UI.tr_s("Borrow 500 from Kessel (owe 600)"), _borrow, UI.c("warn"), 18, 42))
+	_group(box, "Money", trade)
+	var yard := []
+	if e.has_service("shipyard"):
+		yard.append(UI.button("🔧 " + UI.tr_s("Shipyard"), open.bind("shipyard"), UI.c("accent"), 20, 42))
 	if e.has_service("fuel"):
 		var room := int(floor(float(e.tank()) - e.fuel))
-		var fb := UI.button("⛽ " + UI.tr_s("Refuel: %s") % UI.num(room * e.fuel_price()), _refuel, UI.c("accent"), 22, 52)
+		var fb := UI.button("⛽ " + UI.tr_s("Refuel: %s") % UI.num(room * e.fuel_price()), _refuel, UI.c("accent"), 20, 42)
 		fb.disabled = room <= 0 or e.total_credits() < e.fuel_price()
-		box.add_child(fb)
+		yard.append(fb)
 	if e.has_service("shipyard") and e.hull < e.max_hull():
-		var rb := UI.button("🛠 " + UI.tr_s("Repair: %s") % UI.num(e.repair_cost()), _repair, UI.c("accent"), 22, 52)
+		var rb := UI.button("🛠 " + UI.tr_s("Repair: %s") % UI.num(e.repair_cost()), _repair, UI.c("accent"), 20, 42)
 		rb.disabled = e.repair_cost() > 0 and e.total_credits() < int(ceil(e.repair_unit()))
-		box.add_child(rb)
-	if e.can_borrow():
-		box.add_child(UI.button("💸 " + UI.tr_s("Borrow 500 from Kessel (owe 600)"), _borrow, UI.c("warn"), 20, 52))
+		yard.append(rb)
+	_group(box, "Your ship", yard)
+	var port := []
+	if e.has_service("office"):
+		port.append(UI.button("🏛 " + UI.tr_s("Faction office"), open.bind("office"), UI.c("accent"), 20, 42))
+	_group(box, "Faction", port)
 	outer.add_child(UI.button("🚀 " + UI.tr_s("Launch"), game.launch, UI.c("go"), 24, 60))
 	for ch in box.get_children():
 		if ch is Button:
 			ch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # the column is narrow; long Spanish wraps
 	_news()
+
+## One group of the dock list: a small heading over its buttons (nothing when the port has none of them).
+func _group(box: VBoxContainer, heading: String, buttons: Array) -> void:
+	if buttons.is_empty():
+		return
+	box.add_child(UI.label(UI.tr_s(heading).to_upper(), 14, UI.c("dim")))
+	for b in buttons:
+		box.add_child(b)
 
 func _news() -> void:
 	var e = _e()

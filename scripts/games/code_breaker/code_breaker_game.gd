@@ -15,6 +15,9 @@ const UI = preload("res://scripts/common/ui.gd")
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/code_breaker/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-15 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"peg": "impact/wood_light", "invalid": "ui/wrong"}
 const SAVE_PATH := "user://code_breaker_save.json"
 
 const PEG_COLORS := [Color(0.93, 0.26, 0.26), Color(0.26, 0.6, 0.95), Color(0.3, 0.8, 0.35),
@@ -112,6 +115,7 @@ func _build_ui() -> void:
 		sb.set_corner_radius_all(44)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st, sb)
+		b.set_meta("sfx", "")  # a peg going in plays "peg"
 		b.pressed.connect(_on_color.bind(i))
 		palette.add_child(b)
 
@@ -173,6 +177,7 @@ func _on_color(i: int) -> void:
 	var slot := current.find(-1)
 	if slot >= 0:
 		current[slot] = i
+		_sfx("peg")
 	_refresh()
 
 func _on_backspace() -> void:
@@ -341,7 +346,8 @@ const TITLE_FOR_HOME := preload("res://scripts/games/code_breaker/code_breaker_h
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema, own title font + colours.
-		"landing": "cinema",
+		"landing": "stagger",  # S17 Staircase (2026-12-15 audit): was "cinema", the same as Light Flip
+		"menu_color": Color("c8243c"),
 		"landing_style": MenuStyles,
 		"title_font": "res://games/code_breaker/title.ttf",
 		"title_colors": [Color("3ee0ff"), Color("ff3ec8"), Color("ffe14a")],
@@ -423,6 +429,9 @@ func _load_saved_game() -> void:
 	_refresh()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

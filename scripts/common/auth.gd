@@ -657,9 +657,12 @@ func _load_known() -> void:
 	if _known_loaded:
 		return
 	_known_loaded = true
-	if not FileAccess.file_exists(KNOWN_PATH):
-		return
-	var f := FileAccess.open_encrypted_with_pass(KNOWN_PATH, FileAccess.READ, _known_key())
+	var path := KNOWN_PATH
+	if not FileAccess.file_exists(path):
+		path = KNOWN_PATH + ".tmp"   # a write cut off between delete and rename (Windows) left only this
+		if not FileAccess.file_exists(path):
+			return
+	var f := FileAccess.open_encrypted_with_pass(path, FileAccess.READ, _known_key())
 	if f == null:
 		return   # another device's file, or damaged: start empty
 	var data = JSON.parse_string(f.get_as_text())
@@ -672,12 +675,16 @@ func _load_known() -> void:
 			_known.append({"user_id": str(e.user_id), "name": str(e.get("name", "")), "email": str(e.get("email", "")),
 				"token": str(e.token), "last": int(e.get("last", 0))})
 
+## Written to a temp file and renamed over the real one (audit 2026-12-15): a write cut off by the
+## app being killed used to leave a damaged file, and every remembered account was lost.
 func _save_known() -> void:
-	var f := FileAccess.open_encrypted_with_pass(KNOWN_PATH, FileAccess.WRITE, _known_key())
+	var tmp := KNOWN_PATH + ".tmp"
+	var f := FileAccess.open_encrypted_with_pass(tmp, FileAccess.WRITE, _known_key())
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"remember": remember_me, "accounts": _known}))
 	f.close()
+	DirAccess.rename_absolute(tmp, KNOWN_PATH)
 
 # ---------- low-level HTTP helper ----------
 

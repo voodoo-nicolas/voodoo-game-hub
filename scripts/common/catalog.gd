@@ -119,6 +119,8 @@ func _ready() -> void:
 		if not _apply_manifest(_read_json_file(BUNDLED_MANIFEST)):
 			push_error("Catalog: bundled manifest.json is missing or malformed")
 
+	if OS.has_feature("web"):  # the games come in their own files beside the hub's (web.gd)
+		load("res://scripts/common/web.gd").mount_game_packs()
 	for id in _games_by_id:
 		if ResourceLoader.exists(_games_by_id[id].scene):
 			_bundled[id] = true
@@ -417,6 +419,12 @@ func all_games() -> Array:
 				seen[id] = true
 				out.append(g)
 	return out
+
+## A game in the hidden "dev" category. Owner rule 2026-12-14 (STANDARDS §2): it shows only in
+## In development, never in another list (New, Recently updated, Continue playing, Favorites, the
+## banner, search, Multiplayer...).
+func is_dev(g: Dictionary) -> bool:
+	return str(g.get("category", "")) == DEV_CATEGORY
 
 func set_dev_access(ok: bool) -> void:
 	if ok == dev_access:

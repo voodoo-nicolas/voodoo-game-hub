@@ -13,7 +13,8 @@ Owner rule (2026-10-07): **every game takes its music from the shared `Music` au
 - Player controls: Settings sound group `"music"` (🎵 on/off + volume) on the `Music` bus (feeds Master, so Mute all covers it).
 - Synthesized: Neon Blast's instruments + a lead melody in the second half of lively/techno loops. Rendered on a worker thread when first wanted (~0.5-1 s on PC), cached in `user://music_synth/` (~1.3 MB/track). **Bump `SYNTH_VERSION` when `SONGS` or instruments change.** Web works through 4 ms/frame. Listen: `godot --headless --path . --script res://tools/music_preview.gd` -> `builds/music_preview/`.
 - Real tracks: `.ogg` in `res://media/common/music/<style>/` (Tier 1) or `res://media/hub/music/<style>/` (APK) replace that style's synth; each needs a `CREDITS.json` entry.
-- Ducking under SFX is not built.
+- Ducking (2026-12-14): a compressor on the Music bus keyed by the SFX bus (`DUCK_*`: threshold -20 dB, ratio 2, attack 20 ms, release 350 ms) dips the music ~3-5 dB under loud effects; quiet taps barely move it. Added once in `_add_ducking()`. Not heard on a phone yet: tune `DUCK_*` if it pumps.
+- One pause state (`_sync_paused()`): Options pause, app in the background, 🎵 off. With 🎵 off the players pause (no OGG decoding for nothing) and resume where they were. Fixed 2026-12-14: coming back from the background used to resume music the player had paused in Options.
 
 ## Downloaded tracks (`scripts/common/music_library.gd`, `Music.library`; header = how-to)
 - Fetches the list once per launch (`Config.MUSIC_LIST_URL`, cached `user://music/music.json`; synth cache stays separate). Downloads a track when a game wants its pace (+ genre) to `user://music/<file>` (.part, sha256 checked), plays via `AudioStreamOggVorbis.load_from_file`. Folder capped 150 MB, LRU. Up to 4 tracks per style + genres, plus one new per style each app start. Options -> Storage shows/clears it; Credits lists each track's credit from the live list.

@@ -1,0 +1,29 @@
+game_id,category,menu_style,landing_type,background,palette,font,carousel_idea,date
+chess,board,carousel (flagship),full,art (landing_bg),gold / dark wood,title.ttf,y,2026-12-14
+sudoku,board,carousel (stock),compact,drawn grid,blue 6fb6ff / white,kit,y,2026-12-14
+minesweeper,board,S10 Bento,full,art (landing_bg.jpg),own art palette,title.ttf,n,2026-12-14
+tictactoe,board,S11 Stickers,full,drawn,sticker colours,title.ttf,n,2026-12-14
+connect4,board,S9 Marquee,full,drawn,red / yellow discs,title.ttf,n,2026-12-14
+checkers,board,S3 Rail,full,drawn,red / cream,Russo One,n,2026-12-15
+reversi,board,S8 Split,full,drawn,lime green / black / white,Racing Sans One,n,2026-12-15
+sea_battle,board,art landing (own picture),full,art (landing_bg.jpg),navy / steel,kit,n,2026-12-15
+dots_boxes,board,S14 Ransom (was S11 Stickers),full,drawn,cyan / red / paper grey,Permanent Marker,n,2026-12-15
+mancala,board,S1 Corner Ghost,full,drawn,wood browns,Shrikhand,n,2026-12-15
+backgammon,board,S15 Tavern (was S3 Rail),full,drawn,dark wood / cream / red,title.ttf,n,2026-12-15
+morris,board,S2 Center Ring,full,drawn,cream / gold on slate,title.ttf,n,2026-12-15
+peg_solitaire,board,S4 Monument (was S10 Bento; S17 tried),full,drawn,orange / teal / violet on navy,title.ttf,n,2026-12-15
+lights_out,board,S7 Diegetic Cinema,full,drawn,yellow / cyan / magenta on black,title.ttf,n,2026-12-15
+box_pusher,board,S6 Stone Slabs,full,drawn,amber / tan / green on brown,title.ttf,n,2026-12-15
+fifteen_puzzle,board,S12 Filigree Crest (was S8 Split; S16 Brass tried),full,drawn,blue / white / yellow on navy,title.ttf,n,2026-12-15
+g2048,board,S18 Diamond Tree (was S2 Center Ring),full,drawn,orange / coral / yellow on brown,title.ttf,n,2026-12-15
+kakuro,board,S13 Holo Panel (was S4 Monument),full,drawn,cyan / amber / red on charcoal,title.ttf,n,2026-12-15
+nonogram,board,S16 Brass Plaque (was S10 Bento; S5 Scroll not built),full,drawn,pixel pink / cyan / yellow / green on slate,title.ttf,n,2026-12-15
+code_breaker,board,S17 Staircase (was S7 Cinema),full,drawn,cyan / magenta / yellow + deep red on black,title.ttf,n,2026-12-15
+hanoi,board,S4 Monument (kept; also Peg Solitaire: all built styles now used in board),full,drawn,yellow / coral / blue on navy,title.ttf,n,2026-12-15
+calcudoku,board,S3 Rail (kept; also Checkers),full,drawn,mint / white on deep green,title.ttf,n,2026-12-15
+pipe_flow,board,S9 Marquee (kept; also Connect 4),full,drawn,green / pink / blue / yellow on indigo,title.ttf,n,2026-12-15
+five_in_row,board,S8 Split (kept; also Reversi),full,drawn,red / white / blue on dark wine,title.ttf,n,2026-12-15
+mahjong,board,S2 Center Ring (kept; also Morris),full,drawn,jade / red / gold on dark green,title.ttf,n,2026-12-15
+beached2,dev,custom (beached_landing: wooden logo + 4 big buttons; own film intro),custom,art (landing picture + 3D island behind play),sand / sea blue / palm green,title.ttf,n,2026-12-16
+death,dev (action),carousel (flagship; RULES grid),full,art (owner landing_bg.webp) + drifting haze; battles: sky moods night/dusk/gloom,blood red / bone / near-black,title art from the picture,y,2026-12-16
+wolf_pack,action / open world,S1 Corner Ghost (kept),full,art (pack on a ridge at dusk) + live 3D world,slate / dusk amber / snow white,title.ttf,n,2026-12-16

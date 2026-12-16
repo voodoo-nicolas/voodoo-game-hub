@@ -7,6 +7,10 @@ extends Control
 ##   A  fire (when there is no aim stick)    B  dash    X  ping ring    Y  spawn a target
 ##   pause button  opens / closes the settings panel      info button  toggles the button map
 ## The top bar cycles layouts and looks. Keyboard on PC: WASD move, arrows aim, K L J I = A B X Y.
+## Controller check (2026-12-16, owner: "a joystick test / map confirmation app"): the right-hand panel
+## shows the gamepad's name, every raw button and axis as the device sends it, the last events, and how
+## often a game asking `is_action_just_pressed` (as Beached 2 does, from its own _process, before the
+## pad's) saw each pad action. Every row lit and every count going up = the mapping works for games.
 
 const Pad = preload("res://scripts/common/pad/pad_controller.gd")
 const Options = preload("res://scripts/common/pad/pad_options.gd")
@@ -38,6 +42,13 @@ var _score := 0
 var _shots := 0
 var _readout_t := 0.0
 var _seed_done := false
+var _joy_label: Label
+var _joy_log: Array = []        # last raw gamepad events, newest first
+var _just := {}                 # pad action -> times a game-style just_pressed check saw it
+const JOY_BTN_NAMES := ["A", "B", "X", "Y", "View/Back", "Guide", "Start/Menu", "L-stick", "R-stick", "LB", "RB",
+	"D-up", "D-down", "D-left", "D-right", "Share", "Paddle1", "Paddle2", "Paddle3", "Paddle4", "Touchpad"]
+const JOY_AXIS_NAMES := ["LX", "LY", "RX", "RY", "LT", "RT"]
+const JUST_ACTIONS := ["pad_a", "pad_b", "pad_x", "pad_y", "pad_fire", "pad_pause", "pad_info", "pad_lb", "pad_rb", "pad_lt", "pad_ls", "pad_rs"]
 
 func _ready() -> void:
 	Orientation.lock_landscape()
@@ -86,6 +97,13 @@ func _build_ui() -> void:
 	_readout.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0, 0.9))
 	_readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_readout)
+	_joy_label = Label.new()
+	_joy_label.add_theme_font_size_override("font_size", 15)
+	_joy_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6, 0.95))
+	_joy_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_joy_label.add_theme_constant_override("outline_size", 4)
+	_joy_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_joy_label)
 	# Settings drawer: between the two thumbs so the controller stays usable (and visible) while tuning.
 	_opts_panel = PanelContainer.new()
 	_opts_panel.visible = false
@@ -117,6 +135,7 @@ func _bar_button(text: String, cb: Callable) -> Button:
 func _on_resized() -> void:
 	if _opts_panel == null:
 		return
+	_joy_label.position = Vector2(size.x * 0.62, 66.0)
 	_opts_panel.position = Vector2(size.x * 0.27, 70.0)
 	_opts_panel.size = Vector2(size.x * 0.46, maxf(160.0, size.y - 70.0 - 150.0))
 	if not _seed_done and size.x > 100.0:
@@ -159,6 +178,55 @@ func _on_pad_button(id: String) -> void:
 			_rings.append({"p": _ship, "r": 20.0})
 		"y":
 			_spawn_target()
+
+# ---------------------------------------------------------------- controller check
+## Runs before the pad's own _process (the pad is a child), like a game's: what it sees is what games see.
+func _process(_delta: float) -> void:
+	for a in JUST_ACTIONS:
+		if InputMap.has_action(a) and Input.is_action_just_pressed(a):
+			_just[a] = int(_just.get(a, 0)) + 1
+
+func _input(e: InputEvent) -> void:
+	var line := ""
+	if e is InputEventJoypadButton:
+		var i: int = e.button_index
+		line = "btn %d %s %s" % [i, JOY_BTN_NAMES[i] if i < JOY_BTN_NAMES.size() else "?", "down" if e.pressed else "up"]
+	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.5:
+		var i: int = e.axis
+		line = "axis %d %s %+.2f" % [i, JOY_AXIS_NAMES[i] if i < JOY_AXIS_NAMES.size() else "?", e.axis_value]
+	if line != "" and (_joy_log.is_empty() or _joy_log[0] != line):
+		_joy_log.push_front(line)
+		_joy_log.resize(mini(_joy_log.size(), 8))
+
+func _joy_text() -> String:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		return "CONTROLLER: none connected\n(plug it in; Windows: joy.cpl must list it)"
+	var out: Array = []
+	for d in pads:
+		out.append("CONTROLLER %d: %s" % [d, Input.get_joy_name(d)])
+		out.append("  guid %s  known mapping: %s" % [Input.get_joy_guid(d), "yes" if Input.is_joy_known(d) else "NO"])
+		var held: Array = []
+		for i in JOY_BTN_NAMES.size():
+			if Input.is_joy_button_pressed(d, i):
+				held.append("%d %s" % [i, JOY_BTN_NAMES[i]])
+		out.append("  held: " + (", ".join(held) if not held.is_empty() else "-"))
+		var ax: Array = []
+		for i in JOY_AXIS_NAMES.size():
+			ax.append("%s %+.2f" % [JOY_AXIS_NAMES[i], Input.get_joy_axis(d, i)])
+		out.append("  " + "  ".join(ax.slice(0, 3)))
+		out.append("  " + "  ".join(ax.slice(3, 6)))
+	out.append("pad: %s" % ("GAMEPAD mode (on-screen pad hidden)" if pad.has_method("gamepad_active") and pad.gamepad_active() else "touch mode"))
+	var just: Array = []
+	for a in JUST_ACTIONS:
+		just.append("%s %d" % [a.trim_prefix("pad_").to_upper(), int(_just.get(a, 0))])
+	out.append("games saw (just pressed):")
+	out.append("  " + "  ".join(just.slice(0, 7)))
+	out.append("  " + "  ".join(just.slice(7)))
+	out.append("last events:")
+	for l in _joy_log:
+		out.append("  " + str(l))
+	return "\n".join(out)
 
 # ---------------------------------------------------------------- the toy
 func _spawn_target() -> void:
@@ -244,6 +312,7 @@ func _update_readout() -> void:
 	lines.append("down: %s   fingers: %d" % [", ".join(down) if not down.is_empty() else "-", pad.finger_count()])
 	lines.append("score %d   shots %d   fps %d" % [_score, _shots, Engine.get_frames_per_second()])
 	_readout.text = "\n".join(lines)
+	_joy_label.text = _joy_text()
 
 # ---------------------------------------------------------------- drawing
 func _draw() -> void:

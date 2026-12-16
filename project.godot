@@ -49,6 +49,7 @@ enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg", "res
 
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.pc_build="forward_plus"
 textures/vram_compression/import_etc2_astc=true
 
 [debug]

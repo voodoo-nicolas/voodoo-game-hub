@@ -114,6 +114,12 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_unpause()
 
+## Android back with the How to Play card open closes the card (STANDARDS N4: one step up); it used to
+## stay open over a paused game while the game behind it moved (audit 2026-12-15).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and overlay != null and overlay.visible and is_inside_tree():
+		close()
+
 # ---------- recording ----------
 
 ## A finished game against an opponent, from this player's point of view.
@@ -335,10 +341,17 @@ func _draw_party(layer: Control) -> void:
 	# starburst behind the banner
 	var center := Vector2(vp.x / 2.0, vp.y * 0.16)
 	var r: float = vp.length() * 0.6 * minf(1.0, _party_t * 3.0)
+	# All 12 rays in one triangle-array draw: draw_colored_polygon is ~60-110 µs a call (CLAUDE.md gotcha).
+	var pts := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var cols := PackedColorArray()
+	var ray_col := Color(1, 0.85, 0.3, 0.16 * fade)
 	for i in 12:
 		var a: float = _party_t * 0.6 + i * TAU / 12.0
-		var pts := PackedVector2Array([center, center + Vector2.from_angle(a - 0.12) * r, center + Vector2.from_angle(a + 0.12) * r])
-		_party.draw_colored_polygon(pts, Color(1, 0.85, 0.3, 0.16 * fade))
+		idx.append_array([pts.size(), pts.size() + 1, pts.size() + 2])
+		pts.append_array([center, center + Vector2.from_angle(a - 0.12) * r, center + Vector2.from_angle(a + 0.12) * r])
+		cols.append_array([ray_col, ray_col, ray_col])
+	RenderingServer.canvas_item_add_triangle_array(_party.get_canvas_item(), idx, pts, cols)
 	for c in _confetti:
 		_party.draw_set_transform(c.p, c.rot, Vector2.ONE)
 		var col: Color = c.color
@@ -384,6 +397,9 @@ func _build_tab() -> void:
 	if parent:
 		for c in parent.get_children():
 			if c != self and c.get_script() and str(c.get_script().resource_path).ends_with("settings_drawer.gd"):
+				return
+			# The Landing kit has its own ❓ (Landing + pause menu): no tab over the board (audit 2026-12-15).
+			if c != self and c.has_method("is_home_visible"):
 				return
 	tab_button = Button.new()
 	tab_button.text = "?"
@@ -638,7 +654,10 @@ func _label(key: String) -> String:
 
 func _value_text(key: String) -> String:
 	var v := float(stats.get(key, 0))
-	if "time" in key.to_lower():
+	# Only the key's own words decide: "Best score (Time Attack)" is a score, not m:ss (audit 2026-12-15).
+	var open_at := key.rfind(" (")
+	var base := key.substr(0, open_at) if open_at > 0 and key.ends_with(")") else key
+	if "time" in base.to_lower():
 		var total := int(round(v))
 		return "%d:%02d" % [int(total / 60), total % 60]
 	return str(int(round(v)))

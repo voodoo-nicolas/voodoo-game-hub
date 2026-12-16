@@ -21,6 +21,9 @@ const COLOR_SELECTED := Color("29e6ff")
 const COLOR_TARGET := Color(0.16, 0.9, 1.0, 0.45)
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SAVE_PATH := "user://peg_solitaire_save.json"
+const SoundLib = preload("res://scripts/games/peg_solitaire/sound_lib.gd")
+## Recorded sounds from the shared library (docs/claude/sfx-library.md): a peg jumped off the board; others fall back to Sfx.
+const LIB_SOUNDS := {"capture": "impact/wood_light"}
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
@@ -254,7 +257,8 @@ const TITLE_FOR_HOME := preload("res://scripts/games/peg_solitaire/peg_solitaire
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S10 Bento Grid, own title font + colours.
-		"landing": "bento",
+		"landing": "monument",  # S4 Monument (2026-12-15 audit): was "bento", the same as Mines in the board category; S17 Staircase tried, its plate column looked broken with one row
+		"menu_color": Color("ff8a3c"),
 		"landing_style": MenuStyles,
 		"title_font": "res://games/peg_solitaire/title.ttf",
 		"title_colors": [Color("ff8a3c"), Color("3cd9b0"), Color("ffd23f"), Color("9b7bff")],
@@ -323,6 +327,9 @@ func _load_saved_game() -> void:
 	_refresh()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

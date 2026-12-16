@@ -13,7 +13,8 @@ const HOW := [
 	"Press Sense (E) to smell the land: a plume of coloured air drifts toward what your nose has found, and its colour tells what that is (gold: a weak animal, blue: prey, red: rival wolves, green: the den). Run along it. It fades a few seconds after the Sense ends: press Sense again.",
 	"Sense also drains the colours and shows what a wolf knows: the map, the names of places, each packmate's role, which animals are weak (◆), and the goal of the mission.",
 	"Orders: in the early missions Sable calls the orders. When she calls you somewhere, press Sense: her paw prints show the way to a circle of prints. Her call stands at the top of the screen for a few seconds: go there, hold here, find prey, bite, flank wide, or cut the prey off.",
-	"The screen: the wolf in the ring, top left, is you. The red ring is your health, the thin gold ring your stamina. The paws beside it are the pack's hunger: five paws is a fed pack.",
+	"The screen: the strip at the top is your compass. Bars show at the bottom only while they matter and fade when they are full: health (red), energy (green), hunger (orange), thirst (blue). Health comes back slowly while hunger and thirst are both above half. The wolf's head, top left, opens the menu.",
+	"On a computer: W A S D move, Space bites or jumps, Shift sprints, E is Sense, Q howls (hold it for orders), C sneaks, M or Tab opens the map, V changes the camera, Z the zoom.",
 	"Scouting: find the herd with Sense and walk close to spot it, then return to the den and tap Howl (Q) to report. The pack goes hunting where you pointed.",
 	"Prey run when wolves come near, and a running animal gets tired. A herd always has a few weak animals, and the strong ones are much harder to catch. Deer are quick but small, elk tougher, bison enormous.",
 	"When an animal is tired, get close and hold Bite. A bar fills: each wolf biting helps, and a bigger bite holds faster. A healthy animal kicks, which breaks your hold and hurts; grab it again and the bar carries on.",
@@ -32,15 +33,33 @@ const TIPS := [
 	"A kicked bite isn't lost: grab again and the bar carries on.",
 	"Drive prey into the mud: it slows them more than you.",
 	"Scouts and Sense show you where the herds are; the minimap remembers what you have seen.",
+	"Bite is also Jump: with no animal near it is a hop; with one close by it is a leap onto it and a bite; held down it is the hold.",
+	"Lost the pack? Howl: they answer, and for a few seconds a ring or an arrow shows where each wolf is.",
+	"Roam Stonewater is one open land: howl beside Sable at Howl Point for a task, or go your own way. Drink by standing in water, eat rabbits and fish, and mark a pass to open the land behind it.",
+	"The strip at the top is your compass. Dark signs on it are places you have not reached: go there to discover them. Found places go on the map (M, or tap the compass). The gold mark shows the way to your next task.",
+	"The open land has day and night. In the dark, prey notices you later: a good hour for a lone hunter.",
+	"Skills grow by use: Agility by jumping, Strength by biting and hunting, Speed by sprinting, Sneak by creeping close to prey, Pack by howling, orders and group hunts. The map screen shows their levels.",
 	"Keep a downed packmate safe: Rally and they rise again after a few seconds.",
 	"Biting: a ring marks the animal your Bite would go for, the nearest one you face. Amber ring: still fresh, a bite is only a nip and it may kick. Green ring: tired enough, so hold Bite and keep holding while the white ring fills. Chase an animal to tire it; weak ones tire fastest.",
 	"Sneak (C, or the Sneak button): belly low and slow, and prey notices you only from very close. A Bite out of a sneak is an ambush that takes most of the animal's wind. A sprint ends the sneak.",
 	"Lost? Press Sense (E): the plume leads to prey or to the den, and the goal shows again at the top.",
 	"The camera (behind the wolf or high above) and the zoom are in ⚙ Options; keys V and Z change them too.",
 	"On ice, steer early: your paws slide. Prey slides too, so cut it off instead of chasing it.",
+	"Hungry and alone? Bite beside a red berry bush, eat at an old kill (stand still), or catch small game: rabbits, snow hares in the north, and grouse that burst out of the grass. Bushes and old kills fill again at dawn.",
+	"Old bones, antlers and feathers lie about the land. Walk up to one to keep it; the map counts what you have found.",
+	"North of Howl Point a pass leads into the Snowpeaks. Deep snow slows you off the trail; the Frost Cave is shelter where you mend fast.",
+	"Bears sleep at night and roam by day. One that stands up and huffs is warning you: back off, or fight it with the pack beside you until it gives up.",
+	"Hunters walk Millbrook's road by day. A red line means one is aiming: get behind trees, into the dark or the fog. At night they sleep at their camp.",
+	"Ash asks for things for the den: moss, boughs, straw, wool... Walk over one to pick it up, carry it home. A furnished den mends you faster.",
+	"Fog and rain hide you from prey and people. The wind carries your smell: come at prey with the wind in your face (the arrow under the compass).",
+	"Gamepad: left stick moves, right stick turns the camera, A Bite, B or RT Sprint, X Sense, Y Howl, LB Sneak, View the map, Start pause.",
 ]
-const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Games played"]
-const NO_TIER_BADGES := ["Games played"]
+const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played",
+	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased"]
+# "Quick missions won" joined this list 2026-12-16: Quick Mission has no Landing line, so its 220 tier points were
+# out of reach; they went to the collectables and dangers below (owner: "adjust them so they add up to 1000").
+const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Quick missions won",
+	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_prey", "icon": "🦌", "title": "First Catch", "key": "Prey caught", "at": 1, "xp": 5},
@@ -51,8 +70,21 @@ const ACHIEVEMENTS := [
 	{"id": "rank_warden", "icon": "🛡", "title": "Challenger", "key": "Rank", "at": 4, "xp": 10},
 	{"id": "rank_leader", "icon": "👑", "title": "Alpha", "key": "Rank", "at": 5, "xp": 10},
 	{"id": "rank_elder", "icon": "🌕", "title": "Elder", "key": "Rank", "at": 6, "xp": 15},
-	{"id": "borders", "icon": "🚩", "title": "Border Keepers", "key": "Rival wolves driven off", "at": 20, "xp": 10},
-	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 5},
+	{"id": "borders", "icon": "🚩", "title": "Border Keepers", "key": "Rival wolves driven off", "at": 20, "xp": 10},   # 5 for a few hours on 2026-12-16, 10 again with the second round
+	# One of Each was at 6 until 2026-12-16 (snow hare and grouse added: 8 kinds)
+	{"id": "one_of_each", "icon": "🐾", "title": "One of Each", "key": "Kinds of prey caught", "at": 8, "xp": 10},   # xp 5 until 2026-12-16 (second round)
+	{"id": "bone_keeper", "icon": "🦴", "title": "Keeper of Bones", "key": "Things found", "at": 12, "xp": 10},   # xp 5 until 2026-12-16 (second round)
+	# The second round (2026-12-16): the steppe, Millbrook, bears, the den's things, the weather.
+	{"id": "every_kind", "icon": "🦬", "title": "Every Kind", "key": "Kinds of prey caught", "at": 11, "xp": 25},
+	{"id": "collector", "icon": "🪶", "title": "Collector", "key": "Things found", "at": 20, "xp": 25},   # 35 until 2026-12-16 (10 went to Butterfly Chaser; 1000 cap)
+	{"id": "bear_chaser", "icon": "🐻", "title": "Bear Chaser", "key": "Bears driven off", "at": 1, "xp": 15},
+	{"id": "bear_wise", "icon": "🏔", "title": "Bear Wise", "key": "Bears driven off", "at": 5, "xp": 25},
+	{"id": "furnisher", "icon": "🌿", "title": "First Furnishing", "key": "Den things", "at": 1, "xp": 10},
+	{"id": "home_den", "icon": "🏡", "title": "Home Sweet Den", "key": "Den things", "at": 8, "xp": 40},
+	{"id": "far_wanderer", "icon": "🧭", "title": "Far Wanderer", "key": "Lands opened", "at": 4, "xp": 35},
+	{"id": "butterfly_chase", "icon": "🦋", "title": "Butterfly Chaser", "key": "Butterflies chased", "at": 1, "xp": 10},   # owner 2026-12-16
+	{"id": "weathered", "icon": "⛈", "title": "Weathered", "key": "Weathers seen", "at": 5, "xp": 20},
+	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 0},   # 5 until 2026-12-14: Quick Mission has no Landing line now; its points went to One of Each (1000 cap)
 ]
 
 ## Learning hook (STANDARDS §15): checked facts only.

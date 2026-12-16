@@ -769,6 +769,14 @@ class Rules extends Control:
 	var show_rule := false
 	var show_ornament := false
 
+	## The Landing footer (home_kit.gd _place_footer, STANDARDS §19b) keeps clear of these local
+	## rects: the ornament line is drawn, so the kit can't see it (audit 2026-12-14).
+	func footer_avoid() -> Array:
+		var out: Array = []
+		if show_ornament:
+			out.append(ornament.grow(10.0))
+		return out
+
 	func _diamond(c: Vector2, r: float, alpha: float) -> void:
 		var pts := PackedVector2Array([Vector2(c.x, c.y - r), Vector2(c.x + r, c.y), Vector2(c.x, c.y + r), Vector2(c.x - r, c.y)])
 		draw_colored_polygon(pts, Color(color, alpha))

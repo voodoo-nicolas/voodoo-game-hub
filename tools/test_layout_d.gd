@@ -68,7 +68,8 @@ func _run() -> void:
 	ok(ld != null, "the hub runs Layout D")
 
 	# Categories: 11 in one list, the rail hides those under MIN_GAMES_TO_SHOW.
-	ok(Categories.ids().size() == 11, "11 categories in categories.gd")
+	# 12 since Action (2026-12) and the testers-only "In development" (dev) joined
+	ok(Categories.ids().size() == 12 and Categories.ids().has("action") and Categories.ids().has("dev"), "12 categories in categories.gd (incl. action, dev)")
 	var shown: Array = ld._visible_categories()
 	for id in Categories.ids():
 		var n: int = cat.games_in(id).size()
@@ -117,6 +118,18 @@ func _run() -> void:
 	ok(cat_rows.size() == ld._visible_categories().size() and ld._row_title("cat:board") == Categories.label("board"), "Home: a row per shown category (%d)" % cat_rows.size())
 	ok(ld._row_games("cat:board", 1000).size() == cat.games_in("board").filter(ld._listed).size(), "category row = the category's games")
 	ok(cat.featured.all(func(id): return not cat.get_game(id).is_empty()), "featured lists only live games")
+	# Owner rule 2026-12-14 (STANDARDS §2L): a game in development shows only in its own category.
+	var was_dev: bool = cat.dev_access
+	cat.dev_access = true   # as a tester sees it
+	var devs: Array = cat.games_in("dev")
+	var dev_ids: Array = devs.map(func(g): return str(g.id))
+	var leak := false
+	for row in ["new", "updated", "start", "favs", "recent"]:
+		leak = leak or ld._row_games(row, 1000).any(func(g): return dev_ids.has(str(g.id)))
+	leak = leak or ld.search("", {}).any(func(g): return dev_ids.has(str(g.id)))
+	ok(devs.size() > 0 and not leak and ld._row_games("cat:dev", 1000).size() == devs.size(),
+		"games in development (%d) show only in In development" % devs.size())
+	cat.dev_access = was_dev
 
 	# Back: grid -> Home; Home -> not handled (the hub leaves the app).
 	ld._show("cat:arcade", false)
@@ -126,6 +139,7 @@ func _run() -> void:
 	ok(ld.handle_back() and ld._dim == null, "back closes the game card first")
 
 	# Keyboard / controller: an arrow starts on the rail, Enter on a tile opens its card.
+	await _frames(3)   # the closed card is freed first (it held focus)
 	root.gui_release_focus()
 	_key("ui_down")
 	await _frames(2)
@@ -158,13 +172,14 @@ func _run() -> void:
 	ok(ld._rail_docked and ld._rail_idle.wait_time == 15.0 and not ld._rail_idle.is_stopped(), "rail idle timer runs (15 s)")
 	ld._rail_idle.stop()
 	ld._on_rail_idle()
-	for i in 60:
-		if not ld._rail_docked:
-			break
+	# the slide is a 0.22 s tween: wait by the clock, not by frames (headless frames are fast)
+	var t0 := Time.get_ticks_msec()
+	while (ld._rail_docked or ld._rail.visible) and Time.get_ticks_msec() - t0 < 2000:
 		await process_frame
 	await _frames(3)
 	ok(not ld._rail_docked and not ld._rail.visible and ld._main.position.x == 0.0, "idle: rail hides, games start at the left edge")
 	ok(ld._rail_handle.visible, "edge tab shows while the rail is away")
+	ok(ld._rail_handle.has_method("fade_to"), "edge hint can fade (fade_to)")
 	var lx: float = ld.get_global_rect().position.x
 	var y: float = ld.size.y / 2.0
 	_mouse(Vector2(lx + 4, y), true)
@@ -172,9 +187,13 @@ func _run() -> void:
 		_drag(Vector2(lx + 4 + dx, y))
 		await process_frame
 	_mouse(Vector2(lx + ld.rail_w + 24, y), false)
-	await _frames(30)
+	t0 = Time.get_ticks_msec()
+	while not (ld._rail_open and ld._rail.position.x == 0.0) and Time.get_ticks_msec() - t0 < 2000:
+		await process_frame
+	await _frames(3)
 	ok(ld._rail_open and ld._rail.visible and ld._rail.position.x == 0.0, "edge drag opens the rail over the games")
-	ok(ld._header_margin.get_theme_constant("margin_left") == int(ld.dp(16) + ld.rail_w), "the view's title moves clear of the open rail")
+	# owner 2026-12-07: a push drawer: the open rail pushes the games (and their title) right
+	ok(is_equal_approx(ld._main.position.x, ld._main_x() + ld.rail_w), "the open rail pushes the games and title right (never covers them)")
 	_hover(Vector2(lx + ld.rail_w / 2.0, y))
 	ok(ld._rail_idle.time_left > 14.0, "mouse on the rail: 15 s")
 	_hover(Vector2(lx + ld.rail_w + 60, y))
@@ -190,7 +209,7 @@ func _run() -> void:
 	await _frames(30)
 	ok(not ld._rail_open and not ld._rail.visible, "idle again: rail slides away")
 	ok(ld._header_margin.get_theme_constant("margin_left") == int(ld.dp(16)), "title back at the edge once the rail hides")
-	ok(ld._rail_handle.visible and ld._rail_handle.get_script() == preload("res://scripts/hub/edge_hint.gd") and ld._rail_handle.mouse_filter == Control.MOUSE_FILTER_IGNORE, "edge line + ripples show, never take input")
+	ok(ld._rail_handle.visible and ld._rail_handle.get_script() == preload("res://scripts/hub/edge_hint.gd") and ld._rail_handle.mouse_filter == Control.MOUSE_FILTER_IGNORE, "edge line + waves show, never take input")
 	# Options > Display > Side menu: Always shown (the 0.43.0 rail). Not saved: the var only.
 	root.get_node("Settings").rail_fixed = true
 	ld._build()

@@ -156,6 +156,10 @@
  "#a9b8ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
+ "#bell": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
  "#bfe9ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
@@ -165,6 +169,18 @@
  ],
  "#c06cff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "#cabinet": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#cage": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#candle": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
  ],
  "#cloth": [
   "scripts\\games\\beached2\\beached2_models.gd",
@@ -266,7 +282,15 @@
  "#rod": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "#sheet": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
  "#shell": [
+  "scripts\\games\\beached2\\beached2_models.gd",
+  "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#slingshot": [
   "scripts\\games\\beached2\\beached2_models.gd",
   "scripts\\games\\beached2\\beached2_world.gd"
  ],
@@ -462,6 +486,9 @@
  ".godot/imported/%s-%s.": [
   "scripts\\common\\catalog.gd"
  ],
+ "10 losses": [
+  "scripts\\games\\death\\death_help.gd"
+ ],
  "<boss>_<pose>[_hard]": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
@@ -474,6 +501,9 @@
  "@bunk": [
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
+ ],
+ "@fish": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "@lie": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -595,6 +625,9 @@
  "BUILD_NUMBER": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
+ "Backdrop": [
+  "scripts\\games\\death\\death_carousel.gd"
+ ],
  "Backdrop_": [
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
  ],
@@ -623,6 +656,9 @@
  "Bebe 2 cosas": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Belly_Dance": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Belt": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -671,7 +707,13 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Box": [
+  "scripts\\games\\death\\death_carousel.gd"
+ ],
  "Bracer": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Breathing_Idle": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Bring down ...": [
@@ -788,6 +830,7 @@
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Casual2_Male": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd",
   "scripts\\games\\beached2\\beached2_castaway.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
@@ -812,6 +855,12 @@
  "Cbad": [
   "scripts\\common\\game_logos_puzzle.gd"
  ],
+ "Cheer": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Chest_Open": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Chip": [
   "scripts\\games\\chess\\chess_carousel.gd"
  ],
@@ -826,6 +875,9 @@
  "Cien días": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Cine en casa": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Club del amanecer": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -881,6 +933,9 @@
  "CommonTree_Snow_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Complain": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Console": [
   "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
  ],
@@ -914,6 +969,9 @@
   "scripts\\games\\geometry_wars\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
   "scripts\\games\\sky_raider\\menu_carousel.gd",
+  "scripts\\games\\the_runner\\menu_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd",
+  "scripts\\games\\death\\menu_carousel.gd",
   "scripts\\games\\runner2\\menu_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
@@ -924,15 +982,37 @@
  "Cover": [
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
+ "Cowboy_Female": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd"
+ ],
+ "Cowboy_Male": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd"
+ ],
  "Cpu": [
   "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
-  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd"
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd"
+ ],
+ "Crawl": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Crawling": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Create": [
+  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Croquetas de cangrejo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Crouch_Hold": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Crouch_Idle_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Cry": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Cuenta que te cuenta": [
@@ -949,13 +1029,17 @@
  "Dance_Loop": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "Dancing_Twerk": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Date": [
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
  "Death": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
-  "scripts\\games\\beached2\\beached2_castaway.gd"
+  "scripts\\games\\beached2\\beached2_castaway.gd",
+  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Death01": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -965,6 +1049,9 @@
  ],
  "Deco": [
   "scripts\\games\\gem_match\\gem_match_game.gd"
+ ],
+ "Defeated": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "DejaVu Sans font": [
   "scripts\\common\\third_party.gd"
@@ -983,6 +1070,15 @@
  ],
  "Diciembre": [
   "scripts\\account\\consent_screen.gd"
+ ],
+ "Dig_And_Plant_Seeds": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Digging": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Dim": [
+  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Dispatcher": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
@@ -1028,6 +1124,9 @@
   "scripts\\games\\geometry_wars\\menu_carousel.gd",
   "scripts\\games\\star_runner\\menu_carousel.gd",
   "scripts\\games\\sky_raider\\menu_carousel.gd",
+  "scripts\\games\\the_runner\\menu_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd",
+  "scripts\\games\\death\\menu_carousel.gd",
   "scripts\\games\\runner2\\menu_carousel.gd",
   "scripts\\games\\guess_person\\menu_carousel.gd"
  ],
@@ -1037,12 +1136,18 @@
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
   "scripts\\games\\archery\\archery_carousel.gd"
  ],
+ "Dying": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Día de eclipse": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "ENABLE word list": [
   "scripts\\common\\third_party.gd"
+ ],
+ "ESC_OWN_GAMES": [
+  "scripts\\common\\gamepad_cursor.gd"
  ],
  "Eating": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -1144,11 +1249,17 @@
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
+ "Excited": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Executioner": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
+ ],
+ "Exercise": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Eye": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
@@ -1157,6 +1268,9 @@
  "Fabrica algo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Falling_Flat_Impact": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Farm_Harvest": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -1200,29 +1314,223 @@
  "Finish a mission to unlock it here.": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
+ "Fish_": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fish_Bite": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fish_Cast": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fish_Catch": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fish_End": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fish_Miss": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fish_Reel": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fish_Wait": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fishing_Cast": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Fishing_Idle": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Fist": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Fist.R": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Fixing_Kneeling": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Floating": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Flowers": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Footer": [
+  "scripts\\games\\chess\\home_kit.gd",
+  "scripts\\games\\sudoku\\home_kit.gd",
+  "scripts\\games\\minesweeper\\home_kit.gd",
+  "scripts\\games\\tictactoe\\home_kit.gd",
+  "scripts\\games\\connect4\\home_kit.gd",
+  "scripts\\games\\checkers\\home_kit.gd",
+  "scripts\\games\\reversi\\home_kit.gd",
+  "scripts\\games\\sea_battle\\home_kit.gd",
+  "scripts\\games\\dots_boxes\\home_kit.gd",
+  "scripts\\games\\mancala\\home_kit.gd",
+  "scripts\\games\\backgammon\\home_kit.gd",
+  "scripts\\games\\morris\\home_kit.gd",
+  "scripts\\games\\peg_solitaire\\home_kit.gd",
+  "scripts\\games\\lights_out\\home_kit.gd",
+  "scripts\\games\\box_pusher\\home_kit.gd",
+  "scripts\\games\\fifteen_puzzle\\home_kit.gd",
+  "scripts\\games\\g2048\\home_kit.gd",
+  "scripts\\games\\kakuro\\home_kit.gd",
+  "scripts\\games\\nonogram\\home_kit.gd",
+  "scripts\\games\\code_breaker\\home_kit.gd",
+  "scripts\\games\\hanoi\\home_kit.gd",
+  "scripts\\games\\calcudoku\\home_kit.gd",
+  "scripts\\games\\pipe_flow\\home_kit.gd",
+  "scripts\\games\\five_in_row\\home_kit.gd",
+  "scripts\\games\\mahjong\\home_kit.gd",
+  "scripts\\games\\arrow_pop\\home_kit.gd",
+  "scripts\\games\\flood_it\\home_kit.gd",
+  "scripts\\games\\same_game\\home_kit.gd",
+  "scripts\\games\\binary_grid\\home_kit.gd",
+  "scripts\\games\\hex\\home_kit.gd",
+  "scripts\\games\\maze_trail\\home_kit.gd",
+  "scripts\\games\\bridge_master\\home_kit.gd",
+  "scripts\\games\\block_escape\\home_kit.gd",
+  "scripts\\games\\lot_escape\\home_kit.gd",
+  "scripts\\games\\arrow_cube\\home_kit.gd",
+  "scripts\\games\\maze_paint\\home_kit.gd",
+  "scripts\\games\\knot_untie\\home_kit.gd",
+  "scripts\\games\\paint_numbers\\home_kit.gd",
+  "scripts\\games\\water_flow\\home_kit.gd",
+  "scripts\\games\\trivia\\home_kit.gd",
+  "scripts\\games\\quick_math\\home_kit.gd",
+  "scripts\\games\\memory_grid\\home_kit.gd",
+  "scripts\\games\\color_clash\\home_kit.gd",
+  "scripts\\games\\number_series\\home_kit.gd",
+  "scripts\\games\\digit_recall\\home_kit.gd",
+  "scripts\\games\\sketch_it\\home_kit.gd",
+  "scripts\\games\\trace_it\\home_kit.gd",
+  "scripts\\games\\trivia_battle\\home_kit.gd",
+  "scripts\\games\\color_sort\\home_kit.gd",
+  "scripts\\games\\hidato\\home_kit.gd",
+  "scripts\\games\\creation\\home_kit.gd",
+  "scripts\\games\\evolution\\home_kit.gd",
+  "scripts\\games\\rectangles\\home_kit.gd",
+  "scripts\\games\\arrows\\home_kit.gd",
+  "scripts\\games\\solitaire\\home_kit.gd",
+  "scripts\\games\\blackjack\\home_kit.gd",
+  "scripts\\games\\war\\home_kit.gd",
+  "scripts\\games\\crazy_eights\\home_kit.gd",
+  "scripts\\games\\go_fish\\home_kit.gd",
+  "scripts\\games\\gin_rummy\\home_kit.gd",
+  "scripts\\games\\spider\\home_kit.gd",
+  "scripts\\games\\freecell\\home_kit.gd",
+  "scripts\\games\\pyramid\\home_kit.gd",
+  "scripts\\games\\speed\\home_kit.gd",
+  "scripts\\games\\memory\\home_kit.gd",
+  "scripts\\games\\tri_peaks\\home_kit.gd",
+  "scripts\\games\\hearts\\home_kit.gd",
+  "scripts\\games\\video_poker\\home_kit.gd",
+  "scripts\\games\\sevens\\home_kit.gd",
+  "scripts\\games\\rummy\\home_kit.gd",
+  "scripts\\games\\truco\\home_kit.gd",
+  "scripts\\games\\el_9\\home_kit.gd",
+  "scripts\\games\\chinchon\\home_kit.gd",
+  "scripts\\games\\hangman\\home_kit.gd",
+  "scripts\\games\\wordle\\home_kit.gd",
+  "scripts\\games\\word_search\\home_kit.gd",
+  "scripts\\games\\crossword\\home_kit.gd",
+  "scripts\\games\\anagrams\\home_kit.gd",
+  "scripts\\games\\word_hunt\\home_kit.gd",
+  "scripts\\games\\word_ladder\\home_kit.gd",
+  "scripts\\games\\cryptogram\\home_kit.gd",
+  "scripts\\games\\word_chain\\home_kit.gd",
+  "scripts\\games\\word_wheel\\home_kit.gd",
+  "scripts\\games\\snake\\home_kit.gd",
+  "scripts\\games\\block_drop\\home_kit.gd",
+  "scripts\\games\\paddle_ball\\home_kit.gd",
+  "scripts\\games\\brick_breaker\\home_kit.gd",
+  "scripts\\games\\bird_hop\\home_kit.gd",
+  "scripts\\games\\alien_attack\\home_kit.gd",
+  "scripts\\games\\frog_crossing\\home_kit.gd",
+  "scripts\\games\\gem_match\\home_kit.gd",
+  "scripts\\games\\simon\\home_kit.gd",
+  "scripts\\games\\whack_a_mole\\home_kit.gd",
+  "scripts\\games\\reaction_test\\home_kit.gd",
+  "scripts\\games\\bubble_pop\\home_kit.gd",
+  "scripts\\games\\rock_blaster\\home_kit.gd",
+  "scripts\\games\\city_defense\\home_kit.gd",
+  "scripts\\games\\maze_muncher\\home_kit.gd",
+  "scripts\\games\\moon_lander\\home_kit.gd",
+  "scripts\\games\\stack_tower\\home_kit.gd",
+  "scripts\\games\\sky_hop\\home_kit.gd",
   "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
+  "scripts\\games\\air_hockey\\home_kit.gd",
+  "scripts\\games\\barrel_climb\\home_kit.gd",
   "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
+  "scripts\\games\\cannon_duel\\home_kit.gd",
+  "scripts\\games\\sky_archers\\home_kit.gd",
   "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
+  "scripts\\games\\mini_golf\\home_kit.gd",
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
+  "scripts\\games\\pool\\home_kit.gd",
+  "scripts\\games\\tilt_maze\\home_kit.gd",
+  "scripts\\games\\bug_chain\\home_kit.gd",
+  "scripts\\games\\hover_duel\\home_kit.gd",
+  "scripts\\games\\mini_golf_3d\\home_kit.gd",
+  "scripts\\games\\ancient_assassins\\home_kit.gd",
+  "scripts\\games\\sniper_hold\\home_kit.gd",
+  "scripts\\games\\red_mist\\home_kit.gd",
   "scripts\\games\\archery\\archery_carousel.gd",
+  "scripts\\games\\archery\\home_kit.gd",
+  "scripts\\games\\ball_run\\home_kit.gd",
+  "scripts\\games\\tower_drop\\home_kit.gd",
+  "scripts\\games\\bouncy_ball\\home_kit.gd",
+  "scripts\\games\\tank_clash\\home_kit.gd",
+  "scripts\\games\\wolf_pack\\home_kit.gd",
   "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
-  "scripts\\games\\runner2\\runner2_carousel.gd"
+  "scripts\\games\\geometry_wars\\home_kit.gd",
+  "scripts\\games\\star_runner\\home_kit.gd",
+  "scripts\\games\\sky_raider\\home_kit.gd",
+  "scripts\\games\\last_shift\\home_kit.gd",
+  "scripts\\games\\turned\\home_kit.gd",
+  "scripts\\games\\the_runner\\home_kit.gd",
+  "scripts\\games\\the_runner\\the_runner_carousel.gd",
+  "scripts\\games\\crypt_crawler\\home_kit.gd",
+  "scripts\\games\\wilson\\home_kit.gd",
+  "scripts\\games\\beached2\\home_kit.gd",
+  "scripts\\games\\ink_ninja\\home_kit.gd",
+  "scripts\\games\\hesperia\\home_kit.gd",
+  "scripts\\games\\death\\death_carousel.gd",
+  "scripts\\games\\death\\home_kit.gd",
+  "scripts\\games\\runner2\\home_kit.gd",
+  "scripts\\games\\runner2\\runner2_carousel.gd",
+  "scripts\\games\\yacht\\home_kit.gd",
+  "scripts\\games\\farkle\\home_kit.gd",
+  "scripts\\games\\liars_dice\\home_kit.gd",
+  "scripts\\games\\shut_the_box\\home_kit.gd",
+  "scripts\\games\\dominoes\\home_kit.gd",
+  "scripts\\games\\pig\\home_kit.gd",
+  "scripts\\games\\bunco\\home_kit.gd",
+  "scripts\\games\\ship_captain_crew\\home_kit.gd",
+  "scripts\\games\\party_spinner\\home_kit.gd",
+  "scripts\\games\\charades\\home_kit.gd",
+  "scripts\\games\\truth_or_dare\\home_kit.gd",
+  "scripts\\games\\fortune_ball\\home_kit.gd",
+  "scripts\\games\\spirit_board\\home_kit.gd",
+  "scripts\\games\\fastest_finger\\home_kit.gd",
+  "scripts\\games\\emoji_guess\\home_kit.gd",
+  "scripts\\games\\who_am_i\\home_kit.gd",
+  "scripts\\games\\tarot\\home_kit.gd",
+  "scripts\\games\\hue_hunt\\home_kit.gd",
+  "scripts\\games\\guess_person\\home_kit.gd"
  ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
+ ],
+ "Form": [
+  "scripts\\games\\death\\death_carousel.gd"
+ ],
+ "Freak": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Fénix": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -1260,6 +1568,18 @@
   "scripts\\games\\wilson\\wilson_projects.gd",
   "scripts\\games\\beached2\\beached2_projects.gd"
  ],
+ "GP09": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
+ "GP10": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
+ "GP11": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
+ "GP12": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
  "GP13": [
   "scripts\\games\\wilson\\wilson_projects.gd",
   "scripts\\games\\beached2\\beached2_projects.gd"
@@ -1282,8 +1602,14 @@
  "Gallop": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Gallop_Jump": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
  "Game speed: x%s": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
+ ],
+ "Gaviota Exprés": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "GeometryInstance3D": [
   "scripts\\games\\star_runner\\star_runner_world.gd",
@@ -1297,6 +1623,9 @@
  ],
  "Godot Engine 4": [
   "scripts\\common\\third_party.gd"
+ ],
+ "Golf_Bad_Shot": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Google": [
   "scripts\\account\\account_screen.gd"
@@ -1336,10 +1665,6 @@
  "Gus": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "HUB_OLD_MENU": [
-  "scripts\\hub\\hub.gd",
-  "scripts\\hub\\options_screen.gd"
- ],
  "Habitual": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -1366,6 +1691,9 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
+ "Haul_Walk": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Haz 3 tareas rápidas": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -1378,6 +1706,9 @@
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
  "Hit_Head": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Hit_Reaction": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Hood": [
@@ -1402,6 +1733,9 @@
  ],
  "IQ*": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+ ],
+ "Icon": [
+  "scripts\\games\\death\\death_game.gd"
  ],
  "Icons": [
   "scripts\\games\\chess\\chess_carousel.gd",
@@ -1465,6 +1799,9 @@
  "In development": [
   "scripts\\hub\\categories.gd"
  ],
+ "Index": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Ines": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1499,6 +1836,9 @@
  ],
  "July": [
   "scripts\\account\\consent_screen.gd"
+ ],
+ "Jumping": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "June": [
   "scripts\\account\\consent_screen.gd"
@@ -1537,6 +1877,10 @@
   "scripts\\games\\star_runner\\star_runner_carousel.gd",
   "scripts\\games\\sky_raider\\menu_carousel.gd",
   "scripts\\games\\sky_raider\\sky_raider_carousel.gd",
+  "scripts\\games\\the_runner\\menu_carousel.gd",
+  "scripts\\games\\the_runner\\the_runner_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd",
+  "scripts\\games\\death\\menu_carousel.gd",
   "scripts\\games\\runner2\\menu_carousel.gd",
   "scripts\\games\\runner2\\runner2_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd",
@@ -1544,6 +1888,9 @@
  ],
  "Kim": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Kneel_Work": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Kneepad": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -1559,6 +1906,9 @@
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
  ],
+ "Laying_Moaning": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Lector de nubes": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -1570,6 +1920,9 @@
  "Lee la botella de hoy": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Left": [
+  "scripts\\games\\death\\death_game.gd"
  ],
  "Legendary": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -1608,6 +1961,12 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Look_Out": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Loser": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Lucia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1617,6 +1976,9 @@
  ],
  "MPL 1.1 (option of the MPL/GPL/LGPL tri-licence)": [
   "scripts\\common\\third_party.gd"
+ ],
+ "Macarena_Dance": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Main_Light": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -1638,9 +2000,6 @@
  "March": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Marrow": [
-  "scripts\\games\\runner2\\runner2_data.gd"
- ],
  "Marta (island 4)": [
   "scripts\\games\\wilson\\wilson_data.gd",
   "scripts\\games\\beached2\\beached2_data.gd"
@@ -1657,6 +2016,9 @@
  ],
  "Mia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Middle": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Milo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1723,6 +2085,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Nod": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Noor": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1771,6 +2136,12 @@
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
+ "Open_Box": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Opening_A_Lid": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Otra vez con filo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -1810,7 +2181,8 @@
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Path": [
-  "scripts\\games\\water_flow\\water_flow_carousel.gd"
+  "scripts\\games\\water_flow\\water_flow_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Pauldron": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -1827,10 +2199,19 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Phone": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Pia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "PickUp_Table": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Pick_Fruit": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Picking_Up": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Pickup_Health": [
@@ -1883,6 +2264,9 @@
  ],
  "PineTree_Snow_3": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "Pinky": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Pirate_Male": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -1940,8 +2324,12 @@
  "Portal": [
   "scripts\\games\\sky_hop\\sky_hop_world.gd"
  ],
+ "Pose": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Prev": [
-  "scripts\\games\\video_poker\\video_poker_carousel.gd"
+  "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Preview": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
@@ -1992,6 +2380,9 @@
  ],
  "Public domain": [
   "scripts\\common\\third_party.gd"
+ ],
+ "Pull_Plant": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Punch": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -2048,13 +2439,24 @@
   "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
   "scripts\\games\\star_runner\\star_runner_carousel.gd",
   "scripts\\games\\sky_raider\\sky_raider_carousel.gd",
+  "scripts\\games\\the_runner\\the_runner_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd",
   "scripts\\games\\runner2\\runner2_carousel.gd"
+ ],
+ "Recreativa de playa": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
  ],
+ "Rejected": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Result": [
   "scripts\\games\\chess\\chess_engine.gd"
+ ],
+ "Right": [
+  "scripts\\games\\death\\death_game.gd"
  ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
@@ -2082,6 +2484,7 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Moss_%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Moss_1": [
@@ -2094,6 +2497,7 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_1": [
@@ -2163,6 +2567,12 @@
   "scripts\\games\\wilson\\wilson_projects.gd",
   "scripts\\games\\beached2\\beached2_projects.gd"
  ],
+ "Say Continue": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
+ ],
+ "Scream": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Sed de coco": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -2209,9 +2619,25 @@
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
+ "Sitting_Angry": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Sitting_Clap": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Sitting_Idle": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Sitting_Rubbing_Arm": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Skin": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\beached2\\beached2_castaway.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
+ ],
+ "Sleeping_Idle": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Slide": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
@@ -2274,8 +2700,26 @@
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
+ "Squat": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Standing_Arguing": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Standing_Clap": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Standing_Greeting": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Standing_Melee_Attack_Downward": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Start-Process -FilePath $e -WorkingDirectory (Split-Path $e)": [
   "scripts\\common\\pc_updater.gd"
+ ],
+ "Start_Plank": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Stepper": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
@@ -2285,7 +2729,8 @@
   "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "Sub": [
-  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd"
+  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Submarino de barril": [
   "scripts\\games\\wilson\\wilson_projects.gd",
@@ -2351,6 +2796,12 @@
  "Theo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Thumb": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Tirachinas de botellas": [
+  "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
  "Tom": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -2370,6 +2821,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Treading_Water": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "TreeChopping_Loop": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -2381,6 +2835,69 @@
  ],
  "Turn on Color names in ⚙ Options to see the name of a color when you pick it up, in your language or in English and Spanish.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
+ ],
+ "Twist_Dance": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Chest_Open": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Consume": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Crouch_Fwd_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Crouch_Idle_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Farm_Harvest": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Farm_PlantSeed": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Farm_Watering": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Fixing_Kneeling": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Idle_Lantern_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Idle_Rail_Call": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Idle_Rail_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Idle_TalkingPhone_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Interact": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_OverhandThrow": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_PickUp_Table": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Push_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Sword_Attack": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_TreeChopping_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Walk_Carry_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "U_Yes": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Umar": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -2397,6 +2914,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Up": [
+  "scripts\\games\\death\\death_game.gd"
+ ],
  "Update N games": [
   "scripts\\hub\\options_screen.gd"
  ],
@@ -2405,6 +2925,9 @@
  ],
  "Vera": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Victory_Idle": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Vida limpia": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -2439,6 +2962,9 @@
  "Walk_Carry": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "Walk_Carry_Loop": [
+  "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
  "Walk_Loop": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -2467,6 +2993,9 @@
   "scripts\\games\\wilson\\wilson_debug.gd",
   "scripts\\games\\beached2\\beached2_debug.gd"
  ],
+ "Web: couldn't mount ": [
+  "scripts\\common\\web.gd"
+ ],
  "Wes": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -2494,16 +3023,23 @@
  "Wolf": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Wolf Cub and the Fireflies": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
+ ],
  "WoodLog_Moss": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "WoodLog_Snow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Worker_Female": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Worker_Male": [
+  "scripts\\games\\wolf_pack\\wolf_pack_data.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Yan": [
@@ -2626,6 +3162,9 @@
  "aggbbbbbyyyxxxxxxxxxyyypppppyyxxxxxxxxxxbbiivfkkkkkfffffAfffkkkicccppnnpppccccnn": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "aim_%d": [
+  "scripts\\games\\death\\death_view.gd"
+ ],
  "almost a little too fast": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
@@ -2645,8 +3184,14 @@
  "bbbbbbbbbbbbbbbbbbbbbddddAAAAAAAAAAbbbbbbbbbbbbbbbbbbbbbbbbgggbbbbbbbbbbbbblllll": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "bear%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "before:%d": [
   "scripts\\games\\ink_ninja\\cutscene.gd"
+ ],
+ "berry%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
  "big spots": [
   "scripts\\games\\bug_chain\\bug_chain_art.gd"
@@ -2704,6 +3249,12 @@
  ],
  "cliff_%s_r": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
+ ],
+ "crops_cornStageD": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+ ],
+ "crops_wheatStageB": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
  ],
  "d:<dance>": [
   "scripts\\games\\ancient_assassins\\aa_character.gd"
@@ -2799,11 +3350,17 @@
  "face_%s_%s": [
   "scripts\\games\\video_poker\\video_poker_cards.gd"
  ],
+ "fall%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "fast, agile": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "fast, lively": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
+ ],
+ "feather%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "fffffffccccccccccbbBBCCCCCibbiiibiiibbbqqfffffffffffffffffffffffffffffffffffffff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -2835,6 +3392,9 @@
  "ffffpppppppppppppccAAAzzzzzbbbbbbbbbbbcccccfffffffffffffffffffffffffffffffffffff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "fish%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "flashMs": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
  ],
@@ -2849,6 +3409,9 @@
  ],
  "foedrown:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
+ ],
+ "folk:%d:%s": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
  ],
  "for($i=0;$i -lt 60;$i++){try{Copy-Item -LiteralPath $p -Destination ($p+'.bak') -Force -ErrorAction Stop;": [
   "scripts\\common\\pc_updater.gd"
@@ -3050,6 +3613,9 @@
  "job_%s_": [
   "scripts\\games\\wilson\\wilson_castaway.gd"
  ],
+ "kill%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkeeeeeeccccccccccceeee...aaaaaakkcccceekkkkkkkkkkAA..": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -3134,6 +3700,9 @@
  "knat/tree_palmTall": [
   "scripts\\games\\beached2\\beached2_models.gd"
  ],
+ "lake%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "lantern:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
@@ -3182,6 +3751,9 @@
  ],
  "llllllllpttttttssooooooovvoooootooooAtppppttsstttppllllllpptttssttpplllllllllppt": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "log_stackLarge": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
  ],
  "lvl%d": [
   "scripts\\games\\color_sort\\color_sort_game.gd",
@@ -3254,9 +3826,6 @@
  "movement quicker": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
- "no fly zone": [
-  "scripts\\games\\reversi\\reversi_game.gd"
- ],
  "not a pack": [
   "scripts\\common\\catalog.gd"
  ],
@@ -3326,9 +3895,6 @@
  "qpir/Environment_Cliff4": [
   "scripts\\games\\beached2\\beached2_models.gd"
  ],
- "qpir/Environment_Dock_Broken": [
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
  "qpir/Environment_LargeBones": [
   "scripts\\games\\beached2\\beached2_world.gd"
  ],
@@ -3371,9 +3937,6 @@
  ],
  "qqqqqqqqqqqqqaaiiiiaBBBBBBBvvvviiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqaaaaaaqaaaaaaaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
- ],
- "qships/Lifeboat": [
-  "scripts\\games\\beached2\\beached2_world.gd"
  ],
  "qsurv/Backpack": [
   "scripts\\games\\beached2\\beached2_models.gd"
@@ -3558,6 +4121,7 @@
   "scripts\\games\\beached2\\home_kit.gd",
   "scripts\\games\\ink_ninja\\home_kit.gd",
   "scripts\\games\\hesperia\\home_kit.gd",
+  "scripts\\games\\death\\home_kit.gd",
   "scripts\\games\\runner2\\home_kit.gd",
   "scripts\\games\\yacht\\home_kit.gd",
   "scripts\\games\\farkle\\home_kit.gd",
@@ -3587,6 +4151,9 @@
  ],
  "rim%d": [
   "scripts\\games\\tower_drop\\tower_drop_world.gd"
+ ],
+ "rival%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
  "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1": [
   "scripts\\games\\chess\\chess_engine.gd"
@@ -3735,6 +4302,7 @@
   "scripts\\games\\beached2\\home_kit.gd",
   "scripts\\games\\ink_ninja\\home_kit.gd",
   "scripts\\games\\hesperia\\home_kit.gd",
+  "scripts\\games\\death\\home_kit.gd",
   "scripts\\games\\runner2\\home_kit.gd",
   "scripts\\games\\yacht\\home_kit.gd",
   "scripts\\games\\farkle\\home_kit.gd",
@@ -3785,6 +4353,9 @@
  "still a lil high for the first mission; with upgrades this could be the top speed": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
+ "still here": [
+  "scripts\\games\\death\\death_game.gd"
+ ],
  "studyMs": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
  ],
@@ -3803,6 +4374,12 @@
  ],
  "tarot-day-%d": [
   "scripts\\games\\tarot\\tarot_engine.gd"
+ ],
+ "tent_detailedOpen": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+ ],
+ "tent_smallClosed": [
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
  ],
  "the bonfire won't build": [
   "scripts\\games\\wilson\\wilson_data.gd",
@@ -3877,6 +4454,9 @@
  "vvwwwwbbvvvvvAbAb....bbvvvvvbbbbbuuubbbwwwvvvvvvvAb...bbbvvbddvvvvwbbwwwdbbvvvvv": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "walk and crouch no": [
+  "scripts\\games\\beached2\\beached2_game.gd"
+ ],
  "walk%s%s%s%s": [
   "scripts\\games\\runner2\\runner2_game.gd"
  ],
@@ -3893,6 +4473,9 @@
  "weekly-%d": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
  ],
+ "why is there a cooldown on senses?": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
+ ],
  "wolf_%s_%d": [
   "scripts\\games\\wolf_pack\\wolf_pack_art.gd"
  ],
@@ -3904,6 +4487,9 @@
  ],
  "xyyyrrrrrrrxxxxxxxxnppbbcccbbbbbbbnnnnnnnnxxrrroooooooooooAoooyyyyyyrxrrrrxxrrrr": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
+ ],
+ "you loose too much speed when going up hill": [
+  "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
  "{\n \"schema_version\": 1,\n \"updated\": \"2026-10-12\",\n \"default_region\": \"AR\",\n \"emergency_note\": {\n  \"es\": \"Si hay peligro inmediato, llamá al 911.\",\n  \"en\": \"If there is immediate danger, call 911.\"\n },\n \"fallback\": {\n  \"label_es\": \"Líneas de ayuda en tu país\",\n  \"label_en\": \"Helplines in your country\",\n  \"url\": \"https://findahelpline.com\"\n },\n \"regions\": {\n  \"AR\": {\n   \"resources\": [\n    {\n     \"id\": \"ar_135\",\n     \"label_es\": \"Línea 135 — apoyo en crisis y prevención del suicidio\",\n     \"label_en\": \"Line 135 — crisis support and suicide prevention\",\n     \"dial\": \"135\",\n     \"free\": true,\n     \"note_es\": \"Funciona en Tucumán (línea provincial del Ministerio de Salud, todos los días) y en CABA/GBA (Centro de Asistencia al Suicida).\",\n     \"note_en\": \"Works in Tucumán (provincial Health Ministry line, every day) and in Buenos Aires city/area (Centro de Asistencia al Suicida).\",\n     \"provinces\": [\n      \"AR-T\",\n      \"AR-C\",\n      \"AR-B\"\n     ],\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://www.lagaceta.com.ar/nota/1053494/sociedad/llamadas-linea-asistencia-al-riesgo-suicida-se-duplicaron.html\",\n      \"https://findahelpline.com/organizations/linea-de-prevencion-del-suicidio-buenos-aires\"\n     ]\n    },\n    {\n     \"id\": \"ar_cas_national\",\n     \"label_es\": \"Centro de Asistencia al Suicida — desde todo el país\",\n     \"label_en\": \"Centro de Asistencia al Suicida — from anywhere in Argentina\",\n     \"dial\": \"0800 345 1435\",\n     \"dial_alt\": \"(011) 5275-1135\",\n     \"free\": null,\n     \"note_es\": \"El 0800 es para todo el país; el (011) 5275-1135 puede tener costo según tu operador.\",\n     \"note_en\": \"The 0800 number is nationwide; (011) 5275-1135 may have a cost depending on your carrier.\",\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://findahelpline.com/organizations/linea-de-prevencion-del-suicidio-buenos-aires\",\n      \"https://www.derechoenzapatillas.com/amp/2022/salud-mental-donde-buscar-ayuda/\"\n     ]\n    },\n    {\n     \"id\": \"ar_107_tuc\",\n     \"label_es\": \"107 — emergencias de salud (Tucumán)\",\n     \"label_en\": \"107 — health emergencies (Tucumán)\",\n     \"dial\": \"107\",\n     \"free\": true,\n     \"provinces\": [\n      \"AR-T\"\n     ],\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://www.lagaceta.com.ar/nota/1053494/sociedad/llamadas-linea-asistencia-al-riesgo-suicida-se-duplicaron.html\"\n     ]\n    },\n    {\n     \"id\": \"ar_911\",\n     \"label_es\": \"911 — emergencias\",\n     \"label_en\": \"911 — emergency services\",\n     \"dial\": \"911\",\n     \"free\": true,\n     \"verified_on\": null,\n     \"sources\": []\n    }\n   ]\n  }\n }\n}": [
   "scripts\\common\\crisis_data.gd"

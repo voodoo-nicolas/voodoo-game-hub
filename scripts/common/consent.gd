@@ -43,11 +43,8 @@ static var help_back_scene: String = "res://scenes/hub/options.tscn"
 const HELP_SCENE := "res://scenes/hub/help.tscn"
 
 static func _state() -> Dictionary:
-	if FileAccess.file_exists(PATH):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-		if typeof(data) == TYPE_DICTIONARY:
-			return data
-	return {}
+	var data = SaveUtil.read(PATH)   # with its .tmp fallback: a lost file asked the age question again
+	return data if typeof(data) == TYPE_DICTIONARY else {}
 
 static func _save(state: Dictionary) -> void:
 	SaveUtil.write(PATH, state)

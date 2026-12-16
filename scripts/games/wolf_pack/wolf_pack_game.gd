@@ -19,6 +19,7 @@ extends Control
 const E = preload("res://scripts/games/wolf_pack/wolf_pack_engine.gd")
 const Data = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
+const IntroFilm = preload("res://scripts/games/wolf_pack/intro_film.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/wolf_pack/menu_styles.gd")
@@ -30,6 +31,8 @@ const HELP := preload("res://scripts/games/wolf_pack/wolf_pack_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://wolf_pack_save.json"
 const CAMP_PATH := "user://wolf_pack_campaign.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"   # APK-side: load() guarded, older apps stay local
+var cloud: Node = null
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
 const Art = preload("res://scripts/games/wolf_pack/wolf_pack_art.gd")
 ## The 3D world (owner 2026-12-12: not 2D top-down any more). The 2D drawing code stays for the
@@ -152,6 +155,23 @@ const ZOOMS := [0.7, 0.85, 1.0, 1.25, 1.55]
 const VIEW_PATH := "user://wolf_pack_view.json"
 var view_i: int = 0
 var zoom_i: int = 2
+## Turning (owner 2026-12-15: "when i touch left or right, the animal turns a lot, then the camera turns to
+## catch up"): in the Behind view the stick is read from the camera, so a sideways push snapped the wolf
+## sideways, the camera swung after it and the push pointed further round again. Now the wolf turns toward
+## the push at most this many degrees a second (0 = at once, the old way); picked in Options.
+const TURNS := [["Gentle", 75.0], ["Medium", 115.0], ["Brisk", 170.0], ["Instant", 0.0]]
+const TURN_STILL := 1.8   # standing, a wolf pivots this much quicker
+var turn_i: int = 1
+var _turn_sign: float = 0.0
+## Gamepad (owner 2026-12-16: "make sure its ready for the joystick"; STANDARDS §19e). The shared Pad turns the
+## left stick, A B X Y and RT into Move, Bite, Sprint, Sense, Howl (APK side, app 0.51+). On a computer the Pad
+## is shown only while a gamepad drives (`joy_mode`; it draws nothing then) and a mouse click hands play back
+## to the keys. The rest the game reads itself: Start pause, View map, LB sneak, RB zoom, right stick camera,
+## B closes the map, and with the wheel open the left stick points at a call and A gives it.
+var joy_mode := false
+var _joy_prev := {}                  # gamepad button -> held last frame
+var wheel_joy := Vector2(-1, -1)     # the wheel point the left stick picks (-1 = the mouse)
+const JOY_CAM_SPEED := 2.4           # right stick: camera turn, radians a second at full push
 var tilt: float = 1.0
 var view_btn: Button
 var zoom_btn: Button
@@ -179,6 +199,29 @@ var hud_pause: Button = null          # the old pause button (hidden: the wolf i
 var emblem_btn: Button = null
 var menu_pop: HBoxContainer = null
 var menu_pop_t: float = 0.0
+## The open world (2026-12-13): one land, saved on its own; Sable's tasks done so far.
+const WORLD_PATH := "user://wolf_pack_world.json"
+var world_n: int = 0
+## The clean screen (owner 2026-12-13, "more like skyrim ... not much on the HUD"): a compass top centre, bars at
+## the bottom that show only when they matter, and a map (M, or tap the compass) that holds only what was found.
+const CLEAN_HUD := true
+const PLACE_COL := {"den": Color("ffd27a"), "howl": Color("f4f1e6"), "water": Color("6cc4ff"), "fall": Color("bfe6ff"),
+	"fish": Color("9ff0e0"), "pass": Color("ffb25a"), "danger": Color("ff6a5a"),
+	"cave": Color("d8e4f0"), "carcass": Color("d9826a"), "berries": Color("e0557a")}
+const COMPASS_RANGE := 6500.0
+var map_open := false
+var map_ui: Control = null
+var map_tex: ImageTexture = null
+var _map_tex_key := ""
+var compass_btn: Button = null
+var found_t: float = 0.0             # seconds the "Discovered" line still shows
+var found_name := ""
+var found_head := ""                 # the small line above it: "Discovered" or "Skill"
+const SKILL_NAMES := {"agility": "Agility", "strength": "Strength", "speed": "Swiftness", "sneak": "Sneak", "pack": "Pack"}
+# const KINDS_ALL := 6               # deer, elk, bison, wild horse, rabbit, fish (until 2026-12-16)
+const KINDS_ALL := 8                 # + snow hare, grouse (2026-12-16): the "One of Each" badge
+var _bar_a := {}                     # bar id -> how visible it is now
+var pack_show_t: float = 0.0          # seconds the pack's places stay marked after a howl
 var sneak_on := false                 # Sneak is a switch (C, or its button); Ctrl held does the same; a sprint ends it
 var sneak_btn: Button = null
 var howl_pose: float = 0.0            # seconds the hero still holds its head back (the 3D world reads it)
@@ -208,6 +251,11 @@ var minimap: Control
 var goal_t: float = 0.0               # seconds the goal line still shows
 var _goal_seen := ""
 var _goal_lines: Array = []
+const WEATHER_SAY := {"clear": "The sky clears.", "cloudy": "Clouds roll in.",
+	"fog": "Fog. Prey and people cannot see far: a good time to stalk.",
+	"rain": "Rain. It hides your scent trail and your steps.",
+	"storm": "A storm! People go indoors. Thunder covers your steps."}
+var _rain_snd: AudioStreamPlayer
 var hunger_t: float = 0.0             # seconds the hunger paws still show
 var _hunger_seen: float = -1.0
 var _chase_id: int = -1               # the fleeing animal nearest the hero: the one whose stamina shows
@@ -218,11 +266,18 @@ var _q_rows: VBoxContainer
 var _q_blurb: Label
 
 func _ready() -> void:
+	IntroFilm.maybe_play(self, "wolf_pack", "res://games/wolf_pack/intro.ogv")   # owner 2026-12-16: "Wolf Cub and the Fireflies", opened from the hub only
 	Orientation.lock_landscape()
 	preload("res://scripts/games/wolf_pack/wolf_pack_i18n.gd").install(self)
 	engine = E.new()
 	_migrate_old_save()
 	_camp_load()
+	# Cloud progress (STANDARDS §18, 2026-12-16): the campaign file (missions won, renown) follows the account.
+	# The open world's save (fog of war, herds) stays on the device: too big to mirror every few seconds.
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("wolf_pack", CAMP_PATH, _camp_score, _camp_load)
+		add_child(cloud)
 	quote_i = randi() % HELP.QUOTES.size()
 	_build_ui()
 	var m = get_node_or_null("/root/Music")
@@ -241,6 +296,9 @@ func _migrate_old_save() -> void:
 		var d = SaveUtil.read(SAVE_PATH)
 		if not (d is Dictionary) or not d.has("setup"):
 			SaveUtil.delete(SAVE_PATH)
+
+func _exit_tree() -> void:
+	IntroFilm.note_exit(get_tree(), "wolf_pack")   # 🏠 Home reloads the scene: no film then
 
 func _camp_load() -> void:
 	var d = SaveUtil.read(CAMP_PATH)
@@ -279,6 +337,20 @@ func _add_options(body: Control) -> void:
 	for z in ZOOMS:
 		zn.append("%d%%" % int(float(z) * 100.0))
 	body.add_child(home.choice_row(zn, zoom_i, _pick_zoom))
+	body.add_child(home.section("Turning"))
+	var tn: Array = []
+	for t in TURNS:
+		tn.append(t[0])
+	body.add_child(home.choice_row(tn, turn_i, _pick_turn))
+	body.add_child(home.section("Controls"))
+	var cl := _label(tr("Move: W A S D\nBite / Jump: Space\nSprint: Shift\nSense: E\nHowl: Q (hold for orders)\nSneak: C\nMap: M or Tab\nCamera: V     Zoom: Z") if _desktop() else tr("Move with the stick. The round buttons are Bite / Jump, Sprint, Sense and Howl (hold Howl for orders). Tap the compass for the map."), 18, Color(0.9, 0.92, 0.96))
+	var gp := _label(tr("Gamepad: left stick moves, right stick turns the camera. A Bite / Jump, B or RT Sprint, X Sense, Y Howl (hold for orders: point with the stick, A to call). LB Sneak, RB Zoom, View Map, Start Pause."), 18, Color(0.9, 0.92, 0.96))
+	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	body.add_child(cl)
+	gp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gp.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	body.add_child(gp)
 
 func _pick_view(i: int) -> void:
 	view_i = clampi(i, 0, VIEWS.size() - 1)
@@ -288,15 +360,20 @@ func _pick_zoom(i: int) -> void:
 	zoom_i = clampi(i, 0, ZOOMS.size() - 1)
 	_view_save()
 
+func _pick_turn(i: int) -> void:
+	turn_i = clampi(i, 0, TURNS.size() - 1)
+	_view_save()
+
 func _view_load() -> void:
 	var d = SaveUtil.read(VIEW_PATH)
 	if d is Dictionary:
 		view_i = clampi(int(d.get("view", 0)), 0, VIEWS.size() - 1)
 		zoom_i = clampi(int(d.get("zoom", 2)), 0, ZOOMS.size() - 1)
+		turn_i = clampi(int(d.get("turn", 1)), 0, TURNS.size() - 1)
 	tilt = float(VIEWS[view_i][1])
 
 func _view_save() -> void:
-	SaveUtil.write(VIEW_PATH, {"view": view_i, "zoom": zoom_i})
+	SaveUtil.write(VIEW_PATH, {"view": view_i, "zoom": zoom_i, "turn": turn_i})
 
 func _cycle_view() -> void:
 	view_i = (view_i + 1) % VIEWS.size()
@@ -317,8 +394,21 @@ func _view_size() -> Vector2:
 		return Vector2(7000, 7000)   # 3D: the camera sees far; overlays cull themselves off screen
 	return Vector2(size.x / zoom, size.y / (zoom * tilt))
 
+## Called by the 3D world (wolf_pack_wild3d.gd) when the wolf stayed on a fleeing butterfly's tail.
+func butterfly_chased() -> void:
+	_show_banner(tr("You chased a butterfly!"), 1.8)
+	if info:
+		info.add("Butterflies chased")
+
 func _camp_save() -> void:
 	SaveUtil.write(CAMP_PATH, camp)
+	if cloud:
+		cloud.saved()
+
+## Progress for the cloud's "keep the copy with more": missions won first, then renown.
+func _camp_score(d: Dictionary) -> int:
+	var done = d.get("done", {})
+	return (done.size() if done is Dictionary else 0) * 100000 + int(d.get("renown", 0))
 
 ## The hero's standing: the rank of the next mission to play (the story, not a renown score).
 func _rank() -> int:
@@ -422,6 +512,23 @@ func _build_ui() -> void:
 	minimap.modulate.a = 0.0
 	minimap.draw.connect(_draw_minimap_ctl)
 	add_child(minimap)
+	compass_btn = Button.new()   # the compass is the map's button on a phone
+	compass_btn.flat = true
+	compass_btn.focus_mode = Control.FOCUS_NONE
+	compass_btn.set_meta("sfx", "")
+	compass_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	compass_btn.size = Vector2(560, 52)
+	compass_btn.visible = false
+	compass_btn.pressed.connect(_toggle_map)
+	add_child(compass_btn)
+	map_ui = Control.new()
+	map_ui.z_index = 40
+	map_ui.visible = false
+	map_ui.mouse_filter = Control.MOUSE_FILTER_STOP
+	map_ui.draw.connect(_draw_map)
+	map_ui.gui_input.connect(_map_input)
+	add_child(map_ui)
+	map_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_add_pad()
 	_add_emblem_menu()
 
@@ -451,13 +558,22 @@ func _build_ui() -> void:
 		"landing_art_alpha": 0.92,
 		"hide_title": true,
 		# ⚡ Quick Play = one more Quick Mission the way you chose last time.
-		"modes": [{"key": "quick", "text": "⚡ Quick Mission", "sub": "A new mission, same map type and role as last time", "action": _quick_start_last}],
+		# (The ⚡ Quick Mission line left the Landing 2026-12-13 to make room for the open world: one PLAY and two
+		# more is the rule. It is one tap further, on the Quick Mission card.)
+		# "modes": [{"key": "quick", "text": "⚡ Quick Mission", "sub": "A new mission, same map type and role as last time", "action": _quick_start_last}],
+		"modes": [],
 		"play": [
-			{"text": "🐺 Campaign", "sub": "Rise through the pack, mission by mission", "action": _open_campaign, "card": true},
-			{"text": "🗺 Quick Mission setup", "sub": "Pick a map type and a role", "action": _open_quick, "card": true},
+			# Owner 2026-12-13: "loose quick mission and campaign. it should just be Start new world & Continue (if
+			# applicable), and options". Continue is the kit's Resume line (it shows while a world is saved). The
+			# Campaign and Quick Mission code stays; only their Landing lines are switched off.
+			{"text": "🌍 Start new world", "sub": "A fresh land. Sable teaches you the first steps", "action": _ask_new_world, "card": true},
+			# {"text": "🐾 Roam Stonewater", "sub": "One wild land. Sable gives you tasks at Howl Point", "action": _start_world},
+			# {"text": "🐺 Campaign", "sub": "Rise through the pack, mission by mission", "action": _open_campaign, "card": true},
+			# {"text": "🗺 Quick Mission", "sub": "Pick a map type and a role", "action": _open_quick, "card": true},
 		],
-		"save_path": SAVE_PATH,
-		"resume": _load_saved_game,
+		"save_path": WORLD_PATH,
+		"resume_label": "Continue",   # owner 2026-12-13: "Say Continue" (one saved world, not a paused round)
+		"resume": _start_world,
 		"resume_text": _resume_text,
 		"restart": _restart,
 		"helps": [{"text": "🍖 Meal", "how": "Fills the pack's hunger bar.", "action": _help_meal}],
@@ -467,6 +583,14 @@ func _build_ui() -> void:
 	add_child(home)
 	if info:
 		add_child(info)
+		# The floating ? tab is built a moment later, and the Landing pauses this node: a little clock that keeps
+		# running takes it away there too.
+		var tk := Timer.new()
+		tk.wait_time = 0.15
+		tk.process_mode = Node.PROCESS_MODE_ALWAYS
+		tk.timeout.connect(_drop_help_tab)
+		add_child(tk)
+		tk.start()
 
 ## A computer with a keyboard and no touch screen. WOLF_TOUCH=1 shows the phone's controls on a PC (for pictures).
 func _desktop() -> bool:
@@ -490,7 +614,7 @@ func _add_pc_keys() -> void:
 	pc_box = VBoxContainer.new()
 	pc_box.add_theme_constant_override("separation", 6)
 	add_child(pc_box)
-	for spec in [["a", "Bite", "Space"], ["b", "Sprint", "Shift"], ["x", "Sense", "E"], ["y", "Howl", "Q"]]:
+	for spec in [["a", "Bite / Jump", "Space"], ["b", "Sprint", "Shift"], ["x", "Sense", "E"], ["y", "Howl", "Q"]]:
 		var b := Button.new()
 		b.text = "%s  ·  %s" % [tr(spec[1]), spec[2]]
 		b.focus_mode = Control.FOCUS_NONE
@@ -507,10 +631,27 @@ func _add_pc_keys() -> void:
 	sneak_btn = _sneak_button("%s  ·  C" % tr("Sneak"))
 	sneak_btn.custom_minimum_size = Vector2(150, 38)
 	pc_box.add_child(sneak_btn)
+	var mb := Button.new()
+	mb.text = "%s  ·  M" % tr("Map")
+	mb.focus_mode = Control.FOCUS_NONE
+	mb.custom_minimum_size = Vector2(150, 38)
+	mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	mb.set_meta("sfx", "")
+	mb.add_theme_font_size_override("font_size", 16)
+	mb.add_theme_color_override("font_color", Color(0.95, 0.93, 0.86, 0.9))
+	mb.add_theme_stylebox_override("normal", _key_style(Color(0.03, 0.05, 0.08, 0.45), 0.25))
+	mb.add_theme_stylebox_override("hover", _key_style(Color(0.08, 0.1, 0.14, 0.6), 0.45))
+	mb.add_theme_stylebox_override("pressed", _key_style(Color(0.45, 0.34, 0.12, 0.8), 0.8))
+	mb.pressed.connect(_toggle_map)
+	pc_box.add_child(mb)
 	pc_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	pc_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	pc_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	pc_box.visible = false
+
+func _drop_help_tab() -> void:
+	if info and "tab_button" in info and is_instance_valid(info.tab_button):
+		info.tab_button.queue_free()
 
 ## The wolf icon is a button: a tap brings out Pause and Options beside it for a few seconds.
 func _add_emblem_menu() -> void:
@@ -580,6 +721,7 @@ func _set_sneak(on: bool) -> void:
 func _add_pad() -> void:
 	if _desktop():
 		_add_pc_keys()
+		_make_pad()
 		return
 	# Phones: the four round buttons are taken, so Sneak is a small switch beside them.
 	sneak_btn = _sneak_button(tr("Sneak"))
@@ -592,6 +734,9 @@ func _add_pad() -> void:
 	sneak_btn.offset_top = -84
 	sneak_btn.offset_bottom = -32
 	sneak_btn.visible = false
+	_make_pad()
+
+func _make_pad() -> void:
 	if not ResourceLoader.exists(PAD_PATH):
 		return
 	touch_pad = load(PAD_PATH).new()
@@ -604,6 +749,8 @@ func _add_pad() -> void:
 	touch_pad.set_state("b", {"sub": tr("Sprint")})
 	touch_pad.set_state("x", {"sub": tr("Sense")})
 	touch_pad.set_state("y", {"sub": tr("Howl")})
+	if "joy_map" in touch_pad:
+		touch_pad.joy_map = {"fire": "b"}   # RT sprints too (older apps have no joy_map)
 	touch_pad.visible = false
 
 # ---------- cards: campaign, briefing, quick mission ----------
@@ -788,7 +935,48 @@ func _quick_start_last() -> void:
 
 # ---------- flow ----------
 
+## "Start new world": at once when nothing is saved; with a world saved it asks first, because the old one is lost.
+func _ask_new_world() -> void:
+	var d = SaveUtil.read(WORLD_PATH)
+	if not (d is Dictionary and d.has("engine")):
+		home.play_now(_new_world)
+		return
+	var parts: Array = home.card(tr("Start new world"))
+	var card: Control = parts[0]
+	(parts[1] as Control).add_child(_label(tr("You already have a world. Starting a new one erases it: the places you found, the pass you opened and Sable's tasks."), 24))
+	var go: Button = HomeKit.neon_button(tr("Erase it and start new"), HomeKit.GO, 28, 72)
+	go.pressed.connect(_new_world_from.bind(card))
+	(parts[2] as Control).add_child(go)
+	home.show_card(card)
+
+func _new_world_from(card: Control) -> void:
+	home.close_card(card)
+	home.play_now(_new_world)
+
+func _new_world() -> void:
+	SaveUtil.delete(WORLD_PATH)
+	_start_world()
+
+## The open world: carries on from its own save, or begins with Sable's first lesson.
+func _start_world() -> void:
+	setup = {"kind": "world"}
+	var d = SaveUtil.read(WORLD_PATH)
+	if d is Dictionary and d.has("engine"):
+		world_n = clampi(int(d.get("n", 0)), 0, Data.WORLD_TASKS.size())
+		_build_world(setup)
+		engine.from_dict(d.engine)
+		_begin(false)
+		return
+	world_n = 0
+	_build_world(setup)
+	engine.set_task(Data.WORLD_TASKS[0])
+	_begin()
+
 func _build_world(s: Dictionary) -> void:
+	if str(s.get("kind", "")) == "world":
+		var wr: int = Data.world_rank(world_n)
+		engine.start(Data.MAPS.home, Data.WORLD_MISSION, wr, Data.campaign_role(wr), Data.rank(wr).roster)
+		return
 	if str(s.get("kind", "")) == "campaign":
 		var m: Dictionary = Data.mission(str(s.mission))
 		var rk := int(s.get("rank", 0))
@@ -804,12 +992,18 @@ func _start_setup(s: Dictionary) -> void:
 	_begin()
 
 func _restart() -> void:
+	if str(setup.get("kind", "")) == "world":
+		_start_world()   # the land is never wiped: back to where it was last saved
+		return
 	if setup.is_empty():
 		_quick_start_last()
 	else:
 		_start_setup(setup.duplicate())
 
 func _begin(fresh: bool = true) -> void:
+	map_open = false
+	found_t = 0.0
+	_bar_a.clear()
 	started = true
 	result_recorded = false
 	over_t = 0.0
@@ -872,11 +1066,11 @@ func _show_banner(t: String, secs: float = 2.2) -> void:
 # ---------- input ----------
 
 func _pad_down(id: String) -> bool:
-	if pc_keys.has(id):
-		return pc_box.visible and (pc_keys[id] as Button).is_pressed()
+	if pc_keys.has(id) and pc_box.visible and (pc_keys[id] as Button).is_pressed():
+		return true
 	return touch_pad != null and touch_pad.visible and touch_pad.is_down(id)
 
-func _inputs() -> Dictionary:
+func _inputs(delta: float = 0.0) -> Dictionary:
 	var mv := Vector2(float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
 	var sprint := Input.is_key_pressed(KEY_SHIFT)
@@ -893,9 +1087,90 @@ func _inputs() -> Dictionary:
 		# Behind the hero: up on the stick = where the camera looks.
 		var f: Vector2 = world.forward2()
 		mv = f * -mv.y + Vector2(-f.y, f.x) * mv.x
+		mv = _turn_limit(mv, delta)
 	if sprint:
 		sneak_on = false
 	return {"move": mv.limit_length(1.0), "sprint": sprint, "bite": bite, "sneak": sneak_on or Input.is_key_pressed(KEY_CTRL)}
+
+## The push turned into a heading the wolf can reach this frame: from where it faces now toward the push,
+## at most TURNS[turn_i] degrees a second (quicker standing still); the push's strength is kept.
+func _turn_limit(mv: Vector2, delta: float) -> Vector2:
+	var rate: float = float(TURNS[turn_i][1])
+	if rate <= 0.0 or mv.length() < 0.05 or engine == null or engine.hero.is_empty():
+		return mv
+	var face: Vector2 = engine.hero.face
+	if face.length() < 0.01:
+		return mv
+	if (engine.hero.v as Vector2).length() < 40.0:
+		rate *= TURN_STILL
+	var diff := face.angle_to(mv)
+	# Pushed straight back: keep turning the way it started, or the wolf wobbles between left and right.
+	if absf(diff) > deg_to_rad(160.0) and _turn_sign != 0.0:
+		diff = absf(diff) * _turn_sign
+	_turn_sign = signf(diff)
+	var step := deg_to_rad(rate) * delta
+	return face.normalized().rotated(clampf(diff, -step, step)) * mv.length()
+
+## Gamepad buttons the Pad does not carry (see joy_mode). Read straight from every connected pad.
+func _joy_extras(delta: float) -> void:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		wheel_joy = Vector2(-1, -1)
+		return
+	var held := {}
+	var rs := Vector2.ZERO
+	var ls := Vector2.ZERO
+	for d in pads:
+		for b in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_B, JOY_BUTTON_A, JOY_BUTTON_RIGHT_STICK]:
+			if Input.is_joy_button_pressed(d, b):
+				held[b] = true
+		var r := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
+		if r.length() > rs.length():
+			rs = r
+		var l := Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
+		if l.length() > ls.length():
+			ls = l
+	var just := {}
+	for b in held:
+		if not _joy_prev.get(b, false):
+			just[b] = true
+	_joy_prev = held
+	if just.has(JOY_BUTTON_START):
+		_on_pause()
+		return
+	if just.has(JOY_BUTTON_BACK):
+		_toggle_map()
+	elif map_open and just.has(JOY_BUTTON_B):
+		_toggle_map()
+	if just.has(JOY_BUTTON_LEFT_SHOULDER):
+		sneak_on = not sneak_on
+	if just.has(JOY_BUTTON_RIGHT_SHOULDER):
+		_cycle_zoom()
+	if just.has(JOY_BUTTON_RIGHT_STICK):
+		_cycle_view()
+	# Right stick: turn the camera round the wolf (Behind view); it eases back behind her a moment later.
+	if absf(rs.x) > 0.25 and USE_3D and view_i == 0 and world != null and world.has_method("orbit"):
+		world.orbit(signf(rs.x) * (absf(rs.x) - 0.25) / 0.75 * JOY_CAM_SPEED * delta)
+	# The command wheel: the left stick points at a call, A gives it.
+	if wheel_open and ls.length() > 0.5:
+		wheel_joy = _wheel_centre() + ls.normalized() * _wheel_radius() * 0.85
+	elif not wheel_open:
+		wheel_joy = Vector2(-1, -1)
+	if wheel_open and wheel_joy.x >= 0.0 and just.has(JOY_BUTTON_A):
+		var sl := _wheel_pick(wheel_joy)
+		if sl >= 0:
+			_command(WHEEL[sl][0])
+
+## The wheel slice nearest a point (for the stick: _wheel_slice wants the point right on a label).
+func _wheel_pick(p: Vector2) -> int:
+	var best := -1
+	var bd := 1e9
+	for it in _wheel_items():
+		var d: float = p.distance_to(it[1])
+		if d < bd:
+			bd = d
+			best = int(it[0])
+	return best
 
 ## Sense and Howl are edge / hold buttons: read them once per frame.
 func _buttons(delta: float) -> void:
@@ -937,6 +1212,14 @@ func _buttons(delta: float) -> void:
 func _howl() -> void:
 	SoundLib.play(self, "wolf/howl_lone", 2.0)
 	howl_pose = 2.4
+	var ask: bool = engine.sable_near() and world_n < Data.WORLD_TASKS.size()
+	engine.howl_tap()   # every howl counts as one (an alpha's tap used to be a Rally only)
+	if ask:
+		engine.set_task(Data.WORLD_TASKS[world_n])
+		_save_game()
+	# Owner 2026-12-13: "whenever you howl, you should hear the pack howl back, and see an outline of their
+	# location". The marks stay up a few seconds (_draw_pack_marks).
+	pack_show_t = 7.0
 	_howl_rings()
 	if engine.pack.size() > 0 and not is_instance_valid(_answer):
 		var tw := create_tween()
@@ -986,6 +1269,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			sneak_on = not sneak_on
 		elif event.keycode == KEY_Z:
 			_cycle_zoom()
+		elif event.keycode == KEY_M or event.keycode == KEY_TAB:
+			_toggle_map()
 	if not (event is InputEventKey) or not event.pressed or event.echo or not wheel_open:
 		return
 	var i: int = event.keycode - KEY_1
@@ -994,6 +1279,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## The wheel is chosen with a tap or click on a slice (a MouseButton only: phones send taps twice).
 func _input(event: InputEvent) -> void:
+	# A computer: the first gamepad touch during play shows the Pad (drawing nothing) and hands it the event.
+	if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and _desktop() and touch_pad != null \
+			and not joy_mode and started and not engine.is_over():
+		var strong: bool = event is InputEventJoypadButton or absf(event.axis_value) >= 0.35
+		if strong:
+			joy_mode = true
+			touch_pad.visible = true
+			if touch_pad.has_method("_input"):
+				touch_pad._input(event)
+			get_viewport().set_input_as_handled()
+			return
+	if joy_mode and event is InputEventMouseButton and event.pressed:
+		joy_mode = false
 	if not wheel_open or not (event is InputEventMouseButton) or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	var local: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
@@ -1008,14 +1306,16 @@ func _wheel_centre() -> Vector2:
 func _wheel_radius() -> float:
 	return clampf(minf(size.x, size.y) * 0.32, 130.0, 230.0)
 
-# ---------- loop ----------# ---------- loop ----------
+# ---------- loop ----------
 
 func _process(delta: float) -> void:
 	var playing: bool = started and not engine.is_over()
 	if touch_pad:
-		touch_pad.visible = playing
+		if joy_mode and touch_pad.visible and touch_pad.has_method("gamepad_active") and not touch_pad.gamepad_active():
+			joy_mode = false   # a click took the PC back from the gamepad
+		touch_pad.visible = playing and (joy_mode or not _desktop())
 	if pc_box:
-		pc_box.visible = playing
+		pc_box.visible = playing and not CLEAN_HUD   # the key labels left the screen (owner 2026-12-13): Options lists them
 	if sneak_btn:
 		if pc_box == null:
 			sneak_btn.visible = playing
@@ -1023,6 +1323,17 @@ func _process(delta: float) -> void:
 			sneak_btn.set_pressed_no_signal(sneak_on)
 	howl_pose = maxf(0.0, howl_pose - delta)
 	bite_pose = maxf(0.0, bite_pose - delta)
+	pack_show_t = maxf(0.0, pack_show_t - delta)
+	if compass_btn:
+		compass_btn.visible = playing and not map_open
+		compass_btn.position = Vector2(size.x / 2.0 - compass_btn.size.x / 2.0, 4.0)
+	if map_ui:
+		if map_open and not playing:
+			map_open = false
+		map_ui.visible = map_open
+		if map_open:
+			map_ui.queue_redraw()
+	found_t = maxf(0.0, found_t - delta)
 	if emblem_btn:
 		emblem_btn.visible = playing
 		menu_pop_t -= delta
@@ -1035,10 +1346,14 @@ func _process(delta: float) -> void:
 	if not started and not engine.is_over():
 		return
 	delta = minf(delta, 0.05)
+	_joy_extras(delta)
 	_buttons(delta)
 	time_scale = lerpf(time_scale, 0.3 if wheel_open else 1.0, minf(1.0, delta * 10.0))
 	var sd := delta * time_scale
-	_handle(engine.step(sd, _inputs()))
+	if map_open:
+		sd = 0.0   # the land waits while the map is open
+	else:
+		_handle(engine.step(sd, _inputs(sd)))
 	banner_t = maxf(0.0, banner_t - delta)
 	quote_t = maxf(0.0, quote_t - delta)
 	shake = maxf(0.0, shake - delta * 2.5)
@@ -1113,6 +1428,12 @@ func _goal_text() -> Array:
 	var od: Dictionary = engine.current_order()
 	if od.has("text"):
 		out.append(tr(od.text))
+		_den_goal(out)
+		return out
+	if engine.free:
+		if world_n < Data.WORLD_TASKS.size():
+			out.append(tr("Find Sable at Howl Point for your next task."))
+		_den_goal(out)
 		return out
 	var objs: Array = engine.objectives()
 	var mo: Array = engine.mission.objectives
@@ -1121,8 +1442,22 @@ func _goal_text() -> Array:
 			out.append(_objective_text(mo[i], int(objs[i].have)))
 	return out
 
+## Ash's line under the mission (2026-12-16): what she asks for next, or "carry it home" while the wolf holds it.
+func _den_goal(out: Array) -> void:
+	var w = engine.wild
+	if w == null:
+		return
+	if w.carrying != "":
+		out.append(tr("Carry the %s home to the den.") % tr(str(w.thing(w.carrying).name)))
+		return
+	var tk: Dictionary = w.asked()
+	if not tk.is_empty() and world_n >= 1:
+		out.append(tr(str(tk.ask)))
+
 ## Missions about the land itself (scouting, marking the border) keep the map up.
 func _map_mission() -> bool:
+	if engine.free:
+		return true
 	for o in engine.mission.get("objectives", []):
 		if str(o.t) in ["scout", "mark"]:
 			return true
@@ -1155,6 +1490,8 @@ func _update_calm_hud(delta: float) -> void:
 				best = d
 				_chase_id = int(e.id)
 	var want_map: float = 0.9 if _map_mission() else _focus()
+	if CLEAN_HUD:
+		want_map = 0.0   # the corner map gave way to the compass and the M map
 	if minimap:
 		minimap.modulate.a = lerpf(minimap.modulate.a, want_map, minf(1.0, delta * 6.0))
 		minimap.visible = minimap.modulate.a > 0.02
@@ -1188,6 +1525,156 @@ func _handle(evs: Array) -> void:
 				SoundLib.play(self, "wolf/attack", -1.0)
 				bite_pose = 0.6
 				shake = maxf(shake, 0.3)
+			"task_done":
+				var td: Dictionary = Data.world_task(str(e[1]))
+				world_n = maxi(world_n, Data.WORLD_TASKS.find(td) + 1)
+				camp.renown = int(camp.renown) + int(td.get("reward", 0))
+				_camp_save()
+				var nr: int = Data.world_rank(world_n)
+				var msg: String = tr("Sable: well done. Come to me at Howl Point when you are ready for more.")
+				if world_n >= Data.WORLD_TASKS.size():
+					msg = tr("Sable: I have no more tasks for now. The land is yours to roam.")
+				if nr != engine.rank_i:
+					engine.set_rank(nr)
+					msg = tr("You are now a %s. The pack grows.") % tr(Data.rank(nr).name) + "\n" + msg
+				_show_banner(msg, 6.0)
+				SoundLib.play(self, "jingles/win_succeeded", -6.0)
+				if info:
+					info.add("Tasks done for Sable")
+				_save_game()
+			"pass":
+				_show_banner(tr("The pass is marked. The %s is yours to roam.") % tr(str(e[2])), 5.0)
+				if info:
+					var opened := 0
+					for rg in engine.regions:
+						if bool(rg.open):
+							opened += 1
+					info.high("Lands opened", opened)
+				SoundLib.play(self, "reward/powerup", -6.0)
+				_howl_rings()
+				_save_game()
+			"gate":
+				_show_banner(tr("A ridge bars the way. Find the pass and mark it."), 3.0)
+			"drink":
+				SoundLib.play(self, "impact/footstep_grass", -12.0)
+				_ring(e[1], Color(0.7, 0.88, 1.0, 0.6), 70.0, 0.8)
+			"fish":
+				_burst(e[1], 10, Color("cfe9ff"), 170.0, 0.6, 9.0, 4.0)
+				_show_banner(tr("A fish!"), 1.6)
+				_kinds_stat()
+				SoundLib.play(self, "wolf/attack", -8.0)
+			"fish_miss":
+				_burst(e[1], 6, Color("cfe9ff"), 120.0, 0.5, 8.0, 4.0)
+				_show_banner(tr("It slipped away. Bite again."), 1.4)
+			"miss":
+				_show_banner(tr("It darted aside. Sneak closer, or tire it first."), 2.2)
+			"skill":
+				# A skill grew by use: the same quiet line as a discovery.
+				found_head = tr("Skill")
+				found_name = "%s  %d" % [tr(str(SKILL_NAMES[e[1]])), int(e[2])]
+				found_t = 4.5
+				SoundLib.play(self, "reward/powerup", -10.0)
+			"night":
+				_show_banner(tr("Night falls. Prey sees less in the dark."), 4.0)
+			"dawn":
+				_show_banner(tr("Dawn. Day %d.") % int(e[1]), 3.5)
+				_save_game()
+			"snack":
+				_kinds_stat()
+			"find":
+				found_head = tr("Found")
+				found_name = tr(str(e[2]))
+				found_t = 4.5
+				_burst(e[4], 10, Color("f3e7c6"), 140.0, 0.6, 8.0, 4.0)
+				SoundLib.play(self, "reward/accomplished", -6.0)
+				if info:
+					info.high("Things found", engine.finds_got())
+				_save_game()
+			"berries":
+				_burst(e[1], 8, Color("e0557a"), 110.0, 0.5, 7.0, 4.0)
+				_show_banner(tr("Berries!") if int(e[2]) > 0 else tr("Berries! The bush is bare until dawn."), 1.8)
+				SoundLib.play(self, "impact/footstep_grass", -6.0)
+			"scavenge":
+				_show_banner(tr("An old kill. Stand still and eat."), 2.4)
+				SoundLib.play(self, "wolf/snarl_grumble", -6.0)
+			# The wild side (2026-12-16): bears, people, dogs, weather, the den's things.
+			"bear_warn":
+				_show_banner(tr("A %s stands up and huffs. Back away, or fight it with the pack.") % tr(str(e[2])), 3.0)
+				SoundLib.play(self, "creature/roar", -6.0, "game", 0.7)
+			"bear_wake":
+				_show_banner(tr("You woke a %s!") % tr(str(e[2])), 2.2)
+				SoundLib.play(self, "creature/roar", -3.0, "game", 0.65)
+			"bear_charge":
+				_show_banner(tr("It charges! Run, or bite with the pack round you."), 2.2)
+				SoundLib.play(self, "creature/roar", -2.0, "game", 0.6)
+				shake = maxf(shake, 0.4)
+			"bear_swipe":
+				shake = maxf(shake, 0.5)
+				SoundLib.play(self, "impact/punch_heavy", -4.0)
+			"bear_off":
+				_show_banner(tr("The %s gives up and lumbers home.") % tr(str(e[2])), 3.0)
+				SoundLib.play(self, "reward/powerup", -6.0)
+				_howl_rings()
+				if info:
+					info.add("Bears driven off")
+				_save_game()
+			"aim":
+				SoundLib.play(self, "impact/metal_light", -10.0, "game", 0.6)
+			"shot":
+				SoundLib.play(self, "impact/metal_heavy", -2.0, "game", 0.5)
+				shake = maxf(shake, 0.35 if bool(e[2]) else 0.15)
+				_show_banner(tr("Shot! Get out of sight: trees, the dark and fog hide you.") if bool(e[2]) else tr("A shot! It missed."), 2.4)
+			"alarm_people":
+				if str(e[2]) == "farm":
+					_show_banner(tr("The farm is up in arms! The hunters are coming."), 3.0)
+				elif str(e[2]) == "shout":
+					_show_banner(tr("Someone shouts. The hunters will come."), 2.4)
+			"bark":
+				SoundLib.play(self, "creature/barking", -5.0)
+			"dog_off":
+				_show_banner(tr("The dog runs home, tail down."), 2.0)
+			"weather":
+				_show_banner(tr(str(WEATHER_SAY.get(str(e[1]), ""))), 3.0)
+				if info:
+					var kinds := 0
+					for wk in WEATHER_SAY:
+						if engine.wild.seen_wx.has(wk):
+							kinds += 1
+					info.high("Weathers seen", kinds)
+			"thunder":
+				SoundLib.play(self, "weather/thunder_rain", -8.0)
+			"pick":
+				found_head = tr("Carrying")
+				found_name = tr(str(e[2]))
+				found_t = 3.5
+				SoundLib.play(self, "impact/soft_medium", -6.0)
+			"den_thing":
+				found_head = tr("For the den")
+				found_name = tr(str(e[2]))
+				found_t = 4.5
+				_show_banner(tr("Ash: thank you. The den is warmer for the pups."), 3.0)
+				SoundLib.play(self, "reward/accomplished", -6.0)
+				if info:
+					info.high("Den things", int(engine.wild.things_home))
+				_save_game()
+			"cave":
+				_show_banner(tr("%s: out of the cold. Rest here and mend.") % tr(str(e[1])), 3.0)
+			"found":
+				found_head = tr("Discovered")
+				found_name = _place_name({"name": e[2], "kind": e[3]})
+				found_t = 4.5
+				SoundLib.play(self, "reward/accomplished", -8.0)
+				if str(setup.get("kind", "")) == "world":
+					_save_game()
+			"splash":
+				_burst(e[1], 9, Color("cfe9ff"), 150.0, 0.5, 9.0, 4.0)
+				_ring(e[1], Color(0.8, 0.93, 1.0, 0.6), 60.0, 0.4)
+				SoundLib.play(self, "impact/footstep_grass", -9.0)
+			"spent":
+				_show_banner(tr("Out of breath: walk until half your energy is back."), 2.6)
+			"jump":
+				SoundLib.play(self, "impact/footstep_grass", -6.0)
+				puffs.append([e[1], 0.0, Color("d8d0b8")])
 			"pounce":
 				puffs.append([e[1], 0.0, Color("e8d8b0")])
 				SoundLib.play(self, "impact/punch_heavy", -6.0)
@@ -1209,6 +1696,7 @@ func _handle(evs: Array) -> void:
 				SoundLib.play(self, "creature/roar", -6.0)
 				if info:
 					info.add("Prey caught")
+				_kinds_stat()
 				_show_banner(tr("Down! The pack eats."))
 			"fed":
 				hunger_t = 4.0
@@ -2010,6 +2498,9 @@ func _draw_hud() -> void:
 	var font := ThemeDB.fallback_font
 	var focus := _focus()
 	_draw_emblem(c, Vector2(62, 74), 36.0)
+	if CLEAN_HUD:
+		_draw_compass(c)
+		_draw_bottom_bars(c)
 	# The goal list, top right (owner 2026-12-13: "to the right: Missions: Catch prey: 0/2"). It was a line in the
 	# top middle that came and went. Quiet most of the time, bright when it changes and under Sense.
 	var ga: float = maxf(0.62, maxf(clampf(goal_t, 0.0, 1.0), focus))
@@ -2023,13 +2514,15 @@ func _draw_hud() -> void:
 		gy += 26.0
 		for line in _goal_lines:
 			var txt := str(line)
-			c.draw_string_outline(font, Vector2(gx, gy), txt, HORIZONTAL_ALIGNMENT_RIGHT, gw, 20, 8, Color(0.02, 0.04, 0.1, 0.85 * ga))
-			c.draw_string(font, Vector2(gx, gy), txt, HORIZONTAL_ALIGNMENT_RIGHT, gw, 20, Color(1.0, 0.9, 0.66, ga))
-			gy += 26.0
+			# Long calls (Sable's lessons) wrap inside the column instead of running off the screen.
+			var fs := 20 if txt.length() < 48 else 17
+			c.draw_multiline_string_outline(font, Vector2(gx, gy), txt, HORIZONTAL_ALIGNMENT_RIGHT, gw, fs, 5, 8, Color(0.02, 0.04, 0.1, 0.85 * ga))
+			c.draw_multiline_string(font, Vector2(gx, gy), txt, HORIZONTAL_ALIGNMENT_RIGHT, gw, fs, 5, Color(1.0, 0.9, 0.66, ga))
+			gy += font.get_multiline_string_size(txt, HORIZONTAL_ALIGNMENT_RIGHT, gw, fs, 5).y + 6.0
 	if engine.mission.has("waves") or engine.den_hp < 100.0:
 		var dw := 260.0
 		var dx := size.x / 2.0 - dw / 2.0
-		var dy := 44.0
+		var dy := 96.0 if CLEAN_HUD else 44.0
 		var tr_ := StyleBoxFlat.new()
 		tr_.bg_color = Color(0, 0, 0, 0.5)
 		tr_.set_corner_radius_all(5)
@@ -2040,8 +2533,19 @@ func _draw_hud() -> void:
 		c.draw_style_box(fl, Rect2(dx, dy, maxf(10.0, dw * clampf(engine.den_hp / 100.0, 0.0, 1.0)), 10))
 		c.draw_string(font, Vector2(dx, dy + 28), tr("Den"), HORIZONTAL_ALIGNMENT_CENTER, dw, 16, Color(1, 1, 1, 0.9))
 	_draw_bite_hint(c)
+	_draw_pack_marks(c)
+	_draw_world_marks(c)
 	if wheel_open:
 		_draw_wheel(c)
+	if found_t > 0.0:
+		var fa := clampf(found_t, 0.0, 1.0) * clampf((4.5 - found_t) * 2.0, 0.0, 1.0)
+		var fy := size.y * 0.42
+		var small := found_head.to_upper()
+		c.draw_string_outline(font, Vector2(0, fy), small, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, 6, Color(0.02, 0.04, 0.1, 0.8 * fa))
+		c.draw_string(font, Vector2(0, fy), small, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color(0.86, 0.82, 0.7, fa))
+		c.draw_line(Vector2(size.x / 2.0 - 150.0, fy + 9.0), Vector2(size.x / 2.0 + 150.0, fy + 9.0), Color(0.9, 0.86, 0.75, 0.6 * fa), 1.5)
+		c.draw_string_outline(font, Vector2(0, fy + 44.0), found_name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, 10, Color(0.02, 0.04, 0.1, 0.9 * fa))
+		c.draw_string(font, Vector2(0, fy + 44.0), found_name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(1, 1, 1, fa))
 	if banner_t > 0.0 and banner != "":
 		var a := clampf(banner_t, 0.0, 1.0)
 		var by := size.y * 0.28
@@ -2074,21 +2578,25 @@ func _draw_emblem(c: CanvasItem, at: Vector2, r: float) -> void:
 		say = 1.0
 	if menu_pop != null and menu_pop.visible:
 		say = 0.0
-	if say > 0.02:
+	if say > 0.02 and not CLEAN_HUD:
 		var ht := "%s %d%%" % [tr("Health"), int(round(hf * 100.0))]
 		c.draw_string_outline(ThemeDB.fallback_font, at + Vector2(r + 14.0, -8.0), ht, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(0.02, 0.04, 0.1, 0.8 * say))
 		c.draw_string(ThemeDB.fallback_font, at + Vector2(r + 14.0, -8.0), ht, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.62, 0.55, say))
 	c.draw_arc(at, r, 0.0, TAU, 40, Color(1, 1, 1, 0.13), 5.0, true)
 	var hc := Color("ff6a5a") if hf > 0.3 else Color("ff6a5a").lerp(Color.WHITE, 0.4 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 110.0)))
-	if hf > 0.005:
+	if hf > 0.005 and not CLEAN_HUD:
 		c.draw_arc(at, r, -PI / 2.0, -PI / 2.0 + TAU * hf, 40, hc, 5.0, true)
-	if sf < 0.995:
+	if sf < 0.995 and not CLEAN_HUD:
 		c.draw_arc(at, r - 6.5, -PI / 2.0, -PI / 2.0 + TAU * sf, 32, Color("ffd24a") if sf > 0.2 else Color("ff9a4a"), 3.0, true)
 	var hungry: float = engine.hunger
 	var pa: float = maxf(clampf(hunger_t, 0.0, 1.0), 1.0 if hungry < 45.0 else 0.0)
 	pa = maxf(pa, maxf(_focus(), clampf(intro_t, 0.0, 1.0)))
 	if menu_pop != null and menu_pop.visible:
 		pa = 0.0
+	# The paws gave way to three bars (2026-12-13); the paw row is kept below, switched off.
+	if not CLEAN_HUD and not (menu_pop != null and menu_pop.visible):
+		_draw_needs(c, at + Vector2(r + 14.0, 2.0))
+	pa = 0.0
 	if pa > 0.02 and USE_3D and world != null:
 		var paw: Texture2D = world.air.paw_texture()
 		var full := int(ceil(hungry / 20.0))
@@ -2256,6 +2764,419 @@ func _wheel_label_rect(it: Array) -> Rect2:
 		x = at.x - w + 6.0
 	return Rect2(x, at.y - 22.0, w, 40.0)
 
+## ---------- the clean screen: compass, bottom bars, the map ----------
+
+func _toggle_map() -> void:
+	if not started or engine.is_over():
+		return
+	map_open = not map_open
+	wheel_open = false
+	SoundLib.play(self, "ui/select", -8.0)
+
+func _map_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_toggle_map()
+		map_ui.accept_event()
+
+func _place_name(pl: Dictionary) -> String:
+	if str(pl.kind) == "pass":
+		return tr("Pass to the %s") % tr(str(pl.name))
+	return tr(str(pl.name))
+
+## Which way the view looks: 0 = north, turning clockwise (east = a quarter turn).
+func _heading() -> float:
+	var f: Vector2 = world.forward2() if (USE_3D and world != null) else (engine.hero.face as Vector2)
+	return atan2(f.x, -f.y)
+
+## Where the next thing to do is: the running order's spot, or Sable when she has a task waiting.
+func _quest_spot():
+	var om = engine.order_marker()
+	if om != null:
+		return om
+	if engine.free and engine.task_id == "" and world_n < Data.WORLD_TASKS.size():
+		var al: Dictionary = engine.alpha()
+		if not al.is_empty():
+			return al.p
+	return null
+
+## One small sign per kind of place, drawn from a few shapes.
+func _place_icon(c: CanvasItem, kind: String, at: Vector2, r: float, col: Color) -> void:
+	match kind:
+		"den":
+			c.draw_arc(at + Vector2(0, r * 0.5), r, PI, TAU, 14, col, maxf(2.0, r * 0.28), true)
+			c.draw_line(at + Vector2(-r * 1.15, r * 0.5), at + Vector2(r * 1.15, r * 0.5), col, maxf(2.0, r * 0.28))
+		"howl":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.85, r * 0.8), at + Vector2(-r * 0.85, r * 0.8)]), col)
+		"water":
+			c.draw_circle(at + Vector2(0, r * 0.3), r * 0.62, col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.55, r * 0.1), at + Vector2(-r * 0.55, r * 0.1)]), col)
+		"fall":
+			for i in 3:
+				c.draw_line(at + Vector2((i - 1) * r * 0.6, -r), at + Vector2((i - 1) * r * 0.6, r * 0.5), col, maxf(2.0, r * 0.24))
+			c.draw_line(at + Vector2(-r, r * 0.85), at + Vector2(r, r * 0.85), col, maxf(2.0, r * 0.24))
+		"fish":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, 0), at + Vector2(-r * 0.2, -r * 0.55), at + Vector2(r * 0.5, 0), at + Vector2(-r * 0.2, r * 0.55)]), col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(r * 0.4, 0), at + Vector2(r, -r * 0.5), at + Vector2(r, r * 0.5)]), col)
+		"pass":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, r * 0.8), at + Vector2(-r * 0.55, -r * 0.8), at + Vector2(-r * 0.1, r * 0.8)]), col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(r * 0.1, r * 0.8), at + Vector2(r * 0.55, -r * 0.8), at + Vector2(r, r * 0.8)]), col)
+		"cave":
+			c.draw_arc(at + Vector2(0, r * 0.7), r, PI, TAU, 12, col, maxf(2.0, r * 0.3), true)
+			c.draw_circle(at + Vector2(0, r * 0.55), r * 0.42, Color(0, 0, 0, 0.7))
+		"carcass":
+			for i in 3:
+				c.draw_line(at + Vector2(-r * 0.8, (i - 1) * r * 0.55), at + Vector2(r * 0.8, (i - 1) * r * 0.55), col, maxf(2.0, r * 0.24))
+			c.draw_line(at + Vector2(0, -r), at + Vector2(0, r), col, maxf(2.0, r * 0.24))
+		"berries":
+			for o in [Vector2(-0.45, 0.25), Vector2(0.45, 0.25), Vector2(0, -0.45)]:
+				c.draw_circle(at + o * r, r * 0.42, col)
+		"danger":
+			c.draw_line(at + Vector2(-r, -r) * 0.8, at + Vector2(r, r) * 0.8, col, maxf(2.5, r * 0.32))
+			c.draw_line(at + Vector2(-r, r) * 0.8, at + Vector2(r, -r) * 0.8, col, maxf(2.5, r * 0.32))
+		_:
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)]), col)
+
+## The compass: a strip top centre that turns with the view. N E S W, the places within reach (dark until the wolf
+## has been there, then in their own colour, bigger as they come near), and a gold mark for the next thing to do;
+## that mark sticks to the strip's end when the way is behind you. Under it: the animal you are on, and its health.
+func _draw_compass(c: CanvasItem) -> void:
+	var font := ThemeDB.fallback_font
+	var w: float = minf(560.0, size.x * 0.46)
+	var cx: float = size.x / 2.0
+	var y := 30.0
+	var half: float = w / 2.0 - 16.0
+	var span := PI * 0.5
+	var head := _heading()
+	var line := Color(0.92, 0.88, 0.76, 0.6)
+	c.draw_rect(Rect2(cx - w / 2.0, y - 14.0, w, 28.0), Color(0.02, 0.03, 0.05, 0.34))
+	c.draw_line(Vector2(cx - w / 2.0, y - 14.0), Vector2(cx + w / 2.0, y - 14.0), line, 1.5)
+	c.draw_line(Vector2(cx - w / 2.0, y + 14.0), Vector2(cx + w / 2.0, y + 14.0), line, 1.5)
+	for sx in [-1.0, 1.0]:
+		var ex: float = cx + sx * (w / 2.0 + 7.0)
+		c.draw_colored_polygon(PackedVector2Array([Vector2(ex, y - 9.0), Vector2(ex + 7.0, y), Vector2(ex, y + 9.0), Vector2(ex - 7.0, y)]), line)
+	var letters := ["N", "E", "S", "W"]
+	for i in 8:
+		var rel: float = wrapf(i * PI / 4.0 - head, -PI, PI)
+		if absf(rel) >= span:
+			continue
+		var x: float = cx + rel / span * half
+		var a: float = clampf((1.0 - absf(rel) / span) * 5.0, 0.0, 1.0)
+		if i % 2 == 0:
+			var big: bool = i == 0
+			c.draw_string_outline(font, Vector2(x - 20.0, y + 7.0), letters[i / 2], HORIZONTAL_ALIGNMENT_CENTER, 40, 20 if big else 17, 5, Color(0.02, 0.04, 0.1, 0.8 * a))
+			c.draw_string(font, Vector2(x - 20.0, y + 7.0), letters[i / 2], HORIZONTAL_ALIGNMENT_CENTER, 40, 20 if big else 17, Color(1, 0.97, 0.88, a))
+		else:
+			c.draw_line(Vector2(x, y - 5.0), Vector2(x, y + 5.0), Color(1, 0.97, 0.88, 0.55 * a), 1.5)
+	var hp: Vector2 = engine.hero.p
+	for pl in engine.places:
+		var d: Vector2 = (pl.p as Vector2) - hp
+		var dist: float = d.length()
+		if dist > COMPASS_RANGE or dist < 60.0:
+			continue
+		var rel2: float = wrapf(atan2(d.x, -d.y) - head, -PI, PI)
+		if absf(rel2) >= span:
+			continue
+		var near: float = clampf(1.0 - dist / COMPASS_RANGE, 0.0, 1.0)
+		var a2: float = clampf((1.0 - absf(rel2) / span) * 5.0, 0.0, 1.0)
+		var px: float = cx + rel2 / span * half
+		var rr: float = lerpf(5.0, 10.5, near * near)
+		if bool(pl.found):
+			_place_icon(c, str(pl.kind), Vector2(px, y), rr, Color(PLACE_COL.get(str(pl.kind), Color.WHITE), a2))
+		else:
+			_place_icon(c, str(pl.kind), Vector2(px, y), rr + 1.2, Color(0.75, 0.75, 0.78, 0.35 * a2))
+			_place_icon(c, str(pl.kind), Vector2(px, y), rr, Color(0.13, 0.14, 0.17, 0.95 * a2))
+	var q = _quest_spot()
+	if q != null:
+		var dq: Vector2 = (q as Vector2) - hp
+		if dq.length() > 60.0:
+			var rq: float = clampf(wrapf(atan2(dq.x, -dq.y) - head, -PI, PI), -span, span)
+			var qx: float = cx + rq / span * half
+			var gold := Color("ffd24a")
+			c.draw_colored_polygon(PackedVector2Array([Vector2(qx - 8.0, y - 21.0), Vector2(qx + 8.0, y - 21.0), Vector2(qx, y - 9.0)]), gold)
+			c.draw_polyline(PackedVector2Array([Vector2(qx - 8.0, y - 21.0), Vector2(qx + 8.0, y - 21.0), Vector2(qx, y - 9.0), Vector2(qx - 8.0, y - 21.0)]), Color(0.1, 0.07, 0.02, 0.9), 1.2, true)
+	# The animal you hold or chase, or the rival at your throat: its name and health under the compass.
+	var nm := ""
+	var f := 0.0
+	var tg: Dictionary = {}
+	if engine.hold_id != -1:
+		tg = engine.animal(engine.hold_id)
+	elif _chase_id != -1:
+		tg = engine.animal(_chase_id)
+	if not tg.is_empty() and bool(tg.alive):
+		var spd: Dictionary = Data.SPECIES[tg.sp]
+		nm = tr(str(spd.get("name", str(tg.sp).capitalize())))
+		var full: float = float(spd.get("hp_weak" if bool(tg.get("weak", false)) else "hp", 1.0))
+		f = clampf(float(tg.get("hp", full)) / maxf(1.0, full), 0.0, 1.0)
+	else:
+		var best := 520.0
+		for rv in engine.rivals:
+			if rv.alive and (rv.p as Vector2).distance_to(hp) < best:
+				best = (rv.p as Vector2).distance_to(hp)
+				nm = tr("Rival wolf")
+				f = clampf(float(rv.hp) / maxf(1.0, float(rv.max_hp)), 0.0, 1.0)
+	if nm != "":
+		var bw := 220.0
+		c.draw_rect(Rect2(cx - bw / 2.0 - 1.0, y + 22.0, bw + 2.0, 8.0), Color(0, 0, 0, 0.5))
+		c.draw_rect(Rect2(cx - bw * f / 2.0, y + 23.0, bw * f, 6.0), Color("d8483a"))
+		c.draw_string_outline(font, Vector2(cx - 150.0, y + 50.0), nm, HORIZONTAL_ALIGNMENT_CENTER, 300, 16, 6, Color(0.02, 0.04, 0.1, 0.85))
+		c.draw_string(font, Vector2(cx - 150.0, y + 50.0), nm, HORIZONTAL_ALIGNMENT_CENTER, 300, 16, Color(0.96, 0.93, 0.86))
+
+## One thin bar that empties toward its middle. `show` = should it be seen now; it fades in and out.
+func _hud_bar(c: CanvasItem, id: String, mid: Vector2, w: float, f: float, col: Color, label: String, show: bool) -> void:
+	var a: float = lerpf(float(_bar_a.get(id, 0.0)), 1.0 if show else 0.0, 0.12)
+	_bar_a[id] = a
+	if a < 0.02:
+		return
+	f = clampf(f, 0.0, 1.0)
+	if f < 0.25:
+		col = col.lerp(Color.WHITE, 0.45 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)))
+	c.draw_rect(Rect2(mid.x - w / 2.0 - 2.0, mid.y - 2.0, w + 4.0, 12.0), Color(0.02, 0.03, 0.05, 0.55 * a))
+	c.draw_rect(Rect2(mid.x - w * f / 2.0, mid.y, w * f, 8.0), Color(col, a))
+	c.draw_rect(Rect2(mid.x - w * f / 2.0, mid.y, w * f, 3.0), Color(1, 1, 1, 0.16 * a))
+	for sx in [-1.0, 1.0]:
+		c.draw_line(Vector2(mid.x + sx * (w / 2.0 + 3.0), mid.y - 4.0), Vector2(mid.x + sx * (w / 2.0 + 3.0), mid.y + 12.0), Color(0.92, 0.88, 0.76, 0.7 * a), 1.5)
+	var font := ThemeDB.fallback_font
+	c.draw_string_outline(font, Vector2(mid.x - w / 2.0, mid.y - 7.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 12, 5, Color(0.02, 0.04, 0.1, 0.75 * a))
+	c.draw_string(font, Vector2(mid.x - w / 2.0, mid.y - 7.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 12, Color(0.93, 0.9, 0.82, 0.85 * a))
+
+## Health in the middle, energy to its right, hunger and thirst to its left. Each is seen only while it matters:
+## hurt, tired, hungry, thirsty, just changed, or while Sense is on.
+func _draw_bottom_bars(c: CanvasItem) -> void:
+	var h: Dictionary = engine.hero
+	var hf: float = float(h.hp) / maxf(1.0, float(h.max_hp))
+	var sf: float = float(h.stam) / maxf(1.0, float(h.max_stam))
+	var all: bool = _focus() > 0.5   # Sense shows them all; otherwise a full bar is not drawn
+	var y: float = size.y - 26.0
+	var cx: float = size.x / 2.0
+	_hud_bar(c, "hp", Vector2(cx, y), 260.0, hf, Color("d8483a"), tr("Health"), all or hf < 0.995 or hp_t > 0.0)
+	_hud_bar(c, "en", Vector2(cx + 250.0, y), 170.0, sf, Color("6fcf5f") if not engine.spent else Color("d6c46a"), tr("Energy"), all or sf < 0.985 or engine.spent)
+	_hud_bar(c, "hu", Vector2(cx - 250.0, y), 170.0, engine.hunger / 100.0, Color("f0a04a"), tr("Hunger"), all or engine.hunger < 50.0 or hunger_t > 0.0)
+	if engine.free:
+		_hud_bar(c, "th", Vector2(cx - 250.0, y - 30.0), 170.0, engine.thirst / 100.0, Color("5ab4f0"), tr("Thirst"), all or engine.thirst < 50.0 or engine.drinking)
+
+## The map (M, Tab, or a tap on the compass): the whole land from the first day, and on it only the places the wolf
+## has reached. The land waits while it is open; a tap or M closes it.
+func _draw_map() -> void:
+	var c := map_ui
+	var font := ThemeDB.fallback_font
+	c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.94))
+	if engine.terrain == null:
+		return
+	if map_tex == null or _map_tex_key != str(engine.seed_used) + str(engine.W):
+		# Its own picture of the whole land (the old corner map's colours are sampled every 32 px, which covers
+		# only a corner of a land this size).
+		var iw := 360
+		var ih: int = maxi(8, int(round(iw * float(engine.H) / float(engine.W))))
+		var img := Image.create(iw, ih, false, Image.FORMAT_RGBA8)
+		var stp: float = float(engine.W) / float(iw)
+		for yy in ih:
+			for xx in iw:
+				img.set_pixel(xx, yy, engine.terrain.map_color((Vector2(xx, yy) + Vector2(0.5, 0.5)) * stp))
+		map_tex = ImageTexture.create_from_image(img)
+		_map_tex_key = str(engine.seed_used) + str(engine.W)
+	var top := 64.0
+	var bot := 96.0 if engine.free else 54.0
+	var asp: float = float(engine.W) / float(engine.H)
+	var mh: float = size.y - top - bot
+	var mw: float = mh * asp
+	if mw > size.x - 60.0:
+		mw = size.x - 60.0
+		mh = mw / asp
+	var org := Vector2((size.x - mw) / 2.0, top + (size.y - top - bot - mh) / 2.0)
+	var sc: float = mw / float(engine.W)
+	c.draw_texture_rect(map_tex, Rect2(org, Vector2(mw, mh)), false, Color(0.8, 0.86, 0.9))
+	c.draw_rect(Rect2(org, Vector2(mw, mh)), Color(0.75, 0.82, 0.9, 0.1))   # a thin haze, as if seen from high up
+	for rg in engine.regions:
+		if not bool(rg.open):
+			var rr: Rect2 = rg.rect
+			c.draw_rect(Rect2(org + rr.position * sc, rr.size * sc), Color(0.04, 0.05, 0.08, 0.5))
+	c.draw_rect(Rect2(org, Vector2(mw, mh)), Color(0.92, 0.88, 0.76, 0.55), false, 2.0)
+	c.draw_string(font, org + Vector2(mw - 24.0, 24.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.97, 0.88, 0.9))
+	var n_found := 0
+	for pl in engine.places:
+		if not bool(pl.found):
+			continue
+		n_found += 1
+		var at: Vector2 = org + (pl.p as Vector2) * sc
+		_place_icon(c, str(pl.kind), at, 12.0, Color(0.02, 0.03, 0.05, 0.8))
+		_place_icon(c, str(pl.kind), at, 10.0, Color.WHITE)
+		var nm := _place_name(pl)
+		c.draw_string_outline(font, at + Vector2(-90.0, 26.0), nm, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, 5, Color(0.02, 0.04, 0.1, 0.85))
+		c.draw_string(font, at + Vector2(-90.0, 26.0), nm, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color(0.95, 0.93, 0.86))
+	var q = _quest_spot()
+	if q != null:
+		var qa: Vector2 = org + (q as Vector2) * sc
+		var gold := Color("ffd24a")
+		c.draw_colored_polygon(PackedVector2Array([qa + Vector2(-8, -22), qa + Vector2(8, -22), qa + Vector2(0, -8)]), gold)
+	var hp: Vector2 = org + (engine.hero.p as Vector2) * sc
+	var hd := _heading()
+	var hf := Vector2(sin(hd), -cos(hd))
+	var hs := Vector2(-hf.y, hf.x)
+	var arrow := PackedVector2Array([hp + hf * 13.0, hp - hf * 9.0 + hs * 9.0, hp - hf * 4.0, hp - hf * 9.0 - hs * 9.0])
+	c.draw_colored_polygon(arrow, Color("ffd24a"))
+	c.draw_polyline(arrow + PackedVector2Array([arrow[0]]), Color(0.05, 0.04, 0.02, 0.9), 1.5, true)
+	var title: String = tr(engine.mission.title)
+	if engine.free:
+		title += "  ·  " + tr("Day %d") % engine.day_n + ("  ☾" if engine.is_night() else "")
+		# Skills, one row under the land: name, level, and how far the next level is.
+		var cw: float = minf(170.0, (size.x - 60.0) / 5.0)
+		var x0: float = (size.x - cw * 5.0) / 2.0
+		var sy: float = size.y - bot + 30.0
+		for si in engine.SKILLS.size():
+			var sid: String = engine.SKILLS[si]
+			var sx: float = x0 + cw * si
+			c.draw_string(font, Vector2(sx, sy), "%s  %d" % [tr(str(SKILL_NAMES[sid])), engine.skill_level(sid)], HORIZONTAL_ALIGNMENT_CENTER, cw, 15, Color(0.95, 0.93, 0.86))
+			c.draw_rect(Rect2(sx + cw * 0.2, sy + 7.0, cw * 0.6, 3.0), Color(1, 1, 1, 0.16))
+			c.draw_rect(Rect2(sx + cw * 0.2, sy + 7.0, cw * 0.6 * engine.skill_part(sid), 3.0), Color("ffd24a"))
+	c.draw_string(font, Vector2(0, 42.0), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(0.96, 0.93, 0.86))
+	c.draw_line(Vector2(0, size.y - bot + 8.0), Vector2(size.x, size.y - bot + 8.0), Color(0.92, 0.88, 0.76, 0.35), 1.0)
+	var foot: String = tr("Places found: %d / %d") % [n_found, engine.places.size()]
+	if engine.finds.size() > 0:
+		foot += "     " + tr("Things found: %d / %d") % [engine.finds_got(), engine.finds.size()]
+	c.draw_string(font, Vector2(30.0, size.y - 18.0), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.87, 0.78))
+	c.draw_string(font, Vector2(0, size.y - 18.0), tr("M or tap: close"), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 30.0, 16, Color(0.9, 0.87, 0.78))
+
+## The open world's own marks: the pass of a closed region, fish rising in a pool, and what to do beside Sable.
+func _draw_world_marks(c: CanvasItem) -> void:
+	if not USE_3D or world == null:
+		return
+	var font := ThemeDB.fallback_font
+	var whole := Rect2(Vector2.ZERO, size)
+	for rg in engine.regions:
+		if bool(rg.open) or (rg.pass as Vector2).distance_to(engine.hero.p) > 2600.0:
+			continue
+		var sp: Vector2 = world.screen_xy(rg.pass, 2.2)
+		if sp.x > -9000.0 and whole.has_point(sp):
+			var pl: float = 1.0 + 0.1 * sin(engine.time * 4.0)
+			c.draw_arc(sp, 20.0 * pl, 0.0, TAU, 24, Color(1.0, 0.85, 0.45, 0.9), 3.0, true)
+			var lab := tr("Pass to the %s") % tr(str(rg.name))
+			c.draw_string_outline(font, sp + Vector2(-130, -30), lab, HORIZONTAL_ALIGNMENT_CENTER, 260, 17, 6, Color(0.02, 0.04, 0.1, 0.85))
+			c.draw_string(font, sp + Vector2(-130, -30), lab, HORIZONTAL_ALIGNMENT_CENTER, 260, 17, Color(1.0, 0.9, 0.6))
+	for fs in engine.fish:
+		if float(fs.t) > 0.0 or (fs.p as Vector2).distance_to(engine.hero.p) > 1700.0:
+			continue
+		var fp: Vector2 = world.screen_xy(fs.p, 0.05)
+		if fp.x < -9000.0 or not whole.has_point(fp):
+			continue
+		var ph: float = fposmod(engine.time * 0.7 + (fs.p as Vector2).x * 0.001, 1.0)
+		for k in 2:
+			var q: float = fposmod(ph + 0.5 * k, 1.0)
+			c.draw_arc(fp, 8.0 + 30.0 * q, 0.0, TAU, 20, Color(0.85, 0.95, 1.0, 0.75 * (1.0 - q)), 2.0, true)
+		if (fs.p as Vector2).distance_to(engine.hero.p) < 600.0:
+			c.draw_string_outline(font, fp + Vector2(-80, -22), tr("Fish"), HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 6, Color(0.02, 0.04, 0.1, 0.85))
+			c.draw_string(font, fp + Vector2(-80, -22), tr("Fish"), HORIZONTAL_ALIGNMENT_CENTER, 160, 15, Color(0.82, 0.94, 1.0))
+	_draw_wild_marks(c, whole)
+	if engine.sable_near() and not wheel_open:
+		var say: String = tr("Howl to ask Sable what to do next.") if world_n < Data.WORLD_TASKS.size() else tr("Sable has no more tasks for now. The land is yours to roam.")
+		var y: float = size.y - 150.0
+		c.draw_string_outline(font, Vector2(150, y), say, HORIZONTAL_ALIGNMENT_CENTER, size.x - 300, 22, 8, Color(0.02, 0.04, 0.1, 0.9))
+		c.draw_string(font, Vector2(150, y), say, HORIZONTAL_ALIGNMENT_CENTER, size.x - 300, 22, Color(1.0, 0.92, 0.7))
+
+## The wild side's marks (2026-12-16): a red line from a hunter taking aim (the warning before the shot), a ring
+## over a bear that is warning or charging, a soft ring over the den thing Ash asks for (close, or under Sense),
+## the wind's arrow under the compass, and the lightning's flash.
+func _draw_wild_marks(c: CanvasItem, whole: Rect2) -> void:
+	var w = engine.wild
+	if w == null:
+		return
+	var font := ThemeDB.fallback_font
+	for pp in w.people:
+		if float(pp.aim_t) > 0.0:
+			var a: Vector2 = world.screen_xy(pp.p, 1.4)
+			var b: Vector2 = world.screen_xy(engine.hero.p, 0.6)
+			if a.x > -9000.0 and b.x > -9000.0:
+				var k: float = clampf(float(pp.aim_t) / w.HUNTER_AIM, 0.0, 1.0)
+				c.draw_line(a, b, Color(1.0, 0.25, 0.2, 0.25 + 0.55 * k), 1.5 + 2.0 * k)
+			if a.x > -9000.0 and whole.has_point(a):
+				c.draw_string_outline(font, a + Vector2(-60, -40), "!", HORIZONTAL_ALIGNMENT_CENTER, 120, 34, 8, Color(0.02, 0.04, 0.1, 0.9))
+				c.draw_string(font, a + Vector2(-60, -40), "!", HORIZONTAL_ALIGNMENT_CENTER, 120, 34, Color(1.0, 0.35, 0.25))
+	for b2 in w.bears:
+		if str(b2.mode) in ["warn", "charge"]:
+			var bp: Vector2 = world.screen_xy(b2.p, 3.2)
+			if bp.x > -9000.0 and whole.has_point(bp):
+				c.draw_arc(bp, 18.0, 0.0, TAU, 20, Color(1.0, 0.35, 0.25, 0.9), 3.0, true)
+				var hf: float = clampf(float(b2.hp) / float(b2.max_hp), 0.0, 1.0)
+				c.draw_rect(Rect2(bp + Vector2(-40, -36), Vector2(80, 7)), Color(0, 0, 0, 0.55))
+				c.draw_rect(Rect2(bp + Vector2(-40, -36), Vector2(80.0 * hf, 7)), Color("e8604a"))
+	var tk: Dictionary = w.asked() if w.carrying == "" else {}
+	if not tk.is_empty() and ((tk.p as Vector2).distance_to(engine.hero.p) < 1800.0 or _focus() > 0.3):
+		var tp: Vector2 = world.screen_xy(tk.p, 0.6)
+		if tp.x > -9000.0 and whole.has_point(tp):
+			var pl: float = 1.0 + 0.12 * sin(engine.time * 3.0)
+			c.draw_arc(tp, 16.0 * pl, 0.0, TAU, 20, Color(1.0, 0.86, 0.55, 0.85), 2.5, true)
+			c.draw_string_outline(font, tp + Vector2(-110, -26), tr(str(tk.name)), HORIZONTAL_ALIGNMENT_CENTER, 220, 15, 6, Color(0.02, 0.04, 0.1, 0.85))
+			c.draw_string(font, tp + Vector2(-110, -26), tr(str(tk.name)), HORIZONTAL_ALIGNMENT_CENTER, 220, 15, Color(1.0, 0.9, 0.66))
+	# The wind: an arrow under the compass, turned the way it blows on screen.
+	if CLEAN_HUD:
+		var ctr := Vector2(size.x / 2.0 + 330.0, 31.0)
+		var yaw: float = world.cam_yaw
+		var wd: Vector2 = w.wind
+		var sd := Vector2(-wd.x * cos(yaw) + wd.y * sin(yaw), -(wd.x * sin(yaw) + wd.y * cos(yaw)))
+		var ln: float = 8.0 + 10.0 * float(w.wind_k)
+		var col := Color(0.86, 0.92, 1.0, 0.85)
+		c.draw_line(ctr - sd * ln, ctr + sd * ln, col, 2.0, true)
+		c.draw_line(ctr + sd * ln, ctr + sd * ln - sd.rotated(0.5) * 7.0, col, 2.0, true)
+		c.draw_line(ctr + sd * ln, ctr + sd * ln - sd.rotated(-0.5) * 7.0, col, 2.0, true)
+		c.draw_string(font, ctr + Vector2(-40, 30), tr("Wind"), HORIZONTAL_ALIGNMENT_CENTER, 80, 12, Color(0.86, 0.92, 1.0, 0.7))
+	if float(w.flash) > 0.0:
+		c.draw_rect(whole, Color(0.92, 0.95, 1.0, 0.45 * float(w.flash)))
+
+## Hunger, thirst and energy as three small bars beside the wolf (owner 2026-12-13: "add a hunger/thirst/
+## energy bar"). Thirst only counts in the open world; elsewhere its bar is left out.
+func _draw_needs(c: CanvasItem, at: Vector2) -> void:
+	var font := ThemeDB.fallback_font
+	var rows: Array = [[tr("Hunger"), engine.hunger / 100.0, Color("f0a04a")]]
+	if engine.free:
+		rows.append([tr("Thirst"), engine.thirst / 100.0, Color("5ab4f0")])
+	rows.append([tr("Energy"), float(engine.hero.stam) / float(engine.hero.max_stam), Color("7ad66a") if not engine.spent else Color("d6c46a")])
+	var y: float = at.y
+	for rw in rows:
+		var f: float = clampf(float(rw[1]), 0.0, 1.0)
+		var col: Color = rw[2]
+		if f < 0.25:
+			col = col.lerp(Color("ff5a4a"), 0.5 + 0.5 * sin(Time.get_ticks_msec() / 140.0))
+		c.draw_string_outline(font, Vector2(at.x, y + 10.0), str(rw[0]), HORIZONTAL_ALIGNMENT_LEFT, 70, 13, 5, Color(0.02, 0.04, 0.1, 0.8))
+		c.draw_string(font, Vector2(at.x, y + 10.0), str(rw[0]), HORIZONTAL_ALIGNMENT_LEFT, 70, 13, Color(0.95, 0.93, 0.88))
+		c.draw_rect(Rect2(at.x + 62.0, y + 1.0, 112.0, 9.0), Color(0, 0, 0, 0.5))
+		c.draw_rect(Rect2(at.x + 63.0, y + 2.0, 110.0 * f, 7.0), col)
+		y += 16.0
+
+## After a howl: where each packmate is. On screen, a ring round the wolf with its name; off screen, an arrow
+## on the edge of the screen with the name and how far.
+func _draw_pack_marks(c: CanvasItem) -> void:
+	if pack_show_t <= 0.0 or not USE_3D or world == null:
+		return
+	var a: float = clampf(pack_show_t / 1.5, 0.0, 1.0)
+	var font := ThemeDB.fallback_font
+	var col := Color(0.78, 0.9, 1.0, a)
+	var pulse: float = 1.0 + 0.12 * sin(engine.time * 7.0)
+	var inner := Rect2(Vector2(70, 130), size - Vector2(140, 230))
+	for w in engine.pack:
+		if float(w.down_t) > 0.0:
+			continue
+		var sp: Vector2 = world.screen_xy(w.p, 0.7)
+		var dist := int((w.p as Vector2).distance_to(engine.hero.p) * world.S)
+		var label := "%s  %d m" % [tr(str(w.name)), dist]
+		if sp.x > -9000.0 and Rect2(Vector2.ZERO, size).has_point(sp):
+			c.draw_arc(sp, 30.0 * pulse, 0.0, TAU, 28, col, 3.0, true)
+			c.draw_string_outline(font, sp + Vector2(-80, -40), label, HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 6, Color(0.02, 0.04, 0.1, 0.85 * a))
+			c.draw_string(font, sp + Vector2(-80, -40), label, HORIZONTAL_ALIGNMENT_CENTER, 160, 15, col)
+			continue
+		# Off screen: the way to it, as the camera sees the ground (ahead = up).
+		var l: Vector3 = world.cam.global_transform.affine_inverse() * world.to3(w.p)
+		var dir := Vector2(l.x, l.z)
+		if dir.length() < 0.01:
+			continue
+		dir = dir.normalized()
+		var ctr := inner.get_center()
+		var k: float = minf(inner.size.x / 2.0 / maxf(absf(dir.x), 0.001), inner.size.y / 2.0 / maxf(absf(dir.y), 0.001))
+		var at := ctr + dir * k
+		var side := dir.orthogonal()
+		c.draw_colored_polygon(PackedVector2Array([at + dir * 16.0, at - dir * 8.0 + side * 11.0, at - dir * 8.0 - side * 11.0]), col)
+		var tp := at - dir * 30.0
+		c.draw_string_outline(font, tp + Vector2(-80, 5), label, HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 6, Color(0.02, 0.04, 0.1, 0.85 * a))
+		c.draw_string(font, tp + Vector2(-80, 5), label, HORIZONTAL_ALIGNMENT_CENTER, 160, 15, col)
+
 ## A sharp paw print for the wheel (the 64 px one on the ground blurs at this size). Same shape, 256 px.
 var _paw_tex: ImageTexture = null
 func _paw_big() -> Texture2D:
@@ -2299,7 +3220,7 @@ func _draw_wheel(c: CanvasItem) -> void:
 	var bone := Color("e8dcc0")
 	var gold := Color("ffd24a")
 	c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.08, 0.55))
-	var hover := _wheel_slice(get_local_mouse_position())
+	var hover := _wheel_pick(wheel_joy) if wheel_joy.x >= 0.0 else _wheel_slice(get_local_mouse_position())
 	var items := _wheel_items()
 	var toes: bool = items.size() <= 4
 	var paw: Texture2D = _paw_big()
@@ -2401,21 +3322,31 @@ func _current_skin() -> String:
 
 func _on_pause() -> void:
 	wheel_open = false
+	map_open = false
 	home.pause()
 
 func _go_home() -> void:
 	home.go_home()
 
+## How many kinds of animal this wolf has caught in the open world (owner 2026-12-13: "one of each animal").
+func _kinds_stat() -> void:
+	if info and engine.free:
+		info.high("Kinds of prey caught", engine.kills_by.size())
+
 func _save_game() -> void:
 	if not started or engine.is_over() or setup.is_empty():
 		return
 	SaveUtil.write(SAVE_PATH, {"setup": setup, "engine": engine.to_dict()})
+	if str(setup.get("kind", "")) == "world":
+		SaveUtil.write(WORLD_PATH, {"n": world_n, "engine": engine.to_dict()})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if not (d is Dictionary) or not d.has("engine") or not d.has("setup"):
 		return ""
 	var s: Dictionary = d.setup
+	if str(s.get("kind", "")) == "world":
+		return ""   # there is only the one world now: "Resume" says it all
 	if str(s.get("kind", "")) == "campaign":
 		var m: Dictionary = Data.mission(str(s.get("mission", "")))
 		if m.is_empty():
@@ -2431,6 +3362,9 @@ func _load_saved_game() -> void:
 		_quick_start_last()
 		return
 	setup = d.setup
+	if str(setup.get("kind", "")) == "world":
+		_start_world()
+		return
 	if str(setup.get("kind", "")) == "campaign" and Data.mission(str(setup.get("mission", ""))).is_empty():
 		SaveUtil.delete(SAVE_PATH)       # an older campaign mission that no longer exists
 		_quick_start_last()
@@ -2569,17 +3503,27 @@ func _update_fx(delta: float, h: Dictionary) -> void:
 		for i in 34:
 			motes.append([Vector2(randf() * size.x, randf() * size.y), Vector2(randf_range(18, 40), randf_range(6, 18)), randf() * TAU, i % 3 == 0])
 	_update_snow(delta)
+	_update_rain_sound()
 	for m in motes:
 		m[2] += delta
 		m[0] += (m[1] + Vector2(sin(m[2] * 1.3) * 14.0, cos(m[2] * 0.9) * 6.0)) * delta
 		if m[0].x > size.x + 20.0 or m[0].y > size.y + 20.0:
 			m[0] = Vector2(-10.0, randf() * size.y) if randf() < 0.6 else Vector2(randf() * size.x, -10.0)
 
+## Rain on the leaves while it rains or storms in the open world (the shared library's thunder-and-rain loop).
+func _update_rain_sound() -> void:
+	var want: bool = engine.wild != null and str(engine.weather) in ["rain", "storm"]
+	if want and _rain_snd == null:
+		_rain_snd = SoundLib.loop(self, "weather/thunder_rain", -14.0 if str(engine.weather) == "rain" else -9.0)
+	elif not want and _rain_snd != null:
+		_rain_snd.queue_free()
+		_rain_snd = null
+
 ## Snowfall in screen space, two layers (near flakes big and fast, far ones small and slow).
 ## Camera motion drags the flakes the other way, so the snow stays in the world.
 func _update_snow(delta: float) -> void:
 	var kind: String = str(engine.weather)
-	if kind == "" or size.x <= 0.0:
+	if kind not in ["snow", "blizzard"] or size.x <= 0.0:   # rain and storms fall in the 3D world (wolf_pack_wild3d.gd)
 		flakes.clear()
 		return
 	var want: int = 420 if kind == "blizzard" else 170
@@ -2627,7 +3571,7 @@ func _draw_atmo() -> void:
 		return
 	var c := atmo
 	var soft := Art.tex("soft", 0)
-	var cold: bool = str(engine.weather) != ""
+	var cold: bool = str(engine.weather) in ["snow", "blizzard"]
 	var sky_id: String = str(world.look.get("id", "day")) if (USE_3D and world != null) else "day"
 	if not cold and sky_id != "night" and sky_id != "overcast":
 		# The low sun of dawn and dusk warms the picture more than noon does.

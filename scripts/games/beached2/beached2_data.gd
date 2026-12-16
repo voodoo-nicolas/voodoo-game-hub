@@ -147,7 +147,7 @@ const STRUCTURE_NAMES := {
 	"rain_catcher": "Rain catcher", "fish_trap": "Fish trap", "drying_rack": "Drying rack",
 	"sos_flag": "SOS flag", "garden_plot": "Garden plot", "canopy": "Canopy",
 	"water_still": "Water still", "smokehouse": "Smokehouse", "kiln": "Kiln", "sundial": "Sundial",
-	"raft_section": "Raft section",
+	"raft_section": "Raft section", "wood_chest": "Storage chest", "birdcage": "Birdcage",
 }
 
 ## Island layout in plate pixels (games/beached2/art/plate.webp, 2087x768 since 2026-11-10; the old 1376 plate is plate_old.webp; old x were mapped x*1.1+250).
@@ -225,6 +225,9 @@ const CAMP := {
 	"kiln": {"pos": Vector2(-881, 275), "stand": Vector2(-828, 341)},
 	"sundial": {"pos": Vector2(298, 451), "stand": Vector2(298, 366)},
 	"raft_section": {"pos": Vector2(-151, 650), "stand": Vector2(-151, 520)},
+	# 2026-12-16 (owner: "make sure she can make baskets/chests"; "parrot (and birdcage for awesome little buddy?)")
+	"wood_chest": {"pos": Vector2(-200, 20), "stand": Vector2(-200, 100)},
+	"birdcage": {"pos": Vector2(330, -150), "stand": Vector2(320, -70)},
 	# Grand Projects (beached2_projects.gd keys), 2026-11-08
 	"treehouse": {"pos": Vector2(-947, 66), "stand": Vector2(-862, 66)},
 	"spyglass_tower": {"pos": Vector2(-806, -165), "stand": Vector2(-733, -208)},
@@ -239,6 +242,11 @@ const CAMP := {
 	"cellar": {"pos": Vector2(-544, 451), "stand": Vector2(-491, 385)},
 	"museum": {"pos": Vector2(-207, 429), "stand": Vector2(-142, 375)},
 	"shrine": {"pos": Vector2(930, 138), "stand": Vector2(863, 86)},
+	# the four built 2026-12-16 (GP09-GP12)
+	"slingshot": {"pos": Vector2(-380, 330), "stand": Vector2(-330, 260)},
+	"seagull_post": {"pos": Vector2(560, -90), "stand": Vector2(540, -10)},
+	"arcade": {"pos": Vector2(-330, -60), "stand": Vector2(-330, 20)},
+	"cinema": {"pos": Vector2(-620, 160), "stand": Vector2(-560, 230)},
 }
 ## Structures drawn from the owner's camp-builds sheet: [sprite, width on screen in plate pixels,
 ## lift (hanging hammock)].
@@ -313,6 +321,20 @@ const CHIME_MOOD := 2.0            # wind chime (doubled when the wind blows)
 ## A bottle thrown back into the sea (recipe bottle_post): the chance tomorrow's delivery brings an extra one.
 const BOTTLE_REPLY_CHANCE := 0.5
 const BOTTLE_REPLY_MAX := 2
+## Grand Projects for bottles (2026-12-16): the Bottle Slingshot throws them farther, the Seagull Express
+## carries them (every bottle gets a reply), and the gull brings a gift every GULL_GIFT_DAYS mornings.
+const SLING_REPLY_CHANCE := 0.8
+const SLING_REPLY_MAX := 4
+const GULL_REPLY_MAX := 6
+const GULL_GIFT_DAYS := 2
+const GULL_GIFTS := ["shell", "shell", "sea_glass", "fish_small", "rope", "old_coin"]
+## Beach Arcade and Home Cinema (2026-12-16): a small lift by being there, a bigger one (once an hour) for
+## a game or a film.
+const ARCADE_MOOD := 3.0
+const CINEMA_NIGHT_MOOD := 3.0
+const FUN_MOOD := 5.0
+## Crab Whack: seconds a round lasts.
+const ARCADE_SECONDS := 30.0
 ## Mood changes how fast he works (the opening's card says "a good mood makes everything a little better").
 const MOOD_HIGH := 80.0
 const MOOD_HIGH_SPEED := 0.95
@@ -375,7 +397,7 @@ const QUEST_HINTS := {
 	"T02": "Tap the wrecked crate to open it.",
 	"T03": "🔨 Craft a fishing pole (stick + rope + hook, needs the knife).",
 	# "T04": "Tap the shallows to fish.",
-	"T04": "Walk to the water's edge under the arrow and press A, or tap the water. The fishing pole does the rest.",
+	"T04": "Walk to the water's edge under the arrow and press X, or tap the water. The fishing pole does the rest.",
 	"T05": "Make a spark kit, then build a campfire (8 stones, 5 sticks).",
 	"T06": "Salvage the sailcloth, then hang the hammock between palms A and B.",
 	"T07": "Shake a palm for a coconut, then drink it from the 🎒 bag.",
@@ -427,6 +449,24 @@ const QUEST_JOURNAL := [
 # ------------------------------------------------------------------ lines (DIALOGUE.md, EN; ES in es.json)
 
 const LINES := {
+	# her own cheers and grumbles (owner 2026-12-16): idle by mood, and now and then when told to do something
+	"idle_happy": ["Woo! Still alive!", "Look at me, thriving.", "Best. Island. Ever.", "Who needs Wi-Fi?"],
+	"idle_elated": ["WOOHOO! I LOVE THIS ROCK!", "I am the queen of this beach!", "Nothing can stop me now!"],
+	"idle_grumpy": ["Sand. In everything. Again.", "My feet hurt. My everything hurts.", "This island has terrible reviews.",
+		"I want a sandwich. A real one."],
+	"idle_miserable": ["Why me? Why THIS island?", "I hate sand. I hate coconuts. I hate the sea.", "Nobody is coming. Nobody."],
+	"cmd_happy": ["On it!", "Sure thing!", "Happy to!"],
+	"cmd_elated": ["YES! Let's GO!", "Best idea ever!", "Watch me!"],
+	"cmd_grumpy": ["Fine. FINE.", "Do it yourself... oh wait.", "Ugh. Okay."],
+	"cmd_miserable": ["Why do I even bother?", "Whatever. Nothing matters.", "Can't a castaway just lie down?"],
+	# talking to the pet parrot (2026-12-16): its answers
+	"parrot": ["Squawk! Pretty bird!", "SQUAWK! Coconut!", "Rawk! Nobody is coming!", "Hello! Hello! HELLO!", "Rawk! Sand in everything!",
+		"Squawk! Who's a good castaway?"],
+	# the easter eggs' own lines (owner 2026-12-16): Heather in English, Emilia in Spanish in both languages
+	"egg_heather": ["Heather does NOT do sand.", "This is not the holiday I booked.", "Someone get me a latte. And a helicopter.",
+		"My hair was perfect before this.", "If anyone asks, I'm on a retreat.", "I could totally be an influencer here. If there was Wi-Fi."],
+	"egg_emilia": ["¡Qué calor, por favor!", "Esto no sale en las fotos de vacaciones.", "¡Mamá, sácame de aquí!",
+		"¿Alguien tiene protector solar?", "Emilia no nació para esto.", "¡Ay, mi pelo!"],
 	"wake": ["Another day in paradise. Said no one, ever.", "Oh good, you're back. I was talking to the coconut.",
 		"I've decided the sea owes me money."],
 	"day1": ["Day 1. Still here. Shocking."],
@@ -517,6 +557,7 @@ const WIND_REGROW_MULT := 2.0
 const TREEHOUSE_RATE := 26.0       # 20 energy an hour x1.3 (GDD / CRAFTING.md GP07)
 const DESALINATOR_THIRST := 0.4    # thirst drains 60 % slower
 const CELLAR_SLOTS := 20
+const PARROT_MOOD := 4.0      # the pet parrot in its cage lifts her mood a little (2026-12-16)
 const SHRINE_LUCK := 1.1           # uncommon / rare / mythic weights x1.1 on the shore roll
 const TOWER_FORECAST_H := 6
 
@@ -554,9 +595,9 @@ const INTRO := [
 ## `reqs` = [stat key, amount]; `card` = a "Got it" card explains the HUD part. `short` is the HUD line
 ## (under 5 words); `long` is the journal's fuller text.
 const TUT := [
-	{"id": "walk", "short": "Learn to walk", "long": "Push the left stick to walk around the beach.", "reqs": [["tut:walk", 1]]},
-	{"id": "buttons", "short": "Learn the buttons", "long": "A uses what is close. B goes back. Press A, then B.", "reqs": [["tut:ab", 1]], "show": ["a", "b"]},
-	{"id": "pebble", "short": "Pick up a pebble", "long": "Walk to the stones on the left and press A.", "reqs": [["got:stone", 1]], "objective": ["spot:stones"]},
+	{"id": "walk", "short": "Learn to walk", "long": "Push the left stick (or WASD) to walk around the beach, or tap the sand. Shift or a double tap runs.", "reqs": [["tut:walk", 1]]},
+	{"id": "buttons", "short": "Learn the buttons", "long": "X uses what is close. A jumps, B crouches. Y opens crafting. Press A, then B.", "reqs": [["tut:ab", 1]], "show": ["a", "b"]},
+	{"id": "pebble", "short": "Pick up a pebble", "long": "Walk to the stones on the left and press X.", "reqs": [["got:stone", 1]], "objective": ["spot:stones"]},
 	{"id": "bag", "short": "Open your inventory", "long": "Tap the backpack, top right.", "reqs": [["tut:bag", 1]], "show": ["bag"]},
 	{"id": "pebbles", "short": "Gather more pebbles", "long": "A campfire needs plenty of stones. Keep picking them up.", "reqs": [["got:stone", 9]], "objective": ["spot:stones"]},
 	{"id": "wood", "short": "Collect wood", "long": "Six sticks from the pile in the middle, and one dry frond from the pile on the right.", "reqs": [["got:stick", 6], ["got:dry_frond", 1]], "objective": ["spot:sticks", "spot:dry_fronds"]},

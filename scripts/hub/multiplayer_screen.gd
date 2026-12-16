@@ -20,11 +20,15 @@ func _title() -> String:
 	return tr("🎮 Multiplayer")
 
 func _build() -> void:
-	var friends_on: bool = Auth.is_logged_in() and Social.available
-	if not friends_on:
+	# Options > Safety > No online play: no online section and no invites (its Play did nothing).
+	var online_off: bool = Catalog.has_method("online_blocked") and Catalog.online_blocked()
+	var friends_on: bool = Auth.is_logged_in() and Social.available and not online_off
+	if not friends_on and not online_off:
 		var tip := section("")
 		tip.add_child(dim(tr("Sign in and add friends (👥 Friends) to invite them straight into a game.")))
 	for s in SECTIONS:
+		if s[0] == "online" and online_off:
+			continue
 		var games := games_with_mode(s[0])
 		if games.is_empty():
 			continue

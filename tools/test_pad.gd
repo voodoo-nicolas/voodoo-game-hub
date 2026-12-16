@@ -142,7 +142,19 @@ func _game_features() -> void:
 	root.add_child(g3)
 	g3.size = SIZE
 	check("the player's pick wins", g3.layout_id(), "stick_1")
-	for n in [g, g2, g3]:
+	# a game's prefs_override (Turned's ring look) is never saved into the shared prefs
+	var g4: Control = Pad.new()
+	g4.prefs_override = {"skin": "ring", "floating": true, "wide_zone": true}
+	root.add_child(g4)
+	g4.size = SIZE
+	check("override applies in the game", str(g4.prefs["skin"]), "ring")
+	g4.set_pref("size", 1.2)
+	var saved_now := Prefs.load_prefs()
+	check("override skin not saved", str(saved_now["skin"]), "neon")
+	check("override floating not saved", bool(saved_now["floating"]), false)
+	check("player's size saved", float(saved_now["size"]), 1.2)
+	ok("wide_zone not saved", not Prefs.has_saved("wide_zone"))
+	for n in [g, g2, g3, g4]:
 		n.queue_free()
 	if had_prefs:
 		var f := FileAccess.open(Prefs.PATH, FileAccess.WRITE)
@@ -159,8 +171,12 @@ func _kit_hook() -> void:
 	var with_pad := _FakeGame.new()
 	with_pad.the_pad = pad
 	var without := _FakeGameNoPad.new()
+	var grouped := _FakeGameNoPad.new()   # no _pad(): the kit finds the Pad by its group (§19a)
+	var gpad := _make("stick_4")
+	gpad.get_parent().remove_child(gpad)
+	grouped.add_child(gpad)
 	var counts := {}
-	for pair in [["with", with_pad], ["without", without]]:
+	for pair in [["with", with_pad], ["without", without], ["grouped", grouped]]:
 		var game: Control = pair[1]
 		root.add_child(game)
 		var kit = Kit.new({"accent": Kit.CYAN, "modes": []})
@@ -169,7 +185,7 @@ func _kit_hook() -> void:
 		kit._show_options()
 		await process_frame
 		counts[pair[0]] = _count_class(game, "pad_options.gd")
-		check("%s: kit found the pad" % pair[0], kit._game_pad() != null, pair[0] == "with")
+		check("%s: kit found the pad" % pair[0], kit._game_pad() != null, pair[0] != "without")
 		if pair[0] == "with":
 			var opts: Node = _find_script(game, "pad_options.gd")
 			ok("options panel targets the game's pad", opts != null and opts.target == pad)
@@ -178,7 +194,8 @@ func _kit_hook() -> void:
 			opts._commit()
 			check("panel change reaches the pad", pad.layout_id(), "dpad_2")
 	check("Controls section shown for a game with _pad()", counts["with"], 1)
-	check("no Controls section without _pad()", counts["without"], 0)
+	check("no Controls section without a pad", counts["without"], 0)
+	check("Controls section for a Pad game without _pad()", counts["grouped"], 1)
 	# leave the player's real prefs as they were
 	if had_prefs:
 		var f := FileAccess.open(Prefs.PATH, FileAccess.WRITE)
@@ -357,6 +374,26 @@ func _run() -> void:
 	check("opacity 0 still presses", c.is_down("a"), true)
 	c._press(1, Vector2.ZERO, false)
 	c.queue_free()
+	# --- STANDARDS §19a: joystick and buttons hide independently, still work; pause always shows (>= 40%)
+	c = _make("stick_4", {"show_stick": false, "show_buttons": true, "opacity": 0.1})
+	ok("hidden stick: not drawn", not c._shown_by_prefs(_part(c, "move")))
+	ok("hidden stick: buttons still drawn", c._shown_by_prefs(_part(c, "a")))
+	c._press(1, _part(c, "move")["pos"] + Vector2(_part(c, "move")["r"], 0), true)
+	ok("hidden stick still moves", c.get_vector("move").x > 0.9)
+	c._press(1, Vector2.ZERO, false)
+	c.queue_free()
+	c = _make("stick_4", {"show_stick": true, "show_buttons": false, "opacity": 0.1})
+	ok("hidden buttons: stick still drawn", c._shown_by_prefs(_part(c, "move")))
+	ok("hidden buttons: A not drawn", not c._shown_by_prefs(_part(c, "a")))
+	ok("hidden buttons: info pill not drawn", not c._shown_by_prefs(_part(c, "info")))
+	ok("hidden buttons: pause pill still drawn", c._shown_by_prefs(_part(c, "pause")) and c._is_pause(_part(c, "pause")))
+	c._press(1, _part(c, "a")["pos"], true)
+	check("hidden A still presses", c.is_down("a"), true)
+	c._press(1, Vector2.ZERO, false)
+	c.queue_free()
+	check("pause floor is 40%", Pad.PAUSE_MIN_ALPHA, 0.4)
+	check("show_stick defaults on", Prefs.DEFAULTS["show_stick"], true)
+	check("show_buttons defaults on", Prefs.DEFAULTS["show_buttons"], true)
 	# --- hidden parts do not react
 	c = _make("stick_4")
 	c.set_hidden("a", true)

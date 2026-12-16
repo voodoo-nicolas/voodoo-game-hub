@@ -39,6 +39,7 @@ extends Node
 
 const PATH := "user://settings.json"
 const HubData = preload("res://scripts/common/hub_data.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
 const WEB := preload("res://scripts/common/web.gd")
 
 ## content_scale_factor per text size. 1.0 is the original look; players
@@ -101,12 +102,41 @@ var rail_fixed: bool = false
 ## Menu decoration (embers, smoke, drifting backdrop) -- Options > Display.
 ## Separate from reduce_motion, which also stops slides and fades.
 var menu_fx: bool = true
+## The small mode icons on game tiles (🤖 vs computer, 👥 same phone, 🌐 online, 🎉 party) --
+## Options > Display (owner 2026-12-15: a switch to hide them).
+var tile_modes: bool = true
 ## Options > Safety (owner 2026-11-13, all off by default). max_age 0 = off,
 ## else games rated above it are greyed out with a padlock. The rest hide a
 ## kind of game (Catalog.SAFETY_TAGS lists which game is which); "occult" also
 ## keeps Skull mode off. "public_names" hides other players' names on boards.
 const SAFETY_KEYS := ["occult", "gambling", "horror", "violence", "online", "public_names"]
 var safety: Dictionary = {"max_age": 0}
+## Safety lock (STANDARDS §2 "Safety lock", owner 2026-12-14): {"salt", "hash"} of a 4-digit PIN, plus
+## "fails" / "wait_until" (unix s) for the 1-minute wait after 5 wrong PINs. Empty = no lock.
+## Device only: never the digits, never sent anywhere.
+var safety_pin: Dictionary = {}
+const PIN_TRIES := 5
+const PIN_WAIT_SEC := 60
+
+# ---------- PC: Esc = Android back (STANDARDS §19c, audit 2026-12-15) ----------
+## Every screen already answers Android's back (NOTIFICATION_WM_GO_BACK_REQUEST: Landing -> hub,
+## play -> pause menu). On a computer an Esc nobody used sends the same notification, so every
+## game gets it without a pack update. Games that read Esc themselves are skipped, or one press
+## would count twice.
+const ESC_OWN_GAMES := ["evolution", "hesperia", "ink_ninja", "last_shift", "turned"]
+
+func _unhandled_input(e: InputEvent) -> void:
+	if OS.has_feature("mobile") or not (e is InputEventKey) or not e.pressed or e.echo \
+			or (e as InputEventKey).keycode != KEY_ESCAPE:
+		return
+	var scene := get_tree().current_scene
+	if scene != null and scene.scene_file_path == "res://scenes/hub/hub.tscn":
+		return   # the hub reads Esc itself; its back on Home would quit the app
+	var social = get_node_or_null("/root/Social")
+	if social != null and str(social.get("current_game")) in ESC_OWN_GAMES:
+		return
+	get_viewport().set_input_as_handled()
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -120,6 +150,8 @@ func _ready() -> void:
 		DisplayServer.window_set_title.call_deferred(preload("res://scripts/common/brand.gd").NAME)
 	_load()
 	_apply()
+	# A gamepad drives a pointer that taps like a finger on every screen (Pad games: the Pad).
+	add_child(load("res://scripts/common/gamepad_cursor.gd").new())
 	# Every button, in every scene (packs included), ticks when pressed.
 	get_tree().node_added.connect(_on_node_added)
 	get_tree().scene_changed.connect(_fit_scene)
@@ -220,6 +252,10 @@ func set_menu_fx(on: bool) -> void:
 	menu_fx = on
 	_commit()
 
+func set_tile_modes(on: bool) -> void:
+	tile_modes = on
+	_commit()
+
 func safety_on(key: String) -> bool:
 	return bool(safety.get(key, false))
 
@@ -229,6 +265,58 @@ func safety_max_age() -> int:
 func set_safety(key: String, value: Variant) -> void:
 	safety[key] = value
 	_commit()
+
+# ---------- Safety lock ----------
+
+func has_safety_lock() -> bool:
+	return str(safety_pin.get("hash", "")) != ""
+
+## Would this change show more than now? (a switch going off, a higher or no age limit)
+func safety_loosens(key: String, value: Variant) -> bool:
+	if key == "max_age":
+		var cur := safety_max_age()
+		var want := int(value)
+		return cur != 0 and (want == 0 or want > cur)
+	return safety_on(key) and not bool(value)
+
+## Must this change ask for the PIN first?
+func safety_needs_pin(key: String, value: Variant) -> bool:
+	return has_safety_lock() and safety_loosens(key, value)
+
+static func _pin_hash(salt: String, pin: String) -> String:
+	return (salt + ":" + pin).sha256_text()
+
+func set_safety_pin(pin: String) -> void:
+	var salt := "%x%x" % [randi(), Time.get_ticks_usec()]
+	safety_pin = {"salt": salt, "hash": _pin_hash(salt, pin), "fails": 0, "wait_until": 0}
+	_save()
+	changed.emit()
+
+func clear_safety_pin() -> void:
+	safety_pin = {}
+	_save()
+	changed.emit()
+
+## Seconds before another PIN try is allowed (0 = now).
+func pin_wait_left() -> int:
+	return maxi(0, int(safety_pin.get("wait_until", 0)) - int(Time.get_unix_time_from_system()))
+
+## True if `pin` is right. Wrong PINs count; the 5th starts a 1-minute wait (no tries then).
+func check_safety_pin(pin: String) -> bool:
+	if not has_safety_lock():
+		return true
+	if pin_wait_left() > 0:
+		return false
+	if _pin_hash(str(safety_pin.get("salt", "")), pin) == str(safety_pin.get("hash", "")):
+		safety_pin["fails"] = 0
+		_save()
+		return true
+	safety_pin["fails"] = int(safety_pin.get("fails", 0)) + 1
+	if int(safety_pin.fails) >= PIN_TRIES:
+		safety_pin["fails"] = 0
+		safety_pin["wait_until"] = int(Time.get_unix_time_from_system()) + PIN_WAIT_SEC
+	_save()
+	return false
 
 func set_reduce_motion(on: bool) -> void:
 	reduce_motion = on
@@ -498,9 +586,9 @@ func _on_node_added(node: Node) -> void:
 func _load() -> void:
 	for g in SOUND_GROUPS:
 		sound_groups[g[0]] = {"on": true, "vol": 100}
-	if not FileAccess.file_exists(PATH):
-		return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	# SaveUtil: atomic write + .tmp fallback. A crash while writing used to leave an empty or
+	# half file and every setting, Safety included, went back to the defaults (audit 2026-12-14).
+	var data = SaveUtil.read(PATH)
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	volume = clampi(int(data.get("volume", DEFAULT_VOLUME)), 0, 100)
@@ -521,22 +609,24 @@ func _load() -> void:
 	if str(data.get("hub_layout", "")) == "lite":
 		hub_layout = "lite"
 	menu_fx = bool(data.get("menu_fx", true))
+	tile_modes = bool(data.get("tile_modes", true))
 	rail_fixed = bool(data.get("rail_fixed", false))
 	var sf = data.get("safety", {})
 	if typeof(sf) == TYPE_DICTIONARY:
 		safety = {"max_age": clampi(int(sf.get("max_age", 0)), 0, 18)}
 		for k in SAFETY_KEYS:
 			safety[k] = bool(sf.get(k, false))
+	var sp = data.get("safety_pin", {})
+	safety_pin = sp if typeof(sp) == TYPE_DICTIONARY and str(sp.get("hash", "")) != "" else {}
 	invites = str(data.get("invites", "all"))
 	if not INVITE_MODES.has(invites):
 		invites = "all"
 
 func _save() -> void:
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({
+	SaveUtil.write(PATH, {
 			"text_size": text_size, "theme": theme, "sound": sound,
 			"volume": volume, "sound_groups": sound_groups,
 			"vibrate": vibrate, "keep_awake": keep_awake, "intro_video": intro_video, "reduce_motion": reduce_motion, "hub_layout": hub_layout, "invites": invites,
-			"menu_fx": menu_fx, "rail_fixed": rail_fixed, "safety": safety,
-		}))
+			"menu_fx": menu_fx, "tile_modes": tile_modes, "rail_fixed": rail_fixed, "safety": safety,
+			"safety_pin": safety_pin,
+		})

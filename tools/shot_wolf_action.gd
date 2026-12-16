@@ -9,6 +9,14 @@ var game: Control
 func _initialize() -> void:
 	_run()
 
+func _world(game, n: int) -> void:
+	game.setup = {}          # an empty setup is never saved
+	game.world_n = n
+	game._build_world({"kind": "world"})
+	if n == 0:
+		game.engine.set_task(game.Data.WORLD_TASKS[0])
+	game._begin()
+
 func _wait(frames: int) -> void:
 	for i in frames:
 		await process_frame
@@ -20,6 +28,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	var had_save := FileAccess.file_exists("user://wolf_pack_save.json")
 	await _wait(3)
+	set_meta("intro_left_wolf_pack", Time.get_ticks_msec() + 100000000)   # no intro film over the shots
 	change_scene_to_file("res://scenes/games/wolf_pack/wolf_pack.tscn")
 	await _wait(25)
 	game = current_scene
@@ -33,7 +42,11 @@ func _run() -> void:
 			game.view_i = int(parts[1])
 			game.zoom_i = int(parts[2]) if parts.size() > 2 else 2
 		var m: Dictionary = game.Data.mission(id)
-		game.home.play_now(game._start_setup.bind({"kind": "campaign", "mission": id, "rank": int(m.rank)}))
+		# "world" / "world2": the open world, new (the lesson running) or with two tasks done. Nothing is saved.
+		if id.begins_with("world"):
+			game.home.play_now(_world.bind(game, 2 if id == "world2" else 0))
+		else:
+			game.home.play_now(game._start_setup.bind({"kind": "campaign", "mission": id, "rank": int(m.rank)}))
 		await _wait(20)
 		# "c02@0@2@herd" starts beside the first herd; "@water" at the first lake; "@fall" at the first waterfall.
 		var stare := Vector2.ZERO   # "@herd" / "@fox": stand still and look at it
@@ -50,13 +63,137 @@ func _run() -> void:
 				stare = game.world.foxes[0].p
 			if parts[3] == "herd" and game.engine.herd.size() > 0:
 				stare = game.engine.herd[0].p
+			if parts[3] == "rabbit":
+				for hh in game.engine.herd:
+					if str(hh.sp) == "rabbit":
+						at = hh.p + Vector2(150, 110)
+						stare = hh.p
+						break
+			if parts[3] == "pass" and game.engine.regions.size() > 0:
+				stare = game.engine.regions[0].pass
+				at = stare + Vector2(900, 200)
+			if parts[3] == "fish" and game.engine.fish.size() > 0:
+				stare = game.engine.fish[0].p
+				at = stare + Vector2(330, 180)
+			if parts[3] == "sable":
+				at = game.engine.landmark + Vector2(120, 200)
+				stare = game.engine.landmark + Vector2(190, 70)
+			# 2026-12-16: the North and the extras. "@northpass" from the valley up at the pass; "@north" in the snow
+			# looking at the peaks; "@cave"; "@hare" / "@grouse"; "@kill" an old kill; "@berry"; "@find".
+			if parts[3] in ["north", "cave", "hare", "northpass"]:
+				for rg in game.engine.regions:
+					game.engine.open_region(rg.id)
+			if parts[3] == "northpass":
+				stare = game.engine.region("north").pass + Vector2(0, -1600)
+				at = game.engine.terrain.dry_spot(game.engine.region("north").pass + Vector2(700, 2600))
+			if parts[3] == "north":
+				at = game.engine.terrain.dry_spot(Vector2(5900, 1500) * game.engine.map_k)
+				stare = at + Vector2(-800, -3000)
+			if parts[3] == "cave":
+				for pl in game.engine.places:
+					if pl.kind == "cave":
+						stare = pl.p
+						at = pl.p + Vector2(60, 420)
+			for sp_name in ["hare", "grouse"]:
+				if parts[3] == sp_name:
+					for hh in game.engine.herd:
+						if str(hh.sp) == sp_name:
+							at = game.engine.terrain.dry_spot(hh.p + Vector2(330, 200))
+							stare = hh.p
+							break
+			if parts[3] == "kill" and game.engine.carcasses.size() > 1:
+				stare = game.engine.carcasses[1].p
+				at = stare + Vector2(380, 240)
+			if parts[3] == "berry" and game.engine.berries.size() > 0:
+				stare = game.engine.berries[0].p
+				at = stare + Vector2(360, 220)
+			if parts[3] == "find" and game.engine.finds.size() > 0:
+				stare = game.engine.finds[0].p
+				at = stare + Vector2(300, 190)
+				game.engine.sense_t = 3.0
+			# 2026-12-16 (second round): "@site_farm" / "@site_cabin" / "@site_mill" / "@site_camp" / "@site_tower" /
+			# "@site_bridge" / "@site_pasture"; "@bear" (standing up); "@hunter"; "@dog"; "@steppe"; "@thing" (one lying
+			# out); "@denfull" (all eight home); "@sheep" / "@cow" / "@boar" / "@muskox" / "@caribou" / "@chicken".
+			# A fifth part sets the weather or the hour: "@rain", "@storm", "@fog", "@cloudy", "@night", "@dusk".
+			if game.engine.wild != null:
+				for rg in game.engine.regions:
+					game.engine.open_region(rg.id)
+				var w = game.engine.wild
+				if parts[3].begins_with("site_"):
+					for pl in game.engine.places:
+						if str(pl.id) == parts[3]:
+							stare = pl.p
+							at = game.engine.terrain.dry_spot(pl.p + Vector2(900, 1400))
+				if parts[3] == "bear" and w.bears.size() > 0:
+					var b0: Dictionary = w.bears[1]
+					b0.p = game.engine.terrain.dry_spot(b0.den + Vector2(0, 500))
+					b0.mode = "warn"
+					b0.t = -100.0
+					stare = b0.p
+					at = b0.p + Vector2(450, 380)
+				if parts[3] == "hunter" and w.people.size() > 0:
+					stare = w.people[0].p
+					at = stare + Vector2(380, 300)
+					w.people[0].aim_t = 0.5
+				if parts[3] == "dog" and w.dogs.size() > 0:
+					stare = w.dogs[0].p
+					at = stare + Vector2(360, 260)
+				if parts[3] == "steppe":
+					at = game.engine.terrain.dry_spot(Vector2(9800, 4600) * game.engine.map_k)
+					stare = at + Vector2(2000, -1500)
+				if parts[3] == "thing" and w.things.size() > 0:
+					stare = w.things[0].p
+					at = stare + Vector2(300, 220)
+				if parts[3] == "denfull":
+					for th in w.things:
+						th.state = 2
+					stare = game.engine.den
+					at = game.engine.den + Vector2(300, 420)
+				for sp2 in ["sheep", "cow", "boar", "muskox", "caribou", "chicken"]:
+					if parts[3] == sp2:
+						for hh in game.engine.herd:
+							if str(hh.sp) == sp2:
+								at = game.engine.terrain.dry_spot(hh.p + Vector2(420, 260))
+								stare = hh.p
+								break
+				if parts.size() > 4:
+					if parts[4] in ["rain", "storm", "fog", "cloudy", "clear"]:
+						w.set_weather(parts[4], [])
+						w.wx_k = 1.0
+						w.wx_t = 9999.0
+						if game.world != null:
+							game.world.wild3d._wxv = {"cl": {"cloudy": 0.55, "fog": 0.5, "rain": 0.85, "storm": 1.0}.get(parts[4], 0.0), "dark": {"cloudy": 0.2, "fog": 0.25, "rain": 0.4, "storm": 0.58}.get(parts[4], 0.0), "fog": {"fog": 1.0, "rain": 0.45, "storm": 0.6, "cloudy": 0.1}.get(parts[4], 0.0)}
+					if parts[4] == "night":
+						game.engine.clock = 0.8
+					if parts[4] == "dusk":
+						game.engine.clock = 0.63
 			if parts[3] == "horse":
 				for hh in game.engine.herd:
 					if str(hh.sp) == "horse":
 						at = hh.p + Vector2(380, 240)
 						stare = hh.p
 						break
+			# "@bugs" (2026-12-16): butterflies, bees, dragonflies (by day) or fireflies, moths ("@bugs@dusk" / "@bugs@night")
+			# put down just ahead (dragonflies only stay where there is water).
+			if parts[3] == "bugs":
+				at = game.engine.terrain.dry_spot(game.engine.den + Vector2(1600, 900))
+				stare = at + Vector2(0, -900)
 			game.engine.hero.p = at
+			if parts[3] == "bugs" and game.world != null:
+				var w3 = game.world.wild3d
+				var fw: Vector2 = (stare - at).normalized()
+				var j := 0
+				for a in w3._amb:
+					if str(a.kind) in ["butterfly", "firefly", "dragonfly", "bee", "moth"]:
+						var bp: Vector2 = at + fw * randf_range(150.0, 600.0) + fw.orthogonal() * randf_range(-300.0, 300.0)
+						a.p = game.world.to3(bp, {"butterfly": 0.2, "bee": 0.5, "moth": 1.2, "dragonfly": 1.0}.get(str(a.kind), 0.4))
+						a.home = a.p
+						a.to = a.p
+						a.seed = float(j)
+						a.state = 1 if j % 2 == 0 else 4
+						a.n.visible = true
+						a.n.position = a.p
+						j += 1
 			if stare != Vector2.ZERO and game.world != null:
 				game.engine.hero.face = (stare - at).normalized()
 				game.world.cam_yaw = atan2(game.engine.hero.face.x, game.engine.hero.face.y)
@@ -109,6 +246,24 @@ func _run() -> void:
 				game._howl()
 				await _wait(6)
 			# "@wheel": the command wheel open; "@win" / "@lose": the result card (last frame).
+			if parts.size() > 3 and parts[3] == "map" and q == 2 and not game.map_open:
+				for pl in game.engine.places:   # as if half the land had been walked
+					if not str(pl.id).begins_with("rival"):
+						pl.found = true
+				game._toggle_map()
+			# "@night" / "@dusk": the open world's clock set to that hour; "@skill": the line a grown skill shows.
+			if parts.size() > 3 and parts[3] == "night":
+				game.engine.clock = 0.8
+			if parts.size() > 3 and parts[3] == "dusk":
+				game.engine.clock = 0.61
+			if parts.size() > 3 and parts[3] == "skill" and q == 2:
+				game.engine.skill_xp = {"agility": 130.0, "speed": 300.0, "sneak": 60.0}
+				game._handle([["skill", "agility", 3]])
+			if parts.size() > 3 and parts[3] == "hurt":
+				game.engine.hero.hp = game.engine.hero.max_hp * 0.55
+				game.engine.hunger = 30.0
+				game.engine.thirst = 35.0
+				game.engine.hero.stam = game.engine.hero.max_stam * 0.4
 			if parts.size() > 3 and parts[3] == "wheel":
 				game.wheel_open = true
 				game.wheel_idle = 0.0
@@ -117,7 +272,7 @@ func _run() -> void:
 				game.engine._finish(parts[3] if parts[3] == "win" else "loss", "" if parts[3] == "win" else "den", [])
 				game.over_t = 5.0
 				await _wait(8)
-			game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s_v%d_%d.png" % [id, game.view_i, q]))
+			game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s%s_v%d_%d.png" % [id, ("_" + parts[3]) if parts.size() > 3 else "", game.view_i, q]))
 			print("SHOT ", id, " ", q, " pos=", game.engine.hero.p, " order=", game.engine.order_i, " fps=", Engine.get_frames_per_second())
 	game.started = false
 	if not had_save:

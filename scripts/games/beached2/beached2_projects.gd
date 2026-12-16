@@ -7,7 +7,13 @@ extends RefCounted
 ##
 ## Not built (owner, 2026-11-08): GP09 slingshot + GP10 seagull express (bottle mail), GP11 beach arcade
 ## (hub tie-in), GP12 home cinema (needs wax candles + mirrors, not in the item list).
-## Substitutions: GP08 "brass fitting" = brass tube, GP13 "palm ribs" = sticks.
+## -> All four built 2026-12-16 (owner: "build the grand projects next"). The bottle post already sends
+##    bottles out, so the slingshot and the gull make more of them come back. The arcade plays a game of its
+##    own (Crab Whack, beached2_arcade.gd): a pack cannot open other hub games. The cinema plays the bottle
+##    notes you have found as shadow-puppet films (beached2_cinema.gd).
+## Substitutions: GP08 "brass fitting" = brass tube, GP13 "palm ribs" = sticks; GP09 "barrel hoop" = a barrel,
+## GP10 "tamed seagull" = 20 small fish, "message tube" = a bamboo pole, "bell" = a brass tube;
+## GP11 "sea glass screen" = sea glass; GP12 "wax candle" = wax, "mirror" = sea glass.
 
 const LIST := [
 	{"id": "GP01", "key": "shellphone", "en": "Shellphone", "es": "Caracolófono", "days": 1.0,
@@ -34,6 +40,18 @@ const LIST := [
 	{"id": "GP08", "key": "lighthouse", "en": "Lighthouse of Nonsense", "es": "Faro del disparate", "days": 3.0,
 		"mats": [["stone", 60], ["plank", 20], ["sea_glass", 6], ["fish_oil", 10], ["brass_tube", 2]],
 		"effect": "A beacon that attracts ships. They always leave."},
+	{"id": "GP09", "key": "slingshot", "en": "Bottle Slingshot", "es": "Tirachinas de botellas", "days": 1.0,
+		"mats": [["plank", 6], ["rubber_sap", 4], ["rope", 4], ["barrel", 1]],
+		"effect": "Bottles fly much farther: more of them get a reply."},
+	{"id": "GP10", "key": "seagull_post", "en": "Seagull Express", "es": "Gaviota Exprés", "days": 1.0,
+		"mats": [["fish_small", 20], ["bamboo_pole", 1], ["brass_tube", 1]],
+		"effect": "A tame gull carries every bottle you send. A reply always comes back, and now and then a gift."},
+	{"id": "GP11", "key": "arcade", "en": "Beach Arcade", "es": "Recreativa de playa", "days": 2.0,
+		"mats": [["circuit_scrap", 4], ["sea_glass", 1], ["battery", 2], ["copper_wire", 6], ["plank", 6]],
+		"effect": "A sea-glass arcade cabinet: play Crab Whack. A better mood."},
+	{"id": "GP12", "key": "cinema", "en": "Home Cinema", "es": "Cine en casa", "days": 1.0,
+		"mats": [["sailcloth", 2], ["lens", 1], ["wax", 4], ["sea_glass", 2]],
+		"effect": "Shadow-puppet films of the bottle messages you found. Cosier nights."},
 	{"id": "GP13", "key": "glider", "en": "Glider: Escape Plan Z", "es": "Planeador: Plan Z de escape", "days": 2.0,
 		"mats": [["sailcloth", 4], ["plank", 10], ["rope", 10], ["stick", 10], ["bamboo_pole", 10]],
 		"effect": "An escape attempt. It will not work. Earns a plaque."},
@@ -72,6 +90,25 @@ const LIGHTHOUSE_FAILS := [
 	"The beacon drew a fishing boat. It turned around when it saw the lighthouse. Hurtful.",
 	"A ship came close, read the lighthouse sign, and left. The sign says SERVICES.",
 	"The beacon worked. The ship waved. The ship kept going.",
+]
+
+## Seagull Express: what the gull says it was doing (once a day, in the journal).
+const GULL_NEWS := [
+	"The gull came back with a reply and a strong smell of chips.",
+	"The gull delivered my bottle, then stole a fish. Fair.",
+	"The gull is late. The gull is always late. The gull does not care.",
+	"The gull brought back a shell. I think it is a tip.",
+	"The gull and the parrot had a shouting match. Nobody won.",
+]
+
+## Home Cinema: tonight's film titles (the plot is a bottle note).
+const FILM_TITLES := [
+	"The Bottle Strikes Back",
+	"Gone with the Tide",
+	"A Shell of a Time",
+	"Crabs in Love",
+	"The Seagull Who Knew Too Much",
+	"Some Like It Salty",
 ]
 
 static func get_project(id: String) -> Dictionary:

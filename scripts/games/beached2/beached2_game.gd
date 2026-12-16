@@ -22,6 +22,8 @@ const HELP = preload("res://scripts/games/beached2/beached2_help.gd")
 const Engine_ = preload("res://scripts/games/beached2/beached2_engine.gd")
 const D = preload("res://scripts/games/beached2/beached2_data.gd")
 const Quests = preload("res://scripts/games/beached2/beached2_quests.gd")
+## Messages (toast, tutorial card) end this far above the bottom edge: the Pad's pause / menu pills live below.
+const MSG_BOTTOM := 112
 const Projects = preload("res://scripts/games/beached2/beached2_projects.gd")
 const Pastimes = preload("res://scripts/games/beached2/beached2_pastimes.gd")
 const Astro = preload("res://scripts/games/beached2/beached2_sky.gd")
@@ -56,7 +58,9 @@ var _crab_spot := Vector2.ZERO   # spiders crawling over the island (beached2_cu
 const DEBUG_PATH := "user://beached2_debug.json"
 const ART := "res://games/beached2/art/landing_logo.webp"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"  # APK-side: packs on older apps keep taps only
-const PAD_SPEED := 190.0       # plate pixels a second at full stick
+const PAD_SPEED := 190.0       # plate pixels a second at full stick (Beached 2: unused since 2026-12-15, see _pad_process)
+const PAD_RUN_AFTER := 1.2     # (retired 2026-12-15: she walks; Shift or a double tap on the sand runs)
+const DOUBLE_TAP := 0.35        # seconds: a second tap on the sand this soon makes her run there
 const PAD_REACH := 200.0       # how far A looks for something to use
 const FOCUS_REACH := 170.0     # how close he must be for the glow
 const ACCENT := Color("ffb35a")
@@ -103,6 +107,9 @@ var _sleep_row: Control = null
 var _craft_btn: Button = null
 var pad: Control = null          # the shared Pad (older apps do not have it: taps and the 💤 😴 buttons only)
 var _pad_busy_said := false
+var _pad_held := 0.0            # seconds the stick has been held at full tilt (no longer makes her run)
+var _last_tap_ms := -100000     # the last tap on the sand (a double tap runs)
+var _last_tap_at := Vector2.ZERO
 var _bars_panel: PanelContainer
 var _bar_rows := {}              # bar id -> its row (hidden until the opening introduces it)
 var _hud_btns := {}              # journal / bag / craft / pause -> button
@@ -162,7 +169,7 @@ func _build_ui() -> void:
 		"landing_style": load("res://scripts/games/beached2/beached2_landing.gd"),
 		"modes": [{"text": "🏝 New island", "sub": "Day 1: wake up on the beach", "action": new_island}],
 		"save_path": SAVE_PATH,
-		"resume": _continue_game,
+		"resume": _begin_continue,
 		"restart": new_island,
 		"board": "Most days survived",
 		"board_note": "Days on the island, counted from Day 1.",
@@ -193,7 +200,7 @@ func new_island() -> void:
 
 ## New island, step 1 done (the look): now ask for the name, then start.
 func _new_island_look(look_id: String) -> void:
-	_ask_name(_start_island.bind(look_id), "")
+	_ask_name(_begin_island.bind(look_id), "")
 
 ## What the castaway is called on screen (the player's own words; "Castaway" until they type one).
 func castaway_name() -> String:
@@ -256,6 +263,47 @@ func _change_name(n: String) -> void:
 	_save_game()
 	after_change()
 
+## Building the 3D island holds the screen for a few seconds (longer the first time, while the graphics chip
+## prepares its shaders): a "Loading..." cover is drawn first, so the name screen never looks stuck
+## (owner, 2026-12-14).
+var _load_cover: Control
+
+func _show_load_cover() -> void:
+	if _load_cover != null and is_instance_valid(_load_cover):
+		return
+	_load_cover = ColorRect.new()
+	(_load_cover as ColorRect).color = Color(0.05, 0.09, 0.12)
+	_load_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_load_cover.z_index = 100
+	var l := Label.new()
+	l.text = tr("Loading...")
+	l.add_theme_font_size_override("font_size", 34)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_load_cover.add_child(l)
+	add_child(_load_cover)
+
+func _after_cover(then: Callable) -> void:
+	_show_load_cover()
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_interval(0.12)      # long enough for the cover to be drawn
+	tw.tween_callback(then)
+	tw.tween_interval(0.25)      # the first island frames are the slow ones: keep them covered
+	tw.tween_callback(_drop_load_cover)
+
+func _drop_load_cover() -> void:
+	if _load_cover != null and is_instance_valid(_load_cover):
+		_load_cover.queue_free()
+	_load_cover = null
+
+func _begin_island(name_text: String, look_id: String) -> void:
+	_after_cover(_start_island.bind(name_text, look_id))
+
+func _begin_continue() -> void:
+	_after_cover(_continue_game)
+
 func _start_island(name_text: String, look_id: String) -> void:
 	SaveUtil.delete(SAVE_PATH)
 	_set_clock_to_dawn()
@@ -284,6 +332,9 @@ func _set_clock_to_dawn() -> void:
 
 ## A card with the 8 looks; `done` gets the look id.
 func _pick_look(done: Callable) -> void:
+	if Castaway.PICK.size() == 1:      # one castaway for now (owner 2026-12-15): no picker, straight to her name
+		done.call(Castaway.PICK[0])
+		return
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _card_style())
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -366,6 +417,8 @@ func _continue_game() -> void:
 	if not (d is Dictionary) or not (d.get("engine") is Dictionary) or not engine.from_dict(d.engine):
 		new_island()
 		return
+	if not (str(engine.look) in Castaway.PICK):      # only the blonde for now: an older island gets her too
+		engine.look = Castaway.PICK[0]
 	started = true
 	_start_play()
 	catch_up(false)
@@ -381,6 +434,8 @@ func _start_play() -> void:
 	add_child(world)
 	move_child(world, 0)
 	world.setup(engine)
+	if world.castaway:
+		world.castaway.mood_line.connect(_on_mood_line)
 	_crabs = preload("res://scripts/games/beached2/beached2_crabs.gd").new()
 	_crabs.engine = engine
 	_crabs.world = world
@@ -547,10 +602,10 @@ func _add_pad() -> void:
 	add_child(pad)
 	move_child(pad, home.get_index())       # over the world and the HUD, under the kit
 	pad.button_pressed.connect(_on_pad_button)
-	pad.set_state("a", {"sub": tr("USE")})
-	pad.set_state("b", {"sub": tr("BACK")})
-	pad.set_state("x", {"sub": tr("BAG")})
-	pad.set_state("y", {"sub": tr("JOBS")})
+	pad.set_state("a", {"sub": tr("JUMP")})
+	pad.set_state("b", {"sub": tr("CROUCH")})
+	pad.set_state("x", {"sub": tr("USE")})
+	pad.set_state("y", {"sub": tr("CRAFT")})
 	pad.set_state("info", {"icon": "menu"})
 	if _sleep_row:
 		_sleep_row.visible = false
@@ -571,23 +626,25 @@ func _pad_process(dt: float) -> void:
 		return
 	var c = world.castaway
 	# the face buttons (keyboard K L J I too: the Pad registers those actions)
+	# owner 2026-12-15: "A jump, B crouch. Y craft, X use item (nearby)". The bag keeps its 🎒 button and
+	# the jobs list opens by tapping her.
 	if Input.is_action_just_pressed("pad_a") and engine.tut_reached("a"):
 		_tut_a = true
-		_pad_use()
+		_pad_jump()
 	if Input.is_action_just_pressed("pad_b") and engine.tut_reached("b"):
 		_pad_back()
 		if _tut_a:
 			engine.tut_event("ab")
-	if Input.is_action_just_pressed("pad_y") and engine.tut < 0:
-		_pad_actions()
-	if Input.is_action_just_pressed("pad_x") and engine.tut_reached("bag"):
-		_close_popup()
-		_open_bag()
+	if Input.is_action_just_pressed("pad_y"):
+		_pad_craft()
+	if Input.is_action_just_pressed("pad_x") and engine.tut_reached("a"):
+		_pad_use()
 	if Input.is_action_just_pressed("pad_info") and engine.tut_reached("journal"):
 		_open_journal()
 	var v := Input.get_vector("pad_move_left", "pad_move_right", "pad_move_up", "pad_move_down")
 	if v.length() < 0.15:
 		_pad_busy_said = false
+		_pad_held = 0.0
 		return
 	if not engine.sleep.is_empty():
 		engine.wake()
@@ -602,8 +659,17 @@ func _pad_process(dt: float) -> void:
 	_close_popup()
 	# Each axis on its own: walking right along a lane must never slide him up and left when the lane
 	# narrows (owner, 2026-11-09: "facing the cave and walking right pushes you up and left").
-	var step := v * PAD_SPEED * dt
-	var np: Vector2 = c.position + step
+	v = world.stick_to_island(v)      # the stick follows the camera: up = away from it
+	# walk first; held for a while at full tilt she breaks into a run (owner 2026-12-15: "she won't walk")
+	_pad_held = _pad_held + dt if v.length() > 0.85 else 0.0
+	# she walks; Shift held runs (owner 2026-12-15: "make sure she walks using the joystick, clicking the sand, or using WASD")
+	var fast := Input.is_key_pressed(KEY_SHIFT)
+	c.run = fast
+	if fast:
+		c.crouching = false      # running stands her up; crouched she crawls (owner 2026-12-16: "walk and crouch no")
+	var pace: float = Castaway.CRAWL_SPEED if c.crouching else (Castaway.RUN_SPEED if fast else Castaway.WALK_SPEED)
+	var step := v.limit_length(1.0) * pace * dt
+	var np: Vector2 = World.Solids.push_out(c.position + step)      # palms, trees and rocks slide her round them
 	if not World.walkable(np):      # Beached 2: free walking on the whole beach; at its edge she slides along it
 		if World.walkable(c.position + Vector2(step.x, 0)):
 			np = c.position + Vector2(step.x, 0)
@@ -792,13 +858,31 @@ func _pad_actions() -> void:
 	var c = world.castaway
 	_johnny_menu(world.to_screen(c.position, 1.4))
 
-## B: close a menu, else cancel the action in progress.
+## B: close a menu, else cancel the action in progress, else crouch (or stand up).
 func _pad_back() -> void:
 	if _popup:
 		_close_popup()
 	elif engine.busy():
 		engine.cancel(0)
 		after_change()
+	elif world and world.castaway:
+		world.castaway.toggle_crouch()
+
+## A: jump (a menu open: close it first).
+func _pad_jump() -> void:
+	if _popup:
+		_close_popup()
+		return
+	if world and world.castaway and engine.sleep.is_empty() and not engine.busy():
+		world.castaway.jump()
+
+## Y: the crafting screen, once the tutorial has shown it (the 🔨 button).
+func _pad_craft() -> void:
+	_close_popup()
+	if not engine.tut_reached("craft"):
+		_show_toast(tr("Nothing to craft with yet. Gather first."))
+		return
+	_open_craft()
 
 # ================================================================ Johnny on screen
 
@@ -862,7 +946,9 @@ func _stand_spot(kind: String, target: String) -> Vector2:
 				return _crab_spot if _crab_spot != Vector2.ZERO else (world.castaway.position if world else D.START_POS)
 			var st = Pastimes.get_pastime(target).get("stand", null)
 			if st is String:      # "water": a step into the shallows; "campfire": next to the fire
-				return D.SHALLOWS.stand + Vector2(0, 150) if st == "water" else D.CAMP.campfire.stand
+				if st == "water":      # swim: wade out to where it is deep enough; splash: a step in
+					return D.SHALLOWS.stand + Vector2(0, 330 if str(target) == "swim" else 150)
+				return D.CAMP.campfire.stand
 			return st if st != null else (world.castaway.position if world else D.START_POS)
 		"craft":
 			var r := D.recipe(target)
@@ -1058,6 +1144,25 @@ func _update_bubble() -> void:
 
 # ================================================================ input
 
+var _touch_seen := false
+var _drags := {}      # pointer (-1 = mouse, else finger) -> [where it went down, where it is, has it moved]
+
+func _cam_drag(id: int, pos: Vector2) -> void:
+	var d: Array = _drags[id]
+	var rel: Vector2 = pos - d[1]
+	if not d[2] and pos.distance_to(d[0]) < 14.0:
+		return
+	if _drags.size() >= 2:      # two fingers: their distance is the zoom
+		var other: Vector2 = pos
+		for k in _drags:
+			if k != id:
+				other = _drags[k][1]
+		world.turn_camera(0.0, 0.0, (d[1].distance_to(other) - pos.distance_to(other)) * 0.02)
+	elif d[2]:
+		world.turn_camera(-rel.x * 0.006, rel.y * 0.004)
+	d[1] = pos
+	d[2] = true
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not started or engine == null or world == null:
 		return
@@ -1072,14 +1177,50 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_toast("⏩ x%d" % int(time_scale))
 			get_viewport().set_input_as_handled()
 			return
+		# keyboard twins of the buttons (WASD walks through the Pad's own actions; K L J I are A B X Y too)
+		var key_btn := {KEY_SPACE: _pad_jump, KEY_C: _pad_back, KEY_E: _pad_use, KEY_Q: _pad_craft}
+		if key_btn.has(event.keycode) and started and not _panel and not home.is_home_visible():
+			key_btn[event.keycode].call()
+			get_viewport().set_input_as_handled()
+			return
 		var dir := {KEY_LEFT: Vector2(-80, 0), KEY_RIGHT: Vector2(80, 0), KEY_UP: Vector2(0, -50), KEY_DOWN: Vector2(0, 50)}
 		if dir.has(event.keycode):
-			_walk_to(world.castaway.position + dir[event.keycode])
+			_walk_to(world.castaway.position + world.stick_to_island(dir[event.keycode]))
 			get_viewport().set_input_as_handled()
 		return
-	# phones send each tap as a touch and an emulated mouse click: take the mouse one only
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	# Beached 2 (owner, 2026-12-14): dragging on the scene turns the camera, a press that does not move is a
+	# tap; the wheel or a pinch moves the camera nearer or further. Touches the pad took never arrive here.
+	# Phones send each touch also as an emulated mouse event: once a real touch is seen the mouse is ignored.
+	if event is InputEventMouseButton and event.pressed and not _touch_seen and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		world.turn_camera(0.0, 0.0, -0.7 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.7)
+		get_viewport().set_input_as_handled()
 		return
+	var tap_pos := Vector2.INF
+	if event is InputEventScreenTouch:
+		_touch_seen = true
+		if event.pressed:
+			_drags[event.index] = [event.position, event.position, false]
+		elif _drags.has(event.index):
+			var d: Array = _drags[event.index]
+			_drags.erase(event.index)
+			if not d[2]:
+				tap_pos = d[0]
+	elif event is InputEventScreenDrag and _drags.has(event.index):
+		_cam_drag(event.index, event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not _touch_seen:
+		if event.pressed:
+			_drags[-1] = [event.position, event.position, false]
+		elif _drags.has(-1):
+			var d2: Array = _drags[-1]
+			_drags.erase(-1)
+			if not d2[2]:
+				tap_pos = d2[0]
+	elif event is InputEventMouseMotion and _drags.has(-1) and not _touch_seen:
+		_cam_drag(-1, event.position)
+	if tap_pos == Vector2.INF:
+		return
+	event = InputEventMouseButton.new()
+	event.position = tap_pos
 	get_viewport().set_input_as_handled()
 	if _popup:
 		_close_popup()
@@ -1130,7 +1271,90 @@ func _walk_to(p: Vector2) -> void:
 	if engine.busy():
 		_show_toast(tr("Busy. Tap an action in the list to cancel it."))
 		return
-	world.castaway.walk_to(World.walk_point(p))
+	# she walks there; a second tap close by within DOUBLE_TAP runs (owner 2026-12-15)
+	var now := Time.get_ticks_msec()
+	var fast := (now - _last_tap_ms < int(DOUBLE_TAP * 1000.0) and p.distance_to(_last_tap_at) < 90.0) or Input.is_key_pressed(KEY_SHIFT)
+	_last_tap_ms = now
+	_last_tap_at = p
+	world.castaway.walk_to(World.walk_point(p), fast)
+
+## Sometimes she reacts to being told what to do, more often the happier or unhappier she is (owner 2026-12-16:
+## "do that when she recieves a command too, sometimes. more on extreme emotions").
+func _react_to_command() -> void:
+	var m: float = engine.mood
+	var chance := 0.5 if (m >= 85.0 or m <= 15.0) else (0.15 if (m >= 65.0 or m <= 30.0) else 0.04)
+	if randf() >= chance or not engine.sleep.is_empty():
+		return
+	var happy := m >= 50.0
+	world.castaway.react("cheer" if happy else "complain", 1.8 if happy else 2.4)
+	var cat := ("cmd_elated" if m >= 85.0 else "cmd_happy") if happy else ("cmd_miserable" if m <= 15.0 else "cmd_grumpy")
+	_on_mood_line(cat)
+
+## A line from D.LINES in her bubble (her own cheers and grumbles).
+func _on_mood_line(cat: String) -> void:
+	var egg := str(engine.egg()) if engine else ""
+	if egg in ["heather", "emilia"] and randf() < 0.4:      # her own lines now and then (owner 2026-12-16)
+		cat = "egg_" + egg
+	var lines: Array = D.LINES.get(cat, [])
+	if lines.is_empty() or _bubble_queue.size() >= 2:
+		return
+	_bubble_queue.append(lines[randi() % lines.size()])
+
+## The pet parrot: a line back, a little cheer (once an hour counts).
+func _talk_parrot() -> void:
+	_close_popup()
+	var lines: Array = D.LINES.get("parrot", [])
+	if not lines.is_empty():
+		_bubble_queue.append(lines[randi() % lines.size()])
+	if engine.t - float(engine.flags.get("parrot_talk", 0.0)) > 3600.0:
+		engine.flags["parrot_talk"] = engine.t
+		engine.mood = clampf(engine.mood + 3.0, 0.0, 100.0)
+		engine.bump("parrot_talks")
+	world.castaway.play_once("wave", 2.0)
+	after_change()
+
+## Beach Arcade (GP11): a round of Crab Whack in a panel; the best score is kept in the stats.
+func _play_arcade() -> void:
+	var body := _open_panel("🕹 " + tr("Crab Whack"))
+	var info := Label.new()
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 18)
+	info.text = tr("Tap the crabs before they hide. Golden crabs count three.") + "\n" + \
+		tr("Best: %d") % int(engine.stats.get("arcade_best", 0))
+	body.add_child(info)
+	var game = load("res://scripts/games/beached2/beached2_arcade.gd").new()
+	game.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(game)
+	game.finished.connect(_arcade_over.bind(info, body))
+
+func _arcade_over(score: int, info: Label, body: VBoxContainer) -> void:
+	var best: bool = engine.arcade_played(score)
+	_sfx("record" if best and score > 0 else "win")
+	info.text = (tr("New record: %d crabs!") if best and score > 0 else tr("%d crabs. Best: %d.")) % \
+		([score] if best and score > 0 else [score, int(engine.stats.get("arcade_best", 0))])
+	if is_instance_valid(body):
+		var again := Button.new()
+		again.text = "🔁 " + tr("Play again")
+		again.custom_minimum_size = Vector2(220, 50)
+		again.pressed.connect(_play_arcade)
+		body.add_child(again)
+		body.move_child(again, 1)
+	after_change()
+
+## Home Cinema (GP12): tonight's shadow-puppet film, from a bottle note already read.
+func _watch_film() -> void:
+	_close_popup()
+	var film: Dictionary = engine.watch_film()
+	if film.is_empty():
+		_show_toast("🎬 " + tr("No films yet. Find some messages in bottles first."))
+		return
+	var body := _open_panel("🎬 " + tr("Home Cinema"))
+	var screen = load("res://scripts/games/beached2/beached2_cinema.gd").new()
+	screen.title = str(film.title)
+	screen.note = str(film.note)
+	screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(screen)
+	after_change()
 
 ## Queues an action, or says why not.
 func _try(kind: String, target: String, extra: Dictionary = {}) -> void:
@@ -1139,6 +1363,9 @@ func _try(kind: String, target: String, extra: Dictionary = {}) -> void:
 	if why != "":
 		_show_toast(_why(why))
 		_sfx("invalid")
+	elif world and world.castaway:
+		world.castaway.crouching = false
+		_react_to_command()
 	_handle_events(engine.pop_events())
 	after_change()
 
@@ -1414,6 +1641,15 @@ func _structure_menu(id: String, screen: Vector2) -> void:
 			for r in engine.craft_list():
 				if str(r.get("station", "")) == "rack":
 					opts.append(_opt("craft", str(r.id)))
+		"wood_chest":      # the chest holds the camp stash: tap it to open the bag (2026-12-16)
+			_open_bag()
+			return
+		"birdcage":
+			opts.append(["🦜 " + tr("Talk to the parrot"), _talk_parrot, ""])
+		"arcade":          # GP11 (2026-12-16)
+			opts.append(["🕹 " + tr("Play Crab Whack"), _play_arcade, ""])
+		"cinema":          # GP12 (2026-12-16)
+			opts.append(["🎬 " + tr("Watch a film"), _watch_film, ""])
 	if opts.is_empty():
 		for pr in Projects.LIST:
 			if pr.key == id:
@@ -1599,8 +1835,10 @@ func _build_hud() -> void:
 	_tut_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_tut_card.offset_left = -270
 	_tut_card.offset_right = 270
-	_tut_card.offset_top = -150
-	_tut_card.offset_bottom = -20
+	# above the Pad's pause / menu pills at the bottom centre (owner 2026-12-15: "the messages come up right at
+	# the bottom, covering the pause button"); was -150 / -20
+	_tut_card.offset_top = -MSG_BOTTOM - 130
+	_tut_card.offset_bottom = -MSG_BOTTOM
 	_tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var tcol := VBoxContainer.new()
 	tcol.add_theme_constant_override("separation", 8)
@@ -1636,8 +1874,8 @@ func _build_hud() -> void:
 	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	_toast.add_theme_constant_override("outline_size", 3)
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.offset_top = -120
-	_toast.offset_bottom = -80
+	_toast.offset_top = -MSG_BOTTOM - 40      # was -120 / -80: on top of the pause pill
+	_toast.offset_bottom = -MSG_BOTTOM
 	_toast.offset_left = -400
 	_toast.offset_right = 400
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1884,6 +2122,11 @@ func _show_toast(text: String) -> void:
 	_toast.offset_left = -tw_px / 2.0      # the pill hugs its text
 	_toast.offset_right = tw_px / 2.0
 	_toast.pivot_offset = Vector2(tw_px / 2.0, 20.0)
+	var lift := float(MSG_BOTTOM)      # over the tutorial card when it is up, never on it
+	if _tut_card and _tut_card.visible:
+		lift += _tut_card.size.y + 10.0
+	_toast.offset_bottom = -lift
+	_toast.offset_top = -lift - 40.0
 	_pop_in(_toast)
 	_toast_until = Time.get_ticks_msec() / 1000.0 + 3.0
 

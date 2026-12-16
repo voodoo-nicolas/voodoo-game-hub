@@ -11,7 +11,8 @@ extends Control
 ## built on the pad also plays on a PC. Layouts are data (pad_layouts.gd), the look is pad_draw.gd.
 ##
 ## Opacity 0 hides the controller completely; the buttons still work and a touched part lights up
-## faintly. The Options panel (pad_options.gd) changes everything below at runtime.
+## faintly. "Show joystick" / "Show buttons" off (STANDARDS §19a) hide those parts the same way, set
+## independently; the pause pill always shows, at 40% or more. The Options panel (pad_options.gd) changes everything below at runtime.
 ## A game reveals parts as its story or levels unlock them (`reveal("a")` pops the button in with a
 ## pulse ring; `set_hidden` is the instant version), puts a word under a button (`set_state("a",
 ## {"sub": "USE", "enabled": true, "ring": false, "icon": ""})`) and picks a layout the player has
@@ -19,6 +20,14 @@ extends Control
 ## pressed through); `works_while_paused = true` opts out.
 ## Every finger is tracked by its own index (stick + buttons at once). Phones send emulated mouse
 ## events for each touch, so once a real touch is seen the mouse is ignored.
+##
+## Gamepad (Xbox / XInput, 2026-12-15): left stick + D-pad = move, right stick = aim (an aim stick
+## that `fires` fires past FIRE_AT, like touch), A B X Y = a b x y, RT = fire, Start = pause,
+## View = info. The pad polls the gamepad and presses the same actions (and the game's `set_map`
+## names, and `button_pressed` signals) a finger would, so every Pad game plays with a controller
+## without changes. While the gamepad is the last input the on-screen controller is not drawn; a
+## touch or click brings it back. The pad takes every gamepad event while it is shown and running;
+## otherwise (menus, pause menu) the shared gamepad cursor (scripts/common/gamepad_cursor.gd) has them.
 ##
 ## Packs must work on older apps: load this with load(), guard with ResourceLoader.exists().
 
@@ -33,14 +42,26 @@ const Prefs = preload("res://scripts/common/pad/pad_prefs.gd")
 const FIRE_AT := 0.35         # an aim stick fires beyond this deflection
 const TOUCH_ALPHA := 0.45     # a touched part never draws fainter than this (a little feedback)
 const MAP_COLOR := Color(1.0, 0.85, 0.2, 0.95)
+const PAUSE_MIN_ALPHA := 0.4  # STANDARDS §19a: the pause pill is never hidden and never fainter than this
+const GROUP := "viral_pad"    # the kit's Options finds a game's pad here (no per-game `_pad()` needed)
 const REVEAL_S := 0.35
 const PULSE_S := 1.1
+const JOY_DEADZONE := 0.2     # gamepad sticks: radial dead zone (worn sticks drift)
+const JOY_TRIGGER := 0.5      # RT counts as held past this
+const JOY_BUTTONS := {
+	JOY_BUTTON_A: "a", JOY_BUTTON_B: "b", JOY_BUTTON_X: "x", JOY_BUTTON_Y: "y",
+	JOY_BUTTON_START: "pause", JOY_BUTTON_BACK: "info",
+	JOY_BUTTON_LEFT_SHOULDER: "lb", JOY_BUTTON_RIGHT_SHOULDER: "rb",
+	JOY_BUTTON_LEFT_STICK: "ls", JOY_BUTTON_RIGHT_STICK: "rs",
+}
 
 const KEYS := {
 	"pad_move_left": [KEY_A], "pad_move_right": [KEY_D], "pad_move_up": [KEY_W], "pad_move_down": [KEY_S],
 	"pad_aim_left": [KEY_LEFT], "pad_aim_right": [KEY_RIGHT], "pad_aim_up": [KEY_UP], "pad_aim_down": [KEY_DOWN],
 	"pad_a": [KEY_K], "pad_b": [KEY_L], "pad_x": [KEY_J], "pad_y": [KEY_I],
 	"pad_fire": [KEY_SPACE], "pad_pause": [KEY_ESCAPE], "pad_info": [KEY_TAB],
+	# gamepad-only buttons (2026-12-16, owner: "map all buttons"): no keys, games often own Q / E / Shift
+	"pad_lb": [], "pad_rb": [], "pad_lt": [], "pad_ls": [], "pad_rs": [],
 }
 
 var prefs: Dictionary = {}
@@ -60,6 +81,10 @@ var default_layout := ""
 var allowed_layouts: Array = []
 ## By default the pad stops with the game's pause (the kit's pause menu is drawn over the game).
 var works_while_paused := false
+## Gamepad: send a gamepad button to another part instead of its own action, per game, e.g.
+## {"lb": "x", "lt": "b"} (LB works as X, LT as B). Ids: a b x y lb rb lt ls rs fire pause info.
+## Unset, LB / RB / LT / L3 / R3 press their own pad_lb / pad_rb / pad_lt / pad_ls / pad_rs actions.
+var joy_map: Dictionary = {}
 
 var _placed: Array = []
 var _layout: Dictionary = {}
@@ -77,6 +102,11 @@ var _rv := {}                  # part id -> 0..1 reveal progress (missing = full
 var _pulse := {}               # part id -> 1..0 pulse ring after a reveal
 var _clock := 0.0
 var _layout_chosen := false    # the player picked a layout (a game's default_layout then no longer applies)
+var _joy := false              # a gamepad was the last input: poll it, don't draw the controller
+var _joy_dev := 0
+var _joy_held := {}            # part id -> true while its gamepad button holds it
+var _joy_block := {}           # part id -> true: held through a release_all, ignored until let go
+var _joy_vec := {"move": Vector2.ZERO, "aim": Vector2.ZERO}
 
 static func ensure_actions() -> void:
 	for action in KEYS:
@@ -91,6 +121,8 @@ static func ensure_actions() -> void:
 # ---------------------------------------------------------------- setup
 func _ready() -> void:
 	ensure_actions()
+	if not preview:
+		add_to_group(GROUP)
 	if prefs.is_empty():
 		prefs = Prefs.load_prefs()
 		_layout_chosen = Prefs.has_saved("layout")
@@ -107,6 +139,8 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_fit_to_viewport)
 	resized.connect(_replace)
 	visibility_changed.connect(_on_visibility)
+	if not preview:
+		Input.joy_connection_changed.connect(_on_joy_connection)
 	_replace()
 
 func _exit_tree() -> void:
@@ -148,6 +182,15 @@ func apply_prefs(p: Dictionary, save: bool = true) -> void:
 		prefs[k] = prefs_override[k]
 	if save and not preview:
 		var out := prefs.duplicate()
+		# A game's own fixed prefs (Turned's "ring" look, a shooter's floating sticks) are not the
+		# player's: keep the saved values so they never leak into other games.
+		if not prefs_override.is_empty():
+			var saved := Prefs.load_prefs()
+			for k in prefs_override:
+				if saved.has(k):
+					out[k] = saved[k]
+				else:
+					out.erase(k)
 		if default_layout != "" and not _layout_chosen:
 			out.erase("layout")   # keep following the game's default until the player picks one
 		Prefs.save_prefs(out)
@@ -245,8 +288,10 @@ func _process(delta: float) -> void:
 			_pulse.erase(id)
 		else:
 			busy = true
+	if _joy:
+		_joy_poll()
 	queue_redraw()
-	if not busy:
+	if not busy and not _joy:
 		set_process(false)
 
 # ---------------------------------------------------------------- what the game reads
@@ -294,6 +339,22 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	var used := false
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		# Shown and running: every gamepad event is the pad's (no GUI focus press, no cursor).
+		var strong: bool = event is InputEventJoypadButton or absf(event.axis_value) >= JOY_DEADZONE
+		if strong and (not _joy or event.device != _joy_dev):
+			_joy_dev = event.device
+			_set_joy(true)
+		# Press the actions now, in the input phase, like a touch: a press made later in _process is
+		# already a frame old when the game's next _process asks is_action_just_pressed (Beached 2's
+		# A / B / X / Y did nothing on 0.51.0; the stick, read every frame, worked).
+		if _joy and event.device == _joy_dev:
+			_joy_poll()
+		get_viewport().set_input_as_handled()
+		return
+	if _joy and ((event is InputEventScreenTouch and event.pressed) \
+			or (event is InputEventMouseButton and event.pressed and not _touch_seen)):
+		_set_joy(false)   # a finger or a click: show the controller again
 	if event is InputEventScreenTouch:
 		_touch_seen = true
 		used = _press(event.index, _local(event.position), event.pressed)
@@ -454,7 +515,11 @@ func _set_button(id: String, down: bool) -> void:
 	if _down.get(id, false) == down:
 		return
 	_down[id] = down
-	for n in action_names(id):
+	var names := action_names(id)
+	if names.is_empty():   # a gamepad button for a part this layout lacks: press its actions anyway
+		names = ["pad_" + id]
+		names.append_array(_map.get(id, []))
+	for n in names:
 		_press_name(str(n), 1.0 if down else 0.0)
 	if down:
 		button_pressed.emit(id)
@@ -480,6 +545,16 @@ func release_all() -> void:
 					_set_button(el["id"], false)
 		if el.get("fires", false):
 			_press_name("pad_fire", 0.0)
+	for id in _down.keys():   # buttons held by a gamepad that are not in the layout
+		if _down[id]:
+			_set_button(str(id), false)
+	for id in _joy_vec:
+		if _joy_vec[id] != Vector2.ZERO:
+			_stick_actions(id, Vector2.ZERO)
+			_joy_vec[id] = Vector2.ZERO
+	for id in _joy_held:      # a button still held through a pause does not press again on resume
+		_joy_block[id] = true
+	_joy_held.clear()
 	_pointers.clear()
 	_down.clear()
 	_vec.clear()
@@ -487,6 +562,80 @@ func release_all() -> void:
 	_origin.clear()
 	_dpad_cur.clear()
 	queue_redraw()
+
+# ---------------------------------------------------------------- gamepad
+## Whether a gamepad is driving the pad right now (the controller is then not drawn).
+func gamepad_active() -> bool:
+	return _joy
+
+func _on_joy_connection(device: int, connected: bool) -> void:
+	if not connected and device == _joy_dev:
+		_set_joy(false)   # unplugged: the touch controller comes back
+
+func _set_joy(on: bool) -> void:
+	if on == _joy:
+		return
+	release_all()
+	_joy = on
+	if on:
+		set_process(true)
+	queue_redraw()
+
+## One stick with a radial dead zone, rescaled so the edge of the dead zone is 0.
+static func _joy_axes(dev: int, ax: int, ay: int) -> Vector2:
+	var v := Vector2(Input.get_joy_axis(dev, ax), Input.get_joy_axis(dev, ay)).limit_length(1.0)
+	var m := v.length()
+	if m <= JOY_DEADZONE:
+		return Vector2.ZERO
+	return v / m * ((m - JOY_DEADZONE) / (1.0 - JOY_DEADZONE))
+
+func _joy_poll() -> void:
+	if not is_visible_in_tree():
+		return
+	var d := _joy_dev
+	var mv := _joy_axes(d, JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+	var dp := Vector2(float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT)),
+		float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)))
+	if dp != Vector2.ZERO:
+		mv = dp.normalized()
+	_joy_stick("move", mv)
+	var aim := _joy_axes(d, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	_joy_stick("aim", aim)
+	var fire := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > JOY_TRIGGER
+	if bool(_find("aim").get("fires", false)) and aim.length() > FIRE_AT:
+		fire = true
+	_joy_button(_joy_id("fire"), fire)
+	_joy_button(_joy_id("lt"), Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > JOY_TRIGGER)
+	# Several gamepad buttons may lead to one part (joy_map): it is held while any of them is.
+	var want := {}
+	for b in JOY_BUTTONS:
+		var id := _joy_id(str(JOY_BUTTONS[b]))
+		want[id] = bool(want.get(id, false)) or Input.is_joy_button_pressed(d, b)
+	for id in want:
+		if id != _joy_id("fire") and id != _joy_id("lt"):
+			_joy_button(id, want[id])
+
+func _joy_id(id: String) -> String:
+	return str(joy_map.get(id, id))
+
+func _joy_stick(id: String, v: Vector2) -> void:
+	if v.is_equal_approx(_joy_vec[id]):
+		return
+	_joy_vec[id] = v
+	_stick_actions(id, v)
+
+func _joy_button(id: String, down: bool) -> void:
+	if not down:
+		_joy_block.erase(id)
+	if _joy_block.has(id) or down == bool(_joy_held.get(id, false)):
+		return
+	if down and has_part(id) and visibility_of(id) < 0.5:
+		return   # the game hid this part (not unlocked yet): a finger could not press it either
+	if down:
+		_joy_held[id] = true
+	else:
+		_joy_held.erase(id)
+	_set_button(id, down)
 
 # ---------------------------------------------------------------- drawing
 ## A part pops in with a little overshoot (reveal).
@@ -521,7 +670,7 @@ func _dir_of(id: String) -> Vector2:
 	return v
 
 func _draw() -> void:
-	if prefs.is_empty() or _placed.is_empty():
+	if prefs.is_empty() or _placed.is_empty() or (_joy and not preview):
 		return
 	var sk := Draw.skin(str(prefs["skin"]))
 	var base := float(prefs["opacity"])
@@ -534,7 +683,7 @@ func _draw() -> void:
 			vis.append(visibility_of(str(bid)))
 		vis.sort()
 		var k: float = vis[vis.size() - 2]
-		if k > 0.01:
+		if k > 0.01 and bool(prefs.get("show_buttons", true)):
 			_with_pop(el["pos"], k)
 			Draw.plate(self, el["pos"], el["r"], sk, base * k)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -545,8 +694,14 @@ func _draw() -> void:
 			continue
 		var held: bool = _held(id) or _lit(id)
 		var a := (maxf(base, TOUCH_ALPHA) if held else base) * k
+		if not _shown_by_prefs(el):
+			a = TOUCH_ALPHA * 0.5 * k if held else 0.0   # hidden: still works, a touched part lights faintly
 		var props: Dictionary = _props.get(id, {})
 		a *= clampf(float(props.get("alpha", 1.0)), 0.0, 1.0)
+		if _is_pause(el):
+			a = maxf(a, PAUSE_MIN_ALPHA * k)
+		if a <= 0.001:
+			continue
 		var look := clampf(float(props.get("look", 1.0)), 0.3, 1.5)     # drawn size only; _hit uses el["r"]
 		_with_pop(el["pos"], k)
 		match el["kind"]:
@@ -573,6 +728,20 @@ func _draw() -> void:
 			draw_arc(el["pos"], rr * (1.0 + (1.0 - p) * 0.7), 0.0, TAU, 48, Color(1.0, 0.8, 0.35, p * 0.9), 4.0, true)
 	if bool(prefs.get("show_map", false)) and not preview:
 		_draw_map()
+
+## Whether the player's "Show joystick" / "Show buttons" let this part draw (STANDARDS §19a).
+func _shown_by_prefs(el: Dictionary) -> bool:
+	match str(el["kind"]):
+		"stick", "dpad":
+			return bool(prefs.get("show_stick", true))
+		"button":
+			return bool(prefs.get("show_buttons", true))
+		"pill":
+			return _is_pause(el) or bool(prefs.get("show_buttons", true))
+	return true
+
+func _is_pause(el: Dictionary) -> bool:
+	return str(el["kind"]) == "pill" and (str(el["id"]) == "pause" or str(el.get("icon", "")) == "pause")
 
 func _with_pop(c: Vector2, k: float) -> void:
 	if k >= 0.999:

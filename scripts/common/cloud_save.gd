@@ -59,6 +59,12 @@ func _exit_tree() -> void:
 	if _timer != null and not _timer.is_stopped():
 		push()   # leaving soon after a level: don't lose the last push
 
+## The app goes to the background: send a waiting push now (Android may kill the app before the
+## timer fires; the next open would put it right, but only on this device). Audit 2026-12-14.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and _timer != null and not _timer.is_stopped():
+		push()
+
 func _auth() -> Node:
 	var a := get_node_or_null("/root/Auth")
 	return a if a != null and a.has_method("db_call") and a.has_method("is_logged_in") else null
