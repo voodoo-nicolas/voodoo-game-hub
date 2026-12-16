@@ -314,6 +314,7 @@ const STRINGS := {
 		"You lose!": "¡Perdiste!",
 		"You win!": "¡Ganaste!",
 		"You: %s": "Tú: %s",
+		"Your crew is down. The battle plays on fast.": "Tu pandilla cayó. La batalla sigue a toda prisa.",
 		"Your skeleton on the move gets +30 health (vs Computer only).": "Tu esqueleto en turno recupera 30 de salud (solo contra la computadora).",
 		"Your turn (%s)": "Tu turno (%s)",
 		"all against you": "todas contra ti",
