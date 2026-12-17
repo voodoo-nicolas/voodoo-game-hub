@@ -299,7 +299,7 @@
     "rectangles": {"version": 4, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/rectangles.pck", "scene": "res://scenes/games/rectangles/rectangles.tscn", "updated": "2026-11-24"},
     "tarot": {"version": 6, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tarot.pck", "scene": "res://scenes/games/tarot/tarot.tscn", "updated": "2026-11-24"},
     "bridge_master": {"version": 13, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/bridge_master.pck", "scene": "res://scenes/games/bridge_master/bridge_master.tscn", "updated": "2026-12-16"},
-    "hover_duel": {"version": 14, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hover_duel.pck", "scene": "res://scenes/games/hover_duel/hover_duel.tscn", "updated": "2026-12-13"},
+    "hover_duel": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hover_duel.pck", "scene": "res://scenes/games/hover_duel/hover_duel.tscn", "updated": "2026-12-17"},
     "ink_ninja": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/ink_ninja.pck", "scene": "res://scenes/games/ink_ninja/ink_ninja.tscn", "updated": "2026-12-17"},
     "wolf_pack": {"version": 24, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/wolf_pack.pck", "scene": "res://scenes/games/wolf_pack/wolf_pack.tscn", "updated": "2026-12-17"},
     "mini_golf_3d": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/mini_golf_3d.pck", "scene": "res://scenes/games/mini_golf_3d/mini_golf_3d.tscn", "updated": "2026-12-13"},
