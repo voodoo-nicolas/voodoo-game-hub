@@ -4,6 +4,9 @@ const ReactionEngine = preload("res://scripts/games/reaction_test/reaction_test_
 ## Landing menu style: S8 Diagonal Split (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/reaction_test/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/reaction_test/home_kit.gd")
+const SoundLib = preload("res://scripts/games/reaction_test/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"notify": "ui/select", "invalid": "ui/wrong"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
@@ -210,7 +213,10 @@ func _set_pad(color: Color, text: String) -> void:
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S8 Diagonal Split; colours complementary red/green.
-		"landing": "split",
+		# [Dec-2026 audit] Split shows no art on a phone (portrait = title + one button on an empty screen):
+		# now Ransom (tried Stagger: START cut off on a phone; Monument: START plain text).
+		# "landing": "split",
+		"landing": "ransom",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/reaction_test/title.ttf",
 		"title_colors": [Color("ff3b3b"), Color("3bff7a")],
@@ -246,6 +252,9 @@ func _start_test() -> void:
 	_show_idle(tr("Tap the pad to start"))
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

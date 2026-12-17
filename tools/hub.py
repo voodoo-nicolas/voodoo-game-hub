@@ -690,6 +690,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "reaction_test": "no progress of its own: the fastest time lives in GameInfo stats, which the app already syncs",
     "simon": "best level already follows the account (Auth.reconcile_stat simon_best_level)",
     "paddle_ball": "no progress to keep: single matches to 7 points, no levels or unlocks (wins go to the stats/leaderboard)",
     "snake": "best solo score already follows the account (Auth.reconcile_stat snake_best); the saved round is a quick resume",
