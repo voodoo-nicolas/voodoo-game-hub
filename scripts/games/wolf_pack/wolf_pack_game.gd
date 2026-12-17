@@ -243,6 +243,11 @@ var _bar_a := {}                     # bar id -> how visible it is now
 var pack_show_t: float = 0.0          # seconds the pack's places stay marked after a howl
 var sneak_on := false                 # Sneak is a switch (C, or its button); Ctrl held does the same; a sprint ends it
 var sneak_btn: Button = null
+var told_bed := false
+var sleep_btn: Button = null          # 💤 Sleep (2026-12-17): shows when the wolf may lie down
+var rest_lbl: Label = null            # "Rested +30% · 6:12"
+var sleep_fade: ColorRect = null      # the screen goes dark while the wolf sleeps
+var sleep_txt: Label = null
 var howl_pose: float = 0.0            # seconds the hero still holds its head back (the 3D world reads it)
 var _answer: Node = null              # the pack answering a howl
 var intro_t: float = 0.0              # the first seconds of a mission: the emblem says what it shows
@@ -317,6 +322,7 @@ func _migrate_old_save() -> void:
 			SaveUtil.delete(SAVE_PATH)
 
 func _exit_tree() -> void:
+	_dip_remove()
 	IntroFilm.note_exit(get_tree(), "wolf_pack")   # 🏠 Home reloads the scene: no film then
 
 func _camp_load() -> void:
@@ -773,10 +779,112 @@ func _sneak_button(txt: String) -> Button:
 	b.toggled.connect(_set_sneak)
 	return b
 
+## Sleep (2026-12-17): a button that shows when the wolf may lie down, the Rested line, and the dark screen.
+func _add_sleep_ui() -> void:
+	sleep_btn = Button.new()
+	sleep_btn.text = "💤 " + tr("Sleep") + ("  ·  R" if _desktop() else "")
+	sleep_btn.focus_mode = Control.FOCUS_NONE
+	sleep_btn.custom_minimum_size = Vector2(170, 46)
+	sleep_btn.set_meta("sfx", "")
+	sleep_btn.add_theme_font_size_override("font_size", 19)
+	sleep_btn.add_theme_color_override("font_color", Color(0.95, 0.93, 0.86, 0.95))
+	sleep_btn.add_theme_stylebox_override("normal", _key_style(Color(0.06, 0.08, 0.16, 0.6), 0.45))
+	sleep_btn.add_theme_stylebox_override("hover", _key_style(Color(0.1, 0.12, 0.22, 0.7), 0.6))
+	sleep_btn.add_theme_stylebox_override("pressed", _key_style(Color(0.2, 0.24, 0.45, 0.85), 0.85))
+	sleep_btn.pressed.connect(_try_sleep)
+	sleep_btn.visible = false
+	add_child(sleep_btn)
+	sleep_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 0)
+	sleep_btn.offset_top = -150
+	sleep_btn.offset_bottom = -104
+	sleep_btn.offset_left = -85
+	sleep_btn.offset_right = 85
+	rest_lbl = Label.new()
+	rest_lbl.add_theme_font_size_override("font_size", 15)
+	rest_lbl.add_theme_color_override("font_color", Color("cfe0ff"))
+	rest_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	rest_lbl.add_theme_constant_override("outline_size", 4)
+	rest_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rest_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rest_lbl.visible = false
+	add_child(rest_lbl)
+	rest_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 0)
+	rest_lbl.offset_top = -96
+	rest_lbl.offset_bottom = -76
+	rest_lbl.offset_left = -200
+	rest_lbl.offset_right = 200
+	sleep_fade = ColorRect.new()
+	sleep_fade.color = Color(0.01, 0.015, 0.04, 0.0)
+	sleep_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sleep_fade)
+	sleep_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sleep_txt = Label.new()
+	sleep_txt.add_theme_font_size_override("font_size", 24)
+	sleep_txt.add_theme_color_override("font_color", Color("e8e4d8"))
+	sleep_txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sleep_txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sleep_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sleep_txt.modulate.a = 0.0
+	sleep_txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sleep_fade.add_child(sleep_txt)
+	sleep_txt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 60)
+
+func _update_sleep_ui() -> void:
+	if sleep_btn == null or engine == null:
+		return
+	var b = engine.bed
+	var can: bool = b != null and started and not map_open and not wheel_open and b.why_not_sleep() == "" and sleep_fade.color.a < 0.05
+	sleep_btn.visible = can
+	var k: float = engine.rested()
+	rest_lbl.visible = k > 0.0 and not map_open
+	if rest_lbl.visible:
+		var t: int = int(b.rested_t)
+		rest_lbl.text = "%s +%d%%  ·  %d:%02d" % [tr("Rested"), int(round(k * 100.0)), t / 60, t % 60]
+
+func _try_sleep() -> void:
+	if engine == null or engine.bed == null or not started or engine.is_over():
+		return
+	match engine.bed.why_not_sleep():
+		"danger":
+			_show_banner(tr("Not now: danger is near."), 2.0)
+			return
+		"awake":
+			_show_banner(tr("Not tired yet: sleep at night, or when worn out."), 2.2)
+			return
+		"moving", "busy":
+			return
+	var ev: Array = []
+	engine.bed.sleep(ev)
+	_handle(ev)
+
+func _on_slept(r: Dictionary) -> void:
+	var tier: int = int(r.tier)
+	var line: String
+	if tier == 0:
+		line = tr("You wake stiff and cold: a den would rest you better.")
+	else:
+		line = tr("Rested +%d%% for %d min: energy back faster, sprints cheaper, hunger and thirst slower.") % [int(round(float(r.k) * 100.0)), int(round(float(r.secs) / 60.0))]
+		if tier == 1 and engine.bed.in_home_den(engine.hero.p):
+			line += "\n" + tr("Gather grass, moss, boughs, fur and down for a bed.")
+	sleep_txt.text = "%s\n\n%s\n\n%s" % [tr("Morning") if bool(r.night) else tr("A short nap"), tr(str(r.name)), line]
+	var tw := create_tween()
+	tw.tween_property(sleep_fade, "color:a", 0.96, 0.8)
+	tw.parallel().tween_property(sleep_txt, "modulate:a", 1.0, 0.8)
+	tw.tween_interval(2.6)
+	tw.tween_property(sleep_fade, "color:a", 0.0, 1.2)
+	tw.parallel().tween_property(sleep_txt, "modulate:a", 0.0, 0.9)
+	SoundLib.play(self, "rpg/cloth", -10.0)
+	if info:
+		info.add("Nights slept")
+		info.high("Best sleep", tier)
+	_map_dirty = true
+	_save_game()
+
 func _set_sneak(on: bool) -> void:
 	sneak_on = on
 
 func _add_pad() -> void:
+	_add_sleep_ui()
 	if _desktop():
 		_add_pc_keys()
 		_make_pad()
@@ -1179,7 +1287,7 @@ func _joy_extras(delta: float) -> void:
 	var rs := Vector2.ZERO
 	var ls := Vector2.ZERO
 	for d in pads:
-		for b in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_B, JOY_BUTTON_A, JOY_BUTTON_RIGHT_STICK]:
+		for b in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_B, JOY_BUTTON_A, JOY_BUTTON_RIGHT_STICK, JOY_BUTTON_DPAD_DOWN]:
 			if Input.is_joy_button_pressed(d, b):
 				held[b] = true
 		var r := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
@@ -1213,6 +1321,8 @@ func _joy_extras(delta: float) -> void:
 		return
 	if just.has(JOY_BUTTON_LEFT_SHOULDER):
 		sneak_on = not sneak_on
+	if just.has(JOY_BUTTON_DPAD_DOWN):
+		_try_sleep()
 	if just.has(JOY_BUTTON_RIGHT_SHOULDER):
 		_cycle_zoom()
 	if just.has(JOY_BUTTON_RIGHT_STICK):
@@ -1302,10 +1412,37 @@ func _howl_answer() -> void:
 	for w in engine.pack:
 		if float(w.down_t) <= 0.0:
 			_ring(w.p, Color(0.86, 0.92, 1.0, 0.45), 260.0, 1.0)
+	# A rival pack answers at night (2026-12-17, the wolf-life audit): real packs howl back to say "this land is
+	# taken", and a wolf learns where they are from it. Faint, from its side, with the way it came from.
+	if engine.is_night() and engine.rivals.size() > 0:
+		var near_r = null
+		var best := 1.0e12
+		for r in engine.rivals:
+			var dr: float = (r.p as Vector2).distance_to(engine.hero.p)
+			if bool(r.get("alive", true)) and dr > 1500.0 and dr < best:
+				best = dr
+				near_r = r
+		if near_r != null and best < 60000.0:
+			var dir: Vector2 = ((near_r.p as Vector2) - engine.hero.p).normalized()
+			var tw2 := create_tween()
+			tw2.tween_interval(3.6)
+			tw2.tween_callback(_rival_answer.bind(dir, best))
 	var tw := create_tween()
 	tw.tween_interval(3.2)
 	tw.tween_property(_answer, "volume_db", -50.0, 1.6)
 	tw.tween_callback(_answer.queue_free)
+
+func _rival_answer(dir: Vector2, dist: float) -> void:
+	if not started:
+		return
+	var db: float = lerpf(-12.0, -26.0, clampf(dist / 60000.0, 0.0, 1.0))
+	SoundLib.play(self, "wolf/howl_pack_many", db, "game", 0.92)
+	var says := [tr("A rival pack answers from the east. That land is theirs."), tr("A rival pack answers from the south-east. That land is theirs."),
+		tr("A rival pack answers from the south. That land is theirs."), tr("A rival pack answers from the south-west. That land is theirs."),
+		tr("A rival pack answers from the west. That land is theirs."), tr("A rival pack answers from the north-west. That land is theirs."),
+		tr("A rival pack answers from the north. That land is theirs."), tr("A rival pack answers from the north-east. That land is theirs.")]
+	_show_banner(says[int(round(fposmod(dir.angle(), TAU) / (TAU / 8.0))) % 8], 3.0)
+	info.add("Rival howls heard")
 
 ## A howl you can see: three rings of sound rolling out from the hero.
 func _howl_rings() -> void:
@@ -1338,6 +1475,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			sneak_on = not sneak_on
 		elif event.keycode == KEY_Z:
 			_cycle_zoom()
+		elif event.keycode == KEY_R and started:
+			_try_sleep()
 		elif event.keycode == KEY_M or event.keycode == KEY_TAB:
 			_toggle_map()
 	if not (event is InputEventKey) or not event.pressed or event.echo or not wheel_open:
@@ -1473,6 +1612,10 @@ func _process(delta: float) -> void:
 	else:
 		_stream_chunks()
 	_update_music(delta, chase)
+	_sneak_dip(delta)
+	_slow_check(delta)
+	_raven_hint()
+	_update_sleep_ui()
 	fog_t -= delta
 	if fog_t <= 0.0:
 		fog_t = 0.5
@@ -1575,15 +1718,126 @@ func _update_calm_hud(delta: float) -> void:
 	if pc_keys.has("x"):
 		(pc_keys["x"] as Button).modulate.a = 1.0 if engine.sense_cd <= 0.0 else 0.4
 
+## Music (owner 2026-12-17: "attacking should queue upbeat music, and being attacked, also upbeat music. exploring...
+## chill music, classical, jazz, blues"): a fight (a chase, a hold, a bear, a dog, a hunter's aim, a rival, a wound)
+## plays lively music and lingers FIGHT_LINGER s after; exploring takes the next chill genre each time it comes back.
+## Genres with no track in the library are skipped (blues has none yet: add some with Viral Music Drop).
+const FIGHT_LINGER := 8.0
+const CHILL := [["calm", "classical"], ["lively", "jazz"], ["calm", "lo-fi"], ["calm", "blues"], ["calm", "ambient"]]
+var _fight_t: float = 0.0
+var _chill_i: int = -1
+var _hp_last: float = -1.0
+var _genre_ok: int = -1           # 1 if this app's Music.play takes a genre
+
 func _update_music(delta: float, chase: bool) -> void:
+	var hp_now: float = float(engine.hero.hp)
+	if _hp_last >= 0.0 and hp_now < _hp_last - 0.5:
+		_fight_t = FIGHT_LINGER
+	_hp_last = hp_now
+	if chase or _in_danger():
+		_fight_t = FIGHT_LINGER
+	_fight_t = maxf(0.0, _fight_t - delta)
 	music_t -= delta
 	if music_t > 0.0:
 		return
 	music_t = 1.0
-	var want := "lively" if chase else "calm"
-	if want != music_style:
-		music_style = want
-		_music("play", want, 0, 2.5)
+	var want := "fight" if _fight_t > 0.0 else "explore"
+	if want == music_style:
+		return
+	music_style = want
+	if want == "fight":
+		_music("play", "lively", -1, 1.0)
+		return
+	var m = get_node_or_null("/root/Music")
+	if _genre_ok == -1:
+		_genre_ok = 0
+		if m:
+			for md in m.get_method_list():
+				if str(md.name) == "play" and (md.args as Array).size() >= 5:
+					_genre_ok = 1
+	for tries in CHILL.size():
+		_chill_i = (_chill_i + 1) % CHILL.size()
+		var c: Array = CHILL[_chill_i]
+		if _genre_ok == 1 and m and m.get("library") != null and m.library.get("tracks") is Array:
+			var pace: String = {"calm": "slow", "lively": "moderate"}.get(str(c[0]), "")   # music_library.gd PACE_OF
+			var g: String = str(c[1])
+			if not (m.library.tracks as Array).any(func(t): return str(t.get("genre", "")) == g and str(t.get("pace", "")) == pace):
+				continue
+			m.play(str(c[0]), self, -1, 3.0, str(c[1]))
+			return
+		break
+	_music("play", "calm", -1, 3.0)
+
+## A slow computer (2026-12-17 frame-rate pass): after 20 s of play under ~22 frames a second, say once where the
+## lighter settings are (Options -> Display: Low quality, Near view distance).
+var _slow_t: float = 0.0
+var _slow_n: int = 0
+var _slow_told := false
+var told_ravens := false
+
+## Once a run: the first ravens close by get a line (they mean meat).
+func _raven_hint() -> void:
+	if told_ravens or world == null or world.get("ravens") == null:
+		return
+	if bool(world.ravens.seen_any):
+		told_ravens = true
+		_show_banner(tr("Ravens circle over meat. Wolves follow ravens, and ravens follow wolves."), 3.5)
+
+func _slow_check(delta: float) -> void:
+	if _slow_told or gfx_q == 0 or not started:
+		return
+	_slow_t += delta
+	if delta > 0.045:
+		_slow_n += 1
+	if _slow_t >= 20.0:
+		if float(_slow_n) / maxf(1.0, _slow_t / 0.05) > 0.6 or Engine.get_frames_per_second() < 22:
+			_slow_told = true
+			_show_banner(tr("Running slowly? Options → Display: Low quality and a nearer view help."), 4.0)
+		_slow_t = 0.0
+		_slow_n = 0
+
+## Something is going for the wolf, or the wolf for it.
+func _in_danger() -> bool:
+	var e = engine
+	if e.hold_id != -1:
+		return true
+	var hp: Vector2 = e.hero.p
+	for r in e.rivals:
+		if r.alive and str(r.mode) == "duel" and (r.p as Vector2).distance_to(hp) < 1500.0:
+			return true
+	if e.wild != null:
+		for b in e.wild.bears:
+			if str(b.mode) in ["warn", "charge"] and (b.p as Vector2).distance_to(hp) < 2000.0:
+				return true
+		for dg in e.wild.dogs:
+			if str(dg.mode) == "chase":
+				return true
+		for pp in e.wild.people:
+			if float(pp.get("aim_t", 0.0)) > 0.0:
+				return true
+	return false
+
+## Crouching (owner 2026-12-17: "crouching should lower the volume a bit"): the whole mix dips SNEAK_DB while the
+## wolf sneaks, through an Amplify effect this scene adds to the Master bus and takes off when it leaves.
+const SNEAK_DB := -6.0
+const DIP_NAME := "wolf_pack_sneak_dip"
+var _dip: AudioEffectAmplify = null
+
+func _sneak_dip(delta: float) -> void:
+	if _dip == null:
+		_dip_remove()
+		_dip = AudioEffectAmplify.new()
+		_dip.resource_name = DIP_NAME
+		AudioServer.add_bus_effect(0, _dip)
+	var want: float = SNEAK_DB if (engine != null and engine.sneaking and started) else 0.0
+	_dip.volume_db = move_toward(_dip.volume_db, want, delta * 10.0)
+
+func _dip_remove() -> void:
+	for i in range(AudioServer.get_bus_effect_count(0) - 1, -1, -1):
+		var fx = AudioServer.get_bus_effect(0, i)
+		if fx is AudioEffectAmplify and fx.resource_name == DIP_NAME:
+			AudioServer.remove_bus_effect(0, i)
+	_dip = null
 
 func _handle(evs: Array) -> void:
 	for e in evs:
@@ -1714,6 +1968,50 @@ func _handle(evs: Array) -> void:
 					info.high("Weathers seen", kinds)
 			"thunder":
 				SoundLib.play(self, "weather/thunder_rain", -8.0)
+			"cache":
+				found_head = tr("Buried")
+				found_name = tr("Meat for later")
+				found_t = 3.0
+				SoundLib.play(self, "impact/footstep_grass", -4.0)
+				if info:
+					info.add("Meat buried")
+				_show_banner(tr("Buried for a hungry day. Come back and dig it up: it keeps three days."), 3.5)
+			"cache_dig":
+				SoundLib.play(self, "impact/footstep_grass", -6.0)
+				_show_banner(tr("You dig up your buried meat."), 2.2)
+			"cache_gone":
+				pass
+			"bed_pick":
+				found_head = tr("Carrying")
+				found_name = tr(str(e[2]))
+				found_t = 3.5
+				SoundLib.play(self, "rpg/cloth", -6.0)
+				if not told_bed:
+					told_bed = true
+					_show_banner(tr("Carry it into the den: it goes into the bed."), 3.0)
+			"bed_drop":
+				var need: Dictionary = engine.bed.next_need()
+				var more := ""
+				if not need.is_empty():
+					var parts: Array = []
+					for k in need:
+						parts.append("%d %s" % [int(need[k]), tr(str(engine.bed.NAMES[k]))])
+					more = "  ·  " + tr("Next bed: %s") % ", ".join(parts)
+				found_head = tr("Into the bed")
+				found_name = tr(str(engine.bed.NAMES[str(e[1])])) + more
+				found_t = 4.5
+				SoundLib.play(self, "impact/soft_medium", -6.0)
+				_save_game()
+			"bed_up":
+				_show_banner(tr("Ash: a %s! Sleep on it and wake up stronger.") % tr(str(e[2])), 3.5)
+				SoundLib.play(self, "reward/accomplished", -6.0)
+				if info:
+					info.high("Best bed", int(e[1]) + 1)
+				_save_game()
+			"den_fed":
+				_show_banner(tr("The den's meat and pool: fed and watered."), 2.5)
+			"slept":
+				_on_slept(e[1])
 			"pick":
 				found_head = tr("Carrying")
 				found_name = tr(str(e[2]))

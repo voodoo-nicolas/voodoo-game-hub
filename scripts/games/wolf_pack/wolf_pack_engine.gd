@@ -14,6 +14,7 @@ const Data = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
 const T = preload("res://scripts/games/wolf_pack/wolf_pack_terrain.gd")
 const Wild = preload("res://scripts/games/wolf_pack/wolf_pack_wild.gd")
 const Places = preload("res://scripts/games/wolf_pack/wolf_pack_places.gd")
+const Bed = preload("res://scripts/games/wolf_pack/wolf_pack_bed.gd")
 
 ## World stretch (owner 2026-12-12: land like Thrust's, 3.5x bigger): every map and mission position is
 ## multiplied by WORLD_K when a world starts; wolves, prey and rivals run SPD_K times faster so a hunt
@@ -203,6 +204,13 @@ var _herd_frame: int = 0
 var order_bear0: int = 0
 var finds: Array = []
 var carcasses: Array = []
+## caches: [{p, meat, age}] meat the wolf buried when full (2026-12-17, the wolf-life audit: real wolves cache
+## what they cannot eat and dig it up days later). Bite at a kill on a full belly buries some; it is eaten like a
+## kill when hungry; it keeps CACHE_DAYS dawns.
+var caches: Array = []
+const CACHE_MAX := 3
+const CACHE_MEAT := 30.0
+const CACHE_DAYS := 3
 var berries: Array = []
 var berries_eaten: int = 0
 var scavenged: int = 0
@@ -430,6 +438,7 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	for fd in map_d.get("finds", []):
 		finds.append({"id": str(fd.id), "kind": str(fd.kind), "name": str(fd.name), "p": terrain.dry_spot(fd.at), "got": false})
 	carcasses.clear()
+	caches.clear()
 	for cc in map_d.get("carcasses", []):
 		carcasses.append({"p": terrain.dry_spot(cc.at), "sp": str(cc.sp), "meat": MEAT})
 	berries.clear()
@@ -530,6 +539,10 @@ func _train(id: String, pts: float, ev: Array) -> void:
 	if l1 > l0:
 		ev.append(["skill", id, l1])
 
+## The Rested bonus from a good sleep (2026-12-17): 0 = none.
+func rested() -> float:
+	return bed.rest_k() if bed != null else 0.0
+
 func is_night() -> bool:
 	return free and clock >= NIGHT_FROM and clock < NIGHT_TO
 
@@ -544,6 +557,8 @@ func _day(delta: float, ev: Array) -> void:
 		day_n += 1
 		ev.append(["dawn", day_n])
 		_restock()
+		if bed != null:
+			bed.dawn()
 		if wild != null:
 			wild.dawn()
 
@@ -704,7 +719,7 @@ func step(delta: float, inp: Dictionary) -> Array:
 	var cold := 1.0
 	if free and terrain != null and float(terrain.snow_at(hero.p)) > 0.5 and (is_night() or weather == "blizzard") and in_cave == "":
 		cold = 2.0
-	hunger = maxf(0.0, hunger - 0.35 * cold * delta * SPD_K / WORLD_K)
+	hunger = maxf(0.0, hunger - 0.35 * cold * delta * SPD_K / WORLD_K * (1.0 - 0.5 * rested()))
 	howled_t = maxf(0.0, howled_t - delta)
 	_gate_t = maxf(0.0, _gate_t - delta)
 	# A fed and watered wolf mends slowly: 1 health every 5 s while hunger (and, in the open land, thirst) is
@@ -728,6 +743,9 @@ func step(delta: float, inp: Dictionary) -> Array:
 	if wild != null:
 		wild.step(delta, ev)
 		_den_rest(delta)
+	if bed != null:
+		bed.step(delta, ev)
+	_caches_step(delta, ev)
 	_spot_check(ev)
 	_scent(delta)
 	_posts(ev)
@@ -745,7 +763,7 @@ func _regen_mult() -> float:
 ## Thirst (owner 2026-12-13: "drinking water for thirst"): it runs down in about eight minutes, faster on a
 ## sprint; standing still in water fills it. A dry wolf gets its energy back at half speed.
 func _thirst(delta: float, ev: Array) -> void:
-	thirst = maxf(0.0, thirst - delta * (0.32 if sprinting else 0.2))
+	thirst = maxf(0.0, thirst - delta * (0.32 if sprinting else 0.2) * (1.0 - 0.5 * rested()))
 	var now: bool = hero.down_t <= 0.0 and terrain != null and terrain.water_at(hero.p) > 0.06 and (hero.v as Vector2).length() < 90.0 and thirst < 99.5
 	if now:
 		thirst = minf(100.0, thirst + 30.0 * delta)
@@ -933,6 +951,7 @@ func _build_places(map_d: Dictionary) -> void:
 ## stick on it); inside, the 3D world lifts the roof off so you see in. {c, r_in, r_out, mouth (angle), mw, kind}.
 const HOLLOW_R := [190.0, 300.0]
 var hollows: Array = []
+var bed = null                     # wolf_pack_bed.gd on the big land: bedding, the den's bed, sleep, the den's food (2026-12-17)
 
 func _build_hollows() -> void:
 	hollows.clear()
@@ -942,6 +961,8 @@ func _build_hollows() -> void:
 	hollows.append({"c": den, "r_in": HOLLOW_R[0], "r_out": HOLLOW_R[1], "mouth": to_lm.angle(), "mw": 1.0, "kind": "den", "id": "den"})
 	var hr := RandomNumberGenerator.new()
 	hr.seed = seed_used * 31 + 5
+	bed = Bed.new()
+	bed.setup(self)
 	for pl in places:
 		# old dens, and the big land's hidden caves (ids cave0, cave1...; the map's own caves, "cave_<id>", have their own rocks)
 		if str(pl.kind) == "oldden" or (str(pl.kind) == "cave" and not str(pl.id).begins_with("cave_")):
@@ -1098,10 +1119,10 @@ func _hero(delta: float, inp: Dictionary, ev: Array) -> void:
 	if hold_id != -1:
 		spd *= 0.15
 	if sprint:
-		h.stam = maxf(0.0, h.stam - SPRINT_COST * delta)
+		h.stam = maxf(0.0, h.stam - SPRINT_COST * (1.0 - 0.5 * rested()) * delta)
 		_train("speed", delta, ev)
 	else:
-		h.stam = minf(h.max_stam, h.stam + STAM_REGEN * _regen_mult() * delta)
+		h.stam = minf(h.max_stam, h.stam + STAM_REGEN * _regen_mult() * (1.0 + rested()) * delta)
 	if mv.length() > 0.05:
 		h.face = mv.normalized()
 	# On ice the paws slide: the speed eases in and out slowly.
@@ -1165,6 +1186,10 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 						ev.append(["fish_miss", fs.p])
 					return
 		var bid := bite_target()
+		if bid == -1 and edge and _bury(ev):
+			return
+		if bid == -1 and edge and bed != null and bed.bite(ev):
+			return
 		if bid == -1 and edge and _eat_berries(ev):
 			return
 		if bid != -1:
@@ -1350,6 +1375,8 @@ func _kill(e: Dictionary, ev: Array) -> void:
 		if target_id == e.id:
 			target_id = -1
 		ev.append(["kill", e.p])
+		if bed != null:
+			bed.on_kill(e.p)
 		ev.append(["snack", e.p])
 		if wild != null:
 			wild.on_kill(e, ev)
@@ -1372,6 +1399,8 @@ func _kill(e: Dictionary, ev: Array) -> void:
 	if target_id == e.id:
 		target_id = -1
 	ev.append(["kill", e.p])
+	if bed != null:
+		bed.on_kill(e.p)
 	ev.append(["fed"])
 	if wild != null:
 		wild.on_kill(e, ev)
@@ -2170,7 +2199,7 @@ func _extras(delta: float, ev: Array) -> void:
 	var now := false
 	if (hero.v as Vector2).length() < 120.0 and hunger < 99.5:
 		for cc in carcasses:
-			if float(cc.meat) > 0.0 and (cc.p as Vector2).distance_to(hero.p) < CARCASS_REACH:
+			if float(cc.meat) > 0.0 and (cc.p as Vector2).distance_to(hero.p) < CARCASS_REACH and not _eat_cache_first():
 				var bite_n: float = minf(float(cc.meat), 9.0 * delta)
 				cc.meat = float(cc.meat) - bite_n
 				hunger = minf(100.0, hunger + bite_n)
@@ -2217,7 +2246,53 @@ func _eat_berries(ev: Array) -> bool:
 
 ## Dawn: the old kills have meat again, the bushes berries, and the open land's dead animals are back with
 ## their herd (another of their kind walks in), so the land never runs empty.
+## Bite on a full belly at a kill with meat: bury some for later. True when it did.
+func _bury(ev: Array) -> bool:
+	if hunger < 99.0 or caches.size() >= CACHE_MAX:
+		return false
+	for cc in carcasses:
+		if float(cc.meat) >= 10.0 and (cc.p as Vector2).distance_to(hero.p) < CARCASS_REACH:
+			var m: float = minf(CACHE_MEAT, float(cc.meat))
+			cc.meat = float(cc.meat) - m
+			var spot: Vector2 = (hero.p as Vector2) + (hero.face as Vector2) * 90.0
+			if terrain != null and terrain.water_at(spot) > 0.1:
+				spot = hero.p
+			caches.append({"p": spot, "meat": m, "age": 0})
+			ev.append(["cache", spot])
+			return true
+	return false
+
+## Hungry at one of the wolf's caches: it digs up and eats from the cache (called in the scavenging step, a cache
+## before a kill). True when it ate from one this step.
+func _eat_cache_first() -> bool:
+	if hunger >= 85.0:
+		return false
+	for c in caches:
+		if (c.p as Vector2).distance_to(hero.p) < CARCASS_REACH and float(c.meat) > 0.0:
+			return true
+	return false
+
+func _caches_step(delta: float, ev: Array) -> void:
+	if caches.is_empty() or (hero.v as Vector2).length() >= 120.0 or hunger >= 85.0:   # dug up when hungry, not straight after
+		return
+	for c in caches:
+		if float(c.meat) > 0.0 and (c.p as Vector2).distance_to(hero.p) < CARCASS_REACH:
+			var b: float = minf(float(c.meat), 9.0 * delta)
+			c.meat = float(c.meat) - b
+			hunger = minf(100.0, hunger + b)
+			if float(c.meat) <= 0.0:
+				ev.append(["cache_gone", c.p])
+			elif not bool(c.get("dug", false)):
+				c["dug"] = true
+				ev.append(["cache_dig", c.p])
+			break
+	caches = caches.filter(func(c): return float(c.meat) > 0.0)
+
 func _restock() -> void:
+	# Caches go off after CACHE_DAYS dawns.
+	for c in caches:
+		c.age = int(c.age) + 1
+	caches = caches.filter(func(c): return int(c.age) < CACHE_DAYS)
 	for pl in places:
 		pl.used = false   # rare plants grow again
 	for cc in carcasses:
@@ -2525,7 +2600,8 @@ func to_dict() -> Dictionary:
 		"berries": berries.map(func(b): return int(b.n)), "berries_eaten": berries_eaten, "scavenged": scavenged,
 		"order_find0": order_find0, "order_berry0": order_berry0, "order_scav0": order_scav0,
 		"east": float(mapd.get("east", 0.0)), "south": float(mapd.get("south", 0.0)), "fog_w": FOG_W, "fog_h": FOG_H,
-		"routes": _routes_save(),
+		"routes": _routes_save(), "bed": bed.to_dict() if bed != null else {},
+		"caches": caches.map(func(c): return {"x": (c.p as Vector2).x, "y": (c.p as Vector2).y, "m": float(c.meat), "a": int(c.age)}),
 		"wild": wild.to_dict() if wild != null else {}, "order_thing0": order_thing0, "order_bear0": order_bear0,
 		"seen": _seen_ids(), "used": _used_ids(), "marker": [marker.x / map_k, marker.y / map_k] if marker.x >= 0.0 else [],
 		"plants_eaten": plants_eaten, "springs_drunk": springs_drunk, "encounters": encounters_met, "secrets": secrets_found}
@@ -2616,6 +2692,12 @@ func from_dict(d: Dictionary) -> void:
 		elif sn.has(pl.id):
 			pl.seen = true
 		pl.used = us.has(pl.id)
+	caches.clear()
+	for c in d.get("caches", []):
+		if c is Dictionary:
+			caches.append({"p": Vector2(float(c.get("x", 0.0)), float(c.get("y", 0.0))), "meat": float(c.get("m", 0.0)), "age": int(c.get("a", 0))})
+	if bed != null and d.get("bed", {}) is Dictionary:
+		bed.from_dict(d.get("bed", {}))
 	var mk: Array = d.get("marker", [])
 	marker = Vector2(float(mk[0]), float(mk[1])) * map_k if mk.size() == 2 else Vector2(-1, -1)
 	plants_eaten = int(d.get("plants_eaten", 0))

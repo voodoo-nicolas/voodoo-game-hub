@@ -157,15 +157,20 @@ void fragment() {
 ## Leaves, grass, flowers: one colour, tinted per plant, swaying more the higher above the root.
 const LEAF_SHADER := """
 shader_type spatial;
-render_mode world_vertex_coords CULL;
+render_mode CULL;
 uniform vec3 tint : source_color;
 uniform float sway = 0.03;
 uniform float base = 0.8;
 void vertex() {
-	float h = max(VERTEX.y - MODEL_MATRIX[3].y - base, 0.0);
-	float ph = TIME * 1.3 + VERTEX.x * 0.35 + VERTEX.z * 0.27;
-	VERTEX.x += sin(ph) * sway * h;
-	VERTEX.z += cos(ph * 0.83 + 1.7) * sway * 0.6 * h;
+	// The sway grows with the height above the plant's own foot (2026-12-17): the foot height comes in
+	// INSTANCE_CUSTOM for a MultiMesh, else from MODEL_MATRIX (a lone prop). The offset is worked out in world space
+	// and turned back into the mesh's space. (The bare-trunk trees the owner saw were level of detail: _keeps_detail.)
+	vec3 wv = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float foot = INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.r : MODEL_MATRIX[3].y;
+	float h = clamp(wv.y - foot - base, 0.0, 14.0);
+	float ph = TIME * 1.3 + wv.x * 0.35 + wv.z * 0.27;
+	vec3 off = vec3(sin(ph) * sway * h, 0.0, cos(ph * 0.83 + 1.7) * sway * 0.6 * h);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * off;
 }
 void fragment() {
 	// Next to the camera a plant thins out (screen-door), so it never hides the wolf.
@@ -241,6 +246,7 @@ const SKIES := {
 const Air = preload("res://scripts/games/wolf_pack/wolf_pack_air.gd")
 const Wild3D = preload("res://scripts/games/wolf_pack/wolf_pack_wild3d.gd")
 const Meet3D = preload("res://scripts/games/wolf_pack/wolf_pack_meet3d.gd")
+const Ravens = preload("res://scripts/games/wolf_pack/wolf_pack_ravens.gd")
 
 var game                       # wolf_pack_game.gd (for the map and settings)
 var cam: Camera3D
@@ -268,6 +274,7 @@ var draws_mud := true          # the game skips its flat mud drawing when the wo
 var air: Node3D                # wolf_pack_air.gd: mist, motes, the scent plume, paw prints
 var look := {}                 # this mission's sky (see SKIES)
 var wild3d: Node3D             # wolf_pack_wild3d.gd: people's places, people, bears, scenery wildlife, weather
+var ravens = null              # wolf_pack_ravens.gd: flocks over carcasses (2026-12-17)
 var meet3d: Node3D             # wolf_pack_meet3d.gd: the encounters' scenes, den hollows (2026-12-16)
 var sky_v := {}                # the sky values last set by the clock (the weather darkens them)
 var _sat := 1.05               # colour strength now (Sense drains it: the nose takes over from the eyes)
@@ -421,6 +428,8 @@ func rebuild() -> void:
 	_stream(true)
 	wild3d.rebuild(t)
 	meet3d.rebuild(t)
+	ravens = Ravens.new()
+	ravens.setup(self)
 	_spawn_foxes(t)
 	air.rebuild(look)
 	var h: Dictionary = game.engine.hero
@@ -1294,6 +1303,7 @@ func _multi(name: String, items: Array, vis: float, shadows: bool, parent: Node3
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
+		mm.use_custom_data = true   # r = the plant's foot height, a = 1 (the leaf shader's sway)
 		mm.mesh = mi[0]
 		mm.instance_count = items.size()
 		for i in items.size():
@@ -1304,8 +1314,11 @@ func _multi(name: String, items: Array, vis: float, shadows: bool, parent: Node3
 			var v: float = items[i][3]
 			var gk := 0.96 + 0.08 * fposmod(v * 7.0, 1.0)
 			mm.set_instance_color(i, Color(v, v * gk * 0.88, v * 0.5) if _warm else Color(v, v * gk, v * 0.94))
+			mm.set_instance_custom_data(i, Color((items[i][0] as Vector3).y, 0.0, 0.0, 1.0))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
+		if _keeps_detail(name):
+			mmi.lod_bias = 16.0
 		mmi.visibility_range_end = vis
 		mmi.visibility_range_end_margin = 6.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED   # fading made the whole forest see-through
@@ -1471,6 +1484,11 @@ func _prop(name: String, p: Vector2, hgt: float, yaw: float, parent: Node3D = nu
 	n.scale = n.scale * k   # keeps the model's own axis turn
 	n.rotate_y(yaw)
 	n.position = to3(p, -0.2)
+	if _keeps_detail(name):
+		for mi in n.find_children("*", "GeometryInstance3D", true, false):
+			(mi as GeometryInstance3D).lod_bias = 16.0
+		if n is GeometryInstance3D:
+			(n as GeometryInstance3D).lod_bias = 16.0
 	(parent if parent != null else land).add_child(n)
 	return n
 
@@ -1491,6 +1509,12 @@ func _meshes(root: Node3D) -> Array:
 					out.append([(ch as MeshInstance3D).mesh, tr])
 				stack.append([ch, tr])
 	return out
+
+## Trees and bushes keep their whole shape (owner 2026-12-17: "some trees have the trunk but the leaves are at the
+## bottom"): Godot's automatic level of detail cut the top tiers off these low-poly crowns a few tens of metres away and
+## left the bare trunk standing. Grass, flowers and rocks still simplify with distance.
+static func _keeps_detail(name: String) -> bool:
+	return name.contains("Tree") or name.begins_with("Willow") or name.begins_with("Bush")
 
 ## A loaded model (kept, not in the tree: a template), with its size worked out once.
 func _scene(name: String) -> Node3D:
@@ -1543,7 +1567,7 @@ func _recolor(model: String, mesh: Mesh) -> void:
 		if not _mats.has(key):
 			var m: Material
 			if leafy:
-				var sm := _shader_mat("leaf_cover" if cover else "leaf", LEAF_SHADER.replace("CULL", ", cull_disabled" if cover else "").replace("NEAR_A", "0.6" if cover else "2.5").replace("NEAR_B", "1.6" if cover else "6.5"))
+				var sm := _shader_mat("leaf_cover" if cover else "leaf", LEAF_SHADER.replace("CULL", "cull_disabled" if cover else "cull_back").replace("NEAR_A", "0.6" if cover else "2.5").replace("NEAR_B", "1.6" if cover else "6.5"))
 				sm.set_shader_parameter("tint", col)
 				sm.set_shader_parameter("sway", 0.1 if cover else 0.028)
 				sm.set_shader_parameter("base", 0.05 if cover else 0.9)
@@ -1735,9 +1759,28 @@ func _sync_animals(delta: float) -> void:
 			b.rotation.x = lerp_angle(b.rotation.x, -0.5, minf(1.0, delta * 14.0))
 	# Herd: elk (bulls Stag, the weak Deer), deer, bison.
 	var seen := {}
+	# Only the animals in sight are made and moved (2026-12-17 frame-rate pass: the big land has ~250 of them and
+	# moving every one each frame took ~20 ms on the owner's PC). One that leaves sight is hidden, its animation still.
+	var hp0: Vector2 = e.hero.p
+	var sight2: float = pow((vis_far + 40.0) / S, 2)
 	for a in e.herd:
 		var id: int = a.id
 		seen[id] = true
+		if (a.p as Vector2).distance_squared_to(hp0) > sight2:
+			if beasts.has(id) and (beasts[id] as Node3D).visible:
+				(beasts[id] as Node3D).visible = false
+				var ap0 = (beasts[id] as Node3D).get_meta("ap") if (beasts[id] as Node3D).has_meta("ap") else null
+				if ap0 is AnimationMixer:
+					(ap0 as AnimationMixer).active = false
+				beasts[id].set_meta("far", true)
+			continue
+		if beasts.has(id) and bool(beasts[id].get_meta("far", false)):
+			beasts[id].set_meta("far", false)
+			var ap1 = (beasts[id] as Node3D).get_meta("ap") if (beasts[id] as Node3D).has_meta("ap") else null
+			if ap1 is AnimationMixer:
+				(ap1 as AnimationMixer).active = true
+			if not a.alive and float(beasts[id].get_meta("dead_t", 0.0)) <= 0.0:
+				beasts[id].set_meta("dead_t", CARCASS_S)   # died out of sight: no carcass pops up later
 		if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken"]:
 			if str(a.sp) in ["sheep", "boar", "chicken"]:
 				beasts[id] = wild3d.make(str(a.sp))   # made here (2026-12-16): no sheep, boar or hen in the library
@@ -2148,7 +2191,23 @@ func _spawn_foxes(t) -> void:
 func _tick_foxes(delta: float) -> void:
 	var e = game.engine
 	var t = e.terrain
+	# Only foxes in sight move (2026-12-17 frame-rate pass: 100 of them all over the big land took ~8 ms a frame);
+	# one out of sight waits where it is, hidden, its animation still.
+	var sight2: float = pow((vis_far + 40.0) / S, 2)
 	for f in foxes:
+		var fn: Node3D = f.n
+		if (f.p as Vector2).distance_squared_to(e.hero.p) > sight2:
+			if fn.visible:
+				fn.visible = false
+				var apf = fn.get_meta("ap") if fn.has_meta("ap") else null
+				if apf is AnimationMixer:
+					(apf as AnimationMixer).active = false
+			continue
+		if not fn.visible:
+			fn.visible = true
+			var apn = fn.get_meta("ap") if fn.has_meta("ap") else null
+			if apn is AnimationMixer:
+				(apn as AnimationMixer).active = true
 		var near := INF
 		var from := Vector2.ZERO
 		var ws: Array = [e.hero]
@@ -2198,6 +2257,8 @@ func tick(delta: float, view: int, zoom: float) -> void:
 	_sync_extras(delta)
 	wild3d.sync(delta)
 	meet3d.sync(delta)
+	if ravens != null:
+		ravens.tick(delta)
 	_camera(delta, view, zoom)
 	air.tick(delta)
 	# Sense: the colours drain (the eyes step back) and the scent in the air is what stands out.

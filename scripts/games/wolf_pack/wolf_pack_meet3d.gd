@@ -56,6 +56,18 @@ const CAST := [
 	[["tusk", 0, 0, 0.4, 1.0]],                                                         # The Melting Bank
 	[["paw_stones", 0, 0, 0.0, 1.0]],                                                   # The Worn Stones
 ]
+## Each encounter's sound while it waits to be met (2026-12-17, owner: "do the encounter sounds"), from the shared sound
+## library: [id, pitch, dB]; "" = a quiet one. Heard in 3D from up to MEET_HEAR m. (The library has no bird or water
+## recordings yet: birds borrow a creature call, the salmon a soft splash.)
+const SOUNDS := [["wolf/snarl_grumble", 0.85, -8.0], ["creature/cute", 0.8, -10.0], ["creature/cute", 0.5, -8.0],
+	["creature/hurt", 1.3, -6.0], ["creature/cute", 1.5, -8.0], ["creature/grunt", 0.7, -4.0], ["wolf/howl_short", 1.35, -6.0],
+	["impact/glass_light", 0.5, -10.0], ["impact/metal_light", 0.7, -10.0], ["impact/wood_heavy", 0.8, -4.0], ["", 1.0, 0.0],
+	["creature/grunt", 1.3, -8.0], ["rpg/creak", 1.0, -8.0], ["rpg/creak", 0.7, -10.0], ["wolf/howl_lone", 0.6, -20.0],
+	["creature/barking", 1.0, -6.0], ["impact/soft_medium", 1.2, -6.0], ["", 1.0, 0.0], ["creature/cute", 0.6, -8.0], ["", 1.0, 0.0],
+	["", 1.0, 0.0], ["impact/wood_light", 1.5, -8.0], ["creature/hurt", 1.6, -10.0], ["creature/cute", 0.9, -6.0],
+	["impact/bell_heavy", 1.2, -14.0], ["", 1.0, 0.0], ["creature/cute", 1.2, -8.0], ["creature/grunt", 1.5, -12.0], ["", 1.0, 0.0],
+	["", 1.0, 0.0]]
+const MEET_HEAR := 60.0
 ## Kinds that walk or fly off once the encounter is met.
 const MOBILE := ["wolf", "wolf_lie", "fawn", "fawn_lie", "raven", "fox", "eagle", "grizzly", "stag", "hare_white", "badger",
 	"husky", "calf", "grouse", "hawk", "cub", "black", "otter", "deer_lie", "moths", "bees", "fish", "snake"]
@@ -72,6 +84,9 @@ func rebuild(_t) -> void:
 	add_child(root)
 	scenes.clear()
 	mounds.clear()
+	bundles.clear()
+	carried = null
+	carried_kind = ""
 	_check_t = 0.0
 
 func sync(delta: float) -> void:
@@ -104,6 +119,9 @@ func sync(delta: float) -> void:
 				mounds.erase(hid)
 	for id in scenes:
 		_tick_scene(scenes[id], delta, hp)
+	_bedding(hp, _check_t >= 0.49)
+	if _check_t >= 0.49 and mounds.has("den"):
+		_den_update(mounds["den"], mounds["den"].h)
 	# Inside a hollow the roof lifts off; its glow is brighter at night.
 	var inside: Dictionary = e.hollow_at(hp)
 	var dark: bool = world.is_dark()
@@ -125,7 +143,15 @@ func _build_scene(pl: Dictionary) -> void:
 		return
 	var node := Node3D.new()
 	root.add_child(node)
-	var sc := {"node": node, "cast": [], "gone": bool(pl.found), "leave_t": 0.0, "id": str(pl.id), "p": pl.p}
+	var sc := {"node": node, "cast": [], "gone": bool(pl.found), "leave_t": 0.0, "id": str(pl.id), "p": pl.p, "n": n, "snd_t": randf_range(1.0, 4.0)}
+	var sp := AudioStreamPlayer3D.new()
+	sp.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+	sp.unit_size = 10.0
+	sp.max_distance = MEET_HEAR
+	sp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	node.add_child(sp)
+	sp.position = world.to3(pl.p, 1.0)
+	sc["snd"] = sp
 	var c: Vector2 = pl.p
 	for ent in CAST[n]:
 		var kind: String = ent[0]
@@ -151,6 +177,7 @@ func _tick_scene(sc: Dictionary, delta: float, hp: Vector2) -> void:
 		if str(pl.id) == str(sc.id):
 			met = bool(pl.found)
 			break
+	_sound(sc, delta, hp, met)
 	if met and not bool(sc.gone):
 		sc.leave_t = float(sc.leave_t) + delta
 		if float(sc.leave_t) > LEAVE_S:
@@ -178,6 +205,48 @@ func _tick_scene(sc: Dictionary, delta: float, hp: Vector2) -> void:
 			a.at = at
 			face = v
 		_pose(b, kind, at, v, face, delta, i, leaving, float(sc.leave_t))
+
+## Now and then the encounter is heard; once met, the animals' leaving is heard once.
+func _sound(sc: Dictionary, delta: float, hp: Vector2, met: bool) -> void:
+	var sp: AudioStreamPlayer3D = sc.get("snd")
+	if sp == null or bool(sc.gone):
+		return
+	var n: int = int(sc.n)
+	if met:
+		if not bool(sc.get("left_snd", false)):
+			sc["left_snd"] = true
+			var any_mobile := false
+			for a in sc.cast:
+				any_mobile = any_mobile or bool(a.mobile)
+			if any_mobile:
+				_play3d(sp, "rpg/cloth" if n in [2, 4, 21, 22] else "impact/footstep_grass", 1.2, -6.0)
+		return
+	sc.snd_t = float(sc.snd_t) - delta
+	if float(sc.snd_t) > 0.0:
+		return
+	sc.snd_t = randf_range(5.0, 10.0)
+	if (sc.p as Vector2).distance_to(hp) * S > MEET_HEAR:
+		return
+	var sd: Array = SOUNDS[n] if n < SOUNDS.size() else ["", 1.0, 0.0]
+	if str(sd[0]) != "":
+		_play3d(sp, str(sd[0]), float(sd[1]) * randf_range(0.94, 1.06), float(sd[2]))
+
+func _play3d(sp: AudioStreamPlayer3D, id: String, pitch: float, db: float) -> void:
+	var SL = load("res://scripts/games/wolf_pack/sound_lib.gd")
+	var st: AudioStream = SL.stream_for(id)
+	if st == null:
+		return
+	# the player's "game" sound volume (Options) applies, as for every other sound
+	var settings = get_node_or_null("/root/Settings")
+	if settings and settings.has_method("group_db"):
+		var extra = settings.group_db("game")
+		if extra == null:
+			return
+		db += float(extra)
+	sp.stream = st
+	sp.pitch_scale = pitch
+	sp.volume_db = db + 6.0
+	sp.play()
 
 func _pose(b: Node3D, kind: String, at: Vector2, v: Vector2, face: Vector2, delta: float, i: int, leaving: bool, lt: float) -> void:
 	match kind:
@@ -467,8 +536,8 @@ func _build_mound(h: Dictionary) -> void:
 	r.seed = hash(str(h.id))
 	match str(h.kind):
 		"den":
-			# a bed of trodden grass in the middle (the den's things lie round it)
-			w3.piece(node, w3._cyl, Vector3(0, 0.1, 0), Vector3(1.6, 0.06, 1.4), w3.mat("9a8a52"))
+			# the bed (by what it holds), the shelf of kept finds, the meat and the pool: _den_fixed / _den_update
+			_den_fixed(node, ri, mouth)
 		"oldden":
 			for k in 7:
 				var a3: float = r.randf() * TAU
@@ -490,4 +559,160 @@ func _build_mound(h: Dictionary) -> void:
 	lt.shadow_enabled = false
 	lt.position = Vector3(0, 1.3, 0)
 	node.add_child(lt)
-	mounds[str(h.id)] = {"node": node, "lid": lid, "light": lt, "k": 1.0}
+	mounds[str(h.id)] = {"node": node, "lid": lid, "light": lt, "k": 1.0, "h": h}
+
+# ---------- the den's bed, shelf, meat and pool; bedding lying in the land (2026-12-17) ----------
+
+var bundles := {}                  # "p<i>" / "t<i>" -> Node3D (bedding near the wolf)
+var carried: Node3D = null         # the bundle in the wolf's mouth
+var carried_kind := ""
+
+## Furnish the home den: food, water, and the parts that change (bed, shelf) built by _den_update.
+func _den_fixed(node: Node3D, ri: float, mouth: float) -> void:
+	var side := Vector2.from_angle(mouth + PI * 0.62) * ri * 0.72
+	# meat: a pile of red cuts and a bone
+	for k in 4:
+		w3.piece(node, w3._sph, Vector3(side.x + (k % 2) * 0.35 - 0.15, 0.14 + 0.08 * (k / 2), side.y + (k / 2) * 0.25), Vector3(0.45, 0.22, 0.32), w3.mat("8a2a22"))
+	w3.piece(node, w3._cyl, Vector3(side.x, 0.2, side.y - 0.3), Vector3(0.06, 0.6, 0.06), w3.mat("ece6d8"), Vector3(PI * 0.5, 0.6, 0))
+	# water: a small pool fed by a drip in the rock
+	var side2 := Vector2.from_angle(mouth - PI * 0.62) * ri * 0.7
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.25, 0.45, 0.6, 0.85)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.metallic = 0.2
+	wm.roughness = 0.05
+	var pool: MeshInstance3D = w3.piece(node, w3._cyl, Vector3(side2.x, 0.09, side2.y), Vector3(1.3, 0.03, 1.0), wm)
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for k in 6:
+		var a := TAU * k / 6.0
+		w3.piece(node, w3._sph, Vector3(side2.x + cos(a) * 0.7, 0.08, side2.y + sin(a) * 0.55), Vector3(0.3, 0.18, 0.26), w3.mat("6e6a62"))
+
+## Rebuild the bed when it gets better, the shelf when a new find is kept.
+func _den_update(m: Dictionary, h: Dictionary) -> void:
+	var e = game.engine
+	var tier: int = e.bed.bed() if e.bed != null else -1
+	if int(m.get("bed_tier", -9)) != tier:
+		m["bed_tier"] = tier
+		if is_instance_valid(m.get("bed_n")):
+			(m.bed_n as Node3D).queue_free()
+		var bn := Node3D.new()
+		(m.node as Node3D).add_child(bn)
+		m["bed_n"] = bn
+		match tier:
+			-1:
+				w3.piece(bn, w3._cyl, Vector3(0, 0.1, 0), Vector3(1.6, 0.06, 1.4), w3.mat("9a8a52"))   # trodden grass
+			_:
+				if tier >= 1:
+					for k in 5:
+						w3.piece(bn, w3._box, Vector3(0, 0.08, 0), Vector3(0.5, 0.06, 2.3), w3.mat("2f4a2a"), Vector3(0, k * 0.63, 0))   # pine boughs under
+				w3.piece(bn, w3._sph, Vector3(0, 0.16, 0), Vector3(1.9, 0.3, 1.6), w3.mat("c8a860"))   # dry grass
+				if tier >= 1:
+					for k in 10:
+						var a := TAU * k / 10.0
+						w3.piece(bn, w3._sph, Vector3(cos(a) * 0.95, 0.22, sin(a) * 0.8), Vector3(0.5, 0.26, 0.42), w3.mat("4f7a3a"))   # moss rim
+				if tier >= 2:
+					w3.piece(bn, w3._sph, Vector3(0, 0.3, 0), Vector3(1.5, 0.16, 1.25), w3.mat("9a9080"))   # fur
+					w3.piece(bn, w3._sph, Vector3(0.3, 0.36, -0.2), Vector3(0.7, 0.1, 0.55), w3.mat("bcb2a0"))
+					for k in 5:
+						w3.piece(bn, w3._sph, Vector3(-0.4 + k * 0.2, 0.4, 0.3 - (k % 2) * 0.25), Vector3(0.18, 0.12, 0.18), w3.mat("f4f0e8"))   # down
+	var kept: Array = e.finds.filter(func(fd): return bool(fd.got))
+	if int(m.get("shelf_n_count", -1)) != kept.size():
+		m["shelf_n_count"] = kept.size()
+		if is_instance_valid(m.get("shelf_n")):
+			(m.shelf_n as Node3D).queue_free()
+		var sh := Node3D.new()
+		(m.node as Node3D).add_child(sh)
+		m["shelf_n"] = sh
+		var ri: float = float(h.r_in) * S
+		var back: float = float(h.mouth) + PI
+		var n: int = mini(kept.size(), 18)
+		for i in n:
+			var a: float = back + (float(i) - (n - 1) * 0.5) * 0.17
+			var at := Vector3(cos(a), 0, sin(a)) * ri * 0.86
+			w3.piece(sh, w3._cyl, at + Vector3(0, 0.12, 0), Vector3(0.42, 0.24, 0.42), w3.mat("7a7468"))   # a flat stone
+			var fm: Node3D = world._find_model(str(kept[kept.size() - 1 - i].kind))
+			if fm == null:
+				continue
+			if fm.get_parent():
+				fm.get_parent().remove_child(fm)
+			if fm.get_child_count() > 0:
+				fm.get_child(0).visible = false   # no Sense glow on the shelf
+			sh.add_child(fm)
+			fm.position = at + Vector3(0, 0.25, 0)
+			fm.scale = Vector3.ONE * 0.7
+			fm.rotation.y = -a + PI * 0.5
+
+## Bedding lying out near the wolf; the bundle in the wolf's mouth.
+func _bedding(hp: Vector2, full: bool) -> void:
+	var b = game.engine.bed
+	if b == null:
+		return
+	if full:
+		_bedding_ground(b, hp)
+	_carried(b)
+
+func _bedding_ground(b, hp: Vector2) -> void:
+	var want := {}
+	var r2: float = pow(45.0 / S, 2)
+	for i in b.patches.size():
+		var pt: Dictionary = b.patches[i]
+		if not bool(pt.taken) and (pt.p as Vector2).distance_squared_to(hp) < r2:
+			want["p%d" % i] = [str(pt.kind), pt.p]
+	for i in b.tufts.size():
+		if (b.tufts[i].p as Vector2).distance_squared_to(hp) < r2:
+			want["t%d_%d_%d" % [i, int(b.tufts[i].p.x), int(b.tufts[i].p.y)]] = ["fur", b.tufts[i].p]
+	for key in bundles.keys():
+		if not want.has(key):
+			(bundles[key] as Node3D).queue_free()
+			bundles.erase(key)
+	for key in want:
+		if not bundles.has(key):
+			var nb: Node3D = _bundle(str(want[key][0]))
+			root.add_child(nb)
+			nb.position = world.to3(want[key][1])
+			nb.rotation.y = float(hash(key) % 628) * 0.01
+			bundles[key] = nb
+
+func _carried(b) -> void:
+	if b.carrying != carried_kind:
+		carried_kind = b.carrying
+		if is_instance_valid(carried):
+			carried.queue_free()
+		carried = null
+		if carried_kind != "":
+			carried = _bundle(carried_kind)
+			carried.scale = Vector3.ONE * 0.55
+			root.add_child(carried)
+	if is_instance_valid(carried):
+		var hi: int = game.engine.pack.size()
+		var hn: Node3D = world.wolves[hi] if hi < world.wolves.size() else null
+		if hn:
+			var f: Vector2 = game.engine.hero.face
+			carried.position = hn.global_position + Vector3(f.x, 0, f.y) * 0.85 * hn.scale.x + Vector3(0, 0.55 * hn.scale.y, 0)
+			carried.visible = hn.visible
+
+## One bundle of bedding as it lies on the ground.
+func _bundle(kind: String) -> Node3D:
+	var n := Node3D.new()
+	match kind:
+		"grass":
+			for k in 7:
+				w3.piece(n, w3._cyl, Vector3(cos(k * 0.9) * 0.15, 0.25, sin(k * 0.9) * 0.15), Vector3(0.04, 0.5, 0.04), w3.mat("d8bc6a"), Vector3(cos(k) * 0.4, 0, sin(k) * 0.4))
+			w3.piece(n, w3._sph, Vector3(0, 0.06, 0), Vector3(0.6, 0.12, 0.5), w3.mat("c8a858"))
+		"moss":
+			w3.piece(n, w3._sph, Vector3(0, 0.08, 0), Vector3(0.7, 0.2, 0.6), w3.mat("4f7a3a"))
+			w3.piece(n, w3._sph, Vector3(0.2, 0.14, -0.1), Vector3(0.35, 0.16, 0.3), w3.mat("6a9a4a"))
+		"boughs":
+			for k in 3:
+				w3.piece(n, w3._box, Vector3(0, 0.06 + k * 0.04, 0), Vector3(0.22, 0.05, 1.1), w3.mat("2f5a2e"), Vector3(0, k * 1.05, 0))
+		"down":
+			w3.piece(n, w3._cyl, Vector3(0, 0.08, 0), Vector3(0.6, 0.12, 0.6), w3.mat("6a5038"))   # the nest
+			for k in 4:
+				w3.piece(n, w3._sph, Vector3(cos(k * 1.6) * 0.12, 0.2, sin(k * 1.6) * 0.12), Vector3(0.16, 0.12, 0.16), w3.mat("f6f2ea"))
+		"fur":
+			for k in 4:
+				w3.piece(n, w3._sph, Vector3(cos(k * 1.7) * 0.15, 0.08, sin(k * 1.7) * 0.15), Vector3(0.3, 0.14, 0.22), w3.mat("8a7a66" if k % 2 == 0 else "a89a84"))
+	for ch in n.get_children():
+		if ch is GeometryInstance3D:
+			(ch as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n

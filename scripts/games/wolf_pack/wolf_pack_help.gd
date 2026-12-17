@@ -53,15 +53,19 @@ const TIPS := [
 	"Ash asks for things for the den: moss, boughs, straw, wool... Walk over one to pick it up, carry it home. A furnished den mends you faster.",
 	"Fog and rain hide you from prey and people. The wind carries your smell: come at prey with the wind in your face (the arrow under the compass).",
 	"Gamepad: left stick moves, right stick turns the camera, A Bite, B or RT Sprint, X Sense, Y Howl, LB Sneak, View the map, Start pause.",
+	"Sleep (💤, R, or D-pad down) at night or when worn out. Out in the open you wake stiff; in a den you wake Rested, and a bed makes it last longer: energy back faster, sprints cheaper, hunger and thirst slower.",
+	"A bed for the home den: Bite by dry grass, moss, pine boughs, the fur a kill leaves or soft down from high places, and carry each bundle inside. Grass bed, then Moss bed, then Fur bed. The home den also has meat and a pool.",
+	"Full and standing at a kill? Bite to bury meat for later. Dig it up when hungry: it keeps three days.",
+	"Ravens circle over carcasses: follow them to meat. Howl at night and a rival pack may answer, telling you where it lives.",
 ]
 const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played",
 	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found",
-	"Missions done", "Skyfang climbed"]
+	"Missions done", "Skyfang climbed", "Nights slept", "Best sleep", "Best bed", "Rival howls heard", "Meat buried"]
 # "Quick missions won" joined this list 2026-12-16: Quick Mission has no Landing line, so its 220 tier points were
 # out of reach; they went to the collectables and dangers below (owner: "adjust them so they add up to 1000").
 const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Quick missions won",
 	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found",
-	"Missions won", "Missions done", "Skyfang climbed"]
+	"Missions won", "Missions done", "Skyfang climbed", "Nights slept", "Best sleep", "Best bed", "Rival howls heard", "Meat buried"]
 # "Missions won" joined NO_TIER_BADGES 2026-12-16 (third round, owner: "adjust the achievement point distribution"): its
 # generic tiers paid 220, 180 of them at 50 and 100 wins of a 25-mission campaign (replays only). Three mission badges
 # (70) and seven place badges (150) took those points; the total stays exactly 1000.
@@ -94,7 +98,9 @@ const ACHIEVEMENTS := [
 	{"id": "ten_missions", "icon": "🌿", "title": "Seasoned", "key": "Missions won", "at": 10, "xp": 20},
 	{"id": "whole_tale", "icon": "📜", "title": "The Whole Tale", "key": "Missions done", "at": 25, "xp": 40},
 	{"id": "pathfinder", "icon": "🗺", "title": "Pathfinder", "key": "Places found", "at": 25, "xp": 15},
-	{"id": "cartographer", "icon": "📍", "title": "Cartographer", "key": "Places found", "at": 150, "xp": 35},
+	{"id": "cartographer", "icon": "📍", "title": "Cartographer", "key": "Places found", "at": 150, "xp": 20},
+	# 2026-12-17 (den beds): 15 from Cartographer.
+	{"id": "fur_bed", "icon": "🌙", "title": "The Softest Den", "key": "Best bed", "at": 3, "xp": 15},
 	{"id": "first_meeting", "icon": "👁", "title": "First Encounter", "key": "Encounters", "at": 1, "xp": 10},
 	{"id": "tale_gatherer", "icon": "📖", "title": "Tale Gatherer", "key": "Encounters", "at": 30, "xp": 30},
 	{"id": "secret_finder", "icon": "🔑", "title": "Secret Finder", "key": "Secrets found", "at": 1, "xp": 10},

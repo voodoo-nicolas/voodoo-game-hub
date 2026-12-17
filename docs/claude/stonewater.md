@@ -377,3 +377,29 @@ by it, not removed).
   stops, mouth lets in), CAST size. Screenshots `world2@0@2@enc<N>`, `@inden`, `@inold`, `@incave`.
 - **Not built**: a den hollow is only a room (no sleeping inside, no pups' corner); encounter animals have no sound;
   migrating herds do not cross rivers on purpose. Not hand-played, not phone-tested.
+
+## Round 5 (2026-12-17): sleep and bedding, den shelf, sounds and music, wolf life, trees, frame rate
+- **Bedding and beds** (`wolf_pack_bed.gd`): grass / moss / boughs / down lie about the land (patches), a kill leaves
+  a fur tuft (240 s). Bite by one to carry it (one at a time), walk into the home den and it goes into the bed.
+  Grass bed (3 grass), Moss bed (+3 moss, 2 boughs), Fur bed (+4 fur, 2 down). The home den feeds and waters.
+- **Sleep** (💤 button, R, D-pad down): only at night or worn out, not near danger. Tiers: open (+35% hp, no bonus),
+  den, Grass, Moss, Fur bed; each wakes "Rested" for longer and stronger (`SLEEP` table): hunger / thirst / sprint
+  cost x (1 - 0.5r), stamina regen x (1 + r). Night passes to dawn. Stats Nights slept / Best sleep / Best bed;
+  badge The Softest Den 15 (Cartographer 35 -> 20; still 1000).
+- **Den in 3D** (`wolf_pack_meet3d.gd`): bed grows by tier, meat pile and pool, a trophy shelf of up to 18 kept
+  finds along the back wall; bundles lie in 3D near the wolf and show in its mouth.
+- **Sound**: each encounter scene has a 3D sound from the library (60 m). Crouching dips the Master bus -6 dB
+  (`wolf_pack_sneak_dip`, removed on exit). Music: fights (chase, hold, duel, bear, dog, aiming hunter, hp loss)
+  play lively for 8 s past the danger; exploring cycles calm classical, lively jazz, calm lo-fi, calm blues, calm
+  ambient, skipping genres the library has no track for (**no blues tracks yet**).
+- **Wolf life** (the audit): ravens (`wolf_pack_ravens.gd`) circle over carcasses with meat within 260 m and land
+  round it when the wolf walks close (a sign to follow); food caches (engine `caches`, Bite on a full belly at a
+  kill buries 30 meat, dug up when hunger < 85, max 3, gone after 3 dawns, saved, a soil mound in 3D); at night a
+  rival pack answers your howl from its side ("Rival howls heard", sound wolf/howl_pack_many).
+- **Trees**: the "leaves at the bottom" trees were Godot's automatic LOD cutting the crown tiers off at mid range;
+  trees / willows / bushes get `lod_bias` 16 (`_keeps_detail`).
+- **Frame rate**: per-frame 3D sync went 22 -> 6 ms on the owner's UHD 600 (herd animals and the 100 foxes out of
+  sight are hidden, not moved, their AnimationPlayers off); `game._process` 27 -> 13 ms. Rendering still dominates
+  (~100 ms a frame on that GPU at Medium): after 20 s under ~22 fps the game says once where Low quality is.
+- Ideas from the audit not built: pups in the den to feed, greeting ceremony, scent rolling, seasons, injuries
+  that limp, dispersal. Not hand-played, not phone-tested.

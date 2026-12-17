@@ -918,6 +918,88 @@ func _init() -> void:
 		mwent = bl._move(mwent, Vector2.from_angle(float(mhh.mouth) + PI) * 300.0, 1.0 / 30.0, true)
 		bl.hero.p = mwent
 	check(not bl.hollow_at(mwent).is_empty(), "hollows: through the mouth the wolf walks in (%d px from the middle)" % int(mwent.distance_to(mhh.c)))
+	# den bed and sleep (2026-12-17): bedding lies about, a Bite picks it up, the den takes it, beds get better,
+	# sleep tiers give bigger bonuses, the den feeds and waters
+	var zbd = bl.bed
+	check(zbd != null, "bed: the big land has one")
+	var zpk := {}
+	for zbpt in zbd.patches:
+		zpk[zbpt.kind] = int(zpk.get(zbpt.kind, 0)) + 1
+	check(int(zpk.get("grass", 0)) >= 40 and int(zpk.get("moss", 0)) >= 30 and int(zpk.get("boughs", 0)) >= 30 and int(zpk.get("down", 0)) >= 8, "bed: bedding lies about the land %s" % str(zpk))
+	var zbev: Array = []
+	var zgp: Dictionary = zbd.patches.filter(func(x): return str(x.kind) == "grass")[0]
+	bl.wild.carrying = ""
+	bl.hero.p = zgp.p
+	check(zbd.bite(zbev) and zbd.carrying == "grass", "bed: a Bite by a bundle picks it up")
+	check(not zbd.bite(zbev), "bed: one in the mouth at a time")
+	var zinside_den: Vector2 = bl.den + Vector2.from_angle(float(bl.hollows[0].mouth)) * 40.0
+	bl.hero.p = zinside_den
+	bl.hero.v = Vector2.ZERO
+	zbd.step(0.1, zbev)
+	check(zbd.carrying == "" and int(zbd.store.grass) == 1, "bed: carried into the den, it goes into the bed")
+	check(zbd.bed() == -1, "bed: one bundle is not a bed yet")
+	for k in ["grass", "grass"]:
+		zbd.carrying = k
+		zbd.step(0.1, zbev)
+	check(zbd.bed() == 0, "bed: three grass make a Grass bed")
+	bl.hunger = 20.0
+	bl.thirst = 20.0
+	zbd.step(5.0, zbev)
+	check(bl.hunger > 45.0 and bl.thirst > 60.0, "den: food and water are plentiful (%d, %d)" % [int(bl.hunger), int(bl.thirst)])
+	zbd.on_kill(bl.hero.p + Vector2(500, 0))
+	bl.hero.p = bl.hero.p + Vector2(500, 0)
+	check(zbd.bite(zbev) and zbd.carrying == "fur", "bed: a kill leaves fur to pull")
+	zbd.carrying = ""
+	for k in ["moss", "moss", "moss", "boughs", "boughs"]:
+		zbd.store[k] = int(zbd.store[k]) + 1
+	check(zbd.bed() == 1, "bed: + moss and boughs = Moss bed")
+	for k in ["fur", "fur", "fur", "fur", "down", "down"]:
+		zbd.store[k] = int(zbd.store[k]) + 1
+	check(zbd.bed() == 2 and zbd.next_need().is_empty(), "bed: + fur and down = Fur bed, the best")
+	# where you sleep decides the bonus
+	var zopen_spot: Vector2 = bl.terrain.dry_spot(bl.den + Vector2(3000, 0))
+	check(zbd.sleep_tier(zopen_spot) == 0 and zbd.sleep_tier(zinside_den) == 4, "sleep: outside 0, the Fur bed 4")
+	var zks: Array = zbd.SLEEP.map(func(x): return float(x.k))
+	check(zks[0] < zks[1] and zks[1] < zks[2] and zks[2] < zks[3] and zks[3] < zks[4], "sleep: each place rests better than the last")
+	bl.hero.p = zinside_den
+	bl.hero.v = Vector2.ZERO
+	bl.clock = 0.8
+	bl.hero.hp = 10.0
+	var zday0: int = bl.day_n
+	var zsr: Dictionary = zbd.sleep(zbev)
+	check(not zsr.is_empty() and int(zsr.tier) == 4 and bl.day_n == zday0 + 1 and not bl.is_night(), "sleep: the night passes on the Fur bed")
+	check(float(bl.hero.hp) >= float(bl.hero.max_hp) - 0.1 and bl.rested() > 0.4, "sleep: wake mended and Rested (%.2f)" % bl.rested())
+	bl.hero.stam = float(bl.hero.max_stam)
+	check(zbd.why_not_sleep() == "awake", "sleep: not tired by day")
+	var zrsv2: Dictionary = JSON.parse_string(JSON.stringify(bl.to_dict()))
+	var zbl5 = E.new()
+	zbl5.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	zbl5.from_dict(zrsv2)
+	check(zbl5.bed.bed() == 2 and zbl5.rested() > 0.4, "bed: the save keeps the bed and the rest")
+	# food caches (2026-12-17): full at a kill, Bite buries meat; hungry later, the wolf digs it up; it goes off
+	var zcc: Dictionary = bl.carcasses[0]
+	zcc.meat = bl.MEAT
+	bl.caches.clear()
+	bl.hero.p = zcc.p
+	bl.hero.v = Vector2.ZERO
+	bl.hunger = 100.0
+	var zcev: Array = []
+	check(bl._bury(zcev) and bl.caches.size() == 1 and float(zcc.meat) < bl.MEAT, "cache: Bite on a full belly at a kill buries meat")
+	bl.hunger = 98.0
+	bl._caches_step(1.0, zcev)
+	check(float(bl.caches[0].meat) == bl.CACHE_MEAT, "cache: not dug up straight after")
+	bl.hunger = 40.0
+	bl.hero.p = bl.caches[0].p
+	bl._caches_step(1.0, zcev)
+	check(bl.hunger > 40.0 and zcev.any(func(x): return x[0] == "cache_dig"), "cache: hungry, the wolf digs it up")
+	var zcsv: Dictionary = JSON.parse_string(JSON.stringify(bl.to_dict()))
+	var zbl6 = E.new()
+	zbl6.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	zbl6.from_dict(zcsv)
+	check(zbl6.caches.size() == 1, "cache: the save keeps it")
+	for k in bl.CACHE_DAYS:
+		bl._restock()
+	check(bl.caches.is_empty(), "cache: it goes off after %d dawns" % bl.CACHE_DAYS)
 	# every encounter has its scene in 3D
 	var M3 = load("res://scripts/games/wolf_pack/wolf_pack_meet3d.gd")
 	var Pl = load("res://scripts/games/wolf_pack/wolf_pack_places.gd")
