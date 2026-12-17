@@ -6,6 +6,9 @@ const FCEngine = preload("res://scripts/games/frog_crossing/frog_crossing_engine
 ## Landing menu style: S11 Sticker Board (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/frog_crossing/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/frog_crossing/home_kit.gd")
+const SoundLib = preload("res://scripts/games/frog_crossing/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"jump": "creature/cute", "hit": "impact/punch_medium", "powerup": "reward/accomplished"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -15,6 +18,8 @@ const UI = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const BEST_PATH := "user://frog_crossing_best.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
+var cloud: Node = null  # CloudSave: the best score follows the account
 const CAR_COLORS := [Color(0.95, 0.3, 0.3), Color(0.3, 0.6, 1), Color(1, 0.8, 0.2), Color(0.8, 0.4, 1), Color(1, 0.55, 0.2)]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
@@ -57,6 +62,10 @@ func _ready() -> void:
 	if data != null:
 		best = int(data.get("best", 0))
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("frog_crossing", BEST_PATH, _cloud_score, _on_cloud_best)
+		add_child(cloud)
 	_play_music()
 	engine.reset()
 	_update_info()
@@ -207,6 +216,8 @@ func _process(delta: float) -> void:
 			if engine.score > best:
 				best = engine.score
 				SaveUtil.write(BEST_PATH, {"best": best})
+				if cloud:
+					cloud.saved()
 			if info:
 				info.add("Games played")
 				info.best("Best score", best)
@@ -503,6 +514,9 @@ func _draw_home_logo(c: Control) -> void:
 	c.draw_circle(f + Vector2(h * 0.04, -h * 0.07), h * 0.03, Color.WHITE)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
@@ -524,3 +538,12 @@ func _help_life() -> bool:
 	engine.lives += 1
 	_sfx("powerup")
 	return true
+
+## [Dec-2026 audit] CloudSave: the copy with the higher best wins.
+func _cloud_score(d: Dictionary) -> int:
+	return int(d.get("best", 0))
+
+func _on_cloud_best() -> void:
+	var data = SaveUtil.read(BEST_PATH)
+	if data != null:
+		best = maxi(best, int(data.get("best", 0)))
