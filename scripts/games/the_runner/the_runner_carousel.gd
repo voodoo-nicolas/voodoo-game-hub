@@ -147,6 +147,11 @@ class Menu extends Base:
 		var land: Control = screens.get("landing")
 		if land == null or play_btn == null:
 			return
+		# [Dec-2026 audit] a phone (portrait) crops the painting's sides, so its painted title read "RUNNE";
+		# there the Hero pushes the painted title off the top and this text title shows instead.
+		var kw0: Control = land.get_node_or_null("Keyword")
+		if kw0 != null:
+			kw0.self_modulate.a = 1.0 if Hero.narrow(s) else 0.0
 		var left := 40.0
 		var colw := clampf(s.x * 0.34, 320.0, 470.0)
 		var kw: Control = land.get_node("Keyword")
@@ -168,6 +173,9 @@ class Menu extends Base:
 		rec.position = Vector2(opt.position.x - rec.size.x - 18.0, opt.position.y)
 		footer.size = Vector2(s.x * 0.5, 30)
 		footer.position = Vector2(left + colw + 30.0, s.y - 40.0)
+		if Hero.narrow(s):   # [Dec-2026 audit] phone: beside the column it ran off the right edge
+			footer.size = Vector2(s.x - 40.0, 30)
+			footer.position = Vector2(20.0, s.y - 38.0)
 		Base.fit(footer, 17, footer.size.x)
 
 ## The Landing's picture: the owner's painting of the Runner (games/the_runner/art/landing.webp), filling
@@ -192,6 +200,10 @@ class Hero extends Control:
 		add_child(shade)
 		_process(0.0)
 
+	## A screen too narrow to show the painted title whole (a phone held upright).
+	static func narrow(s: Vector2) -> bool:
+		return s.x < s.y * 0.8
+
 	func _process(dt: float) -> void:
 		if not is_visible_in_tree():
 			return
@@ -199,6 +211,15 @@ class Hero extends Control:
 		# 6% bigger than the screen, sliding inside that margin
 		var m := size * 0.06
 		var tex := _pic.texture
+		if tex != null and narrow(size):
+			# [Dec-2026 audit] phone: 40% taller than the screen and anchored to the bottom, so the painted
+			# title (top ~38% of the painting) is off screen; the Landing shows its text title instead
+			_pic.stretch_mode = TextureRect.STRETCH_SCALE
+			var ph := size.y * 1.4
+			var pw := ph * float(tex.get_width()) / float(tex.get_height())
+			_pic.size = Vector2(pw, ph)
+			_pic.position = Vector2((size.x - pw) * 0.5 + m.x * 0.5 * sin(_t * 0.07), size.y - ph)
+			return
 		if tex != null and size.y > 0.0 and size.x / size.y > float(tex.get_width()) / float(tex.get_height()):
 			# [Dec-2026 audit] a window wider than the painting (PC hub, ~1540 x 720): COVERED centred it and
 			# cut off the painted title ("THE"); fit the width and keep the top (title) in view instead
