@@ -198,6 +198,17 @@ class Hero extends Control:
 		_t += dt
 		# 6% bigger than the screen, sliding inside that margin
 		var m := size * 0.06
+		var tex := _pic.texture
+		if tex != null and size.y > 0.0 and size.x / size.y > float(tex.get_width()) / float(tex.get_height()):
+			# [Dec-2026 audit] a window wider than the painting (PC hub, ~1540 x 720): COVERED centred it and
+			# cut off the painted title ("THE"); fit the width and keep the top (title) in view instead
+			_pic.stretch_mode = TextureRect.STRETCH_SCALE
+			var w := size.x + m.x
+			var h := w * float(tex.get_height()) / float(tex.get_width())
+			_pic.size = Vector2(w, h)
+			_pic.position = Vector2(-m.x * 0.5 + m.x * 0.5 * sin(_t * 0.07), -m.y * 0.5 * (1.0 + sin(_t * 0.05)))
+			return
+		_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		_pic.size = size + m
 		_pic.position = -m * 0.5 + Vector2(m.x * 0.5 * sin(_t * 0.07), m.y * 0.5 * sin(_t * 0.05))
 
