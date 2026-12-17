@@ -109,7 +109,9 @@ class Menu extends Base:
 		opt.name = "Options"
 		icons.add_child(opt)
 		land.add_child(icons)
-		_build_footer(land)
+		# [Dec-2026 audit] the kit's floating footer (STANDARDS §19b, kit_rollout landing_footer) replaces the
+		# game's own pre-§19b one: _build_footer() is no longer called, `footer` stays null.
+		#_build_footer(land)
 		# COURSE: three nines and the long rounds; a door starts the round.
 		var cs := add_screen("course", "setup", _bd("course"))
 		corner(cs, "←", kit.back_screen)
@@ -233,7 +235,8 @@ class Menu extends Base:
 		course_btn.text = kit.tr(g.COURSE_NAMES[clampi(int(g.course), 0, 4)]).to_upper()
 		var n := int(g.players)
 		players_btn.text = (kit.tr("1 player") if n == 1 else kit.tr("%d players") % n).to_upper()
-		footer_text.text = _footer_line()
+		if footer_text != null:
+			footer_text.text = _footer_line()
 		call_deferred("_layout")
 
 	func on_screen(id: String) -> void:
@@ -278,8 +281,9 @@ class Menu extends Base:
 		fit(players_btn, 30, half - 48.0)
 		icons.position = Vector2(cx, icons_y)
 		icons.size = Vector2(colw, 96)
-		footer.position = Vector2(pad, s.y - foot_h - 8.0)
-		footer.size = Vector2(s.x - pad * 2.0, 44)
+		if footer != null:
+			footer.position = Vector2(pad, s.y - foot_h - 8.0)
+			footer.size = Vector2(s.x - pad * 2.0, 44)
 		if footer_text != null:
 			fit(footer_text, 18, s.x - pad * 2.0 - 60.0)
 		# Two rows of two doors (COURSE, PLAYERS); one row of two (ROUND).
