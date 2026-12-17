@@ -42,3 +42,8 @@ block_escape,puzzle,S10 Bento (kept; also Mines + Arrow Pop),full,art (landing.j
 hangman,word,S4 Monument (kept),full,drawn (neon gallows) + light rays,bone / lime on olive black,title.ttf,n,2026-12-16
 wordle,word,S9 Marquee (new; was old stacked kit Landing; first Marquee in Word),full,drawn (WORDS / VIRAL tiles),green / yellow tiles on night blue,kit,n,2026-12-16
 word_search,word,S6 Stone Slabs (kept),full,drawn (letter grid) over hills,yellow / pink / teal slabs on dusk blue,title.ttf,n,2026-12-16
+crossword,word,S3 Rail (kept),full,drawn (NEON crossing tiles) over bokeh,cyan / gold / white on near-black,title.ttf,n,2026-12-16
+anagrams,word,S16 Brass (kept),full,drawn (tilted letter tiles) + gears,gold / brass / teal,title.ttf,n,2026-12-16
+word_hunt,word,S1 Corner Ghost (new; was old stacked kit Landing; S8 Split tried: no art in portrait),full,drawn (3x3 letter grid with path),cyan / white / gold on deep teal,kit,n,2026-12-16
+word_ladder,word,S10 Bento (kept),full,drawn (CAT-COT-COG-DOG ladder),violet / orange / teal tiles on indigo,title.ttf,n,2026-12-16
+cryptogram,word,S14 Cut-out (new; was old stacked kit Landing),full,drawn (LIPPS / HELLO tiles),deep magenta / paper / black,kit,n,2026-12-16

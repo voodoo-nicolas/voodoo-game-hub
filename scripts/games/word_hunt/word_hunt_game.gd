@@ -5,9 +5,13 @@ extends Control
 
 const WHEngine = preload("res://scripts/games/word_hunt/word_hunt_engine.gd")
 const HomeKit = preload("res://scripts/games/word_hunt/home_kit.gd")
+const MenuStyles = preload("res://scripts/games/word_hunt/menu_styles.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/word_hunt/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"letter_right": "reward/coin_short", "letter_wrong": "ui/wrong"}
 const UI = preload("res://scripts/common/ui.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
@@ -468,6 +472,12 @@ const TITLE_FOR_HOME := preload("res://scripts/games/word_hunt/word_hunt_help.gd
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		# Menu style (docs/MENU_STYLES.md): S1 Corner Ghost (2026-12-16 audit; was the old stacked kit Landing). S8 Split
+		# was tried first: it hides the art in portrait, which left one PLAY row on an empty phone screen.
+		"landing": "ghost",
+		"landing_style": MenuStyles,
+		"title_colors": [Color("29e6ff"), Color("ffffff")],
+		"landing_colors": [Color("061a24"), Color("0d3a4a")],
 		"help": preload("res://scripts/games/word_hunt/word_hunt_help.gd"),
 		"info": info,
 		"accent": HomeKit.CYAN,
@@ -506,6 +516,9 @@ func _play_round() -> void:
 	_start_round()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
