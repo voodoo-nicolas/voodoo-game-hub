@@ -187,7 +187,7 @@
     "hangman": {"version": 23, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hangman.pck", "scene": "res://scenes/games/hangman/hangman.tscn", "updated": "2026-12-16"},
     "checkers": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/checkers.pck", "scene": "res://scenes/games/checkers/checkers.tscn", "updated": "2026-12-03"},
     "reversi": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/reversi.pck", "scene": "res://scenes/games/reversi/reversi.tscn", "updated": "2026-12-15"},
-    "reaction_test": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/reaction_test.pck", "scene": "res://scenes/games/reaction_test/reaction_test.tscn", "updated": "2026-11-23"},
+    "reaction_test": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/reaction_test.pck", "scene": "res://scenes/games/reaction_test/reaction_test.tscn", "updated": "2026-12-17"},
     "lights_out": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/lights_out.pck", "scene": "res://scenes/games/lights_out/lights_out.tscn", "updated": "2026-12-15"},
     "mancala": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/mancala.pck", "scene": "res://scenes/games/mancala/mancala.tscn", "updated": "2026-12-15"},
     "whack_a_mole": {"version": 27, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/whack_a_mole.pck", "scene": "res://scenes/games/whack_a_mole/whack_a_mole.tscn", "updated": "2026-12-17"},
