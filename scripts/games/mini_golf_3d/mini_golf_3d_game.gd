@@ -24,6 +24,9 @@ const Carousel = preload("res://scripts/games/mini_golf_3d/mini_golf_3d_carousel
 const PowerBar = preload("res://scripts/games/mini_golf_3d/mini_golf_3d_power_bar.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/mini_golf_3d/home_kit.gd")
+const SoundLib = preload("res://scripts/games/mini_golf_3d/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"hit": "impact/wood_light", "pickup": "impact/tin_medium", "invalid": "ui/wrong"}
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/mini_golf_3d/mini_golf_3d_help.gd")
@@ -396,7 +399,8 @@ func _on_power(v: float) -> void:
 	_update_hud()
 
 func _on_hit() -> void:
-	world.hit()
+	if world.hit():
+		_sfx("hit")   # [Dec-2026 audit] the putter's click (recorded, as Mini Golf 2D); only when the putt goes
 
 # ---------- pause / save ----------
 
@@ -470,6 +474,9 @@ func _help_mulligan() -> bool:
 # ---------- shared systems (guarded: APK-side) ----------
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
