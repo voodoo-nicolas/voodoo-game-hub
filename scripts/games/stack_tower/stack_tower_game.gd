@@ -109,7 +109,10 @@ func _build_ui() -> void:
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S4 Monument; colours analogous orange/amber/yellow.
-		"landing": "monument",
+		# [Dec-2026 audit] Monument with one row made PLAY a small plain word (over a block on a phone):
+		# now Bento, a big PLAY tile beside the drawn tower (tried Stickers: tower shrank to a corner).
+		# "landing": "monument",
+		"landing": "bento",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/stack_tower/title.ttf",
 		"title_colors": [Color("ff7a2e"), Color("ffb43c"), Color("ffe46a")],

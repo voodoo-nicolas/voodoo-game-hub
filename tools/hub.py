@@ -690,6 +690,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "stack_tower": "no progress to keep: one tower per game; the best score and best streak are GameInfo stats the app already syncs; the saved tower is a quick resume",
     "moon_lander": "no progress to keep: worlds follow one another inside a run (no unlocks); the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
     "maze_muncher": "no progress to keep: endless levels; the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
     "rock_blaster": "no progress to keep: endless waves; the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
