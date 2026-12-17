@@ -19,6 +19,7 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/city_defense/city_defense_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://city_defense_save.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 ## RELOADED mode (owner 2026-12-03): four missions with coins, building and
 ## upgrades, farm fields to a neon city (city_defense_reloaded*.gd).
 const Reloaded = preload("res://scripts/games/city_defense/city_defense_reloaded.gd")
@@ -31,6 +32,7 @@ const BASE := Color("ffae2b")
 const BREAK_TIME := 2.6
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var cloud: Node = null  # CloudSave: RELOADED missions opened + best coins follow the account
 var home  # HomeKit
 var engine
 var started := false
@@ -51,6 +53,12 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = CdEngine.new()
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		# RELOADED reads its progress file fresh each time (Reloaded.progress()), so a pulled copy needs
+		# no reload; the mission result calls saved() (group "cloud_save")
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("city_defense", Reloaded.PROGRESS_PATH, _cloud_score)
+		add_child(cloud)
 	var r := RandomNumberGenerator.new()
 	for i in 60:
 		stars.append([Vector2(r.randf(), r.randf() * 0.8), r.randf_range(0.5, 1.5)])
@@ -428,3 +436,13 @@ func _start_reloaded(i: int) -> void:
 
 func _exit_tree() -> void:
 	IntroFilm.note_exit(get_tree(), "city_defense")
+
+
+## [Dec-2026 audit] CloudSave: more missions opened wins, then more best coins.
+func _cloud_score(d: Dictionary) -> int:
+	var total := 0
+	var best = d.get("best", [])
+	if best is Array:
+		for b in best:
+			total += int(b)
+	return int(d.get("unlocked", 1)) * 100000 + mini(total, 99999)

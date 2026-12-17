@@ -485,6 +485,9 @@ func _mission_won(bonus: int) -> void:
 		best_new = true
 	p.unlocked = maxi(int(p.unlocked), mini(m + 2, RlEngine.MISSIONS.size()))
 	_save_progress(p)
+	var cs := get_tree().get_first_node_in_group("cloud_save")  # [Dec-2026 audit] push the new progress
+	if cs != null and cs.has_method("saved"):
+		cs.saved()
 	if info:
 		info.add("Missions cleared (Reloaded)")
 		info.high("Best mission (Reloaded)", m + 1)
