@@ -39,6 +39,7 @@ const LANDING_ART := "res://games/red_mist/landing.jpg"
 const SAVE_PATH := "user://red_mist_save.json"
 const PROGRESS_PATH := "user://red_mist_progress.json"
 const PREFS_PATH := "user://red_mist_prefs.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 
 const ZOOM_MIN := 1.0
 const ZOOM_SCOPE := 1.6       # at or above this the view is through the scope
@@ -75,6 +76,7 @@ var level := 1
 var playing := false
 var result_shown := false
 var progress: Dictionary = {"reached": 0, "stars": {}, "daily": {}, "cash": 0, "kit": {}}
+var cloud: Node = null  # CloudSave: contracts reached and stars follow the account
 var prefs: Dictionary = {"level": 1, "effect": 0, "reticle": 0, "left": false, "bulletcam": 0, "invy": 0}
 var briefing := false               # the briefing card is up: the contract waits
 var brief_panel: Control
@@ -182,6 +184,10 @@ func _ready() -> void:
 	_build_ui()
 	_build_world()
 	_frame_landing()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("red_mist", PROGRESS_PATH, _cloud_score, _load_progress)
+		add_child(cloud)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -371,7 +377,8 @@ func _build_ui() -> void:
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema; colours: blood red + dusk amber on the live valley.
-		"landing": "cinema",
+		#"landing": "cinema",  # [Dec-2026 audit] cinema = 12 text rows, and Archery Clash 2D uses it too
+		"landing": "brass",  # brass = the cartridge on the key art; utilities as icons
 		"landing_style": MenuStyles,
 		"title_font": "res://games/red_mist/title.ttf",
 		"hide_title": ResourceLoader.exists(LANDING_ART),  # the key art shows "RED MIST" itself
@@ -407,6 +414,7 @@ func _build_ui() -> void:
 		],
 		"board": "Best score",
 		"board_note": "Your best score in one contract, daily contract or survival run.",
+		"records": true,  # [Dec-2026 audit] STANDARDS §3: one 🏆 RECORDS (was 3 rows: 12 rows on the Landing)
 	})
 	add_child(home)
 	if info:
@@ -2312,6 +2320,10 @@ func _begin() -> void:
 	_apply_camera()
 	if info and info.has_method("start_clock"):
 		info.start_clock()
+	# [Dec-2026 audit] STANDARDS §6b: failed tries count per contract (result("loss") adds one),
+	# so the big show comes only after many tries of the same contract.
+	if info and info.has_method("level_start") and engine.mode == "contract" and not tutorial:
+		info.level_start("%d_%d" % [engine.level, engine.contract])
 	if tutorial:
 		_coach_show(0)
 	else:
@@ -2968,6 +2980,18 @@ func _load_progress() -> void:
 
 func _save_progress() -> void:
 	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+
+## [Dec-2026 audit] CloudSave: the copy with more contracts reached wins, then more stars
+## (30 contracts x 3 stars < 100). A pulled copy is re-read by _load_progress.
+func _cloud_score(d: Dictionary) -> int:
+	var total := 0
+	var st = d.get("stars", {})
+	if st is Dictionary:
+		for k in st:
+			total += int(st[k])
+	return int(d.get("reached", 0)) * 100 + total
 
 
 # ---------- tutorial (the intro level) ----------
