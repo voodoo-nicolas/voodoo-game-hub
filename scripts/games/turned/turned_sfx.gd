@@ -6,6 +6,11 @@ extends RefCounted
 ## step, door, whoosh, death.
 
 const RATE := 22050
+## [Dec-2026 audit] Plain effects play recorded takes from the shared sound library (media/common/sfx,
+## via sound_lib.gd); the story sounds (heartbeat, pulse, breath, burn, death, whoosh, tick) stay
+## synthesized until the game's own audio plan. The synth is also the fallback if a take is missing.
+const SoundLib = preload("res://scripts/games/turned/sound_lib.gd")
+const RECORDED := {"door": "rpg/door_open", "step": "impact/footstep_wood", "pickup": "rpg/handle_small_leather", "unlock": "rpg/metal_latch", "bark": "creature/barking"}
 
 static var _streams := {}
 
@@ -20,7 +25,9 @@ static func stream(name: String) -> AudioStreamWAV:
 static func play(host: Node, name: String, db: float = 0.0, pitch: float = 1.0) -> void:
 	if host == null or not host.is_inside_tree():
 		return
-	var s := stream(name)
+	var s: AudioStream = SoundLib.stream_for(RECORDED[name]) if RECORDED.has(name) else null
+	if s == null:
+		s = stream(name)
 	var sfx := host.get_node_or_null("/root/Sfx")
 	if sfx != null and sfx.has_method("play_stream"):
 		sfx.play_stream(s, db, pitch, "game")
