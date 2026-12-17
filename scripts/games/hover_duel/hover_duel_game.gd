@@ -228,7 +228,10 @@ func _build_ui() -> void:
 	modes.append({"text": "👥 2 Players", "sub": "One phone held sideways, one half each", "multi": true, "action": _new_duo})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S3 Rail List; colours: sky blue vs signal red.
-		"landing": "monument",
+		#"landing": "monument",
+		# [Dec-2026 audit] Monument's 8 rows ran off a 720-high PC window (Multiplayer cut, Quick Duel over the
+		# icons); Holo fits phone and PC and no other Action game uses it (Pool has Rail).
+		"landing": "holo",
 		"landing_style": MenuStyles,
 		"title_colors": [Color("4ab0ff"), Color("ff5a3a")],
 		"landing_colors": [Color("071018"), Color("16301c")],
