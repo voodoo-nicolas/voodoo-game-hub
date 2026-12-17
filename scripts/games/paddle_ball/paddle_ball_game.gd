@@ -6,6 +6,9 @@ const PBEngine = preload("res://scripts/games/paddle_ball/paddle_ball_engine.gd"
 ## Landing menu style: S7 Diegetic Cinema (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/paddle_ball/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/paddle_ball/home_kit.gd")
+const SoundLib = preload("res://scripts/games/paddle_ball/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"hit": "impact/plate_light", "pickup": "reward/coin_short", "buzzer": "ui/wrong", "powerup": "reward/powerup"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -210,7 +213,10 @@ const TITLE_FOR_HOME := preload("res://scripts/games/paddle_ball/paddle_ball_hel
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema; colours complementary cyan/coral.
-		"landing": "cinema",
+		# [Dec-2026 audit] now Marquee: Snake (same category) also used Cinema, and on a PC window the
+		# Cinema title ran into the drawn court.
+		# "landing": "cinema",
+		"landing": "marquee",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/paddle_ball/title.ttf",
 		"title_colors": [Color("3ee0ff"), Color("ff6a4d")],
@@ -257,6 +263,9 @@ func _start_level(level: int) -> void:
 	_start()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
