@@ -122,15 +122,22 @@ class Menu extends Base:
 		kw.position = Vector2(24.0, 40.0 + 104.0)
 		kw.size = Vector2(s.x - 48.0, kh * 1.3)
 		Base.fit(kw, int(kh), kw.size.x)
-		var y0 := s.y * 0.58
+		# [Dec-2026 audit] a wide window (PC hub, ~1540 x 720): the 🏆 ⚙ row fell under the bottom edge;
+		# there the block sits higher and 🏆 ⚙ go beside LAUNCH. Portrait unchanged.
+		var wide := s.x > s.y * 1.2
+		var y0 := s.y * (0.46 if wide else 0.58)
 		play_btn.size = Vector2(colw, 132)
 		play_btn.position = Vector2(cx, y0)
 		var l: Control = land.get_node("Launch")
 		l.size = Vector2(colw * 0.7, 96)
 		l.position = Vector2(cx + colw * 0.15, y0 + 150)
-		var iy := maxf(y0 + 150 + 96 + 30.0, s.y - 150)
-		land.get_node("Records").position = Vector2(s.x / 2.0 - 96 - 12, iy)
-		land.get_node("Options").position = Vector2(s.x / 2.0 + 12, iy)
+		if wide:
+			land.get_node("Records").position = Vector2(l.position.x + l.size.x + 24.0, l.position.y)
+			land.get_node("Options").position = Vector2(l.position.x + l.size.x + 24.0 + 108.0, l.position.y)
+		else:
+			var iy := maxf(y0 + 150 + 96 + 30.0, s.y - 150)
+			land.get_node("Records").position = Vector2(s.x / 2.0 - 96 - 12, iy)
+			land.get_node("Options").position = Vector2(s.x / 2.0 + 12, iy)
 
 
 ## Every menu picture, drawn in code. kind: ship (thread), hero_landing, hero_launch, p1..p3 (doors).
