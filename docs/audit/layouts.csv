@@ -77,3 +77,4 @@ maze_muncher,arcade,Marquee (kept; tried Diamond: logo clipped on PC; Brass: log
 moon_lander,arcade,Monument (kept),full,drawn neon lander + ridge,white / amber / violet,own stencil title,n,2026-12-17
 stack_tower,arcade,Bento (was Monument: one-row PLAY too small),full,drawn neon tower on sunburst,orange / amber / blue,own heavy title,n,2026-12-17
 sky_hop,arcade,Ring (kept; waits on the shared Ring fix),full,drawn night sky + hills,sky blue / mint / navy,own bubbly title,n,2026-12-17
+air_hockey,arcade,own carousel Landing (kept),full,3D arcade hall + table,green PLAY / cyan / pink,own neon title,y,2026-12-17
