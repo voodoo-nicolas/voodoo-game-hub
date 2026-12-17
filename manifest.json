@@ -225,7 +225,7 @@
     "brick_breaker": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/brick_breaker.pck", "scene": "res://scenes/games/brick_breaker/brick_breaker.tscn", "updated": "2026-12-17"},
     "bird_hop": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/bird_hop.pck", "scene": "res://scenes/games/bird_hop/bird_hop.tscn", "updated": "2026-12-17"},
     "alien_attack": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/alien_attack.pck", "scene": "res://scenes/games/alien_attack/alien_attack.tscn", "updated": "2026-12-17"},
-    "frog_crossing": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/frog_crossing.pck", "scene": "res://scenes/games/frog_crossing/frog_crossing.tscn", "updated": "2026-11-23"},
+    "frog_crossing": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/frog_crossing.pck", "scene": "res://scenes/games/frog_crossing/frog_crossing.tscn", "updated": "2026-12-17"},
     "gem_match": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/gem_match.pck", "scene": "res://scenes/games/gem_match/gem_match.tscn", "updated": "2026-11-23"},
     "yacht": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/yacht.pck", "scene": "res://scenes/games/yacht/yacht.tscn", "updated": "2026-11-23"},
     "farkle": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/farkle.pck", "scene": "res://scenes/games/farkle/farkle.tscn", "updated": "2026-11-23"},
