@@ -7,6 +7,9 @@ extends Control
 const MenuStyles = preload("res://scripts/games/snake/menu_styles.gd")
 const SnakeEngine = preload("res://scripts/games/snake/snake_engine.gd")
 const HomeKit = preload("res://scripts/games/snake/home_kit.gd")
+const SoundLib = preload("res://scripts/games/snake/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"hit": "scifi/impact_metal_2", "pickup": "reward/coin_short", "powerup": "reward/powerup"}
 ## The Landing background (the owner's picture, see media/CREDITS.json).
 const ART := "res://games/snake/landing_bg.jpg"
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -342,6 +345,9 @@ func _total_score() -> int:
 
 ## Plays a sound from the app's library (silent on apps from before v0.23).
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
