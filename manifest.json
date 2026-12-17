@@ -198,7 +198,7 @@
     "minesweeper": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/minesweeper.pck", "scene": "res://scenes/games/minesweeper/minesweeper.tscn", "updated": "2026-12-14"},
     "wordle": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/wordle.pck", "scene": "res://scenes/games/wordle/wordle.tscn", "updated": "2026-12-16"},
     "fifteen_puzzle": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/fifteen_puzzle.pck", "scene": "res://scenes/games/fifteen_puzzle/fifteen_puzzle.tscn", "updated": "2026-12-15"},
-    "blackjack": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/blackjack.pck", "scene": "res://scenes/games/blackjack/blackjack.tscn", "updated": "2026-12-02"},
+    "blackjack": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/blackjack.pck", "scene": "res://scenes/games/blackjack/blackjack.tscn", "updated": "2026-12-17"},
     "sea_battle": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sea_battle.pck", "scene": "res://scenes/games/sea_battle/sea_battle.tscn", "updated": "2026-12-15"},
     "backgammon": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/backgammon.pck", "scene": "res://scenes/games/backgammon/backgammon.tscn", "updated": "2026-12-15"},
     "morris": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/morris.pck", "scene": "res://scenes/games/morris/morris.tscn", "updated": "2026-12-15"},
