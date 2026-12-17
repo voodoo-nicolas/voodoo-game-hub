@@ -7,6 +7,10 @@ extends Control
 const WCEngine = preload("res://scripts/games/word_chain/word_chain_engine.gd")
 const HELP = preload("res://scripts/games/word_chain/word_chain_help.gd")
 const HomeKit = preload("res://scripts/games/word_chain/home_kit.gd")
+const MenuStyles = preload("res://scripts/games/word_chain/menu_styles.gd")
+const SoundLib = preload("res://scripts/games/word_chain/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"buzzer": "ui/error_buzzer", "back": "ui/select", "place": "reward/coin_short", "invalid": "ui/wrong", "letter_wrong": "ui/wrong", "slide": "impact/wood_light", "powerup": "reward/powerup"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -186,6 +190,12 @@ func _build_ui() -> void:
 			"row": "lvl", "action": _new_game.bind("cpu", i)})
 	modes.append({"text": "👥 2 Players", "sub": "One phone", "multi": true, "action": _new_game.bind("two", 1)})
 	home = HomeKit.new({
+		# Menu style (docs/MENU_STYLES.md): S18 Diamond Tree (Dec-2026 audit; was the old stacked kit Landing). S12 Crest
+		# was tried first: it draws the art faint behind the rows, and four rows came out tiny on a phone.
+		"landing": "diamond",
+		"landing_style": MenuStyles,
+		"title_colors": [Color("c8ff4a"), Color("29e6ff")],
+		"landing_colors": [Color("0a140c"), Color("1d3320")],
 		"help": HELP,
 		"info": info,
 		"accent": HomeKit.LIME,
@@ -451,11 +461,12 @@ func _go_home() -> void:
 	home.go_home()
 
 func _draw_home_logo(c: Control) -> void:
-	var k := minf(c.size.y * 0.5, 56.0)
+	# the chain is 8.1 k wide (11 letters x 0.62 + 3 x 0.2 pad + 2 x 0.35 links): fit the width too, and centre it
+	var k := minf(minf(c.size.y * 0.5, c.size.x / 8.6), 56.0)
 	var mid := c.size / 2.0
 	var words := ["CAT", "TIGER", "RAT"]
 	var lens := [3, 5, 3]
-	var x := mid.x - k * 3.1
+	var x := mid.x - k * 4.05
 	for i in 3:
 		var w: float = k * 0.62 * lens[i] + k * 0.2
 		HomeKit.glow_rect(c, Rect2(Vector2(x, mid.y - k * 0.4), Vector2(w, k * 0.8)), HomeKit.LIME if i != 1 else HomeKit.CYAN, 2.5, 0.12)
@@ -487,6 +498,9 @@ func _load_saved_game() -> void:
 	_begin_play()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

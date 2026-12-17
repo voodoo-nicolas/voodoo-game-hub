@@ -690,6 +690,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "word_chain": "single games vs the computer or a friend, three open levels, no unlocks; only the game in progress is saved (Resume); wins and longest chain are kit stats (synced)",
     "air_hockey": "single matches to 7, no levels or unlocks; only stats (synced by the kit)",
     "alien_attack": "endless waves, no levels or unlocks; best score is a kit stat (synced)",
     "anagrams": "10-word rounds, no levels or unlocks; best score is a kit stat (synced)",
