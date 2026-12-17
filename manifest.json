@@ -310,7 +310,7 @@
     "ancient_assassins": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/ancient_assassins.pck", "scene": "res://scenes/games/ancient_assassins/ancient_assassins.tscn", "updated": "2026-12-17"},
     "sniper_hold": {"version": 4, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sniper_hold.pck", "scene": "res://scenes/games/sniper_hold/sniper_hold.tscn", "updated": "2026-11-24"},
     "red_mist": {"version": 9, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/red_mist.pck", "scene": "res://scenes/games/red_mist/red_mist.tscn", "updated": "2026-12-17"},
-    "truco": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/truco.pck", "scene": "res://scenes/games/truco/truco.tscn"},
+    "truco": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/truco.pck", "scene": "res://scenes/games/truco/truco.tscn", "updated": "2026-12-17"},
     "el_9": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/el_9.pck", "scene": "res://scenes/games/el_9/el_9.tscn"},
     "chinchon": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/chinchon.pck", "scene": "res://scenes/games/chinchon/chinchon.tscn"},
     "arrow_cube": {"version": 7, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/arrow_cube.pck", "scene": "res://scenes/games/arrow_cube/arrow_cube.tscn", "updated": "2026-12-13"},
