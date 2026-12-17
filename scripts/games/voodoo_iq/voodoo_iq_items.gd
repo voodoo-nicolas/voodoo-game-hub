@@ -1166,7 +1166,11 @@ static func _cubenet(v: ItemView, d: Dictionary) -> void:
 	if corner:
 		_prompt(v, T.t("q_cubenet_corner"))
 	else:
-		v.add_child(_sym_row([T.t("q_cubenet_opp"), int(d.get("mark", 0)), "?"], 30))
+		# Dec-2026 audit: the question sat on one unwrapped row and ran off narrow phones; it is
+		# now a wrapping prompt, with the marked face shown below it.
+		#v.add_child(_sym_row([T.t("q_cubenet_opp"), int(d.get("mark", 0)), "?"], 30))
+		_prompt(v, T.t("q_cubenet_opp"))
+		v.add_child(_sym_row([int(d.get("mark", 0))], 30))
 	var rows := 0
 	var cols := 0
 	for c in net:

@@ -55,7 +55,7 @@
 
     "gt_cubenet": "Fold the net",
     "ins_cubenet": "Imagine folding the flat shape into a cube. Faces that are opposite never touch; three faces that meet at a corner all touch each other.",
-    "q_cubenet_opp": "Fold it into a cube. Opposite",
+    "q_cubenet_opp": "Fold the net into a cube. Which face ends up opposite this one?",
     "q_cubenet_corner": "Fold it into a cube. Which three faces meet at one corner?",
 
     "gt_gears": "Gears and belts",
@@ -78,7 +78,7 @@
     "q_count_rect": "How many rectangles are there? Squares count too.",
 
     "gt_cubecount": "Count the cubes",
-    "ins_cubecount": "No cube floats: each one sits on the floor or on another cube, so some are hidden underneath.",
+    "ins_cubecount": "How many cubes are there in total? No cube floats: each one sits on the floor or on another cube, so some are hidden underneath.",
     "q_cubecount": "How many cubes are there?",
     "q_cubefill": "How many more cubes would make a full block as tall as the tallest column?",
     "q_cubecount_sub": "No cube floats.",
@@ -380,7 +380,7 @@
 
     "gt_cubenet": "Armar el cubo",
     "ins_cubenet": "Imaginá que doblás la figura plana hasta formar un cubo. Las caras opuestas nunca se tocan; tres caras que se juntan en una esquina se tocan entre sí.",
-    "q_cubenet_opp": "Armá el cubo. Opuesta a",
+    "q_cubenet_opp": "Doblá la figura hasta formar un cubo. ¿Qué cara queda opuesta a esta?",
     "q_cubenet_corner": "Armá el cubo. ¿Qué tres caras se juntan en una esquina?",
 
     "gt_gears": "Engranajes y correas",
@@ -403,7 +403,7 @@
     "q_count_rect": "¿Cuántos rectángulos hay? Los cuadrados también cuentan.",
 
     "gt_cubecount": "Contar cubos",
-    "ins_cubecount": "Ningún cubo flota: cada uno está en el piso o sobre otro cubo, así que algunos quedan escondidos abajo.",
+    "ins_cubecount": "¿Cuántos cubos hay en total? Ningún cubo flota: cada uno está en el piso o sobre otro cubo, así que algunos quedan escondidos abajo.",
     "q_cubecount": "¿Cuántos cubos hay?",
     "q_cubefill": "¿Cuántos cubos más hacen falta para un bloque completo tan alto como la columna más alta?",
     "q_cubecount_sub": "Ningún cubo flota.",

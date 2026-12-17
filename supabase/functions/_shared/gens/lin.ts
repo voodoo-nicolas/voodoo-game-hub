@@ -8,6 +8,11 @@ import { ANALOGY_WHY } from "./analogy_why.ts";
 const CATS_: Record<string, { g: string; en: string[]; es: string[] }> = CATS;
 const TRICKS_: any[] = TRICKS;
 const ANA_: Record<string, Record<number, string[]>> = ANA;
+/** Other common words the same letters spell (Dec-2026 audit): accepted too, never marked wrong. */
+const ANA_ALSO: Record<string, Record<string, string[]>> = {
+  en: { river: ["viler"], brush: ["shrub"], kitchen: ["thicken"] },
+  es: { silla: ["lilas"], madera: ["armada"] },
+};
 // Two d10 analogies were ambiguous (players' audit, 2026-10-27): "sonnet : 14" never said lines (a haiku's
 // famous 17 is syllables) and "hydrogen : 1" fits atomic number AND mass (carbon: 6 or 12). data.ts is
 // extracted from the prototype and never hand-edited, so the clarified wording is applied here, by index.
@@ -74,7 +79,7 @@ defGen({
     let sc: string[];
     do { sc = r.shuffle(word.split("")); } while (sc.join("") === word);
     const sig = (w: string) => w.split("").sort().join("");
-    const valid = [...new Set(Object.values(ANA_[lang]).flat().filter((w) => sig(w) === sig(word)))];
+    const valid = [...new Set([...Object.values(ANA_[lang]).flat().filter((w) => sig(w) === sig(word)), ...(ANA_ALSO[lang][word] || [])])];
     const why = say(lang, `The letters ${sc.join(" ").toUpperCase()} spell ${word.toUpperCase()}${valid.length > 1 ? ` (${valid.filter((w) => w !== word).join(", ").toUpperCase()} also counts)` : ""}.`, `Las letras ${sc.join(" ").toUpperCase()} forman ${word.toUpperCase()}${valid.length > 1 ? ` (${valid.filter((w) => w !== word).join(", ").toUpperCase()} también vale)` : ""}.`);
     return mkItem(this, d, { lang, display: { letters: sc }, key: { t: "any", v: valid }, meta: { word }, why });
   },

@@ -305,7 +305,7 @@ defGen({
       const opts = r.chance(.5) ? [a, b] : [b, a];
       const big = opts[0].p * opts[1].q > opts[1].p * opts[0].q ? 0 : 1;
       // fractions and percentages shown as decimals; a decimal is already one
-      const asDec = (o: Num) => (/[/%]/.test(o.s) ? `${o.s} ≈ ${dot(Math.round(o.p / o.q * 1000) / 1000, ctx.lang)}` : o.s);
+      const asDec = (o: Num) => { const v = Math.round(o.p / o.q * 1000) / 1000; return /[/%]/.test(o.s) ? `${o.s} ${Math.abs(v - o.p / o.q) < 1e-12 ? "=" : "≈"} ${dot(v, ctx.lang)}` : o.s; };
       const why = say(ctx.lang, `As decimals: ${asDec(opts[0])} and ${asDec(opts[1])}, so ${opts[big].s} is bigger.`,
         `En decimales: ${asDec(opts[0])} y ${asDec(opts[1])}, así que ${opts[big].s} es mayor.`);
       return mkItem(this, d, { display: { options: opts.map((o) => o.s) }, key: { t: "idx", v: big }, why });
@@ -366,8 +366,8 @@ export const DICE_Q: ((r: Rng) => DiceQ)[] = [
   () => ({ dice: 2, coins: 0, f: (o) => o[0] === o[1], en: "You roll two dice. What is the chance both show the same number?", es: "Tirás dos dados. ¿Qué probabilidad hay de que salga el mismo número en los dos?" }),
   (r) => { const s = r.int(3, 11); return { dice: 2, coins: 0, f: (o) => o[0] + o[1] === s, en: `You roll two dice. What is the chance the total is ${s}?`, es: `Tirás dos dados. ¿Qué probabilidad hay de que sumen ${s}?` }; },
   (r) => { const s = r.int(8, 11); return { dice: 2, coins: 0, f: (o) => o[0] + o[1] >= s, en: `You roll two dice. What is the chance the total is ${s} or more?`, es: `Tirás dos dados. ¿Qué probabilidad hay de que sumen ${s} o más?` }; },
-  () => ({ dice: 0, coins: 2, f: (o) => o[0] + o[1] >= 1, en: "You flip two coins. What is the chance of at least one heads?", es: "Tirás dos monedas. ¿Qué probabilidad hay de que salga al menos una cara?" }),
-  (r) => { const k = r.int(1, 2); return { dice: 0, coins: 3, f: (o) => o[0] + o[1] + o[2] === k, en: `You flip three coins. What is the chance of exactly ${k} heads?`, es: `Tirás tres monedas. ¿Qué probabilidad hay de que salgan exactamente ${k} ${k === 1 ? "cara" : "caras"}?` }; },
+  () => ({ dice: 0, coins: 2, f: (o) => o[0] + o[1] >= 1, en: "You flip two coins. What is the chance at least one lands heads?", es: "Tirás dos monedas. ¿Qué probabilidad hay de que salga al menos una cara?" }),
+  (r) => { const k = r.int(1, 2); return { dice: 0, coins: 3, f: (o) => o[0] + o[1] + o[2] === k, en: `You flip three coins. What is the chance of exactly ${k} ${k === 1 ? "head" : "heads"}?`, es: `Tirás tres monedas. ¿Qué probabilidad hay de que ${k === 1 ? "salga" : "salgan"} exactamente ${k} ${k === 1 ? "cara" : "caras"}?` }; },
   () => ({ dice: 2, coins: 0, f: (o) => o[0] === 6 || o[1] === 6, en: "You roll two dice. What is the chance of at least one six?", es: "Tirás dos dados. ¿Qué probabilidad hay de sacar al menos un seis?" }),
   () => ({ dice: 2, coins: 0, f: (o) => (o[0] * o[1]) % 2 === 0, en: "You roll two dice and multiply them. What is the chance the result is even?", es: "Tirás dos dados y multiplicás los números. ¿Qué probabilidad hay de que el resultado sea par?" }),
   () => ({ dice: 3, coins: 0, f: (o) => new Set(o).size === 3, en: "You roll three dice. What is the chance all three numbers are different?", es: "Tirás tres dados. ¿Qué probabilidad hay de que salgan tres números distintos?" }),
@@ -387,8 +387,9 @@ defGen({
     const { options, ansIdx } = withAnswer(r, ans, wrong);
     const what = Q.dice && Q.coins ? ["", ""] : Q.dice ? [`${Q.dice === 1 ? "a die" : `${Q.dice} dice`}`, `${Q.dice === 1 ? "un dado" : `${Q.dice} dados`}`] : [`${Q.coins} coins`, `${Q.coins} monedas`];
     const same = ans === `${hit}/${tot}` ? "" : ` = ${ans}`;
-    const why = say(ctx.lang, `${cap(what[0])} can land ${tot} equally likely ways, and ${hit} of them count: ${hit}/${tot}${same}.`,
-      `${cap(what[1])} pueden caer de ${tot} maneras igual de probables, y ${hit} cuentan: ${hit}/${tot}${same}.`);
+    // Dec-2026 audit: verb agreement ("1 of them counts", "un dado puede", "1 cuenta").
+    const why = say(ctx.lang, `${cap(what[0])} can land ${tot} equally likely ways, and ${hit} of them ${hit === 1 ? "counts" : "count"}: ${hit}/${tot}${same}.`,
+      `${cap(what[1])} ${Q.dice === 1 && !Q.coins ? "puede" : "pueden"} caer de ${tot} maneras igual de probables, y ${hit} ${hit === 1 ? "cuenta" : "cuentan"}: ${hit}/${tot}${same}.`);
     return mkItem(this, d, { display: { text: Q[ctx.lang], options }, key: { t: "idx", v: ansIdx }, meta: { d, hit, tot }, why });
   },
 });
