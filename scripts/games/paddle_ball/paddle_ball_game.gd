@@ -213,10 +213,10 @@ const TITLE_FOR_HOME := preload("res://scripts/games/paddle_ball/paddle_ball_hel
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema; colours complementary cyan/coral.
-		# [Dec-2026 audit] now Marquee: Snake (same category) also used Cinema, and on a PC window the
+		# [Dec-2026 audit] now Rail: Snake (same category) also used Cinema, Brick Breaker uses Marquee, and on a PC window the
 		# Cinema title ran into the drawn court.
 		# "landing": "cinema",
-		"landing": "marquee",
+		"landing": "rail",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/paddle_ball/title.ttf",
 		"title_colors": [Color("3ee0ff"), Color("ff6a4d")],
