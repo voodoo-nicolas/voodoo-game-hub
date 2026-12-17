@@ -89,7 +89,8 @@ class Menu extends Base:
 		var opt := icon("⚙", kit._show_options)
 		opt.name = "Options"
 		land.add_child(opt)
-		_build_footer(land)
+		# [Dec-2026 audit] the kit's floating footer (STANDARDS §19b, kit_rollout landing_footer) replaces the
+		# game's own pre-§19b one: _build_footer() is no longer called, `footer` stays null.
 		# MODES: four doors (2 x 2). VS BOT opens LEVEL; the others start at once.
 		var ms := add_screen("modes", "modes", _hero("modes"))
 		corner(ms, "←", kit.back_screen)
@@ -194,7 +195,8 @@ class Menu extends Base:
 			play_btn.text = kit.tr("Resume").to_upper() + "  ·  " + saved
 		else:
 			play_btn.text = kit.tr("PLAY") + "  ·  " + kit.tr(str(MODE_NAMES.get(_last_key(), "Normal"))).to_upper()
-		footer_text.text = _footer_line()
+		if footer_text != null:
+			footer_text.text = _footer_line()
 		call_deferred("_layout")
 
 	## The saved match, as "Normal · Arrow 3 / 6"; "" = none.
@@ -242,8 +244,9 @@ class Menu extends Base:
 		(land.get_node("Records") as Control).position = Vector2(cx + lw + gap, py + ph + 18.0)
 		(land.get_node("Options") as Control).position = Vector2(cx + lw + gap * 2.0 + 96.0, py + ph + 18.0)
 		var fy := maxf(py + ph + 18.0 + 96.0 + 10.0, s.y - 56.0)
-		footer.position = Vector2(24, fy)
-		footer.size = Vector2(s.x - 48.0, 44)
+		if footer != null:
+			footer.position = Vector2(24, fy)
+			footer.size = Vector2(s.x - 48.0, 44)
 		if footer_text != null:
 			fit(footer_text, 18, s.x - 48.0 - 60.0)
 		var tr_ := _title_rect(s)
