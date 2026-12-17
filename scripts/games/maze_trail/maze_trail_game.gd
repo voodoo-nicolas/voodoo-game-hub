@@ -10,6 +10,9 @@ extends Control
 const MazeEngine = preload("res://scripts/games/maze_trail/maze_trail_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+## Landing menu style (2026-12-16 audit): S4 Monument over the forest picture; the old stacked kit
+## Landing had 8 buttons + a fact box and scrolled on a PC window (STANDARDS §3).
+const MenuStyles = preload("res://scripts/games/maze_trail/menu_styles.gd")
 const SoundLib = preload("res://scripts/games/maze_trail/sound_lib.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/maze_trail/home_kit.gd")
@@ -172,17 +175,22 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
+		"landing": "monument",
+		"landing_style": MenuStyles,
+		"title_colors": [Color("9be36a"), Color("f2d06b"), Color("7fd8ff")],
+		"landing_colors": [Color("0e1f12"), Color("23401f")],
+		"landing_art": true,
+		"landing_art_alpha": 0.38,
 		"help": HELP,
 		"info": info,
 		"accent": TIER_COLORS[0],
 		"subtitle": "Find the way out, from very easy to insane.",
 		"art": ART_CLASSIC,
 		"logo": _draw_home_logo,
+		# One row list, Campaign first (2026-12-16 audit; Level Select + Daily Maze were "play" cards, listed before it).
 		"modes": [
 			{"text": "🗺 Campaign", "sub": "Collect stars", "action": _start_campaign},
-		],
-		"play": [
-			{"text": "📋 Level Select", "sub": "Pick any maze you have opened", "action": _open_map_from_landing, "card": true},
+			{"text": "📋 Level Select", "sub": "Pick any maze you have opened", "action": _open_map_from_landing},
 			{"text": "📅 Daily Maze", "sub": "One maze a day, the same for everyone", "action": _start_daily},
 		],
 		"save_path": SAVE_PATH,
@@ -808,11 +816,14 @@ func _apply_landing_art() -> void:
 	var path := ART_CLASSIC if skin == "classic" else ART_VOODOO
 	if home == null or not ResourceLoader.exists(path):
 		return
+	if home.get("cfg") is Dictionary:
+		home.cfg["art"] = path   # a Landing built again later shows this look's picture
 	var layer = home.get("home")
 	if not (layer is Control):
 		return
-	for c in layer.get_children():
-		if c is TextureRect and (c as TextureRect).stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED:
+	# The MenuStyles Landing puts the picture one level down (2026-12-16 audit): search the whole layer.
+	for c in layer.find_children("*", "TextureRect", true, false):
+		if (c as TextureRect).stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED:
 			(c as TextureRect).texture = load(path)
 			return
 

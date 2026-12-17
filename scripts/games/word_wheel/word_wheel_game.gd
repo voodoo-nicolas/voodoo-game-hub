@@ -13,13 +13,18 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/word_wheel/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/word_wheel/home_kit.gd")
+const SoundLib = preload("res://scripts/games/word_wheel/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"key": "ui/click", "letter_right": "reward/coin_short", "letter_wrong": "ui/wrong", "pickup": "reward/coin_plingy", "tap": "ui/select", "win": "reward/accomplished"}
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/word_wheel/word_wheel_help.gd")
 const SAVE_PATH := "user://word_wheel_save.json"
 const PROGRESS_PATH := "user://word_wheel_progress.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 
 var info = null
 var home
+var cloud: Node = null  # CloudSave: levels solved follow the account (STANDARDS §18)
 var engine
 var started := false
 var progress := {"en": 0, "es": 0}
@@ -43,14 +48,34 @@ func _ready() -> void:
 	preload("res://scripts/games/word_wheel/word_wheel_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = WwEngine.new()
+	_read_progress()
+	engine.load_level(_lang(), int(progress[_lang()]))
+	_shuffle()
+	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("word_wheel", PROGRESS_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
+	_music("calm")
+
+func _read_progress() -> void:
 	var d = SaveUtil.read(PROGRESS_PATH)
 	if d is Dictionary:
 		progress.en = int(d.get("en", 0))
 		progress.es = int(d.get("es", 0))
-	engine.load_level(_lang(), int(progress[_lang()]))
-	_shuffle()
-	_build_ui()
-	_music("calm")
+
+## Which copy has more progress: levels solved in both languages.
+func _progress_score(d: Dictionary) -> int:
+	return int(d.get("en", 0)) + int(d.get("es", 0))
+
+## The account copy replaced the local one (STANDARDS §18): take it; the level on screen stays.
+func _on_cloud_progress() -> void:
+	_read_progress()
+	if not started:
+		engine.load_level(_lang(), int(progress[_lang()]))
+		_shuffle()
+		if grid:
+			_update()
 
 static func _lang() -> String:
 	return "es" if TranslationServer.get_locale().begins_with("es") else "en"
@@ -166,6 +191,8 @@ func _start(i: int) -> void:
 
 func _begin() -> void:
 	started = true
+	if info and info.has_method("level_start"):  # [Dec-2026 audit] STANDARDS §6b; Spanish levels keyed apart
+		info.level_start(("es-" if _lang() == "es" else "") + str(engine.index + 1))
 	won_t = -1.0
 	chain.clear()
 	end_dialog.visible = false
@@ -272,6 +299,9 @@ func _check_done() -> void:
 	if engine.index >= int(progress[l]):
 		progress[l] = mini(engine.index + 1, WwEngine.count(l) - 1)
 	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+		cloud.report_completion(int(progress[l]), WwEngine.count(l))
 	if info:
 		info.result("win")
 		info.add("Games played")
@@ -403,6 +433,9 @@ func _current_skin() -> String:
 	return skin
 
 func _sfx(n: String) -> void:
+	if LIB_SOUNDS.has(n):
+		SoundLib.play(self, LIB_SOUNDS[n], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(n)

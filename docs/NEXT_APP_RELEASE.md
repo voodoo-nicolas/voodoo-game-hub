@@ -7,7 +7,7 @@ Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
-- (nothing yet)
+- **The Runner 2's own hub pictures** (`media/hub/game_art/runner2/tile.webp`, `hero.webp`; on master with the step 8 commit): the release carries the files; AFTER it, point the manifest entry's `tile_art` / `hero_art` at them (they use The Runner's until then, so older apps keep a picture).
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)
 - **Trial days fallback 7 -> 15 + refreshed legal text** (`game_info.gd`, `legal_text.gd`): branch `claude/cranky-pare-9f3355`

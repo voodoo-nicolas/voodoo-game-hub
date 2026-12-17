@@ -2955,6 +2955,9 @@ func _achieve(id: String) -> void:
 	if not LsAch.unlock(id):
 		return
 	state.achieved.append(id)
+	var cs := get_tree().get_first_node_in_group("cloud_save")  # [Dec-2026 audit] push the new unlock
+	if cs != null and cs.has_method("saved"):
+		cs.saved()
 	_play(LsSfx.pickup(), -4.0)
 	# Hub: the challenge goes into the hub's Viral XP log, which shows its own toast.
 	if LsAch.report_hub(id):

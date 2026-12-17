@@ -103,7 +103,8 @@ class Menu extends Base:
 		var opt := icon("⚙", kit._show_options)
 		opt.name = "Options"
 		land.add_child(opt)
-		_build_footer(land)
+		# [Dec-2026 audit] the kit's floating footer (STANDARDS §19b, kit_rollout landing_footer) replaces the
+		# game's own pre-§19b one: _build_footer() is no longer called, `footer` stays null.
 		for b in [play_btn, camp_btn, modes_btn, rec, opt]:
 			_squash(b)
 		# MODES: three ways to play + the door to the challenges.
@@ -292,7 +293,8 @@ class Menu extends Base:
 			else:
 				play_sub.text = kit.tr(str(Levels.CLASSIC[last].title))
 		camp_btn.text = kit.tr("Campaign").to_upper() + "   ★ %d" % Campaign.total_stars(d, false)
-		footer_text.text = _footer_line()
+		if footer_text != null:
+			footer_text.text = _footer_line()
 		call_deferred("_layout")
 
 	func _refresh_doors() -> void:
@@ -363,8 +365,9 @@ class Menu extends Base:
 		rec.position = Vector2(cx, py2 + 96.0 + 18.0)
 		opt.position = Vector2(cx + 96.0 + 18.0, py2 + 96.0 + 18.0)
 		var fy := maxf(py2 + 96.0 * 2.0 + 30.0, s.y - 56.0)
-		footer.position = Vector2(pad, fy)
-		footer.size = Vector2(s.x - pad * 2.0, 44)
+		if footer != null:
+			footer.position = Vector2(pad, fy)
+			footer.size = Vector2(s.x - pad * 2.0, 44)
 		if footer_text != null:
 			fit(footer_text, 18, s.x - pad * 2.0 - 60.0)
 		(heroes["landing"] as Art).focus = Vector2(cx + colw + (s.x - cx - colw) * 0.5, s.y * 0.48)

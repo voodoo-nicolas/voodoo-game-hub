@@ -33,6 +33,7 @@ const HELP = preload("res://scripts/games/last_shift/last_shift_help.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 const WORLD_SCENE := "res://scenes/games/last_shift/world.tscn"
 const ART := "res://games/last_shift/landing_bg.jpg"
 const DIFF_KEYS := ["diff_easy", "diff_normal", "diff_hard"]
@@ -46,6 +47,7 @@ const ACCENT := Color("e09a1a")
 const MIN_VIEW_HEIGHT := 600.0
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var cloud: Node = null  # CloudSave: achievements (Viral XP) and exits used follow the account
 var home  # HomeKit
 var world: Node2D = null
 var _holder: Control = null                  # plain Control: its children's size never counts
@@ -57,7 +59,19 @@ func _ready() -> void:
 	preload("res://scripts/games/last_shift/last_shift_i18n.gd").install(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS   # _process tells the world when the kit is up
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		# the achievements file is read fresh on every use (last_shift_achievements.gd), so a pulled copy
+		# needs no reload; the world calls saved() after each unlock (group "cloud_save")
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("last_shift", "user://last_shift_achievements.json", _cloud_score)
+		add_child(cloud)
 	resized.connect(_fit_world)
+
+## Which copy has more progress: achievements unlocked, then exits ever used.
+func _cloud_score(d: Dictionary) -> int:
+	var un = d.get("unlocked", {})
+	var ex = d.get("exits", {})
+	return (un.size() if un is Dictionary else 0) * 10 + (ex.size() if ex is Dictionary else 0)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)

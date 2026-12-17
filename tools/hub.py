@@ -690,6 +690,9 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "sky_raider": "arcade runs in two looks (Reloaded, Classic), no levels or unlocks; only the run in progress is saved (Resume); best scores are kit stats (synced)",
+    "star_runner": "endless arcade runs over five worlds, no levels or unlocks; only the run in progress is saved (Resume) and the look pick stays on the device; best score is a kit stat (synced)",
+    "word_chain": "single games vs the computer or a friend, three open levels, no unlocks; only the game in progress is saved (Resume); wins and longest chain are kit stats (synced)",
     "air_hockey": "single matches to 7, no levels or unlocks; only stats (synced by the kit)",
     "alien_attack": "endless waves, no levels or unlocks; best score is a kit stat (synced)",
     "anagrams": "10-word rounds, no levels or unlocks; best score is a kit stat (synced)",
@@ -724,6 +727,14 @@ NO_CLOUD_SAVE = {
     "hanoi": "3-8 discs, all open, no unlocks; only the puzzle in progress is saved (Resume); solves, perfect solves and most discs are kit stats (synced); the local fewest-moves file only colours the HUD",
     "five_in_row": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "mahjong": "three layouts, all open, no unlocks; only the game in progress is saved (Resume); solves and best times are kit stats (synced)",
+    "flood_it": "random boards in three sizes, all open, no unlocks; only the board in progress is saved (Resume); solves and fewest moves are kit stats (synced)",
+    "hex": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
+    "hangman": "single words, no levels or unlocks; only the word in progress is saved (Resume); wins are kit stats (synced)",
+    "word_search": "random puzzles in three sizes, all open, no unlocks; only the puzzle in progress is saved (Resume); solves and best times are kit stats (synced)",
+    "crossword": "a new random crossword each time, no levels or unlocks; only the puzzle in progress is saved (Resume); solves and best time are kit stats (synced)",
+    "word_hunt": "3-minute rounds, no levels or unlocks; best score is a kit stat (synced)",
+    "word_ladder": "rounds of five ladders at three open levels, no unlocks; only the round in progress is saved (Resume); ladders solved are kit stats (synced)",
+    "cryptogram": "random quotes at three open levels, no unlocks; only the puzzle in progress is saved (Resume); solves are kit stats (synced)",
     "dots_boxes": "single games vs the computer, a friend or online; only the game in progress is saved (Resume); wins are kit stats (synced)",
     "sea_battle": "single battles vs the computer or a friend; only the battle in progress is saved (Resume); wins are kit stats (synced)",
     "same_game": "random boards at three sizes; only the board in progress is saved (Resume); best score is a kit stat (synced)",

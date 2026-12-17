@@ -20,6 +20,9 @@ const COLOR_CURSOR := Color(0.42, 0.3, 0.06)
 const COLOR_INK := Color(0.93, 0.97, 1.0)
 const COLOR_WRONG := Color("ff4f6a")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/crossword/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"key": "ui/click", "win": "reward/accomplished"}
 const SAVE_PATH := "user://crossword_save.json"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
@@ -221,11 +224,13 @@ func _on_key(value: String) -> void:
 		engine.letters[cursor] = ""
 	else:
 		engine.letters[cursor] = value
+		_sfx("key")  # [2026-12-16 audit] the game had no sound at all
 		var end: Vector2i = e.pos + d * (e.answer.length() - 1)
 		if cursor != end:
 			cursor += d
 		if engine.is_solved():
 			SaveUtil.delete(SAVE_PATH)
+			_sfx("win")
 			var secs := 0.0
 			var record := false
 			if info:
@@ -438,6 +443,9 @@ func _load_saved_game() -> void:
 	_refresh()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

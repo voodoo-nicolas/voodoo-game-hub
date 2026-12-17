@@ -12341,6 +12341,28 @@
    "ai_tool": "ChatGPT or Google Gemini (owner's account; see the per-picture entries under games/the_runner/art)",
    "ai_plan": "plan not stated by the owner",
    "processed_by": "copied as they are from games/the_runner/art"
+  },
+  {
+   "file": "media/hub/game_art/runner2/tile.webp",
+   "what": "Hub art for runner2 / The Runner 2 (tile 16:9): the Moth leaving the home world under the title, a frame of the game's own opening film",
+   "source": "rendered by the game (tools/shot_runner2.gd film; frame kept in reference/art/games/runner2_title_src.png); models Quaternius Ultimate Spaceships (CC0, see games/runner2/models/)",
+   "author": "Viral (made with Claude Code)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-16",
+   "processed_by": "1280x720 frame scaled to 320x180 WebP q85"
+  },
+  {
+   "file": "media/hub/game_art/runner2/hero.webp",
+   "what": "Hub art for runner2 / The Runner 2 (hero, 16:9 preview): the Moth leaving the home world under the title, a frame of the game's own opening film",
+   "source": "rendered by the game (tools/shot_runner2.gd film; frame kept in reference/art/games/runner2_title_src.png); models Quaternius Ultimate Spaceships (CC0, see games/runner2/models/)",
+   "author": "Viral (made with Claude Code)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-16",
+   "processed_by": "1280x720 frame scaled to 960x540 WebP q85"
   }
  ]
 }

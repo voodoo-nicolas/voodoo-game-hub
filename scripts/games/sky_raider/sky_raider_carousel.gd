@@ -119,10 +119,13 @@ class Menu extends Base:
 		# the game's name is two words: give it its own full-width row under the ← corner (big at text 1.4)
 		var kw: Control = land.get_node("Keyword")
 		var kh := minf(s.y * 0.09, 110.0)
-		kw.position = Vector2(24.0, 40.0 + 104.0)
+		# [Dec-2026 audit] a wide window (PC hub, ~1540 x 720): the 🏆 ⚙ row fell under the bottom edge and
+		# the jet flew across the title; there the title sits higher, the block too, 🏆 ⚙ beside the modes.
+		var wide := s.x > s.y * 1.2
+		kw.position = Vector2(24.0, 36.0 if wide else 40.0 + 104.0)
 		kw.size = Vector2(s.x - 48.0, kh * 1.3)
 		Base.fit(kw, int(kh), kw.size.x)
-		var y0 := s.y * 0.58
+		var y0 := s.y * (0.46 if wide else 0.58)
 		play_btn.size = Vector2(colw, 132)
 		play_btn.position = Vector2(cx, y0)
 		var half := (colw - 16.0) / 2.0
@@ -132,9 +135,13 @@ class Menu extends Base:
 		var c: Control = land.get_node("Classic")
 		c.size = Vector2(half, 96)
 		c.position = Vector2(cx + half + 16.0, y0 + 150)
-		var iy := maxf(y0 + 150 + 96 + 30.0, s.y - 150)
-		land.get_node("Records").position = Vector2(s.x / 2.0 - 96 - 12, iy)
-		land.get_node("Options").position = Vector2(s.x / 2.0 + 12, iy)
+		if wide:
+			land.get_node("Records").position = Vector2(cx + colw + 24.0, y0 + 150)
+			land.get_node("Options").position = Vector2(cx + colw + 24.0 + 108.0, y0 + 150)
+		else:
+			var iy := maxf(y0 + 150 + 96 + 30.0, s.y - 150)
+			land.get_node("Records").position = Vector2(s.x / 2.0 - 96 - 12, iy)
+			land.get_node("Options").position = Vector2(s.x / 2.0 + 12, iy)
 
 
 ## Every menu picture, drawn in code. kind: jet (thread), hero_landing, hero_reloaded, hero_classic,

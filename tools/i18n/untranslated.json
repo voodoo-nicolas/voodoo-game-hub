@@ -687,6 +687,7 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "BirchTree_Dead_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "BirchTree_Snow_1": [
@@ -733,6 +734,7 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "BushBerries_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Bush_1": [
@@ -835,6 +837,7 @@
  "Casual2_Male": [
   "scripts\\games\\wolf_pack\\wolf_pack_data.gd",
   "scripts\\games\\beached2\\beached2_castaway.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Casual3_Female": [
@@ -928,9 +931,11 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "CommonTree_Dead_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "CommonTree_Dead_Snow_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "CommonTree_Snow_1": [
@@ -1086,6 +1091,7 @@
  "Dispatcher": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
@@ -1207,6 +1213,7 @@
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Barrel1": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Chair": [
@@ -1216,12 +1223,15 @@
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Crate": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Crate_Large": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Crate_Tarp": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Desk_L": [
@@ -1237,15 +1247,18 @@
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Locker": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_SatelliteDish": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Shelves_WideShort": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Shelves_WideTall": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Event": [
@@ -1258,6 +1271,7 @@
  "Executioner": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
@@ -1613,10 +1627,6 @@
  ],
  "Gaviota Exprés": [
   "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GeometryInstance3D": [
-  "scripts\\games\\star_runner\\star_runner_world.gd",
-  "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
  ],
  "Glints": [
   "scripts\\common\\hub_fx.gd"
@@ -2139,6 +2149,7 @@
  "Omen": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
@@ -2309,9 +2320,11 @@
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Platform_DarkPlates": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Platform_Metal": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Platform_Simple": [
@@ -2386,6 +2399,9 @@
  ],
  "Public domain": [
   "scripts\\common\\third_party.gd"
+ ],
+ "Puffs": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd"
  ],
  "Pull_Plant": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -2469,12 +2485,14 @@
  ],
  "Rock_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_3": [
@@ -2490,10 +2508,12 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Moss_%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Moss_1": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Moss_2": [
@@ -2503,14 +2523,17 @@
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_%d": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_1": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_2": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Rock_Snow_3": [
@@ -2661,6 +2684,7 @@
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Soldier_Male": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_game.gd",
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
@@ -2682,22 +2706,26 @@
   "scripts\\games\\the_runner\\the_runner_battle3d.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_battle3d.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Spaceship2": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Spaceship3": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Spin": [
   "scripts\\games\\the_runner\\the_runner_flight.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
@@ -2750,6 +2778,7 @@
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Suit_Female": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Suit_Male": [
@@ -2834,9 +2863,11 @@
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "TreeStump_Moss": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "TreeStump_Snow": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Turn on Color names in ⚙ Options to see the name of a color when you pick it up, in your language or in English and Spanish.": [
@@ -3027,6 +3058,7 @@
   "scripts\\common\\pc_updater.gd"
  ],
  "Wolf": [
+  "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Wolf Cub and the Fireflies": [
@@ -3046,6 +3078,7 @@
  ],
  "Worker_Male": [
   "scripts\\games\\wolf_pack\\wolf_pack_data.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Yan": [
@@ -3067,6 +3100,7 @@
  "Zenith": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
@@ -3758,7 +3792,8 @@
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "log_stackLarge": [
-  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "look around": [
   "scripts\\games\\beached2\\beached2_data.gd"
@@ -4389,10 +4424,12 @@
   "scripts\\games\\tarot\\tarot_engine.gd"
  ],
  "tent_detailedOpen": [
-  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "tent_smallClosed": [
-  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
+  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
+  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "the bonfire won't build": [
   "scripts\\games\\wilson\\wilson_data.gd",

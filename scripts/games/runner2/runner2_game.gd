@@ -53,6 +53,8 @@ const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SAVE_PATH := "user://runner2_save.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"   # STANDARDS §18; APK-side, load() guarded
+const Film = preload("res://scripts/games/runner2/runner2_film.gd")
 ## Hints (owner 2026-11-01: 3 at most, +1 every 24 h, per game). Kept apart from the run's save, so a
 ## new run does not refill them.
 const HINT_PATH := "user://runner2_hints.json"
@@ -71,6 +73,9 @@ var engine = null
 var started := false
 var screen := ""                 # "map" / "dock" / "create"
 var pad: Control = null
+var cloud: Node = null            # CloudSave; null on apps without it
+var film: Control = null          # the opening film, while it plays
+var _cut_prologue := false        # the film told the first six prologue cards
 var map: Control = null
 var dock: Control = null
 var computer: Control = null
@@ -133,6 +138,12 @@ func _build_ui() -> void:
 	add_child(home)
 	if info:
 		add_child(info)
+	# Cloud progress (owner 2026-12-15 for both Runners: "new save wins"): the copy saved last is kept,
+	# so a new run is never replaced by an older run's cloud copy. The score is the save's time stamp.
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("runner2", SAVE_PATH, _saved_at, _on_cloud_loaded)
+		add_child(cloud)
 	# Must stay the last child so its tab sits above any dialog (the kit frees it).
 	add_child(SettingsDrawer.new())
 
@@ -179,7 +190,46 @@ func _on_created(cap: Dictionary) -> void:
 	engine.reset(0, cap)
 	started = true
 	_won_reported = false
+	_save_game()          # the captain exists from here on: Home during the film keeps her
+	_show_film()
+
+## The opening film before a new captain's first step (runner2_film.gd). Its words are the first six
+## prologue cards, so only the last card follows it.
+func _show_film() -> void:
+	_clear_play()
+	screen = "film"
+	film = Film.new()
+	film.captain = str(engine.captain.name)
+	film.hero_model = _hero_model()
+	add_child(film)
+	move_child(film, home.get_index())
+	film.done.connect(_on_film_done)
+	_music("calm")
+
+func _on_film_done() -> void:
+	if film != null and is_instance_valid(film):
+		film.queue_free()
+	film = null
+	_cut_prologue = true
 	_start_play()
+	_cut_prologue = false
+
+func _hero_model() -> String:
+	return {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")) if engine != null else "", "BlueSoldier_Male")
+
+## ⚙ Options > Watch the opening: the film again, over the paused game.
+func _watch_opening() -> void:
+	if get_node_or_null("FilmAgain") != null:
+		return
+	var f := Film.new()
+	f.name = "FilmAgain"
+	f.replay = true
+	var d = SaveUtil.read(SAVE_PATH)
+	var cap: Dictionary = engine.captain if engine != null else (d.engine.get("captain", {}) if d is Dictionary and d.get("engine") is Dictionary else {})
+	f.captain = str(cap.get("name", Engine_.default_captain().name))
+	f.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(cap.get("gender", "")), "BlueSoldier_Male")
+	add_child(f)
+	f.done.connect(f.queue_free)
 
 func _on_create_cancelled() -> void:
 	_close_creator()
@@ -223,7 +273,7 @@ func _start_play() -> void:
 func _clear_play() -> void:
 	_close_service()
 	walk = null
-	for n in [_layer, _hud, pad, _over, computer, battle]:
+	for n in [_layer, _hud, pad, _over, computer, battle, film]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 	_layer = null
@@ -232,6 +282,7 @@ func _clear_play() -> void:
 	_over = null
 	computer = null
 	battle = null
+	film = null
 	map = null
 	dock = null
 	_card = null
@@ -388,7 +439,7 @@ func _process(_dt: float) -> void:
 	_update_pad()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if engine == null or home.is_home_visible():
+	if engine == null or home.is_home_visible() or film != null:
 		return
 	if _walking():
 		if event.is_action_pressed("pad_info"):
@@ -549,7 +600,7 @@ func show_walk(where: String) -> void:
 	w.level = {"ship": Levels.ship(_ship_info()), "port": Levels.port(engine.loc, str(D.WORLDS.get(engine.loc, {}).get("view", "")), _story_spot(), not engine.flags.has("r2_shard_" + engine.loc), UI.tr_s("Your quarters") if engine.loc != "" and Estate.home(engine) == engine.loc else ""), "home": Levels.home(_home_letters()), "gamma": Levels.GAMMA, "office": Levels.OFFICE, "brig": Levels.BRIG, "core": Levels.CORE, "wreck": Levels.WRECK, "deck": Levels.DECK}[where]
 	w.sector = engine.sector
 	w.fight = where in ["wreck", "deck"] or STORY_FIGHTS.has(where)
-	w.hero_model = {"Male": "Soldier_Male", "Female": "Soldier_Female"}.get(str(engine.captain.get("gender", "")), "BlueSoldier_Male")
+	w.hero_model = _hero_model()
 	w.gun = 12.0 + 2.0 * float(engine.tier)
 	w.uniform = Estate.uniform_color(engine)
 	w.weapons = Arms.owned(engine.flags)
@@ -1420,7 +1471,8 @@ func _flush_story() -> void:
 		return
 	for id in engine.pending_story:
 		if D.STORY.has(id):
-			_story_queue.append_array(D.STORY[id])
+			var cards: Array = D.STORY[id]
+			_story_queue.append_array(cards.slice(cards.size() - 1) if id == "prologue" and _cut_prologue else cards)
 	engine.pending_story = []
 	_story_i = 0
 	if not _story_queue.is_empty():
@@ -1546,6 +1598,8 @@ func _add_options(body: Control) -> void:
 	body.add_child(home._section(tr("Guns")))
 	body.add_child(home.choice_row(["FIRE button", "Auto-fire"], 1 if _prefs.auto_fire else 0, _pick_fire))
 	home._opt_note(body, tr("FIRE button: hold it while the target is in front of you; aimed shots hit more often. Auto-fire: the guns shoot by themselves in range."))
+	body.add_child(home._section(tr("Story")))
+	body.add_child(UI.button("🎬  " + tr("Watch the opening"), _watch_opening, ACCENT, 22, 56))
 
 func _pick_flat(i: int) -> void:
 	if bool(_prefs.flat) == (i == 1):
@@ -1660,8 +1714,20 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or engine == null:
 		return
-	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict(), "screen": screen})
+	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict(), "screen": screen, "saved_at": int(Time.get_unix_time_from_system())})
+	if cloud:
+		cloud.saved()
 	_report_stats()
+
+## CloudSave's progress number: when the run was saved (unix seconds; 0 for saves older than this field).
+func _saved_at(d: Dictionary) -> int:
+	return int(d.get("saved_at", 0))
+
+## A newer save came from the account. On the Landing: RESUME now shows it. In the middle of a run the
+## run on screen goes on (its next save is the newest again).
+func _on_cloud_loaded() -> void:
+	if home != null and home.is_home_visible() and home.has_method("refresh"):
+		home.refresh()
 
 # ================================================================ skins
 

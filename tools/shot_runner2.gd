@@ -37,6 +37,10 @@ func _run() -> void:
 	await _wait(40)
 	game = current_scene
 	game.set_meta("no_focus_pause", true)   # the owner may be using the PC: losing focus must not pause the run
+	# Never send a test run to the owner's account ("new save wins" would put it over the real run).
+	if game.cloud != null:
+		game.cloud.queue_free()
+		game.cloud = null
 	await _shot("01_landing")
 	game.home.start_mode(game.home.cfg["modes"][0])
 	await _wait(10)
@@ -53,6 +57,54 @@ func _run() -> void:
 	c._go("summary")
 	c._finish()
 	await _wait(8)
+	if OS.get_cmdline_user_args().has("film"):
+		# plan step 8 (pass "film" after the folder): one picture from the middle of each shot of the
+		# opening film, then the one prologue card left after it
+		var fl = game.film
+		print("FILM secs ", fl.total_secs(), " captain ", fl.captain, " model ", fl.hero_model)
+		for i in fl.SHOTS.size():
+			fl.jump(i, 4.5 if i < fl.SHOTS.size() - 1 else 3.6)
+			await _wait(12)
+			await _shot("film_%d_%s" % [i + 1, fl.SHOTS[i]])
+		# the hub's tile / preview picture: the title shot without the Skip button (tools/runner2_art.py cuts it)
+		fl.get_node("Skip").visible = false
+		fl.get_node("TopBar").visible = false
+		fl.jump(fl.SHOTS.size() - 1, 4.4)
+		fl.set_process(false)
+		var moth: Node3D = fl._p.moth      # closer on the Moth, bigger title: it has to read at 320x180
+		fl._cam.position = moth.position + Vector3(-3.4, 0.9, 5.2)
+		fl._cam.look_at(moth.position + Vector3(1.9, 1.5, -2.0))
+		fl._big.add_theme_font_size_override("font_size", 118)
+		fl._big.anchor_top = 0.08
+		fl._big.anchor_bottom = 0.08
+		fl._sub.add_theme_font_size_override("font_size", 44)
+		fl._sub.anchor_top = 0.31
+		fl._sub.anchor_bottom = 0.31
+		await _wait(12)
+		await _shot("film_title_clean")
+		fl.set_process(true)
+		fl.finish()
+		await _wait(30)
+		print("AFTER film: cards ", game._story_queue.size(), " screen ", game.screen, " film ", game.film)
+		await _shot("film_8_after")
+		game._skip_story()
+		await _wait(5)
+		game.home.pause()
+		await _wait(10)
+		game.home._show_options()
+		await _wait(10)
+		await _shot("film_9_options")
+		if backup != "":
+			var ff := FileAccess.open(SAVE, FileAccess.WRITE)
+			ff.store_string(backup)
+			ff.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
+	if game.film != null:
+		game.film.finish()
+		await _wait(6)
 	game._skip_story()
 	await _wait(40)
 	var e = game.engine

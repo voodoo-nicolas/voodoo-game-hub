@@ -266,8 +266,27 @@ class Menu extends Base:
 		path.queue_redraw()
 		# the Landing title on its own row under the corner, wide enough for "WATER FLOW" at text 1.4
 		var kw: Control = screens.landing.get_node_or_null("Keyword")
+		var wide := s.x > s.y * 1.2
 		if kw != null:
 			var kh := minf(s.y * 0.085, 96.0)
-			kw.position = Vector2(pad, 40.0 + 100.0)
+			kw.position = Vector2(pad, 36.0 if wide else 40.0 + 100.0)
 			kw.size = Vector2(s.x - pad * 2.0, kh * 1.3)
 			Base.fit(kw, int(kh), kw.size.x)
+		if wide:
+			_layout_wide(s, (kw.position.y + kw.size.y if kw != null else s.y * 0.2) + 16.0)
+
+	## [2026-12-16 audit] A wide window (PC hub, ~1540 x 720): the stacked column ran off the bottom
+	## (🏆 ⚙ under the screen edge) and the pipe drew through the title. Picture left, buttons right.
+	func _layout_wide(s: Vector2, top: float) -> void:
+		var avail := s.y - top - 56.0  # the kit footer sits in the last ~50 px
+		var side := minf(avail, s.x * 0.3)
+		var colw := minf(s.x * 0.4, 560.0)
+		hero.position = Vector2(s.x * 0.5 - 40.0 - side, top + (avail - side) / 2.0)
+		hero.size = Vector2(side, side)
+		var y := top + maxf(0.0, (avail - 386.0) / 2.0)  # 150 + 20 + 100 + 20 + 96
+		play_btn.position = Vector2(s.x * 0.5 + 40.0, y)
+		play_btn.size = Vector2(colw, 150)
+		levels_btn.position = Vector2(play_btn.position.x + colw * 0.1, y + 170.0)
+		levels_btn.size = Vector2(colw * 0.8, 100)
+		icons.position = Vector2(play_btn.position.x, y + 290.0)
+		icons.size = Vector2(colw, 96)

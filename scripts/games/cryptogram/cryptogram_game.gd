@@ -7,8 +7,12 @@ extends Control
 const CGEngine = preload("res://scripts/games/cryptogram/cryptogram_engine.gd")
 const HELP = preload("res://scripts/games/cryptogram/cryptogram_help.gd")
 const HomeKit = preload("res://scripts/games/cryptogram/home_kit.gd")
+const MenuStyles = preload("res://scripts/games/cryptogram/menu_styles.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/cryptogram/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"key": "ui/click", "invalid": "ui/wrong", "back": "ui/select", "powerup": "reward/powerup", "letter_wrong": "ui/wrong", "win": "reward/accomplished"}
 const UI = preload("res://scripts/common/ui.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -159,9 +163,15 @@ func _build_ui() -> void:
 		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "sub": ["Short quote", "Medium quote", "Long quote"][i],
 			"row": "lvl", "action": _new_game.bind(i)})
 	home = HomeKit.new({
+		# Menu style (docs/MENU_STYLES.md): S14 Cut-out, ransom-note letters (2026-12-16 audit; was the old stacked kit Landing).
+		"landing": "ransom",
+		"landing_style": MenuStyles,
+		"title_colors": [Color("ff4fd8"), Color("f2ead8")],
+		"landing_colors": [Color("14060f"), Color("3a0f2c")],
 		"help": HELP,
 		"info": info,
-		"accent": HomeKit.MAGENTA,
+		# deeper than HomeKit.MAGENTA: S14 paints its left half in the accent, and the footer sits there (2026-12-16 audit)
+		"accent": Color("b0127f"),
 		"subtitle": "Every letter is swapped. Crack the code.",
 		"logo": _draw_home_logo,
 		"modes": modes,
@@ -382,6 +392,7 @@ func _on_key(p: String) -> void:
 		_sfx("invalid")
 		_feedback(tr("That letter was given as a hint"), Color(1, 0.7, 0.35))
 		return
+	_sfx("key")  # [2026-12-16 audit] typing had no sound
 	_advance_selection()
 	_refresh()
 	_save_game()
@@ -445,6 +456,7 @@ func _advance_selection() -> void:
 
 func _on_solved() -> void:
 	playing = false
+	_sfx("win")
 	selected = ""
 	_refresh()
 	if info:
@@ -502,7 +514,7 @@ func _go_home() -> void:
 	home.go_home()
 
 func _draw_home_logo(c: Control) -> void:
-	var k := minf(c.size.y * 0.36, 50.0)
+	var k := minf(minf(c.size.y * 0.36, c.size.x / 6.2), 50.0)  # five tiles at 1.2 k each must fit the width too
 	var mid := c.size / 2.0
 	var cipher := ["L", "I", "P", "P", "S"]
 	var plain := ["H", "E", "L", "L", "O"]
@@ -543,6 +555,9 @@ func _load_saved_game() -> void:
 	_begin_play()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
