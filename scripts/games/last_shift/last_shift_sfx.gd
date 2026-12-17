@@ -4,6 +4,11 @@ extends RefCounted
 ## sound library / real recordings are wired in. All 16-bit mono.
 
 const RATE := 22050
+## [Dec-2026 audit] Recorded takes from the shared sound library (media/common/sfx, via sound_lib.gd) where
+## the library has a fitting sound; the synth version stays as the fallback (and for chime, siren, scream,
+## shot, flutter, chew, frost, which the library has nothing for).
+const SoundLib = preload("res://scripts/games/last_shift/sound_lib.gd")
+const RECORDED := {"click": "ui/click", "pickup": "rpg/handle_small_leather", "hit": "impact/punch_heavy", "swing": "sword/swing_dagger", "thud": "impact/soft_heavy", "roar": "creature/roar", "hurt": "creature/grunt", "glass": "impact/glass_medium", "rummage": "rpg/cloth", "buzz": "ui/error_buzzer"}
 
 static func _make(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
@@ -35,7 +40,10 @@ static func chime() -> AudioStreamWAV:
 	return _make(s)
 
 ## Low distant thud: decaying low sine plus a little noise.
-static func thud() -> AudioStreamWAV:
+static func thud() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["thud"])
+	if rec != null:
+		return rec
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var n := int(RATE * 0.7)
@@ -48,7 +56,10 @@ static func thud() -> AudioStreamWAV:
 	return _make(s)
 
 ## Short mechanical click (valves, doors, lockers).
-static func click() -> AudioStreamWAV:
+static func click() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["click"])
+	if rec != null:
+		return rec
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var n := int(RATE * 0.08)
@@ -59,7 +70,10 @@ static func click() -> AudioStreamWAV:
 	return _make(s)
 
 ## Dull buzz for a locked door.
-static func buzz() -> AudioStreamWAV:
+static func buzz() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["buzz"])
+	if rec != null:
+		return rec
 	var n := int(RATE * 0.25)
 	var s := PackedFloat32Array()
 	s.resize(n)
@@ -69,7 +83,10 @@ static func buzz() -> AudioStreamWAV:
 	return _make(s)
 
 ## Rising two-tone blip for picking something up / solving the puzzle.
-static func pickup() -> AudioStreamWAV:
+static func pickup() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["pickup"])
+	if rec != null:
+		return rec
 	var n := int(RATE * 0.35)
 	var s := PackedFloat32Array()
 	s.resize(n)
@@ -93,7 +110,10 @@ static func siren() -> AudioStreamWAV:
 	return _make(s, true)
 
 ## Whoosh of the wrench swing (short filtered noise).
-static func swing() -> AudioStreamWAV:
+static func swing() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["swing"])
+	if rec != null:
+		return rec
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var n := int(RATE * 0.14)
@@ -107,7 +127,10 @@ static func swing() -> AudioStreamWAV:
 	return _make(s)
 
 ## Dull thump when the wrench connects.
-static func hit() -> AudioStreamWAV:
+static func hit() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["hit"])
+	if rec != null:
+		return rec
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var n := int(RATE * 0.2)
@@ -132,7 +155,10 @@ static func scream() -> AudioStreamWAV:
 	return _make(s)
 
 ## Short falling buzz when Nash is hurt.
-static func hurt() -> AudioStreamWAV:
+static func hurt() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["hurt"])
+	if rec != null:
+		return rec
 	var n := int(RATE * 0.25)
 	var s := PackedFloat32Array()
 	s.resize(n)
@@ -156,7 +182,10 @@ static func shot() -> AudioStreamWAV:
 	return _make(s)
 
 ## Low rough roar when a runner wakes up.
-static func roar() -> AudioStreamWAV:
+static func roar() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["roar"])
+	if rec != null:
+		return rec
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 33
 	var n := int(RATE * 0.8)
@@ -171,7 +200,10 @@ static func roar() -> AudioStreamWAV:
 	return _make(s)
 
 ## Rummaging through a drawer / locker (searching): a few soft scrapes and clicks.
-static func rummage() -> AudioStreamWAV:
+static func rummage() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["rummage"])
+	if rec != null:
+		return rec
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	var n := int(RATE * 0.9)
@@ -205,7 +237,10 @@ static func flutter() -> AudioStreamWAV:
 	return _make(s)
 
 ## v0.5: a window shattering: a hard crack, then bright tinkling shards falling.
-static func glass() -> AudioStreamWAV:
+static func glass() -> AudioStream:
+	var rec := SoundLib.stream_for(RECORDED["glass"])
+	if rec != null:
+		return rec
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 63
 	var n := int(RATE * 1.2)
