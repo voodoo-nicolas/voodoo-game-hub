@@ -121,6 +121,7 @@ var pinch_d := 0.0
 # controls
 var held := {}
 var charging := false
+var last_power := 0.6        # the power of this phone's last shot: the Easy arc shows it before charging
 var power := 0.0
 var aim_mode := false        # PC: Tab switches WASD between moving and aiming
 var pc_power := 0.6          # PC: the power slider (Space fires at it while aiming)
@@ -153,8 +154,9 @@ var stars_won := -1          # the result's stars (-1 = none shown)
 var stars_ctl: Control
 var btn_again: Button
 var btn_next: Button
-var intro_card: PanelContainer
+var intro_card: Control         # the mission's opening words over the map (was a PanelContainer card)
 var intro_box: VBoxContainer
+var intro_fog: TextureRect
 var controls := []           # buttons hidden on the computer's turn
 var lbl_cpu: Label
 # M3: online
@@ -454,12 +456,34 @@ func _build_hud() -> void:
 	hb.custom_minimum_size = Vector2(320, 64)
 	hb.pressed.connect(_go_home)
 	ob.add_child(hb)
-	# campaign: the mission's opening card (what's new), tap to fight
-	intro_card = PanelContainer.new()
+	# campaign: the mission's opening words (what's new), tap to fight. Owner 2026-12-16: no box (mission 2's
+	# ran off the bottom of the screen): black words straight over the map on a soft white fog.
+	intro_card = Control.new()
+	intro_card.name = "Intro"
 	intro_card.visible = false
+	intro_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	intro_card.gui_input.connect(_on_intro_input)
 	hud.add_child(intro_card)
+	intro_fog = TextureRect.new()
+	intro_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	intro_fog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	intro_fog.stretch_mode = TextureRect.STRETCH_SCALE
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 256
+	gt.height = 256
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.55, 0.8, 1.0])
+	gr.colors = PackedColorArray([Color(0.93, 0.93, 0.9, 0.9), Color(0.93, 0.93, 0.9, 0.82),
+			Color(0.9, 0.9, 0.88, 0.4), Color(0.9, 0.9, 0.88, 0.0)])
+	gt.gradient = gr
+	intro_fog.texture = gt
+	intro_card.add_child(intro_fog)
 	intro_box = VBoxContainer.new()
-	intro_box.add_theme_constant_override("separation", 10)
+	intro_box.add_theme_constant_override("separation", 8)
+	intro_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	intro_card.add_child(intro_box)
 	_apply_opacity()   # (Dec-2026 audit: the remembered button opacity)
 
@@ -556,9 +580,7 @@ func _layout() -> void:
 	over_panel.custom_minimum_size = Vector2(380, 0)
 	over_panel.reset_size()
 	over_panel.position = (size - over_panel.size) / 2.0
-	intro_card.custom_minimum_size = Vector2(minf(640.0, s.size.x - 48.0), 0)
-	intro_card.reset_size()
-	intro_card.position = Vector2((size.x - intro_card.size.x) / 2.0, maxf(s.position.y + 8.0, (size.y - intro_card.size.y) / 2.0))
+	_layout_intro(s)
 	zoom = clampf(size.y / 640.0, 0.55, 2.2) if zoom == 1.0 else zoom
 
 # -- setup + starting ---------------------------------------------------------
@@ -915,57 +937,86 @@ func _show_intro() -> void:
 	for c in intro_box.get_children():
 		c.queue_free()
 	var m := Campaign.mission(mission)
-	var head := Label.new()
-	head.text = tr("MISSION %d") % (mission + 1)
-	head.add_theme_font_size_override("font_size", 24)
-	head.add_theme_color_override("font_color", Color("e8343a").lightened(0.2))
+	var ink := Color(0.06, 0.05, 0.06)
+	var head := _intro_label(tr("MISSION %d") % (mission + 1), 24, Color(0.55, 0.05, 0.08))
 	intro_box.add_child(head)
-	var nm := Label.new()
-	nm.text = tr(m["name"])
-	nm.add_theme_font_size_override("font_size", 44)
-	intro_box.add_child(nm)
-	var br := Label.new()
-	br.text = tr(m["brief"])
+	intro_box.add_child(_intro_label(tr(m["name"]), 48, ink))
+	var br := _intro_label(tr(m["brief"]), 24, ink)
 	br.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	br.add_theme_font_size_override("font_size", 22)
 	intro_box.add_child(br)
 	var news: Array = m["new"]
 	if not news.is_empty():
-		var nl := Label.new()
-		nl.text = tr("NEW")
-		nl.add_theme_font_size_override("font_size", 22)
-		nl.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
-		intro_box.add_child(nl)
-		var grid := GridContainer.new()
-		grid.columns = 2 if news.size() > 1 else 1
-		grid.add_theme_constant_override("h_separation", 18)
-		grid.add_theme_constant_override("v_separation", 8)
-		intro_box.add_child(grid)
+		intro_box.add_child(_intro_label(tr("NEW"), 22, Color(0.55, 0.05, 0.08)))
+		var row := HBoxContainer.new()   # the new weapons side by side (a column of them ran off the screen)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 22)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		intro_box.add_child(row)
 		for w in news:
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 8)
+			var it := HBoxContainer.new()
+			it.add_theme_constant_override("separation", 6)
+			it.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var bg := Panel.new()   # the icons are drawn for a dark button: a dark disc behind each
+			bg.custom_minimum_size = Vector2(52, 48)
+			bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.1, 0.09, 0.11, 0.85)
+			sb.set_corner_radius_all(24)
+			bg.add_theme_stylebox_override("panel", sb)
 			var ic := Control.new()
-			ic.custom_minimum_size = Vector2(48, 44)
 			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			ic.set_meta("w", w)
 			ic.draw.connect(_draw_icon.bind(ic))
-			row.add_child(ic)
-			var wl := Label.new()
-			wl.text = tr(DeathEngine.WEAPONS[w]["name"])
-			wl.add_theme_font_size_override("font_size", 24)
-			row.add_child(wl)
-			grid.add_child(row)
-	var go := Button.new()
-	go.text = tr("▶ Fight!")
-	go.custom_minimum_size = Vector2(0, 72)
-	go.focus_mode = Control.FOCUS_NONE
-	go.add_theme_font_size_override("font_size", 30)
-	go.add_theme_color_override("font_color", Color(0.6, 1, 0.6))
-	go.pressed.connect(_close_intro)
+			bg.add_child(ic)
+			ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			it.add_child(bg)
+			it.add_child(_intro_label(tr(DeathEngine.WEAPONS[w]["name"]), 24, ink))
+			row.add_child(it)
+	var go := _intro_label(tr("▶ Fight!"), 32, Color(0.05, 0.35, 0.1))
 	intro_box.add_child(go)
+	intro_box.add_child(_intro_label(tr("Tap to start"), 18, Color(0.25, 0.24, 0.25)))
 	intro_card.visible = true
 	tray.visible = false
 	call_deferred("_layout")
+
+func _intro_label(t: String, fs: int, col: Color) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0.95, 0.95, 0.92, 0.7))
+	l.add_theme_constant_override("outline_size", 6)
+	return l
+
+## The opening words in the middle of the safe area, the fog a little larger behind them; on a short screen
+## (text size 1.4) the words shrink until they fit.
+func _layout_intro(s: Rect2) -> void:
+	intro_card.position = Vector2.ZERO
+	intro_card.size = size
+	if not intro_card.visible:
+		return
+	var w := minf(820.0, s.size.x - 48.0)
+	intro_box.scale = Vector2.ONE
+	intro_box.custom_minimum_size = Vector2(w, 0)
+	intro_box.size = Vector2(w, 0)
+	intro_box.reset_size()
+	var h := intro_box.get_combined_minimum_size().y
+	var room := s.size.y - 24.0
+	var k := minf(1.0, room / maxf(h, 1.0))
+	intro_box.scale = Vector2(k, k)
+	var vis := Vector2(w, h) * k
+	intro_box.position = s.position + (s.size - vis) / 2.0
+	var fog := Vector2(vis.x * 1.45 + 120.0, vis.y * 1.5 + 120.0)
+	intro_fog.size = fog
+	intro_fog.position = intro_box.position + vis / 2.0 - fog / 2.0
+
+func _on_intro_input(ev: InputEvent) -> void:
+	# single taps: MouseButton only (phones send ScreenTouch + an emulated mouse click)
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		_close_intro()
 
 func _close_intro() -> void:
 	intro_card.visible = false
@@ -1433,6 +1484,11 @@ func _player_input(dt: float) -> void:
 			_fire_up()
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if intro_card != null and intro_card.visible and ev is InputEventKey and ev.pressed and not ev.echo \
+			and ev.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		_close_intro()
+		return
 	if ev is InputEventKey and ev.pressed and ev.echo and ev.keycode in [KEY_Q, KEY_E]:
 		pass   # holding Q / E keeps moving the power
 	elif not (ev is InputEventKey) or not ev.pressed or ev.echo:
@@ -1496,6 +1552,7 @@ func _fire_up() -> void:
 	if not charging:
 		return
 	charging = false
+	last_power = maxf(power, 0.08)
 	_fire(power)
 	power = 0.0
 
@@ -1735,6 +1792,9 @@ func _refresh_hud() -> void:
 	lbl_mode.text = tr("AIM · W S aim · A D turn · Q E power %d%% · Space fire · Tab move") % roundi(pc_power * 100.0) if aim_mode \
 			else tr("MOVE · A D walk · W / Space jump · Tab aim")
 	view.power = pc_power if power_slider.visible and not charging and aim_mode else view.power
+	view.arc_power = -1.0
+	if _easy_arc() and _human_turn() and engine.phase in ["intro", "aim"]:
+		view.arc_power = power if charging else (pc_power if power_slider.visible else last_power)
 	view.target_ui = _human_turn() and engine.phase == "aim"
 	lbl_hint.text = _hint() if (_human_turn() or (started and engine.phase == "intro" and not engine.is_cpu_turn())) else ""
 	lbl_cpu.visible = started and engine.is_cpu_turn() and engine.phase == "aim" and cpu_state in ["", "think", "walk"]
@@ -1833,6 +1893,26 @@ func _draw_bars() -> void:
 		y += step
 
 # -- online (M3) -------------------------------------------------------------------
+## Owner 2026-12-16 "on easy add a projectile arc": a dotted flight arc while aiming, in battles where every
+## computer crew is Easy (campaign missions 1-2, QUICK GAME Easy, CREATE GAME with Easy computers). Never
+## online, nor with people only.
+func _easy_arc() -> bool:
+	if _online():
+		return false
+	var mine := {}   # the sides people play on: a computer ally there (QUICK GAME Easy's Normal ally) doesn't count
+	for t in engine.teams:
+		if int(t.get("cpu", 0)) == 0:
+			mine[int(t["side"])] = true
+	var any := false
+	for t in engine.teams:
+		var c := int(t.get("cpu", 0))
+		if c == 0 or mine.has(int(t["side"])):
+			continue
+		if c > 1:
+			return false
+		any = true
+	return any
+
 func _online() -> bool:
 	return mode == "online" and table != null and table.is_online()
 

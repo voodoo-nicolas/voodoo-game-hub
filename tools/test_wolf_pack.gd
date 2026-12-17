@@ -234,10 +234,10 @@ func _init() -> void:
 	# --- the open world: one land, Sable's tasks one after another, the pass opens the Westwood
 	var ew = E.new()
 	ew.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
-	check(ew.free and ew.regions.size() == 4 and ew.fish.size() == 3, "world: free, four closed lands (west, north, east, south), three pools")
+	check(ew.free and ew.regions.size() == 4 and ew.fish.size() >= 3, "world: free, four closed lands (west, north, east, south), the pools (the map's three + the big land's fish spots)")
 	for fs in ew.fish:
 		check(ew.terrain.water_at(fs.p) > 0.06, "world: a pool lies in water")
-	check(ew.terrain.water_at(ew.terrain.wet_spot(ew.den)) > 0.06 and ew.terrain.wet_spot(ew.den).distance_to(ew.den) < 4000.0, "world: water near the den")
+	check(ew.terrain.water_at(ew.terrain.wet_spot(ew.den)) > 0.06 and ew.terrain.wet_spot(ew.den).distance_to(ew.den) < 8000.0, "world: water near the den")   # 2026-12-16: the land doubled (was 4000)
 	var rgw: Dictionary = ew.region("west")
 	check(not (rgw.rect as Rect2).has_point(rgw.pass), "world: the pass stands outside the closed land")
 	var edge_p := Vector2((rgw.rect as Rect2).end.x + 20.0, ew.den.y)
@@ -253,7 +253,7 @@ func _init() -> void:
 	check(kinds.has("howl") and kinds.has("water") and kinds.has("fish") and kinds.has("pass") and kinds.has("danger"), "world: the kinds of place are there (%s)" % str(kinds.keys()))
 	var pond_ok := false
 	for lk in ew.terrain.lakes:
-		if (lk.c as Vector2).distance_to(ew.den) < 3500.0:
+		if (lk.c as Vector2).distance_to(ew.den) < 7000.0:   # 2026-12-16: the land doubled (was 3500)
 			pond_ok = true
 	check(pond_ok, "world: the hand-placed pond lies by the den")
 	var hero_was: Vector2 = ew.hero.p
@@ -438,11 +438,11 @@ func _init() -> void:
 	check(e9.revealed == e8.revealed, "fog round trip")
 	check(e9.pack[0].down_t > 0.0, "wolf down time kept")
 
-	# --- the open world: the land is a quarter bigger, day and night, skills by use
+	# --- the open world: the land is two and a half times the old one (a quarter bigger 2026-12-13, doubled again 2026-12-16), day and night, skills by use
 	var eg = E.new()
 	eg.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
-	check(is_equal_approx(eg.W, 11776.0 * E.WORLD_K * 1.25) and is_equal_approx(eg.H, 9728.0 * E.WORLD_K * 1.25), "world: a quarter bigger, the North on top, the steppe east and Millbrook south")
-	check(eg.den.is_equal_approx(Vector2(5200, 5060) * E.WORLD_K * 1.25), "world: the den moved out with the land")
+	check(is_equal_approx(eg.W, 11776.0 * E.WORLD_K * 2.5) and is_equal_approx(eg.H, 9728.0 * E.WORLD_K * 2.5), "world: twice the last size, the North on top, the steppe east and Millbrook south")
+	check(eg.den.is_equal_approx(Vector2(5200, 5060) * E.WORLD_K * 2.5), "world: the den moved out with the land")
 	check(not eg.is_night() and eg.day_n == 1, "world: starts by day")
 	var saw_night := false
 	var saw_dawn := false
@@ -472,13 +472,52 @@ func _init() -> void:
 	eg2.from_dict(gd)
 	check(eg2.day_n == eg.day_n and absf(eg2.clock - eg.clock) < 0.001 and eg2.skill_level("speed") == 2 and eg2.hero.p.distance_to(eg.hero.p) < 1.0, "world: day, clock, skills and place survive a save")
 	gd["k"] = E.WORLD_K
+	var nth: float = float(eg.mapd.north)
+	# (2026-12-16: the save is made old-size the whole way, its wolf where the old land had it, so the
+	# same spot comes back; scaling today's spot 2.5x walked off the bigger land)
+	var kf3: float = float(eg.map_k) / E.WORLD_K
+	var old3: Vector2 = (eg.hero.p - Vector2(0, nth)) / kf3 + Vector2(0, nth / kf3)
+	gd["north"] = nth / kf3
+	gd["hero"][0] = old3.x
+	gd["hero"][1] = old3.y
 	var eg3 = E.new()
 	eg3.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
 	eg3.from_dict(gd)
 	# (the land grows from the old land's corner, which now lies below the North)
-	var nth: float = float(eg.mapd.north)
-	var want3: Vector2 = (eg.hero.p - Vector2(0, nth)) * 1.25 + Vector2(0, nth)
-	check(eg3.hero.p.distance_to(want3) < 2500.0 and eg3.terrain.water_at(eg3.hero.p) < 0.06, "world: an older, smaller save moves out with the land")
+	var want3: Vector2 = eg.hero.p
+	check(eg3.hero.p.distance_to(want3) < 2500.0 and eg3.terrain.water_at(eg3.hero.p) < 0.06, "world: an older, smaller save moves out with the land (off by %d px, water %.2f)" % [int(eg3.hero.p.distance_to(want3)), eg3.terrain.water_at(eg3.hero.p)])
+	# a save from packs v20-v22 (the land at 1.25x): the wolf comes back to the same spot on the doubled land
+	var gd4: Dictionary = JSON.parse_string(JSON.stringify(eg.to_dict()))
+	var k4: float = E.WORLD_K * 1.25
+	var kf4: float = float(eg.map_k) / k4
+	var old4: Vector2 = (eg.hero.p - Vector2(0, nth)) / kf4 + Vector2(0, nth / kf4)
+	gd4["k"] = k4
+	gd4["north"] = nth / kf4
+	gd4["hero"][0] = old4.x
+	gd4["hero"][1] = old4.y
+	var eg4 = E.new()
+	eg4.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	eg4.from_dict(gd4)
+	check(eg4.hero.p.distance_to(eg.hero.p) < 2500.0, "world: a save from packs v20-v22 lands on the same spot (off by %d px)" % int(eg4.hero.p.distance_to(eg.hero.p)))
+	# ... and the country it had seen is still seen where it lies (its fog stretched with the land, not copied 1:1)
+	var oldfog := PackedByteArray()
+	var ofw: int = int(ceil(eg.FOG_W / kf4))
+	var ofh: int = int(ceil(eg.FOG_H / kf4))
+	oldfog.resize(ofw * ofh)
+	var ohc: Vector2i = Vector2i(old4 / E.TCELL)
+	for y in range(ohc.y - 3, ohc.y + 4):
+		for x in range(ohc.x - 3, ohc.x + 4):
+			if x >= 0 and y >= 0 and x < ofw and y < ofh:
+				oldfog[y * ofw + x] = 1
+	gd4["fog"] = Marshalls.raw_to_base64(oldfog)
+	gd4["fog_w"] = ofw
+	gd4["fog_h"] = ofh
+	var eg5 = E.new()
+	eg5.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	eg5.from_dict(gd4)
+	var hc5: Vector2i = Vector2i(eg.hero.p / E.TCELL)
+	var far5: Vector2i = Vector2i((eg.hero.p + Vector2(0, 30000)) / E.TCELL)
+	check(eg5.revealed[hc5.y * eg5.FOG_W + hc5.x] == 1 and eg5.revealed[mini(far5.y, eg5.FOG_H - 1) * eg5.FOG_W + far5.x] == 0, "world: an older save's seen country stays where it lies")
 	# --- the North and the extras (2026-12-16)
 	var en = E.new()
 	en.start(D.MAPS.home, D.WORLD_MISSION, 2, D.campaign_role(2), D.rank(2).roster)
@@ -511,7 +550,7 @@ func _init() -> void:
 			grouse += 1
 	check(hares >= 6 and grouse >= 10, "extras: snow hares (%d) and grouse (%d)" % [hares, grouse])
 	var hm: Dictionary = D.MAPS.home
-	check(en.finds.size() == (hm.finds as Array).size() and en.finds.size() >= 12 and en.carcasses.size() == (hm.carcasses as Array).size() and en.berries.size() == (hm.berries as Array).size(), "extras: every find, old kill and berry bush of the map (%d, %d, %d)" % [en.finds.size(), en.carcasses.size(), en.berries.size()])
+	check(en.finds.size() >= (hm.finds as Array).size() and en.finds.size() >= 12 and en.carcasses.size() >= (hm.carcasses as Array).size() and en.berries.size() >= (hm.berries as Array).size(), "extras: every find, old kill and berry bush of the map (%d, %d, %d)" % [en.finds.size(), en.carcasses.size(), en.berries.size()])
 	for fd in en.finds:
 		check(inside(fd.p, {"w": en.W, "h": en.H}) and en.terrain.water_at(fd.p) < 0.03, "extras: find %s on dry land" % fd.id)
 	# a find: walk up to it
@@ -563,7 +602,7 @@ func _init() -> void:
 	# an old save (before the North): the wolf comes back to the same spot in the old land, now further down
 	var oldd: Dictionary = nsd.duplicate(true)
 	oldd.erase("north")
-	var north_px: float = 2560.0 * E.WORLD_K * 1.25
+	var north_px: float = 2560.0 * E.WORLD_K * 2.5
 	oldd["hero"] = [en.den.x + 200.0, en.den.y - north_px, 50.0, 50.0]
 	var en3 = E.new()
 	en3.start(D.MAPS.home, D.WORLD_MISSION, 2, D.campaign_role(2), D.rank(2).roster)
@@ -684,6 +723,214 @@ func _init() -> void:
 	ecx.start(D.map_for(D.mission("c12")), D.mission("c12"), 4, "leader", D.rank(4).roster)
 	ecx._train("speed", 999.0, [])
 	check(ecx.skill_level("speed") == 1 and not ecx.is_night(), "no skills or night outside the open world")
+
+	# the big land (2026-12-16, third round): twice as wide and long, the great mountain, the places
+	var t0 := Time.get_ticks_msec()
+	var bl = E.new()
+	bl.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	print("big land: built in %d ms" % (Time.get_ticks_msec() - t0))
+	check(bl.W > 100000.0 and bl.H > 80000.0, "big land: twice the size (%d x %d px)" % [bl.W, bl.H])
+	var tiers := {}
+	var ids := {}
+	var all_in := true
+	for pl in bl.places:
+		tiers[pl.tier] = int(tiers.get(pl.tier, 0)) + 1
+		ids[pl.id] = true
+		all_in = all_in and pl.p.x >= 0.0 and pl.p.y >= 0.0 and pl.p.x <= bl.W and pl.p.y <= bl.H
+	print("big land places: ", tiers, "  finds: ", bl.finds.size(), "  herds: ", bl.herd.size(), "  posts: ", bl.posts.size())
+	check(ids.size() == bl.places.size(), "big land: every place id is its own")
+	check(all_in, "big land: every place inside the land")
+	check(int(tiers.get("major", 0)) >= 49 and int(tiers.get("major", 0)) <= 66, "big land: 49-60ish major places (%d)" % int(tiers.get("major", 0)))
+	check(int(tiers.get("minor", 0)) >= 100 and int(tiers.get("minor", 0)) <= 150, "big land: 100-150 minor places (%d)" % int(tiers.get("minor", 0)))
+	check(int(tiers.get("ground", 0)) >= 40 and int(tiers.get("ground", 0)) <= 60, "big land: 40-60 hunting grounds, fish and food (%d)" % int(tiers.get("ground", 0)))
+	check(bl.finds.size() >= 100 and bl.finds.size() <= 150, "big land: 100-150 things to find (%d)" % bl.finds.size())
+	check(int(tiers.get("encounter", 0)) == 30 and int(tiers.get("secret", 0)) == 30, "big land: 30 encounters, 30 secrets")
+	var seen0 := 0
+	for pl in bl.places:
+		if pl.seen:
+			seen0 += 1
+	check(seen0 == 1, "big land: only the den is on the map at first (%d)" % seen0)
+	var bl2 = E.new()
+	bl2.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	var same: bool = bl2.places.size() == bl.places.size()
+	for i in mini(bl.places.size(), bl2.places.size()):
+		same = same and bl.places[i].id == bl2.places[i].id and bl.places[i].p == bl2.places[i].p
+	check(same, "big land: the same land always gets the same places")
+	# the great mountain
+	var tt = bl.terrain
+	check(tt.peak.x > 0.0 and (bl.region("north").rect as Rect2).has_point(tt.peak), "mountain: it stands in the Snowpeaks")
+	check(tt.height_at(tt.peak) * 16.0 > 110.0, "mountain: over 110 m high (%d m)" % int(tt.height_at(tt.peak) * 16.0))
+	var prof := ""
+	for k in 11:
+		prof += " %.1f:%.2f" % [k / 10.0, tt.height_at(tt.peak + Vector2(tt.peak_r * k / 10.0, 0))]
+	print("  mountain profile (radius:height) r=%d px%s" % [int(tt.peak_r), prof])
+	var sheer_n := 0
+	for k in 24:
+		if tt.sheer_at(tt.peak + Vector2.from_angle(TAU * k / 24.0) * tt.peak_r * 0.55) > 0.5:
+			sheer_n += 1
+	check(sheer_n >= 16, "mountain: its flanks are sheer (%d of 24)" % sheer_n)
+	var pt: Array = tt.peak_trail
+	var climb_max := 0.0
+	for k in range(1, pt.size()):
+		climb_max = maxf(climb_max, tt.climb(pt[k - 1], pt[k]))
+	check(pt.size() > 50 and tt.height_at(pt.back()) - tt.height_at(pt[0]) > 6.0, "mountain: the trail climbs to the top")
+	var steep_n := 0
+	for k in range(1, pt.size()):
+		var cv: float = tt.climb(pt[k - 1], pt[k])
+		if cv > 0.2:
+			steep_n += 1
+			if steep_n <= 12:
+				print("  steep trail bit %d/%d: %.2f at %.2f of the radius, seg %d px, h %.2f" % [k, pt.size(), cv, (pt[k] as Vector2).distance_to(tt.peak) / tt.peak_r, int((pt[k] as Vector2).distance_to(pt[k - 1])), tt.height_at(pt[k])])
+	check(climb_max < 0.25, "mountain: the trail is never a wall (steepest %.2f a cell)" % climb_max)
+	var side: Vector2 = Vector2.ZERO
+	for k in 48:
+		var q: Vector2 = tt.peak + Vector2.from_angle(TAU * k / 48.0) * tt.peak_r * 0.6
+		if tt.sheer_at(q) > 0.9:
+			side = q
+			break
+	var up: Vector2 = (tt.peak - side).normalized()
+	var h_before: float = tt.height_at(side)
+	var moved: Vector2 = side
+	for k in 40:
+		moved = bl._move(moved, up * 300.0, 0.05, true)
+	check(tt.height_at(moved) <= h_before + 0.35, "mountain: a wolf cannot scramble up the sheer side")
+	# a view shows the places round it; the summit shows far
+	var lm_pl: Dictionary = {}
+	for pl in bl.places:
+		if pl.kind == "landmark":
+			lm_pl = pl
+			break
+	bl.hero.p = lm_pl.p
+	var bev: Array = bl.step(0.05, {})
+	var saw := false
+	for e in bev:
+		if e[0] == "view":
+			saw = true
+	check(lm_pl.found and saw and bl.places_seen() > 3, "views: a landmark shows the places round it (%d on the map)" % bl.places_seen())
+	var hidden_shown := false
+	for pl in bl.places:
+		if pl.seen and not pl.found and pl.hidden:
+			hidden_shown = true
+	check(not hidden_shown, "views: hidden places stay hidden")
+	# an encounter shows its secret
+	var enc: Dictionary = {}
+	for pl in bl.places:
+		if pl.kind == "encounter":
+			enc = pl
+			break
+	bl.hero.p = enc.p
+	var eev: Array = bl.step(0.05, {})
+	var sec_seen := false
+	for pl in bl.places:
+		if pl.kind == "secret" and int(pl.n) == int(enc.n):
+			sec_seen = pl.seen and not pl.found
+	var enc_ev := false
+	for e in eev:
+		if e[0] == "encounter" and str(e[2]) != "":
+			enc_ev = true
+	check(enc_ev and sec_seen and bl.encounters_met == 1, "encounter: it tells its story and shows its secret on the map")
+	# a spring fills thirst, a rare plant mends once a day
+	for pl in bl.places:
+		if pl.kind == "spring":
+			bl.hero.p = pl.p
+			break
+	bl.thirst = 10.0
+	for k in 20:
+		bl.step(0.1, {})
+	check(bl.thirst > 60.0, "spring: drinking there fills thirst (%d)" % int(bl.thirst))
+	var plant: Dictionary = {}
+	for pl in bl.places:
+		if pl.kind == "plant":
+			plant = pl
+			break
+	bl.hero.p = plant.p
+	bl.hero.hp = 20.0
+	var ate: bool = bl._eat_berries([])
+	check(ate and bl.hero.hp >= minf(float(bl.hero.max_hp), 20.0 + E.PLANT_HEAL) - 0.1 and plant.used, "plant: a bite mends (ate %s, hp %d of %d, used %s)" % [ate, int(bl.hero.hp), int(bl.hero.max_hp), plant.used])
+	bl._eat_berries([])
+	check(bl.plants_eaten == 1, "plant: only once a day")
+	bl._restock()
+	check(not plant.used, "plant: it grows again at dawn")
+	var Pl0 = load("res://scripts/games/wolf_pack/wolf_pack_places.gd")
+	# migrating herds walk their route by day, there and back, and the herd follows (2026-12-16, fourth round)
+	for pl in bl.places:
+		if str(pl.kind) == "migration":
+			print("  migration %s: route of %d stops, land %s" % [pl.name, (pl.get("route", []) as Array).size(), Pl0.land_of(pl.p, bl.mapd)])
+	check(bl.routes.size() == 4, "migration: four herds have a route (%d)" % bl.routes.size())
+	var mg0: int = bl.routes.keys()[0]
+	var mr0: Dictionary = bl.routes[mg0]
+	var mstart0: Vector2 = mr0.home
+	var mwalked := 0.0
+	var mlastp: Vector2 = mstart0
+	for k in 600:
+		bl.clock = 0.3   # keep it day
+		bl._migrate(1.0)
+		mwalked += (mr0.home as Vector2).distance_to(mlastp)
+		mlastp = mr0.home
+	check(mwalked > 15000.0, "migration: the herd walks its route (%d px in ten minutes)" % int(mwalked))
+	for an in bl.herd:
+		if int(an.g) == mg0:
+			an.p = mr0.home
+			an.home = mr0.home
+	var mmembers := 0
+	var mnear := 0
+	for k2 in 200:
+		bl.clock = 0.3
+		bl.step(0.5, {})
+	for an in bl.herd:
+		if int(an.g) == mg0 and an.alive:
+			mmembers += 1
+			if (an.p as Vector2).distance_to(mr0.home) < 1600.0:
+				mnear += 1
+	check(mmembers > 0 and mnear * 2 >= mmembers, "migration: the animals keep up with their herd (%d of %d)" % [mnear, mmembers])
+	var mnight_at: Vector2 = mr0.home
+	bl.clock = 0.85
+	if bl.is_night():
+		bl._migrate(30.0)
+		check((mr0.home as Vector2).distance_to(mnight_at) < 1.0, "migration: the herd rests at night")
+	var mrsd: Dictionary = JSON.parse_string(JSON.stringify(bl.to_dict()))
+	var mbl4 = E.new()
+	mbl4.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	mbl4.from_dict(mrsd)
+	check((mbl4.routes[mg0].home as Vector2).distance_to(mr0.home) < 300.0, "migration: the save keeps where the herd has got to")
+	# den hollows: the home den, the old dens and the hidden caves; the wall stops you, the mouth lets you in
+	var mn_old := 0
+	var mn_cave := 0
+	for h in bl.hollows:
+		if str(h.kind) == "oldden":
+			mn_old += 1
+		elif str(h.kind) == "cave":
+			mn_cave += 1
+	check(bl.hollows.size() == 1 + mn_old + mn_cave and mn_old == 7 and mn_cave == 5, "hollows: the den, 7 old dens, 5 caves (%d, %d, %d)" % [bl.hollows.size(), mn_old, mn_cave])
+	var mhh: Dictionary = bl.hollows[0]
+	var mback_a: float = float(mhh.mouth) + PI
+	var moutside: Vector2 = (mhh.c as Vector2) + Vector2.from_angle(mback_a) * 420.0
+	bl.hero.p = moutside
+	var mstopped: Vector2 = moutside
+	for k in 60:
+		mstopped = bl._move(mstopped, Vector2.from_angle(mback_a + PI) * 300.0, 1.0 / 30.0, true)
+		bl.hero.p = mstopped
+	check(mstopped.distance_to(mhh.c) > float(mhh.r_out) - 5.0, "hollows: the back wall stops the wolf (%d px from the middle)" % int(mstopped.distance_to(mhh.c)))
+	var mfront: Vector2 = (mhh.c as Vector2) + Vector2.from_angle(float(mhh.mouth)) * 420.0
+	bl.hero.p = mfront
+	var mwent: Vector2 = mfront
+	for k in 60:
+		mwent = bl._move(mwent, Vector2.from_angle(float(mhh.mouth) + PI) * 300.0, 1.0 / 30.0, true)
+		bl.hero.p = mwent
+	check(not bl.hollow_at(mwent).is_empty(), "hollows: through the mouth the wolf walks in (%d px from the middle)" % int(mwent.distance_to(mhh.c)))
+	# every encounter has its scene in 3D
+	var M3 = load("res://scripts/games/wolf_pack/wolf_pack_meet3d.gd")
+	var Pl = load("res://scripts/games/wolf_pack/wolf_pack_places.gd")
+	check(M3.CAST.size() == Pl.ENCOUNTERS.size(), "encounters: a scene for each of the %d" % Pl.ENCOUNTERS.size())
+	# your own mark and the map survive a save
+	bl.marker = Vector2(5000, 6000)
+	var bsd: Dictionary = JSON.parse_string(JSON.stringify(bl.to_dict()))
+	var bl3 = E.new()
+	bl3.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
+	bl3.from_dict(bsd)
+	check(bl3.marker.distance_to(Vector2(5000, 6000)) < 1.0, "save: your mark is kept")
+	check(bl3.places_seen() == bl.places_seen() and bl3.places_found() == bl.places_found(), "save: places on the map and found are kept")
+	check(bl3.encounters_met == 1, "save: encounters met are kept")
 
 	print("wolf_pack test: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails > 0 else 0)

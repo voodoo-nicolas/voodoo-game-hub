@@ -31,6 +31,12 @@ var lake_c := Vector2.ZERO
 var lakes: Array = []                # [{c: world pos, r: Vector2 radii}]
 var snowy := false                   # snow on the ground (shader + trees + weather)
 var snow := PackedFloat32Array()     # 0..1 snow lying here (the open world's North; a snowy map type is all snow)
+## The great mountain (2026-12-16, owner: "in the north... make a HUGE mountain, that takes a while to climb, and offers
+## a good view of the world"): its flanks are sheer (1 = no wolf scrambles up here), only its spiral trail climbs.
+var sheer := PackedFloat32Array()
+var peak := Vector2(-1, -1)          # world px of the summit (-1 = no mountain on this map)
+var peak_r: float = 0.0              # its foot's radius, world px
+var peak_trail: Array = []           # the spiral trail, foot to summit (world px)
 var north_rows: int = 0              # grid rows added on top of the old land (the North); 0 on every other map
 var east_cols: int = 0               # grid columns added right of the old land (the Greymane Steppe)
 var south_rows: int = 0              # grid rows added under the old land (Millbrook)
@@ -132,6 +138,11 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 			nt.append((q2 as Vector2) / size)
 		out["north"] = {"frac": north / size.y, "pass_x": float(nd.get("pass_x", 0.5)), "trail": nt,
 			"flat": ((nd.get("flat", []) as Array).map(func(q3): return (q3 as Vector2) / size))}
+		if nd.has("peak"):
+			var pk: Dictionary = nd.peak
+			# "top", not "h": the engine stretches every "h" with the map (an 8.5 became 74 and a flat mesa).
+			out["north"]["peak"] = {"c": (pk.c as Vector2) / size, "r": (pk.r as Vector2) / size, "h": float(pk.get("top", 8.5)), "turn0": float(pk.get("turn0", 0.6))}
+			out["north"]["trail_peak"] = (nd.get("trail_peak", []) as Array).map(func(q10): return (q10 as Vector2) / size)
 	if east > 0.0:
 		var ed: Dictionary = map_d.get("east_land", {})
 		out["east"] = {"frac": east / size.x, "pass_y": float(ed.get("pass_y", 0.5)),
@@ -202,6 +213,11 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	trail.resize(n)
 	forest.resize(n)
 	snow.resize(n)
+	sheer.resize(n)
+	sheer.fill(0.0)
+	peak = Vector2(-1, -1)
+	peak_r = 0.0
+	peak_trail = []
 	water.fill(0.0)
 	trail.fill(0.0)
 	snow.fill(1.0 if snowy else 0.0)
@@ -263,7 +279,7 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 				continue
 			if f.y < 0.0:
 				hv = _north_height(hv, f, i, big, mid, bigs, nrec, p)
-				height[i] = clampf(hv, 0.0, 2.4)
+				height[i] = clampf(hv, 0.0, 11.0)   # 2.4 until the great mountain (2026-12-16)
 				continue
 			height[i] = clampf(hv, 0.0, 0.999)
 	# 2. Trail mask first: the trail ramps through the ledges instead of cliffing.
@@ -277,6 +293,13 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 			nt_pts.append((q as Vector2) * size)
 		if nt_pts.size() > 1:
 			_stamp_line(_wiggle(nt_pts, sd + 19, 60.0 * K), 1.9, trail)
+		# The great mountain's trail: a spiral round and up, from the foot on the side of the pass to the summit.
+		if peak.x >= 0.0:
+			peak_trail = _peak_spiral(float((nrec.peak as Dictionary).get("turn0", 0.6)))
+			_stamp_line(peak_trail, 2.2, trail)
+			var tp: Array = (nrec.get("trail_peak", []) as Array).map(func(q11): return (q11 as Vector2) * size)
+			if tp.size() > 1:
+				_stamp_line(_wiggle(tp, sd + 29, 40.0 * K), 1.7, trail)   # from the Frost Cave to the mountain's foot
 	if east_cols > 0:
 		var et_pts: Array = (erec.get("trail", []) as Array).map(func(q): return (q as Vector2) * size)
 		if et_pts.size() > 1:
@@ -288,6 +311,7 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 		if rd_pts.size() > 1:
 			_stamp_line(_wiggle(rd_pts, sd + 31 + ri, 14.0 * K), 2.1, trail)
 		ri += 1
+	_mark_sheer()
 	# 3. Terraces: sharp ledges, soft ramps where the ramp noise is low or on the trail.
 	var cliff_k: float = float(kn.cliff)
 	for i in n:
@@ -373,6 +397,59 @@ var _noise_rows: int = 0   # the North's extra rows: the noise moves down by the
 ## a snowy upland behind it, and high peaks along the far edge. Heights go past 1 here (taller than the valley).
 func _north_height(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: PackedFloat32Array, bigs: PackedFloat32Array, nrec: Dictionary, p: Vector2) -> float:
 	var nf := -f.y                                   # 0 at the old edge .. ~0.55 at the top
+	var pk: Dictionary = nrec.get("peak", {})
+	if not pk.is_empty():
+		if peak.x < 0.0:
+			peak = (pk.c as Vector2) * world
+			peak_r = (pk.r as Vector2).x * world.x
+		var d: float = p.distance_to(peak) / peak_r
+		if d < 1.3:
+			# Steep near the top, easing out into a wide foot; a little crag noise, less of it high up.
+			# The top tenth is a low rounded dome, so the last walk to the summit is a slope, not a wall.
+			var cone: float = pow(clampf(1.0 - maxf(d, 0.1), 0.0, 1.0), 1.35) * float(pk.get("h", 8.5))
+			cone += 0.35 * maxf(0.0, 1.0 - d * d / 0.01)
+			cone += (mid[i] - 0.5) * 0.5 * clampf(1.0 - d, 0.0, 0.5)
+			var foot: float = smoothstep(1.3, 0.85, d)
+			var under: float = _north_base(hv, f, i, big, mid, bigs, nrec, p)
+			return maxf(under, lerpf(under, 0.75 + cone, foot))
+	return _north_base(hv, f, i, big, mid, bigs, nrec, p)
+
+## The spiral trail up the great mountain: from just outside its foot (at turn0 x a full turn from east, clockwise
+## on the map) round and up for 3.25 turns to near the top, then straight to the summit. Points every half cell.
+func _peak_spiral(turn0: float) -> Array:
+	var out: Array = []
+	var turns := 3.25
+	var a0 := turn0 * TAU
+	var n := 2400
+	for k in n + 1:
+		var t := float(k) / float(n)
+		var r: float = lerpf(1.08, 0.1, t) * peak_r
+		var a: float = a0 - t * turns * TAU
+		var q: Vector2 = peak + Vector2.from_angle(a) * r
+		if out.is_empty() or (out.back() as Vector2).distance_to(q) > CELL * 0.45:
+			out.append(q)
+	var last: Vector2 = out.back()
+	for k in range(1, 6):
+		out.append(last.lerp(peak, float(k) / 5.0))
+	return out
+
+## The sheer flanks: the mountain from a little above its foot up, wherever its trail is not.
+func _mark_sheer() -> void:
+	if peak.x < 0.0:
+		return
+	for y in gh:
+		for x in gw:
+			var q := Vector2(x, y) * CELL
+			var d: float = q.distance_to(peak) / peak_r
+			if d < 0.9:
+				var i := y * gw + x
+				sheer[i] = clampf((0.9 - d) / 0.08, 0.0, 1.0) * (1.0 - smoothstep(0.15, 0.45, trail[i]))
+
+func sheer_at(p: Vector2) -> float:
+	return sample(sheer, p) if sheer.size() == gw * gh else 0.0
+
+func _north_base(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: PackedFloat32Array, bigs: PackedFloat32Array, nrec: Dictionary, p: Vector2) -> float:
+	var nf := -f.y
 	var upland: float = 0.6 + (big[i] - 0.5) * 0.55 + mid[i] * 0.12 + smoothstep(0.3, 0.55, nf) * 1.05 + maxf(0.0, bigs[i] - 0.58) * 1.6
 	for q in nrec.get("flat", []):
 		var c: Vector2 = (q as Vector2) * world
@@ -570,6 +647,10 @@ func slope_at(p: Vector2) -> float:
 ## start in a river or on a cliff face).
 ## The nearest point with water at least `deep` (0..1) to p, or p itself when the map has none.
 func wet_spot(p: Vector2, deep: float = 0.12) -> Vector2:
+	# Already in water (the big land's fish pools are placed in it): no search over the whole land (2026-12-16).
+	var c0 := Vector2i(int(p.x / CELL), int(p.y / CELL))
+	if c0.x >= 0 and c0.y >= 0 and c0.x < gw and c0.y < gh and water[c0.y * gw + c0.x] >= deep:
+		return Vector2(c0) * CELL
 	var best := p
 	var bd := 1e18
 	for y in gh:
@@ -614,7 +695,7 @@ func _grid() -> AStarGrid2D:
 			var wp := Vector2(x + 0.5, y + 0.5) * CELL
 			var i := y * gw + x
 			var wet: float = water[i]
-			var solid: bool = (slope_at(wp) > CLIFF_SLOPE * 1.25 and trail[i] < 0.3) or (wet > 0.6 and not frozen)
+			var solid: bool = (slope_at(wp) > CLIFF_SLOPE * 1.25 and trail[i] < 0.3) or (wet > 0.6 and not frozen) or sheer[i] > 0.5
 			if solid:
 				g.set_point_solid(Vector2i(x, y), true)
 			else:

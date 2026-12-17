@@ -196,6 +196,7 @@ func _brush(r: int) -> Array:
 ## Highest open-sky standing spots, at least `gap` apart, above `water_y`.
 func spawn_spots(count: int, water_y: float, gap: float, rng: RandomNumberGenerator) -> Array:
 	var cands := []
+	var hidden := []   # spots with ground somewhere over their heads (caves, galleries, under overhangs)
 	var x := 40
 	while x < w - 40:
 		var y := 4
@@ -208,13 +209,25 @@ func spawn_spots(count: int, water_y: float, gap: float, rng: RandomNumberGenera
 						ok = false
 						break
 				if ok and is_solid(x - 6, y + 4) and is_solid(x + 6, y + 4):
-					cands.append(Vector2(x, y))
+					if _open_sky(x, y - 26):
+						cands.append(Vector2(x, y))
+					else:
+						hidden.append(Vector2(x, y))
 			y += 1
 		x += 9
+	# Owner 2026-12-16: skeletons were placed in sealed caves (mission 1's right-hand one, mission 2's
+	# bottom-left one) with nothing to get out but rockets. Spots under the open sky come first; caves,
+	# overhangs and galleries only when the sky spots run out (Bell Tower, Catacombs, big crews).
 	var picked := []
 	var tries := 0
+	if cands.is_empty():
+		cands = hidden
+		hidden = []
 	while picked.size() < count and tries < 4000 and not cands.is_empty():
 		tries += 1
+		if tries == 2000 and not hidden.is_empty():
+			cands.append_array(hidden)   # still short of spots: let the covered ones in
+			hidden = []
 		var p: Vector2 = cands[rng.randi_range(0, cands.size() - 1)]
 		var far := true
 		for q in picked:
@@ -226,6 +239,13 @@ func spawn_spots(count: int, water_y: float, gap: float, rng: RandomNumberGenera
 		if tries % 500 == 0:
 			gap *= 0.8
 	return picked
+
+## Nothing solid straight above (x, y) up to the top of the map, nor 6 px either side.
+func _open_sky(x: int, y: int) -> bool:
+	for yy in range(y, -1, -3):
+		if is_solid(x, yy) or is_solid(x - 6, yy) or is_solid(x + 6, yy):
+			return false
+	return true
 
 func to_png() -> PackedByteArray:
 	return solid.save_png_to_buffer()

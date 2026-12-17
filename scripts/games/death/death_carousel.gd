@@ -87,6 +87,7 @@ class Menu extends Base:
 	var rules_grid: RulesGrid
 	var camp_pop: Control
 	var pop_go: Button
+	var menu_col := Rect2()    # the Landing's menu column (layout_extra); the CAMPAIGN pop-up takes its place
 
 	func accent() -> Color:
 		return ACCENT
@@ -245,7 +246,7 @@ class Menu extends Base:
 		dim.focus_mode = Control.FOCUS_NONE
 		dim.set_meta("sfx", "")
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0, 0, 0, 0.6)
+		sb.bg_color = Color(0, 0, 0, 0.35)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			dim.add_theme_stylebox_override(st, sb)
 		dim.pressed.connect(_close_pop)
@@ -294,23 +295,37 @@ class Menu extends Base:
 		var n := int(c.get("cont", c["next"]))
 		(pop_go.get_node("Sub") as Label).text = kit.tr("Mission %d · %s") % [n + 1, kit.tr(Campaign.mission(n)["name"])]
 		camp_pop.visible = true
+		_menu_shown(false)
 		_layout_pop(size)
+
+	## Owner 2026-12-16 ("hit campaign, and the menu overlaps the original one"): while the CAMPAIGN pop-up
+	## is open the Landing's own buttons hide and the pop-up sits in their column.
+	func _menu_shown(on: bool) -> void:
+		var land: Control = screens["landing"]
+		for n in ["Play", "Two", "Create", "Records", "Options"]:
+			var c: Control = land.get_node_or_null(n)
+			if c != null:
+				c.visible = on
+		var cb: Control = land.get_node_or_null("Cpu")
+		if cb != null:
+			cb.visible = on and _has_save()
 
 	func _close_pop() -> void:
 		camp_pop.visible = false
+		_menu_shown(true)
 
 	func _pop_continue() -> void:
-		camp_pop.visible = false
+		_close_pop()
 		_start("campaign")
 
 	func _pop_new() -> void:
-		camp_pop.visible = false
+		_close_pop()
 		if kit.cfg.has("campaign_new"):
 			kit.cfg.campaign_new.call()   # a fresh run: Mission 1 next
 		_start("campaign")
 
 	func _pop_missions() -> void:
-		camp_pop.visible = false
+		_close_pop()
 		kit.go_screen("campaign")
 
 	## CREATE GAME: the title, the form in the middle, START + ONLINE at the bottom.
@@ -364,11 +379,14 @@ class Menu extends Base:
 		if camp_pop == null:
 			return
 		var box: Control = camp_pop.get_node("Box")
-		var w := minf(s.x - 48.0, 520.0)
+		var col := menu_col if menu_col.size.x > 0.0 else Rect2(24.0, 24.0, s.x - 48.0, s.y - 48.0)
+		var w := minf(col.size.x, 520.0)
 		box.size = Vector2(w, 0)
 		box.reset_size()
 		box.size.x = w
-		box.position = Vector2((s.x - w) / 2.0, maxf(24.0, (s.y - box.get_combined_minimum_size().y) / 2.0))
+		var bh := box.get_combined_minimum_size().y
+		box.position = Vector2(col.position.x + (col.size.x - w) / 2.0,
+				maxf(col.position.y, col.position.y + (col.size.y - bh) / 2.0))
 		Base.fit(pop_go, 40, w - 60.0)
 
 	func _on_mission(i: int) -> void:
@@ -560,6 +578,9 @@ class Menu extends Base:
 			top = maxf(top, cn.position.y + cn.size.y + 12.0)   # never under the ← corner (text 1.4)
 		var foot_h := 44.0
 		var bottom := s.y - foot_h - 18.0
+		menu_col = Rect2(cx, top, colw, bottom - top)
+		if camp_pop != null and camp_pop.visible:
+			_layout_pop(s)
 		var c: Button = land.get_node("Cpu")
 		var t: Button = land.get_node("Two")
 		var mk: Button = land.get_node("Create")

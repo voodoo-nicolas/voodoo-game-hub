@@ -25,7 +25,8 @@ const MISSIONS := [
 	{"name": "Lantern Cliffs", "brief": "They hold the cliff top. Scatter them, or swap up beside them.",
 		"map": 2, "crew": 3, "foes": [{"crew": 3, "cpu": 2}], "unlock": 2, "new": ["scatter", "swap"], "seed": 303},
 	{"name": "Ossuary Steps", "brief": "Climb the steps. Leave a trap behind you.",
-		"map": 3, "crew": 3, "foes": [{"crew": 3, "cpu": 2}], "unlock": 3, "new": ["trap", "wings"], "seed": 404},
+		# owner 2026-12-16 "mission 4 is HARD": their bones 75 health (was 100)
+		"map": 3, "crew": 3, "foes": [{"crew": 3, "cpu": 2, "hp": 75}], "unlock": 3, "new": ["trap", "wings"], "seed": 404},
 	{"name": "Drowned Chapel", "brief": "Low islands, rotten bridges. The sea rises early here.",
 		"map": 4, "crew": 3, "foes": [{"crew": 4, "cpu": 2}], "unlock": 4, "new": ["shovel", "plank"], "seed": 505, "sudden": 20},
 	{"name": "The Bell Tower", "brief": "Their bones are tougher tonight. Make every shot count.",
@@ -56,7 +57,8 @@ const MISSIONS := [
 	{"name": "Grave Robbers", "brief": "Two fossil skulls lie in the wreck. Break both before their crew breaks one.",
 		"map": 6, "crew": 3, "foes": [{"crew": 3, "cpu": 2}], "unlock": 7, "new": [], "seed": 1616,
 		"goal": {"k": "relics", "n": 2}},
-	{"name": "The Catacombs", "brief": "Two crews hide in the galleries under the hill. Dig them out.",
+	{"name": "The Catacombs", "brief": "Two crews on the hill over the catacombs. The galleries below are cover, or a grave.",
+		# (was "Two crews hide in the galleries under the hill. Dig them out."; since 2026-12-16 crews start under the open sky)
 		"map": 7, "crew": 4, "foes": [{"crew": 3, "cpu": 3}, {"crew": 3, "cpu": 3}], "unlock": 7, "new": [],
 		"seed": 1717, "sudden": 18},
 	# after pack v10 (2026-12-16): the six new maps (Heather's ideas), each mission under its own sky ("sky",

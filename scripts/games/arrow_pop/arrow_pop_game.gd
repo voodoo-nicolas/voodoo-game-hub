@@ -280,6 +280,8 @@ func _deal(n: int) -> void:
 	hint_cell = -1
 	win_dialog.visible = false
 	lose_dialog.visible = false
+	if info and info.has_method("level_start"):  # [2026-12-16 audit] STANDARDS §6b: fails per level decide the win show
+		info.level_start(level)
 	_render()
 
 ## Seconds for this board: ~2.6 s per arrow at level 4, 1.5 s by the last level.
@@ -308,8 +310,7 @@ func _time_up() -> void:
 	if info:
 		info.result("loss")
 	_sfx("lose")
-	lose_dialog.get_meta("message_label").text = tr("Time's up!") + "
-" + tr("Level %d") % level
+	lose_dialog.get_meta("message_label").text = tr("Time's up!") + "\n" + tr("Level %d") % level
 	lose_dialog.visible = true
 	_render_clock()
 

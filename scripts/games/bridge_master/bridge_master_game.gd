@@ -436,6 +436,8 @@ func _restart() -> void:
 
 func _begin(n: int) -> void:
 	cur_level = clampi(n, 1, E.LEVEL_COUNT)
+	if info and info.has_method("level_start"):  # [2026-12-16 audit] STANDARDS §6b: fails per level decide the win show
+		info.level_start(("daily-" if daily else "") + str(cur_level))
 	lv = E.level(cur_level)
 	var saved = progress.designs.get(str(cur_level))
 	design = []
@@ -1096,6 +1098,8 @@ func _on_failed() -> void:
 	var why: String = engine.reason
 	if why == "":
 		why = "The vehicle fell."
+	if info and info.has_method("fail"):  # [2026-12-16 audit] a crossing that failed counts toward this level's win show
+		info.fail()
 	SoundLib.play(self, "jingles/lose_failed", -10.0, "results")
 	var t2 := create_tween()
 	t2.tween_interval(1.0)

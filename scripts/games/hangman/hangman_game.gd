@@ -15,6 +15,9 @@ const WOOD_DARK := Color(0.25, 0.1, 0.45)
 const ROPE := Color("ffae2b")
 const FIGURE := Color("29e6ff")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SoundLib = preload("res://scripts/games/hangman/sound_lib.gd")
+# Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"letter_right": "reward/coin_short", "letter_wrong": "rpg/creak"}
 const SAVE_PATH := "user://hangman_save.json"
 const ALPHABET := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const ALPHABET_ES := "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"
@@ -538,6 +541,9 @@ func _load_saved_game() -> void:
 	_render()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

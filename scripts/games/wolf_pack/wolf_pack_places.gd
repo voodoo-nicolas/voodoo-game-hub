@@ -1,0 +1,364 @@
+extends RefCounted
+
+## Stonewater's places (2026-12-16, third round; owner: "Undiscovered locations shouldn't be displayed as map markers.
+## Discovering a location adds its marker. Some locations are revealed through exploration, quests or other
+## discoveries. The player can place a custom marker. The map can contain LOTS of discovered locations." and the list:
+## abandoned dens, hunting grounds, carcasses, territorial boundaries, freshwater springs, hidden caves, migration
+## routes, rival packs, human hunting camps, rare plants, landmarks, secret collectibles; aim 49-60 major places,
+## 100-150 minor, 40-60 animal territories / hunting grounds / fish / food spots, 100-150 collectibles, 30 special
+## encounters, 30 hidden secrets).
+##
+## Pure data, headless-testable. `generate(terrain, map_d)` lays them out over the built land from the map's seed (the
+## same land always gets the same places, so saved ids stay right), each where it belongs: flat dry ground, kinds by
+## land (snow plants in the north, caribou on the steppe), spread out by best-candidate sampling. It returns the new
+## places and the herds, fish, finds, old kills, berry bushes, scent posts and rivals that come with them; the engine
+## adds those after the map's own (old ids keep their numbers).
+##
+## Tiers: "major", "minor", "ground" (territories, hunting grounds, fish and food), "find" (collectibles: the engine's
+## finds, not in the place list), "encounter", "secret". `hidden`: never shown by a view (only walking there, or for a
+## secret its encounter). `view`: reaching it shows every not-hidden place within that many px on the map.
+
+const LANDMARKS := ["Broken Fang", "The Old Watcher", "Three Sisters", "Split Rock", "Moon Stone", "Raven's Perch",
+	"Giant's Table", "The Grey Lady", "Thunder Rock", "Elder Pine", "Antler Arch", "Whispering Stones"]
+const LOOKOUTS := ["Hawk Knoll", "Wind Ledge", "Cloud Rock", "Sun Ledge", "Owl Hill", "Far Knoll", "Lookout Rock"]
+const OLD_DENS := ["Hollow Den", "Mossy Den", "Fallen Den", "Silent Den", "Root Den", "Stone Den", "Fern Den"]
+const CAVES := ["Echo Cave", "Bat Cave", "Dripping Cave", "Bone Cave", "Crystal Cave"]
+const RIVAL_DENS := ["Blackfur Den", "Ashclaw Den"]
+const CAMPS := ["Trappers' Camp", "Burnt Camp", "Old Hunting Camp"]
+const SPRINGS := ["Cold Spring", "Clear Spring", "Hidden Spring", "Mossy Spring", "Stony Spring", "Birch Spring", "Deep Spring", "Singing Spring"]
+## Rare plants by land (eaten: health back; they grow again at dawn).
+const PLANTS := {"valley": ["Wolfsbane", "Bloodroot", "Moonflower"], "west": ["Fire Lily", "Bloodroot", "Wolfsbane"],
+	"north": ["Frostcap", "Snow Lily"], "east": ["Silverleaf", "Steppe Sage"], "south": ["Ghost Orchid", "Starmoss", "Moonflower"]}
+const GROUND_NAMES := {"deer": "Deer Grounds", "elk": "Elk Grounds", "bison": "Bison Grounds", "horse": "Wild Horse Grounds",
+	"caribou": "Caribou Grounds", "muskox": "Musk Ox Grounds", "boar": "Boar Grounds", "rabbit": "Rabbit Warren",
+	"hare": "Hare Warren", "grouse": "Grouse Heath"}
+## Migration routes: [name, species, land, herd size]. A big herd lives on each.
+const MIGRATIONS := [["Caribou Crossing", "caribou", "east", 6], ["Bison Trail", "bison", "east", 5], ["Elk Run", "elk", "north", 5],
+	["Horse Run", "horse", "south", 4]]
+## Collectibles: names per kind (the 3D model is the kind's: wolf_pack_world._find_model).
+const FIND_NAMES := {"antler": ["Shed Antler", "Elk Antler", "Stag Antler", "Old Antler"],
+	"skull": ["Fox Skull", "Badger Skull", "Ram Skull", "Old Skull"],
+	"feather": ["Eagle Feather", "Owl Feather", "Raven Feather", "Jay Feather"],
+	"bone": ["Old Bone", "Jaw Bone", "Rib Bone", "Thigh Bone"]}
+
+## The 30 special encounters, each [name, what happens]; encounter i shows secret i on the map.
+const ENCOUNTERS := [
+	["The Lone Elder", "An old grey wolf lies in the shade. He watches you a long time, then tells of a pool that holds the moon."],
+	["A Fawn Alone", "A fawn calls for a mother who will not come. Upwind you smell a hollow full of old bones."],
+	["The Raven's Gift", "A raven drops something shiny at your paws, laughs, and flies off toward an old stump."],
+	["The Snared Fox", "A fox is caught in a wire snare. You bite the wire through. It runs, and leaves its hidden den to you."],
+	["The Eagle's Kill", "An eagle tears at a hare on a rock. It shrieks at you, then lifts away toward its nest."],
+	["The Hermit Bear", "An old bear, too slow to chase you, sniffs the air and turns away. Its winter cave is close."],
+	["The Lost Pup", "A pup from another pack whimpers in the grass. You lead it to its mother's tracks. She nods, once."],
+	["The Singing Ice", "Ice on the stream groans and sings. The sound runs uphill, to a frozen fall."],
+	["The Old Trap", "A rusty trap, sprung long ago, still holds a wolf's paw bone. Someone buried the rest nearby."],
+	["Two Stags Fighting", "Two stags lock antlers and roar. When they part, one limps off toward a hidden glade."],
+	["The White Hare", "A pure white hare sits still, looks at you, and is gone. Its tracks lead to a ring of mushrooms."],
+	["The Badger's Warning", "A badger hisses from its sett. Under its tunnels lies an older one: a wolf's."],
+	["The Drowned Cart", "A cart lies on its side in the reeds. Spilled grain leads off to a forgotten store."],
+	["The Storm Oak", "Lightning split this oak in two. Bees hum in the crack, and the hum leads on."],
+	["The Howling Stones", "The wind howls through these stones like a pack. Far off, another set answers."],
+	["The Runaway Dog", "A farm dog has run away. It wags at you, unsure. It came from a shed hidden in the woods."],
+	["The Salmon Leap", "Fish leap up the falls again and again. Upstream is a pool where the big ones rest."],
+	["The Moth Cloud", "A cloud of moths rises from a dead tree and drifts away toward a glow in the dark."],
+	["The Lost Calf", "A bison calf has lost its herd. Its mother's bellow comes from a hidden gully."],
+	["The Sleeping Bones", "A wolf's bones, curled as if asleep, nose toward the mountain. Toward something."],
+	["The Smell of Smoke", "The wind carries smoke, iron and old fear. It comes from a ruin."],
+	["The Grouse Dance", "Grouse dance in a clearing, puffing and drumming. A hidden spring keeps the grass green here."],
+	["The Hawk and the Snake", "A hawk drops a snake on the rocks. Beneath them, a crack in the hill breathes cold air."],
+	["The Bear Cubs", "Two bear cubs tumble in the berries. Their mother is close: back away. They know a bramble no one else does."],
+	["The Shepherd's Bell", "A lost bell lies in the grass, ringing in the wind. A shepherd's old hut is near."],
+	["The Northern Lights", "Green fire ripples over the peaks. Under it one ledge shines brighter than the snow."],
+	["The Otter Slide", "Otters slide down the bank into the river, again and again. Their home is downstream."],
+	["The Resting Herd", "A whole herd sleeps in a ring, calves inside. They came from a meadow you have never seen."],
+	["The Melting Bank", "A great tusk sticks out of a melting bank. Something huge lies under the ice."],
+	["The Worn Stones", "Paw prints worn into the stone: a path wolves used before there were roads."],
+]
+## The 30 hidden secrets, each [name, what you find]; secret i is shown on the map by encounter i (or found by chance).
+const SECRETS := [
+	["The Moon Pool", "Still water that holds the moon even by day. The pack's oldest stories began here."],
+	["Bone Hollow", "Many winters lie here, picked clean. Every wolf of Stonewater came here once."],
+	["The Raven's Hoard", "Bottle caps, a ring, a little bell: the raven's treasure, hidden in a hollow stump."],
+	["The Fox's Hollow", "A dry den under roots, lined with fur. The fox will not be back."],
+	["The Eagle's Eyrie", "A nest of sticks as wide as a wolf is long. The whole valley lies below."],
+	["The Hermit's Cave", "The bear's cave smells of honey and sleep. Its walls are scratched with years of claws."],
+	["The Pups' Hideaway", "A dip under a fallen tree where pups of many packs have hidden from storms."],
+	["The Frozen Harp", "A waterfall caught in ice, hanging like strings. The wind plays it."],
+	["The Trapper's Grave", "A cairn of stones with a wolf's skull on top. Someone was sorry."],
+	["Stag Glade", "A sunny glade where stags rest their wounds. The grass is flattened in rings."],
+	["The Fairy Ring", "Mushrooms in a perfect circle. The air inside is very quiet."],
+	["The First Den", "The oldest den in Stonewater. Your ancestors' scent is still in the stone."],
+	["The Grain Store", "A sunken store of grain, forgotten. Mice everywhere: a feast for a patient wolf."],
+	["The Honey Tree", "A hollow trunk dripping with old honey. The bees are slow with the cold."],
+	["The Answering Stones", "A second ring of stones, facing the first. When the wind blows, they talk."],
+	["The Poachers' Shed", "A shed of planks, wire and bad smells. Nobody has come here in a long time."],
+	["The Kingfish Pool", "A deep, quiet pool. The biggest fish of the river rest here."],
+	["The Glowing Hollow", "Fungus glows green on every log. The night is bright here."],
+	["The Hidden Gully", "A narrow gully, sheltered from every wind. The herds calve here."],
+	["The Wolf Stone", "A rock carved by the wind into a wolf's head. Wolves have marked it for a thousand years."],
+	["The Burnt Cabin", "Black beams and a chimney standing alone. The fire was long ago."],
+	["The Warm Spring", "Water that never freezes, warm as breath. The snow melts round it all winter."],
+	["The Breathing Crack", "Cold air sighs out of the hill. Somewhere far below, water runs."],
+	["The Secret Bramble", "The sweetest berries in Stonewater, behind a wall of thorns."],
+	["The Shepherd's Hut", "A stone hut with a fallen roof. A crook leans by the door."],
+	["The Crystal Ledge", "Ice crystals as long as a leg grow from the rock. They ring when you pass."],
+	["The Otter Holt", "A holt in the roots of the bank, full of fish bones and otter smell."],
+	["The Sleeping Meadow", "A deep meadow ringed by hills. Every herd in Stonewater rests here once."],
+	["The Ice Giant", "A mammoth frozen in the bank, older than every story. Not even the elders have seen this."],
+	["The Ancient Way", "The old wolf path, stone worn smooth by paws. It runs all the way round Stonewater."],
+]
+
+## Which land a point is in: north / east / south / west by the map's regions (stretched), else the home valley.
+static func land_of(p: Vector2, map_d: Dictionary) -> String:
+	for rg in map_d.get("regions", []):
+		if (rg.rect as Rect2).has_point(p):
+			return str(rg.id)
+	return "valley"
+
+static func generate(t, map_d: Dictionary) -> Dictionary:
+	var g := Gen.new()
+	g.t = t
+	g.map_d = map_d
+	g.run()
+	return g.out
+
+class Gen:
+	var t
+	var map_d: Dictionary
+	var rng := RandomNumberGenerator.new()
+	var out := {"places": [], "herds": [], "fish": [], "finds": [], "carcasses": [], "berries": [], "posts": [], "rivals": []}
+	var taken_big: Array = []      # [point, keep-clear radius px] of the big ones (more than a grid square)
+	var grid := {}                 # Vector2i square -> [[point, radius]]: everything else placed so far (and the map's own)
+	var gs: float = 1.0            # grid square, px
+	var counts := {}               # kind -> places of it so far (their ids)
+	var by_tier := {}              # tier -> Array of points, for spreading each tier on its own
+	var wet_cells := PackedVector2Array()
+	var size := Vector2.ZERO
+
+	## The outer script's land_of (an inner class can't call its outer script's functions).
+	func land_of(p: Vector2, md: Dictionary) -> String:
+		for rg in md.get("regions", []):
+			if (rg.rect as Rect2).has_point(p):
+				return str(rg.id)
+		return "valley"
+
+	func run() -> void:
+		rng.seed = int(map_d.get("seed", 77)) * 7919 + 13
+		size = Vector2(float(map_d.w), float(map_d.h))
+		var u: float = size.x / 100.0   # one hundredth of the land's width (~16 m on the home map)
+		gs = 6.0 * u
+		# What the map already has stays clear.
+		_take(map_d.den as Vector2, 10.0 * u)
+		_take(map_d.landmark as Vector2, 8.0 * u)
+		for st in map_d.get("sites", []):
+			_take(st.at as Vector2, 9.0 * u)
+		for bd in map_d.get("bears", []):
+			_take(bd.den as Vector2, 7.0 * u)
+		for rg in map_d.get("regions", []):
+			_take(rg.pass as Vector2, 6.0 * u)
+		for cv in map_d.get("caves", []):
+			_take(cv.at as Vector2, 6.0 * u)
+		for rv in map_d.get("rivals", []):
+			_take(rv.at as Vector2, 8.0 * u)
+		for y in range(0, t.gh, 2):
+			for x in range(0, t.gw, 2):
+				var w: float = t.water[y * t.gw + x]
+				if w > 0.3 and w < 0.85:
+					wet_cells.append(Vector2(x, y) * t.CELL)
+		# The great mountain: its summit and the foot of its trail.
+		if t.peak.x >= 0.0:
+			_add("peak", "major", "Skyfang", t.peak, {"view": size.x * 0.45, "r": 600.0})
+			_take(t.peak, t.peak_r * 0.95)
+			if t.peak_trail.size() > 0:
+				_add("trailhead", "minor", "Foot of Skyfang", t.peak_trail[0], {})
+				_take(t.peak_trail[0], 4.0 * u)
+		# Major places.
+		for i in LANDMARKS.size():
+			_spread("landmark", "major", LANDMARKS[i], ["any"], 7.0 * u, {"view": 16.0 * u})
+		for i in 14:
+			_spread("lookout", "minor", LOOKOUTS[i % LOOKOUTS.size()], ["any"], 5.0 * u, {"view": 9.0 * u})
+		for i in OLD_DENS.size():
+			_spread("oldden", "major", OLD_DENS[i], ["valley", "west", "north", "south", "east"][i % 5], 6.0 * u, {})
+		for i in CAVES.size():
+			_spread("cave", "major", CAVES[i], ["west", "north", "east", "valley", "south"][i % 5], 6.0 * u, {"hidden": true})
+		for i in RIVAL_DENS.size():
+			var rp = _spread("danger", "major", RIVAL_DENS[i], ["north", "west"][i], 8.0 * u, {})
+			if rp != null:
+				out.rivals.append({"at": rp, "n": 2})
+		for i in CAMPS.size():
+			var cp = _spread("hcamp", "major", CAMPS[i], ["south", "west", "east"][i], 7.0 * u, {})
+			if cp != null:
+				out.carcasses.append({"at": cp + Vector2(2.2 * u, 1.2 * u), "sp": "deer"})   # scraps the hunters left
+		# Minor places: springs, rare plants, border marks (scent posts too), old kills.
+		for i in 28:
+			_spread("spring", "minor", SPRINGS[i % SPRINGS.size()], ["any"], 3.5 * u, {})
+		var lands := ["valley", "west", "north", "east", "south"]
+		for i in 26:
+			var ld: String = lands[i % lands.size()]
+			var pl: Array = PLANTS[ld]
+			_spread("plant", "minor", pl[(i / lands.size()) % pl.size()], ld, 3.0 * u, {})
+		for i in 28:
+			var bp = _spread("border", "minor", "Border Mark", ["any"], 3.5 * u, {})
+			if bp != null:
+				out.posts.append(bp)
+		for i in 9:
+			var kp = _spread("carcass_spot", "minor", "", lands[i % lands.size()], 3.0 * u, {"no_place": true})
+			if kp != null:
+				out.carcasses.append({"at": kp, "sp": ["deer", "elk", "bison", "caribou", "deer"][i % 5]})
+		# Territories: hunting grounds on the map's own herds, migration routes with new herds, fish and food spots.
+		var seen_g := {}
+		for hd in map_d.get("herds", []):
+			var sp := str(hd.sp)
+			if not GROUND_NAMES.has(sp):
+				continue   # farm animals live at the farm
+			var at: Vector2 = t.dry_spot(hd.at)
+			var key := "%s_%d_%d" % [sp, int(at.x / (6.0 * u)), int(at.y / (6.0 * u))]
+			if seen_g.has(key):
+				continue
+			seen_g[key] = true
+			_add("hunt", "ground", str(GROUND_NAMES[sp]), at, {"r": 300.0})
+		for m in MIGRATIONS:
+			var mp = null
+			for cl in [9.0, 6.0, 4.0, 2.5]:   # crowded lands: a smaller clear ring rather than no route at all
+				mp = _spread("migration", "ground", str(m[0]), str(m[2]), cl * u, {"r": 500.0})
+				if mp != null:
+					break
+			if mp != null:
+				# The route the herd walks by day, there and back (2026-12-16): five stops across its land.
+				var pl: Dictionary = out.places.back()
+				var route := _route(mp, str(m[2]), 11.0 * u)
+				pl["route"] = route
+				out.herds.append({"at": mp, "n": int(m[3]), "sp": str(m[1]), "weak": 2, "route": route, "pid": str(pl.id)})
+		for i in 8:
+			_fish_spot(3.0 * u)
+		for i in 8:
+			var bb = _spread("berry_spot", "ground", "", lands[i % lands.size()], 3.0 * u, {"no_place": true})
+			if bb != null:
+				out.berries.append(bb)
+		# Collectibles.
+		var kinds := ["antler", "skull", "feather", "bone"]
+		for i in 110:
+			var kd: String = kinds[i % 4]
+			var names: Array = FIND_NAMES[kd]
+			var fp = _spread("find", "find", "", ["any"], 1.6 * u, {"no_place": true})
+			if fp != null:
+				out.finds.append({"id": "g%d" % i, "kind": kd, "name": names[(i / 4) % names.size()], "at": fp})
+		# Encounters and secrets: hidden; an encounter shows its secret.
+		for i in ENCOUNTERS.size():
+			_spread("encounter", "encounter", str(ENCOUNTERS[i][0]), ["any"], 4.0 * u, {"hidden": true, "n": i})
+		for i in SECRETS.size():
+			_spread("secret", "secret", str(SECRETS[i][0]), ["any"], 4.0 * u, {"hidden": true, "n": i})
+
+	func _add(kind: String, tier: String, name: String, p: Vector2, extra: Dictionary) -> Dictionary:
+		var id := "%s%d" % [kind, int(counts.get(kind, 0))]
+		counts[kind] = int(counts.get(kind, 0)) + 1
+		var d := {"id": id, "kind": kind, "tier": tier, "name": name, "p": p, "r": float(extra.get("r", 0.0)),
+			"hidden": bool(extra.get("hidden", false)), "view": float(extra.get("view", 0.0)), "n": int(extra.get("n", -1))}
+		out.places.append(d)
+		_mark(tier, p)
+		return d
+
+	func _mark(tier: String, p: Vector2) -> void:
+		if not by_tier.has(tier):
+			by_tier[tier] = []
+		by_tier[tier].append(p)
+
+	## A spot for one place: the best of a dozen candidates on good ground in the wanted land (`want` = a land id or a
+	## list of them, "any" for all), the one furthest from its own tier, never inside another place's clear ring.
+	func _spread(kind: String, tier: String, name: String, want, clear: float, extra: Dictionary):
+		var lands: Array = want if want is Array else [want]
+		var best = null
+		var best_d := -1.0
+		for k in 60:
+			if k >= 12 and best != null:
+				break
+			var p := Vector2(rng.randf_range(0.03, 0.97), rng.randf_range(0.03, 0.97)) * size
+			if not ("any" in lands or str(land_of(p, map_d)) in lands):
+				continue
+			if not _ground_ok(p) or _crowded(p, clear):
+				continue
+			var d := 1e18
+			for q in by_tier.get(tier, []):
+				d = minf(d, (q as Vector2).distance_squared_to(p))
+			if d > best_d:
+				best_d = d
+				best = p
+		if best == null:
+			return null
+		_take(best, clear)
+		if bool(extra.get("no_place", false)):
+			_mark(tier, best)
+		else:
+			_add(kind, tier, name, best, extra)
+		return best
+
+	## A migration route from `from`: four more stops about `leg` apart, each on good ground in the same land, turning
+	## gently so the herd sweeps across the country instead of pacing a line.
+	func _route(from: Vector2, land: String, leg: float) -> Array:
+		var pts: Array = [from]
+		var dir := Vector2.RIGHT.rotated(rng.randf() * TAU)
+		for k in 4:
+			var last: Vector2 = pts.back()
+			var got = null
+			for tries in 16:
+				var a: float = rng.randf_range(-0.7, 0.7) + (PI if tries >= 8 else 0.0)
+				var q: Vector2 = last + dir.rotated(a) * leg * rng.randf_range(0.8, 1.2)
+				q = q.clamp(size * 0.03, size * 0.97)
+				if str(land_of(q, map_d)) == land and t.water_at(q) < 0.03 and t.sheer_at(q) < 0.05:
+					got = q
+					dir = (q - last).normalized()
+					break
+			if got == null:
+				break
+			pts.append(got)
+		return pts
+
+	func _ground_ok(p: Vector2) -> bool:
+		return t.water_at(p) < 0.03 and t.slope_at(p) < 0.06 and t.sheer_at(p) < 0.05 and t.trail_at(p) < 0.4
+
+	## A spot nothing else may come within 0.6 x r of.
+	func _take(p: Vector2, r: float) -> void:
+		if r * 0.6 > gs:
+			taken_big.append([p, r])
+			return
+		var c := Vector2i(floori(p.x / gs), floori(p.y / gs))
+		if not grid.has(c):
+			grid[c] = []
+		grid[c].append([p, r])
+
+	## Too near something placed: its ring, or this place's own `clear` ring (both count at 0.6).
+	func _crowded(p: Vector2, clear: float) -> bool:
+		for tk in taken_big:
+			var r: float = maxf(float(tk[1]), clear) * 0.6
+			if (tk[0] as Vector2).distance_squared_to(p) < r * r:
+				return true
+		var reach := int(ceil(clear * 0.6 / gs))
+		var c := Vector2i(floori(p.x / gs), floori(p.y / gs))
+		for dy in range(-1 - reach, 2 + reach):
+			for dx in range(-1 - reach, 2 + reach):
+				for tk in grid.get(c + Vector2i(dx, dy), []):
+					var r: float = maxf(float(tk[1]), clear) * 0.6
+					if (tk[0] as Vector2).distance_squared_to(p) < r * r:
+						return true
+		return false
+
+	## A fishing pool: a wet spot (river or lake, not the deepest) away from the others.
+	func _fish_spot(clear: float) -> void:
+		if wet_cells.is_empty():
+			return
+		var best = null
+		var best_d := -1.0
+		for k in 16:
+			var p: Vector2 = wet_cells[rng.randi() % wet_cells.size()]
+			if _crowded(p, clear):
+				continue
+			var d := 1e18
+			for q in by_tier.get("fish", []):
+				d = minf(d, (q as Vector2).distance_squared_to(p))
+			if d > best_d:
+				best_d = d
+				best = p
+		if best != null:
+			_take(best, clear)
+			_mark("fish", best)
+			out.fish.append(best)

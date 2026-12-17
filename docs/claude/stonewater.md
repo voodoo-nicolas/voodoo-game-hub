@@ -304,3 +304,76 @@ by it, not removed).
   8 s (Beached: 2 s) because this scene is slow to reload. `tools/shot_wolf_action.gd` sets the meta so shots
   have no film.
 - Not built: bug sounds (buzz, wings); bees have no hive; a firefly light that lights the ground.
+
+## The big land, Skyfang, places, Display (2026-12-16, third round; not published; owner: "the map needs to be DOUBLE
+## the size. MUCH MUCH BIGGER... a way to adjust the graphics... Undiscovered locations shouldn't be displayed as map
+## markers... a HUGE mountain... perhaps breaking it up into 5 parts, that load individually")
+- **Twice as wide and long**: `MAPS.home.grow` 1.25 -> 2.5 (~1.6 x 1.3 km). Old saves scale with `k` as before.
+- **Loading in pieces** (instead of 5 hard parts with a load between them): `wolf_pack_world.gd` builds the whole land
+  once as a coarse ground (`COARSE` = a corner every 4 grid steps, 6 m) and coarse water; the full-detail ground (with
+  a `SKIRT` round its edge), water and every plant cell are built only round the wolf (`_stream`: nearest first, ~5 ms a
+  frame, everything at once on a new world or a jump of 60 m+) and dropped behind it. Water levels are worked out per
+  corner when first asked (`_wlevel`, kept in `_wlc`). Place props ride in the plant cell they stand in (`_cell_props`).
+- **Display** (⚙ Options, game part): Quality Low / Medium / High (ground cover range and amount, shadows, 3D render
+  scale 0.75 on Low, MSAA off on Low) and View distance Near / Medium / Far / Very far (trees, camera far, haze), in
+  `world.QUALITY` / `VIEW_DIST`, saved in `wolf_pack_view.json` (`gfx`, `dist`). From ~40 m up the haze opens and the
+  camera sees up to 6x further (`ALT_FAR`, `_altitude`, `world.high()`): from the summit the whole land lies below. The
+  weather (`wild3d`) now starts its fog from the world's `fog_b` / `fog_e` (it used the sky's raw numbers every frame,
+  which undid the view distance and the height) and stands below the summit.
+- **Map fog picture**: repainted only for the cells just uncovered (`engine.revealed_new`; whole only when
+  `revealed_gen` changes: a new land, a load). A whole repaint every 0.5 s cost ~0.5 s on the doubled land (2 stutters a
+  second). An older save's fog is stretched with the land (each seen old cell paints its block), not copied 1:1.
+- **Trap**: `engine._stretch` multiplies every map key named `"h"` (and w / north / east / south) by the map's scale:
+  Skyfang's height is `"top"` (as `"h"` its 8.5 became 74, a flat mesa at the 11.0 clamp).
+- **Speed** (dev PC, Intel UHD 600, 1280x720, standing / running in the open world, scratch bench): master v22 97 ms
+  median, p95 184 ms; this round Medium 98 / 103 ms (running 107 / 117), Low ~79 ms median.
+- **Skyfang** (`north_land.peak`): a ~135 m mountain in the north-west of the Snowpeaks. `terrain.sheer` marks its flanks:
+  wolves cannot scramble up there (`engine._move_free`), the path grid treats it as solid; only the spiral trail
+  (`terrain.peak_trail`, 3.25 turns) climbs, joined to the Frost Cave by `trail_peak`. The summit is a place with a view
+  of 45% of the land's width. Its top tenth is a low dome so the last walk up is a slope (trail never steeper than 0.25
+  of a height unit a cell; tested).
+- **Places** (`wolf_pack_places.gd`, `generate(terrain, map_d)`; on maps with `"poi": true`): landmarks, lookouts, old
+  dens (rest like a cave), hidden caves, rival packs (+2 wolves each), hunters' camps (scraps to eat), springs (drink
+  without wading, mend a little), rare plants (Bite: +35 health, once a day), border marks (also scent posts), old
+  kills, hunting grounds on the map's herds, migration routes (with a big herd), fish pools, berry bushes, 110 more
+  collectibles (`finds`), 30 encounters and 30 secrets (encounter i shows secret i). Same seed = same places; new herds,
+  fish, finds, kills, bushes, posts and rivals go after the map's own. Tiers: major / minor / ground (KIND_TIER).
+- **Discovery**: a place has `found` (walked to; majors from 2.8x the reach, `REACH_K`) and `seen` (on the map). Only seen places are on the map and the
+  compass. A landmark / lookout / the summit shows every not-hidden place within its `view`; opening a land shows its
+  landmarks; an encounter shows its secret. Under Sense a faint ring marks a hidden encounter or secret near by.
+- **Map**: zoom 1-6 (wheel, pinch, + / −), drag to move, ◎ back to the wolf, ✕ closes (a tap no longer closes it);
+  a tap sets your mark (pale blue pin, also on the compass), tapping it clears it; saved (`marker`). Labels for major
+  places, for all when zoomed in; kept collectibles as small dots; Skyfang's trail once its foot or summit is known.
+  Redrawn only when something changes (`_map_dirty`). Gamepad: left stick moves, RB / LB zoom, A sets the mark.
+- Stats Places found, Encounters, Secrets found (no new badges: the 1000-point cap).
+- Tests: "the big land" block in `tools/test_wolf_pack.gd`; screenshots `world2@0@2@poi_<kind>|mountain|peak|map|mapzoom`.
+- (Then) not built: herds that walk their migration route, encounter animals in 3D, den interiors, place badges. Done
+  in the fourth round below.
+
+## Migration, encounters in 3D, den hollows, place badges (2026-12-16, fourth round; owner: "fix what's missing, adjust the achievement points")
+- **Migration** (`wolf_pack_places.gd` `_route`, engine `routes` / `_migrate`): each of the 4 migration places has a
+  route of 5 stops in its land (place key `route`); its herd's home walks it by day at `MIGRATE_SPD` 34 px/s, there and
+  back, resting at night; the animals follow (within 260 px they wander, beyond it they walk on together). Saved
+  (`routes`: stop, direction, home / map_k). Map: the route is a dashed line once the place is seen, the herd a gold
+  square once found. A crowded land gets a smaller clear ring rather than no route.
+- **Encounters in 3D** (`wolf_pack_meet3d.gd`, `CAST`: one scene per `Places.ENCOUNTERS` entry, same order; a test
+  keeps the sizes equal): library beasts (Wolf, Deer, Stag, Fox, Husky, Bull), wild3d's made-here ones (bears, new
+  `badger` / `otter`, birds, moths, bees) and simple things made in code (snare, trap, bones, cart, standing stones,
+  bell, tusk, paw stones, aurora). Built within view distance + 40 m, freed beyond 1.4x. Before meeting, the animals
+  idle (stags shove, cubs tumble, grouse dance, salmon leap); once met they walk or fly off for 7 s and are gone; the
+  things stay. Scenery is cleared 380 px round each encounter (`CLEAR_R`).
+- **Den hollows** (engine `hollows`, `hollow_at`, `_hollow_walls`; 3D in `wolf_pack_meet3d.gd`): the home den, the 7
+  old dens and the 5 hidden caves of the big land are chambers (r 190 in, 300 out) inside a rock mound with one mouth.
+  The wall stops only the wolf (not the pack or prey); in through the mouth the roof (turf-topped dome) lifts off.
+  Inside: earth floor, a warm glow (blue in caves; brighter at night), bones and fur in old dens, drips / icicles in
+  caves, a grass bed in the home den. The old boulder ring and cave heap are skipped where a hollow stands; the den's
+  log and stump moved outside. Maps without places (old missions) have no hollows.
+- **Badges, 1000 points re-split** (`wolf_pack_help.gd`): the generic tiers of "Missions won" (220 points, mostly
+  replays) are off (`NO_TIER_BADGES`, also "Missions done", "Skyfang climbed"); in their place First Mission 10,
+  Seasoned (10 won) 20, The Whole Tale (25 missions done) 40, Pathfinder (25 places) 15, Cartographer (150) 35,
+  First Encounter 10, Tale Gatherer (30) 30, Secret Finder 10, Keeper of Secrets (30) 30, Top of Skyfang 20 = 220.
+  `hub.game_xp('wolf_pack')` = 1000. New stats: Missions done (highest count of story missions done), Skyfang climbed.
+- Tests: migration (walks > 15,000 px in 10 min, herd keeps up, rests at night, saved), hollows (count, back wall
+  stops, mouth lets in), CAST size. Screenshots `world2@0@2@enc<N>`, `@inden`, `@inold`, `@incave`.
+- **Not built**: a den hollow is only a room (no sleeping inside, no pups' corner); encounter animals have no sound;
+  migrating herds do not cross rivers on purpose. Not hand-played, not phone-tested.

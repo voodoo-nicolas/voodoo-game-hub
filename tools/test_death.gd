@@ -240,9 +240,11 @@ func _run_match(e, label: String) -> int:
 				crates_taken[ev["kind"]] = crates_taken.get(ev["kind"], 0) + 1
 				if ev["kind"] == "hp":
 					hp[ev["u"]] += int(ev["n"])   # a health crate is the one way up
+			elif ev["t"] == "relic" and str(ev["w"]) == "" and int(ev["u"]) >= 0:
+				hp[ev["u"]] += int(ev["n"])   # a fossil skull with no limited weapon unlocked (mission 1): +30 health
 		for i in e.units.size():
 			var u: Dictionary = e.units[i]
-			_check(maxi(0, u["hp"]) <= hp[i], "health never rises (except by a health crate)")
+			_check(maxi(0, u["hp"]) <= hp[i], "health never rises (except by a health crate or a fossil skull)")
 			hp[i] = maxi(0, u["hp"])
 			if dead.has(i):
 				_check(not u["alive"], "dead stay dead")

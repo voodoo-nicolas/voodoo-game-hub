@@ -69,7 +69,8 @@ const AWAY_GAP := 4.0
 
 const ICONS := {"haul": "📦", "gather": "✋", "shake": "🌴", "chop": "🪓", "fish": "🎣", "seawater": "🥥",
 	"craft": "🔨", "fuel": "🔥", "light": "🔥", "tally": "✏", "shore": "🌊", "inspect": "👂", "sleep": "💤", "nap": "😴", "pastime": "🧘",
-	"spear": "🔱", "plant": "🌱", "harvest": "🧺", "empty_trap": "🪤"}
+	"spear": "🔱", "plant": "🌱", "harvest": "🧺", "empty_trap": "🪤",
+	"look": "👀", "dismantle": "🧺"}
 const BAR_COLORS := {"hp": Color("e0524a"), "food": Color("e8a23a"), "energy": Color("f2d43c"), "water": Color("4ab4e8")}
 const BAR_ICONS := {"hp": "❤", "food": "🐟", "energy": "⚡", "water": "💧"}
 
@@ -309,10 +310,11 @@ func _start_island(name_text: String, look_id: String) -> void:
 	_set_clock_to_dawn()
 	engine = Engine_.new()
 	engine.reset(now(), _tz(), _default_hemisphere(), 0, look_id)
-	engine.tut = 0      # the guided opening: the HUD builds up one part at a time
+	# engine.tut = 0      # the guided opening: the HUD builds up one part at a time
 	engine.cname = name_text
 	engine.checkin()
 	engine.weather_auto = true
+	engine.start_opening()      # the opening story: main missions with their steps (owner 2026-12-16)
 	engine._weather_tick()
 	started = true
 	_arrival = true
@@ -424,7 +426,7 @@ func _continue_game() -> void:
 	catch_up(false)
 	engine.checkin()
 	_handle_events(engine.pop_events())
-	if engine.journal.size() > 0:
+	if engine.journal.size() > 0 and not (engine.tut >= 0 and engine.tut < 4):      # not while she is still waking up on Day 1
 		_bubble_queue.append(D.LINES.wake[randi() % D.LINES.wake.size()])
 
 func _start_play() -> void:
@@ -521,6 +523,7 @@ func _process(dt: float) -> void:
 			_debug.refresh()
 	_layout()
 	_update_sky()
+	_track_walk()
 	_update_johnny()
 	_pad_process(dt)
 	_update_focus()
@@ -528,6 +531,25 @@ func _process(dt: float) -> void:
 	_tut_pulse()
 	_pulse_bars()
 	_update_bubble()
+
+## The opening's first step: walking a few metres (with the stick, WASD or taps) counts.
+var _walk_last := Vector2.INF
+func _track_walk() -> void:
+	if engine.tut < 0 or world == null or world.castaway == null:
+		_walk_last = Vector2.INF
+		return
+	var p: Vector2 = world.castaway.position
+	if _walk_last != Vector2.INF and engine.tut == 0:
+		_tut_walked += minf(p.distance_to(_walk_last), 40.0)
+	_walk_last = p
+	if engine.tut == 0 and _tut_walked > 120.0 and not _tut_vis.get("walked", false):
+		_tut_vis["walked"] = true
+		engine.tut_event("walk")
+		after_change()
+	# the look-around spots: walking up to the one the arrow shows starts the look
+	var lk: String = engine.next_look()
+	if lk != "" and engine.sleep.is_empty() and not engine.busy() and p.distance_to(D.LOOKS[lk].stand) < 70.0:
+		_try("look", lk)
 
 func after_change() -> void:
 	if world:
@@ -628,16 +650,17 @@ func _pad_process(dt: float) -> void:
 	# the face buttons (keyboard K L J I too: the Pad registers those actions)
 	# owner 2026-12-15: "A jump, B crouch. Y craft, X use item (nearby)". The bag keeps its 🎒 button and
 	# the jobs list opens by tapping her.
-	if Input.is_action_just_pressed("pad_a") and engine.tut_reached("a"):
+	# owner 2026-12-16: "abxy should work from the start"
+	if Input.is_action_just_pressed("pad_a"):
 		_tut_a = true
 		_pad_jump()
-	if Input.is_action_just_pressed("pad_b") and engine.tut_reached("b"):
+	if Input.is_action_just_pressed("pad_b"):
 		_pad_back()
 		if _tut_a:
 			engine.tut_event("ab")
 	if Input.is_action_just_pressed("pad_y"):
 		_pad_craft()
-	if Input.is_action_just_pressed("pad_x") and engine.tut_reached("a"):
+	if Input.is_action_just_pressed("pad_x"):
 		_pad_use()
 	if Input.is_action_just_pressed("pad_info") and engine.tut_reached("journal"):
 		_open_journal()
@@ -677,11 +700,6 @@ func _pad_process(dt: float) -> void:
 			np = c.position + Vector2(0, step.y)
 		else:
 			np = c.position
-	if engine.tut >= 0 and not _tut_vis.get("walked", false):
-		_tut_walked += c.position.distance_to(np)
-		if _tut_walked > 120.0:
-			_tut_vis["walked"] = true
-			engine.tut_event("walk")
 	c.walking = false
 	c.position = np
 	c.pose = "walk"
@@ -717,12 +735,27 @@ func nearest_interactable(reach: float, facing_only := false) -> Dictionary:
 func _objective_ids() -> Array:
 	var ts: Dictionary = engine.tut_step()
 	if not ts.is_empty():
-		if str(ts.id) == "wood":      # point only at the pile still missing
-			if int(engine.stats.get("got:stick", 0)) >= 6:
-				return ["spot:dry_fronds"]
-			if int(engine.stats.get("got:dry_frond", 0)) >= 1:
-				return ["spot:sticks"]
-		return ts.get("objective", [])
+		# the opening (owner 2026-12-16): "look" = the next look-around spot, "chop" = every palm that may be
+		# felled; a pile drops out once the bag holds what the step asks of it
+		var met: Array = []
+		for r in ts.get("reqs", []):
+			if str(r[0]).begins_with("have:") and engine.req_have(str(r[0])) >= int(r[1]):
+				met.append(str(r[0]).substr(5))
+		var out: Array = []
+		for o in ts.get("objective", []):
+			match str(o):
+				"look":
+					var lk: String = engine.next_look()
+					if lk != "":
+						out.append("look:" + lk)
+				"chop":
+					for pid in engine.choppable_palms():
+						out.append("palm:" + str(pid))
+				_:
+					if str(o).begins_with("spot:") and str(D.SPOTS[str(o).substr(5)].item) in met:
+						continue
+					out.append(o)
+		return out
 	var intro: Dictionary = engine.intro_step()
 	if not intro.is_empty():
 		match str(intro.key):
@@ -749,7 +782,8 @@ func _objective_ids() -> Array:
 		"T06", "T07":
 			return ["palm:A", "palm:B"]
 		"T08":
-			return ["palm:C"]
+			# return ["palm:C"]
+			return engine.choppable_palms().map(func(pid): return "palm:" + str(pid))
 		"T10":
 			return ["shore"]
 		"T12", "T16":
@@ -832,7 +866,14 @@ func _pad_use() -> void:
 		_try("gather", bid.substr(5))
 		return
 	if bid.begins_with("palm:"):
-		_try("shake", bid.substr(5))
+		var pid := bid.substr(5)
+		if engine.count("stone_axe") > 0 and pid in engine.choppable_palms() and str(engine.tut_step().get("id", "")) == "chop":
+			_try("chop", pid)      # the opening's chop step: X fells the palm
+		else:
+			_try("shake", pid)
+		return
+	if bid.begins_with("look:"):
+		_try("look", bid.substr(5))
 		return
 	# Dispatch by id: hit() at the probe would return Johnny herself when she stands in front of a crate
 	# (owner, 2026-11-17: "i cannot open/use the crate").
@@ -889,6 +930,10 @@ func _pad_craft() -> void:
 ## The thing `kind` on `target` works on (plate pixels), so she can face it; null = no particular side.
 func _face_point(kind: String, target: String):
 	match kind:
+		"look":
+			return D.LOOKS[target].pos
+		"dismantle":
+			return D.CAMP[target].pos
 		"haul":
 			return D.DEBRIS[target].pos
 		"gather":
@@ -912,6 +957,8 @@ func _face_point(kind: String, target: String):
 		"craft":
 			var r := D.recipe(target)
 			var st: String = str(r.get("station", "hands"))
+			if str(r.get("out", "")) == "hammock":      # tying it on at palm A (owner 2026-12-16)
+				return D.PALMS.A.pos
 			if r.get("out_type", "") == "structure" and D.CAMP.has(r.out):
 				return D.CAMP[r.out].pos
 			if D.STATION_STRUCTURE.has(st) and D.CAMP.has(D.STATION_STRUCTURE[st]):
@@ -921,6 +968,10 @@ func _face_point(kind: String, target: String):
 ## Where `kind` on `target` happens (plate pixels).
 func _stand_spot(kind: String, target: String) -> Vector2:
 	match kind:
+		"look":
+			return D.LOOKS[target].stand
+		"dismantle":
+			return D.CAMP[target].stand
 		"haul":
 			return D.DEBRIS[target].stand
 		"gather":
@@ -1006,6 +1057,8 @@ func _update_johnny() -> void:
 		return
 	var a: Dictionary = engine.active()
 	c.job = "" if a.is_empty() else (str(a.target) if a.kind == "pastime" else str(a.kind))
+	if not a.is_empty() and a.kind == "haul" and str(a.target) == "crate":
+		c.job = "open_crate"      # owner 2026-12-16: "open the crate - shes pushing"
 	if a.is_empty():
 		if not c.walking:
 			c.pose = "idle"
@@ -1015,6 +1068,11 @@ func _update_johnny() -> void:
 		if not c.walking or c.target.distance_to(spot) > 3.0:
 			c.walk_to(spot)
 		c.pose = "walk"
+		# the job's clock waits while she walks there (owner 2026-12-16: a 12 s shake was over before she
+		# reached the palm, so she arrived, did nothing and danced)
+		var held: float = get_process_delta_time() * time_scale
+		a.start = float(a.start) + held
+		a.end = float(a.end) + held
 		return
 	# arrived: turn to the thing being worked on (owner, 2026-11-17: sat next to the pebbles with her back to them)
 	var fp = _face_point(str(a.kind), str(a.target))
@@ -1028,7 +1086,8 @@ func _update_johnny() -> void:
 			c.facing = signf(D.CAMP.campfire.pos.x - c.position.x)      # face the fire
 			c.face_to(D.CAMP.campfire.pos)
 		return
-	c.pose = {"chop": "chop", "fish": "fish", "spear": "fish", "shake": "wave", "inspect": "idle", "empty_trap": "work"}.get(a.kind, "work")
+	# c.pose = {"chop": "chop", "fish": "fish", "spear": "fish", "shake": "wave", "inspect": "idle", "empty_trap": "work"}.get(a.kind, "work")
+	c.pose = {"chop": "chop", "fish": "fish", "spear": "fish", "inspect": "idle", "empty_trap": "work"}.get(a.kind, "work")
 
 ## Little bursts where something just happened (dust when gathering / salvaging, sparks when made, chips for the crate).
 func _fx_event(e: Dictionary) -> void:
@@ -1067,6 +1126,10 @@ func _handle_events(evs: Array) -> void:
 			"tut":
 				_sfx("record")
 				after_change()
+			"mission":      # a main mission of the opening is done
+				_show_toast("✔ " + tr("Mission done: %s") % tr(str(D.MISSIONS.get(str(e.done), {}).get("title", ""))))
+				_sfx("win")
+				world.castaway.play_once("wave", 2.0)
 			"tut_done":
 				_show_toast("🏝 " + tr("You can take it from here."))
 				_sfx("win")
@@ -1227,9 +1290,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _panel:
 		return
-	if engine.tut >= 0 and engine.tut < 2:      # walking and the buttons are learned with the stick and A / B
-		_show_toast(tr("Use the stick to walk."))
-		return
+	# if engine.tut >= 0 and engine.tut < 2:      # walking and the buttons are learned with the stick and A / B
+	# 	_show_toast(tr("Use the stick to walk."))
+	# 	return
 	# Beached 2: the tap is a ray into the 3D scene (what it hits first), else the spot on the sand under it
 	var p: Vector2 = world.from_screen(event.position)
 	_on_tap(p, event.position, world.hit_screen(event.position))
@@ -1256,6 +1319,8 @@ func _on_tap(p: Vector2, screen: Vector2, pre: Dictionary = {}) -> void:
 			_spot_menu(str(h.id), screen)
 		"palm":
 			_palm_menu(str(h.id), screen)
+		"look":
+			_try("look", str(h.id))
 		"structure":
 			_structure_menu(str(h.id), screen)
 		"shore":
@@ -1427,6 +1492,10 @@ func action_label(kind: String, target: String) -> String:
 			return tr("Haul in the shore delivery")
 		"inspect":
 			return tr("Listen at the big rock")
+		"look":
+			return tr("Look around")
+		"dismantle":
+			return tr("Take apart: %s") % _name(target)
 		"spear":
 			return tr("Spear fish")
 		"plant":
@@ -1528,7 +1597,10 @@ func _johnny_menu(screen: Vector2) -> void:
 		opts.append([tr("🧘 Pastimes"), _pastimes_menu.bind("long"), ""])
 	opts[0][0] = "💤 %s  ·  %s" % [action_label("sleep", bed), _mins_text(engine.sleep_hours_for(bed) * 60.0)]
 	if engine.tut >= 0:       # the opening: no odd jobs yet, just the bag / craft once they have appeared
+		var sleep_opt: Array = opts[0]
 		opts = []
+		if str(engine.tut_step().get("id", "")).begins_with("sleep_"):
+			opts.append(sleep_opt)
 		if engine.tut_reached("bag"):
 			opts.append([tr("🎒 Bag"), _open_bag, ""])
 		if engine.tut_reached("craft"):
@@ -1637,6 +1709,8 @@ func _structure_menu(id: String, screen: Vector2) -> void:
 				_try.bind("sleep", bed, {"hours": engine.sleep_hours_for(bed)}), engine.action_block("sleep", bed)])
 			if id in ["hammock", "frond_shelter", "tent"]:
 				opts.append(_opt("nap", ""))
+			if id in D.DISMANTLE and engine.structures.has("hammock"):      # its fronds go into the shelter roof
+				opts.append(_opt("dismantle", id))
 		"drying_rack":
 			for r in engine.craft_list():
 				if str(r.get("station", "")) == "rack":
@@ -1908,16 +1982,14 @@ func _refresh_hud() -> void:
 	if time_scale != 1.0:
 		_clock.text += "  (x%d)" % int(time_scale)
 	var intro: Dictionary = engine.intro_step()
-	var ts: Dictionary = engine.tut_step()
-	if not ts.is_empty():
-		_quest.text = "📜 " + tr(str(ts.short))
-		if str(ts.id) == "wood":
-			if int(engine.stats.get("got:stick", 0)) >= 6:
-				_quest.text = "📜 " + tr("Find a dry frond")
-			elif int(engine.stats.get("got:dry_frond", 0)) >= 1:
-				_quest.text = "📜 " + tr("Collect more sticks")
-		if int(ts.need) > 1:
-			_quest.text += "  %d/%d" % [int(ts.have), int(ts.need)]
+	var ms: Dictionary = engine.mission()
+	# the mission list: left-aligned lines, the block centred (no wrapping: a wrapping label would shrink to nothing)
+	_quest.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if not ms.is_empty() else HORIZONTAL_ALIGNMENT_CENTER
+	_quest.autowrap_mode = TextServer.AUTOWRAP_OFF if not ms.is_empty() else TextServer.AUTOWRAP_WORD_SMART
+	_quest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if not ms.is_empty() else Control.SIZE_FILL
+	if not ms.is_empty():
+		# the main mission with its steps underneath (owner 2026-12-16): ✔ done, • now, ○ still to come
+		_quest.text = mission_text(ms)
 	elif not intro.is_empty():
 		_quest.text = "🎒 %s  %d/%d" % [tr(str(intro.hint)), mini(int(intro.have), int(intro.need)), int(intro.need)]
 	elif engine.quest != "":
@@ -1928,6 +2000,19 @@ func _refresh_hud() -> void:
 		_quest.text = "📜 " + tr("Tutorial done. The island is yours. Sadly.")
 	_refresh_queue()
 	_apply_tut()
+
+## The opening's mission block: the title, then one line per step (counts where a step needs several).
+func mission_text(ms: Dictionary, with_hint := false) -> String:
+	var lines: Array = ["📜 " + tr(str(ms.title))]
+	for st in ms.steps:
+		var mark: String = {"done": "✔", "now": "•", "todo": "○"}.get(str(st.state), "○")
+		var line := "   %s %s" % [mark, tr(str(st.short))]
+		if int(st.need) > 1 and str(st.state) != "todo":
+			line += "  %d/%d" % [mini(int(st.have), int(st.need)), int(st.need)]
+		lines.append(line)
+		if with_hint and str(st.state) == "now":
+			lines.append("      " + tr(str(st.long)))
+	return "\n".join(lines)
 
 ## The opening shows the HUD one part at a time: stick, then A + B, the bag, the craft button, each bar,
 ## the clock, the journal. Everything is shown once the opening is over (and for old saves).
@@ -1952,7 +2037,8 @@ func _apply_tut() -> void:
 	if _sleep_row and pad == null:
 		_sleep_row.visible = engine.tut < 0
 	if pad != null and is_instance_valid(pad):
-		var pad_ids := {"a": "a", "b": "b", "x": "bag", "y": "jobs", "info": "journal", "pause": "pause"}
+		# var pad_ids := {"a": "a", "b": "b", "x": "bag", "y": "jobs", "info": "journal", "pause": "pause"}
+		var pad_ids := {"a": "a", "b": "b", "x": "a", "y": "craft", "info": "journal", "pause": "pause"}
 		for pid in pad_ids:
 			var show: bool = vis[pad_ids[pid]]
 			if _tut_vis.get(pid, null) == show:
@@ -2590,14 +2676,19 @@ func _open_journal() -> void:
 	sh.add_theme_color_override("font_color", ACCENT)
 	body.add_child(sh)
 	if engine.tut >= 0:
-		for i in mini(engine.tut + 1, D.TUT.size()):
-			var st: Dictionary = D.TUT[i]
-			var tl := Label.new()
-			tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			tl.text = ("• %s: %s" if i == engine.tut else "✔ %s: %s") % [tr(str(st.short)), tr(str(st.long))]
-			if i < engine.tut:
-				tl.modulate = Color(1, 1, 1, 0.6)
-			body.add_child(tl)
+		# the missions done so far, then the current one with its steps and how to do the one under way
+		var cur := str(D.TUT[engine.tut].get("mission", ""))
+		for mid_ in D.MISSIONS:
+			if mid_ == cur:
+				break
+			var dl2 := Label.new()
+			dl2.text = "✔ " + tr(str(D.MISSIONS[mid_].title))
+			dl2.modulate = Color(1, 1, 1, 0.6)
+			body.add_child(dl2)
+		var tl := Label.new()
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tl.text = mission_text(engine.mission(), true)
+		body.add_child(tl)
 	else:
 		var shown_current := false      # the finished ones and the one in progress; the rest stays hidden
 		for tq in D.quests():
