@@ -411,6 +411,8 @@ func _start_level(n: int) -> void:
 	nxt = rng.randi_range(0, int(spec.colors) - 1)
 	end_dialog.visible = false
 	_geo_key = ""
+	if info and info.has_method("level_start") and mode == "campaign":
+		info.level_start(n)   # [Dec-2026 audit] STANDARDS §6b: fails on this level, read by the win show
 	_update_labels()
 	_float(Vector2(50, 60), tr("Level %d") % n if mode == "campaign" else tr("Wave %d") % n, Color.WHITE, 1.6)
 	board.queue_redraw()
@@ -686,6 +688,8 @@ func _level_cleared() -> void:
 		if level >= E.CAMPAIGN_LEVELS:
 			_campaign_won()
 			return
+		if info:
+			info.celebrate(tr("Level %d cleared!") % level)   # [Dec-2026 audit] §6b: big show only after > 5 fails here
 	else:
 		if info:
 			info.high("Most endless waves", level)
@@ -706,6 +710,8 @@ func _campaign_won() -> void:
 
 func _level_lost() -> void:
 	lives -= 1
+	if info and info.has_method("fail") and mode == "campaign" and lives > 0:
+		info.fail()   # [Dec-2026 audit] §6b: one failed try of this level (the last life counts via result("loss"))
 	_update_labels()
 	if lives <= 0:
 		_game_over()
