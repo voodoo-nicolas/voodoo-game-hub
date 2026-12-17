@@ -24,12 +24,16 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/tank_clash/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/tank_clash/home_kit.gd")
+const SoundLib = preload("res://scripts/games/tank_clash/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"shoot": "scifi/low_frequency_explosion", "hit": "impact/metal_heavy", "explode": "scifi/explosion_crunch"}
 const Carousel = preload("res://scripts/games/tank_clash/tank_clash_carousel.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const ONLINE_MATCH_PATH := "res://scripts/common/online_match.gd"
 const HELP := preload("res://scripts/games/tank_clash/tank_clash_help.gd")
 const SAVE_PATH := "user://tank_clash_save.json"
 const PROGRESS_PATH := "user://tank_clash_progress.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 const LEVEL_NAMES := ["Easy", "Normal", "Hard", "Expert"]
 ## Careful aiming (owner 2026-12-09): a slower drag, ◀ ▲ ▼ ▶ nudge buttons of NUDGE
 ## degrees, and a separate 🔥 FIRE button (letting go no longer fires). Was 0.06 / 0.08.
@@ -63,6 +67,7 @@ var mode := "cpu"            # cpu / contract / 2p
 var cpu_level := 1
 var contract := 0
 var progress := {"contract": 0, "stars": {}}
+var cloud: Node = null  # CloudSave: contracts, stars and Shop items follow the account
 var phase := "aim"           # aim / cpu / fly / done
 var holding := false
 var hold_t := 0.0
@@ -95,6 +100,16 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = TcEngine.new()
 	engine.reset(5)
+	_load_progress()
+	_build_ui()
+	_music("action")
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("tank_clash", PROGRESS_PATH, _cloud_score, _load_progress)
+		add_child(cloud)
+
+## [Dec-2026 audit] progress read moved here from _ready so a pulled cloud copy can be re-read.
+func _load_progress() -> void:
 	var d = SaveUtil.read(PROGRESS_PATH)
 	if d is Dictionary:
 		progress.contract = int(d.get("contract", 0))
@@ -115,8 +130,20 @@ func _ready() -> void:
 			for u in UPGRADES:
 				up[u.id] = clampi(int(du.get(u.id, 0)), 0, int(u.max))
 		progress["up"] = up
-	_build_ui()
-	_music("action")
+
+func _write_progress() -> void:
+	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+
+## CloudSave: more contracts won, then more stars, then more coins ever earned (Shop progress).
+func _cloud_score(d: Dictionary) -> int:
+	var stars := 0
+	var st = d.get("stars", {})
+	if st is Dictionary:
+		for k in st:
+			stars += int(st[k])
+	return int(d.get("contract", 0)) * 1000000 + stars * 10000 + mini(int(d.get("earned", 0)), 9999)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -676,7 +703,7 @@ func _fight_over() -> void:
 			var st := 3 if hp_k >= 0.9 else (2 if hp_k >= 0.5 else 1)
 			progress.stars[str(contract)] = maxi(st, int(progress.stars.get(str(contract), 0)))
 			progress.contract = mini(contract + 1, CONTRACTS.size() - 1)
-			SaveUtil.write(PROGRESS_PATH, progress)
+			_write_progress()
 			msg += "\n" + tr("Contract %d of 8") % (contract + 1) + "  " + "★".repeat(st) + "☆".repeat(3 - st)
 			if info:
 				info.high("Contracts completed", contract + 1)
@@ -1062,7 +1089,7 @@ func _pay(n: int) -> void:
 		return
 	progress["wallet"] = int(progress.get("wallet", 0)) + n
 	progress["earned"] = int(progress.get("earned", 0)) + n
-	SaveUtil.write(PROGRESS_PATH, progress)
+	_write_progress()
 
 func _paid_text() -> String:
 	return tr("+%d 🪙 for the Shop (%d 🪙)") % [_last_paid, int(progress.get("wallet", 0))]
@@ -1197,7 +1224,7 @@ func _buy_paint(k: int) -> void:
 		progress["owned"] = owned
 		_sfx("win")
 	progress["paint"] = k
-	SaveUtil.write(PROGRESS_PATH, progress)
+	_write_progress()
 	if started and (mode == "cpu" or mode == "contract") and engine.tanks.size() == 2:
 		engine.tanks[0].paint = k
 		world.rebuild()
@@ -1216,7 +1243,7 @@ func _buy_look(kind: String, k: int) -> void:
 		progress["owned"] = owned
 		_sfx("win")
 	progress[kind] = k
-	SaveUtil.write(PROGRESS_PATH, progress)
+	_write_progress()
 	if started and (mode == "cpu" or mode == "contract") and engine.tanks.size() == 2:
 		engine.tanks[0][kind] = k
 		world.rebuild()
@@ -1232,7 +1259,7 @@ func _buy_up(id: String) -> void:
 		var up: Dictionary = progress.get("up", {})
 		up[id] = r + 1
 		progress["up"] = up
-		SaveUtil.write(PROGRESS_PATH, progress)
+		_write_progress()
 		_sfx("win")
 	_fill_shop()
 
@@ -1245,6 +1272,9 @@ func _current_skin() -> String:
 	return skin
 
 func _sfx(n: String) -> void:
+	if LIB_SOUNDS.has(n):
+		SoundLib.play(self, LIB_SOUNDS[n], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(n)

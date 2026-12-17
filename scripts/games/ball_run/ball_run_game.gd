@@ -282,6 +282,10 @@ func _new_run() -> void:
 	popup = ""
 	tips_ids.clear()
 	end_dialog.visible = false
+	# [Dec-2026 audit] STANDARDS §6b: one endless run is one try; runs without a new best are
+	# counted, so a new best after a long dry spell gets the big show.
+	if info and info.has_method("level_start"):
+		info.level_start("run")
 	_update()
 
 ## After the last life: roll on from the last checkpoint, with 3 fresh lives and that
@@ -452,6 +456,8 @@ func _game_over() -> void:
 			if info.high("Best distance", d):
 				msg += "\n" + tr("New best!")
 				info.celebrate(tr("New best!"))
+			elif info.has_method("fail"):
+				info.fail()
 	msg += "\n" + tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
 	end_dialog.get_meta("message_label").text = msg
 	if continue_btn:

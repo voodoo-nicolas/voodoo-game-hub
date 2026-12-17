@@ -168,8 +168,15 @@ class Menu extends Base:
 		var rec: Control = land.get_node("Records")
 		var opt: Control = land.get_node("Options")
 		var iy := maxf(s.y * 0.56 + 150 + sh.size.y + 30.0, s.y - 150)
-		rec.position = Vector2(s.x / 2.0 - 96 - 12, iy)
-		opt.position = Vector2(s.x / 2.0 + 12, iy)
+		if s.x > s.y * 1.2 and iy + 96.0 > s.y - 8.0:
+			# [Dec-2026 audit] wide, short window (PC 1540 x 720): the icon row ran off the bottom;
+			# the two icons sit either side of the Battle / Shop row instead.
+			var ry := s.y * 0.56 + 150   # same top as Battle / Shop (all 96 tall)
+			rec.position = Vector2(cx - 96 - 24, ry)
+			opt.position = Vector2(cx + colw + 24, ry)
+		else:
+			rec.position = Vector2(s.x / 2.0 - 96 - 12, iy)
+			opt.position = Vector2(s.x / 2.0 + 12, iy)
 		# Rival: two rows of two doors.
 		var rs: Control = screens["rival"]
 		var dh := s.y * 0.22
