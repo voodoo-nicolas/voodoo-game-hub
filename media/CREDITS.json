@@ -7806,6 +7806,17 @@
    "processed_by": "re-encoded (Claude Code)"
   },
   {
+   "file": "games/barrel_climb/landing_panel.jpg",
+   "what": "Barrel Climb: Landing key art (title painted in): centre panel of the owner picture at full height, dark top band added",
+   "source": "owner picture D:/Dev/Minigame Art/Barrel Climb/title.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-17",
+   "processed_by": "cropped + top band + re-encoded (Claude Code, Dec-2026 audit)"
+  },
+  {
    "file": "games/bird_hop/landing_owner.jpg",
    "what": "Bird Hop: Landing background (portrait cut of the owner picture)",
    "source": "owner picture D:/Dev/Minigame Art/Bird Hop.jpg",

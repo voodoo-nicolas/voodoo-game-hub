@@ -214,8 +214,14 @@ func _build_ui() -> void:
 		# Owner's picture (2026-12-02), title painted in it. Was: the S3 Rail List style.
 		# "landing": "rail",
 		# "landing_style": MenuStyles,
-		"title": " ",
-		"art_title": [0.125, 0.38],
+		# "title": " ",
+		# "art_title": [0.125, 0.38],
+		# [Dec-2026 audit] the 357x878 cut lost its painted title to the crop (phone: top cut; PC window:
+		# off screen) and the blank kit title left no title at all. Now the owner's centre panel at full
+		# height plus a dark top band (landing_panel.jpg: a phone crops its sides, the title stays), and the real title text,
+		# which the kit shows only where the painted one is cropped away (the PC window).
+		"title": TITLE_FOR_HOME,
+		"art_title": [0.15, 0.36],
 		"title_font": "res://games/barrel_climb/title.ttf",
 		"title_colors": [Color("ff6a2e"), Color("ffc83c"), Color("3e9cff")],
 		"landing_colors": [Color("140a06"), Color("2a1a10")],
@@ -226,7 +232,8 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": GIRDER,
 		# "art": "res://games/barrel_climb/landing_bg.jpg",
-		"art": "res://games/barrel_climb/landing_owner.jpg",
+		# "art": "res://games/barrel_climb/landing_owner.jpg",
+		"art": "res://games/barrel_climb/landing_panel.jpg",
 		"solo_heading": "Play",
 		"subtitle": "The Bone King has the doll. Dodge the barrels, climb to the top.",
 		# "logo": _draw_home_logo,  # off 2026-11-25: its neon girders and see-through King smeared over the painted Landing picture
