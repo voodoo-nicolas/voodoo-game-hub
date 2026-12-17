@@ -10,6 +10,9 @@ const RummyEngine = preload("res://scripts/games/rummy/rummy_engine.gd")
 const Cards = preload("res://scripts/games/rummy/rummy_cards.gd")
 const HELP = preload("res://scripts/games/rummy/rummy_help.gd")
 const HomeKit = preload("res://scripts/games/rummy/home_kit.gd")
+const SoundLib = preload("res://scripts/games/rummy/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"card_deal": "casino/card_place", "card_place": "casino/card_place", "card_flip": "casino/card_slide", "card_shuffle": "casino/card_shuffle"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -578,6 +581,9 @@ func _load_saved_game() -> void:
 	_advance()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

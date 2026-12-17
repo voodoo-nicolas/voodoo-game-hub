@@ -53,6 +53,7 @@ const SAVE_PATH := "user://video_poker_save.json"
 const VP_SAVE_PATH := "user://video_poker_machine.json"
 ## The player's chips and their last choices.
 const CHIPS_PATH := "user://video_poker_chips.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 
 const START_CHIPS := 1000
 ## Below this (and nothing at a table) the house tops you up to START_CHIPS.
@@ -178,6 +179,7 @@ var menu_variant := ""        # the game whose menu the player came from ("" = t
 var picker: Control           # the Landing's "Choose your game" tiles
 var landing_chips: Label
 var profile = Profile.new()   # XP, level and lifetime numbers (user://video_poker_profile.json)
+var cloud: Node = null        # CloudSave for the profile
 var cover: ColorRect
 var cover_label: Label
 var end_dialog: ColorRect
@@ -203,6 +205,23 @@ func _ready() -> void:
 		info.high("Most chips", chips + _saved_table_chips())
 	started = false
 	_show_screen("")
+	# [Dec-2026 audit] CloudSave: the profile (XP, level, career stars) follows the account;
+	# the copy with more XP wins. Chips go up and down, so they stay on the device.
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("video_poker", Profile.PATH, _cloud_score, _on_cloud_profile)
+		add_child(cloud)
+		profile.on_saved = _on_profile_saved
+
+func _cloud_score(p: Dictionary) -> int:
+	return int(p.get("xp", 0))
+
+func _on_cloud_profile() -> void:
+	profile.load_file()
+
+func _on_profile_saved() -> void:
+	if cloud:
+		cloud.saved()
 
 func _exit_tree() -> void:
 	for task in [think_task, coach_task]:

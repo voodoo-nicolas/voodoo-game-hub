@@ -690,6 +690,23 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "chinchon": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "el_9": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "truco": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "rummy": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "sevens": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "hearts": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "tri_peaks": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "memory": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "speed": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "pyramid": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "freecell": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "spider": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "gin_rummy": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "go_fish": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "crazy_eights": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "war": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "solitaire": "only a mid-game resume save; results and bests are GameInfo stats (synced); the game history list is local",
     "mini_golf_3d": "only a mid-round resume save; best round and holes in one are GameInfo stats",
     "pool": "only a mid-match resume save (no progress to keep); results are GameInfo stats",
     "stack_tower": "no progress to keep: one tower per game; the best score and best streak are GameInfo stats the app already syncs; the saved tower is a quick resume",
@@ -1728,7 +1745,10 @@ ERROR_RE = re.compile(r"SCRIPT ERROR|Parse Error|^ERROR:|Failed to load", re.M)
 ## Harmless (a phone's OS just ends the process), and only accepted when a verbose
 ## re-run shows every leftover resource is a music file (STANDARDS §10, 2026-11-20).
 STILL_IN_USE_RE = re.compile(r"^ERROR: \d+ resources? still in use at exit", re.M)
-MUSIC_RES_RE = re.compile(r"^Resource still in use: res://(media/hub/music/|media/common/music/|games/[a-z0-9_]+/music/)", re.M)
+## Dec-2026 audit: the same holds for a recorded sound from the shared sound library
+## (media/common/sfx/) that a game plays as it opens (a card game shuffles behind its Landing).
+#MUSIC_RES_RE = re.compile(r"^Resource still in use: res://(media/hub/music/|media/common/music/|games/[a-z0-9_]+/music/)", re.M)
+MUSIC_RES_RE = re.compile(r"^Resource still in use: res://(media/hub/music/|media/common/music/|games/[a-z0-9_]+/music/|media/common/sfx/)", re.M)
 
 
 AUDIO_LEAK_CLASSES = {"AudioStreamOggVorbis", "AudioStreamPlaybackOggVorbis", "OggPacketSequence", "OggPacketSequencePlayback"}

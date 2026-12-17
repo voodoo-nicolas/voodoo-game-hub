@@ -26,6 +26,8 @@ const FINISH_XP := [250, 120, 60, 25]
 
 var path: String
 var d: Dictionary = {}
+## [Dec-2026 audit] called after every save (the game's CloudSave mirrors the file).
+var on_saved: Callable
 
 func _init(file_path: String = PATH) -> void:
 	path = file_path
@@ -64,6 +66,8 @@ func save_file() -> void:
 		return
 	f.store_string(JSON.stringify(d))
 	f.close()
+	if on_saved.is_valid():
+		on_saved.call()
 
 # ---------- XP and levels ----------
 

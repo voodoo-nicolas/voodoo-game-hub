@@ -7,6 +7,9 @@ extends Control
 const MenuStyles = preload("res://scripts/games/spider/menu_styles.gd")
 const SpiderEngine = preload("res://scripts/games/spider/spider_engine.gd")
 const HomeKit = preload("res://scripts/games/spider/home_kit.gd")
+const SoundLib = preload("res://scripts/games/spider/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"card_deal": "casino/card_place", "card_place": "casino/card_place", "card_flip": "casino/card_slide", "card_shuffle": "casino/card_shuffle"}
 const Cards = preload("res://scripts/games/spider/spider_cards.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -380,6 +383,9 @@ func _load_saved_game() -> void:
 	_refresh()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

@@ -4,6 +4,9 @@ extends Control
 const MenuStyles = preload("res://scripts/games/solitaire/menu_styles.gd")
 const SolitaireEngine = preload("res://scripts/games/solitaire/solitaire_engine.gd")
 const HomeKit = preload("res://scripts/games/solitaire/home_kit.gd")
+const SoundLib = preload("res://scripts/games/solitaire/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"card_deal": "casino/card_place", "card_place": "casino/card_place", "card_flip": "casino/card_slide", "card_shuffle": "casino/card_shuffle"}
 const CardData = preload("res://scripts/games/solitaire/card_data.gd")
 const CardView = preload("res://scripts/games/solitaire/card_view.gd")
 const Victory = preload("res://scripts/games/solitaire/solitaire_victory.gd")
@@ -808,6 +811,9 @@ func _format_clock(s: int) -> String:
 	return "%d:%02d" % [int(s / 60), s % 60]
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx:
 		sfx.play(sound)
