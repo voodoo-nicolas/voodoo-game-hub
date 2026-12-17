@@ -14,3 +14,6 @@ Covers every `media/CREDITS.json` entry under `media/hub/game_art/`.
 
 ## creation/tile.webp (2026-11-01)
 Crop of Michelangelo's *The Creation of Adam* (Sistine Chapel ceiling, c. 1512): the artist died in 1564, so the painting is public domain. The crop was supplied by the owner. Note: `tools/make_hub_art.py` rewrites this entry's licence as owner-proprietary on a rerun; keep it `public-domain`.
+
+## runner2/tile.webp, hero.webp (2026-12-16)
+A frame of The Runner 2's own opening film (the title shot, camera moved closer), rendered by the game with `tools/shot_runner2.gd` (mode `film`) and scaled down; the full frame is `reference/art/games/runner2_title_src.png`. The ship is Quaternius' "Spaceship" (Ultimate Spaceships, CC0); planet, sky and title are drawn by the game's code. Owner: Viral. Not in the manifest yet: `tile_art` / `hero_art` still point at The Runner's pictures until an app release carries these files (docs/NEXT_APP_RELEASE.md).

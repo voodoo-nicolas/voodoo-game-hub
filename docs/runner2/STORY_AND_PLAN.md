@@ -62,7 +62,7 @@ people in the ports.
    mining and salvage, convoy and blockade events between factions.
 7. **Progress that lasts 15-20 hours** *(first pass DONE 2026-12-16: berths with a warehouse, a home with quarters and eight pieces of furniture, faction ranks with a uniform colour and ship paint; whether it really fills 15-20 hours is untested; not hand-played)*: ship tiers already exist; add owned berths, a home port you
    furnish, faction ranks with uniforms / ship paint.
-8. **Stand-alone packaging**: own icon, title music theme, a 60-second opening film from the engine,
+8. **Stand-alone packaging** *(first pass DONE 2026-12-16: 60-second opening film from the engine, cloud save (new save wins), own hub pictures (waiting for an app release), controller through the shared Pad and pointer; NOT done: title music theme (needs an owner track), the stand-alone checklist and app (on hold, HUB_BOARD), a designed icon; not hand-played)*: own icon, title music theme, a 60-second opening film from the engine,
    cloud save, controller support on PC, the `standalone-game-release` checklist.
 9. **Other races playable**, one at a time, each with its own prologue.
 

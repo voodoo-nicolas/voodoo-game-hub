@@ -832,6 +832,7 @@
  "Casual2_Male": [
   "scripts\\games\\wolf_pack\\wolf_pack_data.gd",
   "scripts\\games\\beached2\\beached2_castaway.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Casual3_Female": [
@@ -1083,6 +1084,7 @@
  "Dispatcher": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
@@ -1204,6 +1206,7 @@
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Barrel1": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Chair": [
@@ -1213,12 +1216,15 @@
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Crate": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Crate_Large": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Crate_Tarp": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Desk_L": [
@@ -1234,15 +1240,18 @@
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Locker": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_SatelliteDish": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Shelves_WideShort": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Ess_Prop_Shelves_WideTall": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Event": [
@@ -1255,6 +1264,7 @@
  "Executioner": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
@@ -2133,6 +2143,7 @@
  "Omen": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
@@ -2303,9 +2314,11 @@
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Platform_DarkPlates": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Platform_Metal": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Platform_Simple": [
@@ -2655,6 +2668,7 @@
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Soldier_Male": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_game.gd",
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
@@ -2676,22 +2690,26 @@
   "scripts\\games\\the_runner\\the_runner_battle3d.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_battle3d.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Spaceship2": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Spaceship3": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Spin": [
   "scripts\\games\\the_runner\\the_runner_flight.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
@@ -2744,6 +2762,7 @@
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Suit_Female": [
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Suit_Male": [
@@ -3040,6 +3059,7 @@
  ],
  "Worker_Male": [
   "scripts\\games\\wolf_pack\\wolf_pack_data.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "Yan": [
@@ -3061,6 +3081,7 @@
  "Zenith": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
+  "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],

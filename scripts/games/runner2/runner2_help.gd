@@ -33,6 +33,7 @@ const HOW := [
 	"The gate at the edge of a sector opens once you hold a Rift Key (Act I). The story runs through three Blind Nodes to the Hollow Deep, where one of three endings waits, depending on your bars, your rep and your crew.",
 	"☰ Menu opens the ship computer: Inventory, Skill Tree, Missions, Map, Ship Layout, Stats, Factions, Crew and Captain.",
 	"Stuck with no money, nothing to sell and no fuel? Mother Kessel lends 500 (you owe 600). The game saves every time you pause.",
+	"A new captain opens with a one-minute film (Skip is always there; watch it again from ⚙ Options). Signed in, your run is also kept on your account: the copy saved last wins, on any device.",
 ]
 const TIPS := [
 	"The Fixer's tip (💡 in the Market) names the best trade from where you stand. 3 tips, one more every day.",
