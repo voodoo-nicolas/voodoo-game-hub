@@ -9,6 +9,9 @@ const GMEngine = preload("res://scripts/games/gem_match/gem_match_engine.gd")
 ## Landing menu style: S2 Center Ring (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/gem_match/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/gem_match/home_kit.gd")
+const SoundLib = preload("res://scripts/games/gem_match/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"explode": "impact/glass_light", "slide": "impact/plate_light", "invalid": "ui/wrong"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -21,6 +24,8 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const VOODOO_PATH := "res://scripts/common/voodoo.gd"
 
 const BEST_PATH := "user://gem_match_best.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
+var cloud: Node = null  # CloudSave: the best score follows the account
 ## Neon gem colours (ART_STYLE.md palette), one hue per gem kind.
 const GEM_COLORS := [Color("ff3b6b"), Color("29e6ff"), Color("7dff3a"), Color("ffd23a"),
 	Color("9b4dff"), Color("ff8a2b")]
@@ -67,6 +72,10 @@ func _ready() -> void:
 	var data = SaveUtil.read(BEST_PATH)
 	if data != null:
 		best = int(data.get("best", 0))
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("gem_match", BEST_PATH, _cloud_score, _on_cloud_best)
+		add_child(cloud)
 	voodoo_on = Voodoo != null and Voodoo.is_on()
 	_build_ui()
 	engine.reset()
@@ -370,6 +379,8 @@ func _game_over() -> void:
 	if engine.score > best:
 		best = engine.score
 		SaveUtil.write(BEST_PATH, {"best": best})
+		if cloud:
+			cloud.saved()
 	if info:
 		info.add("Games played")
 		info.best("Best score", best)
@@ -829,7 +840,10 @@ const TITLE_FOR_HOME := preload("res://scripts/games/gem_match/gem_match_help.gd
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S2 Center Ring; colours triadic red/green/blue gems.
-		"landing": "ring",
+		# [Dec-2026 audit] Ring left one small PLAY ring in an empty screen (Ring sizes its rows by count):
+		# now Holo (tried Diamond, Monument, Crest: PLAY came out small on a phone); no other arcade game uses it.
+		# "landing": "ring",
+		"landing": "holo",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/gem_match/title.ttf",
 		"title_colors": [Color("ff3e6c"), Color("3ee07a"), Color("3e8cff")],
@@ -865,6 +879,18 @@ func _draw_home_logo(c: Control) -> void:
 		HomeKit.glow_polyline(c, pts, cols[i], 2.0, true)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## [Dec-2026 audit] CloudSave: the copy with the higher best wins.
+func _cloud_score(d: Dictionary) -> int:
+	return int(d.get("best", 0))
+
+func _on_cloud_best() -> void:
+	var data = SaveUtil.read(BEST_PATH)
+	if data != null:
+		best = maxi(best, int(data.get("best", 0)))
