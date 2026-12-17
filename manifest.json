@@ -291,7 +291,7 @@
     "creation": {"version": 9, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/creation.pck", "scene": "res://scenes/games/creation/creation.tscn", "updated": "2026-12-10"},
     "evolution": {"version": 28, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/evolution.pck", "scene": "res://scenes/games/evolution/evolution.tscn", "updated": "2026-12-13"},
     "turned": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/turned.pck", "scene": "res://scenes/games/turned/turned.tscn", "updated": "2026-12-17"},
-    "the_runner": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/the_runner.pck", "scene": "res://scenes/games/the_runner/the_runner.tscn", "updated": "2026-12-17"},
+    "the_runner": {"version": 9, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/the_runner.pck", "scene": "res://scenes/games/the_runner/the_runner.tscn", "updated": "2026-12-17"},
     "maze_trail": {"version": 5, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/maze_trail.pck", "scene": "res://scenes/games/maze_trail/maze_trail.tscn", "updated": "2026-12-16"},
     "tilt_maze": {"version": 5, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tilt_maze.pck", "scene": "res://scenes/games/tilt_maze/tilt_maze.tscn", "updated": "2026-11-24"},
     "wilson": {"version": 28, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/wilson.pck", "scene": "res://scenes/games/wilson/wilson.tscn", "updated": "2026-12-15"},
