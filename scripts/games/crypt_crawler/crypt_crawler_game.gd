@@ -27,6 +27,7 @@ const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://crypt_crawler_save.json"
 ## Story progress: chapters unlocked, story finished, the story's difficulty.
 const STORY_PATH := "user://crypt_crawler_story.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 const COLS := 120
@@ -139,6 +140,7 @@ void fragment() {
 """
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var cloud: Node = null  # CloudSave: Story chapters reached follow the account
 var home  # HomeKit
 var engine
 var started := false
@@ -181,6 +183,10 @@ func _ready() -> void:
 	engine.reset(1)
 	zbuf.resize(COLS)
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("crypt_crawler", STORY_PATH, _cloud_score)
+		add_child(cloud)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -471,6 +477,13 @@ func _story_progress() -> Dictionary:
 
 func _story_write(p: Dictionary) -> void:
 	SaveUtil.write(STORY_PATH, p)
+	if cloud:
+		cloud.saved()
+
+## [Dec-2026 audit] CloudSave: the Story copy with more chapters wins (finished beats unfinished).
+## _story_progress() reads the file fresh, so a pulled copy needs no reload.
+func _cloud_score(d: Dictionary) -> int:
+	return int(d.get("unlocked", 1)) * 10 + (5 if bool(d.get("done", false)) else 0)
 
 ## The 📖 Story card on the Landing: the difficulty, then the chapters reached so far.
 func _open_story() -> void:
