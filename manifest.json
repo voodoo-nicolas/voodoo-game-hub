@@ -221,7 +221,7 @@
     "anagrams": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/anagrams.pck", "scene": "res://scenes/games/anagrams/anagrams.tscn", "updated": "2026-12-16"},
     "word_hunt": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_hunt.pck", "scene": "res://scenes/games/word_hunt/word_hunt.tscn", "updated": "2026-12-16"},
     "block_drop": {"version": 23, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/block_drop.pck", "scene": "res://scenes/games/block_drop/block_drop.tscn", "updated": "2026-12-17"},
-    "paddle_ball": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/paddle_ball.pck", "scene": "res://scenes/games/paddle_ball/paddle_ball.tscn", "updated": "2026-12-17"},
+    "paddle_ball": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/paddle_ball.pck", "scene": "res://scenes/games/paddle_ball/paddle_ball.tscn", "updated": "2026-12-17"},
     "brick_breaker": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/brick_breaker.pck", "scene": "res://scenes/games/brick_breaker/brick_breaker.tscn", "updated": "2026-12-02"},
     "bird_hop": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/bird_hop.pck", "scene": "res://scenes/games/bird_hop/bird_hop.tscn", "updated": "2026-12-02"},
     "alien_attack": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/alien_attack.pck", "scene": "res://scenes/games/alien_attack/alien_attack.tscn", "updated": "2026-12-01"},
