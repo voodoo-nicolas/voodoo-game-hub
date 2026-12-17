@@ -94,3 +94,22 @@ ball_run,arcade,Split over neon megacity key art (kept),compact,owner key art,cy
 tower_drop,arcade,Monument after the opening film (kept),compact,owner key art + film,teal / pink neon,own neon title,n,2026-12-17
 bouncy_ball,arcade,Bento over castle tower art (kept),compact,owner key art,violet / gold / red,own cartoon title,n,2026-12-17
 tank_clash,action,own carousel (menu_carousel.gd; kept),custom,ruined-city painting + drawn hills,green / dusk orange / gold,own,y,2026-12-17
+solitaire,cards,Monument (kept),compact,green felt + sun rays,green / gold,own title,n,2026-12-17
+blackjack,cards,own Voodoo-Classic landing (kept),full,casino art / skull art,blue / gold,own,n,2026-12-17
+war,cards,Split (kept),full,red diagonal split,red / teal,own title,n,2026-12-17
+crazy_eights,cards,Stickers (kept),full,purple dots,pink / yellow / cyan,own cartoon title,n,2026-12-17
+go_fish,cards,Ring (kept),compact,night sea + stars,blue / teal / gold,own title,n,2026-12-17
+gin_rummy,cards,Rail (kept),full,bokeh + card fan,teal / orange,own script title,n,2026-12-17
+spider,cards,Ghost (kept),full,purple night + web,purple / green,own title,n,2026-12-17
+freecell,cards,Cinema (kept),full,dark + big cards,blue / violet,own title,n,2026-12-17
+pyramid,cards,Monument (kept),compact,amber sun rays + pyramid,amber / cream,own title,n,2026-12-17
+speed,cards,Marquee (kept),full,navy + bulb frame,orange / blue,own title,n,2026-12-17
+memory,cards,Bento (kept),full,drawn,kept,own,n,2026-12-17
+tri_peaks,cards,Slabs (kept),full,drawn,kept,own,n,2026-12-17
+hearts,cards,Split (kept),full,drawn,kept,own,n,2026-12-17
+video_poker,cards,carousel (flagship; kept),full,art,kept,own,y,2026-12-17
+sevens,cards,Ghost (kept),full,drawn,kept,own,n,2026-12-17
+rummy,cards,Stickers (kept),full,drawn,kept,own,n,2026-12-17
+truco,cards,Marquee (kept),full,drawn,kept,own,n,2026-12-17
+el_9,cards,Bento (kept),full,drawn,kept,own,n,2026-12-17
+chinchon,cards,Slabs (kept),full,drawn,kept,own,n,2026-12-17
