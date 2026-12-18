@@ -169,3 +169,8 @@ shafts, birds, pollen / Skull fireflies, vignette; Reduce effects stills them). 
 quivering shaft, string snap; close-up is feathered on every screen (`MIRROR_COVER` off: mirrored copies showed
 as ghost boards). Music: library `calm`. Tests: `tools/test_archery.gd` (incl. save / resume), shots:
 `tools/shot_archery.gd`. Not phone-tested.
+
+## Dice kit (`tools/templates/dice_kit.gd`, Dec-2026 audit)
+- One die for every dice game: shadow, thick lower edge, sheen, round pips (one cached disc texture, no `draw_circle`), a gold ring when held or picked, a short tumble (`t` 1..0; face flickers, die hops and turns). "Reduce effects" keeps only the face flicker.
+- A kit like `sound_lib.gd`: `hub.py sync` copies it to every game whose scripts name `dice_kit.gd` (`KITS` in hub.py). Edit the template only.
+- Each game passes its own `body` / `pip` (Classic look) and `neon` (Skull look) colours so no two dice games look alike. Options are listed in the file's header.

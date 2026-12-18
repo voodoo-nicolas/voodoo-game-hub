@@ -332,7 +332,10 @@ MENU_STYLES = TEMPLATES / "menu_styles.gd"
 TERRAIN_GEN = TEMPLATES / "terrain_gen.gd"
 # The carousel-standard menu base (docs/claude/menu-carousel.md): copied the same way.
 MENU_CAROUSEL = TEMPLATES / "menu_carousel.gd"
-KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL)
+# The dice kit (Dec-2026 audit): one shaded, tumbling die for every dice game; copied the same way.
+DICE_KIT = TEMPLATES / "dice_kit.gd"
+#KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL)
+KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL, DICE_KIT)
 
 
 def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
@@ -690,6 +693,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "yacht": "only a mid-game resume save; the best score is a GameInfo stat (synced)",
     "creation": "syncs its own save to the account (game_progress table, _push_cloud / _pull_cloud) since before CloudSave",
     "evolution": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
     "hidato": "only a mid-game resume save; results and bests are GameInfo stats (synced)",

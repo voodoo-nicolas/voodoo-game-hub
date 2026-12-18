@@ -8,6 +8,14 @@ extends Control
 const MenuStyles = preload("res://scripts/games/yacht/menu_styles.gd")
 const YEngine = preload("res://scripts/games/yacht/yacht_engine.gd")
 const HomeKit = preload("res://scripts/games/yacht/home_kit.gd")
+## Dec-2026 audit: shaded, tumbling dice (dice kit) and recorded sounds (shared library).
+const DiceKit = preload("res://scripts/games/yacht/dice_kit.gd")
+const SoundLib = preload("res://scripts/games/yacht/sound_lib.gd")
+const LIB_SOUNDS := {"dice_roll": "casino/dice_throw", "toggle": "casino/dice_grab", "merge": "casino/chips_stack"}
+## Yacht's own dice: ivory with navy pips (Classic); cyan outline (Skull look).
+const DIE_BODY := Color("f6f1e6")
+const DIE_PIP := Color("14305a")
+const ROLL_TIME := 0.4  # how long the dice tumble on screen (look only)
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -33,6 +41,11 @@ var end_dialog: ColorRect
 var started := false  # a game is on (not just the one behind Home)
 var best: int = 0
 var shake: float = 0.0
+var body_box: BoxContainer
+var dice_side: VBoxContainer
+var bonus_bar: ProgressBar
+var flash: Label
+var flash_tween: Tween
 ## Pass-and-play: how many players, whose turn, and each one's scorecard
 ## ({"scores", "bonus"}); the engine holds the current player's card.
 var players: int = 1
@@ -62,10 +75,25 @@ func _build_ui() -> void:
 	bg = HomeKit.backdrop()
 	add_child(bg)
 
-	var root := VBoxContainer.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 12)
-	add_child(root)
+	#var root := VBoxContainer.new()
+	#root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	#root.add_theme_constant_override("separation", 12)
+	#add_child(root)
+	# Dec-2026 audit: the top bar stays on top; under it the dice side and the score card sit
+	# one above the other on a phone and side by side on a wide (PC) window.
+	var page := VBoxContainer.new()
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	page.add_theme_constant_override("separation", 10)
+	add_child(page)
+	var root := page
+	body_box = BoxContainer.new()
+	body_box.vertical = true
+	body_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_box.add_theme_constant_override("separation", 12)
+	dice_side = VBoxContainer.new()
+	dice_side.add_theme_constant_override("separation", 12)
+	dice_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_box.add_child(dice_side)
 
 	var top := MarginContainer.new()
 	top.add_theme_constant_override("margin_top", 20)
@@ -95,13 +123,32 @@ func _build_ui() -> void:
 	restart_btn.pressed.connect(_start)
 	bar.add_child(restart_btn)
 
+	root.add_child(body_box)
+	root = dice_side
 	total_label = Label.new()
 	total_label.add_theme_font_size_override("font_size", 28)
 	total_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(total_label)
 
+	# How close the upper section is to its 63-point bonus.
+	var bc := CenterContainer.new()
+	root.add_child(bc)
+	bonus_bar = ProgressBar.new()
+	bonus_bar.max_value = YEngine.UPPER_BONUS_AT
+	bonus_bar.show_percentage = false
+	bonus_bar.custom_minimum_size = Vector2(320, 12)
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(1, 1, 1, 0.16)
+	bar_bg.set_corner_radius_all(6)
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = DiceKit.GOLD
+	bar_fill.set_corner_radius_all(6)
+	bonus_bar.add_theme_stylebox_override("background", bar_bg)
+	bonus_bar.add_theme_stylebox_override("fill", bar_fill)
+	bc.add_child(bonus_bar)
+
 	dice_row = Control.new()
-	dice_row.custom_minimum_size = Vector2(0, 150)
+	dice_row.custom_minimum_size = Vector2(0, 170)
 	dice_row.mouse_filter = Control.MOUSE_FILTER_STOP
 	dice_row.draw.connect(_draw_dice)
 	dice_row.gui_input.connect(_on_dice_input)
@@ -122,12 +169,28 @@ func _build_ui() -> void:
 	roll_btn.set_meta("sfx", "")  # _on_roll rattles the dice instead of a tap
 	rc.add_child(roll_btn)
 
+	# "YACHT!" and "+25" pop over the dice (never takes a tap).
+	flash = Label.new()
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	flash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash.add_theme_font_size_override("font_size", 64)
+	flash.add_theme_color_override("font_color", DiceKit.GOLD)
+	flash.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	flash.add_theme_constant_override("outline_size", 10)
+	flash.modulate.a = 0.0
+	dice_row.add_child(flash)
+
 	var gm := MarginContainer.new()
 	gm.add_theme_constant_override("margin_left", 16)
 	gm.add_theme_constant_override("margin_right", 16)
 	gm.add_theme_constant_override("margin_bottom", 30)
 	gm.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(gm)
+	gm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_box.add_child(gm)
+	resized.connect(_fit_window)
+	_fit_window()
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 10)
@@ -156,6 +219,32 @@ func _build_ui() -> void:
 		if best > 0:
 			info.high("Best score", best)
 	add_child(SettingsDrawer.new())
+
+## Phone: dice above the score card. Wide window (PC): dice left, score card right.
+func _fit_window() -> void:
+	if body_box == null:
+		return
+	var wide: bool = size.x > size.y * 1.15
+	body_box.vertical = not wide
+	dice_side.size_flags_vertical = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
+	dice_side.size_flags_stretch_ratio = 0.8 if wide else 1.0
+
+## A short word over the dice that grows and fades.
+func _pop(text: String, color: Color = DiceKit.GOLD, big: bool = false) -> void:
+	if flash == null:
+		return
+	flash.text = text
+	flash.add_theme_color_override("font_color", color)
+	flash.add_theme_font_size_override("font_size", 76 if big else 56)
+	flash.pivot_offset = flash.size / 2.0
+	flash.scale = Vector2(0.6, 0.6)
+	flash.modulate.a = 1.0
+	if flash_tween:
+		flash_tween.kill()
+	flash_tween = create_tween()
+	flash_tween.tween_property(flash, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	flash_tween.tween_interval(0.9 if big else 0.45)
+	flash_tween.tween_property(flash, "modulate:a", 0.0, 0.3)
 
 func _start() -> void:
 	started = true
@@ -200,16 +289,28 @@ func _process(delta: float) -> void:
 	if shake > 0.0:
 		shake -= delta
 		dice_row.queue_redraw()
+		if shake <= 0.0 and engine.has_rolled() and engine.is_yacht(engine.dice):
+			_pop(tr("Yacht").to_upper() + "!", DiceKit.GOLD, true)
+			SoundLib.play(self, "jingles/win_succeeded", -6.0)
 
 func _on_roll() -> void:
 	if engine.roll():
-		shake = 0.25
+		#shake = 0.25
+		shake = ROLL_TIME
 		_sfx("dice_roll")
 		_refresh()
 
 func _on_category(cat: String) -> void:
+	var bonus_before := engine.yacht_bonus
+	var upper_before := engine.upper_total()
 	if engine.use(cat):
 		_sfx("merge")
+		var got: int = int(engine.scores[cat]) + engine.yacht_bonus - bonus_before
+		if upper_before < YEngine.UPPER_BONUS_AT and engine.upper_total() >= YEngine.UPPER_BONUS_AT:
+			_pop("+%d  ·  +%d" % [got, YEngine.UPPER_BONUS], DiceKit.GOLD, true)
+			SoundLib.play(self, "jingles/win_succeeded", -6.0)
+		else:
+			_pop("+%d" % got, DiceKit.GOLD if got > 0 else Color(0.8, 0.85, 0.9))
 		if players > 1:
 			var last_turn: bool = turn == players - 1 and engine.is_over()
 			if last_turn:
@@ -245,6 +346,9 @@ func _refresh() -> void:
 				others.append("P%d %d" % [i + 1, _card_total(i)])
 		total_label.text = tr("Player %d: %d") % [turn + 1, engine.total()] + "   ·   " + "  ".join(others)
 		total_label.add_theme_color_override("font_color", P_COLORS[turn])
+	if bonus_bar:
+		bonus_bar.value = minf(up, YEngine.UPPER_BONUS_AT)
+		bonus_bar.tooltip_text = "%d / %d" % [up, YEngine.UPPER_BONUS_AT]
 	roll_btn.disabled = not engine.can_roll()
 	roll_btn.text = tr("🎲 Roll (%d left)") % engine.rolls_left
 	if not engine.has_rolled() and players > 1:
@@ -260,17 +364,22 @@ func _refresh() -> void:
 		if engine.scores.has(cat):
 			b.text = "✓ %s: %d" % [names[cat], engine.scores[cat]]
 			b.disabled = true
+			b.add_theme_color_override("font_disabled_color", Color(1, 0.86, 0.45, 0.9))
 		else:
 			var preview := YEngine.score_for(cat, engine.dice) if engine.has_rolled() else 0
 			b.text = "%s: %s" % [names[cat], str(preview) if engine.has_rolled() else "–"]
 			b.disabled = not engine.has_rolled()
+			# What the dice are worth here now: bright when it scores, quiet when it would be a 0.
+			b.add_theme_color_override("font_color", Color.WHITE if preview > 0 else Color(1, 1, 1, 0.55))
+			b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.4))
 	dice_row.queue_redraw()
 
 func _die_rect(i: int) -> Rect2:
 	var s: float = min(120.0, (dice_row.size.x - 60.0) / 5.0 - 12.0)
 	var total := 5 * s + 4 * 16.0
 	var x := (dice_row.size.x - total) / 2.0 + i * (s + 16.0)
-	return Rect2(Vector2(x, (dice_row.size.y - s) / 2.0), Vector2(s, s))
+	#return Rect2(Vector2(x, (dice_row.size.y - s) / 2.0), Vector2(s, s))
+	return Rect2(Vector2(x, (dice_row.size.y - s) / 2.0 - 8.0), Vector2(s, s))
 
 ## Look (STANDARDS §9): "classic" = ivory dice on green felt (default); "voodoo" = the neon
 ## board. Set by the kit (Options → Look).
@@ -289,24 +398,37 @@ func _set_skin(name: String) -> void:
 func _is_classic() -> bool:
 	return skin == "classic"
 
+## Dec-2026 audit: the dice are drawn by the dice kit (shadow, thick edge, tumble, held ring).
+## The flat white squares they replace are kept below.
 func _draw_dice() -> void:
 	for i in 5:
 		var r := _die_rect(i)
-		if shake > 0.0 and not engine.held[i]:
-			r.position += Vector2(randf_range(-4, 4), randf_range(-4, 4))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.97, 0.97, 0.95) if engine.has_rolled() else Color(0.6, 0.65, 0.63)
-		sb.set_corner_radius_all(int(r.size.x * 0.16))
+		var rolling: bool = shake > 0.0 and not engine.held[i]
+		DiceKit.draw(dice_row, r, engine.dice[i], {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP,
+			"neon": HomeKit.CYAN, "mark": engine.held[i], "blank": not engine.has_rolled(), "dim": not engine.has_rolled(),
+			"t": DiceKit.left(shake, ROLL_TIME) if rolling else 0.0, "seed": i})
 		if engine.held[i]:
-			sb.set_border_width_all(6)
-			sb.border_color = Color(1, 0.8, 0.2)
-		dice_row.draw_style_box(sb, r)
-		if engine.has_rolled():
-			for sp in PIPS[engine.dice[i]]:
-				var p := r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x
-				dice_row.draw_circle(p, r.size.x * 0.085, Color(0.12, 0.12, 0.14))
-		if engine.held[i]:
-			dice_row.draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.end.y + 22), tr("Held").to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color(1, 0.8, 0.2))
+			dice_row.draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.end.y + 26), tr("Held").to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color(1, 0.8, 0.2))
+
+#func _draw_dice() -> void:
+#	for i in 5:
+#		var r := _die_rect(i)
+#		if shake > 0.0 and not engine.held[i]:
+#			r.position += Vector2(randf_range(-4, 4), randf_range(-4, 4))
+#		var sb := StyleBoxFlat.new()
+#		sb.bg_color = Color(0.97, 0.97, 0.95) if engine.has_rolled() else Color(0.6, 0.65, 0.63)
+#		sb.set_corner_radius_all(int(r.size.x * 0.16))
+#		if engine.held[i]:
+#			sb.set_border_width_all(6)
+#			sb.border_color = Color(1, 0.8, 0.2)
+#		dice_row.draw_style_box(sb, r)
+#		if engine.has_rolled():
+#			for sp in PIPS[engine.dice[i]]:
+#				var p := r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x
+#				dice_row.draw_circle(p, r.size.x * 0.085, Color(0.12, 0.12, 0.14))
+#		if engine.held[i]:
+#			dice_row.draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.end.y + 22), tr("Held").to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color(1, 0.8, 0.2))
+
 
 func _on_dice_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -321,6 +443,9 @@ func _on_dice_input(event: InputEvent) -> void:
 
 ## Plays a sound from the app's library (silent on apps from before v0.23).
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
