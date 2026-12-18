@@ -8,6 +8,20 @@ const STBEngine = preload("res://scripts/games/shut_the_box/shut_the_box_engine.
 ## Landing menu style: S4 Monument (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/shut_the_box/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/shut_the_box/home_kit.gd")
+## Dec-2026 audit: shaded, tumbling dice in a wooden box (dice kit) and recorded sounds (shared library).
+const DiceKit = preload("res://scripts/games/shut_the_box/dice_kit.gd")
+const SoundLib = preload("res://scripts/games/shut_the_box/sound_lib.gd")
+const LIB_SOUNDS := {"dice_roll": "casino/dice_throw"}
+## Shut the Box's own dice: cream with walnut pips (Classic); cyan outline (Skull look).
+const DIE_BODY := Color("f2e2c0")
+const DIE_PIP := Color("4a2a12")
+const ROLL_TIME := 0.4  # how long the dice tumble on screen (look only)
+var shake: float = 0.0
+
+func _process(delta: float) -> void:
+	if shake > 0.0:
+		shake -= delta
+		board.queue_redraw()
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -166,6 +180,7 @@ func _on_roll(one_die: bool) -> void:
 	if phase != "roll":
 		return
 	engine.roll(one_die)
+	shake = ROLL_TIME
 	_sfx("dice_roll")
 	selected = []
 	if engine.can_play():
@@ -190,6 +205,7 @@ func _on_board_input(event: InputEvent) -> void:
 				selected.erase(n)
 			else:
 				selected.append(n)
+			SoundLib.play(self, "ui/click", -6.0)
 			_after_pick()
 			return
 
@@ -199,6 +215,7 @@ func _after_pick() -> void:
 		sum += n
 	if sum == engine.total and engine.flip(selected):
 		selected = []
+		SoundLib.play(self, "impact/wood_light", -2.0)
 		if engine.is_shut():
 			_end_player_round()
 			return
@@ -240,6 +257,8 @@ func _cpu_step() -> void:
 		return
 	if engine.total == 0:
 		engine.roll(engine.cpu_wants_one_die())
+		shake = ROLL_TIME
+		_sfx("dice_roll")
 		if not engine.can_play():
 			cpu_timer.stop()
 			_finish()
@@ -248,6 +267,7 @@ func _cpu_step() -> void:
 	else:
 		var pick := engine.best_combo()
 		engine.flip(pick)
+		SoundLib.play(self, "impact/wood_light", -2.0)
 		if engine.is_shut():
 			cpu_timer.stop()
 			_finish()
@@ -320,7 +340,11 @@ func _refresh(text: String) -> void:
 func _tile_rect(n: int) -> Rect2:
 	var w: float = (board.size.x - 40.0) / STBEngine.TILES
 	var h: float = minf(w * 2.1, board.size.y * 0.42)
-	return Rect2(Vector2(20.0 + (n - 1) * w + 3.0, board.size.y * 0.08), Vector2(w - 6.0, h))
+	#return Rect2(Vector2(20.0 + (n - 1) * w + 3.0, board.size.y * 0.08), Vector2(w - 6.0, h))
+	# Dec-2026 audit: the row stays inside the box's rim and is never wider than 9 tiles of 150.
+	w = minf((board.size.x - 76.0) / STBEngine.TILES, 150.0)
+	h = minf(w * 2.1, board.size.y * 0.42)
+	return Rect2(Vector2((board.size.x - w * STBEngine.TILES) / 2.0 + (n - 1) * w + 3.0, board.size.y * 0.1), Vector2(w - 6.0, h))
 
 ## Look (STANDARDS §9): "classic" = wooden tiles and ivory dice (default); "voodoo" = the neon
 ## board. Set by the kit (Options → Look).
@@ -341,6 +365,14 @@ func _is_classic() -> bool:
 
 func _draw_board() -> void:
 	var font: Font = ThemeDB.fallback_font
+	# Dec-2026 audit: the tiles and the dice sit in one wooden box with a felt floor.
+	DiceKit.tray(board, Rect2(6.0, board.size.y * 0.02, board.size.x - 12.0, board.size.y * 0.96), {"classic": _is_classic(),
+		"felt": Color("1d4a38"), "rim": Color("6b4423"), "neon": COLOR_WOOD})
+	if _is_classic():
+		# The rod the tiles hang on.
+		var t1 := _tile_rect(1)
+		var t9 := _tile_rect(STBEngine.TILES)
+		board.draw_rect(Rect2(t1.position.x - 6.0, t1.position.y + t1.size.y * 0.52, t9.end.x - t1.position.x + 12.0, 6.0), Color("2e1c0e"))
 	for n in range(1, STBEngine.TILES + 1):
 		var r := _tile_rect(n)
 		var sb := StyleBoxFlat.new()
@@ -377,32 +409,45 @@ func _draw_board() -> void:
 			col = HomeKit.CLASSIC.ink if engine.up[n] else HomeKit.CLASSIC.wood_dark
 		board.draw_string(font, Vector2(r.position.x, r.position.y + r.size.y / 2.0 + fs * 0.35), str(n), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, col)
 	# dice
-	var s: float = minf(120.0, board.size.x * 0.2)
-	var y: float = board.size.y * 0.68
+	#var s: float = minf(120.0, board.size.x * 0.2)
+	#var y: float = board.size.y * 0.68
+	var s: float = minf(minf(150.0, board.size.x * 0.22), board.size.y * 0.26)
+	var y: float = board.size.y * 0.62
 	var n_dice: int = engine.dice.size()
 	for i in n_dice:
 		var total_w: float = n_dice * s + (n_dice - 1) * 30.0
-		_draw_die(Rect2(Vector2((board.size.x - total_w) / 2.0 + i * (s + 30.0), y), Vector2(s, s)), engine.dice[i])
+		_draw_die(Rect2(Vector2((board.size.x - total_w) / 2.0 + i * (s + 30.0), y), Vector2(s, s)), engine.dice[i], i)
+	# The number to make, big, once the dice have settled.
+	if n_dice > 0 and engine.total > 0 and shake <= 0.0:
+		var fs := int(s * 0.5)
+		var total_w2: float = n_dice * s + (n_dice - 1) * 30.0
+		board.draw_string(font, Vector2((board.size.x + total_w2) / 2.0 + 18.0, y + s * 0.5 + fs * 0.35), "= %d" % engine.total, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.9, 0.55))
 
-func _draw_die(r: Rect2, v: int) -> void:
-	var sb := HomeKit.neon_box(HomeKit.CYAN)
-	sb.bg_color = Color(HomeKit.CYAN, 0.1)
-	sb.set_corner_radius_all(int(r.size.x * 0.16))
-	var pip := Color.WHITE
-	var hilite := false
-	if _is_classic():
-		sb = StyleBoxFlat.new()
-		sb.bg_color = Color("f4efe4")
-		sb.set_corner_radius_all(int(r.size.x * 0.16))
-		sb.border_color = Color("b9b3a3")
-		sb.set_border_width_all(5 if hilite else 2)
-		sb.shadow_color = Color(0, 0, 0, 0.3)
-		sb.shadow_size = 3
-		sb.shadow_offset = Vector2(1, 2)
-		pip = HomeKit.CLASSIC.ink
-	board.draw_style_box(sb, r)
-	for sp in PIPS[v]:
-		board.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+## Dec-2026 audit: dice drawn by the dice kit. The flat dice they replace are kept below.
+func _draw_die(r: Rect2, v: int, seed_i: int = 0) -> void:
+	DiceKit.draw(board, r, v, {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP, "neon": HomeKit.CYAN,
+		"t": DiceKit.left(shake, ROLL_TIME), "seed": seed_i})
+
+#func _draw_die(r: Rect2, v: int) -> void:
+#	var sb := HomeKit.neon_box(HomeKit.CYAN)
+#	sb.bg_color = Color(HomeKit.CYAN, 0.1)
+#	sb.set_corner_radius_all(int(r.size.x * 0.16))
+#	var pip := Color.WHITE
+#	var hilite := false
+#	if _is_classic():
+#		sb = StyleBoxFlat.new()
+#		sb.bg_color = Color("f4efe4")
+#		sb.set_corner_radius_all(int(r.size.x * 0.16))
+#		sb.border_color = Color("b9b3a3")
+#		sb.set_border_width_all(5 if hilite else 2)
+#		sb.shadow_color = Color(0, 0, 0, 0.3)
+#		sb.shadow_size = 3
+#		sb.shadow_offset = Vector2(1, 2)
+#		pip = HomeKit.CLASSIC.ink
+#	board.draw_style_box(sb, r)
+#	for sp in PIPS[v]:
+#		board.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+
 
 # ---------- Home screen (home_kit.gd) ----------
 
@@ -456,6 +501,9 @@ func _new_mode(m: String) -> void:
 	_start_new_game()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
