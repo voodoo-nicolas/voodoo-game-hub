@@ -125,7 +125,7 @@ func _build_ui() -> void:
 	# size and the text about 13 px high on screen). A phone keeps the stack.
 	var vp := get_viewport_rect().size
 	var wide: bool = vp.x > vp.y * 1.15
-	ui_k = 1.5 if wide else 1.0
+	ui_k = 1.2 if wide else 1.0
 	var side: BoxContainer = root
 	var wide_row: HBoxContainer = null
 	if wide:
@@ -135,7 +135,7 @@ func _build_ui() -> void:
 		root.add_child(wide_row)
 		side = VBoxContainer.new()
 		side.alignment = BoxContainer.ALIGNMENT_CENTER
-		side.custom_minimum_size = Vector2(minf(vp.x * 0.36, 980.0), 0)
+		side.custom_minimum_size = Vector2(minf(vp.x * 0.38, 980.0), 0)
 		side.add_theme_constant_override("separation", 16)
 
 	head_label = Label.new()
@@ -165,7 +165,7 @@ func _build_ui() -> void:
 	#scroll.custom_minimum_size = Vector2(0, 230)
 	# Dec-2026 audit: a little taller, and "More about this card" moved out of it to the bottom row
 	# (it was cut in half at the panel's edge, and the sum-up sat below the fold).
-	scroll.custom_minimum_size = Vector2(0, 620 if wide else 270)
+	scroll.custom_minimum_size = Vector2(0, clampf(vp.y * 0.5, 300.0, 620.0) if wide else 270)  # a PC window is only ~910 high
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll = scroll
 	var sm := MarginContainer.new()
