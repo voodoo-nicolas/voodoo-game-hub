@@ -10,6 +10,32 @@ const HELP = preload("res://scripts/games/pig/pig_help.gd")
 ## Landing menu style: S6 Stone Slabs (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/pig/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/pig/home_kit.gd")
+## Dec-2026 audit: shaded, tumbling dice in a tray (dice kit) and recorded sounds (shared library).
+const DiceKit = preload("res://scripts/games/pig/dice_kit.gd")
+const SoundLib = preload("res://scripts/games/pig/sound_lib.gd")
+const LIB_SOUNDS := {"dice_roll": "casino/dice_grab", "dice_land": "casino/die_throw", "chip": "casino/chips_stack"}
+## Pig's own dice: piglet pink with plum pips (Classic); cyan / pink outline (Skull look).
+const DIE_BODY := Color("ff9fc0")
+const DIE_PIP := Color("5a1236")
+const ROLL_TICKS := 9  # the roll animation's ticks (anim_ticks starts here)
+var flash: Label
+var flash_tween: Tween
+
+## A short word over the dice that grows and fades.
+func _pop(text: String, color: Color) -> void:
+	if flash == null:
+		return
+	flash.text = text
+	flash.add_theme_color_override("font_color", color)
+	flash.pivot_offset = flash.size / 2.0
+	flash.scale = Vector2(0.6, 0.6)
+	flash.modulate.a = 1.0
+	if flash_tween:
+		flash_tween.kill()
+	flash_tween = create_tween()
+	flash_tween.tween_property(flash, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	flash_tween.tween_interval(0.55)
+	flash_tween.tween_property(flash, "modulate:a", 0.0, 0.3)
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -108,6 +134,18 @@ func _build_ui() -> void:
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table.draw.connect(_draw_table)
 	root.add_child(table)
+	# "+18" pops over the table when a turn is banked (never takes a tap).
+	flash = Label.new()
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	flash.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	flash.add_theme_font_size_override("font_size", 60)
+	flash.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	flash.add_theme_constant_override("outline_size", 10)
+	flash.modulate.a = 0.0
+	table.add_child(flash)
 
 	message_label = Label.new()
 	message_label.add_theme_font_size_override("font_size", 26)
@@ -255,7 +293,30 @@ func _render() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 24)
 		l.add_theme_color_override("font_color", HomeKit.CLASSIC.ink if _is_classic() else Color.WHITE)
-		p.add_child(l)
+		#p.add_child(l)
+		# Dec-2026 audit: a bar under each score shows how close that player is to the goal.
+		var col_box := VBoxContainer.new()
+		col_box.add_theme_constant_override("separation", 4)
+		col_box.add_child(l)
+		var pm := MarginContainer.new()
+		pm.add_theme_constant_override("margin_left", 12)
+		pm.add_theme_constant_override("margin_right", 12)
+		var pb := ProgressBar.new()
+		pb.max_value = engine.goal
+		pb.value = mini(int(engine.scores[i]), engine.goal)
+		pb.show_percentage = false
+		pb.custom_minimum_size = Vector2(0, 8)
+		var pb_bg := StyleBoxFlat.new()
+		pb_bg.bg_color = Color(0, 0, 0, 0.18) if _is_classic() else Color(1, 1, 1, 0.14)
+		pb_bg.set_corner_radius_all(4)
+		var pb_fill := StyleBoxFlat.new()
+		pb_fill.bg_color = col
+		pb_fill.set_corner_radius_all(4)
+		pb.add_theme_stylebox_override("background", pb_bg)
+		pb.add_theme_stylebox_override("fill", pb_fill)
+		pm.add_child(pb)
+		col_box.add_child(pm)
+		p.add_child(col_box)
 		score_row.add_child(p)
 	var mine := _human_turn() and not busy and not engine.over and playing
 	roll_btn.disabled = not mine
@@ -265,33 +326,43 @@ func _render() -> void:
 
 func _die_size() -> float:
 	var n := engine.dice_count()
-	return minf(150.0, (table.size.x - 80.0) / n - 20.0)
+	#return minf(150.0, (table.size.x - 80.0) / n - 20.0)
+	# Dec-2026 audit: also capped by the table's height (label + tray + turn total must fit a PC window).
+	return minf(minf(170.0, (table.size.x - 120.0) / n - 24.0), (table.size.y - 110.0) / 1.6)
 
-func _draw_die(r: Rect2, v: int, dim: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(int(r.size.x * 0.18))
-	var pip: Color
-	if _is_classic():
-		sb.bg_color = Color("f4efe4")
-		sb.border_color = Color("b9b3a3")
-		sb.set_border_width_all(3)
-		sb.shadow_color = Color(0, 0, 0, 0.35)
-		sb.shadow_size = 5
-		sb.shadow_offset = Vector2(2, 3)
-		pip = HomeKit.CLASSIC.ink
-		if dim:
-			sb.bg_color = Color("d8d2c2")
-	else:
-		var col := HomeKit.CYAN if not dim else HomeKit.PINK
-		sb.bg_color = Color(col, 0.12)
-		sb.border_color = col
-		sb.set_border_width_all(4)
-		sb.shadow_color = Color(col, 0.4)
-		sb.shadow_size = 8
-		pip = Color.WHITE
-	table.draw_style_box(sb, r)
-	for sp in PIPS[clampi(v, 1, 6)]:
-		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+## Dec-2026 audit: dice drawn by the dice kit; they tumble while the roll animation runs.
+## The flat dice they replace are kept below.
+func _draw_die(r: Rect2, v: int, dim: bool, seed_i: int = 0) -> void:
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP,
+		"neon": HomeKit.PINK if dim else HomeKit.CYAN, "dim": dim and _is_classic(),
+		"t": float(anim_ticks) / ROLL_TICKS if busy else 0.0, "seed": seed_i})
+
+#func _draw_die(r: Rect2, v: int, dim: bool) -> void:
+#	var sb := StyleBoxFlat.new()
+#	sb.set_corner_radius_all(int(r.size.x * 0.18))
+#	var pip: Color
+#	if _is_classic():
+#		sb.bg_color = Color("f4efe4")
+#		sb.border_color = Color("b9b3a3")
+#		sb.set_border_width_all(3)
+#		sb.shadow_color = Color(0, 0, 0, 0.35)
+#		sb.shadow_size = 5
+#		sb.shadow_offset = Vector2(2, 3)
+#		pip = HomeKit.CLASSIC.ink
+#		if dim:
+#			sb.bg_color = Color("d8d2c2")
+#	else:
+#		var col := HomeKit.CYAN if not dim else HomeKit.PINK
+#		sb.bg_color = Color(col, 0.12)
+#		sb.border_color = col
+#		sb.set_border_width_all(4)
+#		sb.shadow_color = Color(col, 0.4)
+#		sb.shadow_size = 8
+#		pip = Color.WHITE
+#	table.draw_style_box(sb, r)
+#	for sp in PIPS[clampi(v, 1, 6)]:
+#		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+
 
 func _draw_table() -> void:
 	if engine == null:
@@ -300,15 +371,21 @@ func _draw_table() -> void:
 	var s := _die_size()
 	var n := engine.dice_count()
 	var total: float = n * s + (n - 1) * 24.0
-	var y: float = table.size.y * 0.5 - s * 0.7
+	#var y: float = table.size.y * 0.5 - s * 0.7
+	var y: float = (table.size.y - (1.6 * s + 94.0)) / 2.0 + 24.0 + s * 0.3
 	var faces: Array = anim_faces if busy else engine.dice
+	DiceKit.tray(table, Rect2((table.size.x - total) / 2.0, y, total, s).grow(s * 0.3), {"classic": _is_classic(),
+		"felt": Color("5b2242"), "rim": Color("2d0f20"), "neon": HomeKit.PINK})
 	if faces.size() == n:
 		for i in n:
 			var bust: bool = not busy and engine.last != "ok" and engine.last != "" and int(faces[i]) == 1
-			_draw_die(Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 24.0), y), Vector2(s, s)), int(faces[i]), bust)
+			#_draw_die(Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 24.0), y), Vector2(s, s)), int(faces[i]), bust)
+			_draw_die(Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 24.0), y), Vector2(s, s)), int(faces[i]), bust, i)
 	var col := Color.WHITE
-	table.draw_string(font, Vector2(0, y - 24.0), tr("This turn"), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 24, Color(1, 1, 1, 0.65))
-	table.draw_string(font, Vector2(0, y + s + 74.0), str(engine.turn_total), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 64, col)
+	#table.draw_string(font, Vector2(0, y - 24.0), tr("This turn"), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 24, Color(1, 1, 1, 0.65))
+	#table.draw_string(font, Vector2(0, y + s + 74.0), str(engine.turn_total), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 64, col)
+	table.draw_string(font, Vector2(0, y - s * 0.3 - 12.0), tr("This turn"), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 24, Color(1, 1, 1, 0.65))
+	table.draw_string(font, Vector2(0, y + s * 1.3 + 62.0), str(engine.turn_total), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 64, col)
 
 func _draw_home_logo(c: Control) -> void:
 	var k := minf(c.size.y * 0.5, 60.0)
@@ -328,7 +405,8 @@ func _on_roll() -> void:
 
 func _start_roll() -> void:
 	busy = true
-	anim_ticks = 9
+	#anim_ticks = 9
+	anim_ticks = ROLL_TICKS
 	_sfx("dice_roll")
 	message_label.text = ""
 	_render()
@@ -377,6 +455,7 @@ func _do_hold() -> void:
 	var banked := engine.turn_total
 	engine.hold()
 	_sfx("chip")
+	_pop("+%d" % banked, _player_color(who))
 	message_label.text = tr("%s banked %d.") % [_name_of(who), banked]
 	if info and not engine.is_cpu[who]:
 		info.high("Biggest turn", banked)
@@ -485,6 +564,9 @@ func _load_saved_game() -> void:
 	message_label.text = tr("%s: your turn.") % _name_of(engine.turn)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
