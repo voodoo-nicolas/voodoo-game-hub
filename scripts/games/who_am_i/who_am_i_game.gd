@@ -10,6 +10,9 @@ const HELP = preload("res://scripts/games/who_am_i/who_am_i_help.gd")
 ## Landing menu style: S10 Bento Grid (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/who_am_i/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/who_am_i/home_kit.gd")
+## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
+const SoundLib = preload("res://scripts/games/who_am_i/sound_lib.gd")
+const LIB_SOUNDS := {"pickup": "reward/accomplished", "win": "jingles/win_succeeded", "tick": "ui/select"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const UI = preload("res://scripts/common/ui.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
@@ -31,6 +34,8 @@ var stage: String = ""        # ready, live, result
 var banner: String = ""
 var touch_seen: bool = false
 var flash: Array = []
+var clue_t: float = 1.0       # Dec-2026 audit: 0..1, the newest clue fades in
+var bar_t: float = 0.0        # time since the clue timer bar was last redrawn
 
 func _ready() -> void:
 	preload("res://scripts/games/who_am_i/who_am_i_i18n.gd").install(self)
@@ -148,8 +153,25 @@ func _process(delta: float) -> void:
 		if flash[i] > 0.0:
 			flash[i] = maxf(0.0, flash[i] - delta)
 			any = true
+	# Dec-2026 audit: the new clue fades in, and a thin bar shows the time left to the next clue
+	# (redrawn about 20 times a second, only while a round is live).
+	if stage == "live":
+		if clue_t < 1.0:
+			clue_t = minf(1.0, clue_t + delta * 3.5)
+			any = true
+		bar_t += delta
+		if bar_t > 0.05:
+			bar_t = 0.0
+			any = true
 	if any:
 		arena.queue_redraw()
+
+## Dec-2026 audit: a PC window is wide: bigger text there, and alone the clues sit at the left of the names.
+func _wide() -> bool:
+	return arena != null and arena.size.x > arena.size.y * 1.3
+
+func _ts() -> float:
+	return 1.7 if _wide() else 1.0
 
 # ---------- looks ----------
 
@@ -181,6 +203,8 @@ func _zones() -> Array:
 	var H: float = arena.size.y
 	var out: Array = []
 	if engine.players == 1:
+		if _wide():
+			return [{"rect": Rect2(W * 0.45, 4, W * 0.55 - 4, H - 8), "rot": 0.0}]
 		var zh1: float = H - _band_h()
 		return [{"rect": Rect2(4, H - zh1 + 4, W - 8, zh1 - 8), "rot": 0.0}]
 	var zh: float = (H - _band_h()) / 2.0
@@ -199,7 +223,9 @@ func _zones() -> Array:
 	return out
 
 func _body(size: Vector2) -> Rect2:
-	return Rect2(-size.x / 2.0 + 10.0, -size.y / 2.0 + 48.0, size.x - 20.0, size.y - 58.0)
+	#return Rect2(-size.x / 2.0 + 10.0, -size.y / 2.0 + 48.0, size.x - 20.0, size.y - 58.0)
+	var head: float = 48.0 * _ts()
+	return Rect2(-size.x / 2.0 + 10.0, -size.y / 2.0 + head, size.x - 20.0, size.y - head - 10.0)
 
 func _option_rects(body: Rect2) -> Array:
 	var out: Array = []
@@ -292,9 +318,11 @@ func _on_step_timer() -> void:
 			engine.begin()
 			stage = "live"
 			banner = ""
+			clue_t = 0.0
 			step_timer.start(WAEngine.PACES[engine.pace])
 		"live":
 			if engine.reveal():
+				clue_t = 0.0
 				_sfx("tick")
 				step_timer.start(WAEngine.PACES[engine.pace])
 			else:
@@ -388,7 +416,11 @@ func _draw_arena() -> void:
 	var W: float = arena.size.x
 	var bh := _band_h()
 	if engine.players == 1:
-		_draw_band(Rect2(0, 0, W, bh).grow(-6.0))
+		#_draw_band(Rect2(0, 0, W, bh).grow(-6.0))
+		if _wide():
+			_draw_band(Rect2(0, arena.size.y * 0.2, W * 0.45, arena.size.y * 0.5).grow(-30.0))
+		else:
+			_draw_band(Rect2(0, 0, W, bh).grow(-6.0))
 	else:
 		var band := Rect2(0, (arena.size.y - bh) / 2.0, W, bh)
 		var half := Vector2(W - 20.0, bh / 2.0 - 6.0)
@@ -400,33 +432,57 @@ func _draw_arena() -> void:
 
 ## The clues (or the round message) inside `box`.
 func _draw_band(box: Rect2) -> void:
-	var dim := Color(1, 1, 1, 0.55)
+	#var dim := Color(1, 1, 1, 0.55)
+	var dim := Color(1, 1, 1, 0.78)  # Dec-2026 audit: the earlier clue was too faint to read
+	var ts := _ts()
 	if banner != "" and (stage == "ready" or stage == "result"):
-		_para(arena, box, banner, 34, Color.WHITE)
+		_para(arena, box, banner, int(34 * ts), Color.WHITE)
 		return
 	if stage != "live":
 		return
 	var head := tr("Clue %d of %d") % [engine.clue, WAEngine.CLUES] + "   " + tr("%d points") % engine.points_now()
-	_text(arena, box.position + Vector2(box.size.x / 2.0, 14.0), head, 22, HomeKit.GOLD)
+	#_text(arena, box.position + Vector2(box.size.x / 2.0, 14.0), head, 22, HomeKit.GOLD)
+	_text(arena, box.position + Vector2(box.size.x / 2.0, 14.0 * ts), head, int(24 * ts), HomeKit.GOLD)
+	# Time left to the next clue: a thin gold bar under the heading that runs out.
+	if step_timer and step_timer.wait_time > 0.0 and not step_timer.is_stopped():
+		var bw: float = minf(box.size.x * 0.5, 360.0 * ts)
+		var left: float = clampf(step_timer.time_left / step_timer.wait_time, 0.0, 1.0)
+		var bar := Rect2(box.position.x + (box.size.x - bw) / 2.0, box.position.y + 30.0 * ts, bw, 5.0 * ts)
+		arena.draw_rect(bar, Color(1, 1, 1, 0.14))
+		arena.draw_rect(Rect2(bar.position, Vector2(bw * left, bar.size.y)), HomeKit.GOLD)
 	var shown: Array = engine.clues_shown()
 	var cur: String = shown[shown.size() - 1]
-	var body := Rect2(box.position + Vector2(0, 32), box.size - Vector2(0, 32))
+	#var body := Rect2(box.position + Vector2(0, 32), box.size - Vector2(0, 32))
+	var body := Rect2(box.position + Vector2(0, 40 * ts), box.size - Vector2(0, 40 * ts))
 	if shown.size() > 1:
 		var prev_box := Rect2(body.position, Vector2(body.size.x, body.size.y * 0.3))
-		_para(arena, prev_box, str(shown[shown.size() - 2]), 22, dim)
+		#_para(arena, prev_box, str(shown[shown.size() - 2]), 22, dim)
+		_para(arena, prev_box, str(shown[shown.size() - 2]), int(22 * ts), dim)
 		body = Rect2(body.position + Vector2(0, body.size.y * 0.3), Vector2(body.size.x, body.size.y * 0.7))
-	_para(arena, body, cur, 32, Color.WHITE)
+	#_para(arena, body, cur, 32, Color.WHITE)
+	_para(arena, body, cur, int((34 if engine.players == 1 else 32) * ts), Color(1, 1, 1, clue_t))
 
 func _draw_zone(p: int, size: Vector2) -> void:
 	var pc := _player_color(p)
 	var ink: Color = HomeKit.CLASSIC.ink if _is_classic() else Color.WHITE
 	var whole := Rect2(-size / 2.0, size)
-	_box(arena, whole, Color(pc, 0.2), pc, 18, 4)
+	#_box(arena, whole, Color(pc, 0.2), pc, 18, 4)
+	# Dec-2026 audit: the panel of the player who got it lights up gold until the next round.
+	var won: bool = stage == "result" and engine.winner == p
+	_box(arena, whole, Color("ffcc33", 0.3) if won else Color(pc, 0.2), Color("ffcc33") if won else pc, 18, 8 if won else 4)
+	var ts := _ts()
+	var hy: float = -size.y / 2.0 + 24.0 * ts
 	if engine.players > 1:
-		_text(arena, Vector2(-size.x / 2.0 + 70, -size.y / 2.0 + 24), tr("Player %d") % (p + 1), 28, Color.WHITE)
+		#_text(arena, Vector2(-size.x / 2.0 + 70, -size.y / 2.0 + 24), tr("Player %d") % (p + 1), 28, Color.WHITE)
+		_text(arena, Vector2(-size.x / 2.0 + 70 * ts, hy), tr("Player %d") % (p + 1), int(28 * ts), Color.WHITE)
 	else:
-		_text(arena, Vector2(0, -size.y / 2.0 + 24), tr("Pick the secret"), 28, Color.WHITE)
-	_text(arena, Vector2(size.x / 2.0 - 40, -size.y / 2.0 + 24), str(engine.scores[p]), 30, pc)
+		#_text(arena, Vector2(0, -size.y / 2.0 + 24), tr("Pick the secret"), 28, Color.WHITE)
+		_text(arena, Vector2(0, hy), tr("Pick the secret"), int(28 * ts), Color.WHITE)
+	#_text(arena, Vector2(size.x / 2.0 - 40, -size.y / 2.0 + 24), str(engine.scores[p]), 30, pc)
+	# The score: gold on a dark pill (it was in the player's colour on a panel of that colour).
+	var sc := Vector2(size.x / 2.0 - 44.0 * ts, hy)
+	_box(arena, Rect2(sc - Vector2(32, 18) * ts, Vector2(64, 36) * ts), Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), int(18 * ts), 0)
+	_text(arena, sc, str(engine.scores[p]), int(28 * ts), Color("ffcc33"))
 	if stage != "live" and stage != "result":
 		return
 	var rects := _option_rects(_body(size))
@@ -441,10 +497,12 @@ func _draw_zone(p: int, size: Vector2) -> void:
 		_box(arena, rects[i], cell, Color(pc, 0.9), 12, 3)
 		var nm: String = str(engine.options[p][i])
 		var box: Rect2 = rects[i].grow(-6.0)
-		_para(arena, box, nm, _fit(nm, box.size.x, int(clampf(rects[i].size.y * 0.3, 20.0, 34.0))), ink)
+		#_para(arena, box, nm, _fit(nm, box.size.x, int(clampf(rects[i].size.y * 0.3, 20.0, 34.0))), ink)
+		_para(arena, box, nm, _fit(nm, box.size.x, int(clampf(rects[i].size.y * 0.3, 20.0, (40.0 if engine.players == 1 else 34.0) * ts))), ink)
 
 func _draw_home_logo(c: Control) -> void:
 	var k := minf(c.size.y * 0.5, 64.0)
+	k = minf(k, c.size.x / 5.2)  # Dec-2026 audit: the two side cards ran off a phone's screen
 	var mid := c.size / 2.0
 	HomeKit.glow_circle(c, mid, k * 0.78, HomeKit.LIME, 3.0, 0.1)
 	HomeKit.glow_text(c, mid, "?", int(k * 1.1), Color.WHITE)
@@ -454,6 +512,9 @@ func _draw_home_logo(c: Control) -> void:
 			HomeKit.glow_rect(c, Rect2(Vector2(x - k * 0.55, mid.y - k * 0.3), Vector2(k * 1.1, k * 0.6)), HomeKit.CYAN, 2.0, 0.1)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
