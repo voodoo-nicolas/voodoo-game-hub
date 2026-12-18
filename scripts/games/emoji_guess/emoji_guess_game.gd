@@ -8,6 +8,10 @@ const MenuStyles = preload("res://scripts/games/emoji_guess/menu_styles.gd")
 const EGEngine = preload("res://scripts/games/emoji_guess/emoji_guess_engine.gd")
 const HELP = preload("res://scripts/games/emoji_guess/emoji_guess_help.gd")
 const HomeKit = preload("res://scripts/games/emoji_guess/home_kit.gd")
+## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
+const SoundLib = preload("res://scripts/games/emoji_guess/sound_lib.gd")
+const LIB_SOUNDS := {"letter_right": "reward/accomplished", "win": "jingles/win_succeeded", "letter_wrong": "ui/wrong",
+	"powerup": "reward/powerup"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -38,6 +42,7 @@ var tier_pick: int = 0
 var playing: bool = false
 
 var hint_btn: Button  # 💡 Hint (the kit keeps its count)
+var wide: bool = false  # Dec-2026 audit: PC window = emoji card left, answer + keyboard right
 
 func _ready() -> void:
 	preload("res://scripts/games/emoji_guess/emoji_guess_i18n.gd").install(self)
@@ -91,56 +96,100 @@ func _build_ui() -> void:
 	restart_btn.pressed.connect(_restart)
 	bar.add_child(restart_btn)
 
+	# Dec-2026 audit: on a wide (PC) window the emoji card sits big at the left and the answer with
+	# the keyboard at the right (stacked, a card as wide as the window held two small emoji and the keys
+	# were 36 px on screen). A phone keeps the stack. Sizes: k = 1 on a phone, bigger when wide.
+	var vp := get_viewport_rect().size
+	wide = vp.x > vp.y * 1.15
+	var k: float = 1.5 if wide else 1.0
+	var left: BoxContainer = root   # status, emoji card, hint
+	var right: BoxContainer = root  # answer, keyboard, buttons
+	if wide:
+		var wide_row := HBoxContainer.new()
+		wide_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		wide_row.add_theme_constant_override("separation", 40)
+		root.add_child(wide_row)
+		left = VBoxContainer.new()
+		left.alignment = BoxContainer.ALIGNMENT_CENTER
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		left.add_theme_constant_override("separation", 16)
+		wide_row.add_child(left)
+		right = VBoxContainer.new()
+		right.alignment = BoxContainer.ALIGNMENT_CENTER
+		right.custom_minimum_size = Vector2(_keys_width(), 0)
+		right.add_theme_constant_override("separation", 14)
+		wide_row.add_child(right)
+		var pad_r := Control.new()
+		pad_r.custom_minimum_size = Vector2(30, 0)
+		wide_row.add_child(pad_r)
+
 	status_label = Label.new()
-	status_label.add_theme_font_size_override("font_size", 24)
+	status_label.add_theme_font_size_override("font_size", int(24 * k))
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(status_label)
+	#root.add_child(status_label)
+	left.add_child(status_label)
 	turn_label = Label.new()
-	turn_label.add_theme_font_size_override("font_size", 26)
+	turn_label.add_theme_font_size_override("font_size", int(26 * k))
 	turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(turn_label)
+	#root.add_child(turn_label)
+	left.add_child(turn_label)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(spacer)
+	#root.add_child(spacer)
+	if not wide:
+		root.add_child(spacer)
 
 	var cm := MarginContainer.new()
 	cm.add_theme_constant_override("margin_left", 30)
 	cm.add_theme_constant_override("margin_right", 30)
-	root.add_child(cm)
+	#root.add_child(cm)
+	left.add_child(cm)
 	card = PanelContainer.new()
 	cm.add_child(card)
 	emoji_label = Label.new()
-	emoji_label.add_theme_font_size_override("font_size", 96)
+	#emoji_label.add_theme_font_size_override("font_size", 96)
+	emoji_label.add_theme_font_size_override("font_size", 220 if wide else 120)  # audit: the emoji ARE the game
 	emoji_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	emoji_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	emoji_label.custom_minimum_size = Vector2(0, 150)
+	#emoji_label.custom_minimum_size = Vector2(0, 150)
+	emoji_label.custom_minimum_size = Vector2(0, 460 if wide else 200)
+	emoji_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY  # a long row of emoji wraps, never widens the card
 	card.add_child(emoji_label)
 
 	hint_label = Label.new()
-	hint_label.add_theme_font_size_override("font_size", 24)
+	hint_label.add_theme_font_size_override("font_size", int(24 * k))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(hint_label)
+	#root.add_child(hint_label)
+	left.add_child(hint_label)
 	slots_label = Label.new()
-	slots_label.add_theme_font_size_override("font_size", 38)
+	#slots_label.add_theme_font_size_override("font_size", 38)
+	slots_label.add_theme_font_size_override("font_size", 64 if wide else 44)
+	slots_label.add_theme_constant_override("outline_size", 8)
+	slots_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	slots_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	slots_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	slots_label.custom_minimum_size = Vector2(0, 100)
-	root.add_child(slots_label)
+	slots_label.custom_minimum_size = Vector2(0, 170 if wide else 110)
+	#root.add_child(slots_label)
+	right.add_child(slots_label)
 	feedback_label = Label.new()
-	feedback_label.add_theme_font_size_override("font_size", 24)
+	feedback_label.add_theme_font_size_override("font_size", int(24 * k))
 	feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	feedback_label.custom_minimum_size = Vector2(0, 30)
-	root.add_child(feedback_label)
+	feedback_label.custom_minimum_size = Vector2(0, int(30 * k))
+	#root.add_child(feedback_label)
+	right.add_child(feedback_label)
 
 	var spacer2 := Control.new()
 	spacer2.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(spacer2)
+	#root.add_child(spacer2)
+	if not wide:
+		root.add_child(spacer2)
 
 	var km := MarginContainer.new()
 	km.add_theme_constant_override("margin_left", 8)
 	km.add_theme_constant_override("margin_right", 8)
-	root.add_child(km)
+	#root.add_child(km)
+	right.add_child(km)
 	keyboard = VBoxContainer.new()
 	keyboard.add_theme_constant_override("separation", 6)
 	km.add_child(keyboard)
@@ -148,16 +197,17 @@ func _build_ui() -> void:
 
 	var row_margin := MarginContainer.new()
 	row_margin.add_theme_constant_override("margin_bottom", 30)
-	root.add_child(row_margin)
+	#root.add_child(row_margin)
+	right.add_child(row_margin)
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 10)
 	row_margin.add_child(actions)
-	actions.add_child(_button(tr("⌫"), _on_back, 86))
-	actions.add_child(_button(tr("✔ Enter"), _on_enter, 150))
-	hint_btn = _button(tr("💡 Hint"), _on_hint, 130)
+	actions.add_child(_button(tr("⌫"), _on_back, 86 * k))
+	actions.add_child(_button(tr("✔ Enter"), _on_enter, 150 * k))
+	hint_btn = _button(tr("💡 Hint"), _on_hint, 130 * k)
 	actions.add_child(hint_btn)
-	actions.add_child(_button(tr("Skip"), _on_skip, 110))
+	actions.add_child(_button(tr("Skip"), _on_skip, 110 * k))
 
 	feedback_timer = Timer.new()
 	feedback_timer.one_shot = true
@@ -178,7 +228,9 @@ func _build_ui() -> void:
 		modes.append({"text": "👥 %d Players" % n, "sub": "Take turns", "multi": true, "row": "players", "action": _new_game.bind(n)})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S11 Sticker Board, own title font + colours.
-		"landing": "stickers",
+		# Dec-2026 audit: S8 Marquee (was S11 Sticker Board, the same as Fastest Finger, the game before it in Party).
+		# "landing": "stickers",
+		"landing": "marquee",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/emoji_guess/title.ttf",
 		"title_colors": [Color("ffcf3c"), Color("ff6fb5"), Color("5ce1ff"), Color("9b7bff")],
@@ -213,13 +265,21 @@ func _set_tier(i: int) -> void:
 func _button(text: String, action: Callable, w: float = 150.0) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(w, 72)
-	b.add_theme_font_size_override("font_size", 26)
+	#b.custom_minimum_size = Vector2(w, 72)
+	#b.add_theme_font_size_override("font_size", 26)
+	b.custom_minimum_size = Vector2(w, 104 if wide else 72)
+	b.add_theme_font_size_override("font_size", 38 if wide else 26)
 	b.pressed.connect(action)
 	return b
 
+## Width of the keyboard column on a wide (PC) window.
+func _keys_width() -> float:
+	return minf(get_viewport_rect().size.x * 0.46, 1120.0)
+
 func _build_keyboard() -> void:
 	var kw: float = clampf((get_viewport_rect().size.x - 16.0) / 10.0 - 6.0, 30.0, 64.0)
+	if wide:
+		kw = clampf((_keys_width() - 16.0) / 10.0 - 6.0, 64.0, 100.0)
 	for r in ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]:
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -315,6 +375,28 @@ func _on_key(ch: String) -> void:
 		_render()
 		if engine.check(typed):
 			_solved()
+
+## Dec-2026 audit: a real keyboard types too (PC): letters, Backspace, Enter.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or not playing or engine.is_over():
+		return
+	if home and (home.is_home_visible() or (home.get("pause_overlay") != null and home.pause_overlay.visible)):
+		return  # Landing or pause menu is up
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	if end_dialog.visible or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+		return
+	if event.keycode == KEY_BACKSPACE:
+		_on_back()
+	elif event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+		if not event.echo:
+			_on_enter()
+	elif event.keycode >= KEY_A and event.keycode <= KEY_Z and not event.echo:
+		_sfx("key")
+		_on_key(char(event.keycode).to_lower())
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 func _on_back() -> void:
 	if not playing or engine.is_over():
@@ -459,6 +541,9 @@ func _load_saved_game() -> void:
 	_render()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
