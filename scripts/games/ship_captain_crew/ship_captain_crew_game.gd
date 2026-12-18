@@ -10,6 +10,17 @@ const HELP = preload("res://scripts/games/ship_captain_crew/ship_captain_crew_he
 ## Landing menu style: S3 Rail List (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/ship_captain_crew/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/ship_captain_crew/home_kit.gd")
+## Dec-2026 audit: dice from the shared dice kit, recorded sounds from the sound library.
+const DiceKit = preload("res://scripts/games/ship_captain_crew/dice_kit.gd")
+const SoundLib = preload("res://scripts/games/ship_captain_crew/sound_lib.gd")
+const LIB_SOUNDS := {"dice_roll": "casino/dice_grab", "dice_land": "casino/dice_throw",
+	"pickup": "casino/chips_stack", "lock": "impact/wood_medium"}
+## The game's own dice: bone white with navy pips on a sea-blue deck tray (Classic); role colours as outlines (Skull look).
+const DIE_BODY := Color("f3ecdc")
+const DIE_PIP := Color("14305c")
+const TRAY_FELT := Color("1b4a72")
+const TRAY_RIM := Color("6b4423")
+const ROLL_TICKS := 9  # the roll animation's ticks (anim_ticks starts here)
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -39,6 +50,24 @@ var busy: bool = false
 var anim_ticks: int = 0
 var anim_faces: Array = []
 var vs_cpu: bool = true
+var flash: Label
+var flash_tween: Tween
+
+## A short word over the dice that grows and fades.
+func _pop(text: String, color: Color) -> void:
+	if flash == null:
+		return
+	flash.text = text
+	flash.add_theme_color_override("font_color", color)
+	flash.pivot_offset = flash.size / 2.0
+	flash.scale = Vector2(0.6, 0.6)
+	flash.modulate.a = 1.0
+	if flash_tween:
+		flash_tween.kill()
+	flash_tween = create_tween()
+	flash_tween.tween_property(flash, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	flash_tween.tween_interval(0.55)
+	flash_tween.tween_property(flash, "modulate:a", 0.0, 0.3)
 
 func _ready() -> void:
 	preload("res://scripts/games/ship_captain_crew/ship_captain_crew_i18n.gd").install(self)
@@ -110,6 +139,16 @@ func _build_ui() -> void:
 	table.draw.connect(_draw_table)
 	table.gui_input.connect(_on_table_input)
 	root.add_child(table)
+	flash = Label.new()
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	flash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash.add_theme_font_size_override("font_size", 72)
+	flash.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	flash.add_theme_constant_override("outline_size", 10)
+	flash.modulate.a = 0.0
+	table.add_child(flash)
 
 	message_label = Label.new()
 	message_label.add_theme_font_size_override("font_size", 26)
@@ -262,50 +301,70 @@ func _render() -> void:
 	done_btn.disabled = not (mine and engine.can_stop())
 	table.queue_redraw()
 
+## Dec-2026 audit: the table is one centred stack sized by the table's height as well as its width
+## (on a PC window the cargo line ran into the message): goal chips, the deck tray with the dice,
+## the dice labels, the cargo line. The old layout and the flat dice are kept below.
+const GOAL_H := 40.0
+const LABEL_H := 30.0
+const CARGO_H := 46.0
+
 func _die_size() -> float:
-	return minf(104.0, (table.size.x - 40.0) / float(SCCEngine.DICE) - 12.0)
+	var by_w: float = (table.size.x - 40.0) / (float(SCCEngine.DICE) + 0.48) - 12.0
+	var by_h: float = (table.size.y - (GOAL_H + 16.0 + LABEL_H + CARGO_H + 8.0)) / 1.48
+	return maxf(40.0, minf(104.0, minf(by_w, by_h)))
+
+## Top of the stack.
+func _stack_top(s: float) -> float:
+	return maxf(0.0, (table.size.y - (GOAL_H + 16.0 + s * 1.48 + LABEL_H + CARGO_H)) / 2.0)
 
 func _die_rect(i: int, s: float) -> Rect2:
 	var total: float = SCCEngine.DICE * s + (SCCEngine.DICE - 1) * 12.0
-	return Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 12.0), table.size.y * 0.42 - s * 0.5), Vector2(s, s))
+	return Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 12.0), _stack_top(s) + GOAL_H + 16.0 + s * 0.24), Vector2(s, s))
 
-func _draw_die(r: Rect2, v: int, role: String, held: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(int(r.size.x * 0.18))
-	var pip: Color
+func _draw_die(r: Rect2, v: int, role: String, held: bool, rolling: bool = false, seed_i: int = 0) -> void:
 	var accent := _role_color(role) if role != "" else (HomeKit.GOLD if held else HomeKit.CYAN)
-	if _is_classic():
-		sb.bg_color = Color("f4efe4")
-		sb.border_color = accent if (role != "" or held) else Color("b9b3a3")
-		sb.set_border_width_all(6 if (role != "" or held) else 3)
-		sb.shadow_color = Color(0, 0, 0, 0.35)
-		sb.shadow_size = 5
-		sb.shadow_offset = Vector2(2, 3)
-		pip = HomeKit.CLASSIC.ink
-	else:
-		sb.bg_color = Color(accent, 0.22 if (role != "" or held) else 0.1)
-		sb.border_color = accent
-		sb.set_border_width_all(5 if (role != "" or held) else 3)
-		sb.shadow_color = Color(accent, 0.4)
-		sb.shadow_size = 8
-		pip = Color.WHITE
-	table.draw_style_box(sb, r)
-	if v <= 0:
-		return
-	for sp in PIPS[clampi(v, 1, 6)]:
-		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP, "neon": accent,
+		"mark": role != "" or held, "mark_color": accent, "blank": v <= 0,
+		"t": float(anim_ticks) / ROLL_TICKS if rolling else 0.0, "seed": seed_i})
+
+## The three things to find, in order: each chip lights up in its colour once its die is set aside.
+func _draw_goals(top: float) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var roles := ["ship", "captain", "crew"]
+	var names := [tr("Ship"), tr("Captain"), tr("Crew ").strip_edges()]
+	var w: float = minf(200.0, (table.size.x - 40.0) / 3.0 - 10.0)
+	var x0: float = (table.size.x - (3.0 * w + 20.0)) / 2.0
+	for i in 3:
+		var got: bool = engine.has_crew() if i == 2 else engine.has(roles[i])
+		var col := _role_color(roles[i])
+		var r := Rect2(x0 + i * (w + 10.0), top, w, GOAL_H)
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(int(GOAL_H / 2.0))
+		sb.set_border_width_all(2)
+		sb.border_color = col if got else Color(col, 0.45)
+		sb.bg_color = Color(col, 0.9 if _is_classic() else 0.3) if got else Color(0, 0, 0, 0.28)
+		table.draw_style_box(sb, r)
+		table.draw_string(font, Vector2(r.position.x, r.position.y + GOAL_H * 0.5 + 8.0), "%d · %s" % [6 - i, names[i]],
+			HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color.WHITE if got else Color(1, 1, 1, 0.6))
 
 func _draw_table() -> void:
 	if engine == null or engine.dice.is_empty():
 		return
 	var font: Font = ThemeDB.fallback_font
 	var s := _die_size()
+	var top := _stack_top(s)
+	_draw_goals(top)
+	var first := _die_rect(0, s)
+	var last := _die_rect(SCCEngine.DICE - 1, s)
+	DiceKit.tray(table, Rect2(first.position, Vector2(last.end.x - first.position.x, s)).grow(s * 0.24),
+		{"classic": _is_classic(), "felt": TRAY_FELT, "rim": TRAY_RIM, "neon": HomeKit.CYAN})
 	for i in SCCEngine.DICE:
 		var r := _die_rect(i, s)
 		var v: int = int(engine.dice[i])
-		if busy and not engine.locked[i] and not engine.hold[i]:
+		var rolling: bool = busy and not engine.locked[i] and not engine.hold[i]
+		if rolling:
 			v = int(anim_faces[i]) if i < anim_faces.size() else v
-		_draw_die(r, v, str(engine.role[i]), bool(engine.hold[i]))
+		_draw_die(r, v, str(engine.role[i]), bool(engine.hold[i]), rolling, i)
 		var label := ""
 		match str(engine.role[i]):
 			"ship":
@@ -318,9 +377,69 @@ func _draw_table() -> void:
 				if engine.has_crew() and v > 0:
 					label = tr("Kept") if engine.hold[i] else tr("Cargo")
 		if label != "":
-			table.draw_string(font, Vector2(r.position.x - 10, r.end.y + 30), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20, 20, Color(1, 1, 1, 0.8))
+			table.draw_string(font, Vector2(r.position.x - 10, r.end.y + s * 0.24 + 24.0), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20, 20, Color(1, 1, 1, 0.8))
 	if engine.has_crew():
-		table.draw_string(font, Vector2(0, table.size.y * 0.42 + s * 0.5 + 100), tr("Cargo: %d") % engine.cargo(), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 44, Color.WHITE)
+		table.draw_string(font, Vector2(0, first.end.y + s * 0.24 + LABEL_H + 38.0), tr("Cargo: %d") % engine.cargo(), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 40, Color.WHITE)
+
+#func _die_size() -> float:
+#	return minf(104.0, (table.size.x - 40.0) / float(SCCEngine.DICE) - 12.0)
+#
+#func _die_rect(i: int, s: float) -> Rect2:
+#	var total: float = SCCEngine.DICE * s + (SCCEngine.DICE - 1) * 12.0
+#	return Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 12.0), table.size.y * 0.42 - s * 0.5), Vector2(s, s))
+#
+#func _draw_die(r: Rect2, v: int, role: String, held: bool) -> void:
+#	var sb := StyleBoxFlat.new()
+#	sb.set_corner_radius_all(int(r.size.x * 0.18))
+#	var pip: Color
+#	var accent := _role_color(role) if role != "" else (HomeKit.GOLD if held else HomeKit.CYAN)
+#	if _is_classic():
+#		sb.bg_color = Color("f4efe4")
+#		sb.border_color = accent if (role != "" or held) else Color("b9b3a3")
+#		sb.set_border_width_all(6 if (role != "" or held) else 3)
+#		sb.shadow_color = Color(0, 0, 0, 0.35)
+#		sb.shadow_size = 5
+#		sb.shadow_offset = Vector2(2, 3)
+#		pip = HomeKit.CLASSIC.ink
+#	else:
+#		sb.bg_color = Color(accent, 0.22 if (role != "" or held) else 0.1)
+#		sb.border_color = accent
+#		sb.set_border_width_all(5 if (role != "" or held) else 3)
+#		sb.shadow_color = Color(accent, 0.4)
+#		sb.shadow_size = 8
+#		pip = Color.WHITE
+#	table.draw_style_box(sb, r)
+#	if v <= 0:
+#		return
+#	for sp in PIPS[clampi(v, 1, 6)]:
+#		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+#
+#func _draw_table() -> void:
+#	if engine == null or engine.dice.is_empty():
+#		return
+#	var font: Font = ThemeDB.fallback_font
+#	var s := _die_size()
+#	for i in SCCEngine.DICE:
+#		var r := _die_rect(i, s)
+#		var v: int = int(engine.dice[i])
+#		if busy and not engine.locked[i] and not engine.hold[i]:
+#			v = int(anim_faces[i]) if i < anim_faces.size() else v
+#		_draw_die(r, v, str(engine.role[i]), bool(engine.hold[i]))
+#		var label := ""
+#		match str(engine.role[i]):
+#			"ship":
+#				label = tr("Ship")
+#			"captain":
+#				label = tr("Captain")
+#			"crew":
+#				label = tr("Crew ").strip_edges()
+#			_:
+#				if engine.has_crew() and v > 0:
+#					label = tr("Kept") if engine.hold[i] else tr("Cargo")
+#		if label != "":
+#			table.draw_string(font, Vector2(r.position.x - 10, r.end.y + 30), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20, 20, Color(1, 1, 1, 0.8))
+#	if engine.has_crew():
+#		table.draw_string(font, Vector2(0, table.size.y * 0.42 + s * 0.5 + 100), tr("Cargo: %d") % engine.cargo(), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 44, Color.WHITE)
 
 func _on_table_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
@@ -355,7 +474,8 @@ func _on_roll() -> void:
 
 func _start_roll() -> void:
 	busy = true
-	anim_ticks = 9
+	#anim_ticks = 9
+	anim_ticks = ROLL_TICKS
 	_sfx("dice_roll")
 	_render()
 	anim_timer.start()
@@ -371,8 +491,11 @@ func _on_anim_tick() -> void:
 	anim_timer.stop()
 	busy = false
 	var had_crew := engine.has_crew()
+	var had_locked: int = engine.locked.count(true)
 	engine.roll()
 	_sfx("dice_land")
+	if engine.locked.count(true) > had_locked:
+		_sfx("lock")
 	if engine.has_crew() and not had_crew:
 		_sfx("powerup")
 		message_label.text = tr("The crew is aboard! Cargo: %d.") % engine.cargo()
@@ -411,6 +534,7 @@ func _finish_turn() -> void:
 		info.high("Best turn", pts)
 	if pts > 0:
 		_sfx("pickup")
+		_pop("+%d" % pts, _player_color(who) if not _is_classic() else Color("ffd76a"))
 		message_label.text = tr("%s banks %d.") % [_name_of(who), pts]
 	else:
 		_sfx("buzzer")
@@ -521,6 +645,9 @@ func _load_saved_game() -> void:
 		cpu_timer.start(1.0)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

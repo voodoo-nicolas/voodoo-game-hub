@@ -693,6 +693,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "ship_captain_crew": "one short game (5 rounds) with a local resume save; nothing lasting to keep, results are synced stats",
     "pig": "only a mid-game resume save; results are GameInfo stats (synced)",
     "dominoes": "only a mid-game resume save; results are GameInfo stats (synced)",
     "shut_the_box": "no progress to keep: one short round per game; results and the lowest score are GameInfo stats (synced)",
