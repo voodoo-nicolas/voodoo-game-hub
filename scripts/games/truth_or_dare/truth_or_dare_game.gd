@@ -8,13 +8,16 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
-## Landing menu style: S8 Diagonal Split (docs/MENU_STYLES.md).
+## Landing menu style: S13 Ransom Note (docs/MENU_STYLES.md); was S8 Diagonal Split until the Dec-2026 audit.
 const MenuStyles = preload("res://scripts/games/truth_or_dare/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/truth_or_dare/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/truth_or_dare/truth_or_dare_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
+## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
+const SoundLib = preload("res://scripts/games/truth_or_dare/sound_lib.gd")
+const LIB_SOUNDS := {"card_flip": "casino/card_place", "pickup": "reward/coin_short", "buzzer": "casino/card_shove"}
 const SAVE_PATH := "user://truth_or_dare_save.json"
 
 const TRUTH := Color("29e6ff")
@@ -58,7 +61,8 @@ func _big_button(text: String, color: Color, action: Callable, sfx: String = "")
 	b.text = text
 	b.custom_minimum_size = Vector2(290, 120)
 	b.add_theme_font_size_override("font_size", 36)
-	b.set_meta("sfx", sfx)
+	#b.set_meta("sfx", sfx)
+	b.set_meta("sfx", "")  # Dec-2026 audit: the game plays the recorded sound itself (_sfx), not the app's beep
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var sb := HomeKit.neon_box(color, st)
 		sb.set_corner_radius_all(24)
@@ -104,7 +108,8 @@ func _build_ui() -> void:
 
 	score_label = Label.new()
 	score_label.add_theme_font_size_override("font_size", 22)
-	score_label.add_theme_color_override("font_color", HomeKit.DIM)
+	#score_label.add_theme_color_override("font_color", HomeKit.DIM)
+	score_label.add_theme_color_override("font_color", Color(0.86, 0.88, 0.95))  # DIM was hard to read on the table
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(score_label)
@@ -161,8 +166,11 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S8 Diagonal Split; colours complementary pink/green.
-		"landing": "split",
+		# Menu style (docs/MENU_STYLES.md): S13 Ransom Note; colours complementary pink/green.
+		# Dec-2026 audit: was S8 Diagonal Split (now Charades' wide Landing, the game before it in Party;
+		# on a phone Split also hid the two cards and left the screen empty).
+		# "landing": "split",
+		"landing": "ransom",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/truth_or_dare/title.ttf",
 		"title_colors": [Color("ff3d8b"), Color("3dff9e")],
@@ -225,9 +233,18 @@ func _draw_card(k: String) -> void:
 	engine.draw(k, rng)
 	_sfx("card_flip")
 	_render()
+	_flip_in()
+
+## The card turns over: it opens out from its middle line.
+func _flip_in() -> void:
+	card_panel.pivot_offset = card_panel.size / 2.0
+	card_panel.scale = Vector2(0.05, 1.0)
+	var tw := card_panel.create_tween()
+	tw.tween_property(card_panel, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _finish(done: bool) -> void:
 	engine.finish(done)
+	_sfx("pickup" if done else "buzzer")
 	if info:
 		info.add("Cards played")
 		if done:
@@ -252,7 +269,12 @@ func _render() -> void:
 	sb.content_margin_bottom = 30
 	card_panel.add_theme_stylebox_override("panel", sb)
 	kind_label.text = tr("Truth or Dare?") if choosing else (tr("Truth") if engine.kind == "truth" else tr("Dare")).to_upper()
-	kind_label.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.3))
+	#kind_label.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.3))
+	# Dec-2026 audit: white with a dark outline. In the Classic look the card is filled with `col`,
+	# so the TRUTH / DARE heading in nearly the same colour could not be read.
+	kind_label.add_theme_color_override("font_color", Color.WHITE)
+	kind_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
+	kind_label.add_theme_constant_override("outline_size", 8)
 	card_label.text = tr("Pick one!") if choosing else engine.card
 
 func _draw_home_logo(c: Control) -> void:
@@ -260,6 +282,9 @@ func _draw_home_logo(c: Control) -> void:
 	var o := c.size / 2.0
 	var a := Rect2(o + Vector2(-k * 2.3, -k * 1.1), Vector2(k * 1.9, k * 2.4))
 	var b := Rect2(o + Vector2(k * 0.4, -k * 1.3), Vector2(k * 1.9, k * 2.4))
+	# Dec-2026 audit: dark card faces, so the two cards also read on the Ransom Landing's pink.
+	c.draw_rect(a, Color(0.07, 0.05, 0.12))
+	c.draw_rect(b, Color(0.07, 0.05, 0.12))
 	HomeKit.glow_rect(c, a, TRUTH, 2.5, 0.12)
 	HomeKit.glow_rect(c, b, DARE, 2.5, 0.12)
 	HomeKit.glow_text(c, a.get_center(), "T", int(k * 1.1), TRUTH)
@@ -296,6 +321,9 @@ func _load_saved_game() -> void:
 	_render()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
