@@ -102,10 +102,27 @@ func _build_ui() -> void:
 	top_bar.add_child(spacer)
 
 	# The question goes near the top, so the phone's keyboard doesn't hide it.
+	# Dec-2026 audit: on a wide (PC) window the question, the status line and the message sit in a
+	# column at the left and the board takes the right at full height (stacked, the board was small,
+	# its candles had no room and the planchette rested on the window's edge). A phone keeps the stack.
+	var vp := get_viewport_rect().size
+	var wide: bool = vp.x > vp.y * 1.15
+	var side: BoxContainer = root
+	var wide_row: HBoxContainer = null
+	if wide:
+		wide_row = HBoxContainer.new()
+		wide_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		root.add_child(wide_row)
+		side = VBoxContainer.new()
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.custom_minimum_size = Vector2(minf(680.0, vp.x * 0.44), 0)
+		side.add_theme_constant_override("separation", 18)
+		wide_row.add_child(side)
 	var rows := MarginContainer.new()
 	rows.add_theme_constant_override("margin_left", 24)
 	rows.add_theme_constant_override("margin_right", 24)
-	root.add_child(rows)
+	#root.add_child(rows)
+	side.add_child(rows)
 	var rows_box := VBoxContainer.new()
 	rows.add_child(rows_box)
 	ask_row = HBoxContainer.new()
@@ -151,14 +168,16 @@ func _build_ui() -> void:
 
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 24)
-	status_label.add_theme_color_override("font_color", HomeKit.DIM)
+	#status_label.add_theme_color_override("font_color", HomeKit.DIM)
+	status_label.add_theme_color_override("font_color", Color(0.86, 0.88, 0.95))  # DIM was hard to read on the table
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	var status_m := MarginContainer.new()  # side room for the floating ⚙ tab
 	status_m.add_theme_constant_override("margin_left", 48)
 	status_m.add_theme_constant_override("margin_right", 48)
 	status_m.add_child(status_label)
-	root.add_child(status_m)
+	#root.add_child(status_m)
+	side.add_child(status_m)
 
 	tape_label = Label.new()
 	tape_label.add_theme_font_size_override("font_size", 50)
@@ -168,20 +187,28 @@ func _build_ui() -> void:
 	tape_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tape_label.custom_minimum_size = Vector2(0, 74)
 	tape_label.clip_text = true
-	root.add_child(tape_label)
+	#root.add_child(tape_label)
+	side.add_child(tape_label)
 
 	board = Control.new()
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_on_board_input)
-	root.add_child(board)
+	#root.add_child(board)
+	if wide:
+		board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wide_row.add_child(board)
+	else:
+		root.add_child(board)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/spirit_board/spirit_board_help.gd"))
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S1 Corner Ghost, own title font + colours.
-		"landing": "ghost",
+		# Menu style (docs/MENU_STYLES.md): S4 Monument, own title font + colours.
+		# Dec-2026 audit: was S1 Corner Ghost, the same as Fortune Ball (the game before it in Party).
+		# "landing": "ghost",
+		"landing": "monument",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/spirit_board/title.ttf",
 		"title_colors": [Color("b892ff"), Color("7dffb0"), Color("e8d9ff")],
@@ -241,7 +268,9 @@ func _on_ask() -> void:
 	if engine.moving or mode != "ask":
 		return
 	question_edit.release_focus()
-	DisplayServer.virtual_keyboard_hide()
+	#DisplayServer.virtual_keyboard_hide()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):  # a PC has none: it logged a warning per question
+		DisplayServer.virtual_keyboard_hide()
 	if gone:  # a new spirit answers the call
 		engine.start(rng)
 		gone = false
