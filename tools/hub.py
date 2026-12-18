@@ -693,6 +693,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "guess_person": "one short game that resumes on the device; wins are synced stats",
     "who_am_i": "short rounds with no resume; best score is a synced stat",
     "emoji_guess": "one 8-puzzle round that resumes on the device; best score is a synced stat",
     "fastest_finger": "short matches on one phone, no resume and nothing lasting to keep; results are synced stats",

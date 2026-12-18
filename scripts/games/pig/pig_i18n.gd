@@ -103,6 +103,7 @@ const STRINGS := {
 		"Screen": "Pantalla",
 		"Screenshot saved!": "¡Captura guardada!",
 		"Sep": "Sep",
+		"Settings": "Ajustes",
 		"Sign in (hub ⚙ Options) to put your best score on the board.": "Inicia sesión (⚙ Opciones en el menú) para poner tu mejor puntaje en la tabla.",
 		"Single player": "Un jugador",
 		"Skull Mode": "Modo Calavera",

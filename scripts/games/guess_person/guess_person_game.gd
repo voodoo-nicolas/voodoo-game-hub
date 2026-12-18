@@ -13,6 +13,9 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/guess_person/menu_styles.gd")
 const GPMenu = preload("res://scripts/games/guess_person/guess_person_menu.gd")
 const HomeKit = preload("res://scripts/games/guess_person/home_kit.gd")
+## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
+const SoundLib = preload("res://scripts/games/guess_person/sound_lib.gd")
+const LIB_SOUNDS := {"card_flip": "casino/card_place", "win": "jingles/win_succeeded", "lose": "jingles/lose_failed"}
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/guess_person/guess_person_help.gd")
 const SAVE_PATH := "user://guess_person_save.json"
@@ -540,6 +543,7 @@ func _on_board_input(event: InputEvent) -> void:
 func _end(won: bool) -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
+	_sfx("win" if won else "lose")  # Dec-2026 audit: the end of a game was silent
 	var msg := (tr("You win!") if won else tr("The CPU wins.")) + "\n" + (tr("The CPU's killer was %s.") if _crook() else tr("The CPU's person was %s.")) % str(engine.people[engine.cpu_secret].name)
 	msg += "\n" + tr("Questions asked: %d") % engine.asked.size()
 	if info:
@@ -1216,6 +1220,9 @@ func _current_skin() -> String:
 	return skin
 
 func _sfx(n: String) -> void:
+	if LIB_SOUNDS.has(n):
+		SoundLib.play(self, LIB_SOUNDS[n], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(n)

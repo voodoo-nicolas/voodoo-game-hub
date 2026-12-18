@@ -201,9 +201,11 @@ class Menu extends Base:
 			cover._fit()
 		var tl: Label = screens.landing.get_node_or_null("Title")
 		if tl:
-			tl.text = kit.tr("GUESS THE
-KILLER") if g._crook() else kit.tr("GUESS THE
-PERSON")
+			# Dec-2026 audit: the line break is written \n. It was a real line break in this file: on a
+			# Windows checkout that is CR+LF, so the title showed an empty line between its two lines
+			# (PERSON sat on the picture) and the Spanish title was never found.
+			# (old code: the same two calls with a real line break inside the quotes)
+			tl.text = kit.tr("GUESS THE\nKILLER") if g._crook() else kit.tr("GUESS THE\nPERSON")
 			_layout()
 		var saved: bool = kit.cfg.has("save_path") and FileAccess.file_exists(str(kit.cfg.save_path))
 		var last := _last_index()
@@ -241,8 +243,7 @@ PERSON")
 		tl.size = Vector2(s.x - (pad + 110) * 2.0 - 20.0, s.y * 0.22)
 		var fs := int(clampf(minf(s.y * 0.07, s.x * 0.1), 40, 110))
 		var font: Font = tl.get_theme_font("font")
-		for line in tl.text.split("
-"):  # longest line fits the row
+		for line in tl.text.split("\n"):  # longest line fits the row
 			while fs > 40 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > tl.size.x:
 				fs -= 4
 		tl.add_theme_font_size_override("font_size", fs)
@@ -262,6 +263,28 @@ PERSON")
 		hb.position = Vector2(cx + colw * 0.12, y + ph + s.y * 0.02)
 		hb.size = Vector2(colw * 0.76, hh)
 		var ic: Control = land.get_node("Icons")
-		ic.size = Vector2(colw, 104)
-		ic.position = Vector2(cx, minf(hb.position.y + hh + s.y * 0.02, s.y - 120))
+		#ic.size = Vector2(colw, 104)
+		#ic.position = Vector2(cx, minf(hb.position.y + hh + s.y * 0.02, s.y - 120))
+		# Dec-2026 audit: the row takes the height its buttons need (on a PC window they are taller than
+		# 104 and stuck out over HOW HARD?).
+		var ih: float = maxf(104.0, ic.get_combined_minimum_size().y)
+		ic.size = Vector2(colw, ih)
+		ic.position = Vector2(cx, minf(hb.position.y + hh + s.y * 0.02, s.y - ih - 16.0))
 		cover._fit()
+		# HOW HARD?: bigger doors, clear of the fanned cards (the base leaves the lower 40% of the
+		# screen empty; on a PC window the doors were 100 px wide and the cards sat on the heading).
+		var lvs: Control = screens.get("level")
+		if lvs:
+			var wide: bool = s.x > s.y * 1.15
+			var th: Control = lvs.get_node_or_null("Thread")
+			if th:
+				th.position = Vector2(s.x * 0.3, s.y * (0.17 if wide else 0.13))
+				th.size = Vector2(s.x * 0.4, s.y * (0.16 if wide else 0.13))
+			var dr: Control = lvs.get_node_or_null("Doors")
+			if dr:
+				var dw: float = minf(s.x - pad * 2.0, 1100.0 if wide else 660.0)
+				var dh: float = s.y * (0.5 if wide else 0.44)
+				for b in dr.get_children():
+					b.custom_minimum_size.y = dh
+				dr.size = Vector2(dw, dh)
+				dr.position = Vector2((s.x - dw) / 2.0, s.y * (0.38 if wide else 0.32))

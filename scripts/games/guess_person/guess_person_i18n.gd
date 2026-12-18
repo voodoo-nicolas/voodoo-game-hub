@@ -80,6 +80,8 @@ const STRINGS := {
 		"Find out which person the CPU picked before it finds yours.": "Descubre qué persona eligió la CPU antes de que encuentre la tuya.",
 		"First Find": "Primer hallazgo",
 		"First tap the face you want to be (or 🎲 Random). On your turn, tap a picture button under the board (Hair colour, Eyes, Accessories...) and pick an answer: the yes/no reply knocks down every face on your board that doesn't fit.": "Primero toca la cara que quieres ser (o 🎲 Al azar). En tu turno, toca un botón con dibujo bajo el tablero (Color de pelo, Ojos, Accesorios...) y elige una respuesta: el sí o no tumba todas las caras de tu tablero que no encajan.",
+		"GUESS THE\nKILLER": "ADIVINA EL\nASESINO",
+		"GUESS THE\nPERSON": "ADIVINA LA\nPERSONA",
 		"Games played": "Partidas jugadas",
 		"Gender": "Género",
 		"Green eyes": "Ojos verdes",
