@@ -111,6 +111,12 @@ func show_level(e: E) -> void:
 	blocked.clear()
 	pivot.position = engine.shape_center()
 	base_dist = engine.shape_radius() / tan(deg_to_rad(cam.fov * 0.5)) * 1.42  # owner 2026-11-25: start zoomed out a little more
+	# Dec-2026 audit: the line above fits the shape to the view's HEIGHT only. On an upright phone the
+	# view is narrower than it is tall and the shape ran off both sides: fit the width too.
+	var vs := get_viewport().get_visible_rect().size
+	if vs.x > 0.0 and vs.y > 0.0 and vs.x < vs.y:
+		var half_w := atan(tan(deg_to_rad(cam.fov * 0.5)) * vs.x / vs.y)
+		base_dist = maxf(base_dist, engine.shape_radius() / tan(half_w))
 	dist = base_dist
 	orient = Quaternion.from_euler(HOME_VIEW)
 	pivot.scale = Vector3.ONE

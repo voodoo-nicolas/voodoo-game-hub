@@ -191,7 +191,10 @@ func _build_ui() -> void:
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S2 Center Ring; colours: ice cyan on deep blue.
-		"landing": "ring",
+		# Dec-2026 audit: S13 Holo Panel (the cube stands on the projector). Was S2 Center Ring, the same
+		# as Maze Paint next to it in the category, and the ring's rows sat on top of the cube.
+		# "landing": "ring",
+		"landing": "holo",
 		"landing_style": MenuStyles,
 		"title_colors": [Color("e9f6ff"), Color("27e0d0"), Color("38b6ff")],
 		"landing_colors": [Color("07102a"), Color("16245a")],
@@ -385,6 +388,8 @@ func _start_level(lv: int) -> void:
 	level = lv
 	SaveUtil.delete(SAVE_PATH)
 	_load_level(lv)
+	if info and info.has_method("level_start"):  # Dec-2026 audit, STANDARDS §6b: fails per level decide the win show
+		info.level_start(lv)
 	helps_used = 0
 	_begin_play()
 	_clear_feedback()
@@ -588,6 +593,8 @@ func _on_lost() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	if info:
 		info.add("Losses")
+		if info.has_method("fail"):  # §6b: one failed try of this level
+			info.fail()
 	fail_dialog.get_meta("message_label").text = tr("Every bump cost a heart. Try the level again.")
 	fail_dialog.visible = true
 

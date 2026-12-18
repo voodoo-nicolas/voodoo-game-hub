@@ -16,6 +16,11 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/maze_paint/maze_paint_help.gd")
 const SAVE_PATH := "user://maze_paint_save.json"
 const PROGRESS_PATH := "user://maze_paint_progress.json"
+## Dec-2026 audit: cloud progress (STANDARDS §18; APK-side, load() guarded) and recorded sounds.
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
+var cloud: Node = null
+const SoundLib = preload("res://scripts/games/maze_paint/sound_lib.gd")
+const LIB_SOUNDS := {"invalid": "impact/soft_medium"}  # the ball bumps a wall; the roll keeps its made sound
 const ROLL_SPEED := 22.0   # tiles per second
 
 var info = null
@@ -52,6 +57,10 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = MpEngine.new()
 	_load_progress()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("maze_paint", PROGRESS_PATH, _progress_score, _on_cloud_progress)
+		add_child(cloud)
 	_build_ui()
 	engine.load_level(int(progress.level))
 	shown_paint = engine.paint.duplicate()
@@ -168,6 +177,27 @@ func _load_progress() -> void:
 
 func _save_progress() -> void:
 	SaveUtil.write(PROGRESS_PATH, progress)
+	if cloud:
+		cloud.saved()
+		cloud.report_completion(clampi(int(progress.level) - 1, 0, MpEngine.MAX_LEVEL), MpEngine.MAX_LEVEL)
+
+## Which copy has more progress: the level reached counts most, then the stars.
+func _progress_score(d: Dictionary) -> int:
+	var n := int(d.get("level", 1)) * 10
+	var st = d.get("stars", {})
+	if st is Dictionary:
+		for k in st:
+			n += int(st[k])
+	return n
+
+## The account's copy replaced the file on this device: read it again. A maze being played stays as it is.
+func _on_cloud_progress() -> void:
+	_load_progress()
+	if not started and won_t < 0.0 and not FileAccess.file_exists(SAVE_PATH):
+		engine.load_level(int(progress.level))
+		shown_paint = engine.paint.duplicate()
+		if field:
+			field.queue_redraw()
 
 static func _today() -> String:
 	return Time.get_date_string_from_system()
@@ -223,6 +253,8 @@ func _start_daily() -> void:
 func _start_level(lv: int) -> void:
 	SaveUtil.delete(SAVE_PATH)
 	engine.load_level(lv)
+	if info and info.has_method("level_start"):  # Dec-2026 audit, STANDARDS §6b (a maze can't be lost: the count stays 0)
+		info.level_start(lv)
 	_begin()
 
 func _begin() -> void:
@@ -543,6 +575,9 @@ func _current_skin() -> String:
 	return skin
 
 func _sfx(n: String) -> void:
+	if LIB_SOUNDS.has(n):
+		SoundLib.play(self, LIB_SOUNDS[n], -6.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(n)
