@@ -182,7 +182,7 @@
     "tictactoe": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tictactoe.pck", "scene": "res://scenes/games/tictactoe/tictactoe.tscn", "updated": "2026-12-14"},
     "connect4": {"version": 24, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/connect4.pck", "scene": "res://scenes/games/connect4/connect4.tscn", "updated": "2026-12-14"},
     "g2048": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/g2048.pck", "scene": "res://scenes/games/g2048/g2048.tscn", "updated": "2026-12-15"},
-    "memory": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/memory.pck", "scene": "res://scenes/games/memory/memory.tscn", "updated": "2026-12-17"},
+    "memory": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/memory.pck", "scene": "res://scenes/games/memory/memory.tscn", "updated": "2026-12-17"},
     "simon": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/simon.pck", "scene": "res://scenes/games/simon/simon.tscn", "updated": "2026-12-17"},
     "hangman": {"version": 23, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hangman.pck", "scene": "res://scenes/games/hangman/hangman.tscn", "updated": "2026-12-16"},
     "checkers": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/checkers.pck", "scene": "res://scenes/games/checkers/checkers.tscn", "updated": "2026-12-03"},
