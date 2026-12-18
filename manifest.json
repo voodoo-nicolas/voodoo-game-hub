@@ -214,7 +214,7 @@
     "gin_rummy": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/gin_rummy.pck", "scene": "res://scenes/games/gin_rummy/gin_rummy.tscn", "updated": "2026-12-17"},
     "spider": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/spider.pck", "scene": "res://scenes/games/spider/spider.tscn", "updated": "2026-12-17"},
     "freecell": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/freecell.pck", "scene": "res://scenes/games/freecell/freecell.tscn", "updated": "2026-12-17"},
-    "pyramid": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/pyramid.pck", "scene": "res://scenes/games/pyramid/pyramid.tscn", "updated": "2026-12-17"},
+    "pyramid": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/pyramid.pck", "scene": "res://scenes/games/pyramid/pyramid.tscn", "updated": "2026-12-17"},
     "speed": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/speed.pck", "scene": "res://scenes/games/speed/speed.tscn", "updated": "2026-12-17"},
     "word_search": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_search.pck", "scene": "res://scenes/games/word_search/word_search.tscn", "updated": "2026-12-16"},
     "crossword": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/crossword.pck", "scene": "res://scenes/games/crossword/crossword.tscn", "updated": "2026-12-16"},
