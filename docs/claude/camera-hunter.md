@@ -10,7 +10,7 @@ Owner briefs + decisions: `docs/hue_hunt/DESIGN.md` (read it first; OPEN items a
 - `hue_hunt_room.gd`: multiplayer table state machine (round -> [vote -> best] -> reveal -> next / final),
   flags, power-ups, catch-up. Pure; the acting host runs it.
 - `hue_hunt_powerups.gd` (registry), `hue_hunt_judge.gd` (ObjectJudge: v1 = players' vote; plug a labeler here).
-- `hue_hunt_game.gd`: UI, camera, solo modes, Colour Book, multiplayer wiring. Landing S11 Sticker Board.
+- `hue_hunt_game.gd`: UI, camera, solo modes, Colour Book, multiplayer wiring. Landing S13 Holo Panel (Dec-2026 audit; was S11 Sticker Board).
 - Data: `hue_hunt_colors.json` (150 XKCD CC0 colours) and `hue_hunt_objects.json` (101 prompts) are
   GENERATED from `tools/hue_hunt/colors.csv` / `objects.csv` by `build_colors.py <rgb.txt>` /
   `build_objects.py`. JSON (not .gd) so the i18n extractor doesn't harvest them; ES names live in the data.

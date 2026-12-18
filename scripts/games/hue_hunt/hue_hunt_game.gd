@@ -314,7 +314,10 @@ func _build_home() -> void:
 		"play": play,
 		# Menu style (docs/MENU_STYLES.md): S11 Sticker Board; colours: a red-green-blue
 		# camera-sensor triad.
-		"landing": "stickers",
+		# Dec-2026 audit: S13 Holo Panel (a viewfinder frame). Was S11 Sticker Board: its title was cut
+		# off at the top of a PC window and the logo sat under the Skull Mode badge on a phone.
+		# "landing": "stickers",
+		"landing": "holo",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/hue_hunt/title.ttf",
 		"title_colors": [Color("ff4f5e"), Color("3ddc84"), Color("3a8cff")],
@@ -538,10 +541,26 @@ func _target_rgb(i: int) -> Color:
 
 
 func _add_swatch(c: Color) -> void:
-	var r := ColorRect.new()
-	r.color = c
-	r.custom_minimum_size = Vector2(56, 56)
-	target_box.add_child(r)
+	#var r := ColorRect.new()
+	#r.color = c
+	#r.custom_minimum_size = Vector2(56, 56)
+	#target_box.add_child(r)
+	# Dec-2026 audit: a white frame, so a dark target (navy, black) shows on the dark bar.
+	target_box.add_child(_framed_swatch(c, 60.0))
+
+
+## A colour chip with a white frame and round corners.
+func _framed_swatch(c: Color, side: float) -> Panel:
+	var r := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.border_color = Color(1, 1, 1, 0.92)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(int(side * 0.18))
+	r.add_theme_stylebox_override("panel", sb)
+	r.custom_minimum_size = Vector2(side, side)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
 
 
 func _show_phase(p: String) -> void:
@@ -606,7 +625,8 @@ func _on_cam_state(s: String) -> void:
 		"denied":
 			_set_cam_msg(tr("The camera is switched off for this app."), "settings")
 		"no_camera":
-			_set_cam_msg(tr("No camera found on this device."))
+			#_set_cam_msg(tr("No camera found on this device."))
+			_set_cam_msg(tr("No camera found on this device."), "home")  # audit: a way out (PC)
 		_:
 			_set_cam_msg(tr("Starting the camera…"))
 	shutter.visible = s == "running"
@@ -633,6 +653,11 @@ func _set_cam_msg(text: String, button: String = "") -> void:
 		cam_msg.add_child(_big_button(tr("Allow camera"), _on_allow))
 	elif button == "settings":
 		cam_msg.add_child(_big_button(tr("Open settings"), _on_settings))
+	elif button == "home":
+		var hb := _big_button("🏠 " + tr("Home"), _go_home)
+		hb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		hb.custom_minimum_size = Vector2(320, 88)
+		cam_msg.add_child(hb)
 
 
 func _on_allow() -> void:
@@ -806,6 +831,11 @@ func _show_result(p: int) -> void:
 	big.add_theme_color_override("font_outline_color", Color.BLACK)
 	big.add_theme_constant_override("outline_size", 10)
 	result_box.add_child(big)
+	# Dec-2026 audit: the score fades in, green when it is close enough for the Color Book.
+	if sp.judge == "color":
+		big.add_theme_color_override("font_color", Color("7dffa0") if E.score(sp, samples).close else Color("ffd98a"))
+	big.modulate.a = 0.0
+	create_tween().tween_property(big, "modulate:a", 1.0, 0.4)
 	var note := Label.new()
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -824,10 +854,11 @@ func _show_result(p: int) -> void:
 
 func _swatch_card(title: String, c: Color) -> VBoxContainer:
 	var v := VBoxContainer.new()
-	var r := ColorRect.new()
-	r.color = c
-	r.custom_minimum_size = Vector2(120, 120)
-	v.add_child(r)
+	#var r := ColorRect.new()
+	#r.color = c
+	#r.custom_minimum_size = Vector2(120, 120)
+	#v.add_child(r)
+	v.add_child(_framed_swatch(c, 140.0))
 	var l := Label.new()
 	l.text = title
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1004,10 +1035,19 @@ func _on_safety_ok(c: Control) -> void:
 
 func _colour_grid(body: Control, on_pick: Callable, show_locked: bool) -> void:
 	var grid := GridContainer.new()
-	grid.columns = 6
+	#grid.columns = 6
+	# Dec-2026 audit: more columns on a wide (PC) window, and room at the right for the thick
+	# scrollbar, which covered the last column.
+	var vps := get_viewport_rect().size
+	grid.columns = 12 if vps.x > vps.y * 1.15 else 6
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
-	body.add_child(grid)
+	#body.add_child(grid)
+	var gm := MarginContainer.new()
+	gm.add_theme_constant_override("margin_right", 44)
+	gm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(gm)
+	gm.add_child(grid)
 	for id in E.book_order():
 		var found: bool = book.has(id)
 		var b := Button.new()
