@@ -4,7 +4,8 @@ extends Control
 ## of tiles snakes across the table from the first tile outwards; your hand
 ## sits along the bottom.
 
-## Landing menu style: S4 Monument (docs/MENU_STYLES.md).
+## Landing menu style: S11 Stickers (docs/MENU_STYLES.md); was S4 Monument until the Dec-2026 audit
+## (Shut the Box, the game before it in Dice, has Monument).
 const MenuStyles = preload("res://scripts/games/dominoes/menu_styles.gd")
 const DomEngine = preload("res://scripts/games/dominoes/dominoes_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -13,6 +14,13 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/dominoes/home_kit.gd")
+## Dec-2026 audit: the felt table and the pip disc come from the dice kit; recorded sounds from the shared library.
+const DiceKit = preload("res://scripts/games/dominoes/dice_kit.gd")
+const SoundLib = preload("res://scripts/games/dominoes/sound_lib.gd")
+const LIB_SOUNDS := {"place": "impact/wood_medium", "card_deal": "casino/chip_lay", "card_shuffle": "casino/chips_handle"}
+## Dominoes' own tiles (Classic look): ivory with black pips and a brass pin.
+const TILE_BODY := Color("f3ecdc")
+const TILE_PIP := Color("16161c")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/dominoes/dominoes_help.gd")
@@ -158,8 +166,9 @@ func _build_ui() -> void:
 		modes.append({"text": tr("vs %d") % n + " 🤖", "sub": tr("1 computer") if n == 1 else tr("%d computers") % n, "row": "cpu",
 			"color": [HomeKit.CYAN, HomeKit.PURPLE, HomeKit.PINK][n - 1], "action": _new_game.bind(n + 1)})
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S4 Monument, own title font + colours.
-		"landing": "monument",
+		# Menu style (docs/MENU_STYLES.md): S11 Stickers, own title font + colours.
+		#"landing": "monument",
+		"landing": "stickers",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/dominoes/title.ttf",
 		"title_colors": [Color("fff4e0"), Color("ff4f4f"), Color("ffd35a")],
@@ -381,9 +390,12 @@ func _draw_table() -> void:
 	var oy: float = table.size.y / 2.0 - ((rmin + rmax) / 2.0) * row_h - u / 2.0
 	board_rect = Rect2(Vector2(ox, 0), Vector2(u * COLS, table.size.y))
 	board_rect = board_rect.grow_individual(8, 0, 8, 0)
-	table.draw_rect(Rect2(Vector2(ox - 10, 4), Vector2(u * COLS + 20, table.size.y - 8)), Color(0.02, 0.05, 0.08, 0.7))
-	if not _is_classic():
-		HomeKit.glow_rect(table, Rect2(Vector2(ox - 10, 4), Vector2(u * COLS + 20, table.size.y - 8)), Color(RIM_CPU, 0.5), 1.5)
+	#table.draw_rect(Rect2(Vector2(ox - 10, 4), Vector2(u * COLS + 20, table.size.y - 8)), Color(0.02, 0.05, 0.08, 0.7))
+	#if not _is_classic():
+	#	HomeKit.glow_rect(table, Rect2(Vector2(ox - 10, 4), Vector2(u * COLS + 20, table.size.y - 8)), Color(RIM_CPU, 0.5), 1.5)
+	# Dec-2026 audit: a rimmed felt table (dice kit) instead of the flat dark panel.
+	DiceKit.tray(table, Rect2(Vector2(ox - 14, 4), Vector2(u * COLS + 28, table.size.y - 8)), {"classic": _is_classic(),
+		"felt": Color("1b4d3a"), "rim": Color("4f3220"), "neon": RIM_CPU})
 	placed = []
 	for k in lay.size():
 		var t = lay[k]
@@ -430,24 +442,46 @@ func _set_skin(name: String) -> void:
 func _is_classic() -> bool:
 	return skin == "classic"
 
+## Dec-2026 audit: a tile with a thick lower edge, a sheen, a brass pin and round pips from one
+## cached disc texture (a long line was 100+ draw_circle calls). The flat tile is kept below.
 func _draw_tile(c: Control, rect: Rect2, a: int, b: int, vertical: bool, rim: Color, glow := false) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = FACE
-	sb.set_corner_radius_all(int(minf(rect.size.x, rect.size.y) * 0.18))
-	sb.border_color = rim
-	sb.set_border_width_all(2)
-	sb.shadow_color = Color(rim, 0.45 if glow else 0.18)
-	sb.shadow_size = 10 if glow else 4
+	var r := rect.grow(-2)
+	var k := minf(r.size.x, r.size.y)
+	var radius := int(k * 0.18)
 	var line_col := Color(rim, 0.6)
 	if _is_classic():
-		sb.bg_color = Color("f4efe4")
-		sb.border_color = HomeKit.CLASSIC.yellow if glow else Color("8a8473")
-		sb.set_border_width_all(4 if glow else 2)
-		sb.shadow_color = Color(0, 0, 0, 0.3)
-		sb.shadow_size = 3
-		sb.shadow_offset = Vector2(1, 2)
+		if glow:
+			var ring := StyleBoxFlat.new()
+			ring.bg_color = Color(0, 0, 0, 0)
+			ring.set_corner_radius_all(radius + 3)
+			ring.border_color = HomeKit.CLASSIC.yellow
+			ring.set_border_width_all(4)
+			ring.shadow_color = Color(HomeKit.CLASSIC.yellow, 0.4)
+			ring.shadow_size = 6
+			c.draw_style_box(ring, r.grow(3))
+		var edge := StyleBoxFlat.new()
+		edge.bg_color = TILE_BODY.darkened(0.32)
+		edge.set_corner_radius_all(radius)
+		edge.shadow_color = Color(0, 0, 0, 0.35)
+		edge.shadow_size = 4
+		edge.shadow_offset = Vector2(1, 3)
+		c.draw_style_box(edge, r)
+		var face := StyleBoxFlat.new()
+		face.bg_color = TILE_BODY
+		face.set_corner_radius_all(radius)
+		face.border_color = TILE_BODY.lightened(0.4)
+		face.border_width_top = 1
+		c.draw_style_box(face, Rect2(r.position, r.size - Vector2(0, k * 0.07)))
 		line_col = Color("8a8473")
-	c.draw_style_box(sb, rect.grow(-2))
+	else:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = FACE
+		sb.set_corner_radius_all(radius)
+		sb.border_color = rim
+		sb.set_border_width_all(2)
+		sb.shadow_color = Color(rim, 0.45 if glow else 0.18)
+		sb.shadow_size = 10 if glow else 4
+		c.draw_style_box(sb, r)
 	var half: Rect2
 	var other: Rect2
 	if vertical:
@@ -458,6 +492,9 @@ func _draw_tile(c: Control, rect: Rect2, a: int, b: int, vertical: bool, rim: Co
 		half = Rect2(rect.position, Vector2(rect.size.x / 2.0, rect.size.y))
 		other = Rect2(rect.position + Vector2(rect.size.x / 2.0, 0), half.size)
 		c.draw_line(Vector2(rect.get_center().x, rect.position.y + 6), Vector2(rect.get_center().x, rect.end.y - 6), line_col, 1.5)
+	if _is_classic():
+		var pin := k * 0.07
+		c.draw_texture_rect(DiceKit.disc(), Rect2(rect.get_center() - Vector2(pin, pin), Vector2(pin, pin) * 2.0), false, Color("b88a2e"))
 	_pips(c, half, a)
 	_pips(c, other, b)
 
@@ -468,8 +505,53 @@ const SPOTS := {0: [], 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2,
 func _pips(c: Control, r: Rect2, v: int) -> void:
 	var s := minf(r.size.x, r.size.y)
 	var o := r.get_center() - Vector2(s, s) * 0.5
+	var pr := s * 0.09
+	var tex := DiceKit.disc()
 	for sp in SPOTS[v]:
-		c.draw_circle(o + Vector2(0.24 + sp[0] * 0.26, 0.24 + sp[1] * 0.26) * s, s * 0.085, HomeKit.CLASSIC.ink if _is_classic() else PIP)
+		var p: Vector2 = o + Vector2(0.24 + sp[0] * 0.26, 0.22 + sp[1] * 0.26) * s
+		c.draw_texture_rect(tex, Rect2(p - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false, TILE_PIP if _is_classic() else PIP)
+
+#func _draw_tile(c: Control, rect: Rect2, a: int, b: int, vertical: bool, rim: Color, glow := false) -> void:
+#	var sb := StyleBoxFlat.new()
+#	sb.bg_color = FACE
+#	sb.set_corner_radius_all(int(minf(rect.size.x, rect.size.y) * 0.18))
+#	sb.border_color = rim
+#	sb.set_border_width_all(2)
+#	sb.shadow_color = Color(rim, 0.45 if glow else 0.18)
+#	sb.shadow_size = 10 if glow else 4
+#	var line_col := Color(rim, 0.6)
+#	if _is_classic():
+#		sb.bg_color = Color("f4efe4")
+#		sb.border_color = HomeKit.CLASSIC.yellow if glow else Color("8a8473")
+#		sb.set_border_width_all(4 if glow else 2)
+#		sb.shadow_color = Color(0, 0, 0, 0.3)
+#		sb.shadow_size = 3
+#		sb.shadow_offset = Vector2(1, 2)
+#		line_col = Color("8a8473")
+#	c.draw_style_box(sb, rect.grow(-2))
+#	var half: Rect2
+#	var other: Rect2
+#	if vertical:
+#		half = Rect2(rect.position, Vector2(rect.size.x, rect.size.y / 2.0))
+#		other = Rect2(rect.position + Vector2(0, rect.size.y / 2.0), half.size)
+#		c.draw_line(Vector2(rect.position.x + 6, rect.get_center().y), Vector2(rect.end.x - 6, rect.get_center().y), line_col, 1.5)
+#	else:
+#		half = Rect2(rect.position, Vector2(rect.size.x / 2.0, rect.size.y))
+#		other = Rect2(rect.position + Vector2(rect.size.x / 2.0, 0), half.size)
+#		c.draw_line(Vector2(rect.get_center().x, rect.position.y + 6), Vector2(rect.get_center().x, rect.end.y - 6), line_col, 1.5)
+#	_pips(c, half, a)
+#	_pips(c, other, b)
+
+#const SPOTS := {0: [], 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]],
+#	4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]],
+#	6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]]}
+
+#func _pips(c: Control, r: Rect2, v: int) -> void:
+#	var s := minf(r.size.x, r.size.y)
+#	var o := r.get_center() - Vector2(s, s) * 0.5
+#	for sp in SPOTS[v]:
+#		c.draw_circle(o + Vector2(0.24 + sp[0] * 0.26, 0.24 + sp[1] * 0.26) * s, s * 0.085, HomeKit.CLASSIC.ink if _is_classic() else PIP)
+
 
 # ---------- hand ----------
 
@@ -480,7 +562,7 @@ func _hand_rects() -> Array:
 		return out
 	var per_row := mini(n, 10)
 	var rows_n := int(ceil(n / float(per_row)))
-	var w: float = minf(62.0, (hand_view.size.x - 24.0) / per_row - 8.0)
+	var w: float = minf(80.0, (hand_view.size.x - 24.0) / per_row - 8.0)  # 62 until the Dec-2026 audit: bigger tiles to tap
 	var h: float = minf(w * 2.0, (hand_view.size.y - 10.0) / rows_n - 8.0)
 	w = minf(w, h / 2.0)
 	for i in n:
@@ -600,6 +682,9 @@ func _load_saved_game() -> void:
 	_maybe_cpu()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -3.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
