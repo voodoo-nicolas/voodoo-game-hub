@@ -13,6 +13,9 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/sketch_it/home_kit.gd")
+const SoundLib = preload("res://scripts/games/sketch_it/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"buzzer": "ui/error_buzzer", "letter_right": "reward/coin_short", "powerup": "reward/powerup"}
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/sketch_it/sketch_it_help.gd")
@@ -584,6 +587,9 @@ func _tint(b: Button, color: Color) -> void:
 		b.add_theme_stylebox_override(st, HomeKit.neon_box(color, st))
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

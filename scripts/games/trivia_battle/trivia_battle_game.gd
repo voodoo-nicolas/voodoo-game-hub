@@ -10,6 +10,9 @@ const MenuStyles = preload("res://scripts/games/trivia_battle/menu_styles.gd")
 const TBEngine = preload("res://scripts/games/trivia_battle/trivia_battle_engine.gd")
 const HELP = preload("res://scripts/games/trivia_battle/trivia_battle_help.gd")
 const HomeKit = preload("res://scripts/games/trivia_battle/home_kit.gd")
+const SoundLib = preload("res://scripts/games/trivia_battle/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"buzzer": "ui/error_buzzer", "lose": "jingles/lose_failed", "win": "reward/accomplished", "pickup": "reward/coin_plingy"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const UI = preload("res://scripts/common/ui.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
@@ -439,6 +442,9 @@ func _draw_home_logo(c: Control) -> void:
 	HomeKit.glow_text(c, mid + Vector2(0, -k * 0.05), "VS", int(k * 0.42), HomeKit.GOLD)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

@@ -15,6 +15,9 @@ const IntroFilm = preload("res://scripts/games/creation/intro_film.gd")
 const CreationEngine = preload("res://scripts/games/creation/creation_engine.gd")
 const Gate = preload("res://scripts/games/creation/creation_gate.gd")
 const HomeKit = preload("res://scripts/games/creation/home_kit.gd")
+const SoundLib = preload("res://scripts/games/creation/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"back": "ui/select", "invalid": "ui/wrong", "powerup": "reward/powerup", "pickup": "ui/select", "place": "impact/glass_light"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Help = preload("res://scripts/games/creation/creation_help.gd")
@@ -978,6 +981,9 @@ func _make_theme() -> Theme:
 # ---------------------------------------------------------------- helpers
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

@@ -690,6 +690,16 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "creation": "syncs its own save to the account (game_progress table, _push_cloud / _pull_cloud) since before CloudSave",
+    "evolution": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "hidato": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "sketch_it": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
+    "trivia_battle": "no saved progress: results and bests are GameInfo stats (synced)",
+    "digit_recall": "no saved progress: results and bests are GameInfo stats (synced)",
+    "number_series": "no saved progress: results and bests are GameInfo stats (synced)",
+    "color_clash": "no saved progress: results and bests are GameInfo stats (synced)",
+    "memory_grid": "no saved progress: results and bests are GameInfo stats (synced)",
+    "trivia": "no saved progress: results and bests are GameInfo stats (synced)",
     "chinchon": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
     "el_9": "only a mid-game resume save; results and bests are GameInfo stats (synced)",
     "truco": "only a mid-game resume save; results and bests are GameInfo stats (synced)",

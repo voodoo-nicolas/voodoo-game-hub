@@ -9,6 +9,9 @@ const MenuStyles = preload("res://scripts/games/hidato/menu_styles.gd")
 const HidatoEngine = preload("res://scripts/games/hidato/hidato_engine.gd")
 const HELP = preload("res://scripts/games/hidato/hidato_help.gd")
 const HomeKit = preload("res://scripts/games/hidato/home_kit.gd")
+const SoundLib = preload("res://scripts/games/hidato/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"back": "ui/select", "invalid": "ui/wrong", "letter_wrong": "ui/wrong", "powerup": "reward/powerup", "win": "reward/accomplished"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -474,6 +477,9 @@ func _load_saved_game() -> void:
 	_begin_play()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

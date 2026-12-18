@@ -6,6 +6,9 @@ extends Control
 const MenuStyles = preload("res://scripts/games/memory_grid/menu_styles.gd")
 const MemoryGridEngine = preload("res://scripts/games/memory_grid/memory_grid_engine.gd")
 const HomeKit = preload("res://scripts/games/memory_grid/home_kit.gd")
+const SoundLib = preload("res://scripts/games/memory_grid/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"letter_right": "reward/coin_short", "letter_wrong": "ui/wrong", "powerup": "reward/powerup", "win": "reward/accomplished"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -312,6 +315,9 @@ func _finish() -> void:
 	end_label.text = text
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

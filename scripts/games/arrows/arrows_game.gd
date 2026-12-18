@@ -249,7 +249,10 @@ func _build_ui() -> void:
 		# [2026-11-20] Landing art: games/arrows/landing.jpg (tools/art/puzzle_landing_art.py).
 		"art": "res://games/arrows/landing_owner.jpg",  # (was landing.jpg, kept)
 		"art_title": [0.13, 0.37],  # bottom = under the maze card, so the menu sits in the empty part
-		"title": " ",
+		#"title": " ",
+		# [Dec-2026 audit] the real title: the kit shows it only when the crop cuts the painted one
+		# (PC / landscape showed no title at all); on phones the painted title stays alone.
+		"title": HELP.TITLE,
 		"landing_art": true,
 		"landing_art_alpha": 0.85,
 		"menu_color": Color("38b6ff"),

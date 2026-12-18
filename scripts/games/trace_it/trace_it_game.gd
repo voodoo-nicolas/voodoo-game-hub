@@ -26,6 +26,9 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const HomeKit = preload("res://scripts/games/trace_it/home_kit.gd")
+const SoundLib = preload("res://scripts/games/trace_it/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"win": "reward/accomplished", "record": "jingles/win_succeeded"}
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const SAVE_PATH := "user://trace_it_free.json"
@@ -33,11 +36,13 @@ const SOURCE_PATH := "user://trace_it_free_source.png"
 const PREFS_PATH := "user://trace_it_prefs.json"
 const BASELINE_PATH := "user://trace_it_baseline.png"   # blank paper, for Resume
 const PROGRESS_PATH := "user://trace_it_progress.json"  # personal bests per drawing
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 const Acc = preload("res://scripts/games/trace_it/trace_it_accuracy.gd")
 const UNLOCK_HOLD := 0.8   # seconds to hold 🔒 to unlock
 const PANEL_BG := Color(0.03, 0.04, 0.08, 0.86)
 
 var info = null
+var cloud: Node = null  # CloudSave for the personal bests
 var home
 var engine := TraceItEngine.new()
 var camera: Cam
@@ -143,6 +148,21 @@ func _ready() -> void:
 	engine.steps_on = bool(prefs.steps_on)
 	_build_ui()
 	camera.choice = int(prefs.get("camera", 0))
+	# [Dec-2026 audit] CloudSave: the personal bests follow the account; the copy with more
+	# traced drawings wins. Bests are read from the file when needed, so nothing to reload.
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("trace_it", PROGRESS_PATH, _cloud_score, _on_cloud_progress)
+		add_child(cloud)
+
+func _cloud_score(p: Dictionary) -> int:
+	var n := 0
+	for rec in (p.get("drawings", {}) as Dictionary).values():
+		n += int((rec as Dictionary).get("attempts", 0))
+	return n
+
+func _on_cloud_progress() -> void:
+	pass  # bests are read from PROGRESS_PATH each time
 
 
 func _exit_tree() -> void:
@@ -1469,6 +1489,8 @@ func _record_accuracy(key: String, pct: int) -> int:
 	all[key] = rec
 	data["drawings"] = all
 	SaveUtil.write(PROGRESS_PATH, data)
+	if cloud:
+		cloud.saved()
 	return before
 
 
@@ -1725,6 +1747,9 @@ func _toast(text: String) -> void:
 
 
 func _sfx(key: String) -> void:
+	if LIB_SOUNDS.has(key):
+		SoundLib.play(self, LIB_SOUNDS[key], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(key)

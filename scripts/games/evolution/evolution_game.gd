@@ -19,6 +19,9 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const UI = preload("res://scripts/common/ui.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/evolution/home_kit.gd")
+const SoundLib = preload("res://scripts/games/evolution/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"powerup": "reward/powerup", "tap": "ui/click", "explode": "impact/soft_heavy"}
 const Carousel = preload("res://scripts/games/evolution/evolution_carousel.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SAVE_PATH := "user://evolution_run.json"     # the run in progress (2026-12-13): written on pause / leaving / every 20 s
@@ -2062,6 +2065,9 @@ func _music_node_call(what: String, style: String, index: int) -> void:
 		m.play(style, self, index)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

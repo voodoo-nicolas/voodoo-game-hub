@@ -15,6 +15,9 @@ const CSEngine = preload("res://scripts/games/color_sort/color_sort_engine.gd")
 const FX = preload("res://scripts/games/color_sort/color_sort_fx.gd")
 const HELP = preload("res://scripts/games/color_sort/color_sort_help.gd")
 const HomeKit = preload("res://scripts/games/color_sort/home_kit.gd")
+const SoundLib = preload("res://scripts/games/color_sort/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"back": "ui/select", "invalid": "ui/wrong", "lose": "jingles/lose_failed", "powerup": "reward/powerup"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -1889,6 +1892,8 @@ func _on_failed(reason: String) -> void:
 	ended = true
 	selected = -1
 	_sfx("lose")
+	if info and info.has_method("fail"):
+		info.fail()  # [Dec-2026 audit] §6b: counts toward this level's fails
 	SaveUtil.delete(SAVE_PATH)
 	fail_dialog.get_meta("message_label").text = reason
 	fail_dialog.visible = true
@@ -2115,6 +2120,9 @@ func _new_level(n: int) -> void:
 	engine.load_level(n)
 	if timed and not engine.rules.has("time"):
 		engine.rules["time"] = engine.par * 5 + 25
+	# [Dec-2026 audit] STANDARDS §6b: tries per level, so a hard-won level gets the big show
+	if info and info.has_method("level_start"):
+		info.level_start(("t%d" if timed else "%d") % n)
 	_begin_play()
 
 ## The dialog's first button: the next campaign level, or a new random puzzle.
@@ -2213,6 +2221,9 @@ func _skin_sfx(potion: String, plain: String) -> void:
 	s.play(plain)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
