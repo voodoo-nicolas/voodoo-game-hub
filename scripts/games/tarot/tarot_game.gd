@@ -61,6 +61,8 @@ var _amb: Control            # the misty backdrop of the reading screen
 var _amb_glitter: CPUParticles2D
 var again_btn: Button
 var _rects: Array = []       # current target rect per card
+var ui_k: float = 1.0        # Dec-2026 audit: text scale, bigger on a wide (PC) window
+var _scroll: ScrollContainer # the teller's panel
 
 func _ready() -> void:
 	preload("res://scripts/games/tarot/tarot_i18n.gd").install(self)
@@ -118,11 +120,31 @@ func _build_ui() -> void:
 	spacer.custom_minimum_size = Vector2(76, 0)
 	top_bar.add_child(spacer)
 
+	# Dec-2026 audit: on a wide (PC) window the cards take the left at full height and the teller's
+	# words a column at the right, with bigger text (stacked, the cards were a third of their possible
+	# size and the text about 13 px high on screen). A phone keeps the stack.
+	var vp := get_viewport_rect().size
+	var wide: bool = vp.x > vp.y * 1.15
+	ui_k = 1.5 if wide else 1.0
+	var side: BoxContainer = root
+	var wide_row: HBoxContainer = null
+	if wide:
+		wide_row = HBoxContainer.new()
+		wide_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		wide_row.add_theme_constant_override("separation", 20)
+		root.add_child(wide_row)
+		side = VBoxContainer.new()
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.custom_minimum_size = Vector2(minf(vp.x * 0.36, 980.0), 0)
+		side.add_theme_constant_override("separation", 16)
+
 	head_label = Label.new()
-	head_label.add_theme_font_size_override("font_size", 24)
-	head_label.add_theme_color_override("font_color", HomeKit.DIM)
+	head_label.add_theme_font_size_override("font_size", int(24 * ui_k))
+	#head_label.add_theme_color_override("font_color", HomeKit.DIM)
+	head_label.add_theme_color_override("font_color", Color(0.86, 0.84, 0.95))  # DIM was faint on the mist
 	head_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(head_label)
+	#root.add_child(head_label)
+	side.add_child(head_label)
 
 	board = Control.new()
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -130,17 +152,28 @@ func _build_ui() -> void:
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_on_board_input)
 	board.resized.connect(board.queue_redraw)
-	root.add_child(board)
+	#root.add_child(board)
+	if wide:
+		board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wide_row.add_child(board)
+		wide_row.add_child(side)
+	else:
+		root.add_child(board)
 
 	# The teller's panel: what the selected card says, then the sum-up.
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 230)
+	#scroll.custom_minimum_size = Vector2(0, 230)
+	# Dec-2026 audit: a little taller, and "More about this card" moved out of it to the bottom row
+	# (it was cut in half at the panel's edge, and the sum-up sat below the fold).
+	scroll.custom_minimum_size = Vector2(0, 620 if wide else 270)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll = scroll
 	var sm := MarginContainer.new()
 	sm.add_theme_constant_override("margin_left", 20)
 	sm.add_theme_constant_override("margin_right", 20)
 	sm.add_child(scroll)
-	root.add_child(sm)
+	#root.add_child(sm)
+	side.add_child(sm)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 4)
@@ -157,25 +190,41 @@ func _build_ui() -> void:
 	col.add_child(kw_label)
 	more_btn = Button.new()
 	more_btn.text = tr("📜 More about this card")
-	more_btn.custom_minimum_size = Vector2(0, 62)
-	more_btn.add_theme_font_size_override("font_size", 24)
+	#more_btn.custom_minimum_size = Vector2(0, 62)
+	#more_btn.add_theme_font_size_override("font_size", 24)
+	more_btn.custom_minimum_size = Vector2(0, 76 * ui_k)
+	more_btn.add_theme_font_size_override("font_size", int(26 * ui_k))
+	more_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	more_btn.visible = false
 	more_btn.pressed.connect(_on_more)
-	col.add_child(more_btn)
+	#col.add_child(more_btn)
 	teller_label = _wrap_label(26)
 	col.add_child(teller_label)
 
 	var bm := MarginContainer.new()
 	bm.add_theme_constant_override("margin_bottom", 30)
-	bm.add_theme_constant_override("margin_left", 60)
-	bm.add_theme_constant_override("margin_right", 60)
-	root.add_child(bm)
+	#bm.add_theme_constant_override("margin_left", 60)
+	#bm.add_theme_constant_override("margin_right", 60)
+	bm.add_theme_constant_override("margin_left", 20)
+	bm.add_theme_constant_override("margin_right", 20)
+	#root.add_child(bm)
+	side.add_child(bm)
+	# The bottom row: More about this card + Another reading (one above the other on a wide window).
+	var brow: BoxContainer = VBoxContainer.new() if wide else HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 12)
+	brow.custom_minimum_size = Vector2(0, 76)  # the row keeps its height while both buttons are hidden
+	bm.add_child(brow)
+	brow.add_child(more_btn)
 	again_btn = Button.new()
 	again_btn.text = tr("🔮 Another reading")
-	again_btn.custom_minimum_size = Vector2(0, 84)
-	again_btn.add_theme_font_size_override("font_size", 30)
+	#again_btn.custom_minimum_size = Vector2(0, 84)
+	#again_btn.add_theme_font_size_override("font_size", 30)
+	again_btn.custom_minimum_size = Vector2(0, 76 * ui_k)
+	again_btn.add_theme_font_size_override("font_size", int(26 * ui_k))
+	again_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	again_btn.pressed.connect(_again)
-	bm.add_child(again_btn)
+	#bm.add_child(again_btn)
+	brow.add_child(again_btn)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/tarot/tarot_help.gd"))
@@ -223,7 +272,8 @@ func _build_ui() -> void:
 
 func _wrap_label(size: int) -> Label:
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", size)
+	#l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", int(size * ui_k))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -391,6 +441,8 @@ func _on_board_input(ev: InputEvent) -> void:
 
 func _tap_card(i: int) -> void:
 	sel = i
+	if _scroll:
+		_scroll.scroll_vertical = 0
 	if flip_to[i] < 1.0:
 		flip_to[i] = 1.0
 		_sfx("casino/card_place")
@@ -427,6 +479,19 @@ func _finish() -> void:
 	teller_label.text = t
 	again_btn.visible = mode != "daily"
 	_refresh_text()
+	# Dec-2026 audit: the sum-up is the point of the reading: slide the panel down to it.
+	if _scroll and is_inside_tree():
+		var tw := create_tween()
+		tw.tween_interval(0.9)
+		tw.tween_callback(_scroll_to_summary)
+
+func _scroll_to_summary() -> void:
+	if _scroll == null or not finished:
+		return
+	var bar := _scroll.get_v_scroll_bar()
+	var to: float = maxf(0.0, bar.max_value - bar.page)
+	if to > 0.0:
+		create_tween().tween_property(_scroll, "scroll_vertical", int(to), 0.6).set_trans(Tween.TRANS_SINE)
 
 func _refresh_text() -> void:
 	if not name_label:
@@ -485,22 +550,23 @@ func _process(delta: float) -> void:
 
 func _layout() -> Array:
 	var sz := board.size
-	var m := 10.0
+	#var m := 10.0
+	var m := 10.0 if ui_k <= 1.0 else 26.0  # more air round the big cards of a wide window
 	var g := 12.0
 	var n := drawn.size()
 	var out: Array = []
 	if n == 1:
-		var h := minf(sz.y - 2 * m - LABEL_H, (sz.x - 2 * m) * 0.7 / ASPECT)
+		var h := minf(sz.y - 2 * m - (LABEL_H * ui_k), (sz.x - 2 * m) * 0.7 / ASPECT)
 		var w := h * ASPECT
-		out.append(Rect2(Vector2((sz.x - w) / 2.0, (sz.y - LABEL_H - h) / 2.0), Vector2(w, h)))
+		out.append(Rect2(Vector2((sz.x - w) / 2.0, (sz.y - (LABEL_H * ui_k) - h) / 2.0), Vector2(w, h)))
 	elif n == 3:
 		var w := (sz.x - 2 * m - 2 * g) / 3.0
 		var h := w / ASPECT
-		if h > sz.y - 2 * m - LABEL_H:
-			h = sz.y - 2 * m - LABEL_H
+		if h > sz.y - 2 * m - (LABEL_H * ui_k):
+			h = sz.y - 2 * m - (LABEL_H * ui_k)
 			w = h * ASPECT
 		var x0 := (sz.x - (3 * w + 2 * g)) / 2.0
-		var y0 := (sz.y - LABEL_H - h) / 2.0
+		var y0 := (sz.y - (LABEL_H * ui_k) - h) / 2.0
 		for i in 3:
 			out.append(Rect2(Vector2(x0 + i * (w + g), y0), Vector2(w, h)))
 	elif n == 10:
@@ -520,12 +586,12 @@ func _layout() -> Array:
 			out.append(Rect2(slots[i], Vector2(w, h)))
 	else:
 		# 3 + 2: Past, You, Future on top; Challenge and Outcome under.
-		var hmax := (sz.y - 2 * m - 2 * LABEL_H - g) / 2.0
+		var hmax := (sz.y - 2 * m - 2 * (LABEL_H * ui_k) - g) / 2.0
 		var w := minf((sz.x - 2 * m - 2 * g) / 3.0, hmax * ASPECT)
 		var h := w / ASPECT
 		var x0 := (sz.x - (3 * w + 2 * g)) / 2.0
-		var y0 := (sz.y - (2 * h + 2 * LABEL_H + g)) / 2.0
-		var y1 := y0 + h + LABEL_H + g
+		var y0 := (sz.y - (2 * h + 2 * (LABEL_H * ui_k) + g)) / 2.0
+		var y1 := y0 + h + (LABEL_H * ui_k) + g
 		var slots := {2: Vector2(x0, y0), 0: Vector2(x0 + w + g, y0), 3: Vector2(x0 + 2 * (w + g), y0),
 			1: Vector2(x0 + (w + g) * 0.5, y1), 4: Vector2(x0 + (w + g) * 1.5, y1)}
 		for i in 5:
@@ -547,11 +613,20 @@ func _draw_board() -> void:
 			var pos: String = engine.position_name(spread, i)
 			if spread == "celtic":
 				# A number on the card's corner; the name shows when it is tapped.
-				board.draw_circle(r.position + Vector2(13, 13), 13, Color(0, 0, 0, 0.7))
-				_text(r.position + Vector2(13, 13), str(i + 1), 17, Color.WHITE)
+				#board.draw_circle(r.position + Vector2(13, 13), 13, Color(0, 0, 0, 0.7))
+				#_text(r.position + Vector2(13, 13), str(i + 1), 17, Color.WHITE)
+				var nr: float = 13.0 * ui_k
+				board.draw_rect(Rect2(r.position, Vector2(nr, nr) * 2.0), Color(0, 0, 0, 0.7))
+				_text(r.position + Vector2(nr, nr), str(i + 1), int(17 * ui_k), Color.WHITE)
 			elif pos != "":
-				_text(Vector2(r.get_center().x, r.end.y + LABEL_H * 0.55), pos, 22, HomeKit.DIM)
+				#_text(Vector2(r.get_center().x, r.end.y + LABEL_H * 0.55), pos, 22, HomeKit.DIM)
+				_text(Vector2(r.get_center().x, r.end.y + (LABEL_H * ui_k) * 0.55), pos, int(22 * ui_k),
+					SKINS[skin]["accent"] if sel == i else Color(0.86, 0.84, 0.95))
 		if sel == i and t >= 1.0:
+			# Dec-2026 audit: a soft glow around the chosen card, then its frame.
+			var acc: Color = SKINS[skin]["accent"]
+			for gl in 4:
+				board.draw_rect(r.grow(8.0 + gl * 7.0), Color(acc, 0.16 - gl * 0.035), false, 7.0)
 			board.draw_rect(r.grow(5), Color(SKINS[skin]["accent"], 0.9), false, 3.0)
 
 func _text(center: Vector2, s: String, size: int, color: Color, max_w: float = 100000.0) -> void:
