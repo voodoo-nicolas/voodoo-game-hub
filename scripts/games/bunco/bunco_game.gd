@@ -18,6 +18,9 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const SAVE_PATH := "user://bunco_save.json"
 const SoundLib = preload("res://scripts/games/bunco/sound_lib.gd")
+## Dec-2026 audit: the dice are drawn by the shared dice kit (depth, shadow, tumble).
+const DiceKit = preload("res://scripts/games/bunco/dice_kit.gd")
+const ROLL_TICKS := 9  # the roll animation's ticks (anim_ticks starts here)
 ## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
 const LIB_SOUNDS := {"dice_roll": "casino/dice_shake", "dice_land": "casino/dice_throw", "win": "jingles/win_succeeded",
 	"powerup": "reward/powerup", "pickup": "reward/coin_short", "buzzer": "ui/wrong"}
@@ -174,13 +177,20 @@ func _build_ui() -> void:
 	var modes: Array = [{"text": "🤖 vs Computer", "sub": "6 rounds", "action": _new_vs_cpu}]
 	for n in [2, 3, 4]:
 		modes.append({"text": "👥 %d Players" % n, "sub": "One phone", "multi": true, "row": "players", "action": _new_local.bind(n)})
-	home = HomeKit.new({
+	# Dec-2026 audit: on a wide (PC) window the owner picture is cropped to its felt (the painted
+	# BUNCO banner is cut off: no title, and the stacked list scrolled). A wide window now gets
+	# the S16 Brass Plaque layout over the same picture, with a real title; a phone keeps the
+	# owner's picture Landing as it was.
+	var vp := get_viewport_rect().size
+	var wide: bool = vp.x > vp.y * 1.15
+	var cfg := {
 		# Menu style (docs/MENU_STYLES.md): S9 Arcade Marquee; colours triadic orange/green/violet.
 		# "landing": "marquee",
 		# "landing_style": MenuStyles,
 		# Owner picture (2026-12-02) as the Landing: its painted BUNCO title replaces the kit's.
 		"art": "res://games/bunco/landing_owner.jpg",
 		"compact": true,
+		#"title": " ",
 		"title": " ",
 		"title_font": "res://games/bunco/title.ttf",
 		"title_colors": [Color("ff8a2a"), Color("3ccf6a"), Color("9a5cff")],
@@ -198,7 +208,15 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"board": "Wins",
 		"board_note": "Games won against the computer.",
-	})
+	}
+	if wide:
+		cfg["title"] = HELP.TITLE  # the painted title is cropped away on a wide window
+		cfg["landing"] = "brass"
+		cfg["landing_style"] = MenuStyles
+		cfg["landing_art"] = true
+		cfg["landing_art_alpha"] = 0.7
+		cfg["logo"] = _draw_home_logo
+	home = HomeKit.new(cfg)
 	add_child(home)
 	if info:
 		add_child(info)
@@ -281,33 +299,41 @@ func _render() -> void:
 func _die_size() -> float:
 	return minf(130.0, (table.size.x - 80.0) / 3.0 - 20.0)
 
-func _draw_die(r: Rect2, v: int, hit: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(int(r.size.x * 0.18))
-	var pip: Color
-	if _is_classic():
-		# (Earlier: ivory dice, yellow when they scored.)
-		var dc: Color = DICE_COLS[roller % DICE_COLS.size()]
-		sb.bg_color = dc
-		sb.border_color = Color("ffe08a") if hit else dc.lightened(0.35)
-		sb.set_border_width_all(7 if hit else 3)
-		sb.shadow_color = Color(1.0, 0.85, 0.3, 0.6) if hit else Color(0, 0, 0, 0.45)
-		sb.shadow_size = 14 if hit else 6
-		sb.shadow_offset = Vector2.ZERO if hit else Vector2(3, 5)
-		pip = Color.WHITE
-	else:
-		var col := HomeKit.GOLD if hit else HomeKit.CYAN
-		sb.bg_color = Color(col, 0.2 if hit else 0.1)
-		sb.border_color = col
-		sb.set_border_width_all(5 if hit else 3)
-		sb.shadow_color = Color(col, 0.45)
-		sb.shadow_size = 9 if hit else 5
-		pip = Color.WHITE
-	table.draw_style_box(sb, r)
-	if _is_classic():  # the glassy shine of the picture's dice
-		table.draw_rect(Rect2(r.position + r.size * Vector2(0.14, 0.1), r.size * Vector2(0.72, 0.16)), Color(1, 1, 1, 0.22))
-	for sp in PIPS[clampi(v, 1, 6)]:
-		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+## Dec-2026 audit: dice drawn by the dice kit in the roller's colour (as before), tumbling while
+## the roll animation runs; a die that scored gets the gold ring. The flat dice are kept below.
+func _draw_die(r: Rect2, v: int, hit: bool, seed_i: int = 0) -> void:
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DICE_COLS[roller % DICE_COLS.size()], "pip": Color.WHITE,
+		"neon": HomeKit.CYAN, "mark": hit, "mark_color": Color("ffe08a"),
+		"t": float(anim_ticks) / ROLL_TICKS if busy else 0.0, "seed": seed_i})
+
+#func _draw_die(r: Rect2, v: int, hit: bool) -> void:
+#	var sb := StyleBoxFlat.new()
+#	sb.set_corner_radius_all(int(r.size.x * 0.18))
+#	var pip: Color
+#	if _is_classic():
+#		# (Earlier: ivory dice, yellow when they scored.)
+#		var dc: Color = DICE_COLS[roller % DICE_COLS.size()]
+#		sb.bg_color = dc
+#		sb.border_color = Color("ffe08a") if hit else dc.lightened(0.35)
+#		sb.set_border_width_all(7 if hit else 3)
+#		sb.shadow_color = Color(1.0, 0.85, 0.3, 0.6) if hit else Color(0, 0, 0, 0.45)
+#		sb.shadow_size = 14 if hit else 6
+#		sb.shadow_offset = Vector2.ZERO if hit else Vector2(3, 5)
+#		pip = Color.WHITE
+#	else:
+#		var col := HomeKit.GOLD if hit else HomeKit.CYAN
+#		sb.bg_color = Color(col, 0.2 if hit else 0.1)
+#		sb.border_color = col
+#		sb.set_border_width_all(5 if hit else 3)
+#		sb.shadow_color = Color(col, 0.45)
+#		sb.shadow_size = 9 if hit else 5
+#		pip = Color.WHITE
+#	table.draw_style_box(sb, r)
+#	if _is_classic():  # the glassy shine of the picture's dice
+#		table.draw_rect(Rect2(r.position + r.size * Vector2(0.14, 0.1), r.size * Vector2(0.72, 0.16)), Color(1, 1, 1, 0.22))
+#	for sp in PIPS[clampi(v, 1, 6)]:
+#		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+
 
 func _draw_table() -> void:
 	if engine == null:
@@ -327,7 +353,8 @@ func _draw_table() -> void:
 	var faces: Array = anim_faces if busy else engine.dice
 	for i in 3:
 		var hit: bool = not busy and playing and int(faces[i]) == shown_round
-		_draw_die(Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 22.0), y), Vector2(s, s)), int(faces[i]), hit)
+		#_draw_die(Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 22.0), y), Vector2(s, s)), int(faces[i]), hit)
+		_draw_die(Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 22.0), y), Vector2(s, s)), int(faces[i]), hit, i)
 
 func _draw_home_logo(c: Control) -> void:
 	var k := minf(c.size.y * 0.42, 54.0)
@@ -348,7 +375,8 @@ func _on_roll() -> void:
 func _start_roll() -> void:
 	busy = true
 	roller = engine.turn
-	anim_ticks = 9
+	#anim_ticks = 9
+	anim_ticks = ROLL_TICKS
 	_sfx("dice_roll")
 	_render()
 	anim_timer.start()
