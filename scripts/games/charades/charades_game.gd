@@ -19,6 +19,7 @@ const SoundLib = preload("res://scripts/games/charades/sound_lib.gd")
 ## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
 const LIB_SOUNDS := {"tick": "ui/click", "letter_right": "reward/coin_plingy", "buzzer": "ui/error_buzzer"}
 
+const WIDE_ART := "res://media/hub/game_art/charades/hero.webp"  # APK-side: check it exists
 const CAT_ICONS := {"Animals": "🐘", "Actions": "🏃", "Jobs": "👩‍🚒", "Food": "🍕", "Sports": "⚽", "Things": "☂️"}
 const COLOR_PLAY := Color(0.12, 0.3, 0.6)
 const COLOR_RIGHT := Color(0.15, 0.6, 0.25)
@@ -40,6 +41,16 @@ var cooldown := 0.0
 var tilt_flipped := false   # some phones report the sensor the other way round
 
 var bg: ColorRect
+## Dec-2026 audit: the round's colours (blue = play, green flash = got it, orange flash = pass) were
+## set on the backdrop, which the Classic look covers with its table picture: nobody saw them.
+## They now go on this sheet above the backdrop (see-through on the category screen).
+var tint: ColorRect
+var tint_tween: Tween
+
+func _set_tint(c: Color) -> void:
+	if tint_tween:
+		tint_tween.kill()
+	tint.color = c
 var menu_box: Control
 var tilt_btn: Button
 var play_box: Control
@@ -62,6 +73,11 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	tint = ColorRect.new()
+	tint.color = Color(0, 0, 0, 0)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(tint)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -155,7 +171,12 @@ func _build_play(root: VBoxContainer) -> void:
 	word_label.add_theme_constant_override("outline_size", 10)
 	word_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	play_box.add_child(word_label)
-	hint_label = _label(26, Color(1, 1, 1, 0.6))
+	#hint_label = _label(26, Color(1, 1, 1, 0.6))
+	# Dec-2026 audit: solid with a dark outline. The see-through line vanished on the round's blue
+	# when the Retro screen filter is on (it rounds the faint text to the background colour).
+	hint_label = _label(28, Color(1, 1, 1, 0.95))
+	hint_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	hint_label.add_theme_constant_override("outline_size", 6)
 	hint_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint_label.offset_top = -70
 	hint_label.offset_bottom = -20
@@ -206,6 +227,7 @@ func _build_results(root: VBoxContainer) -> void:
 func _show_menu() -> void:
 	state = "menu"
 	bg.color = HomeKit.BG
+	_set_tint(Color(0, 0, 0, 0))
 	menu_box.visible = true
 	play_box.visible = false
 	results_box.visible = false
@@ -224,6 +246,7 @@ func _start(cat: String) -> void:
 	state = "countdown"
 	countdown = 3.0
 	bg.color = COLOR_PLAY
+	_set_tint(COLOR_PLAY)
 	hint_label.text = tr("Put the phone on your forehead!")
 	time_left = CHEngine.ROUND_SECONDS
 	timer_label.text = ""
@@ -291,6 +314,9 @@ func _mark(correct: bool) -> void:
 	var flash := COLOR_RIGHT if correct else COLOR_PASS
 	bg.color = flash
 	bg.create_tween().tween_property(bg, "color", COLOR_PLAY, 0.5)
+	_set_tint(flash)
+	tint_tween = create_tween()
+	tint_tween.tween_property(tint, "color", COLOR_PLAY, 0.5)
 	word_label.text = tr("Got it! ✓") if correct else tr("Pass ✗")
 	var tw := word_label.create_tween()
 	tw.tween_interval(0.5)
@@ -307,6 +333,7 @@ func _end_round() -> void:
 	play_box.visible = false
 	results_box.visible = true
 	bg.color = Color(0.1, 0.08, 0.16)
+	_set_tint(Color(0.1, 0.08, 0.16, 0.92))
 	var n := engine.score()
 	results_title.text = tr("Time's up! %d correct") % n
 	for c in results_grid.get_children():
@@ -325,7 +352,13 @@ func _end_round() -> void:
 # ---------- Home screen (home_kit.gd) ----------
 
 func _build_home() -> void:
-	home = HomeKit.new({
+	# Dec-2026 audit: the game is played sideways, and on a wide screen the owner picture is cropped to
+	# its middle (the painted CHARADES title is cut off, the text sat on the actor's face). A wide
+	# screen now gets a menu style over the same picture with a real title; a tall window keeps the
+	# owner's picture Landing as it was.
+	var vp := get_viewport_rect().size
+	var wide: bool = vp.x > vp.y * 1.15
+	var cfg := {
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema; colours complementary purple/yellow.
 		# "landing": "cinema",
 		# "landing_style": MenuStyles,
@@ -343,11 +376,25 @@ func _build_home() -> void:
 		"subtitle": "Phone on your forehead, friends act it out. 60 seconds a round!",
 		# "logo": _draw_home_logo,  # off: the owner picture paints its own title (2026-12-02)
 		"multi_heading": "Party · one phone, a group of friends",
-		"modes": [{"text": "🎭  Play", "sub": "Pick a category", "multi": true, "color": HomeKit.PINK, "action": _show_menu}],
+		# "multi": true taken off the one mode (Dec-2026 audit): a styled Landing then named the button "Multiplayer".
+		"modes": [{"text": "🎭  Play", "sub": "Pick a category", "color": HomeKit.PINK, "action": _show_menu}],
 		"restart": _show_menu,
 		"board": "Most words in a round",
 		"board_note": "The most words guessed in one 60-second round.",
-	})
+	}
+	if wide:
+		# S7 Split over the picture (PLAY at the right, under the painted title). The hub's own wide cut of the owner picture (painted title and
+		# the actor's face) is used when this app has it; older apps get the tall picture and a text title.
+		if ResourceLoader.exists(WIDE_ART):
+			cfg["art"] = WIDE_ART
+			cfg["subtitle"] = " "  # the painted title fills the top; the line would sit on it
+		else:
+			cfg["title"] = "Charades"
+		cfg["landing"] = "split"
+		cfg["landing_style"] = MenuStyles
+		cfg["landing_art"] = true
+		cfg["landing_art_alpha"] = 0.9
+	home = HomeKit.new(cfg)
 	add_child(home)
 
 func _on_pause_home() -> void:
