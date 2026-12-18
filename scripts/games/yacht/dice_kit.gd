@@ -23,6 +23,8 @@ extends RefCounted
 ##   t        float  tumble left, 1 = just thrown, 0 = at rest (see left())
 ##   seed     int    which die this is, so dice tumble apart from each other
 ##
+## tray(ci, rect, {classic, felt, rim, neon}) draws the rimmed felt tray the dice are thrown into.
+##
 ## Each game picks its own body / pip / neon colours so no two dice games look the same.
 ## Draw cost: pips are one cached disc texture (draw_texture_rect), never draw_circle.
 
@@ -179,3 +181,35 @@ static func draw(ci: CanvasItem, r: Rect2, v: int, o: Dictionary = {}) -> void:
 			ci.draw_texture_rect(tex, Rect2(p - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false, pip_col)
 
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## A dice tray: a rim with felt inside (Classic) or a faint neon panel (Skull look).
+## Options: classic bool, felt Color, rim Color, neon Color.
+static func tray(ci: CanvasItem, r: Rect2, o: Dictionary = {}) -> void:
+	var k := minf(r.size.x, r.size.y)
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(int(clampf(k * 0.12, 14.0, 44.0)))
+	if o.get("classic", true):
+		var rim: Color = o.get("rim", Color("5b3a21"))
+		sb.bg_color = o.get("felt", Color("1d5b3c"))
+		sb.border_color = rim
+		sb.set_border_width_all(int(clampf(k * 0.045, 6.0, 16.0)))
+		sb.shadow_color = Color(0, 0, 0, 0.4)
+		sb.shadow_size = 10
+		sb.shadow_offset = Vector2(0, 4)
+		ci.draw_style_box(sb, r)
+		# The rim's inner shade, so the felt sits below it.
+		var inner := StyleBoxFlat.new()
+		inner.bg_color = Color(0, 0, 0, 0.0)
+		inner.set_corner_radius_all(int(clampf(k * 0.09, 10.0, 34.0)))
+		inner.border_color = Color(0, 0, 0, 0.28)
+		inner.set_border_width_all(3)
+		var bw := float(sb.border_width_left)
+		ci.draw_style_box(inner, r.grow(-bw))
+	else:
+		var col: Color = o.get("neon", CYAN)
+		sb.bg_color = Color(col, 0.05)
+		sb.border_color = Color(col, 0.55)
+		sb.set_border_width_all(2)
+		sb.shadow_color = Color(col, 0.18)
+		sb.shadow_size = 10
+		ci.draw_style_box(sb, r)

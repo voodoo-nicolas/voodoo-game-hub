@@ -7,6 +7,13 @@ const FEngine = preload("res://scripts/games/farkle/farkle_engine.gd")
 ## Landing menu style: S10 Bento Grid (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/farkle/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/farkle/home_kit.gd")
+## Dec-2026 audit: shaded, tumbling dice (dice kit) and recorded sounds (shared library).
+const DiceKit = preload("res://scripts/games/farkle/dice_kit.gd")
+const SoundLib = preload("res://scripts/games/farkle/sound_lib.gd")
+## Farkle's own dice: casino red with cream pips (Classic); cyan outline (Skull look).
+const DIE_BODY := Color("c4252c")
+const DIE_PIP := Color("fff3d6")
+const ROLL_TIME := 0.4  # how long the dice tumble on screen (look only)
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -38,6 +45,10 @@ var two_player := false
 var rolled := false      # the human has rolled at least once this turn
 var farkled := false
 var cpu_phase := ""
+var shake: float = 0.0
+var race_bars: Array = []
+var flash: Label
+var flash_tween: Tween
 
 func _ready() -> void:
 	preload("res://scripts/games/farkle/farkle_i18n.gd").install(self)
@@ -90,6 +101,29 @@ func _build_ui() -> void:
 	score_label.add_theme_font_size_override("font_size", 28)
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(score_label)
+	# The race to 10,000: one thin bar per player.
+	var race := VBoxContainer.new()
+	race.add_theme_constant_override("separation", 4)
+	var race_m := MarginContainer.new()
+	race_m.add_theme_constant_override("margin_left", 40)
+	race_m.add_theme_constant_override("margin_right", 40)
+	race_m.add_child(race)
+	root.add_child(race_m)
+	for col in [HomeKit.CYAN, HomeKit.PINK]:
+		var pb := ProgressBar.new()
+		pb.max_value = FEngine.TARGET
+		pb.show_percentage = false
+		pb.custom_minimum_size = Vector2(0, 10)
+		var pb_bg := StyleBoxFlat.new()
+		pb_bg.bg_color = Color(1, 1, 1, 0.14)
+		pb_bg.set_corner_radius_all(5)
+		var pb_fill := StyleBoxFlat.new()
+		pb_fill.bg_color = col
+		pb_fill.set_corner_radius_all(5)
+		pb.add_theme_stylebox_override("background", pb_bg)
+		pb.add_theme_stylebox_override("fill", pb_fill)
+		race.add_child(pb)
+		race_bars.append(pb)
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 26)
 	status_label.add_theme_color_override("font_color", Color(1, 0.9, 0.5))
@@ -105,6 +139,16 @@ func _build_ui() -> void:
 	table.gui_input.connect(_on_table_input)
 	table.resized.connect(table.queue_redraw)
 	root.add_child(table)
+	# "FARKLE!" and "+350" pop over the dice (never takes a tap).
+	flash = Label.new()
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	flash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	flash.add_theme_constant_override("outline_size", 10)
+	flash.modulate.a = 0.0
+	table.add_child(flash)
 
 	var rules := Label.new()
 	rules.text = tr("1 = 100 · 5 = 50 · three of a kind = face × 100 (1s = 1000), each extra doubles · straight or three pairs = 1500")
@@ -150,6 +194,38 @@ func _build_ui() -> void:
 		add_child(info)
 	add_child(SettingsDrawer.new())
 
+func _process(delta: float) -> void:
+	if shake > 0.0:
+		shake -= delta
+		table.queue_redraw()
+
+## A short word over the dice that grows and fades.
+func _pop(text: String, color: Color = DiceKit.GOLD, big: bool = false) -> void:
+	if flash == null:
+		return
+	flash.text = text
+	flash.add_theme_color_override("font_color", color)
+	flash.add_theme_font_size_override("font_size", 76 if big else 56)
+	flash.pivot_offset = flash.size / 2.0
+	flash.scale = Vector2(0.6, 0.6)
+	flash.modulate.a = 1.0
+	if flash_tween:
+		flash_tween.kill()
+	flash_tween = create_tween()
+	flash_tween.tween_property(flash, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	flash_tween.tween_interval(0.9 if big else 0.5)
+	flash_tween.tween_property(flash, "modulate:a", 0.0, 0.3)
+
+## Dice hit the table: tumble + the recorded throw.
+func _throw_fx() -> void:
+	shake = ROLL_TIME
+	SoundLib.play(self, "casino/dice_throw", -4.0)
+
+func _sfx(sound: String) -> void:
+	var sx = get_node_or_null("/root/Sfx")
+	if sx:
+		sx.play(sound)
+
 func _start() -> void:
 	started = true
 	result_recorded = false
@@ -176,6 +252,8 @@ func _refresh() -> void:
 		score_label.text = tr("Player 1: %d   ·   Player 2: %d   (to %d)") % [engine.scores[0], engine.scores[1], FEngine.TARGET]
 	else:
 		score_label.text = tr("You: %d   ·   Computer: %d   (to %d)") % [engine.scores[0], engine.scores[1], FEngine.TARGET]
+	for i in race_bars.size():
+		race_bars[i].value = mini(int(engine.scores[i]), FEngine.TARGET)
 	var mine: bool = _person() and engine.winner == -1 and not farkled
 	var sel_score := FEngine.score_of(_selection_values())
 	if not rolled:
@@ -206,8 +284,12 @@ func _on_roll() -> void:
 			return
 	selected = []
 	rolled = true
-	if engine.roll():
+	var bust: bool = engine.roll()
+	_throw_fx()
+	if bust:
 		farkled = true
+		_pop(tr("Farkle").to_upper() + "!", Color("ff5a5a"), true)
+		_sfx("lose")
 		status_label.text = tr("Farkle! No scoring dice — you lose this turn's points.")
 		_refresh()
 		cpu_phase = "handover"
@@ -220,7 +302,10 @@ func _on_bank() -> void:
 	if not _person() or not engine.keep(selected):
 		return
 	selected = []
+	var banked: int = engine.turn_points
 	engine.bank()
+	_pop("+%d" % banked)
+	SoundLib.play(self, "casino/chips_stack", -4.0)
 	if _check_winner():
 		return
 	if two_player:
@@ -247,7 +332,10 @@ func _cpu_step() -> void:
 				_start_cpu()
 			return
 		"roll":
-			if engine.roll():
+			var cpu_bust: bool = engine.roll()
+			_throw_fx()
+			if cpu_bust:
+				_pop(tr("Farkle").to_upper() + "!", Color("ff5a5a"), true)
 				status_label.text = tr("Computer farkled!")
 				cpu_phase = "done"
 			else:
@@ -259,6 +347,8 @@ func _cpu_step() -> void:
 			selected = []
 			if engine.cpu_should_bank():
 				status_label.text = tr("Computer banks %d.") % engine.turn_points
+				_pop("+%d" % engine.turn_points, HomeKit.PINK)
+				SoundLib.play(self, "casino/chips_stack", -4.0)
 				engine.scores[1] += engine.turn_points
 				if engine.scores[1] >= FEngine.TARGET:
 					engine.winner = 1
@@ -299,6 +389,36 @@ func _check_winner() -> bool:
 func _die_size() -> float:
 	return min(110.0, (table.size.x - 80.0) / 6.0 - 10.0)
 
+## Dec-2026 audit: where the dice in hand sit. A phone gets two rows of big dice,
+## a wide window one row; drawing and taps both read this.
+func _tall() -> bool:
+	return table.size.x < table.size.y * 1.3
+
+func _hand_size() -> float:
+	if _tall():
+		return minf(170.0, minf((table.size.x - 170.0) / 3.0 - 26.0, table.size.y * 0.21))
+	return minf(120.0, minf((table.size.x - 80.0) / 6.0 - 10.0, table.size.y * 0.36))
+
+func _hand_rect(i: int, n: int) -> Rect2:
+	var s := _hand_size()
+	if not _tall():
+		return _die_rect(i, n, table.size.y * 0.2, s)
+	var per: int = 3 if n > 3 else n
+	var row: int = i / per
+	var in_row: int = mini(per, n - row * per)
+	var gap := 26.0
+	var total := in_row * s + (in_row - 1) * gap
+	return Rect2(Vector2((table.size.x - total) / 2.0 + (i % per) * (s + gap), table.size.y * 0.09 + row * (s + gap)), Vector2(s, s))
+
+## The tray around the dice in hand.
+func _tray_rect() -> Rect2:
+	var s := _hand_size()
+	if _tall():
+		var w := 3.0 * s + 2.0 * 26.0
+		return Rect2((table.size.x - w) / 2.0, table.size.y * 0.09, w, 2.0 * s + 26.0).grow(s * 0.24)
+	var w2 := 6.0 * s + 5.0 * 14.0
+	return Rect2((table.size.x - w2) / 2.0, table.size.y * 0.2, w2, s).grow(s * 0.24)
+
 func _die_rect(i: int, n: int, y: float, s: float) -> Rect2:
 	var total := n * s + (n - 1) * 14.0
 	return Rect2(Vector2((table.size.x - total) / 2.0 + i * (s + 14.0), y), Vector2(s, s))
@@ -320,54 +440,67 @@ func _set_skin(name: String) -> void:
 func _is_classic() -> bool:
 	return skin == "classic"
 
-func _draw_die(r: Rect2, v: int, hilite: bool, dim: bool) -> void:
-	var col: Color = HomeKit.GOLD if hilite else HomeKit.CYAN
-	var sb := HomeKit.neon_box(col, "pressed" if hilite else "normal")
-	sb.bg_color = Color(col, 0.28 if hilite else 0.08)
-	sb.set_border_width_all(4 if hilite else 2)
-	sb.set_corner_radius_all(int(r.size.x * 0.16))
-	if dim:
-		sb.border_color = Color(col, 0.4)
-		sb.shadow_size = 0
-	var pip := Color(1, 1, 1, 0.45 if dim else 1.0)
-	if _is_classic():
-		sb = StyleBoxFlat.new()
-		sb.bg_color = Color("b9b3a3") if dim else Color("f4efe4")
-		sb.set_corner_radius_all(int(r.size.x * 0.16))
-		sb.border_color = HomeKit.CLASSIC.yellow if hilite else Color("b9b3a3")
-		sb.set_border_width_all(5 if hilite else 2)
-		sb.shadow_color = Color(0, 0, 0, 0.3)
-		sb.shadow_size = 3
-		sb.shadow_offset = Vector2(1, 2)
-		pip = HomeKit.CLASSIC.ink
-	table.draw_style_box(sb, r)
-	for sp in PIPS[v]:
-		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+## Dec-2026 audit: dice drawn by the dice kit (shadow, thick edge, tumble, ring on picked dice).
+## The flat dice they replace are kept below.
+func _draw_die(r: Rect2, v: int, hilite: bool, dim: bool, seed_i: int = -1) -> void:
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP, "neon": HomeKit.CYAN,
+		"mark": hilite, "dim": dim, "t": DiceKit.left(shake, ROLL_TIME) if seed_i >= 0 else 0.0, "seed": maxi(seed_i, 0)})
+
+#func _draw_die(r: Rect2, v: int, hilite: bool, dim: bool) -> void:
+#	var col: Color = HomeKit.GOLD if hilite else HomeKit.CYAN
+#	var sb := HomeKit.neon_box(col, "pressed" if hilite else "normal")
+#	sb.bg_color = Color(col, 0.28 if hilite else 0.08)
+#	sb.set_border_width_all(4 if hilite else 2)
+#	sb.set_corner_radius_all(int(r.size.x * 0.16))
+#	if dim:
+#		sb.border_color = Color(col, 0.4)
+#		sb.shadow_size = 0
+#	var pip := Color(1, 1, 1, 0.45 if dim else 1.0)
+#	if _is_classic():
+#		sb = StyleBoxFlat.new()
+#		sb.bg_color = Color("b9b3a3") if dim else Color("f4efe4")
+#		sb.set_corner_radius_all(int(r.size.x * 0.16))
+#		sb.border_color = HomeKit.CLASSIC.yellow if hilite else Color("b9b3a3")
+#		sb.set_border_width_all(5 if hilite else 2)
+#		sb.shadow_color = Color(0, 0, 0, 0.3)
+#		sb.shadow_size = 3
+#		sb.shadow_offset = Vector2(1, 2)
+#		pip = HomeKit.CLASSIC.ink
+#	table.draw_style_box(sb, r)
+#	for sp in PIPS[v]:
+#		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * r.size.x, r.size.x * 0.085, pip)
+
 
 func _draw_table() -> void:
 	var font: Font = ThemeDB.fallback_font
-	var s := _die_size()
-	var y := table.size.y * 0.3
+	#var s := _die_size()
+	#var y := table.size.y * 0.3
+	var s := _hand_size()
+	DiceKit.tray(table, _tray_rect(), {"classic": _is_classic(), "felt": Color("1c4f38"), "rim": Color("6a2f1c"), "neon": HomeKit.CYAN})
 	for i in engine.dice.size():
-		_draw_die(_die_rect(i, engine.dice.size(), y, s), engine.dice[i], selected.has(i), farkled)
+		#_draw_die(_die_rect(i, engine.dice.size(), y, s), engine.dice[i], selected.has(i), farkled)
+		_draw_die(_hand_rect(i, engine.dice.size()), engine.dice[i], selected.has(i), farkled and shake <= 0.0, i if shake > 0.0 else -1)
 	if not engine.kept.is_empty():
-		table.draw_string(font, Vector2(0, table.size.y * 0.66), tr("Set aside:"), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 26, Color(0.8, 0.9, 0.85))
-		var ks := s * 0.6
+		var ky: float = _tray_rect().end.y + 44.0
+		table.draw_string(font, Vector2(0, ky), tr("Set aside:"), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 26, Color(0.8, 0.9, 0.85))
+		var ks := minf(s * 0.6, (table.size.y - ky - 20.0))
 		for i in engine.kept.size():
-			_draw_die(_die_rect(i, engine.kept.size(), table.size.y * 0.7, ks), engine.kept[i], false, true)
+			_draw_die(_die_rect(i, engine.kept.size(), ky + 14.0, ks), engine.kept[i], false, true)
 
 func _on_table_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	if not _person() or not rolled or farkled:
 		return
-	var s := _die_size()
+	#var s := _die_size()
 	for i in engine.dice.size():
-		if _die_rect(i, engine.dice.size(), table.size.y * 0.3, s).has_point(event.position):
+		#if _die_rect(i, engine.dice.size(), table.size.y * 0.3, s).has_point(event.position):
+		if _hand_rect(i, engine.dice.size()).has_point(event.position):
 			if selected.has(i):
 				selected.erase(i)
 			else:
 				selected.append(i)
+			SoundLib.play(self, "casino/chip_lay", -4.0)
 			_refresh()
 			return
 
