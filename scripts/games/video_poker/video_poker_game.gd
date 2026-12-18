@@ -212,6 +212,13 @@ func _ready() -> void:
 		cloud.setup("video_poker", Profile.PATH, _cloud_score, _on_cloud_profile)
 		add_child(cloud)
 		profile.on_saved = _on_profile_saved
+	_table_music()  # [Dec-2026 audit] music from the shared library (owner OK 2026-12-17)
+
+## Background music from the hub's Music library (lively); apps without Music play none.
+func _table_music() -> void:
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("lively", self, 1, 2.0)
 
 func _cloud_score(p: Dictionary) -> int:
 	return int(p.get("xp", 0))

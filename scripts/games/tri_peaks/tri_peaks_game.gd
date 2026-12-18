@@ -44,6 +44,13 @@ func _ready() -> void:
 	_build_ui()
 	_deal(true)
 	started = false
+	_table_music()  # [Dec-2026 audit] music from the shared library (owner OK 2026-12-17)
+
+## Background music from the hub's Music library (lively); apps without Music play none.
+func _table_music() -> void:
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("lively", self, 3, 2.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:

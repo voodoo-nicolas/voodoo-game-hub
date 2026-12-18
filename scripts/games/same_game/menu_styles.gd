@@ -1273,7 +1273,18 @@ class MenuLanding extends Control:
 		if wide:
 			_put_logo(Rect2(W * 0.46, H * 0.1, W * 0.52, H * 0.85))
 		else:
-			_put_logo(Rect2(W * 0.4, H * 0.45, W * 0.6, H * 0.5))
+			#_put_logo(Rect2(W * 0.4, H * 0.45, W * 0.6, H * 0.5))
+			# [Dec-2026 audit] the picture starts right of the longest label (at text size 1.4 it
+			# covered "ACHIEVEMENTS" / "STATISTICS" in Gin Rummy) and is left out when no room is left.
+			var label_end := 0.0
+			for e in rows:
+				var rb: Button = e.btn
+				label_end = maxf(label_end, menu_font.get_string_size(rb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+			var lx := maxf(W * 0.4, pad + label_end + 56.0)
+			if W - lx > W * 0.22:
+				_put_logo(Rect2(lx, H * 0.45, W - lx, H * 0.5))
+			else:
+				_put_logo(Rect2())
 
 	## S4 Monument
 	func _lay_monument(W: float, H: float, wide: bool) -> void:
@@ -1452,6 +1463,13 @@ class MenuLanding extends Control:
 		var total_h := bh * float(rows) + gap * float(rows - 1)
 		var top := y0 + maxf(14.0, (foot - y0 - total_h) * 0.45)
 		var fs := int(clampf(bh * 0.32, 18.0, 28.0))
+		# [Dec-2026 audit] at text size 1.4 two columns get narrow and the label was cut
+		# ("QUICK PLA" in Speed): shrink the one shared size until the widest label fits its pill.
+		var room := bw - 40.0
+		for e in mains:
+			var b0: Button = e.btn
+			while fs > 13 and menu_font.get_string_size(b0.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+				fs -= 1
 		for i in mains.size():
 			var e: Dictionary = mains[i]
 			_tint(e, i)

@@ -4,6 +4,9 @@ extends Control
 const MenuStyles = preload("res://scripts/games/memory/menu_styles.gd")
 const MemoryEngine = preload("res://scripts/games/memory/memory_engine.gd")
 const HomeKit = preload("res://scripts/games/memory/home_kit.gd")
+const SoundLib = preload("res://scripts/games/memory/sound_lib.gd")
+# Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
+const LIB_SOUNDS := {"card_flip": "casino/card_slide"}
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -52,6 +55,13 @@ func _ready() -> void:
 	engine = MemoryEngine.new()
 	_build_ui()
 	_start_new_game()  # behind the Home screen
+	_table_music()  # [Dec-2026 audit] music from the shared library (owner OK 2026-12-17)
+
+## Background music from the hub's Music library (calm); apps without Music play none.
+func _table_music() -> void:
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 2, 2.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -476,6 +486,9 @@ func _on_remote_state(st: Dictionary) -> void:
 		_show_win()
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

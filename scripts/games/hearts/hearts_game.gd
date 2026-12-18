@@ -56,6 +56,13 @@ func _ready() -> void:
 	engine.new_game(rng)
 	started = false
 	_render()
+	_table_music()  # [Dec-2026 audit] music from the shared library (owner OK 2026-12-17)
+
+## Background music from the hub's Music library (calm); apps without Music play none.
+func _table_music() -> void:
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 0, 2.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
