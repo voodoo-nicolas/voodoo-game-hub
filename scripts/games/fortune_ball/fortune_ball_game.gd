@@ -53,6 +53,7 @@ var _last_v := Vector2.ZERO
 var _last_us := 0
 var _slosh: AudioStreamWAV
 var _chime: AudioStreamWAV
+var _was_moving := true   # the ball is only redrawn while something moves (see _process)
 
 func _ready() -> void:
 	preload("res://scripts/games/fortune_ball/fortune_ball_i18n.gd").install(self)
@@ -100,7 +101,8 @@ func _build_ui() -> void:
 
 	deck_label = Label.new()
 	deck_label.add_theme_font_size_override("font_size", 24)
-	deck_label.add_theme_color_override("font_color", HomeKit.DIM)
+	#deck_label.add_theme_color_override("font_color", HomeKit.DIM)
+	deck_label.add_theme_color_override("font_color", Color(0.86, 0.88, 0.95))  # DIM was hard to read on the table
 	deck_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(deck_label)
 
@@ -109,7 +111,26 @@ func _build_ui() -> void:
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_on_board_input)
-	root.add_child(board)
+	#root.add_child(board)
+	# Dec-2026 audit: on a wide (PC) window the ball takes the left at full height and the hint and
+	# the Shake button sit in a column at its right (stacked, the ball was a 90 px disc with an
+	# answer too small to read). A phone keeps the stack.
+	var vp := get_viewport_rect().size
+	var wide: bool = vp.x > vp.y * 1.15
+	var side: BoxContainer = root
+	if wide:
+		var wide_row := HBoxContainer.new()
+		wide_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		root.add_child(wide_row)
+		board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wide_row.add_child(board)
+		side = VBoxContainer.new()
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.custom_minimum_size = Vector2(minf(560.0, vp.x * 0.38), 0)
+		side.add_theme_constant_override("separation", 10)
+		wide_row.add_child(side)
+	else:
+		root.add_child(board)
 
 	hint_label = Label.new()
 	hint_label.add_theme_font_size_override("font_size", 26)
@@ -120,13 +141,15 @@ func _build_ui() -> void:
 	hint_m.add_theme_constant_override("margin_left", 48)
 	hint_m.add_theme_constant_override("margin_right", 48)
 	hint_m.add_child(hint_label)
-	root.add_child(hint_m)
+	#root.add_child(hint_m)
+	side.add_child(hint_m)
 
 	var bm := MarginContainer.new()
 	bm.add_theme_constant_override("margin_bottom", 36)
 	bm.add_theme_constant_override("margin_left", 60)
 	bm.add_theme_constant_override("margin_right", 60)
-	root.add_child(bm)
+	#root.add_child(bm)
+	side.add_child(bm)
 	shake_btn = Button.new()
 	shake_btn.text = tr("🧿 Shake")
 	shake_btn.custom_minimum_size = Vector2(0, 90)
@@ -242,7 +265,13 @@ func _process(delta: float) -> void:
 		reveal_t = minf(1.0, reveal_t + delta / REVEAL_TIME)
 	else:
 		reveal_t = maxf(0.0, reveal_t - delta * 5.0)
-	board.queue_redraw()
+	#board.queue_redraw()
+	# Dec-2026 audit: the ball is some 30 circles and arcs (each its own draw call in Godot 4.7);
+	# it was redrawn every frame even at rest. Now only while something moves, plus one last frame.
+	var still: bool = engine.state == FBEngine.IDLE and not _dragging and vel.length() < 2.0 and offset.length() < 0.5 and (face_t <= 0.0 or face_t >= 1.0)
+	if not still or _was_moving:
+		board.queue_redraw()
+	_was_moving = not still
 
 func _on_reveal() -> void:
 	reveal_t = 0.0
