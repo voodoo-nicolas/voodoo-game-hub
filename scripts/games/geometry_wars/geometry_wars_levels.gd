@@ -198,9 +198,12 @@ const LEVELS := [
 	{"name": "Golden Gauntlet", "map": [52, 32], "time": 100, "goal": "survive", "lives": 2,
 		"spawn": "ramp", "ramp_speed": 2.5, "rate": [0.9, 0.4, 80.0], "gates": [3.0, 5],
 		"events": [[4.0, 5.0, "golden", "", 1]], "stars": [7400000, 31000000]},
-	{"name": "Twin Terror", "map": [52, 32], "time": 130, "goal": "survive", "lives": 3,
+	# Nerfed (owner, 2026-12-18: "super hard"): both bosses tier 8 -> 6, the Warden
+	# joins at 40 s (was 25 s), 4 lives (was 3), stars 20% lower (fewer minions, fewer
+	# points). Before: "lives": 3, events [1.5 watcher 8] [25.0 warden 8], stars [600000, 2500000].
+	{"name": "Twin Terror", "map": [52, 32], "time": 130, "goal": "survive", "lives": 4,
 		"spawn": {}, "rate": [99.0, 99.0, 1.0],
-		"events": [[1.5, 0, "boss", "watcher", 8], [25.0, 0, "boss", "warden", 8]], "stars": [600000, 2500000]},
+		"events": [[1.5, 0, "boss", "watcher", 6], [40.0, 0, "boss", "warden", 6]], "stars": [480000, 2000000]},
 ]
 
 static func count() -> int:
