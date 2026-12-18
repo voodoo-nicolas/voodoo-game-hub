@@ -6,6 +6,9 @@ extends Control
 const MenuStyles = preload("res://scripts/games/quick_math/menu_styles.gd")
 const QuickMathEngine = preload("res://scripts/games/quick_math/quick_math_engine.gd")
 const HomeKit = preload("res://scripts/games/quick_math/home_kit.gd")
+## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
+const SoundLib = preload("res://scripts/games/quick_math/sound_lib.gd")
+const LIB_SOUNDS := {"letter_right": "reward/coin_short", "letter_wrong": "ui/wrong", "powerup": "reward/powerup"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -28,6 +31,10 @@ var question_label: Label
 var feedback_label: Label
 var answer_buttons: Array = []
 var end_label: Label
+var time_bar: ProgressBar    # Dec-2026 audit: the clock as a bar that runs out
+var time_fill: StyleBoxFlat
+var streak_label: Label      # shows a run of right answers (3 or more)
+var wide: bool = false       # PC window: a centred column with bigger text
 
 func _ready() -> void:
 	preload("res://scripts/games/quick_math/quick_math_i18n.gd").install(self)
@@ -106,8 +113,15 @@ func _build_start(root: VBoxContainer) -> void:
 func _build_play(root: VBoxContainer) -> void:
 	play_box = MarginContainer.new()
 	play_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	play_box.add_theme_constant_override("margin_left", 16)
-	play_box.add_theme_constant_override("margin_right", 16)
+	#play_box.add_theme_constant_override("margin_left", 16)
+	#play_box.add_theme_constant_override("margin_right", 16)
+	# Dec-2026 audit: on a wide (PC) window the round plays in a centred column (the four answers were
+	# bars as wide as the window) with bigger numbers.
+	var vp := get_viewport_rect().size
+	wide = vp.x > vp.y * 1.15
+	var side: int = int(maxf(16.0, (vp.x - 980.0) / 2.0)) if wide else 16
+	play_box.add_theme_constant_override("margin_left", side)
+	play_box.add_theme_constant_override("margin_right", side)
 	play_box.add_theme_constant_override("margin_bottom", 24)
 	root.add_child(play_box)
 	var box := VBoxContainer.new()
@@ -126,16 +140,37 @@ func _build_play(root: VBoxContainer) -> void:
 	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hud.add_child(score_label)
+	# The clock as a bar: gold, red in the last 10 seconds.
+	time_bar = ProgressBar.new()
+	time_bar.show_percentage = false
+	time_bar.custom_minimum_size = Vector2(0, 14)
+	time_bar.max_value = 60.0
+	time_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.12)
+	track.set_corner_radius_all(7)
+	time_bar.add_theme_stylebox_override("background", track)
+	time_fill = StyleBoxFlat.new()
+	time_fill.bg_color = Color(1, 0.84, 0.3)
+	time_fill.set_corner_radius_all(7)
+	time_bar.add_theme_stylebox_override("fill", time_fill)
+	box.add_child(time_bar)
 
 	var q_center := CenterContainer.new()
 	q_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(q_center)
 	var q_box := VBoxContainer.new()
 	q_center.add_child(q_box)
-	question_label = _label("", 84, Color(1, 1, 1))
+	#question_label = _label("", 84, Color(1, 1, 1))
+	question_label = _label("", 120 if wide else 96, Color(1, 1, 1))
+	question_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	question_label.add_theme_constant_override("outline_size", 12)
 	q_box.add_child(question_label)
-	feedback_label = _label(" ", 30, Color(1, 1, 1))
+	#feedback_label = _label(" ", 30, Color(1, 1, 1))
+	feedback_label = _label(" ", 40, Color(1, 1, 1))
 	q_box.add_child(feedback_label)
+	streak_label = _label(" ", 28, Color(1, 0.84, 0.3))
+	q_box.add_child(streak_label)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -144,9 +179,11 @@ func _build_play(root: VBoxContainer) -> void:
 	box.add_child(grid)
 	for i in 4:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 130)
+		#b.custom_minimum_size = Vector2(0, 130)
+		b.custom_minimum_size = Vector2(0, 150 if wide else 140)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 48)
+		#b.add_theme_font_size_override("font_size", 48)
+		b.add_theme_font_size_override("font_size", 60 if wide else 54)
 		b.set_meta("sfx", "")  # the game plays its own right / wrong sound
 		_paint(b, Color(0.22, 0.26, 0.4))
 		b.pressed.connect(_on_answer.bind(i))
@@ -210,15 +247,52 @@ func _start_round() -> void:
 	end_box.visible = false
 	play_box.visible = true
 	feedback_label.text = " "
+	streak_label.text = " "
+	time_bar.max_value = maxf(60.0, engine.time_left)
 	_render()
+	_show_clock()
 
 func _process(delta: float) -> void:
 	if not running:
 		return
 	engine.tick(delta)
 	time_label.text = tr("⏱ %d") % ceili(engine.time_left)
+	_show_clock()
 	if engine.is_over():
 		_finish()
+
+## The time bar; it grows past 60 when a help adds seconds, and turns red in the last 10.
+func _show_clock() -> void:
+	if time_bar == null:
+		return
+	time_bar.max_value = maxf(time_bar.max_value, engine.time_left)
+	time_bar.value = engine.time_left
+	var low: bool = engine.time_left <= 10.0
+	time_fill.bg_color = Color(1, 0.35, 0.3) if low else Color(1, 0.84, 0.3)
+	time_label.add_theme_color_override("font_color", Color(1, 0.4, 0.35) if low else Color(1, 0.84, 0.3))
+
+## A new sum pops in.
+func _pop_question() -> void:
+	question_label.pivot_offset = question_label.size / 2.0
+	question_label.scale = Vector2(0.82, 0.82)
+	create_tween().tween_property(question_label, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## The answer just tapped lights up green or red for a moment.
+func _flash_answer(index: int, ok: bool) -> void:
+	if index < 0 or index >= answer_buttons.size():
+		return
+	var b: Button = answer_buttons[index]
+	_paint_flash(b, Color(0.3, 0.9, 0.45) if ok else Color(0.95, 0.3, 0.3))
+	var t := create_tween()
+	t.tween_interval(0.22)
+	t.tween_callback(_paint.bind(b, Color(0.22, 0.26, 0.4)))
+
+func _paint_flash(button: Button, color: Color) -> void:
+	var sb := HomeKit.neon_box(color, "normal")
+	sb.bg_color = Color(color, 0.55)
+	sb.set_corner_radius_all(14)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(st, sb)
 
 func _render() -> void:
 	question_label.text = engine.question
@@ -280,6 +354,9 @@ func _on_answer(index: int) -> void:
 		return
 	var ok: bool = engine.submit(index)
 	_sfx("letter_right" if ok else "letter_wrong")
+	_flash_answer(index, ok)
+	var run: int = int(engine.streak) if "streak" in engine else 0
+	streak_label.text = ("🔥 x%d" % run) if (ok and run >= 3) else " "
 	feedback_label.text = tr("✔") if ok else tr("✖ −3 s")
 	feedback_label.add_theme_color_override("font_color", Color(0.5, 1, 0.6) if ok else Color(1, 0.4, 0.4))
 	feedback_label.modulate.a = 1.0
@@ -288,6 +365,7 @@ func _on_answer(index: int) -> void:
 		_finish()
 	else:
 		_render()
+		_pop_question()
 
 func _finish() -> void:
 	if not running:
@@ -308,6 +386,9 @@ func _finish() -> void:
 	end_label.text = text
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
@@ -319,7 +400,10 @@ const TITLE_FOR_HOME := preload("res://scripts/games/quick_math/quick_math_help.
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S6 Stone Slabs, own title font + colours.
-		"landing": "slabs",
+		# Dec-2026 audit: S8 Marquee. Was S6 Stone Slabs: its logo sat under the Skull Mode badge, and
+		# Rectangles (same category) uses Slabs too.
+		# "landing": "slabs",
+		"landing": "marquee",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/quick_math/title.ttf",
 		"title_colors": [Color("3ee0ff"), Color("ffe14a"), Color("ff5ac8"), Color("7dff6a")],
