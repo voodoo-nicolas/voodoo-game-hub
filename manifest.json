@@ -272,7 +272,7 @@
     "pool": {"version": 13, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/pool.pck", "scene": "res://scenes/games/pool/pool.tscn", "updated": "2026-12-17"},
     "fortune_ball": {"version": 10, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/fortune_ball.pck", "scene": "res://scenes/games/fortune_ball/fortune_ball.tscn", "updated": "2026-11-23"},
     "spirit_board": {"version": 10, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/spirit_board.pck", "scene": "res://scenes/games/spirit_board/spirit_board.tscn", "updated": "2026-11-23"},
-    "trace_it": {"version": 9, "min_build": 34, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/trace_it.pck", "scene": "res://scenes/games/trace_it/trace_it.tscn", "updated": "2026-11-23"},
+    "trace_it": {"version": 10, "min_build": 34, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/trace_it.pck", "scene": "res://scenes/games/trace_it/trace_it.tscn", "updated": "2026-12-17"},
     "word_ladder": {"version": 7, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_ladder.pck", "scene": "res://scenes/games/word_ladder/word_ladder.tscn", "updated": "2026-12-16"},
     "cryptogram": {"version": 6, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/cryptogram.pck", "scene": "res://scenes/games/cryptogram/cryptogram.tscn", "updated": "2026-12-16"},
     "word_chain": {"version": 6, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_chain.pck", "scene": "res://scenes/games/word_chain/word_chain.tscn", "updated": "2026-12-17"},
