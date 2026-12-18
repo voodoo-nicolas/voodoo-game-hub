@@ -693,6 +693,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "fastest_finger": "short matches on one phone, no resume and nothing lasting to keep; results are synced stats",
     "spirit_board": "nothing to save: every question is fresh; questions asked is a synced stat",
     "fortune_ball": "nothing to save: every question is fresh; questions asked is a synced stat",
     "truth_or_dare": "a party round with a local resume save; nothing lasting to keep, cards played is a synced stat",

@@ -10,6 +10,9 @@ const HELP = preload("res://scripts/games/fastest_finger/fastest_finger_help.gd"
 ## Landing menu style: S11 Sticker Board (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/fastest_finger/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/fastest_finger/home_kit.gd")
+## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
+const SoundLib = preload("res://scripts/games/fastest_finger/sound_lib.gd")
+const LIB_SOUNDS := {"pickup": "reward/accomplished", "win": "jingles/win_victory", "tick": "ui/select"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const UI = preload("res://scripts/common/ui.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
@@ -407,7 +410,8 @@ func _draw_arena() -> void:
 	# The shared band in the middle, read from both sides.
 	var W: float = arena.size.x
 	var band := Rect2(0, (arena.size.y - _band_h()) / 2.0, W, _band_h())
-	var fs: int = int(clampf(band.size.y * 0.3, 26.0, 46.0))
+	#var fs: int = int(clampf(band.size.y * 0.3, 26.0, 46.0))
+	var fs: int = int(clampf(band.size.y * 0.36, 30.0, 46.0))  # Dec-2026 audit: was 27 px on a PC window
 	var col := Color.WHITE
 	_text(arena, band.get_center() + Vector2(0, band.size.y * 0.22), banner, fs, col)
 	arena.draw_set_transform(band.get_center() - Vector2(0, band.size.y * 0.22), PI, Vector2.ONE)
@@ -419,16 +423,27 @@ func _draw_zone(p: int, size: Vector2) -> void:
 	var ink: Color = HomeKit.CLASSIC.ink if _is_classic() else Color.WHITE
 	var whole := Rect2(-size / 2.0, size)
 	var fill := Color(pc, 0.18) if not _is_classic() else Color(pc, 0.22)
-	_box(arena, whole, fill, pc, 18, 4)
+	#_box(arena, whole, fill, pc, 18, 4)
+	# Dec-2026 audit: the panel of the player who took the point lights up gold until the next round.
+	var won: bool = stage == "result" and engine.phase == "done" and engine.winner == p
+	_box(arena, whole, Color("ffcc33", 0.3) if won else fill, Color("ffcc33") if won else pc, 18, 8 if won else 4)
 	# name + score pips
 	_text(arena, Vector2(-size.x / 2.0 + 70, -size.y / 2.0 + 24), tr("Player %d") % (p + 1), 28, Color.WHITE)
 	var pips: int = FFEngine.TARGET
 	for i in pips:
-		var ctr := Vector2(size.x / 2.0 - 22.0 - (pips - 1 - i) * 26.0, -size.y / 2.0 + 24.0)
+		#var ctr := Vector2(size.x / 2.0 - 22.0 - (pips - 1 - i) * 26.0, -size.y / 2.0 + 24.0)
+		#if i < engine.scores[p]:
+		#	arena.draw_circle(ctr, 9.0, pc)
+		#else:
+		#	arena.draw_arc(ctr, 9.0, 0.0, TAU, 20, Color(pc, 0.7), 2.0)
+		# Dec-2026 audit: bigger score pips on dark sockets (thin rings in the player's colour on a panel
+		# of the same colour could not be read).
+		var ctr := Vector2(size.x / 2.0 - 26.0 - (pips - 1 - i) * 32.0, -size.y / 2.0 + 24.0)
+		arena.draw_circle(ctr, 13.0, Color(0, 0, 0, 0.55))
 		if i < engine.scores[p]:
-			arena.draw_circle(ctr, 9.0, pc)
+			arena.draw_circle(ctr, 10.0, Color("ffcc33"))
 		else:
-			arena.draw_arc(ctr, 9.0, 0.0, TAU, 20, Color(pc, 0.7), 2.0)
+			arena.draw_circle(ctr, 10.0, Color(1, 1, 1, 0.14))
 	if stage == "" or engine.phase == "ready" and engine.kind != "reaction":
 		return
 	var body := _body(size)
@@ -473,6 +488,9 @@ func _draw_home_logo(c: Control) -> void:
 	HomeKit.glow_text(c, mid, "GO", int(k * 0.7), Color.WHITE)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
