@@ -98,6 +98,7 @@ const STRINGS := {
 		"Selected: %d  (turn total %d)": "Seleccionado: %d  (total del turno %d)",
 		"Sep": "Sep",
 		"Set aside:": "Apartados:",
+		"Settings": "Ajustes",
 		"Sign in (hub ⚙ Options) to put your best score on the board.": "Inicia sesión (⚙ Opciones en el menú) para poner tu mejor puntaje en la tabla.",
 		"Single player": "Un jugador",
 		"Skull Mode": "Modo Calavera",

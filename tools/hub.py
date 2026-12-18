@@ -693,6 +693,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "liars_dice": "only a mid-game resume save; results are GameInfo stats (synced)",
     "farkle": "only a mid-game resume save; results are GameInfo stats (synced)",
     "yacht": "only a mid-game resume save; the best score is a GameInfo stat (synced)",
     "creation": "syncs its own save to the account (game_progress table, _push_cloud / _pull_cloud) since before CloudSave",

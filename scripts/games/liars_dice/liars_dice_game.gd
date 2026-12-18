@@ -8,9 +8,21 @@ extends Control
 const MenuStyles = preload("res://scripts/games/liars_dice/menu_styles.gd")
 const LDEngine = preload("res://scripts/games/liars_dice/liars_dice_engine.gd")
 const HomeKit = preload("res://scripts/games/liars_dice/home_kit.gd")
+## Dec-2026 audit: shaded, tumbling dice (dice kit) and recorded sounds (shared library).
+const DiceKit = preload("res://scripts/games/liars_dice/dice_kit.gd")
+const SoundLib = preload("res://scripts/games/liars_dice/sound_lib.gd")
+const LIB_SOUNDS := {"dice_roll": "casino/dice_shake"}
+## Liar's Dice's own dice: bone with ox-blood pips (Classic); cyan outline (Skull look).
+const DIE_BODY := Color("ecdfc4")
+const DIE_PIP := Color("7a1620")
+const DIE_CUP := Color("4a2f1c")  # a die still under its cup
+const ROLL_TIME := 0.55  # how long the dice tumble on screen (look only)
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
+## Dec-2026 audit: a game in progress is kept and Resume carries on (STANDARDS N5 / §6).
+const SAVE_PATH := "user://liars_dice_save.json"
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -41,6 +53,11 @@ var hotseat := false
 var viewer: int = 0
 var cover: ColorRect
 var cover_label: Label
+var shake: float = 0.0
+var started := false  # a game is on (not just the one behind Home)
+var body_box: BoxContainer
+var flash: Label
+var flash_tween: Tween
 
 func _ready() -> void:
 	preload("res://scripts/games/liars_dice/liars_dice_i18n.gd").install(self)
@@ -48,6 +65,7 @@ func _ready() -> void:
 	engine = LDEngine.new()
 	_build_ui()
 	_start()
+	started = false  # the game behind Home is not worth saving
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -96,11 +114,32 @@ func _build_ui() -> void:
 	status_label.custom_minimum_size = Vector2(0, 70)
 	root.add_child(status_label)
 
+	# Dec-2026 audit: the table and the bid controls sit one above the other on a phone and
+	# side by side on a wide (PC) window, where the stacked controls left the table no room.
+	body_box = BoxContainer.new()
+	body_box.vertical = true
+	body_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_box.add_theme_constant_override("separation", 10)
+	root.add_child(body_box)
 	table = Control.new()
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	table.draw.connect(_draw_table)
 	table.resized.connect(table.queue_redraw)
-	root.add_child(table)
+	#root.add_child(table)
+	body_box.add_child(table)
+	# "LIAR!" pops over the table (never takes a tap).
+	flash = Label.new()
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	flash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash.add_theme_font_size_override("font_size", 84)
+	flash.add_theme_color_override("font_color", Color("ff5a5a"))
+	flash.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	flash.add_theme_constant_override("outline_size", 12)
+	flash.modulate.a = 0.0
+	table.add_child(flash)
 
 	var cbox := VBoxContainer.new()
 	cbox.add_theme_constant_override("separation", 10)
@@ -110,7 +149,11 @@ func _build_ui() -> void:
 	cm.add_theme_constant_override("margin_left", 16)
 	cm.add_theme_constant_override("margin_right", 16)
 	cm.add_child(cbox)
-	root.add_child(cm)
+	#root.add_child(cm)
+	cm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	body_box.add_child(cm)
+	resized.connect(_fit_window)
+	_fit_window()
 
 	var qrow := HBoxContainer.new()
 	qrow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -179,6 +222,30 @@ func _build_ui() -> void:
 		add_child(info)
 	add_child(SettingsDrawer.new())
 
+func _fit_window() -> void:
+	if body_box:
+		body_box.vertical = size.x <= size.y * 1.15
+
+func _process(delta: float) -> void:
+	if shake > 0.0:
+		shake -= delta
+		table.queue_redraw()
+
+## A short word over the table that grows and fades.
+func _pop(text: String) -> void:
+	if flash == null:
+		return
+	flash.text = text
+	flash.pivot_offset = flash.size / 2.0
+	flash.scale = Vector2(0.5, 0.5)
+	flash.modulate.a = 1.0
+	if flash_tween:
+		flash_tween.kill()
+	flash_tween = create_tween()
+	flash_tween.tween_property(flash, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	flash_tween.tween_interval(0.8)
+	flash_tween.tween_property(flash, "modulate:a", 0.0, 0.35)
+
 func _small_button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -230,6 +297,7 @@ func _bid_text(b: Vector2i) -> String:
 	return tr("%d × face %d") % [b.x, b.y]
 
 func _start() -> void:
+	started = true
 	result_recorded = false
 	cpu_timer.stop()
 	engine.reset(engine.PLAYERS if hotseat else 3)
@@ -237,6 +305,7 @@ func _start() -> void:
 	end_dialog.visible = false
 	revealing = false
 	log_lines = []
+	shake = ROLL_TIME
 	_after_change()
 
 func _next_round() -> void:
@@ -245,6 +314,7 @@ func _next_round() -> void:
 	revealing = false
 	log_lines = []
 	engine.new_round(engine.next_starter())
+	shake = ROLL_TIME
 	_sfx("dice_roll")
 	_after_change()
 
@@ -300,6 +370,7 @@ func _pick_face(f: int) -> void:
 func _on_bid() -> void:
 	var p: int = engine.turn
 	if _is_person(p) and p == viewer and engine.place_bid(Vector2i(my_qty, my_face)):
+		SoundLib.play(self, "casino/chip_lay", -4.0)
 		if hotseat:
 			log_lines.append(tr("%s bids %s.") % [_name(p), _bid_text(engine.bid)])
 		else:
@@ -324,11 +395,15 @@ func _cpu_turn() -> void:
 			return
 	else:
 		log_lines.append(tr("%s bids %s.") % [_name(p), _bid_text(engine.bid)])
+	SoundLib.play(self, "casino/chip_lay", -6.0)
 	_after_change()
 
 func _resolve() -> void:
 	var r := engine.challenge()
+	if engine.winner != -1 or (not hotseat and not engine.alive(0)):
+		SaveUtil.delete(SAVE_PATH)
 	_sfx("drumroll")
+	_pop(tr("Liar!").to_upper())
 	revealing = true
 	var msg := tr("%s calls Liar on %s!") % [_name(r.caller), _bid_text(r.bid)] + "\n"
 	msg += tr("There are %d. %s loses a die.") % [r.actual, _name(r.loser)]
@@ -370,33 +445,44 @@ func _set_skin(name: String) -> void:
 func _is_classic() -> bool:
 	return skin == "classic"
 
-func _draw_die(pos: Vector2, s: float, v: int, hidden: bool, hilite: bool) -> void:
+## Dec-2026 audit: dice drawn by the dice kit; a die still under its cup is a dark blank die
+## with a "?". The flat dice they replace are kept below.
+func _draw_die(pos: Vector2, s: float, v: int, hidden: bool, hilite: bool, seed_i: int = 0) -> void:
 	var r := Rect2(pos, Vector2(s, s))
-	var col: Color = HomeKit.GOLD if hilite else (HomeKit.PURPLE if hidden else HomeKit.CYAN)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(col, 0.2 if hilite else 0.1)
-	sb.border_color = col
-	sb.set_border_width_all(4 if hilite else 2)
-	sb.shadow_color = Color(col, 0.35)
-	sb.shadow_size = 6
-	sb.set_corner_radius_all(int(s * 0.16))
-	var pip := Color.WHITE
-	if _is_classic():
-		sb = StyleBoxFlat.new()
-		sb.bg_color = HomeKit.CLASSIC.wood_dark if hidden else Color("f4efe4")
-		sb.set_corner_radius_all(int(s * 0.16))
-		sb.border_color = HomeKit.CLASSIC.yellow if hilite else (HomeKit.CLASSIC.wood_frame if hidden else Color("b9b3a3"))
-		sb.set_border_width_all(5 if hilite else 2)
-		sb.shadow_color = Color(0, 0, 0, 0.3)
-		sb.shadow_size = 3
-		sb.shadow_offset = Vector2(1, 2)
-		pip = HomeKit.CLASSIC.ink
-	table.draw_style_box(sb, r)
-	if hidden:
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DIE_CUP if hidden else DIE_BODY, "pip": DIE_PIP,
+		"neon": HomeKit.PURPLE if hidden else HomeKit.CYAN, "mark": hilite, "blank": hidden,
+		"t": DiceKit.left(shake, ROLL_TIME), "seed": seed_i})
+	if hidden and shake <= 0.0:
 		table.draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.get_center().y + s * 0.2), "?", HORIZONTAL_ALIGNMENT_CENTER, s, int(s * 0.55), Color(1, 1, 1, 0.6))
-		return
-	for sp in PIPS[v]:
-		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * s, s * 0.085, pip)
+
+#func _draw_die(pos: Vector2, s: float, v: int, hidden: bool, hilite: bool) -> void:
+#	var r := Rect2(pos, Vector2(s, s))
+#	var col: Color = HomeKit.GOLD if hilite else (HomeKit.PURPLE if hidden else HomeKit.CYAN)
+#	var sb := StyleBoxFlat.new()
+#	sb.bg_color = Color(col, 0.2 if hilite else 0.1)
+#	sb.border_color = col
+#	sb.set_border_width_all(4 if hilite else 2)
+#	sb.shadow_color = Color(col, 0.35)
+#	sb.shadow_size = 6
+#	sb.set_corner_radius_all(int(s * 0.16))
+#	var pip := Color.WHITE
+#	if _is_classic():
+#		sb = StyleBoxFlat.new()
+#		sb.bg_color = HomeKit.CLASSIC.wood_dark if hidden else Color("f4efe4")
+#		sb.set_corner_radius_all(int(s * 0.16))
+#		sb.border_color = HomeKit.CLASSIC.yellow if hilite else (HomeKit.CLASSIC.wood_frame if hidden else Color("b9b3a3"))
+#		sb.set_border_width_all(5 if hilite else 2)
+#		sb.shadow_color = Color(0, 0, 0, 0.3)
+#		sb.shadow_size = 3
+#		sb.shadow_offset = Vector2(1, 2)
+#		pip = HomeKit.CLASSIC.ink
+#	table.draw_style_box(sb, r)
+#	if hidden:
+#		table.draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.get_center().y + s * 0.2), "?", HORIZONTAL_ALIGNMENT_CENTER, s, int(s * 0.55), Color(1, 1, 1, 0.6))
+#		return
+#	for sp in PIPS[v]:
+#		table.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * s, s * 0.085, pip)
+
 
 func _draw_table() -> void:
 	if engine.dice.is_empty():
@@ -410,21 +496,35 @@ func _draw_table() -> void:
 		rows.append((me + k) % engine.PLAYERS)
 	rows.append(me)
 	var y := 10.0
+	# Dec-2026 audit: the rows shrink together when the table is short (a PC window), and each
+	# seat sits on its own tray; the seat to move has the brighter rim.
+	var need := 10.0 + 28.0 * 3
+	for p in rows:
+		need += (76.0 if p == me else (58.0 if engine.PLAYERS <= 3 else 46.0)) + (70 if engine.PLAYERS <= 3 else 58)
+	var k: float = clampf(table.size.y / need, 0.55, 1.6)
 	for p in rows:
 		var n: int = engine.counts[p]
 		var col := Color(1, 0.85, 0.4) if engine.turn == p and not revealing else Color(0.9, 0.85, 0.8)
-		table.draw_string(font, Vector2(0, y + 24), tr("%s — %d dice") % [_name(p), n], HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 24, col)
-		var s: float = 76.0 if p == me else (58.0 if engine.PLAYERS <= 3 else 46.0)
+		#var s: float = 76.0 if p == me else (58.0 if engine.PLAYERS <= 3 else 46.0)
+		var s: float = (76.0 if p == me else (58.0 if engine.PLAYERS <= 3 else 46.0)) * k
 		var total: float = n * s + max(0, n - 1) * 10.0
+		var tray_w: float = minf(table.size.x - 24.0, maxf(total, 5.0 * s + 40.0) + 44.0)
+		var active: bool = engine.turn == p and not revealing
+		DiceKit.tray(table, Rect2((table.size.x - tray_w) / 2.0, y + 2.0, tray_w, s + 54.0 * k), {"classic": _is_classic(),
+			"felt": Color("23483a") if p == me else Color("1b2f2a"), "rim": Color("c9963a") if active else Color("4a2f1c"),
+			"neon": HomeKit.GOLD if active else HomeKit.CYAN})
+		table.draw_string(font, Vector2(0, y + 30 * k), tr("%s — %d dice") % [_name(p), n], HORIZONTAL_ALIGNMENT_CENTER, table.size.x, int(22 * maxf(k, 0.8)), col)
 		for i in n:
 			var v: int = engine.dice[p][i]
 			var hidden: bool = (p != me or (hotseat and cover.visible)) and not revealing
-			_draw_die(Vector2((table.size.x - total) / 2.0 + i * (s + 10.0), y + 40), s, v, hidden, revealing and v == face)
-		y += s + (70 if engine.PLAYERS <= 3 else 58)
+			#_draw_die(Vector2((table.size.x - total) / 2.0 + i * (s + 10.0), y + 40), s, v, hidden, revealing and v == face)
+			_draw_die(Vector2((table.size.x - total) / 2.0 + i * (s + 10.0), y + 40 * k), s, v, hidden, revealing and v == face, p * 7 + i)
+		#y += s + (70 if engine.PLAYERS <= 3 else 58)
+		y += s + (70 if engine.PLAYERS <= 3 else 58) * k
 	var ly := y + 10
 	for line in log_lines.slice(max(0, log_lines.size() - 3)):
-		table.draw_string(font, Vector2(0, ly), line, HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 21, Color(0.8, 0.75, 0.7))
-		ly += 28
+		table.draw_string(font, Vector2(0, ly), line, HORIZONTAL_ALIGNMENT_CENTER, table.size.x, int(21 * maxf(k, 1.0)), Color(0.8, 0.75, 0.7))
+		ly += 28 * maxf(k, 1.0)
 
 
 ## Records this game's result in the stats once (end checks can run again
@@ -461,6 +561,9 @@ func _build_home() -> void:
 			{"text": "👥 4", "row": "players", "multi": true, "color": HomeKit.LIME, "action": _new_game.bind(4)},
 		],
 		"multi_heading": "Pass the phone",
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
 		"restart": _start,
 		"helps": [{"text": "🔍 Peek", "how": "Tells you how many dice on the table really show the face of the current bid.", "action": _help_peek}],
 		"board": "Wins",
@@ -475,14 +578,78 @@ func _on_pause_home() -> void:
 func _new_game(n: int) -> void:
 	hotseat = n > 0
 	engine.PLAYERS = n if hotseat else 3
+	SaveUtil.delete(SAVE_PATH)
 	_start()
+
+# ---------- save / resume (Dec-2026 audit) ----------
+# Saved between moves: who is playing, every cup, the bid and whose turn it is. A round that
+# is being revealed is saved as it stands; Resume then deals the next round.
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_save_game()
+
+func _save_game() -> void:
+	if not started or engine == null or engine.dice.is_empty():
+		return
+	if engine.winner != -1 or (not hotseat and not engine.alive(0)):
+		SaveUtil.delete(SAVE_PATH)
+		return
+	SaveUtil.write(SAVE_PATH, {"hotseat": hotseat, "players": engine.PLAYERS, "counts": engine.counts, "dice": engine.dice,
+		"turn": engine.next_starter() if revealing else engine.turn, "bid": [engine.bid.x, engine.bid.y],
+		"bidder": engine.bidder, "revealing": revealing})
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if d == null or not d.has("counts") or not d.has("dice"):
+		_start()
+		return
+	hotseat = bool(d.get("hotseat", false))
+	engine.PLAYERS = clampi(int(d.get("players", 3)), 2, 4) if hotseat else 3
+	_start()
+	var counts: Array = d.counts
+	var dice: Array = d.dice
+	if counts.size() != engine.PLAYERS or dice.size() != engine.PLAYERS:
+		return
+	for p in engine.PLAYERS:
+		engine.counts[p] = clampi(int(counts[p]), 0, LDEngine.START_DICE)
+	if bool(d.get("revealing", false)):
+		# The challenge was already settled: deal the next round to whoever starts it.
+		engine.new_round(clampi(int(d.get("turn", 0)), 0, engine.PLAYERS - 1))
+	else:
+		engine.dice = []
+		for p in engine.PLAYERS:
+			var row: Array = []
+			for v in dice[p]:
+				row.append(clampi(int(v), 1, 6))
+			engine.dice.append(row)
+		engine.turn = clampi(int(d.get("turn", 0)), 0, engine.PLAYERS - 1)
+		var b: Array = d.get("bid", [0, 0])
+		engine.bid = Vector2i(int(b[0]), int(b[1]))
+		engine.bidder = int(d.get("bidder", -1))
+	viewer = -1 if hotseat else 0  # pass-and-play: the cover asks for the right player first
+	cpu_timer.stop()
+	_after_change()
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	if d == null or not d.has("counts"):
+		return ""
+	var parts: Array = []
+	for c in d.counts:
+		parts.append(str(int(c)))
+	return tr("Dice left") + ": " + " · ".join(parts)
 
 func _go_home() -> void:
 	home.go_home()
 
 func _draw_home_logo(c: Control) -> void:
-	var h := minf(c.size.y, 170.0)
-	var ctr := Vector2(c.size.x / 2.0, c.size.y / 2.0)
+	#var h := minf(c.size.y, 170.0)
+	#var ctr := Vector2(c.size.x / 2.0, c.size.y / 2.0)
+	# Dec-2026 audit: the drawing is 1.42 h wide (cup at -0.56 h, last die ends at +0.86 h), so it is
+	# sized by the box's width too and centred on its real middle (PC: the last die ran off the edge).
+	var h := minf(minf(c.size.y, 170.0), c.size.x / 1.7)
+	var ctr := Vector2(c.size.x / 2.0 - h * 0.15, c.size.y / 2.0)
 	# a dice cup and three dice, one hidden
 	var cup := PackedVector2Array([ctr + Vector2(-h * 0.5, -h * 0.4), ctr + Vector2(-h * 0.2, -h * 0.4), ctr + Vector2(-h * 0.14, h * 0.3), ctr + Vector2(-h * 0.56, h * 0.3)])
 	c.draw_colored_polygon(cup, Color(HomeKit.PURPLE, 0.2))
@@ -498,6 +665,9 @@ func _draw_home_logo(c: Control) -> void:
 				c.draw_circle(r.position + Vector2(0.22 + sp[0] * 0.28, 0.22 + sp[1] * 0.28) * s, s * 0.08, Color.WHITE)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
