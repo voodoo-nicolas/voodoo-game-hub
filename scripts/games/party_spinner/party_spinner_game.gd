@@ -4,9 +4,12 @@ extends Control
 ## a new move every few seconds so nobody has to leave the mat.
 
 const PSEngine = preload("res://scripts/games/party_spinner/party_spinner_engine.gd")
-## Landing menu style: S2 Center Ring (docs/MENU_STYLES.md).
+## Landing menu style: S9 Bento Tiles (docs/MENU_STYLES.md); was S2 Center Ring until the Dec-2026 audit.
 const MenuStyles = preload("res://scripts/games/party_spinner/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/party_spinner/home_kit.gd")
+## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
+const SoundLib = preload("res://scripts/games/party_spinner/sound_lib.gd")
+const LIB_SOUNDS := {"spin_tick": "impact/generic_light", "notify": "reward/accomplished"}
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -83,10 +86,32 @@ func _build_ui() -> void:
 	spacer_btn.custom_minimum_size = Vector2(60, 0)
 	bar.add_child(spacer_btn)
 
+	# Dec-2026 audit: on a wide (PC) window the wheel takes the left and the result, the earlier
+	# moves and the buttons sit in a column at its right (stacked, the wheel was a small disc
+	# under a window-wide slab). A phone keeps the stack.
+	var vp := get_viewport_rect().size
+	var wide: bool = vp.x > vp.y * 1.15
+	var side: BoxContainer = root
+	var wide_row: HBoxContainer = null
+	if wide:
+		wide_row = HBoxContainer.new()
+		wide_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		wide_row.add_theme_constant_override("separation", 24)
+		root.add_child(wide_row)
+		var sm := MarginContainer.new()
+		sm.add_theme_constant_override("margin_right", 32)
+		sm.add_theme_constant_override("margin_bottom", 24)
+		sm.custom_minimum_size = Vector2(minf(620.0, vp.x * 0.42), 0)
+		side = VBoxContainer.new()
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.add_theme_constant_override("separation", 22)
+		sm.add_child(side)
+		wide_row.add_child(sm)
 	var rm := MarginContainer.new()
-	rm.add_theme_constant_override("margin_left", 48)  # room for the ⚙ tab
-	rm.add_theme_constant_override("margin_right", 48)
-	root.add_child(rm)
+	rm.add_theme_constant_override("margin_left", 0 if wide else 48)  # room for the ⚙ tab
+	rm.add_theme_constant_override("margin_right", 0 if wide else 48)
+	#root.add_child(rm)
+	side.add_child(rm)
 	result_panel = PanelContainer.new()
 	rm.add_child(result_panel)
 	result_label = Label.new()
@@ -103,22 +128,30 @@ func _build_ui() -> void:
 	wheel.draw.connect(_draw_wheel)
 	wheel.gui_input.connect(_on_wheel_input)
 	wheel.resized.connect(wheel.queue_redraw)
-	root.add_child(wheel)
+	#root.add_child(wheel)
+	if wide:
+		wheel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wide_row.add_child(wheel)
+		wide_row.move_child(wheel, 0)
+	else:
+		root.add_child(wheel)
 
 	history_label = Label.new()
 	history_label.add_theme_font_size_override("font_size", 24)
 	history_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.78))
 	history_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	history_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	root.add_child(history_label)
+	#root.add_child(history_label)
+	side.add_child(history_label)
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	var bm := MarginContainer.new()
-	bm.add_theme_constant_override("margin_bottom", 36)
+	bm.add_theme_constant_override("margin_bottom", 0 if wide else 36)
 	bm.add_child(row)
-	root.add_child(bm)
+	#root.add_child(bm)
+	side.add_child(bm)
 	var spin_btn := Button.new()
 	spin_btn.text = tr("🌀 Spin")
 	spin_btn.custom_minimum_size = Vector2(260, 84)
@@ -263,8 +296,11 @@ func _on_wheel_input(event: InputEvent) -> void:
 
 func _build_home() -> void:
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S2 Center Ring; colours triadic red/yellow/blue.
-		"landing": "ring",
+		# Menu style (docs/MENU_STYLES.md): S9 Bento Tiles; colours triadic red/yellow/blue.
+		# Dec-2026 audit: was S2 Center Ring, whose single row read "MULTIPLAYER" inside an empty ring
+		# with the wheel only a faint watermark. Bento gives one big Spin button over the wheel.
+		# "landing": "ring",
+		"landing": "bento",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/party_spinner/title.ttf",
 		"title_colors": [Color("ff4d4d"), Color("ffd23c"), Color("3c8cff")],
@@ -277,7 +313,8 @@ func _build_home() -> void:
 		"subtitle": "The spinner for the body-twisting mat game.",
 		"logo": _draw_home_logo,
 		"multi_heading": "Party · one phone, a group of friends",
-		"modes": [{"text": "🌀  Spin", "sub": "Tap the wheel or the button", "multi": true, "color": HomeKit.LIME, "action": _update_result}],
+		# "multi": true taken off the one mode (Dec-2026 audit): the Landing then named the button "Multiplayer".
+		"modes": [{"text": "🌀  Spin", "sub": "Tap the wheel or the button", "color": HomeKit.LIME, "action": _update_result}],
 		"board": "Spins",
 		"board_note": "Spins, all time.",
 	})
@@ -289,21 +326,48 @@ func _on_pause_home() -> void:
 func _go_home() -> void:
 	home.go_home()
 
+## Dec-2026 audit: the Landing art is the wheel itself (16 sectors in the mat's colours, the pointer
+## on top), no longer four dim quarters. The old drawing is kept below.
 func _draw_home_logo(c: Control) -> void:
-	var r := minf(c.size.y * 0.45, 80.0)
-	var ctr := Vector2(c.size.x / 2.0, c.size.y / 2.0)
-	var cols := [HomeKit.PINK, HomeKit.BLUE, HomeKit.GOLD, HomeKit.LIME]
-	for k in 4:
+	var r := minf(minf(c.size.x, c.size.y) * 0.46, 260.0)
+	var ctr := c.size / 2.0
+	var seg := TAU / 16.0
+	c.draw_circle(ctr, r + 6.0, Color(0.02, 0.02, 0.06))
+	for s in 16:
+		var a0 := s * seg - PI / 2.0 + seg * 0.5
 		var pts := PackedVector2Array([ctr])
-		for i in 13:
-			var a := TAU * (k + i / 12.0) / 4.0
+		for k in 5:
+			var a := a0 + seg * k / 4.0
 			pts.append(ctr + Vector2(cos(a), sin(a)) * r)
-		c.draw_colored_polygon(pts, Color(cols[k], 0.22))
-	HomeKit.glow_circle(c, ctr, r, Color.WHITE, 2.0)
-	HomeKit.glow_line(c, ctr, ctr + Vector2(cos(-0.9), sin(-0.9)) * r * 0.85, Color.WHITE, 3.0)
-	HomeKit.glow_circle(c, ctr, r * 0.08, Color.WHITE, 2.0, 1.0)
+		c.draw_colored_polygon(pts, Color(WHEEL_COLORS[s % 4], 0.78 if (s / 4) % 2 == 0 else 0.6))
+	for q in 4:
+		var a := q * 4 * seg - PI / 2.0 + seg * 0.5
+		c.draw_line(ctr, ctr + Vector2(cos(a), sin(a)) * r, Color(1, 1, 1, 0.9), maxf(2.0, r * 0.02), true)
+	HomeKit.glow_circle(c, ctr, r, Color.WHITE, maxf(2.0, r * 0.025))
+	c.draw_circle(ctr, r * 0.17, Color(0.03, 0.03, 0.08))
+	HomeKit.glow_circle(c, ctr, r * 0.17, Color.WHITE, 2.0)
+	HomeKit.glow_circle(c, ctr, r * 0.06, HomeKit.GOLD, 2.0, 0.9)
+	var ptr := PackedVector2Array([ctr + Vector2(0, -r + r * 0.16), ctr + Vector2(-r * 0.11, -r - r * 0.07), ctr + Vector2(r * 0.11, -r - r * 0.07)])
+	c.draw_colored_polygon(ptr, Color.WHITE)
+
+#func _draw_home_logo(c: Control) -> void:
+#	var r := minf(c.size.y * 0.45, 80.0)
+#	var ctr := Vector2(c.size.x / 2.0, c.size.y / 2.0)
+#	var cols := [HomeKit.PINK, HomeKit.BLUE, HomeKit.GOLD, HomeKit.LIME]
+#	for k in 4:
+#		var pts := PackedVector2Array([ctr])
+#		for i in 13:
+#			var a := TAU * (k + i / 12.0) / 4.0
+#			pts.append(ctr + Vector2(cos(a), sin(a)) * r)
+#		c.draw_colored_polygon(pts, Color(cols[k], 0.22))
+#	HomeKit.glow_circle(c, ctr, r, Color.WHITE, 2.0)
+#	HomeKit.glow_line(c, ctr, ctr + Vector2(cos(-0.9), sin(-0.9)) * r * 0.85, Color.WHITE, 3.0)
+#	HomeKit.glow_circle(c, ctr, r * 0.08, Color.WHITE, 2.0, 1.0)
 
 func _sfx(sound: String) -> void:
+	if LIB_SOUNDS.has(sound):
+		SoundLib.play(self, LIB_SOUNDS[sound], -8.0 if sound == "spin_tick" else -4.0)
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
