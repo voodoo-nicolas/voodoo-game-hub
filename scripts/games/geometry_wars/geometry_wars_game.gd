@@ -772,7 +772,7 @@ func _spawn_boss(kind: String, tier: int) -> void:
 	p = p.clamp(Vector2(7, 7) * u, arena_size - Vector2(7, 7) * u)
 	if p.distance_to(player_pos) < 9.0 * u:
 		p = (player_pos + Vector2(12, 0).rotated(randf() * TAU) * u).clamp(Vector2(7, 7) * u, arena_size - Vector2(7, 7) * u)
-	var b := Bosses.make(kind, p, tier)
+	var b := Bosses.make(kind, p, tier, rules.get("boss_mods", {}))
 	b.deaths_at = deaths  # a flawless kill: no life lost while it was out
 	bosses.append(b)
 	if kind == "watcher" and blocks.is_empty():

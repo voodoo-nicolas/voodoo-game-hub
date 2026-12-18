@@ -201,7 +201,10 @@ const LEVELS := [
 	# Nerfed (owner, 2026-12-18: "super hard"): both bosses tier 8 -> 6, the Warden
 	# joins at 40 s (was 25 s), 4 lives (was 3), stars 20% lower (fewer minions, fewer
 	# points). Before: "lives": 3, events [1.5 watcher 8] [25.0 warden 8], stars [600000, 2500000].
+	# Owner, 2026-12-18 (second pass): red beam 25% thinner, it swings round 40% slower,
+	# both bosses 25% less health ("boss_mods", see Bosses.make).
 	{"name": "Twin Terror", "map": [52, 32], "time": 130, "goal": "survive", "lives": 4,
+		"boss_mods": {"hp": 0.75, "beam": 0.75, "turn": 0.6},
 		"spawn": {}, "rate": [99.0, 99.0, 1.0],
 		"events": [[1.5, 0, "boss", "watcher", 6], [40.0, 0, "boss", "warden", 6]], "stars": [480000, 2000000]},
 ]
