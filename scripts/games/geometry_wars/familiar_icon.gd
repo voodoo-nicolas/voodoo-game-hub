@@ -9,6 +9,8 @@ extends Control
 
 signal pressed
 
+const ShipShape = preload("res://scripts/games/geometry_wars/geometry_wars_ship.gd")
+
 const NAME_SIZE := 19
 const PIC := 76.0          # the picture's box, in pixels
 
@@ -66,6 +68,30 @@ static func draw_icon(ci: CanvasItem, k: String, c: Vector2, s: float, t: float)
 			_bat(ci, c, s, t)
 		"sweep":
 			_wisp(ci, c, s, t)
+		"ship":
+			_ship(ci, c, s, t)
+
+## Your own ship, the demon skull, mouth up (the ship upgrades, 2026-12-19).
+static func _ship(ci: CanvasItem, c: Vector2, s: float, t: float) -> void:
+	var k := s * 1.05
+	var xf := Transform2D(-PI / 2.0, Vector2(k, k), 0.0, c)
+	var root: Vector2 = xf * ShipShape.FLAME_ROOT
+	var fl := 0.8 + 0.2 * sin(t * 14.0)
+	ci.draw_colored_polygon(PackedVector2Array([root + Vector2(-k * 0.16, 0), root + Vector2(k * 0.16, 0), root + Vector2(0, k * 0.75 * fl)]), Color(1.0, 0.3, 0.3, 0.8))
+	var body := PackedVector2Array()
+	for v in ShipShape.OUTLINE:
+		body.append(xf * Vector2(v))
+	if Geometry2D.triangulate_polygon(body).size() > 0:
+		ci.draw_colored_polygon(body, Color(0.05, 0.07, 0.12))
+	for slit in ShipShape.SLITS:
+		var sp := PackedVector2Array()
+		for v in slit:
+			sp.append(xf * Vector2(v))
+		if Geometry2D.triangulate_polygon(sp).size() > 0:
+			ci.draw_colored_polygon(sp, Color(1.0, 0.25, 0.35))
+	var line := body.duplicate()
+	line.append(body[0])
+	ci.draw_polyline(line, Color(0.7, 0.95, 1.0), 2.0, true)
 
 ## A filled shape with a rim line round it (the rim is what shows on black).
 static func _shape(ci: CanvasItem, pts: PackedVector2Array, fill: Color, rim: Color, w: float = 2.0) -> void:
@@ -128,6 +154,10 @@ static func _moth(ci: CanvasItem, c: Vector2, s: float, t: float) -> void:
 	_shape(ci, _pts(c, s, [[0.0, -0.44], [0.09, -0.3], [0.08, 0.36], [0.0, 0.5], [-0.08, 0.36], [-0.09, -0.3]]), Color(0.18, 0.18, 0.2), rim, 1.6)
 
 ## Bull: a pair of curved horns, bone at the base going dark at the tips.
+## A point along a bull horn, k 0 (brow) .. 1 (tip): out sideways, then sweeping up.
+static func _horn_at(k: float) -> Vector2:
+	return Vector2(0.2 + 0.72 * sin(k * PI * 0.62) / sin(PI * 0.62), 0.18 - 0.9 * k * k)
+
 static func _horns(ci: CanvasItem, c: Vector2, s: float) -> void:
 	var bone := Color(0.93, 0.87, 0.74)
 	var tip := Color(0.35, 0.3, 0.26)
@@ -140,10 +170,14 @@ static func _horns(ci: CanvasItem, c: Vector2, s: float) -> void:
 			var k := float(i) / n
 			# Bull horns (owner 2026-12-18: the first ones curled down like a ram's):
 			# out sideways from the brow, then sweeping up, the tip turning a little in.
-			var p := Vector2(0.2 + 0.72 * sin(k * PI * 0.62) / sin(PI * 0.62), 0.18 - 0.9 * k * k)
+			var p := _horn_at(k)
+			# thickness across the curve, not straight up and down (that crossed over itself
+			# where the horn turns upward: the shape would not fill)
+			var tg := (_horn_at(minf(k + 0.01, 1.0)) - _horn_at(maxf(k - 0.01, 0.0))).normalized()
+			var nrm := Vector2(tg.y, -tg.x)
 			var th := lerpf(0.17, 0.01, k)
-			outer.append([p.x, p.y - th])
-			inner.append([p.x, p.y + th])
+			outer.append([p.x + nrm.x * th, p.y + nrm.y * th])
+			inner.append([p.x - nrm.x * th, p.y - nrm.y * th])
 		inner.reverse()
 		var all := outer + inner
 		var pts := _pts(c, s, all, side < 0.0)

@@ -45,6 +45,10 @@ extends RefCounted
 ## coming and every point still counts toward ★★ / ★★★. Every sixth level
 ## has a boss; beating it (not just outlasting it) opens a classic mode
 ## (MODE_UNLOCK), and the first one also the first familiar.
+## 2026-12-19 (owner: "more levels between each boss", the ones just before a boss
+## "somewhat related to the boss"): 72 levels, eight before each of the eight bosses,
+## the last three of each eight using that boss's minions and tricks (its hint says
+## so). One world per boss. Saves from the 40-level campaign move over (OLD_TO_NEW).
 
 const WORLDS := [
 	{"name": "Neon Shallows", "grid": Color(0.18, 0.4, 0.9)},
@@ -53,18 +57,26 @@ const WORLDS := [
 	{"name": "Solar Forge", "grid": Color(0.95, 0.5, 0.15)},
 	{"name": "Void Core", "grid": Color(0.5, 0.3, 1.0)},
 	{"name": "Underworld", "grid": Color(1.0, 0.2, 0.3)},
+	{"name": "The Abyss", "grid": Color(0.25, 0.4, 1.0)},
+	{"name": "Crimson Throne", "grid": Color(1.0, 0.35, 0.6)},
 ]
-const LEVELS_PER_WORLD := 6
+const LEVELS_PER_WORLD := 6  # unused since 2026-12-19: a world ends at its boss (world_of)
 ## Every map but the deliberately tiny ones is this much bigger than written.
 const MAP_SCALE := 1.5
 const TINY_MAP := 22
-## The Underworld is world 6, opened by clearing level 30; it has 10 levels.
-const ULTIMATE_FIRST := 31
+## The Underworld is world 6, opened by clearing the Warden (was level 31 of 40).
+const ULTIMATE_FIRST := 46
+## The 40-level campaign's ids in the 72-level one (2026-12-19), for old saves.
+const OLD_TO_NEW := {1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 9, 7: 10, 8: 11, 9: 12, 10: 13, 11: 14, 12: 18,
+	13: 19, 14: 20, 15: 21, 16: 22, 17: 23, 18: 27, 19: 28, 20: 29, 21: 30, 22: 31, 23: 32, 24: 36,
+	25: 37, 26: 38, 27: 39, 28: 40, 29: 41, 30: 45, 31: 46, 32: 47, 33: 54, 34: 55, 35: 63, 36: 60,
+	37: 64, 38: 65, 39: 66, 40: 72}
 
 ## The classic modes and the campaign level whose boss opens each one
 ## (owner, 2026-10-07: only Endless and the Campaign at first; beating a
 ## boss unlocks a mode). Endless is always open.
-const MODE_UNLOCK := {"deadline": 6, "pacifism": 12, "waves": 18, "king": 24, "claustro": 30, "bossrush": 40}
+const MODE_UNLOCK := {"deadline": 9, "pacifism": 18, "waves": 27, "king": 36, "claustro": 45, "bossrush": 72}
+# Was {"deadline": 6, "pacifism": 12, "waves": 18, "king": 24, "claustro": 30, "bossrush": 40} (40 levels).
 const MODE_ORDER := ["deadline", "pacifism", "waves", "king", "claustro", "bossrush"]
 const MODE_ICONS := {"evolved": "💀", "deadline": "⏱", "pacifism": "✋", "king": "🕯", "waves": "🐃", "claustro": "⚰", "bossrush": "☠"}
 
@@ -92,7 +104,7 @@ const CLASSIC := {
 		"stat": "Best score (Boss Rush)"},
 }
 
-## The campaign. Ids are 1..40; LEVELS[i - 1] is level i.
+## The campaign. Ids are 1..72; LEVELS[i - 1] is level i.
 const LEVELS := [
 	# --- World 1: Neon Shallows ---
 	{"name": "First Light", "map": [30, 19], "goal": "kills", "n": 30, "bombs": 0,
@@ -112,6 +124,16 @@ const LEVELS := [
 	{"name": "Spin Cycle", "map": [36, 22], "time": 75, "goal": "survive",
 		"spawn": {"spinner": 3, "weaver": 2, "grunt": 2}, "rate": [1.5, 0.75, 70.0],
 		"events": [[20.0, 16.0, "horde", "mayfly", 14]], "rank": "score", "stars": [84000, 280000, 660000]},
+	{"name": "Hatchlings", "map": [36, 22], "rank": "score", "stars": [100000, 330000, 780000],
+		"spawn": {"grunt": 4, "weaver": 2}, "rate": [1.4, 0.75, 70.0],
+		"events": [[6.0, 10.0, "cluster", "grunt", 6]]},
+	{"name": "Masked Ball", "map": [36, 22], "rank": "time", "stars": [75, 100, 125],
+		"spawn": {"weaver": 4, "grunt": 2, "spinner": 1}, "rate": [1.3, 0.7, 70.0],
+		"events": [[8.0, 12.0, "ring", "weaver", 8]]},
+	{"name": "Royal Guard", "map": [36, 24], "rank": "score", "stars": [130000, 430000, 1000000],
+		"spawn": {"grunt": 3, "weaver": 2, "spinner": 2}, "rate": [1.2, 0.65, 70.0],
+		"events": [[5.0, 9.0, "ring", "grunt", 10], [20.0, 15.0, "cluster", "spinner", 4]],
+		"hint": "The Hive Queen hatches all of these: learn them here"},
 	{"name": "Hive Queen", "map": [36, 24], "time": 90, "goal": "survive",
 		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [3.0, 2.2, 60.0],
 		"events": [[1.5, 0, "boss", "queen", 1]], "rank": "boss", "stars": [0, 90, 55]},
@@ -128,6 +150,15 @@ const LEVELS := [
 		"spawn": {"grunt": 3, "wanderer": 3, "gear": 1, "weaver": 1}, "rate": [1.1, 0.55, 60.0], "rank": "score", "stars": [28000, 95000, 240000]},
 	{"name": "Holy Ground", "map": [40, 26], "time": 80, "goal": "survive", "king": true, "bombs": 0,
 		"spawn": {"grunt": 4, "weaver": 2, "spinner": 1}, "rate": [1.3, 0.6, 70.0], "rank": "time", "stars": [80, 105, 135]},
+	{"name": "Shed Skin", "map": [40, 26], "rank": "time", "stars": [80, 105, 135],
+		"spawn": {"snake": 2, "duck": 2, "grunt": 2}, "rate": [1.3, 0.7, 70.0]},
+	{"name": "Bone Nest", "map": [40, 26], "rank": "score", "stars": [60000, 200000, 500000],
+		"spawn": {"snake": 3, "grunt": 2}, "rate": [1.2, 0.6, 70.0],
+		"events": [[10.0, 12.0, "cluster", "snake", 3]]},
+	{"name": "Coils", "map": [40, 26], "rank": "time", "stars": [85, 115, 140],
+		"spawn": {"snake": 4, "duck": 2}, "rate": [1.1, 0.55, 70.0],
+		"events": [[15.0, 15.0, "ring", "duck", 8]],
+		"hint": "The Serpent King is one long snake: shoot its body away"},
 	{"name": "Serpent King", "map": [40, 26], "time": 100, "goal": "survive",
 		"spawn": {"grunt": 2, "duck": 2}, "rate": [3.0, 2.2, 60.0],
 		"events": [[1.5, 0, "boss", "serpent", 2]], "rank": "boss", "stars": [0, 100, 60]},
@@ -144,6 +175,14 @@ const LEVELS := [
 	{"name": "Saucer Storm", "map": [48, 28], "time": 85, "goal": "survive",
 		"spawn": {"grunt": 3, "neutron": 2}, "rate": [1.3, 0.7, 60.0],
 		"events": [[4.0, 10.0, "nufo", "", 9], [30.0, 25.0, "ufo", "", 1]], "rank": "score", "stars": [240000, 810000, 2000000]},
+	{"name": "Web Spinners", "map": [44, 28], "rank": "score", "stars": [140000, 460000, 1150000],
+		"spawn": {"layer": 3, "grunt": 3}, "rate": [1.1, 0.55, 70.0]},
+	{"name": "Bone Stampede", "map": [44, 26], "rank": "time", "stars": [85, 115, 140],
+		"spawn": {"repulsor": 3, "grunt": 2, "layer": 1}, "rate": [1.3, 0.7, 70.0]},
+	{"name": "Red Sands", "map": [44, 28], "rank": "score", "stars": [180000, 600000, 1500000],
+		"spawn": {"layer": 2, "repulsor": 2, "wanderer": 3}, "rate": [1.0, 0.5, 70.0],
+		"events": [[10.0, 14.0, "cluster", "layer", 3]],
+		"hint": "The Bone Scorpion sends spiders and marks its strikes in red: keep moving"},
 	{"name": "Bone Scorpion", "map": [44, 28], "time": 100, "goal": "survive",
 		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [3.0, 2.0, 60.0],
 		"events": [[1.5, 0, "boss", "scorpion", 3]], "rank": "boss", "stars": [0, 100, 60],
@@ -162,6 +201,16 @@ const LEVELS := [
 	{"name": "Proton Storm", "map": [44, 28], "time": 90, "goal": "survive",
 		"spawn": {"spinner": 3, "grunt": 3, "weaver": 2}, "rate": [1.0, 0.5, 60.0],
 		"events": [[5.0, 12.0, "spawn", "well", 2], [15.0, 15.0, "horde", "proton", 8]], "rank": "time", "stars": [90, 120, 150]},
+	{"name": "Stone Garden", "map": [44, 28], "rank": "time", "stars": [85, 115, 140], "walls": "ring",
+		"spawn": {"grunt": 4, "wanderer": 2}, "rate": [1.1, 0.6, 70.0],
+		"events": [[5.0, 8.0, "line", "", 5]],
+		"hint": "Shots can't pass the walls: duck behind them"},
+	{"name": "Eyes Everywhere", "map": [44, 28], "rank": "score", "stars": [250000, 830000, 2100000],
+		"spawn": {"grunt": 6, "weaver": 1}, "rate": [0.9, 0.45, 70.0],
+		"events": [[5.0, 10.0, "horde", "grunt", 10]]},
+	{"name": "Line of Sight", "map": [44, 28], "rank": "score", "stars": [300000, 1000000, 2500000], "walls": "ring",
+		"spawn": {"grunt": 3, "neutron": 2}, "rate": [1.0, 0.5, 70.0], "waves": [6.0, 3.0],
+		"hint": "The Watcher's beam stops at walls and tombstones: practise hiding"},
 	{"name": "The Watcher", "map": [44, 28], "time": 110, "goal": "survive",
 		"spawn": {"grunt": 2, "weaver": 1}, "rate": [3.0, 2.0, 60.0],
 		"events": [[1.5, 0, "boss", "watcher", 4]], "rank": "boss", "stars": [0, 110, 65],
@@ -179,6 +228,15 @@ const LEVELS := [
 	{"name": "Seal Storm", "map": [48, 30], "time": 95, "goal": "survive",
 		"spawn": "ramp", "ramp_speed": 1.5, "rate": [1.1, 0.5, 80.0], "gates": [2.0, 7],
 		"events": [[10.0, 12.0, "golden", "", 1]], "rank": "score", "stars": [1500000, 5100000, 13000000]},
+	{"name": "Four Corners", "map": [48, 30], "rank": "score", "stars": [400000, 1300000, 3300000],
+		"spawn": {"grunt": 3, "weaver": 2}, "rate": [1.1, 0.5, 80.0],
+		"events": [[3.0, 8.0, "cluster", "spinner", 4], [6.0, 8.0, "cluster", "grunt", 6]]},
+	{"name": "Crystal Seals", "map": [48, 30], "rank": "time", "stars": [95, 125, 160],
+		"spawn": {"grunt": 3, "spinner": 2, "weaver": 2}, "rate": [1.0, 0.45, 80.0], "gates": [2.0, 7],
+		"events": [[8.0, 10.0, "golden", "", 1]]},
+	{"name": "Siege", "map": [48, 30], "rank": "score", "stars": [500000, 1700000, 4200000],
+		"spawn": {"repulsor": 2, "neutron": 2, "grunt": 3}, "rate": [1.0, 0.45, 80.0], "waves": [7.0, 3.5],
+		"hint": "The Warden's shield drops when its four corner crystals break"},
 	{"name": "The Warden", "map": [48, 30], "time": 120, "goal": "survive",
 		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [3.0, 2.2, 60.0],
 		"events": [[1.5, 0, "boss", "warden", 5]], "rank": "boss", "stars": [0, 120, 70],
@@ -189,17 +247,52 @@ const LEVELS := [
 	{"name": "Silent Running", "map": [44, 28], "time": 70, "goal": "survive", "gun": false, "bombs": 0, "lives": 3,
 		"spawn": {}, "rate": [99.0, 99.0, 1.0], "gates": [1.2, 9],
 		"events": [[1.5, 2.0, "cluster", "grunt", 6], [20.0, 10.0, "horde", "grunt", 8]], "rank": "score", "stars": [10000, 35000, 90000]},
+	{"name": "Grave Dance", "map": [48, 30], "rank": "score", "stars": [600000, 2000000, 5000000], "lives": 2,
+		"spawn": {"weaver": 3, "duck": 2, "wanderer": 3}, "rate": [0.9, 0.45, 70.0],
+		"events": [[8.0, 12.0, "ring", "wanderer", 12]]},
+	{"name": "Hell Fire", "map": [48, 26], "rank": "time", "stars": [90, 120, 150], "lives": 2,
+		"spawn": {"grunt": 3}, "rate": [2.0, 1.2, 60.0], "waves": [4.5, 2.0]},
+	{"name": "Phantom Hour", "map": [48, 30], "rank": "score", "stars": [700000, 2300000, 5800000], "lives": 2,
+		"spawn": {"grunt": 3, "neutron": 2}, "rate": [1.0, 0.5, 70.0],
+		"events": [[3.0, 8.0, "nufo", "", 10], [25.0, 20.0, "ufo", "", 1]]},
+	{"name": "Iron Rain", "map": [48, 30], "rank": "time", "stars": [95, 125, 160], "lives": 2,
+		"spawn": {"grunt": 2, "spinner": 2}, "rate": [1.2, 0.6, 70.0],
+		"events": [[3.0, 3.0, "line", "", 6], [15.0, 10.0, "wall", "4", 0]]},
+	{"name": "Ricochet", "map": [44, 28], "rank": "score", "stars": [800000, 2600000, 6500000], "lives": 2,
+		"spawn": {"neutron": 3, "grunt": 3, "spinner": 1}, "rate": [1.0, 0.5, 70.0],
+		"events": [[10.0, 12.0, "ring", "neutron", 8]]},
+	{"name": "Heavy Metal", "map": [52, 32], "rank": "score", "stars": [2200000, 7300000, 18000000], "lives": 2,
+		"spawn": "ramp", "ramp_speed": 2.5, "rate": [0.9, 0.4, 80.0],
+		"hint": "The Titan's guns go first, then its core: watch it charge"},
 	{"name": "Titan", "map": [44, 28], "time": 110, "goal": "survive", "lives": 3,
 		"spawn": {"grunt": 2, "weaver": 1}, "rate": [3.0, 2.0, 60.0],
 		"events": [[1.5, 0, "boss", "titan", 6]], "rank": "boss", "stars": [0, 110, 65]},
+	# --- World 7: The Abyss ---
 	{"name": "Hunters", "map": [48, 30], "time": 90, "goal": "survive", "lives": 2,
 		"spawn": {"weaver": 3, "repulsor": 2, "spinner": 3, "grunt": 2}, "rate": [1.0, 0.55, 70.0], "rank": "time", "stars": [90, 120, 150]},
-	{"name": "Gravity Lord", "map": [44, 28], "time": 110, "goal": "survive", "lives": 3,
-		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [3.0, 2.0, 60.0],
-		"events": [[1.5, 0, "boss", "lord", 7]], "rank": "boss", "stars": [0, 110, 65]},
+	{"name": "Shadow Pack", "map": [48, 30], "rank": "score", "stars": [800000, 2600000, 6500000], "lives": 2,
+		"spawn": {"weaver": 3, "snake": 2, "grunt": 3}, "rate": [0.95, 0.45, 70.0]},
+	{"name": "Tight Spot", "map": [20, 12], "rank": "time", "stars": [80, 105, 135], "lives": 2,
+		"spawn": {"grunt": 4, "spinner": 2, "weaver": 2, "neutron": 1}, "rate": [0.9, 0.4, 60.0]},
+	{"name": "Peace in Pieces", "map": [44, 28], "rank": "score", "stars": [12000, 40000, 100000], "gun": false, "bombs": 0,
+		"spawn": {}, "rate": [99.0, 99.0, 1.0], "gates": [1.1, 10],
+		"events": [[1.5, 1.8, "cluster", "grunt", 7], [15.0, 9.0, "horde", "grunt", 9]]},
+	{"name": "Sanctum", "map": [44, 28], "rank": "time", "stars": [100, 135, 165], "king": true, "bombs": 0, "lives": 2,
+		"spawn": {"grunt": 3, "repulsor": 2, "weaver": 2}, "rate": [1.0, 0.45, 80.0]},
 	{"name": "Black Hole Sun", "map": [48, 30], "time": 90, "goal": "survive", "lives": 2,
 		"spawn": {"grunt": 3, "spinner": 2, "wanderer": 2}, "rate": [0.9, 0.45, 70.0],
 		"events": [[3.0, 9.0, "spawn", "well", 3], [12.0, 12.0, "horde", "proton", 10]], "rank": "time", "stars": [90, 120, 150]},
+	{"name": "Gravity Well", "map": [48, 30], "rank": "score", "stars": [900000, 3000000, 7500000], "lives": 2,
+		"spawn": {"grunt": 3, "wanderer": 3}, "rate": [1.0, 0.5, 70.0],
+		"events": [[2.0, 7.0, "spawn", "well", 3]]},
+	{"name": "Event Storm", "map": [48, 30], "rank": "time", "stars": [95, 125, 160], "lives": 2,
+		"spawn": {"spinner": 2, "grunt": 3}, "rate": [0.9, 0.45, 70.0],
+		"events": [[2.0, 6.0, "spawn", "well", 2], [10.0, 10.0, "horde", "proton", 12]],
+		"hint": "The Gravity Lord pulls you in: fight the pull, never fly with it"},
+	{"name": "Gravity Lord", "map": [44, 28], "time": 110, "goal": "survive", "lives": 3,
+		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [3.0, 2.0, 60.0],
+		"events": [[1.5, 0, "boss", "lord", 7]], "rank": "boss", "stars": [0, 110, 65]},
+	# --- World 8: Crimson Throne ---
 	{"name": "Minefield II", "map": [52, 30], "time": 100, "goal": "survive", "lives": 2,
 		"spawn": {"layer": 3, "grunt": 3, "spinner": 1}, "rate": [0.9, 0.45, 70.0],
 		"events": [[5.0, 8.0, "nufo", "", 10]], "rank": "score", "stars": [930000, 3100000, 7800000]},
@@ -208,6 +301,21 @@ const LEVELS := [
 	{"name": "Golden Gauntlet", "map": [52, 32], "time": 100, "goal": "survive", "lives": 2,
 		"spawn": "ramp", "ramp_speed": 2.5, "rate": [0.9, 0.4, 80.0], "gates": [3.0, 5],
 		"events": [[4.0, 5.0, "golden", "", 1]], "rank": "score", "stars": [2200000, 7400000, 19000000]},
+	{"name": "Last Stand", "map": [52, 32], "rank": "time", "stars": [100, 135, 165], "lives": 2,
+		"spawn": "ramp", "ramp_speed": 2.8, "rate": [0.85, 0.35, 80.0]},
+	{"name": "Specters", "map": [48, 30], "rank": "score", "stars": [1000000, 3300000, 8300000], "lives": 2,
+		"spawn": {"grunt": 3, "weaver": 2}, "rate": [1.0, 0.5, 70.0],
+		"events": [[3.0, 6.0, "nufo", "", 12]]},
+	{"name": "Ring of Stone", "map": [52, 32], "rank": "time", "stars": [100, 135, 165], "lives": 3, "walls": "ring",
+		"spawn": {"grunt": 4}, "rate": [1.0, 0.5, 70.0],
+		"events": [[6.0, 8.0, "cluster", "grunt", 5]]},
+	{"name": "Corner Crystals", "map": [52, 32], "rank": "score", "stars": [900000, 3000000, 7500000], "lives": 3, "walls": "ring",
+		"spawn": {"grunt": 3, "weaver": 2}, "rate": [1.0, 0.5, 70.0], "gates": [2.5, 6],
+		"events": [[4.0, 7.0, "cluster", "grunt", 5]]},
+	{"name": "Eye of the Storm", "map": [52, 32], "rank": "time", "stars": [110, 145, 180], "lives": 3, "walls": "ring",
+		"spawn": {"grunt": 4, "neutron": 1}, "rate": [0.9, 0.45, 70.0],
+		"events": [[5.0, 6.0, "cluster", "grunt", 5], [10.0, 5.0, "line", "", 5]],
+		"hint": "Next: two bosses at once. Use the walls"},
 	# Nerfed (owner, 2026-12-18: "super hard"): both bosses tier 8 -> 6, the Warden
 	# joins at 40 s (was 25 s), 4 lives (was 3), stars 20% lower (fewer minions, fewer
 	# points). Before: "lives": 3, events [1.5 watcher 8] [25.0 warden 8], stars [600000, 2500000].
@@ -245,6 +353,34 @@ static func level(id: int) -> Dictionary:
 			l.time = 0
 	return l
 
+## Cursed (owner 2026-12-19: "the same as campaign but harder"): the same level with the
+## swarm coming a quarter faster, timed events sooner, every boss a tier up (cap 8) and a
+## quarter tougher, one life less (never under 1) and extra bombs / lives later. Stars by the
+## same marks, counted apart. Was: the same rules, only without your familiar.
+static func cursed(r: Dictionary) -> Dictionary:
+	var c := r.duplicate(true)
+	var rate: Array = c.rate
+	if float(rate[0]) < 90.0:
+		c.rate = [float(rate[0]) * 0.75, float(rate[1]) * 0.75, rate[2]]
+	var evs: Array = []
+	for ev in c.events:
+		var e: Array = (ev as Array).duplicate()
+		if str(e[2]) == "boss":
+			e[4] = mini(8, int(e[4]) + 1)
+		elif float(e[1]) > 0.0:
+			e[1] = float(e[1]) * 0.8
+		evs.append(e)
+	c.events = evs
+	var mods: Dictionary = (c.get("boss_mods", {}) as Dictionary).duplicate()
+	mods["hp"] = float(mods.get("hp", 1.0)) * 1.25
+	c.boss_mods = mods
+	if int(c.lives) > 0:
+		c.lives = maxi(1, int(c.lives) - 1)
+	c.bomb_every = int(int(c.bomb_every) * 1.3)
+	c.life_every = int(int(c.life_every) * 1.3)
+	c.cursed = true
+	return c
+
 ## "time", "score" or "boss": how level `id` is starred (header, "rank").
 static func rank_of(id: int) -> String:
 	return str((LEVELS[id - 1] as Dictionary).get("rank", "time"))
@@ -266,20 +402,19 @@ static func _defaults(r: Dictionary, grid: Color) -> Dictionary:
 		r.map = [int(round(float(m[0]) * MAP_SCALE)), int(round(float(m[1]) * MAP_SCALE))]
 	return r
 
-## 0-based world index of a level.
+## 0-based world index of a level: a world ends with its boss level.
 static func world_of(id: int) -> int:
-	if id >= ULTIMATE_FIRST:
-		return 5
-	return (id - 1) / LEVELS_PER_WORLD
+	var w := 0
+	for i in range(1, id):
+		if is_boss(i):
+			w += 1
+	return mini(w, WORLDS.size() - 1)
 
 static func world_levels(w: int) -> Array:
 	var out: Array = []
-	if w == 5:
-		for id in range(ULTIMATE_FIRST, count() + 1):
+	for id in range(1, count() + 1):
+		if world_of(id) == w:
 			out.append(id)
-	else:
-		for i in LEVELS_PER_WORLD:
-			out.append(w * LEVELS_PER_WORLD + i + 1)
 	return out
 
 ## The bosses a level brings, as [[kind, tier]...] (empty: no boss).

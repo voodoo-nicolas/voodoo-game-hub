@@ -896,9 +896,9 @@ static func in_zone(p: Vector2, zones: Array) -> int:
 ## Ages geoms, pulls nearby ones toward the ship, and returns the total value
 ## picked up this frame (each plain geom is worth +1 multiplier, big ones +10).
 ## Geoms older than CRYSTAL_LIFE vanish.
-static func update_crystals(crystals: Array, player_pos: Vector2, delta: float) -> int:
+static func update_crystals(crystals: Array, player_pos: Vector2, delta: float, magnet_k: float = 1.0) -> int:
 	var picked := 0
-	var magnet := CRYSTAL_MAGNET * U
+	var magnet := CRYSTAL_MAGNET * U * magnet_k  # magnet_k: the ship's Soul magnet upgrade
 	for i in range(crystals.size() - 1, -1, -1):
 		var c: Dictionary = crystals[i]
 		c.age += delta

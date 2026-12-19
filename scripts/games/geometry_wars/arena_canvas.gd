@@ -293,6 +293,19 @@ func _draw() -> void:
 		else:
 			_draw_familiar(d, t, u)
 		_draw_familiar_health(d, u)
+	# Ship upgrades: sentry towers (a gold turret, spinning, fading at the end) and the flare.
+	for s in game.sentries:
+		var fade: float = clampf(float(s.life), 0.0, 1.0)
+		var sc := Color(1.0, 0.82, 0.35, fade)
+		_ring(s.pos, 0.55 * u, sc, 2.0, 16)
+		_neon(_poly(s.pos, 0.32 * u, 4, t * 2.0), sc, true, 1.6)
+		_disc(s.pos, 0.14 * u, Color(1.0, 0.95, 0.8, fade))
+	if not game.flare.is_empty():
+		var fp: Vector2 = game.flare.pos
+		var fk := 0.7 + 0.3 * sin(t * 40.0)
+		_disc(fp, 0.9 * u * fk, Color(1.0, 0.6, 0.25, 0.25))
+		_disc(fp, 0.35 * u, Color(1.0, 0.85, 0.5, 0.95))
+		_disc(fp, 0.16 * u, Color(1, 1, 1))
 	for ray in game.rays:
 		var k: float = float(ray.age) / 0.25
 		_seg(ray.from, ray.to, Color(0.4, 1.0, 1.0, (1.0 - k) * 0.3), 8.0)

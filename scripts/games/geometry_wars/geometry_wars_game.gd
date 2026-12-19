@@ -6,7 +6,7 @@ const IntroFilm = preload("res://scripts/games/geometry_wars/intro_film.gd")
 ## geometry_wars_help.gd TITLE + manifest.json): a dual-stick neon voodoo
 ## shooter. Your ship is a horned skull firing a storm of pins. The classic
 ## modes (Endless, Time Attack, Unarmed, Sanctuary, Stampede, Coffin, Boss
-## Rush) and the Campaign (40 levels in 6 worlds, bosses, familiars, Cursed
+## Rush) and the Campaign (72 levels in 8 worlds since 2026-12-19, was 40 in 6, bosses, familiars, Cursed
 ## runs) all run on one rule set per game (geometry_wars_levels.gd).
 ##
 ## Files: _core (enemies, bullets, collisions), _bosses, _drones, _levels
@@ -25,6 +25,7 @@ const Core = preload("res://scripts/games/geometry_wars/geometry_wars_core.gd")
 const Bosses = preload("res://scripts/games/geometry_wars/geometry_wars_bosses.gd")
 const Drones = preload("res://scripts/games/geometry_wars/geometry_wars_drones.gd")
 const Ship = preload("res://scripts/games/geometry_wars/geometry_wars_ship.gd")
+const ShipUp = preload("res://scripts/games/geometry_wars/geometry_wars_ship_up.gd")
 const Levels = preload("res://scripts/games/geometry_wars/geometry_wars_levels.gd")
 const Sounds = preload("res://scripts/games/geometry_wars/geometry_wars_sounds.gd")
 const Campaign = preload("res://scripts/games/geometry_wars/geometry_wars_campaign.gd")
@@ -214,6 +215,13 @@ var zones: Array = []
 var king_zone: int = -1
 var bosses: Array = []
 var drones: Array = []
+## Ship upgrades (geometry_wars_ship_up.gd): the levels this run flies with ({} outside the
+## campaign), the sentry towers out [{pos, life, fire_t}], the flare {pos, life} ({} = none).
+var ship_up: Dictionary = {}
+var sentries: Array = []
+var sentry_t := 0.0
+var flare: Dictionary = {}
+var flare_t := 0.0
 var rays: Array = []
 var popups: Array = []
 var shockwave_t: float = -1.0  # seconds since the last bomb, -1 = none
@@ -466,7 +474,7 @@ func _process(delta: float) -> void:
 		var pull := Core.well_pull(enemies, player_pos)
 		for b in bosses:
 			pull += Bosses.pull(b, player_pos)
-		player_pos += move_dir * Core.PLAYER_TOP_SPEED * u * delta + pull * delta
+		player_pos += move_dir * Core.PLAYER_TOP_SPEED * ShipUp.speed_k(ship_up) * u * delta + pull * delta
 		player_pos = player_pos.clamp(Vector2.ZERO, arena_size)
 		if not blocks.is_empty():
 			player_pos = _out_of_blocks(player_pos, PLAYER_RADIUS * u)
@@ -497,7 +505,7 @@ func _process(delta: float) -> void:
 	if firing:
 		if fire_cooldown_timer <= 0.0:
 			_fire_burst(aim_dir)
-			fire_cooldown_timer += FIRE_INTERVAL
+			fire_cooldown_timer += FIRE_INTERVAL * ShipUp.fire_k(ship_up)
 	elif fire_cooldown_timer < 0.0:
 		fire_cooldown_timer = 0.0
 
@@ -506,7 +514,9 @@ func _process(delta: float) -> void:
 		_spawn_step(delta)
 
 	# --- enemies ---
-	for ev in Core.update_enemies(enemies, player_pos, arena_size, delta, bullets, crystals):
+	# a burning flare draws every chaser to it instead of you (ship upgrade)
+	var lure: Vector2 = flare.pos if not flare.is_empty() else player_pos
+	for ev in Core.update_enemies(enemies, lure, arena_size, delta, bullets, crystals):
 		_on_event(ev)
 	if not walls.is_empty():
 		for e in enemies:
@@ -547,6 +557,10 @@ func _process(delta: float) -> void:
 			for ev in Drones.update(d, ctx, delta):
 				_on_drone_event(ev)
 
+	# --- ship upgrades: sentry towers and flares ---
+	if not ship_up.is_empty():
+		_update_ship_kit(delta)
+
 	# --- hits ---
 	for k in Core.resolve_bullet_hits(bullets, enemies, BULLET_RADIUS * u):
 		_on_kill(k)
@@ -561,7 +575,7 @@ func _process(delta: float) -> void:
 	else:
 		Core.update_mines(mines, Vector2(-9999, -9999), 0.0, delta)
 
-	var picked: int = Core.update_crystals(crystals, player_pos, delta) if respawn_t <= 0.0 else 0
+	var picked: int = Core.update_crystals(crystals, player_pos, delta, ShipUp.magnet_k(ship_up)) if respawn_t <= 0.0 else 0
 	if picked > 0:
 		_add_geoms(picked)
 	geom_chain_t -= delta
@@ -956,6 +970,68 @@ func _check_bosses_dead() -> void:
 			for j in (rules.events as Array).size():
 				if str(rules.events[j][2]) == "boss" and float(ev_next[j]) != INF:
 					ev_next[j] = minf(float(ev_next[j]), elapsed_seconds + 3.0)
+
+## Sentry towers drop where you are on a timer and zap the nearest enemy in reach; a flare
+## pops out behind you when an enemy gets close and burns for a while (ShipUp header).
+func _update_ship_kit(delta: float) -> void:
+	var u: float = Core.U
+	var sl := ShipUp.lv(ship_up, "sentry")
+	if sl > 0 and respawn_t <= 0.0:
+		sentry_t -= delta
+		if sentry_t <= 0.0:
+			sentry_t = float(ShipUp.SENTRY_EVERY[sl])
+			sentries.append({"pos": player_pos, "life": float(ShipUp.SENTRY_LIFE[sl]), "fire_t": 0.3})
+			_sfx("zone_on", -8.0, 1.5, 200)
+	for i in range(sentries.size() - 1, -1, -1):
+		var s: Dictionary = sentries[i]
+		s.life = float(s.life) - delta
+		if float(s.life) <= 0.0:
+			_spark_burst(s.pos, ShipUp.COLOR, 10, 0.6)
+			sentries.remove_at(i)
+			continue
+		s.fire_t = float(s.fire_t) - delta
+		if float(s.fire_t) > 0.0:
+			continue
+		var best := ShipUp.SENTRY_RANGE * u
+		var target := Vector2.INF
+		for e in enemies:
+			if float(e.warm) > 0.0 or e.type in Core.GATES:
+				continue
+			var d: float = (e.pos as Vector2).distance_to(s.pos)
+			if d < best:
+				best = d
+				target = e.pos
+		for b in bosses:
+			var d: float = (b.pos as Vector2).distance_to(s.pos)
+			if d < best:
+				best = d
+				target = b.pos
+		if target != Vector2.INF:
+			s.fire_t = ShipUp.SENTRY_FIRE
+			var dir: Vector2 = (target - (s.pos as Vector2)).normalized()
+			bullets.append({"pos": (s.pos as Vector2) + dir * 0.5 * u, "vel": dir * MID_BULLET_SPEED * u, "life": MID_BULLET_LIFE})
+	var fl := ShipUp.lv(ship_up, "flare")
+	if fl > 0:
+		if not flare.is_empty():
+			flare.life = float(flare.life) - delta
+			flare.pos = (flare.pos as Vector2) + (flare.vel as Vector2) * delta
+			flare.vel = (flare.vel as Vector2) * maxf(0.0, 1.0 - 2.0 * delta)
+			flare.pos = (flare.pos as Vector2).clamp(Vector2.ZERO, arena_size)
+			if float(flare.life) <= 0.0:
+				_spark_burst(flare.pos, ShipUp.COLOR, 16, 0.8)
+				flare = {}
+		elif respawn_t <= 0.0:
+			flare_t -= delta
+			if flare_t <= 0.0:
+				var near := ShipUp.FLARE_TRIGGER * u
+				for e in enemies:
+					if float(e.warm) <= 0.0 and not (e.type in Core.GATES) and (e.pos as Vector2).distance_to(player_pos) < near:
+						var back := -ship_dir if ship_dir.length() > 0.1 else Vector2.LEFT
+						flare = {"pos": player_pos, "vel": back * 9.0 * u, "life": ShipUp.FLARE_LIFE}
+						flare_t = float(ShipUp.FLARE_EVERY[fl])
+						_spark_burst(player_pos, ShipUp.COLOR, 12, 0.7)
+						_sfx("zone_on", -6.0, 0.8, 200)
+						break
 
 func _on_drone_event(ev: Dictionary) -> void:
 	match ev.kind:
@@ -1780,7 +1856,7 @@ func _show_result() -> void:
 	if rules.campaign:
 		var data2 := Campaign.load_progress()
 		if won and level_id < Levels.count() and Campaign.is_open(data2, level_id + 1, hardcore):
-			row.add_child(_result_button("Next ▶", HomeKit.LIME, _start_level.bind(level_id + 1, hardcore, "" if hardcore else Campaign.chosen_drone(data2))))
+			row.add_child(_result_button("Next ▶", HomeKit.LIME, _start_level.bind(level_id + 1, hardcore, Campaign.chosen_drone(data2))))
 		row.add_child(_result_button("Retry", HomeKit.CYAN, _restart_current))
 		row.add_child(_result_button("🗺 Levels", HomeKit.GOLD, _open_campaign.bind(hardcore)))
 	else:
@@ -2379,8 +2455,10 @@ func _start_level(id: int, hard: bool, drone: String) -> void:
 	mode = "campaign"
 	level_id = id
 	hardcore = hard
-	drone_kind = "" if hard else drone
+	drone_kind = drone  # Cursed takes your familiar too (2026-12-19; was "" if hard)
 	rules = Levels.level(id)
+	if hard:
+		rules = Levels.cursed(rules)
 	_begin()
 	var hint := str(rules.hint)
 	_show_banner("%s %d · %s\n%s" % [tr("Level"), id, tr(str(rules.name)), Levels.goal_text(rules)] + ("\n" + tr(hint) if hint != "" else ""),
@@ -2460,6 +2538,11 @@ func _begin(fresh: bool = true) -> void:
 	beams = []
 	blast_depth = 0
 	drones = []
+	ship_up = Campaign.ship_up(Campaign.load_progress()) if bool(rules.get("campaign", false)) else {}
+	sentries = []
+	sentry_t = float(ShipUp.SENTRY_EVERY[ShipUp.lv(ship_up, "sentry")]) * 0.5
+	flare = {}
+	flare_t = 3.0
 	if drone_kind != "":
 		var up: Dictionary = Campaign.fam_of(Campaign.load_progress(), drone_kind).up
 		drones.append(Drones.make(drone_kind, player_pos, up))
@@ -2537,7 +2620,7 @@ func _save_game() -> void:
 		"gate_t": gate_t, "wave_t": wave_t, "next_id": next_entity_id,
 		"cleared": cleared, "run": run, "blocks": blocks, "deaths": deaths,
 	}
-	SaveUtil.write(SAVE_PATH, {"v": SAVE_VERSION, "mode": mode, "level": level_id, "score": score, "blob": var_to_str(state)})
+	SaveUtil.write(SAVE_PATH, {"v": SAVE_VERSION, "camp": Levels.count(), "mode": mode, "level": level_id, "score": score, "blob": var_to_str(state)})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -2545,7 +2628,10 @@ func _resume_text() -> String:
 		return ""
 	var what := ""
 	if str(d.get("mode", "")) == "campaign":
-		what = tr("Level %d") % int(d.get("level", 1))
+		var lid := int(d.get("level", 1))
+		if int(d.get("camp", 40)) == 40:
+			lid = int(Levels.OLD_TO_NEW.get(lid, lid))
+		what = tr("Level %d") % lid
 	elif Levels.CLASSIC.has(str(d.get("mode", ""))):
 		what = tr(str(Levels.CLASSIC[str(d.mode)].title))
 	return (what + " · " if what != "" else "") + tr("Score: %s") % _num(int(d.get("score", 0)))
@@ -2566,9 +2652,13 @@ func _load_saved_game() -> bool:
 	hardcore = bool(s.hardcore)
 	drone_kind = str(s.drone)
 	if mode == "campaign":
+		if int(d.get("camp", 40)) == 40:
+			level_id = int(Levels.OLD_TO_NEW.get(level_id, 0))  # a run saved in the 40-level campaign
 		if level_id < 1 or level_id > Levels.count():
 			return false
 		rules = Levels.level(level_id)
+		if hardcore:
+			rules = Levels.cursed(rules)
 	elif Levels.CLASSIC.has(mode):
 		rules = Levels.classic(mode)
 	else:

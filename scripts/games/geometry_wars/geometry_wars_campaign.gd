@@ -10,7 +10,8 @@ extends Control
 ##   {stars: {"<id>": 0..3}, hard: {...}, best: {"<id>": score}, hbest: {...},
 ##    beaten: {"<id>": true} (boss levels whose boss was beaten, not just
 ##    outlasted), drone: "attack" or "" (none), fam: {"<kind>": {xp: points
-##    earned with it, up: {"armor": 0..5, ...}}}}
+##    earned with it, up: {"armor": 0..5, ...}}}, ship: {xp, up: {"speed": 0..5, ...}},
+##    v: 2 (the 72-level campaign; files without it are moved over by _to_72)}
 ## (Saves from the shop days also hold "points" and "owned"; nothing reads
 ## them now.)
 ## A level opens once the one before it has a star (Ultimate: once level 30
@@ -28,6 +29,7 @@ const Levels = preload("res://scripts/games/geometry_wars/geometry_wars_levels.g
 const Drones = preload("res://scripts/games/geometry_wars/geometry_wars_drones.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const FamiliarIcon = preload("res://scripts/games/geometry_wars/familiar_icon.gd")
+const ShipUp = preload("res://scripts/games/geometry_wars/geometry_wars_ship_up.gd")
 
 ## The map picture fades into the black sky at its edges (owner 2026-12-18:
 ## "black background, extend the stars and nebulas"; was the same picture
@@ -60,21 +62,44 @@ const PATH := "user://geometry_wars_campaign.json"
 ##   hole: [67, 263, 28], [496, 55, 18], [792, 104, 20], [1202, 215, 26], [1491, 351, 18], [1598, 558, 56],
 ##         [1194, 790, 30], [798, 811, 30], [371, 686, 42], [401, 407, 18], [172, 363, 56], [439, 239, 14],
 ##         [734, 252, 14], [1134, 356, 14], [1025, 618, 18], [885, 447, 100]
+## 2026-12-19 (72 levels): "track" is the old 40-level path's stars (ids track_first..); the path
+## runs along the orbits through them (ORBITS uses those old ids). "nodes" are the levels now:
+## [x, y, r, drawn, along] -- the bosses keep their big stars, the rest spread evenly along the
+## track between them (along = share of the track's length), each moved onto the brightest star
+## within ~20 px when the picture has one there (drawn 0), else a small star drawn on the map
+## (drawn 1). Computed offline from the pictures, not guessed: spread evenly first, then each
+## slid along its stretch of track to where it is farthest from every other star (the rings run
+## close together in places), then onto a real star within 14 px if that keeps it clear.
+## The Gravity Lord (63) left its old star (track 35), which sat right after the Titan's with no
+## room for the eight levels between them: it is on the brightest star halfway from the Titan to
+## the black hole, along the track.
 const MAPS := [
-	{"name": "☀ Solar Path", "image": "res://games/geometry_wars/map_sun.jpg", "size": Vector2(1547, 1017), "first": 1,
-		"nodes": [[35, 478, 16], [312, 213, 62], [831, 111, 22], [1121, 145, 30], [1340, 252, 30], [1444, 406, 38],
+	{"name": "☀ Solar Path", "image": "res://games/geometry_wars/map_sun.jpg", "size": Vector2(1547, 1017), "first": 1, "track_first": 1,
+		"nodes": [[35, 478, 16, 0, 0.0], [125, 328, 10, 1, 0.02203], [276, 223, 13, 0, 0.0442], [483, 150, 10, 1, 0.07211], [758, 111, 10, 1, 0.10661], [1040, 129, 10, 1, 0.14165],
+			[1237, 191, 10, 1, 0.16727], [1340, 251, 13, 0, 0.18455], [1444, 406, 38, 0, 0.20561], [1417, 620, 13, 0, 0.23565], [1240, 784, 10, 1, 0.26563], [1001, 861, 13, 0, 0.29609],
+			[752, 868, 10, 1, 0.32747], [508, 837, 10, 1, 0.3581], [299, 709, 10, 1, 0.39245], [231, 477, 10, 1, 0.42702], [406, 291, 10, 1, 0.45994], [632, 221, 26, 0, 0.48936],
+			[942, 210, 10, 1, 0.52799], [1126, 250, 10, 1, 0.55122], [1299, 529, 10, 1, 0.59934], [1124, 656, 10, 1, 0.62643], [924, 713, 13, 0, 0.65394], [687, 730, 10, 1, 0.68175],
+			[473, 688, 10, 1, 0.70899], [376, 443, 10, 1, 0.74713], [579, 310, 26, 0, 0.77746], [856, 263, 13, 0, 0.8107], [1018, 301, 10, 1, 0.83326], [1144, 381, 13, 0, 0.85009],
+			[1088, 502, 13, 0, 0.86759], [1001, 547, 10, 1, 0.88214], [574, 608, 10, 1, 0.93608], [467, 551, 10, 1, 0.95182], [528, 443, 10, 1, 0.96826], [770, 470, 125, 0, 1.0]],
+		"track": [[35, 478, 16], [312, 213, 62], [831, 111, 22], [1121, 145, 30], [1340, 252, 30], [1444, 406, 38],
 			[1204, 801, 66], [638, 860, 28], [294, 757, 22],
 			[332, 640, 26], [278, 383, 26], [632, 221, 26], [1303, 370, 22], [1230, 598, 30], [954, 708, 28], [517, 709, 26],
 			[349, 489, 34], [579, 310, 26], [871, 263, 30],
 			[1145, 382, 24], [1083, 503, 22], [486, 575, 16], [571, 417, 26],
 			[770, 470, 125]]},
-	{"name": "🕳 Black Hole", "image": "res://games/geometry_wars/map_blackhole.jpg", "size": Vector2(1672, 941), "first": 25,
-		"nodes": [[175, 95, 40], [496, 55, 18], [792, 104, 20], [1202, 215, 26], [1491, 351, 18], [1598, 558, 56],
+	{"name": "🕳 Black Hole", "image": "res://games/geometry_wars/map_blackhole.jpg", "size": Vector2(1672, 941), "first": 37, "track_first": 25,
+		"nodes": [[175, 95, 40, 0, 0.0], [358, 62, 10, 1, 0.03333], [496, 55, 13, 0, 0.06061], [662, 75, 10, 1, 0.08797], [924, 125, 10, 1, 0.1356], [1129, 184, 10, 1, 0.17374],
+			[1327, 261, 10, 1, 0.21191], [1496, 355, 13, 0, 0.2501], [1598, 558, 56, 0, 0.28828], [1480, 701, 10, 1, 0.32214], [1352, 757, 10, 1, 0.3472], [1200, 789, 13, 0, 0.37229],
+			[1077, 810, 10, 1, 0.39737], [938, 818, 10, 1, 0.42238], [798, 811, 13, 0, 0.44731], [661, 786, 10, 1, 0.47217], [528, 749, 10, 1, 0.497], [371, 686, 42, 0, 0.52725],
+			[247, 592, 10, 1, 0.55516], [173, 482, 10, 1, 0.57906], [163, 357, 10, 1, 0.60275], [66, 262, 13, 0, 0.62748], [239, 235, 10, 1, 0.65792], [366, 233, 10, 1, 0.68072],
+			[493, 236, 10, 1, 0.70355], [621, 240, 10, 1, 0.72639], [767, 211, 24, 1, 0.75149], [855, 274, 10, 1, 0.76882], [1074, 334, 10, 1, 0.80945], [1200, 380, 10, 1, 0.83334],
+			[1317, 437, 13, 0, 0.85721], [1421, 521, 10, 1, 0.88102], [1322, 621, 13, 0, 0.90991], [1224, 540, 10, 1, 0.93602], [1092, 493, 13, 0, 0.95973], [885, 447, 100, 0, 1.0]],
+		"track": [[175, 95, 40], [496, 55, 18], [792, 104, 20], [1202, 215, 26], [1491, 351, 18], [1598, 558, 56],
 			[1194, 790, 30], [798, 811, 30], [371, 686, 42], [172, 363, 56], [67, 263, 28],
 			[439, 239, 14], [734, 252, 14], [1134, 356, 14], [1305, 628, 20],
 			[885, 447, 100]]},
 ]
-## The rings the path follows: [levels on it, its ellipse [cx, cy, a, b, tilt] in picture pixels]
+## The rings the path follows (ids: the old 40-level ones, i.e. "track" stars): [levels on it, its ellipse [cx, cy, a, b, tilt] in picture pixels]
 ## (least-squares fits to the stars and points along the drawn ring). A step between two levels on
 ## one ring runs along it; a step to the next ring curves round the centre in "frame" (the outer
 ## ring), blending the two stars' distances. Every step starts and ends exactly on its stars.
@@ -119,7 +144,7 @@ var _t := 0.0
 static func load_progress() -> Dictionary:
 	var d = SaveUtil.read(PATH)
 	if not (d is Dictionary):
-		d = {}
+		d = {"v": 2}
 	for k in ["stars", "hard", "best", "hbest"]:
 		if not (d.get(k) is Dictionary):
 			d[k] = {}
@@ -134,7 +159,24 @@ static func load_progress() -> Dictionary:
 		d["drone"] = ""
 	if not (d.get("fam") is Dictionary):
 		d["fam"] = {}
+	if not (d.get("ship") is Dictionary):
+		d["ship"] = {"xp": 0, "up": {}}
+	if int(d.get("v", 1)) < 2:
+		_to_72(d)
 	return d
+
+## 2026-12-19: the campaign went from 40 levels to 72; old level ids move to their new ones
+## (Levels.OLD_TO_NEW), so every star, best score and beaten boss stays.
+static func _to_72(d: Dictionary) -> void:
+	for k in ["stars", "hard", "best", "hbest", "beaten"]:
+		var moved := {}
+		var src: Dictionary = d[k]
+		for key in src:
+			var oid := int(key)
+			if Levels.OLD_TO_NEW.has(oid):
+				moved[str(Levels.OLD_TO_NEW[oid])] = src[key]
+		d[k] = moved
+	d["v"] = 2
 
 static func save_progress(d: Dictionary) -> void:
 	SaveUtil.write(PATH, d)
@@ -160,9 +202,9 @@ static func is_open(d: Dictionary, id: int, hard: bool) -> bool:
 		return stars_of(d, id, false) > 0
 	if id == 1:
 		return true
-	if id == Levels.ULTIMATE_FIRST:
-		return stars_of(d, Levels.ULTIMATE_FIRST - 1, false) > 0
-	return stars_of(d, id - 1, false) > 0
+	# A level once starred stays open (old saves: the new levels in front of it may not be).
+	# Was also: the Underworld's first level opened by the level before it (same rule).
+	return stars_of(d, id - 1, false) > 0 or stars_of(d, id, false) > 0
 
 static func boss_beaten(d: Dictionary, id: int) -> bool:
 	return bool((d.beaten as Dictionary).get(str(id), false))
@@ -219,13 +261,47 @@ static func upgrade(d: Dictionary, kind: String, stat: String) -> bool:
 	save_progress(d)
 	return true
 
-## A campaign level's score, won or lost, goes to the familiar that flew it.
+## A campaign level's score, won or lost, goes to the familiar that flew it, and to the
+## ship once its upgrades are open.
 static func add_points(d: Dictionary, score: int, drone: String) -> void:
-	if drone == "":
+	if drone == "" and not ship_open(d):
 		return
-	var f := fam_of(d, drone)
-	f.xp = int(f.xp) + maxi(score, 0)
+	if drone != "":
+		var f := fam_of(d, drone)
+		f.xp = int(f.xp) + maxi(score, 0)
+	if ship_open(d):
+		ship_of(d).xp = int(ship_of(d).xp) + maxi(score, 0)
 	save_progress(d)
+
+## Ship upgrades open once every familiar has come (owner 2026-12-19).
+static func ship_open(d: Dictionary) -> bool:
+	return next_familiar(d) == ""
+
+static func ship_of(d: Dictionary) -> Dictionary:
+	if not (d.get("ship") is Dictionary):
+		d["ship"] = {"xp": 0, "up": {}}
+	var sh: Dictionary = d.ship
+	if not (sh.get("up") is Dictionary):
+		sh["up"] = {}
+	return sh
+
+## The upgrades a run uses: none until they open.
+static func ship_up(d: Dictionary) -> Dictionary:
+	return (ship_of(d).up as Dictionary).duplicate() if ship_open(d) else {}
+
+static func ship_cost(d: Dictionary, stat: String) -> int:
+	var lv := int(ship_of(d).up.get(stat, 0))
+	return -1 if lv >= ShipUp.MAX_LEVEL else int(ShipUp.COST[lv])
+
+static func ship_upgrade(d: Dictionary, stat: String) -> bool:
+	var cost := ship_cost(d, stat)
+	var sh := ship_of(d)
+	if cost < 0 or int(sh.xp) < cost:
+		return false
+	sh.xp = int(sh.xp) - cost
+	sh.up[stat] = int(sh.up.get(stat, 0)) + 1
+	save_progress(d)
+	return true
 
 static func drones_open(d: Dictionary) -> int:
 	return open_familiars(d).size()
@@ -352,9 +428,12 @@ func _ready() -> void:
 	_map_name.add_theme_constant_override("outline_size", 8)
 	_map_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_map.add_child(_map_name)
-	_map_name.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_map_name.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_map_name.position.y = 6
+	# bottom-left corner, clear of the stars and the ◀ arrow (2026-12-19: centred on top it
+	# covered a level's number; was PRESET_CENTER_TOP, growing both ways, y 6)
+	_map_name.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_map_name.offset_left = 16
+	_map_name.offset_top = -44
+	_map_name.offset_bottom = -10
 	# Bare arrows that drift sideways (owner 2026-12-18: no blue box, animate the arrow).
 	_prev_btn = _arrow_button("◀")
 	_next_btn = _arrow_button("▶")
@@ -507,10 +586,8 @@ func refresh() -> void:
 func _build_drones() -> void:
 	for c in _drones_row.get_children():
 		c.queue_free()
-	if hardcore:
-		var note := HomeKit.label(tr("💀 Cursed: no familiar, stars counted apart."), 22, HomeKit.PINK)
-		_drones_row.add_child(note)
-		return
+	# Cursed flies with your familiar too since 2026-12-19 (owner: "the same as campaign but
+	# harder"). Was: a note "💀 Cursed: no familiar, stars counted apart." and no familiars.
 	# Each familiar as a picture with its name underneath; tap one to pick it and
 	# see what it does, its points and upgrades (owner 2026-12-18: no blue boxes,
 	# no ⬆ Upgrade button, no emoji).
@@ -534,6 +611,14 @@ func _build_drones() -> void:
 			text = "🔒 %s  ★ %d / %d" % [_fam_name(nxt), total_stars(data, false), int(Drones.UNLOCK_STARS[nxt])]
 		var hint := HomeKit.label(text, 20, HomeKit.DIM)
 		_drones_row.add_child(hint)
+	elif ship_open(data):
+		# Every familiar is here: your own ship can be upgraded now.
+		var sh := FamiliarIcon.new()
+		sh.kind = "ship"
+		sh.title = tr("Ship")
+		sh.tooltip_text = tr("Upgrade your ship")
+		sh.pressed.connect(_show_ship)
+		_drones_row.add_child(sh)
 
 ## A familiar's name, translated, without the emoji its label starts with.
 func _fam_name(k: String) -> String:
@@ -591,7 +676,7 @@ func _draw_map() -> void:
 	# (Was a straight line from star to star, cutting across the rings.)
 	for i in range(1, nodes.size()):
 		if is_open(data, first + i, hardcore):
-			var pts := _orbit_path(_map_i, first + i - 1, nodes[i - 1], nodes[i])
+			var pts := _track_path(_map_i, nodes[i - 1], nodes[i])
 			for j in pts.size():
 				pts[j] = r.position + pts[j] * k
 			_map.draw_polyline(pts, Color(1, 0.95, 0.8, 0.45), 2.5, true)
@@ -602,6 +687,11 @@ func _draw_map() -> void:
 		var open := is_open(data, id, hardcore)
 		var stars := stars_of(data, id, hardcore)
 		var boss := Levels.is_boss(id)
+		if nodes[i].size() > 3 and int(nodes[i][3]) == 1:
+			# no star in the picture here: a small one drawn (a glow and a bright core)
+			var tw := 0.75 + 0.25 * sin(_t * 2.0 + i)
+			_map.draw_circle(p, rr * 0.9, Color(1.0, 0.85, 0.6, 0.18 * tw))
+			_map.draw_circle(p, rr * 0.45, Color(1.0, 0.95, 0.85, 0.9 * tw))
 		if not open:
 			_map.draw_circle(p, rr * 1.05, Color(0, 0, 0, 0.6))
 			_map.draw_arc(p, rr + 3.0, 0, TAU, 32, Color(0.6, 0.62, 0.7, 0.5), 1.5, true)
@@ -626,6 +716,51 @@ func _draw_map() -> void:
 			var sp := p + Vector2(-sw / 2.0, rr + 20.0)
 			_map.draw_string_outline(font, sp, st, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0, 0, 0, 0.9))
 			_map.draw_string(font, sp, st, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, HomeKit.GOLD)
+
+## The old path through every "track" star, along the orbits: [points, length at each point].
+static var _tracks := {}
+static func _track(map_i: int) -> Array:
+	if _tracks.has(map_i):
+		return _tracks[map_i]
+	var tr_nodes: Array = MAPS[map_i].track
+	var tf: int = MAPS[map_i].track_first
+	var pts := PackedVector2Array([Vector2(float(tr_nodes[0][0]), float(tr_nodes[0][1]))])
+	for i in range(1, tr_nodes.size()):
+		var step := _orbit_path(map_i, tf + i - 1, tr_nodes[i - 1], tr_nodes[i])
+		for j in range(1, step.size()):
+			pts.append(step[j])
+	var lens := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()):
+		lens.append(lens[i - 1] + pts[i].distance_to(pts[i - 1]))
+	_tracks[map_i] = [pts, lens]
+	return _tracks[map_i]
+
+## The step from star n0 to n1 (nodes), along the track between their "along" shares, bent to
+## start and end exactly on the two stars.
+static func _track_path(map_i: int, n0: Array, n1: Array) -> PackedVector2Array:
+	var t := _track(map_i)
+	var pts: PackedVector2Array = t[0]
+	var lens: PackedFloat32Array = t[1]
+	var total := lens[lens.size() - 1]
+	var s0 := float(n0[4]) * total
+	var s1 := float(n1[4]) * total
+	var out := PackedVector2Array()
+	for i in pts.size():
+		if lens[i] > s0 and lens[i] < s1:
+			out.append(pts[i])
+	var p0 := Vector2(float(n0[0]), float(n0[1]))
+	var p1 := Vector2(float(n1[0]), float(n1[1]))
+	out.insert(0, p0)
+	out.append(p1)
+	if out.size() > 2:
+		# pull the inner points by the stars' offsets from the track (they may sit a little off it)
+		var a := pts[clampi(lens.bsearch(s0), 0, pts.size() - 1)]
+		var b := pts[clampi(lens.bsearch(s1), 0, pts.size() - 1)]
+		var o0 := p0 - a
+		var o1 := p1 - b
+		for i in range(1, out.size() - 1):
+			out[i] += o0.lerp(o1, float(i) / (out.size() - 1))
+	return out
 
 ## The step from level `id` (star n0) to the next (n1), in picture pixels, along the orbits (ORBITS).
 static func _orbit_path(map_i: int, id: int, n0: Array, n1: Array) -> PackedVector2Array:
@@ -717,6 +852,8 @@ func _show_card(id: int) -> void:
 	for c in _card_box.get_children():
 		c.queue_free()
 	var r := Levels.level(id)
+	if hardcore:
+		r = Levels.cursed(r)  # the card shows Cursed's own lives
 	var wcol: Color = (r.grid as Color).lightened(0.35)
 	var world_name := tr(str(Levels.WORLDS[r.world].name))
 	_card_box.add_child(HomeKit.label("%s · %s" % [world_name, tr("Level %d") % id], 20, HomeKit.DIM, false, true))
@@ -727,7 +864,8 @@ func _show_card(id: int) -> void:
 	_card_box.add_child(HomeKit.label("🎯 " + Levels.goal_text(r), 26, HomeKit.WHITE, true, true))
 	var notes := Levels.rule_notes(r)
 	if hardcore:
-		notes = tr("💀 Cursed: no familiar") + (" · " + notes if notes != "" else "")
+		notes = tr("💀 Cursed: faster swarms, tougher bosses, one life less") + (" · " + notes if notes != "" else "")
+		# Was: tr("💀 Cursed: no familiar")
 	if notes != "":
 		_card_box.add_child(HomeKit.label(notes, 20, HomeKit.DIM, true, true))
 	# One kind of star per level: time, points or a fast kill (Levels "rank", owner 2026-12-18).
@@ -832,6 +970,46 @@ func _show_upgrades() -> void:
 	_card_buttons(null)
 	_card.visible = true
 
+## Your ship's upgrades (open once every familiar is here), paid from the points
+## scored since then.
+func _show_ship() -> void:
+	_clear_card()
+	var pic := Control.new()
+	pic.custom_minimum_size = Vector2(0, 84)  # smaller than a familiar's: five rows must fit 720 px
+	pic.draw.connect(_draw_ship_pic.bind(pic))
+	_card_box.add_child(pic)
+	_card_title(tr("Ship"))
+	# (no intro line: five upgrade rows must fit a 720 px screen; was "Upgrades for your own
+	# skull, in the Campaign and Cursed.")
+	var sh := ship_of(data)
+	_card_box.add_child(HomeKit.label(tr("Points to spend: %s") % _num(int(sh.xp)), 24, HomeKit.GOLD, false, true))
+	for st in ShipUp.STATS:
+		var lv := int(sh.up.get(st, 0))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		_card_box.add_child(row)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		col.add_child(HomeKit.label(tr(str(ShipUp.LABELS[st])) + "   " + "●".repeat(lv) + "○".repeat(ShipUp.MAX_LEVEL - lv), 24, HomeKit.WHITE))
+		col.add_child(HomeKit.label(tr(str(ShipUp.DESCS[st])), 18, HomeKit.DIM, true))
+		var cost := ship_cost(data, st)
+		# a bare "⬆ cost" next to the stat (STANDARDS §19f box budget)
+		var b := _bare_button(("⬆ " + _num(cost)) if cost >= 0 else tr("Max"), HomeKit.GO, 26)
+		b.custom_minimum_size.x = 150
+		b.disabled = cost < 0 or int(sh.xp) < cost
+		b.pressed.connect(_on_ship_upgrade.bind(st))
+		row.add_child(b)
+	_card_buttons(null)
+	_card.visible = true
+
+func _draw_ship_pic(pic: Control) -> void:
+	FamiliarIcon.draw_icon(pic, "ship", Vector2(pic.size.x / 2.0, 42), 38.0, _t)
+
+func _on_ship_upgrade(stat: String) -> void:
+	if ship_upgrade(data, stat):
+		_show_ship()
+
 func _on_upgrade(kind: String, stat: String) -> void:
 	if upgrade(data, kind, stat):
 		_show_upgrades()
@@ -839,7 +1017,7 @@ func _on_upgrade(kind: String, stat: String) -> void:
 func _on_play(id: int) -> void:
 	_card.visible = false
 	visible = false
-	play_level.emit(id, hardcore, "" if hardcore else chosen_drone(data))
+	play_level.emit(id, hardcore, chosen_drone(data))  # Cursed takes your familiar too (2026-12-19)
 
 static func _num(n: int) -> String:
 	var s := str(n)
