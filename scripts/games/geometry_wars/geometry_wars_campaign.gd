@@ -130,6 +130,8 @@ var _next_btn: Button
 var _pulse := 0.0
 var _card: Control
 var _card_box: VBoxContainer
+var _card_scroll: ScrollContainer
+var _card_foot: VBoxContainer
 var _tabs: Array = []
 var _mode_btn: Button
 var _pic: TextureRect
@@ -846,7 +848,39 @@ func _build_card() -> void:
 	center.add_child(panel)
 	_card_box = VBoxContainer.new()
 	_card_box.add_theme_constant_override("separation", 10)
-	panel.add_child(_card_box)
+	#panel.add_child(_card_box)
+	# [§19f re-audit 2026-12-19] at text size 1.4 the familiar and ship pop-ups ran off a landscape
+	# screen and Close was cut off: the card's body scrolls when it is taller than the screen and the
+	# Close / Play row stays pinned under it (_finish_card()).
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 10)
+	panel.add_child(outer)
+	_card_scroll = ScrollContainer.new()
+	_card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(_card_scroll)
+	_card_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_card_scroll.add_child(_card_box)
+	_card_foot = VBoxContainer.new()
+	outer.add_child(_card_foot)
+
+## Moves the card's last row (Close / Play) under the scrolling body and caps the body at the screen.
+func _finish_card() -> void:
+	for c in _card_foot.get_children():
+		c.queue_free()
+	var n := _card_box.get_child_count()
+	if n > 0:
+		var last := _card_box.get_child(n - 1)
+		if last is HBoxContainer:
+			_card_box.remove_child(last)
+			_card_foot.add_child(last)
+	_card.visible = true
+	_card_scroll.custom_minimum_size.y = 0.0
+	_fit_card.call_deferred()
+
+func _fit_card() -> void:
+	var room := get_viewport_rect().size.y - _card_foot.get_combined_minimum_size().y - 64.0   # 64: the panel frame + a little air
+	_card_scroll.custom_minimum_size.y = clampf(_card_box.get_combined_minimum_size().y, 60.0, maxf(60.0, room))
+	_card_scroll.scroll_vertical = 0
 
 func _show_card(id: int) -> void:
 	for c in _card_box.get_children():
@@ -907,7 +941,7 @@ func _show_card(id: int) -> void:
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play.pressed.connect(_on_play.bind(id))
 	row.add_child(play)
-	_card.visible = true
+	_finish_card()   # was: _card.visible = true
 
 func _clear_card() -> void:
 	for c in _card_box.get_children():
@@ -968,7 +1002,7 @@ func _show_upgrades() -> void:
 		b.pressed.connect(_on_upgrade.bind(kind, st))
 		row.add_child(b)
 	_card_buttons(null)
-	_card.visible = true
+	_finish_card()   # was: _card.visible = true
 
 ## Your ship's upgrades (open once every familiar is here), paid from the points
 ## scored since then.
@@ -1001,7 +1035,7 @@ func _show_ship() -> void:
 		b.pressed.connect(_on_ship_upgrade.bind(st))
 		row.add_child(b)
 	_card_buttons(null)
-	_card.visible = true
+	_finish_card()   # was: _card.visible = true
 
 func _draw_ship_pic(pic: Control) -> void:
 	FamiliarIcon.draw_icon(pic, "ship", Vector2(pic.size.x / 2.0, 42), 38.0, _t)
