@@ -1,10 +1,10 @@
 # Menu styles (docs/MENU_STYLES.md, built 2026-11-13)
 
-`tools/templates/menu_styles.gd`: seventeen Landing layouts from MENU_STYLES.md (S1-S4, S6-S18), self-contained (no fx_lib / landing_styles
+`tools/templates/menu_styles.gd`: eighteen Landing layouts from MENU_STYLES.md (S1-S18; S5 "scroll" added 2026-12-18), self-contained (no fx_lib / landing_styles
 dependency). `hub.py sync` copies it into each game that names it (like home_kit.gd), so it is a **pack update only**.
 
 Game cfg: `const MenuStyles = preload("res://scripts/games/<id>/menu_styles.gd")`, then in `HomeKit.new({...})`:
-`"landing": "ghost|ring|rail|monument|slabs|cinema|split|marquee|bento|stickers|crest|holo|ransom|tavern|brass|stagger|diamond"`, `"landing_style": MenuStyles`,
+`"landing": "ghost|ring|rail|monument|scroll|slabs|cinema|split|marquee|bento|stickers|crest|holo|ransom|tavern|brass|stagger|diamond"`, `"landing_style": MenuStyles`,
 `"title_font": "res://games/<id>/title.ttf"`, `"title_colors": [...]`, `"landing_colors": [top, bottom]`, optional
 `"menu_font": true`, `"menu_color"`, `"landing_stars"`. The game's cfg `"logo"` drawing is the hero art (scaled up).
 
@@ -146,3 +146,23 @@ real phone. First 8 published 2026-11-13.
 - `"cover": true` (+ `"hide_title"`, optional `"cover_badge"` Callable → Control) on **slabs**: the logo drawing becomes a 4:3 cover picture across the top in place of the title; the badge sits on its top-right corner. First user: Guess the Person (two covers by skin + the animated Skull Mode toggle `skull_badge.gd`), 2026-12-01.
 
 - Dec-2026 audit (2026-12-17): Marquee shrinks its pill labels to fit the pill width; portrait Rail puts its picture right of the longest label (left out when no room). Found at text size 1.4 (Speed, Gin Rummy); games pick it up with their next pack.
+
+## Box budget pass (2026-12-18, STANDARDS §19f; owner: fix the shared styles before the re-audit)
+- Icons (❓🏆🏅📊⚙, ← Hub where it is an icon) are bare glyphs with a short stroke under them (Frame "mark"); the
+  old hex / round / tile / sticker / chip / diamond icon frames stay in `Frame` but nothing picks them.
+- `BOX_STYLES` (slabs, holo, ransom, tavern, brass, split, marquee, bento, stickers): only `_leads()` keep their box
+  (the first way in, plus the next when the first is Resume); other rows are bare text in the style's colours,
+  the picked one underlined (Frame "uline"). Hub on slabs / stickers is bare text too. S18 diamond: only the
+  picked row's glyph sits in a diamond, the others are small knots on the tree line.
+- Panels round the rows count as one box: holo frame, tavern board, brass plate, stagger bottom bar (≤ 3 with
+  the lead rows).
+- S6 slabs: the mascot sat bottom-right under the kit's Skull Mode badge; now landscape = left middle, portrait =
+  centred between the last slab and ← Hub, narrow enough to clear the badge (left out when there is no room), and
+  in portrait the slabs stop above the badge.
+- S5 "scroll" built (`_lay_scroll`, Frame "scroll_row", Backdrop deco "scroll").
+- `hub.py check` (`lint_landing_names`): a cfg "landing" the game's style file (MenuStyles / LandingStyles) does
+  not build is an error; it used to fall back silently to the stacked buttons.
+- Sheet: `python tools/menu_styles_sheet.py [--styles a,b]` renders every style in reversi (portrait 405x720 and
+  landscape 720x405, text 1.0 + 1.4, full list / two rows / one row) into `docs/claude/menu-styles-sheets/` with a
+  box count per shot (red caption = over 3). Uses `tools/shot_menu_styles.gd`, which loads the TEMPLATE (no sync).
+- Games get all this with their next pack (`hub.py sync` copies the template).

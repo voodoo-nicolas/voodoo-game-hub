@@ -196,7 +196,8 @@ Contents (show only what applies to the game):
   left. Once every built style is used there (Puzzle & Board reached that on 2026-12-15: 17 built styles, ~40 games), a style
   may repeat when the game has its own palette, its own title font and its own art, and the style is not the one used by
   the previous 2 games audited or changed. Record it in `docs/audit/layouts.csv` as "(kept; also <other game>)".
-  Only pick styles that are built (`MenuStyles.STYLES`; S5 Ornate Scroll is documented but not built).
+  Only pick styles that are built (`MenuStyles.STYLES`; S5 Ornate Scroll is built as `"scroll"` since 2026-12-18).
+  `hub.py check` fails on a cfg `"landing"` its style file does not build (it used to fall back to the stacked buttons).
 - [NEW 2026-11-20, owner] A **minimal Landing**: only Resume / the one way to play / ⚙ Options / ← Hub on screen; 🏆 🏅 📊 ❓
   move to the top of ⚙ Options ("More"), one tap deeper (the style's `options()` hook). First: Beached (`wilson_landing.gd`).
 - **Resume** (only if a save exists) · **Quick Play** (last-used mode + difficulty).

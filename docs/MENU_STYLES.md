@@ -32,6 +32,16 @@ Keep **same item order and same icons across all styles** (T1 → T2 → T3). On
 - Landscape-first styles (S1,S2,S3,S4,S6,S7): in portrait, keep the **same alignment/anchor idea**, stack title above list, push art to lower 50%. Portrait-native: S5.
 - Use anchors/ratios (`anchor_left = 0.22`) — never absolute pixels.
 
+### 0.3 Box budget (STANDARDS §19f, owner 2026-12-18) — applies to every style
+At most **3 framed or filled controls** on the Landing. Since 2026-12-18 the shared styles keep to it by themselves:
+- ❓🏆🏅📊⚙ and ← Hub are **bare glyphs** with a short stroke under them in the style's colour (the hexagons, chips,
+  round tokens, tiles and stickers they sat in are gone).
+- Styles whose rows were all boxes (S6, S8, S9, S10, S11, S13, S14, S15, S16) box only the **lead rows**: the first way in,
+  plus the next one when the first is Resume. Every other row is bare text in the style's colours; the picked one is
+  underlined. A style's panel round the rows (S13 holo frame, S15 board, S16 plate, S17 bottom bar) counts as one box.
+- Contact sheet of every style (portrait + landscape, text 1.0 + 1.4, full list / two rows / one row) with the box
+  count per shot: `python tools/menu_styles_sheet.py` → `docs/claude/menu-styles-sheets/`.
+
 ---
 
 ## S1 — Corner Ghost *(ref `1.jpg`, Duelyst)*
@@ -148,6 +158,11 @@ Mood: fantasy, magical, premium. **Native portrait.** Icon-in-diamond list with 
 - **Menu (T1+T2):** **left-aligned**, diamond-framed icon at x ≈14%, label at x ≈22%. Rows y ≈ 44 / 53 / 62.5 / 71 / 79%, **pitch ≈8.7% H** (5 rows). Label caps ≈2.1% H, tracking +0.12em, warm-white.
 - **Hairline under every label:** thin gold line from label start, ≈30% W long.
 - **Left rail:** vertical hairline at x ≈7%, y 38–82%, diamond end-caps — visually ties the rows.
+- **Built 2026-12-18 as `"scroll"`** (`menu_styles.gd`, owner: build S5 or drop it). One change from the reference for
+  STANDARDS §19f: a diamond round every icon would be a box per row, so the rows carry no icon frame; each label has
+  its hairline and a small outlined diamond bullet, and only the picked row gets a lit (filled) diamond. ❓🏆🏅📊⚙ are
+  bare glyphs over the bottom ornament; ← Hub is small text top-left; the hero art sits on the right, dimmed.
+  (Tarot's `landing_styles.gd` `"list"` is an older, separate take on the same reference.)
 - **Selected:** icon frame fills with glow colour (blue/cyan in ref), a brighter flare streak on its underline. No big box.
 - **Bottom ornament:** small divider (gem/stars) y ≈87%, x 12–55% — the "end" of the menu.
 - **Art:** dark, low-key; glowing hero object **right half**, figure/ground bottom-right. Menu never overlaps the glow.

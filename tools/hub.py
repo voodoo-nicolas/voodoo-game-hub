@@ -553,6 +553,7 @@ def validate() -> tuple[list[str], list[str]]:
     errors += lint_web_threads()
     errors += lint_own_backgrounds(m)
     errors += lint_helps(m)
+    errors += lint_landing_names()  # an unknown cfg "landing" must fail, not fall back to the stack
     errors += lint_menus(m)
     warnings += lint_menu_layout(m)  # MENU007-010, measured by contact-sheet
     warnings += lint_legal()
@@ -809,6 +810,40 @@ NO_HELPS = {
     "charades": "party game: passing a word is already free",
     "hesperia": "story adventure: hints need story-aware writing (owner to decide)",
 }
+
+
+LANDING_NAMES_ORBS = ("orbs", "list")   # landing_styles.gd build()
+
+
+def lint_landing_names() -> list[str]:
+    """Owner 2026-12-18: a cfg "landing" the style file doesn't build used to fall back silently to the
+    stacked buttons (S5 "scroll" was named in docs but never built). Every game script that hands the kit
+    MenuStyles or LandingStyles must name a layout that file builds."""
+    tmpl = (TEMPLATES / "menu_styles.gd").read_text(encoding="utf-8")
+    mm = re.search(r"const STYLES := \[(.*?)\]", tmpl, re.S)
+    menu_names = set(re.findall(r'"([a-z_0-9]+)"', mm.group(1))) if mm else set()
+    errors = []
+    for d in sorted((ROOT / "scripts/games").iterdir()):
+        if not d.is_dir():
+            continue
+        for f in d.glob("*.gd"):
+            if f.name in MENU_KIT_COPIES:
+                continue
+            text = f.read_text(encoding="utf-8", errors="replace")
+            if '"landing_style"' not in text:
+                continue
+            for mt in re.finditer(r'^[^#\n]*"landing":\s*"([a-z_0-9]+)"', text, re.M):
+                name = mt.group(1)
+                # the cfg's own "landing_style" (the nearest after it; a file may build two cfgs)
+                ls = re.search(r'"landing_style":\s*([A-Za-z_]+)', text[mt.end():mt.end() + 2500])
+                style_file = ls.group(1) if ls else ""
+                if style_file == "MenuStyles" and name not in menu_names:
+                    errors.append(f"{d.name}: cfg \"landing\": \"{name}\" is not a built menu style "
+                                  f"(MenuStyles.STYLES: {', '.join(sorted(menu_names))}) -- the kit would fall back to the stack")
+                elif style_file == "LandingStyles" and name not in LANDING_NAMES_ORBS:
+                    errors.append(f"{d.name}: cfg \"landing\": \"{name}\" is not built in landing_styles.gd "
+                                  f"({', '.join(LANDING_NAMES_ORBS)}) -- the kit would fall back to the stack")
+    return errors
 
 
 def lint_helps(m: dict) -> list[str]:
