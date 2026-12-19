@@ -739,18 +739,21 @@ func _records_tabs(active: int) -> HBoxContainer:
 		b.resized.connect(_fit_button_text.bind(b))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		role(b, "nav")
-		if i == active:
-			var on := neon_box(BUTTON, "pressed")
-			on.bg_color = Color(BUTTON, 0.45)
-			on.set_border_width_all(3)
-			for st in ["normal", "hover", "focus"]:
-				b.add_theme_stylebox_override(st, on)
+		bare_button(b, BUTTON, i == active)  # §19f: tabs are bare text, the open one underlined
+		# Was (a box per tab, 4-5 boxes on Records):
+		# if i == active:
+		# 	var on := neon_box(BUTTON, "pressed")
+		# 	on.bg_color = Color(BUTTON, 0.45)
+		# 	on.set_border_width_all(3)
+		# 	for st in ["normal", "hover", "focus"]:
+		# 		b.add_theme_stylebox_override(st, on)
 		b.pressed.connect(show_records.bind(i))
 		row.add_child(b)
 	var q := neon_button("❓", BUTTON, 26, 80)  # How to Play is reachable from Records (STANDARDS §3)
 	q.custom_minimum_size.x = maxf(80, tap_floor)
 	q.autowrap_mode = TextServer.AUTOWRAP_OFF
 	role(q, "icon")
+	bare_button(q, BUTTON)  # §19f
 	q.pressed.connect(_show_overlay.bind(null, "info"))
 	row.add_child(q)
 	return row
@@ -1010,7 +1013,8 @@ func choice_row(names: Array, current: int, on_pick: Callable, _color: Color = C
 		b.button_group = group
 		b.button_pressed = i == current
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_style_toggle(b, BUTTON)
+		# _style_toggle(b, BUTTON)  # was: a box per choice (Options went over the §19f budget)
+		bare_button(b, BUTTON)  # §19f: bare text, the picked one coloured and underlined
 		b.pressed.connect(on_pick.bind(i))
 		row.add_child(b)
 	return row
@@ -1793,6 +1797,7 @@ func _build_info_overlay() -> void:
 		# the full rules fold behind one button (skill §2: no wall of text)
 		var more := neon_button(tr("All the rules"), BUTTON, 26, 80)
 		role(more, "nav")
+		bare_button(more, BUTTON)  # §19f
 		body.add_child(more)
 		var rules := VBoxContainer.new()
 		rules.add_theme_constant_override("separation", 12)
@@ -1867,6 +1872,7 @@ func _show_stats() -> void:
 				rows += 1
 		var more := neon_button(tr("All stats"), BUTTON, 26, 80)
 		role(more, "nav")
+		bare_button(more, BUTTON)  # §19f
 		more.pressed.connect(func(): rest.visible = not rest.visible)
 		stats_box.add_child(more)
 		stats_box.add_child(rest)
@@ -1874,6 +1880,7 @@ func _show_stats() -> void:
 		for it in cfg.get("records_more", []):
 			var gb := neon_button(tr(str(it[0])), BUTTON, 26, 80)
 			role(gb, "nav")
+			bare_button(gb, BUTTON)  # §19f
 			gb.pressed.connect(_on_more.bind(it[2]))
 			rest.add_child(gb)
 		target = rest
@@ -2036,12 +2043,14 @@ func _board_tabs() -> Control:
 	for i in 2:
 		var b := neon_button(tr(["🌍 Everyone", "👥 Friends"][i]), BUTTON, 24, 60)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if (i == 1) == lb_friends:
-			var on := neon_box(BUTTON, "pressed")
-			on.bg_color = Color(BUTTON, 0.4)
-			on.set_border_width_all(3)
-			for st in ["normal", "hover", "focus"]:
-				b.add_theme_stylebox_override(st, on)
+		bare_button(b, BUTTON, (i == 1) == lb_friends)  # §19f
+		# Was (two more boxes on Records):
+		# if (i == 1) == lb_friends:
+		# 	var on := neon_box(BUTTON, "pressed")
+		# 	on.bg_color = Color(BUTTON, 0.4)
+		# 	on.set_border_width_all(3)
+		# 	for st in ["normal", "hover", "focus"]:
+		# 		b.add_theme_stylebox_override(st, on)
 		b.pressed.connect(_set_board_scope.bind(i == 1))
 		row.add_child(b)
 	return row
@@ -2108,6 +2117,7 @@ func _show_options() -> void:
 	if ResourceLoader.exists(ORIENTATION_PATH) and not bool(cfg.get("no_rotate", false)):  # cfg "no_rotate": portrait-locked games
 		body.add_child(_section(tr("Screen")))
 		var rot := neon_button(tr("🔄 Rotate Screen"), BUTTON, 26, 70)
+		bare_button(rot, BUTTON)  # §19f
 		rot.pressed.connect(_rotate)
 		body.add_child(rot)
 	var pad := _game_pad()
@@ -2682,6 +2692,8 @@ func _overlay(title_text: String, color: Color, temporary: bool = false) -> Arra
 	col.add_child(bar)
 	var nav := neon_button(tr("🏠 Home"), BUTTON, 22, 58)
 	nav.custom_minimum_size.x = 150
+	bare_button(nav, BUTTON)  # §19f: Home / Back is bare glowing text
+	nav.add_theme_color_override("font_color", WHITE)
 	nav.pressed.connect(_close_overlay.bind(overlay))
 	bar.add_child(nav)
 	var title := label(title_text, 38, WHITE)
@@ -2770,10 +2782,14 @@ func _style_toggle(b: Button, color: Color) -> void:
 func _row(left: String, right: String, color: Color, edge: Color, strong: bool = false) -> Control:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(edge, 0.14) if strong else Color(1, 1, 1, 0.04)
+	sb.bg_color = Color(edge, 0.14) if strong else Color(1, 1, 1, 0.0)
 	sb.border_color = Color(edge, 0.8) if strong else Color(1, 1, 1, 0.08)
-	sb.set_border_width_all(2 if strong else 1)
-	sb.set_corner_radius_all(10)
+	sb.set_border_width_all(2 if strong else 0)
+	if not strong:
+		sb.border_width_bottom = 1  # §19f: plain rows are a hairline, only the player's own row keeps its box
+	# Was: sb.bg_color = Color(edge, 0.14) if strong else Color(1, 1, 1, 0.04)
+	# Was: sb.set_border_width_all(2 if strong else 1)
+	sb.set_corner_radius_all(10 if strong else 0)  # was: 10 (a rounded hairline curls at its ends)
 	sb.content_margin_left = 16
 	sb.content_margin_right = 16
 	sb.content_margin_top = 10
@@ -2841,6 +2857,43 @@ static func style_button(b: Button, color: Color) -> void:
 	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.6))
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		b.add_theme_stylebox_override(state, neon_box(color, state))
+
+## Bare text button (STANDARDS §19f box budget: only the main actions keep a box): no frame,
+## the text alone. `picked` = this one is the current choice: the colour and an underline.
+## Toggle buttons (choice rows) get the underline while pressed, so the ButtonGroup keeps it right.
+static func bare_button(b: Button, color: Color, picked: bool = false) -> void:
+	var none := StyleBoxEmpty.new()
+	none.content_margin_left = 14
+	none.content_margin_right = 14
+	none.content_margin_top = 6
+	none.content_margin_bottom = 6
+	var line := underline_box(color)
+	var dim := Color(WHITE, 0.62)
+	var lit := color.lerp(Color.WHITE, 0.45)
+	for st in ["normal", "hover", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, line if picked else none)
+	for st in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, line if (picked or b.toggle_mode) else none)
+	b.add_theme_color_override("font_color", lit if picked else dim)
+	b.add_theme_color_override("font_focus_color", lit if picked else dim)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", lit)
+	b.add_theme_color_override("font_hover_pressed_color", lit)
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	b.add_theme_constant_override("outline_size", 4)
+
+## The underline under a picked bare button (a line, not a box: STANDARDS §19f).
+static func underline_box(color: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(color, 0.0)
+	sb.border_color = Color(color, 0.95)
+	sb.border_width_bottom = 3
+	sb.shadow_color = Color(color, 0.0)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	return sb
 
 static func neon_box(color: Color, state: String = "normal") -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
