@@ -198,6 +198,8 @@ func _draw() -> void:
 	for r in game.blocks:
 		if vis.grow(2.0 * u).intersects(r):
 			_draw_tombstone(r, u)
+	for pts in game.wall_pieces:
+		_draw_wall(pts)
 
 	if game.shockwave_t >= 0.0:
 		var k: float = game.shockwave_t / game.SHOCKWAVE_TIME
@@ -1162,6 +1164,12 @@ func _draw_tombstone(r: Rect2, u: float) -> void:
 	else:
 		_line(c + Vector2(0, -w * 0.25), c + Vector2(0, w * 0.35), Color(stone, 0.7), 1.4)
 		_line(c + Vector2(-w * 0.18, -w * 0.08), c + Vector2(w * 0.18, -w * 0.08), Color(stone, 0.7), 1.4)
+
+## A wall piece (a level's "walls"): a dark slab with a neon edge.
+func _draw_wall(pts: PackedVector2Array) -> void:
+	var edge := Color(0.72, 0.78, 0.92) if not classic else Color(0.45, 0.75, 1.0)
+	_fill(pts, Color(0.05, 0.06, 0.1, 0.92))
+	_neon(pts, edge, true, 2.4)
 
 # ---------- familiars ----------
 

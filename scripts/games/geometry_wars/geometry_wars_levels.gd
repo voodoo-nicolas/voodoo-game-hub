@@ -204,7 +204,10 @@ const LEVELS := [
 	# Owner, 2026-12-18 (second pass): red beam 25% thinner, it swings round 40% slower,
 	# both bosses 25% less health ("boss_mods", see Bosses.make).
 	{"name": "Twin Terror", "map": [52, 32], "time": 130, "goal": "survive", "lives": 4,
-		"boss_mods": {"hp": 0.75, "beam": 0.75, "turn": 0.6},
+		# Third pass (owner, 2026-12-18): the bosses send only grunts, 5 a wave, and a ring
+		# of 8 curved walls (his sketch) replaces the tombstones.
+		"boss_mods": {"hp": 0.75, "beam": 0.75, "turn": 0.6, "minion": "grunt", "pack": 5}, "walls": "ring",
+		"hint": "The walls stop the beam, the shots and the grunts: duck behind them",
 		"spawn": {}, "rate": [99.0, 99.0, 1.0],
 		"events": [[1.5, 0, "boss", "watcher", 6], [40.0, 0, "boss", "warden", 6]], "stars": [480000, 2000000]},
 ]

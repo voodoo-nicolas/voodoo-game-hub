@@ -306,6 +306,7 @@ const STRINGS := {
 		"The Warden": "El Custodio",
 		"The Watcher": "El Vigía",
 		"The Watcher's beam can't pass the tombstones: hide behind one": "El rayo del Vigía no atraviesa las lápidas: escóndete detrás de una",
+		"The walls stop the beam, the shots and the grunts: duck behind them": "Los muros paran el rayo, los disparos y los bichos: escóndete detrás",
 		"The Watcher's sight line follows you slowly: put a tombstone between you before it fires, then shoot its dazed eye.": "La mira del Vigía te sigue despacio: pon una lápida entre los dos antes de que dispare, y después dispárale al ojo aturdido.",
 		"The maps are bigger than the screen: the view follows you as you fly.": "Los mapas son más grandes que la pantalla: la vista te sigue mientras vuelas.",
 		"The pause button keeps the game; Resume on the Home screen picks it up.": "El botón de pausa guarda la partida; Continuar en la pantalla de inicio la retoma.",

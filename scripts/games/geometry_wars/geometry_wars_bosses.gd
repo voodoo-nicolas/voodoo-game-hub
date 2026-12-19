@@ -104,14 +104,17 @@ const WIND_UP := 0.9
 const SHOT_SPEED := 7.0
 
 ## `mods` (a level's "boss_mods", owner 2026-12-18): "hp" health x, "beam" the
-## Watcher's beam width x, "turn" how fast its beam swings round x (all 1.0 = as usual).
+## Watcher's beam width x, "turn" how fast its beam swings round x (all 1.0 = as usual);
+## "minion" + "pack": every minion call sends `pack` of that one type instead of the
+## usual mix, and the Warden's crystals send none (owner 2026-12-18: grunts only, 5 a wave).
 static func make(kind: String, pos: Vector2, tier: int = 1, mods: Dictionary = {}) -> Dictionary:
 	tier = clampi(tier, 1, MAX_TIER)
 	var hm := float(mods.get("hp", 1.0))
 	var hk := hp_k_of(tier) * hm
 	var b := {"boss": true, "kind": kind, "pos": pos, "vel": Vector2.ZERO, "t": 0.0, "tier": tier,
 		"scale": size_k_of(tier), "hard": tier >= 6, "phase": 1, "warm": 2.0, "flash": 0.0, "timers": {},
-		"hp_mul": hm, "beam_k": float(mods.get("beam", 1.0)), "turn_k": float(mods.get("turn", 1.0))}
+		"hp_mul": hm, "beam_k": float(mods.get("beam", 1.0)), "turn_k": float(mods.get("turn", 1.0)),
+		"minion": str(mods.get("minion", "")), "pack": int(mods.get("pack", 0))}
 	match kind:
 		"queen":
 			b.hp = int(320 * hk)
@@ -595,6 +598,7 @@ static func _update_watcher(b: Dictionary, player_pos: Vector2, to_p: Vector2, c
 					types.append("weaver")
 				if tier >= 6:
 					types.append("spinner")
+				types = _minions(b, types)
 				for i in types.size():
 					var a := randf() * TAU
 					ev.append({"kind": "spawn", "type": types[i], "pos": b.pos + Vector2(cos(a), sin(a)) * WATCHER_FRAME * _sc(b) * u})
@@ -624,6 +628,16 @@ static func _update_watcher(b: Dictionary, player_pos: Vector2, to_p: Vector2, c
 			if float(b.st) <= 0.0:
 				b.state = "watch"
 				b.st = (2.4 if angry else 3.2) * rk
+
+## A level's "minion" mod: `pack` of that type instead of the usual mix.
+static func _minions(b: Dictionary, usual: Array) -> Array:
+	var only := str(b.get("minion", ""))
+	if only == "":
+		return usual
+	var out: Array = []
+	for i in maxi(1, int(b.get("pack", usual.size()))):
+		out.append(only)
+	return out
 
 static func _turn_toward(b: Dictionary, chase: Vector2, max_angle: float) -> void:
 	if chase == Vector2.ZERO:
@@ -683,10 +697,11 @@ static func _update_warden(b: Dictionary, player_pos: Vector2, arena: Vector2, c
 				types.append("spinner")
 			if tier >= 6:
 				types.append("repulsor")
+			types = _minions(b, types)
 			for i in types.size():
 				var a := randf() * TAU
 				ev.append({"kind": "spawn", "type": types[i], "pos": b.pos + Vector2(cos(a), sin(a)) * shield_r(b) * 1.1})
-		if _timer(b, "posts", 8.0 * rk, delta):
+		if str(b.get("minion", "")) == "" and _timer(b, "posts", 8.0 * rk, delta):
 			for p in b.pylons:
 				if int(p.hp) > 0:
 					var a := randf() * TAU

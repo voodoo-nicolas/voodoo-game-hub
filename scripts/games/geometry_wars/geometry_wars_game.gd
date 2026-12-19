@@ -220,6 +220,16 @@ var shockwave_t: float = -1.0  # seconds since the last bomb, -1 = none
 var bomb_pos := Vector2.ZERO
 ## Tombstones the Watcher's beam and shots can't pass (Rect2s in map pixels).
 var blocks: Array = []
+## A level's walls ("walls": "ring", owner 2026-12-18, his sketch walls.jpg: a
+## ring of 8 curved pieces with gaps round the middle of the map). Collision
+## pieces [a, b] (each WALL_HALF thick) and the outlines drawn. Built from the
+## level's rules, so never saved. They stop you, enemies, boss shots and the
+## Watcher's beam; your own shots and the bosses pass through.
+var walls: Array = []
+var wall_pieces: Array = []
+const WALL_HALF := 0.6
+const WALL_RING := 0.36      # the ring's radius, as a share of the map's width / height
+const WALL_GAP := 13.0       # degrees of open gap between two pieces
 ## The Watcher's beams this frame, cut short at the first tombstone:
 ## [{from, to, on (firing), half (width)}], drawn by the arena.
 var beams: Array = []
@@ -457,6 +467,8 @@ func _process(delta: float) -> void:
 		player_pos = player_pos.clamp(Vector2.ZERO, arena_size)
 		if not blocks.is_empty():
 			player_pos = _out_of_blocks(player_pos, PLAYER_RADIUS * u)
+		if not walls.is_empty():
+			player_pos = _out_of_walls(player_pos, PLAYER_RADIUS * u)
 
 	if invuln_timer > 0.0:
 		invuln_timer = maxf(0.0, invuln_timer - delta)
@@ -493,6 +505,10 @@ func _process(delta: float) -> void:
 	# --- enemies ---
 	for ev in Core.update_enemies(enemies, player_pos, arena_size, delta, bullets, crystals):
 		_on_event(ev)
+	if not walls.is_empty():
+		for e in enemies:
+			if not (e.type in Core.GATES or e.type in Core.FLYBYS):
+				e.pos = _out_of_walls(e.pos, Core.radius_e(e))
 	var benders: Array = []
 	for b in bosses:
 		var bd := Bosses.bender(b)
@@ -500,7 +516,7 @@ func _process(delta: float) -> void:
 			benders.append(bd)
 	Core.update_bullets(bullets, arena_size, delta, enemies, benders)
 	Core.update_enemy_bullets(ebullets, arena_size, delta)
-	if not blocks.is_empty():
+	if not blocks.is_empty() or not walls.is_empty():
 		_ebullets_on_cover()
 	if rules.king:
 		Core.push_out_of_zones(enemies, zones)
@@ -775,7 +791,7 @@ func _spawn_boss(kind: String, tier: int) -> void:
 	var b := Bosses.make(kind, p, tier, rules.get("boss_mods", {}))
 	b.deaths_at = deaths  # a flawless kill: no life lost while it was out
 	bosses.append(b)
-	if kind == "watcher" and blocks.is_empty():
+	if kind == "watcher" and blocks.is_empty() and walls.is_empty():
 		_place_cover(b)
 	_sfx("boss_warn", 0.0, 1.0, 400)
 	_show_banner("⚠ " + tr(Bosses.name_of(b)).to_upper() + " ⚠", Bosses.color_of(b))
@@ -1211,16 +1227,21 @@ func _out_of_blocks(p: Vector2, r: float) -> Vector2:
 				_: p.y = rect.end.y + r
 	return p
 
-## Enemy shots stop at a tombstone.
+## Enemy shots stop at a tombstone or a wall.
 func _ebullets_on_cover() -> void:
 	for i in range(ebullets.size() - 1, -1, -1):
 		var p: Vector2 = ebullets[i].pos
+		var stop := false
 		for b in blocks:
 			if (b as Rect2).has_point(p):
-				if particles.size() < MAX_PARTICLES - 50:
-					_spark_burst(p, Color(1.0, 0.4, 0.6), 3, 0.4)
-				ebullets.remove_at(i)
+				stop = true
 				break
+		if not stop and not walls.is_empty():
+			stop = _in_wall(p, float(ebullets[i].get("r", 0.25)) * Core.U)
+		if stop:
+			if particles.size() < MAX_PARTICLES - 50:
+				_spark_burst(p, Color(1.0, 0.4, 0.6), 3, 0.4)
+			ebullets.remove_at(i)
 
 ## How far a ray from `from` along `dir` goes before a tombstone (or `far`).
 func _ray_to_cover(from: Vector2, dir: Vector2, far: float) -> float:
@@ -1249,7 +1270,82 @@ func _ray_to_cover(from: Vector2, dir: Vector2, far: float) -> float:
 					break
 		if hit and t0 < best:
 			best = t0
+	for w in walls:
+		best = minf(best, _ray_to_capsule(from, dir, best, w[0], w[1], WALL_HALF * Core.U))
 	return best
+
+## How far a ray goes before a thick wall piece (a capsule round a..b), or `far`.
+func _ray_to_capsule(from: Vector2, dir: Vector2, far: float, a: Vector2, b: Vector2, rad: float) -> float:
+	var best := far
+	var n := (b - a).orthogonal().normalized() * rad
+	for off in [n, -n]:
+		var hit: Variant = Geometry2D.segment_intersects_segment(from, from + dir * far, a + off, b + off)
+		if hit != null:
+			best = minf(best, from.distance_to(hit))
+	for c in [a, b]:
+		var m: Vector2 = from - c
+		var bq := m.dot(dir)
+		var cq := m.dot(m) - rad * rad
+		if cq <= 0.0:
+			return 0.0
+		var disc := bq * bq - cq
+		if disc >= 0.0:
+			var t := -bq - sqrt(disc)
+			if t >= 0.0:
+				best = minf(best, t)
+	return best
+
+## The level's wall ring (see `walls`), or none.
+func _build_walls() -> void:
+	walls = []
+	wall_pieces = []
+	if str(rules.get("walls", "")) != "ring":
+		return
+	var u: float = Core.U
+	var c := arena_size / 2.0
+	var rx := arena_size.x * WALL_RING
+	var ry := arena_size.y * WALL_RING
+	var h := WALL_HALF * u
+	var gap := deg_to_rad(WALL_GAP)
+	var steps := 6
+	for k in 8:
+		var a0 := k * TAU / 8.0 + gap / 2.0
+		var a1 := (k + 1) * TAU / 8.0 - gap / 2.0
+		var mid := PackedVector2Array()
+		var outer := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for i in steps + 1:
+			var a := lerpf(a0, a1, float(i) / steps)
+			var d := Vector2(cos(a), sin(a))
+			mid.append(c + Vector2(d.x * rx, d.y * ry))
+			outer.append(c + Vector2(d.x * (rx + h), d.y * (ry + h)))
+			inner.append(c + Vector2(d.x * (rx - h), d.y * (ry - h)))
+		for i in steps:
+			walls.append([mid[i], mid[i + 1]])
+		inner.reverse()
+		outer.append_array(inner)
+		wall_pieces.append(outer)
+
+func _in_wall(p: Vector2, r: float) -> bool:
+	for w in walls:
+		if Geometry2D.get_closest_point_to_segment(p, w[0], w[1]).distance_to(p) <= r + WALL_HALF * Core.U:
+			return true
+	return false
+
+## Pushes a circle out of every wall piece it overlaps.
+func _out_of_walls(p: Vector2, r: float) -> Vector2:
+	var m := r + WALL_HALF * Core.U
+	for w in walls:
+		var q := Geometry2D.get_closest_point_to_segment(p, w[0], w[1])
+		var off := p - q
+		var d := off.length()
+		if d >= m:
+			continue
+		if d > 0.001:
+			p = q + off / d * m
+		else:
+			p = q + ((w[1] - w[0]) as Vector2).orthogonal().normalized() * m
+	return p
 
 ## The Watcher's beams for this frame, cut at the first tombstone. A beam
 ## that would have reached you but for a tombstone counts as dodged.
@@ -2221,6 +2317,7 @@ func _begin(fresh: bool = true) -> void:
 	var u: float = Core.U
 	arena_size = Vector2(float(rules.map[0]), float(rules.map[1])) * u
 	_layout()  # the minimap's shape follows the map
+	_build_walls()
 	arena_canvas.grid_color = rules.grid
 	arena_canvas.reset_grid()
 	if fresh:
