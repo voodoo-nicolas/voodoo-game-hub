@@ -558,6 +558,7 @@ def validate() -> tuple[list[str], list[str]]:
     warnings += lint_legal()
     warnings += lint_game_xp(m)  # older games over the cap get trimmed as each is touched
     warnings += lint_level_counts(m)  # STANDARDS §18: fixed as each game is touched
+    errors += lint_description_counts(m)  # STANDARDS §18: hub descriptions never state counts
     warnings += lint_board_width()  # STANDARDS §8: fixed as each game is audited
     sys.path.insert(0, str(ROOT / "tools"))
     import rating_report
@@ -1037,6 +1038,36 @@ def cmd_contact_sheet(args) -> None:
 # STANDARDS §18 (owner 2026-11-24): never advertise how many levels a game has
 # ("300 levels of fun!"). Player-facing strings only: quoted text in game scripts.
 LEVEL_COUNT_RE = re.compile(r'"[^"\n]*\b\d{2,5}\+?\s*(?:levels|niveles|stages|mazes|laberintos|niveaux)\b[^"\n]*"', re.I)
+
+## A count of a game's content in a description: "72-level", "300 niveles", "18 holes", "24 stages".
+## Not questions / rounds: "10 questions a round" says how a round plays, not how much there is.
+DESC_COUNT_RE = re.compile(
+    r"\b\d[\d,.]*\+?\s*-?\s*(?:levels?|niveles?|stages?|etapas?|fases?|mazes?|laberintos?|puzzles?|puzles?|"
+    r"rompecabezas|missions?|misiones|worlds?|mundos|boards?|tableros|courses?|recorridos?|holes?|hoyos|"
+    r"chapters?|cap[ií]tulos?|tracks?|pistas?|acts?|actos?|tiers?)\b"
+    r"|\b(?:levels?|niveles?)\s+\d", re.I)
+## Fields of a manifest game entry that players read (title is a name: "15-Puzzle" is fine).
+DESC_FIELDS = ("desc", "desc_es", "tagline", "tagline_es", "subtitle", "subtitle_es", "blurb", "blurb_es",
+               "about", "about_es", "learn", "learn_es")
+
+
+def lint_description_counts(m: dict) -> list[str]:
+    """STANDARDS §18 + "Game descriptions" (owner 2026-12-18, after Neon Blast's said "72 levels"):
+    a game's hub description never states how many levels / stages / mazes / holes... it has.
+    An error, not a warning: every description was cleaned when this lint came in."""
+    out = []
+    for c in m.get("categories", []):
+        for g in c.get("games", []):
+            for k in DESC_FIELDS:
+                v = g.get(k)
+                if isinstance(v, str):
+                    hit = DESC_COUNT_RE.search(v)
+                    if hit:
+                        out.append(f'{g.get("id")}: manifest "{k}" states a count ("{hit.group(0)}"), STANDARDS §18 -- drop it')
+    # In-game text (GameInfo "about" / How to Play, menus) is lint_level_counts' job (the .gd sources);
+    # tools/i18n/es.json only holds the Spanish of those same strings.
+    return out
+
 
 def lint_level_counts(m: dict) -> list[str]:
     """STANDARDS §18: no "N levels" in player-facing text. Warning until each game is touched."""

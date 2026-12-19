@@ -602,6 +602,12 @@ fits the game. Purpose: bring players back daily, without ads.
   highs keep the bigger, times / fewest the smaller; cloud row `stats_<id>`). Test: `tools/test_cloud_save.gd`.
 - Never state how many levels a game has ("300 levels!"): `hub.py check` warns (`lint_level_counts`) and
   each game drops the number when touched.
+- **Game descriptions** [NEW 2026-12-19, owner, after Neon Blast's hub description said "72 levels"]: a
+  game's description (manifest `desc` / `desc_es`, and any tagline or blurb) is **what the game is + what you
+  do, in 1-2 short sentences, with no counts** (no levels, stages, mazes, puzzles, missions, worlds, holes,
+  chapters...). E.g. "Fast-paced twin-stick shooter. Pilot a ship and destroy your enemies!" `hub.py check`
+  fails on a count in any of those fields (`lint_description_counts`). How long one round is ("10 questions a
+  round") is not a content count and may stay.
 - 80 % alert: level games call `report_completion(done, total)`; the owner reads
   `public.completion_alerts` (migration 20261124000000). Adventure / story games (Turned, Beached, The
   Runner, Stonewater, Voyage of Aeneas, Adventure modes) don't report.
