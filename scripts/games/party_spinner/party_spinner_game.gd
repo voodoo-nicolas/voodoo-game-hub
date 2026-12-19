@@ -72,6 +72,9 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
+	HomeKit.bare_button(hub_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		hub_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
@@ -162,6 +165,7 @@ func _build_ui() -> void:
 	auto_btn = Button.new()
 	auto_btn.custom_minimum_size = Vector2(260, 84)
 	auto_btn.add_theme_font_size_override("font_size", 24)
+	HomeKit.bare_button(auto_btn, HomeKit.BUTTON)  # STANDARDS §19f: only Spin keeps a box
 	auto_btn.pressed.connect(_cycle_auto)
 	row.add_child(auto_btn)
 
@@ -296,6 +300,7 @@ func _on_wheel_input(event: InputEvent) -> void:
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S9 Bento Tiles; colours triadic red/yellow/blue.
 		# Dec-2026 audit: was S2 Center Ring, whose single row read "MULTIPLAYER" inside an empty ring
 		# with the wheel only a faint watermark. Bento gives one big Spin button over the wheel.

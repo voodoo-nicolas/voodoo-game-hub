@@ -102,6 +102,9 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
+	HomeKit.bare_button(pause_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		pause_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
@@ -187,6 +190,7 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
+		"pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Carousel standard, stock tier (owner 2026-12-09; guess_person_menu.gd, games/guess_person/MENU_MAP.md).
 		# Was S6 Stone Slabs until 2026-12-09: "landing": "slabs", "landing_style": MenuStyles,
 		"landing": "carousel",

@@ -133,7 +133,7 @@ class Menu extends Base:
 		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var land := add_screen("landing", "landing", cover)
 		land.add_child(cover)
-		corner(land, "←", Callable(kit, "_on_hub_pressed"))
+		_bare(corner(land, "←", Callable(kit, "_on_hub_pressed")))  # STANDARDS §19f: only PLAY keeps a box
 		var tl: Label = kit.label("", 80, GOLD, false, true)
 		tl.name = "Title"
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -160,17 +160,18 @@ class Menu extends Base:
 		hb.name = "Level"
 		kit.role(hb, "primary")
 		hb.pressed.connect(kit.go_screen.bind("level"))
+		_bare(hb)
 		land.add_child(hb)
 		var icons := HBoxContainer.new()
 		icons.name = "Icons"
 		icons.alignment = BoxContainer.ALIGNMENT_CENTER
 		icons.add_theme_constant_override("separation", 28)
 		land.add_child(icons)
-		icons.add_child(icon("🏆", kit.go_screen.bind("records")))
-		icons.add_child(icon("⚙", kit.go_screen.bind("options")))
+		icons.add_child(_bare(icon("🏆", kit.go_screen.bind("records"))))
+		icons.add_child(_bare(icon("⚙", kit.go_screen.bind("options"))))
 		# ----- HOW HARD?: three doors, the CPU's level (more cards = sharper CPU) -----
 		var lv := add_screen("level", "setup")
-		corner(lv, "←", kit.back_screen)
+		_bare(corner(lv, "←", kit.back_screen))
 		title(lv, kit.tr("HOW HARD?"))
 		var row := door_row(lv)
 		var words := ["EASY", "NORMAL", "HARD"]
@@ -178,7 +179,22 @@ class Menu extends Base:
 			var art := Hand.new()
 			art.g = g
 			art.n = i + 1
-			doors.append(door(row, kit.tr(words[i]), art, _start.bind(i)))
+			doors.append(_bare(door(row, kit.tr(words[i]), art, _start.bind(i))))  # §19f: the cards and a word, no frame
+
+	func _mark_bare(b: Button, on: bool) -> void:
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0, 0, 0, 0)
+			sb.border_color = GO
+			sb.border_width_bottom = 6 if on else 0
+			b.add_theme_stylebox_override(st, sb)
+
+	## STANDARDS §19f box budget: this button is drawn with no frame and no fill (the text or picture alone).
+	func _bare(b: Button) -> Button:
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		return b
 
 	func _start(i: int) -> void:
 		var ms: Array = kit.cfg.get("modes", [])
@@ -212,7 +228,8 @@ class Menu extends Base:
 		if play_sub:
 			play_sub.text = kit.tr("Resume") if saved else kit.tr(["Easy", "Normal", "Hard"][last])
 		for i in doors.size():
-			mark(doors[i], i == last)
+			#mark(doors[i], i == last)
+			_mark_bare(doors[i], i == last)  # STANDARDS §19f: the picked level gets a green line, not a ring
 
 	func _last_index() -> int:
 		var m: Dictionary = kit._last_mode()

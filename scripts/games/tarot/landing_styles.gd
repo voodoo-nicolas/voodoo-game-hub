@@ -741,6 +741,9 @@ class OrbLanding extends StyleBase:
 class Diamond extends Control:
 	var color := Color("e0bf4d")
 	var lit := 0.0
+	## STANDARDS §19f: the five utility icons along the bottom are bare (an outline round each was five
+	## boxes); they only glow while pressed. The menu rows keep their small diamond: it is their bullet.
+	var bare := false
 
 	func set_lit(v: float) -> void:
 		lit = v
@@ -752,6 +755,8 @@ class Diamond extends Control:
 		var pts := [Vector2(c.x, c.y - r), Vector2(c.x + r, c.y), Vector2(c.x, c.y + r), Vector2(c.x - r, c.y)]
 		if lit > 0.0:
 			draw_colored_polygon(PackedVector2Array(pts), Color(color, 0.22 * lit))
+		if bare:
+			return
 		var a := 0.8 + 0.2 * lit
 		for i in 4:
 			draw_line(pts[i], pts[(i + 1) % 4], Color(color, a), 1.6)
@@ -869,6 +874,7 @@ class ListLanding extends StyleBase:
 		r.add_child(r.inner)
 		r.dia = Diamond.new()
 		r.dia.color = gold
+		r.dia.bare = util
 		r.dia.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		r.inner.add_child(r.dia)
 		var glyph_text: String = str(e.get("icon", e.glyph))

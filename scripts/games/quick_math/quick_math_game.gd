@@ -67,6 +67,9 @@ func _build_ui() -> void:
 
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
+	HomeKit.bare_button(hub_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		hub_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
@@ -183,9 +186,11 @@ func _build_play(root: VBoxContainer) -> void:
 		b.custom_minimum_size = Vector2(0, 150 if wide else 140)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		#b.add_theme_font_size_override("font_size", 48)
-		b.add_theme_font_size_override("font_size", 60 if wide else 54)
+		#b.add_theme_font_size_override("font_size", 60 if wide else 54)
+		b.add_theme_font_size_override("font_size", 84 if wide else 76)  # bare numbers read bigger
 		b.set_meta("sfx", "")  # the game plays its own right / wrong sound
-		_paint(b, Color(0.22, 0.26, 0.4))
+		#_paint(b, Color(0.22, 0.26, 0.4))
+		_paint_bare(b)  # STANDARDS §19f: four bare numbers, no boxes; the tapped one still flashes
 		b.pressed.connect(_on_answer.bind(i))
 		grid.add_child(b)
 		answer_buttons.append(b)
@@ -285,7 +290,17 @@ func _flash_answer(index: int, ok: bool) -> void:
 	_paint_flash(b, Color(0.3, 0.9, 0.45) if ok else Color(0.95, 0.3, 0.3))
 	var t := create_tween()
 	t.tween_interval(0.22)
-	t.tween_callback(_paint.bind(b, Color(0.22, 0.26, 0.4)))
+	#t.tween_callback(_paint.bind(b, Color(0.22, 0.26, 0.4)))
+	t.tween_callback(_paint_bare.bind(b))
+
+## An answer as a bare number: no frame, a faint light only while it is pressed.
+func _paint_bare(button: Button) -> void:
+	for st in ["normal", "hover", "focus"]:
+		button.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var down := StyleBoxFlat.new()
+	down.bg_color = Color(1, 1, 1, 0.16)
+	down.set_corner_radius_all(14)
+	button.add_theme_stylebox_override("pressed", down)
 
 func _paint_flash(button: Button, color: Color) -> void:
 	var sb := HomeKit.neon_box(color, "normal")
@@ -399,6 +414,7 @@ const TITLE_FOR_HOME := preload("res://scripts/games/quick_math/quick_math_help.
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S6 Stone Slabs, own title font + colours.
 		# Dec-2026 audit: S8 Marquee. Was S6 Stone Slabs: its logo sat under the Skull Mode badge, and
 		# Rectangles (same category) uses Slabs too.

@@ -192,6 +192,9 @@ func _build_ui() -> void:
 	bar_top.add_child(top)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
+	HomeKit.bare_button(pause_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		pause_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	pause_btn.custom_minimum_size = Vector2(72, 64)
 	pause_btn.pressed.connect(_on_pause)
 	top.add_child(pause_btn)
@@ -311,6 +314,7 @@ func _build_home() -> void:
 		play.append({"text": "👥 Host a game", "sub": "2-8 phones, same place or far apart", "action": _open_mp_setup, "card": true})
 		play.append({"text": "🔑 Join with a code", "sub": "A friend hosts, you type the code", "action": _open_join, "card": true})
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		"play": play,
 		# Menu style (docs/MENU_STYLES.md): S11 Sticker Board; colours: a red-green-blue
 		# camera-sensor triad.
@@ -1054,7 +1058,12 @@ func _colour_grid(body: Control, on_pick: Callable, show_locked: bool) -> void:
 		b.custom_minimum_size = Vector2(72, 72)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color.html(E.color_by_id(id)[3]) if (found or not show_locked) else Color(0.16, 0.16, 0.2)
+		#sb.bg_color = Color.html(E.color_by_id(id)[3]) if (found or not show_locked) else Color(0.16, 0.16, 0.2)
+		# STANDARDS §19f: a colour not found yet is a bare "?" (the Color Book was 150 grey boxes); the
+		# colours themselves are the content.
+		sb.bg_color = Color.html(E.color_by_id(id)[3]) if (found or not show_locked) else Color(0, 0, 0, 0)
+		if not (found or not show_locked):
+			b.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
 		sb.set_corner_radius_all(10)
 		if found:
 			sb.border_color = Color.WHITE

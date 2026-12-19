@@ -88,6 +88,9 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
+	HomeKit.bare_button(pause_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		pause_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
@@ -105,6 +108,9 @@ func _build_ui() -> void:
 	mid.add_child(moves_label)
 	var undo_btn := Button.new()
 	undo_btn.text = "↶"
+	HomeKit.bare_button(undo_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		undo_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	undo_btn.tooltip_text = tr("Undo")
 	undo_btn.custom_minimum_size = Vector2(76, 64)
 	undo_btn.pressed.connect(_undo)
@@ -137,6 +143,7 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		"landing": "ring",
 		"landing_style": MenuStyles,
 		"title_colors": [Color("ff3d7f"), Color("ff8a3d"), Color("ffd23d")],
@@ -231,6 +238,8 @@ func _open_level_select() -> void:
 		b.text = txt
 		b.add_theme_font_size_override("font_size", 20)
 		b.custom_minimum_size = Vector2(0, 96)
+		HomeKit.bare_button(b, HomeKit.BUTTON)  # STANDARDS §19f: bare level numbers with their stars, no grid of boxes
+		b.add_theme_color_override("font_color", Color.WHITE if st > 0 else Color(1, 1, 1, 0.75))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_pick_level.bind(n, parts[0]))
 		grid.add_child(b)

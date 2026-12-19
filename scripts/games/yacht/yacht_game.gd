@@ -105,6 +105,9 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
+	HomeKit.bare_button(hub_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		hub_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
@@ -117,6 +120,9 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
+	HomeKit.bare_button(restart_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		restart_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
@@ -202,6 +208,15 @@ func _build_ui() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 24)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		# STANDARDS §19f: the 13 score rows are lines on a card, not 13 boxes (a hairline under each).
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var line := StyleBoxFlat.new()
+			line.bg_color = Color(1, 1, 1, 0.07 if st == "pressed" else 0.0)
+			line.border_color = Color(1, 1, 1, 0.3 if st == "hover" else 0.16)
+			line.border_width_bottom = 2
+			line.content_margin_left = 10
+			line.content_margin_right = 6
+			b.add_theme_stylebox_override(st, line)
 		b.pressed.connect(_on_category.bind(cat))
 		grid.add_child(b)
 		cat_buttons[cat] = b
@@ -456,6 +471,7 @@ const TITLE_FOR_HOME := preload("res://scripts/games/yacht/yacht_help.gd").TITLE
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S9 Arcade Marquee, own title font + colours.
 		"landing": "marquee",
 		"landing_style": MenuStyles,

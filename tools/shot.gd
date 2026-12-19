@@ -70,6 +70,13 @@ func _run(scene: String, steps: Array) -> void:
 		elif step == "buttons":
 			for b in _buttons(root):
 				print("  BUTTON [", b.text.replace("\n", " / "), "] ", b.get_global_rect())
+		elif step == "boxes":
+			# STANDARDS §19f: every framed or filled rectangle round a control that is on screen now.
+			var bx := _boxes()
+			print("BOXES ", bx.size())
+			for c in bx:
+				var t := str(c.get("text")).replace("\n", " / ") if "text" in c else ""
+				print("  BOX ", c.get_class(), " [", t if t != "" else str(c.name), "] ", c.get_global_rect())
 		elif step == "close_info":
 			var gi := _find_info(root)
 			if gi and gi.overlay and gi.overlay.visible:
@@ -95,6 +102,84 @@ func _run(scene: String, steps: Array) -> void:
 	print("DONE")
 	paused = false
 	quit(0)
+
+## §19f box count: buttons, panels and text fields drawn with a filled or framed style box, that are on
+## screen and not under a full-screen layer above them. An underline (bottom border only) is not a box;
+## a panel that fills most of the screen is a backdrop. Things a game draws itself (dice, boards) are
+## not seen here: count those on the picture.
+func _boxes() -> Array:
+	var all: Array = []
+	_controls(root, all)
+	var vp := root.get_visible_rect()
+	var out: Array = []
+	for i in all.size():
+		var c: Control = all[i]
+		var r := c.get_global_rect()
+		if r.size.x < 8 or r.size.y < 8 or not vp.intersects(r):
+			continue
+		if r.size.x >= vp.size.x * 0.8 and r.size.y >= vp.size.y * 0.6:
+			continue
+		var sb: StyleBox = null
+		if c is BaseButton:
+			if c is Button:
+				sb = c.get_theme_stylebox("disabled" if c.disabled else "normal")
+		elif c is PanelContainer or c is Panel:
+			sb = c.get_theme_stylebox("panel")
+		elif c is LineEdit:
+			sb = c.get_theme_stylebox("normal")
+		if not _is_box(sb) or _alpha(c) < 0.15:
+			continue
+		var covered := false
+		var mid := r.get_center()
+		for j in range(i + 1, all.size()):
+			var o: Control = all[j]
+			if o.mouse_filter != Control.MOUSE_FILTER_STOP or c.is_ancestor_of(o) or o.is_ancestor_of(c):
+				continue
+			var orr := o.get_global_rect()
+			if orr.size.x >= vp.size.x * 0.8 and orr.size.y >= vp.size.y * 0.6 and orr.has_point(mid) and not _shares_screen(o, c):
+				covered = true
+				break
+		if not covered:
+			out.append(c)
+	return out
+
+## True when `c` sits inside the same full-screen layer as `o`'s parent chain (so `o` is its backdrop sibling).
+func _shares_screen(o: Control, c: Control) -> bool:
+	var p := o.get_parent()
+	return p != null and p != root and p.is_ancestor_of(c) and o.get_index() < _child_under(p, c).get_index()
+
+func _child_under(p: Node, c: Node) -> Node:
+	var n := c
+	while n.get_parent() != p:
+		n = n.get_parent()
+	return n
+
+func _alpha(c: Control) -> float:
+	var a := 1.0
+	var n: Node = c
+	while n != null and n is CanvasItem:
+		a *= (n as CanvasItem).modulate.a * (n as CanvasItem).self_modulate.a if n == c else (n as CanvasItem).modulate.a
+		n = n.get_parent()
+	return a
+
+func _is_box(sb: StyleBox) -> bool:
+	if sb == null or sb is StyleBoxEmpty:
+		return false
+	if sb is StyleBoxFlat:
+		var f := sb as StyleBoxFlat
+		if f.draw_center and f.bg_color.a > 0.08:
+			return true
+		var sides := int(f.border_width_left > 0) + int(f.border_width_right > 0) + int(f.border_width_top > 0)
+		return sides > 0 and f.border_color.a > 0.08
+	return true
+
+func _controls(n: Node, out: Array) -> void:
+	if n is Control:
+		if not (n as Control).is_visible_in_tree():
+			return
+		out.append(n)
+	for ch in n.get_children():
+		_controls(ch, out)
 
 func _buttons(n: Node) -> Array:
 	var out: Array = []

@@ -105,6 +105,9 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
+	HomeKit.bare_button(pause_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		pause_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_home)
@@ -117,6 +120,9 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
+	HomeKit.bare_button(restart_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		restart_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_restart)
@@ -200,6 +206,7 @@ func _build_ui() -> void:
 	for n in [2, 3, 4]:
 		modes.append({"text": "👥 %d Players" % n, "sub": "One phone", "multi": true, "row": "players", "action": _new_local.bind(n)})
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S6 Stone Slabs; colours analogous pinks.
 		"landing": "slabs",
 		"landing_style": MenuStyles,
@@ -287,12 +294,19 @@ func _render() -> void:
 		else:
 			sb.bg_color = Color(col, 0.25 if active else 0.1)
 			sb.border_color = col if active else Color(col, 0.5)
+		# STANDARDS §19f: the score is bare text; a line in the player's colour marks whose turn it is.
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.set_border_width_all(0)
+		sb.border_width_bottom = 5 if active else 0
+		sb.border_color = col
+		sb.set_corner_radius_all(0)
 		p.add_theme_stylebox_override("panel", sb)
 		var l := Label.new()
 		l.text = "%s\n%d" % [_name_of(i), engine.scores[i]]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 24)
-		l.add_theme_color_override("font_color", HomeKit.CLASSIC.ink if _is_classic() else Color.WHITE)
+		#l.add_theme_color_override("font_color", HomeKit.CLASSIC.ink if _is_classic() else Color.WHITE)
+		l.add_theme_color_override("font_color", Color.WHITE if active else Color(1, 1, 1, 0.6))  # §19f: no ivory panel behind it now
 		#p.add_child(l)
 		# Dec-2026 audit: a bar under each score shows how close that player is to the goal.
 		var col_box := VBoxContainer.new()

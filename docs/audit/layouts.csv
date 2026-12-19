@@ -147,5 +147,6 @@ tarot,party,Landing style List over painted table (kept; landing_styles.gd),full
 hue_hunt,party,S13 Holo Panel (new; was S11 Stickers: title cut on PC),compact,dark indigo + viewfinder frame + camera on a pedestal,red / green / blue sensor triad + gold,own title.ttf,n,2026-12-18
 guess_person,party,Stock carousel (kept; menu_carousel.gd, face-card thread),compact,near-black + the cover's crowd of faces,gold / green PLAY,kit font,y,2026-12-18
 quick_math,intelligence,S8 Marquee (new; was S6 Slabs = Rectangles),compact,night blue gradient + bulb frame + 7 x 8 = 56,cyan / yellow / pink / green,own title.ttf,n,2026-12-18
-arrow_cube,puzzle,S13 Holo Panel (new; was S2 Center Ring = Maze Paint),compact,deep blue + holo panel + cube on the projector,ice cyan / amber,kit font,n,2026-12-18
+arrow_cube,puzzle,S18 Diamond Tree (2026-12-19; Holo rail overlapped its rows; was S2 Center Ring = Maze Paint),compact,deep blue + holo panel + cube on the projector,ice cyan / amber,kit font,n,2026-12-18
 maze_paint,puzzle,S2 Center Ring (kept; ball game),compact,plum night + painted maze,pink / orange / yellow,kit font,n,2026-12-18
+bunco,dice,S4 Monument over the owner picture on phones (2026-12-19 §19f; was old stacked list) / S16 Brass on PC,compact,owner picture (bears at the table),orange / green / purple,title.ttf,n,2026-12-19

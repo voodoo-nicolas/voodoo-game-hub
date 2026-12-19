@@ -106,6 +106,9 @@ func _build_ui() -> void:
 	top_margin.add_child(top_bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
+	HomeKit.bare_button(pause_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		pause_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause)
@@ -229,6 +232,7 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/tarot/tarot_help.gd"))
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		"help": preload("res://scripts/games/tarot/tarot_help.gd"),
 		"info": info,
 		"accent": HomeKit.PURPLE,
@@ -709,6 +713,9 @@ func _show_collection() -> void:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.custom_minimum_size = Vector2(0, 74)
 			b.add_theme_font_size_override("font_size", 22)
+			HomeKit.bare_button(b, HomeKit.GOLD)  # STANDARDS §19f: the found cards are bare names (18 boxes before)
+			b.add_theme_color_override("font_color", Color("f3e6c8"))
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.pressed.connect(_show_detail.bind(i, not bool(e["up"])))
 			grid.add_child(b)
 	home.show_card(parts[0])

@@ -90,6 +90,9 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
+	HomeKit.bare_button(pause_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		pause_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
@@ -104,6 +107,9 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
+	HomeKit.bare_button(restart_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		restart_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.pressed.connect(_restart)
 	bar.add_child(restart_btn)
@@ -166,6 +172,7 @@ func _build_ui() -> void:
 		modes.append({"text": tr("vs %d") % n + " 🤖", "sub": tr("1 computer") if n == 1 else tr("%d computers") % n, "row": "cpu",
 			"color": [HomeKit.CYAN, HomeKit.PURPLE, HomeKit.PINK][n - 1], "action": _new_game.bind(n + 1)})
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S11 Stickers, own title font + colours.
 		#"landing": "monument",
 		"landing": "stickers",

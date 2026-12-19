@@ -92,6 +92,9 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
+	HomeKit.bare_button(hub_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		hub_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
@@ -148,6 +151,8 @@ func _build_menu(root: VBoxContainer) -> void:
 		b.text = "%s  %s" % [CAT_ICONS[cat], tr(cat)]
 		b.custom_minimum_size = Vector2(420, 120)
 		b.add_theme_font_size_override("font_size", 40)
+		HomeKit.bare_button(b, HomeKit.BUTTON)  # STANDARDS §19f: a picture and its name, no box
+		b.add_theme_color_override("font_color", Color.WHITE)
 		b.pressed.connect(_start.bind(cat))
 		grid.add_child(b)
 	var how := _label(28, Color(0.75, 0.75, 0.85))
@@ -155,6 +160,7 @@ func _build_menu(root: VBoxContainer) -> void:
 	box.add_child(how)
 	tilt_btn = Button.new()
 	tilt_btn.add_theme_font_size_override("font_size", 26)
+	HomeKit.bare_button(tilt_btn, HomeKit.BUTTON)  # §19f
 	tilt_btn.pressed.connect(_toggle_tilt)
 	box.add_child(tilt_btn)
 
@@ -219,6 +225,7 @@ func _build_results(root: VBoxContainer) -> void:
 	cats.text = tr("Categories")
 	cats.custom_minimum_size = Vector2(380, 96)
 	cats.add_theme_font_size_override("font_size", 34)
+	HomeKit.bare_button(cats, HomeKit.BUTTON)  # §19f: Play Again keeps the box
 	cats.pressed.connect(_show_menu)
 	row.add_child(cats)
 
@@ -394,6 +401,9 @@ func _build_home() -> void:
 		cfg["landing_style"] = MenuStyles
 		cfg["landing_art"] = true
 		cfg["landing_art_alpha"] = 0.9
+	# STANDARDS §19f: pause menu as bare words, no boxes
+	cfg["pause"] = "carousel"
+	cfg["pause_plain"] = true
 	home = HomeKit.new(cfg)
 	add_child(home)
 

@@ -127,6 +127,7 @@ func _build_ui() -> void:
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(bar)
 	var pause_btn := _button("⏸", _on_pause, false)
+	pause_btn.set_meta("bare", true)  # STANDARDS §19f: only Safe and Remove keep a box
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	bar.add_child(pause_btn)
 	title_label = Label.new()
@@ -164,12 +165,16 @@ func _build_ui() -> void:
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row_margin.add_child(actions)
 	undo_btn = _button(tr("↶ Undo"), _on_undo)
+	undo_btn.set_meta("bare", true)
 	actions.add_child(undo_btn)
 	safe_btn = _button(tr("👁 Safe"), _on_safe)
 	actions.add_child(safe_btn)
 	remove_btn = _button(tr("✂ Remove"), _on_remove)
 	actions.add_child(remove_btn)
-	actions.add_child(_button("⟲", world.reset_view, false))
+	#actions.add_child(_button("⟲", world.reset_view, false))
+	var view_btn := _button("⟲", world.reset_view, false)
+	view_btn.set_meta("bare", true)
+	actions.add_child(view_btn)
 
 	feedback_timer = Timer.new()
 	feedback_timer.one_shot = true
@@ -190,11 +195,15 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S2 Center Ring; colours: ice cyan on deep blue.
 		# Dec-2026 audit: S13 Holo Panel (the cube stands on the projector). Was S2 Center Ring, the same
 		# as Maze Paint next to it in the category, and the ring's rows sat on top of the cube.
 		# "landing": "ring",
-		"landing": "holo",
+		# 2026-12-19 (§19f pass): S18 Diamond Tree. On the new Holo panel (sized to its rows) the icon
+		# rail wrapped over RESUME and QUICK PLAY when a game has only four rows.
+		# "landing": "holo",
+		"landing": "diamond",
 		"landing_style": MenuStyles,
 		"title_colors": [Color("e9f6ff"), Color("27e0d0"), Color("38b6ff")],
 		"landing_colors": [Color("07102a"), Color("16245a")],
@@ -260,6 +269,13 @@ func _set_skin(name: String) -> void:
 	if title_label:
 		title_label.add_theme_color_override("font_color", ink)
 	for b in my_buttons:
+		if b.has_meta("bare"):  # §19f: bare text in the ink colour, no box
+			for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+				b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+			for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				b.add_theme_color_override(fc, ink)
+			b.add_theme_color_override("font_disabled_color", Color(ink, 0.35))
+			continue
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 			b.add_theme_stylebox_override(st, _btn_box(st))
 		for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -680,9 +696,11 @@ func _open_level_select() -> void:
 	for n in range(1, clampi(int(progress.get("next", 1)), 1, E.LEVEL_COUNT) + 1):
 		var b := Button.new()
 		var st := int(progress.stars.get(str(n), 0))
-		b.text = str(n) if st == 0 else "%d
-%s" % [n, "★".repeat(st)]
+		#b.text = str(n) if st == 0 else "%d<line break>%s" % [n, "★".repeat(st)]  (a real line break inside the string: CR+LF on Windows)
+		b.text = str(n) if st == 0 else "%d\n%s" % [n, "★".repeat(st)]
 		b.custom_minimum_size = Vector2(0, 70)
+		HomeKit.bare_button(b, HomeKit.BUTTON)  # STANDARDS §19f: bare level numbers with their stars, no grid of boxes
+		b.add_theme_color_override("font_color", Color.WHITE if st > 0 else Color(1, 1, 1, 0.75))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_pick_level.bind(n, parts[0]))
 		grid.add_child(b)

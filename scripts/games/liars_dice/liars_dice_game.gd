@@ -88,6 +88,9 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
+	HomeKit.bare_button(hub_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		hub_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
@@ -100,6 +103,9 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
+	HomeKit.bare_button(restart_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		restart_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
@@ -177,6 +183,7 @@ func _build_ui() -> void:
 		b.custom_minimum_size = Vector2(92, 80)
 		b.add_theme_font_size_override("font_size", 46)
 		b.focus_mode = Control.FOCUS_NONE
+		HomeKit.bare_button(b, Color(1, 0.85, 0.3))  # STANDARDS §19f: bare numbers, the picked one underlined
 		b.pressed.connect(_pick_face.bind(f))
 		frow.add_child(b)
 		face_buttons.append(b)
@@ -251,6 +258,7 @@ func _small_button(text: String, action: Callable) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(90, 70)
 	b.add_theme_font_size_override("font_size", 34)
+	HomeKit.bare_button(b, HomeKit.BUTTON)  # STANDARDS §19f: − and + are bare signs
 	b.pressed.connect(action)
 	return b
 
@@ -348,7 +356,8 @@ func _refresh() -> void:
 	liar_btn.disabled = not mine or engine.bid == Vector2i.ZERO
 	qty_label.text = tr("%d dice") % my_qty
 	for i in face_buttons.size():
-		face_buttons[i].modulate = Color(1, 0.85, 0.3) if i + 1 == my_face else Color(1, 1, 1)
+		#face_buttons[i].modulate = Color(1, 0.85, 0.3) if i + 1 == my_face else Color(1, 1, 1)
+		HomeKit.bare_button(face_buttons[i], Color(1, 0.85, 0.3), i + 1 == my_face)  # §19f
 	if not revealing:
 		var who := _name(engine.turn)
 		var bid_part := tr("No bid yet.") if engine.bid == Vector2i.ZERO else tr("Current bid: %s by %s.") % [_bid_text(engine.bid), _name(engine.bidder)]
@@ -543,6 +552,7 @@ const TITLE_FOR_HOME := preload("res://scripts/games/liars_dice/liars_dice_help.
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S1 Corner Ghost, own title font + colours.
 		"landing": "ghost",
 		"landing_style": MenuStyles,

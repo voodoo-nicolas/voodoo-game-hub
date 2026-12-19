@@ -79,6 +79,9 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
+	HomeKit.bare_button(pause_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		pause_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_home)
@@ -91,6 +94,9 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
+	HomeKit.bare_button(restart_btn, HomeKit.BUTTON)  # STANDARDS §19f: a bare icon, no box
+	for _fc in ["font_color", "font_focus_color"]:
+		restart_btn.add_theme_color_override(_fc, Color(1, 1, 1, 0.92))
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_restart)
@@ -203,11 +209,18 @@ func _build_ui() -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 10)
 	row_margin.add_child(actions)
-	actions.add_child(_button(tr("⌫"), _on_back, 86 * k))
+	#actions.add_child(_button(tr("⌫"), _on_back, 86 * k))
+	var back_key := _button(tr("⌫"), _on_back, 86 * k)
+	HomeKit.bare_button(back_key, HomeKit.BUTTON)  # STANDARDS §19f: only Enter keeps a box
+	actions.add_child(back_key)
 	actions.add_child(_button(tr("✔ Enter"), _on_enter, 150 * k))
 	hint_btn = _button(tr("💡 Hint"), _on_hint, 130 * k)
+	HomeKit.bare_button(hint_btn, HomeKit.BUTTON)  # §19f
 	actions.add_child(hint_btn)
-	actions.add_child(_button(tr("Skip"), _on_skip, 110 * k))
+	#actions.add_child(_button(tr("Skip"), _on_skip, 110 * k))
+	var skip_key := _button(tr("Skip"), _on_skip, 110 * k)
+	HomeKit.bare_button(skip_key, HomeKit.BUTTON)  # §19f
+	actions.add_child(skip_key)
 
 	feedback_timer = Timer.new()
 	feedback_timer.one_shot = true
@@ -227,6 +240,7 @@ func _build_ui() -> void:
 	for n in [2, 3, 4]:
 		modes.append({"text": "👥 %d Players" % n, "sub": "Take turns", "multi": true, "row": "players", "action": _new_game.bind(n)})
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S11 Sticker Board, own title font + colours.
 		# Dec-2026 audit: S8 Marquee (was S11 Sticker Board, the same as Fastest Finger, the game before it in Party).
 		# "landing": "stickers",
@@ -290,6 +304,14 @@ func _build_keyboard() -> void:
 			b.custom_minimum_size = Vector2(kw, kw * 1.2)
 			b.add_theme_font_size_override("font_size", int(kw * 0.5))
 			b.focus_mode = Control.FOCUS_NONE
+			# STANDARDS §19f: the keys are bare letters (26 boxes before); a key lights up only while pressed.
+			for st in ["normal", "hover", "focus", "disabled"]:
+				b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+			var down := StyleBoxFlat.new()
+			down.bg_color = Color(1, 1, 1, 0.22)
+			down.set_corner_radius_all(10)
+			b.add_theme_stylebox_override("pressed", down)
+			b.add_theme_font_size_override("font_size", int(kw * 0.62))
 			b.set_meta("sfx", "key")
 			b.pressed.connect(_on_key.bind(ch.to_lower()))
 			row.add_child(b)
