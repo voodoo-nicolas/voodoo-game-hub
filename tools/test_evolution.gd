@@ -1150,7 +1150,11 @@ func _growth_and_species() -> void:
 	bp.player.mass = Data.LEVELS[3]
 	check(bp.level() == 4 and not bp.can_buy("plan_lionfish"), "...size 4 is still too small")
 	bp.player.mass = Data.LEVELS[4]
+	for k in ["growth", "growth_4", "growth_5"]:
+		bp.owned[k] = 1
+	check(bp.level() == 5 and bp.plan() == "" and not bp.can_buy("growth_6"), "no growing past size 5 without a body plan (owner 2026-12-19, Data.PLAN_GATE)")
 	check(bp.level() == 5 and bp.buy("plan_lionfish") and bp.plan() == "lionfish", "pick the lionfish at size 5")
+	check(bp.can_buy("growth_6"), "...with a body plan, Growth size 6 opens")
 	check(not bp.can_buy("plan_marlin") and bp.node_state("plan_marlin") == "closed", "the other plans close")
 	var gone := true
 	for id in ["plan_squid", "tentacles", "stinger", "grab", "plan_eel", "shock", "plan_crab", "claw_left", "decoy", "limb", "plan_marlin", "cilia", "rush"]:

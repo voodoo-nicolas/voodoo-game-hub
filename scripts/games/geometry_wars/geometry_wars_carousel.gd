@@ -107,6 +107,12 @@ class Menu extends Base:
 		# game's own pre-§19b one: _build_footer() is no longer called, `footer` stays null.
 		for b in [play_btn, camp_btn, modes_btn, rec, opt]:
 			_squash(b)
+		# No boxes (owner 2026-12-18): CAMPAIGN, MODES, 🏆 ⚙ are bare glowing words; PLAY keeps its
+		# green pill, the one thing to tap.
+		_bare(camp_btn, Color("ffc93a"))
+		_bare(modes_btn, accent())
+		_bare(rec, accent())
+		_bare(opt, accent())
 		# MODES: three ways to play + the door to the challenges.
 		var ms := add_screen("modes", "modes", _hero("modes"))
 		corner(ms, "←", kit.back_screen)
@@ -320,9 +326,29 @@ class Menu extends Base:
 				art.locked = not open
 			sub.text = "" if open else "🔒 " + kit.tr("Level %d") % int(Levels.MODE_UNLOCK[k])
 			b.modulate = Color(1, 1, 1, 1) if open else Color(0.75, 0.75, 0.8, 0.9)
-			mark(b, k == last)
-			_solid(b)
-		_solid(doors["more"])
+			_bare_door(b, k == last)
+		_bare_door(doors["more"], false)
+		# Was mark() (a green ring on the last mode played) + _solid() (glass panels): boxes,
+		# dropped 2026-12-18 (owner: "lose these boxes"). The last one played has a green word.
+
+	## A button as a bare glowing word: no box in any state.
+	func _bare(b: Button, col: Color) -> void:
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		for k in ["font_color", "font_focus_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, col.lerp(Color.WHITE, 0.3))
+		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		b.add_theme_color_override("font_outline_color", Color(col, 0.5))
+		b.add_theme_constant_override("outline_size", 14)
+
+	## A mode door with no frame: its picture and word over the nebula; the last mode played
+	## has its word in green.
+	func _bare_door(b: Button, picked: bool) -> void:
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		var w: Label = b.get_node_or_null("Word")
+		if w:
+			w.add_theme_color_override("font_color", GO if picked else Color.WHITE)
 
 	## Doors read as solid glass panels over the nebula (mark() leaves them 55% see-through).
 	func _solid(b: Button) -> void:
@@ -503,24 +529,61 @@ class Art extends Control:
 		_loop(body, Color(0.7, 0.95, 1.0, a))
 		_flush(maxf(1.5, k * 0.06))
 
-	# -- a neon spirit: a spinning shape in its colour --
+	# -- an enemy from the game, drawn as it looks in play (owner 2026-12-18: the menus showed
+	#    shapes that never appear; was a spinning square / diamond / cross / triangle) --
+	## kind_i picks: 0 grunt eye, 1 wanderer crossbones, 2 weaver tiki mask, 3 spinner,
+	## 4 proton sprite, 5 neutron rune orb (colours as Core.COLORS).
+	const ENEMY_COLS := [Color("ff4f9a"), Color("f2e6b8"), Color("3aff9a"), Color("ff8c2b"), Color("6ad8ff"), Color("2be0c0")]
 	func _spirit(c: Vector2, r: float, kind_i: int, a: float = 1.0) -> void:
-		var cols := [Color("30e0ff"), Color("ff3df0"), Color("8a5bff"), Color("3dff8a"), Color("ffb03a")]
-		var col: Color = cols[kind_i % cols.size()]
+		var col: Color = ENEMY_COLS[kind_i % ENEMY_COLS.size()]
 		col.a = a
-		match kind_i % 4:
-			0:
-				_loop(_poly(c, r, 4, t * 2.0), col)
-			1:
-				_loop(_poly(c, r * 0.9, 4, PI / 4.0 + t * 1.3), col)
-				_seg(c - Vector2(r, 0) * 0.6, c + Vector2(r, 0) * 0.6, col)
-			2:
-				for i in 4:
-					var ang := t * 3.0 + TAU * i / 4.0
-					_seg(c, c + Vector2(cos(ang), sin(ang)) * r, col)
-					_seg(c + Vector2(cos(ang), sin(ang)) * r, c + Vector2(cos(ang + 0.7), sin(ang + 0.7)) * r * 0.6, col)
-			_:
-				_loop(_poly(c, r, 3, -PI / 2.0 + sin(t * 2.0) * 0.3), col)
+		var spin := t * 3.0 + kind_i
+		match kind_i % 6:
+			0:  # grunt: a stalking eye, its pupil wandering
+				var lid := PackedVector2Array()
+				for i in 13:
+					var x := -1.0 + i / 6.0
+					lid.append(c + Vector2(x * r * 1.35, -(1.0 - x * x) * r * 0.8))
+				for i in range(11, 0, -1):
+					var x := -1.0 + i / 6.0
+					lid.append(c + Vector2(x * r * 1.35, (1.0 - x * x) * r * 0.8))
+				_loop(lid, col)
+				var look := Vector2(cos(t * 1.3 + kind_i), sin(t * 0.9)) * r * 0.3
+				_loop(_poly(c + look, r * 0.42, 14, 0.0), col)
+				_loop(_poly(c + look, r * 0.15, 8, 0.0), Color(1, 0.9, 0.95, a))
+			1:  # wanderer: crossbones, tumbling
+				for i in 2:
+					var ang := spin * 1.2 + i * PI / 2.0 + PI / 4.0
+					var d := Vector2(cos(ang), sin(ang)) * r * 1.15
+					_seg(c - d, c + d, col)
+					for e in [c - d, c + d]:
+						var p := Vector2(-d.y, d.x).normalized() * r * 0.22
+						_loop(_poly(e + p, r * 0.2, 8, 0.0), col)
+						_loop(_poly(e - p, r * 0.2, 8, 0.0), col)
+			2:  # weaver: a swaying tiki mask
+				var sway := sin(spin * 0.6) * 0.18
+				var m := [Vector2(-0.85, -0.9), Vector2(0.85, -0.9), Vector2(0.95, 0.1), Vector2(0.55, 1.05), Vector2(-0.55, 1.05), Vector2(-0.95, 0.1)]
+				var pts := PackedVector2Array()
+				for v in m:
+					pts.append(c + ((v as Vector2) * r * 1.2).rotated(sway))
+				_loop(pts, col)
+				for sd in [-1.0, 1.0]:
+					_seg(c + (Vector2(sd * 0.62, -0.42) * r).rotated(sway), c + (Vector2(sd * 0.18, -0.25) * r).rotated(sway), col)
+				for i in 6:
+					_seg(c + (Vector2(-0.5 + i / 6.0, 0.45 + (0.18 if i % 2 == 1 else 0.0)) * r).rotated(sway),
+						c + (Vector2(-0.5 + (i + 1) / 6.0, 0.45 + (0.18 if i % 2 == 0 else 0.0)) * r).rotated(sway), col)
+			3:  # spinner: three lobes spinning together
+				for i in 3:
+					var ang := spin * 1.3 + i * TAU / 3.0
+					_loop(_poly(c + Vector2(cos(ang), sin(ang)) * r * 0.55, r * 0.55, 14, 0.0), col)
+			4:  # proton: a little sprite with two eyes, skittering
+				var jit := Vector2(sin(t * 31.0 + kind_i), cos(t * 27.0)) * r * 0.12
+				_loop(_poly(c + jit, r * 0.9, 14, 0.0), col)
+				for sd in [-1.0, 1.0]:
+					_loop(_poly(c + jit + Vector2(sd * r * 0.32, -r * 0.1), r * 0.14, 6, 0.0), Color(1, 1, 1, a))
+			_:  # neutron: a rune orb, a turning triangle inside
+				_loop(_poly(c, r * 1.05, 20, 0.0), col)
+				_loop(_poly(c, r * 0.62, 3, spin * 1.5), col)
 
 	# -- the heroes: the owner's nebula + a neon floor; the Landing adds the skull's fight --
 	func _hero(s: Vector2) -> void:
@@ -640,7 +703,7 @@ class Art extends Control:
 	func _burst(p: Vector2, i: int) -> void:
 		if _sparks.size() > 120:
 			return
-		var cols := [Color("30e0ff"), Color("ff3df0"), Color("8a5bff"), Color("3dff8a"), Color("ffb03a")]
+		var cols := ENEMY_COLS
 		for j in 10:
 			var ang := randf() * TAU
 			_sparks.append([p, Vector2(cos(ang), sin(ang)) * randf_range(120.0, 360.0), 0.0, cols[i % cols.size()]])

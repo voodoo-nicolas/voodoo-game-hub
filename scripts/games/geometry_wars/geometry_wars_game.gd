@@ -6,7 +6,7 @@ const IntroFilm = preload("res://scripts/games/geometry_wars/intro_film.gd")
 ## geometry_wars_help.gd TITLE + manifest.json): a dual-stick neon voodoo
 ## shooter. Your ship is a horned skull firing a storm of pins. The classic
 ## modes (Endless, Time Attack, Unarmed, Sanctuary, Stampede, Coffin, Boss
-## Rush) and the Campaign (40 levels in 6 worlds, bosses, familiars, Cursed
+## Rush) and the Campaign (72 levels in 8 worlds since 2026-12-19, was 40 in 6, bosses, familiars, Cursed
 ## runs) all run on one rule set per game (geometry_wars_levels.gd).
 ##
 ## Files: _core (enemies, bullets, collisions), _bosses, _drones, _levels
@@ -25,6 +25,7 @@ const Core = preload("res://scripts/games/geometry_wars/geometry_wars_core.gd")
 const Bosses = preload("res://scripts/games/geometry_wars/geometry_wars_bosses.gd")
 const Drones = preload("res://scripts/games/geometry_wars/geometry_wars_drones.gd")
 const Ship = preload("res://scripts/games/geometry_wars/geometry_wars_ship.gd")
+const ShipUp = preload("res://scripts/games/geometry_wars/geometry_wars_ship_up.gd")
 const Levels = preload("res://scripts/games/geometry_wars/geometry_wars_levels.gd")
 const Sounds = preload("res://scripts/games/geometry_wars/geometry_wars_sounds.gd")
 const Campaign = preload("res://scripts/games/geometry_wars/geometry_wars_campaign.gd")
@@ -214,12 +215,32 @@ var zones: Array = []
 var king_zone: int = -1
 var bosses: Array = []
 var drones: Array = []
+## Ship upgrades (geometry_wars_ship_up.gd): the levels this run flies with ({} outside the
+## campaign), the sentry towers out [{pos, life, fire_t}], the flare {pos, life} ({} = none).
+var ship_up: Dictionary = {}
+var sentries: Array = []
+var sentry_t := 0.0
+var flare: Dictionary = {}
+var flare_t := 0.0
 var rays: Array = []
 var popups: Array = []
 var shockwave_t: float = -1.0  # seconds since the last bomb, -1 = none
 var bomb_pos := Vector2.ZERO
 ## Tombstones the Watcher's beam and shots can't pass (Rect2s in map pixels).
 var blocks: Array = []
+## A level's walls ("walls": "ring", owner 2026-12-18, his sketch walls.jpg: a
+## ring of 8 curved pieces with gaps round the middle of the map). Collision
+## pieces [a, b] (each WALL_HALF thick) and the outlines drawn. Built from the
+## level's rules, so never saved. They stop you, enemies, boss shots and the
+## Watcher's beam; your own shots and the bosses pass through.
+var walls: Array = []
+## The pause menu's star progress (kit cfg "pause_top"): a bar filling toward
+## ★★★ with a line at ★ and ★★ (owner 2026-12-18, "like the Claude usage bar").
+var star_bar: Control = null
+var wall_pieces: Array = []
+const WALL_HALF := 0.6
+const WALL_RING := 0.36      # the ring's radius, as a share of the map's width / height
+const WALL_GAP := 13.0       # degrees of open gap between two pieces
 ## The Watcher's beams this frame, cut short at the first tombstone:
 ## [{from, to, on (firing), half (width)}], drawn by the arena.
 var beams: Array = []
@@ -453,10 +474,12 @@ func _process(delta: float) -> void:
 		var pull := Core.well_pull(enemies, player_pos)
 		for b in bosses:
 			pull += Bosses.pull(b, player_pos)
-		player_pos += move_dir * Core.PLAYER_TOP_SPEED * u * delta + pull * delta
+		player_pos += move_dir * Core.PLAYER_TOP_SPEED * ShipUp.speed_k(ship_up) * u * delta + pull * delta
 		player_pos = player_pos.clamp(Vector2.ZERO, arena_size)
 		if not blocks.is_empty():
 			player_pos = _out_of_blocks(player_pos, PLAYER_RADIUS * u)
+		if not walls.is_empty():
+			player_pos = _out_of_walls(player_pos, PLAYER_RADIUS * u)
 
 	if invuln_timer > 0.0:
 		invuln_timer = maxf(0.0, invuln_timer - delta)
@@ -482,7 +505,7 @@ func _process(delta: float) -> void:
 	if firing:
 		if fire_cooldown_timer <= 0.0:
 			_fire_burst(aim_dir)
-			fire_cooldown_timer += FIRE_INTERVAL
+			fire_cooldown_timer += FIRE_INTERVAL * ShipUp.fire_k(ship_up)
 	elif fire_cooldown_timer < 0.0:
 		fire_cooldown_timer = 0.0
 
@@ -491,8 +514,14 @@ func _process(delta: float) -> void:
 		_spawn_step(delta)
 
 	# --- enemies ---
-	for ev in Core.update_enemies(enemies, player_pos, arena_size, delta, bullets, crystals):
+	# a burning flare draws every chaser to it instead of you (ship upgrade)
+	var lure: Vector2 = flare.pos if not flare.is_empty() else player_pos
+	for ev in Core.update_enemies(enemies, lure, arena_size, delta, bullets, crystals):
 		_on_event(ev)
+	if not walls.is_empty():
+		for e in enemies:
+			if not (e.type in Core.GATES or e.type in Core.FLYBYS):
+				e.pos = _out_of_walls(e.pos, Core.radius_e(e))
 	var benders: Array = []
 	for b in bosses:
 		var bd := Bosses.bender(b)
@@ -500,7 +529,7 @@ func _process(delta: float) -> void:
 			benders.append(bd)
 	Core.update_bullets(bullets, arena_size, delta, enemies, benders)
 	Core.update_enemy_bullets(ebullets, arena_size, delta)
-	if not blocks.is_empty():
+	if not blocks.is_empty() or not walls.is_empty():
 		_ebullets_on_cover()
 	if rules.king:
 		Core.push_out_of_zones(enemies, zones)
@@ -528,6 +557,10 @@ func _process(delta: float) -> void:
 			for ev in Drones.update(d, ctx, delta):
 				_on_drone_event(ev)
 
+	# --- ship upgrades: sentry towers and flares ---
+	if not ship_up.is_empty():
+		_update_ship_kit(delta)
+
 	# --- hits ---
 	for k in Core.resolve_bullet_hits(bullets, enemies, BULLET_RADIUS * u):
 		_on_kill(k)
@@ -542,7 +575,7 @@ func _process(delta: float) -> void:
 	else:
 		Core.update_mines(mines, Vector2(-9999, -9999), 0.0, delta)
 
-	var picked: int = Core.update_crystals(crystals, player_pos, delta) if respawn_t <= 0.0 else 0
+	var picked: int = Core.update_crystals(crystals, player_pos, delta, ShipUp.magnet_k(ship_up)) if respawn_t <= 0.0 else 0
 	if picked > 0:
 		_add_geoms(picked)
 	geom_chain_t -= delta
@@ -772,10 +805,10 @@ func _spawn_boss(kind: String, tier: int) -> void:
 	p = p.clamp(Vector2(7, 7) * u, arena_size - Vector2(7, 7) * u)
 	if p.distance_to(player_pos) < 9.0 * u:
 		p = (player_pos + Vector2(12, 0).rotated(randf() * TAU) * u).clamp(Vector2(7, 7) * u, arena_size - Vector2(7, 7) * u)
-	var b := Bosses.make(kind, p, tier)
+	var b := Bosses.make(kind, p, tier, rules.get("boss_mods", {}))
 	b.deaths_at = deaths  # a flawless kill: no life lost while it was out
 	bosses.append(b)
-	if kind == "watcher" and blocks.is_empty():
+	if kind == "watcher" and blocks.is_empty() and walls.is_empty():
 		_place_cover(b)
 	_sfx("boss_warn", 0.0, 1.0, 400)
 	_show_banner("⚠ " + tr(Bosses.name_of(b)).to_upper() + " ⚠", Bosses.color_of(b))
@@ -931,6 +964,74 @@ func _check_bosses_dead() -> void:
 			_crumble_cover()
 		if rules.campaign and bosses.is_empty() and boss_events_left <= 0:
 			_on_level_bosses_beaten()
+		elif rules.campaign and bosses.is_empty() and boss_events_left > 0:
+			# Beat one boss before the next is due: it comes in 3 s, no waiting
+			# around (boss levels end on the last kill, owner 2026-12-18).
+			for j in (rules.events as Array).size():
+				if str(rules.events[j][2]) == "boss" and float(ev_next[j]) != INF:
+					ev_next[j] = minf(float(ev_next[j]), elapsed_seconds + 3.0)
+
+## Sentry towers drop where you are on a timer and zap the nearest enemy in reach; a flare
+## pops out behind you when an enemy gets close and burns for a while (ShipUp header).
+func _update_ship_kit(delta: float) -> void:
+	var u: float = Core.U
+	var sl := ShipUp.lv(ship_up, "sentry")
+	if sl > 0 and respawn_t <= 0.0:
+		sentry_t -= delta
+		if sentry_t <= 0.0:
+			sentry_t = float(ShipUp.SENTRY_EVERY[sl])
+			sentries.append({"pos": player_pos, "life": float(ShipUp.SENTRY_LIFE[sl]), "fire_t": 0.3})
+			_sfx("zone_on", -8.0, 1.5, 200)
+	for i in range(sentries.size() - 1, -1, -1):
+		var s: Dictionary = sentries[i]
+		s.life = float(s.life) - delta
+		if float(s.life) <= 0.0:
+			_spark_burst(s.pos, ShipUp.COLOR, 10, 0.6)
+			sentries.remove_at(i)
+			continue
+		s.fire_t = float(s.fire_t) - delta
+		if float(s.fire_t) > 0.0:
+			continue
+		var best := ShipUp.SENTRY_RANGE * u
+		var target := Vector2.INF
+		for e in enemies:
+			if float(e.warm) > 0.0 or e.type in Core.GATES:
+				continue
+			var d: float = (e.pos as Vector2).distance_to(s.pos)
+			if d < best:
+				best = d
+				target = e.pos
+		for b in bosses:
+			var d: float = (b.pos as Vector2).distance_to(s.pos)
+			if d < best:
+				best = d
+				target = b.pos
+		if target != Vector2.INF:
+			s.fire_t = ShipUp.SENTRY_FIRE
+			var dir: Vector2 = (target - (s.pos as Vector2)).normalized()
+			bullets.append({"pos": (s.pos as Vector2) + dir * 0.5 * u, "vel": dir * MID_BULLET_SPEED * u, "life": MID_BULLET_LIFE})
+	var fl := ShipUp.lv(ship_up, "flare")
+	if fl > 0:
+		if not flare.is_empty():
+			flare.life = float(flare.life) - delta
+			flare.pos = (flare.pos as Vector2) + (flare.vel as Vector2) * delta
+			flare.vel = (flare.vel as Vector2) * maxf(0.0, 1.0 - 2.0 * delta)
+			flare.pos = (flare.pos as Vector2).clamp(Vector2.ZERO, arena_size)
+			if float(flare.life) <= 0.0:
+				_spark_burst(flare.pos, ShipUp.COLOR, 16, 0.8)
+				flare = {}
+		elif respawn_t <= 0.0:
+			flare_t -= delta
+			if flare_t <= 0.0:
+				var near := ShipUp.FLARE_TRIGGER * u
+				for e in enemies:
+					if float(e.warm) <= 0.0 and not (e.type in Core.GATES) and (e.pos as Vector2).distance_to(player_pos) < near:
+						var back := -ship_dir if ship_dir.length() > 0.1 else Vector2.LEFT
+						flare = {"pos": player_pos, "vel": back * 9.0 * u, "life": ShipUp.FLARE_LIFE}
+						flare_t = float(ShipUp.FLARE_EVERY[fl])
+						_spark_burst(player_pos, ShipUp.COLOR, 12, 0.7)
+						_sfx("zone_on", -6.0, 0.8, 200)
+						break
 
 func _on_drone_event(ev: Dictionary) -> void:
 	match ev.kind:
@@ -1211,16 +1312,21 @@ func _out_of_blocks(p: Vector2, r: float) -> Vector2:
 				_: p.y = rect.end.y + r
 	return p
 
-## Enemy shots stop at a tombstone.
+## Enemy shots stop at a tombstone or a wall.
 func _ebullets_on_cover() -> void:
 	for i in range(ebullets.size() - 1, -1, -1):
 		var p: Vector2 = ebullets[i].pos
+		var stop := false
 		for b in blocks:
 			if (b as Rect2).has_point(p):
-				if particles.size() < MAX_PARTICLES - 50:
-					_spark_burst(p, Color(1.0, 0.4, 0.6), 3, 0.4)
-				ebullets.remove_at(i)
+				stop = true
 				break
+		if not stop and not walls.is_empty():
+			stop = _in_wall(p, float(ebullets[i].get("r", 0.25)) * Core.U)
+		if stop:
+			if particles.size() < MAX_PARTICLES - 50:
+				_spark_burst(p, Color(1.0, 0.4, 0.6), 3, 0.4)
+			ebullets.remove_at(i)
 
 ## How far a ray from `from` along `dir` goes before a tombstone (or `far`).
 func _ray_to_cover(from: Vector2, dir: Vector2, far: float) -> float:
@@ -1249,7 +1355,139 @@ func _ray_to_cover(from: Vector2, dir: Vector2, far: float) -> float:
 					break
 		if hit and t0 < best:
 			best = t0
+	for w in walls:
+		best = minf(best, _ray_to_capsule(from, dir, best, w[0], w[1], WALL_HALF * Core.U))
 	return best
+
+## How far a ray goes before a thick wall piece (a capsule round a..b), or `far`.
+func _ray_to_capsule(from: Vector2, dir: Vector2, far: float, a: Vector2, b: Vector2, rad: float) -> float:
+	var best := far
+	var n := (b - a).orthogonal().normalized() * rad
+	for off in [n, -n]:
+		var hit: Variant = Geometry2D.segment_intersects_segment(from, from + dir * far, a + off, b + off)
+		if hit != null:
+			best = minf(best, from.distance_to(hit))
+	for c in [a, b]:
+		var m: Vector2 = from - c
+		var bq := m.dot(dir)
+		var cq := m.dot(m) - rad * rad
+		if cq <= 0.0:
+			return 0.0
+		var disc := bq * bq - cq
+		if disc >= 0.0:
+			var t := -bq - sqrt(disc)
+			if t >= 0.0:
+				best = minf(best, t)
+	return best
+
+func _make_star_bar() -> Control:
+	star_bar = Control.new()
+	star_bar.custom_minimum_size = Vector2(560, 104)
+	star_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star_bar.draw.connect(_draw_star_bar)
+	star_bar.visible = false
+	return star_bar
+
+func _draw_star_bar() -> void:
+	if not rules.get("campaign", false):
+		return
+	var c := star_bar
+	var font := c.get_theme_default_font()
+	var w := c.size.x
+	var boss := Levels.rank_of(level_id) == "boss"
+	var have := Levels.stars_for(level_id, score, elapsed_seconds, true)
+	if not boss and not cleared:
+		have = 0
+	# Stars so far, then the next one.
+	var head := "★".repeat(have) + "☆".repeat(3 - have)
+	var nxt := Levels.next_star_text(level_id, score, elapsed_seconds)
+	var line := head + ("     " + tr("Next: %s") % nxt if nxt != "" else "")
+	if boss:
+		line = nxt  # nothing is won until the bosses are dead: just the deadline you are on
+	var fs := 26
+	var lw := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	c.draw_string(font, Vector2((w - lw) / 2.0, 30), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, HomeKit.GOLD)
+	# The bar: track, fill, a thin line at each mark, ★★★ at the end.
+	var bar := Rect2(Vector2(20, 52), Vector2(w - 40, 18))
+	var sb := Levels.star_bar(level_id, score, elapsed_seconds)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.1)
+	track.border_color = Color(1, 1, 1, 0.35)
+	track.set_border_width_all(1)
+	track.set_corner_radius_all(9)
+	c.draw_style_box(track, bar)
+	var f := float(sb.fill)
+	if f > 0.0:
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = HomeKit.GOLD
+		fill.set_corner_radius_all(9)
+		c.draw_style_box(fill, Rect2(bar.position, Vector2(maxf(18.0, bar.size.x * f), bar.size.y)))
+	# Boss levels: the bar is the time left and drains; ★★★ while it is past the line.
+	var tags := ["★", "★★"] if not boss else ["★★"]
+	var marks: Array = sb.marks
+	for i in marks.size():
+		var x := bar.position.x + bar.size.x * float(marks[i])
+		c.draw_line(Vector2(x, bar.position.y - 6), Vector2(x, bar.end.y + 6), Color(1, 1, 1, 0.9), 2.0)
+		var t: String = tags[i] if i < tags.size() else ""
+		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		c.draw_string(font, Vector2(x - tw / 2.0, bar.end.y + 26), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, HomeKit.GOLD)
+	var end := "★★★"
+	if boss:
+		c.draw_string(font, Vector2(bar.position.x, bar.end.y + 26), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, HomeKit.GOLD)
+	var ew := font.get_string_size(end, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	c.draw_string(font, Vector2(bar.end.x - ew, bar.end.y + 26), end, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, HomeKit.GOLD)
+
+## The level's wall ring (see `walls`), or none.
+func _build_walls() -> void:
+	walls = []
+	wall_pieces = []
+	if str(rules.get("walls", "")) != "ring":
+		return
+	var u: float = Core.U
+	var c := arena_size / 2.0
+	var rx := arena_size.x * WALL_RING
+	var ry := arena_size.y * WALL_RING
+	var h := WALL_HALF * u
+	var gap := deg_to_rad(WALL_GAP)
+	var steps := 6
+	for k in 8:
+		var a0 := k * TAU / 8.0 + gap / 2.0
+		var a1 := (k + 1) * TAU / 8.0 - gap / 2.0
+		var mid := PackedVector2Array()
+		var outer := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for i in steps + 1:
+			var a := lerpf(a0, a1, float(i) / steps)
+			var d := Vector2(cos(a), sin(a))
+			mid.append(c + Vector2(d.x * rx, d.y * ry))
+			outer.append(c + Vector2(d.x * (rx + h), d.y * (ry + h)))
+			inner.append(c + Vector2(d.x * (rx - h), d.y * (ry - h)))
+		for i in steps:
+			walls.append([mid[i], mid[i + 1]])
+		inner.reverse()
+		outer.append_array(inner)
+		wall_pieces.append(outer)
+
+func _in_wall(p: Vector2, r: float) -> bool:
+	for w in walls:
+		if Geometry2D.get_closest_point_to_segment(p, w[0], w[1]).distance_to(p) <= r + WALL_HALF * Core.U:
+			return true
+	return false
+
+## Pushes a circle out of every wall piece it overlaps.
+func _out_of_walls(p: Vector2, r: float) -> Vector2:
+	var m := r + WALL_HALF * Core.U
+	for w in walls:
+		var q := Geometry2D.get_closest_point_to_segment(p, w[0], w[1])
+		var off := p - q
+		var d := off.length()
+		if d >= m:
+			continue
+		if d > 0.001:
+			p = q + off / d * m
+		else:
+			p = q + ((w[1] - w[0]) as Vector2).orthogonal().normalized() * m
+	return p
 
 ## The Watcher's beams for this frame, cut at the first tombstone. A beam
 ## that would have reached you but for a tombstone counts as dodged.
@@ -1447,9 +1685,15 @@ func _check_goal() -> void:
 					_on_clock_survived(tr("LEVEL CLEARED!"))
 				else:
 					_end_game(true)
+		"score":
+			# A score level is cleared at its ★ points, then goes on for ★★ / ★★★.
+			if rules.campaign and not cleared and score >= int(rules.stars[0]):
+				_on_clock_survived(tr("LEVEL CLEARED!"))
 		"boss":
 			var rush_left: bool = not (rules.get("rush", []) as Array).is_empty() and (rush_index < (rules.rush as Array).size() or rush_t >= 0.0)
 			if bosses.is_empty() and boss_events_left <= 0 and not rush_left:
+				# Campaign boss levels end on the last kill; the stars are how fast.
+				run.kill_t = elapsed_seconds
 				_end_game(true)
 
 ## A campaign level's clock ran out with you still flying: it is cleared
@@ -1460,10 +1704,11 @@ func _on_clock_survived(title: String = "") -> void:
 	run.clear_t = elapsed_seconds
 	overlay.flash(Color(1.0, 0.85, 0.4), 0.4)
 	_sfx("level_clear", 0.0, 1.0, 0)
-	_show_banner((title if title != "" else tr("SURVIVED!")) + "\n" + tr("Keep going: every point counts for the stars"), Color(1, 0.9, 0.4), 3.5)
+	var more := tr("Keep going: more points, more stars") if str(rules.goal) == "score" else tr("Keep going: the longer you last, the more stars")
+	_show_banner((title if title != "" else tr("SURVIVED!")) + "\n" + more, Color(1, 0.9, 0.4), 3.5)
 	finish_button.visible = true
 	var data := Campaign.load_progress()
-	Campaign.record(data, level_id, hardcore, Levels.stars_for(level_id, score), score)
+	Campaign.record(data, level_id, hardcore, maxi(1, Levels.stars_for(level_id, score, elapsed_seconds)), score)
 
 ## Seconds past a cleared level's clock (0 before).
 func _overtime() -> float:
@@ -1535,15 +1780,19 @@ func _show_result() -> void:
 		Campaign.add_points(data, score, drone_kind)
 		var best := int((data["hbest" if hardcore else "best"] as Dictionary).get(str(level_id), 0))
 		if won:
-			var stars := Levels.stars_for(level_id, score)
+			var secs := float(run.get("kill_t", elapsed_seconds))
+			var stars := maxi(1, Levels.stars_for(level_id, score, secs, true))
 			Campaign.record(data, level_id, hardcore, stars, score)
 			title = tr("Level complete!")
 			color = HomeKit.GOLD
 			lines.append("★".repeat(stars) + "☆".repeat(3 - stars))
-			var nxt := Levels.next_star_at(level_id, score)
-			if nxt > 0:
-				lines.append(tr("%s needs %s points") % ["★".repeat(stars + 1), _num(nxt)])
-			if cleared:
+			if Levels.rank_of(level_id) == "boss":
+				lines.append(tr("Bosses down in %s") % Levels.clock(secs))
+			if stars < 3:
+				var nxt := Levels.next_star_text(level_id, score, secs)
+				if nxt != "":
+					lines.append(tr("Next: %s") % nxt)
+			if cleared and Levels.rank_of(level_id) == "time":
 				lines.append(tr("Overtime: +%s") % _format_time(_overtime()))
 			if info:
 				info.high("Campaign stars", Campaign.total_stars(data, false))
@@ -1560,6 +1809,8 @@ func _show_result() -> void:
 			color = HomeKit.PINK
 			if str(rules.goal) == "survive":
 				lines.append(tr("Survive the clock to clear the level"))
+			elif str(rules.goal) == "score":
+				lines.append(tr("Score %s to clear the level") % _num(int(rules.stars[0])))
 		# What this run opened: modes (a boss beaten) and familiars (stars).
 		for m in Levels.MODE_ORDER:
 			if Campaign.mode_open(data, m) and not m in run.get("modes_before", []):
@@ -1605,7 +1856,7 @@ func _show_result() -> void:
 	if rules.campaign:
 		var data2 := Campaign.load_progress()
 		if won and level_id < Levels.count() and Campaign.is_open(data2, level_id + 1, hardcore):
-			row.add_child(_result_button("Next ▶", HomeKit.LIME, _start_level.bind(level_id + 1, hardcore, "" if hardcore else Campaign.chosen_drone(data2))))
+			row.add_child(_result_button("Next ▶", HomeKit.LIME, _start_level.bind(level_id + 1, hardcore, Campaign.chosen_drone(data2))))
 		row.add_child(_result_button("Retry", HomeKit.CYAN, _restart_current))
 		row.add_child(_result_button("🗺 Levels", HomeKit.GOLD, _open_campaign.bind(hardcore)))
 	else:
@@ -1742,12 +1993,15 @@ func _update_hud() -> void:
 			g = "✔ +" + _format_time(_overtime())
 	if int(rules.time) > 0:
 		var clock := ("✔ +" + _format_time(_overtime())) if cleared else ("⏱ " + _format_time(float(rules.time) - elapsed_seconds))
+		if cleared and rules.campaign:
+			clock = "✔ " + Levels.clock(elapsed_seconds)  # the time marks count the whole run
 		g = clock if g == "" else g + "  " + clock
 	if rules.campaign:
-		# The next star's points (the stars are points, owner 2026-10-07).
-		var nxt := Levels.next_star_at(level_id, score)
-		var have := Levels.stars_for(level_id, score)
-		var star := ("★".repeat(have + 1) + " " + _num(nxt)) if nxt > 0 else "★★★ ✔"
+		# The next star: points, time or how fast the bosses die (Levels "rank").
+		if str(rules.goal) == "boss":
+			g = "⏱ " + Levels.clock(elapsed_seconds)
+		var nxt := Levels.next_star_text(level_id, score, elapsed_seconds)
+		var star := nxt if nxt != "" else "★★★ ✔"
 		g = star if g == "" else g + "  " + star
 	if rules.king:
 		g = (tr("🕯 Fire!") if king_zone >= 0 else tr("🕯 Find a circle")) + ("  " + g if g != "" else "")
@@ -2201,8 +2455,10 @@ func _start_level(id: int, hard: bool, drone: String) -> void:
 	mode = "campaign"
 	level_id = id
 	hardcore = hard
-	drone_kind = "" if hard else drone
+	drone_kind = drone  # Cursed takes your familiar too (2026-12-19; was "" if hard)
 	rules = Levels.level(id)
+	if hard:
+		rules = Levels.cursed(rules)
 	_begin()
 	var hint := str(rules.hint)
 	_show_banner("%s %d · %s\n%s" % [tr("Level"), id, tr(str(rules.name)), Levels.goal_text(rules)] + ("\n" + tr(hint) if hint != "" else ""),
@@ -2221,6 +2477,9 @@ func _begin(fresh: bool = true) -> void:
 	var u: float = Core.U
 	arena_size = Vector2(float(rules.map[0]), float(rules.map[1])) * u
 	_layout()  # the minimap's shape follows the map
+	_build_walls()
+	if star_bar:
+		star_bar.visible = bool(rules.get("campaign", false))
 	arena_canvas.grid_color = rules.grid
 	arena_canvas.reset_grid()
 	if fresh:
@@ -2279,6 +2538,11 @@ func _begin(fresh: bool = true) -> void:
 	beams = []
 	blast_depth = 0
 	drones = []
+	ship_up = Campaign.ship_up(Campaign.load_progress()) if bool(rules.get("campaign", false)) else {}
+	sentries = []
+	sentry_t = float(ShipUp.SENTRY_EVERY[ShipUp.lv(ship_up, "sentry")]) * 0.5
+	flare = {}
+	flare_t = 3.0
 	if drone_kind != "":
 		var up: Dictionary = Campaign.fam_of(Campaign.load_progress(), drone_kind).up
 		drones.append(Drones.make(drone_kind, player_pos, up))
@@ -2356,7 +2620,7 @@ func _save_game() -> void:
 		"gate_t": gate_t, "wave_t": wave_t, "next_id": next_entity_id,
 		"cleared": cleared, "run": run, "blocks": blocks, "deaths": deaths,
 	}
-	SaveUtil.write(SAVE_PATH, {"v": SAVE_VERSION, "mode": mode, "level": level_id, "score": score, "blob": var_to_str(state)})
+	SaveUtil.write(SAVE_PATH, {"v": SAVE_VERSION, "camp": Levels.count(), "mode": mode, "level": level_id, "score": score, "blob": var_to_str(state)})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -2364,7 +2628,10 @@ func _resume_text() -> String:
 		return ""
 	var what := ""
 	if str(d.get("mode", "")) == "campaign":
-		what = tr("Level %d") % int(d.get("level", 1))
+		var lid := int(d.get("level", 1))
+		if int(d.get("camp", 40)) == 40:
+			lid = int(Levels.OLD_TO_NEW.get(lid, lid))
+		what = tr("Level %d") % lid
 	elif Levels.CLASSIC.has(str(d.get("mode", ""))):
 		what = tr(str(Levels.CLASSIC[str(d.mode)].title))
 	return (what + " · " if what != "" else "") + tr("Score: %s") % _num(int(d.get("score", 0)))
@@ -2385,9 +2652,13 @@ func _load_saved_game() -> bool:
 	hardcore = bool(s.hardcore)
 	drone_kind = str(s.drone)
 	if mode == "campaign":
+		if int(d.get("camp", 40)) == 40:
+			level_id = int(Levels.OLD_TO_NEW.get(level_id, 0))  # a run saved in the 40-level campaign
 		if level_id < 1 or level_id > Levels.count():
 			return false
 		rules = Levels.level(level_id)
+		if hardcore:
+			rules = Levels.cursed(rules)
 	elif Levels.CLASSIC.has(mode):
 		rules = Levels.classic(mode)
 	else:
@@ -2473,6 +2744,10 @@ func _build_home() -> void:
 		# Redesigned pause (STANDARDS §6): the old 9-button grid ran off the
 		# bottom of a landscape phone (600 px tall view; audit 2026-12-12).
 		"pause": "carousel",
+		# Owner 2026-12-18: no boxes in the pause menu, and your stars so far with
+		# a bar to the next one (campaign only).
+		"pause_plain": true,
+		"pause_top": _make_star_bar,
 		"help": HELP,
 		"info": info,
 		"accent": HomeKit.CYAN,

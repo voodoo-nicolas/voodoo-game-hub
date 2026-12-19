@@ -1738,6 +1738,8 @@ func reqs_met(id: String) -> bool:
 	var n := Data.node_of(id)
 	if n.is_empty():
 		return false
+	if plan_rules and id == Data.PLAN_GATE and plan() == "":
+		return false                # growing past size 5 takes a body plan (Data.PLAN_GATE)
 	for r in n.req:
 		if node_hidden(r[0]):
 			continue            # a prerequisite your plan never gets

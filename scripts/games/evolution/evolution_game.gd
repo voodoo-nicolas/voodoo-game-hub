@@ -30,6 +30,8 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/evolution/evolution_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 const PREFS_PATH := "user://evolution_prefs.json"
+const TANK_PATH := "user://evolution_tank.json"   # The Tank (owner 2026-12-19): how each creature that reached size 10 looked
+const TANK_MAX := 30                               # the newest 30 stay (each is a whole creature drawn every frame)
 ## The Landing picture (kit: used when the file exists, else the plain Landing).
 const LANDING_ART := "res://games/evolution/landing_bg.jpg"
 
@@ -251,6 +253,8 @@ var _mission_sig := ""
 var _swatches := {}                     # pref key -> its row of swatch buttons
 var _preview: Control
 var restart_dialog: Control             # "Start a new run?" (pause > Restart would throw hours away)
+var tank_dialog: Control                # "The Tank": at size 10, keep this creature's look in your fishtank?
+var _tank: Array = []                   # the creatures in the tank, oldest first (TANK_PATH)
 var _save_t := 0.0
 var shake := 0.0                        # screen shake, 0..1 (off with Options > Reduce motion)
 var streak_pop := 0.0                   # the streak counter jumps when it goes up
@@ -298,6 +302,7 @@ var boss_bar: ProgressBar
 var dev_panel: Control            # the hidden testing panel (F9, or tap the size line 5 times)
 var _dev_taps: Array = []
 var _god_btn: Button
+var _speed_btn: Button
 
 func _ready() -> void:
 	IntroFilm.maybe_play(self, "evolution", "res://games/evolution/intro.ogv")   # owner 2026-12-10: opened from the hub only
@@ -328,6 +333,95 @@ func _load_prefs() -> void:
 				prefs["picked"] = bool(parsed.get("picked", false))
 	diff = prefs.diff
 	_apply_colors()
+	_load_tank()
+
+# ---------- The Tank (owner 2026-12-19) ----------
+# Reaching size 10 pauses the pond and offers to keep the creature's LOOK (colours, tail, eyes, traits, body plan) in
+# a fishtank. One entry per creature that got there; MY FISHTANK on the Landing (evolution_carousel.gd, Tank) shows
+# them all swimming. Kept on this device (TANK_PATH), not in the run save: a new run or a death never empties it.
+
+func _load_tank() -> void:
+	_tank = []
+	if not FileAccess.file_exists(TANK_PATH):
+		return
+	var f := FileAccess.open(TANK_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) == TYPE_DICTIONARY and typeof(parsed.get("fish")) == TYPE_ARRAY:
+		for d in parsed.fish:
+			if typeof(d) == TYPE_DICTIONARY:
+				_tank.append(d)
+
+func _save_tank() -> void:
+	var f := FileAccess.open(TANK_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"v": 1, "fish": _tank}))
+		f.close()
+
+## The creatures in the tank, oldest first (each: what tank_look / tank_color read).
+func tank_fish() -> Array:
+	return _tank
+
+func _tank_col(d: Dictionary, key: String, fallback: int) -> Color:
+	return Data.COLORS[clampi(int(d.get(key, fallback)), 0, Data.COLORS.size() - 1)][1]
+
+func tank_color(d: Dictionary) -> Color:
+	return _tank_col(d, "c", 0)
+
+## What Art.draw_player needs to draw a tank creature as it was at size 10.
+func tank_look(d: Dictionary) -> Dictionary:
+	return {"move_rank": int(d.get("move_rank", 0)), "sight_rank": maxi(int(d.get("sight_rank", 1)), 1),
+		"owned": EvEngine._ints(d.get("owned", {})), "specials": EvEngine._ints(d.get("specials", {})),
+		"plan": str(d.get("plan", "")), "lvl": Data.LEVELS.size(), "cell": 0.0, "eye_open": 1.0, "speed": 0.3,
+		"voodoo": voodoo, "col2": _tank_col(d, "c2", 3), "col3": _tank_col(d, "c3", 2)}
+
+## A name typed in the tank (at most 16 letters).
+func tank_rename(i: int, name_: String) -> void:
+	if i < 0 or i >= _tank.size():
+		return
+	var n := name_.strip_edges().left(16)
+	if str(_tank[i].get("name", "")) != n:
+		_tank[i]["name"] = n
+		_save_tank()
+
+## A throwaway engine holding only what a tank creature evolved, so the tree screen can show its DNA tree.
+func tank_engine(d: Dictionary):
+	var e = EvEngine.new()
+	e.reset(1, "normal")
+	e.owned = EvEngine._ints(d.get("owned", {}))
+	e.specials = EvEngine._ints(d.get("specials", {}))
+	e.move_rank = int(d.get("move_rank", 0))
+	e.sight_rank = maxi(int(d.get("sight_rank", 1)), 1)
+	e.tree_unlocked = true
+	e.dna = 0
+	e.player.mass = float(Data.LEVELS[Data.LEVELS.size() - 1]) + 1.0
+	return e
+
+func _offer_tank() -> void:
+	controls.release()
+	get_tree().paused = true
+	tank_dialog.visible = true
+
+func _tank_yes() -> void:
+	get_tree().paused = false
+	_tank.append({"c": int(prefs.color), "c2": int(prefs.color2), "c3": int(prefs.color3),
+		"move_rank": int(engine.move_rank), "sight_rank": int(engine.sight_rank), "owned": engine.owned.duplicate(),
+		"specials": engine.specials.duplicate(), "plan": str(engine.plan()), "day": Time.get_date_string_from_system(),
+		# its name (given in the tank) and the story of its run, for the tank's stats card
+		"name": "", "stats": {"dist": int(engine.distance / 10.0), "eaten": int(engine.eaten_cells),
+			"food": int(engine.eaten_food), "missions": int(engine.missions_done), "bosses": engine.bosses_beaten.size(),
+			"deaths": int(engine.deaths), "time": int(engine.time), "streak": int(engine.best_streak),
+			"score": int(engine.score()), "diff": _run_diff()}})
+	while _tank.size() > TANK_MAX:
+		_tank.pop_front()
+	_save_tank()
+	_sfx("powerup")
+	_banner(tr("Added to your fishtank!"))
+
+func _tank_no() -> void:
+	get_tree().paused = false
 
 func _apply_colors() -> void:
 	color = Data.COLORS[prefs.color][1]
@@ -582,6 +676,17 @@ func _build_ui() -> void:
 	], true)
 	restart_dialog.process_mode = Node.PROCESS_MODE_ALWAYS      # it pauses the pond while it asks
 	add_child(restart_dialog)
+	tank_dialog = UI.build_dialog(tr("The Tank"), [
+		{"text": tr("Add to the tank"), "action": _tank_yes},
+		{"text": tr("Not now"), "action": _tank_no},
+	], true)
+	tank_dialog.process_mode = Node.PROCESS_MODE_ALWAYS         # it pauses the pond while it asks
+	tank_dialog.get_meta("message_label").text = tr("Size 10! Save how your creature looks and put it in your fishtank?")
+	tank_dialog.get_meta("message_label").custom_minimum_size.x = 460
+	add_child(tank_dialog)
+	_bare_dialog(tank_dialog, tr("Add to the tank"))
+	_bare_dialog(end_dialog, tr("Play Again"))
+	_bare_dialog(restart_dialog, tr("Keep playing"))
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -593,6 +698,7 @@ func _build_ui() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,      # STANDARDS §19f: only RESUME keeps a box
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": _thread_art,
@@ -629,6 +735,19 @@ func _build_ui() -> void:
 ## GameInfo's floating "?" tab (it builds one, deferred, when it finds no ⚙ drawer) sat on the right edge over the
 ## menus, the pond and the tree; the kit's own check runs before the tab exists. How to Play is in Records and the
 ## pause menu.
+## STANDARDS §19f (box budget): in a dialog only the main answer `keep` stays a button; the others are bare words.
+func _bare_dialog(dialog: Node, keep: String) -> void:
+	for b in dialog.find_children("*", "Button", true, false):
+		if (b as Button).text == keep:
+			continue
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		for k in ["font_color", "font_focus_color"]:
+			b.add_theme_color_override(k, MINE.lerp(Color.WHITE, 0.6))
+		for k in ["font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, Color.WHITE)
+		b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.4))
+
 func _drop_info_tab() -> void:
 	if info and "tab_button" in info and info.tab_button != null and is_instance_valid(info.tab_button):
 		info.tab_button.queue_free()
@@ -669,6 +788,7 @@ func _swatch_row(body: VBoxContainer, key: String, title: String) -> void:
 		HomeKit.role(b, "choice")
 		b.tooltip_text = tr(Data.COLORS[i][0])
 		b.pressed.connect(_pick_color.bind(key, i))
+		b.draw.connect(_draw_swatch.bind(b, i))
 		row.add_child(b)
 		btns.append(b)
 	_swatches[key] = btns
@@ -678,15 +798,26 @@ func _style_swatches() -> void:
 		var btns: Array = _swatches[key]
 		for i in btns.size():
 			var sel: bool = i == int(prefs[key])
+			# was: a filled rounded box per colour with a white frame (24 boxes; STANDARDS §19f). Now the button is
+			# bare and draws its colour as a dot; the picked one is bigger with a line under it.
 			for st in ["normal", "hover", "pressed", "focus"]:
-				var sb := StyleBoxFlat.new()
-				sb.bg_color = Data.COLORS[i][1]
-				sb.set_corner_radius_all(10)
-				sb.set_border_width_all(6 if sel else 2)
-				sb.border_color = Color.WHITE if sel else Color(1, 1, 1, 0.3)
-				btns[i].add_theme_stylebox_override(st, sb)
+				btns[i].add_theme_stylebox_override(st, StyleBoxEmpty.new())
+			btns[i].set_meta("sel", sel)
+			btns[i].queue_redraw()
 	if _preview:
 		_preview.queue_redraw()
+
+## One colour of the CREATURE slide: a soft dot of the colour itself (no frame); picked = bigger, with a line under it.
+func _draw_swatch(b: Button, i: int) -> void:
+	var s := b.size
+	var sel: bool = bool(b.get_meta("sel", false))
+	var col: Color = Data.COLORS[i][1]
+	var r: float = minf(s.x, s.y - 14.0) * (0.42 if sel else 0.3)
+	var c := Vector2(s.x / 2.0, (s.y - 14.0) / 2.0)
+	if sel:
+		Art.disc(b, c, r * 1.35, Color(col, 0.22))
+		b.draw_rect(Rect2(c.x - r, s.y - 8.0, r * 2.0, 4.0), Color.WHITE)
+	Art.disc(b, c, r, col)
 
 func _pick_color(key: String, i: int) -> void:
 	prefs[key] = i
@@ -1452,6 +1583,8 @@ func _handle_events() -> void:
 				_play_music()
 				_snd("evolve")
 				bump = 0.3
+				if int(ev.level) == Data.LEVELS.size():      # size 10: The Tank (once per creature: the size event comes once a run)
+					_offer_tank()
 			"growth_cap":
 				_banner(tr("Full! Buy Growth in the 🧬 tree to grow"))
 			"dna":
@@ -1967,6 +2100,10 @@ func _build_dev_panel() -> void:
 		["God: off", _dev_god],
 		["Boss now", func(): engine.dev_boss()],
 		["Boss -25%", func(): engine.dev_hurt_boss()],
+		# owner 2026-12-19: "speed thru the game and test it all"
+		["To size 10", _dev_size_10],
+		["Speed x1", _dev_speed],
+		["Tank: add me", _dev_tank],
 		["Close", _toggle_dev],
 	]
 	for it in items:
@@ -1975,10 +2112,13 @@ func _build_dev_panel() -> void:
 		btn.custom_minimum_size = Vector2(130, 48)
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.add_theme_font_size_override("font_size", 18)
+		btn.flat = true      # STANDARDS §19f: words in one panel, not nine boxes
 		btn.pressed.connect(_dev_do.bind(it[1]))
 		grid.add_child(btn)
 		if it[0] == "God: off":
 			_god_btn = btn
+		if it[0] == "Speed x1":
+			_speed_btn = btn
 	dev_panel = _corner(panel, Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_CENTER)
 	dev_panel.visible = false
 	add_child(dev_panel)
@@ -1989,6 +2129,24 @@ func _dev_do(what: Callable) -> void:
 	what.call()
 	_sfx("tap")
 	_update_hud()
+
+## Straight to size 10 (each size on the way still fires, so the last one offers The Tank).
+func _dev_size_10() -> void:
+	for i in Data.LEVELS.size():
+		if engine.level() >= Data.LEVELS.size():
+			break
+		engine.dev_xp(1.0)
+
+## The whole pond at x1 / x3 / x6 (back to x1 when you leave the game).
+func _dev_speed() -> void:
+	engine.cheated = true
+	Engine.time_scale = 3.0 if Engine.time_scale < 2.0 else (6.0 if Engine.time_scale < 5.0 else 1.0)
+	_speed_btn.text = "Speed x%d" % int(Engine.time_scale)
+
+## Puts the creature as it is now in the tank, whatever its size (to look at the tank without playing to size 10).
+func _dev_tank() -> void:
+	engine.cheated = true
+	_tank_yes()
 
 func _dev_god() -> void:
 	engine.cheated = true
@@ -2091,6 +2249,7 @@ func _help_life() -> bool:
 	return true
 
 func _exit_tree() -> void:
+	Engine.time_scale = 1.0      # the testing panel's Speed
 	IntroFilm.note_exit(get_tree(), "evolution")
 
 # ---------- menus (evolution_carousel.gd) ----------

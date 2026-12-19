@@ -1,6 +1,6 @@
 # Neon Blast (geometry_wars) — menu map (menu-redesign skill)
 
-**Tier: STOCK + own drawn art** (2026-12-14). A big game (40-level Campaign, 7 modes) but its menus are
+**Tier: STOCK + own drawn art** (2026-12-14). A big game (72-level Campaign, 7 modes) but its menus are
 simple: one way in (PLAY), the Campaign's own star map, and a mode list. So the shared `menu_carousel.gd`
 base as it is, with the game's own things drawn in code (the demon skull, spirits, the neon floor) over
 the owner's nebula. Landscape, so `geometry_wars_carousel.gd` lays every screen out itself (`layout_extra`).

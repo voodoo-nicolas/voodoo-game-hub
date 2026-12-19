@@ -556,11 +556,13 @@ def validate() -> tuple[list[str], list[str]]:
     errors += lint_web_threads()
     errors += lint_own_backgrounds(m)
     errors += lint_helps(m)
+    errors += lint_landing_names()  # an unknown cfg "landing" must fail, not fall back to the stack
     errors += lint_menus(m)
     warnings += lint_menu_layout(m)  # MENU007-010, measured by contact-sheet
     warnings += lint_legal()
     warnings += lint_game_xp(m)  # older games over the cap get trimmed as each is touched
     warnings += lint_level_counts(m)  # STANDARDS §18: fixed as each game is touched
+    errors += lint_description_counts(m)  # STANDARDS §18: hub descriptions never state counts
     warnings += lint_board_width()  # STANDARDS §8: fixed as each game is audited
     sys.path.insert(0, str(ROOT / "tools"))
     import rating_report
@@ -802,6 +804,7 @@ NO_CLOUD_SAVE = {
 NO_SKULL_MODE = {
     "death": "owner 2026-12-15: \"skull mode is not necessary. its all skull mode!\" (skeleton crews, skulls everywhere)",
     "wolf_pack": "owner 2026-12-15: \"NO SKULL MODE FOR THIS GAME\" (Stonewater: a natural 3D wolf world)",
+    "trace_it": "owner 2026-12-18: \"Exempt it\" (a learn-to-draw camera tool with one neon look)",
 }
 
 NO_HELPS = {
@@ -826,6 +829,40 @@ NO_HELPS = {
     "charades": "party game: passing a word is already free",
     "hesperia": "story adventure: hints need story-aware writing (owner to decide)",
 }
+
+
+LANDING_NAMES_ORBS = ("orbs", "list")   # landing_styles.gd build()
+
+
+def lint_landing_names() -> list[str]:
+    """Owner 2026-12-18: a cfg "landing" the style file doesn't build used to fall back silently to the
+    stacked buttons (S5 "scroll" was named in docs but never built). Every game script that hands the kit
+    MenuStyles or LandingStyles must name a layout that file builds."""
+    tmpl = (TEMPLATES / "menu_styles.gd").read_text(encoding="utf-8")
+    mm = re.search(r"const STYLES := \[(.*?)\]", tmpl, re.S)
+    menu_names = set(re.findall(r'"([a-z_0-9]+)"', mm.group(1))) if mm else set()
+    errors = []
+    for d in sorted((ROOT / "scripts/games").iterdir()):
+        if not d.is_dir():
+            continue
+        for f in d.glob("*.gd"):
+            if f.name in MENU_KIT_COPIES:
+                continue
+            text = f.read_text(encoding="utf-8", errors="replace")
+            if '"landing_style"' not in text:
+                continue
+            for mt in re.finditer(r'^[^#\n]*"landing":\s*"([a-z_0-9]+)"', text, re.M):
+                name = mt.group(1)
+                # the cfg's own "landing_style" (the nearest after it; a file may build two cfgs)
+                ls = re.search(r'"landing_style":\s*([A-Za-z_]+)', text[mt.end():mt.end() + 2500])
+                style_file = ls.group(1) if ls else ""
+                if style_file == "MenuStyles" and name not in menu_names:
+                    errors.append(f"{d.name}: cfg \"landing\": \"{name}\" is not a built menu style "
+                                  f"(MenuStyles.STYLES: {', '.join(sorted(menu_names))}) -- the kit would fall back to the stack")
+                elif style_file == "LandingStyles" and name not in LANDING_NAMES_ORBS:
+                    errors.append(f"{d.name}: cfg \"landing\": \"{name}\" is not built in landing_styles.gd "
+                                  f"({', '.join(LANDING_NAMES_ORBS)}) -- the kit would fall back to the stack")
+    return errors
 
 
 def lint_helps(m: dict) -> list[str]:
@@ -1055,6 +1092,36 @@ def cmd_contact_sheet(args) -> None:
 # STANDARDS §18 (owner 2026-11-24): never advertise how many levels a game has
 # ("300 levels of fun!"). Player-facing strings only: quoted text in game scripts.
 LEVEL_COUNT_RE = re.compile(r'"[^"\n]*\b\d{2,5}\+?\s*(?:levels|niveles|stages|mazes|laberintos|niveaux)\b[^"\n]*"', re.I)
+
+## A count of a game's content in a description: "72-level", "300 niveles", "18 holes", "24 stages".
+## Not questions / rounds: "10 questions a round" says how a round plays, not how much there is.
+DESC_COUNT_RE = re.compile(
+    r"\b\d[\d,.]*\+?\s*-?\s*(?:levels?|niveles?|stages?|etapas?|fases?|mazes?|laberintos?|puzzles?|puzles?|"
+    r"rompecabezas|missions?|misiones|worlds?|mundos|boards?|tableros|courses?|recorridos?|holes?|hoyos|"
+    r"chapters?|cap[ií]tulos?|tracks?|pistas?|acts?|actos?|tiers?)\b"
+    r"|\b(?:levels?|niveles?)\s+\d", re.I)
+## Fields of a manifest game entry that players read (title is a name: "15-Puzzle" is fine).
+DESC_FIELDS = ("desc", "desc_es", "tagline", "tagline_es", "subtitle", "subtitle_es", "blurb", "blurb_es",
+               "about", "about_es", "learn", "learn_es")
+
+
+def lint_description_counts(m: dict) -> list[str]:
+    """STANDARDS §18 + "Game descriptions" (owner 2026-12-18, after Neon Blast's said "72 levels"):
+    a game's hub description never states how many levels / stages / mazes / holes... it has.
+    An error, not a warning: every description was cleaned when this lint came in."""
+    out = []
+    for c in m.get("categories", []):
+        for g in c.get("games", []):
+            for k in DESC_FIELDS:
+                v = g.get(k)
+                if isinstance(v, str):
+                    hit = DESC_COUNT_RE.search(v)
+                    if hit:
+                        out.append(f'{g.get("id")}: manifest "{k}" states a count ("{hit.group(0)}"), STANDARDS §18 -- drop it')
+    # In-game text (GameInfo "about" / How to Play, menus) is lint_level_counts' job (the .gd sources);
+    # tools/i18n/es.json only holds the Spanish of those same strings.
+    return out
+
 
 def lint_level_counts(m: dict) -> list[str]:
     """STANDARDS §18: no "N levels" in player-facing text. Warning until each game is touched."""
