@@ -173,6 +173,28 @@ func _paint(b: Button, bg: Color, border: Color, font: Color, radius: int = 14) 
 		b.add_theme_color_override(k, font)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.55))
 
+## STANDARDS §19f (box budget: at most 3 boxes a screen): a button as bare text, no frame in any state.
+## `picked` = the current one of a set: its colour and a line under it.
+func _bare(b: Button, col: Color, picked: bool = false, left: float = 12.0) -> void:
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = col
+		sb.border_width_bottom = 3 if picked else 0
+		sb.content_margin_left = left
+		sb.content_margin_right = minf(left, 12.0)
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		b.add_theme_stylebox_override(st, sb)
+	var lit := col.lerp(Color.WHITE, 0.45)
+	for k in ["font_color", "font_focus_color"]:
+		b.add_theme_color_override(k, lit if picked else col.lerp(Color.WHITE, 0.72))
+	for k in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.4))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	b.add_theme_constant_override("outline_size", 5)
+
 # ---------- the top bar: back to the pond, the two tabs, your DNA, Home ----------
 
 func _build_header() -> void:
@@ -180,6 +202,7 @@ func _build_header() -> void:
 	head.add_theme_constant_override("separation", 10)
 	_page.add_child(head)
 	var back := _button("‹  " + tr("Back"), _close_pressed, 150.0, 68.0)
+	_bare(back, color)
 	head.add_child(back)
 	var on_tree: bool = _tree_view and engine.tree_unlocked
 	var tab_tree := _button("🧬  " + tr("Evolution tree") if engine.tree_unlocked else "🧬 ?", _show_tab.bind(true), 250.0, 68.0)
@@ -187,8 +210,8 @@ func _build_header() -> void:
 	var tab_me := _button(tr("Your creature"), _show_tab.bind(false), 230.0, 68.0)
 	for pair in [[tab_tree, on_tree], [tab_me, not on_tree]]:
 		var b: Button = pair[0]
-		if pair[1]:
-			_paint(b, Color(GOLD, 0.2), GOLD, Color.WHITE)
+		# if pair[1]: _paint(b, Color(GOLD, 0.2), GOLD, Color.WHITE)      # was: boxed tabs, the open one gold
+		_bare(b, GOLD if pair[1] else color, pair[1])      # the open tab: gold, underlined
 		head.add_child(b)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -212,7 +235,9 @@ func _build_header() -> void:
 	_dna_bar.add_theme_stylebox_override("fill", fill)
 	purse.add_child(_dna_bar)
 	head.add_child(purse)
-	head.add_child(_button("🏠", _home_pressed, 96.0, 68.0))
+	var home_b := _button("🏠", _home_pressed, 96.0, 68.0)
+	_bare(home_b, color)
+	head.add_child(home_b)
 	_refresh_purse()
 
 func _refresh_purse() -> void:
@@ -309,9 +334,10 @@ func _abilities(parent: Control) -> void:
 			var id: String = engine.slot_ids[i]
 			b.text = "%d\n%s" % [i + 1, tr(Data.ABILITIES[id].name) if id != "" else "-"]
 			b.pressed.connect(_select_slot.bind(i))
-			if i == _sel_slot:
-				b.modulate = GOLD
+			# if i == _sel_slot: b.modulate = GOLD      # was: a gold box
+			_bare(b, GOLD if i == _sel_slot else color, i == _sel_slot)
 		else:
+			_bare(b, color)
 			b.disabled = true
 			if i < 2:
 				b.text = "%d\n%s" % [i + 1, tr("learn one first")]
@@ -339,8 +365,8 @@ func _abilities(parent: Control) -> void:
 		c.text = tr(Data.ABILITIES[id].name) + (("   [%d]" % (on + 1)) if on >= 0 else "")
 		var fits: bool = engine.slot_visible(_sel_slot) and (Data.SLOT_TYPE[_sel_slot] == "any" or Data.ABILITIES[id].kind == Data.SLOT_TYPE[_sel_slot])
 		c.disabled = not fits
-		if on == _sel_slot:
-			c.modulate = GOLD
+		# if on == _sel_slot: c.modulate = GOLD      # was: a gold box
+		_bare(c, GOLD if on == _sel_slot else color, on == _sel_slot)
 		c.pressed.connect(_assign.bind(id))
 		grid.add_child(c)
 	var cur: String = engine.slot_ids[_sel_slot] if engine.slot_visible(_sel_slot) else ""
@@ -410,7 +436,8 @@ func _build_tree() -> void:
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frame.size_flags_stretch_ratio = 1.9
-	frame.add_theme_stylebox_override("panel", _box(Color(0.01, 0.03, 0.07, 0.55), Color(0.55, 0.85, 1.0, 0.2), 16, 0))
+	# frame.add_theme_stylebox_override("panel", _box(Color(0.01, 0.03, 0.07, 0.55), Color(0.55, 0.85, 1.0, 0.2), 16, 0))
+	frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())      # §19f: the map needs no frame
 	body.add_child(frame)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 0)
@@ -458,7 +485,8 @@ func _build_tree() -> void:
 	for z in [["+", _view.zoom_by.bind(1.25, Vector2.INF)], ["−", _view.zoom_by.bind(0.8, Vector2.INF)], ["⤢", _view.fit]]:
 		var zb := _button(z[0], z[1], 64.0, 64.0)
 		zb.add_theme_font_size_override("font_size", 30)
-		_paint(zb, Color(0.03, 0.07, 0.13, 0.9), Color(0.55, 0.85, 1.0, 0.45), Color.WHITE, 32)
+		# _paint(zb, Color(0.03, 0.07, 0.13, 0.9), Color(0.55, 0.85, 1.0, 0.45), Color.WHITE, 32)      # was: three round boxes
+		_bare(zb, color, false, 0.0)
 		zooms.add_child(zb)
 	# the panel beside it
 	var side := PanelContainer.new()
@@ -466,7 +494,16 @@ func _build_tree() -> void:
 	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.size_flags_stretch_ratio = 1.0
 	side.custom_minimum_size = Vector2(340, 0 if not stacked else 300)
-	side.add_theme_stylebox_override("panel", _box(Color(0.03, 0.07, 0.13, 0.92), Color(0.55, 0.85, 1.0, 0.28), 16, 14))
+	# side.add_theme_stylebox_override("panel", _box(Color(0.03, 0.07, 0.13, 0.92), Color(0.55, 0.85, 1.0, 0.28), 16, 14))
+	var side_sb := StyleBoxFlat.new()      # §19f: no panel, a hairline between the map and the text
+	side_sb.bg_color = Color(0, 0, 0, 0)
+	side_sb.border_color = Color(0.55, 0.85, 1.0, 0.28)
+	if stacked:
+		side_sb.border_width_top = 1
+	else:
+		side_sb.border_width_left = 1
+	side_sb.set_content_margin_all(14)
+	side.add_theme_stylebox_override("panel", side_sb)
 	body.add_child(side)
 	var side_col := VBoxContainer.new()
 	side_col.add_theme_constant_override("separation", 10)
@@ -552,7 +589,11 @@ func _refresh_chips() -> void:
 				break
 		var chip: Button = _chips[b]
 		var bc: Color = Data.BRANCH[b].col
-		_paint(chip, Color(bc, 0.3) if can else Color(0.03, 0.07, 0.13, 0.9), Color(0.24, 1.0, 0.54) if can else Color(bc, 0.6), Color.WHITE, 26)
+		# _paint(chip, Color(bc, 0.3) if can else Color(0.03, 0.07, 0.13, 0.9), Color(0.24, 1.0, 0.54) if can else Color(bc, 0.6), Color.WHITE, 26)
+		# §19f: a branch is its name in its colour; a green line under it when it has a trait you can afford
+		_bare(chip, Color(0.24, 1.0, 0.54) if can else bc, can, 4.0)
+		for k in ["font_color", "font_focus_color"]:
+			chip.add_theme_color_override(k, bc.lerp(Color.WHITE, 0.55 if can else 0.3))
 
 ## Growth: the eight "Growth size N" traits as one button (they are a straight chain, not a choice).
 func _growth_card() -> void:
@@ -562,7 +603,8 @@ func _growth_card() -> void:
 	var cap: int = engine.size_cap()
 	var full: bool = engine.level() >= cap and engine.xp_frac() >= 0.985      # the gold bar is stuck at the top
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _box(Color("ffd23a", 0.16 if full else 0.07), Color("ffd23a", 0.9 if full else 0.4), 12, 10))
+	# card.add_theme_stylebox_override("panel", _box(Color("ffd23a", 0.16 if full else 0.07), Color("ffd23a", 0.9 if full else 0.4), 12, 10))
+	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())      # §19f: only the button itself is a box
 	_panel.add_child(card)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -583,6 +625,7 @@ func _growth_card() -> void:
 	else:
 		b.text = tr("Grow to size %d") % (cap + 1) + "   🧬 %d" % cost
 		b.disabled = true
+		_bare(b, Color("ffd23a"))      # not affordable yet: plain dim text, no box
 	box.add_child(b)
 
 ## Nothing tapped: what the screen is for, and the traits you can afford right now (cheapest first).
@@ -604,10 +647,25 @@ func _overview() -> void:
 		b.text = tr(n.name) + "   🧬 %d" % engine.cost_of(n.id)
 		b.add_theme_font_size_override("font_size", 21)
 		b.clip_text = true
-		_paint(b, Color(Data.BRANCH[n.branch].col, 0.18), Color(0.24, 1.0, 0.54, 0.9), Color.WHITE)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		# _paint(b, Color(Data.BRANCH[n.branch].col, 0.18), Color(0.24, 1.0, 0.54, 0.9), Color.WHITE)      # was: a box per trait
+		# §19f: the trait's own icon and its name; tapping the row opens it
+		_bare(b, (Data.BRANCH[n.branch].col as Color), false, 62.0)
+		b.draw.connect(_draw_row_icon.bind(b, str(n.id)))
 		_panel.add_child(b)
 	if can.size() > 5:
 		_panel.add_child(_wrapped(tr("...and %d more on the map (green rings).") % (can.size() - 5), 18, DIM))
+
+func _draw_row_icon(b: Button, id: String) -> void:
+	var n := Data.node_of(id)
+	if n.is_empty():
+		return
+	var c := Vector2(32.0, b.size.y / 2.0)
+	var bc: Color = Data.BRANCH[n.branch].col
+	Art.disc(b, c, 24.0, Color(bc, 0.22))
+	b.draw_set_transform(c, 0.0, Vector2.ONE)
+	Icons.draw(b, id, Color.WHITE, 1.0)
+	b.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 ## A "?" trait: what it is stays a secret, but what opens it does not.
 func _locked_card(n: Dictionary) -> void:
@@ -701,6 +759,8 @@ func _trait_card(n: Dictionary) -> void:
 				b.text = (tr("Evolve") if rank == 0 else tr("Upgrade")) + "   🧬 %d" % cost
 				b.disabled = true
 				why = tr("You need %d more DNA.") % maxi(cost - int(engine.dna), 0)
+	if b.disabled:
+		_bare(b, GOLD)      # §19f: nothing to press, so no box: the word alone
 	if why != "":
 		_actions.add_child(_wrapped(why, 19, Color("ffd479")))
 	_actions.add_child(b)

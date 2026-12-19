@@ -582,6 +582,8 @@ func _build_ui() -> void:
 	], true)
 	restart_dialog.process_mode = Node.PROCESS_MODE_ALWAYS      # it pauses the pond while it asks
 	add_child(restart_dialog)
+	_bare_dialog(end_dialog, tr("Play Again"))
+	_bare_dialog(restart_dialog, tr("Keep playing"))
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -593,6 +595,7 @@ func _build_ui() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,      # STANDARDS §19f: only RESUME keeps a box
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": _thread_art,
@@ -629,6 +632,19 @@ func _build_ui() -> void:
 ## GameInfo's floating "?" tab (it builds one, deferred, when it finds no ⚙ drawer) sat on the right edge over the
 ## menus, the pond and the tree; the kit's own check runs before the tab exists. How to Play is in Records and the
 ## pause menu.
+## STANDARDS §19f (box budget): in a dialog only the main answer `keep` stays a button; the others are bare words.
+func _bare_dialog(dialog: Node, keep: String) -> void:
+	for b in dialog.find_children("*", "Button", true, false):
+		if (b as Button).text == keep:
+			continue
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		for k in ["font_color", "font_focus_color"]:
+			b.add_theme_color_override(k, MINE.lerp(Color.WHITE, 0.6))
+		for k in ["font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, Color.WHITE)
+		b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.4))
+
 func _drop_info_tab() -> void:
 	if info and "tab_button" in info and info.tab_button != null and is_instance_valid(info.tab_button):
 		info.tab_button.queue_free()
@@ -669,6 +685,7 @@ func _swatch_row(body: VBoxContainer, key: String, title: String) -> void:
 		HomeKit.role(b, "choice")
 		b.tooltip_text = tr(Data.COLORS[i][0])
 		b.pressed.connect(_pick_color.bind(key, i))
+		b.draw.connect(_draw_swatch.bind(b, i))
 		row.add_child(b)
 		btns.append(b)
 	_swatches[key] = btns
@@ -678,15 +695,26 @@ func _style_swatches() -> void:
 		var btns: Array = _swatches[key]
 		for i in btns.size():
 			var sel: bool = i == int(prefs[key])
+			# was: a filled rounded box per colour with a white frame (24 boxes; STANDARDS §19f). Now the button is
+			# bare and draws its colour as a dot; the picked one is bigger with a line under it.
 			for st in ["normal", "hover", "pressed", "focus"]:
-				var sb := StyleBoxFlat.new()
-				sb.bg_color = Data.COLORS[i][1]
-				sb.set_corner_radius_all(10)
-				sb.set_border_width_all(6 if sel else 2)
-				sb.border_color = Color.WHITE if sel else Color(1, 1, 1, 0.3)
-				btns[i].add_theme_stylebox_override(st, sb)
+				btns[i].add_theme_stylebox_override(st, StyleBoxEmpty.new())
+			btns[i].set_meta("sel", sel)
+			btns[i].queue_redraw()
 	if _preview:
 		_preview.queue_redraw()
+
+## One colour of the CREATURE slide: a soft dot of the colour itself (no frame); picked = bigger, with a line under it.
+func _draw_swatch(b: Button, i: int) -> void:
+	var s := b.size
+	var sel: bool = bool(b.get_meta("sel", false))
+	var col: Color = Data.COLORS[i][1]
+	var r: float = minf(s.x, s.y - 14.0) * (0.42 if sel else 0.3)
+	var c := Vector2(s.x / 2.0, (s.y - 14.0) / 2.0)
+	if sel:
+		Art.disc(b, c, r * 1.35, Color(col, 0.22))
+		b.draw_rect(Rect2(c.x - r, s.y - 8.0, r * 2.0, 4.0), Color.WHITE)
+	Art.disc(b, c, r, col)
 
 func _pick_color(key: String, i: int) -> void:
 	prefs[key] = i
@@ -1975,6 +2003,7 @@ func _build_dev_panel() -> void:
 		btn.custom_minimum_size = Vector2(130, 48)
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.add_theme_font_size_override("font_size", 18)
+		btn.flat = true      # STANDARDS §19f: words in one panel, not nine boxes
 		btn.pressed.connect(_dev_do.bind(it[1]))
 		grid.add_child(btn)
 		if it[0] == "God: off":

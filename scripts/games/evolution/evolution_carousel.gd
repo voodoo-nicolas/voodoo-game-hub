@@ -5,7 +5,7 @@ extends RefCounted
 ## own layout in layout_extra().
 ##   LANDING     your creature in the pond (as it is in your saved run), PLAY / RESUME "Size 6 · Predator",
 ##               NEW RUN, CREATURE, 🏆 ⚙, ← hub
-##   DIFFICULTY  four doors: Easy / Normal / Hard / Hardcore (one tap starts the run; the last one is ringed)
+##   DIFFICULTY  four doors: Easy / Normal / Hard / Hardcore (one tap starts the run; the last one has a green word)
 ##   CREATURE    your three colours, with the creature drawn live
 ## Records, Options, How to Play and Pause are the kit's cards in the game's colours.
 ## Thread: your own creature, in your colours. It swims in on every slide and sits on the kit's cards.
@@ -70,7 +70,7 @@ class Menu extends Base:
 	func build_screens() -> void:
 		# LANDING
 		var land := add_screen("landing", "landing", _hero("landing"))
-		corner(land, "←", kit._on_hub_pressed)
+		_bare(corner(land, "←", kit._on_hub_pressed), accent())      # §19f: only PLAY keeps a box on the Landing
 		title(land, kit.tr("Evolution").to_upper())
 		play_btn = go_button("PLAY", _on_play, 132)
 		land.add_child(play_btn)
@@ -94,9 +94,11 @@ class Menu extends Base:
 		var opt := icon("⚙", kit._show_options)
 		opt.name = "Options"
 		land.add_child(opt)
+		for b in [new_btn, cre, rec, opt]:
+			_bare(b, accent())
 		# DIFFICULTY: one decision, four doors; a tap starts the run.
 		var ds := add_screen("difficulty", "setup", _hero("difficulty"))
-		corner(ds, "←", kit.back_screen)
+		_bare(corner(ds, "←", kit.back_screen), accent())
 		title(ds, kit.tr("Difficulty").to_upper())
 		var row := door_row(ds)
 		for d in [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["hardcore", "Hardcore"]]:
@@ -109,7 +111,7 @@ class Menu extends Base:
 		ds.add_child(warn)
 		# CREATURE: your colours.
 		var cs := add_screen("creature", "options", _hero("creature"), false)      # the big creature is the thread here
-		corner(cs, "←", kit.back_screen)
+		_bare(corner(cs, "←", kit.back_screen), accent())
 		title(cs, kit.tr("Creature").to_upper())
 		if g.has_method("make_preview"):
 			preview = g.make_preview()
@@ -139,7 +141,8 @@ class Menu extends Base:
 		elif id == "difficulty":
 			var last := "hardcore" if bool(g.prefs.hardcore) else str(g.prefs.diff)
 			for k in doors:
-				mark(doors[k], k == last and bool(g.prefs.picked))
+				# mark(doors[k], k == last and bool(g.prefs.picked))      # was: a green ring on the last one (a box, §19f)
+				_bare_door(doors[k], k == last and bool(g.prefs.picked))
 			warn.visible = _has_save()
 			fit_row(doors["easy"].get_parent())
 
@@ -177,6 +180,24 @@ class Menu extends Base:
 			if str(m.get("key", "")) == key:
 				kit.start_mode(m)
 				return
+
+	## STANDARDS §19f (box budget): a button as a bare glowing word, no box in any state.
+	func _bare(b: Button, col: Color) -> void:
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		for k in ["font_color", "font_focus_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, col.lerp(Color.WHITE, 0.3))
+		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		b.add_theme_color_override("font_outline_color", Color(col, 0.5))
+		b.add_theme_constant_override("outline_size", 14)
+
+	## A difficulty door with no frame: its picture and its word over the water; the last one played has a green word.
+	func _bare_door(b: Button, picked: bool) -> void:
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		var w: Label = b.get_node_or_null("Word")
+		if w:
+			w.add_theme_color_override("font_color", GO if picked else Color.WHITE)
 
 	# ---------- sideways layout ----------
 
