@@ -20,6 +20,7 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
 - Owner-only, outside the code: Play Console hub offer (15-day trial, $2.99 x 3, then $4.99/mo) still to set (HUB_BOARD).
 
 ## Ideas waiting for a decision (not built)
+- **STANDARDS §19f in app-side Options panels** (not built): the kit's Options card is bare since 14b13bfe, but the APK-side 🎮 Controls (`scripts/common/pad/` options) and 🔊 Sound panels still draw a box per button; make them bare text (`HomeKit.bare_button` look) in the next release.
 - Gamepad extras: on-screen A/B button pictures, rumble, right-stick camera for 3D games without the Pad, 2-player local with two controllers.
 
 ## Shipped
