@@ -29,6 +29,7 @@ const HOW := [
 	"Your run is saved by itself when you pause, leave or close the game: RESUME on the first screen brings you back as the same creature. The water around you is new, and a boss fight starts over later. Starting a new run, or dying in Hardcore, ends it.",
 	"At size 5 you choose a body plan: Marlin, Lionfish, Crab, Squid or Eel. The traits you picked on the way decide which ones are open to you, the choice is final, and you cannot grow past size 5 without one.",
 	"The Tank: reach size 10 and you can keep that creature in your fishtank. MY FISHTANK on the first screen shows every one you raised; tap one to name it and to see its stats and its evolution tree.",
+	"Rare looks: from size 5, a rare creature very rarely carries a look you cannot pick at the start (glowing, striped, rainbow, gold, chrome, ember). You do not choose which one you get, and it is yours for good: CREATURE on the first screen lets you wear it or not.",
 ]
 const TIPS := [
 	"Eat while the big creatures are far away; grow first, hunt later.",

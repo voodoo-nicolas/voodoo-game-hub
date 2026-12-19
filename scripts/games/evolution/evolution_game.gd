@@ -238,7 +238,13 @@ var eye_open: float = 1.0
 var tail_grow: float = 1.0
 var banners: Array = []             # [{"text","t"}], shown one after another
 ## color = primary; color2 / color3 = the two secondary colours (indexes into Data.COLORS).
-var prefs := {"color": 0, "color2": 3, "color3": 2, "diff": "normal", "endless": false, "hardcore": false, "picked": false}
+var prefs := {"color": 0, "color2": 3, "color3": 2, "diff": "normal", "endless": false, "hardcore": false, "picked": false,
+	"finish": "", "finishes": []}      # rare looks (Data.FINISHES): the one you wear ("" = none) and the ones you unlocked
+const FINISH_FROM := 5              # rare looks turn up from this size
+const FINISH_CHANCE := 0.2          # ... on one rare creature in five (rare creatures are already few)
+var finish_dialog: Control
+var _new_finish := ""
+var _finish_row: HFlowContainer      # CREATURE slide: None + the looks you unlocked
 var diff := "normal"
 var endless := false                    # dying sends you back to the start of your size instead of ending the run
 ## Owner 2026-10-31: "When you die" is Normal (left: endless, the default) or Hardcore (right: one life, its own
@@ -331,6 +337,14 @@ func _load_prefs() -> void:
 				prefs["endless"] = bool(parsed.get("endless", false))
 				prefs["hardcore"] = bool(parsed.get("hardcore", false))
 				prefs["picked"] = bool(parsed.get("picked", false))
+				var got: Array = []
+				if typeof(parsed.get("finishes")) == TYPE_ARRAY:
+					for fin in Data.FINISHES:
+						if parsed.finishes.has(fin.id):
+							got.append(fin.id)
+				prefs["finishes"] = got
+				var worn := str(parsed.get("finish", ""))
+				prefs["finish"] = worn if got.has(worn) else ""
 	diff = prefs.diff
 	_apply_colors()
 	_load_tank()
@@ -375,7 +389,7 @@ func tank_look(d: Dictionary) -> Dictionary:
 	return {"move_rank": int(d.get("move_rank", 0)), "sight_rank": maxi(int(d.get("sight_rank", 1)), 1),
 		"owned": EvEngine._ints(d.get("owned", {})), "specials": EvEngine._ints(d.get("specials", {})),
 		"plan": str(d.get("plan", "")), "lvl": Data.LEVELS.size(), "cell": 0.0, "eye_open": 1.0, "speed": 0.3,
-		"voodoo": voodoo, "col2": _tank_col(d, "c2", 3), "col3": _tank_col(d, "c3", 2)}
+		"voodoo": voodoo, "col2": _tank_col(d, "c2", 3), "col3": _tank_col(d, "c3", 2), "finish": str(d.get("fin", ""))}
 
 ## A name typed in the tank (at most 16 letters).
 func tank_rename(i: int, name_: String) -> void:
@@ -410,7 +424,7 @@ func _tank_yes() -> void:
 		"move_rank": int(engine.move_rank), "sight_rank": int(engine.sight_rank), "owned": engine.owned.duplicate(),
 		"specials": engine.specials.duplicate(), "plan": str(engine.plan()), "day": Time.get_date_string_from_system(),
 		# its name (given in the tank) and the story of its run, for the tank's stats card
-		"name": "", "stats": {"dist": int(engine.distance / 10.0), "eaten": int(engine.eaten_cells),
+		"fin": str(prefs.finish), "name": "", "stats": {"dist": int(engine.distance / 10.0), "eaten": int(engine.eaten_cells),
 			"food": int(engine.eaten_food), "missions": int(engine.missions_done), "bosses": engine.bosses_beaten.size(),
 			"deaths": int(engine.deaths), "time": int(engine.time), "streak": int(engine.best_streak),
 			"score": int(engine.score()), "diff": _run_diff()}})
@@ -685,6 +699,14 @@ func _build_ui() -> void:
 	tank_dialog.get_meta("message_label").custom_minimum_size.x = 460
 	add_child(tank_dialog)
 	_bare_dialog(tank_dialog, tr("Add to the tank"))
+	finish_dialog = UI.build_dialog(tr("Rare look"), [
+		{"text": tr("Wear it"), "action": _finish_yes},
+		{"text": tr("Not now"), "action": _finish_no},
+	], true)
+	finish_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	finish_dialog.get_meta("message_label").custom_minimum_size.x = 460
+	add_child(finish_dialog)
+	_bare_dialog(finish_dialog, tr("Wear it"))
 	_bare_dialog(end_dialog, tr("Play Again"))
 	_bare_dialog(restart_dialog, tr("Keep playing"))
 
@@ -767,8 +789,80 @@ func make_swatches() -> VBoxContainer:
 	_swatch_row(body, "color", "Main colour")
 	_swatch_row(body, "color2", "Secondary colour 1: tail, fins, spikes")
 	_swatch_row(body, "color3", "Secondary colour 2: spots, stripes, details")
+	# rare looks: a row of words under the colours, there once you have unlocked one
+	_finish_row = HFlowContainer.new()      # it wraps: seven words do not fit one line on a phone
+	_finish_row.name = "Finishes"
+	_finish_row.add_theme_constant_override("h_separation", 2)
+	_finish_row.add_theme_constant_override("v_separation", 0)
+	body.add_child(_finish_row)
+	_fill_finishes()
 	_style_swatches()
 	return body
+
+## The CREATURE slide's rare looks: "Rare looks:", None, then each look you unlocked; the one you wear is underlined.
+func _fill_finishes() -> void:
+	if _finish_row == null or not is_instance_valid(_finish_row):
+		return
+	for ch in _finish_row.get_children():
+		_finish_row.remove_child(ch)
+		ch.queue_free()
+	var got: Array = prefs.finishes
+	_finish_row.visible = not got.is_empty()
+	if got.is_empty():
+		return
+	var l := Label.new()
+	l.text = tr("Rare looks") + ":"
+	l.add_theme_font_size_override("font_size", 20)
+	_finish_row.add_child(l)
+	var items: Array = [["", "None"]]
+	for f in Data.FINISHES:
+		if got.has(f.id):
+			items.append([f.id, f.name])
+	for it in items:
+		var b := Button.new()
+		b.text = tr(it[1])
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 52)
+		b.add_theme_font_size_override("font_size", 21)
+		HomeKit.role(b, "choice")
+		HomeKit.bare_button(b, Color("ffd479"), str(prefs.finish) == it[0])
+		b.pressed.connect(_pick_finish.bind(it[0]))
+		_finish_row.add_child(b)
+
+func _pick_finish(id: String) -> void:
+	prefs["finish"] = id
+	_save_prefs()
+	_fill_finishes()
+	if _preview:
+		_preview.queue_redraw()
+
+## A rare creature was eaten: from size 5, now and then it carries a look you do not have yet. `force`: the testing panel.
+func _maybe_finish(force: bool = false) -> void:
+	if not force and (engine.level() < FINISH_FROM or randf() >= FINISH_CHANCE):
+		return
+	var locked: Array = []
+	for f in Data.FINISHES:
+		if not prefs.finishes.has(f.id):
+			locked.append(f)
+	if locked.is_empty():
+		return
+	var pick: Dictionary = locked[randi() % locked.size()]
+	prefs.finishes.append(pick.id)
+	_save_prefs()
+	_fill_finishes()
+	_new_finish = pick.id
+	finish_dialog.get_meta("message_label").text = tr("That creature carried a rare look: %s.") % tr(pick.name) + "\n" + tr("It is yours to keep: wear it or not under CREATURE.")
+	controls.release()
+	get_tree().paused = true
+	finish_dialog.visible = true
+
+func _finish_yes() -> void:
+	get_tree().paused = false
+	_pick_finish(_new_finish)
+	_sfx("powerup")
+
+func _finish_no() -> void:
+	get_tree().paused = false
 
 func _swatch_row(body: VBoxContainer, key: String, title: String) -> void:
 	if title != "":
@@ -830,7 +924,7 @@ func _draw_preview() -> void:
 		return
 	var s := _preview.size
 	var r := minf(s.y * 0.2, s.x * 0.16)
-	Art.draw_player(_preview, s / 2.0 + Vector2(r * 0.7, 0), r, color, 0.0, pulse, {"move_rank": 2, "sight_rank": 3, "owned": {"fins": 1, "spikes": 1}, "speed": 0.2, "voodoo": voodoo, "col2": color2, "col3": color3})
+	Art.draw_player(_preview, s / 2.0 + Vector2(r * 0.7, 0), r, color, 0.0, pulse, {"finish": str(prefs.finish), "move_rank": 2, "sight_rank": 3, "owned": {"fins": 1, "spikes": 1}, "speed": 0.2, "voodoo": voodoo, "col2": color2, "col3": color3})
 
 # ---------- input ----------
 
@@ -1332,6 +1426,7 @@ func _open_info() -> void:
 	get_tree().paused = true                  # the world stands still while you look at your creature
 	screens.col2 = color2
 	screens.col3 = color3
+	screens.finish = str(prefs.finish)
 	screens.open_info(engine, color, voodoo)
 
 func _on_screens_closed() -> void:
@@ -1623,6 +1718,7 @@ func _handle_events() -> void:
 					_banner(tr("Rare trait: %s") % tr(str(ev.name)))
 				_spawn_burst(engine.player.pos, Color("ffd23f"), 24, 260.0, 5.0, EvEngine.radius_of(engine.player.mass) * 2.0)
 				_snd("evolve")
+				_maybe_finish()
 			"hurt":
 				hurt = 1.0
 				_shake(0.7)
@@ -1696,7 +1792,7 @@ func _player_state() -> Dictionary:
 		"move_rank": engine.move_rank, "sight_rank": engine.sight_rank, "eye_open": eye_open, "tail_grow": tail_grow,
 		"owned": engine.owned, "specials": engine.specials, "ailments": engine.ailments,
 		"speed": clampf(engine.player.vel.length() / 300.0, 0.0, 1.0), "voodoo": voodoo,
-		"dash": engine.dash_t > 0.0, "lurch": lurch, "col2": color2, "col3": color3,
+		"dash": engine.dash_t > 0.0, "lurch": lurch, "col2": color2, "col3": color3, "finish": str(prefs.finish),
 	}
 
 func _draw_field() -> void:
@@ -2071,7 +2167,7 @@ func _draw_home_logo(c: Control) -> void:
 	Art.draw_creature(c, o + Vector2(-2.7, 0.5) * k, 0.6 * k, Data.species_of("bacillus"), 0.4, pulse, 3.0, false)
 	Art.draw_halo(c, o + Vector2(2.5, -0.3) * k, 1.35 * k, "hunter", pulse)
 	Art.draw_creature(c, o + Vector2(2.5, -0.3) * k, 1.35 * k, Data.species_of("corona"), PI, pulse, 5.0, false)
-	Art.draw_player(c, o + Vector2(-0.3, 0.0) * k, 1.05 * k, color, 0.0, pulse, {"move_rank": 2, "sight_rank": 3, "owned": {}, "speed": 0.3, "voodoo": false, "col2": color2, "col3": color3})
+	Art.draw_player(c, o + Vector2(-0.3, 0.0) * k, 1.05 * k, color, 0.0, pulse, {"finish": str(prefs.finish), "move_rank": 2, "sight_rank": 3, "owned": {}, "speed": 0.3, "voodoo": false, "col2": color2, "col3": color3})
 
 # ---------- testing panel (owner 2026-11-01) ----------
 # Hidden: F9 on a PC, or 5 quick taps on the size line under the bars. Anything used here marks the run (DEV next to
@@ -2104,6 +2200,7 @@ func _build_dev_panel() -> void:
 		["To size 10", _dev_size_10],
 		["Speed x1", _dev_speed],
 		["Tank: add me", _dev_tank],
+		["Rare look", _maybe_finish.bind(true)],
 		["Close", _toggle_dev],
 	]
 	for it in items:
@@ -2274,7 +2371,7 @@ func review_play() -> void:
 
 ## How your creature looks on the menus: as it is in your saved run, or (no run) a young one with a tail and an eye.
 func menu_look() -> Dictionary:
-	var look := {"move_rank": 2, "sight_rank": 3, "owned": {"fins": 1, "spikes": 1}, "speed": 0.25, "voodoo": voodoo, "col2": color2, "col3": color3}
+	var look := {"finish": str(prefs.finish), "move_rank": 2, "sight_rank": 3, "owned": {"fins": 1, "spikes": 1}, "speed": 0.25, "voodoo": voodoo, "col2": color2, "col3": color3}
 	var d := _saved_run()
 	if d.is_empty():
 		return look

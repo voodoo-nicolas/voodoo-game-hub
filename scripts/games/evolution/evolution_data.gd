@@ -300,6 +300,17 @@ const NODES := [
 ## belongs to that plan). A trait that is not listed is open to every plan.
 const NODE_PLANS := {
 }
+## Rare looks (owner 2026-12-19): finishes you cannot pick at the start. From size 5 on, a rare creature very rarely
+## unlocks one, picked at random from those you do not have; it stays unlocked (the game's prefs) and CREATURE lets
+## you wear it or not. Drawn by Art.draw_player (look key "finish").
+const FINISHES := [
+	{"id": "glow", "name": "Glowing"},
+	{"id": "stripes", "name": "Striped"},
+	{"id": "rainbow", "name": "Rainbow"},
+	{"id": "gold", "name": "Gold"},
+	{"id": "chrome", "name": "Chrome"},
+	{"id": "ember", "name": "Ember"},
+]
 ## Owner 2026-12-19 ("you are almost pushed into one body type... the size 10 fish should be completely different one
 ## from the other"): this Growth trait needs a body plan first, so nobody grows past size 5 as a plain cell and every
 ## size-10 creature (The Tank) is a Marlin, Lionfish, Crab, Squid or Eel. Checked in the engine's reqs_met().

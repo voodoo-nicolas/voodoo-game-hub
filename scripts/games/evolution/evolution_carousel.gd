@@ -177,6 +177,11 @@ class Menu extends Base:
 				_bare_door(doors[k], k == last and bool(g.prefs.picked))
 			warn.visible = _has_save()
 			fit_row(doors["easy"].get_parent())
+		elif id == "creature":
+			if g != null and g.has_method("_fill_finishes"):
+				g._fill_finishes()
+			_layout()
+			_layout.call_deferred()      # again once the rare looks row knows how many lines it takes
 		elif id == "tank":
 			(tank_art as Tank).reload()
 
@@ -322,9 +327,11 @@ class Menu extends Base:
 				swatches.position = Vector2(s.x * 0.3, top)
 				swatches.size = Vector2(s.x * 0.7 - maxf(pad, s.x * 0.02), s.y - top - 12.0)
 				# three rows must fit under the title at every text size (a swatch stays 48 dp or more)
-				var sh := clampf((s.y - top - 12.0 - 3.0 * 38.0) / 3.0 - 8.0, 64.0, 104.0)
+				var fin: Node = swatches.get_node_or_null("Finishes")      # the rare looks row, once you have one
+				var fin_h := maxf(60.0, (fin as Control).size.y + 8.0) if fin != null and (fin as Control).visible else 0.0
+				var sh := clampf((s.y - top - 12.0 - 3.0 * 38.0 - fin_h) / 3.0 - 8.0, 64.0 if fin_h == 0.0 else 44.0, 104.0)
 				for sw_row in swatches.get_children():
-					if sw_row is HBoxContainer:
+					if sw_row is HBoxContainer and sw_row.name != "Finishes":
 						for sw in sw_row.get_children():
 							sw.custom_minimum_size.y = sh
 			else:
