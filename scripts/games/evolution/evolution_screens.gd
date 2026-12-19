@@ -31,6 +31,7 @@ var color := Color("29e6ff")
 var col2 := Color("ffd23f")     # the player's secondary colours (set by the game)
 var col3 := Color("ff4f9a")
 var voodoo := false
+var finish := ""                # the rare look you wear (set by the game)
 var _t := 0.0
 var _portrait: Control
 var _page: VBoxContainer
@@ -406,7 +407,7 @@ func _player_look(plan: String = "?") -> Dictionary:
 	return {
 		"move_rank": engine.move_rank, "sight_rank": engine.sight_rank, "eye_open": 1.0,
 		"owned": engine.owned, "specials": engine.specials, "ailments": engine.ailments,
-		"speed": 0.15, "voodoo": voodoo, "col2": col2, "col3": col3,
+		"speed": 0.15, "voodoo": voodoo, "col2": col2, "col3": col3, "finish": finish,
 		"plan": engine.plan() if plan == "?" else plan, "lvl": engine.level(),
 	}
 

@@ -96,11 +96,28 @@ func _initialize() -> void:
 		g.engine.owned[pl] = 1
 		g.prefs["color"] = (int(g.prefs["color"]) + 3) % 8
 		g.prefs["color2"] = (int(g.prefs["color2"]) + 5) % 8
+		g.prefs["finish"] = ["glow", "stripes", "rainbow", "gold", "chrome"][["plan_marlin", "plan_crab", "plan_eel", "plan_squid", "plan_lionfish"].find(pl)]
 		g._tank_yes()
+	for fin in ["ember", "stripes", "gold"]:      # plain cells in a rare look
+		g.engine.owned.erase("plan_lionfish")
+		g.prefs["finish"] = fin
+		g._tank_yes()
+	g.prefs["finishes"] = []
+	g.prefs["finish"] = ""
+	g._maybe_finish(true)
+	await _shot("66_rare_look_offer", 30)
+	g.finish_dialog.visible = false
+	g._finish_yes()
+	g.prefs["finishes"] = ["glow", "stripes", "rainbow", "gold", "chrome", "ember"]
+	g.prefs["finish"] = "gold"
 	g.engine.owned.erase("plan_lionfish")
 	paused = false
 	g.home.show_home()
 	await _shot("61_landing_with_tank", 60)
+	g.home.go_screen("creature")
+	await _shot("67_creature_rare_looks", 40)
+	g.home.go_screen("landing")
+	await _wait(20)
 	g.home.go_screen("tank")
 	await _shot("62_tank", 90)
 	var tank = g.home.get_node_or_null("../home") if false else null

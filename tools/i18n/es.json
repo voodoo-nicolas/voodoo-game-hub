@@ -17143,5 +17143,14 @@
  "Creatures eaten": "Criaturas comidas",
  "Choose a body plan first: your body needs a shape to grow past size 5.": "Elige primero un cuerpo: tu criatura necesita una forma para crecer más allá del tamaño 5.",
  "At size 5 you choose a body plan: Marlin, Lionfish, Crab, Squid or Eel. The traits you picked on the way decide which ones are open to you, the choice is final, and you cannot grow past size 5 without one.": "En el tamaño 5 eliges un cuerpo: Marlín, Pez león, Cangrejo, Calamar o Anguila. Los rasgos que elegiste por el camino deciden cuáles tienes abiertos, la elección es definitiva y no puedes crecer más allá del tamaño 5 sin uno.",
- "The Tank: reach size 10 and you can keep that creature in your fishtank. MY FISHTANK on the first screen shows every one you raised; tap one to name it and to see its stats and its evolution tree.": "La Pecera: llega al tamaño 10 y podrás guardar esa criatura en tu pecera. MI PECERA en la primera pantalla muestra todas las que criaste; toca una para ponerle nombre y ver sus estadísticas y su árbol de evolución."
+ "The Tank: reach size 10 and you can keep that creature in your fishtank. MY FISHTANK on the first screen shows every one you raised; tap one to name it and to see its stats and its evolution tree.": "La Pecera: llega al tamaño 10 y podrás guardar esa criatura en tu pecera. MI PECERA en la primera pantalla muestra todas las que criaste; toca una para ponerle nombre y ver sus estadísticas y su árbol de evolución.",
+ "Rare look": "Aspecto raro",
+ "Rare looks": "Aspectos raros",
+ "Wear it": "Usarlo",
+ "None": "Ninguno",
+ "Glowing": "Brillante",
+ "Striped": "Rayado",
+ "That creature carried a rare look: %s.": "Esa criatura llevaba un aspecto raro: %s.",
+ "It is yours to keep: wear it or not under CREATURE.": "Es tuyo para siempre: úsalo o no en CRIATURA.",
+ "Rare looks: from size 5, a rare creature very rarely carries a look you cannot pick at the start (glowing, striped, rainbow, gold, chrome, ember). You do not choose which one you get, and it is yours for good: CREATURE on the first screen lets you wear it or not.": "Aspectos raros: desde el tamaño 5, una criatura rara lleva muy de vez en cuando un aspecto que no puedes elegir al empezar (brillante, rayado, arcoíris, oro, cromo, brasa). No eliges cuál te toca, y es tuyo para siempre: CRIATURA en la primera pantalla te deja usarlo o no."
 }

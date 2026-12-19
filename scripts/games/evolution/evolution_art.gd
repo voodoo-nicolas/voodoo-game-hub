@@ -1124,13 +1124,50 @@ static func draw_player(ci: CanvasItem, c: Vector2, r: float, col: Color, headin
 	var col2: Color = st.get("col2", col.lightened(0.15))
 	var col3: Color = st.get("col3", col.lightened(0.45))
 	var cell: float = st.get("cell", 1.0)
+	# a rare look (Data.FINISHES): it replaces or shifts the three colours, some add an effect on top
+	var finish: String = "" if voodoo else str(st.get("finish", ""))
+	match finish:
+		"rainbow":
+			var hue := fposmod(t * 0.11, 1.0)
+			col = Color.from_hsv(hue, 0.72, 1.0)
+			col2 = Color.from_hsv(fposmod(hue + 0.33, 1.0), 0.72, 1.0)
+			col3 = Color.from_hsv(fposmod(hue + 0.66, 1.0), 0.6, 1.0)
+		"gold":
+			col = Color("ffc93a")
+			col2 = Color("c98a1e")
+			col3 = Color("fff3c4")
+		"chrome":
+			col = Color("cfdbe6")
+			col2 = Color("8496aa")
+			col3 = Color.WHITE
+		"ember":
+			var flick := 0.5 + 0.5 * sin(t * 5.0) * sin(t * 1.7 + 1.0)
+			col = Color("ff4a1c").lerp(Color("ffb02e"), flick)
+			col2 = Color("ffd23f")
+			col3 = Color("5a1408")
+		"glow":
+			col = col.lightened(0.3)
+			col2 = col2.lightened(0.3)
 	ci.draw_set_transform(c, heading, Vector2.ONE)
+	if finish == "glow":
+		disc(ci, Vector2.ZERO, r * 3.0, Color(col, 0.13 + 0.06 * sin(t * 3.0)))
+		disc(ci, Vector2.ZERO, r * 2.0, Color(col, 0.2))
+	elif finish == "ember":
+		disc(ci, Vector2.ZERO, r * 2.2, Color(1.0, 0.45, 0.1, 0.12))
 	var plan_id: String = st.get("plan", "")
 	if plan_id != "" and PLAN_LOOK.has(plan_id):
 		if st.get("ailments", {}).has("glow"):
 			disc(ci, Vector2.ZERO, r * 2.6, Color(1, 1, 0.6, 0.10 + 0.05 * sin(t * 5.0)))
 		var look: Dictionary = PLAN_LOOK[plan_id]
-		_animal(ci, r, col, look.shape, look.plan, t, 0.0, int(st.get("lvl", 3)), voodoo)
+		var body: Dictionary = look.plan
+		if finish == "stripes":      # fish and eel shapes have their own stripes; the others get the bars below
+			body = body.duplicate()
+			body["stripes"] = true
+			body["bands"] = true
+		_animal(ci, r, col, look.shape, body, t, 0.0, int(st.get("lvl", 3)), voodoo)
+		if finish != "":
+			ci.draw_set_transform(c, heading, Vector2.ONE)
+			_finish_over(ci, r * 0.62, finish, t, look.shape == "crab" or look.shape == "squid")
 		_reset(ci)
 		return
 	var sides := 36 if r > 24.0 else 22
@@ -1180,6 +1217,8 @@ static func draw_player(ci: CanvasItem, c: Vector2, r: float, col: Color, headin
 	strip(ci, stripe, Color(col3, 0.75), maxf(r * 0.07, 1.5), true)
 	for sp in [Vector2(-0.55, 0.42), Vector2(-0.2, 0.62), Vector2(0.2, 0.5), Vector2(-0.72, 0.05), Vector2(0.38, -0.36)]:
 		disc(ci, sp * r, r * 0.075, Color(col3, 0.7))
+	if finish != "":
+		_finish_over(ci, r * 0.9, finish, t, true)
 	# cell parts: nucleus, vacuoles, a bean-shaped mitochondrion (gone from size 3)
 	if cell > 0.03:
 		var nuc := Vector2(-r * 0.12, r * 0.04)
@@ -1205,6 +1244,18 @@ static func draw_player(ci: CanvasItem, c: Vector2, r: float, col: Color, headin
 			arc(ci, Vector2.ZERO, r * 1.07, aa - 0.2, aa + 0.2, 8, Color(0.85, 0.9, 1.0, 0.9), maxf(r * 0.09, 2.0), true)
 	_eyes(ci, r, col2, sight_rank, eye_open, owned)
 	_reset(ci)
+
+## What a rare look adds on top of a body about `r` wide: dark bars (Striped, when the shape has none of its own)
+## and a slow sheen crossing the metals.
+static func _finish_over(ci: CanvasItem, r: float, finish: String, t: float, bars: bool) -> void:
+	if finish == "stripes" and bars:
+		for x in [-0.55, -0.2, 0.15, 0.5]:
+			var half: float = sqrt(maxf(1.0 - x * x, 0.0)) * r * 0.95
+			ci.draw_line(Vector2(x * r, -half), Vector2(x * r, half), Color(0.04, 0.04, 0.09, 0.72), maxf(r * 0.13, 1.6), true)
+	elif finish == "gold" or finish == "chrome":
+		var sx := sin(t * 1.3) * r * 0.5
+		disc(ci, Vector2(sx, -r * 0.2), r * 0.42, Color(1, 1, 1, 0.16))
+		disc(ci, Vector2(sx + r * 0.08, -r * 0.26), r * 0.2, Color(1, 1, 1, 0.3))
 
 ## Fins on both sides, a little behind the middle (bigger with the second point).
 static func _fins(ci: CanvasItem, r: float, col: Color, t: float, rank: int) -> void:
