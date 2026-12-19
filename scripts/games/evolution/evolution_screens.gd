@@ -614,6 +614,8 @@ func _growth_card() -> void:
 		line = tr("You are full: your body cannot grow past size %d.") % cap
 	if full or _sel == "":            # with a trait open, only the button: its card needs the room
 		box.add_child(_wrapped(line, 19, Color("ffe9a8") if full else DIM))
+	if id == Data.PLAN_GATE and engine.plan() == "":      # owner 2026-12-19: no growing past size 5 without a body plan
+		box.add_child(_wrapped(tr("Choose a body plan first: your body needs a shape to grow past size 5."), 19, Color("ffb37a")))
 	var cost: int = engine.cost_of(id)
 	var b := _button("", _buy.bind(id), 0.0, 68.0)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

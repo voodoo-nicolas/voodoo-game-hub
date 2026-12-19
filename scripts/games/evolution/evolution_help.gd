@@ -27,6 +27,8 @@ const HOW := [
 	"Eat creatures quickly one after another for a streak (the ×N over your creature). Every 5 in a row starts a feeding frenzy: a few seconds of extra speed and a boost to your power bar.",
 	"Small fish swim in schools. Now and then a plankton bloom (a soft glow) drifts by with a cloud of food, and a hunt appears in the missions (⏱): eat that many of one kind before its clock runs out for health, a full power bar and half a 🧬 bar.",
 	"Your run is saved by itself when you pause, leave or close the game: RESUME on the first screen brings you back as the same creature. The water around you is new, and a boss fight starts over later. Starting a new run, or dying in Hardcore, ends it.",
+	"At size 5 you choose a body plan: Marlin, Lionfish, Crab, Squid or Eel. The traits you picked on the way decide which ones are open to you, the choice is final, and you cannot grow past size 5 without one.",
+	"The Tank: reach size 10 and you can keep that creature in your fishtank. MY FISHTANK on the first screen shows every one you raised; tap one to name it and to see its stats and its evolution tree.",
 ]
 const TIPS := [
 	"Eat while the big creatures are far away; grow first, hunt later.",

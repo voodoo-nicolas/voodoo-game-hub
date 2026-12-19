@@ -300,6 +300,10 @@ const NODES := [
 ## belongs to that plan). A trait that is not listed is open to every plan.
 const NODE_PLANS := {
 }
+## Owner 2026-12-19 ("you are almost pushed into one body type... the size 10 fish should be completely different one
+## from the other"): this Growth trait needs a body plan first, so nobody grows past size 5 as a plain cell and every
+## size-10 creature (The Tank) is a Marlin, Lionfish, Crab, Squid or Eel. Checked in the engine's reqs_met().
+const PLAN_GATE := "growth_6"
 ## Body plan passives: speed and health multipliers.
 const PLAN_SPEED := {"marlin": 1.12, "lionfish": 0.92, "puffer": 0.95, "crab": 0.85, "squid": 1.0, "eel": 1.05}
 const PLAN_HP := {"marlin": 0.8, "lionfish": 0.95, "puffer": 1.25, "crab": 1.5, "squid": 0.9, "eel": 1.0}

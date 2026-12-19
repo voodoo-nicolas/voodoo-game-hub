@@ -79,6 +79,56 @@ func _initialize() -> void:
 	g._restart_no()
 	await _wait(10)
 	paused = false
+	# The Tank: to size 10 (the offer), three creatures of different plans, then the tank and a creature's card
+	g.engine.god = true
+	g._dev_size_10()
+	await _wait(10)
+	_close_popups()
+	paused = true
+	await _shot("60_tank_offer", 30)
+	g.tank_dialog.visible = false
+	g._tank_yes()
+	for pl in ["plan_marlin", "plan_crab", "plan_eel", "plan_squid", "plan_lionfish"]:
+		g.engine.owned.erase("plan_marlin")
+		g.engine.owned.erase("plan_crab")
+		g.engine.owned.erase("plan_eel")
+		g.engine.owned.erase("plan_squid")
+		g.engine.owned[pl] = 1
+		g.prefs["color"] = (int(g.prefs["color"]) + 3) % 8
+		g.prefs["color2"] = (int(g.prefs["color2"]) + 5) % 8
+		g._tank_yes()
+	g.engine.owned.erase("plan_lionfish")
+	paused = false
+	g.home.show_home()
+	await _shot("61_landing_with_tank", 60)
+	g.home.go_screen("tank")
+	await _shot("62_tank", 90)
+	var tank = g.home.get_node_or_null("../home") if false else null
+	for n in g.find_children("*", "Control", true, false):
+		if n.has_method("_open_stats"):
+			tank = n
+	if tank != null:
+		g.tank_rename(1, "Bubbles")
+		tank.sel = 1
+		tank.name_edit.text = "Bubbles"
+		tank.blip.visible = true
+		tank.blip.reset_size()
+		tank._place_blip()
+		await _shot("63_tank_blip", 20)
+		tank._open_stats()
+		await _shot("64_tank_stats", 20)
+		tank._close_all()
+		tank.sel = 1
+		tank._open_tree()
+		await _shot("65_tank_tree", 30)
+		tank._close_all()
+	g.home.go_screen("landing")
+	await _wait(20)
+	g._start_run("normal")
+	g.home.hide_home()
+	paused = false
+	await _wait(10)
+	_close_popups()
 	g.prefs["hardcore"] = true
 	g.endless = false
 	g._game_over()
