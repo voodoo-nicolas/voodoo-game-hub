@@ -20,7 +20,7 @@
     "DIAS_PRUEBA": "3",
     "PRECIO_JUEGO": "USD 1",
     "PRECIO_SUSCRIPCION": "USD 4,99",
-    "DIAS_PRUEBA_HUB": "7",
+    "DIAS_PRUEBA_HUB": "15",
     "PRECIO_INTRO": "USD 2,99"
   },
   "en": {
@@ -28,7 +28,7 @@
     "DIAS_PRUEBA": "3",
     "PRECIO_JUEGO": "USD 1",
     "PRECIO_SUSCRIPCION": "USD 4.99",
-    "DIAS_PRUEBA_HUB": "7",
+    "DIAS_PRUEBA_HUB": "15",
     "PRECIO_INTRO": "USD 2.99"
   }
 }
