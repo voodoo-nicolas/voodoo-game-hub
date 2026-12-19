@@ -35,7 +35,11 @@ extends Control
 ##   (Leaderboard · Achievements · Stats tabs) and registers records / options
 ##   / pause / howto for the game. cfg "pause": "carousel" -> RESUME dominant,
 ##   Restart · Records · Options · Home, ❓ 📸 corner icons, the game blurred
-##   behind (helps stay, §17). make_canvas(parent) adds the APK's MenuCanvas
+##   behind (helps stay, §17). With it, cfg "pause_plain": true -> the same
+##   buttons as bare glowing words, no boxes (Neon Blast, owner 2026-12-18),
+##   and cfg "pause_top": func() -> Control, a game panel under PAUSED (Neon
+##   Blast's star progress bar), redrawn every time the menu opens.
+##   make_canvas(parent) adds the APK's MenuCanvas
 ##   (scripts/common/menu_canvas.gd) when the app has it, else null.
 ## - Options (§7): the app-wide settings (text size, sound, vibration, keep
 ##   screen on, game invites -- changing one changes it everywhere) and, per
@@ -243,6 +247,7 @@ var _records_tab: int = -1
 var _pause_corner: BoxContainer = null
 var _pause_resume: Button = null   # carousel pause: RESUME and the title, sized down on short screens
 var _pause_title: Label = null
+var _pause_top: Control = null     # cfg "pause_top": the game's own panel under PAUSED
 
 ## A small copy of scripts/common/drag_scroll.gd (the kit can't rely on the
 ## app having it). `moved` is true once a press travels past THRESHOLD, until
@@ -521,6 +526,8 @@ func pause() -> void:
 	_fit_pause_layout()
 	_toast.visible = false
 	refresh_helps()
+	if _pause_top:
+		_pause_top.queue_redraw()
 	pause_overlay.visible = true
 	_pause_tree()
 
@@ -2432,6 +2439,10 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 	if not cfg.has("pause_look"):
 		title.add_theme_font_size_override("font_size", 40)
 		title.modulate.a = 0.75
+	if cfg.has("pause_top"):
+		_pause_top = cfg.pause_top.call()
+		if _pause_top:
+			box.add_child(_pause_top)
 	var resume := neon_button(tr("▶  RESUME"), GO, 56, 190)
 	_pause_resume = resume
 	_pause_title = title
@@ -2479,10 +2490,26 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 		ib.custom_minimum_size.x = maxf(100 if spec[2] else 88, tap_floor)
 		ib.pressed.connect(spec[1])
 		_pause_corner.add_child(ib)
+	if cfg.get("pause_plain", false):
+		for b in [resume] + pause_grid.get_children() + _pause_corner.get_children():
+			plain_button(b, GO if b == resume else BUTTON)
 	refresh_helps()
 	_toast = label("", 24, GO, true, true)
 	_toast.visible = false
 	box.add_child(_toast)
+
+## A kit button as a bare glowing word: no box in any state, the text in
+## `col` with a soft halo (cfg "pause_plain").
+func plain_button(b: Button, col: Color) -> void:
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var lit := col.lerp(Color.WHITE, 0.35)
+	for c in ["font_color", "font_focus_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, lit)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_outline_color", Color(col, 0.45))
+	b.add_theme_constant_override("outline_size", 12)
 
 ## One column on a tall phone, two when it's sideways or short.
 func _fit_pause_layout() -> void:

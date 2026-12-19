@@ -27,6 +27,21 @@ const HomeKit = preload("res://scripts/games/geometry_wars/home_kit.gd")
 const Levels = preload("res://scripts/games/geometry_wars/geometry_wars_levels.gd")
 const Drones = preload("res://scripts/games/geometry_wars/geometry_wars_drones.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const FamiliarIcon = preload("res://scripts/games/geometry_wars/familiar_icon.gd")
+
+## The map picture fades into the black sky at its edges (owner 2026-12-18:
+## "black background, extend the stars and nebulas"; was the same picture
+## blown up and dimmed behind it, two sets of orbits on screen).
+const FADE_SHADER := """shader_type canvas_item;
+uniform float edge = 0.1;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float fx = smoothstep(0.0, edge, UV.x) * smoothstep(1.0, 1.0 - edge, UV.x);
+	float fy = smoothstep(0.0, edge * 1.4, UV.y) * smoothstep(1.0, 1.0 - edge * 1.4, UV.y);
+	COLOR = vec4(c.rgb, c.a * fx * fy);
+}"""
+## Ring round every star on the map (owner 2026-12-18: grey, not green / blue / red).
+const RING := Color(0.72, 0.74, 0.8)
 
 const PATH := "user://geometry_wars_campaign.json"
 
@@ -91,6 +106,13 @@ var _pulse := 0.0
 var _card: Control
 var _card_box: VBoxContainer
 var _tabs: Array = []
+var _mode_btn: Button
+var _pic: TextureRect
+var _sky: Control
+var _sky_stars: Array = []   # [pos 0..1, size, phase, colour]
+var _sky_clouds: Array = []  # [pos 0..1, radius share, colour]
+var _cloud_tex: GradientTexture2D
+var _t := 0.0
 
 # ---------- progress ----------
 
@@ -244,16 +266,19 @@ static func beat_boss_level(d: Dictionary, id: int) -> Dictionary:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# Black sky with stars and soft nebulas, the map picture fading into it
+	# (was HomeKit.BG + the neon grid; the grid lines fought the picture).
 	var bg := ColorRect.new()
-	bg.color = HomeKit.BG
+	bg.color = Color.BLACK
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var grid := Control.new()
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid.draw.connect(HomeKit.draw_grid.bind(grid))
-	add_child(grid)
-	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_make_sky()
+	_sky = Control.new()
+	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sky.draw.connect(_draw_sky)
+	add_child(_sky)
+	_sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var margin := MarginContainer.new()
 	for side in ["left", "right"]:
@@ -269,9 +294,11 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	col.add_child(top)
-	# STANDARDS N2: every screen but the Landing has 🏠 Home (was "◀ Home"; 2026-12-14).
-	var back := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 22, 52)
-	back.custom_minimum_size.x = 130
+	# STANDARDS N2: every screen but the Landing has Home (was "◀ Home"; 2026-12-14;
+	# the 🏠 dropped here, owner 2026-12-18).
+	var back := _arrow_button(tr("Home"))  # bare text, no box (owner 2026-12-18)
+	back.add_theme_font_size_override("font_size", 26)
+	back.custom_minimum_size = Vector2(110, 52)
 	back.pressed.connect(_on_back)
 	top.add_child(back)
 	_title = HomeKit.label("", 32, HomeKit.GOLD)
@@ -281,27 +308,45 @@ func _ready() -> void:
 	top.add_child(_title)
 	_stars_label = HomeKit.label("", 26, HomeKit.GOLD)
 	top.add_child(_stars_label)
-	for i in 2:
-		var tab := HomeKit.neon_button(tr("🗺 Campaign") if i == 0 else tr("💀 Cursed"), HomeKit.BUTTON, 20, 52)
-		tab.toggle_mode = true
-		tab.custom_minimum_size.x = 150
-		tab.pressed.connect(_set_hardcore.bind(i == 1))
-		top.add_child(tab)
-		_tabs.append(tab)
+	# One Normal / 💀 Cursed switch (owner 2026-12-18; was two tabs "🗺 Campaign" "💀 Cursed").
+	_mode_btn = Button.new()
+	_mode_btn.flat = true
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+		_mode_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	_mode_btn.custom_minimum_size = Vector2(300, 52)
+	_mode_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_mode_btn.draw.connect(_draw_mode_switch)
+	_mode_btn.pressed.connect(func(): _set_hardcore(not hardcore))
+	top.add_child(_mode_btn)
 
 	_drones_row = HBoxContainer.new()
-	_drones_row.add_theme_constant_override("separation", 8)
+	_drones_row.add_theme_constant_override("separation", 18)
+	_drones_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(_drones_row)
 
 	for m in MAPS:
 		_map_tex.append(load(m.image) if ResourceLoader.exists(m.image) else null)
+	var holder := Control.new()
+	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(holder)
+	_pic = TextureRect.new()
+	_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = FADE_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	_pic.material = mat
+	holder.add_child(_pic)
+	_pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map = Control.new()
-	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_map.clip_contents = true
 	_map.mouse_filter = Control.MOUSE_FILTER_STOP
 	_map.draw.connect(_draw_map)
 	_map.gui_input.connect(_on_map_input)
-	col.add_child(_map)
+	holder.add_child(_map)
+	_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map_name = HomeKit.label("", 24, HomeKit.WHITE, false, true)
 	_map_name.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_map_name.add_theme_constant_override("outline_size", 8)
@@ -310,14 +355,11 @@ func _ready() -> void:
 	_map_name.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_map_name.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_map_name.position.y = 6
-	_prev_btn = HomeKit.neon_button("◀", HomeKit.BUTTON, 30, 70)
-	_next_btn = HomeKit.neon_button("▶", HomeKit.BUTTON, 30, 70)
+	# Bare arrows that drift sideways (owner 2026-12-18: no blue box, animate the arrow).
+	_prev_btn = _arrow_button("◀")
+	_next_btn = _arrow_button("▶")
 	for b in [_prev_btn, _next_btn]:
-		b.custom_minimum_size.x = 64
 		_map.add_child(b)
-	_prev_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	_next_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	_next_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_prev_btn.pressed.connect(_switch_map.bind(-1))
 	_next_btn.pressed.connect(_switch_map.bind(1))
 
@@ -327,7 +369,97 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if visible and _map:
 		_pulse = fmod(_pulse + delta, 1.2)
+		_t += delta
 		_map.queue_redraw()
+		_sky.queue_redraw()
+		# The arrows drift outward and back, nudging you to the other map.
+		var nudge := (0.5 + 0.5 * sin(_t * 3.2)) * 10.0
+		var h := _prev_btn.size.y
+		_prev_btn.position = Vector2(4.0 - nudge, (_map.size.y - h) / 2.0)
+		_next_btn.position = Vector2(_map.size.x - _next_btn.size.x - 4.0 + nudge, (_map.size.y - h) / 2.0)
+
+func _arrow_button(glyph: String) -> Button:
+	var b := Button.new()
+	b.text = glyph
+	b.flat = true
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.add_theme_font_size_override("font_size", 56)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Color(1.0, 0.95, 0.85))
+	b.add_theme_color_override("font_outline_color", Color(1.0, 0.75, 0.35, 0.55))
+	b.add_theme_constant_override("outline_size", 10)
+	b.custom_minimum_size = Vector2(72, 96)
+	b.size = b.custom_minimum_size
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	return b
+
+## Stars and nebulas for the sky, fixed for the screen's life (no jumping about).
+func _make_sky() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40
+	for i in 260:
+		var tint: Color = [Color(1, 1, 1), Color(0.75, 0.85, 1.0), Color(1.0, 0.85, 0.7)][rng.randi() % 3]
+		_sky_stars.append([Vector2(rng.randf(), rng.randf()), rng.randf_range(0.8, 2.4) if rng.randf() < 0.85 else rng.randf_range(2.6, 3.6),
+			rng.randf() * TAU, tint])
+	# Nebulas in the picture's colours, mostly near the screen's edges where the picture fades.
+	var tints := [Color(0.15, 0.55, 0.85), Color(0.5, 0.2, 0.75), Color(0.85, 0.4, 0.15), Color(0.1, 0.45, 0.6), Color(0.6, 0.25, 0.45)]
+	for i in 14:
+		var p := Vector2(rng.randf(), rng.randf())
+		if i % 2 == 0:
+			p.x = rng.randf_range(0.0, 0.14) if rng.randf() < 0.5 else rng.randf_range(0.86, 1.0)
+		_sky_clouds.append([p, rng.randf_range(0.12, 0.28), Color(tints[i % tints.size()], rng.randf_range(0.22, 0.4))])
+	_cloud_tex = GradientTexture2D.new()
+	_cloud_tex.fill = GradientTexture2D.FILL_RADIAL
+	_cloud_tex.fill_from = Vector2(0.5, 0.5)
+	_cloud_tex.fill_to = Vector2(1.0, 0.5)
+	_cloud_tex.width = 128
+	_cloud_tex.height = 128
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.45, Color(1, 1, 1, 0.45))
+	_cloud_tex.gradient = g
+
+func _draw_sky() -> void:
+	var sz := _sky.size
+	var side := maxf(sz.x, sz.y)
+	for c in _sky_clouds:
+		var r: float = float(c[1]) * side
+		var p: Vector2 = (c[0] as Vector2) * sz
+		_sky.draw_texture_rect(_cloud_tex, Rect2(p - Vector2(r, r * 0.7), Vector2(r * 2.0, r * 1.4)), false, c[2])
+	for st in _sky_stars:
+		var a := 0.55 + 0.45 * sin(_t * 1.6 + float(st[2]))
+		var p: Vector2 = (st[0] as Vector2) * sz
+		var d: float = st[1]
+		_sky.draw_rect(Rect2(p - Vector2(d, d) / 2.0, Vector2(d, d)), Color(st[3], a))
+		if d > 2.5:
+			_sky.draw_rect(Rect2(p - Vector2(d * 2.0, 0.5), Vector2(d * 4.0, 1.0)), Color(st[3], a * 0.4))
+			_sky.draw_rect(Rect2(p - Vector2(0.5, d * 2.0), Vector2(1.0, d * 4.0)), Color(st[3], a * 0.4))
+
+## The Normal / 💀 Cursed switch: a pill, the picked half lit.
+func _draw_mode_switch() -> void:
+	var b := _mode_btn
+	var r := Rect2(Vector2(2, 2), b.size - Vector2(4, 4))
+	var half := r.size.x / 2.0
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.06, 0.07, 0.1, 0.85)
+	box.border_color = Color(0.5, 0.52, 0.6)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(int(r.size.y / 2.0))
+	b.draw_style_box(box, r)
+	var lit := StyleBoxFlat.new()
+	lit.bg_color = HomeKit.PINK if hardcore else HomeKit.GOLD
+	lit.set_corner_radius_all(int(r.size.y / 2.0) - 4)
+	b.draw_style_box(lit, Rect2(r.position + Vector2(4 + (half if hardcore else 0.0), 4), Vector2(half - 8, r.size.y - 8)))
+	var font := b.get_theme_default_font()
+	var fs := 20
+	var words := [tr("Normal"), "💀 " + tr("Cursed")]
+	for i in 2:
+		var w := font.get_string_size(words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var at := Vector2(r.position.x + half * i + (half - w) / 2.0, r.position.y + r.size.y / 2.0 + fs * 0.36)
+		var on := (i == 1) == hardcore
+		b.draw_string(font, at, words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.05, 0.05, 0.08) if on else Color(0.8, 0.82, 0.88))
 
 func open(hard: bool = false) -> void:
 	data = load_progress()
@@ -344,10 +476,10 @@ func refresh() -> void:
 	_title.add_theme_color_override("font_color", HomeKit.PINK if hardcore else HomeKit.GOLD)
 	var max_stars := Levels.count() * 3
 	_stars_label.text = "★ %d / %d" % [total_stars(data, hardcore), max_stars]
-	for i in _tabs.size():
-		(_tabs[i] as Button).set_pressed_no_signal((i == 1) == hardcore)
+	_mode_btn.queue_redraw()
 	_build_drones()
 	_map_name.text = tr(str(MAPS[_map_i].name))
+	_pic.texture = _map_tex[_map_i]
 	_prev_btn.visible = _map_i > 0
 	_next_btn.visible = _map_i < MAPS.size() - 1
 	_map.queue_redraw()
@@ -359,18 +491,19 @@ func _build_drones() -> void:
 		var note := HomeKit.label(tr("💀 Cursed: no familiar, stars counted apart."), 22, HomeKit.PINK)
 		_drones_row.add_child(note)
 		return
-	var lbl := HomeKit.label(tr("Familiar:"), 22, HomeKit.DIM)
-	_drones_row.add_child(lbl)
+	# Each familiar as a picture with its name underneath; tap one to pick it and
+	# see what it does, its points and upgrades (owner 2026-12-18: no blue boxes,
+	# no ⬆ Upgrade button, no emoji).
 	var open := open_familiars(data)
 	var chosen := chosen_drone(data)
 	for k in open:
-		var b := HomeKit.neon_button(tr(str(Drones.LABELS[k])), HomeKit.BUTTON, 19, 48)
-		b.toggle_mode = true
-		b.custom_minimum_size.x = 170  # 2026-12-14: was EXPAND_FILL (one familiar = a button half the screen wide)
-		b.set_pressed_no_signal(chosen == k)
-		b.tooltip_text = tr(str(Drones.DESCS[k]))
-		b.pressed.connect(_pick_drone.bind(k))
-		_drones_row.add_child(b)
+		var ic := FamiliarIcon.new()
+		ic.kind = k
+		ic.title = _fam_name(k)
+		ic.picked = chosen == k
+		ic.tooltip_text = tr(str(Drones.DESCS[k]))
+		ic.pressed.connect(_on_familiar.bind(k))
+		_drones_row.add_child(ic)
 	# What brings the next one: the first boss, then stars.
 	var nxt := next_familiar(data)
 	if nxt != "":
@@ -378,15 +511,19 @@ func _build_drones() -> void:
 		if not boss_beaten(data, Levels.first_boss()):
 			text = tr("🔒 Beat the %s (level %d) for your first familiar") % [tr(Levels.boss_name(Levels.bosses_of(Levels.first_boss())[0][0])), Levels.first_boss()]
 		else:
-			text = "🔒 %s  ★ %d / %d" % [tr(str(Drones.LABELS[nxt])), total_stars(data, false), int(Drones.UNLOCK_STARS[nxt])]
-		var hint := HomeKit.label(text, 20, HomeKit.GOLD)
-		hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			text = "🔒 %s  ★ %d / %d" % [_fam_name(nxt), total_stars(data, false), int(Drones.UNLOCK_STARS[nxt])]
+		var hint := HomeKit.label(text, 20, HomeKit.DIM)
 		_drones_row.add_child(hint)
-	if not open.is_empty():
-		var up := HomeKit.neon_button(tr("⬆ Upgrade"), HomeKit.GO, 19, 48)
-		up.custom_minimum_size.x = 150
-		up.pressed.connect(_show_upgrades)
-		_drones_row.add_child(up)
+
+## A familiar's name, translated, without the emoji its label starts with.
+func _fam_name(k: String) -> String:
+	var l := tr(str(Drones.LABELS[k]))
+	var sp := l.find(" ")
+	return l.substr(sp + 1) if sp >= 0 else l
+
+func _on_familiar(kind: String) -> void:
+	_pick_drone(kind)
+	_show_upgrades()
 
 func _pick_drone(kind: String) -> void:
 	data.drone = kind
@@ -421,17 +558,11 @@ func _fit() -> Array:
 	return [Rect2((_map.size - sz) / 2.0, sz), k]
 
 func _draw_map() -> void:
-	var tex: Texture2D = _map_tex[_map_i]
 	var fit := _fit()
 	var r: Rect2 = fit[0]
 	var k: float = fit[1]
-	if tex:
-		# The same picture, cropped to fill and dimmed, behind the whole map.
-		var ms: Vector2 = MAPS[_map_i].size
-		var kc := maxf(_map.size.x / ms.x, _map.size.y / ms.y)
-		var cs := ms * kc
-		_map.draw_texture_rect(tex, Rect2((_map.size - cs) / 2.0, cs), false, Color(0.3, 0.3, 0.36))
-		_map.draw_texture_rect(tex, r, false)
+	# The picture itself is _pic (fading into the sky). Was: drawn here, plus the same
+	# picture cropped to fill and dimmed behind it (removed 2026-12-18, owner: "a mess").
 	var nodes: Array = MAPS[_map_i].nodes
 	var first: int = MAPS[_map_i].first
 	var font := get_theme_default_font()
@@ -455,10 +586,9 @@ func _draw_map() -> void:
 			_map.draw_circle(p, rr * 1.05, Color(0, 0, 0, 0.6))
 			_map.draw_arc(p, rr + 3.0, 0, TAU, 32, Color(0.6, 0.62, 0.7, 0.5), 1.5, true)
 		else:
-			var col := HomeKit.PINK if hardcore else (Color(1, 0.3, 0.38) if boss else HomeKit.BUTTON)
-			if stars > 0:
-				col = HomeKit.GO
-			_map.draw_arc(p, rr + 4.0, 0, TAU, 40, Color(col, 0.9), 2.5, true)
+			# Grey rings (owner 2026-12-18). Was: blue open, red boss, green starred, pink Cursed.
+			var col := RING
+			_map.draw_arc(p, rr + 4.0, 0, TAU, 40, Color(col, 0.85), 2.5, true)
 			if id == nxt:
 				var t := _pulse / 1.2
 				_map.draw_arc(p, rr + 6.0 + t * 18.0, 0, TAU, 40, Color(1, 1, 1, 0.8 * (1.0 - t)), 2.5, true)
@@ -580,11 +710,12 @@ func _show_card(id: int) -> void:
 		notes = tr("💀 Cursed: no familiar") + (" · " + notes if notes != "" else "")
 	if notes != "":
 		_card_box.add_child(HomeKit.label(notes, 20, HomeKit.DIM, true, true))
-	var first := tr("Survive") if str(r.goal) == "survive" else tr("Finish")
-	var st: Array = r.stars
-	_card_box.add_child(HomeKit.label("★ %s   ·   ★★ %s   ·   ★★★ %s" % [first, _num(int(st[0])), _num(int(st[1]))], 22, HomeKit.GOLD, true, true))
-	if str(r.goal) == "survive":
-		_card_box.add_child(HomeKit.label(tr("When the clock runs out, keep going: every point counts for the stars"), 18, HomeKit.DIM, true, true))
+	# One kind of star per level: time, points or a fast kill (Levels "rank", owner 2026-12-18).
+	_card_box.add_child(HomeKit.label(Levels.stars_text(id), 22, HomeKit.GOLD, true, true))
+	var how := {"time": "When the clock runs out, keep going: the longer you last, the more stars",
+		"score": "No clock: the more points, the more stars",
+		"boss": "The level ends when every boss is dead: the faster, the more stars"}
+	_card_box.add_child(HomeKit.label(tr(str(how[Levels.rank_of(id)])), 18, HomeKit.DIM, true, true))
 	# A boss: what beating it opens.
 	if Levels.is_boss(id):
 		var names: PackedStringArray = []
@@ -649,10 +780,16 @@ func _show_upgrades() -> void:
 	if kind == "":
 		return
 	_clear_card()
-	_card_title(tr(str(Drones.LABELS[kind])))
+	var pic := Control.new()
+	pic.custom_minimum_size = Vector2(0, 130)
+	pic.draw.connect(func(): FamiliarIcon.draw_icon(pic, kind, Vector2(pic.size.x / 2.0, 66), 56.0, _t))
+	pic.set_process(true)
+	_card_box.add_child(pic)
+	_card_title(_fam_name(kind))
+	_card_box.add_child(HomeKit.label(tr(str(Drones.DESCS[kind])), 22, HomeKit.WHITE, true, true))
 	var f := fam_of(data, kind)
 	_card_box.add_child(HomeKit.label(tr("Points earned with it: %s") % _num(int(f.xp)), 24, HomeKit.GOLD, false, true))
-	for st in Drones.STATS:
+	for st in Drones.stats_of(kind):
 		var lv := int(f.up.get(st, 0))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)

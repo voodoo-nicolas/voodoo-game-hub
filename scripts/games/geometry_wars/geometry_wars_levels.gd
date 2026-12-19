@@ -25,7 +25,17 @@ extends RefCounted
 ##           arg = gap), nufo, ufo, spawn (n of a type), gates / golden, boss
 ##           (arg = kind, n = its tier: 1 the first boss .. 8 the last; bosses
 ##           grow bigger and stronger with it, Bosses header)
-##   stars   [points for ★★, points for ★★★]: ★ is clearing the level
+##   rank    how a campaign level is starred (owner 2026-12-18: "stars based on time,
+##           OR score, not both, for each mission", switching back and forth):
+##             "time"   survive: ★ = the clock (stars[0] s), then keep going:
+##                      ★★ / ★★★ at stars[1] / stars[2] seconds survived in all
+##             "score"  no clock: ★ ★★ ★★★ at stars[0..2] points; ★ clears it,
+##                      then it goes on until you run out of lives or tap Finish
+##             "boss"   no clock: killing every boss ends the level (★); ★★ / ★★★
+##                      if they all die within stars[1] / stars[2] seconds
+##           (Before: every level after 2 was "survive the clock", stars by points
+##           [★★, ★★★]; the boss levels went on after the kill until the clock ran out.)
+##   stars   the three marks for the level's rank (above)
 ##   hint    a line shown at the start (the first levels teach the controls)
 ##   grid    the world's colour
 ##
@@ -86,118 +96,118 @@ const CLASSIC := {
 const LEVELS := [
 	# --- World 1: Neon Shallows ---
 	{"name": "First Light", "map": [30, 19], "goal": "kills", "n": 30, "bombs": 0,
-		"spawn": {"grunt": 3, "wanderer": 4}, "rate": [1.7, 1.1, 60.0], "stars": [1200, 2200],
+		"spawn": {"grunt": 3, "wanderer": 4}, "rate": [1.7, 1.1, 60.0], "rank": "score", "stars": [360, 1200, 1800],
 		"hint": "Left stick: fly · Right stick: aim and fire"},
 	{"name": "First Blast", "map": [32, 20], "goal": "kills", "n": 60,
 		"spawn": {"grunt": 4, "wanderer": 2, "duck": 2}, "rate": [1.4, 0.9, 60.0],
-		"events": [[9.0, 14.0, "ring", "grunt", 10]], "stars": [9000, 15000],
+		"events": [[9.0, 14.0, "ring", "grunt", 10]], "rank": "score", "stars": [2700, 9000, 14000],
 		"hint": "💣 Surrounded? Tap the red bar: a bomb clears the screen"},
 	{"name": "Wander Lust", "map": [34, 20], "time": 60, "goal": "survive",
 		"spawn": {"wanderer": 5, "grunt": 2, "weaver": 1}, "rate": [1.2, 0.7, 60.0],
-		"events": [[10.0, 15.0, "ring", "wanderer", 10]], "stars": [34000, 140000],
-		"hint": "When the clock runs out, keep going: every point counts for the stars"},
+		"events": [[10.0, 15.0, "ring", "wanderer", 10]], "rank": "time", "stars": [60, 80, 100],
+		"hint": "When the clock runs out, keep going: the longer you last, the more stars"},
 	{"name": "Seal Keeper", "map": [34, 22], "time": 70, "goal": "survive",
-		"spawn": {"grunt": 4, "wanderer": 2}, "rate": [1.4, 0.8, 60.0], "gates": [3.0, 5], "stars": [65000, 270000],
+		"spawn": {"grunt": 4, "wanderer": 2}, "rate": [1.4, 0.8, 60.0], "gates": [3.0, 5], "rank": "score", "stars": [20000, 65000, 160000],
 		"hint": "Fly through the middle of a seal to blow up everything near it"},
 	{"name": "Spin Cycle", "map": [36, 22], "time": 75, "goal": "survive",
 		"spawn": {"spinner": 3, "weaver": 2, "grunt": 2}, "rate": [1.5, 0.75, 70.0],
-		"events": [[20.0, 16.0, "horde", "mayfly", 14]], "stars": [280000, 1100000]},
+		"events": [[20.0, 16.0, "horde", "mayfly", 14]], "rank": "score", "stars": [84000, 280000, 660000]},
 	{"name": "Hive Queen", "map": [36, 24], "time": 90, "goal": "survive",
 		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [3.0, 2.2, 60.0],
-		"events": [[1.5, 0, "boss", "queen", 1]], "stars": [280000, 1200000]},
+		"events": [[1.5, 0, "boss", "queen", 1]], "rank": "boss", "stars": [0, 90, 55]},
 	# --- World 2: Pink Nebula ---
 	{"name": "Peace Talks", "map": [34, 22], "time": 60, "goal": "survive", "gun": false, "bombs": 0,
 		"spawn": {}, "rate": [99.0, 99.0, 1.0], "gates": [1.6, 8],
-		"events": [[2.0, 2.6, "cluster", "grunt", 5]], "stars": [13000, 54000]},
+		"events": [[2.0, 2.6, "cluster", "grunt", 5]], "rank": "score", "stars": [3900, 13000, 32000]},
 	{"name": "Rocket Rain", "map": [44, 24], "time": 75, "goal": "survive",
 		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [2.0, 1.2, 60.0],
-		"events": [[3.0, 3.5, "line", "", 5], [20.0, 12.0, "wall", "4", 0]], "stars": [580000, 2400000]},
+		"events": [[3.0, 3.5, "line", "", 5], [20.0, 12.0, "wall", "4", 0]], "rank": "time", "stars": [75, 100, 125]},
 	{"name": "Snake Pit", "map": [40, 26], "time": 75, "goal": "survive",
-		"spawn": {"snake": 3, "grunt": 3, "duck": 1}, "rate": [1.4, 0.8, 70.0], "stars": [150000, 630000]},
+		"spawn": {"snake": 3, "grunt": 3, "duck": 1}, "rate": [1.4, 0.8, 70.0], "rank": "score", "stars": [45000, 150000, 380000]},
 	{"name": "Soul Rush", "map": [40, 26], "time": 80, "goal": "survive",
-		"spawn": {"grunt": 3, "wanderer": 3, "gear": 1, "weaver": 1}, "rate": [1.1, 0.55, 60.0], "stars": [95000, 400000]},
+		"spawn": {"grunt": 3, "wanderer": 3, "gear": 1, "weaver": 1}, "rate": [1.1, 0.55, 60.0], "rank": "score", "stars": [28000, 95000, 240000]},
 	{"name": "Holy Ground", "map": [40, 26], "time": 80, "goal": "survive", "king": true, "bombs": 0,
-		"spawn": {"grunt": 4, "weaver": 2, "spinner": 1}, "rate": [1.3, 0.6, 70.0], "stars": [15000, 50000]},
+		"spawn": {"grunt": 4, "weaver": 2, "spinner": 1}, "rate": [1.3, 0.6, 70.0], "rank": "time", "stars": [80, 105, 135]},
 	{"name": "Serpent King", "map": [40, 26], "time": 100, "goal": "survive",
 		"spawn": {"grunt": 2, "duck": 2}, "rate": [3.0, 2.2, 60.0],
-		"events": [[1.5, 0, "boss", "serpent", 2]], "stars": [300000, 1200000]},
+		"events": [[1.5, 0, "boss", "serpent", 2]], "rank": "boss", "stars": [0, 100, 60]},
 	# --- World 3: Acid Fields ---
 	{"name": "Event Horizon", "map": [44, 28], "time": 80, "goal": "survive",
 		"spawn": {"grunt": 3, "wanderer": 3, "spinner": 1}, "rate": [1.2, 0.6, 70.0],
-		"events": [[4.0, 14.0, "spawn", "well", 2]], "stars": [410000, 1700000]},
+		"events": [[4.0, 14.0, "spawn", "well", 2]], "rank": "score", "stars": [120000, 410000, 1000000]},
 	{"name": "Mine Field", "map": [44, 28], "time": 80, "goal": "survive",
-		"spawn": {"layer": 2, "grunt": 4, "weaver": 1}, "rate": [1.1, 0.55, 70.0], "stars": [160000, 670000]},
+		"spawn": {"layer": 2, "grunt": 4, "weaver": 1}, "rate": [1.1, 0.55, 70.0], "rank": "time", "stars": [80, 105, 135]},
 	{"name": "Rhino Charge", "map": [44, 26], "time": 75, "goal": "survive",
-		"spawn": {"repulsor": 2, "grunt": 3, "wanderer": 2}, "rate": [1.5, 0.8, 70.0], "stars": [430000, 1800000]},
+		"spawn": {"repulsor": 2, "grunt": 3, "wanderer": 2}, "rate": [1.5, 0.8, 70.0], "rank": "score", "stars": [130000, 430000, 1100000]},
 	{"name": "Tight Squeeze", "map": [20, 12], "time": 70, "goal": "survive",
-		"spawn": {"grunt": 4, "wanderer": 2, "weaver": 2, "spinner": 1}, "rate": [1.0, 0.45, 60.0], "stars": [400000, 1700000]},
+		"spawn": {"grunt": 4, "wanderer": 2, "weaver": 2, "spinner": 1}, "rate": [1.0, 0.45, 60.0], "rank": "time", "stars": [70, 95, 115]},
 	{"name": "Saucer Storm", "map": [48, 28], "time": 85, "goal": "survive",
 		"spawn": {"grunt": 3, "neutron": 2}, "rate": [1.3, 0.7, 60.0],
-		"events": [[4.0, 10.0, "nufo", "", 9], [30.0, 25.0, "ufo", "", 1]], "stars": [810000, 3400000]},
+		"events": [[4.0, 10.0, "nufo", "", 9], [30.0, 25.0, "ufo", "", 1]], "rank": "score", "stars": [240000, 810000, 2000000]},
 	{"name": "Bone Scorpion", "map": [44, 28], "time": 100, "goal": "survive",
 		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [3.0, 2.0, 60.0],
-		"events": [[1.5, 0, "boss", "scorpion", 3]], "stars": [1200000, 4800000],
+		"events": [[1.5, 0, "boss", "scorpion", 3]], "rank": "boss", "stars": [0, 100, 60],
 		"hint": "Break both claws, then hit the stinger while the tail whips; the head last"},
 	# --- World 4: Solar Forge ---
 	{"name": "Golden Hour", "map": [44, 28], "time": 85, "goal": "survive",
 		"spawn": {"grunt": 4, "spinner": 1, "weaver": 1}, "rate": [1.1, 0.6, 60.0], "gates": [3.0, 5],
-		"events": [[6.0, 9.0, "golden", "", 1]], "stars": [560000, 2300000]},
+		"events": [[6.0, 9.0, "golden", "", 1]], "rank": "score", "stars": [170000, 560000, 1400000]},
 	{"name": "Full Spectrum", "map": [48, 30], "time": 90, "goal": "survive",
-		"spawn": "ramp", "ramp_speed": 1.6, "rate": [1.2, 0.5, 80.0], "stars": [1100000, 4600000]},
+		"spawn": "ramp", "ramp_speed": 1.6, "rate": [1.2, 0.5, 80.0], "rank": "score", "stars": [330000, 1100000, 2800000]},
 	{"name": "Wall of Fire", "map": [48, 26], "time": 80, "goal": "survive",
-		"spawn": {"grunt": 2}, "rate": [2.5, 1.5, 60.0], "waves": [5.5, 2.5], "stars": [1400000, 5900000]},
+		"spawn": {"grunt": 2}, "rate": [2.5, 1.5, 60.0], "waves": [5.5, 2.5], "rank": "time", "stars": [80, 105, 135]},
 	{"name": "Empty Hands", "map": [44, 28], "time": 80, "goal": "survive", "gun": false, "bombs": 0,
 		"spawn": {}, "rate": [99.0, 99.0, 1.0], "gates": [1.3, 9],
-		"events": [[2.0, 2.0, "cluster", "grunt", 6], [30.0, 10.0, "horde", "grunt", 8]], "stars": [25000, 100000]},
+		"events": [[2.0, 2.0, "cluster", "grunt", 6], [30.0, 10.0, "horde", "grunt", 8]], "rank": "score", "stars": [7500, 25000, 60000]},
 	{"name": "Proton Storm", "map": [44, 28], "time": 90, "goal": "survive",
 		"spawn": {"spinner": 3, "grunt": 3, "weaver": 2}, "rate": [1.0, 0.5, 60.0],
-		"events": [[5.0, 12.0, "spawn", "well", 2], [15.0, 15.0, "horde", "proton", 8]], "stars": [1800000, 7600000]},
+		"events": [[5.0, 12.0, "spawn", "well", 2], [15.0, 15.0, "horde", "proton", 8]], "rank": "time", "stars": [90, 120, 150]},
 	{"name": "The Watcher", "map": [44, 28], "time": 110, "goal": "survive",
 		"spawn": {"grunt": 2, "weaver": 1}, "rate": [3.0, 2.0, 60.0],
-		"events": [[1.5, 0, "boss", "watcher", 4]], "stars": [620000, 2600000],
+		"events": [[1.5, 0, "boss", "watcher", 4]], "rank": "boss", "stars": [0, 110, 65],
 		"hint": "The Watcher's beam can't pass the tombstones: hide behind one"},
 	# --- World 5: Void Core ---
 	{"name": "Chaos Theory", "map": [52, 32], "time": 100, "goal": "survive",
-		"spawn": "ramp", "ramp_speed": 2.2, "rate": [1.0, 0.4, 80.0], "stars": [6300000, 26000000]},
+		"spawn": "ramp", "ramp_speed": 2.2, "rate": [1.0, 0.4, 80.0], "rank": "score", "stars": [1900000, 6300000, 16000000]},
 	{"name": "Last Rites", "map": [44, 28], "time": 90, "goal": "survive", "king": true, "bombs": 0,
-		"spawn": {"grunt": 3, "repulsor": 1, "weaver": 2, "spinner": 1}, "rate": [1.2, 0.5, 80.0], "stars": [120000, 400000]},
+		"spawn": {"grunt": 3, "repulsor": 1, "weaver": 2, "spinner": 1}, "rate": [1.2, 0.5, 80.0], "rank": "time", "stars": [90, 120, 150]},
 	{"name": "Hornet Nest", "map": [48, 30], "time": 90, "goal": "survive",
 		"spawn": {"snake": 2, "gear": 1, "grunt": 3}, "rate": [1.1, 0.5, 70.0],
-		"events": [[3.0, 7.0, "horde", "mayfly", 18]], "stars": [720000, 3000000]},
+		"events": [[3.0, 7.0, "horde", "mayfly", 18]], "rank": "score", "stars": [220000, 720000, 1800000]},
 	{"name": "Shrinking Room", "map": [18, 11], "time": 80, "goal": "survive",
-		"spawn": {"spinner": 2, "weaver": 3, "grunt": 3, "neutron": 1}, "rate": [0.9, 0.4, 70.0], "stars": [1400000, 6000000]},
+		"spawn": {"spinner": 2, "weaver": 3, "grunt": 3, "neutron": 1}, "rate": [0.9, 0.4, 70.0], "rank": "time", "stars": [80, 105, 135]},
 	{"name": "Seal Storm", "map": [48, 30], "time": 95, "goal": "survive",
 		"spawn": "ramp", "ramp_speed": 1.5, "rate": [1.1, 0.5, 80.0], "gates": [2.0, 7],
-		"events": [[10.0, 12.0, "golden", "", 1]], "stars": [5100000, 21000000]},
+		"events": [[10.0, 12.0, "golden", "", 1]], "rank": "score", "stars": [1500000, 5100000, 13000000]},
 	{"name": "The Warden", "map": [48, 30], "time": 120, "goal": "survive",
 		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [3.0, 2.2, 60.0],
-		"events": [[1.5, 0, "boss", "warden", 5]], "stars": [1000000, 4000000],
+		"events": [[1.5, 0, "boss", "warden", 5]], "rank": "boss", "stars": [0, 120, 70],
 		"hint": "Break the four crystals in the corners to drop the Warden's shield"},
 	# --- World 6: Underworld ---
 	{"name": "Overdrive", "map": [56, 34], "time": 90, "goal": "survive", "lives": 2,
-		"spawn": "ramp", "ramp_speed": 3.0, "rate": [0.8, 0.32, 70.0], "stars": [7200000, 30000000]},
+		"spawn": "ramp", "ramp_speed": 3.0, "rate": [0.8, 0.32, 70.0], "rank": "time", "stars": [90, 120, 150]},
 	{"name": "Silent Running", "map": [44, 28], "time": 70, "goal": "survive", "gun": false, "bombs": 0, "lives": 3,
 		"spawn": {}, "rate": [99.0, 99.0, 1.0], "gates": [1.2, 9],
-		"events": [[1.5, 2.0, "cluster", "grunt", 6], [20.0, 10.0, "horde", "grunt", 8]], "stars": [35000, 150000]},
+		"events": [[1.5, 2.0, "cluster", "grunt", 6], [20.0, 10.0, "horde", "grunt", 8]], "rank": "score", "stars": [10000, 35000, 90000]},
 	{"name": "Titan", "map": [44, 28], "time": 110, "goal": "survive", "lives": 3,
 		"spawn": {"grunt": 2, "weaver": 1}, "rate": [3.0, 2.0, 60.0],
-		"events": [[1.5, 0, "boss", "titan", 6]], "stars": [400000, 1700000]},
+		"events": [[1.5, 0, "boss", "titan", 6]], "rank": "boss", "stars": [0, 110, 65]},
 	{"name": "Hunters", "map": [48, 30], "time": 90, "goal": "survive", "lives": 2,
-		"spawn": {"weaver": 3, "repulsor": 2, "spinner": 3, "grunt": 2}, "rate": [1.0, 0.55, 70.0], "stars": [4500000, 19000000]},
+		"spawn": {"weaver": 3, "repulsor": 2, "spinner": 3, "grunt": 2}, "rate": [1.0, 0.55, 70.0], "rank": "time", "stars": [90, 120, 150]},
 	{"name": "Gravity Lord", "map": [44, 28], "time": 110, "goal": "survive", "lives": 3,
 		"spawn": {"grunt": 2, "wanderer": 2}, "rate": [3.0, 2.0, 60.0],
-		"events": [[1.5, 0, "boss", "lord", 7]], "stars": [960000, 4000000]},
+		"events": [[1.5, 0, "boss", "lord", 7]], "rank": "boss", "stars": [0, 110, 65]},
 	{"name": "Black Hole Sun", "map": [48, 30], "time": 90, "goal": "survive", "lives": 2,
 		"spawn": {"grunt": 3, "spinner": 2, "wanderer": 2}, "rate": [0.9, 0.45, 70.0],
-		"events": [[3.0, 9.0, "spawn", "well", 3], [12.0, 12.0, "horde", "proton", 10]], "stars": [2500000, 10000000]},
+		"events": [[3.0, 9.0, "spawn", "well", 3], [12.0, 12.0, "horde", "proton", 10]], "rank": "time", "stars": [90, 120, 150]},
 	{"name": "Minefield II", "map": [52, 30], "time": 100, "goal": "survive", "lives": 2,
 		"spawn": {"layer": 3, "grunt": 3, "spinner": 1}, "rate": [0.9, 0.45, 70.0],
-		"events": [[5.0, 8.0, "nufo", "", 10]], "stars": [3100000, 13000000]},
+		"events": [[5.0, 8.0, "nufo", "", 10]], "rank": "score", "stars": [930000, 3100000, 7800000]},
 	{"name": "Crown of Thorns", "map": [44, 28], "time": 100, "goal": "survive", "king": true, "bombs": 0, "lives": 2,
-		"spawn": {"grunt": 3, "weaver": 2, "spinner": 2}, "rate": [1.0, 0.45, 80.0], "waves": [8.0, 4.0], "stars": [35000, 110000]},
+		"spawn": {"grunt": 3, "weaver": 2, "spinner": 2}, "rate": [1.0, 0.45, 80.0], "waves": [8.0, 4.0], "rank": "time", "stars": [100, 135, 165]},
 	{"name": "Golden Gauntlet", "map": [52, 32], "time": 100, "goal": "survive", "lives": 2,
 		"spawn": "ramp", "ramp_speed": 2.5, "rate": [0.9, 0.4, 80.0], "gates": [3.0, 5],
-		"events": [[4.0, 5.0, "golden", "", 1]], "stars": [7400000, 31000000]},
+		"events": [[4.0, 5.0, "golden", "", 1]], "rank": "score", "stars": [2200000, 7400000, 19000000]},
 	# Nerfed (owner, 2026-12-18: "super hard"): both bosses tier 8 -> 6, the Warden
 	# joins at 40 s (was 25 s), 4 lives (was 3), stars 20% lower (fewer minions, fewer
 	# points). Before: "lives": 3, events [1.5 watcher 8] [25.0 warden 8], stars [600000, 2500000].
@@ -209,7 +219,7 @@ const LEVELS := [
 		"boss_mods": {"hp": 0.75, "beam": 0.75, "turn": 0.6, "minion": "grunt", "pack": 5}, "walls": "ring",
 		"hint": "The walls stop the beam, the shots and the grunts: duck behind them",
 		"spawn": {}, "rate": [99.0, 99.0, 1.0],
-		"events": [[1.5, 0, "boss", "watcher", 6], [40.0, 0, "boss", "warden", 6]], "stars": [480000, 2000000]},
+		"events": [[1.5, 0, "boss", "watcher", 6], [40.0, 0, "boss", "warden", 6]], "rank": "boss", "stars": [0, 130, 80]},
 ]
 
 static func count() -> int:
@@ -222,7 +232,22 @@ static func level(id: int) -> Dictionary:
 	l.world = world_of(id)
 	l.campaign = true
 	l.title = l.name
-	return _defaults(l, (WORLDS[l.world] as Dictionary).grid)
+	l = _defaults(l, (WORLDS[l.world] as Dictionary).grid)
+	match rank_of(id):
+		"time":
+			l.goal = "survive"
+			l.time = int(l.stars[0])
+		"score":
+			l.goal = "score"
+			l.time = 0
+		"boss":
+			l.goal = "boss"
+			l.time = 0
+	return l
+
+## "time", "score" or "boss": how level `id` is starred (header, "rank").
+static func rank_of(id: int) -> String:
+	return str((LEVELS[id - 1] as Dictionary).get("rank", "time"))
 
 static func classic(mode: String) -> Dictionary:
 	var m: Dictionary = (CLASSIC[mode] as Dictionary).duplicate(true)
@@ -283,19 +308,77 @@ static func modes_opened_by(id: int) -> Array:
 			out.append(m)
 	return out
 
-## Stars for a cleared level: 1 for clearing it, 1 more at each of its two
-## point targets.
-static func stars_for(id: int, score: int) -> int:
-	var st: Array = (LEVELS[id - 1] as Dictionary).get("stars", [0, 0])
-	return 1 + (1 if score >= int(st[0]) else 0) + (1 if score >= int(st[1]) else 0)
+## Stars for a run of level `id`: `secs` seconds flown (boss: when the last
+## boss died), `won` = every boss beaten (boss levels only). 0 = not cleared.
+static func stars_for(id: int, score: int, secs: float, won: bool = false) -> int:
+	var st: Array = (LEVELS[id - 1] as Dictionary).stars
+	match rank_of(id):
+		"score":
+			return (1 if score >= int(st[0]) else 0) + (1 if score >= int(st[1]) else 0) + (1 if score >= int(st[2]) else 0)
+		"boss":
+			if not won:
+				return 0
+			return 1 + (1 if secs <= float(st[1]) else 0) + (1 if secs <= float(st[2]) else 0)
+	return (1 if secs >= float(st[0]) else 0) + (1 if secs >= float(st[1]) else 0) + (1 if secs >= float(st[2]) else 0)
 
-## The points the next star needs (0 = every star is in).
-static func next_star_at(id: int, score: int) -> int:
-	var st: Array = (LEVELS[id - 1] as Dictionary).get("stars", [0, 0])
-	for s in st:
-		if score < int(s):
-			return int(s)
-	return 0
+## Where a run stands on the way to ★★★, for the progress bar: fill 0..1 and
+## the ★ / ★★ marks on the same 0..1 scale (the end of the bar is ★★★).
+## Boss levels: the fill is the time left for ★★★ and ★★ (it drains), marks at
+## the ★★ / ★★★ times.
+static func star_bar(id: int, score: int, secs: float) -> Dictionary:
+	var st: Array = (LEVELS[id - 1] as Dictionary).stars
+	match rank_of(id):
+		"score":
+			var top := float(st[2])
+			return {"fill": clampf(score / top, 0.0, 1.0), "marks": [float(st[0]) / top, float(st[1]) / top]}
+		"boss":
+			var slow := float(st[1])
+			return {"fill": clampf(1.0 - secs / slow, 0.0, 1.0), "marks": [1.0 - float(st[2]) / slow]}
+	var top := float(st[2])
+	return {"fill": clampf(secs / top, 0.0, 1.0), "marks": [float(st[0]) / top, float(st[1]) / top]}
+
+## The next star, in words: "★★ at 65,000" / "★★ at 1:40" / "★★★ if beaten by 0:55" ("" = all in).
+static func next_star_text(id: int, score: int, secs: float) -> String:
+	var tr_ := func(s: String) -> String: return str(TranslationServer.translate(s))
+	var st: Array = (LEVELS[id - 1] as Dictionary).stars
+	match rank_of(id):
+		"score":
+			for i in 3:
+				if score < int(st[i]):
+					return "%s %s" % ["★".repeat(i + 1), _num(int(st[i]))]
+			return ""
+		"boss":
+			for i in [2, 1]:
+				if secs <= float(st[i]):
+					return tr_.call("%s if beaten by %s") % ["★".repeat(i + 1), clock(float(st[i]))]
+			return tr_.call("★ beat every boss")
+	for i in 3:
+		if secs < float(st[i]):
+			return "%s %s" % ["★".repeat(i + 1), clock(float(st[i]))]
+	return ""
+
+## The three marks of level `id`, for its card: "★ 1:20 · ★★ 1:45 · ★★★ 2:15" and so on.
+static func stars_text(id: int) -> String:
+	var tr_ := func(s: String) -> String: return str(TranslationServer.translate(s))
+	var st: Array = (LEVELS[id - 1] as Dictionary).stars
+	match rank_of(id):
+		"score":
+			return "★ %s   ·   ★★ %s   ·   ★★★ %s" % [_num(int(st[0])), _num(int(st[1])), _num(int(st[2]))]
+		"boss":
+			return "★ %s   ·   ★★ %s   ·   ★★★ %s" % [tr_.call("Beat it"), tr_.call("by %s") % clock(float(st[1])), tr_.call("by %s") % clock(float(st[2]))]
+	return "★ %s   ·   ★★ %s   ·   ★★★ %s" % [clock(float(st[0])), clock(float(st[1])), clock(float(st[2]))]
+
+static func clock(secs: float) -> String:
+	var n := int(ceil(secs))
+	return "%d:%02d" % [n / 60, n % 60]
+
+static func _num(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
 
 ## What the player has to do, in words (translated).
 static func goal_text(r: Dictionary) -> String:
@@ -312,7 +395,15 @@ static func goal_text(r: Dictionary) -> String:
 			return g
 		"kills":
 			return tr_.call("Destroy %d enemies") % int(r.n)
+		"score":
+			return tr_.call("Score points: no clock")
 		"boss":
+			if r.get("campaign", false):
+				var names: PackedStringArray = []
+				for ev in r.events:
+					if str(ev[2]) == "boss":
+						names.append(tr_.call(boss_name(str(ev[3]))))
+				return tr_.call("Defeat %s") % " + ".join(names)
 			return tr_.call("Defeat every boss")
 	return tr_.call("Score as much as you can")
 

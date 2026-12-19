@@ -84,8 +84,11 @@ const COLORS := {
 }
 
 const WARM_TIME := 0.9
-const WELL_HP := 20
-const WELL_RANGE := 7.0
+## Owner 2026-12-18: "a bit harder to kill and suck in players MORE".
+## Was WELL_HP 20, WELL_RANGE 7.0, WELL_PULL 5.5.
+const WELL_HP := 32
+const WELL_RANGE := 8.5
+const WELL_PULL := 8.5
 const WELL_BURST_AT := 12
 ## A sleeping well's pull, as a share of an awake one's (strength, range).
 const WELL_SLEEP_PULL := 0.3
@@ -659,7 +662,7 @@ static func well_pull(enemies: Array, p: Vector2) -> Vector2:
 		var d: float = off.length()
 		var rng := well_range(w) * U
 		if d < rng and d > 1.0:
-			pull += off / d * 5.5 * U * (1.0 - d / rng) * (1.0 if w.active else WELL_SLEEP_PULL)
+			pull += off / d * WELL_PULL * U * (1.0 - d / rng) * (1.0 if w.active else WELL_SLEEP_PULL)
 	return pull
 
 ## The two ends of a gate's bar.

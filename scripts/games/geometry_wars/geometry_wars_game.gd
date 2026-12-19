@@ -226,6 +226,9 @@ var blocks: Array = []
 ## level's rules, so never saved. They stop you, enemies, boss shots and the
 ## Watcher's beam; your own shots and the bosses pass through.
 var walls: Array = []
+## The pause menu's star progress (kit cfg "pause_top"): a bar filling toward
+## ★★★ with a line at ★ and ★★ (owner 2026-12-18, "like the Claude usage bar").
+var star_bar: Control = null
 var wall_pieces: Array = []
 const WALL_HALF := 0.6
 const WALL_RING := 0.36      # the ring's radius, as a share of the map's width / height
@@ -947,6 +950,12 @@ func _check_bosses_dead() -> void:
 			_crumble_cover()
 		if rules.campaign and bosses.is_empty() and boss_events_left <= 0:
 			_on_level_bosses_beaten()
+		elif rules.campaign and bosses.is_empty() and boss_events_left > 0:
+			# Beat one boss before the next is due: it comes in 3 s, no waiting
+			# around (boss levels end on the last kill, owner 2026-12-18).
+			for j in (rules.events as Array).size():
+				if str(rules.events[j][2]) == "boss" and float(ev_next[j]) != INF:
+					ev_next[j] = minf(float(ev_next[j]), elapsed_seconds + 3.0)
 
 func _on_drone_event(ev: Dictionary) -> void:
 	match ev.kind:
@@ -1295,6 +1304,63 @@ func _ray_to_capsule(from: Vector2, dir: Vector2, far: float, a: Vector2, b: Vec
 				best = minf(best, t)
 	return best
 
+func _make_star_bar() -> Control:
+	star_bar = Control.new()
+	star_bar.custom_minimum_size = Vector2(560, 104)
+	star_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star_bar.draw.connect(_draw_star_bar)
+	star_bar.visible = false
+	return star_bar
+
+func _draw_star_bar() -> void:
+	if not rules.get("campaign", false):
+		return
+	var c := star_bar
+	var font := c.get_theme_default_font()
+	var w := c.size.x
+	var boss := Levels.rank_of(level_id) == "boss"
+	var have := Levels.stars_for(level_id, score, elapsed_seconds, true)
+	if not boss and not cleared:
+		have = 0
+	# Stars so far, then the next one.
+	var head := "★".repeat(have) + "☆".repeat(3 - have)
+	var nxt := Levels.next_star_text(level_id, score, elapsed_seconds)
+	var line := head + ("     " + tr("Next: %s") % nxt if nxt != "" else "")
+	if boss:
+		line = nxt  # nothing is won until the bosses are dead: just the deadline you are on
+	var fs := 26
+	var lw := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	c.draw_string(font, Vector2((w - lw) / 2.0, 30), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, HomeKit.GOLD)
+	# The bar: track, fill, a thin line at each mark, ★★★ at the end.
+	var bar := Rect2(Vector2(20, 52), Vector2(w - 40, 18))
+	var sb := Levels.star_bar(level_id, score, elapsed_seconds)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.1)
+	track.border_color = Color(1, 1, 1, 0.35)
+	track.set_border_width_all(1)
+	track.set_corner_radius_all(9)
+	c.draw_style_box(track, bar)
+	var f := float(sb.fill)
+	if f > 0.0:
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = HomeKit.GOLD
+		fill.set_corner_radius_all(9)
+		c.draw_style_box(fill, Rect2(bar.position, Vector2(maxf(18.0, bar.size.x * f), bar.size.y)))
+	# Boss levels: the bar is the time left and drains; ★★★ while it is past the line.
+	var tags := ["★", "★★"] if not boss else ["★★"]
+	var marks: Array = sb.marks
+	for i in marks.size():
+		var x := bar.position.x + bar.size.x * float(marks[i])
+		c.draw_line(Vector2(x, bar.position.y - 6), Vector2(x, bar.end.y + 6), Color(1, 1, 1, 0.9), 2.0)
+		var t: String = tags[i] if i < tags.size() else ""
+		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		c.draw_string(font, Vector2(x - tw / 2.0, bar.end.y + 26), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, HomeKit.GOLD)
+	var end := "★★★"
+	if boss:
+		c.draw_string(font, Vector2(bar.position.x, bar.end.y + 26), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, HomeKit.GOLD)
+	var ew := font.get_string_size(end, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	c.draw_string(font, Vector2(bar.end.x - ew, bar.end.y + 26), end, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, HomeKit.GOLD)
+
 ## The level's wall ring (see `walls`), or none.
 func _build_walls() -> void:
 	walls = []
@@ -1543,9 +1609,15 @@ func _check_goal() -> void:
 					_on_clock_survived(tr("LEVEL CLEARED!"))
 				else:
 					_end_game(true)
+		"score":
+			# A score level is cleared at its ★ points, then goes on for ★★ / ★★★.
+			if rules.campaign and not cleared and score >= int(rules.stars[0]):
+				_on_clock_survived(tr("LEVEL CLEARED!"))
 		"boss":
 			var rush_left: bool = not (rules.get("rush", []) as Array).is_empty() and (rush_index < (rules.rush as Array).size() or rush_t >= 0.0)
 			if bosses.is_empty() and boss_events_left <= 0 and not rush_left:
+				# Campaign boss levels end on the last kill; the stars are how fast.
+				run.kill_t = elapsed_seconds
 				_end_game(true)
 
 ## A campaign level's clock ran out with you still flying: it is cleared
@@ -1556,10 +1628,11 @@ func _on_clock_survived(title: String = "") -> void:
 	run.clear_t = elapsed_seconds
 	overlay.flash(Color(1.0, 0.85, 0.4), 0.4)
 	_sfx("level_clear", 0.0, 1.0, 0)
-	_show_banner((title if title != "" else tr("SURVIVED!")) + "\n" + tr("Keep going: every point counts for the stars"), Color(1, 0.9, 0.4), 3.5)
+	var more := tr("Keep going: more points, more stars") if str(rules.goal) == "score" else tr("Keep going: the longer you last, the more stars")
+	_show_banner((title if title != "" else tr("SURVIVED!")) + "\n" + more, Color(1, 0.9, 0.4), 3.5)
 	finish_button.visible = true
 	var data := Campaign.load_progress()
-	Campaign.record(data, level_id, hardcore, Levels.stars_for(level_id, score), score)
+	Campaign.record(data, level_id, hardcore, maxi(1, Levels.stars_for(level_id, score, elapsed_seconds)), score)
 
 ## Seconds past a cleared level's clock (0 before).
 func _overtime() -> float:
@@ -1631,15 +1704,19 @@ func _show_result() -> void:
 		Campaign.add_points(data, score, drone_kind)
 		var best := int((data["hbest" if hardcore else "best"] as Dictionary).get(str(level_id), 0))
 		if won:
-			var stars := Levels.stars_for(level_id, score)
+			var secs := float(run.get("kill_t", elapsed_seconds))
+			var stars := maxi(1, Levels.stars_for(level_id, score, secs, true))
 			Campaign.record(data, level_id, hardcore, stars, score)
 			title = tr("Level complete!")
 			color = HomeKit.GOLD
 			lines.append("★".repeat(stars) + "☆".repeat(3 - stars))
-			var nxt := Levels.next_star_at(level_id, score)
-			if nxt > 0:
-				lines.append(tr("%s needs %s points") % ["★".repeat(stars + 1), _num(nxt)])
-			if cleared:
+			if Levels.rank_of(level_id) == "boss":
+				lines.append(tr("Bosses down in %s") % Levels.clock(secs))
+			if stars < 3:
+				var nxt := Levels.next_star_text(level_id, score, secs)
+				if nxt != "":
+					lines.append(tr("Next: %s") % nxt)
+			if cleared and Levels.rank_of(level_id) == "time":
 				lines.append(tr("Overtime: +%s") % _format_time(_overtime()))
 			if info:
 				info.high("Campaign stars", Campaign.total_stars(data, false))
@@ -1656,6 +1733,8 @@ func _show_result() -> void:
 			color = HomeKit.PINK
 			if str(rules.goal) == "survive":
 				lines.append(tr("Survive the clock to clear the level"))
+			elif str(rules.goal) == "score":
+				lines.append(tr("Score %s to clear the level") % _num(int(rules.stars[0])))
 		# What this run opened: modes (a boss beaten) and familiars (stars).
 		for m in Levels.MODE_ORDER:
 			if Campaign.mode_open(data, m) and not m in run.get("modes_before", []):
@@ -1838,12 +1917,15 @@ func _update_hud() -> void:
 			g = "✔ +" + _format_time(_overtime())
 	if int(rules.time) > 0:
 		var clock := ("✔ +" + _format_time(_overtime())) if cleared else ("⏱ " + _format_time(float(rules.time) - elapsed_seconds))
+		if cleared and rules.campaign:
+			clock = "✔ " + Levels.clock(elapsed_seconds)  # the time marks count the whole run
 		g = clock if g == "" else g + "  " + clock
 	if rules.campaign:
-		# The next star's points (the stars are points, owner 2026-10-07).
-		var nxt := Levels.next_star_at(level_id, score)
-		var have := Levels.stars_for(level_id, score)
-		var star := ("★".repeat(have + 1) + " " + _num(nxt)) if nxt > 0 else "★★★ ✔"
+		# The next star: points, time or how fast the bosses die (Levels "rank").
+		if str(rules.goal) == "boss":
+			g = "⏱ " + Levels.clock(elapsed_seconds)
+		var nxt := Levels.next_star_text(level_id, score, elapsed_seconds)
+		var star := nxt if nxt != "" else "★★★ ✔"
 		g = star if g == "" else g + "  " + star
 	if rules.king:
 		g = (tr("🕯 Fire!") if king_zone >= 0 else tr("🕯 Find a circle")) + ("  " + g if g != "" else "")
@@ -2318,6 +2400,8 @@ func _begin(fresh: bool = true) -> void:
 	arena_size = Vector2(float(rules.map[0]), float(rules.map[1])) * u
 	_layout()  # the minimap's shape follows the map
 	_build_walls()
+	if star_bar:
+		star_bar.visible = bool(rules.get("campaign", false))
 	arena_canvas.grid_color = rules.grid
 	arena_canvas.reset_grid()
 	if fresh:
@@ -2570,6 +2654,10 @@ func _build_home() -> void:
 		# Redesigned pause (STANDARDS §6): the old 9-button grid ran off the
 		# bottom of a landscape phone (600 px tall view; audit 2026-12-12).
 		"pause": "carousel",
+		# Owner 2026-12-18: no boxes in the pause menu, and your stars so far with
+		# a bar to the next one (campaign only).
+		"pause_plain": true,
+		"pause_top": _make_star_bar,
 		"help": HELP,
 		"info": info,
 		"accent": HomeKit.CYAN,

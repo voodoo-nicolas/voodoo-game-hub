@@ -39,6 +39,18 @@ const KINDS := ["attack", "collect", "ram", "snipe", "defend", "sweep"]
 ## beaten; the Raven needs only that.
 const UNLOCK_STARS := {"attack": 0, "collect": 15, "ram": 30, "snipe": 50, "defend": 75, "sweep": 100}
 const STATS := ["armor", "speed", "power", "pull"]
+## The upgrades each one really uses (owner 2026-12-18: the Moth showed Power but
+## never attacks, the Raven showed Soul pull but shouldn't gather souls). Only the
+## Moth gathers souls now; the Wisp can't be hurt, so no Armor. Levels bought
+## before in a stat a familiar no longer has are kept in the save, unused.
+const STATS_OF := {
+	"attack": ["armor", "speed", "power"],
+	"collect": ["armor", "speed", "pull"],
+	"ram": ["armor", "speed", "power"],
+	"snipe": ["armor", "speed", "power"],
+	"defend": ["armor", "speed", "power"],
+	"sweep": ["speed", "power"],
+}
 const STAT_LABELS := {"armor": "🛡 Armor", "speed": "💨 Speed", "power": "⚔ Power", "pull": "🧲 Soul pull"}
 const STAT_DESCS := {
 	"armor": "Takes more hits before it is knocked out.",
@@ -46,6 +58,9 @@ const STAT_DESCS := {
 	"power": "Attacks harder and more often.",
 	"pull": "Draws souls in from farther and gathers them for you.",
 }
+
+static func stats_of(kind: String) -> Array:
+	return STATS_OF.get(kind, STATS)
 const MAX_LEVEL := 5
 ## Points (from that familiar's own pool) for each next level of a stat
 ## (owner, 2026-10-07: "it needs to be expensive"; 21M to max one stat --
@@ -159,7 +174,7 @@ static func update(d: Dictionary, ctx: Dictionary, delta: float) -> Array:
 		"collect":
 			var crystals: Array = ctx.crystals
 			var best := -1
-			var best_d := 12.0 * u * pk
+			var best_d := 12.0 * u * (1.0 + 0.2 * level_of(d, "pull"))  # was power: the Moth has no attack
 			for i in crystals.size():
 				var dd: float = (crystals[i].pos as Vector2).distance_to(d.pos)
 				if dd < best_d:
@@ -233,7 +248,8 @@ static func update(d: Dictionary, ctx: Dictionary, delta: float) -> Array:
 						break
 	if d.kind == "sweep":  # placed, not flown: its speed is how far it moved
 		d.vel = ((d.pos as Vector2) - prev) / maxf(delta, 0.001)
-	_pull_souls(d, ctx.crystals, delta, ev)
+	if d.kind == "collect":  # only the Moth gathers souls (was every familiar)
+		_pull_souls(d, ctx.crystals, delta, ev)
 	_take_hits(d, enemies, ctx.get("ebullets", []), ev)
 	var v: Vector2 = d.vel
 	if v.length() > 0.8 * u:
