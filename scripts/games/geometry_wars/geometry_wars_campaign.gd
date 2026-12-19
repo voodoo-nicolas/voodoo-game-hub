@@ -378,6 +378,26 @@ func _process(delta: float) -> void:
 		_prev_btn.position = Vector2(4.0 - nudge, (_map.size.y - h) / 2.0)
 		_next_btn.position = Vector2(_map.size.x - _next_btn.size.x - 4.0 + nudge, (_map.size.y - h) / 2.0)
 
+## A tappable word with no box: coloured, glowing, dim when it can't be used (STANDARDS §19f).
+func _bare_button(text: String, col: Color, fs: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.add_theme_font_size_override("font_size", fs)
+	for c in ["font_color", "font_focus_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, col)
+	b.add_theme_color_override("font_hover_color", col.lightened(0.4))
+	b.add_theme_color_override("font_hover_pressed_color", col.lightened(0.4))
+	b.add_theme_color_override("font_disabled_color", Color(col, 0.35))
+	b.add_theme_color_override("font_outline_color", Color(col, 0.4))
+	b.add_theme_constant_override("outline_size", 8)
+	b.custom_minimum_size = Vector2(0, 60)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	return b
+
 func _arrow_button(glyph: String) -> Button:
 	var b := Button.new()
 	b.text = glyph
@@ -739,7 +759,9 @@ func _show_card(id: int) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	_card_box.add_child(row)
-	var close := HomeKit.neon_button(tr("Close"), HomeKit.BUTTON, 24, 64)
+	# Box budget (STANDARDS §19f): card panel + PLAY + the Normal / Cursed switch = 3; Close is bare text.
+	# Was: HomeKit.neon_button(tr("Close"), HomeKit.BUTTON, 24, 64)
+	var close := _bare_button(tr("Close"), Color(0.75, 0.88, 1.0), 26)
 	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.pressed.connect(_close_card)
 	row.add_child(close)
@@ -763,7 +785,7 @@ func _card_buttons(main: Button) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	_card_box.add_child(row)
-	var close := HomeKit.neon_button(tr("Close"), HomeKit.BUTTON, 24, 60)
+	var close := _bare_button(tr("Close"), Color(0.75, 0.88, 1.0), 26)  # was neon_button(..., 24, 60) (§19f)
 	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.pressed.connect(_close_card)
 	row.add_child(close)
@@ -800,8 +822,10 @@ func _show_upgrades() -> void:
 		col.add_child(HomeKit.label(tr(str(Drones.STAT_LABELS[st])) + "   " + "●".repeat(lv) + "○".repeat(Drones.MAX_LEVEL - lv), 24, HomeKit.WHITE))
 		col.add_child(HomeKit.label(tr(str(Drones.STAT_DESCS[st])), 18, HomeKit.DIM, true))
 		var cost := upgrade_cost(data, kind, st)
-		var b := HomeKit.neon_button(("⬆ " + _num(cost)) if cost >= 0 else tr("Max"), HomeKit.GO, 22, 56)
-		b.custom_minimum_size.x = 170
+		# A bare "⬆ cost" next to the stat, not a button box per stat (STANDARDS §19f).
+		# Was: HomeKit.neon_button(..., HomeKit.GO, 22, 56), 170 wide.
+		var b := _bare_button(("⬆ " + _num(cost)) if cost >= 0 else tr("Max"), HomeKit.GO, 26)
+		b.custom_minimum_size.x = 150
 		b.disabled = cost < 0 or int(f.xp) < cost
 		b.pressed.connect(_on_upgrade.bind(kind, st))
 		row.add_child(b)

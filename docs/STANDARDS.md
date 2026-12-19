@@ -649,3 +649,11 @@ fits the game. Purpose: bring players back daily, without ads.
   [CHANGED 2026-12-14, owner: was app-wide `Voodoo.set_on()`; built in `home_kit.gd` `_SkullBadge`.]
 - When ⚙ Options ▸ Safety ▸ occult is on, the logo is hidden (Skull mode stays off).
 
+
+### 19f. Box budget: no wall of boxes [NEW 2026-12-18, owner: "ERADICATE BOXES"]
+A "box" is any framed or filled rectangle around a control: a neon_button, a toggle tab, a card, a pill, a panel, a pop-up's buttons. The owner counted ~20 on Neon Blast's campaign screen (Home, two tabs, five familiars, Upgrade, arrow, then a pop-up with four upgrade buttons and Close) after asking for boxes to go.
+- **Budget: at most 3 boxes visible on any one screen or pop-up** (pop-up and the screen under it count together). Over 3 is an audit **Fail**, not a note.
+- **Swapping the shape is not a fix.** A circle, pill, rounded chip or outlined badge around every control is still a box. Never apply one treatment to everything.
+- **Use a mix of methods, none overdone**: bare text with a glow or colour change (Home, Close, Back); a drawn picture with its name underneath (characters, familiars, modes); an underline or colour for the picked option of a set; a bare animated arrow or chevron; a tap on the thing itself (a star on a map, a picture) instead of a separate button; a small icon next to a value (⬆ next to a stat, not a button per stat). Keep a box only for the one or two main actions (PLAY, RESUME).
+- **The pause menu is included**: RESUME may keep its box; Restart, Records, Options, Home are plain text.
+- **How to check**: open every menu screen in the game, every pop-up and the pause menu, and count the boxes on a screenshot (menu contact sheet, menu-redesign skill §6). Fix until each is at 3 or fewer.
