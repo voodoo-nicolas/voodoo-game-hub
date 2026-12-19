@@ -509,7 +509,8 @@ class Backdrop extends Control:
 						plates.append(Vector2(x + w * 0.5 + sway, y - w * 0.12))
 						y += 5.0
 						k += 1
-				draw_multiline(plates, ink, 2.0)
+				if plates.size() >= 2:   # a column whose top is below the bar draws nothing (empty = engine error)
+					draw_multiline(plates, ink, 2.0)
 				if deco_lines.size() >= 2:
 					draw_multiline(deco_lines, Color(ink, ink.a * 3.5), 1.5)
 				if deco_rect.size.x > 0.0:

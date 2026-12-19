@@ -39,8 +39,10 @@ At most **3 framed or filled controls** on the Landing. Since 2026-12-18 the sha
 - Styles whose rows were all boxes (S6, S8, S9, S10, S11, S13, S14, S15, S16) box only the **lead rows**: the first way in,
   plus the next one when the first is Resume. Every other row is bare text in the style's colours; the picked one is
   underlined. A style's panel round the rows (S13 holo frame, S15 board, S16 plate, S17 bottom bar) counts as one box.
-- Contact sheet of every style (portrait + landscape, text 1.0 + 1.4, full list / two rows / one row) with the box
-  count per shot: `python tools/menu_styles_sheet.py` → `docs/claude/menu-styles-sheets/`.
+- Contact sheet of every style (portrait + landscape, text 1.0 + 1.4, full list / two rows / one row):
+  `python tools/menu_styles_sheet.py` → `docs/claude/menu-styles-sheets/`. Count boxes by eye (2026-12-18, portrait: rail 1,
+  diamond 1, ghost / ring / crest / scroll / cinema / monument 0, bento / slabs / split / marquee / stickers / ransom / stagger 2,
+  holo / tavern / brass 3).
 
 ---
 

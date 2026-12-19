@@ -163,6 +163,8 @@ real phone. First 8 published 2026-11-13.
 - `hub.py check` (`lint_landing_names`): a cfg "landing" the game's style file (MenuStyles / LandingStyles) does
   not build is an error; it used to fall back silently to the stacked buttons.
 - Sheet: `python tools/menu_styles_sheet.py [--styles a,b]` renders every style in reversi (portrait 405x720 and
-  landscape 720x405, text 1.0 + 1.4, full list / two rows / one row) into `docs/claude/menu-styles-sheets/` with a
-  box count per shot (red caption = over 3). Uses `tools/shot_menu_styles.gd`, which loads the TEMPLATE (no sync).
+  landscape 720x405, text 1.0 + 1.4, full list / two rows / one row) into `docs/claude/menu-styles-sheets/`; count
+  boxes by eye (the raw count in boxes.json over-counts: every shown row reads as a StyleBoxFlat at shot time). Uses `tools/shot_menu_styles.gd`, which loads the TEMPLATE (no sync).
 - Games get all this with their next pack (`hub.py sync` copies the template).
+- Known, not fixed: in a short landscape window (720x405) styles with six or more rows overflow (cinema, crest,
+  monument, tavern, brass, split, stickers run past the bottom); most kit games are portrait-locked.
