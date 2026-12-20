@@ -48,7 +48,8 @@ const TUNING := {
 	"tail_value": 5,            # creature value to eat for a tail (or eat one that has a tail); was 20
 	"eye_value": 12,            # ... and for an eye (was 40): both come while you are still size 1 (owner 2026-10-24)
 	"tree_size": 2,             # growing to this size opens the evolution tree (it used to take 10 kills after the eye: size 5). Unused since 2026-10-30: the eye opens it
-	"toxic_bite": 0.05,         # eating a toxic creature costs this share of your max health (owner 2026-10-30), never the last point
+	#"toxic_bite": 0.05,         # eating a toxic creature costs this share of your max health (owner 2026-10-30), never the last point
+	"toxic_bite": 0.10,         # owner 2026-12-19 "the sicknesses should hurt more": was 0.05
 	"toxic_from": 2,            # toxic creatures appear from this size, with the first hunters (owner 2026-10-30: slow healing or glow meant nothing while nothing could hurt or chase you; 3 until the hunters moved to size 2)
 	"trait_tail_chance": 0.14,  # share of early prey that carries a tail
 	"trait_eye_chance": 0.12,   # ... an eye
@@ -58,7 +59,9 @@ const TUNING := {
 	"drift_speed": 24.0,        # prey wander speed while you still can't swim
 	"flee_frac": 0.6,
 	"sense": 520.0,             # hunter sight, x radius floor
-	"glow_sense": 1.8,
+	#"glow_sense": 1.8,
+	"glow_sense": 3.0,          # owner 2026-12-19 "the glow needs to attract more predators": hunters see you from 3x as far ...
+	"glow_hunters": 2,          # ... two more of them chase you at once, and two more may be around
 	"accel": 7.0,               # creatures' steering
 	"player_accel": 13.0,       # yours: quicker starts and turns (owner 2026-10-29 "fast, agile"; it shared the 7)
 	"jolt_speed": 170.0,        # rank 0: each push
@@ -73,8 +76,14 @@ const TUNING := {
 	"surface_margin": 0.6,      # x radius: how close to the surface the cell's centre may get
 	"upgrade_cost_cut": 0.2,    # each ability upgrade makes it this much cheaper
 	"upgrade_time_gain": 0.5,   # ... and this much longer / stronger
-	"spit_speed": 760.0,
+	"spit_speed": 760.0,        # x reach_k(): on screen a spit flies as fast at every size
 	"spit_range": 0.9,          # seconds a spit flies
+	"shot_r0": 26.0,            # owner 2026-12-19 "all projectiles need to be more of an area of effect, a cloud/wave": a spit or
+	"shot_r1": 120.0,           # harpoon is a wave that spreads from this radius to this one (x reach_k) and hits everything it passes
+	"tentacle_reach": 1.7,      # Grab tentacles (owner 2026-12-19 "a LONG TENTACLE OR TWO you can slap / grab with"): x the grab radius
+	"tentacle_cone": 0.75,      # half-angle (radians) in front of you the tentacles sweep
+	"tentacle_stun": 1.4,       # a slap stuns what is too big to grab ...
+	"tentacle_push": 520.0,     # ... and knocks it back
 	"slow_mult": 0.4,
 	"lure_pull": 140.0,
 	"tox_res_mult": 0.6,        # ailment time x this per point
@@ -105,9 +114,14 @@ const TUNING := {
 	"coil_bonus": 0.08,
 	"overcharge_step": 0.5,
 	"armor_mult": 0.7,
-	"brittle_mult": 1.6,
-	"slow_heal_mult": 0.25,
+	#"brittle_mult": 1.6,
+	#"slow_heal_mult": 0.25,
+	"brittle_mult": 2.0,        # owner 2026-12-19 "the sicknesses should hurt more" (was 1.6) ...
+	"brittle_drain": 0.012,     # ... and Brittle bleeds this share of your max health per second, never below `brittle_floor`
+	"brittle_floor": 0.15,
+	"slow_heal_mult": 0.05,     # was 0.25: "the slow health regen needs to be slower"
 	"appetite_mult": 0.5,
+	"appetite_slow": 0.5,       # the gut worm weighs you down: you swim at this share of your speed ("one needs to slow you... a lot")
 	"photo_rate": 0.003,        # share of the current size's xp per second (Photosynthesis)
 	"magnet_range": 190.0,      # rank 1 (it had one rank)
 	"magnet_ranges": [95.0, 145.0, 210.0],   # Food magnet ranks 1-3 (owner 2026-10-31: the range grows with each rank; 2026-11-01: range and strength -50%, was 190 / 290 / 420)
@@ -157,7 +171,8 @@ const TUNING := {
 	"bloom_food": 12,           # food specks in a bloom
 	"bloom_life": 45.0,         # seconds its glow stays (the specks stay until eaten or left behind)
 	"hunt_gap": [150.0, 210.0], # seconds between hunts
-	"hunt_time": 45.0,          # seconds a hunt lasts
+	#"hunt_time": 45.0,          # seconds a hunt lasts
+	"hunt_time": 75.0,          # seconds a hunt lasts (owner 2026-12-19 "the time limit is a bit short")
 	"hunt_heal": 0.25,          # a finished hunt heals this share of your health ...
 	"hunt_dna": 0.5,            # ... and fills this much of the 🧬 bar (never a lump of DNA: the tree is already affordable)
 	"resume_grace": 3.0,        # seconds nothing can hurt you after Resume
@@ -493,7 +508,14 @@ func ability_time(id: String) -> float:
 	return Data.ABILITIES[id].time * (1.0 + t("upgrade_time_gain") * (ability_rank(id) - 1))
 
 func ability_radius(id: String) -> float:
-	return Data.ABILITIES[id].get("radius", 0.0) * (1.0 + 0.25 * (ability_rank(id) - 1))
+	#return Data.ABILITIES[id].get("radius", 0.0) * (1.0 + 0.25 * (ability_rank(id) - 1))
+	return Data.ABILITIES[id].get("radius", 0.0) * (1.0 + 0.25 * (ability_rank(id) - 1)) * reach_k()
+
+## Owner 2026-12-19 (ink, spit ... "need to be more of an area of effect"): the camera zooms out as you grow, so a
+## reach in world units shrank on screen until a size-10 spit looked like a bullet. Reaches are multiplied by this,
+## so an ability covers the same share of the screen at every size (1 at the start).
+func reach_k() -> float:
+	return zoom_for(t("start_mass")) / maxf(zoom_for(player.mass), 0.001)
 
 func power_frac() -> float:
 	return power / Data.POWER_MAX
@@ -504,6 +526,8 @@ func threat_cap() -> int:
 	var cap := clampi(level() - 1, 1, int(Data.DIFFICULTY[difficulty].get("hunter_max", 6)))
 	if level() > int(t("late_from")):
 		cap = int(ceil(float(cap) * t("late_enemy_mult")))
+	if ailments.has("glow"):
+		cap += int(t("glow_hunters"))      # glowing draws more of them in (owner 2026-12-19)
 	return cap
 
 func hunters_on() -> bool:
@@ -625,6 +649,7 @@ func reset(seed_: int = -1, diff: String = "normal") -> void:
 	lure_t = 0.0
 	ink_t = 0.0
 	suction_t = 0.0
+	tentacle = {}
 	sonar_t = 0.0
 	decoy = {"pos": Vector2.ZERO, "vel": Vector2.ZERO, "t": 0.0}
 	shots = []
@@ -900,6 +925,10 @@ func step(delta: float, dir: Vector2) -> void:
 			streak = 0
 	_update_decoy(delta)
 	_update_shots(delta)
+	if not tentacle.is_empty():
+		tentacle.t += delta
+		if tentacle.t > 0.7:
+			tentacle = {}
 	_move_player(delta, dir)
 	_environment(delta)
 	_heal_and_passives(delta)
@@ -932,6 +961,8 @@ func _move_player(delta: float, dir: Vector2) -> void:
 			want = (dir.normalized() if dir.length() > 0.05 else player.vel.normalized()) * top_speed() * t("dash_mult") * (t("rush_mult") if rush else 1.0)
 		if too_cold > 0.0:
 			want *= t("cold_slow")
+		if ailments.has("appetite"):
+			want *= t("appetite_slow")       # the gut worm weighs you down (owner 2026-12-19)
 		# At the surface, pushing up slides you along it at full speed instead of catching on it.
 		var top0: float = radius_of(player.mass) * t("surface_margin")
 		if player.pos.y <= top0 + 2.0 and want.y < 0.0:
@@ -1014,7 +1045,8 @@ func use_ability(id: String) -> bool:
 			rush = true
 			events.append({"type": "dash", "pos": player.pos})
 		"spit":
-			shots.append({"pos": player.pos + facing * radius_of(player.mass), "vel": facing * t("spit_speed"), "life": t("spit_range"), "slow": dur, "kind": "spit"})
+			#shots.append({"pos": player.pos + facing * radius_of(player.mass), "vel": facing * t("spit_speed"), "life": t("spit_range"), "slow": dur, "kind": "spit"})
+			shots.append(_wave("spit", t("spit_speed"), t("spit_range"), dur))
 			events.append({"type": "spit", "pos": player.pos})
 		"shock", "spine":
 			var rad := ability_radius(id)
@@ -1043,7 +1075,8 @@ func use_ability(id: String) -> bool:
 			camo_t = dur
 			events.append({"type": "camo"})
 		"harpoon":
-			shots.append({"pos": player.pos + facing * radius_of(player.mass), "vel": facing * t("harpoon_speed"), "life": t("harpoon_range"), "venom": dur, "kind": "harpoon"})
+			#shots.append({"pos": player.pos + facing * radius_of(player.mass), "vel": facing * t("harpoon_speed"), "life": t("harpoon_range"), "venom": dur, "kind": "harpoon"})
+			shots.append(_wave("harpoon", t("harpoon_speed"), t("harpoon_range"), dur))
 			events.append({"type": "spit", "pos": player.pos})
 		"decoy":
 			decoy = {"pos": player.pos, "vel": facing * t("decoy_speed"), "t": dur}
@@ -1061,15 +1094,16 @@ func use_ability(id: String) -> bool:
 			suction_t = dur
 			events.append({"type": "suction"})
 		"grab":
-			var picks := 0
-			for n in npcs:
-				if picks > ability_rank(id):
-					break
-				if n.pos.distance_to(player.pos) < ability_radius(id) and can_eat(player.mass, n.mass, eat_ratio()):
-					n["stun"] = dur
-					n["held"] = dur
-					picks += 1
-			events.append({"type": "grab", "count": picks})
+			#var picks := 0
+			#for n in npcs:
+			#	if picks > ability_rank(id):
+			#		break
+			#	if n.pos.distance_to(player.pos) < ability_radius(id) and can_eat(player.mass, n.mass, eat_ratio()):
+			#		n["stun"] = dur
+			#		n["held"] = dur
+			#		picks += 1
+			#events.append({"type": "grab", "count": picks})
+			events.append({"type": "grab", "count": _tentacles(dur)})
 		"sonar":
 			sonar_t = dur
 			events.append({"type": "sonar", "pos": player.pos, "radius": ability_radius(id)})
@@ -1084,24 +1118,97 @@ func _update_decoy(delta: float) -> void:
 	decoy.vel *= maxf(0.0, 1.0 - 0.8 * delta)
 	decoy.pos.y = maxf(decoy.pos.y, 0.0)
 
+## A spit or harpoon is a wave (owner 2026-12-19): it leaves your mouth, spreads from `shot_r0` to `shot_r1`
+## (x reach_k) and hits every creature it passes, each once. `r` is its radius now (the game draws it).
+func _wave(kind: String, speed: float, life: float, dur: float) -> Dictionary:
+	var k := reach_k()
+	var sh := {"pos": player.pos + facing * radius_of(player.mass), "vel": facing * speed * k, "life": life, "life0": life,
+		"r": t("shot_r0") * k, "r0": t("shot_r0") * k, "r1": t("shot_r1") * k, "kind": kind, "hits": {}}
+	sh["venom" if kind == "harpoon" else "slow"] = dur
+	return sh
+
+#func _update_shots(delta: float) -> void:
+#	var keep: Array = []
+#	for sh in shots:
+#		sh.pos += sh.vel * delta
+#		sh.life -= delta
+#		var hit: bool = not boss.is_empty() and Boss.shot_hit(self, sh)
+#		for n in ([] if hit else npcs):
+#			if n.pos.distance_to(sh.pos) < radius_of(n.mass) + 14.0:
+#				if sh.get("kind", "spit") == "harpoon":
+#					n["venom"] = sh.venom
+#				else:
+#					n["slow"] = sh.slow
+#				events.append({"type": "spit_hit", "pos": sh.pos})
+#				hit = true
+#				break
+#		if not hit and sh.life > 0.0:
+#			keep.append(sh)
+#	shots = keep
 func _update_shots(delta: float) -> void:
 	var keep: Array = []
 	for sh in shots:
 		sh.pos += sh.vel * delta
+		sh.vel *= maxf(0.0, 1.0 - 1.2 * delta)          # a wave slows as it spreads
 		sh.life -= delta
-		var hit: bool = not boss.is_empty() and Boss.shot_hit(self, sh)
-		for n in ([] if hit else npcs):
-			if n.pos.distance_to(sh.pos) < radius_of(n.mass) + 14.0:
-				if sh.get("kind", "spit") == "harpoon":
-					n["venom"] = sh.venom
-				else:
-					n["slow"] = sh.slow
-				events.append({"type": "spit_hit", "pos": sh.pos})
-				hit = true
-				break
-		if not hit and sh.life > 0.0:
+		var f := 1.0 - clampf(float(sh.life) / maxf(float(sh.get("life0", 1.0)), 0.001), 0.0, 1.0)
+		sh["r"] = lerpf(float(sh.get("r0", 14.0)), float(sh.get("r1", 14.0)), sqrt(f))
+		var hits: Dictionary = sh.get("hits", {})
+		if not boss.is_empty() and not hits.has(-1) and Boss.shot_hit(self, sh):
+			hits[-1] = true                              # the boss (and its young) take one hit per wave
+		for n in npcs:
+			if hits.has(n.id) or n.pos.distance_to(sh.pos) >= radius_of(n.mass) + float(sh.r):
+				continue
+			hits[n.id] = true
+			if sh.get("kind", "spit") == "harpoon":
+				n["venom"] = sh.venom
+			else:
+				n["slow"] = sh.slow
+			events.append({"type": "spit_hit", "pos": n.pos})
+		sh["hits"] = hits
+		if sh.life > 0.0:
 			keep.append(sh)
 	shots = keep
+
+## Grab tentacles (owner 2026-12-19: "a LONG TENTACLE OR TWO that you can slap / grab with"): two long arms lash
+## out in front of you. Prey you can eat in their reach is grabbed and reeled in (up to rank + 1 of them); anything
+## too big is slapped: stunned and knocked back; a boss in reach takes a hit. `tentacle` is what the game draws:
+## {t, dir, len, tips}. Returns how many were grabbed.
+var tentacle := {}
+
+func _tentacles(dur: float) -> int:
+	var reach: float = ability_radius("grab") * t("tentacle_reach")
+	var pr := radius_of(player.mass)
+	var picks := 0
+	var tips: Array = []
+	var cands: Array = []
+	for n in npcs:
+		var to: Vector2 = n.pos - player.pos
+		var d := to.length()
+		if d > reach + radius_of(n.mass) or (d > pr * 1.5 and absf(facing.angle_to(to)) > t("tentacle_cone")):
+			continue
+		cands.append([d, n])
+	cands.sort_custom(_by_first)
+	for c in cands:
+		var n: Dictionary = c[1]
+		if can_eat(player.mass, n.mass, eat_ratio()):
+			if picks > ability_rank("grab"):
+				continue
+			n["stun"] = dur
+			n["held"] = dur
+			picks += 1
+			tips.append(n.pos)
+		elif tips.size() < 4:
+			n["stun"] = maxf(float(n.get("stun", 0.0)), t("tentacle_stun"))
+			n.vel = (n.pos - player.pos).normalized() * t("tentacle_push") * reach_k()
+			tips.append(n.pos)
+			events.append({"type": "spit_hit", "pos": n.pos})
+	if not boss.is_empty() and boss.pos.distance_to(player.pos) < reach + boss.r * 0.9:
+		Boss.damage(self, Boss.T.shot_dmg)
+		tips.append(boss.pos)
+	tentacle = {"t": 0.0, "dir": facing, "len": reach, "tips": tips}
+	return picks
+
 
 func _heal_and_passives(delta: float) -> void:
 	if hit_t > t("regen_delay") and player.hp < max_hp() and too_cold <= 0.0 and too_deep <= 0.0:
@@ -1110,6 +1217,10 @@ func _heal_and_passives(delta: float) -> void:
 		if ailments.has("slow_heal"):
 			rate *= t("slow_heal_mult")
 		player.hp = minf(player.hp + rate * delta, max_hp())
+	if ailments.has("brittle") and grace <= 0.0 and not god:
+		var floor_hp: float = max_hp() * t("brittle_floor")
+		if player.hp > floor_hp:
+			player.hp = maxf(player.hp - max_hp() * t("brittle_drain") * delta, floor_hp)     # it bleeds you (owner 2026-12-19)
 	if specials.has("photo"):
 		_gain_xp(xp_span(level()) * t("photo_rate") * delta, false)     # a drip of xp only: past size 10 it filled the 🧬 bar in under a second (owner 2026-11-01)
 	if specials.has("magnet"):
@@ -1157,7 +1268,9 @@ func _think(delta: float) -> void:
 	near.sort_custom(_by_first)
 	_school_dir.clear()
 	var allowed := {}
-	for i in mini(near.size(), mini(int(Data.DIFFICULTY[difficulty].get("chasers", 3)), threat_cap())):
+	var chasers := int(Data.DIFFICULTY[difficulty].get("chasers", 3)) + (int(t("glow_hunters")) if ailments.has("glow") else 0)
+	#for i in mini(near.size(), mini(int(Data.DIFFICULTY[difficulty].get("chasers", 3)), threat_cap())):
+	for i in mini(near.size(), mini(chasers, threat_cap())):
 		allowed[near[i][1]] = true
 	_snapshot_npcs()
 	var mag := magnet_rank()
@@ -2056,6 +2169,8 @@ func _next_reward() -> String:
 
 func _grow_mission() -> void:
 	_grow_target = maxf(_grow_target, float(level() + 1))
+	if int(_grow_target) > Data.LEVELS.size():
+		return      # owner 2026-12-19: "at size 10 it says grow to size 11... there is no size 11"
 	_add_mission({"kind": "mass", "target": int(_grow_target), "text": "Grow to size %d",
 		"args": [int(_grow_target)], "reward": ""})     # no points for growing (owner 2026-10-29)
 
@@ -2094,7 +2209,7 @@ func _met(id: String) -> void:
 			if not _rare_hint:
 				return      # the first one gets "Investigate that strange creature" once it is half a screen away
 			if id == "gold":
-				_add_mission({"kind": "rare", "target": 1, "text": "Catch a Golden spore", "reward": "dna"})
+				_add_mission({"kind": "rare", "target": 1, "text": "Catch a Golden spore", "reward": "dna", "icon": "gold"})
 			else:
 				_add_mission({"kind": "species", "species": id, "target": 1, "text": "Catch: %s", "args": [sp.name], "reward": "dna"})
 
@@ -2108,6 +2223,8 @@ func mission_rows() -> Array:
 		elif m.kind == "boss" and not m.done:
 			frac = 1.0 - boss.hp / boss.hp_max if not boss.is_empty() and boss.id == m.species else 0.0
 		var row := {"text": m.text, "args": m.args, "frac": frac, "done": m.done, "kind": m.kind}
+		if m.kind == "species" or m.has("icon"):
+			row["species"] = str(m.get("icon", m.get("species", "")))    # the game draws a small picture of it (owner 2026-12-19)
 		if m.has("until") and not m.done:
 			row["left"] = clampf((float(m.until) - time) / maxf(float(m.get("span", 1.0)), 0.001), 0.0, 1.0)   # a hunt's clock
 		out.append(row)
@@ -2194,6 +2311,8 @@ func from_save(d: Dictionary) -> bool:
 	missions = []
 	for m in d.get("missions", []):
 		if typeof(m) == TYPE_DICTIONARY and m.has("kind") and m.has("target") and m.has("text"):
+			if str(m.kind) == "mass" and int(m.target) > Data.LEVELS.size():
+				continue      # an old save's "Grow to size 11"
 			var mm: Dictionary = _ints(m)
 			mm["done"] = false
 			mm["linger"] = 0.0

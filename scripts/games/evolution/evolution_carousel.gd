@@ -352,8 +352,11 @@ class Creature extends Control:
 		g = game
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	var _stamp := -1
+
 	func _ready() -> void:
 		look = g.menu_look() if g != null and g.has_method("menu_look") else {}
+		_stamp = int(g.get("look_stamp")) if g != null and g.get("look_stamp") != null else -1
 		visibility_changed.connect(_reset)
 
 	func _reset() -> void:
@@ -362,6 +365,11 @@ class Creature extends Control:
 	func _process(delta: float) -> void:
 		if is_visible_in_tree():
 			t += delta
+			# the run was saved since (Home / pause): show the creature as it is now (owner 2026-12-19: the Landing
+			# showed the round starting blob for a size-10 creature)
+			if g != null and g.get("look_stamp") != null and int(g.look_stamp) != _stamp:
+				_stamp = int(g.look_stamp)
+				look = g.menu_look()
 			queue_redraw()
 
 	func _draw() -> void:
@@ -399,12 +407,17 @@ class Scene extends Control:
 		t = 0.0
 		reload()
 
+	var _stamp := -1
+
 	func reload() -> void:
 		look = g.menu_look() if g != null and g.has_method("menu_look") else {}
+		_stamp = int(g.look_stamp) if g != null and g.get("look_stamp") != null else -1
 
 	func _process(delta: float) -> void:
 		if is_visible_in_tree():
 			t += delta
+			if g != null and g.get("look_stamp") != null and int(g.look_stamp) != _stamp:
+				reload()      # the run was saved since: show the creature as it is now (2026-12-19)
 			queue_redraw()
 
 	func _water(s: Vector2, top: Color, bot: Color) -> void:

@@ -260,12 +260,13 @@ static func _win(e) -> void:
 ## An acid spit or a harpoon: its young first, then the boss. True when it hit.
 static func shot_hit(e, sh: Dictionary) -> bool:
 	var b: Dictionary = e.boss
+	var sr: float = float(sh.get("r", 14.0))      # a spit is a spreading wave now (2026-12-19); it was a 14-unit dot
 	for m in b.minions:
-		if m.pos.distance_to(sh.pos) < b.r * 0.16 + 14.0:
+		if m.pos.distance_to(sh.pos) < b.r * 0.16 + sr:
 			m.life = 0.0
 			e.events.append({"type": "spit_hit", "pos": sh.pos})
 			return true
-	if b.pos.distance_to(sh.pos) > b.r * 0.9 + 14.0:
+	if b.pos.distance_to(sh.pos) > b.r * 0.9 + sr:
 		return false
 	if sh.get("kind", "spit") == "harpoon":
 		b.venom = T.venom_t

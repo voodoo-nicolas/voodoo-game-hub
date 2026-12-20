@@ -19,6 +19,7 @@ const Icons = preload("res://scripts/games/evolution/evolution_icons.gd")
 signal closed
 signal home_pressed
 signal sfx(sound: String)
+signal finish_picked(id: String)     # a rare look picked on the creature tab
 
 const GOLD := Color("ffd479")
 const GO := Color("2bd46a")
@@ -32,6 +33,7 @@ var col2 := Color("ffd23f")     # the player's secondary colours (set by the gam
 var col3 := Color("ff4f9a")
 var voodoo := false
 var finish := ""                # the rare look you wear (set by the game)
+var finishes: Array = []        # the rare looks you unlocked (set by the game)
 var _t := 0.0
 var _portrait: Control
 var _page: VBoxContainer
@@ -309,7 +311,37 @@ func _build_info() -> void:
 			line += "  (" + tr("next rank after %d more") % e.resist_left(id) + ")"
 		col.add_child(_wrapped(line, 20, Color("9fe8c0")))
 	col.add_child(_wrapped(tr("Habitat: down to %d m, water as cold as %d °C") % [int(e.max_depth_m()), int(ceil(e.min_temp()))], 20, Color(0.8, 0.92, 1.0)))
+	_finish_row(col)
 	_abilities(col)
+
+## Owner 2026-12-19 ("when I got the crazy colour from the ultra rare spawn, I never saw where to click to turn it
+## on"): the rare looks you unlocked, right here on your creature, as well as on the Landing's CREATURE slide.
+func _finish_row(parent: Control) -> void:
+	if finishes.is_empty():
+		return
+	parent.add_child(_label(tr("Rare looks"), 26, GOLD))
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 2)
+	parent.add_child(row)
+	var items: Array = [["", "None"]]
+	for f in Data.FINISHES:
+		if finishes.has(f.id):
+			items.append([f.id, f.name])
+	for it in items:
+		var b := Button.new()
+		b.text = tr(it[1])
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 52)
+		b.add_theme_font_size_override("font_size", 21)
+		_bare(b, GOLD, finish == it[0])
+		b.pressed.connect(_on_finish.bind(it[0]))
+		row.add_child(b)
+
+func _on_finish(id: String) -> void:
+	finish = id
+	finish_picked.emit(id)
+	sfx.emit("tick")
+	_build()
 
 ## The ability loadout (owner 2026-10-29: cycling with a tap per button was uncomfortable): the four buttons in a
 ## row, tap one to select it, then tap an ability below to put it there. Every ability you own is listed.

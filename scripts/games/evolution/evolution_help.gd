@@ -7,16 +7,19 @@ const TITLE := "Evolution"
 const GOAL := "Start as a blind one-cell blob and evolve: eat to grow, finish missions for new body parts and DNA, and survive the bigger creatures."
 const HOW := [
 	"Tap NEW RUN to pick how hard the pond is: Easy, Normal, Hard or Hardcore. CREATURE on the first screen sets your colours (one main colour and two secondary ones for the tail, fins, spikes, spots and stripes). The game plays sideways on a phone.",
-	"Steer with the stick on the left. On a PC use the arrow keys or WASD, Space for the jump boost, Tab for the creature screen.",
+#	"Steer with the stick on the left. On a PC use the arrow keys or WASD, Space for the jump boost, Tab for the creature screen.",
+	"Steer with the stick on the left. On a PC use the arrow keys or WASD, Space for the jump boost, Tab for the creature screen. The 🔍 slider at the bottom (or the mouse wheel) zooms the camera in and out.",
 	"The pond has no edges. At first your cell can only jerk sideways, and you can only see a small, blurry circle around you.",
 	"You must eat. You must not be eaten. Some food will speed up your evolution greatly; some may slow it down.",
-	"Missions are on the right, and they turn up as you discover things.",
+#	"Missions are on the right, and they turn up as you discover things.",
+	"Missions are on the right, and they turn up as you discover things. A mission about one kind of creature shows a small picture of it.",
 	"The smallest dots are worth the least; the bigger the creature, the more it is worth. Things far smaller than you are worth nothing.",
 	"The red bar is your health, the gold bar your growth. Bigger creatures bite when they touch you; they glow red. If your health runs out the run is over. Different kinds of creature also hunt each other.",
 	"Getting the eye opens the evolution tree and gives 2 DNA. After that, everything you eat fills the green 🧬 bar under your growth bar: each time it is full you get 1 DNA. Bigger meals fill it faster. Rare creatures give extra DNA.",
 	"Once the tree is open, tap the 🧬 button (middle, next to pause; it turns green when you can afford something): the game stops while you look. The evolution tree is a map you drag and pinch. Every trait has a picture, its name and its price; a green ring means you can afford it. Tap a trait to read what it does, then Evolve.",
 	"On the tree screen, the buttons along the top jump to a branch (offense, senses, movement, defense, habitat, body plan), and \"Grow to size N\" on the right buys Growth. A trait shows a ? until you own the traits before it: tap it to see what it needs. The other tab shows your creature's size, speed, strength and health, and which ability sits on which button.",
-	"Creatures that can eat you glow red. Toxic ones glow yellow-green, and each kind always causes the same ailment: spiky spores make you brittle, glow spores make you glow, gut worms give a bottomless appetite, mold spores slow your healing. A bar under your health shows how long the ailment lasts.",
+#	"Creatures that can eat you glow red. Toxic ones glow yellow-green, and each kind always causes the same ailment: spiky spores make you brittle, glow spores make you glow, gut worms give a bottomless appetite, mold spores slow your healing. A bar under your health shows how long the ailment lasts.",
+	"Creatures that can eat you glow red. Toxic ones glow yellow-green, and each kind always causes the same ailment, and they hurt: spiky spores make you brittle (double damage, and you slowly bleed health), glow spores make you glow (hunters see you from far away and more of them come), gut worms give a bottomless appetite (eating counts half and you swim at half speed), mold spores stop your healing. A bar under your health shows how long the ailment lasts.",
 	"Get the same ailment often enough and your body learns to resist it, for free: 10 times for 1/5, then every 20 more, up to 5/5 (immune). The 🧬 screen shows how far you are.",
 	"Rare creatures glow gold, shimmer and send ripples through the water, even just past what you can see. Eat one for a free trait. The bigger you are, the more kinds turn up, and the rarest ones also give DNA.",
 	"Bosses: at sizes 3, 5, 7, 8 and 10 something huge comes for you (\"Something huge is stirring…\"), always in the same order: Old Snapjaw, Lantern Mother, Ironclaw, the Grey Kraken and the Hollow Leviathan. Its name and health bar show at the top.",
@@ -29,7 +32,8 @@ const HOW := [
 	"Your run is saved by itself when you pause, leave or close the game: RESUME on the first screen brings you back as the same creature. The water around you is new, and a boss fight starts over later. Starting a new run, or dying in Hardcore, ends it.",
 	"At size 5 you choose a body plan: Marlin, Lionfish, Crab, Squid or Eel. The traits you picked on the way decide which ones are open to you, the choice is final, and you cannot grow past size 5 without one.",
 	"The Tank: reach size 10 and you can keep that creature in your fishtank. MY FISHTANK on the first screen shows every one you raised; tap one to name it and to see its stats and its evolution tree.",
-	"Rare looks: from size 5, a rare creature very rarely carries a look you cannot pick at the start (glowing, striped, rainbow, gold, chrome, ember). You do not choose which one you get, and it is yours for good: CREATURE on the first screen lets you wear it or not.",
+#	"Rare looks: from size 5, a rare creature very rarely carries a look you cannot pick at the start (glowing, striped, rainbow, gold, chrome, ember). You do not choose which one you get, and it is yours for good: CREATURE on the first screen lets you wear it or not.",
+	"Rare looks: from size 5, a rare creature very rarely carries a look you cannot pick at the start (glowing, striped, rainbow, gold, chrome, ember). You do not choose which one you get, and it is yours for good: wear it or not under 🧬 > Your creature > Rare looks, or CREATURE on the first screen.",
 ]
 const TIPS := [
 	"Eat while the big creatures are far away; grow first, hunt later.",

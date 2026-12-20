@@ -239,7 +239,13 @@ var tail_grow: float = 1.0
 var banners: Array = []             # [{"text","t"}], shown one after another
 ## color = primary; color2 / color3 = the two secondary colours (indexes into Data.COLORS).
 var prefs := {"color": 0, "color2": 3, "color3": 2, "diff": "normal", "endless": false, "hardcore": false, "picked": false,
-	"finish": "", "finishes": []}      # rare looks (Data.FINISHES): the one you wear ("" = none) and the ones you unlocked
+	"finish": "", "finishes": [],      # rare looks (Data.FINISHES): the one you wear ("" = none) and the ones you unlocked
+	"zoom": 1.0}                       # the player's own camera zoom, from the 🔍 slider (owner 2026-12-19)
+const ZOOM_MIN := 0.6                  # 🔍 slider: zoomed out ...
+const ZOOM_MAX := 1.5                  # ... and in
+var zoom_slider: HSlider
+var zoom_box: HBoxContainer
+var look_stamp := 0                    # +1 on every run save: the menus' creature picture reloads (evolution_carousel.gd)
 const FINISH_FROM := 5              # rare looks turn up from this size
 const FINISH_CHANCE := 0.2          # ... on one rare creature in five (rare creatures are already few)
 var finish_dialog: Control
@@ -345,6 +351,7 @@ func _load_prefs() -> void:
 				prefs["finishes"] = got
 				var worn := str(parsed.get("finish", ""))
 				prefs["finish"] = worn if got.has(worn) else ""
+				prefs["zoom"] = clampf(float(parsed.get("zoom", 1.0)), ZOOM_MIN, ZOOM_MAX)
 	diff = prefs.diff
 	_apply_colors()
 	_load_tank()
@@ -441,6 +448,19 @@ func _apply_colors() -> void:
 	color = Data.COLORS[prefs.color][1]
 	color2 = Data.COLORS[prefs.color2][1]
 	color3 = Data.COLORS[prefs.color3][1]
+
+func _on_zoom(v: float) -> void:
+	prefs["zoom"] = clampf(v, ZOOM_MIN, ZOOM_MAX)
+
+func _on_zoom_done(_changed: bool) -> void:
+	_save_prefs()
+
+## The mouse wheel turns the 🔍 slider.
+func _wheel_zoom(up: bool) -> void:
+	if zoom_slider == null:
+		return
+	zoom_slider.value = clampf(zoom_slider.value * (1.08 if up else 1.0 / 1.08), ZOOM_MIN, ZOOM_MAX)
+	_save_prefs()
 
 func _save_prefs() -> void:
 	var f := FileAccess.open(PREFS_PATH, FileAccess.WRITE)
@@ -669,12 +689,36 @@ func _build_ui() -> void:
 	info_btn.focus_mode = Control.FOCUS_NONE
 	info_btn.pressed.connect(_open_info)
 	mid.add_child(info_btn)
+	# 🔍 zoom slider (owner 2026-12-19: "I kinda wish we had a zoom in/out slider during the game"); mouse wheel on a PC
+	var zl := Label.new()
+	zl.text = "🔍"
+	zl.add_theme_font_size_override("font_size", 24)
+	zl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_outline(zl)
+	zoom_box = HBoxContainer.new()
+	zoom_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zoom_box.add_theme_constant_override("separation", 6)
+	zoom_box.add_child(zl)
+	mid.add_child(zoom_box)
+	zoom_slider = HSlider.new()
+	zoom_slider.min_value = ZOOM_MIN
+	zoom_slider.max_value = ZOOM_MAX
+	zoom_slider.step = 0.01
+	zoom_slider.value = float(prefs.get("zoom", 1.0))
+	zoom_slider.custom_minimum_size = Vector2(200, 56)
+	zoom_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	zoom_slider.focus_mode = Control.FOCUS_NONE
+	zoom_slider.value_changed.connect(_on_zoom)
+	zoom_slider.drag_ended.connect(_on_zoom_done)
+	zoom_box.add_child(zoom_slider)
 	add_child(_corner(mid, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_END))
 
 	screens = Screens.new()
 	screens.closed.connect(_on_screens_closed)
 	screens.home_pressed.connect(_go_home)
 	screens.sfx.connect(_sfx)
+	screens.finish_picked.connect(_pick_finish)
 	add_child(screens)
 	_build_popup()
 
@@ -851,7 +895,8 @@ func _maybe_finish(force: bool = false) -> void:
 	_save_prefs()
 	_fill_finishes()
 	_new_finish = pick.id
-	finish_dialog.get_meta("message_label").text = tr("That creature carried a rare look: %s.") % tr(pick.name) + "\n" + tr("It is yours to keep: wear it or not under CREATURE.")
+	#finish_dialog.get_meta("message_label").text = tr("That creature carried a rare look: %s.") % tr(pick.name) + "\n" + tr("It is yours to keep: wear it or not under CREATURE.")
+	finish_dialog.get_meta("message_label").text = tr("That creature carried a rare look: %s.") % tr(pick.name) + "\n" + tr("It is yours to keep: switch it on or off any time with 🧬 > Your creature > Rare looks.")
 	controls.release()
 	get_tree().paused = true
 	finish_dialog.visible = true
@@ -929,6 +974,10 @@ func _draw_preview() -> void:
 # ---------- input ----------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and started and not screens.visible and not get_tree().paused \
+			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		_wheel_zoom(event.button_index == MOUSE_BUTTON_WHEEL_UP)
+		return
 	if event is InputEventKey and not event.echo:
 		match event.keycode:
 			KEY_LEFT, KEY_A:
@@ -991,6 +1040,7 @@ func _save_game() -> void:
 	if engine == null or not started or not engine.alive:
 		return
 	SaveUtil.write(SAVE_PATH, {"run": engine.to_save(), "at": int(Time.get_unix_time_from_system())})
+	look_stamp += 1        # the Landing's creature redraws from the new save
 
 func _saved_run() -> Dictionary:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -1010,6 +1060,7 @@ func _load_saved_game() -> void:
 	var d := _saved_run()
 	if d.is_empty() or not engine.from_save(d):
 		SaveUtil.delete(SAVE_PATH)
+		look_stamp += 1
 		_new_game()
 		return
 	endless = engine.difficulty != "hardcore"
@@ -1068,6 +1119,7 @@ func _new_game() -> void:
 	_apply_view(1.0, true)
 	endless = not bool(prefs.hardcore)
 	SaveUtil.delete(SAVE_PATH)
+	look_stamp += 1
 	engine.reset(-1, _run_diff())
 	_enter_run()
 	_show_popup(tr("Survive"), tr("You must eat.\nYou must not be eaten.\nSome food will speed up your evolution greatly. Some may slow it down."))
@@ -1146,12 +1198,15 @@ func _apply_view(delta: float, snap: bool = false) -> void:
 	if engine.has("night_vision"):
 		target *= 1.2
 	target *= _boss_dark()
+	var uz := clampf(float(prefs.get("zoom", 1.0)), ZOOM_MIN, ZOOM_MAX)
+	target *= uz            # the 🔍 slider moves the camera, not your eyes: you see as far into the water as before
 	var k := 1.0 if snap else clampf(VISION_SMOOTH * delta, 0.0, 1.0)
 	vis_r = lerpf(vis_r, target, k)
 	var tz := EvEngine.zoom_for(engine.player.mass)
 	if not engine.boss.is_empty():
 		# A boss fight: the camera pulls back until the whole boss (and the reach of its attacks) fits in your sight.
 		tz = minf(tz, s.y * 0.42 / maxf(engine.boss.r * 2.4, 1.0))
+	tz *= uz
 	zoom = tz if snap else lerpf(zoom, tz, clampf(ZOOM_SMOOTH * delta, 0.0, 1.0))
 	var half_diag := s.length() * 0.5
 	engine.vision_r = vis_r / maxf(zoom, 0.05)
@@ -1241,6 +1296,7 @@ func _revive() -> void:
 func _game_over() -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
+	look_stamp += 1
 	controls.release()
 	_sfx("explode")
 	var how := _death_text()
@@ -1269,6 +1325,7 @@ func _update_hud() -> void:
 	if e.has_bars():
 		_ease_bar(hp_bar, e.player.hp / e.max_hp())
 		_ease_bar(xp_bar, e.xp_frac())
+		xp_row.visible = e.level() < Data.LEVELS.size()      # owner 2026-12-19: no XP bar once you are the biggest size
 		dna_row.visible = e.tree_unlocked
 		_ease_bar(dna_bar, e.dna_frac())
 		sp_row.visible = e.has_actives()
@@ -1284,6 +1341,7 @@ func _update_hud() -> void:
 		fills.append(clampf(e.power / e.ability_cost(id), 0.0, 1.0) if id != "" else 0.0)
 	controls.set_slots(ids, fills)
 	info_btn.visible = e.has_bars()
+	zoom_box.visible = e.has_bars()
 	info_btn.text = "🧬 %d" % e.dna if e.dna > 0 else "🧬"
 	# green and breathing while there is something you can afford (the tree used to be easy to forget)
 	var can_evolve: bool = e.tree_unlocked and e.buyable_count() > 0
@@ -1373,6 +1431,7 @@ func _update_ailments() -> void:
 		(ail_box.get_child(i * 2 + 1) as ProgressBar).value = clampf(left / full, 0.0, 1.0)
 
 func _update_missions() -> void:
+	get_tree().call_group("ev_mission_pic", "queue_redraw")      # the mission pictures swim in place
 	var rows: Array = engine.mission_rows()
 	var sig := ""
 	_hunt_left = -1.0
@@ -1407,7 +1466,25 @@ func _update_missions() -> void:
 		l.add_theme_font_size_override("font_size", 18)
 		l.add_theme_color_override("font_color", Color(1, 1, 1, 0.5) if r.done else Color.WHITE)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mission_box.add_child(l)
+		if r.has("species") and str(r.species) != "":
+			# owner 2026-12-19 ("eat a euglena... we have no idea what they are"): a small picture of the creature
+			var line := HBoxContainer.new()
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line.add_theme_constant_override("separation", 6)
+			var pic := Control.new()
+			pic.custom_minimum_size = Vector2(MISSION_PIC, MISSION_PIC)
+			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			pic.draw.connect(_draw_mission_pic.bind(pic, str(r.species), bool(r.done)))
+			pic.modulate.a = 0.5 if r.done else 1.0
+			pic.add_to_group("ev_mission_pic")
+			l.custom_minimum_size = Vector2(260 - MISSION_PIC - 6, 0)
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(pic)
+			line.add_child(l)
+			mission_box.add_child(line)
+		else:
+			mission_box.add_child(l)
 		var bar := _bar(Color("ffc233") if not r.done else Color("6fbf5a"))
 		bar.custom_minimum_size = Vector2(0, 8)
 		bar.value = r.frac
@@ -1419,6 +1496,21 @@ func _update_missions() -> void:
 			clock.value = float(r.left)
 			mission_box.add_child(clock)
 
+const MISSION_PIC := 40.0
+
+## The creature a mission asks for, drawn small beside it the way it looks in the water right now
+## (a toxic or rare one has its animal form once you are size 3+).
+func _draw_mission_pic(c: Control, id: String, done: bool) -> void:
+	var sp := Data.species_of(id)
+	var o := c.size / 2.0
+	var lvl: int = engine.level()
+	if sp.role != "toxic" and sp.role != "rare" and typeof(sp.get("mass")) == TYPE_ARRAY:
+		lvl = EvEngine.size_level((float(sp.mass[0]) + float(sp.mass[1])) * 0.5)
+	Art.disc(c, o, c.size.x * 0.5, Color(0.0, 0.03, 0.08, 0.3 if done else 0.6))
+	if not done:
+		Art.draw_halo(c, o, c.size.x * 0.2, str(sp.role), pulse)
+	Art.draw_creature(c, o, c.size.x * 0.3, sp, 0.0, pulse, 3.0, voodoo, lvl, false)
+
 func _open_info() -> void:
 	if screens.visible or not started or not engine.has_bars():
 		return
@@ -1427,6 +1519,7 @@ func _open_info() -> void:
 	screens.col2 = color2
 	screens.col3 = color3
 	screens.finish = str(prefs.finish)
+	screens.finishes = prefs.finishes.duplicate()
 	screens.open_info(engine, color, voodoo)
 
 func _on_screens_closed() -> void:
@@ -1889,15 +1982,32 @@ func _draw_field() -> void:
 		for q in 7:
 			var off := Vector2.RIGHT.rotated(float(q) * 0.9 + pulse * 0.2) * ir * 0.45
 			Art.disc(field, ic + off, ir * (0.55 + 0.05 * sin(pulse + float(q))), Color(0.25, 0.15, 0.4, 0.28 * minf(engine.ink_t, 1.0)))
+	#for sh in engine.shots:
+	#	var sp3 := _w2s(sh.pos)
+	#	if sh.get("kind", "spit") == "harpoon":
+	#		var back: Vector2 = sh.vel.normalized() * 44.0 * zoom
+	#		field.draw_line(sp3 - back, sp3, Color("d58bff"), 4.0, true)
+	#		Art.disc(field, sp3, 6.0 * zoom + 2.0, Color("f0c8ff"))
+	#	else:
+	#		Art.disc(field, sp3, 10.0 * zoom + 3.0, Color("9bff5a", 0.25))
+	#		Art.disc(field, sp3, 5.0 * zoom + 2.0, Color("c8ff8a"))
+	# 2026-12-19: a spit / harpoon is a spreading wave: a cloud of acid (green) or venom (violet) with a bright front
 	for sh in engine.shots:
 		var sp3 := _w2s(sh.pos)
-		if sh.get("kind", "spit") == "harpoon":
-			var back: Vector2 = sh.vel.normalized() * 44.0 * zoom
-			field.draw_line(sp3 - back, sp3, Color("d58bff"), 4.0, true)
-			Art.disc(field, sp3, 6.0 * zoom + 2.0, Color("f0c8ff"))
-		else:
-			Art.disc(field, sp3, 10.0 * zoom + 3.0, Color("9bff5a", 0.25))
-			Art.disc(field, sp3, 5.0 * zoom + 2.0, Color("c8ff8a"))
+		var wr: float = float(sh.get("r", 14.0)) * zoom
+		var fade: float = clampf(float(sh.life) / maxf(float(sh.get("life0", 1.0)), 0.001) * 1.6, 0.0, 1.0)
+		var harp: bool = sh.get("kind", "spit") == "harpoon"
+		var wc := Color("c77dff") if harp else Color("9bff5a")
+		var gt := _glow_tex()
+		field.draw_texture_rect(gt, Rect2(sp3 - Vector2.ONE * wr * 1.3, Vector2.ONE * wr * 2.6), false, Color(wc, 0.55 * fade))
+		var fwd: Vector2 = sh.vel.normalized() if sh.vel.length() > 1.0 else Vector2.RIGHT
+		for q in 5:
+			var off := fwd.rotated(float(q - 2) * 0.55) * wr * 0.55 + Vector2(sin(pulse * 3.0 + q), cos(pulse * 2.3 + q)) * wr * 0.08
+			Art.disc(field, sp3 + off, wr * 0.38, Color(wc.lerp(Color.WHITE, 0.2), 0.22 * fade))
+		Art.arc(field, sp3, wr, fwd.angle() - 1.1, fwd.angle() + 1.1, 18, Color(wc.lerp(Color.WHITE, 0.5), 0.8 * fade), maxf(3.0, wr * 0.07), true)
+	# Grab tentacles: two long arms lash out and pull back (owner 2026-12-19)
+	if not engine.tentacle.is_empty():
+		_draw_tentacles(field, c)
 	# The decoy: a pale copy of you.
 	if engine.decoy.t > 0.0:
 		var dc := _w2s(engine.decoy.pos)
@@ -2159,6 +2269,35 @@ func _draw_fx() -> void:
 		var ac := Color(color.lerp(Color.WHITE, 0.3), 0.55 * al)
 		fx.draw_line(Vector2(s.x / 2.0 - tw * 0.3, y1), Vector2(s.x / 2.0 + tw * 0.3, y1), ac, 2.0, true)
 		HomeKit.glow_text(fx, Vector2(s.x / 2.0, by), str(b.text), fs2, Color(color.lerp(Color.WHITE, 0.4), al))
+
+## Two long tentacles from your body: out to what they grabbed or slapped (or straight ahead), then back in.
+func _draw_tentacles(ci: CanvasItem, c: Vector2) -> void:
+	var tt: Dictionary = engine.tentacle
+	var k: float = float(tt.t) / 0.7
+	var out := sin(clampf(k, 0.0, 1.0) * PI)                 # 0 -> 1 -> 0: lash out, pull back
+	var dir: Vector2 = tt.dir
+	var pr: float = EvEngine.radius_of(engine.player.mass) * zoom
+	var tips: Array = []
+	for p in tt.tips:
+		tips.append(_w2s(p))
+	if tips.is_empty():
+		tips = [c + dir.rotated(0.25) * float(tt.len) * zoom, c + dir.rotated(-0.25) * float(tt.len) * zoom]
+	elif tips.size() == 1:
+		tips.append(c + dir.rotated(-0.3) * float(tt.len) * zoom * 0.9)
+	var col2_ := color2.lerp(color, 0.3)
+	for i in mini(tips.size(), 4):
+		var base := c + dir.rotated(0.5 if i % 2 == 0 else -0.5) * pr * 0.7
+		var tip: Vector2 = base.lerp(tips[i], out)
+		var line := PackedVector2Array()
+		var side := 1.0 if i % 2 == 0 else -1.0
+		for j in 14:
+			var f := float(j) / 13.0
+			var p := base.lerp(tip, f)
+			var nrm := (tip - base).orthogonal().normalized()
+			line.append(p + nrm * sin(f * PI) * side * pr * 0.5 * (1.0 - out * 0.6) + nrm * sin(f * 9.0 - pulse * 12.0) * pr * 0.06)
+		Art.strip(ci, line, col2_, maxf(pr * 0.16, 3.0), true)
+		Art.strip(ci, line, col2_.lerp(Color.WHITE, 0.35), maxf(pr * 0.06, 1.5), true)
+		Art.disc(ci, tip, maxf(pr * 0.14, 3.0), col2_.lerp(Color.WHITE, 0.2))     # the club at the end
 
 func _draw_home_logo(c: Control) -> void:
 	var o := c.size / 2.0

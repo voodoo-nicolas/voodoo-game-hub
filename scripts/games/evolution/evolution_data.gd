@@ -356,11 +356,19 @@ const SPECIALS := [
 ]
 
 ## Poisonous meals. Each lasts `time` seconds.
+#const AILMENTS := {
+#	"glow": {"name": "Glow", "desc": "You glow: bigger creatures notice you from farther away.", "time": 25.0},
+#	"brittle": {"name": "Brittle", "desc": "You take more damage.", "time": 25.0},
+#	"appetite": {"name": "Bottomless appetite", "desc": "Eating only counts half.", "time": 25.0},
+#	"slow_heal": {"name": "Slow healing", "desc": "You heal slowly.", "time": 25.0},
+#}
+## Owner 2026-12-19 ("I just swim eating everything, not caring if it sickens me"): every ailment hurts much more
+## (numbers in the engine's TUNING: glow_sense / glow_hunters, brittle_mult / brittle_drain, appetite_slow, slow_heal_mult).
 const AILMENTS := {
-	"glow": {"name": "Glow", "desc": "You glow: bigger creatures notice you from farther away.", "time": 25.0},
-	"brittle": {"name": "Brittle", "desc": "You take more damage.", "time": 25.0},
-	"appetite": {"name": "Bottomless appetite", "desc": "Eating only counts half.", "time": 25.0},
-	"slow_heal": {"name": "Slow healing", "desc": "You heal slowly.", "time": 25.0},
+	"glow": {"name": "Glow", "desc": "You glow: hunters see you from far away, and more of them come for you.", "time": 25.0},
+	"brittle": {"name": "Brittle", "desc": "You take double damage and slowly lose health.", "time": 25.0},
+	"appetite": {"name": "Bottomless appetite", "desc": "Eating only counts half, and the worm weighs you down: you swim at half speed.", "time": 25.0},
+	"slow_heal": {"name": "Slow healing", "desc": "You barely heal at all.", "time": 25.0},
 }
 const AILMENT_ORDER := ["glow", "brittle", "appetite", "slow_heal"]
 
