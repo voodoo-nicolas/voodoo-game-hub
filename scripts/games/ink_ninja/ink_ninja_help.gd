@@ -16,17 +16,20 @@ const HOW := [
 ]
 const TIPS := []
 const STATS := ["Best score", "Highest stage", "Bosses defeated", "Ninjas defeated", "Stars parried", "Daily objectives", "Weekly objectives", "Hearts carved", "Secrets found", "Pagodas climbed", "Games played"]
+# Points (STANDARDS 3b.3, owner 2026-12-21: 1000 in all): tier badges only on Bosses defeated,
+# Ninjas defeated and Games played (660) + the two record badges (40) + 10 own x 30 (300).
+const NO_TIER_BADGES := ["Stars parried", "Daily objectives", "Weekly objectives", "Hearts carved", "Secrets found", "Pagodas climbed"]
 const ACHIEVEMENTS := [
-	{"id": "boss1", "icon": "🗡️", "title": "First Duel", "key": "Bosses defeated", "at": 1, "xp": 12},
-	{"id": "stage5", "icon": "⛩️", "title": "Halfway Up the Mountain", "key": "Highest stage", "at": 12, "xp": 12},
-	{"id": "stage10", "icon": "🥷", "title": "Master of Ink", "key": "Highest stage", "at": 24, "xp": 12},
-	{"id": "kills500", "icon": "🖌️", "title": "Five Hundred Strokes", "key": "Ninjas defeated", "at": 500, "xp": 12},
-	{"id": "daily7", "icon": "📅", "title": "Daily Discipline", "key": "Daily objectives", "at": 7, "xp": 12},
-	{"id": "weekly4", "icon": "🗓️", "title": "A Month of Ink", "key": "Weekly objectives", "at": 4, "xp": 12},
-	{"id": "hearts24", "icon": "❤️", "title": "Heart Carver", "key": "Hearts carved", "at": 24, "xp": 12},
-	{"id": "parry50", "icon": "✨", "title": "Star Cutter", "key": "Stars parried", "at": 50, "xp": 12},
-	{"id": "secrets10", "icon": "📜", "title": "Keeper of Secrets", "key": "Secrets found", "at": 10, "xp": 12, "desc": "Keep playing to find out."},
-	{"id": "pagodas5", "icon": "🏯", "title": "Rooftop Runner", "key": "Pagodas climbed", "at": 5, "xp": 12, "desc": "Keep playing to find out."},
+	{"id": "boss1", "icon": "🗡️", "title": "First Duel", "key": "Bosses defeated", "at": 1, "xp": 30},
+	{"id": "stage5", "icon": "⛩️", "title": "Halfway Up the Mountain", "key": "Highest stage", "at": 12, "xp": 30},
+	{"id": "stage10", "icon": "🥷", "title": "Master of Ink", "key": "Highest stage", "at": 24, "xp": 30},
+	{"id": "kills500", "icon": "🖌️", "title": "Five Hundred Strokes", "key": "Ninjas defeated", "at": 500, "xp": 30},
+	{"id": "daily7", "icon": "📅", "title": "Daily Discipline", "key": "Daily objectives", "at": 7, "xp": 30},
+	{"id": "weekly4", "icon": "🗓️", "title": "A Month of Ink", "key": "Weekly objectives", "at": 4, "xp": 30},
+	{"id": "hearts24", "icon": "❤️", "title": "Heart Carver", "key": "Hearts carved", "at": 24, "xp": 30},
+	{"id": "parry50", "icon": "✨", "title": "Star Cutter", "key": "Stars parried", "at": 50, "xp": 30},
+	{"id": "secrets10", "icon": "📜", "title": "Keeper of Secrets", "key": "Secrets found", "at": 10, "xp": 30, "desc": "Keep playing to find out."},
+	{"id": "pagodas5", "icon": "🏯", "title": "Rooftop Runner", "key": "Pagodas climbed", "at": 5, "xp": 30, "desc": "Keep playing to find out."},
 ]
 ## Learning hook (STANDARDS §15): checked facts about real ninja (shinobi) history and ink painting.
 const FACTS := [

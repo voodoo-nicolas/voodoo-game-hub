@@ -27,13 +27,13 @@ const TIPS := [
 	"Grab repair crates before the other craft does.",
 ]
 const STATS := ["Wins", "Losses", "Draws", "Best streak", "Campaign stars", "Campaign battles won", "Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Flawless wins", "Objectives done", "2-player games", "Credits earned"]
-const NO_TIER_BADGES := ["Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Draws", "Flawless wins", "Objectives done", "2-player games"]
+const NO_TIER_BADGES := ["Wins (Easy)", "Wins (Normal)", "Wins (Hard)", "Draws", "Flawless wins", "Objectives done", "2-player games", "Credits earned"]
 
 const ACHIEVEMENTS := [
-	{"id": "first_rival", "icon": "🛸", "title": "First Rival", "key": "Campaign battles won", "at": 1, "xp": 25},
-	{"id": "all_lands", "icon": "🗺", "title": "Every Land", "key": "Campaign battles won", "at": 12, "xp": 50},
-	{"id": "star_pilot", "icon": "⭐", "title": "Star Pilot", "key": "Campaign stars", "at": 36, "xp": 50},
-	{"id": "flawless", "icon": "🛡", "title": "Not a Scratch", "key": "Flawless wins", "at": 1, "xp": 25},
+	{"id": "first_rival", "icon": "🛸", "title": "First Rival", "key": "Campaign battles won", "at": 1, "xp": 40},
+	{"id": "all_lands", "icon": "🗺", "title": "Every Land", "key": "Campaign battles won", "at": 12, "xp": 60},
+	{"id": "star_pilot", "icon": "⭐", "title": "Star Pilot", "key": "Campaign stars", "at": 36, "xp": 60},
+	{"id": "flawless", "icon": "🛡", "title": "Not a Scratch", "key": "Flawless wins", "at": 1, "xp": 45},
 ]
 
 ## Learning hook (STANDARDS §15): checked facts only.
