@@ -1,0 +1,4 @@
+{
+ "_readme": "STANDARDS 9.1 (owner hard rule 2026-12-21): the owner's landing art, thumbnails (tile.webp) and teaser pictures (hero.webp) are never removed, replaced, redrawn, moved or re-cropped. `hub.py check` fails when one differs from origin/master. Only when the OWNER asked for the change, list the path here (or \"manifest:<id>.tile_art\" / \"manifest:<id>.hero_art\") with the owner's words and the date. Remove the entry once the change is on master.",
+ "approved": {}
+}

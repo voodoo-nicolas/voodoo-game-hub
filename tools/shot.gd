@@ -81,7 +81,7 @@ func _run(scene: String, steps: Array) -> void:
 				var t := str(c.get("text")).replace("\n", " / ") if "text" in c else ""
 				print("  BOX ", c.get_class(), " [", t if t != "" else str(c.name), "] ", c.get_global_rect())
 		elif step == "back":
-			root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+			root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 			for i in 12:
 				await process_frame
 		elif step == "close_info":

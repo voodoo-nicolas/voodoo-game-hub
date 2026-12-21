@@ -65,7 +65,7 @@ def _functions(text: str) -> list[tuple[int, str]]:
 
 
 # ------------------------------------------------------------------ L1 line break in a string
-# STANDARDS §12 C5 (owner OK 2026-12-19). Guess the Person: a real line break inside tr("...") on a
+# STANDARDS §12.5 (owner OK 2026-12-19). Guess the Person: a real line break inside tr("...") on a
 # CR+LF checkout held "\r\n", so the key no longer matched es.json and the title stayed English.
 
 def string_line_breaks(text: str) -> list[int]:
@@ -124,12 +124,12 @@ def lint_string_line_breaks(root: Path = ROOT) -> list[str]:
         for ln in string_line_breaks(text):
             out.append(f"{f.relative_to(root).as_posix()}:{ln}: a string literal has a real line break in it -- "
                        'write "\\n" inside the quotes instead (a Windows checkout turns the break into \\r\\n and '
-                       "the text no longer matches es.json; STANDARDS §12 C5)")
+                       "the text no longer matches es.json; STANDARDS §12.5)")
     return out
 
 
 # ------------------------------------------------------------------ L2 portrait lock needs a wide layout
-# STANDARDS §8 L6 (owner OK 2026-12-19). Party Spinner, Fortune Ball, Yacht, Emoji Guess...: a phone
+# STANDARDS §8.6 (owner OK 2026-12-19). Party Spinner, Fortune Ball, Yacht, Emoji Guess...: a phone
 # stack stretched over a PC window (~1540 x 720).
 
 _WIDE_MARK = re.compile(
@@ -156,12 +156,12 @@ def lint_portrait_wide(ids: list[str], root: Path = ROOT) -> list[str]:
         if d.is_dir() and needs_wide_layout([_read(f) for f in _own_scripts(d)]):
             out.append(f"{gid}: locks portrait but has no layout for a wide window -- on the PC build (~1540 x 720) "
                        "a phone stack is stretched or cut off. Add a wide branch (board left, controls right) and "
-                       f"shoot it at 1540x720, or put `# {PORTRAIT_OK} <reason>` in the game script (STANDARDS §8 L6)")
+                       f"shoot it at 1540x720, or put `# {PORTRAIT_OK} <reason>` in the game script (STANDARDS §8.6)")
     return out
 
 
 # ------------------------------------------------------------------ L3 virtual keyboard guard
-# STANDARDS §12 C6 (owner OK 2026-12-19). Spirit Board logged "Virtual keyboard not supported" per question on PC.
+# STANDARDS §12.6 (owner OK 2026-12-19). Spirit Board logged "Virtual keyboard not supported" per question on PC.
 
 _VK_CALL = re.compile(r"\bvirtual_keyboard_(?:show|hide)\s*\(")
 VK_GUARD = "FEATURE_VIRTUAL_KEYBOARD"
@@ -188,12 +188,12 @@ def lint_virtual_keyboard(root: Path = ROOT) -> list[str]:
         for ln in unguarded_virtual_keyboard(_read(f)):
             out.append(f"{f.relative_to(root).as_posix()}:{ln}: virtual keyboard call with no guard -- wrap it in "
                        "`if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):` "
-                       "(a PC logs an error on every call; STANDARDS §12 C6)")
+                       "(a PC logs an error on every call; STANDARDS §12.6)")
     return out
 
 
 # ------------------------------------------------------------------ L4 3D camera fitted to height only
-# STANDARDS §8 L7 (owner OK 2026-12-19). Arrow Cube: distance = radius / tan(fov / 2) fits the view's
+# STANDARDS §8.7 (owner OK 2026-12-19). Arrow Cube: distance = radius / tan(fov / 2) fits the view's
 # HEIGHT; on an upright phone the view is narrower than tall and the cube ran off both sides.
 
 _CAM_FIT = re.compile(r"/\s*tan\s*\([^\n]*(?:fov|half_v)", re.I)
@@ -225,18 +225,18 @@ def lint_camera_fit(root: Path = ROOT) -> list[str]:
         for ln in camera_height_only(_read(f)):
             out.append(f"{f.relative_to(root).as_posix()}:{ln}: the 3D camera distance is fitted to the view's height "
                        "only -- fit the narrower side too (on an upright phone the scene runs off both sides), or add "
-                       f"`# {CAM_OK} <reason>` on the line (STANDARDS §8 L7)")
+                       f"`# {CAM_OK} <reason>` on the line (STANDARDS §8.7)")
     return out
 
 
 # ------------------------------------------------------------------ painted titles (art_title)
-# STANDARDS §3 A4-A5 (board 2026-12-21: "titles painted in the art must stay fully visible").
+# STANDARDS §3.9-§3.10 (board 2026-12-21: "titles painted in the art must stay fully visible").
 # Barrel Climb, Arrows, Bunco: a blank kit title + a painted title the PC window crops = no title at all.
 
 _ART_TITLE = re.compile(r'"art_title"\s*:\s*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]')
 _BLANK_TITLE = re.compile(r'"title"\s*:\s*"\s*"')
 _ART_VALUE = re.compile(r'"art"\s*:\s*("res://[^"]+"|[A-Z_][A-Z0-9_]*)')
-# Windows every Landing is looked at in (STANDARDS §8 L3): phone, phone sideways, PC.
+# Windows every Landing is looked at in (STANDARDS §8.3): phone, phone sideways, PC.
 SHAPES = (("phone 405x720", 405, 720), ("landscape 1280x720", 1280, 720), ("PC 1540x720", 1540, 720))
 
 
@@ -290,7 +290,7 @@ def lint_painted_titles(ids: list[str], root: Path = ROOT) -> tuple[list[str], l
             for ln in blank_title_with_art_title(text):
                 errors.append(f'{rel}:{ln}: blank "title" beside "art_title" -- give the real title (e.g. HELP.TITLE): '
                               "the kit hides it while the painted title shows and needs it when a PC or sideways "
-                              "window crops the painting (STANDARDS §3 A5)")
+                              "window crops the painting (STANDARDS §3.10)")
             setup = art_title_setup(text)
             if not setup:
                 continue
@@ -308,12 +308,12 @@ def lint_painted_titles(ids: list[str], root: Path = ROOT) -> tuple[list[str], l
                 if why:
                     warnings.append(f"{gid}: painted title may be cut off at {name}: {why} -- look at a screenshot at "
                                     "that size; the title must be whole, painted or as text. Never re-crop or "
-                                    "replace the owner's art: anchor it or show the kit title (STANDARDS §3 A4)")
+                                    "replace the owner's art: anchor it or show the kit title (STANDARDS §3.9)")
     return errors, warnings
 
 
 # ------------------------------------------------------------------ owner art is untouchable
-# STANDARDS §9 A1-A3 (owner hard rule 2026-12-21): never remove, replace, redraw or re-crop the
+# STANDARDS §9.1-§9.3 (owner hard rule 2026-12-21): never remove, replace, redraw or re-crop the
 # owner's landing art, thumbnails (tile.webp) or teaser pictures (hero.webp); animate on top.
 
 OWNER_ART_OK = ROOT / "tools" / "owner_art_ok.json"
@@ -374,7 +374,7 @@ def lint_owner_art(root: Path = ROOT, base_ref: str = "origin/master") -> list[s
     approved = set(json.loads(ok_file.read_text(encoding="utf-8")).get("approved", {})) if ok_file.is_file() else set()
     how = ("put the owner's file back (`git checkout %s -- <path>`) and add the effect as an overlay on top; "
            "only if the owner asked for this change, list the path in tools/owner_art_ok.json with the owner's "
-           "words and the date (STANDARDS §9 A1)" % base[:8])
+           "words and the date (STANDARDS §9.1)" % base[:8])
     words = {"M": "changed", "D": "deleted", "R": "renamed or moved", "T": "changed"}
     out = [f"{path}: owner art {words[st]} vs {base_ref} -- {how}"
            for st, path in owner_art_changes(_git(root, "diff", "--name-status", base) or "", approved)]
@@ -385,14 +385,14 @@ def lint_owner_art(root: Path = ROOT, base_ref: str = "origin/master") -> list[s
             for key in manifest_art_changes(json.loads(old), new, approved):
                 out.append(f'manifest.json {key}: the game\'s picture entry was removed or changed vs {base_ref} -- '
                            f'restore it, or list "manifest:{key}" in tools/owner_art_ok.json with the owner\'s words '
-                           "(STANDARDS §9 A1)")
+                           "(STANDARDS §9.1)")
         except (ValueError, OSError):
             pass
     return out
 
 
 # ------------------------------------------------------------------ description counts as words
-# STANDARDS §18 D2. The digit lint (hub.py DESC_COUNT_RE) missed Mini Golf 3D's "nine holes".
+# STANDARDS §18.4. The digit lint (hub.py DESC_COUNT_RE) missed Mini Golf 3D's "nine holes".
 
 _NUM_WORDS = (r"two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|"
               r"seventy|eighty|ninety|hundred|hundreds|thousand|thousands|dozens?|"
@@ -421,12 +421,12 @@ def lint_description_word_counts(m: dict) -> list[str]:
                 hit = word_count_in(v) if isinstance(v, str) else ""
                 if hit:
                     out.append(f'{g.get("id")}: manifest "{k}" states a count in words ("{hit}") -- say what the game '
-                               "is and what you do, with no counts (STANDARDS §18 D2)")
+                               "is and what you do, with no counts (STANDARDS §18.4)")
     return out
 
 
 # ------------------------------------------------------------------ EN + ES
-# STANDARDS §11 T1-T3: every player-facing string exists in English and Spanish.
+# STANDARDS §11.1-§11.2: every player-facing string exists in English and Spanish.
 
 def lint_desc_languages(m: dict) -> tuple[list[str], list[str]]:
     errors, warnings = [], []
@@ -438,10 +438,10 @@ def lint_desc_languages(m: dict) -> tuple[list[str], list[str]]:
                 if bool(a) != bool(b):
                     missing = es if a else en
                     errors.append(f'{gid}: manifest has "{en if a else es}" but no "{missing}" -- add it '
-                                  "(every text in EN + ES, STANDARDS §11 T1)")
+                                  "(every text in EN + ES, STANDARDS §11.1)")
             a, b = (g.get("desc") or "").strip(), (g.get("desc_es") or "").strip()
             if a and a == b:
-                warnings.append(f'{gid}: manifest "desc_es" is the same text as "desc" -- translate it (STANDARDS §11 T1)')
+                warnings.append(f'{gid}: manifest "desc_es" is the same text as "desc" -- translate it (STANDARDS §11.1)')
     return errors, warnings
 
 
@@ -464,7 +464,7 @@ def lint_untranslated(ids: list[str], literals, master: dict, root: Path = ROOT)
             show = "; ".join(json.dumps(s[:40], ensure_ascii=False) for s in missing[:3])
             out.append(f"{gid}: {len(missing)} string(s) not in tools/i18n/es.json ({show}) -- add the Spanish "
                        "(or null when it is not text the player reads), then `python tools/hub.py i18n` "
-                       "(STANDARDS §11 T2)")
+                       "(STANDARDS §11.2)")
     return out
 
 

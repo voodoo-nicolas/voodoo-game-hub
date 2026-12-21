@@ -569,20 +569,20 @@ def validate() -> tuple[list[str], list[str]]:
     sys.path.insert(0, str(ROOT / "tools"))
     import hub_lints
     live = live_ids(m)
-    errors += hub_lints.lint_string_line_breaks()        # §12 C5 (owner OK 2026-12-19)
-    warnings += hub_lints.lint_portrait_wide(live)       # §8 L6 (owner OK 2026-12-19): needs a look
-    errors += hub_lints.lint_virtual_keyboard()          # §12 C6 (owner OK 2026-12-19)
-    warnings += hub_lints.lint_camera_fit()              # §8 L7 (owner OK 2026-12-19): needs a look
-    e_pt, w_pt = hub_lints.lint_painted_titles(live)     # §3 A4-A5
+    errors += hub_lints.lint_string_line_breaks()        # §12.5 (owner OK 2026-12-19)
+    warnings += hub_lints.lint_portrait_wide(live)       # §8.6 (owner OK 2026-12-19): needs a look
+    errors += hub_lints.lint_virtual_keyboard()          # §12.6 (owner OK 2026-12-19)
+    warnings += hub_lints.lint_camera_fit()              # §8.7 (owner OK 2026-12-19): needs a look
+    e_pt, w_pt = hub_lints.lint_painted_titles(live)     # §3.9-§3.10
     errors += e_pt
     warnings += w_pt
-    errors += hub_lints.lint_owner_art()                 # §9 A1 (owner hard rule 2026-12-21)
-    errors += hub_lints.lint_description_word_counts(m)  # §18 D2: "nine holes"
-    e_dl, w_dl = hub_lints.lint_desc_languages(m)        # §11 T1
+    errors += hub_lints.lint_owner_art()                 # §9.1 (owner hard rule 2026-12-21)
+    errors += hub_lints.lint_description_word_counts(m)  # §18.4: "nine holes"
+    e_dl, w_dl = hub_lints.lint_desc_languages(m)        # §11.1
     errors += e_dl
     warnings += w_dl
     master = json.loads(I18N_MASTER.read_text(encoding="utf-8")) if I18N_MASTER.is_file() else {}
-    warnings += hub_lints.lint_untranslated(live, _display_literals, master)   # §11 T2: the reader guesses, so a look
+    warnings += hub_lints.lint_untranslated(live, _display_literals, master)   # §11.2: the reader guesses, so a look
     e_bx, w_bx = hub_lints.lint_box_reports(live, box_hash)   # §19f, counted by `hub.py boxes <id>`
     errors += e_bx
     warnings += w_bx
@@ -1635,8 +1635,11 @@ def cmd_boxes(args) -> None:
                                           timeout=600, env={**os.environ, "APPDATA": tmp})
             out = proc.stdout + proc.stderr
             if "STEP FAILED" in out or "DONE" not in out:
-                bad = [ln.strip() for ln in out.splitlines() if "STEP FAILED" in ln] or ["the run did not finish"]
-                raise ToolError(f"{gid} ({run}): " + "; ".join(bad[:3]) + " -- fix the steps in tools/box_steps.json")
+                bad = [ln.strip() for ln in out.splitlines() if "STEP FAILED" in ln]
+                if bad:
+                    raise ToolError(f"{gid} ({run}): " + "; ".join(bad[:3]) + " -- fix the steps in tools/box_steps.json")
+                raise ToolError(f"{gid} ({run}): Godot did not finish the run. Its last lines:\n  "
+                                + "\n  ".join(out.strip().splitlines()[-6:]))
             for s in hub_lints.parse_box_output(out):
                 screens.append({**s, "run": run})
         report = {"hash": box_hash(gid), "date": date.today().isoformat(), "screens": screens}

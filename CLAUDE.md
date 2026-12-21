@@ -65,6 +65,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 - `manifest.json` is committed last.
 
 ## STANDARDS digest (full text: docs/STANDARDS.md)
+- **v3 (2026-12-21)**: every rule has an id (`§8.6`, N1-N8) and a check tag. One game: `python tools/hub.py check <id>` (only its lines) and `python tools/hub.py boxes <id>` (§19f count at phone / sideways / PC, steps in `tools/box_steps.json`). Lint tests: `python tools/test_hub_lints.py`. Old wording and history: `docs/STANDARDS_HISTORY.md`. Owner art: never change landing art, `tile.webp`, `hero.webp` (§9.1; approvals in `tools/owner_art_ok.json`).
 - N1 only the Landing has "← Hub"; N2 every other screen 🏠 Home (deeper ones also ‹ Back); N3 selecting a game anywhere opens its Landing; N4 Android back = one step up (Landing → Hub; during play → pause menu); N5 leaving play saves via `SaveUtil`; N6 Landing → play ≤ 2 screens, Resume/Quick Play 1 tap; N7 navigation lives in the Landing kit.
 - Pause menu (redesigned games): RESUME dominant / [helps] / Restart / 🏆 Records / ⚙ Options / 🏠 Home, ❓ 📸 corner icons (old games: Resume / [helps] / Restart / How to Play / 🏆 / 📊 / 📸 / ⚙ Options / 🏠 Home).
 - Landing (redesigned games): one PLAY + ≤ 2 secondary + 🏆 RECORDS + ⚙ OPTIONS + ← Hub; setup one decision per slide; no vertical scroll on navigation screens. Floating SettingsDrawer retired (stub for old packs; never delete the class).

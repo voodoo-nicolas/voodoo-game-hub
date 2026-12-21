@@ -321,7 +321,7 @@ class HubPy(unittest.TestCase):
         self.assertFalse(about("scripts/games/mini_golf_3d/a.gd:1: x", "mini_golf"))
 
     def test_achievement_cap_is_1000(self):
-        # STANDARDS §3b R5: generic badges + ACHIEVEMENTS + CHALLENGES (repeatable x 10) <= 1000 points.
+        # STANDARDS §3b.3: generic badges + ACHIEVEMENTS + CHALLENGES (repeatable x 10) <= 1000 points.
         self.assertEqual(self.hub.GAME_XP_MAX, 1000)
         m = self.hub.load_manifest()
         for line in self.hub.lint_game_xp(m):

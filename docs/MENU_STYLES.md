@@ -9,7 +9,7 @@ Source images: `D:\Dev\Minigame Art\styles\` (`1,2,3,4,5,7,9.jpg`). Each style b
 
 ## 0. How to use (Claude Code: read this first)
 
-1. User/prompt names a style: `Use MENU_STYLES S4 for <game>`. If none named, pick the style **not used by the last 2 games** in `manifest.json` and write the choice into the game's `<id>_game.gd` header comment.
+1. User/prompt names a style: `Use MENU_STYLES S4 for <game>`. If none named, pick by STANDARDS §3.12: a style no other game in the category uses while one is left; once every built style is used there, one that is not the style of the previous 2 games audited or changed (own palette, title font and art). Write the choice into the game's `<id>_game.gd` header comment and `docs/audit/layouts.csv`.
 2. **Layout style and color palette are independent.** Never reuse the previous game's layout *and* palette. Style = where things sit, how big, how selected looks. Palette/fonts come from the game's own art.
 3. **Forbidden default** (this is what every game looks like today — do not produce it unless told): centered stack of equal-width rounded-rect buttons over a dark scrim, title centered at top.
 4. **Also forbidden:** left dark rail panel holding small boxed buttons (this is the "BEFORE" half of `2.jpg`).
