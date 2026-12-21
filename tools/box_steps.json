@@ -1,0 +1,3 @@
+{
+ "_readme": "Extra tools/shot.gd steps per game for `python tools/hub.py boxes <id>` (STANDARDS 19f). The Landing is always counted. List the steps that open every other screen (play, pause, result, pop-ups) and put `boxes:<screen>` where a count is taken. Steps: press:<button text>, tap:<x>,<y> (fractions 0..1), wait:<frames>, back (Android back: opens pause during play), shot:<name>. Example: [\"press:PLAY\", \"wait:120\", \"boxes:play\", \"back\", \"boxes:pause\"]"
+}

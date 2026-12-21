@@ -2,7 +2,8 @@
 """Viral Game Hub project tool (repo voodoo-game-hub) -- one command per
 chore that used to be a hand-edit across several files.
 
-    python tools/hub.py check                 validate everything, change nothing
+    python tools/hub.py check [ID...]         validate everything, change nothing (with ids: only those games' lines)
+    python tools/hub.py boxes ID...           count the boxes on a game's screens (STANDARDS §19f) for `check`
     python tools/hub.py sync                  regenerate derived config from the sources of truth
     python tools/hub.py new-game ID --title "Title" --icon "🎲" --category "Cards"
     python tools/hub.py todo [ID...] [--item K]  what each game still lacks of the hub-wide standards
@@ -564,6 +565,27 @@ def validate() -> tuple[list[str], list[str]]:
     warnings += lint_level_counts(m)  # STANDARDS §18: fixed as each game is touched
     errors += lint_description_counts(m)  # STANDARDS §18: hub descriptions never state counts
     warnings += lint_board_width()  # STANDARDS §8: fixed as each game is audited
+    # Dec-2026 rules audit (tools/hub_lints.py; tests: python tools/test_hub_lints.py).
+    sys.path.insert(0, str(ROOT / "tools"))
+    import hub_lints
+    live = live_ids(m)
+    errors += hub_lints.lint_string_line_breaks()        # §12 C5 (owner OK 2026-12-19)
+    warnings += hub_lints.lint_portrait_wide(live)       # §8 L6 (owner OK 2026-12-19): needs a look
+    errors += hub_lints.lint_virtual_keyboard()          # §12 C6 (owner OK 2026-12-19)
+    warnings += hub_lints.lint_camera_fit()              # §8 L7 (owner OK 2026-12-19): needs a look
+    e_pt, w_pt = hub_lints.lint_painted_titles(live)     # §3 A4-A5
+    errors += e_pt
+    warnings += w_pt
+    errors += hub_lints.lint_owner_art()                 # §9 A1 (owner hard rule 2026-12-21)
+    errors += hub_lints.lint_description_word_counts(m)  # §18 D2: "nine holes"
+    e_dl, w_dl = hub_lints.lint_desc_languages(m)        # §11 T1
+    errors += e_dl
+    warnings += w_dl
+    master = json.loads(I18N_MASTER.read_text(encoding="utf-8")) if I18N_MASTER.is_file() else {}
+    warnings += hub_lints.lint_untranslated(live, _display_literals, master)   # §11 T2: the reader guesses, so a look
+    e_bx, w_bx = hub_lints.lint_box_reports(live, box_hash)   # §19f, counted by `hub.py boxes <id>`
+    errors += e_bx
+    warnings += w_bx
     sys.path.insert(0, str(ROOT / "tools"))
     import rating_report
     rating_errors, _flags = rating_report.problems(m)
@@ -1534,18 +1556,101 @@ def cmd_sync(_args=None) -> None:
     cmd_check()
 
 
-def cmd_check(_args=None) -> None:
+def about_game(line: str, gid: str) -> bool:
+    """True when a check message is about this game (its id, its scripts, its media)."""
+    return bool(re.search(r"(?:^|[\s\"'/(])%s(?:[:\s.\"'/)]|$)" % re.escape(gid), line))
+
+
+def cmd_check(args=None) -> None:
+    """`check` = everything. `check ID...` = only the lines about those games (the audit's
+    "is this game clean?"); it fails only on their errors."""
     errors, warnings = validate()
+    only = list(getattr(args, "ids", None) or [])
+    if only:
+        errors = [e for e in errors if any(about_game(e, g) for g in only)]
+        warnings = [w for w in warnings if any(about_game(w, g) for g in only)]
     for w in warnings:
         print(f"  warning: {w}")
     for e in errors:
         print(f"  ERROR: {e}")
     if errors:
         raise ToolError(f"{len(errors)} problem(s) found")
+    if only:
+        print(f"OK -- {' '.join(only)}: no errors, {len(warnings)} warning(s)")
+        return
     version, build = read_version()
     m = load_manifest()
     print(f"OK -- v{version} (build {build}), {len(live_ids(m))} games live"
           f" (+{len(archived_ids(m))} archived)")
+
+
+# STANDARDS §19f: box counts per screen, taken with tools/shot.gd on a throwaway user:// folder.
+BOX_STEPS = ROOT / "tools" / "box_steps.json"
+BOX_SHAPES = (("phone 405x720", "405x720"), ("landscape 1280x720", "1280x720"), ("PC 1540x720", "1540x720"))
+
+
+def box_hash(gid: str) -> str:
+    """Changes when any of the game's own scripts changes (kit copies and translations left out)."""
+    import hashlib
+    h = hashlib.sha256()
+    d = ROOT / "scripts/games" / gid
+    for f in sorted(d.rglob("*.gd")) if d.is_dir() else []:
+        if f.name in MENU_KIT_COPIES or f.name.endswith("_i18n.gd"):
+            continue
+        h.update(f.name.encode())
+        h.update(f.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()[:16]
+
+
+def cmd_boxes(args) -> None:
+    """Counts the boxes (STANDARDS §19f, max 3) on a game's screens at a phone, a sideways phone and
+    a PC window, and saves games/<id>/review/box_report.json for `check`. The Landing is always
+    counted; the steps that open the other screens (play, pause, pop-ups) are listed per game in
+    tools/box_steps.json as tools/shot.gd steps, with `boxes:<screen>` where a count is taken.
+    Runs Godot with a window on a throwaway user:// folder: the player's saves are never touched."""
+    import hub_lints
+    import tempfile
+    m = load_manifest()
+    steps_by_game = json.loads(BOX_STEPS.read_text(encoding="utf-8")) if BOX_STEPS.is_file() else {}
+    failed = 0
+    for gid in args.ids:
+        if gid not in m["games"]:
+            raise ToolError(f"unknown game {gid}")
+        scene = m["games"][gid]["scene"]
+        review = GAME_MEDIA / gid / "review"
+        (review / "boxes").mkdir(parents=True, exist_ok=True)
+        (review / ".gdignore").write_text("", encoding="utf-8")  # never imported, never in the pack
+        steps = ["close_info", "wait:40", "boxes:landing", "shot:landing"] + list(steps_by_game.get(gid, []))
+        screens: list[dict] = []
+        for run, size in BOX_SHAPES:
+            with tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / "Godot" / "app_userdata" / "Voodoo").mkdir(parents=True)
+                out_dir = review / "boxes" / size
+                ensure_cache()
+                with GodotLock():
+                    proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
+                                           "--rendering-method", "forward_plus",
+                                           "--script", "res://tools/shot.gd", "--", scene, str(out_dir), *steps],
+                                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                          timeout=600, env={**os.environ, "APPDATA": tmp})
+            out = proc.stdout + proc.stderr
+            if "STEP FAILED" in out or "DONE" not in out:
+                bad = [ln.strip() for ln in out.splitlines() if "STEP FAILED" in ln] or ["the run did not finish"]
+                raise ToolError(f"{gid} ({run}): " + "; ".join(bad[:3]) + " -- fix the steps in tools/box_steps.json")
+            for s in hub_lints.parse_box_output(out):
+                screens.append({**s, "run": run})
+        report = {"hash": box_hash(gid), "date": date.today().isoformat(), "screens": screens}
+        (review / "box_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n",
+                                                encoding="utf-8", newline="\n")
+        for s in screens:
+            over = s["boxes"] > hub_lints.BOX_MAX
+            failed += over
+            print(f"  {'OVER' if over else 'ok  '} {gid} {s['id']} ({s['run']}): {s['boxes']} boxes"
+                  + (": " + ", ".join(s["names"][:8]) if over else ""))
+        print(f"  {gid}: report -> {(review / 'box_report.json').relative_to(ROOT)}; pictures in review/boxes/. "
+              "Things a game draws itself are not counted: look at the pictures too.")
+    if failed:
+        raise ToolError(f"{failed} screen(s) over the 3-box budget (STANDARDS §19f)")
 
 
 def cmd_products(_args) -> None:
@@ -2724,7 +2829,12 @@ def main() -> int:
     parser.add_argument("--fresh", action="store_true",
                         help="Godot uses this checkout's own import cache, not the shared one")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("check").set_defaults(fn=cmd_check)
+    p = sub.add_parser("check", help="validate everything; with ids, only the lines about those games")
+    p.add_argument("ids", nargs="*")
+    p.set_defaults(fn=cmd_check)
+    p = sub.add_parser("boxes", help="count the boxes on a game's screens (STANDARDS 19f) into its review folder")
+    p.add_argument("ids", nargs="+")
+    p.set_defaults(fn=cmd_boxes)
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
     p = sub.add_parser("contact-sheet", help="render every menu screen of a game for review (menu-redesign skill)")
     p.add_argument("id")

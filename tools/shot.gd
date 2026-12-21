@@ -11,6 +11,8 @@ extends SceneTree
 ##         vscroll:<px>  scroll every visible ScrollContainer to that offset
 ##         press:<text>  press the topmost visible button whose text contains <text>
 ##         buttons       print every visible button's text
+##         boxes[:<name>] print the STANDARDS 19f box count (and each box); the name labels it for `hub.py boxes`
+##         back          the Android back / Esc request (during play: opens the pause menu, rule N4)
 ##         scale         print the content scale and canvas size
 ##         close_info    close GameInfo's first-play card if it's open
 ##         tap:<x>,<y>   a mouse click at that fraction of the window (0..1)
@@ -70,13 +72,18 @@ func _run(scene: String, steps: Array) -> void:
 		elif step == "buttons":
 			for b in _buttons(root):
 				print("  BUTTON [", b.text.replace("\n", " / "), "] ", b.get_global_rect())
-		elif step == "boxes":
+		elif step == "boxes" or step.begins_with("boxes:"):
 			# STANDARDS §19f: every framed or filled rectangle round a control that is on screen now.
+			# `boxes:<screen>` names the count for `hub.py boxes` (BOXES <screen> <n>).
 			var bx := _boxes()
-			print("BOXES ", bx.size())
+			print("BOXES ", (arg + " ") if step.begins_with("boxes:") else "", bx.size())
 			for c in bx:
 				var t := str(c.get("text")).replace("\n", " / ") if "text" in c else ""
 				print("  BOX ", c.get_class(), " [", t if t != "" else str(c.name), "] ", c.get_global_rect())
+		elif step == "back":
+			root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+			for i in 12:
+				await process_frame
 		elif step == "close_info":
 			var gi := _find_info(root)
 			if gi and gi.overlay and gi.overlay.visible:
