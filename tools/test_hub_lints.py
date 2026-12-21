@@ -320,6 +320,14 @@ class HubPy(unittest.TestCase):
         self.assertFalse(about("chess_puzzles: x", "chess"))
         self.assertFalse(about("scripts/games/mini_golf_3d/a.gd:1: x", "mini_golf"))
 
+    def test_old_hits_are_warnings_only_for_listed_games(self):
+        errs = ["scripts/games/chess/a.gd:3: line break", "scripts/games/pool/b.gd:9: line break"]
+        keep, warn, unused = L.split_legacy(errs, ["chess", "sudoku"], self.hub.about_game)
+        self.assertEqual(keep, [errs[1]])
+        self.assertEqual(len(warn), 1)
+        self.assertIn("lint_legacy.json", warn[0])
+        self.assertEqual(unused, ["sudoku"])
+
     def test_achievement_cap_is_1000(self):
         # STANDARDS §3b.3: generic badges + ACHIEVEMENTS + CHALLENGES (repeatable x 10) <= 1000 points.
         self.assertEqual(self.hub.GAME_XP_MAX, 1000)

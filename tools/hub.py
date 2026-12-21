@@ -569,15 +569,23 @@ def validate() -> tuple[list[str], list[str]]:
     sys.path.insert(0, str(ROOT / "tools"))
     import hub_lints
     live = live_ids(m)
-    errors += hub_lints.lint_string_line_breaks()        # §12.5 (owner OK 2026-12-19)
+    legacy = hub_lints.load_legacy()   # games that broke a rule before its lint existed: warnings until audited
+
+    def old_hits(name: str, found: list[str]) -> list[str]:
+        keep, warn, unused = hub_lints.split_legacy(found, legacy.get(name, []), about_game)
+        warnings.extend(warn)
+        warnings.extend(f"tools/lint_legacy.json \"{name}\": {g} has no hit left -- take it off the list"
+                        for g in unused)
+        return keep
+    errors += old_hits("string_line_breaks", hub_lints.lint_string_line_breaks())   # §12.5 (owner OK 2026-12-19)
     warnings += hub_lints.lint_portrait_wide(live)       # §8.6 (owner OK 2026-12-19): needs a look
     errors += hub_lints.lint_virtual_keyboard()          # §12.6 (owner OK 2026-12-19)
     warnings += hub_lints.lint_camera_fit()              # §8.7 (owner OK 2026-12-19): needs a look
     e_pt, w_pt = hub_lints.lint_painted_titles(live)     # §3.9-§3.10
-    errors += e_pt
+    errors += old_hits("blank_title", e_pt)
     warnings += w_pt
     errors += hub_lints.lint_owner_art()                 # §9.1 (owner hard rule 2026-12-21)
-    errors += hub_lints.lint_description_word_counts(m)  # §18.4: "nine holes"
+    errors += old_hits("description_word_counts", hub_lints.lint_description_word_counts(m))  # §18.4: "nine holes"
     e_dl, w_dl = hub_lints.lint_desc_languages(m)        # §11.1
     errors += e_dl
     warnings += w_dl

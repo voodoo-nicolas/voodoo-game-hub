@@ -1,0 +1,38 @@
+{
+ "_readme": "Games that broke a rule before its lint existed (2026-12-21). For these ids the lint line is a warning; for every other game it is an error. The audit fixes the game and removes its id here. Never add an id.",
+ "string_line_breaks": [
+  "ancient_assassins",
+  "arrows",
+  "beached2",
+  "block_escape",
+  "color_sort",
+  "rummy",
+  "sudoku",
+  "voodoo_iq",
+  "water_flow",
+  "wilson",
+  "wordle"
+ ],
+ "blank_title": [
+  "ball_run",
+  "bouncy_ball",
+  "tower_drop"
+ ],
+ "description_word_counts": [
+  "city_defense",
+  "connect4",
+  "crypt_crawler",
+  "hex",
+  "hover_duel",
+  "mancala",
+  "minesweeper",
+  "mini_golf",
+  "moon_lander",
+  "paddle_ball",
+  "pool",
+  "reversi",
+  "sky_hop",
+  "tictactoe",
+  "word_chain"
+ ]
+}

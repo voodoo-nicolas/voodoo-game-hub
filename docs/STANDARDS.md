@@ -264,8 +264,8 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 
 ## 9. Skins & art
 **Owner art (hard rule, owner 2026-12-21)**
-- **9.1** Never remove, replace, redraw, move or re-crop the owner's landing art, thumbnails (`tile.webp`) or teaser
-  pictures (`hero.webp`). A change to `games/<id>/landing*`, `games/<id>/art/landing*`,
+- **9.1** Every picture is the owner's (owner 2026-12-21). Never remove, replace, redraw, move or re-crop landing
+  art, thumbnails (`tile.webp`) or teaser pictures (`hero.webp`); animation on top is fine, the picture stays. A change to `games/<id>/landing*`, `games/<id>/art/landing*`,
   `media/hub/game_art/<id>/tile.*` or `hero.*`, or to a game's manifest `tile_art` / `hero_art`, fails unless the
   owner asked for it and the path is listed in `tools/owner_art_ok.json` with the owner's words and the date. `[lint E]`
 - **9.2** To add life, animate around or on top of the art: particles, fog, glow, light sweeps, parallax of
@@ -494,7 +494,7 @@ Purpose: bring players back daily, without ads.
 
 ### 19f. Box budget (owner 2026-12-18: "ERADICATE BOXES")
 A **box** is any framed or filled rectangle around a control: a button, a toggle tab, a card, a pill, a panel, a
-pop-up's buttons.
+pop-up's buttons. Game pieces are content, not boxes: dice, tiles, cards, colour swatches (owner 2026-12-21).
 - **19f.1** At most **3 boxes** visible on any one screen. A pop-up and the screen under it count together. Over 3
   is an audit **Fail**, not a note. `[boxes]` `[lint E]`
 - **19f.2** Swapping the shape is not a fix: a circle, pill, chip or outlined badge around every control is still a
@@ -504,11 +504,15 @@ pop-up's buttons.
   thing itself instead of a separate button; a small icon next to a value. `[shot]`
 - **19f.4** Keep a box only for the one or two main actions (PLAY, RESUME). Pause menu: RESUME may keep its box;
   Restart, Records, Options, Home are plain text. `[boxes]`
-- **19f.5 Every screen is counted**: Landing, setup, level select, play HUD, pause menu, result overlay, every
+- **19f.5 Every screen is counted** (owner 2026-12-21: play HUD and result overlay included): Landing, setup, level select, play HUD, pause menu, result overlay, every
   pop-up and every in-game screen (tree, shop, creature tab...). List the steps that open them in
   `tools/box_steps.json`, run `python tools/hub.py boxes <id>`, and look at the saved pictures: the tool cannot
   see what a game draws itself. `[boxes]` `[shot]`
 - **19f.6** A report older than the game's scripts is stale: run the count again. `[lint W]`
+
+**Old hits.** `tools/lint_legacy.json` lists the games that broke §12.5, §3.10 or §18.4 before the lint existed.
+For those games the line is a warning; for any other game it is an error. The audit fixes the game and removes
+its id from the list. Never add an id.
 
 ## 20. Audit checks (from `docs/audit/LESSONS.md`; each cost at least one game a republish)
 How to look, not what to build. The audit skill already applies them; they are here so one file holds every check.

@@ -515,3 +515,29 @@ def lint_box_reports(ids: list[str], hash_of, root: Path = ROOT) -> tuple[list[s
                         f"`python tools/hub.py boxes <id>` when each is audited: " + " ".join(none[:12])
                         + (" ..." if len(none) > 12 else ""))
     return errors, warnings
+
+
+# Old hits (owner 2026-12-21: merge the lints now, fix games at their audit). tools/lint_legacy.json lists,
+# per lint, the games that broke the rule before the lint existed: for those games the line is a warning,
+# for every other game an error. The audit fixes the game and takes its id off the list.
+LEGACY_NOTE = " [old hit: fix it at this game's audit, then take the id out of tools/lint_legacy.json]"
+
+
+def split_legacy(errors, legacy_ids, about):
+    """(errors that stay, warnings for listed games, ids on the list with no hit left)."""
+    keep, warn, used = [], [], set()
+    for e in errors:
+        hit = [g for g in legacy_ids if about(e, g)]
+        if hit:
+            used.update(hit)
+            warn.append(e + LEGACY_NOTE)
+        else:
+            keep.append(e)
+    return keep, warn, [g for g in legacy_ids if g not in used]
+
+
+def load_legacy(root=None):
+    f = (root or ROOT) / "tools" / "lint_legacy.json"
+    if not f.is_file():
+        return {}
+    return {k: v for k, v in json.loads(f.read_text(encoding="utf-8")).items() if isinstance(v, list)}
