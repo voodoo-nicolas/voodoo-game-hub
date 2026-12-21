@@ -31,5 +31,4 @@ two-player match, little setup. Built on the shared `menu_carousel.gd`; screens 
 | Records / Options / How to Play | kit cards, game font + cyan | — | — | small mallet + puck top-right |
 | Pause | RESUME huge + Restart · Records · Options · Home, ❓ 📸 | PAUSED | live table, blurred | — |
 
-Footer on the Landing (owner 2026-12-13): developer skull logo, `Brand.DEVELOPER`, age rating
-(`Catalog.rating_text`), pack version, month and year the game was first added.
+Footer on the Landing: the kit's (STANDARDS 19b) since 2026-12-21. Boxes (19f): PLAY and PLAY AGAIN only.
