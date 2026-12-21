@@ -63,6 +63,7 @@ var puck_light: OmniLight3D
 var sticker_vp: SubViewport
 var sticker: Control
 var trail_mesh: ImmediateMesh
+var trail_mat: StandardMaterial3D
 var trail: Array = []                # recent puck positions (world), newest last
 var trail_hue := 0.0
 var sparks: CPUParticles3D
@@ -78,6 +79,7 @@ var _move_t := 1.0                   # 0..1 while the camera glides to a new vie
 var _from: Transform3D
 var _from_fov := 60.0
 var _shake := 0.0
+var _aside := 0.0                    # camera slide (m) that moves the table left on a wide Landing
 var _flash := 0.0
 var _flash_col := Color.WHITE
 var _flash_goal := 0.0               # engine y of the goal that flashed
@@ -91,12 +93,56 @@ var _laid := Vector2.ZERO
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # menus animate while the kit pauses the tree
-	_build_env()
-	_build_room()
-	_build_table()
-	_build_pieces()
-	_build_fx()
-	set_skin(false)
+
+# ---------- first drawing, one shader at a time ----------
+
+## The first drawing of each shader compiles it: up to seconds each on a slow PC, and all at once they
+## froze the hub's intro video on a black screen (owner 2026-12-21). So the pieces start hidden and
+## show up group by group, one shader per step.
+var _warm: Array = []                # groups of hidden nodes still to show
+var _warm_probe: MeshInstance3D      # a speck with the puck trail's material (the trail starts empty)
+
+var built := false                   # until then the view is empty; set_view / set_skin only keep the choice
+var _todo: Array = [_build_env, _build_room, _build_table, _build_pieces, _build_fx]
+var _groups := {}                    # shader key -> its nodes, while they wait
+
+## Builds the next part of the arcade (hidden), or shows the next group of pieces; false when all is in.
+func warm_step() -> bool:
+	if not _todo.is_empty():
+		(_todo.pop_front() as Callable).call()
+		if _todo.is_empty():
+			built = true
+			set_skin(voodoo)
+			set_view(view, true)
+			_warm_probe = _box(Vector3.ONE * 0.001, Vector3(0, -0.1, 0), trail_mat)
+		for n in find_children("*", "GeometryInstance3D", true, false):
+			if n.visible:
+				var key := _shader_key(n)
+				if not _groups.has(key):
+					_groups[key] = []
+					_warm.append(_groups[key])
+				_groups[key].append(n)
+				n.visible = false
+		return true
+	if _warm.is_empty():
+		if _warm_probe != null:
+			_warm_probe.queue_free()
+			_warm_probe = null
+		return false
+	for n in _warm.pop_front():
+		n.visible = true
+	return true
+
+## Two pieces with the same key share one compiled shader.
+static func _shader_key(n: GeometryInstance3D) -> String:
+	var m: Material = n.material_override
+	if m == null and "mesh" in n and n.mesh is PrimitiveMesh:
+		m = n.mesh.material
+	if m is ShaderMaterial:
+		return str(m.shader.get_instance_id())
+	if m is StandardMaterial3D:
+		return "%d %d %d %d %d %s %s" % [m.transparency, m.shading_mode, m.blend_mode, m.cull_mode, m.billboard_mode, m.emission_enabled, m.clearcoat_enabled]
+	return n.get_class()
 
 # ---------- public ----------
 
@@ -123,6 +169,8 @@ func screen_to_table(p: Vector2) -> Vector2:
 func set_view(v: String, instant: bool = false) -> void:
 	view = v
 	demo = v == "attract"
+	if not built:
+		return
 	ceiling.visible = v != "top"
 	_fit()
 	if instant:
@@ -137,6 +185,8 @@ func set_view(v: String, instant: bool = false) -> void:
 
 func set_skin(on: bool) -> void:
 	voodoo = on
+	if not built:
+		return
 	var surf_far := Color("0d0a1c") if on else Color("cdd6e2")
 	var surf_near := Color("191230") if on else Color("e9eef5")
 	surface_mat.set_shader_parameter("far_col", surf_far)
@@ -163,9 +213,8 @@ func set_skin(on: bool) -> void:
 		var m: StandardMaterial3D = mallet_mats[p]
 		var c: Color = RED if p == 0 else BLUE
 		m.albedo_color = c
-		m.emission_enabled = on
-		m.emission = c
-		m.emission_energy_multiplier = 0.35
+		m.emission = c   # emission stays enabled (off = 0): switching it would compile another shader
+		m.emission_energy_multiplier = 0.35 if on else 0.0
 		(glows[p].material_override as ShaderMaterial).set_shader_parameter("col", Color(c, 0.55 if on else 0.22))
 	puck_body_mat.albedo_color = Color("1a1420") if on else Color("0b0c10")
 	puck_light.light_color = ORANGE
@@ -218,6 +267,8 @@ func celebrate(col: Color) -> void:
 # ---------- frame ----------
 
 func _process(delta: float) -> void:
+	if not built:
+		return
 	_t += delta
 	var s := get_viewport().get_visible_rect().size
 	if s != _laid and s.x > 10.0:
@@ -240,7 +291,10 @@ func _process(delta: float) -> void:
 		cam.fov = _rest_fov
 	_shake = maxf(0.0, _shake - delta * 1.8)
 	var sk := _shake * _shake * 0.012
-	cam.h_offset = sin(_t * 47.0) * sk
+	# the menu on a wide window has its buttons on the right: the table moves left of them
+	var aside := 0.62 if view == "attract" and s.x > s.y * 1.2 else 0.0
+	_aside = lerpf(_aside, aside, minf(1.0, delta * 5.0))
+	cam.h_offset = _aside + sin(_t * 47.0) * sk
 	cam.v_offset = cos(_t * 39.0) * sk
 	if demo:
 		_demo_step(delta)
@@ -415,13 +469,13 @@ func _build_env() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# Glow loses the Vulkan device on older Adreno drivers (Galaxy A52, Ancient Assassins aa_world.gd 2026-12-13)
 	var gpu := RenderingServer.get_video_adapter_name()
-	env.glow_enabled = not ("Adreno" in gpu and gpu.to_int() < 700)
+	env.glow_enabled = not ("Adreno" in gpu and gpu.to_int() < 700) and not weak_gpu()
 	env.glow_intensity = 0.9
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.05
 	env.glow_hdr_threshold = 0.95
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.fog_enabled = true
+	env.fog_enabled = not weak_gpu()
 	env.fog_light_color = Color("140a26")
 	env.fog_density = 0.05
 	we.environment = env
@@ -451,11 +505,18 @@ func _build_env() -> void:
 		add_child(o)
 		fill_lights.append(o)
 
+## The small graphics chips built into cheap Intel PCs: the full look is far too heavy for them.
+static func weak_gpu() -> bool:
+	var gpu := RenderingServer.get_video_adapter_name()
+	return "Intel" in gpu and ("UHD" in gpu or "HD Graphics" in gpu)
+
 func _mat(col: Color, rough: float = 0.6, metal: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.roughness = rough
 	m.metallic = metal
+	m.emission_enabled = true   # black: the same shader as _glow_mat, one less to compile
+	m.emission = Color.BLACK
 	return m
 
 func _glow_mat(col: Color, energy: float = 2.0) -> StandardMaterial3D:
@@ -754,6 +815,7 @@ func _build_fx() -> void:
 	tmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	tmat.no_depth_test = false
 	tm.material_override = tmat
+	trail_mat = tmat
 	tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tm)
 	sparks = _burst(12, 0.35, 0.5, 1.4, 0.012, Vector3(0, -2.0, 0))

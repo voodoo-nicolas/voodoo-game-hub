@@ -13,6 +13,11 @@ const MALLET_R := 7.5
 const MAX_PUCK := 260.0
 const FRICTION := 0.9988      # per step at 120 Hz (about 13% speed lost per second)
 const WIN_AT := 7
+## The computer digs out a puck that rests against its walls or in a corner (it can't get behind it there).
+const STILL_R := 8.0           # the puck counts as still while it stays this close to one spot
+const STILL_AFTER := 1.0       # seconds still before the computer digs
+const DIG_BACK := 0.35         # seconds it backs off after each dig, so the puck can come out
+const DIG_FROM := 28.0         # how far away it winds up
 
 var puck := Vector2(W / 2.0, H / 2.0)
 var puck_v := Vector2.ZERO
@@ -25,6 +30,10 @@ var winner: int = 0           # 0 none, 1, 2
 var pause_t: float = 0.0       # short wait after a goal
 var cpu_aim_x: float = W / 2.0  # where the computer is shooting this time
 var cpu_attacking := false
+var still_at := Vector2(W / 2.0, H / 2.0)  # where the puck has been resting
+var still_t: float = 0.0       # and for how long (s)
+var dig_t: float = 0.0         # > 0: the computer has just dug and backs off
+var dig_ready := false         # wound up: the next move is the smack
 var rng := RandomNumberGenerator.new()
 
 func reset() -> void:
@@ -39,6 +48,9 @@ func _face_off(to: int) -> void:
 	puck = Vector2(W / 2.0, H / 2.0 + (18.0 if to == 0 else -18.0))
 	puck_v = Vector2.ZERO
 	pause_t = 0.8
+	still_t = 0.0
+	dig_t = 0.0
+	dig_ready = false
 
 ## Where player p wants their mallet (kept inside their half).
 func aim(p: int, at: Vector2) -> void:
@@ -68,6 +80,13 @@ func step(dt: float) -> Array:
 		if pause_t > 0.0:
 			pause_t -= h
 			continue
+		dig_t = maxf(0.0, dig_t - h)
+		if puck.distance_to(still_at) > STILL_R:
+			still_at = puck
+			still_t = 0.0
+			dig_ready = false
+		else:
+			still_t += h
 		puck += puck_v * h
 		puck_v *= FRICTION
 		# Walls (with goal mouths at the top and bottom).
@@ -107,9 +126,14 @@ func step(dt: float) -> Array:
 				puck_v += mallet_v[p] * 0.35
 				if puck_v.length() > MAX_PUCK:
 					puck_v = puck_v.normalized() * MAX_PUCK
+				if p == 1 and still_t > STILL_AFTER and dig_t <= 0.0:
+					dig_t = DIG_BACK
+					dig_ready = false
 				ev.append("hit")
-		# A mallet can't push the puck through a side wall.
+		# A mallet can't push the puck through a side wall, or an end wall beside the goal.
 		puck.x = clampf(puck.x, PUCK_R, W - PUCK_R)
+		if absf(puck.x - W / 2.0) >= GOAL_W / 2.0:
+			puck.y = clampf(puck.y, PUCK_R, H - PUCK_R)
 		# Squeezed between both mallets? Let it squirt out sideways.
 		var r := PUCK_R + MALLET_R
 		if puck.distance_to(mallets[0]) < r and puck.distance_to(mallets[1]) < r:
@@ -132,6 +156,10 @@ func cpu_target(level: int) -> Vector2:
 	var home := Vector2(W / 2.0, 16.0)
 	var speed_k: float = [0.55, 0.8, 1.0][level]
 	if puck.y < H / 2.0 - PUCK_R:
+		if dig_t > 0.0:
+			return Vector2(W / 2.0, home.y + 6.0)  # just dug: back to the goal, let the puck come out
+		if still_t > STILL_AFTER:
+			return _dig_target()
 		if not cpu_attacking:
 			# A new attack: shoot for a corner of the goal, or bank it off a wall.
 			cpu_attacking = true
@@ -151,3 +179,18 @@ func cpu_target(level: int) -> Vector2:
 	# Defend: stay between the puck and the goal.
 	var x := lerpf(W / 2.0, puck.x, 0.6 * speed_k)
 	return Vector2(x, home.y + 6.0)
+
+## The puck rests where the computer can't get behind it (a corner, its end wall): wind up on the
+## open side, smack it into the wall so it bounces out, back off, and again until it moves.
+func _dig_target() -> Vector2:
+	var in_x := 1.0 if puck.x < W / 2.0 else -1.0
+	var open := Vector2(in_x, 0.3)               # against the end wall: from the middle, towards the side
+	if puck.y > MALLET_R * 2.0 + PUCK_R:
+		open = Vector2(in_x * 0.4, -1.0)          # room behind it: push it down the table
+	elif minf(puck.x, W - puck.x) < MALLET_R * 2.0:
+		open = Vector2(in_x, 1.0)                 # in the corner: along the diagonal
+	var from := _clamp_half(1, puck + open.normalized() * DIG_FROM)
+	if not dig_ready:
+		dig_ready = mallets[1].distance_to(from) < 4.0
+		return from
+	return puck

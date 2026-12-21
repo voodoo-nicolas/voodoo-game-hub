@@ -34,10 +34,20 @@ func _shot(name_: String) -> void:
 	root.get_texture().get_image().save_png(out.path_join(name_ + ".png"))
 
 func _run() -> void:
-	await _wait(2.5)
 	var game := current_scene
+	while game == null:
+		await process_frame
+		game = current_scene
+	# the 3D arcade comes in piece by piece after the hub's intro video (Opener)
+	var t0_ := Time.get_ticks_msec()
+	while game.opener != null and Time.get_ticks_msec() - t0_ < 25000:
+		await process_frame
+	await _wait(1.0)
 	var kit := _find(game, "HomeKit")
 	var fails := 0
+	if game.opener != null or not game.world.built:
+		fails += 1
+		print("FAIL the 3D arcade never came in")
 	await _shot("00_landing")
 	kit.go_screen("cpu")
 	await _wait(1.2)
@@ -112,6 +122,8 @@ func _run() -> void:
 	if not game.end_card.visible:
 		fails += 1
 		print("FAIL no end card after the 7th goal")
+	kit.start_mode(kit.cfg.modes[2])
+	await _wait(0.8)
 	kit.pause()
 	await _wait(0.6)
 	await _shot("07_pause")

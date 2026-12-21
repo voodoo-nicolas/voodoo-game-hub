@@ -3,8 +3,10 @@ extends RefCounted
 ## Air Hockey menus on the carousel standard (menu-redesign skill, STOCK tier: games/air_hockey/MENU_MAP.md),
 ## built on the shared base menu_carousel.gd. The live 3D arcade (air_hockey_world.gd) is the one canvas:
 ## the Landing is a slow wide shot of the table, VS CPU glides the camera to your end of the table.
-## Landing: PLAY (= Resume / last match), VS CPU, 2 PLAYERS, 🏆 ⚙, ← Hub, and a small footer
-## (developer skull, age rating, version, month made: owner 2026-12-13).
+## Landing: PLAY (= Resume / last match), VS CPU, 2 PLAYERS, 🏆 ⚙, ← Hub, and the kit's footer (§19b;
+## it was the game's own until 2026-12-21).
+## Boxes (STANDARDS §19f, 2026-12-21): only PLAY has one. The rest are drawn pictures with their name
+## under them and bare glyphs; the last difficulty played is underlined.
 ## Thread: a mallet that taps a puck across the slide as it opens.
 ## (The old S8 "split" Landing in menu_styles.gd stays in the code, unused.)
 
@@ -15,9 +17,6 @@ const BLUE := Color("2f7dff")
 const PUCK := Color("ffae2b")
 const DIFF := [Color("7dff3a"), Color("29e6ff"), Color("ff4f9a")]
 const TITLE_FONT := "res://games/air_hockey/title.ttf"
-const SKULL := "res://games/air_hockey/viral_skull.png"
-const BRAND := "res://scripts/common/brand.gd"
-const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]  # as Sky Archers' footer
 
 static func build(kit, home: Control) -> Control:
 	# the 3D arcade shows through: hide the kit's flat Landing backdrop
@@ -50,7 +49,6 @@ class Menu extends Base:
 	var play_btn: Button
 	var play_sub: Label
 	var doors: Array = []
-	var footer: Control
 	var heroes := {}
 
 	func accent() -> Color:
@@ -61,7 +59,7 @@ class Menu extends Base:
 
 	func build_screens() -> void:
 		var land := add_screen("landing", "landing", _hero("landing"))
-		corner(land, "←", kit._on_hub_pressed)
+		_bare(corner(land, "←", kit._on_hub_pressed))
 		_font(title(land, kit.tr("Air Hockey").to_upper()))
 		play_btn = go_button("PLAY", _on_play, 150)
 		play_btn.name = "Play"
@@ -72,27 +70,25 @@ class Menu extends Base:
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		play_sub.offset_top = -44
 		play_sub.offset_bottom = -10
-		var cpu := pill(kit.tr("VS CPU"), ACCENT, 32, 100, false)
+		var cpu := _pick(kit.tr("VS CPU"), "vs_cpu", ACCENT)
 		cpu.name = "Cpu"
 		kit.role(cpu, "primary")
 		cpu.pressed.connect(kit.go_screen.bind("cpu"))
 		land.add_child(cpu)
-		var two := pill(kit.tr("2 PLAYERS"), RED, 32, 100, false)
+		var two := _pick(kit.tr("2 PLAYERS"), "vs_two", Color("ff8a98"))
 		two.name = "Two"
 		kit.role(two, "primary")
 		two.pressed.connect(_start.bind("2p"))
 		land.add_child(two)
-		var rec := icon("🏆", kit.show_records)
+		var rec := _bare(icon("🏆", kit.show_records))
 		rec.name = "Records"
 		land.add_child(rec)
-		var opt := icon("⚙", kit._show_options)
+		var opt := _bare(icon("⚙", kit._show_options))
 		opt.name = "Options"
 		land.add_child(opt)
-		footer = _footer()
-		land.add_child(footer)
 		# VS CPU: how hard (one decision, three doors); the camera glides to your end of the table.
 		var sc := add_screen("cpu", "setup", _hero("cpu"))
-		corner(sc, "←", kit.back_screen)
+		_bare(corner(sc, "←", kit.back_screen))
 		_font(title(sc, kit.tr("HOW HARD?")))
 		var row := door_row(sc)
 		for i in 3:
@@ -110,52 +106,39 @@ class Menu extends Base:
 		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		return h
 
-	## Developer skull + "Viral · Ages 3+ · v15 · Oct 2026": small, at the bottom of the Landing.
-	func _footer() -> Control:
-		var row := HBoxContainer.new()
-		row.name = "Footer"
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 10)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if ResourceLoader.exists(SKULL):
-			var tex := TextureRect.new()
-			tex.texture = load(SKULL)
-			tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tex.custom_minimum_size = Vector2(40, 40)
-			tex.modulate = Color(1, 1, 1, 0.8)
-			tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			row.add_child(tex)
-		var l: Label = kit.label(_footer_text(), 18, Color(0.78, 0.82, 0.92, 0.85), false, false)
-		l.name = "FooterText"
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-		l.add_theme_constant_override("outline_size", 6)
-		row.add_child(l)
-		return row
+	## No frame in any state (§19f): same size and tap area, the glyph lights up under the finger.
+	func _bare(b: Button, fs: int = 50, col: Color = Color.WHITE) -> Button:
+		var none := StyleBoxEmpty.new()
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(st, none)
+		b.add_theme_font_size_override("font_size", fs)
+		for k in ["font_color", "font_focus_color"]:
+			b.add_theme_color_override(k, col)
+		b.add_theme_color_override("font_hover_color", Color.WHITE if col != Color.WHITE else ACCENT)
+		b.add_theme_color_override("font_pressed_color", PUCK)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		b.add_theme_constant_override("outline_size", 12)
+		return b
 
-	func _footer_text() -> String:
-		var parts: Array = []
-		if ResourceLoader.exists(BRAND):
-			parts.append(str(load(BRAND).DEVELOPER))
-		var cat: Node = kit.get_node_or_null("/root/Catalog")
-		var game: Dictionary = cat.get_game("air_hockey") if cat != null and cat.has_method("get_game") else {}
-		if cat != null and cat.has_method("rating_text"):
-			var r := str(cat.rating_text(game))
-			if r != "":
-				parts.append(r)
-		var v := 0
-		if cat != null and cat.has_method("local_version"):
-			v = int(cat.local_version("air_hockey"))
-		if v <= 0:
-			v = int(game.get("version", 0))
-		if v > 0:
-			parts.append("v%d" % v)
-		var added := str(game.get("added", "2026-10-04"))  # the game's first release (manifest "added")
-		var bits := added.split("-")
-		if bits.size() >= 2 and bits[1].is_valid_int():
-			parts.append("%s %s" % [kit.tr(MONTHS[clampi(bits[1].to_int(), 1, 12) - 1]), bits[0]])
-		return " · ".join(parts)
+	## A way to play: its picture with the name under it, no frame.
+	func _pick(text: String, art: String, col: Color) -> Button:
+		var b := _bare(pill(text, col, 32, 150, false), 32, col)
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		var none := StyleBoxEmpty.new()
+		none.content_margin_top = 92   # the picture's room; the name sits under it
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(st, none)
+		var a := Art.new(art)
+		b.add_child(a)
+		a.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		a.offset_bottom = 92
+		return b
+
+	## The difficulty played last: underlined (a line, not a frame).
+	func _mark(b: Button, on: bool) -> void:
+		var sb: StyleBox = kit.underline_box(GO) if on and kit.has_method("underline_box") else StyleBoxEmpty.new()
+		for st in ["normal", "hover", "focus", "pressed"]:
+			b.add_theme_stylebox_override(st, sb)
 
 	func on_screen(id: String) -> void:
 		super(id)
@@ -169,7 +152,8 @@ class Menu extends Base:
 		if id == "cpu":
 			var last := str(kit._last_mode().get("key", "normal"))
 			for i in doors.size():
-				mark(doors[i], ["easy", "normal", "hard"][i] == last)
+				_mark(doors[i], ["easy", "normal", "hard"][i] == last)
+				(doors[i].get_node("Word") as Label).add_theme_color_override("font_color", DIFF[i].lightened(0.35))
 
 	func set_active(on: bool) -> void:
 		if on:
@@ -208,35 +192,46 @@ class Menu extends Base:
 		else:
 			var last: Dictionary = kit._last_mode()
 			play_sub.text = kit.tr(str(last.get("text", "Normal"))) if not last.is_empty() else kit.tr("Normal")
-		if footer != null:
-			(footer.get_node("FooterText") as Label).text = _footer_text()
 
 	func layout_extra(s: Vector2) -> void:
 		var colw := minf(s.x - 48.0, 620.0)
 		var cx := (s.x - colw) / 2.0
 		var land: Control = screens["landing"]
+		var wide := s.x > s.y * 1.2   # a PC window or a phone sideways: the table on the left, the buttons on the right
 		# each title gets its own full-width row under the ← corner (big at text 1.4, clear of the Skull badge)
 		var kh := minf(s.y * 0.08, 100.0)
 		for id in ["landing", "cpu"]:
 			var kw: Control = screens[id].get_node("Keyword")
 			kw.position = Vector2(24.0, 40.0 + 104.0)
 			kw.size = Vector2(s.x - 48.0, kh * 1.3)
-			Base.fit(kw, int(kh), kw.size.x)
+			if wide:
+				kw.position = Vector2(120.0, 24.0)
+				kw.size = Vector2(s.x * (0.54 if id == "landing" else 1.0) - (130.0 if id == "landing" else 240.0), s.y * 0.17)
+			Base.fit(kw, int(s.y * 0.13 if wide else kh), kw.size.x)
 		# the HOW HARD? thread (mallet taps the puck) sits under its title
 		var th: Control = screens["cpu"].get_node_or_null("Thread")
 		if th != null:
 			th.position = Vector2(s.x * 0.25, 144.0 + kh * 1.3 + 6.0)
 			th.size = Vector2(s.x * 0.5, s.y * 0.07)
+			if wide:
+				th.position = Vector2(s.x * 0.35, 24.0 + s.y * 0.17)
+				th.size = Vector2(s.x * 0.3, s.y * 0.1)
 		# PLAY, the two secondary buttons, the icons: stacked by their real heights (they grow at text 1.4),
 		# moved up as a block when they would push the footer off the screen
 		var hp := maxf(150.0, play_btn.get_combined_minimum_size().y)
 		var c: Control = land.get_node("Cpu")
 		var t: Control = land.get_node("Two")
-		var hs := maxf(100.0, maxf(c.get_combined_minimum_size().y, t.get_combined_minimum_size().y))
+		var hs := maxf(150.0, maxf(c.get_combined_minimum_size().y, t.get_combined_minimum_size().y))
 		var rec: Control = land.get_node("Records")
 		var opt: Control = land.get_node("Options")
 		var block := hp + 18.0 + hs + 22.0 + rec.size.y
 		var y := minf(maxf(s.y * 0.56, 330.0), s.y - 66.0 - block)
+		var mid := s.x / 2.0
+		if wide:
+			colw = minf(s.x * 0.36, 560.0)
+			cx = s.x * 0.58
+			mid = cx + colw / 2.0
+			y = maxf(16.0, (s.y - block) * 0.55)
 		play_btn.size = Vector2(colw, 0)
 		play_btn.position = Vector2(cx, y)
 		y += hp + 18.0
@@ -246,16 +241,15 @@ class Menu extends Base:
 		c.position = Vector2(cx, y)
 		t.position = Vector2(cx + half + 16.0, y)
 		y += hs + 22.0
-		rec.position = Vector2(s.x / 2.0 - rec.size.x - 14, y)
-		opt.position = Vector2(s.x / 2.0 + 14, y)
-		footer.size = Vector2(s.x - 32.0, 44)
-		footer.position = Vector2(16, s.y - 58.0)
+		rec.position = Vector2(mid - rec.size.x - 14, y)
+		opt.position = Vector2(mid + 14, y)
 		# HOW HARD?: the doors sit low, so the first-person table shows between title and doors
 		var row: Control = screens["cpu"].get_node("Doors")
-		row.size.y = s.y * 0.26
+		var dh := s.y * (0.36 if wide else 0.26)
+		row.size.y = dh
 		row.position.y = s.y * 0.62
 		for b in row.get_children():
-			b.custom_minimum_size.y = s.y * 0.26
+			b.custom_minimum_size.y = dh
 
 ## Menu pictures, drawn in code: "thread" (mallet taps the puck across), "shade_*" (the vignette that keeps
 ## text readable over the 3D arcade), "d0".."d2" (difficulty doors: the CPU mallet with 1-3 speed streaks).
@@ -277,6 +271,10 @@ class Art extends Control:
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
+		if kind.begins_with("vs") and is_visible_in_tree():
+			t += delta
+			queue_redraw()
+			return
 		var animated := kind == "thread" or kind.begins_with("d")
 		if animated and (t < 1.6 or kind.begins_with("d")):
 			t += delta
@@ -294,21 +292,47 @@ class Art extends Control:
 			_shade(s, kind == "shade_cpu")
 		elif kind == "thread":
 			_thread(s)
+		elif kind.begins_with("vs"):
+			_versus(s, kind == "vs_cpu")
 		else:
 			_door(s, int(kind.substr(1)))
 
-	## Dark at the top (title) and the bottom (buttons); the 3D table stays clear in between.
+	## Dark at the top (title) and behind the buttons (the bottom; the right side on a wide Landing); the
+	## 3D table stays clear. Smooth gradients: the old stacked strips showed as lines.
 	func _shade(s: Vector2, low: bool) -> void:
-		var n := 12
-		var top := s.y * 0.26
-		for i in n:
-			var a := 0.8 * (1.0 - float(i) / n)
-			draw_rect(Rect2(0, top * i / n, s.x, top / n + 1.0), Color(0.01, 0.0, 0.04, a))
-		var b0 := s.y * (0.5 if low else 0.48)
-		var bh := s.y - b0
-		for i in n:
-			var a := 0.88 * float(i + 1) / n
-			draw_rect(Rect2(0, b0 + bh * i / n, s.x, bh / n + 1.0), Color(0.01, 0.0, 0.04, a))
+		var off := Color(0.01, 0.0, 0.04, 0.0)
+		var on := Color(0.01, 0.0, 0.04, 0.9)
+		_grad(Rect2(0, 0, s.x, s.y * 0.28), Color(on, 0.8), off, false)
+		if s.x > s.y * 1.2 and not low:
+			_grad(Rect2(s.x * 0.42, 0, s.x * 0.2, s.y), off, Color(on, 0.8), true)
+			draw_rect(Rect2(s.x * 0.62, 0, s.x * 0.38, s.y), Color(on, 0.8))
+			return
+		var b0 := s.y * (0.52 if low else 0.46)
+		_grad(Rect2(0, b0, s.x, s.y * 0.2), off, Color(on, 0.8), false)
+		_grad(Rect2(0, b0 + s.y * 0.2, s.x, s.y * 0.8 - b0), Color(on, 0.8), on, false)
+
+	func _grad(r: Rect2, a: Color, b: Color, across: bool) -> void:
+		var p := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+		draw_polygon(p, PackedColorArray([a, b, b, a] if across else [a, a, b, b]))
+
+	## The two ways to play: your red mallet, a puck gliding between, and the computer (a mallet with
+	## a robot's visor) or a friend's blue mallet.
+	func _versus(s: Vector2, cpu: bool) -> void:
+		var r := minf(s.y * 0.36, s.x * 0.16)
+		var c := s / 2.0
+		var gap := r * 2.0
+		var k := sin(t * 2.2 + (0.0 if cpu else 1.4))
+		_puck(c + Vector2(k * (gap - r * 1.55), 0), r * 0.42)
+		_mallet(c - Vector2(gap, 0), r, RED)
+		var o := c + Vector2(gap, 0)
+		_mallet(o, r, BLUE)
+		if cpu:
+			draw_rect(Rect2(o - Vector2(r * 0.62, r * 0.26), Vector2(r * 1.24, r * 0.52)), Color("0a1020"))
+			var look := clampf(-k, -1.0, 1.0) * r * 0.1
+			for sx in [-1.0, 1.0]:
+				draw_rect(Rect2(o + Vector2(sx * r * 0.28 - r * 0.11 - look, -r * 0.11), Vector2(r, r) * 0.22), ACCENT)
+			draw_line(o + Vector2(0, -r), o + Vector2(0, -r * 1.3), ACCENT, 3.0)
+			draw_rect(Rect2(o + Vector2(-3, -r * 1.3 - 4), Vector2(6, 6)), ACCENT)
 
 	## A red mallet slides in and taps the orange puck, which glides off with a short streak.
 	func _thread(s: Vector2) -> void:
@@ -335,7 +359,7 @@ class Art extends Control:
 			draw_line(Vector2(x0 - r * (1.2 + d * 0.35), y), Vector2(x0, y), Color(col, 0.75), 5.0)
 		_mallet(c, r, BLUE)
 		_puck(Vector2(s.x * 0.5 - wob * 0.4, s.y * 0.16), r * 0.45)
-		draw_arc(c, r * 1.25, 0, TAU, 32, Color(col, 0.6), 3.0)
+		draw_arc(c, r * 1.2, 0, TAU, 32, Color(col, 0.9), 4.0)
 
 	func _mallet(c: Vector2, r: float, col: Color) -> void:
 		draw_circle(c + Vector2(0, r * 0.18), r, col.darkened(0.45))

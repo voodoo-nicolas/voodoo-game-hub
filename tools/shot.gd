@@ -15,6 +15,7 @@ extends SceneTree
 ##         back          the Android back / Esc request (during play: opens the pause menu, rule N4)
 ##         scale         print the content scale and canvas size
 ##         close_info    close GameInfo's first-play card if it's open
+##         call:<method> call a method of the scene without arguments (e.g. a result screen: call:_game_over)
 ##         tap:<x>,<y>   a mouse click at that fraction of the window (0..1)
 ##         inset:l,t,r,b nothing here -- use VOODOO_SAFE_INSET for that
 ## Anything a step can't find prints "STEP FAILED" so a caller can grep it.
@@ -90,6 +91,11 @@ func _run(scene: String, steps: Array) -> void:
 				gi.close()
 			for i in 4:
 				await process_frame
+		elif step.begins_with("call:"):
+			if current_scene != null and current_scene.has_method(arg):
+				current_scene.call(arg)
+			else:
+				print("STEP FAILED: no method ", arg)
 		elif step.begins_with("tap:"):
 			# Fractions of the window (0..1), so steps work at any --resolution.
 			var p := arg.split(",")

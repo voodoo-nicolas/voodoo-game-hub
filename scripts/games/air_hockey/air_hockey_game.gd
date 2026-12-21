@@ -15,7 +15,8 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 ## Landing menu style: carousel standard, stock tier (games/air_hockey/MENU_MAP.md). Until 2026-12-13
 ## it was S8 Diagonal Split (docs/MENU_STYLES.md, menu_styles.gd: kept, unused).
-const MenuStyles = preload("res://scripts/games/air_hockey/menu_styles.gd")
+## Not loaded since 2026-12-21: 2,000 unused lines cost ~0.35 s before the hub's intro video could start.
+# const MenuStyles = preload("res://scripts/games/air_hockey/menu_styles.gd")
 const Carousel = preload("res://scripts/games/air_hockey/air_hockey_carousel.gd")
 const HomeKit = preload("res://scripts/games/air_hockey/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
@@ -45,6 +46,8 @@ var Voodoo = load(VOODOO_PATH) if ResourceLoader.exists(VOODOO_PATH) else null
 var voodoo_on: bool = false
 var engine
 var world  # air_hockey_world.gd
+var world_view: SubViewportContainer
+var opener: Opener       # the curtain while the 3D arcade gets ready; null once it is in
 var cpu_level: int = 1   # -1 = two players
 var started := false
 var result_recorded := false
@@ -89,12 +92,24 @@ func _build_ui() -> void:
 	# MSAA loses the Vulkan device on older Adreno drivers (Mini Golf 3D, checked on a Galaxy A52 2026-12-13).
 	var gpu := RenderingServer.get_video_adapter_name()
 	vp.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in gpu and gpu.to_int() < 700) else Viewport.MSAA_2X
+	# 2026-12-21: on a weak built-in Intel chip (the owner's PC: UHD 600) the arcade ran at 5 fps in the PC
+	# window. There the 3D is drawn at 60% size with FXAA, without MSAA (world: no glow or haze either); the
+	# HUD and menus stay sharp. Same rule as Mini Golf 3D.
+	if World.weak_gpu():
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		vp.scaling_3d_scale = 0.6
 	vc.add_child(vp)
+	vc.visible = false   # empty until the hub's intro video is over (Opener builds the arcade then)
+	world_view = vc
 	world = World.new()
 	world.hud_px = HUD_H
 	vp.add_child(world)
 	world.set_skin(voodoo_on)
 	world.set_view("attract", true)
+	opener = Opener.new(self)
+	add_child(opener)
+	opener.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	field = Control.new()
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -103,16 +118,11 @@ func _build_ui() -> void:
 	field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var pause_btn := Button.new()
-	pause_btn.text = "⏸"
 	pause_btn.focus_mode = Control.FOCUS_NONE
-	pause_btn.add_theme_font_size_override("font_size", 34)
+	# §19f: two bare bars, no round frame (drawn: the ⏸ glyph comes out as a coloured tile, §20.14)
 	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.02, 0.02, 0.06, 0.55 if st != "pressed" else 0.85)
-		sb.border_color = Color(1, 1, 1, 0.35)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(48)
-		pause_btn.add_theme_stylebox_override(st, sb)
+		pause_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	pause_btn.draw.connect(_draw_pause.bind(pause_btn))
 	pause_btn.pressed.connect(_on_pause)
 	pause_btn.name = "PauseButton"
 	pause_btn.visible = false  # the HUD shows once a match starts (never behind the Landing)
@@ -159,7 +169,7 @@ func _build_ui() -> void:
 		"landing": "carousel",
 		"landing_style": Carousel,
 		"records": true,
-		"pause": "carousel",
+		"pause": "carousel", "pause_plain": true,   # §19f: bare words, only RESUME keeps a box
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
@@ -195,61 +205,46 @@ func _title_font(l: Label) -> void:
 	if ResourceLoader.exists(p):
 		l.add_theme_font_override("font", load(p))
 
-## Game over: who won, the score, the stats line; PLAY AGAIN (green) or 🏠 Home.
+## Game over (STANDARDS §6b): who won and the score at the top, the last goal still in view, and PLAY
+## AGAIN / 🏠 Home docked at the bottom (bottom right on a wide window). Only PLAY AGAIN has a box.
 func _build_end_card() -> void:
 	end_card = Control.new()
 	end_card.visible = false
 	end_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(end_card)
 	end_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.0, 0.04, 0.62)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	end_card.add_child(dim)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel := PanelContainer.new()
-	panel.name = "Panel"
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.03, 0.08, 0.92)
-	sb.border_color = Color("29e6ff")
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(28)
-	sb.shadow_color = Color("29e6ff", 0.35)
-	sb.shadow_size = 24
-	for side in ["left", "right", "top", "bottom"]:
-		sb.set("content_margin_" + side, 36)
-	panel.add_theme_stylebox_override("panel", sb)
-	end_card.add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(600, 0)
-	panel.offset_left = -300
-	panel.offset_right = 300
-	panel.offset_top = -330
-	panel.offset_bottom = 330
-	panel.resized.connect(func(): panel.pivot_offset = panel.size / 2.0)
-	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 18)
-	panel.add_child(col)
 	end_title = HomeKit.label("", 72, Color.WHITE, true, true)
 	end_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	end_title.add_theme_constant_override("outline_size", 14)
+	end_title.add_theme_constant_override("outline_size", 18)
 	_title_font(end_title)
-	col.add_child(end_title)
-	end_score = HomeKit.label("", 110, Color.WHITE, false, true)
+	end_score = HomeKit.label("", 96, Color.WHITE, false, true)
+	end_score.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	end_score.add_theme_constant_override("outline_size", 18)
 	_title_font(end_score)
-	col.add_child(end_score)
-	end_info = HomeKit.label("", 26, Color(0.8, 0.84, 0.95), true, true)
+	var top := VBoxContainer.new()
+	top.name = "Top"
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 0)
+	top.add_child(end_title)
+	top.add_child(end_score)
+	end_card.add_child(top)
+	var col := VBoxContainer.new()
+	col.name = "Panel"
+	col.add_theme_constant_override("separation", 14)
+	end_card.add_child(col)
+	end_info = HomeKit.label("", 26, Color(0.9, 0.93, 1.0), true, true)
+	end_info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	end_info.add_theme_constant_override("outline_size", 10)
 	col.add_child(end_info)
 	var again := Button.new()
 	again.text = tr("PLAY AGAIN")
 	again.focus_mode = Control.FOCUS_NONE
-	again.custom_minimum_size = Vector2(0, 120)
+	again.custom_minimum_size = Vector2(0, 116)
 	again.add_theme_font_size_override("font_size", 44)
 	for st in ["normal", "hover", "pressed", "focus"]:
 		var b := StyleBoxFlat.new()
-		b.bg_color = Color("2bd46a") if st != "pressed" else Color("1f9e4f")
-		b.set_corner_radius_all(60)
+		b.bg_color = {"pressed": Color("1f9e4f"), "hover": Color("45e883")}.get(st, Color("2bd46a"))
+		b.set_corner_radius_all(58)
 		b.shadow_color = Color("2bd46a", 0.45)
 		b.shadow_size = 14
 		again.add_theme_stylebox_override(st, b)
@@ -258,8 +253,35 @@ func _build_end_card() -> void:
 	again.pressed.connect(_restart)
 	col.add_child(again)
 	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 30, 96)
+	HomeKit.bare_button(home_btn, HomeKit.BUTTON)
+	home_btn.add_theme_color_override("font_color", Color.WHITE)
+	home_btn.add_theme_constant_override("outline_size", 12)
 	home_btn.pressed.connect(_go_home)
 	col.add_child(home_btn)
+	end_card.resized.connect(_layout_end)
+	col.minimum_size_changed.connect(_layout_end)
+
+func _layout_end() -> void:
+	var s := end_card.size
+	if s.x < 10.0:
+		return
+	var top: Control = end_card.get_node("Top")
+	top.position = Vector2(24.0, maxf(40.0, s.y * 0.05))
+	top.size = Vector2(s.x - 48.0, 0)
+	var col: Control = end_card.get_node("Panel")
+	var w := minf(s.x - 64.0, 480.0)
+	var h := col.get_combined_minimum_size().y
+	var wide := s.x > s.y * 1.2
+	col.size = Vector2(w, h)
+	col.position = Vector2(s.x - w - 40.0 if wide else (s.x - w) / 2.0, s.y - h - 28.0)
+	col.pivot_offset = col.size / 2.0
+
+func _draw_pause(b: Button) -> void:
+	var c := b.size / 2.0
+	for sx in [-1.0, 1.0]:
+		var bar := Rect2(c + Vector2(sx * 12.0 - 6.5, -20.0), Vector2(13.0, 40.0))
+		b.draw_rect(bar.grow(4.0), Color(0.02, 0.02, 0.06, 0.85))
+		b.draw_rect(bar, Color("29e6ff") if b.is_hovered() else Color.WHITE)
 
 # ---------- flow ----------
 
@@ -269,6 +291,8 @@ func _new_game(level: int) -> void:
 	_restart()
 
 func _restart() -> void:
+	if opener != null:
+		opener.finish()
 	engine.reset()
 	started = true
 	result_recorded = false
@@ -352,7 +376,9 @@ func _game_over() -> void:
 			info.add("2-player games")
 		SoundLib.play(self, "jingles/win_succeeded", -4.0)
 	var col: Color = P_COLORS[w - 1]
-	world.celebrate(col)
+	# world.celebrate(col)   # confetti: only after more than 5 losses on a level (STANDARDS §6b.3-4)
+	score_bar.visible = false   # the card shows the score; ⏸ has nothing to pause
+	get_node("PauseButton").visible = false
 	end_title.text = title
 	end_title.add_theme_color_override("font_color", col.lightened(0.35))
 	end_score.text = "%d : %d" % [engine.score[0], engine.score[1]]
@@ -360,6 +386,7 @@ func _game_over() -> void:
 	end_info.visible = line != ""
 	end_card.visible = true
 	end_card.modulate.a = 0.0
+	_layout_end()
 	var panel: Control = end_card.get_node("Panel")
 	panel.scale = Vector2(0.8, 0.8)
 	var tw := create_tween().set_parallel(true)
@@ -503,6 +530,57 @@ func _help_goal() -> bool:
 	score_bar.set_score(engine.score, true, false)
 	return true
 
+## Opening the game (owner 2026-12-21: "slow load for intro video"). Drawing the 3D arcade for the first
+## time compiles its shaders and freezes the screen meanwhile, so it waits until the hub's intro video is
+## over; then it comes in one shader at a time under this dark curtain (the menu is already usable on top)
+## and the curtain fades. Without the video it starts at once, under the hub's loading cover.
+class Opener extends Control:
+	const INTRO := "intro_video.gd"
+	const TOP := Color("08061a")      # the arcade's wall colours
+	const BOTTOM := Color("231446")
+	var game
+	var calm := 0            # frames since the video ended (the menu shows first)
+	var frame := 0
+
+	func _init(p_game) -> void:
+		game = p_game
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		process_mode = Node.PROCESS_MODE_ALWAYS   # the Landing pauses the tree
+
+	func _draw() -> void:
+		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]),
+			PackedColorArray([TOP, TOP, BOTTOM, BOTTOM]))
+
+	func _intro_on() -> bool:
+		for n in get_tree().root.get_children():
+			var s: Script = n.get_script()
+			if s != null and s.resource_path.ends_with(INTRO) and not n.is_queued_for_deletion():
+				return true
+		return false
+
+	func _process(_delta: float) -> void:
+		frame += 1
+		if frame < 3 or _intro_on():
+			return
+		calm += 1
+		if calm < 6:
+			return
+		game.world_view.visible = true
+		if frame % 2 == 0 and not game.world.warm_step():
+			game.opener = null
+			set_process(false)
+			var tw := create_tween()
+			tw.tween_property(self, "modulate:a", 0.0, 0.5)
+			tw.tween_callback(queue_free)
+
+	## A match starts before everything is in: show it all now.
+	func finish() -> void:
+		game.world_view.visible = true
+		while game.world.warm_step():
+			pass
+		game.opener = null
+		queue_free()
+
 ## The score at the top: a glass pill, each side's number in its colour over seven pips
 ## (goals to win), a pop when a number changes. Redraws only while it animates.
 class ScoreBar extends Control:
@@ -547,21 +625,21 @@ class ScoreBar extends Control:
 			var cx := s.x * (0.27 if p == 0 else 0.73)
 			var col: Color = cols[p]
 			var k: float = 1.0 + sin(pop[p] * PI) * 0.45
-			var fs := 52
+			var fs := 46   # 52 ran into the name above it
 			var txt := str(score[p])
 			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			draw_set_transform(Vector2(cx, s.y * 0.5), 0.0, Vector2(k, k))
+			draw_set_transform(Vector2(cx, s.y * 0.56), 0.0, Vector2(k, k))
 			draw_string_outline(font, Vector2(-tw / 2.0, fs * 0.2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0, 0, 0.8))
 			draw_string(font, Vector2(-tw / 2.0, fs * 0.2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.lightened(0.25))
 			draw_set_transform(Vector2.ZERO)
 			var nfs := 17
 			var nw := font.get_string_size(names[p], HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
-			draw_string(font, Vector2(cx - nw / 2.0, s.y * 0.24), names[p], HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, Color(1, 1, 1, 0.7))
+			draw_string(font, Vector2(cx - nw / 2.0, s.y * 0.22), names[p], HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, Color(1, 1, 1, 0.7))
 			# goals-to-win pips (rects: cheap)
 			var pw := 9.0
 			var gap := 4.0
 			var total := AhEngine.WIN_AT * pw + (AhEngine.WIN_AT - 1) * gap
 			for i in AhEngine.WIN_AT:
-				var r := Rect2(cx - total / 2.0 + i * (pw + gap), s.y * 0.8, pw, 6)
+				var r := Rect2(cx - total / 2.0 + i * (pw + gap), s.y * 0.82, pw, 6)
 				draw_rect(r, col if i < score[p] else Color(1, 1, 1, 0.16))
 		draw_string(font, Vector2(s.x / 2.0 - 7, s.y * 0.6), ":", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(1, 1, 1, 0.55))

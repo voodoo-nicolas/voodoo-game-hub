@@ -1,3 +1,36 @@
 {
- "_readme": "Extra tools/shot.gd steps per game for `python tools/hub.py boxes <id>` (STANDARDS 19f). The Landing is always counted. List the steps that open every other screen (play, pause, result, pop-ups) and put `boxes:<screen>` where a count is taken. Steps: press:<button text>, tap:<x>,<y> (fractions 0..1), wait:<frames>, back (Android back: opens pause during play), shot:<name>. Example: [\"press:PLAY\", \"wait:120\", \"boxes:play\", \"back\", \"boxes:pause\"]"
+ "_readme": "Extra tools/shot.gd steps per game for `python tools/hub.py boxes <id>` (STANDARDS 19f). The Landing is always counted. List the steps that open every other screen (play, pause, result, pop-ups) and put `boxes:<screen>` where a count is taken. Steps: press:<button text>, tap:<x>,<y> (fractions 0..1), wait:<frames>, back (Android back: opens pause during play), shot:<name>. Example: [\"press:PLAY\", \"wait:120\", \"boxes:play\", \"back\", \"boxes:pause\"]",
+ "air_hockey": [
+  "press:Cpu",
+  "wait:70",
+  "boxes:how_hard",
+  "shot:how_hard",
+  "press:Corner",
+  "press:Records",
+  "wait:20",
+  "boxes:records",
+  "shot:records",
+  "back",
+  "press:Options",
+  "wait:20",
+  "boxes:options",
+  "shot:options",
+  "back",
+  "press:Two",
+  "wait:70",
+  "close_info",
+  "wait:20",
+  "boxes:play",
+  "shot:play_2p",
+  "back",
+  "wait:20",
+  "boxes:pause",
+  "shot:pause",
+  "press:RESUME",
+  "wait:10",
+  "call:_game_over",
+  "wait:90",
+  "boxes:result",
+  "shot:result"
+ ]
 }
