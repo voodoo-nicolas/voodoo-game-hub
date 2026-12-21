@@ -4,7 +4,7 @@ extends RefCounted
 
 const ID := "mini_golf_3d"
 const TITLE := "Mini Golf 3D"
-const GOAL := "Sink the ball on all 9 holes in as few strokes as you can."
+const GOAL := "Sink the ball on every hole in as few strokes as you can."
 const HOW := [
 	"Drag anywhere with one finger to turn the camera round the ball: sideways turns it (the dotted arrow, your aim, turns with it), up and down tilts it. ◀ ▶ fine-tune the aim.",
 	"Set how hard to putt on the Power meter at the bottom (touch or drag it; the arrow grows with it), then press the green HIT.",

@@ -181,7 +181,7 @@ class Menu extends Base:
 		hero.name = "Hero"
 		var land := add_screen("landing", "landing", hero, false)
 		land.add_child(hero)
-		corner(land, "←", kit._on_hub_pressed)
+		_bare(corner(land, "←", kit._on_hub_pressed))
 		var t := title(land, kit.tr("MINI GOLF 3D"))
 		title_lbl = t
 		if ResourceLoader.exists(TITLE_FONT):
@@ -200,14 +200,27 @@ class Menu extends Base:
 		icons.name = "Icons"
 		icons.alignment = BoxContainer.ALIGNMENT_CENTER
 		icons.add_theme_constant_override("separation", 28)
-		icons.add_child(icon("🏆", kit.go_screen.bind("records")))
-		icons.add_child(icon("⚙", kit.go_screen.bind("options")))
+		icons.add_child(_bare(icon("🏆", kit.go_screen.bind("records"))))
+		icons.add_child(_bare(icon("⚙", kit.go_screen.bind("options"))))
 		land.add_child(icons)
+
+	## STANDARDS §19f (2026-12-21): ← 🏆 ⚙ lose their rings; PLAY is the Landing's only box.
+	## Same size and tap area, a bare glyph with an ink outline that lights up under the finger.
+	func _bare(b: Button) -> Button:
+		var none := StyleBoxEmpty.new()
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(st, none)
+		b.add_theme_font_size_override("font_size", 50)
+		b.add_theme_color_override("font_hover_color", Color("ffe14f"))
+		b.add_theme_color_override("font_pressed_color", ACCENT)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		b.add_theme_constant_override("outline_size", 10)
+		return b
 
 	func _can_resume() -> bool:
 		return kit.cfg.has("save_path") and FileAccess.file_exists(str(kit.cfg.save_path))
 
-	## PLAY: the saved round if there is one, else a new round of 9 holes.
+	## PLAY: the saved round if there is one, else a new round.
 	func _on_play() -> void:
 		if _can_resume():
 			kit._on_resume()
@@ -229,6 +242,21 @@ class Menu extends Base:
 
 	func layout_extra(s: Vector2) -> void:
 		var pad := 24.0
+		if s.x > s.y * 1.2:
+			# a wide window (the PC hub): the island on the left, PLAY and the icons on the right
+			# (stacked as on a phone, the icons ran off the bottom of a 720-high window)
+			var th := s.y * 0.17
+			title_lbl.position = Vector2(140.0, 18.0)
+			title_lbl.size = Vector2(s.x - 280.0, th)
+			fit(title_lbl, int(th * 0.8), title_lbl.size.x)
+			hero.position = Vector2(s.x * 0.04, th + 26.0)
+			hero.size = Vector2(s.x * 0.5, s.y - th - 96.0)
+			var cw := minf(s.x * 0.36, 560.0)
+			play_btn.position = Vector2(s.x * 0.58, s.y * 0.4)
+			play_btn.size = Vector2(cw, 150)
+			icons.position = Vector2(s.x * 0.58, s.y * 0.4 + 176.0)
+			icons.size = Vector2(cw, 96)
+			return
 		var colw := minf(s.x - pad * 2.0, 620.0)
 		var cx := (s.x - colw) / 2.0
 		# the title gets its own full-width row under the ← corner (>= 8% of the height, skill §2;

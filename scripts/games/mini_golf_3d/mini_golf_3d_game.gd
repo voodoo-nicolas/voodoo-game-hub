@@ -1,6 +1,6 @@
 extends Control
 
-## Mini Golf 3D: a 9-hole cartoon course floating over a sea of clouds
+## Mini Golf 3D: a cartoon course floating over a sea of clouds
 ## (ramps, a windmill tunnel, loop-de-loops, sand, lily ponds). The 3D world
 ## (mini_golf_3d_world.gd) lives in a SubViewport; this script owns the HUD,
 ## the Landing kit, saving and stats. One finger drags the camera round the
@@ -26,7 +26,10 @@ const PowerBar = preload("res://scripts/games/mini_golf_3d/mini_golf_3d_power_ba
 const HomeKit = preload("res://scripts/games/mini_golf_3d/home_kit.gd")
 const SoundLib = preload("res://scripts/games/mini_golf_3d/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
-const LIB_SOUNDS := {"hit": "impact/wood_light", "pickup": "impact/tin_medium", "invalid": "ui/wrong"}
+#const LIB_SOUNDS := {"hit": "impact/wood_light", "pickup": "impact/tin_medium", "invalid": "ui/wrong"}
+# 2026-12-21: the ball's knocks (wall, mushroom bumper, moving piece) and a chime for a hole in one.
+const LIB_SOUNDS := {"hit": "impact/wood_light", "pickup": "impact/tin_medium", "invalid": "ui/wrong",
+	"wall": "impact/wood_medium", "bumper": "impact/soft_heavy", "mover": "impact/plank_medium", "ace": "reward/powerup"}
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/mini_golf_3d/mini_golf_3d_help.gd")
@@ -54,6 +57,8 @@ var hint_label: Label
 var hit_btn: Button
 var next_btn: Button
 var msg_tw: Tween
+var bottom: MarginContainer   # power meter + HIT; hidden while a hole's result shows
+var card: Control             # ScoreCard: the round so far, shown with each hole's result
 
 func _ready() -> void:
 	preload("res://scripts/games/mini_golf_3d/mini_golf_3d_i18n.gd").install(self)
@@ -88,12 +93,19 @@ func _build_ui() -> void:
 	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
 	var msaa_gpu := RenderingServer.get_video_adapter_name()
 	view.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
+	# 2026-12-21: on a weak built-in Intel chip (the owner's PC: UHD 600) the course ran at 7 fps in the
+	# PC window. There the 3D view is drawn at 60% size and smoothed (FXAA) instead of MSAA: 2-3x the speed.
+	if "Intel" in msaa_gpu and ("UHD" in msaa_gpu or "HD Graphics" in msaa_gpu):
+		view.msaa_3d = Viewport.MSAA_DISABLED
+		view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		view.scaling_3d_scale = 0.6
 	vc.add_child(view)
 	world = World.new()
 	view.add_child(world)
 	world.changed.connect(_update_hud)
 	world.holed.connect(_on_holed)
 	world.message.connect(_flash)
+	world.bump.connect(_on_bump)
 
 	# Touch layer: drag anywhere to turn the camera and the aim.
 	var touch := Control.new()
@@ -114,8 +126,12 @@ func _build_ui() -> void:
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(bar)
 	var pause_btn := Button.new()
-	pause_btn.text = "⏸"
+	#pause_btn.text = "⏸"
+	pause_btn.text = ""   # the ⏸ glyph is a boxed emoji on phones: two bars are drawn instead (_draw_pause)
+	pause_btn.draw.connect(_draw_pause.bind(pause_btn))
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	_bare(pause_btn, 38)   # STANDARDS §19f: a bare icon, no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	var mid := VBoxContainer.new()
@@ -132,7 +148,7 @@ func _build_ui() -> void:
 
 	# Bottom panel (owner 2026-12-13: "on the phone there's no way to adjust power and hit"):
 	# a big touch power meter with ◀ ▶ fine aim either side, and a full-width green HIT under it.
-	var bottom := MarginContainer.new()
+	bottom = MarginContainer.new()
 	bottom.add_theme_constant_override("margin_bottom", 28)
 	bottom.add_theme_constant_override("margin_left", 14)
 	bottom.add_theme_constant_override("margin_right", 14)
@@ -150,9 +166,12 @@ func _build_ui() -> void:
 	hint_label.text = tr("Drag the course to aim")
 	col.add_child(hint_label)
 	var panel := PanelContainer.new()
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.1, 0.06, 0.18, 0.55)
-	psb.set_corner_radius_all(28)
+	# STANDARDS §19f (2026-12-21): the dark panel and the ◀ ▶ boxes are gone; only the power
+	# meter and HIT keep a shape. Sizes and tap areas are unchanged.
+	#var psb := StyleBoxFlat.new()
+	#psb.bg_color = Color(0.1, 0.06, 0.18, 0.55)
+	#psb.set_corner_radius_all(28)
+	var psb := StyleBoxEmpty.new()
 	psb.set_content_margin_all(12)
 	panel.add_theme_stylebox_override("panel", psb)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP  # taps between the buttons don't turn the camera
@@ -170,6 +189,7 @@ func _build_ui() -> void:
 		tb.focus_mode = Control.FOCUS_NONE
 		tb.custom_minimum_size = Vector2(84, 96)
 		tb.add_theme_font_size_override("font_size", 34)
+		_bare(tb, 46)
 		tb.pressed.connect(_fine_turn.bind(d))
 		aim_btns.append(tb)
 	row.add_child(aim_btns[0])
@@ -187,20 +207,7 @@ func _build_ui() -> void:
 	hit_btn.set_meta("sfx", "hit")
 	hit_btn.custom_minimum_size = Vector2(0, 116)
 	hit_btn.add_theme_font_size_override("font_size", 52)
-	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = GO if st != "pressed" else GO.darkened(0.2)
-		if st == "disabled":
-			sb.bg_color = Color(0.35, 0.33, 0.42, 0.75)
-		sb.border_color = INK
-		sb.set_border_width_all(5)
-		sb.set_corner_radius_all(58)
-		sb.shadow_color = Color(GO, 0.45 if st != "disabled" else 0.0)
-		sb.shadow_size = 16
-		hit_btn.add_theme_stylebox_override(st, sb)
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		hit_btn.add_theme_color_override(k, INK)
-	hit_btn.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.55))
+	_go_look(hit_btn, 58)
 	hit_btn.pressed.connect(_on_hit)
 	inner.add_child(hit_btn)
 
@@ -212,18 +219,37 @@ func _build_ui() -> void:
 	msg_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	msg_label.offset_left = 24
 	msg_label.offset_right = -24
+	# sits in the upper part: clear of the ball, and of the score card and Next button below it
+	msg_label.offset_top = 96
+	msg_label.offset_bottom = -330
+
+	card = ScoreCard.new()
+	card.visible = false
+	add_child(card)
+	card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	card.offset_left = 16
+	card.offset_right = -16
+	card.offset_top = -318
+	card.offset_bottom = -178
 
 	next_btn = Button.new()
 	next_btn.custom_minimum_size = Vector2(360, 96)
 	next_btn.add_theme_font_size_override("font_size", 34)
 	next_btn.visible = false
+	next_btn.focus_mode = Control.FOCUS_NONE
+	_go_look(next_btn, 48)   # the same solid green as HIT (the theme's see-through button was lost on the grass)
 	next_btn.pressed.connect(_next_hole)
 	add_child(next_btn)
 	next_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	next_btn.offset_left = -180
 	next_btn.offset_right = 180
-	next_btn.offset_top = -260
-	next_btn.offset_bottom = -164
+	#next_btn.offset_top = -260
+	#next_btn.offset_bottom = -164
+	# it sat on top of the power meter; the meter and HIT now step aside for it (_on_holed)
+	next_btn.offset_top = -150
+	next_btn.offset_bottom = -54
+	resized.connect(_fit_wide)
+	_fit_wide()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -235,7 +261,7 @@ func _build_ui() -> void:
 		"landing": "carousel",
 		"landing_style": Carousel,
 		"records": true,
-		"pause": "carousel",
+		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, only RESUME keeps a box
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
@@ -250,7 +276,8 @@ func _build_ui() -> void:
 		"accent": PINK,
 		"subtitle": "Ramps, loops and a windmill tunnel, floating over the clouds.",
 		"logo": _draw_home_logo,
-		"modes": [{"text": "⛳  Play", "sub": "9 holes", "action": _new_game}],
+		#"modes": [{"text": "⛳  Play", "sub": "9 holes", "action": _new_game}],
+		"modes": [{"text": "⛳  Play", "sub": "New round", "action": _new_game}],   # no counts in taglines (STANDARDS §18)
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -264,6 +291,54 @@ func _build_ui() -> void:
 	if info:
 		add_child(info)
 	add_child(SettingsDrawer.new())
+
+## A wide window (the PC hub): the power meter and HIT keep a phone's width and sit bottom right.
+## (Stretched across the window they were one huge HIT bar; centred they covered the ball.)
+func _fit_wide() -> void:
+	if bottom == null:
+		return
+	var wide := size.x > size.y * 1.2
+	bottom.add_theme_constant_override("margin_left", int(maxf(14.0, size.x - 520.0)) if wide else 14)
+	bottom.add_theme_constant_override("margin_right", 24 if wide else 14)
+	card.offset_left = maxf(16.0, (size.x - 680.0) / 2.0)
+	card.offset_right = -card.offset_left
+
+## The solid green look of the two main buttons (HIT, Next hole).
+func _go_look(b: Button, radius: int) -> void:
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = GO if st != "pressed" else GO.darkened(0.2)
+		if st == "disabled":
+			sb.bg_color = Color(0.35, 0.33, 0.42, 0.75)
+		sb.border_color = INK
+		sb.set_border_width_all(5)
+		sb.set_corner_radius_all(radius)
+		sb.shadow_color = Color(GO, 0.45 if st != "disabled" else 0.0)
+		sb.shadow_size = 16
+		b.add_theme_stylebox_override(st, sb)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, INK)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.55))
+
+func _draw_pause(b: Button) -> void:
+	var c := b.size / 2.0
+	for sx in [-1.0, 1.0]:
+		var r := Rect2(c + Vector2(sx * 11.0 - 6.0, -17.0), Vector2(12.0, 34.0))
+		b.draw_rect(r.grow(4.0), INK)
+		b.draw_rect(r, Color("ffe14f") if b.is_hovered() else PINK)   # pink: white bars vanished on the pale sky
+
+## A button with no box: its glyph in white with an ink outline (STANDARDS §19f).
+func _bare(b: Button, font_size: int) -> void:
+	var none := StyleBoxEmpty.new()
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, none)
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_focus_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color("ffe14f"))
+	b.add_theme_color_override("font_pressed_color", PINK)
+	b.add_theme_color_override("font_outline_color", INK)
+	b.add_theme_constant_override("outline_size", 12)
 
 func _outlined(size: int) -> Label:
 	var l := Label.new()
@@ -294,6 +369,7 @@ func _new_game() -> void:
 	engine.reset()
 	started = true
 	round_recorded = false
+	_level_start()
 	_hide_overlays()
 	world.load_hole(0)
 
@@ -305,14 +381,21 @@ func _restart_hole() -> void:
 		round_recorded = false
 	started = true
 
+## A round over par is a "loss": it only counts towards the big win show with a level key (LESSONS 2026-12-17).
+func _level_start() -> void:
+	if info and info.has_method("level_start"):
+		info.level_start("round")
+
 func _hide_overlays() -> void:
 	next_btn.visible = false
 	msg_label.text = ""
+	card.visible = false
+	bottom.visible = true
 
 func _on_holed(strokes: int) -> void:
 	var par: int = Engine3.HOLES[engine.hole()].par
 	engine.record(strokes)
-	_sfx("pickup")
+	_sfx("ace" if strokes == 1 else "pickup")
 	if info:
 		if strokes == 1:
 			info.add("Holes in one")
@@ -322,6 +405,7 @@ func _on_holed(strokes: int) -> void:
 	if engine.done():
 		txt += "\n\n" + tr("Course done!") + "\n" + tr("%d strokes (par %d)") % [engine.total(), Engine3.course_par()]
 		next_btn.text = tr("Play again")
+		_sfx("win" if engine.total() <= Engine3.course_par() else "draw")
 		_record_round()
 		SaveUtil.delete(SAVE_PATH)
 	else:
@@ -330,6 +414,8 @@ func _on_holed(strokes: int) -> void:
 		msg_tw.kill()
 	msg_label.text = txt
 	next_btn.visible = true
+	bottom.visible = false
+	card.show_round(engine.scores, tr("Par"), tr("You"))
 	_update_hud()
 
 func _record_round() -> void:
@@ -365,6 +451,8 @@ func _update_hud() -> void:
 	var h: int = mini(engine.hole(), Engine3.HOLES.size() - 1)
 	if engine.done():
 		h = Engine3.HOLES.size() - 1
+	elif next_btn.visible:
+		h = maxi(engine.hole() - 1, 0)   # a hole's result is showing: still that hole (it read the next one's name and par)
 	var hd: Dictionary = Engine3.HOLES[h]
 	hole_label.text = tr("Hole %d/%d") % [h + 1, Engine3.HOLES.size()] + "  " + tr(hd.name)
 	var vs: int = engine.total() - engine.par_so_far()
@@ -398,6 +486,13 @@ func _on_power(v: float) -> void:
 	world.set_power(v)
 	_update_hud()
 
+## The ball knocked into something: quiet for a nudge, louder for a smack. The bumper's thud is
+## pitched up into a boing.
+func _on_bump(kind: String, strength: float) -> void:
+	if not LIB_SOUNDS.has(kind) or (home and home.is_home_visible()):
+		return
+	SoundLib.play(self, LIB_SOUNDS[kind], lerpf(-18.0, -4.0, strength), "game", 1.7 if kind == "bumper" else 1.0)
+
 func _on_hit() -> void:
 	if world.hit():
 		_sfx("hit")   # [Dec-2026 audit] the putter's click (recorded, as Mini Golf 2D); only when the putt goes
@@ -430,7 +525,8 @@ func _resume_text() -> String:
 
 ## PLAY's line with no save: the round it starts.
 func _play_text() -> String:
-	return tr("9 holes")
+	#return tr("9 holes")
+	return tr("New round")   # no counts in taglines (STANDARDS §18)
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -445,6 +541,7 @@ func _load_saved_game() -> void:
 		return
 	started = true
 	round_recorded = false
+	_level_start()
 	_hide_overlays()
 	world.load_hole(engine.hole())
 	if d.has("pos"):
@@ -487,3 +584,53 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 		return
 	if what == "play":
 		m.play(style, self, index, fade)
+
+## The round so far, drawn as bare text (no boxes): hole numbers, par, and the strokes taken
+## (green under par, white on par, pink over). Shown with each hole's result.
+class ScoreCard extends Control:
+	var scores: Array = []
+	var par_word := "Par"
+	var you_word := "You"
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func show_round(s: Array, par_w: String, you_w: String) -> void:
+		scores = s.duplicate()
+		par_word = par_w
+		you_word = you_w
+		visible = true
+		queue_redraw()
+
+	func _text(at: Vector2, txt: String, fs: int, col: Color, w: float) -> void:
+		var font := get_theme_default_font()
+		draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_CENTER, w, fs, 8, Color("2a1e3a"))
+		draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
+
+	func _draw() -> void:
+		var n: int = Engine3.HOLES.size()
+		var cw := minf(size.x / (n + 2.6), 58.0)
+		var fs := int(clampf(cw * 0.52, 14.0, 28.0))
+		var x0 := (size.x - cw * (n + 2.6)) / 2.0
+		var rh := size.y / 3.0
+		var dim := Color(1, 1, 1, 0.85)
+		_text(Vector2(x0, rh * 1.75), par_word, fs, dim, cw * 1.6)
+		_text(Vector2(x0, rh * 2.75), you_word, fs, Color.WHITE, cw * 1.6)
+		var tot := 0
+		var par_tot := 0
+		for k in n:
+			var x := x0 + cw * (1.6 + k)
+			var par: int = Engine3.HOLES[k].par
+			par_tot += par
+			_text(Vector2(x, rh * 0.75), str(k + 1), fs, Color("ffe14f"), cw)
+			_text(Vector2(x, rh * 1.75), str(par), fs, dim, cw)
+			if k < scores.size():
+				var sc := int(scores[k])
+				tot += sc
+				_text(Vector2(x, rh * 2.75), str(sc), fs, Color("7dff9a") if sc < par else (Color.WHITE if sc == par else Color("ff8fb0")), cw)
+			else:
+				_text(Vector2(x, rh * 2.75), "·", fs, dim, cw)
+		var xt := x0 + cw * (1.6 + n)
+		_text(Vector2(xt, rh * 0.75), "=", fs, Color("ffe14f"), cw)
+		_text(Vector2(xt, rh * 1.75), str(par_tot), fs, dim, cw)
+		_text(Vector2(xt, rh * 2.75), str(tot), fs, Color.WHITE, cw)

@@ -4,6 +4,8 @@ extends SceneTree
 ##   godot --path . --resolution 405x720 --script res://tools/shot_mini_golf_3d.gd -- <out_dir>
 ## Starts a round, shoots the play HUD, then presses the power bar and HIT with real
 ## input events (a mouse click, as a phone's emulated tap) and checks the ball was putted.
+## Add `tour` after <out_dir> to also shoot every hole from the tee and from the side, the
+## moonlight look, and a hole's result (score card + Next). Nothing is saved by the tour.
 
 var out := ""
 
@@ -79,5 +81,39 @@ func _run() -> void:
 	await _shot("03_rolling")
 	await _wait(4.0)
 	await _shot("04_rest")
+	if "tour" in OS.get_cmdline_user_args():
+		await _tour(game)
 	print("RESULT %s" % ("ok" if fails == 0 else "FAIL %d" % fails))
 	quit(fails)
+
+## Every hole from the tee and from the side, then the night look and a hole's result.
+func _tour(game: Node) -> void:
+	var n: int = game.Engine3.HOLES.size()
+	for i in n:
+		game.world.load_hole(i)
+		await _wait(0.8)
+		await _shot("hole_%d_tee" % (i + 1))
+		game.world.cam_pitch = 0.22
+		game.world.aim_yaw = PI + (1.1 if i % 2 == 0 else -1.1)
+		game.world._snap_camera()
+		await _wait(0.5)
+		await _shot("hole_%d_side" % (i + 1))
+		game.world.cam_pitch = 0.51
+	game._set_skin("voodoo")
+	game.world.load_hole(1)
+	await _wait(0.8)
+	await _shot("night_tee")
+	game._set_skin("classic")
+	game.world.load_hole(0)
+	game.engine.reset()
+	await _wait(0.5)
+	game.info = null   # the made-up putt below must not count in the real stats
+	game.world.strokes = 1
+	game.world._sink()
+	await _wait(1.2)
+	await _shot("result")
+	game.started = false   # the pause menu saves: nothing to save, the player's own round stays
+	game.home.pause()
+	await _wait(0.6)
+	await _shot("pause")
+	game.home.resume_play()

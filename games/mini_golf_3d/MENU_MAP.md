@@ -10,7 +10,7 @@ kit's usual rows (🏆 / 🏅 / 📊, ❓, ⚙, a subtitle line, a "Did you know
 
 | Old location | Action | New location |
 |---|---|---|
-| Landing ⛳ Play (9 holes) | New round | Landing PLAY (sub "9 holes") |
+| Landing ⛳ Play (9 holes) | New round | Landing PLAY (sub "New round"; was "9 holes" until 2026-12-21, STANDARDS §18) |
 | Landing Resume | Saved round | Landing PLAY reads RESUME (sub "Hole 4/9") |
 | Landing 🏆 / 🏅 / 📊 | Board, badges, stats | 🏆 RECORDS (kit tabs) |
 | Landing ❓ How to Play | Rules | Auto on first play; ⏸ Pause ❓; Records ❓ |
@@ -32,3 +32,7 @@ kit's usual rows (🏆 / 🏅 / 📊, ❓, ⚙, a subtitle line, a "Did you know
 ## Play screen (not a menu, changed the same day)
 Bottom panel: ◀ [POWER meter, touch/drag anywhere on it] ▶, then a full-width green HIT (reads "…" while the
 ball rolls). "Drag the course to aim" shows before the first putt of a round.
+
+## 2026-12-21: box budget (STANDARDS §19f)
+Landing: ← 🏆 ⚙ are bare glyphs, PLAY is the only box (1). Wide window (PC): island left, PLAY + icons right.
+Play: ⏸ is two drawn bars, ◀ ▶ bare, no panel; power meter + HIT keep a shape (2). A hole's result: score card as bare text, Next hole (1); the meter and HIT hide while it shows. Pause: `pause_plain` (0).
