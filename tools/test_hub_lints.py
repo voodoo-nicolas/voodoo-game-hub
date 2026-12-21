@@ -232,6 +232,13 @@ class DescriptionWordCounts(unittest.TestCase):
         self.assertEqual(L.word_count_in("Putt your way through nine holes."), "nine holes")
         self.assertEqual(L.word_count_in("Cientos de niveles te esperan."), "Cientos de niveles")
         self.assertEqual(L.word_count_in("Ocho mundos con viento."), "Ocho mundos")
+        # Difficulty counts pass (owner 2026-12-21); a count of content levels in another sentence does not.
+        for text in ("Play the computer at three levels, a friend on the same phone.",
+                     "Juega contra la máquina en tres niveles o contra un amigo.",
+                     "Three levels, from easy to hard.", "Tres niveles de dificultad."):
+            self.assertEqual(L.word_count_in(text), "", text)
+        self.assertEqual(L.word_count_in("Beat the computer. Fifty levels await."), "Fifty levels")
+        self.assertEqual(L.word_count_in("Play the computer at three levels across eight worlds."), "eight worlds")
         self.assertEqual(L.word_count_in("Dozens of hand-made puzzles."), "Dozens of hand-made puzzles")
 
     def test_plain_descriptions_pass(self):

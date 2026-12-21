@@ -406,10 +406,27 @@ DESC_FIELDS = ("desc", "desc_es", "tagline", "tagline_es", "subtitle", "subtitle
                "about", "about_es")
 
 
+# Owner 2026-12-21: "difficulty counts are fine, let them pass". A count of levels / tiers is a difficulty
+# count when its sentence talks about the computer player or about easy / hard.
+_DIFF_NOUN = re.compile(r"(?:levels?|niveles?|tiers?)$", re.I)
+_DIFF_HINT = re.compile(r"\b(?:difficult\w*|dificultad\w*|easy|hard|f[aá]cil|dif[ií]cil|computer|m[aá]quina|"
+                        r"computadora|ordenador|AI|IA)\b", re.I)
+
+
+def _is_difficulty(text: str, hit) -> bool:
+    if not _DIFF_NOUN.search(hit.group(0)):
+        return False
+    start = max(text.rfind(".", 0, hit.start()), text.rfind("!", 0, hit.start()), text.rfind("?", 0, hit.start())) + 1
+    ends = [i for i in (text.find(c, hit.end()) for c in ".!?") if i >= 0]
+    return bool(_DIFF_HINT.search(text[start:min(ends) if ends else len(text)]))
+
+
 def word_count_in(text: str) -> str:
     """The count phrase ("nine holes", "cientos de niveles") in a description, or ""."""
-    hit = DESC_WORD_COUNT_RE.search(text)
-    return hit.group(0) if hit else ""
+    for hit in DESC_WORD_COUNT_RE.finditer(text):
+        if not _is_difficulty(text, hit):
+            return hit.group(0)
+    return ""
 
 
 def lint_description_word_counts(m: dict) -> list[str]:

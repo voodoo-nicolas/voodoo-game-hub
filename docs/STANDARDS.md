@@ -451,7 +451,8 @@ Purpose: bring players back daily, without ads.
 - **18.4 Descriptions** (manifest `desc` / `desc_es`, any tagline or blurb): what the game is + what you do, in
   1-2 short sentences, **with no counts** of content (levels, stages, mazes, puzzles, missions, worlds, holes,
   chapters...), in digits or in words ("72 levels", "nine holes"). Example: "Fast-paced twin-stick shooter. Pilot a
-  ship and destroy your enemies!" How long one round is ("10 questions a round") may stay. `[lint E]` `[todo: desc]`
+  ship and destroy your enemies!" How long one round is ("10 questions a round") and the number of
+  difficulty levels ("play the computer at three levels"; owner 2026-12-21) may stay. `[lint E]` `[todo: desc]`
 - **18.5** Level games call `report_completion(done, total)` (the owner's 80% alert). Adventure and story games
   (Turned, Beached, The Runner, Stonewater, Voyage of Aeneas, Adventure modes) do not. `[review]`
 

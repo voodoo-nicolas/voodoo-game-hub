@@ -20,19 +20,10 @@
  ],
  "description_word_counts": [
   "city_defense",
-  "connect4",
   "crypt_crawler",
-  "hex",
-  "hover_duel",
-  "mancala",
   "minesweeper",
   "mini_golf",
   "moon_lander",
-  "paddle_ball",
-  "pool",
-  "reversi",
-  "sky_hop",
-  "tictactoe",
-  "word_chain"
+  "sky_hop"
  ]
 }
