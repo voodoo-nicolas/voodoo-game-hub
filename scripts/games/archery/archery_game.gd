@@ -67,6 +67,21 @@ const BOWS := [
 	{"name": "Champion's Bow", "icon": "👑", "sway": 0.7, "wind": 0.75, "need": ["Wins (Hard)", 1], "how": "Beat the computer on Hard."},
 ]
 const BOW_FILE := "user://archery_bow.json"
+## Painted bows (owner 2026-12-22: "the bow is kinda ugly"), made by tools/archery_bows.py: one per entry of
+## BOWS, then the Skull-mode bone bow. BOW_TIPS = where the string ties on (the upper end), picture pixels.
+const TEX_BOWS := [preload("res://games/archery/bows/oak.png"), preload("res://games/archery/bows/yew.png"),
+	preload("res://games/archery/bows/hunter.png"), preload("res://games/archery/bows/champion.png"),
+	preload("res://games/archery/bows/bone.png")]
+const TEX_ARROW := preload("res://games/archery/bows/arrow.png")
+const TEX_VANES := preload("res://games/archery/bows/vanes.png")
+const BOW_TIPS := [Vector2(178.9, 62.1), Vector2(165.5, 62.1), Vector2(164.5, 62.1), Vector2(164.0, 62.1), Vector2(160.7, 62.1)]
+const BOW_GRIP := Vector2(70, 500)
+const BOW_PX := 1000.0
+## The bow steps aside while the camera follows the arrow in (owner 2026-12-22): 0 = held up, 1 = off screen.
+var bow_out := 1.0
+var bow_view: Control
+var pause_btn: Button
+var shown_score := [0, 0]   # what the panel shows: the points count once the arrow has landed
 var bow := 0
 var game_mode := "duel"   # duel / bingo / rush (ArcheryEngine.mode)
 var show_time := SHOW_TIME
@@ -153,20 +168,23 @@ func _build_ui() -> void:
 	gui_input.connect(_on_input)
 	resized.connect(queue_redraw)
 
-	# Round glass pause button, 96 px (48 dp). (Was a 76 x 64 theme button.)
-	var pause_btn := Button.new()
-	pause_btn.text = "⏸"
+	# The bow and the aim hint, over the range and under every button.
+	bow_view = Control.new()
+	bow_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bow_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	bow_view.draw.connect(_draw_bow)
+	add_child(bow_view)
+	bow_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# Two bare bars, 96 px tap area (48 dp). (Was a round glass button: a box, STANDARDS §19f.)
+	pause_btn = Button.new()
+	pause_btn.name = "PauseButton"
 	pause_btn.focus_mode = Control.FOCUS_NONE
-	pause_btn.custom_minimum_size = Vector2(96, 96)
 	pause_btn.size = Vector2(96, 96)
 	pause_btn.position = Vector2(16, 18)
-	pause_btn.add_theme_font_size_override("font_size", 38)
 	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb: StyleBoxFlat = panel_box.duplicate()
-		sb.set_corner_radius_all(48)
-		if st == "pressed":
-			sb.bg_color = Color(GOLD_C, 0.35)
-		pause_btn.add_theme_stylebox_override(st, sb)
+		pause_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	pause_btn.draw.connect(_draw_pause)
 	pause_btn.pressed.connect(_on_pause)
 	add_child(pause_btn)
 
@@ -191,6 +209,9 @@ func _build_ui() -> void:
 	for b in [[tr("▶ Play Again"), _restart, HomeKit.GO], [tr("🏠 Home"), _go_home, HomeKit.BUTTON]]:
 		var btn: Button = HomeKit.neon_button(b[0], b[2], 28, 96)
 		btn.custom_minimum_size.x = 250
+		if b[2] == HomeKit.BUTTON:   # §19f: only Play Again keeps a box
+			HomeKit.bare_button(btn, HomeKit.BUTTON)
+			btn.add_theme_color_override("font_color", Color.WHITE)
 		btn.pressed.connect(b[1])
 		ev.add_child(btn)
 	add_child(end_card)
@@ -244,6 +265,7 @@ func _build_ui() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,   # §19f: only RESUME keeps a box
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
@@ -304,6 +326,9 @@ func _begin_match() -> void:
 	end_t = 0.0
 	last_shot = {}
 	prev_shot = {}
+	shown_score = engine.score.duplicate()
+	bow_out = 1.0
+	pause_btn.visible = true
 	_begin_turn()
 
 # ---------- save / resume (N5: leaving play saves; 2026-12-14) ----------
@@ -474,6 +499,7 @@ func _game_over() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	result_recorded = true
 	started = false
+	pause_btn.visible = false   # the result card has the ways on
 	state = "end"
 	end_t = 0.0
 	dragging = false
@@ -578,6 +604,13 @@ func _hit_fx() -> void:
 
 func _fx_step(delta: float) -> void:
 	fx_t += delta
+	# Loosed: the string snaps, then the bow drops away; back up once the camera is home again.
+	var away := state == "show" or state == "pass" or state == "end" or (state == "fly" and fly_t > 0.07)
+	bow_out = move_toward(bow_out, 1.0 if away else 0.0, delta / (0.3 if away else 0.35))
+	if bow_view:
+		bow_view.queue_redraw()
+	if state != "fly":
+		shown_score = engine.score.duplicate()
 	shake = maxf(0.0, shake - delta * 40.0)
 	if flash_t >= 0.0:
 		flash_t += delta
@@ -689,6 +722,7 @@ func _add_bow_options(body: VBoxContainer) -> void:
 		if i == bow:
 			txt = "✔ " + txt
 		var btn: Button = HomeKit.neon_button(txt, HomeKit.GO if i == bow else HomeKit.BUTTON, 24, 60)
+		HomeKit.bare_button(btn, HomeKit.GO if i == bow else HomeKit.BUTTON, i == bow)   # §19f
 		btn.disabled = not open
 		btn.pressed.connect(_pick_bow.bind(i))
 		btn.set_meta("bow", i)
@@ -715,6 +749,7 @@ func _pick_bow(i: int) -> void:
 		if is_instance_valid(btn):
 			var j: int = btn.get_meta("bow")
 			var b: Dictionary = BOWS[j]
+			HomeKit.bare_button(btn, HomeKit.GO if j == bow else HomeKit.BUTTON, j == bow)
 			btn.text = ("✔ " if j == bow else "") + "%s %s" % [b["icon"], tr(str(b["name"]))]
 
 ## After the match: the camera is already back out on the range; the title fades in, then the
@@ -794,21 +829,27 @@ func _horizon() -> float:
 func _tc() -> Vector2:
 	return _art_pt(BLANK_C)
 
-## Bow geometry (screen space): riser x, grip y.
-func _bow_x() -> float:
-	# (Was size.x * 0.9: on a wide PC window the bow sat on the edge, cut off and huge.)
-	return size.x * 0.5 + _bow_w() * 0.4
-
-## Width the bow is sized from: the screen width on a phone, a portrait-like slice on wide screens.
-func _bow_w() -> float:
+## The bow (screen space) is held low on the right, clear of the target, and points at the crosshair.
+func _bow_w() -> float:   # a portrait-like slice on wide screens
 	return minf(size.x, size.y * 0.75)
 
-func _grip_y() -> float:
-	return size.y * 0.56
+func _bow_h() -> float:
+	return minf(size.y * 0.56, _bow_w() * 1.02)
+
+func _bow_grip() -> Vector2:
+	return Vector2(size.x * 0.5 + _bow_w() * 0.31, size.y * 0.735)
+
+## Turn of the bow: 0 = the arrow points straight left.
+func _bow_turn() -> float:
+	var to := _to_screen(_tc() + aim * _target_r()) - _bow_grip()
+	return clampf(Vector2(-to.x, -to.y).angle(), 0.35, 1.1)
+
+func _bow_pull() -> float:   # design pixels of the bow picture
+	return 120.0 * smoothstep(0.0, 0.7, hold_t) if state == "draw" else (120.0 * smoothstep(0.9, 1.7, cpu_t) if state == "cpu" else 0.0)
 
 ## Where a released arrow starts: the tip of the nocked arrow.
 func _nock_tip() -> Vector2:
-	return Vector2(_bow_x() - _bow_w() * 0.1, _grip_y())
+	return _bow_grip() - Vector2(130, 0).rotated(0.75) * (_bow_h() / BOW_PX)
 
 func _fly_k() -> float:
 	return clampf(fly_t / FLY_TIME, 0.0, 1.0)
@@ -954,7 +995,6 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.85, 1.0, light_t * 1.6))
 	_draw_gold_burst()
 	_draw_score_pop()
-	_draw_bow()
 	if state != "end" and title_a < 0.35:
 		_draw_hud()  # waits for the title to fade off first
 	_draw_title()
@@ -1285,8 +1325,8 @@ func _draw_flying(col: Color) -> void:
 	back = back.normalized() if back.length() > 0.01 else Vector2(0.5, 1).normalized()
 	var r := _target_r()
 	var e := 1.0 - (1.0 - t) * (1.0 - t)
-	var ln := lerpf(size.y * 0.2, r * 0.45, e)
-	var wd := lerpf(16.0, r * 0.1, e)
+	var ln := lerpf(_bow_h() * 0.4, r * 0.45, e)   # leaves as big as the arrow on the string
+	var wd := lerpf(_bow_h() * 0.013, r * 0.1, e)
 	var tail := pos + back * ln
 	# Air trail: the path the arrow just flew, fading out behind the fletching.
 	var trail := PackedVector2Array()
@@ -1318,7 +1358,7 @@ func _draw_score_pop() -> void:
 	var txt := "+%d" % pts if pts > 0 else tr("Miss")
 	if game_mode == "bingo" and pts > 0:
 		txt = tr("%d ✔") % pts if int(last_shot.get("mark", -1)) >= 0 else str(pts)
-	var p := at + Vector2(-40, -60 - show_t * 40)
+	var p := at + (Vector2(-40, -60 - show_t * 40) if size.y >= size.x else Vector2(70, 10 - show_t * 40))   # wide: beside, clear of PERFECT!
 	draw_string_outline(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, 10, Color(0.1, 0.15, 0.25, a))
 	draw_string(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color(1, 1, 1, a))
 	# Gold streak call-outs (owner 2026-12-05): PERFECT! on a 10, a growing streak count.
@@ -1365,16 +1405,7 @@ func _draw_crosshair() -> void:
 		draw_arc(p, 11.0 * s, 0.0, TAU, 24, col, 2.5 * s)
 		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			draw_line(p + d * 6.0 * s, p + d * 20.0 * s, col, 3.0 * s)
-	if state == "idle":
-		var f := ThemeDB.fallback_font
-		# Light text with a dark edge, breathing gently (was dark green on the grass).
-		var ha := 0.7 + 0.3 * sin(fx_t * 2.4)
-		var hp := Vector2(0, size.y * 0.86)
-		draw_string_outline(f, hp, tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, 8, Color(0.02, 0.05, 0.03, 0.6 * ha))
-		draw_string(f, hp, tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(1, 0.97, 0.88, ha))
 
-## Recurve bow held on the right edge: outlined limbs with recurved tips, wooden riser with
-## a grip wrap, string pulled back while you hold, arrow nocked and resting on the riser.
 ## A picture whose outer 18% fades to clear on every side: the close-up melts into the range
 ## picture behind it (wide screens, where mirrored copies showed as a grid of targets).
 func _draw_feathered(tex: Texture2D, r: Rect2, col: Color) -> void:
@@ -1393,107 +1424,84 @@ func _draw_feathered(tex: Texture2D, r: Rect2, col: Color) -> void:
 			draw_primitive(pts, cols, uvs, tex)
 
 func _draw_bow() -> void:
-	if state == "pass" or state == "end":
-		return
-	var w := size.x
-	var h := size.y
-	var col: Color = P_COLORS[engine.turn]
-	if voodoo_on and cpu_level >= 0 and engine.turn == 1:
-		col = Color(0.85, 0.82, 0.7)  # the skeleton archer's bone bow
-	w = _bow_w()  # sized from a portrait-like slice on wide screens
-	var bx := _bow_x()
-	var gy := _grip_y()
-	var pull := minf(hold_t, 1.0) * w * 0.06 if state == "draw" else 0.0
-	var span := h * 0.46
-	# Slim recurve (owner 2026-12-02: the old fat coloured limbs were ugly): tapered dark-wood
-	# limbs with a light edge, a thin player-colour inlay, horn tips, a shaped riser.
-	var limb := PackedVector2Array()
-	var halfw := PackedFloat32Array()
-	for i in 25:
-		var t := lerpf(-1.0, 1.0, i / 24.0)
-		var at := absf(t)
-		var x := bx + w * 0.15 * pow(at, 1.8) - w * 0.045 * pow(maxf(0.0, at - 0.84) / 0.16, 1.5)
-		limb.append(Vector2(x, gy + t * span))
-		halfw.append(lerpf(11.0, 3.5, at))
-	var nock := Vector2(bx + w * 0.15 + pull, gy)
+	if started and bow_out < 1.0:
+		_draw_held_bow()
+	if state == "idle":
+		_draw_hint()
+
+func _draw_held_bow() -> void:
+	var i := bow if not _cpu_turn_of(_shooter()) else (4 if voodoo_on else 0)   # the skeleton archer's bone bow
+	var k := _bow_h() / BOW_PX
+	var o := bow_out * bow_out
+	var at := _bow_grip() + Vector2(0.55, 0.8) * _bow_h() * o
+	var turn := _bow_turn() + o * 0.5
+	var pull := _bow_pull()
+	var bend := 1.0 + pull * 0.0011   # the limbs give as the string comes back
+	var tip: Vector2 = (BOW_TIPS[i] - BOW_GRIP) * Vector2(bend, 2.0 - bend)
+	var rest := tip.x
 	if state == "fly" and not reduced:
-		nock.x += sin(fly_t * 80.0) * exp(-fly_t * 9.0) * w * 0.025  # the string snaps forward and buzzes
-	# String first (behind the limbs).
-	draw_polyline(PackedVector2Array([limb[0], nock, limb[24]]), Color(0.1, 0.08, 0.06, 0.5), 4.0)
-	draw_polyline(PackedVector2Array([limb[0], nock, limb[24]]), Color("efe8d8"), 2.0)
-	for half in [[0, 12], [12, 24]]:
-		var edge_l := PackedVector2Array()
-		var edge_r := PackedVector2Array()
-		for i in range(half[0], half[1] + 1):
-			var prev: Vector2 = limb[maxi(i - 1, 0)]
-			var nxt: Vector2 = limb[mini(i + 1, 24)]
-			var n := (nxt - prev).normalized().orthogonal()
-			edge_l.append(limb[i] + n * halfw[i])
-			edge_r.append(limb[i] - n * halfw[i])
-		edge_r.reverse()
-		var poly := edge_l + edge_r
-		draw_colored_polygon(poly, Color("2a170e"))
-		var core := PackedVector2Array()
-		for i in range(half[0], half[1] + 1):
-			core.append(limb[i] + Vector2(-halfw[i] * 0.35, 0))
-		draw_polyline(core, Color("7a4527"), 5.0)
-		draw_polyline(core, Color("b57a48"), 1.6)
-		var inlay := PackedVector2Array()
-		for i in range(half[0], half[1] + 1):
-			if absf(lerpf(-1.0, 1.0, i / 24.0)) < 0.55:
-				inlay.append(limb[i] + Vector2(halfw[i] * 0.3, 0))
-		if inlay.size() > 1:
-			draw_polyline(inlay, col, 2.5)
-	for tip_i in [0, 24]:
-		draw_circle(limb[tip_i], 5.0, Color("e9dcc0"))
-	# Riser + leather grip.
-	var rh := h * 0.12
-	var riser := PackedVector2Array([Vector2(bx - 7, gy - rh * 1.05), Vector2(bx + 9, gy - rh * 1.05),
-		Vector2(bx + 13, gy - rh * 0.4), Vector2(bx + 13, gy + rh * 0.4), Vector2(bx + 9, gy + rh * 1.05),
-		Vector2(bx - 7, gy + rh * 1.05), Vector2(bx - 15, gy + rh * 0.3), Vector2(bx - 15, gy - rh * 0.55)])
-	draw_colored_polygon(riser, Color("2a170e"))
-	draw_colored_polygon(PackedVector2Array([Vector2(bx - 4, gy - rh * 0.95), Vector2(bx + 7, gy - rh * 0.95),
-		Vector2(bx + 10, gy - rh * 0.4), Vector2(bx + 10, gy + rh * 0.4), Vector2(bx + 7, gy + rh * 0.95),
-		Vector2(bx - 4, gy + rh * 0.95), Vector2(bx - 11, gy + rh * 0.3), Vector2(bx - 11, gy - rh * 0.5)]), Color("6b3a20"))
-	draw_rect(Rect2(bx - 11, gy - rh * 0.3, 21, rh * 0.62), Color("1e1612"))
-	for i in 5:
-		var yy := gy - rh * 0.26 + i * rh * 0.135
-		draw_line(Vector2(bx - 11, yy), Vector2(bx + 10, yy + 4), Color("3a2c24"), 2.0)
-	draw_rect(Rect2(bx - 16, gy - rh * 0.52, 7, 8), Color("d8c9a0"))   # arrow rest
-	# Nocked arrow, side-on.
+		rest += sin(fly_t * 80.0) * exp(-fly_t * 9.0) * 26.0   # the string snaps forward and buzzes
+	var nock := Vector2(rest + pull, -8.0)
+	bow_view.draw_set_transform(at, turn, Vector2(k, k))
+	for half in [tip, Vector2(tip.x, -tip.y)]:
+		bow_view.draw_line(half, nock, Color(0.14, 0.07, 0.03), 7.0, true)
+		bow_view.draw_line(half, nock, Color("f6eed9"), 3.0, true)
+	bow_view.draw_set_transform(at, turn, Vector2(k * bend, k * (2.0 - bend)))
+	bow_view.draw_texture(TEX_BOWS[i], -BOW_GRIP)
+	bow_view.draw_set_transform(at, turn, Vector2(k, k))
 	if state == "idle" or state == "draw" or state == "cpu":
-		var tip := Vector2(bx - w * 0.1 + pull, gy - rh * 0.48)
-		var nk := Vector2(nock.x, gy - rh * 0.48)
-		draw_line(tip, nk, Color("2a170e"), 7.0)
-		draw_line(tip, nk, Color("a8693f"), 3.5)
-		draw_colored_polygon(PackedVector2Array([tip + Vector2(-20, 0), tip + Vector2(2, -7), tip + Vector2(2, 7)]), Color("cfd4da"))
-		draw_colored_polygon(PackedVector2Array([nk + Vector2(-38, -2), nk + Vector2(-8, -12), nk + Vector2(-2, -12), nk + Vector2(-8, -2)]), col)
-		draw_colored_polygon(PackedVector2Array([nk + Vector2(-38, 2), nk + Vector2(-8, 12), nk + Vector2(-2, 12), nk + Vector2(-8, 2)]), Color("f2efe6"))
+		var r := Rect2(nock - Vector2(410, 28), TEX_ARROW.get_size())   # the nock's groove sits on the string
+		bow_view.draw_texture_rect(TEX_VANES, r, false, P_COLORS[engine.turn].lightened(0.1))
+		bow_view.draw_texture_rect(TEX_ARROW, r, false)
+	bow_view.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## Whose bow is up: the one who just shot until the next turn begins.
+func _shooter() -> int:
+	return int(last_shot["player"]) if (state == "fly" or state == "show") and not last_shot.is_empty() else engine.turn
+
+## Light text with a dark edge, breathing gently. (It was drawn inside the camera: at 18 m it was cut off.)
+func _draw_hint() -> void:
+	var f := ThemeDB.fallback_font
+	var ha := 0.7 + 0.3 * sin(fx_t * 2.4)
+	var hp := Vector2(0, size.y * 0.95)
+	bow_view.draw_string_outline(f, hp, tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, 10, Color(0.02, 0.05, 0.03, 0.8 * ha))
+	bow_view.draw_string(f, hp, tr("Drag to aim, release to fire"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(1, 0.97, 0.88, ha))
+
+func _draw_pause() -> void:
+	var c := pause_btn.size / 2.0
+	for x in [-16.0, 6.0]:
+		pause_btn.draw_rect(Rect2(c + Vector2(x - 3, -23), Vector2(16, 46)), Color(0.02, 0.05, 0.1, 0.75))
+		pause_btn.draw_rect(Rect2(c + Vector2(x, -20), Vector2(10, 40)), GOLD_C if pause_btn.is_hovered() else Color.WHITE)
 
 func _draw_hud() -> void:
 	var f := ThemeDB.fallback_font
 	var w := size.x
 	var pw := minf(w * 0.56, 520.0)
 	var px := (w - pw) * 0.5
-	var sub := Color(0.9, 0.9, 1.0, 0.85) if voodoo_on else Color(0.1, 0.2, 0.3, 0.85)
 	if game_mode == "rush":
-		_draw_rush_hud(f, px, pw, sub)
+		_draw_rush_hud(f, px, pw)
 		_draw_wind_pill(f, true)
 		return
 	draw_style_box(panel_box, Rect2(px, 24, pw, 104))
 	# The shooter's half glows in their colour; a colour bar on each outer edge.
 	var gl := pw * 0.5
-	draw_texture_rect(Fx.glow(), Rect2(px + (0.0 if engine.turn == 0 else pw * 0.5) - gl * 0.1, 14, gl * 1.2, 124), false, Color(P_COLORS[engine.turn], 0.22))
+	draw_texture_rect(Fx.glow(), Rect2(px + (0.0 if _shooter() == 0 else pw * 0.5) - gl * 0.1, 14, gl * 1.2, 124), false, Color(P_COLORS[_shooter()], 0.22))
 	for side in 2:
 		draw_rect(Rect2(px + (8.0 if side == 0 else pw - 13.0), 40, 5, 72), Color(P_COLORS[side], 0.9))
 	var lvl: String = "Bingo" if game_mode == "bingo" else (LEVELS[cpu_level] if cpu_level >= 0 else "2P")
 	draw_string(f, Vector2(px, 52), tr(lvl).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, pw, 22, Color(GOLD_C, 0.9))
 	draw_string(font_big, Vector2(px, 108), "VS", HORIZONTAL_ALIGNMENT_CENTER, pw, 36, Color(1, 1, 1, 0.9))
 	draw_string(f, Vector2(px + 18, 62), _name_of(0), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, P_COLORS[0])
-	draw_string(f, Vector2(px + 18, 112), str(engine.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 50, P_COLORS[0])
+	draw_string(f, Vector2(px + 18, 112), str(shown_score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 50, P_COLORS[0])
 	draw_string(f, Vector2(px, 62), _name_of(1), HORIZONTAL_ALIGNMENT_RIGHT, pw - 18, 26, P_COLORS[1])
-	draw_string(f, Vector2(px, 112), str(engine.score[1]), HORIZONTAL_ALIGNMENT_RIGHT, pw - 18, 50, P_COLORS[1])
-	# Turn banner with arrows left.
+	draw_string(f, Vector2(px, 112), str(shown_score[1]), HORIZONTAL_ALIGNMENT_RIGHT, pw - 18, 50, P_COLORS[1])
+	if game_mode == "bingo":
+		_draw_bingo_cards(f)
+	# While the arrow flies and lands the engine already waits for the next shooter: nothing about the
+	# next turn shows until it begins (it said BOT'S TURN over your own shot).
+	if state == "fly" or state == "show":
+		return
+	# Whose turn, bare in their colour (§19f; was a framed banner), then the arrows left and the distance.
 	var turn_txt: String
 	if engine.sudden and not engine.over:
 		turn_txt = tr("SUDDEN DEATH")
@@ -1501,55 +1509,59 @@ func _draw_hud() -> void:
 		turn_txt = tr("BOT'S TURN")
 	else:
 		turn_txt = tr("YOUR TURN") if _name_of(engine.turn) == tr("YOU") else tr("%s'S TURN") % _name_of(engine.turn)
-	var banner: StyleBoxFlat = panel_box.duplicate()
-	banner.border_color = Color(P_COLORS[engine.turn], 0.9)
-	banner.set_corner_radius_all(35)
-	draw_style_box(banner, Rect2(px, 140, pw, 70))
-	draw_string_outline(f, Vector2(px, 190), turn_txt, HORIZONTAL_ALIGNMENT_CENTER, pw, 40, 6, Color(0, 0, 0, 0.5))
-	draw_string(f, Vector2(px, 190), turn_txt, HORIZONTAL_ALIGNMENT_CENTER, pw, 40, P_COLORS[engine.turn])
+	draw_string_outline(f, Vector2(px, 176), turn_txt, HORIZONTAL_ALIGNMENT_CENTER, pw, 40, 12, INK_C)
+	draw_string(f, Vector2(px, 176), turn_txt, HORIZONTAL_ALIGNMENT_CENTER, pw, 40, P_COLORS[engine.turn].lightened(0.25))
 	var per: int = ArcheryEngine.BINGO_ARROWS if game_mode == "bingo" else ArcheryEngine.ARROWS + engine.sudden_round
+	var dist_txt := tr("%d m") % engine.dist
 	if game_mode == "bingo":
-		draw_string(f, Vector2(px, 232), tr("Arrows left: %d / %d") % [engine.arrows_left(engine.turn), per] + "   📏 " + tr("%d m") % engine.dist,
-			HORIZONTAL_ALIGNMENT_CENTER, pw, 24, sub)
+		_hud_line(f, Vector2(px, 214), tr("Arrows left: %d / %d") % [engine.arrows_left(engine.turn), per] + "  ·  " + dist_txt, pw)
 	else:
 		# Duel: the shooter's quiver as arrow pips (spent ones dim), then the distance.
 		var left: int = engine.arrows_left(engine.turn)
-		var dist_txt := "📏 " + tr("%d m") % engine.dist
-		var dw := f.get_string_size(dist_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var dw := f.get_string_size(dist_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
 		var pip := 22.0
 		var x0 := w * 0.5 - (per * pip + 18.0 + dw) * 0.5
 		var lines := PackedVector2Array()
 		var dim := PackedVector2Array()
 		for i in per:
-			var on := i >= per - left
 			var x := x0 + i * pip + 8.0
-			var pts := PackedVector2Array([Vector2(x, 236), Vector2(x, 214), Vector2(x - 5, 222), Vector2(x, 214), Vector2(x + 5, 222), Vector2(x, 214)])
-			if on:
+			var pts := PackedVector2Array([Vector2(x, 217), Vector2(x, 194), Vector2(x - 5, 202), Vector2(x, 194), Vector2(x + 5, 202), Vector2(x, 194)])
+			if i >= per - left:
 				lines.append_array(pts)
 			else:
 				dim.append_array(pts)
 		if not lines.is_empty():
-			draw_multiline(lines, P_COLORS[engine.turn], 3.0)
+			draw_multiline(lines, INK_C, 8.0)
+			draw_multiline(lines, P_COLORS[engine.turn].lightened(0.25), 3.5)
 		if not dim.is_empty():
-			draw_multiline(dim, Color(sub, 0.3), 3.0)
-		draw_string_outline(f, Vector2(x0 + per * pip + 18.0, 234), dist_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 5, Color(0, 0, 0, 0.35) if not voodoo_on else Color(0, 0, 0, 0.6))
-		draw_string(f, Vector2(x0 + per * pip + 18.0, 234), dist_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, sub)
-	if game_mode == "bingo":
-		_draw_bingo_cards(f)
+			draw_multiline(dim, Color(INK_C, 0.35), 4.0)
+		_hud_line(f, Vector2(x0 + per * pip + 18.0, 215), dist_txt, dw + 4.0)
 	_draw_wind_pill(f, false)
 
+const INK_C := Color(0.03, 0.06, 0.12, 0.85)
+
+## White HUD text with a dark edge: reads on the sky in both looks.
+func _hud_line(f: Font, at: Vector2, txt: String, width: float) -> void:
+	draw_string_outline(f, at, txt, HORIZONTAL_ALIGNMENT_CENTER, width, 26, 9, INK_C)
+	draw_string(f, at, txt, HORIZONTAL_ALIGNMENT_CENTER, width, 26, Color.WHITE)
+
 ## Rush: points, the clock, the distance, the gold streak.
-func _draw_rush_hud(f: Font, px: float, pw: float, sub: Color) -> void:
+func _draw_rush_hud(f: Font, px: float, pw: float) -> void:
 	draw_style_box(panel_box, Rect2(px, 24, pw, 104))
 	var left := maxf(0.0, RUSH_TIME - engine.rush_time)
 	draw_string(f, Vector2(px + 18, 56), tr("RUSH"), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.8, 0.82, 0.88))
-	draw_string(f, Vector2(px + 18, 112), str(engine.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 54, P_COLORS[0])
+	draw_string(f, Vector2(px + 18, 112), str(shown_score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 54, P_COLORS[0])
 	var tc := Color("ff6a5c") if left < 10.0 else Color.WHITE
-	draw_string(f, Vector2(px, 100), "⏱ %d" % int(ceil(left)), HORIZONTAL_ALIGNMENT_RIGHT, pw - 18, 50, tc)
-	var line := "📏 " + tr("%d m") % engine.dist
+	draw_string(f, Vector2(px, 100), str(int(ceil(left))), HORIZONTAL_ALIGNMENT_RIGHT, pw - 18, 50, tc)
+	# A small stopwatch, drawn (§20.14).
+	var sc := Vector2(px + pw - 118, 82)
+	draw_arc(sc, 19, 0, TAU, 28, tc, 4.0, true)
+	draw_line(sc, sc + Vector2(0, -12).rotated(engine.rush_time * TAU / 10.0), tc, 4.0, true)
+	draw_line(sc + Vector2(-6, -27), sc + Vector2(6, -27), tc, 5.0)
+	var line := tr("%d m") % engine.dist
 	if int(engine.streak[0]) >= 2:
 		line += "   🔥 x%d" % int(engine.streak[0])
-	draw_string(f, Vector2(px, 160), line, HORIZONTAL_ALIGNMENT_CENTER, pw, 28, sub)
+	_hud_line(f, Vector2(px, 164), line, pw)
 
 ## Bingo: both cards, small, under the score panel (yours left, the bot's right).
 func _draw_bingo_cards(f: Font) -> void:
@@ -1557,7 +1569,8 @@ func _draw_bingo_cards(f: Font) -> void:
 	var y0 := 260.0
 	for p in 2:
 		var x0 := 20.0 if p == 0 else size.x - 20.0 - cs * 3.0
-		draw_string(f, Vector2(x0, y0 - 6), _name_of(p), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, P_COLORS[p])
+		draw_string_outline(f, Vector2(x0, y0 - 6), _name_of(p), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, INK_C)
+		draw_string(f, Vector2(x0, y0 - 6), _name_of(p), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, P_COLORS[p].lightened(0.25))
 		for i in 9:
 			var r := Rect2(x0 + (i % 3) * cs, y0 + (i / 3) * cs, cs - 3.0, cs - 3.0)
 			var on: bool = engine.marks[p][i]
@@ -1565,9 +1578,11 @@ func _draw_bingo_cards(f: Font) -> void:
 			draw_rect(r, (Color(1.0, 0.8, 0.25) if win else P_COLORS[p]) if on else Color(0.12, 0.15, 0.22, 0.85))
 			draw_string(f, r.position + Vector2(0, cs * 0.68), str(engine.cards[p][i]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(cs * 0.5), Color.WHITE)
 	if engine.turn == 0 and (state == "idle" or state == "draw"):
-		draw_string(f, Vector2(20, y0 + cs * 3.0 + 30), tr("You need: %d") % engine.bingo_want(0), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 0.9, 0.5))
+		draw_string_outline(f, Vector2(20, y0 + cs * 3.0 + 30), tr("You need: %d") % engine.bingo_want(0), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 9, INK_C)
+		draw_string(f, Vector2(20, y0 + cs * 3.0 + 30), tr("You need: %d") % engine.bingo_want(0), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 0.9, 0.5))
 
-## Wind pill above the board (Rush: below it, the bonus target swings above).
+## Wind above the board, bare (§19f; was a framed pill). Rush: below it (the bonus target swings above).
+## Wide windows: left of the board, clear of the turn line.
 func _draw_wind_pill(f: Font, below: bool) -> void:
 	if state == "fly" or state == "show":
 		return
@@ -1575,19 +1590,21 @@ func _draw_wind_pill(f: Font, below: bool) -> void:
 	var z: float = _cam()[0]
 	var rr := _target_r() * z
 	var wc := Vector2(w * 0.5, _tc().y + rr * 1.9 + 40.0) if below else Vector2(w * 0.5, _tc().y - rr * 1.18 - 60.0)
-	draw_style_box(panel_box, Rect2(wc.x - 110, wc.y - 34, 220, 68))
+	if not below and w > size.y:
+		wc = Vector2(w * 0.5 - rr * 1.3 - 130.0, _tc().y)
 	var dir := signf(engine.wind)
 	var strong := absf(engine.wind) / ArcheryEngine.WIND_MAX
 	for i in 3:
-		var ax := wc.x - 84 + i * 20.0
+		var ax := wc.x - 96 + i * 22.0
 		var on := strong > i * 0.33 + 0.05
-		var cc := Color("ff6a5c") if on else Color(1, 1, 1, 0.25)
-		if dir >= 0:
-			draw_polyline(PackedVector2Array([Vector2(ax, wc.y - 12), Vector2(ax + 12, wc.y), Vector2(ax, wc.y + 12)]), cc, 5.0)
-		else:
-			draw_polyline(PackedVector2Array([Vector2(ax + 12, wc.y - 12), Vector2(ax, wc.y), Vector2(ax + 12, wc.y + 12)]), cc, 5.0)
-	draw_string(f, Vector2(wc.x - 10, wc.y - 4), tr("Wind"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
-	draw_string(f, Vector2(wc.x - 10, wc.y + 26), "%.1f" % absf(engine.wind), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
+		var pts := PackedVector2Array([Vector2(ax, wc.y - 14), Vector2(ax + 13, wc.y), Vector2(ax, wc.y + 14)])
+		if dir < 0:
+			pts = PackedVector2Array([Vector2(ax + 13, wc.y - 14), Vector2(ax, wc.y), Vector2(ax + 13, wc.y + 14)])
+		draw_polyline(pts, INK_C if on else Color(INK_C, 0.35), 12.0, true)
+		draw_polyline(pts, Color("ff7a5c") if on else Color(1, 1, 1, 0.45), 5.5, true)
+	var txt := "%s %.1f" % [tr("Wind"), absf(engine.wind)]
+	draw_string_outline(f, Vector2(wc.x - 20, wc.y + 11), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, 10, INK_C)
+	draw_string(f, Vector2(wc.x - 20, wc.y + 11), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color.WHITE)
 
 func _draw_home_logo(c: Control) -> void:
 	_draw_title_in(c, Rect2(Vector2.ZERO, c.size), 1.0)
@@ -1605,17 +1622,19 @@ func _draw_title() -> void:
 	if title_a <= 0.0:
 		return
 	var top := size.y * 0.11
-	_draw_title_in(self, Rect2(Vector2(size.x * 0.05, top), Vector2(size.x * 0.9, size.y * 0.12)), title_a)
+	# Wide windows: the result word and the title keep clear of the card on the right.
+	var tw := size.x if size.y >= size.x or state != "end" else size.x - end_card.size.x - 56.0
+	_draw_title_in(self, Rect2(Vector2(tw * 0.05, top), Vector2(tw * 0.9, size.y * 0.12)), title_a)
 	if state == "end" and end_word != "" and end_t > 0.3:
 		var f := ThemeDB.fallback_font
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - (end_t - 0.3) * 4.0)
 		var fs := int(64 * pop)
 		var y := top + size.y * 0.12 + 80
-		var gr := size.x * 0.5
-		draw_texture_rect(Fx.glow(), Rect2(Vector2(size.x * 0.5 - gr, y - fs - gr * 0.2), Vector2(gr * 2.0, fs + gr * 0.5)), false, Color(1, 0.8, 0.35, 0.3 * title_a))
-		var ef: Font = font_big if font_big.get_string_size(end_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x < size.x * 0.94 else f
-		draw_string_outline(ef, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 14, Color(0.1, 0.15, 0.3, title_a))
-		draw_string(ef, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1.0, 0.83, 0.35, title_a))
+		var gr := tw * 0.5
+		draw_texture_rect(Fx.glow(), Rect2(Vector2(tw * 0.5 - gr, y - fs - gr * 0.2), Vector2(gr * 2.0, fs + gr * 0.5)), false, Color(1, 0.8, 0.35, 0.3 * title_a))
+		var ef: Font = font_big if font_big.get_string_size(end_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x < tw * 0.94 else f
+		draw_string_outline(ef, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, tw, fs, 14, Color(0.1, 0.15, 0.3, title_a))
+		draw_string(ef, Vector2(0, y), end_word, HORIZONTAL_ALIGNMENT_CENTER, tw, fs, Color(1.0, 0.83, 0.35, title_a))
 
 # ---------- pause ----------
 

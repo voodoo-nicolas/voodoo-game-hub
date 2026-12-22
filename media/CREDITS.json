@@ -7740,6 +7740,76 @@
    "processed_by": "re-encoded (Claude Code)"
   },
   {
+   "file": "games/archery/bows/oak.png",
+   "what": "Archery Master: Oak Longbow",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/yew.png",
+   "what": "Archery Master: Yew Recurve",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/hunter.png",
+   "what": "Archery Master: Hunter's Composite",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/champion.png",
+   "what": "Archery Master: Champion's Bow",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/bone.png",
+   "what": "Archery Master: Skull-mode bone bow",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/arrow.png",
+   "what": "Archery Master: arrow",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/vanes.png",
+   "what": "Archery Master: arrow feathers (tinted per player)",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
    "file": "games/sky_archers/landing_bg.jpg",
    "what": "Archery Clash 2D: Landing key art (title painted in)",
    "source": "owner picture D:/Dev/Minigame Art/3/drive-download-20261130T014148Z-1-001/Archery Clash/archery clash.jpg",

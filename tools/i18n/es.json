@@ -1,4 +1,6 @@
 {
+ "Doors2": null,
+ "level%d": null,
  "calm": "calma",
  "vs Computer: you're the cannon on the left. 2 Players: pass the phone each turn.": "vs Computadora: eres el cañón de la izquierda. 2 jugadores: pasen el teléfono en cada turno.",
  "⏸ pauses; PLAY on the game's start screen carries on the same battle.": "⏸ pausa; JUGAR en la pantalla de inicio del juego sigue la misma batalla.",
@@ -14980,8 +14982,8 @@
  "TIME!": "¡TIEMPO!",
  "The longer an arrow is in the air, the longer the wind has to push it: that is why distance makes wind matter more.": "Cuanto más tiempo vuela una flecha, más tiempo tiene el viento para empujarla: por eso la distancia hace que el viento importe más.",
  "The middle ring is worth 10, the outer ring 1. Miss the rings and you score 0.": "El anillo central vale 10 y el exterior 1. Si fallas los anillos, sumas 0.",
- "The shooting line moves back during a match: 18, 30, 50 and 70 metres (📏). The further the target, the more the wind pushes the arrow.": "La línea de tiro retrocede durante la partida: 18, 30, 50 y 70 metros (📏). Cuanto más lejos la diana, más empuja el viento la flecha.",
- "The wind pushes the arrow sideways: the pill shows its strength and direction. Aim into the wind to cancel it out.": "El viento empuja la flecha de lado: el indicador muestra su fuerza y dirección. Apunta contra el viento para compensarlo.",
+ "The shooting line moves back during a match: 18, 30, 50 and 70 metres. The further the target, the more the wind pushes the arrow.": "La línea de tiro retrocede durante la partida: 18, 30, 50 y 70 metros. Cuanto más lejos la diana, más empuja el viento la flecha.",
+ "The wind pushes the arrow sideways: the red marks by the target show its strength and direction. Aim into the wind to cancel it out.": "El viento empuja la flecha de lado: las marcas rojas junto a la diana muestran su fuerza y dirección. Apunta contra el viento para compensarlo.",
  "Three golds in a row": "Tres oros seguidos",
  "Win 10 games of Bingo": "Gana 10 partidas de Bingo",
  "Win 3 matches against the computer.": "Gana 3 partidas contra la computadora.",

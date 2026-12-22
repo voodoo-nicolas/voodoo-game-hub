@@ -66,7 +66,7 @@ class Menu extends Base:
 	func build_screens() -> void:
 		# Landing: the range in golden light, the owner's title, PLAY, MODES, 🏆 ⚙, footer.
 		var land := add_screen("landing", "landing", _hero("landing"))
-		corner(land, "←", kit._on_hub_pressed)
+		bare(corner(land, "←", kit._on_hub_pressed))
 		# The owner's title picture (the hero draws its glow and shine behind / over it).
 		var ta := TextureRect.new()
 		ta.name = "TitleArt"
@@ -83,17 +83,17 @@ class Menu extends Base:
 		kit.role(modes_btn, "primary")
 		modes_btn.pressed.connect(kit.go_screen.bind("modes"))
 		land.add_child(modes_btn)
-		var rec := icon("🏆", kit.show_records)
+		var rec := bare(icon("🏆", kit.show_records))
 		rec.name = "Records"
 		land.add_child(rec)
-		var opt := icon("⚙", kit._show_options)
+		var opt := bare(icon("⚙", kit._show_options))
 		opt.name = "Options"
 		land.add_child(opt)
 		# [Dec-2026 audit] the kit's floating footer (STANDARDS §19b, kit_rollout landing_footer) replaces the
 		# game's own pre-§19b one: _build_footer() is no longer called, `footer` stays null.
 		# MODES: four doors (2 x 2). VS BOT opens LEVEL; the others start at once.
 		var ms := add_screen("modes", "modes", _hero("modes"))
-		corner(ms, "←", kit.back_screen)
+		bare(corner(ms, "←", kit.back_screen))
 		title(ms, kit.tr("Modes").to_upper())
 		var r1 := door_row(ms)
 		var r2 := door_row(ms)
@@ -102,9 +102,10 @@ class Menu extends Base:
 		mode_doors["2p"] = door(r1, kit.tr("2 PLAYERS"), Art.new("two"), _start_key.bind("2p"))
 		mode_doors["bingo"] = door(r2, kit.tr("Bingo").to_upper(), Art.new("bingo"), _start_key.bind("bingo"))
 		mode_doors["rush"] = door(r2, kit.tr("Rush").to_upper(), Art.new("rush"), _start_key.bind("rush"))
+		(mode_doors["duel"] as Button).name = "VsBot"   # tools/box_steps.json opens LEVEL by this name
 		# LEVEL: how steady your hands are and how big your crosshair is (one decision; a door starts).
 		var ls := add_screen("level", "setup", _hero("level"))
-		corner(ls, "←", kit.back_screen)
+		bare(corner(ls, "←", kit.back_screen))
 		title(ls, kit.tr("Level").to_upper())
 		var row := door_row(ls)
 		for i in 3:
@@ -164,6 +165,29 @@ class Menu extends Base:
 		if ym.size() >= 2:
 			parts.append("%s %s" % [kit.tr(MONTHS[clampi(int(ym[1]) - 1, 0, 11)]), ym[0]])
 		return "  ·  ".join(parts)
+
+	## No frame in any state (§19f): same tap area, the glyph lights up under the finger.
+	func bare(b: Button) -> Button:
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.add_theme_font_size_override("font_size", 50)
+		b.add_theme_color_override("font_hover_color", ACCENT)
+		b.add_theme_color_override("font_pressed_color", ACCENT)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		b.add_theme_constant_override("outline_size", 12)
+		return b
+
+	## A door is its picture and its name (§19f); the way played last is underlined.
+	func mark(b: Button, on: bool) -> void:
+		var sb: StyleBox = StyleBoxEmpty.new()
+		if on:
+			sb = kit.underline_box(GO)
+			sb.border_width_bottom = 5
+			sb.expand_margin_left = -36.0
+			sb.expand_margin_right = -36.0
+			sb.expand_margin_bottom = -8.0
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, sb)
 
 	func _hero(id: String) -> Control:
 		var h := Art.new("hero_" + id)
@@ -243,6 +267,22 @@ class Menu extends Base:
 		fit(modes_btn, 30, lw - 48.0)
 		(land.get_node("Records") as Control).position = Vector2(cx + lw + gap, py + ph + 18.0)
 		(land.get_node("Options") as Control).position = Vector2(cx + lw + gap * 2.0 + 96.0, py + ph + 18.0)
+		# A wide window (PC, phone sideways): the buttons on the right, so the target stays in view.
+		if s.x > s.y * 1.2:
+			colw = minf(s.x * 0.34, 520.0)
+			cx = s.x * 0.96 - colw
+			py = s.y * 0.5
+			lw = colw - 96.0 * 2.0 - gap * 2.0
+			fit(play_btn, 40, colw - 60.0)   # first: a button is never narrower than its text
+			play_btn.size = Vector2(colw, ph)
+			play_btn.position = Vector2(cx, py)
+			modes_btn.size = Vector2(lw, 96)
+			modes_btn.position = Vector2(cx, py + ph + 18.0)
+			fit(modes_btn, 30, lw - 48.0)
+			(land.get_node("Records") as Control).position = Vector2(cx + lw + gap, py + ph + 18.0)
+			(land.get_node("Options") as Control).position = Vector2(cx + lw + gap * 2.0 + 96.0, py + ph + 18.0)
+			colw = minf(s.x - 48.0, 620.0)
+			cx = (s.x - colw) / 2.0
 		var fy := maxf(py + ph + 18.0 + 96.0 + 10.0, s.y - 56.0)
 		if footer != null:
 			footer.position = Vector2(24, fy)
@@ -283,7 +323,7 @@ class Menu extends Base:
 		var ts := TEX_TITLE.get_size()
 		var tw := minf(minf(s.x * 0.86, 660.0), s.y * 0.15 / (ts.y / ts.x))
 		var th := tw * ts.y / ts.x
-		return Rect2((s.x - tw) / 2.0, maxf(150.0, s.y * 0.1), tw, th)
+		return Rect2((s.x - tw) / 2.0, maxf(150.0, s.y * 0.1) if s.x <= s.y * 1.2 else s.y * 0.1, tw, th)
 
 
 ## Every menu picture, drawn in code over the owner's art: the three heroes (camera positions on
@@ -328,10 +368,11 @@ class Art extends Control:
 				_floor(s)
 			"hero_modes":
 				_range(s, 2.8, 0.1, Vector2(330, 420))   # the camera pans left onto the tree line and mountains
-				draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.04, 0.06, 0.3))
+				draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.04, 0.06, 0.45))
 				Fx.vignette_over(self, s, 0.85)
 			"hero_level":
 				_closeup(s)
+				draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.04, 0.06, 0.45))   # the doors have no frame now
 				Fx.vignette_over(self, s, 0.9)
 			"thread":
 				_thread(s)

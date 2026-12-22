@@ -170,7 +170,9 @@ is kept, unused. Matches save on leaving (`user://archery_save.json`, device onl
 shafts, birds, pollen / Skull fireflies, vignette; Reduce effects stills them). Hits: wood chips, shake, flash,
 quivering shaft, string snap; close-up is feathered on every screen (`MIRROR_COVER` off: mirrored copies showed
 as ghost boards). Music: library `calm`. Tests: `tools/test_archery.gd` (incl. save / resume), shots:
-`tools/shot_archery.gd`. Not phone-tested.
+`tools/shot_archery.gd`, `tools/shot_archery_sizes.gd` (every screen at the three §8.3 sizes in one run). Not phone-tested.
+Bow (2026-12-22): painted pictures `games/archery/bows/` from `tools/archery_bows.py` (new bow = one entry there + its printed tip
+in `BOW_TIPS`), drawn on `bow_view`; it aims at the crosshair and leaves the screen (`bow_out`) while the camera is zoomed in.
 
 ## Dice kit (`tools/templates/dice_kit.gd`, Dec-2026 audit)
 - One die for every dice game: shadow, thick lower edge, sheen, round pips (one cached disc texture, no `draw_circle`), a gold ring when held or picked, a short tumble (`t` 1..0; face flickers, die hops and turns). "Reduce effects" keeps only the face flicker.
