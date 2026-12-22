@@ -7740,6 +7740,138 @@
    "processed_by": "re-encoded (Claude Code)"
   },
   {
+   "file": "games/sky_archers/art/armor.webp",
+   "what": "Archery Clash 2D: armor in six looks",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/icons.webp",
+   "what": "Archery Clash 2D: button pictures",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_ember_big.webp",
+   "what": "Archery Clash 2D: floating island ember, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_ember_small.webp",
+   "what": "Archery Clash 2D: floating island ember, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_frost_big.webp",
+   "what": "Archery Clash 2D: floating island frost, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_frost_small.webp",
+   "what": "Archery Clash 2D: floating island frost, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_meadow_big.webp",
+   "what": "Archery Clash 2D: floating island meadow, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_meadow_small.webp",
+   "what": "Archery Clash 2D: floating island meadow, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_skull_big.webp",
+   "what": "Archery Clash 2D: floating island skull, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_skull_small.webp",
+   "what": "Archery Clash 2D: floating island skull, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_sunset_big.webp",
+   "what": "Archery Clash 2D: floating island sunset, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_sunset_small.webp",
+   "what": "Archery Clash 2D: floating island sunset, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/archery/bows/oak.png",
    "what": "Archery Master: Oak Longbow",
    "source": "painted by code: tools/archery_bows.py",

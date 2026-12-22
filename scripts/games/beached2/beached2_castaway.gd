@@ -24,9 +24,10 @@ const TOON_OF := {"Idle_Loop": "Idle", "Walk_Loop": "Walk", "Jog_Fwd_Loop": "Run
 	"Hit_Head": "RecieveHit", "Idle_FoldArms_Loop": "Defeat", "PickUp_Table": "PickUp", "Push_Loop": "Punch",
 	"Farm_PlantSeed": "PickUp", "Farm_Harvest": "PickUp", "Farm_Watering": "PickUp", "Sword_Attack": "SwordSlash",
 	"Idle_Torch_Loop": "Idle", "Interact": "PickUp", "OverhandThrow": "Punch", "Dance_Loop": "Victory",
-	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle", "Craft_Hands": "PickUp", "Tread_Water": "Idle"}
+	"Swim_Fwd_Loop": "Idle", "Idle_Talking_Loop": "Idle", "Craft_Hands": "PickUp", "Tread_Water": "Idle",
+	"Pick_Low": "PickUp", "Kneel_Work": "PickUp", "Squat": "SitDown"}
 ## Game clip names that only the Mixamo castaway has: what the realistic bodies (ual.res) play instead.
-const UAL_OF := {"Crouch_Hold": "Crouch_Idle_Loop", "Craft_Hands": "Fixing_Kneeling", "Exercise": "Idle_Loop", "Tread_Water": "Swim_Fwd_Loop",
+const UAL_OF := {"Pick_Low": "PickUp_Table", "Crouch_Hold": "Crouch_Idle_Loop", "Craft_Hands": "Fixing_Kneeling", "Exercise": "Idle_Loop", "Tread_Water": "Swim_Fwd_Loop",
 	"Sneak": "Walk_Loop", "Squat": "Crouch_Idle_Loop", "Fish_Cast": "OverhandThrow", "Fish_Wait": "Idle_Rail_Loop",
 	"Fish_Bite": "Idle_Rail_Call", "Fish_Reel": "Push_Loop", "Fish_Catch": "Yes", "Fish_Miss": "Idle_No_Loop",
 	"Look_Out": "Idle_Rail_Loop", "Kneel_Work": "Fixing_Kneeling", "Haul_Walk": "Walk_Carry_Loop", "Open_Box": "Chest_Open", "Nod": "Yes",
@@ -56,7 +57,11 @@ const MIX_OF := {"Idle_Loop": ["Idle", "Breathing_Idle", "Idle", "Breathing_Idle
 	"Exercise": ["Start_Plank", "Jumping"],
 	# making things with her hands (owner 2026-12-15: "making a spark kit, she just kneels"): rubbing, working a lid,
 	# turning it over in her hands; never the kneel-and-pull clips
-	"Craft_Hands": ["Opening_A_Lid", "Pick_Fruit", "Opening_A_Lid", "Thinking"],
+	# "Craft_Hands": ["Opening_A_Lid", "Pick_Fruit", "Opening_A_Lid", "Thinking"],
+	# 2026-12-22: "Thinking" (a hand on the chin) out: she stood there doing nothing while "making" a thing
+	"Craft_Hands": ["Opening_A_Lid", "Pick_Fruit", "Opening_A_Lid", "U_Interact"],
+	# 2026-12-22: picking up from the sand bends down (stones were "picked" overhead with the fruit clip)
+	"Pick_Low": ["Picking_Up", "U_PickUp_Table", "Picking_Up"],
 	"Jump": ["Jumping"],      # A jump, B crouch (owner 2026-12-15)
 	# a real crouch, low on her feet (owner 2026-12-16: "make the crouch a real crouch, not a kneel"): Quaternius'
 	# crouch clips moved onto her skeleton by tools/beached2_retarget.gd (U_ = from the Universal Animation Library)
@@ -127,6 +132,7 @@ const JOB_ANIM := {"gather": "PickUp_Table", "haul": "PickUp_Table", "open_crate
 	"fiddle_junk": "Interact", "sandcastle": "Kneel_Work", "crab_race": "Squat", "chat": "Idle_Talking_Loop",
 	"coconut_friend": "Idle_Talking_Loop", "stargaze": "@lie", "sunset": "Crouch_Idle_Loop", "drum": "Kneel_Work",
 	"split_kindling": "TreeChopping_Loop", "water": "Farm_Watering", "craft": "Craft_Hands",
+	"build": "Kneel_Work", "cook": "Squat", "cut_bamboo": "Sword_Attack", "pick_low": "Pick_Low",      # game._job_look (2026-12-22)
 	"egg_freak": "Freak", "egg_hair": "Hair", "egg_soothe": "Crouch_Idle_Loop", "egg_drink": "Consume", "egg_cry": "Cry",
 	"egg_beber": "Consume", "egg_llorar": "Cry", "egg_scream": "Scream", "egg_pose": "Pose", "egg_sunbathe": "@lie",
 	"egg_phone": "Phone", "egg_bailar": "Dance_Loop", "egg_gritar": "Scream"}

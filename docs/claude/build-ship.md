@@ -28,6 +28,7 @@
 - Now every checkout's `.godot/imported` is a directory junction to ONE folder beside the checkouts: `C:/Users/nick_/code/.godot-shared/imported`. `hub.py` links a worktree automatically on its first Godot run (`run_godot` -> `ensure_cache`). **Never delete `.godot-shared`.**
 - One Godot run at a time: `run_godot` holds `.godot-shared/godot.lock` (the OS frees it if the process dies); a second run prints "waiting" and waits. Godot started by hand (editor, raw `godot --import`) does NOT take the lock: prefer `hub.py`.
 - `--import` has no time limit any more (cut short, its work was lost).
+- Private files (2026-12-22): files a game needs that may not go in the repo (`PRIVATE_FILES` in `hub.py`; today Beached 2's `games/beached2/models/mix/mixamo.res`, Adobe clips) are kept once in `.godot-shared/private/` and copied into every checkout before a Godot run (`sync_private`, newer wins). `export` / `pc` / `web` stop with an error when one is missing: a pack built without it showed the cartoon castaway instead of the owner's model.
 - `python tools/hub.py cache` = status (shared folder, this checkout linked or not, lock). `hub.py cache link [paths]` links checkouts that already have their own folder (kept as `imported.old`, never deleted). `hub.py --fresh <cmd>` (or `HUB_FRESH_CACHE=1`) uses a private cache, for a branch whose import settings differ.
 - Two branches with different versions of the same asset overwrite each other's cached copy (keyed by path): each re-imports that one file, seconds, not an hour.
 

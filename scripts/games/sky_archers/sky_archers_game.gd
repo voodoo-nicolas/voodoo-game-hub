@@ -11,6 +11,10 @@ extends Control
 ## behind the play layer, neon archers with halos, breathing / recoil / tip-over death, arrow trails and
 ## embers, impact sparks, coins flying to the counter, screen shake, a framed HUD with a lagging health
 ## bar, styled arrow / shop buttons with press feedback, animated wave banner. Gameplay untouched.
+## Owner round 2026-12-22 (Dec-2026 audit + his list: armour, levels, lasting gear, spacing, pace, islands):
+## campaign with a level map and stars + Survival, Armory (sky_archers_progress.gd), armour that cracks and
+## falls off, painted islands per region (tools/sky_archers_art.py), a stop between waves to read and buy,
+## box-free HUD (sky_archers_pic.gd). Archer drawing moved to sky_archers_figure.gd.
 ## Save / resume 2026-12-13: the run's numbers survive leaving (engine.to_dict); see _save_game.
 
 const SkyEngine = preload("res://scripts/games/sky_archers/sky_archers_engine.gd")
@@ -28,7 +32,28 @@ const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://sky_archers_run.json"
 
 const LEVELS := ["Easy", "Normal", "Hard"]
-const KIND_ICON := ["➳", "🔥", "❄", "💥"]
+const Figure = preload("res://scripts/games/sky_archers/sky_archers_figure.gd")
+const Pic = preload("res://scripts/games/sky_archers/sky_archers_pic.gd")
+const Progress = preload("res://scripts/games/sky_archers/sky_archers_progress.gd")
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
+const PREFS_PATH := "user://sky_archers_prefs.json"   # button opacity (this device only)
+const ITEMS := ["shield", "triple", "repair"]
+const ITEM_NAME := {"shield": "Shield", "triple": "Triple", "repair": "Repair"}
+const REGIONS := ["meadow", "sunset", "frost", "ember"]
+const REGION_NAME := ["Meadow Isles", "Sunset Cliffs", "Frost Peaks", "Ember Keep"]
+## sky per region: top, bottom, glow, clouds (Classic look; Skull mode keeps its own night)
+const SKIES := [
+	[Color("071233"), Color("1a4a96"), Color(1.0, 0.55, 0.25, 0.22), Color(0.45, 0.6, 0.9)],
+	[Color("1c1244"), Color("b8505a"), Color(1.0, 0.65, 0.3, 0.55), Color(1.0, 0.62, 0.5)],
+	[Color("08203c"), Color("3f86ae"), Color(0.6, 0.95, 1.0, 0.3), Color(0.8, 0.95, 1.0)],
+	[Color("100610"), Color("5c1a18"), Color(1.0, 0.35, 0.1, 0.5), Color(0.5, 0.25, 0.25)]]
+## enemy archers: colour, armour looks (Skull mode: bone with the same armour)
+const FOES := {
+	"s": {"col": Color("22ee77"), "tiers": {}},
+	"g": {"col": Color("ff4438"), "tiers": {"helmet": 2}},
+	"h": {"col": Color("b070ff"), "tiers": {"helmet": 3, "chest": 2}},
+	"c": {"col": Color("ff4438"), "tiers": {"helmet": 5, "chest": 5}}}
+const KIND_PIC := ["arrow", "fire", "ice", "blast"]
 const KIND_NAME := ["Arrow", "Fire", "Ice", "Blast"]
 const KIND_COL := [Color("f2d08a"), Color("ff7a2a"), Color("9fe8ff"), Color("ff4a6a")]
 const ORANGE := Color("ff8a1e")
@@ -50,13 +75,25 @@ var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
 var started := false
-var level := 1
+var level := 1            # difficulty: 0 Easy, 1 Normal, 2 Hard
+var stage := 0            # campaign level being played, 0 = Survival
+var progress = Progress.new()
+var cloud: Node = null
+var run_open := false     # this run's coins are not in the purse yet
+var debris: Array = []    # armour that came off: {piece, tier, p, v, a, va, t} (world units)
+var item_buttons := {}    # the same three supplies, big, in the stop between waves
+var next_btn: Button
+var toast_text := ""
+var toast_t := 0.0
+var btn_opacity := 100    # STANDARDS §19a.4
+var result_card: ColorRect
+var region_now := -1
+var isl_big: Texture2D
+var isl_small: Texture2D
 var kind := 0
 var dragging := false
 var drag_from := Vector2.ZERO   # screen
 var drag_to := Vector2.ZERO
-var end_dialog: Control
-var win_dialog: Control   # wave WIN_WAVE cleared: keep going or stop
 var result_sent := false  # the run's win/loss went to GameInfo (a won run that goes on is not also a loss)
 var wave_banner_t := 0.0  # "WAVE n CLEARED" banner
 var kind_buttons: Array = []
@@ -89,8 +126,6 @@ var wave_intro_t := 0.0   # that banner's time left
 var pip_bump := 0.0       # the objective pip that just filled pops
 var _hud_sb: StyleBoxFlat
 var _bar_sb: StyleBoxFlat
-static var _disc: Texture2D = null
-static var _glow: Texture2D = null
 
 func _ready() -> void:
 	preload("res://scripts/games/sky_archers/sky_archers_i18n.gd").install(self)
@@ -99,7 +134,15 @@ func _ready() -> void:
 	voodoo_on = Voodoo != null and Voodoo.is_on()
 	engine.rng.randomize()
 	reduced = Fx.reduced()
+	var pf = SaveUtil.read(PREFS_PATH)
+	if pf is Dictionary:
+		btn_opacity = clampi(int(pf.get("opacity", 100)), 0, 100)
+	level = int(progress.data.diff)
 	_build_ui()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("sky_archers", Progress.PATH, Progress.score, _on_cloud_progress, Progress.merge)
+		add_child(cloud)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -110,62 +153,60 @@ func _build_ui() -> void:
 	_build_backdrop()
 
 	pause_btn = Button.new()
-	pause_btn.text = "⏸"
-	pause_btn.custom_minimum_size = Vector2(76, 64)
-	pause_btn.position = Vector2(16, 20)
+	pause_btn.name = "Pause"
+	pause_btn.custom_minimum_size = Vector2(76, 76)
+	pause_btn.position = Vector2(12, 14)
 	pause_btn.focus_mode = Control.FOCUS_NONE
 	pause_btn.pressed.connect(_on_pause)
-	_style_button(pause_btn, Color("3d8bff"), false)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:   # no box (§19f); the two bars are drawn (§20.14)
+		pause_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	pause_btn.draw.connect(_draw_pause_icon)
 	add_child(pause_btn)
 
-	# Arrow bar along the bottom.
+	# Arrow row along the bottom, supplies down the left side: pictures with a name, no boxes (§19f).
 	bar_box = HBoxContainer.new()
-	bar_box.add_theme_constant_override("separation", 10)
+	bar_box.add_theme_constant_override("separation", 22)
 	bar_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar_box)
 	for i in SkyEngine.KINDS.size():
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(150, 76)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 24)
+		var b := Pic.new(KIND_PIC[i], tr(KIND_NAME[i]), KIND_COL[i])
+		b.custom_minimum_size = Vector2(120, 88)
 		b.pressed.connect(_pick_kind.bind(i))
-		b.button_down.connect(_press_fx.bind(b))
 		bar_box.add_child(b)
 		kind_buttons.append(b)
-
-	# Shop down the left side.
 	shop_box = VBoxContainer.new()
-	shop_box.add_theme_constant_override("separation", 10)
+	shop_box.add_theme_constant_override("separation", 0)
+	shop_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shop_box)
-	for item in ["shield", "triple", "helmet"]:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(150, 84)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 22)
-		b.pressed.connect(_buy.bind(item))
-		b.button_down.connect(_press_fx.bind(b))
-		_style_button(b, GOLD, false)
+	for item in ITEMS:
+		var b := Pic.new(item, tr(ITEM_NAME[item]), GOLD)
+		b.custom_minimum_size = Vector2(104, 88)
+		b.pressed.connect(_buy.bind(item, b))
 		shop_box.add_child(b)
 		shop_buttons[item] = b
-
-	end_dialog = UI.build_dialog(tr("YOU FELL"), [
-		{"text": tr("Play Again"), "action": _restart},
-		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
-	], true)
-	add_child(end_dialog)
-	win_dialog = UI.build_dialog(tr("SKY HELD!"), [
-		{"text": tr("Keep going (endless)"), "action": _keep_going},
-		{"text": tr("Play Again"), "action": _restart},
-		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
-	], true)
-	add_child(win_dialog)
+		var big := Pic.new(item, tr(ITEM_NAME[item]), GOLD)
+		big.name = "Big" + item.capitalize()
+		big.pressed.connect(_buy.bind(item, big))
+		add_child(big)
+		item_buttons[item] = big
+	next_btn = Button.new()
+	next_btn.name = "NextWave"
+	next_btn.text = tr("NEXT WAVE")
+	next_btn.focus_mode = Control.FOCUS_NONE
+	next_btn.add_theme_font_size_override("font_size", 34)
+	next_btn.pressed.connect(_next_wave)
+	_style_go(next_btn)
+	add_child(next_btn)
+	_show_supply(false)
+	_music()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
-	var modes: Array = []
-	for i in LEVELS.size():
-		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "row": "cpu", "key": ["easy", "normal", "hard"][i],
-			"color": [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], "action": _new_game.bind(i)})
+	# Until 2026-12-22 the modes were Easy / Normal / Hard (Survival only); the difficulty now sits on the level map.
+	var modes: Array = [
+		{"text": "🗺 Levels", "row": "cpu", "key": "levels", "color": HomeKit.LIME, "action": _start_stage},
+		{"text": "♾ Survival", "row": "cpu", "key": "survival", "color": HomeKit.CYAN, "action": _start_survival}]
 	home = HomeKit.new({
 		# Carousel standard since 2026-12-13 (sky_archers_carousel.gd; owner: "sleek, lean, easy to understand").
 		# Was the owner's key art with a compact kit menu beside it (2026-12-02):
@@ -175,6 +216,7 @@ func _build_ui() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,   # §19f: only RESUME keeps a box
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
@@ -182,8 +224,9 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": ORANGE,
-		"solo_heading": "Survival",
-		"subtitle": "Clear 10 waves of enemy archers. They shoot back in real time.",
+		"solo_heading": "Levels",
+		"subtitle": "Shoot the enemy archers off their islands. They shoot back in real time.",
+		"options": _add_controls_options,
 		# "logo": _draw_home_logo,  (off: the art carries the title)
 		"modes": modes,
 		"save_path": SAVE_PATH,
@@ -192,7 +235,7 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"helps": [{"text": "❤ Heal", "how": "Restores half of your health.", "action": _help_heal}],
 		"board": "Best kills",
-		"board_note": "Most archers defeated in one run, at any level.",
+		"board_note": "Most archers defeated in one Survival run, at any difficulty.",
 	})
 	add_child(home)
 	if info:
@@ -200,6 +243,8 @@ func _build_ui() -> void:
 	var drawer := SettingsDrawer.new()
 	drawer.set("default_frac", 0.05)
 	add_child(drawer)
+	_set_region(0)
+	_apply_opacity()
 	_layout()
 	_refresh_buttons()
 
@@ -237,23 +282,34 @@ func _apply_sky() -> void:
 		sky_mat.set_shader_parameter("cloud_col", Color(0.35, 0.12, 0.3, 1.0))
 		sky_mat.set_shader_parameter("moon", 1.0)
 	else:
-		sky_mat.set_shader_parameter("top_col", Color("071233"))
-		sky_mat.set_shader_parameter("bot_col", Color("1a4a96"))
-		sky_mat.set_shader_parameter("glow_col", Color(1.0, 0.55, 0.25, 0.22))
-		sky_mat.set_shader_parameter("cloud_col", Color(0.45, 0.6, 0.9, 1.0))
+		var c: Array = SKIES[maxi(0, region_now)]
+		sky_mat.set_shader_parameter("top_col", c[0])
+		sky_mat.set_shader_parameter("bot_col", c[1])
+		sky_mat.set_shader_parameter("glow_col", c[2])
+		sky_mat.set_shader_parameter("cloud_col", c[3])
 		sky_mat.set_shader_parameter("moon", 0.0)
 	sky_mat.set_shader_parameter("motion", 0.0 if reduced else 1.0)
+	var nm: String = "skull" if voodoo_on else REGIONS[maxi(0, region_now)]
+	isl_big = Figure.isle(nm, true)
+	isl_small = Figure.isle(nm, false)
 	for l in far_layers:
 		l.queue_redraw()
 	for n in island_nodes:
 		n.queue_redraw()
 
+## The look of the place: one region per five levels (Survival travels through them).
+func _set_region(i: int) -> void:
+	i = clampi(i, 0, REGIONS.size() - 1)
+	if i != region_now:
+		region_now = i
+		_apply_sky()
+
 func _layout() -> void:
 	if bar_box == null:
 		return
-	bar_box.position = Vector2(0, size.y - BAR_H + 10)
-	bar_box.size = Vector2(size.x, 76)
-	shop_box.position = Vector2(12, TOP_H + 16)
+	bar_box.position = Vector2(0, size.y - BAR_H)
+	bar_box.size = Vector2(size.x, 88)
+	shop_box.position = Vector2(8, TOP_H + 4)
 	sky.position = Vector2.ZERO
 	sky.size = size
 	sky_mat.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
@@ -261,43 +317,131 @@ func _layout() -> void:
 		l.size = size + Vector2(120, 0)
 		l.queue_redraw()
 	_place_islands()
+	# the stop between waves: three big supplies in a row, NEXT WAVE under them
+	var u := clampf(minf(size.y / 720.0, size.x / 900.0), 0.55, 1.2)
+	var iw := 170.0 * u
+	var ih := 178.0 * u
+	var y := size.y * 0.5 - ih * 0.45
+	for i in ITEMS.size():
+		var b: Control = item_buttons[ITEMS[i]]
+		b.size = Vector2(iw, ih)
+		b.position = Vector2(size.x * 0.5 + (i - 1) * (iw + 26.0 * u) - iw * 0.5, y)
+	next_btn.add_theme_font_size_override("font_size", int(34 * u))
+	next_btn.size = Vector2(340, 84) * u
+	next_btn.position = Vector2((size.x - next_btn.size.x) * 0.5, y + ih + 22.0 * u)
 
 func _place_islands() -> void:
 	var s := _s()
 	for i in island_nodes.size():
 		var n: Control = island_nodes[i]
-		var p: Vector2 = SkyEngine.PLAYER_FEET if i == 0 else SkyEngine.SLOTS[i - 1]
+		var p: Vector2 = SkyEngine.PLAYER_FEET if i == 0 else engine.slot_pos(i - 1)
 		n.position = _w2s(p) + _shake_off()
 		n.scale = Vector2(s, s)
 
 # ---------- flow ----------
 
-func _new_game(l: int) -> void:
-	level = l
+## Kit modes: "levels" plays `stage` (the map sets it; PLAY = the furthest open level), "survival" the waves.
+func _start_stage() -> void:
+	_cash_in()
+	if stage < 1:
+		stage = progress.furthest()
 	_restart()
 
+func _start_survival() -> void:
+	_cash_in()
+	stage = 0
+	_restart()
+
+func play_stage(n: int) -> void:
+	stage = clampi(n, 1, SkyEngine.LEVELS.size())
+	_start_mode("levels")
+
+func _start_mode(key: String) -> void:
+	for m in home._solo:
+		if str(m.get("key", "")) == key:
+			home.start_mode(m)
+			return
+
 func _restart() -> void:
-	engine.reset(level)
-	SaveUtil.delete(SAVE_PATH)
+	_cash_in()
+	level = int(progress.data.diff)
+	progress.equip(engine)
+	if stage > 0:
+		engine.reset_level(stage, level)
+		if info and info.has_method("level_start"):
+			info.level_start(stage)
+	else:
+		engine.reset(level)
+		if info and info.has_method("level_start"):
+			info.level_start("survival")
+	engine.break_t = 2.6   # time to read the wave card before the first archer comes
 	_begin()
+
+## A run's leftover coins go into the purse, once: at the end of the run, or when another one starts.
+## Returns how many.
+func _cash_in() -> int:
+	var n := 0
+	if run_open:
+		n = engine.coins
+		engine.coins = 0
+	else:
+		var d = SaveUtil.read(SAVE_PATH)
+		if d is Dictionary and d.get("engine") is Dictionary:
+			n = maxi(0, int(d.engine.get("coins", 0)))
+	run_open = false
+	SaveUtil.delete(SAVE_PATH)
+	if n > 0:
+		progress.earn(n)
+		_save_progress()
+	return n
+
+func _save_progress() -> void:
+	progress.save()
+	if cloud:
+		cloud.saved()
+
+func _on_cloud_progress() -> void:
+	progress.reload()
+	if not started:
+		level = int(progress.data.diff)
+	if home and home.visible and home.get("_style") != null:
+		home._style.on_screen(str(home.current_screen()))
+
+func set_difficulty(i: int) -> void:
+	level = clampi(i, 0, 2)
+	progress.data.diff = level
+	_save_progress()
+
+func buy_gear(id: String) -> bool:
+	if not progress.buy(id):
+		return false
+	_save_progress()
+	SoundLib.play(self, "rpg/metal_latch")
+	SoundLib.play(self, "reward/coin_short", -4.0)
+	return true
 
 func _begin() -> void:
 	started = true
+	run_open = true
 	kind = 0
 	dragging = false
 	hint_t = 0.0
 	wave_banner_t = 0.0
 	result_sent = false
-	end_dialog.visible = false
-	win_dialog.visible = false
+	_close_result()
 	parts.clear()
 	coin_fly.clear()
+	debris.clear()
+	toast_t = 0.0
 	shown_hp = engine.hp
 	last_coins = engine.coins
 	unlocked_seen = _unlocked_count()
 	unlock_t = 0.0
 	intro_wave = 0
 	wave_intro_t = 0.0
+	_set_region(engine.region())
+	_place_islands()
+	_show_supply(engine.supply)
 	_refresh_buttons()
 
 func _unlocked_count() -> int:
@@ -309,74 +453,283 @@ func _unlocked_count() -> int:
 
 ## tools/contact_sheet.gd: a Normal run a few seconds in (archers up, arrows flying) for the pause shot.
 func review_play() -> void:
-	for m in home._solo:
-		if str(m.get("key", "")) == "normal":
-			home.start_mode(m)
+	play_stage(3)
 	engine.kills = 6
 	engine.coins = 420
 	engine.shield = 2
 	for i in 150:
 		if i % 25 == 0:
-			engine.fire_player(Vector2(-120, 60 + i * 0.2), 1)
+			engine.fire_player(Vector2(-120, 60 + i * 0.2), 0)
 		engine.step(1.0 / 30.0)
 		engine.events.clear()
 	hint_t = 40.0
+	wave_intro_t = 0.0
+	intro_wave = engine.wave()
+
+## tools/box_steps.json: the stop between waves, then a lost and a won level.
+func review_supply() -> void:
+	engine.enemies.clear()
+	engine.arrows.clear()
+	engine.queue.clear()
+	engine.wave_kills = engine.wave_total
+	engine.break_t = 0.01
+
+## `hub.py boxes sky_archers` opens each screen through these.
+func review_map() -> void:
+	home.go_screen("map")
+
+func review_armory() -> void:
+	home.go_screen("armory")
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_fight() -> void:
+	play_stage(7)
+
+func review_win() -> void:
+	engine.won = true
+	_won()
+
+func review_lose() -> void:
+	play_stage(2)
+	engine.hp = 0.0
+	engine.over = true
+	_game_over()
 
 func _help_heal() -> bool:
 	return started and engine.heal(0.5)
 
+func _count_run() -> void:
+	if info:
+		if stage == 0:
+			info.high("Best kills", engine.kills)
+		info.add("Archers defeated", engine.kills)
+		info.add("Headshots", engine.headshots)
+
 func _game_over() -> void:
 	started = false
 	dragging = false
-	SaveUtil.delete(SAVE_PATH)
+	_show_supply(false)
+	var kills: int = engine.kills
 	if info:
 		if not result_sent:
 			info.result("loss")
-		info.high("Best kills", engine.kills)
-		info.add("Archers defeated", engine.kills)
-		info.add("Headshots", engine.headshots)
-	var msg := tr("Archers defeated: %d") % engine.kills + "\n" + tr("Headshots: %d") % engine.headshots
-	if info:
-		msg += "\n" + info.summary(["Best kills"])
-	var head := tr("You fell on wave %d of %d.") % [engine.wave(), SkyEngine.WIN_WAVE] if not engine.endless \
-		else tr("You fell! Waves cleared: %d") % engine.cleared()
-	end_dialog.get_meta("message_label").text = head + "\n" + msg
-	end_dialog.visible = true
-	_pop_in(end_dialog)
-	_sfx("lose")
+		_count_run()
+	var pay := _cash_in()
+	var head := tr("You fell at level %d") % stage if stage > 0 else tr("You fell on wave %d") % engine.wave()
+	_show_result(head, kills, pay, 0, -1)
+	if info == null:
+		_sfx("lose")
 
-## Wave WIN_WAVE cleared: the run is won.
+## The level, or Survival's last wave, is won.
 func _won() -> void:
 	dragging = false
+	_show_supply(false)
 	result_sent = true
-	SaveUtil.delete(SAVE_PATH)
 	if info:
 		info.result("win")
-	var msg := tr("You held the sky: %d waves cleared!") % SkyEngine.WIN_WAVE + "\n" \
-		+ tr("Archers defeated: %d") % engine.kills + "\n" + tr("Headshots: %d") % engine.headshots \
-		+ "\n" + tr("Keep going for a bigger record, or start again.")
-	win_dialog.get_meta("message_label").text = msg
-	win_dialog.visible = true
-	_pop_in(win_dialog)
-	_sfx("win")
-	_confetti(Vector2(size.x * 0.5, size.y * 0.3), 60)
+	else:
+		_sfx("win")
+	if stage > 0:
+		started = false
+		var st: int = engine.stars()
+		var arrows_before: Array = progress.owned_arrows()
+		_count_run()
+		var pay := _cash_in() + int(progress.win_level(stage, st))
+		_save_progress()
+		if info:
+			info.high("Levels cleared", progress.cleared())
+			info.high("Stars", progress.total_stars())
+		if cloud and cloud.has_method("report_completion"):
+			cloud.report_completion(progress.cleared(), SkyEngine.LEVELS.size())
+		var fresh := -1
+		var now: Array = progress.owned_arrows()
+		for i in now.size():
+			if now[i] and not arrows_before[i]:
+				fresh = i
+		_show_result(tr("Level %d cleared") % stage, engine.kills, pay, st, fresh)
+		return
+	if info:
+		info.high("Best kills", engine.kills)
+	# Survival won. Kept as a save at the stop before the next wave, so leaving here loses nothing.
+	var d: Dictionary = engine.to_dict()
+	d.endless = true
+	d.supply = true
+	d.wave_n = SkyEngine.WIN_WAVE + 1
+	d.left = ""
+	SaveUtil.write(SAVE_PATH, {"level": level, "stage": 0, "engine": d})
+	_show_result(tr("You held the sky"), engine.kills, -1, 0, -1)
 
 func _keep_going() -> void:
-	win_dialog.visible = false
+	_close_result()
 	engine.continue_endless()
 
-func _pick_kind(i: int) -> void:
-	if started and engine.is_unlocked(i):
-		kind = i
-		_refresh_buttons()
+## The result (STANDARDS §6b): a card in the corner, no dim, so the battlefield stays in view. It says what the
+## run paid and what that buys (owner 2026-12-22: "i can do great, or do badly, and when i die, its the same").
+## pay < 0: the run can go on, its coins stay in it.
+func _show_result(head: String, kills: int, pay: int, st: int, fresh_arrow: int) -> void:
+	_close_result()
+	result_card = ColorRect.new()
+	result_card.name = "Result"
+	result_card.color = Color(0, 0, 0, 0)
+	result_card.set_meta("_tamed", true)   # already docked and see-through: GameInfo's safety net leaves it alone
+	result_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(result_card)
+	move_child(result_card, home.get_index())   # under the kit's screens
+	result_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var u := clampf(minf(size.y / 720.0, size.x / 720.0), 0.6, 1.1)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.06, 0.16, 0.93)
+	sb.border_color = Color(GOLD if st > 0 or pay < 0 else ORANGE, 0.8)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(26)
+	sb.set_content_margin_all(20 * u)
+	panel.add_theme_stylebox_override("panel", sb)
+	result_card.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", int(8 * u))
+	panel.add_child(box)
+	var w := 430.0 * u
+	box.custom_minimum_size.x = w
+	_res_label(box, head, int(34 * u), GOLD if st > 0 or pay < 0 else Color("ffb27a"))
+	if st > 0:
+		var row := StarRow.new(st, engine.hp >= engine.max_hp() * 0.5, engine.headshots >= engine.star_heads(), heads_text(engine.star_heads()))
+		row.custom_minimum_size = Vector2(w, 92 * u)
+		box.add_child(row)
+	_res_label(box, tr("Archers defeated: %d") % kills + "   " + tr("Headshots: %d") % engine.headshots, int(20 * u), Color(1, 1, 1, 0.9))
+	if stage == 0 and info:
+		_res_label(box, info.summary(["Best kills"]), int(20 * u), Color(1, 1, 1, 0.75))
+	if pay >= 0:
+		_res_label(box, tr("+%d coins for the Armory") % pay, int(24 * u), GOLD)
+	else:
+		_res_label(box, tr("Keep going for a bigger record, or start again."), int(20 * u), Color(1, 1, 1, 0.9))
+	if fresh_arrow > 0:
+		_res_label(box, tr("New arrow: %s") % tr(KIND_NAME[fresh_arrow]), int(24 * u), KIND_COL[fresh_arrow].lightened(0.3))
+	var afford: bool = pay >= 0 and progress.any_affordable()
+	if afford:
+		_res_label(box, tr("You can buy an upgrade!"), int(22 * u), Color("8dff9a"))
+	var main := Button.new()
+	main.name = "Main"
+	main.focus_mode = Control.FOCUS_NONE
+	main.custom_minimum_size = Vector2(w, 74 * u)
+	main.add_theme_font_size_override("font_size", int(30 * u))
+	_style_go(main)
+	box.add_child(main)
+	if pay < 0:
+		main.text = tr("KEEP GOING")
+		main.pressed.connect(_keep_going)
+	elif st > 0 and stage < SkyEngine.LEVELS.size():
+		main.text = tr("NEXT LEVEL")
+		main.pressed.connect(play_stage.bind(stage + 1))
+	else:
+		main.text = tr("PLAY AGAIN")
+		main.pressed.connect(_restart)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", int(6 * u))
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(foot)
+	var items := [["armory", tr("Armory"), _to_screen.bind("armory")], ["levels", tr("Levels"), _to_screen.bind("map")]]
+	if main.text != tr("PLAY AGAIN"):
+		items.append(["again", tr("Again"), _restart])
+	for it in items:
+		var b := Pic.new(it[0], it[1], GOLD)
+		b.custom_minimum_size = Vector2(96, 92) * u
+		b.pulse = it[0] == "armory" and afford
+		b.pressed.connect(it[2])
+		foot.add_child(b)
+	var hm := Button.new()
+	hm.name = "HomeText"
+	hm.text = tr("🏠 Home")
+	hm.focus_mode = Control.FOCUS_NONE
+	hm.custom_minimum_size = Vector2(96, 92) * u
+	hm.add_theme_font_size_override("font_size", int(22 * u))
+	for sn in ["normal", "hover", "pressed", "focus"]:
+		hm.add_theme_stylebox_override(sn, StyleBoxEmpty.new())
+	hm.add_theme_color_override("font_hover_color", GOLD)
+	hm.pressed.connect(_go_home)
+	foot.add_child(hm)
+	_slide_result.call_deferred(panel)
 
-func _buy(item: String) -> void:
-	if started and engine.buy(item):
-		_sfx("tap")
-		var b: Button = shop_buttons[item]
+func _slide_result(panel: Control) -> void:
+	if not is_instance_valid(panel):
+		return
+	var sz := panel.get_combined_minimum_size()
+	panel.size = sz
+	var to := size - sz - Vector2(18, 14)
+	to.y = maxf(8.0, to.y)
+	panel.position = Vector2(size.x + 10.0, to.y)
+	var tw := panel.create_tween()
+	tw.tween_property(panel, "position", to, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.35)
+
+func _res_label(box: Control, txt: String, fs: int, c: Color) -> void:
+	var l := Label.new()
+	l.text = txt
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", c)
+	box.add_child(l)
+
+func _close_result() -> void:
+	if result_card != null and is_instance_valid(result_card):
+		result_card.queue_free()
+	result_card = null
+
+## From the result card to one of the menu's screens (the map, the Armory).
+func _to_screen(id: String) -> void:
+	_close_result()
+	home.show_home()
+	home.go_screen(id)
+
+# ---------- the stop between waves ----------
+
+## Time stands still here until NEXT WAVE (owner 2026-12-22: "so fast paced that you dont even really have time
+## to read whats on the screen, to notice kills get you coins, and to use those on the left").
+func _show_supply(on: bool) -> void:
+	for item in item_buttons:
+		(item_buttons[item] as Control).visible = on
+	next_btn.visible = on
+	shop_box.visible = not on
+
+func _next_wave() -> void:
+	engine.next_wave()
+	_show_supply(false)
+
+func _pick_kind(i: int) -> void:
+	if not started:
+		return
+	if engine.is_unlocked(i):
+		kind = i
+	elif stage > 0:
+		_say(tr("%s opens when you clear level %d") % [tr(KIND_NAME[i]), SkyEngine.UNLOCK_LEVEL[i]])
+	else:
+		_say(tr("%s opens at %d archers in this run") % [tr(KIND_NAME[i]), SkyEngine.UNLOCK_KILLS[i]])
+	_refresh_buttons()
+
+func _say(txt: String, secs: float = 2.6) -> void:
+	toast_text = txt
+	toast_t = secs
+
+func _buy(item: String, b: Button) -> void:
+	if not started:
+		return
+	if engine.buy(item):
+		SoundLib.play(self, "rpg/handle_coins")
 		_burst(b.global_position - global_position + b.size * 0.5, GOLD, 14, 260.0)
 		last_coins = engine.coins
 		_refresh_buttons()
+	elif engine.coins < int(SkyEngine.PRICES[item]):
+		_say(tr("Defeat archers to earn coins"))
+	elif item == "repair":
+		_say(tr("Your armor is whole"))
+	elif item == "shield":
+		_say(tr("Your shield is full"))
 
 # ---------- save / resume ----------
 
@@ -385,97 +738,102 @@ func _buy(item: String) -> void:
 func _save_game() -> void:
 	if not started or engine.over or engine.won:
 		return
-	SaveUtil.write(SAVE_PATH, {"level": level, "engine": engine.to_dict()})
+	SaveUtil.write(SAVE_PATH, {"level": level, "stage": stage, "engine": engine.to_dict()})
 
 func _saved_wave() -> int:
 	var d = SaveUtil.read(SAVE_PATH)
-	if not d is Dictionary:
+	if not d is Dictionary or not d.get("engine") is Dictionary:
 		return 0
-	return 1 + int(d.get("engine", {}).get("kills", 0)) / SkyEngine.WAVE_SIZE
+	return maxi(1, int(d.engine.get("wave_n", 1 + int(d.engine.get("kills", 0)) / SkyEngine.WAVE_SIZE)))
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if not d is Dictionary:
 		return ""
-	return tr(LEVELS[clampi(int(d.get("level", 1)), 0, 2)]) + " · " + tr("Wave %d") % _saved_wave()
+	var n := int(d.get("stage", 0))
+	return tr("Level %d") % n if n > 0 else tr("Survival") + " · " + tr("Wave %d") % _saved_wave()
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
+	progress.equip(engine)
 	if not d is Dictionary or not engine.from_dict(d.get("engine", {})):
-		_new_game(1)
+		stage = 0
+		_start_stage()
 		return
 	level = clampi(int(d.get("level", 1)), 0, 2)
+	stage = clampi(int(d.get("stage", 0)), 0, SkyEngine.LEVELS.size())
+	if stage > 0 and info and info.has_method("level_start"):
+		info.level_start(stage)
 	_begin()
 
 # ---------- buttons ----------
 
 func _refresh_buttons() -> void:
 	for i in kind_buttons.size():
-		var b: Button = kind_buttons[i]
+		var b: Pic = kind_buttons[i]
 		var open: bool = engine.is_unlocked(i)
-		b.disabled = not open
-		if open:
-			b.text = "%s %s" % [KIND_ICON[i], tr(KIND_NAME[i])]
-		else:
-			b.text = "🔒 %d" % SkyEngine.UNLOCK_KILLS[i]
-		var picked := i == kind and open
-		if not b.has_meta("picked") or bool(b.get_meta("picked")) != picked:
-			b.set_meta("picked", picked)
-			_style_button(b, KIND_COL[i], picked)
-	var names := {"shield": "🛡 %s", "triple": "➳➳➳ %s", "helmet": "⛑ %s"}
-	var tr_names := {"shield": tr("Shield"), "triple": tr("Triple"), "helmet": tr("Helmet")}
-	for item in shop_buttons:
-		var b: Button = shop_buttons[item]
-		var extra := ""
+		b.icon_name = KIND_PIC[i] if open else "lock"
+		b.show_state(tr(KIND_NAME[i]), "", -1, not open, i == kind and open, false)
+	for item in ITEMS:
+		var have := ""
 		if item == "shield" and engine.shield > 0:
-			extra = " x%d" % engine.shield
+			have = "x%d" % engine.shield
 		elif item == "triple" and engine.triple > 0:
-			extra = " x%d" % engine.triple
-		elif item == "helmet" and engine.helmet:
-			extra = " ✓"
-		b.text = (names[item] % tr_names[item]) + extra + "\n🪙 %d" % int(SkyEngine.PRICES[item])
-		b.disabled = engine.coins < int(SkyEngine.PRICES[item]) or (item == "helmet" and engine.helmet)
+			have = "x%d" % engine.triple
+		var full: bool = (item == "repair" and engine.armor_whole()) or (item == "shield" and engine.shield >= 3)
+		var can: bool = engine.coins >= int(SkyEngine.PRICES[item]) and not full
+		for b in [shop_buttons[item], item_buttons[item]]:
+			(b as Pic).show_state(tr(ITEM_NAME[item]), have, int(SkyEngine.PRICES[item]), not can, false, can and b == item_buttons[item])
 
-## Rounded neon button: dark glass, coloured rim; `on` = filled glow (the picked arrow).
-func _style_button(b: Button, col: Color, on: bool) -> void:
+## The one green button of a screen (NEXT WAVE, NEXT LEVEL).
+func _style_go(b: Button) -> void:
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var sb := StyleBoxFlat.new()
-		sb.set_corner_radius_all(18)
-		sb.set_border_width_all(3)
-		sb.content_margin_left = 10
-		sb.content_margin_right = 10
-		sb.bg_color = Color(col, 0.32) if on else Color(0.03, 0.06, 0.16, 0.78)
-		sb.border_color = col if on else Color(col, 0.55)
-		if on:
-			sb.shadow_color = Color(col, 0.55)
-			sb.shadow_size = 12
-		match st:
-			"hover":
-				sb.bg_color = sb.bg_color.lightened(0.08)
-			"pressed":
-				sb.bg_color = Color(col, 0.45)
-			"disabled":
-				sb.bg_color = Color(0.02, 0.03, 0.08, 0.6)
-				sb.border_color = Color(1, 1, 1, 0.15)
+		sb.set_corner_radius_all(40)
+		sb.bg_color = Color("35d06a")
+		if st == "hover":
+			sb.bg_color = Color("55e688")
+		elif st == "pressed":
+			sb.bg_color = Color("22a552")
+		sb.content_margin_left = 20
+		sb.content_margin_right = 20
 		b.add_theme_stylebox_override(st, sb)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	b.add_theme_color_override("font_hover_color", Color.WHITE)
-	b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.4))
-	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	b.add_theme_constant_override("outline_size", 4)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, Color("06210f"))
 
-## Press feedback: a quick squash and spring back.
-func _press_fx(b: Control) -> void:
-	b.pivot_offset = b.size * 0.5
-	var tw := b.create_tween()
-	tw.tween_property(b, "scale", Vector2(0.92, 0.92), 0.06)
-	tw.tween_property(b, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func _draw_pause_icon() -> void:
+	var c := pause_btn.size * 0.5
+	var col := ORANGE if pause_btn.is_hovered() else Color.WHITE
+	for x in [-13.0, 5.0]:
+		pause_btn.draw_rect(Rect2(c.x + x - 2, c.y - 20, 12, 40), Color(0, 0, 0, 0.6))
+		pause_btn.draw_rect(Rect2(c.x + x, c.y - 18, 8, 36), col)
 
-func _pop_in(c: Control) -> void:
-	c.modulate.a = 0.0
-	var tw := c.create_tween()
-	tw.tween_property(c, "modulate:a", 1.0, 0.25)
+## ⚙ Options (STANDARDS §19a.4): this game's own on-screen buttons fade 0-100 %; faded ones still work, ⏸ stays.
+func _add_controls_options(body: VBoxContainer) -> void:
+	body.add_child(home.section(tr("Controls")))
+	var lbl := Label.new()
+	lbl.text = tr("Button opacity: %d%%") % btn_opacity
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(lbl)
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = 100
+	sl.step = 5
+	sl.value = btn_opacity
+	sl.custom_minimum_size = Vector2(320, 48)
+	sl.value_changed.connect(_on_opacity.bind(lbl))
+	body.add_child(sl)
+
+func _on_opacity(v: float, lbl: Label) -> void:
+	btn_opacity = int(v)
+	lbl.text = tr("Button opacity: %d%%") % btn_opacity
+	_apply_opacity()
+	SaveUtil.write(PREFS_PATH, {"opacity": btn_opacity})
+
+func _apply_opacity() -> void:
+	bar_box.modulate.a = btn_opacity / 100.0
+	shop_box.modulate.a = btn_opacity / 100.0
+	pause_btn.modulate.a = maxf(btn_opacity / 100.0, 0.4)
 
 # ---------- loop ----------
 
@@ -484,6 +842,8 @@ var _btn_t := 0.0
 func _process(delta: float) -> void:
 	anim_t += delta
 	_step_fx(minf(delta, 0.05))
+	if not started or engine.won or engine.supply:
+		engine.settle(minf(delta, 0.05))   # the last archer still falls, numbers still fade
 	if not started:
 		queue_redraw()
 		return
@@ -499,7 +859,11 @@ func _process(delta: float) -> void:
 		e["rl"] = e.reload
 		if e.has("kick"):
 			e.kick = maxf(0.0, float(e.kick) - delta)
-	for ev in engine.events:
+	for ev0 in engine.events.duplicate():
+		var ev := str(ev0)
+		if ":" in ev:
+			_armor_event(ev.split(":"))
+			continue
 		match ev:
 			"shoot":
 				SoundLib.play(self, "sword/swing_dagger", -8.0)
@@ -511,6 +875,8 @@ func _process(delta: float) -> void:
 			"blast":
 				SoundLib.play(self, "scifi/explosion_crunch", -4.0)
 				shake = maxf(shake, 0.3)
+			"clang":
+				SoundLib.play(self, "impact/metal_light", -2.0)
 			"hurt":
 				shown_hit = 0.35
 				shake = maxf(shake, 0.25)
@@ -523,17 +889,21 @@ func _process(delta: float) -> void:
 			"wave_clear":
 				wave_banner_t = SkyEngine.WAVE_BREAK
 				_sfx("win")
-				_confetti(Vector2(size.x * 0.5, size.y * 0.36), 36)
 			"won":
 				_won()
 	engine.events.clear()
 	# A new wave starts (also the first): say which one and what it takes (owner 2026-12-13: "its unclear
 	# what you have to do... just kill them nonstop til u die?").
-	if engine.break_t <= 0.0 and engine.wave() != intro_wave and not engine.won:
+	if engine.supply != next_btn.visible and not engine.won and not engine.over:
+		_show_supply(engine.supply)
+		_set_region(engine.region())
+		_refresh_buttons()
+	if wave_banner_t <= 0.0 and not engine.supply and engine.wave() != intro_wave and not engine.won:
 		intro_wave = engine.wave()
-		wave_intro_t = 2.4
+		wave_intro_t = INTRO_T
 	wave_intro_t = maxf(0.0, wave_intro_t - delta)
 	pip_bump = maxf(0.0, pip_bump - delta)
+	toast_t = maxf(0.0, toast_t - delta)
 	_watch_world(delta)
 	_btn_t += delta
 	if _btn_t > 0.25:
@@ -546,6 +916,47 @@ func _process(delta: float) -> void:
 	if engine.over:
 		_game_over()
 	queue_redraw()
+
+const INTRO_T := 3.0
+
+## "crack:chest", "break:helmet" (yours), "drop:helmet:<slot>" (theirs).
+func _armor_event(e: PackedStringArray) -> void:
+	var heavy := e[0] == "break"
+	if e[0] == "drop":
+		for en in engine.enemies:
+			if int(en.slot) == int(e[2]):
+				_drop_piece(e[1], int(FOES[en.type].tiers.get(e[1], 2)), en.pos, 1.0)
+		return
+	SoundLib.play(self, "impact/metal_heavy" if heavy else "impact/metal_medium", 0.0 if heavy else -3.0)
+	shake = maxf(shake, 0.18 if heavy else 0.08)
+	_burst(_w2s(SkyEngine.PLAYER_FEET + PIECE_AT[e[1]]), Color("ffe9a8"), 20 if heavy else 9, 380.0)
+	if heavy:
+		_drop_piece(e[1], int(engine.gear.armor), SkyEngine.PLAYER_FEET, -1.0)
+		_say(tr({"helmet": "Your helmet is gone!", "chest": "Your chest plate is gone!", "greaves": "Your greaves are gone!"}[e[1]]), 1.8)
+
+const PIECE_AT := {"helmet": Vector2(0, -106), "chest": Vector2(0, -66), "greaves": Vector2(0, -16)}
+
+func _drop_piece(piece: String, tier: int, feet: Vector2, side: float) -> void:
+	debris.append({"piece": piece, "tier": tier, "p": feet + PIECE_AT[piece], "floor": feet.y - 10.0, "x0": feet.x, "side": side,
+		"v": Vector2(side * randf_range(70, 150), randf_range(-420, -300)), "a": 0.0, "va": side * randf_range(5, 9), "t": 0.0})
+
+## Pieces that came off tumble, bounce once or twice on the turf, then roll off or fade.
+func _step_debris(dt: float) -> void:
+	for i in range(debris.size() - 1, -1, -1):
+		var d: Dictionary = debris[i]
+		d.t += dt
+		if d.t > 3.2:
+			debris.remove_at(i)
+			continue
+		d.v.y += 1100.0 * dt
+		d.p += d.v * dt
+		d.a += d.va * dt
+		if d.p.y > d.floor and d.v.y > 0.0 and absf(d.p.x - d.x0) < 112.0:
+			d.p.y = d.floor
+			d.v = Vector2(d.v.x * 0.6, -d.v.y * 0.38)
+			d.va *= 0.5
+			if absf(d.v.y) > 60.0:
+				SoundLib.play(self, "impact/tin_medium", -10.0)
 
 func Settings_vibrate() -> bool:
 	var s = get_node_or_null("/root/Settings")
@@ -579,7 +990,7 @@ func _watch_world(delta: float) -> void:
 		if p.head:
 			_burst(at, GOLD, 22, 420.0)
 			_ring(at, GOLD)
-		elif p.text == "BLOCK":
+		elif p.text == "BLOCK" or p.text == "ARMOR":
 			pass
 		elif p.pos.x > SkyEngine.PLAYER_FEET.x + 100.0:
 			_burst(at, Color.WHITE, 10, 260.0)
@@ -590,6 +1001,8 @@ func _watch_world(delta: float) -> void:
 			_burst(c, BONE if voodoo_on else GREEN, 26, 380.0)
 			_ring(c, BONE if voodoo_on else GREEN)
 			if not reduced:
+				if engine.kills == 1 and progress.coins() == 0:
+					_say(tr("Defeated archers pay coins. Spend them when the wave is over."), 4.5)
 				for k in 3:
 					coin_fly.append({"p": c + Vector2(randf_range(-20, 20), randf_range(-20, 20)), "t": -0.08 * k, "from": c})
 	if engine.coins > last_coins:
@@ -599,9 +1012,8 @@ func _watch_world(delta: float) -> void:
 	if un > unlocked_seen:
 		unlock_kind = un - 1
 		unlock_t = 2.4
-		_sfx("win")
+		SoundLib.play(self, "reward/coin_plingy")
 		var b: Button = kind_buttons[unlock_kind]
-		_press_fx(b)
 		_burst(b.global_position - global_position + b.size * 0.5, KIND_COL[unlock_kind], 24, 360.0)
 	unlocked_seen = un
 	unlock_t = maxf(0.0, unlock_t - delta)
@@ -631,6 +1043,7 @@ func _step_fx(dt: float) -> void:
 		p.v.y += float(p.g) * dt
 		p.v *= 1.0 - 1.8 * dt
 		p.p += p.v * dt
+	_step_debris(dt)
 	var target := Vector2(size.x - 120.0, 54.0)
 	for i in range(coin_fly.size() - 1, -1, -1):
 		var c: Dictionary = coin_fly[i]
@@ -737,70 +1150,69 @@ func _draw() -> void:
 	if not started:
 		return
 	var f := ThemeDB.fallback_font
-	if engine.kills == 0 and hint_t < 9.0 and not dragging:
+	if engine.supply:
+		_draw_supply(w, h)
+		return
+	if engine.shots == 0 and hint_t > 2.0 and hint_t < 12.0 and not dragging:
 		_draw_hint_finger()
 		_text(f, Vector2(0, h - BAR_H - 18), tr("Drag back to aim, let go to fire"), w, 28, Color(1, 1, 1, 0.9))
-	# What am I doing? (owner 2026-12-09: the objective was unclear)
-	# (owner 2026-12-11: still unclear) The goal is now 10 waves of 5 archers.
-	# Was: "defeat the enemy archers before they empty your ❤ health." / "It never ends: more
-	# archers come each wave. How long can you last?"
-	# (2026-12-13) the objective now lives in the strip under the HUD and the wave banners; this card
-	# follows the first banner. Was: "🎯 GOAL: clear %d waves. Defeat %d archers to clear a wave."
-	if engine.kills < 3 and hint_t > 2.4 and hint_t < 30.0:
-		var a := clampf(minf((hint_t - 2.4) / 0.5, (30.0 - hint_t) / 0.8), 0.0, 1.0)
-		var goal1 := tr("🏆 WIN: clear %d waves of %d archers.") % [SkyEngine.WIN_WAVE, SkyEngine.WAVE_SIZE]
-		var goal2 := tr("Each cleared wave gives coins and health back. Don't let your ❤ run out!")
-		var top_y := 200.0
-		var card := Rect2(w * 0.16, top_y - 34.0, w * 0.68, 80.0)
-		_panel(card, Color(0.02, 0.05, 0.14, 0.72 * a), Color(GOLD, 0.6 * a))
-		_text(f, Vector2(0, top_y), goal1, w, 24, Color(GOLD, a))
-		_text(f, Vector2(0, top_y + 30.0), goal2, w, 20, Color(1, 1, 1, 0.85 * a))
+	# What am I doing? (owner 2026-12-09, 12-11, 12-13: the objective was unclear.) The wave card at the start of
+	# every wave says it, and the pips in the HUD keep it in view. (Until 2026-12-22 a second goal card
+	# stayed over the first fight for 27 seconds; the owner now had no time to read what was on the screen.)
 	if wave_banner_t > 0.0:
 		_draw_wave_banner(w, h, f)
 	elif wave_intro_t > 0.0:
 		_draw_wave_intro(w, h, f)
+	if toast_t > 0.0 and unlock_t <= 0.0:
+		var ta := clampf(toast_t / 0.4, 0.0, 1.0)
+		_text(f, Vector2(0, h - BAR_H - 26.0), toast_text, w, 26, Color(1.0, 0.93, 0.6, ta))
 	if unlock_t > 0.0:
 		var ua := clampf(minf(unlock_t / 0.4, (2.4 - unlock_t) / 0.2), 0.0, 1.0)
 		var uy := h - BAR_H - 22.0 + (1.0 - ua) * 20.0   # just above the arrow bar, where the new arrow is
 		_panel(Rect2(w * 0.5 - minf(w * 0.4, 440.0) * 0.5, uy - 34, minf(w * 0.4, 440.0), 48), Color(0.02, 0.05, 0.14, 0.8 * ua), Color(KIND_COL[unlock_kind], ua))
-		_text(f, Vector2(0, uy), tr("New arrow: %s") % (KIND_ICON[unlock_kind] + " " + tr(KIND_NAME[unlock_kind])), w, 26, Color(KIND_COL[unlock_kind].lightened(0.3), ua))
+		_text(f, Vector2(0, uy), tr("New arrow: %s") % tr(KIND_NAME[unlock_kind]), w, 26, Color(KIND_COL[unlock_kind].lightened(0.3), ua))
 
 func _draw_wave_banner(w: float, h: float, f: Font) -> void:
 	var life := SkyEngine.WAVE_BREAK - wave_banner_t
-	var a := clampf(wave_banner_t / 0.6, 0.0, 1.0)
-	var slide := 1.0 - pow(1.0 - clampf(life / 0.35, 0.0, 1.0), 3.0)
+	var a := clampf(wave_banner_t / 0.4, 0.0, 1.0)
 	var by := h * 0.36
-	var bw := w * slide
-	var x0 := (w - bw) * 0.5
-	_panel(Rect2(x0, by - 62.0, bw, 116.0), Color(0.02, 0.04, 0.12, 0.68 * a), Color(GOLD, 0.7 * a), 0)
 	var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - life / 0.25)
-	_text(f, Vector2(0, by), tr("WAVE %d CLEARED!") % engine.cleared(), w, int(52 * pop), Color(1.0, 0.85, 0.3, a))
-	var sub := tr("+%d coins  ·  +%d health") % [SkyEngine.WAVE_BONUS * engine.cleared(), int(SkyEngine.WAVE_HEAL)]
-	if engine.cleared() < SkyEngine.WIN_WAVE or engine.endless:
-		sub += "  ·  " + tr("Wave %d next") % engine.wave()
-	_text(f, Vector2(0, by + 40.0), sub, w, 24, Color(1, 1, 1, 0.9 * a))
+	_text(f, Vector2(0, by), tr("WAVE %d CLEARED!") % engine.wave(), w, int(52 * pop), Color(1.0, 0.85, 0.3, a))
+	_text(f, Vector2(0, by + 40.0), tr("+%d coins  ·  +%d health") % [engine.wave_bonus(), int(SkyEngine.WAVE_HEAL)], w, 24, Color(1, 1, 1, 0.9 * a))
+
+## The stop between waves: the battlefield dims, time stands still.
+func _draw_supply(w: float, h: float) -> void:
+	var f := ThemeDB.fallback_font
+	draw_rect(Rect2(0, TOP_H + 6.0, w, h - TOP_H - 6.0), Color(0.01, 0.02, 0.08, 0.55))
+	var u := clampf(minf(h / 720.0, w / 900.0), 0.55, 1.2)
+	var top: float = (item_buttons["shield"] as Control).position.y
+	_text(f, Vector2(0, top - 56.0 * u), tr("Next: wave %d") % engine.wave(), w, int(42 * u), Color(1.0, 0.85, 0.3))
+	_text(f, Vector2(0, top - 20.0 * u), tr("Take your time. Coins you keep go to the Armory."), w, int(22 * u), Color(1, 1, 1, 0.9))
 
 ## "WAVE 4 / 10 · Defeat 5 archers" as each wave starts; "FINAL WAVE!" for the last one.
 func _draw_wave_intro(w: float, h: float, f: Font) -> void:
-	var life := 2.4 - wave_intro_t
+	var life := INTRO_T - wave_intro_t
 	var a := clampf(minf(life / 0.25, wave_intro_t / 0.5), 0.0, 1.0)
-	var by := h * 0.52   # open sky between the high islands and the low ones
-	var cw := minf(w * 0.5, 620.0)
-	_panel(Rect2((w - cw) * 0.5, by - 52.0, cw, 98.0), Color(0.02, 0.04, 0.12, 0.66 * a), Color(ORANGE, 0.7 * a), 18)
-	var head := tr("Wave %d") % engine.wave() if engine.endless else tr("Wave %d / %d") % [engine.wave(), SkyEngine.WIN_WAVE]
-	if not engine.endless and engine.wave() == SkyEngine.WIN_WAVE:
+	var by := h * 0.36
+	var head := tr("Wave %d") % engine.wave() if engine.endless else tr("Wave %d / %d") % [engine.wave(), engine.waves_total()]
+	if stage > 0:
+		head = tr("Level %d") % stage + ("  ·  " + head if engine.waves_total() > 1 else "")
+	elif not engine.endless and engine.wave() == SkyEngine.WIN_WAVE:
 		head = tr("FINAL WAVE!")
 	var pop := 1.0 + 0.2 * maxf(0.0, 1.0 - life / 0.2)
-	_text(f, Vector2(0, by), head.to_upper(), w, int(44 * pop), Color(1.0, 0.75, 0.35, a))
-	var sub := tr("Defeat %d archers") % SkyEngine.WAVE_SIZE
-	if engine.wave() == 1 and not engine.endless:
+	_text(f, Vector2(0, by), head.to_upper(), w, int(46 * pop), Color(1.0, 0.75, 0.35, a))
+	var sub := tr("Defeat %d archers") % engine.wave_left()
+	if "c" in engine.queue:
+		sub = tr("A captain is coming!")
+	elif engine.wave() == 1 and stage == 0 and not engine.endless:
 		sub += "  ·  " + tr("clear %d waves to win") % SkyEngine.WIN_WAVE
-	_text(f, Vector2(0, by + 32.0), sub, w, 22, Color(1, 1, 1, 0.9 * a))
+	_text(f, Vector2(0, by + 36.0), sub, w, 25, Color(1, 1, 1, 0.95 * a))
+	if stage > 0 and engine.wave() == 1:
+		_text(f, Vector2(0, by + 70.0), tr("Stars: win · keep half your health · %s") % heads_text(engine.star_heads()), w, 21, Color(1.0, 0.9, 0.55, 0.95 * a))
 
 ## Centred outlined text across width w.
 func _text(f: Font, at: Vector2, s: String, w: float, fs: int, col: Color) -> void:
-	draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_CENTER, w, fs, 6, Color(0, 0, 0, 0.75 * col.a))
-	draw_string(f, at, s, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
+	Pic.write(self, at + Vector2(12, 0), s, w - 24.0, fs, col)   # shrinks to fit
 
 func _panel(r: Rect2, bg: Color, rim: Color, radius: int = 16) -> void:
 	if _hud_sb == null:
@@ -865,9 +1277,11 @@ func _draw_parts() -> void:
 
 func _draw_world() -> void:
 	# enemies
+	var base := Transform2D(0.0, Vector2(_s(), _s()), 0.0, _origin() + _shake_off())
 	for e in engine.enemies:
 		var dying: bool = e.hp <= 0
-		var col := BONE if voodoo_on else GREEN
+		var foe: Dictionary = FOES[e.type]
+		var col: Color = BONE if voodoo_on else foe.col
 		if e.frozen > 0.0:
 			col = Color("9fe8ff")
 		if e.flash > 0.0:
@@ -881,19 +1295,14 @@ func _draw_world() -> void:
 		var slot: int = int(e.slot) + 1
 		if slot < island_alpha.size():
 			fade *= island_alpha[slot]
-		col.a = fade
-		var dir := Vector2(-1.0, -0.25).normalized()
-		var kick := float(e.get("kick", 0.0)) / 0.25
-		if tip > 0.0:
-			draw_set_transform(_origin() + _shake_off() + e.pos * _s(), tip, Vector2(_s(), _s()))
-			_stickman(Vector2.ZERO, col, dir, 0.0, true, 0.0, float(e.slot))
-			draw_set_transform(_origin() + _shake_off(), 0.0, Vector2(_s(), _s()))
-		else:
-			_stickman(e.pos, col, dir, e.windup, true, kick, float(e.slot))
+		Figure.draw(self, base, e.pos, {"col": col, "dir": Vector2(-1.0, -0.25).normalized(), "pull": 0.0 if dying else e.windup,
+			"kick": float(e.get("kick", 0.0)) / 0.25, "t": anim_t, "phase": float(e.slot), "k": float(e.scale), "tip": tip, "alpha": fade,
+			"skull": voodoo_on, "bow": 5 if e.type == "c" else (2 if e.type == "h" else 0), "scarf": 4 if e.type == "c" else -1,
+			"armor": {"helmet": e.helmet, "chest": e.plate}, "armor_max": 2 if e.type != "g" else 1, "tiers": foe.tiers})
 		if e.frozen > 0.0:
 			_ice_bits(e.pos)
 		if not dying:
-			var bw := 70.0
+			var bw := 70.0 * float(e.scale)
 			var fr := float(e.hp) / float(e.maxhp)
 			var hb := Rect2(e.pos.x - bw * 0.5, e.pos.y + 20, bw, 9)
 			draw_rect(hb.grow(2), Color(0, 0, 0, 0.6 * fade))
@@ -905,16 +1314,23 @@ func _draw_world() -> void:
 	if dragging:
 		pdir = _pull().normalized()
 		wind = clampf(_pull().length() / SkyEngine.PULL_MAX, 0.0, 1.0)
-	_stickman(SkyEngine.PLAYER_FEET, ORANGE, pdir, wind, false, 0.0, 0.0)
+	var tier: int = engine.gear.armor
+	if not engine.over:
+		Figure.draw(self, base, SkyEngine.PLAYER_FEET, {"col": Color.WHITE if shown_hit > 0.2 else ORANGE, "dir": pdir, "pull": wind, "t": anim_t,
+			"bow": int(engine.gear.bow), "scarf": tier, "armor": engine.armor, "armor_max": engine.armor_max(),
+			"tiers": {"helmet": tier, "chest": tier, "greaves": tier}})
+	else:
+		Figure.draw(self, base, SkyEngine.PLAYER_FEET + Vector2(0, -6), {"col": ORANGE, "dir": pdir, "t": 0.0, "tip": -1.45, "bow": int(engine.gear.bow), "scarf": tier})
 	if engine.shield > 0:
 		var c := SkyEngine.PLAYER_FEET + Vector2(0, -56)
 		var r := 72.0 + sin(anim_t * 4.0) * 3.0
 		draw_texture_rect(_glow_tex(), Rect2(c - Vector2(r, r) * 1.2, Vector2(r, r) * 2.4), false, Color(0.3, 1, 0.6, 0.18))
 		draw_arc(c, r, 0.0, TAU, 40, Color(0.4, 1, 0.7, 0.75), 4.0)
-	if engine.helmet:
-		var hc := SkyEngine.PLAYER_FEET + Vector2(0, -112)
-		draw_rect(Rect2(hc.x - 19, hc.y - 6, 38, 9), Color("9aa4b4"))
-		draw_rect(Rect2(hc.x - 19, hc.y - 6, 38, 3), Color("dfe6f0"))
+	for d in debris:
+		var da := clampf((3.2 - d.t) / 0.6, 0.0, 1.0)
+		draw_set_transform_matrix(base * Transform2D(d.a, Vector2(-d.side, 1.0), 0.0, d.p))
+		Figure.draw_piece(self, d.piece, d.tier, 54.0 if d.piece != "greaves" else 36.0, da, 3)
+	draw_set_transform_matrix(base)
 	# aim guide: shrinking dots in the arrow's colour; power ring by the archer
 	if dragging and _pull().length() >= SkyEngine.PULL_MIN:
 		var pts: PackedVector2Array = engine.preview(_pull())
@@ -963,7 +1379,7 @@ func _draw_world() -> void:
 	var f := ThemeDB.fallback_font
 	for p in engine.popups:
 		var a2: float = 1.0 - p.t / 0.9
-		var txt: String = tr(p.text) if p.text.begins_with("H") or p.text == "BLOCK" else p.text
+		var txt: String = tr(p.text) if p.text in ["HEADSHOT", "BLOCK", "ARMOR"] else p.text
 		var c := GOLD if p.head else Color(1, 1, 1)
 		c.a = a2
 		var fs := 30
@@ -972,6 +1388,8 @@ func _draw_world() -> void:
 		var at: Vector2 = p.pos + Vector2(-90, -p.t * 50.0)
 		draw_string_outline(f, at, txt, HORIZONTAL_ALIGNMENT_CENTER, 180, fs, 6, Color(0, 0, 0, 0.7 * a2))
 		draw_string(f, at, txt, HORIZONTAL_ALIGNMENT_CENTER, 180, fs, c)
+		if p.has("coins"):   # what the archer paid, big enough to notice
+			Pic.price_text(self, p.pos.x, at.y + 34.0, int(p.coins), 30, GOLD, a2)
 
 func _ice_bits(feet: Vector2) -> void:
 	var lines := PackedVector2Array()
@@ -983,109 +1401,59 @@ func _ice_bits(feet: Vector2) -> void:
 		lines.append(p + Vector2(0, 5))
 	draw_multiline(lines, Color(0.85, 0.97, 1.0, 0.85), 2.0)
 
-## One neon stick figure, feet at `feet`, bow pointing along `dir`; pull 0..1 draws the string back.
-## Breathes (phase), kicks back after a shot (kick 0..1). Lines + textures only (cheap).
-func _stickman(feet: Vector2, col: Color, dir: Vector2, pull: float, _enemy: bool, kick: float, phase: float) -> void:
-	var breathe := sin(anim_t * 2.2 + phase * 1.7) * 1.6
-	var back := -dir * kick * 8.0
-	var hip := feet + Vector2(0, -46)
-	var neck := feet + Vector2(0, -88 + breathe) + back * 0.5
-	var head := feet + Vector2(0, -104 + breathe) + back * 0.6
-	var halo := Color(col, 0.22 * col.a)
-	draw_texture_rect(_glow_tex(), Rect2(feet + Vector2(-70, -150), Vector2(140, 160)), false, halo)
-	var glow := Color(col, 0.28 * col.a)
-	var legs := [[hip, feet + Vector2(-16, 0)], [hip, feet + Vector2(16, 0)]]
-	for l in legs:
-		draw_line(l[0], l[1], glow, 13.0)
-		draw_line(l[0], l[1], col, 7.0)
-	draw_line(hip, neck, glow, 15.0)
-	draw_line(hip, neck, col, 9.0)
-	if _enemy and voodoo_on:
-		# Skeleton: ribs across the spine, a skull for a head.
-		for i in 3:
-			var y := neck.y + 10.0 + i * 9.0
-			draw_line(Vector2(hip.x - 11.0 + i * 2.0, y), Vector2(hip.x + 11.0 - i * 2.0, y), col, 3.0)
-		_skull(head, col)
-	else:
-		draw_texture_rect(_disc_tex(), Rect2(head - Vector2(23, 23), Vector2(46, 46)), false, glow)
-		draw_texture_rect(_disc_tex(), Rect2(head - Vector2(16, 16), Vector2(32, 32)), false, col)
-		draw_texture_rect(_disc_tex(), Rect2(head + Vector2(-9, -11), Vector2(10, 10)), false, Color(1, 1, 1, 0.35 * col.a))
-	var sh := neck + Vector2(0, 10)
-	var n := dir.orthogonal()
-	var bow_c := sh + dir * 40.0 + back
-	var bowc := Color("d9a05a", col.a)
-	var prev := Vector2.ZERO
-	var tips := []
-	for i in 9:
-		var t := float(i) / 8.0 * 2.0 - 1.0
-		# Grip forward at bow_c, limb tips curving back toward the archer (was the other way
-		# round: a backwards bow, owner 2026-12-02).
-		var p := bow_c + n * t * 44.0 - dir * (t * t * 16.0)
-		if i > 0:
-			draw_line(prev, p, bowc, 4.5)
-		else:
-			tips.append(p)
-		prev = p
-	tips.append(prev)
-	var nock := sh + dir * (24.0 - pull * 26.0) + back  # string rests across the tips, pulls back toward the body
-	var sc := Color(1, 1, 1, 0.75 * col.a)
-	draw_line(tips[0], nock, sc, 2.0)
-	draw_line(tips[1], nock, sc, 2.0)
-	draw_line(sh, bow_c, glow, 11.0)
-	draw_line(sh, bow_c, col, 6.0)               # bow arm
-	draw_line(sh, nock, glow, 11.0)
-	draw_line(sh, nock, col, 6.0)                # string arm
-	if pull > 0.02:
-		draw_line(nock, bow_c + dir * 18.0, Color("f2d08a", col.a), 3.0)
-
-## Skull mode head, from cheap pieces (the shared Voodoo skull costs ~10 polygon / circle calls).
-func _skull(c: Vector2, col: Color) -> void:
-	var ink := Color(0.08, 0.02, 0.1, col.a)
-	draw_texture_rect(_disc_tex(), Rect2(c - Vector2(16, 18), Vector2(32, 30)), false, col)
-	draw_rect(Rect2(c.x - 9, c.y + 8, 18, 9), col)
-	draw_texture_rect(_disc_tex(), Rect2(c + Vector2(-11, -6), Vector2(9, 10)), false, ink)
-	draw_texture_rect(_disc_tex(), Rect2(c + Vector2(2, -6), Vector2(9, 10)), false, ink)
-	draw_rect(Rect2(c.x - 1.5, c.y + 5, 3, 4), ink)
-	for x in [-5.0, 0.0, 5.0]:
-		draw_line(Vector2(c.x + x, c.y + 11), Vector2(c.x + x, c.y + 16), ink, 1.5)
-
 func _draw_hud(w: float) -> void:
 	var f := ThemeDB.fallback_font
-	_panel(Rect2(100, 10, w - 116, 92), Color(0.02, 0.05, 0.14, 0.62), Color(1, 1, 1, 0.12), 20)
+	if result_card == null:
+		_panel(Rect2(100, 10, w - 116, 92), Color(0.02, 0.05, 0.14, 0.62), Color(1, 1, 1, 0.12), 20)
 	var x := 124.0
 	var bw := minf(w * 0.2, 320.0)
 	# health: frame, the lagging white part, the fill (green -> amber -> red; pulses when low)
-	var hf: float = engine.hp / SkyEngine.MAX_HP
+	var hf: float = engine.hp / engine.max_hp()
 	var hcol := Color("77d83a") if hf > 0.5 else (Color("ffc23a") if hf > 0.25 else Color("ff4040"))
 	if hf <= 0.25 and started:
 		hcol = hcol.lerp(Color.WHITE, 0.3 * (0.5 + 0.5 * sin(anim_t * 10.0)))
-	_label(f, Vector2(x, 38), "❤ " + tr("HEALTH"), 20)
-	_bar(Rect2(x, 48, bw, 18), shown_hp / SkyEngine.MAX_HP, hf, hcol)
+	_label(f, Vector2(x, 34), "❤ " + tr("HEALTH"), 20)
+	# worn armour: each piece with the hits it still takes; a lost piece is a dark outline
+	for i in SkyEngine.PIECES.size():
+		var pc: String = SkyEngine.PIECES[i]
+		var left: int = engine.armor[pc]
+		var ax := x + i * minf(74.0, bw / 3.0)
+		draw_texture_rect_region(Figure.ARMOR_TEX, Rect2(ax, 70, 28, 28), Figure.region(pc, engine.gear.armor), Color.WHITE if left > 0 else Color(0, 0, 0, 0.55))
+		if left > 0:
+			_label(f, Vector2(ax + 31, 91), str(left), 18)
+	_bar(Rect2(x, 44, bw, 18), shown_hp / engine.max_hp(), hf, hcol)
 	var x2 := x + bw + 34.0
-	_label(f, Vector2(x2, 38), "⚡ " + tr("ARM POWER"), 20)
+	_label(f, Vector2(x2, 34), "⚡ " + tr("ARM POWER"), 20)
 	var ready: bool = engine.arm >= SkyEngine.SHOT_COST
 	var af: float = engine.arm / 100.0
-	_bar(Rect2(x2, 48, bw, 18), af, af, Color("d933b8") if ready else Color("7a4a7a"))
+	_bar(Rect2(x2, 44, bw, 18), af, af, Color("d933b8") if ready else Color("7a4a7a"))
 	var notch: float = SkyEngine.SHOT_COST / 100.0
 	var k := notch
 	while k < 1.0:
-		draw_rect(Rect2(x2 + bw * k - 1, 46, 3, 22), Color(1, 1, 1, 0.75))
+		draw_rect(Rect2(x2 + bw * k - 1, 42, 3, 22), Color(1, 1, 1, 0.75))
 		k += notch
 	# (was: 💀 kills and 🎯 headshots, big, here; now small under the coins: the wave objective leads)
 	var cs := int(32 + 10 * coin_bump / 0.35)
-	draw_string_outline(f, Vector2(0, 60), "🪙 %d" % engine.coins, HORIZONTAL_ALIGNMENT_RIGHT, w - 30.0, cs, 6, Color(0, 0, 0, 0.7))
-	draw_string(f, Vector2(0, 60), "🪙 %d" % engine.coins, HORIZONTAL_ALIGNMENT_RIGHT, w - 30.0, cs, GOLD)
-	draw_string(f, Vector2(0, 88), "💀 %d   🎯 %d" % [engine.kills, engine.headshots], HORIZONTAL_ALIGNMENT_RIGHT, w - 30.0, 20, Color(1, 1, 1, 0.85))
+	var cw := f.get_string_size(str(engine.coins), HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x
+	Pic.price_text(self, w - 34.0 - (cw + cs * 1.05 + 5.0) * 0.5, 58.0, engine.coins, cs, GOLD)
+	draw_string(f, Vector2(0, 88), tr("Defeated %d") % engine.kills, HORIZONTAL_ALIGNMENT_RIGHT, w - 30.0, 20, Color(1, 1, 1, 0.85))
+	if result_card != null:   # the level is over: VICTORY! stands here now
+		return
 	var mid_l := x2 + bw + 24.0
 	var mid_r := w - 180.0
 	if mid_r - mid_l >= _objective_width(f) + 16.0:
 		_draw_objective(f, (mid_l + mid_r) * 0.5, 57.0)
-	else:  # narrow (or big text): its own slim strip under the HUD
-		var ow := _objective_width(f) + 36.0
-		_panel(Rect2(w * 0.5 - ow * 0.5, 106, ow, 46), Color(0.02, 0.05, 0.14, 0.66), Color(1, 1, 1, 0.12), 16)
+	else:  # narrow (or big text): its own line under the HUD, no box (§19f); away while a title card says the same
+		if engine.supply or wave_intro_t > 0.0:
+			return
 		_draw_objective(f, w * 0.5, 129.0)
 
+static func heads_text(n: int) -> String:
+	return str(TranslationServer.translate("1 headshot")) if n == 1 else str(TranslationServer.translate("%d headshots")) % n
+
 func _objective_head() -> String:
+	if stage > 0:
+		return (tr("Level %d") % stage).to_upper()
 	var head := tr("Wave %d") % engine.wave() if engine.endless else tr("Wave %d / %d") % [engine.wave(), SkyEngine.WIN_WAVE]
 	return head.to_upper()
 
@@ -1095,9 +1463,9 @@ const STEP_W := 10.0
 
 func _objective_width(f: Font) -> float:
 	var tw := f.get_string_size(_objective_head(), HORIZONTAL_ALIGNMENT_LEFT, -1, OBJ_FS).x + 16.0
-	tw += SkyEngine.WAVE_SIZE * PIP_R * 2.5
+	tw += engine.wave_total * PIP_R * 2.5
 	if not engine.endless:
-		tw += 18.0 + SkyEngine.WIN_WAVE * (STEP_W + 3.0) + 30.0
+		tw += 18.0 + engine.waves_total() * (STEP_W + 3.0) + 30.0
 	return tw
 
 ## The objective, always in view (owner 2026-12-13: "its unclear what you have to do... just kill them
@@ -1111,9 +1479,9 @@ func _draw_objective(f: Font, cx: float, yc: float) -> void:
 	draw_string_outline(f, Vector2(x, base), head, HORIZONTAL_ALIGNMENT_LEFT, -1, OBJ_FS, 6, Color(0, 0, 0, 0.75))
 	draw_string(f, Vector2(x, base), head, HORIZONTAL_ALIGNMENT_LEFT, -1, OBJ_FS, Color(1.0, 0.75, 0.35))
 	x += f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, OBJ_FS).x + 16.0
-	var done: int = SkyEngine.WAVE_SIZE - engine.wave_left()
+	var done: int = engine.wave_kills
 	var ink := Color(0.1, 0.06, 0.0)
-	for i in SkyEngine.WAVE_SIZE:
+	for i in engine.wave_total:
 		var c := Vector2(x + PIP_R * 1.25 + i * PIP_R * 2.5, yc)
 		var r := PIP_R
 		if i == done - 1 and pip_bump > 0.0:
@@ -1123,13 +1491,13 @@ func _draw_objective(f: Font, cx: float, yc: float) -> void:
 		if i < done:
 			draw_line(c + Vector2(-r * 0.45, 0), c + Vector2(-r * 0.1, r * 0.4), ink, 3.0)
 			draw_line(c + Vector2(-r * 0.1, r * 0.4), c + Vector2(r * 0.5, -r * 0.4), ink, 3.0)
-	x += SkyEngine.WAVE_SIZE * PIP_R * 2.5 + 18.0
+	x += engine.wave_total * PIP_R * 2.5 + 18.0
 	if engine.endless:
 		return
-	for i in SkyEngine.WIN_WAVE:
+	for i in int(engine.waves_total()):
 		var col2 := GOLD if i < engine.cleared() else (Color(1, 0.75, 0.35, 0.5 + 0.5 * sin(anim_t * 6.0)) if i == engine.cleared() else Color(1, 1, 1, 0.2))
 		draw_rect(Rect2(x + i * (STEP_W + 3.0), yc - 8.0, STEP_W, 16), col2)
-	draw_string(f, Vector2(x + SkyEngine.WIN_WAVE * (STEP_W + 3.0) + 4.0, yc + 9.0), "🏆", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
+	draw_string(f, Vector2(x + engine.waves_total() * (STEP_W + 3.0) + 4.0, yc + 9.0), "🏆", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
 
 func _label(f: Font, at: Vector2, s: String, fs: int) -> void:
 	draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.7))
@@ -1153,30 +1521,10 @@ func _draw_home_logo(c: Control) -> void:
 	HomeKit.glow_text(c, c.size / 2.0, "🏹", int(c.size.y * 0.6), ORANGE)
 
 static func _disc_tex() -> Texture2D:
-	if _disc == null:
-		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-		for y in 64:
-			for x in 64:
-				var d := Vector2(x + 0.5 - 32.0, y + 0.5 - 32.0).length()
-				img.set_pixel(x, y, Color(1, 1, 1, clampf(31.5 - d, 0.0, 1.0)))
-		_disc = ImageTexture.create_from_image(img)
-	return _disc
+	return Figure.disc_tex()
 
 static func _glow_tex() -> Texture2D:
-	if _glow == null:
-		var gt := GradientTexture2D.new()
-		gt.width = 64
-		gt.height = 64
-		gt.fill = GradientTexture2D.FILL_RADIAL
-		gt.fill_from = Vector2(0.5, 0.5)
-		gt.fill_to = Vector2(1.0, 0.5)
-		var gr := Gradient.new()
-		gr.set_color(0, Color(1, 1, 1, 1))
-		gr.set_color(1, Color(1, 1, 1, 0))
-		gr.add_point(0.4, Color(1, 1, 1, 0.45))
-		gt.gradient = gr
-		_glow = gt
-	return _glow
+	return Figure.glow_tex()
 
 # ---------- pause ----------
 
@@ -1192,6 +1540,12 @@ func _set_voodoo(on: bool) -> void:
 	voodoo_on = on and Voodoo != null
 	_apply_sky()
 	queue_redraw()
+
+## Music from the shared library (STANDARDS §10); older apps without it stay silent.
+func _music() -> void:
+	var m = get_node_or_null("/root/Music")
+	if m != null and m.has_method("play"):
+		m.play("lively", self, 3, 1.5)
 
 func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
@@ -1260,36 +1614,29 @@ class FarLayer extends Control:
 		position.y = sin(game.anim_t * 0.4 + depth * 2.0) * (2.0 + depth * 2.0)
 
 	func _draw() -> void:
+		# far = small and faint, mid = a little bigger; both well below the play islands. The region's own
+		# painted island, tinted toward the sky (was: flat polygons, before 2026-12-22)
 		var s := size
-		var vd: bool = game.voodoo_on
-		# far = small and faint (close to the sky colour), mid = a little bigger; both well below the play islands
-		var col := (Color("2a1230") if vd else Color("16306a")) if depth == 0 else (Color("33163a") if vd else Color("1c3a7a"))
-		col.a = 0.45 if depth == 0 else 0.6
+		var tex: Texture2D = game.isl_small
+		if tex == null:
+			return
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 91 + depth * 17
 		var n := 6 if depth == 0 else 3
+		var tint := Color(0.5, 0.55, 0.75, 0.34) if depth == 0 else Color(0.55, 0.6, 0.8, 0.5)
 		for i in n:
 			var cx := s.x * (float(i) + rng.randf_range(0.15, 0.85)) / n
-			var cy := s.y * (rng.randf_range(0.42, 0.58) if depth == 0 else rng.randf_range(0.6, 0.76))
-			var half := s.y * (rng.randf_range(0.025, 0.045) if depth == 0 else rng.randf_range(0.045, 0.07))
-			# a rounded rock: flat top, lumpy underside tapering to a point
-			var pts := PackedVector2Array([Vector2(cx - half, cy), Vector2(cx + half, cy)])
-			for k in 7:
-				var u := float(k + 1) / 8.0
-				var x := cx + half * (1.0 - 2.0 * u)
-				var y := cy + half * (0.25 + 0.9 * sin(u * PI)) * rng.randf_range(0.8, 1.15)
-				pts.append(Vector2(x, y))
-			draw_colored_polygon(pts, col)
-			draw_rect(Rect2(cx - half, cy - 2, half * 2.0, 3), Color(col.lightened(0.25), col.a))
-			var tx := cx + half * rng.randf_range(-0.5, 0.5)
-			if vd:
-				draw_rect(Rect2(tx - 3, cy - 9, 6, 9), Color(col.lightened(0.2), col.a))
-			else:
-				draw_colored_polygon(PackedVector2Array([Vector2(tx - half * 0.2, cy), Vector2(tx + half * 0.2, cy), Vector2(tx, cy - half * 0.7)]), Color(col.lightened(0.12), col.a))
+			var cy := s.y * (rng.randf_range(0.36, 0.56) if depth == 0 else rng.randf_range(0.6, 0.76))
+			var w := s.y * (rng.randf_range(0.07, 0.11) if depth == 0 else rng.randf_range(0.13, 0.18))
+			var flip := -1.0 if rng.randf() < 0.5 else 1.0
+			draw_set_transform(Vector2(cx, cy), 0.0, Vector2(flip, 1.0))
+			draw_texture_rect(tex, Rect2(-w * 0.5, 0, w, w * tex.get_height() / tex.get_width()), false, tint)
+		draw_set_transform(Vector2.ZERO)
 
-## One floating island (world units, feet line at 0,0): stone underside in two tones, grass top with
-## tufts, hanging roots; Skull mode: grey stone, dead grass, a gravestone. Redrawn only on skin change.
+## One floating island (world units, feet line at 0,0): painted by tools/sky_archers_art.py, one set per region +
+## Skull mode (owner 2026-12-22: "the floating islands can look better"; until then drawn from polygons here).
 class IslandNode extends Control:
+	const FEET := 120.0   # rows above the feet line in the picture; 2 px = 1 unit
 	var game
 	var half := 110.0
 	var sd := 1
@@ -1301,46 +1648,42 @@ class IslandNode extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var vd: bool = game.voodoo_on
-		var rock := Color("2a2236") if vd else Color("1c3060")
-		var rock_lit := Color("4a3f5c") if vd else Color("2f4f8f")
-		var top := Color("5a4a66") if vd else Color("3fae4a")
-		var rng := RandomNumberGenerator.new()
-		rng.seed = sd
-		var body := PackedVector2Array([Vector2(-half, 4), Vector2(half, 4), Vector2(half * 0.62, 50),
-			Vector2(half * 0.3, 92), Vector2(half * 0.05, 128), Vector2(-half * 0.2, 96), Vector2(-half * 0.55, 62)])
-		draw_colored_polygon(body, rock)
-		draw_colored_polygon(PackedVector2Array([Vector2(-half, 4), Vector2(-half * 0.1, 4), Vector2(-half * 0.2, 96), Vector2(-half * 0.55, 62)]), rock_lit)
-		# cracks + roots (one multiline)
-		var ln := PackedVector2Array()
-		for i in 5:
-			var x := rng.randf_range(-half * 0.6, half * 0.6)
-			var y := rng.randf_range(16, 50)
-			ln.append(Vector2(x, y))
-			ln.append(Vector2(x + rng.randf_range(-12, 12), y + rng.randf_range(10, 26)))
-		draw_multiline(ln, rock.darkened(0.35), 2.0)
-		var roots := PackedVector2Array()
-		for i in 4:
-			var x := rng.randf_range(-half * 0.4, half * 0.5)
-			var y := 50.0 + absf(x) * -0.2 + 30.0
-			roots.append(Vector2(x, y))
-			roots.append(Vector2(x + rng.randf_range(-6, 6), y + rng.randf_range(18, 38)))
-		draw_multiline(roots, Color("3a5a2a") if not vd else Color("3a2a3a"), 2.0)
-		# grass cap with a lit rim and tufts
-		draw_rect(Rect2(-half, -6, half * 2.0, 14), top.darkened(0.25))
-		draw_rect(Rect2(-half, -6, half * 2.0, 6), top)
-		draw_rect(Rect2(-half, -6, half * 2.0, 2), top.lightened(0.35))
-		var tufts := PackedVector2Array()
-		var gx := -half + 4.0
-		while gx < half - 4.0:
-			var hh := rng.randf_range(5.0, 12.0)
-			tufts.append(Vector2(gx, -5))
-			tufts.append(Vector2(gx + rng.randf_range(-3, 3), -5 - hh))
-			gx += rng.randf_range(5.0, 9.0)
-		draw_multiline(tufts, top.lightened(0.15), 2.0)
-		if vd:
-			var t := Vector2(half * 0.62, -4)
-			draw_rect(Rect2(t.x - 14, t.y - 34, 28, 34), Color("6a6478"))
-			draw_rect(Rect2(t.x - 10, t.y - 46, 20, 14), Color("6a6478"))
-			draw_line(Vector2(t.x, t.y - 40), Vector2(t.x, t.y - 16), Color("2a2432"), 3.0)
-			draw_line(Vector2(t.x - 7, t.y - 32), Vector2(t.x + 7, t.y - 32), Color("2a2432"), 3.0)
+		var tex: Texture2D = game.isl_big if half > 120.0 else game.isl_small
+		if tex == null:
+			return
+		var w := tex.get_width() * 0.5
+		draw_texture_rect(tex, Rect2(-w * 0.5, -FEET * 0.5, w, tex.get_height() * 0.5), false)
+
+## The three stars of a won level, each with what earned it.
+class StarRow extends Control:
+	var got: Array
+	var names: Array
+	var t := 0.0
+
+	func _init(_n: int, half_hp: bool, heads: bool, need: String) -> void:
+		got = [true, half_hp, heads]
+		names = ["Level won", "Half health", need]
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		if t < 2.0:
+			t += delta
+			queue_redraw()
+
+	static func star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in 10:
+			var a := -PI / 2 + i * PI / 5.0
+			pts.append(c + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
+		ci.draw_colored_polygon(pts, col)
+
+	func _draw() -> void:
+		var r := size.y * 0.33
+		for i in 3:
+			var c := Vector2(size.x * (0.2 + 0.3 * i), r + 2.0)
+			star(self, c, r, Color(1, 1, 1, 0.14))
+			var k := clampf((t - 0.7 - i * 0.25) / 0.25, 0.0, 1.0)
+			if got[i] and k > 0.0:
+				star(self, c, r * (1.6 - 0.6 * k), Color("ffd23a"))
+			var txt: String = names[i] if i == 2 else tr(names[i])
+			Pic.write(self, Vector2(c.x - size.x * 0.15, size.y - 4.0), txt, size.x * 0.3, int(size.y * 0.19), Color(1, 1, 1, 0.95 if got[i] else 0.55))

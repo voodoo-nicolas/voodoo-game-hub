@@ -287,7 +287,9 @@ var rotate_hint: Control
 var _banner_tw: Tween
 
 func _ready() -> void:
-	IntroFilm.maybe_play(self, "geometry_wars", "res://games/geometry_wars/intro.ogv")   # owner 2026-12-10: opened from the hub only
+	# IntroFilm.maybe_play(self, "geometry_wars", "res://games/geometry_wars/intro.ogv")   # owner 2026-12-10: opened from the hub only
+	if not "--script" in OS.get_cmdline_args():      # not under a tool run (hub.py boxes would count the film, not the Landing)
+		IntroFilm.maybe_play(self, "geometry_wars", "res://games/geometry_wars/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/geometry_wars/geometry_wars_i18n.gd").install(self)
 	randomize()
 	Orientation.lock_landscape()
@@ -1857,14 +1859,24 @@ func _show_result() -> void:
 		var data2 := Campaign.load_progress()
 		if won and level_id < Levels.count() and Campaign.is_open(data2, level_id + 1, hardcore):
 			row.add_child(_result_button("Next ▶", HomeKit.LIME, _start_level.bind(level_id + 1, hardcore, Campaign.chosen_drone(data2))))
-		row.add_child(_result_button("Retry", HomeKit.CYAN, _restart_current))
-		row.add_child(_result_button("🗺 Levels", HomeKit.GOLD, _open_campaign.bind(hardcore)))
+		var boxed_next: bool = row.get_child_count() > 0       # §19f: only the main action keeps its box
+		var retry := _result_button("Retry", HomeKit.CYAN, _restart_current)
+		if boxed_next:
+			HomeKit.bare_button(retry, HomeKit.CYAN)
+		row.add_child(retry)
+		var lv := _result_button("🗺 Levels", HomeKit.GOLD, _open_campaign.bind(hardcore))
+		HomeKit.bare_button(lv, HomeKit.GOLD)
+		row.add_child(lv)
 	else:
 		# Wide enough that "Play Again" (ES "Jugar de nuevo") stays on one line once GameInfo docks
 		# the card and shrinks it to 3/4.
 		row.add_child(_result_button("Play Again", HomeKit.LIME, _restart_current, 240.0))
-	row.add_child(_result_button("🏠 Home", HomeKit.PURPLE, _go_home))
+	var home_b := _result_button("🏠 Home", HomeKit.PURPLE, _go_home)
+	HomeKit.bare_button(home_b, HomeKit.PURPLE)
+	row.add_child(home_b)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	result_dialog.visible = true
+	_bare_peek_soon()
 	# The card fades in and rises with a little bounce.
 	result_dialog.modulate.a = 0.0
 	var card := result_box.get_parent() as Control
@@ -1874,6 +1886,23 @@ func _show_result() -> void:
 		card.pivot_offset = card.size / 2.0
 		card.scale = Vector2(0.85, 0.85)
 		rtw.tween_property(card, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## GameInfo (app side) adds a flat "See board" button to the card a moment later; its theme box is never
+## drawn, but give it an empty one so nothing can frame it (§19f).
+func _bare_peek_soon() -> void:
+	if not result_box.child_entered_tree.is_connected(_on_result_child):
+		result_box.child_entered_tree.connect(_on_result_child)
+
+func _on_result_child(c: Node) -> void:
+	if c is Button and (c as Button).flat:
+		_bare_peek.call_deferred()
+
+func _bare_peek() -> void:
+	if result_box == null:
+		return
+	for c in result_box.get_children():
+		if c is Button and (c as Button).flat:
+			HomeKit.bare_button(c, Color(0.75, 0.85, 1.0))
 
 ## This run's moves, for the achievements (owner, 2026-10-07: badges for
 ## special manoeuvres -- seals flown through, near misses, chain blasts...).
@@ -2202,6 +2231,9 @@ func _build_game_screen() -> void:
 	top_margin.add_child(top_bar)
 
 	pause_button = _neon_button("⏸ " + tr("Pause"), Color(0.3, 1.0, 1.0))
+	HomeKit.bare_button(pause_button, Color(0.3, 1.0, 1.0))   # §19f: no box in the play HUD (audit 2026-12-22)
+	pause_button.add_theme_color_override("font_color", Color(0.6, 1.0, 1.0))
+	pause_button.add_theme_constant_override("outline_size", 6)
 	pause_button.pressed.connect(_on_pause_pressed)
 	top_bar.add_child(pause_button)
 	# Overtime only: end a cleared level now and bank its stars.
@@ -2360,7 +2392,15 @@ func _stat_label(text: String) -> Label:
 	sb.content_margin_right = 14
 	sb.content_margin_top = 2
 	sb.content_margin_bottom = 2
-	l.add_theme_stylebox_override("normal", sb)
+	# l.add_theme_stylebox_override("normal", sb)
+	# §19f (audit 2026-12-22): the chips were five boxes in the play HUD; the numbers stand bare, the dark
+	# outline above keeps them readable over any arena colour. Same margins, so nothing moves.
+	var bare := StyleBoxEmpty.new()
+	bare.content_margin_left = sb.content_margin_left
+	bare.content_margin_right = sb.content_margin_right
+	bare.content_margin_top = sb.content_margin_top
+	bare.content_margin_bottom = sb.content_margin_bottom
+	l.add_theme_stylebox_override("normal", bare)
 	return l
 
 func _build_result_dialog() -> void:
@@ -2849,3 +2889,41 @@ func _progress_score(d: Dictionary) -> int:
 
 func _exit_tree() -> void:
 	IntroFilm.note_exit(get_tree(), "geometry_wars")
+
+# ---------------------------------------------------------------- hub.py boxes (tools/box_steps.json)
+## Screens for the §19f box count and its pictures. Only tool runs call these (throwaway user folder).
+func review_map() -> void:
+	_open_campaign(false)
+	var d: Dictionary = campaign.data
+	d.beaten[str(campaign.Levels.first_boss())] = true
+	for i in range(1, 73):
+		d.stars[str(i)] = 3
+	campaign.refresh()
+
+func review_card() -> void:
+	campaign._close_card()
+	campaign._show_card(5)
+
+func review_familiars() -> void:
+	campaign._close_card()
+	campaign._show_upgrades()
+
+func review_ship() -> void:
+	campaign._close_card()
+	campaign._show_ship()
+
+func review_cursed() -> void:
+	campaign._close_card()
+	_open_campaign(true)
+	campaign._show_card(1)
+
+func review_play() -> void:
+	campaign._close_card()
+	_start_mode("evolved")
+	home.hide_home()
+	get_tree().paused = false
+
+func review_result() -> void:
+	get_tree().paused = false
+	score = 12340
+	_show_result()
