@@ -1213,10 +1213,6 @@
  "Portal": [
   "scripts\\games\\sky_hop\\sky_hop_world.gd"
  ],
- "Prev": [
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\death\\death_carousel.gd"
- ],
  "Preview": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
  ],
@@ -1298,9 +1294,6 @@
  ],
  "Rested +30% · 6:12": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
- ],
- "Result": [
-  "scripts\\games\\chess\\chess_engine.gd"
  ],
  "Right": [
   "scripts\\games\\death\\death_game.gd"
@@ -1542,12 +1535,6 @@
  "View3D": [
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
- ],
- "WAVE n / 10": [
-  "scripts\\games\\sky_archers\\sky_archers_game.gd"
- ],
- "WAVE n CLEARED": [
-  "scripts\\games\\sky_archers\\sky_archers_game.gd"
  ],
  "WOLF_TOUCH": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
