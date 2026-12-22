@@ -6,6 +6,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { checkAnswer, type Item } from "../_shared/gens/index.ts";
 import { ASSUME, CONTRA, DEONTIC } from "../_shared/gens/exi2_data.ts";
+import { DEONTIC_MORE } from "../_shared/gens/exi_rules.ts";
 
 function oneIndex(it: Item, nOpts: number, expected: number) {
   const ok = Array.from({ length: nOpts }, (_, i) => i).filter((i) => checkAnswer(it.key, i));
@@ -28,7 +29,7 @@ export const CHECKS_EXI2: Record<string, (it: Item) => void> = {
   wason(it) {
     const { rule, cards } = it.display as any;
     let must: boolean[];
-    const people = [...DEONTIC.en, ...DEONTIC.es].find((x) => x[0] === rule);
+    const people = [...DEONTIC.en, ...DEONTIC.es, ...[...DEONTIC_MORE.en, ...DEONTIC_MORE.es].map((x) => x.split("|"))].find((x) => x[0] === rule);
     if (people) {
       const [, , pt, pf, qt, qf] = people;
       assertEquals([...cards].sort().join("|"), [pt, pf, qt, qf].sort().join("|"));
@@ -69,6 +70,20 @@ export const CHECKS_EXI2: Record<string, (it: Item) => void> = {
     const want: Record<string, number> = {
       sheep: p[1], race: p[0], eggs: p[0], widgets: p[1], lilies: p[0] - 1, cuts: p[0] - 1, batball: p[2], fence: p[0] / p[1] + 1, socks: 3,
     };
+    // the 2026-12-22 ones are counted out step by step instead of by formula
+    const count = (f: () => number) => f();
+    const more: Record<string, () => number> = {
+      pages: () => { let n = 0; for (let x = p[0]; x <= p[1]; x++) n++; return n; },
+      siblings: () => new Set([...Array.from({ length: p[0] }, (_, i) => "girl" + i), "boy"]).size,
+      queue: () => { for (let n = 1; n < 99; n++) if (n - p[0] + 1 === p[1]) return n; return 0; },
+      floors: () => { const per = p[1] / (p[0] - 1); let s = 0; for (let f = 1; f < p[2]; f++) s += per; return s; },
+      buses: () => { let left = p[0], n = 0; while (left > 0) { left -= p[1]; n++; } return n; },
+      cup: () => { let left = p[0], n = 0; while (left > 1) { const m = Math.floor(left / 2); n += m; left -= m; } return n; },
+      snail: () => { let h = 0; for (let day = 1; day < 99; day++) { h += p[1]; if (h >= p[0]) return day; h -= p[2]; } return 0; },
+      strikes: () => { const gap = p[1] / (p[0] - 1); let s = 0; for (let k = 1; k < p[2]; k++) s += gap; return s; },
+      handshake: () => { let n = 0; for (let a = 0; a < p[0]; a++) for (let b = a + 1; b < p[0]; b++) n++; return n; },
+    };
+    if (more[id]) want[id] = count(more[id]);
     const v = want[id];
     assert(Number.isInteger(v) && v > 0, `crt ${id}: ${v}`);
     assert(checkAnswer(it.key, String(v)) && !checkAnswer(it.key, String(v + 1)));

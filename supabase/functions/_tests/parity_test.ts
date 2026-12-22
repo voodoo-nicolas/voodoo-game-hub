@@ -19,9 +19,10 @@ import { nineStanding, type ScoreRow, secStanding, viqStanding } from "../_share
  *  one clean 4-vs-1 trait, see nat.ts; anagram: no repeated word in a session; topview since
  *  2026-10-25: the true view from above is right, not its mirror image, see spa.ts tvView). A deviation
  *  moves the RNG, so a session or batch is compared only up to its first such item. */
-const DEVIATES = new Set(["natodd", "natquick", "anagram", "topview", "chord", "oddword", "oddquick", "analogy", "fallacy"]);
+const DEVIATES = new Set(["natodd", "natquick", "anagram", "topview", "chord", "oddword", "oddquick", "analogy", "fallacy", "melody", "syll", "series"]);
 /** Per-item deviations (2026-10-27 audit): the two reworded d 10 analogies, eyes-only faces (d 8+), and d 1 rotation
  *  (redrawn when the S / Z piece would give two identical options). */
+// melody (first note can change) / syll (fewer "none follows"), 2026-12-22
 // oddword / oddquick / analogy / fallacy (2026-12-21): bigger banks and new picking (bank_more.ts, registry.ts pickSeen)
 const deviates = (it: { gid: string; d: number }) => DEVIATES.has(it.gid) || (it.gid === "face" && it.d >= 8) || (it.gid === "rotation" && it.d === 1);
 

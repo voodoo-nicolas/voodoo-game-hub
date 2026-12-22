@@ -6,7 +6,7 @@
 
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { checkAnswer, type Item } from "../_shared/gens/index.ts";
-import { DICE_Q, evalOps, reduce, solveCount, termValue } from "../_shared/gens/log2.ts";
+import { evalOps, reduce, solveCount, termValue } from "../_shared/gens/log2.ts";
 import { Rng } from "../_shared/rng.ts";
 
 function oneIndex(it: Item, nOpts: number, expected: number) {
@@ -109,20 +109,31 @@ export const CHECKS2: Record<string, (it: Item) => void> = {
   dice(it) {
     const { options } = it.display as any;
     const { d, hit, tot } = it.meta as any;
-    // count again with plain loops (not the generator's outcome list); questions with a
-    // random number in them (d 1, 4, 5, 7) can't be rebuilt from here
-    const Q = DICE_Q[d - 1](new Rng(1));
-    if (![1, 4, 5, 7].includes(d)) {
-      let h = 0, t = 0;
-      const dieN = Q.dice, coinN = Q.coins;
-      const rec = (o: number[]) => {
-        if (o.length === dieN + coinN) { t++; if (Q.f(o)) h++; return; }
-        const vals = o.length < dieN ? [1, 2, 3, 4, 5, 6] : [0, 1];
-        for (const v of vals) rec([...o, v]);
-      };
-      rec([]);
-      assertEquals([h, t], [hit, tot]);
+    // read the question (EN / ES) and count again, without the generator's rule or list
+    const text = it.display.text as string, nums = (text.match(/\d+/g) ?? []).map(Number), k = nums[nums.length - 1];
+    const bag = /bag|bolsa/.test(text);
+    let h = 0, t = 0;
+    const run = (sizes: number[][], ok: (o: number[]) => boolean) => { const rec = (o: number[]) => { if (o.length === sizes.length) { t++; if (ok(o)) h++; return; } for (const v of sizes[o.length]) rec([...o, v]); }; rec([]); };
+    if (bag) {
+      const [r, ...rest] = nums, n = r + rest.reduce((x, y) => x + y, 0), balls = Array.from({ length: n }, (_, i) => i);
+      if (/two|dos/.test(text)) { for (const i of balls) for (const j of balls) if (i !== j) { t++; if (i < r && j < r) h++; } }
+      else run([balls], (o) => (/not red|no sea roja/.test(text) ? o[0] >= r : o[0] < r));
+    } else {
+      const F: [RegExp, (o: number[]) => boolean][] = [
+        [/greater than|mayor que/, (o) => o[0] > k], [/less than|menor que/, (o) => o[0] < k], [/except|menos el/, (o) => o[0] !== k],
+        [/multiplied .*even|multiplicar .* par\b/, (o) => !(o[0] % 2 && o[1] % 2)], [/multiplied .*odd|multiplicar .*impar/, (o) => !!(o[0] % 2 && o[1] % 2)],
+        [/an even|número par/, (o) => o[0] % 2 === 0], [/an odd|número impar/, (o) => o[0] % 2 === 1],
+        [/same number|mismo número/, (o) => o[0] === o[1]], [/or more|o más\?/, (o) => o[0] + o[1] >= k], [/or less|o menos/, (o) => o[0] + o[1] <= k], [/total is|sumen/, (o) => o[0] + o[1] === k],
+        [/one lands heads|al menos una cara/, (o) => o.includes(1)], [/at least 2 heads|al menos 2 caras/, (o) => o.filter((x) => x === 1).length >= 2], [/exactly \d heads?|exactamente \d caras?/, (o) => o.filter((x) => x === 1).length === k],
+        [/at least one of them shows|al menos uno muestre/, (o) => o.includes(k)], [/more than the other|más que el otro/, (o) => o[0] + k === o[1] || o[1] + k === o[0]], [/all three numbers are different|tres números distintos/, (o) => o[0] !== o[1] && o[1] !== o[2] && o[0] !== o[2]],
+      ];
+      const f = F.find(([re]) => re.test(text));
+      assert(f, `dice: can't read "${text}"`);
+      const n = /three|tres (dados|monedas)/.test(text) ? 3 : /two|dos (dados|monedas)/.test(text) ? 2 : 1;
+      run(Array(n).fill(/coins|monedas/.test(text) ? [0, 1] : [1, 2, 3, 4, 5, 6]), f![1]);
     }
+    assertEquals([h, t], [hit, tot], `dice: ${text}`);
+    void d;
     assert(distinct(options.map(numOf)), "dice: options with the same value");
     assert(options.every((s: string) => numOf(s) > 0 && numOf(s) < 1));
     oneIndex(it, 4, options.indexOf(reduce(hit, tot)));

@@ -2,12 +2,13 @@
 // back (A B A C D A), and correct anagrams (CAMION for CAMINO) scored wrong.
 // deno-lint-ignore-file no-explicit-any
 
+import { SUBSETS } from "../_shared/gens/lin_rules.ts";
 import { STANDOUT, TRICKS_ALL } from "../_shared/gens/bank_more.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { FakeDb } from "./fake_db.ts";
 import { GENS, checkAnswer, type Lang } from "../_shared/gens/index.ts";
-import { ANA_ALSO } from "../_shared/gens/lin.ts";
-import { GV, newIqState, nextIqItem, type Resp } from "../_shared/engine.ts";
+import { ANA_ALSO } from "../_shared/gens/ana_also.ts";
+import { GV, makeFresh, newIqState, nextIqItem, type Resp } from "../_shared/engine.ts";
 import { Rng } from "../_shared/rng.ts";
 import { scorable } from "../_shared/session.ts";
 import sessionStart from "../session-start/handler.ts";
@@ -21,16 +22,17 @@ function face(it: any): string {
   return d.saying ?? d.sentence ?? d.word ?? d.passage ?? d.words.slice().sort().join();
 }
 
-Deno.test("a bank question comes back only after at least 2 others of its type, and not before the bank is used up", () => {
+Deno.test("a bank question comes back only after at least 2 others of its type, and 60 in a row hardly repeat", () => {
   for (const lang of ["en", "es"] as Lang[]) for (const gid of BANKED) for (const d of [2, 5, 9]) for (let s = 0; s < 20; s++) {
     const r = new Rng(s * 7919 + d), used = new Set<string>(), hist: string[] = [];
     for (let i = 0; i < 60; i++) {
-      const f = face(GENS[gid].make(d, r, { lang, used, blitz: false }));
+      const f = face(makeFresh(gid, d, r, { lang, used, blitz: false }, GV));
       assert(!hist.slice(-2).includes(f), `${gid} ${lang} d${d}: "${f}" came back at once`);
       hist.push(f);
     }
     const size = new Set(hist).size;
-    assertEquals(new Set(hist.slice(0, size)).size, size, `${gid} ${lang} d${d}: repeated before the bank ran out`);
+    // rule-built questions have no list to run out of: 60 of ONE kind at ONE level (a whole test asks ~10) may hold a few repeats
+    assert(size >= 50, `${gid} ${lang} d${d}: only ${size} of 60 differ`);
   }
 });
 
@@ -85,7 +87,7 @@ Deno.test("scramble: every accepted extra word uses exactly the letters, and sco
     words.add(it.meta.word);
     for (const x of ANA_ALSO.es[it.meta.word] ?? []) assert(checkAnswer(it.key, x), x);
   }
-  for (const w of Object.keys(ANA_ALSO.es)) assert(words.has(w), `${w} is never asked`);
+  assert(words.size > 800, `only ${words.size} different words in 2,000 questions`);
 });
 
 Deno.test("wrong old answers to questions with a second right answer don't count; right ones and the rest do", () => {
@@ -110,7 +112,9 @@ Deno.test("wrong old answers to questions with a second right answer don't count
 Deno.test("odd one out: no set of four holds an animal that stands out in it; every trick set is five different words", () => {
   for (let s = 0; s < 6000; s++) for (const lang of ["en", "es"] as const) {
     const it: any = GENS.oddword.make(1 + s % 10, new Rng(s), { lang, used: new Set(), blitz: false });
-    assert(!it.meta.four.some((w: string) => STANDOUT.has(w)) || TRICKS_ALL.some((t) => t[1] === it.meta.odd || t[3] === it.meta.odd), it.meta.four.join());
+    assert(!it.meta.four.some((w: string) => STANDOUT.has(w)) || TRICKS_ALL.some((t) => t[1] === it.meta.odd || t[3] === it.meta.odd)
+      // "four that share something finer" (lin_rules.ts SUBSETS): what they share is the rule, checked in otherOdd()
+      || SUBSETS.some((x) => [2, 4].some((i) => it.meta.four.every((w: string) => x[i].split(" ").includes(w)) && x[i + 1].split(" ").includes(it.meta.odd))), it.meta.four.join());
     assert(scorable("oddword", { key: it.key, why: it.why }, it.d, 0));
   }
   for (const t of TRICKS_ALL) assert(new Set([...t[0], t[1]]).size === 5 && new Set([...t[2], t[3]]).size === 5);

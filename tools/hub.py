@@ -2002,8 +2002,24 @@ def cmd_test(args) -> None:
         for line in problems[:8]:
             print("         " + line)
         failed += bool(problems)
+    if "voodoo_iq" in ids:
+        failed += not iq_questions_ok()
     if failed:
-        raise ToolError(f"{failed} scene(s) printed errors")
+        raise ToolError(f"{failed} scene(s) or check(s) failed")
+
+
+def iq_questions_ok() -> bool:
+    """IQ Test: a quick run of the question validator (every type, both languages: exactly one right answer).
+    The full run is `node tools/iq_validate.mjs` (10,000 per type, a few minutes)."""
+    node = shutil.which("node")
+    if not node:
+        print("  skipped: IQ question validator (Node isn't installed)")
+        return True
+    r = subprocess.run([node, str(ROOT / "tools" / "iq_validate.mjs"), "--n", "400"], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
+    print(("  ok   " if r.returncode == 0 else "  FAIL ") + "IQ question validator")
+    if r.returncode:
+        print("\n".join("         " + x for x in r.stdout.splitlines() if not x.startswith(("ℹ", "✔")))[-3000:])
+    return r.returncode == 0
 
 
 def cmd_export(args) -> None:
