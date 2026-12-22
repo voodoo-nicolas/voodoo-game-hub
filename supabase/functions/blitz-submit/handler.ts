@@ -1,6 +1,7 @@
 // blitz-submit: score a whole Blitz run in one call (spec §5).
 //
 // POST { session_id, reason?: "time" | "quit",
+//        skip?: ["MUS", "KIN"]  sections the player had to leave out on the way (nothing else can be),
 //        answers: [{ seq, value, ms } | { seq, skip: true, ms? }, ...] }   in play order
 //   value: option index | typed text | tap outcome; null = the item timed out
 //   ms:    time the item was on screen and ready
@@ -34,10 +35,12 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   const count = blitzBatchSize(s.dur_s);
   const answers = body.answers;
   if (!Array.isArray(answers) || answers.length > count) throw new HttpError(400, "bad_answers");
-  const items = blitzBatch(s.seed, s.scope, s.lang, count);
+  const items = blitzBatch(s.seed, s.scope, s.lang, count, s.state.skip);
+  const gone = s.kind === "normal" && s.scope === "ALL" && Array.isArray(body.skip) ? ["MUS", "KIN"].filter((x) => body.skip.includes(x)) : [];
+  if (gone.length) s.state.skip = [...new Set([...(s.state.skip ?? []), ...gone])]; // for the result (the batch above is already made)
   let scored: BlitzScored;
   try {
-    scored = scoreBlitz(items, answers as BlitzAnswer[]);
+    scored = scoreBlitz(items, answers as BlitzAnswer[], gone);
   } catch (e) {
     throw new HttpError(400, "bad_answers", (e as Error).message);
   }

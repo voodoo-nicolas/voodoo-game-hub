@@ -15,7 +15,7 @@ export interface SessionRow {
   id: string; user_id: string; mode: "iq" | "blitz"; kind: "normal" | "daily" | "duel";
   scope: string; dur_s: number; ranked: boolean; seed: number; lang: Lang;
   started_at: string; deadline: string; status: "live" | "done" | "abandoned";
-  flags: Flags; result: any; state: IqState & { duel?: string };
+  flags: Flags; result: any; state: IqState & { duel?: string; skips?: boolean };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,7 +82,9 @@ async function storedResult(db: Db, s: SessionRow) {
 async function scoreIqSession(db: Db, s: SessionRow): Promise<IqResult> {
   const self = s.scope === "SELF";
   // "Will you remember?" trials have no confidence: they're scored from state.recall instead
-  const resp = (await answeredResponses(db, s.id, true)).filter((r) => !self || r.gid !== RECALL);
+  // a section skipped on the way counts as skipped, not as failed: its answers are left out
+  const skip = s.state.skip ?? [];
+  const resp = (await answeredResponses(db, s.id, true)).filter((r) => (!self || r.gid !== RECALL) && !skip.includes(r.sec));
   return scoreIQ(resp, s.flags, self ? { rows: resp.map((r) => ({ u: r.u, conf: r.conf ?? 0 })), pred: s.state.pred ?? null, recall: s.state.recall ?? [] } : null);
 }
 
@@ -101,13 +103,21 @@ async function viqChecklist(db: Db, userId: string, upTo?: string) {
   return viq;
 }
 
+/** Sections of an all-mixed test (with Self, which only has its own test: 9 in the game). */
+const skipInfo = (s: SessionRow) => (s.state.skip?.length ? { skip: s.state.skip } : {});
+
 /** Score an IQ session from its stored answers (spec §3) and, if ranked, write one
- *  section_scores row per section played. */
+ *  section_scores row per section played.
+ *  Quitting a timed test of ONE section leaves it midway: it counts as skipped (owner, 2026-12-22),
+ *  so the result is shown but no score is saved (`dropped`). Its time running out, Finish on an
+ *  endless test, and a closed app (reason "abandoned") are scored as before. */
 export async function finishIq(db: Db, s: SessionRow, reason: string) {
   const res = await scoreIqSession(db, s);
-  const result: Record<string, unknown> = { ...res, reason, lang: s.lang, ranked: s.ranked, mode: s.mode, scope: s.scope };
+  const result: Record<string, unknown> = { ...res, reason, lang: s.lang, ranked: s.ranked, mode: s.mode, scope: s.scope, ...skipInfo(s) };
+  const dropped = reason === "quit" && s.scope !== "ALL" && s.dur_s > 0 && s.state.skips === true;
+  if (dropped) result.dropped = true;
   if (!await claim(db, s, reason === "abandoned" ? "abandoned" : "done", result, s.flags)) return await storedResult(db, s);
-  if (s.ranked) {
+  if (s.ranked && !dropped) {
     const day = utcDay();
     const rows = Object.entries(res.secs).filter(([, r]) => r.n).map(([sec, r]) => ({
       session_id: s.id, user_id: s.user_id, sec, day, ...scoreCols(res, r), lang: s.lang,
@@ -158,7 +168,7 @@ const better = (a: { pts: number; correct: number }, b?: { pts: number; correct:
 export async function finishBlitz(db: Db, s: SessionRow, scored: BlitzScored | null, reason: string) {
   const empty: BlitzResult = { blitz: true, pts: 0, correct: 0, wrong: 0, skipped: 0, n: 0, acc: 0, flags: s.flags, flagged: false };
   const res = scored ? scored.result : empty;
-  const result: Record<string, unknown> = { ...res, reason, lang: s.lang, ranked: s.ranked, mode: s.mode, kind: s.kind, scope: s.scope, dur_s: s.dur_s };
+  const result: Record<string, unknown> = { ...res, reason, lang: s.lang, ranked: s.ranked, mode: s.mode, kind: s.kind, scope: s.scope, dur_s: s.dur_s, ...skipInfo(s) };
   if (!await claim(db, s, scored ? "done" : "abandoned", result, res.flags)) return await storedResult(db, s);
 
   if (scored && scored.rows.length) {

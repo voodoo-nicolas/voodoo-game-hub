@@ -88,8 +88,13 @@ var last_result: Dictionary = {}
 var fresh_result := true
 ## The player can't play sound right now: musical questions are passed over
 ## (sent as unanswered, like a timeout) for the rest of this test.
-var skip_music := false
-var skip_kin := false   # body / motor trials skipped for this test (device check, owner 2026-11-30)
+# Since 2026-12-22 (owner) a section the player can't do now is left out whole: the server never
+# draws it and it doesn't count. `skip_secs` = left out of the running test; `cant` = what the
+# player set on the options screen this visit ({"MUS": true = leave out}), over the device check.
+# (skip_music and skip_kin became entries of skip_secs: body / motor trials are skipped for this
+# test after a device check, owner 2026-11-30.)
+var skip_secs: Array = []
+var cant := {}
 ## The text size changed while paused: the question is laid out again on Continue.
 var relayout_item := false
 const SOUND_OPTIONS_PATH := "res://scripts/common/sound_options.gd"
@@ -362,8 +367,7 @@ func _show_home() -> void:
 			keep_scroll = old_sc.scroll_vertical
 	screen_name = "home"
 	running = false
-	skip_music = false
-	skip_kin = false
+	skip_secs = []
 	_close_overlays()
 	var box := _new_page(true)
 	_restore_scroll(keep_scroll)
@@ -816,14 +820,56 @@ func _on_profile_saved(ok: bool, _code: int, data: Dictionary) -> void:
 
 func _start_from_setup() -> void:
 	var iq_mode: bool = setup.mode == "iq"
-	var cfg := {"mode": setup.mode, "kind": "normal", "scope": setup.scope, "dur": setup.dur if iq_mode else setup.bdur, "ranked": bool(setup.ranked), "lang": T.lang(), "gv": Items.GV}
+	var cfg := {"mode": setup.mode, "kind": "normal", "scope": setup.scope, "dur": setup.dur if iq_mode else setup.bdur, "ranked": bool(setup.ranked), "lang": T.lang(), "gv": Items.GV, "skip": _left_out()}
 	if not api.is_signed_in():
 		_toast(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."))
+		return
+	if setup.scope == "MUS" and _device_cant("MUS"):
+		_show_cant_start(cfg)
 		return
 	if iq_mode and setup.scope == "SELF":
 		_show_prediction(cfg)
 	else:
 		_request_start(cfg)
+
+## Sections an all-mixed test leaves out: what the player chose this visit, else what the device can't do.
+func _left_out() -> Array:
+	if str(setup.scope) != "ALL":
+		return []
+	return ["MUS", "KIN"].filter(func(s): return bool(cant.get(s, _device_cant(s))))
+
+func _device_cant(sec: String) -> bool:
+	return _is_silent() if sec == "MUS" else (not _has_touch() if sec == "KIN" else false)
+
+## Nothing could be heard now: the hub's sound is off, there is no sound output, or the phone's
+## media volume is at zero (Android only, asked through the engine's own Java bridge).
+func _is_silent() -> bool:
+	if AudioServer.is_bus_mute(0) or AudioServer.get_bus_volume_db(0) < -50.0 or AudioServer.get_output_device_list().is_empty():
+		return true
+	if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
+		var ctx = Engine.get_singleton("AndroidRuntime").getApplicationContext()
+		var am = ctx.getSystemService("audio") if ctx else null
+		if am:
+			var vol = am.getStreamVolume(3)  # 3 = AudioManager.STREAM_MUSIC
+			return vol is int and vol == 0
+	return false
+
+## The Musical test, with the sound off: say so before it starts.
+func _show_cant_start(cfg: Dictionary) -> void:
+	var box := _overlay()
+	box.add_child(_label("🔇 " + tr("Your sound is off"), 32, Color.WHITE))
+	box.add_child(_label(tr("Every question in this section is something to listen to. Turn the volume up first, or come back later."), 22, FG, W - 80))
+	box.add_child(_button(tr("I can hear it: start"), func():
+		_close_overlays()
+		_request_start(cfg), GOOD, Vector2(0, 80), 28))
+	box.add_child(_link(tr("Not now"), _close_overlays))
+
+## Bare text that can be tapped: no box around it (STANDARDS §19f).
+func _link(text: String, cb: Callable, color: Color = FG2, font := 24) -> Button:
+	var b := _button(text, cb, color, Vector2(0, 60), font)
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	return b
 
 ## SELF: the player predicts their score before the first item (sent with session-start).
 func _show_prediction(cfg: Dictionary) -> void:
@@ -930,6 +976,7 @@ func _busy(on: bool, fn := "") -> void:
 func _begin_session(data: Dictionary) -> void:
 	session = data
 	seen = {}
+	skip_secs = Array(data.get("skip", []))
 	blitz_items = data.get("items", [])
 	blitz_index = 0
 	blitz_answers = []
@@ -995,11 +1042,8 @@ func _present(it: Dictionary) -> void:
 	if count_label:
 		count_label.text = "# %d" % (blitz_index + 1)
 	var gid := str(it.get("gid", ""))
-	if skip_music and str(it.get("sec", "")) == "MUS":
-		_pass_music_item()
-		return
-	if skip_kin and _is_kin(it):
-		_pass_music_item("🙌 " + tr("Body question skipped"))
+	if str(it.get("sec", "")) in skip_secs:  # Speed Round (its questions are all here already), or an older server
+		_pass_item()
 		return
 	if not seen.has(gid):
 		seen[gid] = true
@@ -1019,10 +1063,10 @@ func _mount_item() -> void:
 		chip.add_child(_button("💡 " + tr("Example"), _show_example.bind(gid), FG2, Vector2(170, 48), 20))  # a width, or the wrapping text squeezes it to a sliver
 	elif sec == "MUS":
 		chip.add_child(_spacer())
-		chip.add_child(_button("🔇 " + tr("No sound?"), _no_sound, FG2, Vector2(200, 48), 20))
+		chip.add_child(_button("🔇 " + tr("No sound?"), _cant_do.bind("MUS"), FG2, Vector2(200, 48), 20))
 	elif _is_kin(item):
 		chip.add_child(_spacer())
-		chip.add_child(_button("🙌 " + tr("Skip?"), _no_kin, FG2, Vector2(160, 48), 20))
+		chip.add_child(_button("🙌 " + tr("Skip?"), _cant_do.bind("KIN"), FG2, Vector2(160, 48), 20))
 	view = Items.build(item, _is_blitz())
 	view.submitted.connect(_on_item_submitted)
 	view.timer_ready.connect(_on_item_ready)
@@ -1056,15 +1100,16 @@ func _show_instructions(it: Dictionary) -> void:
 		player.stream = Audio.test_tone()
 		box.add_child(player)
 		box.add_child(_button("▶ " + T.t("test_tone"), player.play, T.sec_color("MUS"), Vector2(0, 64), 24))
-		box.add_child(_button("🔇 " + tr("I can't play sound right now"), _no_sound, FG2, Vector2(0, 64), 22))
 	if _is_kin(it):
 		# Device check: the body trials are built for a touchscreen held in the hand. With a mouse or
 		# trackpad (PC) they measure something else, so the player can skip them for this test.
 		if not _has_touch():
-			box.add_child(_label("🖱 " + tr("This device has no touchscreen. Body questions are timed taps and drags made for a phone: with a mouse they work differently and may not reflect your real skill. You can skip them; your IQ score (Logic, Spatial and Verbal) isn't affected."), 21, Color("#ffcc55"), W - 80))
-		box.add_child(_button("🙌 " + tr("Skip body questions"), _no_kin, FG2, Vector2(0, 64), 22))
+			box.add_child(_label("🖱 " + tr("This device has no touchscreen. Body questions are timed taps and drags made for a phone: with a mouse they work differently and may not reflect your real skill. You can leave them out: it doesn't affect your score."), 21, Color("#ffcc55"), W - 80))
 	if gid in EXAMPLE_GIDS:
 		_add_example(box, gid)
+	# the first question of a section: a way out of the whole section, before it starts
+	if _can_leave_out(sec):
+		box.add_child(_link(tr("I can't do this section now"), _cant_do.bind(sec), FG, 22))
 	box.add_child(_label(T.t("clock_paused"), 18, FG2, W - 80))
 	_pin_to_overlay(_button(T.t("start_timer"), func():
 		_close_overlays()
@@ -1114,59 +1159,51 @@ func _close_example() -> void:
 	_close_overlays()
 	paused = false
 
-# ------------------------------------------------------------------ no sound
+# ------------------------------------------------------------------ sections left out
 
-## Musical questions need sound. In a mixed test they can be passed over for the
-## rest of the test (each counts as unanswered, for the Musical section only);
-## a Musical-only test can just end here.
-func _no_sound() -> void:
-	if not running or waiting or (view != null and view.done):
+## Can the running test go on without `sec`? A Speed Round only for what a device can't do
+## (sound, touch): its questions are fixed, so leaving out others would be choosing the easy ones.
+func _can_leave_out(sec: String) -> bool:
+	if str(session.get("kind", "normal")) != "normal":
+		return false
+	if str(session.get("scope", "")) != "ALL":
+		return sec in ["MUS", "KIN"]
+	if _is_blitz():
+		return sec in ["MUS", "KIN"]
+	return T.secs().size() - 1 - skip_secs.size() > 2  # Self is never in the mix; at least two must stay
+
+## "I can't do this section now" (no sound, no touchscreen, or any other reason). In a mixed test
+## the whole section is left out from here on and doesn't count; a one-section test can end here.
+func _cant_do(sec: String) -> void:
+	if not running or waiting or (view != null and view.done) or not _can_leave_out(sec):
 		return
 	_close_overlays()
 	paused = true
 	var box := _overlay()
-	box.add_child(_label("🔇 " + tr("No sound right now?"), 32, Color.WHITE))
-	if str(session.get("scope", "")) == "MUS":
-		box.add_child(_label(tr("This section is all musical questions, so it needs sound. End the test now and come back when you can listen."), 22, FG, W - 80))
+	box.add_child(_label(tr("Leave this section out?"), 32, Color.WHITE))
+	box.add_child(_label(_sec_name(sec), 26, T.sec_color(sec)))
+	if str(session.get("scope", "")) == "ALL":
+		box.add_child(_label(tr("No more questions from it in this test, and it won't count: your score comes only from the sections you do."), 22, FG, W - 80))
+		box.add_child(_button(tr("Leave it out"), _leave_out.bind(sec), GOOD, Vector2(0, 76), 26))
 	else:
-		box.add_child(_label(tr("You can skip the musical questions for the rest of this test. Each one counts as unanswered for the Musical section only: your IQ score (Logic, Spatial and Verbal) isn't affected."), 22, FG, W - 80))
-		box.add_child(_button(tr("Skip musical questions"), _start_skipping_music, GOOD, Vector2(0, 76), 26))
-	box.add_child(_button(tr("End the test"), _end_from_no_sound, Color("#ff4f9a"), Vector2(0, 68), 24))
-	box.add_child(_button(tr("Back"), _back_from_no_sound, FG2, Vector2(0, 64), 24))
+		if sec == "MUS":
+			box.add_child(_label(tr("This section is all musical questions, so it needs sound. End the test now and come back when you can listen."), 22, FG, W - 80))
+		else:
+			box.add_child(_label(tr("This section is all body questions, so it needs a touchscreen. End the test now and come back on a phone or tablet."), 22, FG, W - 80))
+		box.add_child(_button(tr("End the test"), _end_from_no_sound, Color("#ff4f9a"), Vector2(0, 68), 24))
+	box.add_child(_link(tr("Back"), _back_from_no_sound))
+
+func _leave_out(sec: String) -> void:
+	skip_secs.append(sec)
+	_close_overlays()
+	paused = false
+	_pass_item()
 
 func _is_kin(it: Dictionary) -> bool:
 	return str(it.get("sec", "")) == "KIN" or str(it.get("gid", "")) in Items.KIN_GIDS
 
 func _has_touch() -> bool:
 	return DisplayServer.is_touchscreen_available()
-
-## Same choices as "No sound?", for the body / motor trials (device check).
-func _no_kin() -> void:
-	if not running or waiting or (view != null and view.done):
-		return
-	_close_overlays()
-	paused = true
-	var box := _overlay()
-	box.add_child(_label("🙌 " + tr("Skip body questions?"), 32, Color.WHITE))
-	if str(session.get("scope", "")) == "KIN":
-		box.add_child(_label(tr("This section is all body questions, so it needs a touchscreen. End the test now and come back on a phone or tablet."), 22, FG, W - 80))
-	else:
-		box.add_child(_label(tr("You can skip the body questions for the rest of this test. Each one counts as unanswered for the Bodily-Kinesthetic section only: your IQ score (Logic, Spatial and Verbal) isn't affected."), 22, FG, W - 80))
-		box.add_child(_button(tr("Skip body questions"), _start_skipping_kin, GOOD, Vector2(0, 76), 26))
-	box.add_child(_button(tr("End the test"), _end_from_no_sound, Color("#ff4f9a"), Vector2(0, 68), 24))
-	box.add_child(_button(tr("Back"), _back_from_no_sound, FG2, Vector2(0, 64), 24))
-
-func _start_skipping_kin() -> void:
-	skip_kin = true
-	_close_overlays()
-	paused = false
-	_pass_music_item("🙌 " + tr("Body question skipped"))
-
-func _start_skipping_music() -> void:
-	skip_music = true
-	_close_overlays()
-	paused = false
-	_pass_music_item()
 
 func _end_from_no_sound() -> void:
 	_close_overlays()
@@ -1180,20 +1217,21 @@ func _back_from_no_sound() -> void:
 	else:
 		paused = false
 
-## Passes over the current musical question: Blitz skips it, the IQ test sends
-## it as unanswered (null = the timer ran out; never scored as too fast).
-func _pass_music_item(msg := "") -> void:
+## Passes over the current question, whose section is left out. IQ test: tells the server, which
+## drops it and sends one from another section (an older server reads it as unanswered).
+## Speed Round: skipped here at no cost, and blitz-submit is told at the end.
+func _pass_item() -> void:
 	if view != null and not view.done:
 		view.done = true
-	_toast(msg if msg != "" else "🔇 " + tr("Musical question skipped"))
 	if _is_blitz():
-		blitz_answers.append({"seq": int(item.get("seq", 0)), "skip": true, "ms": int(round(item_ms))})
+		blitz_answers.append({"seq": int(item.get("seq", 0)), "skip": true, "ms": 0})
 		blitz_index += 1
 		var tw := create_tween()
-		tw.tween_interval(0.14)
+		tw.tween_interval(0.02)
 		tw.tween_callback(_next_blitz)
 		return
-	_send_answer({"seq": int(item.get("seq", 0)), "value": null, "ms": int(round(item_ms)), "skipped": true})
+	_toast(tr("Left out: %s") % _sec_name(str(item.get("sec", ""))))
+	_send_answer({"seq": int(item.get("seq", 0)), "value": null, "ms": 0, "skipped": true, "skip_sec": str(item.get("sec", ""))})
 
 # ------------------------------------------------------------------ pause
 
@@ -1350,6 +1388,8 @@ func _on_confidence(answer: Dictionary, conf: float) -> void:
 func _send_answer(answer: Dictionary) -> void:
 	pending_answer = answer
 	var body := {"session_id": session.get("session_id", ""), "seq": answer.seq, "value": answer.value, "client_ms": answer.ms}
+	if answer.has("skip_sec"):
+		body.skip_sec = answer.skip_sec
 	if answer.has("conf"):
 		body.conf = answer.conf
 	pending_body = body
@@ -1485,7 +1525,10 @@ func _confirm_quit() -> void:
 		box.add_child(_button(tr("See my score"), _finish_endless, GOOD))
 		return
 	box.add_child(_label(T.t("quit_q"), 34, Color.WHITE))
-	box.add_child(_label(tr("This ranked test will be scored with the answers you gave.") if session.get("ranked", false) else T.t("quit_practice"), 22, FG, W - 80))
+	# one timed section left midway counts as skipped (owner, 2026-12-22)
+	var midway: bool = not _is_blitz() and str(session.get("scope", "ALL")) != "ALL"
+	var ranked_text := tr("You are in the middle of this section, so it counts as skipped: no score is saved.") if midway else tr("This ranked test will be scored with the answers you gave.")
+	box.add_child(_label(ranked_text if session.get("ranked", false) else T.t("quit_practice"), 22, FG, W - 80))
 	box.add_child(_button(T.t("keep_going"), _close_overlays, GOOD))
 	box.add_child(_button(T.t("quit_score"), func():
 		_close_overlays()
@@ -1507,7 +1550,7 @@ func _finish(reason: String) -> void:
 	_close_overlays()
 	_busy(true, "blitz-submit" if _is_blitz() else "session-finish")
 	if _is_blitz():
-		api.call_fn("blitz-submit", {"session_id": session.get("session_id", ""), "answers": blitz_answers, "reason": reason}, _on_finished)
+		api.call_fn("blitz-submit", {"session_id": session.get("session_id", ""), "answers": blitz_answers, "reason": reason, "skip": skip_secs}, _on_finished)
 	else:
 		api.call_fn("session-finish", {"session_id": session.get("session_id", ""), "reason": reason}, _on_finished)
 
@@ -1755,7 +1798,7 @@ func _show_results(res: Dictionary) -> void:
 		if blitz:
 			info.high("Best Blitz points", float(res.get("pts", 0.0)))
 	_flush_practice()
-	if fresh_result and not blitz and bool(res.get("ranked", false)) and res.get("secs") is Dictionary:
+	if fresh_result and not blitz and bool(res.get("ranked", false)) and not bool(res.get("dropped", false)) and res.get("secs") is Dictionary:
 		_check_awards(res.secs.keys(), false)  # this test may have earned a genius medal
 	var box := _new_page(true)
 	box.add_child(_neon_title(T.t("your_result"), 44))
@@ -1764,6 +1807,10 @@ func _show_results(res: Dictionary) -> void:
 	if str(res.get("reason", "")) == "quit":
 		sub += " · " + T.t("ended_early")
 	box.add_child(_label(sub, 22, FG2, W))
+	if bool(res.get("dropped", false)):
+		box.add_child(_label(tr("You left this section midway, so it counts as skipped: this score is not saved."), 22, WARN, W))
+	if str(res.get("scope", "")) == "ALL":
+		_sections_line(box, res)
 	if blitz:
 		_blitz_results(box, res)
 	else:
@@ -1782,6 +1829,15 @@ func _show_results(res: Dictionary) -> void:
 	box.add_child(row)
 	box.add_child(_button("🏆 " + T.t("nav_boards"), _show_boards, WARN, Vector2(0, 72), 26))
 	box.add_child(_button(T.info("button"), _show_info.bind(_show_results.bind(res)), ACCENT, Vector2(0, 68), 24))
+
+## "6 of 9 sections", and which ones were left out (they don't count).
+func _sections_line(box: VBoxContainer, res: Dictionary) -> void:
+	var gone: Array = res.get("skip", []) if res.get("skip", []) is Array else []
+	if not bool(res.get("blitz", false)):
+		box.add_child(_label(tr("%d of %d sections") % [res.get("secs", {}).size(), T.secs().size()], 26, Color.WHITE, W))
+	if not gone.is_empty():
+		var names := gone.map(func(s): return _sec_name(str(s)))
+		box.add_child(_label(tr("Left out, not counted: %s") % ", ".join(names), 20, FG2, W))
 
 func _stat(parent: Container, lab: String, value: String) -> void:
 	var col := VBoxContainer.new()

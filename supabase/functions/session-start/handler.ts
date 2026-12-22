@@ -4,6 +4,8 @@
 //        dur: minutes (iq: 5/15/30/60, or 0 = endless: no clock, the player ends it)
 //             | seconds (blitz: 60/120/180/300),
 //        ranked: bool, duel?: "<6-char code>", lang?: "en"|"es", pred?: 0..1 (SELF only),
+//        skip?: ["MUS", "KIN", ...]  all-mixed only: sections left out (engine.ts cleanSkip); a client
+//              that sends the field at all (even empty) knows about skipped sections,
 //        gv?: generator version the game can draw (engine.ts GV; absent = 0) }
 // -> IQ:    { session_id, deadline, ..., first_item }
 // -> Blitz: { session_id, deadline, ..., first_item, items }   (whole batch, no keys)
@@ -19,7 +21,7 @@
 import { type Call, HttpError, must } from "../_shared/http.ts";
 import { closeStaleSessions } from "../_shared/session.ts";
 import { profileNow } from "../_shared/standings.ts";
-import { blitzBatch, blitzBatchSize, BLITZ_DURS, FACE_GV, GV, IQ_DURS, type IqState, MIXED_POOL, newIqState, nextIqItem, publicItem, restyle, SECS, storedKey } from "../_shared/engine.ts";
+import { blitzBatch, blitzBatchSize, BLITZ_DURS, cleanSkip, FACE_GV, GV, IQ_DURS, type IqState, MIXED_POOL, newIqState, nextIqItem, publicItem, restyle, SECS, storedKey } from "../_shared/engine.ts";
 import { dailySeed, randomSeed, Rng, utcDay } from "../_shared/rng.ts";
 import { type ScoreRow, secStanding } from "../_shared/standings.ts";
 import type { Lang } from "../_shared/gens/index.ts";
@@ -46,7 +48,7 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   let dur = Number(body.dur);
   let ranked = body.ranked === true;
   let seed = randomSeed();
-  const state: Partial<IqState> & { duel?: string } = {};
+  const state: Partial<IqState> & { duel?: string; skips?: boolean } = {};
   const todayStart = utcDay() + "T00:00:00Z";
 
   if (kind === "daily") {
@@ -73,6 +75,12 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   // them from the seed); only their faces' hairstyles follow gv (FACE_GV)
   const gv = Math.max(0, Math.min(GV, Math.floor(Number(body.gv) || 0)));
   if (mode === "iq" && gv) state.gv = gv;
+  // Daily Brain and Duels are the same run for everyone: nothing is left out there
+  if (kind === "normal" && Array.isArray(body.skip)) {
+    state.skips = true;
+    const skip = cleanSkip(scope, body.skip);
+    if (skip.length) state.skip = skip;
+  }
 
   if (ranked) {
     let why: string | null = null;
@@ -98,10 +106,10 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   await closeStaleSessions(db, uid, 0);
   const deadline = new Date(now + (durS ? durS * 1000 + DEADLINE_GRACE_MS : ENDLESS_MS)).toISOString();
   const base = { user_id: uid, mode, kind, scope, dur_s: durS, ranked, seed, lang, started_at: new Date(now).toISOString(), deadline };
-  const meta = { mode, kind, scope, dur_s: durS, ranked, lang };
+  const meta = { mode, kind, scope, dur_s: durS, ranked, lang, ...(state.skip ? { skip: state.skip } : {}) };
 
   if (mode === "blitz") {
-    const batch = blitzBatch(seed, scope, lang, blitzBatchSize(durS));
+    const batch = blitzBatch(seed, scope, lang, blitzBatchSize(durS), state.skip);
     // gv 9 packs draw the new hairstyles (cosmetic, so blitz-submit's regenerated batch still scores the same)
     if (gv >= FACE_GV) { const rr = new Rng(seed ^ 0x5eed); batch.forEach((it) => restyle(it, rr)); }
     const items = batch.map((it, i) => publicItem(it, i));

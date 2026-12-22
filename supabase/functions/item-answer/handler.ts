@@ -1,6 +1,9 @@
 // item-answer: score one IQ-test answer and serve the next item (spec §5).
 //
-// POST { session_id, seq, value, client_ms, conf? }
+// POST { session_id, seq, value, client_ms, conf? }   or   { session_id, seq, skip_sec }
+//   skip_sec:  all-mixed only: the player can't do the pending question's section now. The pending
+//              question is dropped unanswered, the section never comes back in this test, and what
+//              was already answered in it doesn't count. No feedback.
 //   value:     option index | typed text | tap outcome ('hit' ...) | timing offset (ms)
 //              | null (item timer ran out) | "__hidden" (app left during the item)
 //   client_ms: answer time measured by the client (from when the item was ready)
@@ -21,7 +24,7 @@
 // deno-lint-ignore-file no-explicit-any
 
 import { type Call, HttpError, must } from "../_shared/http.ts";
-import { CONF_LEVELS, judge, nextIqItem, practiceFeedback, publicItem, RECALL, storedKey } from "../_shared/engine.ts";
+import { cleanSkip, CONF_LEVELS, judge, nextIqItem, practiceFeedback, publicItem, RECALL, storedKey } from "../_shared/engine.ts";
 import { recallScore } from "../_shared/gens/index.ts";
 import { clamp } from "../_shared/irt.ts";
 import { answeredResponses, finishIq, loadSession } from "../_shared/session.ts";
@@ -41,6 +44,23 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   if (seq !== p.seq) {
     if (seq === p.seq - 1 && p.answer_key.pub) return { next_item: p.answer_key.pub };
     throw new HttpError(409, "out_of_order", undefined, { expected: p.seq });
+  }
+
+  if (body.skip_sec !== undefined) {
+    const was = s.state.skip ?? [], skip = cleanSkip(s.scope, [...was, body.skip_sec]);
+    if (!skip.includes(String(body.skip_sec))) throw new HttpError(409, "cant_skip");
+    s.state.skip = skip;
+    s.state.skips = true;
+    const next = nextIqItem(s.scope, s.lang, (await answeredResponses(db, s.id)).filter((r) => !skip.includes(r.sec)), s.state);
+    const pub = publicItem(next, seq + 1);
+    const gone = must(await db.from("responses").delete().eq("session_id", s.id).eq("seq", seq).is("answered_at", null).select("seq")) as any[];
+    if (!gone.length) throw new HttpError(409, "already_answered");
+    must(await db.from("responses").insert({
+      session_id: s.id, seq: seq + 1, sec: next.sec, gid: next.gid, d: next.d, a: next.a, b: next.b, c: next.c,
+      served_at: new Date().toISOString(), answer_key: { ...storedKey(next), pub },
+    }));
+    must(await db.from("sessions").update({ state: s.state }).eq("id", s.id));
+    return { next_item: pub, skip };
   }
 
   let conf: number | null = null;
