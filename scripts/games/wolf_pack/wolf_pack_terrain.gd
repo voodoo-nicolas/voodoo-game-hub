@@ -29,6 +29,7 @@ var forest := PackedFloat32Array()   # 0..1 tree density
 var falls: Array = []                # world positions of waterfalls
 var lake_c := Vector2.ZERO
 var lakes: Array = []                # [{c: world pos, r: Vector2 radii}]
+var autumn := false                  # the open world's season (2026-12-22): the 2D map shows turned leaves and dry grass
 var snowy := false                   # snow on the ground (shader + trees + weather)
 var snow := PackedFloat32Array()     # 0..1 snow lying here (the open world's North; a snowy map type is all snow)
 ## The great mountain (2026-12-16, owner: "in the north... make a HUGE mountain, that takes a while to climb, and offers
@@ -765,11 +766,17 @@ func map_color(p: Vector2) -> Color:
 			return Color(0.62, 0.8, 0.9).lerp(Color(0.5, 0.7, 0.84), w)
 		return Color(0.16, 0.36, 0.5).lerp(Color(0.08, 0.2, 0.34), w)
 	var h := height_at(p)
-	var c := Color(0.36, 0.5, 0.2).lerp(Color(0.5, 0.52, 0.46), smoothstep(0.75, 1.0, h))
+	#var c := Color(0.36, 0.5, 0.2).lerp(Color(0.5, 0.52, 0.46), smoothstep(0.75, 1.0, h))
+	var c := (Color(0.5, 0.47, 0.2) if autumn else Color(0.36, 0.5, 0.2)).lerp(Color(0.5, 0.52, 0.46), smoothstep(0.75, 1.0, h))
 	var sn: float = 1.0 if snowy else snow_at(p)
 	if sn > 0.0:
 		c = c.lerp(Color(0.82, 0.88, 0.94).lerp(Color(0.62, 0.68, 0.76), smoothstep(0.5, 1.0, minf(h, 1.0))), sn)
-	c = c.lerp(Color(0.12, 0.28, 0.14).lerp(Color(0.2, 0.32, 0.34), sn), forest_at(p) * 0.8)
+	#c = c.lerp(Color(0.12, 0.28, 0.14).lerp(Color(0.2, 0.32, 0.34), sn), forest_at(p) * 0.8)
+	# Autumn: the woods are russet and gold with dark pines among them, not summer green.
+	var wood := Color(0.12, 0.28, 0.14)
+	if autumn:
+		wood = Color(0.5, 0.29, 0.1).lerp(Color(0.16, 0.27, 0.14), 0.45 + 0.3 * sin(p.x * 0.0007) * sin(p.y * 0.00061))
+	c = c.lerp(wood.lerp(Color(0.2, 0.32, 0.34), sn), forest_at(p) * 0.8)
 	c = c.lerp(Color(0.5, 0.38, 0.22), trail_at(p) * 0.8)
 	if slope_at(p) > CLIFF_SLOPE * 1.2:
 		c = Color(0.42, 0.42, 0.4)

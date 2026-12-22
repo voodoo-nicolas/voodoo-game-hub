@@ -27,6 +27,14 @@ owner picks it. What is built so far is in `docs/claude/stonewater.md`.
   Speed (by sprinting), Sneak (harder to detect, by successful sneaking), Pack (how far a howl finds wolves,
   how far orders carry, how obedient the pack is; by howling, following orders, group hunts).
 
+- **Season (owner, 2026-12-22)**: "right in the change from autumn to winter... lots of color on the trees in
+  the warmer section of the map, and in the colder areas, snow".
+- **Direction (owner, 2026-12-22)**: "an actual wolf-life simulation wrapped in an open-world adventure, rather
+  than simply another animal exploration game": a living ecosystem (herds move between grazing and water,
+  predators compete, tracks, scent and sound, weather moves animals, each land its own wildlife) and long-term
+  progression (den, building a pack, recruiting, raising pups, holding territory, abilities, story chapters).
+  Separate what the engine can do from what needs an architectural change; if it needs one, make it.
+
 ## 2. Food and dens (owner's lists)
 
 - Large prey: deer, elk, moose, caribou, wild boar.

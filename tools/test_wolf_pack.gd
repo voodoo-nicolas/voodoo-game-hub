@@ -590,7 +590,10 @@ func _init() -> void:
 			break
 	dead.alive = false
 	en._restock()
-	check(float(cc.meat) == en.MEAT and int(bb.n) == en.BERRY_N and dead.alive, "extras: dawn restocks the land")
+	#check(float(cc.meat) == en.MEAT and int(bb.n) == en.BERRY_N and dead.alive, "extras: dawn restocks the land")
+	# 2026-12-22: with the life layer the dead no longer rejoin their herd at dawn (herds breed: tools/test_wolf_life.gd);
+	# meat and berries still come back.
+	check(float(cc.meat) == en.MEAT and int(bb.n) == en.BERRY_N and (dead.alive == (en.life == null)), "extras: dawn restocks meat and berries; herds breed by the life layer")
 	# save: finds, berries and meat kept
 	cc.meat = 10.0
 	bb.n = 1

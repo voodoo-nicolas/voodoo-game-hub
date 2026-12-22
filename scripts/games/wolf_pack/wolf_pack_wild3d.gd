@@ -150,12 +150,12 @@ func _fence(a: Vector2, b: Vector2) -> void:
 	var post := mat("6b5038")
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / float(n))
-		piece(root, _cyl, world.to3(p, 0.55), Vector3(0.14, 1.2, 0.14), post)
+		piece(root, _cyl, world.to3(p, 0.55), Vector3(0.14, 1.2, 0.14), post).visibility_range_end = 130.0   # 2026-12-22: fence posts and rails had no range
 		if i < n:
 			var q := a.lerp(b, (float(i) + 0.5) / float(n))
 			var yaw := atan2((b - a).x, (b - a).y)
 			for hy in [0.45, 0.95]:
-				piece(root, _box, world.to3(q, hy), Vector3(0.07, 0.12, 3.05), post, Vector3(0, yaw, 0))
+				piece(root, _box, world.to3(q, hy), Vector3(0.07, 0.12, 3.05), post, Vector3(0, yaw, 0)).visibility_range_end = 130.0
 
 # ---------- building ----------
 
@@ -208,11 +208,20 @@ func rebuild(t) -> void:
 			var x := r2.position.x + step * 0.5
 			while x < r2.end.x:
 				var p := Vector2(x, y)
-				world._add(by, crop, world.to3(p, -0.05), 1.7 if fi == 0 else 0.9, fposmod(x * 0.37 + y, TAU), 1.0, 1.0)
+				# world._add(by, crop, world.to3(p, -0.05), 1.7 if fi == 0 else 0.9, fposmod(x * 0.37 + y, TAU), 1.0, 1.0)
+				# 2026-12-22: a field is cut into 23 m blocks, each drawn to 85 m. It was one piece drawn whole to 160 m:
+				# the corn field alone is 1,271 plants, 458,000 triangles, all of them whenever any of it was in view.
+				var blk := Vector2i(floori(x / 1500.0), floori(y / 1500.0))
+				if not by.has(blk):
+					by[blk] = {}
+				world._add(by[blk], crop, world.to3(p, -0.05), 1.7 if fi == 0 else 0.9, fposmod(x * 0.37 + y, TAU), 1.0, 1.0)
 				x += step
 			y += step * 0.7
-		for k in by:
-			world._multi(k, by[k], 160.0, false)
+		# for k in by:
+		#	world._multi(k, by[k], 160.0, false)
+		for blk in by:
+			for k in by[blk]:
+				world._multi(k, by[blk][k], 85.0, false)
 		fi += 1
 	# The den's things.
 	for th in e.wild.things:
@@ -589,9 +598,15 @@ func sync(delta: float) -> void:
 		_flame.scale = Vector3(0.7, 1.0 + 0.25 * sin(_t * 13.0) + 0.1 * sin(_t * 31.0), 0.7)
 		_fire_light.visible = fire_on
 		_fire_light.light_energy = 2.2 + 0.4 * sin(_t * 17.0)
+	# 2026-12-22: people, bears and dogs out of sight are hidden and their animation stopped (they were posed and
+	# animated every frame, wherever on the land the wolf was).
+	var hp0: Vector2 = e.hero.p
+	var sight2: float = pow((float(world.vis_far) + 40.0) / world.S, 2)
 	for i in mini(_people.size(), w.people.size()):
 		var pp: Dictionary = w.people[i]
 		var n: Node3D = _people[i]
+		if _out_of_sight(n, (pp.p as Vector2).distance_squared_to(hp0) > sight2):
+			continue
 		n.visible = str(pp.act) != "inside"
 		if not n.visible:
 			continue
@@ -602,6 +617,9 @@ func sync(delta: float) -> void:
 	for i in mini(_bears.size(), w.bears.size()):
 		var b: Dictionary = w.bears[i]
 		var bn: Node3D = _bears[i]
+		if _out_of_sight(bn, (b.p as Vector2).distance_squared_to(hp0) > sight2):
+			continue
+		bn.visible = true
 		var mode: String = str(b.mode)
 		world._animate(bn, b.p, b.v, b.face, "", delta)
 		swing(bn, (b.v as Vector2).length() if mode != "sleep" else 0.0, delta)
@@ -614,6 +632,9 @@ func sync(delta: float) -> void:
 		inner.scale = Vector3(1.0, 0.72 if mode == "sleep" else 1.0, 1.0)
 	for i in mini(_dogs.size(), w.dogs.size()):
 		var dg: Dictionary = w.dogs[i]
+		if _out_of_sight(_dogs[i], (dg.p as Vector2).distance_squared_to(hp0) > sight2):
+			continue
+		(_dogs[i] as Node3D).visible = true
 		world._animate(_dogs[i], dg.p, dg.v, (dg.v as Vector2) if (dg.v as Vector2).length() > 1.0 else Vector2.DOWN, "bite" if float(dg.bite_t) > 0.7 else "", delta)
 	for th in w.things:
 		var o: Node3D = _things_out.get(str(th.id))
@@ -632,6 +653,17 @@ func sync(delta: float) -> void:
 			_flash.visible = true
 	_tick_ambient(delta)
 	_weather(delta)
+
+## Hides an animal or a person that is out of sight and stops its animation; wakes it when it is back. True = out.
+func _out_of_sight(n: Node3D, out: bool) -> bool:
+	if out != bool(n.get_meta("far", false)):
+		n.set_meta("far", out)
+		var ap = n.get_meta("ap") if n.has_meta("ap") else null
+		if ap is AnimationMixer:
+			(ap as AnimationMixer).active = not out
+	if out:
+		n.visible = false
+	return out
 
 # ---------- wildlife that is only scenery ----------
 
@@ -824,6 +856,9 @@ func _spawn_ambient() -> void:
 		_amb.append({"kind": "firefly", "n": _firefly(), "p": Vector3.ZERO, "t": randf() * 9.0, "state": 0})
 	for a in _amb:
 		a.n.visible = false
+		# 2026-12-22: birds, squirrels and bugs throw no shadow (each was drawn again into every shadow sheet).
+		for g in (a.n as Node).find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _flap(n: Node3D, k: float) -> void:
 	for wg in n.get_children():
@@ -1172,21 +1207,42 @@ func _weather(delta: float) -> void:
 	_wxv.fog = lerpf(float(_wxv.fog), want_fog, k)
 	var v: Dictionary = world.sky_v
 	if not v.is_empty():
-		world.sky_mat.set_shader_parameter("cloud_amt", lerpf(float(v.cl), 1.0, float(_wxv.cl)))
+		# world.sky_mat.set_shader_parameter("cloud_amt", ...) / "top_color" / "horizon_color", every frame (before
+		# 2026-12-22): each set made the engine work the sky's light out again, changed or not. world.sky_set only
+		# passes a value on when it differs from the last one.
 		var grey := Color(0.5, 0.53, 0.58)
-		world.sky_mat.set_shader_parameter("top_color", (v.top as Color).lerp(grey * (0.6 if world.is_dark() else 1.0), float(_wxv.cl) * 0.8))
-		world.sky_mat.set_shader_parameter("horizon_color", (v.hor as Color).lerp(Color(0.72, 0.75, 0.78) * (0.4 if world.is_dark() else 1.0), float(_wxv.cl) * 0.7))
+		var top_c: Color = (v.top as Color).lerp(grey * (0.6 if world.is_dark() else 1.0), float(_wxv.cl) * 0.8)
+		var hor_c: Color = (v.hor as Color).lerp(Color(0.72, 0.75, 0.78) * (0.4 if world.is_dark() else 1.0), float(_wxv.cl) * 0.7)
+		if world.has_method("sky_set"):
+			world.sky_set("cloud_amt", lerpf(float(v.cl), 1.0, float(_wxv.cl)))
+			world.sky_set("top_color", top_c)
+			world.sky_set("horizon_color", hor_c)
+		else:
+			world.sky_mat.set_shader_parameter("cloud_amt", lerpf(float(v.cl), 1.0, float(_wxv.cl)))
+			world.sky_mat.set_shader_parameter("top_color", top_c)
+			world.sky_mat.set_shader_parameter("horizon_color", hor_c)
 		# From the world's haze (view distance + height, 2026-12-16; was the sky's own numbers, which undid both).
 		# High on the mountain the wolf stands above the fog.
 		var wf: float = float(_wxv.fog) * (1.0 - world.high()) if world.has_method("high") else float(_wxv.fog)
 		var fb: float = float(world.get("fog_b")) if world.get("fog_b") != null else float(v.fog0)
 		var fe: float = float(world.get("fog_e")) if world.get("fog_e") != null else float(v.fog1)
-		world.env.fog_depth_begin = lerpf(fb, 4.0, wf)
-		world.env.fog_depth_end = lerpf(fe, 42.0, wf)
-		world.env.fog_light_color = (v.fog as Color).lerp(Color(0.72, 0.75, 0.78) * (0.35 if world.is_dark() else 1.0), float(_wxv.fog) * 0.8)
+		# (2026-12-22: each of these only when it has changed)
+		var f0: float = lerpf(fb, 4.0, wf)
+		var f1: float = lerpf(fe, 42.0, wf)
+		if absf(world.env.fog_depth_begin - f0) > 0.05:
+			world.env.fog_depth_begin = f0
+		if absf(world.env.fog_depth_end - f1) > 0.05:
+			world.env.fog_depth_end = f1
+		var fcol: Color = (v.fog as Color).lerp(Color(0.72, 0.75, 0.78) * (0.35 if world.is_dark() else 1.0), float(_wxv.fog) * 0.8)
+		if not world.env.fog_light_color.is_equal_approx(fcol):
+			world.env.fog_light_color = fcol
 		var fl: float = float(e.wild.flash)
-		world.sun.light_energy = float(v.energy) * (1.0 - float(_wxv.dark)) + fl * 1.8
-		world.env.ambient_light_energy = float(v.amb) * (1.0 - float(_wxv.dark) * 0.4) + fl * 1.5
+		var le: float = float(v.energy) * (1.0 - float(_wxv.dark)) + fl * 1.8
+		if absf(world.sun.light_energy - le) > 0.002:
+			world.sun.light_energy = le
+		var ae: float = float(v.amb) * (1.0 - float(_wxv.dark) * 0.4) + fl * 1.5
+		if absf(world.env.ambient_light_energy - ae) > 0.002:
+			world.env.ambient_light_energy = ae
 	var raining: bool = fall in ["rain", "storm"]
 	if _rain != null:
 		_rain.emitting = raining

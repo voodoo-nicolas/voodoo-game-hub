@@ -11088,6 +11088,28 @@
    "processed_by": "resized, moved down with a blurred sky strip added on top, with Pillow (Claude Code)"
   },
   {
+   "file": "games/wolf_pack/art/compass_frame.webp",
+   "what": "Stonewater compass frame (howling wolf at the left end, pines at the right)",
+   "source": "owner-supplied in chat 2026-12-22, made with Gemini/ChatGPT",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "cut out of the black background, painted letters and pointer removed (the game draws them), halved, with Pillow (Claude Code)"
+  },
+  {
+   "file": "games/wolf_pack/art/compass_glow.webp",
+   "what": "Stonewater compass glows (blue = howl strength, gold = scent strength)",
+   "source": "owner-supplied in chat 2026-12-22, made with Gemini/ChatGPT",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "cut out of the black background, painted letters and pointer removed (the game draws them), halved, with Pillow (Claude Code)"
+  },
+  {
    "file": "games/wolf_pack/art/howl.webp",
    "what": "Stonewater howling wolf (result card)",
    "source": "owner-supplied, made with Gemini/ChatGPT (D:/Dev/Minigame Art/wolf)",

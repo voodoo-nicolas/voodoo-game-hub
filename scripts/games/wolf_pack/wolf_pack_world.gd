@@ -29,13 +29,20 @@ const VIS_NEAR := 38.0         # ground cover
 ## Display settings (owner 2026-12-16: "in the display section of options, a way to adjust the graphics to improve
 ## game quality / not lose FPS (like lowering view distance)"). Quality: [name, ground cover range m, share of grass and
 ## flowers drawn, shadows (0 off, 1 near, 2 far), 3D render scale]. View distance: [name, trees and rocks m, camera m].
-const QUALITY := [["Low quality", 24.0, 0.45, 0, 0.75], ["Medium quality", 38.0, 1.0, 1, 1.0], ["High quality", 55.0, 1.0, 2, 1.0]]
+# const QUALITY := [["Low quality", 24.0, 0.45, 0, 0.75], ["Medium quality", 38.0, 1.0, 1, 1.0], ["High quality", 55.0, 1.0, 2, 1.0]]   # (before 2026-12-22)
+## 2026-12-22 (speed pass): a sixth number = how far a tree is drawn as its full model (m); beyond it a cheap stand-in
+## shape is drawn (see _stand_in). Shadows 1 = one near sheet (45 m), 2 = four sheets to 90 m.
+const QUALITY := [["Low quality", 24.0, 0.45, 0, 0.75, 30.0], ["Medium quality", 38.0, 1.0, 1, 1.0, 42.0], ["High quality", 55.0, 1.0, 2, 1.0, 58.0]]
 const VIEW_DIST := [["Near", 75.0, 320.0], ["Medium", 110.0, 450.0], ["Far", 160.0, 650.0], ["Very far", 230.0, 950.0]]
 var gfx_q := 1
 var view_d := 1
 var vis_far := VIS_FAR
 var vis_near := VIS_NEAR
 var cover_k := 1.0
+var _aa_was: Array = []         # the view's MSAA and screen smoothing before this world changed them
+var tree_near := 42.0           # full tree models nearer than this, stand-ins beyond (QUALITY's sixth number)
+var _shadows := true            # the sun casts shadows at this quality
+const SUB_M := 16.0             # trees are grouped in squares of this size (a quarter of a scenery cell) for the two tiers
 var _cam_far := 450.0
 var _alt_k := 1.0               # high on the mountain the haze thins and the camera sees further (_altitude)
 var fog_b := 45.0                # the haze as the view distance and the height make it (m); the weather starts from it
@@ -95,6 +102,19 @@ uniform vec3 rock_a : source_color;
 uniform vec3 rock_b : source_color;
 uniform vec3 snow_c : source_color = vec3(0.9, 0.93, 0.97);
 uniform float shore_rough = 1.0;
+// The season (2026-12-22, the open world: late autumn turning to winter). season_tex: r = cold (the snow and a wide
+// band round it), g = the dry steppe, b = a slow patch noise. season = 0 on every other map (nothing changes there).
+uniform sampler2D season_tex : filter_linear, repeat_disable;
+uniform float season = 0.0;
+uniform vec2 land_m = vec2(1000.0, 1000.0);   // the season picture's span in metres
+uniform float season_half = 0.0;              // half a texel of it, metres
+uniform vec3 aut_a : source_color = vec3(0.4, 0.43, 0.19);
+uniform vec3 aut_b : source_color = vec3(0.6, 0.52, 0.24);
+uniform vec3 litter_a : source_color = vec3(0.34, 0.2, 0.1);
+uniform vec3 litter_b : source_color = vec3(0.6, 0.36, 0.13);
+uniform vec3 steppe_a : source_color = vec3(0.66, 0.56, 0.3);
+uniform vec3 steppe_b : source_color = vec3(0.8, 0.7, 0.42);
+uniform vec3 frost_c : source_color = vec3(0.68, 0.72, 0.66);
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
@@ -110,7 +130,27 @@ void fragment() {
 	vec3 info = inf.rgb;
 	vec3 g = mix(grass_a, grass_b, smoothstep(0.3, 0.7, n1 * 0.65 + n2 * 0.35));
 	g *= 0.86 + 0.28 * n3;
-	g = mix(g, forest_c * (0.8 + 0.4 * n2), smoothstep(0.12, 0.55, info.b + (n2 - 0.5) * 0.3));
+	vec3 fl = forest_c * (0.8 + 0.4 * n2);
+	float fmask = smoothstep(0.12, 0.55, info.b + (n2 - 0.5) * 0.3);
+	float cold = 0.0;
+	if (season > 0.0) {
+		vec3 se = texture(season_tex, (wp.xz + season_half + (vec2(n2, n1) - 0.5) * 14.0) / land_m).rgb;
+		cold = se.r * season;
+		float dry = se.g * (1.0 - smoothstep(0.3, 0.7, cold));
+		float warm = season * (1.0 - smoothstep(0.08, 0.5, se.r)) * (1.0 - dry);
+		// Warm lands: the grass has gone olive and straw, the forest floor is a carpet of fallen leaves
+		// (russet to gold in slow patches, speckled), and leaves lie scattered out past the trees' edge.
+		vec3 ga = mix(aut_a, aut_b, smoothstep(0.25, 0.7, n1 * 0.5 + n2 * 0.25 + se.b * 0.25)) * (0.84 + 0.32 * n3);
+		g = mix(g, ga, warm * 0.9);
+		vec3 lit = mix(litter_a, litter_b, smoothstep(0.35, 0.8, n3 * 0.5 + n2 * 0.2 + se.b * 0.3)) * (0.8 + 0.4 * n2);
+		fl = mix(fl, lit, warm * 0.85);
+		fmask = max(fmask, warm * smoothstep(0.03, 0.3, info.b) * smoothstep(0.52, 0.66, n3));
+		// The steppe: dry gold grass.
+		vec3 st = mix(steppe_a, steppe_b, smoothstep(0.3, 0.7, n1 * 0.6 + n3 * 0.4)) * (0.86 + 0.28 * n2);
+		g = mix(g, st, season * dry);
+		fl = mix(fl, st * 0.8, season * dry * 0.6);
+	}
+	g = mix(g, fl, fmask);
 	g = mix(g, dirt_c * (0.85 + 0.3 * n3), smoothstep(0.3, 0.7, info.g + (n2 - 0.5) * 0.25));
 	float sh = smoothstep(0.0, 0.07, info.r);
 	g = mix(g, shore_c * (0.85 + 0.3 * n2), sh);
@@ -119,6 +159,11 @@ void fragment() {
 	vec3 rock = mix(rock_a, rock_b, n1) * (0.72 + 0.56 * strata);
 	// Snow lying in patches (the open world's North, info alpha): white ground, rock dusted where it is less steep.
 	float sn = smoothstep(0.3, 0.7, inf.a + (n1 - 0.5) * 0.35);
+	if (cold > 0.0) {
+		// Toward the snow line: the ground pales with frost, then the first snow lies in thin patches.
+		g = mix(g, frost_c * (0.88 + 0.2 * n3), smoothstep(0.1, 0.5, cold) * 0.5);
+		sn = max(sn, smoothstep(0.5, 0.68, n2 * 0.5 + n3 * 0.5 + (cold - 0.4) * 0.55) * smoothstep(0.1, 0.3, cold) * 0.85);
+	}
 	g = mix(g, snow_c * (0.9 + 0.12 * n3), sn);
 	rock = mix(rock, snow_c * (0.82 + 0.1 * strata), sn * smoothstep(0.45, 0.2, 1.0 - normalize(wn).y) * 0.85);
 	ALBEDO = mix(g, rock, rk);
@@ -155,22 +200,49 @@ void fragment() {
 """
 
 ## Leaves, grass, flowers: one colour, tinted per plant, swaying more the higher above the root.
+## The season's leaf colours (2026-12-22), shared by the leaf shader and the far trees' shader: a plant's
+## INSTANCE_CUSTOM carries g = where on the ramp (0 olive green, 0.2 straw, 0.4 gold, 0.6 orange, 0.8 red, 1 russet)
+## and b = how far it has turned (0 = the model's own green, 1 = the ramp colour; below 0 = frosted that much).
+const RAMP_GLSL := """
+uniform vec3 au0 : source_color = vec3(0.3, 0.38, 0.14);
+uniform vec3 au1 : source_color = vec3(0.62, 0.53, 0.15);
+uniform vec3 au2 : source_color = vec3(0.84, 0.54, 0.08);
+uniform vec3 au3 : source_color = vec3(0.8, 0.33, 0.06);
+uniform vec3 au4 : source_color = vec3(0.64, 0.13, 0.07);
+uniform vec3 au5 : source_color = vec3(0.37, 0.16, 0.09);
+uniform vec3 frost : source_color = vec3(0.66, 0.74, 0.74);
+vec3 season_leaf(vec3 own, float hue, float turned, float shade_k) {
+	float x = clamp(hue, 0.0, 1.0) * 5.0;
+	vec3 c = mix(au0, au1, clamp(x, 0.0, 1.0));
+	c = mix(c, au2, clamp(x - 1.0, 0.0, 1.0));
+	c = mix(c, au3, clamp(x - 2.0, 0.0, 1.0));
+	c = mix(c, au4, clamp(x - 3.0, 0.0, 1.0));
+	c = mix(c, au5, clamp(x - 4.0, 0.0, 1.0));
+	vec3 o = mix(own, c * shade_k, clamp(turned, 0.0, 1.0));
+	return mix(o, frost * shade_k, clamp(-turned, 0.0, 1.0));
+}
+"""
+
 const LEAF_SHADER := """
 shader_type spatial;
-render_mode CULL;
+render_mode CULL, world_vertex_coords;
 uniform vec3 tint : source_color;
 uniform float sway = 0.03;
 uniform float base = 0.8;
+uniform float shade = 1.0;
+RAMP
+varying vec3 leaf_c;
 void vertex() {
 	// The sway grows with the height above the plant's own foot (2026-12-17): the foot height comes in
 	// INSTANCE_CUSTOM for a MultiMesh, else from MODEL_MATRIX (a lone prop). The offset is worked out in world space
 	// and turned back into the mesh's space. (The bare-trunk trees the owner saw were level of detail: _keeps_detail.)
-	vec3 wv = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// 2026-12-22: the shader works in world space (world_vertex_coords), so nothing is turned back any more
+	// (it was an inverse(mat3(MODEL_MATRIX)) for every vertex of every leaf).
 	float foot = INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.r : MODEL_MATRIX[3].y;
-	float h = clamp(wv.y - foot - base, 0.0, 14.0);
-	float ph = TIME * 1.3 + wv.x * 0.35 + wv.z * 0.27;
-	vec3 off = vec3(sin(ph) * sway * h, 0.0, cos(ph * 0.83 + 1.7) * sway * 0.6 * h);
-	VERTEX += inverse(mat3(MODEL_MATRIX)) * off;
+	float h = clamp(VERTEX.y - foot - base, 0.0, 14.0);
+	float ph = TIME * 1.3 + VERTEX.x * 0.35 + VERTEX.z * 0.27;
+	VERTEX += vec3(sin(ph) * sway * h, 0.0, cos(ph * 0.83 + 1.7) * sway * 0.6 * h);
+	leaf_c = INSTANCE_CUSTOM.a > 0.5 ? season_leaf(tint, INSTANCE_CUSTOM.g, INSTANCE_CUSTOM.b, shade) : tint;
 }
 void fragment() {
 	// Next to the camera a plant thins out (screen-door), so it never hides the wolf.
@@ -182,9 +254,42 @@ void fragment() {
 			discard;
 		}
 	}
-	ALBEDO = tint * COLOR.rgb;
+	ALBEDO = leaf_c * COLOR.rgb;
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.15;
+}
+"""
+
+## A far tree (2026-12-22): the stand-in shape of _stand_in, one plain solid material, nothing thrown away per pixel,
+## no sway. UV.x = how much of this corner is leaf (the rest snow), UV.y = the leaf's shade, UV2.x = 1 on the trunk.
+const FAR_SHADER := """
+shader_type spatial;
+render_mode cull_back;
+uniform vec3 tint : source_color;
+uniform vec3 wood : source_color;
+uniform vec3 snow : source_color = vec3(0.87, 0.9, 0.93);
+uniform float shade = 1.0;
+RAMP
+varying vec3 col;
+void vertex() {
+	vec3 c = season_leaf(tint, INSTANCE_CUSTOM.g, INSTANCE_CUSTOM.b, shade) * UV.y;
+	c = mix(snow, c, UV.x);
+	col = mix(c, wood, UV2.x) * COLOR.rgb;
+}
+void fragment() {
+	ALBEDO = col;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.15;
+}
+"""
+
+## The shadow of a near tree is thrown by its stand-in shape (a hundred triangles instead of two thousand). Only
+## the faces turned away from the sun are drawn into the shadow, so the tree's own lit side stays in the light.
+const HULL_SHADER := """
+shader_type spatial;
+render_mode cull_front, unshaded;
+void fragment() {
+	ALBEDO = vec3(0.0);
 }
 """
 
@@ -331,6 +436,13 @@ func setup(g) -> void:
 	cam.far = 420.0
 	add_child(cam)
 	cam.current = true
+	# A weak graphics chip (2026-12-22, see auto_gfx): no MSAA at any quality (the game keeps whatever the view has when
+	# it first applies the Display settings, which is after this), the cheap FXAA smoothing instead.
+	if is_inside_tree():
+		_aa_was = [get_viewport().msaa_3d, get_viewport().screen_space_aa]
+	if weak_gpu() and is_inside_tree():
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	set_gfx(int(g.gfx_q) if "gfx_q" in g else 1, int(g.view_d) if "view_d" in g else 1)
 	air = Air.new()
 	add_child(air)
@@ -355,15 +467,51 @@ func set_gfx(q: int, vd: int) -> void:
 	vis_near = float(qq[1])
 	cover_k = float(qq[2])
 	_cam_far = float(vv[2])
-	cam.far = _cam_far * _alt_k
-	sun.shadow_enabled = int(qq[3]) > 0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(qq[3]) > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 90.0 if int(qq[3]) > 1 else 60.0
+	# cam.far = _cam_far * _alt_k   # (2026-12-22: _fog -> _haze_far sets it)
+	var tn: float = float(qq[5]) if qq.size() > 5 else 42.0
+	changed = changed or tn != tree_near or (int(qq[3]) > 0) != _shadows
+	tree_near = tn
+	_shadows = int(qq[3]) > 0
+	sun.shadow_enabled = _shadows
+	# sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(qq[3]) > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# sun.directional_shadow_max_distance = 90.0 if int(qq[3]) > 1 else 60.0
+	# 2026-12-22: Medium = one sheet over the near 45 m (was two to 60 m: every caster drawn twice); High as before.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(qq[3]) > 1 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 90.0 if int(qq[3]) > 1 else 45.0
 	if is_inside_tree():
-		get_viewport().scaling_3d_scale = float(qq[4])
+		# get_viewport().scaling_3d_scale = float(qq[4])
+		# On a weak chip Low draws the 3D picture smaller still (0.6 of the window) and smooths it with FXAA.
+		var weak: bool = weak_gpu()
+		get_viewport().scaling_3d_scale = float(qq[4]) * (WEAK_SCALE / 0.75 if (weak and q == 0) else 1.0)
+		# get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (weak or q == 0) else Viewport.SCREEN_SPACE_AA_DISABLED
+		# FXAA stands in for MSAA on a weak chip at Medium and High. On Low it is off there: measured on the UHD 600
+		# it cost about 4 ms of a 56 ms frame, and the small 3D picture is smoothed by being stretched anyway.
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (weak and q > 0) else Viewport.SCREEN_SPACE_AA_DISABLED
 	if changed and is_instance_valid(land) and game.engine.terrain != null:
 		_restream()
 	_fog()
+
+## A weak graphics chip: the integrated Intel ones ("UHD Graphics 600", "HD Graphics 520"; not Arc, not Iris Xe) and the
+## software renderers. The owner's PC is one (UHD 600): two other 3D games there went 190 -> 50 ms a frame with a
+## smaller 3D picture and FXAA instead of MSAA.
+const WEAK_SCALE := 0.6
+static func weak_gpu() -> bool:
+	var n: String = RenderingServer.get_video_adapter_name().to_lower()
+	if n.contains("llvmpipe") or n.contains("swiftshader") or n.contains("basic render"):
+		return true
+	if not n.contains("intel"):
+		return false
+	if n.contains("arc") or n.contains("iris"):
+		return false
+	return n.contains("hd graphics") or n.contains("uhd")
+
+## The Display settings that suit this machine, for a first run (the game applies them when its settings file has
+## no "gfx" yet): {quality: index into QUALITY, view: index into VIEW_DIST, scale: the 3D picture's share of the
+## window, fxaa, weak}. A weak chip gets Low + Near; everything else the old defaults (Medium, Medium).
+static func auto_gfx() -> Dictionary:
+	if weak_gpu():
+		return {"quality": 0, "view": 0, "scale": WEAK_SCALE, "fxaa": false, "weak": true}
+	return {"quality": 1, "view": 1, "scale": 1.0, "fxaa": false, "weak": false}
 
 ## Haze: the sky's own begin / end, pushed out with the view distance and with height (the mountain's view).
 func _fog() -> void:
@@ -373,9 +521,22 @@ func _fog() -> void:
 	# High up the haze opens to (nearly) the far clip, so from the summit the whole land lies below, blue with distance.
 	var a: float = high()
 	fog_b = lerpf(float(sky_v.fog0) * fk, 140.0, a)
-	fog_e = lerpf(float(sky_v.fog1) * fk, cam.far * 0.97 if cam else float(sky_v.fog1) * fk, a)
+	# fog_e = lerpf(float(sky_v.fog1) * fk, cam.far * 0.97 if cam else float(sky_v.fog1) * fk, a)
+	fog_e = lerpf(float(sky_v.fog1) * fk, _cam_far * _alt_k * 0.97, a)   # 2026-12-22: from the full view, cam.far now follows the haze
 	env.fog_depth_begin = fog_b
 	env.fog_depth_end = fog_e
+	_haze_far()
+
+## Nothing is drawn past where the haze is solid (2026-12-22): by day on the ground that is ~140 m, and the camera
+## used to draw 450 m (most of the far ground squares in view were pure haze). The weather pulls the haze in after
+## _fog (wolf_pack_wild3d.gd), so this is also called every frame, after it; high on the mountain the haze opens
+## and the view grows with it as before.
+func _haze_far() -> void:
+	if cam == null:
+		return
+	var want: float = clampf(env.fog_depth_end * 1.06 + 10.0, 60.0, _cam_far * _alt_k)
+	if absf(want - cam.far) > 1.0:
+		cam.far = want
 
 ## 0 down in the land .. 1 at the summit: how far the high clear air has opened (the weather uses it too).
 func high() -> float:
@@ -389,8 +550,8 @@ func _altitude(delta: float) -> void:
 	if absf(want - _alt_k) < 0.005:
 		return
 	_alt_k = move_toward(_alt_k, want, delta * 2.5)
-	cam.far = _cam_far * _alt_k
-	_fog()
+	# cam.far = _cam_far * _alt_k
+	_fog()   # (sets the camera's far end from the haze: _haze_far)
 
 # ---------- building a map ----------
 
@@ -510,15 +671,32 @@ func _mood(snowy: bool, sky: String, apply: bool = true) -> Dictionary:
 		_apply_sky(v)
 	return v
 
+## Sets a sky shader value only when it has really changed (2026-12-22): every change makes the engine work the
+## sky's light out again, and the clock and the weather used to set seven of them many times a second, same or not.
+var _sky_last := {}
+func sky_set(name: String, v) -> void:
+	if _sky_last.has(name):
+		var o = _sky_last[name]
+		if o is Color and v is Color:
+			if absf(o.r - v.r) + absf(o.g - v.g) + absf(o.b - v.b) < 0.006:
+				return
+		elif not (o is Color) and not (v is Color) and absf(float(o) - float(v)) < 0.003:
+			return
+	_sky_last[name] = v
+	sky_mat.set_shader_parameter(name, v)
+
 func _apply_sky(v: Dictionary) -> void:
 	sky_v = v
-	sky_mat.set_shader_parameter("top_color", v.top)
-	sky_mat.set_shader_parameter("horizon_color", v.hor)
-	sky_mat.set_shader_parameter("sun_color", v.sun_c)
-	sky_mat.set_shader_parameter("cloud_color", v.cloud)
-	sky_mat.set_shader_parameter("cloud_amt", v.cl)
-	sky_mat.set_shader_parameter("stars", v.stars)
-	sky_mat.set_shader_parameter("moon", v.moon)
+	# sky_mat.set_shader_parameter("top_color", v.top) ... (seven lines, before 2026-12-22): through sky_set now, and
+	# where the weather runs (the open world) it owns the cloud, top and horizon values (wolf_pack_wild3d.gd _weather).
+	if not (wild3d != null and wild3d.on() and is_instance_valid(wild3d.root)):
+		sky_set("top_color", v.top)
+		sky_set("horizon_color", v.hor)
+		sky_set("cloud_amt", v.cl)
+	sky_set("sun_color", v.sun_c)
+	sky_set("cloud_color", v.cloud)
+	sky_set("stars", v.stars)
+	sky_set("moon", v.moon)
 	env.fog_light_color = v.fog
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = v.fog0
@@ -602,7 +780,94 @@ func _ground_material(t) -> ShaderMaterial:
 	m.set_shader_parameter("rock_a", Color(str(lk.rock_a)))
 	m.set_shader_parameter("rock_b", Color(str(lk.rock_b)))
 	m.set_shader_parameter("shore_rough", 0.12 if lk.has("ice") else 0.85)
+	_build_season(t)
+	m.set_shader_parameter("season", 1.0 if _season else 0.0)
+	# The picture's corners are SEASON_STEP cells apart: (wp / land_m) lands on the texel centres.
+	m.set_shader_parameter("land_m", Vector2(_sea_w, _sea_h) * _sea_px * S if _season else (t.world as Vector2) * S)
+	m.set_shader_parameter("season_half", _sea_px * S * 0.5 if _season else 0.0)
+	if _season_tex != null:
+		m.set_shader_parameter("season_tex", _season_tex)
 	return m
+
+## The season (owner 2026-12-22: "right in the change from autumn to winter... lots of color on the trees in the warmer
+## section of the map, and in the colder areas, snow"). Only the open world has it (a map with lands). One small
+## picture of the whole land, a corner every SEASON_STEP terrain cells: r = cold (1 where snow lies, falling away over
+## ~80 m round it: the band where the first snow dusts the ground and the leaves are down), g = the dry steppe (the
+## east), b = unused here (the shader's patch noise). The warm lands (the valley, the Westwood, Millbrook) are what
+## is neither. The ground shader reads it; the plants ask _cold() / _dry() for their own spot.
+const SEASON_STEP := 6
+var _season := false
+var _season_tex: ImageTexture
+var _sea := PackedByteArray()
+var _sea_w := 0
+var _sea_h := 0
+var _sea_px := 1.0
+var _patch: FastNoiseLite
+
+func _build_season(t) -> void:
+	_season = _type() == "hills" and not (game.engine.mapd.get("regions", []) as Array).is_empty()
+	_sea = PackedByteArray()
+	if _patch == null:
+		_patch = FastNoiseLite.new()
+		_patch.seed = 4242
+		_patch.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		_patch.frequency = 0.011
+		_patch.fractal_octaves = 2
+	if not _season:
+		return
+	_sea_w = int(ceil(float(t.gw) / SEASON_STEP)) + 1
+	_sea_h = int(ceil(float(t.gh) / SEASON_STEP)) + 1
+	_sea_px = float(t.CELL) * SEASON_STEP
+	var east: Dictionary = game.engine.region("east")
+	var ex: float = (east.rect as Rect2).position.x if not east.is_empty() else 1e12
+	var ring: Array = []
+	for i in 8:
+		ring.append(Vector2.from_angle(TAU * float(i) / 8.0))
+	_sea.resize(_sea_w * _sea_h * 4)
+	for y in _sea_h:
+		for x in _sea_w:
+			var p := Vector2(x, y) * _sea_px
+			var c: float = float(t.snow_at(p))
+			if c < 0.98:
+				for d in ring:
+					c = maxf(c, 0.72 * float(t.snow_at(p + (d as Vector2) * 1600.0)))
+					c = maxf(c, 0.45 * float(t.snow_at(p + (d as Vector2).rotated(0.39) * 3300.0)))
+					c = maxf(c, 0.2 * float(t.snow_at(p + (d as Vector2) * 5200.0)))
+			var i4 := (y * _sea_w + x) * 4
+			_sea[i4] = int(clampf(c, 0.0, 1.0) * 255.0)
+			_sea[i4 + 1] = int(smoothstep(ex - 2600.0, ex + 3400.0, p.x) * 255.0)
+			_sea[i4 + 2] = int(clampf(_patch.get_noise_2d(p.x * S * 2.3 + 91.0, p.y * S * 2.3) * 0.9 + 0.5, 0.0, 1.0) * 255.0)
+			_sea[i4 + 3] = 255
+	var img := Image.create_from_data(_sea_w, _sea_h, false, Image.FORMAT_RGBA8, _sea)
+	_season_tex = ImageTexture.create_from_image(img)
+
+func _sea_at(p: Vector2, ch: int) -> float:
+	if _sea.is_empty():
+		return 0.0
+	var fx: float = clampf(p.x / _sea_px, 0.0, float(_sea_w) - 1.001)
+	var fy: float = clampf(p.y / _sea_px, 0.0, float(_sea_h) - 1.001)
+	var x0 := int(fx)
+	var y0 := int(fy)
+	var tx: float = fx - float(x0)
+	var ty: float = fy - float(y0)
+	var i := (y0 * _sea_w + x0) * 4 + ch
+	var a: float = lerpf(float(_sea[i]), float(_sea[i + 4]), tx)
+	var b: float = lerpf(float(_sea[i + _sea_w * 4]), float(_sea[i + _sea_w * 4 + 4]), tx)
+	return lerpf(a, b, ty) / 255.0
+
+## 0..1: how cold a spot is (1 = under snow, falling to 0 some 80 m out into the warm land). 0 on maps without the season.
+func cold_at(p: Vector2) -> float:
+	return _sea_at(p, 0)
+
+## 0..1: the dry steppe (0 on maps without the season).
+func dry_at(p: Vector2) -> float:
+	return _sea_at(p, 1)
+
+## Is the season on (the open world), and is this spot in a warm land where the leaves have turned?
+func warm_at(p: Vector2) -> float:
+	if not _season:
+		return 0.0
+	return (1.0 - smoothstep(0.08, 0.5, _sea_at(p, 0))) * (1.0 - _sea_at(p, 1))
 
 ## A grid of heights -> one mesh (smooth normals from the neighbours).
 func _grid_mesh(nx: int, ny: int, x0: int, y0: int, x1: int, y1: int, hs: PackedFloat32Array, origin: Vector2, step_m: float, skip: Callable = Callable()) -> ArrayMesh:
@@ -781,6 +1046,7 @@ func _fine_chunk(c: Vector2i) -> void:
 		g = MeshInstance3D.new()
 		g.mesh = mesh
 		g.material_override = _ground_mat
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 2026-12-22: 2,000+ triangles a square into every shadow sheet, for almost no shadow
 		land.add_child(g)
 	var wn: MeshInstance3D = null
 	var wm := _water_mesh(cx, cy, x1, y1, 1)
@@ -901,14 +1167,19 @@ func _build_rim(t) -> void:
 		var a := origin + Vector2(gx, gy) * step_m
 		var b := a + Vector2(step_m, step_m)
 		return a.x >= 0.0 and a.y >= 0.0 and b.x <= wm.x and b.y <= wm.y
-	var mesh := _grid_mesh(nx, ny, 0, 0, nx - 1, ny - 1, hs, origin, step_m, skip)
-	if mesh == null:
-		return
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = _ground_mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	land.add_child(mi)
+	# var mesh := _grid_mesh(nx, ny, 0, 0, nx - 1, ny - 1, hs, origin, step_m, skip)   # (one mesh of ~30,000 triangles: never culled)
+	# 2026-12-22: in squares of RIM_CHUNK quads, so the part behind the camera or past the haze is not drawn.
+	for cy in range(0, ny - 1, RIM_CHUNK):
+		for cx in range(0, nx - 1, RIM_CHUNK):
+			var mesh := _grid_mesh(nx, ny, cx, cy, mini(cx + RIM_CHUNK, nx - 1), mini(cy + RIM_CHUNK, ny - 1), hs, origin, step_m, skip)
+			if mesh == null:
+				continue
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = _ground_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			land.add_child(mi)
+const RIM_CHUNK := 16
 
 ## Water (2026-12-16: by square, like the ground). A wet corner's surface sits just above its bed; a dry corner next
 ## to water takes its wet neighbours' level, so the sheet has no steps. Levels are worked out when first asked for
@@ -1126,6 +1397,31 @@ func _pick(r: RandomNumberGenerator, list: Array) -> Array:
 			return it
 	return list[0]
 
+## _pick with the dice already thrown (x = one r.randf()): the same throw can then be read against two lists.
+func _pick_at(x01: float, list: Array) -> Array:
+	var total := 0.0
+	for it in list:
+		total += float(it[1])
+	var x := x01 * total
+	for it in list:
+		x -= float(it[1])
+		if x <= 0.0:
+			return it
+	return list[0]
+
+## A broadleaf's colour this season: Vector2(place on the leaf ramp, how far it has turned): see RAMP_GLSL. Groves
+## lean one colour (a slow noise over the land), each plant strays from its grove (pj, pj2 = the plant's own two
+## numbers 0..1), about one in nine is late and still green, toward the snow everything goes russet, on the dry
+## steppe dull gold. lo / hi = the kind's own stretch of the ramp (a birch only goes yellow to gold).
+func _turned(p: Vector2, pj: float, pj2: float, cold: float, dry: float, lo: float, hi: float) -> Vector2:
+	var gn: float = clampf(0.5 + _patch.get_noise_2d(p.x * S, p.y * S) * 1.2, 0.0, 1.0)
+	if pj2 < 0.11 and cold < 0.12 and dry < 0.3:
+		return Vector2(0.02 + 0.14 * pj, 0.7 + 0.3 * pj)
+	var hue: float = lerpf(lo, hi, clampf(0.5 + (gn - 0.5) * 0.6 + (pj - 0.5) * 1.0, 0.0, 1.0))
+	hue = lerpf(hue, 0.97, smoothstep(0.06, 0.42, cold) * 0.75)
+	hue = lerpf(hue, 0.32, dry * 0.8)
+	return Vector2(hue, 0.88 + 0.12 * pj2)
+
 ## The plants and rocks, from the map seed (same seed = same forest), one MultiMesh per model per 32 m cell so far
 ## cells drop out by distance. Each cell is a grove of two tree kinds. Since 2026-12-16 a cell is built only when the
 ## wolf comes near it (_stream -> _build_cell); what every cell needs is worked out once here.
@@ -1181,15 +1477,25 @@ func _build_cell(cc: Vector2i) -> void:
 	_cells[cc] = node
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector3i(cx, cy, int(e.seed_used) + 4242))
-	var far := {}
+	var far := {}      # big rocks: the whole cell, drawn to the view distance
+	var trees := {}    # trees: full models near, stand-ins far, by quarter cell (_trees)
 	var near := {}
 	var o := Vector2(cx, cy) * cell
 	# The open world's North (2026-12-16): a snowy cell takes the tundra's trees, snow rocks and bushes.
-	var snowy: bool = snowy_all or float(t.snow_at(o + Vector2(cell, cell) * 0.5)) > 0.5
-	var bio: Dictionary = bio_all if (snowy_all or not snowy) else BIOMES.tundra
-	var rocks: Array = rocks_all if (snowy_all or not snowy) else ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"]
-	var bushes: Array = bushes_all if (snowy_all or not snowy) else ["Bush_Snow_1", "Bush_Snow_2"]
-	var grove := [_pick(r, bio.trees), _pick(r, bio.trees)]
+	# var snowy: bool = snowy_all or float(t.snow_at(o + Vector2(cell, cell) * 0.5)) > 0.5
+	# var bio: Dictionary = bio_all if (snowy_all or not snowy) else BIOMES.tundra
+	# var rocks: Array = rocks_all if (snowy_all or not snowy) else ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"]
+	# var bushes: Array = bushes_all if (snowy_all or not snowy) else ["Bush_Snow_1", "Bush_Snow_2"]
+	# var grove := [_pick(r, bio.trees), _pick(r, bio.trees)]
+	# 2026-12-22: snow is decided plant by plant (the snow at its own spot, a little luck added), not for the whole
+	# 32 m cell: the snow line was a staircase of cells. The dice are thrown exactly as before (two throws for the
+	# grove here, the same throws per plant below), so every plant stands where it stood; a throw is only read
+	# against the snowy list or the green one (_pick_at).
+	var sea: bool = _season
+	var snow_rocks := ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"]
+	var snow_bushes := ["Bush_Snow_1", "Bush_Snow_2"]
+	var gx0 := r.randf()
+	var gx1 := r.randf()
 	var spots: Array = []
 	var cell_r := Rect2(o, Vector2(cell, cell))
 	for cs in clear_spots:
@@ -1202,18 +1508,47 @@ func _build_cell(cc: Vector2i) -> void:
 			var p := o + (Vector2(gx, gy) + Vector2(r.randf(), r.randf())) * tg
 			var roll := r.randf()
 			var k := r.randf()
-			var kind: Array = grove[0] if k < 0.6 else (grove[1] if k < 0.9 else _pick(r, bio.trees))
+			# var kind: Array = grove[0] if k < 0.6 else (grove[1] if k < 0.9 else _pick(r, bio.trees))
+			var kx: float = gx0 if k < 0.6 else (gx1 if k < 0.9 else r.randf())
 			var sc := r.randf_range(0.68, 1.05)
 			var yaw := r.randf() * TAU
 			var tint := r.randf_range(0.82, 1.08)
 			if not _clear(t, p, 0.06, 0.3) or _in_spots(spots, p):
 				continue
+			var snowy: bool = snowy_all or float(t.snow_at(p)) + (fposmod(yaw * 3.3, 1.0) - 0.5) * 0.3 > 0.5
+			var bio: Dictionary = bio_all if (snowy_all or not snowy) else BIOMES.tundra
+			var kind: Array = _pick_at(kx, bio.trees)
+			var kn: String = str(kind[0])
+			var kh: float = float(kind[2])
+			var hue := 0.0
+			var au := 0.0
+			var wil := Vector2.ZERO
+			if sea and not snowy:
+				# The season: broadleaves blaze in the warm lands, some already bare; more bare ones and russet toward
+				# the snow and on the steppe; pines stay deep green, frosted near the snow.
+				var cold: float = cold_at(p)
+				var dryt: float = dry_at(p)
+				var pj: float = fposmod(tint * 53.7 + yaw * 1.37, 1.0)
+				var pj2: float = fposmod(yaw * 7.13 + roll * 31.0, 1.0)
+				if dryt > 0.5 and pj < 0.3:
+					continue   # the steppe: fewer trees
+				wil = _turned(p, pj, pj2, cold, dryt, 0.1, 0.42)
+				if kn.begins_with("PineTree"):
+					au = -smoothstep(0.15, 0.5, cold) * 0.45
+					tint *= 0.86   # deep green beside the turned leaves
+				elif pj2 > 1.0 - (0.03 + smoothstep(0.08, 0.5, cold) * 0.7 + dryt * 0.5):
+					kn = "BirchTree_Dead_1" if kn.begins_with("Birch") else ("CommonTree_Dead_1" if pj < 0.5 else "CommonTree_Dead_2")
+					kh *= 0.88
+				else:
+					var tv: Vector2 = _turned(p, pj, pj2, cold, dryt, 0.2, 0.52) if kn.begins_with("Birch") else _turned(p, pj, pj2, cold, dryt, 0.3, 0.98)
+					hue = tv.x
+					au = tv.y
 			var fo: float = t.forest_at(p)
 			var near_water: bool = not t.frozen and maxf(maxf(t.water_at(p + Vector2(380, 0)), t.water_at(p - Vector2(380, 0))), maxf(t.water_at(p + Vector2(0, 380)), t.water_at(p - Vector2(0, 380)))) > 0.1
 			if near_water and (bio.water as Array).size() > 0 and roll < 0.3:
-				_add(far, str(bio.water[int(k * 97.0) % (bio.water as Array).size()]), to3(p, -0.15), 6.5 * sc, yaw, tint)
+				_add(trees, str(bio.water[int(k * 97.0) % (bio.water as Array).size()]), to3(p, -0.15), 6.5 * sc, yaw, tint, 1.0, wil.x, wil.y * 0.85)
 			elif roll < fo * 0.72 or roll < 0.012:
-				_add(far, str(kind[0]), to3(p, -0.15), float(kind[2]) * sc, yaw, tint)
+				_add(trees, kn, to3(p, -0.15), kh * sc, yaw, tint, 1.0, hue, au)
 	# Rocks, logs, bushes and ground cover on a ~2 m grid.
 	var ug := cell / 16.0
 	for gy in 16:
@@ -1226,16 +1561,26 @@ func _build_cell(cc: Vector2i) -> void:
 			var tint := r.randf_range(0.8, 1.1)
 			if p.x < 40.0 or p.y < 40.0 or p.x > t.world.x - 40.0 or p.y > t.world.y - 40.0:
 				continue
+			var snowy: bool = snowy_all or float(t.snow_at(p)) + (fposmod(yaw * 3.3, 1.0) - 0.5) * 0.3 > 0.5
+			var rocks: Array = rocks_all if (snowy_all or not snowy) else snow_rocks
+			var bushes: Array = bushes_all if (snowy_all or not snowy) else snow_bushes
+			var turn: bool = sea and not snowy
+			var cold: float = cold_at(p) if turn else 0.0
+			var dryk: float = dry_at(p) if turn else 0.0
+			var pj: float = fposmod(tint * 53.7 + yaw * 1.37, 1.0)
+			var pj2: float = fposmod(yaw * 7.13 + roll * 31.0, 1.0)
 			var w: float = t.water_at(p)
 			if w >= 0.03:
 				if t.frozen or snowy:
 					continue
 				if w < 0.22 and roll < 0.4 and t.trail_at(p) < 0.3:
-					_add(near, "Wheat", to3(p, -0.1), 1.25 * sc, yaw, tint)   # reeds in the shallows
+					# reeds in the shallows (their green comes from the leaf ramp since 2026-12-22, not from the shared
+					# material: that was set once, by the first map's type, and stuck for every later map)
+					_add(near, "Wheat", to3(p, -0.1), 1.25 * sc, yaw, tint, 1.0, 0.2 + 0.1 * pj if turn else 0.06, 0.85 if turn else 1.0)
 				elif w > 0.55 and roll < 0.035 and water_y(p) > -INF:
 					var q := to3(p)
 					q.y = water_y(p) + 0.02
-					_add(near, "Lilypad", q, 0.16 * sc, yaw, tint)
+					_add(near, "Lilypad", q, 0.16 * sc, yaw, tint, 1.0, 0.18, 0.55 if turn else 0.0)
 				continue
 			if not _clear(t, p, 0.1, 0.3) or _in_spots(spots, p):
 				continue
@@ -1253,19 +1598,36 @@ func _build_cell(cc: Vector2i) -> void:
 				if roll < 0.03:
 					_add(near, ["WoodLog", "WoodLog_Moss", "TreeStump", "TreeStump_Moss"][v % 4] if not snowy else ["WoodLog_Snow", "TreeStump_Snow"][v % 2], to3(p, -0.05), 0.55 * sc, yaw, 1.0)
 				elif roll < 0.09:
-					_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.0 * sc, yaw, tint)
+					var tb: Vector2 = _turned(p, pj, pj2, cold, dryk, 0.25, 0.95) if turn else Vector2.ZERO
+					_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.0 * sc, yaw, tint, 1.0, tb.x, tb.y)
 				elif roll < 0.2 and not snowy:
-					_add(near, ["Plant_1", "Plant_3", "Plant_3"][v % 3], to3(p, -0.05), 0.55 * sc, yaw, tint)
+					# ferns: bracken goes rust in autumn
+					var tf: Vector2 = _turned(p, pj, pj2, cold, dryk, 0.35, 1.0) if turn else Vector2.ZERO
+					_add(near, ["Plant_1", "Plant_3", "Plant_3"][v % 3], to3(p, -0.05), 0.55 * sc, yaw, tint, 1.0, tf.x, tf.y * 0.9)
 			elif fo > 0.05 and roll < 0.1:
-				_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.1 * sc, yaw, tint)
+				var tb2: Vector2 = _turned(p, pj, pj2, cold, dryk, 0.25, 0.95) if turn else Vector2.ZERO
+				_add(near, bushes[v % bushes.size()], to3(p, -0.1), 1.1 * sc, yaw, tint, 1.0, tb2.x, tb2.y)
 			elif not snowy:
 				if dry:
 					if roll < 0.12:
 						_add(near, "Wheat", to3(p, -0.08), 0.7 * sc, yaw, tint)   # dry grass
 				elif roll < 0.34:
-					_add(near, ["Grass", "Grass_2", "Grass_Short", "Grass_Short"][v % 4], to3(p, -0.05), [0.55, 0.65, 0.3, 0.3][v % 4] * sc, yaw, tint, 3.0)
+					if turn and cold > 0.25 and pj < smoothstep(0.25, 0.5, cold) * 0.6:
+						continue   # by the snow the grass is thin
+					# the season: olive and straw grass, gold on the steppe (with tufts of dry grass), frosted by the snow
+					var tgc: Vector2 = _turned(p, pj, 1.0, cold, dryk, 0.04, 0.34) if turn else Vector2.ZERO
+					tgc.x = minf(tgc.x, 0.36)   # grass goes straw, never red
+					if turn and cold > 0.2 and pj2 > 0.5:
+						tgc = Vector2(0.2, -0.55 * smoothstep(0.2, 0.5, cold))
+					if turn and dryk > 0.5 and pj2 < 0.3:
+						_add(near, "Wheat", to3(p, -0.08), 0.7 * sc, yaw, tint)
+					else:
+						_add(near, ["Grass", "Grass_2", "Grass_Short", "Grass_Short"][v % 4], to3(p, -0.05), [0.55, 0.65, 0.3, 0.3][v % 4] * sc, yaw, tint, 3.0, tgc.x, tgc.y * 0.9)
 				elif roll < 0.385:
+					if turn and pj > 0.4:
+						continue   # late in the year: few flowers left
 					_add(near, ["Flowers", "Flowers", "Plant_5"][v % 3], to3(p, -0.04), [0.5, 0.5, 0.45][v % 3] * sc, yaw, 1.0, 1.4)
+	_trees(trees, node)
 	for name in far.keys():
 		_multi(name, far[name], vis_far, true, node)
 	for name in near.keys():
@@ -1289,42 +1651,461 @@ static func _in_spots(spots: Array, p: Vector2) -> bool:
 	return false
 
 ## One plant for a cell's list: [where, height m, turn, brightness, width factor].
-func _add(by: Dictionary, name: String, at: Vector3, hgt: float, yaw: float, tint: float, wide: float = 1.0) -> void:
+## 2026-12-22: + [place on the season's leaf ramp, how far turned] (0, 0 = the model's own green; see RAMP_GLSL).
+func _add(by: Dictionary, name: String, at: Vector3, hgt: float, yaw: float, tint: float, wide: float = 1.0, hue: float = 0.0, turned: float = 0.0) -> void:
 	if not by.has(name):
 		by[name] = []
-	by[name].append([at, hgt, yaw, tint, wide])
+	by[name].append([at, hgt, yaw, tint, wide, hue, turned])
 
-func _multi(name: String, items: Array, vis: float, shadows: bool, parent: Node3D = null) -> void:
+## One MultiMesh of `mesh` for a list of plants. `rel` = the mesh's own place inside its model.
+func _fill(mesh: Mesh, items: Array, k: float, rel: Transform3D) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true   # r = the plant's foot height, a = 1 (the leaf shader's sway); g, b = its season colour
+	mm.mesh = mesh
+	mm.instance_count = items.size()
+	for i in items.size():
+		var it: Array = items[i]
+		var sc: float = it[1] * k
+		var wd: float = it[4]
+		var b := Basis(Vector3.UP, it[2]).scaled(Vector3(sc * wd, sc, sc * wd))
+		mm.set_instance_transform(i, Transform3D(b, it[0]) * rel)
+		var v: float = it[3]
+		var gk := 0.96 + 0.08 * fposmod(v * 7.0, 1.0)
+		mm.set_instance_color(i, Color(v, v * gk * 0.88, v * 0.5) if _warm else Color(v, v * gk, v * 0.94))
+		mm.set_instance_custom_data(i, Color((it[0] as Vector3).y, float(it[5]) if it.size() > 5 else 0.0, float(it[6]) if it.size() > 6 else 0.0, 1.0))
+	return mm
+
+## box (trees only): the two tiers of a tree group share it, so both measure the same distance to the camera and
+## one shows exactly where the other stops.
+func _multi(name: String, items: Array, vis: float, shadows: bool, parent: Node3D = null, box: AABB = AABB()) -> void:
 	var src := _scene(name)
 	if src == null or items.is_empty():
 		return
 	var k: float = _norm.get(name + ":h", 1.0)
 	for mi in _meshes(src):
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.use_custom_data = true   # r = the plant's foot height, a = 1 (the leaf shader's sway)
-		mm.mesh = mi[0]
-		mm.instance_count = items.size()
-		for i in items.size():
-			var sc: float = items[i][1] * k
-			var wd: float = items[i][4]
-			var b := Basis(Vector3.UP, items[i][2]).scaled(Vector3(sc * wd, sc, sc * wd))
-			mm.set_instance_transform(i, Transform3D(b, items[i][0]) * (mi[1] as Transform3D))
-			var v: float = items[i][3]
-			var gk := 0.96 + 0.08 * fposmod(v * 7.0, 1.0)
-			mm.set_instance_color(i, Color(v, v * gk * 0.88, v * 0.5) if _warm else Color(v, v * gk, v * 0.94))
-			mm.set_instance_custom_data(i, Color((items[i][0] as Vector3).y, 0.0, 0.0, 1.0))
 		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
+		mmi.multimesh = _fill(mi[0], items, k, mi[1])
 		if _keeps_detail(name):
 			mmi.lod_bias = 16.0
 		mmi.visibility_range_end = vis
 		mmi.visibility_range_end_margin = 6.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED   # fading made the whole forest see-through
+		if box.size.y > 0.0:
+			mmi.custom_aabb = box
+			mmi.visibility_range_end_margin = TIER_MARGIN
 		if not shadows:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(parent if parent != null else land).add_child(mmi)
+
+## Trees in two tiers (2026-12-22, the speed pass). A tree model is 1,500-2,900 triangles and a wood has over a
+## thousand in view, each drawn again into the shadow sheets. Now: nearer than tree_near the full model, without a
+## shadow of its own; beyond it a stand-in shape of about a hundred triangles (_stand_in: same outline, same colours),
+## out to the view distance; and the near trees' shadows are thrown by the same stand-in shapes. Trees are grouped
+## by quarter cell (SUB_M), so the change comes a few trees at a time.
+const TIER_MARGIN := 2.0
+func _trees(by: Dictionary, parent: Node3D) -> void:
+	for name in by.keys():
+		var si: Array = _stand_in(str(name))
+		if si.is_empty():
+			_multi(str(name), by[name], vis_far, true, parent)
+			continue
+		var subs := {}
+		for it in by[name]:
+			var at: Vector3 = it[0]
+			var key := Vector2i(floori(at.x / SUB_M), floori(at.z / SUB_M))
+			if not subs.has(key):
+				subs[key] = []
+			(subs[key] as Array).append(it)
+		var k: float = _norm.get(str(name) + ":h", 1.0)
+		for key in subs.keys():
+			var its: Array = subs[key]
+			var lo := INF
+			var hi := -INF
+			for it in its:
+				lo = minf(lo, (it[0] as Vector3).y)
+				hi = maxf(hi, (it[0] as Vector3).y + float(it[1]))
+			var box := AABB(Vector3(float(key.x) * SUB_M - 6.0, lo - 1.5, float(key.y) * SUB_M - 6.0), Vector3(SUB_M + 12.0, hi - lo + 4.0, SUB_M + 12.0))
+			var near_m: float = minf(tree_near, vis_far - 8.0)
+			_multi(str(name), its, near_m, false, parent, box)
+			var mm := _fill(si[0], its, k, Transform3D.IDENTITY)
+			var far_i := MultiMeshInstance3D.new()
+			far_i.multimesh = mm
+			far_i.material_override = si[1]
+			far_i.custom_aabb = box
+			far_i.visibility_range_begin = near_m
+			far_i.visibility_range_begin_margin = TIER_MARGIN
+			far_i.visibility_range_end = vis_far
+			far_i.visibility_range_end_margin = 6.0
+			far_i.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			parent.add_child(far_i)
+			if _shadows:
+				var hull := MultiMeshInstance3D.new()
+				hull.multimesh = mm
+				hull.material_override = _hull_mat()
+				hull.custom_aabb = box
+				hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				hull.visibility_range_end = near_m
+				hull.visibility_range_end_margin = TIER_MARGIN
+				hull.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+				parent.add_child(hull)
+
+func _hull_mat() -> ShaderMaterial:
+	if not _mats.has("hull"):
+		_mats["hull"] = _shader_mat("hull", HULL_SHADER)
+	return _mats["hull"]
+
+## A tree's stand-in for the far tier: [ArrayMesh, material], or [] when the model gets none (then it is drawn whole
+## at every distance, as before). Made once per model from the model's own corners:
+## - a tree in leaf: the crown (leaves and snow) is cut into FAR_RINGS levels; at each level the furthest corner in
+##   each of FAR_SIDES directions round the crown's middle gives a ring, the rings are skinned and capped: a pine
+##   comes out a cone with its tiers, a broadleaf a lumpy ball, a willow a dome; a five-sided trunk goes under it;
+## - a bare tree: the model's own coarsest ready-made level of detail of the wood (the import made it).
+## The leaf colour, the shade of each ring and how much of it is snow ride in the UVs (FAR_SHADER).
+# const FAR_RINGS := 7
+const FAR_SLICES := 26
+const FAR_RINGS_MAX := 13
+const FAR_SIDES := 6
+var _far := {}
+
+static func _is_tree(name: String) -> bool:
+	return name.contains("Tree") or name.begins_with("Willow")
+
+func _stand_in(name: String) -> Array:
+	if _far.has(name):
+		return _far[name]
+	var out: Array = []
+	var src := _scene(name)
+	if src != null and _is_tree(name):
+		out = _make_stand_in(src)
+	_far[name] = out
+	return out
+
+func _make_stand_in(src: Node3D) -> Array:
+	var crown := PackedVector3Array()
+	var c_leaf := PackedFloat32Array()    # per crown corner: 1 leaf, 0 snow
+	var c_shade := PackedFloat32Array()
+	var wood_v := PackedVector3Array()
+	var tint := Color(0.3, 0.5, 0.2)
+	var tint_n := 0
+	var tint_shade := 1.0
+	var wood_c := Color(0, 0, 0)
+	var wood_n := 0
+	var leaf_n := 0
+	var solids: Array = []
+	for mi in _meshes(src):
+		var mesh: Mesh = mi[0]
+		var xf: Transform3D = mi[1]
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s)
+			if m == null or not m.has_meta("swk"):
+				continue
+			var kind: String = str(m.get_meta("swk"))
+			var col: Color = m.get_meta("swc")
+			var vs: PackedVector3Array = mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+			if kind == "leaf" or kind == "snow":
+				var sh: float = float(m.get_meta("sws", 1.0))
+				for v in vs:
+					crown.append(xf * v)
+					c_leaf.append(1.0 if kind == "leaf" else 0.0)
+					c_shade.append(sh)
+				if kind == "leaf":
+					leaf_n += vs.size()
+					if vs.size() > tint_n:
+						tint_n = vs.size()
+						tint = col
+						tint_shade = sh
+			if kind != "leaf":
+				solids.append([mesh, s, xf, kind == "snow"])
+			if kind == "solid":
+				for v in vs:
+					wood_v.append(xf * v)
+				wood_c += col * float(vs.size())
+				wood_n += vs.size()
+	if wood_n > 0:
+		wood_c = wood_c / float(wood_n)
+	var verts := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var smooth := true
+	if leaf_n < 60:
+		smooth = false
+		if not _bare_shape(solids, verts, uv, uv2, idx):
+			return []
+	else:
+		_crown_shape(crown, c_leaf, c_shade, tint_shade, wood_v, verts, uv, uv2, idx)
+	if idx.size() < 12:
+		return []
+	# Faceted, like the models: every triangle gets its own three corners and its own normal (a face shows from the
+	# side its corners run clockwise). The normal leans a little outward from the smooth one so the facets read
+	# without the hard glitter a bare flat normal gives on so few faces.
+	var smooth_n := PackedVector3Array()
+	smooth_n.resize(verts.size())
+	for i in range(0, idx.size(), 3):
+		var n0: Vector3 = (verts[idx[i + 2]] - verts[idx[i]]).cross(verts[idx[i + 1]] - verts[idx[i]])
+		for j in 3:
+			smooth_n[idx[i + j]] += n0
+	var fv := PackedVector3Array()
+	var fn := PackedVector3Array()
+	var fuv := PackedVector2Array()
+	var fuv2 := PackedVector2Array()
+	for i in range(0, idx.size(), 3):
+		var nf: Vector3 = (verts[idx[i + 2]] - verts[idx[i]]).cross(verts[idx[i + 1]] - verts[idx[i]]).normalized()
+		for j in 3:
+			var vi: int = idx[i + j]
+			fv.append(verts[vi])
+			var ns: Vector3 = smooth_n[vi].normalized() if smooth_n[vi].length() > 0.0 else nf
+			fn.append((nf * 0.7 + ns * 0.3).normalized() if smooth else nf)
+			fuv.append(uv[vi])
+			fuv2.append(uv2[vi])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = fv
+	arr[Mesh.ARRAY_NORMAL] = fn
+	arr[Mesh.ARRAY_TEX_UV] = fuv
+	arr[Mesh.ARRAY_TEX_UV2] = fuv2
+	var mesh2 := ArrayMesh.new()
+	mesh2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var fm := _shader_mat("far", FAR_SHADER.replace("RAMP", RAMP_GLSL))
+	fm.set_shader_parameter("tint", tint)
+	fm.set_shader_parameter("shade", tint_shade)
+	fm.set_shader_parameter("wood", wood_c)
+	return [mesh2, fm]
+
+## Adds a triangle so that it shows from the side `out` points to.
+static func _tri(verts: PackedVector3Array, idx: PackedInt32Array, a: int, b: int, c: int, out: Vector3) -> void:
+	if (verts[b] - verts[a]).cross(verts[c] - verts[a]).dot(out) > 0.0:
+		idx.append_array(PackedInt32Array([a, c, b]))
+	else:
+		idx.append_array(PackedInt32Array([a, b, c]))
+
+func _crown_shape(crown: PackedVector3Array, c_leaf: PackedFloat32Array, c_shade: PackedFloat32Array, main_shade: float, wood_v: PackedVector3Array,
+		verts: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, idx: PackedInt32Array) -> void:
+	var y0 := INF
+	var y1 := -INF
+	for v in crown:
+		y0 = minf(y0, v.y)
+		y1 = maxf(y1, v.y)
+	# var hw: float = maxf((y1 - y0) / float(FAR_RINGS - 1), 0.0001)
+	# Where the rings go: the crown's outline is measured in FAR_SLICES thin slices (how far out it reaches in each);
+	# a ring goes at the foot, at the top, at every slice where the outline turns (a pine's tiers: out, in, out, in),
+	# and between rings that would be far apart. (Evenly spaced rings made a pine a smooth teardrop.)
+	var sh_h: float = maxf((y1 - y0) / float(FAR_SLICES), 0.0001)
+	var axis := Vector2.ZERO
+	for v in crown:
+		axis += Vector2(v.x, v.z)
+	axis /= float(maxi(crown.size(), 1))
+	var prof := PackedFloat32Array()
+	prof.resize(FAR_SLICES)
+	prof.fill(-1.0)
+	for v in crown:
+		var bi: int = clampi(int((v.y - y0) / sh_h), 0, FAR_SLICES - 1)
+		prof[bi] = maxf(prof[bi], Vector2(v.x, v.z).distance_to(axis))
+	for i in FAR_SLICES:
+		if prof[i] < 0.0:
+			prof[i] = prof[i - 1] if i > 0 else 0.0
+	var pmax := 0.0
+	for i in FAR_SLICES:
+		pmax = maxf(pmax, prof[i])
+	var lv: Array = [0]
+	for i in range(1, FAR_SLICES - 1):
+		var up: bool = prof[i] >= prof[i - 1] and prof[i] >= prof[i + 1] and (prof[i] - minf(prof[i - 1], prof[i + 1])) > pmax * 0.07
+		var dn: bool = prof[i] <= prof[i - 1] and prof[i] <= prof[i + 1] and (maxf(prof[i - 1], prof[i + 1]) - prof[i]) > pmax * 0.07
+		if (up or dn) and i - int(lv[lv.size() - 1]) >= 1:
+			lv.append(i)
+	if int(lv[lv.size() - 1]) != FAR_SLICES - 1:
+		lv.append(FAR_SLICES - 1)
+	var gap_max: int = FAR_SLICES / 5
+	var li := 0
+	while li < lv.size() - 1:
+		if int(lv[li + 1]) - int(lv[li]) > gap_max:
+			lv.insert(li + 1, (int(lv[li]) + int(lv[li + 1])) / 2)
+		else:
+			li += 1
+	while lv.size() > FAR_RINGS_MAX:
+		# too many: drop the ring that changes the outline least
+		var drop := 1
+		var least := INF
+		for i in range(1, lv.size() - 1):
+			var ch: float = absf(prof[int(lv[i])] - (prof[int(lv[i - 1])] + prof[int(lv[i + 1])]) * 0.5)
+			if ch < least:
+				least = ch
+				drop = i
+		lv.remove_at(drop)
+	var rings: int = lv.size()
+	var hw: float = sh_h
+	# Per ring: its middle, the reach in each direction, how much of it is leaf, its shade.
+	var mid: Array = []
+	var reach: Array = []
+	var leaf: Array = []
+	var shade: Array = []
+	var got: Array = []
+	var ring_y := PackedFloat32Array()
+	for j in rings:
+		var yj: float = y0 + sh_h * (float(lv[j]) + 0.5)
+		ring_y.append(yj)
+		var c := Vector2.ZERO
+		var n := 0
+		var lf := 0.0
+		var sh := 0.0
+		var pts: Array = []
+		for i in crown.size():
+			if absf(crown[i].y - yj) <= hw * 0.75:
+				pts.append(i)
+				c += Vector2(crown[i].x, crown[i].z)
+				n += 1
+				lf += c_leaf[i]
+				sh += c_shade[i] * c_leaf[i]
+		var rr := PackedFloat32Array()
+		rr.resize(FAR_SIDES)
+		rr.fill(0.0)
+		if n > 0:
+			c /= float(n)
+			for i in pts:
+				var d := Vector2(crown[i].x, crown[i].z) - c
+				var k := int(fposmod(d.angle(), TAU) / TAU * FAR_SIDES) % FAR_SIDES
+				rr[k] = maxf(rr[k], d.length())
+			var mean := 0.0
+			var cnt := 0
+			for k in FAR_SIDES:
+				if rr[k] > 0.0:
+					mean += rr[k]
+					cnt += 1
+			mean = mean / float(maxi(cnt, 1))
+			for k in FAR_SIDES:
+				# An empty direction takes its neighbours' reach, pulled in; a spike is pulled toward the ring's mean.
+				if rr[k] <= 0.0:
+					rr[k] = maxf(rr[(k + 1) % FAR_SIDES], rr[(k + FAR_SIDES - 1) % FAR_SIDES]) * 0.6
+					if rr[k] <= 0.0:
+						rr[k] = mean * 0.6
+				rr[k] = lerpf(rr[k], mean, 0.25) * 0.92
+		mid.append(c)
+		reach.append(rr)
+		leaf.append(lf / float(maxi(n, 1)))
+		shade.append((sh / maxf(lf, 0.001)) / maxf(main_shade, 0.01) if lf > 0.0 else 1.0)
+		got.append(n > 0)
+	# A level with nothing on it (a gap between two tiers): a thin waist between its neighbours.
+	for j in rings:
+		if not got[j]:
+			var a := j
+			while a > 0 and not got[a]:
+				a -= 1
+			var b := j
+			while b < rings - 1 and not got[b]:
+				b += 1
+			mid[j] = ((mid[a] as Vector2) + (mid[b] as Vector2)) * 0.5
+			var rr2 := PackedFloat32Array()
+			rr2.resize(FAR_SIDES)
+			for k in FAR_SIDES:
+				rr2[k] = minf((reach[a] as PackedFloat32Array)[k], (reach[b] as PackedFloat32Array)[k]) * 0.35
+			reach[j] = rr2
+			leaf[j] = leaf[a]
+			shade[j] = shade[a]
+	var base := verts.size()
+	for j in rings:
+		var yj: float = ring_y[j]
+		var pull := 1.0
+		if j == 0 or j == rings - 1:
+			pull = 0.8
+		for k in FAR_SIDES:
+			var ang: float = (float(k) + 0.5) / float(FAR_SIDES) * TAU
+			var rk: float = (reach[j] as PackedFloat32Array)[k] * pull
+			verts.append(Vector3((mid[j] as Vector2).x + cos(ang) * rk, yj, (mid[j] as Vector2).y + sin(ang) * rk))
+			uv.append(Vector2(leaf[j], shade[j]))
+			uv2.append(Vector2.ZERO)
+	for j in rings - 1:
+		for k in FAR_SIDES:
+			var a := base + j * FAR_SIDES + k
+			var b := base + j * FAR_SIDES + (k + 1) % FAR_SIDES
+			var c := a + FAR_SIDES
+			var d := b + FAR_SIDES
+			var out: Vector3 = (verts[a] + verts[d]) * 0.5 - Vector3((mid[j] as Vector2).x, (verts[a].y + verts[d].y) * 0.5, (mid[j] as Vector2).y)
+			_tri(verts, idx, a, b, c, out)
+			_tri(verts, idx, b, d, c, out)
+	# Caps: a point under the lowest ring and one over the highest.
+	for top in [false, true]:
+		var j: int = rings - 1 if top else 0
+		var tip := verts.size()
+		verts.append(Vector3((mid[j] as Vector2).x, y1 if top else y0, (mid[j] as Vector2).y))
+		uv.append(Vector2(leaf[j], shade[j] * (1.0 if top else 0.8)))
+		uv2.append(Vector2.ZERO)
+		for k in FAR_SIDES:
+			_tri(verts, idx, tip, base + j * FAR_SIDES + k, base + j * FAR_SIDES + (k + 1) % FAR_SIDES, Vector3.UP if top else Vector3.DOWN)
+	# The trunk: five sides from the model's foot up into the crown, as thick as the wood at the foot.
+	if wood_v.size() > 0:
+		var wy0 := INF
+		for v in wood_v:
+			wy0 = minf(wy0, v.y)
+		var top_y: float = y0 + (y1 - y0) * 0.3
+		var band: float = maxf((y1 - wy0) * 0.12, 0.0001)
+		var fc := Vector2.ZERO
+		var fn := 0
+		for v in wood_v:
+			if v.y < wy0 + band:
+				fc += Vector2(v.x, v.z)
+				fn += 1
+		if fn > 0 and top_y > wy0:
+			fc /= float(fn)
+			var fr := 0.0
+			for v in wood_v:
+				if v.y < wy0 + band:
+					fr += Vector2(v.x, v.z).distance_to(fc)
+			fr = fr / float(fn) * 0.9
+			var tc: Vector2 = mid[1]
+			var tb := verts.size()
+			for lvl in 2:
+				for k in 5:
+					var ang2: float = float(k) / 5.0 * TAU
+					var cc2: Vector2 = fc if lvl == 0 else fc.lerp(tc, 0.7)
+					var rr3: float = fr if lvl == 0 else fr * 0.6
+					verts.append(Vector3(cc2.x + cos(ang2) * rr3, wy0 if lvl == 0 else top_y, cc2.y + sin(ang2) * rr3))
+					uv.append(Vector2(0.0, 1.0))
+					uv2.append(Vector2(1.0, 0.0))
+			for k in 5:
+				var a2 := tb + k
+				var b2 := tb + (k + 1) % 5
+				var out2: Vector3 = (verts[a2] + verts[b2]) * 0.5 - Vector3(fc.x, verts[a2].y, fc.y)
+				_tri(verts, idx, a2, b2, a2 + 5, out2)
+				_tri(verts, idx, b2, b2 + 5, a2 + 5, out2)
+
+## A bare tree's far shape: the wood (and snow) surfaces at the model's own coarsest level of detail that still has
+## BARE_MIN triangles. False when the model carries none.
+const BARE_MIN := 140
+func _bare_shape(solids: Array, verts: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, idx: PackedInt32Array) -> bool:
+	for so in solids:
+		var mesh: Mesh = so[0]
+		var xf: Transform3D = so[2]
+		var sd: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), int(so[1]))
+		var lods: Array = sd.get("lods", [])
+		var vcount: int = int(sd.get("vertex_count", 0))
+		var best := PackedByteArray()
+		var best_n := 0
+		for l in lods:
+			var bytes: PackedByteArray = l.get("index_data", PackedByteArray())
+			var n: int = bytes.size() / (2 if vcount <= 65536 else 4) / 3
+			if n >= BARE_MIN and (best_n == 0 or n < best_n):
+				best = bytes
+				best_n = n
+		if best_n == 0:
+			if bool(so[3]):
+				continue   # a snow cap with no coarse level: left out
+			return false
+		var src_v: PackedVector3Array = mesh.surface_get_arrays(int(so[1]))[Mesh.ARRAY_VERTEX]
+		var remap := {}
+		var wide: bool = vcount > 65536
+		for i in best_n * 3:
+			var vi: int = best.decode_u32(i * 4) if wide else best.decode_u16(i * 2)
+			if vi >= src_v.size():
+				return false
+			if not remap.has(vi):
+				remap[vi] = verts.size()
+				verts.append(xf * src_v[vi])
+				uv.append(Vector2(0.0, 1.0))
+				uv2.append(Vector2(0.0 if bool(so[3]) else 1.0, 0.0))
+			idx.append(remap[vi])
+	return idx.size() >= 12
 
 ## The den (a ring of big boulders, a log and a stump) and Howl Point (a tall rock with two at its foot).
 func _build_places(t) -> void:
@@ -1489,6 +2270,10 @@ func _prop(name: String, p: Vector2, hgt: float, yaw: float, parent: Node3D = nu
 			(mi as GeometryInstance3D).lod_bias = 16.0
 		if n is GeometryInstance3D:
 			(n as GeometryInstance3D).lod_bias = 16.0
+	# 2026-12-22: a small prop (a scent post, a stump, a log, a sign, a pumpkin) is not drawn from far; it had no
+	# range at all. The tall ones (landmarks, spires, boulder heaps) show as far as the haze lets them.
+	if hgt < 2.6:
+		_near_only(n, clampf(45.0 + hgt * 30.0, 60.0, 120.0))
 	(parent if parent != null else land).add_child(n)
 	return n
 
@@ -1553,6 +2338,10 @@ func _recolor(model: String, mesh: Mesh) -> void:
 		if PALETTE.has(mname):
 			col = Color(str(PALETTE[mname]))
 		var leafy: bool = mname in LEAFY
+		# 2026-12-22: moss on a rock, a log or a stump is not a leaf (it swayed in the wind with the leaf shader).
+		if leafy and (model.begins_with("Rock") or model.begins_with("WoodLog") or model.begins_with("TreeStump")):
+			leafy = false
+			col = Color("58803a")
 		if leafy and (mname == "Green" or mname == "DarkGreen"):
 			for pre in MODEL_GREEN.keys():
 				if model.begins_with(pre):
@@ -1561,14 +2350,19 @@ func _recolor(model: String, mesh: Mesh) -> void:
 						col = col.darkened(0.18)
 		if leafy and model.contains("_Snow") and (mname == "Green" or mname == "DarkGreen"):
 			col = Color("4e7458") if mname == "Green" else Color("3e5f49")   # frosted green under the snow (was the summer lime)
-		if model == "Wheat" and _type() != "badlands":
-			col = Color("8aa04a")   # reeds
-		var key := "%s:%s:%s" % [col.to_html(false), leafy, cover]
+		# if model == "Wheat" and _type() != "badlands":
+		#	col = Color("8aa04a")   # reeds
+		# (2026-12-22: the mesh is shared by every map, so the first map's type decided the colour for good: reeds
+		# stayed straw after a badlands mission, dry grass stayed green after any other. Wheat keeps its straw here;
+		# reeds get their green per plant, from the leaf ramp: see _build_cell.)
+		var shade: float = 0.82 if mname == "DarkGreen" else 1.0
+		var key := "%s:%s:%s:%s" % [col.to_html(false), leafy, cover, mname]
 		if not _mats.has(key):
 			var m: Material
 			if leafy:
-				var sm := _shader_mat("leaf_cover" if cover else "leaf", LEAF_SHADER.replace("CULL", "cull_disabled" if cover else "cull_back").replace("NEAR_A", "0.6" if cover else "2.5").replace("NEAR_B", "1.6" if cover else "6.5"))
+				var sm := _shader_mat("leaf_cover" if cover else "leaf", LEAF_SHADER.replace("RAMP", RAMP_GLSL).replace("CULL", "cull_disabled" if cover else "cull_back").replace("NEAR_A", "0.6" if cover else "2.5").replace("NEAR_B", "1.6" if cover else "6.5"))
 				sm.set_shader_parameter("tint", col)
+				sm.set_shader_parameter("shade", shade)
 				sm.set_shader_parameter("sway", 0.1 if cover else 0.028)
 				sm.set_shader_parameter("base", 0.05 if cover else 0.9)
 				m = sm
@@ -1582,6 +2376,10 @@ func _recolor(model: String, mesh: Mesh) -> void:
 				st.distance_fade_max_distance = 5.5
 				m = st
 			m.set_meta("sw", true)
+			# What the far trees' shapes are made from (_make_stand_in): leaf / snow / solid, its colour, its shade.
+			m.set_meta("swk", "leaf" if leafy else ("snow" if mname == "Snow" else "solid"))
+			m.set_meta("swc", col)
+			m.set_meta("sws", shade)
 			_mats[key] = m
 		mesh.surface_set_material(s, _mats[key])
 
@@ -1606,7 +2404,9 @@ func _beast(name: String, length: float) -> Node3D:
 	return holder
 
 ## Fur colours for one animal: its "Main" / "Main_Light" surfaces (and glowing eyes when asked).
-func _coat(b: Node3D, coat: Array, eyes: bool = false) -> void:
+## 2026-12-22: `plain` = a model whose materials have no names of their own (Stag.glb: "Material" is the coat,
+## "Material.003" the pale parts): the caribou's coat did nothing, so caribou looked like elk.
+func _coat(b: Node3D, coat: Array, eyes: bool = false, plain: bool = false) -> void:
 	var key := "%s:%s:%s" % [coat[0], coat[1], eyes]
 	if b.get_meta("coat", "") == key:
 		return
@@ -1621,9 +2421,9 @@ func _coat(b: Node3D, coat: Array, eyes: bool = false) -> void:
 				continue
 			var nm := old.resource_name
 			var col := ""
-			if nm == "Main":
+			if nm == "Main" or (plain and nm == "Material"):
 				col = str(coat[0])
-			elif nm == "Main_Light":
+			elif nm == "Main_Light" or (plain and (nm == "Material.003" or nm == "Material_003")):
 				col = str(coat[1])
 			elif eyes and nm.begins_with("Eye"):
 				col = "ffc23a"
@@ -1719,7 +2519,16 @@ func _sync_animals(delta: float) -> void:
 	# compared to the cub"): wolves 1.6 -> 2.0 m, the hero 1.9 -> 2.2 m, a pup 0.55 -> 0.72 of that; deer 1.9 -> 1.7 m.
 	want.append([e.hero, 2.2 * (0.38 + 0.62 * sc), COATS[0], "jump" if e.jump_t > 0.0 else "bite" if (e.hero_bite_t > 0.2 or e.hold_id != -1 or float(game.get("bite_pose")) > 0.0) else ("sneak" if e.sneaking else ""), false])
 	for r in e.rivals:
+		if r.has("lone"):
+			# A lone wolf (the life layer, 2026-12-22): not an enemy, so a coat of its own and no glowing eyes.
+			want.append([r, 1.9, COATS[2 + absi(hash(str(r.lone))) % (COATS.size() - 2)], "", false])
+			continue
 		want.append([r, 2.7 if r.boss else 2.0, COAT_BOSS if r.boss else COAT_RIVAL, "bite" if float(r.get("bite_t", 0.0)) > 0.55 else "", true])
+	# The den's pups (life layer): small wolves that grow from a third of a wolf to nearly grown.
+	var life = e.get("life")
+	if life != null:
+		for pb in life.pup_bodies:
+			want.append([pb, 2.0 * lerpf(0.36, 0.82, float(pb.k)), COATS[absi(int(pb.wid)) % COATS.size()], "", false])
 	while wolves.size() < want.size():
 		wolves.append(_beast("Wolf", 1.0))
 	for i in wolves.size():
@@ -1729,6 +2538,18 @@ func _sync_animals(delta: float) -> void:
 			continue
 		var d: Dictionary = want[i][0]
 		var alive: bool = bool(d.get("alive", true))
+		# 2026-12-22: a rival out of sight is hidden and its animation stopped, like the herds (the big land's rival
+		# packs were posed and animated every frame wherever they were).
+		if i > e.pack.size():
+			var out_of_sight: bool = (d.p as Vector2).distance_squared_to(e.hero.p) > pow((vis_far + 40.0) / S, 2)
+			if out_of_sight != bool(b.get_meta("far", false)):
+				b.set_meta("far", out_of_sight)
+				var apw = b.get_meta("ap") if b.has_meta("ap") else null
+				if apw is AnimationMixer:
+					(apw as AnimationMixer).active = not out_of_sight
+			if out_of_sight:
+				b.visible = false
+				continue
 		b.visible = alive or i < e.pack.size() + 1
 		var k: float = want[i][1]
 		# A sneaking wolf goes belly-low.
@@ -1816,7 +2637,7 @@ func _sync_animals(delta: float) -> void:
 			if str(a.sp) == "muskox":
 				_coat(beasts[id], ["3a2e26", "6a5a48"])   # shaggy dark brown, pale saddle
 			elif str(a.sp) == "caribou":
-				_coat(beasts[id], ["7a6a58", "e2dccd"])
+					_coat(beasts[id], ["7a6a58", "e2dccd"], false, true)
 			beasts[id].visible = a.alive   # one that was dead when the map came back has no carcass
 			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
 		var b: Node3D = beasts[id]
@@ -2166,6 +2987,12 @@ func _sync_extras(delta: float) -> void:
 		var k: float = clampf(float(e.carcasses[i].meat) / float(e.MEAT), 0.0, 1.0)
 		meat.visible = k > 0.02
 		meat.scale = Vector3.ONE * (0.4 + 0.6 * k)
+		if bool(e.carcasses[i].get("dyn", false)):
+			# Another hunter's kill (life layer): it lies where that hunter left it, and is gone once it is old or eaten.
+			var kn2: Node3D = _kills_n[i][0]
+			kn2.visible = k > 0.02
+			if kn2.visible:
+				kn2.position = to3(e.carcasses[i].p, 0.0)
 	for i in mini(_berry_n.size(), e.berries.size()):
 		var has: bool = int(e.berries[i].n) > 0
 		if _berry_n[i][0] != null:
@@ -2256,6 +3083,7 @@ func tick(delta: float, view: int, zoom: float) -> void:
 	_sync_animals(delta)
 	_sync_extras(delta)
 	wild3d.sync(delta)
+	_haze_far()
 	meet3d.sync(delta)
 	if ravens != null:
 		ravens.tick(delta)
@@ -2332,6 +3160,9 @@ func screen_xy(p: Vector2, up: float = 0.0) -> Vector2:
 func _exit_tree() -> void:
 	if is_inside_tree():
 		get_viewport().scaling_3d_scale = 1.0   # the Display setting is this game's own; the hub draws at full size
+		if _aa_was.size() == 2:   # and the smoothing as the view had it
+			get_viewport().msaa_3d = _aa_was[0]
+			get_viewport().screen_space_aa = _aa_was[1]
 	for n in _scenes.values():
 		if n != null and is_instance_valid(n):
 			n.free()

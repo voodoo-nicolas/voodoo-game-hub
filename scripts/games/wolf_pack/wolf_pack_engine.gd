@@ -15,6 +15,7 @@ const T = preload("res://scripts/games/wolf_pack/wolf_pack_terrain.gd")
 const Wild = preload("res://scripts/games/wolf_pack/wolf_pack_wild.gd")
 const Places = preload("res://scripts/games/wolf_pack/wolf_pack_places.gd")
 const Bed = preload("res://scripts/games/wolf_pack/wolf_pack_bed.gd")
+const Life = preload("res://scripts/games/wolf_pack/wolf_pack_life.gd")
 
 ## World stretch (owner 2026-12-12: land like Thrust's, 3.5x bigger): every map and mission position is
 ## multiplied by WORLD_K when a world starts; wolves, prey and rivals run SPD_K times faster so a hunt
@@ -198,6 +199,7 @@ var order_fish0: int = 0
 ## carcasses: [{p, sp, meat}] an old kill: stand at it to eat; the meat is back at dawn.
 ## berries: [{p, n}] a bush: Bite beside it for a mouthful; picked clean until dawn.
 ## In the open world dead animals come back to their herd at dawn, so the land never empties.
+var life = null                   # wolf_pack_life.gd in the open world (2026-12-22): herds as populations, wolves as individuals, territory
 var wild = null                   # wolf_pack_wild.gd in the open world (bears, people, dogs, weather, the den's things)
 var order_thing0: int = 0
 var _herd_frame: int = 0
@@ -390,6 +392,15 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	marker = Vector2(-1, -1)
 	pack.clear()
 	var i := 0
+	if bool(mission_d.get("free", false)):   # (`free` itself is set further down)
+		# One land, one pack (2026-12-22): everyone who has joined so far stays. Sable is not in the Challenger's
+		# roster (in the campaign she is the one you face), so a world reloaded at that rank had lost her.
+		var all: Array = []
+		for ri in rank_i + 1:
+			for ro0 in Data.rank(ri).roster:
+				if not all.has(ro0):
+					all.append(ro0)
+		roster = all
 	for ro in roster:
 		var r: Dictionary = ROLES[ro]
 		pack.append({"role": ro, "name": r.name, "p": den + Vector2(-60 - i * 40, 50 + i * 30), "v": Vector2.ZERO,
@@ -456,6 +467,10 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	if free and (map_d.has("bears") or map_d.has("people") or map_d.has("den_things")):
 		wild = Wild.new()
 		wild.setup(self, map_d)
+	life = null
+	if free and bed != null:
+		life = Life.new()
+		life.setup(self, map_d)
 	if not orders.is_empty():
 		_begin_order(pending_events)
 	raid_points = (map_d.get("raid", []) as Array).duplicate()
@@ -561,6 +576,8 @@ func _day(delta: float, ev: Array) -> void:
 			bed.dawn()
 		if wild != null:
 			wild.dawn()
+		if life != null:
+			life.dawn(ev)
 
 func animal(id: int) -> Dictionary:
 	for e in herd:
@@ -745,6 +762,8 @@ func step(delta: float, inp: Dictionary) -> Array:
 		_den_rest(delta)
 	if bed != null:
 		bed.step(delta, ev)
+	if life != null:
+		life.step(delta, ev)
 	_caches_step(delta, ev)
 	_spot_check(ev)
 	_scent(delta)
@@ -882,7 +901,8 @@ func set_rank(r: int) -> void:
 	hero.stam = minf(float(hero.stam), float(st.stamina))
 	var have := {}
 	for w in pack:
-		have[w.role] = true
+		if bool(w.get("story", true)):   # a recruit or a grown pup with the same job does not stand in for Dart or Boulder
+			have[w.role] = true
 	var i := pack.size()
 	for ro in rk.roster:
 		if have.has(ro):
@@ -1404,6 +1424,8 @@ func _kill(e: Dictionary, ev: Array) -> void:
 	ev.append(["fed"])
 	if wild != null:
 		wild.on_kill(e, ev)
+	if life != null:
+		life.on_kill(e, ev)
 
 # ---------- pack ----------
 
@@ -1411,7 +1433,7 @@ func _nearest_rival(from: Vector2, reach: float) -> Dictionary:
 	var best: Dictionary = {}
 	var bd := reach
 	for r in rivals:
-		if r.alive and r.mode != "flee" and r.mode != "yield":
+		if r.alive and r.mode != "flee" and r.mode != "yield" and not r.has("lone"):
 			var d: float = r.p.distance_to(from)
 			if d < bd:
 				bd = d
@@ -1611,7 +1633,7 @@ func _herd(delta: float, ev: Array) -> void:
 			var back0: Vector2 = (e.home as Vector2) - e.p
 			if back0.length() > 700.0:
 				want0 += back0.normalized() * 40.0
-			if routes.has(int(e.g)) and back0.length() > 260.0:
+			if (routes.has(int(e.g)) or (life != null and life.moving(int(e.g)))) and back0.length() > 260.0:
 				want0 = back0.normalized() * (55.0 if back0.length() < 1500.0 else 120.0)   # a migrating herd walks on together
 			e.v = want0
 			e.p = _move(e.p, e.v, delta * 4.0, false)
@@ -1671,7 +1693,7 @@ func _herd(delta: float, ev: Array) -> void:
 			var back: Vector2 = (e.home as Vector2) - e.p
 			if back.length() > 700.0:
 				want += back.normalized() * 40.0
-			if routes.has(int(e.g)) and back.length() > 260.0:
+			if (routes.has(int(e.g)) or (life != null and life.moving(int(e.g)))) and back.length() > 260.0:
 				want = back.normalized() * (55.0 if back.length() < 1500.0 else 120.0)
 		# Boar and musk oxen (2026-12-16) stand their ground while fresh: they turn on a wolf that comes close and charge.
 		if bool(sp.get("fights", false)) and not e.weak and e.stam > e.max_stam * 0.45 and hero.down_t <= 0.0 and e.p.distance_to(hero.p) < 320.0:
@@ -1724,6 +1746,9 @@ func _rivals(delta: float, ev: Array) -> void:
 			continue
 		if bool(r.get("alpha", false)):
 			_alpha_ai(r, delta, ev)
+			continue
+		if r.has("lone") and life != null:
+			life.lone_step(r, delta, ev)   # a lone wolf: wary, not an enemy
 			continue
 		r.bite_t = maxf(0.0, float(r.bite_t) - delta)
 		r.v = (r.v as Vector2) * maxf(0.0, 1.0 - delta * 6.0)
@@ -2296,11 +2321,12 @@ func _restock() -> void:
 	for pl in places:
 		pl.used = false   # rare plants grow again
 	for cc in carcasses:
-		cc.meat = MEAT
+		if not bool(cc.get("dyn", false)):   # the come-and-go kills are the life layer's
+			cc.meat = MEAT
 	for bb in berries:
 		bb.n = BERRY_N
-	if not free:
-		return
+	if not free or life != null:
+		return   # with the life layer (2026-12-22) herds breed and rival packs come and go by its rules: life.dawn
 	# Rival packs fill up again overnight (2026-12-16): a land once cleared does not stay empty.
 	for rg in mapd.get("rivals", []):
 		var have := 0
@@ -2581,10 +2607,10 @@ func to_dict() -> Dictionary:
 		hs.append([e.id, e.p.x, e.p.y, e.stam, e.weak, e.alive, e.hp])
 	var ps: Array = []
 	for w in pack:
-		ps.append([w.p.x, w.p.y, w.hp, w.stam, w.down_t])
+		ps.append([w.p.x, w.p.y, w.hp, w.stam, w.down_t, str(w.role), str(w.name), int(w.get("wid", -1)), bool(w.get("story", true))])
 	var rs: Array = []
 	for r in rivals:
-		if r.alive:
+		if r.alive and not r.has("lone"):   # lone wolves are saved by the life layer
 			rs.append([r.p.x, r.p.y, r.hp, r.max_hp, r.boss, r.mode, r.home.x, r.home.y, r.flee_t, bool(r.get("alpha", false))])
 	var pm: Array = []
 	for p in posts:
@@ -2604,7 +2630,8 @@ func to_dict() -> Dictionary:
 		"caches": caches.map(func(c): return {"x": (c.p as Vector2).x, "y": (c.p as Vector2).y, "m": float(c.meat), "a": int(c.age)}),
 		"wild": wild.to_dict() if wild != null else {}, "order_thing0": order_thing0, "order_bear0": order_bear0,
 		"seen": _seen_ids(), "used": _used_ids(), "marker": [marker.x / map_k, marker.y / map_k] if marker.x >= 0.0 else [],
-		"plants_eaten": plants_eaten, "springs_drunk": springs_drunk, "encounters": encounters_met, "secrets": secrets_found}
+		"plants_eaten": plants_eaten, "springs_drunk": springs_drunk, "encounters": encounters_met, "secrets": secrets_found,
+		"v": 2, "life": life.to_dict() if life != null else {}}
 
 func _seen_ids() -> Array:
 	var out: Array = []
@@ -2718,12 +2745,24 @@ func from_dict(d: Dictionary) -> void:
 		hero.hp = float(hd[2])
 		hero.stam = float(hd[3])
 	var pd: Array = d.get("pack", [])
-	for i in mini(pd.size(), pack.size()):
-		pack[i].p = Vector2(float(pd[i][0]), float(pd[i][1])) * kf + off
-		pack[i].hp = float(pd[i][2])
-		pack[i].stam = float(pd[i][3])
-		if pd[i].size() > 4:
-			pack[i].down_t = float(pd[i][4])
+	if free and not pd.is_empty() and (pd[0] as Array).size() > 8:
+		# Saved with names (2026-12-22): the pack is the wolves that were in it, whoever they are (a save by place in
+		# the list lost Sable after a reload at Challenger, and with her the last two tasks).
+		pack.clear()
+		for pw in pd:
+			var ro: String = str(pw[5]) if ROLES.has(str(pw[5])) else "chaser"
+			pack.append({"role": ro, "name": str(pw[6]), "p": Vector2(float(pw[0]), float(pw[1])) * kf + off, "v": Vector2.ZERO,
+				"hp": float(pw[2]), "max_hp": 100.0, "stam": float(pw[3]), "max_stam": float(ROLES[ro].stamina), "biting": false,
+				"down_t": float(pw[4]), "story": bool(pw[8])})
+			if int(pw[7]) >= 0:
+				pack.back()["wid"] = int(pw[7])
+	else:
+		for i in mini(pd.size(), pack.size()):
+			pack[i].p = Vector2(float(pd[i][0]), float(pd[i][1])) * kf + off
+			pack[i].hp = float(pd[i][2])
+			pack[i].stam = float(pd[i][3])
+			if pd[i].size() > 4:
+				pack[i].down_t = float(pd[i][4])
 	for hs in d.get("herd", []):
 		var e: Dictionary = animal(int(hs[0]))
 		if not e.is_empty():
@@ -2819,3 +2858,5 @@ func from_dict(d: Dictionary) -> void:
 						continue
 					for x in ow:
 						revealed[ny * FOG_W + x] = raw[y * ow + x]
+	if life != null:
+		life.from_dict(d.get("life", {}) if d.get("life", {}) is Dictionary else {})

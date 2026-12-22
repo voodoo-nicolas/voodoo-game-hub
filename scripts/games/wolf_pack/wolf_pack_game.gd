@@ -227,6 +227,7 @@ var map_center := Vector2(-1, -1)      # world px at the middle of the map view 
 var _map_dirty := true
 var _map_press := Vector2(-1, -1)      # where a press on the map began (screen px)
 var _map_drag := false
+var map_page := 0                     # 0 the land, 1 the pack (life layer, 2026-12-22)
 var _map_btns := {}                    # button id -> Rect2 on screen (drawn by _draw_map)
 var map_open := false
 var map_ui: Control = null
@@ -290,7 +291,8 @@ var _q_rows: VBoxContainer
 var _q_blurb: Label
 
 func _ready() -> void:
-	IntroFilm.maybe_play(self, "wolf_pack", "res://games/wolf_pack/intro.ogv")   # owner 2026-12-16: "Wolf Cub and the Fireflies", opened from the hub only
+	if not "--script" in OS.get_cmdline_args():   # not under a tool run (hub.py boxes counted the film on the phone size)
+		IntroFilm.maybe_play(self, "wolf_pack", "res://games/wolf_pack/intro.ogv")   # owner 2026-12-16: "Wolf Cub and the Fireflies", opened from the hub only
 	Orientation.lock_landscape()
 	preload("res://scripts/games/wolf_pack/wolf_pack_i18n.gd").install(self)
 	engine = E.new()
@@ -431,8 +433,15 @@ func _view_load() -> void:
 		view_i = clampi(int(d.get("view", 0)), 0, VIEWS.size() - 1)
 		zoom_i = clampi(int(d.get("zoom", 2)), 0, ZOOMS.size() - 1)
 		turn_i = clampi(int(d.get("turn", 1)), 0, TURNS.size() - 1)
-		gfx_q = clampi(int(d.get("gfx", 1)), 0, WpWorld.QUALITY.size() - 1)
-		view_d = clampi(int(d.get("dist", 1)), 0, WpWorld.VIEW_DIST.size() - 1)
+		# No picture setting saved yet: the game picks for the graphics chip (Low / Near on Intel HD / UHD, where Medium
+		# ran at about 100 ms a frame; 2026-12-22). Once the player changes it, the choice is saved and kept.
+		var au: Dictionary = WpWorld.auto_gfx() if not d.has("gfx") else {}
+		gfx_q = clampi(int(d.get("gfx", au.get("quality", 1))), 0, WpWorld.QUALITY.size() - 1)
+		view_d = clampi(int(d.get("dist", au.get("view", 1))), 0, WpWorld.VIEW_DIST.size() - 1)
+	else:
+		var au2: Dictionary = WpWorld.auto_gfx()
+		gfx_q = int(au2.get("quality", 1))
+		view_d = int(au2.get("view", 1))
 	tilt = float(VIEWS[view_i][1])
 
 func _view_save() -> void:
@@ -617,7 +626,13 @@ func _build_ui() -> void:
 		"subtitle": "",
 		# Owner art 2026-12-13 (Gemini/ChatGPT): the wolf on the rock under the moon, the name painted in.
 		"art": "res://games/wolf_pack/art/landing_bg.jpg",
-		"art_title": [0.03, 0.25],
+		#"art_title": [0.03, 0.25],
+		# 2026-12-22 audit: the painted name sits at 0.17-0.40 of the picture's height (the picture was moved down
+		# when the sky strip went on top; the old band was never updated). The Corner Ghost layout does not read the
+		# band, so the first menu line sat on the painted "S": "title_scale" makes the (hidden) title's place tall
+		# enough that the lines start under the painted name. _fit_landing_art keeps the name whole on a phone.
+		"art_title": [0.17, 0.40],
+		"title_scale": 1.52,
 		"landing_art": true,
 		"landing_art_alpha": 0.92,
 		"hide_title": true,
@@ -643,8 +658,14 @@ func _build_ui() -> void:
 		"helps": [{"text": "🍖 Meal", "how": "Fills the pack's hunger bar.", "action": _help_meal}],
 		"options": _add_options,
 		"board": "none",
+		# 2026-12-22 audit (STANDARDS 6, 19f): the old pause menu was eight boxed buttons. Now RESUME in the one box,
+		# the rest bare words, and one RECORDS screen.
+		"records": true,
+		"pause": "carousel", "pause_plain": true,
 	})
 	add_child(home)
+	get_viewport().size_changed.connect(_fit_landing_art_later)
+	_fit_landing_art_later()
 	if info:
 		add_child(info)
 		# The floating ? tab is built a moment later, and the Landing pauses this node: a little clock that keeps
@@ -731,9 +752,10 @@ func _add_emblem_menu() -> void:
 	emblem_btn.pressed.connect(_toggle_menu_pop)
 	emblem_btn.visible = false
 	menu_pop = HBoxContainer.new()
-	menu_pop.add_theme_constant_override("separation", 8)
+	menu_pop.add_theme_constant_override("separation", 22)
 	add_child(menu_pop)
-	menu_pop.position = Vector2(116, 50)
+	#menu_pop.position = Vector2(116, 50)
+	menu_pop.position = Vector2(18, 128)   # under the round button: beside it, it covered the compass frame's wolf (2026-12-22)
 	for spec in [["⏸  " + tr("Pause"), _pop_pause], ["⚙  " + tr("Options"), _pop_options]]:
 		var b := Button.new()
 		b.text = str(spec[0])
@@ -741,9 +763,17 @@ func _add_emblem_menu() -> void:
 		b.custom_minimum_size = Vector2(0, 48)
 		b.add_theme_font_size_override("font_size", 18)
 		b.add_theme_color_override("font_color", Color(1, 0.97, 0.9))
-		b.add_theme_stylebox_override("normal", _key_style(Color(0.04, 0.06, 0.1, 0.85), 0.5))
-		b.add_theme_stylebox_override("hover", _key_style(Color(0.1, 0.13, 0.18, 0.92), 0.8))
-		b.add_theme_stylebox_override("pressed", _key_style(Color(0.45, 0.34, 0.12, 0.95), 0.9))
+		# 2026-12-22 audit (STANDARDS 19f, at most 3 boxes a screen): bare words with a dark outline, gold when pressed.
+		#b.add_theme_stylebox_override("normal", _key_style(Color(0.04, 0.06, 0.1, 0.85), 0.5))
+		#b.add_theme_stylebox_override("hover", _key_style(Color(0.1, 0.13, 0.18, 0.92), 0.8))
+		#b.add_theme_stylebox_override("pressed", _key_style(Color(0.45, 0.34, 0.12, 0.95), 0.9))
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.add_theme_font_size_override("font_size", 20)
+		b.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.1, 0.95))
+		b.add_theme_constant_override("outline_size", 8)
+		b.add_theme_color_override("font_hover_color", Color("ffd98a"))
+		b.add_theme_color_override("font_pressed_color", Color("ffd24a"))
 		b.pressed.connect(spec[1])
 		menu_pop.add_child(b)
 	menu_pop.visible = false
@@ -1142,6 +1172,8 @@ func _build_world(s: Dictionary) -> void:
 	if str(s.get("kind", "")) == "world":
 		var wr: int = Data.world_rank(world_n)
 		engine.start(Data.MAPS.home, Data.WORLD_MISSION, wr, Data.campaign_role(wr), Data.rank(wr).roster)
+		if engine.terrain != null:
+			engine.terrain.set("autumn", true)   # the map's colours follow the season
 		return
 	if str(s.get("kind", "")) == "campaign":
 		var m: Dictionary = Data.mission(str(s.mission))
@@ -1419,7 +1451,7 @@ func _howl_answer() -> void:
 		var best := 1.0e12
 		for r in engine.rivals:
 			var dr: float = (r.p as Vector2).distance_to(engine.hero.p)
-			if bool(r.get("alive", true)) and dr > 1500.0 and dr < best:
+			if bool(r.get("alive", true)) and not r.has("lone") and dr > 1500.0 and dr < best:
 				best = dr
 				near_r = r
 		if near_r != null and best < 60000.0:
@@ -1563,6 +1595,8 @@ func _process(delta: float) -> void:
 	if map_open:
 		sd = 0.0   # the land waits while the map is open
 	else:
+		if engine.life != null:
+			engine.life.story_n = world_n
 		_handle(engine.step(sd, _inputs(sd)))
 	banner_t = maxf(0.0, banner_t - delta)
 	quote_t = maxf(0.0, quote_t - delta)
@@ -1598,7 +1632,7 @@ func _process(delta: float) -> void:
 		if e.alive and e.flee and e.p.distance_to(h.p) < 750.0:
 			chase = true
 	for r in engine.rivals:
-		if r.alive and r.p.distance_to(h.p) < 600.0:
+		if r.alive and not r.has("lone") and r.p.distance_to(h.p) < 600.0:   # a lone wolf is no fight
 			chase = true
 	tilt = lerpf(tilt, float(VIEWS[view_i][1]), minf(1.0, delta * 5.0))
 	zoom = lerpf(zoom, (0.8 if chase else 1.0) * float(ZOOMS[zoom_i]), minf(1.0, delta * 2.0))
@@ -2138,6 +2172,97 @@ func _handle(evs: Array) -> void:
 			"wave":
 				SoundLib.play(self, "wolf/howl_lone", -4.0)
 				_show_banner(tr("Raiders are coming for the den!"), 2.5)
+			# The life layer (2026-12-22): herds, the den's store, pups, lone wolves, territory.
+			"herd_back":
+				_show_banner(tr("%s have wandered back into %s.") % [tr(str(Data.SPECIES[e[1]].name)), tr(engine.life.land_name(str(e[2])))], 4.0)
+			"other_kill":
+				if (e[1] as Vector2).distance_to(engine.hero.p) < 2600.0:
+					_show_banner(tr("Another hunter made a kill near by. Ravens will show you where."), 4.0)
+			"belly":
+				_show_banner(tr("You carry meat for the den. Take it home."), 3.5)
+			"larder":
+				SoundLib.play(self, "reward/coin_short", -8.0)
+				_show_banner(tr("Meat for the den's store."), 2.4)
+			"litter_soon":
+				_show_banner(tr("Ash has made her bed in the den. The pups will come in %d days.") % int(e[1]), 6.0)
+			"litter":
+				found_head = tr("Born in the den")
+				found_name = ", ".join(PackedStringArray(e[1]))
+				found_t = 7.0
+				SoundLib.play(self, "jingles/win_succeeded", -6.0)
+				_show_banner(tr("%d pups! They eat from the den's store: bring meat home.") % (e[1] as Array).size(), 7.0)
+				_save_game()
+			"pups_hungry":
+				_show_banner(tr("The pups are hungry. Bring meat to the den."), 5.0)
+			"pup_lost":
+				_show_banner(tr("%s did not last the cold night. The den is quieter.") % str(e[1]), 6.0)
+			"grown":
+				found_head = tr("Grown")
+				found_name = str(e[1])
+				found_t = 5.0
+				SoundLib.play(self, "reward/accomplished", -6.0)
+				_show_banner(tr("%s is grown and runs with the pack.") % str(e[1]), 5.0)
+				if info:
+					info.high("Pups raised", engine.life.raised)
+			"dispersed":
+				_show_banner(tr("%s is grown and has left to find land of its own.") % str(e[1]), 5.0)
+				if info:
+					info.high("Pups raised", engine.life.raised)
+			"lone_near":
+				_show_banner(tr("A lone wolf was seen in %s.") % tr(engine.life.land_name(str(e[2]))), 4.5)
+			"lone_trust":
+				_show_banner(tr(["%s watches you, a little less wary.", "%s comes closer.", "%s almost trusts you."][clampi(int(e[2]) - 1, 0, 2)]) % str(e[1]), 3.5)
+			"lone_howl":
+				SoundLib.play(self, "wolf/howl_lone", -8.0)
+				_show_banner(tr("%s answers your howl.") % str(e[2]), 3.0)
+			"lone_gone":
+				_show_banner(tr("%s has moved on.") % str(e[1]), 3.5)
+			"joined":
+				found_head = tr("Joined the pack")
+				found_name = "%s  ·  %s" % [str(e[1]), tr(_role_label(str(e[2])))]
+				found_t = 6.0
+				SoundLib.play(self, "wolf/howl_pack_medium", -6.0)
+				if info:
+					info.high("Wolves joined", engine.life.joined)
+				_save_game()
+			"mate":
+				_show_banner(tr("%s is your mate now.") % str(e[1]), 5.0)
+			"remark":
+				SoundLib.play(self, "reward/coin_short", -8.0)
+				puffs.append([e[1], 0.0, Color("ffd24a")])
+				_show_banner(tr("Border mark renewed."), 1.6)
+				if info:
+					info.high("Lands held", engine.life.lands_best)
+			"pack_left":
+				found_head = tr("Your land")
+				found_name = tr(engine.life.land_name(str(e[2])))
+				found_t = 6.0
+				SoundLib.play(self, "jingles/win_succeeded", -6.0)
+				_show_banner(tr("The %s has left. Keep the border fresh and it stays away.") % tr(str(e[1])), 6.0)
+				if info:
+					info.high("Lands held", engine.life.lands_best)
+			"pack_back":
+				_show_banner(tr("The %s is back in %s: its border went stale.") % [tr(str(e[1])), tr(engine.life.land_name(str(e[2])))], 6.0)
+			"raid_warn":
+				SoundLib.play(self, "wolf/howl_pack_many", -6.0)
+				_show_banner(tr("The %s is howling close to home. Be at the den tonight.") % tr(str(e[1])), 7.0)
+			"raid":
+				SoundLib.play(self, "wolf/howl_lone", -4.0)
+				_show_banner(tr("Raiders at the den! Drive them off."), 5.0)
+			"raid_won":
+				SoundLib.play(self, "jingles/win_succeeded", -6.0)
+				_show_banner(tr("The raiders are gone. The den is safe."), 4.5)
+				if info:
+					info.high("Raids beaten", engine.life.raids_won)
+			"raid_lost":
+				_show_banner(tr("The raiders ate from the den's store and marked over your border."), 6.0)
+			"elder":
+				engine.set_rank(5)
+				found_head = tr("Elder of Stonewater")
+				found_name = tr("The land, the pack and the pups are your doing.")
+				found_t = 9.0
+				SoundLib.play(self, "wolf/howl_pack_many", -4.0)
+				_save_game()
 			"reached":
 				SoundLib.play(self, "reward/powerup", -6.0)
 				SoundLib.play(self, "wolf/howl_pack_medium", -5.0)   # the pack sings from the high stone
@@ -2992,8 +3117,14 @@ func _draw_emblem(c: CanvasItem, at: Vector2, r: float) -> void:
 	# asked "a red and white circle... what is it?", 2026-12-13. Now a wolf's face, seen from the front.)
 	# Round 3: the owner's painted wolf (art/howl_head.webp), and words beside the ring and the paws,
 	# because he asked twice what they are. The drawn face stays for a pack without the picture.
+	# Round 4 (owner 2026-12-22, with the howling wolf now on the compass): "The original wolf head, in the circle
+	# to the left. Change it to a paw". The painted head and the drawn face stay below for a pack without a paw.
 	var head := _head()
-	if head != null:
+	var paw0: Texture2D = _paw_big()
+	if paw0 != null:
+		var pr := (r - 9.0) * 0.74
+		c.draw_texture_rect(paw0, Rect2(at - Vector2(pr, pr * 0.94), Vector2(pr, pr) * 2.0), false, Color(0.07, 0.1, 0.16, 0.95))
+	elif head != null:
 		var hr := r - 6.0
 		c.draw_texture_rect(head, Rect2(at - Vector2(hr, hr), Vector2(hr, hr) * 2.0), false)
 	else:
@@ -3085,7 +3216,7 @@ func _draw_minimap(c: CanvasItem, at: Vector2) -> void:
 		if e.alive and e.p.distance_to(engine.hero.p) < 800.0:
 			c.draw_circle(at + e.p * sc, 2.5, Color("ff9a4a"))
 	for r in engine.rivals:
-		if r.alive and (r.p.distance_to(engine.hero.p) < 1000.0 or r.mode == "raid"):
+		if r.alive and not r.has("lone") and (r.p.distance_to(engine.hero.p) < 1000.0 or r.mode == "raid"):
 			var rp: Vector2 = at + r.p * sc
 			c.draw_line(rp + Vector2(-3, -3), rp + Vector2(3, 3), Color("ff4a3a"), 2.0)
 			c.draw_line(rp + Vector2(-3, 3), rp + Vector2(3, -3), Color("ff4a3a"), 2.0)
@@ -3199,6 +3330,7 @@ func _toggle_map() -> void:
 	_map_dirty = true
 	if map_open:
 		map_center = Vector2(-1, -1)   # opens on the wolf
+		map_page = 0
 	SoundLib.play(self, "ui/select", -8.0)
 
 ## The map's input: drag moves it, the wheel / pinch / + - zoom, a tap sets your mark (or presses a map button).
@@ -3289,7 +3421,13 @@ func _map_tap(at: Vector2) -> void:
 					if map_zoom < 2.0:
 						map_zoom = 2.5
 					_map_dirty = true
+				"page":
+					map_page = 1 - map_page
+					_map_dirty = true
+					SoundLib.play(self, "ui/select", -8.0)
 			return
+	if map_page == 1:
+		return
 	var f := _map_frame()
 	var area: Rect2 = f[2]
 	if not area.has_point(at):
@@ -3418,12 +3556,50 @@ func _draw_compass(c: CanvasItem) -> void:
 	var span := PI * 0.5
 	var head := _heading()
 	var line := Color(0.92, 0.88, 0.76, 0.6)
-	c.draw_rect(Rect2(cx - w / 2.0, y - 14.0, w, 28.0), Color(0.02, 0.03, 0.05, 0.34))
-	c.draw_line(Vector2(cx - w / 2.0, y - 14.0), Vector2(cx + w / 2.0, y - 14.0), line, 1.5)
-	c.draw_line(Vector2(cx - w / 2.0, y + 14.0), Vector2(cx + w / 2.0, y + 14.0), line, 1.5)
-	for sx in [-1.0, 1.0]:
-		var ex: float = cx + sx * (w / 2.0 + 7.0)
-		c.draw_colored_polygon(PackedVector2Array([Vector2(ex, y - 9.0), Vector2(ex + 7.0, y), Vector2(ex, y + 9.0), Vector2(ex - 7.0, y)]), line)
+	var hh := 14.0   # half the bar's height
+	# The owner's painted frame (2026-12-22: "The ends of the compass are ugly"): a howling wolf at the left end,
+	# pines at the right, and a glow behind each that shows the strength you have: blue = the howl, gold = the scent.
+	# The picture is cut in three (end, middle, end); only the middle stretches.
+	_compass_art()
+	if _compass_frame != null:
+		var s: float = clampf(size.x / 1280.0 * 0.72, 0.42, 0.72)
+		hh = 25.5 * s
+		# The ends reach past the strip: on a narrow screen the whole frame sits between the round button and the edge.
+		var lim_l := 113.0
+		var lim_r: float = size.x - 8.0
+		if cx - w / 2.0 - 168.0 * s < lim_l or cx + w / 2.0 + 175.0 * s > lim_r:
+			w = minf(w, lim_r - lim_l - 343.0 * s)
+			cx = (lim_l + 168.0 * s + lim_r - 175.0 * s) / 2.0
+			half = w / 2.0 - 16.0
+		_compass_right = cx + w / 2.0 + 175.0 * s
+		y = maxf(30.0, 70.0 * s + 4.0)
+		var x0: float = cx - w / 2.0 - 168.0 * s   # the picture's left edge
+		var xa: float = x0 + 235.0 * s            # the left end stops here
+		var xb: float = cx + w / 2.0 - 62.0 * s   # the right end starts here
+		var x1: float = xb + 237.0 * s
+		var ty: float = y - 76.5 * s
+		var th: float = 130.0 * s
+		_compass_glow_step()
+		if _compass_glow != null:
+			var xm: float = (xa + xb) / 2.0
+			var gl := Color(1, 1, 1, _glow_howl)
+			var gr := Color(1, 1, 1, _glow_scent)
+			if _glow_howl > 0.01:
+				c.draw_texture_rect_region(_compass_glow, Rect2(x0, ty, xa - x0, th), Rect2(0, 0, 235, 130), gl)
+				c.draw_texture_rect_region(_compass_glow, Rect2(xa, ty, xm - xa, th), Rect2(235, 0, 207, 130), gl)
+			if _glow_scent > 0.01:
+				c.draw_texture_rect_region(_compass_glow, Rect2(xm, ty, xb - xm, th), Rect2(442, 0, 208, 130), gr)
+				c.draw_texture_rect_region(_compass_glow, Rect2(xb, ty, x1 - xb, th), Rect2(650, 0, 237, 130), gr)
+		c.draw_texture_rect_region(_compass_frame, Rect2(x0, ty, xa - x0, th), Rect2(0, 0, 235, 130))
+		c.draw_texture_rect_region(_compass_frame, Rect2(xa, ty, xb - xa, th), Rect2(235, 0, 415, 130))
+		c.draw_texture_rect_region(_compass_frame, Rect2(xb, ty, x1 - xb, th), Rect2(650, 0, 237, 130))
+	else:
+		c.draw_rect(Rect2(cx - w / 2.0, y - 14.0, w, 28.0), Color(0.02, 0.03, 0.05, 0.34))
+		c.draw_line(Vector2(cx - w / 2.0, y - 14.0), Vector2(cx + w / 2.0, y - 14.0), line, 1.5)
+		c.draw_line(Vector2(cx - w / 2.0, y + 14.0), Vector2(cx + w / 2.0, y + 14.0), line, 1.5)
+		for sx in [-1.0, 1.0]:
+			var ex: float = cx + sx * (w / 2.0 + 7.0)
+			c.draw_colored_polygon(PackedVector2Array([Vector2(ex, y - 9.0), Vector2(ex + 7.0, y), Vector2(ex, y + 9.0), Vector2(ex - 7.0, y)]), line)
 	var letters := ["N", "E", "S", "W"]
 	for i in 8:
 		var rel: float = wrapf(i * PI / 4.0 - head, -PI, PI)
@@ -3471,8 +3647,8 @@ func _draw_compass(c: CanvasItem) -> void:
 			var rm: float = clampf(wrapf(atan2(dm.x, -dm.y) - head, -PI, PI), -span, span)
 			var mx: float = cx + rm / span * half
 			var blue := Color("9fd4ff")
-			c.draw_colored_polygon(PackedVector2Array([Vector2(mx - 7.0, y - 20.0), Vector2(mx + 7.0, y - 20.0), Vector2(mx, y - 8.0)]), blue)
-			c.draw_line(Vector2(mx, y - 8.0), Vector2(mx, y + 10.0), blue, 2.0)
+			c.draw_colored_polygon(PackedVector2Array([Vector2(mx - 7.0, y - 6.0 - hh), Vector2(mx + 7.0, y - 6.0 - hh), Vector2(mx, y + 6.0 - hh)]), blue)
+			c.draw_line(Vector2(mx, y + 6.0 - hh), Vector2(mx, y + 10.0), blue, 2.0)
 	var q = _quest_spot()
 	if q != null:
 		var dq: Vector2 = (q as Vector2) - hp
@@ -3480,8 +3656,8 @@ func _draw_compass(c: CanvasItem) -> void:
 			var rq: float = clampf(wrapf(atan2(dq.x, -dq.y) - head, -PI, PI), -span, span)
 			var qx: float = cx + rq / span * half
 			var gold := Color("ffd24a")
-			c.draw_colored_polygon(PackedVector2Array([Vector2(qx - 8.0, y - 21.0), Vector2(qx + 8.0, y - 21.0), Vector2(qx, y - 9.0)]), gold)
-			c.draw_polyline(PackedVector2Array([Vector2(qx - 8.0, y - 21.0), Vector2(qx + 8.0, y - 21.0), Vector2(qx, y - 9.0), Vector2(qx - 8.0, y - 21.0)]), Color(0.1, 0.07, 0.02, 0.9), 1.2, true)
+			c.draw_colored_polygon(PackedVector2Array([Vector2(qx - 8.0, y - 7.0 - hh), Vector2(qx + 8.0, y - 7.0 - hh), Vector2(qx, y + 5.0 - hh)]), gold)
+			c.draw_polyline(PackedVector2Array([Vector2(qx - 8.0, y - 7.0 - hh), Vector2(qx + 8.0, y - 7.0 - hh), Vector2(qx, y + 5.0 - hh), Vector2(qx - 8.0, y - 7.0 - hh)]), Color(0.1, 0.07, 0.02, 0.9), 1.2, true)
 	# The animal you hold or chase, or the rival at your throat: its name and health under the compass.
 	var nm := ""
 	var f := 0.0
@@ -3502,14 +3678,52 @@ func _draw_compass(c: CanvasItem) -> void:
 				best = (rv.p as Vector2).distance_to(hp)
 				nm = tr("Rival wolf")
 				f = clampf(float(rv.hp) / maxf(1.0, float(rv.max_hp)), 0.0, 1.0)
+				if rv.has("lone") and engine.life != null:
+					# A lone wolf: its name, and the bar is how far it trusts you.
+					nm = "%s  ·  %s" % [str(rv.lone), tr("lone wolf")]
+					f = clampf(float(engine.life.lone_of(rv).get("trust", 0.0)) / 100.0, 0.0, 1.0)
 	if nm != "":
 		var bw := 220.0
-		c.draw_rect(Rect2(cx - bw / 2.0 - 1.0, y + 22.0, bw + 2.0, 8.0), Color(0, 0, 0, 0.5))
-		c.draw_rect(Rect2(cx - bw * f / 2.0, y + 23.0, bw * f, 6.0), Color("d8483a"))
-		c.draw_string_outline(font, Vector2(cx - 150.0, y + 50.0), nm, HORIZONTAL_ALIGNMENT_CENTER, 300, 16, 6, Color(0.02, 0.04, 0.1, 0.85))
-		c.draw_string(font, Vector2(cx - 150.0, y + 50.0), nm, HORIZONTAL_ALIGNMENT_CENTER, 300, 16, Color(0.96, 0.93, 0.86))
+		c.draw_rect(Rect2(cx - bw / 2.0 - 1.0, y + 8.0 + hh, bw + 2.0, 8.0), Color(0, 0, 0, 0.5))
+		c.draw_rect(Rect2(cx - bw * f / 2.0, y + 9.0 + hh, bw * f, 6.0), Color("ffd24a") if nm.ends_with(tr("lone wolf")) else Color("d8483a"))   # gold = a lone wolf's trust, red = health
+		c.draw_string_outline(font, Vector2(cx - 150.0, y + 36.0 + hh), nm, HORIZONTAL_ALIGNMENT_CENTER, 300, 16, 6, Color(0.02, 0.04, 0.1, 0.85))
+		c.draw_string(font, Vector2(cx - 150.0, y + 36.0 + hh), nm, HORIZONTAL_ALIGNMENT_CENTER, 300, 16, Color(0.96, 0.93, 0.86))
 
 ## One thin bar that empties toward its middle. `show` = should it be seen now; it fades in and out.
+var _compass_frame: Texture2D = null
+var _compass_glow: Texture2D = null
+var _compass_tried := false
+var _compass_right := 0.0   # where the frame ends: the wind arrow stands beside it
+var _glow_howl := 1.0
+var _glow_scent := 1.0
+
+func _compass_art() -> void:
+	if _compass_tried:
+		return
+	_compass_tried = true
+	var pf := "res://games/wolf_pack/art/compass_frame.webp"
+	var pg := "res://games/wolf_pack/art/compass_glow.webp"
+	if ResourceLoader.exists(pf):
+		_compass_frame = load(pf)
+	if ResourceLoader.exists(pg):
+		_compass_glow = load(pg)
+
+## The glows behind the compass ends = the strength you have. Howl (blue): gone as you howl, back over the seconds
+## until a howl trains the pack again. Scent (gold): runs down with the lit trail, back when the trail is out.
+func _compass_glow_step() -> void:
+	var dt: float = get_process_delta_time()
+	var th := 1.0
+	if float(engine._howl_xp_cd) > 0.0:
+		th = clampf(1.0 - float(engine._howl_xp_cd) / 20.0, 0.0, 1.0)
+	var ts := 1.0
+	var lit: float = maxf(float(engine.scent_t), float(engine.sense_t))
+	if lit > 0.0:
+		ts = clampf(lit / maxf(1.0, float(engine._sense_time()) + float(engine.SCENT_SHOW)), 0.0, 1.0)
+	elif not engine.has_ability("sense"):
+		ts = 0.0
+	_glow_howl = move_toward(_glow_howl, th, dt * 2.5)
+	_glow_scent = move_toward(_glow_scent, ts, dt * 1.2)
+
 func _hud_bar(c: CanvasItem, id: String, mid: Vector2, w: float, f: float, col: Color, label: String, show: bool) -> void:
 	var a: float = lerpf(float(_bar_a.get(id, 0.0)), 1.0 if show else 0.0, 0.12)
 	_bar_a[id] = a
@@ -3549,6 +3763,9 @@ func _draw_map() -> void:
 	var font := ThemeDB.fallback_font
 	c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.94))
 	if engine.terrain == null:
+		return
+	if map_page == 1 and engine.life != null:
+		_draw_pack_page(c, font)
 		return
 	if map_tex == null or _map_tex_key != str(engine.seed_used) + str(engine.W):
 		# Its own picture of the whole land (the old corner map's colours are sampled every 32 px, which covers
@@ -3671,16 +3888,7 @@ func _draw_map() -> void:
 			c.draw_rect(Rect2(sx + cw * 0.2, sy + 7.0, cw * 0.6 * engine.skill_part(sid), 3.0), Color("ffd24a"))
 	c.draw_string(font, Vector2(0, 42.0), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(0.96, 0.93, 0.86))
 	c.draw_line(Vector2(0, size.y - bot + 8.0), Vector2(size.x, size.y - bot + 8.0), Color(0.92, 0.88, 0.76, 0.35), 1.0)
-	# Map buttons, top right: zoom out, zoom in, back to the wolf, close.
-	_map_btns.clear()
-	var bx: float = size.x - 24.0
-	for bd in [["close", "✕"], ["in", "+"], ["out", "−"], ["me", "◎"]]:
-		var r := Rect2(bx - 52.0, 8.0, 48.0, 46.0)
-		_map_btns[bd[0]] = r
-		c.draw_rect(r, Color(0.12, 0.14, 0.18, 0.9))
-		c.draw_rect(r, Color(0.92, 0.88, 0.76, 0.5), false, 1.5)
-		c.draw_string(font, r.position + Vector2(0, 32), str(bd[1]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, Color(0.96, 0.93, 0.86))
-		bx -= 56.0
+	_draw_map_btns(c, font)
 	var foot: String = tr("Places found: %d / %d") % [n_found, engine.places.size()]
 	if n_seen > n_found:
 		foot += "  " + tr("(%d more on the map)") % (n_seen - n_found)
@@ -3689,6 +3897,143 @@ func _draw_map() -> void:
 	c.draw_string(font, Vector2(30.0, size.y - 18.0), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.87, 0.78))
 	var help: String = tr("Drag to move, +/− to zoom. Tap: set your mark (tap it again to clear it).") if not joy_mode else tr("Left stick moves, RB / LB zoom, A sets your mark, B closes.")
 	c.draw_string(font, Vector2(0, size.y - 40.0 if engine.free else size.y - 36.0), help, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color(0.9, 0.87, 0.78, 0.8))
+
+## Map controls, top right, bare (STANDARDS §19f: no boxes): close, zoom, back to the wolf; top left the page word
+## (The pack / The land). Until 2026-12-22 these were four framed buttons.
+func _draw_map_btns(c: CanvasItem, font: Font) -> void:
+	_map_btns.clear()
+	var bx: float = size.x - 24.0
+	var list: Array = [["close", "✕"]] if map_page == 1 else [["close", "✕"], ["in", "+"], ["out", "−"], ["me", "◎"]]
+	for bd in list:
+		var r := Rect2(bx - 52.0, 8.0, 48.0, 46.0)
+		_map_btns[bd[0]] = r
+		c.draw_string_outline(font, r.position + Vector2(0, 33), str(bd[1]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 26, 6, Color(0.02, 0.03, 0.05, 0.9))
+		c.draw_string(font, r.position + Vector2(0, 33), str(bd[1]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 26, Color(0.96, 0.93, 0.86))
+		bx -= 56.0
+	if engine.life != null:
+		var word: String = tr("The land") if map_page == 1 else tr("The pack")
+		var ww: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		var pr := Rect2(18.0, 8.0, ww + 44.0, 46.0)
+		_map_btns["page"] = pr
+		var gold := Color("ffd24a")
+		c.draw_string(font, pr.position + Vector2(8, 31), "‹ " + word if map_page == 1 else word + " ›", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, gold)
+		c.draw_line(pr.position + Vector2(8, 38), pr.position + Vector2(ww + 26.0, 38), Color(gold, 0.6), 1.5)
+
+func _thin_bar(c: CanvasItem, at: Vector2, w: float, k: float, col: Color) -> void:
+	c.draw_rect(Rect2(at, Vector2(w, 4.0)), Color(1, 1, 1, 0.14))
+	c.draw_rect(Rect2(at, Vector2(w * clampf(k, 0.0, 1.0), 4.0)), col)
+
+## The pack page of the map (life layer, 2026-12-22): who runs with you, the den and its pups, each land and how
+## firmly it is held, the pack's year. Text and thin bars only.
+func _draw_pack_page(c: CanvasItem, font: Font) -> void:
+	var L = engine.life
+	var cream := Color(0.96, 0.93, 0.86)
+	var dim := Color(0.9, 0.87, 0.78, 0.75)
+	var gold := Color("ffd24a")
+	var green := Color("8fd07a")
+	var red := Color("e2685a")
+	c.draw_string(font, Vector2(0, 42.0), tr("The pack") + "  ·  " + tr("Day %d") % engine.day_n + ("  ☾" if engine.is_night() else ""), HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, cream)
+	_draw_map_btns(c, font)
+	var narrow: bool = size.x < 900.0
+	var cols: int = 1 if narrow else 3
+	var colw: float = (size.x - 60.0) / float(cols)
+	var fs: int = 15
+	var lh: float = 24.0
+	var top := 84.0
+	# --- column 1: the wolves
+	var x: float = 30.0
+	var y: float = top
+	c.draw_string(font, Vector2(x, y), tr("Wolves"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, gold)
+	y += lh + 4.0
+	c.draw_string(font, Vector2(x, y), "%s  ·  %s" % [tr("You"), tr(Data.rank(engine.rank_i).name)], HORIZONTAL_ALIGNMENT_LEFT, colw - 20.0, fs, cream)
+	y += lh
+	for w in engine.pack:
+		var rec: Dictionary = L.wolf(int(w.get("wid", -1)))
+		var line: String = "%s  ·  %s" % [str(w.name), tr(_role_label(str(w.role)))]
+		if not rec.is_empty():
+			line += "  ·  " + tr("%d days") % L.age_of(rec)
+			if int(rec.id) == int(L.mate):
+				line += "  ·  " + tr("mate")
+		c.draw_string(font, Vector2(x, y), line, HORIZONTAL_ALIGNMENT_LEFT, colw - 110.0, fs, cream if float(w.down_t) <= 0.0 else red)
+		if not rec.is_empty():
+			_thin_bar(c, Vector2(x + colw - 100.0, y - 6.0), 70.0, float(rec.bond) / 100.0, green)
+		y += lh
+	for Lw in L.lones:
+		c.draw_string(font, Vector2(x, y), "%s  ·  %s" % [str(Lw.name), tr("lone wolf")], HORIZONTAL_ALIGNMENT_LEFT, colw - 110.0, fs, dim)
+		_thin_bar(c, Vector2(x + colw - 100.0, y - 6.0), 70.0, float(Lw.trust) / 100.0, gold)
+		y += lh
+	if narrow:
+		y += 10.0
+	# --- column 2: the den
+	var x2: float = x if narrow else 30.0 + colw
+	var y2: float = y if narrow else top
+	c.draw_string(font, Vector2(x2, y2), tr("The den"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, gold)
+	y2 += lh + 4.0
+	c.draw_string(font, Vector2(x2, y2), tr("Meat store"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, cream)
+	_thin_bar(c, Vector2(x2 + 120.0, y2 - 6.0), minf(160.0, colw - 160.0), L.larder / L.LARDER_MAX, red if L.larder < 1.0 else gold)
+	y2 += lh
+	if L.belly > 0.0:
+		c.draw_string(font, Vector2(x2, y2), tr("You carry meat for the den. Take it home."), HORIZONTAL_ALIGNMENT_LEFT, colw - 20.0, fs, green)
+		y2 += lh
+	var ps: Array = L.pups()
+	if ps.is_empty():
+		var word := ""
+		if L.litter_day >= 0:
+			word = tr("A litter is due in %d days.") % maxi(1, L.litter_day - engine.day_n)
+		elif not L.den_ready():
+			word = tr("No pups yet: the den is not ready.")
+		c.draw_string(font, Vector2(x2, y2), word, HORIZONTAL_ALIGNMENT_LEFT, colw - 20.0, fs, dim)
+		y2 += lh
+	else:
+		for w in ps:
+			c.draw_string(font, Vector2(x2, y2), "%s  ·  %s" % [str(w.name), tr("pup")], HORIZONTAL_ALIGNMENT_LEFT, colw - 110.0, fs, cream)
+			_thin_bar(c, Vector2(x2 + colw - 100.0, y2 - 6.0), 70.0, float(L.age_of(w)) / float(L.ADULT_DAYS), green)
+			y2 += lh
+		if L.hungry > 0:
+			c.draw_string(font, Vector2(x2, y2), tr("The pups are hungry. Bring meat to the den."), HORIZONTAL_ALIGNMENT_LEFT, colw - 20.0, fs, red)
+			y2 += lh
+	if L.raised > 0:
+		c.draw_string(font, Vector2(x2, y2), tr("Pups raised: %d") % L.raised, HORIZONTAL_ALIGNMENT_LEFT, colw - 20.0, fs, dim)
+		y2 += lh
+	if narrow:
+		y2 += 10.0
+	# --- column 3: the lands
+	var x3: float = x if narrow else 30.0 + colw * 2.0
+	var y3: float = y2 if narrow else top
+	c.draw_string(font, Vector2(x3, y3), tr("Territory"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, gold)
+	y3 += lh + 4.0
+	for land in L.LANDS:
+		if not L.land_open(land):
+			continue
+		var hl: float = L.hold(land)
+		var pk: Dictionary = L.pack_in(land)
+		var st: String = tr("Your land") if L.held(land) else (tr(str(pk.name)) if (not pk.is_empty() and not bool(pk.out)) else (tr("Marks stale") if hl < L.HOLD_KEEP else ""))
+		c.draw_string(font, Vector2(x3, y3), tr(L.land_name(land)), HORIZONTAL_ALIGNMENT_LEFT, colw - 110.0, fs, cream)
+		_thin_bar(c, Vector2(x3 + colw - 100.0, y3 - 6.0), 70.0, hl, green if L.held(land) else gold)
+		y3 += lh - 4.0
+		var sub: String = st
+		var aw: String = L.abundance_word(land)
+		if aw != "":
+			sub += ("  ·  " if sub != "" else "") + tr(aw)
+		c.draw_string(font, Vector2(x3 + 10.0, y3), sub, HORIZONTAL_ALIGNMENT_LEFT, colw - 30.0, 13, green if L.held(land) else dim)
+		y3 += lh
+	# --- the pack's year
+	var by: float = maxf(maxf(y, y2), y3) + 14.0
+	if not narrow:
+		by = maxf(by, size.y - 150.0)
+	c.draw_line(Vector2(30.0, by - 18.0), Vector2(size.x - 30.0, by - 18.0), Color(0.92, 0.88, 0.76, 0.35), 1.0)
+	c.draw_string(font, Vector2(30.0, by + 6.0), tr("The pack's year"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, gold)
+	if not L.den_ready():
+		c.draw_string(font, Vector2(30.0, by + 6.0 + lh), tr("Finish Sable's tasks first."), HORIZONTAL_ALIGNMENT_LEFT, size.x - 60.0, fs, dim)
+		return
+	var gi := 0
+	var gcols: int = 1 if narrow else 2
+	for g in L.goals():
+		var gx: float = 30.0 + float(gi % gcols) * (size.x - 60.0) / float(gcols)
+		var gy: float = by + 6.0 + lh * float(1 + gi / gcols)
+		var done: bool = bool(g[1])
+		c.draw_string(font, Vector2(gx, gy), ("✓  " if done else "·  ") + tr(str(g[0])) + ("" if done or int(g[3]) <= 1 else "  %d / %d" % [int(g[2]), int(g[3])]), HORIZONTAL_ALIGNMENT_LEFT, (size.x - 60.0) / float(gcols) - 10.0, fs, green if done else cream)
+		gi += 1
 
 ## The open world's own marks: the pass of a closed region, fish rising in a pool, and what to do beside Sable.
 func _draw_world_marks(c: CanvasItem) -> void:
@@ -3778,7 +4123,8 @@ func _draw_wild_marks(c: CanvasItem, whole: Rect2) -> void:
 			c.draw_string(font, tp + Vector2(-110, -26), tr(str(tk.name)), HORIZONTAL_ALIGNMENT_CENTER, 220, 15, Color(1.0, 0.9, 0.66))
 	# The wind: an arrow under the compass, turned the way it blows on screen.
 	if CLEAN_HUD:
-		var ctr := Vector2(size.x / 2.0 + 330.0, 31.0)
+		#var ctr := Vector2(size.x / 2.0 + 330.0, 31.0)
+		var ctr := Vector2(maxf(size.x / 2.0 + 330.0, _compass_right + 34.0), 31.0)   # clear of the compass frame's pines
 		var yaw: float = world.cam_yaw
 		var wd: Vector2 = w.wind
 		var sd := Vector2(-wd.x * cos(yaw) + wd.y * sin(yaw), -(wd.x * sin(yaw) + wd.y * cos(yaw)))
@@ -3982,8 +4328,11 @@ func _howler(c: CanvasItem, p: Vector2, k: float, col: Color, flip: bool) -> voi
 # ---------- skins ----------
 
 ## Classic only for v1 (design §10): a Voodoo "Spirit Hunt" visual mode is a separate art pass.
-func _set_skin(_s: String) -> void:
-	pass
+## 2026-12-22: the empty _set_skin below made the kit believe the game has a Skull mode, so the Landing showed the
+## "Try this on / Skull Mode" badge and Options a Look row that did nothing. Owner 2026-12-15: "NO SKULL MODE FOR
+## THIS GAME". Switched off, kept:
+#func _set_skin(_s: String) -> void:
+#	pass
 
 func _current_skin() -> String:
 	return "classic"
@@ -4258,3 +4607,135 @@ func _draw_atmo() -> void:
 		c.draw_texture_rect(tex, Rect2(-Vector2(s2, s2) / 2.0, Vector2(s2, s2)), false, Color(1, 1, 1, 0.75))
 	c.draw_set_transform(Vector2.ZERO)
 	c.draw_texture_rect(Art.vignette(), Rect2(Vector2.ZERO, size), false)
+
+# ---------------------------------------------------------------- hub.py boxes (tools/box_steps.json)
+## The open world at Alpha rank, never saved, for the §19f box count and its pictures. Only tool runs call these
+## (they run on a throwaway user folder).
+func review_play() -> void:
+	var cs = get("cloud")
+	if cs != null and cs is Node:
+		(cs as Node).queue_free()
+		set("cloud", null)
+	home.play_now(_review_world)   # hides the Landing (it stayed over the play screen in the first pictures)
+
+func _review_world() -> void:
+	setup = {}          # an empty setup is never saved
+	world_n = 9
+	_build_world({"kind": "world"})
+	_begin()
+
+func review_close() -> void:
+	if map_open:
+		_toggle_map()
+	wheel_open = false
+	menu_pop.visible = false
+
+func review_menu() -> void:
+	review_close()
+	_toggle_menu_pop()
+
+func review_map() -> void:
+	review_close()
+	_toggle_map()
+
+func review_pack() -> void:
+	if not map_open:
+		_toggle_map()
+	map_page = 1
+	_map_dirty = true
+
+func review_wheel() -> void:
+	review_close()
+	wheel_open = true
+
+# ---------- the Landing picture on a narrow screen (2026-12-22 audit, STANDARDS §3.9) ----------
+
+const LANDING_ART := "res://games/wolf_pack/art/landing_bg.jpg"
+const LANDING_NAME_X := [0.14, 0.84]   # the painted name, as fractions of the picture's width
+const LANDING_FADE := "shader_type canvas_item;\nvoid fragment() {\n\tvec4 c = texture(TEXTURE, UV);\n\tc.a *= smoothstep(0.0, 0.1, UV.y) * smoothstep(1.0, 0.82, UV.y);\n\tCOLOR = c * COLOR;\n}\n"
+
+var _landing_art: TextureRect = null
+var _landing_fade: ShaderMaterial = null
+
+func _fit_landing_art_later() -> void:
+	if is_inside_tree():
+		_fit_landing_art.call_deferred()
+
+func _find_art(n: Node) -> TextureRect:
+	if n is TextureRect and (n as TextureRect).texture != null and (n as TextureRect).texture.resource_path == LANDING_ART:
+		return n
+	for ch in n.get_children():
+		var r := _find_art(ch)
+		if r != null:
+			return r
+	return null
+
+## The kit fills the screen with the picture, cut at the sides. On an upright phone that cut goes through the
+## painted name ("onewat"). There the whole name is shown instead: the picture is drawn smaller, across the top,
+## its upper and lower edge fading into the menu's night sky. The picture itself is never changed or re-cut.
+func _fit_landing_art() -> void:
+	if home == null:
+		return
+	if _landing_art == null or not is_instance_valid(_landing_art):
+		_landing_art = _find_art(home)
+	if _landing_art == null:
+		return
+	var art := _landing_art
+	var par := art.get_parent() as Control
+	if par == null:
+		return
+	var tsz: Vector2 = art.texture.get_size()
+	var W: float = par.size.x
+	var H: float = par.size.y
+	var cover: float = maxf(W / tsz.x, H / tsz.y)
+	var shown: float = W / (tsz.x * cover)   # the share of the picture's width on screen
+	var need: float = float(LANDING_NAME_X[1]) - float(LANDING_NAME_X[0])
+	if shown >= need + 0.02:
+		if art.stretch_mode != TextureRect.STRETCH_KEEP_ASPECT_COVERED:
+			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			art.material = null
+			art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		# the menu lines start under the painted name
+		_landing_rows_from(par, (H - tsz.y * cover) / 2.0 + 0.40 * tsz.y * cover + 26.0)
+		return
+	if _landing_fade == null:
+		var sh := Shader.new()
+		sh.code = LANDING_FADE
+		_landing_fade = ShaderMaterial.new()
+		_landing_fade.shader = sh
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.material = _landing_fade
+	art.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	var aw: float = W / (need + 0.04)
+	var ah: float = aw * tsz.y / tsz.x
+	var mid: float = (float(LANDING_NAME_X[0]) + float(LANDING_NAME_X[1])) / 2.0
+	# The name's top lands where the kit's own title would start (under the corner icons).
+	var top: float = clampf(H * 0.145, 90.0, 130.0) - 0.17 * ah
+	art.position = Vector2(W / 2.0 - mid * aw, top)
+	art.size = Vector2(aw, ah)
+	_landing_rows_from(par, top + 0.9 * ah)   # the menu lines start under the picture
+
+## Moves the Landing's menu lines so that the first one starts at `want` (px from the top). The Corner Ghost layout
+## puts them under its own title; with that title hidden, the title's size ("title_scale") is the one handle it has.
+func _landing_rows_from(landing: Control, want: float) -> void:
+	if not landing.has_method("_layout") or landing.get("entries") == null:
+		return
+	var tsc: float = float(home.cfg.get("title_scale", 1.0))
+	var slope := 100.0
+	var last_y := -1.0
+	var last_t := tsc
+	for _it in 5:
+		var y := 1e9
+		for en in landing.entries:
+			if str(en.kind) in ["resume", "quick", "main"] and bool(en.shown) and en.btn != null:
+				y = minf(y, (en.btn as Control).position.y)
+		if y > 1e8 or absf(y - want) < 5.0:
+			return
+		if last_y >= 0.0 and absf(tsc - last_t) > 0.001 and absf(y - last_y) > 0.5:
+			slope = (y - last_y) / (tsc - last_t)
+		last_y = y
+		last_t = tsc
+		tsc = clampf(tsc + (want - y) / maxf(20.0, slope), 0.3, 8.0)
+		home.cfg["title_scale"] = tsc
+		landing._layout()
+

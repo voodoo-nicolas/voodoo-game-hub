@@ -193,7 +193,8 @@ func step(delta: float, ev: Array) -> void:
 	# The den's meat and pool.
 	if in_home_den(h.p) and (h.v as Vector2).length() < 120.0:
 		var was_hungry: bool = e.hunger < 99.0 or e.thirst < 99.0
-		e.hunger = minf(100.0, e.hunger + DEN_FOOD * delta)
+		# The den's meat is the pack's store once the wolf hunts for it (life layer, 2026-12-22).
+		e.hunger = minf(100.0, e.hunger + (e.life.den_meal(DEN_FOOD * delta) if e.get("life") != null else DEN_FOOD * delta))
 		e.thirst = minf(100.0, e.thirst + DEN_WATER * delta)
 		if was_hungry and e.hunger >= 99.0 and e.thirst >= 99.0:
 			ev.append(["den_fed"])
