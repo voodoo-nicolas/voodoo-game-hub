@@ -17772,5 +17772,22 @@
  "💀 Cursed: faster swarms, tougher bosses, one life less": "💀 Maldito: enjambres más rápidos, jefes más duros, una vida menos",
  "🔥 Fire rate": "🔥 Cadencia",
  "🗼 Sentry towers": "🗼 Torres centinela",
- "🧲 Soul magnet": "🧲 Imán de almas"
+ "🧲 Soul magnet": "🧲 Imán de almas",
+ "<boss>_<pose>[_hard]": null,
+ "Finish a mission to unlock it here.": "Termina una misión para desbloquearla aquí.",
+ "after-1B": null,
+ "after-2B": null,
+ "after-3B": null,
+ "after-4B": null,
+ "after-5B": null,
+ "bamboo:%d:%d": null,
+ "before:%d": null,
+ "boss%d": null,
+ "clear a stage without a hit": "supera una etapa sin recibir un golpe",
+ "foedrown:%d:%d": null,
+ "ink:%d:%d": null,
+ "lantern:%d:%d": null,
+ "red:%d:%d": null,
+ "red:%d:%d:big": null,
+ "Control": null
 }

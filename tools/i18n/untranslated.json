@@ -381,9 +381,6 @@
  ": %dh %02dm": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
  ],
- "<boss>_<pose>[_hard]": [
-  "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
- ],
  "<null>": [
   "scripts\\games\\chess\\chess_game.gd"
  ],
@@ -616,10 +613,6 @@
  "Console": [
   "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
  ],
- "Control": [
-  "scripts\\games\\video_poker\\video_poker_game.gd",
-  "scripts\\games\\guess_person\\guess_person_game.gd"
- ],
  "Copyright 2022 Google Inc.; licence beside the font in assets/web_fonts/": [
   "scripts\\common\\third_party.gd"
  ],
@@ -814,9 +807,6 @@
  ],
  "Femi": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Finish a mission to unlock it here.": [
-  "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
  "Finishes": [
   "scripts\\games\\evolution\\evolution_carousel.gd",
@@ -1702,21 +1692,6 @@
  "ac%d": [
   "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
  ],
- "after-1B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
- ],
- "after-2B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
- ],
- "after-3B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
- ],
- "after-4B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
- ],
- "after-5B": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
- ],
  "aggbbbbbyyyxxxxxxxxxyyypppppyyxxxxxxxxxxbbiivfkkkkkfffffAfffkkkicccppnnpppccccnn": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -1738,26 +1713,17 @@
  "balls%d": [
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
  ],
- "bamboo:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
- ],
  "bbbbbbbbbbbbbbbbbbbbbddddAAAAAAAAAAbbbbbbbbbbbbbbbbbbbbbbbbgggbbbbbbbbbbbbblllll": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
  "bear%d": [
   "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
- "before:%d": [
-  "scripts\\games\\ink_ninja\\cutscene.gd"
- ],
  "berry%d": [
   "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
  "big spots": [
   "scripts\\games\\bug_chain\\bug_chain_art.gd"
- ],
- "boss%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
  "bridge_rune%d%s": [
   "scripts\\games\\star_runner\\star_runner_world.gd"
@@ -1792,9 +1758,6 @@
  "classic-%03d": [
   "scripts\\games\\rectangles\\rectangles_game.gd",
   "scripts\\games\\arrows\\arrows_generator.gd"
- ],
- "clear a stage without a hit": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
  ],
  "cliff_%s_l": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
@@ -1946,9 +1909,6 @@
  ],
  "flower_yellowA": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
- ],
- "foedrown:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
  ],
  "folk:%d:%s": [
   "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd"
@@ -2112,9 +2072,6 @@
  "in the menus": [
   "scripts\\hub\\hub.gd"
  ],
- "ink:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
- ],
  "item '%s' has unknown tier %s": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
@@ -2165,9 +2122,6 @@
  ],
  "lake%d": [
   "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
- ],
- "lantern:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
  "lfffffooooofAAwwdqqqqttyyqqqqqddwwweeeeeeeeeeeeeeeellfffllllcccieellhhhhhhhooooo": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -2351,12 +2305,6 @@
  ],
  "recipe %s+%s uses an undefined id": [
   "scripts\\games\\creation\\creation_engine.gd"
- ],
- "red:%d:%d": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
- ],
- "red:%d:%d:big": [
-  "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
  ],
  "reloaded_%d": [
   "scripts\\games\\sky_raider\\sky_raider_game.gd"
