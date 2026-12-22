@@ -4,6 +4,7 @@
 // is saved between Edge Function calls (sessions.state.rng), so the sequence of
 // RNG draws — and therefore every item — is exactly the prototype's.
 
+import { faceKey } from "./face.ts";
 import { auc2, clamp, composite, dOf, eap, GATE, lz, sum } from "./irt.ts";
 import { Rng } from "./rng.ts";
 import { checkAnswer, type Ctx, GENS, type Item, type Key, type Lang } from "./gens/index.ts";
@@ -131,6 +132,20 @@ function pickIqSection(r: Rng, scope: string, resp: Resp[], lastSec: string | nu
 
 /** Runner.next() + makeItem() for an IQ session. `resp` = every answered item so far, in order.
  *  Mutates `state` (rng, used, lastSec); persist it afterwards. */
+/** One question that wasn't asked yet: remade (up to 12 times) while the player has already met it in this
+ *  test, or, for the first half of the tries, in the last ones (`seen`). Its key joins `used`. */
+export function makeFresh(gid: string, d: number, r: Rng, ctx: Ctx, gv: number): Item | null {
+  let item = GENS[gid].make(d, r, ctx);
+  if (gv < FACE_GV || gid === RECALL) return item;
+  for (let i = 0; item && i < 12; i++) {
+    const k = faceKey(item);
+    if (!ctx.used.has(k) && (i >= 6 || !ctx.seen?.has(k))) break;
+    item = GENS[gid].make(d, r, ctx) ?? item;
+  }
+  if (item) ctx.used.add(faceKey(item));
+  return item;
+}
+
 export function nextIqItem(scope: string, lang: Lang, resp: Resp[], state: IqState): Item {
   const r = new Rng(0, state.rng);
   const used = new Set(state.used);
@@ -145,7 +160,7 @@ export function nextIqItem(scope: string, lang: Lang, resp: Resp[], state: IqSta
     const rs = resp.filter((x) => x.gid !== RECALL); // recall trials aren't ability items
     const th = rs.length ? eap(rs).theta : (state.selfStart || 0);
     const gid = recallSlot(gv, resp.length) ? RECALL : gv >= SELF_GV ? wpick(r, selfGens(gv)) : r.pick(SELF_POOL);
-    item = GENS[gid].make(dOf(th - 0.6 + r.gauss() * 0.25), ir, ctx);
+    item = makeFresh(gid, dOf(th - 0.6 + r.gauss() * 0.25), ir, ctx, state.gv ?? 0);
   } else {
     const rs = resp.filter((x) => x.sec === sec);
     const recent = rs.slice(-2).map((x) => x.gid);
@@ -153,7 +168,7 @@ export function nextIqItem(scope: string, lang: Lang, resp: Resp[], state: IqSta
     if (recent.length === 2 && recent[0] === recent[1]) list = list.filter((x) => x[0] !== recent[0]);
     const gid = wpick(r, list);
     const d = rs.length ? dOf(eap(rs).theta + r.gauss() * 0.3) : 4;
-    item = GENS[gid].make(d, ir, ctx);
+    item = makeFresh(gid, d, ir, ctx, state.gv ?? 0);
   }
   if (!item) throw new Error("generator returned no item");
   if ((state.gv ?? 0) >= FACE_GV) restyle(item, ir);

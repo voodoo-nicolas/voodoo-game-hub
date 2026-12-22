@@ -182,14 +182,15 @@ defGen({
         gears.push({ x, y: 0, r: rr });
       }
     };
-    if (d <= 3) row([3, 4, 5][d - 1], () => (d === 3 ? r.pick([0.8, 1, 1.3]) : 1));
+    const some = () => r.pick([0.8, 1, 1.3]);
+    if (d <= 3) row([r.int(2, 3), r.int(3, 5), r.int(4, 6)][d - 1], some);
     else if (d <= 6) {
-      row(r.int(2, 3), () => 1);
+      row(r.int(2, 3), some);
       const kinds: Link["t"][] = d === 4 ? ["belt"] : d === 5 ? ["cross"] : r.shuffle(["belt", "cross"] as Link["t"][]);
       for (const t of kinds) {
-        const last = gears.length - 1, x0 = gears[last].x + 4;
+        const last = gears.length - 1, x0 = gears[last].x + 4.4;
         const start = gears.length;
-        row(r.int(1, 2), () => 1, x0);
+        row(r.int(1, 2), some, x0);
         links.push({ a: last, b: start, t });
       }
     } else if (d <= 8) {
@@ -204,8 +205,9 @@ defGen({
       if (cells.length < n) return null;
       cells.forEach(([a, b], i) => { gears.push({ x: b * 2, y: a * 2, r: 1 }); if (i) links.push({ a: i - 1, b: i, t: "mesh" }); });
     } else {
-      const chain = d === 9 ? 2 : 3;
-      for (let i = chain; i >= 1; i--) gears.push({ x: -2 * i, y: 0, r: 1 });
+      const chain = r.int(d === 9 ? 1 : 2, d === 9 ? 3 : 4);
+      let x = 0;
+      for (let i = chain; i >= 1; i--) { const rr = some(); gears.unshift({ x: x - (i === chain ? 1 : gears[0].r) - rr, y: 0, r: rr }); x = gears[0].x; }
       const base = gears.length;
       gears.push({ x: 0, y: 0, r: 1 }, { x: 2, y: 0, r: 1 });
       const jam = r.chance(.5);
@@ -214,6 +216,9 @@ defGen({
       links.push({ a: base, b: base + 1, t: "mesh" }, { a: base + 1, b: base + 2, t: "mesh" });
       if (jam) links.push({ a: base, b: base + 2, t: "mesh" });
     }
+    // the same train upside down or right to left is a new picture
+    const fx = r.chance(.5) ? -1 : 1, fy = r.chance(.5) ? -1 : 1;
+    for (const g of gears) { g.x *= fx; g.y *= fy; }
     const target = gears.length - 1;
     const dir = spin(gears.length, links);
     const options = d >= 9 ? ["cw", "ccw", "jam"] : ["cw", "ccw"];

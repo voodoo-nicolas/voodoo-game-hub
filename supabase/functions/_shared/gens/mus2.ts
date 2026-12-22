@@ -68,7 +68,7 @@ defGen({
   make(d, r, ctx) {
     const off = [0.15, 0.12, 0.1, 0.08, 0.065, 0.055, 0.045, 0.038, 0.032, 0.028][d - 1];
     const on = r.chance(.5);
-    const interval = r.pick([0.5, 0.55, 0.6]);
+    const interval = Math.round((0.46 + r.n() * 0.2) * 1000) / 1000;
     const offset = on ? 0 : off * (r.chance(.6) ? 1 : -1), ms = Math.round(Math.abs(offset) * 1000);
     const why = on ? say(ctx.lang, "The click landed exactly on every drum beat.", "El clic cayó justo en cada golpe del tambor.")
       : say(ctx.lang, `The click came ${ms} ms ${offset > 0 ? "after" : "before"} every drum beat.`, `El clic sonó ${ms} ms ${offset > 0 ? "después" : "antes"} de cada golpe del tambor.`);

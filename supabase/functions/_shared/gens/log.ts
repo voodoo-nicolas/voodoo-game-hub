@@ -16,7 +16,12 @@ defGen({
         why = (q, a, l) => say(l, `Each number adds ${k}: ${q[5]} + ${k} = ${a}.`, `Cada número suma ${k}: ${q[5]} + ${k} = ${a}.`); break; }
       case 2: { const k = r.int(3, 9); const down = r.chance(.5); if (down) { const s = r.int(60, 99); seq = Array.from({ length: L }, (_, i) => s - i * k); } else { const s = r.int(1, 30); seq = Array.from({ length: L }, (_, i) => s + i * k); }
         why = (q, a, l) => down ? say(l, `Each number takes away ${k}: ${q[5]} − ${k} = ${a}.`, `Cada número resta ${k}: ${q[5]} − ${k} = ${a}.`) : say(l, `Each number adds ${k}: ${q[5]} + ${k} = ${a}.`, `Cada número suma ${k}: ${q[5]} + ${k} = ${a}.`); break; }
-      case 3: { const m = r.pick([2, 3]); const s = r.int(1, m === 2 ? 5 : 2); seq = Array.from({ length: L }, (_, i) => s * m ** i);
+      case 3: { const m = r.pick([2, 3]); const s = r.int(1, m === 2 ? 15 : 9);
+        if (r.chance(.4)) { // 2026-12-22: also halves / thirds; it had 7 series in all
+          seq = Array.from({ length: L }, (_, i) => s * m ** (L - 1 - i));
+          why = (q, a, l) => say(l, `Each number is the one before divided by ${m}: ${q[5]} ÷ ${m} = ${a}.`, `Cada número es el anterior dividido ${m}: ${q[5]} ÷ ${m} = ${a}.`); break;
+        }
+        seq = Array.from({ length: L }, (_, i) => s * m ** i);
         why = (q, a, l) => say(l, `Each number is the one before times ${m}: ${q[5]} × ${m} = ${a}.`, `Cada número es el anterior por ${m}: ${q[5]} × ${m} = ${a}.`); break; }
       case 4: { const s = r.int(1, 15), d0 = r.int(1, 4), dd = r.int(1, 3); seq = [s]; let df = d0; for (let i = 1; i < L; i++) { seq.push(seq[i - 1] + df); df += dd; }
         const g = d0 + 5 * dd;
@@ -25,12 +30,12 @@ defGen({
         why = (q, an, l) => say(l, `The steps take turns: +${a}, then ×${m}. The next step is ×${m}: ${q[5]} × ${m} = ${an}.`, `Los pasos se turnan: +${a} y después ×${m}. El próximo es ×${m}: ${q[5]} × ${m} = ${an}.`); break; }
       case 6: { const s1 = r.int(1, 15), k1 = r.int(2, 6), s2 = r.int(40, 70), k2 = r.int(2, 5); seq = []; for (let i = 0; i < L + 1; i++) seq.push(i % 2 ? s2 - ((i - 1) / 2) * k2 : s1 + (i / 2) * k1);
         why = (q, a, l) => say(l, `Two series take turns: ${s1}, ${s1 + k1}, ${s1 + 2 * k1}… adds ${k1}, and ${s2}, ${s2 - k2}, ${s2 - 2 * k2}… takes away ${k2}. The missing number is in the second one: ${q[5]} − ${k2} = ${a}.`, `Dos series se turnan: ${s1}, ${s1 + k1}, ${s1 + 2 * k1}… suma ${k1}, y ${s2}, ${s2 - k2}, ${s2 - 2 * k2}… resta ${k2}. El que falta es de la segunda: ${q[5]} − ${k2} = ${a}.`); break; }
-      case 7: { const pw = r.pick([2, 2, 3]), off = r.int(-4, 5), st = r.int(1, 3); seq = Array.from({ length: L }, (_, i) => (st + i) ** pw + off);
+      case 7: { const pw = r.pick([2, 2, 3]), off = r.int(-6, 9), st = r.int(1, 5); seq = Array.from({ length: L }, (_, i) => (st + i) ** pw + off);
         const sq = pw === 2 ? "²" : "³", n = st + 6, tail = off ? ` ${off > 0 ? "+" : "−"} ${Math.abs(off)}` : "";
         why = (_q, a, l) => say(l, `They are ${pw === 2 ? "squares" : "cubes"}${off ? (off > 0 ? ` plus ${off}` : ` minus ${-off}`) : ""}: ${st}${sq}${tail}, ${st + 1}${sq}${tail}, … so the next is ${n}${sq}${tail} = ${a}.`, `Son ${pw === 2 ? "cuadrados" : "cubos"}${off ? (off > 0 ? ` más ${off}` : ` menos ${-off}`) : ""}: ${st}${sq}${tail}, ${st + 1}${sq}${tail}, … así que sigue ${n}${sq}${tail} = ${a}.`); break; }
-      case 8: { const a = r.int(1, 5), b = r.int(2, 7); seq = [a, b]; for (let i = 2; i < L; i++) seq.push(seq[i - 1] + seq[i - 2]);
+      case 8: { const a = r.int(1, 9), b = r.int(2, 12); seq = [a, b]; for (let i = 2; i < L; i++) seq.push(seq[i - 1] + seq[i - 2]);
         why = (q, an, l) => say(l, `Each number is the sum of the two before it: ${q[4]} + ${q[5]} = ${an}.`, `Cada número es la suma de los dos anteriores: ${q[4]} + ${q[5]} = ${an}.`); break; }
-      case 9: { const s = r.int(1, 10), d0 = r.int(1, 3), m = r.pick([2, 3]); seq = [s]; let df = d0; for (let i = 1; i < L; i++) { seq.push(seq[i - 1] + df); df *= m; }
+      case 9: { const s = r.int(1, 25), d0 = r.int(1, 4), m = r.pick([2, 3]); seq = [s]; let df = d0; for (let i = 1; i < L; i++) { seq.push(seq[i - 1] + df); df *= m; }
         const g = d0 * m ** 5;
         why = (q, a, l) => say(l, `The jumps are multiplied by ${m} each time (+${d0}, +${d0 * m}, +${d0 * m * m}…), so the next jump is +${g}: ${q[5]} + ${g} = ${a}.`, `Los saltos se multiplican por ${m} cada vez (+${d0}, +${d0 * m}, +${d0 * m * m}…), así que el próximo es +${g}: ${q[5]} + ${g} = ${a}.`); break; }
       default: { const s1 = r.int(1, 3), s2 = r.int(45, 75), k = r.int(3, 7); seq = []; for (let i = 0; i < L + 1; i++) seq.push(i % 2 ? s2 - ((i - 1) / 2) * k : s1 * 2 ** (i / 2));

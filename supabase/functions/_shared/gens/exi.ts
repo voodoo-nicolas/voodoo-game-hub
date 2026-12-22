@@ -3,6 +3,8 @@
 import { FALLACIES_MORE } from "./bank_more.ts";
 import { defGen, type GenDef, type Lang, mkItem, pickSeen, seenCost, say } from "./registry.ts";
 import type { Rng } from "../rng.ts";
+import { FAL_ALL, fallacyText, falNear } from "./exi_rules.ts";
+import { tierOf } from "./tier.ts";
 import { FALLACIES, FALLACY_NAMES, SY_TERMS } from "./data.ts";
 
 /** Option text the client replaces with its own "None of these must be true" (none_follows). */
@@ -54,7 +56,10 @@ export function syText(lang: Lang, [f, X, Y]: Prop, names: Record<number, any>) 
 function syllogismItem(g: GenDef, d: number, r: Rng, lang: Lang) {
   let best = SY_POOL.filter((p) => p.d === d);
   for (let w = 1; !best.length && w < 10; w++) best = SY_POOL.filter((p) => Math.abs(p.d - d) <= w);
-  const it = r.pick(best);
+  let it = r.pick(best);
+  // half of the "none of them follows" cases become one that has an answer: "none" was right 42 % of
+  // the time (2026-12-22). Not in Blitz, whose items are rebuilt from the seed to be scored.
+  if (g.id === "syll" && !it.valid.length && r.chance(.55)) { const some = SY_POOL.filter((p) => p.valid.length && Math.abs(p.d - d) <= 1); if (some.length) it = r.pick(some); }
   const T = r.shuffle((SY_TERMS as any)[lang]).slice(0, 3);
   const names = { 1: T[0], 2: T[1], 4: T[2] };
   const atmos = (c: Prop) => {
@@ -90,6 +95,25 @@ defGen({ id: "syllquick", sec: "EXI", a: 1.1, k: 5, minMs: 1200, maxMs: 30000, w
 /* Fallacies in arguments about life, meaning, belief, evidence. Options are fallacy keys
    (the client shows fal_<key> text). */
 const FALLACIES_: [number, string, string, string, string?, string?][] = [...FALLACIES as any, ...FALLACIES_MORE];
+/** What each mistake does, whatever the text (rule-built questions). */
+const FALLACY_RULE: Record<string, [string, string]> = {
+  adhom: ["It attacks the person instead of what they say.", "Ataca a la persona en vez de responder a lo que dice."],
+  tuquoque: ["Someone not following their own advice doesn't make the advice wrong.", "Que alguien no cumpla su propio consejo no hace que el consejo esté mal."],
+  dilemma: ["It offers only two choices when there are many others.", "Ofrece solo dos opciones cuando hay muchas más."],
+  slope: ["It says one small step must end in disaster, without showing why each step would follow.", "Dice que un paso chico va a terminar en un desastre, sin mostrar por qué un paso llevaría al otro."],
+  circular: ["It uses the claim itself as its only proof.", "Usa como única prueba lo mismo que quiere probar."],
+  posthoc: ["One thing coming after another doesn't mean the first caused it.", "Que una cosa pase después de otra no significa que la primera la haya causado."],
+  hasty: ["It judges a whole group from one or two cases.", "Juzga a todo un grupo por uno o dos casos."],
+  bandwagon: ["Many people believing or doing something doesn't make it true or good.", "Que mucha gente crea o haga algo no lo vuelve cierto ni bueno."],
+  nature: ["Being natural doesn't make something good, and not being natural doesn't make it bad.", "Que algo sea natural no lo hace bueno, y que no lo sea no lo hace malo."],
+  straw: ["It swaps what the person said for something far more extreme, which is easier to attack.", "Cambia lo que dijo la persona por algo mucho más extremo, que es más fácil de atacar."],
+  authority: ["Being famous for one thing doesn't make someone an expert in another.", "Ser famoso por una cosa no hace a nadie experto en otra."],
+  tradition: ["Something having been done for a long time doesn't prove it is right.", "Que algo se haga desde hace mucho no prueba que esté bien."],
+  ignorance: ["Nobody having proved something false isn't proof that it is true.", "Que nadie haya probado que algo es falso no prueba que sea verdad."],
+  composition: ["The whole doesn't have to be like each of its parts.", "El todo no tiene por qué ser como cada una de sus partes."],
+  consequent: ["The rule only works one way: the same result can have another cause.", "La regla vale en un solo sentido: el mismo resultado puede tener otra causa."],
+  quantifier: ["Everyone having one doesn't mean it is the same one for everyone.", "Que cada uno tenga uno no significa que sea el mismo para todos."],
+};
 /** What each mistake in reasoning does, for `why`. */
 const FALLACY_WHY: Record<string, [string, string]> = {
   adhom: ["It attacks the person instead of their argument: failing a class says nothing about whether her idea is right.", "Ataca a la persona en vez de a su argumento: haber reprobado una materia no dice nada sobre si su idea es correcta."],
@@ -113,6 +137,13 @@ const FALLACY_WHY: Record<string, [string, string]> = {
 defGen({
   id: "fallacy", sec: "EXI", a: 1.3, k: 4, minMs: 2500, maxMs: 60000,
   make(d, r, ctx) {
+    if (r.chance(.8)) { // rule-built texts (exi_rules.ts)
+      const rows = FAL_ALL.filter((x) => (tierOf(d) === 0 ? x.tier === 0 : tierOf(d) === 1 ? x.tier <= 1 : x.tier >= 1)), f = rows[pickSeen(r, ctx, rows.map((x) => "fa+" + x.id))];
+      const wrong: string[] = [];
+      for (const n of r.shuffle([...FALLACY_NAMES])) if (n !== f.key && !falNear(n, f.key) && wrong.length < 3) wrong.push(n);
+      const opts = r.shuffle([f.key, ...wrong]), w = FALLACY_RULE[f.key];
+      return mkItem(this, d, { lang: ctx.lang, display: { argument: fallacyText(r, ctx.lang, f[ctx.lang]), options: opts }, key: { t: "idx", v: opts.indexOf(f.key) }, meta: { fal: f.id }, why: say(ctx.lang, w[0], w[1]) });
+    }
     const used = ctx.used || new Set();
     let best: [number, (typeof FALLACIES_)[number]] | null = null, bd = 99;
     for (const [i, f] of r.shuffle(FALLACIES_.map((x, i) => [i, x] as [number, (typeof FALLACIES_)[number]]))) {

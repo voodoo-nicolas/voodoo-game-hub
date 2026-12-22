@@ -4,7 +4,7 @@
 // The SQL repair of finished tests (supabase/checks/iq_rescore_2026_12_21.sql) holds the same rules;
 // _tests/unfair_test.ts fails if its lists fall behind these.
 // deno-lint-ignore-file no-explicit-any
-import { ANA_ALSO } from "./gens/lin.ts";
+import { ANA_ALSO } from "./gens/ana_also.ts";
 import { STANDOUT } from "./gens/bank_more.ts";
 import { SCRAMBLE } from "./gens/lin2_data.ts";
 

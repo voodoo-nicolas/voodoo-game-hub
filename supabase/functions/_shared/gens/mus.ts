@@ -49,14 +49,14 @@ defGen({
       while (idx.length < n) { let x = idx[idx.length - 1] + r.pick([-2, -1, 1, 2, 3, -3]); x = clamp(x, 0, scale.length - 1); if (x !== idx[idx.length - 1]) idx.push(x); }
       let found = false;
       for (let tr = 0; tr < 50; tr++) {
-        q = r.int(1, n - 1);
+        q = r.int(0, n - 1); // the first note too (2026-12-22): it was never the answer
         const step = d <= 4 ? r.pick([2, 3, -2, -3]) : d <= 7 ? r.pick([1, 2, -1, -2]) : r.pick([1, -1]);
         idx2 = idx.slice();
         idx2[q] = clamp(idx[q] + step, 0, scale.length - 1);
-        if (idx2[q] === idx[q] || idx2[q] === idx[q - 1] || (q < n - 1 && idx2[q] === idx[q + 1])) continue;
+        if (idx2[q] === idx[q] || (q > 0 && idx2[q] === idx[q - 1]) || (q < n - 1 && idx2[q] === idx[q + 1])) continue;
         if (d >= 8) {
           const sg = (a: number, b: number) => Math.sign(b - a);
-          const keep = sg(idx[q - 1], idx[q]) === sg(idx2[q - 1], idx2[q]) && (q === n - 1 || sg(idx[q], idx[q + 1]) === sg(idx2[q], idx2[q + 1]));
+          const keep = (q === 0 || sg(idx[q - 1], idx[q]) === sg(idx2[q - 1], idx2[q])) && (q === n - 1 || sg(idx[q], idx[q + 1]) === sg(idx2[q], idx2[q + 1]));
           if (!keep) continue;
         }
         found = true;
