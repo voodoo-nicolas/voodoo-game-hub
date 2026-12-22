@@ -5,6 +5,7 @@
 //   deno test supabase/functions/_tests/
 // deno-lint-ignore-file no-explicit-any
 
+import { CATS_ } from "../_shared/gens/lin.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { ANALOGY_WHY } from "../_shared/gens/analogy_why.ts";
 import { ANALOGIES } from "../_shared/gens/data.ts";
@@ -239,7 +240,7 @@ function oddWord(it: Item) {
   assertEquals(words.length, 5);
   assert(distinct(words), `oddword repeats: ${words}`);
   const lang = it.lang!;
-  const cats = Object.values(CATS as any) as any[];
+  const cats = Object.values(CATS_) as any[];
   const inCat = (cat: any, w: string) => cat[lang].includes(w);
   if (cats.some((c) => four.every((w: string) => inCat(c, w)))) {
     // category item: the four share a category the odd word isn't in, and no other

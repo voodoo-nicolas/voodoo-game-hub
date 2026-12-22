@@ -5,7 +5,7 @@
 // Stories: tom (where will she look?, generated and simulated); feel, change, sarcasm, fauxpas,
 // help (hand-written banks, gens/int2_data.ts). Body: posture (a drawn figure).
 // Face params are the prototype's action units (gens/int.ts); gaze adds gx / gy (pupils).
-import { type Ctx, defGen, type GenDef, type Lang, mkItem, say } from "./registry.ts";
+import { type Ctx, defGen, type GenDef, type Lang, mkItem, pickSeen, say } from "./registry.ts";
 import type { Rng } from "../rng.ts";
 import { EMO, EMO_KEYS } from "./data.ts";
 import { emoCue, emoName, emoOptions } from "./int.ts";
@@ -33,10 +33,7 @@ const capW = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function pickFrom<T>(g: GenDef, bank: { en: T[][]; es: T[][] }, d: number, r: Rng, ctx: Ctx): T {
   const t = tierOf(d), list = bank[ctx.lang][t];
-  const fresh = list.map((_, i) => i).filter((i) => !ctx.used.has(`${g.id}${t}:${i}`));
-  const i = r.pick(fresh.length ? fresh : list.map((_, i) => i));
-  ctx.used.add(`${g.id}${t}:${i}`);
-  return list[i];
+  return list[pickSeen(r, ctx, list.map((_, i) => `${g.id}${t}:${i}`))];
 }
 
 /* ---------------- flash: an expression shows for flashMs, then the face goes neutral ----------------

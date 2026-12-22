@@ -1,17 +1,14 @@
 // EXISTENTIAL, second set (2026-10-25; NOT in the prototype): wason (turn the cards),
 // necsuf (needed or enough), assume (what's assumed), contradict (says and unsays),
 // crt (think twice). Logic, not beliefs. Served only to clients that send gv >= 7.
-import { type Ctx, defGen, type GenDef, type Lang, mkItem, say } from "./registry.ts";
+import { type Ctx, defGen, type GenDef, type Lang, mkItem, pickSeen, say } from "./registry.ts";
 import type { Rng } from "../rng.ts";
 import { ASSUME, CONTRA, DEONTIC, NECSUF_DOMAINS } from "./exi2_data.ts";
 import { tierOf } from "./lin2.ts";
 
 function pickFrom<T>(g: GenDef, bank: { en: T[][]; es: T[][] }, d: number, r: Rng, ctx: Ctx): T {
   const t = tierOf(d), list = bank[ctx.lang][t];
-  const fresh = list.map((_, i) => i).filter((i) => !ctx.used.has(`${g.id}${t}:${i}`));
-  const i = r.pick(fresh.length ? fresh : list.map((_, i) => i));
-  ctx.used.add(`${g.id}${t}:${i}`);
-  return list[i];
+  return list[pickSeen(r, ctx, list.map((_, i) => `${g.id}${t}:${i}`))];
 }
 
 /* ---------------- wason: which cards must you turn? (answer "i,j" sorted) ----------------
@@ -183,9 +180,7 @@ defGen({
   id: "crt", sec: "EXI", a: 1.3, k: 0, minMs: 2500, maxMs: 70000,
   make(d, r, ctx) {
     const pool = CRT.filter((c) => c.tier === tierOf(d));
-    const fresh = pool.filter((c) => !ctx.used.has("crt:" + c.id));
-    const c = r.pick(fresh.length ? fresh : pool);
-    ctx.used.add("crt:" + c.id);
+    const c = pool[pickSeen(r, ctx, pool.map((c) => "crt:" + c.id))];
     const { p } = c.make(r);
     return mkItem(this, d, { display: { text: c.text[ctx.lang](p) }, key: { t: "num", v: c.ans(p) }, meta: { id: c.id, p }, why: crtWhy(c.id, p, c.ans(p), ctx.lang) });
   },

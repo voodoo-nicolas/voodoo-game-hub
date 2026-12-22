@@ -29,6 +29,8 @@ import type { Lang } from "../_shared/gens/index.ts";
 const DEADLINE_GRACE_MS = 600_000;
 /** An endless test has no clock; the server still closes it after this long. */
 const ENDLESS_MS = 12 * 3600_000;
+/** How many of the player's latest IQ tests are remembered to avoid repeated questions. */
+const SEEN_TESTS = 10;
 
 export default async function handler({ body, uid, db }: Call): Promise<unknown> {
   const stored = (must(await db.from("profiles").select("*").eq("id", uid).limit(1)) as any[])[0];
@@ -106,6 +108,13 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
     const row = must(await db.from("sessions").insert({ ...base, state }).select("id").single()) as any;
     return { session_id: row.id, deadline, ...meta, first_item: items[0], items };
   }
+
+  // what the last tests in this language asked, so a new test doesn't open with it again
+  const last = must(await db.from("sessions").select("state").eq("user_id", uid).eq("mode", "iq").eq("lang", lang)
+    .order("started_at", { ascending: false }).limit(SEEN_TESTS)) as any[];
+  const seen = new Set<string>();
+  for (const k of last.reverse().flatMap((s) => (s.state?.used ?? []) as string[])) { seen.delete(k); seen.add(k); }
+  if (seen.size) state.seen = [...seen];
 
   const iqState = newIqState(seed, state);
   const item = nextIqItem(scope, lang, [], iqState);

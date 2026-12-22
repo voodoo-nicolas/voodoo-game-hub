@@ -2,6 +2,7 @@
 // and finishing it (score, then write section_scores / blitz_best / daily / duel_results).
 // deno-lint-ignore-file no-explicit-any
 
+import { unfair } from "./unfair.ts";
 import { type Db, HttpError, must } from "./http.ts";
 import { type BlitzResult, type BlitzScored, CORE, type Flags, type IqResult, type IqState, RECALL, type Resp, scoreIQ, type SecResult, storedKey } from "./engine.ts";
 import { type ScoreRow, viqStanding } from "./standings.ts";
@@ -46,8 +47,10 @@ export async function loadSession(db: Db, id: unknown, uid: string): Promise<Ses
 export const KEY_REV: Record<string, number> = { topview: 3, natclass: 2, natodd: 2, analogy: 2, letters: 2 };
 /** Where the wrong keys start: below this difficulty an unrevised key was fine. */
 const KEY_REV_FROM_D: Record<string, number> = { natclass: 7, natodd: 8, analogy: 10, letters: 9 };
-export const scorable = (gid: string, answerKey: any, d?: number) =>
-  (answerKey?.key?.rev ?? 1) >= (KEY_REV[gid] ?? 1) || (d != null && d < (KEY_REV_FROM_D[gid] ?? 0));
+/** Does an answer count? `u` (right 1 / wrong 0): only WRONG answers to questions that had a second
+ *  right answer are left out (unfair.ts). */
+export const scorable = (gid: string, answerKey: any, d?: number, u?: number) =>
+  ((answerKey?.key?.rev ?? 1) >= (KEY_REV[gid] ?? 1) || (d != null && d < (KEY_REV_FROM_D[gid] ?? 0))) && !(u === 0 && unfair(gid, answerKey, d));
 
 /** Every answered item, in order (the unanswered pending one is left out).
  *  a / b / c are rebuilt from the generator and the stored key rather than read from the
@@ -57,7 +60,7 @@ export const scorable = (gid: string, answerKey: any, d?: number) =>
 export async function answeredResponses(db: Db, sessionId: string, scoring = false): Promise<Resp[]> {
   const rows = must(await db.from("responses").select("seq, sec, gid, d, u, ms, conf, answer_key")
     .eq("session_id", sessionId).not("answered_at", "is", null).order("seq")) as any[];
-  return rows.filter((r) => !scoring || scorable(r.gid, r.answer_key, r.d)).map((r) => {
+  return rows.filter((r) => !scoring || scorable(r.gid, r.answer_key, r.d, Number(r.u))).map((r) => {
     const k = r.answer_key?.k ?? 0;
     return { sec: r.sec, gid: r.gid, d: r.d, a: GENS[r.gid].a, b: bOf(r.d), c: k ? 1 / k : 0, u: r.u, ms: r.ms, conf: r.conf };
   });

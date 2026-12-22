@@ -157,7 +157,7 @@ async function playerCard(db: Call["db"], nick: string) {
   for (let i = 0; i < ids.length; i += 50) {
     const rs = must(await db.from("responses").select("u, ms, gid, d, answer_key").in("session_id", ids.slice(i, i + 50)).not("answered_at", "is", null)) as any[];
     for (const r of rs) {
-      if (!scorable(r.gid, r.answer_key, r.d)) continue;
+      if (!scorable(r.gid, r.answer_key, r.d, Number(r.u))) continue;
       answered++;
       if (Number(r.u) >= 1) correct++;
       ms += Number(r.ms) || 0;

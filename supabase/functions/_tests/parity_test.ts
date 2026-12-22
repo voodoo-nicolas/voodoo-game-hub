@@ -19,10 +19,11 @@ import { nineStanding, type ScoreRow, secStanding, viqStanding } from "../_share
  *  one clean 4-vs-1 trait, see nat.ts; anagram: no repeated word in a session; topview since
  *  2026-10-25: the true view from above is right, not its mirror image, see spa.ts tvView). A deviation
  *  moves the RNG, so a session or batch is compared only up to its first such item. */
-const DEVIATES = new Set(["natodd", "natquick", "anagram", "topview", "chord"]);
+const DEVIATES = new Set(["natodd", "natquick", "anagram", "topview", "chord", "oddword", "oddquick", "analogy", "fallacy"]);
 /** Per-item deviations (2026-10-27 audit): the two reworded d 10 analogies, eyes-only faces (d 8+), and d 1 rotation
  *  (redrawn when the S / Z piece would give two identical options). */
-const deviates = (it: { gid: string; d: number }) => DEVIATES.has(it.gid) || (it.gid === "analogy" && it.d === 10) || (it.gid === "face" && it.d >= 8) || (it.gid === "rotation" && it.d === 1);
+// oddword / oddquick / analogy / fallacy (2026-12-21): bigger banks and new picking (bank_more.ts, registry.ts pickSeen)
+const deviates = (it: { gid: string; d: number }) => DEVIATES.has(it.gid) || (it.gid === "face" && it.d >= 8) || (it.gid === "rotation" && it.d === 1);
 
 const SEEDS = Number(Deno.env.get("PARITY_SEEDS") ?? 40);
 const P: Record<Lang, any> = { en: await loadPrototype("en"), es: await loadPrototype("es") };
@@ -133,7 +134,9 @@ function simulateIq(lang: Lang, scope: string, seed: number, trueTheta: number, 
     if (run.self) { run.selfRows.push({ r: rec, u, conf }); run.resp.push({ ...rec, conf }); resp.push({ ...rec, conf }); }
     else { run.resp.push(rec); resp.push(rec); }
   }
-  assertEquals([...run.used].sort(), state.used.filter((u) => !u.startsWith("ag")).sort(), "used analogies / fallacies");
+  // keys of the deviating generators (anagram, odd one out, analogy, fallacy) differ on purpose
+  const same = (l: Iterable<string>) => [...l].filter((u) => !/^(ag|tr|an|fa)/.test(u)).sort();
+  assertEquals(same(state.used), same(run.used), "used keys");
   return { run, resp };
 }
 

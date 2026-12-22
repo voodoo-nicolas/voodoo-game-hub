@@ -2,19 +2,16 @@
 // synonym (same meaning / opposite), cloze (finish the sentence), unscramble, proverb,
 // inference (read between the lines). Hand-written banks in lin2_data.ts; served only to
 // clients that send gv >= 3 (engine.ts secGens).
-import { type Ctx, defGen, type GenDef, mkItem, say } from "./registry.ts";
+import { type Ctx, defGen, type GenDef, mkItem, pickSeen, say } from "./registry.ts";
 import type { Rng } from "../rng.ts";
 import { CLOZE, INFER, PROVERB, RAT, SCRAMBLE, SYN, type Tiers } from "./lin2_data.ts";
 
 export const tierOf = (d: number) => (d <= 3 ? 0 : d <= 7 ? 1 : 2);
 
-/** An item of the tier for d that this session hasn't had (any of the tier once all are used). */
+/** An item of the tier for d, the least recently seen (registry.ts pickSeen). */
 function pickFrom<T>(g: GenDef, bank: { en: Tiers<T>; es: Tiers<T> }, d: number, r: Rng, ctx: Ctx): T {
   const t = tierOf(d), list = bank[ctx.lang][t];
-  const fresh = list.map((_, i) => i).filter((i) => !ctx.used.has(`${g.id}${t}:${i}`));
-  const i = r.pick(fresh.length ? fresh : list.map((_, i) => i));
-  ctx.used.add(`${g.id}${t}:${i}`);
-  return list[i];
+  return list[pickSeen(r, ctx, list.map((_, i) => `${g.id}${t}:${i}`))];
 }
 function mc(g: GenDef, d: number, r: Rng, ans: string, wrong: string[], display: Record<string, unknown>, why?: string) {
   const options = r.shuffle([ans, ...wrong]);
@@ -68,7 +65,7 @@ defGen({
     const [s, alts] = pickFrom(this, SCRAMBLE, d, r, ctx);
     const words = s.split(" ");
     let tiles = words;
-    for (let k = 0; k < 20 && tiles.join(" ") === s; k++) tiles = r.shuffle(words);
+    for (let k = 0; k < 20 && [s, ...alts].includes(tiles.join(" ")); k++) tiles = r.shuffle(words);
     const why = say(ctx.lang, `The sentence is: “${s}” ${alts.length ? `Also right: “${alts.join("”, “")}” ` : ""}The capital letter shows the first word and the full stop the last.`, `La oración es: “${s}” ${alts.length ? `También vale: “${alts.join("”, “")}” ` : ""}La mayúscula marca la primera palabra y el punto, la última.`);
     return mkItem(this, d, { display: { tiles }, key: { t: "any", v: [s, ...alts] }, why });
   },

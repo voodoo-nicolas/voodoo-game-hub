@@ -3141,6 +3141,8 @@
  "↺  Restart": "↺  Reiniciar",
  "↺ Reset Timer": "↺ Reiniciar cronómetro",
  "∞ (the default time) has no clock and no per-question limit: keep answering as long as you like and tap Finish. Every answer counts, so long runs reach the boards faster. If you close the app instead, the test is scored the next time you play.": "∞ (el tiempo por defecto) no tiene reloj ni límite por pregunta: responde todo lo que quieras y toca Terminar. Cuenta cada respuesta, así que las partidas largas llegan antes al ranking. Si cierras la app, el test se puntúa la próxima vez que juegues.",
+ "No time limit for this question": "Sin límite de tiempo en esta pregunta",
+ "Time for this question: %d s": "Tiempo para esta pregunta: %d s",
  "∞ No time limit: answer as many questions as you like and tap Finish when you're done. Every answer counts, so long runs reach the boards faster.": "∞ Sin límite de tiempo: responde todas las preguntas que quieras y toca Terminar cuando quieras. Cuenta cada respuesta, así que las partidas largas llegan antes al ranking.",
  "⏱ %d:%02d   Score: %d   Best: %d": "⏱ %d:%02d   Puntos: %d   Récord: %d",
  "⏱️ Reaction Test": "⏱️ Test de reacción",

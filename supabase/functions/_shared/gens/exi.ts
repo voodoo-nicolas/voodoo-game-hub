@@ -1,6 +1,7 @@
 // EXISTENTIAL: reasoning about big questions (logic, not beliefs). Ported 1:1 from the prototype.
 // deno-lint-ignore-file no-explicit-any
-import { defGen, type GenDef, type Lang, mkItem, say } from "./registry.ts";
+import { FALLACIES_MORE } from "./bank_more.ts";
+import { defGen, type GenDef, type Lang, mkItem, pickSeen, seenCost, say } from "./registry.ts";
 import type { Rng } from "../rng.ts";
 import { FALLACIES, FALLACY_NAMES, SY_TERMS } from "./data.ts";
 
@@ -88,7 +89,7 @@ defGen({ id: "syllquick", sec: "EXI", a: 1.1, k: 5, minMs: 1200, maxMs: 30000, w
 
 /* Fallacies in arguments about life, meaning, belief, evidence. Options are fallacy keys
    (the client shows fal_<key> text). */
-const FALLACIES_: [number, string, string, string][] = FALLACIES as any;
+const FALLACIES_: [number, string, string, string, string?, string?][] = [...FALLACIES as any, ...FALLACIES_MORE];
 /** What each mistake in reasoning does, for `why`. */
 const FALLACY_WHY: Record<string, [string, string]> = {
   adhom: ["It attacks the person instead of their argument: failing a class says nothing about whether her idea is right.", "Ataca a la persona en vez de a su argumento: haber reprobado una materia no dice nada sobre si su idea es correcta."],
@@ -113,18 +114,19 @@ defGen({
   id: "fallacy", sec: "EXI", a: 1.3, k: 4, minMs: 2500, maxMs: 60000,
   make(d, r, ctx) {
     const used = ctx.used || new Set();
-    let best: [number, [number, string, string, string]] | null = null, bd = 99;
-    for (const [i, f] of r.shuffle(FALLACIES_.map((x, i) => [i, x] as [number, [number, string, string, string]]))) {
+    let best: [number, (typeof FALLACIES_)[number]] | null = null, bd = 99;
+    for (const [i, f] of r.shuffle(FALLACIES_.map((x, i) => [i, x] as [number, (typeof FALLACIES_)[number]]))) {
       if (used.has("fa" + i)) continue;
-      const dd = Math.abs(f[0] - d);
+      const dd = Math.abs(f[0] - d) + seenCost(ctx, "fa" + i);
       if (dd < bd) { bd = dd; best = [i, f]; }
     }
-    if (!best) best = [0, FALLACIES_[0]];
+    // all played in this test: the longest ago (was always the first one)
+    if (!best) { const i = pickSeen(r, ctx, FALLACIES_.map((_, i) => "fa" + i)); best = [i, FALLACIES_[i]]; }
     used.add("fa" + best[0]);
     const [dd, key, en, es] = best[1];
     const opts = r.shuffle([key, ...r.shuffle(FALLACY_NAMES.filter((n) => n !== key && !(key === "adhom" && n === "tuquoque") && !(key === "tuquoque" && n === "adhom"))).slice(0, 3)]);
     const ansIdx = opts.indexOf(key);
-    const fw = FALLACY_WHY[key];
+    const fw = best[1][4] ? [best[1][4], best[1][5]!] : FALLACY_WHY[key]; // the added ones bring their own
     return mkItem(this, dd, { lang: ctx.lang, display: { argument: ctx.lang === "es" ? es : en, options: opts }, key: { t: "idx", v: ansIdx }, why: fw ? say(ctx.lang, fw[0], fw[1]) : undefined });
   },
 });

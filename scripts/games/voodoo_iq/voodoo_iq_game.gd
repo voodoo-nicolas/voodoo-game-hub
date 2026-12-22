@@ -77,6 +77,7 @@ var blitz_index := 0
 var blitz_answers: Array = []
 var pending_answer: Dictionary = {}
 var clock_label: Label
+var item_time_label: Label  # under the bar: this question's own time limit, or that it has none
 var item_bar: ProgressBar
 var count_label: Label
 var qarea: VBoxContainer
@@ -961,13 +962,15 @@ func _build_runner() -> void:
 	clock_label = _label("0:00", 40, Color.WHITE)
 	bar.add_child(clock_label)
 	bar.add_child(_button("⏸", _pause_test, FG2, Vector2(64, 60), 26))
-	bar.add_child(_button(tr("Finish") if endless else T.t("quit"), _confirm_quit, GOOD if endless else Color("#ff4f9a"), Vector2(110, 60), 24))
+	bar.add_child(_button(tr("Finish") if endless else T.t("quit"), _confirm_quit, GOOD if endless else Color("#ff4f9a"), Vector2(140 if endless else 110, 60), 24))
 	box.add_child(bar)
 	item_bar = ProgressBar.new()
 	item_bar.show_percentage = false
 	item_bar.custom_minimum_size = Vector2(0, 10)
 	item_bar.max_value = 1.0
 	box.add_child(item_bar)
+	item_time_label = _label("", 20, FG2, W - 40)
+	box.add_child(item_time_label)
 	if _is_blitz():
 		var brow := HBoxContainer.new()
 		count_label = _label("", 24, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT)
@@ -1026,6 +1029,7 @@ func _mount_item() -> void:
 	qarea.add_child(view)
 	item_bar.visible = not endless and not bool(item.get("noTimerBar", false))
 	item_bar.value = 1.0
+	_update_item_time()
 	if not bool(item.get("deferTimer", false)):
 		item_timing = true
 
@@ -1275,11 +1279,25 @@ func _process(delta: float) -> void:
 		item_ms += ms
 		var max_ms := float(item.get("maxMs", 60000))
 		item_bar.value = clampf(1.0 - item_ms / max_ms, 0.0, 1.0)
+		_update_item_time()
 		if item_ms > max_ms and not endless:  # ∞ has no per-question limit
 			view.submit(null)
 	_update_clock()
 	if not endless and remaining_ms <= 0.0:
 		_finish("time")
+
+## Players couldn't tell whether a question had a time limit (2026-12-21): say it in words.
+## Trials with their own clock (body questions, "Will you remember?") show nothing here.
+func _update_item_time() -> void:
+	if item_time_label == null:
+		return
+	item_time_label.visible = not bool(item.get("noTimerBar", false))
+	var text := "∞ " + tr("No time limit for this question")
+	if not endless:
+		var left := maxf(0.0, float(item.get("maxMs", 60000)) - item_ms)
+		text = "⏱ " + tr("Time for this question: %d s") % int(ceil(left / 1000.0))
+	if item_time_label.text != text:
+		item_time_label.text = text
 
 func _update_clock() -> void:
 	if clock_label == null:

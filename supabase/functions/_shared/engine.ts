@@ -100,6 +100,8 @@ export interface Resp { sec: string; gid: string; d: number; a: number; b: numbe
 export interface IqState {
   rng: number;
   used: string[];
+  /** bank items of the player's last tests, oldest first (session-start; registry.ts pickSeen) */
+  seen?: string[];
   lastSec: string | null;
   /** generator version the client can draw (absent = 0, the prototype's generators) */
   gv?: number;
@@ -136,7 +138,7 @@ export function nextIqItem(scope: string, lang: Lang, resp: Resp[], state: IqSta
   const sec = self ? "SELF" : pickIqSection(r, scope, resp, state.lastSec);
   state.lastSec = sec;
   const ir = r.fork();
-  const ctx: Ctx = { lang, used, blitz: false };
+  const ctx: Ctx = { lang, used, blitz: false, seen: new Set(state.seen ?? []) };
   let item: Item | null;
   if (self) {
     const gv = state.gv ?? 0;
