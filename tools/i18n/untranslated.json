@@ -240,9 +240,6 @@
  "%s  %s: %s  +%d XP": [
   "scripts\\common\\achievements.gd"
  ],
- "%s if beaten by %s": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "%s/%s.v%d.pck": [
   "scripts\\common\\catalog.gd"
  ],
@@ -405,9 +402,6 @@
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
- "A flare draws close enemies away.": [
-  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
- ],
  "Abe": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -455,9 +449,6 @@
  "Bea": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Beat it": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Ben": [
   "scripts\\games\\guess_person\\guess_person_engine.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
@@ -490,15 +481,6 @@
  "BlueSoldier_Male": [
   "scripts\\games\\runner2\\runner2_game.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
- ],
- "Bone Nest": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Bone Stampede": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Bosses down in %s": [
-  "scripts\\games\\geometry_wars\\geometry_wars_game.gd"
  ],
  "Box": [
   "scripts\\games\\death\\death_carousel.gd"
@@ -587,9 +569,6 @@
  "Chip": [
   "scripts\\games\\chess\\chess_carousel.gd"
  ],
- "Coils": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Col": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
@@ -647,9 +626,6 @@
  "Copyright Bitstream, Inc. and Tavmjong Bah; DejaVu changes public domain; licence beside the font in assets/web_fonts/": [
   "scripts\\common\\third_party.gd"
  ],
- "Corner Crystals": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Costumes": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
@@ -664,12 +640,6 @@
  ],
  "Create": [
   "scripts\\games\\death\\death_carousel.gd"
- ],
- "Crimson Throne": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Crystal Seals": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "DEV (F9)": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -715,9 +685,6 @@
  ],
  "Door_Simple": [
   "scripts\\games\\runner2\\runner2_levels.gd"
- ],
- "Drops towers that shoot enemies.": [
-  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
  ],
  "ENABLE word list": [
   "scripts\\common\\third_party.gd"
@@ -828,9 +795,6 @@
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
- "Event Storm": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Executioner": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
@@ -841,12 +805,6 @@
  "Eye": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
- ],
- "Eye of the Storm": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Eyes Everywhere": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Febrero": [
   "scripts\\account\\consent_screen.gd"
@@ -876,9 +834,6 @@
  ],
  "Form": [
   "scripts\\games\\death\\death_carousel.gd"
- ],
- "Four Corners": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Gala": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -913,12 +868,6 @@
  "Grass_Short": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
- "Grave Dance": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Gravity Well": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Grow to size 11": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
@@ -932,17 +881,8 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
- "Hatchlings": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Heal + 3 lives": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
- ],
- "Heavy Metal": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Hell Fire": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Hugo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1003,9 +943,6 @@
  "Iris": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Iron Rain": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Ivo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1030,12 +967,6 @@
  "Junio": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Keep going: more points, more stars": [
-  "scripts\\games\\geometry_wars\\geometry_wars_game.gd"
- ],
- "Keep going: the longer you last, the more stars": [
-  "scripts\\games\\geometry_wars\\geometry_wars_game.gd"
- ],
  "Kim": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1045,9 +976,6 @@
  "Lady Six": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
- ],
- "Last Stand": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Left": [
   "scripts\\games\\death\\death_game.gd"
@@ -1074,9 +1002,6 @@
   "scripts\\games\\ancient_assassins\\aa_world.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
- "Line of Sight": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Lucia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1091,9 +1016,6 @@
  ],
  "Marzo": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Masked Ball": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Mayo": [
   "scripts\\account\\consent_screen.gd"
@@ -1126,23 +1048,14 @@
  "NEAR_B": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
- "NEON BLAST": [
-  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd"
- ],
  "NO_TIER_BADGES": [
   "scripts\\common\\achievements.gd"
  ],
  "Nayra": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
- "Next: two bosses at once. Use the walls": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Nico": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "No clock: the more points, the more stars": [
-  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
  ],
  "Noor": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1206,12 +1119,6 @@
  "Path": [
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\death\\death_carousel.gd"
- ],
- "Peace in Pieces": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Phantom Hour": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Pia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1303,9 +1210,6 @@
  "Platform_X": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "Points to spend: %s": [
-  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
- ],
  "Portal": [
   "scripts\\games\\sky_hop\\sky_hop_world.gd"
  ],
@@ -1382,9 +1286,6 @@
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
  ],
- "Red Sands": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Reduce effects": [
   "scripts\\games\\yacht\\dice_kit.gd",
   "scripts\\games\\farkle\\dice_kit.gd",
@@ -1401,14 +1302,8 @@
  "Result": [
   "scripts\\games\\chess\\chess_engine.gd"
  ],
- "Ricochet": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Right": [
   "scripts\\games\\death\\death_game.gd"
- ],
- "Ring of Stone": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
@@ -1481,9 +1376,6 @@
  "Row": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
- "Royal Guard": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Rubí": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
@@ -1499,29 +1391,14 @@
  "Sami": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Sanctum": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Say Continue": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
- ],
- "Score %s to clear the level": [
-  "scripts\\games\\geometry_wars\\geometry_wars_game.gd"
- ],
- "Score points: no clock": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "September": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Septiembre": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Shadow Pack": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Shed Skin": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Shift": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
@@ -1531,12 +1408,6 @@
  ],
  "Ship_Striker": [
   "scripts\\games\\runner2\\runner2_levels.gd"
- ],
- "Shots can't pass the walls: duck behind them": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Siege": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Site": [
   "scripts\\games\\chess\\chess_engine.gd",
@@ -1563,9 +1434,6 @@
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
- "Souls fly to you from farther away.": [
-  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
- ],
  "Spaceship": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_battle3d.gd",
@@ -1586,9 +1454,6 @@
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
- ],
- "Specters": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Speed x%d": [
   "scripts\\games\\evolution\\evolution_game.gd"
@@ -1613,13 +1478,6 @@
  ],
  "Stepper": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
- ],
- "Stone Garden": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Sub": [
-  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
-  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Subtitle": [
   "scripts\\games\\tarot\\landing_styles.gd"
@@ -1646,38 +1504,8 @@
  "Teeth": [
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
- "The Bone Scorpion sends spiders and marks its strikes in red: keep moving": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "The Gravity Lord pulls you in: fight the pull, never fly with it": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "The Hive Queen hatches all of these: learn them here": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "The Serpent King is one long snake: shoot its body away": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "The Titan's guns go first, then its core: watch it charge": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "The Warden's shield drops when its four corner crystals break": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "The Watcher's beam stops at walls and tombstones: practise hiding": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "The level ends when every boss is dead: the faster, the more stars": [
-  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
- ],
- "The walls stop the beam, the shots and the grunts: duck behind them": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Theo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Tight Spot": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "To size 10": [
   "scripts\\games\\evolution\\evolution_game.gd"
@@ -1704,9 +1532,6 @@
  ],
  "Update N games": [
   "scripts\\hub\\options_screen.gd"
- ],
- "Upgrade your ship": [
-  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
  ],
  "VGH1.": [
   "scripts\\common\\auth.gd"
@@ -1748,9 +1573,6 @@
  "Water is slippery and fast; ice too. Grass grips. Climbing a hill slows you down a little; the ground never stops your shots, only grey cliffs do.": [
   "scripts\\games\\hover_duel\\hover_duel_help.gd"
  ],
- "Web Spinners": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
  "Web: couldn't mount ": [
   "scripts\\common\\web.gd"
  ],
@@ -1759,10 +1581,6 @@
  ],
  "Wheat": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
- ],
- "When the clock runs out, keep going: the longer you last, the more stars": [
-  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd",
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Willow": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -1808,12 +1626,6 @@
  ],
  "Yara": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
- ],
- "Your pins fire more often.": [
-  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
- ],
- "Your skull flies faster.": [
-  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
  ],
  "Yuki": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1962,9 +1774,6 @@
  ],
  "bridge_rune%d%s": [
   "scripts\\games\\star_runner\\star_runner_world.gd"
- ],
- "by %s": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "c_<id>#<n>": [
   "scripts\\common\\achievements.gd"
@@ -2746,23 +2555,5 @@
  ],
  "{\n \"schema_version\": 1,\n \"updated\": \"2026-10-12\",\n \"default_region\": \"AR\",\n \"emergency_note\": {\n  \"es\": \"Si hay peligro inmediato, llamá al 911.\",\n  \"en\": \"If there is immediate danger, call 911.\"\n },\n \"fallback\": {\n  \"label_es\": \"Líneas de ayuda en tu país\",\n  \"label_en\": \"Helplines in your country\",\n  \"url\": \"https://findahelpline.com\"\n },\n \"regions\": {\n  \"AR\": {\n   \"resources\": [\n    {\n     \"id\": \"ar_135\",\n     \"label_es\": \"Línea 135 — apoyo en crisis y prevención del suicidio\",\n     \"label_en\": \"Line 135 — crisis support and suicide prevention\",\n     \"dial\": \"135\",\n     \"free\": true,\n     \"note_es\": \"Funciona en Tucumán (línea provincial del Ministerio de Salud, todos los días) y en CABA/GBA (Centro de Asistencia al Suicida).\",\n     \"note_en\": \"Works in Tucumán (provincial Health Ministry line, every day) and in Buenos Aires city/area (Centro de Asistencia al Suicida).\",\n     \"provinces\": [\n      \"AR-T\",\n      \"AR-C\",\n      \"AR-B\"\n     ],\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://www.lagaceta.com.ar/nota/1053494/sociedad/llamadas-linea-asistencia-al-riesgo-suicida-se-duplicaron.html\",\n      \"https://findahelpline.com/organizations/linea-de-prevencion-del-suicidio-buenos-aires\"\n     ]\n    },\n    {\n     \"id\": \"ar_cas_national\",\n     \"label_es\": \"Centro de Asistencia al Suicida — desde todo el país\",\n     \"label_en\": \"Centro de Asistencia al Suicida — from anywhere in Argentina\",\n     \"dial\": \"0800 345 1435\",\n     \"dial_alt\": \"(011) 5275-1135\",\n     \"free\": null,\n     \"note_es\": \"El 0800 es para todo el país; el (011) 5275-1135 puede tener costo según tu operador.\",\n     \"note_en\": \"The 0800 number is nationwide; (011) 5275-1135 may have a cost depending on your carrier.\",\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://findahelpline.com/organizations/linea-de-prevencion-del-suicidio-buenos-aires\",\n      \"https://www.derechoenzapatillas.com/amp/2022/salud-mental-donde-buscar-ayuda/\"\n     ]\n    },\n    {\n     \"id\": \"ar_107_tuc\",\n     \"label_es\": \"107 — emergencias de salud (Tucumán)\",\n     \"label_en\": \"107 — health emergencies (Tucumán)\",\n     \"dial\": \"107\",\n     \"free\": true,\n     \"provinces\": [\n      \"AR-T\"\n     ],\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://www.lagaceta.com.ar/nota/1053494/sociedad/llamadas-linea-asistencia-al-riesgo-suicida-se-duplicaron.html\"\n     ]\n    },\n    {\n     \"id\": \"ar_911\",\n     \"label_es\": \"911 — emergencias\",\n     \"label_en\": \"911 — emergency services\",\n     \"dial\": \"911\",\n     \"free\": true,\n     \"verified_on\": null,\n     \"sources\": []\n    }\n   ]\n  }\n }\n}": [
   "scripts\\common\\crisis_data.gd"
- ],
- "★ beat every boss": [
-  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "✨ Flares": [
-  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
- ],
- "💀 Cursed: faster swarms, tougher bosses, one life less": [
-  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
- ],
- "🔥 Fire rate": [
-  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
- ],
- "🗼 Sentry towers": [
-  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
- ],
- "🧲 Soul magnet": [
-  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
  ]
 }
