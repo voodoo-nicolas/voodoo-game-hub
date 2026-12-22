@@ -83,6 +83,10 @@ mesa: tenis juego mantel vino
 leche: dientes café vaca dulce
 flor: pétalo ramo maceta corona
 tiempo: máquina pérdida viaje falta
+caballo: cola herradura carrera montura
+perro: collar correa ladrido cucha hocico
+zapato: cordón taco suela horma
+huevo: cáscara yema clara docena
 cartas: castillo juego mazo papel
 noche: gafas mesa vestido buenas
 arena: castillo reloj grano tormenta
@@ -100,6 +104,13 @@ campo: casa día batalla deportes
 aire: bocanada bolsa globo colchón
 correo: paloma casilla sello
 música: caja instrumento festival escuela
+café: taza máquina grano filtro cucharita
+tren: estación vía vagón boleto silbato
+lluvia: gota botas paraguas charco nube
+puerta: picaporte timbre cerradura llave felpudo
+cama: sábana colchón almohada cabecera
+jardín: manguera enano césped cantero
+ojo: pestaña párpado lágrima iris
 ruedas: silla patines valija
 vista: punto exceso pérdida
 bolsillo: reloj libro cuchillo
@@ -117,7 +128,14 @@ piano: tecla pedal concierto cola
 serpiente: veneno lengua piel
 pirata: barco parche loro tesoro
 abeja: miel aguijón panal
-avión: ala piloto pasaje accidente`.split("\n"),
+avión: ala piloto pasaje accidente
+cocina: horno delantal olla receta
+hospital: enfermera camilla guardia ambulancia
+circo: payaso carpa trapecio malabarista
+cine: pantalla entrada butaca pochoclo
+bicicleta: pedal cadena manubrio casco
+reloj: aguja pulsera péndulo alarma
+guitarra: cuerda púa funda acorde`.split("\n"),
 };
 
 /** synonym: "word|same|opposite|field". The wrong options come from other fields. ("~" = the
@@ -155,6 +173,23 @@ help|assist|hinder|v-aid
 gift|present|theft|n-give
 error|mistake|success|n-result
 job|occupation|hobby|n-work
+tired|weary|rested|energy
+beautiful|lovely|ugly|beauty
+funny|amusing|serious|humour
+sharp|pointed|blunt|edge
+jump|leap|crouch|v-move
+answer|reply|ask|v-speak
+pull|drag|push|v-force
+shout|yell|whisper|v-voice
+early|premature|late|time
+safe|secure|dangerous|risk
+smooth|even|rough|surface
+heavy|weighty|light|weight
+broad|wide|narrow|shape
+tasty|delicious|bland|taste
+wild|untamed|tame|nature
+cheap|inexpensive|expensive|money
+friend|pal|enemy|n-side
 silent|mute|noisy|sound
 honest|truthful|lying|truth
 calm|peaceful|agitated|mood
@@ -187,6 +222,27 @@ courage|bravery|cowardice|n-courage
 wealth|riches|poverty|n-money
 abundance|plenty|shortage|n-amount
 benevolent|kindly|malicious|manners
+guilty|culpable|innocent|justice
+eager|keen|reluctant|will
+encourage|hearten|discourage|v-spirit
+defend|guard|attack|v-aid
+depart|leave|arrive|v-place
+stretch|extend|compress|v-size
+sink|submerge|float|v-water
+blend|mix|separate|v-group
+crooked|bent|straight|line
+crowded|packed|deserted|content
+loose|slack|tight|grip
+rural|rustic|urban|place
+external|outer|internal|side
+visible|noticeable|invisible|light
+natural|organic|artificial|truth
+raise|lift|lower|v-height
+dawn|daybreak|dusk|n-day
+entrance|entry|exit|n-door
+profit|gain|loss|n-money
+punishment|penalty|reward|n-justice
+remember|recall|forget|v-mind
 candid|frank|evasive|truth
 lucid|intelligible|confusing|mind
 meticulous|thorough|careless|effort
@@ -219,7 +275,21 @@ sorrow|grief|joy|n-mood
 lethargic|sluggish|energetic|energy
 superficial|shallow|profound|depth
 inevitable|unavoidable|avoidable|chance
-lenient|indulgent|strict|rule`.split("\n"),
+lenient|indulgent|strict|rule
+opulent|luxurious|austere|money
+hasten|accelerate|decelerate|v-speed
+consent|assent|dissent|v-choice
+loquacious|talkative|taciturn|detail
+placate|appease|provoke|v-state
+exonerate|absolve|incriminate|v-speak
+innate|inborn|acquired|origin
+arid|parched|humid|water
+clandestine|covert|overt|secret
+impartial|unbiased|biased|justice
+nomadic|itinerant|sedentary|energy
+optimistic|hopeful|pessimistic|mood
+vigilant|watchful|inattentive|courage
+redundant|superfluous|necessary|rule`.split("\n"),
   es: `grande|enorme|chico|tamaño
 rápido|veloz|lento|velocidad
 contento|alegre|triste|ánimo
@@ -252,6 +322,23 @@ regalo|obsequio|robo|n-dar
 trabajo|empleo|desempleo|n-trabajo
 sincero|franco|mentiroso|verdad
 tranquilo|sereno|agitado|ánimo
+gracioso|cómico|serio|humor
+filoso|afilado|desafilado|filo
+saltar|brincar|agacharse|v-movimiento
+contestar|responder|preguntar|v-hablar
+gritar|vociferar|susurrar|v-voz
+seguro|protegido|peligroso|riesgo
+liso|parejo|áspero|superficie
+ancho|amplio|angosto|forma
+salvaje|silvestre|doméstico|naturaleza
+barato|económico|caro|dinero
+amigo|compañero|enemigo|n-lado
+encender|prender|apagar|v-luz
+tapar|cubrir|destapar|v-vista
+ganar|vencer|perder|v-juego
+hablar|conversar|callar|v-hablar
+oscuro|sombrío|luminoso|luz
+alumno|estudiante|maestro|n-escuela
 antiguo|viejo|moderno|edad
 habitual|frecuente|excepcional|costumbre
 generoso|desprendido|egoísta|compartir
@@ -284,6 +371,30 @@ abundancia|profusión|escasez|n-cantidad
 principio|inicio|final|n-tiempo
 bondadoso|benévolo|malvado|modales
 minucioso|detallista|descuidado|esfuerzo
+culpable|responsable|inocente|justicia
+animar|alentar|desanimar|v-ánimo
+defender|proteger|atacar|v-ayuda
+irse|marcharse|llegar|v-lugar
+estirar|extender|encoger|v-tamaño
+hundirse|sumergirse|flotar|v-agua
+mezclar|combinar|separar|v-grupo
+torcido|doblado|derecho|línea
+repleto|atestado|desierto|contenido
+suelto|flojo|apretado|agarre
+rural|campestre|urbano|lugar
+externo|exterior|interno|lado
+visible|perceptible|invisible|luz
+natural|orgánico|artificial|verdad
+amanecer|alba|atardecer|n-día
+entrada|acceso|salida|n-puerta
+ganancia|beneficio|pérdida|n-dinero
+castigo|sanción|premio|n-justicia
+acelerar|apurar|frenar|v-velocidad
+aumentar|incrementar|disminuir|v-tamaño
+hábil|diestro|inepto|mente
+ensuciar|manchar|limpiar|v-limpieza
+enfriar|refrescar|calentar|v-calor
+belleza|hermosura|fealdad|n-belleza
 obsoleto|anticuado|actual|edad
 sensato|juicioso|insensato|mente
 escaso|insuficiente|abundante|cantidad
@@ -315,7 +426,28 @@ indulgente|tolerante|severo|regla
 tacaño|avaro|dadivoso|compartir
 locuaz|charlatán|callado|sonido
 diminuto|minúsculo|gigantesco|tamaño
-súbito|repentino|gradual|velocidad`.split("\n"),
+súbito|repentino|gradual|velocidad
+consentir|acceder|negarse|v-elección
+aplacar|apaciguar|provocar|v-estado
+absolver|exculpar|condenar|v-justicia
+innato|congénito|adquirido|origen
+árido|reseco|húmedo|agua
+clandestino|secreto|público|ocultación
+imparcial|ecuánime|parcial|justicia
+nómada|errante|sedentario|energía
+optimista|esperanzado|pesimista|ánimo
+atento|vigilante|distraído|valor
+superfluo|innecesario|imprescindible|regla
+rígido|tieso|elástico|voluntad
+denso|espeso|ralo|densidad
+intrépido|audaz|cobarde|valor
+cotidiano|diario|extraordinario|costumbre
+nocivo|dañino|inofensivo|salud
+ingenuo|cándido|astuto|mente
+discrepar|disentir|coincidir|v-opinión
+retener|conservar|soltar|v-mano
+fortalecer|reforzar|debilitar|v-fuerza
+sabiduría|erudición|ignorancia|n-mente`.split("\n"),
 };
 
 /** cloze, connectors: "cause|what followed|what you would NOT expect" (whole clauses). */

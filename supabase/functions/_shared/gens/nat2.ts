@@ -59,6 +59,11 @@ export const SPECIES: Record<string, { lvl: number; en: string; es: string }> = 
   grass: { lvl: 0, en: "grass", es: "el pasto" },
   seeds: { lvl: 0, en: "seeds", es: "las semillas" },
   berries: { lvl: 0, en: "berries", es: "las bayas" },
+  leaves: { lvl: 0, en: "leaves", es: "las hojas" },
+  acorns: { lvl: 0, en: "acorns", es: "las bellotas" },
+  squirrel: { lvl: 1, en: "squirrels", es: "las ardillas" },
+  caterpillar: { lvl: 1, en: "caterpillars", es: "las orugas" },
+  songbird: { lvl: 2, en: "songbirds", es: "los pájaros" },
   rabbit: { lvl: 1, en: "rabbits", es: "los conejos" },
   mouse: { lvl: 1, en: "mice", es: "los ratones" },
   deer: { lvl: 1, en: "deer", es: "los ciervos" },
@@ -73,6 +78,7 @@ export const SPECIES: Record<string, { lvl: number; en: string; es: string }> = 
 export const FOOD: [string, string][] = [ // [food, eater]
   ["grass", "rabbit"], ["grass", "deer"], ["grass", "hopper"], ["seeds", "mouse"], ["berries", "mouse"], ["berries", "deer"],
   ["rabbit", "fox"], ["mouse", "fox"], ["mouse", "owl"], ["mouse", "snake"], ["hopper", "frog"], ["frog", "snake"],
+  ["acorns", "squirrel"], ["acorns", "mouse"], ["songbird", "owl"], ["squirrel", "fox"], ["squirrel", "hawk"], ["leaves", "caterpillar"], ["caterpillar", "songbird"], ["berries", "songbird"], ["songbird", "hawk"],
   ["snake", "hawk"], ["rabbit", "hawk"], ["mouse", "hawk"], ["deer", "wolf"], ["rabbit", "wolf"],
 ];
 /** The client's drawing box (600 x 340, rows from y 24 to 316) and node boxes. */

@@ -2,6 +2,7 @@
 // hand-written banks, and by the gv 10 types (gens/new10.ts). Every item here is unique by
 // construction and re-checked by _tests/validate/words.ts.
 import type { Lang } from "./registry.ts";
+import { LINK_ALSO } from "./link_also.ts";
 import { say } from "./registry.ts";
 import type { Rng } from "../rng.ts";
 import { type Rel, RELATIONS } from "./lin_rules.ts";
@@ -40,7 +41,9 @@ export const LINK_BANK: Record<Lang, Link[]> = per((l) => LINKS[l].map((x) => {
 export function linkItem(r: Rng, lang: Lang, L: Link): Mc {
   const words = r.shuffle(L.partners).slice(0, 3);
   // a wrong option shares no listed partner with the answer, and isn't one of the words shown
-  const wrong = r.shuffle(LINK_BANK[lang].filter((x) => x !== L && !words.includes(x.link) && !x.partners.some((p) => L.partners.includes(p)) && !x.partners.includes(L.link) && !L.partners.includes(x.link))).slice(0, 3).map((x) => x.link);
+  // (nor makes a dictionary word with two of the three)
+  const also = (x: Link) => lang === "en" && words.filter((w) => LINK_ALSO[x.link]?.split(" ").includes(w)).length > 1;
+  const wrong = r.shuffle(LINK_BANK[lang].filter((x) => x !== L && !also(x) && !words.includes(x.link) && !x.partners.some((p) => L.partners.includes(p)) && !x.partners.includes(L.link) && !L.partners.includes(x.link))).slice(0, 3).map((x) => x.link);
   return { ans: L.link, wrong, display: { words }, why: say(lang, `“${L.link}” goes with all three: ${words.join(", ")}. None of the other options does.`, `“${L.link}” va con las tres: ${words.join(", ")}. Ninguna de las otras opciones va con todas.`) };
 }
 
@@ -51,7 +54,8 @@ export function synItem(r: Rng, lang: Lang, i: number): Mc {
   const word = swap ? g.s : g.w, twin = swap ? g.w : g.s, ans = kind === "same" ? twin : g.o, trap = kind === "same" ? g.o : twin;
   const pos = (f: string) => (/^[vn]-/.test(f) ? f[0] : "a");
   const out = r.shuffle(B.filter((x) => x.f !== g.f && pos(x.f) === pos(g.f) && ![x.w, x.s, x.o].some((y) => [g.w, g.s, g.o].includes(y))));
-  const wrong = [trap, r.pick([out[0].w, out[0].o]), r.pick([out[1].w, out[1].o])];
+  const w1 = r.pick([out[0].w, out[0].o]), two = out.slice(1).find((x) => x.w !== w1 && x.s !== w1 && x.o !== w1)!; // a word can sit in two rows
+  const wrong = [trap, w1, r.pick([two.w, two.o])];
   const why = kind === "same"
     ? say(lang, `“${ans}” means the same as “${word}”. “${trap}” is the opposite, and the other two are about something else.`, `“${ans}” significa lo mismo que “${word}”. “${trap}” es lo contrario, y las otras dos hablan de otra cosa.`)
     : say(lang, `“${ans}” means the opposite of “${word}”. “${trap}” means the same, and the other two are about something else.`, `“${ans}” significa lo contrario de “${word}”. “${trap}” significa lo mismo, y las otras dos hablan de otra cosa.`);

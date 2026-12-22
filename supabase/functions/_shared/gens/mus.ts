@@ -43,13 +43,15 @@ defGen({
     // running straight up to the top of the scale), leaving both plays identical and no
     // correct option. Here the melody is rebuilt instead; every item the prototype makes
     // correctly is unchanged, draw for draw.
-    for (let attempt = 0; attempt < 20; attempt++) {
+    for (let attempt = 0; attempt < 60; attempt++) {
       base = r.int(57, 64);
       idx = [r.int(2, 6)];
       while (idx.length < n) { let x = idx[idx.length - 1] + r.pick([-2, -1, 1, 2, 3, -3]); x = clamp(x, 0, scale.length - 1); if (x !== idx[idx.length - 1]) idx.push(x); }
       let found = false;
-      for (let tr = 0; tr < 50; tr++) {
-        q = r.int(0, n - 1); // the first note too (2026-12-22): it was never the answer
+      // the place is drawn once per melody (2026-12-22): redrawn on every try, the end notes, which
+      // have one neighbour, were the answer too often. The first note too: it was never the answer.
+      q = r.int(0, n - 1);
+      for (let tr = 0; tr < 12; tr++) {
         const step = d <= 4 ? r.pick([2, 3, -2, -3]) : d <= 7 ? r.pick([1, 2, -1, -2]) : r.pick([1, -1]);
         idx2 = idx.slice();
         idx2[q] = clamp(idx[q] + step, 0, scale.length - 1);
