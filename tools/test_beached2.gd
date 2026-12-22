@@ -63,6 +63,7 @@ func _init() -> void:
 	test_m11_intro()
 	test_m12_discovery()
 	test_guided_opening()
+	test_coast_spots()
 	test_everything_obtainable()
 	test_blunt_knife()
 	test_garden()
@@ -382,11 +383,23 @@ func test_tutorial() -> void:
 	act("gather", "stones")
 	act("craft", "crafting_stump")      # the shelter is made on the stump (2026-12-16)
 	act("craft", "frond_shelter")
-	ok(e.quest == "S01", "T09 done: the basket quest is next")
+	ok(e.quest == "T14", "T09 done: the rain catcher quest is next (%s)" % e.quest)
+	# 2026-12-22: water first (rain catcher), then the basket, then the fish trap
+	if e.debris.get("barrel", false):
+		act("haul", "barrel")
+	else:
+		e.add("barrel", 1 - mini(e.count("barrel"), 1))
+	e.add("frond", 4)
+	act("craft", "rain_catcher")
+	ok(e.quest == "S01" and e.count("coconut") >= 2, "T14 done: the rain catcher stands, 2 coconuts reward (%s)" % e.quest)
 	e.add("frond", 6)
 	e.add("rope", 1)
 	act("craft", "palm_basket")
-	ok(e.quest == "T10" and e.count("rope") >= 2, "S01 done: the basket is made, 2 rope reward (%s)" % e.quest)
+	ok(e.quest == "T15" and e.count("rope") >= 2, "S01 done: the basket is made, 2 rope reward (%s)" % e.quest)
+	e.add("stick", 8)
+	e.add("rope", 3)
+	act("craft", "fish_trap")
+	ok(e.quest == "T10", "T15 done: the fish trap is set (%s)" % e.quest)
 	# next morning: the sea brings a bottle
 	e.advance(at(2026, 6, 22, 9), false)
 	_fill()
@@ -397,7 +410,18 @@ func test_tutorial() -> void:
 	act("nap")
 	ok(e.quest == "T12", "T11 done")
 	act("tally")
-	ok(e.quest == "T13" and e.quests_done.size() == 13, "T12 done: the story goes on with T13 (%d)" % e.quests_done.size())
+	# ok(e.quest == "T13" and e.quests_done.size() == 13, "T12 done: the story goes on with T13 (%d)" % e.quests_done.size())
+	ok(e.quest == "T13" and e.quests_done.size() == 15, "T12 done: the story goes on with T13 (%s, %d)" % [e.quest, e.quests_done.size()])
+	# a save from the old order (basket ... hot meal, then rain catcher / fish trap) loses no quest
+	var old = Engine_.new()
+	var od: Dictionary = JSON.parse_string(JSON.stringify(e.to_dict()))
+	od["quests_done"] = ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "S01", "T10", "T11", "T12", "T13", "T16", "T17", "T18", "T19", "T20"]
+	od["quest"] = ""
+	od["stats"].erase("ev:structure_built:rain_catcher")
+	ok(old.from_dict(od), "old-order save loads")
+	ok(old.quest == "T14", "old-order save: the skipped rain catcher quest comes back (%s)" % old.quest)
+	old._emit("structure_built", {"id": "rain_catcher"})
+	ok(old.quest == "" and "T15" in old.quests_done, "old-order save: the fish trap it has counts, the story ends (%s)" % old.quest)
 	ok("tally_marks" in e.decor, "tally decor")
 	ok(e.enqueue("tally") != "", "one tally per day")
 
@@ -418,6 +442,23 @@ func act(kind: String, target: String = "") -> void:
 		_fill()
 
 # ---------------------------------------------------------------- save
+
+## The coastline got bays and headlands on 2026-12-22 (World.coast): every place she works at must still
+## be ground she can stand on, and everything built or lying on the beach must be above the waterline.
+func test_coast_spots() -> void:
+	var W = load("res://scripts/games/beached2/beached2_world.gd")
+	var wet := ["fish_trap", "raft_section", "submarine"]
+	for group in [D.DEBRIS, D.SPOTS, D.CAMP]:
+		for id in group:
+			var e: Dictionary = group[id]
+			ok(W.n_of(e.stand) <= W.WADE, "%s: she can reach its stand spot (%.3f)" % [id, W.n_of(e.stand)])
+			if not id in wet and group != D.DEBRIS and id != "seaweed":
+				ok(W.n_of(e.pos) < 1.0, "%s sits above the waterline (%.3f)" % [id, W.n_of(e.pos)])
+	for id in D.PALMS:
+		ok(W.n_of(D.PALMS[id].pos) < 0.97, "palm %s grows on land (%.3f)" % [id, W.n_of(D.PALMS[id].pos)])
+		ok(W.n_of(D.PALM_STAND[id]) < 1.0, "palm %s: dry ground to stand on" % id)
+	ok(W.n_of(D.SHALLOWS.stand) <= W.WADE and W.n_of(D.SHALLOWS.pos) > 1.0, "the fishing spot is at the water's edge (%.3f, %.3f)" % [W.n_of(D.SHALLOWS.stand), W.n_of(D.SHALLOWS.pos)])
+	ok(W.n_of(D.SHORE.stand) <= W.WADE, "the shore pile can be reached")
 
 func test_save() -> void:
 	var e = fresh(at(2026, 6, 21, 9))
@@ -1282,7 +1323,7 @@ func test_guided_opening() -> void:
 	ok(str(e.tut_step().id) == "sleep_storm" and e.weather == "storm", "shelter up: the storm hits (%s)" % e.weather)
 	near(e.sleep_hours_for("frond_shelter"), 6.0, 1e-6, "the shelter: six hours")
 	act("sleep", "frond_shelter")
-	ok(e.tut == -1 and e.quest == "S01", "opening over: the basket quest is next (%s)" % e.quest)
+	ok(e.tut == -1 and e.quest == "T14", "opening over: the rain catcher quest is next (%s)" % e.quest)
 	for id in D.OPENING_COVERS:
 		ok(id in e.quests_done, "covered quest %s counted" % id)
 	ok(e.craft_block("coconut_bowl") != "Not known yet.", "the coconut bowl recipe was handed out")
@@ -1291,7 +1332,7 @@ func test_guided_opening() -> void:
 	ok(e.weather != "storm" or e.weather_at(e.t) == "storm", "the story storm passes")
 	var d: Dictionary = e.to_dict()
 	var e2 = Engine_.new()
-	ok(e2.from_dict(d) and e2.tut == -1 and e2.quest == "S01", "round trip")
+	ok(e2.from_dict(d) and e2.tut == -1 and e2.quest == "T14", "round trip")
 	# a save in the middle of the opening keeps its place
 	var e3 = Engine_.new()
 	e3.reset(at(2026, 6, 21, 6, 30), 0, "south", 7)
@@ -1565,11 +1606,15 @@ func test_story_chapter_two() -> void:
 	e.stats["ev:structure_built:rain_catcher"] = 1
 	var e2 = Engine_.new()
 	e2.from_dict(JSON.parse_string(JSON.stringify(e.to_dict())))
-	ok(e2.quest == "T15" and "T13" in e2.quests_done and "T14" in e2.quests_done, "old save: the story resumes, what was already done counts (now %s)" % e2.quest)
+	# ok(e2.quest == "T15" and "T13" in e2.quests_done and "T14" in e2.quests_done, "old save: the story resumes, what was already done counts (now %s)" % e2.quest)
+	# 2026-12-22 order: the rain catcher it has counts, the basket (never asked of this save) is next, then the trap
+	ok(e2.quest == "S01" and "T14" in e2.quests_done, "old save: the story resumes, what was already done counts (now %s)" % e2.quest)
+	e2._emit("crafted", {"id": "palm_basket"})
+	ok(e2.quest == "T15" and "S01" in e2.quests_done, "old save: the basket, then the fish trap (now %s)" % e2.quest)
 	# play the rest
 	e2.bars.energy = 100.0
 	e2._emit("structure_built", {"id": "fish_trap"})
-	ok(e2.quest == "T16" and e2.count("bait") == 3, "T15 pays bait")
+	ok(e2.quest == "T16" and "T13" in e2.quests_done and e2.count("bait") == 3, "T15 pays bait (%s)" % e2.quest)
 	e2._emit("crafted", {"id": "shovel"})
 	ok(e2.quest == "T17" and e2.count("seeds") == 2, "T16 pays the first seeds")
 	e2.structures["garden_plot"] = {"built": e2.t}
@@ -1585,11 +1630,11 @@ func test_story_chapter_two() -> void:
 	e2.advance(e2.t + 60.0, true)
 	ok(e2.quest == "T20", "T19 harvested (%s)" % e2.quest)
 	e2._emit("structure_built", {"id": "sundial"})
-	ok(e2.quest == "" and e2.quests_done.size() == 20 and "hour_stones" in e2.decor, "T20: the story is done")
+	ok(e2.quest == "" and e2.quests_done.size() == 21 and "hour_stones" in e2.decor, "T20: the story is done (%d)" % e2.quests_done.size())
 	# a finished save stays finished
 	var e3 = Engine_.new()
 	e3.from_dict(JSON.parse_string(JSON.stringify(e2.to_dict())))
-	ok(e3.quest == "" and e3.quests_done.size() == 20, "a finished story is not restarted")
+	ok(e3.quest == "" and e3.quests_done.size() == 21, "a finished story is not restarted")
 
 func test_new_quests_data() -> void:
 	var ids := {}

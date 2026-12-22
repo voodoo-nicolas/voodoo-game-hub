@@ -1905,12 +1905,57 @@ def lock_is_free() -> bool:
 _cache_ready = False
 
 
+# ---- files a game needs that are kept out of git (owner 2026-12-22: "the 3d model i supplied sometimes
+# doesnt appear, and i get a cartoonish, big headed model")
+## Beached 2's castaway plays Mixamo clips that Adobe lets a game ship but not publish as files, so
+## games/beached2/models/mix/mixamo.res is in .gitignore. A checkout without it built a PC app or a pack with
+## the cartoon stand-in. One copy now lives beside the shared import cache (<code>/.godot-shared/private/...);
+## every Godot run brings it into the checkout (the newer file wins, so a rebake reaches the store), and a
+## build that would ship the game without it stops.
+PRIVATE_FILES = {"beached2": ["games/beached2/models/mix/mixamo.res"]}
+
+
+def private_store() -> Path:
+    return shared_cache_dir().parent / "private"
+
+
+def sync_private() -> list[str]:
+    """Copies each private file between this checkout and the store (newer wins). Returns the game ids
+    that still lack a file."""
+    lacking = []
+    for gid, rels in PRIVATE_FILES.items():
+        for rel in rels:
+            here, kept = ROOT / rel, private_store() / rel
+            try:
+                if here.is_file() and (not kept.is_file() or here.stat().st_mtime > kept.stat().st_mtime + 1):
+                    kept.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(here, kept)
+                elif kept.is_file() and here.parent.is_dir() and (not here.is_file() or kept.stat().st_mtime > here.stat().st_mtime + 1):
+                    shutil.copy2(kept, here)
+            except OSError as e:
+                print(f"  warning: could not copy {rel}: {e}")
+            if not here.is_file() and gid not in lacking:
+                lacking.append(gid)
+    return lacking
+
+
+def require_private(ids=None) -> None:
+    """Pack, PC and web builds: stop when a game they carry lacks its private file."""
+    lacking = [g for g in sync_private() if ids is None or g in ids]
+    if lacking:
+        files = ", ".join(r for g in lacking for r in PRIVATE_FILES[g])
+        raise ToolError(f"{', '.join(lacking)}: missing {files} (kept out of git) and no copy in {private_store()} -- "
+                        "copy it from a checkout that has it, or rebuild it (docs/claude/beached2.md); "
+                        "without it the game ships its stand-in model")
+
+
 def ensure_cache() -> None:
     global _cache_ready
     if _cache_ready or FRESH_CACHE:
         return
     _cache_ready = True
     link_shared_cache()
+    sync_private()
 
 
 def cmd_cache(args) -> None:
@@ -2031,6 +2076,7 @@ def cmd_export(args) -> None:
     if not ids:
         raise ToolError("name the games to export, or pass --all")
     names = pack_preset_names()
+    require_private(ids)
     PACKS_OUT.mkdir(parents=True, exist_ok=True)
     for gid in ids:
         if gid not in names:
@@ -2139,6 +2185,7 @@ def cmd_pc(_args) -> None:
     runs the current source -- including changes not yet published -- and
     downloads a game's pack once a newer one is published (Catalog._pc_overlay)."""
     require_full_pictures()
+    require_private()
     PC_DIR.mkdir(parents=True, exist_ok=True)
     exe = PC_DIR / "Voodoo.exe"
     code, log = run_godot("--export-debug", PC_PRESET, str(exe), timeout=900)
@@ -2476,6 +2523,7 @@ def cmd_web(args) -> None:
             raise ToolError("not in the web fonts, would show as boxes on iPhones -- rerun web-fonts "
                             "(or --allow-missing if Godot's default font has them): " + listed)
         print("  warning: not in the web fonts, may show as boxes -- rerun web-fonts: " + listed)
+    require_private()
     if WEB_OUT.exists():
         shutil.rmtree(WEB_OUT)
     WEB_OUT.mkdir(parents=True)

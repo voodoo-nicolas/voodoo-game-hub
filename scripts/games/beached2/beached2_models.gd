@@ -84,8 +84,11 @@ const SPOTS := {
 		["knat/plant_flatShort", 0, 0, 0.5, 40, 0.35, 0.0, "b8935a"]],
 	"shells": [["#shell", -0.4, 0.05, 0, 0, 0.22], ["#shell", 0.2, 0.05, 0.25, 70, 0.18], ["#shell", 0.5, 0.05, -0.2, 140, 0.2],
 		["#shell", -0.1, 0.05, -0.35, 200, 0.16], ["#shell", -0.6, 0.05, 0.4, 20, 0.15]],
-	"bamboo": [["knat/crops_bambooStageB", 0, 0, 0, 0, 2.8], ["knat/crops_bambooStageB", 0.7, 0, 0.3, 70, 2.4], ["knat/crops_bambooStageA", -0.6, 0, 0.3, 30, 1.6],
-		["knat/crops_bambooStageB", -0.2, 0, -0.6, 140, 3.1]],
+	# "bamboo": [["knat/crops_bambooStageB", 0, 0, 0, 0, 2.8], ["knat/crops_bambooStageB", 0.7, 0, 0.3, 70, 2.4], ["knat/crops_bambooStageA", -0.6, 0, 0.3, 30, 1.6],
+	# 	["knat/crops_bambooStageB", -0.2, 0, -0.6, 140, 3.1]],
+	# 2026-12-22: thin canes with leaves, made in code (Land.bamboo); the kit's bamboo was four fat green posts
+	"bamboo": [["#bamboo", 0, 0, 0, 0, 4.2], ["#bamboo", 0.55, 0, 0.25, 70, 3.6], ["#bamboo", -0.5, 0, 0.3, 200, 3.0],
+		["#bamboo", -0.15, 0, -0.5, 140, 4.6], ["#bamboo", 0.3, 0, -0.35, 300, 3.9]],
 	"seaweed": [["knat/grass_leafsLarge", 0, 0, 0, 0, 0.4, 0.0, "2f7d5c"], ["knat/grass_leafsLarge", 0.5, 0, 0.3, 60, 0.35, 0.0, "2f7d5c"],
 		["knat/grass_leafs", -0.5, 0, 0.2, 120, 0.3, 0.0, "3a8f6a"]],
 }

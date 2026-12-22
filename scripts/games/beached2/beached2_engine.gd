@@ -2327,7 +2327,8 @@ func _opening_done() -> void:
 		if rec != "" and not rec in unlocked:
 			unlocked.append(rec)
 	flags["intro_all"] = true
-	quest = "S01"
+	# quest = "S01"
+	quest = "T14"      # water first (owner 2026-12-22: "what would be expected for a person stranded")
 	log_entry("A roof, a fire, a hammock and a full belly. I might just survive this.")
 	_complete_if_met()
 
@@ -2423,10 +2424,26 @@ func _complete(q: Dictionary, ev: String, data: Dictionary) -> void:
 		decor.append(dec)
 	if q.has("journal_en"):
 		log_entry(str(q.journal_en))
-	var nxt: Array = q.get("next", [])
-	quest = str(nxt[0]) if not nxt.is_empty() else ""
+	# var nxt: Array = q.get("next", [])
+	# quest = str(nxt[0]) if not nxt.is_empty() else ""
+	quest = _next_quest(q)
 	events.append({"type": "quest", "id": q.id, "next": quest})
 	_complete_if_met()
+
+## The quest after `q`: the first one along the chain (T01, then each quest's `next`) that is not done yet.
+## The chain was put in a castaway's order on 2026-12-22 (water first: rain catcher, then the basket, then the
+## fish trap; each reward feeds the next), so a save from the old order may have done later quests and not
+## earlier ones: it picks up the earliest one it still owes and loses none.
+func _next_quest(_q: Dictionary = {}) -> String:
+	var id := "T01"
+	var guard := 0
+	while id != "" and guard < 80:
+		guard += 1
+		if not id in quests_done:
+			return id
+		var nxt: Array = D.quest(id).get("next", [])
+		id = str(nxt[0]) if not nxt.is_empty() else ""
+	return ""
 
 ## A quest whose goal was already reached (the campfire in the opening, a fish trap built before the
 ## quest asked for one) completes at once.
@@ -2551,11 +2568,13 @@ func from_dict(d: Dictionary) -> bool:
 	rng.state = int(str(d.get("rng_state", "0")))
 	# a save that finished the story before it grew (T13+ added 2026-11-09) picks it up where it now goes on
 	if quest == "" and not quests_done.is_empty():
-		var last := D.quest(str(quests_done[-1]))
-		var nxt: Array = last.get("next", [])
-		if not nxt.is_empty() and not str(nxt[0]) in quests_done:
-			quest = str(nxt[0])
-			_complete_if_met()
+		# var last := D.quest(str(quests_done[-1]))
+		# var nxt: Array = last.get("next", [])
+		# if not nxt.is_empty() and not str(nxt[0]) in quests_done:
+		# 	quest = str(nxt[0])
+		# 	_complete_if_met()
+		quest = _next_quest(D.quest(str(quests_done[-1])))
+		_complete_if_met()
 	return true
 
 ## A typed name made safe: trimmed, control characters dropped, 16 characters at most.
