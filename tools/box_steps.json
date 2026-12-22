@@ -33,5 +33,6 @@
   "boxes:result",
   "shot:result"
  ],
-  "voodoo_iq": ["press:Skip", "wait:30", "boxes:home", "shot:home", "press:Records", "wait:20", "boxes:records", "shot:records", "press:Achievements", "wait:20", "boxes:achievements", "shot:achievements", "press:Stats", "wait:20", "boxes:stats", "shot:stats", "press:Home", "wait:10", "press:Options", "wait:20", "boxes:options", "shot:options", "press:Profile", "wait:20", "boxes:profile", "shot:profile", "back", "press:Options", "wait:20", "press:intelligence", "wait:20", "boxes:info", "shot:info"]
+  "voodoo_iq": ["press:Skip", "wait:30", "boxes:home", "shot:home", "press:Records", "wait:20", "boxes:records", "shot:records", "press:Achievements", "wait:20", "boxes:achievements", "shot:achievements", "press:Stats", "wait:20", "boxes:stats", "shot:stats", "press:Home", "wait:10", "press:Options", "wait:20", "boxes:options", "shot:options", "press:Profile", "wait:20", "boxes:profile", "shot:profile", "back", "press:Options", "wait:20", "press:intelligence", "wait:20", "boxes:info", "shot:info"],
+  "archery": ["press:MODES", "wait:20", "boxes:modes", "shot:modes", "press:VsBot", "wait:20", "boxes:level", "shot:level", "back", "back", "press:Records", "wait:20", "boxes:records", "shot:records", "back", "press:Options", "wait:20", "boxes:options", "shot:options", "back", "call:review_play", "wait:40", "close_info", "boxes:play", "shot:play", "back", "wait:20", "boxes:pause", "shot:pause", "press:RESUME", "wait:10", "call:_game_over", "wait:90", "boxes:result", "shot:result"]
 }
