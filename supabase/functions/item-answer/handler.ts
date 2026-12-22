@@ -36,7 +36,7 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   const now = Date.now();
   if (now > Date.parse(s.deadline)) return { done: true, result: await finishIq(db, s, "time") };
 
-  const pending = must(await db.from("responses").select("seq, gid, served_at, answer_key")
+  const pending = must(await db.from("responses").select("seq, sec, gid, served_at, answer_key")
     .eq("session_id", s.id).is("answered_at", null).order("seq", { ascending: false }).limit(1)) as any[];
   if (!pending.length) throw new HttpError(409, "no_pending_item");
   const p = pending[0];
@@ -46,9 +46,16 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
     throw new HttpError(409, "out_of_order", undefined, { expected: p.seq });
   }
 
-  if (body.skip_sec !== undefined) {
-    const was = s.state.skip ?? [], skip = cleanSkip(s.scope, [...was, body.skip_sec]);
-    if (!skip.includes(String(body.skip_sec))) throw new HttpError(409, "cant_skip");
+  // Packs before v25 (and the older browser build) don't know skip_sec: their "Skip musical / body
+  // questions" sends each question unanswered before its time is up, which used to score as wrong
+  // (Lujan6666, 2026-12-22). An endless test never runs out of time; a timed one only past maxMs.
+  const oldSkip = body.skip_sec === undefined && body.value === null && s.kind === "normal" && ["MUS", "KIN"].includes(p.sec) &&
+    typeof body.client_ms === "number" && (s.dur_s === 0 || body.client_ms < p.answer_key.maxMs) &&
+    cleanSkip(s.scope, [...(s.state.skip ?? []), p.sec]).includes(p.sec);
+  const skipSec = oldSkip ? p.sec : body.skip_sec;
+  if (skipSec !== undefined) {
+    const was = s.state.skip ?? [], skip = cleanSkip(s.scope, [...was, skipSec]);
+    if (!skip.includes(String(skipSec))) throw new HttpError(409, "cant_skip");
     s.state.skip = skip;
     s.state.skips = true;
     const next = nextIqItem(s.scope, s.lang, (await answeredResponses(db, s.id)).filter((r) => !skip.includes(r.sec)), s.state);

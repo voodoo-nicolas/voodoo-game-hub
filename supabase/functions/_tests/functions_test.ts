@@ -598,6 +598,43 @@ Deno.test("skipped sections: at least two stay, one-section tests can't skip the
   assertEquals((await code(call(itemAnswer, db, ME, { session_id: one.session_id, seq: 0, skip_sec: "MUS" })))?.code, "cant_skip");
 });
 
+Deno.test("old packs: a Music / Body question sent unanswered before its time is up = section skipped", async () => {
+  for (const dur of [0, 15]) {
+    const db = new FakeDb();
+    await newPlayer(db);
+    const st = await call(sessionStart, db, ME, { mode: "iq", scope: "ALL", dur, ranked: true, gv: 9 });
+    let item = st.first_item;
+    const gone: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      assert(!gone.includes(item.sec));
+      const row = pending(db, st.session_id, 9000);
+      const skip = item.sec === "MUS" || item.sec === "KIN";
+      if (skip) gone.push(item.sec);
+      item = (await call(itemAnswer, db, ME, { session_id: st.session_id, seq: item.seq, value: skip ? null : rightValue(row.answer_key.key), client_ms: skip ? 0 : 9000 })).next_item;
+    }
+    assertEquals(gone.sort(), ["KIN", "MUS"]);
+    await call(sessionFinish, db, ME, { session_id: st.session_id, reason: "time" });
+    assertEquals(db.tables.section_scores.map((r) => r.sec).sort(), ["EXI", "INT", "LIN", "LOG", "NAT", "SPA"]);
+  }
+});
+
+Deno.test("a question whose time really ran out, or one of another section, still counts as wrong", async () => {
+  const db = new FakeDb();
+  await newPlayer(db);
+  const st = await call(sessionStart, db, ME, { mode: "iq", scope: "ALL", dur: 15, ranked: true, gv: 9 });
+  let item = st.first_item;
+  const secs = new Set<string>();
+  for (let i = 0; i < 16; i++) {
+    secs.add(item.sec);
+    const row = pending(db, st.session_id, 200_000);
+    const own = item.sec === "MUS" || item.sec === "KIN";
+    item = (await call(itemAnswer, db, ME, { session_id: st.session_id, seq: item.seq, value: null, client_ms: own ? row.answer_key.maxMs + 5 : 0 })).next_item;
+  }
+  assert(secs.has("MUS") && secs.has("KIN"));
+  const { result } = await call(sessionFinish, db, ME, { session_id: st.session_id, reason: "time" });
+  assertEquals([result.n, result.secs.MUS.acc, result.secs.KIN.acc], [16, 0, 0]);
+});
+
 Deno.test("a one-section test left midway is skipped, not scored; old packs keep the old rule", async () => {
   for (const [body, rows] of [[{ skip: [] }, 0], [{}, 1]] as const) {
     const db = new FakeDb();
