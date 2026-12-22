@@ -264,7 +264,7 @@ Every type has difficulty 1 to 10, and the test already picked the next question
 - **Read the new questions**, above all the Spanish ones: sayings, clues, presents, feelings, assumptions. The machine proves there is one right answer, not that the wording sounds natural.
 - **On a phone:** the sound questions, Inner clock and The middle arrow (timing limits are a first guess), and whether media volume at zero is detected.
 - The difficulty of the 16 new types is estimated, not measured on players.
-- **Skull mode** is missing: do you want one for this game, or an exemption?
+- (Decided 2026-12-22: the game is exempt from Skull mode.)
 - The hub lists the game under "offline", but it needs the internet. Not changed.
 - One old test fails in the store code (`store_test.ts:65`). It isn't part of this game.
 
