@@ -1,3 +1,10 @@
+# Archery Clash 2D — menu checklist, round 2 (2026-12-22)
+
+Looked at every screen at 405x720, 1280x720, 1540x720 (text 1.0) and 1280x720 (text 1.4), Classic and Skull:
+Landing (new player / geared), map (three regions), Armory, play, between waves, pause, win, lose, Survival.
+Fixed on the way: islands drawn white (picture let go inside `_draw`), pause boxes, title cut in the upright
+window, supplies touching the island. Pictures: `tools/shot_sky_archers.gd` (how: its header); boxes: `hub.py boxes`.
+
 # Archery Clash 2D — menu checklist (2026-12-13, STOCK tier, sideways only)
 
 Sheet: `review/contact_sheet.png` (landscape, text 1.0 and 1.4). Reviewer round 1: 5 of 6 screens passed;
