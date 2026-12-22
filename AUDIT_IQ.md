@@ -1,6 +1,6 @@
 # IQ Test: question audit (2026-12-22)
 
-Game id `voodoo_iq`. The server makes and scores every question; the pack only draws it. The server functions are live since 2026-12-22 (owner's OK). The pack (menus, sounds, leaving a section out, the 16 new types) is not published yet.
+Game id `voodoo_iq`. The server makes and scores every question; the pack only draws it. The server functions are live since 2026-12-22 (owner's OK). The pack (menus, sounds, leaving a section out, the 16 new types) is live as v25 since the same day.
 
 ## Result
 
