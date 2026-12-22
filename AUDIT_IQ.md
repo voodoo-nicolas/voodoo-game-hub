@@ -1,6 +1,6 @@
 # IQ Test: question audit (2026-12-22)
 
-Game id `voodoo_iq`. The server makes and scores every question; the pack only draws it. Nothing here is live until the server functions are deployed and the pack is published.
+Game id `voodoo_iq`. The server makes and scores every question; the pack only draws it. The server functions are live since 2026-12-22 (owner's OK). The pack (menus, sounds, leaving a section out, the 16 new types) is not published yet.
 
 ## Result
 
@@ -268,6 +268,6 @@ Every type has difficulty 1 to 10, and the test already picked the next question
 - The hub lists the game under "offline", but it needs the internet. Not changed.
 - One old test fails in the store code (`store_test.ts:65`). It isn't part of this game.
 
-## When it goes live
+## Going live
 
-Speed Rounds that are open at the moment of the deploy may be scored against different odd-one-out questions, because the server rebuilds them from the seed. Deploy the server first, then publish the pack; older packs keep working and never get the new types.
+Server deployed 2026-12-22: session-start, item-answer, session-finish, blitz-submit, item-report, leaderboard. Each answers, and the deployed code is the same as this branch; no signed-in test was played on the live server. Speed Rounds that were open at that moment may have been scored against different odd-one-out questions, because the server rebuilds them from the seed. Older packs keep working, get the corrected questions at once, and never get the new types.
