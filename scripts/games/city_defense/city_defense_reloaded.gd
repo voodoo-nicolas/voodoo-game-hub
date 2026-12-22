@@ -10,8 +10,8 @@ const RlEngine = preload("res://scripts/games/city_defense/city_defense_reloaded
 const Backdrop = preload("res://scripts/games/city_defense/city_defense_backdrop.gd")
 const HomeKit = preload("res://scripts/games/city_defense/home_kit.gd")
 const SoundLib = preload("res://scripts/games/city_defense/sound_lib.gd")
-const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+const Result = preload("res://scripts/games/city_defense/city_defense_result.gd")
 const PROGRESS_PATH := "user://city_defense_reloaded.json"
 
 const COIN := Color("ffcf3a")
@@ -36,6 +36,8 @@ var engine
 var info = null
 var on_pause: Callable
 var on_home: Callable
+var on_save: Callable      # keep this mission for Resume
+var on_done: Callable      # the mission ended: nothing to resume
 var running := false
 var field: Control
 var coins_label: Label
@@ -46,6 +48,8 @@ var crew_btn: Button
 var go_btn: Button
 var panel: PanelContainer
 var panel_box: VBoxContainer
+var panel_rows: GridContainer   # one column on a phone, two in a wide window
+var panel_scroll: ScrollContainer   # only scrolls when the rows are taller than the window (text size 1.4)
 var panel_slot := -1
 var panel_sig := ""
 var shake_off := Vector2.ZERO
@@ -110,6 +114,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause_pressed)
+	Result.bare_pause(pause_btn)   # §19f: the bare bars, no frame
 	bar.add_child(pause_btn)
 	coins_label = Label.new()
 	coins_label.add_theme_font_size_override("font_size", 34)
@@ -152,8 +157,10 @@ func _build_ui() -> void:
 	flare_btn = _bar_button(row, _on_flare)
 	flare_buy_btn = _bar_button(row, _on_flare_buy)
 	crew_btn = _bar_button(row, _on_crew)
+	for b in [flare_btn, flare_buy_btn, crew_btn]:
+		Result.bare(b, COIN)   # §19f: bare text; Go! is the one boxed action
 	go_btn = _bar_button(row, _on_go)
-	go_btn.add_theme_color_override("font_color", HomeKit.LIME)
+	HomeKit.style_button(go_btn, HomeKit.LIME)
 
 	panel = PanelContainer.new()
 	panel.visible = false
@@ -163,16 +170,16 @@ func _build_ui() -> void:
 	panel_box = VBoxContainer.new()
 	panel_box.add_theme_constant_override("separation", 6)
 	panel.add_child(panel_box)
+	panel_box.minimum_size_changed.connect(func(): _place_panel.call_deferred())
 
-	end_dialog = UI.build_dialog("", [], true)
-	add_child(end_dialog)
+	# The end card is built by _show_end() when a mission ends (was: UI.build_dialog in the middle).
 
 func _bar_button(row: HBoxContainer, action: Callable) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 60)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 19)
-	b.clip_text = true
+	# b.clip_text = true   # cut "¡Ya! (30)" at text size 1.4: each button is now as wide as its text
 	b.pressed.connect(action)
 	row.add_child(b)
 	return b
@@ -193,9 +200,28 @@ func start(m: int) -> void:
 	visible = true
 	running = true
 	result_done = false
-	end_dialog.visible = false
+	_close_end()
 	panel.visible = false
 	engine.reset(m, field.size if field.size.x > 0 else Vector2(704, 1000))
+	if info and info.has_method("level_start"):
+		info.level_start(engine.mission + 1)
+	_begin()
+
+## Back into a mission left earlier (engine.snapshot()), at the start of its build break.
+func resume(d: Dictionary) -> bool:
+	if not engine.restore(d, field.size if field.size.x > 0 else Vector2(704, 1000)):
+		return false
+	visible = true
+	running = true
+	result_done = false
+	_close_end()
+	panel.visible = false
+	if info and info.has_method("level_start"):
+		info.level_start(engine.mission + 1)
+	_begin()
+	return true
+
+func _begin() -> void:
 	_bake()
 	var md: Dictionary = RlEngine.MISSIONS[engine.mission]
 	_show_banner(tr("Mission %d") % (engine.mission + 1) + "\n" + tr(md.name), 3.0)
@@ -255,7 +281,7 @@ func _update_hud() -> void:
 # ---------- input ----------
 
 func _on_field_input(event: InputEvent) -> void:
-	if not running or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if not running or result_done or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	var pos: Vector2 = event.position
 	var pad: int = engine.slot_at(pos)
@@ -303,11 +329,24 @@ func _open_panel(i: int) -> void:
 	panel_slot = i
 	_fill_panel()
 	panel.visible = true
+	_place_panel()
+
+## Beside its pad, as tall as its rows and never past the bottom of the window.
+func _place_panel() -> void:
+	if not panel.visible or panel_slot < 0 or panel_rows == null:
+		return
+	var i := panel_slot
+	var need: float = panel_rows.get_combined_minimum_size().y
+	var used := 80.0 + 8.0 + 24.0   # above the panel, below it, its own margins
+	for c in panel_box.get_children():
+		if c != panel_scroll and not c.is_queued_for_deletion():
+			used += c.get_combined_minimum_size().y + 6.0
+	panel_scroll.custom_minimum_size.y = minf(need, maxf(120.0, size.y - used))
 	panel.reset_size()
 	var x: float = field.global_position.x - global_position.x + float(engine.slots[i].x) - panel.size.x / 2.0
 	x = clampf(x, 8.0, size.x - panel.size.x - 8.0)
 	var y: float = field.global_position.y - global_position.y + engine.base_y(engine.slots[i]) - 90.0 - panel.size.y
-	panel.position = Vector2(x, maxf(80.0, y))
+	panel.position = Vector2(x, clampf(y, 80.0, maxf(80.0, size.y - panel.size.y - 8.0)))
 
 func _fill_panel() -> void:
 	for c in panel_box.get_children():
@@ -317,7 +356,24 @@ func _fill_panel() -> void:
 	var head := Label.new()
 	head.add_theme_font_size_override("font_size", 22)
 	head.add_theme_color_override("font_color", COIN)
-	panel_box.add_child(head)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var top := HBoxContainer.new()   # the title and ✕, always in view
+	top.add_child(head)
+	var shut := Button.new()
+	shut.text = "✕"
+	shut.custom_minimum_size = Vector2(64, 60)
+	shut.add_theme_font_size_override("font_size", 26)
+	shut.pressed.connect(_close_panel)
+	Result.bare(shut, COIN)
+	top.add_child(shut)
+	panel_box.add_child(top)
+	panel_scroll = ScrollContainer.new()
+	panel_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel_rows = GridContainer.new()
+	panel_rows.columns = 2 if s.kind == "" and size.x > size.y else 1
+	panel_rows.add_theme_constant_override("h_separation", 16)
+	panel_rows.add_theme_constant_override("v_separation", 6)
+	panel_scroll.add_child(panel_rows)
 	if s.kind == "":
 		head.text = tr("Build pad %d") % (i + 1)
 		if s.get("fort", false):
@@ -325,6 +381,8 @@ func _fill_panel() -> void:
 			var fl := HomeKit.label(tr("Up on a roof: holds a fortified tower, and anything built here is armoured (+2 HP)."), 15, Color(1, 1, 1, 0.65), true)
 			fl.custom_minimum_size = Vector2(270, 0)
 			panel_box.add_child(fl)
+	panel_box.add_child(panel_scroll)
+	if s.kind == "":
 		for k in RlEngine.KINDS:
 			if engine.allowed(i, k):
 				var c: int = engine.build_cost(k)
@@ -338,9 +396,9 @@ func _fill_panel() -> void:
 			var l := Label.new()
 			l.text = tr("Fully upgraded")
 			l.add_theme_font_size_override("font_size", 18)
-			panel_box.add_child(l)
+			panel_rows.add_child(l)
 		_panel_button("♻ " + tr("Sell") + "  ·  +%d 🪙" % engine.sell_value(i), tr("Frees the pad for something else."), engine.can_play(), _on_sell)
-	_panel_button("✕ " + tr("Close"), "", true, _close_panel)
+	# _panel_button("✕ " + tr("Close"), "", true, _close_panel)   # now the ✕ next to the title
 
 func _upgrade_how(kind: String) -> String:
 	match kind:
@@ -373,7 +431,11 @@ func _panel_button(text: String, sub: String, enabled: bool, action: Callable) -
 	b.custom_minimum_size = Vector2(0, 54)
 	b.add_theme_font_size_override("font_size", 19)
 	b.pressed.connect(action)
-	panel_box.add_child(b)
+	Result.bare(b, COIN, HORIZONTAL_ALIGNMENT_LEFT)   # §19f: the panel is the one box, its rows are text
+	var cell := VBoxContainer.new()
+	cell.add_theme_constant_override("separation", 0)
+	panel_rows.add_child(cell)
+	cell.add_child(b)
 	if sub != "":
 		var l := Label.new()
 		l.text = sub
@@ -381,7 +443,7 @@ func _panel_button(text: String, sub: String, enabled: bool, action: Callable) -
 		l.custom_minimum_size = Vector2(270, 0)
 		l.add_theme_font_size_override("font_size", 15)
 		l.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
-		panel_box.add_child(l)
+		cell.add_child(l)
 
 func _on_build(kind: String) -> void:
 	if engine.build(panel_slot, kind):
@@ -410,6 +472,7 @@ func _process(delta: float) -> void:
 	if not running:
 		return
 	delta = minf(delta, 0.05)
+	engine.hold = panel.visible
 	anim += delta
 	shake = maxf(0.0, shake - delta * 2.5)
 	if banner_t > 0.0:
@@ -451,10 +514,12 @@ func _process(delta: float) -> void:
 				_show_banner(tr("A defence was destroyed!"), 1.6)
 			"wave":
 				_show_banner(tr("Wave %d") % e[1], 1.8)
+				if on_save.is_valid():
+					on_save.call()
 			"wave_clear":
 				_sfx("powerup")
 				var nxt := tr("Boss next") if e[1] >= engine.waves() else tr("Build!")
-				_show_banner(tr("Wave %d cleared!") % e[1] + "\n" + tr("Bonus +%d") % e[2] + "\n" + nxt, 3.0)
+				_show_banner(tr("Wave %d cleared!") % e[1] + "\n" + tr("Bonus +%d") % e[2] + "\n" + nxt, 4.5)
 			"boss":
 				_sfx("notify")
 				_show_banner("⚠ " + tr(BOSS_NAMES[RlEngine.MISSIONS[engine.mission].boss]) + " ⚠", 3.0)
@@ -476,7 +541,12 @@ func _mission_won(bonus: int) -> void:
 	if result_done:
 		return
 	result_done = true
-	_sfx("record")
+	if on_done.is_valid():
+		on_done.call()
+	if info and info.has_method("celebrate"):
+		info.celebrate("You win!")   # its own sound; the big show only after many failed tries (§6b.4)
+	else:
+		_sfx("record")
 	var m: int = engine.mission
 	var p := progress()
 	var best_new := false
@@ -492,6 +562,9 @@ func _mission_won(bonus: int) -> void:
 		info.add("Missions cleared (Reloaded)")
 		info.high("Best mission (Reloaded)", m + 1)
 		info.high("Best Reloaded score", engine.earned)
+	_win_card(m, bonus, best_new)
+
+func _win_card(m: int, bonus: int, best_new: bool) -> void:
 	var msg := tr("City bonus +%d") % bonus + "\n" + tr("Coins won: %d") % engine.earned
 	if best_new:
 		msg += "\n" + tr("New best!")
@@ -510,9 +583,16 @@ func _mission_lost() -> void:
 	if result_done:
 		return
 	result_done = true
+	if on_done.is_valid():
+		on_done.call()
 	_sfx("lose")
+	if info and info.has_method("fail"):
+		info.fail()
 	if info:
 		info.add("Missions lost (Reloaded)")
+	_lose_card()
+
+func _lose_card() -> void:
 	var msg := tr("The city has fallen.") + "\n" + tr("Coins won: %d") % engine.earned
 	_show_end(tr("Mission failed"), msg, [
 		{"text": "↻ " + tr("Retry mission"), "action": start.bind(engine.mission)},
@@ -520,11 +600,15 @@ func _mission_lost() -> void:
 	])
 
 func _show_end(title: String, msg: String, buttons: Array) -> void:
-	end_dialog.queue_free()
-	end_dialog = UI.build_dialog(title, buttons, true)
+	_close_end()
+	panel.visible = false
+	end_dialog = Result.new(title, msg, buttons)   # docked bottom-right, one boxed action (§6b.6, §19f)
 	add_child(end_dialog)
-	end_dialog.get_meta("message_label").text = msg
-	end_dialog.visible = true
+
+func _close_end() -> void:
+	if end_dialog != null and is_instance_valid(end_dialog):
+		end_dialog.queue_free()
+	end_dialog = null
 
 func _go_home() -> void:
 	if on_home.is_valid():
@@ -589,6 +673,8 @@ func _draw_field() -> void:
 			HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.3 + i * 46), lines[i], 38 if i == 0 else 26, HomeKit.GOLD)
 
 func _draw_rain(s: Vector2) -> void:
+	if s.x <= 0.0 or s.y <= 0.0:
+		return   # first frame, before the layout
 	var pts := PackedVector2Array()
 	for d in rain:
 		var y := fmod(d.y * s.y + anim * 520.0, s.y)
