@@ -541,6 +541,88 @@ func _tick_season(e, delta: float) -> void:
 func sense_amount() -> float:
 	return _sense
 
+## Puffs where something hit or landed (look pass 2026-12-22; the world's burst() comes here). A small ring of
+## one-shot emitters, used in turn. CPU particles like everything else in this file, so the web build has them too.
+## kind: "hit" (fur and dust thrown along dir), "heavy" (the same, bigger), "land" (dust low and outward from under
+## the paws), "dodge" (a light swirl). On snow the dust is snow.
+const BURST_N := 5
+var _bursts: Array = []
+var _burst_i := 0
+func burst(kind: String, p: Vector2, dir: Vector2 = Vector2.ZERO) -> void:
+	if world == null or game == null or game.engine.terrain == null:
+		return
+	if _bursts.is_empty():
+		for i in BURST_N:
+			var cp := CPUParticles3D.new()
+			cp.local_coords = false
+			cp.one_shot = true
+			cp.emitting = false
+			cp.explosiveness = 0.95
+			cp.lifetime = 0.7
+			cp.damping_min = 2.0
+			cp.damping_max = 3.5
+			var grow := Curve.new()
+			grow.add_point(Vector2(0, 0.45))
+			grow.add_point(Vector2(1, 1.9))
+			cp.scale_amount_curve = grow
+			var ramp := Gradient.new()
+			ramp.set_color(0, Color(1, 1, 1, 0.0))
+			ramp.set_color(1, Color(1, 1, 1, 0.0))
+			ramp.add_point(0.1, Color(1, 1, 1, 0.85))
+			ramp.add_point(0.5, Color(1, 1, 1, 0.4))
+			cp.color_ramp = ramp
+			var qm := QuadMesh.new()
+			qm.size = Vector2(0.4, 0.4)
+			var pm := StandardMaterial3D.new()
+			pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			pm.vertex_color_use_as_albedo = true
+			pm.albedo_texture = soft_texture()
+			qm.material = pm
+			cp.mesh = qm
+			cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(cp)
+			_bursts.append(cp)
+	var cp2: CPUParticles3D = _bursts[_burst_i]
+	_burst_i = (_burst_i + 1) % BURST_N
+	var t = game.engine.terrain
+	var snow: bool = float(t.snow_at(p)) > 0.5 or bool(t.snowy)
+	var wet: bool = not bool(t.frozen) and float(t.water_at(p)) > 0.06
+	var dust := Color(0.93, 0.95, 0.98) if snow else (Color(0.78, 0.86, 0.92) if wet else Color(0.62, 0.54, 0.42))
+	if world.has_method("is_dark") and world.is_dark():
+		dust = dust * Color(0.45, 0.5, 0.62)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	if d3.length() > 0.001:
+		d3 = d3.normalized()
+	var big: float = 1.0
+	match kind:
+		"heavy":
+			big = 1.6
+			cp2.amount = 22
+		"land":
+			cp2.amount = 12
+		"dodge":
+			big = 0.8
+			cp2.amount = 7
+		_:
+			cp2.amount = 12
+	var low: bool = kind == "land" or kind == "dodge"
+	cp2.global_position = world.to3(p, 0.12 if low else 0.75)
+	cp2.direction = Vector3(0, 1, 0) if (low or d3 == Vector3.ZERO) else (d3 + Vector3(0, 0.45, 0)).normalized()
+	cp2.spread = 80.0 if low else 32.0
+	cp2.flatness = 0.85 if low else 0.0
+	cp2.initial_velocity_min = (1.2 if low else 2.2) * big
+	cp2.initial_velocity_max = (2.6 if low else 4.6) * big
+	cp2.gravity = Vector3(0, 0.5 if low else -2.2, 0)
+	cp2.scale_amount_min = 0.6 * big
+	cp2.scale_amount_max = 1.3 * big
+	cp2.lifetime = 0.55 if kind == "dodge" else (0.9 if kind == "heavy" else 0.7)
+	# A hit throws pale fur with the dust; the rest is the ground's own colour.
+	cp2.color = dust.lerp(Color(0.8, 0.78, 0.72), 0.45) if not low else dust
+	cp2.restart()
+	cp2.emitting = true
+
 ## Mist cards: re-laid only when the camera crosses into another cell.
 func _tick_mist(cam: Camera3D) -> void:
 	if _mist == null:

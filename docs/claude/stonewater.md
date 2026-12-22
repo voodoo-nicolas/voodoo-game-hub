@@ -444,3 +444,13 @@ colour in the warm lands, snow in the cold ones; one fixed season.
 - Tools: `tools/shot_wolf_hud.gd` (play screen, pop, map, pack page, wheel), `tools/test_wolf_life.gd`. Windowed
   runs go on a hidden desktop (lesson in `docs/audit/LESSONS.md`); `--import` first after adding a picture.
 
+## Round 2: feel, tactics, the herd's leader, look tiers (2026-12-22)
+Full notes: `docs/wolf_pack/OVERHAUL.md` section 6. Test: `tools/test_wolf_feel.gd`.
+- Engine events the game answers: "hit" [at, dir, weight, who], "land", "tele", "dodge", "crit", "prime",
+  "charge_warn", "charge", "blocked". Hit-stop is the game's `_hit_stop` (own clock), never Engine.time_scale.
+- Rival states `r.st` close / windup / lunge / recover, `r.tele` 0..1; herd `e.prime`, `e.chg` wind / run, `e.tele`.
+  The world shows them in `_sync_animals`; the game draws the red arc in `_draw_tells`.
+- World API for the game: `shake(trauma)`, `burst(kind, p, dir)` ("hit", "heavy", "land", "dodge").
+- Quality has a 4th entry, "Ultra quality" (SDFGI, SSAO, volumetric fog; Forward+ only, `WpWorld.ultra_ok()`).
+- Measuring speed on the owner's PC: one run means nothing (+-8 ms). Run old and new back to back, twice, and
+  compare the "gpu" number.

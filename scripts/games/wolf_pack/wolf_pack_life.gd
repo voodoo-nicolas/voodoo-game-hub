@@ -449,7 +449,8 @@ func leave_kill(p: Vector2, sp: String, meat: float, by: String) -> void:
 ## A big animal brought down by the pack: meat stays on the ground, the hero carries a bellyful home, the wolves
 ## that ran with it remember, and a lone wolf near by comes to the leavings.
 func on_kill(a: Dictionary, ev: Array) -> void:
-	leave_kill(a.p, str(a.sp), KILL_MEAT, "you")
+	# leave_kill(a.p, str(a.sp), KILL_MEAT, "you")
+	leave_kill(a.p, str(a.sp), KILL_MEAT * (2.0 if bool(a.get("prime", false)) else 1.0), "you")   # the herd's leader: twice the meat
 	var before: float = belly
 	belly = minf(BELLY_MAX, belly + 1.5)
 	if belly > before and before <= 0.0 and feeds_den():

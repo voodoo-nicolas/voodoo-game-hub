@@ -75,6 +75,15 @@ func _look_spot(name: String) -> Array:
 		"steppe":
 			at = t.dry_spot(Vector2(9800, 4600) * k)
 			stare = at + Vector2(2000, -1500)
+		"water":
+			# The lake nearest the home den, from its shore.
+			var bd2 := 1e18
+			for lk in t.lakes:
+				var dl: float = (lk.c as Vector2).distance_to(e.den)
+				if dl < bd2:
+					bd2 = dl
+					stare = lk.c
+					at = t.dry_spot((lk.c as Vector2) + Vector2(float(lk.r.x) * 1.3, float(lk.r.y) * 0.5))
 		"snow":
 			at = t.dry_spot(Vector2(5900, 1500) * k)
 			stare = at + Vector2(-800, -3000)
@@ -121,6 +130,14 @@ func _run() -> void:
 	game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("landing.png"))
 	# Optional view levels: ids like "c01@1@3" = mission, view index, zoom index (see VIEWS / ZOOMS in the game).
 	for id_arg in ids:
+		# 2026-12-22 (look pass): "gfx=<quality>:<view distance>" sets the Display setting for the ids after it
+		# (indexes into the world's QUALITY / VIEW_DIST; nothing is saved).
+		if str(id_arg).begins_with("gfx="):
+			var gq: PackedStringArray = str(id_arg).substr(4).split(":")
+			game.gfx_q = int(gq[0])
+			game.view_d = int(gq[1]) if gq.size() > 1 else 1
+			game._apply_gfx()
+			continue
 		var parts: PackedStringArray = str(id_arg).split("@")
 		var id: String = parts[0]
 		if parts.size() > 1:

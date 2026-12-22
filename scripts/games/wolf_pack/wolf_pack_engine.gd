@@ -258,6 +258,41 @@ var order_off0: int = 0
 var sprinting := false
 var auto_t: float = 0.0
 var hero_bite_t: float = 0.0
+# Round 2 (2026-12-22): weight and feel. A tap is a short hop, a held press the full one; a Bite pressed in the
+# air is kept for the landing; an animal that slipped out of reach a blink ago can still be bitten.
+const GRIP_GO := 6.0               # speeding up (was 8.0 for everything): the wolf gathers itself
+const GRIP_EASE := 8.0             # easing down to a slower pace
+const GRIP_STOP := 11.0            # letting go of the stick: it stops quicker than it starts
+const GRIP_TURN := 12.0            # reversing: plant the paws and turn
+const JUMP_PEAK := 0.4             # the share of a jump spent rising (the fall is quicker at its end)
+const JUMP_SHORT := 0.55           # a tapped hop's height
+const JUMP_CUT_FALL := 0.8         # ...and how much faster it comes down
+const BITE_BUFFER := 0.15
+const BITE_GRACE := 0.14
+var jump_scale: float = 1.0
+var _jump_cut: bool = false
+var _bite_buf: float = 0.0
+var _grace_id: int = -1
+var _grace_t: float = 0.0
+var dodges: int = 0                  # lunges and charges jumped clear of
+var primes: int = 0                  # herd leaders brought down
+# Rival wolves fight in steps (close in, take a place round the wolf, wind up, lunge, recover).
+const RIVAL_RING := 150.0          # where they hold, px from their target
+const LUNGE_SPEED := 640.0
+const LUNGE_TIME := 0.32
+const LUNGE_HIT := 60.0
+const RIVAL_RECOVER := 0.55        # after a lunge that bit
+const RIVAL_WHIFF := 0.5           # extra after one that missed
+const RIVAL_OPEN_K := 1.5          # a bite on a recovering rival counts this much
+var _busy: int = 0                   # rivals winding up or lunging right now
+# The herd's leader ("prime"): twice the reward, and the herd turns on a wolf that holds it.
+const PRIME_HOLD := 1.5
+const PRIME_KICK := 1.4
+const PRIME_STAM := 1.2
+const CHARGE_TELE := 0.75
+const CHARGE_TIME := 1.1
+const CHARGE_HIT := 78.0
+var _def_t: float = 0.0
 var _next_rival: int = 0
 var terrain = null                # wolf_pack_terrain.gd: ground, water, cliffs, forest, snow
 var weather := ""                 # "", "snow" or "blizzard" (the game draws the flakes; blizzards hide the land)
@@ -344,6 +379,14 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	rally_cd = 0.0
 	pounce_cd = 0.0
 	jump_t = 0.0
+	jump_scale = 1.0
+	_jump_cut = false
+	_bite_buf = 0.0
+	_grace_t = 0.0
+	dodges = 0
+	primes = 0
+	_busy = 0
+	_def_t = 0.0
 	spent = false
 	_wet = false
 	jump_kind = ""
@@ -422,6 +465,13 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 				"weak": weak, "kick_t": 0.0, "prog": 0.0, "alive": true, "flee": false,
 				"wander": rng.randf() * TAU, "home": hd.at})
 			aid += 1
+		# The herd's leader (2026-12-22): the last healthy one of a herd of big animals, four or more.
+		if not bool(sp.get("small", false)) and bool(sp.get("herd", false)) and int(ceil(float(hd.n) * HERD_K)) >= 4 and not herd.is_empty():
+			var lead: Dictionary = herd[herd.size() - 1]
+			if not bool(lead.weak) and int(lead.g) == gi:
+				lead["prime"] = true
+				lead.max_stam = float(lead.max_stam) * PRIME_STAM
+				lead.stam = lead.max_stam
 		if hd.has("route") and (hd.route as Array).size() > 1:
 			routes[gi] = {"pts": hd.route, "i": 1, "dir": 1, "home": hd.at, "pid": str(hd.get("pid", ""))}
 		gi += 1
@@ -1103,11 +1153,28 @@ func _hero(delta: float, inp: Dictionary, ev: Array) -> void:
 			hold_progress = 0.0
 		sneaking = false
 		return
+	var press_now: bool = bool(inp.get("bite", false))
+	if press_now and not _bite_prev and jump_t > 0.0:
+		_bite_buf = BITE_BUFFER          # pressed in the air: kept for the landing
+	else:
+		_bite_buf = maxf(0.0, _bite_buf - delta)
+	h["land_t"] = float(h.get("land_t", 9.0)) + delta
 	if jump_t > 0.0 and jump_kind != "hop":
 		_leap(delta, ev)
 		_bite_prev = bool(inp.get("bite", false))
+		if jump_t <= 0.0 and jump_kind != "hop":
+			_landed(ev)
 		return
-	jump_t = maxf(0.0, jump_t - delta)
+	# jump_t = maxf(0.0, jump_t - delta)
+	var was_air: bool = jump_t > 0.0
+	if was_air and not press_now:
+		_jump_cut = true                 # let go early: a short hop
+	jump_t = maxf(0.0, jump_t - delta * (1.0 + (JUMP_CUT_FALL if _jump_cut else 0.0)))
+	if _jump_cut:
+		jump_scale = move_toward(jump_scale, JUMP_SHORT, delta * 4.0)
+	var landed_now: bool = was_air and jump_t <= 0.0
+	if landed_now:
+		_landed(ev)
 	var st: Dictionary = _hero_stats()
 	var mv: Vector2 = (inp.get("move", Vector2.ZERO) as Vector2).limit_length(1.0)
 	if h.stam <= 0.5:
@@ -1146,15 +1213,70 @@ func _hero(delta: float, inp: Dictionary, ev: Array) -> void:
 	if mv.length() > 0.05:
 		h.face = mv.normalized()
 	# On ice the paws slide: the speed eases in and out slowly.
-	var grip: float = 2.6 if on_ice(h.p) else 8.0
-	h.v = (h.v as Vector2).lerp(mv.normalized() * spd if mv.length() > 0.05 else Vector2.ZERO, minf(1.0, delta * grip))
+	# var grip: float = 2.6 if on_ice(h.p) else 8.0
+	# h.v = (h.v as Vector2).lerp(mv.normalized() * spd if mv.length() > 0.05 else Vector2.ZERO, minf(1.0, delta * grip))
+	# 2026-12-22: not one rate for everything. It gathers speed a little slower than it sheds it, and plants
+	# its paws to reverse; on ice everything still slides.
+	var want_v: Vector2 = mv.normalized() * spd if mv.length() > 0.05 else Vector2.ZERO
+	var old_v: Vector2 = h.v
+	var grip: float = 2.6
+	if not on_ice(h.p):
+		if want_v == Vector2.ZERO:
+			grip = GRIP_STOP
+		elif old_v.dot(want_v) < 0.0:
+			grip = GRIP_TURN
+		elif want_v.length() > old_v.length() + 1.0:
+			grip = GRIP_GO
+		else:
+			grip = GRIP_EASE
+	h.v = old_v.lerp(want_v, minf(1.0, delta * grip))
+	# How hard it is turning, -1..1 (old heading x new heading): the 3D wolf leans into it.
+	var lean_to := 0.0
+	var new_v: Vector2 = h.v
+	if old_v.length() > 60.0 and new_v.length() > 60.0 and delta > 0.0:
+		lean_to = clampf(old_v.normalized().cross(new_v.normalized()) / delta * 0.22 * minf(1.0, new_v.length() / (TROT * 1.2)), -1.0, 1.0)
+	h["lean"] = lerpf(float(h.get("lean", 0.0)), lean_to, minf(1.0, delta * 7.0))
 	h.p = _move(h.p, h.v, delta, true)
 	# The chaser role wears prey down just by running them: the hero does it too.
 	if role == "chaser":
 		for e in herd:
 			if e.alive and e.flee and e.p.distance_to(h.p) < 170.0:
 				e.stam = maxf(0.0, e.stam - 9.0 * delta * (1.4 if sprint else 1.0))
-	_bite(delta, bool(inp.get("bite", false)), ev)
+	# The animal in the jaws' reach is remembered for a blink after it slips out of it.
+	if hold_id == -1:
+		var gid := bite_target()
+		if gid != -1:
+			_grace_id = gid
+			_grace_t = BITE_GRACE
+		else:
+			_grace_t = maxf(0.0, _grace_t - delta)
+	if landed_now and _bite_buf > 0.0 and not press_now:
+		_bite_buf = 0.0
+		_bite_prev = false
+		_bite(delta, true, ev)           # the press made in the air happens now
+	else:
+		_bite(delta, press_now, ev)
+
+## The hero's paws are back on the ground.
+func _landed(ev: Array) -> void:
+	hero["land_t"] = 0.0
+	ev.append(["land", hero.p, jump_scale, jump_kind])
+	jump_scale = 1.0
+	_jump_cut = false
+
+## A blow that should be felt: where, which way it pushes, how heavy (0..1), and who took it
+## ("prey" | "rival" | "hero" | "kill"). The game answers with a shake, a held frame and a puff.
+func _hit(ev: Array, at: Vector2, from: Vector2, weight: float, who: String = "prey") -> void:
+	ev.append(["hit", at, (at - from).normalized(), clampf(weight, 0.0, 1.0), who])
+
+## A rival that is bitten flinches: it cannot act for a moment, and a wind-up is broken off.
+func _stagger(r: Dictionary) -> void:
+	r["stun_t"] = 0.28
+	if str(r.get("st", "")) == "windup":
+		_busy = maxi(0, _busy - 1)
+		r["st"] = "recover"
+		r["st_t"] = 0.5
+		r["tele"] = 0.0
 
 ## The animal a Bite goes for (owner 2026-12-13: "how do we determine which animal to bite?"): the nearest one
 ## within reach; the one the wolf faces, a weak one and a tired one count as a little closer. The game rings it.
@@ -1206,6 +1328,10 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 						ev.append(["fish_miss", fs.p])
 					return
 		var bid := bite_target()
+		if bid == -1 and edge and _grace_t > 0.0:
+			var ge: Dictionary = animal(_grace_id)
+			if not ge.is_empty() and bool(ge.alive) and (ge.p as Vector2).distance_to(h.p) < BITE_REACH * 1.3:
+				bid = _grace_id
 		if bid == -1 and edge and _bury(ev):
 			return
 		if bid == -1 and edge and bed != null and bed.bite(ev):
@@ -1229,11 +1355,14 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 				hold_progress = float(e.prog)   # a re-grab carries on where the last hold broke
 				e.kick_t = 2.2
 				ev.append(["bite", e.p])
+				_hit(ev, e.p, h.p, 0.5)
 			elif e.kick_t <= 0.0:
 				# A nip at a fresh animal only costs it stamina, and it may kick back.
 				e.stam = maxf(0.0, e.stam - 6.0)
 				e.kick_t = 1.2
 				ev.append(["bite", e.p])
+				e.v = (e.v as Vector2) + ((e.p as Vector2) - (h.p as Vector2)).normalized() * 140.0   # it is shoved off
+				_hit(ev, e.p, h.p, 0.35)
 				if rng.randf() < 0.5:
 					_hurt_hero(float(sp.kick) * 0.7, e.p, ev)
 			return
@@ -1245,9 +1374,16 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 			var rv: Dictionary = _nearest_rival(h.p, 85.0)
 			if not rv.is_empty():
 				hero_bite_t = 0.55
-				rv.hp -= power
-				rv.v = (rv.p - h.p).normalized() * 160.0
+				# rv.hp -= power
+				# rv.v = (rv.p - h.p).normalized() * 160.0
+				var open: bool = str(rv.get("st", "")) == "recover"   # caught off balance after its lunge
+				rv.hp -= power * (RIVAL_OPEN_K if open else 1.0)
+				rv.v = (rv.p - h.p).normalized() * (280.0 if open else 190.0)
+				_stagger(rv)
 				ev.append(["bite", rv.p])
+				_hit(ev, rv.p, h.p, 0.9 if open else 0.6, "rival")
+				if open:
+					ev.append(["crit", rv.p])
 				return
 		# Nothing in the jaws' reach. A fresh press jumps: at the animal if one is close-ish, else just a hop.
 		if edge and jump_t <= 0.0 and h.stam > 4.0:
@@ -1268,6 +1404,8 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 			else:
 				jump_kind = "hop"
 				h.stam = maxf(0.0, h.stam - 3.0)
+			jump_scale = 1.0
+			_jump_cut = false
 			ev.append(["jump", h.p])
 		return
 	var e2: Dictionary = animal(hold_id)
@@ -1281,6 +1419,9 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 	# Each packmate biting speeds the hold up (design §5.5); a bigger bite holds faster.
 	var sp2: Dictionary = Data.SPECIES[e2.sp]
 	var need: float = float(sp2.hold_weak) if e2.weak else float(sp2.hold)
+	var prime2: bool = bool(e2.get("prime", false))
+	if prime2:
+		need *= PRIME_HOLD
 	var mult: float = clampf(power / 12.0, 0.6, 1.5)
 	hold_progress += delta * (1.0 + 0.7 * helpers) * mult / need
 	e2.prog = hold_progress
@@ -1289,7 +1430,7 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 	e2.kick_t -= delta
 	if e2.kick_t <= 0.0 and not e2.weak:
 		e2.kick_t = 2.2
-		_hurt_hero(float(sp2.kick), e2.p, ev)
+		_hurt_hero(float(sp2.kick) * (PRIME_KICK if prime2 else 1.0), e2.p, ev)
 		hold_id = -1
 		hold_progress = 0.0
 		e2.prog = maxf(0.0, e2.prog - 0.2)
@@ -1301,7 +1442,11 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 func jump_h() -> float:
 	if jump_t <= 0.0:
 		return 0.0
-	return sin(PI * clampf(1.0 - jump_t / JUMP_TIME, 0.0, 1.0))
+	# return sin(PI * clampf(1.0 - jump_t / JUMP_TIME, 0.0, 1.0))
+	# 2026-12-22: up fast, a short hang, and down faster and faster (the even arc looked like floating).
+	var k: float = clampf(1.0 - jump_t / JUMP_TIME, 0.0, 1.0)
+	var up: float = 1.0 - pow(1.0 - k / JUMP_PEAK, 2.0) if k < JUMP_PEAK else 1.0 - pow((k - JUMP_PEAK) / (1.0 - JUMP_PEAK), 2.0)
+	return up * jump_scale
 
 ## A leap at an animal or a rival: the hero flies to it, wherever it has run to meanwhile, and lands biting.
 func _leap(delta: float, ev: Array) -> void:
@@ -1346,14 +1491,23 @@ func _leap(delta: float, ev: Array) -> void:
 		h.stam = maxf(0.0, h.stam - (18.0 if jump_big else 6.0))
 		tgt.stam = maxf(0.0, float(tgt.stam) - float(tgt.max_stam) * cut)
 		tgt.kick_t = 1.0
+		tgt.v = (tgt.v as Vector2) + dir * (260.0 if jump_big else 150.0)
 		ev.append(["pounce", tgt.p])
+		_hit(ev, tgt.p, jump_from, 1.0 if jump_big else 0.7)
 	else:
 		h.stam = maxf(0.0, h.stam - 6.0)
 		hero_bite_t = 0.55
-		tgt.hp -= float(_hero_stats().bite) * 1.2
+		# tgt.hp -= float(_hero_stats().bite) * 1.2
+		var open2: bool = str(tgt.get("st", "")) == "recover"
+		tgt.hp -= float(_hero_stats().bite) * 1.2 * (RIVAL_OPEN_K if open2 else 1.0)
 		_train("strength", 2.0, ev)
-		tgt.v = dir * 200.0
+		# tgt.v = dir * 200.0
+		tgt.v = dir * (320.0 if open2 else 240.0)
+		_stagger(tgt)
 		ev.append(["bite", tgt.p])
+		_hit(ev, tgt.p, jump_from, 1.0 if open2 else 0.8, "rival")
+		if open2:
+			ev.append(["crit", tgt.p])
 
 func _hurt_hero(dmg: float, from: Vector2, ev: Array) -> void:
 	var h: Dictionary = hero
@@ -1361,8 +1515,10 @@ func _hurt_hero(dmg: float, from: Vector2, ev: Array) -> void:
 		return
 	h.hp -= dmg
 	h.inv = 0.45
-	h.v = (h.p - from).normalized() * 320.0
+	# h.v = (h.p - from).normalized() * 320.0
+	h.v = (h.p - from).normalized() * (300.0 + 12.0 * minf(dmg, 20.0))   # a harder blow throws it further
 	ev.append(["kick", from])
+	_hit(ev, h.p, from, dmg / 16.0, "hero")
 	if h.hp <= 0.0:
 		h.hp = 0.0
 		h.down_t = 3.0
@@ -1408,6 +1564,15 @@ func _kill(e: Dictionary, ev: Array) -> void:
 	kills += 1
 	kills_by[e.sp] = int(kills_by.get(e.sp, 0)) + 1
 	xp += 80 if e.sp == "bison" else 40
+	_hit(ev, e.p, hero.p, 1.0, "kill")
+	if bool(e.get("prime", false)):
+		# The herd's leader: the reward again on top, and the pack learns from it.
+		primes += 1
+		xp += 80 if e.sp == "bison" else 40
+		hunger = minf(100.0, hunger + 17.0)
+		if not pack.is_empty():
+			_train("pack", 10.0, ev)
+		ev.append(["prime", e.p])
 	_train("strength", 14.0, ev)
 	if not pack.is_empty():
 		_train("pack", 8.0, ev)
@@ -1609,10 +1774,14 @@ func _herd(delta: float, ev: Array) -> void:
 			creep.append(sneaking and (w.v as Vector2).length() < 440.0)
 	var alarm := false
 	_herd_frame += 1
+	_herd_defends(delta, ev)
 	for e in herd:
 		if not e.alive:
 			continue
 		var sp: Dictionary = Data.SPECIES[e.sp]
+		if str(e.get("chg", "")) != "":
+			_charge_step(e, sp, delta, ev)
+			continue
 		# Far from every wolf and calm (2026-12-16, the land doubled): no threat to work out, and it ambles on
 		# every fourth step only (cheap on phones).
 		var near_any := false
@@ -1709,6 +1878,84 @@ func _herd(delta: float, ev: Array) -> void:
 	if alarm:
 		ev.append(["alarm"])
 
+## The herd stands by its leader (2026-12-22): while the hero holds the leader, a healthy herd-mate turns,
+## paws the ground (the warning) and charges. Let go and move, jump clear, or have the pack on Guard.
+func _herd_defends(delta: float, ev: Array) -> void:
+	_def_t = maxf(0.0, _def_t - delta)
+	if hold_id == -1 or _def_t > 0.0 or hero.down_t > 0.0:
+		return
+	var held: Dictionary = animal(hold_id)
+	if held.is_empty() or not bool(held.get("prime", false)):
+		return
+	_def_t = 1.6
+	var want_n: int = 2 if rank_i >= 4 else 1
+	for e in herd:
+		if str(e.get("chg", "")) != "":
+			want_n -= 1
+	while want_n > 0:
+		want_n -= 1
+		var best: Dictionary = {}
+		var bd := 900.0
+		for e in herd:
+			if not e.alive or int(e.g) != int(held.g) or int(e.id) == hold_id or bool(e.weak) or str(e.get("chg", "")) != "":
+				continue
+			if float(e.get("chg_until", 0.0)) > time or float(e.stam) < float(e.max_stam) * 0.3:
+				continue
+			var d: float = (e.p as Vector2).distance_to(hero.p)
+			if d < bd and d > 140.0:
+				bd = d
+				best = e
+		if best.is_empty():
+			return
+		best["chg"] = "wind"
+		best["chg_t"] = CHARGE_TELE
+		best["tele"] = 0.0
+		ev.append(["tele", best.p, -1])
+		ev.append(["charge_warn", best.p])
+
+func _charge_end(e: Dictionary) -> void:
+	e["chg"] = ""
+	e["tele"] = 0.0
+	e["chg_until"] = time + 7.0
+	e.flee = true
+
+func _charge_step(e: Dictionary, sp: Dictionary, delta: float, ev: Array) -> void:
+	e["chg_t"] = float(e.chg_t) - delta
+	if str(e.chg) == "wind":
+		e.v = Vector2.ZERO
+		e["tele"] = clampf(1.0 - float(e.chg_t) / CHARGE_TELE, 0.0, 1.0)
+		e["face_to"] = hero.p
+		if float(e.chg_t) <= 0.0:
+			e["chg"] = "run"
+			e["chg_t"] = CHARGE_TIME
+			e["chg_dir"] = ((hero.p as Vector2) - (e.p as Vector2)).normalized()   # set now: a wolf that moves is missed
+			e["tele"] = 0.0
+			ev.append(["charge", e.p])
+		return
+	e.v = (e.chg_dir as Vector2) * float(sp.speed) * SPD_K * 1.35
+	e.p = _move(e.p, e.v, delta, false)
+	e.stam = maxf(0.0, float(e.stam) - ELK_DRAIN * delta)
+	if command == "guard":
+		for w in pack:
+			if w.down_t <= 0.0 and (w.p as Vector2).distance_to(e.p) < 95.0:
+				_charge_end(e)
+				ev.append(["blocked", e.p])
+				_train("pack", 4.0, ev)
+				return
+	if hero.down_t <= 0.0 and (e.p as Vector2).distance_to(hero.p) < CHARGE_HIT:
+		if jump_t > 0.0:
+			dodges += 1
+			_train("agility", 6.0, ev)
+			ev.append(["dodge", hero.p])
+		else:
+			_hurt_hero(float(sp.kick) * 1.2, e.p, ev)
+			hold_id = -1                 # the hold is broken (what was won of it stays on the animal)
+			hold_progress = 0.0
+		_charge_end(e)
+		return
+	if float(e.chg_t) <= 0.0:
+		_charge_end(e)
+
 func _trails(delta: float) -> void:
 	if sense_t > 0.0 and int(time * 4.0) != int((time - delta) * 4.0):
 		for e in herd:
@@ -1741,6 +1988,10 @@ func _waves(ev: Array) -> void:
 		ev.append(["wave", int(wv[1])])
 
 func _rivals(delta: float, ev: Array) -> void:
+	_busy = 0
+	for r0 in rivals:
+		if r0.alive and str(r0.get("mode", "")) != "flee" and str(r0.get("st", "")) in ["windup", "lunge"]:
+			_busy += 1
 	for r in rivals:
 		if not r.alive:
 			continue
@@ -1783,16 +2034,21 @@ func _rivals(delta: float, ev: Array) -> void:
 				on_hero = false
 		var want := Vector2.ZERO
 		var spd: float = RIVAL_SPEED * (0.94 if boss else 1.0) * ground_speed(r.p)
-		if bd < aggro:
-			var to: Vector2 = target_p - r.p
-			want = to.normalized() * spd * minf(1.0, to.length() / 40.0)
-			if to.length() < 62.0 and r.bite_t <= 0.0:
-				r.bite_t = 1.1
-				var dmg: float = 14.0 if boss else 7.0
-				if on_hero:
-					_hurt_hero(dmg, r.p, ev)
-				else:
-					_hurt_wolf(target_w, dmg, ev)
+		r["stun_t"] = maxf(0.0, float(r.get("stun_t", 0.0)) - delta)
+		if bd < aggro or str(r.get("st", "close")) in ["windup", "lunge"]:
+			# var to: Vector2 = target_p - r.p
+			# want = to.normalized() * spd * minf(1.0, to.length() / 40.0)
+			# if to.length() < 62.0 and r.bite_t <= 0.0:
+			# 	r.bite_t = 1.1
+			# 	var dmg: float = 14.0 if boss else 7.0
+			# 	if on_hero:
+			# 		_hurt_hero(dmg, r.p, ev)
+			# 	else:
+			# 		_hurt_wolf(target_w, dmg, ev)
+			# 2026-12-22: they no longer just run at a wolf and bite on a timer (see _rival_fight).
+			if bd >= aggro:
+				target_p = _nearest_wolf_pos(r.p)
+			want = _rival_fight(r, target_p, spd, delta, ev)
 		elif r.mode == "raid":
 			var tod: Vector2 = den - r.p
 			if tod.length() > 130.0:
@@ -1807,6 +2063,85 @@ func _rivals(delta: float, ev: Array) -> void:
 				want += back.normalized() * 60.0
 		want *= slope_mult(r.p, want)
 		r.p = _move(r.p, want + (r.v as Vector2), delta, true)
+
+## How long a rival shows that it is about to lunge: shorter as the hero rises in rank, longer for a boss
+## (its lunge hits harder and carries further).
+func _tele_time(boss: bool) -> float:
+	return 0.7 if boss else clampf(0.6 - 0.04 * float(rank_i), 0.36, 0.6)
+
+## A rival wolf with a wolf to fight. It takes its own place on a ring round its target (each a different
+## side, so two or three come from the flanks), and only some may attack at once. An attack is shown first
+## (r.tele 0..1: it crouches), then it lunges in a straight line set when the wind-up ends: move aside or
+## jump and it misses, and a miss leaves it open for longer. Open ("recover") it takes half as much again.
+func _rival_fight(r: Dictionary, tp: Vector2, spd: float, delta: float, ev: Array) -> Vector2:
+	var boss: bool = r.boss
+	var st: String = str(r.get("st", "close"))
+	var to: Vector2 = tp - (r.p as Vector2)
+	var d: float = to.length()
+	r["st_t"] = float(r.get("st_t", 0.0)) - delta
+	r["cool_t"] = maxf(0.0, float(r.get("cool_t", 0.0)) - delta)
+	if float(r.stun_t) > 0.0 and st != "lunge":
+		return Vector2.ZERO
+	match st:
+		"windup":
+			r["tele"] = clampf(1.0 - float(r.st_t) / _tele_time(boss), 0.0, 1.0)
+			r["face_to"] = tp
+			if float(r.st_t) <= 0.0:
+				r["st"] = "lunge"
+				r["st_t"] = LUNGE_TIME * (1.3 if boss else 1.0)
+				r["dash"] = to.normalized() if d > 1.0 else Vector2.RIGHT
+				r["hit"] = false
+				r["tele"] = 0.0
+				ev.append(["lunge", r.p])
+			return Vector2.ZERO
+		"lunge":
+			var whiff := false
+			if not bool(r.hit):
+				var dmg: float = 18.0 if boss else 10.0
+				if hero.down_t <= 0.0 and (r.p as Vector2).distance_to(hero.p) < LUNGE_HIT:
+					r["hit"] = true
+					if jump_t > 0.0:
+						whiff = true
+						dodges += 1
+						_train("agility", 6.0, ev)
+						ev.append(["dodge", hero.p])
+					else:
+						_hurt_hero(dmg, r.p, ev)
+				else:
+					for w in pack:
+						if w.down_t <= 0.0 and (r.p as Vector2).distance_to(w.p) < LUNGE_HIT:
+							r["hit"] = true
+							_hurt_wolf(w, dmg, ev)
+							break
+			if whiff:
+				r["missed"] = true
+			if float(r.st_t) <= 0.0:
+				_busy = maxi(0, _busy - 1)
+				var miss: bool = not bool(r.hit) or bool(r.get("missed", false))
+				r["st"] = "recover"
+				r["st_t"] = RIVAL_RECOVER + (RIVAL_WHIFF if miss else 0.0)
+				r["missed"] = false
+			return (r.dash as Vector2) * LUNGE_SPEED
+		"recover":
+			if float(r.st_t) <= 0.0:
+				r["st"] = "close"
+				r["cool_t"] = rng.randf_range(0.7, 1.5)
+			return -to.normalized() * spd * 0.25 if d > 1.0 else Vector2.ZERO
+	var ring: float = RIVAL_RING * (1.15 if boss else 1.0)
+	var ang: float = float(int(r.id)) * 2.399 + time * 0.3 * (1.0 if int(r.id) % 2 == 0 else -1.0)
+	var spot: Vector2 = tp + Vector2.RIGHT.rotated(ang) * ring
+	var ts: Vector2 = spot - (r.p as Vector2)
+	var out: Vector2 = ts.normalized() * spd * minf(1.0, ts.length() / 50.0)
+	if d < ring * 0.6 and d > 1.0:
+		out -= to.normalized() * spd * 0.5       # too close: it backs off to its distance
+	var most: int = 1 + (1 if rank_i >= 3 else 0) + (1 if rivals.size() >= 5 else 0)
+	if d < ring * 1.5 and float(r.cool_t) <= 0.0 and _busy < most:
+		_busy += 1
+		r["st"] = "windup"
+		r["st_t"] = _tele_time(boss)
+		r["tele"] = 0.0
+		ev.append(["tele", r.p, int(r.id)])
+	return out
 
 func _nearest_wolf_pos(from: Vector2) -> Vector2:
 	var best: Vector2 = hero.p

@@ -47,4 +47,33 @@ func _run() -> void:
 	await _shot(out_dir, "pack")
 	game.review_wheel()
 	await _shot(out_dir, "wheel")
+	# Round 2: a rival winding up (the red warning), the herd's leader (gold ring), and the night.
+	game.review_close()
+	await _wait(10)
+	var e = game.engine
+	e.hero.hp = e.hero.max_hp
+	e._spawn_rival((e.hero.p as Vector2) + Vector2(150, 60), false, "roam", e.hero.p)
+	e._spawn_rival((e.hero.p as Vector2) + Vector2(-140, 90), false, "roam", e.hero.p)
+	for _i in 240:
+		await process_frame
+		var seen := false
+		for r in e.rivals:
+			if r.alive and float(r.get("tele", 0.0)) > 0.5:
+				seen = true
+		if seen:
+			break
+	game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("tell.png"))
+	e.rivals.clear()
+	for a in e.herd:
+		if bool(a.get("prime", false)) and a.alive:
+			e.hero.p = (a.p as Vector2) + Vector2(75, 20)
+			e.hero.face = Vector2(-1, 0)
+			break
+	if game.world != null:
+		game.world.snap()
+	await _wait(40)
+	await _shot(out_dir, "leader")
+	e.clock = 0.8
+	await _wait(60)
+	await _shot(out_dir, "night")
 	quit()

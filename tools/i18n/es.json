@@ -17980,5 +17980,13 @@
   "Material_003": null,
   "basic render": null,
   "hd graphics": null,
-  "shader_type canvas_item;\nvoid fragment() {\n\tvec4 c = texture(TEXTURE, UV);\n\tc.a *= smoothstep(0.0, 0.1, UV.y) * smoothstep(1.0, 0.82, UV.y);\n\tCOLOR = c * COLOR;\n}\n": null
+  "shader_type canvas_item;\nvoid fragment() {\n\tvec4 c = texture(TEXTURE, UV);\n\tc.a *= smoothstep(0.0, 0.1, UV.y) * smoothstep(1.0, 0.82, UV.y);\n\tCOLOR = c * COLOR;\n}\n": null,
+  "Dodged!": "¡Esquivado!",
+  "Off balance: a deep bite!": "Sin equilibrio: ¡mordida profunda!",
+  "The herd's leader is down: twice the meat.": "Cayó el líder del rebaño: el doble de carne.",
+  "The herd turns on you! Let go and move, or have the pack on Guard.": "¡El rebaño se vuelve contra ti! Suelta y muévete, o pon a tu manada en Guardia.",
+  "The pack turned the charge.": "Tu manada desvió la embestida.",
+  "Herd leader: twice the meat, but the herd will charge": "Líder del rebaño: el doble de carne, pero el rebaño embestirá",
+  "Ultra quality": "Calidad ultra",
+  "Effects: Reduced": "Efectos: reducidos"
 }

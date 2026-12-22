@@ -265,6 +265,7 @@ var prev_howl := false
 var prev_sense := false
 var time_scale: float = 1.0
 var shake: float = 0.0
+var _hit_stop: float = 0.0           # seconds the land still stands nearly still after a heavy blow
 var quote_i: int = 0
 var quote_t: float = 0.0
 var told_leader := false
@@ -1592,6 +1593,11 @@ func _process(delta: float) -> void:
 	_buttons(delta)
 	time_scale = lerpf(time_scale, 0.3 if wheel_open else 1.0, minf(1.0, delta * 10.0))
 	var sd := delta * time_scale
+	# A heavy blow holds the picture for a few frames (2026-12-22). The game's own clock is slowed, not
+	# Engine.time_scale: that one is the whole app's (music, the hub, other games' timers).
+	if _hit_stop > 0.0:
+		_hit_stop -= delta
+		sd *= 0.06
 	if map_open:
 		sd = 0.0   # the land waits while the map is open
 	else:
@@ -2293,6 +2299,51 @@ func _handle(evs: Array) -> void:
 				_ring(e[1], Color("ffd98a"), 160.0, 0.9)
 			"lunge":
 				SoundLib.play(self, "wolf/snarl", -8.0)
+			"hit":
+				# [at, direction, weight 0..1, who]: the blow is felt (a held frame, a shake, a puff the way it pushes).
+				var hw: float = float(e[3])
+				var who: String = str(e[4])
+				if hw >= 0.5:
+					_hit_stop = maxf(_hit_stop, 0.03 + 0.07 * hw)
+				if who != "hero":            # the hero's own hurt already shakes ("kick")
+					shake = minf(1.0, shake + 0.3 * hw)
+				for i in int(4 + 6 * hw):
+					var hv: Vector2 = (e[2] as Vector2).rotated(randf_range(-0.5, 0.5)) * randf_range(90.0, 240.0) * (0.6 + hw)
+					fx.append([(e[1] as Vector2) + hv * 0.04, hv, 0.0, randf_range(0.25, 0.5), Color("d8c8a0"), 9.0, 2.0, 3.0])
+				if USE_3D and world != null:
+					if world.has_method("shake"):
+						world.shake(0.25 + 0.45 * hw)
+					if world.has_method("burst"):
+						world.burst("heavy" if hw >= 0.8 else "hit", e[1], e[2])
+				if hw >= 0.7 and who != "hero":
+					_vibrate(35)
+			"land":
+				puffs.append([e[1], 0.0, Color("d8d0b8")])
+				if USE_3D and world != null:
+					if world.has_method("burst"):
+						world.burst("land", e[1], Vector2.ZERO)
+					if world.has_method("shake") and str(e[3]) != "hop":
+						world.shake(0.2)
+			"tele":
+				_ring(e[1], Color(1.0, 0.35, 0.25, 0.8), 70.0, 0.45)
+				SoundLib.play(self, "wolf/snarl", -12.0)
+			"dodge":
+				_ring(e[1], Color(0.8, 1.0, 0.85, 0.9), 110.0, 0.4)
+				_show_banner(tr("Dodged!"), 1.0)
+				if USE_3D and world != null and world.has_method("burst"):
+					world.burst("dodge", e[1], Vector2.ZERO)
+			"crit":
+				_show_banner(tr("Off balance: a deep bite!"), 1.2)
+			"prime":
+				_show_banner(tr("The herd's leader is down: twice the meat."), 3.0)
+				SoundLib.play(self, "reward/accomplished", -6.0)
+			"charge_warn":
+				_show_banner(tr("The herd turns on you! Let go and move, or have the pack on Guard."), 3.0)
+			"charge":
+				SoundLib.play(self, "creature/roar", -9.0)
+			"blocked":
+				_ring(e[1], Color("ffd98a"), 120.0, 0.5)
+				_show_banner(tr("The pack turned the charge."), 1.8)
 			"alpha_yield":
 				SoundLib.play(self, "wolf/howl_lone", -4.0)
 				_show_banner(tr("Sable yields. The pack is yours."), 3.5)
@@ -3057,6 +3108,13 @@ func _draw_hud() -> void:
 	var gy := 50.0
 	var gw := 420.0
 	var gx := size.x - gw - 22.0
+	# An upright phone (2026-12-22): the compass fills the top, so the goals start under it, in a column that
+	# fits the screen (the word "Mission:" sat on the compass's pines and the line ran under the round button).
+	var narrow: bool = size.x < 700.0
+	if narrow:
+		gw = size.x - 110.0
+		gx = size.x - gw - 12.0
+		gy = 100.0
 	if _goal_lines.size() > 0:
 		var head := tr("Mission") + ":"
 		c.draw_string_outline(font, Vector2(gx, gy), head, HORIZONTAL_ALIGNMENT_RIGHT, gw, 16, 6, Color(0.02, 0.04, 0.1, 0.8 * ga))
@@ -3066,6 +3124,8 @@ func _draw_hud() -> void:
 			var txt := str(line)
 			# Long calls (Sable's lessons) wrap inside the column instead of running off the screen.
 			var fs := 20 if txt.length() < 48 else 17
+			if narrow:
+				fs = 17 if txt.length() < 48 else 15
 			c.draw_multiline_string_outline(font, Vector2(gx, gy), txt, HORIZONTAL_ALIGNMENT_RIGHT, gw, fs, 5, 8, Color(0.02, 0.04, 0.1, 0.85 * ga))
 			c.draw_multiline_string(font, Vector2(gx, gy), txt, HORIZONTAL_ALIGNMENT_RIGHT, gw, fs, 5, Color(1.0, 0.9, 0.66, ga))
 			gy += font.get_multiline_string_size(txt, HORIZONTAL_ALIGNMENT_RIGHT, gw, fs, 5).y + 6.0
@@ -3083,6 +3143,7 @@ func _draw_hud() -> void:
 		c.draw_style_box(fl, Rect2(dx, dy, maxf(10.0, dw * clampf(engine.den_hp / 100.0, 0.0, 1.0)), 10))
 		c.draw_string(font, Vector2(dx, dy + 28), tr("Den"), HORIZONTAL_ALIGNMENT_CENTER, dw, 16, Color(1, 1, 1, 0.9))
 	_draw_bite_hint(c)
+	_draw_tells(c)
 	_draw_pack_marks(c)
 	_draw_world_marks(c)
 	if wheel_open:
@@ -3257,16 +3318,43 @@ func _draw_bite_hint(c: CanvasItem) -> void:
 	var col := Color("7dffa0") if (tired or holding) else Color("ffc04a")
 	var rr := 30.0
 	c.draw_arc(sp, rr, 0.0, TAU, 36, Color(col, 0.9 if near else 0.4), 2.5, true)
+	var prime: bool = bool(e.get("prime", false))
+	if prime:
+		c.draw_arc(sp, rr + 5.0, 0.0, TAU, 36, Color(1.0, 0.85, 0.35, 0.9 if near else 0.5), 2.0, true)   # the herd's leader
 	var txt := ""
 	if holding:
 		c.draw_arc(sp, rr + 6.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(engine.hold_progress, 0.0, 1.0), 36, Color("ffffff"), 5.0, true)
 		txt = tr("Keep holding Bite!")
 	elif near:
 		txt = tr("Hold Bite") if tired else (tr("Bite: ambush!") if (engine.sneaking and not bool(e.flee)) else tr("Too fresh: chase it until it tires"))
+	if prime and not holding:
+		txt = tr("Herd leader: twice the meat, but the herd will charge")
 	if txt != "":
 		var font := ThemeDB.fallback_font
 		c.draw_string_outline(font, sp + Vector2(-160, rr + 26.0), txt, HORIZONTAL_ALIGNMENT_CENTER, 320, 18, 6, Color(0.02, 0.04, 0.1, 0.85))
 		c.draw_string(font, sp + Vector2(-160, rr + 26.0), txt, HORIZONTAL_ALIGNMENT_CENTER, 320, 18, col)
+
+## The warning before an attack (2026-12-22): a red arc fills over a rival wolf winding up for its lunge and
+## over a herd animal pawing the ground before a charge. When it is full, the attack comes: be elsewhere.
+func _draw_tells(c: CanvasItem) -> void:
+	if not USE_3D or world == null or not started:
+		return
+	var n := 0
+	for group in [engine.rivals, engine.herd]:
+		for a in group:
+			var tl: float = float(a.get("tele", 0.0))
+			if tl <= 0.0 or not bool(a.alive):
+				continue
+			var sp: Vector2 = world.screen_xy(a.p, 1.5)
+			if sp.x < -9999.0:
+				continue
+			c.draw_arc(sp, 16.0, -PI / 2.0, -PI / 2.0 + TAU * tl, 24, Color(1.0, 0.3, 0.22, 0.95), 4.0, true)
+			var font := ThemeDB.fallback_font
+			c.draw_string_outline(font, sp + Vector2(-20, 8), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 22, 6, Color(0.1, 0.0, 0.0, 0.9))
+			c.draw_string(font, sp + Vector2(-20, 8), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color(1.0, 0.86, 0.8))
+			n += 1
+			if n >= 6:
+				return
 
 ## A wolf's face from the front: two ears, broad cheeks, a narrow muzzle, slanted eyes.
 func _wolf_head(c: CanvasItem, at: Vector2, k: float, col: Color, eye: Color) -> void:
@@ -3886,7 +3974,8 @@ func _draw_map() -> void:
 			c.draw_string(font, Vector2(sx, sy), "%s  %d" % [tr(str(SKILL_NAMES[sid])), engine.skill_level(sid)], HORIZONTAL_ALIGNMENT_CENTER, cw, 15, Color(0.95, 0.93, 0.86))
 			c.draw_rect(Rect2(sx + cw * 0.2, sy + 7.0, cw * 0.6, 3.0), Color(1, 1, 1, 0.16))
 			c.draw_rect(Rect2(sx + cw * 0.2, sy + 7.0, cw * 0.6 * engine.skill_part(sid), 3.0), Color("ffd24a"))
-	c.draw_string(font, Vector2(0, 42.0), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(0.96, 0.93, 0.86))
+	# c.draw_string(font, Vector2(0, 42.0), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(0.96, 0.93, 0.86))
+	_draw_map_title(c, font, title, Color(0.96, 0.93, 0.86))
 	c.draw_line(Vector2(0, size.y - bot + 8.0), Vector2(size.x, size.y - bot + 8.0), Color(0.92, 0.88, 0.76, 0.35), 1.0)
 	_draw_map_btns(c, font)
 	var foot: String = tr("Places found: %d / %d") % [n_found, engine.places.size()]
@@ -3897,6 +3986,17 @@ func _draw_map() -> void:
 	c.draw_string(font, Vector2(30.0, size.y - 18.0), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.87, 0.78))
 	var help: String = tr("Drag to move, +/− to zoom. Tap: set your mark (tap it again to clear it).") if not joy_mode else tr("Left stick moves, RB / LB zoom, A sets your mark, B closes.")
 	c.draw_string(font, Vector2(0, size.y - 40.0 if engine.free else size.y - 36.0), help, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color(0.9, 0.87, 0.78, 0.8))
+
+## The map screens' title. On a wide screen it is centred; on an upright phone only the part after the dot (the
+## day) is shown, between the page word on the left and the controls on the right (2026-12-22: it ran under them).
+func _draw_map_title(c: CanvasItem, font: Font, title: String, col: Color) -> void:
+	if size.x >= 620.0:
+		c.draw_string(font, Vector2(0, 42.0), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, col)
+		return
+	var short: String = title.get_slice("  ·  ", 1) if title.contains("  ·  ") else title
+	var x0: float = 100.0
+	var x1: float = size.x - 158.0
+	c.draw_string(font, Vector2(x0, 40.0), short, HORIZONTAL_ALIGNMENT_CENTER, maxf(40.0, x1 - x0), 19, col)
 
 ## Map controls, top right, bare (STANDARDS §19f: no boxes): close, zoom, back to the wolf; top left the page word
 ## (The pack / The land). Until 2026-12-22 these were four framed buttons.
@@ -3932,7 +4032,8 @@ func _draw_pack_page(c: CanvasItem, font: Font) -> void:
 	var gold := Color("ffd24a")
 	var green := Color("8fd07a")
 	var red := Color("e2685a")
-	c.draw_string(font, Vector2(0, 42.0), tr("The pack") + "  ·  " + tr("Day %d") % engine.day_n + ("  ☾" if engine.is_night() else ""), HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, cream)
+	# c.draw_string(font, Vector2(0, 42.0), tr("The pack") + "  ·  " + tr("Day %d") % engine.day_n + ("  ☾" if engine.is_night() else ""), HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, cream)
+	_draw_map_title(c, font, tr("The pack") + "  ·  " + tr("Day %d") % engine.day_n + ("  ☾" if engine.is_night() else ""), cream)
 	_draw_map_btns(c, font)
 	var narrow: bool = size.x < 900.0
 	var cols: int = 1 if narrow else 3
