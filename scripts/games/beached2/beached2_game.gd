@@ -135,7 +135,9 @@ var _rain: AudioStreamPlayer = null   # the rain / storm loop
 var auto_pause := true    # tools/shot_beached2.gd turns this off (its window loses focus)
 
 func _ready() -> void:
-	IntroFilm.maybe_play(self, "beached2", "res://games/beached2/intro.ogv", 1.0)   # owner 2026-12-10: opened from the hub only
+	# IntroFilm.maybe_play(self, "beached2", "res://games/beached2/intro.ogv", 1.0)   # owner 2026-12-10: opened from the hub only
+	if not "--script" in OS.get_cmdline_args():      # not under a tool run (hub.py boxes counted the film, not the Landing)
+		IntroFilm.maybe_play(self, "beached2", "res://games/beached2/intro.ogv", 1.0)   # owner 2026-12-10: opened from the hub only
 	Orientation.lock_landscape()
 	preload("res://scripts/games/beached2/beached2_i18n.gd").install(self)
 	_load_debug()
@@ -176,12 +178,74 @@ func _build_ui() -> void:
 		"board_note": "Days on the island, counted from Day 1.",
 		"quick_with_save": false,
 		"helps": [{"text": "⏩ Hurry up", "how": "Finishes what the castaway is doing right now.", "action": _help_hurry}],
+		# Dec-2026 audit (§6, §19f): one 🏆 RECORDS screen; pause = RESUME in a box, the rest bare words
+		"records": true,
+		"pause": "carousel", "pause_plain": true,
 	})
 	add_child(home)
 	if info:
 		add_child(info)
 	# Must stay the last child so its tab sits above any dialog (the kit frees it).
 	add_child(SettingsDrawer.new())
+
+# ---------------------------------------------------------------- hub.py boxes (tools/box_steps.json)
+## A throwaway island past the opening with a stocked bag, for the §19f box count and its pictures.
+## Only tool runs call these (they run on a throwaway user folder).
+func review_play() -> void:
+	if cloud:
+		cloud.queue_free()
+		cloud = null
+	auto_pause = false
+	home.hide_home()
+	var np := get_node_or_null("NamePicker")
+	if np:
+		np.queue_free()
+	_start_island("Robin", "female5")
+	_drop_load_cover()
+	if info and "overlay" in info and info.overlay and info.overlay.visible:
+		info.close()
+	engine.tut = -1
+	for qid in ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09"]:
+		engine.quests_done.append(qid)
+	engine.flags["intro_all"] = true
+	for st in D.INTRO:
+		engine.stats[str(st.key)] = int(st.need)
+	engine.quest = "T14"
+	for pair in [["stone", 12], ["stick", 12], ["frond", 22], ["rope", 6], ["coconut", 3], ["shell", 4], ["bamboo", 3]]:
+		engine.debug_give(pair[0], pair[1])
+	engine.structures["campfire"] = {"built": engine.t, "fuel_until": engine.t + 30 * 3600.0}
+	engine.structures["crafting_stump"] = {"built": engine.t}
+	engine.bars = {"hp": 95.0, "food": 80.0, "water": 75.0, "energy": 90.0}
+	after_change()
+	_apply_tut()
+
+func review_close() -> void:
+	_close_popup()
+	_close_panel()
+
+func review_bag() -> void:
+	review_close()
+	_open_bag()
+
+func review_item() -> void:
+	review_bag()
+	_item_menu("coconut")
+
+func review_craft() -> void:
+	review_close()
+	_open_craft()
+
+func review_journal() -> void:
+	review_close()
+	_open_journal()
+
+func review_her() -> void:
+	review_close()
+	_johnny_menu(world.to_screen(world.castaway.position, 1.4))
+
+func review_fire() -> void:
+	review_close()
+	_structure_menu("campfire", get_viewport_rect().size * 0.5)
 
 func _draw_home_logo(c: Control) -> void:
 	var mid := c.size / 2.0
@@ -775,8 +839,11 @@ func _objective_ids() -> Array:
 			return ["johnny"]
 		"T02":
 			return ["debris:crate"]
-		"T03", "T05", "T09", "S01":
+		# "T03", "T05", "T09", "S01":
+		"T03", "T05", "T09":
 			return ["craft"]
+		"S01":
+			return _need_marks("palm_basket")
 		"T04":
 			return ["shallows"]
 		"T06", "T07":
@@ -790,14 +857,73 @@ func _objective_ids() -> Array:
 			return ["structure:crafting_stump"]
 		"T13":
 			return ["structure:campfire"]
-		"T14", "T17":
+		# "T14", "T17":
+		"T17":
 			return ["craft"]
+		"T14":
+			return _need_marks("rain_catcher")
 		"T15":
-			return ["shallows"]
+			# return ["shallows"]
+			var fm := _need_marks("fish_trap")
+			return ["shallows"] if fm == ["craft"] else fm
 		"T18", "T19":
 			return ["structure:garden_plot"]
 		"T20":
 			return ["craft"] if "sundial" in engine.discovered else []
+	return []
+
+## Owner 2026-12-22: "make sure the animations are correct for each action". The castaway picks her clip by
+## job name, and "craft" / "gather" each covered very different work: now building a structure is done kneeling
+## on the ground (the hammock is hung standing), cooking squats at the fire, bamboo is cut with the knife, and
+## piles on the sand are picked up bending down (never the reach-up fruit clip).
+func _job_look(kind: String, target: String, base: String) -> String:
+	match kind:
+		"craft":
+			var r: Dictionary = D.recipe(target)
+			var station := str(r.get("station", ""))
+			if station in ["campfire", "kiln"]:
+				return "cook"
+			if str(r.get("out_type", "")) == "structure" and station != "anchors":
+				return "build"
+		"gather":
+			return "cut_bamboo" if target == "bamboo" else "pick_low"
+		"haul", "dismantle", "shore", "seawater", "empty_trap":
+			if base != "open_crate":
+				return "pick_low"      # things lying on the sand or in the shallows
+	return base
+
+## Owner 2026-12-22 ("make sure the quest items/locations are marked"): a quest that asks for something to
+## be made marks where the parts it still lacks come from (the pile, the wreck, a palm, the coconut in the
+## bag); only when the bag holds everything does the 🔨 button glow.
+func _need_marks(rid: String) -> Array:
+	var r: Dictionary = D.recipe(rid)
+	var out: Array = []
+	for p in r.get("in", []):
+		if engine.count(str(p[0])) < int(p[1]):
+			for m in _source_marks(str(p[0])):
+				if not m in out:
+					out.append(m)
+	return out if not out.is_empty() else ["craft"]
+
+func _source_marks(item: String) -> Array:
+	for sid in D.SPOTS:
+		if str(D.SPOTS[sid].item) == item:
+			return ["spot:" + str(sid)]
+	if engine.debris.get(item, false):
+		return ["debris:" + item]
+	match item:
+		"rope":
+			if engine.count("husk_fiber") >= 6:
+				return ["craft"]
+			if engine.count("coconut") > 0:
+				return ["bag:coconut"]
+			var palms: Array = []
+			for pid in D.PALMS:
+				if float(engine.palms[pid].felled) <= 0.0:
+					palms.append("palm:" + str(pid))
+			return palms
+		"trunk":
+			return engine.choppable_palms().map(func(pid): return "palm:" + str(pid))
 	return []
 
 func _update_marks() -> void:
@@ -826,8 +952,63 @@ func _update_marks() -> void:
 						rects.append(it.rect)
 						mids.append(str(id))
 	world.set_marks(rects if not _panel else [], mids if not _panel else [])
+	if _goal_ptr:
+		_goal_ptr.queue_redraw()
 	if _craft_btn and is_instance_valid(_craft_btn):
 		_craft_btn.modulate = Color(0.7, 1.0, 0.8).lerp(Color.WHITE, 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)) if craft else Color.WHITE
+
+## Owner 2026-12-22: "make sure the quest items/locations are marked". The bobbing arrow over a goal is no help
+## when the goal is behind the camera or off the side of the screen (the island is 60 m wide and the camera
+## turns freely): then a gold arrow sits at the screen's edge, pointing the way, with the distance in metres.
+## Only the nearest goal gets one, and only while no goal is on screen.
+var _goal_ptr: Control = null
+func _draw_goal_ptr() -> void:
+	if world == null or world.cam == null or engine == null or _panel or _popup or not engine.sleep.is_empty():
+		return
+	var pts: Array = world.mark_points()
+	if pts.is_empty():
+		return
+	var vs := get_viewport_rect().size
+	var inner := Rect2(Vector2(70, 120), vs - Vector2(140, 290))      # clear of the bars, the buttons and the Pad
+	var me: Vector3 = world.castaway.spot3()
+	var best := Vector3.ZERO
+	var best_d := INF
+	for p in pts:
+		var sp: Vector2 = world.cam.unproject_position(p)
+		if not world.cam.is_position_behind(p) and Rect2(Vector2.ZERO, vs).grow(-20.0).has_point(sp):
+			return      # a goal is in view: its own arrow does the job
+		var dd: float = Vector2(p.x - me.x, p.z - me.z).length()
+		if dd < best_d:
+			best_d = dd
+			best = p
+	var loc: Vector3 = world.cam.to_local(best)
+	var dir := Vector2(loc.x, -loc.y)
+	if loc.z < 0.0:      # in front of the camera but off the side: the real screen direction
+		dir = world.cam.unproject_position(best) - vs / 2.0
+	if dir.length() < 0.001:
+		dir = Vector2(0, 1)
+	dir = dir.normalized()
+	var c := vs / 2.0
+	var reach := INF      # how far along `dir` the inner rectangle's edge is
+	if absf(dir.x) > 0.001:
+		reach = minf(reach, ((inner.end.x if dir.x > 0.0 else inner.position.x) - c.x) / dir.x)
+	if absf(dir.y) > 0.001:
+		reach = minf(reach, ((inner.end.y if dir.y > 0.0 else inner.position.y) - c.y) / dir.y)
+	var at := c + dir * reach
+	var k := 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.008)
+	var side := Vector2(-dir.y, dir.x)
+	var tip := at + dir * 20.0 * k
+	var poly := PackedVector2Array([tip, at - dir * 14.0 + side * 17.0 * k, at - dir * 5.0, at - dir * 14.0 - side * 17.0 * k])
+	var rim := PackedVector2Array()
+	for q in poly:
+		rim.append(at + (q - at) * 1.3)
+	_goal_ptr.draw_colored_polygon(rim, Color(0, 0, 0, 0.55))
+	_goal_ptr.draw_colored_polygon(poly, Color(1.0, 0.82, 0.25))
+	var txt := "%d m" % int(round(best_d))
+	var f := get_theme_default_font()
+	var tp := at - dir * 44.0 + Vector2(-f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x / 2.0, 6.0)
+	_goal_ptr.draw_string_outline(f, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.8))
+	_goal_ptr.draw_string(f, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.93, 0.7))
 
 ## Every frame: the glowing outline on what he is facing (not while busy, asleep or in a menu).
 func _update_focus() -> void:
@@ -1059,6 +1240,8 @@ func _update_johnny() -> void:
 	c.job = "" if a.is_empty() else (str(a.target) if a.kind == "pastime" else str(a.kind))
 	if not a.is_empty() and a.kind == "haul" and str(a.target) == "crate":
 		c.job = "open_crate"      # owner 2026-12-16: "open the crate - shes pushing"
+	if not a.is_empty():
+		c.job = _job_look(str(a.kind), str(a.target), c.job)
 	if a.is_empty():
 		if not c.walking:
 			c.pose = "idle"
@@ -1200,8 +1383,14 @@ func _update_bubble() -> void:
 		var sp: Vector2 = world.to_screen(world.castaway.position, world.castaway.head_lift())
 		_bubble.reset_size()
 		var vs := get_viewport_rect().size
+		# _bubble.position = Vector2(clampf(sp.x - _bubble.size.x / 2.0, 8.0, vs.x - _bubble.size.x - 8.0),
+		# 	clampf(sp.y - _bubble.size.y - 14.0, 70.0, vs.y - _bubble.size.y))
+		# 2026-12-22: never over the mission list (it covered the steps)
+		var top := 70.0
+		if _quest and _quest.is_visible_in_tree():
+			top = maxf(top, _quest.get_global_rect().end.y + 6.0)
 		_bubble.position = Vector2(clampf(sp.x - _bubble.size.x / 2.0, 8.0, vs.x - _bubble.size.x - 8.0),
-			clampf(sp.y - _bubble.size.y - 14.0, 70.0, vs.y - _bubble.size.y))
+			clampf(sp.y - _bubble.size.y - 14.0, top, maxf(top, vs.y - _bubble.size.y)))
 	if _toast.visible and t > _toast_until:
 		_toast.visible = false
 
@@ -1529,7 +1718,7 @@ func _popup_at(screen: Vector2, title: String, options: Array) -> void:
 	col.add_theme_constant_override("separation", 6)
 	if options.size() > 7:
 		var sc := ScrollContainer.new()
-		sc.custom_minimum_size = Vector2(430, minf(float(options.size()) * 52.0, get_viewport_rect().size.y * 0.55))
+		sc.custom_minimum_size = Vector2(minf(430.0, get_viewport_rect().size.x - 40.0), minf(float(options.size()) * 52.0, get_viewport_rect().size.y * 0.55))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_popup.add_child(sc)
@@ -1554,6 +1743,15 @@ func _popup_at(screen: Vector2, title: String, options: Array) -> void:
 	_hud.add_child(_popup)
 	_popup.reset_size()
 	var vs := get_viewport_rect().size
+	# 2026-12-22: a long line ("Make: Salt ... Missing materials.") pushed the menu off a phone's right edge
+	if _popup.size.x > vs.x - 16.0:
+		for cb in col.get_children():
+			if cb is Button:
+				cb.clip_text = true
+				cb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_popup.custom_minimum_size.x = vs.x - 16.0
+		_popup.size.x = vs.x - 16.0
+		_popup.reset_size()
 	_popup.position = Vector2(clampf(screen.x - _popup.size.x / 2.0, 8.0, vs.x - _popup.size.x - 8.0),
 		clampf(screen.y - _popup.size.y - 20.0, 70.0, vs.y - _popup.size.y - 8.0))
 
@@ -1752,8 +1950,83 @@ func _card_style() -> StyleBoxFlat:
 	sb.set_content_margin_all(10)
 	return sb
 
+## STANDARDS §19f (max 3 boxes a screen; Dec-2026 audit, 2026-12-22): every button under the HUD is bare by
+## default - text or a picture, an underline when the pointer is on it, grey when it cannot be used. A menu, the
+## bag, the craft list and the journal keep ONE box: their card. `_boxed` gives a button its box back (the
+## tutorial card's "Got it").
+func _bare_theme() -> Theme:
+	var t := Theme.new()
+	var flat := StyleBoxEmpty.new()
+	flat.content_margin_left = 8
+	flat.content_margin_right = 8
+	flat.content_margin_top = 5
+	flat.content_margin_bottom = 5
+	var line := StyleBoxFlat.new()      # the pointer is on it: an underline, no frame
+	line.draw_center = false
+	line.border_color = ACCENT
+	line.border_width_bottom = 2
+	line.content_margin_left = 8
+	line.content_margin_right = 8
+	line.content_margin_top = 5
+	line.content_margin_bottom = 5
+	for st in ["normal", "disabled", "focus"]:
+		t.set_stylebox(st, "Button", flat)
+	t.set_stylebox("hover", "Button", line)
+	t.set_stylebox("pressed", "Button", line)
+	t.set_color("font_color", "Button", Color(1.0, 0.97, 0.9))
+	t.set_color("font_hover_color", "Button", ACCENT.lightened(0.25))
+	t.set_color("font_pressed_color", "Button", ACCENT)
+	t.set_color("font_focus_color", "Button", Color(1.0, 0.97, 0.9))
+	t.set_color("font_disabled_color", "Button", Color(1.0, 0.97, 0.9, 0.42))
+	t.set_color("icon_disabled_color", "Button", Color(1, 1, 1, 0.42))
+	t.set_color("font_outline_color", "Button", Color(0, 0, 0, 0.75))
+	t.set_constant("outline_size", "Button", 4)
+	return t
+
+## A button that keeps its box: the one main action of a card.
+func _boxed(b: Button) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.20, 0.52, 0.30)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	var hot: StyleBoxFlat = sb.duplicate()
+	hot.bg_color = Color(0.26, 0.62, 0.36)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("focus", sb)
+	b.add_theme_stylebox_override("hover", hot)
+	b.add_theme_stylebox_override("pressed", hot)
+
+## A hammer drawn in code for the bare 🔨 button (STANDARDS §20.14: a bare HUD icon is never an emoji glyph).
+func _hammer_icon() -> Texture2D:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var wood := Color("b9834a")
+	var dark := Color("5a3a1c")
+	var steel := Color("c9d2da")
+	var shade := Color("7d8892")
+	for k in 40:      # the handle, bottom-left to top-right
+		var cx := 12 + k
+		var cy := 54 - k
+		img.fill_rect(Rect2i(cx - 4, cy - 4, 9, 9), dark)
+	for k in 40:
+		var cx := 12 + k
+		var cy := 54 - k
+		img.fill_rect(Rect2i(cx - 2, cy - 2, 5, 5), wood)
+	for k in 26:      # the head, across the top of the handle
+		var cx := 30 + k
+		var cy := 4 + k
+		img.fill_rect(Rect2i(cx - 8, cy - 2, 16, 16), shade)
+	for k in 26:
+		var cx := 30 + k
+		var cy := 4 + k
+		img.fill_rect(Rect2i(cx - 6, cy, 12, 12), steel)
+	return ImageTexture.create_from_image(img)
+
 func _build_hud() -> void:
 	_hud = Control.new()
+	_hud.theme = _bare_theme()
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud)
@@ -1774,7 +2047,10 @@ func _build_hud() -> void:
 	root.add_child(top)
 	# bars
 	var bars_panel := PanelContainer.new()
-	bars_panel.add_theme_stylebox_override("panel", _card_style())
+	# bars_panel.add_theme_stylebox_override("panel", _card_style())
+	var bare_bars := StyleBoxEmpty.new()      # §19f: the bars stand on their own, no card behind them
+	bare_bars.set_content_margin_all(4)
+	bars_panel.add_theme_stylebox_override("panel", bare_bars)
 	top.add_child(bars_panel)
 	_bars_panel = bars_panel
 	var bars_row := HBoxContainer.new()
@@ -1809,7 +2085,11 @@ func _build_hud() -> void:
 		fg.bg_color = BAR_COLORS[k]
 		fg.set_corner_radius_all(4)
 		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0, 0, 0, 0.45)
+		# bg.bg_color = Color(0, 0, 0, 0.45)
+		bg.bg_color = Color(0, 0, 0, 0.62)      # darker, with a thin rim: the bars have no card behind them now
+		bg.border_color = Color(0, 0, 0, 0.8)
+		bg.set_border_width_all(1)
+		bg.set_expand_margin_all(1)
 		bg.set_corner_radius_all(4)
 		pb.add_theme_stylebox_override("fill", fg)
 		pb.add_theme_stylebox_override("background", bg)
@@ -1854,6 +2134,11 @@ func _build_hud() -> void:
 			btn.icon = load(ip)
 			btn.expand_icon = true
 			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if b[0] == "🔨":
+			btn.text = ""
+			btn.icon = _hammer_icon()
+			btn.expand_icon = true
+			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.custom_minimum_size = Vector2(60, 56)
 		btn.add_theme_font_size_override("font_size", 26)
 		btn.pressed.connect(b[1])
@@ -1867,6 +2152,12 @@ func _build_hud() -> void:
 	_queue_box.add_theme_constant_override("separation", 4)
 	_queue_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	root.add_child(_queue_box)
+	# 2026-12-22: on a phone held upright the column between the bars and the buttons is ~120 px wide and the
+	# quest's hint wrapped to one word a line: there the quest text gets its own full-width row under the top
+	if get_viewport_rect().size.x < 700.0 and _quest.get_parent() != root:
+		_quest.get_parent().remove_child(_quest)
+		root.add_child(_quest)
+		root.move_child(_quest, _queue_box.get_index())
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1926,10 +2217,17 @@ func _build_hud() -> void:
 	tok.text = tr("Got it")
 	tok.custom_minimum_size = Vector2(140, 48)
 	tok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_boxed(tok)
 	tok.pressed.connect(_on_tut_ack)
 	tcol.add_child(tok)
 	_tut_card.visible = false
 	_hud.add_child(_tut_card)
+	# the way to a goal that is off the screen (2026-12-22): a gold arrow at the screen's edge with the distance
+	_goal_ptr = Control.new()
+	_goal_ptr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_goal_ptr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_ptr.draw.connect(_draw_goal_ptr)
+	_hud.add_child(_goal_ptr)
 	_toast = Label.new()
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.add_theme_font_size_override("font_size", 22)
@@ -1989,7 +2287,10 @@ func _refresh_hud() -> void:
 	_quest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if not ms.is_empty() else Control.SIZE_FILL
 	if not ms.is_empty():
 		# the main mission with its steps underneath (owner 2026-12-16): ✔ done, • now, ○ still to come
-		_quest.text = mission_text(ms)
+		# _quest.text = mission_text(ms)
+		# 2026-12-22: with eight or nine steps the whole list sat over the middle of the view and under her
+		# speech bubble: the HUD shows the step before, the step now and the next one; the journal has them all
+		_quest.text = mission_text(ms, false, 1)
 	elif not intro.is_empty():
 		_quest.text = "🎒 %s  %d/%d" % [tr(str(intro.hint)), mini(int(intro.have), int(intro.need)), int(intro.need)]
 	elif engine.quest != "":
@@ -2002,9 +2303,25 @@ func _refresh_hud() -> void:
 	_apply_tut()
 
 ## The opening's mission block: the title, then one line per step (counts where a step needs several).
-func mission_text(ms: Dictionary, with_hint := false) -> String:
+func mission_text(ms: Dictionary, with_hint := false, around := -1) -> String:
 	var lines: Array = ["📜 " + tr(str(ms.title))]
-	for st in ms.steps:
+	var now_i := -1
+	var done_n := 0
+	for i in ms.steps.size():
+		if str(ms.steps[i].state) == "now" and now_i < 0:
+			now_i = i
+		if str(ms.steps[i].state) == "done":
+			done_n += 1
+	if around >= 0 and ms.steps.size() > 2 * around + 1:
+		lines[0] += "  %d/%d" % [done_n, ms.steps.size()]
+		if now_i < 0:
+			now_i = mini(done_n, ms.steps.size() - 1)
+	for i in ms.steps.size():
+		var st: Dictionary = ms.steps[i]
+		if around >= 0 and ms.steps.size() > 2 * around + 1:
+			var lo := clampi(now_i - around, 0, ms.steps.size() - 2 * around - 1)
+			if i < lo or i > lo + 2 * around:
+				continue
 		var mark: String = {"done": "✔", "now": "•", "todo": "○"}.get(str(st.state), "○")
 		var line := "   %s %s" % [mark, tr(str(st.short))]
 		if int(st.need) > 1 and str(st.state) != "todo":
@@ -2066,6 +2383,16 @@ func _on_tut_ack() -> void:
 	engine.tut_ack()
 	after_change()
 
+## The item the current step wants used from the bag ("" = none): its step has an objective "bag:<item>".
+func _bag_goal() -> String:
+	if engine == null:
+		return ""
+	# for o in engine.tut_step().get("objective", []):
+	for o in _objective_ids():
+		if str(o).begins_with("bag:"):
+			return str(o).substr(4)
+	return ""
+
 ## The HUD part the current step is about pulses (a soft glow, not a box).
 func _tut_pulse() -> void:
 	if engine == null:
@@ -2079,6 +2406,10 @@ func _tut_pulse() -> void:
 				_hud_btns[key].modulate = Color.WHITE
 			_clock.modulate = Color.WHITE
 			_mood.modulate = Color.WHITE
+		# after the opening the bag still glows when the quest's next move is in it (a coconut to drink)
+		if _hud_btns.has("bag"):
+			var bk := 0.78 + 0.22 * sin(Time.get_ticks_msec() * 0.008)
+			_hud_btns["bag"].modulate = Color(1.25, 1.1, 0.7).lerp(Color.WHITE, bk) if _bag_goal() != "" else Color.WHITE
 		return
 	_tut_vis["reset"] = false
 	var k := 0.78 + 0.22 * sin(Time.get_ticks_msec() * 0.008)
@@ -2089,7 +2420,9 @@ func _tut_pulse() -> void:
 	_clock.modulate = glow.lerp(Color.WHITE, k) if id == "clock" else Color.WHITE
 	_mood.modulate = glow.lerp(Color.WHITE, k) if id == "mood" else Color.WHITE
 	for key in _hud_btns:
-		var on: bool = key == id or (key == "craft" and id in ["spark", "fire"])
+		# var on: bool = key == id or (key == "craft" and id in ["spark", "fire"])
+		# 2026-12-22: "drink" and "eat" happen in the bag, so the bag button glows for them too
+		var on: bool = key == id or (key == "craft" and id in ["spark", "fire"]) or (key == "bag" and _bag_goal() != "")
 		if key != "craft" or not on:
 			_hud_btns[key].modulate = glow.lerp(Color.WHITE, k) if on else Color.WHITE
 
@@ -2258,10 +2591,22 @@ func _open_panel(title: String) -> VBoxContainer:
 	scroll.add_child(body)
 	_hud.add_child(_panel)
 	_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_panel.position = Vector2(vs.x * 0.12, 70)
-	_panel.size = Vector2(vs.x * 0.76, vs.y - 90)
+	# _panel.position = Vector2(vs.x * 0.12, 70)
+	# _panel.size = Vector2(vs.x * 0.76, vs.y - 90)
+	# 2026-12-22: on a phone held upright 76 % of the width is under 310 px: the bag and the journal ran off the
+	# right edge. Narrow screens use nearly all of it (`_panel_w`), and the rows inside fit that width.
+	_panel.position = Vector2((vs.x - _panel_w()) / 2.0, 70)
+	_panel.size = Vector2(_panel_w(), vs.y - 90)
 	_fit_panel.call_deferred(body)
 	return body
+
+func _panel_w() -> float:
+	var vs := get_viewport_rect().size
+	return vs.x * 0.76 if vs.x >= 700.0 else vs.x - 16.0
+
+## How many 250-wide slots fit side by side in a panel (3 on a wide screen, 1 or 2 on a phone).
+func _slot_cols() -> int:
+	return clampi(int((_panel_w() - 36.0) / 254.0), 1, 3)
 
 ## A panel with little in it is only as big as its content (not the whole screen).
 func _fit_panel(body: Control) -> void:
@@ -2271,7 +2616,8 @@ func _fit_panel(body: Control) -> void:
 	var need: float = body.get_combined_minimum_size().y + 120.0
 	if need >= vs.y - 90.0:
 		return
-	var w := minf(vs.x * 0.76, 680.0) if need < (vs.y - 90.0) * 0.5 else vs.x * 0.76
+	# var w := minf(vs.x * 0.76, 680.0) if need < (vs.y - 90.0) * 0.5 else vs.x * 0.76
+	var w := minf(_panel_w(), 680.0) if need < (vs.y - 90.0) * 0.5 else _panel_w()
 	_panel.size = Vector2(w, need)
 	_panel.position.x = (vs.x - w) / 2.0
 
@@ -2302,7 +2648,7 @@ func _open_bag() -> void:
 		l.text = tr("Empty. Like my prospects.")
 		body.add_child(l)
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = _slot_cols()
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	body.add_child(grid)
@@ -2314,6 +2660,8 @@ func _open_bag() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if id == _combine_from:
 			b.modulate = Color(1.0, 0.85, 0.5)
+		elif id == _bag_goal():      # the step's item: gold, so it is found at a glance
+			b.modulate = Color(1.3, 1.12, 0.6)
 		b.pressed.connect(_item_menu.bind(id))
 		b.combined.connect(_combine)
 		grid.add_child(b)
@@ -2324,7 +2672,7 @@ func _open_bag() -> void:
 		sl.add_theme_color_override("font_color", ACCENT)
 		body.add_child(sl)
 		var sg := GridContainer.new()
-		sg.columns = 3
+		sg.columns = _slot_cols()
 		sg.add_theme_constant_override("h_separation", 8)
 		sg.add_theme_constant_override("v_separation", 8)
 		body.add_child(sg)
@@ -2346,8 +2694,7 @@ func _open_bag() -> void:
 
 ## Tool uses left / when food spoils, shown on its slot.
 func _slot_note(s: Dictionary) -> String:
-	var nl := "
-"
+	var nl := "\n"
 	if D.TOOL_USES.has(str(s.id)):
 		var uses_text := tr("%d uses") % int(s.get("dur", D.TOOL_USES[s.id]))
 		return nl + uses_text
@@ -2649,28 +2996,8 @@ func _on_project_pin(id: String) -> void:
 func _open_journal() -> void:
 	engine.tut_event("journal")
 	var body := _open_panel("📓 " + tr("%s's journal") % castaway_name())
-	var sk := Label.new()
-	sk.text = "📈 " + tr("Skills")
-	sk.add_theme_color_override("font_color", ACCENT)
-	body.add_child(sk)
-	for k in D.SKILLS:
-		body.add_child(_skill_row(k))
-	body.add_child(_sea_report())
-	var dh := Label.new()
-	dh.text = "☀ " + tr("Today") + "  %d/%d" % [engine.dq_done.size(), engine.dq.size()]
-	dh.add_theme_color_override("font_color", ACCENT)
-	body.add_child(dh)
-	for id in engine.dq:
-		var dq_: Dictionary = Quests.daily(str(id))
-		if dq_.is_empty():
-			continue
-		var dl := Label.new()
-		if id in engine.dq_done:
-			dl.text = "✔ %s" % tr(str(dq_.en))
-			dl.modulate = Color(1, 1, 1, 0.6)
-		else:
-			dl.text = "• %s (%d/%d)" % [tr(str(dq_.en)), mini(int(engine.dstats.get(dq_.stat, 0)), int(dq_.need)), int(dq_.need)]
-		body.add_child(dl)
+	# 2026-12-22: the journal opens on what to do next (story quest, today's tasks, side quests); the skills
+	# and the sea report, which were on top and pushed the quests off the first screen, follow them
 	var sh := Label.new()
 	sh.text = "📜 " + tr("Story quests")
 	sh.add_theme_color_override("font_color", ACCENT)
@@ -2690,21 +3017,54 @@ func _open_journal() -> void:
 		tl.text = mission_text(engine.mission(), true)
 		body.add_child(tl)
 	else:
-		var shown_current := false      # the finished ones and the one in progress; the rest stays hidden
+		# 2026-12-22: the quest in progress first (it is `engine.quest`: the chain's order, not the file's), with
+		# how to do it; the finished ones follow on one faded line instead of a screen of ticks
+		if engine.quest != "":
+			var cq: Dictionary = D.quest(engine.quest)
+			var cl := Label.new()
+			cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cl.text = "• %s: %s" % [tr(str(D.QUEST_SHORT.get(engine.quest, D.quest_name(cq)))), tr(D.QUEST_HINTS.get(engine.quest, ""))]
+			body.add_child(cl)
+		var done_q: Array = []
 		for tq in D.quests():
-			var short_q := tr(str(D.QUEST_SHORT.get(tq.id, D.quest_name(tq))))
-			var tl2 := Label.new()
-			tl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			if tq.id in engine.quests_done:
-				tl2.text = "✔ " + short_q
-				tl2.modulate = Color(1, 1, 1, 0.6)
-			elif not shown_current:
-				shown_current = true
-				tl2.text = "• %s: %s" % [short_q, tr(D.QUEST_HINTS.get(tq.id, ""))]
-			else:
-				tl2.free()
-				continue
-			body.add_child(tl2)
+				done_q.append(tr(str(D.QUEST_SHORT.get(tq.id, D.quest_name(tq)))))
+		if not done_q.is_empty():
+			var dql := Label.new()
+			dql.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			dql.text = "✔ " + ", ".join(done_q)
+			dql.modulate = Color(1, 1, 1, 0.6)
+			body.add_child(dql)
+		# var shown_current := false      # the finished ones and the one in progress; the rest stays hidden
+		# for tq in D.quests():
+		# var short_q := tr(str(D.QUEST_SHORT.get(tq.id, D.quest_name(tq))))
+		# var tl2 := Label.new()
+		# tl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		# if tq.id in engine.quests_done:
+		# tl2.text = "✔ " + short_q
+		# tl2.modulate = Color(1, 1, 1, 0.6)
+		# elif not shown_current:
+		# shown_current = true
+		# tl2.text = "• %s: %s" % [short_q, tr(D.QUEST_HINTS.get(tq.id, ""))]
+		# else:
+		# tl2.free()
+		# continue
+		# body.add_child(tl2)
+	var dh := Label.new()
+	dh.text = "☀ " + tr("Today") + "  %d/%d" % [engine.dq_done.size(), engine.dq.size()]
+	dh.add_theme_color_override("font_color", ACCENT)
+	body.add_child(dh)
+	for id in engine.dq:
+		var dq_: Dictionary = Quests.daily(str(id))
+		if dq_.is_empty():
+			continue
+		var dl := Label.new()
+		if id in engine.dq_done:
+			dl.text = "✔ %s" % tr(str(dq_.en))
+			dl.modulate = Color(1, 1, 1, 0.6)
+		else:
+			dl.text = "• %s (%d/%d)" % [tr(str(dq_.en)), mini(int(engine.dstats.get(dq_.stat, 0)), int(dq_.need)), int(dq_.need)]
+		body.add_child(dl)
 	var qh := Label.new()
 	qh.text = "🎯 " + tr("Side quests") + ("  ✔ %d" % engine.side_done.size() if engine.side_done.size() > 0 else "")
 	qh.add_theme_color_override("font_color", ACCENT)
@@ -2731,6 +3091,13 @@ func _open_journal() -> void:
 		dl2.text = "✔ " + ", ".join(done_names)
 		dl2.modulate = Color(1, 1, 1, 0.6)
 		body.add_child(dl2)
+	var sk := Label.new()
+	sk.text = "📈 " + tr("Skills")
+	sk.add_theme_color_override("font_color", ACCENT)
+	body.add_child(sk)
+	for k in D.SKILLS:
+		body.add_child(_skill_row(k))
+	body.add_child(_sea_report())
 	var jh := Label.new()
 	jh.text = "📓 " + tr("Lately")
 	jh.add_theme_color_override("font_color", ACCENT)
@@ -2745,7 +3112,9 @@ func _skill_row(k: String) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	var nm := Label.new()
 	nm.text = tr(D.SKILL_NAMES[k]).strip_edges()
-	nm.custom_minimum_size = Vector2(220, 0)
+	# nm.custom_minimum_size = Vector2(220, 0)
+	nm.custom_minimum_size = Vector2(minf(220.0, _panel_w() * 0.42), 0)
+	nm.clip_text = true
 	row.add_child(nm)
 	var lv: int = engine.skill_level(k)
 	var x := float(engine.xp.get(k, 0))
@@ -2753,7 +3122,8 @@ func _skill_row(k: String) -> Control:
 	var t1 := 10.0 * (lv + 1) * (lv + 2) / 2.0
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(220, 14)
+	# bar.custom_minimum_size = Vector2(220, 14)
+	bar.custom_minimum_size = Vector2(minf(220.0, _panel_w() * 0.26), 14)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color(1, 1, 1, 0.16)

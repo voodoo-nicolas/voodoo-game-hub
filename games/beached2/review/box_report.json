@@ -1,0 +1,222 @@
+{
+ "hash": "19a1f10e8e9ff9ab",
+ "date": "2026-12-22",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🏝  New island (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@877 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "bag",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "item_menu",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "craft",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "journal",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "her_menu",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@1077 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "fire_menu",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@1085 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🏝  New island (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "bag",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@916 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "item_menu",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@952 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "craft",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@973 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "journal",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@1019 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "her_menu",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@1079 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "fire_menu",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@1087 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🏝  New island (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "bag",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@904 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "item_menu",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@940 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "craft",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@959 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "journal",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@1005 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "her_menu",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@1065 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "fire_menu",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@1073 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  }
+ ]
+}

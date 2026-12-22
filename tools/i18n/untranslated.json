@@ -2,10 +2,6 @@
  "  DEV": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
- " (forced)": [
-  "scripts\\games\\wilson\\wilson_debug.gd",
-  "scripts\\games\\beached2\\beached2_debug.gd"
- ],
  " if message != ": [
   "scripts\\games\\rummy\\rummy_game.gd"
  ],
@@ -112,42 +108,14 @@
  "#a9b8ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "#bell": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
  "#bfe9ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
- ],
- "#blades": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
  ],
  "#c06cff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "#cabinet": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "#cage": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "#candle": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
  "#cfc6ee": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
- ],
- "#cloth": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "#coconut": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
  ],
  "#f4f0ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
@@ -245,39 +213,6 @@
  "#ffffff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "#hull": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "#lamp": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "#missing": [
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "#rod": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "#sheet": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "#shell": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "#slingshot": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "#spear": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "#stick": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
  "#uKp..tk#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
@@ -299,19 +234,11 @@
  "#uupu#...#tftk#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "#wing": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
  "%d.webp": [
   "scripts\\games\\wilson\\wilson_castaway.gd"
  ],
  "%s  %s: %s  +%d XP": [
   "scripts\\common\\achievements.gd"
- ],
- "%s  day %d  %s  doy %d  %s\nsunrise %.2f  sunset %.2f  moon %.3f  weather %s%s  tide %.2f\nmood %d  queue %d  t=%d": [
-  "scripts\\games\\wilson\\wilson_debug.gd",
-  "scripts\\games\\beached2\\beached2_debug.gd"
  ],
  "%s if beaten by %s": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
@@ -333,9 +260,6 @@
  ],
  "'%s' is unreachable from the starters": [
   "scripts\\games\\creation\\creation_engine.gd"
- ],
- "(make it windy/cloudy) looks like a storm is coming!": [
-  "scripts\\games\\beached2\\beached2_engine.gd"
  ],
  ") % _clock_text() + ": [
   "scripts\\games\\color_sort\\color_sort_game.gd"
@@ -473,12 +397,6 @@
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
- "@fish": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "@lie": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "@ship": [
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
@@ -490,23 +408,11 @@
  "A flare draws close enemies away.": [
   "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
  ],
- "A very polite gull": [
-  "scripts\\games\\wilson\\wilson_data.gd",
-  "scripts\\games\\beached2\\beached2_data.gd"
- ],
  "Abe": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Abrazaárboles": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Abril": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Acumulador": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Age-locked": [
   "scripts\\hub\\hub.gd"
@@ -514,28 +420,12 @@
  "Agosto": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Al rojo vivo": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Alien_Helmet": [
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
- "Alimenta el fuego 2 veces": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Allá arriba en los árboles": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Amara": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Amigo coco": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Ana": [
   "scripts\\games\\guess_person\\guess_person_engine.gd",
@@ -544,27 +434,11 @@
  "April": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Artista del carbón": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Asado dominical": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Ataque de antojo": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Attack_Kick": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "August": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Autorretrato": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "BRIM#EA": [
   "scripts\\common\\game_teasers_rest.gd"
@@ -575,22 +449,6 @@
  "Backdrop_": [
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
  ],
- "Baja presión": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Balsa n.º 1": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Balsa n.º 2 (mejorada)": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Barril amarillo": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Bay": [
   "scripts\\games\\runner2\\runner2_flight.gd"
  ],
@@ -600,23 +458,9 @@
  "Beat it": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Bebe 2 cosas": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Belly_Dance": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Belt": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Ben": [
   "scripts\\games\\guess_person\\guess_person_engine.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
- ],
- "Bien alimentado": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Bikinis": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -647,14 +491,6 @@
   "scripts\\games\\runner2\\runner2_game.gd",
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "Bodega": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "Bol sobre bol": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Bone Nest": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
@@ -667,18 +503,8 @@
  "Box": [
   "scripts\\games\\death\\death_carousel.gd"
  ],
- "Bracer": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Breathing_Idle": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Bring down ...": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
- ],
- "Buena puntería": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Build next:": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -745,65 +571,12 @@
   "scripts\\games\\ancient_assassins\\aa_character.gd",
   "scripts\\games\\ancient_assassins\\aa_landing.gd"
  ],
- "Campamento de botas": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Campeón de tareas": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Captain Nobody": [
-  "scripts\\games\\wilson\\wilson_data.gd",
-  "scripts\\games\\beached2\\beached2_data.gd"
- ],
- "Caracolófono": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
  "Carla": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Carnada y cambio": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Casa del árbol": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "Casi invierno": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Casual game": [
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
- ],
- "Casual2_Female": [
-  "scripts\\games\\beached2\\beached2_castaway.gd",
-  "scripts\\games\\runner2\\runner2_levels.gd"
- ],
- "Casual2_Male": [
-  "scripts\\games\\wolf_pack\\wolf_pack_data.gd",
-  "scripts\\games\\beached2\\beached2_castaway.gd",
-  "scripts\\games\\runner2\\runner2_film.gd",
-  "scripts\\games\\runner2\\runner2_levels.gd"
- ],
- "Casual3_Female": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Casual3_Male": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Casual_Female": [
-  "scripts\\games\\beached2\\beached2_castaway.gd",
-  "scripts\\games\\runner2\\runner2_levels.gd"
- ],
- "Casual_Male": [
-  "scripts\\games\\beached2\\beached2_castaway.gd",
-  "scripts\\games\\runner2\\runner2_levels.gd",
-  "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Catalog: overlay for %s failed; playing the bundled copy": [
   "scripts\\common\\catalog.gd"
@@ -811,37 +584,8 @@
  "Cbad": [
   "scripts\\common\\game_logos_puzzle.gd"
  ],
- "Cheer": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Chest_Open": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Chip": [
   "scripts\\games\\chess\\chess_carousel.gd"
- ],
- "Chiringuito de cangrejos": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Chubasco pendiente": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Cien días": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Cine en casa": [
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "Club del amanecer": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Cocina una comida": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Coils": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
@@ -860,10 +604,6 @@
  ],
  "Column_Simple": [
   "scripts\\games\\runner2\\runner2_levels.gd"
- ],
- "Come una comida cocida": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "CommonTree_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
@@ -894,14 +634,8 @@
  "CommonTree_Snow_1": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
- "Complain": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Console": [
   "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
- ],
- "Consume": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Control": [
   "scripts\\games\\video_poker\\video_poker_game.gd",
@@ -928,62 +662,21 @@
  "Cowboy_Male": [
   "scripts\\games\\wolf_pack\\wolf_pack_data.gd"
  ],
- "Crawl": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Crawling": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Create": [
   "scripts\\games\\death\\death_carousel.gd"
  ],
  "Crimson Throne": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Croquetas de cangrejo": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Crouch_Hold": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Crouch_Idle_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Cry": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Crystal Seals": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Cuenta que te cuenta": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Cámara fría": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "DEV (F9)": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
- "Dance_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Dancing_Twerk": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Date": [
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
- ],
- "Death": [
-  "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
-  "scripts\\games\\beached2\\beached2_castaway.gd",
-  "scripts\\games\\death\\death_carousel.gd"
- ],
- "Death01": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "December": [
   "scripts\\account\\consent_screen.gd"
@@ -991,32 +684,15 @@
  "Deco": [
   "scripts\\games\\gem_match\\gem_match_game.gd"
  ],
- "Defeated": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "DejaVu Sans font": [
   "scripts\\common\\third_party.gd"
- ],
- "Desalinizadora": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Dev": [
   "scripts\\hub\\categories.gd",
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Devolver al remitente": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Diciembre": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Dig_And_Plant_Seeds": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Digging": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Dim": [
   "scripts\\games\\death\\death_carousel.gd"
@@ -1043,13 +719,6 @@
  "Drops towers that shoot enemies.": [
   "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
  ],
- "Dying": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Día de eclipse": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "ENABLE word list": [
   "scripts\\common\\third_party.gd"
  ],
@@ -1058,10 +727,6 @@
  ],
  "Eating": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
- ],
- "El compost ocurre": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Elsa": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1166,18 +831,12 @@
  "Event Storm": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Excited": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Executioner": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
- ],
- "Exercise": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Eye": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
@@ -1189,51 +848,14 @@
  "Eyes Everywhere": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Fabrica algo": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Falling_Flat_Impact": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Farm_Harvest": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Farm_PlantSeed": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Farm_Watering": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Faro del disparate": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "Faro del sinsentido": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Febrero": [
   "scripts\\account\\consent_screen.gd"
  ],
  "February": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Feet": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Female_Peasant": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Female_Ranger": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Femi": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Filósofo": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Finish a mission to unlock it here.": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
@@ -1242,48 +864,9 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\evolution_game.gd"
  ],
- "Fish_": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fish_Bite": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fish_Cast": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fish_Catch": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fish_End": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fish_Miss": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fish_Reel": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fish_Wait": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fishing_Cast": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fishing_Idle": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fist": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Fist.R": [
   "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
- ],
- "Fixing_Kneeling": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Floating": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Flowers": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -1297,73 +880,6 @@
  "Four Corners": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Freak": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Fénix": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "GP01": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP02": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP03": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP04": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP05": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP06": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP07": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP08": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP09": [
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP10": [
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP11": [
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP12": [
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP13": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP14": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP15": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "GP16": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
  "Gala": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1376,9 +892,6 @@
  "Game speed: x%s": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
- "Gaviota Exprés": [
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
  "Glints": [
   "scripts\\common\\hub_fx.gd"
  ],
@@ -1388,23 +901,8 @@
  "Godot Engine 4": [
   "scripts\\common\\third_party.gd"
  ],
- "Golf_Bad_Shot": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Google": [
   "scripts\\account\\account_screen.gd"
- ],
- "Grab the crab": [
-  "scripts\\games\\wilson\\wilson_pastimes.gd",
-  "scripts\\games\\beached2\\beached2_pastimes.gd"
- ],
- "Grabbed a crab off the sand. Dinner has legs.": [
-  "scripts\\games\\wilson\\wilson_pastimes.gd",
-  "scripts\\games\\beached2\\beached2_pastimes.gd"
- ],
- "Gran captura": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Grass": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -1427,38 +925,8 @@
  "Grow to size N": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
- "Guardián de la llama": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Guerra de cangrejos": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Gus": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Habitual": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Hair_Beard": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Hair_Buns": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Hair_Buzzed": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Hair_BuzzedFemale": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Hair_Long": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Hair_SimpleParted": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Hana": [
   "scripts\\games\\guess_person\\guess_person_engine.gd",
@@ -1466,17 +934,6 @@
  ],
  "Hatchlings": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Haul_Walk": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Haz 3 tareas rápidas": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Haz rebotar una piedra": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Heal + 3 lives": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -1486,23 +943,6 @@
  ],
  "Hell Fire": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Hit_Head": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Hit_Reaction": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Hood": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Hora dorada": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Hueso duro de roer": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Hugo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1523,19 +963,11 @@
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_carousel.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
- "Idle": [
-  "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
-  "scripts\\games\\beached2\\beached2_castaway.gd",
-  "scripts\\games\\runner2\\runner2_walk.gd"
- ],
  "Idle_2": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "Idle_2_HeadLow": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
- ],
- "Idle_FoldArms_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Idle_Headlow": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -1545,24 +977,6 @@
  ],
  "Idle_HitReact_Right": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
- ],
- "Idle_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Idle_No_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Idle_Rail_Call": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Idle_Rail_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Idle_Talking_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Idle_Torch_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Ilka": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -1575,9 +989,6 @@
  "In development": [
   "scripts\\hub\\categories.gd"
  ],
- "Index": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Ines": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1585,9 +996,6 @@
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
- ],
- "Interact": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Intro": [
   "scripts\\games\\death\\death_game.gd"
@@ -1610,31 +1018,17 @@
  "Joel": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Jog_Fwd_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Julio": [
   "scripts\\account\\consent_screen.gd"
  ],
  "July": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Jumping": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "June": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Junio": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Junta 5 caracoles": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Junta 6 palitos": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Keep going: more points, more stars": [
   "scripts\\games\\geometry_wars\\geometry_wars_game.gd"
@@ -1645,18 +1039,8 @@
  "Kim": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Kneel_Work": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Kneepad": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Kofi": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "La grande": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Lady Six": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
@@ -1664,21 +1048,6 @@
  ],
  "Last Stand": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Laying_Moaning": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Lector de nubes": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Lectura ligera": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Lee la botella de hoy": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Left": [
   "scripts\\games\\death\\death_game.gd"
@@ -1695,10 +1064,6 @@
  "Level 28": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
- "Leñador": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "LibreOffice dictionaries; licence text in media/licenses/wordlists/": [
   "scripts\\common\\third_party.gd"
  ],
@@ -1712,56 +1077,17 @@
  "Line of Sight": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Llámame, tal vez": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Lobo de mar": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Look_Out": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Loser": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Lucia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Lunged at a crab. Ate some sand. Got the crab.": [
-  "scripts\\games\\wilson\\wilson_pastimes.gd",
-  "scripts\\games\\beached2\\beached2_pastimes.gd"
  ],
  "MPL 1.1 (option of the MPL/GPL/LGPL tri-licence)": [
   "scripts\\common\\third_party.gd"
  ],
- "Macarena_Dance": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Main_Light": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
- "Male_Peasant": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Male_Ranger": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Mano verde": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Mansión de arena": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "March": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Marta (island 4)": [
-  "scripts\\games\\wilson\\wilson_data.gd",
-  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Marzo": [
   "scripts\\account\\consent_screen.gd"
@@ -1772,44 +1098,21 @@
  "Mayo": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Mensaje del día": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Mia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Middle": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Milo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Mirastrellas": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Mister Twitch": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
- ],
- "Moda ermitaña": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Molino de viento": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Mouth": [
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
  "Move-Item -LiteralPath $n -Destination $p -Force -ErrorAction Stop;break}catch{Start-Sleep 1}};": [
   "scripts\\common\\pc_updater.gd"
- ],
- "Museo del fracaso": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Mushroom_Bottom": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -1832,29 +1135,14 @@
  "Nayra": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
- "Needs": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
- "New recipe": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
  "Next: two bosses at once. Use the walls": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Nico": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Niebla de guerra": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "No clock: the more points, the more stars": [
   "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
- ],
- "Nod": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Noor": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1877,14 +1165,6 @@
  "Octubre": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Ojo de águila": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Old Bram": [
-  "scripts\\games\\wilson\\wilson_data.gd",
-  "scripts\\games\\beached2\\beached2_data.gd"
- ],
  "Old Thorn": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
@@ -1905,16 +1185,6 @@
   "scripts\\games\\runner2\\runner2_flight.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
- "Open_Box": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Opening_A_Lid": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Otra vez con filo": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Pablo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1933,57 +1203,18 @@
  "PalmTree_4": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
- "Papa caliente": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Parlanchín": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Pasatiempos de ola de calor": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Path": [
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\death\\death_carousel.gd"
  ],
- "Pauldron": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Peace in Pieces": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Pesca 3 peces hoy": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Pesca lunar": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Pescadero": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Phantom Hour": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Phone": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Pia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "PickUp_Table": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Pick_Fruit": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Picking_Up": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Pickup_Health": [
   "scripts\\games\\runner2\\runner2_levels.gd"
@@ -1999,14 +1230,6 @@
  ],
  "Pickup_Thunder": [
   "scripts\\games\\runner2\\runner2_levels.gd"
- ],
- "Picoteo de medianoche": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Pies de barro": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "PineTree_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
@@ -2035,16 +1258,6 @@
  ],
  "PineTree_Snow_3": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
- ],
- "Pinky": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Pirate_Male": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Planeador: Plan Z de escape": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Plant": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -2093,26 +1306,15 @@
  "Points to spend: %s": [
   "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
  ],
- "Pole position": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Portal": [
   "scripts\\games\\sky_hop\\sky_hop_world.gd"
  ],
- "Pose": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
+ "Prev": [
+  "scripts\\games\\video_poker\\video_poker_carousel.gd",
+  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Preview": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
- ],
- "Primeros auxilios": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Priya (island 9)": [
-  "scripts\\games\\wilson\\wilson_data.gd",
-  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "Prop_AccessPoint": [
   "scripts\\games\\runner2\\runner2_levels.gd"
@@ -2156,19 +1358,6 @@
  "Puffs": [
   "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd"
  ],
- "Pull_Plant": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Punch": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Puro genio": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Push_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Quin": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -2181,33 +1370,14 @@
  "RYYRRY.": [
   "scripts\\common\\game_teasers_puzzle.gd"
  ],
- "Racha seca": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Radio de coco": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
  "Rami": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Rastrea la orilla 2 veces": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Rastreador de playa": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Raul": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Ravens": [
   "scripts\\games\\wolf_pack\\wolf_pack_ravens.gd"
- ],
- "Recreativa de playa": [
-  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
@@ -2225,11 +1395,11 @@
   "scripts\\games\\bunco\\dice_kit.gd",
   "scripts\\games\\ship_captain_crew\\dice_kit.gd"
  ],
- "Rejected": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Rested +30% · 6:12": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
+ ],
+ "Result": [
+  "scripts\\games\\chess\\chess_engine.gd"
  ],
  "Ricochet": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
@@ -2317,50 +1487,20 @@
  "Rubí": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
- "Run": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Run_Carry": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "S.TOP#.": [
   "scripts\\common\\game_teasers_rest.gd"
  ],
  "SIL Open Font License 1.1": [
   "scripts\\common\\third_party.gd"
  ],
- "SOS en la arena": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "ST#E": [
   "scripts\\common\\game_logos_rest.gd"
- ],
- "Sacude 3 palmeras": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Sal de la tierra": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Saltapiedras": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Salón de la vergüenza": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Sami": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Sanctum": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Santuario del coco dorado": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Say Continue": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
@@ -2371,26 +1511,11 @@
  "Score points: no clock": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Scream": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Sed de coco": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Semillas de duda": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "September": [
   "scripts\\account\\consent_screen.gd"
  ],
  "Septiembre": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Señales de humo": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Shadow Pack": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
@@ -2407,50 +1532,15 @@
  "Ship_Striker": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "Shirt": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Shots can't pass the walls: duck behind them": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Show de talentos": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Siege": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Sinfonía de latas": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Sintoniza": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Site": [
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
- ],
- "Sitting_Angry": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Sitting_Clap": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Sitting_Idle": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Sitting_Rubbing_Arm": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Skin": [
-  "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
-  "scripts\\games\\beached2\\beached2_castaway.gd",
-  "scripts\\games\\runner2\\runner2_walk.gd"
- ],
- "Sleeping_Idle": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Slide": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
@@ -2472,18 +1562,6 @@
   "scripts\\games\\runner2\\runner2_game.gd",
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
- ],
- "Solo de tambor": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Someone called Dot": [
-  "scripts\\games\\wilson\\wilson_data.gd",
-  "scripts\\games\\beached2\\beached2_data.gd"
- ],
- "Sopa del día": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Souls fly to you from farther away.": [
   "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
@@ -2530,26 +1608,8 @@
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
- "Squat": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Standing_Arguing": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Standing_Clap": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Standing_Greeting": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Standing_Melee_Attack_Downward": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Start-Process -FilePath $e -WorkingDirectory (Split-Path $e)": [
   "scripts\\common\\pc_updater.gd"
- ],
- "Start_Plank": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "Stepper": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
@@ -2557,24 +1617,12 @@
  "Stone Garden": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
- "Study the plants (+Foraging)": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
  "Sub": [
   "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
   "scripts\\games\\death\\death_carousel.gd"
  ],
- "Submarino de barril": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
  "Subtitle": [
   "scripts\\games\\tarot\\landing_styles.gd"
- ],
- "Suerte de olla": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Suit_Female": [
   "scripts\\games\\runner2\\runner2_film.gd",
@@ -2583,32 +1631,8 @@
  "Suit_Male": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "Superhero_Female_FullBody": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Superhero_Male_FullBody": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Superviviente de tormentas": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Susurrador de peces": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Swatches": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
- ],
- "Swim_Fwd_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Sword_Attack": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Tabla de mareas": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Tainá": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -2621,14 +1645,6 @@
  ],
  "Teeth": [
   "scripts\\games\\runner2\\runner2_walk.gd"
- ],
- "Temporada de quemaduras": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Tesoro de la marea baja": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "The Bone Scorpion sends spiders and marks its strikes in red: keep moving": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
@@ -2660,42 +1676,14 @@
  "Theo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Thumb": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Tight Spot": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
- ],
- "Tirachinas de botellas": [
-  "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "To size 10": [
   "scripts\\games\\evolution\\evolution_game.gd"
  ],
  "Tom": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Toma 2 siestas": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Too wet to cook: wait for the rain to pass.": [
-  "scripts\\games\\wilson\\wilson_engine.gd",
-  "scripts\\games\\beached2\\beached2_engine.gd"
- ],
- "Torre del catalejo": [
-  "scripts\\games\\wilson\\wilson_projects.gd",
-  "scripts\\games\\beached2\\beached2_projects.gd"
- ],
- "Trampilla": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Treading_Water": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "TreeChopping_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "TreeStump_Moss": [
   "scripts\\games\\wolf_pack\\wolf_pack_meet3d.gd",
@@ -2708,83 +1696,8 @@
  "Turn on Color names in ⚙ Options to see the name of a color when you pick it up, in your language or in English and Spanish.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
  ],
- "Twist_Dance": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Chest_Open": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Consume": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Crouch_Fwd_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Crouch_Idle_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Farm_Harvest": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Farm_PlantSeed": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Farm_Watering": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Fixing_Kneeling": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Idle_Lantern_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Idle_Rail_Call": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Idle_Rail_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Idle_TalkingPhone_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Interact": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_OverhandThrow": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_PickUp_Table": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Push_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Sword_Attack": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_TreeChopping_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Walk_Carry_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "U_Yes": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
  "Umar": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Un hoyo de nada": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Un mes de domingos": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Una semana ya": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "Up": [
   "scripts\\games\\death\\death_game.gd"
@@ -2801,41 +1714,18 @@
  "Vera": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Victory_Idle": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Vida limpia": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Vientos de cambio": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "View3D": [
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
  ],
- "Vigía del tiempo": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
+ "WAVE n / 10": [
+  "scripts\\games\\sky_archers\\sky_archers_game.gd"
+ ],
+ "WAVE n CLEARED": [
+  "scripts\\games\\sky_archers\\sky_archers_game.gd"
  ],
  "WOLF_TOUCH": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
- ],
- "Walk": [
-  "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
-  "scripts\\games\\beached2\\beached2_castaway.gd",
-  "scripts\\games\\runner2\\runner2_walk.gd"
- ],
- "Walk_Carry": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Walk_Carry_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Walk_Loop": [
-  "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
  "WallAstra_Straight": [
   "scripts\\games\\runner2\\runner2_levels.gd"
@@ -2857,10 +1747,6 @@
  ],
  "Water is slippery and fast; ice too. Grass grips. Climbing a hill slows you down a little; the ground never stops your shots, only grey cliffs do.": [
   "scripts\\games\\hover_duel\\hover_duel_help.gd"
- ],
- "Weather (auto = the seeded controller)": [
-  "scripts\\games\\wilson\\wilson_debug.gd",
-  "scripts\\games\\beached2\\beached2_debug.gd"
  ],
  "Web Spinners": [
   "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
@@ -2923,10 +1809,6 @@
  "Yara": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
- "Yoga en la playa": [
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
- ],
  "Your pins fire more often.": [
   "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
  ],
@@ -2966,11 +1848,6 @@
  ],
  "\\[lb\\]([^\\]]+)\\]\\((https?://[^)\\s]+|mailto:[^)\\s]+)\\)": [
   "scripts\\common\\consent.gd"
- ],
- "_OwnMusic": [
-  "scripts\\games\\wilson\\wilson_music.gd",
-  "scripts\\games\\beached2\\beached2_music.gd",
-  "scripts\\games\\ink_ninja\\ink_ninja_music.gd"
  ],
  "_Snow": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -3056,10 +1933,6 @@
  "at size 10 it says grow to size 11... there is no size 11": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
- "auto (controller)": [
-  "scripts\\games\\wilson\\wilson_debug.gd",
-  "scripts\\games\\beached2\\beached2_debug.gd"
- ],
  "backRankMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
@@ -3099,19 +1972,11 @@
  "can come down a little more": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
- "can't drop? can't store it?": [
-  "scripts\\games\\wilson\\wilson_engine.gd",
-  "scripts\\games\\beached2\\beached2_engine.gd"
- ],
  "can't open": [
   "scripts\\common\\catalog.gd"
  ],
  "can't write": [
   "scripts\\common\\catalog.gd"
- ],
- "catch a fish... but what do I do?": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "ccccccccccccccccccccBBByyyttccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -3159,14 +2024,6 @@
  ],
  "damage taken": [
   "scripts\\games\\last_shift\\last_shift_health_bar.gd"
- ],
- "day:%d": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
- "day:<n>": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
  ],
  "ddddddddddddhhhhaaaqqBBBCCCqqqqqqaaahhhddddddddddddddddddseeeeeeeeeeeesssssskfff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -3233,10 +2090,6 @@
  ],
  "emloiiffdaaasssppprrrpssvwgabbaagggppppppttAAhhhhhhhhhhhhbfcjoCAxeeeee..........": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
- ],
- "ev:%s:%s": [
-  "scripts\\games\\wilson\\wilson_engine.gd",
-  "scripts\\games\\beached2\\beached2_engine.gd"
  ],
  "face_%s_%s": [
   "scripts\\games\\video_poker\\video_poker_cards.gd"
@@ -3394,10 +2247,6 @@
  "hangingPiece": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
- "hard to read": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
  "head%d": [
   "scripts\\games\\star_runner\\star_runner_world.gd"
  ],
@@ -3464,9 +2313,6 @@
  "iioooollllkkkmmmmmmeeeeeeeemmmmmmkkiiizyddddaaaaaassuqqqrqqssnBBaabddfffccjiiokk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "in front": [
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
  "in the menus": [
   "scripts\\hub\\hub.gd"
  ],
@@ -3521,75 +2367,6 @@
  "kkkkxxxxxkkkkkkkkkkBBBByyyttxxxxkkkkkkkkkkkkkjjjjjuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "knat/crops_bambooStageA": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/crops_bambooStageB": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/crops_cornStageC": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/crops_dirtDoubleRow": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/crops_leafsStageA": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/crops_leafsStageB": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/flower_purpleA": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/flower_redA": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/flower_yellowA": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/grass_leafsLarge": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/plant_bushDetailed": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/plant_bushLarge": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/plant_bushSmall": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/plant_flatShort": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/plant_flatTall": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/stone_largeA": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/stone_smallA": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/stone_smallB": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/stone_smallC": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/stump_roundDetailed": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/tree_palmBend": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/tree_palmDetailedTall": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "knat/tree_palmTall": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
  "lake%d": [
   "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
@@ -3641,9 +2418,6 @@
  "log_stackLarge": [
   "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
- ],
- "look around": [
-  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "lvl%d": [
   "scripts\\games\\color_sort\\color_sort_game.gd",
@@ -3728,22 +2502,8 @@
  "oooollllkkkmmmeeeeeeeeeeeeeemmmmmmkkllliiiddddaaaassuqqqqqqssnBBaabddddffcjiiokk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "open the crate - shes pushing": [
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
- "palm:A": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
- "palm:B": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
  "palm:C": [
   "scripts\\games\\wilson\\wilson_game.gd"
- ],
- "palm:E": [
-  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "pinch to zoom": [
   "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
@@ -3772,58 +2532,6 @@
  "ppppppppppptttssstoooooovvoooottsoooAtpppttssstttppppppppppttssstddppppppppppppt": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "qfish/Dolphin": [
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "qpir/Characters_Skeleton": [
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "qpir/Environment_Cliff1": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_Cliff2": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_Cliff3": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_Cliff4": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_LargeBones": [
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "qpir/Environment_PalmTree_1": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_PalmTree_2": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_PalmTree_3": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_Rock_1": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_Rock_2": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_Rock_3": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_Rock_4": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_Rock_5": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qpir/Environment_Skulls": [
-  "scripts\\games\\beached2\\beached2_models.gd",
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
- "qpir/Prop_Skull": [
-  "scripts\\games\\beached2\\beached2_world.gd"
- ],
  "qqqqqqqqqqccbbbbbbiiBBCCCCibiiiiiiiiiqqqqqqqqqqqqqqqqqqqffffffffqqqqqqqqqqqqqqqq": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -3832,27 +2540,6 @@
  ],
  "qqqqqqqqqqqqqaaiiiiaBBBBBBBvvvviiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqaaaaaaqaaaaaaaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
- ],
- "qsurv/Backpack": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qsurv/Knife": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qsurv/Pot": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qsurv/Pot_Small": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qsurv/Radio": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qsurv/Raft": [
-  "scripts\\games\\beached2\\beached2_models.gd"
- ],
- "qsurv/Raft_Paddle": [
-  "scripts\\games\\beached2\\beached2_models.gd"
  ],
  "quietMove": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
@@ -3874,160 +2561,6 @@
  ],
  "red:%d:%d:big": [
   "scripts\\games\\ink_ninja\\ink_ninja_engine.gd"
- ],
- "register_screen: unknown type ": [
-  "scripts\\games\\chess\\home_kit.gd",
-  "scripts\\games\\sudoku\\home_kit.gd",
-  "scripts\\games\\minesweeper\\home_kit.gd",
-  "scripts\\games\\tictactoe\\home_kit.gd",
-  "scripts\\games\\connect4\\home_kit.gd",
-  "scripts\\games\\checkers\\home_kit.gd",
-  "scripts\\games\\reversi\\home_kit.gd",
-  "scripts\\games\\sea_battle\\home_kit.gd",
-  "scripts\\games\\dots_boxes\\home_kit.gd",
-  "scripts\\games\\mancala\\home_kit.gd",
-  "scripts\\games\\backgammon\\home_kit.gd",
-  "scripts\\games\\morris\\home_kit.gd",
-  "scripts\\games\\peg_solitaire\\home_kit.gd",
-  "scripts\\games\\lights_out\\home_kit.gd",
-  "scripts\\games\\box_pusher\\home_kit.gd",
-  "scripts\\games\\fifteen_puzzle\\home_kit.gd",
-  "scripts\\games\\g2048\\home_kit.gd",
-  "scripts\\games\\kakuro\\home_kit.gd",
-  "scripts\\games\\nonogram\\home_kit.gd",
-  "scripts\\games\\code_breaker\\home_kit.gd",
-  "scripts\\games\\hanoi\\home_kit.gd",
-  "scripts\\games\\calcudoku\\home_kit.gd",
-  "scripts\\games\\pipe_flow\\home_kit.gd",
-  "scripts\\games\\five_in_row\\home_kit.gd",
-  "scripts\\games\\mahjong\\home_kit.gd",
-  "scripts\\games\\arrow_pop\\home_kit.gd",
-  "scripts\\games\\flood_it\\home_kit.gd",
-  "scripts\\games\\same_game\\home_kit.gd",
-  "scripts\\games\\binary_grid\\home_kit.gd",
-  "scripts\\games\\hex\\home_kit.gd",
-  "scripts\\games\\maze_trail\\home_kit.gd",
-  "scripts\\games\\bridge_master\\home_kit.gd",
-  "scripts\\games\\block_escape\\home_kit.gd",
-  "scripts\\games\\lot_escape\\home_kit.gd",
-  "scripts\\games\\arrow_cube\\home_kit.gd",
-  "scripts\\games\\maze_paint\\home_kit.gd",
-  "scripts\\games\\knot_untie\\home_kit.gd",
-  "scripts\\games\\paint_numbers\\home_kit.gd",
-  "scripts\\games\\water_flow\\home_kit.gd",
-  "scripts\\games\\trivia\\home_kit.gd",
-  "scripts\\games\\quick_math\\home_kit.gd",
-  "scripts\\games\\memory_grid\\home_kit.gd",
-  "scripts\\games\\color_clash\\home_kit.gd",
-  "scripts\\games\\number_series\\home_kit.gd",
-  "scripts\\games\\digit_recall\\home_kit.gd",
-  "scripts\\games\\sketch_it\\home_kit.gd",
-  "scripts\\games\\trace_it\\home_kit.gd",
-  "scripts\\games\\trivia_battle\\home_kit.gd",
-  "scripts\\games\\color_sort\\home_kit.gd",
-  "scripts\\games\\hidato\\home_kit.gd",
-  "scripts\\games\\creation\\home_kit.gd",
-  "scripts\\games\\evolution\\home_kit.gd",
-  "scripts\\games\\rectangles\\home_kit.gd",
-  "scripts\\games\\arrows\\home_kit.gd",
-  "scripts\\games\\solitaire\\home_kit.gd",
-  "scripts\\games\\blackjack\\home_kit.gd",
-  "scripts\\games\\war\\home_kit.gd",
-  "scripts\\games\\crazy_eights\\home_kit.gd",
-  "scripts\\games\\go_fish\\home_kit.gd",
-  "scripts\\games\\gin_rummy\\home_kit.gd",
-  "scripts\\games\\spider\\home_kit.gd",
-  "scripts\\games\\freecell\\home_kit.gd",
-  "scripts\\games\\pyramid\\home_kit.gd",
-  "scripts\\games\\speed\\home_kit.gd",
-  "scripts\\games\\memory\\home_kit.gd",
-  "scripts\\games\\tri_peaks\\home_kit.gd",
-  "scripts\\games\\hearts\\home_kit.gd",
-  "scripts\\games\\video_poker\\home_kit.gd",
-  "scripts\\games\\sevens\\home_kit.gd",
-  "scripts\\games\\rummy\\home_kit.gd",
-  "scripts\\games\\truco\\home_kit.gd",
-  "scripts\\games\\el_9\\home_kit.gd",
-  "scripts\\games\\chinchon\\home_kit.gd",
-  "scripts\\games\\hangman\\home_kit.gd",
-  "scripts\\games\\wordle\\home_kit.gd",
-  "scripts\\games\\word_search\\home_kit.gd",
-  "scripts\\games\\crossword\\home_kit.gd",
-  "scripts\\games\\anagrams\\home_kit.gd",
-  "scripts\\games\\word_hunt\\home_kit.gd",
-  "scripts\\games\\word_ladder\\home_kit.gd",
-  "scripts\\games\\cryptogram\\home_kit.gd",
-  "scripts\\games\\word_chain\\home_kit.gd",
-  "scripts\\games\\word_wheel\\home_kit.gd",
-  "scripts\\games\\snake\\home_kit.gd",
-  "scripts\\games\\block_drop\\home_kit.gd",
-  "scripts\\games\\paddle_ball\\home_kit.gd",
-  "scripts\\games\\brick_breaker\\home_kit.gd",
-  "scripts\\games\\bird_hop\\home_kit.gd",
-  "scripts\\games\\alien_attack\\home_kit.gd",
-  "scripts\\games\\frog_crossing\\home_kit.gd",
-  "scripts\\games\\gem_match\\home_kit.gd",
-  "scripts\\games\\simon\\home_kit.gd",
-  "scripts\\games\\whack_a_mole\\home_kit.gd",
-  "scripts\\games\\reaction_test\\home_kit.gd",
-  "scripts\\games\\bubble_pop\\home_kit.gd",
-  "scripts\\games\\rock_blaster\\home_kit.gd",
-  "scripts\\games\\city_defense\\home_kit.gd",
-  "scripts\\games\\maze_muncher\\home_kit.gd",
-  "scripts\\games\\moon_lander\\home_kit.gd",
-  "scripts\\games\\stack_tower\\home_kit.gd",
-  "scripts\\games\\sky_hop\\home_kit.gd",
-  "scripts\\games\\air_hockey\\home_kit.gd",
-  "scripts\\games\\barrel_climb\\home_kit.gd",
-  "scripts\\games\\cannon_duel\\home_kit.gd",
-  "scripts\\games\\sky_archers\\home_kit.gd",
-  "scripts\\games\\mini_golf\\home_kit.gd",
-  "scripts\\games\\pool\\home_kit.gd",
-  "scripts\\games\\tilt_maze\\home_kit.gd",
-  "scripts\\games\\bug_chain\\home_kit.gd",
-  "scripts\\games\\hover_duel\\home_kit.gd",
-  "scripts\\games\\mini_golf_3d\\home_kit.gd",
-  "scripts\\games\\ancient_assassins\\home_kit.gd",
-  "scripts\\games\\sniper_hold\\home_kit.gd",
-  "scripts\\games\\red_mist\\home_kit.gd",
-  "scripts\\games\\archery\\home_kit.gd",
-  "scripts\\games\\ball_run\\home_kit.gd",
-  "scripts\\games\\tower_drop\\home_kit.gd",
-  "scripts\\games\\bouncy_ball\\home_kit.gd",
-  "scripts\\games\\tank_clash\\home_kit.gd",
-  "scripts\\games\\wolf_pack\\home_kit.gd",
-  "scripts\\games\\geometry_wars\\home_kit.gd",
-  "scripts\\games\\star_runner\\home_kit.gd",
-  "scripts\\games\\sky_raider\\home_kit.gd",
-  "scripts\\games\\last_shift\\home_kit.gd",
-  "scripts\\games\\turned\\home_kit.gd",
-  "scripts\\games\\the_runner\\home_kit.gd",
-  "scripts\\games\\crypt_crawler\\home_kit.gd",
-  "scripts\\games\\wilson\\home_kit.gd",
-  "scripts\\games\\beached2\\home_kit.gd",
-  "scripts\\games\\ink_ninja\\home_kit.gd",
-  "scripts\\games\\hesperia\\home_kit.gd",
-  "scripts\\games\\death\\home_kit.gd",
-  "scripts\\games\\runner2\\home_kit.gd",
-  "scripts\\games\\yacht\\home_kit.gd",
-  "scripts\\games\\farkle\\home_kit.gd",
-  "scripts\\games\\liars_dice\\home_kit.gd",
-  "scripts\\games\\shut_the_box\\home_kit.gd",
-  "scripts\\games\\dominoes\\home_kit.gd",
-  "scripts\\games\\pig\\home_kit.gd",
-  "scripts\\games\\bunco\\home_kit.gd",
-  "scripts\\games\\ship_captain_crew\\home_kit.gd",
-  "scripts\\games\\party_spinner\\home_kit.gd",
-  "scripts\\games\\charades\\home_kit.gd",
-  "scripts\\games\\truth_or_dare\\home_kit.gd",
-  "scripts\\games\\fortune_ball\\home_kit.gd",
-  "scripts\\games\\spirit_board\\home_kit.gd",
-  "scripts\\games\\fastest_finger\\home_kit.gd",
-  "scripts\\games\\emoji_guess\\home_kit.gd",
-  "scripts\\games\\who_am_i\\home_kit.gd",
-  "scripts\\games\\tarot\\home_kit.gd",
-  "scripts\\games\\hue_hunt\\home_kit.gd",
-  "scripts\\games\\guess_person\\home_kit.gd"
  ],
  "reloaded_%d": [
   "scripts\\games\\sky_raider\\sky_raider_game.gd"
@@ -4056,173 +2589,11 @@
  "season%d": [
   "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
  ],
- "shader_type canvas_item;\nuniform sampler2D s : hint_screen_texture, filter_linear;\nvoid fragment(){vec2 p=SCREEN_PIXEL_SIZE*6.0;vec4 c=vec4(0.0);for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++)c+=texture(s,SCREEN_UV+vec2(float(x),float(y))*p);c/=25.0;COLOR=vec4(mix(c.rgb,vec3(0.02,0.03,0.07),0.55),1.0);}": [
-  "scripts\\games\\chess\\home_kit.gd",
-  "scripts\\games\\sudoku\\home_kit.gd",
-  "scripts\\games\\minesweeper\\home_kit.gd",
-  "scripts\\games\\tictactoe\\home_kit.gd",
-  "scripts\\games\\connect4\\home_kit.gd",
-  "scripts\\games\\checkers\\home_kit.gd",
-  "scripts\\games\\reversi\\home_kit.gd",
-  "scripts\\games\\sea_battle\\home_kit.gd",
-  "scripts\\games\\dots_boxes\\home_kit.gd",
-  "scripts\\games\\mancala\\home_kit.gd",
-  "scripts\\games\\backgammon\\home_kit.gd",
-  "scripts\\games\\morris\\home_kit.gd",
-  "scripts\\games\\peg_solitaire\\home_kit.gd",
-  "scripts\\games\\lights_out\\home_kit.gd",
-  "scripts\\games\\box_pusher\\home_kit.gd",
-  "scripts\\games\\fifteen_puzzle\\home_kit.gd",
-  "scripts\\games\\g2048\\home_kit.gd",
-  "scripts\\games\\kakuro\\home_kit.gd",
-  "scripts\\games\\nonogram\\home_kit.gd",
-  "scripts\\games\\code_breaker\\home_kit.gd",
-  "scripts\\games\\hanoi\\home_kit.gd",
-  "scripts\\games\\calcudoku\\home_kit.gd",
-  "scripts\\games\\pipe_flow\\home_kit.gd",
-  "scripts\\games\\five_in_row\\home_kit.gd",
-  "scripts\\games\\mahjong\\home_kit.gd",
-  "scripts\\games\\arrow_pop\\home_kit.gd",
-  "scripts\\games\\flood_it\\home_kit.gd",
-  "scripts\\games\\same_game\\home_kit.gd",
-  "scripts\\games\\binary_grid\\home_kit.gd",
-  "scripts\\games\\hex\\home_kit.gd",
-  "scripts\\games\\maze_trail\\home_kit.gd",
-  "scripts\\games\\bridge_master\\home_kit.gd",
-  "scripts\\games\\block_escape\\home_kit.gd",
-  "scripts\\games\\lot_escape\\home_kit.gd",
-  "scripts\\games\\arrow_cube\\home_kit.gd",
-  "scripts\\games\\maze_paint\\home_kit.gd",
-  "scripts\\games\\knot_untie\\home_kit.gd",
-  "scripts\\games\\paint_numbers\\home_kit.gd",
-  "scripts\\games\\water_flow\\home_kit.gd",
-  "scripts\\games\\trivia\\home_kit.gd",
-  "scripts\\games\\quick_math\\home_kit.gd",
-  "scripts\\games\\memory_grid\\home_kit.gd",
-  "scripts\\games\\color_clash\\home_kit.gd",
-  "scripts\\games\\number_series\\home_kit.gd",
-  "scripts\\games\\digit_recall\\home_kit.gd",
-  "scripts\\games\\sketch_it\\home_kit.gd",
-  "scripts\\games\\trace_it\\home_kit.gd",
-  "scripts\\games\\trivia_battle\\home_kit.gd",
-  "scripts\\games\\color_sort\\home_kit.gd",
-  "scripts\\games\\hidato\\home_kit.gd",
-  "scripts\\games\\creation\\home_kit.gd",
-  "scripts\\games\\evolution\\home_kit.gd",
-  "scripts\\games\\rectangles\\home_kit.gd",
-  "scripts\\games\\arrows\\home_kit.gd",
-  "scripts\\games\\solitaire\\home_kit.gd",
-  "scripts\\games\\blackjack\\home_kit.gd",
-  "scripts\\games\\war\\home_kit.gd",
-  "scripts\\games\\crazy_eights\\home_kit.gd",
-  "scripts\\games\\go_fish\\home_kit.gd",
-  "scripts\\games\\gin_rummy\\home_kit.gd",
-  "scripts\\games\\spider\\home_kit.gd",
-  "scripts\\games\\freecell\\home_kit.gd",
-  "scripts\\games\\pyramid\\home_kit.gd",
-  "scripts\\games\\speed\\home_kit.gd",
-  "scripts\\games\\memory\\home_kit.gd",
-  "scripts\\games\\tri_peaks\\home_kit.gd",
-  "scripts\\games\\hearts\\home_kit.gd",
-  "scripts\\games\\video_poker\\home_kit.gd",
-  "scripts\\games\\sevens\\home_kit.gd",
-  "scripts\\games\\rummy\\home_kit.gd",
-  "scripts\\games\\truco\\home_kit.gd",
-  "scripts\\games\\el_9\\home_kit.gd",
-  "scripts\\games\\chinchon\\home_kit.gd",
-  "scripts\\games\\hangman\\home_kit.gd",
-  "scripts\\games\\wordle\\home_kit.gd",
-  "scripts\\games\\word_search\\home_kit.gd",
-  "scripts\\games\\crossword\\home_kit.gd",
-  "scripts\\games\\anagrams\\home_kit.gd",
-  "scripts\\games\\word_hunt\\home_kit.gd",
-  "scripts\\games\\word_ladder\\home_kit.gd",
-  "scripts\\games\\cryptogram\\home_kit.gd",
-  "scripts\\games\\word_chain\\home_kit.gd",
-  "scripts\\games\\word_wheel\\home_kit.gd",
-  "scripts\\games\\snake\\home_kit.gd",
-  "scripts\\games\\block_drop\\home_kit.gd",
-  "scripts\\games\\paddle_ball\\home_kit.gd",
-  "scripts\\games\\brick_breaker\\home_kit.gd",
-  "scripts\\games\\bird_hop\\home_kit.gd",
-  "scripts\\games\\alien_attack\\home_kit.gd",
-  "scripts\\games\\frog_crossing\\home_kit.gd",
-  "scripts\\games\\gem_match\\home_kit.gd",
-  "scripts\\games\\simon\\home_kit.gd",
-  "scripts\\games\\whack_a_mole\\home_kit.gd",
-  "scripts\\games\\reaction_test\\home_kit.gd",
-  "scripts\\games\\bubble_pop\\home_kit.gd",
-  "scripts\\games\\rock_blaster\\home_kit.gd",
-  "scripts\\games\\city_defense\\home_kit.gd",
-  "scripts\\games\\maze_muncher\\home_kit.gd",
-  "scripts\\games\\moon_lander\\home_kit.gd",
-  "scripts\\games\\stack_tower\\home_kit.gd",
-  "scripts\\games\\sky_hop\\home_kit.gd",
-  "scripts\\games\\air_hockey\\home_kit.gd",
-  "scripts\\games\\barrel_climb\\home_kit.gd",
-  "scripts\\games\\cannon_duel\\home_kit.gd",
-  "scripts\\games\\sky_archers\\home_kit.gd",
-  "scripts\\games\\mini_golf\\home_kit.gd",
-  "scripts\\games\\pool\\home_kit.gd",
-  "scripts\\games\\tilt_maze\\home_kit.gd",
-  "scripts\\games\\bug_chain\\home_kit.gd",
-  "scripts\\games\\hover_duel\\home_kit.gd",
-  "scripts\\games\\mini_golf_3d\\home_kit.gd",
-  "scripts\\games\\ancient_assassins\\home_kit.gd",
-  "scripts\\games\\sniper_hold\\home_kit.gd",
-  "scripts\\games\\red_mist\\home_kit.gd",
-  "scripts\\games\\archery\\home_kit.gd",
-  "scripts\\games\\ball_run\\home_kit.gd",
-  "scripts\\games\\tower_drop\\home_kit.gd",
-  "scripts\\games\\bouncy_ball\\home_kit.gd",
-  "scripts\\games\\tank_clash\\home_kit.gd",
-  "scripts\\games\\wolf_pack\\home_kit.gd",
-  "scripts\\games\\geometry_wars\\home_kit.gd",
-  "scripts\\games\\star_runner\\home_kit.gd",
-  "scripts\\games\\sky_raider\\home_kit.gd",
-  "scripts\\games\\last_shift\\home_kit.gd",
-  "scripts\\games\\turned\\home_kit.gd",
-  "scripts\\games\\the_runner\\home_kit.gd",
-  "scripts\\games\\crypt_crawler\\home_kit.gd",
-  "scripts\\games\\wilson\\home_kit.gd",
-  "scripts\\games\\beached2\\home_kit.gd",
-  "scripts\\games\\ink_ninja\\home_kit.gd",
-  "scripts\\games\\hesperia\\home_kit.gd",
-  "scripts\\games\\death\\home_kit.gd",
-  "scripts\\games\\runner2\\home_kit.gd",
-  "scripts\\games\\yacht\\home_kit.gd",
-  "scripts\\games\\farkle\\home_kit.gd",
-  "scripts\\games\\liars_dice\\home_kit.gd",
-  "scripts\\games\\shut_the_box\\home_kit.gd",
-  "scripts\\games\\dominoes\\home_kit.gd",
-  "scripts\\games\\pig\\home_kit.gd",
-  "scripts\\games\\bunco\\home_kit.gd",
-  "scripts\\games\\ship_captain_crew\\home_kit.gd",
-  "scripts\\games\\party_spinner\\home_kit.gd",
-  "scripts\\games\\charades\\home_kit.gd",
-  "scripts\\games\\truth_or_dare\\home_kit.gd",
-  "scripts\\games\\fortune_ball\\home_kit.gd",
-  "scripts\\games\\spirit_board\\home_kit.gd",
-  "scripts\\games\\fastest_finger\\home_kit.gd",
-  "scripts\\games\\emoji_guess\\home_kit.gd",
-  "scripts\\games\\who_am_i\\home_kit.gd",
-  "scripts\\games\\tarot\\home_kit.gd",
-  "scripts\\games\\hue_hunt\\home_kit.gd",
-  "scripts\\games\\guess_person\\home_kit.gd"
- ],
- "sleep:%s:%s|": [
-  "scripts\\games\\wilson\\wilson_game.gd",
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
  "smotheredMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
  "soften / lower the elevation changes": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
- ],
- "spark kit": [
-  "scripts\\games\\wilson\\wilson_engine.gd",
-  "scripts\\games\\beached2\\beached2_engine.gd"
  ],
  "spend DNA on Growth": [
   "scripts\\games\\evolution\\evolution_engine.gd"
@@ -4248,10 +2619,6 @@
  "stripes|%s|%s|%d|%s": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "stuff is hard to read": [
-  "scripts\\games\\wilson\\wilson_slot.gd",
-  "scripts\\games\\beached2\\beached2_slot.gd"
- ],
  "talk%d": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
@@ -4271,10 +2638,6 @@
  "tent_smallClosed": [
   "scripts\\games\\wolf_pack\\wolf_pack_wild3d.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
- ],
- "the bonfire won't build": [
-  "scripts\\games\\wilson\\wilson_data.gd",
-  "scripts\\games\\beached2\\beached2_data.gd"
  ],
  "the glow needs to attract more predators": [
   "scripts\\games\\evolution\\evolution_engine.gd"
@@ -4357,21 +2720,8 @@
  "vvwwwwbbvvvvvAbAb....bbvvvvvbbbbbuuubbbwwwvvvvvvvAb...bbbvvbddvvvvwbbwwwdbbvvvvv": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "walk and crouch no": [
-  "scripts\\games\\beached2\\beached2_game.gd"
- ],
  "walk%s%s%s%s": [
   "scripts\\games\\runner2\\runner2_game.gd"
- ],
- "weather sense": [
-  "scripts\\games\\wilson\\wilson_data.gd",
-  "scripts\\games\\wilson\\wilson_engine.gd",
-  "scripts\\games\\wilson\\wilson_pastimes.gd",
-  "scripts\\games\\wilson\\wilson_quests.gd",
-  "scripts\\games\\beached2\\beached2_data.gd",
-  "scripts\\games\\beached2\\beached2_engine.gd",
-  "scripts\\games\\beached2\\beached2_pastimes.gd",
-  "scripts\\games\\beached2\\beached2_quests.gd"
  ],
  "weekly-%d": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
