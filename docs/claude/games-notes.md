@@ -160,6 +160,14 @@ Engine test for all nine: `tools/test_new_games_2026_11.gd` (pure engines, no sa
 - New stat "Targets tagged" (each new tag, saved at the contract's end) and the 🏷 Spotter medal (100).
 - Denser: +2/+3/+4 enemies per level over the contract table and two more patrols (`reset`); valley detail 260 items (was 150) with new parked cars and small sheds (`detail_items`, still kept out of every line of sight); more trees in the Alpine forest and the jungle canopy; more grass tufts.
 
+## Archery Clash 2D (`sky_archers`, Action; levels, armour, Armory 2026-12-22)
+- Two modes: `levels` (`SkyEngine.LEVELS`, four regions of five, a captain closes each) and `survival` (10 waves, then endless; leaderboard "Best kills"). The map (`map`) holds the difficulty; PLAY starts the furthest open level.
+- `sky_archers_progress.gd` = what lasts (stars, coins earned, gear; coins in hand = earned - spent, so the cloud merge never doubles them). `_cash_in()` pays a run's left-over coins once.
+- Armour: helmet / chest / greaves each take `armor_max()` hits, then fall off (`crack:` / `break:` events); body hits past the armour take health.
+- Time stops between waves (`engine.supply`) until NEXT WAVE. Enemy fire rate = `FIRE_RATE` 0.75 (owner: 25% slower).
+- `sky_archers_figure.gd` draws every archer; `tools/sky_archers_art.py` paints islands, armour, icons (`icons` or a region name redraws only that; then `--import`).
+- Tests: `tools/test_sky_archers.gd` (rules, bots per level range), pictures `tools/shot_sky_archers.gd`, both on a throwaway APPDATA.
+
 ## Archery Master (`archery`, Action; menus + look pass 2026-12-14)
 Portrait. Engine `archery_engine.gd` (duel / bingo / rush; `to_dict` / `from_dict` since 2026-12-14), scene
 `archery_game.gd` over the owner's art (`blank.jpg` range, `target.jpg` close-up, `title.png`). Menus on the

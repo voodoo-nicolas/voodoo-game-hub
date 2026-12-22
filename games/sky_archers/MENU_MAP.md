@@ -1,5 +1,20 @@
 # Archery Clash 2D (sky_archers) — menu map (menu-redesign skill)
 
+## 2026-12-22: levels, Armory, armour (owner: "looks basic ... no long term power up ... no level select")
+
+| Screen | What stands there | Boxes |
+|---|---|---|
+| Landing | the owner's art untouched, bought armour drawn over the painted archer; PLAY · Level n / RESUME / SURVIVAL; Levels, Armory, Records, Options as pictures; ← ; Skull badge; footer | PLAY |
+| MAP (`map`) | five islands of a region with stars, your archer on the next one; ‹ › regions; Easy / Normal / Hard as underlined words; Survival picture | 0 |
+| ARMORY (`armory`) | your archer in the gear you own; armour, longbow, quiver, heart: five steps each, coins kept between runs | 0 |
+| Play | HUD strip, arrows along the bottom, supplies on the left (pictures) | HUD |
+| Between waves | time stands still: three big supplies, NEXT WAVE | HUD, NEXT WAVE |
+| Pause | kit carousel pause, `pause_plain` | 0 |
+| Result card | docked bottom right: stars, coins for the Armory, NEXT LEVEL / PLAY AGAIN; Armory, Levels, Again, Home | HUD, card, button |
+
+Upright window: the whole painting stands across the top (title never cut), the menu under it. The LEVEL slide
+with three target doors is gone (difficulty sits on the map). Below: the plan of 2026-12-13.
+
 **Tier: STOCK** (2026-12-13). One way to play (Survival: 10 waves, then endless) at three levels, no
 setup beyond the level: the shared `menu_carousel.gd` base as it is, the owner's key art on the Landing,
 one LEVEL slide, the kit's cards. One review round. First sideways (landscape) game on the base, so

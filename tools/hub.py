@@ -787,7 +787,7 @@ NO_CLOUD_SAVE = {
     "alien_attack": "endless waves, no levels or unlocks; best score is a kit stat (synced)",
     "anagrams": "10-word rounds, no levels or unlocks; best score is a kit stat (synced)",
     "archery": "single matches and 60-second Rush runs; bows unlock from kit stats (synced), the chosen bow stays on the device",
-    "sky_archers": "coins and arrow unlocks last one run only; best run is a kit stat (synced)",
+    # (2026-12-22: levels, stars and Armory upgrades are kept: now cloud-saved) "sky_archers": "coins and arrow unlocks last one run only; best run is a kit stat (synced)",
     "backgammon": "single matches; only the game in play is saved (resume stays on the device) and stats sync",
     # (2026-12-02: Reloaded saves coins, upgrades and level: now cloud-saved) "bouncy_ball": "endless climbs, nothing kept between runs; best height is a kit stat (synced)",
     "ball_run": "endless runs, nothing kept between runs; best distance is a kit stat (synced)",

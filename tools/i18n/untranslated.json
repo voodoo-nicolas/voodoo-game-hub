@@ -6,14 +6,8 @@
   "scripts\\games\\wilson\\wilson_debug.gd",
   "scripts\\games\\beached2\\beached2_debug.gd"
  ],
- " else T.t(": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
- ],
  " if message != ": [
   "scripts\\games\\rummy\\rummy_game.gd"
- ],
- " web": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
  "# Política de Privacidad — Viral Gaming Hub\n\nVersión 1.1.0 · Vigente desde 19 de noviembre de 2026\n\n\n## 1. Responsable\n\nNicolas Gargiulo (CUIT 20-30807137-6), con domicilio en Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina (\"Viral\", \"nosotros\"), es responsable del tratamiento de los datos personales en Viral Gaming Hub (el \"Hub\"). Contacto de privacidad: Viralgamingservice@gmail.com.\n\n## 2. Qué datos recolectamos\n\n- **Cuenta:** correo electrónico, nombre de usuario, avatar/perfil e idioma. La contraseña la gestiona el sistema de autenticación y no la vemos en texto plano.\n- **Edad:** solo un tramo (13–15, 16–17, 18 o más). No guardamos tu fecha de nacimiento exacta.\n- **Actividad de juego:** puntajes, rankings, logros, calificaciones de 1 a 5 estrellas, tiempo de juego y estadísticas por juego.\n- **Social:** lista de amigos y solicitudes de amistad.\n- **Accesos y compras:** estado de pruebas gratuitas, compras individuales y suscripción, e identificadores/tokens de compra de Google Play. No recibimos ni guardamos datos de tu tarjeta.\n- **Datos técnicos:** modelo de dispositivo, versión de Android, versión de la app e idioma.\n- **Consentimientos:** qué versión de estos documentos aceptaste y cuándo.\n- **Cámara:** el minijuego de dibujo usa la cámara solo en tu dispositivo para mostrar la imagen a calcar. Las imágenes no se envían ni se guardan en nuestros servidores.\n\nNo recolectamos ubicación precisa, contactos, micrófono ni datos de tarjetas.\n\n## 3. Para qué usamos los datos\n\n- Crear y mantener tu cuenta e iniciar sesión.\n- Mostrar rankings, logros, perfil y amigos.\n- Gestionar pruebas, compras y suscripción.\n- Mostrar solo los juegos adecuados a tu tramo de edad.\n- Mejorar los juegos con estadísticas agregadas (jugadores, tiempo de juego, calificaciones).\n- Mantener la seguridad, prevenir trampas y hacer cumplir los Términos.\n- Cumplir obligaciones legales.\n\n## 4. Consentimiento\n\nTratamos tus datos con tu consentimiento libre, expreso e informado (art. 5, Ley 25.326), que otorgás al crear la cuenta. Podés retirarlo eliminando tu cuenta.\n\n## 5. Con quién compartimos datos\n\nUsamos proveedores que tratan datos en nuestro nombre:\n\n- **Supabase** (base de datos y autenticación). Región de alojamiento: US East (Ohio, us-east-2).\n- **Google (Google Play y Google Play Billing)**: distribución de la app y procesamiento de pagos.\n- **GitHub** (distribución de contenido y actualizaciones de juegos).\n\nNo vendemos tus datos. El Hub no muestra publicidad de terceros ni crea perfiles publicitarios. Podemos divulgar datos si una autoridad judicial o administrativa competente lo exige.\n\n## 6. Transferencias internacionales\n\nNuestros proveedores pueden almacenar datos fuera de Argentina. Hacemos estas transferencias con garantías contractuales adecuadas y con tu consentimiento (art. 12, Ley 25.326; Disposición DNPDP 60-E/2016). Nuestro proveedor de base de datos (Supabase) incorpora a sus términos un acuerdo de tratamiento de datos con cláusulas contractuales tipo.\n\n## 7. Cuánto tiempo los conservamos\n\nMientras tu cuenta esté activa. Si la eliminás, borramos tus datos personales dentro de los 30 días, salvo los registros de compras que debamos conservar por obligaciones contables o fiscales, y las copias de seguridad que el proveedor pudiera generar, que se sobrescriben en su ciclo normal. Las calificaciones agregadas pueden conservarse de forma anónima.\n\n## 8. Tus derechos\n\nTenés derecho a acceder, rectificar, actualizar y suprimir tus datos (arts. 14, 16 y concordantes, Ley 25.326). El acceso es gratuito a intervalos no inferiores a seis meses, salvo interés legítimo acreditado (art. 14, inc. 3).\n\n- **Eliminar tu cuenta:** Perfil → Zona de riesgo → Eliminar mi cuenta, o en https://voodoo-nicolas.github.io/voodoo-game-hub/delete-account.html.\n- **Otros pedidos:** escribinos a Viralgamingservice@gmail.com. Respondemos en los plazos legales (10 días corridos para acceso; 5 días hábiles para rectificación o supresión, según el Decreto 1558/2001).\n\nLa AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley N° 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.\n\n## 9. Menores de edad\n\nEl Hub no está dirigido a menores de 13 años y no creamos cuentas para ellos. Si detectamos una cuenta de una persona menor de esa edad, la eliminamos. Entre 13 y 17 años, el uso requiere el conocimiento y la autorización de madre, padre o tutor, y las compras requieren un adulto responsable del medio de pago. Madres, padres y tutores pueden pedir la eliminación de la cuenta escribiendo a Viralgamingservice@gmail.com.\n\n## 10. Seguridad\n\nAplicamos medidas técnicas y organizativas razonables (conexiones cifradas, controles de acceso por usuario en la base de datos). Ningún sistema es 100% seguro; si ocurre un incidente que te afecte, te lo informaremos cuando corresponda.\n\n## 11. Bienestar\n\nSi estás pasando un momento difícil, en Opciones → Ayuda encontrás líneas de apoyo gratuitas.\n\n## 12. Cambios\n\nSi cambiamos esta política de forma sustancial, te avisaremos dentro del Hub con anticipación y, cuando corresponda, pediremos que vuelvas a aceptarla.\n\n## 13. Contacto\n\nViralgamingservice@gmail.com · Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina\n": [
   "scripts\\common\\legal_text.gd"
@@ -57,9 +51,6 @@
  "#2FA38A": [
   "scripts\\common\\avatar.gd"
  ],
- "#3DFF9A": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
- ],
  "#3ee07a": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_power_bar.gd",
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
@@ -72,11 +63,6 @@
  ],
  "#4B6BDB": [
   "scripts\\common\\avatar.gd"
- ],
- "#4FB3FF": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
  ],
  "#4caf50": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
@@ -108,47 +94,17 @@
  "#9b7bff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "#B69CFF": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
- ],
  "#BC..K#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "#C65BA0": [
   "scripts\\common\\avatar.gd"
  ],
- "#CC79A7": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd"
- ],
  "#D.......rSr......b...#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
  "#D..tR....#": [
   "scripts\\games\\runner2\\runner2_levels.gd"
- ],
- "#FF4D5E": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd"
- ],
- "#FF4F5E": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
- ],
- "#FF5FA2": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
- ],
- "#FFC2D6": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
- ],
- "#FFE14D": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd",
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
- ],
- "#FFE9A0": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
- ],
- "#FFFFFF": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
  ],
  "#TAPE.S": [
   "scripts\\common\\game_teasers_rest.gd"
@@ -182,6 +138,9 @@
   "scripts\\games\\beached2\\beached2_models.gd",
   "scripts\\games\\beached2\\beached2_world.gd"
  ],
+ "#cfc6ee": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
  "#cloth": [
   "scripts\\games\\beached2\\beached2_models.gd",
   "scripts\\games\\beached2\\beached2_world.gd"
@@ -189,6 +148,9 @@
  "#coconut": [
   "scripts\\games\\beached2\\beached2_models.gd",
   "scripts\\games\\beached2\\beached2_world.gd"
+ ],
+ "#f4f0ff": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#fdf7ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
@@ -224,8 +186,8 @@
  "#ffb347": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "#ffcc55": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+ "#ffb38a": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#ffcf3f": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
@@ -237,10 +199,16 @@
  "#ffd93f": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
+ "#ffd95a": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
  "#ffd9f0": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#ffe14d": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "#ffe14f": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#ffe3a3": [
@@ -249,16 +217,25 @@
  "#ffe6f5": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "#fff27a": [
+ "#ffe9f4": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "#fff2a0": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#fff3d6": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "#fff3f8": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#fff4dc": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#fff6e0": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "#fff7b0": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#fffaf0": [
@@ -336,6 +313,9 @@
   "scripts\\games\\wilson\\wilson_debug.gd",
   "scripts\\games\\beached2\\beached2_debug.gd"
  ],
+ "%s if beaten by %s": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "%s/%s.v%d.pck": [
   "scripts\\common\\catalog.gd"
  ],
@@ -363,26 +343,11 @@
  ") + tr(": [
   "scripts\\games\\rummy\\rummy_game.gd"
  ],
- ") if T.core().has(scope) else T.t(": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
- ],
- ") if g._crook() else kit.tr(": [
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
- ],
- ") if setup.mode == ": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
- ],
- ")) if setup.ranked else (": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
- ],
  "*.jpg, *.jpeg, *.png, *.webp ; Images": [
   "scripts\\hub\\profile_screen.gd"
  ],
  "+points": [
   "scripts\\games\\bubble_pop\\bubble_pop_game.gd"
- ],
- ", cull_disabled": [
-  "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
  "-Command": [
   "scripts\\common\\pc_updater.gd"
@@ -492,6 +457,9 @@
  "10 losses": [
   "scripts\\games\\death\\death_help.gd"
  ],
+ ": %dh %02dm": [
+  "scripts\\games\\evolution\\evolution_carousel.gd"
+ ],
  "<boss>_<pose>[_hard]": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
@@ -519,6 +487,9 @@
   "scripts\\games\\runner2\\runner2_levels.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
  ],
+ "A flare draws close enemies away.": [
+  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
+ ],
  "A very polite gull": [
   "scripts\\games\\wilson\\wilson_data.gd",
   "scripts\\games\\beached2\\beached2_data.gd"
@@ -536,33 +507,6 @@
  "Acumulador": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Adreno": [
-  "scripts\\games\\arrow_cube\\arrow_cube_game.gd",
-  "scripts\\games\\sky_hop\\sky_hop_game.gd",
-  "scripts\\games\\sky_hop\\sky_hop_world.gd",
-  "scripts\\games\\air_hockey\\air_hockey_game.gd",
-  "scripts\\games\\air_hockey\\air_hockey_world.gd",
-  "scripts\\games\\hover_duel\\hover_duel_game.gd",
-  "scripts\\games\\hover_duel\\hover_duel_world.gd",
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd",
-  "scripts\\games\\ancient_assassins\\aa_character.gd",
-  "scripts\\games\\ancient_assassins\\aa_world.gd",
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd",
-  "scripts\\games\\ball_run\\ball_run_game.gd",
-  "scripts\\games\\ball_run\\ball_run_world.gd",
-  "scripts\\games\\tower_drop\\tower_drop_game.gd",
-  "scripts\\games\\tower_drop\\tower_drop_world.gd",
-  "scripts\\games\\bouncy_ball\\bouncy_ball_game.gd",
-  "scripts\\games\\bouncy_ball\\bouncy_ball_world.gd",
-  "scripts\\games\\tank_clash\\tank_clash_game.gd",
-  "scripts\\games\\tank_clash\\tank_clash_world.gd",
-  "scripts\\games\\wolf_pack\\wolf_pack_game.gd",
-  "scripts\\games\\star_runner\\star_runner_game.gd",
-  "scripts\\games\\star_runner\\star_runner_world.gd",
-  "scripts\\games\\sky_raider\\sky_raider_reloaded.gd",
-  "scripts\\games\\the_runner\\the_runner_space.gd",
-  "scripts\\games\\runner2\\runner2_space.gd"
  ],
  "Age-locked": [
   "scripts\\hub\\hub.gd"
@@ -625,9 +569,6 @@
  "BRIM#EA": [
   "scripts\\common\\game_teasers_rest.gd"
  ],
- "BUILD_NUMBER": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
- ],
  "Backdrop": [
   "scripts\\games\\death\\death_carousel.gd"
  ],
@@ -655,6 +596,9 @@
  ],
  "Bea": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Beat it": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Bebe 2 cosas": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -711,6 +655,15 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Bone Nest": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "Bone Stampede": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "Bosses down in %s": [
+  "scripts\\games\\geometry_wars\\geometry_wars_game.gd"
+ ],
  "Box": [
   "scripts\\games\\death\\death_carousel.gd"
  ],
@@ -748,9 +701,6 @@
  ],
  "Bush_Snow_2": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
- ],
- "Busy/Label": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
  "C.CCL.GG..": [
   "scripts\\common\\game_teasers_arcade.gd"
@@ -893,6 +843,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Coils": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Col": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
@@ -960,29 +913,8 @@
  "Copyright Bitstream, Inc. and Tavmjong Bah; DejaVu changes public domain; licence beside the font in assets/web_fonts/": [
   "scripts\\common\\third_party.gd"
  ],
- "Corner": [
-  "scripts\\games\\chess\\menu_carousel.gd",
-  "scripts\\games\\sudoku\\menu_carousel.gd",
-  "scripts\\games\\knot_untie\\menu_carousel.gd",
-  "scripts\\games\\water_flow\\menu_carousel.gd",
-  "scripts\\games\\evolution\\menu_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\air_hockey\\menu_carousel.gd",
-  "scripts\\games\\cannon_duel\\menu_carousel.gd",
-  "scripts\\games\\sky_archers\\menu_carousel.gd",
-  "scripts\\games\\mini_golf\\menu_carousel.gd",
-  "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
-  "scripts\\games\\archery\\menu_carousel.gd",
-  "scripts\\games\\tank_clash\\menu_carousel.gd",
-  "scripts\\games\\geometry_wars\\menu_carousel.gd",
-  "scripts\\games\\star_runner\\menu_carousel.gd",
-  "scripts\\games\\sky_raider\\menu_carousel.gd",
-  "scripts\\games\\the_runner\\menu_carousel.gd",
-  "scripts\\games\\death\\death_carousel.gd",
-  "scripts\\games\\death\\menu_carousel.gd",
-  "scripts\\games\\runner2\\menu_carousel.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd",
-  "scripts\\games\\guess_person\\menu_carousel.gd"
+ "Corner Crystals": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Costumes": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -996,11 +928,6 @@
  "Cowboy_Male": [
   "scripts\\games\\wolf_pack\\wolf_pack_data.gd"
  ],
- "Cpu": [
-  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
-  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
-  "scripts\\games\\death\\death_carousel.gd"
- ],
  "Crawl": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -1009,6 +936,9 @@
  ],
  "Create": [
   "scripts\\games\\death\\death_carousel.gd"
+ ],
+ "Crimson Throne": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Croquetas de cangrejo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -1022,6 +952,9 @@
  ],
  "Cry": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
+ ],
+ "Crystal Seals": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Cuenta que te cuenta": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -1107,43 +1040,8 @@
  "Door_Simple": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
- "Doors": [
-  "scripts\\games\\chess\\chess_carousel.gd",
-  "scripts\\games\\chess\\menu_carousel.gd",
-  "scripts\\games\\sudoku\\menu_carousel.gd",
-  "scripts\\games\\sudoku\\sudoku_carousel.gd",
-  "scripts\\games\\knot_untie\\menu_carousel.gd",
-  "scripts\\games\\water_flow\\menu_carousel.gd",
-  "scripts\\games\\evolution\\evolution_carousel.gd",
-  "scripts\\games\\evolution\\menu_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
-  "scripts\\games\\air_hockey\\menu_carousel.gd",
-  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
-  "scripts\\games\\cannon_duel\\menu_carousel.gd",
-  "scripts\\games\\sky_archers\\menu_carousel.gd",
-  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
-  "scripts\\games\\mini_golf\\menu_carousel.gd",
-  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
-  "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
-  "scripts\\games\\archery\\archery_carousel.gd",
-  "scripts\\games\\archery\\menu_carousel.gd",
-  "scripts\\games\\tank_clash\\menu_carousel.gd",
-  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
-  "scripts\\games\\geometry_wars\\menu_carousel.gd",
-  "scripts\\games\\star_runner\\menu_carousel.gd",
-  "scripts\\games\\sky_raider\\menu_carousel.gd",
-  "scripts\\games\\the_runner\\menu_carousel.gd",
-  "scripts\\games\\death\\death_carousel.gd",
-  "scripts\\games\\death\\menu_carousel.gd",
-  "scripts\\games\\runner2\\menu_carousel.gd",
-  "scripts\\games\\guess_person\\menu_carousel.gd"
- ],
- "Doors2": [
-  "scripts\\games\\chess\\chess_carousel.gd",
-  "scripts\\games\\sudoku\\sudoku_carousel.gd",
-  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
-  "scripts\\games\\archery\\archery_carousel.gd"
+ "Drops towers that shoot enemies.": [
+  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
  ],
  "Dying": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -1265,6 +1163,9 @@
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
+ "Event Storm": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Excited": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -1281,6 +1182,12 @@
  "Eye": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd",
   "scripts\\games\\runner2\\runner2_walk.gd"
+ ],
+ "Eye of the Storm": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "Eyes Everywhere": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Fabrica algo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -1331,6 +1238,10 @@
  "Finish a mission to unlock it here.": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
+ "Finishes": [
+  "scripts\\games\\evolution\\evolution_carousel.gd",
+  "scripts\\games\\evolution\\evolution_game.gd"
+ ],
  "Fish_": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -1377,174 +1288,14 @@
  "Flowers": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
- "Footer": [
-  "scripts\\games\\chess\\home_kit.gd",
-  "scripts\\games\\sudoku\\home_kit.gd",
-  "scripts\\games\\minesweeper\\home_kit.gd",
-  "scripts\\games\\tictactoe\\home_kit.gd",
-  "scripts\\games\\connect4\\home_kit.gd",
-  "scripts\\games\\checkers\\home_kit.gd",
-  "scripts\\games\\reversi\\home_kit.gd",
-  "scripts\\games\\sea_battle\\home_kit.gd",
-  "scripts\\games\\dots_boxes\\home_kit.gd",
-  "scripts\\games\\mancala\\home_kit.gd",
-  "scripts\\games\\backgammon\\home_kit.gd",
-  "scripts\\games\\morris\\home_kit.gd",
-  "scripts\\games\\peg_solitaire\\home_kit.gd",
-  "scripts\\games\\lights_out\\home_kit.gd",
-  "scripts\\games\\box_pusher\\home_kit.gd",
-  "scripts\\games\\fifteen_puzzle\\home_kit.gd",
-  "scripts\\games\\g2048\\home_kit.gd",
-  "scripts\\games\\kakuro\\home_kit.gd",
-  "scripts\\games\\nonogram\\home_kit.gd",
-  "scripts\\games\\code_breaker\\home_kit.gd",
-  "scripts\\games\\hanoi\\home_kit.gd",
-  "scripts\\games\\calcudoku\\home_kit.gd",
-  "scripts\\games\\pipe_flow\\home_kit.gd",
-  "scripts\\games\\five_in_row\\home_kit.gd",
-  "scripts\\games\\mahjong\\home_kit.gd",
-  "scripts\\games\\arrow_pop\\home_kit.gd",
-  "scripts\\games\\flood_it\\home_kit.gd",
-  "scripts\\games\\same_game\\home_kit.gd",
-  "scripts\\games\\binary_grid\\home_kit.gd",
-  "scripts\\games\\hex\\home_kit.gd",
-  "scripts\\games\\maze_trail\\home_kit.gd",
-  "scripts\\games\\bridge_master\\home_kit.gd",
-  "scripts\\games\\block_escape\\home_kit.gd",
-  "scripts\\games\\lot_escape\\home_kit.gd",
-  "scripts\\games\\arrow_cube\\home_kit.gd",
-  "scripts\\games\\maze_paint\\home_kit.gd",
-  "scripts\\games\\knot_untie\\home_kit.gd",
-  "scripts\\games\\paint_numbers\\home_kit.gd",
-  "scripts\\games\\water_flow\\home_kit.gd",
-  "scripts\\games\\trivia\\home_kit.gd",
-  "scripts\\games\\quick_math\\home_kit.gd",
-  "scripts\\games\\memory_grid\\home_kit.gd",
-  "scripts\\games\\color_clash\\home_kit.gd",
-  "scripts\\games\\number_series\\home_kit.gd",
-  "scripts\\games\\digit_recall\\home_kit.gd",
-  "scripts\\games\\sketch_it\\home_kit.gd",
-  "scripts\\games\\trace_it\\home_kit.gd",
-  "scripts\\games\\trivia_battle\\home_kit.gd",
-  "scripts\\games\\color_sort\\home_kit.gd",
-  "scripts\\games\\hidato\\home_kit.gd",
-  "scripts\\games\\creation\\home_kit.gd",
-  "scripts\\games\\evolution\\home_kit.gd",
-  "scripts\\games\\rectangles\\home_kit.gd",
-  "scripts\\games\\arrows\\home_kit.gd",
-  "scripts\\games\\solitaire\\home_kit.gd",
-  "scripts\\games\\blackjack\\home_kit.gd",
-  "scripts\\games\\war\\home_kit.gd",
-  "scripts\\games\\crazy_eights\\home_kit.gd",
-  "scripts\\games\\go_fish\\home_kit.gd",
-  "scripts\\games\\gin_rummy\\home_kit.gd",
-  "scripts\\games\\spider\\home_kit.gd",
-  "scripts\\games\\freecell\\home_kit.gd",
-  "scripts\\games\\pyramid\\home_kit.gd",
-  "scripts\\games\\speed\\home_kit.gd",
-  "scripts\\games\\memory\\home_kit.gd",
-  "scripts\\games\\tri_peaks\\home_kit.gd",
-  "scripts\\games\\hearts\\home_kit.gd",
-  "scripts\\games\\video_poker\\home_kit.gd",
-  "scripts\\games\\sevens\\home_kit.gd",
-  "scripts\\games\\rummy\\home_kit.gd",
-  "scripts\\games\\truco\\home_kit.gd",
-  "scripts\\games\\el_9\\home_kit.gd",
-  "scripts\\games\\chinchon\\home_kit.gd",
-  "scripts\\games\\hangman\\home_kit.gd",
-  "scripts\\games\\wordle\\home_kit.gd",
-  "scripts\\games\\word_search\\home_kit.gd",
-  "scripts\\games\\crossword\\home_kit.gd",
-  "scripts\\games\\anagrams\\home_kit.gd",
-  "scripts\\games\\word_hunt\\home_kit.gd",
-  "scripts\\games\\word_ladder\\home_kit.gd",
-  "scripts\\games\\cryptogram\\home_kit.gd",
-  "scripts\\games\\word_chain\\home_kit.gd",
-  "scripts\\games\\word_wheel\\home_kit.gd",
-  "scripts\\games\\snake\\home_kit.gd",
-  "scripts\\games\\block_drop\\home_kit.gd",
-  "scripts\\games\\paddle_ball\\home_kit.gd",
-  "scripts\\games\\brick_breaker\\home_kit.gd",
-  "scripts\\games\\bird_hop\\home_kit.gd",
-  "scripts\\games\\alien_attack\\home_kit.gd",
-  "scripts\\games\\frog_crossing\\home_kit.gd",
-  "scripts\\games\\gem_match\\home_kit.gd",
-  "scripts\\games\\simon\\home_kit.gd",
-  "scripts\\games\\whack_a_mole\\home_kit.gd",
-  "scripts\\games\\reaction_test\\home_kit.gd",
-  "scripts\\games\\bubble_pop\\home_kit.gd",
-  "scripts\\games\\rock_blaster\\home_kit.gd",
-  "scripts\\games\\city_defense\\home_kit.gd",
-  "scripts\\games\\maze_muncher\\home_kit.gd",
-  "scripts\\games\\moon_lander\\home_kit.gd",
-  "scripts\\games\\stack_tower\\home_kit.gd",
-  "scripts\\games\\sky_hop\\home_kit.gd",
-  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
-  "scripts\\games\\air_hockey\\home_kit.gd",
-  "scripts\\games\\barrel_climb\\home_kit.gd",
-  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
-  "scripts\\games\\cannon_duel\\home_kit.gd",
-  "scripts\\games\\sky_archers\\home_kit.gd",
-  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
-  "scripts\\games\\mini_golf\\home_kit.gd",
-  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
-  "scripts\\games\\pool\\home_kit.gd",
-  "scripts\\games\\tilt_maze\\home_kit.gd",
-  "scripts\\games\\bug_chain\\home_kit.gd",
-  "scripts\\games\\hover_duel\\home_kit.gd",
-  "scripts\\games\\mini_golf_3d\\home_kit.gd",
-  "scripts\\games\\ancient_assassins\\home_kit.gd",
-  "scripts\\games\\sniper_hold\\home_kit.gd",
-  "scripts\\games\\red_mist\\home_kit.gd",
-  "scripts\\games\\archery\\archery_carousel.gd",
-  "scripts\\games\\archery\\home_kit.gd",
-  "scripts\\games\\ball_run\\home_kit.gd",
-  "scripts\\games\\tower_drop\\home_kit.gd",
-  "scripts\\games\\bouncy_ball\\home_kit.gd",
-  "scripts\\games\\tank_clash\\home_kit.gd",
-  "scripts\\games\\wolf_pack\\home_kit.gd",
-  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
-  "scripts\\games\\geometry_wars\\home_kit.gd",
-  "scripts\\games\\star_runner\\home_kit.gd",
-  "scripts\\games\\sky_raider\\home_kit.gd",
-  "scripts\\games\\last_shift\\home_kit.gd",
-  "scripts\\games\\turned\\home_kit.gd",
-  "scripts\\games\\the_runner\\home_kit.gd",
-  "scripts\\games\\the_runner\\the_runner_carousel.gd",
-  "scripts\\games\\crypt_crawler\\home_kit.gd",
-  "scripts\\games\\wilson\\home_kit.gd",
-  "scripts\\games\\beached2\\home_kit.gd",
-  "scripts\\games\\ink_ninja\\home_kit.gd",
-  "scripts\\games\\hesperia\\home_kit.gd",
-  "scripts\\games\\death\\death_carousel.gd",
-  "scripts\\games\\death\\home_kit.gd",
-  "scripts\\games\\runner2\\home_kit.gd",
-  "scripts\\games\\runner2\\runner2_carousel.gd",
-  "scripts\\games\\yacht\\home_kit.gd",
-  "scripts\\games\\farkle\\home_kit.gd",
-  "scripts\\games\\liars_dice\\home_kit.gd",
-  "scripts\\games\\shut_the_box\\home_kit.gd",
-  "scripts\\games\\dominoes\\home_kit.gd",
-  "scripts\\games\\pig\\home_kit.gd",
-  "scripts\\games\\bunco\\home_kit.gd",
-  "scripts\\games\\ship_captain_crew\\home_kit.gd",
-  "scripts\\games\\party_spinner\\home_kit.gd",
-  "scripts\\games\\charades\\home_kit.gd",
-  "scripts\\games\\truth_or_dare\\home_kit.gd",
-  "scripts\\games\\fortune_ball\\home_kit.gd",
-  "scripts\\games\\spirit_board\\home_kit.gd",
-  "scripts\\games\\fastest_finger\\home_kit.gd",
-  "scripts\\games\\emoji_guess\\home_kit.gd",
-  "scripts\\games\\who_am_i\\home_kit.gd",
-  "scripts\\games\\tarot\\home_kit.gd",
-  "scripts\\games\\hue_hunt\\home_kit.gd",
-  "scripts\\games\\guess_person\\home_kit.gd"
- ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
  ],
  "Form": [
   "scripts\\games\\death\\death_carousel.gd"
+ ],
+ "Four Corners": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Freak": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -1664,6 +1415,15 @@
  "Grass_Short": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Grave Dance": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "Gravity Well": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "Grow to size 11": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
  "Grow to size N": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
@@ -1704,6 +1464,9 @@
   "scripts\\games\\guess_person\\guess_person_engine.gd",
   "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
+ "Hatchlings": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Haul_Walk": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
@@ -1717,6 +1480,12 @@
  ],
  "Heal + 3 lives": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
+ ],
+ "Heavy Metal": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "Hell Fire": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Hit_Head": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -1740,12 +1509,6 @@
  ],
  "Hulk": [
   "scripts\\games\\runner2\\runner2_flight.gd"
- ],
- "IQ %d  ±%d": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
- ],
- "IQ*": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
  "Icon": [
   "scripts\\games\\death\\death_game.gd"
@@ -1832,6 +1595,9 @@
  "Iris": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Iron Rain": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Ivo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1870,37 +1636,11 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
- "Keyword": [
-  "scripts\\games\\chess\\menu_carousel.gd",
-  "scripts\\games\\sudoku\\menu_carousel.gd",
-  "scripts\\games\\knot_untie\\menu_carousel.gd",
-  "scripts\\games\\water_flow\\menu_carousel.gd",
-  "scripts\\games\\water_flow\\water_flow_carousel.gd",
-  "scripts\\games\\evolution\\evolution_carousel.gd",
-  "scripts\\games\\evolution\\menu_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
-  "scripts\\games\\air_hockey\\menu_carousel.gd",
-  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
-  "scripts\\games\\cannon_duel\\menu_carousel.gd",
-  "scripts\\games\\sky_archers\\menu_carousel.gd",
-  "scripts\\games\\mini_golf\\menu_carousel.gd",
-  "scripts\\games\\mini_golf_3d\\menu_carousel.gd",
-  "scripts\\games\\archery\\menu_carousel.gd",
-  "scripts\\games\\tank_clash\\menu_carousel.gd",
-  "scripts\\games\\geometry_wars\\menu_carousel.gd",
-  "scripts\\games\\star_runner\\menu_carousel.gd",
-  "scripts\\games\\star_runner\\star_runner_carousel.gd",
-  "scripts\\games\\sky_raider\\menu_carousel.gd",
-  "scripts\\games\\sky_raider\\sky_raider_carousel.gd",
-  "scripts\\games\\the_runner\\menu_carousel.gd",
-  "scripts\\games\\the_runner\\the_runner_carousel.gd",
-  "scripts\\games\\death\\death_carousel.gd",
-  "scripts\\games\\death\\menu_carousel.gd",
-  "scripts\\games\\runner2\\menu_carousel.gd",
-  "scripts\\games\\runner2\\runner2_carousel.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd",
-  "scripts\\games\\guess_person\\menu_carousel.gd"
+ "Keep going: more points, more stars": [
+  "scripts\\games\\geometry_wars\\geometry_wars_game.gd"
+ ],
+ "Keep going: the longer you last, the more stars": [
+  "scripts\\games\\geometry_wars\\geometry_wars_game.gd"
  ],
  "Kim": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -1921,6 +1661,9 @@
  "Lady Six": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
+ ],
+ "Last Stand": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Laying_Moaning": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -1966,12 +1709,12 @@
   "scripts\\games\\ancient_assassins\\aa_world.gd",
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
+ "Line of Sight": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Llámame, tal vez": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "Loading": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
  "Lobo de mar": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -2022,6 +1765,9 @@
  ],
  "Marzo": [
   "scripts\\account\\consent_screen.gd"
+ ],
+ "Masked Ball": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Mayo": [
   "scripts\\account\\consent_screen.gd"
@@ -2094,12 +1840,18 @@
   "scripts\\games\\wilson\\wilson_game.gd",
   "scripts\\games\\beached2\\beached2_game.gd"
  ],
+ "Next: two bosses at once. Use the walls": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Nico": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Niebla de guerra": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "No clock: the more points, the more stars": [
+  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
  ],
  "Nod": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -2181,10 +1933,6 @@
  "PalmTree_4": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
- "Panel": [
-  "scripts\\games\\air_hockey\\air_hockey_game.gd",
-  "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
- ],
  "Papa caliente": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -2204,6 +1952,9 @@
  "Pauldron": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "Peace in Pieces": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Pesca 3 peces hoy": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -2215,6 +1966,9 @@
  "Pescadero": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Phantom Hour": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Phone": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -2336,6 +2090,9 @@
  "Platform_X": [
   "scripts\\games\\runner2\\runner2_levels.gd"
  ],
+ "Points to spend: %s": [
+  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
+ ],
  "Pole position": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
@@ -2345,10 +2102,6 @@
  ],
  "Pose": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
- ],
- "Prev": [
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\death\\death_carousel.gd"
  ],
  "Preview": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
@@ -2450,20 +2203,8 @@
  "Raul": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Records": [
-  "scripts\\games\\evolution\\evolution_carousel.gd",
-  "scripts\\games\\air_hockey\\air_hockey_carousel.gd",
-  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd",
-  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
-  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
-  "scripts\\games\\archery\\archery_carousel.gd",
-  "scripts\\games\\tank_clash\\tank_clash_carousel.gd",
-  "scripts\\games\\geometry_wars\\geometry_wars_carousel.gd",
-  "scripts\\games\\star_runner\\star_runner_carousel.gd",
-  "scripts\\games\\sky_raider\\sky_raider_carousel.gd",
-  "scripts\\games\\the_runner\\the_runner_carousel.gd",
-  "scripts\\games\\death\\death_carousel.gd",
-  "scripts\\games\\runner2\\runner2_carousel.gd"
+ "Ravens": [
+  "scripts\\games\\wolf_pack\\wolf_pack_ravens.gd"
  ],
  "Recreativa de playa": [
   "scripts\\games\\beached2\\beached2_projects.gd"
@@ -2471,14 +2212,33 @@
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
  ],
+ "Red Sands": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "Reduce effects": [
+  "scripts\\games\\yacht\\dice_kit.gd",
+  "scripts\\games\\farkle\\dice_kit.gd",
+  "scripts\\games\\liars_dice\\dice_kit.gd",
+  "scripts\\games\\shut_the_box\\dice_kit.gd",
+  "scripts\\games\\dominoes\\dice_kit.gd",
+  "scripts\\games\\pig\\dice_kit.gd",
+  "scripts\\games\\bunco\\dice_kit.gd",
+  "scripts\\games\\ship_captain_crew\\dice_kit.gd"
+ ],
  "Rejected": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
- "Result": [
-  "scripts\\games\\chess\\chess_engine.gd"
+ "Rested +30% · 6:12": [
+  "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
+ ],
+ "Ricochet": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Right": [
   "scripts\\games\\death\\death_game.gd"
+ ],
+ "Ring of Stone": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
@@ -2551,6 +2311,9 @@
  "Row": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
+ "Royal Guard": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Rubí": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
@@ -2592,12 +2355,21 @@
  "Sami": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Sanctum": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Santuario del coco dorado": [
   "scripts\\games\\wilson\\wilson_projects.gd",
   "scripts\\games\\beached2\\beached2_projects.gd"
  ],
  "Say Continue": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
+ ],
+ "Score %s to clear the level": [
+  "scripts\\games\\geometry_wars\\geometry_wars_game.gd"
+ ],
+ "Score points: no clock": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Scream": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
@@ -2620,6 +2392,12 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Shadow Pack": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "Shed Skin": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Shift": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
  ],
@@ -2632,9 +2410,15 @@
  "Shirt": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "Shots can't pass the walls: duck behind them": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Show de talentos": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
+ ],
+ "Siege": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Sinfonía de latas": [
   "scripts\\games\\wilson\\wilson_quests.gd",
@@ -2701,6 +2485,9 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Souls fly to you from farther away.": [
+  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
+ ],
  "Spaceship": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd",
   "scripts\\games\\the_runner\\the_runner_battle3d.gd",
@@ -2721,6 +2508,15 @@
   "scripts\\games\\the_runner\\the_runner_space.gd",
   "scripts\\games\\runner2\\runner2_film.gd",
   "scripts\\games\\runner2\\runner2_space.gd"
+ ],
+ "Specters": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "Speed x%d": [
+  "scripts\\games\\evolution\\evolution_game.gd"
+ ],
+ "Speed x1": [
+  "scripts\\games\\evolution\\evolution_game.gd"
  ],
  "Spin": [
   "scripts\\games\\the_runner\\the_runner_flight.gd",
@@ -2757,6 +2553,9 @@
  ],
  "Stepper": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
+ ],
+ "Stone Garden": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Study the plants (+Foraging)": [
   "scripts\\games\\wilson\\wilson_game.gd",
@@ -2814,6 +2613,9 @@
  "Tainá": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
+ "Tank: add me": [
+  "scripts\\games\\evolution\\evolution_game.gd"
+ ],
  "Tara": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -2828,14 +2630,47 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "The Bone Scorpion sends spiders and marks its strikes in red: keep moving": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "The Gravity Lord pulls you in: fight the pull, never fly with it": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "The Hive Queen hatches all of these: learn them here": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "The Serpent King is one long snake: shoot its body away": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "The Titan's guns go first, then its core: watch it charge": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "The Warden's shield drops when its four corner crystals break": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "The Watcher's beam stops at walls and tombstones: practise hiding": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "The level ends when every boss is dead: the faster, the more stars": [
+  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
+ ],
+ "The walls stop the beam, the shots and the grunts: duck behind them": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Theo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Thumb": [
   "scripts\\games\\beached2\\beached2_castaway.gd"
  ],
+ "Tight Spot": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Tirachinas de botellas": [
   "scripts\\games\\beached2\\beached2_projects.gd"
+ ],
+ "To size 10": [
+  "scripts\\games\\evolution\\evolution_game.gd"
  ],
  "Tom": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -2957,6 +2792,9 @@
  "Update N games": [
   "scripts\\hub\\options_screen.gd"
  ],
+ "Upgrade your ship": [
+  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
+ ],
  "VGH1.": [
   "scripts\\common\\auth.gd"
  ],
@@ -2981,12 +2819,6 @@
  "Vigía del tiempo": [
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
- ],
- "WAVE n / 10": [
-  "scripts\\games\\sky_archers\\sky_archers_game.gd"
- ],
- "WAVE n CLEARED": [
-  "scripts\\games\\sky_archers\\sky_archers_game.gd"
  ],
  "WOLF_TOUCH": [
   "scripts\\games\\wolf_pack\\wolf_pack_game.gd"
@@ -3030,6 +2862,9 @@
   "scripts\\games\\wilson\\wilson_debug.gd",
   "scripts\\games\\beached2\\beached2_debug.gd"
  ],
+ "Web Spinners": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
  "Web: couldn't mount ": [
   "scripts\\common\\web.gd"
  ],
@@ -3039,8 +2874,9 @@
  "Wheat": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
  ],
- "Will you remember?": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+ "When the clock runs out, keep going: the longer you last, the more stars": [
+  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd",
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "Willow": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
@@ -3091,6 +2927,12 @@
   "scripts\\games\\wilson\\wilson_quests.gd",
   "scripts\\games\\beached2\\beached2_quests.gd"
  ],
+ "Your pins fire more often.": [
+  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
+ ],
+ "Your skull flies faster.": [
+  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
+ ],
  "Yuki": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -3125,9 +2967,6 @@
  "\\[lb\\]([^\\]]+)\\]\\((https?://[^)\\s]+|mailto:[^)\\s]+)\\)": [
   "scripts\\common\\consent.gd"
  ],
- "\\{([LR])([+-][0-9.]+)?\\}": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_art.gd"
- ],
  "_OwnMusic": [
   "scripts\\games\\wilson\\wilson_music.gd",
   "scripts\\games\\beached2\\beached2_music.gd",
@@ -3135,6 +2974,9 @@
  ],
  "_Snow": [
   "scripts\\games\\wolf_pack\\wolf_pack_world.gd"
+ ],
+ "a LONG TENTACLE OR TWO you can slap / grab with": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "aaaaa...............................AB.AAA.........................aaaaaaaaaaaaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -3205,8 +3047,14 @@
  "aim_%d": [
   "scripts\\games\\death\\death_view.gd"
  ],
+ "all projectiles need to be more of an area of effect, a cloud/wave": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
  "almost a little too fast": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
+ ],
+ "at size 10 it says grow to size 11... there is no size 11": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "auto (controller)": [
   "scripts\\games\\wilson\\wilson_debug.gd",
@@ -3241,6 +3089,9 @@
  ],
  "bridge_rune%d%s": [
   "scripts\\games\\star_runner\\star_runner_world.gd"
+ ],
+ "by %s": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
  ],
  "c_<id>#<n>": [
   "scripts\\common\\achievements.gd"
@@ -3435,8 +3286,8 @@
  "fish%d": [
   "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
  ],
- "flashMs": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+ "flat|%s|%s": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "flower_purpleA": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
@@ -3745,10 +3596,6 @@
  "lantern:%d:%d": [
   "scripts\\games\\ink_ninja\\ink_ninja_game.gd"
  ],
- "level%d": [
-  "scripts\\games\\sky_archers\\sky_archers_carousel.gd",
-  "scripts\\games\\archery\\archery_carousel.gd"
- ],
  "lfffffooooofAAwwdqqqqttyyqqqqqddwwweeeeeeeeeeeeeeeellfffllllcccieellhhhhhhhooooo": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -3833,9 +3680,6 @@
  "mateIn5": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
- "minMs": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
- ],
  "missing list '%s'": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
@@ -3871,6 +3715,9 @@
  ],
  "not a pack": [
   "scripts\\common\\catalog.gd"
+ ],
+ "one needs to slow you... a lot": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "only when you hit sense, and few seconds later": [
   "scripts\\games\\wolf_pack\\wolf_pack_engine.gd"
@@ -4012,15 +3859,6 @@
  ],
  "read failed": [
   "scripts\\common\\catalog.gd"
- ],
- "recallBias": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
- ],
- "recallErr": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
- ],
- "recallN": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
  ],
  "recipe %s+%s gives undefined '%s'": [
   "scripts\\games\\creation\\creation_engine.gd"
@@ -4398,14 +4236,17 @@
  "starter '%s' is not an item": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
+ "star|": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
  "still a lil high for the first mission; with upgrades this could be the top speed": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
  "still here": [
   "scripts\\games\\death\\death_game.gd"
  ],
- "studyMs": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_items.gd"
+ "stripes|%s|%s|%d|%s": [
+  "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "stuff is hard to read": [
   "scripts\\games\\wilson\\wilson_slot.gd",
@@ -4435,8 +4276,20 @@
   "scripts\\games\\wilson\\wilson_data.gd",
   "scripts\\games\\beached2\\beached2_data.gd"
  ],
+ "the glow needs to attract more predators": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
  "the sea mist is weird": [
   "scripts\\games\\wilson\\wilson_world.gd"
+ ],
+ "the sicknesses should hurt more": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
+ "the slow health regen needs to be slower": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
+ "the time limit is a bit short": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "trappedPiece": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
@@ -4543,5 +4396,23 @@
  ],
  "{\n \"schema_version\": 1,\n \"updated\": \"2026-10-12\",\n \"default_region\": \"AR\",\n \"emergency_note\": {\n  \"es\": \"Si hay peligro inmediato, llamá al 911.\",\n  \"en\": \"If there is immediate danger, call 911.\"\n },\n \"fallback\": {\n  \"label_es\": \"Líneas de ayuda en tu país\",\n  \"label_en\": \"Helplines in your country\",\n  \"url\": \"https://findahelpline.com\"\n },\n \"regions\": {\n  \"AR\": {\n   \"resources\": [\n    {\n     \"id\": \"ar_135\",\n     \"label_es\": \"Línea 135 — apoyo en crisis y prevención del suicidio\",\n     \"label_en\": \"Line 135 — crisis support and suicide prevention\",\n     \"dial\": \"135\",\n     \"free\": true,\n     \"note_es\": \"Funciona en Tucumán (línea provincial del Ministerio de Salud, todos los días) y en CABA/GBA (Centro de Asistencia al Suicida).\",\n     \"note_en\": \"Works in Tucumán (provincial Health Ministry line, every day) and in Buenos Aires city/area (Centro de Asistencia al Suicida).\",\n     \"provinces\": [\n      \"AR-T\",\n      \"AR-C\",\n      \"AR-B\"\n     ],\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://www.lagaceta.com.ar/nota/1053494/sociedad/llamadas-linea-asistencia-al-riesgo-suicida-se-duplicaron.html\",\n      \"https://findahelpline.com/organizations/linea-de-prevencion-del-suicidio-buenos-aires\"\n     ]\n    },\n    {\n     \"id\": \"ar_cas_national\",\n     \"label_es\": \"Centro de Asistencia al Suicida — desde todo el país\",\n     \"label_en\": \"Centro de Asistencia al Suicida — from anywhere in Argentina\",\n     \"dial\": \"0800 345 1435\",\n     \"dial_alt\": \"(011) 5275-1135\",\n     \"free\": null,\n     \"note_es\": \"El 0800 es para todo el país; el (011) 5275-1135 puede tener costo según tu operador.\",\n     \"note_en\": \"The 0800 number is nationwide; (011) 5275-1135 may have a cost depending on your carrier.\",\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://findahelpline.com/organizations/linea-de-prevencion-del-suicidio-buenos-aires\",\n      \"https://www.derechoenzapatillas.com/amp/2022/salud-mental-donde-buscar-ayuda/\"\n     ]\n    },\n    {\n     \"id\": \"ar_107_tuc\",\n     \"label_es\": \"107 — emergencias de salud (Tucumán)\",\n     \"label_en\": \"107 — health emergencies (Tucumán)\",\n     \"dial\": \"107\",\n     \"free\": true,\n     \"provinces\": [\n      \"AR-T\"\n     ],\n     \"verified_on\": \"2026-10-12\",\n     \"sources\": [\n      \"https://www.lagaceta.com.ar/nota/1053494/sociedad/llamadas-linea-asistencia-al-riesgo-suicida-se-duplicaron.html\"\n     ]\n    },\n    {\n     \"id\": \"ar_911\",\n     \"label_es\": \"911 — emergencias\",\n     \"label_en\": \"911 — emergency services\",\n     \"dial\": \"911\",\n     \"free\": true,\n     \"verified_on\": null,\n     \"sources\": []\n    }\n   ]\n  }\n }\n}": [
   "scripts\\common\\crisis_data.gd"
+ ],
+ "★ beat every boss": [
+  "scripts\\games\\geometry_wars\\geometry_wars_levels.gd"
+ ],
+ "✨ Flares": [
+  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
+ ],
+ "💀 Cursed: faster swarms, tougher bosses, one life less": [
+  "scripts\\games\\geometry_wars\\geometry_wars_campaign.gd"
+ ],
+ "🔥 Fire rate": [
+  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
+ ],
+ "🗼 Sentry towers": [
+  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
+ ],
+ "🧲 Soul magnet": [
+  "scripts\\games\\geometry_wars\\geometry_wars_ship_up.gd"
  ]
 }
