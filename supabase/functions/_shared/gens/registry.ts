@@ -9,7 +9,7 @@ import type { Rng } from "../rng.ts";
 export type Lang = "en" | "es";
 /** `used`: bank items this test has had, oldest first. `seen`: those of the player's last tests
  *  (session-start), oldest first; empty for a first test. */
-export interface Ctx { lang: Lang; used: Set<string>; blitz: boolean; seen?: Set<string> }
+export interface Ctx { lang: Lang; used: Set<string>; blitz: boolean; seen?: Set<string>; gv?: number }
 
 /** Index of the bank item to serve (`keys[i]` = item i's name in ctx.used), marked as used now.
  *  Players' report 2026-12-21: once a bank ran out the pick was plain random, so the same

@@ -5,6 +5,7 @@
 // (engine.ts scoreIQ), and they stay out of the confidence rows the Self score is built from.
 // Served only in the Self test, to clients that send gv >= 8 (engine.ts nextIqItem).
 import { defGen, mkItem, say } from "./registry.ts";
+import { PEOPLE } from "./exi_rules.ts";
 
 /** Concrete nouns, EN and ES at the same index (a pair is two indexes, so both languages
  *  draw the same way). No alcohol, nothing rude in rioplatense Spanish (no "concha"). */
@@ -59,7 +60,11 @@ defGen({
     ids.forEach((i) => ctx.used.add(`rc${i}`));
     const w = (i: number) => RECALL_WORDS[ctx.lang][i];
     const pairs = Array.from({ length: n }, (_, p) => [w(ids[2 * p]), w(ids[2 * p + 1])]);
-    const options = r.shuffle([...pairs.map((p) => p[1]), w(ids[2 * n]), w(ids[2 * n + 1])]);
+    // gv 10 (2026-12-22): also "who had what" and "which number": other things to know your memory of
+    const kind = (ctx.gv ?? 0) >= 10 ? r.pick(["words", "names", "numbers"]) : "words", extra = [w(ids[2 * n]), w(ids[2 * n + 1])];
+    if (kind === "names") { const N = r.shuffle(PEOPLE[ctx.lang]); pairs.forEach((p, i) => { p[0] = N[i]; }); }
+    if (kind === "numbers") { const N = r.shuffle(Array.from({ length: 90 }, (_, i) => String(i + 10))); pairs.forEach((p, i) => { p[1] = N[i]; }); extra[0] = N[n]; extra[1] = N[n + 1]; }
+    const options = r.shuffle([...pairs.map((p) => p[1]), ...extra]);
     const order = r.shuffle(pairs.map((_, p) => p));
     return mkItem(this, d, {
       lang: ctx.lang, deferTimer: true, noTimerBar: true,

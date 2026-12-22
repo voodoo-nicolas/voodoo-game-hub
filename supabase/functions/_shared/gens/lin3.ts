@@ -97,10 +97,18 @@ export function idiomItem(r: Rng, lang: Lang, i: number): Mc {
   return { ans: g.m, wrong: tags.map((t) => r.pick(B.filter((x) => x.tag === t)).m), display: { saying: g.s },
     why: say(lang, `“${g.s}” means: ${g.m} The other options are what other expressions mean.`, `“${g.s}” significa: ${g.m} Las otras opciones son lo que significan otras expresiones.`) };
 }
-export function sayEndItem(r: Rng, lang: Lang, i: number): Mc {
-  const B = SAY_BANK[lang], g = B[i];
-  const wrong = r.shuffle(B.filter((x) => x.tag !== g.tag)).slice(0, 3).map((x) => x.b);
-  return { ans: g.b, wrong, display: { text: `${capFirst(g.a)} …` }, why: say(lang, `The saying is “${g.full}”: ${g.m}`, `El refrán es “${g.full}”: ${g.m}`) };
+/** 0 .. n-1: finish saying i; n .. 2n-1: how does it start?; from 2n: which expression means this? */
+export const sayCount = (lang: Lang) => 2 * SAY_BANK[lang].length + IDIOM_BANK[lang].length;
+export function sayEndItem(r: Rng, lang: Lang, at: number): Mc {
+  const B = SAY_BANK[lang], n = B.length;
+  if (at >= 2 * n) {
+    const I = IDIOM_BANK[lang], e = I[at - 2 * n], tags = r.shuffle([...new Set(I.map((x) => x.tag))].filter((t) => t !== e.tag)).slice(0, 3);
+    return { ans: e.s, wrong: tags.map((t) => r.pick(I.filter((x) => x.tag === t)).s), display: { text: e.m, q: say(lang, "Which expression means this?", "¿Qué expresión significa esto?") }, why: say(lang, `“${e.s}” means: ${e.m}`, `“${e.s}” significa: ${e.m}`) };
+  }
+  const g = B[at % n], start = at >= n, others = r.shuffle(B.filter((x) => x.tag !== g.tag));
+  if (start) return { ans: `${capFirst(g.a)} …`, wrong: others.slice(0, 3).map((x) => `${capFirst(x.a)} …`), display: { text: `… ${g.b}`, q: say(lang, "How does this saying start?", "¿Cómo empieza este refrán?") }, why: say(lang, `The saying is “${g.full}”: ${g.m}`, `El refrán es “${g.full}”: ${g.m}`) };
+  const wrong = others.slice(0, 3).map((x) => x.b);
+  return { ans: g.b, wrong, display: { text: `${capFirst(g.a)} …`, q: say(lang, "How does this saying end?", "¿Cómo termina este refrán?") }, why: say(lang, `The saying is “${g.full}”: ${g.m}`, `El refrán es “${g.full}”: ${g.m}`) };
 }
 
 /* ---------- clues: what are these about? ---------- */
@@ -111,7 +119,7 @@ export const CLUE_BANK = per((l) => CLUES[l].map((x) => {
 export function clueItem(r: Rng, lang: Lang, i: number): Mc {
   const B = CLUE_BANK[lang], g = B[i], words = r.shuffle(g.clues).slice(0, 3);
   const wrong = r.shuffle(B.filter((x) => x !== g && !x.clues.some((c) => g.clues.includes(c)) && !g.near.includes(x.thing) && !x.near.includes(g.thing))).slice(0, 3).map((x) => x.thing);
-  return { ans: capFirst(g.thing), wrong: wrong.map(capFirst), display: { text: words.map(capFirst).join(" · ") }, why: say(lang, `${words.join(", ")}: all three belong with ${g.thing}.`, `${words.join(", ")}: las tres cosas van con ${g.thing}.`) };
+  return { ans: capFirst(g.thing), wrong: wrong.map(capFirst), display: { text: words.map(capFirst).join(" · "), q: say(lang, "What do all three point to?", "¿A qué apuntan las tres pistas?") }, why: say(lang, `${words.join(", ")}: all three belong with ${g.thing}.`, `${words.join(", ")}: las tres cosas van con ${g.thing}.`) };
 }
 
 /* ---------- unscramble: sentences built from parts, every sensible order accepted ----------

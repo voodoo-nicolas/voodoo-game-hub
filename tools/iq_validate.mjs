@@ -18,7 +18,7 @@ if (val("only") || val("json")) jobs = [args];
 else {
   // every generator id, dealt out so the slow drawing types don't land together
   const dir = "../supabase/functions/_shared/gens/";
-  const ids = ["log", "log2", "spa", "spa2", "lin", "lin2", "mus", "mus2", "nat", "nat2", "kin", "kin2", "int", "int2", "exi", "exi2", "self2", ...(process.env.IQ_GEN_FILES ?? "").split(",").filter(Boolean)]
+  const ids = ["log", "log2", "spa", "spa2", "lin", "lin2", "mus", "mus2", "nat", "nat2", "kin", "kin2", "int", "int2", "exi", "exi2", "self2", "new10", ...(process.env.IQ_GEN_FILES ?? "").split(",").filter(Boolean)]
     .flatMap((f) => [...readFileSync(at(`${dir}${f}.ts`), "utf8").matchAll(/\bid: "(\w+)", sec:/g)].map((m) => m[1]));
   const k = availableParallelism(), n = val("n") ?? "10000";
   jobs = n === "0" ? [] : Array.from({ length: k * 2 }, (_, i) => ["--n", n, "--only", ids.filter((_, j) => j % (k * 2) === i).join(",")]);

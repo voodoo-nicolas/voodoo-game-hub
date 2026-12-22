@@ -11,6 +11,7 @@ import { ANALOGIES } from "../_shared/gens/data.ts";
 import { Rng } from "../_shared/rng.ts";
 import { GENS, type Lang } from "../_shared/gens/index.ts";
 import { CHECKS } from "./gens_checks.ts";
+import { NEW10 } from "./validate/new10.ts";
 
 /** Spanish text that puts a masculine article on a feminine symbol (2026-10-27). */
 Deno.test("Spanish explanations use the right article for the star and the cross", () => {
@@ -27,9 +28,9 @@ const ALL_IDS = Object.keys(GENS);
 
 /* ------------ the test ------------ */
 
-Deno.test("there are 86 generators (the prototype's 27 + 10 LOG + 8 SPA + 6 LIN + 6 MUS + 5 NAT + 5 KIN + 5 EXI + 1 SELF + 13 INT) and each has a uniqueness check", () => {
-  assertEquals(ALL_IDS.length, 86);
-  for (const id of ALL_IDS) assert(CHECKS[id], `no check for ${id}`);
+Deno.test("there are 102 generators (the prototype's 27 + 10 LOG + 8 SPA + 6 LIN + 6 MUS + 5 NAT + 5 KIN + 5 EXI + 1 SELF + 13 INT + 16 new in gv 10) and each has a uniqueness check", () => {
+  assertEquals(ALL_IDS.length, 102);
+  for (const id of ALL_IDS) assert(CHECKS[id] ?? NEW10[id], `no check for ${id}`);
 });
 
 Deno.test("every analogy has its own explanation, lined up with data.ts ANALOGIES", () => {
@@ -54,7 +55,8 @@ for (const id of ALL_IDS) {
           // practice tests explain every answer (owner, 2026-10-25): a filled-in sentence
           assert(it.why && it.why.trim().length >= 6 && !/undefined|NaN|\$\{|\[object/.test(it.why), `${id} d${d} ${lang} seed ${seed}: bad why ${JSON.stringify(it.why)}`);
           try {
-            (CHECKS[it.gid === "rotation" && id === "topview" ? "rotation" : id])(it);
+            if (NEW10[id]) NEW10[id](it, lang);
+            else (CHECKS[it.gid === "rotation" && id === "topview" ? "rotation" : id])(it);
           } catch (e) {
             throw new Error(`${id} d${d} ${lang} seed ${seed}: ${(e as Error).message}`);
           }

@@ -29,19 +29,20 @@ export const SEC_GENS: Record<string, [string, number][]> = {
  *  v5 the second NAT set (gens/nat2.ts), v6 the second KIN set (gens/kin2.ts),
  *  v7 the second EXI set (gens/exi2.ts), v8 the Self test's wider pool + "Will you remember?"
  *  (selfGens, gens/self2.ts), v9 the second INT set (gens/int2.ts) and the new hairstyles
- *  3..11 on every face (restyle).
+ *  3..11 on every face (restyle), v10 two or more new types per section (gens/new10.ts, 2026-12-22)
+ *  and names / numbers in "Will you remember?".
  *  Within a section the prototype's
  *  generators keep half the weight and the added ones share the other half. */
-export const GV = 9;
+export const GV = 10;
 const SEC_GENS_ADDED: Record<string, [number, string[]][]> = {
-  LOG: [[1, ["symsum", "scales", "ordering", "letters", "funcmachine", "operators", "fraccmp", "wordprob", "dice", "sudoku"]]],
-  SPA: [[2, ["paperfold", "cubenet", "gears", "mirror", "countshapes", "cubecount", "direction", "pieces"]]],
-  LIN: [[3, ["remote", "synonym", "cloze", "unscramble", "proverb", "inference"]]],
-  MUS: [[4, ["rhythm", "transpose", "beat", "contour", "cadence", "consonance"]]],
-  NAT: [[5, ["inherit", "foodweb", "idkey", "camo", "spotdiff"]]],
-  KIN: [[6, ["gonogo", "pursuit", "trace", "tapbeat", "dragfit"]]],
-  EXI: [[7, ["wason", "necsuf", "assume", "contradict", "crt"]]],
-  INT: [[9, ["flash", "smile", "gaze", "intensity", "facemem", "eyes", "tom", "feel", "change", "sarcasm", "fauxpas", "help", "posture"]]],
+  LOG: [[1, ["symsum", "scales", "ordering", "letters", "funcmachine", "operators", "fraccmp", "wordprob", "dice", "sudoku"]], [10, ["setcount", "calendar"]]],
+  SPA: [[2, ["paperfold", "cubenet", "gears", "mirror", "countshapes", "cubecount", "direction", "pieces"]], [10, ["clockmirror", "gridwalk"]]],
+  LIN: [[3, ["remote", "synonym", "cloze", "unscramble", "proverb", "inference"]], [10, ["sayend", "clues"]]],
+  MUS: [[4, ["rhythm", "transpose", "beat", "contour", "cadence", "consonance"]], [10, ["highest", "notecount"]]],
+  NAT: [[5, ["inherit", "foodweb", "idkey", "camo", "spotdiff"]], [10, ["animalq", "traitfit"]]],
+  KIN: [[6, ["gonogo", "pursuit", "trace", "tapbeat", "dragfit"]], [10, ["hold", "arrows"]]],
+  EXI: [[7, ["wason", "necsuf", "assume", "contradict", "crt"]], [10, ["liars", "ifthen"]]],
+  INT: [[9, ["flash", "smile", "gaze", "intensity", "facemem", "eyes", "tom", "feel", "change", "sarcasm", "fauxpas", "help", "posture"]], [10, ["gift", "strongest"]]],
 };
 /** gv 9: faces drawn by the prototype's generators get one of the new hairstyles 3..11
  *  (cosmetic: the answer never depends on the hair). Walks display for face identities. */
@@ -137,12 +138,17 @@ function pickIqSection(r: Rng, scope: string, resp: Resp[], lastSec: string | nu
 export function makeFresh(gid: string, d: number, r: Rng, ctx: Ctx, gv: number): Item | null {
   let item = GENS[gid].make(d, r, ctx);
   if (gv < FACE_GV || gid === RECALL) return item;
+  let old: Item | null = null, oldAt = Infinity; // all met before: the one asked longest ago
   for (let i = 0; item && i < 12; i++) {
     const k = faceKey(item);
-    if (!ctx.used.has(k) && (i >= 6 || !ctx.seen?.has(k))) break;
-    item = GENS[gid].make(d, r, ctx) ?? item;
+    if (!ctx.used.has(k)) { if (i >= 6 || !ctx.seen?.has(k)) { old = null; break; } } else {
+      const at = [...ctx.used].indexOf(k);
+      if (at < oldAt) { old = item; oldAt = at; }
+    }
+    if (i < 11) item = GENS[gid].make(d, r, ctx) ?? item;
   }
-  if (item) ctx.used.add(faceKey(item));
+  if (old) item = old;
+  if (item) { ctx.used.delete(faceKey(item)); ctx.used.add(faceKey(item)); }
   return item;
 }
 
@@ -153,7 +159,7 @@ export function nextIqItem(scope: string, lang: Lang, resp: Resp[], state: IqSta
   const sec = self ? "SELF" : pickIqSection(r, scope, resp, state.lastSec);
   state.lastSec = sec;
   const ir = r.fork();
-  const ctx: Ctx = { lang, used, blitz: false, seen: new Set(state.seen ?? []) };
+  const ctx: Ctx = { lang, used, blitz: false, seen: new Set(state.seen ?? []), gv: state.gv ?? 0 };
   let item: Item | null;
   if (self) {
     const gv = state.gv ?? 0;

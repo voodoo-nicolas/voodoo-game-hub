@@ -16,6 +16,7 @@ import { funcFits, seqFits, simplest } from "../supabase/functions/_tests/valida
 import { anagramsOf, dictionaryInfo } from "../supabase/functions/_tests/validate/dictionary.ts";
 import { bankProblems, WORD_CHECKS } from "../supabase/functions/_tests/validate/words.ts";
 import { LOGIC_CHECKS } from "../supabase/functions/_tests/validate/logic.ts";
+import { NEW10 } from "../supabase/functions/_tests/validate/new10.ts";
 import { faceOf } from "../supabase/functions/_tests/validate/face.ts";
 import { checkAnswer, GENS, type Item, type Lang } from "../supabase/functions/_shared/gens/index.ts";
 import { BLITZ_GEN, GV, newIqState, nextIqItem, type Resp, SECS } from "../supabase/functions/_shared/engine.ts";
@@ -27,7 +28,7 @@ const N = Number(arg("n", "10000")), RUNS = Number(arg("runs", "0")), ONLY = arg
 const LANGS: Lang[] = ["en", "es"];
 /** Options with a fixed natural order (yes / no, names, 1..n): their place can't be shuffled, so
  *  only a strong lean is a failure. */
-const FIXED_ORDER = new Set(["fauxpas", "sudoku", "gears", "ordering", "syll", "syllquick", "necsuf", "direction", "chord", "rotquick", "rhythm", "transpose", "beat", "pitchhl", "natclass", "camo", "facemem"]);
+const FIXED_ORDER = new Set(["fauxpas", "sudoku", "gears", "ordering", "syll", "syllquick", "necsuf", "direction", "chord", "rotquick", "rhythm", "transpose", "beat", "pitchhl", "natclass", "camo", "facemem", "highest"]);
 
 function extra(it: Item) {
   const d = it.display as any, k = it.key as any;
@@ -69,7 +70,7 @@ function validate(gid: string, lang: Lang, n: number): Row {
     try {
       it = g.make(d, new Rng(seed), { lang, used: new Set(), blitz: false });
       if (!it) throw new Error("no item");
-      CHECKS[it.gid](it);
+      (CHECKS[it.gid] ?? ((x: Item) => NEW10[x.gid](x, lang)))(it);
       extra(it);
       WORD_CHECKS[it.gid]?.(it, lang);
       LOGIC_CHECKS[it.gid]?.(it, lang);

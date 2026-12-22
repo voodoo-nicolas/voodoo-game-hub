@@ -120,6 +120,17 @@ static func item_clip(gid: String, d: Dictionary) -> Array:
 			for i in notes.size():
 				tones.append([midi_f(notes[i]), i * 0.42, 0.36, 0.22, "triangle"])
 			length = notes.size() * 0.42
+		"highest":
+			var notes: Array = d.get("notes", [])
+			for i in notes.size():
+				tones.append([midi_f(notes[i]), i * 0.6, 0.45, 0.22, "triangle"])
+			length = notes.size() * 0.6
+		"notecount":
+			var notes: Array = d.get("notes", [])
+			var step: float = d.get("step", 0.3)
+			for i in notes.size():
+				tones.append([midi_f(notes[i]), i * step, step * 0.8, 0.22, "triangle"])
+			length = notes.size() * step
 		"cadence":
 			for m in d.get("chord", []):
 				tones.append([midi_f(m), 0.0, 1.1, 0.1, "triangle"])

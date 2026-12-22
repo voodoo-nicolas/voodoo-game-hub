@@ -137,7 +137,11 @@ export const WORD_CHECKS: Record<string, Check> = {
     // swapping two little words may not give another sentence (e.g. "on"/"after")
     const lc = tiles.map(low); if (new Set(lc).size !== lc.length && new Set(tiles).size === tiles.length) fail(`twin tiles ${tiles}`);
   },
-  sayend(it, lang) { const t = low((it.display as any).text).replace(/ …$/, ""); const m = new Map(SAYINGS[lang].map((x) => { const [a, b] = x.split("|")[1].split(" / "); return [low(a), b]; })); onlyOne(it, (o) => o === m.get(t)); },
+  sayend(it, lang) {
+    const text = (it.display as any).text as string, cut = (s: string) => low(s).replace(/^… | …$/g, "");
+    if (!text.includes("…")) { const T = IDIOMS[lang].map((x) => x.split("|")), tag = (o: string) => T.find((x) => low(x[1]) === low(o))![0], own = T.filter((x) => x[2] === text); onlyOne(it, (o) => own.some((x) => x[0] === tag(o))); return; }
+    if (text.startsWith("…")) { const S = SAYINGS[lang].map((x) => x.split("|")[1].split(" / ")); onlyOne(it, (o) => S.some(([a, b]) => low(a) === cut(o) && low(b) === cut(text))); return; }
+    const t = low((it.display as any).text).replace(/ …$/, ""); const m = new Map(SAYINGS[lang].map((x) => { const [a, b] = x.split("|")[1].split(" / "); return [low(a), b]; })); onlyOne(it, (o) => o === m.get(t)); },
   clues(it, lang) {
     const w = (it.display as any).text.split(" · ").map(low), T = new Map(CLUES[lang].map((x) => { const [t, c] = x.split(": "); return [low(t), c.split(" = ")[0].split(", ").map(low)]; }));
     onlyOne(it, (o) => w.every((c: string) => T.get(low(o))!.includes(c)));

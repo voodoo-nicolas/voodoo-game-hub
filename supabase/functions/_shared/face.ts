@@ -22,7 +22,9 @@ export function faceOf(it: Item): string {
   if (typeof d.story === "string") return d.story + (d.quote ?? "") + (d.q ?? "");
   if (Array.isArray(d.story)) return d.story.join(" ") + d.q;
   if (typeof d.argument === "string") return d.argument;
-  if (typeof d.text === "string") return d.text;
+  if (it.gid === "animalq") return d.text + m.ans;
+  if (it.gid === "strongest") return d.q + (d.options as string[]).slice().sort().join("|");
+  if (typeof d.text === "string" && d.text) return d.text + (d.q ?? "") + JSON.stringify([d.creatures ?? 0, d.start ?? 0, d.dir ?? 0]);
   if (typeof d.saying === "string") return d.saying;
   // the options are part of the question when nothing else is shown (which fraction is bigger?)
   const { options, ...rest } = d;
