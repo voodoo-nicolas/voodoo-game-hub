@@ -42,3 +42,12 @@ Player-facing name `T.APP_NAME` in `voodoo_iq_text.gd` (`T.t()` swaps "Voodoo IQ
 - Test without a release (hub lists from LIVE manifest): `godot --path . res://scenes/games/voodoo_iq/voodoo_iq.tscn`.
 
 - **Body (KIN) device check (2026-11-30, owner: on PC they work completely differently).** Before the first body/motor trial, the instructions card says when the device has no touchscreen (`DisplayServer.is_touchscreen_available()`) and offers 🙌 Skip body questions (always offered, touch or not; also a "Skip?" chip on each body question). Skipping mirrors the musical skip: `skip_kin`, each KIN item is sent unanswered (`skipped`), a KIN-only test can only be ended. `_is_kin()` = sec KIN or a gid in `Items.KIN_GIDS`.
+
+## 2026-12-22: question audit, skippable sections, box-free menus (full report: `AUDIT_IQ.md`)
+- **Validator: `node tools/iq_validate.mjs [--n 10000] [--only gid,gid] [--runs 4]`** (also a short run inside `hub.py test voodoo_iq`). Run it after ANY change to a generator or bank; a type without an independent check in `_tests/validate/` must not ship. Use at least 10,000 per type: the last three faults only showed at that size.
+- gv 10 adds 16 types (`gens/new10.ts`; solvers in `_tests/validate/new10.ts`). New generators only through `SEC_GENS_ADDED` with a new gv, so older packs never get a question they can't draw.
+- Banks: `gens/*_rules.ts`, `lin_bank.ts`, `lin_idioms.ts`. Generated, never hand-edit: `anagram_words.ts` (`tools/iq_words.py`), `link_also.ts` (`tools/iq_links.ts`, re-run after changing `LINKS`).
+- **Skipping (server + client).** `state.skip` on an all-mixed test; the section is never drawn and doesn't count. Client: `_left_out()` = the player's switches in Options (`cant`), else the device check (`_is_silent()`, `_has_touch()`); "I can't do this section now" on the instruction card sends `skip_sec`. A quit timed one-section test saves nothing (`result.dropped`). Packs that don't send `skip` keep the old rules.
+- **`plain` in `_game.gd`:** true on every screen but the questions: `_button` / `_panel` draw no box (GOOD = the one boxed main action), `_choice` = underlined option, `_switch` = on / off. The questions keep their boxes (owner, STANDARDS §19f.5).
+- Home: brain map + arrows to pick the section, Start, a summary line, Records (Leaderboard · Achievements · Stats), Options (Profile and the Intelligence page live there). Back = one step up (`_go_back`).
+- Pictures: `tools/shot_iq_menus.gd` (every menu and card, with box counts), `tools/iq_sample.ts` + `tools/shot_iq_items.gd` (question screens).

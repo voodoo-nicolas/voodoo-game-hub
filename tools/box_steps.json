@@ -32,5 +32,6 @@
   "wait:90",
   "boxes:result",
   "shot:result"
- ]
+ ],
+  "voodoo_iq": ["press:Skip", "wait:30", "boxes:home", "shot:home", "press:Records", "wait:20", "boxes:records", "shot:records", "press:Achievements", "wait:20", "boxes:achievements", "shot:achievements", "press:Stats", "wait:20", "boxes:stats", "shot:stats", "press:Home", "wait:10", "press:Options", "wait:20", "boxes:options", "shot:options", "press:Profile", "wait:20", "boxes:profile", "shot:profile", "back", "press:Options", "wait:20", "press:intelligence", "wait:20", "boxes:info", "shot:info"]
 }

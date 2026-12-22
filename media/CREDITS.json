@@ -12374,6 +12374,17 @@
    "url": "",
    "date": "2026-12-16",
    "processed_by": "1280x720 frame scaled to 960x540 WebP q85"
+  },
+  {
+   "file": "supabase/functions/_shared/gens/anagram_words.ts",
+   "what": "IQ Test scrambled-letters word bank (EN + ES) with every other word the letters make; link_also.ts and _tests/validate/words_es.txt.gz come from the same lists",
+   "source": "built by tools/iq_words.py and tools/iq_links.ts from ENABLE (English, public domain, as Word Hunt), the hub's own Spanish word list (Wordle, from hunspell es) and words the hub's own texts use, checked with Windows' Spanish spell checker",
+   "author": "ENABLE (Alan Beale and others); hunspell es dictionary authors; Viral (made with Claude Code)",
+   "licence": "public domain (ENABLE); MPL-1.1 (hunspell es)",
+   "proof": "media/licenses/wordlists/README_hunspell_es.txt",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "tools/iq_words.py"
   }
  ]
 }

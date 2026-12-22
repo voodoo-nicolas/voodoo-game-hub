@@ -509,6 +509,8 @@ pop-up's buttons. Game pieces are content, not boxes: dice, tiles, cards, colour
   pop-up and every in-game screen (tree, shop, creature tab...). List the steps that open them in
   `tools/box_steps.json`, run `python tools/hub.py boxes <id>`, and look at the saved pictures: the tool cannot
   see what a game draws itself. `[boxes]` `[shot]`
+  Not counted: the question screens of the IQ Test (id `voodoo_iq`; owner 2026-12-22: "the questions IN GAME
+  require there to be boxes"). Its menus, pop-ups, pause card and results are counted like any other.
 - **19f.6** A report older than the game's scripts is stale: run the count again. `[lint W]`
 
 **Old hits.** `tools/lint_legacy.json` lists the games that broke §12.5, §3.10 or §18.4 before the lint existed.
