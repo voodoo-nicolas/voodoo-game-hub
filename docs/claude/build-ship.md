@@ -100,9 +100,28 @@ Why the PC lagged: it bundles every game at export, so game packs published afte
 
 ## Fresh worktree: before `apk` / `aab` (found 2026-12-23)
 - `aab` needs the Gradle template: unzip `%APPDATA%/Godot/export_templates/4.7.2.stable/android_source.zip` into
-  `android/build`, add an empty `android/build/.gdignore` (without it Godot scans the Gradle folders and other
-  exports fail with "Cannot go into subdir"), and write `android/.build_version` with `4.7.2.stable`. All git-ignored.
+  `android/build`, add an empty `android/build/.gdignore` BEFORE any Godot run (without it Godot scans the folder,
+  leaves `.import` files in `android/build/res` that make Gradle fail with "file name must end with .xml or .png",
+  and other exports fail with "Cannot go into subdir"; cure: delete `android/build` and install it again), and
+  write `android/.build_version` with `4.7.2.stable`. All git-ignored.
 - `hub.py aab` can report "timed out after 1800 seconds" although the bundle was written minutes earlier: Godot
-  does not exit after the Gradle build (this is also what held the shared lock for hours on 2026-12-23). Check
+  does not exit after the Gradle build, whether it worked or failed (the reason for a failure is in
+  `~/.gradle/daemon/<ver>/daemon-<pid>.out.log`) (this is also what held the shared lock for hours on 2026-12-23). Check
   `builds/viral-gamehub.aab` (zip test, `jarsigner -verify`, three ABIs), copy it to
   `builds/viral-gamehub-v<version>-b<build>.aab`, and make sure no Godot from that run is left holding the lock.
+
+## Play Console warnings on the bundle (checked on b77, 2026-12-23)
+- **"No deobfuscation file"**: expected. Godot's Gradle template does not turn R8 / minify on (no `minifyEnabled` in
+  `android/build/build.gradle`), so there is no `mapping.txt` and nothing is obfuscated. Nothing to fix; the warning
+  does not block a release.
+- **"Native code without debug symbols"**: NOT fixed by `ndk { debugSymbolLevel 'SYMBOL_TABLE' }` alone. There is no
+  `android/app/build.gradle` here; the template (`android/build/build.gradle`, git-ignored, reinstalled per worktree)
+  sets `debugSymbolLevel 'NONE'` in `defaultConfig`, and the engine library it ships (`libgodot_android.so` inside
+  `android/build/libs/release/godot-lib.template_release.aar`) is already stripped (no `.symtab`, no `.debug_info`:
+  checked with `llvm-readelf -S` on the b77 bundle), so Gradle has nothing to extract. The symbols are a separate
+  Godot download: `Godot_native_debug_symbols.4.7.2.stable.template_release.android.zip` (780 MB) on the
+  godotengine/godot 4.7.2-stable release. Two ways to use it, neither built yet: (a) cut it down to symbol tables
+  per ABI and upload that zip by hand in Play Console (App bundle explorer > Downloads; Play's limit is far below
+  780 MB), or (b) let `hub.py aab` swap the unstripped libraries in and set `SYMBOL_TABLE`, so the bundle carries
+  them. Also: the template asks for NDK 29.0.14206865, this PC has 28.2.13676358; symbol extraction needs an NDK.
+  The warning does not block a release; without symbols, native crash reports in Play show addresses, not names.

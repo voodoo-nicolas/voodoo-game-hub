@@ -1,28 +1,12 @@
 # Next app release: what goes in (started 2026-12-15, owner: "collect stuff to do for the app release")
 
-Last release: **0.51.2 (build 76)**, 2026-12-23 (intro video on the tap). This file gathers everything that needs the
+Last release: **0.52.0 (build 77)**, 2026-12-23 (layout file + core pack: fewer app updates). This file gathers everything that needs the
 next APK (shared code in `scripts/common/`, `scripts/hub/`, `scripts/account/`, `project.godot`, hub art in `media/hub/`)
 so it ships as ONE release. Packs need no app release; don't list them here.
 Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per item: what, where it is (branch / commit), state.
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
-- **The "fewer app updates" release = 0.52.0 (build 77)** (branch `claude/game-hub-dynamic-categories-25bea5`,
-  2026-12-23; version bumped, hub tests pass, builds: see docs/audit/HUB_IMPROVE_2026-12-23.md §5; NOT released,
-  not phone-tested). All app-side:
-  - Layout file `hub_layout.json` (banner, Start here, Home rows, categories; STANDARDS §2L.15).
-  - Core pack: `Boot` autoload + `core_update.gd` (STANDARDS §2L.16, docs/claude/core-pack.md). `bump-app` sets
-    `Version.CORE` and writes `tools/core_base.json`. After this release, shared-code changes can ship as core packs.
-  - Paywall: intro months read from Play's offer; the in-game promo card showed "7 days free" (wrong product id).
-  - Hub: one menu rebuild per change instead of several (store replies no longer rebuild it); pack versions file
-    read once, not per tile; a second download request gets its reply (frozen bar); dev games out of Leaderboards
-    and closed to non-testers; Play build's "Get Update" opens Google Play; sign-in says "No internet" when offline;
-    a 429 / 408 on token refresh no longer signs the player out.
-  - Round 2: Android back inside a game no longer quits the app (`quit_on_go_back` stays off; CHECK ON A PHONE:
-    back on a Landing returns to the hub, back on Home leaves); back closes hub dialogs and cancels a download;
-    "Play now, update later" on a game update; the open game card survives a menu rebuild; favorites / recent /
-    play time written through `SaveUtil`; a banner-only manifest change refreshes the hub.
-- Road Rage hub pictures (`media/hub/game_art/road_rage/tile.webp` + `hero.webp`, owner art 2026-12-23): the manifest already names them; phones show the thumbnail once an app release carries the files (until then the tile falls back to the icon).
 - After 0.51.2: point The Runner 2's manifest entry `tile_art` / `hero_art` at its own pictures (`media/hub/game_art/runner2/`, in the app since 0.51.2). Apps older than that would lose the picture, so do it once most phones have updated.
 - **Standalone apps, app side** (2026-12-23, branch `claude/ink-ninja-standalone-play-89a19e`): `scripts/common/solo.gd` (new),
   `store.gd` / `store_billing.gd` (one-time products, `synced`), hub-scene links through `Solo.hub_scene()` (`ui.gd`,
@@ -34,6 +18,9 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
   (PR that also holds `grant_one_year_free.sql`, not run). Check the legal text against master's before merging. Left out of 0.51.0.
 
 ## To check before releasing
+- Play bundle b78+: Play Console warned on b77 about no deobfuscation file (expected: minify is off) and native code
+  without debug symbols (needs Godot's separate symbols download, not just a Gradle line; not built: docs/claude/build-ship.md
+  "Play Console warnings on the bundle"). Do not rebuild b77.
 - `python tools/hub.py check` green (2026-12-15 it has 2 errors already on master: hub rating 16+ note; `beached2/models/mix/mixamo.res`
   listed in CREDITS but missing).
 - Release also rebuilds PC (`builds/voodoo-pc-v<version>.pck`) and web (`hub.py web`, split build) from the same commit.
@@ -44,6 +31,14 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
 - Gamepad extras: on-screen A/B button pictures, rumble, right-stick camera for 3D games without the Pad, 2-player local with two controllers.
 
 ## Shipped
+- **0.52.0 (build 77), 2026-12-23**: the "fewer app updates" release. Layout file `hub_layout.json` (banner, Start
+  here, Home rows, categories; STANDARDS §2L.15) and the core pack (`Boot` autoload, `core_update.gd`; §2L.16,
+  docs/claude/core-pack.md; `Version.CORE` 2): from this version on, hub changes can ship without an app release.
+  Android back inside a game no longer quits the app; back closes hub dialogs / cancels a download; "Play now,
+  update later"; menu rebuilds once per change; pack versions read once; download reply fix; dev games out of
+  Leaderboards; Play build's "Get Update" opens Google Play; offline sign-in message; 429 / 408 no longer signs
+  out; paywall intro months from Play's offer; favorites via `SaveUtil`; Road Rage hub pictures. Report:
+  docs/audit/HUB_IMPROVE_2026-12-23.md. Not phone-tested before release. Web (iPhone) build of 0.52.0 NOT made yet.
 - **0.51.2 (build 76), 2026-12-23**: the intro video starts on the tap, the game loads behind it (first picture about 0.05 s instead of
   about 2 s on the owner's PC); The Runner 2's own hub pictures are in the app. Not phone-tested before release.
 - **0.51.1 (build 75), 2026-12-16**: gamepad buttons reach games (0.51.0 pressed them a frame late: Beached 2's A/B/X/Y did
