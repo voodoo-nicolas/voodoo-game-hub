@@ -93,7 +93,7 @@ defGen({ // a 6 x 6 board, columns A-F, rows 1-6 from the top; the client draws 
       if (!ok || (x === x0 && y === y0)) continue;
       const wrong = r.shuffle([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]).map(([a, b]) => [x + a, y + b]).filter(([a, b]) => a >= 0 && a < N && b >= 0 && b < N && (a !== x0 || b !== y0)).slice(0, 3).map(([a, b]) => cell(a, b));
       if (wrong.length < 3) continue;
-      return mc(this, d, r, cell(x, y), wrong, { display: { n: N, start: [x0, y0], dir: t === 2 ? dir0 : -1, text: capFirst(steps.join(", ")) + "." }, why: say(ctx.lang, `Start at ${cell(x0, y0)} and follow one step at a time${t === 2 ? ", turning the arrow as you go" : ""}: you end on ${cell(x, y)}.`, `Empezá en ${cell(x0, y0)} y seguí de a un paso${t === 2 ? ", girando la flecha a medida que avanzás" : ""}: terminás en ${cell(x, y)}.`) });
+      return mc(this, d, r, cell(x, y), wrong, { display: { n: N, start: [x0, y0], dir: t === 2 ? dir0 : -1, text: (t === 2 ? say(ctx.lang, "Start at the arrow, facing the way it points. ", "Empezá en la flecha, mirando hacia donde apunta. ") : say(ctx.lang, "Start at the dot. ", "Empezá en el punto. ")) + capFirst(steps.join(", ")) + "." }, why: say(ctx.lang, `Start at ${cell(x0, y0)} and follow one step at a time${t === 2 ? ", turning the arrow as you go" : ""}: you end on ${cell(x, y)}.`, `Empezá en ${cell(x0, y0)} y seguí de a un paso${t === 2 ? ", girando la flecha a medida que avanzás" : ""}: terminás en ${cell(x, y)}.`) });
     }
     return null;
   },
