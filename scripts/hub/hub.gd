@@ -115,6 +115,10 @@ var account_status_btn: Button
 ## Set while a tap is being resolved (manifest check, download, mount), so a
 ## second tap -- on the same tile or another -- can't start a parallel flow.
 var busy: bool = false
+var _opening: Dictionary = {}   # the game whose scene is loading behind the intro clip (_open_behind_intro)
+var _opening_clip: IntroVideo
+var _opening_covered := false
+var _opening_loader: Thread
 var download_overlay: Control
 const Voodoo = preload("res://scripts/common/voodoo.gd")
 var _options: Control          # Options, open as a layer over the hub (null = closed)
@@ -248,6 +252,8 @@ func _on_catalog_changed() -> void:
 ## Android back: the browser goes back to the home view.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and layout_d != null:
+		if not _opening.is_empty():
+			return   # a game is loading behind the intro clip
 		if not get_tree().get_nodes_in_group("modal_overlay").filter(func(n): return n.is_visible_in_tree() and n != layout_d._dim).is_empty():
 			return   # a dialog / the Options layer handles its own back
 		if not layout_d.handle_back():
@@ -916,6 +922,9 @@ func favorites_synced() -> void:
 ## loader doesn't keep it (or a half-done load) alive after the hub is gone.
 func _exit_tree() -> void:
 	get_tree().quit_on_go_back = true   # games keep Android's default back
+	if _opening_loader != null:   # left while a game was loading: a thread must be waited for
+		_opening_loader.wait_to_finish()
+		_opening_loader = null
 	var st := ResourceLoader.load_threaded_get_status(OPTIONS_SCENE)
 	if st == ResourceLoader.THREAD_LOAD_LOADED or st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		ResourceLoader.load_threaded_get(OPTIONS_SCENE)
@@ -1365,6 +1374,23 @@ func _launch(game: Dictionary, show_intro: bool = true) -> void:
 		HubData.record_play(str(game.id))
 		Auth.note_play()   # signed out: the device now holds a guest's progress (asked about on sign-in)
 		Social.set_game(str(game.id))
+	# 2026-12-21: the clip starts on the tap and the scene loads behind it. A game with its own
+	# opening film replaces the clip as it opens, so it keeps the way below (never two films).
+	if error == "" and show_intro and not ResourceLoader.exists("res://games/%s/intro.ogv" % game.id):
+		var clip := IntroVideo.play(get_tree(), true)
+		# Its own thread, not load_threaded_request: that one queues the game behind the hub's own
+		# pictures, on the few low-priority workers (one on a 2-core PC: Air Hockey 7 s, not 3).
+		var loader := Thread.new()
+		if clip != null and loader.start(_load_scene.bind(str(game.scene)), Thread.PRIORITY_HIGH) == OK:
+			busy = true
+			_opening_loader = loader
+			_opening = game
+			_opening_clip = clip
+			_opening_covered = false
+			_rest(true)
+			return
+		if clip != null:
+			clip.queue_free()   # the plain way below says what went wrong
 	if error == "":
 		BootCover.cover(get_tree())  # hides the orientation switch while the game loads
 		Engine.set_meta(BootCover.FROM_GAME_META, true)
@@ -1376,9 +1402,56 @@ func _launch(game: Dictionary, show_intro: bool = true) -> void:
 	if error == "" and show_intro:
 		IntroVideo.play(tree)  # plays over the game while it loads; skipped when off
 	if error != "":
-		busy = false
-		_rebuild_list()  # a damaged pack was removed; its tile is blue again
-		_show_dialog(tr("Couldn't Start %s") % Lang.pick(game, "title"), error, [{"text": "OK", "action": Callable()}])
+		_launch_failed(game, error)
+
+func _launch_failed(game: Dictionary, error: String) -> void:
+	busy = false
+	_rebuild_list()  # a damaged pack was removed; its tile is blue again
+	_show_dialog(tr("Couldn't Start %s") % Lang.pick(game, "title"), error, [{"text": "OK", "action": Callable()}])
+
+func _load_scene(path: String) -> Resource:   # on the loader thread
+	return ResourceLoader.load(path)
+
+## While a game loads behind the clip the hub is out of sight: stop drawing it, building its
+## category pages and asking for tile pictures. They share the loader with the game (Air Hockey
+## tapped 1.5 s after the hub opened took 8.4 s on the owner's PC, against 3.4 s with a plain load).
+func _rest(on: bool) -> void:
+	visible = not on
+	if layout_d != null:
+		layout_d.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+
+## The intro clip is up and the game's scene is loading on a worker thread behind it (each frame,
+## from _process): switch to the game once it is in and the clip has come to rest, or was tapped
+## away (building the game stops the main thread; mid-clip that shows as a freeze). The loading cover stays under the clip for as long as the hub is there, so skipping
+## the clip never shows the hub again.
+func _open_behind_intro() -> void:
+	var clip: IntroVideo = _opening_clip if is_instance_valid(_opening_clip) and not _opening_clip.is_queued_for_deletion() else null
+	var tree := get_tree()
+	if not _opening_covered:
+		if clip != null and not clip.showing():
+			return   # building the cover would delay the first picture
+		_opening_covered = true
+		BootCover.cover(tree, BootCover.MIN_SEC, self)
+		return   # it is in the tree from the next frame on
+	var game := _opening
+	if clip != null and not clip.ready_for_game():
+		return   # (null = over or tapped away)
+	if _opening_loader.is_alive():
+		return
+	_opening = {}
+	var packed := _opening_loader.wait_to_finish() as PackedScene
+	_opening_loader = null
+	if packed == null or tree.change_scene_to_packed(packed) != OK:
+		if clip != null:
+			clip.queue_free()
+		BootCover.drop(tree)
+		_rest(false)
+		_launch_failed(game, tr("Something went wrong opening this game."))
+		return
+	Engine.set_meta(BootCover.FROM_GAME_META, true)
+	BootCover.cover(tree)   # from here it hides the game's orientation switch, as before
+	if clip != null:
+		clip.game_opened()
 
 ## ---------- download-on-demand ----------
 
@@ -1392,6 +1465,9 @@ func _start_download(game: Dictionary) -> void:
 	download_overlay.set_meta("http", http)
 
 func _process(_delta: float) -> void:
+	if not _opening.is_empty():
+		_open_behind_intro()
+		return
 	# Checked every frame while a category is open: a scroll signal fires
 	# before the list has moved, and drags, flings and relayouts all count.
 	if expanded_index >= 0 or _sticky != null:

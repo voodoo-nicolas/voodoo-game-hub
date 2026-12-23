@@ -10,6 +10,7 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
 - **The Runner 2's own hub pictures** (`media/hub/game_art/runner2/tile.webp`, `hero.webp`; on master with the step 8 commit): the release carries the files; AFTER it, point the manifest entry's `tile_art` / `hero_art` at them (they use The Runner's until then, so older apps keep a picture).
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)
+- **Intro video starts on the tap** (`hub.gd` `_launch` / `_open_behind_intro`, `intro_video.gd`, `boot_cover.gd`): branch `claude/inspiring-mahavira-8f95cf`. The scene loads on its own thread behind the clip; first picture about 0.05 s after the tap instead of about 2 s (owner's PC, Air Hockey and Tic-Tac-Toe). Tested on PC only: try a few 3D games on a phone before releasing.
 - **Trial days fallback 7 -> 15 + refreshed legal text** (`game_info.gd`, `legal_text.gd`): branch `claude/cranky-pare-9f3355`
   (PR that also holds `grant_one_year_free.sql`, not run). Check the legal text against master's before merging. Left out of 0.51.0.
 
