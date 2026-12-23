@@ -216,7 +216,7 @@ func _ready() -> void:
 	engine.reset(1)
 	# Owner 2026-11-20: the intro film first, every time the game opens; the Landing music after it.
 	var reload: bool = Time.get_ticks_msec() - int(get_tree().get_meta("ink_ninja_left", -100000)) < 2000
-	if reload:
+	if reload or "--script" in OS.get_cmdline_args():   # tool runs (hub.py boxes) would count the film, not the Landing
 		# _music("calm", "asian")   # 🏠 Home reloaded the scene: no film again
 		_menu_music()   # 🏠 Home reloaded the scene: no film again
 	else:
@@ -368,6 +368,7 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	_ink_dialog(end_dialog)
 
 	if ResourceLoader.exists(CLOUD_SAVE):
 		cloud = load(CLOUD_SAVE).new()
@@ -410,6 +411,11 @@ func _build_ui() -> void:
 		# Owner 2026-11-16: the three helps are extra lives that work by themselves (no buttons):
 		# see _auto_revive, which spends one from the kit's pool (HomeKit.helps_left / use_help).
 		"board": "Best score",
+		# Audit 2026-12-22 (§19f, §6): one 🏆 Records screen, and the box-free pause (RESUME dominant, the
+		# rest bare text) instead of the old eight boxed buttons.
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,
 	})
 	add_child(home)
 	if info:
@@ -417,6 +423,61 @@ func _build_ui() -> void:
 	lock_dialog = UI.build_dialog("", [{"text": tr("OK"), "action": _go_home}], true)
 	lock_dialog.get_meta("message_label").text = tr("Beat the story on Normal to unlock Hard.")
 	add_child(lock_dialog)
+	_ink_dialog(lock_dialog)
+
+# ---------- ink-paper dialogs (audit 2026-12-22) ----------
+
+const PAPER := Color(0.93, 0.89, 0.80, 0.97)
+const INK := Color(0.07, 0.06, 0.06)
+
+## The app's blue neon dialog redone as a sheet of the game's paper: an ink frame, ink text, one inked
+## button for the main action and bare ink text for the rest (STANDARDS §19f: one box per action row).
+func _ink_dialog(dialog: Control) -> void:
+	var panels := dialog.find_children("*", "PanelContainer", true, false)
+	if panels.is_empty():
+		return
+	var panel := panels[0] as PanelContainer
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PAPER
+	sb.border_color = INK
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(3)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 14
+	sb.set_content_margin_all(26)
+	panel.add_theme_stylebox_override("panel", sb)
+	var first := true
+	for n in panel.find_children("*", "Control", true, false):
+		if n is Label:
+			(n as Label).add_theme_color_override("font_color", INK)
+		elif n is Button:
+			_ink_button(n, first)
+			first = false
+	if panel.get_child_count() > 0 and not panel.get_child(0).child_entered_tree.is_connected(_on_dialog_child):
+		panel.get_child(0).child_entered_tree.connect(_on_dialog_child)
+
+func _ink_button(b: Button, main: bool) -> void:
+	if main:
+		for st in ["normal", "hover", "pressed", "focus"]:
+			var bb := StyleBoxFlat.new()
+			bb.bg_color = INK if st != "pressed" else Color(0.45, 0.08, 0.08)
+			bb.set_corner_radius_all(3)
+			bb.set_content_margin_all(10)
+			b.add_theme_stylebox_override(st, bb)
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(c, Color(0.96, 0.93, 0.86))
+	else:
+		HomeKit.bare_button(b, INK)
+		for c in ["font_color", "font_focus_color"]:
+			b.add_theme_color_override(c, Color(INK, 0.78))
+		for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(c, Color(0.55, 0.08, 0.08))
+		b.add_theme_constant_override("outline_size", 0)
+
+## GameInfo (app side) adds its flat "See board" button to the card a moment after it shows.
+func _on_dialog_child(c: Node) -> void:
+	if c is Button and (c as Button).flat:
+		_ink_button.call_deferred(c, false)
 
 # ---------- controls ----------
 
@@ -2924,6 +2985,10 @@ func _show_missions() -> Control:
 			var ch: Array = Story.CHAPTERS[st - 1]
 			var act := (st - 1) / Engine_.ACT_LEN + 1
 			var b := HomeKit.neon_button("%d-%d  %s" % [act, (st - 1) % Engine_.ACT_LEN + 1, tr(ch[0])], [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][d], 22, 56)
+			# §19f (audit 2026-12-22): a list of rows, not a wall of boxes; the level keeps its colour.
+			HomeKit.bare_button(b, [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][d])
+			b.add_theme_color_override("font_color", ([HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][d] as Color).lerp(Color.WHITE, 0.35))
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.pressed.connect(_start_mission.bind(d, st, parts[0]))
 			body.add_child(b)
 		body.add_child(HSeparator.new())
@@ -3261,3 +3326,44 @@ func _intro_done() -> void:
 	intro_then = Callable()
 	if c.is_valid():
 		c.call()
+
+# ---------------------------------------------------------------- hub.py boxes (tools/box_steps.json)
+## Screens for the §19f box count and its pictures. Only tool runs call these (throwaway user folder).
+var _review_card: Control = null
+
+func _review_close() -> void:
+	if _review_card != null and is_instance_valid(_review_card):
+		home.close_card(_review_card)
+	_review_card = null
+
+func review_missions() -> void:
+	_review_close()
+	SaveUtil.write(REACHED_PATH, {"0": 3, "1": 6})
+	_review_card = _show_missions()
+
+func review_records() -> void:
+	_review_close()
+	home.go_screen("records")
+
+func review_options() -> void:
+	home.go_screen("options")
+
+func review_goals() -> void:
+	_review_close()
+	_review_card = _show_goals()
+
+func review_play() -> void:
+	_review_close()
+	SaveUtil.delete(SAVE_PATH)
+	engine.reset(1)
+	prologue = false
+	_begin()
+	home.hide_home()
+	get_tree().paused = false
+
+func review_card_done() -> void:
+	card_t = 0.0
+
+func review_result() -> void:
+	get_tree().paused = false
+	_game_over(false)

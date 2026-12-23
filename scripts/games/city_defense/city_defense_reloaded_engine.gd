@@ -29,8 +29,11 @@ const MISSIONS := [
 	# Easier (owner 2026-12-11: "level 4 is pretty hard"; the balance bot,
 	# tools/test_city_defense_balance.gd, won 6/12 here against 12/12 on missions 3 and 5).
 	# Was: slots 6, coins 220, speed 1.45, gap 1.15, count 12, count_step 4.
+	# Eased again (owner 2026-12-22, same words): an average player (1.2 taps a second, aim error 60, PC field)
+	# won it 1/8, against 5/8 on mission 3 and 3/8 on mission 5. The drone swarms were the wall:
+	# "swarm" = drones in one swarm, 4 here (was 4 + mission = 7).
 	{"name": "Neon Metropolis", "slots": 7, "coins": 250, "free_cannon": false, "waves": 6,
-		"speed": 1.3, "gap": 1.3, "count": 10, "count_step": 3, "boss": "dreadnought",
+		"speed": 1.3, "gap": 1.3, "count": 10, "count_step": 3, "boss": "dreadnought", "swarm": 4,
 		# "builds": ["cannon", "auto", "flak", "sam", "crew", "flares"]},
 		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 3},
 	# More levels (owner 2026-12-09). Balance not yet checked with the aim-bot.
@@ -50,8 +53,9 @@ const MIX := [
 	[["duster", 1, 6], ["fighter", 2, 3]],
 	[["duster", 1, 4], ["fighter", 1, 4], ["bomber", 2, 3]],
 	[["fighter", 1, 4], ["bomber", 1, 3], ["heli", 2, 3], ["jet", 3, 3]],
-	# Mission 4 eased (owner 2026-12-11). Was: jet from wave 1, swarm weight 2, stealth weight 3.
-	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 2, 3], ["swarm", 2, 1], ["stealth", 3, 2]],
+	# Mission 4 eased (owner 2026-12-11). Was: jet from wave 1, swarm weight 2, stealth weight 3;
+	# until 2026-12-22 swarms came from wave 2.
+	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 2, 3], ["swarm", 3, 1], ["stealth", 3, 2]],
 	[["fighter", 1, 3], ["bomber", 1, 3], ["heli", 1, 4], ["jet", 2, 3], ["stealth", 3, 2]],
 	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 1, 3], ["swarm", 1, 2], ["stealth", 2, 3]],
 ]
@@ -127,8 +131,9 @@ const FORT_HP := 2
 
 const FIRE_TICK := 0.9
 ## Build break before each wave (owner 2026-12-11: "need more time between levels";
-## ⚔ Go! still skips it). Was 9.0.
-const PREP_TIME := 16.0
+## ⚔ Go! still skips it). Was 9.0, then 16.0 (asked again 2026-12-22, "need more time
+## between levels"). The clock also waits while a build pad's panel is open (`hold`).
+const PREP_TIME := 30.0
 const CITY_MAX := 100
 
 var mission: int = 0
@@ -158,6 +163,8 @@ var flare_fx: Array = []   # {"p", "v", "t"}
 var drones: Array = []     # {"slot", "p", "ammo", "fire_t", "home"(bool), "dmg"}
 var quiet_t: float = 0.0   # seconds since something last hit the ground (Civil Defence)
 var boss_ref = null
+var hold := false          # the build panel is open: the build break's clock (and Civil Defence) wait
+var last_break: Dictionary = {}   # snapshot() taken as the current wave began: what Resume goes back to
 var rng := RandomNumberGenerator.new()
 var _next_id := 1
 
@@ -205,8 +212,45 @@ func reset(m: int, world: Vector2, seed_: int = -1) -> void:
 	drones = []
 	quiet_t = 0.0
 	boss_ref = null
+	hold = false
+	last_break = {}
 	state = "prep"
 	prep_t = PREP_TIME
+
+## The mission as it stands in a build break, for Resume (STANDARDS §6.5): during a wave,
+## as it stood when that wave began.
+func snapshot() -> Dictionary:
+	if state != "prep" and not last_break.is_empty():
+		return last_break
+	var b: Array = []
+	for s in slots:
+		b.append([s.kind, int(s.lvl), int(s.spent), int(s.hp)])
+	return {"mission": mission, "wave": wave, "coins": coins, "earned": earned, "city": integrity,
+		"crew": crew, "flares": flares, "slots": b}
+
+## Back into a saved mission, at the start of its build break. False = the save doesn't fit.
+func restore(d: Dictionary, world: Vector2) -> bool:
+	var m := int(d.get("mission", -1))
+	var b = d.get("slots", [])
+	if m < 0 or m >= MISSIONS.size() or not (b is Array):
+		return false
+	reset(m, world)
+	for i in slots.size():
+		var row = b[i] if i < b.size() else ["", 0, 0, 0]
+		var k := str(row[0])
+		if k != "" and not k in KINDS:
+			k = ""
+		slots[i].kind = k
+		slots[i].lvl = clampi(int(row[1]), 1, max_level(k)) if k != "" else 0
+		slots[i].spent = int(row[2]) if k != "" else 0
+		slots[i].hp = clampi(int(row[3]), 1, max_hp(slots[i])) if k != "" else 0
+	wave = clampi(int(d.get("wave", 0)), 0, waves())
+	coins = maxi(0, int(d.get("coins", 0)))
+	earned = maxi(0, int(d.get("earned", 0)))
+	integrity = clampi(int(d.get("city", CITY_MAX)), 1, CITY_MAX)
+	crew = clampi(int(d.get("crew", 0)), 0, CREW_MAX)
+	flares = clampi(int(d.get("flares", 0)), 0, FLARE_MAX)
+	return true
 
 func resize(world: Vector2) -> void:
 	var old := size
@@ -538,7 +582,7 @@ func _pick_kind() -> String:
 func _spawn_one() -> void:
 	var kind := _pick_kind()
 	if kind == "swarm":
-		for k in 4 + mission:
+		for k in int(MISSIONS[mission].get("swarm", 4 + mission)):
 			var p := Vector2(rng.randf_range(0.1, 0.9) * size.x, -10.0 - k * 26.0)
 			_add_proj("drone", p, _target())
 		return
@@ -610,8 +654,10 @@ func step(dt: float) -> Array:
 			s.reload = maxf(0.0, float(s.reload) - dt)
 	match state:
 		"prep":
-			prep_t -= dt
+			if not hold:
+				prep_t -= dt
 			if prep_t <= 0.0:
+				last_break = snapshot()
 				_start_wave(ev)
 		"wave":
 			if to_spawn > 0:
@@ -938,7 +984,9 @@ func _step_defence(dt: float, ev: Array) -> void:
 		var s: Dictionary = slots[i]
 		match s.kind:
 			"civil":
-				if quiet_t >= CIVIL_QUIET and integrity < CITY_MAX and state != "won":
+				if hold and state == "prep":
+					pass   # the break's clock waits, so the repair does too (no free healing with the panel open)
+				elif quiet_t >= CIVIL_QUIET and integrity < CITY_MAX and state != "won":
 					if float(s.reload) <= 0.0:
 						s.reload = civil_every(s.lvl)
 						integrity += 1

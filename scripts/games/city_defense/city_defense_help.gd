@@ -14,14 +14,15 @@ const HOW := [
 	"After each wave, every city left and every unused shot earns a bonus. Every 10,000 points rebuilds a ruined city.",
 	"The game ends when the last city falls. ⏸ pauses; Resume on the Home screen restarts the wave you were on, with your cities and score.",
 	# "🔥 RELOADED: four missions, from farm fields at dusk to a neon metropolis. Planes fly over and drop bombs or fire missiles.",
-	"🔥 RELOADED: six missions, from farm fields at dusk to a capital under siege. Planes fly over and drop bombs or fire missiles.",
+	"🔥 RELOADED: missions from farm fields at dusk to a capital under siege. Planes fly over and drop bombs or fire missiles.",
 	"RELOADED: from Riverside City on, some rooftops are fortified build pads (🏰). Only they can hold a fortified tower, and anything built up there is armoured (+2 HP).",
 	"RELOADED: tap the sky and your nearest ready cannon fires a shell there. A plane shot down is worth coins (most 10), a bomb or missile 1.",
 	"RELOADED: tap a build pad on the ground to build a cannon, upgrade it or sell it. Pads glow when you can afford something.",
+	"RELOADED: between waves you have time to build and upgrade. The clock waits while a build pad is open; ⚔ Go! starts the next wave at once.",
 	"RELOADED: anything that lands damages the city and starts a fire. Fires drain 1 coin at a time (-1) until they burn out; the fire crew puts them out faster.",
 	# "RELOADED: Old Town adds the fire crew, Riverside City flak guns and flares (they lure missiles away), the Neon Metropolis SAM launchers.",
 	"RELOADED: build a whole defence system. Auto cannons and Civil Defence posts (they slowly repair the city while nothing is hitting it) from the start; Old Town adds drone bays and the fire crew; Riverside City flak guns, fortified towers (a machine-gun nest on the roof, a drone from Lv 3) and flares (they lure missiles away); the Neon Metropolis SAM launchers.",
-	"RELOADED: after the waves a boss ship comes in. Destroy it to clear the mission and open the next one. If the city reaches 0% the mission is lost; a mission you leave starts again from its beginning.",
+	"RELOADED: after the waves a boss ship comes in. Destroy it to clear the mission and open the next one. If the city reaches 0% the mission is lost. Leave any time: ▶ Resume takes you back to your last build break.",
 ]
 const TIPS := [
 	"One well-placed fireball in the middle of a group beats three rushed shots.",

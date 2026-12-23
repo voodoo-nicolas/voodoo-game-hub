@@ -4,6 +4,12 @@ Side-scrolling ink-wash ninja game: `scripts/games/ink_ninja/` (engine = pure lo
 `ink_ninja_scenery.gd` = buildings/statues/bridges/traps drawing, `ink_ninja_dark.gdshader` = dusk/night wash).
 Tests: `tools/test_ink_ninja.gd` (`godot --headless --script`), shots: `tools/shot_ink_ninja.gd`.
 
+## Audit 2026-12-22 (pack v24, §19f)
+- Kit cfg `records` + `pause: carousel` + `pause_plain` (box-free pause). Missions card = bare rows in the level's colour.
+- `_ink_dialog(dialog)`: the app's `UI.build_dialog` card (game over, Hard locked) redone as ink paper: one inked main button, the rest bare ink text; the app's flat "See board" is restyled as it is added (`_on_dialog_child`).
+- `review_*` methods + `tools/box_steps.json` steps for `hub.py boxes ink_ninja`; the intro film is not played under `--script`.
+- Left: in the upright PC window (405x720) the chapter card's text overlaps its goal line (phones are locked to landscape, so only that window shows it).
+
 ## Round 12 (owner, 2026-11-17, pack v11)
 - Pagodas bigger (`PAG_H0` 140, `PAG_DH` 136, `PAG_TAPER` 80, width 400); about half the regular ones (seed even) are
   open **gazebos** (posts, rail, hanging lantern; `open_sides` in `scenery.pagoda`). Statues drawn 1.4-1.6x; dragon plinth solid 154x126.
