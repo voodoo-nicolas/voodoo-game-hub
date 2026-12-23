@@ -40,14 +40,22 @@ const GOLD := Color("ffd23f")
 const GO := Color("2bd46a")
 const INK := Color("14121c")
 const SPEED_NAMES := ["Easy", "Normal", "Hard"]
-const COLOR_NAMES := ["Red", "Yellow", "Mint", "Blue", "Plum", "Grey"]
+const Cars = preload("res://scripts/games/road_rage/road_rage_cars.gd")
+## Coins for a finish, by place (times COIN_CLASS for the speed class). Coins are play money: won
+## here, spent in the Garage on vehicles that only look different. Never sold.
+const COIN_PLACE := [60, 45, 35, 25, 20, 15]
+const COIN_CLASS := [1.0, 1.25, 1.5]
+const COIN_TROPHY := [150, 80, 40]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
 var world
 var pad = null            # the shared Pad (one player)
-var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}}
+## "color": the player's paint (index into Cars.PAINTS; the first six are the old kart colours, so
+## an old save keeps its colour). "car" / "owned" / "coins": the Garage.
+var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}, "car": "kart", "owned": ["kart"], "coins": 0}
+var net_looks := {}       # online: kart id -> [vehicle id, paint index] as the other phones sent them
 var mode := "gp"          # gp / race / trial / versus / online
 var tbl = null            # OnlineTable; null on apps without it
 var my_id := 0            # the kart this phone drives (online: seat - 1)
@@ -78,6 +86,13 @@ func _ready() -> void:
 			prefs[key] = d[key]
 	if not prefs.has("auto_gas"):
 		prefs["auto_gas"] = DisplayServer.is_touchscreen_available()
+	prefs.color = posmod(int(prefs.color), Cars.PAINTS.size())
+	prefs.track = clampi(int(prefs.track), 0, Tracks.count() - 1)
+	prefs.cup = clampi(int(prefs.cup), 0, Tracks.CUPS.size() - 1)
+	if not (prefs.owned is Array) or not prefs.owned.has("kart"):
+		prefs.owned = ["kart"]
+	if not prefs.owned.has(str(prefs.car)):
+		prefs.car = "kart"
 	_build_ui()
 	_music("prepare", "techno", 0)
 
@@ -304,7 +319,7 @@ func _begin(p_mode: String, p_track: int) -> void:
 		_net_send = 0.0
 	else:
 		engine.setup(track_i, 2 if mode == "versus" else 1, speed, mode == "trial")
-	world.color_shift = 0 if mode == "online" else int(prefs.color)   # online: everyone sees the same colours
+	_dress_karts()
 	world.set_skin(skin)
 	world.load_race(engine)
 	huds[0].player = my_id
@@ -324,6 +339,71 @@ func _begin(p_mode: String, p_track: int) -> void:
 	_music("play", "techno", track_i % 4)
 	if info and info.has_method("level_start"):
 		info.level_start("race")
+
+# ---------- the Garage: paint, vehicles, coins ----------
+
+func coins() -> int:
+	return int(prefs.coins)
+
+func owns(car: String) -> bool:
+	return (prefs.owned as Array).has(car)
+
+## Buys a vehicle with coins. False when it costs more than the player has.
+func buy(car: String) -> bool:
+	var c: Dictionary = Cars.CARS[Cars.index_of(car)]
+	if owns(car) or coins() < int(c.price):
+		return false
+	prefs.coins = coins() - int(c.price)
+	prefs.owned.append(car)
+	prefs.car = car
+	save_prefs()
+	_stat("Vehicles owned")
+	_sfx("win")
+	return true
+
+func choose_car(car: String) -> void:
+	if owns(car):
+		prefs.car = car
+		save_prefs()
+
+func choose_paint(i: int) -> void:
+	prefs.color = posmod(i, Cars.PAINTS.size())
+	save_prefs()
+
+func _earn(n: int) -> void:
+	prefs.coins = coins() + n
+	save_prefs()
+	if info:
+		info.add("Coins earned", n)
+
+## Who wears what in this race: the player's own vehicle and paint, the second player a kart in
+## the next paint, the computer's drivers plain karts in the paints nobody took. Online the other people's choices arrive with their first message.
+func _dress_karts() -> void:
+	var looks := {}
+	var taken: Array = []
+	var mine := int(prefs.color)
+	looks[my_id] = {"car": str(prefs.car), "col": Cars.paint(mine)}
+	taken.append(mine)
+	if mode == "versus":
+		looks[1] = {"car": "kart", "col": Cars.paint(mine + 1)}
+		taken.append(posmod(mine + 1, Cars.PAINTS.size()))
+	if mode == "online":
+		net_looks.clear()
+		var people := clampi(int(net_state.get("n", 2)), 2, ONLINE_MAX)
+		for id in engine.karts.size():
+			if id != my_id:
+				# people: their seat's paint until theirs arrives; the computer: paints 6 and up
+				looks[id] = {"car": "kart", "col": Cars.paint(id if id < people else id + 4)}
+	else:
+		var next := 0
+		for id in engine.karts.size():
+			if looks.has(id):
+				continue
+			while taken.has(next):
+				next += 1
+			taken.append(next)
+			looks[id] = {"car": "kart", "col": Cars.paint(next)}   # the computer always drives a plain kart (owner, 2026-12-23)
+	world.looks = looks
 
 func _restart() -> void:
 	if not started:
@@ -395,6 +475,13 @@ func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
 		"k":
 			if p.get("s") is Array:
 				engine.net_apply(p.s)
+			# that person's vehicle and paint ride along
+			var id := _from - 1
+			if id >= 0 and id != my_id and id < engine.karts.size() and engine.kart(id).human and p.has("c"):
+				var look := [str(p.get("v", "kart")), int(p.get("c", 0))]
+				if net_looks.get(id) != look:
+					net_looks[id] = look
+					world.set_look(id, str(Cars.CARS[Cars.index_of(look[0])].id), Cars.paint(look[1]))
 		"use":
 			engine.net_use(p)
 		"hit":
@@ -417,7 +504,7 @@ func _net_frame(dt: float) -> void:
 	_net_send -= dt
 	if _net_send <= 0.0:
 		_net_send = NET_SEND_SEC
-		tbl.send_event("k", {"r": r, "s": engine.net_pack()})
+		tbl.send_event("k", {"r": r, "s": engine.net_pack(), "v": str(prefs.car), "c": int(prefs.color)})
 
 ## Is this kart driven on this phone by a person?
 func is_mine(id: int) -> bool:
@@ -444,7 +531,8 @@ func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if not (d is Dictionary):
 		return ""
-	return tr(str(Tracks.CUPS[clampi(int(d.get("cup", 0)), 0, 1)].name)) + "  " + tr("Race %d/3") % (int(d.get("race", 0)) + 1)
+	var cup: Dictionary = Tracks.CUPS[clampi(int(d.get("cup", 0)), 0, Tracks.CUPS.size() - 1)]
+	return tr(str(cup.name)) + "  " + tr("Race %d/%d") % [int(d.get("race", 0)) + 1, cup.tracks.size()]
 
 func _play_text() -> String:
 	match str(prefs.mode):
@@ -471,7 +559,7 @@ func ordinal(place: int) -> String:
 	return tr(["%dst", "%dnd", "%drd", "%dth"][clampi(place - 1, 0, 3)]) % place
 
 func kart_color(id: int) -> Color:
-	return World.KART_COLORS[(id + int(prefs.color)) % World.KART_COLORS.size()]
+	return world.look_of(id).col
 
 func kart_name(id: int) -> String:
 	if mode == "online":
@@ -482,7 +570,7 @@ func kart_name(id: int) -> String:
 		return Eng.NAMES[id % Eng.NAMES.size()]
 	if engine.kart(id).human:
 		return tr("You") if mode != "versus" else tr("Player %d") % (id + 1)
-	return Eng.NAMES[(id + int(prefs.color)) % Eng.NAMES.size()]
+	return Eng.NAMES[id % Eng.NAMES.size()]
 
 # ---------- every frame ----------
 
@@ -700,6 +788,7 @@ func _show_result() -> void:
 	var head := tr(str(engine.track.name))
 	var next_text := tr("RACE AGAIN")
 	var note := ""
+	var pay := 0
 	if mode == "trial":
 		var secs: float = me.finish_time
 		var old := best_time(track_i)
@@ -708,6 +797,8 @@ func _show_result() -> void:
 			save_prefs()
 			note = tr("NEW BEST!")
 			_sfx("record")
+			pay += 30
+		pay += 20
 		lines.append({"place": 1, "id": 0, "text": time_text(secs)})
 		if old > 0.0:
 			lines.append({"place": 0, "id": -1, "text": tr("Best %s") % time_text(minf(old, secs))})
@@ -720,6 +811,7 @@ func _show_result() -> void:
 				gp.points[order[i]] = int(gp.points[order[i]]) + int(Eng.GP_POINTS[i])
 				txt = "+%d" % int(Eng.GP_POINTS[i])
 			lines.append({"place": i + 1, "id": order[i], "text": txt})
+		pay = int(round(float(COIN_PLACE[clampi(order.find(my_id), 0, 5)]) * float(COIN_CLASS[clampi(engine.speed_class, 0, 2)]))) if mode != "versus" else 30
 		if mode == "online":
 			_stat("Online races")
 			if info:
@@ -737,7 +829,7 @@ func _show_result() -> void:
 			_stat("2-player races")
 	if mode == "gp":
 		gp.race = int(gp.race) + 1
-		if int(gp.race) < 3:
+		if int(gp.race) < Tracks.CUPS[int(gp.cup)].tracks.size():
 			next_text = tr("NEXT RACE")
 			_save_game()
 		else:
@@ -751,10 +843,15 @@ func _show_result() -> void:
 			head = tr(str(Tracks.CUPS[int(gp.cup)].name))
 			var rank := ids.find(0) + 1
 			note = [tr("GOLD TROPHY!"), tr("SILVER TROPHY!"), tr("BRONZE TROPHY!")][rank - 1] if rank <= 3 else ""
+			if rank <= 3:
+				pay += int(COIN_TROPHY[rank - 1])
 			if rank == 1:
 				_stat("Cups won")
 			_sfx("win" if rank <= 3 else "draw")
 			next_text = tr("Done").to_upper()
+	if pay > 0:
+		_earn(pay)
+		lines.append({"place": 0, "id": -1, "text": tr("+%d coins") % pay + "   (" + tr("%d coins") % coins() + ")"})
 	result.show_lines(head, note, lines, next_text)
 	_layout_views()
 
@@ -766,7 +863,7 @@ func on_next() -> void:
 		return
 	result.visible = false
 	if mode == "gp":
-		if int(gp.race) >= 3:
+		if int(gp.race) >= Tracks.CUPS[int(gp.cup)].tracks.size():
 			home.go_home()
 			return
 		_begin("gp", int(Tracks.CUPS[int(gp.cup)].tracks[int(gp.race)]))
@@ -791,8 +888,7 @@ func _options(body: VBoxContainer) -> void:
 	body.add_child(home.choice_row(SPEED_NAMES, int(prefs.speed), _pick.bind("speed")))
 	body.add_child(home.section(tr("Accelerate by itself")))
 	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto_gas) else 1, _pick_auto))
-	body.add_child(home.section(tr("Kart colour")))
-	body.add_child(home.choice_row(COLOR_NAMES, int(prefs.color), _pick.bind("color")))
+	# paint and vehicle: the Garage (Landing)
 
 func _pick(i: int, key: String) -> void:
 	prefs[key] = i
@@ -856,6 +952,22 @@ func review_next_track() -> void:
 	_begin("race", (track_i + 1) % Tracks.count())
 	engine.t = -0.2
 	review_auto()
+
+## Review: any track by number, the computer driving, `secs` seconds of the lap already driven.
+func review_track(i: int = 0, secs: float = 0.0) -> void:
+	_begin("race", clampi(i, 0, Tracks.count() - 1))
+	engine.t = -0.2
+	review_auto()
+	var left := secs
+	while left > 0.0:
+		engine.step(1.0 / 30.0)
+		engine.events.clear()
+		left -= 1.0 / 30.0
+	world.update(2.0)
+
+## tools/shot.gd calls take no arguments: RR_TRACK / RR_SECS in the environment pick the shot.
+func review_env() -> void:
+	review_track(int(OS.get_environment("RR_TRACK")), float(OS.get_environment("RR_SECS")))
 
 func review_versus() -> void:
 	_begin("versus", track_i)

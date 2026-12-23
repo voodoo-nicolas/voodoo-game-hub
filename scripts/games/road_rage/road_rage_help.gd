@@ -5,7 +5,7 @@ extends RefCounted
 
 const ID := "road_rage"
 const TITLE := "Road Rage"
-const GOAL := "Finish three laps ahead of five rival karts, using the items you pick up on the way."
+const GOAL := "Finish ahead of five rivals, using the items you pick up on the way."
 const HOW := [
 	"Hold the phone sideways. The stick steers; GAS, BRAKE, DRIFT and ITEM are the four buttons. With 'Accelerate by itself' on (Options), the kart drives without GAS.",
 	"⌨ On a computer: A / D or the arrows steer, W or Up is gas, S or Down brakes and reverses, Space drifts, E uses your item.",
@@ -16,8 +16,10 @@ const HOW := [
 	"Nitro and Triple Nitro: bursts of speed. Seeker: a rocket that hunts the kart ahead. Bouncer: flies straight and bounces off barriers. Oil Slick and Decoy Crate: dropped behind you (the crate looks almost like a real box). Bubble Shield: stops one hit.",
 	"RAGE (back of the field): your kart drives itself flat out for a few seconds, nothing can hurt it and it knocks rivals aside. Storm: strikes every kart ahead of you and slows them. Skyfall: a shell lands on the leader.",
 	"Arrows on the road are boost pads. Grass, sand and snow beside the road slow you down; puddles of mud, sand or slush on it do too. A boost carries you through.",
-	"Each track is different: Frostbite Pass is icy, Neon Overpass has barriers right at the road's edge and a bridge, Magma Keep and Stratos Loop have no edges at all: drive off and you lose time being put back.",
-	"🏆 Grand Prix: a cup of three races. Points for each finish (10, 7, 5, 3, 2, 1); most points takes the trophy. A cup is saved between races: RESUME carries on.",
+	"Fourteen tracks, each its own place: Frostbite Pass is icy, Neon Overpass and Skyline Dash have barriers right at the road's edge, Magma Keep, Stratos Loop and the boardwalks of Coconut Cays have no edges at all: drive off and you lose time being put back. Circus Maximus is a plain oval, four laps of it.",
+	"⭐ Viral Lap (last race of the Heritage Cup, or pick it as a single race): eight stretches, each a nod to another game of the hub. Read the gantries.",
+	"🚗 Garage (the car on the Landing): pick your paint, and spend the coins you win on other vehicles, from a pickup to a rubber duck. Every race pays coins, more for a better place and a harder speed class; a cup trophy pays extra. All vehicles drive the same: they only look different. Coins are won by playing, never sold.",
+	"🏆 Grand Prix: a cup of three or four races. Points for each finish (10, 7, 5, 3, 2, 1); most points takes the trophy. A cup is saved between races: RESUME carries on.",
 	"🏁 Single Race: any track, against five rivals. ⏱ Time Trial: alone, with three nitros; your best time is kept for each track.",
 	"👥 Multiplayer > Same screen: the screen splits, left half Player 1, right half Player 2, with four rivals. Each half has ◀ ▶, DRIFT and ITEM; the karts accelerate by themselves. On a keyboard: Player 1 = W A S D, Left Shift, E; Player 2 = arrows, Right Shift, Enter.",
 	"🌐 Online: 2 to 4 people, each on their own phone. One hosts (picks the track and the speed class) and shares the 5-letter code; the others join with it. Computer drivers fill the grid. After a race the host starts the next track. The pause menu does not stop an online race.",
@@ -31,14 +33,15 @@ const TIPS := [
 	"A Decoy Crate never changes colour. The real boxes do.",
 	"Behind someone on a long straight? Tuck in and take the slipstream.",
 ]
-const STATS := ["Wins", "Races", "Podiums", "Cups won", "Mini-turbos", "Rocket starts", "Hits landed", "Time trials", "2-player races", "Online races", "Online wins"]
-const NO_TIER_BADGES := ["Time trials", "2-player races", "Online races", "Online wins", "Rocket starts", "Hits landed", "Mini-turbos", "Podiums"]
+const STATS := ["Wins", "Races", "Podiums", "Cups won", "Mini-turbos", "Rocket starts", "Hits landed", "Time trials", "2-player races", "Online races", "Online wins", "Coins earned", "Vehicles owned"]
+const NO_TIER_BADGES := ["Coins earned", "Vehicles owned", "Time trials", "2-player races", "Online races", "Online wins", "Rocket starts", "Hits landed", "Mini-turbos", "Podiums"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_win", "icon": "🏁", "title": "Chequered Flag", "key": "Wins", "at": 1, "xp": 30},
 	{"id": "first_cup", "icon": "🏆", "title": "Cup Winner", "key": "Cups won", "at": 1, "xp": 60},
 	{"id": "drifter", "icon": "↪", "title": "Sideways", "key": "Mini-turbos", "at": 50, "xp": 40},
 	{"id": "launch", "icon": "🚦", "title": "Off the Line", "key": "Rocket starts", "at": 10, "xp": 30},
+	{"id": "collector", "icon": "🚗", "title": "Collector", "key": "Vehicles owned", "at": 5, "xp": 40},
 ]
 
 ## Learning hook (STANDARDS §15): checked facts only.

@@ -84,3 +84,49 @@ logic and nothing stored: every phone runs the whole race engine.
   an online leaderboard of its own, voice / emotes, more than 4 people, matchmaking with strangers.
 - Landing buttons: a button is never narrower than its word + 48; `layout_extra` shrinks the word first.
 
+## Round 3 (2026-12-23): Garage, 14 tracks, the Viral Lap
+Owner's request: pick your colour, a shop of vehicles, a track per region (Japan, Rome, tropical
+islands, mountains, France, New York, Egypt), the desert track made Arabic, and a bonus "viral" lap.
+- **Files**: `road_rage_cars.gd` (12 paints, 16 vehicles built in code, prices), `road_rage_themes.gd`
+  (palettes + scenery of the new themes, the Viral Lap's 8 stretches). The world's own six themes stay
+  in `road_rage_world.gd`; `Themes.build()` is asked first, so "desert" now comes from the themes file.
+- **Vehicles are looks only.** The engine never knows which one a kart wears; all fit a kart's
+  footprint (test). `KartView.build()` rebuilds body, wheels and flames; `world.looks` (kart id ->
+  {car, col}) is filled by the game's `_dress_karts()` before `load_race()`. The computer always drives a
+  plain kart (owner, 2026-12-23) in the paints nobody took.
+  Online each phone's vehicle id and paint ride in its "k" message ("v", "c"); `world.set_look()`.
+- **Coins**: play money, in `road_rage_prefs.json` ("coins", "owned", "car", "color" = paint index).
+  A finish pays `COIN_PLACE` [60, 45, 35, 25, 20, 15] x `COIN_CLASS` [1, 1.25, 1.5]; a time trial 20
+  (+30 for a new best); a split-screen race 30; a cup trophy 150 / 80 / 40. 16 vehicles cost 17,000
+  in all: about 280 wins on Normal. Never sold for money; not in the cloud save (the game has none).
+- **Garage** (`road_rage_carousel.gd`): a second `World` in its own SubViewport (`own_world_3d`)
+  shows the vehicle on a turntable (`world.preview()` / `turn()`), made when the screen first opens.
+  The old "Kart colour" row in Options is gone (old saves: colours 0-5 are the first six paints).
+- **Tracks 6-13**: drawn by formula (circle + waves, or a rounded rectangle) and pasted as points.
+  Cups: Rookie (3), Rage (3), Voyager (Coconut Cays, Sakura Circuit, Eagle Ridge, Skyline Dash),
+  Heritage (Circus Maximus, Pharaoh's Run, Lavender Lanes, Viral Lap). Cups may have 3 or 4 races.
+  Coconut Cays = "fall" edge over an animated sea (boardwalk on posts); Skyline Dash = "wall" edge,
+  raised 6-14 m; Circus Maximus = a plain oval, 4 laps. Track id "canyon" is now Oasis Bazaar.
+- **New world helpers**: `_scatter(..., i0, i1)` (a stretch of the lap only), `_gates(lit, glow,
+  samples, sink)` (a mesh across the road: torii, arches, pylons, bunting), `_sign(i, text)` (gantry
+  with a Label3D), `_place()`.
+- **Viral Lap** (theme "viral"): `Themes.SECTORS` = Last Shift (factory at night), Ink Ninja (ink
+  forest), Ball Run (neon city), Beached (island camp), Chess (giant pieces), Evolution (pond life),
+  Stonewater (autumn valley, standing stones, a wolf), Star Runner (planets). The road's shoulder and
+  banks take each stretch's colours (`_pal_at`, blended over the last tenth); sky, light, fog and the
+  far ground ease to the stretch the first camera's kart is in (`update()`; split screen: both halves
+  follow player 1). Game names on the gantries are hard-coded titles: update them if a game is renamed.
+- **Review**: `RR_TRACK=<n> RR_SECS=<s>` + `call:review_env` in tools/shot.gd puts the camera `s`
+  seconds into track `n` with the computer driving.
+- **Not built**: vehicles with different handling; a second player's own vehicle on the split screen
+  (player 2 drives a kart in the next paint); coins in the cloud; per-track music; Skull-mode look
+  of the new tracks was not reviewed in screenshots.
+
+## Effects (pack v3)
+All in `KartView` (`road_rage_world.gd`), driven by the kart's state each frame, nothing in the engine:
+- **dust** (soft puffs in the colour of the ground, `world.ground_dust()`) when a kart is off the road
+  on a "grass" edge; **tyre smoke** in a drift, a spin, hard braking and on the start line;
+  **clods** (small boxes) in mud and off the road. Three `CPUParticles3D` per kart (web build safe).
+- **skid marks**: `world.lay_skid()` writes strips into one MultiMesh of `SKIDS` (520) instances, the
+  oldest laid again first. Two strips per kart per ~1 m of sliding.
+
