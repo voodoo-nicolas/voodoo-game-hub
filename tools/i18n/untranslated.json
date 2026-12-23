@@ -781,16 +781,6 @@
  "Icon": [
   "scripts\\games\\death\\death_game.gd"
  ],
- "Icons": [
-  "scripts\\games\\chess\\chess_carousel.gd",
-  "scripts\\games\\sudoku\\sudoku_carousel.gd",
-  "scripts\\games\\knot_untie\\knot_untie_carousel.gd",
-  "scripts\\games\\water_flow\\water_flow_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_carousel.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
- ],
  "Ilka": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],

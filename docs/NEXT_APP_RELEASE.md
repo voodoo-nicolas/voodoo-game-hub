@@ -7,6 +7,7 @@ Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
+- Road Rage hub pictures (`media/hub/game_art/road_rage/tile.webp` + `hero.webp`, owner art 2026-12-23): the manifest already names them; phones show the thumbnail once an app release carries the files (until then the tile falls back to the icon).
 - After 0.51.2: point The Runner 2's manifest entry `tile_art` / `hero_art` at its own pictures (`media/hub/game_art/runner2/`, in the app since 0.51.2). Apps older than that would lose the picture, so do it once most phones have updated.
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)
