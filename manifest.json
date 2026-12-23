@@ -329,7 +329,7 @@
     "word_wheel": {"version": 5, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_wheel.pck", "scene": "res://scenes/games/word_wheel/word_wheel.tscn", "updated": "2026-12-19"},
     "beached2": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/beached2.pck", "scene": "res://scenes/games/beached2/beached2.tscn", "updated": "2026-12-22"},
     "death": {"version": 13, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/death.pck", "scene": "res://scenes/games/death/death.tscn", "updated": "2026-12-19"},
-    "runner2": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/runner2.pck", "scene": "res://scenes/games/runner2/runner2.tscn", "updated": "2026-12-19"},
+    "runner2": {"version": 4, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/runner2.pck", "scene": "res://scenes/games/runner2/runner2.tscn", "updated": "2026-12-23"},
     "road_rage": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/road_rage.pck", "scene": "res://scenes/games/road_rage/road_rage.tscn", "updated": "2026-12-23"}
   }
 }
