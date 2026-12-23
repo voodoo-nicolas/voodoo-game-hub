@@ -47,6 +47,13 @@ func _run() -> void:
 		ok(g.tbl != null, "the game has the online table on this app")
 		g.tbl.lobby.room_script = T.FakeRoom
 	var host: Node = games[0]
+	# the Garage: coins buy a vehicle once, the paint is the player's own
+	games[1].prefs.coins = 200
+	games[1].prefs.owned = ["kart"]
+	ok(not games[1].buy("saucer") and not games[1].owns("saucer"), "a vehicle that costs more than the coins is not sold")
+	ok(games[1].buy("buggy") and games[1].owns("buggy") and games[1].coins() == 50 and str(games[1].prefs.car) == "buggy", "200 coins buy the 150-coin buggy, 50 left (%d)" % games[1].coins())
+	ok(not games[1].buy("buggy") and games[1].coins() == 50, "a vehicle is bought once")
+	games[1].choose_paint(7)
 	host.prefs.speed = 2
 	host.online_host(3)
 	await _frames(6)
@@ -91,6 +98,8 @@ func _run() -> void:
 				var copy = games[j].engine.kart(i)
 				ok(copy.pos.distance_to(real.pos) < 6.0, "kart %d on phone %d is %.1f m from the real one" % [i, j, copy.pos.distance_to(real.pos)])
 	ok(games[2].engine.kart(4).prog > 5.0, "the host's computer karts race on a guest's phone")
+	ok(str(host.world.look_of(1).car) == "buggy" and host.world.look_of(1).col == host.Cars.paint(7), "the host sees the guest's buggy in the guest's paint (%s)" % str(host.world.look_of(1)))
+	ok(str(games[2].world.look_of(5).car) == str(host.world.look_of(5).car), "every phone gives the computer's kart 5 the same vehicle")
 	# the pause menu does not stop an online race
 	var t0: float = games[1].engine.t
 	games[1]._on_pause()

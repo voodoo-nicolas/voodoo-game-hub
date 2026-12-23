@@ -8,12 +8,17 @@ extends RefCounted
 
 const Base = preload("res://scripts/games/road_rage/menu_carousel.gd")
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
+const Cars = preload("res://scripts/games/road_rage/road_rage_cars.gd")
+const World = preload("res://scripts/games/road_rage/road_rage_world.gd")   # the Garage's turntable
 const ACCENT := Color("ff3b30")
 const GOLD := Color("ffd23f")
 const INK := Color("14121c")
 const KARTS := [Color("e5392f"), Color("f5c518"), Color("3ed6a0"), Color("3aa0ff"), Color("a35bd6")]
 const THEME_COLORS := {"meadow": [Color("4f9b3a"), Color("ffd9a0")], "desert": [Color("d9b36a"), Color("f7e3b0")], "snow": [Color("dfeaf5"), Color("6fa8dc")],
-	"city": [Color("1d2038"), Color("ff3fa4")], "lava": [Color("7a1206"), Color("ffb02e")], "sky": [Color("8fc4f2"), Color("ffffff")]}
+	"city": [Color("1d2038"), Color("ff3fa4")], "lava": [Color("7a1206"), Color("ffb02e")], "sky": [Color("8fc4f2"), Color("ffffff")],
+	"japan": [Color("ffb7d0"), Color("d8342a")], "rome": [Color("d8c48a"), Color("f6efe0")], "tropical": [Color("1fb5c9"), Color("f2dfa6")],
+	"mountain": [Color("5f8a52"), Color("f6f9ff")], "france": [Color("8a5fd0"), Color("ffe6c9")], "newyork": [Color("5a6a8a"), Color("ffd23f")],
+	"egypt": [Color("e0bf78"), Color("2a6ab5")], "viral": [Color("2a1650"), Color("39ff14")]}
 
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
@@ -175,8 +180,8 @@ class DoorArt extends Control:
 			_:
 				var cup := int(kind.substr(3))
 				var ids: Array = Tracks.CUPS[cup].tracks
-				var w := size.x / 3.0
-				for i in 3:
+				var w := size.x / ids.size()
+				for i in ids.size():
 					Art.track_map(self, int(ids[i]), Rect2(i * w, sin(t * 2.0 + i) * 3.0, w, size.y), maxf(2.5, w * 0.035))
 
 ## The Landing picture: a road racing to the horizon at sunset, karts jostling on it.
@@ -315,7 +320,55 @@ class TrackArt extends Control:
 		var p := pts[int(fi)].lerp(pts[mini(int(fi) + 1, pts.size() - 1)], fi - int(fi))
 		draw_rect(Rect2(o + p * s2 - Vector2(side, side) * 0.025, Vector2(side, side) * 0.05), ACCENT)
 
+## The Garage's paints: a row of bare discs, the chosen one ringed. A tap picks.
+class Swatches extends Control:
+	var pick := 0
+	var on_pick: Callable
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _cell() -> float:
+		return size.x / Cars.PAINTS.size()
+
+	func _draw() -> void:
+		var c := _cell()
+		var r := minf(c * 0.36, size.y * 0.4)
+		for i in Cars.PAINTS.size():
+			var o := Vector2((i + 0.5) * c, size.y / 2.0)
+			if i == pick:
+				draw_circle(o, r + 6.0, Color.WHITE)
+				draw_circle(o, r + 2.5, INK)
+			draw_circle(o, r, Cars.PAINTS[i])
+
+	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			var i := clampi(int(ev.position.x / _cell()), 0, Cars.PAINTS.size() - 1)
+			if on_pick.is_valid():
+				on_pick.call(i)
+			accept_event()
+
+## The Landing's Garage icon: a little car, drawn (no emoji to go missing on a phone).
+class CarIcon extends Control:
+	func _draw() -> void:
+		var s := minf(size.x, size.y)
+		var o := size / 2.0
+		draw_rect(Rect2(o.x - s * 0.3, o.y - s * 0.04, s * 0.6, s * 0.16), Color.WHITE)
+		draw_rect(Rect2(o.x - s * 0.17, o.y - s * 0.19, s * 0.32, s * 0.17), Color.WHITE)
+		draw_rect(Rect2(o.x - s * 0.12, o.y - s * 0.15, s * 0.22, s * 0.1), INK)
+		for sx in [-1.0, 1.0]:
+			draw_circle(o + Vector2(sx * s * 0.17, s * 0.13), s * 0.09, Color.WHITE)
+			draw_circle(o + Vector2(sx * s * 0.17, s * 0.13), s * 0.04, INK)
+
 class Menu extends Base:
+	var car_box: SubViewportContainer
+	var car_world = null          # the turntable's World (made when the Garage first opens)
+	var car_i := 0                # the vehicle on the turntable
+	var car_name: Label
+	var car_coins: Label
+	var car_btn: Button
+	var car_arrows: Array = []
+	var swatches: Swatches
 	var play_btn: Button
 	var play_sub: Label
 	var race_btn: Button
@@ -375,7 +428,46 @@ class Menu extends Base:
 		icons.add_theme_constant_override("separation", 28)
 		icons.add_child(_bare(icon("🏆", kit.go_screen.bind("records"))))
 		icons.add_child(_bare(icon("⚙", kit.go_screen.bind("options"))))
+		var garage_btn := _bare(icon("", kit.go_screen.bind("garage")))
+		var car_icon := CarIcon.new()
+		car_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		garage_btn.add_child(car_icon)
+		car_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icons.add_child(garage_btn)
 		land.add_child(icons)
+
+		# GARAGE: one vehicle on a turntable, ◀ ▶ through all sixteen, the paints under it, one button
+		var gar := add_screen("garage", "setup")
+		_bare(corner(gar, "←", kit.back_screen))
+		title(gar, kit.tr("Garage").to_upper())
+		car_box = SubViewportContainer.new()
+		car_box.stretch = true
+		car_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gar.add_child(car_box)
+		for d in [-1, 1]:
+			var a := Button.new()
+			a.text = "◀" if d < 0 else "▶"
+			a.focus_mode = Control.FOCUS_NONE
+			a.custom_minimum_size = Vector2(110, 110)
+			_bare(a)
+			a.add_theme_font_size_override("font_size", 64)
+			kit.role(a, "nav")
+			a.pressed.connect(_step_car.bind(d))
+			gar.add_child(a)
+			car_arrows.append(a)
+		car_name = kit.label("", 34, Color.WHITE, false, true)
+		car_name.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		car_name.add_theme_constant_override("outline_size", 10)
+		car_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		gar.add_child(car_name)
+		car_coins = kit.label("", 30, GOLD, false, true)
+		car_coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		gar.add_child(car_coins)
+		swatches = Swatches.new()
+		swatches.on_pick = _pick_paint
+		gar.add_child(swatches)
+		car_btn = go_button("SELECT", _car_action, 104.0)
+		gar.add_child(car_btn)
 
 		var modes := add_screen("modes", "modes")
 		_bare(corner(modes, "←", kit.back_screen))
@@ -492,6 +584,58 @@ class Menu extends Base:
 			return
 		kit.play_now(Callable(g, "start").bind(pick_mode, int(g.prefs.track)))
 
+	# ---------- the Garage ----------
+
+	func _open_garage() -> void:
+		if car_world == null:
+			var v := SubViewport.new()
+			v.own_world_3d = true
+			v.msaa_3d = Viewport.MSAA_2X
+			v.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+			car_box.add_child(v)
+			car_world = World.new()
+			v.add_child(car_world)
+			car_world.skin = str(g.skin)
+		car_i = Cars.index_of(str(g.prefs.car))
+		_refresh_garage()
+
+	func _step_car(d: int) -> void:
+		car_i = posmod(car_i + d, Cars.CARS.size())
+		_refresh_garage()
+
+	func _pick_paint(i: int) -> void:
+		g.choose_paint(i)
+		_refresh_garage()
+
+	## The one button: BUY (when it can be afforded), SELECT, or nothing to do.
+	func _car_action() -> void:
+		var id := str(Cars.CARS[car_i].id)
+		if g.owns(id):
+			g.choose_car(id)
+		else:
+			g.buy(id)
+		_refresh_garage()
+
+	func _refresh_garage() -> void:
+		var c: Dictionary = Cars.CARS[car_i]
+		var id := str(c.id)
+		swatches.pick = int(g.prefs.color)
+		swatches.queue_redraw()
+		if car_world != null:
+			car_world.preview(id, Cars.paint(int(g.prefs.color)))
+		car_coins.text = kit.tr("%d coins") % g.coins()
+		car_name.text = kit.tr(str(c.name)) + "   %d / %d" % [car_i + 1, Cars.CARS.size()]
+		var mine: bool = g.owns(id)
+		car_btn.disabled = (mine and str(g.prefs.car) == id) or (not mine and g.coins() < int(c.price))
+		if mine:
+			car_btn.text = kit.tr("Chosen").to_upper() if str(g.prefs.car) == id else kit.tr("Select").to_upper()
+		else:
+			car_btn.text = kit.tr("BUY  %d") % int(c.price)
+
+	func _process(dt: float) -> void:
+		if car_world != null and car_box.is_visible_in_tree():
+			car_world.turn(dt)
+
 	func _refresh_picks() -> void:
 		cup_pick = clampi(int(g.prefs.cup), 0, cup_doors.size() - 1)
 		for i in cup_doors.size():
@@ -515,6 +659,8 @@ class Menu extends Base:
 		super(id)
 		if id == "landing":
 			refresh()
+		elif id == "garage":
+			_open_garage()
 		elif g != null:
 			_refresh_picks()
 
@@ -561,7 +707,7 @@ class Menu extends Base:
 				play_btn.position.y = y
 				race_btn.position.y = y + real_ph + 10.0
 				duo_btn.position.y = y + real_ph + 10.0
-				icons.size = Vector2(220, 96)
+				icons.size = Vector2(344, 96)
 				icons.position = Vector2(r.position.x + r.size.x * 0.02, r.end.y - 96.0 - r.size.y * 0.03)
 			else:
 				y = r.end.y + 16.0
@@ -605,6 +751,22 @@ class Menu extends Base:
 			var sp: Control = screens[id].get_node_or_null("Speed")
 			sp.size = Vector2(sw, 72)
 			sp.position = Vector2((s.x - sw) / 2.0, st.position.y - 76.0)
+		# the Garage: turntable in the middle, arrows beside it, name, paints, the button
+		var cs := Vector2(minf(s.x * 0.5, s.y * 0.72), s.y * 0.4)
+		car_box.size = cs
+		car_box.position = Vector2((s.x - cs.x) / 2.0, s.y * 0.15)
+		for i in 2:
+			car_arrows[i].size = Vector2(110, 110)
+			car_arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * (cs.x * 0.5 + 70.0) - 55.0, s.y * 0.15 + cs.y / 2.0 - 55.0)
+		car_name.size = Vector2(minf(s.x - 80.0, 900.0), 48)
+		car_name.position = Vector2((s.x - car_name.size.x) / 2.0, s.y * 0.56)
+		car_coins.size = Vector2(320, 44)
+		car_coins.position = Vector2(s.x - 320.0 - 110.0 - maxf(24.0, s.x * 0.03), maxf(24.0, s.y * 0.05) + 14.0)
+		var sww := minf(s.x - 120.0, 760.0)
+		swatches.size = Vector2(sww, minf(72.0, s.y * 0.1))
+		swatches.position = Vector2((s.x - sww) / 2.0, s.y * 0.655)
+		car_btn.size = Vector2(sw, 104)
+		car_btn.position = Vector2((s.x - sw) / 2.0, s.y - 104.0 - s.y * 0.05)
 		var side := s.y * 0.4
 		track_art.size = Vector2(side, side)
 		track_art.position = Vector2((s.x - side) / 2.0, s.y * 0.17)

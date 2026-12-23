@@ -1096,6 +1096,10 @@
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
+ "Rocket": [
+  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd",
+  "scripts\\games\\charades\\charades_engine.gd"
+ ],
  "Rosa": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
