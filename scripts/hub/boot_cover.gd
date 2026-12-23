@@ -27,6 +27,7 @@ const FADE_SEC := 0.3
 const LAYER := 99
 
 var min_sec := MIN_SEC
+var _behind: Node   # stays up for as long as this node is in the tree (the hub, while a game loads)
 var _bg: ColorRect
 var _logo: TextureRect
 var _ring: Control
@@ -34,6 +35,7 @@ var _last_size := Vector2i.ZERO
 var _stable := 0.0
 var _total := 0.0
 var _fading := false
+var _fade: Tween
 
 ## Adds the cover the first time only (app start). Safe to call from any hub _ready().
 static func show_once(hub: Node) -> void:
@@ -44,23 +46,34 @@ static func show_once(hub: Node) -> void:
 
 ## Covers the screen now (game launch, return to the hub). If a cover is already
 ## up it is kept and restarted, so a launch right after boot doesn't flash.
-static func cover(tree: SceneTree, min_seconds: float = MIN_SEC) -> void:
+## `behind`: never fades while that node is in the tree.
+static func cover(tree: SceneTree, min_seconds: float = MIN_SEC, behind: Node = null) -> void:
 	if tree == null or tree.root == null:
 		return
 	var old := tree.root.get_node_or_null(NODE_NAME)
 	if old != null and not old.is_queued_for_deletion():
 		old.call("restart", min_seconds)
+		old.set("_behind", behind)
 		return
 	var c = load("res://scripts/hub/boot_cover.gd").new()
 	c.min_sec = min_seconds
+	c._behind = behind
 	c.name = NODE_NAME
 	tree.root.add_child.call_deferred(c)
+
+## Takes the cover away at once (the game didn't open: the hub shows an error).
+static func drop(tree: SceneTree) -> void:
+	var old := tree.root.get_node_or_null(NODE_NAME)
+	if old != null:
+		old.queue_free()
 
 func restart(min_seconds: float) -> void:
 	min_sec = maxf(min_seconds, min_sec - _total)
 	_total = 0.0
 	_stable = 0.0
 	_fading = false
+	if _fade != null:
+		_fade.kill()   # it was on its way out: without this it still went away
 	if _bg != null:
 		_bg.modulate.a = 1.0
 
@@ -127,6 +140,8 @@ func _process(delta: float) -> void:
 		_logo.scale = Vector2.ONE * (1.0 + 0.03 * sin(t * 2.4))
 	if _fading:
 		return
+	if is_instance_valid(_behind) and _behind.is_inside_tree():
+		return
 	_total += delta
 	var s: Vector2i = get_window().size
 	if s != _last_size:
@@ -141,6 +156,6 @@ func _process(delta: float) -> void:
 		_stable += delta
 	if (_stable >= SETTLE_SEC and _total >= min_sec) or _total >= MAX_SEC:
 		_fading = true
-		var tw := create_tween()
-		tw.tween_property(_bg, "modulate:a", 0.0, FADE_SEC)
-		tw.tween_callback(queue_free)
+		_fade = create_tween()
+		_fade.tween_property(_bg, "modulate:a", 0.0, FADE_SEC)
+		_fade.tween_callback(queue_free)

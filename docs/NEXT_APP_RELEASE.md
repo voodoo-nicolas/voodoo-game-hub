@@ -7,6 +7,7 @@ Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
+- **Intro video starts on the tap** (`hub.gd` `_launch` / `_open_behind_intro`, `intro_video.gd`, `boot_cover.gd`): on master, 2026-12-22. The scene loads on its own thread behind the clip; first picture about 0.05 s after the tap instead of about 2 s (owner's PC, Air Hockey and Tic-Tac-Toe). Tested on PC only: try a few 3D games on a phone before releasing.
 - **The Runner 2's own hub pictures** (`media/hub/game_art/runner2/tile.webp`, `hero.webp`; on master with the step 8 commit): the release carries the files; AFTER it, point the manifest entry's `tile_art` / `hero_art` at them (they use The Runner's until then, so older apps keep a picture).
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)
