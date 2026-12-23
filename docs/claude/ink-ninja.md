@@ -136,6 +136,7 @@ Tests: `tools/test_ink_ninja.gd` (`godot --headless --script`), shots: `tools/sh
   swallows the tap before the game sees it. A physical touchpad click or the J key always reaches the game.
 
 ## Standalone app + boss fixes (2026-12-23)
+- Pack v25 LIVE in the hub 2026-12-23 with the boss fixes (pictures on their hit boxes, colour on every Hard boss pose). Hard test: `tools/test_ink_ninja_hard.gd` (bot, no test help, 24/24 won).
 - Ink Ninja also ships as its own Play app (`com.viral.inkninja`; `docs/standalone/ink_ninja/PLAN.md`, STANDARDS §21).
   Game side: `_solo()`, `_solo_locked(stage)`, `_show_unlock()` (a kit card over the Landing), `_solo_options`
   (account section in ⚙ Options). Gates: the step to the next mission (`_after_pause`: back to the Landing with the
