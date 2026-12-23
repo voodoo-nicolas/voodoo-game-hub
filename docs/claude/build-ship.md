@@ -114,14 +114,23 @@ Why the PC lagged: it bundles every game at export, so game packs published afte
 - **"No deobfuscation file"**: expected. Godot's Gradle template does not turn R8 / minify on (no `minifyEnabled` in
   `android/build/build.gradle`), so there is no `mapping.txt` and nothing is obfuscated. Nothing to fix; the warning
   does not block a release.
-- **"Native code without debug symbols"**: NOT fixed by `ndk { debugSymbolLevel 'SYMBOL_TABLE' }` alone. There is no
-  `android/app/build.gradle` here; the template (`android/build/build.gradle`, git-ignored, reinstalled per worktree)
-  sets `debugSymbolLevel 'NONE'` in `defaultConfig`, and the engine library it ships (`libgodot_android.so` inside
-  `android/build/libs/release/godot-lib.template_release.aar`) is already stripped (no `.symtab`, no `.debug_info`:
-  checked with `llvm-readelf -S` on the b77 bundle), so Gradle has nothing to extract. The symbols are a separate
-  Godot download: `Godot_native_debug_symbols.4.7.2.stable.template_release.android.zip` (780 MB) on the
-  godotengine/godot 4.7.2-stable release. Two ways to use it, neither built yet: (a) cut it down to symbol tables
-  per ABI and upload that zip by hand in Play Console (App bundle explorer > Downloads; Play's limit is far below
-  780 MB), or (b) let `hub.py aab` swap the unstripped libraries in and set `SYMBOL_TABLE`, so the bundle carries
-  them. Also: the template asks for NDK 29.0.14206865, this PC has 28.2.13676358; symbol extraction needs an NDK.
-  The warning does not block a release; without symbols, native crash reports in Play show addresses, not names.
+- **"Native code without debug symbols"**: FIXED for b78+ in `hub.py aab` (2026-12-23), not by a Gradle line.
+  Why not `ndk { debugSymbolLevel 'SYMBOL_TABLE' }`: there is no `android/app/build.gradle` here; the template
+  (`android/build/build.gradle`, git-ignored, reinstalled per worktree) ships the engine library already stripped
+  (`libgodot_android.so` in `android/build/libs/release/godot-lib.template_release.aar`: no `.symtab`, no
+  `.debug_info`), so Gradle has nothing to extract. Godot publishes the unstripped libraries apart:
+  `Godot_native_debug_symbols.4.7.2.stable.template_release.android.zip` (780 MB, godotengine/godot release
+  4.7.2-stable; kept in `D:\code\worktrees\_godot_symbols\4.7.2.stable\`). Their symbol tables were cut out once
+  with the NDK into `...\4.7.2.stable\sym\<abi>\<lib>.so.sym` (17-21 MB each, 10 MB zipped):
+  `llvm-objcopy --only-keep-debug --strip-debug <abi>/<lib>.so sym/<abi>/<lib>.so.sym` for arm64-v8a, armeabi-v7a,
+  x86_64, both `libgodot_android.so` and `libc++_shared.so`.
+  `aab` then runs `add_native_symbols()`: every library in the bundle must have a symbol file with the SAME GNU
+  build id (else nothing is added and the log says why); the files go to
+  `BUNDLE-METADATA/com.android.tools.build.debugsymbols/<abi>/` (where Gradle puts them and Play reads them) and
+  the bundle is signed again with the Play upload key (`jarsigner`, SHA-256). The app's own files are untouched.
+  Proved on a copy of b77: 6 files added, every original entry byte-identical, same certificate, `jar verified`.
+  NOT proved: that Play Console accepts it and drops the warning (first upload of b78 will show).
+  **A new Godot version needs its own symbols** (download the matching zip, cut again, set `HUB_GODOT_SYMBOLS` or
+  change `GODOT_SYMBOLS` in hub.py); with the wrong ones `aab` adds nothing and says so.
+  For b77 (already uploaded, not rebuilt): `builds/viral-gamehub-v0.52.0-b77-native-symbols.zip` can be uploaded by
+  hand in Play Console (App bundle explorer > the build > Downloads > native debug symbols).

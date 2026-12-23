@@ -2763,6 +2763,75 @@ PLAY_KEY_INFO = Path(os.environ.get(
     "VIRAL_PLAY_KEY", str(Path.home() / "Android" / "keystore" / "viral-play-upload.json")))
 
 
+# ---- native debug symbols in the Play bundle (2026-12-23, docs/claude/build-ship.md) ----
+# Godot's template ships the engine library already stripped, so Gradle has nothing to extract and
+# Play Console warns "native code without debug symbols". Godot publishes the unstripped libraries
+# apart (Godot_native_debug_symbols.<ver>.template_release.android.zip). Their symbol tables, cut out
+# once with the NDK (llvm-objcopy --only-keep-debug --strip-debug -> <abi>/<lib>.so.sym), live outside
+# the repo; `aab` adds them to the finished bundle where Play reads them and signs the bundle again.
+GODOT_SYMBOLS = Path(os.environ.get("HUB_GODOT_SYMBOLS", r"D:\code\worktrees\_godot_symbols\4.7.2.stable\sym"))
+SYMBOLS_IN_BUNDLE = "BUNDLE-METADATA/com.android.tools.build.debugsymbols/"
+
+
+def elf_build_id(data: bytes) -> str:
+    """The GNU build id of a native library ('' when it has none): how Play pairs symbols with code."""
+    at = data.find(b"\x04\x00\x00\x00\x14\x00\x00\x00\x03\x00\x00\x00GNU\x00")
+    return data[at + 16:at + 36].hex() if at >= 0 else ""
+
+
+def jarsigner() -> str:
+    found = shutil.which("jarsigner")
+    for base in (os.environ.get("JAVA_HOME", ""), r"C:\Program Files\Android\Android Studio\jbr"):
+        exe = Path(base) / "bin" / "jarsigner.exe" if base else None
+        if not found and exe and exe.is_file():
+            found = str(exe)
+    if not found:
+        raise ToolError("jarsigner not found (set JAVA_HOME)")
+    return found
+
+
+def add_native_symbols(aab: Path, key: dict) -> str:
+    """Adds the symbol table of every native library in the bundle (matched by build id) and signs
+    the bundle again with the same Play upload key. Returns a line for the build log. Leaves the
+    bundle alone, with the reason, when the symbols are missing or belong to another engine build."""
+    import zipfile
+    if not GODOT_SYMBOLS.is_dir():
+        return f"no native debug symbols added: {GODOT_SYMBOLS} not found (docs/claude/build-ship.md)"
+    with zipfile.ZipFile(aab) as z:
+        libs = [n for n in z.namelist() if n.startswith("base/lib/") and n.endswith(".so")]
+        add: list[tuple[str, Path]] = []
+        for name in libs:
+            abi, lib = name.split("/")[2], name.split("/")[-1]
+            sym = GODOT_SYMBOLS / abi / (lib + ".sym")
+            if not sym.is_file():
+                return f"no native debug symbols added: {sym} missing"
+            want = elf_build_id(z.read(name))
+            if not want or elf_build_id(sym.read_bytes()) != want:
+                return f"no native debug symbols added: {sym.name} ({abi}) is from another engine build than the bundle's {lib}"
+            add.append((f"{SYMBOLS_IN_BUNDLE}{abi}/{lib}.sym", sym))
+        if not add:
+            return "no native debug symbols added: the bundle has no native libraries"
+        tmp = aab.with_suffix(".symbols.tmp")
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as out:
+            for item in z.infolist():
+                n = item.filename
+                if n.startswith(SYMBOLS_IN_BUNDLE) or (n.startswith("META-INF/") and n.rsplit(".", 1)[-1] in ("SF", "RSA", "DSA", "EC", "MF")):
+                    continue   # the old signature no longer fits; old symbols are replaced
+                out.writestr(item, z.read(n))
+            for arc, sym in add:
+                out.write(sym, arc)
+    env = {**os.environ, "HUB_AAB_STOREPASS": key["password"]}
+    done = subprocess.run([jarsigner(), "-keystore", key["keystore"], "-storepass:env", "HUB_AAB_STOREPASS",
+                           "-sigalg", "SHA256withRSA", "-digestalg", "SHA-256", str(tmp), key["alias"]],
+                          capture_output=True, text=True, env=env)
+    check = subprocess.run([jarsigner(), "-verify", str(tmp)], capture_output=True, text=True)
+    if done.returncode != 0 or "jar verified" not in check.stdout:
+        tmp.unlink(missing_ok=True)
+        raise ToolError("signing the bundle again after adding the symbols failed: " + (done.stdout + done.stderr).strip()[-400:])
+    tmp.replace(aab)
+    return f"native debug symbols added for {len(add)} libraries ({', '.join(sorted({a.split('/')[2] for a, _ in add}))}), bundle signed again"
+
+
 def cmd_aab(args) -> None:
     """Android App Bundle for Google Play (package com.viral.gamehub), signed with the
     Play *upload* key (viral-play-upload.*, outside the repo; back it up). Needs the
@@ -2788,6 +2857,7 @@ def cmd_aab(args) -> None:
     if code != 0 or not aab.is_file():
         print(log)
         raise ToolError("AAB export failed")
+    print("  " + add_native_symbols(aab, info))
     versioned = ROOT / f"builds/viral-gamehub-v{version}-b{build}.aab"
     shutil.copyfile(aab, versioned)
     print(f"  built {versioned.relative_to(ROOT)} ({versioned.stat().st_size:,} bytes), version code {build}")

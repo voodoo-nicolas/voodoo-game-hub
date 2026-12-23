@@ -19,9 +19,9 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
   (PR that also holds `grant_one_year_free.sql`, not run). Check the legal text against master's before merging. Left out of 0.51.0.
 
 ## To check before releasing
-- Play bundle b78+: Play Console warned on b77 about no deobfuscation file (expected: minify is off) and native code
-  without debug symbols (needs Godot's separate symbols download, not just a Gradle line; not built: docs/claude/build-ship.md
-  "Play Console warnings on the bundle"). Do not rebuild b77.
+- Play bundle b78+: `hub.py aab` now adds the native debug symbols and signs the bundle again; check its log line
+  "native debug symbols added for 6 libraries" and, after the upload, that Play Console no longer warns. The "no
+  deobfuscation file" warning stays (minify is off). docs/claude/build-ship.md "Play Console warnings on the bundle".
 - `python tools/hub.py check` green (2026-12-15 it has 2 errors already on master: hub rating 16+ note; `beached2/models/mix/mixamo.res`
   listed in CREDITS but missing).
 - Release also rebuilds PC (`builds/voodoo-pc-v<version>.pck`) and web (`hub.py web`, split build) from the same commit.
