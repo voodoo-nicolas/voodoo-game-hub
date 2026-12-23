@@ -70,3 +70,19 @@ const STORE_BASE_PLAN := "monthly"
 ## The Play Store package (the sideloaded APK is com.viral.voodoo).
 const PLAY_PACKAGE := "com.viral.gamehub"
 const PLAY_SUBSCRIPTIONS_URL := "https://play.google.com/store/account/subscriptions"
+const HUB_PLAY_URL := "https://play.google.com/store/apps/details?id=" + PLAY_PACKAGE
+const DELETE_ACCOUNT_URL := "https://" + GITHUB_OWNER + ".github.io/" + GITHUB_REPO + "/delete-account.html"
+
+## Standalone apps (docs/STANDALONE_PLAN.md, scripts/common/solo.gd): games that ALSO ship as
+## their own Google Play app. One entry per app; `tools/hub.py` STANDALONE carries a copy
+## (`hub.py check` compares them) and writes the export preset from it.
+##   package      the Play applicationId (permanent once uploaded)
+##   product      the ONE in-app product, bought once (not a subscription); its price lives
+##                in Play Console only, the app shows what Play reports
+##   free_levels  levels that play with no account and no purchase
+const SOLO := {
+	"ink_ninja": {"package": "com.viral.inkninja", "title": "Ink Ninja", "scene": "res://scenes/games/ink_ninja/ink_ninja.tscn", "product": "inkninja_unlock", "free_levels": 4},
+}
+## Hub subscribers play every standalone free while subscribed (owner 2026-12-14): the app
+## asks the hub's store_status for the signed-in account. false = ship without it.
+const SOLO_HUB_UNLOCK := true

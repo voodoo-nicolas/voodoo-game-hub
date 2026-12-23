@@ -40,7 +40,11 @@ const Poses = preload("res://scripts/games/ink_ninja/ink_ninja_poses.gd")
 ## put the feet point on the smoke / wings beside the body. Hand-set body centre x (px),
 ## kept here so a re-run of tools/ink_ninja_art.py does not undo it.
 const ANCHOR_FIX := {"dragon_strike": 220.0, "dragon_stagger": 190.0, "dragon_hit": 250.0, "dragon_wind": 295.0,
-	"tsuru_hit": 255.0, "tsuru_cast": 360.0, "tsuru_strike": 325.0}
+	"tsuru_hit": 255.0, "tsuru_cast": 360.0, "tsuru_strike": 325.0,
+	# Boss audit 2026-12-23: these stood 21-34 units behind their hit box (the tool's body box
+	# reached over the trailing leg / robe).
+	"warden_strike": 346.0, "warden_hit": 295.0, "warden_stagger": 295.0,
+	"calligrapher_wind": 382.0, "calligrapher_stagger": 330.0, "calligrapher_dead": 330.0}
 const BOSS_IDS := ["warden", "tora", "dragon", "tsuru", "calligrapher", "shu"]
 const BOSS_H := 175.0          # world height of a boss's body (the hero is 70)
 const TRAIL_T := 0.16          # how long the silver / gold sword trail lingers
@@ -219,6 +223,9 @@ func _ready() -> void:
 	if reload or "--script" in OS.get_cmdline_args():   # tool runs (hub.py boxes) would count the film, not the Landing
 		# _music("calm", "asian")   # 🏠 Home reloaded the scene: no film again
 		_menu_music()   # 🏠 Home reloaded the scene: no film again
+		if get_tree().has_meta(SOLO_PENDING):   # standalone app: the next mission is behind the unlock
+			get_tree().remove_meta(SOLO_PENDING)
+			_show_unlock.call_deferred()
 	else:
 		# _play_intro(_music.bind("calm", "asian"))
 		_play_intro(_menu_music)
@@ -414,6 +421,7 @@ func _build_ui() -> void:
 		# Audit 2026-12-22 (§19f, §6): one 🏆 Records screen, and the box-free pause (RESUME dominant, the
 		# rest bare text) instead of the old eight boxed buttons.
 		"records": true,
+		"options": _solo_options,   # standalone app only: the account section (the hub has it in its own Options)
 		"pause": "carousel",
 		"pause_plain": true,
 	})
@@ -424,6 +432,61 @@ func _build_ui() -> void:
 	lock_dialog.get_meta("message_label").text = tr("Beat the story on Normal to unlock Hard.")
 	add_child(lock_dialog)
 	_ink_dialog(lock_dialog)
+
+# ---------- standalone app (docs/STANDALONE_PLAN.md) ----------
+# Ink Ninja also ships as its own Play app (com.viral.inkninja). There the first missions
+# (Config.SOLO free_levels: Act 1) play free with no account; the rest open with ONE purchase
+# (or a hub subscription). All of it lives app-side in solo.gd, which older hub apps do not
+# have and which answers "not a standalone" inside the hub: every call below is guarded.
+
+const SOLO_PATH := "res://scripts/common/solo.gd"
+const SOLO_PENDING := "solo_unlock_pending"   # tree meta: show the unlock card once the Landing is back
+
+## solo.gd's node in a standalone app, else null.
+func _solo() -> Node:
+	if not ResourceLoader.exists(SOLO_PATH):
+		return null
+	var s = load(SOLO_PATH)
+	return s.instance() if s != null and s.active() else null
+
+func _solo_locked(st: int) -> bool:
+	return ResourceLoader.exists(SOLO_PATH) and bool(load(SOLO_PATH).locked(st))
+
+## The unlock card over the Landing: what was free, what the one purchase opens, the price
+## from Google Play, Restore, sign-in for hub members, the door to the hub.
+func _show_unlock() -> void:
+	var s := _solo()
+	if s == null:
+		return
+	var parts: Array = home.card(tr("The road goes on"))
+	var body: Control = parts[1]
+	if body is BoxContainer:
+		(body as BoxContainer).add_theme_constant_override("separation", 14)
+	s.build_unlock(body, {
+		"pitch": tr("Act 1 was free. The full game: 24 missions, 6 bosses, the night road and Hard mode."),
+		"main": _solo_main_button, "bare": _solo_bare_button,
+		"on_unlocked": _on_solo_unlocked.bind(parts[0]),
+	})
+	home.show_card(parts[0])
+
+func _solo_main_button(b: Button) -> void:
+	HomeKit.style_button(b, HomeKit.GO)
+
+func _solo_bare_button(b: Button) -> void:
+	HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## Unlocked: close the card and carry on where the road stopped.
+func _on_solo_unlocked(card_node: Control) -> void:
+	home.close_card(card_node)
+	if SaveUtil.read(SAVE_PATH) != null:
+		home.play_now(_load_saved_game)
+
+func _solo_options(body: Control) -> void:
+	var s := _solo()
+	if s == null:
+		return
+	body.add_child(home._section(tr("Account")))
+	s.build_account(body, {"bare": _solo_bare_button})
 
 # ---------- ink-paper dialogs (audit 2026-12-22) ----------
 
@@ -1067,6 +1130,10 @@ func _after_pause() -> void:
 			else:
 				_mark_reached(engine.diff, engine.stage)
 				_save_game()
+				if _solo_locked(engine.stage):   # standalone app: the free missions end here
+					get_tree().set_meta(SOLO_PENDING, true)
+					_go_home()                   # the Landing, with the unlock card on it
+					return
 				_cutscene_then(Cutscene_.for_stage(engine.stage), _begin)
 		"over":
 			_game_over(false)
@@ -3001,6 +3068,9 @@ func _show_missions() -> Control:
 
 func _start_mission(d: int, st: int, card_node: Control) -> void:
 	home.close_card(card_node)
+	if _solo_locked(st):
+		_show_unlock()
+		return
 	home.play_now(func():
 		SaveUtil.delete(SAVE_PATH)
 		engine.reset(d)
@@ -3081,6 +3151,10 @@ func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d == null:
 		_new_game(1)
+		return
+	if _solo_locked(clampi(int(d.get("stage", 1)), 1, Engine_.STAGES)):   # standalone app: Resume into a locked mission
+		home.show_home()
+		_show_unlock()
 		return
 	engine.reset(int(d.get("diff", 1)))
 	engine.score = int(d.get("score", 0))
@@ -3169,14 +3243,38 @@ func _draw_pose(c: CanvasItem, feet: Vector2, k: float, act: int, pose: String, 
 	var sz := Vector2(t.get_width() * s, t.get_height() * s * bob)
 	var r := Rect2(feet - Vector2(ax * s, ay * s * bob), sz)
 	if face != int(e[2]):
-		r.position.x = feet.x + ax * s
+		# Mirrored: a negative width flips the picture but it is still drawn from position.x to
+		# the right, so the feet point sits (width - ax) from the left edge. (Until 2026-12-23 this
+		# was feet.x + ax * s: a boss facing away from his painted side stood a whole picture-width
+		# beside his hit box.)
+		r.position.x = feet.x - (t.get_width() - ax) * s
 		r.size.x = -sz.x
 	# A soft paper halo behind the body, and the picture a shade darker, so the boss reads
 	# through the mist and against the pagoda.
 	var hw := BOSS_H * 0.75 * k
 	c.draw_texture_rect(disc, Rect2(feet + Vector2(-hw, -BOSS_H * 1.15 * k), Vector2(hw * 2.0, BOSS_H * 1.25 * k)), false, Color(pal.paper, 0.35 * mod.a))
-	c.draw_texture_rect(t, r, false, Color(mod.r * 0.82, mod.g * 0.82, mod.b * 0.82, mod.a))
+	if engine.diff == 2 and not hard:
+		_hard_swirl(c, feet, k, mod.a)
+	# Hard pictures keep their full colour (owner 2026-12-23: "like in the images"); the plain ones a shade darker.
+	var shade := 1.0 if hard else 0.82
+	c.draw_texture_rect(t, r, false, Color(mod.r * shade, mod.g * shade, mod.b * shade, mod.a))
 	return true
+
+## Hard mode, a pose with no coloured picture of its own (11 of the 48: the painting has no
+## brush strokes or smoke to colour): a slow ring of rainbow ink behind the black body, so
+## every boss carries colour the whole fight (owner 2026-12-23).
+func _hard_swirl(c: CanvasItem, feet: Vector2, k: float, alpha: float) -> void:
+	var ctr := feet + Vector2(0.0, -BOSS_H * 0.5 * k)
+	for i in 11:
+		var f := float(i) / 11.0
+		var ang := f * TAU + anim_t * 0.45
+		var breathe := 1.0 + 0.12 * sin(anim_t * 1.3 + f * 9.0)
+		var p := ctr + Vector2(cos(ang) * BOSS_H * 0.62, sin(ang) * BOSS_H * 0.46) * k * breathe
+		var rad := BOSS_H * (0.30 + 0.07 * sin(f * 23.0)) * k
+		var col := Color.from_hsv(fposmod(f + anim_t * 0.05, 1.0), 0.88, 1.0, 0.55 * alpha)
+		c.draw_set_transform(p, ang * 1.7, Vector2.ONE)
+		c.draw_texture_rect(blot, Rect2(-Vector2(rad, rad), Vector2(rad, rad) * 2.0), false, col)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _boss_fx_tick(delta: float) -> void:
 	boss_hold_t = maxf(0.0, boss_hold_t - delta)

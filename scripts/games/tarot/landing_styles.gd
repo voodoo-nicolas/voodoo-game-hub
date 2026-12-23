@@ -192,7 +192,9 @@ class StyleBase extends Control:
 		for u in utils:
 			var up: Array = split_glyph(str(u[0]))
 			_add("util", up[0], up[1], color, u[1])
-		_add("hub", "←", str(kit.tr("Hub")), color.lerp(Color.WHITE, 0.2), Callable(kit, "_on_hub_pressed"), {"full": str(kit.tr("Hub"))})
+		var hub_glyph: String = str(kit.hub_glyph()) if kit.has_method("hub_glyph") else "←"   # standalone app: "→ More games"
+		var hub_label: String = str(kit.hub_label()) if kit.has_method("hub_label") else str(kit.tr("Hub"))
+		_add("hub", hub_glyph, hub_label, color.lerp(Color.WHITE, 0.2), Callable(kit, "_on_hub_pressed"), {"full": hub_label})
 
 	func _entries_of(kinds: Array) -> Array:
 		return entries.filter(func(e): return e.kind in kinds and e.shown)

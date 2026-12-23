@@ -896,7 +896,12 @@ class MenuLanding extends Control:
 		for u in utils:
 			var up: Array = split_glyph(str(u[0]))
 			_add("util", up[0], up[1], u[1])
-		_add("hub", "←", str(kit.tr("Hub")), Callable(kit, "_on_hub_pressed"))
+		if kit.has_method("solo") and kit.solo() != null:
+			# A standalone app has no hub to go back to: the entry is the one door to the hub's
+			# store page, a worded row after the game's own ("More games →"), never a bare arrow.
+			_add("main", "", str(kit.hub_label()) + " →", Callable(kit, "_on_hub_pressed"))
+		else:
+			_add("hub", "←", str(kit.tr("Hub")), Callable(kit, "_on_hub_pressed"))
 
 	## Does this style show the utilities as icons (else as text rows)?
 	func _util_icons() -> bool:

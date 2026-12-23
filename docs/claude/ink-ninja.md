@@ -134,3 +134,23 @@ Tests: `tools/test_ink_ninja.gd` (`godot --headless --script`), shots: `tools/sh
 - Swing taps on a laptop touchpad that "sometimes" do nothing: the pad and the game's Swing queue + 0.25 s buffer were
   checked again and drop nothing they receive; Windows' touchpad tap delay (Settings > Touchpad > Taps > sensitivity)
   swallows the tap before the game sees it. A physical touchpad click or the J key always reaches the game.
+
+## Standalone app + boss fixes (2026-12-23)
+- Ink Ninja also ships as its own Play app (`com.viral.inkninja`; `docs/standalone/ink_ninja/PLAN.md`, STANDARDS §21).
+  Game side: `_solo()`, `_solo_locked(stage)`, `_show_unlock()` (a kit card over the Landing), `_solo_options`
+  (account section in ⚙ Options). Gates: the step to the next mission (`_after_pause`: back to the Landing with the
+  card), Resume (`_load_saved_game`) and the Missions list (`_start_mission`). Free = `Config.SOLO` `free_levels` (4 = Act 1).
+  In the hub all of it is off.
+- **Boss picture beside the hit box (owner: "was that fixed?" It was not)**: `_draw_pose` mirrored a picture with a
+  negative width but placed it as if Godot drew it leftwards; a boss facing away from his painted side stood 93-356
+  units beside `boss_box` (all six bosses, all poses, Normal and Hard). Now `feet.x - (width - ax) * s`. Six poses
+  that stood 21-34 units behind the box got `ANCHOR_FIX` entries (warden strike / hit / stagger, calligrapher
+  wind / stagger / dead).
+- **Hard colour**: 37 of the 48 poses have a `_hard` picture; the other 11 (warden idle / wind / hit / stagger,
+  tora idle / wind / cast / air / hit / stagger, shu idle: the paintings have no strokes to colour) now get
+  `_hard_swirl`, a slow ring of rainbow ink behind the body. Hard pictures are drawn at full colour (the 0.82 shade
+  is for the plain ones only).
+- Left from the boss audit (`builds/bossaudit/`, not in the repo): weak colour on a few `_hard` pictures, a tinted
+  head on calligrapher stagger / dead and tinted wing tips on Tsuru (body boxes in `tools/ink_ninja_art.py`), pale
+  paper blotches in `shu_cast.png`, stray paws at the edge of `tora_air.png`; the hit box (76 x 130) is smaller than
+  the painted bosses (150-175 tall), so head hits miss: a balance choice for the owner.

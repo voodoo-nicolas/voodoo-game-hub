@@ -31,3 +31,16 @@ one-time $0.99 game purchases and `hub_all` were never live).
 1. Monetize → Subscriptions → create `hub_monthly`, base plan `monthly`, USD 4.99, then the offer (free trial 15 days + intro USD 2.99 × 3 periods, eligibility: new customers). (Owner 2026-12-15; the trial was 7 days.)
 2. Create `game_<id>_monthly` for each row in `builds/play_products.csv` (base plan `monthly`, USD 1.00).
 3. License testers + closed testing track; server go-live steps in `docs/monetization/LAUNCH_CHECKLIST.md`.
+
+## Standalone apps (2026-12-23): separate Play apps, separate products
+A standalone app (docs/STANDALONE_PLAN.md) sells ONE **in-app product, bought once** (not a subscription), in its own
+Play Console entry. Ids: `scripts/common/config.gd` `SOLO` (copy in `tools/hub.py` `STANDALONE`).
+
+| Play app (package) | Product id | Type | Price (owner) |
+|---|---|---|---|
+| Ink Ninja (`com.viral.inkninja`) | `inkninja_unlock` | in-app product, one-time, non-consumable | USD 1.99 |
+
+- The app shows the price Play reports; the number above lives in Play Console only.
+- The purchase is confirmed (acknowledged) from the app; nothing goes through `purchase-verify` and nothing is stored
+  on our server. Restore = Play's list of this Google account's purchases.
+- Hub subscribers: signed in, the app reads the hub's `store_status` and opens the full game while the subscription is live.

@@ -1,0 +1,390 @@
+extends Node
+
+## Standalone ("solo") apps: one game shipped as its own Google Play app
+## (docs/STANDALONE_PLAN.md; the first is Ink Ninja, com.viral.inkninja).
+##
+## A solo app is an export flavor of this project, never a fork: its preset
+## carries the feature tags `solo` and `solo_<game id>`, project.godot points
+## the main scene at the game, and Config.SOLO holds the rest (package, the
+## one in-app product, how many levels are free). On a PC, HUB_SOLO=<game id>
+## plays the same flavor from source (with HUB_FAKE_BILLING=1 a purchase
+## succeeds at once).
+##
+## What changes in a solo app:
+## - No hub: every "go to the hub" lands on the game's Landing (hub_scene());
+##   the Landing's "← Hub" becomes the one "more games" door (open_hub_page()).
+## - The first Config.SOLO free_levels levels play with no account and no
+##   purchase. After them the game asks locked(level) and shows the unlock
+##   card (build_unlock()).
+## - One product, bought ONCE (an in-app product, not a subscription). The
+##   price shown is always the one Google Play reports, never a number typed
+##   here. Play keeps the purchase on the Google account: Restore finds it.
+##   It is confirmed (acknowledged) from the app; there is no server step.
+## - A hub subscriber who signs in plays the whole game while subscribed
+##   (Config.SOLO_HUB_UNLOCK): the hub's own store_status answer says so.
+##   The hub store itself (trials, paywall, promo cards) stays off.
+##
+## Games reach this file the pack-safe way (packs run on older apps too):
+##     var solo = load(SOLO_PATH) if ResourceLoader.exists(SOLO_PATH) else null
+##     if solo != null and solo.active(): ...
+## The node (instance()) lives under the Store autoload, made in Store._ready.
+
+const Config = preload("res://scripts/common/config.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
+const Brand = preload("res://scripts/common/brand.gd")
+
+const PATH := "res://scripts/common/solo.gd"
+const NODE_NAME := "Solo"
+const SAVE_PATH := "user://solo.json"
+const HUB_SCENE := "res://scenes/hub/hub.tscn"
+const ACCOUNT_SCENE := "res://scenes/account/account.tscn"
+## Tree meta: the game asked for the unlock card on its Landing (set before it reloads to the Landing).
+const PENDING_META := "solo_unlock_pending"
+
+## The purchase state or the price changed: redraw.
+signal changed()
+## Something to tell the player ("" = nothing, e.g. they backed out).
+signal message(text: String)
+
+static var _id_cache: String = "?"
+
+var owned: bool = false
+var price: String = ""
+var _token: String = ""
+var _acked: bool = false
+var _restoring: bool = false
+
+# ---------- which app is this ----------
+
+## The game this app is ("" in the hub).
+static func game_id() -> String:
+	if _id_cache == "?":
+		_id_cache = ""
+		var forced := OS.get_environment("HUB_SOLO")
+		for id in Config.SOLO:
+			if OS.has_feature("solo_" + str(id)) or forced == str(id):
+				_id_cache = str(id)
+	return _id_cache
+
+static func active() -> bool:
+	return game_id() != ""
+
+static func info() -> Dictionary:
+	return Config.SOLO.get(game_id(), {})
+
+## Where "the hub" is: the game's own scene in a solo app.
+static func hub_scene() -> String:
+	return str(info().get("scene", HUB_SCENE)) if active() else HUB_SCENE
+
+static func free_levels() -> int:
+	return int(info().get("free_levels", 0))
+
+## The node that holds the purchase (null in the hub, and before Store is ready).
+static func instance() -> Node:
+	var loop := Engine.get_main_loop()
+	if not active() or not loop is SceneTree:
+		return null
+	return (loop as SceneTree).root.get_node_or_null("Store/" + NODE_NAME)
+
+## Is this level behind the unlock? Never in the hub.
+static func locked(level: int) -> bool:
+	if not active() or level <= free_levels():
+		return false
+	var n := instance()
+	return n == null or not n.unlocked()
+
+## The one "more games" door: the hub's Play page (Play shows Open when it is installed).
+## The referrer tells the hub's Play statistics which app sent the player.
+static func open_hub_page() -> void:
+	OS.shell_open(Config.HUB_PLAY_URL + "&referrer=" + ("utm_source=" + game_id() + "&utm_medium=solo").uri_encode())
+
+# ---------- the purchase ----------
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var d = SaveUtil.read(SAVE_PATH)
+	if d is Dictionary and str(d.get("game", "")) == game_id():
+		owned = bool(d.get("owned", false))
+		_token = str(d.get("token", ""))
+		_acked = bool(d.get("acked", false))
+		price = str(d.get("price", ""))   # the last price Play gave, shown until the fresh one arrives
+	var b := _billing()
+	if b != null:
+		b.prices_ready.connect(_on_prices)
+		b.purchased.connect(_on_purchased)
+		b.failed.connect(_on_failed)
+		b.restored.connect(_on_restored)
+		b.synced.connect(_on_synced)
+		if b.available:
+			b.query_inapp([product()])
+			b.sync_quietly()
+	var store := get_parent()
+	if store != null and store.has_signal("changed"):
+		store.changed.connect(_on_store_changed)
+	var auth := get_node_or_null("/root/Auth")
+	if auth != null:
+		auth.signed_in.connect(_on_signed_in.unbind(2))
+		if auth.is_logged_in():
+			_refresh_hub()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		var b := _billing()
+		if b != null and b.available:
+			b.sync_quietly()   # a pending payment paid while the app was closed
+			if price == "":
+				b.query_inapp([product()])
+		_refresh_hub()
+
+func product() -> String:
+	return str(info().get("product", ""))
+
+func unlocked() -> bool:
+	return owned or hub_member()
+
+## Signed in with an account whose hub subscription is live.
+func hub_member() -> bool:
+	if not Config.SOLO_HUB_UNLOCK:
+		return false
+	var auth := get_node_or_null("/root/Auth")
+	var store := get_parent()
+	return auth != null and auth.is_logged_in() and store != null and store.has_method("is_subscribed") and store.is_subscribed()
+
+func can_buy() -> bool:
+	var b := _billing()
+	return b != null and b.available
+
+func buy() -> void:
+	var b := _billing()
+	if b == null or not b.available:
+		message.emit(tr("Purchases work in the Google Play version of this game."))
+		return
+	var auth := get_node_or_null("/root/Auth")
+	b.buy(product(), str(auth.user_id) if auth != null and auth.is_logged_in() else "")
+
+func restore() -> void:
+	var b := _billing()
+	if b == null or not b.available:
+		message.emit(tr("Purchases work in the Google Play version of this game."))
+		return
+	_restoring = true
+	_refresh_hub()
+	b.restore()
+
+func _billing() -> Node:
+	var store := get_parent()
+	return store.get("billing") if store != null else null
+
+func _refresh_hub() -> void:
+	var store := get_parent()
+	if Config.SOLO_HUB_UNLOCK and store != null and store.has_method("refresh"):
+		store.refresh(true)
+
+func _on_signed_in() -> void:
+	_refresh_hub()
+
+func _on_store_changed() -> void:
+	changed.emit()
+
+func _on_prices(p: Dictionary) -> void:
+	var mine := str(p.get(product(), ""))
+	if mine != "" and mine != price:
+		price = mine
+		_save()
+		changed.emit()
+
+func _on_purchased(product_id: String, token: String) -> void:
+	if product_id != product():
+		return
+	var b := _billing()
+	if not token.begins_with("fake-") and b != null and (token != _token or not _acked):
+		b.acknowledge(token)   # Play refunds a purchase nobody confirms within 3 days
+		_acked = true
+	var was := owned
+	owned = true
+	_token = token
+	_save()
+	if not was:
+		changed.emit()
+		message.emit(tr("Unlocked. Thank you!"))
+
+func _on_failed(text: String, cancelled: bool) -> void:
+	_restoring = false
+	if cancelled:
+		message.emit("")
+	elif text == "unavailable":
+		message.emit(tr("Purchases work in the Google Play version of this game."))
+	elif text == "pending":
+		message.emit(tr("Your payment is still pending. The game unlocks as soon as Google confirms it."))
+	else:
+		message.emit(tr("Google Play couldn't finish the purchase. Try again in a moment."))
+
+func _on_restored(_found: int) -> void:
+	if not _restoring:
+		return
+	_restoring = false
+	if not owned:
+		message.emit(tr("No purchase found for this Google account."))
+
+## Play listed this account's purchases (at launch, on resume, on Restore). When the
+## answer is good and the unlock is not in it, it was refunded: lock again.
+func _on_synced(ids: Array, ok: bool) -> void:
+	if ok and owned and not _token.begins_with("fake-") and not ids.has(product()):
+		owned = false
+		_token = ""
+		_acked = false
+		_save()
+		changed.emit()
+
+func _save() -> void:
+	SaveUtil.write(SAVE_PATH, {"game": game_id(), "owned": owned, "token": _token, "acked": _acked, "price": price})
+
+# ---------- the unlock card ----------
+
+## Fills `body` (a VBoxContainer, e.g. the Landing kit's card body) with the unlock
+## offer: what is free, what the unlock buys, the price from Play, Restore, the hub
+## member sign-in and the one door to the hub. `opts`:
+##   "pitch": String      what the full game holds (already translated)
+##   "main": Callable     func(Button): styles the one main button
+##   "bare": Callable     func(Button): styles the text-only buttons
+##   "text": Callable     func(Label): styles the lines
+##   "on_unlocked": Callable   called once the game is unlocked (purchase, restore or hub member)
+## Returns the main button.
+func build_unlock(body: Control, opts: Dictionary = {}) -> Button:
+	var pitch := Label.new()
+	pitch.text = str(opts.get("pitch", ""))
+	pitch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pitch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pitch.add_theme_font_size_override("font_size", 26)
+	_style(opts, "text", pitch)
+	body.add_child(pitch)
+	var main := Button.new()
+	main.custom_minimum_size = Vector2(0, 84)
+	main.add_theme_font_size_override("font_size", 32)
+	main.set_meta("menu_role", "dominant")
+	_style(opts, "main", main)
+	main.pressed.connect(buy)
+	body.add_child(main)
+	var terms := Label.new()
+	terms.text = tr("One payment. Yours for good. No subscription, no ads.")
+	terms.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	terms.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	terms.add_theme_font_size_override("font_size", 21)
+	_style(opts, "text", terms)
+	body.add_child(terms)
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 22)
+	_style(opts, "text", note)
+	note.visible = false
+	body.add_child(note)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 34)
+	row.add_theme_constant_override("v_separation", 4)
+	body.add_child(row)
+	var links: Array = [[tr("Restore purchase"), restore]]
+	if Config.SOLO_HUB_UNLOCK:
+		var auth := get_node_or_null("/root/Auth")
+		if auth == null or not auth.is_logged_in():
+			links.append([tr("%s member? Sign in") % Brand.NAME, open_account])
+	links.append([tr("More games: %s") % Brand.NAME, open_hub_page])
+	for l in links:
+		var b := Button.new()
+		b.text = str(l[0])
+		b.flat = true
+		b.custom_minimum_size = Vector2(0, 52)
+		b.add_theme_font_size_override("font_size", 22)
+		_style(opts, "bare", b)
+		b.pressed.connect(l[1])
+		row.add_child(b)
+	var state := {"done": false}
+	var redraw := func() -> void:
+		if not is_instance_valid(main):
+			return
+		if unlocked():
+			main.text = tr("Unlocked. Play on")
+			if not state.done:
+				state.done = true
+				var cb: Callable = opts.get("on_unlocked", Callable())
+				# One tap more: the player sees it worked, then goes on.
+				for c in main.pressed.get_connections():
+					main.pressed.disconnect(c.callable)
+				if cb.is_valid():
+					main.pressed.connect(cb)
+		elif price != "":
+			main.text = tr("Unlock the full game · %s") % price
+		else:
+			main.text = tr("Unlock the full game")
+		main.disabled = not unlocked() and not can_buy()
+		if main.disabled:
+			note.text = tr("Purchases work in the Google Play version of this game.")
+			note.visible = true
+	var say := func(text: String) -> void:
+		if is_instance_valid(note):
+			note.text = text
+			note.visible = text != ""
+	redraw.call()
+	# Lambdas on this long-lived node's signals: dropped with the card (CLAUDE.md gotcha).
+	changed.connect(redraw)
+	message.connect(say)
+	body.tree_exiting.connect(func() -> void:
+		if changed.is_connected(redraw):
+			changed.disconnect(redraw)
+		if message.is_connected(say):
+			message.disconnect(say))
+	var b := _billing()
+	if price == "" and b != null and b.available:
+		b.query_inapp([product()])
+	return main
+
+func _style(opts: Dictionary, key: String, node: Control) -> void:
+	var c: Callable = opts.get(key, Callable())
+	if c.is_valid():
+		c.call(node)
+
+## The account screen (sign in / create); it comes back to the game's Landing.
+func open_account() -> void:
+	if ResourceLoader.exists(ACCOUNT_SCENE):
+		get_tree().paused = false
+		get_tree().change_scene_to_file(ACCOUNT_SCENE)
+
+## The account section for the game's ⚙ Options in a solo app (the hub has it in its own
+## Options): who is signed in, sign in for cloud save, sign out, delete the account.
+func build_account(body: Control, opts: Dictionary = {}) -> void:
+	var auth := get_node_or_null("/root/Auth")
+	if auth == null:
+		return
+	var who := Label.new()
+	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	who.add_theme_font_size_override("font_size", 22)
+	_style(opts, "text", who)
+	body.add_child(who)
+	var links: Array = []
+	if auth.is_logged_in():
+		who.text = tr("Signed in as %s. Your progress is saved to your account.") % str(auth.display_name)
+		links.append([tr("Sign out"), auth.sign_out])
+		links.append([tr("Delete my account"), _open_delete_page])
+	else:
+		who.text = tr("Sign in to save your progress to the cloud and post scores. Free.")
+		links.append([tr("Sign in or create an account"), open_account])
+	if not owned:
+		links.append([tr("Restore purchase"), restore])
+	links.append([tr("Privacy policy"), _open_privacy])
+	for l in links:
+		var b := Button.new()
+		b.text = str(l[0])
+		b.flat = true
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(0, 56)
+		b.add_theme_font_size_override("font_size", 24)
+		_style(opts, "bare", b)
+		b.pressed.connect(l[1])
+		body.add_child(b)
+
+func _open_delete_page() -> void:
+	OS.shell_open(Config.DELETE_ACCOUNT_URL)
+
+func _open_privacy() -> void:
+	OS.shell_open(Config.PRIVACY_URL)

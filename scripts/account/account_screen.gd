@@ -384,13 +384,13 @@ func _after_sign_in() -> void:
 
 func _after_consent_restore() -> void:
 	if Consent.needs_prompt():
-		Consent.return_scene = Consent.HUB_SCENE
+		Consent.return_scene = Consent.hub_scene()
 		get_tree().change_scene_to_file(Consent.CONSENT_SCENE)
 	else:
 		_go_to_hub()
 
 func _go_to_hub() -> void:
-	get_tree().change_scene_to_file("res://scenes/hub/hub.tscn")
+	get_tree().change_scene_to_file(Consent.hub_scene())
 
 # ---------- On this device: quick sign-in (owner 2026-11-20) ----------
 

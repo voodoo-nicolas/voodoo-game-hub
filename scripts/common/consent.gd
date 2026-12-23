@@ -25,6 +25,9 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const PATH := "user://consent.json"
 const ACCOUNT_SCENE := "res://scenes/account/account.tscn"
 const HUB_SCENE := "res://scenes/hub/hub.tscn"
+## Where "the hub" is: in a standalone app (solo.gd) the game's own Landing.
+static func hub_scene() -> String:
+	return load("res://scripts/common/solo.gd").hub_scene()
 const CONSENT_SCENE := "res://scenes/account/consent.tscn"
 const LEGAL_SCENE := "res://scenes/hub/legal.tscn"
 ## Server doc_type -> key in LegalText.DOCS.
