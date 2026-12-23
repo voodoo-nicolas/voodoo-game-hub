@@ -52,7 +52,8 @@ class Menu extends Base:
 		move_child(hero, 0)
 		hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var land := add_screen("landing", "landing", hero, false)
-		corner(land, "←", kit._on_hub_pressed)
+		# §19f: only PLAY keeps a box; ←, NEW RUN, 🏆 and ⚙ are bare glowing glyphs.
+		_bare(corner(land, "←", kit._on_hub_pressed), Color.WHITE)
 		var tl := title(land, kit.tr("The Runner 2").to_upper())
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tl.add_theme_color_override("font_color", Color("eaf6ff"))
@@ -71,12 +72,15 @@ class Menu extends Base:
 		new_btn.name = "NewRun"
 		kit.role(new_btn, "primary")
 		new_btn.pressed.connect(_new_run)
+		_bare(new_btn, ACCENT)
 		land.add_child(new_btn)
 		var rec := icon("🏆", kit.show_records)
 		rec.name = "Records"
+		_bare(rec, GOLD)
 		land.add_child(rec)
 		var opt := icon("⚙", kit._show_options)
 		opt.name = "Options"
+		_bare(opt, ACCENT)
 		land.add_child(opt)
 		footer = kit.label("", 17, Color(0.8, 0.88, 0.96, 0.8), false, false)
 		footer.name = "Footer"
@@ -84,6 +88,17 @@ class Menu extends Base:
 		footer.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		footer.add_theme_constant_override("outline_size", 6)
 		land.add_child(footer)
+
+	## A button with no box in any state (§19f): same tap area, a glowing word or glyph.
+	func _bare(b: Button, col: Color) -> Button:
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		for k in ["font_color", "font_focus_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, col.lerp(Color.WHITE, 0.3))
+		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		b.add_theme_constant_override("outline_size", 12)
+		return b
 
 	func _footer_text() -> String:
 		var parts: Array = []

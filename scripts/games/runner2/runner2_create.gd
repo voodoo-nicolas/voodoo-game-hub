@@ -101,7 +101,7 @@ func _row_next(box: VBoxContainer, enabled: bool = true) -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
-	var b := UI.button(UI.tr_s("Next") + "  ▶", _next, UI.c("go"), 22, 54)
+	var b := UI.solid(UI.tr_s("Next") + "  ▶", _next, UI.c("go"), 22, 54)
 	b.disabled = not enabled
 	row.add_child(b)
 	box.add_child(row)
@@ -158,8 +158,8 @@ func _page_gender(box: VBoxContainer) -> void:
 	row.add_theme_constant_override("h_separation", 10)
 	row.add_theme_constant_override("v_separation", 10)
 	for g in S.GENDERS:
-		var b := UI.button(UI.tr_s(g), _pick_gender.bind(g), UI.c("go") if cap.gender == g else UI.c("accent"), 22, 56)
-		b.custom_minimum_size.x = 200
+		var b := UI.tab(UI.tr_s(g), _pick_gender.bind(g), cap.gender == g, 26, 56)
+		b.custom_minimum_size.x = 160
 		row.add_child(b)
 	box.add_child(row)
 	_row_next(box)
@@ -182,13 +182,15 @@ func _page_race(box: VBoxContainer) -> void:
 	for r in S.RACE_ORDER:
 		if not S.RACES[r].playable:
 			continue
-		var b := UI.button(UI.race_name(r), _pick_race.bind(r), UI.c("go") if cap.race == r else Color(S.RACES[r].color), 20, 50)
+		# each race in its own colour; the picked one is white with a line in that colour under it
+		var b := UI.tab(UI.race_name(r), _pick_race.bind(r), true, 22, 46, Color(S.RACES[r].color)) if cap.race == r else UI.button(UI.race_name(r), _pick_race.bind(r), Color(S.RACES[r].color), 22, 46)
 		b.custom_minimum_size.x = 170
 		if not OPEN_RACES.has(r):
 			b.text = "🔒 " + b.text
 			b.disabled = true
 		grid.add_child(b)
-	var info := UI.panel(0.7)
+	var info := MarginContainer.new()
+	info.add_theme_constant_override("margin_left", 12)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(info)
 	var col := UI.vbox(5)
@@ -238,7 +240,7 @@ func _page_home(box: VBoxContainer) -> void:
 	box.add_child(UI.label(UI.tr_s("You start with 10% rep there. The other side starts at zero."), 17, UI.c("dim"), true))
 	for f in S.RACES[cap.race].homes:
 		var fd: Dictionary = S.FACTIONS[f]
-		var p := UI.panel(0.6)
+		var p := UI.row()
 		box.add_child(p)
 		var prow := UI.hbox(12)
 		p.add_child(prow)
@@ -246,7 +248,11 @@ func _page_home(box: VBoxContainer) -> void:
 		var col := UI.vbox(4)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		prow.add_child(col)
-		col.add_child(UI.button("%s  ·  %s" % [UI.faction_name(f), UI.tr_s(S.BLOC_NAMES[fd.bloc])], _pick_home.bind(f), UI.c("go") if cap.home == f else UI.c("accent"), 20, 50))
+		var hb := UI.tab("%s  ·  %s" % [UI.faction_name(f), UI.tr_s(S.BLOC_NAMES[fd.bloc])], _pick_home.bind(f), cap.home == f, 22, 46)
+		hb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		if cap.home != f:
+			UI.style(hb, UI.c("accent"))
+		col.add_child(hb)
 		col.add_child(UI.label("%s · %s" % [UI.tr_s(fd.leader), UI.tr_s(fd.ideology)], 16, UI.c("dim"), true))
 	_row_next(box)
 
@@ -269,7 +275,7 @@ func _page_perks(box: VBoxContainer) -> void:
 		if S.RACES[cap.race].perks.has(p):
 			continue
 		var on: bool = cap.picks.has(p)
-		var b := UI.button(("✔ " if on else "") + UI.perk_name(p) + "\n" + UI.perk_desc(p), _toggle.bind(p), UI.c("go") if on else UI.c("accent"), 15, 64, true)
+		var b := UI.button(("✔ " if on else "") + UI.perk_name(p) + "\n" + UI.perk_desc(p), _toggle.bind(p), UI.c("go") if on else UI.c("text"), 16, 64, true)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.x = 200
 		b.disabled = not on and cap.picks.size() >= need
@@ -303,7 +309,7 @@ func _page_summary(box: VBoxContainer) -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
-	row.add_child(UI.button("🚀 " + UI.tr_s("Start the run"), _finish, UI.c("go"), 24, 60))
+	row.add_child(UI.solid("🚀 " + UI.tr_s("Start the run"), _finish, UI.c("go"), 24, 60))
 	box.add_child(row)
 
 func _finish() -> void:

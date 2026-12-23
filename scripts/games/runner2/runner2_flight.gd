@@ -41,6 +41,8 @@ const CONVOY_REACH := 24.0     # map px from a convoy's freighter
 const BLOCKADE_LINE := 44.0    # map px outside a world's radius (docking range is 26)
 const TRAFFIC_MODELS := ["Dispatcher", "Challenger", "Spaceship2", "Zenith", "Omen"]
 
+const HUM_IDLE := -30.0        # dB: the engine heard under the music when drifting
+const HUM_FULL := -17.0        # at full throttle
 var cockpit := false
 var _vp: SubViewport
 var _space: Node3D = null      # everything of the current sector
@@ -61,6 +63,8 @@ var _alt := 0.0
 var _pitch := 0.0
 var _vis_h := -PI / 2.0        # the heading the ship model shows (turns smoothly)
 var _cam_h := -PI / 2.0
+var _hum: AudioStreamPlayer = null   # the engine: a low loop, louder and higher with speed
+var _hum_off := 0.0             # what the player's own volume setting adds
 var _speed := 0.0              # map px per second, for the dust and the gauge
 var _ship_len := 3.4
 var site_open := Callable()    # set by the game: site -> bool (ore left today / wreck not stripped)
@@ -90,6 +94,11 @@ func _ready() -> void:
 	_vis_h = _heading
 	_cam_h = _heading
 	_build_sector()
+	var lib = load("res://scripts/games/runner2/sound_lib.gd")
+	if lib != null:
+		_hum = lib.loop(self, "scifi/space_engine_low", HUM_IDLE)
+		_hum_off = _hum.volume_db - HUM_IDLE if _hum.stream != null else 0.0
+		_hum.stream_paused = true
 
 # ---------------------------------------------------------------- building the sector
 
@@ -240,6 +249,13 @@ func _process(delta: float) -> void:
 		_throttle = lerpf(_throttle, 0.0, clampf(delta * 4.0, 0.0, 1.0))
 		_moving = false
 	_speed = lerpf(_speed, engine.ship_pos.distance_to(before) / maxf(delta, 0.001), clampf(delta * 6.0, 0.0, 1.0))
+	if _hum != null and _hum.stream != null:
+		var on: bool = is_visible_in_tree() and not hold and not get_tree().paused
+		_hum.stream_paused = not on
+		if on:
+			var k: float = clampf(_speed / maxf(engine.hand_speed(), 1.0), 0.0, 1.0)
+			_hum.volume_db = lerpf(_hum.volume_db, _hum_off + lerpf(HUM_IDLE, HUM_FULL, k), clampf(delta * 5.0, 0.0, 1.0))
+			_hum.pitch_scale = lerpf(_hum.pitch_scale, lerpf(0.8, 1.2, k), clampf(delta * 5.0, 0.0, 1.0))
 	_sync(delta)
 	if overview:
 		queue_redraw()
