@@ -1237,6 +1237,7 @@ NO_SKULL_MODE = {
     "wolf_pack": "owner 2026-12-15: \"NO SKULL MODE FOR THIS GAME\" (Stonewater: a natural 3D wolf world)",
     "trace_it": "owner 2026-12-18: \"Exempt it\" (a learn-to-draw camera tool with one neon look)",
     "voodoo_iq": "owner 2026-12-22: \"Exempt it\" (a test with one look of its own)",
+    "last_shift": "owner 2026-12-23: \"Exempt it\" (a 16+ horror story game with one fire-lit look of its own)",
 }
 
 NO_HELPS = {

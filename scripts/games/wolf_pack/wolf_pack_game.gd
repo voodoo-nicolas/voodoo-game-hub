@@ -1289,7 +1289,10 @@ func _inputs(delta: float = 0.0) -> Dictionary:
 		mv = _turn_limit(mv, delta)
 	if sprint:
 		sneak_on = false
-	return {"move": mv.limit_length(1.0), "sprint": sprint, "bite": bite, "sneak": sneak_on or Input.is_key_pressed(KEY_CTRL)}
+	# return {"move": mv.limit_length(1.0), "sprint": sprint, "bite": bite, "sneak": sneak_on or Input.is_key_pressed(KEY_CTRL)}
+	return {"move": mv.limit_length(1.0), "sprint": sprint, "bite": bite or review_bite, "sneak": sneak_on or Input.is_key_pressed(KEY_CTRL)}
+
+var review_bite := false   # the picture tools hold Bite down with this (tools/shot_wolf_hud.gd)
 
 ## The push turned into a heading the wolf can reach this frame: from where it faces now toward the push,
 ## at most TURNS[turn_i] degrees a second (quicker standing still); the push's strength is kept.
@@ -3339,6 +3342,23 @@ func _draw_bite_hint(c: CanvasItem) -> void:
 func _draw_tells(c: CanvasItem) -> void:
 	if not USE_3D or world == null or not started:
 		return
+	# 2026-12-23: the herd's leader carries a small gold mark from a way off (until now it only showed as a gold
+	# ring inside biting reach, so the choice "the weak one or the leader" could not be made from a distance).
+	var hp2: Vector2 = engine.hero.p
+	for a0 in engine.herd:
+		if not bool(a0.get("prime", false)) or not bool(a0.alive):
+			continue
+		var dl: float = (a0.p as Vector2).distance_to(hp2)
+		if dl > 1500.0 or dl < 150.0:
+			continue
+		var lp: Vector2 = world.screen_xy(a0.p, 2.3)
+		if lp.x < -9999.0:
+			continue
+		var la: float = clampf((1500.0 - dl) / 400.0, 0.0, 1.0) * 0.9
+		var lk: float = 7.0
+		var pts := PackedVector2Array([lp + Vector2(0, -lk), lp + Vector2(lk * 0.8, 0), lp + Vector2(0, lk), lp + Vector2(-lk * 0.8, 0), lp + Vector2(0, -lk)])
+		c.draw_polyline(pts, Color(0.1, 0.07, 0.0, la * 0.8), 5.0, true)
+		c.draw_polyline(pts, Color(1.0, 0.82, 0.3, la), 2.5, true)
 	var n := 0
 	for group in [engine.rivals, engine.herd]:
 		for a in group:

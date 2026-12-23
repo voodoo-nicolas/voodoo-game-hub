@@ -54,7 +54,7 @@ archery,action,"carousel (kept; owner range art + title picture; box-free doors,
 geometry_wars,action,carousel (kept; bespoke; intro film first),full,art (neon city film + skull hero),cyan / magenta neon on black,art title,y,2026-12-22
 star_runner,adventure,carousel (kept; own; box-free),full,owner's painted space battle (whole; drawn ship on top),violet / magenta / cyan,kit,y,2026-12-22
 sky_raider,adventure,carousel (kept; own; box-free),full,owner's painted neon space battle (whole; drawn jet on top),peach / cyan / magenta on night,kit,y,2026-12-22
-last_shift,adventure,old stacked kit Landing over key art (kept; 16+ horror),full,art (landing_bg.jpg burning building),orange / smoke grey / night blue,kit,n,2026-12-17
+last_shift,adventure,side column of bare words over key art (kit list stripped by the game: 2 boxes; New night card; 16+ horror),full,owner art (landing_bg.jpg burning building; embers on top),orange / smoke grey / night blue,kit,n,2026-12-23
 ink_ninja,adventure,own Landing (kept; intro film first),full,art (ink-wash film + scroll),ink black / paper / gold,own,n,2026-12-22
 turned,adventure,S1-like own text list over key art (kept),full,art (neck bite, gothic town),blood red / bone / steel blue,title art,n,2026-12-17
 the_runner,adventure,own carousel Landing (kept),full,art (owner painting: hangar + ship),steel blue / orange / green PLAY,painted title,y,2026-12-17
@@ -86,7 +86,7 @@ pool,cards & table,Rail (kept),full,owner photo (pool hall),green / wood / gold,
 tilt_maze,puzzle,Cinema (kept),full,owner painting (wooden maze) + neon maze drawing,violet / cyan / lime,own striped title,n,2026-12-17
 bug_chain,puzzle,Ghost (kept),full,drawn bug chain on starfield,yellow / violet / gold,own brush title,n,2026-12-17
 hover_duel,action,Holo (was Monument),full,owner terrain art + live 3D ships,sky blue / signal red / navy,kit title (two colours),n,2026-12-17
-mini_golf_3d,action,own carousel Landing (kept; bare ← 🏆 ⚙; wide window: island left / PLAY right),minimal,drawn floating green island,yellow / pink / night navy,own chunky title,y,2026-12-21
+mini_golf_3d,action,own carousel Landing (kept; bare ← 🏆 ⚙; wide window: PLAY on the picture's grass),full,owner's painted garden course (whole; petals + a rolling putt on top),grass green / sky blue / title yellow,painted in the art,y,2026-12-23
 ancient_assassins,action,Ghost-style list over 3D hero (kept),full,owner painting + 3D character,gold / green / jungle brown,own serif title,n,2026-12-17
 voodoo_iq,intelligence,own IQ menus (kept),custom,dark lab panels,teal / violet / white,own,n,2026-12-17
 red_mist,action,S? Brass (was cinema; key art kept),full,owner key art (brass cartridge) over the live valley,blood red / brass / dusk amber,own stencil title,y,2026-12-17
@@ -151,3 +151,5 @@ arrow_cube,puzzle,S18 Diamond Tree (kept 2026-12-22),compact,deep blue starfield
 maze_paint,puzzle,S2 Center Ring (kept; ball game),compact,plum night + painted maze,pink / orange / yellow,kit font,n,2026-12-18
 bunco,dice,S4 Monument over the owner picture on phones (2026-12-19 §19f; was old stacked list) / S16 Brass on PC,compact,owner picture (bears at the table),orange / green / purple,title.ttf,n,2026-12-19
 voodoo_iq,brain,own (§3.16: brain map with section arrows; box-free),full,owner picture (veiled) + drawn brain map,neon section colours on night blue,kit font,n,2026-12-22
+runner2,dev (adventure),carousel (kept; custom live 3D Landing),custom,live 3D: the ship over a ringed world,ice blue 4fc3ff / gold ffb547 / green PLAY,kit font,y,2026-12-23
+road_rage,arcade,carousel (stock),full,drawn road to the horizon at sunset (code),red ff3b30 / gold ffd23f,kit,y,2026-12-23

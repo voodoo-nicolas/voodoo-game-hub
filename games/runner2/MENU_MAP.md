@@ -38,4 +38,11 @@ and drifting dust (no sound, no save). The shop screens are `runner2_shop.gd`.
   Landing flips the kit's filter only).
 
 ## Art requests
-None for the menus. Tile and browser pictures are still The Runner's: the game needs its own.
+None for the menus. Own tile and browser pictures exist (`media/hub/game_art/runner2/`); the manifest names them once an app release carries them.
+
+## Box budget (STANDARDS §19f, audit 2026-12-23)
+One framed card and one framed main action a screen; everything else is bare words, underlines and hairlines.
+- Landing: PLAY only (← NEW RUN 🏆 ⚙ bare). Pause: RESUME only (`pause_plain`).
+- Status bar: no frame. Port signs: bare words. Port desk: card + Launch. Market / Shipyard: the page is the backdrop; rows have a hairline, Buy / Sell / prices are coloured words, ×1 ×5 Max and the slot tabs are underlined.
+- Job board, crew, computer tabs, captain creation: rows and underlined tabs; Next / Start the run / Hand it over / Continue are the framed ones.
+- Counts per screen and size: `games/runner2/review/box_report.json` (`python tools/hub.py boxes runner2`).

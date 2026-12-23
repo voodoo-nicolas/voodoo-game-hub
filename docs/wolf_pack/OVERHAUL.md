@@ -195,3 +195,27 @@ Seen in pictures (`D:/code/worktrees/_shots_wolf/round2/`): autumn forest, lake,
 level, lifted), a rival's warning arc, phone play screen. Not seen: the leader's gold ring, lean, landing squash,
 bursts, shake, the tree switch in motion, a charge. Known flaws: crowns next to the camera dissolve into a mesh
 pattern; the bare broadleaf model in the snow is flat slabs; one olive bush in the Westwood.
+
+## 7. Round 3 (2026-12-23, owner: "make it better / make the game better")
+Not asked for by name: these are the flaws the round-2 pictures and a simulated chase showed.
+
+- **A window on the wolf.** Tree crowns and rocks used to dissolve by distance from the camera (crowns from 6.5 m),
+  so a whole wood went thin when the camera stood in it. Now `see_keep()` (in `TIER_GLSL`) opens only a soft round
+  hole on the line from the camera to the wolf (`hero_at`, pushed each frame by `_tier_tick`); everything else stays
+  solid until it nearly touches the lens. The sun's shadow pass is left whole (`PROJECTION_MATRIX[2][3] == 0`).
+- **Trees toward the snow.** The flat-crowned broadleaf model reads as a table when bare; in the cold part of the map
+  up to 85% of them are now pines or birches.
+- **The herd's leader, measured in a real chase** (`tools/diag_wolf_charge.gd`: the wolf sprints in from 500 px and
+  keeps Bite held). Round 2 had only been tested by placing the wolf on the leader.
+  | | charges per leader | leaders brought down (of 6) |
+  |---|---|---|
+  | round 2 as published, rank 1 | 10-16 in 45 s | most holds broken at once |
+  | + `CHARGE_REST` 6 s, rank 1 | 6-7 in 45 s | 0 (each kick took 0.2, more than a hold won) |
+  | + kick takes back at most half the gain, rank 1 | 4-6 | 6, after 22-45 s of holding |
+  | same, rank 4 | 2-8 | 6, after 8-18 s |
+- **The leader can be told apart**: a small gold diamond over each leader between 150 and 1500 px (`_draw_tells`).
+- **The first snow.** At the snow line the ground was small hard-edged white splotches on mint-green grass; now
+  frosted straw-coloured grass with larger, soft-edged drifts (ground shader, the `cold > 0.0` block).
+- Not seen in a picture: the charge warning itself (the staged run never got a charge; the simulated chases do).
+- Help: the paw (not "the wolf's head") opens the menu; three new tips (rival warnings, the leader, hop and jump).
+- Tests: `test_wolf_feel.gd` gained the kick rule and the rest after a charge.

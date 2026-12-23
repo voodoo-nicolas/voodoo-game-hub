@@ -12,7 +12,9 @@ const HOW := [
 	"Anything between the camera and the ball turns see-through, so you can always see your ball.",
 	"Each hole has a par: the strokes a good round takes. Under par is a birdie (1 under), an eagle (2 under) or better.",
 	"Ramps need a firm putt; too hard and the ball bounces back down. Mushroom bumpers bounce it away. Windmill sails, spinning bars and googly-eyed blocks knock it around: time your putt.",
-	"Boost pads fling the ball through a loop-de-loop. Sand slows it right down. A pond or a fall into the clouds costs a stroke and puts the ball back where it last stopped.",
+	#"Boost pads fling the ball through a loop-de-loop. Sand slows it right down. A pond or a fall into the clouds costs a stroke and puts the ball back where it last stopped.",
+	"Boost pads push the ball the way their arrows point: one carries it round a loop-de-loop, another launches it over a gap. A firmer putt comes out of the loop faster.",
+	"Sand slows the ball right down. A pond or a fall off the course costs a stroke and puts the ball back where it last stopped.",
 	"A ball going too fast skips over the cup. After 10 strokes the ball is picked up.",
 	"⏸ pauses; Resume on the Home screen carries on the round where the ball lies.",
 ]
@@ -20,8 +22,12 @@ const TIPS := [
 	"Gentle wins near the cup: a ball that just reaches it drops in.",
 	"On a raised green, a medium putt beats a full one.",
 	"Watch the windmill sails go round once before you putt through the tunnel.",
+	"On the narrow plank, a slow straight putt beats a fast one.",
 ]
-const STATS := ["Best round", "Holes in one", "Birdies or better", "Rounds played"]
+#const STATS := ["Best round", "Holes in one", "Birdies or better", "Rounds played"]
+# One best per course ("Best round: " + the course's name, mini_golf_3d_engine.gd COURSES). The old
+# "Best round" counted nine holes and is no longer shown.
+const STATS := ["Best round: Candy Clouds", "Holes in one", "Birdies or better", "Rounds played"]
 
 ## Learning hook (STANDARDS §15): one shows on the Home screen's
 ## "Did you know?" card. Checked facts only.

@@ -170,8 +170,12 @@ void fragment() {
 	float sn = smoothstep(0.3, 0.7, inf.a + (n1 - 0.5) * 0.35);
 	if (cold > 0.0) {
 		// Toward the snow line: the ground pales with frost, then the first snow lies in thin patches.
-		g = mix(g, frost_c * (0.88 + 0.2 * n3), smoothstep(0.1, 0.5, cold) * 0.5);
-		sn = max(sn, smoothstep(0.5, 0.68, n2 * 0.5 + n3 * 0.5 + (cold - 0.4) * 0.55) * smoothstep(0.1, 0.3, cold) * 0.85);
+		// g = mix(g, frost_c * (0.88 + 0.2 * n3), smoothstep(0.1, 0.5, cold) * 0.5);
+		// sn = max(sn, smoothstep(0.5, 0.68, n2 * 0.5 + n3 * 0.5 + (cold - 0.4) * 0.55) * smoothstep(0.1, 0.3, cold) * 0.85);
+		// 2026-12-23: the first snow lay as small hard-edged splotches on mint-green grass. The grass now goes to a
+		// dull frosted straw, and the patches are larger drifts with soft edges (the wide noise leads).
+		g = mix(g, vec3(0.7, 0.69, 0.6) * (0.88 + 0.2 * n3), smoothstep(0.1, 0.5, cold) * 0.72);
+		sn = max(sn, smoothstep(0.44, 0.74, n1 * 0.5 + n2 * 0.35 + n3 * 0.15 + (cold - 0.4) * 0.55) * smoothstep(0.1, 0.3, cold) * 0.9);
 	}
 	// g = mix(g, snow_c * (0.9 + 0.12 * n3), sn);
 	vec3 drift = mix(vec3(0.74, 0.81, 0.93), vec3(0.97, 0.97, 0.96), smoothstep(0.25, 0.75, n1 * 0.6 + n2 * 0.4));
@@ -339,6 +343,22 @@ float tier_far(vec3 origin, vec4 cu) {
 	float h = fract(cu.r * 7.31 + cu.g * 3.7 + cu.b * 1.9);
 	return step(tier_a + h * 8.0, d);
 }
+// 2026-12-23: what is kept of a pixel near the camera. Before, everything within a few metres thinned out
+// (whole crowns and rocks became a mesh pattern). Now only a small round window opens on the wolf: what stands
+// between the camera and the wolf, within the window, goes; the rest stays whole. na..nb = right at the lens.
+uniform vec3 hero_at;
+float see_keep(vec3 vpos, mat4 view, mat4 proj, float na, float nb) {
+	if (proj[2][3] == 0.0) {
+		return 1.0;   // the sun's shadow pass: no holes in shadows
+	}
+	float keep = smoothstep(na, nb, -vpos.z);
+	vec3 hv = (view * vec4(hero_at, 1.0)).xyz;
+	if (hv.z < -0.5 && -vpos.z < -hv.z - 0.7) {
+		float r = length(vpos.xy / -vpos.z - hv.xy / -hv.z);
+		keep = min(keep, smoothstep(0.13, 0.3, r));
+	}
+	return keep;
+}
 """
 
 ## Leaves, grass, flowers (replaces LEAF_SHADER): the season ramp and the sway as before, plus gusts that cross the
@@ -379,7 +399,8 @@ void vertex() {
 }
 void fragment() {
 	// Next to the camera a plant thins out (screen-door), so it never hides the wolf.
-	float near = smoothstep(NEAR_A, NEAR_B, -VERTEX.z);
+	// float near = smoothstep(NEAR_A, NEAR_B, -VERTEX.z);   // (until 2026-12-23: everything near thinned out)
+	float near = see_keep(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, NEAR_A, NEAR_B);
 	if (near < 1.0) {
 		vec2 px = floor(FRAGCOORD.xy);
 		float d = fract(dot(px, vec2(0.7548777, 0.5698403)));
@@ -472,7 +493,8 @@ void vertex() {
 	}
 }
 void fragment() {
-	float near = smoothstep(2.0, 5.5, -VERTEX.z);
+	// float near = smoothstep(2.0, 5.5, -VERTEX.z);   // (until 2026-12-23)
+	float near = see_keep(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, 0.5, 1.5);
 	if (near < 1.0) {
 		vec2 px = floor(FRAGCOORD.xy);
 		float dd = fract(dot(px, vec2(0.7548777, 0.5698403)));
@@ -1867,6 +1889,15 @@ func _build_cell(cc: Vector2i) -> void:
 				if dryt > 0.5 and pj < 0.3:
 					continue   # the steppe: fewer trees
 				wil = _turned(p, pj, pj2, cold, dryt, 0.1, 0.42)
+				# 2026-12-23: toward the snow the broad flat-crowned trees give way to pines and birches (their
+				# crowns are slabs, which read as brown tables once the leaves turn russet against the white).
+				if kn.begins_with("CommonTree") and pj < smoothstep(0.2, 0.55, cold) * 0.85:
+					if pj2 < 0.6:
+						kn = ["PineTree_1", "PineTree_4", "PineTree_5"][int(pj2 * 40.0) % 3]
+						kh = 8.5
+					else:
+						kn = ["BirchTree_1", "BirchTree_2", "BirchTree_3"][int(pj2 * 40.0) % 3]
+						kh = 7.8
 				if kn.begins_with("PineTree"):
 					au = -smoothstep(0.15, 0.5, cold) * 0.45
 					# tint *= 0.86   # deep green beside the turned leaves
@@ -2050,6 +2081,12 @@ var _tier_a := 100000.0         # trees switch between this and TIER_BAND furthe
 var _tier_mats: Array = []      # the shader materials that switch trees (they get cam_at every frame)
 var _tier_sent := -1.0
 func _tier_tick() -> void:
+	# The window on the wolf (see_keep): every plant, rock and trunk material knows where the wolf is.
+	if game != null and game.engine != null and game.engine.hero != null:
+		var hw: Vector3 = to3(game.engine.hero.p, 0.55)
+		for m in _surf_mats:
+			if is_instance_valid(m):
+				(m as ShaderMaterial).set_shader_parameter("hero_at", hw)
 	if gfx_q <= 0 or cam == null:
 		return
 	var cp: Vector3 = cam.global_position
@@ -2736,7 +2773,7 @@ func _recolor(model: String, mesh: Mesh) -> void:
 			var m: Material
 			if leafy:
 				# var sm := _shader_mat("leaf_cover" if cover else "leaf", LEAF_SHADER.replace("RAMP", RAMP_GLSL).replace("CULL", "cull_disabled" if cover else "cull_back").replace("NEAR_A", "0.6" if cover else "2.5").replace("NEAR_B", "1.6" if cover else "6.5"))
-				var sm := _shader_mat("leaf2_cover" if cover else "leaf2", LEAF2_SHADER.replace("RAMP", RAMP_GLSL).replace("TIER", TIER_GLSL).replace("CULL", "cull_disabled" if cover else "cull_back").replace("NEAR_A", "0.6" if cover else "2.5").replace("NEAR_B", "1.6" if cover else "6.5"))
+				var sm := _shader_mat("leaf2_cover" if cover else "leaf2", LEAF2_SHADER.replace("RAMP", RAMP_GLSL).replace("TIER", TIER_GLSL).replace("CULL", "cull_disabled" if cover else "cull_back").replace("NEAR_A", "0.4" if cover else "0.6").replace("NEAR_B", "1.1" if cover else "1.8"))   # (the look pass had 0.6 / 2.5 and 1.6 / 6.5: see see_keep)
 				sm.set_shader_parameter("crown", 0.0 if cover else 1.0)
 				sm.set_shader_parameter("noise_tex", _noise_tex)
 				sm.set_shader_parameter("detail", 1.0 if detail_on else 0.0)
