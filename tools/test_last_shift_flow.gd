@@ -51,7 +51,11 @@ func _run() -> void:
 	check("no world under the Landing", g.world == null)
 	check("no Resume without a save", not kit.resume_btn.visible)
 	# Hard
-	kit.start_mode(kit.cfg.modes[2])
+	# kit.start_mode(kit.cfg.modes[2])
+	# [2026-12-23] the Landing opens the New night card now: pick Hard there, then Start
+	g._open_new_night()
+	g._pick_diff(2)
+	g._start_new_night(kit._open_overlays().back())
 	await _frames(30)
 	check("world started", g.world != null and is_instance_valid(g.world))
 	check("world difficulty Hard", int(g.world.state.difficulty) == 2, g.world.state.difficulty)

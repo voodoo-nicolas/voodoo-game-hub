@@ -14,7 +14,8 @@ const HOW := [
 	"Press Sense (E) to smell the land: a plume of coloured air drifts toward what your nose has found, and its colour tells what that is (gold: a weak animal, blue: prey, red: rival wolves, green: the den). Run along it. It fades a few seconds after the Sense ends: press Sense again.",
 	"Sense also drains the colours and shows what a wolf knows: the map, the names of places, each packmate's role, which animals are weak (◆), and the goal of the mission.",
 	"Orders: in the early missions Sable calls the orders. When she calls you somewhere, press Sense: her paw prints show the way to a circle of prints. Her call stands at the top of the screen for a few seconds: go there, hold here, find prey, bite, flank wide, or cut the prey off.",
-	"The screen: the strip at the top is your compass. Bars show at the bottom only while they matter and fade when they are full: health (red), energy (green), hunger (orange), thirst (blue). Health comes back slowly while hunger and thirst are both above half. The wolf's head, top left, opens the menu.",
+	# (until 2026-12-23 the last sentence said "The wolf's head, top left": the owner made it a paw)
+	"The screen: the strip at the top is your compass. Bars show at the bottom only while they matter and fade when they are full: health (red), energy (green), hunger (orange), thirst (blue). Health comes back slowly while hunger and thirst are both above half. The paw, top left, opens the menu.",
 	"On a computer: W A S D move, Space bites or jumps, Shift sprints, E is Sense, Q howls (hold it for orders), C sneaks, M or Tab opens the map, V changes the camera, Z the zoom.",
 	"Scouting: find the herd with Sense and walk close to spot it, then return to the den and tap Howl (Q) to report. The pack goes hunting where you pointed.",
 	"Prey run when wolves come near, and a running animal gets tired. A herd always has a few weak animals, and the strong ones are much harder to catch. Deer are quick but small, elk tougher, bison enormous.",
@@ -58,6 +59,10 @@ const TIPS := [
 	"A bed for the home den: Bite by dry grass, moss, pine boughs, the fur a kill leaves or soft down from high places, and carry each bundle inside. Grass bed, then Moss bed, then Fur bed. The home den also has meat and a pool.",
 	"Full and standing at a kill? Bite to bury meat for later. Dig it up when hungry: it keeps three days.",
 	"Ravens circle over carcasses: follow them to meat. Howl at night and a rival pack may answer, telling you where it lives.",
+	# Fights and the herd's leader (2026-12-23).
+	"Rival wolves warn before they bite: a crouch and a red ring that fills. Step aside or jump when it is full and the lunge misses. A wolf that missed is off balance: bite it then and the bite counts half as much again.",
+	"Every big herd has a leader, marked in gold: twice the meat, but a longer hold and a harder kick. While you hold it another of the herd paws the ground (a red ring) and charges. Let go and step aside or jump, then grab again: what you won of the hold stays. A pack on Guard turns the charge for you.",
+	"A tap on Bite is a short hop, a held press the full jump. Press Bite in the air and the wolf bites the moment it lands.",
 	# The life layer (2026-12-22).
 	"Herds live by their numbers: a herd hunted hard has few young, and one hunted out leaves its ground empty for days. Take the weak ones and move between herds. At dawn and before dusk herds walk to water; in a storm they shelter in the trees.",
 	"After a kill you carry meat home: walk into the den and it goes into the den's store. From Hunter up, the meat in the den is that store. The map's pack page (M, then The pack) shows it.",
