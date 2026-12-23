@@ -7,6 +7,21 @@ Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
+- **The "fewer app updates" release = 0.52.0 (build 77)** (branch `claude/game-hub-dynamic-categories-25bea5`,
+  2026-12-23; version bumped, hub tests pass, builds: see docs/audit/HUB_IMPROVE_2026-12-23.md §5; NOT released,
+  not phone-tested). All app-side:
+  - Layout file `hub_layout.json` (banner, Start here, Home rows, categories; STANDARDS §2L.15).
+  - Core pack: `Boot` autoload + `core_update.gd` (STANDARDS §2L.16, docs/claude/core-pack.md). `bump-app` sets
+    `Version.CORE` and writes `tools/core_base.json`. After this release, shared-code changes can ship as core packs.
+  - Paywall: intro months read from Play's offer; the in-game promo card showed "7 days free" (wrong product id).
+  - Hub: one menu rebuild per change instead of several (store replies no longer rebuild it); pack versions file
+    read once, not per tile; a second download request gets its reply (frozen bar); dev games out of Leaderboards
+    and closed to non-testers; Play build's "Get Update" opens Google Play; sign-in says "No internet" when offline;
+    a 429 / 408 on token refresh no longer signs the player out.
+  - Round 2: Android back inside a game no longer quits the app (`quit_on_go_back` stays off; CHECK ON A PHONE:
+    back on a Landing returns to the hub, back on Home leaves); back closes hub dialogs and cancels a download;
+    "Play now, update later" on a game update; the open game card survives a menu rebuild; favorites / recent /
+    play time written through `SaveUtil`; a banner-only manifest change refreshes the hub.
 - Road Rage hub pictures (`media/hub/game_art/road_rage/tile.webp` + `hero.webp`, owner art 2026-12-23): the manifest already names them; phones show the thumbnail once an app release carries the files (until then the tile falls back to the icon).
 - After 0.51.2: point The Runner 2's manifest entry `tile_art` / `hero_art` at its own pictures (`media/hub/game_art/runner2/`, in the app since 0.51.2). Apps older than that would lose the picture, so do it once most phones have updated.
 - **Standalone apps, app side** (2026-12-23, branch `claude/ink-ninja-standalone-play-89a19e`): `scripts/common/solo.gd` (new),

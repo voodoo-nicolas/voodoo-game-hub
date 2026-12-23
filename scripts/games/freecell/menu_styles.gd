@@ -61,7 +61,13 @@ extends RefCounted
 ##   "landing_colors": [top, bottom]  the backdrop gradient
 ##   "landing_stars": 60            how many stars in the backdrop (style default otherwise)
 ##   "landing_art": true            show the game's cfg "art" picture over the gradient (dimmed;
-##                                  "landing_art_alpha": 0.45)
+##                                  "landing_art_alpha": 0.45). 2026-12-23: on by default when cfg
+##                                  names "art" (Minesweeper and Snake named a picture that never
+##                                  showed); "landing_art": false keeps the picture off.
+##   "art_title": [top, bottom]     the band of the picture (fractions of its height) holding a title
+##                                  painted in the art: while that band is whole on screen the text
+##                                  title hides (not Marquee / Brass: theirs sits in a drawn sign) and
+##                                  Corner Ghost starts its rows under it
 ## The game's cfg "logo" drawing is the hero art (big in "monument" / "cinema", a mascot in "slabs").
 
 const STYLES := ["ghost", "ring", "rail", "monument", "scroll", "slabs", "cinema", "split", "marquee", "bento", "stickers",
@@ -665,6 +671,7 @@ class MenuLanding extends Control:
 	var sub_title: Label           # S3: the accent word ("MAIN MENU")
 	var tagline: Label
 	var back: Backdrop
+	var art_rect: TextureRect     # the cfg "art" picture when it is drawn (see painted_title_band())
 	var logo: Control
 	var cover_badge: Control      # cfg "cover_badge": a Callable that makes it (slabs + cover)
 	var caption: Label
@@ -779,7 +786,10 @@ class MenuLanding extends Control:
 		# "landing_art": true keeps the game's own cfg "art" picture (arcade games keep their own
 		# backgrounds, STANDARDS), dimmed under the gradient's tint so the title and rows stay readable.
 		var art_path := str(kit.cfg.get("art", ""))
-		if bool(kit.cfg.get("landing_art", false)) and art_path != "" and ResourceLoader.exists(art_path):
+		#if bool(kit.cfg.get("landing_art", false)) and art_path != "" and ResourceLoader.exists(art_path):
+		# 2026-12-23: a picture the game names is drawn unless it says "landing_art": false (Minesweeper
+		# and Snake named the owner's picture and never showed it).
+		if bool(kit.cfg.get("landing_art", kit.cfg.has("art"))) and art_path != "" and ResourceLoader.exists(art_path):
 			var art := TextureRect.new()
 			art.texture = load(art_path)
 			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -788,6 +798,36 @@ class MenuLanding extends Control:
 			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(art)
 			art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			art_rect = art
+
+	## cfg "art_title": where the title painted in the Landing picture is on screen now, as
+	## Vector2(top, bottom) in this Landing's own pixels; Vector2(-1, -1) when there is none: no
+	## picture drawn, no "art_title", the picture too dim to read a title in, or the crop cuts the
+	## band (same test as the kit's _fit_art_title and the lint title_band_crop: the band inside the
+	## screen and at least 90% of the picture's width showing). Reads the picture where it really is,
+	## so a game that places the picture itself (Stonewater on a phone) gets the right band.
+	func painted_title_band() -> Vector2:
+		var none := Vector2(-1.0, -1.0)
+		var band: Variant = kit.cfg.get("art_title", null)
+		if art_rect == null or not is_instance_valid(art_rect) or art_rect.texture == null or not art_rect.visible:
+			return none
+		if not (band is Array) or (band as Array).size() < 2 or float(band[1]) <= float(band[0]):
+			return none
+		if art_rect.modulate.a < 0.6:
+			return none
+		var tsize := Vector2(art_rect.texture.get_size())
+		if tsize.x <= 0.0 or tsize.y <= 0.0 or art_rect.size.x <= 0.0 or art_rect.size.y <= 0.0:
+			return none
+		var pic := Rect2(art_rect.position, art_rect.size)     # the whole picture, as drawn
+		if art_rect.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED:
+			var k: float = maxf(art_rect.size.x / tsize.x, art_rect.size.y / tsize.y)
+			pic = Rect2(art_rect.position + (art_rect.size - tsize * k) * 0.5, tsize * k)
+		var top_y: float = pic.position.y + float(band[0]) * pic.size.y
+		var bottom_y: float = pic.position.y + float(band[1]) * pic.size.y
+		var shown_w: float = (minf(pic.end.x, size.x) - maxf(pic.position.x, 0.0)) / pic.size.x
+		if top_y < -pic.size.y * 0.005 or bottom_y > size.y + pic.size.y * 0.005 or shown_w < 0.9:
+			return none
+		return Vector2(top_y, bottom_y)
 
 	func _build_logo() -> void:
 		var cb: Variant = kit.cfg.get("logo", null)
@@ -1328,6 +1368,10 @@ class MenuLanding extends Control:
 		back.deco_rect2 = Rect2()
 		back.deco_lines = PackedVector2Array()
 		back.deco_pts = PackedVector2Array()
+		# 2026-12-23: cfg "art_title": the text title hides while the title painted in the picture is
+		# whole on screen, and shows when the crop cuts it. Marquee and Brass keep theirs (in a drawn sign).
+		if kit.cfg.has("art_title") and not style in ["marquee", "brass"]:
+			title.visible = not bool(kit.cfg.get("hide_title", false)) and painted_title_band().x < 0.0
 		call("_lay_" + style, W, H, wide)
 		_paint()
 		back.queue_redraw()
@@ -1359,6 +1403,10 @@ class MenuLanding extends Control:
 		var tsc: float = float(kit.cfg.get("title_scale", 1.0))   # optional: a smaller title (ghost layout)
 		var tdx: float = float(kit.cfg.get("title_dx", 0.0))      # optional: the title (and tagline) moved right
 		var bottom := _place_title(Rect2(pad + 6.0 + tdx, ty, tw * tsc, H * (0.24 if wide else 0.17) * tsc))
+		# 2026-12-23: a title painted in the picture (cfg "art_title"): the tagline and the rows start under it
+		var band := painted_title_band()
+		if band.x >= 0.0:
+			bottom = maxf(bottom, band.y)
 		bottom = _place_tagline(pad + 8.0 + tdx, bottom + 4.0, tw, 18 if wide else 20)
 		var pitch := clampf((H - bottom - pad - 20.0) / float(maxi(1, mains.size())), 48.0, H * 0.09)
 		var fs := int(clampf(pitch * 0.42, 18.0, 30.0))
@@ -1878,7 +1926,11 @@ class MenuLanding extends Control:
 			panel.size.y = need
 		back.deco_rect = panel
 		var inner := panel.grow(-18.0)
-		var col_w := s + 8.0
+		# var col_w := s + 8.0
+		# 2026-12-23: the rows make room for every chip column. With one column reserved, a second
+		# column of chips (five or six icons beside four rows) sat on top of the first rows.
+		var per_col := maxi(1, int((inner.size.y + 8.0) / (s + 8.0)))
+		var col_w := float(ceili(float(utils.size()) / float(per_col))) * (s + 8.0)
 		var rows_w := inner.size.x - col_w - 14.0
 		var pitch := clampf(inner.size.y / float(maxi(1, mains.size())), 52.0, 78.0)
 		var fs := int(clampf(pitch * 0.34, 17.0, 26.0))
@@ -1890,7 +1942,6 @@ class MenuLanding extends Control:
 			_put(b, Rect2(inner.position.x + 10.0 + float(i) * 4.0, y, rows_w - 10.0, pitch - 12.0))
 			y += pitch
 		# chips: a column at the panel's right edge (two columns when they don't fit)
-		var per_col := maxi(1, int((inner.size.y + 8.0) / (s + 8.0)))
 		for i in utils.size():
 			var cx := inner.end.x - s - float(i / per_col) * (s + 8.0)
 			var cy := inner.position.y + float(i % per_col) * (s + 8.0)

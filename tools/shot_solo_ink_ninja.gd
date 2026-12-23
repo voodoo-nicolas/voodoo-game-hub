@@ -149,6 +149,8 @@ func _run() -> void:
 			await _shot("boss_%02d_%s" % [st, "hard" if diff == 2 else "normal"])
 			if not e.boss.is_empty():
 				e._hit_boss(9999.0)
+				for ev in e.events:   # the blow landed outside the engine's own step: hand its events on
+					game._event(ev)
 		else:
 			game.key_r = true
 			for i in 900:

@@ -49,7 +49,9 @@ func _build() -> void:
 	var first := true
 	for cat in Catalog.categories:
 		for g in cat.get("games", []):
-			if not g.has("id") or str(g.get("board", "")) == "none":
+			# if not g.has("id") or str(g.get("board", "")) == "none":
+			# 2026-12-23: games in development show only under In development (STANDARDS §2).
+			if not g.has("id") or str(g.get("board", "")) == "none" or Catalog.is_dev(g):
 				continue
 			if not first:
 				box.add_child(HSeparator.new())

@@ -1780,7 +1780,8 @@ func _open_setup(multi: bool) -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = m == chosen.m
-		_style_toggle(b, BUTTON)
+		# _style_toggle(b, BUTTON)  # was: a box per way to play (2026-12-23: Yacht's setup had 4 boxes, §19f)
+		bare_button(b, BUTTON)  # §19f: bare text, the picked one coloured and underlined; Start is the one box
 		b.pressed.connect(_on_setup_pick.bind(m, chosen))
 		if m.has("row"):
 			if row == null or m.row != row_id:
@@ -2211,6 +2212,10 @@ func _occult_blocked() -> bool:
 	return st != null and st.has_method("safety_on") and bool(st.safety_on("occult"))
 
 func _has_skins() -> bool:
+	# cfg "skull": false = this game has no second look, whatever methods it has (an empty
+	# _set_skin used to switch the Skull Mode badge and the Look row on; 2026-12-23).
+	if cfg.has("skull"):
+		return bool(cfg.skull)
 	var g := get_parent()
 	return g != null and (bool(cfg.get("retro", false)) or g.has_method("_set_skin") or (g.has_method("_set_voodoo") and ResourceLoader.exists(VOODOO_PATH)))
 

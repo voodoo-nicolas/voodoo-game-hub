@@ -24,6 +24,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 - `docs/HUB_V2_PLAN.md` roadmap/decisions/open questions · `docs/IP_AUDIT.md` · `reference/art/ART_STYLE.md` (+ `skins/`) · `docs/KICKOFF_PROMPT.md` (owner's v2 kickoff 2026-10-06).
 - `docs/claude/` topic notes — read the one(s) for what you touch:
   - `build-ship.md`: architecture, hub.py, shipping steps, signing, local tool paths, rename safety
+  - `core-pack.md`: changing the hub without an app update: the layout file (`hub_layout.json`: banner, Home rows, categories) and the core pack (shared code as a download, `boot.gd`); which change needs which route
   - `landing-styles.md`: other Landing layouts (round floating "orbs", prototype on Tarot), `fx_lib.gd` smoke/glitter + Reduce effects; pack-only, no app release
   - `menu-styles.md`: the six MENU_STYLES layouts (`menu_styles.gd`), title fonts, which game uses which
   - `landing-kit-skins.md`: Landing/Home kit, skins, Voodoo Mode, Options/Settings, text size, safe area, orientation, resume
@@ -82,6 +83,7 @@ Every applicable STANDARDS section: navigation rules, Landing, setup screens, pa
 Covers: architecture (Option B packs, manifest, autoloads), `tools/hub.py` commands, the 8-step shipping flow, app signing, local tool paths, rename safety. Hard rules that stay here:
 - APK holds only shared code (`scripts/common/`, `scripts/hub/`, `scripts/account/`); games live in packs and never reference hub internals.
 - Any APK-side change (or hub art in `media/hub/`) adds one line to `docs/NEXT_APP_RELEASE.md` (the list the next app release ships from).
+- What goes where in the hub (banner, Home rows, categories) is `hub_layout.json`: no release. Shared code can ship as a core pack (`hub.py export-core`, testers first) once the app with `Boot` is out; **ask before `publish-core` / `core-release`**. `Boot` stays the first autoload; `boot.gd` and `version.gd` never go in a pack (docs/claude/core-pack.md).
 - Package ID `com.viral.voodoo`, keystore `voodoo-release.*`, repo name, tag `packs-v1`, game ids, Supabase names, save keys: NEVER rename. Never commit the keystore or print its password.
 - `python tools/hub.py check` is read-only: run before committing. Set `PYTHONIOENCODING=utf-8` before `hub.py` in Bash.
 - `manifest.json` is committed last, only after packs are uploaded.

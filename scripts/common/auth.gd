@@ -68,7 +68,10 @@ func needs_refresh(now: int, token_expires_at: int) -> bool:
 
 func sign_up(email: String, password: String, chosen_display_name: String) -> void:
 	var body := {"email": email, "password": password, "data": {"display_name": chosen_display_name}}
-	_request(HTTPClient.METHOD_POST, "/auth/v1/signup", body, PackedStringArray(), func(ok, parsed, _code):
+	_request(HTTPClient.METHOD_POST, "/auth/v1/signup", body, PackedStringArray(), func(ok, parsed, code):
+		if code == 0:   # 2026-12-23: offline is not "Sign up failed."
+			auth_error.emit("sign_up", "No internet connection. Connect and try again.")
+			return
 		if not ok or typeof(parsed) != TYPE_DICTIONARY:
 			auth_error.emit("sign_up", _extract_error(parsed, "Sign up failed."))
 			return
@@ -80,7 +83,10 @@ func sign_up(email: String, password: String, chosen_display_name: String) -> vo
 
 func sign_in(email: String, password: String) -> void:
 	var body := {"email": email, "password": password}
-	_request(HTTPClient.METHOD_POST, "/auth/v1/token?grant_type=password", body, PackedStringArray(), func(ok, parsed, _code):
+	_request(HTTPClient.METHOD_POST, "/auth/v1/token?grant_type=password", body, PackedStringArray(), func(ok, parsed, code):
+		if code == 0:   # 2026-12-23: never reached the server; it used to say "Invalid email or password."
+			auth_error.emit("sign_in", "No internet connection. Connect and try again.")
+			return
 		if not ok or typeof(parsed) != TYPE_DICTIONARY or not parsed.has("access_token"):
 			auth_error.emit("sign_in", _extract_error(parsed, "Invalid email or password."))
 			return
@@ -405,7 +411,10 @@ func _refresh_session(on_done: Callable) -> void:
 		var success: bool = ok and typeof(parsed) == TYPE_DICTIONARY and parsed.has("access_token")
 		if success:
 			_apply_session(parsed, display_name)
-		elif code >= 400 and code < 500:
+		# elif code >= 400 and code < 500:
+		# 2026-12-23: 429 (too many requests) and 408 (timeout) are not a refused token; signing
+		# the player out on them also erased the remembered account.
+		elif code >= 400 and code < 500 and code != 429 and code != 408:
 			_forget_local(user_id)   # its stored quick sign-in token is dead too
 			_clear_session()
 			signed_out.emit()
@@ -602,7 +611,7 @@ func _on_quick_reply(ok: bool, parsed: Variant, code: int, e: Dictionary, on_don
 	if ok and typeof(parsed) == TYPE_DICTIONARY and parsed.has("access_token"):
 		_apply_session(parsed, str(e.name))
 		_safe_call(on_done, [true, ""])
-	elif code >= 400 and code < 500:
+	elif code >= 400 and code < 500 and code != 429 and code != 408:   # 2026-12-23: see _refresh
 		_forget_local(str(e.user_id))   # revoked / used up elsewhere: sign in once more to remember it again
 		_safe_call(on_done, [false, "expired"])
 	else:

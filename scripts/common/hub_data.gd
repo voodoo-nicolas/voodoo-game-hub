@@ -9,15 +9,21 @@ const FAVORITES_PATH := "user://favorites.json"
 const RECENT_PATH := "user://recent_games.json"
 const PLAYTIME_PATH := "user://play_time.json"
 
+const SaveUtil = preload("res://scripts/common/save_util.gd")
+
 static func _read(path: String) -> Dictionary:
-	var text := FileAccess.get_file_as_string(path)
-	var data = JSON.parse_string(text) if text != "" else null
+	# var text := FileAccess.get_file_as_string(path)
+	# var data = JSON.parse_string(text) if text != "" else null
+	# 2026-12-23: through SaveUtil, like every other save: a kill in the middle of a plain write
+	# left an empty file, and Favorites / Continue playing came back empty.
+	var data = SaveUtil.read(path)
 	return data if data is Dictionary else {}
 
 static func _write(path: String, data: Dictionary) -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
+	# var f := FileAccess.open(path, FileAccess.WRITE)
+	# if f:
+	# 	f.store_string(JSON.stringify(data))
+	SaveUtil.write(path, data)
 
 # ---------- favourites ----------
 

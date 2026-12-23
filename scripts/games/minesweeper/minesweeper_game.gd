@@ -401,6 +401,9 @@ func _build_home() -> void:
 		"accent": HomeKit.PINK,
 		"subtitle": "Dig every safe square. Numbers count the mines next door.",
 		"art": ART,
+		# 2026-12-23: the menu style now draws the owner's picture (it never showed before). Faint, so the
+		# rows stay readable over the picture's busy console (the default 0.45 was muddy).
+		"landing_art_alpha": 0.22,
 		"logo": _draw_home_logo,
 		"modes": [
 			{"text": "🙂 Easy", "sub": "9 × 9", "row": "lvl", "color": HomeKit.LIME, "action": _new_board.bind("easy")},

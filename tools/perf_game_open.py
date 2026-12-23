@@ -3,8 +3,6 @@ owner's screen, and an own APPDATA folder keeps his saves untouched.
     python tools/perf_game_open.py air_hockey tictactoe [--runs 3] [--size 405x720] [-- tap_skip]
 """
 import argparse
-import ctypes
-import ctypes.wintypes as w
 import os
 import sys
 import time
@@ -16,40 +14,10 @@ import hub
 OUT = Path("D:/code/worktrees/_perf_game_open")
 
 
-class STARTUPINFO(ctypes.Structure):
-    _fields_ = [("cb", w.DWORD), ("lpReserved", w.LPWSTR), ("lpDesktop", w.LPWSTR), ("lpTitle", w.LPWSTR),
-                ("dwX", w.DWORD), ("dwY", w.DWORD), ("dwXSize", w.DWORD), ("dwYSize", w.DWORD),
-                ("dwXCountChars", w.DWORD), ("dwYCountChars", w.DWORD), ("dwFillAttribute", w.DWORD),
-                ("dwFlags", w.DWORD), ("wShowWindow", w.WORD), ("cbReserved2", w.WORD),
-                ("lpReserved2", ctypes.c_void_p), ("hStdInput", w.HANDLE), ("hStdOutput", w.HANDLE),
-                ("hStdError", w.HANDLE)]
-
-
-class PROCESS_INFORMATION(ctypes.Structure):
-    _fields_ = [("hProcess", w.HANDLE), ("hThread", w.HANDLE), ("dwProcessId", w.DWORD), ("dwThreadId", w.DWORD)]
-
-
 def run_hidden(cmd: str, timeout: int = 60) -> int | None:
-    """Its exit code; None when we ended it (its own process only) after `timeout` seconds."""
-    u, k = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32", use_last_error=True)
-    u.CreateDesktopW.restype = w.HANDLE
-    k.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
-    k.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
-    k.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
-    desk = u.CreateDesktopW("hub_perf", None, None, 0, 0x10000000, None)
-    si, pi = STARTUPINFO(), PROCESS_INFORMATION()
-    si.cb, si.lpDesktop = ctypes.sizeof(si), "hub_perf"
-    if not k.CreateProcessW(None, ctypes.create_unicode_buffer(cmd), None, None, False, 0x08000000, None, str(hub.ROOT),
-                            ctypes.byref(si), ctypes.byref(pi)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    ended = k.WaitForSingleObject(pi.hProcess, timeout * 1000) == 0
-    code = w.DWORD()
-    if ended:
-        k.GetExitCodeProcess(pi.hProcess, ctypes.byref(code))
-    else:
-        k.TerminateProcess(pi.hProcess, 1)
-    u.CloseDesktop(w.HANDLE(desk))
-    return code.value if ended else None
+    """Its exit code; None when we ended it (its own process only) after `timeout` seconds.
+    2026-12-23: the Windows code lives in hub.py (hidden_desktop_run), shared with `boxes` and `contact-sheet`."""
+    return hub.hidden_desktop_run(cmd, "hub_perf", timeout, inherit=False)
 
 
 def main() -> None:

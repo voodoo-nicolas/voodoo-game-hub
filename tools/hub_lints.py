@@ -278,6 +278,31 @@ def art_title_setup(text: str) -> tuple[str, tuple[float, float]] | None:
     return value.strip('"'), (float(band.group(1)), float(band.group(2)))
 
 
+def named_art_missing(text: str, root: Path = ROOT) -> list[tuple[int, str]]:
+    """(line number, res:// path) of every Landing cfg `"art": <picture>` whose file is not in the checkout.
+    The kit and the menu styles draw nothing then, without a word (2026-12-23: Minesweeper and Snake named a
+    picture that never showed, for another reason; this is the case that can still happen). A line that tests
+    the file itself (`ART if ResourceLoader.exists(ART) else ""`) is the game's own choice and is left alone."""
+    code = _code_lines(text)
+    joined = "\n".join(ln.split("#")[0] for _, ln in code)
+    out = []
+    for i, ln in code:
+        ln = ln.split("#")[0]
+        hit = _ART_VALUE.search(ln)
+        if not hit or " if " in ln or "exists(" in ln:
+            continue
+        value = hit.group(1)
+        if not value.startswith('"'):
+            const = re.search(r"const\s+%s\b[^=\n]*=\s*\"(res://[^\"]+)\"" % re.escape(value), joined)
+            if not const:
+                continue
+            value = const.group(1)
+        value = value.strip('"')
+        if not (root / value.replace("res://", "")).is_file():
+            out.append((i, value))
+    return out
+
+
 def lint_painted_titles(ids: list[str], root: Path = ROOT) -> tuple[list[str], list[str]]:
     errors, warnings = [], []
     for gid in ids:
@@ -287,6 +312,9 @@ def lint_painted_titles(ids: list[str], root: Path = ROOT) -> tuple[list[str], l
         for f in _own_scripts(d):
             text = _read(f)
             rel = f.relative_to(root).as_posix()
+            for ln, path in named_art_missing(text, root):
+                warnings.append(f'{rel}:{ln}: the Landing names the picture {path} ("art") but the file is not there: '
+                                "nothing is drawn -- add the picture or take the line out (STANDARDS §3.9)")
             for ln in blank_title_with_art_title(text):
                 errors.append(f'{rel}:{ln}: blank "title" beside "art_title" -- give the real title (e.g. HELP.TITLE): '
                               "the kit hides it while the painted title shows and needs it when a PC or sideways "

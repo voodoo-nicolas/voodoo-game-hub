@@ -1,0 +1,90 @@
+{
+ "hash": "f379fbcc4c3b762c",
+ "date": "2026-12-23",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "PLAY (Button)",
+    "VS CPU (Button)",
+    "2 PLAYERS (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "cpu",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "PLAY (Button)",
+    "VS CPU (Button)",
+    "2 PLAYERS (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "cpu",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "PLAY (Button)",
+    "VS CPU (Button)",
+    "2 PLAYERS (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "cpu",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  }
+ ]
+}

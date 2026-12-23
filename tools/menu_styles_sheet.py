@@ -41,7 +41,7 @@ def main() -> int:
             ud.mkdir(parents=True)
             (ud / "settings.json").write_text(json.dumps({"text_size": 0}), encoding="utf-8")
             with hub.GodotLock():
-                proc = subprocess.run([hub.godot(), "--path", str(hub.ROOT), "--resolution", size, "--position", "40,40",
+                proc = subprocess.run([hub.godot(), "--path", str(hub.ROOT), "--audio-driver", "Dummy", "--resolution", size, "--position", "40,40",
                                        "--script", "res://tools/shot_menu_styles.gd", "--", scene, str(odir), a.styles],
                                       capture_output=True, text=True, encoding="utf-8", errors="replace",
                                       timeout=900, env={**os.environ, "APPDATA": tmp})

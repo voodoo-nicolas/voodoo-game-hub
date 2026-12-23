@@ -196,6 +196,10 @@ func _build() -> void:
 		return
 	_unfixed = _was_fixed and not _rail_fixed()
 	_was_fixed = _rail_fixed()
+	# 2026-12-23: a rebuild (a new manifest, the layout file, an account change) threw the open
+	# game card away. It is opened again on the new layout when its game is still there.
+	var reopen := _detail_id if (_dim != null and is_instance_valid(_dim)) else ""
+	_close_detail()
 	if _rail_fixed():
 		_rail_docked = true   # Side menu: Always shown (switched in Options: the hub rebuilds)
 		_rail_open = true
@@ -231,6 +235,8 @@ func _build() -> void:
 	_home_key = var_to_str([HubData.recent(), HubData.favorites()])
 	_account_key = _profile_name() + str(Auth.is_logged_in())
 	_show(current, false)
+	if reopen != "" and not Catalog.get_game(reopen).is_empty():
+		_open_detail(reopen)
 
 # ---------- metrics ----------
 
@@ -303,7 +309,9 @@ func _widest_label() -> float:
 func _visible_categories() -> Array:
 	var out: Array = []
 	for id in Categories.ids():
-		if Catalog.games_in(id).size() >= (1 if id == Categories.DEV_ID else Categories.MIN_GAMES_TO_SHOW):
+		# if Catalog.games_in(id).size() >= (1 if id == Categories.DEV_ID else Categories.MIN_GAMES_TO_SHOW):
+		# 2026-12-23: the minimum can come from hub_layout.json, per category.
+		if Catalog.games_in(id).size() >= Categories.min_games(id):
 			out.append(id)
 	return out
 
@@ -963,9 +971,12 @@ func _view_home() -> void:
 		_body.add_child(_row(cont_key, _avail_w()))
 	# Then ★ Favorites and a row per category (owner 2026-11-21: a phone in portrait had a
 	# quarter of the screen empty under Recently updated). "See all" opens the grid itself.
-	var keys: Array = ["new", "updated", "favs"]
-	for c in _visible_categories():
-		keys.append("cat:" + c)
+	# var keys: Array = ["new", "updated", "favs"]
+	# for c in _visible_categories():
+	# 	keys.append("cat:" + c)
+	# 2026-12-23: the rows and their order can come from hub_layout.json (Catalog.home_rows);
+	# with no file it is the list above.
+	var keys: Array = Catalog.home_rows(_visible_categories())
 	for key in keys:
 		if not _row_games(key, 1).is_empty():
 			_body.add_child(_row(key, _avail_w()))
@@ -979,6 +990,8 @@ func _row_title(key: String) -> String:
 		"favs": return "★ " + tr("Favorites")
 	if key.begins_with("cat:"):
 		return Categories.label(key.trim_prefix("cat:"))
+	if key.begins_with("row:"):   # a row of hub_layout.json
+		return str(Catalog.layout_row(key).get("title", ""))
 	return ""
 
 ## A Home row's games, newest first; `limit` (ROW_MAX for the row itself).
@@ -1006,6 +1019,9 @@ func _row_games(key: String, limit: int) -> Array:
 			out = _favorites()
 	if key.begins_with("cat:"):
 		out = Catalog.games_in(key.trim_prefix("cat:")).filter(_listed_in_cat)   # the grid's order
+	elif key.begins_with("row:"):
+		var row_games: Array = Catalog.layout_row(key).get("games", [])
+		out = row_games.filter(_listed)
 	return out.slice(0, limit)
 
 ## Listed in Home rows, the banner, Favorites, search: never a game in development (owner rule
@@ -1215,6 +1231,9 @@ func _banner_show(animate: bool) -> void:
 	emoji.position = drawn.position if mode != "teaser" else Vector2(box.x * 0.5, 0)
 	emoji.size = Vector2(box.y * 0.86, box.y * 0.86)
 	(_banner.get_node("Info/Title") as Label).text = Lang.pick(g, "title")
+	# hub_layout.json may give a banner game its own line ("New"); else "Featured".
+	var own_tag: String = Catalog.banner_tag(id)
+	(_banner.get_node("Info/Tag") as Label).text = "★ " + (own_tag if own_tag != "" else tr("Featured"))
 	var dots := _banner.get_node_or_null("Dots")
 	if dots:
 		for i in dots.get_child_count():

@@ -97,3 +97,12 @@ Why the PC lagged: it bundles every game at export, so game packs published afte
 - In the app: `Store` makes the `Solo` node (`/root/Store/Solo`) and switches the hub store off; the unlock is a
   one-time in-app product on the same billing connection (`StoreBilling.query_inapp` / `buy` / `acknowledge`,
   `synced` notices a refund). No server step. The hub-subscriber unlock reads the hub's `store_status`.
+
+## Fresh worktree: before `apk` / `aab` (found 2026-12-23)
+- `aab` needs the Gradle template: unzip `%APPDATA%/Godot/export_templates/4.7.2.stable/android_source.zip` into
+  `android/build`, add an empty `android/build/.gdignore` (without it Godot scans the Gradle folders and other
+  exports fail with "Cannot go into subdir"), and write `android/.build_version` with `4.7.2.stable`. All git-ignored.
+- `hub.py aab` can report "timed out after 1800 seconds" although the bundle was written minutes earlier: Godot
+  does not exit after the Gradle build (this is also what held the shared lock for hours on 2026-12-23). Check
+  `builds/viral-gamehub.aab` (zip test, `jarsigner -verify`, three ABIs), copy it to
+  `builds/viral-gamehub-v<version>-b<build>.aab`, and make sure no Godot from that run is left holding the lock.

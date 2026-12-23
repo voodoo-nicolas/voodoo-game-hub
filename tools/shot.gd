@@ -17,6 +17,12 @@ extends SceneTree
 ##         close_info    close GameInfo's first-play card if it's open
 ##         call:<method> call a method of the scene without arguments (e.g. a result screen: call:_game_over)
 ##         tap:<x>,<y>   a mouse click at that fraction of the window (0..1)
+##         kit:setup_solo / kit:setup_multi   open the Landing kit's "Choose how to play" screen for the
+##                       solo / multiplayer ways to play. A game without one (no such modes, or no Landing
+##                       button that opens it) prints SKIP, and the steps up to and including the next
+##                       `back` are skipped too (so a skipped screen is not counted and `back` does not
+##                       leave the Landing).
+##         dialog:<var>  show the Control held in the scene's variable <var> (an end dialog, a pop-up)
 ##         inset:l,t,r,b nothing here -- use VOODOO_SAFE_INSET for that
 ## Anything a step can't find prints "STEP FAILED" so a caller can grep it.
 ## Tests share the PC build's user data -- back it up first (CLAUDE.md).
@@ -41,9 +47,13 @@ func _run(scene: String, steps: Array) -> void:
 	change_scene_to_file(scene)
 	for i in 20:
 		await process_frame
+	var skipping := false
 	for s in steps:
 		var step := str(s)
 		var arg := step.substr(step.find(":") + 1) if ":" in step else ""
+		if skipping:
+			skipping = step != "back"
+			continue
 		if step.begins_with("shot:"):
 			await process_frame
 			await process_frame
@@ -96,6 +106,29 @@ func _run(scene: String, steps: Array) -> void:
 				current_scene.call(arg)
 			else:
 				print("STEP FAILED: no method ", arg)
+		elif step == "kit:setup_solo" or step == "kit:setup_multi":
+			var multi := step.ends_with("multi")
+			var kit := _find_kit(root)
+			var modes: Variant = kit.get("_multi" if multi else "_solo") if kit != null else null
+			if kit == null or not kit.has_method("_open_setup") or not (modes is Array) or (modes as Array).is_empty():
+				print("SKIP ", step, ": no such ways to play")
+				skipping = true
+			elif not _opens_setup(kit, multi):
+				print("SKIP ", step, ": no Landing button opens that screen")
+				skipping = true
+			else:
+				kit.call("_open_setup", multi)
+				print("KIT ", step)
+				for i in 12:
+					await process_frame
+		elif step.begins_with("dialog:"):
+			var dlg: Variant = current_scene.get(arg) if current_scene != null else null
+			if dlg is Control and is_instance_valid(dlg):
+				(dlg as Control).visible = true
+				for i in 12:
+					await process_frame
+			else:
+				print("STEP FAILED: no Control in ", arg)
 		elif step.begins_with("tap:"):
 			# Fractions of the window (0..1), so steps work at any --resolution.
 			var p := arg.split(",")
@@ -117,7 +150,8 @@ func _run(scene: String, steps: Array) -> void:
 	quit(0)
 
 ## §19f box count: buttons, panels and text fields drawn with a filled or framed style box, that are on
-## screen and not under a full-screen layer above them. An underline (bottom border only) is not a box;
+## screen and not under a full-screen layer above them (a see-through dim, a ColorRect under 90%, is not
+## such a layer: what shows through it is counted with the pop-up, §19f.1). An underline (bottom border only) is not a box;
 ## a panel that fills most of the screen is a backdrop. Things a game draws itself (dice, boards) are
 ## not seen here: count those on the picture.
 func _boxes() -> Array:
@@ -143,12 +177,19 @@ func _boxes() -> Array:
 		if not _is_box(sb) or _alpha(c) < 0.15:
 			continue
 		var covered := false
-		var mid := r.get_center()
+		# var mid := r.get_center()
+		# 2026-12-23: the middle of the part on screen. A button under the Landing that pokes a few pixels in at
+		# the bottom edge (Minesweeper's keys, sideways) has its own middle off screen and was never seen as covered.
+		var mid := r.intersection(vp).get_center()
 		for j in range(i + 1, all.size()):
 			var o: Control = all[j]
 			if o.mouse_filter != Control.MOUSE_FILTER_STOP or c.is_ancestor_of(o) or o.is_ancestor_of(c):
 				continue
 			var orr := o.get_global_rect()
+			# §19f.1: a pop-up and the screen under it count together. A see-through dim hides nothing
+			# (2026-12-23); the kit's pause card at 94% does.
+			if o is ColorRect and (o as ColorRect).color.a * _alpha(o) < 0.9:
+				continue
 			if orr.size.x >= vp.size.x * 0.8 and orr.size.y >= vp.size.y * 0.6 and orr.has_point(mid) and not _shares_screen(o, c):
 				covered = true
 				break
@@ -217,6 +258,25 @@ func _find_button(text: String) -> Button:
 		if text in b.text or text == b.name:
 			found = b
 	return found
+
+## The game's Landing kit (its copy of home_kit.gd).
+func _find_kit(n: Node) -> Node:
+	if n.get_script() and str(n.get_script().resource_path).ends_with("home_kit.gd"):
+		return n
+	for c in n.get_children():
+		var r := _find_kit(c)
+		if r:
+			return r
+	return null
+
+## Is there a button on screen that opens the kit's setup screen for that group (kit._on_group)?
+func _opens_setup(kit: Node, multi: bool) -> bool:
+	for b in _buttons(root):
+		for con in b.pressed.get_connections():
+			var cb: Callable = con["callable"]
+			if cb.get_object() == kit and str(cb.get_method()) == "_on_group" and cb.get_bound_arguments() == [multi]:
+				return true
+	return false
 
 func _find_info(n: Node) -> Node:
 	if n.get_script() and str(n.get_script().resource_path).ends_with("game_info.gd"):

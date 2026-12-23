@@ -1016,7 +1016,10 @@ func _show_promo(p: Dictionary) -> void:
 	var line := ""
 	var action := tr("Try it")
 	if p.kind == "sub":
-		var days := int(store.prices.get("hub_all:trial_days", 7))
+		# var days := int(store.prices.get("hub_all:trial_days", 7))
+		# 2026-12-23: "hub_all" is not a product, so this always said 7. The store's own number
+		# (Play's offer, 15 days until Play answers) is the one the paywall shows too.
+		var days: int = store.hub_trial_days() if store.has_method("hub_trial_days") else 15
 		if p.get("owned", false):
 			title = tr("Unlock the other %d games") % (store.game_count() - 1)
 		else:

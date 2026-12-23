@@ -13,6 +13,7 @@ extends Control
 ##       func accent() -> Color:                # the game's colour (default gold)
 ##       func thread_art() -> Control:          # the game's thread motif (small); shown on every sub-slide + kit cards
 ## The base gives: screen roots, the ← corner, a title that fits its row, pill / icon / door / START
+## (2026-12-23: corner, icons and doors are bare, only START is a box: §19f; unbox() does it)
 ## buttons, door rows whose labels share one size, a standard portrait layout (override layout_extra()
 ## for game parts), the Skull Mode badge parked top-right on the Landing only, and static card_look /
 ## pause_look for the kit's Records / Options / How to Play / Pause cards.
@@ -108,6 +109,7 @@ func corner(parent: Control, glyph: String, cb: Callable) -> Button:
 	b.pressed.connect(cb)
 	kit.role(b, "nav")
 	parent.add_child(b)
+	unbox(b, Color.WHITE)   # 2026-12-23: a bare glyph, no ring (§19f box budget)
 	return b
 
 ## The screen's title, one big word or two; fits its row (never clipped, never wraps).
@@ -159,11 +161,40 @@ func round_button(glyph: String, d: float) -> Button:
 		b.add_theme_stylebox_override(st, sb)
 	return b
 
+## No box in any state (STANDARDS §19f: max 3 boxes a screen): the text in `col` with a dark outline,
+## the game's colour under the finger. The style stays a StyleBoxFlat that draws nothing, so a game
+## that copies a door's style box as a StyleBoxFlat (Sudoku's corner radius) keeps working.
+## (Named unbox, not bare: Archery Master and Archery Clash have their own bare() with other arguments.)
+func unbox(b: Button, col: Color = Color.WHITE) -> Button:
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = Color(0, 0, 0, 0)
+		sb.shadow_color = Color(0, 0, 0, 0)
+		sb.shadow_size = 0
+		var old: StyleBox = b.get_theme_stylebox(st) if b.has_theme_stylebox_override(st) else null
+		if old != null:
+			for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+				sb.set_content_margin(side, old.get_content_margin(side))
+		b.add_theme_stylebox_override(st, sb)
+	for k in ["font_color", "font_focus_color"]:
+		b.add_theme_color_override(k, col)
+	for k in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, accent().lerp(Color.WHITE, 0.25))
+	b.add_theme_color_override("font_disabled_color", Color(col, 0.4))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	b.add_theme_constant_override("outline_size", 12)
+	if b.text != "" and b.get_theme_font_size("font_size") < 46:
+		b.add_theme_font_size_override("font_size", 46)   # a bare glyph needs the weight the ring gave it
+	return b
+
 ## A Landing corner icon (🏆 ⚙): role "icon" (max 2 on the Landing).
 func icon(glyph: String, cb: Callable) -> Button:
 	var b := round_button(glyph, 96)
 	b.pressed.connect(cb)
 	kit.role(b, "icon")
+	unbox(b, Color.WHITE)   # 2026-12-23: a bare glyph, no ring (§19f box budget)
 	return b
 
 ## The one dominant green button (PLAY / START). Name it "Start" to get the standard place.
@@ -188,6 +219,9 @@ func door(row: HBoxContainer, word_text: String, art: Control, cb: Callable, sub
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kit.role(b, "choice")
 	b.pressed.connect(cb)
+	unbox(b, Color.WHITE)   # 2026-12-23: a door is its picture and its word, no frame (§19f box budget)
+	b.button_down.connect(_door_held.bind(b, true))
+	b.button_up.connect(_door_held.bind(b, false))
 	if art != null:
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(art)
@@ -218,14 +252,45 @@ func door(row: HBoxContainer, word_text: String, art: Control, cb: Callable, sub
 	row.add_child(b)
 	return b
 
-## Marks the picked door (green ring).
+## Marks the picked door: a green line under its word (a line, not a frame: §19f); the others are bare.
+## An older app's kit without underline_box: the picked door's word turns green.
+## 2026-12-23: was a green ring (a copied StyleBoxFlat, one more box a door); kept below.
 func mark(b: Button, on: bool) -> void:
-	for st in ["normal", "hover", "focus"]:
-		var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
-		sb.border_color = GO if on else accent().lightened(0.2)
-		sb.set_border_width_all(6 if on else 3)
-		sb.bg_color = Color(GO, 0.22) if on else Color(0, 0, 0, 0.55)
-		b.add_theme_stylebox_override(st, sb)
+	var line: StyleBoxFlat = null
+	if on and kit.has_method("underline_box"):
+		line = kit.underline_box(GO)
+		line.border_width_bottom = 5
+		line.expand_margin_left = -36.0
+		line.expand_margin_right = -36.0
+		line.expand_margin_bottom = -8.0
+	if line != null:
+		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			b.add_theme_stylebox_override(st, line)
+	else:
+		unbox(b, Color.WHITE)
+	var w: Label = b.get_node_or_null("Word")
+	if w != null:
+		w.add_theme_color_override("font_color", GO if (on and line == null) else Color.WHITE)
+
+## A door dims a little under the finger (it has no frame to light up).
+func _door_held(b: Button, down: bool) -> void:
+	if not is_instance_valid(b):
+		return
+	if down:
+		b.set_meta("held_mod", b.modulate)
+		b.modulate = Color(b.modulate.r * 0.72, b.modulate.g * 0.72, b.modulate.b * 0.72, b.modulate.a)
+	elif b.has_meta("held_mod"):
+		b.modulate = b.get_meta("held_mod")
+		b.remove_meta("held_mod")
+
+### Marks the picked door (green ring).
+#func mark(b: Button, on: bool) -> void:
+#	for st in ["normal", "hover", "focus"]:
+#		var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+#		sb.border_color = GO if on else accent().lightened(0.2)
+#		sb.set_border_width_all(6 if on else 3)
+#		sb.bg_color = Color(GO, 0.22) if on else Color(0, 0, 0, 0.55)
+#		b.add_theme_stylebox_override(st, sb)
 
 ## Biggest font size up to fs whose one-line text fits width w.
 static func fit(l: Control, fs: int, w: float) -> void:

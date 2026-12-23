@@ -629,6 +629,9 @@
  "Gus": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "HUB_CORE": [
+  "scripts\\common\\boot.gd"
+ ],
  "HUB_SOLO": [
   "scripts\\common\\solo.gd"
  ],
@@ -653,6 +656,9 @@
  ],
  "Ines": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
+ ],
+ "Info/Tag": [
+  "scripts\\hub\\layout_d.gd"
  ],
  "Intro": [
   "scripts\\games\\death\\death_game.gd"
@@ -1133,6 +1139,9 @@
  ],
  "cliff_%s_r": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
+ ],
+ "core.v%d.pck": [
+  "scripts\\common\\core_update.gd"
  ],
  "d:<dance>": [
   "scripts\\games\\ancient_assassins\\aa_character.gd"
