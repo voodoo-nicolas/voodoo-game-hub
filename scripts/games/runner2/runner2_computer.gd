@@ -59,9 +59,9 @@ func rebuild() -> void:
 	bar.add_theme_constant_override("v_separation", 6)
 	outer.add_child(bar)
 	for t in TABS:
-		var b := UI.button("%s %s" % [t[1], UI.tr_s(t[2])], _pick.bind(t[0]), UI.c("go") if tab == t[0] else UI.c("accent"), 17, 42)
+		var b := UI.tab("%s %s" % [t[1], UI.tr_s(t[2])], _pick.bind(t[0]), tab == t[0], 18, 42)
 		bar.add_child(b)
-	bar.add_child(UI.button("✕ " + UI.tr_s("Close"), game.close_computer, UI.c("dim"), 17, 42))
+	bar.add_child(UI.button("✕ " + UI.tr_s("Close"), game.close_computer, UI.c("accent"), 18, 42))
 	if _note != "":
 		outer.add_child(UI.label(_note, 18, UI.c("warn"), true))
 	var box := UI.vbox(6)
@@ -145,8 +145,7 @@ func _skills(box: VBoxContainer) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	box.add_child(grid)
 	for b in D.BRANCHES:
-		var p := UI.panel(0.7)
-		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var p := UI.row()
 		grid.add_child(p)
 		var col := UI.vbox(4)
 		p.add_child(col)
@@ -178,6 +177,10 @@ func _learn(b: String) -> void:
 
 func _missions(box: VBoxContainer) -> void:
 	var e = _e()
+	# what to do next, in one line (the same line the walk and the helm show)
+	var now: String = game.objective_text()
+	if now != "":
+		box.add_child(UI.label(now, 22, UI.c("warn"), true))
 	_h(box, UI.tr_s("Active") + "  (%d/%d)" % [e.side_active(), e.quest_slots()])
 	var act: Array = e.active_quests()
 	if act.is_empty():
@@ -194,6 +197,13 @@ func _missions(box: VBoxContainer) -> void:
 		for c in e.contracts:
 			var late: bool = int(c.due) - e.day <= 1 and not c.get("done", false)
 			box.add_child(UI.label("• " + Dock._contract_text(c), 18, UI.c("bad") if late else UI.c("text"), true))
+	# Ledger shards: how many found, and which ports of this sector still hide one
+	var left := []
+	for w in e.worlds_in(e.sector):
+		if not e.flags.has("r2_shard_" + str(w)):
+			left.append(UI.world_name(str(w)))
+	_h(box, "◆ " + UI.tr_s("Ledger shards") + "  (%d/%d)" % [game.shards_found(), D.WORLDS.size()])
+	box.add_child(UI.label(UI.tr_s("Still hidden in this sector: %s") % ", ".join(left) if not left.is_empty() else UI.tr_s("Every shard in this sector is yours."), 16, UI.c("dim"), true))
 	var done := []
 	for id in S.QUEST_ORDER:
 		if e.quest_state(id) == "done":
@@ -218,7 +228,7 @@ func _map(box: VBoxContainer) -> void:
 			continue
 		for w in e.worlds_in(s):
 			var wd: Dictionary = D.WORLDS[w]
-			var p := UI.panel(0.6)
+			var p := UI.row(5)
 			box.add_child(p)
 			var col := UI.vbox(2)
 			p.add_child(col)
@@ -293,7 +303,7 @@ func _ship(box: VBoxContainer) -> void:
 		row.add_child(l)
 		for id in e.modules_for(slot):
 			var fitted: bool = e.modules.get(slot) == id
-			var b := UI.button(UI.tr_s(D.MODULES[id].name), _fit.bind(id), UI.c("go") if fitted else UI.c("accent"), 15, 38)
+			var b := UI.tab(UI.tr_s(D.MODULES[id].name), _fit.bind(id), fitted, 16, 38)
 			b.tooltip_text = Dock.module_effect(id)
 			row.add_child(b)
 		row.add_child(UI.label(Dock.module_effect(e.modules[slot]), 14, UI.c("dim")))
@@ -305,7 +315,7 @@ func _ship(box: VBoxContainer) -> void:
 	srow.add_child(sl)
 	for id in e.modules_for("special"):
 		var on: bool = e.specials.has(id)
-		var b := UI.button(("✔ " if on else "") + UI.tr_s(D.MODULES[id].name), _toggle_special.bind(id), UI.c("go") if on else UI.c("accent"), 15, 38)
+		var b := UI.tab(("✔ " if on else "") + UI.tr_s(D.MODULES[id].name), _toggle_special.bind(id), on, 16, 38)
 		b.tooltip_text = Dock.module_effect(id)
 		b.disabled = not on and e.specials.size() >= e.sockets("special")
 		srow.add_child(b)

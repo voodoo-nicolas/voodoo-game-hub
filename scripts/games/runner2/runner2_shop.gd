@@ -48,34 +48,31 @@ static func _frame(dock: Control) -> VBoxContainer:
 	tw.tween_property(p, "offset_top", dock._top(), 0.22).from(dock._top() + 18.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	return box
 
-static func _head(dock: Control, box: VBoxContainer, title: String) -> HBoxContainer:
-	var row := UI.hbox(14)
+## The header row; in an upright window it wraps (a flow) instead of running off the right edge.
+static func _head(dock: Control, box: VBoxContainer, title: String) -> Container:
+	var slim: bool = dock.game.narrow()
+	var row: Container = UI.hbox(14)
+	if slim:
+		row = HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 12)
+		row.add_theme_constant_override("v_separation", 0)
 	var back := UI.button("‹", dock.open.bind(""), UI.c("accent"), 30, 58)
 	back.custom_minimum_size.x = 64
 	row.add_child(back)
-	var t := UI.label(title.to_upper(), 34, UI.c("accent"))
+	var t := UI.label(title.to_upper(), 26 if slim else 34, UI.c("accent"))
 	row.add_child(t)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(sp)
+	if not slim:
+		var sp := Control.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(sp)
 	box.add_child(row)
 	return row
 
-static func _chip(text: String, col: Color, fs: int = 20) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(col, 0.16)
-	sb.border_color = Color(col, 0.8)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(20)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	p.add_theme_stylebox_override("panel", sb)
-	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	p.add_child(UI.label(text, fs, col))
-	return p
+## A fact or a tag in colour: bare text (§19f: it was a pill; a pill is a box).
+static func _chip(text: String, col: Color, fs: int = 20) -> Control:
+	var l := UI.label(text, fs, col)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
 
 ## "Hold  [=====    ]  12/20": a compact bar.
 static func _bar(title: String, v: float, mx: float, col: Color) -> Control:
@@ -101,37 +98,25 @@ static func _bar(title: String, v: float, mx: float, col: Color) -> Control:
 	h.add_child(UI.label("%d/%d" % [int(v), int(mx)], 18, UI.c("text")))
 	return h
 
+## One item of a list: no frame, a hairline in the item's colour under it (brighter when `lit`).
 static func _card(col: Color, lit: bool = false) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(col, 0.13 if lit else 0.07)
-	sb.border_color = Color(col, 0.75 if lit else 0.3)
-	sb.set_border_width_all(2)
-	sb.border_width_left = 6
-	sb.set_corner_radius_all(12)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 12
+	sb.draw_center = false
+	sb.border_color = Color(col, 0.7 if lit else 0.25)
+	sb.border_width_bottom = 2 if lit else 1
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
 	sb.content_margin_top = 8
 	sb.content_margin_bottom = 8
 	p.add_theme_stylebox_override("panel", sb)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return p
 
-## A filled button (the main action of a card).
+## A card's main action: a bare word in colour, a size up (§19f: a box per row is a wall of boxes).
 static func _solid(text: String, cb: Callable, col: Color, w: float = 110.0) -> Button:
-	var b := UI.button(text, cb, col, 20, 52)
+	var b := UI.button(text, cb, col, 24, 52)
 	b.custom_minimum_size.x = w
-	for state in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(col, 0.95 if state == "pressed" else (0.85 if state == "hover" else 0.72))
-		sb.set_corner_radius_all(10)
-		sb.content_margin_left = 12
-		sb.content_margin_right = 12
-		b.add_theme_stylebox_override(state, sb)
-	b.add_theme_color_override("font_color", Color(0.02, 0.05, 0.08))
-	b.add_theme_color_override("font_hover_color", Color(0.02, 0.05, 0.08))
-	b.add_theme_color_override("font_pressed_color", Color(0.02, 0.05, 0.08))
-	b.add_theme_constant_override("outline_size", 0)
 	return b
 
 ## A crate drawn in the good's colour (◆ on contraband).
@@ -169,8 +154,8 @@ static func market(dock: Control) -> void:
 	var head := _head(dock, box, UI.tr_s("Market"))
 	for q in [1, 5, 99]:
 		var on: bool = dock._qty == q
-		var qb := UI.button("×%d" % q if q < 99 else UI.tr_s("Max"), dock._set_qty.bind(q), UI.c("go") if on else UI.c("dim"), 20, 52)
-		qb.custom_minimum_size.x = 72
+		var qb := UI.tab("×%d" % q if q < 99 else UI.tr_s("Max"), dock._set_qty.bind(q), on, 22, 48)
+		qb.custom_minimum_size.x = 64
 		head.add_child(qb)
 	var hl: int = dock.game.hints_left()
 	var hint := UI.button("💡 %d" % hl, dock._tip, UI.c("warn"), 20, 52)
@@ -179,7 +164,7 @@ static func market(dock: Control) -> void:
 	head.add_child(hint)
 	head.add_child(_chip(UI.clean_txt(e.clean), UI.c("clean"), 22))
 	head.add_child(_chip(UI.dirty_txt(e.dirty), UI.c("dirty"), 22))
-	var facts := UI.hbox(26)
+	var facts: BoxContainer = UI.vbox(4) if dock.game.narrow() else UI.hbox(26)
 	facts.add_child(_bar(UI.tr_s("Hold"), e.used(e.cargo), e.cargo_cap(), UI.c("accent")))
 	facts.add_child(_bar("◆ " + UI.tr_s("Hidden hold"), e.used(e.hidden), e.hidden_cap(), UI.c("dirty")))
 	box.add_child(facts)
@@ -188,8 +173,8 @@ static func market(dock: Control) -> void:
 	elif not e.flags.has("black_market") and e.world().get("black", false):
 		box.add_child(UI.label(UI.tr_s("There's a black market here, but nobody trusts you yet. Finish the dockmaster's first run."), 17, UI.c("dim"), true))
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
+	grid.columns = 1 if dock.game.narrow() else 2
+	grid.add_theme_constant_override("h_separation", 34)
 	grid.add_theme_constant_override("v_separation", 10)
 	box.add_child(UI.scroll(grid))
 	for g in D.GOOD_ORDER:
@@ -223,11 +208,23 @@ static func _good_card(dock: Control, e, g: String) -> Control:
 	if have > 0:
 		line.add_child(UI.label("×%d" % have + (" (%d)" % res if res > 0 else ""), 20, col))
 	mid.add_child(line)
-	var sell := UI.button("%s\n%s" % [UI.tr_s("Sell"), UI.num(e.sell_price(g))], dock._sell.bind(g), UI.c("accent"), 17, 60)
-	sell.custom_minimum_size.x = 96
+	# from the captain's own notes (prices seen when last docked): where it was dearest
+	var top_w := ""
+	var top_p := 0
+	for w in e.seen_prices:
+		if str(w) != str(e.loc) and e.seen_prices[w].has(g) and int(e.seen_prices[w][g]) > top_p:
+			top_p = int(e.seen_prices[w][g])
+			top_w = str(w)
+	if top_w != "" and top_p > p:
+		var note := UI.label("▲ %s · %s" % [UI.num(top_p), UI.world_name(top_w)], 15, UI.c("dim"))
+		note.clip_text = true
+		note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		mid.add_child(note)
+	var sell := UI.button("%s\n%s" % [UI.tr_s("Sell"), UI.num(e.sell_price(g))], dock._sell.bind(g), UI.c("accent"), 19, 60)
+	sell.custom_minimum_size.x = 88
 	sell.disabled = have - res <= 0
 	row.add_child(sell)
-	var buy := _solid(UI.tr_s("Buy"), dock._buy.bind(g), UI.c("go"), 96)
+	var buy := _solid(UI.tr_s("Buy"), dock._buy.bind(g), UI.c("go"), 88)
 	buy.custom_minimum_size.y = 60
 	buy.disabled = e.max_buy(g) <= 0
 	if buy.disabled:
@@ -244,12 +241,13 @@ static func shipyard(dock: Control) -> void:
 	var head := _head(dock, box, UI.tr_s("Shipyard"))
 	head.add_child(_chip(UI.clean_txt(e.clean), UI.c("clean"), 22))
 	head.add_child(_chip(UI.dirty_txt(e.dirty), UI.c("dirty"), 22))
-	var cols := UI.hbox(18)
+	var slim: bool = dock.game.narrow()
+	var cols: BoxContainer = UI.vbox(8) if slim else UI.hbox(18)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(cols)
 	# ---- left: the ship, turning
 	var left := UI.vbox(8)
-	left.custom_minimum_size.x = 380
+	left.custom_minimum_size.x = 0 if slim else 380
 	left.size_flags_stretch_ratio = 0.8
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(left)
@@ -265,6 +263,7 @@ static func shipyard(dock: Control) -> void:
 	# ---- right: one kind of part at a time
 	var right := UI.vbox(8)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.4
 	cols.add_child(right)
 	var tabs := HFlowContainer.new()
@@ -281,7 +280,7 @@ static func shipyard(dock: Control) -> void:
 			continue
 		var on: bool = sname == slot
 		var label: String = UI.tr_s("Hull") if sname == "hull" else UI.tr_s(D.SLOT_NAMES[sname])
-		var tb := UI.button("%s %s" % [SLOT_ICONS.get(sname, "•"), label], _pick_slot.bind(dock, sname), UI.c("go") if on else UI.c("dim"), 18, 50)
+		var tb := UI.tab("%s %s" % [SLOT_ICONS.get(sname, "•"), label], _pick_slot.bind(dock, sname), on, 19, 46)
 		tabs.add_child(tb)
 	if dock._note != "":
 		right.add_child(UI.label(dock._note, 19, UI.c("warn"), true))
