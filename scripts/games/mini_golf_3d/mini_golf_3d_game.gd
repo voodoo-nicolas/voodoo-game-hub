@@ -34,6 +34,7 @@ const LIB_SOUNDS := {"hit": "impact/wood_light", "pickup": "impact/tin_medium", 
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/mini_golf_3d/mini_golf_3d_help.gd")
 const SAVE_PATH := "user://mini_golf_3d_save.json"
+const PREFS_PATH := "user://mini_golf_3d_prefs.json"   # the course picked on the Landing
 const PHYSICS_TICKS := 240
 const PINK := Color("ff6fa8")
 const GO := Color("2bd46a")
@@ -59,6 +60,7 @@ var next_btn: Button
 var msg_tw: Tween
 var bottom: MarginContainer   # power meter + HIT; hidden while a hole's result shows
 var card: Control             # ScoreCard: the round so far, shown with each hole's result
+var pick := 0                 # the course PLAY starts (index into Engine3.COURSES)
 
 func _ready() -> void:
 	preload("res://scripts/games/mini_golf_3d/mini_golf_3d_i18n.gd").install(self)
@@ -66,6 +68,7 @@ func _ready() -> void:
 	old_ticks = Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second = PHYSICS_TICKS
 	engine = Engine3.new()
+	_load_pick()
 	_build_ui()
 	world.load_hole(0)
 	_music("play", "calm", 1)
@@ -283,6 +286,11 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"play_sub": _play_text,
+		# the course row under PLAY (2026-12-23, course 2): its text, a tap = the next course; RESUME
+		# only shows for the course the saved round is on
+		"course_text": _course_text,
+		"course_next": _course_next,
+		"resume_ok": _resume_ok,
 		"restart": _restart_hole,
 		"helps": [{"text": "↩ Mulligan", "how": "Takes your last putt back.", "action": _help_mulligan}],
 		"board": "Birdies or better",
@@ -367,7 +375,8 @@ func _draw_home_logo(c: Control) -> void:
 # ---------- play ----------
 
 func _new_game() -> void:
-	engine.reset()
+	#engine.reset()
+	engine.reset(pick)   # the course picked on the Landing
 	started = true
 	round_recorded = false
 	_level_start()
@@ -532,7 +541,34 @@ func _resume_text() -> String:
 func _play_text() -> String:
 	#return tr("9 holes")
 	#return tr("New round")   # no counts in taglines (STANDARDS §18)
-	return tr(engine.course_name())   # the course the round is played on
+	#return tr(engine.course_name())   # the course the round is played on
+	return tr("New round")   # (the course has its own row under PLAY now)
+
+# ---------- courses ----------
+
+## The course PLAY starts: the one a saved round is on, else the one picked last time.
+func _load_pick() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if d != null and d.has("scores"):
+		pick = Engine3.course_index(str(d.get("course", "")))
+		return
+	var pr = SaveUtil.read(PREFS_PATH)
+	if pr != null:
+		pick = Engine3.course_index(str(pr.get("course", "")))
+
+func _course_text() -> String:
+	if Engine3.course_count() < 2:
+		return ""
+	return "‹  %s  ›" % tr(str(Engine3.COURSES[pick].name))
+
+func _course_next() -> void:
+	pick = (pick + 1) % Engine3.course_count()
+	SaveUtil.write(PREFS_PATH, {"course": str(Engine3.COURSES[pick].id)})
+
+## The saved round is on the course that is picked (another course: PLAY starts a new round there).
+func _resume_ok() -> bool:
+	var d = SaveUtil.read(SAVE_PATH)
+	return d != null and Engine3.course_index(str(d.get("course", ""))) == pick
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)

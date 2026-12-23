@@ -88,9 +88,10 @@ func _run() -> void:
 
 ## Every hole from the tee and from the side, then the night look and a hole's result.
 func _tour(game: Node) -> void:
-	var n: int = game.Engine3.hole_count()
+	var c := 1 if "c2" in OS.get_cmdline_user_args() else 0   # `c2` after tour: course 2's holes
+	var n: int = game.Engine3.hole_count(c)
 	for i in n:
-		game.world.load_hole(i)
+		game.world.load_hole(i, c)
 		await _wait(0.8)
 		await _shot("hole_%d_tee" % (i + 1))
 		game.world.cam_pitch = 0.22
@@ -100,7 +101,7 @@ func _tour(game: Node) -> void:
 		await _shot("hole_%d_side" % (i + 1))
 		game.world.cam_pitch = 0.51
 	game._set_skin("voodoo")
-	game.world.load_hole(1)
+	game.world.load_hole(1, c)
 	await _wait(0.8)
 	await _shot("night_tee")
 	game._set_skin("classic")

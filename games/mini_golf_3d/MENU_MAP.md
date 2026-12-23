@@ -46,3 +46,11 @@ right. Cherry petals fall over both. Without the picture in the pack the drawn i
 PLAY's line names the course ("Candy Clouds"); RESUME reads "Hole 12/18". One course so far: a course
 picker (one door per course) belongs on a setup screen between PLAY and play once a second exists.
 A hole's result: the score card shows the nine the hole is in (1-9 or 10-18), "=" sums the round.
+
+## 2026-12-23 (later): course 2, the course row (owner: "make course 2")
+Two courses: Candy Clouds and Pirate Cove. The Landing has a course row under PLAY (wide window: above
+it): bare words "‹  Pirate Cove  ›", no box; a tap moves on to the next course, and the pick is kept
+(`user://mini_golf_3d_prefs.json`). PLAY's line reads "New round". RESUME shows only while the picked
+course is the one the saved round is on; picking the other course turns it into PLAY (a new round
+there replaces the saved one). No setup screen was added (N6: Landing -> play stays one tap); with
+more than three or four courses the row should become a door-per-course slide.

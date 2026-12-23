@@ -15,6 +15,7 @@ const HOW := [
 	#"Boost pads fling the ball through a loop-de-loop. Sand slows it right down. A pond or a fall into the clouds costs a stroke and puts the ball back where it last stopped.",
 	"Boost pads push the ball the way their arrows point: one carries it round a loop-de-loop, another launches it over a gap. A firmer putt comes out of the loop faster.",
 	"Sand slows the ball right down. A pond or a fall off the course costs a stroke and puts the ball back where it last stopped.",
+	"Pirate Cove: roll the ball onto the pad behind a cannon and it is fired across to the next island. A hole with a blinking ring is a tunnel: roll over it gently and the ball pops out by the arrow. Blue currents push a rolling ball sideways. Barrels and crabs stand in the way.",
 	"A ball going too fast skips over the cup. After 10 strokes the ball is picked up.",
 	"⏸ pauses; Resume on the Home screen carries on the round where the ball lies.",
 ]
@@ -23,11 +24,13 @@ const TIPS := [
 	"On a raised green, a medium putt beats a full one.",
 	"Watch the windmill sails go round once before you putt through the tunnel.",
 	"On the narrow plank, a slow straight putt beats a fast one.",
+	"Cross a current with a firm putt: a slow ball is carried a long way.",
 ]
 #const STATS := ["Best round", "Holes in one", "Birdies or better", "Rounds played"]
 # One best per course ("Best round: " + the course's name, mini_golf_3d_engine.gd COURSES). The old
 # "Best round" counted nine holes and is no longer shown.
-const STATS := ["Best round: Candy Clouds", "Holes in one", "Birdies or better", "Rounds played"]
+#const STATS := ["Best round: Candy Clouds", "Holes in one", "Birdies or better", "Rounds played"]
+const STATS := ["Best round: Candy Clouds", "Best round: Pirate Cove", "Holes in one", "Birdies or better", "Rounds played"]
 
 ## Learning hook (STANDARDS §15): one shows on the Home screen's
 ## "Did you know?" card. Checked facts only.

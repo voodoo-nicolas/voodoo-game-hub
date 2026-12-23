@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Mini Golf 3D putt simulator (headless; no window, no saves touched):
-##   godot --headless --fixed-fps 10 --path . --script res://tools/sim_mini_golf_3d.gd -- [hole ...] [trace]
+##   godot --headless --fixed-fps 10 --path . --script res://tools/sim_mini_golf_3d.gd -- [c2] [hole ...] [trace]
+## (c2 = course 2; a new course must pass it too)
 ## (--fixed-fps 10: 24 physics ticks a frame, so it runs many times faster than the clock.)
 ## For each hole (1-based; none = all) it putts straight from the tee at a spread of powers and
 ## small aim errors and prints where the ball ends up: holed, back at the tee (fell off / pond),
@@ -17,6 +18,7 @@ var world
 var trace := false
 var msgs: Array = []
 var sunk_with := -1
+var course := 0   # `c2` on the command line = course 2
 
 func _initialize() -> void:
 	Engine.physics_ticks_per_second = 240
@@ -71,6 +73,11 @@ func _next_target(bp: Vector3) -> Vector3:
 	for k in pts.size():
 		if Vector2(bp.x - pts[k].x, bp.z - pts[k].z).length() < Vector2(bp.x - pts[best].x, bp.z - pts[best].z).length():
 			best = k
+	# a tunnel's mouth is a stop the ball has to drop into: keep aiming at it until it has
+	if world.get("spots") != null:
+		for sp in world.spots:
+			if sp.kind == "tunnel" and Vector2(pts[best].x - sp.a.x, pts[best].z - sp.a.z).length() < 0.3 and Vector2(bp.x - sp.a.x, bp.z - sp.a.z).length() > 0.2:
+				return pts[best]
 	return pts[mini(best + 1, pts.size() - 1)]
 
 ## A boost pad between the ball and the target: its near end (the pad does the rest), or null.
@@ -79,6 +86,10 @@ func _boost_ahead(bp: Vector3, target: Vector3):
 	if world.get("loops") != null:
 		for lp in world.loops:
 			pads.append([lp.pad, lp.y])
+	if world.get("spots") != null:
+		for sp in world.spots:
+			if sp.kind == "cannon":
+				pads.append([sp.pad, sp.y])
 	for bo in pads:
 		var r: Rect2 = bo[0]
 		var c := r.get_center()
@@ -94,24 +105,26 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "trace":
 			trace = true
+		elif a.begins_with("c") and a.substr(1).is_valid_int():
+			course = int(a.substr(1)) - 1
 		elif a.is_valid_int():
 			holes.append(int(a) - 1)
-	var total: int = Engine3.hole_count()
+	var total: int = Engine3.hole_count(course)
 	if holes.is_empty():
 		holes = range(total)
 	var fails := 0
 	for h in holes:
-		var hd: Dictionary = Engine3.hole_at(h)
+		var hd: Dictionary = Engine3.hole_at(h, course)
 		print("HOLE %d %s (par %d)" % [h + 1, hd.name, hd.par])
 		var bot_only := "bot" in OS.get_cmdline_user_args()   # skip the tee table, print each of the player's putts
 		for power in ([] if bot_only else [0.6] if trace else [0.3, 0.5, 0.7, 0.85, 1.0]):
 			for off in ([0.0, 0.03] if trace else [0.0, 0.04, -0.04]):
-				world.load_hole(h)
+				world.load_hole(h, course)
 				await _settle(0.5)
 				var r: String = await _putt(world.tee_yaw + off, power)
 				print("   tee putt power %.2f aim %+.2f: %s" % [power, off, r])
 		# greedy player
-		world.load_hole(h)
+		world.load_hole(h, course)
 		await _settle(0.5)
 		var n := 0
 		seed(h * 77 + 5)
