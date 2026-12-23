@@ -36,3 +36,13 @@ ball rolls). "Drag the course to aim" shows before the first putt of a round.
 ## 2026-12-21: box budget (STANDARDS §19f)
 Landing: ← 🏆 ⚙ are bare glyphs, PLAY is the only box (1). Wide window (PC): island left, PLAY + icons right.
 Play: ⏸ is two drawn bars, ◀ ▶ bare, no panel; power meter + HIT keep a shape (2). A hole's result: score card as bare text, Next hole (1); the meter and HIT hide while it shows. Pause: `pause_plain` (0).
+
+## 2026-12-23: the owner's picture, courses (owner request)
+Landing: the owner's painted garden course (`landing_bg.jpg`, whole, never cropped) replaces the drawn
+island; its painted "Minigolf 3D" is the title (the kit title label is hidden). Upright window: the
+picture across the top, turf below it with a putt rolling to a flag, PLAY and 🏆 ⚙ on the turf. Wide
+window (PC): the picture as tall as the window, PLAY and the icons on its plain grass at the lower
+right. Cherry petals fall over both. Without the picture in the pack the drawn island shows as before.
+PLAY's line names the course ("Candy Clouds"); RESUME reads "Hole 12/18". One course so far: a course
+picker (one door per course) belongs on a setup screen between PLAY and play once a second exists.
+A hole's result: the score card shows the nine the hole is in (1-9 or 10-18), "=" sums the round.

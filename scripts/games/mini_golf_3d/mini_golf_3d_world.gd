@@ -29,9 +29,21 @@ const TH := 0.3                 # floor thickness
 const WH := 0.28                # wall height
 const WT := 0.18                # wall thickness
 const AIM_DOTS := 9
+const BOOST_ACCEL := 45.0       # m/s2: how hard a boost pad pushes
+const RIDE_V0 := 7.4            # m/s into a loop after a firm putt (a soft one: 5.8)
+## The backdrop of each course, by day and by moonlight (Voodoo skin): the sky from the top down to
+## the horizon, the sea far below the islands, the haze. Owner 2026-12-23: "too much white, we need a
+## different colour on the ground / sky": the white cloud floor is now a turquoise sea, the pale
+## pink sky a clear blue one; the white cloud puffs stay as accents.
+const THEMES := [
+	{"top": "#2a7fe0", "horizon": "#8fd8f0", "sea": "#149fb4", "sea2": "#3cc6cf", "fog": "#a8e2f0",
+		"n_top": "#120a2e", "n_horizon": "#5a2a7a", "n_sea": "#1a1444", "n_sea2": "#33287a", "n_fog": "#3a2060"},
+]
 const CANDY := [Color("#ff6fa8"), Color("#ffb347"), Color("#9b7bff"), Color("#4fc3f7"), Color("#ff7a5c"), Color("#c06cff")]
 
 var hole_i := 0
+var course_i := 0               # which course (mini_golf_3d_engine.gd COURSES); picks the holes and the backdrop
+var sea_mesh: MeshInstance3D    # the sea under the islands (rebuilt with each hole)
 var tee := Vector3.ZERO
 var tee_yaw := PI
 var cup := Vector3.ZERO
@@ -45,11 +57,15 @@ var movers: Array = []
 var sands: Array = []           # [[Rect2 on x/z, floor y]]
 var ponds: Array = []
 var boosts: Array = []          # [[Rect2, y, dir, speed]]
+var loops: Array = []           # loop-de-loops: {pad: Rect2, x, z, y, r, shift, half, out_min, out_max}
+var ride := {}                  # the ball is being carried round a loop (see _ride)
 var water_mats: Array = []
 var wall_col := Color.WHITE
 var occluders: Array = []       # course meshes that fade when they hide the ball
 var occ_boxes: Array = []       # their world boxes, worked out once per hole (null = moving piece, measured live)
 var floors: Array = []          # [[Rect2 on x/z, y]] of the flat floors (daisies, the tee sign, the cup posts)
+var bare := false               # the putt simulator sets it: no scenery, sea or sky pieces (much faster to step)
+var way_pts: Array = []         # points a sensible putt passes on the way to the cup (tools/sim_mini_golf_3d.gd plays them)
 var _deco := false              # scenery being built: no shadows (it floats far outside the fairway)
 var _no_occ := false            # sky pieces being built: never between the camera and the ball
 var sky_root: Node3D            # sun, moon and stars: moved to each hole, switched by the skin
@@ -363,20 +379,53 @@ func set_skin(skin: String) -> void:
 		sky_moon.visible = night
 		for st in sky_stars:
 			(st as Node3D).visible = night
-	sky_mat.sky_top_color = Color("#120a2e") if night else Color("#6fb6ff")
-	sky_mat.sky_horizon_color = Color("#5a2a7a") if night else Color("#ffd9f0")
+	#sky_mat.sky_top_color = Color("#120a2e") if night else Color("#6fb6ff")
+	#sky_mat.sky_horizon_color = Color("#5a2a7a") if night else Color("#ffd9f0")
+	#sky_mat.ground_bottom_color = Color("#2a1840") if night else Color("#ffffff")
+	#env.fog_light_color = Color("#3a2060") if night else Color("#ffe6f5")
+	var th: Dictionary = THEMES[course_i % THEMES.size()]
+	var pre := "n_" if night else ""
+	sky_mat.sky_top_color = Color(th[pre + "top"])
+	sky_mat.sky_horizon_color = Color(th[pre + "horizon"])
 	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
-	sky_mat.ground_bottom_color = Color("#2a1840") if night else Color("#ffffff")
+	sky_mat.ground_bottom_color = Color(th[pre + "sea"])   # below the far edge of the sea: the same colour, no seam
 	env.ambient_light_energy = 0.55 if night else 0.9
-	env.fog_light_color = Color("#3a2060") if night else Color("#ffe6f5")
+	env.fog_light_color = Color(th[pre + "fog"])
+	if is_instance_valid(sea_mesh):
+		sea_mesh.material_override = _sea_mat()
 	sun.light_color = Color("#a9b8ff") if night else Color("#fff4dc")
 	sun.light_energy = 0.6 if night else 1.0
+
+## The sea far below: two shades in slow rolling bands (drawn here, tiled, drifting), unlit so the
+## islands' shadows never land on it. One material per course and time of day.
+func _sea_mat() -> StandardMaterial3D:
+	var th: Dictionary = THEMES[course_i % THEMES.size()]
+	var pre := "n_" if night else ""
+	var key := "sea|%d|%s" % [course_i % THEMES.size(), night]
+	if mats.has(key):
+		return mats[key]
+	var a := Color(th[pre + "sea"])
+	var b := Color(th[pre + "sea2"])
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var v := 0.5 + 0.5 * sin(y / 64.0 * TAU * 3.0 + sin(x / 64.0 * TAU) * 1.3)
+			img.set_pixel(x, y, a.lerp(b, smoothstep(0.6, 0.95, v)))
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.uv1_scale = Vector3(26, 26, 1)
+	mats[key] = m
+	return m
 
 func _cloud_sea(center: Vector3) -> void:
 	_deco = true
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(160, 160)
-	_mesh(pm, _toon(Color("#ffffff"), false), Vector3(center.x, min_y - 4.0, center.z))
+	#pm.size = Vector2(160, 160)
+	#_mesh(pm, _toon(Color("#ffffff"), false), Vector3(center.x, min_y - 4.0, center.z))
+	pm.size = Vector2(240, 240)
+	sea_mesh = _mesh(pm, _sea_mat(), Vector3(center.x, min_y - 4.0, center.z))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234 + hole_i
 	var cm := _toon(Color("#fdf7ff"), true)
@@ -599,19 +648,40 @@ func pond(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
 ## Boost pad: glowing chevrons that fling the ball forward.
 func booster(x0: float, x1: float, z0: float, z1: float, y: float, yaw: float, speed: float) -> void:
 	var r := Rect2(minf(x0, x1), minf(z0, z1), absf(x1 - x0), absf(z1 - z0))
+	boosts.append([r, y, Vector3(sin(yaw), 0, cos(yaw)), speed])
+	_boost_art(r, y, yaw)
+
+## The look of a boost pad: a violet strip with glowing chevrons.
+func _boost_art(r: Rect2, y: float, yaw: float) -> void:
 	var dir := Vector3(sin(yaw), 0, cos(yaw))
-	boosts.append([r, y, dir, speed])
 	var cx := r.get_center()
 	_mesh(_box_mesh(Vector3(r.size.x, 0.012, r.size.y)), _toon(Color("#7b3fe4"), false), Vector3(cx.x, y + 0.006, cx.y))
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.albedo_color = Color("#7fffd4")
-	var n := maxi(1, int(r.size.y / 0.45))
+	#var n := maxi(1, int(r.size.y / 0.45))
+	#for k in n:
+	#	var pz := lerpf(r.end.y, r.position.y, (k + 0.5) / n)
+	#	for sx in [-1, 1]:
+	#		var bar := _mesh(_box_mesh(Vector3(r.size.x * 0.4, 0.014, 0.08)), glow, Vector3(cx.x + sx * r.size.x * 0.17, y + 0.012, pz))
+	#		bar.rotation.y = sx * 0.6
+	#		movers.append({"body": bar, "kind": "pulse", "phase": k * 0.7})
+	# Owner 2026-12-23: "is there a reversed speed thing right before the loop?" The chevrons were
+	# drawn as a V with its point towards the tee, so a forward pad read as "go back". They now sit
+	# in a holder turned the way the pad pushes (its +z), point first, and light up in that order.
+	var along := absf(dir.z) >= absf(dir.x)
+	var plen := r.size.y if along else r.size.x
+	var pwid := r.size.x if along else r.size.y
+	var holder := Node3D.new()
+	holder.position = Vector3(cx.x, y + 0.012, cx.y)
+	holder.rotation.y = roundf(yaw / (PI / 2.0)) * (PI / 2.0)
+	course.add_child(holder)
+	var n := maxi(1, int(plen / 0.45))
 	for k in n:
-		var pz := lerpf(r.end.y, r.position.y, (k + 0.5) / n)
+		var pz := lerpf(-plen / 2.0, plen / 2.0, (k + 0.5) / n)
 		for sx in [-1, 1]:
-			var bar := _mesh(_box_mesh(Vector3(r.size.x * 0.4, 0.014, 0.08)), glow, Vector3(cx.x + sx * r.size.x * 0.17, y + 0.012, pz))
-			bar.rotation.y = sx * 0.6
+			var bar := _mesh(_box_mesh(Vector3(pwid * 0.4, 0.014, 0.08)), glow, Vector3(sx * pwid * 0.17, 0, pz), holder)
+			bar.rotation.y = sx * 0.6   # in the holder (forward = +z) this is a V with its point ahead
 			movers.append({"body": bar, "kind": "pulse", "phase": k * 0.7})
 
 ## Vertical loop-de-loop: enters heading north at (x, z) on floor height y and
@@ -619,7 +689,14 @@ func booster(x0: float, x1: float, z0: float, z1: float, y: float, yaw: float, s
 ## its own entry). One smooth mesh: flat boxes leave seams the ball bounces
 ## off on a concave curve. A boost pad at its mouth launches the ball along the
 ## helix (sideways speed matched to the corkscrew) so it rides round.
-func loop(x: float, z: float, y: float, r: float, shift: float, tw := 0.9) -> void:
+## 2026-12-23 (owner: "it does a weird thing with the ball"): the pad used to set the ball's speed
+## in one tick, sideways part included, and leave the rest to the physics: an off-centre ball
+## clipped a rail or the end of a lane wall, and it left the loop fast and slanted, bouncing from
+## wall to wall down the next lane. Now the pad picks the ball up and carries it round the track
+## (_ride): it speeds up along the pad, keeps the side of the track it came in on, slows over
+## the top as a real ball does, and rolls out straight. A firmer putt still comes out faster
+## (out_min..out_max m/s), a slanted one still comes out slanted (a little).
+func loop(x: float, z: float, y: float, r: float, shift: float, out_min := 4.0, out_max := 5.4, tw := 0.9) -> void:
 	var steps := 72
 	var rail_h := 0.24
 	var cy := y + r
@@ -641,7 +718,10 @@ func loop(x: float, z: float, y: float, r: float, shift: float, tw := 0.9) -> vo
 		_quad(st, A[0], B[0], B[2], A[2], Vector3.RIGHT, wall_col)
 		_quad(st, A[1], A[3], B[3], B[1], Vector3.LEFT, wall_col)
 	var mesh := st.commit()
-	booster(x - 0.5, x + 0.5, z + 1.0, z, y, atan2(shift / (TAU * r), -1.0), 7.8)
+	#booster(x - 0.5, x + 0.5, z + 1.0, z, y, atan2(shift / (TAU * r), -1.0), 7.8)
+	var pad := Rect2(x - 0.5, z, 1.0, 1.0)
+	_boost_art(pad, y, PI)
+	loops.append({"pad": pad, "x": x, "z": z, "y": y, "r": r, "shift": shift, "half": tw * 0.5, "out_min": out_min, "out_max": out_max})
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
@@ -709,6 +789,11 @@ func set_cup(x: float, z: float, y: float) -> void:
 	beacon.position = cup + Vector3(0, 2.5, 0)
 	course.add_child(beacon)
 
+## A point a sensible putt passes on the way to the cup, in order (a corner, a bridge end). Only
+## the putt simulator reads them (tools/sim_mini_golf_3d.gd): it plays every hole to prove it can be finished.
+func way(x: float, z: float, y: float) -> void:
+	way_pts.append(Vector3(x, y, z))
+
 func set_tee(x: float, z: float, y: float, yaw: float) -> void:
 	tee = Vector3(x, y, z)
 	tee_yaw = yaw
@@ -717,9 +802,27 @@ func set_tee(x: float, z: float, y: float, yaw: float) -> void:
 		_mesh(_sphere(0.03, true), _toon(Color("#ff4f6d") if sx < 0 else Color("#4fc3f7"), false), tee + Vector3(sx * 0.4, 0.0, 0.0))
 
 # =====================================================================
-# The nine holes (names and pars in mini_golf_3d_engine.gd)
+# The holes (names and pars in mini_golf_3d_engine.gd COURSES)
 # =====================================================================
+## A lane that runs into a loop and the lane that leaves it stop their shared-side walls 0.6 m
+## short of the loop: the track corkscrews across that wall line, and the wall end poked up
+## through it (the ball clipped it; 2026-12-23).
+func _loop_walls(x: float, z: float, shift: float, z_from: float, z_to: float) -> void:
+	var sd := signf(shift)
+	var hy := WH * 0.5
+	var a := x + sd * (0.5 + WT * 0.5)                  # the entry lane's wall on the corkscrew side
+	if z_from > z + 0.6:
+		_wall(Vector3(a, hy, (z_from + z + 0.6) * 0.5), Vector3(WT, WH, z_from - z - 0.6))
+	var b := x + shift - sd * (0.5 + WT * 0.5)          # the exit lane's wall on the side it came from
+	if z_to < z - 0.6:
+		_wall(Vector3(b, hy, (z - 0.6 + z_to) * 0.5), Vector3(WT, WH, z - 0.6 - z_to))
+
 func _build_hole(i: int) -> void:
+	match course_i:
+		_: _course_candy(i)
+
+## Course 1, Candy Clouds: 18 holes.
+func _course_candy(i: int) -> void:
 	match i:
 		0: # Up the Hill: a ramp onto a raised green, mushroom guard
 			set_tee(0, -2.0, 0, PI)
@@ -746,6 +849,7 @@ func _build_hole(i: int) -> void:
 			floor_rect(-1.5, 1.5, 0.5, -7, 0, "swe")
 			floor_rect(-1.5, 1.5, -7, -10, 0, "nw")
 			floor_rect(1.5, 13.5, -7, -10, 0, "nse")
+			way(0, -8.5, 0)
 			bumper(4.8, -9.1, 0)
 			bumper(7.6, -7.9, 0)
 			bumper(10.4, -9.1, 0)
@@ -785,15 +889,23 @@ func _build_hole(i: int) -> void:
 				var a := PI * 0.5 + 0.55 + k * (TAU - 1.1) / 6.0
 				bumper(cos(a) * 0.95, -18.5 + sin(a) * 0.95, 1.5, 0.2)
 			set_cup(0, -18.5, 1.5)
+			way(0, -10.5, 0.8)
 			lolly_tree(-2.8, -7, 0, Color("#ff7a5c"))
 			lolly_tree(2.8, -19, 1.5, Color("#ff9ad5"))
 		6: # Loop the Loop: down the chute, round the loop, out the side
 			set_tee(-0.3, -2.0, 0, PI)
-			floor_rect(-0.8, 0.2, 0.5, -9, 0, "swe")
+			#floor_rect(-0.8, 0.2, 0.5, -9, 0, "swe")
+			#loop(-0.3, -9, 0, 0.55, 1.2)
+			#floor_rect(0.4, 1.4, -9, -16, 0, "nwe")
+			floor_rect(-0.8, 0.2, 0.5, -9, 0, "sw")
 			loop(-0.3, -9, 0, 0.55, 1.2)
-			floor_rect(0.4, 1.4, -9, -16, 0, "nwe")
+			floor_rect(0.4, 1.4, -9, -16, 0, "ne")
+			_loop_walls(-0.3, -9, 1.2, 0.5, -16)
 			sand(0.4, 1.4, -12.5, -13.5, 0)
-			set_cup(0.9, -15.2, 0)
+			#set_cup(0.9, -15.2, 0)
+			# a touch off the line the loop rolls the ball out on (the loop works now: a straight firm
+			# putt from the tee would drop in every time)
+			set_cup(1.1, -15.2, 0)
 			lolly_tree(-1.8, -4, 0, Color("#4fc3f7"))
 			lolly_tree(2.4, -14, 0, Color("#ff6fa8"))
 			for k in 4: flower(-1.4, -1 - k * 2, 0, CANDY[k + 2])
@@ -812,9 +924,16 @@ func _build_hole(i: int) -> void:
 			lolly_tree(3, -13, 0, Color("#9b7bff"))
 		8: # Grand Finale: loop, climb, then an island green in a lily pond
 			set_tee(-0.3, -2.0, 0, PI)
-			floor_rect(-0.8, 0.2, 0.5, -8, 0, "swe")
-			loop(-0.3, -8, 0, 0.55, 1.2)
-			floor_rect(0.4, 1.4, -8, -10, 0, "we")
+			#floor_rect(-0.8, 0.2, 0.5, -8, 0, "swe")
+			#loop(-0.3, -8, 0, 0.55, 1.2)
+			#floor_rect(0.4, 1.4, -8, -10, 0, "we")
+			floor_rect(-0.8, 0.2, 0.5, -8, 0, "sw")
+			loop(-0.3, -8, 0, 0.55, 1.2, 5.0, 5.6)   # out fast enough for the climb that follows, not so fast it flies the island
+			floor_rect(0.4, 1.4, -8, -10, 0, "e")
+			_loop_walls(-0.3, -8, 1.2, 0.5, -10)
+			way(0.9, -14, 0.7)
+			way(0.9, -16.3, 0.7)    # over the plank
+			way(1.66, -17.7, 0.7)   # round the end of the spinning bar (its pivot is on the straight line)
 			ramp(0.4, 1.4, -10, -13, 0, 0.7)
 			floor_rect(-1.1, 2.9, -13, -21, 0.7, "nwe")
 			pond(-1.1, 0.6, -15, -16, 0.7)
@@ -823,10 +942,153 @@ func _build_hole(i: int) -> void:
 			pond(-1.1, -0.1, -16, -19.5, 0.7)
 			pond(1.9, 2.9, -16, -19.5, 0.7)
 			sand(-0.1, 1.9, -19.5, -20.5, 0.7)
-			spinner(0.9, -17.5, 0.7, 1.3, -1.1)
+			#spinner(0.9, -17.5, 0.7, 1.3, -1.1)
+			# 2026-12-23: a shorter bar. With the loop working the island is reached for real, and the
+			# putt simulator could not get past a 1.3 m bar on a 2 m island in 12 putts (27 cm clear
+			# either side, a pond beyond); 1.0 m leaves 42 cm.
+			spinner(0.9, -17.5, 0.7, 1.0, -1.1)
 			set_cup(0.9, -18.6, 0.7)
 			lolly_tree(-1.6, -5, 0, Color("#c06cff"))
 			lolly_tree(3.6, -18, 0.7, Color("#ffb347"))
+		# ---- the back nine (2026-12-23, owner: "make 9 more holes")
+		9: # Pinball Alley: a wide lane packed with mushroom bumpers
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-2.25, 2.25, 0.5, -16, 0, "nswe")
+			for bx in [-1.3, 0.0, 1.3]:
+				bumper(bx, -5.5, 0)
+				bumper(bx, -10.5, 0)
+			for bx in [-1.95, -0.65, 0.65, 1.95]:
+				bumper(bx, -8.0, 0, 0.24)
+			bumper(-0.7, -12.8, 0, 0.22)
+			bumper(0.7, -12.8, 0, 0.22)
+			set_cup(0, -14.4, 0)
+			way(0.65, -5.5, 0)
+			way(0.0, -8.0, 0)
+			way(0.65, -10.5, 0)
+			lolly_tree(-3.4, -4, 0, Color("#4fc3f7"))
+			lolly_tree(3.4, -11, 0, Color("#ff6fa8"))
+		10: # Zigzag: up, across, and up again; a spinner guards the last lane
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -6, 0, "swe")
+			floor_rect(-1.5, 1.5, -6, -9, 0, "nw")
+			floor_rect(1.5, 6, -6, -9, 0, "ns")
+			floor_rect(6, 9, -6, -9, 0, "se")
+			floor_rect(6, 9, -9, -17, 0, "nwe")
+			sand(3, 4.5, -6, -7.3, 0)
+			sand(6, 7.2, -6, -7.2, 0)
+			spinner(7.5, -12.5, 0, 2.2, -1.4)
+			set_cup(7.5, -15.6, 0)
+			way(0, -7.6, 0)
+			way(7.5, -7.6, 0)
+			lolly_tree(-2.7, -8, 0, Color("#9b7bff"))
+			lolly_tree(4, -10.4, 0, Color("#ffb347"))
+			lolly_tree(10.2, -8, 0, Color("#ff7a5c"))
+		11: # Leap of Faith: a boost pad, a ramp, and nothing under the ball for a while
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.0, 1.0, 0.5, -5.5, 0, "swe")
+			booster(-0.6, 0.6, -3.6, -4.8, 0, PI, 7.6)
+			ramp(-1.0, 1.0, -5.5, -7.5, 0, 0.6)
+			floor_rect(-2, 2, -10, -18, 0, "nwe")
+			sand(-2, 2, -12.2, -14.2, 0)
+			bumper(-1.1, -16.4, 0, 0.24)
+			set_cup(0.5, -16.6, 0)
+			lolly_tree(-2.2, -4, 0, Color("#ff6fa8"))
+			lolly_tree(3.2, -13, 0, Color("#4fc3f7"))
+			for k in 3: flower(1.6, -1 - k * 1.5, 0, CANDY[k])
+		12: # Twin Mills: two windmills in a row, turning together
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -22, 0, "nswe")
+			windmill(0, -7, 0)
+			windmill(0, -14, 0)
+			bumper(-0.9, -18.4, 0, 0.24)
+			bumper(0.9, -18.4, 0, 0.24)
+			set_cup(0, -20.4, 0)
+			for k in 5:
+				flower(-2.2, -2 - k * 4.2, 0, CANDY[(k + 3) % 6])
+				flower(2.2, -4 - k * 4.2, 0, CANDY[k])
+		13: # Tightrope: a narrow plank with no walls between two islands
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -5, 0, "swe")
+			# the plank is off to the right of the tee and 0.6 m wide: line the ball up at its mouth
+			# first, then send it straight across (in line with the tee and 0.84 wide, no putt ever fell)
+			floor_rect(0.35, 0.95, -5, -12, 0, "")
+			_wall(Vector3((-1.5 - WT + 0.35) * 0.5, WH * 0.5, -5 - WT * 0.5), Vector3(0.35 + 1.5 + WT, WH, WT))   # a putt hit too hard stays on the island
+			_wall(Vector3((0.95 + 1.5 + WT) * 0.5, WH * 0.5, -5 - WT * 0.5), Vector3(1.5 + WT - 0.95, WH, WT))
+			floor_rect(-2, 2, -12, -17.5, 0, "nwe")
+			bumper(-0.4, -14.4, 0, 0.24)
+			sand(0.2, 2, -16.4, -17.5, 0)
+			set_cup(-1.0, -15.6, 0)
+			way(0.65, -4.3, 0)
+			way(0.65, -12.7, 0)
+			lolly_tree(-2.7, -3, 0, Color("#ffb347"))
+			lolly_tree(3.1, -15, 0, Color("#c06cff"))
+		14: # Spin Cycle: three bars turning against each other
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -19, 0, "nswe")
+			spinner(0, -6, 0, 2.4, 1.4)
+			spinner(0, -10.5, 0, 2.4, -1.8)
+			spinner(0, -15, 0, 2.0, 2.2)
+			sand(-1.5, -0.7, -7.5, -9, 0)
+			sand(0.7, 1.5, -12, -13.5, 0)
+			set_cup(-0.7, -17.6, 0)
+			for k in 4:
+				flower(-2.2, -3 - k * 4.5, 0, CANDY[k + 1])
+				flower(2.2, -5 - k * 4.5, 0, CANDY[(k + 4) % 6])
+		15: # Cascade: down two slopes, a pond waiting on each landing
+			set_tee(0, -2.0, 2.0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -4, 2.0, "swe")
+			ramp(-1.5, 1.5, -4, -7, 2.0, 1.1)
+			floor_rect(-1.5, 1.5, -7, -10.5, 1.1, "we")
+			pond(-1.5, -0.3, -8, -9.6, 1.1)
+			ramp(-1.5, 1.5, -10.5, -13.5, 1.1, 0.3)
+			floor_rect(-1.5, 1.5, -13.5, -20, 0.3, "nwe")
+			pond(0.2, 1.5, -14.6, -16.2, 0.3)
+			sand(-1.5, 1.5, -19, -20, 0.3)
+			bumper(0.8, -18.2, 0.3, 0.22)
+			set_cup(-0.6, -18.0, 0.3)
+			lolly_tree(2.8, -3, 2.0, Color("#ff9ad5"))
+			lolly_tree(-2.8, -16, 0.3, Color("#4fc3f7"))
+		16: # Double Trouble: two loops, one after the other
+			set_tee(-0.3, -2.0, 0, PI)
+			floor_rect(-0.8, 0.2, 0.5, -7, 0, "sw")
+			loop(-0.3, -7, 0, 0.55, 1.2, 4.6, 5.6)
+			floor_rect(0.4, 1.4, -7, -13, 0, "")
+			_loop_walls(-0.3, -7, 1.2, 0.5, -13)
+			_wall(Vector3(1.4 + WT * 0.5, WH * 0.5, -9.7), Vector3(WT, WH, 5.4))   # its east side, short of loop two
+			loop(0.9, -13, 0, 0.55, 1.2)
+			floor_rect(1.6, 2.6, -13, -20, 0, "ne")
+			_wall(Vector3(1.6 - WT * 0.5, WH * 0.5, -16.8), Vector3(WT, WH, 6.4))
+			sand(1.6, 2.6, -15.6, -16.4, 0)
+			bumper(1.9, -17.5, 0, 0.18)   # clips a ball on the line the second loop rolls it out on: aim a touch right
+			set_cup(2.25, -18.9, 0)
+			way(0.9, -11.5, 0)
+			lolly_tree(-1.8, -4, 0, Color("#ffb347"))
+			lolly_tree(3.6, -15, 0, Color("#9b7bff"))
+			for k in 4: flower(-1.4, -1 - k * 1.6, 0, CANDY[k])
+		17: # Grand Finale: through the windmill, round the loop, up the ramp, past the guard to an island green
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -9, 0, "swe")
+			windmill(0, -5.5, 0)
+			for sx in [-1.0, 1.0]:  # the wide lane closes down to the chute
+				_wall(Vector3(sx * (1.0 + WT * 0.5), WH * 0.5, -9 - WT * 0.5), Vector3(1.0 + WT, WH, WT))
+			floor_rect(-0.5, 0.5, -9, -12, 0, "w")
+			loop(0, -12, 0, 0.55, 1.2, 5.2, 6.4)
+			floor_rect(0.7, 1.7, -12, -14, 0, "e")
+			_loop_walls(0, -12, 1.2, -9, -14)
+			ramp(0.7, 1.7, -14, -17, 0, 0.8)
+			floor_rect(-0.8, 3.2, -17, -24.5, 0.8, "nwe")
+			slider(1.2, -19.2, 0.8, 1.0, 1.3, 1.5, 0.0, Color("#ff7a5c"))
+			pond(-0.8, 0.3, -20.4, -22.6, 0.8)
+			pond(2.1, 3.2, -20.4, -22.6, 0.8)
+			sand(0.3, 2.1, -23.5, -24.5, 0.8)
+			bumper(0.3, -23.0, 0.8, 0.2)
+			bumper(2.1, -23.0, 0.8, 0.2)
+			set_cup(1.2, -22.4, 0.8)
+			way(0, -9.5, 0)
+			way(1.2, -17.8, 0.8)
+			lolly_tree(-2.7, -3, 0, Color("#c06cff"))
+			lolly_tree(4.2, -21, 0.8, Color("#ffb347"))
+			lolly_tree(-1.9, -19, 0.8, Color("#ff6fa8"))
 
 ## Scenery around the course (owner 2026-12-09: sprites, decorations, balloons;
 ## 2026-12-12: more detail: floating grass islands, proper balloons with
@@ -1300,8 +1562,11 @@ func _rainbow(at: Vector3) -> void:
 		mi.rotation.x = PI / 2.0
 		course.add_child(mi)
 
-func load_hole(i: int) -> void:
+func load_hole(i: int, course_id := 0) -> void:
 	hole_i = i
+	if course_id != course_i:
+		course_i = course_id
+		set_skin("voodoo" if night else "classic")
 	if course:
 		course.queue_free()
 	course = Node3D.new()
@@ -1310,10 +1575,13 @@ func load_hole(i: int) -> void:
 	occluders.clear()
 	occ_boxes.clear()
 	floors.clear()
+	way_pts.clear()
 	faded.clear()
 	sands.clear()
 	ponds.clear()
 	boosts.clear()
+	loops.clear()
+	ride = {}
 	water_mats.clear()
 	min_y = 0.0
 	bx0 = 1e9
@@ -1322,9 +1590,10 @@ func load_hole(i: int) -> void:
 	bz1 = -1e9
 	wall_col = CANDY[i % CANDY.size()]
 	_build_hole(i)
-	_decorate(i)
-	_cloud_sea(Vector3(tee.x, 0, tee.z - 8))
-	_place_sky(Vector3(tee.x, 0, tee.z - 8))
+	if not bare:
+		_decorate(i)
+		_cloud_sea(Vector3(tee.x, 0, tee.z - 8))
+		_place_sky(Vector3(tee.x, 0, tee.z - 8))
 	sunk = false
 	strokes = 0
 	before_putt = {}
@@ -1470,6 +1739,7 @@ func _build_ball() -> void:
 func _reset_ball(p: Vector3) -> void:
 	if sink_tw and sink_tw.is_valid():
 		sink_tw.kill()
+	ride = {}
 	ball.freeze = true
 	ball.global_position = p + Vector3(0, BALL_R + 0.01, 0)
 	ball.linear_velocity = Vector3.ZERO
@@ -1493,7 +1763,63 @@ func _on_ball_hit(body: Node) -> void:
 	bump.emit(kind, clampf(v / 6.0, 0.15, 1.0))
 
 func at_rest() -> bool:
-	return still_time > 0.25 and not sunk
+	return still_time > 0.25 and not sunk and ride.is_empty()
+
+## The loop's pad picked the ball up: remember how fast and how slanted it came, and on which
+## side of the track.
+func _ride_start(lp: Dictionary) -> void:
+	var v := ball.linear_velocity
+	var lim: float = float(lp.half) - BALL_R - 0.09
+	var u := clampf(Vector2(v.x, v.z).length() / 8.0, 0.0, 1.0)
+	ride = {
+		"lp": lp, "th": -1.0,
+		"off": clampf(ball.global_position.x - float(lp.x), -lim, lim),
+		"lean": clampf(atan2(v.x, -v.z), -0.1, 0.1) if v.z < -0.3 else 0.0,
+		"v": clampf(-v.z, 1.5, RIDE_V0), "v0": lerpf(5.8, RIDE_V0, u),
+		"out": lerpf(float(lp.out_min), float(lp.out_max), u),
+		"pos": ball.global_position,   # the ride keeps its own place: a frozen body's is not ours to read back
+	}
+	still_time = 0.0
+	ball.freeze = true
+	changed.emit()
+
+## Carries the ball: first along the pad to the loop's mouth (speeding up, easing onto its line),
+## then round the corkscrew, then lets it go rolling north. Speed over the loop follows the height
+## (v2 = v02 - 2 g h) and eases down to the roll-out speed on the way back down.
+func _ride(delta: float) -> void:
+	var lp: Dictionary = ride.lp
+	var r: float = lp.r
+	var off: float = ride.off
+	var p: Vector3 = ride.pos
+	if float(ride.th) < 0.0:
+		ride.v = move_toward(float(ride.v), float(ride.v0), BOOST_ACCEL * delta)
+		p.z -= float(ride.v) * delta
+		p.x = lerpf(p.x, float(lp.x) + off, minf(1.0, 10.0 * delta))
+		p.y = float(lp.y) + BALL_R
+		if p.z <= float(lp.z):
+			ride.th = 0.0   # (the loop itself runs at v0: a ball that touched only the pad's last inch still makes it round)
+		ride.pos = p
+		ball.global_position = p
+		return
+	var th: float = ride.th
+	var v0: float = ride.v0
+	var v := sqrt(maxf(v0 * v0 - 2.0 * 9.8 * r * (1.0 - cos(th)), 4.0))
+	v = lerpf(v, v * float(ride.out) / v0, smoothstep(PI, TAU, th))
+	th += v / (r - BALL_R) * delta
+	if th >= TAU:
+		var out: float = ride.out
+		var lean: float = ride.lean
+		ride = {}
+		ball.global_position = Vector3(float(lp.x) + float(lp.shift) + off, float(lp.y) + BALL_R + 0.004, float(lp.z) - 0.03)
+		ball.freeze = false
+		var dir := Vector3(sin(lean), 0, -cos(lean))
+		ball.linear_velocity = dir * out
+		ball.angular_velocity = Vector3.UP.cross(dir) * out / BALL_R
+		still_time = 0.0
+		return
+	ride.th = th
+	var n := Vector3(0, cos(th), sin(th))
+	ball.global_position = Vector3(float(lp.x) + float(lp.shift) * th / TAU + off, float(lp.y) + r - r * cos(th), float(lp.z) - r * sin(th)) + n * BALL_R
 
 func _physics_process(delta: float) -> void:
 	time += delta
@@ -1521,7 +1847,12 @@ func _physics_process(delta: float) -> void:
 	sky_rays.rotation.z += delta * 0.12
 	for wm in water_mats:
 		(wm as StandardMaterial3D).uv1_offset = Vector3(time * 0.05, 0, time * 0.03)
+	if is_instance_valid(sea_mesh) and sea_mesh.material_override:
+		(sea_mesh.material_override as StandardMaterial3D).uv1_offset = Vector3(time * 0.012, time * 0.02, 0)
 	if sunk:
+		return
+	if not ride.is_empty():
+		_ride(delta)
 		return
 	var was_rest := at_rest()
 	var v := ball.linear_velocity.length()
@@ -1545,9 +1876,22 @@ func _physics_process(delta: float) -> void:
 	for bo in boosts:
 		if (bo[0] as Rect2).has_point(bxz) and absf(bp.y - BALL_R - bo[1]) < 0.06:
 			var dir: Vector3 = bo[2]
-			if ball.linear_velocity.dot(dir) < bo[3]:
-				ball.linear_velocity = dir * bo[3]
-				ball.angular_velocity = Vector3.UP.cross(dir) * bo[3] / BALL_R
+			#if ball.linear_velocity.dot(dir) < bo[3]:
+			#	ball.linear_velocity = dir * bo[3]
+			#	ball.angular_velocity = Vector3.UP.cross(dir) * bo[3] / BALL_R
+			# a firm push instead of a jump to full speed in one tick (2026-12-23); sideways drift fades
+			var lv := ball.linear_velocity
+			var fwd_v := lv.dot(dir)
+			if fwd_v < bo[3]:
+				var side := lv - dir * fwd_v
+				side.y = 0.0
+				lv += dir * minf(bo[3] - fwd_v, BOOST_ACCEL * delta) - side * minf(1.0, 8.0 * delta)
+				ball.linear_velocity = lv
+				ball.angular_velocity = Vector3.UP.cross(dir) * lv.dot(dir) / BALL_R
+	for lp in loops:
+		if (lp.pad as Rect2).has_point(bxz) and absf(bp.y - BALL_R - lp.y) < 0.06 and ball.linear_velocity.z < 0.5:
+			_ride_start(lp)
+			return
 	for pd in ponds:
 		if (pd[0] as Rect2).has_point(bxz) and absf(bp.y - BALL_R - pd[1]) < 0.08:
 			_splash(bp, "Splash! Into the pond. +1")
@@ -1557,7 +1901,8 @@ func _physics_process(delta: float) -> void:
 		_sink()
 		return
 	if bp.y < min_y - 1.5:
-		_splash(Vector3.INF, "Splash into the clouds! +1")
+		#_splash(Vector3.INF, "Splash into the clouds! +1")
+		_splash(Vector3.INF, "Splash into the sea! +1")
 
 func _splash(at: Vector3, txt: String) -> void:
 	if at != Vector3.INF:
@@ -1629,7 +1974,7 @@ func _process(delta: float) -> void:
 		aim_head.position = Vector3(0, 0.002, BALL_R + 0.12 + l)
 	var speed := ball.linear_velocity.length()
 	trail.global_position = ball.global_position
-	trail.emitting = speed > 1.2 and not sunk
+	trail.emitting = (speed > 1.2 or not ride.is_empty()) and not sunk
 	if is_instance_valid(beacon):
 		var dist := Vector2(ball.global_position.x - cup.x, ball.global_position.z - cup.z).length()
 		beacon.visible = dist > 1.2 and not sunk

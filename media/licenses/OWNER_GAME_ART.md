@@ -135,3 +135,11 @@ not apply). Generic pool hall and tables, no brand on them.
 - Maps `games/death/maps/*.png` (Bone Hill, Twin Crypts; M2: Lantern Cliffs,
   Ossuary Steps, Drowned Chapel, Bell Tower): drawn from code by
   `tools/death_maps.py` (shapes + seeded noise), no outside art; own work.
+
+## Mini Golf 3D (2026-12-23)
+- `mini_golf_3d_landing_src.png` (1536x1024): a putter and a golf ball on a garden course (red
+  bridge, pagoda, waterfall, a flag in the cup), "Minigolf 3D" painted across the top. The owner's
+  picture `D:/Dev/Minigame Art/minigolf3d.png` (2026-12-07), the one the hub tile and preview were
+  cut from. Shipped whole as the Landing picture `games/mini_golf_3d/landing_bg.jpg` (JPEG q84,
+  not cropped), on the owner's request of 2026-12-23 ("put my artwork back as the landing screen").
+- Owner's AI art (Gemini or ChatGPT).
