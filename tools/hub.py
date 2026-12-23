@@ -1062,7 +1062,7 @@ def cmd_contact_sheet(args) -> None:
             size = "405x720" if orient == "portrait" else "720x405"
             ensure_cache()
             with GodotLock():
-                proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
+                proc = subprocess.run([godot(), "--path", str(ROOT), "--audio-driver", "Dummy", "--resolution", size, "--position", "40,40",
                                        "--script", "res://tools/contact_sheet.gd", "--", scene, str(shots_dir), orient,
                                        ",".join(only)],
                                       capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -1638,7 +1638,7 @@ def cmd_boxes(args) -> None:
                 out_dir = review / "boxes" / size
                 ensure_cache()
                 with GodotLock():
-                    proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
+                    proc = subprocess.run([godot(), "--path", str(ROOT), "--audio-driver", "Dummy", "--resolution", size, "--position", "40,40",
                                            "--rendering-method", "forward_plus",
                                            "--script", "res://tools/shot.gd", "--", scene, str(out_dir), *steps],
                                           capture_output=True, text=True, encoding="utf-8", errors="replace",

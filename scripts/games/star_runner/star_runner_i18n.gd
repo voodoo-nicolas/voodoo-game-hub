@@ -4,6 +4,7 @@ extends RefCounted
 
 const STRINGS := {
 	"es": {
+		"\"3D worlds\" in ⚙ Options switches to the Classic flat look and back; the game itself is the same.": "\"Mundos 3D\" en ⚙ Opciones cambia al aspecto plano clásico y viceversa; el juego es el mismo.",
 		"%d of %d unlocked": "%d de %d desbloqueados",
 		"%d ways to play": "%d formas de jugar",
 		"3D worlds": "Mundos 3D",
@@ -47,6 +48,7 @@ const STRINGS := {
 		"Fills your shield right up.": "Llena tu escudo al máximo.",
 		"Fly as far as you can through the stages and score as much as you can on the way.": "Vuela lo más lejos que puedas por las etapas y suma todos los puntos que puedas en el camino.",
 		"Fly through rings when your shield is low — they're the only way to heal it.": "Pasa por los anillos cuando tengas poco escudo: son la única forma de recuperarlo.",
+		"Full throttle over alien worlds. Grab power-ups, shoot everything, beat the bosses.": "A toda velocidad sobre mundos alienígenas. Atrapa potenciadores, dispara a todo y vence a los jefes.",
 		"Game over!": "¡Fin del juego!",
 		"Games played": "Partidas jugadas",
 		"Getting hit drains your shield. When it's empty you lose a ship — you have 3.": "Cada impacto gasta tu escudo. Cuando se vacía pierdes una nave: tienes 3.",
@@ -114,7 +116,6 @@ const STRINGS := {
 		"Rapid fire!": "¡Fuego rápido!",
 		"Red Dunes": "Dunas Rojas",
 		"Reloaded: alien worlds": "Recargado: mundos alienígenas",
-		"Reloaded: full throttle through a neon megacity. Grab power-ups, shoot everything, beat the bosses.": "Recargado: a toda velocidad por una megaciudad de neón. Atrapa potenciadores, dispara a todo y vence a los jefes.",
 		"Resume": "Continuar",
 		"Retro look": "Estilo retro",
 		"Ring chain!": "¡Cadena de anillos!",
@@ -199,7 +200,6 @@ const STRINGS := {
 		"🔄 Rotate Screen": "🔄 Girar pantalla",
 		"🔊 Sound": "🔊 Sonido",
 		"🔔 Game invites": "🔔 Invitaciones a jugar",
-		"🕹 Retro look (under More on the Landing) switches to the Classic flat look and back; the game itself is the same.": "🕹 Estilo retro (en Más, en el inicio) cambia al estilo plano clásico y de vuelta; el juego es el mismo.",
 		"😈 Hard": "😈 Difícil",
 		"😐 Normal": "😐 Normal",
 		"🙂 Easy": "🙂 Fácil",

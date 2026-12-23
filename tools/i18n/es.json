@@ -18015,5 +18015,11 @@
  "Linked arrows (teal) come in twos with the same badge on the tail. Tap either one: both leave together, so both need a clear way out.": "Las flechas enlazadas (verde azulado) van de a dos, con la misma marca en la cola. Toca cualquiera: salen las dos juntas, así que las dos necesitan el camino libre.",
  "Ram arrows (thick pink) knock the first arrow in their way off the shape and go on. Two arrows in the way stop them.": "Las flechas ariete (rosa, gruesas) sacan de la figura a la primera flecha que tienen delante y siguen. Dos flechas en el camino las frenan.",
  "The shapes change from level to level: towers, rings, gates, bridges, shapes with gaps and tunnels right through. The grid gets finer as you go.": "Las figuras cambian de nivel en nivel: torres, anillos, portones, puentes, figuras con huecos y túneles que las atraviesan. La cuadrícula se hace más fina a medida que avanzas.",
- "Ghosts and rams are often free: look for the violet and the pink first.": "Los fantasmas y los arietes suelen estar libres: busca primero el violeta y el rosa."
+ "Ghosts and rams are often free: look for the violet and the pink first.": "Los fantasmas y los arietes suelen estar libres: busca primero el violeta y el rosa.",
+ "Full throttle over alien worlds. Grab power-ups, shoot everything, beat the bosses.": "A toda velocidad sobre mundos alienígenas. Atrapa potenciadores, dispara a todo y vence a los jefes.",
+ "head%d": null,
+ "rock_core%d%s": null,
+ "spire_tip%d%s": null,
+ "\"3D worlds\" in ⚙ Options switches to the Classic flat look and back; the game itself is the same.": "\"Mundos 3D\" en ⚙ Opciones cambia al aspecto plano clásico y viceversa; el juego es el mismo.",
+ "bridge_rune%d%s": null
 }
