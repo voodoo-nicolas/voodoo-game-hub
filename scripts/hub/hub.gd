@@ -1376,7 +1376,8 @@ func _launch(game: Dictionary, show_intro: bool = true) -> void:
 		Social.set_game(str(game.id))
 	# 2026-12-21: the clip starts on the tap and the scene loads behind it. A game with its own
 	# opening film replaces the clip as it opens, so it keeps the way below (never two films).
-	if error == "" and show_intro and not ResourceLoader.exists("res://games/%s/intro.ogv" % game.id):
+	if error == "" and show_intro and not OS.has_feature("web") \
+			and not ResourceLoader.exists("res://games/%s/intro.ogv" % game.id):
 		var clip := IntroVideo.play(get_tree(), true)
 		# Its own thread, not load_threaded_request: that one queues the game behind the hub's own
 		# pictures, on the few low-priority workers (one on a 2-core PC: Air Hockey 7 s, not 3).
