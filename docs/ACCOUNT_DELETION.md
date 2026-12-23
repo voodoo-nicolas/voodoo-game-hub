@@ -45,6 +45,7 @@ For the caller's user id, in this order. Missing tables are skipped.
 | `store_entitlements` | `user_id` | subscriptions, grants, purchase tokens, order ids |
 | `user_purchases`, `purchase_history` | `user_id` | legacy store tables (if they still exist) |
 | `founders` | `email` | founder (lifetime) list entry, if any |
+| `store_comp` | `email` | the owner's comp list entry (free full access), if any (since 2026-12-23) |
 | `user_consents` | `user_id` | which Terms/Privacy versions were accepted |
 | `client_reports` | `user_id` | bug/feedback reports sent from the app |
 | `player_cards` | `user_id` | public player card (gamer tag, avatar, presence) |
@@ -80,3 +81,9 @@ by Supabase to every function; it is never in the APK. The old
 ## Adding a table
 Any new table holding player data goes into `USER_ROWS` and into this file in
 the same commit (STANDARDS.md, "User data and account deletion").
+
+## Guests (IQ Test's free test)
+A player with no account takes the free IQ test as a nameless guest (a Supabase anonymous sign-in made by the game,
+since 2026-12-23). A guest has no email and no name: only a `profiles` row with the nick "Guest" and the `sessions` /
+`responses` of the tests taken. There is nothing to sign in to, so there is no delete button for it; the rows can be
+removed by the owner with `supabase/checks/iq_guest_cleanup.sql` (guests not seen for 90 days, with their tests).
