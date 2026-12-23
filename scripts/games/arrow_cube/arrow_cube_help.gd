@@ -15,11 +15,14 @@ const HOW := [
 	"Forks (orange) have several heads. Every head needs a clear way out, then the whole fork flies.",
 	"Ghost arrows (see-through violet) glide straight through other arrows: only the shape's edges matter to them.",
 	"Locked arrows (gold, with a number) stay put until that many other arrows have left the shape. The number counts down.",
+	"Linked arrows (teal) come in twos with the same badge on the tail. Tap either one: both leave together, so both need a clear way out.",
+	"Ram arrows (thick pink) knock the first arrow in their way off the shape and go on. Two arrows in the way stop them.",
 	"An arrow that bumps turns red until your next move.",
 	"↶ Undo takes back a move (not a heart). It matters with stops: a parked arrow can block others.",
 	"Helps: 👁 Safe lights up every arrow that can leave now. ✂ Remove takes away any arrow you pick.",
 	"Stars: 3 with no bump and no help, 2 with one, 1 otherwise. No timer: take your time.",
-	"The shapes grow and change as you go: towers, rings, gates, shapes with gaps and tunnels right through. The levels never run out.",
+	# "The shapes grow and change as you go: towers, rings, gates, shapes with gaps and tunnels right through. The levels never run out.",
+	"The shapes change from level to level: towers, rings, gates, bridges, shapes with gaps and tunnels right through. The grid gets finer as you go.",
 ]
 const TIPS := [
 	"Turn the shape all the way round before you tap: the free arrow is often on the back.",
@@ -27,6 +30,7 @@ const TIPS := [
 	"Every level can be solved. An arrow that leaves never spoils it, so take any free one.",
 	"Watch the blue edges: a line can run round a corner and hit something on the next face.",
 	"Tunnels and gaps: an arrow on an inside wall may run into the far side. Turn the shape to look through the hole.",
+	"Ghosts and rams are often free: look for the violet and the pink first.",
 ]
 const STATS := ["Levels cleared", "Total stars", "3-star levels", "Highest level", "Arrows cleared", "Endless cleared", "Wins", "Losses"]
 ## STANDARDS §3b (1000 points per game): these counters get no tier badges.

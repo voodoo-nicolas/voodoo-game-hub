@@ -18009,5 +18009,11 @@
  "lantern:%d:%d": null,
  "red:%d:%d": null,
  "red:%d:%d:big": null,
- "Control": null
+ "Control": null,
+ "New: linked arrows (teal, same badge on the tail). Tap one and both leave together; both need a clear way out.": "Nuevo: flechas enlazadas (verde azulado, con la misma marca en la cola). Toca una y salen las dos juntas; las dos necesitan el camino libre.",
+ "New: ram arrows (thick pink). A ram knocks the first arrow in its way off the shape and goes on.": "Nuevo: flechas ariete (rosa, gruesas). Un ariete saca de la figura a la primera flecha que tiene delante y sigue.",
+ "Linked arrows (teal) come in twos with the same badge on the tail. Tap either one: both leave together, so both need a clear way out.": "Las flechas enlazadas (verde azulado) van de a dos, con la misma marca en la cola. Toca cualquiera: salen las dos juntas, así que las dos necesitan el camino libre.",
+ "Ram arrows (thick pink) knock the first arrow in their way off the shape and go on. Two arrows in the way stop them.": "Las flechas ariete (rosa, gruesas) sacan de la figura a la primera flecha que tienen delante y siguen. Dos flechas en el camino las frenan.",
+ "The shapes change from level to level: towers, rings, gates, bridges, shapes with gaps and tunnels right through. The grid gets finer as you go.": "Las figuras cambian de nivel en nivel: torres, anillos, portones, puentes, figuras con huecos y túneles que las atraviesan. La cuadrícula se hace más fina a medida que avanzas.",
+ "Ghosts and rams are often free: look for the violet and the pink first.": "Los fantasmas y los arietes suelen estar libres: busca primero el violeta y el rosa."
 }

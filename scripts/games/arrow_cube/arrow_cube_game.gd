@@ -39,9 +39,18 @@ const INTROS := {
 ## 2026-12-12: the newer arrows get their intro on the first level that has one (they are
 ## sprinkled in at random, so no fixed level number). [kind check, progress flag, text]
 const KIND_INTROS := [
+	# 2026-12-22: every piece is explained this way now (the fixed level numbers in INTROS above no
+	# longer match where the pieces start), and a level with several new pieces shows them one after another.
+	["wrap", "seen_wrap", "New: blue edges. An arrow bends over them and goes on along the next face."],
+	["two", "seen_two", "New: two-way lines. Tap near the end you want it to leave from."],
 	["ghost", "seen_ghost", "New: ghost arrows (see-through violet). They glide straight through other arrows; only the shape's edges count."],
+	["stop", "seen_stop", "New: red stops. An arrow slides onto the stop and waits there; the stop is used up."],
 	["lock", "seen_lock", "New: locked arrows (gold, with a number). They stay put until that many other arrows have left the shape."],
+	["pair", "seen_pair", "New: linked arrows (teal, same badge on the tail). Tap one and both leave together; both need a clear way out."],
+	["ram", "seen_ram", "New: ram arrows (thick pink). A ram knocks the first arrow in its way off the shape and goes on."],
+	["fork", "seen_fork", "New: forks. Every head needs a clear way out, then the whole fork flies."],
 ]
+var _intro_queue: Array = []   # intro lines still to show on this level
 
 var info = null
 var home
@@ -126,7 +135,10 @@ func _build_ui() -> void:
 	bar.add_theme_constant_override("separation", 10)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(bar)
-	var pause_btn := _button("⏸", _on_pause, false)
+	# var pause_btn := _button("⏸", _on_pause, false)
+	# 2026-12-22: "⏸" is an emoji glyph, the font drew it as a blue tile (a box). Two drawn bars instead.
+	var pause_btn := _button("", _on_pause, false)
+	pause_btn.draw.connect(_draw_pause.bind(pause_btn))
 	pause_btn.set_meta("bare", true)  # STANDARDS §19f: only Safe and Remove keep a box
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	bar.add_child(pause_btn)
@@ -161,6 +173,9 @@ func _build_ui() -> void:
 	row_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row_margin)
 	var actions := HBoxContainer.new()
+	action_margin = row_margin
+	resized.connect(_fit_actions)
+	_fit_actions()
 	actions.add_theme_constant_override("separation", 10)
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row_margin.add_child(actions)
@@ -191,6 +206,8 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(fail_dialog)
+	_bare_dialog(end_dialog)
+	_bare_dialog(fail_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -213,8 +230,10 @@ func _build_ui() -> void:
 		"accent": HomeKit.CYAN,
 		"subtitle": "Turn the shape. Find the arrow with a clear way out.",
 		"logo": _draw_home_logo,
-		"art": "res://games/arrow_cube/landing_bg.jpg",  # owner art (Gemini/ChatGPT), title painted in
-		"art_title": [0.01, 0.27],
+		# 2026-12-22: the Diamond style never drew cfg "art"; the game draws the owner's picture itself,
+		# whole, in the logo slot (_draw_landing_art), so no crop can reach its painted title.
+		# "art": "res://games/arrow_cube/landing_bg.jpg",  # owner art (Gemini/ChatGPT), title painted in
+		# "art_title": [0.01, 0.27],
 		"modes": [
 			# {"text": "▶ Levels", "sub": "500 levels · collect stars", "color": HomeKit.CYAN, "action": _start_levels},
 			# [CHANGED 2026-11-24, owner] never state the level count (STANDARDS §18)
@@ -241,6 +260,35 @@ func _build_ui() -> void:
 		add_child(info)
 	_set_skin(skin)
 
+## STANDARDS §19f: on a result card only the main action (the first button) keeps its box; Home and the
+## "See board" button the app adds a moment later are bare words.
+func _bare_dialog(dialog: Control) -> void:
+	var box: VBoxContainer = null  # UI.build_dialog: overlay > centre > panel > box
+	var n: Node = dialog
+	for _i in 3:
+		if n == null or n.get_child_count() == 0:
+			return
+		n = n.get_child(0)
+	box = n as VBoxContainer
+	if box == null:
+		return
+	_bare_dialog_buttons(box)
+	box.child_entered_tree.connect(_on_dialog_child.bind(box))
+
+func _on_dialog_child(_c: Node, box: VBoxContainer) -> void:
+	_bare_dialog_buttons.call_deferred(box)
+
+func _bare_dialog_buttons(box: VBoxContainer) -> void:
+	if not is_instance_valid(box):
+		return
+	var first := true
+	for c in box.get_children():
+		if c is Button:
+			if not first and not c.has_meta("ac_bare"):
+				c.set_meta("ac_bare", true)
+				HomeKit.bare_button(c, Color(0.8, 0.9, 1.0))
+			first = false
+
 func _button(text: String, action: Callable, wide: bool = true) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -255,6 +303,22 @@ func _button(text: String, action: Callable, wide: bool = true) -> Button:
 
 func _on_pause() -> void:
 	home.pause()
+
+var action_margin: MarginContainer
+
+## On a wide window Safe and Remove were two bars half the window wide: the row keeps to 760.
+func _fit_actions() -> void:
+	if action_margin == null:
+		return
+	var side := maxf(12.0, (size.x - 760.0) * 0.5)
+	action_margin.add_theme_constant_override("margin_left", int(side))
+	action_margin.add_theme_constant_override("margin_right", int(side))
+
+func _draw_pause(b: Button) -> void:
+	var ink := Color("1f2a3a") if skin == "classic" else Color.WHITE
+	var c := b.size * 0.5
+	for dx in [-9.0, 5.0]:
+		b.draw_rect(Rect2(c.x + dx - 2.0, c.y - 13.0, 7.0, 26.0), ink)
 
 func _go_home() -> void:
 	home.go_home()
@@ -331,8 +395,42 @@ func _btn_box(st: String) -> StyleBoxFlat:
 func _ink_soft() -> Color:
 	return Color("2c5d8f") if skin == "classic" else Color(0.95, 0.88, 0.6)
 
+const LANDING_ART := "res://games/arrow_cube/landing_bg.jpg"
+var _landing_tex: Texture2D = null
+
+## 2026-12-22 (STANDARDS §9.1): the owner's Landing picture was in the pack since 2026-11-29 but never
+## drawn (a menu style only shows cfg "art" as a dimmed, cropped backdrop when asked to). It now stands
+## where the code-drawn cube was: the whole picture, never cropped (its title is painted in), its
+## rim faded into the Landing's blue. The drawn cube below stays as the fallback.
+func _draw_landing_art(c: Control) -> bool:
+	if _landing_tex == null and ResourceLoader.exists(LANDING_ART):
+		_landing_tex = load(LANDING_ART)
+	if _landing_tex == null:
+		return false
+	var ts := _landing_tex.get_size()
+	var k := minf(c.size.x / ts.x, c.size.y / ts.y)
+	var r := Rect2((c.size - ts * k) * 0.5, ts * k)
+	var vs := get_viewport_rect().size
+	if vs.x > vs.y:  # wide window: a little smaller and up, clear of the Skull Mode badge in the corner
+		k *= 0.88
+		r = Rect2(Vector2((c.size.x - ts.x * k) * 0.5, r.position.y), ts * k)
+	c.draw_texture_rect(_landing_tex, r, false)
+	var bg := Color("0c173c")
+	var clear := Color(bg, 0.0)
+	var f := r.size.x * 0.06
+	var a := r.position - Vector2(1, 1)
+	var b := r.end + Vector2(1, 1)
+	for q in [[a, Vector2(b.x, a.y), Vector2(b.x, a.y + f), Vector2(a.x, a.y + f)],
+			[Vector2(a.x, b.y), b, Vector2(b.x, b.y - f), Vector2(a.x, b.y - f)],
+			[a, Vector2(a.x, b.y), Vector2(a.x + f, b.y), Vector2(a.x + f, a.y)],
+			[Vector2(b.x, a.y), b, Vector2(b.x - f, b.y), Vector2(b.x - f, a.y)]]:
+		c.draw_polygon(PackedVector2Array(q), PackedColorArray([bg, bg, clear, clear]))
+	return true
+
 ## An isometric cube with two arrows on it (one bends over the edge).
 func _draw_home_logo(c: Control) -> void:
+	if _draw_landing_art(c):
+		return
 	var s := minf(c.size.y * 0.36, 70.0)
 	var o := c.size / 2.0 + Vector2(0, s * 0.5)        # bottom-front corner
 	var up := Vector2(0, -s)
@@ -411,21 +509,39 @@ func _start_level(lv: int) -> void:
 	_clear_feedback()
 	if lv == 1 and int(progress.stars.get("1", 0)) == 0:
 		_feedback(tr("Tap an arrow with a clear way out. Drag to turn the shape."), _ink_soft(), 0.0)
-	elif INTROS.has(lv) and mode == "levels":
-		_feedback(tr(INTROS[lv]), _ink_soft(), 7.0)
+	# elif INTROS.has(lv) and mode == "levels":
+	# 	_feedback(tr(INTROS[lv]), _ink_soft(), 7.0)
 	else:
 		_kind_intro()
 
+## Which new pieces this level holds: wrap edges, stops, or an arrow kind.
+func _level_has(what: String) -> bool:
+	if what == "wrap":
+		return not engine.wraps.is_empty()
+	if what == "stop":
+		return not engine.stops.is_empty()
+	for a in engine.arrows:
+		if (what == "lock" and int(a.get("wait", 0)) > 0) or str(a.kind) == what:
+			return true
+	return false
+
 func _kind_intro() -> void:
+	_intro_queue.clear()
+	var changed := false
 	for ki in KIND_INTROS:
-		if progress.get(ki[1], false):
+		if progress.get(ki[1], false) or not _level_has(ki[0]):
 			continue
-		for a in engine.arrows:
-			if (ki[0] == "ghost" and a.kind == E.KIND_GHOST) or (ki[0] == "lock" and int(a.get("wait", 0)) > 0):
-				progress[ki[1]] = true
-				_save_progress()
-				_feedback(tr(ki[2]), _ink_soft(), 8.0)
-				return
+		progress[ki[1]] = true
+		changed = true
+		_intro_queue.append(ki[2])
+	if changed:
+		_save_progress()
+	_next_intro()
+
+func _next_intro() -> void:
+	if _intro_queue.is_empty():
+		return
+	_feedback(tr(str(_intro_queue.pop_front())), _ink_soft(), 7.0)
 
 func _begin_play() -> void:
 	playing = true
@@ -473,13 +589,20 @@ func _on_arrow_tapped(id: int, head: int) -> void:
 			_after_move()
 		return
 	var before := a.duplicate(true)
+	# 2026-12-22: a move can take several arrows (a linked pair, or a ram and the arrow it knocks off):
+	# keep a copy of each as it was, for the view.
+	var was := {}
+	var plan := engine.preview(id, head)
+	for i in plan.get("ids", []) + plan.get("rammed", []):
+		was[int(i)] = engine.arrow_by_id(int(i)).duplicate(true)
 	var r := engine.tap(id, head)
 	if not r.moved:
 		var path: Array = []
 		for p in r.paths:
 			path += p
 		world.bump(id, int(a.heads[clampi(head, 0, a.heads.size() - 1)].dir), path)
-		world.mark_blocked(id)  # owner 2026-12-12: the arrow itself turns red
+		# world.mark_blocked(id)  # owner 2026-12-12: the arrow itself turns red
+		world.mark_blocked(r.get("ids", [id]))  # a linked pair turns red together
 		if r.get("locked", false):
 			_feedback(tr("Locked: %d more arrows must leave first.") % int(a.get("wait", 0)), _ink_soft(), 3.0)
 		SoundLib.play(self, "impact/wood_light", -2.0)  # blocked: it knocks into another arrow
@@ -491,8 +614,19 @@ func _on_arrow_tapped(id: int, head: int) -> void:
 		return
 	world.clear_blocked()
 	if r.result == "exit":
+		for b in r.get("rammed", []):  # knocked off by a ram: flies the way the ram was going
+			world.fly_away(int(b), int(before.heads[0].dir))
+			if info:
+				info.add("Arrows cleared")
 		if before.kind == E.KIND_FORK:
 			world.fly_away(id, int(r.get("dir", a.heads[0].dir)))
+		elif r.get("ids", []).size() > 1:  # a linked pair: both slide off
+			for i in r.ids.size():
+				var w: Dictionary = was.get(int(r.ids[i]), {})
+				if not w.is_empty():
+					world.slither(w, 0, r.paths[i], int(r.dirs[i]), true)
+			if info:
+				info.add("Arrows cleared")
 		else:  # snake move: slides along its bends and off the edge
 			world.slither(before, int(r.head), r.paths[0], int(r.get("dir", before.heads[0].dir)), true)
 		SoundLib.play(self, "sword/swing_dagger", -10.0)  # whooshes off the shape
@@ -639,6 +773,8 @@ func _feedback(text: String, c: Color, secs: float = 3.0) -> void:
 
 func _clear_feedback() -> void:
 	feedback_label.text = ""
+	if not _intro_queue.is_empty() and playing:  # the next new piece of this level
+		_next_intro()
 
 func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
@@ -741,3 +877,19 @@ func _load_saved_game() -> void:
 	level = engine.level_no
 	helps_used = int(d.get("helps", 0))
 	_begin_play()
+
+# ---------- review (tools/box_steps.json: `hub.py boxes arrow_cube` opens these screens) ----------
+
+func review_play() -> void:
+	home.play_now(_start_level.bind(32))
+
+func review_win() -> void:
+	engine.arrows.clear()
+	engine.occ.clear()
+	_on_won()
+
+func review_lose() -> void:
+	_start_level(32)
+	engine.hearts = 0
+	_update_hud()
+	_on_lost()
