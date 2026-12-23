@@ -8,6 +8,10 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
 - After 0.51.2: point The Runner 2's manifest entry `tile_art` / `hero_art` at its own pictures (`media/hub/game_art/runner2/`, in the app since 0.51.2). Apps older than that would lose the picture, so do it once most phones have updated.
+- **Standalone apps, app side** (2026-12-23, branch `claude/ink-ninja-standalone-play-89a19e`): `scripts/common/solo.gd` (new),
+  `store.gd` / `store_billing.gd` (one-time products, `synced`), hub-scene links through `Solo.hub_scene()` (`ui.gd`,
+  `settings_drawer.gd`, `social.gd`, `consent.gd`, account + consent screens), `config.gd` `SOLO`, `project.godot`
+  (`solo_ink_ninja` main scene + landscape). Inside the hub nothing changes (`Solo.active()` is false). Hub tests: see the commit.
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)
 - **Trial days fallback 7 -> 15 + refreshed legal text** (`game_info.gd`, `legal_text.gd`): branch `claude/cranky-pare-9f3355`

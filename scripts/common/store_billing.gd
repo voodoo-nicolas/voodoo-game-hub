@@ -40,6 +40,10 @@ signal purchased(product_id: String, token: String)
 signal failed(message: String, cancelled: bool)
 ## Restore finished; `found` purchases were also sent through `purchased`.
 signal restored(found: int)
+## Play answered a whole purchase listing (restore, or the quiet check): the product ids
+## it holds for this Google account, and whether every answer was good. Standalone apps
+## (solo.gd) use it to notice a refunded unlock.
+signal synced(product_ids: Array, ok: bool)
 
 var mode: String = "none"
 var available: bool = false
@@ -52,6 +56,8 @@ var _restore_found: int = 0
 ## finished while the app was closed (a pending payment paid later) and confirm them within 3 days,
 ## or Play refunds them. Same plugin calls as Restore, but no "found N" message.
 var _quiet_left: int = 0
+var _seen_ids: Array = []      # product ids in the listing being collected (see `synced`)
+var _seen_ok: bool = true
 var _sub_offers: Dictionary = {}  # base plan / offer ids from product details
 ## The subscription offer to buy ("" = the base plan at full price). Play only
 ## lists offers this Google account may still use, and the plugin applies an
@@ -105,8 +111,31 @@ func buy(product_id: String, account_id: String) -> void:
 		purchased.emit.call_deferred(product_id, "fake-%s-%d" % [product_id, Time.get_ticks_usec()])
 		return
 	_when_ready(func():
-		_client.set_obfuscated_account_id(account_id)
+		if account_id != "":   # a standalone app sells to players with no account too
+			_client.set_obfuscated_account_id(account_id)
 		_check_launch(_client.purchase(product_id)))
+
+## Prices of one-time (in-app) products: standalone apps' unlock (solo.gd). Answers
+## through `prices_ready` like the subscriptions.
+func query_inapp(product_ids: Array) -> void:
+	if mode == "fake":
+		var prices := {}
+		for id in product_ids:
+			prices[id] = "TEST 1.99"   # PC test only: a real price always comes from Play
+		prices_ready.emit.call_deferred(prices)
+		return
+	if not available:
+		return
+	_when_ready(func():
+		_client.query_product_details(PackedStringArray(product_ids), INAPP))
+
+## Confirms a one-time purchase from the app (standalone apps have no server step; the
+## hub's purchase-verify does this for subscriptions). Unconfirmed = refunded after 3 days.
+func acknowledge(token: String) -> void:
+	if mode != "play" or token == "":
+		return
+	_when_ready(func():
+		_client.acknowledge_purchase(token))
 
 func subscribe(product_id: String, account_id: String) -> void:
 	if mode == "fake":
@@ -127,6 +156,8 @@ func restore() -> void:
 		_restore_left = 2
 		_restore_found = 0
 		_quiet_left = 0   # a quiet check still in flight: its answers count for Restore
+		_seen_ids = []
+		_seen_ok = true
 		_client.query_purchases(INAPP)
 		_client.query_purchases(SUBS))
 
@@ -137,6 +168,8 @@ func sync_quietly() -> void:
 		return
 	_when_ready(func():
 		_quiet_left = 2
+		_seen_ids = []
+		_seen_ok = true
 		_client.query_purchases(INAPP)
 		_client.query_purchases(SUBS))
 
@@ -172,6 +205,7 @@ func _on_disconnected() -> void:
 func _on_connect_error(_code: int, message: String) -> void:
 	_ready_client = false
 	_queued.clear()
+	_quiet_left = 0
 	failed.emit(message, false)
 
 func _check_launch(r) -> void:
@@ -273,13 +307,19 @@ func _has_pending(list) -> bool:
 	return false
 
 func _on_purchases(r: Dictionary) -> void:
-	var found := _emit_purchases(r.get("purchases", [])) if int(r.get("response_code", -1)) == 0 else 0
+	var good := int(r.get("response_code", -1)) == 0
+	var found := _emit_purchases(r.get("purchases", [])) if good else 0
+	if not good:
+		_seen_ok = false
 	if _restore_left <= 0 and _quiet_left > 0:
 		_quiet_left -= 1   # a quiet check: no message
+		if _quiet_left == 0:
+			synced.emit(_seen_ids, _seen_ok)
 		return
 	_restore_found += found
 	_restore_left -= 1
 	if _restore_left == 0:
+		synced.emit(_seen_ids, _seen_ok)
 		restored.emit(_restore_found)
 
 ## Only completed purchases (a pending one, e.g. cash at a shop, arrives again
@@ -298,6 +338,7 @@ func _emit_purchases(list) -> int:
 		var token := str(p.get("purchase_token", ""))
 		if token == "" or not (ids is Array) or ids.is_empty():
 			continue
+		_seen_ids.append(str(ids[0]))
 		purchased.emit(str(ids[0]), token)
 		n += 1
 	return n

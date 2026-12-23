@@ -398,7 +398,7 @@ func _on_sound_pressed() -> void:
 
 func _on_hub_pressed() -> void:
 	_save_current_scene_if_possible()
-	get_tree().change_scene_to_file("res://scenes/hub/hub.tscn")
+	get_tree().change_scene_to_file(load("res://scripts/common/solo.gd").hub_scene())   # a standalone app: the game's Landing
 
 func _save_current_scene_if_possible() -> void:
 	var current_scene: Node = get_tree().current_scene

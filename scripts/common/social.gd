@@ -400,7 +400,7 @@ func launch_online(game_id: String, mode: String, code: String = "", invite_to: 
 		"t": Time.get_ticks_msec()}
 	launch_request = game_id
 	get_tree().paused = false
-	get_tree().change_scene_to_file(HUB_SCENE)
+	get_tree().change_scene_to_file(load("res://scripts/common/solo.gd").hub_scene())
 
 ## The hub's part: the game to open now, once.
 func take_launch_request() -> String:

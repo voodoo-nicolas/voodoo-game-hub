@@ -36,6 +36,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Config = preload("res://scripts/common/config.gd")
 const StoreBilling = preload("res://scripts/common/store_billing.gd")
 const Brand = preload("res://scripts/common/brand.gd")
+const Solo = preload("res://scripts/common/solo.gd")
 const PAYWALL_PATH := "res://scripts/common/paywall.gd"
 
 const CACHE_PATH := "user://store.json"
@@ -88,6 +89,17 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	billing = StoreBilling.new()
 	add_child(billing)
+	if Solo.active():
+		# A standalone app (solo.gd): its one unlock is handled by the Solo node, on this
+		# same billing connection. The hub store stays off (enabled() is false); only the
+		# signed-in account's status is still read, for the hub-subscriber unlock.
+		_load()
+		Auth.signed_in.connect(_on_signed_in.unbind(2))
+		Auth.signed_out.connect(_on_signed_out)
+		var solo := Solo.new()
+		solo.name = Solo.NODE_NAME
+		add_child(solo)
+		return
 	billing.prices_ready.connect(_on_prices)
 	billing.purchased.connect(_on_purchased)
 	billing.failed.connect(_on_billing_failed)
@@ -119,7 +131,7 @@ func config() -> Dictionary:
 	return c
 
 func enabled() -> bool:
-	return bool(config().enabled)
+	return bool(config().enabled) and not Solo.active()   # a standalone app has no hub store
 
 # ---------- who may play what ----------
 

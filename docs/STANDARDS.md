@@ -583,3 +583,22 @@ How to look, not what to build. The audit skill already applies them; they are h
 - **20.20** 3D: set `directional_shadow_mode` yourself in a small scene (the default is four shadow maps); never
   set a particle node's `amount` or `lifetime` every frame; never add a per-frame offset to a transform another
   function eases (give it a child node); check a held prop from the game camera. `[review]`
+
+## 21. Standalone apps (owner 2026-12-23; plan `docs/STANDALONE_PLAN.md`, code `scripts/common/solo.gd`)
+- **21.1** A standalone app is an export flavor of this project (feature tags `solo`, `solo_<id>`; `Config.SOLO` +
+  `hub.py` `STANDALONE`), never a fork or a copied kit. Its bundle holds the game, the shared app code and
+  nothing of any other game (`hub.py solo <id>` checks). `[lint: lint_solo]`
+- **21.2** No hub screens. Every "go to the hub" lands on the game's Landing (`Solo.hub_scene()`); Android back on
+  the Landing leaves the app (N4). `[review]`
+- **21.3** One door to the hub, worded, on the Landing ("More games →": the hub's Play page); the unlock card may
+  repeat it. No other promotion, no third-party ads, no reward for installing the hub. `[review]`
+- **21.4** The free part plays with no account and no purchase. The first locked level opens the unlock card on the
+  Landing: what was free, what the purchase opens, the price exactly as Google Play reports it (never typed in
+  code or text), "Restore purchase", and the sign-in for hub members. `[review]`
+- **21.5** Hub subscribers play every standalone free while subscribed (`Config.SOLO_HUB_UNLOCK`). Cloud save
+  stays free for everyone. `[review]`
+- **21.6** A game reaches `solo.gd` the pack-safe way (`ResourceLoader.exists` + `load`), so the same pack still
+  runs in the hub and on older apps. In a standalone the game's ⚙ Options carry the account section
+  (`build_account`: sign in, sign out, delete account, privacy policy). `[review]`
+- **21.7** Never change the owner's landing art, thumbnail or teaser art for a store page (§9.1): store pictures
+  are made from that art and from real play. `[review]`

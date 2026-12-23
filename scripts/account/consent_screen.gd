@@ -135,7 +135,7 @@ func _build_blocked() -> void:
 	box.add_child(_help_link())
 
 func _to_hub() -> void:
-	get_tree().change_scene_to_file(Consent.HUB_SCENE)
+	get_tree().change_scene_to_file(Consent.hub_scene())
 
 # ---------- steps 1-2: the documents ----------
 

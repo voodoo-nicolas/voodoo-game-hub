@@ -545,7 +545,26 @@ func go_home() -> void:
 func go_hub() -> void:
 	_save_game()
 	_unpause()
+	if solo() != null:
+		get_tree().quit()   # a standalone app: back on the Landing leaves the app (N4)
+		return
 	get_tree().change_scene_to_file(HUB_SCENE)
+
+## Standalone apps (the game shipped as its own Play app; the APK's solo.gd, absent on
+## older apps): the script when this IS one, else null. There the Landing's "← Hub" is the
+## one door to the hub's store page ("More games") and Android back on the Landing quits.
+const SOLO_PATH := "res://scripts/common/solo.gd"
+func solo() -> GDScript:
+	if not ResourceLoader.exists(SOLO_PATH):
+		return null
+	var s = load(SOLO_PATH)
+	return s if s != null and s.active() else null
+
+func hub_glyph() -> String:
+	return "→" if solo() != null else "←"
+
+func hub_label() -> String:
+	return tr("More games") if solo() != null else tr("Hub")
 
 ## Starts one of cfg "modes" as if picked on its setup screen (also used by
 ## tools/crawl.gd).
@@ -1097,7 +1116,7 @@ func _build_home() -> void:
 
 	# ← Hub: the only way from a game to the hub (N1).
 	var top := HBoxContainer.new()
-	var hub := neon_button(tr("← Hub"), BUTTON, 24, 60)
+	var hub := neon_button(tr("← Hub") if solo() == null else tr("More games") + " →", BUTTON, 24, 60)
 	hub.custom_minimum_size.x = 150
 	hub.pressed.connect(_on_hub_pressed)
 	top.add_child(hub)
@@ -1433,7 +1452,7 @@ func _open_help() -> void:
 	var path := "res://scripts/common/consent.gd"
 	if not ResourceLoader.exists(path):
 		return
-	load(path).help_back_scene = "res://scenes/hub/hub.tscn"
+	load(path).help_back_scene = str(solo().hub_scene()) if solo() != null else "res://scenes/hub/hub.tscn"
 	get_tree().change_scene_to_file("res://scenes/hub/help.tscn")
 
 func _add_fact_card(box: Control) -> void:
@@ -1610,7 +1629,11 @@ func _on_more(action: Callable) -> void:
 		action.call()
 
 func _on_hub_pressed() -> void:
-	if not _dragged():
+	if _dragged():
+		return
+	if solo() != null:
+		solo().open_hub_page()
+	else:
 		go_hub()
 
 ## The biggest title size (up to 60) whose longest word fits the screen, so a
@@ -2090,7 +2113,7 @@ func _on_leaderboard(rows: Variant) -> void:
 			_stat_value(_board_key(), r.get("score", 0)), GO if is_me else WHITE, BUTTON, is_me))
 	lb_box.add_child(gap(10))
 	if a and not a.is_logged_in():
-		lb_box.add_child(label(tr("Sign in (hub ⚙ Options) to put your best score on the board."), 23, DIM, true))
+		lb_box.add_child(label(tr("Sign in (hub ⚙ Options) to put your best score on the board.") if solo() == null else tr("Sign in (⚙ Options) to put your best score on the board."), 23, DIM, true))
 	if cfg.has("board_note"):
 		lb_box.add_child(label(tr(str(cfg.board_note)), 23, DIM, true))
 

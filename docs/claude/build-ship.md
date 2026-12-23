@@ -80,6 +80,24 @@ Why the PC lagged: it bundles every game at export, so game packs published afte
 - Why: on the owner's PC (Celeron N4020, 2 cores, Intel UHD 600, driver 31.0.101.2140, Nov 2025 = Intel's last for this chip) Beached 2 froze for good after the name screen whenever its shaders were built for the first time (empty `shader_cache` / `vulkan` in `%APPDATA%/Godot/app_userdata/Voodoo`). Cold-cache tests with `tools/_repro_beached2.gd`: mobile renderer on Vulkan froze 3 of 5 (main thread stuck inside `load()` of a random model, no error, window "Not Responding"), mobile on D3D12 froze too, 8 worker threads froze too, loading the models on a background thread first only moved the freeze to drawing. Forward+ never froze: 4 of 4 on Vulkan, 5 of 5 on D3D12. Warm cache never froze, which is why it showed only on first runs after a new pack.
 - Cost: Forward+ is a little heavier on that chip (Beached 2 about 45-75 ms a frame against 44-50 ms; the first seconds while shaders build are slower).
 
+## Standalone apps (2026-12-23; first: Ink Ninja)
+- Plan and owner decisions: `docs/STANDALONE_PLAN.md`; rules: STANDARDS §21; per app: `docs/standalone/<id>/PLAN.md` (+ `store/`).
+- One table per side, kept in step by `hub.py check` (`lint_solo`): `scripts/common/config.gd` `SOLO` (what the app reads)
+  and `tools/hub.py` `STANDALONE` (package, preset, product, free levels, version code / name, permissions).
+- `hub.py sync` writes the app's Android preset (`Solo<Name>`) from the Play preset: features `play,solo,solo_<id>`,
+  a whitelist of files (`export_filter="resources"`: the game's folders + the sounds it names + `SOLO_SHARED`), only the
+  permissions listed. `project.godot` needs `run/main_scene.solo_<id>` (and may lock the orientation the same way).
+  Launcher icons: `solo/<id>/launcher/` (read at export; every other preset excludes `solo/*`).
+- `python tools/hub.py solo <id>` -> `builds/solo/<id>/<name>-v<version>-b<code>.aab`, signed with the same Play upload
+  key as the hub (`viral-play-upload.*`; Play App Signing re-signs). `--debug` = a debug APK of the same preset for a
+  phone test. Raise `version_code` in `STANDALONE` for every upload. Needs `android/build` like `hub.py aab`.
+- Try it from source on the PC: `python tools/solo_run.py <id> <script> <out>` (hidden desktop, silent, throwaway
+  save folder, `HUB_SOLO=<id>`, `HUB_FAKE_BILLING=1`). Ink Ninja's full run: `tools/shot_solo_ink_ninja.gd`
+  (free missions, unlock card, test purchase, all 24 missions, ending; store pictures on the way).
+- In the app: `Store` makes the `Solo` node (`/root/Store/Solo`) and switches the hub store off; the unlock is a
+  one-time in-app product on the same billing connection (`StoreBilling.query_inapp` / `buy` / `acknowledge`,
+  `synced` notices a refund). No server step. The hub-subscriber unlock reads the hub's `store_status`.
+
 ## Fresh worktree: before `apk` / `aab` (found 2026-12-23)
 - `aab` needs the Gradle template: unzip `%APPDATA%/Godot/export_templates/4.7.2.stable/android_source.zip` into
   `android/build`, add an empty `android/build/.gdignore` BEFORE any Godot run (without it Godot scans the folder,

@@ -65,12 +65,16 @@ static func _dismiss_then(overlay: ColorRect, action: Callable) -> void:
 	if action.is_valid():
 		action.call()
 
+## The hub's scene; in a standalone app (solo.gd) the game's own Landing.
+static func _hub_scene() -> String:
+	return load("res://scripts/common/solo.gd").hub_scene()
+
 ## Save-then-leave, shared by dialog "Exit to Hub" buttons and the settings
 ## drawer. Games opt into the save by defining _save_game().
 static func exit_to_hub(from: Node) -> void:
 	if from.has_method("_save_game"):
 		from._save_game()
-	from.get_tree().change_scene_to_file("res://scenes/hub/hub.tscn")
+	from.get_tree().change_scene_to_file(_hub_scene())
 
 ## The dark rounded card behind every pause and game-over dialog: deep navy
 ## with a glowing purple rim (reference/art/ART_STYLE.md).

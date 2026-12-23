@@ -278,6 +278,99 @@ def windows_app_fields(body: str, version: str, build: int, brand: str) -> str:
     return re.sub(r'(?m)^include_filter="(.*)"$', add_ico, body, count=1)
 
 
+# ---------------------------------------------------------------- standalone apps
+# Games that ALSO ship as their own Google Play app (docs/STANDALONE_PLAN.md). The app
+# reads the same facts from scripts/common/config.gd SOLO (lint_solo keeps the two in
+# step); `sync` writes one Android preset per entry and `hub.py solo <id>` builds its
+# signed .aab. version_code must rise with every upload to Play; package is permanent.
+STANDALONE = {
+    "ink_ninja": {
+        "preset": "SoloInkNinja", "package": "com.viral.inkninja", "title": "Ink Ninja",
+        "product": "inkninja_unlock", "free_levels": 4,
+        "version_code": 1, "version_name": "1.0.0",
+        "permissions": ["internet", "vibrate"],
+        "aab": "inkninja",
+    },
+}
+SOLO_DIR = "solo"   # solo/<id>/launcher/*.png: launcher icons (read at export, never packed)
+# What every standalone app carries besides its game: the shared app code and its art.
+# A whitelist (export_filter "resources"): no other game's code or assets can slip in.
+SOLO_SHARED = ("manifest.json, hub_layout.json, scripts/common/*, scripts/account/*, scripts/hub/*, scenes/account/*, scenes/hub/*, "
+               "assets/*, addons/*, media/hub/brand/*, media/hub/backgrounds/*, media/hub/icons/*, media/hub/music/*, "
+               "media/music/*, media/CREDITS.json")
+# The hub's launcher scene stays out: a standalone app has no hub to show.
+SOLO_EXCLUDE = "scenes/hub/hub.tscn, assets/web_fonts/*, games/*/review/*"
+
+
+def solo_preset_names() -> set[str]:
+    return {v["preset"] for v in STANDALONE.values()}
+
+
+def solo_preset_body(body: str, gid: str) -> str:
+    """One standalone app's preset, made from the Play preset's text (same Gradle build,
+    architectures and screen settings) with its own identity, files and permissions."""
+    v = STANDALONE[gid]
+    extra = "".join(f", {f}" for f in game_sounds(gid)[0] + game_sprites(gid)[0])
+    include = (f"scenes/games/{gid}/*, scripts/games/{gid}/*, games/{gid}/*, "
+               f"media/hub/game_art/{gid}/*{extra}, {SOLO_SHARED}")
+    icons = f"res://{SOLO_DIR}/{gid}/launcher"
+    sets = {
+        "name": f'"{v["preset"]}"',
+        "custom_features": f'"play,solo,solo_{gid}"',
+        "export_filter": '"resources"',
+        "include_filter": f'"{include}"',
+        "exclude_filter": f'"{SOLO_EXCLUDE}"',
+        "export_path": f'"builds/solo/{gid}/{v["aab"]}.aab"',
+        "version/code": str(v["version_code"]),
+        "version/name": f'"{v["version_name"]}"',
+        "package/unique_name": f'"{v["package"]}"',
+        "package/name": f'"{v["title"]}"',
+        "launcher_icons/main_192x192": f'"{icons}/main_192.png"',
+        "launcher_icons/adaptive_foreground_432x432": f'"{icons}/adaptive_foreground_432.png"',
+        "launcher_icons/adaptive_background_432x432": f'"{icons}/adaptive_background_432.png"',
+        "launcher_icons/adaptive_monochrome_432x432": '""',
+    }
+    for key, val in sets.items():
+        body, n = re.subn(rf"(?m)^{re.escape(key)}=.*$", lambda _m: f"{key}={val}", body, count=1)
+        if n != 1:
+            raise ToolError(f"standalone preset: no {key} line in the Play preset")
+    if not re.search(r"(?m)^export_files=", body):
+        body = re.sub(r'(?m)^(export_filter="resources")$', r"\1\nexport_files=PackedStringArray()", body, count=1)
+    # Only the permissions this app uses (Play: no unused permissions).
+    body = re.sub(r"(?m)^(permissions/[a-z_0-9]+)=true$", r"\1=false", body)
+    for perm in v["permissions"]:
+        body, n = re.subn(rf"(?m)^permissions/{perm}=false$", f"permissions/{perm}=true", body)
+        if n != 1:
+            raise ToolError(f"standalone preset: unknown permission {perm}")
+    return body
+
+
+def lint_solo() -> list[str]:
+    """config.gd SOLO (what the app reads) and STANDALONE (what the build uses) must agree,
+    and the app must have its launcher icons and its main-scene line."""
+    errors = []
+    cfg = (ROOT / "scripts/common/config.gd").read_text(encoding="utf-8")
+    proj = (ROOT / "project.godot").read_text(encoding="utf-8")
+    for gid, v in STANDALONE.items():
+        m = re.search(rf'(?m)^\t"{gid}": \{{(.*)\}},$', cfg)
+        if not m:
+            errors.append(f"standalone {gid}: no entry in config.gd SOLO")
+            continue
+        for key in ("package", "title", "product"):
+            if f'"{key}": "{v[key]}"' not in m.group(1):
+                errors.append(f"standalone {gid}: config.gd SOLO {key} differs from hub.py STANDALONE ({v[key]})")
+        if f'"free_levels": {v["free_levels"]}' not in m.group(1):
+            errors.append(f"standalone {gid}: config.gd SOLO free_levels differs from hub.py STANDALONE")
+        if f"run/main_scene.solo_{gid}=" not in proj:
+            errors.append(f"standalone {gid}: project.godot needs run/main_scene.solo_{gid}")
+        for icon in ("main_192.png", "adaptive_foreground_432.png", "adaptive_background_432.png"):
+            if not (ROOT / SOLO_DIR / gid / "launcher" / icon).is_file():
+                errors.append(f"standalone {gid}: {SOLO_DIR}/{gid}/launcher/{icon} missing")
+        if len(v["product"]) > 40 or not re.match(r"^[a-z][a-z0-9_.]*$", v["product"]):
+            errors.append(f"standalone {gid}: product id {v['product']!r} is not a valid Play product id")
+    return errors
+
+
 def render_presets(ids: list[str]) -> str:
     """export_presets.cfg with every pack preset regenerated from `ids`, the
     Android preset's version fields synced to version.gd, and the app name
@@ -285,13 +378,26 @@ def render_presets(ids: list[str]) -> str:
     version, build = read_version()
     brand = read_brand()
     presets = split_presets(PRESETS.read_text(encoding="utf-8"))
-    base = [p for p in presets if not is_pack_preset(p)]
+    base = [p for p in presets if not is_pack_preset(p) and p["name"] not in solo_preset_names()]
     old_names = {Path(p["export_path"]).stem: p["name"] for p in presets if is_pack_preset(p)}
+    # Standalone apps: rewritten from the Play preset on every sync, after the hand-made presets.
+    play = next((p for p in base if p["name"] == PLAY_PRESET), None)
+    if play is None:
+        raise ToolError(f"export_presets.cfg has no {PLAY_PRESET} preset")
+    for gid in STANDALONE:
+        base.append({"name": STANDALONE[gid]["preset"], "body": play["body"], "solo": gid})
 
     chunks = []
-    for i, p in enumerate(base):
+    # for i, p in enumerate(base):
+    # 2026-12-23: numbered by what is written (the core preset is skipped here and
+    # rewritten below, so a preset after it must not take its number).
+    for p in base:
+        i = len(chunks)
         body = re.sub(r"(?m)^\[preset\.\d+\]", f"[preset.{i}]", p["body"])
         body = re.sub(r"(?m)^\[preset\.\d+\.options\]", f"[preset.{i}.options]", body)
+        if p.get("solo"):
+            chunks.append(solo_preset_body(body, p["solo"]))
+            continue
         if p["name"] in (ANDROID_PRESET, PLAY_PRESET):
             body = re.sub(r"(?m)^version/code=.*$", f"version/code={build}", body)
             body = re.sub(r'(?m)^version/name=.*$', f'version/name="{version}"', body)
@@ -305,6 +411,11 @@ def render_presets(ids: list[str]) -> str:
         body = re.sub(r'(?m)^application/product_name=.*$', f'application/product_name="{brand}"', body)
         if 'platform="Windows Desktop"' in body:
             body = windows_app_fields(body, version, build, brand)
+        if 'export_filter="exclude_selected_resources"' in body or 'export_filter="all_resources"' in body:
+            # Standalone apps' launcher icons are read at export time; no app packs them.
+            body = re.sub(r'(?m)^exclude_filter="(.*)"$',
+                          lambda m: m.group(0) if f"{SOLO_DIR}/*" in m.group(1)
+                          else f'exclude_filter="{m.group(1) + ", " if m.group(1) else ""}{SOLO_DIR}/*"', body, count=1)
         body = re.sub(r'(?m)^exclude_filter="(.*)"$', lambda m: sprite_exclude(m.group(1), body, ids), body, count=1)
         if p["name"] == CORE_PRESET:
             continue   # regenerated below, with today's file list
@@ -943,6 +1054,7 @@ def validate() -> tuple[list[str], list[str]]:
     if render_presets(catalog_ids(m)) != current:
         errors.append("export_presets.cfg is out of date (pack presets, Android version or app name) -- run sync")
     errors += lint_store(m)
+    errors += lint_solo()
     errors += lint_credits()
     errors += lint_music(m)
     errors += lint_game_music(m)
@@ -2744,6 +2856,55 @@ def cmd_aab(args) -> None:
     print(f"  built {versioned.relative_to(ROOT)} ({versioned.stat().st_size:,} bytes), version code {build}")
 
 
+def cmd_solo(args) -> None:
+    """A standalone app's Android App Bundle for Google Play (STANDALONE: its own package,
+    version code and files), signed with the Play *upload* key like the hub's bundle.
+    Play App Signing re-signs it; one upload key serves every app of the account."""
+    gid = args.id
+    if gid not in STANDALONE:
+        raise ToolError(f"{gid} is not a standalone app (STANDALONE in tools/hub.py): {', '.join(STANDALONE)}")
+    v = STANDALONE[gid]
+    cmd_check()
+    require_full_pictures()
+    if not args.draft_legal:
+        require_legal_clean()
+    if not (ROOT / "android" / "build" / "build.gradle").is_file():
+        raise ToolError("Android build template missing: extract export_templates/<ver>/android_source.zip into android/build")
+    out_dir = ROOT / "builds" / "solo" / gid
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if args.debug:
+        out = out_dir / f"{v['aab']}-debug.apk"
+        # A debug APK of the same preset, for a phone test before the bundle goes to Play.
+        code, log = run_godot("--export-debug", v["preset"], str(out), timeout=1800)
+    else:
+        if not PLAY_KEY_INFO.is_file():
+            raise ToolError(f"Play upload key info not found at {PLAY_KEY_INFO}")
+        info = json.loads(PLAY_KEY_INFO.read_text(encoding="utf-8"))
+        env = {
+            "GODOT_ANDROID_KEYSTORE_RELEASE_PATH": info["keystore"],
+            "GODOT_ANDROID_KEYSTORE_RELEASE_USER": info["alias"],
+            "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD": info["password"],
+        }
+        out = out_dir / f"{v['aab']}.aab"
+        code, log = run_godot("--export-release", v["preset"], str(out), timeout=1800, env=env)
+    if code != 0 or not out.is_file():
+        print(log)
+        raise ToolError("standalone export failed")
+    if args.debug:
+        print(f"  built {out.relative_to(ROOT)} ({out.stat().st_size:,} bytes), debug test build")
+        return
+    versioned = out_dir / f"{v['aab']}-v{v['version_name']}-b{v['version_code']}.aab"
+    shutil.copyfile(out, versioned)
+    with zipfile.ZipFile(versioned) as z:
+        names = z.namelist()
+    strays = sorted({n.split("/")[4] for n in names
+                     if re.match(r"base/assets/(scripts|scenes)/games/[^/]+/", n) and n.split("/")[4] != gid})
+    if strays:
+        raise ToolError(f"other games' files are inside the bundle: {', '.join(strays)}")
+    print(f"  built {versioned.relative_to(ROOT)} ({versioned.stat().st_size:,} bytes), "
+          f"package {v['package']}, version code {v['version_code']}")
+
+
 PC_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "VoodooGameHub"
 PC_PRESET = "WindowsTest"  # all_resources: every game bundled, no downloads
 
@@ -3525,6 +3686,11 @@ def main() -> int:
     p = sub.add_parser("aab")
     p.add_argument("--draft-legal", action="store_true", help="build although the legal text still has open markers (never upload)")
     p.set_defaults(fn=cmd_aab)
+    p = sub.add_parser("solo", help="standalone app bundle (.aab) for Google Play: hub.py solo <id>")
+    p.add_argument("id")
+    p.add_argument("--debug", action="store_true", help="debug APK of the same preset for a phone test (never upload)")
+    p.add_argument("--draft-legal", action="store_true", help="build although the legal text still has open markers (never upload)")
+    p.set_defaults(fn=cmd_solo)
     sub.add_parser("verify").set_defaults(fn=cmd_verify)
     p = sub.add_parser("cache", help="shared Godot import cache: status, or link checkouts to it")
     p.add_argument("action", nargs="?", default="status", choices=["status", "link"])
