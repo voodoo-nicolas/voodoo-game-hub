@@ -53,6 +53,7 @@ var world: Node2D = null
 var _holder: Control = null                  # plain Control: its children's size never counts
 var _view_box: SubViewportContainer = null   # for Settings' fit-to-screen measuring
 var _view: SubViewport = null
+var _new_diff := 1                           # the difficulty picked on the New night card
 
 func _ready() -> void:
 	Orientation.lock_landscape()
@@ -79,19 +80,28 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	LsStats.info = info
-	var modes: Array = []
-	for i in 3:
-		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "row": "diff", "key": DIFF_KEYS[i],
-			"action": _new_game.bind(i)})
+	# [Dec-2026 re-audit, §19f] The kit's own setup screen boxed Easy / Normal / Hard and Start (4 boxes):
+	# the Landing's one play button now opens this game's "New night" card instead (_open_new_night:
+	# the difficulty as bare words, the picked one underlined, and one ▶ Start).
+	# var modes: Array = []
+	# for i in 3:
+	# 	modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard"][i], "row": "diff", "key": DIFF_KEYS[i],
+	# 		"action": _new_game.bind(i)})
 	home = HomeKit.new({
 		"help": HELP,
 		"info": info,
 		"accent": ACCENT,
-		"solo_heading": "🌙 New night",
+		# "solo_heading": "🌙 New night",
+		"play": [{"text": "🌙 New night", "action": _open_new_night, "card": true}],
+		# §19f: 🏆 Records is one screen (Leaderboard · Achievements · Stats as tabs), the pause menu is
+		# bare words with only RESUME in a box.
+		"records": true,
+		"more": [["🏆 Records", ACCENT, _open_records]],
+		"pause": "carousel", "pause_plain": true,
 		"subtitle": "A night-shift story",
 		# No "logo": the kit already prints the title (help TITLE, translated) over the key art.
 		"art": ART,
-		"modes": modes,
+		# "modes": modes,
 		"save_path": LsSave.PATH,
 		"resume": _continue_game,
 		"resume_text": _resume_text,
@@ -105,6 +115,7 @@ func _build_ui() -> void:
 	})
 	add_child(home)
 	_dress_landing()
+	_strip_landing_boxes()
 	if info:
 		add_child(info)
 	# Must stay the last child so its tab sits above any dialog (the kit frees it).
@@ -159,6 +170,88 @@ void fragment() {
 		title.add_theme_constant_override("shadow_outline_size", 22)
 		title.add_theme_constant_override("shadow_offset_x", 0)
 		title.add_theme_constant_override("shadow_offset_y", 0)
+
+## [Dec-2026 re-audit] STANDARDS §19f (at most 3 boxes a screen), done here so the shared kit stays
+## untouched: only ▶ Resume and 🌙 New night keep a box. ← Hub and the rows under them are bare words
+## over the smoke; the ☰ More fold is gone (its three rows are always there: How to Play, Records,
+## Options), so the Landing no longer scrolls.
+func _strip_landing_boxes() -> void:
+	var more: Control = home.get("_more")
+	var toggle: Button = home.get("_more_toggle")
+	if more == null or toggle == null:
+		return
+	home._set_more_open(true)
+	toggle.visible = false
+	# tighter, so the column (with ▶ Resume too) and the age line under it fit a 720-high screen
+	more.add_theme_constant_override("v_separation", 0)
+	var column := more.get_parent().get_parent() as BoxContainer
+	if column != null:
+		column.add_theme_constant_override("separation", 8)
+	var edge: Control = home.get("_home_margin")
+	if edge != null:
+		edge.add_theme_constant_override("margin_top", 8)
+		edge.add_theme_constant_override("margin_bottom", 8)
+	var merged := [tr("🏆 Leaderboard"), tr("🏅 Achievements"), tr("📊 Statistics")]
+	for c in more.get_children():
+		var b := c as Button
+		if b == null:
+			continue
+		if merged.has(b.text):
+			b.visible = false      # they are the three tabs of 🏆 Records now
+			continue
+		_bare_row(b)
+		if b.text == tr("🏆 Records"):
+			more.move_child(b, 1)  # How to Play · Records · Options
+	var hub := _hub_button(home.home)
+	if hub != null:
+		_bare_row(hub)
+		hub.alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _bare_row(b: Button) -> void:
+	HomeKit.bare_button(b, ACCENT)
+	b.add_theme_color_override("font_color", Color(1.0, 0.95, 0.88, 0.92))
+	b.add_theme_color_override("font_hover_color", Color("ffd08a"))
+	b.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.02, 0.95))
+	b.add_theme_constant_override("outline_size", 8)
+	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size.y = 40.0
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+func _hub_button(n: Node) -> Button:
+	for c in n.get_children():
+		if c is Button and (c as Button).pressed.is_connected(home._on_hub_pressed):
+			return c
+		var f := _hub_button(c)
+		if f != null:
+			return f
+	return null
+
+## 🏆 Records under the play button (kit cfg "more").
+func _open_records() -> void:
+	home.show_records()
+
+## 🌙 New night: the difficulty (bare words, the picked one underlined) and one ▶ Start. It opens on
+## the difficulty of the last night.
+func _open_new_night() -> void:
+	var parts: Array = home.card(tr("🌙 New night"))
+	var body: VBoxContainer = parts[1]
+	_new_diff = clampi(LsSettings.difficulty(), 0, 2)
+	body.add_child(HomeKit.gap(24))
+	body.add_child(home.choice_row(["🙂 Easy", "😐 Normal", "😈 Hard"], _new_diff, _pick_diff))
+	if FileAccess.file_exists(LsSave.PATH):
+		body.add_child(HomeKit.gap(12))
+		body.add_child(HomeKit.label(tr("A new night replaces the saved one."), 22, HomeKit.DIM, true, true))
+	var start := HomeKit.neon_button("▶  " + tr("Start"), HomeKit.GO, 32, 90)
+	start.pressed.connect(_start_new_night.bind(parts[0]))
+	(parts[2] as Control).add_child(start)
+	home.show_card(parts[0])
+
+func _pick_diff(i: int) -> void:
+	_new_diff = i
+
+func _start_new_night(card: Control) -> void:
+	home.close_card(card)
+	home.play_now(_new_game.bind(_new_diff))
 
 func _first_of(n: Node, cls: String) -> Node:
 	for c in n.get_children():
@@ -280,3 +373,40 @@ func _on_world_menu() -> void:
 func _save_game() -> void:
 	if world != null and is_instance_valid(world):
 		world._save_game()
+
+# ---------------------------------------------------------------- review steps (tools/box_steps.json)
+# Only `python tools/hub.py boxes last_shift` calls these: they open each in-game screen for the
+# §19f box count and its pictures. Nothing in the game calls them.
+
+func review_new_night() -> void:
+	_open_new_night()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(1))
+
+func review_bag() -> void:
+	if world != null and is_instance_valid(world):
+		world._toggle_bag()
+
+func review_map() -> void:
+	if world != null and is_instance_valid(world):
+		world._toggle_map()
+
+func review_note() -> void:
+	if world != null and is_instance_valid(world):
+		world._open_note("gary")
+
+func review_note_close() -> void:
+	if world != null and is_instance_valid(world):
+		world._close_modal()
+
+## Back to the Landing with a saved night: the Landing with ▶ Resume on it.
+func review_home() -> void:
+	_save_game()
+	home.go_home()
+
+func review_over() -> void:
+	if world != null and is_instance_valid(world):
+		world.state.exit = "front"      # the end card names the way out
+		world._fade.color.a = 1.0         # it stands on black (the game fades out first)
+		world._show_end_card()

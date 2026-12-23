@@ -2826,6 +2826,8 @@ func _layout_hud() -> void:
 	_panel.size = Vector2(pw, ph)
 	_panel_text.position = Vector2(24, 20)
 	_panel_text.size = Vector2(pw - 48, ph - 40)
+	if _panel.visible:
+		_fit_note()
 	var bw2 := minf(900.0, v.x - 60.0)
 	var bh2 := minf(500.0, v.y - 120.0)
 	_bag.position = Vector2((v.x - bw2) * 0.5, (v.y - bh2) * 0.5 - 30.0)
@@ -2980,6 +2982,7 @@ func _open_note(note_id: String) -> void:
 	else:
 		_panel_text.text = tr(LsText.UI.from) % tr(e.from) + "\n" + tr(LsText.UI.subject) % tr(e.subject) \
 			+ "\n\n" + tr(e.body) + "\n\n" + tr(LsText.UI.close)
+	_fit_note()
 	_panel.visible = true
 	_modal_open = true
 	_modal_frame = Engine.get_physics_frames()
@@ -2988,6 +2991,26 @@ func _open_note(note_id: String) -> void:
 	if not state.read.has(note_id):
 		state.read[note_id] = true
 		_refresh_objective()
+
+## [Dec-2026 re-audit] The note panel is as tall as its text needs (the longest emails ran out of the
+## bottom of the fixed 440-high panel); if even the whole screen is too short, the text gets smaller.
+func _fit_note() -> void:
+	var v := get_viewport_rect().size
+	var pw := minf(760.0, v.x - 60.0)
+	var fs := 22
+	var need := 0.0
+	while true:
+		_panel_text.add_theme_font_size_override("font_size", fs)
+		need = _panel_text.get_theme_font("font").get_multiline_string_size(_panel_text.text,
+			HORIZONTAL_ALIGNMENT_LEFT, pw - 48.0, fs).y + 44.0 + fs * 2.0   # a Label's lines sit a little wider apart
+		if need <= v.y - 24.0 or fs <= 15:
+			break
+		fs -= 1
+	var ph := clampf(need, minf(440.0, v.y - 80.0), v.y - 24.0)
+	_panel.position = Vector2((v.x - pw) * 0.5, (v.y - ph) * 0.5)
+	_panel.size = Vector2(pw, ph)
+	_panel_text.position = Vector2(24, 20)
+	_panel_text.size = Vector2(pw - 48, ph - 40)
 
 func _close_modal() -> void:
 	_panel.visible = false

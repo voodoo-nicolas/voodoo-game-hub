@@ -51,6 +51,24 @@ static func style_button(b: Button) -> void:
 	b.add_theme_constant_override("outline_size", 4)
 	add_press_feedback(b)
 
+## [Dec-2026 re-audit, STANDARDS §19f] A button as bare words (no box): the bag's Use / Drop / Close.
+## Amber on hover, pale yellow when pressed; the same squash as the boxed buttons.
+static func bare_button(b: Button) -> void:
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var none := StyleBoxEmpty.new()
+		none.content_margin_left = 18
+		none.content_margin_right = 18
+		none.content_margin_top = 8
+		none.content_margin_bottom = 8
+		b.add_theme_stylebox_override(st, none)
+	b.add_theme_color_override("font_color", Color("ffd479"))
+	b.add_theme_color_override("font_hover_color", Color("ffffff"))
+	b.add_theme_color_override("font_pressed_color", Color("f2d13a"))
+	b.add_theme_color_override("font_disabled_color", Color("6b6e75"))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	b.add_theme_constant_override("outline_size", 6)
+	add_press_feedback(b)
+
 ## v0.6 polish: buttons squash a little when pressed and pop back (pure visual; the press itself
 ## is untouched). Scales around the centre, so layout containers don't move.
 static func add_press_feedback(b: BaseButton) -> void:

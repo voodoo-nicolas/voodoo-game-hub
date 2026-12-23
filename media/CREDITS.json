@@ -12609,6 +12609,45 @@
    "url": "",
    "date": "2026-12-22",
    "processed_by": "tools/iq_words.py"
+  },
+  {
+   "file": "games/road_rage/landing_bg.jpg",
+   "what": "Road Rage Landing background (owner picture, sent in chat 2026-12-23)",
+   "source": "reference/art/games/road_rage_landing_src.jpg",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "processed_by": "none (the owner's file as sent, 1344x756)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-23",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/road_rage/tile.webp",
+   "what": "Hub art for road_rage (tile 16:9)",
+   "source": "reference/art/games/road_rage_landing_src.jpg",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 320x180 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-23",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/road_rage/hero.webp",
+   "what": "Hub art for road_rage (preview 16:9)",
+   "source": "reference/art/games/road_rage_landing_src.jpg",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 960x540 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-23",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
   }
  ]
 }
