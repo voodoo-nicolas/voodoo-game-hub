@@ -77,6 +77,11 @@ const TEX_VANES := preload("res://games/archery/bows/vanes.png")
 const BOW_TIPS := [Vector2(178.9, 62.1), Vector2(165.5, 62.1), Vector2(164.5, 62.1), Vector2(164.0, 62.1), Vector2(160.7, 62.1)]
 const BOW_GRIP := Vector2(70, 500)
 const BOW_PX := 1000.0
+## Feather colours of your arrows (tier perks, owner 2026-12-23: "Arrow feather colours"): looks only. The first
+## is everyone's; the others are a hub subscriber's extra. Never near the rival's blue.
+const FEATHERS := [Color("ff5a4e"), Color("ffc83a"), Color("5fd36a"), Color("b06bff"), Color("ffffff")]
+var feather := 0            # the one picked (kept while a subscription is off, just not worn)
+var feather_col: Color = FEATHERS[0]
 ## The bow steps aside while the camera follows the arrow in (owner 2026-12-22): 0 = held up, 1 = off screen.
 var bow_out := 1.0
 var bow_view: Control
@@ -380,6 +385,12 @@ func review_play() -> void:
 		if state == "idle":
 			_fire(Vector2(0.15, -0.1))
 		_process(0.05)
+
+## Review: a subscriber with gold feathers, two arrows into a match.
+func review_feathers() -> void:
+	HomeKit.access_test = 1
+	_pick_feather(1)
+	review_play()
 
 func _music() -> void:
 	var m = get_node_or_null("/root/Music")
@@ -697,18 +708,37 @@ func _bow_unlocked(i: int) -> bool:
 
 func _load_bow() -> void:
 	bow = 0
+	feather = 0
 	var f := FileAccess.open(BOW_FILE, FileAccess.READ)
 	if f:
 		var d: Variant = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			bow = clampi(int(d.get("bow", 0)), 0, BOWS.size() - 1)
+			feather = clampi(int(d.get("feather", 0)), 0, FEATHERS.size() - 1)
 	if not _bow_unlocked(bow):
 		bow = 0
+	_wear_feather()
+
+func _wear_feather() -> void:
+	feather_col = FEATHERS[feather] if HomeKit.full_access() else FEATHERS[0]
+
+## The colour of player p's arrows. Passing the phone, both keep the colours of the score bar.
+func _arrow_col(p: int) -> Color:
+	return feather_col if p == 0 and cpu_level >= 0 or p == 0 and game_mode == "rush" else P_COLORS[p]
+
+func _pick_feather(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer()
+		return
+	feather = i
+	_wear_feather()
+	_save_bow()
+	queue_redraw()
 
 func _save_bow() -> void:
 	var f := FileAccess.open(BOW_FILE, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"bow": bow}))
+		f.store_string(JSON.stringify({"bow": bow, "feather": feather}))
 
 ## ⚙ Options: the bow picker. Locked bows say how to earn them.
 func _add_bow_options(body: VBoxContainer) -> void:
@@ -737,6 +767,67 @@ func _add_bow_options(body: VBoxContainer) -> void:
 		if not open:
 			line = "🔒 " + tr(str(b["how"])) + " " + line
 		body.add_child(HomeKit.label(line, 21, Color(0.75, 0.8, 0.9), true))
+	_add_feather_options(body)
+
+## Five feathers to tap, no frames (§19f). On an app with no subscription to offer, only subscribers see them.
+func _add_feather_options(body: VBoxContainer) -> void:
+	if not HomeKit.full_access() and not HomeKit.can_offer():
+		return
+	body.add_child(home._section(tr("Arrow feathers")))
+	var row := HBoxContainer.new()
+	row.name = "Feathers"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 0)
+	body.add_child(row)
+	for i in FEATHERS.size():
+		var b := Feather.new(self, i)
+		b.name = "Feather%d" % i
+		b.pressed.connect(_pick_feather.bind(i))
+		row.add_child(b)
+	if not HomeKit.full_access():
+		body.add_child(HomeKit.label(tr("★ Subscribers choose the colour."), 21, Color(0.75, 0.8, 0.9), true))
+
+## One feather colour in Options: an arrow's tail, underlined when worn, with a small lock when it isn't yours.
+class Feather extends Button:
+	var g
+	var i := 0
+
+	func _init(p_g, p_i: int) -> void:
+		g = p_g
+		i = p_i
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(96, 104)
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	var _t := 0.0
+	func _process(delta: float) -> void:   # a purchase or a pick elsewhere shows within a blink
+		_t += delta
+		if _t > 0.25 and is_visible_in_tree():
+			_t = 0.0
+			queue_redraw()
+
+	func _draw() -> void:
+		var full: bool = g.HomeKit.full_access()
+		var open := i == 0 or full
+		var worn: bool = i == (g.feather if full else 0)
+		var col: Color = g.FEATHERS[i]
+		if not open and not is_hovered():
+			col = Color(col, 0.6)
+		var c := size * 0.5 + Vector2(0, -6)
+		draw_line(c + Vector2(-26, 26), c + Vector2(20, -20), Color("8a5236"), 6.0)
+		for k in 3:
+			var at := c + Vector2(20, -20) - Vector2(13, -13) * k
+			draw_line(at, at + Vector2(0, -20), col, 8.0)
+			draw_line(at, at + Vector2(20, 0), col, 8.0)
+		if worn:
+			draw_rect(Rect2(size.x * 0.5 - 28, size.y - 12, 56, 6), g.HomeKit.GO)
+		elif not open:
+			var l := Vector2(size.x * 0.5 - 24, size.y - 26)
+			draw_arc(l + Vector2(0, -2), 6.0, PI, TAU, 10, Color(1, 1, 1, 0.9), 3.0)
+			draw_rect(Rect2(l + Vector2(-9, -2), Vector2(18, 14)), Color(1, 1, 1, 0.9))
 
 var _bow_btns: Array = []
 
@@ -1300,17 +1391,17 @@ func _draw_arrows() -> void:
 	if state == "end":
 		for p in 2:
 			for s in engine.shots[p]:
-				_arrow_at(c + s["pos"] * r, P_COLORS[p])
+				_arrow_at(c + s["pos"] * r, _arrow_col(p))
 	elif state == "fly":
 		if not prev_shot.is_empty():
-			_arrow_at(c + prev_shot["pos"] * r, P_COLORS[int(prev_shot["player"])], 1.0 - _fly_k())
+			_arrow_at(c + prev_shot["pos"] * r, _arrow_col(int(prev_shot["player"])), 1.0 - _fly_k())
 	elif not last_shot.is_empty():
 		var wob := 0.0
 		if state == "show" and not reduced:
 			wob = sin(show_t * 46.0) * exp(-show_t * 6.0)
-		_arrow_at(c + last_shot["pos"] * r, P_COLORS[int(last_shot["player"])], 1.0, wob)
+		_arrow_at(c + last_shot["pos"] * r, _arrow_col(int(last_shot["player"])), 1.0, wob)
 	if state == "fly" and not last_shot.is_empty():
-		_draw_flying(P_COLORS[int(last_shot["player"])])
+		_draw_flying(_arrow_col(int(last_shot["player"])))
 	if state == "show" and not last_shot.is_empty():
 		var a := 1.0 - show_t / show_time
 		var at: Vector2 = c + last_shot["pos"] * r
@@ -1451,7 +1542,7 @@ func _draw_held_bow() -> void:
 	bow_view.draw_set_transform(at, turn, Vector2(k, k))
 	if state == "idle" or state == "draw" or state == "cpu":
 		var r := Rect2(nock - Vector2(410, 28), TEX_ARROW.get_size())   # the nock's groove sits on the string
-		bow_view.draw_texture_rect(TEX_VANES, r, false, P_COLORS[engine.turn].lightened(0.1))
+		bow_view.draw_texture_rect(TEX_VANES, r, false, _arrow_col(engine.turn).lightened(0.1))
 		bow_view.draw_texture_rect(TEX_ARROW, r, false)
 	bow_view.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

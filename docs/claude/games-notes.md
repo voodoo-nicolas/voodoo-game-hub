@@ -184,6 +184,9 @@ as ghost boards). Music: library `calm`. Tests: `tools/test_archery.gd` (incl. s
 `tools/shot_archery.gd`, `tools/shot_archery_sizes.gd` (every screen at the three §8.3 sizes in one run). Not phone-tested.
 Bow (2026-12-22): painted pictures `games/archery/bows/` from `tools/archery_bows.py` (new bow = one entry there + its printed tip
 in `BOW_TIPS`), drawn on `bow_view`; it aims at the crosshair and leaves the screen (`bow_out`) while the camera is zoomed in.
+Tier perks (2026-12-23, owner's pick): feather colours of your own arrows (`FEATHERS`, picker under the bows in Options), looks only,
+subscribers only; red for everyone else, a tap on a locked one opens the hub offer. Bows stay earned by play (they change the aim).
+No helps (head-to-head). Two players on one phone keep the score bar's colours.
 
 ## Dice kit (`tools/templates/dice_kit.gd`, Dec-2026 audit)
 - One die for every dice game: shadow, thick lower edge, sheen, round pips (one cached disc texture, no `draw_circle`), a gold ring when held or picked, a short tumble (`t` 1..0; face flickers, die hops and turns). "Reduce effects" keeps only the face flicker.

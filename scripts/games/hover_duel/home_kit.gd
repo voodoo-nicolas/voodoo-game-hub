@@ -969,11 +969,15 @@ static func use_help(id: String) -> bool:
 		f.store_string(JSON.stringify(all))
 	return true
 
+## Is there a hub subscription to offer this player? (Not to a subscriber, nor on an app without the store.)
+static func can_offer() -> bool:
+	var store := _store()
+	return not full_access() and store != null and store.has_method("open_paywall") and store.has_method("enabled") and bool(store.enabled())
+
 ## The one quiet line for a free player who is out of helps ("" for subscribers and on apps with no
 ## hub offer to open, e.g. a standalone app).
 static func help_offer_text() -> String:
-	var store := _store()
-	if not daily_helps or full_access() or store == null or not store.has_method("open_paywall") or not store.has_method("enabled") or not bool(store.enabled()):
+	if not daily_helps or not can_offer():
 		return ""
 	return str(TranslationServer.translate("★ Subscribers get 5 helps a day. Tap to see."))
 
@@ -986,9 +990,13 @@ static func help_out_text(id: String) -> String:
 ## Opens the hub's subscription card (the 15-day trial lives there; prices come from Play) over the
 ## game, which waits behind it.
 func open_help_offer() -> void:
+	open_offer()
+
+## The same card for any locked subscriber extra a free player taps (a look, a colour).
+func open_offer() -> void:
 	var store := _store()
 	var scene := get_tree().current_scene
-	if help_offer_text() == "" or scene == null:
+	if not can_offer() or scene == null:
 		return
 	var before := scene.get_child_count()
 	store.open_paywall({})

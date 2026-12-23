@@ -163,5 +163,26 @@ func _run_scene() -> void:
 	scene._add_bow_options(body)
 	_check(body.get_child_count() >= 1 + E.ARROWS, "bow options built")
 	scene._pick_bow(0)
+	# Feather colours: a subscriber's extra, looks only; two players on one phone keep the score bar's colours.
+	var kit = scene.HomeKit
+	kit.access_test = 0
+	scene.feather = 0
+	scene._pick_feather(2)
+	_check(scene.feather == 0 and scene.feather_col == scene.FEATHERS[0], "free player: locked colour stays locked")
+	kit.access_test = 1
+	scene._pick_feather(2)
+	scene.cpu_level = 1
+	_check(scene._arrow_col(0) == scene.FEATHERS[2] and scene._arrow_col(1) == scene.P_COLORS[1], "subscriber: own arrows only")
+	scene.cpu_level = -1
+	scene.game_mode = "duel"
+	_check(scene._arrow_col(0) == scene.P_COLORS[0], "2 players: score bar colours")
+	scene._load_bow()
+	_check(scene.feather == 2, "the choice is kept")
+	kit.access_test = 0
+	scene._load_bow()
+	_check(scene.feather_col == scene.FEATHERS[0] and scene.feather == 2, "subscription over: red again, choice remembered")
+	kit.access_test = 1
+	scene._pick_feather(0)
+	kit.access_test = -1
 	print("archery test: %s" % ("OK" if fails == 0 else "%d FAILED" % fails))
 	quit(1 if fails > 0 else 0)
