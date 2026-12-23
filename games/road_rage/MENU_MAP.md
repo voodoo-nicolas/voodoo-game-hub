@@ -1,0 +1,30 @@
+# Road Rage: menu map
+
+Tier: **stock** (new game; the shared `menu_carousel.gd` screens, art drawn in code, one review round).
+New game, so there is no old menu: the table lists every action and where it lives.
+
+| Action | Where |
+|---|---|
+| Play / resume a saved cup | LANDING: PLAY (reads RESUME + "Rookie Cup  Race 2/3" when a cup is saved; else the last mode) |
+| Grand Prix | LANDING > RACE > GRAND PRIX > CUP (2 doors) > START |
+| Single Race | LANDING > RACE > SINGLE RACE > TRACK (◀ ▶) > START |
+| Time Trial | LANDING > RACE > TIME TRIAL > TRACK (shows the best time) > START |
+| 2 Players (split screen) | LANDING > 2 PLAYERS > TRACK > START |
+| Speed class (Easy / Normal / Hard) | CUP and TRACK: the bare word above START (steps on a tap); also Options |
+| Accelerate by itself, kart colour | Options |
+| Skull mode (Voodoo) | Options (kit), badge on the Landing |
+| Leaderboard, achievements, stats | LANDING: 🏆 (kit Records, three tabs) |
+| How to Play | first play; Pause ❓; Records |
+| Controls (shared Pad) | Pause > Options > 🎮 Controls |
+| Restart race, Home | Pause |
+
+## Screens
+- **LANDING**: hero = a road to the horizon at sunset with karts (drawn, moving). Title, PLAY, RACE, 2 PLAYERS, 🏆 ⚙, ←.
+- **RACE** (modes): 3 doors with their own pictures: trophy, chequered flag, stopwatch.
+- **CUP** (setup): 2 doors, each showing its three track maps. One decision (the cup); START always visible.
+- **TRACK** (setup): one track map at a time on its theme colour, a dot lapping it; ◀ ▶; START always visible.
+- Thread: the chequered flag (top of each sub-slide, on the kit cards).
+- Landing layout: the carousel Landing (PLAY right, picture full screen).
+
+Known compromise: the speed class sits on the CUP / TRACK slide as a bare word instead of a slide of its
+own, to keep Landing > play within two screens (STANDARDS N6).

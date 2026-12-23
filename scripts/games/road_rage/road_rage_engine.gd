@@ -1,0 +1,859 @@
+extends RefCounted
+
+## Road Rage: the race, as pure logic (no Nodes; tools/test_road_rage.gd races it headless).
+## Karts live on the track's x-z plane and take their height from the centre line. Each step:
+## inputs (people or the computer drivers) -> driving (grip, drifting, boosts) -> the track
+## (road, shoulder, barriers, falls, pads, boxes, mud) -> karts and items meeting -> places.
+## Things the screen should show or play go into `events` as [name, kart id, extra]; the game
+## empties the list every frame.
+
+const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
+
+# ---- items (index = id) ----
+const NITRO := 0
+const TRIPLE := 1
+const SEEKER := 2
+const BOUNCER := 3
+const OIL := 4
+const DECOY := 5
+const SHIELD := 6
+const RAGE := 7
+const STORM := 8
+const SKYFALL := 9
+const ITEM_NAMES := ["Nitro", "Triple Nitro", "Seeker", "Bouncer", "Oil Slick", "Decoy Crate", "Bubble Shield", "RAGE", "Storm", "Skyfall"]
+## Which items a box gives, by where you are in the race: the leader gets small defensive
+## things, the back of the field gets the strong ones. Rows: leader, front, middle, back, last.
+const ITEM_ODDS := [
+	{OIL: 35, DECOY: 20, BOUNCER: 20, SHIELD: 20, NITRO: 5},
+	{BOUNCER: 25, OIL: 15, DECOY: 10, SHIELD: 15, NITRO: 20, SEEKER: 15},
+	{SEEKER: 25, NITRO: 20, TRIPLE: 15, BOUNCER: 15, SHIELD: 10, SKYFALL: 10, STORM: 5},
+	{TRIPLE: 28, SEEKER: 22, SKYFALL: 15, RAGE: 12, STORM: 8, NITRO: 10, SHIELD: 5},
+	{RAGE: 30, TRIPLE: 25, STORM: 15, SKYFALL: 15, SEEKER: 15},
+]
+
+# ---- driving ----
+const SPEEDS := [25.0, 29.0, 33.0]      # top speed (m/s) by class: Easy, Normal, Hard
+const AI_SKILL := [0.88, 0.95, 1.0]     # the computer's top speed against yours
+const ACCEL := 13.0
+const BRAKE := 30.0
+const TURN := 2.1                        # rad/s at full lock
+const DRIFT_BASE := 1.15                 # rad/s while drifting, steering centred
+const DRIFT_RANGE := 0.75                # steering into / out of the drift adds / takes this
+const GRIP := 12.0                       # how fast sideways sliding dies (times the track's grip)
+const DRIFT_GRIP := 4.0
+const DRIFT_LEVELS := [1.0, 2.2, 3.6]    # seconds of charge for a blue / orange / purple mini-turbo
+const TURBO_TIME := [0.6, 1.1, 1.8]
+const KART_R := 1.25
+const COUNT_FROM := -3.6                 # seconds before GO the race clock starts at
+const GP_POINTS := [10, 7, 5, 3, 2, 1]
+const NAMES := ["Blaze", "Volt", "Mint", "Skye", "Plum", "Ash"]
+
+class Kart:
+	var id := 0
+	var human := false
+	var pos := Vector2.ZERO
+	var y := 0.0
+	var a := 0.0            # heading: forward = (cos a, sin a) in x-z; growing a turns right
+	var vel := Vector2.ZERO
+	var f := 0.0            # forward speed (read by the screen)
+	var idx := 0            # nearest track sample
+	var d := 0.0            # metres right of the centre line
+	var prog := 0.0         # samples travelled since the start line (negative on the grid)
+	var along := 0.0        # fraction of a sample past idx (places only)
+	var place := 1
+	var finished := false
+	var finish_time := 0.0
+	var top := 30.0
+	var speed_mul := 1.0
+	# inputs
+	var in_steer := 0.0
+	var in_gas := false
+	var in_brake := false
+	var in_drift := false
+	var in_use := false
+	var gas_since := 999.0  # race clock when the throttle went down (rocket start)
+	# states (seconds left)
+	var boost_t := 0.0
+	var boost_k := 0.3
+	var drift := 0
+	var charge := 0.0
+	var hop_t := 0.0
+	var draft_t := 0.0
+	var drafting := false
+	var spin_t := 0.0
+	var flip_t := 0.0
+	var fall_t := 0.0
+	var safe_t := 0.0
+	var shield_t := 0.0
+	var rage_t := 0.0
+	var zap_t := 0.0
+	var offroad := false
+	var mud := false
+	var wrong_t := 0.0
+	var item := -1
+	var item_n := 0
+	var roul := 0.0
+	# computer driver
+	var lane := 0.0
+	var lane_t := 0.0
+	var use_t := 0.0
+	var skill := 1.0
+
+	func turbo_level() -> int:
+		var lv := 0
+		for i in DRIFT_LEVELS.size():
+			if charge >= DRIFT_LEVELS[i]:
+				lv = i + 1
+		return lv
+
+var track: Dictionary = {}
+var karts: Array = []
+var objs: Array = []       # things on the track: {id, kind, pos, y, ...}
+var boxes: Array = []      # item boxes: {i, d, pos (Vector3), t (seconds until back)}
+var events: Array = []
+var t := COUNT_FROM        # race clock; 0 = GO
+var laps := 3
+var speed_class := 1
+var time_trial := false
+var done := false
+var finish_count := 0
+var rng := RandomNumberGenerator.new()
+var _next_obj := 1
+var _near := PackedByteArray()   # per sample: what is close (see _drive)
+var _tick := 0
+
+# ---------- setup ----------
+
+## humans: how many karts people drive (0 = a demo race, 1, 2). solo = Time Trial (no rivals, no boxes).
+func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false, karts_n: int = 6, seed_: int = -1) -> void:
+	if seed_ >= 0:
+		rng.seed = seed_
+	else:
+		rng.randomize()
+	track = Tracks.build(track_index)
+	laps = int(track.laps)
+	speed_class = clampi(p_speed_class, 0, 2)
+	time_trial = solo
+	t = COUNT_FROM
+	done = false
+	finish_count = 0
+	events.clear()
+	objs.clear()
+	karts.clear()
+	boxes.clear()
+	_near = PackedByteArray()
+	_near.resize(track.n)
+	for z in track.mud:
+		var zp := Tracks.at(track, z.i, z.d)
+		z["pos"] = Vector2(zp.x, zp.z)
+		_mark(int(z.i), 5, 1)
+	for b in track.boosts:
+		_mark(int(b.i) + 1, 3, 2)
+	if not solo:
+		for b in track.boxes:
+			_mark(int(b.i), 3, 4)
+	if not solo:
+		for b in track.boxes:
+			boxes.append({"i": b.i, "d": b.d, "pos": Tracks.at(track, b.i, b.d), "t": 0.0})
+	var n := 1 if solo else karts_n
+	# people start at the back of the grid (the fun is in the overtaking)
+	for i in n:
+		var k := Kart.new()
+		k.id = i
+		k.human = i < humans
+		var slot := (n - 1 - i) if i < humans else (i - humans)
+		var back := 4.0 + slot * 2.5          # samples behind the line
+		var side := (-0.22 if slot % 2 == 0 else 0.22) * float(track.width)
+		var p := Tracks.at(track, -back, side)
+		k.pos = Vector2(p.x, p.z)
+		k.y = p.y
+		k.idx = posmod(int(round(-back)), track.n)
+		k.prog = -back
+		var dir: Vector2 = track.dir[k.idx]
+		k.a = dir.angle()
+		k.d = side
+		k.top = SPEEDS[speed_class]
+		k.skill = 1.0 if k.human else AI_SKILL[speed_class] * (1.0 - 0.012 * (i - humans))
+		k.lane = side
+		karts.append(k)
+	if solo:
+		karts[0].item = TRIPLE
+		karts[0].item_n = 3
+	_rank()
+
+func _mark(i: int, spread: int, bit: int) -> void:
+	for j in range(-spread, spread + 1):
+		var at := posmod(i + j, track.n)
+		_near[at] = _near[at] | bit
+
+func kart(i: int) -> Kart:
+	return karts[i]
+
+func racing() -> bool:
+	return t >= 0.0 and not done
+
+# ---------- one step ----------
+
+func step(dt: float) -> void:
+	var before := t
+	t += dt
+	if t < 0.0:
+		for k in karts:
+			_track_throttle(k, before)
+		for sec in [-3, -2, -1]:
+			if before < sec and t >= sec:
+				events.append(["count", -1, -sec])
+		return
+	if before < 0.0:
+		events.append(["go", -1, 0])
+		for k in karts:
+			_track_throttle(k, before)
+			_launch(k)
+	for k in karts:
+		if not k.human or k.finished:
+			_think(k, dt)
+		_drive(k, dt)
+	_karts_meet()
+	_drafts(dt)
+	_step_objs(dt)
+	for b in boxes:
+		if b.t > 0.0:
+			b.t -= dt
+	_tick += 1
+	if _tick % 4 == 0:
+		_rank()
+	if not done:
+		var all_in := true
+		for k in karts:
+			if k.human and not k.finished:
+				all_in = false
+		if finish_count == karts.size() or (all_in and _humans() > 0):
+			_end_race()
+
+func _humans() -> int:
+	var c := 0
+	for k in karts:
+		if k.human:
+			c += 1
+	return c
+
+func _track_throttle(k: Kart, now: float) -> void:
+	if k.in_gas:
+		if k.gas_since > 900.0:
+			k.gas_since = now
+	else:
+		k.gas_since = 999.0
+
+## GO: throttle pressed in the last beat = a rocket start; held since the lights came on = wheelspin.
+func _launch(k: Kart) -> void:
+	if k.human:
+		if k.gas_since > 900.0:
+			return
+		var held := -k.gas_since
+		if held >= 0.15 and held <= 0.9:
+			_boost(k, 1.5, 0.4)
+			events.append(["rocket", k.id, 0])
+		elif held > 2.2:
+			k.spin_t = 0.9
+			events.append(["burnout", k.id, 0])
+	elif rng.randf() < 0.15 + 0.2 * speed_class:
+		_boost(k, 1.5, 0.4)
+
+func _boost(k: Kart, secs: float, strength: float) -> void:
+	k.boost_t = maxf(k.boost_t, secs)
+	k.boost_k = strength
+
+# ---------- driving ----------
+
+func _drive(k: Kart, dt: float) -> void:
+	k.hop_t = maxf(0.0, k.hop_t - dt)
+	k.spin_t = maxf(0.0, k.spin_t - dt)
+	k.flip_t = maxf(0.0, k.flip_t - dt)
+	k.safe_t = maxf(0.0, k.safe_t - dt)
+	k.shield_t = maxf(0.0, k.shield_t - dt)
+	k.zap_t = maxf(0.0, k.zap_t - dt)
+	k.boost_t = maxf(0.0, k.boost_t - dt)
+	if k.roul > 0.0:
+		k.roul -= dt
+		if k.roul <= 0.0:
+			_give_item(k)
+	if k.fall_t > 0.0:
+		k.fall_t -= dt
+		if k.fall_t <= 0.0:
+			_respawn(k)
+		return
+	var n: int = track.n
+	var grip: float = track.grip
+	var steer := clampf(k.in_steer, -1.0, 1.0)
+	var gas := k.in_gas
+	var brake := k.in_brake
+	var control := k.spin_t <= 0.0 and k.flip_t <= 0.0
+	if k.rage_t > 0.0:
+		k.rage_t -= dt
+		# RAGE drives itself down the middle of the road, flat out
+		var ahead := Tracks.at(track, k.idx + 7.0, 0.0)
+		var want := (Vector2(ahead.x, ahead.z) - k.pos).angle()
+		steer = clampf(wrapf(want - k.a, -PI, PI) * 4.0, -1.0, 1.0)
+		gas = true
+		brake = false
+		control = true
+		if k.rage_t <= 0.0:
+			k.safe_t = 1.0
+			events.append(["rage_end", k.id, 0])
+	var maxv := k.top * k.speed_mul * k.skill
+	var top := maxv
+	if k.rage_t > 0.0:
+		top *= 1.5
+	elif k.boost_t > 0.0:
+		top *= 1.0 + k.boost_k
+	else:
+		if k.offroad:
+			top *= 0.5
+		elif k.mud:
+			top *= 0.6
+	if k.zap_t > 0.0 and k.rage_t <= 0.0:
+		top *= 0.7
+	if k.drafting:
+		top *= 1.04
+	# drifting: starts with a hop while turning at speed; let go to fire the mini-turbo
+	if control and k.rage_t <= 0.0:
+		if k.drift == 0 and k.in_drift and absf(steer) > 0.3 and k.f > maxv * 0.5 and not k.offroad:
+			k.drift = 1 if steer > 0.0 else -1
+			k.charge = 0.0
+			k.hop_t = 0.22
+			events.append(["hop", k.id, 0])
+		elif k.drift != 0:
+			if not k.in_drift or k.f < maxv * 0.35 or k.offroad:
+				var lv := k.turbo_level()
+				if lv > 0 and k.in_drift == false and not k.offroad:
+					_boost(k, TURBO_TIME[lv - 1], 0.3)
+					events.append(["turbo", k.id, lv])
+				k.drift = 0
+				k.charge = 0.0
+			else:
+				var was := k.turbo_level()
+				k.charge += dt * (1.0 + 0.6 * steer * k.drift)
+				if k.turbo_level() > was:
+					events.append(["charge", k.id, k.turbo_level()])
+	else:
+		k.drift = 0
+		k.charge = 0.0
+	# turn
+	var fwd := Vector2(cos(k.a), sin(k.a))
+	var f0 := k.vel.dot(fwd)
+	var rate := 0.0
+	if control:
+		if k.drift != 0:
+			rate = k.drift * (DRIFT_BASE + DRIFT_RANGE * steer * k.drift)
+		else:
+			var bite := clampf(absf(f0) / (maxv * 0.3), 0.0, 1.0)
+			rate = steer * TURN * bite * (1.0 - 0.25 * clampf(absf(f0) / maxf(top, 1.0), 0.0, 1.0))
+			if f0 < -0.5:
+				rate = -rate
+	k.a = wrapf(k.a + rate * dt, -PI, PI)
+	fwd = Vector2(cos(k.a), sin(k.a))
+	var side := Vector2(-fwd.y, fwd.x)
+	var f := k.vel.dot(fwd)
+	var l := k.vel.dot(side)
+	if control:
+		if gas:
+			if f < top:
+				f = minf(top, f + ACCEL * (2.4 if (k.boost_t > 0.0 or k.rage_t > 0.0) else 1.0) * dt)
+			else:
+				f = maxf(top, f - 14.0 * dt)
+		elif brake:
+			if f > 0.5:
+				f -= BRAKE * dt
+			else:
+				f = maxf(-maxv * 0.35, f - ACCEL * 0.6 * dt)
+		else:
+			f = move_toward(f, 0.0, 7.0 * dt)
+			if f > top:
+				f = maxf(top, f - 14.0 * dt)
+	else:
+		f = move_toward(f, 0.0, (40.0 if k.flip_t > 0.0 else 16.0) * dt)
+	l *= exp(-(DRIFT_GRIP if k.drift != 0 else GRIP) * grip * dt)
+	k.vel = fwd * f + side * l
+	k.f = f
+	k.pos += k.vel * dt
+	# where on the track
+	var best := k.idx
+	var best_d := INF
+	for j in range(-2, 5):
+		var i := posmod(k.idx + j, n)
+		var p: Vector3 = track.pos[i]
+		var dd := Vector2(p.x, p.z).distance_squared_to(k.pos)
+		if dd < best_d:
+			best_d = dd
+			best = i
+	var move := best - k.idx
+	if move > n / 2:
+		move -= n
+	elif move < -n / 2:
+		move += n
+	k.idx = best
+	var sp: Vector3 = track.pos[best]
+	var sdir: Vector2 = track.dir[best]
+	var sright: Vector2 = track.right[best]
+	var rel := k.pos - Vector2(sp.x, sp.z)
+	var along := rel.dot(sdir) / float(track.step)
+	k.d = rel.dot(sright)
+	var old_lap := lap_of(k)
+	k.prog += move
+	k.along = along
+	k.y = Tracks.at(track, best + clampf(along, -1.0, 1.0), 0.0).y
+	var half: float = track.half
+	k.offroad = absf(k.d) > half and track.edge == "grass"
+	if track.edge == "fall":
+		if absf(k.d) > half + 0.9 and k.rage_t <= 0.0:
+			k.fall_t = 1.3
+			k.drift = 0
+			k.boost_t = 0.0
+			events.append(["fall", k.id, 0])
+			return
+		if k.rage_t > 0.0:
+			_clamp_side(k, sp, sdir, sright, half, rel)
+	elif absf(k.d) > float(track.limit):
+		_clamp_side(k, sp, sdir, sright, float(track.limit), rel)
+		if absf(k.f) > 8.0:
+			events.append(["wall", k.id, 0])
+		k.vel *= 0.82
+	# pads, mud, boxes
+	k.mud = false
+	var near: int = _near[best]   # bit 1 = mud close, 2 = a pad, 4 = a box row
+	if near & 1:
+		for z in track.mud:
+			if (z.pos as Vector2).distance_to(k.pos) < float(z.r):
+				k.mud = true
+	if near & 2:
+		for b in track.boosts:
+			var off := _wrap_i(k.idx - int(b.i), n)
+			if off >= 0 and off <= 3 and absf(k.d - float(b.d)) < 2.6:
+				if k.boost_t < 0.5:
+					events.append(["pad", k.id, 0])
+				_boost(k, 0.9, 0.35)
+	if near & 4:
+		for b in boxes:
+			if b.t <= 0.0:
+				var bp: Vector3 = b.pos
+				if Vector2(bp.x, bp.z).distance_to(k.pos) < 2.1 and absf(bp.y - k.y) < 3.0:
+					b.t = 2.5
+					events.append(["box", k.id, boxes.find(b)])
+					if k.item < 0 and k.roul <= 0.0:
+						k.roul = 1.5 if k.human else 1.0
+	# using what you hold
+	if k.in_use:
+		k.in_use = false
+		if k.item >= 0 and control and k.rage_t <= 0.0:
+			_use_item(k)
+	# wrong way
+	if fwd.dot(sdir) < -0.3 and absf(k.f) > 3.0:
+		k.wrong_t += dt
+	else:
+		k.wrong_t = 0.0
+	# laps
+	var new_lap := lap_of(k)
+	if new_lap > old_lap and not k.finished:
+		if new_lap >= laps:
+			k.finished = true
+			k.finish_time = t
+			finish_count += 1
+			events.append(["finish", k.id, finish_count])
+		else:
+			events.append(["lap", k.id, new_lap + 1])
+
+func _wrap_i(v: int, n: int) -> int:
+	v = posmod(v, n)
+	return v - n if v > n / 2 else v
+
+func _clamp_side(k: Kart, sp: Vector3, sdir: Vector2, sright: Vector2, limit: float, rel: Vector2) -> void:
+	if absf(k.d) <= limit:
+		return
+	var s := signf(k.d)
+	k.pos = Vector2(sp.x, sp.z) + sdir * rel.dot(sdir) + sright * (s * limit)
+	var out := k.vel.dot(sright) * s
+	if out > 0.0:
+		k.vel -= sright * (s * out * 1.4)
+	k.d = s * limit
+
+## Laps finished so far (0 on the first lap).
+func lap_of(k: Kart) -> int:
+	return int(floor(k.prog / float(track.n))) if k.prog >= 0.0 else -1
+
+func _respawn(k: Kart) -> void:
+	var p: Vector3 = track.pos[k.idx]
+	k.pos = Vector2(p.x, p.z)
+	k.y = p.y
+	k.a = (track.dir[k.idx] as Vector2).angle()
+	k.vel = Vector2.ZERO
+	k.f = 0.0
+	k.d = 0.0
+	k.safe_t = 1.5
+	events.append(["respawn", k.id, 0])
+
+# ---------- karts meeting ----------
+
+func _karts_meet() -> void:
+	for i in karts.size():
+		var a: Kart = karts[i]
+		if a.fall_t > 0.0:
+			continue
+		for j in range(i + 1, karts.size()):
+			var b: Kart = karts[j]
+			if b.fall_t > 0.0 or absf(a.y - b.y) > 2.5:
+				continue
+			var gap := b.pos - a.pos
+			var dist := gap.length()
+			if dist >= KART_R * 2.0 or dist < 0.001:
+				continue
+			var nrm := gap / dist
+			var push := (KART_R * 2.0 - dist) * 0.5
+			a.pos -= nrm * push
+			b.pos += nrm * push
+			var rel := (b.vel - a.vel).dot(nrm)
+			if rel < 0.0:
+				a.vel += nrm * rel * 0.5
+				b.vel -= nrm * rel * 0.5
+				if rel < -4.0:
+					events.append(["bump", a.id, b.id])
+			if a.rage_t > 0.0 and b.rage_t <= 0.0:
+				hit(b, "spin", a.id)
+			elif b.rage_t > 0.0 and a.rage_t <= 0.0:
+				hit(a, "spin", b.id)
+
+## Slipstream: sit close behind another kart for a moment and you are pulled past it.
+func _drafts(dt: float) -> void:
+	for k in karts:
+		k.drafting = false
+		if k.fall_t > 0.0 or k.f < k.top * 0.6 or k.boost_t > 0.0 or k.rage_t > 0.0:
+			k.draft_t = maxf(0.0, k.draft_t - dt * 2.0)
+			continue
+		var fwd := Vector2(cos(k.a), sin(k.a))
+		for o in karts:
+			if o == k or o.fall_t > 0.0 or absf(o.y - k.y) > 2.5 or o.f < o.top * 0.4:
+				continue
+			var rel: Vector2 = o.pos - k.pos
+			var ahead := rel.dot(fwd)
+			if ahead > 3.0 and ahead < 18.0 and absf(rel.dot(Vector2(-fwd.y, fwd.x))) < 1.9:
+				k.drafting = true
+		if k.drafting:
+			k.draft_t += dt
+			if k.draft_t >= 1.4:
+				k.draft_t = 0.0
+				_boost(k, 1.2, 0.3)
+				events.append(["slip", k.id, 0])
+		else:
+			k.draft_t = maxf(0.0, k.draft_t - dt * 2.0)
+
+## Something hits a kart. Returns true when it took effect (a shield, RAGE or the blink after a hit stop it).
+func hit(k: Kart, kind: String, by: int) -> bool:
+	if k.rage_t > 0.0 or k.safe_t > 0.0 or k.fall_t > 0.0:
+		return false
+	if k.shield_t > 0.0:
+		k.shield_t = 0.0
+		k.safe_t = 0.6
+		events.append(["shield_pop", k.id, by])
+		return false
+	if kind == "flip":
+		k.flip_t = 1.3
+		k.safe_t = 2.4
+	else:
+		k.spin_t = 1.0
+		k.safe_t = 2.0
+	k.drift = 0
+	k.charge = 0.0
+	k.boost_t = 0.0
+	events.append([kind, k.id, by])
+	return true
+
+# ---------- items ----------
+
+func _row_for(k: Kart) -> int:
+	var n := karts.size()
+	if n <= 1 or k.place == 1:
+		return 0
+	if k.place == n:
+		return 4
+	var r := float(k.place - 1) / float(n - 1)
+	return 1 if r <= 0.34 else (2 if r <= 0.67 else 3)
+
+## The box's pick for a kart in this place (public: the test checks the odds).
+func roll_item(k: Kart) -> int:
+	var odds: Dictionary = ITEM_ODDS[_row_for(k)]
+	var total := 0
+	for key in odds:
+		total += int(odds[key])
+	var pick := rng.randi_range(1, total)
+	for key in odds:
+		pick -= int(odds[key])
+		if pick <= 0:
+			return int(key)
+	return NITRO
+
+func _give_item(k: Kart) -> void:
+	k.item = roll_item(k)
+	k.item_n = 3 if k.item == TRIPLE else 1
+	k.use_t = rng.randf_range(0.8, 3.5)
+	events.append(["item", k.id, k.item])
+
+func _spawn(kind: int, k: Kart, at: Vector2) -> Dictionary:
+	var o := {"id": _next_obj, "kind": kind, "pos": at, "y": k.y, "owner": k.id, "t": 0.0, "idx": k.idx, "vel": Vector2.ZERO, "target": -1, "dead": false}
+	_next_obj += 1
+	objs.append(o)
+	return o
+
+func _use_item(k: Kart) -> void:
+	var it := k.item
+	k.item_n -= 1
+	if k.item_n <= 0:
+		k.item = -1
+	var fwd := Vector2(cos(k.a), sin(k.a))
+	events.append(["use", k.id, it])
+	match it:
+		NITRO, TRIPLE:
+			_boost(k, 1.6, 0.35)
+		SHIELD:
+			k.shield_t = 10.0
+		RAGE:
+			k.rage_t = 5.0 + 0.5 * maxi(0, k.place - 3)
+			k.spin_t = 0.0
+			k.flip_t = 0.0
+			k.drift = 0
+		STORM:
+			for o in karts:
+				if o.place < k.place and not o.finished:
+					if hit(o, "spin", k.id):
+						o.zap_t = 4.0
+		OIL, DECOY:
+			_spawn(it, k, k.pos - fwd * 3.0)
+		BOUNCER:
+			var o := _spawn(it, k, k.pos + fwd * 2.6)
+			o.vel = fwd * 46.0
+			o["bounces"] = 0
+		SEEKER:
+			var o := _spawn(it, k, k.pos + fwd * 2.6)
+			o["pf"] = float(k.idx) + 1.5
+			o["d"] = k.d
+			for c in karts:
+				if c.place == k.place - 1:
+					o.target = c.id
+		SKYFALL:
+			var o := _spawn(it, k, k.pos)
+			for c in karts:
+				if c.place == 1:
+					o.target = c.id
+
+func _step_objs(dt: float) -> void:
+	var n: int = track.n
+	for o in objs:
+		o.t += dt
+		match int(o.kind):
+			OIL, DECOY:
+				if o.t > 90.0:
+					o.dead = true
+				for k in karts:
+					if (k.id != o.owner or o.t > 0.6) and absf(k.y - float(o.y)) < 2.5 and k.pos.distance_to(o.pos) < 1.9 and k.fall_t <= 0.0:
+						o.dead = true
+						hit(k, "spin" if o.kind == OIL else "flip", o.owner)
+						break
+			BOUNCER:
+				o.pos += o.vel * dt
+				var best := int(o.idx)
+				var best_d := INF
+				for j in range(-4, 8):
+					var i := posmod(int(o.idx) + j, n)
+					var p: Vector3 = track.pos[i]
+					var dd := Vector2(p.x, p.z).distance_squared_to(o.pos)
+					if dd < best_d:
+						best_d = dd
+						best = i
+				o.idx = best
+				var sp: Vector3 = track.pos[best]
+				var sr: Vector2 = track.right[best]
+				var d := ((o.pos as Vector2) - Vector2(sp.x, sp.z)).dot(sr)
+				o.y = sp.y
+				var edge: float = float(track.half) if track.edge != "grass" else float(track.limit)
+				if absf(d) > edge:
+					if track.edge == "fall":
+						o.dead = true
+					else:
+						var out: float = (o.vel as Vector2).dot(sr) * signf(d)
+						if out > 0.0:
+							o.vel -= sr * (signf(d) * out * 2.0)
+							o.bounces += 1
+							events.append(["bounce", -1, o.id])
+				if o.t > 7.0 or int(o.bounces) > 5:
+					o.dead = true
+				_obj_hits(o, 2.0, "flip", 0.35)
+			SEEKER:
+				var tk: Kart = karts[o.target] if int(o.target) >= 0 else null
+				if tk != null and (tk.finished or tk.fall_t > 0.0):
+					tk = null
+				if tk != null and (tk.pos.distance_to(o.pos) < 14.0 and absf(tk.y - float(o.y)) < 3.0):
+					o.pos = (o.pos as Vector2).move_toward(tk.pos, 52.0 * dt)
+					o.y = tk.y
+				else:
+					o.pf = float(o.pf) + 52.0 * dt / float(track.step)
+					if tk != null:
+						o.d = move_toward(float(o.d), tk.d, 9.0 * dt)
+					var p := Tracks.at(track, float(o.pf), clampf(float(o.d), -float(track.half), float(track.half)))
+					o.pos = Vector2(p.x, p.z)
+					o.y = p.y
+				if o.t > 7.0:
+					o.dead = true
+				_obj_hits(o, 2.2, "flip", 0.5)
+			SKYFALL:
+				var tk: Kart = karts[o.target] if int(o.target) >= 0 else null
+				if tk == null or tk.id == o.owner:
+					o.dead = true
+					continue
+				if o.t < 2.4:
+					o.pos = tk.pos
+					o.y = tk.y
+				else:
+					o.dead = true
+					events.append(["blast", -1, [o.pos, o.y]])
+					for k in karts:
+						if k.id != o.owner and k.pos.distance_to(o.pos) < 7.0 and absf(k.y - float(o.y)) < 4.0:
+							hit(k, "flip", o.owner)
+	var keep: Array = []
+	for o in objs:
+		if o.dead:
+			events.append(["gone", -1, o.id])
+		else:
+			keep.append(o)
+	objs = keep
+
+func _obj_hits(o: Dictionary, radius: float, kind: String, owner_safe: float) -> void:
+	if o.dead:
+		return
+	for k in karts:
+		if k.id == o.owner and o.t < owner_safe + (99.0 if int(o.kind) == SEEKER else 0.0):
+			continue
+		if k.fall_t <= 0.0 and absf(k.y - float(o.y)) < 2.5 and k.pos.distance_to(o.pos) < radius:
+			o.dead = true
+			hit(k, kind, o.owner)
+			return
+
+# ---------- places ----------
+
+func _rank() -> void:
+	var order := karts.duplicate()
+	order.sort_custom(_ahead)
+	for i in order.size():
+		order[i].place = i + 1
+
+func _ahead(a: Kart, b: Kart) -> bool:
+	if a.finished != b.finished:
+		return a.finished
+	if a.finished:
+		return a.finish_time < b.finish_time
+	return a.prog + a.along > b.prog + b.along
+
+func _end_race() -> void:
+	done = true
+	events.append(["over", -1, 0])
+
+## Finishing order as kart ids (first = winner).
+func results() -> Array:
+	var order := karts.duplicate()
+	order.sort_custom(_ahead)
+	var ids: Array = []
+	for k in order:
+		ids.append(k.id)
+	return ids
+
+# ---------- the computer drivers ----------
+
+func _think(k: Kart, dt: float) -> void:
+	var n: int = track.n
+	var half: float = track.half
+	# rubber band: a little faster when far behind the people, a little slower far ahead
+	k.speed_mul = 1.0
+	if not time_trial:
+		var lead := -INF
+		for h in karts:
+			if h.human and not h.finished:
+				lead = maxf(lead, h.prog)
+		if lead > -INF:
+			var gap := k.prog - lead
+			k.speed_mul = clampf(1.0 - gap / 900.0, 0.93, 1.07)
+	# a lane across the road: wanders, dodges what lies ahead, goes for boxes when empty-handed
+	k.lane_t -= dt
+	if k.lane_t <= 0.0:
+		k.lane_t = rng.randf_range(2.5, 6.0)
+		k.lane = rng.randf_range(-1.0, 1.0) * (half - 2.5)
+	if (_tick + k.id) % 6 == 0:
+		_pick_lane(k, n, half)
+	_steer_ai(k, dt, n, half)
+
+func _pick_lane(k: Kart, n: int, half: float) -> void:
+	if k.item < 0 and k.roul <= 0.0:
+		for b in boxes:
+			var off := _wrap_i(int(b.i) - k.idx, n)
+			if b.t <= 0.0 and off > 0 and off < 14 and absf(float(b.d) - k.d) < 5.0:
+				k.lane = float(b.d)
+				break
+	for o in objs:
+		if int(o.kind) == OIL or int(o.kind) == DECOY:
+			var off := _wrap_i(int(o.idx) - k.idx, n)
+			if off > 0 and off < 12:
+				var sp: Vector3 = track.pos[int(o.idx)]
+				var od := ((o.pos as Vector2) - Vector2(sp.x, sp.z)).dot(track.right[int(o.idx)])
+				if absf(od - k.lane) < 3.0:
+					k.lane = clampf(od + (4.0 if od < 0.0 else -4.0), -(half - 1.5), half - 1.5)
+
+func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
+	var look := 3.0 + absf(k.f) * 0.2
+	var tp := Tracks.at(track, k.idx + look, k.lane)
+	var want := (Vector2(tp.x, tp.z) - k.pos).angle()
+	var diff := wrapf(want - k.a, -PI, PI)
+	k.in_steer = clampf(diff * 3.0, -1.0, 1.0)
+	# brake for the tightest bend in sight
+	var maxc := 0.0
+	var sum := 0.0
+	for j in range(2, int(look * 2.2) + 2):
+		var c: float = track.curv[posmod(k.idx + j, n)]
+		maxc = maxf(maxc, absf(c))
+		if j < 10:
+			sum += c
+	var safe := (1.5 * (0.55 + 0.45 * float(track.grip))) / maxf(maxc, 0.001)
+	if k.drift != 0:
+		safe *= 1.25
+	k.in_gas = k.f < safe
+	k.in_brake = k.f > safe * 1.2
+	# drift through long bends (the better drivers)
+	var bend := sum / 8.0
+	if k.drift == 0:
+		k.in_drift = speed_class > 0 and absf(bend) > 0.024 and signf(bend) == signf(k.in_steer) and absf(k.in_steer) > 0.3 and absf(k.d) < half - 2.0
+	else:
+		var here: float = track.curv[posmod(k.idx + 3, n)]
+		k.in_drift = absf(here) > 0.012 and signf(here) == float(k.drift) and absf(k.d) < half - 1.0
+	# items
+	if k.item >= 0 and k.rage_t <= 0.0:
+		k.use_t -= dt
+		if k.use_t <= 0.0:
+			if _wants_to_use(k, maxc):
+				k.in_use = true
+			k.use_t = 0.5
+
+func _wants_to_use(k: Kart, maxc: float) -> bool:
+	var fwd := Vector2(cos(k.a), sin(k.a))
+	match k.item:
+		NITRO, TRIPLE:
+			return maxc < 0.02 and not k.offroad
+		BOUNCER:
+			for o in karts:
+				if o != k:
+					var rel: Vector2 = o.pos - k.pos
+					if rel.dot(fwd) > 4.0 and rel.dot(fwd) < 30.0 and absf(rel.dot(Vector2(-fwd.y, fwd.x))) < 3.0:
+						return true
+			return rng.randf() < 0.05
+		OIL, DECOY:
+			for o in karts:
+				if o != k:
+					var rel: Vector2 = o.pos - k.pos
+					if rel.dot(fwd) < -3.0 and rel.dot(fwd) > -25.0:
+						return true
+			return rng.randf() < 0.1
+	return true

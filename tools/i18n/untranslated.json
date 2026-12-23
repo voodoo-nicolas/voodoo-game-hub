@@ -781,16 +781,6 @@
  "Icon": [
   "scripts\\games\\death\\death_game.gd"
  ],
- "Icons": [
-  "scripts\\games\\chess\\chess_carousel.gd",
-  "scripts\\games\\sudoku\\sudoku_carousel.gd",
-  "scripts\\games\\knot_untie\\knot_untie_carousel.gd",
-  "scripts\\games\\water_flow\\water_flow_carousel.gd",
-  "scripts\\games\\video_poker\\video_poker_carousel.gd",
-  "scripts\\games\\mini_golf\\mini_golf_carousel.gd",
-  "scripts\\games\\mini_golf_3d\\mini_golf_3d_carousel.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
- ],
  "Ilka": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
@@ -1392,9 +1382,6 @@
  "aaaaaaaaeeeeeeeeeeeeeeeeeeee....eeeeABeAAeee..eeeeeeeeeeeeeeeeeeaaaaaaaaaaaaaaaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "ac%d": [
-  "scripts\\games\\sky_raider\\sky_raider_reloaded.gd"
- ],
  "aggbbbbbyyyxxxxxxxxxyyypppppyyxxxxxxxxxxbbiivfkkkkkfffffAfffkkkicccppnnpppccccnn": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -1421,9 +1408,6 @@
  ],
  "big spots": [
   "scripts\\games\\bug_chain\\bug_chain_art.gd"
- ],
- "bridge_rune%d%s": [
-  "scripts\\games\\star_runner\\star_runner_world.gd"
  ],
  "c_<id>#<n>": [
   "scripts\\common\\achievements.gd"
@@ -1678,9 +1662,6 @@
  ],
  "hangingPiece": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
- ],
- "head%d": [
-  "scripts\\games\\star_runner\\star_runner_world.gd"
  ],
  "hhhaaaaaaaaaaaaaaaaaAAzzzzwqqqaaaaaaaaaaaaaaaaaaahhhhhhhhhhhaaaaaahhhhaaaaaaahhh": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1960,9 +1941,6 @@
  "recipe %s+%s uses an undefined id": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
- "reloaded_%d": [
-  "scripts\\games\\sky_raider\\sky_raider_game.gd"
- ],
  "resume last game": [
   "scripts\\hub\\hub.gd"
  ],
@@ -1974,9 +1952,6 @@
  ],
  "road_paths = ": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
- ],
- "rock_core%d%s": [
-  "scripts\\games\\star_runner\\star_runner_world.gd"
  ],
  "sea/%s.webp": [
   "scripts\\games\\wilson\\wilson_world.gd"
@@ -1992,9 +1967,6 @@
  ],
  "spend DNA on Growth": [
   "scripts\\games\\evolution\\evolution_engine.gd"
- ],
- "spire_tip%d%s": [
-  "scripts\\games\\star_runner\\star_runner_world.gd"
  ],
  "sssssssssssssssssssssssssssssssssss..........aaaaaAA....eeeeeessssssssssssssssaa": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
