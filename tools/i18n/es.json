@@ -18025,5 +18025,6 @@
  "reloaded_%d": null,
  "ac%d": null,
  "Hub code %d": "Código del hub %d",
- "Hub code %d · %d starts with the next launch": "Código del hub %d · el %d empieza en el próximo inicio"
+ "Hub code %d · %d starts with the next launch": "Código del hub %d · el %d empieza en el próximo inicio",
+ "Play now, update later": "Jugar ahora, actualizar después"
 }

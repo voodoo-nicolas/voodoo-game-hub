@@ -1757,7 +1757,8 @@ func _open_setup(multi: bool) -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = m == chosen.m
-		_style_toggle(b, BUTTON)
+		# _style_toggle(b, BUTTON)  # was: a box per way to play (2026-12-23: Yacht's setup had 4 boxes, §19f)
+		bare_button(b, BUTTON)  # §19f: bare text, the picked one coloured and underlined; Start is the one box
 		b.pressed.connect(_on_setup_pick.bind(m, chosen))
 		if m.has("row"):
 			if row == null or m.row != row_id:

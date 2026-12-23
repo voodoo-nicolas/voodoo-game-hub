@@ -1,0 +1,54 @@
+{
+ "hash": "8453a88a231d4f50",
+ "date": "2026-12-23",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎲  NEW GAME (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎲  NEW GAME (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎲  NEW GAME (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

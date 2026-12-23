@@ -196,6 +196,10 @@ func _build() -> void:
 		return
 	_unfixed = _was_fixed and not _rail_fixed()
 	_was_fixed = _rail_fixed()
+	# 2026-12-23: a rebuild (a new manifest, the layout file, an account change) threw the open
+	# game card away. It is opened again on the new layout when its game is still there.
+	var reopen := _detail_id if (_dim != null and is_instance_valid(_dim)) else ""
+	_close_detail()
 	if _rail_fixed():
 		_rail_docked = true   # Side menu: Always shown (switched in Options: the hub rebuilds)
 		_rail_open = true
@@ -231,6 +235,8 @@ func _build() -> void:
 	_home_key = var_to_str([HubData.recent(), HubData.favorites()])
 	_account_key = _profile_name() + str(Auth.is_logged_in())
 	_show(current, false)
+	if reopen != "" and not Catalog.get_game(reopen).is_empty():
+		_open_detail(reopen)
 
 # ---------- metrics ----------
 

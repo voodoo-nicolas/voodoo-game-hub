@@ -1424,11 +1424,86 @@ def lint_menus(m: dict) -> list[str]:
     return errors
 
 
+def hidden_desktop_run(cmd: str | None = None, desktop: str = "hub_review", timeout: int | None = None,
+                       inherit: bool = True) -> int | None:
+    """Windows: runs `cmd` on a separate desktop, so no window it (or a Godot it starts) opens can show
+    on the owner's screen (owner 2026-12-21: test windows on a hidden desktop). Returns its exit code;
+    None when we ended it (its own process only) after `timeout` seconds. `inherit` passes on this
+    process's stdin / stdout / stderr. Without `cmd`: re-runs this very command line with HUB_HIDDEN=1
+    (the start of `boxes` and `contact-sheet`). tools/perf_game_open.py uses it too."""
+    import ctypes
+    import ctypes.wintypes as w
+
+    class STARTUPINFO(ctypes.Structure):
+        _fields_ = [("cb", w.DWORD), ("lpReserved", w.LPWSTR), ("lpDesktop", w.LPWSTR), ("lpTitle", w.LPWSTR),
+                    ("dwX", w.DWORD), ("dwY", w.DWORD), ("dwXSize", w.DWORD), ("dwYSize", w.DWORD),
+                    ("dwXCountChars", w.DWORD), ("dwYCountChars", w.DWORD), ("dwFillAttribute", w.DWORD),
+                    ("dwFlags", w.DWORD), ("wShowWindow", w.WORD), ("cbReserved2", w.WORD),
+                    ("lpReserved2", ctypes.c_void_p), ("hStdInput", w.HANDLE), ("hStdOutput", w.HANDLE),
+                    ("hStdError", w.HANDLE)]
+
+    class PROCESS_INFORMATION(ctypes.Structure):
+        _fields_ = [("hProcess", w.HANDLE), ("hThread", w.HANDLE), ("dwProcessId", w.DWORD), ("dwThreadId", w.DWORD)]
+
+    if cmd is None:
+        os.environ["HUB_HIDDEN"] = "1"
+        cmd = subprocess.list2cmdline([sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]])
+    sys.stdout.flush()
+    sys.stderr.flush()
+    u, k = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True)
+    u.CreateDesktopW.restype = w.HANDLE
+    u.CreateDesktopW.argtypes = [w.LPCWSTR, w.LPCWSTR, ctypes.c_void_p, w.DWORD, w.DWORD, ctypes.c_void_p]
+    u.CloseDesktop.argtypes = [w.HANDLE]
+    k.GetStdHandle.restype = w.HANDLE
+    k.GetStdHandle.argtypes = [w.DWORD]
+    k.SetHandleInformation.argtypes = [w.HANDLE, w.DWORD, w.DWORD]
+    k.CreateProcessW.argtypes = [w.LPCWSTR, w.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, w.BOOL, w.DWORD,
+                                 ctypes.c_void_p, w.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p]
+    k.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
+    k.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
+    k.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
+    k.CloseHandle.argtypes = [w.HANDLE]
+    desk = u.CreateDesktopW(desktop, None, None, 0, 0x10000000, None)   # GENERIC_ALL
+    if not desk:
+        raise ToolError(f"could not make the hidden desktop: {ctypes.WinError(ctypes.get_last_error())}")
+    si, pi = STARTUPINFO(), PROCESS_INFORMATION()
+    si.cb, si.lpDesktop = ctypes.sizeof(si), desktop
+    if inherit:
+        std = [k.GetStdHandle(n & 0xFFFFFFFF) for n in (-10, -11, -12)]
+        for h in std:
+            if h and h != w.HANDLE(-1).value:
+                k.SetHandleInformation(h, 1, 1)   # HANDLE_FLAG_INHERIT
+        si.dwFlags = 0x100                        # STARTF_USESTDHANDLES
+        si.hStdInput, si.hStdOutput, si.hStdError = std
+    try:
+        if not k.CreateProcessW(None, ctypes.create_unicode_buffer(cmd), None, None, bool(inherit), 0x08000000,   # CREATE_NO_WINDOW
+                                None, str(ROOT), ctypes.byref(si), ctypes.byref(pi)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            ended = k.WaitForSingleObject(pi.hProcess, 0xFFFFFFFF if timeout is None else timeout * 1000) == 0
+        except KeyboardInterrupt:
+            ended = False
+        code = w.DWORD()
+        if ended:
+            k.GetExitCodeProcess(pi.hProcess, ctypes.byref(code))
+        else:
+            k.TerminateProcess(pi.hProcess, 1)
+        k.CloseHandle(pi.hThread)
+        k.CloseHandle(pi.hProcess)
+    finally:
+        u.CloseDesktop(desk)
+    return code.value if ended else None
+
+
 def cmd_contact_sheet(args) -> None:
     """Renders every registered menu screen (and pause over live play) per orientation the
     game supports, at text scale 1.0 and 1.4, into games/<id>/review/contact_sheet.png.
     Runs Godot with a window (headless can't render), on a throwaway user:// folder,
     so the player's real saves are never touched (only this game's progress is copied in)."""
+    if os.name == "nt" and not getattr(args, "show", False) and os.environ.get("HUB_HIDDEN") != "1":
+        # 2026-12-23: the windows open on a separate desktop, never on the owner's screen (--show to watch)
+        code = hidden_desktop_run()
+        sys.exit(1 if code is None else code)
     from PIL import Image, ImageDraw, ImageFont
     import tempfile
     gid = args.id
@@ -2022,6 +2097,10 @@ def cmd_boxes(args) -> None:
     counted; the steps that open the other screens (play, pause, pop-ups) are listed per game in
     tools/box_steps.json as tools/shot.gd steps, with `boxes:<screen>` where a count is taken.
     Runs Godot with a window on a throwaway user:// folder: the player's saves are never touched."""
+    if os.name == "nt" and not getattr(args, "show", False) and os.environ.get("HUB_HIDDEN") != "1":
+        # 2026-12-23: the windows open on a separate desktop, never on the owner's screen (--show to watch)
+        code = hidden_desktop_run()
+        sys.exit(1 if code is None else code)
     import hub_lints
     import tempfile
     m = load_manifest()
@@ -2034,7 +2113,12 @@ def cmd_boxes(args) -> None:
         review = GAME_MEDIA / gid / "review"
         (review / "boxes").mkdir(parents=True, exist_ok=True)
         (review / ".gdignore").write_text("", encoding="utf-8")  # never imported, never in the pack
-        steps = ["close_info", "wait:40", "boxes:landing", "shot:landing"] + list(steps_by_game.get(gid, []))
+        # steps = ["close_info", "wait:40", "boxes:landing", "shot:landing"] + list(steps_by_game.get(gid, []))
+        # 2026-12-23: a game with no steps of its own still gets the kit's "Choose how to play" screens
+        # counted (shot.gd skips the ones it does not have). End dialogs stay per game.
+        kit_setup = ["kit:setup_solo", "wait:20", "boxes:setup_solo", "shot:setup_solo", "back",
+                     "kit:setup_multi", "wait:20", "boxes:setup_multi", "shot:setup_multi", "back"]
+        steps = ["close_info", "wait:40", "boxes:landing", "shot:landing"] + list(steps_by_game.get(gid, kit_setup))
         screens: list[dict] = []
         for run, size in BOX_SHAPES:
             with tempfile.TemporaryDirectory() as tmp:
@@ -3322,11 +3406,13 @@ def main() -> int:
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser("boxes", help="count the boxes on a game's screens (STANDARDS 19f) into its review folder")
     p.add_argument("ids", nargs="+")
+    p.add_argument("--show", action="store_true", help="open the windows on this desktop (default: a hidden one)")
     p.set_defaults(fn=cmd_boxes)
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
     p = sub.add_parser("contact-sheet", help="render every menu screen of a game for review (menu-redesign skill)")
     p.add_argument("id")
     p.add_argument("--screens", help="comma list: re-shoot only these screens, keep the other shots")
+    p.add_argument("--show", action="store_true", help="open the windows on this desktop (default: a hidden one)")
     p.set_defaults(fn=cmd_contact_sheet)
     p = sub.add_parser("todo")
     p.add_argument("ids", nargs="*")

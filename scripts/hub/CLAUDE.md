@@ -53,7 +53,8 @@ game starts but "which packs are mounted", "did we fetch the manifest" and
   top (`sticky_layer`, `_update_sticky()` every frame in `_process` -- the
   scroll signal fires before the list moves). It's the same toggle: tapping
   it closes the category and scrolls its row back into view.
-  Test: `tools/test_sticky_header.gd`.
+  (Its test `tools/test_sticky_header.gd` was deleted 2026-12-23, owner: it drove
+  the old accordion menu and never finished on the current one.)
 - **Drag-to-scroll**: every row/tile is a full-size Button that swallows
   presses, so the list scrolls through a shared `DragScroll` child
   (`scripts/common/drag_scroll.gd`); `_toggle_category` / `_on_tile_pressed`

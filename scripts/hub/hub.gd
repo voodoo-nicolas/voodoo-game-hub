@@ -276,7 +276,16 @@ func _notification(what: int) -> void:
 		if not _opening.is_empty():
 			return   # a game is loading behind the intro clip
 		if not get_tree().get_nodes_in_group("modal_overlay").filter(func(n): return n.is_visible_in_tree() and n != layout_d._dim).is_empty():
-			return   # a dialog / the Options layer handles its own back
+			# return   # a dialog / the Options layer handles its own back
+			# 2026-12-23: the hub's own dialogs and the download bar have no script, so back did
+			# nothing on them. Back now cancels a download or closes the newest hub dialog.
+			if download_overlay != null and is_instance_valid(download_overlay):
+				_close_download_overlay(str(download_overlay.get_meta("game_id", "")))
+			else:
+				var mine: Array = get_children().filter(func(n): return n.has_meta("hub_dialog") and not n.is_queued_for_deletion())
+				if not mine.is_empty():
+					mine[-1].queue_free()
+			return   # Options and the paywall handle their own back
 		if not layout_d.handle_back():
 			get_tree().quit()   # on Home: leave the app, as before
 		return
@@ -942,7 +951,11 @@ func favorites_synced() -> void:
 ## Leaving the hub (a game, another screen, quitting): collect the Options preload so the
 ## loader doesn't keep it (or a half-done load) alive after the hub is gone.
 func _exit_tree() -> void:
-	get_tree().quit_on_go_back = true   # games keep Android's default back
+	# get_tree().quit_on_go_back = true   # games keep Android's default back
+	# 2026-12-23: left off. With it on, Godot closes the app on every back press AFTER the game's
+	# own back handler ran (Landing -> hub, play -> pause), so back in a game quit the app
+	# (STANDARDS N4: back = one step up). Only the hub's Home leaves the app, by its own quit().
+	# To check on a phone: back on a game's Landing returns to the hub.
 	if _opening_loader != null:   # left while a game was loading: a thread must be waited for
 		_opening_loader.wait_to_finish()
 		_opening_loader = null
@@ -1486,6 +1499,12 @@ func _start_download(game: Dictionary) -> void:
 	var is_update: bool = Catalog.is_downloaded(game.id)
 	download_overlay = _build_download_overlay(
 			(tr("Updating %s...") if is_update else tr("Downloading %s...")) % Lang.pick(game, "title"), game.id)
+	if is_update:
+		# 2026-12-23: an update never stands between the player and the game. The copy on the
+		# device plays now; the newer pack is fetched at the next tap after a restart.
+		var now_btn := _dialog_button(tr("Play now, update later"))
+		now_btn.pressed.connect(_play_now_instead.bind(str(game.id)))
+		download_overlay.get_meta("close_button").add_sibling(now_btn)
 	add_child(download_overlay)
 	var http: HTTPRequest = Catalog.download(game.id, _on_download_done.bind(game.id))
 	download_overlay.set_meta("http", http)
@@ -1527,6 +1546,12 @@ func _on_download_done(error: String, id: String) -> void:
 		download_overlay.get_meta("progress_bar").visible = false
 		download_overlay.get_meta("close_button").text = tr("Close")
 
+func _play_now_instead(id: String) -> void:
+	_close_download_overlay(id)
+	var game: Dictionary = Catalog.get_game(id)
+	if not game.is_empty() and Catalog.is_downloaded(id):
+		_launch(game)
+
 ## Both "Cancel" mid-download and "Close" after a failure.
 func _close_download_overlay(id: String = "") -> void:
 	if id != "":
@@ -1558,6 +1583,7 @@ func _build_download_overlay(status_text: String, id: String) -> Control:
 	box.add_child(close_btn)
 
 	overlay.set_meta("status_label", status_label)
+	overlay.set_meta("game_id", id)
 	overlay.set_meta("progress_bar", progress_bar)
 	overlay.set_meta("close_button", close_btn)
 	return overlay
@@ -1616,6 +1642,7 @@ func _build_dialog_frame(title_text: String) -> Array:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.add_to_group("modal_overlay")  # stops the list's drag-scrolling
+	overlay.set_meta("hub_dialog", true)   # Android back closes it (_notification)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)

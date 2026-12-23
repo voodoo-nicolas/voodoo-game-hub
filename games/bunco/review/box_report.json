@@ -1,0 +1,52 @@
+{
+ "hash": "377a6d2bbc3cc241",
+ "date": "2026-12-23",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🤖  VS COMPUTER (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🤖  VS COMPUTER (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

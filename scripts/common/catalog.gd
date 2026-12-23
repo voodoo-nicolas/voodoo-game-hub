@@ -393,7 +393,10 @@ func _on_manifest_fetched(parsed: Variant) -> void:
 	_fetch_in_flight = false
 	var ok := false
 	if typeof(parsed) == TYPE_DICTIONARY:
-		var before := JSON.stringify(categories)
+		# var before := JSON.stringify(categories)
+		# 2026-12-23: the banner and Start here picks count too (a manifest that changed only
+		# those was adopted silently and the banner stayed stale until the next start).
+		var before := JSON.stringify([categories, featured, starter])
 		ok = _apply_manifest(parsed)
 		if ok:
 			_last_fetch_ok_msec = Time.get_ticks_msec()
@@ -401,7 +404,7 @@ func _on_manifest_fetched(parsed: Variant) -> void:
 			var to_cache: Dictionary = parsed.duplicate()
 			to_cache["_cached_by_build"] = Version.BUILD_NUMBER
 			SaveUtil.write(CACHED_MANIFEST, to_cache)
-			if JSON.stringify(categories) != before:
+			if JSON.stringify([categories, featured, starter]) != before:
 				catalog_changed.emit()
 	var waiters := _manifest_waiters
 	_manifest_waiters = []
