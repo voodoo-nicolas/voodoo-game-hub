@@ -67,7 +67,8 @@ Code `scripts/hub/layout_d.gd` + `categories.gd`. Tests `tools/test_layout_d.gd`
 screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L.
 - **2L.1 Rail order** (left, full height): Profile & settings (pinned) · Search · Home · Favorites · the categories
   in `categories.gd` order. `[test: test_layout_d.gd]`
-- **2L.2** A category with fewer than 6 live games (`MIN_GAMES_TO_SHOW`) is hidden. `[test]`
+- **2L.2** A category with fewer than 6 live games (`MIN_GAMES_TO_SHOW`) is hidden; the layout file may set another
+  minimum for one category (2L.15). `[test]`
 - **2L.3** A game in the `dev` category ("In development") shows only there: never in New, Recently updated,
   Continue playing, Favorites, the banner, search or the Multiplayer screen. `[test]`
 - **2L.4** Phone rail: icons only (long-press shows the name). Tablet / PC: icon + label, 160-250 dp wide. `[shot]`
@@ -94,6 +95,19 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 - **2L.14 Manifest fields**: per game `category` (one id of `categories.gd`), `tags` (lowercase words), `added`
   (YYYY-MM-DD); pack entry `updated` (YYYY-MM-DD, stamped by `bump-pack`); top level `featured` and `starter` (live,
   not archived, game ids). `[lint E; missing category = W]`
+- **2L.15 Layout file** (owner 2026-12-23): `hub_layout.json` beside the manifest decides, with no app update, the
+  banner (each game may carry its own line and `from` / `until` dates), Start here, the Home rows and their order
+  (built-in rows, one category placed by hand, hand-picked or tag rows with EN + ES titles and dates), and changes
+  to the category list (new category with labels, hidden, `min_games`, games placed `first`, rail order) plus
+  `also_in` (a game shown in more categories). Format: header of `scripts/common/hub_layout.gd`. The app reads the
+  live file, else its cache, else its bundled copy; a file it can't read changes nothing. 2L.3 holds whatever the
+  file says. `sync` copies today's banner and Start here into the manifest for apps from before the file.
+  To change the hub: edit the file, `python tools/hub.py check`, push to master. `[lint E; test: test_hub_layout.gd]`
+- **2L.16 Core pack** (owner 2026-12-23): the hub's shared code (`scripts/common`, `scripts/hub`, `scripts/account`,
+  `scenes/hub`) can reach phones as a downloaded pack instead of a new APK. `docs/claude/core-pack.md` has the rules;
+  the hard ones: Boot is the first autoload; `boot.gd` and `version.gd` are never in a core pack; a core pack goes to
+  testers first; it never changes what an app's store listing, permissions or payments promise (that needs a
+  release); ask the owner before `publish-core`. `[lint E; test: test_hub_layout.gd]`
 
 ### 2a. Content rules (was "Game Browser": the browser itself is retired, history file §2a)
 - **2a.1** The Drinking Games category is archived and hidden everywhere. No live game references alcohol. `[review]`
@@ -375,6 +389,9 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 |---|---|---|
 | Auth | `auth.gd` | sign up / in / out, sync, leaderboards, remembered accounts (up to 5), whose progress is on this device |
 | Catalog | `catalog.gd` | manifest, download / mount packs, versions |
+| Boot | `boot.gd` | first autoload: mounts a downloaded core pack over the app's shared code, falls back when it fails (§2L.16) |
+| CoreUpdate | `core_update.gd` | downloads and checks the core pack the manifest names (child of Catalog) |
+| HubLayout | `hub_layout.gd` | reads `hub_layout.json`: banner, Home rows, category changes (§2L.15) |
 | HubData | `hub_data.gd` | ★ favorites (follow the account), recently played, play time |
 | IntroVideo | `intro_video.gd` | brand video when a game opens (N8) |
 | GameInfo | `game_info.gd` | How to Play, first-play pause, results, stats |

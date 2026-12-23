@@ -329,7 +329,9 @@ func subscription_terms() -> String:
 		parts.append(tr("%d days free") % trial)
 	var intro := str(prices.get(HUB_PRODUCT + ":intro", FALLBACK_PRICES[HUB_PRODUCT + ":intro"]))
 	if intro != "":
-		parts.append(tr("%s/month for %d months") % [intro, INTRO_MONTHS])
+		# parts.append(tr("%s/month for %d months") % [intro, INTRO_MONTHS])
+		# 2026-12-23: the number of intro months is the one Play reports for the offer.
+		parts.append(tr("%s/month for %d months") % [intro, int(prices.get(HUB_PRODUCT + ":intro_periods", INTRO_MONTHS))])
 	parts.append(tr("%s/month") % price(HUB_PRODUCT))
 	return tr(", then ").join(parts)
 

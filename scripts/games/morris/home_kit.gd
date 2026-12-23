@@ -2188,6 +2188,10 @@ func _occult_blocked() -> bool:
 	return st != null and st.has_method("safety_on") and bool(st.safety_on("occult"))
 
 func _has_skins() -> bool:
+	# cfg "skull": false = this game has no second look, whatever methods it has (an empty
+	# _set_skin used to switch the Skull Mode badge and the Look row on; 2026-12-23).
+	if cfg.has("skull"):
+		return bool(cfg.skull)
 	var g := get_parent()
 	return g != null and (bool(cfg.get("retro", false)) or g.has_method("_set_skin") or (g.has_method("_set_voodoo") and ResourceLoader.exists(VOODOO_PATH)))
 

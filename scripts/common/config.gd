@@ -22,6 +22,8 @@ const REPO_URL := "https://github.com/" + GITHUB_OWNER + "/" + GITHUB_REPO
 const RELEASES_PAGE_URL := REPO_URL + "/releases/latest"
 const LATEST_RELEASE_API := "https://api.github.com/repos/" + GITHUB_OWNER + "/" + GITHUB_REPO + "/releases/latest"
 const MANIFEST_URL := "https://raw.githubusercontent.com/" + GITHUB_OWNER + "/" + GITHUB_REPO + "/" + GITHUB_BRANCH + "/manifest.json"
+## hub_layout.json beside it: banner, Home rows, category changes (scripts/common/hub_layout.gd).
+const LAYOUT_URL := "https://raw.githubusercontent.com/" + GITHUB_OWNER + "/" + GITHUB_REPO + "/" + GITHUB_BRANCH + "/hub_layout.json"
 ## Fallback when a manifest entry has no "url" of its own.
 const PACK_BASE_URL := REPO_URL + "/releases/download/" + PACK_RELEASE_TAG + "/"
 ## The shared music library (since v0.33, music_library.gd): the track list

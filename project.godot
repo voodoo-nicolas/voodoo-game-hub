@@ -22,6 +22,7 @@ boot_splash/stretch_mode=4
 
 [autoload]
 
+Boot="*res://scripts/common/boot.gd"
 Lang="*res://scripts/common/lang.gd"
 Auth="*res://scripts/common/auth.gd"
 Catalog="*res://scripts/common/catalog.gd"

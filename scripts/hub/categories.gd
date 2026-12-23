@@ -49,13 +49,73 @@ const ART_GROUP := {
 }
 
 static func art_group(id: String) -> String:
-	return str(ART_GROUP.get(id, ""))
+	if ART_GROUP.has(id):
+		return str(ART_GROUP[id])
+	# A category from the layout file: the pictures of the one it names ("art"), else Arcade's.
+	return str(ART_GROUP.get(str(info(id).get("art", "")), ART_GROUP["arcade"]))
+
+## hub_layout.json (scripts/common/hub_layout.gd, owner 2026-12-23) can change this list without
+## an app update: new categories, other labels, a category hidden, its own minimum, the rail
+## order. Catalog calls apply() with the file's "categories"; everything below reads the result.
+## A new category borrows another one's pictures ("art": "<id>") and uses an icon the app has.
+static var _list: Array = []        # LIST + the layout's changes; empty = LIST as it is
+static var _order := "alpha"
+const NEW_ICON := "device-gamepad-2"
+
+static func apply(changes: Array, order: String = "alpha") -> void:
+	_order = "listed" if order == "listed" else "alpha"
+	_list = []
+	if changes.is_empty():
+		return
+	var by_id := {}
+	for c in LIST:
+		by_id[c.id] = c.duplicate()
+	var listed: Array = []
+	for ch in changes:
+		var id := str(ch.get("id", ""))
+		if id == "":
+			continue
+		var is_new := not by_id.has(id)
+		if is_new:
+			if str(ch.get("en", "")) == "":
+				continue   # a new category needs at least its English label
+			by_id[id] = {"id": id, "en": "", "es": "", "es_short": "", "icon": NEW_ICON}
+		var c: Dictionary = by_id[id]
+		for k in ch:
+			if k != "id":
+				c[k] = ch[k]
+		if str(c.get("es", "")) == "":
+			c["es"] = c.en
+		if not ResourceLoader.exists(icon_path(str(c.get("icon", "")))):
+			c["icon"] = NEW_ICON
+		if id == DEV_ID:
+			c.erase("hidden")   # testers always see In development
+		if not listed.has(id):
+			listed.append(id)
+	# "listed": the file's categories first, in its order, then the rest in LIST's order.
+	for c in LIST:
+		if not listed.has(c.id):
+			listed.append(c.id)
+	for id in listed:
+		_list.append(by_id[id])
+
+static func all() -> Array:
+	return LIST if _list.is_empty() else _list
 
 ## In display order: alphabetical by the label the player reads (owner 2026-11-30; Spanish sorts
-## in Spanish), "In development" always last. LIST's own order no longer matters.
+## in Spanish), or the layout file's own order ("category_order": "listed"); "In development"
+## always last. Hidden categories are left out (their games stay valid and searchable).
 static func ids() -> Array:
-	var out: Array = LIST.map(func(c): return c.id)
-	out.sort_custom(_label_less)
+	var out: Array = []
+	for c in all():
+		if not bool(c.get("hidden", false)):
+			out.append(c.id)
+	if _order == "listed":
+		if out.has(DEV_ID):
+			out.erase(DEV_ID)
+			out.append(DEV_ID)
+	else:
+		out.sort_custom(_label_less)
 	return out
 
 static func _label_less(a: String, b: String) -> bool:
@@ -63,14 +123,26 @@ static func _label_less(a: String, b: String) -> bool:
 		return b == DEV_ID
 	return label(a).naturalnocasecmp_to(label(b)) < 0
 
+## A category a game may name, shown or hidden.
 static func is_valid(id: String) -> bool:
-	return ids().has(id)
+	return not info(id).is_empty()
 
 static func info(id: String) -> Dictionary:
-	for c in LIST:
+	for c in all():
 		if c.id == id:
 			return c
 	return {}
+
+## How many live games a category needs before the rail and Home show it.
+static func min_games(id: String) -> int:
+	if id == DEV_ID:
+		return 1
+	return int(info(id).get("min_games", MIN_GAMES_TO_SHOW))
+
+## Games the layout file puts at the front of a category, in its order.
+static func first(id: String) -> Array:
+	var f = info(id).get("first", [])
+	return f if f is Array else []
 
 ## The label in the current language; `short` = the narrow rail's version where one exists.
 static func label(id: String, short: bool = false) -> String:
@@ -78,7 +150,7 @@ static func label(id: String, short: bool = false) -> String:
 	if c.is_empty():
 		return id
 	var es := TranslationServer.get_locale().begins_with("es")
-	if es and short and str(c.es_short) != "":
+	if es and short and str(c.get("es_short", "")) != "":
 		return str(c.es_short)
 	return str(c.es) if es else str(c.en)
 

@@ -24,8 +24,14 @@ const Config = preload("res://scripts/common/config.gd")
 const Version = preload("res://scripts/common/version.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 
+const HubLayout = preload("res://scripts/common/hub_layout.gd")
+const CoreUpdate = preload("res://scripts/common/core_update.gd")
+
 const BUNDLED_MANIFEST := "res://manifest.json"
 const CACHED_MANIFEST := "user://manifest_cache.json"
+## hub_layout.json (hub_layout.gd): banner, Home rows, category changes. Same three sources.
+const BUNDLED_LAYOUT := "res://hub_layout.json"
+const CACHED_LAYOUT := "user://hub_layout_cache.json"
 const PACK_VERSIONS_PATH := "user://pack_versions.json"
 const PACKS_DIR := "user://packs"
 const PACK_MAGIC := "GDPC"
@@ -86,6 +92,13 @@ var store_config: Dictionary = {}
 var featured: Array = []
 var starter: Array = []
 const Categories = preload("res://scripts/hub/categories.gd")
+## The layout file, cleaned by HubLayout.parse(); {} = none, the hub's built-in Home.
+var layout: Dictionary = {}
+var _manifest_featured: Array = []   # the manifest's own picks: used when the layout names none
+var _manifest_starter: Array = []
+## The core pack downloader (core_update.gd) and the manifest's last "core" value.
+var _core: Node = null
+var _core_raw: Variant = null
 
 ## Age ratings (since v0.35, compliance pack Task 4). Each manifest game has
 ## "content": {"min_age", "descriptors", "notes"}. When the manifest carries any
@@ -110,6 +123,14 @@ func _ready() -> void:
 		au.signed_out.connect(_on_signed_out)
 	DirAccess.make_dir_recursive_absolute(PACKS_DIR)
 	_remove_partial_downloads()
+	_core = CoreUpdate.new()
+	_core.name = "CoreUpdate"
+	add_child(_core)
+	# The layout first: the manifest's games are sorted into its categories.
+	var cached_layout = SaveUtil.read(CACHED_LAYOUT)
+	var layout_usable: bool = cached_layout is Dictionary and int(cached_layout.get("_cached_by_build", 0)) >= Version.BUILD_NUMBER
+	if not (layout_usable and _apply_layout(cached_layout)):
+		_apply_layout(_read_json_file(BUNDLED_LAYOUT))
 
 	# A cache written by an older APK is ignored: the newer bundled manifest
 	# that shipped with this build is at least as fresh.
@@ -158,8 +179,21 @@ func is_downloaded(id: String) -> bool:
 	return FileAccess.file_exists(_pack_path(id))
 
 func local_version(id: String) -> int:
-	var data = SaveUtil.read(PACK_VERSIONS_PATH)
-	return 0 if data == null else int(data.get(id, 0))
+	# var data = SaveUtil.read(PACK_VERSIONS_PATH)
+	# return 0 if data == null else int(data.get(id, 0))
+	return int(_pack_versions().get(id, 0))
+
+## user://pack_versions.json, read once: every tile asks for its version on every menu build
+## (150+ file reads and JSON parses per build until 2026-12-23).
+var _versions: Dictionary = {}
+var _versions_read := false
+
+func _pack_versions() -> Dictionary:
+	if not _versions_read:
+		var data = SaveUtil.read(PACK_VERSIONS_PATH)
+		_versions = data if data is Dictionary else {}
+		_versions_read = true
+	return _versions
 
 ## True if tapping this game must download before it can launch: never
 ## downloaded, or a newer version is published and it isn't mounted yet.
@@ -181,7 +215,7 @@ func needs_download(id: String) -> bool:
 ## session is left out unless `include_mounted` (it updates after the next app
 ## start); games running from local source (editor) never count.
 func updates_available(include_mounted: bool = false) -> Array:
-	var data = SaveUtil.read(PACK_VERSIONS_PATH)
+	var data = _pack_versions()
 	var out: Array = []
 	for id in _games_by_id:
 		if _overlays(id):
@@ -256,6 +290,104 @@ func refresh_manifest(max_age_sec: int = 0, on_done: Callable = Callable()) -> v
 		return
 	_fetch_in_flight = true
 	_get_json(Config.MANIFEST_URL, _on_manifest_fetched)
+	_get_json(Config.LAYOUT_URL, _on_layout_fetched)
+
+## The live hub_layout.json. A bad or missing file changes nothing (the last good one stays).
+func _on_layout_fetched(parsed: Variant) -> void:
+	if not (parsed is Dictionary):
+		return
+	var before := JSON.stringify([layout, featured, starter])
+	if not _apply_layout(parsed):
+		return
+	var to_cache: Dictionary = parsed.duplicate()
+	to_cache["_cached_by_build"] = Version.BUILD_NUMBER
+	SaveUtil.write(CACHED_LAYOUT, to_cache)
+	if JSON.stringify([layout, featured, starter]) != before:
+		categories = refiltered()
+		catalog_changed.emit()
+
+## Adopts a layout file; false (nothing changed) when it isn't one this app understands.
+func _apply_layout(raw: Variant) -> bool:
+	var parsed := HubLayout.parse(raw)
+	if parsed.is_empty():
+		return false
+	layout = parsed
+	Categories.apply(layout.categories, layout.order)
+	_resolve_categories()
+	_refresh_picks()
+	return true
+
+## Each game's category id: its own when the category exists (app list + layout file), else the
+## old group's, else the fallback. Run again whenever the manifest or the layout changes.
+func _resolve_categories() -> void:
+	for cat in _all_categories:
+		for g in cat.games:
+			var want := str(g.get("category_raw", ""))
+			g["category"] = want if Categories.is_valid(want) else str(Categories.FROM_OLD.get(str(cat.get("name", "")), Categories.FALLBACK))
+
+## Banner and Start here: the layout file's picks that are on today, else the manifest's.
+func _refresh_picks() -> void:
+	var today := HubLayout.today()
+	if bool(layout.get("has_banner", false)):
+		featured = _id_list(layout.banner.filter(func(e): return HubLayout.active(e, today)).map(func(e): return e.id))
+	else:
+		featured = _manifest_featured
+	starter = _id_list(layout.starter) if bool(layout.get("has_starter", false)) else _manifest_starter
+
+## The banner's small line for a game: the layout file's own ("New"), else "" (the hub then
+## writes "Featured").
+func banner_tag(id: String) -> String:
+	for e in layout.get("banner", []):
+		if str(e.id) == id:
+			var es := TranslationServer.get_locale().begins_with("es")
+			return str(e.tag_es) if es and str(e.tag_es) != "" else str(e.tag)
+	return ""
+
+## Home's rows under Continue playing, as keys for the hub: "new", "updated", "favs",
+## "cat:<id>", "row:<id>". `shown_categories`: the rail's categories, in its order.
+func home_rows(shown_categories: Array) -> Array:
+	var keys: Array = []
+	if not bool(layout.get("has_home", false)):
+		keys = ["new", "updated", "favs"]
+		for c in shown_categories:
+			keys.append("cat:" + str(c))
+		return keys
+	var today := HubLayout.today()
+	var placed := {}
+	for row in layout.home:
+		if str(row.key).begins_with("cat:"):
+			placed[str(row.key).trim_prefix("cat:")] = true
+	for row in layout.home:
+		var key := str(row.key)
+		if key == "cats":
+			for c in shown_categories:
+				if not placed.has(str(c)):
+					keys.append("cat:" + str(c))
+		elif key.begins_with("cat:"):
+			if shown_categories.has(key.trim_prefix("cat:")):
+				keys.append(key)
+		elif HubLayout.active(row, today):
+			keys.append(key)
+	return keys
+
+## A layout row ("row:<id>"): {title, games: [game]}; {} when the file has no such row.
+func layout_row(key: String) -> Dictionary:
+	for row in layout.get("home", []):
+		if str(row.key) != key:
+			continue
+		var es := TranslationServer.get_locale().begins_with("es")
+		var games: Array = []
+		for id in row.get("games", []):
+			var g := get_game(str(id))
+			if not g.is_empty():
+				games.append(g)
+		var tag := str(row.get("tag", ""))
+		if tag != "":
+			for g in all_games():
+				if (g.get("tags", []) as Array).has(tag) and not games.has(g):
+					games.append(g)
+		return {"title": str(row.title_es) if es and str(row.get("title_es", "")) != "" else str(row.title), "games": games}
+	return {}
 
 func _on_manifest_fetched(parsed: Variant) -> void:
 	_fetch_in_flight = false
@@ -265,6 +397,7 @@ func _on_manifest_fetched(parsed: Variant) -> void:
 		ok = _apply_manifest(parsed)
 		if ok:
 			_last_fetch_ok_msec = Time.get_ticks_msec()
+			_check_core()
 			var to_cache: Dictionary = parsed.duplicate()
 			to_cache["_cached_by_build"] = Version.BUILD_NUMBER
 			SaveUtil.write(CACHED_MANIFEST, to_cache)
@@ -366,6 +499,7 @@ func _apply_manifest(data: Variant) -> bool:
 			# or missing = the fallback; older apps read the old groups instead), lowercase
 			# tags for search and its filter chips, and the date it was added (Home "New").
 			var cat_id := str(raw_game.get("category", ""))
+			game["category_raw"] = cat_id   # _resolve_categories() runs again when the layout file changes
 			game["category"] = cat_id if Categories.is_valid(cat_id) else str(Categories.FROM_OLD.get(str(raw_cat.get("name", "")), Categories.FALLBACK))
 			var tags = raw_game.get("tags", [])
 			game["tags"] = tags.map(func(x): return str(x).to_lower()) if tags is Array else []
@@ -394,8 +528,10 @@ func _apply_manifest(data: Variant) -> bool:
 	# The Store autoload's switch: {"enabled", "trial_days", "promos"}; missing = off.
 	store_config = data.get("store") if data.get("store") is Dictionary else {}
 	# Layout D Home: the owner's picks (manifest top level; missing / archived ids are skipped).
-	featured = _id_list(data.get("featured"))
-	starter = _id_list(data.get("starter"))
+	_manifest_featured = _id_list(data.get("featured"))
+	_manifest_starter = _id_list(data.get("starter"))
+	_refresh_picks()
+	_core_raw = data.get("core")
 	return true
 
 func _id_list(v: Variant) -> Array:
@@ -430,15 +566,40 @@ func set_dev_access(ok: bool) -> void:
 	if ok == dev_access:
 		return
 	dev_access = ok
+	_check_core()   # a tester may now be offered a core pack that is still testers-only
 	catalog_changed.emit()
 
 func _on_signed_out() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TESTER_PATH))
 	set_dev_access(false)
 
-## The games of one Layout D category id, in the old groups' order (family, then title).
+## The games of one Layout D category id, in the old groups' order (family, then title). The
+## layout file may add games from other categories ("also_in") and put some first ("first").
+## A game in development never shows anywhere else, and nothing is added to In development.
 func games_in(category_id: String) -> Array:
-	return all_games().filter(func(g): return str(g.get("category", "")) == category_id)
+	var also: Dictionary = layout.get("also_in", {})
+	var out: Array = all_games().filter(func(g):
+		if str(g.get("category", "")) == category_id:
+			return true
+		return category_id != DEV_CATEGORY and not is_dev(g) and (also.get(str(g.get("id", "")), []) as Array).has(category_id))
+	var lead: Array = Categories.first(category_id)
+	if not lead.is_empty():
+		var head: Array = []
+		for id in lead:
+			for g in out:
+				if str(g.get("id", "")) == str(id):
+					head.append(g)
+		out = head + out.filter(func(g): return not head.has(g))
+	return out
+
+## Core pack (boot.gd, core_update.gd): only ever from a live manifest, never the cache.
+func _check_core() -> void:
+	if _core != null and _last_fetch_ok_msec >= 0:
+		_core.check(_core_raw, dev_access)
+
+## Options > About: "Hub code 3" (and what waits for the next start); "" where core packs are off.
+func core_text() -> String:
+	return "" if _core == null else _core.status_text()
 
 ## Category order: by family (a game without one counts as its own family),
 ## then title; "coming soon" placeholders (no id) last. English titles, so the
@@ -598,7 +759,11 @@ func download(id: String, on_done: Callable) -> HTTPRequest:
 		_safe_call.call_deferred(on_done, [age_reason(game)])
 		return null
 	if _downloads.has(id):
+		# A second caller (Options is updating this game, the player taps its tile) gets the
+		# result too; its callback used to be dropped, which froze the hub's download bar.
+		(_download_waiters[id] as Array).append(on_done)
 		return _downloads[id]
+	_download_waiters[id] = []
 
 	var part_path := _pack_path(id) + ".part"
 	var http := HTTPRequest.new()
@@ -612,10 +777,17 @@ func download(id: String, on_done: Callable) -> HTTPRequest:
 		return null
 	return http
 
+var _download_waiters: Dictionary = {}   # pack id -> the callbacks of later download() callers
+
+func _notify_all(error: String, callbacks: Array) -> void:
+	for cb in callbacks:
+		_safe_call(cb, [error])
+
 func cancel_download(id: String) -> void:
 	var http: HTTPRequest = _downloads.get(id)
 	if http == null:
 		return
+	_download_waiters.erase(id)
 	http.cancel_request()
 	_downloads.erase(id)
 	http.queue_free()
@@ -627,6 +799,9 @@ func _on_download_completed(result: int, code: int, _headers: PackedStringArray,
 		return  # cancelled
 	_downloads.erase(id)
 	http.queue_free()
+	var others: Array = _download_waiters.get(id, [])
+	_download_waiters.erase(id)
+	on_done = _notify_all.bind([on_done] + others)
 
 	var error := ""
 	if result == HTTPRequest.RESULT_TIMEOUT:
@@ -741,7 +916,8 @@ func _mount_overlay(id: String) -> String:
 ## _overlay_keeps accepts. The file data stays where it was (the directory is
 ## at the end of a Godot 4.4+ pack, format 3/4), so only the directory is
 ## rewritten. Returns "" or an error. Public for tools/test_pc_overlay.gd.
-func write_overlay(src: String, dst: String) -> String:
+## `keep(path) -> bool` replaces the game rule (the core pack's own: CoreUpdate.keeps).
+func write_overlay(src: String, dst: String, keep: Callable = Callable()) -> String:
 	var f := FileAccess.open(src, FileAccess.READ)
 	if f == null:
 		return "can't open"
@@ -787,11 +963,11 @@ func write_overlay(src: String, dst: String) -> String:
 		left -= chunk.size()
 	var kept := 0
 	for i in count:
-		if _overlay_keeps(paths[i], skip_ctex):
+		if (keep.call(paths[i]) if keep.is_valid() else _overlay_keeps(paths[i], skip_ctex)):
 			kept += 1
 	out.store_32(kept)
 	for i in count:
-		if _overlay_keeps(paths[i], skip_ctex):
+		if (keep.call(paths[i]) if keep.is_valid() else _overlay_keeps(paths[i], skip_ctex)):
 			out.store_buffer(entries[i])
 	out.close()
 	f.close()
@@ -910,9 +1086,7 @@ func _pack_path(id: String) -> String:
 	return "%s/%s.pck" % [PACKS_DIR, id]
 
 func _set_local_version(id: String, version: int) -> void:
-	var data = SaveUtil.read(PACK_VERSIONS_PATH)
-	if data == null:
-		data = {}
+	var data := _pack_versions()
 	if version <= 0:
 		data.erase(id)
 	else:

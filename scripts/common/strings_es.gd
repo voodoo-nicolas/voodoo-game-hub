@@ -254,6 +254,8 @@ const ES := {
 	"Host a Game": "Crear partida",
 	"Host a room and share its code, or invite a friend.": "Crea una sala y comparte su código, o invita a un amigo.",
 	"Hub": "Inicio",
+	"Hub code %d": "Código del hub %d",
+	"Hub code %d · %d starts with the next launch": "Código del hub %d · el %d empieza en el próximo inicio",
 	"I've read and accept the Terms of Service, the EULA and the Privacy Policy": "He leído y acepto los Términos de Servicio, el EULA y la Política de Privacidad",
 	"If that email has an account, a reset link is on its way. Check your spam folder too.": "Si ese correo tiene una cuenta, te llegará un enlace para restablecerla. Revisa también el spam.",
 	"If this doesn't change, friends aren't available right now. Check your connection and try again later.": "Si esto no cambia, los amigos no están disponibles ahora. Revisa tu conexión e inténtalo más tarde.",

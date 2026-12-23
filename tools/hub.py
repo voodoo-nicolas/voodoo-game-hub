@@ -296,7 +296,9 @@ def render_presets(ids: list[str]) -> str:
             body = re.sub(r"(?m)^version/code=.*$", f"version/code={build}", body)
             body = re.sub(r'(?m)^version/name=.*$', f'version/name="{version}"', body)
             # The bundled manifest.json is the offline fallback catalog.
-            body = re.sub(r'(?m)^include_filter=.*$', 'include_filter="manifest.json"', body)
+            # body = re.sub(r'(?m)^include_filter=.*$', 'include_filter="manifest.json"', body)
+            # 2026-12-23: plus the layout file (banner, Home rows, categories), same fallback role.
+            body = re.sub(r'(?m)^include_filter=.*$', 'include_filter="manifest.json, hub_layout.json"', body)
         # The name players see: Android's app label, Windows' product name.
         suffix = {"PadLabDev": " Pad Lab", "TurnedDev": " Turned Dev", "PadGamesDev": " Pad Games"}.get(p["name"], " Dev" if p["name"].endswith("Dev") else "")
         body = re.sub(r'(?m)^package/name=.*$', f'package/name="{brand}{suffix}"', body)
@@ -304,12 +306,406 @@ def render_presets(ids: list[str]) -> str:
         if 'platform="Windows Desktop"' in body:
             body = windows_app_fields(body, version, build, brand)
         body = re.sub(r'(?m)^exclude_filter="(.*)"$', lambda m: sprite_exclude(m.group(1), body, ids), body, count=1)
+        if p["name"] == CORE_PRESET:
+            continue   # regenerated below, with today's file list
         chunks.append(body)
+    chunks.append(core_preset_text(len(chunks)))
     # Existing presets keep their order (stable diffs); new games go last.
     ordered = [gid for gid in old_names if gid in ids] + [gid for gid in ids if gid not in old_names]
+    first_pack = len(chunks)
     for j, gid in enumerate(ordered):
-        chunks.append(pack_preset_text(len(base) + j, old_names.get(gid, camel(gid) + "Pack"), gid))
+        # chunks.append(pack_preset_text(len(base) + j, old_names.get(gid, camel(gid) + "Pack"), gid))
+        chunks.append(pack_preset_text(first_pack + j, old_names.get(gid, camel(gid) + "Pack"), gid))
     return "\n".join(chunks)
+
+
+# ---------------------------------------------------------------- core pack
+
+# The hub's shared code as a downloadable pack (owner 2026-12-23, docs/claude/core-pack.md):
+# scripts/common/boot.gd mounts it over the app's own copy at start, so a hub or shared-system
+# change no longer needs a new APK. `export-core` builds it and writes the manifest entry,
+# `publish-core` uploads it. A core pack can't change what only an APK carries, so it is tied
+# to the app build it was made for (tools/core_base.json, written by bump-app).
+CORE_PRESET = "CorePack"
+CORE_OUT = ROOT / "builds/core"
+CORE_BASE = ROOT / "tools/core_base.json"
+CORE_DIRS = ("scripts/common", "scripts/hub", "scripts/account")
+CORE_SCENES = "scenes/hub"
+CORE_NEVER = ("scripts/common/boot.gd", "scripts/common/version.gd")   # the app's own, always
+# Same rule as scripts/common/core_update.gd (KEEP_DIRS / NEVER), which strips the rest on the phone.
+CORE_KEEP = ("scripts/common/", "scripts/hub/", "scripts/account/", "scenes/hub/", ".godot/exported/")
+CORE_NEVER_PACKED = ("scripts/common/boot.", "scripts/common/version.")
+CORE_EXCLUDE = ("assets/*, media/*, games/*, scenes/games/*, scripts/games/*, addons/*, tools/*, docs/*, "
+                "reference/*, builds/*")
+
+
+def core_files() -> list[str]:
+    files = []
+    for d in CORE_DIRS:
+        files += sorted(str(f.relative_to(ROOT)).replace("\\", "/") for f in (ROOT / d).rglob("*.gd"))
+    files += sorted(str(f.relative_to(ROOT)).replace("\\", "/") for f in (ROOT / CORE_SCENES).glob("*.tscn"))
+    return [f for f in files if f not in CORE_NEVER]
+
+
+def core_preset_text(index: int) -> str:
+    listed = ", ".join(f'"res://{f}"' for f in core_files())
+    return f'''[preset.{index}]
+
+name="{CORE_PRESET}"
+platform="Windows Desktop"
+runnable=false
+advanced_options=false
+dedicated_server=false
+custom_features="game_pack"
+export_filter="resources"
+export_files=PackedStringArray({listed})
+include_filter=""
+exclude_filter="{CORE_EXCLUDE}"
+export_path="builds/core/core.pck"
+encryption_include_filters=""
+encryption_exclude_filters=""
+encrypt_pck=false
+encrypt_directory=false
+script_export_mode=2
+
+[preset.{index}.options]
+
+custom_template/debug=""
+custom_template/release=""
+binary_format/architecture="x86_64"
+'''
+
+
+def read_core() -> int:
+    m = re.search(r"^const CORE := (\d+)", VERSION_GD.read_text(encoding="utf-8"), re.M)
+    if not m:
+        raise ToolError(f"couldn't find CORE in {VERSION_GD}")
+    return int(m.group(1))
+
+
+def core_entries(m: dict) -> list[dict]:
+    raw = m.get("core")
+    if isinstance(raw, dict):
+        return [raw]
+    return [e for e in raw if isinstance(e, dict)] if isinstance(raw, list) else []
+
+
+def core_fingerprint() -> dict:
+    """What a core pack can't change: project.godot (minus the version line) and the named
+    classes of the shared code (Godot reads both once, from the APK)."""
+    import hashlib
+    project = re.sub(r"(?m)^config/version=.*\n", "", (ROOT / "project.godot").read_text(encoding="utf-8"))
+    classes = {}
+    for f in core_files() + list(CORE_NEVER):
+        cm = re.search(r"(?m)^class_name\s+(\w+)", (ROOT / f).read_text(encoding="utf-8"))
+        if cm:
+            classes[cm.group(1)] = f
+    return {"project": hashlib.sha256(project.encode("utf-8")).hexdigest(), "classes": classes}
+
+
+def write_core_base() -> None:
+    _, build = read_version()
+    data = {"_readme": "The app build core packs are made for (hub.py bump-app writes this; export-core compares).",
+            "build": build, **core_fingerprint()}
+    CORE_BASE.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
+def core_base_problems() -> list[str]:
+    """Why the working tree can't ship as a core pack for the last app build ([] = it can)."""
+    if not CORE_BASE.is_file():
+        return [f"{CORE_BASE.relative_to(ROOT)} missing -- it is written by bump-app"]
+    base = json.loads(CORE_BASE.read_text(encoding="utf-8"))
+    now = core_fingerprint()
+    out = []
+    if base.get("project") != now["project"]:
+        out.append("project.godot changed since the last app build (autoloads, input map, settings): that needs an app release")
+    for name, path in now["classes"].items():
+        if base.get("classes", {}).get(name) != path:
+            out.append(f"class_name {name} ({path}) is new or moved since the last app build: "
+                       "the app's class list can't change in a pack -- load it by path (preload) instead")
+    return out
+
+
+def pck_entries(path: Path) -> list[tuple[str, int]]:
+    """[(path, size)] of a Godot 4.4+ pack (format 3/4, directory at the end)."""
+    import struct
+    with open(path, "rb") as f:
+        if f.read(4) != b"GDPC":
+            raise ToolError(f"{path.name} is not a pack")
+        fmt = struct.unpack("<I", f.read(4))[0]
+        f.read(12)
+        flags = struct.unpack("<I", f.read(4))[0]
+        f.read(8)
+        dir_offset = struct.unpack("<Q", f.read(8))[0]
+        if fmt < 3 or fmt > 4 or flags & 1:
+            raise ToolError(f"{path.name}: unsupported pack (format {fmt}, flags {flags})")
+        f.seek(dir_offset)
+        out = []
+        for _ in range(struct.unpack("<I", f.read(4))[0]):
+            n = struct.unpack("<I", f.read(4))[0]
+            name = f.read(n).split(b"\0")[0].decode("utf-8")
+            f.read(8)
+            size = struct.unpack("<Q", f.read(8))[0]
+            f.read(20)
+            out.append((name, size))
+        return out
+
+
+def core_keeps(path: str) -> bool:
+    return not path.startswith(CORE_NEVER_PACKED) and path.startswith(CORE_KEEP)
+
+
+def lint_core(m: dict) -> list[str]:
+    """Boot is the first autoload; manifest "core" entries are well formed and never go back."""
+    errors = []
+    project = (ROOT / "project.godot").read_text(encoding="utf-8")
+    auto = re.search(r"(?ms)^\[autoload\]\s*\n(.*?)(?=^\[)", project)
+    first = re.search(r"(?m)^(\w+)=", auto.group(1)) if auto else None
+    if not first or first.group(1) != "Boot":
+        errors.append("project.godot: Boot must be the FIRST autoload (it mounts the core pack before the others load)")
+    for name, path in (("KEEP_DIRS", CORE_KEEP), ("NEVER", CORE_NEVER_PACKED)):
+        gd = re.search(rf"(?m)^const {name} := \[(.*)\]", (ROOT / "scripts/common/core_update.gd").read_text(encoding="utf-8"))
+        if not gd or tuple(re.findall(r'"([^"]+)"', gd.group(1))) != path:
+            errors.append(f"scripts/common/core_update.gd {name} and hub.py's core rule differ")
+    seen = set()
+    for e in core_entries(m):
+        v = e.get("version")
+        if not isinstance(v, int) or v < 2 or v in seen:
+            errors.append(f"manifest core: \"version\" must be a whole number above 1, each once ({v!r})")
+        seen.add(v)
+        if not str(e.get("url", "")).startswith("https://") or not re.fullmatch(r"[0-9a-f]{64}", str(e.get("sha256", ""))) \
+                or not isinstance(e.get("size"), int) or e["size"] <= 0:
+            errors.append(f"manifest core {v}: needs an https \"url\", a 64-character \"sha256\" and a \"size\"")
+        if not isinstance(e.get("min_build"), int) or e["min_build"] < 77:
+            errors.append(f"manifest core {v}: \"min_build\" must name the app build it was made for (77 or later)")
+    if "core" in m and not isinstance(m["core"], (dict, list)):
+        errors.append('manifest "core" must be an entry or a list of entries')
+    return errors
+
+
+def cmd_export_core(args) -> None:
+    """Builds builds/core/core-v<N>.pck from the working tree and writes its manifest entry
+    (testers only unless --everyone). Upload with publish-core, then commit + push manifest.json."""
+    problems = core_base_problems()
+    if problems:
+        for line in problems:
+            print(f"  {line}")
+        raise ToolError("this code can't ship as a core pack: it needs an app release")
+    cmd_sync()
+    m = load_manifest()
+    base = json.loads(CORE_BASE.read_text(encoding="utf-8"))
+    version = max([read_core()] + [int(e.get("version", 0)) for e in core_entries(m)]) + 1
+    CORE_OUT.mkdir(parents=True, exist_ok=True)
+    raw = CORE_OUT / "core.pck"
+    code, log = run_godot("--export-pack", CORE_PRESET, str(raw), timeout=900)
+    if code != 0 or not raw.is_file():
+        print(log)
+        raise ToolError("core pack export failed")
+    entries = pck_entries(raw)
+    kept = [(p, s) for p, s in entries if core_keeps(p)]
+    stray = [(p, s) for p, s in entries if not core_keeps(p)]
+    missing = [f for f in core_files() if f.endswith(".gd") and not any(p in (f + "c", f) for p, _ in kept)]
+    if missing:
+        raise ToolError(f"core pack lacks {len(missing)} script(s), e.g. {missing[0]}")
+    big = [p for p, s in stray if s > 200_000]
+    if big:
+        raise ToolError(f"core pack drags in large files it will not use, e.g. {big[0]} -- add them to CORE_EXCLUDE")
+    import hashlib
+    out = CORE_OUT / f"core-v{version}.pck"
+    shutil.copyfile(raw, out)
+    cfg = read_config()
+    entry = {"version": version,
+             "url": f"https://github.com/{cfg['GITHUB_OWNER']}/{cfg['GITHUB_REPO']}/releases/download/{cfg['PACK_RELEASE_TAG']}/{out.name}",
+             "sha256": hashlib.sha256(out.read_bytes()).hexdigest(), "size": out.stat().st_size,
+             "min_build": int(base["build"]), "max_build": int(base["build"]) if args.only_this_build else 0,
+             "testers": not args.everyone}
+    # One entry per app build: a new pack for the same build replaces the older one.
+    others = [e for e in core_entries(m) if int(e.get("min_build", 0)) != entry["min_build"]]
+    m["core"] = others + [entry]
+    save_manifest(m)
+    print(f"  {out.relative_to(ROOT)}: core {version} for app build {entry['min_build']}+, {entry['size']:,} bytes, "
+          f"{len(kept)} files kept, {len(stray)} stripped on the phone ({'testers only' if entry['testers'] else 'EVERYONE'})")
+    print("  next: publish-core, then commit + push manifest.json (committed last)")
+
+
+def cmd_publish_core(args) -> None:
+    m = load_manifest()
+    tag = read_config()["PACK_RELEASE_TAG"]
+    files = []
+    for e in core_entries(m):
+        f = CORE_OUT / str(e.get("url", "")).rsplit("/", 1)[-1]
+        if f.is_file():
+            import hashlib
+            if hashlib.sha256(f.read_bytes()).hexdigest() != e.get("sha256"):
+                raise ToolError(f"{f.name} is not the file the manifest names (sha256 differs) -- run export-core again")
+            files.append(str(f))
+    if not files:
+        raise ToolError("no built core pack matches the manifest -- run export-core first")
+    # Never --clobber: a core file's name carries its version, and a phone may be reading it.
+    subprocess.run([gh(), "release", "upload", tag, *files], cwd=ROOT, check=True)
+    print("  uploaded. Remember: commit + push manifest.json so apps see it.")
+
+
+def cmd_core_release(args) -> None:
+    """Opens the newest core pack to everyone (it was testers only): edits the manifest entry."""
+    m = load_manifest()
+    entries = core_entries(m)
+    if not entries:
+        raise ToolError("the manifest has no core pack")
+    newest = max(entries, key=lambda e: int(e.get("version", 0)))
+    newest["testers"] = False
+    m["core"] = entries
+    save_manifest(m)
+    print(f"  core {newest['version']} is for everyone once manifest.json is pushed")
+
+
+# ---------------------------------------------------------------- layout file
+
+HUB_LAYOUT = ROOT / "hub_layout.json"
+LAYOUT_ROWS = ("new", "updated", "favorites", "categories")
+
+
+def load_layout() -> dict | None:
+    if not HUB_LAYOUT.is_file():
+        return None
+    try:
+        data = json.loads(HUB_LAYOUT.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise ToolError(f"hub_layout.json is not valid JSON: {e}") from e
+    return data if isinstance(data, dict) else {}
+
+
+def layout_category_ids() -> list[str]:
+    """Categories the layout file adds to scripts/hub/categories.gd's list."""
+    lay = load_layout() or {}
+    cats = lay.get("categories") if isinstance(lay.get("categories"), list) else []
+    return [c["id"] for c in cats if isinstance(c, dict) and isinstance(c.get("id"), str)]
+
+
+def lint_hub_layout(m: dict) -> tuple[list[str], list[str]]:
+    """hub_layout.json (scripts/common/hub_layout.gd, STANDARDS §2): real live games, EN + ES
+    titles, real dates, no game in development outside In development."""
+    errors, warnings = [], []
+    lay = load_layout()
+    if lay is None:
+        return ["hub_layout.json is missing (the app bundles it as its fallback)"], []
+    if lay.get("format") != 1:
+        return ['hub_layout.json: "format" must be 1'], []
+    live, dev = set(), set()
+    for cat in m.get("categories", []):
+        for g in cat.get("games", []):
+            if g.get("id") and not cat.get("archived") and not g.get("archived"):
+                live.add(g["id"])
+                if g.get("category") == "dev":
+                    dev.add(g["id"])
+    app_ids = re.findall(r'\{"id": "([a-z_]+)"', CATEGORIES_GD.read_text(encoding="utf-8"))
+    icons = {f.stem for f in (MEDIA / "hub" / "icons").glob("*.svg")}
+
+    def game_ok(gid, where: str) -> None:
+        if gid not in live:
+            errors.append(f"hub_layout.json {where}: {gid!r} isn't a live game")
+        elif gid in dev:
+            errors.append(f"hub_layout.json {where}: {gid!r} is in development -- it shows only under In development (STANDARDS §2)")
+
+    def dates_ok(e: dict, where: str) -> None:
+        for k in ("from", "until"):
+            if k in e and not _valid_date(e[k]):
+                errors.append(f"hub_layout.json {where}: \"{k}\" must be a date YYYY-MM-DD, not {e[k]!r}")
+        if _valid_date(e.get("from")) and _valid_date(e.get("until")) and e["from"] > e["until"]:
+            errors.append(f"hub_layout.json {where}: \"from\" is after \"until\"")
+
+    for i, e in enumerate(lay.get("banner", []) if isinstance(lay.get("banner", []), list) else [None]):
+        if isinstance(e, str):
+            game_ok(e, "banner")
+        elif isinstance(e, dict) and isinstance(e.get("id"), str):
+            game_ok(e["id"], "banner")
+            dates_ok(e, f"banner {e['id']}")
+            if bool(e.get("tag")) != bool(e.get("tag_es")):
+                errors.append(f"hub_layout.json banner {e['id']}: \"tag\" needs \"tag_es\" too (EN + ES)")
+        else:
+            errors.append(f"hub_layout.json banner entry {i + 1}: a game id, or {{\"id\": ...}}")
+    for gid in lay.get("starter", []):
+        game_ok(gid, "starter")
+    cat_ids = app_ids + [c for c in layout_category_ids() if c not in app_ids]
+    seen_rows = set()
+    for i, row in enumerate(lay.get("home", [])):
+        if isinstance(row, str):
+            if row not in LAYOUT_ROWS and not (row.startswith("category:") and row[9:] in cat_ids):
+                errors.append(f"hub_layout.json home: {row!r} isn't a row ({', '.join(LAYOUT_ROWS)}, category:<id>, or a row object)")
+            continue
+        if not isinstance(row, dict) or not ID_RE.match(str(row.get("id", ""))):
+            errors.append(f"hub_layout.json home entry {i + 1}: a row needs an \"id\" (lowercase)")
+            continue
+        where = f"home row {row['id']}"
+        if row["id"] in seen_rows:
+            errors.append(f"hub_layout.json {where}: listed twice")
+        seen_rows.add(row["id"])
+        if not row.get("title") or not row.get("title_es"):
+            errors.append(f"hub_layout.json {where}: needs \"title\" and \"title_es\" (EN + ES)")
+        games = row.get("games", [])
+        if not games and not row.get("tag"):
+            errors.append(f"hub_layout.json {where}: needs \"games\" or a \"tag\"")
+        for gid in games:
+            game_ok(gid, where)
+        if row.get("tag") and not TAG_RE.match(str(row["tag"])):
+            errors.append(f"hub_layout.json {where}: \"tag\" must be one lowercase tag")
+        dates_ok(row, where)
+    if lay.get("category_order", "alpha") not in ("alpha", "listed"):
+        errors.append('hub_layout.json: "category_order" is "alpha" or "listed"')
+    for c in lay.get("categories", []):
+        cid = c.get("id") if isinstance(c, dict) else None
+        if not isinstance(cid, str) or not ID_RE.match(cid):
+            errors.append("hub_layout.json categories: each needs an \"id\" (lowercase)")
+            continue
+        if cid not in app_ids and not (c.get("en") and c.get("es")):
+            errors.append(f"hub_layout.json category {cid}: a new category needs \"en\" and \"es\" labels")
+        if bool(c.get("en")) != bool(c.get("es")) and cid in app_ids:
+            errors.append(f"hub_layout.json category {cid}: change \"en\" and \"es\" together")
+        if "icon" in c and c["icon"] not in icons:
+            errors.append(f"hub_layout.json category {cid}: icon {c['icon']!r} isn't in media/hub/icons (a new icon needs an app release or a core pack)")
+        if "art" in c and c["art"] not in app_ids:
+            errors.append(f"hub_layout.json category {cid}: \"art\" names the built-in category whose pictures it borrows")
+        if cid == "dev" and c.get("hidden"):
+            errors.append("hub_layout.json: In development can't be hidden")
+        for gid in c.get("first", []):
+            if gid not in live:
+                errors.append(f"hub_layout.json category {cid} first: {gid!r} isn't a live game")
+    for gid, cats in (lay.get("also_in") or {}).items():
+        game_ok(gid, "also_in")
+        for cid in cats if isinstance(cats, list) else [None]:
+            if cid not in cat_ids or cid == "dev":
+                errors.append(f"hub_layout.json also_in {gid}: {cid!r} isn't a category a game can be added to")
+    # Apps from before the layout file read the manifest's own lists: keep them the same.
+    today = date.today().isoformat()
+    def on_today(e) -> bool:
+        return isinstance(e, str) or ((not e.get("from") or e["from"] <= today) and (not e.get("until") or today <= e["until"]))
+    banner = [e if isinstance(e, str) else e.get("id") for e in lay.get("banner", []) if isinstance(e, (str, dict)) and on_today(e)]
+    if "banner" in lay and m.get("featured") != banner:
+        warnings.append("manifest \"featured\" differs from hub_layout.json's banner (older apps read the manifest) -- run sync")
+    if "starter" in lay and m.get("starter") != lay["starter"]:
+        warnings.append("manifest \"starter\" differs from hub_layout.json's (older apps read the manifest) -- run sync")
+    return errors, warnings
+
+
+def sync_layout_into_manifest(m: dict) -> None:
+    """Older apps read "featured" / "starter" from the manifest: copy today's from the layout file."""
+    lay = load_layout()
+    if not lay:
+        return
+    today = date.today().isoformat()
+    if isinstance(lay.get("banner"), list):
+        ids = []
+        for e in lay["banner"]:
+            if isinstance(e, str):
+                ids.append(e)
+            elif isinstance(e, dict) and (not e.get("from") or e["from"] <= today) and (not e.get("until") or today <= e["until"]):
+                ids.append(e.get("id"))
+        if m.get("featured") != ids:
+            m["featured"] = ids
+            print("  manifest featured <- hub_layout.json banner")
+    if isinstance(lay.get("starter"), list) and m.get("starter") != lay["starter"]:
+        m["starter"] = lay["starter"]
+        print("  manifest starter <- hub_layout.json")
 
 
 # ---------------------------------------------------------------- home kit
@@ -553,6 +949,10 @@ def validate() -> tuple[list[str], list[str]]:
     e_ld, w_ld = lint_layout_d(m)
     errors += e_ld
     warnings += w_ld
+    e_hl, w_hl = lint_hub_layout(m)
+    errors += e_hl
+    warnings += w_hl
+    errors += lint_core(m)
     errors += lint_hub_name()
     errors += lint_web_threads()
     errors += lint_own_backgrounds(m)
@@ -1271,7 +1671,10 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def category_ids() -> list[str]:
     """The category ids, read from scripts/hub/categories.gd (the one list)."""
     text = CATEGORIES_GD.read_text(encoding="utf-8") if CATEGORIES_GD.is_file() else ""
-    return re.findall(r'\{"id": "([a-z_]+)"', text)
+    # return re.findall(r'\{"id": "([a-z_]+)"', text)
+    # 2026-12-23: plus the categories hub_layout.json adds (no app update needed for those).
+    ids = re.findall(r'\{"id": "([a-z_]+)"', text)
+    return ids + [c for c in layout_category_ids() if c not in ids]
 
 
 def _valid_date(s) -> bool:
@@ -1557,6 +1960,7 @@ def cmd_sync(_args=None) -> None:
             if entry.get("url") != wanted:
                 entry["url"] = wanted
                 print(f"  {gid}: url -> {wanted}")
+    sync_layout_into_manifest(m)
     save_manifest(m)
     sync_home_kits(ids)
     new = render_presets(ids)
@@ -1763,6 +2167,13 @@ def cmd_bump_app(args) -> None:
     new_version = f"{major}.{minor}.{patch}"
     write_version(new_version, build + 1)
     print(f"  v{version} (build {build}) -> v{new_version} (build {build + 1})")
+    # The new app carries newer shared code than any core pack so far: its core number goes
+    # above them all, and it becomes the build the next core packs are made for.
+    core = max([read_core()] + [int(e.get("version", 0)) for e in core_entries(load_manifest())]) + 1
+    text = VERSION_GD.read_text(encoding="utf-8")
+    VERSION_GD.write_text(re.sub(r"(?m)^const CORE := \d+", f"const CORE := {core}", text), encoding="utf-8", newline="\n")
+    print(f"  core -> {core}")
+    write_core_base()
     cmd_sync()
 
 
@@ -2933,6 +3344,12 @@ def main() -> int:
     p = sub.add_parser("bump-app")
     p.add_argument("part", nargs="?", default="patch", choices=["patch", "minor", "major"])
     p.set_defaults(fn=cmd_bump_app)
+    p = sub.add_parser("export-core", help="build the hub's shared code as a core pack + its manifest entry (testers only)")
+    p.add_argument("--everyone", action="store_true", help="offer it to every player at once (default: testers first)")
+    p.add_argument("--only-this-build", action="store_true", help="max_build = this app build (default: this build and later)")
+    p.set_defaults(fn=cmd_export_core)
+    sub.add_parser("publish-core", help="upload the built core pack (ask the owner first)").set_defaults(fn=cmd_publish_core)
+    sub.add_parser("core-release", help="open the newest core pack to everyone (was testers only)").set_defaults(fn=cmd_core_release)
     p = sub.add_parser("test")
     p.add_argument("ids", nargs="*")
     p.set_defaults(fn=cmd_test)

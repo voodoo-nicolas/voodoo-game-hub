@@ -1,0 +1,10 @@
+{
+  "_readme": "What goes where in the hub: banner, Home rows, categories. Edit, run: python tools/hub.py check, push to master. No app update needed. Format: scripts/common/hub_layout.gd.",
+  "format": 1,
+  "banner": ["ink_ninja", "wilson", "hover_duel", "bridge_master"],
+  "starter": ["solitaire", "sudoku", "chess", "g2048", "wordle", "connect4"],
+  "home": ["new", "updated", "favorites", "categories"],
+  "category_order": "alpha",
+  "categories": [],
+  "also_in": {}
+}

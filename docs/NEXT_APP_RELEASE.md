@@ -7,6 +7,16 @@ Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
+- **The "fewer app updates" release** (branch `claude/game-hub-dynamic-categories-25bea5`, 2026-12-23; headless tests
+  and a PC build NOT run yet: a stuck Godot from another session held the shared lock). All app-side:
+  - Layout file `hub_layout.json` (banner, Start here, Home rows, categories; STANDARDS §2L.15).
+  - Core pack: `Boot` autoload + `core_update.gd` (STANDARDS §2L.16, docs/claude/core-pack.md). `bump-app` sets
+    `Version.CORE` and writes `tools/core_base.json`. After this release, shared-code changes can ship as core packs.
+  - Paywall: intro months read from Play's offer; the in-game promo card showed "7 days free" (wrong product id).
+  - Hub: one menu rebuild per change instead of several (store replies no longer rebuild it); pack versions file
+    read once, not per tile; a second download request gets its reply (frozen bar); dev games out of Leaderboards
+    and closed to non-testers; Play build's "Get Update" opens Google Play; sign-in says "No internet" when offline;
+    a 429 / 408 on token refresh no longer signs the player out.
 - After 0.51.2: point The Runner 2's manifest entry `tile_art` / `hero_art` at its own pictures (`media/hub/game_art/runner2/`, in the app since 0.51.2). Apps older than that would lose the picture, so do it once most phones have updated.
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)

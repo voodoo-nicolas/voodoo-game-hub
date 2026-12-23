@@ -212,7 +212,8 @@ func _on_product_details(r: Dictionary) -> void:
 						_sub_offer_id = str(offer.offer_id)
 						_offer_ids[id] = _sub_offer_id
 						chosen = terms
-			for k in [id + ":trial_days", id + ":intro"]:
+			# for k in [id + ":trial_days", id + ":intro"]:
+			for k in [id + ":trial_days", id + ":intro", id + ":intro_periods"]:
 				if chosen.has(k):
 					prices[k] = chosen[k]
 	if not prices.is_empty():
@@ -240,6 +241,10 @@ func _read_offer(id: String, offer: Dictionary, prices: Dictionary) -> int:
 			prices[id] = price
 		elif micros > 0:
 			prices[id + ":intro"] = price
+			# How many periods the intro price lasts, as Play says (was assumed to be 3).
+			var cycles := int(ph.get("billing_cycle_count", 0))
+			if cycles > 0:
+				prices[id + ":intro_periods"] = cycles
 			score += 1
 	return score
 

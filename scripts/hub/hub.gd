@@ -193,7 +193,11 @@ func _ready() -> void:
 	# A newer live manifest can add games or change versions while the hub is
 	# open. Plain method connection, not a lambda -- see CLAUDE.md gotcha.
 	Catalog.catalog_changed.connect(_on_catalog_changed)
-	Store.changed.connect(_rebuild_list)  # trials, purchases: tile tags change
+	# Store.changed.connect(_rebuild_list)  # trials, purchases: tile tags change
+	# 2026-12-23: Layout D's tiles show no store tags, so each store reply (every launch, every
+	# return to the app) rebuilt the whole menu for nothing and closed an open game card.
+	if layout_d == null:
+		Store.changed.connect(_rebuild_list)
 	Store.refresh()
 	Catalog.refresh_manifest(Config.MANIFEST_MAX_AGE_SEC)
 	# _rebuild_list()
@@ -218,6 +222,10 @@ func _ready() -> void:
 	else:
 		_resume_last_game()
 	_maybe_ask_consent()
+	# The first screen is built: a downloaded core pack (scripts/common/boot.gd) has proved itself.
+	var boot := get_node_or_null("/root/Boot")
+	if boot != null and boot.has_method("confirm"):
+		boot.confirm.call_deferred()
 	BootCover.show_once(self)  # hides the first, wrongly-shaped frames on some phones
 	if Engine.has_meta(BootCover.FROM_GAME_META):
 		# back from a game: its orientation switch can stretch the first hub frames
@@ -245,7 +253,20 @@ func _animate_home() -> void:
 	if home_view != null and home_view.get_child_count() > 0:
 		HubFx.stagger_in(home_view.get_child(0).get_children(), 0.09, 6, 0.96)
 
+var _rebuild_queued := false
+
+## One rebuild per frame however many changes arrive (a manifest and a layout file landing
+## together, the age slider's steps): each rebuild used to run twice or more.
 func _on_catalog_changed() -> void:
+	# _rebuild_list()
+	# _refresh_home()
+	if _rebuild_queued:
+		return
+	_rebuild_queued = true
+	_rebuild_now.call_deferred()
+
+func _rebuild_now() -> void:
+	_rebuild_queued = false
 	_rebuild_list()
 	_refresh_home()
 
@@ -1338,6 +1359,8 @@ func _on_tile_pressed(id: String) -> void:
 	var game: Dictionary = Catalog.get_game(id)
 	if game.is_empty():
 		return
+	if Catalog.is_dev(game) and not Catalog.dev_access:
+		return   # an invite or a resume never opens a game in development for a non-tester (§2)
 	if Catalog.is_age_locked(game):
 		_show_dialog(tr("Not for your age"), tr("%s is rated %s. Age ratings come from the age you gave when you made your account; they aren't checked.") % [Lang.pick(game, "title"), Catalog.age_reason(game)], [
 			{"text": "OK", "action": Callable()},
@@ -1347,6 +1370,8 @@ func _on_tile_pressed(id: String) -> void:
 		var get_update := Callable(OS, "shell_open").bind(Config.RELEASES_PAGE_URL)
 		if WEB.active():
 			get_update = WEB.reload
+		elif OS.has_feature("play"):   # the Play app updates from Google Play, never from the sideload page
+			get_update = Callable(OS, "shell_open").bind("https://play.google.com/store/apps/details?id=" + Config.PLAY_PACKAGE)
 		_show_dialog(tr("Update Needed"), tr("%s needs a newer version of %s.") % [Lang.pick(game, "title"), Brand.NAME], [
 			{"text": tr("Get Update"), "action": get_update},
 			{"text": tr("Later"), "action": Callable()},

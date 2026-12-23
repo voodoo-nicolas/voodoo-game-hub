@@ -11,3 +11,9 @@ const VERSION := "0.51.2"
 ## release build, or installs of a newer APK over an older one will be rejected.
 ## Bump this every time a new APK is built for testers, independent of VERSION.
 const BUILD_NUMBER := 76
+
+## The "core" this app build carries: the number of its shared code (scripts/common, scripts/hub,
+## scripts/account), which can also arrive later as a downloaded core pack (scripts/common/boot.gd,
+## docs/claude/core-pack.md). A core pack is used only when its number is higher than this.
+## `hub.py bump-app` and `hub.py bump-core` keep it rising; never lower it.
+const CORE := 1

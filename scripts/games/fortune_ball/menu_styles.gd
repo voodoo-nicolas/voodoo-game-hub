@@ -1873,7 +1873,11 @@ class MenuLanding extends Control:
 			panel.size.y = need
 		back.deco_rect = panel
 		var inner := panel.grow(-18.0)
-		var col_w := s + 8.0
+		# var col_w := s + 8.0
+		# 2026-12-23: the rows make room for every chip column. With one column reserved, a second
+		# column of chips (five or six icons beside four rows) sat on top of the first rows.
+		var per_col := maxi(1, int((inner.size.y + 8.0) / (s + 8.0)))
+		var col_w := float(ceili(float(utils.size()) / float(per_col))) * (s + 8.0)
 		var rows_w := inner.size.x - col_w - 14.0
 		var pitch := clampf(inner.size.y / float(maxi(1, mains.size())), 52.0, 78.0)
 		var fs := int(clampf(pitch * 0.34, 17.0, 26.0))
@@ -1885,7 +1889,6 @@ class MenuLanding extends Control:
 			_put(b, Rect2(inner.position.x + 10.0 + float(i) * 4.0, y, rows_w - 10.0, pitch - 12.0))
 			y += pitch
 		# chips: a column at the panel's right edge (two columns when they don't fit)
-		var per_col := maxi(1, int((inner.size.y + 8.0) / (s + 8.0)))
 		for i in utils.size():
 			var cx := inner.end.x - s - float(i / per_col) * (s + 8.0)
 			var cy := inner.position.y + float(i % per_col) * (s + 8.0)

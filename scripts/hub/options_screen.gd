@@ -330,6 +330,10 @@ func _build_ui() -> void:
 	# ---- About ----
 	var about := _section(list, tr("ℹ About"))
 	about.add_child(_body_label(tr("%s v%s (build %d)") % [Brand.NAME, Version.VERSION, Version.BUILD_NUMBER]))
+	# The shared code's own number: it can be newer than the app (core pack, scripts/common/boot.gd).
+	var core_line: String = Catalog.core_text() if Catalog.has_method("core_text") else ""
+	if core_line != "":
+		about.add_child(_body_label(core_line))
 	about.add_child(_body_label(Brand.tagline()))
 	var web_btn := _pill_button(tr("🌐 Website"), true)
 	web_btn.pressed.connect(_open_url.bind(Brand.WEBSITE_URL))
