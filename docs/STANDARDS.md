@@ -542,6 +542,8 @@ How to look, not what to build. The audit skill already applies them; they are h
 - **20.2** Screenshot and test runs never touch the owner's real saves: use a throwaway user folder (`hub.py boxes`
   and `contact-sheet` do) or copy the save and `stats_<id>.json` first; read a test's header before running it;
   cut a game's `cloud` node in any test that runs the real scene. `[review]`
+  `hub.py boxes` and `contact-sheet` run on a hidden desktop and with no sound (2026-12-23; `--show` to watch);
+  `boxes` steps `kit:setup_solo`, `kit:setup_multi`, `dialog:<var>` count the kit's setup screens and a game's dialogs.
 - **20.3** Look at the Landing, the play screen, the pause menu, the result overlay and every pop-up, each at the
   three sizes; pop-ups also at text scale 1.4. `[shot]`
 - **20.4** Play once with sound on: a game with no sound of its own, or a `_sfx` nobody calls, fails. `[review]`

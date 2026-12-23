@@ -168,3 +168,12 @@ real phone. First 8 published 2026-11-13.
 - Games get all this with their next pack (`hub.py sync` copies the template).
 - Known, not fixed: in a short landscape window (720x405) styles with six or more rows overflow (cinema, crest,
   monument, tavern, brass, split, stickers run past the bottom); most kit games are portrait-locked.
+
+## Round 2026-12-23 (kit, reaches games with their next pack)
+- **Named art is drawn by default**: `_build_backdrop` draws cfg `"art"` unless the game sets `"landing_art": false`
+  (before: only with `"landing_art": true`). Minesweeper and Snake had owner Landing pictures that were never shown;
+  Minesweeper sets `"landing_art_alpha": 0.22`. Lint `named_art_missing` warns when the named file is not there.
+- **`art_title`** (the band of a title painted in the art): `MenuLanding.painted_title_band()`; the text title hides
+  while the painted one is whole (not Marquee / Brass); Corner Ghost starts its rows under the band.
+- **Holo**: the rows make room for every chip column (chips sat on the first rows).
+- Carousel base: see `menu-carousel.md` (`unbox()`); kit setup screen: mode chips are bare, Start is the one box.

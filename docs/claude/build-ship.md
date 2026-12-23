@@ -80,3 +80,11 @@ Why the PC lagged: it bundles every game at export, so game packs published afte
 - Why: on the owner's PC (Celeron N4020, 2 cores, Intel UHD 600, driver 31.0.101.2140, Nov 2025 = Intel's last for this chip) Beached 2 froze for good after the name screen whenever its shaders were built for the first time (empty `shader_cache` / `vulkan` in `%APPDATA%/Godot/app_userdata/Voodoo`). Cold-cache tests with `tools/_repro_beached2.gd`: mobile renderer on Vulkan froze 3 of 5 (main thread stuck inside `load()` of a random model, no error, window "Not Responding"), mobile on D3D12 froze too, 8 worker threads froze too, loading the models on a background thread first only moved the freeze to drawing. Forward+ never froze: 4 of 4 on Vulkan, 5 of 5 on D3D12. Warm cache never froze, which is why it showed only on first runs after a new pack.
 - Cost: Forward+ is a little heavier on that chip (Beached 2 about 45-75 ms a frame against 44-50 ms; the first seconds while shaders build are slower).
 
+## Fresh worktree: before `apk` / `aab` (found 2026-12-23)
+- `aab` needs the Gradle template: unzip `%APPDATA%/Godot/export_templates/4.7.2.stable/android_source.zip` into
+  `android/build`, add an empty `android/build/.gdignore` (without it Godot scans the Gradle folders and other
+  exports fail with "Cannot go into subdir"), and write `android/.build_version` with `4.7.2.stable`. All git-ignored.
+- `hub.py aab` can report "timed out after 1800 seconds" although the bundle was written minutes earlier: Godot
+  does not exit after the Gradle build (this is also what held the shared lock for hours on 2026-12-23). Check
+  `builds/viral-gamehub.aab` (zip test, `jarsigner -verify`, three ABIs), copy it to
+  `builds/viral-gamehub-v<version>-b<build>.aab`, and make sure no Godot from that run is left holding the lock.

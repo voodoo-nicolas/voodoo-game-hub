@@ -2614,6 +2614,7 @@ def cmd_apk(args) -> None:
         require_legal_clean()
     version, _ = read_version()
     apk = ROOT / "builds/game-hub.apk"
+    apk.parent.mkdir(parents=True, exist_ok=True)   # a fresh worktree has no builds/ (2026-12-23)
     if args.debug:
         code, log = run_godot("--export-debug", ANDROID_PRESET, str(apk), timeout=900)
     else:
@@ -2662,6 +2663,7 @@ def cmd_aab(args) -> None:
     }
     version, build = read_version()
     aab = ROOT / "builds/viral-gamehub.aab"
+    aab.parent.mkdir(parents=True, exist_ok=True)   # a fresh worktree has no builds/ (2026-12-23)
     code, log = run_godot("--export-release", PLAY_PRESET, str(aab), timeout=1800, env=env)
     if code != 0 or not aab.is_file():
         print(log)

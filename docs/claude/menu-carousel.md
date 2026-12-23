@@ -52,3 +52,9 @@ class Menu extends Base:
 | Live numbers | override `on_screen(id)` (call `super(id)`) | the kit calls it when a screen opens |
 
 Poker (`video_poker_carousel.gd`) predates the base and is not built on it.
+
+## Box budget (2026-12-23, STANDARDS §19f)
+The base no longer boxes `corner()`, `icon()` and `door()` buttons: `unbox(b, col)` gives them a style that draws
+nothing (still a `StyleBoxFlat`, so games that copy it keep working). `mark()` underlines the picked door
+(`kit.underline_box`) instead of filling it. Named `unbox` because Archery Master and Archery Clash have their own
+`bare()`. Counts after: chess / cannon_duel Landing 3, sudoku 2, their door screens 0.

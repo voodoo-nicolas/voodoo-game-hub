@@ -1,6 +1,6 @@
 {
  "_readme": "The app build core packs are made for (hub.py bump-app writes this; export-core compares).",
- "build": 76,
+ "build": 77,
  "project": "86aed3d7a02319ad359d6265c11543dbf121d10b58dc2b5665bda2ed79a718ce",
  "classes": {
   "CameraService": "scripts/common/camera_service.gd",
