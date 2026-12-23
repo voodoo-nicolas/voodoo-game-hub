@@ -14,6 +14,8 @@ const Art = preload("res://scripts/games/voodoo_iq/voodoo_iq_art.gd")
 const Items = preload("res://scripts/games/voodoo_iq/voodoo_iq_items.gd")
 const Audio = preload("res://scripts/games/voodoo_iq/voodoo_iq_audio.gd")
 const Api = preload("res://scripts/games/voodoo_iq/voodoo_iq_api.gd")
+## Free and full version: one free scored test, the unlock, the result as a picture.
+const Tier = preload("res://scripts/games/voodoo_iq/voodoo_iq_tier.gd")
 ## 🏅 the game's own achievements (genius medals, Prepper, Fixer; owner 2026-10-28).
 const Awards = preload("res://scripts/games/voodoo_iq/voodoo_iq_awards.gd")
 const Help = preload("res://scripts/games/voodoo_iq/voodoo_iq_help.gd")
@@ -459,7 +461,10 @@ func _show_home() -> void:
 	if wide:  # the column beside the brain gets what is left
 		W = minf(W, view_size.x - offset_left + offset_right - bw - 90.0)
 	var top := HBoxContainer.new()
-	top.add_child(_button("← " + tr("Hub"), UI.exit_to_hub.bind(self), FG2, Vector2(130, 60), 24))
+	if Tier.solo() != null:   # the standalone app: the one door to the hub
+		top.add_child(_button(tr("More games") + " →", Tier.solo().open_hub_page, FG2, Vector2(220, 60), 24))
+	else:
+		top.add_child(_button("← " + tr("Hub"), UI.exit_to_hub.bind(self), FG2, Vector2(130, 60), 24))
 	box.add_child(top)
 	# a wide window (PC): the brain on the left, everything else beside it
 	var parts: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
@@ -525,7 +530,7 @@ func _show_home() -> void:
 	side.add_child(pick)
 
 	if not api.is_signed_in():
-		side.add_child(_label(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."), 20, WARN, W))
+		side.add_child(_label(tr("Playing as a guest: one free test, no account needed. Sign in to keep your scores and join the leaderboard."), 18, FG2, W))
 	side.add_child(_button(T.t("start").to_upper(), _start_from_setup, GOOD, Vector2(0, 84 if short else 104), 42))
 	side.add_child(_button(_options_summary() + "  ›", _show_options, FG2, Vector2(0, 56), 22))
 	var links := HBoxContainer.new()
@@ -688,6 +693,14 @@ func _show_options() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		more.add_child(b)
 	box.add_child(more)
+	var solo = Tier.solo()
+	if solo != null and solo.instance() != null:   # the standalone app has no hub Options: the account lives here
+		var acc := _panel()
+		acc.add_child(_label(tr("Account"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
+		solo.instance().build_account(acc, {
+			"bare": func(b: Button) -> void: b.add_theme_color_override("font_color", ACCENT),
+			"text": func(l: Label) -> void: l.add_theme_color_override("font_color", FG)})
+		box.add_child(_panel_of(acc))
 	box.add_child(_button("▶ " + T.t("start"), _start_from_setup, GOOD, Vector2(0, 80), 28))
 
 func _toggle_cant(sec: String) -> void:
@@ -858,7 +871,7 @@ func _set_ranked(on: bool) -> void:
 
 func _show_profile_form() -> void:
 	if not api.is_signed_in():
-		_toast(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."))
+		_toast(_sign_in_text())
 		return
 	_close_overlays()
 	var box := _overlay()
@@ -966,16 +979,94 @@ func _on_profile_saved(ok: bool, _code: int, data: Dictionary) -> void:
 func _start_from_setup() -> void:
 	var iq_mode: bool = setup.mode == "iq"
 	var cfg := {"mode": setup.mode, "kind": "normal", "scope": setup.scope, "dur": setup.dur if iq_mode else setup.bdur, "ranked": bool(setup.ranked), "lang": T.lang(), "gv": Items.GV, "skip": _left_out()}
-	if not api.is_signed_in():
-		_toast(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."))
+	# free version: one scored all-sections test and Practice; the rest opens the unlock
+	var why := Tier.lock_reason(self, iq_mode, iq_mode and bool(setup.ranked), str(setup.scope))
+	if why != "":
+		_show_unlock(why)
 		return
+	if not api.is_signed_in():
+		# no account: play as a guest (a scored test = an exam: off the boards, no answers shown)
+		cfg.ranked = false
+		if iq_mode and bool(setup.ranked):
+			cfg["exam"] = true
+		_busy(true, "guest")
+		api.guest_ready(_on_guest_ready.bind(cfg))
+		return
+	_start_checked(cfg)
+
+func _on_guest_ready(ok: bool, cfg: Dictionary) -> void:
+	_busy(false)
+	if not ok:
+		_toast(tr("Couldn't reach the server. Check your connection and try again."))
+		return
+	_start_checked(cfg)
+
+func _start_checked(cfg: Dictionary) -> void:
 	if setup.scope == "MUS" and _device_cant("MUS"):
 		_show_cant_start(cfg)
 		return
-	if iq_mode and setup.scope == "SELF":
+	if str(cfg.get("mode", "")) == "iq" and setup.scope == "SELF":
 		_show_prediction(cfg)
 	else:
 		_request_start(cfg)
+
+## The brand names live in the app (scripts/common/brand.gd); older apps don't have the file.
+func _brand(key: String, fallback: String) -> String:
+	var path := "res://scripts/common/brand.gd"
+	if not ResourceLoader.exists(path):
+		return fallback
+	var consts: Dictionary = load(path).get_script_constant_map()
+	return str(consts.get(key, fallback))
+
+## Where to sign in: the hub's Options, or this app's own in the standalone app.
+func _sign_in_text() -> String:
+	if Tier.solo() != null:
+		return tr("Sign in first: ⚙ Options → Account. Your scores are saved to your account.")
+	return tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account.")
+
+## What a session or a result is: Ranked, Practice, or the scored test of a player with no rank.
+func _kind_text(d: Dictionary) -> String:
+	if bool(d.get("ranked", false)):
+		return T.t("ranked")
+	return tr("Scored test") if bool(d.get("exam", false)) else T.t("practice")
+
+## The unlock screen: only when something of the full version is started, never at launch
+## and never during a test. `why` = Tier.lock_reason().
+func _show_unlock(why: String) -> void:
+	var solo = Tier.solo()
+	if solo == null:
+		# the hub: its own paywall (subscription with the free trial; prices from Play)
+		var store := get_node_or_null("/root/Store")
+		if store != null and store.has_method("open_paywall"):
+			var cat := get_node_or_null("/root/Catalog")
+			var game = cat.get_game(Tier.GAME_ID) if cat != null and cat.has_method("get_game") else {}
+			store.open_paywall(game if game is Dictionary else {})
+		return
+	_close_overlays()
+	var box := _overlay()
+	var head := {"speed": tr("The Speed Round is in the full version"), "section": tr("One-section tests are in the full version"), "again": tr("You have taken your free test")}
+	box.add_child(_label(str(head.get(why, head.again)), 32, Color.WHITE, W - 80))
+	box.add_child(_label(tr("Practice stays free: as many tests as you like, with the answers and the reasons."), 20, FG2, W - 80))
+	var node = solo.instance()
+	if node == null:
+		box.add_child(_button(T.t("home"), _close_overlays, FG2, Vector2(0, 64), 24))
+		return
+	var pitch := tr("The full version:\n• scored tests as often as you like\n• your place on the leaderboard and a verified score\n• a test for each of the nine sections\n• the Speed Round")
+	node.build_unlock(box, {"pitch": pitch,
+		"main": func(b: Button) -> void: Items.style_button(b, GOOD),
+		"bare": func(b: Button) -> void: b.add_theme_color_override("font_color", ACCENT),
+		"text": func(l: Label) -> void: l.add_theme_color_override("font_color", FG),
+		"on_unlocked": _close_overlays})
+	box.add_child(_label(tr("Subscribers of %s get the full version too: sign in with that account.") % _brand("NAME", tr("the hub")), 18, FG2, W - 80))
+	box.add_child(_button(T.t("practice") + " ▶", _practice_instead, ACCENT, Vector2(0, 64), 24))
+	box.add_child(_button(T.t("home"), _close_overlays, FG2, Vector2(0, 60), 22))
+
+## From the unlock screen: the free thing that is always there.
+func _practice_instead() -> void:
+	_close_overlays()
+	setup.mode = "iq"
+	setup.ranked = false
+	_start_from_setup()
 
 ## Sections an all-mixed test leaves out: what the player chose this visit, else what the device can't do.
 func _left_out() -> Array:
@@ -1138,7 +1229,7 @@ func _is_blitz() -> bool:
 
 ## A practice test (not ranked, not a Daily Brain or Duel): the only kind that shows answers.
 func _is_practice() -> bool:
-	return not bool(session.get("ranked", false)) and str(session.get("kind", "normal")) == "normal"
+	return not bool(session.get("ranked", false)) and not bool(session.get("exam", false)) and str(session.get("kind", "normal")) == "normal"
 
 func _build_runner() -> void:
 	screen_name = "runner"
@@ -1151,7 +1242,7 @@ func _build_runner() -> void:
 	var meta_label := _label(mode_text + " · " + _sec_name(str(session.get("scope", "ALL"))), 22, FG, 0, HORIZONTAL_ALIGNMENT_LEFT)
 	meta_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # a long name must not push Quit off a phone
 	meta.add_child(meta_label)
-	meta.add_child(_label(T.t("ranked") if session.get("ranked", false) else T.t("practice"), 18, GOOD if session.get("ranked", false) else FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
+	meta.add_child(_label(_kind_text(session), 18, GOOD if session.get("ranked", false) else FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
 	bar.add_child(meta)
 	clock_label = _label("0:00", 40, Color.WHITE)
 	bar.add_child(clock_label)
@@ -1692,14 +1783,27 @@ func _confirm_quit() -> void:
 	box.add_child(_label(T.t("quit_q"), 34, Color.WHITE))
 	# one timed section left midway counts as skipped (owner, 2026-12-22)
 	var midway: bool = not _is_blitz() and str(session.get("scope", "ALL")) != "ALL"
-	var ranked_text := tr("You are in the middle of this section, so it counts as skipped: no score is saved.") if midway else tr("This ranked test will be scored with the answers you gave.")
-	box.add_child(_label(ranked_text if session.get("ranked", false) else T.t("quit_practice"), 22, FG, W - 80))
+	var ranked_text := tr("You are in the middle of this section, so it counts as skipped: no score is saved.") if midway else (tr("This ranked test will be scored with the answers you gave.") if session.get("ranked", false) else tr("This test will be scored with the answers you gave."))
+	box.add_child(_label(ranked_text if session.get("ranked", false) or session.get("exam", false) else T.t("quit_practice"), 22, FG, W - 80))
 	box.add_child(_button(T.t("keep_going"), _close_overlays, GOOD))
 	box.add_child(_button(T.t("quit_score"), func():
 		_close_overlays()
 		_finish("quit"), Color("#ff4f9a")))
 
 ## Android back / Esc / gamepad B: one step up (rule N4). During a test it opens the pause card.
+## The result as a picture, through the phone's own share sheet.
+func _share_result() -> void:
+	if last_result.is_empty():
+		return
+	Tier.render_card(self, last_result, T.app_name(), _brand("DEVELOPER", ""), _on_share_card)
+
+func _on_share_card(img: Image) -> void:
+	var how := Tier.share(img, Tier.share_text(last_result, T.app_name()), tr("Share my result"))
+	if how.begins_with("saved:"):
+		_toast(tr("Saved to %s") % how.trim_prefix("saved:"))
+	elif how == "":
+		_toast(tr("Couldn't share the picture on this phone."))
+
 func _go_back() -> void:
 	if waiting or (info and info.overlay != null and info.overlay.visible):
 		return
@@ -1717,7 +1821,10 @@ func _go_back() -> void:
 		return
 	match screen_name:
 		"home":
-			UI.exit_to_hub(self)
+			if Tier.solo() != null:
+				get_tree().quit()   # the standalone app: its home is the last screen
+			else:
+				UI.exit_to_hub(self)
 		"info":
 			info_back.call()
 		"review":
@@ -1997,6 +2104,8 @@ func _show_results(res: Dictionary) -> void:
 		if blitz:
 			info.high("Best Blitz points", float(res.get("pts", 0.0)))
 	_flush_practice()
+	if fresh_result:
+		Tier.note_result(self, res)   # a scored test with a result: the free one is used
 	if fresh_result and not blitz and bool(res.get("ranked", false)) and not bool(res.get("dropped", false)) and res.get("secs") is Dictionary:
 		_check_awards(res.secs.keys(), false)  # this test may have earned a genius medal
 	if fresh_result and not bool(res.get("dropped", false)):
@@ -2004,7 +2113,7 @@ func _show_results(res: Dictionary) -> void:
 	var box := _new_page(true)
 	box.add_child(_neon_title(T.t("your_result"), 44))
 	var sub := (T.t("blitz") if blitz else T.t("iqtest")) + " · " + _sec_name(str(res.get("scope", session.get("scope", "ALL"))))
-	sub += " · " + (T.t("ranked") if res.get("ranked", false) else T.t("practice"))
+	sub += " · " + _kind_text(res)
 	if str(res.get("reason", "")) == "quit":
 		sub += " · " + T.t("ended_early")
 	box.add_child(_label(sub, 22, FG2, W))
@@ -2027,6 +2136,8 @@ func _show_results(res: Dictionary) -> void:
 	home.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(home)
 	box.add_child(row)
+	if not blitz and not bool(res.get("dropped", false)) and not Tier.headline(res).is_empty():
+		box.add_child(_button("📤 " + tr("Share my result"), _share_result, ACCENT, Vector2(0, 68), 26))
 	box.add_child(_button("🏆 " + T.t("records"), _show_boards, WARN, Vector2(0, 68), 26))
 	box.add_child(_button(T.info("button"), _show_info.bind(_show_results.bind(res)), ACCENT, Vector2(0, 68), 24))
 

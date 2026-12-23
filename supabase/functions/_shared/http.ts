@@ -29,7 +29,8 @@ export function must<T>(res: { data: T; error: any }): T {
   return res.data;
 }
 
-export interface Call { body: Record<string, any>; uid: string; db: Db }
+/** `guest`: the caller is a nameless guest (Supabase anonymous sign-in): the free test of the standalone app. */
+export interface Call { body: Record<string, any>; uid: string; db: Db; guest?: boolean }
 
 /** Serve one Edge Function: signed-in callers only, JSON object body in, JSON out. */
 export function serve(fn: (call: Call) => Promise<unknown>) {
@@ -46,7 +47,7 @@ export function serve(fn: (call: Call) => Promise<unknown>) {
       let body: unknown;
       try { body = await req.json(); } catch { throw new HttpError(400, "bad_json"); }
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "bad_json");
-      return json(await fn({ body: body as Record<string, any>, uid: data.user.id, db }));
+      return json(await fn({ body: body as Record<string, any>, uid: data.user.id, db, guest: (data.user as any).is_anonymous === true }));
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.code, message: e.message, ...e.extra }, e.status);
       console.error(e);

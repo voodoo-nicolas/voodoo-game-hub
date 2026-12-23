@@ -18384,5 +18384,20 @@
  "Act 1 was free. The full game: 24 missions, 6 bosses, the night road and Hard mode.": "El acto 1 fue gratis. El juego completo: 24 misiones, 6 jefes, el camino nocturno y el modo Difícil.",
  "Hub code %d": "Código del hub %d",
  "Hub code %d · %d starts with the next launch": "Código del hub %d · el %d empieza en el próximo inicio",
- "Play now, update later": "Jugar ahora, actualizar después"
+ "Play now, update later": "Jugar ahora, actualizar después",
+ "Playing as a guest: one free test, no account needed. Sign in to keep your scores and join the leaderboard.": "Juegas como invitado: un test gratis, sin cuenta. Inicia sesión para guardar tus puntajes y entrar en la tabla.",
+ "Sign in first: ⚙ Options → Account. Your scores are saved to your account.": "Primero inicia sesión: ⚙ Opciones → Cuenta. Tus puntajes se guardan en tu cuenta.",
+ "Scored test": "Test con puntaje",
+ "The Speed Round is in the full version": "El modo Relámpago está en la versión completa",
+ "One-section tests are in the full version": "Los tests de una sola sección están en la versión completa",
+ "You have taken your free test": "Ya hiciste tu test gratis",
+ "Practice stays free: as many tests as you like, with the answers and the reasons.": "La práctica sigue gratis: todos los tests que quieras, con las respuestas y el porqué.",
+ "The full version:\n• scored tests as often as you like\n• your place on the leaderboard and a verified score\n• a test for each of the nine sections\n• the Speed Round": "La versión completa:\n• tests con puntaje todas las veces que quieras\n• tu lugar en la tabla y un puntaje verificado\n• un test para cada una de las nueve secciones\n• el modo Relámpago",
+ "Subscribers of %s get the full version too: sign in with that account.": "Los suscriptores de %s también tienen la versión completa: inicia sesión con esa cuenta.",
+ "the hub": "el hub",
+ "Share my result": "Compartir mi resultado",
+ "Couldn't share the picture on this phone.": "No se pudo compartir la imagen en este teléfono.",
+ "This test will be scored with the answers you gave.": "Este test se puntúa con las respuestas que diste.",
+ "My result": "Mi resultado",
+ "My result in %s: %s": "Mi resultado en %s: %s"
 }

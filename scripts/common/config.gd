@@ -84,6 +84,7 @@ const DELETE_ACCOUNT_URL := "https://" + GITHUB_OWNER + ".github.io/" + GITHUB_R
 ##   free_levels  levels that play with no account and no purchase
 const SOLO := {
 	"ink_ninja": {"package": "com.viral.inkninja", "title": "Ink Ninja", "scene": "res://scenes/games/ink_ninja/ink_ninja.tscn", "product": "inkninja_unlock", "free_levels": 4},
+	"voodoo_iq": {"package": "com.viral.iqtest", "title": "IQ Test", "scene": "res://scenes/games/voodoo_iq/voodoo_iq.tscn", "product": "iqtest_unlock", "free_levels": 1},
 }
 ## Hub subscribers play every standalone free while subscribed (owner 2026-12-14): the app
 ## asks the hub's store_status for the signed-in account. false = ship without it.

@@ -26,6 +26,9 @@
  "#1f6fb5": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
+ "#29E6FF": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
+ ],
  "#2E7DD1": [
   "scripts\\common\\avatar.gd"
  ],
@@ -96,11 +99,17 @@
  "#8fd8f0": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
+ "#9A9AB2": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
+ ],
  "#9b7bff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#C65BA0": [
   "scripts\\common\\avatar.gd"
+ ],
+ "#FF3D8B": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
  ],
  "#TAPE.S": [
   "scripts\\common\\game_teasers_rest.gd"
@@ -817,6 +826,9 @@
  "Pia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
+ "Pictures/IQ Test": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
+ ],
  "PineTree_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
@@ -1087,6 +1099,21 @@
  ],
  "almost a little too fast": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
+ ],
+ "android.content.ContentValues": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
+ ],
+ "android.intent.action.SEND": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
+ ],
+ "android.intent.extra.STREAM": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
+ ],
+ "android.intent.extra.TEXT": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
+ ],
+ "android.provider.MediaStore$Images$Media": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
  ],
  "at size 10 it says grow to size 11... there is no size 11": [
   "scripts\\games\\evolution\\evolution_engine.gd"
@@ -1422,6 +1449,9 @@
  ],
  "in the menus": [
   "scripts\\hub\\hub.gd"
+ ],
+ "iq-test-%d.png": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
  ],
  "item '%s' has unknown tier %s": [
   "scripts\\games\\creation\\creation_engine.gd"
