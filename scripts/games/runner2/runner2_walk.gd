@@ -22,6 +22,7 @@ const Space = preload("res://scripts/games/runner2/runner2_space.gd")
 const Levels = preload("res://scripts/games/runner2/runner2_levels.gd")
 const UI = preload("res://scripts/games/runner2/runner2_ui.gd")
 const Arms = preload("res://scripts/games/runner2/runner2_arms.gd")
+const SoundLib = preload("res://scripts/games/runner2/sound_lib.gd")
 const MODELS := "res://games/runner2/models/"
 const CELL := 4.0
 const TALL := 1.75               # a Terran's height
@@ -93,6 +94,10 @@ var _fire_cd := 0.0
 var _roll := 0.0
 var _roll_dir := Vector3.ZERO
 var _hurt := 0.0
+var _shake := 0.0                # camera shake left (a hit, a blast); none with Reduce motion on
+var _pops: Array = []            # floating numbers: {pos, text, col, t}
+var _step_cd := 0.0              # until the next footstep sound
+var _calm := false               # Reduce motion (Settings): no shake
 var _done := false
 var _t := 0.0
 var _chips: Control
@@ -116,6 +121,8 @@ static var _anims: AnimationLibrary = null
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var settings := get_node_or_null("/root/Settings")
+	_calm = settings != null and bool(settings.get("reduce_motion"))
 	_vp = Space.viewport(self)
 	_root = Node3D.new()
 	_vp.add_child(_root)
@@ -165,6 +172,11 @@ func _ready() -> void:
 
 # ================================================================ models
 
+const POP_SECS := 0.8               # a floating number's life
+const SIGN_FAR := Color("e4f4ff")
+const SIGN_NEAR := Color("ffd76a")
+static var _floor_mats := {}     # a kit floor material -> its copy without mipmaps
+
 static func has_models() -> bool:
 	return ResourceLoader.exists(MODELS + "folk_anims.res")
 
@@ -196,6 +208,20 @@ static func fit(name: String, size: float, tall: bool = false, flat: bool = fals
 		var kz := size / maxf(box.size.z, 0.01)
 		n.scale = Vector3(kx, (kx + kz) * 0.5, kz)
 		n.position = Vector3(-c.x * kx, -box.end.y * n.scale.y, -c.z * kz)
+		# The tile's picture is one strip of a shared trim sheet: far from the camera the small copies of
+		# that sheet (mipmaps) mix in the strips next to it, which drew thin red and teal lines along
+		# every row of tiles. The floor reads the full-size picture only.
+		for mi in n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else []):
+			var mesh: Mesh = (mi as MeshInstance3D).mesh
+			for si in (mesh.get_surface_count() if mesh != null else 0):
+				var m := mesh.surface_get_material(si) as BaseMaterial3D
+				if m == null:
+					continue
+				if not _floor_mats.has(m):
+					var fm := m.duplicate() as BaseMaterial3D
+					fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+					_floor_mats[m] = fm
+				(mi as MeshInstance3D).set_surface_override_material(si, _floor_mats[m])
 		holder.add_child(n)
 		return holder
 	var k := size / maxf(box.size.y if tall else maxf(box.size.x, box.size.z), 0.01)
@@ -602,9 +628,14 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 		var chip := Button.new()
 		chip.text = "%s  %s" % [info[0], str(d.label) if str(d.get("label", "")) != "" else UI.tr_s(str(info[1]))]
 		chip.focus_mode = Control.FOCUS_NONE
-		chip.add_theme_font_size_override("font_size", 20)
+		chip.add_theme_font_size_override("font_size", 22)
 		chip.custom_minimum_size = Vector2(0, 52)
+		# a sign is bare words (§19f): pale with a heavy dark edge so it reads over light walls too;
+		# the one in reach turns gold (_update_chips)
 		UI.style(chip, UI.c("accent"))
+		chip.add_theme_color_override("font_color", SIGN_FAR)
+		chip.add_theme_color_override("font_outline_color", Color(0.0, 0.03, 0.07, 0.95))
+		chip.add_theme_constant_override("outline_size", 9)
 		chip.pressed.connect(_chip_pressed.bind(_uses.size()))
 		_chips.add_child(chip)
 		_uses.append({"id": id, "pos": at, "chip": chip})
@@ -653,6 +684,8 @@ func _has_service(s: String) -> bool:
 func _add_walkers() -> void:
 	if not level.get("port", false):
 		return
+	# a port has people in it: their murmur, low under the music
+	SoundLib.loop(self, "ambient/crowd_chatter", -24.0)
 	var models: Array = level.get("crowd", ["Casual_Male"])
 	for i in int(level.get("folk", 4)):
 		var model := str(models[i % models.size()])
@@ -793,9 +826,25 @@ func _process(dt: float) -> void:
 			(b.mi as Node).queue_free()
 			_beams.remove_at(i)
 	_hurt = maxf(0.0, _hurt - dt)
+	# footsteps: one every stride while the captain walks (quiet, under the music)
+	_step_cd -= dt
+	if move.length() > 0.1 and _roll <= 0.0 and _step_cd <= 0.0:
+		_step_cd = 0.31
+		SoundLib.play(self, "impact/footstep_concrete", -15.0)
+	for i in range(_pops.size() - 1, -1, -1):
+		_pops[i].t = float(_pops[i].t) + dt
+		if float(_pops[i].t) > POP_SECS:
+			_pops.remove_at(i)
 	var want := _pos + CAM_OFF
 	_cam.position = _cam.position.lerp(want, clampf(dt * 6.0, 0.0, 1.0))
 	_cam.look_at(_cam.position - CAM_OFF + CAM_AIM)
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - dt * 1.6)
+		_cam.h_offset = (randf() - 0.5) * _shake * 0.5
+		_cam.v_offset = (randf() - 0.5) * _shake * 0.5
+		if _shake <= 0.0:
+			_cam.h_offset = 0.0
+			_cam.v_offset = 0.0
 	_update_chips()
 
 func _walker_tick(w: Dictionary, dt: float) -> void:
@@ -840,7 +889,9 @@ func _update_chips() -> void:
 			continue
 		chip.visible = true
 		var on := i == _near
-		chip.modulate = Color(1, 1, 1, 1.0 if on else 0.72)
+		if chip.get_meta("lit", false) != on:
+			chip.set_meta("lit", on)
+			chip.add_theme_color_override("font_color", SIGN_NEAR if on else SIGN_FAR)
 		chip.scale = Vector2.ONE * (1.12 + 0.04 * sin(_t * 5.0) if on else 0.86)
 		chip.pivot_offset = chip.size / 2.0
 		var s := _cam.unproject_position(p)
@@ -1064,6 +1115,8 @@ func _foe_tick(f: Dictionary, dt: float) -> void:
 				aim.visible = false
 				f.heavy_cd = 4.5
 				_beam(eye_at, _pos + Vector3(0, 1.1, 0), Color(1.0, 0.2, 0.1), 0.3)
+				_jolt(0.6)
+				SoundLib.play(self, "scifi/laser_large", -2.0)
 				Space.explode(_root, _pos + Vector3(0, 1.0, 0), 0.9, Color(1.0, 0.3, 0.1))
 				if game != null:
 					game._sfx_lib("scifi/explosion_crunch")
@@ -1081,15 +1134,27 @@ func _foe_tick(f: Dictionary, dt: float) -> void:
 		var melee := float(k.range) < 3.0
 		if not melee:
 			_beam(eye_at, _pos + Vector3(0, 1.1, 0), k.col)
+			SoundLib.play(self, "scifi/laser_retro", -9.0)
 		var chance := COVER_HIT if not melee and _covered_from(f.pos) else 0.62
 		if _roll <= 0.0 and (melee or randf() < chance):
 			_hit_me(float(k.dmg))
 
+## A number that floats up from a hit (drawn by the HUD).
+func _pop(at: Vector3, text: String, col: Color) -> void:
+	if _pops.size() > 24:
+		_pops.pop_front()
+	_pops.append({"pos": at + Vector3(randf() - 0.5, 0.3, 0) * 0.6, "text": text, "col": col, "t": 0.0})
+
+func _jolt(k: float) -> void:
+	if not _calm:
+		_shake = minf(0.9, maxf(_shake, k))
+
 func _hit_me(dmg: float) -> void:
 	hp -= dmg
 	_hurt = 0.35
-	if game != null:
-		game._sfx_lib("scifi/force_field")
+	_jolt(0.25 + dmg * 0.012)
+	_pop(_pos + Vector3(0, 2.0, 0), "-%d" % int(round(dmg)), Color(1.0, 0.35, 0.3))
+	SoundLib.play(self, "scifi/impact_metal", -4.0)
 	if hp <= 0.0 and not _done:
 		hp = 0.0
 		_end(false)
@@ -1107,6 +1172,7 @@ func _targets(from: Vector3, rng: float) -> Array:
 
 func _hurt_foe(f: Dictionary, dmg: float, at: Vector3, col: Color) -> bool:
 	f.hp = float(f.hp) - dmg
+	_pop(at + Vector3(0, 0.5, 0), str(int(round(dmg))), col.lerp(Color.WHITE, 0.55))
 	for g in _foes:
 		g.awake = true   # a shot wakes the whole deck
 	Space.explode(_root, at, 0.35, col.lerp(Color.WHITE, 0.3))
@@ -1168,6 +1234,7 @@ func grenade() -> void:
 
 func _blast(at: Vector3) -> void:
 	Space.explode(_root, at + Vector3(0, 0.8, 0), 3.2, Color(1.0, 0.6, 0.2))
+	_jolt(0.55)
 	if game != null:
 		game._sfx_lib("scifi/explosion_crunch")
 	var down := 0
@@ -1235,6 +1302,9 @@ func _kill(f: Dictionary) -> void:
 		f.erase("aim")
 	var node: Node3D = f.node
 	Space.explode(_root, node.position + Vector3(0, 1.0, 0), 1.6, ENEMIES[f.kind].col)
+	_jolt(0.7 if ENEMIES[f.kind].has("boss") else 0.18)
+	if ENEMIES[f.kind].has("boss"):
+		SoundLib.play(self, "scifi/low_frequency_explosion")
 	if game != null:
 		game._sfx_lib("scifi/explosion_crunch")
 	var tw := node.create_tween()
@@ -1265,7 +1335,7 @@ class _Hud extends Control:
 	var view
 
 	func _process(_dt: float) -> void:
-		if view.fight or view._hurt > 0.0:
+		if view.fight or view._hurt > 0.0 or not view._pops.is_empty():
 			queue_redraw()
 
 	func _draw() -> void:
@@ -1279,27 +1349,42 @@ class _Hud extends Control:
 			draw_rect(Rect2(Vector2(0, s.y - 26), Vector2(s.x, 26)), Color(1, 0.1, 0.1, a))
 			draw_rect(Rect2(Vector2.ZERO, Vector2(26, s.y)), Color(1, 0.1, 0.1, a))
 			draw_rect(Rect2(Vector2(s.x - 26, 0), Vector2(26, s.y)), Color(1, 0.1, 0.1, a))
-		var w := minf(360.0, s.x * 0.34)
-		var at := Vector2((s.x - w) / 2.0, 74.0)
-		draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, 24)), Color(0, 0, 0, 0.55))
+		# the captain's lines sit top-left (they used to cover the enemies in the middle of the picture)
+		var w := minf(300.0, s.x * 0.4)
+		var at := Vector2(16.0, 76.0)
+		draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, 22)), Color(0, 0, 0, 0.55))
 		var frac: float = clampf(view.hp / view.hp_max, 0.0, 1.0)
-		draw_rect(Rect2(at, Vector2(w * frac, 18)), UI.c("go") if frac > 0.35 else UI.c("bad"))
-		draw_string(f, at + Vector2(0, 44), "%s %d   ·   %s %d" % [UI.tr_s("Health"), int(view.hp), UI.tr_s("Hostiles"), view.foes_left()],
-			HORIZONTAL_ALIGNMENT_CENTER, w, 20, UI.c("text"))
+		draw_rect(Rect2(at, Vector2(w * frac, 16)), UI.c("go") if frac > 0.35 else UI.c("bad"))
+		_ink(f, at + Vector2(0, 42), "%s %d   ·   %s %d" % [UI.tr_s("Health"), int(view.hp), UI.tr_s("Hostiles"), view.foes_left()], 20, UI.c("text"))
 		# the gun in hand, grenades left, and whether a crate is covering the captain
 		var gw: Dictionary = Arms.WEAPONS[view.weapon]
 		var line := "%s %s" % [gw.icon, UI.tr_s(str(gw.name))]
 		if view.grenades > 0:
 			line += "   ·   💣 %d" % view.grenades
-		draw_string(f, at + Vector2(0, 68), line, HORIZONTAL_ALIGNMENT_CENTER, w, 18, UI.c("dim"))
 		if view._cover:
-			draw_string(f, at + Vector2(0, 92), "🛡 " + UI.tr_s("In cover"), HORIZONTAL_ALIGNMENT_CENTER, w, 18, UI.c("go"))
-		# the boss: its name and bar under the captain's own lines (the bottom edge belongs to the pad)
+			line += "   ·   🛡 " + UI.tr_s("In cover")
+		_ink(f, at + Vector2(0, 66), line, 18, UI.c("go") if view._cover else UI.c("dim"))
+		# the boss: its name and bar top-centre (the bottom edge belongs to the pad)
 		var boss = view._boss
 		if boss != null and boss.alive and boss.awake:
 			var bk: Dictionary = view.ENEMIES[boss.kind]
-			var bw := minf(520.0, s.x * 0.44)
-			var bat := Vector2((s.x - bw) / 2.0, 208.0)
+			var bw := minf(460.0, s.x * 0.36)
+			var bat := Vector2((s.x - bw) / 2.0, 190.0 if s.x < 700.0 else 100.0)
 			draw_rect(Rect2(bat - Vector2(3, 3), Vector2(bw + 6, 20)), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(bat, Vector2(bw * clampf(float(boss.hp) / float(bk.hp), 0.0, 1.0), 14)), Color(bk.col))
+			draw_string_outline(f, bat + Vector2(0, -10), UI.tr_s(str(bk.boss)).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, bw, 20, 6, Color(0, 0, 0, 0.85))
 			draw_string(f, bat + Vector2(0, -10), UI.tr_s(str(bk.boss)).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, bw, 20, UI.c("text"))
+		# numbers floating up from each hit
+		for p in view._pops:
+			var pos3: Vector3 = p.pos
+			if view._cam.is_position_behind(pos3):
+				continue
+			var k: float = float(p.t) / view.POP_SECS
+			var sp: Vector2 = view._cam.unproject_position(pos3) + Vector2(-20, -46.0 * k)
+			var a2: float = 1.0 - k * k
+			draw_string_outline(f, sp, str(p.text), HORIZONTAL_ALIGNMENT_CENTER, 40, 24, 6, Color(0, 0, 0, 0.8 * a2))
+			draw_string(f, sp, str(p.text), HORIZONTAL_ALIGNMENT_CENTER, 40, 24, Color(p.col, a2))
+
+	func _ink(f: Font, at: Vector2, text: String, fs: int, col: Color) -> void:
+		draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0, 0, 0, 0.8))
+		draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)

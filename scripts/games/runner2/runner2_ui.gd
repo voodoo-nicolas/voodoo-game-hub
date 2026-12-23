@@ -43,19 +43,37 @@ static func panel(alpha: float = 1.0) -> PanelContainer:
 	p.add_theme_stylebox_override("panel", panel_box(alpha))
 	return p
 
+## A boxed button's style: kept for the one main action of a screen (STANDARDS §19f.4).
 static func btn_box(color: Color, state: String) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	var on := state == "pressed" or state == "hover"
-	sb.bg_color = Color(color, 0.32 if on else (0.04 if state == "disabled" else 0.16))
+	sb.bg_color = Color(color, 0.42 if on else (0.04 if state == "disabled" else 0.24))
 	sb.border_color = Color(color, 0.3 if state == "disabled" else 0.95)
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
 	sb.content_margin_top = 4
 	sb.content_margin_bottom = 4
 	return sb
 
+## A bare button's style (§19f: no frame, no fill): nothing at rest, a line under the word when the
+## pointer is on it or it is the picked one (`line`).
+static func bare_box(color: Color, state: String, line: bool = false) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = Color(color, 0.95)
+	if line or state == "pressed" or state == "hover":
+		sb.border_width_bottom = 3 if line else 2
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	return sb
+
+## A button is a bare coloured word (owner 2026-12-18, STANDARDS §19f: at most 3 boxes a screen). The
+## colour says what it does: accent = go somewhere, go = do it / buy, warn = mind this, bad = lose
+## something, dim = not picked. The one main action of a screen is `solid()`.
 ## `wrap`: long text wraps (give the button a minimum width then); off, the button is as wide as its text.
 static func button(text: String, cb: Callable, color: Color = Color(0, 0, 0, 0), size: int = 22, height: float = 52, wrap: bool = false) -> Button:
 	var b := Button.new()
@@ -63,6 +81,7 @@ static func button(text: String, cb: Callable, color: Color = Color(0, 0, 0, 0),
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, height)
 	b.add_theme_font_size_override("font_size", size)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if wrap:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	style(b, color if color.a > 0 else c("accent"))
@@ -70,14 +89,60 @@ static func button(text: String, cb: Callable, color: Color = Color(0, 0, 0, 0),
 		b.pressed.connect(cb)
 	return b
 
+## The screen's one main action: a framed, filled button.
+static func solid(text: String, cb: Callable, color: Color = Color(0, 0, 0, 0), size: int = 22, height: float = 52, wrap: bool = false) -> Button:
+	var b := button(text, cb, color, size, height, wrap)
+	style_solid(b, color if color.a > 0 else c("accent"))
+	return b
+
+## One of a row of choices (tabs, ×1 ×5 Max): the picked one is bright with a line under it.
+static func tab(text: String, cb: Callable, on: bool, size: int = 20, height: float = 48, color: Color = Color(0, 0, 0, 0)) -> Button:
+	var col := color if color.a > 0 else c("go")
+	var b := button(text, cb, col if on else c("dim"), size, height)
+	if on:
+		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(state, bare_box(col, state, true))
+		b.add_theme_color_override("font_color", Color.WHITE)
+	return b
+
 static func style(b: Button, color: Color) -> void:
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		b.add_theme_stylebox_override(state, btn_box(color, state))
-	b.add_theme_color_override("font_color", c("text"))
+		b.add_theme_stylebox_override(state, bare_box(color, state))
+	var ink := color.lerp(Color.WHITE, 0.12)
+	b.add_theme_color_override("font_color", ink)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.add_theme_color_override("font_focus_color", c("text"))
+	b.add_theme_color_override("font_focus_color", ink)
+	b.add_theme_color_override("font_disabled_color", Color(c("dim"), 0.45))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	b.add_theme_constant_override("outline_size", 5)
+
+static func style_solid(b: Button, color: Color) -> void:
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(state, btn_box(color, state))
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_focus_color", Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color(c("dim"), 0.55))
+
+## A list row: no frame, a hairline under it (not a box, §19f).
+static func row_box(pad: int = 8) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = Color(c("edge"), 0.22)
+	sb.border_width_bottom = 1
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	sb.content_margin_top = pad
+	sb.content_margin_bottom = pad
+	return sb
+
+static func row(pad: int = 8) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", row_box(pad))
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return p
 
 static func label(text: String, size: int = 22, color: Color = Color(0, 0, 0, 0), wrap: bool = false) -> Label:
 	var l := Label.new()

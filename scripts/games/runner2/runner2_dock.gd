@@ -157,10 +157,12 @@ func _dock() -> void:
 		box.add_child(UI.button("🔫 " + UI.tr_s("Security job: clear the cargo deck (%s)") % UI.clean_txt(game.deck_job_pay()), game.start_fight.bind("deck", game.deck_job_pay(), "clean"), UI.c("warn"), 20, 52))
 	if e.can_borrow():
 		box.add_child(UI.button("💸 " + UI.tr_s("Borrow 500 from Kessel (owe 600)"), _borrow, UI.c("warn"), 20, 52))
-	outer.add_child(UI.button("🚀 " + UI.tr_s("Launch"), game.launch, UI.c("go"), 24, 60))
+	outer.add_child(UI.solid("🚀 " + UI.tr_s("Launch"), game.launch, UI.c("go"), 24, 60))
 	for ch in box.get_children():
 		if ch is Button:
 			ch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # the column is narrow; long Spanish wraps
+			ch.alignment = HORIZONTAL_ALIGNMENT_LEFT            # a list of bare words reads from one edge (§19f)
+			ch.custom_minimum_size.y = 44
 	_news()
 
 func _news() -> void:
@@ -294,7 +296,7 @@ func _jobs() -> void:
 	for j in e.quest_offers():
 		var id: String = j[0]
 		var q: Dictionary = S.QUESTS[id]
-		var p := UI.panel(0.6)
+		var p := UI.row()
 		box.add_child(p)
 		var col := UI.vbox(3)
 		p.add_child(col)
@@ -302,7 +304,7 @@ func _jobs() -> void:
 		var tl := UI.label("%s %s" % [KIND_ICON.get(q.kind, "•"), quest_title(id)], 20, UI.c("accent"))
 		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(tl)
-		var b := UI.button(UI.tr_s("Take the job"), _accept.bind(id), UI.c("go"), 18, 42)
+		var b := UI.button(UI.tr_s("Take the job") + " ›", _accept.bind(id), UI.c("go"), 20, 42)
 		b.disabled = not j[1].is_empty()
 		row.add_child(b)
 		col.add_child(row)
@@ -340,7 +342,8 @@ func _handin() -> void:
 		box.add_child(UI.label(UI.tr_s("How does it end?"), 20, UI.c("accent")))
 		for i in S.ENDING_ORDER.size():
 			var en: Dictionary = S.ENDINGS[S.ENDING_ORDER[i]]
-			var b := UI.button(UI.tr_s(en.title), _complete.bind(i, ""), UI.c("go"), 20, 52, true)
+			var b := UI.button("› " + UI.tr_s(en.title), _complete.bind(i, ""), UI.c("go"), 22, 46, true)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			var blk: Dictionary = e.choice_block(_quest, i)
 			b.disabled = not blk.is_empty()
 			box.add_child(b)
@@ -350,7 +353,8 @@ func _handin() -> void:
 		box.add_child(UI.label(UI.tr_s("Decide:"), 20, UI.c("accent")))
 		for i in q.choices.size():
 			var c: Dictionary = q.choices[i]
-			var b := UI.button(UI.tr_s(c.label), _complete.bind(i, ""), UI.c("go"), 20, 52, true)
+			var b := UI.button("› " + UI.tr_s(c.label), _complete.bind(i, ""), UI.c("go"), 22, 46, true)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			var blk: Dictionary = e.choice_block(_quest, i)
 			b.disabled = not blk.is_empty()
 			box.add_child(b)
@@ -368,13 +372,13 @@ func _handin() -> void:
 			flow.add_child(UI.button(("✔ " if on else "") + "%s (%d%%)" % [UI.faction_name(f), e.rep_pct(f)], cb, UI.c("go") if on else UI.c("accent"), 17, 46))
 		box.add_child(flow)
 		if need > 1:
-			var ok := UI.button(UI.tr_s("Hand it over"), _complete.bind(-1, ",".join(_picks)), UI.c("go"), 22, 54)
+			var ok := UI.solid(UI.tr_s("Hand it over"), _complete.bind(-1, ",".join(_picks)), UI.c("go"), 22, 54)
 			ok.disabled = _picks.size() != need
 			box.add_child(ok)
 		elif need == 0:
-			box.add_child(UI.button(UI.tr_s("Hand it over"), _complete.bind(-1, ""), UI.c("go"), 22, 54))
+			box.add_child(UI.solid(UI.tr_s("Hand it over"), _complete.bind(-1, ""), UI.c("go"), 22, 54))
 	else:
-		box.add_child(UI.button(UI.tr_s("Hand it over"), _complete.bind(-1, ""), UI.c("go"), 22, 54))
+		box.add_child(UI.solid(UI.tr_s("Hand it over"), _complete.bind(-1, ""), UI.c("go"), 22, 54))
 
 func _toggle_pick(f: String) -> void:
 	if _picks.has(f):
@@ -412,7 +416,7 @@ func _crew() -> void:
 ## A crew member's card (also used by the Menu's Crew tab). `hire`: show the hire button.
 static func crew_card(box: VBoxContainer, e, cid: String, hire: bool, owner: Object) -> void:
 	var c: Dictionary = S.CREW[cid]
-	var p := UI.panel(0.6)
+	var p := UI.row()
 	box.add_child(p)
 	var col := UI.vbox(3)
 	p.add_child(col)
