@@ -51,3 +51,9 @@ Player-facing name `T.APP_NAME` in `voodoo_iq_text.gd` (`T.t()` swaps "Voodoo IQ
 - **`plain` in `_game.gd`:** true on every screen but the questions: `_button` / `_panel` draw no box (GOOD = the one boxed main action), `_choice` = underlined option, `_switch` = on / off. The questions keep their boxes (owner, STANDARDS §19f.5).
 - Home: brain map + arrows to pick the section, Start, a summary line, Records (Leaderboard · Achievements · Stats), Options (Profile and the Intelligence page live there). Back = one step up (`_go_back`).
 - Pictures: `tools/shot_iq_menus.gd` (every menu and card, with box counts), `tools/iq_sample.ts` + `tools/shot_iq_items.gd` (question screens).
+
+## Standalone app (2026-12-23, `com.viral.iqtest`; plan `docs/standalone/voodoo_iq/PLAN.md`)
+- Solo flavor like Ink Ninja (STANDARDS §21): `Config.SOLO["voodoo_iq"]`, `hub.py` `STANDALONE`, `project.godot` `*.solo_voodoo_iq` (portrait), icons in `solo/voodoo_iq/launcher/`. Build: `python tools/hub.py solo voodoo_iq`.
+- Game side: section "STANDALONE APP" in `_game.gd` (nothing runs in the hub: every entry checks `_solo_app()`). Free = practice, leaderboards, one ranked 15-min all-sections test per account (`once`), one ranked 120 s Speed Round a day (`daily`); `_solo_blocked(cfg)` gates `_start_from_setup`; used tests in `user://voodoo_iq_free.json` per account id (phone only, not the server). Home: "More games →" instead of ← Hub, a sign-in button when signed out, back leaves the app. Options: account section. Results: 📤 Share my result (text; Android share sheet through `JavaClassWrapper`, untested on a phone).
+- New player-facing lines that name the Speed Round say "Blitz" in `tr()` and go through `T.named()` (ES: Relámpago).
+- PC check + store pictures: `python tools/solo_run.py voodoo_iq res://tools/shot_solo_iq.gd <out> <items.json> --size 405x720` (items from `tools/iq_sample.ts`; a stand-in replaces the server).

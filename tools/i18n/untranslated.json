@@ -1088,6 +1088,12 @@
  "almost a little too fast": [
   "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
+ "android.intent.action.SEND": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+ ],
+ "android.intent.extra.TEXT": [
+  "scripts\\games\\voodoo_iq\\voodoo_iq_game.gd"
+ ],
  "at size 10 it says grow to size 11... there is no size 11": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],

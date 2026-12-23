@@ -130,6 +130,9 @@ func _ready() -> void:
 		for k in setup:
 			if saved.has(k):
 				setup[k] = saved[k]
+	if not (saved is Dictionary) and _solo_app():
+		setup.dur = FREE_IQ_MIN   # a new player's first Start is the free test, not a locked one
+		setup.bdur = FREE_BLITZ_S
 	setup.dur = int(setup.dur)
 	setup.bdur = int(setup.bdur)
 	Art.colorblind = bool(setup.colorblind)
@@ -459,7 +462,10 @@ func _show_home() -> void:
 	if wide:  # the column beside the brain gets what is left
 		W = minf(W, view_size.x - offset_left + offset_right - bw - 90.0)
 	var top := HBoxContainer.new()
-	top.add_child(_button("← " + tr("Hub"), UI.exit_to_hub.bind(self), FG2, Vector2(130, 60), 24))
+	if _solo_app():   # the standalone app: no hub to go back to, one door to its Play page
+		top.add_child(_button(tr("More games") + " →", _solo_hub_door, FG2, Vector2(220, 60), 24))
+	else:
+		top.add_child(_button("← " + tr("Hub"), UI.exit_to_hub.bind(self), FG2, Vector2(130, 60), 24))
 	box.add_child(top)
 	# a wide window (PC): the brain on the left, everything else beside it
 	var parts: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
@@ -525,7 +531,11 @@ func _show_home() -> void:
 	side.add_child(pick)
 
 	if not api.is_signed_in():
-		side.add_child(_label(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."), 20, WARN, W))
+		if _solo_app():
+			side.add_child(_button("👤 " + tr("Sign in or create an account"), _solo_account, WARN, Vector2(0, 60), 24))
+			side.add_child(_label(tr("The test is scored on our server: it needs an account and an internet connection."), 18, FG2, W))
+		else:
+			side.add_child(_label(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."), 20, WARN, W))
 	side.add_child(_button(T.t("start").to_upper(), _start_from_setup, GOOD, Vector2(0, 84 if short else 104), 42))
 	side.add_child(_button(_options_summary() + "  ›", _show_options, FG2, Vector2(0, 56), 22))
 	var links := HBoxContainer.new()
@@ -608,6 +618,8 @@ func _options_summary() -> String:
 		parts.append("🔇")
 	if "KIN" in gone:
 		parts.append(tr("no touch"))
+	if _solo_blocked({"mode": setup.mode, "scope": setup.scope, "dur": dur, "ranked": bool(setup.ranked)}):
+		parts.append("🔒")
 	return " · ".join(parts)
 
 ## A tap in the options rebuilds the screen it is on.
@@ -668,6 +680,8 @@ func _show_options() -> void:
 	# not the prototype's ranked_iq_note: ranked IQ has no daily limit any more (user, 2026-10-03)
 	var note: String = (tr("Counts for the leaderboard. Your last 3 ranked tests in each section count, so one lucky run can't carry you.") if iq_mode else T.t("ranked_blitz_note")) if setup.ranked else T.t("practice_note")
 	rp.add_child(_label(note, 19, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
+	if _solo_app() and not _solo_paid():
+		rp.add_child(_label(_solo_free_text(), 19, WARN, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
 	box.add_child(_panel_of(rp))
 	# what the player can do right now: set by the device check, and theirs to change
 	if scope == "ALL":
@@ -688,6 +702,14 @@ func _show_options() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		more.add_child(b)
 	box.add_child(more)
+	var solo := _solo()
+	if solo != null:   # the standalone app: the account lives here (the hub has it in its own Options)
+		var ap := _panel(ACCENT)
+		ap.add_child(_label(tr("Account"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
+		solo.build_account(ap, {"bare": _solo_bare, "text": _solo_text})
+		if not solo.unlocked():
+			ap.add_child(_button(tr("Unlock the full game"), _show_unlock, WARN, Vector2(0, 60), 23))
+		box.add_child(_panel_of(ap))
 	box.add_child(_button("▶ " + T.t("start"), _start_from_setup, GOOD, Vector2(0, 80), 28))
 
 func _toggle_cant(sec: String) -> void:
@@ -858,6 +880,9 @@ func _set_ranked(on: bool) -> void:
 
 func _show_profile_form() -> void:
 	if not api.is_signed_in():
+		if _solo_app():
+			_solo_account()
+			return
 		_toast(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."))
 		return
 	_close_overlays()
@@ -967,7 +992,13 @@ func _start_from_setup() -> void:
 	var iq_mode: bool = setup.mode == "iq"
 	var cfg := {"mode": setup.mode, "kind": "normal", "scope": setup.scope, "dur": setup.dur if iq_mode else setup.bdur, "ranked": bool(setup.ranked), "lang": T.lang(), "gv": Items.GV, "skip": _left_out()}
 	if not api.is_signed_in():
+		if _solo_app():
+			_solo_account()
+			return
 		_toast(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."))
+		return
+	if _solo_blocked(cfg):
+		_show_unlock()
 		return
 	if setup.scope == "MUS" and _device_cant("MUS"):
 		_show_cant_start(cfg)
@@ -976,6 +1007,193 @@ func _start_from_setup() -> void:
 		_show_prediction(cfg)
 	else:
 		_request_start(cfg)
+
+# ================================================================== STANDALONE APP (owner, 2026-12-23)
+# The same pack runs as its own Play app (scripts/common/solo.gd; nothing here runs in the hub).
+# Free for everyone: the leaderboards, every practice test, ONE ranked 15-minute test over all
+# sections per account, and one ranked 2-minute Speed Round a day. Every other ranked test opens
+# with the one purchase (or a hub subscription). The price is Google Play's, never written here.
+
+const SOLO_PATH := "res://scripts/common/solo.gd"
+const SOLO_FREE_PATH := "user://voodoo_iq_free.json"   # {account id: {"once": session id, "day": "2026-12-23", "day_sid": session id}}
+const FREE_IQ_MIN := 15
+const FREE_BLITZ_S := 120
+
+func _solo_app() -> bool:
+	return ResourceLoader.exists(SOLO_PATH) and bool(load(SOLO_PATH).active())
+
+func _solo() -> Node:
+	return load(SOLO_PATH).instance() if _solo_app() else null
+
+func _solo_paid() -> bool:
+	var s := _solo()
+	return s != null and s.unlocked()
+
+func _solo_uid() -> String:
+	var auth := get_node_or_null("/root/Auth")
+	return str(auth.user_id) if auth != null and "user_id" in auth else ""
+
+func _solo_used() -> Dictionary:
+	var d = SaveUtil.read(SOLO_FREE_PATH)
+	var mine = d.get(_solo_uid(), {}) if d is Dictionary else {}
+	return mine if mine is Dictionary else {}
+
+## "practice" (always free), "once" (the free 15-minute test), "daily" (the free Speed Round) or "paid".
+func _solo_kind(cfg: Dictionary) -> String:
+	if not bool(cfg.get("ranked", false)):
+		return "practice"
+	if str(cfg.get("mode", "")) == "iq" and str(cfg.get("scope", "")) == "ALL" and int(cfg.get("dur", 0)) == FREE_IQ_MIN:
+		return "once"
+	if str(cfg.get("mode", "")) == "blitz" and int(cfg.get("dur", 0)) == FREE_BLITZ_S:
+		return "daily"
+	return "paid"
+
+func _solo_once_left() -> bool:
+	return str(_solo_used().get("once", "")) == ""
+
+func _solo_daily_left() -> bool:
+	return str(_solo_used().get("day", "")) != Time.get_date_string_from_system()
+
+## This test needs the full version: a standalone app, not unlocked, and not one of the free tests.
+func _solo_blocked(cfg: Dictionary) -> bool:
+	if not _solo_app() or _solo_paid():
+		return false
+	match _solo_kind(cfg):
+		"practice":
+			return false
+		"once":
+			return not _solo_once_left()
+		"daily":
+			return not _solo_daily_left()
+	return true
+
+## A free test counts as used when it starts (a test left open is still scored by the server).
+func _solo_started(cfg: Dictionary, data: Dictionary) -> void:
+	if not _solo_app() or _solo_paid():
+		return
+	var kind := _solo_kind(cfg)
+	if kind != "once" and kind != "daily":
+		return
+	var all = SaveUtil.read(SOLO_FREE_PATH)
+	if not (all is Dictionary):
+		all = {}
+	var mine: Dictionary = _solo_used()
+	var sid := str(data.get("session_id", "started"))
+	if kind == "once":
+		mine["once"] = sid
+	else:
+		mine["day"] = Time.get_date_string_from_system()
+		mine["day_sid"] = sid
+	all[_solo_uid()] = mine
+	SaveUtil.write(SOLO_FREE_PATH, all)
+
+## The server saved nothing for the test just ended: the free test it used comes back.
+func _solo_give_back() -> void:
+	if not _solo_app():
+		return
+	var all = SaveUtil.read(SOLO_FREE_PATH)
+	var sid := str(session.get("session_id", ""))
+	if not (all is Dictionary) or sid == "":
+		return
+	var mine: Dictionary = _solo_used()
+	if str(mine.get("once", "")) == sid:
+		mine.erase("once")
+	if str(mine.get("day_sid", "")) == sid:
+		mine.erase("day")
+		mine.erase("day_sid")
+	all[_solo_uid()] = mine
+	SaveUtil.write(SOLO_FREE_PATH, all)
+
+## What a free player has, in one line (Options and the unlock card).
+func _solo_free_text() -> String:
+	var once := tr("ready") if _solo_once_left() else tr("used")
+	var daily := tr("ready") if _solo_daily_left() else tr("back tomorrow")
+	return T.named(tr("Free: one ranked 15-minute test over all sections (%s), a ranked 2-minute Blitz every day (%s), every practice test and the leaderboards.")) % [once, daily]
+
+func _solo_hub_door() -> void:
+	load(SOLO_PATH).open_hub_page()
+
+func _solo_account() -> void:
+	var s := _solo()
+	if s != null:
+		s.open_account()
+
+func _solo_bare(b: Button) -> void:
+	_bare(b, ACCENT)
+
+func _solo_text(l: Label) -> void:
+	l.add_theme_color_override("font_color", FG)
+
+func _solo_main(b: Button) -> void:
+	Items.style_button(b, GOOD)   # the game's own boxed main action
+	b.add_theme_stylebox_override("normal", Items.box_style(Color(GOOD, 0.24), GOOD, 3, 18))
+
+## The unlock card: what is free, what the one purchase opens, Google Play's price, Restore,
+## sign-in for hub members, the door to the hub.
+func _show_unlock() -> void:
+	var s := _solo()
+	if s == null:
+		return
+	_close_overlays()
+	var box := _overlay()
+	box.add_child(_label(tr("The full IQ Test"), 34, Color.WHITE))
+	s.build_unlock(box, {
+		"pitch": T.named(tr("Every ranked test, as often as you like: one section or all of them, 5 to 60 minutes or no time limit, and every Blitz.")),
+		"main": _solo_main, "bare": _solo_bare, "text": _solo_text,
+		"on_unlocked": _on_solo_unlocked,
+	})
+	box.add_child(_label(_solo_free_text(), 18, FG2, W - 80))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var practice := _button("🎯 " + T.t("practice") + " ▶", _solo_practice_instead, Color("#29e6ff"), Vector2(0, 64), 24)
+	practice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(practice)
+	var later := _button(T.t("later"), _close_overlays, FG2, Vector2(0, 64), 24)
+	later.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(later)
+	box.add_child(row)
+
+func _on_solo_unlocked() -> void:
+	_close_overlays()
+	_refresh_setup()
+
+func _solo_practice_instead() -> void:
+	_close_overlays()
+	_set_ranked(false)
+	_start_from_setup()
+
+## One line a player can send to a friend: the score and where to take the test.
+func _share_line(res: Dictionary) -> String:
+	var s = load(SOLO_PATH) if ResourceLoader.exists(SOLO_PATH) else null
+	if s == null:
+		return ""
+	var url := "https://play.google.com/store/apps/details?id=" + str(s.info().get("package", ""))
+	if bool(res.get("blitz", false)):
+		return T.named(tr("I scored %s points in a %d-minute Blitz on IQ Test. Can you beat me? %s")) % ["%.1f" % float(res.get("pts", 0.0)), maxi(1, int(res.get("dur_s", setup.bdur)) / 60), url]
+	var theta = null
+	if res.get("composite", null) is Dictionary and res.composite.has("theta"):
+		theta = res.composite.theta
+	elif res.get("secs", null) is Dictionary and res.secs.size() == 1:
+		theta = res.secs.values()[0].get("theta", null)
+	if theta == null:
+		return ""
+	return tr("My IQ Test result: %s. Can you beat me? %s") % [T.fmt_iq(float(theta)), url]
+
+func _share_result(res: Dictionary) -> void:
+	var text := _share_line(res)
+	DisplayServer.clipboard_set(text)
+	# Android: the phone's own share sheet. Anywhere else (and if the sheet can't open) the text
+	# is on the clipboard already.
+	if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
+		var activity = Engine.get_singleton("AndroidRuntime").getActivity()
+		var intent_class = JavaClassWrapper.wrap("android.content.Intent")
+		if activity != null and intent_class != null:
+			var intent = intent_class.Intent("android.intent.action.SEND")
+			intent.setType("text/plain")
+			intent.putExtra("android.intent.extra.TEXT", text)
+			activity.startActivity(intent_class.createChooser(intent, tr("Share my result")))
+			return
+	_toast(tr("Result copied. Paste it anywhere."))
 
 ## Sections an all-mixed test leaves out: what the player chose this visit, else what the device can't do.
 func _left_out() -> Array:
@@ -1050,6 +1268,7 @@ func _request_start(cfg: Dictionary) -> void:
 func _on_started(ok: bool, code: int, data: Dictionary) -> void:
 	_busy(false)
 	if ok:
+		_solo_started(pending_start, data)
 		pending_start = {}
 		_begin_session(data)
 		return
@@ -1080,7 +1299,7 @@ func _on_started(ok: bool, code: int, data: Dictionary) -> void:
 func _error_text(data: Dictionary) -> String:
 	match str(data.get("error", "")):
 		"signed_out", "unauthorized":
-			return tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account.")
+			return tr("Sign in to take the IQ test: ⚙ Options → Account. Scores are saved to your account.") if _solo_app() else tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account.")
 		"offline":
 			return tr("Couldn't reach the server. Check your connection and try again.")
 	return tr("Something went wrong (%s). Try again.") % str(data.get("error", "?"))
@@ -1717,7 +1936,10 @@ func _go_back() -> void:
 		return
 	match screen_name:
 		"home":
-			UI.exit_to_hub(self)
+			if _solo_app():
+				get_tree().quit()   # the standalone's first screen: back leaves the app
+			else:
+				UI.exit_to_hub(self)
 		"info":
 			info_back.call()
 		"review":
@@ -1755,6 +1977,8 @@ func _on_finished(ok: bool, _code: int, data: Dictionary) -> void:
 	if ok and data.get("review", null) is Array and _is_practice():
 		_log_blitz_review(data.review)
 	if (ok or str(data.get("error", "")) == "session_over") and result is Dictionary:
+		if bool(result.get("dropped", false)):
+			_solo_give_back()   # nothing was saved: the free test is not used up
 		_show_results(result)
 		return
 	var box := _overlay()
@@ -2027,6 +2251,8 @@ func _show_results(res: Dictionary) -> void:
 	home.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(home)
 	box.add_child(row)
+	if _solo_app() and not bool(res.get("dropped", false)) and _share_line(res) != "":
+		box.add_child(_button("📤 " + tr("Share my result"), _share_result.bind(res), GOOD, Vector2(0, 68), 26))
 	box.add_child(_button("🏆 " + T.t("records"), _show_boards, WARN, Vector2(0, 68), 26))
 	box.add_child(_button(T.info("button"), _show_info.bind(_show_results.bind(res)), ACCENT, Vector2(0, 68), 24))
 

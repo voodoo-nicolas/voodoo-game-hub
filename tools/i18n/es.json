@@ -18384,5 +18384,16 @@
  "Act 1 was free. The full game: 24 missions, 6 bosses, the night road and Hard mode.": "El acto 1 fue gratis. El juego completo: 24 misiones, 6 jefes, el camino nocturno y el modo Difícil.",
  "Hub code %d": "Código del hub %d",
  "Hub code %d · %d starts with the next launch": "Código del hub %d · el %d empieza en el próximo inicio",
- "Play now, update later": "Jugar ahora, actualizar después"
+ "Play now, update later": "Jugar ahora, actualizar después",
+ "The test is scored on our server: it needs an account and an internet connection.": "El test se puntúa en nuestro servidor: necesita una cuenta y conexión a internet.",
+ "Sign in to take the IQ test: ⚙ Options → Account. Scores are saved to your account.": "Inicia sesión para hacer el test de IQ: ⚙ Opciones → Cuenta. Las puntuaciones se guardan en tu cuenta.",
+ "used": "usado",
+ "back tomorrow": "vuelve mañana",
+ "Free: one ranked 15-minute test over all sections (%s), a ranked 2-minute Blitz every day (%s), every practice test and the leaderboards.": "Gratis: un test ranked de 15 minutos con todas las secciones (%s), un Blitz ranked de 2 minutos cada día (%s), todos los tests de práctica y las clasificaciones.",
+ "The full IQ Test": "El Test de IQ completo",
+ "Every ranked test, as often as you like: one section or all of them, 5 to 60 minutes or no time limit, and every Blitz.": "Todos los tests ranked, las veces que quieras: una sección o todas, de 5 a 60 minutos o sin límite de tiempo, y todos los Blitz.",
+ "I scored %s points in a %d-minute Blitz on IQ Test. Can you beat me? %s": "Hice %s puntos en un Blitz de %d minutos en Test de IQ. ¿Me superas? %s",
+ "My IQ Test result: %s. Can you beat me? %s": "Mi resultado en Test de IQ: %s. ¿Me superas? %s",
+ "Share my result": "Compartir mi resultado",
+ "Result copied. Paste it anywhere.": "Resultado copiado. Pégalo donde quieras."
 }

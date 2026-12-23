@@ -291,6 +291,13 @@ STANDALONE = {
         "permissions": ["internet", "vibrate"],
         "aab": "inkninja",
     },
+    "voodoo_iq": {
+        "preset": "SoloIqTest", "package": "com.viral.iqtest", "title": "IQ Test",
+        "product": "iqtest_unlock", "free_levels": 0,
+        "version_code": 1, "version_name": "1.0.0",
+        "permissions": ["internet", "vibrate"],
+        "aab": "iqtest",
+    },
 }
 SOLO_DIR = "solo"   # solo/<id>/launcher/*.png: launcher icons (read at export, never packed)
 # What every standalone app carries besides its game: the shared app code and its art.
