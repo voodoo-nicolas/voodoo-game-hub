@@ -99,3 +99,9 @@ Supabase redirect list: not done.
   the audited hub pack v25 plus the standalone section.
 - Free tests are counted on the phone, not on the server (see above).
 - Product id and price not confirmed by the owner.
+
+## Reviewer unlock (2026-12-23, STANDARDS §21.8)
+Options > Account: tap the version line 7 times, a field appears, type the code, OK. The full game opens on that
+phone (same effect as the purchase; Play Billing is not changed, licence testers still buy with test cards). The
+code is not in the repo (only its SHA-256): the owner has it (`solo-review-codes.txt` beside the keystores) and
+types it into Play Console "App access". Tested on PC (`tools/test_solo_review.gd`), not on a phone.
