@@ -18024,6 +18024,8 @@
  "bridge_rune%d%s": null,
  "reloaded_%d": null,
  "ac%d": null,
+ "damage taken": null,
+ "A new night replaces the saved one.": "Una noche nueva reemplaza a la guardada.",
  "%d km/h": "%d km/h",
  "%d pts": "%d pts",
  "2-player races": "Carreras de 2 jugadores",

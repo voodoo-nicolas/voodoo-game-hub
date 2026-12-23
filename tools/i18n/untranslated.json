@@ -1456,9 +1456,6 @@
  "damage just taken": [
   "scripts\\games\\hover_duel\\hover_duel_game.gd"
  ],
- "damage taken": [
-  "scripts\\games\\last_shift\\last_shift_health_bar.gd"
- ],
  "ddddddddddddhhhhaaaqqBBBCCCqqqqqqaaahhhddddddddddddddddddseeeeeeeeeeeesssssskfff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],

@@ -276,7 +276,7 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 - **9.4** Every game ships two looks, **Classic mode** (default) and **Skull mode** (opt-in), declared in the
   manifest as `"skins": ["classic","voodoo"]`. Exception: a game whose own look already is skulls and bones all
   through is listed in `hub.py` `NO_SKULL_MODE` with the owner's reason (first: DEATH).
-  Any other exemption is the owner's decision, in the same list (IQ Test, 2026-12-22). `[todo: skull_mode]`
+  Any other exemption is the owner's decision, in the same list (IQ Test, 2026-12-22; Last Shift, 2026-12-23). `[todo: skull_mode]`
 - **9.5** Classic = the game's traditional colours (Solitaire: red / blue backs, white faces, green felt). It does
   not follow the app's light / dark theme; only menus do. `[review]`
 - **9.6** Skull mode = neon on near-black per `reference/art/ART_STYLE.md`: pieces → skulls / bones, card backs →
