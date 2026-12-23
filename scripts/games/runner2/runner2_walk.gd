@@ -97,6 +97,11 @@ var _hurt := 0.0
 var _shake := 0.0                # camera shake left (a hit, a blast); none with Reduce motion on
 var _pops: Array = []            # floating numbers: {pos, text, col, t}
 var _step_cd := 0.0              # until the next footstep sound
+var _bark: Dictionary = {}       # a local saying something as the captain walks by: {node, text, t}
+var _bark_cd := 5.0
+var _bark_last := -1
+var _goal_id := ""               # the sign the current job needs (game.goal_use())
+var _goal_cd := 0
 var _calm := false               # Reduce motion (Settings): no shake
 var _done := false
 var _t := 0.0
@@ -814,6 +819,7 @@ func _process(dt: float) -> void:
 		_play(_hero_anim, anim, 1.25 if anim == "run" else 1.0)
 	for w in _walkers:
 		_walker_tick(w, dt)
+	_bark_tick(dt)
 	if _world != null:
 		_world.rotate_y(dt * 0.01)
 	for w in _walls:
@@ -847,6 +853,44 @@ func _process(dt: float) -> void:
 			_cam.v_offset = 0.0
 	_update_chips()
 
+## Port life: now and then a local the captain walks past says a line (words over their head, no
+## tap, nothing to read through). One in four is worth hearing: a price, the heat, the job board.
+const BARKS := ["Mind the loaders.", "Docking fees went up again.", "You fly that thing yourself?",
+	"Quiet day. I'll take it.", "Heard a ship went dark past the belt.", "Never trust a clean cargo scan.",
+	"Nice ship. Is it paid off?", "Keep moving, captain."]
+const BARK_SECS := 3.6
+
+func _bark_line() -> String:
+	if engine != null and randf() < 0.3:
+		if engine.heat_of() > 40.0:
+			return UI.tr_s("Patrols were asking about a ship like yours.")
+		var tip: Array = engine.best_trade(true)
+		if tip.size() == 3 and int(tip[2]) > 0:
+			return UI.tr_s("Word is %s pays well for %s.") % [UI.world_name(str(tip[1])), UI.good_name(str(tip[0]))]
+		return UI.tr_s("If you're hauling, the job board has work.")
+	var i := randi() % BARKS.size()
+	if i == _bark_last:
+		i = (i + 1) % BARKS.size()
+	_bark_last = i
+	return UI.tr_s(BARKS[i])
+
+func _bark_tick(dt: float) -> void:
+	if not _bark.is_empty():
+		_bark.t = float(_bark.t) + dt
+		if float(_bark.t) > BARK_SECS or fight or not is_instance_valid(_bark.node):
+			_bark = {}
+		return
+	if fight or _walkers.is_empty():
+		return
+	_bark_cd -= dt
+	if _bark_cd > 0.0:
+		return
+	for w in _walkers:
+		if (w.node as Node3D).position.distance_to(_pos) < 4.5:
+			_bark = {"node": w.node, "text": _bark_line(), "t": 0.0}
+			_bark_cd = 11.0 + randf() * 8.0
+			return
+
 func _walker_tick(w: Dictionary, dt: float) -> void:
 	var node: Node3D = w.node
 	if float(w.wait) > 0.0:
@@ -873,6 +917,10 @@ func _walker_tick(w: Dictionary, dt: float) -> void:
 # ================================================================ using things
 
 func _update_chips() -> void:
+	_goal_cd -= 1
+	if _goal_cd <= 0:
+		_goal_cd = 30          # twice a second is plenty
+		_goal_id = str(game.goal_use()) if game != null and game.has_method("goal_use") else ""
 	_near = -1
 	var best := REACH
 	for i in _uses.size():
@@ -889,16 +937,22 @@ func _update_chips() -> void:
 			continue
 		chip.visible = true
 		var on := i == _near
+		# the sign the current job needs: a star in front and gold from afar
+		var want: bool = str(u.id) == _goal_id
+		if chip.get_meta("want", false) != want:
+			chip.set_meta("want", want)
+			chip.text = ("★ " + chip.text) if want else chip.text.trim_prefix("★ ")
+			chip.set_meta("lit", not on)
 		if chip.get_meta("lit", false) != on:
 			chip.set_meta("lit", on)
-			chip.add_theme_color_override("font_color", SIGN_NEAR if on else SIGN_FAR)
+			chip.add_theme_color_override("font_color", SIGN_NEAR if on or want else SIGN_FAR)
 		chip.scale = Vector2.ONE * (1.12 + 0.04 * sin(_t * 5.0) if on else 0.86)
 		chip.pivot_offset = chip.size / 2.0
 		var s := _cam.unproject_position(p)
-		if s.x < 40.0 or s.x > size.x - 40.0 or s.y < 40.0 or s.y > size.y - 20.0:
+		if (s.x < 40.0 or s.x > size.x - 40.0 or s.y < 40.0 or s.y > size.y - 20.0) and not want:
 			chip.visible = false          # off the picture: no sign stuck to the screen's edge
-			continue
-		chip.position = (s - chip.size / 2.0).clamp(Vector2(8, 60), size - chip.size - Vector2(8, 8))
+			continue                      # (the job's own sign does stay at the edge: it shows the way)
+		chip.position = (s - chip.size / 2.0).clamp(Vector2(8, 100), size - chip.size - Vector2(8, 112))   # above the pause / menu buttons
 		chip.z_index = 1 if on else 0
 
 func near_id() -> String:
@@ -1335,14 +1389,30 @@ class _Hud extends Control:
 	var view
 
 	func _process(_dt: float) -> void:
-		if view.fight or view._hurt > 0.0 or not view._pops.is_empty():
+		if view.fight or view._hurt > 0.0 or not view._pops.is_empty() or not view._bark.is_empty() or _had_bark:
 			queue_redraw()
+		_had_bark = not view._bark.is_empty()
+
+	var _had_bark := false
 
 	func _draw() -> void:
+		var f := get_theme_default_font()
+		if not view._bark.is_empty() and not view.fight:
+			# a local's line over their head: fades in and out, kept inside the picture
+			var at3: Vector3 = (view._bark.node as Node3D).position + Vector3(0, 2.7, 0)
+			if not view._cam.is_position_behind(at3):
+				var t: float = float(view._bark.t)
+				var a: float = clampf(minf(t / 0.3, (view.BARK_SECS - t) / 0.5), 0.0, 1.0)
+				var text := str(view._bark.text)
+				var w: float = minf(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x, size.x - 24.0)
+				var at: Vector2 = view._cam.unproject_position(at3) - Vector2(w / 2.0, 0)
+				at.x = clampf(at.x, 12.0, maxf(12.0, size.x - w - 12.0))
+				at.y = clampf(at.y, 120.0, size.y - 40.0)
+				draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, w, 19, 7, Color(0, 0, 0, 0.85 * a))
+				draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, w, 19, Color(0.86, 0.93, 1.0, a))
 		if not view.fight:
 			return
 		var s := size
-		var f := get_theme_default_font()
 		if view._hurt > 0.0:
 			var a: float = view._hurt / 0.35 * 0.28
 			draw_rect(Rect2(Vector2.ZERO, Vector2(s.x, 26)), Color(1, 0.1, 0.1, a))

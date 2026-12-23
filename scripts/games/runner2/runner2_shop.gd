@@ -48,16 +48,23 @@ static func _frame(dock: Control) -> VBoxContainer:
 	tw.tween_property(p, "offset_top", dock._top(), 0.22).from(dock._top() + 18.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	return box
 
-static func _head(dock: Control, box: VBoxContainer, title: String) -> HBoxContainer:
-	var row := UI.hbox(14)
+## The header row; in an upright window it wraps (a flow) instead of running off the right edge.
+static func _head(dock: Control, box: VBoxContainer, title: String) -> Container:
+	var slim: bool = dock.game.narrow()
+	var row: Container = UI.hbox(14)
+	if slim:
+		row = HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 12)
+		row.add_theme_constant_override("v_separation", 0)
 	var back := UI.button("‹", dock.open.bind(""), UI.c("accent"), 30, 58)
 	back.custom_minimum_size.x = 64
 	row.add_child(back)
-	var t := UI.label(title.to_upper(), 34, UI.c("accent"))
+	var t := UI.label(title.to_upper(), 26 if slim else 34, UI.c("accent"))
 	row.add_child(t)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(sp)
+	if not slim:
+		var sp := Control.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(sp)
 	box.add_child(row)
 	return row
 
@@ -157,7 +164,7 @@ static func market(dock: Control) -> void:
 	head.add_child(hint)
 	head.add_child(_chip(UI.clean_txt(e.clean), UI.c("clean"), 22))
 	head.add_child(_chip(UI.dirty_txt(e.dirty), UI.c("dirty"), 22))
-	var facts := UI.hbox(26)
+	var facts: BoxContainer = UI.vbox(4) if dock.game.narrow() else UI.hbox(26)
 	facts.add_child(_bar(UI.tr_s("Hold"), e.used(e.cargo), e.cargo_cap(), UI.c("accent")))
 	facts.add_child(_bar("◆ " + UI.tr_s("Hidden hold"), e.used(e.hidden), e.hidden_cap(), UI.c("dirty")))
 	box.add_child(facts)
@@ -166,7 +173,7 @@ static func market(dock: Control) -> void:
 	elif not e.flags.has("black_market") and e.world().get("black", false):
 		box.add_child(UI.label(UI.tr_s("There's a black market here, but nobody trusts you yet. Finish the dockmaster's first run."), 17, UI.c("dim"), true))
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1 if dock.game.narrow() else 2
 	grid.add_theme_constant_override("h_separation", 34)
 	grid.add_theme_constant_override("v_separation", 10)
 	box.add_child(UI.scroll(grid))
@@ -201,6 +208,18 @@ static func _good_card(dock: Control, e, g: String) -> Control:
 	if have > 0:
 		line.add_child(UI.label("×%d" % have + (" (%d)" % res if res > 0 else ""), 20, col))
 	mid.add_child(line)
+	# from the captain's own notes (prices seen when last docked): where it was dearest
+	var top_w := ""
+	var top_p := 0
+	for w in e.seen_prices:
+		if str(w) != str(e.loc) and e.seen_prices[w].has(g) and int(e.seen_prices[w][g]) > top_p:
+			top_p = int(e.seen_prices[w][g])
+			top_w = str(w)
+	if top_w != "" and top_p > p:
+		var note := UI.label("▲ %s · %s" % [UI.num(top_p), UI.world_name(top_w)], 15, UI.c("dim"))
+		note.clip_text = true
+		note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		mid.add_child(note)
 	var sell := UI.button("%s\n%s" % [UI.tr_s("Sell"), UI.num(e.sell_price(g))], dock._sell.bind(g), UI.c("accent"), 19, 60)
 	sell.custom_minimum_size.x = 88
 	sell.disabled = have - res <= 0
@@ -222,12 +241,13 @@ static func shipyard(dock: Control) -> void:
 	var head := _head(dock, box, UI.tr_s("Shipyard"))
 	head.add_child(_chip(UI.clean_txt(e.clean), UI.c("clean"), 22))
 	head.add_child(_chip(UI.dirty_txt(e.dirty), UI.c("dirty"), 22))
-	var cols := UI.hbox(18)
+	var slim: bool = dock.game.narrow()
+	var cols: BoxContainer = UI.vbox(8) if slim else UI.hbox(18)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(cols)
 	# ---- left: the ship, turning
 	var left := UI.vbox(8)
-	left.custom_minimum_size.x = 380
+	left.custom_minimum_size.x = 0 if slim else 380
 	left.size_flags_stretch_ratio = 0.8
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(left)
@@ -243,6 +263,7 @@ static func shipyard(dock: Control) -> void:
 	# ---- right: one kind of part at a time
 	var right := UI.vbox(8)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.4
 	cols.add_child(right)
 	var tabs := HFlowContainer.new()

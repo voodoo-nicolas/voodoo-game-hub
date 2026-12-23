@@ -504,68 +504,6 @@ func _buy_rep(f: String) -> void:
 
 # ================================================================ market
 
-func _market() -> void:
-	var e = _e()
-	var box := _column(0.0, 1.0)
-	_page_head(box, "🛒 " + UI.tr_s("Market"))
-	var info := UI.hbox(16)
-	info.add_child(UI.label(UI.tr_s("Hold: %d/%d") % [e.used(e.cargo), e.cargo_cap()], 18))
-	info.add_child(UI.label(UI.tr_s("Hidden hold: %d/%d") % [e.used(e.hidden), e.hidden_cap()], 18, UI.c("dirty")))
-	info.add_child(UI.label(UI.clean_txt(e.clean), 18, UI.c("clean")))
-	info.add_child(UI.label(UI.dirty_txt(e.dirty), 18, UI.c("dirty")))
-	box.add_child(info)
-	var tools := UI.hbox(8)
-	tools.add_child(UI.label(UI.tr_s("Per tap:"), 18, UI.c("dim")))
-	for q in [1, 5, 99]:
-		var qb := UI.button("×%d" % q if q < 99 else UI.tr_s("Max"), _set_qty.bind(q), UI.c("go") if _qty == q else UI.c("accent"), 18, 40)
-		tools.add_child(qb)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tools.add_child(sp)
-	var hl: int = game.hints_left()
-	var hint := UI.button("💡 " + UI.tr_s("Fixer's tip (%d)") % hl, _tip, UI.c("warn"), 18, 40)
-	hint.disabled = hl <= 0
-	tools.add_child(hint)
-	if hl <= 0:
-		var wait: int = game.hint_wait()
-		tools.add_child(UI.label(UI.tr_s("Next tip in %dh %dm") % [wait / 3600, (wait % 3600) / 60], 16, UI.c("dim")))
-	box.add_child(tools)
-	if not e.flags.has("black_market") and e.world().get("black", false):
-		box.add_child(UI.label(UI.tr_s("There's a black market here, but nobody trusts you yet. Finish the dockmaster's first run."), 16, UI.c("dim"), true))
-	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 4)
-	box.add_child(grid)
-	for h in ["Goods", "Buy", "Sell", "Aboard", "", ""]:
-		grid.add_child(UI.label(UI.tr_s(h) if h != "" else "", 16, UI.c("dim")))
-	for g in D.GOOD_ORDER:
-		if not e.trades(g):
-			continue
-		var gd: Dictionary = D.GOODS[g]
-		var name_l := UI.label(("◆ " if gd.contraband else "") + UI.good_name(g), 19, UI.c("dirty") if gd.contraband else UI.c("text"))
-		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(name_l)
-		var p: int = e.price(g)
-		var trend := ""
-		if p > int(gd.base) * 1.15:
-			trend = " ▲"
-		elif p < int(gd.base) * 0.85:
-			trend = " ▼"
-		grid.add_child(UI.label(UI.num(p) + trend, 19, UI.c("warn") if trend == " ▲" else (UI.c("go") if trend == " ▼" else UI.c("text"))))
-		grid.add_child(UI.label(UI.num(e.sell_price(g)), 19))
-		var have: int = e.qty(g)
-		var res: int = e.reserved(g)
-		grid.add_child(UI.label(str(have) + (" (%d)" % res if res > 0 else ""), 19, UI.c("dim") if have == 0 else UI.c("text")))
-		var buy := UI.button(UI.tr_s("Buy"), _buy.bind(g), UI.c("go"), 18, 40)
-		buy.disabled = e.max_buy(g) <= 0
-		grid.add_child(buy)
-		var sell := UI.button(UI.tr_s("Sell"), _sell.bind(g), UI.c("accent"), 18, 40)
-		sell.disabled = have - res <= 0
-		grid.add_child(sell)
-	box.add_child(UI.label(UI.tr_s("◆ Contraband: paid and sold in dirty credits, stowed in the hidden hold first. Legal goods pay clean credits."), 15, UI.c("dim"), true))
-	box.add_child(UI.label(UI.tr_s("Supply and demand: every crate you buy pushes this port's price up, every crate you sell pushes it down. Prices drift back over the days."), 15, UI.c("dim"), true))
-
 func _set_qty(q: int) -> void:
 	_qty = q
 	rebuild()
@@ -592,53 +530,6 @@ func _tip() -> void:
 	_changed(UI.tr_s("Fixer's tip: buy %s here, sell on %s, about %s profit per crate.") % [UI.good_name(t[0]), UI.world_name(t[1]), UI.num(int(t[2]))])
 
 # ================================================================ shipyard
-
-func _shipyard() -> void:
-	var e = _e()
-	var box := _column(0.0, 1.0)
-	_page_head(box, "🔧 " + UI.tr_s("Shipyard"))
-	# hull refit
-	var rp: int = e.refit_price()
-	if e.ship == "runner":
-		if rp > 0:
-			var nt: Dictionary = D.TIERS[e.tier]
-			var row0 := UI.hbox(10)
-			var l0 := UI.label(UI.tr_s("Refit the Runner into a %s (%s): crew %d, weapons %d, engines %d, shields %d, specials %d") % [UI.tr_s(nt.name), UI.tr_s(nt.mk),
-				int(nt.crew), int(nt.weapons), int(nt.engines), int(nt.shields), int(nt.special)], 18, UI.c("go"), true)
-			l0.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row0.add_child(l0)
-			var rb := UI.button(UI.num(rp), _refit, UI.c("go"), 18, 44)
-			rb.custom_minimum_size.x = 140
-			rb.disabled = not e.can_refit()
-			row0.add_child(rb)
-			box.add_child(row0)
-		else:
-			box.add_child(UI.label(UI.tr_s("The Runner is a Cruiser: the biggest hull there is."), 17, UI.c("dim")))
-	else:
-		box.add_child(UI.label(UI.tr_s("The Moth can't be refitted. Old Marrow's ship can."), 17, UI.c("dim")))
-	box.add_child(UI.label(UI.tr_s("One model per part kind goes on every socket of that kind. Legal parts cost clean credits; black-market parts cost dirty ones (blind-spot yards, and others once Kessel is paid)."), 16, UI.c("dim"), true))
-	var list: Array = e.shop_modules()
-	if list.is_empty():
-		box.add_child(UI.label(UI.tr_s("Nothing for sale."), 18))
-	for slot in D.SLOTS + ["special"]:
-		for id in list:
-			var m: Dictionary = D.MODULES[id]
-			if m.slot != slot:
-				continue
-			var row := UI.hbox(10)
-			var fitted: bool = e.modules.get(slot) == id or e.specials.has(id)
-			var owned: bool = e.owned.has(id)
-			var name_l := UI.label("%s: %s" % [UI.tr_s(D.SLOT_NAMES[slot]), UI.tr_s(m.name)], 19, UI.c("dirty") if m.money == "dirty" else UI.c("text"))
-			name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(name_l)
-			row.add_child(UI.label(module_effect(id), 16, UI.c("dim")))
-			var price: int = e.part_price(id)
-			var cost: String = UI.dirty_txt(price) if m.money == "dirty" else UI.clean_txt(price)
-			var b := UI.button(UI.tr_s("Fitted") if fitted else (UI.tr_s("Fit") if owned else cost), _buy_module.bind(id), UI.c("go"), 18, 42)
-			b.custom_minimum_size.x = 140
-			b.disabled = fitted or (not owned and not e.can_pay(price, str(m.money))) or (slot == "special" and e.specials.size() >= e.sockets("special"))
-			row.add_child(b)
-			box.add_child(row)
 
 static func module_effect(id: String) -> String:
 	var m: Dictionary = D.MODULES[id]

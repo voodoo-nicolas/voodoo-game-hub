@@ -64,7 +64,8 @@ func _build_scene() -> void:
 
 func _build_hud() -> void:
 	# top: names and bars
-	var tp := UI.panel(0.8)
+	# no frame: outlined words and bars straight over the fight (STANDARDS §19f)
+	var tp := MarginContainer.new()
 	tp.anchor_left = 0.16
 	tp.anchor_right = 0.70
 	tp.offset_top = game.hud_height() + 6

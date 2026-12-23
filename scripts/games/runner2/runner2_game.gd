@@ -85,6 +85,8 @@ var _layer: Control = null       # the current screen lives here
 var _hud: Control = null
 var _goal: Label = null         # the tracked quest's next step, under the status bar
 var _hud_row: HBoxContainer = null
+var _hud_row2: HBoxContainer = null   # an upright window: the status bar takes two rows
+var _was_narrow := false
 var _over: Control = null        # encounter or story card
 var _card: PanelContainer = null # the map's course card / dock prompt
 var _story_queue: Array = []
@@ -475,8 +477,11 @@ func _build_hud() -> void:
 	# No bar and no frame (STANDARDS §19f): the numbers sit on a soft dark fade.
 	_hud = Control.new()
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_hud.custom_minimum_size.y = HUD_H
-	_hud.offset_bottom = HUD_H
+	_was_narrow = narrow()
+	_hud.custom_minimum_size.y = hud_height()
+	_hud.offset_bottom = hud_height()
+	if not resized.is_connected(_on_resized):
+		resized.connect(_on_resized)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud)
 	move_child(_hud, _layer.get_index() + 1)
@@ -505,6 +510,18 @@ func _build_hud() -> void:
 	_hud_row.offset_bottom = -4
 	_hud_row.clip_contents = true
 	_hud.add_child(_hud_row)
+	_hud_row2 = null
+	if _was_narrow:
+		# upright (a PC window dragged tall; phones play sideways): two rows instead of a cut-off one
+		_hud_row.offset_bottom = -(hud_height() - HUD_H) - 4
+		_hud_row2 = UI.hbox(10)
+		_hud_row2.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_hud_row2.offset_left = 14
+		_hud_row2.offset_right = -14
+		_hud_row2.offset_top = HUD_H - 10
+		_hud_row2.offset_bottom = -4
+		_hud_row2.clip_contents = true
+		_hud.add_child(_hud_row2)
 	# the tracked quest's next step: under the dock pages and cards, over the walk and the flight
 	_goal = UI.label("", 18, UI.c("warn"))
 	_goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -512,10 +529,21 @@ func _build_hud() -> void:
 	_goal.max_lines_visible = 2
 	_goal.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_goal.anchor_right = 1.0
-	_goal.offset_top = HUD_H + 6
+	_goal.offset_top = hud_height() + 6
 	add_child(_goal)
 	move_child(_goal, _layer.get_index() + 1)
 	refresh_hud()
+
+func narrow() -> bool:
+	return size.x > 0.0 and size.x < 700.0
+
+## The window turned upright or back: the status bar and the open page lay themselves out again.
+func _on_resized() -> void:
+	if engine == null or _hud == null or narrow() == _was_narrow:
+		return
+	_build_hud()
+	if dock != null and is_instance_valid(dock):
+		dock.rebuild()
 
 ## A status-bar icon: no side margins, so three of them leave the place name its room.
 func _slim(b: Button) -> void:
@@ -538,6 +566,11 @@ func refresh_hud() -> void:
 		return
 	for ch in _hud_row.get_children():
 		ch.queue_free()
+	var row2: HBoxContainer = _hud_row
+	if _hud_row2 != null and is_instance_valid(_hud_row2):
+		row2 = _hud_row2
+		for ch in _hud_row2.get_children():
+			ch.queue_free()
 	var pause := UI.button("", home.pause, UI.c("accent"), 22, 42)
 	pause.custom_minimum_size.x = 46
 	pause.set_meta("pill", true)
@@ -545,7 +578,7 @@ func refresh_hud() -> void:
 	pause.mouse_entered.connect(pause.queue_redraw)
 	pause.mouse_exited.connect(pause.queue_redraw)
 	_hud_row.add_child(pause)
-	var menu := UI.button("☰ " + UI.tr_s("Menu"), open_computer, UI.c("accent"), 20, 42)
+	var menu := UI.button("☰" if row2 != _hud_row else "☰ " + UI.tr_s("Menu"), open_computer, UI.c("accent"), 20, 42)
 	menu.set_meta("pill", true)
 	_hud_row.add_child(menu)
 	var bits := [
@@ -561,9 +594,10 @@ func refresh_hud() -> void:
 		bits.append(["☀%d ☾%d" % [int(engine.bars.paragon), int(engine.bars.outlaw)], UI.c("dim")])
 	if engine.debt > 0:
 		bits.append([UI.tr_s("Debt %s") % UI.num(engine.debt), UI.c("bad")])
-	for b in bits:
-		var l := UI.label(b[0], 20, b[1])
-		_hud_row.add_child(l)
+	for i in bits.size():
+		# two rows: money, fuel and hull stay on top; the day, the heat and the rest go under them
+		var l := UI.label(bits[i][0], 20, bits[i][1])
+		(_hud_row if row2 == _hud_row or i in [1, 2, 3, 4] else row2).add_child(l)
 	var fighting: bool = battle != null and is_instance_valid(battle)
 	var where := UI.world_name(engine.loc) if engine.loc != "" else UI.sector_name(engine.sector)
 	if walk != null and is_instance_valid(walk) and place != "port":
@@ -575,25 +609,25 @@ func refresh_hud() -> void:
 	wl.clip_text = true
 	wl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	wl.custom_minimum_size.x = 60
-	_hud_row.add_child(wl)
+	row2.add_child(wl)
 	if use_3d() and ((screen == "map" and map != null) or fighting):
 		var cam := UI.button("🎥", toggle_view, UI.c("accent"), 22, 42)
 		cam.custom_minimum_size.x = 40
 		_slim(cam)
 		cam.tooltip_text = UI.tr_s("View")
-		_hud_row.add_child(cam)
+		row2.add_child(cam)
 	if screen == "map" and map != null and not fighting and WalkView.has_models():
 		var legs := UI.button("🚶", _leave_helm, UI.c("accent"), 22, 42)
 		legs.custom_minimum_size.x = 40
 		_slim(legs)
 		legs.tooltip_text = UI.tr_s("Aboard your ship")
-		_hud_row.add_child(legs)
+		row2.add_child(legs)
 	if screen == "map" and map != null and not fighting:
 		var ov := UI.button("🔭", _toggle_overview, UI.c("accent"), 22, 42)
 		ov.custom_minimum_size.x = 40
 		_slim(ov)
 		ov.tooltip_text = UI.tr_s("Map")
-		_hud_row.add_child(ov)
+		row2.add_child(ov)
 	_refresh_goal()
 
 # ---------------------------------------------------------------- what to do now
@@ -686,6 +720,36 @@ func objective_text() -> String:
 		return ""
 	return ("★ " if str(q.get("kind", "")) == "main" else "◇ ") + UI.tr_s(str(q.title)) + ": " + what
 
+## The thing to walk to for that step, as a sign's use id ("" = none in this place): the walk marks it ★.
+func goal_use() -> String:
+	if engine == null or walk == null or not is_instance_valid(walk):
+		return ""
+	var aboard: bool = place == "ship"
+	if place != "port" and not aboard:
+		return ""
+	var id := _tracked_quest()
+	if id == "":
+		if aboard:
+			return "airlock" if engine.loc != "" else "helm"
+		return "jobs" if engine.contracts.is_empty() else "ship"
+	var st: Dictionary = S.QUESTS[id].step
+	if engine.can_complete(id) and engine.needs_hand_in(id):
+		return "airlock" if aboard else "desk"
+	if id == "K01":
+		return "hold" if aboard else "ship"
+	var gw := _goal_world()
+	if str(st.type) == "flag" and gw == engine.loc:
+		return "airlock" if aboard else "story"
+	if str(st.type) == "deliver" and engine.qty(str(st.good)) < int(st.qty) and engine.loc != "" and engine.trades(str(st.good)):
+		return "airlock" if aboard else "market"
+	if str(st.type) == "crew" and not aboard:
+		return "crew_hire"
+	if str(st.type) == "pay" and engine.loc == D.HUB_WORLD:
+		return "airlock" if aboard else "kessel"
+	if gw != "" and gw == engine.loc:
+		return "airlock" if aboard else ""     # already where the job is: nothing sends you away
+	return "helm" if aboard else "ship"
+
 func _refresh_goal() -> void:
 	if _goal == null or not is_instance_valid(_goal):
 		return
@@ -701,9 +765,9 @@ func _place_goal() -> void:
 	var busy: bool = (battle != null and is_instance_valid(battle)) or film != null or home.is_home_visible() or _over != null
 	_goal.visible = (flying or afoot) and not busy and _goal.text != ""
 	# at the helm (outside view) the radar has the top-left corner: the line goes under it
-	var top := HUD_H + 6.0
+	var top := hud_height() + 6.0
 	if flying and map.get("cockpit") == false:
-		top = 86.0 + size.y * 0.17
+		top = hud_height() + 32.0 + size.y * 0.17
 	_goal.offset_left = 14.0
 	_goal.offset_right = -14.0 if size.x < 700.0 else -size.x * 0.4
 	if not is_equal_approx(_goal.offset_top, top):
@@ -722,7 +786,9 @@ func _heat_color(h: float) -> Color:
 	return UI.c("text")
 
 func hud_height() -> float:
-	return HUD_H if _hud != null and is_instance_valid(_hud) else 0.0
+	if _hud == null or not is_instance_valid(_hud):
+		return 0.0
+	return HUD_H + 36.0 if _was_narrow else HUD_H
 
 # ================================================================ review hooks
 # For `python tools/hub.py boxes runner2` (tools/box_steps.json, STANDARDS §19f.6): each opens one
@@ -804,6 +870,13 @@ func review_story() -> void:
 func review_fight() -> void:
 	_review_port()
 	start_fight("deck", 300, "clean")
+
+## A ship fight against pirates (the review's save is thrown away with its folder).
+func review_battle() -> void:
+	_review_port()
+	show_map()
+	engine._open_battle("pirate", "review")
+	show_encounter()
 
 func review_create() -> void:
 	home.hide_home()

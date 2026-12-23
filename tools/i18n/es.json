@@ -18158,5 +18158,17 @@
  "Ess_Enemy_QuadShell": null,
  "Ess_Enemy_Trilobite": null,
  "Teeth": null,
- "Mouth": null
+ "Mouth": null,
+ "▲ %s · %s": null,
+ "Mind the loaders.": "Cuidado con las cargadoras.",
+ "Docking fees went up again.": "Han vuelto a subir las tasas de atraque.",
+ "You fly that thing yourself?": "¿Eso lo pilotas tú?",
+ "Quiet day. I'll take it.": "Día tranquilo. Me vale.",
+ "Heard a ship went dark past the belt.": "Dicen que una nave se apagó más allá del cinturón.",
+ "Never trust a clean cargo scan.": "Nunca te fíes de un escáner de carga limpio.",
+ "Nice ship. Is it paid off?": "Bonita nave. ¿Está pagada?",
+ "Keep moving, captain.": "Circule, capitán.",
+ "Patrols were asking about a ship like yours.": "Las patrullas preguntaban por una nave como la tuya.",
+ "Word is %s pays well for %s.": "Dicen que en %s pagan bien por %s.",
+ "If you're hauling, the job board has work.": "Si llevas carga, hay trabajo en el tablón."
 }
