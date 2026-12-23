@@ -274,7 +274,8 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": PINK,
-		"subtitle": "Ramps, loops and a windmill tunnel, floating over the clouds.",
+		#"subtitle": "Ramps, loops and a windmill tunnel, floating over the clouds.",
+		"subtitle": "Ramps, loops and a windmill tunnel, floating high over a candy sea.",
 		"logo": _draw_home_logo,
 		#"modes": [{"text": "⛳  Play", "sub": "9 holes", "action": _new_game}],
 		"modes": [{"text": "⛳  Play", "sub": "New round", "action": _new_game}],   # no counts in taglines (STANDARDS §18)
@@ -371,11 +372,11 @@ func _new_game() -> void:
 	round_recorded = false
 	_level_start()
 	_hide_overlays()
-	world.load_hole(0)
+	world.load_hole(0, engine.course)
 
 func _restart_hole() -> void:
 	_hide_overlays()
-	world.load_hole(engine.hole() if not engine.done() else 0)
+	world.load_hole(engine.hole() if not engine.done() else 0, engine.course)
 	if engine.done():
 		engine.reset()
 		round_recorded = false
@@ -393,7 +394,7 @@ func _hide_overlays() -> void:
 	bottom.visible = true
 
 func _on_holed(strokes: int) -> void:
-	var par: int = Engine3.HOLES[engine.hole()].par
+	var par: int = engine.holes()[engine.hole()].par
 	engine.record(strokes)
 	_sfx("ace" if strokes == 1 else "pickup")
 	if info:
@@ -403,9 +404,9 @@ func _on_holed(strokes: int) -> void:
 			info.add("Birdies or better")
 	var txt := tr(Engine3.score_name(strokes, par))
 	if engine.done():
-		txt += "\n\n" + tr("Course done!") + "\n" + tr("%d strokes (par %d)") % [engine.total(), Engine3.course_par()]
+		txt += "\n\n" + tr("Course done!") + "\n" + tr("%d strokes (par %d)") % [engine.total(), Engine3.course_par(engine.course)]
 		next_btn.text = tr("Play again")
-		_sfx("win" if engine.total() <= Engine3.course_par() else "draw")
+		_sfx("win" if engine.total() <= Engine3.course_par(engine.course) else "draw")
 		_record_round()
 		SaveUtil.delete(SAVE_PATH)
 	else:
@@ -415,7 +416,7 @@ func _on_holed(strokes: int) -> void:
 	msg_label.text = txt
 	next_btn.visible = true
 	bottom.visible = false
-	card.show_round(engine.scores, tr("Par"), tr("You"))
+	card.show_round(engine.scores, engine.holes(), tr("Par"), tr("You"))
 	_update_hud()
 
 func _record_round() -> void:
@@ -423,15 +424,17 @@ func _record_round() -> void:
 		return
 	round_recorded = true
 	info.add("Rounds played")
-	info.low("Best round", engine.total())
-	info.result("win" if engine.total() <= Engine3.course_par() else "loss")
+	#info.low("Best round", engine.total())
+	# one best per course (the old "Best round" was nine holes: an 18-hole round could never beat it)
+	info.low("Best round: " + engine.course_name(), engine.total())
+	info.result("win" if engine.total() <= Engine3.course_par(engine.course) else "loss")
 
 func _next_hole() -> void:
 	_hide_overlays()
 	if engine.done():
 		_new_game()
 		return
-	world.load_hole(engine.hole())
+	world.load_hole(engine.hole(), engine.course)
 	_save_game()
 
 func _flash(text: String) -> void:
@@ -448,13 +451,14 @@ func _clear_flash() -> void:
 		msg_label.text = ""
 
 func _update_hud() -> void:
-	var h: int = mini(engine.hole(), Engine3.HOLES.size() - 1)
+	var hs: Array = engine.holes()
+	var h: int = mini(engine.hole(), hs.size() - 1)
 	if engine.done():
-		h = Engine3.HOLES.size() - 1
+		h = hs.size() - 1
 	elif next_btn.visible:
 		h = maxi(engine.hole() - 1, 0)   # a hole's result is showing: still that hole (it read the next one's name and par)
-	var hd: Dictionary = Engine3.HOLES[h]
-	hole_label.text = tr("Hole %d/%d") % [h + 1, Engine3.HOLES.size()] + "  " + tr(hd.name)
+	var hd: Dictionary = hs[h]
+	hole_label.text = tr("Hole %d/%d") % [h + 1, hs.size()] + "  " + tr(hd.name)
 	var vs: int = engine.total() - engine.par_so_far()
 	score_label.text = tr("Par %d") % int(hd.par) + "   " + tr("Strokes %d") % world.strokes + "   " + tr("Total %s") % ("%+d" % vs if vs != 0 else "E")
 	var can_hit: bool = world.at_rest()
@@ -508,7 +512,7 @@ func _on_pause() -> void:
 func _save_game() -> void:
 	if not started or engine.done():
 		return
-	var d := {"scores": engine.scores, "strokes": world.strokes, "yaw": world.aim_yaw, "power": world.power}
+	var d := {"scores": engine.scores, "strokes": world.strokes, "yaw": world.aim_yaw, "power": world.power, "course": engine.course_id()}
 	if world.sunk:
 		d.strokes = 0
 		d.yaw = PI
@@ -521,19 +525,21 @@ func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d == null:
 		return ""
-	return tr("Hole %d/%d") % [int((d.get("scores", []) as Array).size()) + 1, Engine3.HOLES.size()]
+	# (a save from before the courses has no "course": it is course 1, whose first nine holes are the old nine)
+	return tr("Hole %d/%d") % [int((d.get("scores", []) as Array).size()) + 1, Engine3.hole_count(Engine3.course_index(str(d.get("course", ""))))]
 
 ## PLAY's line with no save: the round it starts.
 func _play_text() -> String:
 	#return tr("9 holes")
-	return tr("New round")   # no counts in taglines (STANDARDS §18)
+	#return tr("New round")   # no counts in taglines (STANDARDS §18)
+	return tr(engine.course_name())   # the course the round is played on
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d == null or not d.has("scores"):
 		_new_game()
 		return
-	engine.reset()
+	engine.reset(Engine3.course_index(str(d.get("course", ""))))
 	for s in d.scores:
 		engine.record(int(s))
 	if engine.done():
@@ -543,7 +549,7 @@ func _load_saved_game() -> void:
 	round_recorded = false
 	_level_start()
 	_hide_overlays()
-	world.load_hole(engine.hole())
+	world.load_hole(engine.hole(), engine.course)
 	if d.has("pos"):
 		world.set_power(float(d.get("power", 0.5)))
 		power_bar.set_value_no_signal(world.power)
@@ -568,6 +574,14 @@ func _help_mulligan() -> bool:
 		return false
 	return world.mulligan()
 
+# ---------- review (tools/box_steps.json; `hub.py boxes` runs on a throwaway save folder) ----------
+
+## A hole's result as the player sees it (message, score card, Next hole), for the §19f box count.
+func review_result() -> void:
+	info = null   # the made-up putt must not count in any stats
+	world.strokes = 1
+	world._sink()
+
 # ---------- shared systems (guarded: APK-side) ----------
 
 func _sfx(sound: String) -> void:
@@ -587,16 +601,20 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 
 ## The round so far, drawn as bare text (no boxes): hole numbers, par, and the strokes taken
 ## (green under par, white on par, pink over). Shown with each hole's result.
+## 2026-12-23: a course has 18 holes now; the card shows the nine the hole just played is in (as a
+## paper card's front and back), and "=" sums the whole round so far against its par.
 class ScoreCard extends Control:
 	var scores: Array = []
+	var holes: Array = []
 	var par_word := "Par"
 	var you_word := "You"
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func show_round(s: Array, par_w: String, you_w: String) -> void:
+	func show_round(s: Array, hs: Array, par_w: String, you_w: String) -> void:
 		scores = s.duplicate()
+		holes = hs
 		par_word = par_w
 		you_word = you_w
 		visible = true
@@ -608,7 +626,11 @@ class ScoreCard extends Control:
 		draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
 
 	func _draw() -> void:
-		var n: int = Engine3.HOLES.size()
+		#var n: int = Engine3.HOLES.size()
+		if holes.is_empty():
+			return
+		var first: int = (maxi(scores.size() - 1, 0) / 9) * 9
+		var n: int = mini(9, holes.size() - first)
 		var cw := minf(size.x / (n + 2.6), 58.0)
 		var fs := int(clampf(cw * 0.52, 14.0, 28.0))
 		var x0 := (size.x - cw * (n + 2.6)) / 2.0
@@ -616,20 +638,22 @@ class ScoreCard extends Control:
 		var dim := Color(1, 1, 1, 0.85)
 		_text(Vector2(x0, rh * 1.75), par_word, fs, dim, cw * 1.6)
 		_text(Vector2(x0, rh * 2.75), you_word, fs, Color.WHITE, cw * 1.6)
-		var tot := 0
-		var par_tot := 0
 		for k in n:
 			var x := x0 + cw * (1.6 + k)
-			var par: int = Engine3.HOLES[k].par
-			par_tot += par
-			_text(Vector2(x, rh * 0.75), str(k + 1), fs, Color("ffe14f"), cw)
+			var hi := first + k
+			var par: int = holes[hi].par
+			_text(Vector2(x, rh * 0.75), str(hi + 1), fs, Color("ffe14f"), cw)
 			_text(Vector2(x, rh * 1.75), str(par), fs, dim, cw)
-			if k < scores.size():
-				var sc := int(scores[k])
-				tot += sc
+			if hi < scores.size():
+				var sc := int(scores[hi])
 				_text(Vector2(x, rh * 2.75), str(sc), fs, Color("7dff9a") if sc < par else (Color.WHITE if sc == par else Color("ff8fb0")), cw)
 			else:
 				_text(Vector2(x, rh * 2.75), "·", fs, dim, cw)
+		var tot := 0
+		var par_tot := 0
+		for k in mini(scores.size(), holes.size()):
+			tot += int(scores[k])
+			par_tot += int(holes[k].par)
 		var xt := x0 + cw * (1.6 + n)
 		_text(Vector2(xt, rh * 0.75), "=", fs, Color("ffe14f"), cw)
 		_text(Vector2(xt, rh * 1.75), str(par_tot), fs, dim, cw)

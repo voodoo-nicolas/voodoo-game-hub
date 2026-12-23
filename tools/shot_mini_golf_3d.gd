@@ -88,7 +88,7 @@ func _run() -> void:
 
 ## Every hole from the tee and from the side, then the night look and a hole's result.
 func _tour(game: Node) -> void:
-	var n: int = game.Engine3.HOLES.size()
+	var n: int = game.Engine3.hole_count()
 	for i in n:
 		game.world.load_hole(i)
 		await _wait(0.8)

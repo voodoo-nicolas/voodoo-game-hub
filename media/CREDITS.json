@@ -330,6 +330,19 @@
    "processed_by": "re-saved as JPEG q84 (Claude Code)"
   },
   {
+   "file": "games/mini_golf_3d/landing_bg.jpg",
+   "what": "Mini Golf 3D Landing picture (owner picture: a putter and ball on a garden course, 'Minigolf 3D' painted in; the same picture the hub tile and preview are cut from)",
+   "source": "reference/art/games/mini_golf_3d_landing_src.png",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-23",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied",
+   "processed_by": "re-saved whole as JPEG q84, 1536x1024, not cropped (Claude Code)"
+  },
+  {
    "file": "games/sky_raider/landing_bg.jpg",
    "what": "Sky Strike Landing background (owner picture, 2026-10-31)",
    "source": "reference/art/games/sky_raider_landing_src.jpg",
