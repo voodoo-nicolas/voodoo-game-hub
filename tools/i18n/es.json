@@ -18023,5 +18023,7 @@
  "\"3D worlds\" in ⚙ Options switches to the Classic flat look and back; the game itself is the same.": "\"Mundos 3D\" en ⚙ Opciones cambia al aspecto plano clásico y viceversa; el juego es el mismo.",
  "bridge_rune%d%s": null,
  "reloaded_%d": null,
- "ac%d": null
+ "ac%d": null,
+ "damage taken": null,
+ "A new night replaces the saved one.": "Una noche nueva reemplaza a la guardada."
 }

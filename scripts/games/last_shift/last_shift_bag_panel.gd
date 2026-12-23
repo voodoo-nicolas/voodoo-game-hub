@@ -48,7 +48,8 @@ func _button() -> Button:
 	var b := Button.new()
 	b.add_theme_font_size_override("font_size", 24)
 	b.custom_minimum_size = Vector2(170, 56)
-	LsUi.style_button(b)
+	# LsUi.style_button(b)
+	LsUi.bare_button(b)   # [Dec-2026 re-audit, §19f] bare words: the bag panel is the only box
 	add_child(b)
 	return b
 
