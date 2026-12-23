@@ -1,6 +1,6 @@
 # Hub improvement pass, 2026-12-23: fewer app updates
 
-Branch `claude/game-hub-dynamic-categories-25bea5` (from master eaff6a80). Nothing is published or released. Round 2 (same day): the open items below were finished; app version 0.52.0 (build 77).
+Branch `claude/game-hub-dynamic-categories-25bea5` (from master eaff6a80). Round 2 (same day): the open items below were finished; app version 0.52.0 (build 77).
 Goal (owner): change the hub without posting a new app each time, and bundle the waiting fixes into ONE update.
 
 ## 1. What was built
@@ -81,7 +81,9 @@ Not tested:
 - The web (iPhone) build of 0.52.0 is not built.
 
 ## 6. Left open
-1. Publishing: nothing is released. `release`, `publish-core`, `publish-packs` wait for the owner's word.
+1. RELEASED 2026-12-23 (owner: "Merge and release"): merged to master (9129d3c4), GitHub release v0.52.0 with the
+   APK and the PC pack. Still to do: upload the Play bundle to Play Console (owner), the web (iPhone) build,
+   a phone check. `publish-core` / `publish-packs`: nothing published.
 2. The kit fixes reach a game only with its next pack (no pack was exported or bumped here).
 3. Paywall says "All 153 games" (players see the public ones); Supabase's English error texts reach Spanish players.
 4. Carousel games in landscape: the thread art sits on the title on door screens, and chess's Landing cuts MODES /

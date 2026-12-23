@@ -82,9 +82,12 @@ Why the PC lagged: it bundles every game at export, so game packs published afte
 
 ## Fresh worktree: before `apk` / `aab` (found 2026-12-23)
 - `aab` needs the Gradle template: unzip `%APPDATA%/Godot/export_templates/4.7.2.stable/android_source.zip` into
-  `android/build`, add an empty `android/build/.gdignore` (without it Godot scans the Gradle folders and other
-  exports fail with "Cannot go into subdir"), and write `android/.build_version` with `4.7.2.stable`. All git-ignored.
+  `android/build`, add an empty `android/build/.gdignore` BEFORE any Godot run (without it Godot scans the folder,
+  leaves `.import` files in `android/build/res` that make Gradle fail with "file name must end with .xml or .png",
+  and other exports fail with "Cannot go into subdir"; cure: delete `android/build` and install it again), and
+  write `android/.build_version` with `4.7.2.stable`. All git-ignored.
 - `hub.py aab` can report "timed out after 1800 seconds" although the bundle was written minutes earlier: Godot
-  does not exit after the Gradle build (this is also what held the shared lock for hours on 2026-12-23). Check
+  does not exit after the Gradle build, whether it worked or failed (the reason for a failure is in
+  `~/.gradle/daemon/<ver>/daemon-<pid>.out.log`) (this is also what held the shared lock for hours on 2026-12-23). Check
   `builds/viral-gamehub.aab` (zip test, `jarsigner -verify`, three ABIs), copy it to
   `builds/viral-gamehub-v<version>-b<build>.aab`, and make sure no Godot from that run is left holding the lock.
