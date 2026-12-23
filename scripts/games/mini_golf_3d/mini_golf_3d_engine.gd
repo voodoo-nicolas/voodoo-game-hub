@@ -7,7 +7,7 @@ extends RefCounted
 ## several courses"): the game is a list of courses now. A course: an id (never renamed: it is in
 ## the save), a name, its holes in order. Course 1 is the old nine plus nine new ones. A new
 ## course = an entry here, its holes in the world script (_build_hole) and a backdrop there
-## (THEMES). The Landing gets a course picker when a second course exists (not built: one course).
+## (THEMES). The Landing has a course row under PLAY when there is more than one course (course 2: 2026-12-23).
 #const HOLES := [
 #	{"name": "Up the Hill", "par": 2},
 #	{"name": "Windmill Lane", "par": 3},
@@ -39,6 +39,27 @@ const COURSES := [
 		{"name": "Cascade", "par": 3},
 		{"name": "Double Trouble", "par": 3},
 		{"name": "Grand Finale", "par": 4},
+	]},
+	# 2026-12-23 (owner: "make course 2"): a pirate cove at sunset (holes: _course_cove in the world script)
+	{"id": "cove", "name": "Pirate Cove", "holes": [
+		{"name": "Gangplank", "par": 2},
+		{"name": "Barrel Run", "par": 3},
+		{"name": "Crab Walk", "par": 3},
+		{"name": "Cannon Shot", "par": 3},
+		{"name": "Rip Tide", "par": 3},
+		{"name": "Smuggler's Tunnel", "par": 3},
+		{"name": "Ship's Wheel", "par": 3},
+		{"name": "Lighthouse Hill", "par": 4},
+		{"name": "Broadside", "par": 4},
+		{"name": "Dead Man's Drop", "par": 3},
+		{"name": "Loop the Plank", "par": 3},
+		{"name": "Treasure Island", "par": 4},
+		{"name": "Crab Alley", "par": 4},
+		{"name": "Whirlpool", "par": 3},
+		{"name": "Powder Keg", "par": 3},
+		{"name": "Crosscurrents", "par": 4},
+		{"name": "The Old Mill", "par": 4},
+		{"name": "Captain's Finale", "par": 5},
 	]},
 ]
 const MAX_STROKES := 10   # the ball is picked up after this many

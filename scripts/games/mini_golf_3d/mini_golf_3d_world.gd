@@ -38,8 +38,13 @@ const RIDE_V0 := 7.4            # m/s into a loop after a firm putt (a soft one:
 const THEMES := [
 	{"top": "#2a7fe0", "horizon": "#8fd8f0", "sea": "#149fb4", "sea2": "#3cc6cf", "fog": "#a8e2f0",
 		"n_top": "#120a2e", "n_horizon": "#5a2a7a", "n_sea": "#1a1444", "n_sea2": "#33287a", "n_fog": "#3a2060"},
+	# Pirate Cove: a sunset over a deep blue sea, peach clouds
+	{"top": "#3d3a9a", "horizon": "#ff8f4f", "sea": "#1f5f8f", "sea2": "#3f8fb8", "fog": "#f2a274",
+		"n_top": "#060a20", "n_horizon": "#1f3a5a", "n_sea": "#0a1c33", "n_sea2": "#17365a", "n_fog": "#16304a",
+		"cloud": "#ffd9c2", "clouds": 12, "grass": ["#4fc48a", "#43b27c"], "rock": "#c9a36b"},
 ]
 const CANDY := [Color("#ff6fa8"), Color("#ffb347"), Color("#9b7bff"), Color("#4fc3f7"), Color("#ff7a5c"), Color("#c06cff")]
+const COVE := [Color("#c8553d"), Color("#e0a53a"), Color("#2f8f9d"), Color("#a9713f"), Color("#d9763a"), Color("#3f6fb5")]   # course 2's walls
 
 var hole_i := 0
 var course_i := 0               # which course (mini_golf_3d_engine.gd COURSES); picks the holes and the backdrop
@@ -58,7 +63,9 @@ var sands: Array = []           # [[Rect2 on x/z, floor y]]
 var ponds: Array = []
 var boosts: Array = []          # [[Rect2, y, dir, speed]]
 var loops: Array = []           # loop-de-loops: {pad: Rect2, x, z, y, r, shift, half, out_min, out_max}
-var ride := {}                  # the ball is being carried round a loop (see _ride)
+var ride := {}                  # the ball is being carried round a loop (see _ride), or by a cannon / tunnel (_ride_spot)
+var tides: Array = []           # [[Rect2, y, dir, accel]]: currents that push the ball sideways
+var spots: Array = []           # cannons and tunnels (see cannon(), tunnel())
 var water_mats: Array = []
 var wall_col := Color.WHITE
 var occluders: Array = []       # course meshes that fade when they hide the ball
@@ -157,7 +164,9 @@ func _stripe_tex(a: Color, b: Color, bands: int) -> ImageTexture:
 
 func _grass() -> StandardMaterial3D:
 	if not mats.has("grass"):
-		mats["grass"] = _toon(Color.WHITE, true, _stripe_tex(Color("#5fd35f"), Color("#4cbf55"), 4))
+		#mats["grass"] = _toon(Color.WHITE, true, _stripe_tex(Color("#5fd35f"), Color("#4cbf55"), 4))
+		var gc: Array = (THEMES[course_i % THEMES.size()] as Dictionary).get("grass", ["#5fd35f", "#4cbf55"])   # each course its own turf
+		mats["grass"] = _toon(Color.WHITE, true, _stripe_tex(Color(gc[0]), Color(gc[1]), 4))
 	return mats["grass"]
 
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node3D = null) -> MeshInstance3D:
@@ -428,11 +437,14 @@ func _cloud_sea(center: Vector3) -> void:
 	sea_mesh = _mesh(pm, _sea_mat(), Vector3(center.x, min_y - 4.0, center.z))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234 + hole_i
-	var cm := _toon(Color("#fdf7ff"), true)
+	#var cm := _toon(Color("#fdf7ff"), true)
+	var th: Dictionary = THEMES[course_i % THEMES.size()]
+	var cm := _toon(Color(th.get("cloud", "#fdf7ff")), true)
 	# keep clear of the course and the camera behind the tee: from inside a cloud the
 	# view was a white blur with its ink shell (2026-12-13)
 	var keep := Rect2(bx0 - 3.5, bz0 - 3.5, bx1 - bx0 + 7.0, bz1 - bz0 + 9.0)
-	for i in 26:
+	#for i in 26:
+	for i in int(th.get("clouds", 26)):
 		var p := Vector3.ZERO
 		for _try in 12:
 			var ang := rng.randf() * TAU
@@ -483,7 +495,8 @@ func floor_rect(x0: float, x1: float, z0: float, z1: float, y: float, walls: Str
 	var l := zb - za
 	var c := Vector3((xa + xb) * 0.5, y, (za + zb) * 0.5)
 	_static(c - Vector3(0, TH * 0.5, 0), Vector3(w, TH, l), 0.0, _grass(), 0.25, 0.0)
-	_mesh(_cyl(0.0, 1.0, 1.0, 8), _toon(Color("#a8744a")), c - Vector3(0, TH + 0.6, 0)).scale = Vector3(w * 0.55, 1.2, l * 0.55)
+	#_mesh(_cyl(0.0, 1.0, 1.0, 8), _toon(Color("#a8744a")), c - Vector3(0, TH + 0.6, 0)).scale = Vector3(w * 0.55, 1.2, l * 0.55)
+	_mesh(_cyl(0.0, 1.0, 1.0, 8), _toon(Color((THEMES[course_i % THEMES.size()] as Dictionary).get("rock", "#a8744a"))), c - Vector3(0, TH + 0.6, 0)).scale = Vector3(w * 0.55, 1.2, l * 0.55)
 	bx0 = minf(bx0, xa)
 	bx1 = maxf(bx1, xb)
 	bz0 = minf(bz0, za)
@@ -597,7 +610,10 @@ func spinner(x: float, z: float, y: float, length: float, speed: float) -> void:
 	b.add_child(col)
 	var seg := length / 6.0
 	for k in 6:
-		_mesh(_box_mesh(Vector3(seg, 0.25, 0.18)), _toon(Color("#ff5d8f") if k % 2 == 0 else Color.WHITE), Vector3(-length * 0.5 + seg * (k + 0.5), 0.13, 0), b)
+		#_mesh(_box_mesh(Vector3(seg, 0.25, 0.18)), _toon(Color("#ff5d8f") if k % 2 == 0 else Color.WHITE), Vector3(-length * 0.5 + seg * (k + 0.5), 0.13, 0), b)
+		var bar_a := Color("#ff5d8f") if course_i == 0 else Color("#8a5a3a")   # candy stripes; in the cove a ship's spar
+		var bar_b := Color.WHITE if course_i == 0 else Color("#e8c27a")
+		_mesh(_box_mesh(Vector3(seg, 0.25, 0.18)), _toon(bar_a if k % 2 == 0 else bar_b), Vector3(-length * 0.5 + seg * (k + 0.5), 0.13, 0), b)
 	b.set_meta("snd", "mover")
 	course.add_child(b)
 	_mesh(_cyl(0.12, 0.12, 0.4), _toon(Color("#ffcf3f")), Vector3(x, y + 0.2, z))
@@ -652,13 +668,15 @@ func booster(x0: float, x1: float, z0: float, z1: float, y: float, yaw: float, s
 	_boost_art(r, y, yaw)
 
 ## The look of a boost pad: a violet strip with glowing chevrons.
-func _boost_art(r: Rect2, y: float, yaw: float) -> void:
+func _boost_art(r: Rect2, y: float, yaw: float, base_col := Color("#7b3fe4"), glow_col := Color("#7fffd4")) -> void:
 	var dir := Vector3(sin(yaw), 0, cos(yaw))
 	var cx := r.get_center()
-	_mesh(_box_mesh(Vector3(r.size.x, 0.012, r.size.y)), _toon(Color("#7b3fe4"), false), Vector3(cx.x, y + 0.006, cx.y))
+	#_mesh(_box_mesh(Vector3(r.size.x, 0.012, r.size.y)), _toon(Color("#7b3fe4"), false), Vector3(cx.x, y + 0.006, cx.y))
+	_mesh(_box_mesh(Vector3(r.size.x, 0.012, r.size.y)), _toon(base_col, false), Vector3(cx.x, y + 0.006, cx.y))
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color("#7fffd4")
+	#glow.albedo_color = Color("#7fffd4")
+	glow.albedo_color = glow_col
 	#var n := maxi(1, int(r.size.y / 0.45))
 	#for k in n:
 	#	var pz := lerpf(r.end.y, r.position.y, (k + 0.5) / n)
@@ -819,6 +837,7 @@ func _loop_walls(x: float, z: float, shift: float, z_from: float, z_to: float) -
 
 func _build_hole(i: int) -> void:
 	match course_i:
+		1: _course_cove(i)
 		_: _course_candy(i)
 
 ## Course 1, Candy Clouds: 18 holes.
@@ -1089,6 +1108,271 @@ func _course_candy(i: int) -> void:
 			lolly_tree(-2.7, -3, 0, Color("#c06cff"))
 			lolly_tree(4.2, -21, 0.8, Color("#ffb347"))
 			lolly_tree(-1.9, -19, 0.8, Color("#ff6fa8"))
+
+## Course 2, Pirate Cove: 18 holes (2026-12-23, owner: "make course 2"). New here: cannons that
+## fire the ball to the next island, smuggler's tunnels, tides, barrels, crabs.
+func _course_cove(i: int) -> void:
+	var crab := Color("#e8503a")
+	match i:
+		0: # Gangplank: across a plank with no rails
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -5, 0, "swe")
+			_gap_wall(-1.5, 1.5, -5, 0, -0.5, 0.5, -1.0)
+			floor_rect(-0.5, 0.5, -5, -9, 0, "")
+			floor_rect(-1.5, 1.5, -9, -14, 0, "nwe")
+			_gap_wall(-1.5, 1.5, -9, 0, -0.5, 0.5)
+			barrel(0.0, -11.2, 0)
+			set_cup(-0.7, -12.6, 0)
+			way(0, -9.7, 0)
+			palm(-2.5, -3, 0)
+			palm(2.6, -12, 0, 2.2, 0.6, 2.0)
+		1: # Barrel Run: a slalom through the cargo
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-2, 2, 0.5, -16, 0, "nswe")
+			# one straight line from the tee threads all three rows and banks off the east wall to the flag
+			for bx in [-1.2, 0.0, 1.2]:
+				barrel(bx, -5.0, 0)
+			for bx in [-0.6, 0.6]:
+				barrel(bx, -7.5, 0)
+			for bx in [-1.4, -0.2, 1.0]:
+				barrel(bx, -10.0, 0)
+			barrel(0.4, -12.6, 0, 0.22)
+			set_cup(1.35, -14.3, 0)
+			way(0.6, -5.0, 0)
+			way(1.6, -10.0, 0)
+			palm(-3.1, -4, 0)
+			palm(3.1, -11, 0, 1.7, 0.4, 1.0)
+		2: # Crab Walk: three crabs scuttle across the lane
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -18, 0, "nswe")
+			slider(0, -5.5, 0, 0.8, 0.9, 1.3, 0.0, crab)
+			slider(0, -9.5, 0, 0.8, 0.9, 1.6, PI * 0.5, Color("#f0763a"))
+			slider(0, -13.5, 0, 0.8, 0.9, 1.9, PI, crab)
+			sand(-1.5, -0.5, -15, -16.5, 0)
+			set_cup(0.6, -16.4, 0)
+			palm(-2.6, -8, 0)
+			palm(2.6, -15, 0, 1.6, 0.4, 2.5)
+		3: # Cannon Shot: load the gun, land on the far island
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -6.6, 0, "nswe")
+			cannon(0, -5.0, 0, Vector3(0, 0, -13.4))
+			floor_rect(-2, 2, -12, -19, 0, "nswe")
+			sand(0.2, 2, -15.5, -17, 0)
+			barrel(-0.3, -15.8, 0, 0.22)
+			set_cup(-0.9, -17.4, 0)
+			way(0, -4.6, 0)
+			palm(-2.6, -3, 0)
+			palm(3.0, -14, 0, 2.1, 0.5, 2.2)
+		4: # Rip Tide: two currents, a pond waiting downstream of each
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -17, 0, "nswe")
+			tide(-1.5, 1.5, -5, -6.8, 0, PI * 0.5)
+			pond(0.8, 1.5, -6.8, -8.8, 0)
+			tide(-1.5, 1.5, -10, -11.8, 0, -PI * 0.5)
+			pond(-1.5, -0.8, -11.8, -13.8, 0)
+			# (the two currents are equal and opposite: one firm putt drifts right, then is pulled back)
+			set_cup(0.3, -15.6, 0)
+			palm(-2.6, -4, 0)
+			palm(2.6, -12, 0, 1.8, 0.5, 2.8)
+		5: # Smuggler's Tunnel: down the hole, out by the green
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -8.2, 0, "nswe")
+			barrel(-0.45, -4.6, 0)
+			barrel(0.9, -6.2, 0, 0.22)
+			tunnel(-0.8, -6.9, 0, 5.0, -11.0, 0, PI)
+			floor_rect(3, 7, -10, -16, 0, "nswe")
+			sand(3, 4.6, -13, -14.5, 0)
+			set_cup(5.9, -14.6, 0)
+			way(0.35, -5.3, 0)
+			way(-0.8, -6.9, 0)
+			palm(-2.6, -5, 0)
+			palm(8.1, -12, 0, 2.0, 0.5, 3.0)
+		6: # Ship's Wheel: one big bar sweeps the whole deck
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-2.25, 2.25, 0.5, -16, 0, "nswe")
+			spinner(0, -8, 0, 4.1, 1.0)
+			barrel(-1.5, -12.2, 0)
+			barrel(1.5, -12.2, 0)
+			set_cup(0, -14.2, 0)
+			way(1.2, -5.4, 0)
+			way(1.2, -11.0, 0)
+			palm(-3.3, -4, 0)
+			palm(3.4, -12, 0, 1.9, 0.5, 2.0)
+		7: # Lighthouse Hill: two climbs, a current on the landing between them
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -5, 0, "swe")
+			ramp(-1.5, 1.5, -5, -9, 0, 0.8)
+			floor_rect(-1.5, 1.5, -9, -12, 0.8, "we")
+			tide(-1.5, 1.5, -9.6, -11.4, 0.8, PI * 0.5)
+			ramp(-1.5, 1.5, -12, -15, 0.8, 1.5)
+			floor_rect(-2, 2, -15, -21, 1.5, "nwe")
+			_gap_wall(-2, 2, -15, 1.5, -1.5, 1.5)
+			barrel(0.1, -18.0, 1.5, 0.22)
+			barrel(1.7, -18.3, 1.5, 0.22)
+			barrel(0.9, -20.1, 1.5, 0.22)
+			set_cup(0.9, -19.0, 1.5)
+			way(0, -10.5, 0.8)
+			way(-0.6, -16.4, 1.5)
+			palm(-2.6, -7, 0)
+			palm(-3.0, -19, 1.5, 2.2, 0.6, 0.5)
+		8: # Broadside: two guns, three islands
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -6.6, 0, "nswe")
+			cannon(0, -5.0, 0, Vector3(4.0, 0, -11.6))
+			floor_rect(2.5, 5.5, -10.5, -16.6, 0, "nswe")
+			cannon(4.0, -15.0, 0, Vector3(0.3, 0, -21.6))
+			floor_rect(-2, 2, -20, -27, 0, "nswe")
+			sand(0.6, 2, -22.6, -24.2, 0)
+			barrel(-0.1, -24.0, 0, 0.22)
+			set_cup(-0.8, -25.4, 0)
+			way(0, -4.6, 0)
+			way(4.0, -13.4, 0)
+			way(4.0, -14.6, 0)
+			palm(-2.6, -3, 0)
+			palm(6.6, -13, 0, 2.0, 0.5, 3.1)
+			palm(-3.1, -24, 0, 1.7, 0.4, 0.3)
+		9: # Dead Man's Drop: down two slopes, a current across the landing
+			set_tee(0, -2.0, 2.4, PI)
+			floor_rect(-1.5, 1.5, 0.5, -4, 2.4, "swe")
+			ramp(-1.5, 1.5, -4, -8, 2.4, 1.0)
+			floor_rect(-1.5, 1.5, -8, -11, 1.0, "we")
+			tide(-1.5, 1.5, -8.5, -10.5, 1.0, -PI * 0.5)
+			ramp(-1.5, 1.5, -11, -14, 1.0, 0)
+			floor_rect(-2, 2, -14, -21, 0, "nwe")
+			_gap_wall(-2, 2, -14, 0, -1.5, 1.5)
+			pond(0.4, 2, -15.5, -17.5, 0)
+			barrel(-1.2, -17.2, 0)
+			sand(-2, -0.4, -19.6, -21, 0)
+			set_cup(0.9, -19.4, 0)
+			palm(2.7, -3, 2.4)
+			palm(-3.1, -17, 0, 2.0, 0.5, 0.4)
+		10: # Loop the Plank: round the loop, then a plank with no rails
+			set_tee(-0.3, -2.0, 0, PI)
+			floor_rect(-0.8, 0.2, 0.5, -9, 0, "sw")
+			loop(-0.3, -9, 0, 0.55, 1.2, 3.2, 4.4)
+			floor_rect(0.4, 1.4, -9, -11.5, 0, "e")
+			_loop_walls(-0.3, -9, 1.2, 0.5, -11.5)
+			floor_rect(0.5, 1.3, -11.5, -15, 0, "")
+			floor_rect(-1, 3, -15, -20.5, 0, "nwe")
+			_gap_wall(-1, 3, -15, 0, 0.5, 1.3)
+			barrel(0.9, -17.4, 0, 0.22)
+			set_cup(2.0, -18.8, 0)
+			way(0.9, -15.8, 0)
+			palm(-1.9, -4, 0)
+			palm(4.1, -17, 0, 2.0, 0.5, 2.6)
+		11: # Treasure Island: round the corner, onto the beach, in through the gap in the barrels
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -7, 0, "swe")
+			floor_rect(-1.5, 1.5, -7, -10, 0, "nw")
+			floor_rect(1.5, 9, -7, -10, 0, "ns")
+			floor_rect(9, 14, -4.5, -12.5, 0, "nse")
+			_wall(Vector3(9 - WT * 0.5, WH * 0.5, -5.75), Vector3(WT, WH, 2.5))
+			_wall(Vector3(9 - WT * 0.5, WH * 0.5, -11.25), Vector3(WT, WH, 2.5))
+			sand(9, 10.4, -10, -12.5, 0)
+			pond(12.6, 14, -10.9, -12.5, 0)
+			for k in 7:
+				var a := PI * 0.5 + 0.55 + k * (TAU - 1.1) / 6.0   # a ring open to the south
+				barrel(12.0 + cos(a) * 0.95, -9.0 + sin(a) * 0.95, 0, 0.2)
+			set_cup(12.0, -9.0, 0)
+			way(0, -8.5, 0)
+			way(9.8, -7.7, 0)
+			way(12.0, -6.6, 0)
+			palm(-2.7, -9, 0)
+			palm(15.1, -6, 0, 2.3, 0.6, 3.0)
+			palm(6, -11.6, 0, 1.7, 0.4, 1.2)
+		12: # Crab Alley: a narrow lane, crabs and a turning bar
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.2, 1.2, 0.5, -20, 0, "nswe")
+			slider(0, -5, 0, 0.7, 0.7, 1.4, 0.0, crab)
+			#spinner(0, -9.5, 0, 1.5, 1.2)
+			spinner(0, -9.5, 0, 1.2, 1.0)   # the test player needed 8 against the longer, quicker bar
+			slider(0, -13.5, 0, 0.7, 0.7, 1.6, PI, Color("#f0763a"))
+			#sand(-1.2, 1.2, -15.5, -16.5, 0)   # three movers are enough: with the sand the test player took 7-8
+			set_cup(0.4, -18.6, 0)
+			palm(-2.3, -6, 0)
+			palm(2.3, -15, 0, 1.8, 0.4, 2.4)
+		13: # Whirlpool: two holes in the deck; only one comes out by the flag
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-2, 2, 0.5, -9, 0, "nswe")
+			pond(-0.6, 0.6, -4.6, -6.4, 0)
+			slider(-1.2, -6.4, 0, 0.6, 0.45, 2.0, 0.0, crab)
+			tunnel(-1.2, -7.8, 0, -1.0, -15.4, 0, PI, 1.3)
+			tunnel(1.3, -7.8, 0, 1.3, -13.0, 0, PI, 1.0)
+			floor_rect(-2, 2, -12, -19, 0, "nswe")
+			sand(0.4, 2, -13.6, -16, 0)
+			barrel(0.0, -16.6, 0, 0.22)
+			set_cup(-0.7, -17.5, 0)
+			way(-1.3, -4.4, 0)
+			way(-1.2, -7.8, 0)
+			palm(-3.1, -4, 0)
+			palm(3.1, -15, 0, 2.0, 0.5, 2.9)
+		14: # Powder Keg: a boost, a ramp, a jump onto a deck full of barrels
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.0, 1.0, 0.5, -5.5, 0, "swe")
+			booster(-0.6, 0.6, -3.6, -4.8, 0, PI, 7.6)
+			ramp(-1.0, 1.0, -5.5, -7.5, 0, 0.6)
+			floor_rect(-2, 2, -10, -18, 0, "nwe")
+			sand(-2, 2, -11.8, -13.0, 0)
+			barrel(-1.1, -14.6, 0)
+			barrel(1.1, -14.6, 0)
+			barrel(0.35, -15.3, 0, 0.22)
+			set_cup(-0.7, -16.6, 0)
+			palm(-2.2, -4, 0)
+			palm(3.2, -13, 0, 2.0, 0.5, 2.5)
+		15: # Crosscurrents: round two corners, then two tides pulling opposite ways
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -6, 0, "swe")
+			floor_rect(-1.5, 1.5, -6, -9, 0, "ne")
+			floor_rect(-6, -1.5, -6, -9, 0, "ns")
+			floor_rect(-9, -6, -6, -9, 0, "sw")
+			floor_rect(-9, -6, -9, -19.5, 0, "nwe")
+			tide(-9, -6, -10.0, -11.4, 0, PI * 0.5)
+			pond(-6.5, -6, -11.6, -12.8, 0)
+			tide(-9, -6, -12.2, -13.6, 0, -PI * 0.5)
+			pond(-9, -8.5, -13.8, -15.0, 0)
+			barrel(-7.0, -16.4, 0, 0.22)
+			set_cup(-7.6, -18.2, 0)
+			way(0, -7.6, 0)
+			way(-8.6, -7.6, 0)
+			palm(2.7, -8, 0)
+			palm(-4, -10.4, 0, 1.8, 0.5, 1.0)
+			palm(-10.2, -8, 0, 2.1, 0.5, 0.2)
+		16: # The Old Mill: past the sails, then down the tunnel to the top deck
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -11.2, 0, "nswe")
+			windmill(0, -6, 0)
+			barrel(0.75, -8.8, 0, 0.22)
+			barrel(-0.75, -8.8, 0, 0.22)
+			tunnel(0.0, -9.7, 0, 0.0, -15.0, 1.0, PI, 1.4)
+			floor_rect(-2, 2, -14, -20.5, 1.0, "nswe")
+			spinner(0, -17.2, 1.0, 2.0, 1.4)
+			set_cup(-0.9, -19.0, 1.0)
+			way(0, -7.8, 0)
+			way(0.0, -9.7, 0)
+			palm(-2.6, -9, 0)
+			palm(3.1, -17, 1.0, 2.0, 0.5, 2.7)
+		17: # Captain's Finale: the gun, a current, the climb, then an island green between two ponds
+			set_tee(0, -2.0, 0, PI)
+			floor_rect(-1.5, 1.5, 0.5, -7.6, 0, "nswe")
+			cannon(0, -6.0, 0, Vector3(0, 0.8, -13.2))
+			floor_rect(-2, 2, -12, -17, 0.8, "swe")
+			_gap_wall(-2, 2, -17, 0.8, -1.0, 1.0, -1.0)
+			tide(-2, 2, -14.2, -15.6, 0.8, PI * 0.5)
+			ramp(-1.0, 1.0, -17, -20, 0.8, 1.5)
+			floor_rect(-2, 2, -20, -26.5, 1.5, "nwe")
+			_gap_wall(-2, 2, -20, 1.5, -1.0, 1.0)
+			pond(-2, -0.7, -21.6, -23.6, 1.5)
+			pond(0.7, 2, -21.6, -23.6, 1.5)
+			barrel(-0.8, -25.0, 1.5, 0.2)
+			barrel(0.8, -25.0, 1.5, 0.2)
+			sand(-0.6, 0.6, -25.6, -26.5, 1.5)
+			set_cup(0, -24.9, 1.5)
+			way(0, -5.6, 0)
+			way(0, -16.5, 0.8)
+			way(0, -20.8, 1.5)
+			palm(-2.6, -3, 0)
+			palm(3.1, -14, 0.8, 2.0, 0.5, 2.8)
+			palm(-3.1, -24, 1.5, 2.3, 0.6, 0.4)
 
 ## Scenery around the course (owner 2026-12-09: sprites, decorations, balloons;
 ## 2026-12-12: more detail: floating grass islands, proper balloons with
@@ -1562,10 +1846,373 @@ func _rainbow(at: Vector3) -> void:
 		mi.rotation.x = PI / 2.0
 		course.add_child(mi)
 
+# =====================================================================
+# Course 2 pieces (2026-12-23, owner: "make course 2"): Pirate Cove
+# =====================================================================
+## A wall along the line z with a gap from g0 to g1 (where a narrower lane, plank or ramp joins a
+## wider floor). `side`: +1 on a floor's south edge, -1 on its north edge.
+func _gap_wall(x0: float, x1: float, z: float, y: float, g0: float, g1: float, side := 1.0) -> void:
+	var hy := y + WH * 0.5
+	var zc := z + side * WT * 0.5
+	if g0 > x0 + 0.01:
+		_wall(Vector3((x0 - WT + g0) * 0.5, hy, zc), Vector3(g0 - x0 + WT, WH, WT))
+	if x1 > g1 + 0.01:
+		_wall(Vector3((g1 + x1 + WT) * 0.5, hy, zc), Vector3(x1 + WT - g1, WH, WT))
+
+## Barrel: stands in the way like a mushroom bumper, a little less springy.
+func barrel(x: float, z: float, y: float, r := 0.26) -> void:
+	var body := StaticBody3D.new()
+	body.position = Vector3(x, y, z)
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.7
+	pm.friction = 0.1
+	body.physics_material_override = pm
+	var col := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = r
+	sh.height = 0.5
+	col.shape = sh
+	col.position.y = 0.25
+	body.add_child(col)
+	_mesh(_cyl(r * 0.9, r * 0.9, 0.5, 12), _toon(Color("#b5793f")), Vector3(0, 0.25, 0), body)
+	_mesh(_cyl(r, r, 0.2, 12), _toon(Color("#c98a4e")), Vector3(0, 0.25, 0), body)   # the belly
+	for by in [0.09, 0.41]:
+		_mesh(_cyl(r * 0.95, r * 0.95, 0.05, 12), _toon(Color("#4a4a55"), false), Vector3(0, by, 0), body)
+	_mesh(_cyl(r * 0.78, r * 0.78, 0.02, 12), _toon(Color("#e0a865"), false), Vector3(0, 0.505, 0), body)
+	body.set_meta("snd", "wall")
+	course.add_child(body)
+
+## Tide: a current across the fairway that pushes the ball sideways for as long as it is on it
+## (a boost pad sets a speed; this keeps pushing). Do not stop on one.
+func tide(x0: float, x1: float, z0: float, z1: float, y: float, yaw: float, accel := 1.0) -> void:
+	var r := Rect2(minf(x0, x1), minf(z0, z1), absf(x1 - x0), absf(z1 - z0))
+	tides.append([r, y, Vector3(sin(yaw), 0, cos(yaw)), accel])
+	_boost_art(r, y, yaw, Color("#1f6fb5"), Color("#bfeaff"))
+
+## Cannon at the north end of a lane: roll the ball onto the pad at its back (heading north) and
+## it is loaded and fired in an arc to `to` (a point on another floor), where it lands rolling on
+## the way it flew. A firmer putt in = a faster roll out (out_min..out_max m/s).
+func cannon(x: float, z: float, y: float, to: Vector3, out_min := 1.2, out_max := 2.4) -> void:
+	var pad := Rect2(x - 0.45, z, 0.9, 0.8)
+	_boost_art(pad, y, PI, Color("#3a3340"), Color("#ffb347"))
+	var breech := Vector3(x, y + 0.3, z - 0.15)
+	var flat := Vector3(to.x - x, 0, to.z - (z - 0.9))
+	var dir := flat.normalized()
+	var up := 0.75   # the barrel's tilt (radians above the ground)
+	var axis := (dir * cos(up) + Vector3.UP * sin(up)).normalized()
+	var muzzle := breech + axis * 1.15
+	spots.append({"kind": "cannon", "pad": pad, "y": y, "breech": breech, "muzzle": muzzle, "to": to,
+		"arc": 1.1 + flat.length() * 0.1, "out_min": out_min, "out_max": out_max})
+	# the carriage: solid, so a ball that misses the pad does not roll through the gun
+	var wood := _toon(Color("#8a5a3a"))
+	_static(Vector3(x, y + 0.14, z - 0.5), Vector3(0.8, 0.28, 0.8), 0.0, wood, 0.2, 0.3)
+	for sx in [-1.0, 1.0]:
+		for sz in [-0.22, -0.78]:
+			var wheel := _mesh(_cyl(0.17, 0.17, 0.08, 12), _toon(Color("#5a3a22")), Vector3(x + sx * 0.44, y + 0.17, z + sz))
+			wheel.rotation.z = PI * 0.5
+	var iron := _toon(Color("#3a3d4a"))
+	var g := Node3D.new()
+	g.position = breech
+	course.add_child(g)
+	g.quaternion = Quaternion(Vector3.UP, axis)
+	_mesh(_cyl(0.2, 0.27, 1.15, 14), iron, Vector3(0, 0.55, 0), g)
+	_mesh(_cyl(0.25, 0.25, 0.1, 14), _toon(Color("#e0a53a")), Vector3(0, 1.1, 0), g)   # a brass ring at the mouth
+	_mesh(_sphere(0.27), iron, Vector3(0, -0.02, 0), g)
+	# where it lands: a painted ring on the far floor
+	_mesh(_cyl(0.34, 0.34, 0.004, 20), _toon(Color("#ffb347"), false), to + Vector3(0, 0.002, 0))
+	_mesh(_cyl(0.24, 0.24, 0.006, 20), _grass(), to + Vector3(0, 0.003, 0))
+
+## Smuggler's tunnel: a hole in the floor at (ax, az). A ball that rolls over it (not too fast)
+## drops in and pops out of the other end at (bx, bz), rolling the way `out_yaw` points.
+func tunnel(ax: float, az: float, ay: float, bx: float, bz: float, by: float, out_yaw: float, out_speed := 1.6) -> void:
+	var a := Vector3(ax, ay, az)
+	var b := Vector3(bx, by, bz)
+	spots.append({"kind": "tunnel", "a": a, "b": b, "yaw": out_yaw, "out": out_speed})
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color("#7fffd4")
+	for e in [[a, true], [b, false]]:
+		var p: Vector3 = e[0]
+		_mesh(_cyl(0.3, 0.3, 0.004, 20), _toon(Color("#8a5a3a"), false), p + Vector3(0, 0.002, 0))
+		_mesh(_cyl(0.21, 0.21, 0.006, 20), _toon(Color("#0c1424"), false), p + Vector3(0, 0.003, 0))
+		if e[1]:
+			# the way in: a ring of light that blinks
+			var ring := _mesh(_cyl(0.25, 0.25, 0.005, 20), glow, p + Vector3(0, 0.0025, 0))
+			movers.append({"body": ring, "kind": "pulse", "phase": 0.0})
+		else:
+			# the way out: an arrow on the floor, pointing where the ball will roll
+			var holder := Node3D.new()
+			holder.position = p + Vector3(0, 0.012, 0)
+			holder.rotation.y = out_yaw
+			course.add_child(holder)
+			for sx in [-1, 1]:
+				var bar := _mesh(_box_mesh(Vector3(0.22, 0.014, 0.06)), glow, Vector3(sx * 0.07, 0, 0.46), holder)
+				bar.rotation.y = sx * 0.6
+
+## The ball rolled onto a cannon's pad or over a tunnel's mouth.
+func _spot_start(sp: Dictionary) -> void:
+	var v := ball.linear_velocity
+	ride = {"sp": sp, "t": 0.0, "u": clampf(Vector2(v.x, v.z).length() / 6.0, 0.0, 1.0), "from": ball.global_position}
+	still_time = 0.0
+	ball.freeze = true
+	changed.emit()
+
+func _spot_release(at: Vector3, dir: Vector3, out: float) -> void:
+	ride = {}
+	ball.visible = true
+	ball.global_position = at
+	ball.freeze = false
+	ball.linear_velocity = dir * out
+	ball.angular_velocity = Vector3.UP.cross(dir) * out / BALL_R
+	still_time = 0.0
+
+## Carries the ball through a cannon shot (into the breech, a beat inside, then the arc) or a
+## tunnel (down the hole, along under the floor, out of the far end).
+func _ride_spot(delta: float) -> void:
+	var sp: Dictionary = ride.sp
+	ride.t = float(ride.t) + delta
+	var t: float = ride.t
+	var p0: Vector3 = ride.from
+	if sp.kind == "cannon":
+		var breech: Vector3 = sp.breech
+		var muzzle: Vector3 = sp.muzzle
+		var land: Vector3 = (sp.to as Vector3) + Vector3(0, BALL_R + 0.004, 0)
+		var flat := Vector3(land.x - muzzle.x, 0, land.z - muzzle.z)
+		var fly := clampf(flat.length() / 7.0, 0.7, 1.6)
+		if t < 0.3:
+			ball.global_position = p0.lerp(breech, t / 0.3)
+		elif t < 0.7:
+			ball.visible = false
+			ball.global_position = breech.lerp(muzzle, (t - 0.3) / 0.4)
+		else:
+			if not ball.visible:
+				ball.visible = true
+				_confetti(muzzle, [Color("#ffffff"), Color("#d8d8e0"), Color("#ffb347"), Color("#8a8f99")])
+				bump.emit("bumper", 1.0)
+			var u := (t - 0.7) / fly
+			if u >= 1.0:
+				_spot_release(land, flat.normalized(), lerpf(float(sp.out_min), float(sp.out_max), float(ride.u)))
+				return
+			ball.global_position = muzzle.lerp(land, u) + Vector3(0, 4.0 * float(sp.arc) * u * (1.0 - u), 0)
+		return
+	var a: Vector3 = (sp.a as Vector3) + Vector3(0, BALL_R, 0)
+	var b: Vector3 = (sp.b as Vector3) + Vector3(0, BALL_R + 0.004, 0)
+	var under := clampf(a.distance_to(b) / 9.0, 0.5, 1.3)
+	if t < 0.2:
+		ball.global_position = p0.lerp(a - Vector3(0, 0.1, 0), t / 0.2)
+	elif t < 0.2 + under:
+		ball.visible = false
+		ball.global_position = a.lerp(b, (t - 0.2) / under) - Vector3(0, 0.3, 0)
+	else:
+		var yaw: float = sp.yaw
+		bump.emit("wall", 0.4)
+		_spot_release(b, Vector3(sin(yaw), 0, cos(yaw)), float(sp.out))
+
+# ---- Pirate Cove scenery
+func _islet(p: Vector3, r: float) -> void:
+	_mesh(_cyl(r, r * 0.92, 0.16, 16), _toon(Color("#f1d592")), p + Vector3(0, -0.08, 0))
+	_mesh(_cyl(r * 0.9, 0.05, r * 1.3, 12), _toon(Color("#b58a5e")), p + Vector3(0, -0.16 - r * 0.65, 0))
+	_mesh(_sphere(r * 0.22), _toon(Color("#8a8f99")), p + Vector3(-r * 0.45, -0.02, r * 0.35))
+
+func palm(x: float, z: float, y: float, h := 1.9, lean := 0.5, yaw := 0.0) -> void:
+	var g := Node3D.new()
+	g.position = Vector3(x, y, z)
+	g.rotation.y = yaw
+	course.add_child(g)
+	var trunk := _toon(Color("#b07a45"))
+	var prev := Vector3.ZERO
+	for k in 4:
+		var u := (k + 1) / 4.0
+		var nxt := Vector3(lean * u * u, h * u, 0)
+		_rod(g, prev, nxt, 0.075 - k * 0.008, trunk)
+		prev = nxt
+	var leaf := _toon(Color("#2fa85a"))
+	for k in 7:
+		var a := k * TAU / 7.0
+		var f := _mesh(_sphere(0.5), leaf, prev + Vector3(cos(a) * 0.42, -0.06, sin(a) * 0.42), g)
+		f.scale = Vector3(1.0, 0.1, 0.3)
+		f.rotation = Vector3(0, -a, -0.45)
+	for k in 2:
+		_mesh(_sphere(0.075), _toon(Color("#6b4a2a")), prev + Vector3(0.08 - k * 0.16, -0.1, 0.06), g)
+
+func _chest(p: Vector3, yaw: float) -> void:
+	var g := Node3D.new()
+	g.position = p
+	g.rotation.y = yaw
+	course.add_child(g)
+	_mesh(_box_mesh(Vector3(0.56, 0.3, 0.36)), _toon(Color("#8a5a3a")), Vector3(0, 0.15, 0), g)
+	var lid := _mesh(_cyl(0.18, 0.18, 0.56, 10), _toon(Color("#6e4428")), Vector3(0, 0.3, 0), g)
+	lid.rotation.z = PI * 0.5
+	for sx in [-0.2, 0.2]:
+		_mesh(_box_mesh(Vector3(0.06, 0.5, 0.38)), _toon(Color("#e0a53a"), false), Vector3(sx, 0.24, 0), g)
+	_mesh(_box_mesh(Vector3(0.1, 0.1, 0.04)), _toon(Color("#ffcf3f"), false), Vector3(0, 0.27, 0.19), g)
+	for k in 4:
+		_mesh(_cyl(0.06, 0.06, 0.02, 8), _toon(Color("#ffcf3f"), false), Vector3(0.36 + k * 0.05, 0.01 + k * 0.012, 0.2 - k * 0.07), g)
+
+func _torch(p: Vector3, h: float, phase: float) -> void:
+	_mesh(_cyl(0.03, 0.04, h, 6), _toon(Color("#8a5a3a")), p + Vector3(0, h * 0.5, 0))
+	_mesh(_cyl(0.09, 0.05, 0.14, 8), _toon(Color("#5a3a22")), p + Vector3(0, h + 0.05, 0))
+	var fl := _mesh(_sphere(0.1), _flat(Color("#ffb23f"), true), p + Vector3(0, h + 0.2, 0))
+	fl.scale = Vector3(0.8, 1.4, 0.8)
+	movers.append({"body": fl, "kind": "bob", "base": fl.position, "amp": 0.03, "speed": 9.0, "phase": phase})
+	_mesh(_sphere(0.05), _flat(Color("#fff2a8"), true), p + Vector3(0, h + 0.17, 0))
+
+func _crab(p: Vector3, yaw: float) -> void:
+	var g := Node3D.new()
+	g.position = p
+	g.rotation.y = yaw
+	course.add_child(g)
+	var red := _toon(Color("#e8503a"))
+	var body := _mesh(_sphere(0.14), red, Vector3(0, 0.09, 0), g)
+	body.scale = Vector3(1.4, 0.6, 1.0)
+	for sx in [-1.0, 1.0]:
+		_mesh(_sphere(0.07), red, Vector3(sx * 0.22, 0.14, 0.1), g)
+		_mesh(_sphere(0.035), _toon(Color.WHITE, false), Vector3(sx * 0.07, 0.2, 0.08), g)
+		_mesh(_sphere(0.018), _toon(Color.BLACK, false), Vector3(sx * 0.07, 0.2, 0.11), g)
+	movers.append({"body": g, "kind": "bob", "base": g.position, "amp": 0.015, "speed": 5.0, "phase": yaw})
+
+func _sea_rock(p: Vector3, r: float, top: float, sea_y: float) -> void:
+	var h := top - sea_y + 0.6
+	_mesh(_cyl(r * 0.45, r, h, 7), _toon(Color("#7d8590")), Vector3(p.x, sea_y - 0.6 + h * 0.5, p.z))
+	_mesh(_sphere(r * 0.5, true), _toon(Color("#3fa85a")), Vector3(p.x, top - 0.02, p.z)).scale = Vector3(1, 0.4, 1)
+
+func _boat(p: Vector3, yaw: float, s: float, sail: Color, phase: float) -> void:
+	var g := Node3D.new()
+	g.position = p
+	g.rotation.y = yaw
+	g.scale = Vector3.ONE * s
+	course.add_child(g)
+	var hull := _mesh(_cyl(0.5, 0.3, 0.36, 6), _toon(Color("#8a5a3a")), Vector3(0, 0.12, 0), g)
+	hull.scale = Vector3(0.8, 1, 2.2)
+	_mesh(_cyl(0.035, 0.035, 1.6, 6), _toon(Color("#5a3a22")), Vector3(0, 1.0, 0), g)
+	var pm := PrismMesh.new()
+	pm.size = Vector3(1.0, 1.25, 0.03)
+	pm.left_to_right = 0.0
+	var sl := _mesh(pm, _toon(sail), Vector3(0, 1.05, 0.52), g)
+	sl.rotation.y = -PI * 0.5
+	movers.append({"body": g, "kind": "bob", "base": g.position, "amp": 0.07, "speed": 1.2, "phase": phase})
+
+func _ship(p: Vector3, yaw: float, phase: float) -> void:
+	var g := Node3D.new()
+	g.position = p
+	g.rotation.y = yaw
+	g.scale = Vector3.ONE * 1.7
+	course.add_child(g)
+	var wood := _toon(Color("#7a4a2c"))
+	_mesh(_box_mesh(Vector3(1.2, 0.7, 3.6)), wood, Vector3(0, 0.3, 0), g)
+	var bow := PrismMesh.new()
+	bow.size = Vector3(1.2, 1.2, 0.7)
+	var bw := _mesh(bow, wood, Vector3(0, 0.3, -2.4), g)
+	bw.rotation.x = -PI * 0.5
+	_mesh(_box_mesh(Vector3(1.24, 0.12, 3.64)), _toon(Color("#e0a53a")), Vector3(0, 0.66, 0), g)
+	_mesh(_box_mesh(Vector3(1.2, 0.6, 1.0)), wood, Vector3(0, 0.95, 1.3), g)   # the stern cabin
+	var cream := _toon(Color("#fff0d0"))
+	for mz in [-0.9, 0.5]:
+		_mesh(_cyl(0.05, 0.06, 3.2, 6), _toon(Color("#5a3a22")), Vector3(0, 2.2, mz), g)
+		_mesh(_box_mesh(Vector3(1.7, 1.0, 0.04)), cream, Vector3(0, 2.0, mz - 0.1), g)
+		_mesh(_box_mesh(Vector3(1.3, 0.7, 0.04)), cream, Vector3(0, 3.05, mz - 0.1), g)
+	var fm := PrismMesh.new()
+	fm.size = Vector3(0.3, 0.5, 0.02)
+	var flag := _mesh(fm, _toon(Color("#e8503a")), Vector3(0, 3.95, 0.75), g)
+	flag.rotation = Vector3(0, PI * 0.5, -PI * 0.5)
+	movers.append({"body": g, "kind": "bob", "base": g.position, "amp": 0.09, "speed": 0.8, "phase": phase})
+
+func _lighthouse(p: Vector3) -> void:
+	_mesh(_sphere(2.0, true), _toon(Color("#7d8590")), p).scale = Vector3(1, 0.5, 1)
+	_mesh(_cyl(0.5, 0.8, 4.2, 12), _stripes(Color("#e8503a"), Color("#fff6e8"), 5), p + Vector3(0, 2.9, 0))
+	_mesh(_cyl(0.72, 0.72, 0.14, 12), _toon(Color("#3a3d4a")), p + Vector3(0, 5.05, 0))
+	_mesh(_cyl(0.4, 0.4, 0.55, 10), _flat(Color("#ffe27a"), true), p + Vector3(0, 5.4, 0))
+	_mesh(_cyl(0.0, 0.6, 0.6, 10), _toon(Color("#e8503a")), p + Vector3(0, 5.95, 0))
+
+func _shark(center: Vector3, radius: float, speed: float, phase: float) -> void:
+	var pivot := Node3D.new()
+	pivot.position = center
+	course.add_child(pivot)
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.7, 0.7, 0.08)
+	pm.left_to_right = 0.2
+	var fin := _mesh(pm, _toon(Color("#56607a")), Vector3(radius, 0.3, 0), pivot)
+	fin.rotation.y = PI * 0.5
+	pivot.rotation.y = phase
+	movers.append({"body": pivot, "kind": "orbit", "speed": speed, "wings": [], "phase": phase})
+
+## Scenery of the cove: sand islets with palms, chests, barrels, torches and crabs close by; sea
+## stacks; and down on the water sailing boats, a tall ship, a lighthouse and circling fins.
+func _decorate_cove(i: int) -> void:
+	if bx0 > bx1:
+		return
+	_deco = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242 + i
+	var sea_y := min_y - 4.0
+	var n := 0
+	var tries := 0
+	while n < 22 and tries < 240:
+		tries += 1
+		var p := Vector3(rng.randf_range(bx0 - 6.5, bx1 + 6.5), 0, rng.randf_range(bz0 - 6.0, bz1 + 5.0))
+		if p.x > bx0 - 1.7 and p.x < bx1 + 1.7 and p.z > bz0 - 1.7 and p.z < bz1 + 1.7:
+			continue
+		n += 1
+		p.y = rng.randf_range(-0.5, 0.3) + min_y * 0.5
+		match rng.randi() % 9:
+			0, 1:  # palms on a sand islet
+				_islet(p, 0.8)
+				palm(p.x, p.z, p.y, rng.randf_range(1.6, 2.4), rng.randf_range(0.3, 0.7), rng.randf() * TAU)
+				if rng.randi() % 2 == 0:
+					palm(p.x + 0.3, p.z - 0.25, p.y, rng.randf_range(1.1, 1.5), 0.35, rng.randf() * TAU)
+			2:  # a treasure chest
+				_islet(p, 0.7)
+				_chest(p, rng.randf() * TAU)
+			3:  # barrels and a crate
+				_islet(p, 0.8)
+				for k in 2:
+					_mesh(_cyl(0.2, 0.2, 0.44, 10), _toon(Color("#b5793f")), p + Vector3(-0.2 + k * 0.42, 0.22, 0.05 * k))
+					_mesh(_cyl(0.21, 0.21, 0.05, 10), _toon(Color("#4a4a55"), false), p + Vector3(-0.2 + k * 0.42, 0.3, 0.05 * k))
+				_mesh(_box_mesh(Vector3(0.36, 0.36, 0.36)), _toon(Color("#c9955a")), p + Vector3(0.05, 0.18, -0.38)).rotation.y = 0.4
+			4:  # a sea stack, grass on top
+				_sea_rock(p, rng.randf_range(0.7, 1.2), p.y + rng.randf_range(-1.2, 0.6), sea_y)
+			5:  # two torches
+				_islet(p, 0.6)
+				_torch(p + Vector3(-0.2, 0, 0), 1.1, rng.randf() * TAU)
+				_torch(p + Vector3(0.25, 0, 0.12), 0.8, rng.randf() * TAU)
+			6:  # a line of pennants
+				_bunting(p, rng.randf() * PI, rng)
+			7:  # a crab on the sand, a palm over it
+				_islet(p, 0.75)
+				_crab(p + Vector3(0.2, 0, 0.15), rng.randf() * TAU)
+				palm(p.x - 0.25, p.z, p.y, 1.5, 0.5, rng.randf() * TAU)
+			_:  # rocks and flowers
+				_islet(p, 0.7)
+				_mesh(_sphere(0.28), _toon(Color("#8a8f99")), p + Vector3(0.1, 0.1, 0)).scale = Vector3(1.2, 0.8, 1)
+				for f in 3:
+					flower(p.x + rng.randf_range(-0.45, 0.45), p.z + rng.randf_range(-0.45, 0.45), p.y, COVE[rng.randi() % COVE.size()])
+	var mid := Vector3((bx0 + bx1) / 2.0, 0, (bz0 + bz1) / 2.0)
+	var span := maxf(bx1 - bx0, bz1 - bz0) * 0.5
+	for b in 4:
+		var ang := rng.randf() * TAU
+		var dist := span + rng.randf_range(4.0, 11.0)
+		_boat(Vector3(mid.x + cos(ang) * dist, sea_y + 0.05, mid.z + sin(ang) * dist), rng.randf() * TAU, rng.randf_range(1.3, 2.0),
+			[Color("#fff0d0"), Color("#e8503a"), Color("#ffb347"), Color("#fff0d0")][b], rng.randf() * TAU)
+	var sa := rng.randf_range(-0.5, 0.5) - PI * 0.5   # the tall ship: out beyond the far end of the hole
+	_ship(Vector3(mid.x + cos(sa) * (span + 15.0), sea_y + 0.1, mid.z + sin(sa) * (span + 15.0)), rng.randf() * TAU, rng.randf() * TAU)
+	var la := sa + (1.1 if rng.randi() % 2 == 0 else -1.1)
+	_lighthouse(Vector3(mid.x + cos(la) * (span + 13.0), sea_y, mid.z + sin(la) * (span + 13.0)))
+	_no_occ = true
+	for s in 2:
+		_shark(Vector3(mid.x + (s * 2 - 1) * (span + 5.0), sea_y, mid.z + rng.randf_range(-4, 4)), rng.randf_range(1.5, 2.6), 0.5 + s * 0.2, rng.randf() * TAU)
+	for b in 3:
+		_bird(mid + Vector3(0, 4.5 + b * 0.5, 0), 5.5 + b * 1.4, 0.3 + b * 0.05, b * 1.3)
+	_no_occ = false
+	_tee_sign(i)
+	_cup_posts()
+	_daisies(rng)
+	_deco = false
+
 func load_hole(i: int, course_id := 0) -> void:
 	hole_i = i
 	if course_id != course_i:
 		course_i = course_id
+		mats.erase("grass")   # each course has its own turf
 		set_skin("voodoo" if night else "classic")
 	if course:
 		course.queue_free()
@@ -1581,17 +2228,25 @@ func load_hole(i: int, course_id := 0) -> void:
 	ponds.clear()
 	boosts.clear()
 	loops.clear()
+	tides.clear()
+	spots.clear()
 	ride = {}
+	ball.visible = true
 	water_mats.clear()
 	min_y = 0.0
 	bx0 = 1e9
 	bx1 = -1e9
 	bz0 = 1e9
 	bz1 = -1e9
-	wall_col = CANDY[i % CANDY.size()]
+	#wall_col = CANDY[i % CANDY.size()]
+	wall_col = (COVE if course_i == 1 else CANDY)[i % CANDY.size()]
 	_build_hole(i)
 	if not bare:
-		_decorate(i)
+		#_decorate(i)
+		if course_i == 1:
+			_decorate_cove(i)
+		else:
+			_decorate(i)
 		_cloud_sea(Vector3(tee.x, 0, tee.z - 8))
 		_place_sky(Vector3(tee.x, 0, tee.z - 8))
 	sunk = false
@@ -1740,6 +2395,7 @@ func _reset_ball(p: Vector3) -> void:
 	if sink_tw and sink_tw.is_valid():
 		sink_tw.kill()
 	ride = {}
+	ball.visible = true
 	ball.freeze = true
 	ball.global_position = p + Vector3(0, BALL_R + 0.01, 0)
 	ball.linear_velocity = Vector3.ZERO
@@ -1787,6 +2443,9 @@ func _ride_start(lp: Dictionary) -> void:
 ## then round the corkscrew, then lets it go rolling north. Speed over the loop follows the height
 ## (v2 = v02 - 2 g h) and eases down to the roll-out speed on the way back down.
 func _ride(delta: float) -> void:
+	if ride.has("sp"):
+		_ride_spot(delta)
+		return
 	var lp: Dictionary = ride.lp
 	var r: float = lp.r
 	var off: float = ride.off
@@ -1891,6 +2550,18 @@ func _physics_process(delta: float) -> void:
 	for lp in loops:
 		if (lp.pad as Rect2).has_point(bxz) and absf(bp.y - BALL_R - lp.y) < 0.06 and ball.linear_velocity.z < 0.5:
 			_ride_start(lp)
+			return
+	for td in tides:
+		if (td[0] as Rect2).has_point(bxz) and absf(bp.y - BALL_R - td[1]) < 0.06:
+			if v > STOP_SPEED:   # a rolling ball is carried along; one that has stopped (against a wall) stays put
+				ball.linear_velocity += (td[2] as Vector3) * float(td[3]) * delta
+	for sp in spots:
+		if sp.kind == "cannon":
+			if (sp.pad as Rect2).has_point(bxz) and absf(bp.y - BALL_R - sp.y) < 0.06 and ball.linear_velocity.z < 0.5:
+				_spot_start(sp)
+				return
+		elif Vector2(bp.x - sp.a.x, bp.z - sp.a.z).length() < 0.2 and absf(bp.y - BALL_R - sp.a.y) < 0.08 and v < 5.0:
+			_spot_start(sp)
 			return
 	for pd in ponds:
 		if (pd[0] as Rect2).has_point(bxz) and absf(bp.y - BALL_R - pd[1]) < 0.08:

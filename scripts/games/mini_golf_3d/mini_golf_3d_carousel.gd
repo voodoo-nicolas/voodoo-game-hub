@@ -265,6 +265,7 @@ class Menu extends Base:
 	var play_btn: Button
 	var play_sub: Label
 	var icons: HBoxContainer
+	var course_btn: Button   # "‹  Candy Clouds  ›": a tap = the next course (hidden with one course)
 	#var hero: IslandArt
 	var hero: Control        # GardenArt (the owner's picture) or, without it, IslandArt
 	var painted := false     # the owner's picture is showing: its painted title is the title
@@ -300,6 +301,13 @@ class Menu extends Base:
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		play_sub.offset_top = -44
 		play_sub.offset_bottom = -10
+		# the course row: bare words (STANDARDS §19f: no box), a tap moves on to the next course
+		course_btn = Button.new()
+		course_btn.name = "Course"
+		_bare(course_btn)
+		course_btn.add_theme_font_size_override("font_size", 34)
+		course_btn.pressed.connect(_on_course)
+		land.add_child(course_btn)
 		icons = HBoxContainer.new()
 		icons.name = "Icons"
 		icons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -328,7 +336,15 @@ class Menu extends Base:
 		return b
 
 	func _can_resume() -> bool:
-		return kit.cfg.has("save_path") and FileAccess.file_exists(str(kit.cfg.save_path))
+		#return kit.cfg.has("save_path") and FileAccess.file_exists(str(kit.cfg.save_path))
+		if not (kit.cfg.has("save_path") and FileAccess.file_exists(str(kit.cfg.save_path))):
+			return false
+		return not kit.cfg.has("resume_ok") or bool(kit.cfg.resume_ok.call())   # only on the saved round's own course
+
+	func _on_course() -> void:
+		if kit.cfg.has("course_next"):
+			kit.cfg.course_next.call()
+		refresh()
 
 	## PLAY: the saved round if there is one, else a new round.
 	func _on_play() -> void:
@@ -344,6 +360,9 @@ class Menu extends Base:
 		play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
 		var key := "resume_text" if resume else "play_sub"
 		play_sub.text = str(kit.cfg[key].call()) if kit.cfg.has(key) else ""
+		course_btn.text = str(kit.cfg.course_text.call()) if kit.cfg.has("course_text") else ""
+		course_btn.visible = course_btn.text != ""
+		layout_extra(size)
 
 	func on_screen(id: String) -> void:
 		super(id)
@@ -365,12 +384,18 @@ class Menu extends Base:
 				play_btn.size = Vector2(cw2, 132)
 				icons.position = Vector2(px, s.y * 0.6 + 146.0)
 				icons.size = Vector2(cw2, 96)
+				course_btn.position = Vector2(px, s.y * 0.6 - 72.0)   # over the picture's grass, above PLAY
+				course_btn.size = Vector2(cw2, 64)
 				return
 			var colw2 := minf(s.x - pad * 2.0, 620.0)
 			var y0 := maxf(s.y * 0.62, r.end.y + 40.0)
 			play_btn.position = Vector2((s.x - colw2) / 2.0, y0)
 			play_btn.size = Vector2(colw2, 150)
-			icons.position = Vector2((s.x - colw2) / 2.0, y0 + 180.0)
+			#icons.position = Vector2((s.x - colw2) / 2.0, y0 + 180.0)
+			var row := 70.0 if course_btn.visible else 0.0   # the course row sits between PLAY and the icons
+			course_btn.position = Vector2((s.x - colw2) / 2.0, y0 + 160.0)
+			course_btn.size = Vector2(colw2, 64)
+			icons.position = Vector2((s.x - colw2) / 2.0, y0 + 180.0 + row)
 			icons.size = Vector2(colw2, 96)
 			return
 		if s.x > s.y * 1.2:
@@ -387,6 +412,8 @@ class Menu extends Base:
 			play_btn.size = Vector2(cw, 150)
 			icons.position = Vector2(s.x * 0.58, s.y * 0.4 + 176.0)
 			icons.size = Vector2(cw, 96)
+			course_btn.position = Vector2(s.x * 0.58, s.y * 0.4 - 72.0)
+			course_btn.size = Vector2(cw, 64)
 			return
 		var colw := minf(s.x - pad * 2.0, 620.0)
 		var cx := (s.x - colw) / 2.0
@@ -399,5 +426,8 @@ class Menu extends Base:
 		hero.size = Vector2(s.x, s.y * 0.62 - 170.0 - s.y * 0.11)
 		play_btn.position = Vector2(cx, s.y * 0.62)
 		play_btn.size = Vector2(colw, 150)
-		icons.position = Vector2(cx, play_btn.position.y + 180.0)
+		#icons.position = Vector2(cx, play_btn.position.y + 180.0)
+		course_btn.position = Vector2(cx, play_btn.position.y + 160.0)
+		course_btn.size = Vector2(colw, 64)
+		icons.position = Vector2(cx, play_btn.position.y + 180.0 + (70.0 if course_btn.visible else 0.0))
 		icons.size = Vector2(colw, 96)
