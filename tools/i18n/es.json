@@ -18021,5 +18021,7 @@
  "rock_core%d%s": null,
  "spire_tip%d%s": null,
  "\"3D worlds\" in ⚙ Options switches to the Classic flat look and back; the game itself is the same.": "\"Mundos 3D\" en ⚙ Opciones cambia al aspecto plano clásico y viceversa; el juego es el mismo.",
- "bridge_rune%d%s": null
+ "bridge_rune%d%s": null,
+ "reloaded_%d": null,
+ "ac%d": null
 }
