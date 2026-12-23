@@ -1,4 +1,40 @@
-# Standalone games: plan (2026-12-15, PLANNING: no game changes yet, owner's order)
+# Standalone games: plan (2026-12-15; owner decisions added 2026-12-23; building started with Ink Ninja)
+
+## 0. Owner decisions, 2026-12-14 to 2026-12-23 (these win over anything older below)
+
+- **Hold lifted (2026-12-23):** standalone builds start now, in parallel with the game audit.
+- **Model = PREMIUM:** a short trial OR free first level(s) OR a free demo, then paid. Picked per
+  game and confirmed with the owner. The "$1.99/month for every standalone" line in §1 is no longer
+  the rule; it is one of the prices under test.
+- **Price test:** Ink Ninja = **one-time unlock** (in-app product, not a subscription);
+  Beached 2 = $1.99/month subscription. Then decide the rest.
+- **Hub subscribers get every standalone free while subscribed** (confirmed 2026-12-14). Access
+  ends when the hub subscription ends.
+- **Package ids:** `com.viral.<game>` (confirmed with the owner before each first upload).
+- **Hub prices today:** 15-day free trial, then $2.99/month for 3 months, then $4.99/month.
+- Subscription standalones: trial the same as the hub (15 days); after it the first levels / daily
+  mode stay free forever.
+- **Cloud save and skins stay free for everyone.**
+- **No third-party ads, ever.** First-party promotion of the hub only: one clear "more in the hub" door.
+- **No Play Games Services at first.**
+- **Owner art:** never remove, replace, redraw or re-crop the landing art, thumbnail or teaser art.
+- **Play rule:** every new app needs a closed test with 12 opted-in testers for 14 days before
+  production, so the first signed `.aab` per game is the bottleneck.
+- **Standalone list (2026-12-23, replaces §2):** IQ Test, Ink Ninja, Neon Blast, Creation, Evolution,
+  Wire Up, Stonewater, DEATH, Beached 2 (replaces Beached), Road Rage, Chess, Poker, Camera Hunter,
+  The Runner 2 (replaces The Runner). First the already-audited ones: Ink Ninja, Neon Blast,
+  Stonewater, Beached 2, The Runner 2, IQ Test.
+
+| App | Package | Model | Free part | Product | Status |
+|---|---|---|---|---|---|
+| Ink Ninja (`ink_ninja`) | `com.viral.inkninja` (Play app created 2026-12-23) | one-time unlock, USD 1.99 | Act 1 = stages 1-4 (first boss included), no account needed | `inkninja_unlock` (in-app product, bought once) | see `docs/standalone/ink_ninja/PLAN.md` |
+
+§5 answers: (1) `com.viral.<game>`; (2) 15 days for subscription standalones; (4) Ink Ninja first;
+(5) first levels / daily mode stay free. (3) Thrust multiplayer is still open.
+
+---
+(Below: the 2026-12-15 plan as written. Where it differs from §0, §0 wins.)
+
 
 Business model (owner, 2026-12-15): the hub holds every game, with a trial, then a subscription.
 Games that are **not** standalone exist **only in the hub**. A few games **also** ship as their own
