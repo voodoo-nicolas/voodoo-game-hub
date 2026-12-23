@@ -2,7 +2,7 @@
   "_readme": "The game catalog. Edit this, then run: python tools/hub.py sync. See CLAUDE.md.",
   "format": 2,
   "store": {"enabled": true, "trial_days": 3, "promos": true},
-  "featured": ["ink_ninja", "wilson", "hesperia", "hover_duel", "bridge_master"],
+  "featured": ["ink_ninja", "wilson", "hover_duel", "bridge_master"],
   "starter": ["solitaire", "sudoku", "chess", "g2048", "wordle", "connect4"],
   "categories": [
     {"name": "Puzzle & Board", "icon": "🧩", "name_es": "Puzzles y tablero", "games": [
