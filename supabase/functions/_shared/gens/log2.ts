@@ -3,6 +3,7 @@
 // Served only to clients that send gv >= 1 (engine.ts secGens), so older packs, which
 // can't draw them, never get one. Text the item shows is built here in the player's
 // language (display.*), like analogy / fallacy.
+import { tierOf } from "./tier.ts";
 import { defGen, type Lang, mkItem, say } from "./registry.ts";
 import type { Rng } from "../rng.ts";
 
@@ -189,8 +190,10 @@ defGen({
     switch (d) {
       case 1: { const s = r.int(1, 2); seq = grow(r.int(1, 26 - 5 * s), [s, s, s, s, s]); rule = [`Each letter moves ${s} forward in the alphabet.`, `Cada letra avanza ${s} en el abecedario.`]; break; }
       case 2: { const s = r.int(1, 3); seq = grow(r.int(1 + 5 * s, 26), [-s, -s, -s, -s, -s]); rule = [`Each letter moves ${s} back in the alphabet.`, `Cada letra retrocede ${s} en el abecedario.`]; break; }
-      case 3: { const s = r.int(3, 4); seq = grow(r.int(1, 26 - 5 * s), [s, s, s, s, s]); rule = [`Each letter moves ${s} forward in the alphabet.`, `Cada letra avanza ${s} en el abecedario.`]; break; }
-      case 4: seq = grow(r.int(1, 11), [1, 2, 3, 4, 5]); rule = ["The jumps grow by one: +1, +2, +3, +4, then +5.", "Los saltos crecen de a uno: +1, +2, +3, +4 y después +5."]; break;
+      case 3: { const s = r.int(3, 4), back = r.chance(.5); seq = grow(r.int(1, 26 - 5 * s), [s, s, s, s, s]); if (back) seq = seq.map((x) => 27 - x);
+        rule = back ? [`Each letter moves ${s} back in the alphabet.`, `Cada letra retrocede ${s} en el abecedario.`] : [`Each letter moves ${s} forward in the alphabet.`, `Cada letra avanza ${s} en el abecedario.`]; break; }
+      case 4: { const g = r.pick([[1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [2, 3, 4, 5, 6], [5, 4, 3, 2, 1]]), j = g.map((x) => "+" + x), up = g[0] < g[4]; seq = grow(r.int(1, 26 - g.reduce((a, x) => a + x, 0)), g);
+        rule = [`The jumps ${up ? "grow" : "shrink"} by one: ${j.slice(0, 4).join(", ")}, then ${j[4]}.`, `Los saltos ${up ? "crecen" : "se achican"} de a uno: ${j.slice(0, 4).join(", ")} y después ${j[4]}.`]; break; }
       case 5: { const a = r.int(1, 2), b = a + r.int(1, 2); seq = grow(r.int(1, 26 - 3 * a - 3 * b), [a, b, a, b, a, b]); rule = [`The jumps take turns: +${a}, +${b}, +${a}, +${b}… and the last one is +${b}.`, `Los saltos se turnan: +${a}, +${b}, +${a}, +${b}… y el último es +${b}.`]; break; }
       case 6: { const a = r.int(1, 3), b = r.int(1, 3), s1 = r.int(1, 26 - 3 * a), s2 = r.int(1 + 3 * b, 26);
         seq = Array.from({ length: 7 }, (_, i) => (i % 2 ? s2 - ((i - 1) / 2) * b : s1 + (i / 2) * a));
@@ -198,11 +201,13 @@ defGen({
       case 7: { const a = r.int(2, 4), b = r.int(2, 5), s = r.int(1, 26 - 4 * a), m = r.int(1, 9);
         seq = Array.from({ length: 5 }, (_, i) => s + i * a); pairs = Array.from({ length: 5 }, (_, i) => m + i * b);
         rule = [`The letter moves ${a} forward each time and the number adds ${b}.`, `La letra avanza ${a} cada vez y el número suma ${b}.`]; break; }
-      case 8: seq = grow(r.int(16, 26), [-1, -2, -3, -4, -5]); rule = ["The jumps go back and grow by one: −1, −2, −3, −4, then −5.", "Los saltos retroceden y crecen de a uno: −1, −2, −3, −4 y después −5."]; break;
+      case 8: { const g = r.pick([[1, 2, 3, 4, 5], [2, 3, 4, 5, 6], [5, 4, 3, 2, 1], [6, 5, 4, 3, 2]]), j = g.map((x) => "−" + x), up = g[0] < g[4]; seq = grow(r.int(1 + g.reduce((a, x) => a + x, 0), 26), g.map((x) => -x));
+        rule = [`The jumps go back and ${up ? "grow" : "shrink"} by one: ${j.slice(0, 4).join(", ")}, then ${j[4]}.`, `Los saltos retroceden y ${up ? "crecen" : "se achican"} de a uno: ${j.slice(0, 4).join(", ")} y después ${j[4]}.`]; break; }
       // d 9 / d 10 (2026-10-27, players' audit): the old d 9 showed only the jumps +1, +2, +4 (then +7 fits as well as +8) and
       // the old d 10 only +1, +2 in its first series (+3 and +4 both fit). Both now show enough jumps to leave one rule.
-      case 9: seq = grow(r.int(1, 10), [1, 3, 5, 7]); rule = ["The jumps are the odd numbers: +1, +3, +5, then +7.", "Los saltos son los números impares: +1, +3, +5 y después +7."]; break;
-      default: { const s1 = r.int(1, 6), s2 = r.int(16, 26), b = r.int(1, 2);
+      case 9: { const g = r.pick([[1, 3, 5, 7], [7, 5, 3, 1], [2, 4, 6, 8], [8, 6, 4, 2]]), neg = r.chance(.5), j = g.map((x) => (neg ? "−" : "+") + x), up = g[0] < g[3]; seq = grow(r.pick(Array.from({ length: 26 - g.reduce((a, x) => a + x, 0) }, (_, i) => i + 1).filter((x) => g[0] !== 2 || x !== 4)), g); /* D F J P is also "add the last two" */ if (neg) seq = seq.map((x) => 27 - x);
+        rule = [`The jumps ${up ? "grow" : "shrink"} by two: ${j.slice(0, 3).join(", ")}, then ${j[3]}.`, `Los saltos ${up ? "crecen" : "se achican"} de a dos: ${j.slice(0, 3).join(", ")} y después ${j[3]}.`]; break; }
+      default: { const s1 = r.pick([1, 3, 4, 5, 6]), /* not 2: B C E H is also "add the last two" (2 3 5 8) */ s2 = r.int(16, 26), b = r.int(1, 2);
         seq = Array.from({ length: 9 }, (_, i) => (i % 2 ? s2 - ((i - 1) / 2) * b : s1 + [0, 1, 3, 6, 10][i / 2]));
         rule = [`Two series take turns: one starts at ${L(s1)} and jumps +1, +2, +3, +4, the other moves ${b} back from ${L(s2)}. The missing letter is in the first one.`, `Dos series se turnan: una empieza en la ${L(s1)} y salta +1, +2, +3, +4, la otra retrocede ${b} desde la ${L(s2)}. La que falta es de la primera.`]; }
     }
@@ -317,6 +322,8 @@ defGen({
 /* ---------------- wordprob: word problems (typed) ---------------- */
 type WP = { en: string; es: string; ans: number; why: [string, string] }; // why: EN, ES
 const num = (x: number) => String(Math.round(x * 100) / 100);
+/** Pairs of hours that together fill the tank in a whole number of minutes. */
+const TAPS: [number, number][] = []; for (let a = 2; a <= 20; a++) for (let b = a + 1; b <= 30; b++) if (60 * a * b % (a + b) === 0) TAPS.push([a, b]);
 const WORD: ((r: Rng) => WP | null)[] = [
   (r) => { const a = r.int(3, 12), n = r.int(3, 9); return { en: `A box holds ${a} pencils. How many pencils are in ${n} boxes?`, es: `Una caja trae ${a} lápices. ¿Cuántos lápices hay en ${n} cajas?`, ans: a * n,
     why: [`${n} boxes × ${a} pencils = ${a * n}.`, `${n} cajas × ${a} lápices = ${a * n}.`] }; },
@@ -330,13 +337,13 @@ const WORD: ((r: Rng) => WP | null)[] = [
     why: [`${a} + ${b} = ${a + b} equal parts, so one part is ${(a + b) * u} ÷ ${a + b} = ${u}. Leo gets ${b} parts: ${b} × ${u} = ${b * u}.`, `${a} + ${b} = ${a + b} partes iguales, así que una parte es ${(a + b) * u} ÷ ${a + b} = ${u}. Leo recibe ${b} partes: ${b} × ${u} = ${b * u}.`] }; },
   (r) => { const xs = [r.int(50, 90), r.int(50, 90), r.int(50, 90)], m = r.int(70, 85), need = 4 * m - xs[0] - xs[1] - xs[2]; if (need < 40 || need > 100) return null; return { en: `Your first three test scores are ${xs.join(", ")}. What must you score on the fourth test for an average of ${m}?`, es: `Tus tres primeras notas son ${xs.join(", ")}. ¿Cuánto tenés que sacar en la cuarta para tener un promedio de ${m}?`, ans: need,
     why: [`An average of ${m} over 4 tests needs ${4 * m} points in total. ${4 * m} − ${xs.join(" − ")} = ${need}.`, `Un promedio de ${m} en 4 notas necesita ${4 * m} puntos en total. ${4 * m} − ${xs.join(" − ")} = ${need}.`] }; },
-  (r) => { const [a, b] = r.pick([[2, 3], [3, 6], [2, 6], [4, 12], [3, 12], [6, 12]]); return { en: `One tap fills a tank in ${a} hours; another fills it in ${b} hours. With both taps on, how many minutes does it take?`, es: `Una canilla llena un tanque en ${a} horas; otra lo llena en ${b} horas. Con las dos abiertas, ¿cuántos minutos tarda?`, ans: 60 * a * b / (a + b),
+  (r) => { const [a, b] = r.pick(TAPS); return { en: `One tap fills a tank in ${a} hours; another fills it in ${b} hours. With both taps on, how many minutes does it take?`, es: `Una canilla llena un tanque en ${a} horas; otra lo llena en ${b} horas. Con las dos abiertas, ¿cuántos minutos tarda?`, ans: 60 * a * b / (a + b),
     why: [`In one hour the taps fill 1/${a} + 1/${b} = ${a + b}/${a * b} of the tank, so it takes ${a * b}/${a + b} hours = ${num(60 * a * b / (a + b))} minutes.`, `En una hora las canillas llenan 1/${a} + 1/${b} = ${a + b}/${a * b} del tanque, así que tarda ${a * b}/${a + b} horas = ${num(60 * a * b / (a + b))} minutos.`] }; },
   (r) => { const p = r.pick([100, 200, 400, 500]), a = r.pick([10, 20, 25, 50]), b = r.pick([10, 20, 25, 50]); const f = p * (100 + a) / 100 * (100 - b) / 100; if (!Number.isInteger(f) || a === b) return null; return { en: `A price of ${p} coins goes up ${a}%, then the new price goes down ${b}%. What is the final price?`, es: `Un precio de ${p} monedas sube un ${a}% y después el nuevo precio baja un ${b}%. ¿Cuál es el precio final?`, ans: f,
     why: [`Up ${a}%: ${p} → ${num(p * (100 + a) / 100)}. Then down ${b}% of that new price: ${num(p * (100 + a) / 100)} → ${f}. (The two changes don't cancel out.)`, `Sube ${a}%: ${p} → ${num(p * (100 + a) / 100)}. Después baja ${b}% de ese precio nuevo: ${num(p * (100 + a) / 100)} → ${f}. (Los dos cambios no se anulan.)`] }; },
   (r) => { const v1 = r.int(4, 12) * 10, v2 = r.int(4, 12) * 10, t = r.pick([30, 45, 60, 90, 120]); const D = (v1 + v2) * t / 60; if (!Number.isInteger(D)) return null; return { en: `Two trains are ${D} km apart and head toward each other at ${v1} km/h and ${v2} km/h. In how many minutes do they meet?`, es: `Dos trenes están a ${D} km y van uno hacia el otro a ${v1} km/h y ${v2} km/h. ¿En cuántos minutos se cruzan?`, ans: t,
     why: [`Together they close the gap at ${v1} + ${v2} = ${v1 + v2} km/h. ${D} ÷ ${v1 + v2} = ${num(t / 60)} hours = ${t} minutes.`, `Juntos acortan la distancia a ${v1} + ${v2} = ${v1 + v2} km/h. ${D} ÷ ${v1 + v2} = ${num(t / 60)} horas = ${t} minutos.`] }; },
-  (r) => { const B = r.int(3, 9), k = r.int(3, 4), n = B * (k - 2); return { en: `Sara is ${k} times as old as her brother. In ${n} years she will be twice his age. How old is her brother now?`, es: `Sara tiene ${k} veces la edad de su hermano. Dentro de ${n} años va a tener el doble de su edad. ¿Cuántos años tiene su hermano ahora?`, ans: B,
+  (r) => { const B = r.int(3, 16), k = r.int(3, 6), n = B * (k - 2); return { en: `Sara is ${k} times as old as her brother. In ${n} years she will be twice his age. How old is her brother now?`, es: `Sara tiene ${k} veces la edad de su hermano. Dentro de ${n} años va a tener el doble de su edad. ¿Cuántos años tiene su hermano ahora?`, ans: B,
     why: [`Call his age B, so Sara is ${k}B. In ${n} years: ${k}B + ${n} = 2 × (B + ${n}), so ${k - 2}B = ${n} and B = ${B}. Check: ${k * B} + ${n} = ${k * B + n} = 2 × ${B + n}.`, `Llamemos B a su edad, así que Sara tiene ${k}B. Dentro de ${n} años: ${k}B + ${n} = 2 × (B + ${n}), así que ${k - 2}B = ${n} y B = ${B}. Comprobación: ${k * B} + ${n} = ${k * B + n} = 2 × ${B + n}.`] }; },
 ];
 defGen({
@@ -359,32 +366,59 @@ function outcomes(dice: number, coins: number): number[][] {
   for (let i = 0; i < coins; i++) o = o.flatMap((x) => [[...x, 1], [...x, 0]]);
   return o;
 }
-export interface DiceQ { dice: number; coins: number; f: (o: number[]) => boolean; en: string; es: string }
-export const DICE_Q: ((r: Rng) => DiceQ)[] = [
-  (r) => { const k = r.int(2, 5); return { dice: 1, coins: 0, f: (o) => o[0] > k, en: `You roll a die. What is the chance of a number greater than ${k}?`, es: `Tirás un dado. ¿Qué probabilidad hay de sacar un número mayor que ${k}?` }; },
-  () => ({ dice: 1, coins: 0, f: (o) => o[0] % 2 === 0, en: "You roll a die. What is the chance of an even number?", es: "Tirás un dado. ¿Qué probabilidad hay de sacar un número par?" }),
-  () => ({ dice: 2, coins: 0, f: (o) => o[0] === o[1], en: "You roll two dice. What is the chance both show the same number?", es: "Tirás dos dados. ¿Qué probabilidad hay de que salga el mismo número en los dos?" }),
-  (r) => { const s = r.int(3, 11); return { dice: 2, coins: 0, f: (o) => o[0] + o[1] === s, en: `You roll two dice. What is the chance the total is ${s}?`, es: `Tirás dos dados. ¿Qué probabilidad hay de que sumen ${s}?` }; },
-  (r) => { const s = r.int(8, 11); return { dice: 2, coins: 0, f: (o) => o[0] + o[1] >= s, en: `You roll two dice. What is the chance the total is ${s} or more?`, es: `Tirás dos dados. ¿Qué probabilidad hay de que sumen ${s} o más?` }; },
-  () => ({ dice: 0, coins: 2, f: (o) => o[0] + o[1] >= 1, en: "You flip two coins. What is the chance at least one lands heads?", es: "Tirás dos monedas. ¿Qué probabilidad hay de que salga al menos una cara?" }),
-  (r) => { const k = r.int(1, 2); return { dice: 0, coins: 3, f: (o) => o[0] + o[1] + o[2] === k, en: `You flip three coins. What is the chance of exactly ${k} ${k === 1 ? "head" : "heads"}?`, es: `Tirás tres monedas. ¿Qué probabilidad hay de que ${k === 1 ? "salga" : "salgan"} exactamente ${k} ${k === 1 ? "cara" : "caras"}?` }; },
-  () => ({ dice: 2, coins: 0, f: (o) => o[0] === 6 || o[1] === 6, en: "You roll two dice. What is the chance of at least one six?", es: "Tirás dos dados. ¿Qué probabilidad hay de sacar al menos un seis?" }),
-  () => ({ dice: 2, coins: 0, f: (o) => (o[0] * o[1]) % 2 === 0, en: "You roll two dice and multiply them. What is the chance the result is even?", es: "Tirás dos dados y multiplicás los números. ¿Qué probabilidad hay de que el resultado sea par?" }),
-  () => ({ dice: 3, coins: 0, f: (o) => new Set(o).size === 3, en: "You roll three dice. What is the chance all three numbers are different?", es: "Tirás tres dados. ¿Qué probabilidad hay de que salgan tres números distintos?" }),
+/** `all`: the equally likely results when it isn't dice or coins (balls from a bag). */
+export interface DiceQ { dice: number; coins: number; all?: number[][]; f: (o: number[]) => boolean; en: string; es: string }
+const sum = (o: number[]) => o.reduce((a, x) => a + x, 0);
+const oneDie = (f: (o: number[]) => boolean, en: string, es: string): DiceQ => ({ dice: 1, coins: 0, f, en: `You roll a die. What is the chance of ${en}?`, es: `Tirás un dado. ¿Qué probabilidad hay de sacar ${es}?` });
+const twoDice = (f: (o: number[]) => boolean, en: string, es: string): DiceQ => ({ dice: 2, coins: 0, f, en: `You roll two dice. What is the chance ${en}?`, es: `Tirás dos dados. ¿Qué probabilidad hay de que ${es}?` });
+const threeCoins = (f: (o: number[]) => boolean, en: string, es: string): DiceQ => ({ dice: 0, coins: 3, f, en: `You flip three coins. What is the chance of ${en}?`, es: `Tirás tres monedas. ¿Qué probabilidad hay de que ${es}?` });
+const heads = (k: number) => (k === 1 ? "head" : "heads"), caras = (k: number) => (k === 1 ? "cara" : "caras");
+/** 2026-12-22: several kinds per tier (easy d 1-3, medium 4-7, hard 8-10); it was one text per level. */
+export const DICE_Q: ((r: Rng) => DiceQ)[][] = [
+  [
+    (r) => { const k = r.int(2, 5); return oneDie((o) => o[0] > k, `a number greater than ${k}`, `un número mayor que ${k}`); },
+    (r) => { const k = r.int(2, 5); return oneDie((o) => o[0] < k, `a number less than ${k}`, `un número menor que ${k}`); },
+    (r) => { const k = r.int(1, 6); return oneDie((o) => o[0] !== k, `any number except ${k}`, `cualquier número menos el ${k}`); },
+    (r) => (r.chance(.5) ? oneDie((o) => o[0] % 2 === 0, "an even number", "un número par") : oneDie((o) => o[0] % 2 === 1, "an odd number", "un número impar")),
+    ...[0, 1].map(() => (r: Rng): DiceQ => { const a = r.int(1, 9), b = r.int(1, 9); return { dice: 0, coins: 0, all: Array.from({ length: a + b }, (_, i) => [i < a ? 1 : 0]), f: (o) => o[0] === 1, en: `A bag holds ${a} red and ${b} blue ${a + b === 1 ? "ball" : "balls"}. You take one without looking. What is the chance it is red?`, es: `En una bolsa hay ${a} ${a === 1 ? "bolita roja" : "bolitas rojas"} y ${b} ${b === 1 ? "azul" : "azules"}. Sacás una sin mirar. ¿Qué probabilidad hay de que sea roja?` }; }),
+  ],
+  [
+    () => twoDice((o) => o[0] === o[1], "both show the same number", "salga el mismo número en los dos"),
+    (r) => { const s = r.int(3, 11); return twoDice((o) => sum(o) === s, `the total is ${s}`, `sumen ${s}`); },
+    (r) => { const s = r.int(8, 11); return twoDice((o) => sum(o) >= s, `the total is ${s} or more`, `sumen ${s} o más`); },
+    (r) => { const s = r.int(3, 6); return twoDice((o) => sum(o) <= s, `the total is ${s} or less`, `sumen ${s} o menos`); },
+    () => ({ dice: 0, coins: 2, f: (o) => o[0] + o[1] >= 1, en: "You flip two coins. What is the chance at least one lands heads?", es: "Tirás dos monedas. ¿Qué probabilidad hay de que salga al menos una cara?" }),
+    (r) => { const k = r.int(1, 2); return threeCoins((o) => sum(o) === k, `exactly ${k} ${heads(k)}`, `${k === 1 ? "salga" : "salgan"} exactamente ${k} ${caras(k)}`); },
+    ...[0, 1].map(() => (r: Rng): DiceQ => { const a = r.int(2, 6), b = r.int(2, 6), c = r.int(2, 6); return { dice: 0, coins: 0, all: Array.from({ length: a + b + c }, (_, i) => [i < a ? 1 : 0]), f: (o) => o[0] === 0, en: `A bag holds ${a} red, ${b} blue and ${c} green balls. You take one without looking. What is the chance it is not red?`, es: `En una bolsa hay ${a} bolitas rojas, ${b} azules y ${c} verdes. Sacás una sin mirar. ¿Qué probabilidad hay de que no sea roja?` }; }),
+  ],
+  [
+    (r) => { const k = r.int(1, 6); return twoDice((o) => o[0] === k || o[1] === k, `at least one of them shows ${k}`, `al menos uno muestre ${k}`); },
+    (r) => { const k = r.int(1, 4); return twoDice((o) => Math.abs(o[0] - o[1]) === k, `one shows exactly ${k} more than the other`, `uno muestre exactamente ${k} más que el otro`); },
+    (r) => (r.chance(.5) ? twoDice((o) => (o[0] * o[1]) % 2 === 0, "the two numbers multiplied give an even result", "al multiplicar los dos números dé un resultado par") : twoDice((o) => (o[0] * o[1]) % 2 === 1, "the two numbers multiplied give an odd result", "al multiplicar los dos números dé un resultado impar")),
+    () => ({ dice: 3, coins: 0, f: (o) => new Set(o).size === 3, en: "You roll three dice. What is the chance all three numbers are different?", es: "Tirás tres dados. ¿Qué probabilidad hay de que salgan tres números distintos?" }),
+    () => threeCoins((o) => sum(o) >= 2, "at least 2 heads", "salgan al menos 2 caras"),
+    ...[0, 1, 2].map(() => (r: Rng): DiceQ => { const a = r.int(2, 9), b = r.int(2, 9), all: number[][] = []; for (let i = 0; i < a + b; i++) for (let j = 0; j < a + b; j++) if (i !== j) all.push([i < a ? 1 : 0, j < a ? 1 : 0]); return { dice: 0, coins: 0, all, f: (o) => o[0] + o[1] === 2, en: `A bag holds ${a} red and ${b} blue balls. You take two, one after the other, without putting the first one back. What is the chance both are red?`, es: `En una bolsa hay ${a} bolitas rojas y ${b} azules. Sacás dos, una después de la otra, sin devolver la primera. ¿Qué probabilidad hay de que las dos sean rojas?` }; }),
+  ],
 ];
 export function reduce(p: number, q: number): string { const g = gcd(p, q); return `${p / g}/${q / g}`; }
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 defGen({
   id: "dice", sec: "LOG", a: 1.3, k: 4, minMs: 2500, maxMs: 70000,
   make(d, r, ctx) {
-    const Q = DICE_Q[d - 1](r);
-    const all = outcomes(Q.dice, Q.coins), hit = all.filter(Q.f).length, tot = all.length;
+    const Q = r.pick(DICE_Q[tierOf(d)])(r);
+    const all = Q.all ?? outcomes(Q.dice, Q.coins), hit = all.filter(Q.f).length, tot = all.length;
     const ans = reduce(hit, tot);
     const val = (s: string) => { const [p, q] = s.split("/").map(Number); return p / q; };
-    const pool = [reduce(hit + 1, tot), reduce(Math.max(1, hit - 1), tot), reduce(1, Q.dice ? 6 : 2), reduce(hit, tot * 2), `1/${tot}`, reduce(Math.min(tot - 1, hit * 2), tot), reduce(tot - hit, tot), "1/3", "1/4", "2/3"];
+    const pool = [reduce(hit + 1, tot), reduce(Math.max(1, hit - 1), tot), reduce(1, Q.dice ? 6 : Q.coins ? 2 : tot), reduce(hit, tot * 2), `1/${tot}`, reduce(Math.min(tot - 1, hit * 2), tot), reduce(tot - hit, tot), "1/3", "1/4", "2/3"];
     const wrong: string[] = [];
     for (const w of pool) if (Math.abs(val(w) - val(ans)) > 1e-9 && !wrong.some((x) => Math.abs(val(x) - val(w)) < 1e-9) && val(w) > 0 && val(w) < 1 && wrong.length < 3) wrong.push(w);
     const { options, ansIdx } = withAnswer(r, ans, wrong);
+    if (Q.all) {
+      const two = Q.all[0].length === 2, eq = ans === `${hit}/${tot}` ? "" : ` = ${ans}`;
+      return mkItem(this, d, { display: { text: Q[ctx.lang], options }, key: { t: "idx", v: ansIdx }, meta: { d, hit, tot }, why: two
+        ? say(ctx.lang, `There are ${tot} equally likely ways to take a first and a second ball, and in ${hit} of them both are red: ${hit}/${tot}${eq}.`, `Hay ${tot} maneras igual de probables de sacar una primera y una segunda bolita, y en ${hit} de ellas las dos son rojas: ${hit}/${tot}${eq}.`)
+        : say(ctx.lang, `There are ${tot} balls, each as likely, and ${hit} of them ${hit === 1 ? "counts" : "count"}: ${hit}/${tot}${eq}.`, `Hay ${tot} bolitas, todas igual de probables, y ${hit} ${hit === 1 ? "cuenta" : "cuentan"}: ${hit}/${tot}${eq}.`) });
+    }
     const what = Q.dice && Q.coins ? ["", ""] : Q.dice ? [`${Q.dice === 1 ? "a die" : `${Q.dice} dice`}`, `${Q.dice === 1 ? "un dado" : `${Q.dice} dados`}`] : [`${Q.coins} coins`, `${Q.coins} monedas`];
     const same = ans === `${hit}/${tot}` ? "" : ` = ${ans}`;
     // Dec-2026 audit: verb agreement ("1 of them counts", "un dado puede", "1 cuenta").

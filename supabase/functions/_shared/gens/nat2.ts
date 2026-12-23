@@ -59,6 +59,11 @@ export const SPECIES: Record<string, { lvl: number; en: string; es: string }> = 
   grass: { lvl: 0, en: "grass", es: "el pasto" },
   seeds: { lvl: 0, en: "seeds", es: "las semillas" },
   berries: { lvl: 0, en: "berries", es: "las bayas" },
+  leaves: { lvl: 0, en: "leaves", es: "las hojas" },
+  acorns: { lvl: 0, en: "acorns", es: "las bellotas" },
+  squirrel: { lvl: 1, en: "squirrels", es: "las ardillas" },
+  caterpillar: { lvl: 1, en: "caterpillars", es: "las orugas" },
+  songbird: { lvl: 2, en: "songbirds", es: "los pájaros" },
   rabbit: { lvl: 1, en: "rabbits", es: "los conejos" },
   mouse: { lvl: 1, en: "mice", es: "los ratones" },
   deer: { lvl: 1, en: "deer", es: "los ciervos" },
@@ -73,6 +78,7 @@ export const SPECIES: Record<string, { lvl: number; en: string; es: string }> = 
 export const FOOD: [string, string][] = [ // [food, eater]
   ["grass", "rabbit"], ["grass", "deer"], ["grass", "hopper"], ["seeds", "mouse"], ["berries", "mouse"], ["berries", "deer"],
   ["rabbit", "fox"], ["mouse", "fox"], ["mouse", "owl"], ["mouse", "snake"], ["hopper", "frog"], ["frog", "snake"],
+  ["acorns", "squirrel"], ["acorns", "mouse"], ["songbird", "owl"], ["squirrel", "fox"], ["squirrel", "hawk"], ["leaves", "caterpillar"], ["caterpillar", "songbird"], ["berries", "songbird"], ["songbird", "hawk"],
   ["snake", "hawk"], ["rabbit", "hawk"], ["mouse", "hawk"], ["deer", "wolf"], ["rabbit", "wolf"],
 ];
 /** The client's drawing box (600 x 340, rows from y 24 to 316) and node boxes. */
@@ -109,16 +115,31 @@ defGen({
   id: "foodweb", sec: "NAT", a: 1.2, k: 3, minMs: 2500, maxMs: 70000,
   make(d, r, ctx) {
     const size = d <= 3 ? 4 : d <= 6 ? 5 : d <= 8 ? 6 : 7;
+    // the answer first, each as likely (2026-12-22): "stays the same" was on offer and never right.
+    // It is right when no chain of arrows joins the two: the web is then two separate webs.
+    const want = r.pick(["more", "fewer", "same"]);
     for (let tries = 0; tries < 400; tries++) {
       // grow a connected set of species along food links
-      const set = new Set([r.pick(Object.keys(SPECIES))]);
-      while (set.size < size) {
-        const links = FOOD.filter(([a, b]) => set.has(a) !== set.has(b));
-        if (!links.length) break;
-        const [a, b] = r.pick(links);
-        set.add(a); set.add(b);
+      const grow = (n: number, from: string[]) => {
+        const g = new Set([r.pick(from)]);
+        while (g.size < n) {
+          const links = FOOD.filter(([a, b]) => g.has(a) !== g.has(b) && from.includes(a) && from.includes(b));
+          if (!links.length) break;
+          const [a, b] = r.pick(links);
+          g.add(a); g.add(b);
+        }
+        return g;
+      };
+      const all = Object.keys(SPECIES), one = want === "same" ? r.int(2, size - 2) : size, set = grow(one, all);
+      if (set.size !== one) continue;
+      const part = new Set(set);
+      if (want === "same") {
+        const rest = all.filter((s) => !FOOD.some(([a, b]) => (a === s && part.has(b)) || (b === s && part.has(a))) && !part.has(s));
+        if (rest.length < size - one) continue;
+        const other = grow(size - one, rest);
+        if (other.size !== size - one) continue;
+        for (const s of other) set.add(s);
       }
-      if (set.size !== size) continue;
       const edges = FOOD.filter(([a, b]) => set.has(a) && set.has(b));
       const eaters = (s: string) => edges.filter(([a]) => a === s).map(([, b]) => b);
       const foods = (s: string) => edges.filter(([, b]) => b === s).map(([a]) => a);
@@ -132,7 +153,8 @@ defGen({
       const two: { x: string; y: string; ans: string; via?: string }[] = [];
       // two steps: `pred` is the prey's only predator and the prey is the only eater of `fd`
       for (const [prey, pred] of edges) if (eaters(prey).length === 1) for (const fd of foods(prey)) if (eaters(fd).length === 1) two.push({ x: pred, y: fd, ans: "fewer", via: prey });
-      const pool = d >= 7 && two.length ? two : d <= 3 ? qs.filter((q) => q.ans === "more") : qs;
+      const apart = [...set].flatMap((x) => [...set].filter((y) => part.has(x) !== part.has(y)).map((y) => ({ x, y, ans: "same" })));
+      const pool = want === "same" ? apart : want === "fewer" && d >= 7 ? two : qs.filter((q) => q.ans === want);
       if (!pool.length) continue;
       const q: { x: string; y: string; ans: string; via?: string } = r.pick(pool);
       const names = [...set];
@@ -154,13 +176,16 @@ defGen({
       const text = NAMES_Q[ctx.lang](L(q.x), L(q.y));
       const options = ["more", "fewer", "same"];
       const N = (s: string) => SPECIES[s].en, E = (s: string) => SPECIES[s].es;
-      const why = q.via
+      const why = q.ans === "same"
+        ? say(ctx.lang, `No chain of arrows joins the ${N(q.x)} and the ${N(q.y)}: neither eats the other, and they share no food and no hunter here. So nothing changes for the ${N(q.y)}.`,
+          `Ninguna cadena de flechas une ${E(q.x)} con ${E(q.y)}: no se comen entre sí, y acá no comparten ni comida ni cazador. Así que para ${E(q.y)} no cambia nada.`)
+        : q.via
         ? say(ctx.lang, `Two steps: the ${N(q.x)} were the only animals eating the ${N(q.via)}, so the ${N(q.via)} multiply. Nothing else here eats the ${N(q.y)} but the ${N(q.via)}, so with more of them there are fewer ${N(q.y)}.`,
           `Dos pasos: ${E(q.x)} eran los únicos que comían ${E(q.via)}, así que ${E(q.via)} se multiplican. Acá nadie más que ${E(q.via)} come ${E(q.y)}, así que con más de ellos hay menos de ${E(q.y)}.`)
         : q.ans === "more"
           ? say(ctx.lang, `The ${N(q.x)} eat the ${N(q.y)}. With no ${N(q.x)}, fewer animals are eating the ${N(q.y)}, so at first there are more of them.`, `${cap(E(q.x))} comen ${E(q.y)}. Sin ${E(q.x)}, hay menos animales comiendo ${E(q.y)}, así que al principio hay más.`)
           : say(ctx.lang, `The ${N(q.x)} ${q.x === "grass" ? "is" : "are"} the only food the ${N(q.y)} have here, so the ${N(q.y)} go hungry and there are fewer of them.`, `${cap(E(q.x))} ${E(q.x).startsWith("el ") ? "es" : "son"} la única comida de ${E(q.y)} acá, así que pasan hambre y hay menos.`);
-      return mkItem(this, d, { display: { nodes, edges, text, options }, key: { t: "idx", v: options.indexOf(q.ans) }, meta: { x: q.x, y: q.y, two: d >= 7 && two.length > 0 }, why });
+      return mkItem(this, d, { display: { nodes, edges, text, options }, key: { t: "idx", v: options.indexOf(q.ans) }, meta: { x: q.x, y: q.y, two: !!q.via }, why });
     }
     return null;
   },

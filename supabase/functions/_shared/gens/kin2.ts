@@ -67,9 +67,9 @@ defGen({
 
 defGen({
   id: "tapbeat", sec: "KIN", a: 1.2, k: 0, minMs: 0, maxMs: 40000,
-  make(d, _r, ctx) {
+  make(d, r, ctx) {
     // 12 clicks every `interval` ms (with a flash); taps from the 4th click on count
-    const iv = at(d, [650, 620, 600, 580, 560, 540, 520, 500, 470, 440]), tol = at(d, [110, 95, 85, 75, 65, 58, 50, 45, 40, 35]);
+    const iv = Math.round(at(d, [650, 620, 600, 580, 560, 540, 520, 500, 470, 440]) * (0.9 + r.n() * 0.2)), tol = at(d, [110, 95, 85, 75, 65, 58, 50, 45, 40, 35]);
     const why = say(ctx.lang, `A click every ${iv} ms. From the fourth click on, your taps had to land on average within ${tol} ms of the clicks (at least 5 taps).`, `Un clic cada ${iv} ms. Desde el cuarto clic, tus toques tenían que caer en promedio a menos de ${tol} ms de los clics (al menos 5 toques).`);
     return mkItem(this, d, { deferTimer: true, noTimerBar: true, display: { interval: iv, clicks: 12, from: 3 }, key: { t: "le", v: tol }, why });
   },

@@ -403,3 +403,54 @@ by it, not removed).
   (~100 ms a frame on that GPU at Medium): after 20 s under ~22 fps the game says once where Low quality is.
 - Ideas from the audit not built: pups in the den to feed, greeting ceremony, scent rolling, seasons, injuries
   that limp, dispersal. Not hand-played, not phone-tested.
+
+## The life layer (2026-12-22; owner: "an actual wolf-life simulation wrapped in an open-world adventure")
+Full description, audit and roadmap: `docs/wolf_pack/OVERHAUL.md`. Season (owner): the turn from autumn to winter,
+colour in the warm lands, snow in the cold ones; one fixed season.
+- `wolf_pack_life.gd` (`engine.life`, open world only, saved under `"life"`; the engine save has `"v": 2`):
+  herds are populations (walk to water at dawn and dusk, into cover in storms, breed by their own numbers, a
+  hunted-out ground stays empty 3 dawns; `_restock` no longer revives herds or refills rival packs when life is on),
+  rival packs and bears take prey and leave kills (`DYN_KILLS` slots at the END of `engine.carcasses`, flag `dyn`),
+  the den's meat store (`larder`; the hero carries `belly` home after a big kill; from Hunter up the den's food
+  comes out of it: `bed.gd` asks `life.den_meal`), wolves as individuals (`wolves`; pack entries carry `wid`,
+  `story`), litters and pups (need `life.story_n` = tasks done, which the game sets every frame), lone wolves
+  (rival records with `lone` = name, stepped by `life.lone_step`; never saved with the rivals), border marks that
+  fade (`fresh`), lands held, rival packs that leave / come back / raid at night (`raid`), the pack's year
+  (`goals()`; all four = `["elder"]`, the game sets rank 5).
+- Engine hooks: `start` (free worlds keep every wolf that joined at an earlier rank: Sable was lost on a reload
+  at Challenger), `step`, `_day`, `_restock`, `_herd` (`life.moving(g)`), `_rivals`, `_nearest_rival`, `_kill`,
+  `set_rank` (only `story` wolves fill a role), `to_dict` / `from_dict` (pack saved with role, name, wid, story).
+- Game: banners in `_handle` ("herd_back" ... "elder"), the compass line names a lone wolf (gold bar = trust), the
+  map's second page `_draw_pack_page` (`map_page`), bare map buttons `_draw_map_btns`, `review_*` for `hub.py boxes`.
+- Tests: `tools/test_wolf_life.gd` (engine only). Stats Pups raised, Wolves joined, Lands held, Raids beaten
+  (NO_TIER_BADGES: the 1000 points are all given).
+- Not in 3D yet: pups, the come-and-go kills' bodies, a lone wolf's own coat.
+
+## Drawing speed, season, compass frame (2026-12-22)
+- Numbers, what changed and what is still open: `docs/wolf_pack/OVERHAUL.md` section 4. Measure with
+  `tools/bench_wolf_pack.gd` (args `<out_dir> [settings] [tag]`, settings like `1:1,0:0,auto`).
+- Trees: full model near, a stand-in built from the model's outline further off (`_trees`, `_stand_in`,
+  `QUALITY` 6th column = the distance). `world.auto_gfx()` picks Low / Near on Intel HD / UHD chips; the game uses
+  it only while `wolf_pack_view.json` has no "gfx" yet.
+- Season is fixed: autumn turning to winter (owner). `world.cold_at / dry_at / warm_at(p)`; leaf colours per plant;
+  `terrain.autumn` colours the 2D map. Do not bring back summer green.
+- Compass: the owner's painted frame, `games/wolf_pack/art/compass_frame.webp` (ends fixed, middle stretched) and
+  `compass_glow.webp` (left half blue = howl, right half gold = scent). `_draw_compass` in the game; the glow
+  strengths are `_glow_howl` (back over the 20 s until a howl trains the pack again) and `_glow_scent` (runs down
+  with the lit trail). Without the pictures (older pack) the old drawn bar shows. The round button shows a paw.
+- Landing: Corner Ghost does not read `art_title`. The game itself keeps the menu lines off the painted name and, on
+  a narrow screen, draws the whole picture smaller across the top (`_fit_landing_art`, `_landing_rows_from`).
+- No `_set_skin` in this game: an empty one switches the Skull badge on.
+- Tools: `tools/shot_wolf_hud.gd` (play screen, pop, map, pack page, wheel), `tools/test_wolf_life.gd`. Windowed
+  runs go on a hidden desktop (lesson in `docs/audit/LESSONS.md`); `--import` first after adding a picture.
+
+## Round 2: feel, tactics, the herd's leader, look tiers (2026-12-22)
+Full notes: `docs/wolf_pack/OVERHAUL.md` section 6. Test: `tools/test_wolf_feel.gd`.
+- Engine events the game answers: "hit" [at, dir, weight, who], "land", "tele", "dodge", "crit", "prime",
+  "charge_warn", "charge", "blocked". Hit-stop is the game's `_hit_stop` (own clock), never Engine.time_scale.
+- Rival states `r.st` close / windup / lunge / recover, `r.tele` 0..1; herd `e.prime`, `e.chg` wind / run, `e.tele`.
+  The world shows them in `_sync_animals`; the game draws the red arc in `_draw_tells`.
+- World API for the game: `shake(trauma)`, `burst(kind, p, dir)` ("hit", "heavy", "land", "dodge").
+- Quality has a 4th entry, "Ultra quality" (SDFGI, SSAO, volumetric fog; Forward+ only, `WpWorld.ultra_ok()`).
+- Measuring speed on the owner's PC: one run means nothing (+-8 ms). Run old and new back to back, twice, and
+  compare the "gpu" number.

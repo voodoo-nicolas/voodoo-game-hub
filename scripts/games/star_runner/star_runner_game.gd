@@ -136,7 +136,13 @@ func _build_ui() -> void:
 	bar.add_theme_constant_override("separation", 10)
 	top.add_child(bar)
 	var pause_btn := Button.new()
-	pause_btn.text = "⏸"
+	# pause_btn.text = "⏸"
+	# 2026-12-22 (re-audit, §19f): the emoji came out as a boxed blue tile; two drawn bars, no box.
+	pause_btn.flat = true
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		pause_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	pause_btn.draw.connect(_draw_pause.bind(pause_btn))
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
@@ -193,6 +199,7 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	_bare_dialog(end_dialog)
 	_add_pad()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -209,6 +216,7 @@ func _build_ui() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words, only RESUME keeps a box
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
@@ -223,7 +231,9 @@ func _build_ui() -> void:
 		"accent": SHIP,
 		"art": "res://games/star_runner/landing_bg.jpg",
 		"solo_heading": "Launch",
-		"subtitle": "Reloaded: full throttle through a neon megacity. Grab power-ups, shoot everything, beat the bosses.",
+		# "subtitle": "Reloaded: full throttle through a neon megacity. Grab power-ups, shoot everything, beat the bosses.",
+		# 2026-12-22: the megacity went to Sky Strike on 2026-12-13; this game flies over alien worlds.
+		"subtitle": "Full throttle over alien worlds. Grab power-ups, shoot everything, beat the bosses.",
 		"logo": _draw_home_logo,
 		"modes": modes,
 		# "more": [["🕹 Retro look", HomeKit.PURPLE, _toggle_look]] until 2026-12-13: now ⚙ Options
@@ -241,6 +251,49 @@ func _build_ui() -> void:
 	var drawer := SettingsDrawer.new()
 	drawer.set("default_frac", 0.05)  # beside the score, above the field
 	add_child(drawer)
+
+## Two drawn bars for Pause (no box, §19f), with a dark outline so they read over any world.
+func _draw_pause(b: Button) -> void:
+	var c := b.size * 0.5
+	for dx in [-11.0, 5.0]:
+		b.draw_rect(Rect2(c.x + dx - 2.0, c.y - 16.0, 10.0, 32.0), Color(0, 0, 0, 0.55))
+		b.draw_rect(Rect2(c.x + dx, c.y - 14.0, 6.0, 28.0), SHIP.lerp(Color.WHITE, 0.7))
+
+## Game-over card (§19f): only the first button (Play Again) keeps its box; Home, and anything the
+## app adds later, is bare text.
+func _bare_dialog(dialog: Control) -> void:
+	var n: Node = dialog  # UI.build_dialog: overlay > centre > panel > box
+	for _i in 3:
+		if n == null or n.get_child_count() == 0:
+			return
+		n = n.get_child(0)
+	var box := n as VBoxContainer
+	if box == null:
+		return
+	_bare_dialog_buttons(box)
+	box.child_entered_tree.connect(_on_dialog_child.bind(box))
+
+func _on_dialog_child(_c: Node, box: VBoxContainer) -> void:
+	_bare_dialog_buttons.call_deferred(box)
+
+func _bare_dialog_buttons(box: VBoxContainer) -> void:
+	if not is_instance_valid(box):
+		return
+	var first := true
+	for c in box.get_children():
+		if c is Button:
+			if not first and not c.has_meta("sr_bare"):
+				c.set_meta("sr_bare", true)
+				HomeKit.bare_button(c, Color(0.8, 0.95, 1.0))
+			first = false
+
+## Box-count / screenshot hooks (tools/box_steps.json).
+func review_play() -> void:
+	home.play_now(_new_game.bind(1))
+
+func review_over() -> void:
+	engine.state = "over"
+	_game_over()
 
 ## The shared Pad (scripts/common/pad/, docs/claude/pad.md): a floating stick anywhere in the lower part
 ## of the screen steers the ship, Bomb is the A button. Older apps don't have it and keep the finger-drag.

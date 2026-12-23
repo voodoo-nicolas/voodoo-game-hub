@@ -725,6 +725,7 @@ def lint_own_backgrounds(m: dict) -> list[str]:
 # Games with no progress to keep beyond kit stats (those already sync): exempt from the
 # cloud_save todo item, each with its reason (STANDARDS §18).
 NO_CLOUD_SAVE = {
+    "voodoo_iq": "every test, score and medal already lives on the server under the player's account; tests taken are synced stats",
     "quick_math": "one 60-second round, nothing to keep; best score and streak are synced stats",
     "guess_person": "one short game that resumes on the device; wins are synced stats",
     "who_am_i": "short rounds with no resume; best score is a synced stat",
@@ -786,7 +787,7 @@ NO_CLOUD_SAVE = {
     "alien_attack": "endless waves, no levels or unlocks; best score is a kit stat (synced)",
     "anagrams": "10-word rounds, no levels or unlocks; best score is a kit stat (synced)",
     "archery": "single matches and 60-second Rush runs; bows unlock from kit stats (synced), the chosen bow stays on the device",
-    "sky_archers": "coins and arrow unlocks last one run only; best run is a kit stat (synced)",
+    # (2026-12-22: levels, stars and Armory upgrades are kept: now cloud-saved) "sky_archers": "coins and arrow unlocks last one run only; best run is a kit stat (synced)",
     "backgammon": "single matches; only the game in play is saved (resume stays on the device) and stats sync",
     # (2026-12-02: Reloaded saves coins, upgrades and level: now cloud-saved) "bouncy_ball": "endless climbs, nothing kept between runs; best height is a kit stat (synced)",
     "ball_run": "endless runs, nothing kept between runs; best distance is a kit stat (synced)",
@@ -835,6 +836,7 @@ NO_SKULL_MODE = {
     "death": "owner 2026-12-15: \"skull mode is not necessary. its all skull mode!\" (skeleton crews, skulls everywhere)",
     "wolf_pack": "owner 2026-12-15: \"NO SKULL MODE FOR THIS GAME\" (Stonewater: a natural 3D wolf world)",
     "trace_it": "owner 2026-12-18: \"Exempt it\" (a learn-to-draw camera tool with one neon look)",
+    "voodoo_iq": "owner 2026-12-22: \"Exempt it\" (a test with one look of its own)",
 }
 
 NO_HELPS = {
@@ -1060,7 +1062,7 @@ def cmd_contact_sheet(args) -> None:
             size = "405x720" if orient == "portrait" else "720x405"
             ensure_cache()
             with GodotLock():
-                proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
+                proc = subprocess.run([godot(), "--path", str(ROOT), "--audio-driver", "Dummy", "--resolution", size, "--position", "40,40",
                                        "--script", "res://tools/contact_sheet.gd", "--", scene, str(shots_dir), orient,
                                        ",".join(only)],
                                       capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -1636,7 +1638,7 @@ def cmd_boxes(args) -> None:
                 out_dir = review / "boxes" / size
                 ensure_cache()
                 with GodotLock():
-                    proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
+                    proc = subprocess.run([godot(), "--path", str(ROOT), "--audio-driver", "Dummy", "--resolution", size, "--position", "40,40",
                                            "--rendering-method", "forward_plus",
                                            "--script", "res://tools/shot.gd", "--", scene, str(out_dir), *steps],
                                           capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -1903,12 +1905,57 @@ def lock_is_free() -> bool:
 _cache_ready = False
 
 
+# ---- files a game needs that are kept out of git (owner 2026-12-22: "the 3d model i supplied sometimes
+# doesnt appear, and i get a cartoonish, big headed model")
+## Beached 2's castaway plays Mixamo clips that Adobe lets a game ship but not publish as files, so
+## games/beached2/models/mix/mixamo.res is in .gitignore. A checkout without it built a PC app or a pack with
+## the cartoon stand-in. One copy now lives beside the shared import cache (<code>/.godot-shared/private/...);
+## every Godot run brings it into the checkout (the newer file wins, so a rebake reaches the store), and a
+## build that would ship the game without it stops.
+PRIVATE_FILES = {"beached2": ["games/beached2/models/mix/mixamo.res"]}
+
+
+def private_store() -> Path:
+    return shared_cache_dir().parent / "private"
+
+
+def sync_private() -> list[str]:
+    """Copies each private file between this checkout and the store (newer wins). Returns the game ids
+    that still lack a file."""
+    lacking = []
+    for gid, rels in PRIVATE_FILES.items():
+        for rel in rels:
+            here, kept = ROOT / rel, private_store() / rel
+            try:
+                if here.is_file() and (not kept.is_file() or here.stat().st_mtime > kept.stat().st_mtime + 1):
+                    kept.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(here, kept)
+                elif kept.is_file() and here.parent.is_dir() and (not here.is_file() or kept.stat().st_mtime > here.stat().st_mtime + 1):
+                    shutil.copy2(kept, here)
+            except OSError as e:
+                print(f"  warning: could not copy {rel}: {e}")
+            if not here.is_file() and gid not in lacking:
+                lacking.append(gid)
+    return lacking
+
+
+def require_private(ids=None) -> None:
+    """Pack, PC and web builds: stop when a game they carry lacks its private file."""
+    lacking = [g for g in sync_private() if ids is None or g in ids]
+    if lacking:
+        files = ", ".join(r for g in lacking for r in PRIVATE_FILES[g])
+        raise ToolError(f"{', '.join(lacking)}: missing {files} (kept out of git) and no copy in {private_store()} -- "
+                        "copy it from a checkout that has it, or rebuild it (docs/claude/beached2.md); "
+                        "without it the game ships its stand-in model")
+
+
 def ensure_cache() -> None:
     global _cache_ready
     if _cache_ready or FRESH_CACHE:
         return
     _cache_ready = True
     link_shared_cache()
+    sync_private()
 
 
 def cmd_cache(args) -> None:
@@ -2002,8 +2049,24 @@ def cmd_test(args) -> None:
         for line in problems[:8]:
             print("         " + line)
         failed += bool(problems)
+    if "voodoo_iq" in ids:
+        failed += not iq_questions_ok()
     if failed:
-        raise ToolError(f"{failed} scene(s) printed errors")
+        raise ToolError(f"{failed} scene(s) or check(s) failed")
+
+
+def iq_questions_ok() -> bool:
+    """IQ Test: a quick run of the question validator (every type, both languages: exactly one right answer).
+    The full run is `node tools/iq_validate.mjs` (10,000 per type, a few minutes)."""
+    node = shutil.which("node")
+    if not node:
+        print("  skipped: IQ question validator (Node isn't installed)")
+        return True
+    r = subprocess.run([node, str(ROOT / "tools" / "iq_validate.mjs"), "--n", "400"], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
+    print(("  ok   " if r.returncode == 0 else "  FAIL ") + "IQ question validator")
+    if r.returncode:
+        print("\n".join("         " + x for x in r.stdout.splitlines() if not x.startswith(("ℹ", "✔")))[-3000:])
+    return r.returncode == 0
 
 
 def cmd_export(args) -> None:
@@ -2013,6 +2076,7 @@ def cmd_export(args) -> None:
     if not ids:
         raise ToolError("name the games to export, or pass --all")
     names = pack_preset_names()
+    require_private(ids)
     PACKS_OUT.mkdir(parents=True, exist_ok=True)
     for gid in ids:
         if gid not in names:
@@ -2121,6 +2185,7 @@ def cmd_pc(_args) -> None:
     runs the current source -- including changes not yet published -- and
     downloads a game's pack once a newer one is published (Catalog._pc_overlay)."""
     require_full_pictures()
+    require_private()
     PC_DIR.mkdir(parents=True, exist_ok=True)
     exe = PC_DIR / "Voodoo.exe"
     code, log = run_godot("--export-debug", PC_PRESET, str(exe), timeout=900)
@@ -2458,6 +2523,7 @@ def cmd_web(args) -> None:
             raise ToolError("not in the web fonts, would show as boxes on iPhones -- rerun web-fonts "
                             "(or --allow-missing if Godot's default font has them): " + listed)
         print("  warning: not in the web fonts, may show as boxes -- rerun web-fonts: " + listed)
+    require_private()
     if WEB_OUT.exists():
         shutil.rmtree(WEB_OUT)
     WEB_OUT.mkdir(parents=True)

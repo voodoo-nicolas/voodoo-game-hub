@@ -8,10 +8,10 @@ const GOAL := "Out-shoot your opponent: most points after six arrows each wins."
 const HOW := [
 	"You and your opponent take turns. Each of you fires six arrows at the target.",
 	"Put a finger down anywhere and drag to move the crosshair. Let go to fire.",
-	"The wind pushes the arrow sideways: the pill shows its strength and direction. Aim into the wind to cancel it out.",
+	"The wind pushes the arrow sideways: the red marks by the target show its strength and direction. Aim into the wind to cancel it out.",
 	"Your hands shake a little, and the longer you hold the more it shakes. Aim, then release.",
 	"The middle ring is worth 10, the outer ring 1. Miss the rings and you score 0.",
-	"The shooting line moves back during a match: 18, 30, 50 and 70 metres (📏). The further the target, the more the wind pushes the arrow.",
+	"The shooting line moves back during a match: 18, 30, 50 and 70 metres. The further the target, the more the wind pushes the arrow.",
 	"Gold = a 9 or a 10. Golds in a row build a streak 🔥.",
 	"If you tie, a sudden-death shoot-off decides it.",
 	"🎲 Bingo: you and the computer each have a card with the scores 2 to 10. A hit marks its score on your card. Fill a row, column or diagonal first to win.",

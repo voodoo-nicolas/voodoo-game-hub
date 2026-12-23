@@ -4,7 +4,7 @@
 
 import { assert, assertAlmostEquals, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { blitzBatch, type IqState, judge, newIqState, nextIqItem, publicItem, RECALL, type Resp, restyle, scoreBlitz, scoreIQ, SELF_POOL } from "../_shared/engine.ts";
-import { checkAnswer, type Item } from "../_shared/gens/index.ts";
+import { checkAnswer, GENS, type Item } from "../_shared/gens/index.ts";
 import { hashStr, Rng } from "../_shared/rng.ts";
 
 const answerOf = (it: Item): unknown => {
@@ -268,4 +268,30 @@ Deno.test("generator version 9 adds the INT set and new hairstyles on every face
   batch.forEach((x) => restyle(x, new Rng(3)));
   assertEquals(JSON.stringify(batch.map((x) => x.key)), keys);
   assert(batch.every((x) => styles(x.display).every((s) => s >= 3)));
+});
+
+Deno.test("generator version 10 adds two types to each of 8 sections; gv 9 gets none of them", () => {
+  const added: Record<string, string[]> = { LOG: ["setcount", "calendar"], SPA: ["clockmirror", "gridwalk"], LIN: ["sayend", "clues"], MUS: ["highest", "notecount"], NAT: ["animalq", "traitfit"], KIN: ["hold", "arrows"], EXI: ["liars", "ifthen"], INT: ["gift", "strongest"] };
+  for (const [sec, ids] of Object.entries(added)) {
+    const seen9 = new Set<string>(), seen10 = new Set<string>();
+    for (let seed = 1; seed <= 400; seed++) {
+      seen9.add(nextIqItem(sec, "en", [], newIqState(seed, { gv: 9 })).gid);
+      seen10.add(nextIqItem(sec, "es", [], newIqState(seed, { gv: 10 })).gid);
+    }
+    assert(!ids.some((g) => seen9.has(g)), `gv 9 got ${ids.filter((g) => seen9.has(g))}`);
+    assert(ids.every((g) => seen10.has(g)), `gv 10 missed ${ids.filter((g) => !seen10.has(g))}`);
+  }
+});
+
+Deno.test("Will you remember?: names and numbers only for gv 10", () => {
+  const shapes = (gv: number) => {
+    const out = new Set<string>();
+    for (let seed = 1; seed <= 120; seed++) {
+      const it = GENS.recall.make(5, new Rng(seed), { lang: "en", used: new Set(), blitz: false, gv });
+      out.add(/"\d\d"/.test(JSON.stringify(it!.display)) ? "numbers" : "text");
+    }
+    return out;
+  };
+  assert(!shapes(9).has("numbers"));
+  assert(shapes(10).has("numbers") && shapes(10).has("text"));
 });

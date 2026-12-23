@@ -44,7 +44,10 @@ class Query implements PromiseLike<{ data: any; error: any }> {
   private sort: [string, boolean] | null = null;
   private upsertOpts: { onConflict?: string; ignoreDuplicates?: boolean } = {};
 
-  constructor(private db: FakeDb, private table: string) {}
+  // plain fields, not parameter properties: Node can only strip types (_tests/node/)
+  private db: FakeDb;
+  private table: string;
+  constructor(db: FakeDb, table: string) { this.db = db; this.table = table; }
 
   select(_cols?: string) { if (this.op !== "select") this.returning = true; return this; }
   insert(rows: Row | Row[]) { this.op = "insert"; this.payload = Array.isArray(rows) ? rows : [rows]; return this; }

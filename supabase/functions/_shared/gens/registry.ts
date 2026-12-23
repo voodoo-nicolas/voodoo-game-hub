@@ -7,7 +7,35 @@ import { bOf } from "../irt.ts";
 import type { Rng } from "../rng.ts";
 
 export type Lang = "en" | "es";
-export interface Ctx { lang: Lang; used: Set<string>; blitz: boolean }
+/** `used`: bank items this test has had, oldest first. `seen`: those of the player's last tests
+ *  (session-start), oldest first; empty for a first test. */
+export interface Ctx { lang: Lang; used: Set<string>; blitz: boolean; seen?: Set<string>; gv?: number }
+
+/** Index of the bank item to serve (`keys[i]` = item i's name in ctx.used), marked as used now.
+ *  Players' report 2026-12-21: once a bank ran out the pick was plain random, so the same
+ *  question came back after one or two others. Order: never seen; then not in this test, the
+ *  ones seen longest ago; then the older half of this test's. One RNG draw, like r.pick. */
+export function pickSeen(r: Rng, ctx: Ctx, keys: string[]): number {
+  const seen = ctx.seen ?? new Set<string>();
+  const age = new Map([...seen, ...ctx.used].map((k, i): [string, number] => [k, i]));
+  const all = keys.map((_, i) => i);
+  let pool = all.filter((i) => !age.has(keys[i]));
+  if (!pool.length) {
+    const rest = all.filter((i) => !ctx.used.has(keys[i]));
+    pool = (rest.length ? rest : all).sort((a, b) => age.get(keys[a])! - age.get(keys[b])!);
+    pool = pool.slice(0, Math.ceil(pool.length / 2));
+  }
+  const i = r.pick(pool);
+  ctx.used.delete(keys[i]); // re-added at the end: the set's order is the order of play
+  ctx.used.add(keys[i]);
+  return i;
+}
+/** For banks picked by nearest difficulty (analogy, fallacy): extra distance for an item of an
+ *  earlier test, 2 (longest ago) to 3 (latest), so a new one up to 2 levels away goes first. */
+export function seenCost(ctx: Ctx, key: string): number {
+  if (!ctx.seen?.has(key)) return 0;
+  return 2 + [...ctx.seen].indexOf(key) / ctx.seen.size;
+}
 
 export type Key =
   | { t: "idx"; v: number; rev?: number } // option index:  v === ansIdx (rev: session.ts KEY_REV)

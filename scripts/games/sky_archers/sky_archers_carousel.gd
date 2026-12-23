@@ -3,17 +3,24 @@ extends RefCounted
 ## Archery Clash 2D menus on the carousel standard (owner 2026-12-13: "sleek, lean, easy to understand";
 ## menu-redesign skill, STOCK tier: see games/sky_archers/MENU_MAP.md). Built on the shared base
 ## menu_carousel.gd; the first sideways (landscape) game on it, so the layout is its own (layout_extra).
-## Screens: Landing (owner's key art, PLAY, LEVEL, 🏆 ⚙, footer) -> LEVEL (Easy / Normal / Hard).
+## Screens (2026-12-22): Landing (owner's key art, PLAY, then LEVELS / ARMORY / RECORDS / OPTIONS as pictures) ->
+## MAP (islands of a region, stars, difficulty, Survival) and ARMORY (lasting upgrades). The bought armour and
+## bow are drawn ON TOP of the painted archer on the Landing; the picture itself is never touched (§9.1).
+## Until 2026-12-22 the only sub-screen was LEVEL (Easy / Normal / Hard, three target doors).
 ## Records, Options, How to Play and Pause are the kit's cards in the game's colours.
 ## Thread motif: a small bow that draws and looses an arrow as each slide opens.
 ## Footer (owner 2026-12-13): small grey Viral skull logo, age rating, version, month the game was made.
 
 const Base = preload("res://scripts/games/sky_archers/menu_carousel.gd")
+const Figure = preload("res://scripts/games/sky_archers/sky_archers_figure.gd")
+const Pic = preload("res://scripts/games/sky_archers/sky_archers_pic.gd")
+const Eng = preload("res://scripts/games/sky_archers/sky_archers_engine.gd")
+const GEAR_NAME := {"armor": "Armor", "bow": "Longbow", "arm": "Quiver", "heart": "Heart"}
+const GEAR_PIC := {"armor": "armory", "bow": "bow", "arm": "arm", "heart": "heart"}
 const HERO_PIC := "res://games/sky_archers/landing_bg.jpg"
 const LOGO_PIC := "res://games/sky_archers/viral_logo.png"
 const ACCENT := Color("ff8a1e")
 const LIME := Color("22ee77")
-const LEVEL_KEYS := ["easy", "normal", "hard"]
 const LEVEL_NAMES := ["Easy", "Normal", "Hard"]
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 ## When the game was first added (manifest "added"), used when the app's catalogue has no date.
@@ -41,45 +48,162 @@ static func thread() -> Control:
 
 class Menu extends Base:
 	var play_btn: Button
-	var level_btn: Button
 	var footer: HBoxContainer
 	var footer_text: Label
-	var doors: Array = []
+	var pics := {}            # Landing row: id -> Pic
 	var heroes := {}
+	var isles: Array = []     # five level islands of the region shown
+	var region := 0
+	var prev_btn: Button
+	var next_btn: Button
+	var region_lbl: Label
+	var diff_btns: Array = []
+	var surv: Button
+	var rows := {}            # Armory: gear id -> GearRow
+	var purse: Control
 
 	func accent() -> Color:
 		return ACCENT
 
 	func thread_art() -> Control:
-		return Art.new("bow")
+		return null   # the islands and the archer carry the screens
 
 	func build_screens() -> void:
-		# Landing: the owner's key art (title painted in), PLAY, LEVEL, 🏆 ⚙, footer.
+		# Landing: the owner's key art (title painted in), PLAY, four pictures, the kit's footer.
 		var land := add_screen("landing", "landing", _hero("landing"))
-		corner(land, "←", kit._on_hub_pressed)
-		play_btn = go_button("PLAY", _on_play, 112)
+		bare(corner(land, "←", kit._on_hub_pressed))
+		play_btn = go_button("PLAY", _on_play, 104)
 		play_btn.name = "Play"
 		land.add_child(play_btn)
-		level_btn = pill("", accent(), 30, 96, false)
-		level_btn.name = "Level"
-		kit.role(level_btn, "primary")
-		level_btn.pressed.connect(kit.go_screen.bind("level"))
-		land.add_child(level_btn)
-		var rec := icon("🏆", kit.show_records)
-		rec.name = "Records"
-		land.add_child(rec)
-		var opt := icon("⚙", kit._show_options)
-		opt.name = "Options"
-		land.add_child(opt)
+		for it in [["levels", "Levels", kit.go_screen.bind("map"), "primary"], ["armory", "Armory", kit.go_screen.bind("armory"), "primary"],
+				["records", "Records", kit.show_records, "icon"], ["options", "Options", kit._show_options, "icon"]]:
+			var b := Pic.new(it[0], kit.tr(it[1]), ACCENT)
+			b.name = it[1]
+			b.pressed.connect(it[2])
+			kit.role(b, it[3])
+			land.add_child(b)
+			pics[it[0]] = b
 		# [Dec-2026 audit] the kit's floating footer (STANDARDS §19b, kit_rollout landing_footer) replaces the
 		# game's own pre-§19b one: _build_footer() is no longer called, `footer` stays null.
-		# LEVEL: how well the enemy archers aim (one decision, three doors; a door starts the run).
-		var ls := add_screen("level", "setup", _hero("level"))
-		corner(ls, "←", kit.back_screen)
-		title(ls, kit.tr("Level").to_upper())
-		var row := door_row(ls)
+		# MAP: the five islands of a region; tap one to play it. Difficulty and Survival along the bottom.
+		var ms := add_screen("map", "level_select", _hero("map"), false)
+		bare(corner(ms, "←", kit.back_screen))
+		region_lbl = title(ms, "")
+		for i in 5:
+			var isl := Isle.new()
+			isl.name = "Isle%d" % (i + 1)
+			isl.pressed.connect(_on_isle.bind(i))
+			kit.role(isl, "level")
+			ms.add_child(isl)
+			isles.append(isl)
+		prev_btn = _arrow(ms, "‹", -1)
+		next_btn = _arrow(ms, "›", 1)
 		for i in 3:
-			doors.append(door(row, kit.tr(LEVEL_NAMES[i]).to_upper(), Art.new("level%d" % i), _start.bind(i)))
+			var d := Button.new()
+			d.name = LEVEL_NAMES[i]
+			d.text = kit.tr(LEVEL_NAMES[i])
+			d.focus_mode = Control.FOCUS_NONE
+			d.pressed.connect(_on_diff.bind(i))
+			kit.role(d, "nav")
+			ms.add_child(d)
+			diff_btns.append(d)
+		surv = Pic.new("triple", kit.tr("Survival"), ACCENT)
+		surv.name = "Survival"
+		surv.pressed.connect(_on_survival)
+		kit.role(surv, "primary")
+		ms.add_child(surv)
+		# ARMORY: the archer in the gear you own, four upgrades that last, the purse.
+		var ar := add_screen("armory", "modes", _hero("armory"), false)
+		bare(corner(ar, "←", kit.back_screen))
+		title(ar, kit.tr("Armory").to_upper())
+		for id in Eng.GEAR:
+			var gr := GearRow.new(id, self)
+			gr.name = "Gear_" + id
+			gr.pressed.connect(_on_gear.bind(id))
+			kit.role(gr, "choice")
+			ar.add_child(gr)
+			rows[id] = gr
+		purse = Purse.new(self)
+		ar.add_child(purse)
+
+	func progress():
+		return g.progress
+
+	## No frame in any state (§19f): same tap area, the glyph lights up under the finger.
+	func bare(b: Button, fs: int = 50) -> Button:
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.add_theme_font_size_override("font_size", fs)
+		b.add_theme_color_override("font_color", Color.WHITE)
+		b.add_theme_color_override("font_hover_color", ACCENT)
+		b.add_theme_color_override("font_pressed_color", ACCENT)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		b.add_theme_constant_override("outline_size", 12)
+		return b
+
+	func _arrow(parent: Control, glyph: String, step: int) -> Button:
+		var b := Button.new()
+		b.name = "Prev" if step < 0 else "Next"
+		b.text = glyph
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_turn.bind(step))
+		kit.role(b, "nav")
+		parent.add_child(b)
+		return bare(b, 90)
+
+	func _turn(step: int) -> void:
+		region = clampi(region + step, 0, 3)
+		_refresh_map()
+
+	func _on_isle(i: int) -> void:
+		var n := region * Eng.REGION_SIZE + i + 1
+		if progress().is_open(n):
+			g.play_stage(n)
+		else:
+			(isles[i] as Isle).shake = 1.0
+
+	func _on_diff(i: int) -> void:
+		g.set_difficulty(i)
+		_refresh_map()
+
+	func _on_survival() -> void:
+		g._start_mode("survival")
+
+	func _on_gear(id: String) -> void:
+		if g.buy_gear(id):
+			(rows[id] as GearRow).flash = 1.0
+			(heroes["armory"] as Art).cheer = 1.0
+		else:
+			(rows[id] as GearRow).no = 1.0
+		_refresh_armory()
+
+	func _refresh_map() -> void:
+		var p = progress()
+		var far: int = p.furthest()
+		region_lbl.text = kit.tr(g.REGION_NAME[region]).to_upper()
+		for i in isles.size():
+			var n := region * Eng.REGION_SIZE + i + 1
+			(isles[i] as Isle).setup(n, p.stars(n), p.is_open(n), n == far and p.stars(n) == 0, region, g)
+		prev_btn.visible = region > 0
+		next_btn.visible = region < 3
+		for i in 3:
+			var on: bool = i == int(p.data.diff)
+			bare(diff_btns[i], 28)
+			# the word sits low in its tall touch area, right on the line under the picked one
+			for st in ["normal", "hover", "pressed"]:
+				var sb: StyleBox = (kit.underline_box(GO) as StyleBox).duplicate() if on else StyleBoxEmpty.new()
+				sb.content_margin_top = 38.0
+				sb.content_margin_bottom = 4.0
+				diff_btns[i].add_theme_stylebox_override(st, sb)
+			diff_btns[i].add_theme_color_override("font_color", Color.WHITE if on else Color(1, 1, 1, 0.7))
+		(heroes["map"] as Art).region = region
+		(heroes["map"] as Art).queue_redraw()
+		call_deferred("_layout")
+
+	func _refresh_armory() -> void:
+		for id in rows:
+			(rows[id] as GearRow).queue_redraw()
+		purse.queue_redraw()
 
 	## Small grey Viral logo + "Ages 7+ · Cartoon violence · App v0.49.0 · game v5 · Nov 2026".
 	func _build_footer(land: Control) -> void:
@@ -149,94 +273,275 @@ class Menu extends Base:
 		super(id)
 		for k in heroes:
 			(heroes[k] as Control).visible = k == id or (id == "" and k == "landing")
-		var lv := _level()
-		for i in doors.size():
-			mark(doors[i], i == lv)
 		if id == "landing" or id == "":
 			_refresh_landing()
+		elif id == "map":
+			region = (progress().furthest() - 1) / Eng.REGION_SIZE
+			_refresh_map()
+		elif id == "armory":
+			_refresh_armory()
 
 	func set_active(on: bool) -> void:
 		if on:
 			on_screen("landing")
 
 	func _refresh_landing() -> void:
-		var wave := _saved_wave()
-		play_btn.text = (kit.tr("Resume").to_upper() + "  ·  " + kit.tr("Wave %d") % wave) if wave > 0 else kit.tr("PLAY")
-		level_btn.text = kit.tr("Level").to_upper() + ": " + kit.tr(LEVEL_NAMES[_level()]).to_upper()
+		var saved := _saved_text()
+		if saved != "":
+			play_btn.text = kit.tr("Resume").to_upper() + "  ·  " + saved
+		elif _survival_last():
+			play_btn.text = kit.tr("PLAY") + "  ·  " + kit.tr("Survival").to_upper()
+		else:
+			play_btn.text = kit.tr("PLAY") + "  ·  " + kit.tr("Level %d") % progress().furthest()
+		(pics["armory"] as Pic).show_state(kit.tr("Armory"), "", -1, false, false, progress().any_affordable())
 		if footer_text != null:
 			footer_text.text = _footer_line()
 		call_deferred("_layout")
 
-	## Wave of the saved run, 0 = none.
-	func _saved_wave() -> int:
+	func _saved_text() -> String:
 		if not kit.cfg.has("resume") or not FileAccess.file_exists(str(kit.cfg.get("save_path", ""))):
-			return 0
-		return int(g.call("_saved_wave")) if g.has_method("_saved_wave") else 1
+			return ""
+		return str(g.call("_resume_text"))
 
-	## The level PLAY starts: the last one played, else Normal.
-	func _level() -> int:
-		var last: Dictionary = kit._last_mode()
-		return maxi(0, LEVEL_KEYS.find(str(last.get("key", "normal"))))
+	func _survival_last() -> bool:
+		return str(kit._last_mode().get("key", "")) == "survival"
 
 	func _on_play() -> void:
-		if _saved_wave() > 0:
+		if _saved_text() != "":
 			kit._on_resume()
+		elif _survival_last():
+			g._start_mode("survival")
 		else:
-			_start(_level())
+			g.play_stage(progress().furthest())
 
-	func _start(i: int) -> void:
-		for m in kit._solo:
-			if str(m.get("key", "")) == LEVEL_KEYS[i]:
-				kit.start_mode(m)
-				return
-
-	## Sideways layout: the key art fills the screen, the title is painted in its top; the buttons sit
-	## in a column under it, the footer along the bottom. LEVEL: three tall doors side by side.
+	## Sideways layout. Landing: the art fills the screen; PLAY and the four pictures sit under the painted
+	## title, between the archers. MAP: five islands climbing to the right. ARMORY: archer left, upgrades right.
 	func layout_extra(s: Vector2) -> void:
-		var land: Control = screens["landing"]
-		var colw := clampf(s.x * 0.42, 300.0, 600.0)
+		var u := clampf(minf(s.y / 720.0, s.x / 720.0), 0.5, 1.15)
+		var colw := clampf(s.x * 0.40, 300.0, 560.0)
 		var cx := (s.x - colw) / 2.0
-		var ph := clampf(s.y * 0.15, 96.0, 124.0)
-		var py := s.y * 0.47
+		var ph := clampf(s.y * 0.145, 72.0, 112.0)
+		var ih := clampf(s.y * 0.2, 96.0, 140.0)
+		var py := minf(s.y * 0.35, s.y - 52.0 - ih - 14.0 - ph)
 		play_btn.size = Vector2(colw, ph)
 		play_btn.position = Vector2(cx, py)
-		fit(play_btn, 46, colw - 60.0)
-		var gap := 16.0
-		var lw := colw - 96.0 * 2.0 - gap * 2.0
-		level_btn.size = Vector2(lw, 96)
-		level_btn.position = Vector2(cx, py + ph + 18.0)
-		fit(level_btn, 30, lw - 48.0)
-		var rec: Control = land.get_node("Records")
-		var opt: Control = land.get_node("Options")
-		rec.position = Vector2(cx + lw + gap, py + ph + 18.0)
-		opt.position = Vector2(cx + lw + gap * 2.0 + 96.0, py + ph + 18.0)
-		var fy := maxf(py + ph + 18.0 + 96.0 + 10.0, s.y - 52.0)
+		fit(play_btn, 40, colw - 60.0)
+		var up := s.y > s.x
+		if up:   # upright: under the painting
+			colw = s.x * 0.82
+			cx = (s.x - colw) * 0.5
+			py = Art.art_top(s) + s.x * 0.563 + 40.0
+			play_btn.size.x = colw
+			play_btn.position = Vector2(cx, py)
+			fit(play_btn, 40, colw - 60.0)
+		var i := 0
+		for id in ["levels", "armory", "records", "options"]:
+			var b: Control = pics[id]
+			var bw := (colw + 40.0) / 4.0
+			b.size = Vector2(bw, ih)
+			b.position = Vector2(cx - 20.0 + i * bw, py + maxf(ph, play_btn.get_combined_minimum_size().y) + 14.0)
+			i += 1
 		if footer != null:
-			footer.position = Vector2(24, fy)
+			footer.position = Vector2(24, s.y - 52.0)
 			footer.size = Vector2(s.x - 48.0, 44)
 		if footer_text != null:
 			fit(footer_text, 18, s.x - 48.0 - 60.0)
-		# LEVEL: wide row of tall doors, the thread under the title.
-		var ls: Control = screens["level"]
-		var kh := minf(s.y * 0.085, 96.0)
-		var th: Control = ls.get_node("Thread")
-		th.position = Vector2(s.x * 0.38, 40.0 + kh * 1.3)
-		th.size = Vector2(s.x * 0.24, s.y * 0.1)
-		var row: Control = ls.get_node("Doors")
-		var rw := minf(s.x - 48.0, 1000.0)
-		var top := 40.0 + kh * 1.3 + s.y * 0.1 + 8.0
-		var dh := s.y - top - 28.0
-		for b in row.get_children():
-			b.custom_minimum_size.y = dh
-		row.size = Vector2(rw, dh)
-		row.position = Vector2((s.x - rw) / 2.0, top)
+		# MAP
+		var head := 40.0 + minf(s.y * 0.085, 96.0) * 1.3
+		var foot := 104.0 * maxf(u, 0.75)
+		var side := 106.0   # room for the region arrows
+		var aw := (s.x - side * 2.0) / 5.0
+		var iw := minf(aw * 1.02, 250.0)
+		var space := s.y - head - foot
+		var hh := minf(space * 0.8, iw * 1.25)
+		for k in isles.size():
+			var isl: Control = isles[k]
+			var rise: float = (space - hh) * float([0.85, 0.35, 0.75, 0.2, 0.5][k])
+			isl.size = Vector2(aw, hh)
+			isl.position = Vector2(side + k * aw, head + rise)
+			if up:   # upright: climb in a zigzag, 1 at the bottom
+				var row := space / 5.6
+				isl.size = Vector2(s.x * 0.36, row * 1.5)
+				isl.position = Vector2(s.x * (0.13 if k % 2 == 0 else 0.51), head + (4 - k) * row)
+		prev_btn.size = Vector2(100, 130)
+		next_btn.size = Vector2(100, 130)
+		prev_btn.position = Vector2(2, head + space * 0.5 - 65.0)
+		next_btn.position = Vector2(s.x - 102.0, head + space * 0.5 - 65.0)
+		var dw := minf(150.0 * u + 20.0, (s.x - 190.0) / 3.0)
+		for k in 3:
+			diff_btns[k].size = Vector2(dw, 98)
+			diff_btns[k].position = Vector2(24.0 + k * dw, s.y - 100.0)
+			fit(diff_btns[k], 28, dw - 12.0)
+		surv.size = Vector2(150, foot)
+		surv.position = Vector2(s.x - 168.0, s.y - foot - 6.0)
+		# ARMORY
+		var left := s.x * 0.36 if s.x > s.y else 0.0
+		var top := head + 6.0 if s.x > s.y else s.y * 0.52
+		var rh := (s.y - top - 14.0) / 4.0
+		i = 0
+		for id in rows:
+			rows[id].size = Vector2(s.x - left - 24.0, minf(rh, 150.0))
+			rows[id].position = Vector2(left, top + i * minf(rh, 150.0))
+			i += 1
+		purse.size = Vector2(220, 60)
+		purse.position = Vector2(s.x - 240.0, 40.0 if not up else head - 6.0)
+
+
+## One level on the map: its floating island, number, stars; the archer stands on the next one to beat.
+class Isle extends Button:
+	var n := 1
+	var stars := 0
+	var open := false
+	var here := false
+	var region := 0
+	var game
+	var t := 0.0
+	var shake := 0.0
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(st, StyleBoxEmpty.new())
+
+	func setup(p_n: int, p_stars: int, p_open: bool, p_here: bool, p_region: int, p_game) -> void:
+		n = p_n
+		stars = p_stars
+		open = p_open
+		here = p_here
+		region = p_region
+		game = p_game
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			return
+		t += delta
+		shake = maxf(0.0, shake - delta * 2.5)
+		if not game.reduced or shake > 0.0:
+			queue_redraw()
+
+	func _draw() -> void:
+		if game == null or size.x < 10.0:
+			return
+		var w := minf(size.x * 0.98, size.y * 0.8)
+		var tex: Texture2D = Figure.isle("skull" if game.voodoo_on else game.REGIONS[region], false)
+		var bob := 0.0 if game.reduced else sin(t * 0.9 + n * 1.7) * 4.0
+		var k := w / tex.get_width()
+		var feet := Vector2(size.x * 0.5 + sin(shake * 22.0) * 7.0 * shake, size.y * 0.5 + bob)
+		var hot := is_hovered() and open
+		if here or hot:
+			var gw := w * 1.5
+			draw_texture_rect(Figure.glow_tex(), Rect2(feet - Vector2(gw, gw) * 0.5, Vector2(gw, gw)), false, Color(ACCENT, 0.35 + 0.12 * sin(t * 3.0)))
+		var tint := Color.WHITE if open else Color(0.42, 0.45, 0.6, 0.85)
+		draw_texture_rect(tex, Rect2(feet - Vector2(w * 0.5, 120.0 * k), Vector2(w, tex.get_height() * k)), false, tint)
+		var fs := int(clampf(w * 0.23, 20.0, 50.0))
+		if here:
+			var p = game.progress
+			var ar: int = p.gear("armor")
+			var fk := w / 270.0
+			Figure.draw(self, Transform2D.IDENTITY, feet, {"t": t, "k": fk, "bow": p.gear("bow"), "scarf": ar, "armor": {"helmet": 1, "chest": 1, "greaves": 1},
+				"tiers": {"helmet": ar, "chest": ar, "greaves": ar}})
+			draw_set_transform(Vector2.ZERO)
+		if open:
+			Pic.write(self, Vector2(0, feet.y + w * 0.29), str(n), size.x, fs, Color.WHITE)
+		else:
+			Pic.put(self, "lock", Rect2(feet + Vector2(-fs * 0.55, w * 0.09), Vector2(fs, fs) * 1.1))
+		if stars > 0:
+			var r := w * 0.075
+			for i in 3:
+				game.StarRow.star(self, feet + Vector2((i - 1) * r * 2.3, -r * 1.7 - (r * 0.5 if i == 1 else 0.0)), r, Color("ffd23a") if i < stars else Color(0.05, 0.08, 0.2, 0.75))
+		elif n % 5 == 0 and not here:   # a captain waits here
+			draw_texture_rect_region(Figure.ARMOR_TEX, Rect2(feet + Vector2(-w * 0.12, -w * 0.25), Vector2(w, w) * 0.24), Figure.region("helmet", 5), tint)
+
+
+## One lasting upgrade: picture, name, what the next step gives, five pips, price. The whole row is the button.
+class GearRow extends Button:
+	var id := ""
+	var menu
+	var t := 0.0
+	var flash := 0.0
+	var no := 0.0
+
+	func _init(p_id: String, p_menu) -> void:
+		id = p_id
+		menu = p_menu
+		focus_mode = Control.FOCUS_NONE
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			return
+		t += delta
+		if flash > 0.0 or no > 0.0 or menu.progress().can_buy(id):
+			flash = maxf(0.0, flash - delta * 1.4)
+			no = maxf(0.0, no - delta * 2.5)
+			queue_redraw()
+
+	func _effect(lv: int) -> String:
+		match id:
+			"armor":
+				return menu.kit.tr("Each piece takes %d hits") % (lv + 1) if lv > 0 else menu.kit.tr("Each piece takes 1 hit")
+			"bow":
+				return menu.kit.tr("Arrows hit %d%% harder") % (lv * 20)
+			"arm":
+				return menu.kit.tr("Arm power refills %d%% faster") % (lv * 10)
+		return menu.kit.tr("+%d health") % (lv * 12)
+
+	func _draw() -> void:
+		var p = menu.progress()
+		var lv: int = p.gear(id)
+		var can: bool = p.can_buy(id)
+		var h := size.y
+		var x := sin(no * 24.0) * 8.0 * no
+		var isz := minf(h * 0.84, 110.0)
+		var ic := Rect2(x + 6.0, (h - isz) * 0.5, isz, isz)
+		if flash > 0.0 or can:
+			draw_texture_rect(Figure.glow_tex(), ic.grow(isz * 0.35), false, Color(Color("8dff9a") if flash > 0.0 else ACCENT, maxf(flash, 0.35 + 0.15 * sin(t * 4.0))))
+		if id == "armor":
+			draw_texture_rect_region(Figure.ARMOR_TEX, ic, Figure.region("helmet", lv))
+		else:
+			Pic.put(self, GEAR_PIC[id], ic)
+		var tx := x + isz + 22.0
+		var pw := minf(150.0, size.x * 0.26)
+		var tw := size.x - tx - pw - 10.0
+		var fs := int(clampf(h * 0.26, 18.0, 32.0))
+		var nm: String = menu.kit.tr(GEAR_NAME[id])
+		if id == "armor":
+			nm += " · " + menu.kit.tr(menu.g.Progress.ARMOR_NAMES[lv])
+		Pic.write(self, Vector2(tx, h * 0.34), nm, tw, fs, ACCENT.lerp(Color.WHITE, 0.75 if not is_hovered() else 0.2), HORIZONTAL_ALIGNMENT_LEFT)
+		var top: bool = lv >= Eng.GEAR_MAX
+		var line: String = _effect(lv) if top else _effect(lv + 1)
+		Pic.write(self, Vector2(tx, h * 0.34 + fs * 0.98), line, tw, int(fs * 0.68), Color(1, 1, 1, 0.88), HORIZONTAL_ALIGNMENT_LEFT)
+		for i in Eng.GEAR_MAX:
+			draw_rect(Rect2(tx + i * 34.0, h * 0.34 + fs * 1.35, 28.0, 7.0), Color("ffd23a") if i < lv else Color(1, 1, 1, 0.22))
+		if top:
+			Pic.write(self, Vector2(size.x - pw, h * 0.5 + 9.0), menu.kit.tr("MAX"), pw, 24, Color("8dff9a"))
+		else:
+			Pic.price_text(self, size.x - pw * 0.5 + x, h * 0.5 + 10.0, p.price(id), int(clampf(h * 0.25, 20.0, 30.0)), Color("ffd23a") if can else Color(1, 1, 1, 0.65), 1.0 if can else 0.6)
+
+
+## Coins in hand, top right of the Armory.
+class Purse extends Control:
+	var menu
+
+	func _init(p_menu) -> void:
+		menu = p_menu
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		Pic.price_text(self, size.x * 0.5, 40.0, menu.progress().coins(), 34, Color("ffd23a"))
 
 
 ## Every menu picture, drawn in code (the Landing uses the owner's key art): heroes, doors, the thread bow.
-## kind: bow, level0..2, hero_landing, hero_level.
+## kind: bow (the kit cards' thread), hero_landing, hero_map, hero_armory.
 class Art extends Control:
 	var kind := ""
 	var pic: Texture2D = null
+	var region := 0
+	var cheer := 0.0
 	var t := 0.0
 
 	func _init(k: String) -> void:
@@ -253,8 +558,9 @@ class Art extends Control:
 		if not is_visible_in_tree():
 			return
 		t += delta
+		cheer = maxf(0.0, cheer - delta * 1.2)
 		# The Landing breathes for ever (slow drift + embers); the rest settle after their entry.
-		if kind == "hero_landing" or kind == "hero_level" or t < 2.5:
+		if kind == "hero_landing" or kind == "hero_armory" or t < 2.5:
 			queue_redraw()
 
 	func _draw() -> void:
@@ -264,16 +570,19 @@ class Art extends Control:
 		match kind:
 			"bow":
 				_bow(s)
-			"level0", "level1", "level2":
-				_target(s, int(kind.substr(5)))
 			"hero_landing":
 				_landing(s)
+			"hero_armory":
+				_armory(s)
 			_:
-				_level_hero(s)
+				_map(s)
 
 	static func _ease(x: float) -> float:
 		x = clampf(x, 0.0, 1.0)
 		return 1.0 - pow(1.0 - x, 3.0)
+
+	static func art_top(s: Vector2) -> float:
+		return s.y * 0.1
 
 	## The owner's art, covering the screen, drifting very slowly (a few % zoom), embers rising, a
 	## soft dark floor so the footer reads.
@@ -284,7 +593,25 @@ class Art extends Control:
 			var z := 1.0 + 0.03 * (0.5 - 0.5 * cos(t * 0.12))
 			var sc := maxf(s.x / ps.x, s.y / ps.y) * z
 			var w := ps * sc
-			draw_texture_rect(pic, Rect2(Vector2((s.x - w.x) * 0.5, (s.y - w.y) * 0.3), w), false)
+			# across: centred; down: 0.3 (the painted title, high in the picture, stays whole on a wide window)
+			var at := Vector2((s.x - w.x) * 0.5, (s.y - w.y) * 0.3)
+			if s.y <= s.x:
+				draw_texture_rect(pic, Rect2(at, w), false)
+			if s.y > s.x:
+				# upright window: the WHOLE painting across the top (its title is never cut, STANDARDS §9.2),
+				# its edges melting into night; the menu stands under it
+				var up_col := Color("00234a")
+				var dn := Color("050d22")
+				sc = s.x / ps.x
+				at = Vector2(0, art_top(s))
+				var hh := ps.y * sc
+				draw_rect(Rect2(Vector2.ZERO, s), dn)
+				draw_rect(Rect2(0, 0, s.x, at.y + 2.0), up_col)
+				draw_texture_rect(pic, Rect2(at, ps * sc), false)
+				for e in [[at.y, up_col, Color(up_col, 0.0)], [at.y + hh - 50.0, Color(dn, 0.0), dn]]:
+					var y0: float = e[0]
+					draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(s.x, y0), Vector2(s.x, y0 + 51.0), Vector2(0, y0 + 51.0)]), PackedColorArray([e[1], e[1], e[2], e[2]]))
+			_wear(at, sc)
 		_embers(s, 18)
 		var n := 6
 		for i in n:
@@ -302,29 +629,73 @@ class Art extends Control:
 			lines.append(Vector2(x + 1.5, y + 5.0))
 		draw_multiline(lines, Color(1.0, 0.62, 0.25, 0.55), 2.5)
 
-	## LEVEL hero: night sky over floating islands, archers far off on both sides.
-	func _level_hero(s: Vector2) -> void:
-		var n := 14
-		for i in n:
-			draw_rect(Rect2(0, s.y * i / n, s.x, s.y / n + 1.0), Color("081538").lerp(Color("1d4a8f"), float(i) / n))
-		# stars
+	## The player's armour, drawn over the painted archer (owner 2026-12-22: "same little yellow dude" whether he
+	## does well or badly). Nothing until the first armour is bought; the painting stays as it is.
+	func _wear(at: Vector2, k: float) -> void:
+		var g = _game()
+		if g == null or g.progress.gear("armor") <= 0:
+			return
+		var lv: int = g.progress.gear("armor")
+		var gl := 0.5 + 0.5 * sin(t * 1.6)
+		var c: Vector2 = at + Vector2(168, 480) * k
+		draw_texture_rect(Figure.glow_tex(), Rect2(c - Vector2(110, 130) * k, Vector2(220, 260) * k), false, Color(Figure.SCARF[lv], 0.12 + 0.10 * gl))
+		# [piece, where in the painting (px), turn, size (px)]
+		for w in [["greaves", Vector2(128, 545), 1.15, 52.0], ["greaves", Vector2(217, 535), -0.35, 52.0],
+				["chest", Vector2(166, 487), -0.12, 80.0], ["helmet", Vector2(149, 439), -0.12, 72.0]]:
+			draw_set_transform(at + w[1] * k, w[2], Vector2(k, k))
+			Figure.draw_piece(self, w[0], lv, w[3], 1.0, 0)
+		draw_set_transform(Vector2.ZERO)
+
+	func _game():
+		var n: Node = self
+		while n != null and not ("progress" in n and "region_now" in n):
+			n = n.get_parent()
+		return n
+
+	func _sky(s: Vector2, cols: Array) -> void:
+		var pts := PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)])
+		draw_polygon(pts, PackedColorArray([cols[0], cols[0], cols[1], cols[1]]))
+		draw_texture_rect(Figure.glow_tex(), Rect2(-s.x * 0.2, s.y * 0.45, s.x * 1.4, s.y), false, cols[2])
 		var st := PackedVector2Array()
-		for i in 40:
-			var p := Vector2(fposmod(i * 311.0, s.x), fposmod(i * 157.0, s.y * 0.55))
+		for i in 46:
+			var p := Vector2(fposmod(i * 311.0, s.x), fposmod(i * 157.0, s.y * 0.6))
 			st.append(p)
 			st.append(p + Vector2(2, 0))
-		draw_multiline(st, Color(1, 1, 1, 0.35 + 0.15 * sin(t * 1.5)), 2.0)
-		var bob := sin(t * 0.8) * 6.0
-		_island(Vector2(s.x * 0.12, s.y * 0.84 + bob), s.x * 0.14, Color("2b4f9a"))
-		_island(Vector2(s.x * 0.88, s.y * 0.8 - bob), s.x * 0.12, Color("2b4f9a"))
-		_island(Vector2(s.x * 0.5, s.y * 0.96 + bob * 0.5), s.x * 0.2, Color("234383"))
-		_embers(s, 10)
+		draw_multiline(st, Color(1, 1, 1, 0.4), 2.0)
 
-	func _island(c: Vector2, half: float, top: Color) -> void:
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-half, 0), c + Vector2(half, 0),
-			c + Vector2(half * 0.5, half * 0.45), c + Vector2(0, half * 0.8), c + Vector2(-half * 0.55, half * 0.4)]), Color("14274f"))
-		draw_rect(Rect2(c.x - half, c.y - 6, half * 2.0, 12), top)
-		draw_rect(Rect2(c.x - half, c.y - 6, half * 2.0, 3), top.lightened(0.35))
+	func _skies() -> Array:
+		var g = _game()
+		if g.voodoo_on:
+			return [Color("12051a"), Color("4a0e26"), Color(0.9, 0.2, 0.35, 0.3)]
+		return g.SKIES[region]
+
+	## MAP hero: the region's sky and its far islands.
+	func _map(s: Vector2) -> void:
+		_sky(s, _skies())
+		var g = _game()
+		var tex: Texture2D = Figure.isle("skull" if g.voodoo_on else g.REGIONS[region], false)
+		for i in 7:
+			var w := s.y * (0.10 + 0.03 * (i % 3))
+			draw_texture_rect(tex, Rect2(fposmod(i * 0.173 * s.x + 40.0, s.x) - w * 0.5, s.y * (0.18 + 0.09 * (i * 3 % 7)), w, w * 0.86), false, Color(0.55, 0.6, 0.8, 0.35))
+
+	## ARMORY hero: your archer, big, in everything you own.
+	func _armory(s: Vector2) -> void:
+		_sky(s, _skies())
+		var g = _game()
+		var wide := s.x > s.y
+		var k := s.y / 300.0 if wide else s.y / 560.0
+		k = minf(k, s.x * 0.36 / 120.0) if wide else k
+		var feet := Vector2(s.x * 0.18, s.y * 0.74) if wide else Vector2(s.x * 0.4, s.y * 0.37)
+		var tex: Texture2D = Figure.isle("skull" if g.voodoo_on else "meadow", true)
+		var iw := 170.0 * k
+		draw_texture_rect(tex, Rect2(feet.x - iw * 0.5, feet.y - 120.0 * iw / tex.get_width(), iw, iw * tex.get_height() / tex.get_width()), false)
+		if cheer > 0.0:
+			var r := (1.2 - cheer) * 150.0 * k
+			draw_texture_rect(Figure.glow_tex(), Rect2(feet - Vector2(r, r + 60.0 * k), Vector2(r, r) * 2.0), false, Color(1.0, 0.85, 0.3, cheer))
+		var ar: int = g.progress.gear("armor")
+		Figure.draw(self, Transform2D.IDENTITY, feet, {"t": t, "k": k * 0.92, "pull": 0.5 + 0.5 * sin(t * 0.9), "dir": Vector2(1, -0.3).normalized(),
+			"bow": g.progress.gear("bow"), "scarf": ar, "armor": {"helmet": 1, "chest": 1, "greaves": 1}, "tiers": {"helmet": ar, "chest": ar, "greaves": ar}})
+		draw_set_transform(Vector2.ZERO)
 
 	## Thread: a bow drawn back, then the arrow leaves (0.9 s), then rest.
 	func _bow(s: Vector2) -> void:
@@ -347,30 +718,3 @@ class Art extends Control:
 			draw_colored_polygon(PackedVector2Array([tip + Vector2(8, 0), tip + Vector2(-4, -6), tip + Vector2(-4, 6)]), ACCENT)
 			draw_line(tail, tail + Vector2(-8, -6), ACCENT, 2.0)
 			draw_line(tail, tail + Vector2(-8, 6), ACCENT, 2.0)
-
-	## A LEVEL door: how well the enemy archers aim, as arrows in a target (Easy: all over, Hard: the gold).
-	func _target(s: Vector2, lv: int) -> void:
-		var c := Vector2(s.x * 0.5, s.y * 0.48)
-		var r := minf(s.x, s.y) * 0.4
-		var rings := [Color("f4f1e8"), Color("2a2a2a"), Color("3d8bff"), Color("e8333f"), Color("ffd23a")]
-		for i in rings.size():
-			draw_circle(c, r * (1.0 - i * 0.18), rings[i])
-		var spread: float = [0.85, 0.5, 0.18][lv]
-		var n := 3 + lv
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 40 + lv
-		for i in n:
-			var k := _ease(t / 0.35 - i * 0.18)
-			if k <= 0.0:
-				continue
-			var a := rng.randf() * TAU
-			var p := c + Vector2(cos(a), sin(a)) * r * spread * rng.randf_range(0.3, 1.0)
-			var d := Vector2(1, -0.35).normalized()
-			var tail := p - d * r * 0.55 * k
-			draw_line(p, tail, Color("6b4a2a"), 4.0)
-			draw_line(tail, tail - d * 10.0 + d.orthogonal() * 7.0, ACCENT, 3.0)
-			draw_line(tail, tail - d * 10.0 - d.orthogonal() * 7.0, ACCENT, 3.0)
-		# skull pips: one per level, the enemy's sharpness
-		for i in lv + 1:
-			var px := c.x + (i - lv * 0.5) * 26.0
-			draw_circle(Vector2(px, s.y * 0.95), 8.0, LIME if lv == 0 else (Color("ffd23a") if lv == 1 else Color("ff4a6a")))

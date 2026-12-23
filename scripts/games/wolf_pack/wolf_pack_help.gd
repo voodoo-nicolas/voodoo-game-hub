@@ -5,7 +5,8 @@ extends RefCounted
 
 const ID := "wolf_pack"
 const TITLE := "Stonewater"
-const GOAL := "Grow from a pup to the alpha: follow orders, scout, hunt with the pack, then beat the alpha and lead."
+# Until 2026-12-22: "Grow from a pup to the alpha: follow orders, scout, hunt with the pack, then beat the alpha and lead." (the campaign; the open world is the game now)
+const GOAL := "Live a wolf's life: grow from a pup into the leader of your own pack, raise pups and hold your land."
 const HOW := [
 	"Campaign: twenty-five missions in six acts. You start as a pup who follows Sable, the alpha, and learns to run and bite. Then you are a scout who finds prey and reports back, then a pack hunter who flanks and cuts the prey off on Sable's orders. After several missions of each, you face Sable at Howl Point. Beat her and you are the alpha: you lead the pack and direct the hunt. In the last act you are the elder, many winters on.",
 	"Quick Mission: pick a map type and a role (Leader, Chaser, Striker or Scout) and the game builds a short mission on a new map. Only the Leader gives orders; for the other roles, Sable leads the pack and you play your part.",
@@ -57,15 +58,23 @@ const TIPS := [
 	"A bed for the home den: Bite by dry grass, moss, pine boughs, the fur a kill leaves or soft down from high places, and carry each bundle inside. Grass bed, then Moss bed, then Fur bed. The home den also has meat and a pool.",
 	"Full and standing at a kill? Bite to bury meat for later. Dig it up when hungry: it keeps three days.",
 	"Ravens circle over carcasses: follow them to meat. Howl at night and a rival pack may answer, telling you where it lives.",
+	# The life layer (2026-12-22).
+	"Herds live by their numbers: a herd hunted hard has few young, and one hunted out leaves its ground empty for days. Take the weak ones and move between herds. At dawn and before dusk herds walk to water; in a storm they shelter in the trees.",
+	"After a kill you carry meat home: walk into the den and it goes into the den's store. From Hunter up, the meat in the den is that store. The map's pack page (M, then The pack) shows it.",
+	"Lone wolves follow the herds. Do not run at one: stay calm near it, howl, and let it feed at your kill. When it trusts you it joins the pack.",
+	"When the den is ready a litter is born. Pups eat from the den's store every dawn, grow up in days and then hunt with you. Hungry pups do not grow.",
+	"Border marks fade in a few days: walk your posts again to renew them. Drive a rival pack off a land whose marks are fresh and it stays away; let the marks go stale and it comes back, and a bold pack raids the den at night.",
 ]
 const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played",
 	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found",
-	"Missions done", "Skyfang climbed", "Nights slept", "Best sleep", "Best bed", "Rival howls heard", "Meat buried"]
+	"Missions done", "Skyfang climbed", "Nights slept", "Best sleep", "Best bed", "Rival howls heard", "Meat buried",
+	"Pups raised", "Wolves joined", "Lands held", "Raids beaten"]   # the life layer (2026-12-22): no badges yet (the 1000 points are all given)
 # "Quick missions won" joined this list 2026-12-16: Quick Mission has no Landing line, so its 220 tier points were
 # out of reach; they went to the collectables and dangers below (owner: "adjust them so they add up to 1000").
 const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Quick missions won",
 	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found",
-	"Missions won", "Missions done", "Skyfang climbed", "Nights slept", "Best sleep", "Best bed", "Rival howls heard", "Meat buried"]
+	"Missions won", "Missions done", "Skyfang climbed", "Nights slept", "Best sleep", "Best bed", "Rival howls heard", "Meat buried",
+	"Pups raised", "Wolves joined", "Lands held", "Raids beaten"]   # the life layer (2026-12-22): no badges yet (the 1000 points are all given)
 # "Missions won" joined NO_TIER_BADGES 2026-12-16 (third round, owner: "adjust the achievement point distribution"): its
 # generic tiers paid 220, 180 of them at 50 and 100 wins of a 25-mission campaign (replays only). Three mission badges
 # (70) and seven place badges (150) took those points; the total stays exactly 1000.

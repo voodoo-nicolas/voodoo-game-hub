@@ -7,8 +7,6 @@ const IntroFilm = preload("res://scripts/games/city_defense/intro_film.gd")
 
 const CdEngine = preload("res://scripts/games/city_defense/city_defense_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
-const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
-const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 ## Landing menu style: S4 Monument (docs/MENU_STYLES.md).
@@ -23,6 +21,7 @@ const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STA
 ## RELOADED mode (owner 2026-12-03): four missions with coins, building and
 ## upgrades, farm fields to a neon city (city_defense_reloaded*.gd).
 const Reloaded = preload("res://scripts/games/city_defense/city_defense_reloaded.gd")
+const Result = preload("res://scripts/games/city_defense/city_defense_result.gd")
 const RlEngine = preload("res://scripts/games/city_defense/city_defense_reloaded_engine.gd")
 
 const ENEMY := Color("ff2bd6")
@@ -48,7 +47,8 @@ var hud_label: Label
 var end_dialog: Control
 
 func _ready() -> void:
-	IntroFilm.maybe_play(self, "city_defense", "res://games/city_defense/intro.ogv")   # owner 2026-12-10: opened from the hub only
+	if not "--script" in OS.get_cmdline_args():   # not under a tool run (hub.py boxes would count the film)
+		IntroFilm.maybe_play(self, "city_defense", "res://games/city_defense/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/city_defense/city_defense_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = CdEngine.new()
@@ -89,6 +89,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	Result.bare_pause(pause_btn)   # §19f
 	bar.add_child(pause_btn)
 	hud_label = Label.new()
 	hud_label.custom_minimum_size = Vector2(150, 64)
@@ -121,11 +122,7 @@ func _build_ui() -> void:
 	field.resized.connect(_on_field_resized)
 	fm.add_child(field)
 
-	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _new_game},
-		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
-	], true)
-	add_child(end_dialog)
+	# The result card is built by _game_over() (was: UI.build_dialog in the middle of the screen).
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -136,6 +133,8 @@ func _build_ui() -> void:
 		# Menu style (docs/MENU_STYLES.md): S4 Monument; colours complementary blue/orange.
 		"landing": "monument",
 		"landing_style": MenuStyles,
+		"records": true,   # one 🏆 Records screen: Leaderboard, Achievements, Stats
+		"pause": "carousel", "pause_plain": true,   # STANDARDS §19f: the pause menu as bare words
 		"title_font": "res://games/city_defense/title.ttf",
 		"title_colors": [Color("3e8cff"), Color("ff8a2e")],
 		"landing_colors": [Color("04081a"), Color("101a3a")],
@@ -148,7 +147,7 @@ func _build_ui() -> void:
 		"logo": _draw_home_logo,
 		# Owner 2026-12-04: RELOADED is the default -- first and biggest; Classic under it.
 		# "modes": [{"text": "▶  " + tr("Play"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
-		"play": [{"text": "🔥  RELOADED", "sub": "6 missions: build, upgrade, beat the boss", "action": _open_missions,
+		"play": [{"text": "🔥  RELOADED", "sub": "Build, upgrade, beat the boss", "action": _open_missions,
 			"card": true},
 			# {"text": "▶  " + tr("Classic"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
 			# {"text": "▶  " + tr("Classic mode"), "sub": "6 cities · 3 bases · endless waves", "action": _new_classic}],
@@ -165,11 +164,11 @@ func _build_ui() -> void:
 	rl.info = info
 	rl.on_pause = home.pause
 	rl.on_home = _go_home
+	rl.on_save = _save_game
+	rl.on_done = _drop_save.bind("rl")
 	if info:
 		add_child(info)
-	var drawer := SettingsDrawer.new()
-	drawer.set("default_frac", 0.05)  # right of the score, above the field
-	add_child(drawer)
+	# The floating ⚙ drawer is retired (STANDARDS §6.6): its items are in the pause menu and Options.
 
 func _on_field_resized() -> void:
 	if field.size.x > 0.0:
@@ -189,12 +188,12 @@ func _new_game() -> void:
 	if reloaded:
 		rl.start(rl.engine.mission)
 		return
-	SaveUtil.delete(SAVE_PATH)
+	_drop_save("classic")
 	engine.reset(field.size if field.size.x > 0 else Vector2(704, 1000))
 	started = true
 	break_left = -1.5  # show "Wave 1" for a moment
 	banner = tr("Wave %d") % engine.wave
-	end_dialog.visible = false
+	_close_end()
 	_update_hud()
 
 func _update_hud() -> void:
@@ -252,7 +251,7 @@ func _process(delta: float) -> void:
 
 func _game_over() -> void:
 	started = false
-	SaveUtil.delete(SAVE_PATH)
+	_drop_save("classic")
 	var msg := tr("The last city has fallen.") + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Wave %d") % engine.wave
 	if info:
 		info.add("Games played")
@@ -260,8 +259,21 @@ func _game_over() -> void:
 		if info.high("Best score", engine.score):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
-	end_dialog.get_meta("message_label").text = msg
-	end_dialog.visible = true
+	_show_end(msg)
+
+func _show_end(msg: String) -> void:
+	_close_end()
+	end_dialog = Result.new(tr("Game Over"), msg, [
+		{"text": tr("Play Again"), "action": _new_game},
+		{"text": "🏠 " + tr("Home"), "action": _go_home},
+	])
+	add_child(end_dialog)
+	move_child(end_dialog, home.get_index())   # under the kit's screens
+
+func _close_end() -> void:
+	if end_dialog != null and is_instance_valid(end_dialog):
+		end_dialog.queue_free()
+	end_dialog = null
 
 # ---------- drawing ----------
 
@@ -339,24 +351,72 @@ func _on_pause() -> void:
 func _go_home() -> void:
 	home.go_home()
 
+## One save file for both modes: Classic's keys at the top (as always), a RELOADED mission
+## under "rl", and "last" = the one Resume opens ("rl" / "classic").
+func _read_save() -> Dictionary:
+	var d = SaveUtil.read(SAVE_PATH)
+	return d if d is Dictionary else {}
+
+## Drops one mode's part of the save; the file goes when nothing is left.
+func _drop_save(which: String) -> void:
+	var d := _read_save()
+	if which == "rl":
+		d.erase("rl")
+		d["last"] = "classic"
+		if d.has("cities"):
+			SaveUtil.write(SAVE_PATH, d)
+			return
+	elif d.has("rl"):
+		SaveUtil.write(SAVE_PATH, {"rl": d.rl, "last": "rl"})
+		return
+	SaveUtil.delete(SAVE_PATH)
+
+func _rl_saved(d: Dictionary) -> bool:
+	return d.get("rl") is Dictionary and (str(d.get("last", "")) == "rl" or not d.has("cities"))
+
 ## The cities, bases and score; a wave in progress starts over on Resume.
+## RELOADED: the mission as it stood at its last build break.
 func _save_game() -> void:
+	if reloaded:
+		if rl.running and rl.engine.can_play():
+			var k := _read_save()
+			k["rl"] = rl.engine.snapshot()
+			k["last"] = "rl"
+			SaveUtil.write(SAVE_PATH, k)
+		return
 	if not started or engine.over:
 		return
 	var alive: Array = []
 	for c in engine.cities:
 		alive.append(1 if c.alive else 0)
-	SaveUtil.write(SAVE_PATH, {"score": engine.score, "wave": engine.wave if not engine.between else engine.wave + 1,
-		"cities": alive, "spare": engine.spare_cities, "next_city": engine.next_city})
+	var out := {"score": engine.score, "wave": engine.wave if not engine.between else engine.wave + 1,
+		"cities": alive, "spare": engine.spare_cities, "next_city": engine.next_city, "last": "classic"}
+	var old := _read_save()
+	if old.get("rl") is Dictionary:
+		out["rl"] = old.rl
+	SaveUtil.write(SAVE_PATH, out)
 
 func _resume_text() -> String:
-	var d = SaveUtil.read(SAVE_PATH)
-	return "" if d == null else tr("Score: %d") % int(d.get("score", 0)) + "   ·   " + tr("Wave %d") % int(d.get("wave", 1))
+	var d := _read_save()
+	if _rl_saved(d):
+		var m := clampi(int(d.rl.get("mission", 0)), 0, RlEngine.MISSIONS.size() - 1)
+		var n := int(d.rl.get("wave", 0)) + 1
+		var total: int = RlEngine.MISSIONS[m].waves
+		return tr("Mission %d") % (m + 1) + "   ·   " + (tr("Wave %d") % n if n <= total else tr("BOSS"))
+	return "" if d.is_empty() else tr("Score: %d") % int(d.get("score", 0)) + "   ·   " + tr("Wave %d") % int(d.get("wave", 1))
 
 func _load_saved_game() -> void:
-	var d = SaveUtil.read(SAVE_PATH)
+	var d := _read_save()
+	if _rl_saved(d):
+		reloaded = true
+		started = false
+		if rl.resume(d.rl):
+			return
+		_drop_save("rl")   # a save that no longer fits: on to Classic
+	reloaded = false
+	rl.stop()
 	_new_game()
-	if d == null:
+	if not d.has("cities"):
 		return
 	var alive: Array = d.get("cities", [])
 	for i in mini(alive.size(), engine.cities.size()):
@@ -395,26 +455,46 @@ func _help_city() -> bool:
 ## The mission list: missions open one by one as you clear them.
 func _open_missions() -> void:
 	var parts: Array = home.card("🔥 RELOADED")
+	for l in parts[0].find_children("*", "Label", true, false):
+		if l.text.ends_with("RELOADED") and size.x < 620.0:   # broke into RELOAD / ED at text size 1.4
+			l.text = "RELOADED"
+			l.add_theme_font_size_override("font_size", 27)
 	var body: Control = parts[1]
 	var p: Dictionary = Reloaded.progress()
 	var intro := HomeKit.label(tr("Shoot down planes (10 coins) and their bombs and missiles (1 coin). Spend coins on more cannons and upgrades, then destroy the boss."), 18, Color(1, 1, 1, 0.75), true)
 	body.add_child(intro)
+	var grid := GridContainer.new()
+	grid.columns = 2 if size.x > size.y else 1   # a wide window: two columns, no scrolling
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 40 if size.x >= 1100.0 else 16)
+	grid.add_theme_constant_override("v_separation", 14 if size.x >= 1100.0 or grid.columns == 1 else 4)
+	body.add_child(grid)
 	for i in RlEngine.MISSIONS.size():
 		var md: Dictionary = RlEngine.MISSIONS[i]
 		var b := Button.new()
-		var open: bool = i < int(p.unlocked)
-		var best: int = int(p.best[i])
+		var open: bool = i < int(p.unlocked) or _review
+		var best: int = int(p.best[i]) if not _review else 640 + i * 90
 		b.text = ("%d · " % (i + 1)) + tr(md.name) + ("" if open else "  🔒")
 		if open and best > 0:
 			b.text += "   ·   " + tr("Best: %d") % best
 		b.disabled = not open
-		b.custom_minimum_size = Vector2(0, 64)
-		b.add_theme_font_size_override("font_size", 24)
+		b.custom_minimum_size = Vector2(0, 58)
+		b.add_theme_font_size_override("font_size", 20 if grid.columns == 2 and size.x < 1100.0 else 25)   # text size 1.4 sideways
 		b.pressed.connect(_pick_mission.bind(i, parts[0]))
-		body.add_child(b)
-		body.add_child(HomeKit.label(tr(MISSION_SUBS[i]), 16, Color(1, 1, 1, 0.6), true))
+		Result.bare(b, MISSION_COLORS[i], HORIZONTAL_ALIGNMENT_LEFT)   # §19f: rows of text, no box each
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 0)
+		cell.add_child(b)
+		var how := MarginContainer.new()
+		how.add_theme_constant_override("margin_left", 14)
+		how.add_child(HomeKit.label(tr(MISSION_SUBS[i]), 17, Color(1, 1, 1, 0.68), true))
+		cell.add_child(how)
+		grid.add_child(cell)
 	home.show_card(parts[0])
 
+## Each mission's row in the colour of its own sky.
+const MISSION_COLORS := [Color("ffb04a"), Color("ff8f6a"), Color("ffd76a"), Color("5ce8ff"), Color("9ab8ff"), Color("ff6a6a")]
 const MISSION_SUBS := [
 	"Quiet farmland at dusk. One cannon, slow planes.",
 	"A small old town. Money for 2 cannons, faster attacks, a fire crew.",
@@ -431,7 +511,7 @@ func _pick_mission(i: int, c: Control) -> void:
 func _start_reloaded(i: int) -> void:
 	reloaded = true
 	started = false
-	end_dialog.visible = false
+	_close_end()
 	rl.start(i)
 
 func _exit_tree() -> void:
@@ -446,3 +526,51 @@ func _cloud_score(d: Dictionary) -> int:
 		for b in best:
 			total += int(b)
 	return int(d.get("unlocked", 1)) * 100000 + mini(total, 99999)
+
+
+# ---------- screens for `hub.py boxes` / tools/shot.gd (never called by the game) ----------
+
+var _review := false   # every mission open on the list, nothing saved
+
+func review_missions() -> void:
+	_review = true
+	_open_missions()
+
+func review_play() -> void:
+	home.play_now(_start_reloaded.bind(3))
+	rl.engine.coins = 900
+	for i in 4:
+		rl.engine.build(i, ["cannon", "auto", "flak", "sam"][i])
+	rl.engine.build(rl.engine.n_ground, "tower")
+
+## The wave under way, planes in the sky.
+func review_wave() -> void:
+	rl.panel.visible = false
+	rl.engine.go()
+
+func review_pad() -> void:
+	rl._open_panel(5)
+
+func review_roof() -> void:
+	rl._open_panel(rl.engine.n_ground + 1)
+
+func review_upgrade() -> void:
+	rl._open_panel(0)
+
+func review_win() -> void:
+	rl.panel.visible = false
+	rl.result_done = true
+	rl.engine.state = "won"
+	rl._win_card(3, 164, true)
+
+func review_lose() -> void:
+	rl.result_done = true
+	rl.engine.state = "lost"
+	rl._lose_card()
+
+func review_classic() -> void:
+	home.play_now(_new_classic)
+
+func review_over() -> void:
+	started = false
+	_show_end(tr("The last city has fallen.") + "\n" + tr("Score: %d") % 4275 + "   ·   " + tr("Wave %d") % 6)

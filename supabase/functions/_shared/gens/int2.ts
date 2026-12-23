@@ -5,11 +5,13 @@
 // Stories: tom (where will she look?, generated and simulated); feel, change, sarcasm, fauxpas,
 // help (hand-written banks, gens/int2_data.ts). Body: posture (a drawn figure).
 // Face params are the prototype's action units (gens/int.ts); gaze adds gx / gy (pupils).
-import { type Ctx, defGen, type GenDef, type Lang, mkItem, say } from "./registry.ts";
+import { type Ctx, defGen, type GenDef, type Lang, mkItem, pickSeen, say } from "./registry.ts";
 import type { Rng } from "../rng.ts";
 import { EMO, EMO_KEYS } from "./data.ts";
 import { emoCue, emoName, emoOptions } from "./int.ts";
-import { tierOf } from "./lin2.ts";
+import { tierOf } from "./tier.ts";
+import { changeItem, FAUX_ROWS, fauxItem, FEEL_ROWS, feelItem, HELP_ROWS, helpItem, SARC_ROWS, sarcItem } from "./int_rules.ts";
+import type { Mc } from "./lin3.ts";
 import { CHANGE, FAUXPAS, FEEL, HELP, SARCASM, TOM_TXT } from "./int2_data.ts";
 
 /** Hairstyles 3..11 (client voodoo_iq_art.gd NEW_HAIR; the Face Lab's bun is left out). */
@@ -33,10 +35,7 @@ const capW = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function pickFrom<T>(g: GenDef, bank: { en: T[][]; es: T[][] }, d: number, r: Rng, ctx: Ctx): T {
   const t = tierOf(d), list = bank[ctx.lang][t];
-  const fresh = list.map((_, i) => i).filter((i) => !ctx.used.has(`${g.id}${t}:${i}`));
-  const i = r.pick(fresh.length ? fresh : list.map((_, i) => i));
-  ctx.used.add(`${g.id}${t}:${i}`);
-  return list[i];
+  return list[pickSeen(r, ctx, list.map((_, i) => `${g.id}${t}:${i}`))];
 }
 
 /* ---------------- flash: an expression shows for flashMs, then the face goes neutral ----------------
@@ -359,13 +358,22 @@ function bankItem(g: GenDef, bank: any, d: number, r: Rng, ctx: Ctx) {
   const options = r.shuffle([ans, ...wrong]);
   return mkItem(g, d, { display: { story, q, options }, key: idx(options.indexOf(ans)), meta: { ans }, why });
 }
-defGen({ id: "feel", sec: "INT", a: 1.2, k: 4, minMs: 2000, maxMs: 60000, make(d, r, ctx) { return bankItem(this, FEEL, d, r, ctx); } });
-defGen({ id: "change", sec: "INT", a: 1.1, k: 4, minMs: 1500, maxMs: 60000, make(d, r, ctx) { return bankItem(this, CHANGE, d, r, ctx); } });
-defGen({ id: "help", sec: "INT", a: 1.1, k: 4, minMs: 2000, maxMs: 60000, make(d, r, ctx) { return bankItem(this, HELP, d, r, ctx); } });
+/** A rule-built item (int_rules.ts) most of the time, else a hand-written one: `rows` = how many
+ *  situations there are; the one not seen for longest comes first. */
+function ruled(g: GenDef, d: number, r: Rng, ctx: Ctx, rows: number, make: (r: Rng, l: Lang, i: number) => Mc) {
+  if (!r.chance(.7)) return null;
+  const m = make(r, ctx.lang, pickSeen(r, ctx, Array.from({ length: rows }, (_, i) => `${g.id}+${i}`))), options = r.shuffle([m.ans, ...m.wrong]);
+  return mkItem(g, d, { display: { ...m.display, options }, key: idx(options.indexOf(m.ans)), meta: { ans: m.ans, ruled: true, ...m.meta }, why: m.why });
+}
+defGen({ id: "feel", sec: "INT", a: 1.2, k: 4, minMs: 2000, maxMs: 60000, make(d, r, ctx) { return ruled(this, d, r, ctx, FEEL_ROWS[ctx.lang].length, feelItem) ?? bankItem(this, FEEL, d, r, ctx); } });
+defGen({ id: "change", sec: "INT", a: 1.1, k: 4, minMs: 1500, maxMs: 60000, make(d, r, ctx) { return ruled(this, d, r, ctx, FEEL_ROWS[ctx.lang].length, changeItem) ?? bankItem(this, CHANGE, d, r, ctx); } });
+defGen({ id: "help", sec: "INT", a: 1.1, k: 4, minMs: 2000, maxMs: 60000, make(d, r, ctx) { return ruled(this, d, r, ctx, HELP_ROWS[ctx.lang].length, helpItem) ?? bankItem(this, HELP, d, r, ctx); } });
 /** sarcasm: [situation, what is said, what they mean, wrong x3] */
 defGen({
   id: "sarcasm", sec: "INT", a: 1.2, k: 4, minMs: 2000, maxMs: 60000,
   make(d, r, ctx) {
+    const own = ruled(this, d, r, ctx, SARC_ROWS[ctx.lang].length, sarcItem);
+    if (own) return own;
     const [story, quote, ans, wrong] = pickFrom(this, SARCASM, d, r, ctx);
     const options = r.shuffle([ans, ...wrong]);
     const why = say(ctx.lang, `“${quote}” can't be meant literally in that situation: it's sarcasm, where what is said isn't what is meant. ${capW(ans)}.`, `“${quote}” no puede decirse en serio en esa situación: es sarcasmo, lo que se dice no es lo que se quiere decir. ${capW(ans)}.`);
@@ -378,7 +386,10 @@ const FP_TXT: Record<Lang, { yes: string; none: string }> = { en: { yes: "Yes, {
 defGen({
   id: "fauxpas", sec: "INT", a: 1.2, k: 3, minMs: 2500, maxMs: 60000,
   make(d, r, ctx) {
-    const [story, quote, a, b, who] = pickFrom(this, FAUXPAS, d, r, ctx);
+    let story: string, quote: string, a: string, b: string, who: 0 | 1 | 2;
+    const fresh = r.chance(.7);
+    if (fresh) ({ story, quote, a, b, who } = fauxItem(r, ctx.lang, pickSeen(r, ctx, FAUX_ROWS[ctx.lang].map((_, i) => "fp+" + i))));
+    else [story, quote, a, b, who] = pickFrom(this, FAUXPAS, d, r, ctx);
     const t = FP_TXT[ctx.lang];
     const options = [t.yes.replace("{p}", a), t.yes.replace("{p}", b), t.none];
     const why = who === 0
@@ -386,6 +397,6 @@ defGen({
       : who === 1
         ? say(ctx.lang, `${b} is the one who slipped: what ${b} said before was hurtful without ${b} realising it. ${a}'s answer only shows it.`, `${b} es quien metió la pata: lo que dijo antes era hiriente sin darse cuenta. La respuesta de ${a} solo lo deja ver.`)
         : say(ctx.lang, `Nobody slipped: what ${a} said is kind and fits what ${a} knows.`, `Nadie metió la pata: lo que dijo ${a} es amable y coincide con lo que sabe.`);
-    return mkItem(this, d, { display: { story, quote, options }, key: idx(who), meta: { who }, why });
+    return mkItem(this, d, { display: { story, quote, options }, key: idx(who), meta: { who, ruled: fresh }, why });
   },
 });

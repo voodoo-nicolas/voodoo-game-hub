@@ -554,3 +554,120 @@ Deno.test("client-report: stores a stall report, rejects bad tags, caps one play
   assertEquals(db.tables.client_reports.length, 30, "past 30 an hour they are dropped");
   assertEquals(await call(clientReport, db, ME, { game: "voodoo_iq", kind: "stall" }), { ok: true, dropped: true });
 });
+
+Deno.test("skipped sections: never asked, not scored, answers already given left out", async () => {
+  const db = new FakeDb();
+  await newPlayer(db);
+  const st = await call(sessionStart, db, ME, { mode: "iq", scope: "ALL", dur: 15, ranked: true, gv: 10, skip: ["MUS", "BOGUS"] });
+  assertEquals(st.skip, ["MUS"]);
+  let item = st.first_item;
+  const seen: string[] = [];
+  let skippedAt = -1, kinAnswered = 0;
+  for (let i = 0; i < 40; i++) {
+    seen.push(item.sec);
+    const row = pending(db, st.session_id, 9000);
+    if (item.sec === "KIN" && kinAnswered >= 1 && skippedAt < 0) {
+      const r = await call(itemAnswer, db, ME, { session_id: st.session_id, seq: item.seq, skip_sec: "KIN" });
+      assertEquals(r.skip.sort(), ["KIN", "MUS"]);
+      // a resend of the same skip gets the same question back
+      const again = await call(itemAnswer, db, ME, { session_id: st.session_id, seq: item.seq, skip_sec: "KIN" });
+      assertEquals(again.next_item, r.next_item);
+      skippedAt = i;
+      item = r.next_item;
+      continue;
+    }
+    if (item.sec === "KIN") kinAnswered++;
+    item = (await call(itemAnswer, db, ME, { session_id: st.session_id, seq: item.seq, value: rightValue(row.answer_key.key), client_ms: 9000 })).next_item;
+  }
+  assert(skippedAt > 0);
+  assert(!seen.includes("MUS") && !seen.slice(skippedAt + 1).includes("KIN"));
+  const { result } = await call(sessionFinish, db, ME, { session_id: st.session_id, reason: "time" });
+  assertEquals(result.skip.slice().sort(), ["KIN", "MUS"]);
+  assertEquals(Object.keys(result.secs).sort(), ["EXI", "INT", "LIN", "LOG", "NAT", "SPA"]);
+  assert(result.composite);
+  assertEquals(db.tables.section_scores.map((r) => r.sec).sort(), ["EXI", "INT", "LIN", "LOG", "NAT", "SPA"]);
+});
+
+Deno.test("skipped sections: at least two stay, one-section tests can't skip theirs", async () => {
+  const db = new FakeDb();
+  await newPlayer(db);
+  const all = await call(sessionStart, db, ME, { mode: "iq", scope: "ALL", dur: 5, ranked: false, gv: 10, skip: ["LOG", "SPA", "LIN", "MUS", "NAT", "KIN", "INT"] });
+  assert(!("skip" in all));
+  const one = await call(sessionStart, db, ME, { mode: "iq", scope: "MUS", dur: 5, ranked: false, gv: 10, skip: ["MUS"] });
+  assertEquals(one.first_item.sec, "MUS");
+  assertEquals((await code(call(itemAnswer, db, ME, { session_id: one.session_id, seq: 0, skip_sec: "MUS" })))?.code, "cant_skip");
+});
+
+Deno.test("old packs: a Music / Body question sent unanswered before its time is up = section skipped", async () => {
+  for (const dur of [0, 15]) {
+    const db = new FakeDb();
+    await newPlayer(db);
+    const st = await call(sessionStart, db, ME, { mode: "iq", scope: "ALL", dur, ranked: true, gv: 9 });
+    let item = st.first_item;
+    const gone: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      assert(!gone.includes(item.sec));
+      const row = pending(db, st.session_id, 9000);
+      const skip = item.sec === "MUS" || item.sec === "KIN";
+      if (skip) gone.push(item.sec);
+      item = (await call(itemAnswer, db, ME, { session_id: st.session_id, seq: item.seq, value: skip ? null : rightValue(row.answer_key.key), client_ms: skip ? 0 : 9000 })).next_item;
+    }
+    assertEquals(gone.sort(), ["KIN", "MUS"]);
+    await call(sessionFinish, db, ME, { session_id: st.session_id, reason: "time" });
+    assertEquals(db.tables.section_scores.map((r) => r.sec).sort(), ["EXI", "INT", "LIN", "LOG", "NAT", "SPA"]);
+  }
+});
+
+Deno.test("a question whose time really ran out, or one of another section, still counts as wrong", async () => {
+  const db = new FakeDb();
+  await newPlayer(db);
+  const st = await call(sessionStart, db, ME, { mode: "iq", scope: "ALL", dur: 15, ranked: true, gv: 9 });
+  let item = st.first_item;
+  const secs = new Set<string>();
+  for (let i = 0; i < 16; i++) {
+    secs.add(item.sec);
+    const row = pending(db, st.session_id, 200_000);
+    const own = item.sec === "MUS" || item.sec === "KIN";
+    item = (await call(itemAnswer, db, ME, { session_id: st.session_id, seq: item.seq, value: null, client_ms: own ? row.answer_key.maxMs + 5 : 0 })).next_item;
+  }
+  assert(secs.has("MUS") && secs.has("KIN"));
+  const { result } = await call(sessionFinish, db, ME, { session_id: st.session_id, reason: "time" });
+  assertEquals([result.n, result.secs.MUS.acc, result.secs.KIN.acc], [16, 0, 0]);
+});
+
+Deno.test("a one-section test left midway is skipped, not scored; old packs keep the old rule", async () => {
+  for (const [body, rows] of [[{ skip: [] }, 0], [{}, 1]] as const) {
+    const db = new FakeDb();
+    await newPlayer(db);
+    const st = await call(sessionStart, db, ME, { mode: "iq", scope: "LOG", dur: 5, ranked: true, gv: 10, ...body });
+    pending(db, st.session_id, 9000);
+    await call(itemAnswer, db, ME, { session_id: st.session_id, seq: 0, value: "nope", client_ms: 9000 });
+    const { result } = await call(sessionFinish, db, ME, { session_id: st.session_id, reason: "quit" });
+    assertEquals(!!result.dropped, rows === 0);
+    assertEquals((db.tables.section_scores ?? []).length, rows);
+  }
+});
+
+Deno.test("Speed Round without two sections: same batch on both sides, no penalty for them", async () => {
+  const db = new FakeDb();
+  await newPlayer(db);
+  const st = await call(sessionStart, db, ME, { mode: "blitz", scope: "ALL", dur: 60, ranked: true, gv: 10, skip: ["MUS", "KIN"] });
+  assert(st.items.length >= 60 && !st.items.some((i: any) => ["MUS", "KIN"].includes(i.sec)));
+  const row = db.tables.sessions.find((s) => s.id === st.session_id)!;
+  row.started_at = new Date(Date.now() - 60_000).toISOString();
+  const batch = blitzBatch(Number(row.seed), "ALL", "es", blitzBatchSize(60), ["MUS", "KIN"]);
+  const { result } = await call(blitzSubmit, db, ME, { session_id: st.session_id, reason: "time", answers: batch.slice(0, 5).map((it, i) => ({ seq: i, value: rightValue(it.key), ms: 9000 })) });
+  assertEquals([result.correct, result.skipped, result.skip], [5, 0, ["MUS", "KIN"]]);
+});
+
+Deno.test("Speed Round: no sound on the way = those answers don't count and cost nothing", async () => {
+  const db = new FakeDb();
+  await newPlayer(db);
+  const st = await call(sessionStart, db, ME, { mode: "blitz", scope: "ALL", dur: 60, ranked: true, gv: 10, skip: [] });
+  const row = db.tables.sessions.find((x) => x.id === st.session_id)!;
+  row.started_at = new Date(Date.now() - 60_000).toISOString();
+  const batch = blitzBatch(Number(row.seed), "ALL", "es", blitzBatchSize(60)).slice(0, 16);
+  const answers = batch.map((it, i) => it.sec === "MUS" || it.sec === "LOG" ? { seq: i, skip: true, ms: 0 } : { seq: i, value: rightValue(it.key), ms: 3000 });
+  const { result } = await call(blitzSubmit, db, ME, { session_id: st.session_id, reason: "time", answers, skip: ["MUS", "LOG"] });
+  assertEquals([result.skip, result.skipped, result.correct, result.flagged], [["MUS"], 2, 12, false]);
+});

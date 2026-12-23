@@ -7,6 +7,9 @@ extends Node3D
 ## the faces are flat (no per-face shading), arrowheads stay inside their cell, ghost arrows
 ## (see-through violet) and locked arrows (gold, with a count), and an arrow that bumps stays red
 ## until the next move.
+## 2026-12-22 (owner, again on level 32: "the arrow points are too long, some of them hang off the
+## side of the cube"): heads shorter still (0.40 of a cell long, was 0.56); linked arrows (teal, a
+## matching badge on the tail) and ram arrows (thick pink, a wide head); a linked pair turns red together.
 
 const E = preload("res://scripts/games/arrow_cube/arrow_cube_engine.gd")
 
@@ -56,13 +59,17 @@ const PAL := {
 		 "shape": Color("fbfcfe"), "line": Color("1d2433"), "two_a": Color("2fb95a"),
 		"two_b": Color("f0b51e"), "fork": Color("ef7d22"), "stop": Color("e03131"), "wrap": Color("4dabf7"),
 		"edge": Color("8fa1ba"), "safe": Color("16c060"), "bad": Color("e03131"), "pick": Color("7048e8"),  # edge was c5cfdc: darker now the faces are flat
-		"ghost": Color("8c5cf0"), "lock": Color("8d5a00")},  # lock: bronze, apart from the two-way yellow
+		"ghost": Color("8c5cf0"), "lock": Color("8d5a00"),  # lock: bronze, apart from the two-way yellow
+		"pair": Color("0a9e8a"), "ram": Color("d6336c")},
 	"voodoo": {"bg": Color("0a0d26"), "shape": Color("1b2156"), "line": Color("e9f1ff"), "two_a": Color("8cff5a"),
 		"two_b": Color("ffd23f"), "fork": Color("ff5fa2"), "stop": Color("ff4f4f"), "wrap": Color("27e0d0"),
 		"edge": Color("3b4590"), "safe": Color("5affc8"), "bad": Color("ff4f4f"), "pick": Color("b36bff"),
-		"ghost": Color("d6b8ff"), "lock": Color("ff9d00")},
+		"ghost": Color("d6b8ff"), "lock": Color("ff9d00"), "pair": Color("27e0d0"), "ram": Color("ff3df2")},
 }
 const NEON := [Color("27e0d0"), Color("ff5fa2"), Color("ffd23f"), Color("8cff5a"), Color("b36bff"), Color("38b6ff"), Color("ff8a3d")]
+## 2026-12-22: plain arrows in the Skull look keep to white and sky blue. Every other neon colour above
+## now means a kind (teal = linked, pink = fork, yellow / green = two-way, orange = locked).
+const NEON_PLAIN := [Color("e9f1ff"), Color("38b6ff")]
 
 func col(k: String) -> Color:
 	return PAL[skin][k]
@@ -208,17 +215,18 @@ func _update_locks() -> void:
 			lb = Label3D.new()
 			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			lb.font_size = 72
-			lb.outline_size = 18
+			lb.outline_size = 14  # (was 18)
 			lb.shaded = false
 			lb.double_sided = true
 			add_child(lb)
 			lock_labels[id] = lb
 		var tail := int(a.cells[0])
 		lb.text = str(int(a.wait))
-		lb.pixel_size = 1.0 / engine.n / 72.0
+		# lb.pixel_size = 1.0 / engine.n / 72.0
+		lb.pixel_size = 0.62 * _head_s() / 72.0  # 2026-12-22: the counts were a whole cell tall and hid the arrows next to them
 		lb.modulate = Color.WHITE
 		lb.outline_modulate = col("lock").darkened(0.2)
-		lb.position = engine.cell_center(tail, 0.35 / engine.n)
+		lb.position = engine.cell_center(tail, 0.2 * _head_s())  # (was 0.35 / n: it floated off the face)
 		lb.visible = not _sliding(int(a.id))
 
 func _add_arrow_node(a: Dictionary) -> void:
@@ -350,7 +358,9 @@ func _arrow_mesh(a: Dictionary, over = null) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cl: Array = a.cells
-	var w := _line_w()
+	var w := _line_w() * _kind_w(str(a.kind))
+	if blocked.has(int(a.id)):
+		w = maxf(w, _line_w() * 1.7)  # 2026-12-22: the red arrow is drawn heavier too, so it can't be missed
 	var base: Color = _arrow_color(a)
 	if highlight.has(int(a.id)):
 		base = highlight[int(a.id)]
@@ -376,14 +386,43 @@ func _arrow_mesh(a: Dictionary, over = null) -> ArrayMesh:
 		if prev >= 0:
 			_segment(st, prev, k, w, c)
 		if i == 0 and int(a.get("wait", 0)) > 0:  # padlock plate under the count
-			_dot(st, engine.cell_center(k, LIFT * 0.8), Vector3(E.DIRS[E.key_normal(k)]), 0.36 / engine.n, c)
+			# _dot(st, engine.cell_center(k, LIFT * 0.8), Vector3(E.DIRS[E.key_normal(k)]), 0.36 / engine.n, c)
+			_dot(st, engine.cell_center(k, LIFT * 0.8), Vector3(E.DIRS[E.key_normal(k)]), 0.3 * _head_s(), c)
+		if i == 0 and a.kind == E.KIND_PAIR:  # the pair's badge: both linked arrows carry the same one
+			_badge(st, k, int(a.get("mark", 0)), c)
 	for hi in a.heads.size():
 		var h: Dictionary = a.heads[hi]
 		var c2 := base
 		if a.kind == E.KIND_TWO and plain:
 			c2 = col("two_a") if hi == 0 else col("two_b")
-		_head(st, int(h.at), int(h.dir), c2)
+		_head(st, int(h.at), int(h.dir), c2, a.kind == E.KIND_RAM)
 	return st.commit()
+
+## Ram arrows are drawn thick.
+func _kind_w(kind: String) -> float:
+	return 1.9 if kind == E.KIND_RAM else 1.0
+
+## Tail badge of a linked pair: 0 = ring, 1 = diamond, 2 = double ring.
+func _badge(st: SurfaceTool, k: int, mark: int, c: Color) -> void:
+	var s := _head_s()
+	var ctr: Vector3 = engine.cell_center(k, LIFT * 0.8)
+	var ax := E.axis(E.key_normal(k))
+	var u := Vector3.ZERO
+	var w := Vector3.ZERO
+	u[(ax + 1) % 3] = 1.0
+	w[(ax + 2) % 3] = 1.0
+	match mark % 3:
+		0:
+			_ring(st, ctr, u, w, s * 0.22, s * 0.32, c)
+		1:
+			var r := s * 0.34
+			for tri in [[ctr + u * r, ctr + w * r, ctr - u * r], [ctr + u * r, ctr - u * r, ctr - w * r]]:
+				for pt in tri:
+					st.set_color(c)
+					st.add_vertex(pt)
+		_:
+			_ring(st, ctr, u, w, s * 0.12, s * 0.19, c)
+			_ring(st, ctr, u, w, s * 0.27, s * 0.34, c)
 
 ## Line half-width / head size in world units: scale with the cell, but capped so big-cell
 ## levels (level 1) don't get chunky arrows.
@@ -415,10 +454,15 @@ func _arrow_color(a: Dictionary) -> Color:
 		var g := col("ghost")
 		g.a = 0.7  # see-through: it passes through other arrows
 		return g
+	if a.kind == E.KIND_PAIR:
+		return col("pair")
+	if a.kind == E.KIND_RAM:
+		return col("ram")
 	if int(a.get("wait", 0)) > 0:
 		return col("lock")
 	if skin == "voodoo":
-		return NEON[int(a.color) % NEON.size()]
+		# return NEON[int(a.color) % NEON.size()]
+		return NEON_PLAIN[int(a.color) % NEON_PLAIN.size()]
 	return col("line")
 
 func _segment(st: SurfaceTool, a: int, b: int, w: float, c: Color) -> void:
@@ -442,20 +486,27 @@ func _strip(st: SurfaceTool, p: Vector3, q: Vector3, nrm: Vector3, w: float, c: 
 func _joint(st: SurfaceTool, k: int, w: float, c: Color) -> void:
 	_dot(st, engine.cell_center(k, LIFT), Vector3(E.DIRS[E.key_normal(k)]), w, c)
 
-func _head(st: SurfaceTool, k: int, d: int, c: Color) -> void:
-	_head_at(st, engine.cell_center(k, LIFT * 1.5), Vector3(E.DIRS[d]), Vector3(E.DIRS[E.key_normal(k)]), c)
+func _head(st: SurfaceTool, k: int, d: int, c: Color, big: bool = false) -> void:
+	_head_at(st, engine.cell_center(k, LIFT * 1.5), Vector3(E.DIRS[d]), Vector3(E.DIRS[E.key_normal(k)]), c, 1.0, big)
 
-func _head_at(st: SurfaceTool, ctr: Vector3, f: Vector3, nrm: Vector3, c: Color, alpha: float = 1.0) -> void:
+func _head_at(st: SurfaceTool, ctr: Vector3, f: Vector3, nrm: Vector3, c: Color, alpha: float = 1.0, big: bool = false) -> void:
 	var s := _head_s()
 	var side := f.cross(nrm)
 	# Barbed arrowhead, narrow and long so the point reads as a direction (owner 2026-11-29).
 	# Owner 2026-12-12: the points were too long and hung off the shape's edge; the tip now stays
 	# inside its own cell (a cell is s wide, so the tip may reach at most s * 0.5 ahead).
 	# (was tip 0.66, wings -0.10 / 0.20, notch 0.06)
-	var tip := ctr + f * s * 0.42
-	var wing_l := ctr - f * s * 0.14 + side * s * 0.21
-	var wing_r := ctr - f * s * 0.14 - side * s * 0.21
-	var notch := ctr + f * s * 0.02
+	# Owner 2026-12-22, same complaint again: shorter still, a compact head well inside the cell.
+	# (was tip 0.42, wings -0.14 / 0.21, notch 0.02)
+	var tip := ctr + f * s * 0.30
+	var wing_l := ctr - f * s * 0.10 + side * s * 0.22
+	var wing_r := ctr - f * s * 0.10 - side * s * 0.22
+	var notch := ctr - f * s * 0.01
+	if big:  # ram: a wide, heavy head
+		tip = ctr + f * s * 0.34
+		wing_l = ctr - f * s * 0.14 + side * s * 0.32
+		wing_r = ctr - f * s * 0.14 - side * s * 0.32
+		notch = ctr - f * s * 0.04
 	c.a *= alpha
 	for p in [tip, wing_l, notch, tip, notch, wing_r]:
 		st.set_color(c)
@@ -469,10 +520,13 @@ func set_highlight(ids: Array, c: Color) -> void:
 		refresh_arrow(int(id))
 
 ## The arrow that just bumped turns red and stays red until the board changes.
-func mark_blocked(id: int) -> void:
+## 2026-12-22: takes one id or a list (a linked pair turns red together).
+func mark_blocked(id) -> void:
 	clear_blocked()
-	blocked[id] = true
-	refresh_arrow(id)
+	var ids: Array = id if id is Array else [id]
+	for i in ids:
+		blocked[int(i)] = true
+		refresh_arrow(int(i))
 
 func clear_blocked() -> void:
 	var ids := blocked.keys()
@@ -548,7 +602,8 @@ func slither(a: Dictionary, hi: int, path: Array, dir: int, exits: bool) -> void
 		add_child(node)
 	node.position = Vector3.ZERO
 	slides.append({"node": node, "id": id, "pts": pts, "nrm": nrm, "cum": cum, "len": blen, "t": 0.0,
-		"end": maxf(end, 0.001), "exits": exits, "kind": a.kind, "hi": hi, "base": base, "speed": SLIDE_SPEED / engine.n})
+		"end": maxf(end, 0.001), "exits": exits, "kind": a.kind, "hi": hi, "base": base, "speed": SLIDE_SPEED / engine.n,
+		"w": _line_w() * _kind_w(str(a.kind))})
 
 func _sliding(id: int) -> bool:
 	for sl in slides:
@@ -599,7 +654,7 @@ func _slide_at(sl: Dictionary, d: float) -> Array:
 func _slide_mesh(sl: Dictionary, alpha: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var w := _line_w()
+	var w: float = sl.get("w", _line_w())
 	var d0: float = sl.t
 	var d1: float = float(sl.t) + float(sl.len)
 	var a0 := _slide_at(sl, d0)
@@ -623,7 +678,7 @@ func _slide_mesh(sl: Dictionary, alpha: float) -> ArrayMesh:
 			_dot(st, q, chain[i][1], w, c)
 	var f: Vector3 = a1[2]
 	if f != Vector3.ZERO:
-		_head_at(st, a1[0] + Vector3(a1[1]) * LIFT * 0.5, f, a1[1], _slide_col(sl, span, span), alpha)
+		_head_at(st, a1[0] + Vector3(a1[1]) * LIFT * 0.5, f, a1[1], _slide_col(sl, span, span), alpha, sl.kind == E.KIND_RAM)
 	return st.commit()
 
 func _slide_col(sl: Dictionary, along: float, span: float) -> Color:

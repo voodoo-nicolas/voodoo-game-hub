@@ -3,12 +3,10 @@
  "string_line_breaks": [
   "ancient_assassins",
   "arrows",
-  "beached2",
   "block_escape",
   "color_sort",
   "rummy",
   "sudoku",
-  "voodoo_iq",
   "water_flow",
   "wilson",
   "wordle"
@@ -19,7 +17,6 @@
   "tower_drop"
  ],
  "description_word_counts": [
-  "city_defense",
   "crypt_crawler",
   "minesweeper",
   "mini_golf",

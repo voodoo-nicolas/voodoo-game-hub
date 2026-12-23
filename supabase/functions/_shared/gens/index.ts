@@ -17,6 +17,7 @@ import "./int2.ts";
 import "./exi.ts";
 import "./exi2.ts";
 import "./self2.ts";
+import "./new10.ts";
 
 export { checkAnswer, GENS, recallScore } from "./registry.ts";
 export type { Ctx, GenDef, Item, Key, Lang } from "./registry.ts";

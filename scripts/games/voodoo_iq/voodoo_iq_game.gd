@@ -77,6 +77,7 @@ var blitz_index := 0
 var blitz_answers: Array = []
 var pending_answer: Dictionary = {}
 var clock_label: Label
+var item_time_label: Label  # under the bar: this question's own time limit, or that it has none
 var item_bar: ProgressBar
 var count_label: Label
 var qarea: VBoxContainer
@@ -87,10 +88,20 @@ var last_result: Dictionary = {}
 var fresh_result := true
 ## The player can't play sound right now: musical questions are passed over
 ## (sent as unanswered, like a timeout) for the rest of this test.
-var skip_music := false
-var skip_kin := false   # body / motor trials skipped for this test (device check, owner 2026-11-30)
+# Since 2026-12-22 (owner) a section the player can't do now is left out whole: the server never
+# draws it and it doesn't count. `skip_secs` = left out of the running test; `cant` = what the
+# player set on the options screen this visit ({"MUS": true = leave out}), over the device check.
+# (skip_music and skip_kin became entries of skip_secs: body / motor trials are skipped for this
+# test after a device check, owner 2026-11-30.)
+var skip_secs: Array = []
+var cant := {}
+## Outside the questions, controls are bare text and only the main action (GOOD: Start, Continue)
+## keeps a box (STANDARDS §19f); the questions keep theirs (owner, 2026-12-22: "the questions IN
+## GAME require there to be boxes"). Each page and card sets this before it builds.
+var plain := true
 ## The text size changed while paused: the question is laid out again on Continue.
 var relayout_item := false
+const SoundLib = preload("res://scripts/games/voodoo_iq/sound_lib.gd")
 const SOUND_OPTIONS_PATH := "res://scripts/common/sound_options.gd"
 ## Worked examples for the question types players found unclear (Existential).
 ## The second EXI set (2026-10-25) brings its example lines in voodoo_iq_more.json (wx_<gid>).
@@ -163,12 +174,24 @@ func _build_ui() -> void:
 	toast_label.offset_left = -W / 2
 	toast_label.offset_right = W / 2
 	toast_label.visible = false
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var backing := StyleBoxFlat.new()  # so the message never mixes with the text under it
+	backing.bg_color = Color(BG, 0.94)
+	backing.set_content_margin_all(14)
+	toast_label.add_theme_stylebox_override("normal", backing)
 	add_child(toast_label)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(Help)
 		add_child(info)
+		_drop_info_tab.call_deferred()
 	# No floating SettingsDrawer (retired, STANDARDS §6): the test's own ⏸
 	# card has text size and sound, and Hub is only on the home page (N1).
+
+## GameInfo's floating "?" would sit over every screen: How to Play is on the pause card and in Records.
+func _drop_info_tab() -> void:
+	if "tab_button" in info and info.tab_button != null and is_instance_valid(info.tab_button):
+		info.tab_button.queue_free()
 
 # ================================================================== helpers
 
@@ -190,12 +213,76 @@ func _button(text: String, cb: Callable, accent: Color = ACCENT, min_size := Vec
 	b.add_theme_font_size_override("font_size", font)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Items.style_button(b, accent)
+	if plain and accent == GOOD:
+		b.add_theme_stylebox_override("normal", Items.box_style(Color(GOOD, 0.24), GOOD, 3, 18))
+	elif plain:
+		_bare(b, FG if accent == FG2 else accent)
 	b.pressed.connect(cb)
 	return b
 
+## Text only: it brightens under the pointer, and a line under it shows the keyboard / gamepad focus.
+func _bare(b: Button, col: Color) -> void:
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, _line_style(Color(col, 0.0)))
+	b.add_theme_stylebox_override("focus", _line_style(Color(col, 0.6)))
+	b.add_theme_color_override("font_color", col)
+	b.add_theme_color_override("font_hover_color", col.lightened(0.45))
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(col, 0.35))
+
+func _line_style(col: Color, width := 4) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = col
+	sb.border_width_bottom = width
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 6
+	return sb
+
+## One of several options: the picked one is lit and underlined, the others are dim.
+func _choice(text: String, cb: Callable, on: bool, col: Color = GOOD, min_size := Vector2(0, 60), font := 24) -> Button:
+	var b := _button(text, cb, FG2, min_size, _fit_font(font))
+	_bare(b, col if on else FG2)
+	if on:
+		b.add_theme_stylebox_override("normal", _line_style(col))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
+
+## Rows of words that can't wrap get smaller letters on a narrow canvas (Extra large text on a phone).
+func _fit_font(font: int) -> int:
+	return int(font * clampf(W / 580.0, 0.8, 1.0))
+
+## On / off: a switch drawn beside its text.
+func _switch(text: String, on: bool, cb: Callable, col: Color = GOOD) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var b := _button(text, cb, FG2, Vector2(0, 60), 23)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(b)
+	var knob := Art.canvas(func(ci, sz):
+		var y: float = sz.y / 2.0
+		ci.draw_line(Vector2(14, y), Vector2(sz.x - 14, y), Color(col, 0.75) if on else Color(FG2, 0.45), 8.0)
+		ci.draw_circle(Vector2(sz.x - 16.0 if on else 16.0, y), 14.0, col if on else FG2), Vector2(72, 60))
+	knob.mouse_filter = Control.MOUSE_FILTER_STOP
+	knob.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			cb.call())
+	row.add_child(knob)
+	return row
+
+## Drop-downs and text fields: a line under them instead of a frame.
+func _bare_field(c: Control) -> void:
+	for st in ["normal", "hover", "pressed", "focus", "disabled", "read_only"]:
+		c.add_theme_stylebox_override(st, _line_style(Color(ACCENT, 1.0 if st == "focus" else 0.55), 3))
+
 func _panel(border: Color = Color("#2A2A3E")) -> VBoxContainer:
 	var p := PanelContainer.new()
-	var sb := Items.box_style(PANEL, border, 2, 16)
+	var sb: StyleBox = Items.box_style(PANEL, border, 2, 16)
+	if plain:  # a thin line closes the group instead of a frame round it
+		sb = _line_style(Color(border, 0.45), 2)
 	sb.content_margin_left = 18
 	sb.content_margin_right = 18
 	sb.content_margin_top = 14
@@ -212,6 +299,7 @@ func _panel_of(box: VBoxContainer) -> Control:
 ## A fresh full-screen page; with scroll, its content scrolls (drag anywhere).
 func _new_page(scroll: bool) -> VBoxContainer:
 	_fit_width()
+	plain = screen_name != "runner"
 	if art_bg:
 		art_bg.visible = screen_name == "home"
 	for c in page.get_children():
@@ -264,6 +352,8 @@ func _on_screen_resized() -> void:
 			_show_boards()
 		"achievements":
 			_show_achievements()
+		"stats":
+			_show_stats()
 		"results":
 			_show_results(last_result)
 		"info":
@@ -294,8 +384,9 @@ func _sfx(sound: String) -> void:
 ## below it, so Start / Back never need a scroll to reach.
 func _overlay() -> VBoxContainer:
 	_fit_width()
+	plain = true
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.8)
+	dim.color = BG
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.add_to_group("modal_overlay")
@@ -317,7 +408,7 @@ func _overlay() -> VBoxContainer:
 	box.custom_minimum_size = Vector2(W - 40, 0)
 	center.add_child(_panel_of(box))
 	var bar := PanelContainer.new()
-	var sb := Items.box_style(BG, Color(ACCENT, 0.6), 2, 0)
+	var sb := _line_style(Color(ACCENT, 0.0), 0)
 	sb.content_margin_left = 20
 	sb.content_margin_right = 20
 	sb.content_margin_top = 10
@@ -352,102 +443,171 @@ func _icon(sec: String, size: float) -> Control:
 # ================================================================== HOME (brain menu + setup)
 
 func _show_home() -> void:
-	# Tapping an option rebuilds Home: keep the player where they were instead
-	# of jumping back to the top.
-	var keep_scroll := 0
-	if screen_name == "home":
-		var old_sc := _page_scroller()
-		if old_sc:
-			keep_scroll = old_sc.scroll_vertical
 	screen_name = "home"
 	running = false
-	skip_music = false
-	skip_kin = false
+	skip_secs = []
 	_close_overlays()
-	var box := _new_page(true)
-	_restore_scroll(keep_scroll)
+	var box := _new_page(false)
+	box.add_theme_constant_override("separation", 6)
+	var scope := str(setup.scope)
+	var col := Color.WHITE if scope == "ALL" else T.sec_color(scope)
+	var view_size := get_viewport_rect().size
+	var wide := view_size.x > view_size.y * 1.15
+
+	var bw: float = minf(view_size.x * 0.5, (view_size.y - 190.0) * 560.0 / 440.0) if wide else minf(W, (view_size.y - (680.0 if api.is_signed_in() else 800.0)) * 560.0 / 440.0)
+	bw = maxf(bw, 240.0)
+	if wide:  # the column beside the brain gets what is left
+		W = minf(W, view_size.x - offset_left + offset_right - bw - 90.0)
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	top.add_child(_button(tr("Hub"), UI.exit_to_hub.bind(self), FG2, Vector2(100, 60), 24))
-	var brand := VBoxContainer.new()
-	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	brand.add_child(_neon_title(T.app_name().to_upper(), 48))
-	brand.add_child(_label(T.t("tagline"), 22, FG2))
-	top.add_child(brand)
+	top.add_child(_button("← " + tr("Hub"), UI.exit_to_hub.bind(self), FG2, Vector2(130, 60), 24))
 	box.add_child(top)
+	# a wide window (PC): the brain on the left, everything else beside it
+	var parts: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
+	parts.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parts.add_theme_constant_override("separation", 40 if wide else 6)
+	box.add_child(parts)
+	var side: VBoxContainer = VBoxContainer.new() if wide else parts
+	if wide:
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.custom_minimum_size = Vector2(W, 0)
+		side.add_theme_constant_override("separation", 14)
+	var short := wide and view_size.y < 700.0  # a low window: the title goes beside ← Hub
+	var title := _neon_title(T.app_name().to_upper(), 58 if short else (84 if W > 560.0 else 66))
+	if short:
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(title)
+		var even := Control.new()
+		even.custom_minimum_size = Vector2(130, 0)
+		top.add_child(even)
+		side.add_theme_constant_override("separation", 4)
+	else:
+		side.add_child(title)
 
-	box.add_child(_label(T.t("hero"), 30, Color.WHITE, W))
-	box.add_child(_label(T.t("hero_sub"), 21, FG2, W))
-	if not api.is_signed_in():
-		var warn := _panel(WARN)
-		warn.add_child(_label(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."), 24, WARN, W - 40))
-		box.add_child(_panel_of(warn))
-
-	# brain map: tap a region to choose a section
-	var bp := _panel()
+	# the brain map: tap a region to choose a section
 	# baked: the map is ~200 polygons, sent to the GPU every frame as a live Canvas
-	var brain := Art.baked(func(ci, sz): Art.brain(ci, Rect2(Vector2.ZERO, sz), str(setup.scope)), Vector2(W - 40, (W - 40) * 440.0 / 560.0))
+	var brain := Art.baked(func(ci, sz): Art.brain(ci, Rect2(Vector2.ZERO, sz), scope), Vector2(bw, bw * 440.0 / 560.0))
 	brain.mouse_filter = Control.MOUSE_FILTER_STOP
 	brain.gui_input.connect(_on_brain_input.bind(brain))
-	bp.add_child(brain)
-	var legend := GridContainer.new()
-	legend.columns = 2
-	legend.add_theme_constant_override("h_separation", 8)
-	legend.add_theme_constant_override("v_separation", 8)
-	legend.add_child(_chip("ALL", "★  " + T.t("all_mixed")))
-	var secs := T.secs()
-	for i in secs.size():
-		legend.add_child(_chip(secs[i], "%d  %s" % [i + 1, T.t("sec_" + secs[i])]))
-	bp.add_child(legend)
-	var scope := str(setup.scope)
-	if scope == "ALL":
-		bp.add_child(_label(T.t("all_mixed"), 28, Color.WHITE, W - 40))
-		bp.add_child(_label(T.t("all_desc_iq") if setup.mode == "iq" else T.t("all_desc_blitz"), 22, FG2, W - 40))
-	else:
-		var head := HBoxContainer.new()
-		head.alignment = BoxContainer.ALIGNMENT_CENTER
-		head.add_child(_icon(scope, 34))
-		head.add_child(_label(" " + T.t("sec_" + scope), 28, T.sec_color(scope)))
-		bp.add_child(head)
-		bp.add_child(_label(T.t("desc_" + scope), 22, FG, W - 40))
-		bp.add_child(_label(T.t("brain_area") + ": " + T.t("area_" + scope) + "
-" + (T.t("counts_iq") if T.core().has(scope) else T.t("counts_profile")), 20, FG2, W - 40))
-	box.add_child(_panel_of(bp))
+	var hold := CenterContainer.new()
+	hold.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hold.add_child(brain)
+	parts.add_child(hold)
+	if wide:
+		parts.add_child(side)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(maxf(0.0, (view_size.x - bw - W - 90.0) * 0.3), 0)
+		parts.add_child(gap)
 
-	# start: one big button; mode, time and the rest sit behind the summary line
-	var sp := _panel(ACCENT)
-	var start_text := "▶ %s · %s
-%s" % [T.t("start"), T.t("iqtest") if setup.mode == "iq" else T.t("blitz"), ("🏆 " + T.t("ranked")) if setup.ranked else ("🎯 " + T.t("practice"))]
-	sp.add_child(_button(start_text, _start_from_setup, GOOD, Vector2(0, 90), 32))
-	sp.add_child(_button("⚙ " + _options_summary() + "  ›", _show_options, FG2, Vector2(0, 64), 20))
-	box.add_child(_panel_of(sp))
+	# the chosen section, with an arrow either side to go through them all
+	var pick := HBoxContainer.new()
+	pick.add_child(_arrow_button(-1, col))
+	var who := VBoxContainer.new()
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	if scope != "ALL":
+		head.add_child(_icon(scope, 36))
+	var head_label := _label(_sec_name(scope), 32 if W > 600.0 else 28, col)
+	head_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head_label.custom_minimum_size = Vector2(W - 250.0 if scope != "ALL" else W - 190.0, 0)
+	if scope != "ALL":  # the icon sits beside a name of its own width
+		head_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		head_label.custom_minimum_size.x = 0
+	head.add_child(head_label)
+	who.add_child(head)
+	var about: String = (T.t("all_desc_iq") if setup.mode == "iq" else T.t("all_desc_blitz")) if scope == "ALL" else T.t("desc_" + scope)
+	var about_label := _label(about.get_slice(". ", 0).trim_suffix(".") + ".", 20, FG2, W - 180)
+	about_label.custom_minimum_size.y = 84  # the same height for every section, so nothing jumps
+	who.add_child(about_label)
+	pick.add_child(who)
+	pick.add_child(_arrow_button(1, col))
+	side.add_child(pick)
+
+	if not api.is_signed_in():
+		side.add_child(_label(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."), 20, WARN, W))
+	side.add_child(_button(T.t("start").to_upper(), _start_from_setup, GOOD, Vector2(0, 84 if short else 104), 42))
+	side.add_child(_button(_options_summary() + "  ›", _show_options, FG2, Vector2(0, 56), 22))
 	var links := HBoxContainer.new()
 	links.add_theme_constant_override("separation", 10)
-	var boards_btn := _button("🏆 " + T.t("nav_boards"), _show_boards, WARN, Vector2(0, 64), 22)
-	boards_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	links.add_child(boards_btn)
-	if info:
-		var ach_btn := _button("🏅 " + tr("Achievements"), _show_achievements, ACCENT, Vector2(0, 64), 22)
-		ach_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		links.add_child(ach_btn)
-	var profile_btn := _button("👤 " + tr("Profile"), _show_profile_form, FG2, Vector2(0, 64), 22)
-	profile_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	links.add_child(profile_btn)
-	box.add_child(links)
+	for l in [["🏆 " + T.t("records"), _show_boards, WARN], ["⚙ " + tr("Options"), _show_options, FG2]]:
+		var b := _button(l[0], l[1], l[2], Vector2(0, 64), 25)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		links.add_child(b)
+	side.add_child(links)
+	box.add_child(_landing_footer())
 	if not awards_checked:
 		awards_checked = true
 		_check_awards(T.secs(), true)  # medals and fixed 🚩 reports earned while away
-	box.add_child(_button(T.info("button"), _show_info.bind(_show_home), ACCENT, Vector2(0, 64), 22))
+
+## ‹ or ›: a drawn arrow that nudges sideways; the next section in the list (All first).
+func _arrow_button(dir: int, col: Color) -> Button:
+	var b := _button("", _step_scope.bind(dir), FG2, Vector2(84, 96), 10)
+	b.tooltip_text = tr("Next") if dir > 0 else tr("Previous")
+	var a := Art.canvas(func(ci, sz):
+		var c: Vector2 = sz / 2.0
+		ci.draw_polyline(PackedVector2Array([c + Vector2(-9.0 * dir, -20), c + Vector2(11.0 * dir, 0), c + Vector2(-9.0 * dir, 20)]), col, 6.0, true), Vector2(60, 60))
+	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	a.position = Vector2(12, 18)
+	b.add_child(a)
+	var tw := a.create_tween().set_loops()
+	tw.tween_property(a, "position:x", 12.0 + 7.0 * dir, 0.8).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(a, "position:x", 12.0, 0.8).set_trans(Tween.TRANS_SINE)
+	return b
+
+func _step_scope(dir: int) -> void:
+	var list: Array = ["ALL"] + T.secs()
+	if setup.mode == "blitz":
+		list.erase("SELF")
+	setup.scope = list[posmod(list.find(str(setup.scope)) + dir, list.size())]
+	_save_setup()
+	_show_home()
+
+## STANDARDS §19b: the small Landing footer (skull logo, ages, version, month added), as the kit's
+## make_footer() draws it; this Landing is the game's own (§3.16), so it is built here.
+func _landing_footer() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "Footer"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	if ResourceLoader.exists("res://media/hub/brand/viral_skull_gray.png"):
+		var tex := TextureRect.new()
+		tex.texture = load("res://media/hub/brand/viral_skull_gray.png")
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.custom_minimum_size = Vector2(28, 28)
+		tex.modulate = Color(1, 1, 1, 0.6)
+		row.add_child(tex)
+	var bits: Array = []
+	var cat := get_node_or_null("/root/Catalog")
+	var game: Dictionary = cat.get_game("voodoo_iq") if cat and cat.has_method("get_game") else {}
+	if bool(game.get("has_content", false)):
+		bits.append(tr("Ages %d+") % int(game.get("min_age", 3)))
+	var ver := int(cat.local_version("voodoo_iq")) if cat and cat.has_method("local_version") else 0
+	if ver <= 0:
+		ver = int(game.get("version", 0))
+	if ver > 0:
+		bits.append("v%d" % ver)
+	var ym := str(game.get("added", "")).split("-")
+	if ym.size() >= 2 and int(ym[1]) in range(1, 13):
+		bits.append("%s %s" % [T.t("month_names").split(",")[int(ym[1]) - 1].strip_edges().substr(0, 3), ym[0]])
+	row.add_child(_label(" · ".join(bits), 17, Color(1, 1, 1, 0.55)))
+	return row
 
 ## "IQ Test · ∞ · 🏆 Ranked" (+ 🎨): what Start will run, under the Start button.
 func _options_summary() -> String:
 	var iq_mode: bool = setup.mode == "iq"
 	var parts: Array = [T.t("iqtest") if iq_mode else T.t("blitz")]
+	var gone := _left_out()
 	var dur := int(setup.dur) if iq_mode else int(setup.bdur)
 	parts.append("∞" if (iq_mode and dur == 0) else ("%d min" % dur if iq_mode else "%d min" % (dur / 60)))
 	parts.append(("🏆 " + T.t("ranked")) if setup.ranked else ("🎯 " + T.t("practice")))
 	if setup.colorblind:
 		parts.append("🎨")
+	if "MUS" in gone:
+		parts.append("🔇")
+	if "KIN" in gone:
+		parts.append(tr("no touch"))
 	return " · ".join(parts)
 
 ## A tap in the options rebuilds the screen it is on.
@@ -472,70 +632,67 @@ func _show_options() -> void:
 	_restore_scroll(keep_scroll)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
-	top.add_child(_button("◀", _show_home, FG2, Vector2(70, 60), 26))
-	var title := _neon_title("⚙ " + T.t("setup_title"), 34)
+	top.add_child(_button("🏠 " + T.t("home"), _show_home, FG2, Vector2(150, 60), 24))
+	var title := _neon_title(T.t("setup_title"), 34)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	box.add_child(top)
 	var scope := str(setup.scope)
-	var sp := _panel(ACCENT)
-	sp.add_child(_label(T.t("mode"), 22, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
-	var modes := HBoxContainer.new()
-	modes.add_theme_constant_override("separation", 10)
-	for m in [["iq", T.t("iqtest"), T.t("iq_hint")], ["blitz", T.t("blitz"), T.t("blitz_hint")]]:
-		var b := _button(m[1] + "\n" + m[2], _set_mode.bind(m[0]), GOOD if setup.mode == m[0] else FG2, Vector2(0, 90), 24)
-		if setup.mode == m[0]:
-			b.add_theme_stylebox_override("normal", Items.box_style(Color(GOOD, 0.22), GOOD, 3))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		modes.add_child(b)
-	sp.add_child(modes)
-	sp.add_child(_label(T.t("time_limit"), 22, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
-	var durs := HBoxContainer.new()
-	durs.add_theme_constant_override("separation", 8)
 	var iq_mode: bool = setup.mode == "iq"
+	var sp := _panel(ACCENT)
+	var modes := HBoxContainer.new()
+	for m in [["iq", T.t("iqtest")], ["blitz", T.t("blitz")]]:
+		modes.add_child(_choice(m[1], _set_mode.bind(m[0]), setup.mode == m[0], GOOD, Vector2(0, 68), 28))
+	sp.add_child(modes)
+	sp.add_child(_label(T.t("iq_hint") if iq_mode else T.t("blitz_hint"), 20, FG2, W - 40))
+	box.add_child(_panel_of(sp))
+	var tp := _panel(ACCENT)
+	tp.add_child(_label(T.t("time_limit"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
+	var durs := HBoxContainer.new()
 	var choices: Array = ([0] + T.data().get("IQ_DURS", [])) if iq_mode else T.data().get("BLITZ_DURS", [])
 	for dv in choices:
 		var dur := int(dv)
 		var on: bool = (setup.dur if iq_mode else setup.bdur) == dur
-		var text := "∞" if dur == 0 else "%d min" % (dur if iq_mode else dur / 60)
-		var b := _button(text, _set_dur.bind(dur), GOOD if on else FG2, Vector2(0, 64), 30 if dur == 0 else 24)
-		if on:
-			b.add_theme_stylebox_override("normal", Items.box_style(Color(GOOD, 0.22), GOOD, 3))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		durs.add_child(b)
-	sp.add_child(durs)
+		durs.add_child(_choice("∞" if dur == 0 else "%d min" % (dur if iq_mode else dur / 60), _set_dur.bind(dur), on, GOOD, Vector2(0, 60), 30 if dur == 0 else 23))
+	tp.add_child(durs)
 	if iq_mode and int(setup.dur) == 0:
-		sp.add_child(_label(tr("∞ No time limit: answer as many questions as you like and tap Finish when you're done. Every answer counts, so long runs reach the boards faster."), 19, GOOD, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
-	# Ranked or practice: two big buttons, the chosen one lit (players missed
-	# the old small switch).
-	sp.add_child(_label(tr("Does this test count?"), 22, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
+		tp.add_child(_label(tr("No time limit: answer as many questions as you like and tap Finish when you're done."), 19, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
+	box.add_child(_panel_of(tp))
+	# Ranked or practice: two big words, the chosen one lit (players missed the old small switch).
+	var rp := _panel(ACCENT)
+	rp.add_child(_label(tr("Does this test count?"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
 	var rrow := HBoxContainer.new()
-	rrow.add_theme_constant_override("separation", 10)
-	for opt in [[true, "🏆 " + T.t("ranked"), tr("Saved, on the boards"), WARN], [false, "🎯 " + T.t("practice"), tr("Not saved"), Color("#29e6ff")]]:
-		var on: bool = bool(setup.ranked) == opt[0]
-		var col: Color = opt[3]
-		var rb := _button(("✓ " if on else "") + str(opt[1]) + "\n" + str(opt[2]), _set_ranked.bind(opt[0]), col if on else FG2, Vector2(0, 96), 26)
-		if on:
-			rb.add_theme_stylebox_override("normal", Items.box_style(Color(col, 0.28), col, 4))
-		else:
-			rb.add_theme_color_override("font_color", FG2)
-		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rrow.add_child(rb)
-	sp.add_child(rrow)
+	for opt in [[true, "🏆 " + T.t("ranked"), WARN], [false, "🎯 " + T.t("practice"), Color("#29e6ff")]]:
+		rrow.add_child(_choice(str(opt[1]), _set_ranked.bind(opt[0]), bool(setup.ranked) == opt[0], opt[2], Vector2(0, 66), 27))
+	rp.add_child(rrow)
 	# not the prototype's ranked_iq_note: ranked IQ has no daily limit any more (user, 2026-10-03)
 	var note: String = (tr("Counts for the leaderboard. Your last 3 ranked tests in each section count, so one lucky run can't carry you.") if iq_mode else T.t("ranked_blitz_note")) if setup.ranked else T.t("practice_note")
-	sp.add_child(_label(note, 19, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
+	rp.add_child(_label(note, 19, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
+	box.add_child(_panel_of(rp))
+	# what the player can do right now: set by the device check, and theirs to change
+	if scope == "ALL":
+		var gone := _left_out()
+		var cp := _panel(ACCENT)
+		cp.add_child(_label(tr("Right now"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
+		cp.add_child(_switch("🔊 " + tr("I can listen (Musical)"), not ("MUS" in gone), _toggle_cant.bind("MUS")))
+		cp.add_child(_switch("👆 " + tr("I can use a touchscreen (Bodily)"), not ("KIN" in gone), _toggle_cant.bind("KIN")))
+		cp.add_child(_label(tr("A section you turn off is left out of the test and doesn't change your score."), 18, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
+		box.add_child(_panel_of(cp))
 	# Colour-blind option: cube colours and creature colours change to a safe set.
-	var cbb := _button(("✓ " if setup.colorblind else "") + "🎨 " + tr("Colour-blind friendly colours"), _set_colorblind.bind(not bool(setup.colorblind)), GOOD if setup.colorblind else FG2, Vector2(0, 64), 22)
-	if setup.colorblind:
-		cbb.add_theme_stylebox_override("normal", Items.box_style(Color(GOOD, 0.22), GOOD, 3))
-	sp.add_child(cbb)
-	sp.add_child(_label(tr("Changes the colours in the cube and creature questions."), 18, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
+	box.add_child(_switch("🎨 " + tr("Colour-blind friendly colours"), bool(setup.colorblind), _set_colorblind.bind(not bool(setup.colorblind))))
 	if scope in ["LIN", "EXI", "ALL"]:
-		sp.add_child(_label(T.t("lang_note", {"l": "Español" if T.lang() == "es" else "English"}), 18, FG2, W - 40))
-	box.add_child(_panel_of(sp))
-	box.add_child(_button("▶ " + T.t("start") + " · " + _options_summary(), _start_from_setup, GOOD, Vector2(0, 80), 24))
-	box.add_child(_button("◀ " + tr("Back"), _show_home, FG2, Vector2(0, 64), 24))
+		box.add_child(_label(T.t("lang_note", {"l": "Español" if T.lang() == "es" else "English"}), 18, FG2, W - 40))
+	var more := HBoxContainer.new()
+	for l in [["👤 " + tr("Profile"), _show_profile_form], [str(T.info("button")), _show_info.bind(_show_options)]]:
+		var b := _button(l[0], l[1], ACCENT, Vector2(0, 64), 22)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		more.add_child(b)
+	box.add_child(more)
+	box.add_child(_button("▶ " + T.t("start"), _start_from_setup, GOOD, Vector2(0, 80), 28))
+
+func _toggle_cant(sec: String) -> void:
+	cant[sec] = not (sec in _left_out())
+	_refresh_setup()
 
 # ================================================================== INFO (intelligence, genius, quotes)
 
@@ -554,7 +711,7 @@ func _show_info(back: Callable) -> void:
 	brand.add_child(_label(str(T.info("subtitle")), 22, FG2))
 	top.add_child(brand)
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(120, 0)  # balances the Back button
+	spacer.custom_minimum_size = Vector2(120 if W > 540.0 else 0, 0)  # balances the Back button
 	top.add_child(spacer)
 	box.add_child(top)
 
@@ -657,18 +814,6 @@ func _neon_title(text: String, size: int) -> Label:
 	l.add_theme_constant_override("outline_size", 10)
 	return l
 
-func _chip(sec: String, text: String) -> Button:
-	var on: bool = setup.scope == sec
-	var col := Color.WHITE if sec == "ALL" else T.sec_color(sec)
-	# only the chosen chip is coloured: nine colours at once was too busy
-	var b := _button(text, _pick_scope.bind(sec), col if on else FG2, Vector2((W - 48) / 2.0, 64), 19)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if on:
-		b.add_theme_stylebox_override("normal", Items.box_style(Color(col, 0.28), col, 3))
-	if setup.mode == "blitz" and sec == "SELF":
-		b.disabled = true
-	return b
-
 func _on_brain_input(e: InputEvent, brain: Control) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var sec := Art.brain_hit(e.position, brain.size)
@@ -727,6 +872,7 @@ func _show_profile_form() -> void:
 	var auth = get_node_or_null("/root/Auth")
 	if auth and auth.has_method("get_display_name"):
 		nick.text = str(auth.get_display_name()).substr(0, 18)
+	_bare_field(nick)
 	box.add_child(nick)
 	box.add_child(_label(T.t("birth_year"), 22, FG, 0, HORIZONTAL_ALIGNMENT_LEFT))
 	var by := OptionButton.new()
@@ -735,6 +881,7 @@ func _show_profile_form() -> void:
 	var yr: int = Time.get_datetime_dict_from_system(true).year
 	for i in 90:
 		by.add_item(str(yr - 10 - i), yr - 10 - i)
+	_bare_field(by)
 	box.add_child(by)
 	# the month too (Junior board, 2026-11-02): 13-15 rank there and move to the adult boards the
 	# month after they turn 16; the server keeps only the age band and that date
@@ -745,6 +892,7 @@ func _show_profile_form() -> void:
 	var months: PackedStringArray = T.t("month_names").split(",")
 	for i in 12:
 		bm.add_item(months[i].strip_edges() if i < months.size() else str(i + 1), i + 1)
+	_bare_field(bm)
 	box.add_child(bm)
 	box.add_child(_label(T.t("birth_note"), 18, FG2, W - 80))
 	box.add_child(_label(T.t("country"), 22, FG, 0, HORIZONTAL_ALIGNMENT_LEFT))
@@ -756,6 +904,7 @@ func _show_profile_form() -> void:
 	for c in codes:
 		ctry.add_item(T.t("other") if c == "XX" else TranslationServer.get_country_name(c))
 		ctry.set_item_metadata(ctry.item_count - 1, c)
+	_bare_field(ctry)
 	box.add_child(ctry)
 	var prov_lab := _label(T.t("province"), 22, FG, 0, HORIZONTAL_ALIGNMENT_LEFT)
 	var prov := OptionButton.new()
@@ -770,6 +919,7 @@ func _show_profile_form() -> void:
 		prov_lab.visible = ar
 		prov.visible = ar)
 	box.add_child(prov_lab)
+	_bare_field(prov)
 	box.add_child(prov)
 	var err := _label(" ", 20, Color("#ff4f9a"), W - 80)
 	box.add_child(err)
@@ -815,14 +965,56 @@ func _on_profile_saved(ok: bool, _code: int, data: Dictionary) -> void:
 
 func _start_from_setup() -> void:
 	var iq_mode: bool = setup.mode == "iq"
-	var cfg := {"mode": setup.mode, "kind": "normal", "scope": setup.scope, "dur": setup.dur if iq_mode else setup.bdur, "ranked": bool(setup.ranked), "lang": T.lang(), "gv": Items.GV}
+	var cfg := {"mode": setup.mode, "kind": "normal", "scope": setup.scope, "dur": setup.dur if iq_mode else setup.bdur, "ranked": bool(setup.ranked), "lang": T.lang(), "gv": Items.GV, "skip": _left_out()}
 	if not api.is_signed_in():
 		_toast(tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account."))
+		return
+	if setup.scope == "MUS" and _device_cant("MUS"):
+		_show_cant_start(cfg)
 		return
 	if iq_mode and setup.scope == "SELF":
 		_show_prediction(cfg)
 	else:
 		_request_start(cfg)
+
+## Sections an all-mixed test leaves out: what the player chose this visit, else what the device can't do.
+func _left_out() -> Array:
+	if str(setup.scope) != "ALL":
+		return []
+	return ["MUS", "KIN"].filter(func(s): return bool(cant.get(s, _device_cant(s))))
+
+func _device_cant(sec: String) -> bool:
+	return _is_silent() if sec == "MUS" else (not _has_touch() if sec == "KIN" else false)
+
+## Nothing could be heard now: the hub's sound is off, there is no sound output, or the phone's
+## media volume is at zero (Android only, asked through the engine's own Java bridge).
+func _is_silent() -> bool:
+	if AudioServer.is_bus_mute(0) or AudioServer.get_bus_volume_db(0) < -50.0 or AudioServer.get_output_device_list().is_empty():
+		return true
+	if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
+		var ctx = Engine.get_singleton("AndroidRuntime").getApplicationContext()
+		var am = ctx.getSystemService("audio") if ctx else null
+		if am:
+			var vol = am.getStreamVolume(3)  # 3 = AudioManager.STREAM_MUSIC
+			return vol is int and vol == 0
+	return false
+
+## The Musical test, with the sound off: say so before it starts.
+func _show_cant_start(cfg: Dictionary) -> void:
+	var box := _overlay()
+	box.add_child(_label("🔇 " + tr("Your sound is off"), 32, Color.WHITE))
+	box.add_child(_label(tr("Every question in this section is something to listen to. Turn the volume up first, or come back later."), 22, FG, W - 80))
+	box.add_child(_button(tr("I can hear it: start"), func():
+		_close_overlays()
+		_request_start(cfg), GOOD, Vector2(0, 80), 28))
+	box.add_child(_link(tr("Not now"), _close_overlays))
+
+## Bare text that can be tapped: no box around it (STANDARDS §19f).
+func _link(text: String, cb: Callable, color: Color = FG2, font := 24) -> Button:
+	var b := _button(text, cb, color, Vector2(0, 60), font)
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	return b
 
 ## SELF: the player predicts their score before the first item (sent with session-start).
 func _show_prediction(cfg: Dictionary) -> void:
@@ -929,6 +1121,7 @@ func _busy(on: bool, fn := "") -> void:
 func _begin_session(data: Dictionary) -> void:
 	session = data
 	seen = {}
+	skip_secs = Array(data.get("skip", []))
 	blitz_items = data.get("items", [])
 	blitz_index = 0
 	blitz_answers = []
@@ -955,19 +1148,23 @@ func _build_runner() -> void:
 	var meta := VBoxContainer.new()
 	meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var mode_text: String = T.t("blitz") if _is_blitz() else T.t("iqtest")
-	meta.add_child(_label(mode_text + " · " + _sec_name(str(session.get("scope", "ALL"))), 22, FG, 0, HORIZONTAL_ALIGNMENT_LEFT))
+	var meta_label := _label(mode_text + " · " + _sec_name(str(session.get("scope", "ALL"))), 22, FG, 0, HORIZONTAL_ALIGNMENT_LEFT)
+	meta_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # a long name must not push Quit off a phone
+	meta.add_child(meta_label)
 	meta.add_child(_label(T.t("ranked") if session.get("ranked", false) else T.t("practice"), 18, GOOD if session.get("ranked", false) else FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
 	bar.add_child(meta)
 	clock_label = _label("0:00", 40, Color.WHITE)
 	bar.add_child(clock_label)
 	bar.add_child(_button("⏸", _pause_test, FG2, Vector2(64, 60), 26))
-	bar.add_child(_button(tr("Finish") if endless else T.t("quit"), _confirm_quit, GOOD if endless else Color("#ff4f9a"), Vector2(110, 60), 24))
+	bar.add_child(_button(tr("Finish") if endless else T.t("quit"), _confirm_quit, GOOD if endless else Color("#ff4f9a"), Vector2(140 if endless else 110, 60), 24))
 	box.add_child(bar)
 	item_bar = ProgressBar.new()
 	item_bar.show_percentage = false
 	item_bar.custom_minimum_size = Vector2(0, 10)
 	item_bar.max_value = 1.0
 	box.add_child(item_bar)
+	item_time_label = _label("", 20, FG2, W - 40)
+	box.add_child(item_time_label)
 	if _is_blitz():
 		var brow := HBoxContainer.new()
 		count_label = _label("", 24, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT)
@@ -992,11 +1189,8 @@ func _present(it: Dictionary) -> void:
 	if count_label:
 		count_label.text = "# %d" % (blitz_index + 1)
 	var gid := str(it.get("gid", ""))
-	if skip_music and str(it.get("sec", "")) == "MUS":
-		_pass_music_item()
-		return
-	if skip_kin and _is_kin(it):
-		_pass_music_item("🙌 " + tr("Body question skipped"))
+	if str(it.get("sec", "")) in skip_secs:  # Speed Round (its questions are all here already), or an older server
+		_pass_item()
 		return
 	if not seen.has(gid):
 		seen[gid] = true
@@ -1005,6 +1199,7 @@ func _present(it: Dictionary) -> void:
 	_mount_item()
 
 func _mount_item() -> void:
+	plain = false
 	var sec := str(item.get("sec", "LOG"))
 	var chip := HBoxContainer.new()
 	chip.add_child(_icon(sec, 28))
@@ -1016,16 +1211,17 @@ func _mount_item() -> void:
 		chip.add_child(_button("💡 " + tr("Example"), _show_example.bind(gid), FG2, Vector2(170, 48), 20))  # a width, or the wrapping text squeezes it to a sliver
 	elif sec == "MUS":
 		chip.add_child(_spacer())
-		chip.add_child(_button("🔇 " + tr("No sound?"), _no_sound, FG2, Vector2(200, 48), 20))
+		chip.add_child(_button("🔇 " + tr("No sound?"), _cant_do.bind("MUS"), FG2, Vector2(200, 48), 20))
 	elif _is_kin(item):
 		chip.add_child(_spacer())
-		chip.add_child(_button("🙌 " + tr("Skip?"), _no_kin, FG2, Vector2(160, 48), 20))
+		chip.add_child(_button("🙌 " + tr("Skip?"), _cant_do.bind("KIN"), FG2, Vector2(160, 48), 20))
 	view = Items.build(item, _is_blitz())
 	view.submitted.connect(_on_item_submitted)
 	view.timer_ready.connect(_on_item_ready)
 	qarea.add_child(view)
 	item_bar.visible = not endless and not bool(item.get("noTimerBar", false))
 	item_bar.value = 1.0
+	_update_item_time()
 	if not bool(item.get("deferTimer", false)):
 		item_timing = true
 
@@ -1052,15 +1248,16 @@ func _show_instructions(it: Dictionary) -> void:
 		player.stream = Audio.test_tone()
 		box.add_child(player)
 		box.add_child(_button("▶ " + T.t("test_tone"), player.play, T.sec_color("MUS"), Vector2(0, 64), 24))
-		box.add_child(_button("🔇 " + tr("I can't play sound right now"), _no_sound, FG2, Vector2(0, 64), 22))
 	if _is_kin(it):
 		# Device check: the body trials are built for a touchscreen held in the hand. With a mouse or
 		# trackpad (PC) they measure something else, so the player can skip them for this test.
 		if not _has_touch():
-			box.add_child(_label("🖱 " + tr("This device has no touchscreen. Body questions are timed taps and drags made for a phone: with a mouse they work differently and may not reflect your real skill. You can skip them; your IQ score (Logic, Spatial and Verbal) isn't affected."), 21, Color("#ffcc55"), W - 80))
-		box.add_child(_button("🙌 " + tr("Skip body questions"), _no_kin, FG2, Vector2(0, 64), 22))
+			box.add_child(_label("🖱 " + tr("This device has no touchscreen. Body questions are timed taps and drags made for a phone: with a mouse they work differently and may not reflect your real skill. You can leave them out: it doesn't affect your score."), 21, Color("#ffcc55"), W - 80))
 	if gid in EXAMPLE_GIDS:
 		_add_example(box, gid)
+	# the first question of a section: a way out of the whole section, before it starts
+	if _can_leave_out(sec):
+		box.add_child(_link(tr("I can't do this section now"), _cant_do.bind(sec), FG, 22))
 	box.add_child(_label(T.t("clock_paused"), 18, FG2, W - 80))
 	_pin_to_overlay(_button(T.t("start_timer"), func():
 		_close_overlays()
@@ -1110,59 +1307,51 @@ func _close_example() -> void:
 	_close_overlays()
 	paused = false
 
-# ------------------------------------------------------------------ no sound
+# ------------------------------------------------------------------ sections left out
 
-## Musical questions need sound. In a mixed test they can be passed over for the
-## rest of the test (each counts as unanswered, for the Musical section only);
-## a Musical-only test can just end here.
-func _no_sound() -> void:
-	if not running or waiting or (view != null and view.done):
+## Can the running test go on without `sec`? A Speed Round only for what a device can't do
+## (sound, touch): its questions are fixed, so leaving out others would be choosing the easy ones.
+func _can_leave_out(sec: String) -> bool:
+	if str(session.get("kind", "normal")) != "normal":
+		return false
+	if str(session.get("scope", "")) != "ALL":
+		return sec in ["MUS", "KIN"]
+	if _is_blitz():
+		return sec in ["MUS", "KIN"]
+	return T.secs().size() - 1 - skip_secs.size() > 2  # Self is never in the mix; at least two must stay
+
+## "I can't do this section now" (no sound, no touchscreen, or any other reason). In a mixed test
+## the whole section is left out from here on and doesn't count; a one-section test can end here.
+func _cant_do(sec: String) -> void:
+	if not running or waiting or (view != null and view.done) or not _can_leave_out(sec):
 		return
 	_close_overlays()
 	paused = true
 	var box := _overlay()
-	box.add_child(_label("🔇 " + tr("No sound right now?"), 32, Color.WHITE))
-	if str(session.get("scope", "")) == "MUS":
-		box.add_child(_label(tr("This section is all musical questions, so it needs sound. End the test now and come back when you can listen."), 22, FG, W - 80))
+	box.add_child(_label(tr("Leave this section out?"), 32, Color.WHITE))
+	box.add_child(_label(_sec_name(sec), 26, T.sec_color(sec)))
+	if str(session.get("scope", "")) == "ALL":
+		box.add_child(_label(tr("No more questions from it in this test, and it won't count: your score comes only from the sections you do."), 22, FG, W - 80))
+		box.add_child(_button(tr("Leave it out"), _leave_out.bind(sec), GOOD, Vector2(0, 76), 26))
 	else:
-		box.add_child(_label(tr("You can skip the musical questions for the rest of this test. Each one counts as unanswered for the Musical section only: your IQ score (Logic, Spatial and Verbal) isn't affected."), 22, FG, W - 80))
-		box.add_child(_button(tr("Skip musical questions"), _start_skipping_music, GOOD, Vector2(0, 76), 26))
-	box.add_child(_button(tr("End the test"), _end_from_no_sound, Color("#ff4f9a"), Vector2(0, 68), 24))
-	box.add_child(_button(tr("Back"), _back_from_no_sound, FG2, Vector2(0, 64), 24))
+		if sec == "MUS":
+			box.add_child(_label(tr("This section is all musical questions, so it needs sound. End the test now and come back when you can listen."), 22, FG, W - 80))
+		else:
+			box.add_child(_label(tr("This section is all body questions, so it needs a touchscreen. End the test now and come back on a phone or tablet."), 22, FG, W - 80))
+		box.add_child(_button(tr("End the test"), _end_from_no_sound, Color("#ff4f9a"), Vector2(0, 68), 24))
+	box.add_child(_link(tr("Back"), _back_from_no_sound))
+
+func _leave_out(sec: String) -> void:
+	skip_secs.append(sec)
+	_close_overlays()
+	paused = false
+	_pass_item()
 
 func _is_kin(it: Dictionary) -> bool:
 	return str(it.get("sec", "")) == "KIN" or str(it.get("gid", "")) in Items.KIN_GIDS
 
 func _has_touch() -> bool:
 	return DisplayServer.is_touchscreen_available()
-
-## Same choices as "No sound?", for the body / motor trials (device check).
-func _no_kin() -> void:
-	if not running or waiting or (view != null and view.done):
-		return
-	_close_overlays()
-	paused = true
-	var box := _overlay()
-	box.add_child(_label("🙌 " + tr("Skip body questions?"), 32, Color.WHITE))
-	if str(session.get("scope", "")) == "KIN":
-		box.add_child(_label(tr("This section is all body questions, so it needs a touchscreen. End the test now and come back on a phone or tablet."), 22, FG, W - 80))
-	else:
-		box.add_child(_label(tr("You can skip the body questions for the rest of this test. Each one counts as unanswered for the Bodily-Kinesthetic section only: your IQ score (Logic, Spatial and Verbal) isn't affected."), 22, FG, W - 80))
-		box.add_child(_button(tr("Skip body questions"), _start_skipping_kin, GOOD, Vector2(0, 76), 26))
-	box.add_child(_button(tr("End the test"), _end_from_no_sound, Color("#ff4f9a"), Vector2(0, 68), 24))
-	box.add_child(_button(tr("Back"), _back_from_no_sound, FG2, Vector2(0, 64), 24))
-
-func _start_skipping_kin() -> void:
-	skip_kin = true
-	_close_overlays()
-	paused = false
-	_pass_music_item("🙌 " + tr("Body question skipped"))
-
-func _start_skipping_music() -> void:
-	skip_music = true
-	_close_overlays()
-	paused = false
-	_pass_music_item()
 
 func _end_from_no_sound() -> void:
 	_close_overlays()
@@ -1176,20 +1365,21 @@ func _back_from_no_sound() -> void:
 	else:
 		paused = false
 
-## Passes over the current musical question: Blitz skips it, the IQ test sends
-## it as unanswered (null = the timer ran out; never scored as too fast).
-func _pass_music_item(msg := "") -> void:
+## Passes over the current question, whose section is left out. IQ test: tells the server, which
+## drops it and sends one from another section (an older server reads it as unanswered).
+## Speed Round: skipped here at no cost, and blitz-submit is told at the end.
+func _pass_item() -> void:
 	if view != null and not view.done:
 		view.done = true
-	_toast(msg if msg != "" else "🔇 " + tr("Musical question skipped"))
 	if _is_blitz():
-		blitz_answers.append({"seq": int(item.get("seq", 0)), "skip": true, "ms": int(round(item_ms))})
+		blitz_answers.append({"seq": int(item.get("seq", 0)), "skip": true, "ms": 0})
 		blitz_index += 1
 		var tw := create_tween()
-		tw.tween_interval(0.14)
+		tw.tween_interval(0.02)
 		tw.tween_callback(_next_blitz)
 		return
-	_send_answer({"seq": int(item.get("seq", 0)), "value": null, "ms": int(round(item_ms)), "skipped": true})
+	_toast(tr("Left out: %s") % _sec_name(str(item.get("sec", ""))))
+	_send_answer({"seq": int(item.get("seq", 0)), "value": null, "ms": 0, "skipped": true, "skip_sec": str(item.get("sec", ""))})
 
 # ------------------------------------------------------------------ pause
 
@@ -1208,6 +1398,16 @@ func _show_pause_card() -> void:
 	box.add_child(_label("⏸ " + tr("Paused"), 40, Color.WHITE))
 	box.add_child(_label(tr("The clock is stopped and the question is hidden until you continue."), 21, FG2, W - 80))
 	box.add_child(_button("▶ " + tr("Continue"), _resume_test, GOOD, Vector2(0, 84), 30))
+	box.add_child(_button("⚙ " + tr("Options"), _show_pause_options, FG2, Vector2(0, 64), 25))
+	if info:
+		box.add_child(_button("❓ " + tr("How to Play"), info.open, FG2, Vector2(0, 64), 25))
+	box.add_child(_button(tr("Finish") if endless else T.t("quit"), _quit_from_pause, Color("#ff4f9a"), Vector2(0, 64), 25))
+
+## Text size and sound, one step below the pause card.
+func _show_pause_options() -> void:
+	_close_overlays()
+	var box := _overlay()
+	box.add_child(_label("⚙ " + tr("Options"), 36, Color.WHITE))
 	var settings = get_node_or_null("/root/Settings")
 	if settings and "TEXT_SCALES" in settings and settings.has_method("set_text_size"):
 		box.add_child(_label(tr("Text size"), 22, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
@@ -1216,16 +1416,22 @@ func _show_pause_card() -> void:
 		var names: Array = settings.TEXT_SIZE_NAMES if "TEXT_SIZE_NAMES" in settings else ["Normal", "Large", "Extra large"]
 		for i in names.size():
 			var on: bool = int(settings.text_size) == i
-			var b := _button(("✓ " if on else "") + tr(str(names[i])), _set_text_size.bind(i), GOOD if on else FG2, Vector2(0, 64), 20)
-			if on:
-				b.add_theme_stylebox_override("normal", Items.box_style(Color(GOOD, 0.22), GOOD, 3))
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(b)
+			row.add_child(_choice(tr(str(names[i])), _set_text_size.bind(i), on, GOOD, Vector2(0, 60), 21))
 		box.add_child(row)
 	if settings and ResourceLoader.exists(SOUND_OPTIONS_PATH):
 		box.add_child(_label("🔊 " + tr("Sound"), 22, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
-		box.add_child(load(SOUND_OPTIONS_PATH).new(settings.DARK if "DARK" in settings else settings.palette(), true))
-	box.add_child(_button(tr("Finish") if endless else T.t("quit"), _quit_from_pause, Color("#ff4f9a"), Vector2(0, 64), 24))
+		var opts: Control = load(SOUND_OPTIONS_PATH).new(settings.DARK if "DARK" in settings else settings.palette(), true)
+		box.add_child(opts)
+		_bare_toggles(opts)
+	box.add_child(_button("‹ " + tr("Back"), _show_pause_card, FG2, Vector2(0, 64), 25))
+
+## The shared sound panel draws On / Off in filled boxes, again at every press: show them as text.
+func _bare_toggles(opts: Control) -> void:
+	for b in opts.find_children("*", "Button", true, false):
+		if b.has_meta("on"):
+			if not b.pressed.is_connected(_bare_toggles.bind(opts)):
+				b.pressed.connect(_bare_toggles.bind(opts))
+			_bare(b, GOOD if b.get_meta("on") else FG2)
 
 func _set_text_size(i: int) -> void:
 	var settings = get_node_or_null("/root/Settings")
@@ -1234,7 +1440,7 @@ func _set_text_size(i: int) -> void:
 	settings.set_text_size(i)
 	relayout_item = true
 	# the screen is re-scaled first; then lay the card out at the new width
-	call_deferred("_show_pause_card")
+	call_deferred("_show_pause_options")
 
 func _resume_test() -> void:
 	_close_overlays()
@@ -1275,11 +1481,25 @@ func _process(delta: float) -> void:
 		item_ms += ms
 		var max_ms := float(item.get("maxMs", 60000))
 		item_bar.value = clampf(1.0 - item_ms / max_ms, 0.0, 1.0)
+		_update_item_time()
 		if item_ms > max_ms and not endless:  # ∞ has no per-question limit
 			view.submit(null)
 	_update_clock()
 	if not endless and remaining_ms <= 0.0:
 		_finish("time")
+
+## Players couldn't tell whether a question had a time limit (2026-12-21): say it in words.
+## Trials with their own clock (body questions, "Will you remember?") show nothing here.
+func _update_item_time() -> void:
+	if item_time_label == null:
+		return
+	item_time_label.visible = not bool(item.get("noTimerBar", false))
+	var text := "∞ " + tr("No time limit for this question")
+	if not endless:
+		var left := maxf(0.0, float(item.get("maxMs", 60000)) - item_ms)
+		text = "⏱ " + tr("Time for this question: %d s") % int(ceil(left / 1000.0))
+	if item_time_label.text != text:
+		item_time_label.text = text
 
 func _update_clock() -> void:
 	if clock_label == null:
@@ -1311,6 +1531,7 @@ func _on_item_submitted(value) -> void:
 	_send_answer(answer)
 
 func _ask_confidence(answer: Dictionary) -> void:
+	plain = false
 	for c in qarea.get_children():
 		c.queue_free()
 	view = null
@@ -1332,6 +1553,8 @@ func _on_confidence(answer: Dictionary, conf: float) -> void:
 func _send_answer(answer: Dictionary) -> void:
 	pending_answer = answer
 	var body := {"session_id": session.get("session_id", ""), "seq": answer.seq, "value": answer.value, "client_ms": answer.ms}
+	if answer.has("skip_sec"):
+		body.skip_sec = answer.skip_sec
 	if answer.has("conf"):
 		body.conf = answer.conf
 	pending_body = body
@@ -1467,16 +1690,49 @@ func _confirm_quit() -> void:
 		box.add_child(_button(tr("See my score"), _finish_endless, GOOD))
 		return
 	box.add_child(_label(T.t("quit_q"), 34, Color.WHITE))
-	box.add_child(_label(tr("This ranked test will be scored with the answers you gave.") if session.get("ranked", false) else T.t("quit_practice"), 22, FG, W - 80))
+	# one timed section left midway counts as skipped (owner, 2026-12-22)
+	var midway: bool = not _is_blitz() and str(session.get("scope", "ALL")) != "ALL"
+	var ranked_text := tr("You are in the middle of this section, so it counts as skipped: no score is saved.") if midway else tr("This ranked test will be scored with the answers you gave.")
+	box.add_child(_label(ranked_text if session.get("ranked", false) else T.t("quit_practice"), 22, FG, W - 80))
 	box.add_child(_button(T.t("keep_going"), _close_overlays, GOOD))
 	box.add_child(_button(T.t("quit_score"), func():
 		_close_overlays()
 		_finish("quit"), Color("#ff4f9a")))
 
+## Android back / Esc / gamepad B: one step up (rule N4). During a test it opens the pause card.
+func _go_back() -> void:
+	if waiting or (info and info.overlay != null and info.overlay.visible):
+		return
+	var card := false
+	for c in overlay_layer.get_children():
+		card = card or not c.is_queued_for_deletion()
+	if running:
+		if not card:
+			_pause_test()
+		elif qarea != null and not qarea.visible:
+			_resume_test()
+		return
+	if card:
+		_close_overlays()
+		return
+	match screen_name:
+		"home":
+			UI.exit_to_hub(self)
+		"info":
+			info_back.call()
+		"review":
+			_show_results(last_result)
+		"review_item":
+			_show_review()
+		_:
+			_show_home()
+
 ## Leaving the app during an item voids it (scored wrong, counted as hidden).
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_EXIT_TREE:
 		_flush_practice()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():
+		_go_back()
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if running and not paused and not waiting and view != null and not view.done:
 			view.submit("__hidden")
@@ -1489,7 +1745,7 @@ func _finish(reason: String) -> void:
 	_close_overlays()
 	_busy(true, "blitz-submit" if _is_blitz() else "session-finish")
 	if _is_blitz():
-		api.call_fn("blitz-submit", {"session_id": session.get("session_id", ""), "answers": blitz_answers, "reason": reason}, _on_finished)
+		api.call_fn("blitz-submit", {"session_id": session.get("session_id", ""), "answers": blitz_answers, "reason": reason, "skip": skip_secs}, _on_finished)
 	else:
 		api.call_fn("session-finish", {"session_id": session.get("session_id", ""), "reason": reason}, _on_finished)
 
@@ -1517,6 +1773,7 @@ func _on_finished(ok: bool, _code: int, data: Dictionary) -> void:
 ## The right / wrong card above the answered question; the clock waits for Next.
 func _show_feedback(entry: Dictionary, next_item: Dictionary) -> void:
 	paused = true
+	plain = false
 	if view == null or not is_instance_valid(view):
 		# the Self test's confidence question replaced the view: draw it again
 		for c in qarea.get_children():
@@ -1526,6 +1783,11 @@ func _show_feedback(entry: Dictionary, next_item: Dictionary) -> void:
 			qarea.add_child(view)
 	else:
 		Items.reveal(view, entry.fb, entry.value)
+	if str(entry.item.get("sec", "")) != "MUS":  # never a sound next to something to listen to
+		if int(entry.fb.get("u", 0)):
+			SoundLib.play(self, "reward/accomplished", -4.0, "results")
+		else:
+			SoundLib.play(self, "ui/wrong", -10.0, "results")
 	var card := _answer_card(entry, view)
 	var next := _button(tr("Next") + "  ▶", _after_feedback.bind(next_item), GOOD, Vector2(0, 76), 28)
 	card.add_child(next)
@@ -1650,9 +1912,7 @@ func _show_review() -> void:
 	seg.add_theme_constant_override("separation", 10)
 	for opt in [[false, tr("All answers")], [true, tr("Wrong only")]]:
 		var on: bool = review_wrong_only == opt[0]
-		var b := _button(("✓ " if on else "") + str(opt[1]), _set_review_filter.bind(opt[0]), GOOD if on else FG2, Vector2(0, 60), 22)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		seg.add_child(b)
+		seg.add_child(_choice(str(opt[1]), _set_review_filter.bind(opt[0]), on, GOOD, Vector2(0, 58), 22))
 	box.add_child(seg)
 	var shown := 0
 	for i in practice_log.size():
@@ -1665,7 +1925,7 @@ func _show_review() -> void:
 		var text := "%s   #%d   %s · %s" % [m[0], i + 1, T.t("sec_" + str(it.get("sec", ""))), T.t("gt_" + str(it.get("gid", "")))]
 		if str(e.reported) != "":
 			text += "   🚩"
-		var b := _button(text, _open_review_item.bind(i), m[1], Vector2(0, 64), 22)
+		var b := _button(text, _open_review_item.bind(i), FG if m[1] == GOOD else m[1], Vector2(0, 60), 22)  # not GOOD: that is the boxed main action
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		box.add_child(b)
 	if shown == 0:
@@ -1737,8 +1997,10 @@ func _show_results(res: Dictionary) -> void:
 		if blitz:
 			info.high("Best Blitz points", float(res.get("pts", 0.0)))
 	_flush_practice()
-	if fresh_result and not blitz and bool(res.get("ranked", false)) and res.get("secs") is Dictionary:
+	if fresh_result and not blitz and bool(res.get("ranked", false)) and not bool(res.get("dropped", false)) and res.get("secs") is Dictionary:
 		_check_awards(res.secs.keys(), false)  # this test may have earned a genius medal
+	if fresh_result and not bool(res.get("dropped", false)):
+		SoundLib.play(self, "reward/powerup", -6.0, "results")
 	var box := _new_page(true)
 	box.add_child(_neon_title(T.t("your_result"), 44))
 	var sub := (T.t("blitz") if blitz else T.t("iqtest")) + " · " + _sec_name(str(res.get("scope", session.get("scope", "ALL"))))
@@ -1746,13 +2008,16 @@ func _show_results(res: Dictionary) -> void:
 	if str(res.get("reason", "")) == "quit":
 		sub += " · " + T.t("ended_early")
 	box.add_child(_label(sub, 22, FG2, W))
+	if bool(res.get("dropped", false)):
+		box.add_child(_label(tr("You left this section midway, so it counts as skipped: this score is not saved."), 22, WARN, W))
+	if str(res.get("scope", "")) == "ALL":
+		_sections_line(box, res)
 	if blitz:
 		_blitz_results(box, res)
 	else:
 		_iq_results(box, res)
 	if not practice_log.is_empty() and not bool(res.get("ranked", false)):
-		box.add_child(_button("📝 " + tr("Review answers") + "
-" + tr("%d of %d right · see the right answers") % [_right_count(), practice_log.size()], _open_review, ACCENT, Vector2(0, 92), 26))
+		box.add_child(_button("📝 " + tr("Review answers") + "\n" + tr("%d of %d right · see the right answers") % [_right_count(), practice_log.size()], _open_review, ACCENT, Vector2(0, 92), 26))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var again := _button(T.t("play_again"), _start_from_setup, GOOD, Vector2(0, 80), 28)
@@ -1762,14 +2027,24 @@ func _show_results(res: Dictionary) -> void:
 	home.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(home)
 	box.add_child(row)
-	box.add_child(_button("🏆 " + T.t("nav_boards"), _show_boards, WARN, Vector2(0, 72), 26))
+	box.add_child(_button("🏆 " + T.t("records"), _show_boards, WARN, Vector2(0, 68), 26))
 	box.add_child(_button(T.info("button"), _show_info.bind(_show_results.bind(res)), ACCENT, Vector2(0, 68), 24))
+
+## "6 of 9 sections", and which ones were left out (they don't count).
+func _sections_line(box: VBoxContainer, res: Dictionary) -> void:
+	var gone: Array = res.get("skip", []) if res.get("skip", []) is Array else []
+	if not bool(res.get("blitz", false)):
+		box.add_child(_label(tr("%d of %d sections") % [res.get("secs", {}).size(), T.secs().size()], 26, Color.WHITE, W))
+	if not gone.is_empty():
+		var names := gone.map(func(s): return _sec_name(str(s)))
+		box.add_child(_label(tr("Left out, not counted: %s") % ", ".join(names), 20, FG2, W))
 
 func _stat(parent: Container, lab: String, value: String) -> void:
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(_label(value, 34, Color.WHITE))
-	col.add_child(_label(lab, 18, FG2))
+	var name_label := _label(lab, 18, FG2, 60)  # wraps, so three beside each other always fit
+	col.add_child(name_label)
 	parent.add_child(col)
 
 func _blitz_results(box: VBoxContainer, res: Dictionary) -> void:
@@ -1809,9 +2084,9 @@ func _iq_results(box: VBoxContainer, res: Dictionary) -> void:
 		tp.add_child(_label(T.t("by_section"), 28, Color.WHITE))
 		var grid := GridContainer.new()
 		grid.columns = 5
-		grid.add_theme_constant_override("h_separation", 14)
+		grid.add_theme_constant_override("h_separation", 14 if W > 540.0 else 7)
 		for h in [T.t("section"), T.t("estimate"), T.t("range_short"), T.t("items"), T.t("accuracy")]:
-			grid.add_child(_label(h, 18, FG2))
+			grid.add_child(_label(h, _fit_font(18) if W > 540.0 else 13, FG2))
 		for s in T.secs():
 			if not secs.has(s):
 				continue
@@ -1868,7 +2143,7 @@ func _score_card(sec: String, r: Dictionary, composite: bool) -> Control:
 	var facts := VBoxContainer.new()
 	facts.add_child(_label(T.t("range", {"lo": rg[0], "hi": rg[1]}), 22, FG, 0, HORIZONTAL_ALIGNMENT_LEFT))
 	facts.add_child(_label(T.band_label(T.iq(th)), 22, col, 0, HORIZONTAL_ALIGNMENT_LEFT))
-	facts.add_child(_label(T.t("percentile", {"p": int(round(T.norm_cdf(th) * 100))}), 18, FG2, 420, HORIZONTAL_ALIGNMENT_LEFT))
+	facts.add_child(_label(T.t("percentile", {"p": int(round(T.norm_cdf(th) * 100))}), 18, FG2, minf(420.0, W - 240.0), HORIZONTAL_ALIGNMENT_LEFT))
 	line.add_child(facts)
 	p.add_child(line)
 	p.add_child(Art.canvas(func(ci, sz): Art.bell(ci, Rect2(Vector2.ZERO, sz), th, se, col, FG, FG2), Vector2(W - 40, (W - 40) * 230.0 / 640.0)))
@@ -1933,11 +2208,7 @@ func _show_boards() -> void:
 	var box := _new_page(true)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
-	top.add_child(_button("◀", _show_home, FG2, Vector2(70, 60), 26))
-	var title := _neon_title("🏆 " + T.t("nav_boards"), 36)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	box.add_child(top)
+	_records_top(box, top, 0)
 	# board tabs
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
@@ -2026,6 +2297,39 @@ func _show_boards() -> void:
 		req.season = boards.season
 	api.call_fn("leaderboard", req, _on_board)
 
+## 🏆 RECORDS (§3a): Leaderboard, Achievements and Stats are tabs of one screen.
+func _records_top(box: VBoxContainer, top: HBoxContainer, tab: int) -> void:
+	top.add_child(_button("🏠 " + T.t("home"), _show_home, FG2, Vector2(150, 60), 24))
+	var title := _neon_title(T.t("records").to_upper(), 40)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(150 if W > 540.0 else 20, 0)  # balances Home
+	top.add_child(spacer)
+	box.add_child(top)
+	var tabs := HBoxContainer.new()
+	var all := [[tr("Leaderboard"), _show_boards], [tr("Achievements"), _show_achievements], [tr("Stats"), _show_stats]]
+	for i in all.size():
+		if i == 0 or info:
+			tabs.add_child(_choice(all[i][0], all[i][1], i == tab, WARN, Vector2(0, 62), 23))
+	box.add_child(tabs)
+
+func _show_stats() -> void:
+	screen_name = "stats"
+	running = false
+	_close_overlays()
+	var box := _new_page(true)
+	_records_top(box, HBoxContainer.new(), 2)
+	var big := HBoxContainer.new()
+	_stat(big, tr("Tests taken"), str(int(info.get_stat("Tests taken"))))
+	_stat(big, tr("Blitz runs"), str(int(info.get_stat("Blitz runs"))))
+	box.add_child(big)
+	var more := HBoxContainer.new()
+	_stat(more, tr("Best Blitz points"), "%.1f" % float(info.get_stat("Best Blitz points", 0.0)))
+	_stat(more, tr("Minutes of practice"), str(int(Awards.practice_seconds() / 60.0)))
+	box.add_child(more)
+	box.add_child(_link("❓ " + tr("How to Play"), info.open))
+
 func _set_board(key: String, value) -> void:
 	boards[key] = value
 	if key == "country":
@@ -2033,12 +2337,7 @@ func _set_board(key: String, value) -> void:
 	_show_boards()
 
 func _seg_button(text: String, key: String, value) -> Button:
-	var on: bool = boards[key] == value
-	var b := _button(text, _set_board.bind(key, value), GOOD if on else FG2, Vector2(0, 56), 20)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if on:
-		b.add_theme_stylebox_override("normal", Items.box_style(Color(GOOD, 0.22), GOOD, 3))
-	return b
+	return _choice(text, _set_board.bind(key, value), boards[key] == value, GOOD, Vector2(0, 54), 20)
 
 func _board_chips(key: String, secs: Array) -> GridContainer:
 	var grid := GridContainer.new()
@@ -2047,10 +2346,7 @@ func _board_chips(key: String, secs: Array) -> GridContainer:
 	grid.add_theme_constant_override("v_separation", 6)
 	for s in secs:
 		var col := Color.WHITE if s == "ALL" else T.sec_color(s)
-		var b := _button(T.t("short_all") if s == "ALL" else T.t("short_" + s), _set_board.bind(key, s), col, Vector2((W - 12) / 3.0, 54), 19)
-		if boards[key] == s:
-			b.add_theme_stylebox_override("normal", Items.box_style(Color(col, 0.28), col, 3))
-		grid.add_child(b)
+		grid.add_child(_choice(T.t("short_all") if s == "ALL" else T.t("short_" + s), _set_board.bind(key, s), boards[key] == s, col, Vector2((W - 12) / 3.0, 50), 19))
 	return grid
 
 func _board_filter(grid: GridContainer, label: String, key: String, options: Array) -> void:
@@ -2063,6 +2359,7 @@ func _board_filter(grid: GridContainer, label: String, key: String, options: Arr
 		ob.set_item_metadata(i, options[i][0])
 		if options[i][0] == boards[key]:
 			ob.select(i)
+	_bare_field(ob)
 	ob.item_selected.connect(_on_filter_picked.bind(ob, key))
 	grid.add_child(ob)
 
@@ -2151,6 +2448,7 @@ func _board_table(rows: Array, prov: bool) -> Control:
 		var nick_btn := Button.new()
 		nick_btn.text = nick
 		nick_btn.flat = true
+		_bare(nick_btn, FG)
 		nick_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		nick_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nick_btn.custom_minimum_size = Vector2(name_w, 0)
@@ -2278,11 +2576,7 @@ func _show_achievements() -> void:
 	var box := _new_page(true)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
-	top.add_child(_button("◀", _show_home, FG2, Vector2(70, 60), 26))
-	var title := _neon_title("🏅 " + tr("Achievements"), 36)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	box.add_child(top)
+	_records_top(box, top, 1)
 	var rows: Array = Awards.rows(info, Help.CHALLENGES)
 	var have := 0
 	var pts := 0
@@ -2299,12 +2593,7 @@ func _show_achievements() -> void:
 	tabs.add_theme_constant_override("separation", 6)
 	var names := ["All", "Earned", "Locked"]
 	for i in names.size():
-		var on := ach_filter == i
-		var b := _button(tr(names[i]), _set_ach_filter.bind(i), GOOD if on else FG2, Vector2(0, 56), 20)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if on:
-			b.add_theme_stylebox_override("normal", Items.box_style(Color(GOOD, 0.22), GOOD, 3))
-		tabs.add_child(b)
+		tabs.add_child(_choice(tr(names[i]), _set_ach_filter.bind(i), ach_filter == i, GOOD, Vector2(0, 54), 20))
 	box.add_child(tabs)
 	var shown := 0
 	for r in rows:

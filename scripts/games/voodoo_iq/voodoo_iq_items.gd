@@ -23,9 +23,10 @@ static var W := 680.0
 ## (server engine.ts GV). 1 = the second LOG set, 2 = the second SPA set, 3 = the
 ## second LIN set, 4 = the second MUS set, 5 = the second NAT set, 6 = the second
 ## KIN set, 7 = the second EXI set, 8 = the Self test's wider pool + "Will you remember?",
-## 9 = the second INT set and the new hairstyles (2026-10-25). Raise it only together with
+## 9 = the second INT set and the new hairstyles (2026-10-25), 10 = two new types per
+## section (2026-12-22, server gens/new10.ts). Raise it only together with
 ## the views for the generators that version adds.
-const GV := 9
+const GV := 10
 
 class ItemView extends VBoxContainer:
 	signal submitted(value)
@@ -73,7 +74,7 @@ static func build(item: Dictionary, blitz: bool) -> ItemView:
 		"oddword", "oddquick": _oddword(v, d)
 		"anagram": _anagram(v, d)
 		"analogy": _analogy(v, d)
-		"pitch", "pitchhl", "melody", "chord", "rhythm", "transpose", "beat", "contour", "cadence", "consonance": _music(v, gid, d, blitz)
+		"pitch", "pitchhl", "melody", "chord", "rhythm", "transpose", "beat", "contour", "cadence", "consonance", "highest", "notecount": _music(v, gid, d, blitz)
 		"natclass": _natclass(v, d)
 		"natodd", "natquick": _natodd(v, d)
 		"tap": _tap(v, d)
@@ -133,6 +134,12 @@ static func build(item: Dictionary, blitz: bool) -> ItemView:
 		"feel", "change", "help": _story_q(v, d)
 		"sarcasm": _sarcasm(v, d)
 		"fauxpas": _fauxpas(v, d)
+		"setcount", "calendar", "sayend", "clues", "animalq", "gift", "strongest", "liars", "ifthen": _plain(v, d)
+		"clockmirror": _clockmirror(v, d)
+		"gridwalk": _gridwalk(v, d)
+		"traitfit": _traitfit(v, d)
+		"hold": _hold(v, d)
+		"arrows": _arrows(v, d)
 		_:
 			v.add_child(_label("?", 30, FG))
 	return v
@@ -529,6 +536,7 @@ static func _music(v: ItemView, gid: String, d: Dictionary, _blitz: bool) -> voi
 		"pitchhl": _prompt(v, T.t("q_pitchhl"))
 		"melody": _prompt(v, T.t("q_melody"), T.t("q_melody_sub"))
 		"chord": _prompt(v, T.t("q_chord"))
+		"highest": _prompt(v, T.t("q_highest_" + str(d.get("ask", "high"))))
 		_: _prompt(v, T.t("q_" + gid))
 	var clip: Array = Audio.item_clip(gid, d)
 	var player := AudioStreamPlayer.new()
@@ -561,6 +569,15 @@ static func _music(v: ItemView, gid: String, d: Dictionary, _blitz: bool) -> voi
 			for i in n:
 				opts.append(T.t("note") + " " + str(i + 1))
 			cols = mini(n, 5)
+			no_letter = true
+		"highest":
+			var n: int = d.get("notes", []).size()
+			for i in n:
+				opts.append(T.t("note") + " " + str(i + 1))
+			cols = 3
+			no_letter = true
+		"notecount":
+			opts = d.get("options", [])
 			no_letter = true
 		"rhythm":
 			opts = [T.t("mu_same"), T.t("mu_diff")]
@@ -1914,6 +1931,107 @@ static func _kin_arena(v: ItemView, a: KinArena, h: float) -> void:
 	a.custom_minimum_size = Vector2(W, h)
 	v.add_child(a)
 
+## Hold for a set time with no clock on show. Submits (time held - target) in ms.
+class HoldArena extends KinArena:
+	var target_ms := 3000
+	var t0 := 0
+	func _gui_input(e: InputEvent) -> void:
+		if done:
+			return
+		if pressed_event(e) and t0 == 0:
+			accept_event()
+			t0 = Time.get_ticks_msec()
+			view.ready_now()
+			queue_redraw()
+		elif released_event(e) and t0 > 0:
+			accept_event()
+			var held := Time.get_ticks_msec() - t0
+			finish(held - target_ms, T.t("kn_held", {"s": ("%.2f" % (held / 1000.0)).replace(".", "," if T.lang() == "es" else ".")}))
+	func _draw() -> void:
+		frame()
+		var c := size / 2.0
+		draw_circle(c, 92.0 if t0 == 0 else 80.0, Color("#2A2A3E") if t0 == 0 else Color("#3DFF9A"))
+		text_at(msg if done else (T.t("kn_holdhere") if t0 == 0 else T.t("kn_holding")), size.y - 28.0, 26)
+
+## Rows of five arrows: tap the side the middle one points to. Submits the mistakes.
+class ArrowsArena extends KinArena:
+	var trials: Array = []
+	var window := 1200
+	var idx := 0
+	var showing := false
+	var phase_end := 0
+	var mistakes := 0
+	var flash_until := 0
+	var flash_ok := true
+	func _ready() -> void:
+		super()
+		phase_end = Time.get_ticks_msec() + 700 + int(trials[0].wait)
+		view.ready_now()
+	func _process(_dt: float) -> void:
+		if done:
+			return
+		if Time.get_ticks_msec() >= phase_end:
+			if showing:
+				_next(false)
+			else:
+				showing = true
+				phase_end = Time.get_ticks_msec() + window
+		queue_redraw()
+	func _next(ok: bool) -> void:
+		if not ok:
+			mistakes += 1
+		flash_ok = ok
+		flash_until = Time.get_ticks_msec() + 220
+		showing = false
+		idx += 1
+		if idx >= trials.size():
+			finish(float(mistakes), T.t("kn_errors", {"n": mistakes}))
+			return
+		phase_end = Time.get_ticks_msec() + int(trials[idx].wait)
+	func answer(side: String) -> void:
+		if not done and showing:
+			_next(side == str(trials[idx].m))
+	func _gui_input(e: InputEvent) -> void:
+		if not done and pressed_event(e):
+			accept_event()
+			answer("l" if e.position.x < size.x / 2.0 else "r")
+	func _unhandled_key_input(e: InputEvent) -> void:
+		if e.is_pressed() and not e.is_echo() and (e.is_action("ui_left") or e.is_action("ui_right")):
+			answer("l" if e.is_action("ui_left") else "r")
+	func _arrow(c: Vector2, right: bool, col: Color) -> void:
+		var s := 1.0 if right else -1.0
+		draw_line(c - Vector2(30 * s, 0), c + Vector2(26 * s, 0), col, 9.0)
+		draw_line(c + Vector2(30 * s, 0), c + Vector2(6 * s, -20), col, 9.0)
+		draw_line(c + Vector2(30 * s, 0), c + Vector2(6 * s, 20), col, 9.0)
+	func _draw() -> void:
+		frame()
+		draw_line(Vector2(size.x / 2.0, size.y * 0.62), Vector2(size.x / 2.0, size.y - 12.0), Color("#2A2A3E"), 3.0)
+		var f := ThemeDB.fallback_font
+		draw_string(f, Vector2(0, size.y - 36.0), T.t("kn_left"), HORIZONTAL_ALIGNMENT_CENTER, size.x / 2.0, 26, Color("#A9A9C4"))
+		draw_string(f, Vector2(size.x / 2.0, size.y - 36.0), T.t("kn_right"), HORIZONTAL_ALIGNMENT_CENTER, size.x / 2.0, 26, Color("#A9A9C4"))
+		if done:
+			text_at(msg, size.y * 0.4)
+			return
+		if showing:
+			var right := str(trials[idx].m) == "r"
+			for i in 5:
+				_arrow(Vector2(size.x / 2.0 + (i - 2) * 92.0, size.y * 0.36), right if i == 2 or not bool(trials[idx].clash) else not right, Color.WHITE)
+		elif Time.get_ticks_msec() < flash_until:
+			text_at("✓" if flash_ok else "✗", size.y * 0.42, 60)
+
+static func _hold(v: ItemView, d: Dictionary) -> void:
+	_prompt(v, T.t("q_hold", {"s": d.get("text", "")}))
+	var a := HoldArena.new()
+	a.target_ms = int(d.get("ms", 3000))
+	_kin_arena(v, a, 400)
+
+static func _arrows(v: ItemView, d: Dictionary) -> void:
+	_prompt(v, T.t("q_arrows"))
+	var a := ArrowsArena.new()
+	a.trials = d.get("trials", [])
+	a.window = int(d.get("window", 1200))
+	_kin_arena(v, a, 420)
+
 static func _gonogo(v: ItemView, d: Dictionary) -> void:
 	_prompt(v, T.t("q_gonogo"))
 	var a := GoNoGoArena.new()
@@ -2034,6 +2152,75 @@ static func _crt(v: ItemView, d: Dictionary) -> void:
 	_panel_text(v, [d.get("text", "")], 28)
 	_prompt(v, T.t("q_crt"))
 	_numpad(v)
+
+# ------------------------------------------------------------------ plain questions (gv 10)
+
+## A text, a question and the options (or the keypad): most of the 2026-12-22 types.
+## The server writes both lines in the player's language.
+static func _plain(v: ItemView, d: Dictionary) -> void:
+	var text := str(d.get("text", ""))
+	if text != "":
+		_panel_text(v, Array(text.split("\n")), 28)
+	_prompt(v, str(d.get("q", "")))
+	var opts: Array = d.get("options", [])
+	if opts.is_empty():
+		_numpad(v)
+		return
+	var longest := 0
+	for o in opts:
+		longest = maxi(longest, str(o).length())
+	_mc(v, opts, 2 if longest <= 16 else 1)
+
+## The clock as the mirror shows it: `shown` = minutes past 12. No numbers, so nothing else is mirrored.
+static func _clockmirror(v: ItemView, d: Dictionary) -> void:
+	_prompt(v, str(d.get("q", "")))
+	var t := float(d.get("shown", 0))
+	var accent := v.accent
+	v.add_child(_center(_canvas(func(ci: CanvasItem, sz: Vector2) -> void:
+		var c := sz / 2.0
+		var rad := minf(sz.x, sz.y) / 2.0 - 8.0
+		ci.draw_circle(c, rad, Color("#F4F0E4"))
+		ci.draw_arc(c, rad, 0.0, TAU, 72, accent, 6.0, true)
+		for i in 60:
+			var dir := Vector2.UP.rotated(TAU * i / 60.0)
+			ci.draw_line(c + dir * (rad - 8.0), c + dir * (rad - (30.0 if i % 15 == 0 else 22.0 if i % 5 == 0 else 13.0)), Color("#22223A"), 6.0 if i % 5 == 0 else 2.0)
+		ci.draw_line(c, c + Vector2.UP.rotated(TAU * t / 720.0) * rad * 0.5, Color("#22223A"), 11.0, true)
+		ci.draw_line(c, c + Vector2.UP.rotated(TAU * fmod(t, 60.0) / 60.0) * rad * 0.78, Color("#22223A"), 6.0, true)
+		ci.draw_circle(c, 9.0, Color("#22223A")), Vector2(300, 300))))
+	_mc(v, d.get("options", []), 2)
+
+## The board with its start (a dot, or an arrow when the steps say "forward").
+static func _gridwalk(v: ItemView, d: Dictionary) -> void:
+	_panel_text(v, [d.get("text", "")], 28)
+	var n := int(d.get("n", 6))
+	var start: Array = d.get("start", [0, 0])
+	var dir := int(d.get("dir", -1))
+	var accent := v.accent
+	v.add_child(_center(_canvas(func(ci: CanvasItem, sz: Vector2) -> void:
+		var f := ThemeDB.fallback_font
+		var cell := (minf(sz.x, sz.y) - 34.0) / n
+		var o := Vector2(34, 34)
+		for y in n:
+			ci.draw_string(f, Vector2(4, o.y + (y + 0.5) * cell + 8.0), str(y + 1), HORIZONTAL_ALIGNMENT_CENTER, 24, 22, FG2)
+			ci.draw_string(f, Vector2(o.x + y * cell, 24), "ABCDEFGH"[y], HORIZONTAL_ALIGNMENT_CENTER, cell, 22, FG2)
+			for x in n:
+				ci.draw_rect(Rect2(o + Vector2(x, y) * cell, Vector2(cell - 3, cell - 3)), Color("#2A2A3E") if (x + y) % 2 else Color("#1C1C2C"))
+		var c := o + (Vector2(float(start[0]), float(start[1])) + Vector2(0.5, 0.5)) * cell - Vector2(1.5, 1.5)
+		if dir < 0:
+			ci.draw_circle(c, cell * 0.26, accent)
+		else:
+			var u := Vector2.UP.rotated(TAU * dir / 4.0) * cell * 0.34
+			ci.draw_colored_polygon(PackedVector2Array([c + u, c - u + u.orthogonal() * 0.8, c - u * 0.45, c - u - u.orthogonal() * 0.8]), accent), Vector2(360, 360))))
+	_prompt(v, T.t("q_gridwalk"))
+	_mc(v, d.get("options", []), 4)
+
+static func _traitfit(v: ItemView, d: Dictionary) -> void:
+	_panel_text(v, [d.get("text", "")], 28)
+	_prompt(v, str(d.get("q", "")))
+	var opts: Array = []
+	for x in d.get("creatures", []):
+		opts.append(_creature(x, minf(120.0, (W - 30.0) / 4.0 - 30.0)))  # four across, also with large text
+	_mc(v, opts, 4, false, 160)
 
 # ------------------------------------------------------------------ SELF (gv 8)
 
@@ -2337,7 +2524,7 @@ static func _fauxpas(v: ItemView, d: Dictionary) -> void:
 const RIGHT := Color("#7dff3a")
 const WRONG := Color("#ff4f9a")
 ## motor trials: the answer is a measurement, so the review never runs them again
-const KIN_GIDS := ["tap", "timing", "gonogo", "pursuit", "trace", "tapbeat", "dragfit"]
+const KIN_GIDS := ["tap", "timing", "gonogo", "pursuit", "trace", "tapbeat", "dragfit", "hold", "arrows"]
 
 static func _tr(s: String) -> String:
 	return str(TranslationServer.translate(s))
@@ -2443,7 +2630,10 @@ static func answer_lines(v: ItemView, item: Dictionary, fb: Dictionary, value, s
 			if answered:
 				out.append(_tr("You: %s") % _tap_result(str(value)))
 		"tol":
-			out.append(_tr("To pass: tap within %d ms of the moment the dot crosses the line.") % int(kv))
+			if gid == "hold":
+				out.append(_tr("To pass: within %d ms of the time asked.") % int(kv))
+			else:
+				out.append(_tr("To pass: tap within %d ms of the moment the dot crosses the line.") % int(kv))
 			if value is int or value is float:
 				out.append(_tr("You: %d ms off.") % absi(int(value)))
 		"ge", "le":
@@ -2499,6 +2689,10 @@ static func _kin_lines(out: Array, gid: String, mark: int, value, answered: bool
 	match gid:
 		"gonogo":
 			out.append(_tr("To pass: at most %d mistakes (greens missed + reds tapped).") % mark)
+			if answered and got >= 0:
+				out.append(_tr("You: %d mistakes.") % got)
+		"arrows":
+			out.append(_tr("To pass: at most %d mistakes (wrong side or too late).") % mark)
 			if answered and got >= 0:
 				out.append(_tr("You: %d mistakes.") % got)
 		"tapbeat":

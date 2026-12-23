@@ -23,11 +23,11 @@ const PAGE = 1000;
 /** Finished IQ sessions with at least one answer that no longer counts, oldest first. */
 export async function sessionsToRescore(db: Db): Promise<SessionRow[]> {
   const ids = new Set<string>();
-  for (const gid of Object.keys(KEY_REV)) {
+  for (const gid of [...Object.keys(KEY_REV), "anagram", "unscramble", "oddword"]) {
     for (let from = 0; ; from += PAGE) {
-      const rows = must(await db.from("responses").select("session_id, gid, d, answer_key").eq("gid", gid)
+      const rows = must(await db.from("responses").select("session_id, gid, d, u, answer_key").eq("gid", gid)
         .not("answered_at", "is", null).order("session_id").range(from, from + PAGE - 1)) as any[];
-      for (const r of rows) if (!scorable(r.gid, r.answer_key, r.d)) ids.add(r.session_id);
+      for (const r of rows) if (!scorable(r.gid, r.answer_key, r.d, Number(r.u))) ids.add(r.session_id);
       if (rows.length < PAGE) break;
     }
   }

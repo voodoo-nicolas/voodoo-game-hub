@@ -7740,6 +7740,208 @@
    "processed_by": "re-encoded (Claude Code)"
   },
   {
+   "file": "games/sky_archers/art/armor.webp",
+   "what": "Archery Clash 2D: armor in six looks",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/icons.webp",
+   "what": "Archery Clash 2D: button pictures",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_ember_big.webp",
+   "what": "Archery Clash 2D: floating island ember, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_ember_small.webp",
+   "what": "Archery Clash 2D: floating island ember, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_frost_big.webp",
+   "what": "Archery Clash 2D: floating island frost, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_frost_small.webp",
+   "what": "Archery Clash 2D: floating island frost, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_meadow_big.webp",
+   "what": "Archery Clash 2D: floating island meadow, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_meadow_small.webp",
+   "what": "Archery Clash 2D: floating island meadow, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_skull_big.webp",
+   "what": "Archery Clash 2D: floating island skull, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_skull_small.webp",
+   "what": "Archery Clash 2D: floating island skull, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_sunset_big.webp",
+   "what": "Archery Clash 2D: floating island sunset, big",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sky_archers/art/island_sunset_small.webp",
+   "what": "Archery Clash 2D: floating island sunset, small",
+   "source": "painted by code: tools/sky_archers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/archery/bows/oak.png",
+   "what": "Archery Master: Oak Longbow",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/yew.png",
+   "what": "Archery Master: Yew Recurve",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/hunter.png",
+   "what": "Archery Master: Hunter's Composite",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/champion.png",
+   "what": "Archery Master: Champion's Bow",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/bone.png",
+   "what": "Archery Master: Skull-mode bone bow",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/arrow.png",
+   "what": "Archery Master: arrow",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
+   "file": "games/archery/bows/vanes.png",
+   "what": "Archery Master: arrow feathers (tinted per player)",
+   "source": "painted by code: tools/archery_bows.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22"
+  },
+  {
    "file": "games/sky_archers/landing_bg.jpg",
    "what": "Archery Clash 2D: Landing key art (title painted in)",
    "source": "owner picture D:/Dev/Minigame Art/3/drive-download-20261130T014148Z-1-001/Archery Clash/archery clash.jpg",
@@ -10886,6 +11088,28 @@
    "processed_by": "resized, moved down with a blurred sky strip added on top, with Pillow (Claude Code)"
   },
   {
+   "file": "games/wolf_pack/art/compass_frame.webp",
+   "what": "Stonewater compass frame (howling wolf at the left end, pines at the right)",
+   "source": "owner-supplied in chat 2026-12-22, made with Gemini/ChatGPT",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "cut out of the black background, painted letters and pointer removed (the game draws them), halved, with Pillow (Claude Code)"
+  },
+  {
+   "file": "games/wolf_pack/art/compass_glow.webp",
+   "what": "Stonewater compass glows (blue = howl strength, gold = scent strength)",
+   "source": "owner-supplied in chat 2026-12-22, made with Gemini/ChatGPT",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "cut out of the black background, painted letters and pointer removed (the game draws them), halved, with Pillow (Claude Code)"
+  },
+  {
    "file": "games/wolf_pack/art/howl.webp",
    "what": "Stonewater howling wolf (result card)",
    "source": "owner-supplied, made with Gemini/ChatGPT (D:/Dev/Minigame Art/wolf)",
@@ -12374,6 +12598,17 @@
    "url": "",
    "date": "2026-12-16",
    "processed_by": "1280x720 frame scaled to 960x540 WebP q85"
+  },
+  {
+   "file": "supabase/functions/_shared/gens/anagram_words.ts",
+   "what": "IQ Test scrambled-letters word bank (EN + ES) with every other word the letters make; link_also.ts and _tests/validate/words_es.txt.gz come from the same lists",
+   "source": "built by tools/iq_words.py and tools/iq_links.ts from ENABLE (English, public domain, as Word Hunt), the hub's own Spanish word list (Wordle, from hunspell es) and words the hub's own texts use, checked with Windows' Spanish spell checker",
+   "author": "ENABLE (Alan Beale and others); hunspell es dictionary authors; Viral (made with Claude Code)",
+   "licence": "public domain (ENABLE); MPL-1.1 (hunspell es)",
+   "proof": "media/licenses/wordlists/README_hunspell_es.txt",
+   "url": "",
+   "date": "2026-12-22",
+   "processed_by": "tools/iq_words.py"
   }
  ]
 }

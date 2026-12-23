@@ -135,6 +135,15 @@ var _paw: ImageTexture
 var _soft: GradientTexture2D
 var _cum := PackedFloat32Array()
 var _sense := 0.0              # 0..1, eased: how strongly the nose is on
+## The season (2026-12-22, the open world: autumn turning to winter): leaves coming down in the warm woods, a light
+## flurry of snow in the cold lands, the wolf's breath showing in the cold. Switched by where the wolf stands.
+var _leaves: CPUParticles3D
+var _flurry: CPUParticles3D
+var _breath: CPUParticles3D
+var _season_t := 0.0
+var _leaf_tex: ImageTexture
+var _track_hi := 0             # tracks in use (the MultiMesh draws only these)
+var _track_last := -1000.0     # engine time of the newest track
 
 func setup(w) -> void:
 	world = w
@@ -254,17 +263,93 @@ func rebuild(sky: Dictionary) -> void:
 	for i in TRACK_N:
 		_tracks.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
 		_tracks.set_instance_custom_data(i, Color(-1000.0, 0, 0, 0))
-	_tracks.visible_instance_count = TRACK_N
+	# _tracks.visible_instance_count = TRACK_N
+	_tracks.visible_instance_count = 0   # 2026-12-22: only the tracks in use are drawn (it drew all 240, always)
+	_track_hi = 0
+	_track_last = -1000.0
 	if float(look.get("mist", 0.0)) > 0.02:
 		_mist = _multi(MIST_N, quad, _wisp_mat(3.0, 9.0, MIST_CELL * (MIST_RAD - 1.6), MIST_CELL * (MIST_RAD - 0.3), 0.85, 1.6))
 	else:
 		_mist = null
+	_leaves = null
+	_flurry = null
+	_breath = null
+	var season: bool = world.get("_season") == true
 	for kind in look.get("motes", []):
+		if season and str(kind) == "leaves":
+			continue
 		_add_motes(str(kind))
+	if season:
+		_leaves = _add_motes("leaves")
+		_flurry = _add_motes("flurry")
+		_leaves.emitting = false
+		_flurry.emitting = false
+		_leaves.visible = false
+		_flurry.visible = false
+		_breath = _make_breath()
+		_breath.visible = false
+		_season_t = 0.0
 
 # ---------- motes ----------
 
-func _add_motes(kind: String) -> void:
+## A small leaf, point up (the falling leaves' picture).
+func leaf_texture() -> ImageTexture:
+	if _leaf_tex != null:
+		return _leaf_tex
+	var n := 32
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var q := (Vector2(x + 0.5, y + 0.5) / float(n) - Vector2(0.5, 0.5)) * 2.0
+			# two arcs meeting in a point at the top and the bottom
+			var wdt: float = 0.62 * (1.0 - q.y * q.y)
+			var a: float = clampf((wdt - absf(q.x)) * 9.0, 0.0, 1.0) if absf(q.y) < 0.98 else 0.0
+			var rib: float = 1.0 - 0.25 * clampf(1.0 - absf(q.x) * 9.0, 0.0, 1.0)
+			img.set_pixel(x, y, Color(rib, rib, rib, a))
+	img.generate_mipmaps()
+	_leaf_tex = ImageTexture.create_from_image(img)
+	return _leaf_tex
+
+## The wolf's breath in the cold: a small puff from the muzzle every breath.
+func _make_breath() -> CPUParticles3D:
+	var cp := CPUParticles3D.new()
+	cp.local_coords = false
+	cp.amount = 5
+	cp.lifetime = 1.7
+	cp.explosiveness = 0.82
+	cp.spread = 14.0
+	cp.initial_velocity_min = 0.35
+	cp.initial_velocity_max = 0.7
+	cp.gravity = Vector3(0, 0.22, 0)
+	cp.damping_min = 0.4
+	cp.damping_max = 0.6
+	cp.scale_amount_min = 0.7
+	cp.scale_amount_max = 1.2
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(1, 1.7))
+	cp.scale_amount_curve = grow
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.0))
+	ramp.set_color(1, Color(1, 1, 1, 0.0))
+	ramp.add_point(0.12, Color(1, 1, 1, 0.3))
+	cp.color_ramp = ramp
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.34, 0.34)
+	var pm := StandardMaterial3D.new()
+	pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.vertex_color_use_as_albedo = true
+	pm.albedo_texture = soft_texture()
+	qm.material = pm
+	cp.mesh = qm
+	cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cp.emitting = false
+	add_child(cp)
+	return cp
+
+func _add_motes(kind: String) -> CPUParticles3D:
 	var cp := CPUParticles3D.new()
 	cp.local_coords = false
 	cp.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -289,17 +374,45 @@ func _add_motes(kind: String) -> void:
 			col = Color(1.0, 0.97, 0.82, 0.75)
 			size = 0.05
 		"leaves":
-			cp.amount = 16
+			# cp.amount = 16
+			cp.amount = 30
 			cp.lifetime = 8.0
-			cp.emission_box_extents = Vector3(16, 1.0, 16)
+			# cp.emission_box_extents = Vector3(16, 1.0, 16)
+			cp.emission_box_extents = Vector3(17, 2.2, 17)
 			cp.direction = Vector3(1, 0, 0.4)
 			cp.spread = 35.0
 			cp.initial_velocity_min = 0.5
 			cp.initial_velocity_max = 1.3
 			cp.gravity = Vector3(0, -0.45, 0)
-			col = Color("c9a44c")
-			size = 0.13
-			cp.set_meta("up", 4.5)
+			# col = Color("c9a44c")
+			# size = 0.13
+			# 2026-12-22 (the season): every leaf its own colour, gold to russet, a leaf's shape, turning as it falls.
+			col = Color(1, 1, 1, 1)
+			size = 0.17
+			var lr := Gradient.new()
+			lr.set_color(0, Color("e2b33a"))
+			lr.set_color(1, Color("7a3220"))
+			lr.add_point(0.35, Color("e08a2a"))
+			lr.add_point(0.7, Color("c2452a"))
+			cp.color_initial_ramp = lr
+			cp.angle_min = -180.0
+			cp.angle_max = 180.0
+			cp.angular_velocity_min = -160.0
+			cp.angular_velocity_max = 160.0
+			cp.set_meta("up", 5.0)
+			cp.set_meta("tex", leaf_texture())
+		"flurry":
+			# a few flakes on still air (the cold lands on a clear day; the game draws real snowfall itself)
+			cp.amount = 60
+			cp.lifetime = 6.0
+			cp.emission_box_extents = Vector3(15, 2.5, 15)
+			cp.direction = Vector3(0.5, -1, 0.15)
+			cp.spread = 25.0
+			cp.initial_velocity_min = 0.5
+			cp.initial_velocity_max = 1.1
+			col = Color(1, 1, 1, 0.85)
+			size = 0.06
+			cp.set_meta("up", 4.0)
 		"fireflies":
 			cp.amount = 34
 			cp.lifetime = 5.0
@@ -349,13 +462,16 @@ func _add_motes(kind: String) -> void:
 	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pm.vertex_color_use_as_albedo = true
-	pm.albedo_texture = soft_texture()
+	pm.albedo_texture = cp.get_meta("tex") if cp.has_meta("tex") else soft_texture()
+	if kind == "leaves" or kind == "flurry":
+		pm.billboard_keep_scale = true   # a particle not yet let go has no size: without this it showed as a black leaf at the cloud's middle
 	pm.disable_fog = true
 	qm.material = pm
 	cp.mesh = qm
 	cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(cp)
 	_motes.append(cp)
+	return cp
 
 # ---------- per frame ----------
 
@@ -378,10 +494,134 @@ func tick(delta: float) -> void:
 			m.set_shader_parameter("sat", sat)
 	_tick_scent(e)
 	_tick_trails(e)
-	_tracks_mat.set_shader_parameter("now", float(e.time))
+	# _tracks_mat.set_shader_parameter("now", float(e.time))
+	if _track_hi > 0:
+		_tracks_mat.set_shader_parameter("now", float(e.time))
+		if float(e.time) - _track_last > TRACK_LIFE + 0.5 or float(e.time) < _track_last:
+			_track_hi = 0   # every track has faded: start the list again, draw none
+			_track_i = 0
+			_tracks.visible_instance_count = 0
+	_tick_season(e, delta)
+
+## Starts or stops one of the season's particle clouds. A stopped one is hidden once its last particle has gone
+## (a cloud that never ran drew one black particle at its own middle).
+func _season_on(cp: CPUParticles3D, on: bool) -> void:
+	if on:
+		cp.set_meta("off", 0.0)
+		cp.visible = true
+		if not cp.emitting:
+			cp.emitting = true
+	else:
+		if cp.emitting:
+			cp.emitting = false
+		var off: float = float(cp.get_meta("off", 99.0)) + 0.5
+		cp.set_meta("off", off)
+		if off > cp.lifetime + 0.5:
+			cp.visible = false
+
+## Leaves fall where the wolf is in a warm wood, a flurry drifts in the cold, breath shows in the cold.
+func _tick_season(e, delta: float) -> void:
+	if _leaves == null or not world.has_method("warm_at"):
+		return
+	_season_t -= delta
+	if _season_t <= 0.0:
+		_season_t = 0.5
+		var hp: Vector2 = e.hero.p
+		var wet: bool = str(e.weather) != "" or (e.wild != null and str(e.wild.wx) in ["rain", "storm"])
+		var cold: float = maxf(float(world.cold_at(hp)), float(e.terrain.snow_at(hp)))
+		_season_on(_leaves, not wet and float(world.warm_at(hp)) > 0.4 and float(e.terrain.forest_at(hp)) > 0.15)
+		_season_on(_flurry, not wet and cold > 0.6)
+		_season_on(_breath, cold > 0.35)
+	if _breath.emitting:
+		var k: float = 0.38 + 0.62 * float(game.E.STAGES[e.stage].scale)
+		var f: Vector2 = e.hero.face
+		_breath.global_position = world.to3((e.hero.p as Vector2) + f * 68.0 * k, 0.8 * k)
+		_breath.direction = Vector3(f.x, 0.25, f.y)
 
 func sense_amount() -> float:
 	return _sense
+
+## Puffs where something hit or landed (look pass 2026-12-22; the world's burst() comes here). A small ring of
+## one-shot emitters, used in turn. CPU particles like everything else in this file, so the web build has them too.
+## kind: "hit" (fur and dust thrown along dir), "heavy" (the same, bigger), "land" (dust low and outward from under
+## the paws), "dodge" (a light swirl). On snow the dust is snow.
+const BURST_N := 5
+var _bursts: Array = []
+var _burst_i := 0
+func burst(kind: String, p: Vector2, dir: Vector2 = Vector2.ZERO) -> void:
+	if world == null or game == null or game.engine.terrain == null:
+		return
+	if _bursts.is_empty():
+		for i in BURST_N:
+			var cp := CPUParticles3D.new()
+			cp.local_coords = false
+			cp.one_shot = true
+			cp.emitting = false
+			cp.explosiveness = 0.95
+			cp.lifetime = 0.7
+			cp.damping_min = 2.0
+			cp.damping_max = 3.5
+			var grow := Curve.new()
+			grow.add_point(Vector2(0, 0.45))
+			grow.add_point(Vector2(1, 1.9))
+			cp.scale_amount_curve = grow
+			var ramp := Gradient.new()
+			ramp.set_color(0, Color(1, 1, 1, 0.0))
+			ramp.set_color(1, Color(1, 1, 1, 0.0))
+			ramp.add_point(0.1, Color(1, 1, 1, 0.85))
+			ramp.add_point(0.5, Color(1, 1, 1, 0.4))
+			cp.color_ramp = ramp
+			var qm := QuadMesh.new()
+			qm.size = Vector2(0.4, 0.4)
+			var pm := StandardMaterial3D.new()
+			pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			pm.vertex_color_use_as_albedo = true
+			pm.albedo_texture = soft_texture()
+			qm.material = pm
+			cp.mesh = qm
+			cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(cp)
+			_bursts.append(cp)
+	var cp2: CPUParticles3D = _bursts[_burst_i]
+	_burst_i = (_burst_i + 1) % BURST_N
+	var t = game.engine.terrain
+	var snow: bool = float(t.snow_at(p)) > 0.5 or bool(t.snowy)
+	var wet: bool = not bool(t.frozen) and float(t.water_at(p)) > 0.06
+	var dust := Color(0.93, 0.95, 0.98) if snow else (Color(0.78, 0.86, 0.92) if wet else Color(0.62, 0.54, 0.42))
+	if world.has_method("is_dark") and world.is_dark():
+		dust = dust * Color(0.45, 0.5, 0.62)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	if d3.length() > 0.001:
+		d3 = d3.normalized()
+	var big: float = 1.0
+	match kind:
+		"heavy":
+			big = 1.6
+			cp2.amount = 22
+		"land":
+			cp2.amount = 12
+		"dodge":
+			big = 0.8
+			cp2.amount = 7
+		_:
+			cp2.amount = 12
+	var low: bool = kind == "land" or kind == "dodge"
+	cp2.global_position = world.to3(p, 0.12 if low else 0.75)
+	cp2.direction = Vector3(0, 1, 0) if (low or d3 == Vector3.ZERO) else (d3 + Vector3(0, 0.45, 0)).normalized()
+	cp2.spread = 80.0 if low else 32.0
+	cp2.flatness = 0.85 if low else 0.0
+	cp2.initial_velocity_min = (1.2 if low else 2.2) * big
+	cp2.initial_velocity_max = (2.6 if low else 4.6) * big
+	cp2.gravity = Vector3(0, 0.5 if low else -2.2, 0)
+	cp2.scale_amount_min = 0.6 * big
+	cp2.scale_amount_max = 1.3 * big
+	cp2.lifetime = 0.55 if kind == "dodge" else (0.9 if kind == "heavy" else 0.7)
+	# A hit throws pale fur with the dust; the rest is the ground's own colour.
+	cp2.color = dust.lerp(Color(0.8, 0.78, 0.72), 0.45) if not low else dust
+	cp2.restart()
+	cp2.emitting = true
 
 ## Mist cards: re-laid only when the camera crosses into another cell.
 func _tick_mist(cam: Camera3D) -> void:
@@ -660,4 +900,7 @@ func add_track(p: Vector2, dir: Vector2, size_m: float) -> void:
 	_tracks.set_instance_transform(_track_i, _print_xf(p, dir.normalized(), size_m))
 	_tracks.set_instance_color(_track_i, Color(0.2, 0.28, 0.42, 0.6))
 	_tracks.set_instance_custom_data(_track_i, Color(float(game.engine.time), 0, 0, 0))
+	_track_hi = maxi(_track_hi, _track_i + 1)
+	_track_last = float(game.engine.time)
+	_tracks.visible_instance_count = _track_hi
 	_track_i = (_track_i + 1) % TRACK_N

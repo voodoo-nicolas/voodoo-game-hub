@@ -15,6 +15,7 @@ const Fire = preload("res://scripts/games/beached2/beached2_fire.gd")
 const Castaway = preload("res://scripts/games/beached2/beached2_castaway.gd")
 const Solids = preload("res://scripts/games/beached2/beached2_solids.gd")
 const Nature = preload("res://scripts/games/beached2/beached2_nature.gd")
+const Land = preload("res://scripts/games/beached2/beached2_land.gd")
 
 const U := 60.0              # island units per metre
 # the island outline: a rounded box (|x/RX|^3 + |(z-CZ)/RZ|^3 = 1), metres
@@ -38,6 +39,7 @@ const WADE := 1.035          # how far out she may wade (outline units)
 ## The camera, from the castaway's feet: low enough that the far sea and the sky sit in the top fifth of the screen.
 const CAM_OFF := Vector3(0, 3.0, 8.4)      # closer since the cartoon castaways (about 1.6 m tall)
 
+## (Retired 2026-12-22: the sea is drawn by Land.SEA_SHADER now. Kept for reference.)
 const SEA_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
@@ -129,7 +131,10 @@ void fragment() {
 	vec2 suv = d.xz / (abs(d.y) + 0.4) * 60.0;
 	float sh = hash(floor(suv));
 	float tw = 0.6 + 0.4 * sin(TIME * (1.0 + sh * 3.0) + sh * 50.0);
-	col += vec3(1.0, 0.97, 0.9) * step(0.985, sh) * tw * stars * up;
+	// col += vec3(1.0, 0.97, 0.9) * step(0.985, sh) * tw * stars * up;      // square stars
+	vec2 sf = fract(suv) - 0.5 - (vec2(hash(floor(suv) + 1.3), hash(floor(suv) + 2.7)) - 0.5) * 0.5;
+	float sdot = smoothstep(0.05 + 0.12 * fract(sh * 91.0), 0.0, length(sf));
+	col += vec3(1.0, 0.97, 0.9) * step(0.93, sh) * sdot * tw * stars * up;
 	// sun: a disc, a tight glare and a wide warm wash
 	float sd = max(dot(d, normalize(sun_dir)), 0.0);
 	col += sun_col * (smoothstep(0.9990, 0.9994, sd) * 1.4 + pow(sd, 260.0) * 0.55 + pow(sd, 6.0) * 0.16) * up * step(-0.05, sun_dir.y);
@@ -191,6 +196,8 @@ var _rim_focus: ShaderMaterial
 var _rimmed := {}            # node -> which rim it wears now
 var _arrows: Array = []
 var _dolphin: Node3D
+var land                     # beached2_land.gd: sand, sea and rock materials, boulders, bamboo (2026-12-22)
+var _sand_mat: ShaderMaterial
 var nature                   # beached2_nature.gd: weather you see and hear, the island's animals (2026-12-16)
 var cam_free := false        # tools: the camera stays where the tool put it
 ## The player turns the camera round the castaway (owner, 2026-12-14): `cam_yaw` 0 = from the sea looking
@@ -234,22 +241,44 @@ var _lamps: Array = []
 
 # ================================================================ the shape of the island (static)
 
+## The coast is not a neat oval (owner 2026-12-22: "smooth contours, realistic"): how far the waterline sits from
+## the middle in the direction `a` (radians; 0 = east, a quarter turn = towards the camp's sea), as a share of
+## the plain outline. The camp's own beach barely moves (everything on it was placed against the old line);
+## the back and the two ends get bays and points, and the four corners are rounded off.
+## The sea and sand shaders carry the same sum (Land.COAST_GLSL): change both together.
+static func coast(a: float) -> float:
+	var back := smoothstep(0.15, -0.35, sin(a))
+	var s2 := sin(2.0 * a)
+	return 1.0 + back * (0.09 * sin(2.0 * a + 0.7) + 0.06 * sin(3.0 * a + 2.1) + 0.035 * sin(5.0 * a + 0.3)) \
+			+ 0.010 * sin(7.0 * a + 1.3) + 0.006 * sin(11.0 * a + 0.5) - 0.05 * s2 * s2
+
 ## How far out a spot is: 0 = the middle, 1 = the waterline (mean tide), more = out at sea.
 static func n_of(p: Vector2) -> float:
-	var x := absf(p.x / U / RX)
-	var z := absf((p.y / U - CZ) / RZ)
-	return pow(x * x * x + z * z * z, 1.0 / 3.0)
+	# var x := absf(p.x / U / RX)
+	# var z := absf((p.y / U - CZ) / RZ)
+	# return pow(x * x * x + z * z * z, 1.0 / 3.0)
+	var xx := p.x / U / RX
+	var zz := (p.y / U - CZ) / RZ
+	var x := absf(xx)
+	var z := absf(zz)
+	return pow(x * x * x + z * z * z, 1.0 / 3.0) / coast(atan2(zz, xx))
 
 ## Ground height in metres at an island-unit spot (the sea is at 0, plus the tide).
 static func ground_h(p: Vector2) -> float:
 	var n := n_of(p)
 	if n >= 1.0:
-		return maxf(-(n - 1.0) * 4.0, -3.0)
+		# return maxf(-(n - 1.0) * 4.0, -3.0)
+		var o := n - 1.0      # the beach's own slope carries on under the water, then drops away: no kink at the waterline
+		return maxf(-2.3 * o - 9.0 * o * o, -3.0)
 	var x := p.x / U
 	var z := p.y / U
 	var h := 1.15 * (1.0 - n * n)
 	h += 3.2 * exp(-((x + 3.0) * (x + 3.0) / 260.0 + (z + 20.0) * (z + 20.0) / 26.0))      # the ridge behind the palms
-	h += 0.05 * sin(x * 0.9 + z * 0.5) * sin(z * 0.7 - x * 0.3) * (1.0 - n)                # low dunes
+	# h += 0.05 * sin(x * 0.9 + z * 0.5) * sin(z * 0.7 - x * 0.3) * (1.0 - n)                # low dunes
+	var inland := 1.0 - n
+	h += 0.05 * sin(x * 0.9 + z * 0.5) * sin(z * 0.7 - x * 0.3) * inland                   # low dunes
+	h += 0.16 * sin(x * 0.31 + z * 0.23 + 1.0) * sin(z * 0.27 - x * 0.17) * minf(inland * 3.0, 1.0)      # long soft swells in the sand
+	h += 0.07 * exp(-(n - 0.87) * (n - 0.87) / 0.0018)      # the berm: the low crest the highest waves leave
 	return h
 
 static func walkable(p: Vector2) -> bool:
@@ -308,6 +337,7 @@ func setup(e) -> void:
 	root = Node3D.new()
 	add_child(root)
 	sorted = root
+	land = Land.new()
 	_build_env()
 	_build_terrain()
 	_build_sea()
@@ -493,7 +523,17 @@ func _build_env() -> void:
 	moon.light_color = Color(0.62, 0.72, 1.0)
 	root.add_child(moon)
 
+## The ground: a fine mesh (half-metre squares) with the sand shader (owner 2026-12-22: "smooth contours,
+## realistic"). The old one-metre mesh with painted corners is `_build_terrain_flat` below, unused.
 func _build_terrain() -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = land.terrain_mesh(ground_h, n_of, U)
+	_sand_mat = land.sand_material()
+	mi.material_override = _sand_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+func _build_terrain_flat() -> void:
 	var x0 := -52.0
 	var z0 := -42.0
 	var nx := 104
@@ -571,10 +611,11 @@ func _build_sea() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(1000, 1000)      # follows the camera (tick): as far as the camera sees, every way
 	water.mesh = pm
-	_sea_mat = ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = SEA_SHADER
-	_sea_mat.shader = sh
+	# _sea_mat = ShaderMaterial.new()
+	# var sh := Shader.new()
+	# sh.code = SEA_SHADER
+	# _sea_mat.shader = sh
+	_sea_mat = land.sea_material()
 	water.material_override = _sea_mat
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(water)
@@ -630,7 +671,8 @@ func _build_scenery() -> void:
 		root.add_child(f)
 	# the cave rock: cliffs piled round a dark mouth that faces the camp
 	for c in [[0, 0.0, 0.0, 7.0, 0], [1, -3.2, 1.6, 5.2, 80], [2, 2.6, -2.2, 5.8, 200], [3, -1.0, -3.4, 6.4, 130], [1, 2.8, 2.6, 3.6, 300]]:
-		var cl := _fit(_model(M.CLIFFS[int(c[0])]), float(c[3]))
+		# var cl := _fit(_model(M.CLIFFS[int(c[0])]), float(c[3]))      # the kit's flat grey cliffs
+		var cl: Node3D = land.rock(40 + int(c[0]) + int(c[4]), float(c[3]) * 1.05, float(c[3]) * 0.72, float(c[3]) * 0.9, 2)
 		cl.position = Vector3(ROCK.x + float(c[1]), ground_h(Vector2(ROCK.x + float(c[1]), ROCK.z + float(c[2])) * U) - 0.5, ROCK.z + float(c[2]))
 		cl.rotation.y = deg_to_rad(float(c[4]))
 		root.add_child(cl)
@@ -656,7 +698,10 @@ func _build_scenery() -> void:
 		var p := Vector2(x, z) * U
 		if absf(x) < 19.0 and z > 0.0 and n_of(p) < 1.22:
 			continue      # the camp's own shore stays clear
-		var r := _fit(_model(M.ROCKS[rng.randi() % M.ROCKS.size()]), rng.randf_range(0.6, 2.6))
+		# var r := _fit(_model(M.ROCKS[rng.randi() % M.ROCKS.size()]), rng.randf_range(0.6, 2.6))
+		var rk := rng.randi() % M.ROCKS.size()      # the same draws as the kit rocks took, so each stays where it was
+		var rh := rng.randf_range(0.6, 2.6)
+		var r: Node3D = land.rock(rk + (i % 3) * 7, rh * 1.45, rh, rh * 1.2)
 		if n_of(p) < WADE + 0.05:      # only the ones she could reach
 			Solids.add(p, _footprint(r) * U)
 		r.position = to3(p, -0.25)
@@ -697,6 +742,8 @@ func _build_scenery() -> void:
 # ================================================================ models
 
 func _model(key: String) -> Node3D:
+	if key == "#bamboo":
+		return land.bamboo()
 	if key.begins_with("#"):
 		return _shape(key)
 	if not _packed.has(key):
@@ -1290,6 +1337,11 @@ func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: f
 	env.fog_light_color = hor
 	env.fog_density = {"fog": 0.03, "storm": 0.012, "rain": 0.008, "drizzle": 0.005, "overcast": 0.004}.get(weather, 0.0015)
 	_sea_mat.set_shader_parameter("horizon_col", hor)
+	_sea_mat.set_shader_parameter("sun_dir", sd)
+	_sea_mat.set_shader_parameter("sun_col", Color(1.0, 0.93, 0.78).lerp(tint, 0.5))
+	_sea_mat.set_shader_parameter("sun_on", 0.0 if wet else day)
+	if _sand_mat:
+		_sand_mat.set_shader_parameter("rain", 1.0 if weather in ["rain", "storm", "drizzle"] else 0.0)
 	var water_light := (tint * lerpf(0.3, 1.0, inten)).lerp(Color(0.6, 0.64, 0.7) * lerpf(0.3, 1.0, inten), 0.5 if wet else 0.0)
 	if skull:
 		water_light = Color(water_light.r * 0.9, water_light.g * 0.5, water_light.b * 0.6)
@@ -1347,6 +1399,9 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 	var tide: float = (engine.tide_level() - 0.5) * 0.3 if engine.has_method("tide_level") else 0.0
 	water.position.y = tide
 	_sea_mat.set_shader_parameter("level", tide)
+	if _sand_mat:
+		_sand_mat.set_shader_parameter("level", tide)
+	land.rock_material().set_shader_parameter("level", tide)
 	var k := 0
 	for id in _palms:
 		k += 1
@@ -1568,6 +1623,14 @@ func _update_glows() -> void:
 	while i < _arrows.size():
 		_arrows[i].visible = false
 		i += 1
+
+## Where the goal arrows are right now (the game points to them when they are off the screen).
+func mark_points() -> Array:
+	var out: Array = []
+	for a in _arrows:
+		if a.visible:
+			out.append(a.position)
+	return out
 
 ## A one-shot puff at island spot `p`: "dust" (gather / salvage), "spark" (made / built), "chips" (crate).
 func burst(p: Vector2, kind: String) -> void:

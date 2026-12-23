@@ -196,7 +196,7 @@ Deno.test("INT banks: 5 per tier, EN and ES line up, the answer never among the 
   for (const [name, bank] of Object.entries({ FEEL, CHANGE, HELP, SARCASM }) as [string, any][]) {
     for (const lang of ["en", "es"]) {
       bank[lang].forEach((tier: any[], t: number) => {
-        assertEquals(tier.length, 5, `${name} ${lang} tier ${t}`);
+        assert(tier.length >= 8, `${name} ${lang} tier ${t}`);
         assertEquals(tier.length, bank.en[t].length);
         for (const [, , ans, wrong, why] of tier) {
           assertEquals(wrong.length, 3);
@@ -209,7 +209,7 @@ Deno.test("INT banks: 5 per tier, EN and ES line up, the answer never among the 
   }
   for (const lang of ["en", "es"] as const) {
     FAUXPAS[lang].forEach((tier, t) => {
-      assertEquals(tier.length, 5);
+      assert(tier.length >= 8);
       // the Spanish version of each story has the same answer as the English one
       assertEquals(tier.map((x) => x[4]), FAUXPAS.en[t].map((x) => x[4]), `FAUXPAS ${lang} tier ${t}`);
       for (const [story, quote, a, b] of tier) assert(story.length > 20 && quote.length > 3 && a !== b);

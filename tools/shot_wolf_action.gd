@@ -17,6 +17,100 @@ func _world(game, n: int) -> void:
 		game.engine.set_task(game.Data.WORLD_TASKS[0])
 	game._begin()
 
+## A fixed spot for "@look_<name>": [where the wolf stands, what it looks at] (world px).
+func _look_spot(name: String) -> Array:
+	var e = game.engine
+	var t = e.terrain
+	var k: float = e.map_k
+	var at: Vector2 = e.hero.p
+	var stare: Vector2 = at + Vector2(0, -1000)
+	match name:
+		"meadow":
+			at = t.dry_spot((e.den as Vector2) + Vector2(1300, 1500))
+			stare = at + Vector2(-900, -1400)
+		"valley":
+			at = t.dry_spot((e.landmark as Vector2) + Vector2(300, 500))
+			stare = at + Vector2(2500, 1500)
+		"westwood", "edge":
+			# The 6000 px line running south with the most forest on it (the bench's forest spot).
+			var rg: Dictionary = e.region("west")
+			var r: Rect2 = rg.rect if not rg.is_empty() else Rect2(Vector2.ZERO, t.world * 0.25)
+			var bs := -1.0
+			at = r.get_center()
+			var y := r.position.y + 1500.0
+			while y < r.end.y - 7500.0:
+				var x := r.position.x + 1500.0
+				while x < r.end.x - 1500.0:
+					var sc := 0.0
+					for j in 11:
+						var q := Vector2(x, y + 600.0 * float(j))
+						sc += float(t.forest_at(q)) - float(t.water_at(q)) * 4.0 - float(t.slope_at(q)) * 6.0
+					if sc > bs + 0.001:
+						bs = sc
+						at = Vector2(x, y)
+					x += 600.0
+				y += 600.0
+			stare = at + Vector2(0, 3000)
+			if name == "edge":
+				# Open ground near that wood, looking back at it from ~60 m.
+				var best := at
+				var bd := 1e18
+				for i in 400:
+					var q2: Vector2 = at + Vector2.from_angle(float(i) * 2.39996) * (400.0 + float(i) * 22.0)
+					if q2.x < 200.0 or q2.y < 200.0 or q2.x > t.world.x - 200.0 or q2.y > t.world.y - 200.0:
+						continue
+					var open := 0.0
+					for o in [Vector2.ZERO, Vector2(500, 0), Vector2(-500, 0), Vector2(0, 500), Vector2(0, -500)]:
+						open = maxf(open, float(t.forest_at(q2 + o)) + float(t.water_at(q2 + o)) * 3.0)
+					if open < 0.08 and q2.distance_to(at) < bd:
+						bd = q2.distance_to(at)
+						best = q2
+				stare = at
+				at = best
+		"farm":
+			for pl in e.places:
+				if str(pl.id) == "site_farm":
+					stare = pl.p
+					at = t.dry_spot((pl.p as Vector2) + Vector2(1300, 1700))
+		"steppe":
+			at = t.dry_spot(Vector2(9800, 4600) * k)
+			stare = at + Vector2(2000, -1500)
+		"water":
+			# The lake nearest the home den, from its shore.
+			var bd2 := 1e18
+			for lk in t.lakes:
+				var dl: float = (lk.c as Vector2).distance_to(e.den)
+				if dl < bd2:
+					bd2 = dl
+					stare = lk.c
+					at = t.dry_spot((lk.c as Vector2) + Vector2(float(lk.r.x) * 1.3, float(lk.r.y) * 0.5))
+		"snow":
+			at = t.dry_spot(Vector2(5900, 1500) * k)
+			stare = at + Vector2(-800, -3000)
+		"snowline", "band":
+			# Up a line north from the valley until the first snow lies; stand a little before it, looking along it.
+			var x2: float = 4300.0 * k
+			var y2: float = 3400.0 * k
+			while y2 > 200.0 and float(t.snow_at(Vector2(x2, y2))) < 0.3:
+				y2 -= 100.0
+			# at = t.dry_spot(Vector2(x2, y2 + 1500.0))
+			# stare = at + Vector2(-1200, -2600)
+			# (that spot put the camera inside a pine) The most open ground a little south of the line; "band" = further
+			# south, in the frost band.
+			var back: float = 1300.0 if name == "snowline" else 3600.0
+			var bo := 1e18
+			at = Vector2(x2, y2 + back)
+			for i in 200:
+				var q3: Vector2 = Vector2(x2, y2 + back) + Vector2.from_angle(float(i) * 2.39996) * (float(i) * 18.0)
+				var sc3 := absf(q3.y - (y2 + back)) * 0.0004
+				for o3 in [Vector2.ZERO, Vector2(400, 0), Vector2(-400, 0), Vector2(0, 400), Vector2(0, -400), Vector2(0, 800)]:
+					sc3 += float(t.forest_at(q3 + o3)) + float(t.water_at(q3 + o3)) * 3.0 + float(t.slope_at(q3 + o3)) * 6.0
+				if sc3 < bo:
+					bo = sc3
+					at = q3
+			stare = at + Vector2(-500, -2600)
+	return [at, stare]
+
 func _wait(frames: int) -> void:
 	for i in frames:
 		await process_frame
@@ -36,6 +130,14 @@ func _run() -> void:
 	game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("landing.png"))
 	# Optional view levels: ids like "c01@1@3" = mission, view index, zoom index (see VIEWS / ZOOMS in the game).
 	for id_arg in ids:
+		# 2026-12-22 (look pass): "gfx=<quality>:<view distance>" sets the Display setting for the ids after it
+		# (indexes into the world's QUALITY / VIEW_DIST; nothing is saved).
+		if str(id_arg).begins_with("gfx="):
+			var gq: PackedStringArray = str(id_arg).substr(4).split(":")
+			game.gfx_q = int(gq[0])
+			game.view_d = int(gq[1]) if gq.size() > 1 else 1
+			game._apply_gfx()
+			continue
 		var parts: PackedStringArray = str(id_arg).split("@")
 		var id: String = parts[0]
 		if parts.size() > 1:
@@ -209,6 +311,36 @@ func _run() -> void:
 			if parts[3] == "bugs":
 				at = game.engine.terrain.dry_spot(game.engine.den + Vector2(1600, 900))
 				stare = at + Vector2(0, -900)
+			# 2026-12-22 (the season, the far trees): "@look_<spot>" = ONE picture standing still at a fixed spot, saved as
+			# <out>/<spot>[_<hour or weather>].png: look_meadow (by the home den), look_westwood (dense forest), look_edge (a
+			# wood seen across open ground: the near / far tree tiers), look_farm, look_steppe, look_snowline (the first snow,
+			# seen from the warm side), look_snow (the Snowpeaks), look_valley (from a rise over the home valley).
+			if parts[3].begins_with("look_"):
+				for rg in game.engine.regions:
+					game.engine.open_region(rg.id)
+				var ls: Array = _look_spot(parts[3].substr(5))
+				at = ls[0]
+				stare = ls[1]
+				var hour: float = 0.3
+				if parts.size() > 4 and parts[4] == "dusk":
+					hour = 0.615
+				elif parts.size() > 4 and parts[4] == "night":
+					hour = 0.8
+				elif parts.size() > 4 and parts[4] == "dawn":
+					hour = 0.03
+				for i in 70:
+					game.engine.hero.p = at
+					game.engine.hero.v = Vector2.ZERO
+					game.engine.hero.face = (stare - at).normalized()
+					game.engine.clock = hour
+					if game.world != null:
+						game.world.cam_yaw = atan2(game.engine.hero.face.x, game.engine.hero.face.y)
+						if i < 3:
+							game.world.snap()
+					await process_frame
+				game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s%s.png" % [parts[3].substr(5), ("_" + parts[4]) if parts.size() > 4 else ""]))
+				print("SHOT ", parts[3], " pos=", at, " fps=", Engine.get_frames_per_second())
+				continue
 			game.engine.hero.p = at
 			if parts[3] == "bugs" and game.world != null:
 				var w3 = game.world.wild3d

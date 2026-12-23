@@ -21,6 +21,14 @@ extends RefCounted
 ##   GHOST arrows glide straight through other arrows (only the shape's own edges matter);
 ##   LOCKED arrows ("wait" > 0) stay put until that many other arrows have left the shape.
 ## More shapes too, with holes and gaps (tunnel, window, frame, twin, pillars, gate).
+## 2026-12-22 (owner, on level 32: "arrow concentration can be higher... smaller squares, and more
+## arrows", "a variety of arrows", "a variety of cubes, including ones with holes, gaps"):
+##   everything above now starts in the first 30 levels (it used to start between 30 and 140),
+##   the grid is finer and fuller, and two more kinds:
+##   LINKED arrows (KIND_PAIR, teal, a matching badge on the tail) leave together: tap either one,
+##     both need a clear way out;
+##   RAM arrows (KIND_RAM, thick pink) knock the first arrow in their way off the shape and go on.
+## More shapes with holes and gaps (cee, notch, bridge, donut, comb, cage).
 ##
 ## Levels are built backwards (see generate()): each new arrow must be free while only the
 ## arrows placed before it exist, so removing them in reverse order solves the level.
@@ -28,12 +36,16 @@ extends RefCounted
 const DIRS := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 const LEVEL_COUNT := 500
 const MAX_HEARTS := 3
-const GEN_VERSION := 3  # bump if generate() changes, and re-bake the levels file (3: ghosts, locks, holed shapes)
+# const GEN_VERSION := 3  # bump if generate() changes, and re-bake the levels file (3: ghosts, locks, holed shapes)
+const GEN_VERSION := 4  # 4 (2026-12-22): finer and fuller grids, every kind early, linked + ram arrows, new shapes
 
 const KIND_ONE := "one"   # one head
 const KIND_TWO := "two"   # a head at each end
 const KIND_FORK := "fork" # one tail, 2-3 heads
 const KIND_GHOST := "ghost" # one head; its ray passes through other arrows
+const KIND_PAIR := "pair"   # one head; linked to another arrow ("link" = its id): both leave together
+const KIND_RAM := "ram"     # one head; knocks the first arrow in its way off the shape
+const MAX_PAIRS := 3        # per level: each pair has its own tail badge ("mark" 0..2)
 
 ## Named block shapes (coarse voxels). Original arrangements.
 const SHAPES := {
@@ -62,6 +74,14 @@ const SHAPES := {
 	"frame": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 2, 0], [1, 2, 0], [2, 2, 0], [0, 1, 0], [2, 1, 0],
 		[0, 0, 2], [1, 0, 2], [2, 0, 2], [0, 2, 2], [1, 2, 2], [2, 2, 2], [0, 1, 2], [2, 1, 2],
 		[0, 0, 1], [2, 0, 1], [0, 2, 1], [2, 2, 1]],                  # the 12 edges of a big cube
+	# 2026-12-22: more holes and gaps, small enough for the early levels.
+	"cee": [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 2, 0], [1, 2, 0]],                    # a C: a gap on one side
+	"bridge": [[0, 0, 0], [0, 1, 0], [1, 1, 0], [2, 1, 0], [3, 1, 0], [3, 0, 0]],      # a long span on two legs
+	"notch": [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]],  # a block with a corner bitten out
+	"donut": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 0, 1], [2, 0, 1], [0, 0, 2], [1, 0, 2], [2, 0, 2]],  # a flat ring, hole up
+	"comb": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0], [4, 0, 0], [0, 1, 0], [2, 1, 0], [4, 1, 0]],   # three teeth, two gaps
+	"cage": [[0, 0, 0], [2, 0, 0], [0, 0, 2], [2, 0, 2], [0, 1, 0], [2, 1, 0], [0, 1, 2], [2, 1, 2],
+		[0, 2, 0], [1, 2, 0], [2, 2, 0], [0, 2, 1], [2, 2, 1], [0, 2, 2], [1, 2, 2], [2, 2, 2]],  # four legs under a ring roof
 }
 
 # ---------- state ----------
@@ -70,7 +90,7 @@ var n: int = 3                 # small cubes per block edge
 var voxels: Dictionary = {}    # Vector3i block -> true
 var wraps: Dictionary = {}     # edge key -> true (convex edges an arrow bends over)
 var cells: Array = []          # every surface cell key (int)
-var arrows: Array = []         # [{id, kind, cells: [key...], heads: [{at, dir}], color, wait}]
+var arrows: Array = []         # [{id, kind, cells: [key...], heads: [{at, dir}], color, wait, link, mark}]
 var stops: Dictionary = {}     # cell key -> true
 var occ: Dictionary = {}       # cell key -> arrow id
 var hearts: int = MAX_HEARTS
@@ -190,7 +210,8 @@ func arrive_dir(a: int, b: int) -> int:
 
 ## Walk the ray from cell k heading d. Returns {"result": "exit"|"stop"|"blocked",
 ## "path": [cells walked, the stop or blocker included], "dir": dir at the last cell}.
-func ray(k: int, d: int, stops_are_walls: bool = false, ghost: bool = false) -> Dictionary:
+## `skip`: an arrow id the ray ignores (a ram looks past the arrow it knocks away).
+func ray(k: int, d: int, stops_are_walls: bool = false, ghost: bool = false, skip: int = -1) -> Dictionary:
 	var path: Array = []
 	var cur := k
 	var dir := d
@@ -203,7 +224,7 @@ func ray(k: int, d: int, stops_are_walls: bool = false, ghost: bool = false) -> 
 		path.append(cur)
 		if ghost:
 			continue  # a ghost only cares about the shape's edges
-		if occ.has(cur):
+		if occ.has(cur) and int(occ[cur]) != skip:
 			return {"result": "blocked", "path": path, "dir": dir, "by": int(occ[cur])}
 		if stops.has(cur):
 			return {"result": "blocked" if stops_are_walls else "stop", "path": path, "dir": dir, "by": -2}
@@ -227,7 +248,7 @@ func _vacate(a: Dictionary) -> void:
 			occ.erase(int(c))
 
 func add_arrow(kind: String, path: Array, heads: Array, color: int = 0, wait: int = 0) -> Dictionary:
-	var a := {"id": _next_id, "kind": kind, "cells": path.duplicate(), "heads": heads.duplicate(true), "color": color, "wait": wait}
+	var a := {"id": _next_id, "kind": kind, "cells": path.duplicate(), "heads": heads.duplicate(true), "color": color, "wait": wait, "link": -1, "mark": 0}
 	_next_id += 1
 	arrows.append(a)
 	_occupy(a)
@@ -242,6 +263,18 @@ func remove_arrow(id: int) -> void:
 	for o in arrows:  # every arrow that leaves opens each lock one step
 		if int(o.get("wait", 0)) > 0:
 			o.wait = int(o.wait) - 1
+		if int(o.get("link", -1)) == id:  # its linked arrow went without it (rammed, or the Remove help): a plain arrow now
+			o.link = -1
+			o.kind = KIND_ONE
+
+## Link two one-headed arrows as a pair with tail badge `mark`.
+func link_pair(a: Dictionary, b: Dictionary, mark: int) -> void:
+	a.kind = KIND_PAIR
+	b.kind = KIND_PAIR
+	a.link = int(b.id)
+	b.link = int(a.id)
+	a.mark = mark
+	b.mark = mark
 
 ## How many heads the player can choose between (forks fire all at once).
 static func choices(a: Dictionary) -> int:
@@ -249,12 +282,30 @@ static func choices(a: Dictionary) -> int:
 
 ## What tapping head `hi` of arrow `id` would do, without doing it.
 ## {"result": "exit"|"stop"|"blocked", "paths": [ray path per moving head], "dir", "head"}
+## 2026-12-22: also "ids" (every arrow that moves: a linked pair is two; paths / "dirs" run in the
+## same order for one-headed arrows) and "rammed" (ids a ram knocks off the shape).
 func preview(id: int, hi: int = 0) -> Dictionary:
 	var a := arrow_by_id(id)
 	if a.is_empty():
-		return {"result": "blocked", "paths": [], "head": 0}
+		return {"result": "blocked", "paths": [], "head": 0, "ids": [], "rammed": []}
 	if int(a.get("wait", 0)) > 0:  # locked: does not move at all
-		return {"result": "blocked", "paths": [], "head": 0, "locked": true, "dir": int(a.heads[0].dir)}
+		return {"result": "blocked", "paths": [], "head": 0, "locked": true, "dir": int(a.heads[0].dir), "ids": [id], "rammed": []}
+	if a.kind == KIND_PAIR and not arrow_by_id(int(a.get("link", -1))).is_empty():
+		var mate := arrow_by_id(int(a.link))
+		var r1 := ray(int(a.heads[0].at), int(a.heads[0].dir), true)
+		var r2 := ray(int(mate.heads[0].at), int(mate.heads[0].dir), true)
+		var both := "exit" if r1.result == "exit" and r2.result == "exit" else "blocked"
+		return {"result": both, "paths": [r1.path, r2.path], "dir": int(r1.dir), "dirs": [int(r1.dir), int(r2.dir)],
+			"head": 0, "ids": [id, int(mate.id)], "rammed": []}
+	if a.kind == KIND_RAM:
+		var h0: Dictionary = a.heads[0]
+		var rr := ray(int(h0.at), int(h0.dir))
+		if rr.result == "blocked" and int(rr.by) >= 0 and int(rr.by) != id:
+			var past := ray(int(h0.at), int(h0.dir), true, false, int(rr.by))
+			if past.result == "exit":  # one arrow in the way and clear beyond it: knock it off
+				return {"result": "exit", "paths": [past.path], "dir": int(past.dir), "dirs": [int(past.dir)], "head": 0,
+					"ids": [id], "rammed": [int(rr.by)]}
+		return {"result": rr.result, "paths": [rr.path], "dir": int(rr.dir), "dirs": [int(rr.dir)], "head": 0, "ids": [id], "rammed": []}
 	if a.kind == KIND_FORK:
 		var paths: Array = []
 		var res := "exit"
@@ -263,11 +314,19 @@ func preview(id: int, hi: int = 0) -> Dictionary:
 			paths.append(r.path)
 			if r.result != "exit":
 				res = "blocked"
-		return {"result": res, "paths": paths, "head": 0}
+		return {"result": res, "paths": paths, "head": 0, "ids": [id], "rammed": []}
 	hi = clampi(hi, 0, a.heads.size() - 1)
 	var h: Dictionary = a.heads[hi]
 	var r := ray(int(h.at), int(h.dir), false, a.kind == KIND_GHOST)
-	return {"result": r.result, "paths": [r.path], "dir": r.dir, "head": hi}
+	return {"result": r.result, "paths": [r.path], "dir": r.dir, "dirs": [int(r.dir)], "head": hi, "ids": [id], "rammed": []}
+
+## Carry out an "exit" preview: knocked arrows go first, then everything that leaves.
+func _do_exit(pv: Dictionary) -> void:
+	for b in pv.get("rammed", []):
+		_drop_stops(arrow_by_id(int(b)))
+		remove_arrow(int(b))
+	for i in pv.get("ids", []):
+		remove_arrow(int(i))
 
 ## Do the tap. Returns the preview plus "moved" (false = bump, which costs a heart).
 func tap(id: int, hi: int = 0) -> Dictionary:
@@ -279,17 +338,28 @@ func tap(id: int, hi: int = 0) -> Dictionary:
 		return pv
 	_push_history()
 	if pv.result == "exit":
-		remove_arrow(id)
+		# remove_arrow(id)
+		_do_exit(pv)
 	else:
 		_park(id, int(pv.head), pv.paths[0], int(pv.dir))
 	pv["moved"] = true
 	return pv
+
+## An arrow taken off the shape without moving (rammed, or the Remove help) takes the stops ahead
+## of it along: a stop nobody will ever use would wall in the forks and linked pairs behind it.
+func _drop_stops(a: Dictionary) -> void:
+	if a.is_empty() or stops.is_empty():
+		return
+	for h in a.heads:
+		for c in ray(int(h.at), int(h.dir), false, true).path:
+			stops.erase(int(c))
 
 ## Remove any arrow (the "Remove" help). Undo-able.
 func pluck(id: int) -> bool:
 	if arrow_by_id(id).is_empty():
 		return false
 	_push_history()
+	_drop_stops(arrow_by_id(id))
 	remove_arrow(id)
 	return true
 
@@ -380,6 +450,11 @@ func level_dict() -> Dictionary:
 		var ad := {"k": a.kind, "c": a.cells.duplicate(), "h": hs, "col": int(a.color)}
 		if int(a.get("wait", 0)) > 0:
 			ad["wt"] = int(a.wait)
+		if int(a.get("link", -1)) >= 0:  # the linked arrow's place in this list
+			for j in arrows.size():
+				if int(arrows[j].id) == int(a.link):
+					ad["lk"] = j
+					ad["mk"] = int(a.get("mark", 0))
 		ar.append(ad)
 	return {"n": n, "v": vx, "w": wraps.keys(), "s": stops.keys(), "a": ar}
 
@@ -403,7 +478,14 @@ func load_dict(d: Dictionary) -> bool:
 		var cl: Array = []
 		for c in a.c:
 			cl.append(int(c))
-		add_arrow(str(a.k), cl, hs, int(a.get("col", 0)), int(a.get("wt", 0)))
+		var na := add_arrow(str(a.k), cl, hs, int(a.get("col", 0)), int(a.get("wt", 0)))
+		if a.has("lk"):  # ids run 0.. in list order here, so the place is the id
+			na.link = int(a.lk)
+			na.mark = int(a.get("mk", 0))
+	for a in arrows:  # a pair whose other half is missing is a plain arrow
+		if a.kind == KIND_PAIR and arrow_by_id(int(a.link)).is_empty():
+			a.kind = KIND_ONE
+			a.link = -1
 	hearts = MAX_HEARTS
 	bumps = 0
 	history.clear()
@@ -442,10 +524,12 @@ func _solve(seen: Dictionary, budget: Array) -> Array:
 		progress = false
 		for a in arrows.duplicate():
 			for hi in choices(a):
-				if preview(int(a.id), hi).result == "exit":
+				var pv0 := preview(int(a.id), hi)
+				if pv0.result == "exit":
 					if first.is_empty():
 						first = [int(a.id), hi]
-					remove_arrow(int(a.id))
+					# remove_arrow(int(a.id))
+					_do_exit(pv0)
 					progress = true
 					break
 	if arrows.is_empty():
@@ -456,7 +540,7 @@ func _solve(seen: Dictionary, budget: Array) -> Array:
 	seen[h] = true
 	budget[0] -= 1
 	for a in arrows.duplicate():
-		if a.kind == KIND_FORK:
+		if a.kind == KIND_FORK or a.kind == KIND_PAIR:
 			continue
 		for hi in a.heads.size():
 			var pv := preview(int(a.id), hi)
@@ -484,46 +568,76 @@ func _sig() -> String:
 static func level_seed(lv: int) -> int:
 	return lv * 7919 + 104729
 
+## Shapes open at level `lv`. 2026-12-22: holes and gaps from level 7 on (they used to start at 60).
+## (old ladder: bar > 8, slab / ell > 16, tower / tee / block / plus > 36, twin / pillars > 60,
+##  tripod / arch / zig > 70, gate / window > 95, stairs / ring / jack > 110, tunnel / frame > 140)
+static func shape_pool(lv: int) -> Array:
+	var s: Array = ["cube"]
+	if lv > 3:
+		s += ["bar", "slab"]
+	if lv > 6:
+		s += ["ell", "tower", "twin"]
+	if lv > 10:
+		s += ["cee", "arch", "tee"]
+	if lv > 14:
+		s += ["notch", "ring", "pillars", "block"]
+	if lv > 19:
+		s += ["plus", "donut", "bridge", "tripod"]
+	if lv > 25:
+		s += ["gate", "window", "zig", "comb"]
+	if lv > 34:
+		s += ["tunnel", "stairs", "jack"]
+		s.erase("cube")
+	if lv > 45:
+		s += ["frame", "cage"]
+		s.erase("bar")
+	return s
+
+static func _shape_roll(lv: int) -> int:
+	return ((lv * 2654435761 + 40503) >> 11) & 0x7FFFFFFF
+
+## The shape of level `lv`: never the same as the level before it.
+static func shape_for(lv: int) -> String:
+	var pool := shape_pool(lv)
+	var i := _shape_roll(lv) % pool.size()
+	if lv > 1:
+		var before := shape_pool(lv - 1)
+		if str(before[_shape_roll(lv - 1) % before.size()]) == str(pool[i]):
+			i = (i + 1) % pool.size()
+	return str(pool[i])
+
 ## What level `lv` is made of. Every number here is the difficulty curve.
+## 2026-12-22 (owner, on level 32): finer grid, fuller, more and shorter arrows, every kind early.
+## (old curve: cells 84 -> 640 over the 500 levels, fill 0.62 -> 0.92, max_len 4 + lv / 20,
+##  wrap from 12, two-way 25, ghost 30, stop 45, lock 50, fork 70; level 32 was a 5 x 5 grid, 70% full)
 static func params(lv: int) -> Dictionary:
-	var shapes: Array = ["cube"]
-	if lv > 8:
-		shapes += ["bar"]
-	if lv > 16:
-		shapes += ["slab", "ell"]
-	if lv > 36:
-		shapes += ["tower", "tee", "block", "plus"]
-	if lv > 70:
-		shapes += ["tripod", "arch", "zig"]
-	if lv > 110:
-		shapes += ["stairs", "ring", "jack"]
-		shapes.erase("cube")
-	# 2026-12-12: holes and gaps. Added past the levels players had reached, so earlier levels keep their shape.
-	if lv > 60:
-		shapes += ["twin", "pillars"]
-	if lv > 95:
-		shapes += ["gate", "window"]
-	if lv > 140:
-		shapes += ["tunnel", "frame"]
-	var t := clampf(float(lv - 1) / (LEVEL_COUNT - 1), 0.0, 1.0)
+	var grow := pow(clampf(float(lv - 1) / 260.0, 0.0, 1.0), 0.6)
 	return {
-		"shapes": shapes,
-		"cells": int(lerpf(84.0, 640.0, minf(1.0, t * 1.25))),       # surface cells wanted
-		"fill": lerpf(0.62, 0.92, sqrt(t)),          # share of cells under arrows
-		"max_len": 4 + mini(8, lv / 20),
-		"wrap": 0.0 if lv < 12 else minf(0.5, 0.2 + lv * 0.001),
-		"two": 0.0 if lv < 25 else 0.16,
-		"stop": 0.0 if lv < 45 else 0.12,
-		"fork": 0.0 if lv < 70 else 0.14,
-		"ghost": 0.0 if lv < 30 else 0.08,   # 2026-12-12
-		"lock": 0.0 if lv < 50 else 0.1,     # 2026-12-12: share of one-way arrows that are locked
-		"pick": minf(0.97, 0.5 + lv * 0.005),        # how hard it tries to block earlier arrows
+		"shape": shape_for(lv),
+		"cells": int(lerpf(96.0, 760.0, grow)),      # surface cells wanted (level 32: a 7 x 7 grid on a cube)
+		"fill": lerpf(0.66, 0.95, sqrt(clampf(float(lv - 1) / 120.0, 0.0, 1.0))),  # share of cells under arrows
+		"max_len": 3 + mini(7, lv / 30),
+		"wrap": 0.0 if lv < 6 else minf(0.5, 0.2 + lv * 0.001),
+		"two": 0.0 if lv < 9 else 0.12,
+		"ghost": 0.0 if lv < 12 else 0.08,
+		"stop": 0.0 if lv < 15 else 0.10,
+		"lock": 0.0 if lv < 18 else 0.10,            # share of one-way arrows that are locked
+		"pair": 0.0 if lv < 22 else 0.08,
+		"ram": 0.0 if lv < 26 else 0.07,
+		"fork": 0.0 if lv < 30 else 0.10,
+		"pick": minf(0.97, 0.55 + lv * 0.006),       # how hard it tries to block earlier arrows
+		"tries": 6 + mini(10, lv / 5),               # candidates looked at per arrow (was always 6)
+		# An arrow at the rim pointing straight off the shape can never be blocked: half of every level
+		# was free from the first tap. `deep` = how often such a candidate is turned down.
+		"deep": clampf(float(lv - 4) / 40.0, 0.0, 0.85),
 		"turn": minf(0.5, 0.25 + lv * 0.002),
 	}
 
 ## Endless mode past the last level: a random polycube, everything on.
 static func endless_params(i: int) -> Dictionary:
 	var p := params(LEVEL_COUNT)
+	p.erase("shape")
+	p["tries"] = 8  # built on the phone, not baked: keep it quick
 	p["random_shape"] = 4 + (i % 9)
 	return p
 
@@ -534,17 +648,25 @@ func load_level(lv: int) -> void:
 
 # ---------- generator ----------
 
+var _gen_pairs: int = 0        # generator only: linked pairs placed so far
+var _gen_count: Dictionary = {}  # generator only: kind -> arrows placed
+var _gen_deep: float = 0.0     # generator only: chance to turn down an arrow with a very short way out
+var _gen_fails: int = 0        # generator only: rounds in which no arrow fitted
+
 func generate(p: Dictionary, seed_: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var blocks: Array
 	if p.has("random_shape"):
 		blocks = _random_polycube(rng, int(p.random_shape))
+	elif p.has("shape"):
+		blocks = SHAPES[p.shape]
 	else:
 		blocks = SHAPES[p.shapes[rng.randi_range(0, p.shapes.size() - 1)]]
 	set_shape(blocks, 1)
 	var faces := cells.size()
-	set_shape(blocks, clampi(int(round(sqrt(float(p.cells) / faces))), 3, 8))
+	# set_shape(blocks, clampi(int(round(sqrt(float(p.cells) / faces))), 3, 8))
+	set_shape(blocks, clampi(int(round(sqrt(float(p.cells) / faces))), 2, 10))  # 2026-12-22: finer grids allowed
 	wraps.clear()
 	for e in convex_edges():
 		if rng.randf() < float(p.wrap):
@@ -557,10 +679,18 @@ func generate(p: Dictionary, seed_: int) -> void:
 	var covered := 0
 	var fails := 0
 	_ray_map = {}
-	while covered < want and fails < 40:
+	_ray_cells = {}
+	_gen_pairs = 0
+	_gen_count = {}
+	_gen_deep = float(p.get("deep", 0.0))
+	while covered < want and fails < 60:
+		_gen_fails = fails
+		if fails == 30:
+			_gen_deep = 0.0  # the board is nearly full: take what still fits
 		var best: Dictionary = {}
 		var best_score := -1
-		for _t in 6:
+		# for _t in 6:
+		for _t in int(p.get("tries", 6)):
 			var cand := _candidate(rng, p)
 			if cand.is_empty():
 				continue
@@ -575,9 +705,16 @@ func generate(p: Dictionary, seed_: int) -> void:
 			continue
 		var a := add_arrow(best.kind, best.cells, best.heads, _next_id)
 		covered += a.cells.size()
+		_gen_count[best.kind] = int(_gen_count.get(best.kind, 0)) + 1
 		if best.has("stop"):
 			stops[int(best.stop)] = true
-		_build_ray_map()
+		_ray_update(a, int(best.get("stop", -1)))
+		if best.has("mate"):
+			var b := add_arrow(KIND_PAIR, best.mate.cells, best.mate.heads, _next_id)
+			covered += b.cells.size()
+			link_pair(a, b, _gen_pairs)
+			_gen_pairs += 1
+			_ray_update(b)
 	# Locks: an arrow may wait for up to 3 others to leave, never more than were placed after it
 	# (those all leave before it in the reverse-order solution, so the level stays solvable).
 	if float(p.get("lock", 0.0)) > 0.0:
@@ -591,6 +728,7 @@ func generate(p: Dictionary, seed_: int) -> void:
 	history.clear()
 
 var _ray_map: Dictionary = {}  # generator only: cell -> {arrow id: true} for rays over it
+var _ray_cells: Dictionary = {}  # generator only: arrow id -> the cells its rays run over
 
 func _build_ray_map() -> void:
 	_ray_map = {}
@@ -601,10 +739,44 @@ func _build_ray_map() -> void:
 					_ray_map[c] = {}
 				_ray_map[c][int(a.id)] = true
 
+## 2026-12-22: the ray map is kept up to date arrow by arrow (the full rebuild after every arrow
+## took seconds on the finer grids): the new arrow's rays go in, and only the arrows whose rays
+## ran over its cells are looked at again.
+func _ray_update(a: Dictionary, stop_cell: int = -1) -> void:
+	var hit := {}
+	var over: Array = a.cells.duplicate()
+	if stop_cell >= 0:
+		over.append(stop_cell)
+	for c in over:
+		if _ray_map.has(int(c)):
+			hit.merge(_ray_map[int(c)])
+	for id in hit:
+		var o := arrow_by_id(int(id))
+		if not o.is_empty():
+			_ray_set(o)
+	_ray_set(a)
+
+func _ray_set(a: Dictionary) -> void:
+	var id := int(a.id)
+	for c in _ray_cells.get(id, []):
+		if _ray_map.has(c):
+			_ray_map[c].erase(id)
+	var cs: Array = []
+	for h in a.heads:
+		cs += ray(int(h.at), int(h.dir), false, a.kind == KIND_GHOST).path
+	_ray_cells[id] = cs
+	for c in cs:
+		if not _ray_map.has(c):
+			_ray_map[c] = {}
+		_ray_map[c][id] = true
+
 ## How many placed arrows this candidate would block (more = deeper puzzle).
 func _blocking_score(cand: Dictionary) -> int:
 	var hit := {}
-	for c in cand.cells:
+	var over: Array = cand.cells
+	if cand.has("mate"):
+		over = over + cand.mate.cells
+	for c in over:
 		if _ray_map.has(int(c)):
 			hit.merge(_ray_map[int(c)])
 	return hit.size()
@@ -614,31 +786,43 @@ func _free_cell(k: int) -> bool:
 
 ## A new arrow that is free right now, or {}. Its ray must reach a cliff with stops counted as
 ## walls, so arrows placed later never meet an earlier stop. It may bring its own stop.
+## 2026-12-22: the kind is rolled first. A ghost only needs the shape's edges clear, a ram may have
+## one arrow in its way (it knocks it off), a pair brings its linked arrow ("mate").
 func _candidate(rng: RandomNumberGenerator, p: Dictionary) -> Dictionary:
-	for _attempt in 12:
+	for _attempt in 16:
 		var head := int(cells[rng.randi_range(0, cells.size() - 1)])
 		if not _free_cell(head):
 			continue
 		var d := rng.randi_range(0, 5)
 		if axis(d) == axis(key_normal(head)):
 			continue
-		var r := ray(head, d, true)
-		if r.result != "exit":
-			continue
 		var roll := rng.randf()
 		var kind := KIND_ONE
-		if roll < float(p.fork):
-			kind = KIND_FORK
-		elif roll < float(p.fork) + float(p.two):
-			kind = KIND_TWO
-		elif roll < float(p.fork) + float(p.two) + float(p.get("ghost", 0.0)):
-			kind = KIND_GHOST  # (same roll as before, so levels without ghosts come out unchanged)
+		var edge := 0.0
+		for kd in [[KIND_FORK, "fork"], [KIND_TWO, "two"], [KIND_GHOST, "ghost"], [KIND_PAIR, "pair"], [KIND_RAM, "ram"]]:
+			edge += float(p.get(kd[1], 0.0))
+			if roll < edge:
+				# never more than its share: ghosts and rams fit almost anywhere, so they would take over a full board
+				if int(_gen_count.get(kd[0], 0)) <= float(p.get(kd[1], 0.0)) * (arrows.size() + 4):
+					kind = kd[0]
+				break
+		if kind == KIND_PAIR and _gen_pairs >= MAX_PAIRS:
+			kind = KIND_ONE
+		var r := ray(head, d, true, kind == KIND_GHOST)
+		if kind == KIND_RAM and r.result == "blocked" and int(r.by) >= 0:
+			r = ray(head, d, true, false, int(r.by))  # one arrow to knock away, clear beyond it
+		if r.result != "exit":
+			continue
+		if r.path.size() < 2 and kind != KIND_GHOST and rng.randf() < _gen_deep:
+			continue
 		if kind == KIND_FORK:
 			var f := _make_fork(rng, head, d, p)
 			if not f.is_empty():
 				return f
 			continue
-		var minl := 3 if kind == KIND_TWO else 1
+		# var minl := 3 if kind == KIND_TWO else 1
+		# 2026-12-22: one-cell arrows (a bare head) only once the board is nearly full, to close the gaps
+		var minl := 3 if kind == KIND_TWO else (2 if _gen_fails < 30 else 1)
 		var body := _grow(rng, head, d, rng.randi_range(minl, int(p.max_len)), float(p.turn), r.path)
 		if body.size() < minl:
 			continue
@@ -650,10 +834,41 @@ func _candidate(rng: RandomNumberGenerator, p: Dictionary) -> Dictionary:
 			var tail_dir := arrive_dir(int(path[1]), int(path[0]))
 			heads = [{"at": int(path[0]), "dir": tail_dir}, {"at": head, "dir": d}]
 		var cand := {"kind": kind, "cells": path, "heads": heads}
-		if kind != KIND_GHOST and rng.randf() < float(p.stop) and r.path.size() >= 2:
+		if kind == KIND_PAIR:
+			var mate := _mate(rng, p, path, r.path)
+			if mate.is_empty():
+				cand.kind = KIND_ONE
+			else:
+				cand["mate"] = mate
+		if (cand.kind == KIND_ONE or cand.kind == KIND_TWO) and rng.randf() < float(p.stop) and r.path.size() >= 2:
 			cand["stop"] = int(r.path[rng.randi_range(1, r.path.size() - 1)])
 		return cand
 	return {}
+
+## The second arrow of a linked pair: free while the first one (cells `first`, ray `first_ray`)
+## is on the shape, and not in its way. {} if none is found.
+func _mate(rng: RandomNumberGenerator, p: Dictionary, first: Array, first_ray: Array) -> Dictionary:
+	for c in first:
+		occ[int(c)] = -9
+	var out := {}
+	for _t in 14:
+		var head := int(cells[rng.randi_range(0, cells.size() - 1)])
+		if not _free_cell(head) or first_ray.has(head):
+			continue
+		var d := rng.randi_range(0, 5)
+		if axis(d) == axis(key_normal(head)):
+			continue
+		var r := ray(head, d, true)
+		if r.result != "exit":
+			continue
+		var body := _grow(rng, head, d, rng.randi_range(1, int(p.max_len)), float(p.turn), r.path + first_ray)
+		var path: Array = body.duplicate()
+		path.reverse()
+		out = {"cells": path, "heads": [{"at": head, "dir": d}]}
+		break
+	for c in first:
+		occ.erase(int(c))
+	return out
 
 ## Random walk backwards from the head: free cells only, convex edges only where they wrap.
 ## Returns [head, ..., tail] (may be shorter than `length`).

@@ -4,6 +4,7 @@
 // is saved between Edge Function calls (sessions.state.rng), so the sequence of
 // RNG draws — and therefore every item — is exactly the prototype's.
 
+import { faceKey } from "./face.ts";
 import { auc2, clamp, composite, dOf, eap, GATE, lz, sum } from "./irt.ts";
 import { Rng } from "./rng.ts";
 import { checkAnswer, type Ctx, GENS, type Item, type Key, type Lang } from "./gens/index.ts";
@@ -28,19 +29,20 @@ export const SEC_GENS: Record<string, [string, number][]> = {
  *  v5 the second NAT set (gens/nat2.ts), v6 the second KIN set (gens/kin2.ts),
  *  v7 the second EXI set (gens/exi2.ts), v8 the Self test's wider pool + "Will you remember?"
  *  (selfGens, gens/self2.ts), v9 the second INT set (gens/int2.ts) and the new hairstyles
- *  3..11 on every face (restyle).
+ *  3..11 on every face (restyle), v10 two or more new types per section (gens/new10.ts, 2026-12-22)
+ *  and names / numbers in "Will you remember?".
  *  Within a section the prototype's
  *  generators keep half the weight and the added ones share the other half. */
-export const GV = 9;
+export const GV = 10;
 const SEC_GENS_ADDED: Record<string, [number, string[]][]> = {
-  LOG: [[1, ["symsum", "scales", "ordering", "letters", "funcmachine", "operators", "fraccmp", "wordprob", "dice", "sudoku"]]],
-  SPA: [[2, ["paperfold", "cubenet", "gears", "mirror", "countshapes", "cubecount", "direction", "pieces"]]],
-  LIN: [[3, ["remote", "synonym", "cloze", "unscramble", "proverb", "inference"]]],
-  MUS: [[4, ["rhythm", "transpose", "beat", "contour", "cadence", "consonance"]]],
-  NAT: [[5, ["inherit", "foodweb", "idkey", "camo", "spotdiff"]]],
-  KIN: [[6, ["gonogo", "pursuit", "trace", "tapbeat", "dragfit"]]],
-  EXI: [[7, ["wason", "necsuf", "assume", "contradict", "crt"]]],
-  INT: [[9, ["flash", "smile", "gaze", "intensity", "facemem", "eyes", "tom", "feel", "change", "sarcasm", "fauxpas", "help", "posture"]]],
+  LOG: [[1, ["symsum", "scales", "ordering", "letters", "funcmachine", "operators", "fraccmp", "wordprob", "dice", "sudoku"]], [10, ["setcount", "calendar"]]],
+  SPA: [[2, ["paperfold", "cubenet", "gears", "mirror", "countshapes", "cubecount", "direction", "pieces"]], [10, ["clockmirror", "gridwalk"]]],
+  LIN: [[3, ["remote", "synonym", "cloze", "unscramble", "proverb", "inference"]], [10, ["sayend", "clues"]]],
+  MUS: [[4, ["rhythm", "transpose", "beat", "contour", "cadence", "consonance"]], [10, ["highest", "notecount"]]],
+  NAT: [[5, ["inherit", "foodweb", "idkey", "camo", "spotdiff"]], [10, ["animalq", "traitfit"]]],
+  KIN: [[6, ["gonogo", "pursuit", "trace", "tapbeat", "dragfit"]], [10, ["hold", "arrows"]]],
+  EXI: [[7, ["wason", "necsuf", "assume", "contradict", "crt"]], [10, ["liars", "ifthen"]]],
+  INT: [[9, ["flash", "smile", "gaze", "intensity", "facemem", "eyes", "tom", "feel", "change", "sarcasm", "fauxpas", "help", "posture"]], [10, ["gift", "strongest"]]],
 };
 /** gv 9: faces drawn by the prototype's generators get one of the new hairstyles 3..11
  *  (cosmetic: the answer never depends on the hair). Walks display for face identities. */
@@ -100,11 +102,16 @@ export interface Resp { sec: string; gid: string; d: number; a: number; b: numbe
 export interface IqState {
   rng: number;
   used: string[];
+  /** bank items of the player's last tests, oldest first (session-start; registry.ts pickSeen) */
+  seen?: string[];
   lastSec: string | null;
   /** generator version the client can draw (absent = 0, the prototype's generators) */
   gv?: number;
   /** SELF only: starting theta (mean of the player's LOG / SPA standings) and their % prediction */
   selfStart?: number;
+  /** All-mixed only: sections the player can't do now (no sound, no touchscreen...). They are never
+   *  drawn, and answers already given in them don't count (owner, 2026-12-22: skipped, not failed). */
+  skip?: string[];
   pred?: number | null;
   /** SELF only: each "Will you remember?" trial (guess, got, pairs), added by item-answer */
   recall?: { g: number; s: number; n: number }[];
@@ -115,11 +122,18 @@ export function newIqState(seed: number, extra: Partial<IqState> = {}): IqState 
 }
 
 /** Runner.pickSection for an IQ test (mixed: the section with the highest SE, never twice in a row). */
-function pickIqSection(r: Rng, scope: string, resp: Resp[], lastSec: string | null): string {
+/** The sections a client may leave out of an all-mixed test: known ones, and never so many that
+ *  fewer than two are left. */
+export function cleanSkip(scope: string, xs: unknown): string[] {
+  if (scope !== "ALL" || !Array.isArray(xs)) return [];
+  const out = MIXED_POOL.filter((s) => xs.includes(s));
+  return MIXED_POOL.length - out.length >= 2 ? out : [];
+}
+function pickIqSection(r: Rng, scope: string, resp: Resp[], lastSec: string | null, skip: string[] = []): string {
   if (scope !== "ALL") return scope;
   let best = "", bse = -1;
   for (const s of r.shuffle(MIXED_POOL)) {
-    if (s === lastSec) continue;
+    if (s === lastSec || skip.includes(s)) continue;
     const rs = resp.filter((x) => x.sec === s);
     const se = rs.length ? eap(rs).se : 1.5;
     if (se > bse) { bse = se; best = s; }
@@ -129,21 +143,40 @@ function pickIqSection(r: Rng, scope: string, resp: Resp[], lastSec: string | nu
 
 /** Runner.next() + makeItem() for an IQ session. `resp` = every answered item so far, in order.
  *  Mutates `state` (rng, used, lastSec); persist it afterwards. */
+/** One question that wasn't asked yet: remade (up to 12 times) while the player has already met it in this
+ *  test, or, for the first half of the tries, in the last ones (`seen`). Its key joins `used`. */
+export function makeFresh(gid: string, d: number, r: Rng, ctx: Ctx, gv: number): Item | null {
+  let item = GENS[gid].make(d, r, ctx);
+  if (gv < FACE_GV || gid === RECALL) return item;
+  let old: Item | null = null, oldAt = Infinity; // all met before: the one asked longest ago
+  for (let i = 0; item && i < 12; i++) {
+    const k = faceKey(item);
+    if (!ctx.used.has(k)) { if (i >= 6 || !ctx.seen?.has(k)) { old = null; break; } } else {
+      const at = [...ctx.used].indexOf(k);
+      if (at < oldAt) { old = item; oldAt = at; }
+    }
+    if (i < 11) item = GENS[gid].make(d, r, ctx) ?? item;
+  }
+  if (old) item = old;
+  if (item) { ctx.used.delete(faceKey(item)); ctx.used.add(faceKey(item)); }
+  return item;
+}
+
 export function nextIqItem(scope: string, lang: Lang, resp: Resp[], state: IqState): Item {
   const r = new Rng(0, state.rng);
   const used = new Set(state.used);
   const self = scope === "SELF";
-  const sec = self ? "SELF" : pickIqSection(r, scope, resp, state.lastSec);
+  const sec = self ? "SELF" : pickIqSection(r, scope, resp, state.lastSec, state.skip);
   state.lastSec = sec;
   const ir = r.fork();
-  const ctx: Ctx = { lang, used, blitz: false };
+  const ctx: Ctx = { lang, used, blitz: false, seen: new Set(state.seen ?? []), gv: state.gv ?? 0 };
   let item: Item | null;
   if (self) {
     const gv = state.gv ?? 0;
     const rs = resp.filter((x) => x.gid !== RECALL); // recall trials aren't ability items
     const th = rs.length ? eap(rs).theta : (state.selfStart || 0);
     const gid = recallSlot(gv, resp.length) ? RECALL : gv >= SELF_GV ? wpick(r, selfGens(gv)) : r.pick(SELF_POOL);
-    item = GENS[gid].make(dOf(th - 0.6 + r.gauss() * 0.25), ir, ctx);
+    item = makeFresh(gid, dOf(th - 0.6 + r.gauss() * 0.25), ir, ctx, state.gv ?? 0);
   } else {
     const rs = resp.filter((x) => x.sec === sec);
     const recent = rs.slice(-2).map((x) => x.gid);
@@ -151,7 +184,7 @@ export function nextIqItem(scope: string, lang: Lang, resp: Resp[], state: IqSta
     if (recent.length === 2 && recent[0] === recent[1]) list = list.filter((x) => x[0] !== recent[0]);
     const gid = wpick(r, list);
     const d = rs.length ? dOf(eap(rs).theta + r.gauss() * 0.3) : 4;
-    item = GENS[gid].make(d, ir, ctx);
+    item = makeFresh(gid, d, ir, ctx, state.gv ?? 0);
   }
   if (!item) throw new Error("generator returned no item");
   if ((state.gv ?? 0) >= FACE_GV) restyle(item, ir);
@@ -162,15 +195,15 @@ export function nextIqItem(scope: string, lang: Lang, resp: Resp[], state: IqSta
 
 /** Blitz items are a pure function of (seed, scope, lang): Runner.next() with the shuffled
  *  section bag, each item made at d = 4 from a fork. Regenerated by blitz-submit to score. */
-export function blitzBatch(seed: number, scope: string, lang: Lang, count: number): Item[] {
+export function blitzBatch(seed: number, scope: string, lang: Lang, count: number, skip: string[] = []): Item[] {
   const r = new Rng(seed);
   let bag: string[] = [];
   const ctx: Ctx = { lang, used: new Set(), blitz: true };
-  const items: Item[] = [];
+  const items: Item[] = [], pool = MIXED_POOL.filter((s) => !skip.includes(s));
   for (let i = 0; i < count; i++) {
     let sec: string;
     if (scope !== "ALL") sec = scope;
-    else { if (!bag.length) bag = r.shuffle(MIXED_POOL); sec = bag.pop()!; }
+    else { if (!bag.length) bag = r.shuffle(pool); sec = bag.pop()!; }
     const ir = r.fork();
     const item = GENS[BLITZ_GEN[sec]].make(4, ir, ctx);
     if (!item) throw new Error("generator returned no item");
@@ -277,7 +310,8 @@ export interface BlitzResult {
 export interface BlitzScored { result: BlitzResult; rows: (Resp & { seq: number; item: Item; j: Judged })[]; totalMs: number }
 
 /** Points = Σ weight(correct) − Σ weight/(k−1) for wrong multiple choice (spec §2). */
-export function scoreBlitz(items: Item[], answers: BlitzAnswer[]): BlitzScored {
+/** `gone`: sections the player had to leave out on the way (no sound...): not scored, no 2 s penalty. */
+export function scoreBlitz(items: Item[], answers: BlitzAnswer[], gone: string[] = []): BlitzScored {
   let pts = 0, correct = 0, wrong = 0, skipped = 0, totalMs = 0;
   const flags: Flags = { hidden: 0, rapid: 0 };
   const rows: BlitzScored["rows"] = [];
@@ -287,6 +321,7 @@ export function scoreBlitz(items: Item[], answers: BlitzAnswer[]): BlitzScored {
     if (!it) throw new Error(`no item ${i}`);
     const ms = Math.max(0, Math.round(Number(ans.ms) || 0));
     totalMs += ms;
+    if (gone.includes(it.sec)) return;
     if (ans.skip) { skipped++; totalMs += SKIP_PENALTY_MS; return; }
     const value = ans.value === undefined ? null : ans.value;
     const j = judge(it, value, ms);

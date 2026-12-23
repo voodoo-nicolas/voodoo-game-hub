@@ -39,7 +39,10 @@ export const CHECKS_NAT2: Record<string, (it: Item) => void> = {
     const eaters = (s: string) => edges.filter((e: string[]) => e[0] === s).map((e: string[]) => e[1]);
     const foods = (s: string) => edges.filter((e: string[]) => e[1] === s).map((e: string[]) => e[0]);
     let ans = "";
-    if (foods(x).includes(y)) {
+    const reach = new Set([x]);
+    for (let n = 0; n !== reach.size;) { n = reach.size; for (const [a, b] of edges) if (reach.has(a) || reach.has(b)) { reach.add(a); reach.add(b); } }
+    if (!reach.has(y)) ans = "same";
+    else if (foods(x).includes(y)) {
       assert(!eaters(y).some((e: string) => e !== x && foods(x).includes(e)), "foodweb: prey's other predator is also eaten");
       ans = "more";
     } else if (eaters(x).includes(y)) {

@@ -275,7 +275,8 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 **Skins**
 - **9.4** Every game ships two looks, **Classic mode** (default) and **Skull mode** (opt-in), declared in the
   manifest as `"skins": ["classic","voodoo"]`. Exception: a game whose own look already is skulls and bones all
-  through is listed in `hub.py` `NO_SKULL_MODE` with the owner's reason (first: DEATH). `[todo: skull_mode]`
+  through is listed in `hub.py` `NO_SKULL_MODE` with the owner's reason (first: DEATH).
+  Any other exemption is the owner's decision, in the same list (IQ Test, 2026-12-22). `[todo: skull_mode]`
 - **9.5** Classic = the game's traditional colours (Solitaire: red / blue backs, white faces, green felt). It does
   not follow the app's light / dark theme; only menus do. `[review]`
 - **9.6** Skull mode = neon on near-black per `reference/art/ART_STYLE.md`: pieces → skulls / bones, card backs →
@@ -509,6 +510,8 @@ pop-up's buttons. Game pieces are content, not boxes: dice, tiles, cards, colour
   pop-up and every in-game screen (tree, shop, creature tab...). List the steps that open them in
   `tools/box_steps.json`, run `python tools/hub.py boxes <id>`, and look at the saved pictures: the tool cannot
   see what a game draws itself. `[boxes]` `[shot]`
+  Not counted: the question screens of the IQ Test (id `voodoo_iq`; owner 2026-12-22: "the questions IN GAME
+  require there to be boxes"). Its menus, pop-ups, pause card and results are counted like any other.
 - **19f.6** A report older than the game's scripts is stale: run the count again. `[lint W]`
 
 **Old hits.** `tools/lint_legacy.json` lists the games that broke §12.5, §3.10 or §18.4 before the lint existed.

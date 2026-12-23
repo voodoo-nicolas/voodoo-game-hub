@@ -1,18 +1,24 @@
 // EXISTENTIAL, second set (2026-10-25; NOT in the prototype): wason (turn the cards),
 // necsuf (needed or enough), assume (what's assumed), contradict (says and unsays),
 // crt (think twice). Logic, not beliefs. Served only to clients that send gv >= 7.
-import { type Ctx, defGen, type GenDef, type Lang, mkItem, say } from "./registry.ts";
+import { type Ctx, defGen, type GenDef, type Lang, mkItem, pickSeen, say } from "./registry.ts";
 import type { Rng } from "../rng.ts";
 import { ASSUME, CONTRA, DEONTIC, NECSUF_DOMAINS } from "./exi2_data.ts";
-import { tierOf } from "./lin2.ts";
+import { tierOf } from "./tier.ts";
+import { assumeItem, contraItem, DEEDS, DEONTIC_MORE, DOMAINS_MORE, GAPS } from "./exi_rules.ts";
+import type { Mc } from "./lin3.ts";
 
 function pickFrom<T>(g: GenDef, bank: { en: T[][]; es: T[][] }, d: number, r: Rng, ctx: Ctx): T {
   const t = tierOf(d), list = bank[ctx.lang][t];
-  const fresh = list.map((_, i) => i).filter((i) => !ctx.used.has(`${g.id}${t}:${i}`));
-  const i = r.pick(fresh.length ? fresh : list.map((_, i) => i));
-  ctx.used.add(`${g.id}${t}:${i}`);
-  return list[i];
+  return list[pickSeen(r, ctx, list.map((_, i) => `${g.id}${t}:${i}`))];
 }
+
+function ruled(g: GenDef, d: number, r: Rng, m: Mc) {
+  const options = r.shuffle([m.ans, ...m.wrong]);
+  return mkItem(g, d, { display: { ...m.display, options }, key: { t: "idx", v: options.indexOf(m.ans) }, meta: { ans: m.ans, ruled: true, ...m.meta }, why: m.why });
+}
+const DEON: Record<Lang, string[][]> = { en: [...DEONTIC.en, ...DEONTIC_MORE.en.map((x) => x.split("|"))], es: [...DEONTIC.es, ...DEONTIC_MORE.es.map((x) => x.split("|"))] };
+const DOMS: Record<Lang, [string, string][]> = { en: [...NECSUF_DOMAINS.en, ...DOMAINS_MORE.en], es: [...NECSUF_DOMAINS.es, ...DOMAINS_MORE.es] };
 
 /* ---------------- wason: which cards must you turn? (answer "i,j" sorted) ----------------
    A card must be turned when its hidden side could break the rule: it shows P true, or
@@ -42,7 +48,7 @@ defGen({
   make(d, r, ctx) {
     let rule: string, note: string, cards: string[], turn: boolean[];
     if (d <= 3) {
-      const [txt, nt, pt, pf, qt, qf] = r.pick(DEONTIC[ctx.lang]);
+      const [txt, nt, pt, pf, qt, qf] = DEON[ctx.lang][pickSeen(r, ctx, DEON[ctx.lang].map((_, i) => "wa" + i))];
       const deck = r.shuffle([[pt, true], [pf, false], [qt, false], [qf, true]] as [string, boolean][]);
       rule = txt; note = nt; cards = deck.map((c) => c[0]); turn = deck.map((c) => c[1]);
     } else {
@@ -91,8 +97,10 @@ const NS_TIERS = [["onlyif", "if"], ["iff", "neither", "contra"], ["unless", "no
 defGen({
   id: "necsuf", sec: "EXI", a: 1.3, k: 4, minMs: 2500, maxMs: 70000,
   make(d, r, ctx) {
-    const form = r.pick(NS_TIERS[tierOf(d)]);
-    const [a, c] = r.pick(NECSUF_DOMAINS[ctx.lang]);
+    // the answer first, each as likely, then one of the tier's wordings of it (or any wording)
+    const ans = r.pick(["need", "enough", "both", "neither"]), all = Object.keys(NS_ANSWER).filter((f) => NS_ANSWER[f] === ans), mine = all.filter((f) => NS_TIERS[tierOf(d)].includes(f));
+    const form = r.pick(mine.length ? mine : all);
+    const [a, c] = DOMS[ctx.lang][pickSeen(r, ctx, DOMS[ctx.lang].map((_, i) => "ns" + i))];
     const F = NS_FORMS[ctx.lang];
     const options = ["need", "enough", "both", "neither"];
     return mkItem(this, d, {
@@ -112,6 +120,7 @@ defGen({
 defGen({
   id: "assume", sec: "EXI", a: 1.3, k: 4, minMs: 2500, maxMs: 70000,
   make(d, r, ctx) {
+    if (r.chance(.6)) return ruled(this, d, r, assumeItem(r, ctx.lang, pickSeen(r, ctx, GAPS[ctx.lang].map((_, i) => "as+" + i))));
     const [arg, ans, wrong] = pickFrom(this, ASSUME, d, r, ctx);
     const options = r.shuffle([ans, ...wrong]);
     const why = say(ctx.lang, `The argument only works if “${ans}” is true, and it never says so: that is the hidden step. The other options may be true, but the argument doesn't depend on them.`, `El argumento solo funciona si “${ans}” es verdad, y nunca lo dice: ese es el paso escondido. Las otras opciones pueden ser ciertas, pero el argumento no depende de ellas.`);
@@ -121,6 +130,7 @@ defGen({
 defGen({
   id: "contradict", sec: "EXI", a: 1.2, k: 4, minMs: 2000, maxMs: 60000,
   make(d, r, ctx) {
+    if (r.chance(.7)) return ruled(this, d, r, contraItem(r, ctx.lang, tierOf(d), pickSeen(r, ctx, DEEDS[ctx.lang].map((_, i) => "co+" + i))));
     const [ans, wrong] = pickFrom(this, CONTRA, d, r, ctx);
     const options = r.shuffle([ans, ...wrong]);
     const why = say(ctx.lang, `“${ans}” undoes itself: one part of it rules out the other. Each of the other three can be true as it stands.`, `“${ans}” se contradice: una parte anula a la otra. Cada una de las otras tres puede ser cierta tal como está.`);
@@ -162,10 +172,38 @@ export const CRT: { id: string; tier: number; make: (r: Rng) => { p: number[] } 
   { id: "socks", tier: 2, make: (r) => ({ p: [r.int(6, 20), r.int(6, 20)] }),
     text: { en: ([b, w]) => `A drawer has ${b} black socks and ${w} white socks, all mixed up. In the dark, how many socks must you take out to be sure of a matching pair?`, es: ([b, w]) => `En un cajón hay ${b} medias negras y ${w} blancas, todas mezcladas. A oscuras, ¿cuántas medias tenés que sacar para estar seguro de tener un par del mismo color?` },
     ans: () => 3 },
+  // 2026-12-22: more templates, so a long test doesn't meet the same riddle again soon
+  { id: "pages", tier: 0, make: (r) => { const a = r.int(5, 40); return { p: [a, a + r.int(4, 20)] }; },
+    text: { en: ([a, b]) => `You read from page ${a} to page ${b}, both included. How many pages did you read?`, es: ([a, b]) => `Leíste desde la página ${a} hasta la ${b}, las dos incluidas. ¿Cuántas páginas leíste?` }, ans: ([a, b]) => b - a + 1 },
+  { id: "siblings", tier: 0, make: (r) => ({ p: [r.int(3, 7)] }),
+    text: { en: ([k]) => `A family has ${k} daughters. Each daughter has one brother. How many children are there in the family?`, es: ([k]) => `Una familia tiene ${k} hijas mujeres. Cada una tiene un hermano varón. ¿Cuántos hijos hay en total?` }, ans: ([k]) => k + 1 },
+  { id: "queue", tier: 0, make: (r) => ({ p: [r.int(3, 12), r.int(3, 12)] }),
+    text: { en: ([a, b]) => `In a queue, Maya is number ${a} from the front and number ${b} from the back. How many people are in the queue?`, es: ([a, b]) => `En una fila, Maia es la número ${a} contando desde adelante y la número ${b} contando desde atrás. ¿Cuántas personas hay en la fila?` }, ans: ([a, b]) => a + b - 1 },
+  { id: "floors", tier: 1, make: (r) => { const t = r.int(4, 9); return { p: [3, t * 2, r.int(5, 9)] }; },
+    text: { en: ([a, t, b]) => `Walking from the 1st floor up to floor ${a} takes ${t} seconds. At the same speed, how many seconds does it take from the 1st floor to floor ${b}?`, es: ([a, t, b]) => `Subir por la escalera del piso 1 al piso ${a} lleva ${t} segundos. Al mismo ritmo, ¿cuántos segundos lleva ir del piso 1 al piso ${b}?` }, ans: ([a, t, b]) => t / (a - 1) * (b - 1) },
+  { id: "buses", tier: 1, make: (r) => { const s = r.pick([20, 30, 40, 50]); return { p: [s * r.int(3, 6) + r.int(1, s - 1), s] }; },
+    text: { en: ([n, s]) => `${n} people are going on a trip. Each bus takes ${s} people. How many buses do they need?`, es: ([n, s]) => `${n} personas van a una excursión. En cada micro entran ${s}. ¿Cuántos micros hacen falta?` }, ans: ([n, s]) => Math.ceil(n / s) },
+  { id: "cup", tier: 1, make: (r) => ({ p: [r.int(6, 40)] }),
+    text: { en: ([n]) => `${n} players enter a knockout tournament: whoever loses a match is out. There are no draws. How many matches are played until one player is left?`, es: ([n]) => `${n} jugadores entran en un torneo por eliminación: el que pierde un partido queda afuera. No hay empates. ¿Cuántos partidos se juegan hasta que queda uno solo?` }, ans: ([n]) => n - 1 },
+  { id: "snail", tier: 2, make: (r) => { const down = r.int(1, 3), up = down + r.int(1, 3), k = r.int(3, 8); return { p: [up + k * (up - down), up, down] }; },
+    text: { en: ([h, u, dn]) => `A snail is at the bottom of a ${h}-metre well. Each day it climbs ${u} metres and each night it slides down ${dn}. On which day does it reach the top?`, es: ([h, u, dn]) => `Un caracol está en el fondo de un pozo de ${h} metros. Cada día sube ${u} metros y cada noche resbala ${dn}. ¿En qué día llega arriba?` }, ans: ([h, u, dn]) => Math.ceil((h - u) / (u - dn)) + 1 },
+  { id: "strikes", tier: 2, make: (r) => { const g = r.int(1, 3), a = r.int(3, 6); return { p: [a, g * (a - 1), r.int(8, 12)] }; },
+    text: { en: ([a, t, b]) => `A clock takes ${t} seconds from the first to the last of ${a} strikes. How many seconds from the first to the last of ${b} strikes?`, es: ([a, t, b]) => `Un reloj tarda ${t} segundos entre la primera y la última de ${a} campanadas. ¿Cuántos segundos hay entre la primera y la última de ${b} campanadas?` }, ans: ([a, t, b]) => t / (a - 1) * (b - 1) },
+  { id: "handshake", tier: 2, make: (r) => ({ p: [r.int(4, 12)] }),
+    text: { en: ([n]) => `${n} people meet, and each one shakes hands once with every other person. How many handshakes are there?`, es: ([n]) => `Se juntan ${n} personas y cada una le da la mano una vez a cada una de las demás. ¿Cuántos apretones de manos hay?` }, ans: ([n]) => n * (n - 1) / 2 },
 ];
 /** Why the quick answer is wrong and the slow one is right, per CRT template. */
 function crtWhy(id: string, p: number[], ans: number, lang: Lang): string {
   switch (id) {
+    case "pages": return say(lang, `${p[1]} − ${p[0]} = ${p[1] - p[0]}, but page ${p[0]} counts too: ${ans}.`, `${p[1]} − ${p[0]} = ${p[1] - p[0]}, pero la página ${p[0]} también cuenta: ${ans}.`);
+    case "siblings": return say(lang, `All the daughters share the same brother: ${p[0]} + 1 = ${ans}.`, `Todas comparten el mismo hermano: ${p[0]} + 1 = ${ans}.`);
+    case "queue": return say(lang, `Adding ${p[0]} + ${p[1]} counts Maya twice, so take one away: ${ans}.`, `Al sumar ${p[0]} + ${p[1]} contás a Maia dos veces, así que hay que restar una: ${ans}.`);
+    case "floors": return say(lang, `From floor 1 to floor ${p[0]} there are ${p[0] - 1} flights, ${p[1] / (p[0] - 1)} seconds each. To floor ${p[2]} there are ${p[2] - 1}: ${ans} seconds.`, `Del piso 1 al ${p[0]} hay ${p[0] - 1} tramos, de ${p[1] / (p[0] - 1)} segundos cada uno. Hasta el piso ${p[2]} hay ${p[2] - 1}: ${ans} segundos.`);
+    case "buses": return say(lang, `${ans - 1} full buses take ${(ans - 1) * p[1]} people; the ${p[0] - (ans - 1) * p[1]} left need one more: ${ans}.`, `En ${ans - 1} micros llenos entran ${(ans - 1) * p[1]}; para los ${p[0] - (ans - 1) * p[1]} que faltan hace falta uno más: ${ans}.`);
+    case "cup": return say(lang, `Every match knocks out one player, and ${ans} have to go out: ${ans} matches.`, `Cada partido elimina a un jugador, y tienen que quedar afuera ${ans}: son ${ans} partidos.`);
+    case "snail": return say(lang, `It gains ${p[1] - p[2]} m per day and night, but on the last day it climbs ${p[1]} m and is out before sliding: day ${ans}.`, `Gana ${p[1] - p[2]} m por día y noche, pero el último día sube ${p[1]} m y sale antes de resbalar: el día ${ans}.`);
+    case "strikes": return say(lang, `Between ${p[0]} strikes there are ${p[0] - 1} gaps of ${p[1] / (p[0] - 1)} s. Between ${p[2]} there are ${p[2] - 1}: ${ans} s.`, `Entre ${p[0]} campanadas hay ${p[0] - 1} pausas de ${p[1] / (p[0] - 1)} s. Entre ${p[2]} hay ${p[2] - 1}: ${ans} s.`);
+    case "handshake": return say(lang, `Each of the ${p[0]} shakes ${p[0] - 1} hands, and every handshake is counted twice: ${p[0]} × ${p[0] - 1} ÷ 2 = ${ans}.`, `Cada una de las ${p[0]} da ${p[0] - 1} apretones, y cada apretón se cuenta dos veces: ${p[0]} × ${p[0] - 1} ÷ 2 = ${ans}.`);
     case "sheep": return say(lang, `“All but ${p[1]} run away” means ${p[1]} stay behind.`, `“Se escapan todas menos ${p[1]}” quiere decir que quedan ${p[1]}.`);
     case "race": return say(lang, `Passing the runner in ${ORD_EN(p[0])} place puts you in their place: ${ORD_EN(p[0])}, not ${ORD_EN(p[0] - 1)}.`, `Al pasar al que va en el puesto ${p[0]}, quedás en su lugar: el ${p[0]}, no el ${p[0] - 1}.`);
     case "eggs": return say(lang, `The eggs boil at the same time, so it still takes ${p[0]} minutes.`, `Los huevos se hierven al mismo tiempo, así que sigue llevando ${p[0]} minutos.`);
@@ -183,9 +221,7 @@ defGen({
   id: "crt", sec: "EXI", a: 1.3, k: 0, minMs: 2500, maxMs: 70000,
   make(d, r, ctx) {
     const pool = CRT.filter((c) => c.tier === tierOf(d));
-    const fresh = pool.filter((c) => !ctx.used.has("crt:" + c.id));
-    const c = r.pick(fresh.length ? fresh : pool);
-    ctx.used.add("crt:" + c.id);
+    const c = pool[pickSeen(r, ctx, pool.map((c) => "crt:" + c.id))];
     const { p } = c.make(r);
     return mkItem(this, d, { display: { text: c.text[ctx.lang](p) }, key: { t: "num", v: c.ans(p) }, meta: { id: c.id, p }, why: crtWhy(c.id, p, c.ans(p), ctx.lang) });
   },

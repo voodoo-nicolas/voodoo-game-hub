@@ -1,0 +1,271 @@
+{
+ "hash": "815729568659dea4",
+ "date": "2026-12-22",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "← (Button)",
+    "PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 1,
+   "names": [
+    "← (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 3,
+   "names": [
+    "Mono (Button)",
+    "Neon (Button)",
+    "Outline (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "campaign_map",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "level_card",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "familiars",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "ship",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "cursed_card",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@490 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "← (Button)",
+    "PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 1,
+   "names": [
+    "← (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "campaign_map",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "level_card",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@92 (PanelContainer)",
+    "▶  Play (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "familiars",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@92 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "ship",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@92 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "cursed_card",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@92 (PanelContainer)",
+    "▶  Play (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@71 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@490 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "← (Button)",
+    "PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 1,
+   "names": [
+    "← (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "campaign_map",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "level_card",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@92 (PanelContainer)",
+    "▶  Play (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "familiars",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@92 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "ship",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@92 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "cursed_card",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@92 (PanelContainer)",
+    "▶  Play (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@71 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@506 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}
