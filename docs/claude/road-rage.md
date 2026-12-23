@@ -92,8 +92,8 @@ islands, mountains, France, New York, Egypt), the desert track made Arabic, and 
   in `road_rage_world.gd`; `Themes.build()` is asked first, so "desert" now comes from the themes file.
 - **Vehicles are looks only.** The engine never knows which one a kart wears; all fit a kart's
   footprint (test). `KartView.build()` rebuilds body, wheels and flames; `world.looks` (kart id ->
-  {car, col}) is filled by the game's `_dress_karts()` before `load_race()`. The computer's drivers get
-  `Cars.rival_car(id, track)` (not random: online every phone must agree) in the paints nobody took.
+  {car, col}) is filled by the game's `_dress_karts()` before `load_race()`. The computer always drives a
+  plain kart (owner, 2026-12-23) in the paints nobody took.
   Online each phone's vehicle id and paint ride in its "k" message ("v", "c"); `world.set_look()`.
 - **Coins**: play money, in `road_rage_prefs.json` ("coins", "owned", "car", "color" = paint index).
   A finish pays `COIN_PLACE` [60, 45, 35, 25, 20, 15] x `COIN_CLASS` [1, 1.25, 1.5]; a time trial 20
@@ -121,8 +121,12 @@ islands, mountains, France, New York, Egypt), the desert track made Arabic, and 
 - **Not built**: vehicles with different handling; a second player's own vehicle on the split screen
   (player 2 drives a kart in the next paint); coins in the cloud; per-track music; Skull-mode look
   of the new tracks was not reviewed in screenshots.
-- **At the round-3 publish (pack v3)** put these in the manifest's `games` entry (kept out until the
-  pack is up, since master's manifest is what live apps read):
-  - desc: "3D kart racing with items. Drift for mini-turbos, slipstream your rivals and nail the rocket start on tracks that each drive differently. Boxes hand out rockets, oil slicks, shields and more: the further back you are, the stronger the item. Fourteen tracks from Japan to Egypt, plus a bonus lap through the hub's other games. Grand Prix cups, single races, time trials, two players on a split screen, or up to four online. Win coins and fill your garage: a bus, a bathtub, a rubber duck..."
-  - desc_es: "Carreras de karts en 3D con objetos. Derrapa para conseguir miniturbos, aprovecha el rebufo de tus rivales y clava la salida turbo en pistas que se conducen cada una a su manera. Las cajas reparten cohetes, manchas de aceite, escudos y más: cuanto más atrás vas, más fuerte es el objeto. Catorce pistas, de Japón a Egipto, y una vuelta extra por los otros juegos del hub. Copas de Gran Premio, carreras sueltas, contrarreloj, dos jugadores a pantalla dividida o hasta cuatro en línea. Gana monedas y llena tu garaje: un autobús, una bañera, un patito de goma..."
+
+## Effects (pack v3)
+All in `KartView` (`road_rage_world.gd`), driven by the kart's state each frame, nothing in the engine:
+- **dust** (soft puffs in the colour of the ground, `world.ground_dust()`) when a kart is off the road
+  on a "grass" edge; **tyre smoke** in a drift, a spin, hard braking and on the start line;
+  **clods** (small boxes) in mud and off the road. Three `CPUParticles3D` per kart (web build safe).
+- **skid marks**: `world.lay_skid()` writes strips into one MultiMesh of `SKIDS` (520) instances, the
+  oldest laid again first. Two strips per kart per ~1 m of sliding.
 

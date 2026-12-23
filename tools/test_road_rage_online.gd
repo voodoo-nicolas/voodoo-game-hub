@@ -99,7 +99,7 @@ func _run() -> void:
 				ok(copy.pos.distance_to(real.pos) < 6.0, "kart %d on phone %d is %.1f m from the real one" % [i, j, copy.pos.distance_to(real.pos)])
 	ok(games[2].engine.kart(4).prog > 5.0, "the host's computer karts race on a guest's phone")
 	ok(str(host.world.look_of(1).car) == "buggy" and host.world.look_of(1).col == host.Cars.paint(7), "the host sees the guest's buggy in the guest's paint (%s)" % str(host.world.look_of(1)))
-	ok(str(games[2].world.look_of(5).car) == str(host.world.look_of(5).car), "every phone gives the computer's kart 5 the same vehicle")
+	ok(str(games[2].world.look_of(5).car) == "kart" and str(host.world.look_of(4).car) == "kart", "the computer drives plain karts")
 	# the pause menu does not stop an online race
 	var t0: float = games[1].engine.t
 	games[1]._on_pause()

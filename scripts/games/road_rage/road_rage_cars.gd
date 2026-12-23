@@ -43,10 +43,6 @@ static func index_of(id: String) -> int:
 static func paint(i: int) -> Color:
 	return PAINTS[posmod(i, PAINTS.size())]
 
-## What the computer's kart `id` drives on track `track`: the same on every phone.
-static func rival_car(id: int, track: int) -> String:
-	return str(CARS[(id * 5 + track * 3 + 1) % CARS.size()].id)
-
 static func _b(w, st: SurfaceTool, x: float, y: float, z: float, sx: float, sy: float, sz: float, col: Color) -> void:
 	w.box(st, w.at(x, y, z), Vector3(sx, sy, sz), col)
 

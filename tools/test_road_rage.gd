@@ -313,7 +313,6 @@ func _garage() -> void:
 			var a: Color = Cars.PAINTS[i]
 			var b: Color = Cars.PAINTS[j]
 			_check(Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() > 0.2, "paints %d and %d look alike" % [j, i])
-	_check(Cars.rival_car(3, 5) == Cars.rival_car(3, 5), "rival vehicles must not be random (online: the same on every phone)")
 	# every track is in exactly one cup, and has colours for the sky and for the menu
 	var seen := {}
 	for cup in Tracks.CUPS:

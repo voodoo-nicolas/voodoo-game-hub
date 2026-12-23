@@ -37,6 +37,13 @@ var color_shift := 0      # (before the Garage: the player's colour as a shift a
 ## load_race(); a kart it does not name wears the plain kart in its own colour.
 var looks := {}
 var _preview: KartView = null   # the Garage's turntable (preview())
+## Skid marks: SKIDS dark strips on the road, one MultiMesh; the oldest is laid again when all are down.
+const SKIDS := 520
+var _skids: MultiMesh
+var _skid_i := 0
+var _puff_mat: StandardMaterial3D    # dust and tyre smoke: soft see-through squares that face the camera
+var _puff_mesh: QuadMesh
+var _clod_mesh: BoxMesh
 var clock := 0.0
 var karts: Array = []       # KartView
 var obj_nodes := {}         # engine object id -> Node3D
@@ -87,6 +94,23 @@ func _ready() -> void:
 	_sun.shadow_enabled = false
 	add_child(_sun)
 	_wheel_mesh = _make_wheel()
+	# a soft round puff, painted once
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - r, 0.0, 1.0) * clampf(1.6 - r, 0.0, 1.0)))
+	_puff_mat = StandardMaterial3D.new()
+	_puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_puff_mat.albedo_texture = ImageTexture.create_from_image(img)
+	_puff_mat.vertex_color_use_as_albedo = true
+	_puff_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	_puff_mat.billboard_keep_scale = true
+	_puff_mesh = QuadMesh.new()
+	_puff_mesh.size = Vector2(1.0, 1.0)
+	_clod_mesh = BoxMesh.new()
+	_clod_mesh.size = Vector3.ONE * 0.1
 
 # ---------- shape helpers (vertex-coloured, into a SurfaceTool) ----------
 
@@ -238,12 +262,42 @@ func load_race(p_engine) -> void:
 		mi.position = (b.pos as Vector3) + Vector3(0, 1.3, 0)
 		_root.add_child(mi)
 		box_nodes.append(mi)
+	_skids = MultiMesh.new()
+	_skids.transform_format = MultiMesh.TRANSFORM_3D
+	var strip := PlaneMesh.new()
+	strip.size = Vector2(0.3, 1.0)
+	_skids.mesh = strip
+	_skids.instance_count = SKIDS
+	_skids.visible_instance_count = 0
+	_skid_i = 0
+	var skid_node := MultiMeshInstance3D.new()
+	skid_node.multimesh = _skids
+	var skid_mat := StandardMaterial3D.new()
+	skid_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	skid_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	skid_mat.albedo_color = Color(0.03, 0.03, 0.04, 0.5) if track.theme != "snow" else Color(0.75, 0.82, 0.9, 0.7)
+	skid_node.material_override = skid_mat
+	_root.add_child(skid_node)
 	for k in engine.karts:
 		var kv := KartView.new()
 		kv.setup(self, k.id)
 		_root.add_child(kv)
 		karts.append(kv)
 	update(0.0)
+
+## One strip of rubber on the road under a sliding rear wheel.
+func lay_skid(p: Vector3, heading: float, length: float) -> void:
+	if _skids == null:
+		return
+	var b := Basis(Vector3.UP, -heading - PI / 2.0).scaled(Vector3(1, 1, maxf(length, 0.3)))
+	_skids.set_instance_transform(_skid_i % SKIDS, Transform3D(b, p))
+	_skid_i += 1
+	_skids.visible_instance_count = mini(_skid_i, SKIDS)
+
+## The colour of what a wheel throws up beside the road at sample i.
+func ground_dust(i: int) -> Color:
+	var c: Color = _pal_at(i).shoulder
+	return c.lerp(Color("c9b08a"), 0.35) if track.theme not in ["snow", "city", "lava", "newyork"] else c.lightened(0.15)
 
 ## Sky, light and fog from a palette (the Viral Lap changes them as you drive).
 func _apply_sky(p: Dictionary) -> void:
@@ -859,6 +913,12 @@ class KartView extends Node3D:
 	var spin := 0.0
 	var body: Node3D = null
 	var hover := false
+	var dust: CPUParticles3D
+	var smoke: CPUParticles3D
+	var dirt: CPUParticles3D
+	var dirt_mat: StandardMaterial3D
+	var skid_from := Vector2.ZERO   # where the last skid strip ended
+	var skidding := false
 	var shadow_size := Vector2(2.2, 3.0)
 
 	func setup(p_world, p_id: int) -> void:
@@ -887,6 +947,25 @@ class KartView extends Node3D:
 			p.position = Vector3(sx * 0.9, 0.1, 1.0)
 			tilt.add_child(p)
 			sparks.append(p)
+		# what the rear wheels throw up: dust beside the road, tyre smoke in a slide, clods in the mud
+		dust = _puffs(18, 0.8, 0.8, 2.4, 1.6)
+		smoke = _puffs(16, 0.65, 0.6, 1.8, 0.9)
+		dirt = CPUParticles3D.new()
+		dirt.amount = 14
+		dirt.lifetime = 0.5
+		dirt.emitting = false
+		dirt.local_coords = false
+		dirt.direction = Vector3(0, 1, 0.9)
+		dirt.spread = 28.0
+		dirt.initial_velocity_min = 4.0
+		dirt.initial_velocity_max = 8.0
+		dirt.gravity = Vector3(0, -18, 0)
+		dirt.mesh = world._clod_mesh
+		dirt_mat = StandardMaterial3D.new()
+		dirt_mat.roughness = 1.0
+		dirt.material_override = dirt_mat
+		dirt.position = Vector3(0, 0.15, 1.2)
+		tilt.add_child(dirt)
 		bubble = _sphere(1.9, Color(0.4, 0.9, 1.0, 0.3))
 		aura = _sphere(2.1, Color(1.0, 0.15, 0.1, 0.35))
 		shadow = MeshInstance3D.new()
@@ -900,6 +979,36 @@ class KartView extends Node3D:
 		shadow.material_override = sm
 		shadow.position.y = 0.09
 		add_child(shadow)
+
+	## A cloud of soft puffs behind the rear axle that grow and fade (dust, smoke).
+	func _puffs(amount: int, life: float, size0: float, size1: float, rise: float) -> CPUParticles3D:
+		var p := CPUParticles3D.new()
+		p.amount = amount
+		p.lifetime = life
+		p.emitting = false
+		p.local_coords = false
+		p.direction = Vector3(0, 0.5, 1)
+		p.spread = 30.0
+		p.initial_velocity_min = 1.0
+		p.initial_velocity_max = 3.0
+		p.gravity = Vector3(0, rise, 0)
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(0.8, 0.05, 0.2)
+		p.scale_amount_min = size0
+		p.scale_amount_max = size0 * 1.5
+		var grow := Curve.new()
+		grow.add_point(Vector2(0, 0.5))
+		grow.add_point(Vector2(1, size1 / size0))
+		p.scale_amount_curve = grow
+		var fade := Gradient.new()
+		fade.set_color(0, Color(1, 1, 1, 0.75))
+		fade.set_color(1, Color(1, 1, 1, 0.0))
+		p.color_ramp = fade
+		p.mesh = world._puff_mesh
+		p.material_override = world._puff_mat
+		p.position = Vector3(0, 0.25, 1.1)
+		tilt.add_child(p)
+		return p
 
 	## The vehicle itself (again when its look changes): body, shining parts, wheels, flames.
 	func build() -> void:
@@ -1012,6 +1121,34 @@ class KartView extends Node3D:
 		for p in sparks:
 			p.emitting = k.drift != 0 and k.hop_t <= 0.0
 		spark_mat.albedo_color = TURBO_COLORS[lv - 1] if lv > 0 else Color("fff3c0")
+		# dust, smoke, clods, rubber
+		var moving: bool = absf(k.f) > 5.0 and k.fall_t <= 0.0 and k.flip_t <= 0.0 and not k.gone and not k.finished
+		var grounded: bool = k.hop_t <= 0.0 and not hover
+		var off: bool = tr.edge == "grass" and absf(k.d) > float(tr.half) + 0.6
+		var sliding: bool = k.drift != 0 or k.spin_t > 0.0 or (k.in_brake and k.f > 12.0) or (world.engine.t < 0.6 and k.in_gas and k.f < 6.0 and world.engine.t > -3.0)
+		dust.emitting = moving and grounded and off
+		if dust.emitting:
+			dust.color = world.ground_dust(k.idx)
+		smoke.emitting = grounded and sliding and not off and (moving or world.engine.t < 0.6)
+		smoke.color = Color(0.92, 0.92, 0.95) if tr.theme != "snow" else Color(1, 1, 1)
+		dirt.emitting = moving and grounded and (k.mud or off)
+		if dirt.emitting:
+			dirt_mat.albedo_color = (world.pal.mud as Color) if k.mud else world.ground_dust(k.idx).darkened(0.5)
+		var lay: bool = moving and grounded and sliding and not off and k.rage_t <= 0.0
+		if lay:
+			if not skidding or skid_from.distance_to(k.pos) > 6.0:
+				skid_from = k.pos
+			var gone_by: float = skid_from.distance_to(k.pos)
+			if gone_by > 0.9:
+				var mid: Vector2 = (skid_from + k.pos) / 2.0
+				var back := Vector2(cos(k.a), sin(k.a)) * -0.9
+				var side := Vector2(-sin(k.a), cos(k.a)) * 0.85
+				var heading: float = (k.pos - skid_from).angle()
+				for sx in [-1.0, 1.0]:
+					var q: Vector2 = mid + back + side * sx
+					world.lay_skid(Vector3(q.x, k.y + 0.05, q.y), heading, gone_by + 0.1)
+				skid_from = k.pos
+		skidding = lay
 		bubble.visible = k.shield_t > 0.0
 		aura.visible = k.rage_t > 0.0
 		if aura.visible:

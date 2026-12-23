@@ -377,8 +377,7 @@ func _earn(n: int) -> void:
 		info.add("Coins earned", n)
 
 ## Who wears what in this race: the player's own vehicle and paint, the second player a kart in
-## the next paint, the computer's drivers a vehicle each (the same on every phone) in the paints
-## nobody took. Online the other people's choices arrive with their first message.
+## the next paint, the computer's drivers plain karts in the paints nobody took. Online the other people's choices arrive with their first message.
 func _dress_karts() -> void:
 	var looks := {}
 	var taken: Array = []
@@ -394,7 +393,7 @@ func _dress_karts() -> void:
 		for id in engine.karts.size():
 			if id != my_id:
 				# people: their seat's paint until theirs arrives; the computer: paints 6 and up
-				looks[id] = {"car": "kart" if id < people else Cars.rival_car(id, track_i), "col": Cars.paint(id if id < people else id + 4)}
+				looks[id] = {"car": "kart", "col": Cars.paint(id if id < people else id + 4)}
 	else:
 		var next := 0
 		for id in engine.karts.size():
@@ -403,7 +402,7 @@ func _dress_karts() -> void:
 			while taken.has(next):
 				next += 1
 			taken.append(next)
-			looks[id] = {"car": "kart" if mode == "trial" else Cars.rival_car(id, track_i), "col": Cars.paint(next)}
+			looks[id] = {"car": "kart", "col": Cars.paint(next)}   # the computer always drives a plain kart (owner, 2026-12-23)
 	world.looks = looks
 
 func _restart() -> void:
