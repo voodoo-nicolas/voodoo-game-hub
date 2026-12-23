@@ -255,12 +255,12 @@ func build_unlock(body: Control, opts: Dictionary = {}) -> Button:
 	pitch.text = str(opts.get("pitch", ""))
 	pitch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pitch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pitch.add_theme_font_size_override("font_size", 26)
+	pitch.add_theme_font_size_override("font_size", 24)
 	_style(opts, "text", pitch)
 	body.add_child(pitch)
 	var main := Button.new()
-	main.custom_minimum_size = Vector2(0, 84)
-	main.add_theme_font_size_override("font_size", 32)
+	main.custom_minimum_size = Vector2(0, 70)
+	main.add_theme_font_size_override("font_size", 28)
 	main.set_meta("menu_role", "dominant")
 	_style(opts, "main", main)
 	main.pressed.connect(buy)
@@ -269,7 +269,7 @@ func build_unlock(body: Control, opts: Dictionary = {}) -> Button:
 	terms.text = tr("One payment. Yours for good. No subscription, no ads.")
 	terms.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	terms.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	terms.add_theme_font_size_override("font_size", 21)
+	terms.add_theme_font_size_override("font_size", 19)
 	_style(opts, "text", terms)
 	body.add_child(terms)
 	var note := Label.new()
@@ -281,8 +281,8 @@ func build_unlock(body: Control, opts: Dictionary = {}) -> Button:
 	body.add_child(note)
 	var row := HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("h_separation", 34)
-	row.add_theme_constant_override("v_separation", 4)
+	row.add_theme_constant_override("h_separation", 22)
+	row.add_theme_constant_override("v_separation", 0)
 	body.add_child(row)
 	var links: Array = [[tr("Restore purchase"), restore]]
 	if Config.SOLO_HUB_UNLOCK:
@@ -294,8 +294,8 @@ func build_unlock(body: Control, opts: Dictionary = {}) -> Button:
 		var b := Button.new()
 		b.text = str(l[0])
 		b.flat = true
-		b.custom_minimum_size = Vector2(0, 52)
-		b.add_theme_font_size_override("font_size", 22)
+		b.custom_minimum_size = Vector2(0, 48)
+		b.add_theme_font_size_override("font_size", 20)
 		_style(opts, "bare", b)
 		b.pressed.connect(l[1])
 		row.add_child(b)

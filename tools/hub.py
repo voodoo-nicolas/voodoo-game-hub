@@ -295,7 +295,7 @@ STANDALONE = {
 SOLO_DIR = "solo"   # solo/<id>/launcher/*.png: launcher icons (read at export, never packed)
 # What every standalone app carries besides its game: the shared app code and its art.
 # A whitelist (export_filter "resources"): no other game's code or assets can slip in.
-SOLO_SHARED = ("manifest.json, scripts/common/*, scripts/account/*, scripts/hub/*, scenes/account/*, scenes/hub/*, "
+SOLO_SHARED = ("manifest.json, hub_layout.json, scripts/common/*, scripts/account/*, scripts/hub/*, scenes/account/*, scenes/hub/*, "
                "assets/*, addons/*, media/hub/brand/*, media/hub/backgrounds/*, media/hub/icons/*, media/hub/music/*, "
                "media/music/*, media/CREDITS.json")
 # The hub's launcher scene stays out: a standalone app has no hub to show.
@@ -388,7 +388,11 @@ def render_presets(ids: list[str]) -> str:
         base.append({"name": STANDALONE[gid]["preset"], "body": play["body"], "solo": gid})
 
     chunks = []
-    for i, p in enumerate(base):
+    # for i, p in enumerate(base):
+    # 2026-12-23: numbered by what is written (the core preset is skipped here and
+    # rewritten below, so a preset after it must not take its number).
+    for p in base:
+        i = len(chunks)
         body = re.sub(r"(?m)^\[preset\.\d+\]", f"[preset.{i}]", p["body"])
         body = re.sub(r"(?m)^\[preset\.\d+\.options\]", f"[preset.{i}.options]", body)
         if p.get("solo"):

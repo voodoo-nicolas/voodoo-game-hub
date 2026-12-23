@@ -461,7 +461,7 @@ func _show_unlock() -> void:
 	var parts: Array = home.card(tr("The road goes on"))
 	var body: Control = parts[1]
 	if body is BoxContainer:
-		(body as BoxContainer).add_theme_constant_override("separation", 14)
+		(body as BoxContainer).add_theme_constant_override("separation", 8)
 	s.build_unlock(body, {
 		"pitch": tr("Act 1 was free. The full game: 24 missions, 6 bosses, the night road and Hard mode."),
 		"main": _solo_main_button, "bare": _solo_bare_button,
