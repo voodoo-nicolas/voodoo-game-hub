@@ -73,6 +73,41 @@ func _run() -> void:
 		game.world.snap()
 	await _wait(40)
 	await _shot(out_dir, "leader")
+	# Round 3: hold the leader (the bite's hit), then the herd's warned charge.
+	var lead = null
+	for a2 in e.herd:
+		if bool(a2.get("prime", false)) and a2.alive:
+			lead = a2
+			break
+	if lead != null:
+		game.review_bite = true
+		for _i in 300:
+			e.hero.p = (lead.p as Vector2) + Vector2(38, 10)
+			await process_frame
+			if e.hold_id == lead.id:
+				break
+		print("HOLD ", e.hold_id == lead.id)
+		await _wait(4)
+		game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("hold.png"))
+		var warned := false
+		for _i in 600:
+			await process_frame
+			for a3 in e.herd:
+				if str(a3.get("chg", "")) == "wind" and float(a3.get("tele", 0.0)) > 0.5:
+					warned = true
+			if warned:
+				break
+		print("CHARGE WARN ", warned)
+		game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("charge_warn.png"))
+		var hp0: float = e.hero.hp
+		for _i in 240:
+			await process_frame
+			if e.hero.hp < hp0:
+				break
+		print("CHARGE HIT ", e.hero.hp < hp0)
+		await _wait(3)
+		game.get_viewport().get_texture().get_image().save_png(out_dir.path_join("charge_hit.png"))
+		game.review_bite = false
 	e.clock = 0.8
 	await _wait(60)
 	await _shot(out_dir, "night")

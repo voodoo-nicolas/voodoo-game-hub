@@ -289,6 +289,7 @@ var _busy: int = 0                   # rivals winding up or lunging right now
 const PRIME_HOLD := 1.5
 const PRIME_KICK := 1.4
 const PRIME_STAM := 1.2
+const CHARGE_REST := 6.0   # s without a charge after one ends (minus 0.5 per rank, to 4.0)
 const CHARGE_TELE := 0.75
 const CHARGE_TIME := 1.1
 const CHARGE_HIT := 78.0
@@ -1424,6 +1425,7 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 		need *= PRIME_HOLD
 	var mult: float = clampf(power / 12.0, 0.6, 1.5)
 	hold_progress += delta * (1.0 + 0.7 * helpers) * mult / need
+	e2["gain"] = float(e2.get("gain", 0.0)) + delta * (1.0 + 0.7 * helpers) * mult / need   # won since the last kick
 	e2.prog = hold_progress
 	e2.v = Vector2.ZERO
 	# A held healthy animal still kicks; a kick breaks the hold.
@@ -1433,7 +1435,12 @@ func _bite(delta: float, pressed: bool, ev: Array) -> void:
 		_hurt_hero(float(sp2.kick) * (PRIME_KICK if prime2 else 1.0), e2.p, ev)
 		hold_id = -1
 		hold_progress = 0.0
-		e2.prog = maxf(0.0, e2.prog - 0.2)
+		# e2.prog = maxf(0.0, e2.prog - 0.2)
+		# 2026-12-23: a leader's kick takes back at most half of what the hold just won. With the flat 0.2 a wolf
+		# alone at a low rank won less than 0.2 between two kicks, so a leader could never be brought down (a
+		# simulated chase: 20 holds in 45 s, no kill). Other animals keep the flat 0.2.
+		e2.prog = maxf(0.0, e2.prog - (minf(0.2, float(e2.get("gain", 0.0)) * 0.5) if prime2 else 0.2))
+		e2["gain"] = 0.0
 		return
 	if hold_progress >= 1.0:
 		_kill(e2, ev)
@@ -1915,6 +1922,9 @@ func _herd_defends(delta: float, ev: Array) -> void:
 
 func _charge_end(e: Dictionary) -> void:
 	e["chg"] = ""
+	# 2026-12-23: a breather for the whole herd after each charge (a simulated chase had 10-16 charges per leader
+	# at rank 1: another herd-mate started 1.6 s after the last, so nearly every hold was broken). Shorter higher up.
+	_def_t = maxf(_def_t, CHARGE_REST - 0.5 * float(mini(rank_i, 4)))
 	e["tele"] = 0.0
 	e["chg_until"] = time + 7.0
 	e.flee = true
