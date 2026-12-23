@@ -29,6 +29,7 @@ func _initialize() -> void:
 		return
 	_techniques()
 	_items()
+	_online()
 	print("ROAD RAGE TEST: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -170,3 +171,113 @@ func _items() -> void:
 	e._use_item(second)
 	seen = _run(e, 6.0)
 	_check("flip" in seen, "Seeker: never reached the kart ahead")
+
+# ---------- online: three phones, each its own engine, messages as JSON with a delay ----------
+
+## One "phone": an engine that drives `owned` karts; the computer drives the person's kart too.
+func _phone(track: int, people: int, me: int, host: bool):
+	var e = Engine_.new()
+	e.setup(track, people, 1)
+	var owned: Array = [me]
+	if host:
+		for i in range(people, 6):
+			owned.append(i)
+	e.net_setup(owned)
+	return e
+
+func _deliver(phones: Array, from: int, ev: String, p) -> void:
+	var copy = JSON.parse_string(JSON.stringify(p))   # numbers arrive as floats, like over the wire
+	for j in phones.size():
+		if j == from:
+			continue
+		match ev:
+			"k":
+				phones[j].net_apply(copy)
+			"use":
+				phones[j].net_use(copy)
+				if int(copy.id) >= 0:
+					var found := false
+					for o in phones[j].objs:
+						if int(o.id) == int(copy.id) and int(o.owner) == int(copy.k):
+							found = true
+					if found:
+						_mirror_ok += 1
+					else:
+						_mirror_bad += 1
+			"hit":
+				phones[j].net_hit(copy)
+			"gone":
+				phones[j].net_gone(int(copy.o))
+
+var _mirror_ok := 0
+var _mirror_bad := 0
+
+func _online() -> void:
+	var people := 3
+	var phones: Array = []
+	for i in people:
+		phones.append(_phone(1, people, i, i == 0))
+	var queue: Array = []      # [due tick, from, event, payload]: every message is 9 ticks (0.15 s) late
+	var tick := 0
+	var worst := 0.0
+	var seen := {}
+	var made := 0
+	while tick < 60 * 240 and not (phones[0].done and phones[1].done and phones[2].done):
+		tick += 1
+		for i in people:
+			var e = phones[i]
+			# the computer drives each person's kart (think runs for karts that are not `human`)
+			e.kart(i).human = false
+			e.step(1.0 / 60.0)
+			e.kart(i).human = true
+			for ev in e.events:
+				seen["%d:%s" % [i, ev[0]]] = true
+			e.events.clear()
+			for m in e.net_out:
+				queue.append([tick + 9, i, str(m[0]), m[1]])
+				if str(m[0]) == "use" and int(m[1].id) >= 0:
+					made += 1
+			e.net_out.clear()
+			if tick % 12 == i:
+				queue.append([tick + 9, i, "k", e.net_pack()])
+		while not queue.is_empty() and int(queue[0][0]) <= tick:
+			var m: Array = queue.pop_front()
+			_deliver(phones, int(m[1]), str(m[2]), m[3])
+		# how far is a kart, as another phone shows it, from where its own phone has it?
+		if phones[0].t > 2.0 and tick % 30 == 0:
+			for i in people:
+				for j in people:
+					if i != j and not phones[i].kart(i).finished and phones[i].kart(i).fall_t <= 0.0 and phones[i].kart(i).spin_t <= 0.0 and phones[i].kart(i).flip_t <= 0.0:
+						worst = maxf(worst, phones[j].kart(i).pos.distance_to(phones[i].kart(i).pos))
+	print("online: 3 phones, %d s, worst gap %.1f m between a kart and its copy, %d things thrown" % [int(phones[0].t), worst, made])
+	for i in people:
+		_check(phones[i].done, "online: phone %d never ended its race" % i)
+		_check(phones[i].kart(i).finished, "online: phone %d's own kart did not finish" % i)
+	_check(worst < 9.0, "online: a kart's copy was %.1f m from the real one (0.15 s late messages at 33 m/s = 5 m)" % worst)
+	_check(_mirror_bad == 0 and _mirror_ok >= made, "online: of %d things thrown, %d appeared on the other phones and %d did not" % [made, _mirror_ok, _mirror_bad])
+	_check(seen.has("0:spin") or seen.has("0:flip") or seen.has("1:spin") or seen.has("1:flip"), "online: nobody was ever hit")
+	_check(made > 3, "online: hardly any items were used (%d)" % made)
+	# every phone agrees on who finished and when
+	for i in people:
+		for j in people:
+			var a = phones[i].kart(i)
+			var b = phones[j].kart(i)
+			_check(b.finished and absf(a.finish_time - b.finish_time) < 0.01, "online: phone %d has another finish time for kart %d" % [j, i])
+	# the computer karts live on the host only; guests show them
+	_check(phones[1].kart(5).remote and not phones[0].kart(5).remote, "online: the computer karts are not the host's")
+	_check(phones[1].kart(5).prog > 100.0, "online: the host's computer karts never moved on a guest (%.0f)" % phones[1].kart(5).prog)
+	# a phone that stops sending: its kart is marked gone and the race still ends
+	var a2 = _phone(0, 2, 0, true)
+	var b2 = _phone(0, 2, 1, false)
+	for n in 60 * 200:
+		a2.kart(0).human = false
+		a2.step(1.0 / 60.0)
+		a2.kart(0).human = true
+		a2.events.clear()
+		a2.net_out.clear()
+		if a2.done:
+			break
+	_check(a2.kart(1).gone, "online: a silent phone's kart was never marked gone")
+	_check(a2.done, "online: the race never ended after the other phone went silent")
+	b2 = null
+

@@ -47,6 +47,7 @@ const KART_R := 1.25
 const COUNT_FROM := -3.6                 # seconds before GO the race clock starts at
 const GP_POINTS := [10, 7, 5, 3, 2, 1]
 const NAMES := ["Blaze", "Volt", "Mint", "Skye", "Plum", "Ash"]
+const NET_LAG := 0.08                    # online: seconds a message is assumed to take
 
 class Kart:
 	var id := 0
@@ -98,6 +99,15 @@ class Kart:
 	var lane_t := 0.0
 	var use_t := 0.0
 	var skill := 1.0
+	# online: a kart another phone drives (see "online" below)
+	var remote := false
+	var gone := false       # its phone stopped sending
+	var w := 0.0            # turn rate now (rad/s), sent along so others can predict the bend
+	var n_pos := Vector2.ZERO
+	var n_vel := Vector2.ZERO
+	var n_a := 0.0
+	var n_w := 0.0
+	var n_age := 0.0
 
 	func turbo_level() -> int:
 		var lv := 0
@@ -121,6 +131,9 @@ var rng := RandomNumberGenerator.new()
 var _next_obj := 1
 var _near := PackedByteArray()   # per sample: what is close (see _drive)
 var _tick := 0
+var net := false           # an online race: some karts are `remote`
+var net_out: Array = []    # [event, payload] for the other phones; the game sends and empties it
+var _own_finish := -1.0    # race clock when the kart driven on this phone crossed the line
 
 # ---------- setup ----------
 
@@ -138,6 +151,10 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 	done = false
 	finish_count = 0
 	events.clear()
+	net = false
+	net_out.clear()
+	_own_finish = -1.0
+	_next_obj = 1
 	objs.clear()
 	karts.clear()
 	boxes.clear()
@@ -208,8 +225,12 @@ func step(dt: float) -> void:
 		events.append(["go", -1, 0])
 		for k in karts:
 			_track_throttle(k, before)
-			_launch(k)
+			if not k.remote:
+				_launch(k)
 	for k in karts:
+		if k.remote:
+			_ghost(k, dt)
+			continue
 		if not k.human or k.finished:
 			_think(k, dt)
 		_drive(k, dt)
@@ -222,7 +243,15 @@ func step(dt: float) -> void:
 	_tick += 1
 	if _tick % 4 == 0:
 		_rank()
-	if not done:
+	if not done and net:
+		# online: over when every person still here is in, or 25 s after this phone's own kart
+		var all_in := true
+		for k in karts:
+			if k.human and not k.finished and not k.gone:
+				all_in = false
+		if all_in or (_own_finish >= 0.0 and t > _own_finish + 25.0):
+			_end_race()
+	elif not done:
 		var all_in := true
 		for k in karts:
 			if k.human and not k.finished:
@@ -350,6 +379,7 @@ func _drive(k: Kart, dt: float) -> void:
 			rate = steer * TURN * bite * (1.0 - 0.25 * clampf(absf(f0) / maxf(top, 1.0), 0.0, 1.0))
 			if f0 < -0.5:
 				rate = -rate
+	k.w = rate
 	k.a = wrapf(k.a + rate * dt, -PI, PI)
 	fwd = Vector2(cos(k.a), sin(k.a))
 	var side := Vector2(-fwd.y, fwd.x)
@@ -458,6 +488,8 @@ func _drive(k: Kart, dt: float) -> void:
 			k.finished = true
 			k.finish_time = t
 			finish_count += 1
+			if k.human and _own_finish < 0.0:
+				_own_finish = t
 			events.append(["finish", k.id, finish_count])
 		else:
 			events.append(["lap", k.id, new_lap + 1])
@@ -506,14 +538,19 @@ func _karts_meet() -> void:
 			var dist := gap.length()
 			if dist >= KART_R * 2.0 or dist < 0.001:
 				continue
+			if a.remote and b.remote:
+				continue
+			# a kart another phone drives does not give way here: its own phone moves it
+			var wa := 0.0 if a.remote else (1.0 if b.remote else 0.5)
+			var wb := 1.0 - wa
 			var nrm := gap / dist
-			var push := (KART_R * 2.0 - dist) * 0.5
-			a.pos -= nrm * push
-			b.pos += nrm * push
+			var push := KART_R * 2.0 - dist
+			a.pos -= nrm * push * wa
+			b.pos += nrm * push * wb
 			var rel := (b.vel - a.vel).dot(nrm)
 			if rel < 0.0:
-				a.vel += nrm * rel * 0.5
-				b.vel -= nrm * rel * 0.5
+				a.vel += nrm * rel * wa
+				b.vel -= nrm * rel * wb
 				if rel < -4.0:
 					events.append(["bump", a.id, b.id])
 			if a.rage_t > 0.0 and b.rage_t <= 0.0:
@@ -524,6 +561,8 @@ func _karts_meet() -> void:
 ## Slipstream: sit close behind another kart for a moment and you are pulled past it.
 func _drafts(dt: float) -> void:
 	for k in karts:
+		if k.remote:
+			continue
 		k.drafting = false
 		if k.fall_t > 0.0 or k.f < k.top * 0.6 or k.boost_t > 0.0 or k.rage_t > 0.0:
 			k.draft_t = maxf(0.0, k.draft_t - dt * 2.0)
@@ -547,12 +586,16 @@ func _drafts(dt: float) -> void:
 
 ## Something hits a kart. Returns true when it took effect (a shield, RAGE or the blink after a hit stop it).
 func hit(k: Kart, kind: String, by: int) -> bool:
+	if k.remote:
+		return false   # its own phone decides (and tells us: net_hit)
 	if k.rage_t > 0.0 or k.safe_t > 0.0 or k.fall_t > 0.0:
 		return false
 	if k.shield_t > 0.0:
 		k.shield_t = 0.0
 		k.safe_t = 0.6
 		events.append(["shield_pop", k.id, by])
+		if net:
+			net_out.append(["hit", {"k": k.id, "kind": "shield_pop", "by": by}])
 		return false
 	if kind == "flip":
 		k.flip_t = 1.3
@@ -564,6 +607,8 @@ func hit(k: Kart, kind: String, by: int) -> bool:
 	k.charge = 0.0
 	k.boost_t = 0.0
 	events.append([kind, k.id, by])
+	if net:
+		net_out.append(["hit", {"k": k.id, "kind": kind, "by": by}])
 	return true
 
 # ---------- items ----------
@@ -596,9 +641,11 @@ func _give_item(k: Kart) -> void:
 	k.use_t = rng.randf_range(0.8, 3.5)
 	events.append(["item", k.id, k.item])
 
-func _spawn(kind: int, k: Kart, at: Vector2) -> Dictionary:
-	var o := {"id": _next_obj, "kind": kind, "pos": at, "y": k.y, "owner": k.id, "t": 0.0, "idx": k.idx, "vel": Vector2.ZERO, "target": -1, "dead": false}
-	_next_obj += 1
+## id >= 0: a thing another phone made (it keeps that phone's number for it).
+func _spawn(kind: int, k: Kart, at: Vector2, id: int = -1) -> Dictionary:
+	var o := {"id": id if id >= 0 else _next_obj, "kind": kind, "pos": at, "y": k.y, "owner": k.id, "t": 0.0, "idx": k.idx, "vel": Vector2.ZERO, "target": -1, "dead": false}
+	if id < 0:
+		_next_obj += 1
 	objs.append(o)
 	return o
 
@@ -609,6 +656,8 @@ func _use_item(k: Kart) -> void:
 		k.item = -1
 	var fwd := Vector2(cos(k.a), sin(k.a))
 	events.append(["use", k.id, it])
+	var made := {}
+	var victims: Array = []
 	match it:
 		NITRO, TRIPLE:
 			_boost(k, 1.6, 0.35)
@@ -622,26 +671,33 @@ func _use_item(k: Kart) -> void:
 		STORM:
 			for o in karts:
 				if o.place < k.place and not o.finished:
-					if hit(o, "spin", k.id):
+					if o.remote:
+						victims.append(o.id)
+					elif hit(o, "spin", k.id):
 						o.zap_t = 4.0
 		OIL, DECOY:
-			_spawn(it, k, k.pos - fwd * 3.0)
+			made = _spawn(it, k, k.pos - fwd * 3.0)
 		BOUNCER:
-			var o := _spawn(it, k, k.pos + fwd * 2.6)
-			o.vel = fwd * 46.0
-			o["bounces"] = 0
+			made = _spawn(it, k, k.pos + fwd * 2.6)
+			made.vel = fwd * 46.0
+			made["bounces"] = 0
 		SEEKER:
-			var o := _spawn(it, k, k.pos + fwd * 2.6)
-			o["pf"] = float(k.idx) + 1.5
-			o["d"] = k.d
+			made = _spawn(it, k, k.pos + fwd * 2.6)
+			made["pf"] = float(k.idx) + 1.5
+			made["d"] = k.d
 			for c in karts:
 				if c.place == k.place - 1:
-					o.target = c.id
+					made.target = c.id
 		SKYFALL:
-			var o := _spawn(it, k, k.pos)
+			made = _spawn(it, k, k.pos)
 			for c in karts:
 				if c.place == 1:
-					o.target = c.id
+					made.target = c.id
+	if net:
+		var at: Vector2 = made.pos if not made.is_empty() else k.pos
+		net_out.append(["use", {"k": k.id, "it": it, "id": int(made.id) if not made.is_empty() else -1,
+			"x": snappedf(at.x, 0.01), "z": snappedf(at.y, 0.01), "a": snappedf(k.a, 0.001),
+			"tg": int(made.target) if not made.is_empty() else -1, "v": victims}])
 
 func _step_objs(dt: float) -> void:
 	var n: int = track.n
@@ -652,8 +708,9 @@ func _step_objs(dt: float) -> void:
 				if o.t > 90.0:
 					o.dead = true
 				for k in karts:
-					if (k.id != o.owner or o.t > 0.6) and absf(k.y - float(o.y)) < 2.5 and k.pos.distance_to(o.pos) < 1.9 and k.fall_t <= 0.0:
+					if not k.remote and (k.id != o.owner or o.t > 0.6) and absf(k.y - float(o.y)) < 2.5 and k.pos.distance_to(o.pos) < 1.9 and k.fall_t <= 0.0:
 						o.dead = true
+						_net_gone(o)
 						hit(k, "spin" if o.kind == OIL else "flip", o.owner)
 						break
 			BOUNCER:
@@ -714,7 +771,7 @@ func _step_objs(dt: float) -> void:
 					o.dead = true
 					events.append(["blast", -1, [o.pos, o.y]])
 					for k in karts:
-						if k.id != o.owner and k.pos.distance_to(o.pos) < 7.0 and absf(k.y - float(o.y)) < 4.0:
+						if not k.remote and k.id != o.owner and k.pos.distance_to(o.pos) < 7.0 and absf(k.y - float(o.y)) < 4.0:
 							hit(k, "flip", o.owner)
 	var keep: Array = []
 	for o in objs:
@@ -728,12 +785,194 @@ func _obj_hits(o: Dictionary, radius: float, kind: String, owner_safe: float) ->
 	if o.dead:
 		return
 	for k in karts:
-		if k.id == o.owner and o.t < owner_safe + (99.0 if int(o.kind) == SEEKER else 0.0):
+		if k.remote or (k.id == o.owner and o.t < owner_safe + (99.0 if int(o.kind) == SEEKER else 0.0)):
 			continue
 		if k.fall_t <= 0.0 and absf(k.y - float(o.y)) < 2.5 and k.pos.distance_to(o.pos) < radius:
 			o.dead = true
+			_net_gone(o)
 			hit(k, kind, o.owner)
 			return
+
+# ---------- online ----------
+# Each phone drives its own kart for real and tells the others where it is a few times a second
+# (net_pack -> net_apply); in between they predict it from its speed and turn rate. The host's
+# phone also drives the computer karts. Things thrown or dropped are made on every phone
+# (net_use); whether one hits a kart is decided on that kart's own phone, which tells the rest
+# (net_hit, net_gone). The game script carries the messages.
+
+## Call after setup(): `owned` = ids of the karts this phone drives; the rest become `remote`.
+func net_setup(owned: Array) -> void:
+	net = true
+	var low := 99
+	for k in karts:
+		k.remote = not (k.id in owned)
+		k.n_pos = k.pos
+		k.n_a = k.a
+		if not k.remote:
+			low = mini(low, k.id)
+	_next_obj = (low + 1) * 100000 + 1
+
+func _net_gone(o: Dictionary) -> void:
+	if net:
+		net_out.append(["gone", {"o": int(o.id)}])
+
+## Where this phone's karts are now, for the others.
+func net_pack() -> Array:
+	var out: Array = []
+	for k in karts:
+		if k.remote:
+			continue
+		out.append([k.id, snappedf(k.pos.x, 0.01), snappedf(k.pos.y, 0.01), snappedf(k.a, 0.001),
+			snappedf(k.vel.x, 0.01), snappedf(k.vel.y, 0.01), snappedf(k.w, 0.01), k.idx, snappedf(k.prog, 0.01),
+			snappedf(k.in_steer, 0.01), k.drift, snappedf(k.charge, 0.01), snappedf(k.spin_t, 0.01), snappedf(k.flip_t, 0.01),
+			snappedf(k.fall_t, 0.01), snappedf(k.shield_t, 0.01), snappedf(k.rage_t, 0.01), snappedf(k.boost_t, 0.01),
+			snappedf(k.zap_t, 0.01), snappedf(k.safe_t, 0.01), 1 if k.finished else 0, snappedf(k.finish_time, 0.001), snappedf(k.hop_t, 0.01)])
+	return out
+
+func net_apply(list: Array) -> void:
+	for raw in list:
+		if not (raw is Array) or (raw as Array).size() < 23:
+			continue
+		var id := int(raw[0])
+		if id < 0 or id >= karts.size():
+			continue
+		var k: Kart = karts[id]
+		if not k.remote:
+			continue
+		k.n_pos = Vector2(float(raw[1]), float(raw[2]))
+		k.n_a = float(raw[3])
+		k.n_vel = Vector2(float(raw[4]), float(raw[5]))
+		k.n_w = float(raw[6])
+		k.n_age = 0.0
+		k.gone = false
+		if absi(_wrap_i(int(raw[7]) - k.idx, int(track.n))) > 6:
+			k.idx = posmod(int(raw[7]), int(track.n))
+		k.prog = float(raw[8])
+		k.in_steer = float(raw[9])
+		k.drift = int(raw[10])
+		k.charge = float(raw[11])
+		k.spin_t = float(raw[12])
+		k.flip_t = float(raw[13])
+		k.fall_t = float(raw[14])
+		k.shield_t = float(raw[15])
+		k.rage_t = float(raw[16])
+		k.boost_t = float(raw[17])
+		k.zap_t = float(raw[18])
+		k.safe_t = float(raw[19])
+		k.hop_t = float(raw[22])
+		if int(raw[20]) == 1 and not k.finished:
+			k.finished = true
+			k.finish_time = float(raw[21])
+			finish_count += 1
+			events.append(["finish", k.id, finish_count])
+
+## A kart another phone drives, between its messages: carried on by its last speed and turn
+## rate, and eased towards that so a late message never makes it jump.
+func _ghost(k: Kart, dt: float) -> void:
+	k.n_age += dt
+	for key in ["spin_t", "flip_t", "fall_t", "shield_t", "rage_t", "boost_t", "zap_t", "safe_t", "hop_t"]:
+		k.set(key, maxf(0.0, float(k.get(key)) - dt))
+	if k.n_age > 6.0 and not k.gone and t > 3.0:
+		k.gone = true
+		k.n_vel = Vector2.ZERO
+		events.append(["left", k.id, 0])
+	# NET_LAG: a message is about this old when it lands (nobody's clocks are compared)
+	var age := minf(k.n_age + NET_LAG, 0.8)
+	var live := k.n_age < 1.5
+	# the bend goes on: its velocity turns with the kart
+	var want := k.n_pos + k.n_vel.rotated(k.n_w * age * 0.5) * age
+	var want_a := k.n_a + k.n_w * age
+	k.vel = k.n_vel.rotated(k.n_w * age) if live else Vector2.ZERO
+	if k.pos.distance_to(want) > 14.0:
+		k.pos = want
+		k.a = want_a
+	else:
+		# drive on at its speed, and ease away what is left of the difference (easing alone
+		# trails a moving kart by speed / rate: 3 m at full speed)
+		var ease := 1.0 - exp(-8.0 * dt)
+		k.pos = (k.pos + k.vel * dt).lerp(want, ease)
+		k.a = lerp_angle(k.a, want_a, ease)
+	k.f = k.vel.dot(Vector2(cos(k.a), sin(k.a)))
+	var n: int = track.n
+	var best := k.idx
+	var best_d := INF
+	for j in range(-2, 5):
+		var i := posmod(k.idx + j, n)
+		var p: Vector3 = track.pos[i]
+		var dd := Vector2(p.x, p.z).distance_squared_to(k.pos)
+		if dd < best_d:
+			best_d = dd
+			best = i
+	k.idx = best
+	var sp: Vector3 = track.pos[best]
+	var rel := k.pos - Vector2(sp.x, sp.z)
+	k.along = rel.dot(track.dir[best]) / float(track.step)
+	k.d = rel.dot(track.right[best])
+	k.y = Tracks.at(track, best + clampf(k.along, -1.0, 1.0), 0.0).y
+
+## Another phone's kart used an item: the same thing appears here.
+func net_use(p: Dictionary) -> void:
+	var id := int(p.get("k", -1))
+	if id < 0 or id >= karts.size() or not karts[id].remote:
+		return
+	var k: Kart = karts[id]
+	var it := int(p.get("it", -1))
+	var at := Vector2(float(p.get("x", k.pos.x)), float(p.get("z", k.pos.y)))
+	var fwd := Vector2(cos(float(p.get("a", k.a))), sin(float(p.get("a", k.a))))
+	var oid := int(p.get("id", -1))
+	var target := int(p.get("tg", -1))
+	if target >= karts.size():
+		target = -1
+	events.append(["use", k.id, it])
+	match it:
+		STORM:
+			var v = p.get("v", [])
+			if v is Array:
+				for vid in v:
+					if int(vid) >= 0 and int(vid) < karts.size() and hit(karts[int(vid)], "spin", k.id):
+						karts[int(vid)].zap_t = 4.0
+		OIL, DECOY:
+			if oid >= 0:
+				_spawn(it, k, at, oid)
+		BOUNCER:
+			if oid >= 0:
+				var o := _spawn(it, k, at, oid)
+				o.vel = fwd * 46.0
+				o["bounces"] = 0
+		SEEKER:
+			if oid >= 0:
+				var o := _spawn(it, k, at, oid)
+				o["pf"] = float(k.idx) + 1.5
+				o["d"] = k.d
+				o.target = target
+		SKYFALL:
+			if oid >= 0:
+				var o := _spawn(it, k, at, oid)
+				o.target = target
+
+## Another phone's kart was hit (or its shield took it): show it here.
+func net_hit(p: Dictionary) -> void:
+	var id := int(p.get("k", -1))
+	if id < 0 or id >= karts.size() or not karts[id].remote:
+		return
+	var kind := str(p.get("kind", "spin"))
+	if kind not in ["spin", "flip", "shield_pop"]:
+		return
+	var k: Kart = karts[id]
+	match kind:
+		"spin":
+			k.spin_t = 1.0
+		"flip":
+			k.flip_t = 1.3
+		_:
+			k.shield_t = 0.0
+	events.append([kind, k.id, int(p.get("by", -1))])
+
+## A thing on the track hit a kart on another phone: it is gone here too.
+func net_gone(id: int) -> void:
+	for o in objs:
+		if int(o.id) == id:
+			o.dead = true
 
 # ---------- places ----------
 

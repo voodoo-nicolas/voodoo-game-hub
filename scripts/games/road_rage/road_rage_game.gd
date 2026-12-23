@@ -4,7 +4,9 @@ extends Control
 ## The race itself is road_rage_engine.gd (pure logic); road_rage_world.gd shows it in a
 ## SubViewport; this script owns the modes, the controls, the HUD, sounds, saving and stats.
 ## Modes: Grand Prix (a cup of 3 races for points), Single Race, Time Trial (alone, three
-## nitros, best time kept per track) and 2 Players (split screen, one device).
+## nitros, best time kept per track), 2 Players (split screen, one device) and Online (2 to 4
+## people, each on their own phone, the other karts driven by the host's computer drivers; the
+## shared OnlineTable carries the messages, see "online" below and docs/claude/road-rage.md).
 ## Controls, one player: the shared Pad (stick + GAS / BRAKE / DRIFT / ITEM) or the keyboard
 ## (A D or arrows steer, W / Up gas, S / Down brake, Space drift, E item). Two players: each half
 ## of the screen has its own steer / drift / item buttons and the karts accelerate by themselves;
@@ -26,6 +28,10 @@ const SoundLib = preload("res://scripts/games/road_rage/sound_lib.gd")
 ## How to Play + stats. Not preloaded: older apps may not have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
+## Tables of 2-6 people over the internet. Not preloaded: older apps lack it (then no Online).
+const ONLINE_TABLE_PATH := "res://scripts/common/online_table.gd"
+const ONLINE_MAX := 4          # people in one race (message volume: see the notes)
+const NET_SEND_SEC := 0.2      # each phone tells the others where its karts are this often
 const HELP := preload("res://scripts/games/road_rage/road_rage_help.gd")
 const SAVE_PATH := "user://road_rage_save.json"
 const PREFS_PATH := "user://road_rage_prefs.json"
@@ -42,7 +48,11 @@ var engine
 var world
 var pad = null            # the shared Pad (one player)
 var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}}
-var mode := "gp"          # gp / race / trial / versus
+var mode := "gp"          # gp / race / trial / versus / online
+var tbl = null            # OnlineTable; null on apps without it
+var my_id := 0            # the kart this phone drives (online: seat - 1)
+var net_state := {}       # online: the race everyone is in {"r" id, "track", "speed", "n" people}
+var _net_send := 0.0
 var track_i := 0
 var gp := {}              # {"cup", "race", "points": [6], "speed"}
 var started := false
@@ -162,7 +172,16 @@ func _build_ui() -> void:
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
+	if ResourceLoader.exists(ONLINE_TABLE_PATH):
+		tbl = load(ONLINE_TABLE_PATH).new("road_rage", "Road Rage", _online_state)
+		tbl.process_mode = Node.PROCESS_MODE_ALWAYS   # the kit pauses the tree under Home and the pause menu
+		add_child(tbl)
+		tbl.started.connect(_on_table_started)
+		tbl.remote_state.connect(_on_remote_state)
+		tbl.remote_event.connect(_on_remote_event)
+		tbl.status_changed.connect(_on_table_status)
 	home = HomeKit.new({
+		"online": tbl,
 		"landing": "carousel",
 		"landing_style": Carousel,
 		"records": true,
@@ -266,15 +285,30 @@ func start(p_mode: String, p_track: int) -> void:
 func _begin(p_mode: String, p_track: int) -> void:
 	mode = p_mode
 	track_i = p_track
-	prefs.mode = mode
-	save_prefs()
+	if mode != "online":
+		prefs.mode = mode
+		save_prefs()
+		my_id = 0
+	# an online race runs on under the pause menu: nobody can stop the clock for the others
+	process_mode = Node.PROCESS_MODE_ALWAYS if mode == "online" else Node.PROCESS_MODE_INHERIT
 	engine = Eng.new()
 	var speed := int(gp.speed) if mode == "gp" else int(prefs.speed)
-	engine.setup(track_i, 2 if mode == "versus" else 1, speed, mode == "trial")
-	world.color_shift = int(prefs.color)
+	if mode == "online":
+		var people := clampi(int(net_state.get("n", 2)), 2, ONLINE_MAX)
+		engine.setup(track_i, people, clampi(int(net_state.get("speed", 1)), 0, 2))
+		var owned: Array = [my_id]
+		if tbl.is_host():
+			for i in range(people, engine.karts.size()):
+				owned.append(i)
+		engine.net_setup(owned)
+		_net_send = 0.0
+	else:
+		engine.setup(track_i, 2 if mode == "versus" else 1, speed, mode == "trial")
+	world.color_shift = 0 if mode == "online" else int(prefs.color)   # online: everyone sees the same colours
 	world.set_skin(skin)
 	world.load_race(engine)
-	world.add_camera(0, null).make_current()
+	huds[0].player = my_id
+	world.add_camera(my_id, null).make_current()
 	if mode == "versus":
 		world.add_camera(1, views[1]).make_current()
 	started = true
@@ -295,7 +329,101 @@ func _restart() -> void:
 	if not started:
 		start_gp_last()
 		return
+	if mode == "online":
+		if tbl.is_host():
+			_net_new_race(track_i)   # everyone starts again
+		return
 	_begin(mode, track_i)
+
+# ---------- online (2 to 4 people, one phone each) ----------
+# The host picks the track and the speed class, opens a table (OnlineTable: code, seats, Start)
+# and tells everyone the race {"r", "track", "speed", "n"}; a new "r" starts that race on every
+# phone. Seat n drives kart n - 1; the host's phone also drives the computer karts. While racing
+# each phone sends its karts every NET_SEND_SEC ("k"), and at once the items it uses ("use"),
+# the hits its karts take ("hit") and the things they ran into ("gone"). Nothing is stored.
+
+func online_host(p_track: int) -> void:
+	if tbl == null:
+		return
+	prefs.track = clampi(p_track, 0, Tracks.count() - 1)
+	save_prefs()
+	net_state = {}
+	tbl.host_table(ONLINE_MAX, tr(str(Tracks.TRACKS[int(prefs.track)].name)) + " · " + tr(SPEED_NAMES[int(prefs.speed)]))
+
+func online_join() -> void:
+	if tbl != null:
+		net_state = {}
+		tbl.open_lobby()
+
+func has_online() -> bool:
+	return tbl != null
+
+func _online_state() -> Dictionary:
+	return net_state
+
+func _on_table_started(my_player: int) -> void:
+	my_id = clampi(my_player - 1, 0, ONLINE_MAX - 1)
+	home.hide_home()
+	if tbl.is_host() and not tbl.adopting:
+		_net_new_race(int(prefs.track))
+	elif net_state.is_empty():
+		_net_wait_screen()
+
+## Host: a new race for the whole table.
+func _net_new_race(p_track: int) -> void:
+	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track, "speed": int(prefs.speed), "n": clampi(tbl.players().size(), 2, ONLINE_MAX)}
+	_begin("online", p_track)
+	tbl.push_state()
+
+func _on_remote_state(st: Dictionary) -> void:
+	if not st.has("r") or int(st.r) == int(net_state.get("r", -1)):
+		return
+	if my_id >= clampi(int(st.get("n", 2)), 2, ONLINE_MAX):
+		return   # no kart for this seat
+	net_state = {"r": int(st.r), "track": clampi(int(st.get("track", 0)), 0, Tracks.count() - 1), "speed": clampi(int(st.get("speed", 1)), 0, 2), "n": clampi(int(st.get("n", 2)), 2, ONLINE_MAX)}
+	home.hide_home()
+	_begin("online", int(net_state.track))
+
+## A guest before the host's race has arrived: the result card says so.
+func _net_wait_screen() -> void:
+	result.show_lines(tr("Multiplayer"), tr("Waiting for the host…"), [], "")
+
+func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
+	if mode != "online" or engine == null or not engine.net or int(p.get("r", -1)) != int(net_state.get("r", -2)):
+		return
+	match event:
+		"k":
+			if p.get("s") is Array:
+				engine.net_apply(p.s)
+		"use":
+			engine.net_use(p)
+		"hit":
+			engine.net_hit(p)
+		"gone":
+			engine.net_gone(int(p.get("o", -1)))
+
+func _on_table_status() -> void:
+	if mode == "online" and started and tbl != null and not tbl.host_here() and not tbl.is_host() and huds.size() > 0:
+		huds[0].say(tr("The host left"), RED)
+
+## Every frame of an online race: what this phone's karts did goes out.
+func _net_frame(dt: float) -> void:
+	var r := int(net_state.get("r", 0))
+	for m in engine.net_out:
+		var p: Dictionary = m[1]
+		p["r"] = r
+		tbl.send_event(str(m[0]), p)
+	engine.net_out.clear()
+	_net_send -= dt
+	if _net_send <= 0.0:
+		_net_send = NET_SEND_SEC
+		tbl.send_event("k", {"r": r, "s": engine.net_pack()})
+
+## Is this kart driven on this phone by a person?
+func is_mine(id: int) -> bool:
+	if mode == "online":
+		return id == my_id
+	return engine.kart(id).human
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -346,6 +474,12 @@ func kart_color(id: int) -> Color:
 	return World.KART_COLORS[(id + int(prefs.color)) % World.KART_COLORS.size()]
 
 func kart_name(id: int) -> String:
+	if mode == "online":
+		if id == my_id:
+			return tr("You")
+		if engine.kart(id).human:
+			return str(tbl.name_of(id + 1))
+		return Eng.NAMES[id % Eng.NAMES.size()]
 	if engine.kart(id).human:
 		return tr("You") if mode != "versus" else tr("Player %d") % (id + 1)
 	return Eng.NAMES[(id + int(prefs.color)) % Eng.NAMES.size()]
@@ -358,12 +492,16 @@ func _process(delta: float) -> void:
 			engine_snd.stop()
 		return
 	var dt := minf(delta, 0.05)
-	var steps := 2 if dt > 0.021 else 1
+	if mode == "online":
+		dt = minf(delta, 0.25)   # the clock is shared: a slow frame may not slow this phone's race
+	var steps := clampi(int(ceil(dt / 0.021)), 1, 12)
 	for s in steps:
 		for p in (2 if mode == "versus" else 1):
 			_read_input(p)
 		engine.step(dt / steps)
 		_events()
+	if mode == "online":
+		_net_frame(dt)
 	world.update(dt)
 	_engine_sound()
 	if Input.is_action_just_pressed("pad_pause") if InputMap.has_action("pad_pause") else false:
@@ -373,7 +511,13 @@ func _key(code: int) -> bool:
 	return Input.is_physical_key_pressed(code)
 
 func _read_input(p: int) -> void:
-	var k = engine.kart(p)
+	var k = engine.kart(my_id if mode == "online" else p)
+	if get_tree().paused:   # online under the pause menu: hands off
+		k.in_steer = 0.0
+		k.in_gas = false
+		k.in_brake = false
+		k.in_drift = false
+		return
 	var steer := 0.0
 	var gas := false
 	var brake := false
@@ -434,7 +578,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			_left_shift = e.pressed
 
 func _engine_sound() -> void:
-	var k = engine.kart(0)
+	var k = engine.kart(my_id)
 	var s = get_node_or_null("/root/Settings")
 	var extra = s.group_db("game") if (s and s.has_method("group_db")) else 0.0
 	if extra == null or not racing or k.finished or get_node_or_null("/root/Sfx") == null:
@@ -449,8 +593,8 @@ func _engine_sound() -> void:
 func _events() -> void:
 	for ev in engine.events:
 		var who := int(ev[1])
-		var mine: bool = who >= 0 and engine.kart(who).human
-		var h: Hud = huds[who] if (mine and who < 2) else null
+		var mine: bool = who >= 0 and is_mine(who)
+		var h: Hud = (huds[0] if mode == "online" else huds[who]) if (mine and (who < 2 or mode == "online")) else null
 		match str(ev[0]):
 			"count":
 				_sfx("tick")
@@ -504,8 +648,8 @@ func _events() -> void:
 					h.say(tr("OUCH!"), RED)
 					SoundLib.play(self, "scifi/explosion_crunch", -5.0)
 				var by := int(ev[2])
-				if by >= 0 and by < 2 and by != who and engine.kart(by).human:
-					huds[by].say(tr("HIT!"), GO)
+				if by >= 0 and by != who and is_mine(by) and (by < 2 or mode == "online"):
+					huds[0 if mode == "online" else by].say(tr("HIT!"), GO)
 					_sfx("hit")
 					_stat("Hits landed")
 			"shield_pop":
@@ -527,6 +671,9 @@ func _events() -> void:
 				if h:
 					h.say(tr("FINISH!"), GOLD)
 					_sfx("win" if engine.kart(who).place <= 3 else "draw")
+			"left":
+				if mode == "online" and engine.kart(who).human:
+					huds[0].say(tr("%s left") % kart_name(who), RED)
 			"blast":
 				world.blast(ev[2][0], float(ev[2][1]))
 				SoundLib.play(self, "scifi/explosion_crunch", -3.0)
@@ -548,7 +695,7 @@ func _show_result() -> void:
 		return
 	over_shown = true
 	var order: Array = engine.results()
-	var me = engine.kart(0)
+	var me = engine.kart(my_id)
 	var lines: Array = []
 	var head := tr(str(engine.track.name))
 	var next_text := tr("RACE AGAIN")
@@ -573,7 +720,14 @@ func _show_result() -> void:
 				gp.points[order[i]] = int(gp.points[order[i]]) + int(Eng.GP_POINTS[i])
 				txt = "+%d" % int(Eng.GP_POINTS[i])
 			lines.append({"place": i + 1, "id": order[i], "text": txt})
-		if mode != "versus":
+		if mode == "online":
+			_stat("Online races")
+			if info:
+				info.result("win" if order[0] == my_id else "loss", true)   # counts "Online wins"
+			next_text = tr("NEXT RACE") if tbl.is_host() else ""
+			if not tbl.is_host():
+				note = tr("Waiting for the host…")
+		elif mode != "versus":
 			_stat("Races")
 			if me.place <= 3:
 				_stat("Podiums")
@@ -606,6 +760,10 @@ func _show_result() -> void:
 
 ## The result card's green button.
 func on_next() -> void:
+	if mode == "online" or (tbl != null and tbl.is_online()):
+		if tbl.is_host() and started:
+			_net_new_race((track_i + 1) % Tracks.count())   # the table tours the tracks
+		return
 	result.visible = false
 	if mode == "gp":
 		if int(gp.race) >= 3:
@@ -646,7 +804,7 @@ func _pick_auto(i: int) -> void:
 
 ## 🚀 help: a Triple Nitro in an empty item slot.
 func _help_nitro() -> bool:
-	if not racing or engine == null or engine.t < 0.0:
+	if not racing or engine == null or engine.t < 0.0 or mode == "online":
 		return false
 	var k = engine.kart(0)
 	if k.item >= 0 or k.roul > 0.0 or k.finished:
@@ -662,7 +820,7 @@ func _set_skin(name_: String) -> void:
 	if world:
 		world.set_skin(skin)
 		if started and engine != null:
-			world.add_camera(0, null).make_current()
+			world.add_camera(my_id, null).make_current()
 			if mode == "versus":
 				world.add_camera(1, views[1]).make_current()
 
@@ -996,6 +1154,7 @@ class ResultCard extends Control:
 		note = p_note
 		lines = p_lines
 		next_btn.text = next_text
+		next_btn.visible = next_text != ""
 		visible = true
 		_place()
 		queue_redraw()
@@ -1022,7 +1181,7 @@ class ResultCard extends Control:
 		for l in lines:
 			var fs := int(row * 0.5)
 			if int(l.id) >= 0:
-				var mine: bool = game.engine.kart(int(l.id)).human
+				var mine: bool = game.is_mine(int(l.id))
 				draw_string(font, Vector2(x0, y), str(int(l.place)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 				draw_rect(Rect2(x0 + fs * 1.1, y - fs * 0.75, fs * 0.8, fs * 0.8), game.kart_color(int(l.id)))
 				draw_string(font, Vector2(x0 + fs * 2.3, y), game.kart_name(int(l.id)), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.22, fs, GOLD if mine else Color.WHITE)

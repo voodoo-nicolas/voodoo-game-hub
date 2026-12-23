@@ -806,6 +806,7 @@ class KartView extends Node3D:
 		return mi
 
 	func sync(k, dt: float) -> void:
+		visible = not k.gone   # online: its phone stopped sending
 		var tr: Dictionary = world.track
 		var n: int = tr.n
 		position = Vector3(k.pos.x, k.y, k.pos.y)

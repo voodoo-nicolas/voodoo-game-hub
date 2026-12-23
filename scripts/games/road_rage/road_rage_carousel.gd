@@ -137,6 +137,34 @@ class DoorArt extends Control:
 				draw_rect(Rect2(c.x - s * 0.04, c.y + s * 0.06, s * 0.08, s * 0.16), GOLD.darkened(0.2))
 				draw_rect(Rect2(c.x - s * 0.18, c.y + s * 0.22, s * 0.36, s * 0.1), GOLD.darkened(0.35))
 				draw_rect(Rect2(c.x - s * 0.2, c.y - s * 0.32, s * 0.08, s * 0.3), Color(1, 1, 1, 0.5))
+			"duo":
+				# two karts side by side: one screen, two players
+				for i in 2:
+					var c := o + Vector2((i - 0.5) * s * 0.5, sin(t * 3.0 + i * 2.0) * s * 0.03)
+					var col: Color = KARTS[i]
+					draw_rect(Rect2(c.x - s * 0.2, c.y + s * 0.02, s * 0.08, s * 0.2), INK)
+					draw_rect(Rect2(c.x + s * 0.12, c.y + s * 0.02, s * 0.08, s * 0.2), INK)
+					draw_rect(Rect2(c.x - s * 0.14, c.y - s * 0.04, s * 0.28, s * 0.2), col)
+					draw_rect(Rect2(c.x - s * 0.18, c.y - s * 0.16, s * 0.36, s * 0.05), col.darkened(0.2))
+					draw_circle(c + Vector2(0, -s * 0.2), s * 0.08, col.lightened(0.2))
+			"host", "join":
+				# the world, with a flag planted on it (host) or an arrow flying in (join)
+				var c := o + Vector2(0, s * 0.06)
+				var r := s * 0.28
+				draw_circle(c, r, Color("1d5fae"))
+				draw_arc(c, r, 0.0, TAU, 32, Color("9be8ff"), maxf(2.5, s * 0.025))
+				for k in [-0.5, 0.0, 0.5]:
+					draw_line(c + Vector2(-r * sqrt(1.0 - k * k), r * k), c + Vector2(r * sqrt(1.0 - k * k), r * k), Color("9be8ff", 0.6), maxf(1.5, s * 0.012))
+				var sw := absf(sin(t * 0.8))
+				draw_arc(c, r, -PI / 2.0, PI / 2.0, 16, Color("9be8ff", 0.6), maxf(1.5, s * 0.012))
+				draw_line(c + Vector2(r * (sw - 0.5), -r * 0.86), c + Vector2(r * (sw - 0.5), r * 0.86), Color("9be8ff", 0.6), maxf(1.5, s * 0.012))
+				if kind == "host":
+					Art.flag(self, Rect2(c + Vector2(-s * 0.16, -r - s * 0.34), Vector2(s * 0.4, s * 0.4)), t)
+				else:
+					var slide := fmod(t * 0.9, 1.0)
+					var tip := c + Vector2(-r * 0.3, -r * 0.5) + Vector2(-s * 0.3, -s * 0.3) * (1.0 - slide)
+					draw_line(tip + Vector2(-s * 0.16, -s * 0.16), tip, GOLD, maxf(3.0, s * 0.04))
+					draw_colored_polygon(PackedVector2Array([tip + Vector2(s * 0.04, s * 0.04), tip + Vector2(-s * 0.1, 0), tip + Vector2(0, -s * 0.1)]), GOLD)
 			"clock":
 				draw_circle(o, s * 0.34, INK)
 				draw_circle(o, s * 0.3, Color("f4f4f4"))
@@ -331,9 +359,15 @@ class Menu extends Base:
 		kit.role(race_btn, "primary")
 		race_btn.pressed.connect(kit.go_screen.bind("modes"))
 		land.add_child(race_btn)
-		duo_btn = pill(kit.tr("2 PLAYERS"), GOLD, 30, 84, false)
+		# with online play in the app the second button opens the ways to race friends; without it
+		# (an older app) it stays the split screen it was
+		var online: bool = g.has_online()
+		duo_btn = pill(kit.tr("Multiplayer").to_upper() if online else kit.tr("2 PLAYERS"), GOLD, 30, 84, false)
 		kit.role(duo_btn, "primary")
-		duo_btn.pressed.connect(_open_tracks.bind("versus"))
+		if online:
+			duo_btn.pressed.connect(kit.go_screen.bind("multi"))
+		else:
+			duo_btn.pressed.connect(_open_tracks.bind("versus"))
 		land.add_child(duo_btn)
 		icons = HBoxContainer.new()
 		icons.name = "Icons"
@@ -350,6 +384,15 @@ class Menu extends Base:
 		door(row, kit.tr("GRAND PRIX"), DoorArt.new("trophy"), kit.go_screen.bind("cup"))
 		door(row, kit.tr("SINGLE RACE"), DoorArt.new("flag"), _open_tracks.bind("race"))
 		door(row, kit.tr("TIME TRIAL"), DoorArt.new("clock"), _open_tracks.bind("trial"))
+
+		if online:
+			var multi := add_screen("multi", "modes")
+			_bare(corner(multi, "←", kit.back_screen))
+			title(multi, kit.tr("Multiplayer").to_upper())
+			var mrow := door_row(multi)
+			door(mrow, kit.tr("SAME SCREEN"), DoorArt.new("duo"), _open_tracks.bind("versus"))
+			door(mrow, kit.tr("HOST ONLINE"), DoorArt.new("host"), _open_tracks.bind("online"))
+			door(mrow, kit.tr("JOIN ONLINE"), DoorArt.new("join"), Callable(g, "online_join"))
 
 		var cup := add_screen("cup", "setup")
 		_bare(corner(cup, "←", kit.back_screen))
@@ -444,6 +487,9 @@ class Menu extends Base:
 		kit.play_now(Callable(g, "start_gp").bind(cup_pick))
 
 	func _start_track() -> void:
+		if pick_mode == "online":
+			g.online_host(int(g.prefs.track))   # the table's lobby opens (the kit hides Home under it)
+			return
 		kit.play_now(Callable(g, "start").bind(pick_mode, int(g.prefs.track)))
 
 	func _refresh_picks() -> void:
@@ -488,8 +534,6 @@ class Menu extends Base:
 		race_btn.size = Vector2(cw / 2.0 - 8.0, 84)
 		duo_btn.position = Vector2(x + cw / 2.0 + 8.0, y + 148.0)
 		duo_btn.size = Vector2(cw / 2.0 - 8.0, 84)
-		fit(race_btn, 30, race_btn.size.x - 40.0)
-		fit(duo_btn, 30, duo_btn.size.x - 40.0)
 		icons.position = Vector2(x, y + 244.0)
 		icons.size = Vector2(cw, 96)
 		title_lbl.visible = hero.pic == null   # the picture carries its own title
@@ -509,6 +553,14 @@ class Menu extends Base:
 				race_btn.size = Vector2(cw / 2.0 - 6.0, sh)
 				duo_btn.position = Vector2(x + cw / 2.0 + 6.0, y + ph + 10.0)
 				duo_btn.size = Vector2(cw / 2.0 - 6.0, sh)
+				# on a small window the buttons keep their least height: stack by what they really got,
+				# and lift the stack if it would leave the picture
+				var real_ph := play_btn.size.y
+				var real_sh := race_btn.size.y
+				y = minf(y, r.end.y - real_ph - 10.0 - real_sh - 14.0)
+				play_btn.position.y = y
+				race_btn.position.y = y + real_ph + 10.0
+				duo_btn.position.y = y + real_ph + 10.0
 				icons.size = Vector2(220, 96)
 				icons.position = Vector2(r.position.x + r.size.x * 0.02, r.end.y - 96.0 - r.size.y * 0.03)
 			else:
@@ -517,8 +569,17 @@ class Menu extends Base:
 				race_btn.position = Vector2(x, y + 148.0)
 				duo_btn.position = Vector2(x + cw / 2.0 + 8.0, y + 148.0)
 				icons.position = Vector2(x, y + 244.0)
-			fit(race_btn, 30, race_btn.size.x - 32.0)
-			fit(duo_btn, 30, duo_btn.size.x - 32.0)
+		# The second word is the longer one (MULTIPLAYER): it gets the wider share. A button is never
+		# narrower than its word plus 48 of padding, so the word is shrunk first, then the size set again.
+		var gap := 12.0
+		var rw := (cw - gap) * 0.4
+		var bh := race_btn.size.y
+		race_btn.position.x = x
+		duo_btn.position.x = x + rw + gap
+		fit(race_btn, 30, rw - 52.0)
+		fit(duo_btn, 30, cw - gap - rw - 52.0)
+		race_btn.size = Vector2(rw, bh)
+		duo_btn.size = Vector2(cw - gap - rw, bh)
 		# setup slides: doors / the track picture in the middle, the speed word, then START
 		# The flag sits in the top-right corner (as on the kit's cards): under the title it covered the doors on a wide screen.
 		for id in screens:
@@ -527,7 +588,9 @@ class Menu extends Base:
 				th.size = Vector2(72, 72)
 				th.position = Vector2(s.x - 72.0 - maxf(24.0, s.x * 0.03), maxf(24.0, s.y * 0.05))
 		var dw := minf(s.x - 220.0, 1000.0)
-		for id in ["modes", "cup"]:
+		for id in ["modes", "cup", "multi"]:
+			if not screens.has(id):
+				continue
 			var doors: Control = screens[id].get_node_or_null("Doors")
 			if doors != null:
 				doors.size = Vector2(dw, s.y * 0.38)

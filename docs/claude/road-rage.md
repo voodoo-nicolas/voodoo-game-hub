@@ -52,3 +52,35 @@ start). Everything is original: own item names and looks, own tracks, own driver
 - Landing = the owner's picture `games/road_rage/landing_bg.jpg`, shown whole (STANDARDS §9.1); its painted title replaces the drawn one. `RoadArt.pic_rect()` gives where it sits; `layout_extra` places PLAY / RACES / 2 PLAYERS over the empty road in its lower right and Records / Options lower left. The drawn sunset road stays as the fallback.
 - Hub tile + preview: `media/hub/game_art/road_rage/` (the same picture scaled whole). APK-side: phones show them after the next app release.
 - Pack v1 LIVE 2026-12-23, on master.
+
+## Online (pack v2, 2026-12-23)
+2 to 4 people, one phone each, over the shared `OnlineTable` (5-letter code, lobby, seats). No server
+logic and nothing stored: every phone runs the whole race engine.
+- **Who drives what**: seat n drives kart n - 1 (`my_id`); the host's phone also drives the computer
+  karts (ids people..5). All other karts are `remote`: `_ghost()` moves them from the last message
+  (position + velocity turned by the yaw rate, `NET_LAG` 0.08 s assumed, eased; snap past 14 m).
+- **Messages** (`tbl.send_event`, every payload carries the race id "r"; other ids are dropped):
+  "k" every `NET_SEND_SEC` 0.2 s = `engine.net_pack()` (23 numbers per owned kart); "use" when an
+  owned kart uses an item (the thing it made appears on every phone with the same id; ids are
+  `(lowest owned kart + 1) * 100000 + n`); "hit" decided on the victim's own phone; "gone" when an owned
+  kart ran into a thing. `engine.net_out` collects them, `_net_frame()` sends them.
+- **Race start**: the table's state `{"r", "track", "speed", "n"}`; a new "r" starts that race on every
+  phone (`_on_remote_state`). The host's NEXT RACE moves to the next track. Guests wait on the result card.
+- **Clock**: each phone's own. The countdown starts when the state arrives, so phones are apart by the
+  network delay (not corrected). Finish times are each kart's own phone's; all phones show the same.
+- **End**: when every person present has finished, or 25 s after this phone's own finish. A phone silent
+  for 6 s: its kart is `gone` (hidden, "X left").
+- **Pause**: the game node runs `PROCESS_MODE_ALWAYS` online; the pause menu opens but the race goes on
+  (inputs zeroed). Home leaves the table (the scene reloads). No Restart for guests; the help is off.
+- **Message volume**: 5 a second per phone plus items: 3 phones measured 14.7 a second in
+  `tools/test_road_rage_online.gd`; 4 phones about 20. Each is delivered to every other phone, so a
+  4-phone race is about 60 deliveries a second on Supabase Realtime. That is why the cap is 4, not 6.
+- **Tests**: `tools/test_road_rage.gd` (three engines, messages as JSON, 0.15 s late: all finish, copies
+  within 9 m, every thrown thing appears elsewhere, a silent phone is dropped);
+  `tools/test_road_rage_online.gd` (three whole game scenes through the fake Realtime server of
+  `tools/test_online_table.gd`: host, join by code, Start, race, results, NEXT RACE). The second writes
+  saves: run it with `APPDATA` pointed at a scratch folder.
+- **Not built**: rejoining a race in progress (a rejoiner waits for the next race), a shared clock,
+  an online leaderboard of its own, voice / emotes, more than 4 people, matchmaking with strangers.
+- Landing buttons: a button is never narrower than its word + 48; `layout_extra` shrinks the word first.
+

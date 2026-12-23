@@ -9,7 +9,9 @@ New game, so there is no old menu: the table lists every action and where it liv
 | Grand Prix | LANDING > RACE > GRAND PRIX > CUP (2 doors) > START |
 | Single Race | LANDING > RACE > SINGLE RACE > TRACK (◀ ▶) > START |
 | Time Trial | LANDING > RACE > TIME TRIAL > TRACK (shows the best time) > START |
-| 2 Players (split screen) | LANDING > 2 PLAYERS > TRACK > START |
+| 2 Players (split screen) | LANDING > MULTIPLAYER > SAME SCREEN > TRACK > START (3 screens: one over N6, the price of one Multiplayer button) |
+| Online: host a table | LANDING > MULTIPLAYER > HOST ONLINE > TRACK > START > the shared table lobby (code, QR, seats, Start) |
+| Online: join by code | LANDING > MULTIPLAYER > JOIN ONLINE > the shared table lobby |
 | Speed class (Easy / Normal / Hard) | CUP and TRACK: the bare word above START (steps on a tap); also Options |
 | Accelerate by itself, kart colour | Options |
 | Skull mode (Voodoo) | Options (kit), badge on the Landing |
@@ -19,7 +21,8 @@ New game, so there is no old menu: the table lists every action and where it liv
 | Restart race, Home | Pause |
 
 ## Screens
-- **LANDING**: hero = a road to the horizon at sunset with karts (drawn, moving). Title, PLAY, RACE, 2 PLAYERS, 🏆 ⚙, ←.
+- **LANDING**: hero = a road to the horizon at sunset with karts (drawn, moving). Title, PLAY, RACES, MULTIPLAYER (2 PLAYERS on an app without online tables), 🏆 ⚙, ←.
+- **MULTIPLAYER** (modes): 3 doors: two karts (same screen), a globe with a flag (host), a globe with an arrow (join).
 - **RACE** (modes): 3 doors with their own pictures: trophy, chequered flag, stopwatch.
 - **CUP** (setup): 2 doors, each showing its three track maps. One decision (the cup); START always visible.
 - **TRACK** (setup): one track map at a time on its theme colour, a dot lapping it; ◀ ▶; START always visible.
