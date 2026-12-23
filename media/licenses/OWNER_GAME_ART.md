@@ -135,3 +135,8 @@ not apply). Generic pool hall and tables, no brand on them.
 - Maps `games/death/maps/*.png` (Bone Hill, Twin Crypts; M2: Lantern Cliffs,
   Ossuary Steps, Drowned Chapel, Bell Tower): drawn from code by
   `tools/death_maps.py` (shapes + seeded noise), no outside art; own work.
+- `road_rage_landing_src.jpg` (1344x756): metal-and-flame "Road Rage" title over go-karts drifting
+  round a canyon track with rockets and item crates. Shipped unchanged as the Landing background
+  `games/road_rage/landing_bg.jpg`, and scaled whole (no crop) as the hub tile and preview
+  (`media/hub/game_art/road_rage/tile.webp` 320x180, `hero.webp` 960x540; proof `HUB_GAME_ART.md`).
+  Owner's AI art (Gemini or ChatGPT), sent in chat 2026-12-23.

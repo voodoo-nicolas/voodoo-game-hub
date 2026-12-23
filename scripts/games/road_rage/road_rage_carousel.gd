@@ -24,6 +24,8 @@ static func build(kit, home: Control) -> Control:
 static func options(_kit, _body: VBoxContainer) -> void:
 	pass
 
+const LANDING_ART := "res://games/road_rage/landing_bg.jpg"   # the owner's picture, its title painted in
+
 static func thread() -> Control:
 	var m := FlagArt.new()
 	m.custom_minimum_size = Vector2(90, 90)
@@ -156,6 +158,42 @@ class RoadArt extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	var pic: Texture2D = null   # the owner's Landing picture (2026-12-23); the drawn road below is the fallback
+
+	func _ready() -> void:
+		if ResourceLoader.exists(LANDING_ART):
+			pic = load(LANDING_ART) as Texture2D
+
+	## Where the picture sits: whole, never cropped (STANDARDS §9.1), centred, against the top.
+	func pic_rect() -> Rect2:
+		if pic == null:
+			return Rect2(Vector2.ZERO, size)
+		var ts := pic.get_size()
+		var k := minf(size.x / ts.x, size.y / ts.y)
+		return Rect2(Vector2((size.x - ts.x * k) / 2.0, 0.0), ts * k)
+
+	func _painted() -> void:
+		var deep := Color("120a08")
+		draw_rect(Rect2(Vector2.ZERO, size), deep)
+		var r := pic_rect()
+		draw_texture_rect(pic, r, false)
+		var n := 12
+		if r.size.x < size.x - 4.0:   # wider screen: the free sides fade into the dark
+			var fw := r.size.x * 0.06
+			for i in n:
+				var a := 1.0 - float(i) / n
+				draw_rect(Rect2(r.position.x + fw * i / n, 0, fw / n + 1.0, r.size.y), Color(deep, a * a))
+				draw_rect(Rect2(r.end.x - fw * (i + 1) / n, 0, fw / n + 1.0, r.size.y), Color(deep, a * a))
+		elif r.size.y < size.y - 4.0:   # taller screen: the lower edge fades
+			var fh := r.size.y * 0.12
+			for i in n:
+				draw_rect(Rect2(0, r.end.y - fh + fh * i / n, size.x, fh / n + 1.0), Color(deep, float(i + 1) / n))
+		# a slow light sweep across the picture (animation on top: §9.2)
+		var u := fmod(t * 0.12, 1.6) - 0.3
+		var x := r.position.x + r.size.x * u
+		for i in 6:
+			draw_line(Vector2(x + i * 9.0, r.position.y), Vector2(x + i * 9.0 - r.size.y * 0.35, r.end.y), Color(1, 0.95, 0.8, 0.025), 9.0)
+
 	func _process(d: float) -> void:
 		if is_visible_in_tree():
 			t += d
@@ -180,6 +218,9 @@ class RoadArt extends Control:
 		var w := size.x
 		var h := size.y
 		if w < 8.0 or h < 8.0:
+			return
+		if pic != null:
+			_painted()
 			return
 		var hz := h * 0.46
 		# sky bands and a low sun
@@ -451,6 +492,33 @@ class Menu extends Base:
 		fit(duo_btn, 30, duo_btn.size.x - 40.0)
 		icons.position = Vector2(x, y + 244.0)
 		icons.size = Vector2(cw, 96)
+		title_lbl.visible = hero.pic == null   # the picture carries its own title
+		if hero.pic != null:
+			# The owner's picture: its title and karts stay clear. On a wide screen the buttons sit over the
+			# empty road in its lower right corner, Records / Options in its lower left; upright, under it.
+			var r: Rect2 = hero.pic_rect()
+			if wide:
+				cw = r.size.x * 0.29
+				x = r.position.x + r.size.x * 0.685
+				y = r.position.y + r.size.y * 0.63
+				var ph := r.size.y * 0.17
+				var sh := r.size.y * 0.115
+				play_btn.position = Vector2(x, y)
+				play_btn.size = Vector2(cw, ph)
+				race_btn.position = Vector2(x, y + ph + 10.0)
+				race_btn.size = Vector2(cw / 2.0 - 6.0, sh)
+				duo_btn.position = Vector2(x + cw / 2.0 + 6.0, y + ph + 10.0)
+				duo_btn.size = Vector2(cw / 2.0 - 6.0, sh)
+				icons.size = Vector2(220, 96)
+				icons.position = Vector2(r.position.x + r.size.x * 0.02, r.end.y - 96.0 - r.size.y * 0.03)
+			else:
+				y = r.end.y + 16.0
+				play_btn.position = Vector2(x, y)
+				race_btn.position = Vector2(x, y + 148.0)
+				duo_btn.position = Vector2(x + cw / 2.0 + 8.0, y + 148.0)
+				icons.position = Vector2(x, y + 244.0)
+			fit(race_btn, 30, race_btn.size.x - 32.0)
+			fit(duo_btn, 30, duo_btn.size.x - 32.0)
 		# setup slides: doors / the track picture in the middle, the speed word, then START
 		# The flag sits in the top-right corner (as on the kit's cards): under the title it covered the doors on a wide screen.
 		for id in screens:
