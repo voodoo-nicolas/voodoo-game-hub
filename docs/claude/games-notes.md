@@ -168,7 +168,8 @@ Engine test for all nine: `tools/test_new_games_2026_11.gd` (pure engines, no sa
 - Armour: helmet / chest / greaves each take `armor_max()` hits, then fall off (`crack:` / `break:` events); body hits past the armour take health.
 - Time stops between waves (`engine.supply`) until NEXT WAVE. Enemy fire rate = `FIRE_RATE` 0.75 (owner: 25% slower).
 - `sky_archers_figure.gd` draws every archer; `tools/sky_archers_art.py` paints islands, armour, icons (`icons` or a region name redraws only that; then `--import`).
-- Tests: `tools/test_sky_archers.gd` (rules, bots per level range), pictures `tools/shot_sky_archers.gd`, both on a throwaway APPDATA.
+- Tier perks (2026-12-23, first game on the money model): the one help is a Continue on the defeat card, once a run (`_help_continue`, `helped`): half health, arrows cleared. The defeat is counted when it happens, so a helped Survival run keeps the earlier record, coins are paid once, and a level won with it gives one star. Subscribers pay 25% less for gear (`Prog.SUB_PRICE`; `data.cut` remembers which levels were bought cheaper, so the purse stays right later). No vanity items in the Armory.
+- Tests: `tools/test_sky_archers.gd` (rules, bots per level range; loads no assets: copy engine + progress + save_util into a bare project and it runs outside the Godot lock, 90 s), `tools/test_sky_archers_continue.gd` (Continue in the real scene), pictures `tools/shot_sky_archers.gd`, all on a throwaway APPDATA.
 
 ## Archery Master (`archery`, Action; menus + look pass 2026-12-14)
 Portrait. Engine `archery_engine.gd` (duel / bingo / rush; `to_dict` / `from_dict` since 2026-12-14), scene

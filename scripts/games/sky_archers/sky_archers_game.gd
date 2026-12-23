@@ -95,6 +95,11 @@ var dragging := false
 var drag_from := Vector2.ZERO   # screen
 var drag_to := Vector2.ZERO
 var result_sent := false  # the run's win/loss went to GameInfo (a won run that goes on is not also a loss)
+## Continue (the kit's help): once a run. A helped Survival run keeps the record it had before the Continue
+## (no help may raise a ranked score: free players and subscribers alike), and its kills are counted once.
+var helped := false
+var counted_kills := 0
+var counted_heads := 0
 var wave_banner_t := 0.0  # "WAVE n CLEARED" banner
 var kind_buttons: Array = []
 var shop_buttons := {}
@@ -137,6 +142,7 @@ func _ready() -> void:
 	var pf = SaveUtil.read(PREFS_PATH)
 	if pf is Dictionary:
 		btn_opacity = clampi(int(pf.get("opacity", 100)), 0, 100)
+	progress.sub_check = HomeKit.full_access   # subscribers pay 25% less for gear, in coins
 	level = int(progress.data.diff)
 	_build_ui()
 	if ResourceLoader.exists(CLOUD_SAVE):
@@ -233,7 +239,10 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "❤ Heal", "how": "Restores half of your health.", "action": _help_heal}],
+		# (was, until 2026-12-23: "helps": [{"text": "❤ Heal", "how": "Restores half of your health.", "action": _help_heal}])
+		# The one help is a Continue after a defeat (money model, owner 2026-12-23): on the defeat card, not in the pause menu.
+		"helps": [{"text": "❤ Continue", "how": "When you fall, get back up with half your health and go on. Once a run. A level won this way gives one star, and a Survival record keeps the kills from before the Continue.", "action": _help_continue, "pause": false}],
+		"daily_helps": true,
 		"board": "Best kills",
 		"board_note": "Most archers defeated in one Survival run, at any difficulty.",
 	})
@@ -364,6 +373,7 @@ func _start_mode(key: String) -> void:
 
 func _restart() -> void:
 	_cash_in()
+	_fresh_run()
 	level = int(progress.data.diff)
 	progress.equip(engine)
 	if stage > 0:
@@ -419,6 +429,12 @@ func buy_gear(id: String) -> bool:
 	SoundLib.play(self, "rpg/metal_latch")
 	SoundLib.play(self, "reward/coin_short", -4.0)
 	return true
+
+## A new run (not a resumed one): no Continue used yet, nothing counted.
+func _fresh_run() -> void:
+	helped = false
+	counted_kills = 0
+	counted_heads = 0
 
 func _begin() -> void:
 	started = true
@@ -500,15 +516,72 @@ func review_lose() -> void:
 	engine.over = true
 	_game_over()
 
+## Review: the defeat card with no help left (the wait and the subscriber line).
+func review_lose_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_show_result(tr("You fell at level %d") % stage, engine.kills, 0, 0, -1)
+	await get_tree().create_timer(0.9).timeout
+	_on_continue()
+
 func _help_heal() -> bool:
 	return started and engine.heal(0.5)
 
+## The kit's help: stand up from a defeat and carry on, once a run. The defeat was already counted (result,
+## record, coins): from here the run adds only what comes after it, and never to the Survival record.
+func _help_continue() -> bool:
+	if started or helped or not engine.revive(0.5):
+		return false
+	helped = true
+	started = true
+	run_open = true
+	dragging = false
+	_close_result()
+	shown_hp = engine.hp
+	last_coins = engine.coins
+	_show_supply(engine.supply)
+	_refresh_buttons()
+	_say(tr("Back on your feet!"), 2.5)
+	_save_game()
+	return true
+
+func _on_continue() -> void:
+	if HomeKit.helps_left(home._game_id()) > 0:
+		home.try_help(_help_continue)
+		return
+	# None left: the wait, and for a free player the subscriber line (a tap opens the hub offer), as plain
+	# text inside the card. The kit's toast would lie over PLAY AGAIN.
+	if result_card == null or not is_instance_valid(result_card) or result_card.find_child("HelpOut", true, false) != null:
+		return
+	var main: Button = result_card.find_child("Main", true, false)
+	var box: VBoxContainer = main.get_parent()
+	_res_label(box, HomeKit.help_out_text(home._game_id()), 20, Color("ffd9a0"))
+	var l: Label = box.get_child(box.get_child_count() - 1)
+	l.name = "HelpOut"
+	l.mouse_filter = Control.MOUSE_FILTER_STOP
+	l.gui_input.connect(home._help_offer_input)
+	box.move_child(l, main.get_index())
+	_fit_result.call_deferred(box.get_parent())
+
+## The card grew: keep its bottom right corner on screen.
+func _fit_result(panel: Control) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(panel):
+		return
+	panel.size = panel.get_combined_minimum_size()
+	var to := size - panel.size - Vector2(18, 14)
+	to.y = maxf(8.0, to.y)
+	var tw := panel.create_tween()
+	tw.tween_property(panel, "position", to, 0.2)
+
 func _count_run() -> void:
 	if info:
-		if stage == 0:
+		if stage == 0 and not helped:
 			info.high("Best kills", engine.kills)
-		info.add("Archers defeated", engine.kills)
-		info.add("Headshots", engine.headshots)
+		info.add("Archers defeated", engine.kills - counted_kills)
+		info.add("Headshots", engine.headshots - counted_heads)
+	counted_kills = engine.kills
+	counted_heads = engine.headshots
 
 func _game_over() -> void:
 	started = false
@@ -519,6 +592,7 @@ func _game_over() -> void:
 		if not result_sent:
 			info.result("loss")
 		_count_run()
+	result_sent = true   # a run that goes on after a Continue is not counted a second time
 	var pay := _cash_in()
 	var head := tr("You fell at level %d") % stage if stage > 0 else tr("You fell on wave %d") % engine.wave()
 	_show_result(head, kills, pay, 0, -1)
@@ -529,14 +603,15 @@ func _game_over() -> void:
 func _won() -> void:
 	dragging = false
 	_show_supply(false)
+	var first := not (helped and result_sent)   # after a Continue the run was already counted (as the defeat)
 	result_sent = true
-	if info:
+	if info and first:
 		info.result("win")
 	else:
 		_sfx("win")
 	if stage > 0:
 		started = false
-		var st: int = engine.stars()
+		var st: int = mini(engine.stars(), 1) if helped else engine.stars()   # a Continue never earns the harder stars
 		var arrows_before: Array = progress.owned_arrows()
 		_count_run()
 		var pay := _cash_in() + int(progress.win_level(stage, st))
@@ -553,7 +628,7 @@ func _won() -> void:
 				fresh = i
 		_show_result(tr("Level %d cleared") % stage, engine.kills, pay, st, fresh)
 		return
-	if info:
+	if info and not helped:
 		info.high("Best kills", engine.kills)
 	# Survival won. Kept as a save at the stop before the next wave, so leaving here loses nothing.
 	var d: Dictionary = engine.to_dict()
@@ -598,12 +673,14 @@ func _show_result(head: String, kills: int, pay: int, st: int, fresh_arrow: int)
 	box.custom_minimum_size.x = w
 	_res_label(box, head, int(34 * u), GOLD if st > 0 or pay < 0 else Color("ffb27a"))
 	if st > 0:
-		var row := StarRow.new(st, engine.hp >= engine.max_hp() * 0.5, engine.headshots >= engine.star_heads(), heads_text(engine.star_heads()))
+		var row := StarRow.new(st, not helped and engine.hp >= engine.max_hp() * 0.5, not helped and engine.headshots >= engine.star_heads(), heads_text(engine.star_heads()))
 		row.custom_minimum_size = Vector2(w, 92 * u)
 		box.add_child(row)
 	_res_label(box, tr("Archers defeated: %d") % kills + "   " + tr("Headshots: %d") % engine.headshots, int(20 * u), Color(1, 1, 1, 0.9))
 	if stage == 0 and info:
 		_res_label(box, info.summary(["Best kills"]), int(20 * u), Color(1, 1, 1, 0.75))
+	if stage == 0 and helped:
+		_res_label(box, tr("Record counted before the Continue."), int(18 * u), Color(1, 1, 1, 0.7))
 	if pay >= 0:
 		_res_label(box, tr("+%d coins for the Armory") % pay, int(24 * u), GOLD)
 	else:
@@ -620,9 +697,16 @@ func _show_result(head: String, kills: int, pay: int, st: int, fresh_arrow: int)
 	main.add_theme_font_size_override("font_size", int(30 * u))
 	_style_go(main)
 	box.add_child(main)
+	# A defeat can be continued once a run (the kit's help). With a help in hand it is the card's main
+	# action; with none, a quiet line under the buttons shows the wait (a tap says more).
+	var lost: bool = pay >= 0 and st == 0 and engine.over and not helped
+	var helps_n: int = HomeKit.helps_left(home._game_id()) if lost else 0
 	if pay < 0:
 		main.text = tr("KEEP GOING")
 		main.pressed.connect(_keep_going)
+	elif lost and helps_n > 0:
+		main.text = tr("CONTINUE") + "  ❤ %d" % helps_n
+		main.pressed.connect(_on_continue)
 	elif st > 0 and stage < SkyEngine.LEVELS.size():
 		main.text = tr("NEXT LEVEL")
 		main.pressed.connect(play_stage.bind(stage + 1))
@@ -636,10 +720,14 @@ func _show_result(head: String, kills: int, pay: int, st: int, fresh_arrow: int)
 	var items := [["armory", tr("Armory"), _to_screen.bind("armory")], ["levels", tr("Levels"), _to_screen.bind("map")]]
 	if main.text != tr("PLAY AGAIN"):
 		items.append(["again", tr("Again"), _restart])
+	if lost and helps_n <= 0:
+		items.insert(0, ["heart", tr("Continue"), _on_continue])
 	for it in items:
 		var b := Pic.new(it[0], it[1], GOLD)
 		b.custom_minimum_size = Vector2(96, 92) * u
 		b.pulse = it[0] == "armory" and afford
+		if it[0] == "heart":   # no help left: dimmed, the tap shows the wait (and the subscriber line)
+			b.modulate.a = 0.6
 		b.pressed.connect(it[2])
 		foot.add_child(b)
 	var hm := Button.new()
@@ -738,7 +826,8 @@ func _buy(item: String, b: Button) -> void:
 func _save_game() -> void:
 	if not started or engine.over or engine.won:
 		return
-	SaveUtil.write(SAVE_PATH, {"level": level, "stage": stage, "engine": engine.to_dict()})
+	SaveUtil.write(SAVE_PATH, {"level": level, "stage": stage, "engine": engine.to_dict(),
+			"helped": helped, "counted_kills": counted_kills, "counted_heads": counted_heads})
 
 func _saved_wave() -> int:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -762,6 +851,9 @@ func _load_saved_game() -> void:
 		return
 	level = clampi(int(d.get("level", 1)), 0, 2)
 	stage = clampi(int(d.get("stage", 0)), 0, SkyEngine.LEVELS.size())
+	helped = bool(d.get("helped", false))
+	counted_kills = clampi(int(d.get("counted_kills", 0)), 0, int(engine.kills))
+	counted_heads = clampi(int(d.get("counted_heads", 0)), 0, int(engine.headshots))
 	if stage > 0 and info and info.has_method("level_start"):
 		info.level_start(stage)
 	_begin()

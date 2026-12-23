@@ -447,11 +447,18 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 Purpose: bring players back daily, without ads.
 - **17.1** Every game offers helps (💡 hint, ❤ extra life, ⏭ skip, ↩ undo, 🎲 reroll...). Games with none are listed
   in `hub.py` `NO_HELPS` with a reason. `[lint E]`
-- **17.2** One pool per game, 3 at most. A game never played has 3. One comes back 24 h after the LAST help was
-  used (using one restarts the clock), then one more every 24 h, up to 3. `[review]`
+- **17.2** One counter per game (money model, owner 2026-12-23): a free player has 1 help, back 12 h after it was
+  used; a subscriber (or comp account) has 5 a day, new at local midnight. Switched on game by game with cfg
+  `"daily_helps": true`; until its turn a game keeps the old pool (3 at most, one back 24 h after the LAST use). `[review]`
+- **17.2b** Out of helps never blocks play. The message shows the wait and, for free players only, one line that
+  subscribers get 5 a day; a tap opens the hub offer. That line is the only door a free game shows (owner
+  2026-12-23: "when they go to use that help, and see its already been used.. thats when it needs to mention"). `[review]`
+- **17.2c** A help never improves a ranked result, for free players and subscribers alike: the score from before the
+  help is the one that counts (Archery Clash 2D), or the run does not post. `[review]`
 - **17.3** Shared code only: kit cfg `"helps"`, `home.help_button()`, `home.try_help()`, `HomeKit.helps_left(id)` /
   `use_help(id)`; stored in `user://helps.json`. No game keeps its own hint clock. `[review]`
-- **17.4** Each help is in the pause menu with its count (or the wait) and in How to Play (🛟 Helps). A help that
+- **17.4** Each help is in the pause menu with its count (or the wait) and in How to Play (🛟 Helps); a Continue sits
+  on the game-over card instead (help entry `"pause": false`). A help that
   can do nothing right now costs nothing. `[review]`
 - **17.5** Exception: Ink Ninja's 3 helps are extra lives it spends by itself; no pause buttons, no Helps lines. `[review]`
 - **17.6** Online matches and scored tests (Voodoo IQ) never offer helps. `[review]`

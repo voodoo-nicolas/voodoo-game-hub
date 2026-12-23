@@ -149,3 +149,24 @@ func rules(skills: Dictionary) -> void:
 	var m: Dictionary = Prog.merge(p.data, {"earned": 9000, "stars": {"2": 1}, "gear": {"arm": 1}})
 	ok(int(m.earned) == 9000 and m.stars.size() == 2 and int(m.gear.armor) == 1 and int(m.gear.arm) == 1, "merge")
 	ok(Prog.merge(m, m) == m, "merge is stable")
+	# subscriber: gear 25% off in coins; the purse stays right when the subscription ends, and after a merge
+	var sub := Prog.new()
+	sub.data = Prog.clean({"earned": 2000})
+	sub.sub_check = func(): return true
+	ok(sub.price("armor") == 450 and sub.buy("armor") and sub.coins() == 1550, "subscriber price")
+	ok(sub.price("armor") == 1050 and sub.buy("armor") and sub.coins() == 500, "subscriber price, level 2")
+	sub.sub_check = Callable()
+	ok(sub.coins() == 500 and sub.price("armor") == 2800 and sub.price("bow") == 600, "subscription over: gear and purse kept, list price again")
+	ok(sub.gear("armor") == 2 and Prog.clean(JSON.parse_string(JSON.stringify(sub.data))) == sub.data, "saved and read back")
+	var sm: Dictionary = Prog.merge(sub.data, {"earned": 2000})
+	ok(sm == Prog.merge({"earned": 2000}, sub.data) and int(sm.cut.armor) == 3, "merge keeps the prices paid")
+	# Continue: only after a defeat, half health, no arrow in the air
+	e = Eng.new()
+	e.reset(1)
+	ok(not e.revive(), "no Continue while standing")
+	play(e, [40.0, 9.0], 900.0)
+	ok(e.over, "a bad archer falls")
+	var k0: int = e.kills
+	ok(e.revive() and not e.over and e.hp == e.max_hp() * 0.5 and e.arrows.is_empty() and e.kills == k0, "Continue")
+	play(e, [1.0, 1.0], 20.0)
+	ok(e.kills >= k0, "the run goes on")

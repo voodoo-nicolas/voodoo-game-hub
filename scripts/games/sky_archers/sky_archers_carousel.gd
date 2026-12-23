@@ -521,6 +521,8 @@ class GearRow extends Button:
 			Pic.write(self, Vector2(size.x - pw, h * 0.5 + 9.0), menu.kit.tr("MAX"), pw, 24, Color("8dff9a"))
 		else:
 			Pic.price_text(self, size.x - pw * 0.5 + x, h * 0.5 + 10.0, p.price(id), int(clampf(h * 0.25, 20.0, 30.0)), Color("ffd23a") if can else Color(1, 1, 1, 0.65), 1.0 if can else 0.6)
+			if p.is_sub():   # the subscriber's gear price (25% off in coins): say so, small, under the price
+				Pic.write(self, Vector2(size.x - pw, h * 0.5 + 10.0 + clampf(h * 0.25, 20.0, 30.0)), "★ -25%", pw, int(clampf(h * 0.15, 13.0, 18.0)), Color("8dff9a", 0.9))
 
 
 ## Coins in hand, top right of the Armory.

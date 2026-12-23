@@ -59,9 +59,14 @@ extends Control
 ##   The player's choices are saved once for every game. Older apps without the
 ##   controller simply don't show the section.
 ## - Helps (STANDARDS §17; owner 2026-11-01 / 2026-11-08): every game's 💡 hint,
-##   ❤ extra life, ⏭ skip level... draws on ONE pool per game: at most HELP_MAX
-##   (3); one comes back HELP_REFILL (24 h) after the LAST help was used -- using
-##   one restarts the clock -- then one more every 24 h up to 3. cfg "helps":
+##   ❤ extra life, ⏭ skip level... draws on ONE counter per game. Money model
+##   (owner 2026-12-23), switched on game by game with cfg "daily_helps": true: a free player holds HELP_MAX (1), back HELP_REFILL (12 h)
+##   after it was used; a subscriber (`HomeKit.full_access()`: the app's Store
+##   says so, also for the owner's comp accounts, and remembers it offline) gets
+##   HELP_MAX_SUB (5) a day, new at local midnight. Out of helps never blocks
+##   play: the toast shows the wait and, for a free player, one line that
+##   subscribers get 5 a day (a tap opens the hub offer). Without the switch, the
+##   old rule: 3 per game, one back every 24 h after the last use. cfg "helps":
 ##   [{"text": "💡 Hint", "how": "Shows one good move.", "action": _hint}] puts
 ##   each in the pause menu with the
 ##   count; `action` returns true when it helped (one is spent) or false when
@@ -69,7 +74,9 @@ extends Control
 ##   play before calling it. `home.help_button()` is a 💡 button for the game's
 ##   own bar (first cfg help, or the action given); `home.try_help(action)` runs
 ##   the same flow from anywhere (a game-over "Continue", say); a game's own
-##   older 💡 button: `home.track_help_button(btn)` keeps its count. Counts live in
+##   older 💡 button: `home.track_help_button(btn)` keeps its count. A help with
+##   "pause": false gets no pause-menu button (a Continue on the game-over card);
+##   it still shows in How to Play. Counts live in
 ##   user://helps.json, per game id; `HomeKit.helps_left(id)` / `use_help(id)`.
 ## - Learning hook (§15): if the help file has `FACTS` (English strings,
 ##   through es.json like the rest), the Landing ends with a "💡 Did you
@@ -155,9 +162,16 @@ static var tap_floor := 0.0
 const MENU_CANVAS_PATH := "res://scripts/common/menu_canvas.gd"  # APK-side, app 0.49+; load() guarded
 const SCREEN_TYPES := ["landing", "modes", "setup", "level_select", "records", "options", "pause", "howto"]
 const LEADERBOARD_SIZE := 10
-## Helps (see the header): the pool per game and its 24 h clock.
-const HELP_MAX := 3
-const HELP_REFILL := 86400
+## Helps (see the header): one counter per game. Free: HELP_MAX, back HELP_REFILL after use.
+## Subscriber: HELP_MAX_SUB a day. Only in games moved to the money model (cfg "daily_helps": true);
+## the others keep the old pool (HELP_MAX_OLD, one back every HELP_REFILL_OLD) until their own turn.
+const HELP_MAX := 1
+const HELP_MAX_SUB := 5
+const HELP_REFILL := 43200
+const HELP_MAX_OLD := 3
+const HELP_REFILL_OLD := 86400
+## Each game has its own copy of this file, so this is that one game's switch (set from cfg in _init).
+static var daily_helps := false
 const HELPS_PATH := "user://helps.json"
 
 ## Traditional colours for Classic skins (reference/art/skins/CLASSIC.md).
@@ -432,6 +446,7 @@ class _SkullBadge extends Control:
 
 func _init(p_cfg: Dictionary = {}) -> void:
 	cfg = p_cfg
+	daily_helps = bool(cfg.get("daily_helps", false))
 	tap_floor = MIN_TAP if str(cfg.get("pause", "")) == "carousel" or cfg.has("landing_style") else 0.0
 	help = cfg.get("help")
 	consts = help.get_script_constant_map() if help else {}
@@ -871,38 +886,129 @@ static func _helps_all() -> Dictionary:
 	var d = JSON.parse_string(f.get_as_text())
 	return d if d is Dictionary else {}
 
-## Helps this game can use now: what was left at the last use, plus one per
-## full 24 h since then, up to HELP_MAX. A game never seen has all 3.
+## The hub's one "full access?" answer: an active hub subscription or the owner's comp list (the server
+## reports both the same way). The app's Store keeps the last answer for offline play. False on apps
+## without the store. `access_test` (0 / 1) is for tests, HUB_SUB=0/1 for runs from source; -1 = ask the Store.
+static var access_test := -1
+
+static func _store() -> Node:
+	var loop := Engine.get_main_loop()
+	return (loop as SceneTree).root.get_node_or_null("Store") if loop is SceneTree else null
+
+static func full_access() -> bool:
+	if access_test >= 0:
+		return access_test == 1
+	var env := OS.get_environment("HUB_SUB")
+	if env != "" and OS.has_feature("editor"):   # runs from source only, never a shipped app
+		return env == "1"
+	var store := _store()
+	return store != null and store.has_method("is_subscribed") and bool(store.is_subscribed())
+
+## How many helps this player holds when full: 1 (free) or 5 a day (subscriber).
+static func help_max() -> int:
+	if not daily_helps:
+		return HELP_MAX_OLD
+	return HELP_MAX_SUB if full_access() else HELP_MAX
+
+static func _today() -> String:
+	return Time.get_date_string_from_system()
+
+## Helps this game can use now. Free: 1, unless one was used less than 12 h ago. Subscriber: 5 less the
+## ones used today. A game never seen has them all. (Records written before 2026-12-23 carry "left":
+## only their "stamp" counts now.)
 static func helps_left(id: String) -> int:
 	var r = _helps_all().get(id)
 	if not r is Dictionary:
-		return HELP_MAX
+		return help_max()
+	if not daily_helps:
+		return _old_helps_left(r)
+	if full_access():
+		return clampi(HELP_MAX_SUB - (int(r.get("used", 0)) if str(r.get("day", "")) == _today() else 0), 0, HELP_MAX_SUB)
+	var now := int(Time.get_unix_time_from_system())
+	var stamp: int = mini(int(r.get("stamp", 0)), now)  # a clock set back counts from now
+	return HELP_MAX if stamp <= 0 or now - stamp >= HELP_REFILL else 0
+
+## The old pool: what was left at the last use, plus one per full 24 h since then, up to 3.
+static func _old_helps_left(r: Dictionary) -> int:
 	var now := int(Time.get_unix_time_from_system())
 	var stamp: int = mini(int(r.get("stamp", 0)), now)  # a clock set back counts from now
 	if stamp <= 0:
-		return HELP_MAX
-	return clampi(int(r.get("left", HELP_MAX)) + (now - stamp) / HELP_REFILL, 0, HELP_MAX)
+		return HELP_MAX_OLD
+	return clampi(int(r.get("left", HELP_MAX_OLD)) + (now - stamp) / HELP_REFILL_OLD, 0, HELP_MAX_OLD)
 
-## Seconds until the next help comes back (0 when all are there).
+## Seconds until the next help comes back (0 when one is there; old pool: when all are there).
 static func help_wait(id: String) -> int:
-	if helps_left(id) >= HELP_MAX:
+	if not daily_helps:
+		if helps_left(id) >= HELP_MAX_OLD:
+			return 0
+		var o: Dictionary = _helps_all().get(id, {})
+		var t0 := int(Time.get_unix_time_from_system())
+		return maxi(1, HELP_REFILL_OLD - (t0 - mini(int(o.get("stamp", t0)), t0)) % HELP_REFILL_OLD)
+	if helps_left(id) > 0:
 		return 0
-	var r: Dictionary = _helps_all().get(id, {})
 	var now := int(Time.get_unix_time_from_system())
-	var since: int = now - mini(int(r.get("stamp", now)), now)
-	return maxi(1, HELP_REFILL - since % HELP_REFILL)
+	if full_access():   # new ones at local midnight
+		var t := Time.get_time_dict_from_system()
+		return maxi(1, 86400 - (int(t.hour) * 3600 + int(t.minute) * 60 + int(t.second)))
+	var r: Dictionary = _helps_all().get(id, {})
+	return maxi(1, HELP_REFILL - (now - mini(int(r.get("stamp", now)), now)))
 
-## Spends one help: false when none is left. Restarts the 24 h clock.
+## Spends one help: false when none is left. Starts the 12 h clock (free) and counts it for today (subscriber).
 static func use_help(id: String) -> bool:
 	var n := helps_left(id)
 	if n <= 0:
 		return false
 	var all := _helps_all()
-	all[id] = {"left": n - 1, "stamp": int(Time.get_unix_time_from_system())}
+	var r = all.get(id)
+	var used: int = int(r.get("used", 0)) if r is Dictionary and str(r.get("day", "")) == _today() else 0
+	all[id] = {"stamp": int(Time.get_unix_time_from_system()), "day": _today(), "used": used + 1}
+	if not daily_helps:
+		all[id] = {"left": n - 1, "stamp": int(Time.get_unix_time_from_system())}
 	var f := FileAccess.open(HELPS_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(all))
 	return true
+
+## The one quiet line for a free player who is out of helps ("" for subscribers and on apps with no
+## hub offer to open, e.g. a standalone app).
+static func help_offer_text() -> String:
+	var store := _store()
+	if not daily_helps or full_access() or store == null or not store.has_method("open_paywall") or not store.has_method("enabled") or not bool(store.enabled()):
+		return ""
+	return str(TranslationServer.translate("★ Subscribers get 5 helps a day. Tap to see."))
+
+## "No helps left. Next help in 5 h 12 min." plus the subscriber line when there is one.
+static func help_out_text(id: String) -> String:
+	var t := str(TranslationServer.translate("No helps left.")) + " " + help_wait_text(id)
+	var offer := help_offer_text()
+	return t if offer == "" else t + "\n" + offer
+
+## Opens the hub's subscription card (the 15-day trial lives there; prices come from Play) over the
+## game, which waits behind it.
+func open_help_offer() -> void:
+	var store := _store()
+	var scene := get_tree().current_scene
+	if help_offer_text() == "" or scene == null:
+		return
+	var before := scene.get_child_count()
+	store.open_paywall({})
+	if scene.get_child_count() <= before:
+		return
+	var was := get_tree().paused
+	get_tree().paused = true
+	scene.get_child(scene.get_child_count() - 1).tree_exited.connect(_help_offer_closed.bind(was))
+
+func _help_offer_closed(was_paused: bool) -> void:
+	if not is_inside_tree():
+		return
+	get_tree().paused = was_paused
+	refresh_helps()
+
+func _help_offer_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and help_offer_text() != "":
+		if _help_toast != null:
+			_help_toast.hide()
+		open_help_offer()
 
 ## "Next help in 5 h 12 min" (translated), or "" when all are there.
 static func help_wait_text(id: String) -> String:
@@ -919,7 +1025,7 @@ func _game_id() -> String:
 func try_help(action: Callable) -> bool:
 	var id := _game_id()
 	if helps_left(id) <= 0:
-		help_toast(tr("No helps left.") + " " + help_wait_text(id))
+		help_toast(help_out_text(id), 3.0 if help_offer_text() == "" else 6.0)
 		return false
 	if not action.is_valid() or not action.call():
 		help_toast(tr("No help needed right now."))
@@ -987,11 +1093,14 @@ func help_toast(text: String, secs: float = 3.0) -> void:
 		sb.set_content_margin_all(16)
 		_help_toast.add_theme_stylebox_override("normal", sb)
 		_help_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_help_toast.gui_input.connect(_help_offer_input)
 		_help_toast.z_index = 100  # over the game's own dialogs (a game-over "❤ Extra life")
 		add_child(_help_toast)
 	var view := get_viewport_rect().size
 	var w: float = minf(620.0, view.x - 48.0)
 	_help_toast.text = text
+	# only the out-of-helps toast with the subscriber line takes taps (it opens the hub offer)
+	_help_toast.mouse_filter = Control.MOUSE_FILTER_STOP if help_offer_text() != "" and text.ends_with(help_offer_text()) else Control.MOUSE_FILTER_IGNORE
 	_help_toast.custom_minimum_size = Vector2(w, 0)
 	# a wrapping Label measures its height at its current width: give it the width first, or the
 	# first toast (width 0) comes out as a tall, narrow box (audit 2026-12-14)
@@ -1007,10 +1116,22 @@ func help_toast(text: String, secs: float = 3.0) -> void:
 	tw.tween_property(_help_toast, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(_help_toast.hide)
 
+## The helps that get a pause-menu button: all of them, except one marked "pause": false (a Continue
+## that lives on the game's own game-over card and runs through try_help()).
+func _pause_helps() -> Array:
+	var out: Array = []
+	for h in cfg.get("helps", []):
+		if bool(h.get("pause", true)):
+			out.append(h)
+	return out
+
 func _on_pause_help(action: Callable) -> void:
 	if helps_left(_game_id()) <= 0:
-		_toast.text = tr("No helps left.") + " " + help_wait_text(_game_id())
+		_toast.text = help_out_text(_game_id())
 		_toast.visible = true
+		_toast.mouse_filter = Control.MOUSE_FILTER_STOP if help_offer_text() != "" else Control.MOUSE_FILTER_IGNORE
+		if not _toast.gui_input.is_connected(_help_offer_input):
+			_toast.gui_input.connect(_help_offer_input)
 		return
 	resume_play()
 	try_help(action)
@@ -1839,7 +1960,10 @@ func _build_info_overlay() -> void:
 		var lines: Array = []
 		for h in cfg.helps:
 			lines.append(tr(str(h.get("text", ""))) + ": " + tr(str(h.get("how", ""))))
-		lines.append("You hold up to 3 helps in this game (⏸ pause menu). One comes back 24 hours after the last one you used, then one more every 24 hours.")
+		if daily_helps:
+			lines.append("You get one help in this game. It comes back 12 hours after you use it. Subscribers get 5 a day.")
+		else:
+			lines.append("You hold up to 3 helps in this game (⏸ pause menu). One comes back 24 hours after the last one you used, then one more every 24 hours.")
 		_info_section(body, tr("🛟 Helps"), lines, BUTTON)
 
 func _info_section(body: VBoxContainer, heading: String, lines: Array, color: Color) -> void:
@@ -2437,7 +2561,7 @@ func _build_pause_overlay() -> void:
 		_build_pause_carousel(box, title)
 		return
 	var specs := [[tr("▶  Resume"), GO, resume_play]]
-	for h in cfg.get("helps", []):
+	for h in _pause_helps():
 		specs.append([str(h.get("text", "💡 Hint")), BUTTON, _on_pause_help.bind(h.get("action", Callable())), true])
 	if cfg.has("restart"):
 		specs.append([tr("↺  Restart"), BUTTON, _on_restart])
@@ -2505,7 +2629,7 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 		pause_grid.add_child(b)
 	# ❓ 📸 (and each help, with its count) as corner icons: RESUME + 4 stay the budget
 	var corner_specs: Array = []
-	for h in cfg.get("helps", []):
+	for h in _pause_helps():
 		corner_specs.append([str(h.get("text", "💡 Hint")).split(" ")[0], _on_pause_help.bind(h.get("action", Callable())), true])
 	# corner icons, top-right inside the safe area
 	_pause_corner = BoxContainer.new()

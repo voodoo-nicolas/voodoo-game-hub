@@ -365,6 +365,19 @@ func heal(frac: float) -> bool:
 	hp = minf(max_hp(), hp + max_hp() * frac)
 	return true
 
+## Continue after a defeat (the kit's one help, STANDARDS §17; owner 2026-12-23): back on your feet with part
+## of your health. The arrows in the air are gone and every archer starts a fresh reload, so the first
+## second is not the last one again.
+func revive(frac: float = 0.5) -> bool:
+	if not over:
+		return false
+	over = false
+	hp = max_hp() * frac
+	arrows.clear()
+	for e in enemies:
+		e.reload = maxf(float(e.reload), _reload_time())
+	return true
+
 # ---------- enemies ----------
 
 func _spawn() -> void:

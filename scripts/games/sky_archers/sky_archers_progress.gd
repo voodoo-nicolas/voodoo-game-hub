@@ -10,9 +10,16 @@ const Eng = preload("res://scripts/games/sky_archers/sky_archers_engine.gd")
 const PATH := "user://sky_archers_progress.json"
 const GEAR_PRICE := [600, 1400, 2800, 5000, 8000]   # to level 1..5, the same for each line
 const STAR_COINS := 150                              # each star the first time
+## Hub subscribers (and the owner's comp accounts) pay a quarter less for gear, in coins (money model, owner
+## 2026-12-23: "gear 25% off in coins"; nothing here is subscriber-only). What a level was bought for is
+## remembered in data.cut (per gear line, bit i = level i+1 was bought at the lower price), so the purse
+## stays right after the subscription ends and when two copies are merged.
+const SUB_PRICE := 0.75
 const ARMOR_NAMES := ["Leather", "Bronze", "Iron", "Steel", "Gold", "Dragon"]
 
 var data := {}
+## Set by the game: "is this player a subscriber right now?" (HomeKit.full_access). Not set = no.
+var sub_check := Callable()
 
 func _init() -> void:
 	reload()
@@ -30,8 +37,13 @@ static func clean(d: Dictionary) -> Dictionary:
 			if n >= 1 and n <= Eng.LEVELS.size() and int(st[k]) > 0:
 				out.stars[str(n)] = clampi(int(st[k]), 1, 3)
 	var g = d.get("gear", {})
+	var c = d.get("cut", {})
+	out["cut"] = {}
 	for id in Eng.GEAR:
 		out.gear[id] = clampi(int(g.get(id, 0)) if g is Dictionary else 0, 0, Eng.GEAR_MAX)
+		var mask: int = (int(c.get(id, 0)) if c is Dictionary else 0) & ((1 << int(out.gear[id])) - 1)
+		if mask != 0:
+			out.cut[id] = mask
 	return out
 
 func save() -> void:
@@ -59,11 +71,19 @@ func is_open(n: int) -> bool:
 func gear(id: String) -> int:
 	return int(data.gear.get(id, 0))
 
+func is_sub() -> bool:
+	return sub_check.is_valid() and bool(sub_check.call())
+
+## What level i+1 of a line costs: the list price, or the subscriber's.
+static func level_price(i: int, cut: bool) -> int:
+	return int(round(GEAR_PRICE[i] * SUB_PRICE)) if cut else int(GEAR_PRICE[i])
+
 func spent() -> int:
 	var t := 0
 	for id in Eng.GEAR:
+		var mask := int(data.get("cut", {}).get(id, 0))
 		for i in gear(id):
-			t += int(GEAR_PRICE[i])
+			t += level_price(i, mask & (1 << i) != 0)
 	return t
 
 func coins() -> int:
@@ -75,6 +95,10 @@ func earn(n: int) -> void:
 
 ## Price of the next level of a gear line; 0 = already at the top.
 func price(id: String) -> int:
+	return level_price(gear(id), is_sub()) if gear(id) < Eng.GEAR_MAX else 0
+
+## The list price of the same level (what a subscriber's price is cut from).
+func list_price(id: String) -> int:
 	return int(GEAR_PRICE[gear(id)]) if gear(id) < Eng.GEAR_MAX else 0
 
 func can_buy(id: String) -> bool:
@@ -83,6 +107,10 @@ func can_buy(id: String) -> bool:
 func buy(id: String) -> bool:
 	if not can_buy(id):
 		return false
+	if is_sub():
+		if not data.get("cut") is Dictionary:
+			data["cut"] = {}
+		data.cut[id] = int(data.cut.get(id, 0)) | (1 << gear(id))
 	data.gear[id] = gear(id) + 1
 	save()
 	return true
@@ -130,6 +158,9 @@ static func merge(a: Dictionary, b: Dictionary) -> Dictionary:
 		x.stars[k] = maxi(int(x.stars.get(k, 0)), int(y.stars[k]))
 	for id in Eng.GEAR:
 		x.gear[id] = maxi(int(x.gear[id]), int(y.gear[id]))
+		var mask: int = (int(x.cut.get(id, 0)) | int(y.cut.get(id, 0))) & ((1 << int(x.gear[id])) - 1)
+		if mask != 0:
+			x.cut[id] = mask
 	x.earned = maxi(int(x.earned), int(y.earned))
 	if a.is_empty():
 		x.diff = y.diff
