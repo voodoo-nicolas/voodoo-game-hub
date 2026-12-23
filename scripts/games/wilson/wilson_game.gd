@@ -165,7 +165,8 @@ func _build_ui() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _continue_game,
 		"restart": new_island,
-		"board": "Most days survived",
+		# "board": "Most days survived",   (owner, 2026-12-23: Beached 2D has no leaderboard any more; the board is the 3D Beached's, id beached2)
+		"board": "none",
 		"board_note": "Days on the island, counted from Day 1.",
 		"quick_with_save": false,
 		"helps": [{"text": "⏩ Hurry up", "how": "Finishes what the castaway is doing right now.", "action": _help_hurry}],
