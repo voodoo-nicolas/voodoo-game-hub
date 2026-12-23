@@ -47,3 +47,8 @@ start). Everything is original: own item names and looks, own tracks, own driver
 - The result card hides the HUD and the on-screen pad (`_layout_views()` reads `over_shown`).
 - `GameInfo.result("win")` counts "Wins" itself: never add it by hand as well.
 - Screenshots: `tools/shot.gd` with `call:review_play` (starts the last mode from the Landing), `call:review_auto` (the computer drives kart 0), `call:review_next_track`, `call:review_versus`, `call:review_items`, `call:review_rage`, `call:review_finish`. These runs write the real `user://stats_road_rage.json` and prefs.
+
+## Owner picture and first publish (2026-12-23)
+- Landing = the owner's picture `games/road_rage/landing_bg.jpg`, shown whole (STANDARDS §9.1); its painted title replaces the drawn one. `RoadArt.pic_rect()` gives where it sits; `layout_extra` places PLAY / RACES / 2 PLAYERS over the empty road in its lower right and Records / Options lower left. The drawn sunset road stays as the fallback.
+- Hub tile + preview: `media/hub/game_art/road_rage/` (the same picture scaled whole). APK-side: phones show them after the next app release.
+- Pack v1 LIVE 2026-12-23, on master.
