@@ -1,5 +1,5 @@
 {
- "hash": "ce7041419461ab47",
+ "hash": "7b1f65e33b164d52",
  "date": "2026-12-23",
  "screens": [
   {
@@ -38,7 +38,7 @@
    "id": "desk",
    "boxes": 2,
    "names": [
-    "@PanelContainer@925 (PanelContainer)",
+    "@PanelContainer@937 (PanelContainer)",
     "🚀 Launch (Button)"
    ],
    "run": "phone 405x720"
@@ -83,7 +83,7 @@
    "id": "space",
    "boxes": 2,
    "names": [
-    "@PanelContainer@3852 (PanelContainer)",
+    "@PanelContainer@3864 (PanelContainer)",
     "⚓ Back to port (Button)"
    ],
    "run": "phone 405x720"
@@ -92,7 +92,7 @@
    "id": "card",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4160 (PanelContainer)",
+    "@PanelContainer@4172 (PanelContainer)",
     "Continue (Button)"
    ],
    "run": "phone 405x720"
@@ -101,7 +101,7 @@
    "id": "story",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4457 (PanelContainer)",
+    "@PanelContainer@4469 (PanelContainer)",
     "Continue  ▶ (Button)"
    ],
    "run": "phone 405x720"
@@ -116,7 +116,7 @@
    "id": "battle",
    "boxes": 1,
    "names": [
-    "@PanelContainer@5452 (PanelContainer)"
+    "@PanelContainer@5468 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -159,132 +159,6 @@
    "boxes": 0,
    "names": [],
    "run": "landscape 1280x720"
-  },
-  {
-   "id": "desk",
-   "boxes": 2,
-   "names": [
-    "@PanelContainer@936 (PanelContainer)",
-    "🚀 Launch (Button)"
-   ],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "market",
-   "boxes": 0,
-   "names": [],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "shipyard",
-   "boxes": 0,
-   "names": [],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "jobs",
-   "boxes": 0,
-   "names": [],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "computer",
-   "boxes": 0,
-   "names": [],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "skills",
-   "boxes": 0,
-   "names": [],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "ship",
-   "boxes": 0,
-   "names": [],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "space",
-   "boxes": 2,
-   "names": [
-    "@PanelContainer@3869 (PanelContainer)",
-    "⚓ Back to port (Button)"
-   ],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "card",
-   "boxes": 2,
-   "names": [
-    "@PanelContainer@4177 (PanelContainer)",
-    "Continue (Button)"
-   ],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "story",
-   "boxes": 2,
-   "names": [
-    "@PanelContainer@4474 (PanelContainer)",
-    "Continue  ▶ (Button)"
-   ],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "fight",
-   "boxes": 0,
-   "names": [],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "battle",
-   "boxes": 1,
-   "names": [
-    "@PanelContainer@5473 (PanelContainer)"
-   ],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "pause",
-   "boxes": 0,
-   "names": [],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "records",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "options",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "create",
-   "boxes": 1,
-   "names": [
-    "Next  ▶ (Button)"
-   ],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "port",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
   },
   {
    "id": "desk",
@@ -293,6 +167,132 @@
     "@PanelContainer@924 (PanelContainer)",
     "🚀 Launch (Button)"
    ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "market",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "shipyard",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "jobs",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "computer",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "skills",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "ship",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "space",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@3855 (PanelContainer)",
+    "⚓ Back to port (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "card",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@4163 (PanelContainer)",
+    "Continue (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "story",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@4460 (PanelContainer)",
+    "Continue  ▶ (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "fight",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "battle",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@5455 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "create",
+   "boxes": 1,
+   "names": [
+    "Next  ▶ (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "port",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "desk",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@936 (PanelContainer)",
+    "🚀 Launch (Button)"
+   ],
    "run": "PC 1540x720"
   },
   {
@@ -335,7 +335,7 @@
    "id": "space",
    "boxes": 2,
    "names": [
-    "@PanelContainer@3855 (PanelContainer)",
+    "@PanelContainer@3869 (PanelContainer)",
     "⚓ Back to port (Button)"
    ],
    "run": "PC 1540x720"
@@ -344,7 +344,7 @@
    "id": "card",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4163 (PanelContainer)",
+    "@PanelContainer@4177 (PanelContainer)",
     "Continue (Button)"
    ],
    "run": "PC 1540x720"
@@ -353,7 +353,7 @@
    "id": "story",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4460 (PanelContainer)",
+    "@PanelContainer@4474 (PanelContainer)",
     "Continue  ▶ (Button)"
    ],
    "run": "PC 1540x720"
@@ -368,7 +368,7 @@
    "id": "battle",
    "boxes": 1,
    "names": [
-    "@PanelContainer@5455 (PanelContainer)"
+    "@PanelContainer@5473 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
