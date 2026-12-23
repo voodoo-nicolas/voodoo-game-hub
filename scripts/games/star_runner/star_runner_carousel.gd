@@ -12,6 +12,7 @@ const ACCENT := Color("3cf0ff")
 const MAGENTA := Color("ff3cc8")
 const GOLD := Color("ffe23c")
 const FLAME := Color("ffae2b")
+const LANDING_ART := "res://games/star_runner/landing_bg.jpg"
 const DIFF_COLORS := [Color("7dff3a"), Color("3cf0ff"), Color("ff4f9a")]
 
 static func build(kit, home: Control) -> Control:
@@ -54,7 +55,7 @@ class Menu extends Base:
 	func build_screens() -> void:
 		# Landing: a ringed giant over red dunes, the title, one PLAY, LAUNCH, 🏆 ⚙.
 		var land := add_screen("landing", "landing", _hero("landing"))
-		corner(land, "←", kit._on_hub_pressed)
+		_bare(corner(land, "←", kit._on_hub_pressed), Color.WHITE)
 		title(land, kit.tr("Star Runner").to_upper())
 		play_btn = go_button("PLAY", _on_play, 132)
 		land.add_child(play_btn)
@@ -62,20 +63,36 @@ class Menu extends Base:
 		launch.name = "Launch"
 		kit.role(launch, "primary")
 		launch.pressed.connect(kit.go_screen.bind("launch"))
+		# §19f (2026-12-22): only PLAY keeps a box; LAUNCH, 🏆, ⚙ and ← are bare glowing glyphs.
+		_bare(launch, MAGENTA)
 		land.add_child(launch)
 		var rec := icon("🏆", kit.show_records)
 		rec.name = "Records"
+		_bare(rec, ACCENT)
 		land.add_child(rec)
 		var opt := icon("⚙", kit._show_options)
 		opt.name = "Options"
+		_bare(opt, ACCENT)
 		land.add_child(opt)
 		# LAUNCH: how hard (one decision, three doors: three worlds, 1-3 chevrons).
 		var ls := add_screen("launch", "setup", _hero("launch"))
-		corner(ls, "←", kit.back_screen)
+		_bare(corner(ls, "←", kit.back_screen), Color.WHITE)
 		title(ls, kit.tr("Launch").to_upper())
 		var row := door_row(ls)
 		for i in 3:
-			door(row, kit.tr(["Easy", "Normal", "Hard"][i]).to_upper(), Art.new("p%d" % (i + 1)), _start.bind(i))
+			# the doors lose their frames too: the little world and its word are the button
+			_bare(door(row, kit.tr(["Easy", "Normal", "Hard"][i]).to_upper(), Art.new("p%d" % (i + 1)), _start.bind(i)), DIFF_COLORS[i])
+
+	## A button with no box in any state (§19f): same tap area, a glowing word or glyph.
+	func _bare(b: Button, col: Color) -> Button:
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		for k in ["font_color", "font_focus_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, col.lerp(Color.WHITE, 0.3))
+		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		b.add_theme_constant_override("outline_size", 12)
+		return b
 
 	func _hero(id: String) -> Control:
 		var h := Art.new("hero_" + id)
@@ -114,18 +131,25 @@ class Menu extends Base:
 
 	func layout_extra(s: Vector2) -> void:
 		var colw := minf(s.x - 48.0, 620.0)
+		if s.x > s.y * 1.2:
+			colw = minf(colw, 440.0)   # wide window: a smaller PLAY leaves the owner's picture in view
 		var cx := (s.x - colw) / 2.0
 		var land: Control = screens["landing"]
 		# the game's name is two words: give it its own full-width row under the ← corner (big at text 1.4)
 		var kw: Control = land.get_node("Keyword")
 		var kh := minf(s.y * 0.09, 110.0)
 		kw.position = Vector2(24.0, 40.0 + 104.0)
+		var hero = heroes.get("landing")
+		if hero != null and hero.pic != null and s.x <= s.y * 1.2:
+			# the owner's picture runs across the top: the name goes right under it
+			kw.position.y = maxf(kw.position.y, Art.pic_rect(s, hero.pic.get_size()).end.y + 8.0)
 		kw.size = Vector2(s.x - 48.0, kh * 1.3)
 		Base.fit(kw, int(kh), kw.size.x)
 		# [Dec-2026 audit] a wide window (PC hub, ~1540 x 720): the 🏆 ⚙ row fell under the bottom edge;
 		# there the block sits higher and 🏆 ⚙ go beside LAUNCH. Portrait unchanged.
 		var wide := s.x > s.y * 1.2
-		var y0 := s.y * (0.46 if wide else 0.58)
+		# var y0 := s.y * (0.46 if wide else 0.58)   (until 2026-12-22)
+		var y0 := s.y * (0.5 if wide else 0.58)
 		play_btn.size = Vector2(colw, 132)
 		play_btn.position = Vector2(cx, y0)
 		var l: Control = land.get_node("Launch")
@@ -144,6 +168,7 @@ class Menu extends Base:
 class Art extends Control:
 	var kind := ""
 	var t := 0.0
+	var pic: Texture2D = null   # the owner's Landing picture (hero_landing)
 
 	func _init(k: String) -> void:
 		kind = k
@@ -151,6 +176,8 @@ class Art extends Control:
 
 	func _ready() -> void:
 		visibility_changed.connect(_restart)
+		if kind == "hero_landing" and ResourceLoader.exists(LANDING_ART):
+			pic = load(LANDING_ART) as Texture2D
 
 	func _restart() -> void:
 		t = 0.0
@@ -175,7 +202,12 @@ class Art extends Control:
 				var sz := minf(s.x, s.y * 1.4) / 120.0
 				_ship(Vector2(s.x * 0.5, s.y * 0.5) + Vector2(-s.x * 0.3, s.y * 0.4) * (1.0 - k), sz, -0.5 * (1.0 - k), true)
 			"hero_landing":
-				_dunes(s)
+				# 2026-12-22 (§9.1): the owner's painted space battle is the Landing again; the drawn
+				# dunes (2026-12-13) stay as the fallback when the picture is not in the pack.
+				if pic != null:
+					_painted(s)
+				else:
+					_dunes(s)
 			"hero_launch":
 				_orbit(s)
 			_:
@@ -260,6 +292,41 @@ class Art extends Control:
 		draw_line(a0.lerp(p, 0.4), p, Color(ACCENT, 0.7), 2.0)
 		_ship(p, s.x / 480.0, (a1 - a0).angle() + PI / 2.0, true)
 
+	## Where the owner's picture sits: whole, never cropped. Upright window: across the top.
+	## Wide window: as tall as the window, centred.
+	static func pic_rect(s: Vector2, ts: Vector2) -> Rect2:
+		var k := minf(s.x / ts.x, s.y / ts.y)
+		var sz := ts * k
+		return Rect2(Vector2((s.x - sz.x) / 2.0, 0.0), sz)
+
+	## Landing: the owner's picture whole, its free edges faded into deep space, stars below it,
+	## and the thread ship streaking in on top.
+	func _painted(s: Vector2) -> void:
+		var deep := Color("05030f")
+		draw_rect(Rect2(Vector2.ZERO, s), deep)
+		_stars(s, s.y, 110, 7)
+		var r := pic_rect(s, pic.get_size())
+		draw_texture_rect(pic, r, false)
+		var n := 12
+		if s.x <= s.y * 1.2:   # upright: fade the lower edge
+			var fh := r.size.y * 0.22
+			for i in n:
+				draw_rect(Rect2(0, r.end.y - fh + fh * i / n, s.x, fh / n + 1.0), Color(deep, float(i + 1) / n))
+		if r.size.x < s.x - 4.0:   # wide: fade both sides
+			var fw := r.size.x * 0.08
+			for i in n:
+				var a := float(i + 1) / n
+				draw_rect(Rect2(r.position.x + fw - fw * (i + 1) / n, 0, fw / n + 1.0, s.y), Color(deep, a))
+				draw_rect(Rect2(r.end.x - fw + fw * i / n, 0, fw / n + 1.0, s.y), Color(deep, a))
+		if s.x <= s.y * 1.2:
+			var k := _ease(t / 1.3)
+			var a0 := Vector2(-s.x * 0.1, s.y * 1.02)
+			var a1 := Vector2(s.x * 0.86, s.y * 0.5)   # between the name and PLAY, clear of both
+			var p := a0.lerp(a1, k)
+			draw_line(a0, p, Color(MAGENTA, 0.25), 9.0)
+			draw_line(a0.lerp(p, 0.4), p, Color(ACCENT, 0.7), 2.0)
+			_ship(p, s.x / 560.0, (a1 - a0).angle() + PI / 2.0, true)
+
 	## Part of a tilted ellipse from angle a0 to a1 (a ring: front half a1 = PI, back half PI..TAU).
 	func _ring(c: Vector2, r: Vector2, tilt: float, a0: float, a1: float, col: Color) -> void:
 		var pts := PackedVector2Array()
@@ -301,7 +368,9 @@ class Art extends Control:
 		var k := _ease(t / 1.0)
 		var p0 := Vector2(s.x * 0.5, s.y * (0.98 - 0.2 * k))
 		draw_line(Vector2(s.x * 0.5, s.y), p0, Color(MAGENTA, 0.25), 9.0)
-		_ship(p0, s.x / (900.0 - 480.0 * k), 0.0, true)
+		# _ship(p0, s.x / (900.0 - 480.0 * k), 0.0, true)
+		# 2026-12-22: sized by the shorter side, it filled a third of a wide window
+		_ship(p0, minf(s.x, s.y * 0.75) / (900.0 - 480.0 * k), 0.0, true)
 
 	## A door: a small world (green / ice / lava) with 1-3 chevrons stacking up over it.
 	func _door_art(s: Vector2, n: int) -> void:

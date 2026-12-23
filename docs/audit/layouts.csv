@@ -52,9 +52,9 @@ word_wheel,word,S11 Stickers (kept),full,drawn (small letter wheel),yellow / ora
 sky_archers,action,"carousel base, own screens (island map, Armory; box-free 2026-12-22)",full,"art (owner key art, untouched) + bought armour on the archer; painted islands in 4 regions",orange / green neon on night blue; sunset / frost / ember per region,art title,y,2026-12-22
 archery,action,"carousel (kept; owner range art + title picture; box-free doors, wide layout)",full,"art (sunny range, target)",green / gold / sky blue,art title,y,2026-12-22
 geometry_wars,action,carousel (kept; bespoke; intro film first),full,art (neon city film + skull hero),cyan / magenta neon on black,art title,y,2026-12-22
-star_runner,adventure,carousel (kept; own; wide-window layout added),full,drawn (ringed planet, ship, dunes),violet / rust / cyan,kit,y,2026-12-17
-sky_raider,adventure,carousel (kept; own; wide-window layout added),full,drawn (neon city, jet, moon),peach / cyan / magenta on night,kit,y,2026-12-17
-last_shift,adventure,old stacked kit Landing over key art (kept; 16+ horror),full,art (landing_bg.jpg burning building),orange / smoke grey / night blue,kit,n,2026-12-17
+star_runner,adventure,carousel (kept; own; box-free),full,owner's painted space battle (whole; drawn ship on top),violet / magenta / cyan,kit,y,2026-12-22
+sky_raider,adventure,carousel (kept; own; box-free),full,owner's painted neon space battle (whole; drawn jet on top),peach / cyan / magenta on night,kit,y,2026-12-22
+last_shift,adventure,side column of bare words over key art (kit list stripped by the game: 2 boxes; New night card; 16+ horror),full,owner art (landing_bg.jpg burning building; embers on top),orange / smoke grey / night blue,kit,n,2026-12-23
 ink_ninja,adventure,own Landing (kept; intro film first),full,art (ink-wash film + scroll),ink black / paper / gold,own,n,2026-12-22
 turned,adventure,S1-like own text list over key art (kept),full,art (neck bite, gothic town),blood red / bone / steel blue,title art,n,2026-12-17
 the_runner,adventure,own carousel Landing (kept),full,art (owner painting: hangar + ship),steel blue / orange / green PLAY,painted title,y,2026-12-17
@@ -147,7 +147,8 @@ tarot,party,Landing style List over painted table (kept; landing_styles.gd),full
 hue_hunt,party,S13 Holo Panel (new; was S11 Stickers: title cut on PC),compact,dark indigo + viewfinder frame + camera on a pedestal,red / green / blue sensor triad + gold,own title.ttf,n,2026-12-18
 guess_person,party,Stock carousel (kept; menu_carousel.gd, face-card thread),compact,near-black + the cover's crowd of faces,gold / green PLAY,kit font,y,2026-12-18
 quick_math,intelligence,S8 Marquee (new; was S6 Slabs = Rectangles),compact,night blue gradient + bulb frame + 7 x 8 = 56,cyan / yellow / pink / green,own title.ttf,n,2026-12-18
-arrow_cube,puzzle,S18 Diamond Tree (2026-12-19; Holo rail overlapped its rows; was S2 Center Ring = Maze Paint),compact,deep blue + holo panel + cube on the projector,ice cyan / amber,kit font,n,2026-12-18
+arrow_cube,puzzle,S18 Diamond Tree (kept 2026-12-22),compact,deep blue starfield + the owner picture whole in the logo slot (was a code-drawn cube),ice cyan / amber,kit font,n,2026-12-22
 maze_paint,puzzle,S2 Center Ring (kept; ball game),compact,plum night + painted maze,pink / orange / yellow,kit font,n,2026-12-18
 bunco,dice,S4 Monument over the owner picture on phones (2026-12-19 §19f; was old stacked list) / S16 Brass on PC,compact,owner picture (bears at the table),orange / green / purple,title.ttf,n,2026-12-19
 voodoo_iq,brain,own (§3.16: brain map with section arrows; box-free),full,owner picture (veiled) + drawn brain map,neon section colours on night blue,kit font,n,2026-12-22
+road_rage,arcade,carousel (stock),full,drawn road to the horizon at sunset (code),red ff3b30 / gold ffd23f,kit,y,2026-12-23

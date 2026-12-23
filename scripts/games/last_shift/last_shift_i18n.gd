@@ -13,6 +13,7 @@ const STRINGS := {
 		"A GIFT BOX": "UNA CAJA DE REGALO",
 		"A bench.": "Una banca.",
 		"A chef's knife with a red bow on the handle.\n\nThe card says: \"Happy birthday, Nash! Now you can finally cut a tomato. - M.\"": "Un cuchillo de chef con un moño rojo en el mango.\n\nLa tarjeta dice: \"¡Feliz cumpleaños, Nash! Por fin vas a poder cortar un tomate. - M.\"",
+		"A new night replaces the saved one.": "Una noche nueva reemplaza a la guardada.",
 		"A night-shift story": "Una historia de turno nocturno",
 		"A party hat. (Bag: tap it to wear it)": "Un gorro de fiesta. (Bolsa: tócalo para ponértelo)",
 		"A plaque.": "Una placa.",

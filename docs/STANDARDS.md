@@ -50,14 +50,14 @@ Hub ──► Game Landing ──┬─► setup (≤ 2 slides) ──► Play �
 - **N6** From Landing to playing: at most 2 screens. Resume / PLAY is 1 tap. `[review]`
 - **N7** Navigation is built once, in the Landing kit (`tools/templates/home_kit.gd`; `hub.py sync` copies it into
   every pack). Games register screens and modes; they never hand-roll back buttons. A stale copy fails. `[lint E]`
-- **N8** Opening a game plays the Viral intro video (~3 s, `intro_video.gd`, APK-side) while it loads; a tap skips it;
+- **N8** Opening a game plays the Viral intro video (~3 s, `intro_video.gd`, APK-side) from the moment of the tap, while it loads; a tap skips it;
   it is not a screen for N6. Off: Options ▸ 🎬 Intro video, Reduce motion, the web build, and when Android reopens a
   killed game. Games carry no video. `[review]`
 
 ## 2. Hub screen
 What the hub shows is Layout D (§2L). The old hub home and the Game Browser are retired (history file §2, §2a).
 - **2.1** Loading cover (`scripts/hub/boot_cover.gd`): the Viral wordmark over dark mist, shown at app start, at every
-  game launch and on return to the hub, for at least 0.7 s and at most 4 s. Never two skulls on screen. `[review]`
+  game launch and on return to the hub, for at least 0.7 s and at most 4 s (at a game launch: until the game has loaded). Never two skulls on screen. `[review]`
 - **2.2** Hub decoration (embers, smoke; `hub_fx.gd`) is off when Options ▸ Display ▸ ✨ Menu animations is off or
   Reduce motion is on. `[review]`
 - **2.3** The hub's Profile / Friends / Options buttons are green, blue or grey, never orange or red. `[review]`
@@ -276,7 +276,7 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 - **9.4** Every game ships two looks, **Classic mode** (default) and **Skull mode** (opt-in), declared in the
   manifest as `"skins": ["classic","voodoo"]`. Exception: a game whose own look already is skulls and bones all
   through is listed in `hub.py` `NO_SKULL_MODE` with the owner's reason (first: DEATH).
-  Any other exemption is the owner's decision, in the same list (IQ Test, 2026-12-22). `[todo: skull_mode]`
+  Any other exemption is the owner's decision, in the same list (IQ Test, 2026-12-22; Last Shift, 2026-12-23). `[todo: skull_mode]`
 - **9.5** Classic = the game's traditional colours (Solitaire: red / blue backs, white faces, green felt). It does
   not follow the app's light / dark theme; only menus do. `[review]`
 - **9.6** Skull mode = neon on near-black per `reference/art/ART_STYLE.md`: pieces → skulls / bones, card backs →

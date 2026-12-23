@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_keys()
 	_walk()
 	_rules()
+	_new_kinds()
 	_levels("full" in OS.get_cmdline_user_args())
 	print("arrow_cube: %s" % ("OK" if fails == 0 else "%d FAILS" % fails))
 	quit(1 if fails > 0 else 0)
@@ -101,8 +102,56 @@ func _rules() -> void:
 	ok(s2.from_save(JSON.parse_string(JSON.stringify(d))), "save loads")
 	ok(s2.arrows.size() == s.arrows.size() and s2.cells.size() == s.cells.size(), "save keeps arrows")
 
+## 2026-12-22: linked pairs leave together, rams knock the first arrow in their way off.
+func _new_kinds() -> void:
+	var T := 2  # top face normal
+	# pair: a and b both point +x on the top face; c sits in b's way
+	var e := E.new()
+	e.set_shape([[0, 0, 0]], 4)
+	var a := e.add_arrow(E.KIND_ONE, [E.key(Vector3i(1, 3, 0), T)], [{"at": E.key(Vector3i(1, 3, 0), T), "dir": 0}])
+	var b := e.add_arrow(E.KIND_ONE, [E.key(Vector3i(0, 3, 2), T)], [{"at": E.key(Vector3i(0, 3, 2), T), "dir": 0}])
+	var c := e.add_arrow(E.KIND_ONE, [E.key(Vector3i(3, 3, 2), T)], [{"at": E.key(Vector3i(3, 3, 2), T), "dir": 4}])
+	e.link_pair(a, b, 0)
+	ok(e.preview(int(a.id)).result == "blocked", "pair: a waits while its mate is blocked")
+	ok(not e.tap(int(a.id)).moved and e.hearts == 2, "pair: a blocked pair bumps")
+	var e2 := E.new()
+	ok(e2.load_dict(JSON.parse_string(JSON.stringify(e.level_dict()))), "pair: level data loads")
+	ok(e2.arrows[0].kind == E.KIND_PAIR and int(e2.arrows[0].link) == 1 and int(e2.arrows[1].link) == 0, "pair: link survives save")
+	e.tap(int(c.id))
+	var pv := e.preview(int(b.id))
+	ok(pv.result == "exit" and pv.ids.size() == 2, "pair: both leave")
+	e.tap(int(b.id))
+	ok(e.won(), "pair: one tap clears both")
+	ok(e.undo() and e.arrows.size() == 2, "pair: undo brings both back")
+	e.pluck(int(a.id))
+	ok(e.arrows.size() == 1 and e.arrows[0].kind == E.KIND_ONE and int(e.arrows[0].link) == -1, "pair: the one left behind is a plain arrow")
+	# ram: r points +x with one arrow in its way -> knocks it off; with two -> blocked
+	var f := E.new()
+	f.set_shape([[0, 0, 0]], 4)
+	var r := f.add_arrow(E.KIND_RAM, [E.key(Vector3i(0, 3, 1), T)], [{"at": E.key(Vector3i(0, 3, 1), T), "dir": 0}])
+	var x := f.add_arrow(E.KIND_ONE, [E.key(Vector3i(2, 3, 1), T)], [{"at": E.key(Vector3i(2, 3, 1), T), "dir": 5}])
+	var y := f.add_arrow(E.KIND_ONE, [E.key(Vector3i(3, 3, 1), T)], [{"at": E.key(Vector3i(3, 3, 1), T), "dir": 4}])
+	ok(f.preview(int(r.id)).result == "blocked", "ram: two arrows in the way block it")
+	f.tap(int(y.id))
+	var rp := f.preview(int(r.id))
+	ok(rp.result == "exit" and rp.rammed == [int(x.id)], "ram: knocks the one arrow in its way")
+	f.tap(int(r.id))
+	ok(f.won(), "ram: both are gone")
+	ok(f.undo() and f.arrows.size() == 2, "ram: undo brings both back")
+	# shapes: every named shape is one piece and has cells
+	for name in E.SHAPES:
+		var g := E.new()
+		g.set_shape(E.SHAPES[name], 2)
+		ok(g.cells.size() >= 24, "shape %s has a surface" % name)
+		var seen := {}
+		for v in E.SHAPES[name]:
+			ok(not seen.has(str(v)), "shape %s lists block %s twice" % [name, v])
+			seen[str(v)] = true
+	for lv in range(2, E.LEVEL_COUNT + 1):
+		ok(E.SHAPES.has(E.shape_for(lv)), "level %d shape exists" % lv)
+
 func _levels(full: bool) -> void:
-	var picks: Array = range(1, E.LEVEL_COUNT + 1) if full else [1, 2, 10, 25, 45, 80, 81, 120, 160, 200, 300, 400, 500, 501, 507]
+	var picks: Array = range(1, E.LEVEL_COUNT + 1) if full else [1, 2, 6, 10, 15, 22, 26, 32, 33, 45, 80, 120, 200, 300, 400, 500, 501, 507]
 	var t0 := Time.get_ticks_msec()
 	var worst := 0
 	for lv in picks:
@@ -133,6 +182,12 @@ func _levels(full: bool) -> void:
 			var kinds := {}
 			for a in e.arrows:
 				kinds[a.kind] = int(kinds.get(a.kind, 0)) + 1
-			print("  L%d n=%d blocks=%d cells=%d arrows=%d %s stops=%d wraps=%d free=%d  %dms" % [lv, e.n, e.voxels.size(),
-				e.cells.size(), arrows, kinds, e.stops.size(), e.wraps.size(), e.free_arrows().size(), gen_ms])
+			var under := 0
+			var locks := 0
+			for a in e.arrows:
+				under += a.cells.size()
+				locks += 1 if int(a.get("wait", 0)) > 0 else 0
+			print("  L%d %s n=%d blocks=%d cells=%d fill=%d%% arrows=%d %s locks=%d stops=%d wraps=%d free=%d  %dms" % [lv,
+				E.params(mini(lv, E.LEVEL_COUNT)).shape, e.n, e.voxels.size(), e.cells.size(), under * 100 / e.cells.size(), arrows,
+				kinds, locks, e.stops.size(), e.wraps.size(), e.free_arrows().size(), gen_ms])
 	print("  levels: %d in %d ms, slowest %d ms" % [picks.size(), Time.get_ticks_msec() - t0, worst])

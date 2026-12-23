@@ -1,13 +1,14 @@
 # Next app release: what goes in (started 2026-12-15, owner: "collect stuff to do for the app release")
 
-Last release: **0.51.1 (build 75)**, 2026-12-16 (gamepad buttons fix). This file gathers everything that needs the
+Last release: **0.51.2 (build 76)**, 2026-12-23 (intro video on the tap). This file gathers everything that needs the
 next APK (shared code in `scripts/common/`, `scripts/hub/`, `scripts/account/`, `project.godot`, hub art in `media/hub/`)
 so it ships as ONE release. Packs need no app release; don't list them here.
 Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per item: what, where it is (branch / commit), state.
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
-- **The Runner 2's own hub pictures** (`media/hub/game_art/runner2/tile.webp`, `hero.webp`; on master with the step 8 commit): the release carries the files; AFTER it, point the manifest entry's `tile_art` / `hero_art` at them (they use The Runner's until then, so older apps keep a picture).
+- Road Rage hub pictures (`media/hub/game_art/road_rage/tile.webp` + `hero.webp`, owner art 2026-12-23): the manifest already names them; phones show the thumbnail once an app release carries the files (until then the tile falls back to the icon).
+- After 0.51.2: point The Runner 2's manifest entry `tile_art` / `hero_art` at its own pictures (`media/hub/game_art/runner2/`, in the app since 0.51.2). Apps older than that would lose the picture, so do it once most phones have updated.
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)
 - **Trial days fallback 7 -> 15 + refreshed legal text** (`game_info.gd`, `legal_text.gd`): branch `claude/cranky-pare-9f3355`
@@ -24,6 +25,8 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
 - Gamepad extras: on-screen A/B button pictures, rumble, right-stick camera for 3D games without the Pad, 2-player local with two controllers.
 
 ## Shipped
+- **0.51.2 (build 76), 2026-12-23**: the intro video starts on the tap, the game loads behind it (first picture about 0.05 s instead of
+  about 2 s on the owner's PC); The Runner 2's own hub pictures are in the app. Not phone-tested before release.
 - **0.51.1 (build 75), 2026-12-16**: gamepad buttons reach games (0.51.0 pressed them a frame late: Beached 2's A/B/X/Y did
   nothing), LB / RB / LT / L3 / R3 mapped (`pad_lb` ... + per-game `joy_map`), pointer LB / RB page scroll. Owner-tested in
   Pad Lab on PC and on the phone (GameSir G7 SE, USB-C).

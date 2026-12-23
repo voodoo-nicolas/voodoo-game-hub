@@ -2,7 +2,7 @@ extends SceneTree
 
 ## How smoothly the hub's intro video starts over Air Hockey (needs a window):
 ##   godot --path . --resolution 405x720 --rendering-method forward_plus --script res://tools/perf_air_hockey_intro.gd
-## Copies hub.gd _launch: cover, change scene, video. Prints when the clip starts, every frame over
+## Copies hub.gd _launch as it was until 2026-12-21 (for the real one: tools/perf_game_open.py): cover, change scene, video. Prints when the clip starts, every frame over
 ## 100 ms, and how many 3D pieces are still waiting. Clear the shader cache first for a first-run number.
 ## Extra args: `start` stops once the clip moves; a scene path times another game.
 

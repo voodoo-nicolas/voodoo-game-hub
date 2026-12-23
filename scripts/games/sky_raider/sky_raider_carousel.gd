@@ -13,6 +13,7 @@ const CYAN := Color("29e6ff")
 const PINK := Color("ff2bd6")
 const LIME := Color("7dff3a")
 const DIFF_COLORS := [Color("7dff3a"), Color("29e6ff"), Color("ff4f9a")]
+const LANDING_ART := "res://games/sky_raider/landing_bg.jpg"
 
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
@@ -47,7 +48,7 @@ class Menu extends Base:
 	func build_screens() -> void:
 		# Landing: the city at night, the title, one PLAY, RELOADED + CLASSIC, 🏆 ⚙.
 		var land := add_screen("landing", "landing", _hero("landing"))
-		corner(land, "←", kit._on_hub_pressed)
+		_bare(corner(land, "←", kit._on_hub_pressed), Color.WHITE)
 		title(land, kit.tr("Sky Strike").to_upper())
 		play_btn = go_button("PLAY", _on_play, 132)
 		land.add_child(play_btn)
@@ -55,26 +56,43 @@ class Menu extends Base:
 		rel.name = "Reloaded"
 		kit.role(rel, "primary")
 		rel.pressed.connect(kit.go_screen.bind("reloaded"))
+		# §19f (2026-12-22): only PLAY keeps a box; RELOADED, CLASSIC, 🏆, ⚙ and ← are bare glowing words.
+		_bare(rel, PINK)
 		land.add_child(rel)
 		var cla := pill(kit.tr("Classic").to_upper(), CYAN, 34, 96, false)
 		cla.name = "Classic"
 		kit.role(cla, "primary")
 		cla.pressed.connect(kit.go_screen.bind("classic"))
+		_bare(cla, CYAN)
 		land.add_child(cla)
 		var rec := icon("🏆", kit.show_records)
 		rec.name = "Records"
+		_bare(rec, ACCENT)
 		land.add_child(rec)
 		var opt := icon("⚙", kit._show_options)
 		opt.name = "Options"
+		_bare(opt, ACCENT)
 		land.add_child(opt)
 		# RELOADED and CLASSIC: how hard (one decision, three doors).
 		for look in ["reloaded", "classic"]:
 			var sc := add_screen(look, "setup", _hero(look))
-			corner(sc, "←", kit.back_screen)
+			_bare(corner(sc, "←", kit.back_screen), Color.WHITE)
 			title(sc, kit.tr("RELOADED") if look == "reloaded" else kit.tr("Classic").to_upper())
 			var row := door_row(sc)
 			for i in 3:
-				door(row, kit.tr(["Easy", "Normal", "Hard"][i]).to_upper(), Art.new("%s%d" % [look.substr(0, 1), i + 1]), _start.bind(i, look == "reloaded"))
+				# the doors lose their frames too: the picture and its word are the button
+				_bare(door(row, kit.tr(["Easy", "Normal", "Hard"][i]).to_upper(), Art.new("%s%d" % [look.substr(0, 1), i + 1]), _start.bind(i, look == "reloaded")), DIFF_COLORS[i])
+
+	## A button with no box in any state (§19f): same tap area, a glowing word or glyph.
+	func _bare(b: Button, col: Color) -> Button:
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		for k in ["font_color", "font_focus_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, col.lerp(Color.WHITE, 0.3))
+		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		b.add_theme_constant_override("outline_size", 12)
+		return b
 
 	func _hero(id: String) -> Control:
 		var h := Art.new("hero_" + id)
@@ -114,6 +132,8 @@ class Menu extends Base:
 
 	func layout_extra(s: Vector2) -> void:
 		var colw := minf(s.x - 48.0, 620.0)
+		if s.x > s.y * 1.2:
+			colw = minf(colw, 440.0)   # wide window: a smaller PLAY leaves the owner's picture in view
 		var cx := (s.x - colw) / 2.0
 		var land: Control = screens["landing"]
 		# the game's name is two words: give it its own full-width row under the ← corner (big at text 1.4)
@@ -123,9 +143,14 @@ class Menu extends Base:
 		# the jet flew across the title; there the title sits higher, the block too, 🏆 ⚙ beside the modes.
 		var wide := s.x > s.y * 1.2
 		kw.position = Vector2(24.0, 36.0 if wide else 40.0 + 104.0)
+		var hero = heroes.get("landing")
+		if hero != null and hero.pic != null and not wide:
+			# the owner's picture runs across the top: the name goes right under it
+			kw.position.y = maxf(kw.position.y, Art.pic_rect(s, hero.pic.get_size()).end.y + 8.0)
 		kw.size = Vector2(s.x - 48.0, kh * 1.3)
 		Base.fit(kw, int(kh), kw.size.x)
-		var y0 := s.y * (0.46 if wide else 0.58)
+		# var y0 := s.y * (0.46 if wide else 0.58)   (until 2026-12-22)
+		var y0 := s.y * (0.5 if wide else 0.58)
 		play_btn.size = Vector2(colw, 132)
 		play_btn.position = Vector2(cx, y0)
 		var half := (colw - 16.0) / 2.0
@@ -149,6 +174,7 @@ class Menu extends Base:
 class Art extends Control:
 	var kind := ""
 	var t := 0.0
+	var pic: Texture2D = null   # the owner's Landing picture (hero_landing)
 
 	func _init(k: String) -> void:
 		kind = k
@@ -156,6 +182,8 @@ class Art extends Control:
 
 	func _ready() -> void:
 		visibility_changed.connect(_restart)
+		if kind == "hero_landing" and ResourceLoader.exists(LANDING_ART):
+			pic = load(LANDING_ART) as Texture2D
 
 	func _restart() -> void:
 		t = 0.0
@@ -181,7 +209,12 @@ class Art extends Control:
 				var c := Vector2(s.x * 0.5, s.y * 0.5) + Vector2(-s.x * 0.3, s.y * 0.4) * (1.0 - k)
 				_jet(c, sz, -0.5 * (1.0 - k), CYAN, true)
 			"hero_landing":
-				_city(s)
+				# 2026-12-22 (§9.1): the owner's painted space battle is the Landing again; the drawn
+				# city (2026-12-13) stays as the fallback when the picture is not in the pack.
+				if pic != null:
+					_painted(s)
+				else:
+					_city(s)
 			"hero_reloaded":
 				_street(s)
 			"hero_classic":
@@ -308,6 +341,43 @@ class Art extends Control:
 		draw_line(a0.lerp(p, 0.4), p, Color("ffe9b0", 0.6), 2.0)
 		_jet(p, s.x / 520.0, (a1 - a0).angle() + PI / 2.0, CYAN, true)
 
+	## Where the owner's picture sits: whole, never cropped. Upright window: across the top.
+	## Wide window: as tall as the window, centred.
+	static func pic_rect(s: Vector2, ts: Vector2) -> Rect2:
+		var k := minf(s.x / ts.x, s.y / ts.y)
+		var sz := ts * k
+		return Rect2(Vector2((s.x - sz.x) / 2.0, 0.0), sz)
+
+	## Landing: the owner's picture whole, its free edges faded into deep space, stars below it,
+	## and (upright) the thread jet climbing in under it.
+	func _painted(s: Vector2) -> void:
+		var deep := Color("03040c")
+		draw_rect(Rect2(Vector2.ZERO, s), deep)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 11
+		for i in 110:
+			draw_rect(Rect2(Vector2(rng.randf() * s.x, rng.randf() * s.y), Vector2(2, 2)), Color(1, 1, 1, rng.randf_range(0.2, 0.8)))
+		var r := pic_rect(s, pic.get_size())
+		draw_texture_rect(pic, r, false)
+		var n := 12
+		if s.x <= s.y * 1.2:   # upright: fade the lower edge
+			var fh := r.size.y * 0.22
+			for i in n:
+				draw_rect(Rect2(0, r.end.y - fh + fh * i / n, s.x, fh / n + 1.0), Color(deep, float(i + 1) / n))
+			var k := _ease(t / 1.3)
+			var a0 := Vector2(s.x * 1.1, s.y * 1.02)
+			var a1 := Vector2(s.x * 0.14, s.y * 0.5)   # between the name and PLAY, clear of both
+			var p := a0.lerp(a1, k)
+			draw_line(a0, p, Color(ACCENT, 0.25), 8.0)
+			draw_line(a0.lerp(p, 0.4), p, Color("ffe9b0", 0.6), 2.0)
+			_jet(p, s.x / 560.0, (a1 - a0).angle() + PI / 2.0, CYAN, true)
+		elif r.size.x < s.x - 4.0:   # wide: fade both sides
+			var fw := r.size.x * 0.08
+			for i in n:
+				var a := float(i + 1) / n
+				draw_rect(Rect2(r.position.x + fw - fw * (i + 1) / n, 0, fw / n + 1.0, s.y), Color(deep, a))
+				draw_rect(Rect2(r.end.x - fw + fw * i / n, 0, fw / n + 1.0, s.y), Color(deep, a))
+
 	## RELOADED: low between the towers, the street running to the horizon, the jet climbing out.
 	func _street(s: Vector2) -> void:
 		var vp := Vector2(s.x * 0.5, s.y * 0.42)
@@ -351,7 +421,7 @@ class Art extends Control:
 		# the jet climbing out of the street toward us
 		var k := _ease(t / 1.0)
 		var p := vp.lerp(Vector2(s.x * 0.5, s.y * 0.78), k)
-		_jet(p, s.x / (900.0 - 520.0 * k), 0.0, CYAN, true)
+		_jet(p, minf(s.x, s.y * 0.75) / (900.0 - 520.0 * k), 0.0, CYAN, true)   # 2026-12-22: by the shorter side (was s.x: huge on a wide window)
 
 	## CLASSIC: the flat vector look: a purple grid sea, wireframe rocks, the jet in cyan lines.
 	func _vector(s: Vector2) -> void:
@@ -380,7 +450,7 @@ class Art extends Control:
 				pts.append(c + Vector2(cos(a), sin(a)) * r * (0.75 + 0.3 * absf(sin(j * 1.9 + i))))
 			draw_polyline(pts, Color("9b7aff", 0.9), 2.0)
 		var k := _ease(t / 0.9)
-		_jet(Vector2(s.x * 0.5, s.y * (0.95 - 0.2 * k)), s.x / 420.0, 0.0, CYAN, true)
+		_jet(Vector2(s.x * 0.5, s.y * (0.95 - 0.2 * k)), minf(s.x, s.y * 0.75) / 420.0, 0.0, CYAN, true)   # 2026-12-22: was s.x / 420.0
 		# twin shots running up from the guns
 		var shots := PackedVector2Array()
 		for i in 5:

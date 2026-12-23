@@ -837,6 +837,7 @@ NO_SKULL_MODE = {
     "wolf_pack": "owner 2026-12-15: \"NO SKULL MODE FOR THIS GAME\" (Stonewater: a natural 3D wolf world)",
     "trace_it": "owner 2026-12-18: \"Exempt it\" (a learn-to-draw camera tool with one neon look)",
     "voodoo_iq": "owner 2026-12-22: \"Exempt it\" (a test with one look of its own)",
+    "last_shift": "owner 2026-12-23: \"Exempt it\" (a 16+ horror story game with one fire-lit look of its own)",
 }
 
 NO_HELPS = {
@@ -1062,7 +1063,7 @@ def cmd_contact_sheet(args) -> None:
             size = "405x720" if orient == "portrait" else "720x405"
             ensure_cache()
             with GodotLock():
-                proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
+                proc = subprocess.run([godot(), "--path", str(ROOT), "--audio-driver", "Dummy", "--resolution", size, "--position", "40,40",
                                        "--script", "res://tools/contact_sheet.gd", "--", scene, str(shots_dir), orient,
                                        ",".join(only)],
                                       capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -1638,7 +1639,7 @@ def cmd_boxes(args) -> None:
                 out_dir = review / "boxes" / size
                 ensure_cache()
                 with GodotLock():
-                    proc = subprocess.run([godot(), "--path", str(ROOT), "--resolution", size, "--position", "40,40",
+                    proc = subprocess.run([godot(), "--path", str(ROOT), "--audio-driver", "Dummy", "--resolution", size, "--position", "40,40",
                                            "--rendering-method", "forward_plus",
                                            "--script", "res://tools/shot.gd", "--", scene, str(out_dir), *steps],
                                           capture_output=True, text=True, encoding="utf-8", errors="replace",

@@ -16,7 +16,8 @@ const HOW := [
 	"Losing a ship costs one weapon level and the timed powers.",
 	"After about 50 seconds the stage's boss arrives: the Core, the Carrier (launches drones and mines) or the Hydra (three heads, dives at you). Each gets angrier as its armour drops. Empty its armour bar to clear the stage: a big bonus, more for shield left.",
 	"Each stage is faster and busier, and on another world: red dunes, an ice moon, a lava world, a jungle moon, a crystal world. You fly a canyon between rock spires, then through the mesas under stone arches, then a rock belt high above the land, then in orbit, and round again.",
-	"🕹 Retro look (under More on the Landing) switches to the Classic flat look and back; the game itself is the same.",
+	# "🕹 Retro look (under More on the Landing) switches to the Classic flat look and back; the game itself is the same.",   (until 2026-12-22: the switch moved to Options on 2026-12-13)
+	"\"3D worlds\" in ⚙ Options switches to the Classic flat look and back; the game itself is the same.",
 	"Skull Mode (Options) turns the glow green and violet and sends bats across the sky.",
 	"⏸ pauses; Resume on the Home screen keeps your score, ships and bombs and restarts that stage.",
 ]
