@@ -273,6 +273,34 @@ func _initialize() -> void:
 					meats.append(float(e3.carcasses[ci].meat))
 			meats.sort()
 			check(meats.size() == 2 and float(meats[1]) == 2.0 * float(meats[0]), "and leaves twice the meat (%s)" % str(meats))
+	# --- a wolf alone at the first rank against a leader (2026-12-23): its kick takes back at most half of what the
+	# hold just won, so every hold leaves something (the flat 0.2 made a leader impossible to bring down alone)
+	var e4 = world(1)
+	var lead4: Dictionary = {}
+	for a in e4.herd:
+		if bool(a.get("prime", false)) and e4.terrain.water_at(a.p) < 0.01 and lead4.is_empty():
+			lead4 = a
+	check(not lead4.is_empty(), "a leader at the first rank")
+	if not lead4.is_empty():
+		e4.pack.clear()
+		var kicks := 0
+		var kept := true
+		for i in 3000:
+			if not bool(lead4.alive) or kicks >= 3:
+				break
+			e4._def_t = 99.0             # no herd-mate charges: only the leader's own kick is tested
+			lead4.stam = 0.0
+			e4.hero.hp = e4.hero.max_hp
+			if e4.hold_id == -1:
+				e4.hero.p = (lead4.p as Vector2) + Vector2(40, 0)
+			var before: float = float(lead4.prog)
+			var won: float = float(lead4.get("gain", 0.0))
+			var got4: Array = names(e4.step(DT, {"bite": true}))
+			if "kick" in got4 and won > 0.0:
+				kicks += 1
+				kept = kept and float(lead4.prog) >= before - won * 0.5 - 0.02 and float(lead4.prog) > 0.0
+		check(kicks >= 1 and kept, "the leader's kick leaves at least half of what the hold won (%d kicks, %.2f kept)" % [kicks, float(lead4.prog)])
+		check(absf(e4.CHARGE_REST - 6.0) < 0.01, "the herd rests 6 s after a charge")
 	print("%d failed (%.1f s)" % [fails, float(Time.get_ticks_msec() - t0) / 1000.0])
 	quit(1 if fails > 0 else 0)
 
