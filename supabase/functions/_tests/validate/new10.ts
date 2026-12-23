@@ -33,7 +33,7 @@ export const NEW10: Record<string, (it: Item, l: Lang) => void> = {
   },
   gridwalk(it, l) {
     const { text, start, dir, n } = it.display as any; let [x, y] = start, f = dir;
-    for (const s of low(text).replace(/\.$/, "").split(", ")) {
+    for (const s of low(text).replace(/^(start|empezá)[^.]*\.\s*/, "").replace(/\.$/, "").split(", ")) { // the first sentence only says where to start
       const k = Number(s.match(/\d+/)?.[0] ?? 0);
       let mv = -1;
       if (/turn|girá/.test(s)) { if (f < 0) fail("turn without an arrow"); f = (f + (/right|derecha/.test(s) ? 1 : 3)) % 4; continue; }
