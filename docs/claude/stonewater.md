@@ -454,3 +454,14 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 6. Test: `tools/test_wolf_feel.
 - Quality has a 4th entry, "Ultra quality" (SDFGI, SSAO, volumetric fog; Forward+ only, `WpWorld.ultra_ok()`).
 - Measuring speed on the owner's PC: one run means nothing (+-8 ms). Run old and new back to back, twice, and
   compare the "gpu" number.
+
+## Round 3 (2026-12-23)
+Full notes: `docs/wolf_pack/OVERHAUL.md` section 7.
+- `see_keep(vpos, view, proj, na, nb)` in `TIER_GLSL` replaces the distance dissolve in LEAF2 and SURF: a round
+  opening around the line camera -> `hero_at` (uniform, set in `_tier_tick` on every `_surf_mats` material). A new
+  material that should open for the wolf must be in `_surf_mats`.
+- Engine: `CHARGE_REST` (herd-wide pause after a charge, `_def_t`); `e.gain` = hold progress won since the last
+  kick; a leader's kick takes back `min(0.2, gain / 2)`, other animals the flat 0.2.
+- Game: `review_bite` (picture tools hold Bite), gold diamond over leaders in `_draw_tells`.
+- `tools/diag_wolf_charge.gd` plays a real chase against six leaders at ranks 1 and 4 and prints holds, charges and
+  kills. Run it after any change to holds, kicks or charges: placing the wolf on the animal proves nothing.
