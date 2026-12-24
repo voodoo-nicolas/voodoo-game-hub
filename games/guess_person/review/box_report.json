@@ -1,0 +1,168 @@
+{
+ "hash": "6e8381dd71f719c7",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "level",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pick",
+   "boxes": 1,
+   "names": [
+    "🎲 Random (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🎯 Guess (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🎯 Guess (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "question",
+   "boxes": 1,
+   "names": [
+    "🎯 Guess (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@68 (PanelContainer)",
+    "Play again (Button)",
+    "@PanelContainer@372 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "level",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pick",
+   "boxes": 1,
+   "names": [
+    "🎲 Random (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🎯 Guess (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🎯 Guess (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "question",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@68 (PanelContainer)",
+    "Play again (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "level",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pick",
+   "boxes": 1,
+   "names": [
+    "🎲 Random (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🎯 Guess (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🎯 Guess (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "question",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@68 (PanelContainer)",
+    "Play again (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}
