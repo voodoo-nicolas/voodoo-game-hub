@@ -627,7 +627,8 @@ func _add_dice_options(box: VBoxContainer) -> void:
 # ---------- review steps (tools/box_steps.json; never called by the game) ----------
 
 func review_options() -> void:
-	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
 	home._show_options()
 
 func review_play() -> void:
