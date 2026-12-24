@@ -3,6 +3,7 @@ extends Control
 ## Landing menu style: S8 Diagonal Split (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/war/menu_styles.gd")
 const WarEngine = preload("res://scripts/games/war/war_engine.gd")
+const CardBacks = preload("res://scripts/games/war/card_backs.gd")
 const HomeKit = preload("res://scripts/games/war/home_kit.gd")
 const SoundLib = preload("res://scripts/games/war/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -13,16 +14,17 @@ const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
-const RED_SUITS := ["♥", "♦"]
+const Cards = preload("res://scripts/games/war/war_cards.gd")
 
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
 var engine
-var p1_pile_label: Label
-var p2_pile_label: Label
-var p1_card_label: Label
-var p2_card_label: Label
+var table: Control            # the piles and the two cards turned over (drawn; were text until 2026-12-24)
+var shown: Array = [{}, {}]   # the cards face up now
+var war_cards := false        # the last round was a War: three cards face down under each
+var round_winner := 0
+var slide := 1.0              # 0 -> 1 while the cards leave the piles
 var result_label: Label
 var play_btn: Button
 var win_dialog: Control
@@ -74,7 +76,8 @@ func _build_ui() -> void:
 
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
-	hub_btn.custom_minimum_size = Vector2(76, 64)
+	hub_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(hub_btn, HomeKit.GOLD)  # §19f: a bare icon
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
 	top_bar.add_child(hub_btn)
@@ -91,42 +94,31 @@ func _build_ui() -> void:
 
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
-	restart_btn.custom_minimum_size = Vector2(76, 64)
+	restart_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(restart_btn, HomeKit.GOLD)  # §19f: a bare icon
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_start_new_game)
 	top_bar.add_child(restart_btn)
 
-	var center := CenterContainer.new()
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(center)
+	table = Control.new()
+	table.custom_minimum_size.y = 620  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
+	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	table.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	table.draw.connect(_draw_table)
+	root.add_child(table)
 
+	var foot := MarginContainer.new()
+	foot.add_theme_constant_override("margin_bottom", 60)
+	foot.add_theme_constant_override("margin_left", 24)
+	foot.add_theme_constant_override("margin_right", 24)
+	root.add_child(foot)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_child(box)
-
-	var piles_row := HBoxContainer.new()
-	piles_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	piles_row.add_theme_constant_override("separation", 60)
-	box.add_child(piles_row)
-
-	p1_pile_label = _pile_label(tr("You: 26"))
-	piles_row.add_child(p1_pile_label)
-	p2_pile_label = _pile_label(tr("CPU: 26"))
-	piles_row.add_child(p2_pile_label)
-
-	var cards_row := HBoxContainer.new()
-	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards_row.add_theme_constant_override("separation", 30)
-	box.add_child(cards_row)
-
-	p1_card_label = _card_label()
-	cards_row.add_child(p1_card_label)
-	p2_card_label = _card_label()
-	cards_row.add_child(p2_card_label)
+	box.add_theme_constant_override("separation", 20)
+	foot.add_child(box)
 
 	result_label = Label.new()
-	result_label.add_theme_font_size_override("font_size", 26)
+	result_label.add_theme_font_size_override("font_size", 32)
 	result_label.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
 	result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -135,8 +127,9 @@ func _build_ui() -> void:
 
 	play_btn = Button.new()
 	play_btn.text = tr("Play Round")
-	play_btn.custom_minimum_size = Vector2(220, 56)
-	play_btn.add_theme_font_size_override("font_size", 26)
+	play_btn.custom_minimum_size = Vector2(360, 96)
+	play_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	play_btn.add_theme_font_size_override("font_size", 34)
 	play_btn.pressed.connect(_on_play_pressed)
 	box.add_child(play_btn)
 
@@ -174,26 +167,59 @@ func _set_skin(name: String) -> void:
 		bg.color = HomeKit.CLASSIC.felt_dark if skin == "classic" else HomeKit.BG
 		if bg.get_child_count() > 0:
 			bg.get_child(0).visible = skin != "classic"
-	pass
+	Cards.classic = skin == "classic"
+	_redraw_cards()
+
+func _redraw_cards() -> void:
+	if table:
+		table.queue_redraw()
 
 func _is_classic() -> bool:
 	return skin == "classic"
 
-func _pile_label(text: String) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", 24)
-	l.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
-	return l
+## The engine's card {rank, suit} as the shared card drawing's number (0..51).
+static func _card_no(c: Dictionary) -> int:
+	return Cards.SUITS.find(str(c.suit)) * 13 + ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"].find(str(c.rank))
 
-func _card_label() -> Label:
-	var l := Label.new()
-	l.text = "🂠"
-	l.add_theme_font_size_override("font_size", 70)
-	l.add_theme_color_override("font_color", Color(1, 1, 1))
-	l.custom_minimum_size = Vector2(90, 100)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return l
+## A column each: the card turned over on top, the pile it came from under it.
+func _draw_table() -> void:
+	var s := table.size
+	var w := minf(minf(s.x * 0.36, 250.0), (s.y - 110.0) / 2.75)
+	var cs := Vector2(w, w * 1.4)
+	var small := cs * 0.72
+	var font := ThemeDB.fallback_font
+	var top := maxf(34.0, (s.y - cs.y - small.y - 110.0) / 2.0)
+	for p in 2:
+		var x := s.x / 2.0 + (-1.0 if p == 0 else 1.0) * (w * 0.62 + 10.0)
+		var pile: Array = engine.p1_pile if p == 0 else engine.p2_pile
+		var pile_at := Vector2(x - small.x / 2.0, top + cs.y + 44.0)
+		var layers := clampi(ceili(pile.size() / 7.0), 0, 7)
+		if layers == 0:
+			Cards.draw_card(table, Rect2(pile_at, small), -1)
+		for k in layers:
+			Cards.draw_card(table, Rect2(pile_at + Vector2(k * 2, -k * 3), small), 0, false)
+		table.draw_string(font, Vector2(x - 170.0, pile_at.y + small.y + 38.0), _pname(p + 1) + ": %d" % pile.size(),
+			HORIZONTAL_ALIGNMENT_CENTER, 340.0, 28, Color(0.92, 0.94, 0.98))
+		var spot := Vector2(x - cs.x / 2.0, top)
+		if (shown[p] as Dictionary).is_empty():
+			Cards.draw_card(table, Rect2(spot, cs), -1)
+			continue
+		if war_cards:
+			for k in 3:
+				Cards.draw_card(table, Rect2(spot + Vector2((k - 1) * cs.x * 0.16, -26.0 + k * 6.0), cs), 0, false)
+		var from := pile_at
+		var at := from.lerp(spot, ease(slide, 0.4))
+		var size_now := small.lerp(cs, ease(slide, 0.4))
+		Cards.draw_card(table, Rect2(at, size_now), _card_no(shown[p]), slide > 0.35, slide >= 1.0 and round_winner == p + 1)
+
+func _slide_cards() -> void:
+	slide = 0.0
+	var tw := create_tween()
+	tw.tween_method(_set_slide, 0.0, 1.0, 0.22)
+
+func _set_slide(v: float) -> void:
+	slide = v
+	_redraw_cards()
 
 func _build_win_dialog() -> void:
 	win_dialog = ColorRect.new()
@@ -232,7 +258,7 @@ func _build_win_dialog() -> void:
 
 	var again_btn := Button.new()
 	again_btn.text = tr("Play Again")
-	again_btn.custom_minimum_size = Vector2(200, 48)
+	again_btn.custom_minimum_size = Vector2(320, 72)
 	again_btn.pressed.connect(func():
 		win_dialog.visible = false
 		_start_new_game()
@@ -242,6 +268,7 @@ func _build_win_dialog() -> void:
 	var menu_btn := Button.new()
 	menu_btn.text = tr("🏠 %s Home") % tr(TITLE_FOR_HOME)
 	menu_btn.custom_minimum_size = Vector2(320, 64)
+	HomeKit.bare_button(menu_btn, HomeKit.BUTTON)  # §19f: only Play Again keeps its box
 	menu_btn.pressed.connect(_go_home)
 	box.add_child(menu_btn)
 
@@ -253,10 +280,9 @@ func _start_new_game() -> void:
 	engine.reset()
 	win_dialog.visible = false
 	result_label.text = tr("Tap Play Round to begin!")
-	p1_card_label.text = "✦"
-	p2_card_label.text = "✦"
-	p1_card_label.add_theme_color_override("font_color", Color(1, 1, 1))
-	p2_card_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	shown = [{}, {}]
+	war_cards = false
+	round_winner = 0
 	ready_flags = [false, false]
 	play_btn.visible = not two_player
 	flip_row.visible = two_player
@@ -293,10 +319,10 @@ func _on_play_pressed() -> void:
 	if result.has("p1_card"):
 		var c1: Dictionary = result.p1_card
 		var c2: Dictionary = result.p2_card
-		p1_card_label.text = "%s%s" % [c1.rank, c1.suit]
-		p2_card_label.text = "%s%s" % [c2.rank, c2.suit]
-		p1_card_label.add_theme_color_override("font_color", Color(1, 0.4, 0.4) if RED_SUITS.has(c1.suit) else Color(1, 1, 1))
-		p2_card_label.add_theme_color_override("font_color", Color(1, 0.4, 0.4) if RED_SUITS.has(c2.suit) else Color(1, 1, 1))
+		shown = [c1, c2]
+		war_cards = result.war_happened
+		round_winner = int(result.round_winner)
+		_slide_cards()
 
 		var prefix := tr("⚔️ WAR! ") if result.war_happened else ""
 		if two_player:
@@ -312,8 +338,7 @@ func _on_play_pressed() -> void:
 		_show_result()
 
 func _update_piles() -> void:
-	p1_pile_label.text = _pname(1) + ": %d" % engine.p1_pile.size()
-	p2_pile_label.text = _pname(2) + ": %d" % engine.p2_pile.size()
+	_redraw_cards()
 
 func _show_result() -> void:
 	SaveUtil.delete(SAVE_PATH)
@@ -365,10 +390,13 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start_new_game,
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"options": _add_card_backs,
 		"board": "Wins",
 		"board_note": "Games won against the computer.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -431,3 +459,21 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _redraw_cards)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_war() -> void:
+	engine.p1_pile = engine.p1_pile + engine.p2_pile.slice(0, 9)
+	engine.p2_pile = engine.p2_pile.slice(9)
+	shown = [{"rank": "Q", "suit": "♥"}, {"rank": "7", "suit": "♠"}]
+	war_cards = true
+	round_winner = 1
+	result_label.text = tr("%sYou win %d cards!") % [tr("⚔️ WAR! "), 10]
+	_update_piles()
+
+func review_win() -> void:
+	engine.winner = 1
+	_show_result()
