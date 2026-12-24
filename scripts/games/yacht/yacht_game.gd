@@ -133,6 +133,7 @@ func _build_ui() -> void:
 	root.add_child(body_box)
 	root = dice_side
 	total_label = Label.new()
+	total_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # Spanish at text size 1.4 pushed the page off the phone
 	total_label.add_theme_font_size_override("font_size", 28)
 	total_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(total_label)
@@ -162,6 +163,7 @@ func _build_ui() -> void:
 	root.add_child(dice_row)
 
 	hint_label = Label.new()
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.add_theme_font_size_override("font_size", 24)
 	hint_label.add_theme_color_override("font_color", Color(0.8, 0.9, 0.85))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -430,7 +432,7 @@ func _draw_dice() -> void:
 			"neon": HomeKit.CYAN, "mark": engine.held[i], "blank": not engine.has_rolled(), "dim": not engine.has_rolled(),
 			"t": DiceKit.left(shake, ROLL_TIME) if rolling else 0.0, "seed": i})
 		if engine.held[i]:
-			dice_row.draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.end.y + 26), tr("Held").to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color(1, 0.8, 0.2))
+			dice_row.draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.end.y + 26), tr("Held").to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, DiceKit.fit_size(ThemeDB.fallback_font, tr("Held").to_upper(), r.size.x, 18), Color(1, 0.8, 0.2))
 
 #func _draw_dice() -> void:
 #	for i in 5:
@@ -621,5 +623,6 @@ func review_over() -> void:
 	_on_category("chance")
 
 func review_options() -> void:
-	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
 	home._show_options()
