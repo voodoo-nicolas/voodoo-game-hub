@@ -207,7 +207,7 @@ func _new_game(n: int = 2) -> void:
 	_restart()
 
 func _name(p: int) -> String:
-	return tr("You") if p == 0 else tr("CPU %d") % p
+	return tr("You ").strip_edges() if p == 0 else tr("CPU %d") % p
 
 func _restart() -> void:
 	started = true
