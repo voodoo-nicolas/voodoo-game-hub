@@ -128,7 +128,7 @@ const STRINGS := {
 		"Win two tricks to win the hand. If the first is a tie, the second decides; if the second is a tie, the first decides; if all tie, the \"mano\" (the player who leads) wins.": "Ganá dos bazas para ganar la mano. Si la primera es parda, decide la segunda; si la segunda es parda, decide la primera; si todas son pardas, gana el \"mano\" (el que sale).",
 		"Wins": "Victorias",
 		"Won with a hint: not counted in the records.": "Ganada con una pista: no cuenta para los récords.",
-		"You": "Tú",
+		"You ": "Vos",
 		"You %d  ·  %d CPU   (to %d)": "Vos %d  ·  %d CPU   (a %d)",
 		"You are \"mano\": you lead.": "Sos \"mano\": salís vos.",
 		"You get one help in this game. It comes back 12 hours after you use it. Subscribers get 5 a day.": "Tienes una ayuda en este juego. Vuelve 12 horas después de usarla. Los suscriptores tienen 5 al día.",

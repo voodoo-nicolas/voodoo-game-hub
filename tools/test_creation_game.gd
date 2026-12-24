@@ -308,6 +308,9 @@ func _run() -> void:
 	game._add_to_table("metal", Vector2(40, 40))
 	game.engine._add_found("metal")
 	game.engine._add_found("wheel")
+	for id in game.engine.item_order:   # up to the demo's end
+		if game.engine.found_count() < game.Gate.FREE_ITEMS and id != "gear":
+			game.engine._add_found(id)
 	game._add_to_table("metal", Vector2(40, 40))
 	game._add_to_table("wheel", Vector2(250, 40))
 	await wait(0.5)
@@ -324,7 +327,8 @@ func _run() -> void:
 	OS.set_environment("VOODOO_CREATION_PAYWALL", "1")
 	game._show_unlock()
 	await frames(3)
-	check(game.modal_open(), "unlock dialog opens")
+	# the hub's card (paused behind it) while the list has the game as "standalone", else the old dialog
+	check(paused or game.modal_open(), "unlock card or dialog opens")
 	game._on_buy()
 	await frames(5)
 	check(game.engine.purchase.full and game.engine.is_found("gear") and game.engine.seen_locked.is_empty(), "buying collects the silhouettes")

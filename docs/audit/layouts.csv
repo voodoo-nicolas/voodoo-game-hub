@@ -1,6 +1,6 @@
 game_id,category,menu_style,landing_type,background,palette,font,carousel_idea,date
 chess,board,carousel (flagship),full,art (landing_bg),gold / dark wood,title.ttf,y,2026-12-14
-sudoku,board,carousel (stock),compact,drawn grid,blue 6fb6ff / white,kit,y,2026-12-14
+sudoku,board,carousel (stock),compact,owner's picture (hero.webp) on near-black,blue 6fb6ff / green PLAY / white,kit,y,2026-12-24
 minesweeper,board,S10 Bento,full,art (landing_bg.jpg),own art palette,title.ttf,n,2026-12-14
 tictactoe,board,S11 Stickers,full,drawn,sticker colours,title.ttf,n,2026-12-14
 connect4,board,S9 Marquee,full,drawn,red / yellow discs,title.ttf,n,2026-12-14
@@ -161,3 +161,5 @@ dominoes,dice,S11 Stickers (kept; logo bottom left on a phone),compact,dark dott
 pig,dice,S6 Slabs (kept),compact,plum hills + neon dice logo,pinks,own title.ttf,n,2026-12-24
 bunco,dice,S4 Monument over the owner picture on phones / S16 Brass on PC (kept),compact,owner picture (bears at the table),orange / green / purple,own title.ttf,n,2026-12-24
 ship_captain_crew,dice,S3 Rail List (kept; two columns in a low wide window),compact,navy bokeh + neon dice logo,gold / blue,own title.ttf,n,2026-12-24
+bolt_towers,puzzle,Carousel stock (new game),full,the live 3D table in a teal workshop,teal / amber / wood,Open Sans (kit),y,2026-12-24
+digit_danger,puzzle,carousel (stock; also Knot Untie + Water Flow: owner rule for simple games),full,drawn (charcoal + caution tape; a board that solves itself),caution yellow / red / pastel tiles on charcoal,own title.ttf (Bowlby One SC),y,2026-12-24

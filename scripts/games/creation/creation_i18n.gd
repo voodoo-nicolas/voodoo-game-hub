@@ -4,6 +4,7 @@ extends RefCounted
 
 const STRINGS := {
 	"es": {
+		"%d more items": "%d objetos más",
 		"%d of %d unlocked": "%d de %d desbloqueados",
 		"%d recipes left": "%d recetas por encontrar",
 		"%d ways to play": "%d formas de jugar",
@@ -145,7 +146,6 @@ const STRINGS := {
 		"These controls are shared: they change every game that uses the shared controller.": "Estos controles son compartidos: cambian en todos los juegos que usan el mando compartido.",
 		"These settings are app-wide: they change every game.": "Estos ajustes son de toda la app: cambian en todos los juegos.",
 		"Tier %d: %d/%d": "Nivel %d: %d/%d",
-		"Tiers 4 and 5: %d more items": "Niveles 4 y 5: %d objetos más",
 		"Tiles": "Mosaico",
 		"Tools open up a lot: once you can make a Tool, most of the human world follows.": "Las herramientas abren muchísimo: cuando puedas hacer una Herramienta, casi todo el mundo humano viene detrás.",
 		"Top": "Top",
@@ -211,7 +211,7 @@ const STRINGS := {
 		"📸 Screenshot": "📸 Captura de pantalla",
 		"🔄 Rotate Screen": "🔄 Girar pantalla",
 		"🔊 Sound": "🔊 Sonido",
-		"🔒 A discovery from the Full Game tiers. Unlock it to collect it.": "🔒 Un descubrimiento de los niveles del juego completo. Desbloquéalo para conseguirlo.",
+		"🔒 That was your %d free items. The full game has all %d.": "🔒 Esos eran tus %d objetos gratis. El juego completo tiene los %d.",
 		"🔔 Game invites": "🔔 Invitaciones a jugar",
 		"🛟 Helps": "🛟 Ayudas",
 	},

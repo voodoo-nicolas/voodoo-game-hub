@@ -116,7 +116,7 @@ const STRINGS := {
 		"Wins": "Victorias",
 		"With two seats, 12 cards each are dealt and the rest stay out of the game.": "Con dos jugadores se reparten 12 cartas a cada uno y el resto queda fuera del juego.",
 		"Won with a hint: not counted in the records.": "Ganada con una pista: no cuenta para los récords.",
-		"You": "Tú",
+		"You ": "Vos",
 		"You get one help in this game. It comes back 12 hours after you use it. Subscribers get 5 a day.": "Tienes una ayuda en este juego. Vuelve 12 horas después de usarla. Los suscriptores tienen 5 al día.",
 		"You hold up to 3 helps in this game (⏸ pause menu). One comes back 24 hours after the last one you used, then one more every 24 hours.": "Tienes hasta 3 ayudas en este juego (menú de pausa ⏸). Recuperas una 24 horas después de la última que usaste, y luego una más cada 24 horas.",
 		"You lose!": "¡Perdiste!",
