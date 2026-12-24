@@ -7,6 +7,7 @@ extends Control
 
 const MenuStyles = preload("res://scripts/games/chinchon/menu_styles.gd")
 const ChinchonEngine = preload("res://scripts/games/chinchon/chinchon_engine.gd")
+const CardBacks = preload("res://scripts/games/chinchon/card_backs.gd")
 const HomeKit = preload("res://scripts/games/chinchon/home_kit.gd")
 const SoundLib = preload("res://scripts/games/chinchon/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -33,6 +34,8 @@ var end_dialog: ColorRect
 var cpu_timer: Timer
 var font: Font
 var started := false
+## A help was used in this game: its win is not counted on the board or in the records (§17.2c).
+var helped := false
 var result_recorded := false
 var skill := 1
 var last_msg := ""
@@ -89,7 +92,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause := Button.new()
 	pause.text = "⏸"
-	pause.custom_minimum_size = Vector2(76, 64)
+	pause.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(pause, HomeKit.GOLD)  # §19f: a bare icon
 	pause.add_theme_font_size_override("font_size", 30)
 	pause.pressed.connect(_on_pause_home)
 	bar.add_child(pause)
@@ -110,6 +114,8 @@ func _build_ui() -> void:
 	sm.add_child(status_label)
 	root.add_child(sm)
 	board = Control.new()
+	board.custom_minimum_size.y = 600  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
@@ -137,6 +143,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
+	_bare_dialog(end_dialog)
 	add_child(end_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -168,11 +175,15 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Draws for you if you have not yet, then throws the best card.", "action": _help_play}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
+		"helps": [{"text": "💡 Hint", "how": "Draws for you if you have not yet, then throws the best card. A match won with a hint is not counted in Wins.", "action": _help_play}],
 		"board": "Wins",
 		"board_note": "Matches won.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -201,6 +212,7 @@ func _new_game(level: int = -1) -> void:
 func _restart() -> void:
 	started = true
 	result_recorded = false
+	helped = false
 	cpu_timer.stop()
 	engine.new_game()
 	_sfx("card_shuffle")
@@ -270,6 +282,7 @@ func _update() -> void:
 		_round_over()
 	elif engine.turn == 1:
 		cpu_timer.start()
+	_save_game()   # on your turn: leaving during the computer's turn keeps the match
 
 # ---------- the player ----------
 
@@ -348,6 +361,12 @@ func _round_over() -> void:
 	round_dialog.get_meta("message_label").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if engine.winner == -1:
 		round_dialog.visible = true
+		# Leaving between two hands keeps the match: the save holds the score, and Resume deals the next hand.
+		var d := engine.to_dict()
+		d["skill"] = skill
+		d["helped"] = helped
+		d["between"] = true
+		SaveUtil.write(SAVE_PATH, d)
 
 func _game_over() -> void:
 	cpu_timer.stop()
@@ -363,8 +382,11 @@ func _game_over() -> void:
 	msg += "\n" + tr("Score: you %d, CPU %d") % [engine.score[0], engine.score[1]]
 	if info and not result_recorded:
 		result_recorded = true
-		info.result("win" if won else "loss")
-		msg += "\n" + info.summary()
+		if won and helped:
+			msg += "\n" + tr("Won with a hint: not counted in the records.")
+		else:
+			info.result("win" if won else "loss")
+			msg += "\n" + info.summary()
 	end_dialog.get_meta("message_label").text = msg
 	end_dialog.visible = true
 
@@ -484,6 +506,7 @@ func _save_game() -> void:
 		return
 	var d := engine.to_dict()
 	d["skill"] = skill
+	d["helped"] = helped
 	SaveUtil.write(SAVE_PATH, d)
 
 func _load_saved_game() -> void:
@@ -494,7 +517,12 @@ func _load_saved_game() -> void:
 	started = true
 	result_recorded = false
 	skill = int(d.get("skill", 1))
+	helped = bool(d.get("helped", false))
 	engine.from_dict(d)
+	if bool(d.get("between", false)):
+		end_dialog.visible = false
+		_next_round()
+		return
 	close_armed = false
 	round_dialog.visible = false
 	end_dialog.visible = false
@@ -514,6 +542,7 @@ func _sfx(sound: String) -> void:
 func _help_play() -> bool:
 	if not _my_turn():
 		return false
+	helped = true
 	if engine.phase == "draw":
 		if engine.cpu_take_discard(0):
 			_h_draw_discard()
@@ -525,3 +554,28 @@ func _help_play() -> bool:
 	close_armed = false
 	_h_throw(c)
 	return true
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, board.queue_redraw)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_play() -> void:
+	cpu_timer.stop()
+	engine.turn = 0
+	_update()
+
+func review_hand() -> void:
+	engine.round_over = true
+	engine.result = {"chinchon": false, "closer": 0, "clean": true, "dead": [0, 23]}
+	_round_over()
+
+func review_win() -> void:
+	engine.winner = 0
+	engine.score = [40, 104]
+	_game_over()
