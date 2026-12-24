@@ -13,6 +13,7 @@ const UPPER_BONUS := 35
 var dice: Array = [1, 1, 1, 1, 1]
 var held: Array = [false, false, false, false, false]
 var rolls_left: int = 3
+var rolled: bool = false      # the dice were thrown this turn (an extra roll can bring rolls_left back to 3)
 var scores: Dictionary = {}   # category -> points (absent = unused)
 var yacht_bonus: int = 0
 
@@ -24,6 +25,7 @@ func reset() -> void:
 func _new_turn() -> void:
 	held = [false, false, false, false, false]
 	rolls_left = 3
+	rolled = false
 
 func can_roll() -> bool:
 	return rolls_left > 0 and not is_over()
@@ -32,17 +34,18 @@ func roll() -> bool:
 	if not can_roll():
 		return false
 	for i in 5:
-		if rolls_left == 3 or not held[i]:
+		if not rolled or not held[i]:
 			dice[i] = randi_range(1, 6)
 	rolls_left -= 1
+	rolled = true
 	return true
 
 func toggle_hold(i: int) -> void:
-	if rolls_left < 3 and rolls_left > 0:
+	if rolled and rolls_left > 0:
 		held[i] = not held[i]
 
 func has_rolled() -> bool:
-	return rolls_left < 3
+	return rolled
 
 static func score_for(cat: String, d: Array) -> int:
 	var counts := [0, 0, 0, 0, 0, 0, 0]

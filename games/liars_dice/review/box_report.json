@@ -1,0 +1,174 @@
+{
+ "hash": "0f13fa65c6009acf",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "Bid 3 × face 4 (Button)",
+    "Liar! (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "Bid 3 × face 4 (Button)",
+    "Liar! (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 2,
+   "names": [
+    "Bid 1 × face 1 (Button)",
+    "Liar! (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "over",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@56 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "Bid 3 × face 4 (Button)",
+    "Liar! (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "Bid 3 × face 4 (Button)",
+    "Liar! (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 2,
+   "names": [
+    "Bid 1 × face 1 (Button)",
+    "Liar! (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@56 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "Bid 3 × face 4 (Button)",
+    "Liar! (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "Bid 3 × face 4 (Button)",
+    "Liar! (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 2,
+   "names": [
+    "Bid 1 × face 1 (Button)",
+    "Liar! (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "over",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@56 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

@@ -9,6 +9,7 @@ const SCCEngine = preload("res://scripts/games/ship_captain_crew/ship_captain_cr
 const HELP = preload("res://scripts/games/ship_captain_crew/ship_captain_crew_help.gd")
 ## Landing menu style: S3 Rail List (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/ship_captain_crew/menu_styles.gd")
+const LandingRail = preload("res://scripts/games/ship_captain_crew/landing_rail.gd")  # the Rail List, two columns when it does not fit
 const HomeKit = preload("res://scripts/games/ship_captain_crew/home_kit.gd")
 ## Dec-2026 audit: dice from the shared dice kit, recorded sounds from the sound library.
 const DiceKit = preload("res://scripts/games/ship_captain_crew/dice_kit.gd")
@@ -50,6 +51,7 @@ var busy: bool = false
 var anim_ticks: int = 0
 var anim_faces: Array = []
 var vs_cpu: bool = true
+var helped := false   # a help was used in this game: a win does not count (STANDARDS §17.2c)
 var flash: Label
 var flash_tween: Tween
 
@@ -185,6 +187,8 @@ func _build_ui() -> void:
 	done_btn.add_theme_font_size_override("font_size", 30)
 	done_btn.pressed.connect(_on_done)
 	row.add_child(done_btn)
+	# Dec-2026 audit (§8.6): a wide (PC) window gets the board on the left and the rest on the right.
+	DiceKit.side_by_side(self, root, table, [round_label, sm, message_label, bm], 0.75)  # wide window
 
 	anim_timer = Timer.new()
 	anim_timer.wait_time = 0.07
@@ -199,6 +203,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
+	DiceKit.plain_dialog(end_dialog, HomeKit, [roll_btn, done_btn])
 	add_child(end_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -212,7 +217,7 @@ func _build_ui() -> void:
 		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S3 Rail List; colours complementary gold/blue.
 		"landing": "rail",
-		"landing_style": MenuStyles,
+		"landing_style": LandingRail,
 		"title_font": "res://games/ship_captain_crew/title.ttf",
 		"title_colors": [Color("ffcc4d"), Color("3a7bd5")],
 		"landing_colors": [Color("081428"), Color("12284a")],
@@ -227,7 +232,9 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "🎲 Extra roll", "how": "Gives you one more roll this turn, before your last one.", "action": _help_roll}],
+		"daily_helps": true,  # money model (tier perks 2026-12-24): 1 help / 12 h, subscriber 5 a day
+		"options": _add_dice_options,
+		"helps": [{"text": "🎲 Extra roll", "how": "Gives you one more roll this turn, before your last one. A win with a help doesn't count on the board.", "action": _help_roll}],
 		"board": "Wins",
 		"board_note": "Games won against the computer.",
 	})
@@ -248,6 +255,10 @@ func _set_skin(name: String) -> void:
 
 func _is_classic() -> bool:
 	return skin == "classic"
+
+## "You win!" but "Computer wins!": the sentence for the person playing the computer, or for a named player.
+func _by(who: int, you: String, other: String) -> String:
+	return you if vs_cpu and who == 0 else other
 
 func _name_of(i: int) -> String:
 	if vs_cpu:
@@ -337,7 +348,8 @@ func _die_rect(i: int, s: float) -> Rect2:
 
 func _draw_die(r: Rect2, v: int, role: String, held: bool, rolling: bool = false, seed_i: int = 0) -> void:
 	var accent := _role_color(role) if role != "" else (HomeKit.GOLD if held else HomeKit.CYAN)
-	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP, "neon": accent,
+	var wear := DiceKit.wear(HomeKit, DIE_BODY, DIE_PIP)  # a subscriber's dice colour
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": wear[0], "pip": wear[1], "neon": accent,
 		"mark": role != "" or held, "mark_color": accent, "blank": v <= 0,
 		"t": float(anim_ticks) / ROLL_TICKS if rolling else 0.0, "seed": seed_i})
 
@@ -394,7 +406,7 @@ func _draw_table() -> void:
 				if engine.has_crew() and v > 0:
 					label = tr("Kept") if engine.hold[i] else tr("Cargo")
 		if label != "":
-			table.draw_string(font, Vector2(r.position.x - 10, r.end.y + s * 0.24 + 24.0), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20, 20, Color(1, 1, 1, 0.8))
+			table.draw_string(font, Vector2(r.position.x - 10, r.end.y + s * 0.24 + 24.0), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20, DiceKit.fit_size(font, label, r.size.x + 14, 20), Color(1, 1, 1, 0.8))
 	if engine.has_crew():
 		table.draw_string(font, Vector2(0, first.end.y + s * 0.24 + LABEL_H + 38.0), tr("Cargo: %d") % engine.cargo(), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 40, Color.WHITE)
 
@@ -516,7 +528,7 @@ func _on_anim_tick() -> void:
 	if engine.has_crew() and not had_crew:
 		_sfx("powerup")
 		message_label.text = tr("The crew is aboard! Cargo: %d.") % engine.cargo()
-		if info and _human_turn():
+		if info and _human_turn() and not helped:
 			info.add("Crews found")
 	elif engine.has_crew():
 		message_label.text = tr("Cargo: %d.") % engine.cargo()
@@ -547,15 +559,15 @@ func _finish_turn() -> void:
 	var who := engine.turn
 	var cpu: bool = bool(engine.is_cpu[who])
 	var pts := engine.end_turn()
-	if info and not cpu:
+	if info and not cpu and not helped:
 		info.high("Best turn", pts)
 	if pts > 0:
 		_sfx("pickup")
 		_pop("+%d" % pts, _player_color(who) if not _is_classic() else Color("ffd76a"))
-		message_label.text = tr("%s banks %d.") % [_name_of(who), pts]
+		message_label.text = _by(who, tr("You bank %d.") % pts, tr("%s banks %d.") % [_name_of(who), pts])
 	else:
 		_sfx("buzzer")
-		message_label.text = tr("%s found no crew — 0 points.") % _name_of(who)
+		message_label.text = _by(who, tr("You found no crew — 0 points."), tr("%s found no crew — 0 points.") % _name_of(who))
 	_save_game()
 	if engine.over:
 		_game_over()
@@ -583,12 +595,15 @@ func _game_over() -> void:
 	playing = false
 	SaveUtil.delete(SAVE_PATH)
 	var w := engine.winner()
-	var msg := (tr("It's a tie!") if w < 0 else tr("%s wins!") % _name_of(w)) + "\n"
+	var msg := (tr("It's a tie!") if w < 0 else _by(w, tr("You win!"), tr("%s wins!") % _name_of(w))) + "\n"
 	for i in engine.players:
 		msg += "\n%s: %d" % [_name_of(i), engine.scores[i]]
 	if vs_cpu:
 		if info:
-			if w == 0:
+			if w == 0 and helped:  # no Wins, no streak: the board only counts wins without a help
+				info.celebrate(tr("You win!"))
+				msg += "\n\n" + tr("You used a help: this win doesn't count on the board.")
+			elif w == 0:
 				info.result("win")
 			elif w == 1:
 				info.result("loss")
@@ -605,6 +620,7 @@ func _game_over() -> void:
 func _setup(n: int, cpu: Array, lvl: int) -> void:
 	SaveUtil.delete(SAVE_PATH)
 	vs_cpu = cpu.has(true)
+	helped = false
 	engine.new_game(n, cpu, lvl)
 	_begin()
 
@@ -620,6 +636,7 @@ func _restart() -> void:
 func _begin() -> void:
 	playing = true
 	busy = false
+	DiceKit.show_helps(home, vs_cpu)
 	anim_timer.stop()
 	cpu_timer.stop()
 	end_dialog.visible = false
@@ -644,7 +661,9 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if engine == null or not playing or engine.over:
 		return
-	SaveUtil.write(SAVE_PATH, engine.to_dict())
+	var d: Dictionary = engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -656,6 +675,7 @@ func _load_saved_game() -> void:
 		_new_vs_cpu(1)
 		return
 	vs_cpu = engine.is_cpu.has(true)
+	helped = bool(d.get("helped", false))
 	_begin()
 	message_label.text = tr("%s: your turn.") % _name_of(engine.turn)
 	if engine.turn_done():
@@ -673,9 +693,40 @@ func _sfx(sound: String) -> void:
 
 ## 🎲 help: one more roll this turn (before the last roll banks it).
 func _help_roll() -> bool:
-	if busy or not playing or engine.over or not _human_turn() or engine.rolls_left <= 0 or engine.rolls_left >= 3:
+	if busy or not playing or engine.over or not vs_cpu or not _human_turn() or engine.rolls_left <= 0 or not engine.rolled():
 		return false
 	engine.rolls_left += 1
+	helped = true
 	_sfx("powerup")
 	_render()
 	return true
+
+## ⚙ Options: the dice colours for subscribers (dice kit).
+func _add_dice_options(box: VBoxContainer) -> void:
+	DiceKit.add_options(home, HomeKit, box, DIE_BODY, DIE_PIP)
+
+# ---------- review steps (tools/box_steps.json; never called by the game) ----------
+
+func review_options() -> void:
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	home._show_options()
+
+func review_play() -> void:
+	home.hide_home()
+	_new_vs_cpu(1)
+	engine.scores = [16, 21]
+	engine.roll_with([6, 5, 4, 3, 6])
+	_render()
+
+func review_multi() -> void:
+	home.hide_home()
+	_new_local(4)
+
+func review_over() -> void:
+	home.hide_home()
+	_new_vs_cpu(1)
+	helped = true
+	engine.scores = [41, 33]
+	engine.over = true
+	_game_over()
