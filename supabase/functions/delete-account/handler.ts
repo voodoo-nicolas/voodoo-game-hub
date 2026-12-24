@@ -46,7 +46,7 @@ export const USER_ROWS: [string, string][] = [
   ["store_entitlements", "user_id"],
   ["user_purchases", "user_id"],
   ["purchase_history", "user_id"],
-  // Founders list is by email, handled in deleteAccount().
+  // Founders list and the comp list (store_comp) are by email, handled in deleteAccount().
   // Consents, bug reports, public player card.
   ["user_consents", "user_id"],
   ["client_reports", "user_id"],
@@ -79,6 +79,7 @@ export async function deleteAccount(db: Db, uid: string, email: string | null): 
   await del(db, "sessions", "user_id", uid);
   await del(db, "profiles", "id", uid);
   if (email) await del(db, "founders", "email", email.toLowerCase());
+  if (email) await del(db, "store_comp", "email", email.toLowerCase());   // the owner's comp list is by email too
   // Last: the sign-in itself. "User not found" = already deleted (idempotent).
   const res = await db.auth.admin.deleteUser(uid);
   if (res.error && (res.error as any).status !== 404 && !/not.?found/i.test(res.error.message)) throw res.error;

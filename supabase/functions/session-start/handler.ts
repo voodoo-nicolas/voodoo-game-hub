@@ -6,7 +6,9 @@
 //        ranked: bool, duel?: "<6-char code>", lang?: "en"|"es", pred?: 0..1 (SELF only),
 //        skip?: ["MUS", "KIN", ...]  all-mixed only: sections left out (engine.ts cleanSkip); a client
 //              that sends the field at all (even empty) knows about skipped sections,
-//        gv?: generator version the game can draw (engine.ts GV; absent = 0) }
+//        gv?: generator version the game can draw (engine.ts GV; absent = 0),
+//        exam?: true  not ranked, but no answers shown either (item-answer sends no fb) }
+// A guest (anonymous sign-in) needs no profile-save: a bare profile is made here; never ranked.
 // -> IQ:    { session_id, deadline, ..., first_item }
 // -> Blitz: { session_id, deadline, ..., first_item, items }   (whole batch, no keys)
 //
@@ -33,9 +35,13 @@ const DEADLINE_GRACE_MS = 600_000;
 const ENDLESS_MS = 12 * 3600_000;
 /** How many of the player's latest IQ tests are remembered to avoid repeated questions. */
 const SEEN_TESTS = 10;
+/** The nick of a guest's bare profile (guests are on no board, so nobody sees it). */
+export const GUEST_NICK = "Guest";
 
-export default async function handler({ body, uid, db }: Call): Promise<unknown> {
-  const stored = (must(await db.from("profiles").select("*").eq("id", uid).limit(1)) as any[])[0];
+export default async function handler({ body, uid, db, guest }: Call): Promise<unknown> {
+  let stored = (must(await db.from("profiles").select("*").eq("id", uid).limit(1)) as any[])[0];
+  // a guest fills in no form: a bare profile with no age (so never ranked, never on a board)
+  if (!stored && guest) stored = must(await db.from("profiles").upsert({ id: uid, nick: GUEST_NICK, age_band: null, minor: true, country: "XX", province: null, lang: body.lang === "en" ? "en" : "es" }).select().single());
   if (!stored) throw new HttpError(412, "no_profile", "Create a profile first (profile-save).");
   // a junior whose 16th birthday month has passed becomes a 16-24 adult (row updated once)
   const profile = profileNow(stored);
@@ -46,7 +52,10 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   let mode: "iq" | "blitz" = body.mode === "blitz" ? "blitz" : body.mode === "iq" ? "iq" : (() => { throw new HttpError(400, "bad_mode"); })();
   let scope = String(body.scope ?? "");
   let dur = Number(body.dur);
-  let ranked = body.ranked === true;
+  let ranked = body.ranked === true && !guest;
+  // exam: a scored test off the boards that shows no answers on the way (the free test of a
+  // guest, or of a player too young to rank). Practice (not ranked, no exam) shows them.
+  const exam = body.exam === true && !ranked && kind === "normal" && body.mode === "iq";
   let seed = randomSeed();
   const state: Partial<IqState> & { duel?: string; skips?: boolean } = {};
   const todayStart = utcDay() + "T00:00:00Z";
@@ -106,7 +115,7 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   await closeStaleSessions(db, uid, 0);
   const deadline = new Date(now + (durS ? durS * 1000 + DEADLINE_GRACE_MS : ENDLESS_MS)).toISOString();
   const base = { user_id: uid, mode, kind, scope, dur_s: durS, ranked, seed, lang, started_at: new Date(now).toISOString(), deadline };
-  const meta = { mode, kind, scope, dur_s: durS, ranked, lang, ...(state.skip ? { skip: state.skip } : {}) };
+  const meta = { mode, kind, scope, dur_s: durS, ranked, lang, ...(state.skip ? { skip: state.skip } : {}), ...(exam ? { exam: true } : {}) };
 
   if (mode === "blitz") {
     const batch = blitzBatch(seed, scope, lang, blitzBatchSize(durS), state.skip);
@@ -125,6 +134,7 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
   if (seen.size) state.seen = [...seen];
 
   const iqState = newIqState(seed, state);
+  if (exam) (iqState as any).exam = true;
   const item = nextIqItem(scope, lang, [], iqState);
   const row = must(await db.from("sessions").insert({ ...base, state: iqState }).select("id").single()) as any;
   must(await db.from("responses").insert({

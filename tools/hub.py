@@ -287,9 +287,17 @@ STANDALONE = {
     "ink_ninja": {
         "preset": "SoloInkNinja", "package": "com.viral.inkninja", "title": "Ink Ninja",
         "product": "inkninja_unlock", "free_levels": 4,
-        "version_code": 1, "version_name": "1.0.0",
+        "version_code": 2, "version_name": "1.0.0",
         "permissions": ["internet", "vibrate"],
         "aab": "inkninja",
+    },
+    # free_levels 1 = ONE free scored test (the game counts it itself: voodoo_iq_tier.gd)
+    "voodoo_iq": {
+        "preset": "SoloIqTest", "package": "com.viral.iqtest", "title": "IQ Test",
+        "product": "iqtest_unlock", "free_levels": 1,
+        "version_code": 1, "version_name": "1.0.0",
+        "permissions": ["internet", "vibrate"],
+        "aab": "iqtest",
     },
 }
 SOLO_DIR = "solo"   # solo/<id>/launcher/*.png: launcher icons (read at export, never packed)
@@ -361,6 +369,10 @@ def lint_solo() -> list[str]:
                 errors.append(f"standalone {gid}: config.gd SOLO {key} differs from hub.py STANDALONE ({v[key]})")
         if f'"free_levels": {v["free_levels"]}' not in m.group(1):
             errors.append(f"standalone {gid}: config.gd SOLO free_levels differs from hub.py STANDALONE")
+        if f'"version": "{v["version_name"]}", "build": {v["version_code"]},' not in m.group(1):
+            errors.append(f"standalone {gid}: config.gd SOLO version / build differ from hub.py STANDALONE ({v['version_name']} / {v['version_code']})")
+        if not re.search(r'"review": "[0-9a-f]{64}"', m.group(1)):
+            errors.append(f"standalone {gid}: config.gd SOLO needs \"review\" (the reviewer code's SHA-256; python tools/solo_review.py {gid})")
         if f"run/main_scene.solo_{gid}=" not in proj:
             errors.append(f"standalone {gid}: project.godot needs run/main_scene.solo_{gid}")
         for icon in ("main_192.png", "adaptive_foreground_432.png", "adaptive_background_432.png"):
@@ -2887,19 +2899,25 @@ def cmd_solo(args) -> None:
             "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD": info["password"],
         }
         out = out_dir / f"{v['aab']}.aab"
-        code, log = run_godot("--export-release", v["preset"], str(out), timeout=1800, env=env)
+        # code, log = run_godot("--export-release", v["preset"], str(out), timeout=1800, env=env)
+        # 2026-12-23: 30 minutes ran out while another checkout was using Godot too.
+        code, log = run_godot("--export-release", v["preset"], str(out), timeout=3600, env=env)
     if code != 0 or not out.is_file():
         print(log)
         raise ToolError("standalone export failed")
     if args.debug:
         print(f"  built {out.relative_to(ROOT)} ({out.stat().st_size:,} bytes), debug test build")
         return
+    print("  " + add_native_symbols(out, info))   # as the hub's bundle: Play's "no debug symbols" warning
     versioned = out_dir / f"{v['aab']}-v{v['version_name']}-b{v['version_code']}.aab"
     shutil.copyfile(out, versioned)
     with zipfile.ZipFile(versioned) as z:
         names = z.namelist()
-    strays = sorted({n.split("/")[4] for n in names
-                     if re.match(r"base/assets/(scripts|scenes)/games/[^/]+/", n) and n.split("/")[4] != gid})
+    # strays = sorted({n.split("/")[4] for n in names
+    #                  if re.match(r"base/assets/(scripts|scenes)/games/[^/]+/", n) and n.split("/")[4] != gid})
+    # 2026-12-23: the files sit in the install-time asset pack, not in base/.
+    found = [re.match(r"(?:base|assetPackInstallTime)/assets/(?:scripts/games|scenes/games|games)/([^/]+)/", n) for n in names]
+    strays = sorted({m.group(1) for m in found if m and m.group(1) != gid})
     if strays:
         raise ToolError(f"other games' files are inside the bundle: {', '.join(strays)}")
     print(f"  built {versioned.relative_to(ROOT)} ({versioned.stat().st_size:,} bytes), "

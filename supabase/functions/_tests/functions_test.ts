@@ -671,3 +671,28 @@ Deno.test("Speed Round: no sound on the way = those answers don't count and cost
   const { result } = await call(blitzSubmit, db, ME, { session_id: st.session_id, reason: "time", answers, skip: ["MUS", "LOG"] });
   assertEquals([result.skip, result.skipped, result.correct, result.flagged], [["MUS"], 2, 12, false]);
 });
+
+Deno.test("guest (anonymous sign-in): no profile form, never ranked, the exam shows no answers but gives a full result", async () => {
+  const db = new FakeDb();
+  const GUEST = "33333333-3333-4333-8333-333333333333";
+  const g = (h: (c: Call) => Promise<unknown>, body: Record<string, any>) => h({ db: db as any, uid: GUEST, body, guest: true }) as Promise<any>;
+  const st = await g(sessionStart, { mode: "iq", scope: "ALL", dur: 5, ranked: true, exam: true, lang: "en" });
+  assert(st.session_id && st.first_item && st.ranked === false && st.exam === true);
+  assertEquals(db.tables.profiles.filter((p: any) => p.id === GUEST).map((p: any) => [p.nick, p.age_band, p.minor]), [["Guest", null, true]]);
+  let item = st.first_item;
+  for (let i = 0; i < 6; i++) {
+    pending(db, st.session_id, 4000);
+    const r = await g(itemAnswer, { session_id: st.session_id, seq: item.seq, value: 0, client_ms: 4000 });
+    assert(!("fb" in r), "an exam shows no answers");
+    item = r.next_item;
+  }
+  const fin = await g(sessionFinish, { session_id: st.session_id, reason: "quit" });
+  assert(fin.result && fin.result.exam === true && fin.result.ranked === false);
+  assertEquals((db.tables.section_scores ?? []).filter((r: any) => r.user_id === GUEST).length, 0);
+  // a signed-in player's practice test still gets its answers
+  await newPlayer(db);
+  const pr = await call(sessionStart, db, ME, { mode: "iq", scope: "ALL", dur: 5, ranked: false });
+  pending(db, pr.session_id, 4000);
+  const a = await call(itemAnswer, db, ME, { session_id: pr.session_id, seq: 0, value: 0, client_ms: 4000 });
+  assert("fb" in a && !("exam" in pr));
+});

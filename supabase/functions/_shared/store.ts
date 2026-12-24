@@ -104,6 +104,16 @@ export async function statusFor(db: Db, uid: string, nowMs = Date.now()): Promis
       expires: e.expires_at == null ? null : secs(e.expires_at),
     });
   }
+  // comp list (migration 20261223000000_store_comp.sql): a listed email counts as a hub subscriber
+  try {
+    const email = String((await (db as any).auth?.admin?.getUserById(uid))?.data?.user?.email ?? "").toLowerCase();
+    if (email) {
+      const hit = await db.from("store_comp").select("email").eq("email", email).limit(1);
+      if (!hit.error && (hit.data as any[] ?? []).length) {
+        entitlements.push({ product_id: "comp", kind: "hub", game: null, state: "active", expires: null });
+      }
+    }
+  } catch (_e) { /* no admin API here (tests), or the table is not there yet: no comp */ }
   return { now: Math.floor(nowMs / 1000), trials, entitlements };
 }
 

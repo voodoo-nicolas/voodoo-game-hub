@@ -18415,5 +18415,22 @@
  "HelpOut": null,
  "No helps left...": null,
  "When your last life is lost, fly on with one more life. Once a run. Your records keep the score from before the Continue.": "Cuando pierdes tu última vida, sigues volando con una vida más. Una vez por partida. Tus récords guardan la puntuación de antes de continuar.",
- "Solo: after a crash, go on from the same spot with a snake half as long. Once a round. Your best score stays as it was before the Continue.": "En solitario: tras un choque, sigues desde el mismo sitio con la serpiente a la mitad. Una vez por partida. Tu récord se queda como estaba antes de continuar."
+ "Solo: after a crash, go on from the same spot with a snake half as long. Once a round. Your best score stays as it was before the Continue.": "En solitario: tras un choque, sigues desde el mismo sitio con la serpiente a la mitad. Una vez por partida. Tu récord se queda como estaba antes de continuar.",
+ "Playing as a guest: one free test, no account needed. Sign in to keep your scores and join the leaderboard.": "Juegas como invitado: un test gratis, sin cuenta. Inicia sesión para guardar tus puntajes y entrar en la tabla.",
+ "Sign in first: ⚙ Options → Account. Your scores are saved to your account.": "Primero inicia sesión: ⚙ Opciones → Cuenta. Tus puntajes se guardan en tu cuenta.",
+ "Scored test": "Test con puntaje",
+ "The Speed Round is in the full version": "El modo Relámpago está en la versión completa",
+ "One-section tests are in the full version": "Los tests de una sola sección están en la versión completa",
+ "You have taken your free test": "Ya hiciste tu test gratis",
+ "Practice stays free: as many tests as you like, with the answers and the reasons.": "La práctica sigue gratis: todos los tests que quieras, con las respuestas y el porqué.",
+ "The full version:\n• scored tests as often as you like\n• your place on the leaderboard and a verified score\n• a test for each of the nine sections\n• the Speed Round": "La versión completa:\n• tests con puntaje todas las veces que quieras\n• tu lugar en la tabla y un puntaje verificado\n• un test para cada una de las nueve secciones\n• el modo Relámpago",
+ "Subscribers of %s get the full version too: sign in with that account.": "Los suscriptores de %s también tienen la versión completa: inicia sesión con esa cuenta.",
+ "the hub": "el hub",
+ "Share my result": "Compartir mi resultado",
+ "Couldn't share the picture on this phone.": "No se pudo compartir la imagen en este teléfono.",
+ "This test will be scored with the answers you gave.": "Este test se puntúa con las respuestas que diste.",
+ "My result": "Mi resultado",
+ "My result in %s: %s": "Mi resultado en %s: %s",
+ "Scored: no answers on the way, your whole result at the end. Sign in to count for the leaderboard.": "Con puntaje: sin respuestas en el camino y tu resultado completo al final. Inicia sesión para contar en la tabla de posiciones.",
+ "used": "usado"
 }
