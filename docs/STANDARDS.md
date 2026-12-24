@@ -602,3 +602,10 @@ How to look, not what to build. The audit skill already applies them; they are h
   (`build_account`: sign in, sign out, delete account, privacy policy). `[review]`
 - **21.7** Never change the owner's landing art, thumbnail or teaser art for a store page (§9.1): store pictures
   are made from that art and from real play. `[review]`
+- **21.8** Reviewer unlock (owner 2026-12-23; Google cannot buy): every standalone has the hidden code field in
+  its Options account section (7 taps on the version line, `Solo._version_line`); the right code opens the full
+  game on that phone like the purchase (`Solo.comp`), Play Billing untouched. The repo is public: `Config.SOLO`
+  holds only the SHA-256 of `<package>:<code>` (`python tools/solo_review.py <id>` makes a new one); the code goes
+  to the owner for Play Console "App access", never into the repo, a doc or the board. Test:
+  `tools/test_solo_review.gd`. A game where 21.4 cannot hold (IQ Test: the server scores, so an account is
+  needed) says so on its first screen and in its listing. [check: `lint_solo` wants `"review"`]

@@ -61,10 +61,28 @@ and has no ads) · polish gap 4 · policy risk 4 (no health claims; store text s
    everyone in and the game locks inside (pack publish: ask the owner).
 
 ## Reviewer way in (Google will not buy the unlock)
-One comp account: an email + password account made for Google's reviewer, its address added to the comp list
-(`insert into public.store_comp (email) values (lower('<address>'));`). The reviewer opens Options -> Account ->
-Sign in, and the full version is open. The owner types the address and password into Play Console
-("App access"); neither goes on the board or in the repo. Needs steps 2-3 above first.
+Two ways, both built:
+1. **Hidden code (STANDARDS §21.8, shared `solo.gd`; works with no server step):** Options -> Account -> tap the
+   version line 7 times -> type the code -> the full version opens on that phone. Only the code's hash is in the
+   app (`Config.SOLO` "review"); the code itself is in the owner's private file
+   `C:\Users\nick_\Android\Keystore\solo-review-codes.txt`. The owner puts these steps and the code into Play
+   Console "App access". Never in the repo, a doc or the board. Test: `tools/test_solo_review.gd`.
+2. **Comp account:** an email + password account whose address is on the comp list
+   (`insert into public.store_comp (email) values (lower('<address>'));`), signed in at Options -> Account.
+   Needs "Before it works" steps 2-3 first.
+
+## Sign-in on the phone
+Email + password works inside the app. Google / Facebook sign-in ends on the web page whose "Return to the app"
+link opens the HUB app (`com.viral.gamehub`), not this one: the player switches back by hand (the code is on the
+clipboard). Fixing it needs a second return link on `docs/auth-callback.html` and that page's address in the
+Supabase redirect list: not done. This matters for the comp list: the 33 comp addresses are Google accounts.
+
+## History
+An earlier build the same day (branch `claude/ink-ninja-standalone-play-89a19e`, commit e7079cd0) had other free
+rules (account needed; one ranked 15-minute test per account, a daily 2-minute Speed Round). The owner's later
+brief (money model of 2026-12-23 19:10: one free test, no account, whole result) replaces it; this branch has that
+branch merged in and keeps its shared parts (reviewer code, debug symbols in the bundle, store pictures of
+questions).
 
 ## Data safety form (answers)
 - **Ads: none.** No advertising SDK, no analytics SDK, no crash-report SDK. No advertising ID.
@@ -95,7 +113,7 @@ Sign in, and the full version is open. The owner types the address and password 
 - `icon_512.png` and the launcher icons (`solo/voodoo_iq/launcher/`): a square cut of the brain from the owner's
   Landing picture, made by `tools/iq_icons.py` (the picture itself is untouched). **Owner OK needed.**
 - `feature_1024x500.png`: the owner's hub teaser picture scaled to the width (a thin strip off top and bottom).
-- `screenshots/`: real screens from the standalone build's code.
+- `screenshots/`: real screens from the standalone build's code (question pictures from the earlier build, unchanged screens).
 - `listing_en.md`, `listing_es.md`: drafts; **the owner approves the text.**
 
 ## Play Console steps (chat, on the owner's word)
