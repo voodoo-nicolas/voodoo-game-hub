@@ -799,3 +799,13 @@ func next() -> void:
 			bolts = []
 			invuln = 2.0
 			state = "play"
+
+## Continue after the last ship (the kit's one help, STANDARDS §17; owner 2026-12-23): one new ship, full
+## shield, the usual safe seconds, right where the run ended.
+func revive() -> bool:
+	if state != "over":
+		return false
+	ships = 1
+	state = "dead"
+	next()
+	return state == "play"
