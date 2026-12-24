@@ -676,7 +676,7 @@ func _show_options() -> void:
 		rrow.add_child(_choice(str(opt[1]), _set_ranked.bind(opt[0]), bool(setup.ranked) == opt[0], opt[2], Vector2(0, 66), 27))
 	rp.add_child(rrow)
 	# not the prototype's ranked_iq_note: ranked IQ has no daily limit any more (user, 2026-10-03)
-	var note: String = tr("Scored: no answers on the way, your whole result at the end. Sign in to count for the leaderboard.") if (setup.ranked and not api.is_signed_in()) else (tr("Counts for the leaderboard. Your last 3 ranked tests in each section count, so one lucky run can't carry you.") if iq_mode else T.t("ranked_blitz_note")) if setup.ranked else T.t("practice_note"))
+	var note: String = tr("Scored: no answers on the way, your whole result at the end. Sign in to count for the leaderboard.") if (setup.ranked and not api.is_signed_in()) else ((tr("Counts for the leaderboard. Your last 3 ranked tests in each section count, so one lucky run can't carry you.") if iq_mode else T.t("ranked_blitz_note")) if setup.ranked else T.t("practice_note"))
 	rp.add_child(_label(note, 19, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
 	box.add_child(_panel_of(rp))
 	# what the player can do right now: set by the device check, and theirs to change
