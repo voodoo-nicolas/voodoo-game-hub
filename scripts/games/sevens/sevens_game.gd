@@ -183,7 +183,6 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
 		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
-		"options": _add_card_backs,
 		"helps": [{"text": "💡 Hint", "how": "Plays your best card for you. A game won with a hint is not counted in Wins.", "action": _help_play}],
 		"board": "Wins",
 		"board_note": "Games won against the computers.",
@@ -453,10 +452,6 @@ func _help_play() -> bool:
 func _bare_dialog(d: Control) -> void:
 	for b in d.find_children("*", "Button", true, false).slice(1):
 		HomeKit.bare_button(b, HomeKit.BUTTON)
-
-## ⚙ Options: the card backs (subscriber looks).
-func _add_card_backs(body: VBoxContainer) -> void:
-	CardBacks.add_options(home, body, table.queue_redraw)
 
 ## Reviews for hub.py boxes (tools/box_steps.json).
 func review_win() -> void:
