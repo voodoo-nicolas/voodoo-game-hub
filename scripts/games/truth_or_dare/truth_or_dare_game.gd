@@ -9,7 +9,8 @@ const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 ## Landing menu style: S13 Ransom Note (docs/MENU_STYLES.md); was S8 Diagonal Split until the Dec-2026 audit.
-const MenuStyles = preload("res://scripts/games/truth_or_dare/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was the "ransom" style above, menu_styles.gd).
+const Carousel = preload("res://scripts/games/truth_or_dare/truth_or_dare_carousel.gd")
 const HomeKit = preload("res://scripts/games/truth_or_dare/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -174,8 +175,15 @@ func _build_ui() -> void:
 		# Dec-2026 audit: was S8 Diagonal Split (now Charades' wide Landing, the game before it in Party;
 		# on a phone Split also hid the two cards and left the screen empty).
 		# "landing": "split",
-		"landing": "ransom",
-		"landing_style": MenuStyles,
+		# Since 2026-12-24 the carousel standard with the owner's picture (was "landing": "ransom", MenuStyles).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"landing_art": true,
+		"art": "res://games/truth_or_dare/landing_bg.jpg",
 		"title_font": "res://games/truth_or_dare/title.ttf",
 		"title_colors": [Color("ff3d8b"), Color("3dff9e")],
 		"landing_colors": [Color("1a0a16"), Color("2c1226")],

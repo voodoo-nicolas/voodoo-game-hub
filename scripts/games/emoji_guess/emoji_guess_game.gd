@@ -4,7 +4,8 @@ extends Control
 ## (spaces and accents don't matter). Alone, or 2-4 players taking turns.
 
 ## Landing menu style: S11 Sticker Board (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/emoji_guess/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was the "marquee" style above, menu_styles.gd).
+const Carousel = preload("res://scripts/games/emoji_guess/emoji_guess_carousel.gd")
 const EGEngine = preload("res://scripts/games/emoji_guess/emoji_guess_engine.gd")
 const HELP = preload("res://scripts/games/emoji_guess/emoji_guess_help.gd")
 const HomeKit = preload("res://scripts/games/emoji_guess/home_kit.gd")
@@ -41,6 +42,7 @@ var typed: String = ""
 var tier_pick: int = 0
 var playing: bool = false
 
+const HELP_HINT := {"text": "💡 Hint", "how": "Types the next letter of the answer."}   # solo rounds only
 var hint_btn: Button  # 💡 Hint (the kit keeps its count)
 var wide: bool = false  # Dec-2026 audit: PC window = emoji card left, answer + keyboard right
 
@@ -213,7 +215,8 @@ func _build_ui() -> void:
 	var back_key := _button(tr("⌫"), _on_back, 86 * k)
 	HomeKit.bare_button(back_key, HomeKit.BUTTON)  # STANDARDS §19f: only Enter keeps a box
 	actions.add_child(back_key)
-	actions.add_child(_button(tr("✔ Enter"), _on_enter, 150 * k))
+	var enter_key := _button(tr("✔ Enter"), _on_enter, 150 * k)
+	actions.add_child(enter_key)
 	hint_btn = _button(tr("💡 Hint"), _on_hint, 130 * k)
 	HomeKit.bare_button(hint_btn, HomeKit.BUTTON)  # §19f
 	actions.add_child(hint_btn)
@@ -233,6 +236,12 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	end_dialog.visibility_changed.connect(func():   # §19f: nothing framed behind the result
+		card.modulate.a = 0.0 if end_dialog.visible else 1.0
+		enter_key.modulate.a = card.modulate.a)
+	for b in end_dialog.find_children("*", "Button", true, false):   # §19f: Play Again keeps the box; an achievement pop-up can show above
+		if str((b as Button).text).begins_with("🏠"):
+			HomeKit.bare_button(b, HomeKit.BUTTON)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -244,8 +253,15 @@ func _build_ui() -> void:
 		# Menu style (docs/MENU_STYLES.md): S11 Sticker Board, own title font + colours.
 		# Dec-2026 audit: S8 Marquee (was S11 Sticker Board, the same as Fastest Finger, the game before it in Party).
 		# "landing": "stickers",
-		"landing": "marquee",
-		"landing_style": MenuStyles,
+		# Since 2026-12-24 the carousel standard with the owner's picture (was "landing": "marquee", MenuStyles).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"landing_art": true,
+		"art": "res://games/emoji_guess/landing_bg.jpg",
 		"title_font": "res://games/emoji_guess/title.ttf",
 		"title_colors": [Color("ffcf3c"), Color("ff6fb5"), Color("5ce1ff"), Color("9b7bff")],
 		"landing_colors": [Color("2a0e3a"), Color("5a1d6e")],
@@ -261,8 +277,9 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Types the next letter of the answer.", "action": _hint_now}],
-		"board_note": "Your best score in one solo round.",
+		"daily_helps": true,   # money model (owner 2026-12-23): 1 free help every 12 h, subscribers 5 a day
+		"helps": [HELP_HINT.merged({"action": _hint_now})],
+		"board_note": "Your best score in one solo round. Puzzles solved with a hint don't count.",
 	})
 	add_child(home)
 	home.track_help_button(hint_btn, "💡 Hint")
@@ -442,7 +459,7 @@ func _on_hint() -> void:
 
 ## 💡 help (STANDARDS §17): types the next letter of the answer.
 func _hint_now() -> bool:
-	if not playing or engine.is_over():
+	if not playing or engine.is_over() or engine.players > 1:   # no help against a friend: a subscriber has more a day
 		return false
 	typed = engine.hint()
 	_sfx("powerup")
@@ -482,8 +499,12 @@ func _round_over() -> void:
 	if engine.players == 1:
 		msg = tr("Score: %d") % engine.scores[0]
 		if info:
-			info.best("Best score", engine.scores[0])
-			info.best("Best score (%s)" % LEVEL_NAMES[engine.tier], engine.scores[0])
+			# Tier perks (2026-12-24): only points earned without a hint count for the record and its
+			# leaderboard, for everyone alike (a subscriber has more hints a day).
+			info.best("Best score", engine.clean)
+			info.best("Best score (%s)" % LEVEL_NAMES[engine.tier], engine.clean)
+		if engine.clean < engine.scores[0]:
+			msg += "\n" + tr("Without hints: %d (this counts for your record)") % engine.clean
 	else:
 		var w := engine.winner()
 		msg = tr("It's a tie!") if w < 0 else tr("Player %d wins!") % (w + 1)
@@ -517,6 +538,9 @@ func _restart() -> void:
 func _begin_play() -> void:
 	playing = true
 	typed = engine.prefix()
+	# Tier perks: no help when people play each other on one phone (button and pause menu).
+	hint_btn.visible = engine.players == 1
+	home.cfg["helps"] = [HELP_HINT.merged({"action": _hint_now})] if engine.players == 1 else []
 	end_dialog.visible = false
 	_clear_feedback()
 	_render()

@@ -94,9 +94,16 @@ func earn(n: int) -> void:
 func owns(kind: String, id: String) -> bool:
 	return data.owned.has(kind + ":" + id)
 
+## A subscriber may use every board and piece set (looks only, tier perks 2026-12-24). They are not
+## written into "owned": when the subscription ends, what was bought with points stays, the rest goes back.
+var all_looks: Callable = Callable()
+
+func can_use(kind: String, id: String) -> bool:
+	return owns(kind, id) or (all_looks.is_valid() and bool(all_looks.call()))
+
 ## Spends the points and equips it. false if it costs more than the player has.
 func buy(kind: String, id: String) -> bool:
-	if owns(kind, id):
+	if can_use(kind, id):   # was: owns()
 		equip(kind, id)
 		return true
 	var item: Dictionary = STYLES.board(id) if kind == "board" else STYLES.pieces(id)
@@ -113,10 +120,12 @@ func equip(kind: String, id: String) -> void:
 	save()
 
 func board_id() -> String:
-	return str(data.get("board", "wood"))
+	var id := str(data.get("board", "wood"))
+	return id if can_use("board", id) else "wood"
 
 func pieces_id() -> String:
-	return str(data.get("pieces", "staunton"))
+	var id := str(data.get("pieces", "staunton"))
+	return id if can_use("pieces", id) else "staunton"
 
 # ---------- lessons ----------
 

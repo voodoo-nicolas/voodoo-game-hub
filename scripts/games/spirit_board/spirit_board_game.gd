@@ -6,7 +6,8 @@ extends Control
 ## on a letter writes it down. Nothing to save: each séance is fresh.
 
 ## Landing menu style: S1 Corner Ghost (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/spirit_board/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was the "monument" style above, menu_styles.gd).
+const Carousel = preload("res://scripts/games/spirit_board/spirit_board_carousel.gd")
 const SBEngine = preload("res://scripts/games/spirit_board/spirit_board_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -46,6 +47,7 @@ var flashes := {}                     # key -> seconds of glow left
 var time := 0.0
 var tilt := 0.0
 var _prev_pos := SBEngine.REST
+var _rest_t := 0.0   # since the last redraw of a board at rest
 # Séance: the fingers on the planchette.
 var target := SBEngine.REST
 var touches := {}                     # touch index (-1 = mouse) -> true
@@ -62,10 +64,18 @@ func _ready() -> void:
 		_tones.append(_make_eerie(f, 0.7))
 	_farewell = _make_farewell()
 	_build_ui()
+	_calm_music()
 	_start("ask")
 
 func _lang() -> String:
 	return "es" if TranslationServer.get_locale().begins_with("es") else "en"
+
+## Calm background music from the hub's Music library (2026-12-24: without a call the Party category's lively
+## tracks played here). Apps before v0.33 play none.
+func _calm_music() -> void:
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 0, 2.0)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -212,8 +222,15 @@ func _build_ui() -> void:
 		# Menu style (docs/MENU_STYLES.md): S4 Monument, own title font + colours.
 		# Dec-2026 audit: was S1 Corner Ghost, the same as Fortune Ball (the game before it in Party).
 		# "landing": "ghost",
-		"landing": "monument",
-		"landing_style": MenuStyles,
+		# Since 2026-12-24 the carousel standard with the owner's picture (was "landing": "monument", MenuStyles).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"landing_art": true,
+		"art": "res://games/spirit_board/landing_bg.jpg",
 		"title_font": "res://games/spirit_board/title.ttf",
 		"title_colors": [Color("b892ff"), Color("7dffb0"), Color("e8d9ff")],
 		"landing_colors": [Color("05030c"), Color("23103a")],
@@ -448,7 +465,12 @@ func _process(delta: float) -> void:
 	var vx := (engine.pos.x - _prev_pos.x) / maxf(delta, 0.001)
 	tilt = lerpf(tilt, clampf(vx * 0.35, -0.3, 0.3), 1.0 - exp(-6.0 * delta))
 	_prev_pos = engine.pos
-	board.queue_redraw()
+	# At rest only the candles flicker: 20 redraws a second are enough (2026-12-24; it was every frame).
+	var resting: bool = flashes.is_empty() and absf(vx) < 0.001 and not engine.moving and touches.is_empty()
+	_rest_t = _rest_t + delta if resting else 1.0
+	if _rest_t >= 0.05:
+		_rest_t = 0.0
+		board.queue_redraw()
 
 # ---------- drawing ----------
 

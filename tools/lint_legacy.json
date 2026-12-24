@@ -6,10 +6,8 @@
   "block_escape",
   "color_sort",
   "rummy",
-  "sudoku",
   "water_flow",
-  "wilson",
-  "wordle"
+  "wilson"
  ],
  "blank_title": [
   "ball_run",

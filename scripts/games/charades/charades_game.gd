@@ -7,7 +7,8 @@ extends Control
 
 const CHEngine = preload("res://scripts/games/charades/charades_engine.gd")
 ## Landing menu style: S7 Diegetic Cinema (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/charades/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was S7 Split over the picture, menu_styles.gd).
+const Carousel = preload("res://scripts/games/charades/charades_carousel.gd")
 const HomeKit = preload("res://scripts/games/charades/home_kit.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -19,7 +20,6 @@ const SoundLib = preload("res://scripts/games/charades/sound_lib.gd")
 ## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
 const LIB_SOUNDS := {"tick": "ui/click", "letter_right": "reward/coin_plingy", "buzzer": "ui/error_buzzer"}
 
-const WIDE_ART := "res://media/hub/game_art/charades/hero.webp"  # APK-side: check it exists
 const CAT_ICONS := {"Animals": "🐘", "Actions": "🏃", "Jobs": "👩‍🚒", "Food": "🍕", "Sports": "⚽", "Things": "☂️"}
 const COLOR_PLAY := Color(0.12, 0.3, 0.6)
 const COLOR_RIGHT := Color(0.15, 0.6, 0.25)
@@ -29,6 +29,9 @@ const COLOR_PASS := Color(0.8, 0.45, 0.1)
 ## next word can be marked.
 const TILT_ON := 0.6
 const TILT_REARM := 0.35
+## Exists while the player has swapped the tilt: it belongs to this phone's sensor, so it is remembered here
+## and not in the cloud (Dec-2026 audit: the choice was forgotten at every launch).
+const TILT_PATH := "user://charades_tilt_swapped.txt"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
@@ -59,12 +62,15 @@ var timer_label: Label
 var hint_label: Label
 var results_box: Control
 var results_title: Label
+var cat_grid: GridContainer
+var result_btns: Array[Button] = []
 var results_grid: GridContainer
 
 func _ready() -> void:
 	preload("res://scripts/games/charades/charades_i18n.gd").install(self)
 	Orientation.lock_landscape()
 	engine = CHEngine.new()
+	tilt_flipped = FileAccess.file_exists(TILT_PATH)
 	_build_ui()
 	_show_menu()
 
@@ -114,6 +120,8 @@ func _build_ui() -> void:
 	_build_menu(root)
 	_build_play(root)
 	_build_results(root)
+	resized.connect(_fit_width)
+	_fit_width.call_deferred()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/charades/charades_help.gd"))
@@ -131,6 +139,17 @@ func _label(size: int, color: Color = Color(1, 1, 1)) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
+## The game is played sideways; an upright PC window gets two columns and narrower buttons, so nothing runs off
+## the side (2026-12-24).
+func _fit_width() -> void:
+	var tall := size.x < size.y
+	cat_grid.columns = 2 if tall else 3
+	for b in cat_grid.get_children():
+		(b as Control).custom_minimum_size.x = minf(420.0, (size.x - 100.0) / cat_grid.columns)
+	results_grid.columns = 2 if tall else 3
+	for b in result_btns:
+		b.custom_minimum_size.x = minf(380.0, (size.x - 110.0) / 2.0)
+
 func _build_menu(root: VBoxContainer) -> void:
 	menu_box = CenterContainer.new()
 	menu_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -142,6 +161,7 @@ func _build_menu(root: VBoxContainer) -> void:
 	pick.text = tr("Pick a category")
 	box.add_child(pick)
 	var grid := GridContainer.new()
+	cat_grid = grid
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 20)
 	grid.add_theme_constant_override("v_separation", 20)
@@ -184,7 +204,7 @@ func _build_play(root: VBoxContainer) -> void:
 	hint_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	hint_label.add_theme_constant_override("outline_size", 6)
 	hint_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hint_label.offset_top = -70
+	hint_label.offset_top = -110   # two lines in Spanish at the largest text (was -70)
 	hint_label.offset_bottom = -20
 	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	play_box.add_child(hint_label)
@@ -221,6 +241,7 @@ func _build_results(root: VBoxContainer) -> void:
 	again.add_theme_font_size_override("font_size", 34)
 	again.pressed.connect(func(): _start(engine.category))
 	row.add_child(again)
+	result_btns.append(again)
 	var cats := Button.new()
 	cats.text = tr("Categories")
 	cats.custom_minimum_size = Vector2(380, 96)
@@ -228,6 +249,7 @@ func _build_results(root: VBoxContainer) -> void:
 	HomeKit.bare_button(cats, HomeKit.BUTTON)  # §19f: Play Again keeps the box
 	cats.pressed.connect(_show_menu)
 	row.add_child(cats)
+	result_btns.append(cats)
 
 # ---------- flow ----------
 
@@ -243,6 +265,13 @@ func _show_menu() -> void:
 
 func _toggle_tilt() -> void:
 	tilt_flipped = not tilt_flipped
+	if tilt_flipped:
+		var f := FileAccess.open(TILT_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string("1")
+			f.close()
+	elif FileAccess.file_exists(TILT_PATH):
+		DirAccess.remove_absolute(TILT_PATH)
 	_show_menu()
 
 func _start(cat: String) -> void:
@@ -359,18 +388,19 @@ func _end_round() -> void:
 # ---------- Home screen (home_kit.gd) ----------
 
 func _build_home() -> void:
-	# Dec-2026 audit: the game is played sideways, and on a wide screen the owner picture is cropped to
-	# its middle (the painted CHARADES title is cut off, the text sat on the actor's face). A wide
-	# screen now gets a menu style over the same picture with a real title; a tall window keeps the
-	# owner's picture Landing as it was.
-	var vp := get_viewport_rect().size
-	var wide: bool = vp.x > vp.y * 1.15
+	# The game is played sideways: the carousel Landing shows the owner's wide picture there and the tall one in an
+	# upright window, both whole (2026-12-24; was S7 Split when wide, the kit's list when tall).
 	var cfg := {
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema; colours complementary purple/yellow.
 		# "landing": "cinema",
-		# "landing_style": MenuStyles,
 		"art": "res://games/charades/landing_owner.jpg",  # owner picture 2026-12-02 (painted title)
 		"title": " ",
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"landing_art": true,
 		"compact": true,
 		"title_font": "res://games/charades/title.ttf",
 		"title_colors": [Color("b066ff"), Color("ffe14d")],
@@ -386,21 +416,10 @@ func _build_home() -> void:
 		# "multi": true taken off the one mode (Dec-2026 audit): a styled Landing then named the button "Multiplayer".
 		"modes": [{"text": "🎭  Play", "sub": "Pick a category", "color": HomeKit.PINK, "action": _show_menu}],
 		"restart": _show_menu,
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
 		"board": "Most words in a round",
 		"board_note": "The most words guessed in one 60-second round.",
 	}
-	if wide:
-		# S7 Split over the picture (PLAY at the right, under the painted title). The hub's own wide cut of the owner picture (painted title and
-		# the actor's face) is used when this app has it; older apps get the tall picture and a text title.
-		if ResourceLoader.exists(WIDE_ART):
-			cfg["art"] = WIDE_ART
-			cfg["subtitle"] = " "  # the painted title fills the top; the line would sit on it
-		else:
-			cfg["title"] = "Charades"
-		cfg["landing"] = "split"
-		cfg["landing_style"] = MenuStyles
-		cfg["landing_art"] = true
-		cfg["landing_art_alpha"] = 0.9
 	# STANDARDS §19f: pause menu as bare words, no boxes
 	cfg["pause"] = "carousel"
 	cfg["pause_plain"] = true

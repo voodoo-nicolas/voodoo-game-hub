@@ -267,7 +267,11 @@ func _t_beached2() -> void:
 
 func _t_creation() -> void:
 	game.engine.paywall_on = game.Gate.live() or game.HomeKit.demo("creation")
-	ok(game.engine.tier_open(1) and not game.engine.tier_open(2), "tier 1 free, tier 2 locked")
+	ok(game.engine.can_collect(), "a new player can collect")
+	for id in game.engine.item_order:
+		if game.engine.found_count() < 50:
+			game.engine._add_found(id)
+	ok(game.engine.found_count() == 50 and not game.engine.can_collect(), "the demo ends at 50 items")
 	for n in root.find_children("*", "CanvasLayer", true, false):   # the first-launch film
 		if n.layer == 99:
 			n.queue_free()
@@ -275,4 +279,4 @@ func _t_creation() -> void:
 	_member(true)
 	game._on_hub_unlocked()
 	await _wait(5)
-	ok(game.engine.tier_open(5), "a subscriber has every tier")
+	ok(game.engine.can_collect(), "a subscriber collects on")

@@ -98,7 +98,9 @@ func _run() -> void:
 			g._on_square_pressed(h[0].x, h[0].y)
 			g._on_square_pressed(h[1].x, h[1].y)
 			if g.promotion_dialog.visible:
-				g._on_promotion_chosen(Engine2.QUEEN)
+				# some boards want a knight, not a queen (it failed on 2026-12-24)
+				var sol: Dictionary = Engine2.parse_uci(str(g.lesson.boards[g.board_i].solution[0]))
+				g._on_promotion_chosen(sol.promo if sol.promo > 0 else Engine2.QUEEN)
 			await frames(2)
 		check(g.board_solved, "daily board %d solved with hints" % (i + 1))
 		g._on_next_board()

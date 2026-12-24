@@ -13,7 +13,8 @@ const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 ## Home screen + pause menu + neon look, copied into this game's folder by
 ## `hub.py sync` (CLAUDE.md "Home screen kit").
 ## Landing menu style: S1 Corner Ghost (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/fortune_ball/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was the "ghost" style above, menu_styles.gd).
+const Carousel = preload("res://scripts/games/fortune_ball/fortune_ball_carousel.gd")
 const HomeKit = preload("res://scripts/games/fortune_ball/home_kit.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
@@ -54,6 +55,7 @@ var _last_us := 0
 var _slosh: AudioStreamWAV
 var _chime: AudioStreamWAV
 var _was_moving := true   # the ball is only redrawn while something moves (see _process)
+var _rest_t := 0.0   # since the last redraw of an answer at rest
 
 func _ready() -> void:
 	preload("res://scripts/games/fortune_ball/fortune_ball_i18n.gd").install(self)
@@ -63,7 +65,15 @@ func _ready() -> void:
 	_slosh = _make_slosh()
 	_chime = _make_chime()
 	_build_ui()
+	_calm_music()
 	_start("classic")
+
+## Calm background music from the hub's Music library (2026-12-24: without a call the Party category's lively
+## tracks played here). Apps before v0.33 play none.
+func _calm_music() -> void:
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 0, 2.0)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -166,8 +176,15 @@ func _build_ui() -> void:
 	home = HomeKit.new({
 		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S1 Corner Ghost; colours analogous violet/blue/indigo.
-		"landing": "ghost",
-		"landing_style": MenuStyles,
+		# Since 2026-12-24 the carousel standard with the owner's picture (was "landing": "ghost", MenuStyles).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"landing_art": true,
+		"art": "res://games/fortune_ball/landing_bg.jpg",
 		"title_font": "res://games/fortune_ball/title.ttf",
 		"title_colors": [Color("c07cff"), Color("8a5cff"), Color("5c7cff")],
 		"landing_colors": [Color("08061c"), Color("16103a")],
@@ -273,7 +290,11 @@ func _process(delta: float) -> void:
 	# Dec-2026 audit: the ball is some 30 circles and arcs (each its own draw call in Godot 4.7);
 	# it was redrawn every frame even at rest. Now only while something moves, plus one last frame.
 	var still: bool = engine.state == FBEngine.IDLE and not _dragging and vel.length() < 2.0 and offset.length() < 0.5 and (face_t <= 0.0 or face_t >= 1.0)
-	if not still or _was_moving:
+	# An answer at rest only bobs a little: 20 redraws a second are enough (2026-12-24).
+	var resting: bool = engine.state == FBEngine.SHOWN and reveal_t >= 1.0 and not _dragging and vel.length() < 2.0 and offset.length() < 0.5
+	_rest_t = _rest_t + delta if resting else 1.0
+	if (not still and _rest_t >= 0.05) or (still and _was_moving):
+		_rest_t = 0.0
 		board.queue_redraw()
 	_was_moving = not still
 

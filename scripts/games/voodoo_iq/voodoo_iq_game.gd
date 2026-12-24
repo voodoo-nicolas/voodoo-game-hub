@@ -1027,7 +1027,7 @@ func _brand(key: String, fallback: String) -> String:
 func _sign_in_text() -> String:
 	if Tier.solo() != null:
 		return tr("Sign in first: ⚙ Options → Account. Your scores are saved to your account.")
-	return tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account.")
+	return tr("Sign in to keep your scores: hub → ⚙ Options → Account.")
 
 ## What a session or a result is: Ranked, Practice, or the scored test of a player with no rank.
 func _kind_text(d: Dictionary) -> String:
@@ -1176,7 +1176,7 @@ func _on_started(ok: bool, code: int, data: Dictionary) -> void:
 func _error_text(data: Dictionary) -> String:
 	match str(data.get("error", "")):
 		"signed_out", "unauthorized":
-			return tr("Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account.")
+			return tr("Sign in to keep your scores: hub → ⚙ Options → Account.")
 		"offline":
 			return tr("Couldn't reach the server. Check your connection and try again.")
 	return tr("Something went wrong (%s). Try again.") % str(data.get("error", "?"))

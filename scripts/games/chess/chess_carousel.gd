@@ -225,6 +225,10 @@ class Menu extends Base:
 	# ---------- layout ----------
 
 	func layout_extra(s: Vector2) -> void:
+		for id in screens:   # a wide window is too low for the knight: it sat on the title
+			var th: Control = (screens[id] as Control).get_node_or_null("Thread")
+			if th != null:
+				th.visible = s.y > s.x * 0.9
 		var pad := 24.0
 		var colw := minf(s.x - pad * 2.0, 620.0)
 		var cx := (s.x - colw) / 2.0
@@ -238,6 +242,13 @@ class Menu extends Base:
 		learn_btn.position = Vector2(cx + half + 16.0, y0 + 160.0)
 		icons.size = Vector2(colw, 96)
 		icons.position = Vector2(cx, maxf(y0 + 160.0 + 96.0 + 24.0, s.y - 150.0))
+		if s.x > s.y * 1.2:   # a wide window: 🏆 and ⚙ fell off the bottom
+			y0 = s.y - 350.0
+			play_btn.position.y = y0
+			for b in [modes_btn, learn_btn]:
+				b.position.y = y0 + 154.0
+			icons.size.y = 76.0
+			icons.position.y = y0 + 260.0
 		# two-row slides
 		for id in ["clock", "learn"]:
 			var scr: Control = screens[id]
@@ -398,7 +409,9 @@ class Art extends Control:
 		_piece(Pieces.KNIGHT, true, c + Vector2(0, -r * 0.1), r * 1.1, WHITE_SET)
 
 	func _mail(s: Vector2) -> void:
-		var r := Rect2(s.x * 0.12, s.y * 0.24, s.x * 0.76, s.y * 0.5)
+		var mw := minf(s.x * 0.76, s.y * 0.9)   # a letter keeps its shape in a wide window
+		var mh := minf(s.y * 0.5, mw * 0.7)
+		var r := Rect2((s.x - mw) / 2.0, s.y * 0.49 - mh / 2.0, mw, mh)
 		_round(r, 8.0, Color("efe2bd"))
 		draw_polyline(PackedVector2Array([r.position, r.position + Vector2(r.size.x / 2.0, r.size.y * 0.58), r.position + Vector2(r.size.x, 0)]), Color("8a5a32"), 3.0)
 		draw_circle(r.position + Vector2(r.size.x / 2.0, r.size.y * 0.58), minf(r.size.x, r.size.y) * 0.13, Color("c43a3a"))
@@ -424,7 +437,8 @@ class Art extends Control:
 		_star(o + Vector2(cell * 3.5, cell * 0.5), cell * 0.42, Color("ffd23a"))
 
 	func _today(s: Vector2) -> void:
-		var r := Rect2(s.x * 0.2, s.y * 0.14, s.x * 0.6, s.y * 0.72)
+		var w := minf(s.x * 0.6, s.y * 0.95)   # and so does a calendar page
+		var r := Rect2((s.x - w) / 2.0, s.y * 0.14, w, s.y * 0.72)
 		_round(r, 10.0, Color("f4ecd8"))
 		_round(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.24)), 10.0, Color("c43a3a"))
 		_star(r.position + r.size * Vector2(0.5, 0.62), minf(r.size.x, r.size.y) * 0.26, Color("e0a82e"))

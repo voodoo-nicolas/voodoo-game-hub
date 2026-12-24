@@ -26,7 +26,8 @@ extends Control
 ## party; the last two new games used S2 ring (arrow_cube) and S6 slabs
 ## (chinchon).
 
-const MenuStyles = preload("res://scripts/games/hue_hunt/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was S13 Holo Panel, menu_styles.gd).
+const Carousel = preload("res://scripts/games/hue_hunt/hue_hunt_carousel.gd")
 const E = preload("res://scripts/games/hue_hunt/hue_hunt_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -91,6 +92,7 @@ var photo: Image = null
 var taps: Array = []        # image pixels tapped on this photo
 var samples: Array = []     # Lab per tap
 var peeked := false
+var helped := false         # a 💡 help was used in this solo run: it posts no best score (tier perks, 2026-12-24)
 var hot_t := 0.0
 var _meter_t := 0.0
 var _meter_busy := false
@@ -267,7 +269,7 @@ func _build_ui() -> void:
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_theme_constant_override("separation", 14)
 	bot_margin.add_child(bottom)
-	retake_btn = _big_button("↺ " + tr("Retake"), _on_retake)
+	retake_btn = _big_button("↺ " + tr("Retake"), _on_retake, true)
 	shutter = _big_button("📸", _on_shutter)
 	shutter.custom_minimum_size = Vector2(150, 110)
 	shutter.add_theme_font_size_override("font_size", 52)
@@ -294,11 +296,14 @@ func _build_ui() -> void:
 	_show_phase("idle")
 
 
-func _big_button(text: String, action: Callable) -> Button:
+## `bare`: words only; the one or two main actions of a screen keep their box (STANDARDS §19f, 2026-12-24).
+func _big_button(text: String, action: Callable, bare: bool = false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(150, 88)
 	b.add_theme_font_size_override("font_size", 28)
+	if bare:
+		HomeKit.bare_button(b, HomeKit.BUTTON)
 	b.pressed.connect(action)
 	return b
 
@@ -321,8 +326,15 @@ func _build_home() -> void:
 		# Dec-2026 audit: S13 Holo Panel (a viewfinder frame). Was S11 Sticker Board: its title was cut
 		# off at the top of a PC window and the logo sat under the Skull Mode badge on a phone.
 		# "landing": "stickers",
-		"landing": "holo",
-		"landing_style": MenuStyles,
+		# Since 2026-12-24 the carousel standard with the owner's picture (was "landing": "holo", MenuStyles).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"landing_art": true,
+		"art": "res://games/hue_hunt/landing_bg.jpg",
 		"title_font": "res://games/hue_hunt/title.ttf",
 		"title_colors": [Color("ff4f5e"), Color("3ddc84"), Color("3a8cff")],
 		"landing_colors": [Color("141024"), Color("231a3a")],
@@ -339,6 +351,7 @@ func _build_home() -> void:
 		"board": "Best score",
 		"board_note": "Time Attack: the sum of your match % over 5 colours.",
 		"more": [["📖 Color Book", HomeKit.GOLD, _open_book]],
+		"daily_helps": true,   # money model (owner 2026-12-23): 1 free help every 12 h, subscribers 5 a day
 		"helps": [
 			{"text": "🌡 Hot / Cold", "how": "For 10 seconds a meter shows how close the middle of the camera is to the colour.", "action": _help_hot_cold},
 			{"text": "👁 Peek", "how": "Shows the colour in a Blind round.", "action": _help_peek},
@@ -456,6 +469,7 @@ func _begin(m: String, p: Array) -> void:
 	round_i = 0
 	pcts = []
 	time_left = 0.0
+	helped = false
 	started = true
 	run_on = true
 	if info:
@@ -487,6 +501,7 @@ func _resume() -> void:
 	round_i = clampi(int(d.round_i), 0, plan.size() - 1)
 	pcts = d.pcts
 	time_left = float(d.time_left)
+	helped = bool(d.get("helped", false))
 	started = true
 	run_on = true
 	_start_round()
@@ -496,7 +511,7 @@ func _save_game() -> void:
 	# Online matches are never saved locally (the table keeps the game).
 	if mp or not started or not run_on or mode != "attack":
 		return
-	SaveUtil.write(SAVE_PATH, {"mode": mode, "seed": seed_v, "round_i": round_i, "pcts": pcts, "time_left": time_left})
+	SaveUtil.write(SAVE_PATH, {"mode": mode, "seed": seed_v, "round_i": round_i, "pcts": pcts, "time_left": time_left, "helped": helped})
 
 
 func _notification(what: int) -> void:
@@ -681,9 +696,9 @@ func _set_cam_msg(text: String, button: String = "") -> void:
 	if button == "allow":
 		cam_msg.add_child(_big_button(tr("Allow camera"), _on_allow))
 	elif button == "settings":
-		cam_msg.add_child(_big_button(tr("Open settings"), _on_settings))
+		cam_msg.add_child(_big_button(tr("Open settings"), _on_settings, true))
 	elif button == "home":
-		var hb := _big_button("🏠 " + tr("Home"), _go_home)
+		var hb := _big_button("🏠 " + tr("Home"), _go_home, true)
 		hb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		hb.custom_minimum_size = Vector2(320, 88)
 		cam_msg.add_child(hb)
@@ -799,7 +814,7 @@ func _on_lock() -> void:
 	if mode == "daily":
 		var dd: Dictionary = prefs.daily
 		dd[day] = maxi(int(dd.get(day, 0)), p)
-		if info:
+		if info and not helped:
 			info.high("Best daily match", dd[day])
 	_save_prefs()
 	_save_game()
@@ -810,7 +825,7 @@ func _on_lock() -> void:
 func _book_from(sp: Dictionary, p: int, day: String) -> void:
 	if sp.judge != "color":
 		return
-	if info:
+	if info and (mp or not helped):
 		info.high("Best match", p)
 	if E.score(sp, samples).close and sp.type in [E.T_CLASSIC, E.T_BLIND, E.T_DUO]:
 		for i in sp.colors.size():
@@ -914,7 +929,7 @@ func _end_run() -> void:
 	if cam:
 		cam.stop()
 	var total := E.time_attack_score(pcts)
-	if mode == "attack" and info:
+	if mode == "attack" and info and not helped:
 		info.high("Best score", total)
 	_show_phase("end")
 	for ch in result_box.get_children():
@@ -926,14 +941,19 @@ func _end_run() -> void:
 	match mode:
 		"attack":
 			l.text = tr("Time Attack: %d points (%d colours)") % [total, pcts.size()]
+			if helped:
+				l.text += "\n" + tr("You used a help, so this one doesn't count for the leaderboard.")
 		"daily":
 			l.text = tr("Today's best: %d%%") % int(prefs.daily.get(_today(), 0))
 		_:
 			l.text = tr("Colours found: %d of %d") % [book.size(), E.colors().size()]
 	result_box.add_child(l)
-	result_box.add_child(_big_button("↺ " + tr("Play again"), _restart))
-	result_box.add_child(_big_button("📖 " + tr("Color Book"), _open_book))
-	result_box.add_child(_big_button("🏠 " + tr("Home"), _go_home))
+	var again := _big_button("↺ " + tr("Play again"), _restart)
+	again.custom_minimum_size.x = 340
+	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER   # it ran the whole width of a PC window
+	result_box.add_child(again)
+	result_box.add_child(_big_button("📖 " + tr("Color Book"), _open_book, true))
+	result_box.add_child(_big_button("🏠 " + tr("Home"), _go_home, true))
 
 
 func _go_home() -> void:
@@ -996,6 +1016,7 @@ func _help_hot_cold() -> bool:
 		return false   # helps are solo only (power-ups come in phase 5)
 	if not run_on or phase != "live" or spec().get("judge", "") != "color":
 		return false
+	helped = true
 	hot_t = HOTCOLD_TIME
 	_meter_t = 0.0
 	meter.value = 0
@@ -1010,6 +1031,7 @@ func _help_peek() -> bool:
 	if not run_on or spec().get("type", "") != E.T_BLIND or peeked or phase in ["result", "end"]:
 		return false
 	peeked = true
+	helped = true
 	_fill_target()
 	return true
 
@@ -1019,6 +1041,7 @@ func _help_second() -> bool:
 		return false   # helps are solo only (power-ups come in phase 5)
 	if not run_on or phase != "result" or pcts.is_empty():
 		return false
+	helped = true
 	pcts.pop_back()
 	_on_retake()
 	return true
@@ -1029,6 +1052,7 @@ func _help_time() -> bool:
 		return false   # helps are solo only (power-ups come in phase 5)
 	if not run_on or mode != "attack":
 		return false
+	helped = true
 	time_left += MORE_TIME
 	_update_timer()
 	return true
@@ -1068,7 +1092,7 @@ func _colour_grid(body: Control, on_pick: Callable, show_locked: bool) -> void:
 	# Dec-2026 audit: more columns on a wide (PC) window, and room at the right for the thick
 	# scrollbar, which covered the last column.
 	var vps := get_viewport_rect().size
-	grid.columns = 12 if vps.x > vps.y * 1.15 else 6
+	grid.columns = 12 if vps.x > vps.y * 1.15 else (6 if vps.x >= 560.0 else 5)   # 5 at the largest text: 6 pushed the scrollbar off
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	#body.add_child(grid)
@@ -1093,8 +1117,10 @@ func _colour_grid(body: Control, on_pick: Callable, show_locked: bool) -> void:
 		if found:
 			sb.border_color = Color.WHITE
 			sb.set_border_width_all(3)
+		# The swatch is content, not a button's box (STANDARDS §19f): drawn by hand on a bare button, same look.
 		for st in ["normal", "hover", "pressed", "focus"]:
-			b.add_theme_stylebox_override(st, sb)
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.draw.connect(func(): b.draw_style_box(sb, Rect2(Vector2.ZERO, b.size)))
 		b.text = "" if (found or not show_locked) else "?"
 		b.pressed.connect(_on_grid_pick.bind(id, on_pick))
 		grid.add_child(b)
@@ -1134,12 +1160,22 @@ func _on_grid_pick(id: String, on_pick: Callable) -> void:
 	on_pick.call(id)
 
 
+## Keeps a line of text left of the thick scrollbar (it ran under it at the largest text size).
+func _clear_of_bar(l: Label) -> MarginContainer:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_right", 48)
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.add_child(l)
+	return m
+
+
 func _open_free_picker() -> void:
 	var parts: Array = home.card("🎨 " + tr("Free Hunt"))
 	var l := Label.new()
 	l.text = tr("Pick a colour to hunt. White outline = already in your Color Book.")
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parts[1].add_child(l)
+	parts[1].add_child(_clear_of_bar(l))
 	_colour_grid(parts[1], _on_free_pick.bind(parts[0]), false)
 	home.show_card(parts[0])
 
@@ -1156,7 +1192,8 @@ func _open_book() -> void:
 	var l := Label.new()
 	l.text = tr("%d of %d colours found (%d%%)") % [n, total, roundi(100.0 * n / total)]
 	l.add_theme_font_size_override("font_size", 28)
-	parts[1].add_child(l)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parts[1].add_child(_clear_of_bar(l))
 	_colour_grid(parts[1], _on_book_pick, true)
 	home.show_card(parts[0])
 
@@ -1658,7 +1695,7 @@ func _draw_final() -> void:
 			info.add("Wins without power-ups")
 	if not _am_acting_host():
 		reveal_box.add_child(_small(tr("The host can start another match.")))
-	reveal_box.add_child(_big_button("🏠 " + tr("Home"), _go_home))
+	reveal_box.add_child(_big_button("🏠 " + tr("Home"), _go_home, true))
 
 
 # ---------- power-ups (phase 5; multiplayer only) ----------
@@ -1743,11 +1780,11 @@ func _draw_vote() -> void:
 		var yes := _big_button("👍 " + tr("Yes"), _on_vote.bind(int(key), true))
 		yes.modulate = Color(0.6, 1.0, 0.6)
 		row.add_child(yes)
-		row.add_child(_big_button("👎 " + tr("No"), _on_vote.bind(int(key), false)))
+		row.add_child(_big_button("👎 " + tr("No"), _on_vote.bind(int(key), false), true))
 		reveal_box.add_child(row)
 	if key != me and not out:
 		reveal_box.add_child(_small(tr("A person in it, or something that shouldn't be here? Tap 🚩.")))
-		var fb := _big_button("🚩 " + tr("Flag"), _on_flag.bind(int(key)))
+		var fb := _big_button("🚩 " + tr("Flag"), _on_flag.bind(int(key)), true)
 		for v in st.flags.get(key, []):
 			if int(v) == tbl.my_player:
 				fb.disabled = true

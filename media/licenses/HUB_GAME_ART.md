@@ -17,3 +17,6 @@ Crop of Michelangelo's *The Creation of Adam* (Sistine Chapel ceiling, c. 1512):
 
 ## runner2/tile.webp, hero.webp (2026-12-16)
 A frame of The Runner 2's own opening film (the title shot, camera moved closer), rendered by the game with `tools/shot_runner2.gd` (mode `film`) and scaled down; the full frame is `reference/art/games/runner2_title_src.png`. The ship is Quaternius' "Spaceship" (Ultimate Spaceships, CC0); planet, sky and title are drawn by the game's code. Owner: Viral. Not in the manifest yet: `tile_art` / `hero_art` still point at The Runner's pictures until an app release carries these files (docs/NEXT_APP_RELEASE.md).
+
+## digit_danger/tile.webp, hero.webp (2026-12-24)
+The game's own board and caution tape, drawn by its code (`tools/shot_digit_danger_art.gd`) and scaled down. No outside picture. Owner: Viral. Stand-in until the owner supplies a picture.

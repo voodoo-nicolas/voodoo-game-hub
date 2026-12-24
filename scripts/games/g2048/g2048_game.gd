@@ -55,10 +55,17 @@ var touch_start: Vector2 = Vector2.ZERO
 var touch_active: bool = false
 
 var undo_state: Dictionary = {}  # the board before the last move ({} = none), for the ↩ help
+## Tier perks (2026-12-24): after an undo this run's record is the score it had before the first undo.
+var helped_at: int = -1  # -1 = no undo used in this run
+var counted := false     # this run is already in "Games played" (an undo after Game Over goes on with it)
+var shown: Array = []    # the grid drawn last, so only new and merged tiles pop
 
 func _ready() -> void:
 	preload("res://scripts/games/g2048/g2048_i18n.gd").install(self)
 	Orientation.lock_portrait()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		tile_set = str(look.get("tiles", ""))
 	engine = G2048Engine.new()
 	_build_ui()
 	_start_new_game()  # behind the Home screen; Resume / New game there
@@ -135,6 +142,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause_pressed)
 	top_bar.add_child(pause_btn)
 
@@ -152,6 +160,7 @@ func _build_ui() -> void:
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
+	HomeKit.bare_button(restart_btn, Color.WHITE)
 	restart_btn.pressed.connect(_start_new_game)
 	top_bar.add_child(restart_btn)
 
@@ -198,10 +207,13 @@ func _build_ui() -> void:
 	board_sb.content_margin_top = BOARD_PADDING
 	board_sb.content_margin_bottom = BOARD_PADDING
 	board_panel.add_theme_stylebox_override("panel", board_sb)
+	board_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER   # else it is as wide as the hint above it
+	board_panel.set_meta("game_pieces", true)   # the board and its tiles are the game, not boxes (§19f)
 	box.add_child(board_panel)
 
 	var grid := GridContainer.new()
 	grid.columns = G2048Engine.SIZE
+	grid.set_meta("game_pieces", true)
 	grid.add_theme_constant_override("h_separation", BOARD_SEPARATION)
 	grid.add_theme_constant_override("v_separation", BOARD_SEPARATION)
 	board_panel.add_child(grid)
@@ -323,6 +335,10 @@ func _start_new_game() -> void:
 	engine.reset()
 	game_active = true
 	shown_2048_banner = false
+	helped_at = -1
+	counted = false
+	undo_state = {}   # the last run's board is gone
+	shown = []
 	end_dialog.visible = false
 	pause_dialog.visible = false
 	_render()
@@ -341,9 +357,16 @@ func _show_end(title: String, can_continue: bool) -> void:
 		for row in engine.grid:
 			for v in row:
 				top = maxi(top, int(v))
-		info.add("Games played")
-		var record: bool = info.best("Best score", engine.score)
-		info.high("Best tile", top)
+		if not counted:
+			info.add("Games played")
+		counted = true
+		# an undo never makes a record: such a run counts with the score it had before the first one
+		var score: int = engine.score if helped_at < 0 else helped_at
+		var record: bool = info.best("Best score", score)
+		if helped_at < 0:
+			info.high("Best tile", top)
+		else:
+			end_title.text += "\n" + tr("With an undo: %d counts for the record.") % score
 		end_title.text += "\n" + (tr("New best!") if record else tr("Best: %d") % int(info.get_stat("Best score")))
 
 	for child in end_buttons_box.get_children():
@@ -355,6 +378,7 @@ func _show_end(title: String, can_continue: bool) -> void:
 		var undo_btn := Button.new()
 		undo_btn.text = tr("↩ Undo last move")
 		undo_btn.custom_minimum_size = Vector2(320, 64)
+		HomeKit.bare_button(undo_btn, Color.WHITE)
 		undo_btn.pressed.connect(func(): home.try_help(_help_undo))
 		end_buttons_box.add_child(undo_btn)
 
@@ -366,6 +390,8 @@ func _show_end(title: String, can_continue: bool) -> void:
 		end_buttons_box.add_child(continue_btn)
 
 	var again_btn := Button.new()
+	if can_continue:   # §19f: one box on the card, the main action
+		HomeKit.bare_button(again_btn, Color.WHITE)
 	again_btn.text = tr("Play Again")
 	again_btn.custom_minimum_size = Vector2(200, 44)
 	again_btn.pressed.connect(func():
@@ -377,6 +403,7 @@ func _show_end(title: String, can_continue: bool) -> void:
 	var menu_btn := Button.new()
 	menu_btn.text = tr("🏠 %s Home") % tr(TITLE_FOR_HOME)
 	menu_btn.custom_minimum_size = Vector2(320, 64)
+	HomeKit.bare_button(menu_btn, Color.WHITE)
 	menu_btn.pressed.connect(_go_home)
 	end_buttons_box.add_child(menu_btn)
 
@@ -387,6 +414,36 @@ func _show_end(title: String, can_continue: bool) -> void:
 const CLASSIC_TILES := {2: Color("f0e6c8"), 4: Color("e8d49a"), 8: Color("f2b25c"), 16: Color("ee8a3f"),
 	32: Color("e0603a"), 64: Color("cf3f3f"), 128: Color("7fb86a"), 256: Color("4ea58a"), 512: Color("3a86a8"),
 	1024: Color("5560b8"), 2048: Color("8a4fb0")}
+## Tile colours a subscriber can pick in ⚙ Options (looks only). "" = the usual ones.
+const TILE_SETS := {
+	"ocean": {2: Color("d8eef5"), 4: Color("b3dcea"), 8: Color("7cc0dc"), 16: Color("4a9fca"), 32: Color("2b7fb4"),
+		64: Color("1f5f98"), 128: Color("2f9c95"), 256: Color("1f7d7a"), 512: Color("3f6fd0"), 1024: Color("3b4fae"), 2048: Color("e0a82e")},
+	"candy": {2: Color("fde4ec"), 4: Color("fbc4d6"), 8: Color("f79ab8"), 16: Color("f0709a"), 32: Color("d94f8a"),
+		64: Color("b03fa0"), 128: Color("8f63d0"), 256: Color("6b7fe0"), 512: Color("46a5dc"), 1024: Color("35b89a"), 2048: Color("f2b13a")},
+}
+const TILE_SET_IDS := ["", "ocean", "candy"]
+const LOOK_PATH := "user://g2048_look.json"
+var tile_set := ""
+
+func _tiles_now() -> Dictionary:
+	return TILE_SETS[tile_set] if TILE_SETS.has(tile_set) and HomeKit.full_access() else CLASSIC_TILES
+
+func _add_tile_options(body: Control) -> void:
+	if not HomeKit.full_access() and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Tile colours"))
+	var now := TILE_SET_IDS.find(tile_set) if HomeKit.full_access() else 0
+	var names := ["Classic", "Sea", "Candy"] if HomeKit.full_access() else ["Classic", "★ Sea", "★ Candy"]
+	body.add_child(home.choice_row(names, maxi(now, 0), _on_tile_set))
+
+func _on_tile_set(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_tile_set.bind(i))
+		return
+	tile_set = TILE_SET_IDS[i]
+	SaveUtil.write(LOOK_PATH, {"tiles": tile_set})
+	_render()
+
 var board_style: StyleBoxFlat
 var skin: String = "classic"
 var bg: ColorRect
@@ -406,6 +463,7 @@ func _is_classic() -> bool:
 func _render() -> void:
 	if board_style:
 		board_style.bg_color = HomeKit.CLASSIC.wood_frame if _is_classic() else Color(0.1, 0.1, 0.13)
+	var tiles := _tiles_now()
 	for r in range(G2048Engine.SIZE):
 		for c in range(G2048Engine.SIZE):
 			var v: int = engine.grid[r][c]
@@ -414,13 +472,13 @@ func _render() -> void:
 			sb.set_corner_radius_all(10)
 			var text_col: Color = color.lerp(Color.WHITE, 0.55)
 			if _is_classic():
-				var cc: Color = CLASSIC_TILES.get(v, Color("5b3a8c"))
+				var cc: Color = tiles.get(v, Color("5b3a8c"))
 				sb.bg_color = HomeKit.CLASSIC.wood_frame.darkened(0.35) if v == 0 else cc
 				if v != 0:
 					sb.shadow_color = Color(0, 0, 0, 0.3)
 					sb.shadow_size = 2
 					sb.shadow_offset = Vector2(1, 2)
-				text_col = HomeKit.CLASSIC.ink if v <= 8 else Color.WHITE
+				text_col = HomeKit.CLASSIC.ink if cc.get_luminance() > 0.5 else Color.WHITE   # was: v <= 8
 			elif v == 0:
 				sb.bg_color = color
 			else:
@@ -437,14 +495,35 @@ func _render() -> void:
 			var scale: float = 0.4 if text.length() <= 2 else (0.32 if text.length() == 3 else 0.26)
 			tile_labels[r][c].add_theme_font_size_override("font_size", int(tile_size * scale))
 
+	_pop_changed()
 	score_label.text = tr("Score: %d") % engine.score
+
+## New and merged tiles pop into place; none on the first drawing of a board, nor with Reduce motion on.
+func _pop_changed() -> void:
+	var was := shown
+	shown = engine.grid.duplicate(true)
+	if was.is_empty() or not is_inside_tree():
+		return
+	var st = get_node_or_null("/root/Settings")
+	if st != null and bool(st.get("reduce_motion")):
+		return
+	for r in range(G2048Engine.SIZE):
+		for c in range(G2048Engine.SIZE):
+			var v: int = shown[r][c]
+			if v == 0 or v == int(was[r][c]):
+				continue
+			var p: Control = tile_panels[r][c]
+			p.pivot_offset = p.size / 2.0
+			p.scale = Vector2(0.82, 0.82)
+			p.create_tween().tween_property(p, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # ---------- save / load ----------
 
 func _save_game() -> void:
 	if not game_active:
 		return
-	SaveUtil.write(SAVE_PATH, {"grid": engine.grid, "score": engine.score, "shown_2048_banner": shown_2048_banner})
+	SaveUtil.write(SAVE_PATH, {"grid": engine.grid, "score": engine.score, "shown_2048_banner": shown_2048_banner,
+		"helped_at": helped_at, "counted": counted, "undo": undo_state})
 
 func _load_saved_game() -> bool:
 	var data = SaveUtil.read(SAVE_PATH)
@@ -459,6 +538,13 @@ func _load_saved_game() -> bool:
 	engine.grid = grid
 	engine.score = int(data.score)
 	shown_2048_banner = bool(data.get("shown_2048_banner", false))
+	helped_at = int(data.get("helped_at", -1))
+	counted = bool(data.get("counted", false))
+	undo_state = {}
+	var u = data.get("undo")
+	if u is Dictionary and u.has("grid"):
+		undo_state = {"score": int(u.score), "grid": u.grid.map(func(row): return row.map(func(v): return int(v)))}
+	shown = []
 	game_active = engine.can_move()
 	_render()
 	return game_active
@@ -470,6 +556,11 @@ const TITLE_FOR_HOME := preload("res://scripts/games/g2048/g2048_help.gd").TITLE
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S2 Center Ring, own title font + colours.
+		"daily_helps": true,   # one ↩ every 12 h, subscribers 5 a day
+		"pause": "carousel",   # pause_plain needs it
+		"pause_plain": true,   # §19f: bare words
+		"records": true,   # one 🏆 screen: leaderboard, badges, stats
+		"options": _add_tile_options,
 		"landing": "diamond",  # S18 Diamond Tree (2026-12-15 audit): was "ring", the same as Nine Men's Morris
 		"landing_style": MenuStyles,
 		"title_font": "res://games/g2048/title.ttf",
@@ -485,7 +576,7 @@ func _build_home() -> void:
 		"resume": _resume_saved,
 		"resume_text": func(): return tr("Score: %d") % int((SaveUtil.read(SAVE_PATH) if SaveUtil.read(SAVE_PATH) else {}).get("score", 0)),
 		"restart": _start_new_game,
-		"helps": [{"text": "↩ Undo last move", "how": "Takes your last move back, even after Game Over.", "action": _help_undo}],
+		"helps": [{"text": "↩ Undo last move", "how": "Takes your last move back, even after Game Over. The run then counts with the score it had before.", "action": _help_undo}],
 		"board_note": "Your best score.",
 	})
 	add_child(home)
@@ -521,12 +612,22 @@ func _sfx(sound: String) -> void:
 	if s:
 		s.play(sound)
 
+## hub.py boxes / contact sheet: a board in play, and the Game Over card.
+func review_play() -> void:
+	home.play_now(_new_2048)
+
+func review_over() -> void:
+	undo_state = {"grid": engine.grid.duplicate(true), "score": 0}
+	_show_end(tr("Game Over"), false)
+
 # ---------- helps (STANDARDS §17) ----------
 
 ## ↩ help: puts the board back as it was before the last move.
 func _help_undo() -> bool:
 	if undo_state.is_empty():
 		return false
+	if helped_at < 0:
+		helped_at = engine.score
 	engine.grid = undo_state.grid.duplicate(true)
 	engine.score = int(undo_state.score)
 	undo_state = {}

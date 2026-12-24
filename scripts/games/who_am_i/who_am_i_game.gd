@@ -8,7 +8,8 @@ extends Control
 const WAEngine = preload("res://scripts/games/who_am_i/who_am_i_engine.gd")
 const HELP = preload("res://scripts/games/who_am_i/who_am_i_help.gd")
 ## Landing menu style: S10 Bento Grid (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/who_am_i/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was the "bento" style above, menu_styles.gd).
+const Carousel = preload("res://scripts/games/who_am_i/who_am_i_carousel.gd")
 const HomeKit = preload("res://scripts/games/who_am_i/home_kit.gd")
 ## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
 const SoundLib = preload("res://scripts/games/who_am_i/sound_lib.gd")
@@ -118,6 +119,9 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	for b in end_dialog.find_children("*", "Button", true, false):   # §19f: Play Again keeps the box; an achievement pop-up can show above
+		if str((b as Button).text).begins_with("🏠"):
+			HomeKit.bare_button(b, HomeKit.BUTTON)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -127,8 +131,15 @@ func _build_ui() -> void:
 	home = HomeKit.new({
 		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S10 Bento Grid; colours analogous lime/green/teal.
-		"landing": "bento",
-		"landing_style": MenuStyles,
+		# Since 2026-12-24 the carousel standard with the owner's picture (was "landing": "bento", MenuStyles).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"landing_art": true,
+		"art": "res://games/who_am_i/landing_bg.jpg",
 		"title_font": "res://games/who_am_i/title.ttf",
 		"title_colors": [Color("c8ff3c"), Color("4ade80"), Color("2dd4bf")],
 		"landing_colors": [Color("061a14"), Color("0e2e24")],
