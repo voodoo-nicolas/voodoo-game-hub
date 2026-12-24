@@ -178,6 +178,7 @@ func _boxes() -> Array:
 	_controls(root, all)
 	var vp := root.get_visible_rect()
 	var out: Array = []
+	var pieces := 0
 	for i in all.size():
 		var c: Control = all[i]
 		var r := c.get_global_rect()
@@ -187,7 +188,10 @@ func _boxes() -> Array:
 			continue
 		var sb: StyleBox = null
 		if c is BaseButton:
-			if c is Button:
+			if c is Button and not (c.flat and not c.button_pressed):   # a flat button draws no frame
+				if c.get_parent() != null and c.get_parent().has_meta("game_pieces"):
+					pieces += 1   # board squares: content, not boxes (owner 2026-12-21); shown as PIECES
+					continue
 				sb = c.get_theme_stylebox("disabled" if c.disabled else "normal")
 		elif c is PanelContainer or c is Panel:
 			sb = c.get_theme_stylebox("panel")
@@ -214,6 +218,8 @@ func _boxes() -> Array:
 				break
 		if not covered:
 			out.append(c)
+	if pieces > 0:
+		print("  PIECES ", pieces, " (board squares, not counted)")
 	return out
 
 ## True when `c` sits inside the same full-screen layer as `o`'s parent chain (so `o` is its backdrop sibling).

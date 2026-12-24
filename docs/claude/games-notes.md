@@ -205,3 +205,10 @@ No helps (head-to-head). Two players on one phone keep the score bar's colours.
 - Helps use the shared daily counter (`daily_helps`); none in pass-and-play (`show_helps(home, false)`, and the action refuses too), none in Bunco. A helped win or score is not recorded; a helped loss still counts.
 - `side_by_side(self, root, board, parts)` = the wide-window layout (§8.6): board left, the rest right, phone order kept. `plain_dialog(dlg, HomeKit)` = only the first button of an end card keeps its box.
 - Tests: `tools/test_dice_perks.gd -- <ids>` (throwaway APPDATA).
+## Bolt Towers (`bolt_towers`, puzzle, 2026-12-24)
+- Nuts on bolts colour sort in 3D. Rules + hint solver `bolt_towers_engine.gd` (one letter = a group of 5 nuts, two small bolts hold one group each), view `bolt_towers_world.gd`, menus `bolt_towers_carousel.gd`.
+- Levels: `games/bolt_towers/levels.json`, baked by `node tools/bolt_towers_bake.mjs --shard 0/1 --out part.json` (resumable), `--even part.json` (deals the odd ones out again), then `--merge part.json`, `--report` for the difficulty curve (share of games a careless test player wins, falling from 100 % to under 10 %). Never re-bake once players have saves. After the last level: Endless (hard levels dealt anew, `endless_dict`).
+- View: one MultiMesh per kind of piece + small unshaded shaders with their own light (800+ nuts, no lamps, no shadows); the viewport only redraws while something moves. The rules are always ahead of the picture: taps work while nuts fly (`shown_*` = what is on screen).
+- Bolts never turn; nuts spin on and off; a drag turns the table.
+- Tier perks: 💡 Hint only; a hinted level opens the next one but earns no stars (board = Total stars). Subscriber looks: Brushed / Candy nuts.
+- Tests: `tools/test_bolt_towers.gd -- k/n` (every level, rules only), `tools/test_bolt_towers_play.gd` (the real scene; throwaway APPDATA). Textures: `python tools/bolt_towers_art.py`.

@@ -13,6 +13,9 @@ Screenshot, Options). `sudoku_home.gd` and the old pause dialog stay in the code
 | Old location | Action | New location |
 |---|---|---|
 | Home ▶ Resume | Saved puzzle | Landing PLAY (reads RESUME, sub "Medium · 4:12") |
+| — (new 2026-12-24) | Today's puzzle, free for everybody | Landing TODAY'S PUZZLE; also DAILY ▸ TODAY |
+| — (new 2026-12-24) | Past days (28, subscribers) | after today's is solved, or for a subscriber: TODAY'S PUZZLE ▸ DAILY ▸ a day |
+| — (new 2026-12-24) | Master level (subscribers) | NEW PUZZLE ▸ HOW HARD? ▸ ★ MASTER |
 | Home New puzzle ▸ Easy/Medium/Hard/Expert | New puzzle | Landing NEW PUZZLE ▸ HOW HARD? ▸ tap a door |
 | — (new) | Quick new puzzle | Landing PLAY with no save: last difficulty (Medium at first) |
 | Home ❓ How to Play | Rules | Auto on first play; ⏸ Pause ❓; 🏆 RECORDS ❓ |
@@ -35,6 +38,10 @@ Screenshot, Options). `sudoku_home.gd` and the old pause dialog stay in the code
 
 | Screen | Type | Content | Title | Thread | Back |
 |---|---|---|---|---|---|
-| landing | landing | grid, PLAY, NEW PUZZLE, 🏆 ⚙ | SUDOKU | grid (hero) | ← Hub |
+| landing | landing | owner's picture (whole, never cropped), PLAY, TODAY'S PUZZLE, NEW PUZZLE, 🏆 ⚙ | SUDOKU | grid (hero) | ← Hub |
 | level | setup | 4 doors (2 × 2), each a grid with fewer givens (best times in Records) | HOW HARD? | grid | ← |
+| daily | setup | TODAY (level of the day), 28 past days, green = solved | DAILY | grid | ← |
 | records, options, howto, pause | kit | kit cards, blue card_look | — | — | ← / 🏠 |
+
+A wide window (PC, sideways phone): picture or TODAY at the left, the rest beside it; the four doors in one row; no thread.
+Boxes (§19f, 2026-12-24): landing 1, level 0, daily 1, records 0, options 0, play 0, hint 1, pause 0, result 2.
