@@ -481,6 +481,7 @@ func _ready() -> void:
 	# from the app-wide skull mode: both are sorted out once it's all there.
 	call_deferred("_remove_drawer")
 	call_deferred("_apply_skin_pref")
+	call_deferred("_check_demo_card")
 
 func _exit_tree() -> void:
 	_unpause()
@@ -1024,6 +1025,26 @@ func open_full(id: String, on_unlocked: Callable = Callable()) -> bool:
 		return false
 	open_offer(game, on_unlocked)
 	return true
+
+## The demo ends HERE, in the middle of play (owner 2026-12-24): saves, goes to the Landing and opens
+## the card on it. Subscribed on the card = the saved game carries on. Same id as demo() / open_full().
+const DEMO_CARD_META := "hub_demo_card"
+
+func demo_home(id: String) -> void:
+	get_tree().set_meta(DEMO_CARD_META, id)
+	go_home()
+
+func _check_demo_card() -> void:
+	if not is_inside_tree() or not get_tree().has_meta(DEMO_CARD_META):
+		return
+	var id := str(get_tree().get_meta(DEMO_CARD_META))
+	get_tree().remove_meta(DEMO_CARD_META)
+	open_full(id, _demo_opened)
+
+func _demo_opened() -> void:
+	var p := str(cfg.get("save_path", ""))
+	if p != "" and FileAccess.file_exists(p):
+		_on_resume()
 
 ## The same card for any locked subscriber extra a free player taps (a look, a colour).
 func open_offer(game: Dictionary = {}, on_unlocked: Callable = Callable()) -> void:

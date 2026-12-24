@@ -285,7 +285,18 @@ func _engine_loop() -> AudioStreamWAV:
 func start_gp_last() -> void:
 	start_gp(int(prefs.cup))
 
+## The hub demo: the Rookie Cup and its tracks, no online (owner 2026-12-24).
+func _demo_locked(p_track: int) -> bool:
+	return HomeKit.demo("road_rage") and not (p_track in Tracks.CUPS[0].tracks)
+
+func _demo_card() -> void:
+	racing = false
+	home.demo_home("road_rage")
+
 func start_gp(cup: int) -> void:
+	if cup > 0 and HomeKit.demo("road_rage"):
+		_demo_card()
+		return
 	prefs.cup = clampi(cup, 0, Tracks.CUPS.size() - 1)
 	gp = {"cup": int(prefs.cup), "race": 0, "points": [0, 0, 0, 0, 0, 0], "speed": int(prefs.speed)}
 	_begin("gp", int(Tracks.CUPS[gp.cup].tracks[0]))
@@ -298,6 +309,9 @@ func start(p_mode: String, p_track: int) -> void:
 	_begin(p_mode, int(prefs.track))
 
 func _begin(p_mode: String, p_track: int) -> void:
+	if p_mode != "online" and _demo_locked(p_track):
+		_demo_card()
+		return
 	mode = p_mode
 	track_i = p_track
 	if mode != "online":
@@ -425,12 +439,18 @@ func _restart() -> void:
 func online_host(p_track: int) -> void:
 	if tbl == null:
 		return
+	if HomeKit.demo("road_rage"):
+		home.open_full("road_rage")
+		return
 	prefs.track = clampi(p_track, 0, Tracks.count() - 1)
 	save_prefs()
 	net_state = {}
 	tbl.host_table(ONLINE_MAX, tr(str(Tracks.TRACKS[int(prefs.track)].name)) + " · " + tr(SPEED_NAMES[int(prefs.speed)]))
 
 func online_join() -> void:
+	if HomeKit.demo("road_rage"):
+		home.open_full("road_rage")
+		return
 	if tbl != null:
 		net_state = {}
 		tbl.open_lobby()

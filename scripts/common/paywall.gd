@@ -32,6 +32,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 200   # some games raise their Landing (DEATH: 10): the card would open unseen behind it
 	add_to_group("modal_overlay")  # the hub list behind doesn't drag-scroll
 	pal = Settings.palette()
 	Store.changed.connect(_on_store_changed)

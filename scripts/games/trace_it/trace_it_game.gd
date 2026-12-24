@@ -818,9 +818,31 @@ func _on_picker_steps() -> void:
 	_refresh_picker()
 
 
+## The hub demo: the Warm-up drawings (owner 2026-12-24: "a small starter set"). Photos and the other
+## collections are the full version.
+const DEMO_COLLECTION := "warmup"
+
+func _demo_locked(desc: Dictionary) -> bool:
+	if not HomeKit.demo("trace_it"):
+		return false
+	if str(desc.get("kind", "")) != "drawing":
+		return true
+	for c in Art.collections():
+		if str(c.get("id", "")) == DEMO_COLLECTION:
+			return not (str(desc.get("id", "")) in c.get("drawings", []))
+	return false
+
+func _demo_stop(desc: Dictionary) -> bool:
+	if _demo_locked(desc):
+		home.open_full("trace_it")
+		return true
+	return false
+
 func _pick_drawing(id: String, study: String = "") -> void:
 	if picker_drag and picker_drag.moved:
 		return   # the release that ended a scroll, not a tap
+	if _demo_stop({"kind": "drawing", "id": id}):
+		return
 	var d := Art.find(id)
 	if d.is_empty():
 		return
@@ -831,6 +853,8 @@ func _pick_drawing(id: String, study: String = "") -> void:
 
 
 func _pick_gallery() -> void:
+	if _demo_stop({"kind": "photo"}):
+		return
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		_toast(tr("This phone can't open the gallery from here. Try 📷 Take a photo."))
 		return
@@ -901,6 +925,8 @@ func _prep_done() -> void:
 
 
 func _start_snap() -> void:
+	if _demo_stop({"kind": "photo"}):
+		return
 	picker.visible = false
 	snapping = true
 	session_ui.visible = false
@@ -1703,6 +1729,10 @@ func _resume() -> void:
 		_open_picker()
 		return
 	var desc: Dictionary = d.get("source", {})
+	if _demo_locked(desc):
+		home.show_home()
+		home.open_full("trace_it", home._demo_opened)
+		return
 	var s := {}
 	if desc.get("kind") == "drawing":
 		var dd := Art.find(str(desc.get("id", "")))

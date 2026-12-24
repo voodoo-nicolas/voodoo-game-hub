@@ -20,9 +20,14 @@ extends RefCounted
 ##   store.has_entitlement("creation_full") -> bool       (to add on branch `store`)
 ##   store.buy_product("creation_full")                    (to add on branch `store`)
 ## See docs/claude/creation.md.
+##
+## Owner 2026-12-24: in the hub, tier 1 is the demo and tiers 2-5 come with the hub subscription
+## (HomeKit.demo("creation"); creation_game.gd opens the hub's card). Diamond is the one tier 1 item
+## that needs a tier 2 item (Coal), so the demo ends at 114 of 115.
 
 const PRODUCT_ID := "creation_full"
-const FREE_TIERS := [1, 2, 3]
+# const FREE_TIERS := [1, 2, 3]
+const FREE_TIERS := [1]   # owner 2026-12-24: tier 1 is the demo, the rest is the full game
 const LIVE := false
 
 static func live() -> bool:

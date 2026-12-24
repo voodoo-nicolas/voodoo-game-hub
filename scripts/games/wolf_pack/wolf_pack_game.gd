@@ -1154,10 +1154,22 @@ func _new_world() -> void:
 	SaveUtil.delete(WORLD_PATH)
 	_start_world()
 
+## The hub demo (owner 2026-12-24: "act 1"): the home valley and Sable's first three tasks. The West
+## Pass (task 4) and every land behind a pass are the full game.
+const DEMO_TASKS := 3
+var _demo_t := -1.0   # > 0: the last banner is still up, then the Landing with the card
+
+func _demo_over(n: int) -> bool:
+	return n >= DEMO_TASKS and HomeKit.demo("wolf_pack")
+
 ## The open world: carries on from its own save, or begins with Sable's first lesson.
 func _start_world() -> void:
 	setup = {"kind": "world"}
 	var d = SaveUtil.read(WORLD_PATH)
+	if d is Dictionary and d.has("engine") and _demo_over(int(d.get("n", 0))):
+		home.show_home()
+		home.open_full("wolf_pack", home._demo_opened)
+		return
 	if d is Dictionary and d.has("engine"):
 		world_n = clampi(int(d.get("n", 0)), 0, Data.WORLD_TASKS.size())
 		_build_world(setup)
@@ -1553,6 +1565,11 @@ func _wheel_radius() -> float:
 # ---------- loop ----------
 
 func _process(delta: float) -> void:
+	if _demo_t > 0.0 and not get_tree().paused:
+		_demo_t -= delta
+		if _demo_t <= 0.0:
+			home.demo_home("wolf_pack")
+			return
 	var playing: bool = started and not engine.is_over()
 	if touch_pad:
 		if joy_mode and touch_pad.visible and touch_pad.has_method("gamepad_active") and not touch_pad.gamepad_active():
@@ -1910,8 +1927,13 @@ func _handle(evs: Array) -> void:
 				if info:
 					info.add("Tasks done for Sable")
 				_save_game()
+				if _demo_over(world_n):
+					_demo_t = 5.0
 			"pass":
 				_show_banner(tr("The pass is marked. The %s is yours to roam.") % tr(str(e[2])), 5.0)
+				if HomeKit.demo("wolf_pack"):   # marked before Sable asked: her tasks wait behind the pass too
+					world_n = maxi(world_n, DEMO_TASKS)
+					_demo_t = 4.0
 				if info:
 					var opened := 0
 					for rg in engine.regions:

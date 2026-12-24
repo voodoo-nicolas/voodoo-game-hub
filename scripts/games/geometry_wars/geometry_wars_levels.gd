@@ -403,6 +403,13 @@ static func _defaults(r: Dictionary, grid: Color) -> Dictionary:
 	return r
 
 ## 0-based world index of a level: a world ends with its boss level.
+## The hub demo (owner 2026-12-24): world 1, its boss included.
+static func demo_last() -> int:
+	for id in range(1, LEVELS.size() + 1):
+		if is_boss(id):
+			return id
+	return LEVELS.size()
+
 static func world_of(id: int) -> int:
 	var w := 0
 	for i in range(1, id):

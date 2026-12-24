@@ -231,8 +231,8 @@ func _run() -> void:
 	check(shelf_chip("water") != null, "search works in Spanish too")
 	game.search.text = ""
 	game.search.text_changed.emit("")
-	game.sort_opt.select(1)
-	game.sort_opt.item_selected.emit(1)
+	game.sort_opt.select(2)      # 0 newest, 1 oldest, 2 A-Z
+	game.sort_opt.item_selected.emit(2)
 	await frames(3)
 	var first_az = game.shelf_flow.get_child(0)
 	check(first_az.name_label.text == "Earth", "A-Z puts Earth first (got %s)" % first_az.name_label.text)
@@ -253,10 +253,10 @@ func _run() -> void:
 	game._rebuild_shelf()
 
 	# --- hints
-	var before: int = game.engine.hints_available(game._today())
+	var before: int = game.engine.hints_available(game._now())
 	game._on_hint()
 	await frames(5)
-	check(game.engine.hints_available(game._today()) == before - 1, "a hint costs one")
+	check(game.engine.hints_available(game._now()) == before - 1, "a hint costs one")
 	check(not game.engine.hint_view.is_empty(), "a hint highlights an ingredient")
 	var any_hinted := false
 	for c in game.shelf_flow.get_children():

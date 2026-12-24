@@ -253,6 +253,11 @@ func _continue_game() -> void:
 		var old: bool = d is Dictionary and d.get("engine") is Dictionary and Engine_.save_version(d.engine) == 1
 		_new_game(UI.tr_s("This run is from the old galaxy and can't continue in the Spiral. Your records, 🏆 and 🏅 are kept. Make a new captain.") if old else "")
 		return
+	if _demo_sector_locked(str(engine.sector)):   # a run already out past the gate waits, saved
+		engine = null
+		home.show_home()
+		home.open_full("runner2", home._demo_opened)
+		return
 	started = true
 	_won_reported = engine.flags.has("act1_done")
 	_start_play()
@@ -1518,7 +1523,17 @@ func _on_gate(at: bool) -> void:
 		if not engine.sector_open(s):
 			box.add_child(UI.label(UI.tr_s("Act III, a later update.") if s == "hollow_deep" else UI.tr_s("Opens after Act I (Ghost in the Net)."), 15, UI.c("dim"), true))
 
+## The hub demo (owner 2026-12-24): Act I, all of it in Cradle Reach, which stays open for good. The gate
+## to the other sectors is the full game; the card comes there, and once when Act I ends.
+const DEMO_SECTOR := "cradle_reach"
+
+func _demo_sector_locked(s: String) -> bool:
+	return s != DEMO_SECTOR and HomeKit.demo("runner2")
+
 func _jump(s: String) -> void:
+	if _demo_sector_locked(s):
+		home.open_full("runner2", _jump.bind(s))
+		return
 	if not engine.jump(s):
 		return
 	_sfx_lib("scifi/space_engine_large")
@@ -1551,6 +1566,8 @@ func _after_missions(done: Array) -> void:
 				info.add("Runner")
 			elif id == "N12":
 				info.add("Act I")
+	if done.has("N12") and HomeKit.demo("runner2"):
+		home.open_full("runner2")
 	if engine.flags.has("act1_done") and not _won_reported and info:
 		_won_reported = true
 		info.result("win")

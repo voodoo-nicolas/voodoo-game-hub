@@ -1048,6 +1048,12 @@ func _saved_run() -> Dictionary:
 		return d.run
 	return {}
 
+## The hub demo (owner 2026-12-24): Spore and Microbe; growing into an Amoeba is the full game.
+const DEMO_STAGE := 2
+
+func _demo_over(st: int) -> bool:
+	return st >= DEMO_STAGE and HomeKit.demo("evolution")
+
 ## "Size 6 · Predator" under RESUME.
 func _resume_text() -> String:
 	var d := _saved_run()
@@ -1058,6 +1064,10 @@ func _resume_text() -> String:
 
 func _load_saved_game() -> void:
 	var d := _saved_run()
+	if not d.is_empty() and _demo_over(int(d.get("stage", 0))):
+		home.show_home()
+		home.open_full("evolution", home._demo_opened)
+		return
 	if d.is_empty() or not engine.from_save(d):
 		SaveUtil.delete(SAVE_PATH)
 		look_stamp += 1
@@ -1771,6 +1781,9 @@ func _handle_events() -> void:
 				_play_music()
 				_snd("evolve")
 				bump = 0.3
+				if _demo_over(engine.stage()):
+					home.demo_home("evolution")
+					return
 				if int(ev.level) == Data.LEVELS.size():      # size 10: The Tank (once per creature: the size event comes once a run)
 					_offer_tank()
 			"growth_cap":
