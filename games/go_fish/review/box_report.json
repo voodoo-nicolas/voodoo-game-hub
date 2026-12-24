@@ -1,0 +1,90 @@
+{
+ "hash": "b072397248437374",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@38 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@182 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@38 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@182 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@38 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@182 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}
