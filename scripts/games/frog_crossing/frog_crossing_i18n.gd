@@ -139,7 +139,7 @@ const STRINGS := {
 		"🏠 %s Home": "🏠 Menú de %s",
 		"🏠 Home": "🏠 Menú",
 		"🐸  Play": "🐸  Jugar",
-		"🐸 Road Hopper": "🐸 Cruza la calle",
+		"🐸 Road Hopper": "🐸 Saltacarreteras",
 		"👥 Friends": "👥 Amigos",
 		"👥 Multiplayer": "👥 Multijugador",
 		"💀 Skull mode": "💀 Modo calavera",
