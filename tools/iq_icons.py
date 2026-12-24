@@ -1,4 +1,4 @@
-"""IQ Test standalone app: launcher icons and the 512 store icon, cut from the owner's
+"""IQ Test standalone app: launcher icons, the 512 store icon and the 1024x500 feature graphic, cut from the owner's
 Landing picture (games/voodoo_iq/landing_bg.jpg, which is NOT changed). Run from the repo root:
     python tools/iq_icons.py
 The picture is widened with its own mirrored edges so the brain sits inside Android's
@@ -25,6 +25,15 @@ def square(side: int) -> Image.Image:
     return wide.crop((x, y, x + side, y + side))
 
 
+def feature() -> Image.Image:
+    """1024x500 for the store page: the owner's hub teaser picture (16:9), scaled to the width;
+    a thin strip is off the top and bottom. The picture itself is not changed."""
+    im = Image.open(ROOT / "media/hub/game_art/voodoo_iq/hero.webp").convert("RGB")
+    im = im.resize((1024, round(im.height * 1024 / im.width)), Image.LANCZOS)
+    top = (im.height - 500) // 2
+    return im.crop((0, top, 1024, top + 500))
+
+
 def main() -> None:
     out = ROOT / "solo/voodoo_iq/launcher"
     out.mkdir(parents=True, exist_ok=True)
@@ -34,6 +43,7 @@ def main() -> None:
     store = ROOT / "docs/standalone/voodoo_iq/store"
     store.mkdir(parents=True, exist_ok=True)
     square(700).resize((512, 512), Image.LANCZOS).convert("RGBA").save(store / "icon_512.png")
+    feature().save(store / "feature_1024x500.png")
     print("icons written")
 
 

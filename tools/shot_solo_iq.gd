@@ -30,9 +30,13 @@ func _wait(frames: int) -> void:
 		await process_frame
 
 func _shot(name: String) -> void:
-	await _wait(6)
+	await _wait(25)
 	if DisplayServer.get_name() == "headless":
 		return
+	if game != null and game.info:   # the "Achievement unlocked!" banner would hide what is under it
+		for c in game.info.find_children("*", "PanelContainer", true, false):
+			c.modulate.a = 0.0
+		await _wait(2)
 	root.get_texture().get_image().save_png(out_dir.path_join(name + ".png"))
 	print("SHOT ", name)
 
@@ -47,6 +51,11 @@ func _result() -> Dictionary:
 
 func _run() -> void:
 	await _wait(5)
+	if OS.get_cmdline_user_args().has("big"):   # store pictures: 1080x1920, taller than most PC screens
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+		DisplayServer.window_set_size(Vector2i(1080, 1920))
+		await _wait(5)
+		print("VIEW ", root.size)
 	_check(Solo.active() and Solo.game_id() == "voodoo_iq", "not running as the IQ Test app (HUB_SOLO)")
 	root.set_meta("intro_left_voodoo_iq", Time.get_ticks_msec())   # no intro film over the pictures
 	set_meta("intro_left_voodoo_iq", Time.get_ticks_msec())
@@ -93,5 +102,23 @@ func _run() -> void:
 	game._close_overlays()
 	game._show_options()
 	await _shot("06_options")
+	# store pictures: two questions as the test shows them (made up here, nothing is sent)
+	game._show_home()
+	await _wait(6)
+	var q1 := {"gid": "clockmirror", "sec": "SPA", "seq": 0, "d": 4, "display": {"shown": 600, "q": "This clock is seen in a mirror. What time is it really?", "options": ["4:00", "10:00", "2:00", "3:00"]}}
+	game._begin_session({"session_id": "x", "mode": "iq", "kind": "normal", "scope": "ALL", "dur_s": 0, "ranked": false, "exam": true, "first_item": q1})
+	await _wait(10)
+	game._close_overlays()
+	game.paused = false
+	await _shot("07_question_clock")
+	var q2 := {"gid": "setcount", "sec": "LOG", "seq": 1, "d": 5, "display": {"text": "In a group of 20 people, 9 swim and 8 ski. 3 of them do both.", "q": "How many do neither?"}}
+	game._present(q2)
+	await _wait(10)
+	game._close_overlays()
+	game.paused = false
+	await _shot("08_question_logic")
+	game.running = false
+	game._show_results(_result())
+	await _shot("09_result_clean")
 	print("SOLO OK" if fails.is_empty() else "SOLO FAILED (%d)" % fails.size())
 	quit(0 if fails.is_empty() else 1)
