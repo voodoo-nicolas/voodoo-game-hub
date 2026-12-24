@@ -9,6 +9,7 @@ const SoundLib = preload("res://scripts/games/solitaire/sound_lib.gd")
 const LIB_SOUNDS := {"card_deal": "casino/card_place", "card_place": "casino/card_place", "card_flip": "casino/card_slide", "card_shuffle": "casino/card_shuffle"}
 const CardData = preload("res://scripts/games/solitaire/card_data.gd")
 const CardView = preload("res://scripts/games/solitaire/card_view.gd")
+const CardBacks = preload("res://scripts/games/solitaire/card_backs.gd")
 const Victory = preload("res://scripts/games/solitaire/solitaire_victory.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -52,6 +53,8 @@ const FELT := Color(0.05, 0.34, 0.17)
 const STYLE_PATH := "user://solitaire_style.json"
 
 var elapsed_seconds: float = 0.0
+## A 💡 Hint was used in this deal: its win goes in the History, not on the board or the records (§17.2c).
+var helped: bool = false
 ## Double-click / double-tap: a second press on the same card this soon after
 ## the first sends it to its foundation.
 const DOUBLE_TAP_MS := 400
@@ -70,6 +73,7 @@ var game_active: bool = false
 func _ready() -> void:
 	preload("res://scripts/games/solitaire/solitaire_i18n.gd").install(self)
 	Orientation.lock_portrait()
+	# portrait-only ok: one centred table, sized by the window's height too, so a wide window shows all of it
 	engine = SolitaireEngine.new()
 	_build_ui()
 	_start_new_game()  # a deal behind the Home screen; Resume / New deal there
@@ -128,7 +132,9 @@ func _build_ui() -> void:
 
 	var pause_button := Button.new()
 	pause_button.text = "⏸"
-	pause_button.custom_minimum_size = Vector2(76, 64)
+	pause_button.custom_minimum_size = Vector2(96, 64)
+	pause_button.add_theme_font_size_override("font_size", 34)
+	HomeKit.bare_button(pause_button, HomeKit.LIME)  # §19f: a bare icon
 	pause_button.pressed.connect(_on_pause_pressed)
 	top_bar.add_child(pause_button)
 
@@ -141,6 +147,8 @@ func _build_ui() -> void:
 
 	undo_button = Button.new()
 	undo_button.text = tr("Undo")
+	undo_button.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(undo_button, HomeKit.LIME)  # §19f
 	undo_button.pressed.connect(_on_undo_pressed)
 	top_bar.add_child(undo_button)
 
@@ -209,9 +217,19 @@ func _add_style_picker(box: VBoxContainer) -> void:
 
 func _fit_board() -> void:
 	var avail: float = board_scroll.size.x - 8.0
-	var s: float = clampf(avail / BOARD_WIDTH, 0.3, 1.25)
+	# Also by the height left under the bar: a wide window used to cut the long columns off (§8.4).
+	var need := _board_need()
+	var s: float = clampf(minf(avail / BOARD_WIDTH, (board_scroll.size.y - 8.0) / need), 0.3, 1.25)
 	board_area.scale = Vector2(s, s)
-	board_holder.custom_minimum_size = Vector2(BOARD_WIDTH, BOARD_HEIGHT) * s
+	board_holder.custom_minimum_size = Vector2(BOARD_WIDTH, need) * s
+
+## Height of the board as dealt now: the top row and the longest column.
+func _board_need() -> float:
+	var longest := 1
+	for pile in engine.tableau:
+		longest = maxi(longest, pile.size())
+	# (never shorter than a 12-card column, so the cards don't change size at every move)
+	return CARD_H + ROW_GAP + (maxi(longest, 12) - 1) * FAN + CARD_H + 12.0
 
 func _stat_label(text: String) -> Label:
 	var l := Label.new()
@@ -305,6 +323,7 @@ func _start_new_game() -> void:
 	_stop_autoplay()
 	engine.new_game()
 	elapsed_seconds = 0.0
+	helped = false
 	timer_running = true
 	game_active = true
 	_clear_selection()
@@ -414,6 +433,7 @@ func _render() -> void:
 			board_area.add_child(cview)
 
 	moves_label.text = tr("Moves: %d") % engine.move_count
+	_fit_board()
 
 # ---------- interaction ----------
 
@@ -706,12 +726,18 @@ func _record_win() -> void:
 	game_active = false
 	SaveUtil.delete(SAVE_PATH)
 	var history := _read_history()
-	history.push_front({"d": int(Time.get_unix_time_from_system()), "t": int(elapsed_seconds), "m": engine.move_count})
+	var win := {"d": int(Time.get_unix_time_from_system()), "t": int(elapsed_seconds), "m": engine.move_count}
+	if helped:
+		win["h"] = true
+	history.push_front(win)
 	if history.size() > HISTORY_MAX:
 		history.resize(HISTORY_MAX)
 	SaveUtil.write(HISTORY_PATH, {"wins": history})
 	_last_win = {"time": int(elapsed_seconds), "moves": engine.move_count, "wins": history.size(), "win_no": history.size()}
-	if info:
+	_last_win.helped = helped
+	if info and helped:
+		_last_win.wins = int(info.stats.get("Games won", 0))
+	elif info:
 		info.add("Games won")
 		_last_win.best_time = info.low("Best time", int(elapsed_seconds))
 		_last_win.best_moves = info.low("Fewest moves", engine.move_count)
@@ -749,13 +775,16 @@ func _show_history() -> void:
 	for w in wins:
 		var t := int(w.get("t", 0))
 		var m := int(w.get("m", 0))
+		sum_t += t
+		if w.get("h", false):
+			continue  # won with a hint: no record
 		best_t = t if best_t < 0 else mini(best_t, t)
 		best_m = m if best_m < 0 else mini(best_m, m)
-		sum_t += t
 	body.add_child(home._row(tr("Games won"), str(total), HomeKit.WHITE, HomeKit.LIME, true))
-	if not wins.is_empty():
+	if best_t >= 0:
 		body.add_child(home._row(tr("Best time"), _format_clock(best_t), HomeKit.WHITE, HomeKit.CYAN))
 		body.add_child(home._row(tr("Fewest moves"), str(best_m), HomeKit.WHITE, HomeKit.PINK))
+	if not wins.is_empty():
 		body.add_child(home._row(tr("Average time"), _format_clock(roundi(float(sum_t) / wins.size())), HomeKit.WHITE, HomeKit.CYAN))
 	body.add_child(HomeKit.gap(6))
 	body.add_child(home._section(tr("Recent wins")))
@@ -768,21 +797,21 @@ func _show_history() -> void:
 		var m := int(w.get("m", 0))
 		var when: Dictionary = Time.get_datetime_dict_from_unix_time(int(w.get("d", 0)) + bias)
 		var date := "%04d-%02d-%02d  %02d:%02d" % [when.year, when.month, when.day, when.hour, when.minute]
-		body.add_child(_history_row(total - i, date, t, m, t == best_t, m == best_m))
+		body.add_child(_history_row(maxi(total, wins.size()) - i, date, t, m, t == best_t and not w.get("h", false), m == best_m and not w.get("h", false), w.get("h", false)))
 	if total > wins.size():
 		body.add_child(HomeKit.label(tr("Wins from before the history was kept: %d") % (total - wins.size()), 22, HomeKit.DIM, true))
 
 ## One win: number and date on the left, time and moves on the right; a
 ## best time or fewest moves is gold.
-func _history_row(n: int, date: String, t: int, m: int, best_time: bool, best_moves: bool) -> Control:
+func _history_row(n: int, date: String, t: int, m: int, best_time: bool, best_moves: bool, hinted: bool = false) -> Control:
 	var star: bool = best_time or best_moves
 	var edge: Color = HomeKit.GOLD if star else HomeKit.PURPLE
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(edge, 0.12) if star else Color(1, 1, 1, 0.04)
-	sb.border_color = Color(edge, 0.8) if star else Color(1, 1, 1, 0.1)
-	sb.set_border_width_all(2 if star else 1)
-	sb.set_corner_radius_all(10)
+	# (a framed card per win until 2026-12-24; now a line under each: §19f)
+	sb.bg_color = Color(edge, 0.0)
+	sb.border_color = Color(edge, 0.8) if star else Color(1, 1, 1, 0.14)
+	sb.border_width_bottom = 2 if star else 1
 	sb.content_margin_left = 16
 	sb.content_margin_right = 16
 	sb.content_margin_top = 8
@@ -795,7 +824,7 @@ func _history_row(n: int, date: String, t: int, m: int, best_time: bool, best_mo
 	left.add_theme_constant_override("separation", 0)
 	row.add_child(left)
 	left.add_child(HomeKit.label(("★ " if star else "") + "#%d" % n, 28, HomeKit.GOLD if star else HomeKit.WHITE))
-	left.add_child(HomeKit.label(date, 20, HomeKit.DIM))
+	left.add_child(HomeKit.label(date + ("  💡" if hinted else ""), 20, HomeKit.DIM))
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 0)
 	row.add_child(right)
@@ -849,6 +878,7 @@ func _save_game() -> void:
 		"waste": _serialize_pile(engine.waste),
 		"move_count": engine.move_count,
 		"elapsed_seconds": elapsed_seconds,
+		"helped": helped,
 	})
 
 ## Returns true if a saved game was found and loaded.
@@ -868,6 +898,7 @@ func _load_saved_game() -> bool:
 	engine.move_count = int(data.move_count)
 
 	elapsed_seconds = float(data.elapsed_seconds)
+	helped = bool(data.get("helped", false))
 	timer_running = true
 	game_active = true
 	_clear_selection()
@@ -883,6 +914,9 @@ const TITLE_FOR_HOME := preload("res://scripts/games/solitaire/solitaire_help.gd
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 hint per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
 		# Menu style (docs/MENU_STYLES.md): S4 Monument; colours palette: felt green, gold, ivory.
 		"landing": "monument",
 		"landing_style": MenuStyles,
@@ -899,7 +933,7 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _resume_saved,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Makes one good move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "Makes one good move for you. A deal won with a hint goes in your History, not in Games won or the records.", "action": _help_move}],
 		"board": "Games won",
 		"board_note": "Games won, all time.",
 		"more": [["📜 History", HomeKit.PURPLE, _show_history]],
@@ -907,6 +941,31 @@ func _build_home() -> void:
 		# "Cards" picker (_add_style_picker) is kept for reference.
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _render)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_win() -> void:
+	for s in 4:
+		engine.foundations[s] = []
+		for r in range(1, 14):
+			engine.foundations[s].append(CardData.new(r, s, true))
+	elapsed_seconds = 257
+	engine.move_count = 121
+	_record_win()
+	_show_win()
+	victory._show_panel()
+
+func review_long() -> void:
+	engine.tableau[6] = []
+	for i in 6:
+		engine.tableau[6].append(CardData.new(i + 1, 0, false))
+	for r in range(13, 0, -1):
+		engine.tableau[6].append(CardData.new(r, r % 2, true))
+	_render()
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -915,9 +974,12 @@ func _go_home() -> void:
 	home.go_home()
 
 func _draw_home_logo(c: Control) -> void:
-	var h := minf(c.size.y * 0.8, 140.0)
+	# all four aces stay inside the box: 4 cards and 3 gaps are 4.3 card widths
+	var h := minf(minf(c.size.y * 0.8, 140.0), c.size.x * 0.96 / (4.3 * 0.68))
 	var w := h * 0.68
-	var o := Vector2(c.size.x / 2.0 - w * 2.2, c.size.y / 2.0 - h / 2.0)
+	var o := Vector2(c.size.x / 2.0 - w * 2.15, c.size.y / 2.0 - h / 2.0)
+	if size.x > size.y:   # a sideways window: clear of the Skull badge in the corner
+		o.x = maxf(0.0, o.x - 110.0)
 	var suits := ["♠", "♥", "♦", "♣"]
 	for i in 4:
 		var r := Rect2(o + Vector2(i * w * 1.1, 0), Vector2(w, h))
@@ -969,11 +1031,13 @@ func _help_move() -> bool:
 		# Nothing to play: the move is to turn the next card of the stock.
 		engine.draw_from_stock()
 		_sfx("card_deal")
+		helped = true
 		_clear_selection()
 		_render()
 		return true
 	if not moved:
 		return false
+	helped = true
 	timer_running = true
 	_clear_selection()
 	_after_move()

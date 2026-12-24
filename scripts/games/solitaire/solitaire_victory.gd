@@ -25,6 +25,8 @@ const STAMP_LIFE := 2.4     # seconds a trail stamp takes to fade out
 const MAX_STAMPS := 900
 const PANEL_AFTER := 3.4    # seconds of cascade before the panel comes in (a tap: sooner)
 
+var _home_btn: Button
+var _row: HBoxContainer
 var _stacks: Array = []     # per suit: the cards still on the foundation
 var _slots: Array = []      # per suit: Rect2 of the foundation, in local coords
 var _card_size := Vector2(84, 118)
@@ -224,16 +226,29 @@ func _build_panel() -> void:
 	for it in [[tr("📜 History"), HomeKit.PURPLE, show_history], [tr("🏆 Leaderboard"), HomeKit.GOLD, show_leaderboard]]:
 		var b := HomeKit.neon_button(it[0], it[1], 26, 74)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		HomeKit.bare_button(b, it[1])  # §19f: only New deal keeps its box
 		b.pressed.connect(func(): it[2].emit())
 		row.add_child(b)
 	var home := HomeKit.neon_button(tr("🏠 %s Home") % tr("Solitaire"), HomeKit.DIM, 26, 70)
+	HomeKit.bare_button(home, HomeKit.BUTTON)
 	home.pressed.connect(func(): go_home.emit())
 	box.add_child(home)
+	_home_btn = home
+	_row = row
 
 func _show_panel() -> void:
 	_panel.visible = true
 	_panel.custom_minimum_size.x = minf(size.x - 40.0, 620.0)
-	_win_no.text = tr("Win #%d") % int(_stats.get("win_no", 1))
+	if size.y < 820.0 and _home_btn.get_parent() != _row:   # a sideways window: Home joins the row, or it falls off the bottom
+		_home_btn.reparent(_row, false)
+		_home_btn.text = tr("🏠 Home")
+		_home_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_panel.custom_minimum_size.x = minf(size.x - 40.0, 760.0)
+		for b in _row.get_children():
+			b.autowrap_mode = TextServer.AUTOWRAP_OFF   # three words side by side: an icon went on a line of its own
+			b.add_theme_font_size_override("font_size", 24)
+	_win_no.text = tr("Won with a hint: not counted in the records.") if _stats.get("helped", false) else tr("Win #%d") % int(_stats.get("win_no", 1))
+	_win_no.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for c in _tiles.get_children():
 		c.queue_free()
 	_tiles.add_child(_tile(tr("Time"), HomeKit.CYAN, float(_stats.get("time", 0)), true, _stats.get("best_time", false)))
@@ -257,23 +272,16 @@ func _show_panel() -> void:
 func _tile(caption: String, color: Color, value: float, is_time: bool, record: bool) -> Control:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(color, 0.1)
-	sb.border_color = Color(HomeKit.GOLD if record else color, 0.85)
-	sb.set_border_width_all(3 if record else 2)
-	sb.set_corner_radius_all(14)
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
-	if record:
-		sb.shadow_color = Color(HomeKit.GOLD, 0.4)
-		sb.shadow_size = 10
+	var sb := StyleBoxEmpty.new()  # bare numbers (§19f); framed tiles until 2026-12-24
+	sb.set_content_margin_all(8)
 	p.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	p.add_child(v)
-	v.add_child(HomeKit.label(caption, 22, HomeKit.DIM, false, true))
+	var cap := HomeKit.label(caption, 22, HomeKit.DIM, true, true)   # wraps: "Partidas ganadas" pushed the panel off the phone
+	cap.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	cap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(cap)
 	var num := HomeKit.label("0", 44, color.lerp(Color.WHITE, 0.45), false, true)
 	num.add_theme_color_override("font_outline_color", Color(color, 0.5))
 	num.add_theme_constant_override("outline_size", 6)
