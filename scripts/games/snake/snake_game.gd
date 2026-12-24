@@ -5,6 +5,7 @@ extends Control
 
 ## Landing menu style: S7 Diegetic Cinema (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/snake/menu_styles.gd")
+const Carousel = preload("res://scripts/games/snake/snake_carousel.gd")
 const SnakeEngine = preload("res://scripts/games/snake/snake_engine.gd")
 const HomeKit = preload("res://scripts/games/snake/home_kit.gd")
 const SoundLib = preload("res://scripts/games/snake/sound_lib.gd")
@@ -78,6 +79,7 @@ func _ready() -> void:
 	engine.reset(COLS, 30)
 	_show_start_overlay()
 	start_overlay.visible = false  # the Home screen replaces it (online still uses it)
+	_music("lively")
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -101,7 +103,10 @@ func _build_ui() -> void:
 	top_margin.add_child(top_bar)
 
 	var hub_btn := Button.new()
-	hub_btn.text = "⏸"
+	# (until 2026-12-23: hub_btn.text = "⏸", a boxed emoji tile; now two drawn bars, §19f)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		hub_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	hub_btn.draw.connect(_draw_pause.bind(hub_btn))
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
@@ -121,6 +126,7 @@ func _build_ui() -> void:
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
+	HomeKit.bare_button(restart_btn, HomeKit.LIME.lerp(Color.WHITE, 0.7))
 	restart_btn.pressed.connect(_on_restart_pressed)
 	top_bar.add_child(restart_btn)
 
@@ -242,15 +248,156 @@ func _build_start_overlay() -> void:
 	online_btn.visible = ResourceLoader.exists(ONLINE_MATCH_PATH)
 	box.add_child(online_btn)
 
+	# A way out while waiting for a friend (N2).
+	var home_btn := Button.new()
+	home_btn.text = tr("🏠 Home")
+	home_btn.custom_minimum_size = Vector2(340, 56)
+	HomeKit.bare_button(home_btn, Color(0.8, 0.95, 1.0))
+	home_btn.pressed.connect(_go_home)
+	box.add_child(home_btn)
+
 func _build_game_over_dialog() -> void:
 	game_over_dialog = Ui.build_dialog("", [
-		{"text": tr("Play Again"), "action": _play_again},
-		{"text": tr("Change Mode"), "action": _go_home},
-		{"text": tr("Back to Hub"), "action": _go_hub},
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
+		{"text": tr("🏠 Home"), "action": _go_home},
+		# (until 2026-12-23: "Change Mode" -> _go_home and "Back to Hub" -> _go_hub; only the Landing links to the hub, N1)
 	], true)
 	game_over_label = game_over_dialog.get_meta("message_label")
 	game_over_label.add_theme_font_size_override("font_size", 32)
 	add_child(game_over_dialog)
+	_bare_dialog()
+	_find_over_buttons()
+
+## Two drawn bars for Pause (no box, §19f).
+func _draw_pause(b: Button) -> void:
+	var c := b.size * 0.5
+	for dx in [-11.0, 5.0]:
+		b.draw_rect(Rect2(c.x + dx, c.y - 14.0, 6.0, 28.0), HomeKit.LIME.lerp(Color.WHITE, 0.7))
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	var box: Node = game_over_label.get_parent()
+	_bare_dialog_buttons(box)
+	box.child_entered_tree.connect(_on_dialog_child.bind(box))
+
+func _on_dialog_child(_c: Node, box: Node) -> void:
+	_bare_dialog_buttons.call_deferred(box)
+
+func _bare_dialog_buttons(box: Node) -> void:
+	if not is_instance_valid(box):
+		return
+	var first := true
+	for c in box.get_children():
+		if c is Button:
+			if not first and not c.has_meta("sn_bare"):
+				c.set_meta("sn_bare", true)
+				HomeKit.bare_button(c, Color(0.8, 0.95, 1.0))
+			first = false
+
+# ---------- Continue (the kit's help; solo only) ----------
+
+var helped := false          # this round used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _find_over_buttons() -> void:
+	var box := game_over_label.get_parent()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 22, Color(0.8, 0.95, 1.0), true)
+	help_out.name = "HelpOut"
+	help_out.custom_minimum_size = Vector2(300, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+## A solo round that ended in a crash (not a filled board), first time.
+func _may_continue() -> bool:
+	return not _versus() and not helped and engine.game_over and not engine.snakes.is_empty() and not engine.snakes[0].alive
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("CONTINUE") + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_play_again()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_play_again()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+
+## The snake lies where it crashed, half as long, and waits for the first swipe.
+func _help_continue() -> bool:
+	if running or not _may_continue() or not engine.revive():
+		return false
+	helped = true
+	game_over_dialog.visible = false
+	swipes.clear()
+	step_timer.stop()
+	running = true
+	waiting_start = true
+	_sfx("powerup")
+	_update_hint()
+	_render()
+	_save_game()
+	return true
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	home.play_now(_start_game.bind(Mode.SOLO))
+
+func _review_crash() -> void:
+	if not running:
+		_start_game(mode)
+	engine.snakes[0].alive = false
+	engine.game_over = true
+	engine.winner = 1 if _versus() else -1
+	_end_round()
+
+func review_over() -> void:
+	mode = Mode.SOLO
+	_review_crash()
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
+
+func review_versus() -> void:
+	_start_game(Mode.VS_CPU)
+
+func review_versus_over() -> void:
+	_review_crash()
+
+func review_online_start() -> void:
+	_show_start_overlay()
+	for b in start_buttons.slice(1) + [online_btn]:
+		b.visible = false
+	start_buttons[0].text = tr("Start")
+	start_status.text = tr("You are Green. Tap Start when you're both ready!")
 
 # ---------- game flow ----------
 
@@ -281,6 +428,7 @@ func _start_game(p_mode: int) -> void:
 		p_mode = Mode.ONLINE
 	mode = p_mode
 	SaveUtil.delete(SAVE_PATH)  # a new round replaces any saved one
+	helped = false
 	engine.reset(COLS, _rows_for_board(), 2 if _versus() else 1)
 	start_overlay.visible = false
 	game_over_dialog.visible = false
@@ -352,6 +500,12 @@ func _sfx(sound: String) -> void:
 	if s:
 		s.play(sound)
 
+## The hub's shared music library (Music autoload, apps from v0.33; older ones play none).
+func _music(style: String) -> void:
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play(style, self, 1, 1.5)
+
 func _process(_delta: float) -> void:
 	if running:
 		board.queue_redraw()  # the food pulses and the snakes glide
@@ -361,14 +515,16 @@ func _end_round() -> void:
 	running = false
 	SaveUtil.delete(SAVE_PATH)
 	if not _versus():
-		if engine.score > best_score:
+		if engine.score > best_score and not helped:
 			best_score = engine.score
 			_save_best()
-		if info:
+		if info and not helped:   # counted when the round first ended; what a Continue adds never reaches a record
 			info.add("Games played")
 			info.best("Best score", best_score)
 		var won: bool = engine.food.x < 0  # the snake filled the whole board
 		game_over_label.text = (tr("You filled the board!\nScore: %d") if won else tr("Score: %d")) % engine.score
+		if helped:
+			game_over_label.text += "\n" + tr("Record counted before the Continue.")
 	else:
 		if engine.winner >= 0:
 			wins[engine.winner] += 1
@@ -388,6 +544,7 @@ func _end_round() -> void:
 		game_over_label.text = tr("Green %d — %d Blue") % [wins[0], wins[1]]
 	if not _versus():
 		_set_dialog_title(tr("Game Over!"))
+	_set_over_buttons()
 	game_over_dialog.visible = true
 
 func _set_dialog_title(text: String) -> void:
@@ -483,8 +640,12 @@ func _draw_snake(s: Dictionary, colors: Array, o: Vector2, c: float) -> void:
 			pts[n - 1] = pts[n - 1].lerp(pts[n - 2], t)
 	if pts.size() > 1:
 		board.draw_polyline(pts, col, w, true)
-		for p in pts:  # round the joints
-			board.draw_circle(p, w / 2.0, col)
+		# Round the ends and corners. (Until 2026-12-23 every segment: a circle costs 60-110 µs, so a long
+		# snake cost several ms a frame; on a straight stretch the line already covers it.)
+		for i in pts.size():
+			var end: bool = i == 0 or i == pts.size() - 1
+			if end or absf((pts[i] - pts[i - 1]).cross(pts[i + 1] - pts[i])) > 0.01:
+				board.draw_circle(pts[i], w / 2.0, col)
 	var head: Vector2 = pts[0]
 	board.draw_circle(head, c * 0.36, head_col)
 	var d: Vector2 = Vector2(SnakeEngine.DELTA[dir])
@@ -576,6 +737,8 @@ func _steer(who: int, d: int) -> void:
 		online.send_move({"d": d})  # the host moves our snake
 		return
 	if waiting_start:  # a resumed round: the first swipe sets it going
+		if engine.start_blocked(who, d):
+			return   # straight into the wall it lies against (after a Continue): keep waiting
 		waiting_start = false
 		step_timer.start()
 		_update_hint()
@@ -680,6 +843,7 @@ func _end_round_guest() -> void:
 		info.result("draw" if engine.winner < 0 else ("win" if engine.winner == my_player - 1 else "loss"), true)
 	_set_dialog_title(text)
 	game_over_label.text = tr("Green %d — %d Blue") % [wins[0], wins[1]]
+	_set_over_buttons()
 	game_over_dialog.visible = true
 
 # ---------- persistence ----------
@@ -727,7 +891,7 @@ func _exit_tree() -> void:
 func _save_game() -> void:
 	if not running or mode == Mode.ONLINE or engine.game_over or engine.snakes.is_empty():
 		return
-	SaveUtil.write(SAVE_PATH, {"mode": mode, "wins": wins, "engine": engine.to_dict()})
+	SaveUtil.write(SAVE_PATH, {"mode": mode, "wins": wins, "engine": engine.to_dict(), "helped": helped})
 
 func _load_saved_game() -> void:
 	var data = SaveUtil.read(SAVE_PATH)
@@ -735,6 +899,7 @@ func _load_saved_game() -> void:
 		_start_game(Mode.SOLO)
 		return
 	mode = int(data.get("mode", Mode.SOLO))
+	helped = bool(data.get("helped", false))
 	var w = data.get("wins", [0, 0])
 	wins = [int(w[0]), int(w[1])]
 	engine.from_dict(data.engine)
@@ -767,9 +932,17 @@ func _resume_text() -> String:
 
 func _build_home() -> void:
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema, own title font + colours.
-		"landing": "cinema",
-		"landing_style": MenuStyles,
+		# Carousel standard since 2026-12-23 (snake_carousel.gd). Was "landing": "cinema",
+		# "landing_style": MenuStyles (S7 Diegetic Cinema, nine small text rows).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"menu_color": Color("8cff3a"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
 		"title_font": "res://games/snake/title.ttf",
 		"title_colors": [Color("8cff3a"), Color("ff3ec8"), Color("3ee0ff")],
 		"landing_colors": [Color("020806"), Color("0a2416")],
@@ -786,7 +959,10 @@ func _build_home() -> void:
 			{"text": "👥 2 Players", "sub": "Same phone: bottom half vs top half", "multi": true, "action": _start_game.bind(Mode.TWO_PLAYER)},
 		] + ([{"text": "🌐 Online", "sub": "Play a friend on another phone", "multi": true, "color": HomeKit.PURPLE, "action": _on_online_pressed}] if online else []),
 		"restart": _play_again,
-		"helps": [{"text": "✂ Shrink", "how": "Cuts your snake to half its length (solo games).", "action": _help_shrink}],
+		# (until 2026-12-23: "helps": [{"text": "✂ Shrink", "how": "Cuts your snake to half its length (solo games).", "action": _help_shrink}])
+		# The one help is a Continue on the solo result card (money model, owner 2026-12-23), not in the pause menu.
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "Solo: after a crash, go on from the same spot with a snake half as long. Once a round. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,

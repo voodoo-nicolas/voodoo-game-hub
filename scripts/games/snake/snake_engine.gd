@@ -177,6 +177,34 @@ func step() -> bool:
 		winner = alive[0] if alive.size() == 1 else -1
 	return game_over
 
+## Continue after a solo crash (the kit's one help, STANDARDS §17; owner 2026-12-23): the snake lives
+## again where it stopped, half as long (at least START_LEN), with a free cell beside its head.
+func revive() -> bool:
+	if not game_over or players() != 1 or snakes[0].alive:
+		return false
+	var s: Dictionary = snakes[0]
+	s.body = s.body.slice(0, maxi(START_LEN, s.body.size() / 2))
+	s.pending = s.dir
+	s.turns = []
+	s.alive = true
+	while s.body.size() > START_LEN and not _has_way_out(s):
+		s.body.pop_back()
+	game_over = false
+	return true
+
+func _has_way_out(s: Dictionary) -> bool:
+	for d in DELTA:
+		if d != OPPOSITE[s.dir] and _cell_free(s.body[0] + DELTA[d]):
+			return true
+	return false
+
+## Would a waiting snake crash on its very first step if it set off towards d?
+func start_blocked(i: int, d: int) -> bool:
+	var s: Dictionary = snakes[i]
+	if s.pending != s.dir:
+		return false
+	return not _cell_free(s.body[0] + DELTA[s.dir if d == OPPOSITE[s.dir] else d])
+
 # ---------- computer opponent ----------
 
 ## A cautious greedy snake: never steps into certain death, prefers moves
