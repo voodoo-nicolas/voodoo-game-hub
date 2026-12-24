@@ -20,6 +20,9 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
   texts, sign-in errors in Spanish, Terms 1.2.0 (15-day trial, two tiers: every player is asked to accept again), kit
   `HomeKit.demo()` / `open_full()`. Replaces the text fix on `claude/cranky-pare-9f3355` (do not merge that branch).
   Order: 12 demo packs -> `hub.py tiers --apply` pushed -> this app.
+  State 2026-12-24: 11 demo packs built and tested, NOT published (IQ Test waits for the owner: Supabase anonymous sign-ins). Tiers and
+  Stonewater public are committed on the branch only. 137 free games are already live for build 73 (master de207828).
+  Open for the owner: Terms 1.2.0 promise 30 days' notice of changes but start the same day; Play offer (15 days, $2.99 x 3, $4.99).
 
 ## To check before releasing
 - Play bundle b78+: `hub.py aab` now adds the native debug symbols and signs the bundle again; check its log line
