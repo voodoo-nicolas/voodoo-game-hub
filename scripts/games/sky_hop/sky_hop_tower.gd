@@ -378,6 +378,17 @@ func _hurt(ev: Array) -> void:
 func _over(p: Dictionary) -> bool:
 	return absf(wrap_d(p.x, px)) < (p.w + HOPPER_W) / 2.0
 
+## The Continue help: three hearts, back on the last solid stone.
+func revive() -> void:
+	over = false
+	hearts = 3
+	slide = 0.0
+	var p: Dictionary = platforms[last_land]
+	px = p.x
+	py = p.y + 0.05
+	vy = JUMP
+	hurt = HURT_T
+
 ## Rocket boost from outside (🚀 help).
 func boost() -> void:
 	rocket = ROCKET_T

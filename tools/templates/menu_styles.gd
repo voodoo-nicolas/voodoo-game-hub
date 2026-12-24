@@ -1436,8 +1436,15 @@ class MenuLanding extends Control:
 		var s := clampf(minf(W, H) * 0.085, 48.0, 64.0)
 		var foot := H - pad - s - 28.0
 		var top := bottom + 14.0
+		foot -= float(kit.cfg.get("ring_foot", 0.0))   # optional: room the game keeps for its own switch above the icons
+		var few := mains.size() <= 2   # 2026-12-24: one or two rows get a big ring with the drawing beside or above it (was a tiny ring on an empty screen)
+		var ltop := top
+		if few and not wide:
+			top += (foot - top) * 0.52
 		var pitch := clampf((foot - top) / (float(maxi(1, mains.size())) + 0.6), 48.0, H * 0.1)
 		var fs := int(clampf(pitch * 0.4, 18.0, 30.0))
+		if few:
+			top += maxf(0.0, (foot - top - pitch * (float(mains.size()) + 0.3)) * 0.5)
 		var y := top
 		var rw := minf(W * 0.8, 520.0)
 		for i in mains.size():
@@ -1450,8 +1457,17 @@ class MenuLanding extends Control:
 			y += p
 		var mid := (top + y) * 0.5
 		var d := minf(minf(W * 0.92, (y - top) * 1.35), H * 0.8)
+		if few:
+			d = minf(foot - (ltop if wide else ltop + (foot - ltop) * 0.5), W * 0.6)
 		back.ring = Rect2(W * 0.5 - d * 0.5, mid - d * 0.5, d, d)
-		_put_logo(Rect2(W * 0.5 - d * 0.3, mid - d * 0.3, d * 0.6, d * 0.6))
+		if few and logo:
+			logo.modulate.a = 1.0   # it stands free, nothing on top of it
+		if not few:
+			_put_logo(Rect2(W * 0.5 - d * 0.3, mid - d * 0.3, d * 0.6, d * 0.6))
+		elif wide:
+			_put_logo(Rect2(pad, ltop, W * 0.5 - d * 0.5 - pad * 2.0, foot - ltop))
+		else:
+			_put_logo(Rect2(pad, ltop, W - pad * 2.0, (foot - ltop) * 0.48))
 		var util_w := float(utils.size()) * (s + 10.0) - 10.0
 		_icons(utils, (W - util_w) * 0.5, H - pad - s - 22.0, s, 10.0)
 		caption.position = Vector2(0, H - pad - 22.0)
