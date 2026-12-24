@@ -405,7 +405,7 @@ func _draw_table() -> void:
 				if engine.has_crew() and v > 0:
 					label = tr("Kept") if engine.hold[i] else tr("Cargo")
 		if label != "":
-			table.draw_string(font, Vector2(r.position.x - 10, r.end.y + s * 0.24 + 24.0), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20, 20, Color(1, 1, 1, 0.8))
+			table.draw_string(font, Vector2(r.position.x - 10, r.end.y + s * 0.24 + 24.0), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20, DiceKit.fit_size(font, label, r.size.x + 14, 20), Color(1, 1, 1, 0.8))
 	if engine.has_crew():
 		table.draw_string(font, Vector2(0, first.end.y + s * 0.24 + LABEL_H + 38.0), tr("Cargo: %d") % engine.cargo(), HORIZONTAL_ALIGNMENT_CENTER, table.size.x, 40, Color.WHITE)
 
@@ -707,7 +707,8 @@ func _add_dice_options(box: VBoxContainer) -> void:
 # ---------- review steps (tools/box_steps.json; never called by the game) ----------
 
 func review_options() -> void:
-	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
 	home._show_options()
 
 func review_play() -> void:

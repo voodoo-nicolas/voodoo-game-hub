@@ -1475,7 +1475,19 @@ class MenuLanding extends Control:
 		var pitch := clampf((H - bottom - pad - 10.0) / float(maxi(1, rows.size())), 48.0, H * 0.085)
 		var fs := int(clampf(pitch * 0.4, 16.0, 26.0))
 		var rw := W * 0.38 if wide else minf(W - pad * 2.0, 480.0)
-		_rows(rows, pad, bottom + 12.0, rw, pitch, fs)
+		# 2026-12-24 (dice audit): in a wide window a long list ran off the bottom (Options and Hub
+		# out of reach: Spanish at text size 1.4, or a RESUME row more). It then takes two columns.
+		var room := H - bottom - pad - 10.0
+		if wide and room < rows.size() * 48.0:
+			var left := _of(["resume", "quick", "main"])
+			var right := _of(["util", "hub"])
+			pitch = clampf(room / float(maxi(1, maxi(left.size(), right.size()))), 48.0, H * 0.105)
+			fs = int(clampf(pitch * 0.4, 16.0, 24.0))
+			rw = W * 0.21
+			_rows(left, pad, bottom + 12.0, rw, pitch, fs)
+			_rows(right, pad + rw + 14.0, bottom + 12.0, rw, pitch, fs)
+		else:
+			_rows(rows, pad, bottom + 12.0, rw, pitch, fs)
 		if wide:
 			_put_logo(Rect2(W * 0.46, H * 0.1, W * 0.52, H * 0.85))
 		else:
