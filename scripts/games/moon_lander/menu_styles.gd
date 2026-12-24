@@ -957,7 +957,7 @@ class MenuLanding extends Control:
 			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.tooltip_text = str(e.nm)
 		b.pressed.connect(e.cb)
-		var icon: bool = (e.kind == "util" and _util_icons()) or (e.kind == "hub" and style in ["ghost", "monument", "split", "marquee", "bento", "crest", "holo", "ransom", "stagger", "diamond"])
+		var icon: bool = (e.kind == "util" and _util_icons()) or (e.kind == "hub" and style in ["ghost", "monument", "split", "marquee", "bento", "crest", "holo", "ransom", "stagger", "diamond", "stickers"])
 		e["icon"] = icon
 		if icon:
 			var fr := Frame.new()
@@ -1635,7 +1635,7 @@ class MenuLanding extends Control:
 			var badge_w := 140.0
 			if wide:
 				var ms := minf(minf(W * 0.24, H * 0.42), (W - base_w) * 0.5 - pad * 2.0)
-				_put_logo(Rect2(pad * 2.0, (H - ms) * 0.5, ms, ms) if ms > 60.0 else Rect2())
+				_put_logo(Rect2(pad * 2.0, maxf((H - ms) * 0.5, bottom + 14.0), ms, ms) if ms > 60.0 else Rect2())   # never on the tagline
 			else:
 				var y_end := y - gap + 8.0
 				var room := H - pad - hub_h - 8.0 - y_end
@@ -1778,7 +1778,7 @@ class MenuLanding extends Control:
 		var area: Rect2
 		if wide:
 			area = Rect2(W * 0.48, pad, W * 0.52 - pad, H - pad * 2.0)
-			_put_logo(Rect2(pad, bottom + 10.0, W * 0.42, H - bottom - pad - 10.0))
+			_put_logo(Rect2(pad, bottom + 10.0, W * 0.42, H - bottom - pad - 54.0))   # 44 of it: the footer line under the drawing
 		else:
 			area = Rect2(pad, bottom + 14.0, W - pad * 2.0, H - bottom - pad - 14.0)
 			_put_logo(Rect2())
@@ -1820,8 +1820,9 @@ class MenuLanding extends Control:
 	## S11 Sticker Board
 	func _lay_stickers(W: float, H: float, wide: bool) -> void:
 		var pad := 22.0
-		var mains := _of(["resume", "quick", "main", "hub"])
-		var utils := _of(["util"])
+		# (until 2026-12-24 the Hub button was a sticker under PLAY: it landed on the faces in the owner's pictures)
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util", "hub"])
 		_tint_icons(utils)
 		var tw := W - pad * 2.0
 		var bottom := _place_title(Rect2(pad, pad + 4.0, tw, H * (0.22 if wide else 0.16)))
@@ -1837,7 +1838,7 @@ class MenuLanding extends Control:
 		var bh := clampf((foot - bottom - 20.0 - gap * float(rows)) / float(maxi(1, rows)), 54.0, 90.0)
 		var bw := minf(W * (0.34 if cols == 2 else 0.72), 440.0)
 		var total_h := bh * float(rows) + gap * float(rows - 1)
-		var top := bottom + 20.0 + maxf(0.0, (foot - bottom - 20.0 - total_h) * 0.4)
+		var top := bottom + 20.0 + maxf(0.0, (foot - bottom - 20.0 - total_h) * (0.12 if n == 1 else 0.4))   # one button: high up, clear of the picture
 		var fs := int(clampf(bh * 0.34, 18.0, 30.0))
 		for i in n:
 			var e: Dictionary = mains[i]

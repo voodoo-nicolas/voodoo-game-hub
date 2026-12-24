@@ -18729,5 +18729,11 @@
  "Note": null,
  "Muncher": "Comilón",
  "After game over, you get three lives back and play on in the same maze. Once a game. Your best score stays as it was before the Continue.": "Al terminar la partida, recuperas tres vidas y sigues en el mismo laberinto. Una vez por partida. Tu mejor puntuación queda como estaba antes de continuar.",
- "❤ Continue gives you three lives back in the same maze after game over, once a game. Your best score stays as it was before.": "❤ Continuar te devuelve tres vidas en el mismo laberinto al terminar la partida, una vez por partida. Tu mejor puntuación queda como estaba antes."
+ "❤ Continue gives you three lives back in the same maze after game over, once a game. Your best score stays as it was before.": "❤ Continuar te devuelve tres vidas en el mismo laberinto al terminar la partida, una vez por partida. Tu mejor puntuación queda como estaba antes.",
+ "Lander": "Módulo lunar",
+ "Slab colours": "Colores de los bloques",
+ "After your last crash, you get three landers back and try the same level again. Once a game. Your best score stays as it was before the Continue.": "Después de tu último choque, recuperas tres naves y vuelves a intentar el mismo nivel. Una vez por partida. Tu mejor puntuación queda como estaba antes de continuar.",
+ "After a miss, the top of the tower grows wide again and you build on. Once a game. Your best height stays as it was before the Continue.": "Después de un fallo, la cima de la torre vuelve a ser ancha y sigues construyendo. Una vez por partida. Tu mejor altura queda como estaba antes de continuar.",
+ "❤ Continue gives you three landers back on the same level after your last crash, once a game. Your best score stays as it was before.": "❤ Continuar te devuelve tres naves en el mismo nivel después de tu último choque, una vez por partida. Tu mejor puntuación queda como estaba antes.",
+ "❤ Continue makes the top of the tower wide again after a miss, once a game. Your best height stays as it was before.": "❤ Continuar vuelve a ensanchar la cima de la torre después de un fallo, una vez por partida. Tu mejor altura queda como estaba antes."
 }

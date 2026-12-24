@@ -1778,7 +1778,7 @@ class MenuLanding extends Control:
 		var area: Rect2
 		if wide:
 			area = Rect2(W * 0.48, pad, W * 0.52 - pad, H - pad * 2.0)
-			_put_logo(Rect2(pad, bottom + 10.0, W * 0.42, H - bottom - pad - 10.0))
+			_put_logo(Rect2(pad, bottom + 10.0, W * 0.42, H - bottom - pad - 54.0))   # 44 of it: the footer line under the drawing
 		else:
 			area = Rect2(pad, bottom + 14.0, W - pad * 2.0, H - bottom - pad - 14.0)
 			_put_logo(Rect2())

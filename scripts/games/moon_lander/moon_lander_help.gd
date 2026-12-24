@@ -13,6 +13,7 @@ const HOW := [
 	"Narrow pads pay more: ×2, ×3 and ×5. Fuel left over and a soft touchdown add to the score.",
 	"Each landing brings new mountains, narrower pads, a little less fuel and a little more gravity. A crash costs one of your 3 landers.",
 	"🚀 RELOADED: huge maps three screens wide that scroll with you, deep canyons, mesas, spires, craters and cliff staircases. Every level is the same map each time. The ×5 pad hides at the lowest point; the minimap shows where the pads are.",
+	"❤ Continue gives you three landers back on the same level after your last crash, once a game. Your best score stays as it was before.",
 	"⏸ pauses; Resume on the Home screen keeps your score, level and landers, and starts a fresh descent.",
 ]
 const TIPS := [
