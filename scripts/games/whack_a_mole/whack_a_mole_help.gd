@@ -6,10 +6,11 @@ const ID := "whack_a_mole"
 const TITLE := "Bop the Mole"
 const GOAL := "Whack as many moles as you can in 30 seconds."
 const HOW := [
-	"Tap Start Round, then tap each mole as it pops up out of a hole.",
+	"Tap each mole as it pops up out of a hole.",
 	"Every hit scores a point. Moles duck back down if you're too slow.",
 	"The round ends when the timer runs out.",
-	"⏸ pauses the clock. A round is only 30 seconds, so it isn't saved for later.",
+	"❤ Continue gives you 10 seconds more when time runs out, once a round. Your best score stays as it was before.",
+	"⏸ pauses the clock. Leave a round and Resume carries on where you were.",
 ]
 const TIPS := [
 	"Keep your finger near the middle of the board: every hole is close by.",
