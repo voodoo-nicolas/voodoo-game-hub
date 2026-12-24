@@ -1,5 +1,5 @@
 {
- "hash": "233d75be573d69ab",
+ "hash": "f5828a5f9cd70839",
  "date": "2026-12-24",
  "screens": [
   {
@@ -28,9 +28,8 @@
   },
   {
    "id": "win",
-   "boxes": 4,
+   "boxes": 3,
    "names": [
-    "Pass 3 cards to East → (Button)",
     "@PanelContainer@41 (PanelContainer)",
     "Play Again (Button)",
     "@PanelContainer@185 (PanelContainer)"
@@ -63,9 +62,8 @@
   },
   {
    "id": "win",
-   "boxes": 4,
+   "boxes": 3,
    "names": [
-    "Pass 3 cards to East → (Button)",
     "@PanelContainer@41 (PanelContainer)",
     "Play Again (Button)",
     "@PanelContainer@185 (PanelContainer)"
@@ -98,9 +96,8 @@
   },
   {
    "id": "win",
-   "boxes": 4,
+   "boxes": 3,
    "names": [
-    "Pass 3 cards to East → (Button)",
     "@PanelContainer@41 (PanelContainer)",
     "Play Again (Button)",
     "@PanelContainer@185 (PanelContainer)"
