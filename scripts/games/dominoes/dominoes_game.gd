@@ -651,7 +651,9 @@ func _on_table_input(event: InputEvent) -> void:
 
 func _draw_home_logo(c: Control) -> void:
 	var u := minf(c.size.y / 3.0, 50.0)
-	var o := c.size / 2.0 - Vector2(0, u * 0.35)  # clear of the Skull Mode badge under it
+	var o := c.size / 2.0 - Vector2(0, u * 0.35)
+	if size.x < size.y:
+		o.x = u * 3.2 - c.position.x / c.scale.x  # a phone: bottom left, the Skull Mode badge sits bottom right
 	_draw_tile(c, Rect2(o + Vector2(-u * 2.6, -u * 0.5), Vector2(u * 2.0, u)), 6, 4, false, RIM)
 	_draw_tile(c, Rect2(o + Vector2(-u * 0.5, -u * 1.0), Vector2(u, u * 2.0)), 4, 4, true, HomeKit.MAGENTA, true)
 	_draw_tile(c, Rect2(o + Vector2(u * 0.6, -u * 0.5), Vector2(u * 2.0, u)), 4, 1, false, RIM)
@@ -748,7 +750,8 @@ func _add_dice_options(box: VBoxContainer) -> void:
 # ---------- review steps (tools/box_steps.json; never called by the game) ----------
 
 func review_options() -> void:
-	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
 	home._show_options()
 
 func review_play() -> void:
