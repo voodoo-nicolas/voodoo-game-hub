@@ -158,6 +158,7 @@ const STRINGS := {
 		"None yet — keep playing!": "Todavía ninguno: ¡sigue jugando!",
 		"Normal": "Normal",
 		"Nov": "Nov",
+		"OK": "OK",
 		"Objectives": "Objetivos",
 		"Oct": "Oct",
 		"Off": "No",

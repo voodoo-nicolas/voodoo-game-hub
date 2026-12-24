@@ -114,6 +114,7 @@ const STRINGS := {
 		"None yet — keep playing!": "Todavía ninguno: ¡sigue jugando!",
 		"Normal": "Normal",
 		"Not now": "Ahora no",
+		"OK": "OK",
 		"Only about 2 people in 100 reach 130. The medal is given for a 130+ score with proof it is not luck: a very tight ± (4.5 or less) and at least 3 very hard questions answered right in that section (Voodoo IQ: at least 2 in each of Logic, Spatial and Verbal).": "Solo unas 2 de cada 100 personas llegan a 130. La medalla se da por un puntaje de 130+ con prueba de que no es suerte: un ± muy ajustado (4,5 o menos) y al menos 3 preguntas muy difíciles bien respondidas en esa sección (Voodoo IQ: al menos 2 en cada una de Lógica, Espacial y Verbal).",
 		"Opponent disconnected — waiting...": "Tu rival se desconectó — esperando...",
 		"Opponent's turn (%s)": "Turno del rival (%s)",

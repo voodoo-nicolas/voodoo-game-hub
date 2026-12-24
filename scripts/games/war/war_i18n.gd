@@ -29,6 +29,7 @@ const STRINGS := {
 		"Best score": "Mejor puntaje",
 		"Best streak": "Mejor racha",
 		"Both players tap Flip!": "¡Los dos jugadores tocan Voltear!",
+		"CPU": "CPU",
 		"CPU wins the game!": "¡La CPU gana la partida!",
 		"CPU: 26": "CPU: 26",
 		"Choose how to play": "Elige cómo jugar",

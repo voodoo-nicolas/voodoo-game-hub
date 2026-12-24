@@ -267,6 +267,7 @@ const STRINGS := {
 		"Nothing. No keys, no coins. Where is my coat?": "Nada. Sin llaves, sin monedas. ¿Dónde está mi abrigo?",
 		"Nothing. Nothing strange here. Anything else, or are you leaving?": "Nada. Aquí no pasa nada raro. ¿Algo más o ya se van?",
 		"Nov": "Nov",
+		"OK": "OK",
 		"Oct": "Oct",
 		"Off": "No",
 		"On": "Sí",

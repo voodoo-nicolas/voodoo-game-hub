@@ -83,6 +83,7 @@ const STRINGS := {
 		"Look": "Aspecto",
 		"Losses": "Derrotas",
 		"MAIN MENU": "MENÚ PRINCIPAL",
+		"MAX": "MÁX",
 		"May": "May",
 		"Medium": "Medio",
 		"Menu": "Menú",

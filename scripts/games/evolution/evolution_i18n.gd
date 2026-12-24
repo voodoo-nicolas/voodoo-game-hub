@@ -384,6 +384,7 @@ const STRINGS := {
 		"Orange": "Naranja",
 		"Orca": "Orca",
 		"Overcharge": "Sobrecarga",
+		"PLAY": "JUGAR",
 		"Papilloma": "Papiloma",
 		"Paramecium": "Paramecio",
 		"Paused": "En pausa",

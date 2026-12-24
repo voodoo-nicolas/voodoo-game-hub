@@ -3331,15 +3331,26 @@ def _gd_unescape(lit: str) -> str:
     return lit.encode("latin-1", "backslashreplace").decode("unicode_escape") if "\\" in lit else lit
 
 
-def _display_literals(path: Path) -> list[str]:
+def _caps_words(master: dict) -> frozenset[str]:
+    """Single all-capitals words ("PLAY", "MODES") look like code, so _NOT_TEXT_RE skips them; the ones
+    es.json has Spanish for are text the player reads (2026-12-24: they stayed English in 38 games)."""
+    return frozenset(k for k, v in master.items() if v and re.fullmatch(r"[A-ZÑ]{2,}", k))
+
+
+def _display_literals(path: Path, caps: frozenset[str] = frozenset()) -> list[str]:
     out: list[str] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    source = path.read_text(encoding="utf-8")
+    # A word list (Five Letters, Word Wheel: 100+ capitals words) is puzzle data, never translated;
+    # a menu or game script has 21 at most.
+    if caps and len(set(re.findall(r'"([A-ZÑ]{2,})"', source))) > 50:
+        caps = frozenset()
+    for line in source.splitlines():
         code = line.strip()
         if code.startswith("#") or code.startswith("const ") and "preload(" in code:
             continue
         for raw in _LITERAL_RE.findall(line):
             text = _gd_unescape(raw)
-            if not _NOT_TEXT_RE.match(text) and re.search(r"[A-Za-z]{2,}", text) and text not in out:
+            if (text in caps or not _NOT_TEXT_RE.match(text)) and re.search(r"[A-Za-z]{2,}", text) and text not in out:
                 out.append(text)
     return out
 
@@ -3384,11 +3395,12 @@ def cmd_i18n(_args) -> None:
     the master file doesn't know yet."""
     master: dict = json.loads(I18N_MASTER.read_text(encoding="utf-8")) if I18N_MASTER.is_file() else {}
     missing: dict[str, list[str]] = {}
+    caps = _caps_words(master)
 
     def collect(files: list[Path]) -> dict[str, str]:
         found: dict[str, str] = {}
         for f in files:
-            for text in _display_literals(f):
+            for text in _display_literals(f, caps):
                 if text not in master:
                     missing.setdefault(text, []).append(str(f.relative_to(ROOT)))
                 elif master[text] is not None:

@@ -97,6 +97,7 @@ const STRINGS := {
 		"Player": "Jugador",
 		"Push the stick left or right to tilt the lander. Hold the flame button (or push the stick up) to fire the engine: it pushes the way the nose points and burns fuel.": "Mueve el joystick a izquierda o derecha para inclinar el módulo. Mantén el botón de llama (o empuja el joystick hacia arriba) para encender el motor: empuja hacia donde apunta la nariz y gasta combustible.",
 		"Quick Play": "Juego rápido",
+		"RELOADED": "RECARGADO",
 		"RELOADED best score": "Mejor puntaje RECARGADO",
 		"RELOADED games": "Partidas RECARGADO",
 		"RELOADED highest level": "Nivel más alto RECARGADO",

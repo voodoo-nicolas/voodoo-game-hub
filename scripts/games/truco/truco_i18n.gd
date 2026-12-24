@@ -22,6 +22,7 @@ const STRINGS := {
 		"Be first to 15 points against the computer, winning hands with your cards, your calls and a good bluff.": "Llegá primero a 15 puntos contra la computadora, ganando manos con tus cartas, tus cantos y un buen engaño.",
 		"Best score": "Mejor puntaje",
 		"Best streak": "Mejor racha",
+		"CPU": "CPU",
 		"CPU plays %s.": "La CPU juega %s.",
 		"CPU: %s!": "CPU: ¡%s!",
 		"CPU: No quiero.": "CPU: No quiero.",

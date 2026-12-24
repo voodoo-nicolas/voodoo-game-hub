@@ -94,6 +94,7 @@ const STRINGS := {
 		"No scores yet — be the first!": "Aún no hay puntajes — ¡sé el primero!",
 		"None yet — keep playing!": "Todavía ninguno: ¡sigue jugando!",
 		"Nov": "Nov",
+		"OK": "OK",
 		"Oct": "Oct",
 		"Off": "No",
 		"On": "Sí",

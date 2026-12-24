@@ -269,6 +269,7 @@ const STRINGS := {
 		"Overdrive": "Sobremarcha",
 		"Overtime": "Tiempo extra",
 		"Overtime: +%s": "Tiempo extra: +%s",
+		"PLAY": "JUGAR",
 		"Pause": "Pausa",
 		"Paused": "En pausa",
 		"Peace Talks": "Charlas de Paz",

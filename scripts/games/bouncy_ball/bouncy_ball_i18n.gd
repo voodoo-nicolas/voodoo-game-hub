@@ -101,6 +101,7 @@ const STRINGS := {
 		"Look": "Aspecto",
 		"Losses": "Derrotas",
 		"MAIN MENU": "MENÚ PRINCIPAL",
+		"MAX": "MÁX",
 		"Matchmaker": "Combinador",
 		"May": "May",
 		"Medium": "Medio",

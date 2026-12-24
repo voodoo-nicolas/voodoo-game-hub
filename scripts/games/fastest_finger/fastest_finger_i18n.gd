@@ -35,6 +35,7 @@ const STRINGS := {
 		"Find the odd one!": "¡Encuentra el diferente!",
 		"Finger Fight": "Duelo de dedos",
 		"First finger on the right answer wins the point.": "El primer dedo en la respuesta correcta se lleva el punto.",
+		"GO": "IR",
 		"GO!": "¡YA!",
 		"Hard": "Difícil",
 		"Help": "Ayuda",

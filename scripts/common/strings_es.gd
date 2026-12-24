@@ -339,6 +339,7 @@ const ES := {
 	"Not rated": "Sin clasificación",
 	"Not signed in. Sign in to keep your best scores on every device.": "No has iniciado sesión. Inicia sesión para guardar tus récords en todos tus dispositivos.",
 	"Nothing to paste yet. Sign in with Google or Facebook in the browser, copy the code, then tap this.": "Aún no hay nada que pegar. Inicia sesión con Google o Facebook en el navegador, copia el código y toca aquí.",
+	"OK": "OK",
 	"Off": "No",
 	"Off mutes everything.": "Apagado silencia todo.",
 	"Off the Mark": "Arrancando",

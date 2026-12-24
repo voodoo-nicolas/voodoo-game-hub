@@ -350,6 +350,15 @@ class HubPy(unittest.TestCase):
         self.assertIn('"desc"', out[0])
         self.assertIn("§18", out[0])
 
+    def test_capitals_words_reach_the_spanish_files(self):
+        caps = self.hub._caps_words({"PLAY": "JUGAR", "TABLE": "MESA", "SFX": None, "Play": "Jugar"})
+        self.assertEqual(caps, {"PLAY", "TABLE"})
+        words = ", ".join('"%s"' % (a + b + "X") for a in "ABCDEFGH" for b in "ABCDEFGH")
+        root = make_repo({"menu.gd": 'b.text = tr("PLAY")\nbus = "SFX"\n', "words.gd": 'const W = ["TABLE", %s]\n' % words})
+        self.assertEqual(self.hub._display_literals(root / "menu.gd", caps), ["PLAY"])
+        self.assertEqual(self.hub._display_literals(root / "words.gd", caps), [])   # a puzzle's word list
+        self.assertEqual(self.hub._display_literals(root / "menu.gd"), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -60,6 +60,7 @@ const STRINGS := {
 		"Easy": "Fácil",
 		"Every shot on target earns a star.": "Si todos los disparos dan en el blanco, ganas una estrella.",
 		"Expert": "Experto",
+		"FIRE": "DISPARAR",
 		"Fawn": "Cervatillo",
 		"Feb": "Feb",
 		"Finish all 24 contracts.": "Cumple los 24 contratos.",

@@ -17,6 +17,7 @@ const STRINGS := {
 		"Badges": "Logros",
 		"Best score": "Mejor puntaje",
 		"Best streak": "Mejor racha",
+		"CPU": "CPU",
 		"CPU closes the hand.": "La CPU cierra la mano.",
 		"CPU draws from the deck.": "La CPU roba del mazo.",
 		"CPU takes %s.": "La CPU toma %s.",

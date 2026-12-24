@@ -77,6 +77,8 @@ const STRINGS := {
 		"Quick Play": "Juego rápido",
 		"Raiders burned your cove. Take up the gaff.": "Los saqueadores quemaron tu cala. Empuña el bichero.",
 		"Resume": "Continuar",
+		"SHIELD": "ESCUDO",
+		"SWORD": "ESPADA",
 		"Screen": "Pantalla",
 		"Screenshot saved!": "¡Captura guardada!",
 		"Sep": "Sep",
