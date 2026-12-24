@@ -175,7 +175,6 @@ func _build_home() -> void:
 		"restart": _restart,
 		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
 		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
-		"options": _add_card_backs,
 		"helps": [{"text": "💡 Hint", "how": "Plays a good card for you (or passes when nothing fits). A game won with a hint is not counted in Wins.", "action": _help_play}],
 		"board": "Wins",
 		"board_note": "Games won.",
@@ -216,7 +215,7 @@ func _restart() -> void:
 	cpu_timer.stop()
 	engine.new_game(cpus + 1)
 	_sfx("card_shuffle")
-	last_msg = tr("%s opens with the 9 of oros.") % _name(engine.last.p)
+	last_msg = tr("You open with the 9 of oros.") if engine.last.p == 0 else tr("%s opens with the 9 of oros.") % _name(engine.last.p)
 	end_dialog.visible = false
 	_update()
 
@@ -403,10 +402,6 @@ func _help_play() -> bool:
 func _bare_dialog(d: Control) -> void:
 	for b in d.find_children("*", "Button", true, false).slice(1):
 		HomeKit.bare_button(b, HomeKit.BUTTON)
-
-## ⚙ Options: the card backs (subscriber looks).
-func _add_card_backs(body: VBoxContainer) -> void:
-	CardBacks.add_options(home, body, board.queue_redraw)
 
 ## Reviews for hub.py boxes (tools/box_steps.json).
 func review_play() -> void:

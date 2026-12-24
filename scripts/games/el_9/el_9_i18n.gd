@@ -120,6 +120,7 @@ const STRINGS := {
 		"You get one help in this game. It comes back 12 hours after you use it. Subscribers get 5 a day.": "Tienes una ayuda en este juego. Vuelve 12 horas después de usarla. Los suscriptores tienen 5 al día.",
 		"You hold up to 3 helps in this game (⏸ pause menu). One comes back 24 hours after the last one you used, then one more every 24 hours.": "Tienes hasta 3 ayudas en este juego (menú de pausa ⏸). Recuperas una 24 horas después de la última que usaste, y luego una más cada 24 horas.",
 		"You lose!": "¡Perdiste!",
+		"You open with the 9 of oros.": "Abrís con el 9 de oros.",
 		"You pass.": "Pasás.",
 		"You play %s.": "Jugás %s.",
 		"You win!": "¡Ganaste!",
