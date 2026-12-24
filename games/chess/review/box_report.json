@@ -1,6 +1,6 @@
 {
- "hash": "d916b1d6f2cff924",
- "date": "2026-12-23",
+ "hash": "f145240ca997d720",
+ "date": "2026-12-24",
  "screens": [
   {
    "id": "landing",
@@ -37,6 +37,60 @@
    "run": "phone 405x720"
   },
   {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "puzzles",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "lessons",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "ongoing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "ask",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@94 (PanelContainer)",
+    "🏳 Resign (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@94 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
    "id": "landing",
    "boxes": 3,
    "names": [
@@ -71,6 +125,60 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "puzzles",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "lessons",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "ongoing",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "ask",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@94 (PanelContainer)",
+    "🏳 Resign (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@94 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "landing",
    "boxes": 3,
    "names": [
@@ -102,6 +210,60 @@
    "id": "options",
    "boxes": 0,
    "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "puzzles",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "lessons",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "ongoing",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "ask",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@94 (PanelContainer)",
+    "🏳 Resign (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@94 (PanelContainer)",
+    "Play Again (Button)"
+   ],
    "run": "PC 1540x720"
   }
  ]
