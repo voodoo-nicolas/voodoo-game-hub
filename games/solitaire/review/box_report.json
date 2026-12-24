@@ -1,5 +1,5 @@
 {
- "hash": "1438641237e0538d",
+ "hash": "d136d9c03687e329",
  "date": "2026-12-24",
  "screens": [
   {
@@ -117,7 +117,7 @@
    "names": [
     "@PanelContainer@44 (PanelContainer)",
     "🃏  New deal (Button)",
-    "@PanelContainer@566 (PanelContainer)"
+    "@PanelContainer@544 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },

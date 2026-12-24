@@ -278,8 +278,8 @@ func _tile(caption: String, color: Color, value: float, is_time: bool, record: b
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	p.add_child(v)
-	var cap := HomeKit.label(caption, 22, HomeKit.DIM, true, true)   # wraps: "Partidas ganadas" pushed the panel off the phone
-	var longest := 0.0   # the column is never narrower than its longest word ("ganada / s")
+	var cap := HomeKit.label(caption, 22, HomeKit.DIM, true, true)   # wraps: the long Spanish caption pushed the panel off the phone
+	var longest := 0.0   # the column is never narrower than its longest word
 	for word in tr(caption).split(" "):
 		longest = maxf(longest, cap.get_theme_font("font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, cap.get_theme_font_size("font_size")).x)
 	cap.custom_minimum_size.x = ceilf(longest) + 4.0
