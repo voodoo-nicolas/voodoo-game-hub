@@ -61,7 +61,7 @@ the_runner,adventure,own carousel Landing (kept),full,art (owner painting: hanga
 hesperia,dev (adventure),own text-list menu over key art (kept),full,art (temple cove at night),gold / night blue / sand,kit title,n,2026-12-17
 snake,arcade,carousel (stock; was S9 Cinema),full,owner picture (green snake in the leaves; strip on top / full height),snake green 8cff3a / glow orange / sky blue,own neon title,y,2026-12-23
 block_drop,arcade,carousel (stock; title over picture over PLAY; modes as rows; was S10 Bento),full,owner art whole + faint falling pieces,yellow / cyan / pink on indigo,own blocky title,y,2026-12-24
-paddle_ball,arcade,Rail (was Cinema = Snake; Marquee = Brick Breaker),full,drawn court on starfield,cyan / coral / navy,own pixel title,n,2026-12-17
+paddle_ball,arcade,carousel (stock; court in perspective with a live rally; was Rail),full,drawn neon court (code),cyan / pink on night blue,own pixel title,y,2026-12-24
 brick_breaker,arcade,Marquee (kept),full,drawn bricks + paddle on warm starfield,orange / pink / plum,own rounded title,n,2026-12-17
 bird_hop,arcade,Slabs (kept),full,art (neon bird + pipes),yellow / sky blue / violet,own bubbly title,n,2026-12-17
 alien_attack,arcade,Ghost (kept),full,drawn pixel invader on starfield,lime / violet / pink,own pixel title,n,2026-12-17

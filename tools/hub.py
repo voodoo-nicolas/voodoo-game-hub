@@ -1289,7 +1289,7 @@ NO_CLOUD_SAVE = {
     "rock_blaster": "no progress to keep: endless waves; the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
     "reaction_test": "no progress of its own: the fastest time lives in GameInfo stats, which the app already syncs",
     "simon": "best level already follows the account (Auth.reconcile_stat simon_best_level)",
-    "paddle_ball": "no progress to keep: single matches to 7 points, no levels or unlocks (wins go to the stats/leaderboard)",
+    "paddle_ball": "one short match to 7 points that resumes on the device; wins are synced stats",
     "snake": "best solo score already follows the account (Auth.reconcile_stat snake_best); the saved round is a quick resume",
     "turned": "OWNER TO DECIDE: one story save that 'New' deletes; the cloud keeps the copy with more progress, so it would bring back a story the player chose to restart. Kept on the device until a cloud rule for story saves exists",
     "sky_raider": "arcade runs in two looks (Reloaded, Classic), no levels or unlocks; only the run in progress is saved (Resume); best scores are kit stats (synced)",
@@ -1354,6 +1354,7 @@ NO_SKULL_MODE = {
 
 NO_HELPS = {
     "archery": "head-to-head duel: a help would favour one shooter",
+    "paddle_ball": "a match against an opponent: a help would take a point off them (owner's plan, 2026-12-24)",
     "voodoo_iq": "a scored test: a help would change what the score means",
     "trace_it": "a tracing tool with no score or fail state",
     "trivia_battle": "head to head on one phone: a help favours one player",
