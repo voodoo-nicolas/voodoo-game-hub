@@ -164,7 +164,6 @@ const STRINGS := {
 		"Rise": "Subir",
 		"Rivals beaten": "Rivales derrotadas",
 		"Round %d": "Ronda %d",
-		"SNIPER SHOT": "TIRO CERTERO",
 		"START": "EMPEZAR",
 		"Screen": "Pantalla",
 		"Screenshot saved!": "¡Captura guardada!",

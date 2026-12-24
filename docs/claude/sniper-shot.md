@@ -1,4 +1,8 @@
-# Sniper Shot (id `sniper_shot`, Action): two women, two shores, three shots each
+# Deadly Divas (id `sniper_shot`, Action): two women, two shores, three shots each
+
+Named "Deadly Divas" by the owner 2026-12-24 (working title "Sniper Shot": files and id keep it). His picture
+(`reference/art/games/sniper_shot_landing_src.webp`) is the Landing, tile and preview; `tools/sniper_shot_title.py`
+letters the name (he asked for that) and never crops or repaints it. Hub tile + preview are APK-side.
 
 Owner, 2026-12-24: "a 1 versus 1 multiplayer game. You have 3 shots, then they have 3 shots at you... the wall and
 the stuff around you starts being destroyed... until somebody dies", store laid out like the reference pictures,

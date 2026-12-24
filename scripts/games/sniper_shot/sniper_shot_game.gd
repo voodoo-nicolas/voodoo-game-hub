@@ -1,6 +1,6 @@
 extends Control
 
-## Sniper Shot: a duel between two women with rifles, one on each shore. Three shots for you, three for her,
+## Deadly Divas (id sniper_shot): a duel between two women with rifles, one on each shore. Three shots for you, three for her,
 ## back and forth; what you hide behind breaks and never comes back. First one down loses.
 ## Rules: sniper_shot_engine.gd (pure logic). 3D: sniper_shot_world.gd + sniper_shot_woman.gd. Lists (women,
 ## rifles, gear, places, rivals): sniper_shot_data.gd. What is kept: sniper_shot_progress.gd. This script owns
@@ -189,7 +189,7 @@ func _build_ui() -> void:
 		cloud.setup("sniper_shot", Progress.PATH, Progress.score, _on_cloud_progress, Progress.merge)
 		add_child(cloud)
 	if ResourceLoader.exists(ONLINE_TABLE_PATH):
-		tbl = load(ONLINE_TABLE_PATH).new("sniper_shot", "Sniper Shot", _online_state)
+		tbl = load(ONLINE_TABLE_PATH).new("sniper_shot", "Deadly Divas", _online_state)
 		tbl.process_mode = Node.PROCESS_MODE_ALWAYS   # the kit pauses the tree under Home and the pause menu
 		add_child(tbl)
 		tbl.started.connect(_on_table_started)

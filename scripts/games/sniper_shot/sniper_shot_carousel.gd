@@ -269,6 +269,7 @@ class Menu extends Base:
 	var shop_btn: Button
 	var icons: HBoxContainer
 	var title_lbl: Label
+	var poster: Poster
 	var name_lbl := {}           # screen -> the big line under the picture
 	var sub_lbl := {}
 	var steps := {}              # screen -> [◀, ▶]
@@ -298,13 +299,16 @@ class Menu extends Base:
 		add_child(show)
 		show.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		show.setup(g)
+		poster = Poster.new()
+		add_child(poster)
+		poster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		shade = Shade.new()
 		add_child(shade)
 		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 		var land := add_screen("landing", "landing", show, false)
 		_bare(corner(land, "←", kit._on_hub_pressed))
-		title_lbl = title(land, kit.tr("SNIPER SHOT"))
+		title_lbl = title(land, kit.tr("DEADLY DIVAS"))
 		play_btn = go_button("PLAY", _on_play, 130)
 		play_btn.name = "Play"
 		land.add_child(play_btn)
@@ -536,7 +540,14 @@ class Menu extends Base:
 		var skin := str(g.skin)
 		show.wide = size.x > size.y * 1.1
 		show.side_x = -0.5
-		shade.mode = id
+		# the owner's picture stands behind the Landing and the plain screens; the 3D behind the rest
+		poster.visible = not (id in ["ladder", "place", "shop"]) and poster.pic != null
+		poster.lettered = id in ["landing", ""]
+		poster.queue_redraw()
+		show.visible = not poster.visible
+		title_lbl.visible = not poster.visible       # its name is lettered on the picture
+		shade.mode = id if id != "" else "landing"
+		shade.poster = poster.visible
 		shade.wide = show.wide
 		shade.queue_redraw()
 		match id:
@@ -719,10 +730,52 @@ class Menu extends Base:
 		if g != null:
 			_refresh()
 
+## The owner's picture (2026-12-24) with the game's name lettered on it. Wide: the whole picture, the name in
+## its scope ring. Upright: as much as fits her, the name between her and the buttons.
+class Poster extends Control:
+	const PATH := "res://games/sniper_shot/"
+	var pic: Texture2D = load(PATH + "landing_bg.jpg")
+	var one: Texture2D = load(PATH + "title_one.webp")
+	var two: Texture2D = load(PATH + "title_two.webp")
+	var lettered := true
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("1c0f07"))
+		if pic == null:
+			return
+		var p := pic.get_size()
+		if size.x > size.y * 1.1:
+			var k := maxf(size.x / p.x, size.y / p.y)
+			var at := Vector2((size.x - p.x * k) / 2.0, 0.0)
+			draw_texture_rect(pic, Rect2(at, p * k), false)
+			if lettered:
+				_letter(two, Rect2(size.x * 0.94 - minf(size.x * 0.40, 560.0), 10.0, minf(size.x * 0.40, 560.0), size.y * 0.36 - 22.0))
+		else:
+			# her left elbow to her right one across the screen (x 60-800 of the picture)
+			var k := maxf(size.x / 740.0, (size.y - 446.0) / p.y)
+			draw_texture_rect(pic, Rect2(Vector2(size.x / 2.0 - 430.0 * k, 0.0), p * k), false)
+			var h := p.y * k
+			draw_polygon(PackedVector2Array([Vector2(0, h * 0.72), Vector2(size.x, h * 0.72), Vector2(size.x, h + 1.0), Vector2(0, h + 1.0)]),
+				PackedColorArray([Color("1c0f0700"), Color("1c0f0700"), Color("1c0f07"), Color("1c0f07")]))
+			if lettered:
+				var w := minf(size.x - 40.0, 760.0)
+				_letter(one, Rect2((size.x - w) / 2.0, size.y - 446.0 - w * 0.23, w, w * 0.22))
+
+	## The lettering as large as the room allows, in its middle.
+	func _letter(t: Texture2D, room: Rect2) -> void:
+		if t == null:
+			return
+		var s := t.get_size() * minf(room.size.x / t.get_width(), room.size.y / t.get_height())
+		draw_texture_rect(t, Rect2(room.get_center() - s / 2.0, s), false)
+
 ## Darkens the 3D picture where the words stand.
 class Shade extends Control:
 	var mode := "landing"
 	var wide := false
+	var poster := false
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -731,6 +784,8 @@ class Shade extends Control:
 		var c := Color(0.03, 0.04, 0.10)
 		if mode in ["duels", "online", "records", "options"]:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(c, 0.72))
+			return
+		if poster:
 			return
 		_fade(Rect2(0, 0, size.x, size.y * 0.16), Color(c, 0.6), Color(c, 0.0), false)
 		if wide:

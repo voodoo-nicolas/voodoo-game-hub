@@ -4,7 +4,7 @@ extends RefCounted
 ## Written from sniper_shot_engine.gd / sniper_shot_game.gd; keep it in step with them.
 
 const ID := "sniper_shot"
-const TITLE := "Sniper Shot"
+const TITLE := "Deadly Divas"
 const GOAL := "Drop the woman on the other shore before she drops you. Three shots each, turn about."
 const HOW := [
 	"🎯 Your shot: drag anywhere to aim, or use the stick. FIRE shoots, ZOOM lifts and lowers the scope. Hold still for a moment and the scope calms down.",

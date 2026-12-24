@@ -424,9 +424,6 @@
  "August": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Aurora": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "BRIM#EA": [
   "scripts\\common\\game_teasers_rest.gd"
  ],
@@ -523,9 +520,6 @@
  "Chip": [
   "scripts\\games\\chess\\chess_carousel.gd"
  ],
- "Clover": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "Col": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
@@ -540,9 +534,6 @@
  ],
  "Copyright Bitstream, Inc. and Tavmjong Bah; DejaVu changes public domain; licence beside the font in assets/web_fonts/": [
   "scripts\\common\\third_party.gd"
- ],
- "Coral": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
  ],
  "Costumes": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
@@ -582,20 +573,11 @@
  "Dim": [
   "scripts\\games\\death\\death_carousel.gd"
  ],
- "Driftwood": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
- "Duchess": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "ENABLE word list": [
   "scripts\\common\\third_party.gd"
  ],
  "ESC_OWN_GAMES": [
   "scripts\\common\\gamepad_cursor.gd"
- ],
- "Echo": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
  ],
  "Elsa": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
@@ -840,9 +822,6 @@
  "Heal + 3 lives": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
- "Heron": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "Hit_Chest": [
   "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
@@ -900,9 +879,6 @@
  "Kofi": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Lady Hale": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "Lady Six": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
@@ -928,29 +904,17 @@
  "LibreOffice es_MX Hunspell dictionary": [
   "scripts\\common\\third_party.gd"
  ],
- "Longview": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "Lucia": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "MPL 1.1 (option of the MPL/GPL/LGPL tri-licence)": [
   "scripts\\common\\third_party.gd"
  ],
- "Mangrove": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "March": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Marshal": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "Marzo": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Mason": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
  ],
  "Mayo": [
   "scripts\\account\\consent_screen.gd"
@@ -994,9 +958,6 @@
  ],
  "Noviembre": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Nyx": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
  ],
  "October": [
   "scripts\\account\\consent_screen.gd"
@@ -1099,9 +1060,6 @@
  "Right": [
   "scripts\\games\\death\\death_game.gd"
  ],
- "Rio": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
@@ -1143,10 +1101,6 @@
  "Slide": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
  ],
- "Sniper Shot": [
-  "scripts\\games\\sniper_shot\\sniper_shot_game.gd",
-  "scripts\\games\\sniper_shot\\sniper_shot_help.gd"
- ],
  "Social": [
   "scripts\\common\\achievements.gd",
   "scripts\\common\\avatar.gd"
@@ -1162,9 +1116,6 @@
  ],
  "Start-Process -FilePath $e -WorkingDirectory (Split-Path $e)": [
   "scripts\\common\\pc_updater.gd"
- ],
- "Static": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
  ],
  "Stepper": [
   "scripts\\games\\video_poker\\video_poker_carousel.gd"
@@ -1346,14 +1297,8 @@
  "Tara": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
- "Tempest": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "Theo": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Thunderhead": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
  ],
  "To size 10": [
   "scripts\\games\\evolution\\evolution_game.gd"
@@ -1376,9 +1321,6 @@
  "VGH1.": [
   "scripts\\common\\auth.gd"
  ],
- "Vega": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
- ],
  "Vera": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
@@ -1393,9 +1335,6 @@
  ],
  "Wes": [
   "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Wildfire": [
-  "scripts\\games\\sniper_shot\\sniper_shot_data.gd"
  ],
  "Win ≈ 36%": [
   "scripts\\games\\video_poker\\video_poker_view.gd"

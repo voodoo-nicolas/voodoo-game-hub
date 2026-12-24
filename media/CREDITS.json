@@ -12685,6 +12685,77 @@
    "ai_plan": "owner-supplied"
   },
   {
+   "file": "games/sniper_shot/landing_bg.jpg",
+   "what": "Deadly Divas: Landing picture",
+   "source": "reference/art/games/sniper_shot_landing_src.webp",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "saved whole as JPEG q88",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/sniper_shot/tile.webp",
+   "what": "Hub art for sniper_shot (tile 16:9)",
+   "source": "reference/art/games/sniper_shot_landing_src.webp",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole to 320x180; the name lettered in Racing Sans One by tools/sniper_shot_title.py (owner asked)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/sniper_shot/hero.webp",
+   "what": "Hub art for sniper_shot (preview 16:9)",
+   "source": "reference/art/games/sniper_shot_landing_src.webp",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole to 960x540; the name lettered in Racing Sans One by tools/sniper_shot_title.py (owner asked)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/sniper_shot/title_one.webp",
+   "what": "Deadly Divas: the name, lettered",
+   "source": "made for this game; letters from Google Fonts: Racing Sans One (OFL)",
+   "proof": "media/licenses/fonts/racingsansone-OFL.txt",
+   "processed_by": "tools/sniper_shot_title.py",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "games/sniper_shot/title_two.webp",
+   "what": "Deadly Divas: the name, lettered",
+   "source": "made for this game; letters from Google Fonts: Racing Sans One (OFL)",
+   "proof": "media/licenses/fonts/racingsansone-OFL.txt",
+   "processed_by": "tools/sniper_shot_title.py",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "games/sniper_shot/title.ttf",
+   "what": "Font of the lettered name",
+   "source": "Google Fonts: Racing Sans One",
+   "author": "Impallari Type",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/racingsansone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/racingsansone",
+   "date": "2026-12-24"
+  },
+  {
    "file": "games/sniper_shot/models/body.gltf",
    "what": "Sniper Shot: the women's body",
    "source": "Universal Base Characters [Standard] (owner's copy D:/dev/3d/quaternius/universalbasecharacters)",

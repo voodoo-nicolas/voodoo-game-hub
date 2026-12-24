@@ -1,4 +1,4 @@
-# Sniper Shot: menu map
+# Deadly Divas (id sniper_shot): menu map
 
 Tier: **stock** (new game; the shared `menu_carousel.gd` screens over one live 3D picture).
 New game, so there is no old menu: the table lists every action and where it lives.
