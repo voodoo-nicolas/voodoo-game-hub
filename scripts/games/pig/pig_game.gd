@@ -68,6 +68,7 @@ var busy: bool = false
 var anim_ticks: int = 0
 var anim_faces: Array = []
 var vs_cpu: bool = true
+var helped := false   # a help was used in this game: a win does not count (STANDARDS §17.2c)
 var banked_best: int = 0
 
 func _ready() -> void:
@@ -182,6 +183,8 @@ func _build_ui() -> void:
 	hold_btn.add_theme_font_size_override("font_size", 32)
 	hold_btn.pressed.connect(_on_hold)
 	row.add_child(hold_btn)
+	# Dec-2026 audit (§8.6): a wide (PC) window gets the board on the left and the rest on the right.
+	DiceKit.side_by_side(self, root, table, [sm, message_label, bm], 0.75)  # wide window
 
 	anim_timer = Timer.new()
 	anim_timer.wait_time = 0.07
@@ -196,6 +199,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
+	DiceKit.plain_dialog(end_dialog, HomeKit, [roll_btn, hold_btn])
 	add_child(end_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -225,7 +229,9 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Tells you whether to roll again or hold.", "action": _help_advice}],
+		"daily_helps": true,  # money model (tier perks 2026-12-24): 1 help / 12 h, subscriber 5 a day
+		"options": _add_dice_options,
+		"helps": [{"text": "💡 Hint", "how": "Tells you whether to roll again or hold. A win with a help doesn't count on the board.", "action": _help_advice}],
 		"board": "Wins",
 		"board_note": "Games won against the computer.",
 	})
@@ -258,6 +264,10 @@ func _set_skin(name: String) -> void:
 
 func _is_classic() -> bool:
 	return skin == "classic"
+
+## "You win!" but "Computer wins!": the sentence for the person playing the computer, or for a named player.
+func _by(who: int, you: String, other: String) -> String:
+	return you if vs_cpu and who == 0 else other
 
 func _name_of(i: int) -> String:
 	if vs_cpu:
@@ -347,7 +357,8 @@ func _die_size() -> float:
 ## Dec-2026 audit: dice drawn by the dice kit; they tumble while the roll animation runs.
 ## The flat dice they replace are kept below.
 func _draw_die(r: Rect2, v: int, dim: bool, seed_i: int = 0) -> void:
-	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP,
+	var wear := DiceKit.wear(HomeKit, DIE_BODY, DIE_PIP)  # a subscriber's dice colour
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": wear[0], "pip": wear[1],
 		"neon": HomeKit.PINK if dim else HomeKit.CYAN, "dim": dim and _is_classic(),
 		"t": float(anim_ticks) / ROLL_TICKS if busy else 0.0, "seed": seed_i})
 
@@ -441,15 +452,15 @@ func _on_anim_tick() -> void:
 	_sfx("dice_land")
 	match outcome:
 		"ok":
-			message_label.text = tr("%s rolled %d — keep going or hold?") % [_name_of(who), _sum(engine.dice)] if _human_turn() else tr("%s rolled %d.") % [_name_of(who), _sum(engine.dice)]
+			message_label.text = _by(who, tr("You rolled %d — keep going or hold?") % _sum(engine.dice), tr("%s rolled %d — keep going or hold?") % [_name_of(who), _sum(engine.dice)]) if _human_turn() else tr("%s rolled %d.") % [_name_of(who), _sum(engine.dice)]
 		"bust":
 			_sfx("buzzer")
-			message_label.text = tr("%s rolled a 1 — turn over, nothing banked.") % _name_of(who)
+			message_label.text = _by(who, tr("You rolled a 1 — turn over, nothing banked."), tr("%s rolled a 1 — turn over, nothing banked.") % _name_of(who))
 			if info and not engine.is_cpu[who]:
 				info.add("Pig outs")
 		"snake":
 			_sfx("lose")
-			message_label.text = tr("Snake eyes! %s loses the whole score.") % _name_of(who)
+			message_label.text = _by(who, tr("Snake eyes! You lose the whole score."), tr("Snake eyes! %s loses the whole score.") % _name_of(who))
 	_render()
 	_after_step()
 
@@ -470,8 +481,8 @@ func _do_hold() -> void:
 	engine.hold()
 	_sfx("chip")
 	_pop("+%d" % banked, _player_color(who))
-	message_label.text = tr("%s banked %d.") % [_name_of(who), banked]
-	if info and not engine.is_cpu[who]:
+	message_label.text = _by(who, tr("You banked %d.") % banked, tr("%s banked %d.") % [_name_of(who), banked])
+	if info and not engine.is_cpu[who] and not helped:
 		info.high("Biggest turn", banked)
 	_render()
 	_after_step()
@@ -496,11 +507,15 @@ func _game_over() -> void:
 	playing = false
 	SaveUtil.delete(SAVE_PATH)
 	var w := engine.winner
-	var msg := tr("%s wins!") % _name_of(w) + "\n"
+	var msg := _by(w, tr("You win!"), tr("%s wins!") % _name_of(w)) + "\n"
 	for i in engine.players:
 		msg += "\n" + "%s: %d" % [_name_of(i), engine.scores[i]]
 	if vs_cpu:
-		if info:
+		if helped and w == 0:  # no Wins, no streak: the board only counts wins without a help
+			msg += "\n\n" + tr("You used a help: this win doesn't count on the board.")
+			if info:
+				info.celebrate(tr("You win!"))
+		elif info:
 			info.result("win" if w == 0 else "loss")
 	elif info:
 		info.add("Two-player games")
@@ -513,6 +528,7 @@ func _game_over() -> void:
 func _setup(n: int, cpu: Array, lvl: int) -> void:
 	SaveUtil.delete(SAVE_PATH)
 	vs_cpu = cpu.has(true)
+	helped = false
 	engine.new_game("big" if dice_pick == 1 else "pig", PigEngine.GOALS[goal_pick], n, cpu, lvl)
 	_begin()
 
@@ -532,6 +548,7 @@ func _restart() -> void:
 func _begin() -> void:
 	playing = true
 	busy = false
+	DiceKit.show_helps(home, vs_cpu)
 	anim_timer.stop()
 	cpu_timer.stop()
 	end_dialog.visible = false
@@ -556,7 +573,9 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if engine == null or not playing or engine.over:
 		return
-	SaveUtil.write(SAVE_PATH, engine.to_dict())
+	var d: Dictionary = engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -574,6 +593,7 @@ func _load_saved_game() -> void:
 		_new_vs_cpu(1)
 		return
 	vs_cpu = engine.is_cpu.has(true)
+	helped = bool(d.get("helped", false))
 	_begin()
 	message_label.text = tr("%s: your turn.") % _name_of(engine.turn)
 
@@ -587,10 +607,48 @@ func _sfx(sound: String) -> void:
 
 # ---------- helps (STANDARDS §17) ----------
 
-## 💡 help: roll or hold? (the computer's own rule).
+## 💡 help: roll or hold? (the Hard computer's rule).
 func _help_advice() -> bool:
-	if busy or engine.over or not playing or not _human_turn():
+	if busy or engine.over or not playing or not vs_cpu or not _human_turn():
 		return false
+	# Always the best player's rule: on Easy the hint used to give the Easy computer's weak advice.
+	var lvl: int = engine.level
+	engine.level = 2
 	var hold: bool = engine.turn_total > 0 and engine.cpu_should_hold()
+	engine.level = lvl
+	helped = true
 	message_label.text = "💡 " + (tr("Hold now: bank your %d points.") % engine.turn_total if hold else tr("Roll again: it is worth the risk."))
 	return true
+
+## ⚙ Options: the dice colours for subscribers (dice kit).
+func _add_dice_options(box: VBoxContainer) -> void:
+	DiceKit.add_options(home, HomeKit, box, DIE_BODY, DIE_PIP)
+
+# ---------- review steps (tools/box_steps.json; never called by the game) ----------
+
+func review_options() -> void:
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	home._show_options()
+
+func review_play() -> void:
+	home.hide_home()
+	_new_vs_cpu(1)
+	engine.scores = [42, 57]
+	engine.turn_total = 14
+	engine.dice = [5]
+	engine.last = "ok"
+	_render()
+
+func review_multi() -> void:
+	home.hide_home()
+	_new_local(4)
+
+func review_over() -> void:
+	home.hide_home()
+	_new_vs_cpu(1)
+	helped = true
+	engine.scores = [100, 57]
+	engine.winner = 0
+	engine.over = true
+	_game_over()

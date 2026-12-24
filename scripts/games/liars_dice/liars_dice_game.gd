@@ -54,6 +54,7 @@ var viewer: int = 0
 var cover: ColorRect
 var cover_label: Label
 var shake: float = 0.0
+var helped := false   # a help was used in this game: a win does not count (STANDARDS §17.2c)
 var started := false  # a game is on (not just the one behind Home)
 var body_box: BoxContainer
 var flash: Label
@@ -220,6 +221,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _start},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	DiceKit.plain_dialog(end_dialog, HomeKit, [bid_btn, liar_btn, next_btn])
 	add_child(end_dialog)
 	_build_cover()
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -261,6 +263,10 @@ func _small_button(text: String, action: Callable) -> Button:
 	HomeKit.bare_button(b, HomeKit.BUTTON)  # STANDARDS §19f: − and + are bare signs
 	b.pressed.connect(action)
 	return b
+
+## "You win!" but "Computer wins!": the sentence for the person playing the computer, or for a named player.
+func _by(who: int, you: String, other: String) -> String:
+	return you if not hotseat and who == 0 else other
 
 func _name(p: int) -> String:
 	if hotseat:
@@ -306,6 +312,8 @@ func _bid_text(b: Vector2i) -> String:
 
 func _start() -> void:
 	started = true
+	helped = false
+	DiceKit.show_helps(home, not hotseat)
 	result_recorded = false
 	cpu_timer.stop()
 	engine.reset(engine.PLAYERS if hotseat else 3)
@@ -360,7 +368,7 @@ func _refresh() -> void:
 		HomeKit.bare_button(face_buttons[i], Color(1, 0.85, 0.3), i + 1 == my_face)  # §19f
 	if not revealing:
 		var who := _name(engine.turn)
-		var bid_part := tr("No bid yet.") if engine.bid == Vector2i.ZERO else tr("Current bid: %s by %s.") % [_bid_text(engine.bid), _name(engine.bidder)]
+		var bid_part := tr("No bid yet.") if engine.bid == Vector2i.ZERO else _by(engine.bidder, tr("Your bid: %s.") % _bid_text(engine.bid), tr("Current bid: %s by %s.") % [_bid_text(engine.bid), _name(engine.bidder)])
 		status_label.text = bid_part + "\n" + (tr("Your move.") if mine else tr("%s is thinking...") % who)
 		if hotseat and mine:
 			status_label.text = bid_part + "\n" + tr("%s, your move.") % who
@@ -414,8 +422,8 @@ func _resolve() -> void:
 	_sfx("drumroll")
 	_pop(tr("Liar!").to_upper())
 	revealing = true
-	var msg := tr("%s calls Liar on %s!") % [_name(r.caller), _bid_text(r.bid)] + "\n"
-	msg += tr("There are %d. %s loses a die.") % [r.actual, _name(r.loser)]
+	var msg := _by(r.caller, tr("You call Liar on %s!") % _bid_text(r.bid), tr("%s calls Liar on %s!") % [_name(r.caller), _bid_text(r.bid)]) + "\n"
+	msg += _by(r.loser, tr("There are %d. You lose a die.") % r.actual, tr("There are %d. %s loses a die.") % [r.actual, _name(r.loser)])
 	status_label.text = msg
 	_refresh()
 	if hotseat:
@@ -458,7 +466,8 @@ func _is_classic() -> bool:
 ## with a "?". The flat dice they replace are kept below.
 func _draw_die(pos: Vector2, s: float, v: int, hidden: bool, hilite: bool, seed_i: int = 0) -> void:
 	var r := Rect2(pos, Vector2(s, s))
-	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DIE_CUP if hidden else DIE_BODY, "pip": DIE_PIP,
+	var wear := DiceKit.wear(HomeKit, DIE_BODY, DIE_PIP)  # a subscriber's dice colour
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DIE_CUP if hidden else wear[0], "pip": wear[1],
 		"neon": HomeKit.PURPLE if hidden else HomeKit.CYAN, "mark": hilite, "blank": hidden,
 		"t": DiceKit.left(shake, ROLL_TIME), "seed": seed_i})
 	if hidden and shake <= 0.0:
@@ -543,7 +552,12 @@ func _record_result(outcome: String) -> String:
 		return ""
 	if not result_recorded:
 		result_recorded = true
-		info.result(outcome)
+		if helped and outcome == "win":
+			info.celebrate(tr("You win!"))  # no Wins, no streak: the board only counts wins without a help
+		else:
+			info.result(outcome)
+	if helped and outcome == "win":
+		return "\n" + tr("You used a help: this win doesn't count on the board.")
 	return "\n" + info.summary()
 
 # ---------- Home screen (home_kit.gd) ----------
@@ -575,7 +589,9 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start,
-		"helps": [{"text": "🔍 Peek", "how": "Tells you how many dice on the table really show the face of the current bid.", "action": _help_peek}],
+		"daily_helps": true,  # money model (tier perks 2026-12-24): 1 help / 12 h, subscriber 5 a day
+		"options": _add_dice_options,
+		"helps": [{"text": "🔍 Peek", "how": "Tells you how many dice on the table really show the face of the current bid. A win with a help doesn't count on the board.", "action": _help_peek}],
 		"board": "Wins",
 		"board_note": "Games won.",
 	})
@@ -607,7 +623,7 @@ func _save_game() -> void:
 		return
 	SaveUtil.write(SAVE_PATH, {"hotseat": hotseat, "players": engine.PLAYERS, "counts": engine.counts, "dice": engine.dice,
 		"turn": engine.next_starter() if revealing else engine.turn, "bid": [engine.bid.x, engine.bid.y],
-		"bidder": engine.bidder, "revealing": revealing})
+		"bidder": engine.bidder, "revealing": revealing, "helped": helped})
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -621,6 +637,7 @@ func _load_saved_game() -> void:
 	var dice: Array = d.dice
 	if counts.size() != engine.PLAYERS or dice.size() != engine.PLAYERS:
 		return
+	helped = bool(d.get("helped", false))
 	for p in engine.PLAYERS:
 		engine.counts[p] = clampi(int(counts[p]), 0, LDEngine.START_DICE)
 	if bool(d.get("revealing", false)):
@@ -660,6 +677,8 @@ func _draw_home_logo(c: Control) -> void:
 	# sized by the box's width too and centred on its real middle (PC: the last die ran off the edge).
 	var h := minf(minf(c.size.y, 170.0), c.size.x / 1.7)
 	var ctr := Vector2(c.size.x / 2.0 - h * 0.15, c.size.y / 2.0)
+	if size.x > size.y * 1.15:
+		ctr.x -= h * 0.2  # wide window: clear of the Skull Mode badge in the corner
 	# a dice cup and three dice, one hidden
 	var cup := PackedVector2Array([ctr + Vector2(-h * 0.5, -h * 0.4), ctr + Vector2(-h * 0.2, -h * 0.4), ctr + Vector2(-h * 0.14, h * 0.3), ctr + Vector2(-h * 0.56, h * 0.3)])
 	c.draw_colored_polygon(cup, Color(HomeKit.PURPLE, 0.2))
@@ -690,7 +709,43 @@ func _help_peek() -> bool:
 		return false
 	var face: int = engine.bid.y if engine.bid != Vector2i.ZERO else my_face
 	var n: int = engine.count_face(face)
+	helped = true
 	log_lines.append("🔍 " + tr("There are really %d × %s on the table.") % [n, str(face)])
 	_refresh()
 	status_label.text = "🔍 " + tr("There are really %d × %s on the table.") % [n, str(face)]
 	return true
+
+## ⚙ Options: the dice colours for subscribers (dice kit).
+func _add_dice_options(box: VBoxContainer) -> void:
+	DiceKit.add_options(home, HomeKit, box, DIE_BODY, DIE_PIP)
+
+# ---------- review steps (tools/box_steps.json; never called by the game) ----------
+
+func review_options() -> void:
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	home._show_options()
+
+func review_play() -> void:
+	home.hide_home()
+	_new_game(0)
+	engine.dice = [[2, 3, 3, 5, 6], [1, 1, 4, 5, 6], [2, 2, 3, 4, 6]]
+	engine.bid = Vector2i(3, 3)
+	engine.bidder = 2
+	log_lines = [tr("%s bids %s.") % [_name(2), _bid_text(engine.bid)]]
+	_after_change()
+
+func review_multi() -> void:
+	home.hide_home()
+	_new_game(4)
+
+func review_over() -> void:
+	home.hide_home()
+	_new_game(0)
+	helped = true
+	engine.counts = [2, 1, 0]
+	engine.dice = [[4, 4], [2], []]
+	engine.turn = 0
+	engine.bid = Vector2i(3, 2)
+	engine.bidder = 1
+	_resolve()

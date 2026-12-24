@@ -162,6 +162,8 @@ func _build_ui() -> void:
 	roll_btn.set_meta("sfx", "")
 	roll_btn.pressed.connect(_on_roll)
 	bm.add_child(roll_btn)
+	# Dec-2026 audit (§8.6): a wide (PC) window gets the board on the left and the rest on the right.
+	DiceKit.side_by_side(self, root, table, [round_label, sm, message_label, bm], 0.75)  # wide window
 
 	anim_timer = Timer.new()
 	anim_timer.wait_time = 0.07
@@ -176,6 +178,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
+	DiceKit.plain_dialog(end_dialog, HomeKit, [roll_btn])
 	add_child(end_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -212,6 +215,7 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
+		"options": _add_dice_options,
 		"board": "Wins",
 		"board_note": "Games won against the computer.",
 	}
@@ -253,6 +257,10 @@ func _set_skin(name: String) -> void:
 func _is_classic() -> bool:
 	return skin == "classic"
 
+## "You win!" but "Computer wins!": the sentence for the person playing the computer, or for a named player.
+func _by(who: int, you: String, other: String) -> String:
+	return you if vs_cpu and who == 0 else other
+
 func _name_of(i: int) -> String:
 	if vs_cpu:
 		return tr("You") if i == 0 else tr("Computer")
@@ -279,16 +287,15 @@ func _render() -> void:
 		var sb := StyleBoxFlat.new()
 		var col := _player_color(i)
 		var active: bool = i == engine.turn and not engine.over
-		sb.set_corner_radius_all(12)
-		sb.set_border_width_all(4 if active else 2)
+		# §19f: no panel per player (four of them + Roll = 5 boxes); a line under the one rolling.
+		sb.draw_center = false
+		sb.border_width_bottom = 5 if active else 0
 		sb.content_margin_top = 6
 		sb.content_margin_bottom = 6
 		if _is_classic():
-			sb.bg_color = Color("f6e7c8") if active else Color(0.16, 0.1, 0.06, 0.78)
-			sb.border_color = Color("e8ba52") if active else Color("8a5a2a")
+			sb.border_color = Color("e8ba52")
 		else:
-			sb.bg_color = Color(col, 0.25 if active else 0.1)
-			sb.border_color = col if active else Color(col, 0.5)
+			sb.border_color = col
 		p.add_theme_stylebox_override("panel", sb)
 		var col_box := VBoxContainer.new()
 		col_box.add_theme_constant_override("separation", 2)
@@ -298,27 +305,30 @@ func _render() -> void:
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		face.flip_h = i == 3   # the fourth seat: the first bear, facing the other way
-		face.custom_minimum_size = Vector2(0, 84 if active else 70)
+		face.custom_minimum_size = Vector2(0, (84 if active else 70) if size.x <= size.y * 1.15 else (60 if active else 50))
 		face.modulate = Color.WHITE if active or not _is_classic() else Color(1, 1, 1, 0.8)
 		col_box.add_child(face)
 		var l := Label.new()
 		l.text = "%s\n%d/%d   ★ %d" % [_name_of(i), engine.round_points[i], BuncoEngine.ROUND_GOAL, engine.wins[i]]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 22)
-		var ink: Color = HomeKit.CLASSIC.ink if active else Color("f6e7c8")
-		l.add_theme_color_override("font_color", ink if _is_classic() else Color.WHITE)
+		var ink: Color = Color.WHITE if active else Color("f6e7c8", 0.75)
+		l.add_theme_color_override("font_color", ink)
 		col_box.add_child(l)
 		score_row.add_child(p)
 	roll_btn.disabled = not (_human_turn() and not busy and not engine.over and playing)
 	table.queue_redraw()
 
 func _die_size() -> float:
-	return minf(130.0, (table.size.x - 80.0) / 3.0 - 20.0)
+	return minf(minf(130.0, (table.size.x - 80.0) / 3.0 - 20.0), table.size.y * 0.36)
 
 ## Dec-2026 audit: dice drawn by the dice kit in the roller's colour (as before), tumbling while
 ## the roll animation runs; a die that scored gets the gold ring. The flat dice are kept below.
 func _draw_die(r: Rect2, v: int, hit: bool, seed_i: int = 0) -> void:
-	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DICE_COLS[roller % DICE_COLS.size()], "pip": Color.WHITE,
+	var wear: Array = [DICE_COLS[roller % DICE_COLS.size()], Color.WHITE]
+	if vs_cpu and roller == 0:  # a subscriber's dice colour (friends keep the colours that tell them apart)
+		wear = DiceKit.wear(HomeKit, wear[0], wear[1])
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": wear[0], "pip": wear[1],
 		"neon": HomeKit.CYAN, "mark": hit, "mark_color": Color("ffe08a"),
 		"t": float(anim_ticks) / ROLL_TICKS if busy else 0.0, "seed": seed_i})
 
@@ -414,20 +424,20 @@ func _on_anim_tick() -> void:
 	match kind:
 		"bunco":
 			_sfx("win")
-			message_label.text = tr("BUNCO! %s wins round %d!") % [_name_of(who), rnd]
+			message_label.text = _by(who, tr("BUNCO! You win round %d!") % rnd, tr("BUNCO! %s wins round %d!") % [_name_of(who), rnd])
 			if info and not engine.is_cpu[who]:
 				info.add("Buncos")
 		"triple":
 			_sfx("powerup")
-			message_label.text = tr("Three of a kind! %s scores +%d.") % [_name_of(who), engine.last_points]
+			message_label.text = _by(who, tr("Three of a kind! You score +%d.") % engine.last_points, tr("Three of a kind! %s scores +%d.") % [_name_of(who), engine.last_points])
 		"hits":
 			_sfx("pickup")
-			message_label.text = tr("%s scores +%d — roll again!") % [_name_of(who), engine.last_points]
+			message_label.text = _by(who, tr("You score +%d — roll again!") % engine.last_points, tr("%s scores +%d — roll again!") % [_name_of(who), engine.last_points])
 		_:
 			_sfx("buzzer")
-			message_label.text = tr("%s missed — the dice pass.") % _name_of(who)
+			message_label.text = _by(who, tr("You missed — the dice pass."), tr("%s missed — the dice pass.") % _name_of(who))
 	if round_won and kind != "bunco":
-		message_label.text = tr("%s reaches 21 and wins round %d!") % [_name_of(who), rnd]
+		message_label.text = _by(who, tr("You reach 21 and win round %d!") % rnd, tr("%s reaches 21 and wins round %d!") % [_name_of(who), rnd])
 	_render()
 	_after_step()
 
@@ -448,7 +458,7 @@ func _game_over() -> void:
 	playing = false
 	SaveUtil.delete(SAVE_PATH)
 	var w := engine.winner()
-	var msg := (tr("It's a tie!") if w < 0 else tr("%s wins!") % _name_of(w)) + "\n"
+	var msg := (tr("It's a tie!") if w < 0 else _by(w, tr("You win!"), tr("%s wins!") % _name_of(w))) + "\n"
 	for i in engine.players:
 		msg += "\n" + tr("%s: %d rounds, %d points") % [_name_of(i), engine.wins[i], engine.total_points[i]]
 	if vs_cpu:
@@ -533,3 +543,40 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## ⚙ Options: the dice colours for subscribers (dice kit).
+func _add_dice_options(box: VBoxContainer) -> void:
+	DiceKit.add_options(home, HomeKit, box, DICE_COLS[0], Color.WHITE)
+
+# ---------- review steps (tools/box_steps.json; never called by the game) ----------
+
+func review_options() -> void:
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	home._show_options()
+
+func review_play() -> void:
+	home.hide_home()
+	_new_vs_cpu()
+	engine.round_no = 4
+	shown_round = 4
+	engine.round_points = [12, 9]
+	engine.total_points = [48, 51]
+	engine.wins = [2, 1]
+	engine.dice = [4, 2, 4]
+	engine.last_kind = "hits"
+	engine.last_points = 2
+	message_label.text = tr("You score +%d — roll again!") % 2
+	_render()
+
+func review_multi() -> void:
+	home.hide_home()
+	_new_local(4)
+
+func review_over() -> void:
+	home.hide_home()
+	_new_vs_cpu()
+	engine.wins = [4, 2]
+	engine.total_points = [96, 71]
+	engine.over = true
+	_game_over()

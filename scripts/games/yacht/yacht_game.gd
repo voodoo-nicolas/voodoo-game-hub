@@ -39,6 +39,7 @@ var hint_label: Label
 var cat_buttons: Dictionary = {}
 var end_dialog: ColorRect
 var started := false  # a game is on (not just the one behind Home)
+var helped := false   # the Extra roll was used in this game: it can't set a record (STANDARDS §17.2c)
 var best: int = 0
 var shake: float = 0.0
 var body_box: BoxContainer
@@ -132,6 +133,7 @@ func _build_ui() -> void:
 	root.add_child(body_box)
 	root = dice_side
 	total_label = Label.new()
+	total_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # Spanish at text size 1.4 pushed the page off the phone
 	total_label.add_theme_font_size_override("font_size", 28)
 	total_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(total_label)
@@ -161,6 +163,7 @@ func _build_ui() -> void:
 	root.add_child(dice_row)
 
 	hint_label = Label.new()
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.add_theme_font_size_override("font_size", 24)
 	hint_label.add_theme_color_override("font_color", Color(0.8, 0.9, 0.85))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -225,6 +228,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _start},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	DiceKit.plain_dialog(end_dialog, HomeKit, [hint_label, roll_btn])
 	add_child(end_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/yacht/yacht_help.gd"))
@@ -263,6 +267,8 @@ func _pop(text: String, color: Color = DiceKit.GOLD, big: bool = false) -> void:
 
 func _start() -> void:
 	started = true
+	helped = false
+	DiceKit.show_helps(home, players == 1)
 	engine.reset()
 	turn = 0
 	cards = []
@@ -340,13 +346,15 @@ func _on_category(cat: String) -> void:
 		if engine.is_over():
 			SaveUtil.delete(SAVE_PATH)
 			var t := engine.total()
-			if t > best:
+			if t > best and not helped:
 				best = t
 				SaveUtil.write(BEST_PATH, {"best": best})
 			if info:
 				info.add("Games played")
 				info.best("Best score", best)
 			end_dialog.get_meta("message_label").text = tr("Final score: %d") % t + "\n" + tr("Best: %d") % best
+			if helped:
+				end_dialog.get_meta("message_label").text += "\n" + tr("You used a help: this game sets no record.")
 			end_dialog.visible = true
 
 func _refresh() -> void:
@@ -416,14 +424,15 @@ func _is_classic() -> bool:
 ## Dec-2026 audit: the dice are drawn by the dice kit (shadow, thick edge, tumble, held ring).
 ## The flat white squares they replace are kept below.
 func _draw_dice() -> void:
+	var wear := DiceKit.wear(HomeKit, DIE_BODY, DIE_PIP)  # a subscriber's dice colour
 	for i in 5:
 		var r := _die_rect(i)
 		var rolling: bool = shake > 0.0 and not engine.held[i]
-		DiceKit.draw(dice_row, r, engine.dice[i], {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP,
+		DiceKit.draw(dice_row, r, engine.dice[i], {"classic": _is_classic(), "body": wear[0], "pip": wear[1],
 			"neon": HomeKit.CYAN, "mark": engine.held[i], "blank": not engine.has_rolled(), "dim": not engine.has_rolled(),
 			"t": DiceKit.left(shake, ROLL_TIME) if rolling else 0.0, "seed": i})
 		if engine.held[i]:
-			dice_row.draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.end.y + 26), tr("Held").to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color(1, 0.8, 0.2))
+			dice_row.draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.end.y + 26), tr("Held").to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, DiceKit.fit_size(ThemeDB.fallback_font, tr("Held").to_upper(), r.size.x, 18), Color(1, 0.8, 0.2))
 
 #func _draw_dice() -> void:
 #	for i in 5:
@@ -494,7 +503,9 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start,
-		"helps": [{"text": "🎲 Extra roll", "how": "Gives you one more roll this turn.", "action": _help_roll}],
+		"daily_helps": true,  # money model (tier perks 2026-12-24): 1 help / 12 h, subscriber 5 a day
+		"options": _add_dice_options,
+		"helps": [{"text": "🎲 Extra roll", "how": "Gives you one more roll this turn. A game with a help sets no record.", "action": _help_roll}],
 		"board_note": "Your best total.",
 	})
 	add_child(home)
@@ -534,8 +545,8 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or engine.is_over():
 		return
-	SaveUtil.write(SAVE_PATH, {"dice": engine.dice, "held": engine.held, "rolls": engine.rolls_left, "scores": engine.scores, "bonus": engine.yacht_bonus,
-		"players": players, "turn": turn, "cards": cards})
+	SaveUtil.write(SAVE_PATH, {"dice": engine.dice, "held": engine.held, "rolls": engine.rolls_left, "rolled": engine.rolled, "scores": engine.scores, "bonus": engine.yacht_bonus,
+		"players": players, "turn": turn, "cards": cards, "helped": helped})
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -559,19 +570,59 @@ func _load_saved_game() -> void:
 	for v in d.held:
 		engine.held.append(bool(v))
 	engine.rolls_left = int(d.rolls)
+	engine.rolled = bool(d.get("rolled", engine.rolls_left < 3))
 	engine.scores = {}
 	for k in d.scores:
 		engine.scores[str(k)] = int(d.scores[k])
 	engine.yacht_bonus = int(d.get("bonus", 0))
+	helped = bool(d.get("helped", false))
 	_refresh()
 
 # ---------- helps (STANDARDS §17) ----------
 
 ## 🎲 help: one more roll this turn (once you have rolled).
 func _help_roll() -> bool:
-	if not started or engine.is_over() or engine.rolls_left >= 3:
+	if not started or players > 1 or engine.is_over() or not engine.has_rolled():
 		return false
 	engine.rolls_left += 1
+	helped = true
 	_sfx("powerup")
 	_refresh()
 	return true
+
+## ⚙ Options: the dice colours for subscribers (dice kit).
+func _add_dice_options(box: VBoxContainer) -> void:
+	DiceKit.add_options(home, HomeKit, box, DIE_BODY, DIE_PIP)
+
+# ---------- review steps (tools/box_steps.json; never called by the game) ----------
+
+func review_play() -> void:
+	home.hide_home()
+	_fresh_game(1)
+	engine.roll()
+	engine.dice = [3, 3, 5, 3, 6]
+	engine.held = [true, true, false, true, false]
+	engine.scores = {"ones": 3, "full_house": 25, "sixes": 18}
+	_refresh()
+
+func review_multi() -> void:
+	home.hide_home()
+	_fresh_game(4)
+	engine.roll()
+	_refresh()
+
+func review_over() -> void:
+	home.hide_home()
+	_fresh_game(1)
+	engine.scores = {}
+	for cat in YEngine.CATEGORIES:
+		engine.scores[cat] = 15
+	engine.scores.erase("chance")
+	engine.roll()
+	helped = true
+	_on_category("chance")
+
+func review_options() -> void:
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	home._show_options()
