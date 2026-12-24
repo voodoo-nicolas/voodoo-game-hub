@@ -3,8 +3,8 @@ extends Control
 ## Bird Hop -- tap anywhere to flap.
 
 const BHEngine = preload("res://scripts/games/bird_hop/bird_hop_engine.gd")
-## Landing menu style: S6 Stone Slabs (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/bird_hop/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was S6 Stone Slabs, menu_styles.gd).
+const Carousel = preload("res://scripts/games/bird_hop/bird_hop_carousel.gd")
 const HomeKit = preload("res://scripts/games/bird_hop/home_kit.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -16,6 +16,7 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const SoundLib = preload("res://scripts/games/bird_hop/sound_lib.gd")
 const BEST_PATH := "user://bird_hop_best.json"
+const SAVE_PATH := "user://bird_hop_save.json"   # a flight in play (Resume)
 ## Cloud progress (STANDARDS §18, 2026-12-02): the best score follows the account.
 ## APK-side: loaded guarded (older apps stay local).
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
@@ -48,7 +49,7 @@ func _ready() -> void:
 		cloud = load(CLOUD_SAVE).new()
 		cloud.setup("bird_hop", BEST_PATH, _progress_score, _on_cloud_progress)
 		add_child(cloud)
-	_start()  # frozen behind the Home screen until Play
+	_reset_run()  # frozen behind the Home screen until Play
 	_music("lively")
 
 func _build_ui() -> void:
@@ -71,7 +72,10 @@ func _build_ui() -> void:
 	bar.add_theme_constant_override("separation", 10)
 	top.add_child(bar)
 	var hub_btn := Button.new()
-	hub_btn.text = "⏸"
+	# (until 2026-12-24: hub_btn.text = "⏸", a boxed tile; now two drawn bars, §19f)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		hub_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	hub_btn.draw.connect(_draw_pause.bind(hub_btn))
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
@@ -87,6 +91,7 @@ func _build_ui() -> void:
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
+	HomeKit.bare_button(restart_btn, HomeKit.CYAN)
 	restart_btn.pressed.connect(_start)
 	bar.add_child(restart_btn)
 
@@ -102,11 +107,14 @@ func _build_ui() -> void:
 	bm.add_child(board)
 
 	over_dialog = UI.build_dialog(tr("Game Over"), [
-		{"text": tr("❤ Extra life"), "action": _on_extra_life},
-		{"text": tr("Play Again"), "action": _start},
-		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
+		# (until 2026-12-24: {"text": tr("❤ Extra life"), "action": _on_extra_life}, {"text": tr("Play Again"), "action": _start})
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
+		{"text": tr("🏠 Home"), "action": _go_home},
 	], true)
 	add_child(over_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 	pause_dialog = UI.build_dialog(tr("Paused"), [
 		{"text": tr("Resume"), "action": _resume},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
@@ -122,6 +130,14 @@ func _build_ui() -> void:
 	add_child(SettingsDrawer.new())
 
 func _start() -> void:
+	SaveUtil.delete(SAVE_PATH)
+	_reset_run()
+
+func _reset_run() -> void:
+	helped = false
+	waiting = false
+	_clear_fx()
+	_fit_view()
 	engine.reset()
 	over_dialog.visible = false
 	over_shown = false
@@ -136,25 +152,31 @@ func _notification(what: int) -> void:
 			home.pause()
 
 func _process(delta: float) -> void:
-	if not paused:
+	_fit_view()
+	_fx_step(minf(delta, 0.05))
+	if not paused and not waiting:
 		var pre_score: int = engine.score
 		var was_dead: bool = engine.dead
 		engine.step(min(delta, 0.05))
 		if engine.dead and not was_dead:
 			SoundLib.play(self, "scifi/impact_metal")
+			_fx_crash()
 		elif engine.score > pre_score:
 			_sfx("pickup")
+			_fx_point()
 	if engine.dead and not over_shown:
 		over_shown = true
-		if engine.score > best:
+		SaveUtil.delete(SAVE_PATH)
+		if engine.score > best and not helped:   # a helped flight never reaches a record: counted at its first crash
 			best = engine.score
 			SaveUtil.write(BEST_PATH, {"best": best})
 			if cloud:
 				cloud.saved()
-		if info:
+		if info and not helped:
 			info.add("Games played")
 			info.best("Best score", best)
-		over_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Best: %d") % best
+		over_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Best: %d") % best + _helped_note()
+		_set_over_buttons()
 		over_dialog.visible = true
 	board.queue_redraw()
 
@@ -210,10 +232,12 @@ func _draw_board() -> void:
 	# Pillars: neon pipes with a bright rim, an inner highlight and a ring on the mouth.
 	for p in engine.pillars:
 		var x: float = p.x * s
+		if x > w + 20.0 * s:
+			break
 		var gy: float = p.gap_y * s
 		var gh: float = p.gap * s / 2.0
 		var pw := BHEngine.PILLAR_W * s
-		var pc: Color = HomeKit.CYAN if int(p.x / BHEngine.SPACING + engine.scroll / BHEngine.SPACING) % 2 == 0 else HomeKit.PURPLE
+		var pc: Color = HomeKit.CYAN if int(p.n) % 2 == 0 else HomeKit.PURPLE
 		var top_h := gy - gh - 30 * s
 		var bot_y := gy + gh + 30 * s
 		board.draw_rect(Rect2(x, -4, pw, top_h + 4), Color(pc.darkened(0.8), 0.9))
@@ -248,10 +272,18 @@ func _draw_board() -> void:
 	HomeKit.glow_polyline(board, PackedVector2Array([Vector2(r * 0.85, -r * 0.05), Vector2(r * 1.5, r * 0.15), Vector2(r * 0.85, r * 0.35)]), HomeKit.PINK, 2.0, true)
 	HomeKit.glow_polyline(board, PackedVector2Array([Vector2(-r * 0.2, r * 0.1), Vector2(-r * 0.95, -r * 0.35 if engine.vel < 0 else r * 0.55), Vector2(-r * 0.55, r * 0.3)]), HomeKit.CYAN, 2.5, true)
 	board.draw_set_transform(Vector2.ZERO, 0.0)
+	for f in feathers:   # [position, velocity, seconds left, colour] in field units
+		var fv: Vector2 = f[1] * 0.045
+		board.draw_line(f[0] * s, (f[0] - fv) * s, Color(f[3], clampf(f[2] * 2.5, 0.0, 1.0)), 3.0 * s)
+	if flash > 0.0:
+		board.draw_rect(Rect2(Vector2.ZERO, board.size), Color(1.0, 0.75, 0.9, flash * 0.35))
 	var font: Font = ThemeDB.fallback_font
 	var score_pos := Vector2(0, 110 * s)
 	board.draw_string_outline(font, score_pos, str(engine.score), HORIZONTAL_ALIGNMENT_CENTER, board.size.x, 80, 10, Color(HomeKit.CYAN, 0.4))
-	board.draw_string(font, score_pos, str(engine.score), HORIZONTAL_ALIGNMENT_CENTER, board.size.x, 80, Color(0.9, 1, 1))
+	board.draw_string(font, score_pos, str(engine.score), HORIZONTAL_ALIGNMENT_CENTER, board.size.x, 80, Color(0.9, 1, 1).lerp(HomeKit.GOLD, pop))
+	if waiting and not engine.dead:
+		board.draw_string_outline(font, Vector2(0, 640 * s), tr("Tap to flap!"), HORIZONTAL_ALIGNMENT_CENTER, board.size.x, 44, 10, Color(0.03, 0.02, 0.12, 0.9))
+		board.draw_string(font, Vector2(0, 640 * s), tr("Tap to flap!"), HORIZONTAL_ALIGNMENT_CENTER, board.size.x, 44, HomeKit.GOLD.lerp(Color.WHITE, 0.4))
 	if not engine.started:
 		board.draw_string(font, Vector2(0, 640 * s), tr("Tap to flap!"), HORIZONTAL_ALIGNMENT_CENTER, board.size.x, 44, HomeKit.GOLD.lerp(Color.WHITE, 0.4))
 		board.draw_string(font, Vector2(0, 700 * s), tr("Best: %d") % best, HORIZONTAL_ALIGNMENT_CENTER, board.size.x, 32, Color(1, 1, 1, 0.8))
@@ -266,15 +298,214 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_SPACE and not paused:
 		_flap()
 
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this game used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+## Two drawn bars for Pause (no box, §19f).
+func _draw_pause(b: Button) -> void:
+	var c := b.size * 0.5
+	for dx in [-11.0, 5.0]:
+		b.draw_rect(Rect2(c.x + dx, c.y - 14.0, 6.0, 28.0), Color(0.8, 0.95, 1.0))
+
+func _over_box() -> Node:
+	return over_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("bh_bare"):
+				c.set_meta("bh_bare", true)
+				HomeKit.bare_button(c, Color(0.8, 0.95, 1.0))
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 22, Color(0.8, 0.95, 1.0), true)
+	help_out.name = "HelpOut"
+	help_out.custom_minimum_size = Vector2(300, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+## A finished game, first time.
+func _may_continue() -> bool:
+	return not helped and engine.dead
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_start()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_start()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+
+## Back in the air; the bird waits for the first tap.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	engine.revive()
+	helped = true
+	waiting = true
+	over_shown = false
+	over_dialog.visible = false
+	_clear_fx()
+	_sfx("powerup")
+	_save_game()
+	return true
+
+# ---------- save / resume (§6) ----------
+
+var waiting := false   # after Resume or Continue the flight stands still until the first tap
+
+## The kit calls this when a flight is left (Home, the app put away).
+func _save_game() -> void:
+	if engine.dead or not engine.started:
+		return
+	var d := engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	return tr("Score: %d") % int(d.get("score", 0)) if d is Dictionary else ""
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	_reset_run()
+	if not d is Dictionary or not engine.from_dict(d):
+		_start()
+		return
+	helped = bool(d.get("helped", false))
+	waiting = true
+
+## A wide window shows more of the field: the engine keeps pillars ready beyond its edge.
+func _fit_view() -> void:
+	if board and board.size.y > 1.0:
+		engine.view_w = board.size.x / _scale()
+
+# ---------- looks only: feathers, a flash, the score's glow ----------
+
+var feathers: Array = []
+var flash := 0.0
+var pop := 0.0
+var calm := false   # ✨ Effects: Reduced -> no feathers, no flash
+
+func _clear_fx() -> void:
+	feathers.clear()
+	flash = 0.0
+	pop = 0.0
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://fx.json")) if FileAccess.file_exists("user://fx.json") else null
+	calm = d is Dictionary and bool(d.get("reduce", false))
+
+func _fx_step(delta: float) -> void:
+	flash = maxf(0.0, flash - delta * 3.0)
+	pop = maxf(0.0, pop - delta * 2.5)
+	for f in feathers:
+		f[0] += f[1] * delta
+		f[1] = f[1] * (1.0 - 1.8 * delta) + Vector2(0, 420.0 * delta)
+		f[2] -= delta
+	feathers = feathers.filter(func(f): return f[2] > 0.0)
+
+func _fx_point() -> void:
+	pop = 1.0
+	_feathers(6, 160.0)
+
+func _fx_crash() -> void:
+	if not calm:
+		flash = 1.0
+	_feathers(34, 520.0)
+
+func _feathers(n: int, speed: float) -> void:
+	if calm:
+		return
+	var at := Vector2(BHEngine.BIRD_X, engine.bird_y)
+	for i in n:
+		feathers.append([at, Vector2.from_angle(randf() * TAU) * speed * randf_range(0.3, 1.0), randf_range(0.4, 1.0), [HomeKit.GOLD, HomeKit.CYAN, HomeKit.PINK][i % 3]])
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+## A few pillars flown by a simple pilot.
+func review_play() -> void:
+	seed(4)
+	home.play_now(_start)
+	engine.flap()
+	for i in 60 * 9:
+		var next: Dictionary = engine.pillars.filter(func(p): return p.x + BHEngine.PILLAR_W > BHEngine.BIRD_X - 30.0)[0]
+		if engine.bird_y > next.gap_y + next.gap * 0.22 and engine.vel > -100.0:
+			engine.flap()
+		engine.step(1.0 / 60.0)
+		if engine.dead:
+			break
+	engine.dead = false
+	waiting = true
+
+func review_over() -> void:
+	waiting = false
+	engine.started = true
+	engine.bird_y = BHEngine.GROUND
+	engine.vel = 100.0
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
+
 # ---------- Home screen (home_kit.gd) ----------
 
 const TITLE_FOR_HOME := preload("res://scripts/games/bird_hop/bird_hop_help.gd").TITLE
 
 func _build_home() -> void:
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S6 Stone Slabs; colours complementary gold/sky blue.
-		"landing": "slabs",
-		"landing_style": MenuStyles,
+		# Carousel standard since 2026-12-24 (bird_hop_carousel.gd). Was "landing": "slabs" (S6), "landing_style": MenuStyles.
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
 		"title_font": "res://games/bird_hop/title.ttf",
 		"title_colors": [Color("ffc83c"), Color("3cb4ff")],
 		"landing_colors": [Color("0d2240"), Color("1d4f80")],
@@ -290,7 +521,13 @@ func _build_home() -> void:
 		"logo": _draw_home_logo,
 		"modes": [{"text": "▶  Play", "sub": "Tap anywhere to fly", "action": _start}],
 		"restart": _start,
-		"helps": [{"text": "❤ Extra life", "how": "After a crash, keeps your score and flies on: the next pillars open wide.", "action": _help_life}],
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
+		# (until 2026-12-24: "helps": [{"text": "❤ Extra life", "how": "After a crash, keeps your score and flies on: the next pillars open wide.", "action": _help_life}])
+		# The one help is a Continue on the result card, once a flight (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "After a crash, you fly on with your score and the next pillars open wide. Once a flight. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board_note": "Your best score: pillars passed in one flight.",
 	})
 	add_child(home)
@@ -314,6 +551,7 @@ func _draw_home_logo(c: Control) -> void:
 	HomeKit.glow_polyline(c, PackedVector2Array([o + Vector2(-h * 0.1, 0), o + Vector2(-h * 0.24, -h * 0.1), o + Vector2(-h * 0.14, h * 0.04)]), HomeKit.GOLD, 2.0)
 
 func _flap() -> void:
+	waiting = false
 	if not engine.dead:
 		SoundLib.play(self, "impact/soft_medium", -8.0)
 	engine.flap()
@@ -332,6 +570,7 @@ func _music(style: String) -> void:
 
 # ---------- helps (STANDARDS §17) ----------
 
+# _on_extra_life and _help_life: not used since 2026-12-24 (see _build_home and _help_continue).
 func _on_extra_life() -> void:
 	home.try_help(_help_life)
 
