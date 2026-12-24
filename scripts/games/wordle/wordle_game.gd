@@ -13,6 +13,7 @@ const SoundLib = preload("res://scripts/games/wordle/sound_lib.gd")
 # Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
 const LIB_SOUNDS := {"key": "ui/click", "back": "ui/select", "invalid": "ui/wrong", "letter_right": "reward/coin_short", "letter_wrong": "impact/wood_light", "powerup": "reward/powerup"}
 const UI = preload("res://scripts/common/ui.gd")
+const Daily = preload("res://scripts/games/wordle/wordle_daily.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -47,6 +48,10 @@ var result_label: Label
 ## Two players: one types the secret word first (setting), the other guesses.
 var two_player := false
 var setting := false
+var daily_day := ""   # the day being played ("" = no word of the day)
+var expert := false   # Expert: five tries, clues must be used (subscribers)
+var helped := false   # 💡 used on this word: it counts for no record
+var title_label: Label
 var playing := false  # a word is being guessed (not just the one behind Home)
 
 func _ready() -> void:
@@ -104,6 +109,7 @@ func _build_ui() -> void:
 	hub_btn.text = "⏸"
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
+	HomeKit.bare_button(hub_btn, Color.WHITE)   # §19f: no box
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
 	var title := Label.new()
@@ -111,11 +117,14 @@ func _build_ui() -> void:
 	title.add_theme_font_size_override("font_size", 34)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.clip_text = true
+	title_label = title
 	bar.add_child(title)
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
-	new_btn.pressed.connect(_new_game)
+	HomeKit.bare_button(new_btn, Color.WHITE)
+	new_btn.pressed.connect(_restart)   # was: _new_game
 	bar.add_child(new_btn)
 
 	message_label = Label.new()
@@ -127,13 +136,25 @@ func _build_ui() -> void:
 
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# A wide window (PC, sideways phone) is too low for a board above a keyboard: side by side there.
+	var wide := get_viewport_rect().size.x > get_viewport_rect().size.y * 1.15
+	var stage: Control = root
+	if wide:
+		stage = HBoxContainer.new()
+		stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		root.add_child(stage)
+	stage.add_child(center)
 	var board := GridContainer.new()
 	board.columns = WordleEngine.WORD_LENGTH
 	# Tiles and keys follow the screen, so the game keeps the full text size.
 	var view := get_viewport_rect().size
 	var tile_px: float = floor(clampf(minf((view.x - 80.0) / 5.0, (view.y - 600.0) / 6.6), 56.0, 104.0))
 	var key_px: float = floor((view.x - 16.0 - 9 * 6.0) / 10.0)
+	if wide:
+		tile_px = floor(clampf((view.y - 190.0) / 6.0 - 10.0, 44.0, 104.0))
+		key_px = floor((view.x * 0.56 - 16.0 - 9 * 6.0) / 10.0)
+	board.set_meta("game_pieces", true)   # letter tiles are the game, not boxes (§19f)
 	board.add_theme_constant_override("h_separation", 10)
 	board.add_theme_constant_override("v_separation", 10)
 	center.add_child(board)
@@ -155,7 +176,9 @@ func _build_ui() -> void:
 	kb_margin.add_theme_constant_override("margin_bottom", 36)
 	kb_margin.add_theme_constant_override("margin_left", 8)
 	kb_margin.add_theme_constant_override("margin_right", 8)
-	root.add_child(kb_margin)
+	if wide:
+		kb_margin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	stage.add_child(kb_margin)
 	var kb := VBoxContainer.new()
 	kb.add_theme_constant_override("separation", 10)
 	kb_margin.add_child(kb)
@@ -164,6 +187,7 @@ func _build_ui() -> void:
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 6)
+		row.set_meta("game_pieces", true)   # a key gets a tile only once its letter has a colour mark
 		kb.add_child(row)
 		if i == 2:
 			row.add_child(_make_key(tr("Enter").to_upper(), int(key_px * 1.6), _submit))
@@ -178,6 +202,7 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	result_label = result_dialog.get_meta("message_label")
+	HomeKit.bare_button(result_label.get_parent().get_child(-1), Color.WHITE)   # §19f: only Next Word keeps its box
 	add_child(result_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -198,6 +223,8 @@ func _make_key(text: String, width: int, action: Callable) -> Button:
 	btn.add_theme_font_size_override("font_size", 28 if text.length() == 1 else 22)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.set_meta("sfx", "")  # no tap: typing sounds play in _type_letter etc. (PC keyboard too)
+	HomeKit.bare_button(btn, Color.WHITE)   # §19f: bare letters
+	btn.add_theme_color_override("font_color", Color.WHITE)
 	btn.pressed.connect(action)
 	return btn
 
@@ -215,10 +242,32 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------- flow ----------
 
+## A new word of the kind being played: normal and two players as before, Expert again Expert.
+## A word of the day can't be dealt again: it goes on with a normal word.
 func _new_game() -> void:
+	daily_day = ""
+	_deal()
+
+## Restart / New: the word of the day stays the same word.
+func _restart() -> void:
+	if daily_day != "":
+		if engine.game_over:
+			_new_game()
+		return
+	_new_game()
+
+func _deal(word: String = "") -> void:
 	playing = true
 	setting = false
-	engine.reset()
+	helped = false
+	engine.tries = WordleEngine.EXPERT_TRIES if expert else WordleEngine.MAX_GUESSES
+	engine.use_clues = expert
+	engine.reset(word)
+	title_label.text = tr("🟩 Five Letters")
+	if daily_day != "":
+		title_label.text = tr("Word of the day") if daily_day == Daily.date() else daily_day
+	elif expert:
+		title_label.text = tr("Expert")
 	current = ""
 	message_label.text = ""
 	result_dialog.visible = false
@@ -252,6 +301,12 @@ func _submit() -> void:
 		return
 	if engine.game_over:
 		return
+	if engine.use_clues and current.length() == WordleEngine.WORD_LENGTH and engine.is_valid_guess(current):
+		var miss: Dictionary = engine.missing_clue(current)
+		if not miss.is_empty():
+			message_label.text = (tr("Letter %d must be %s") % [miss.pos + 1, miss.letter]) if miss.has("pos") else (tr("Use the letter %s") % miss.letter)
+			_sfx("invalid")
+			return
 	var result: String = engine.submit(current)
 	if result == "short":
 		message_label.text = tr("Not enough letters")
@@ -279,13 +334,33 @@ func _sfx(sound: String) -> void:
 		s.play(sound)
 
 func _record_result(won: bool) -> void:
-	SaveUtil.delete(SAVE_PATH)
+	SaveUtil.delete(_save_path())
 	if two_player:
 		if info:
 			info.add("Words guessed (2 players)" if won else "Words kept (2 players)")
 		result_label.text = (tr("The guesser wins!") if won else tr("The setter wins — the word was %s") % engine.answer)
 		create_tween().tween_callback(_show_result).set_delay(0.6)
 		return
+	var first_today: bool = daily_day != "" and Daily.result(daily_day, engine.spanish) < 0
+	if first_today:
+		Daily.mark(daily_day, engine.spanish, engine.guesses.size() if won else Daily.LOST)
+	# Only a normal word and today's own word count for the shared records (free for everybody);
+	# Expert has its own counter, past days and words with a hint count for nothing.
+	if helped or expert or (daily_day != "" and (not first_today or daily_day != Daily.date())):
+		var line := ""
+		if helped:
+			line = tr("Solved with a hint: no records.") if won else ""
+		elif expert:
+			if info:
+				info.add("Expert wins" if won else "Expert losses")
+				line = tr("Expert: %d won, %d lost") % [int(info.get_stat("Expert wins")), int(info.get_stat("Expert losses"))]
+		elif daily_day != "" and won:
+			line = tr("Solved in %d") % engine.guesses.size()
+		result_label.text = (tr("You found it!") if won else tr("The word was %s") % engine.answer) + ("\n\n" + line if line != "" else "")
+		create_tween().tween_callback(_show_result).set_delay(0.6)
+		return
+	if daily_day != "" and info:
+		info.add("Words of the day solved" if won else "Words of the day missed")
 	stats.played += 1
 	if won:
 		stats.wins += 1
@@ -360,6 +435,7 @@ func _render() -> void:
 	for r in range(WordleEngine.MAX_GUESSES):
 		for c in range(WordleEngine.WORD_LENGTH):
 			var tile: Dictionary = tiles[r][c]
+			tile.panel.visible = r < engine.tries   # Expert has a row less
 			var letter := ""
 			var color := COLOR_EMPTY
 			if r < engine.guesses.size():
@@ -376,12 +452,12 @@ func _render() -> void:
 	var states: Dictionary = engine.letter_states()
 	for letter in key_buttons:
 		var color: Color = MARK_COLORS[states[letter]] if states.has(letter) else COLOR_KEY
-		var sb := _tile_style(color)
+		var sb: StyleBox = _tile_style(color) if states.has(letter) else StyleBoxEmpty.new()
 		for state in ["normal", "hover", "pressed", "focus"]:
 			key_buttons[letter].add_theme_stylebox_override(state, sb)
 		var kcol: Color = Color.WHITE
 		if _is_classic():
-			kcol = Color.WHITE if states.has(letter) else HomeKit.CLASSIC.ink
+			kcol = Color.WHITE   # was: ink on a paper key; unmarked keys are bare letters now
 		for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			key_buttons[letter].add_theme_color_override(cn, kcol)
 
@@ -392,6 +468,10 @@ const TITLE_FOR_HOME := preload("res://scripts/games/wordle/wordle_help.gd").TIT
 func _build_home() -> void:
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S9 Arcade Marquee (2026-12-16 audit; first in Word), tile colours.
+		"daily_helps": true,   # one 💡 every 12 h, subscribers 5 a day
+		"pause": "carousel",   # pause_plain needs it
+		"pause_plain": true,   # §19f: bare words
+		"records": true,   # one 🏆 screen: leaderboard, badges, stats
 		"landing": "marquee",
 		"landing_style": MenuStyles,
 		"title_colors": [Color("7dff3a"), Color("ffe03a")],
@@ -403,13 +483,15 @@ func _build_home() -> void:
 		"logo": _draw_home_logo,
 		"modes": [
 			{"text": "🔤  Guess a word", "sub": "Solo", "action": _new_word.bind(false)},
+			{"text": "🎯  Expert", "sub": "Five tries, and you must use every clue", "action": _new_expert},
 			{"text": "👥  Set a word for a friend", "sub": "One types a secret word, the other guesses", "multi": true, "action": _new_word.bind(true)},
 		],
+		"play": [{"text": "📅  Word of the day", "sub": "The same word for everybody", "action": _open_days, "card": true}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
-		"resume_text": func(): var d = SaveUtil.read(SAVE_PATH); return "" if d == null else tr("Guess %d of 6") % (d.guesses.size() + 1),
-		"restart": _new_game,
-		"helps": [{"text": "💡 Hint", "how": "Tells you one letter of the word and where it goes.", "action": _help_letter}],
+		"resume_text": func(): var d = SaveUtil.read(SAVE_PATH); return "" if d == null else (tr("Guess %d of 5") if d.get("expert", false) else tr("Guess %d of 6")) % (d.guesses.size() + 1),
+		"restart": _restart,
+		"helps": [{"text": "💡 Hint", "how": "Tells you one letter of the word and where it goes. That word then counts for no records.", "action": _help_letter}],
 		"board": "Wins",
 		"board_note": "Words guessed on your own.",
 	})
@@ -434,8 +516,74 @@ func _draw_home_logo(c: Control) -> void:
 			HomeKit.glow_rect(c, r, col, 2.0, 0.3)
 			HomeKit.glow_text(c, r.get_center(), cell[0], int(k * 0.5), Color.WHITE)
 
+func _save_path() -> String:
+	return Daily.SAVE_PATH if daily_day != "" else SAVE_PATH
+
+## 🎯 Expert (subscribers).
+func _new_expert() -> void:
+	if not HomeKit.full_access():
+		home.show_home()
+		home.open_offer({}, _new_expert)
+		return
+	home.hide_home()
+	two_player = false
+	expert = true
+	SaveUtil.delete(SAVE_PATH)
+	_new_game()
+
+## 📅 Today's word (free) and, under it, the four weeks before it (subscribers), found ones in green.
+func _open_days() -> void:
+	var parts: Array = home.card(tr("📅 Word of the day"))
+	var body: VBoxContainer = parts[1]
+	var today := Daily.date()
+	var r := Daily.result(today, engine.spanish)
+	var go := HomeKit.neon_button(tr("Today") if r < 0 else (tr("Today: solved in %d") % r if r > 0 else tr("Today: not found")), HomeKit.GO, 30, 96)
+	go.disabled = r >= 0
+	go.pressed.connect(_play_day.bind(today))
+	body.add_child(go)
+	if r >= 0:
+		body.add_child(HomeKit.label(tr("A new word comes at midnight."), 24, HomeKit.DIM, true))
+	if HomeKit.full_access() or home.can_offer():
+		body.add_child(home.section("Past days" if HomeKit.full_access() else "★ Past days"))
+		var grid := GridContainer.new()
+		grid.columns = 7
+		body.add_child(grid)
+		for back in range(Daily.ARCHIVE_DAYS, 0, -1):
+			var day := Daily.date(back)
+			var got := Daily.result(day, engine.spanish)
+			var b := HomeKit.neon_button(str(int(day.right(2))), HomeKit.BUTTON, 28, 84)
+			HomeKit.bare_button(b, HomeKit.GO if got > 0 else Color.WHITE)
+			b.add_theme_color_override("font_color", HomeKit.GO if got > 0 else (Color("ff8a8a") if got == Daily.LOST else Color(1, 1, 1, 0.85 if HomeKit.full_access() else 0.45)))
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.pressed.connect(_play_day.bind(day))
+			grid.add_child(b)
+	home.show_card(parts[0])
+
+func _play_day(day: String) -> void:
+	if day != Daily.date() and not HomeKit.full_access():
+		home.open_offer({}, _play_day.bind(day))
+		return
+	home.play_now(_start_day.bind(day))
+
+func _start_day(day: String) -> void:
+	two_player = false
+	expert = false
+	daily_day = day
+	_deal(Daily.word(day, WordleEngine.ANSWERS_ES if engine.spanish else WordleEngine.ANSWERS))
+	var d = SaveUtil.read(Daily.SAVE_PATH)   # this day's word was left half done
+	if d is Dictionary and str(d.get("day", "")) == day and bool(d.get("spanish", false)) == engine.spanish:
+		helped = bool(d.get("helped", false))
+		_put_guesses(d.get("guesses", []))
+	_render()
+
+func _put_guesses(list: Array) -> void:
+	for g in list:
+		engine.guesses.append(str(g))
+		engine.marks.append(WordleEngine.score_guess(str(g), engine.answer))
+
 func _new_word(two: bool) -> void:
 	two_player = two
+	expert = false
 	SaveUtil.delete(SAVE_PATH)
 	_new_game()
 	if two_player:
@@ -450,20 +598,32 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not playing or setting or engine.game_over:
 		return
-	SaveUtil.write(SAVE_PATH, {"answer": engine.answer, "guesses": engine.guesses, "spanish": engine.spanish, "two": two_player})
+	SaveUtil.write(_save_path(), {"answer": engine.answer, "guesses": engine.guesses, "spanish": engine.spanish, "two": two_player,
+		"expert": expert, "helped": helped, "day": daily_day})
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d == null:
 		_new_game()
 		return
-	_new_game()
 	two_player = bool(d.get("two", false))
-	engine.reset(str(d.answer))
-	for g in d.get("guesses", []):
-		engine.guesses.append(str(g))
-		engine.marks.append(WordleEngine.score_guess(str(g), engine.answer))
+	expert = bool(d.get("expert", false))
+	daily_day = ""
+	_deal(str(d.answer))
+	helped = bool(d.get("helped", false))
+	_put_guesses(d.get("guesses", []))
 	_render()
+
+## hub.py boxes / contact sheet: a word half guessed, and the result card.
+func review_play() -> void:
+	home.play_now(_new_word.bind(false))
+	engine.reset("PLANT")
+	for w in ["CRANE", "SLANT"]:
+		engine.submit(w)
+	_render()
+
+func review_over() -> void:
+	_record_result(engine.submit("PLANT") == "won")
 
 # ---------- helps (STANDARDS §17) ----------
 
@@ -483,5 +643,6 @@ func _help_letter() -> bool:
 		return false
 	var i: int = open.pick_random()
 	message_label.text = "💡 " + tr("Letter %d is %s") % [i + 1, engine.answer[i].to_upper()]
+	helped = true
 	_sfx("powerup")
 	return true

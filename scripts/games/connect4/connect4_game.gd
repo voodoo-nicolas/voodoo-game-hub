@@ -30,6 +30,15 @@ const COLOR_YELLOW := Color("ffd23b")
 const COLOR_DOLL := Color("c89a62")
 const LEVELS := ["Easy", "Medium", "Hard"]
 const CPU_DELAY := 0.5
+## Disc colours a subscriber can pick in ⚙ Options (looks only): [name, first player, second player, their names].
+## The first one is everybody's.
+const DISC_SETS := [
+	["Classic", null, null, "Red", "Yellow"],
+	["Candy", Color("ff5fa8"), Color("4fd8b0"), "Pink", "Mint"],
+	["Sunset", Color("ff8a2b"), Color("b57bff"), "Orange", "Violet"],
+]
+const LOOK_PATH := "user://connect4_look.json"
+const FALL_TIME := 0.07   # seconds per row a disc falls
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var voodoo = null  # the Voodoo script, null on apps without it
@@ -40,8 +49,15 @@ var bg: ColorRect
 ## (default), "voodoo" = neon, red skulls vs yellow dolls. Set by the kit.
 var skin: String = "classic"
 var board_sb: StyleBoxFlat
+var board_box: Control
+var board_box_x := 0.0   # where the layout puts it
 var engine
 var game_active: bool = false
+var disc_set: int = 0
+var helped := false      # 💡 used in this game: against the computer it then counts for nothing
+var shown: Array = []    # the board drawn last: the disc that is new since then falls into place
+var faller: Panel = null
+var faller_tw: Tween
 var cell_size: float = 46.0
 
 var status_label: Label
@@ -64,6 +80,9 @@ func _ready() -> void:
 	if ResourceLoader.exists(VOODOO_PATH):
 		voodoo = load(VOODOO_PATH)
 		voodoo_on = voodoo.is_on()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		disc_set = clampi(int(look.get("discs", 0)), 0, DISC_SETS.size() - 1)
 	rng.randomize()
 	engine = Connect4Engine.new()
 	_build_ui()
@@ -99,6 +118,7 @@ func _build_ui() -> void:
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause_pressed)
 	top_bar.add_child(pause_btn)
 
@@ -115,6 +135,7 @@ func _build_ui() -> void:
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(restart_btn, Color.WHITE)
 	restart_btn.pressed.connect(_start_new_game)
 	top_bar.add_child(restart_btn)
 
@@ -126,6 +147,8 @@ func _build_ui() -> void:
 	box.add_theme_constant_override("separation", 16)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(box)
+	board_box = box
+	center.sort_children.connect(_note_board_x)
 
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 34)
@@ -135,6 +158,8 @@ func _build_ui() -> void:
 	var viewport_width: float = get_viewport_rect().size.x
 	var available: float = viewport_width - BOARD_OUTER_MARGIN * 2.0 - BOARD_PADDING * 2.0
 	cell_size = floor((available - BOARD_SEPARATION * (Connect4Engine.COLS - 1)) / Connect4Engine.COLS)
+	# A wide window (PC, sideways phone): the height decides.
+	cell_size = minf(cell_size, floor((get_viewport_rect().size.y - 220.0) / Connect4Engine.ROWS) - BOARD_SEPARATION)
 
 	var board_panel := PanelContainer.new()
 	board_sb = StyleBoxFlat.new()
@@ -152,10 +177,13 @@ func _build_ui() -> void:
 	board_sb.content_margin_top = BOARD_PADDING
 	board_sb.content_margin_bottom = BOARD_PADDING
 	board_panel.add_theme_stylebox_override("panel", board_sb)
+	board_panel.set_meta("game_pieces", true)   # the board and its discs are the game, not boxes (§19f)
+	board_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(board_panel)
 
 	var grid := GridContainer.new()
 	grid.columns = Connect4Engine.COLS
+	grid.set_meta("game_pieces", true)
 	grid.add_theme_constant_override("h_separation", BOARD_SEPARATION)
 	grid.add_theme_constant_override("v_separation", BOARD_SEPARATION)
 	board_panel.add_child(grid)
@@ -213,6 +241,11 @@ func _build_home() -> void:
 			"color": HomeKit.PURPLE, "action": online.open_lobby})
 	home = HomeKit.new({
 		# Menu style (docs/MENU_STYLES.md): S9 Arcade Marquee, own title font + colours.
+		"daily_helps": true,   # one 💡 every 12 h, subscribers 5 a day
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"records": true,   # one 🏆 screen: leaderboard, badges, stats
+		"options": _add_disc_options,
 		"landing": "marquee",
 		"landing_style": MenuStyles,
 		"title_font": "res://games/connect4/title.ttf",
@@ -230,7 +263,7 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you. That game then counts for no records.", "action": _help_move}],
 		"board": "Wins",
 		"board_note": "Games won against the computer, at any level.",
 		"online": online,
@@ -322,8 +355,24 @@ func _build_win_dialog() -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	if get_viewport_rect().size.x > get_viewport_rect().size.y * 1.15:   # wide window: beside the board, not over it
+		panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+		panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+		panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		win_dialog.visibility_changed.connect(_make_room)
+	HomeKit.bare_button(win_dialog.get_meta("message_label").get_parent().get_child(-1), Color.WHITE)   # §19f: only Play Again keeps its box
 	add_child(win_dialog)
 	win_label = win_dialog.get_meta("message_label")
+
+## After every layout pass the box is back in the middle.
+func _note_board_x() -> void:
+	board_box_x = board_box.position.x
+	if win_dialog and win_dialog.visible and get_viewport_rect().size.x > get_viewport_rect().size.y * 1.15:
+		_make_room.call_deferred()
+
+## Wide window: the board steps aside while the result card is up, so the winning four stay in sight.
+func _make_room() -> void:
+	board_box.position.x = board_box_x - (cell_size * 4.1 if win_dialog.visible else 0.0)
 
 func _go_home() -> void:
 	home.go_home()
@@ -338,6 +387,8 @@ func _start_new_game() -> void:
 
 func _reset_board() -> void:
 	engine.reset()
+	helped = false
+	shown = []
 	cpu_timer.stop()
 	game_active = true
 	win_dialog.visible = false
@@ -359,6 +410,7 @@ func _on_column_pressed(col: int) -> void:
 func _after_move() -> void:
 	SoundLib.play(self, "casino/chips_stack", -2.0)  # a disc landing; was: _sfx("place")
 	_render()
+	_drop_disc()
 	if engine.is_over():
 		_show_result()
 	elif _vs_cpu() and engine.turn == Connect4Engine.YELLOW:
@@ -389,6 +441,7 @@ func _on_remote_state(st: Dictionary) -> void:
 		board.append(r)
 	if board.size() != Connect4Engine.ROWS:
 		return
+	shown = []
 	engine.board = board
 	engine.turn = int(st.get("turn", Connect4Engine.RED))
 	game_active = not engine.is_over()
@@ -418,6 +471,8 @@ func _show_result() -> void:
 		if _is_online():
 			info.result("draw" if w == Connect4Engine.EMPTY else ("win" if w == my_color else "loss"), true)
 			win_label.text += "\n" + info.summary(["Online wins", "Online losses", "Online draws"])
+		elif _vs_cpu() and helped:
+			win_label.text += "\n" + tr("With a hint: no records.")
 		elif _vs_cpu():
 			info.result("draw" if w == Connect4Engine.EMPTY else ("win" if w == Connect4Engine.RED else "loss"))
 			if w == Connect4Engine.RED:
@@ -448,9 +503,13 @@ func _empty_color() -> Color:
 	return Color("dfe6f0") if _classic() else COLOR_EMPTY
 
 func _red() -> Color:
+	if _discs() > 0:
+		return DISC_SETS[_discs()][1]
 	return HomeKit.CLASSIC.red if _classic() else COLOR_RED
 
 func _yellow() -> Color:
+	if _discs() > 0:
+		return DISC_SETS[_discs()][2]
 	return HomeKit.CLASSIC.yellow if _classic() else COLOR_YELLOW
 
 ## Classic: a solid blue board, no glow. Voodoo: the neon outline.
@@ -473,7 +532,71 @@ func _apply_board_look() -> void:
 func _color_name(player: int) -> String:
 	if voodoo_on:
 		return tr("Skull") if player == Connect4Engine.RED else tr("Doll")
-	return tr("Red") if player == Connect4Engine.RED else tr("Yellow")
+	# was: tr("Red") if player == Connect4Engine.RED else tr("Yellow")
+	return tr(DISC_SETS[_discs()][3 if player == Connect4Engine.RED else 4])
+
+## The disc colours in use: the usual ones online (both phones name the same colours) and in Skull mode.
+func _discs() -> int:
+	return disc_set if disc_set > 0 and not voodoo_on and not _is_online() and HomeKit.full_access() else 0
+
+func _add_disc_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Disc colours"))
+	var names: Array = []
+	for i in DISC_SETS.size():
+		names.append(DISC_SETS[i][0] if sub or i == 0 else "★ " + tr(DISC_SETS[i][0]))
+	body.add_child(home.choice_row(names, disc_set if sub else 0, _on_disc_set))
+
+func _on_disc_set(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_disc_set.bind(i))
+		return
+	disc_set = i
+	SaveUtil.write(LOOK_PATH, {"discs": i})
+	_render()
+
+## The disc just played falls down its column. Only a picture: the board has it already.
+func _drop_disc() -> void:
+	var was := shown
+	shown = engine.board.duplicate(true)
+	if faller_tw:
+		faller_tw.kill()
+	if faller:
+		faller.visible = false
+	var st = get_node_or_null("/root/Settings")
+	if voodoo_on or (st != null and bool(st.get("reduce_motion"))):
+		return
+	var at := Vector2i(-1, -1)
+	for r in Connect4Engine.ROWS:
+		for c in Connect4Engine.COLS:
+			if engine.board[r][c] != Connect4Engine.EMPTY and (was.is_empty() or int(was[r][c]) == Connect4Engine.EMPTY):
+				if at.x >= 0:
+					return   # more than one new disc (a resumed or resent board)
+				at = Vector2i(c, r)
+	if at.x < 0:
+		return
+	var slot: Button = cell_views[at.y][at.x]
+	var top: Button = cell_views[0][at.x]
+	if faller == null:
+		faller = Panel.new()
+		faller.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		faller.top_level = true
+		faller.set_meta("game_pieces", true)
+		slot.get_parent().add_sibling(faller)
+	faller.add_theme_stylebox_override("panel", slot.get_theme_stylebox("normal"))
+	_style_slot(slot, _empty_color())
+	faller.size = slot.size
+	faller.global_position = top.global_position - Vector2(0, slot.size.y * 0.6)
+	faller.visible = true
+	faller_tw = create_tween()
+	faller_tw.tween_property(faller, "global_position", slot.global_position, FALL_TIME * (at.y + 1.6)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	faller_tw.tween_callback(_disc_landed)
+
+func _disc_landed() -> void:
+	faller.visible = false
+	_render()
 
 func _render() -> void:
 	bg.color = voodoo.BG if voodoo_on else (HomeKit.CLASSIC.table if _classic() else HomeKit.BG)
@@ -507,7 +630,9 @@ func _render() -> void:
 				sb.shadow_size = maxi(8, int(cell_size * 0.22))
 
 	var color_name := _color_name(engine.turn)
-	if _is_online():
+	if engine.is_over():
+		status_label.text = " "   # the card says it; was "Computer is thinking..." after the last disc
+	elif _is_online():
 		status_label.text = online.status_text(engine.turn == my_color, color_name)
 	elif _vs_cpu():
 		status_label.text = tr("Your turn (%s)") % color_name if engine.turn == Connect4Engine.RED \
@@ -521,7 +646,7 @@ func _render() -> void:
 func _save_game() -> void:
 	if not game_active or _is_online():
 		return  # online games aren't resumable alone
-	SaveUtil.write(SAVE_PATH, {"board": engine.board, "turn": engine.turn, "cpu": cpu_level})
+	SaveUtil.write(SAVE_PATH, {"board": engine.board, "turn": engine.turn, "cpu": cpu_level, "helped": helped})
 
 func _load_saved_game() -> bool:
 	var data = SaveUtil.read(SAVE_PATH)
@@ -537,6 +662,8 @@ func _load_saved_game() -> bool:
 	engine.board = board
 	engine.turn = int(data.turn)
 	cpu_level = clampi(int(data.get("cpu", -1)), -1, 2)
+	helped = bool(data.get("helped", false))
+	shown = engine.board.duplicate(true)
 	game_active = not engine.is_over()
 	win_dialog.visible = false
 	_render()
@@ -557,6 +684,18 @@ func _play_music() -> void:
 	if m:
 		m.play("calm", self, 1, 2.0)
 
+## hub.py boxes / contact sheet: a game half played, and the result card.
+func review_play() -> void:
+	home.play_now(_new_two_player)
+	for c in [3, 3, 2, 4, 4, 2, 3]:
+		engine.drop(c)
+	_render()
+
+func review_over() -> void:
+	for c in [0, 5, 0, 5, 0, 5, 0, 5]:
+		if game_active and engine.drop(c) != -1:
+			_after_move()
+
 # ---------- helps (STANDARDS §17) ----------
 
 ## 💡 help: the computer drops your best column for you.
@@ -568,5 +707,6 @@ func _help_move() -> bool:
 	var col: int = engine.cpu_move(LEVELS.size() - 1, rng)
 	if col < 0:
 		return false
+	helped = true
 	_on_column_pressed(col)
 	return true

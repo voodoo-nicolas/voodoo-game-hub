@@ -90,6 +90,8 @@ var start_fen: String = ""
 var increment: int = 0
 ## Takebacks in this game (a game with any gets no rating change or points).
 var takebacks_used: int = 0
+## The kit's 💡 was used in this game: no rating, points or win for it (tier perks 2026-12-24).
+var helped := false
 ## Online: we offered a draw and wait for the answer.
 var draw_offered := false
 ## A tap on the picked piece unpicks it when the finger lifts (so it can be dragged).
@@ -174,6 +176,7 @@ func _ready() -> void:
 	rng.randomize()
 	engine = ChessEngine.new()
 	progress = ChessProgress.new()
+	progress.all_looks = HomeKit.full_access
 	if ResourceLoader.exists(CLOUD_SAVE):
 		cloud = load(CLOUD_SAVE).new()
 		cloud.setup("chess", ChessProgress.PATH, ChessProgress.score, progress.load_file)
@@ -270,6 +273,7 @@ func _build_ui() -> void:
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)
 	pause_btn.pressed.connect(_on_pause_pressed)
 	top_bar.add_child(pause_btn)
 
@@ -287,6 +291,7 @@ func _build_ui() -> void:
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(restart_btn, Color.WHITE)
 	restart_btn.pressed.connect(_start_new_game)
 	top_bar.add_child(restart_btn)
 
@@ -386,6 +391,8 @@ func _build_home() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one 💡 every 12 h, subscribers 5 a day
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
@@ -412,7 +419,7 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you. That game then counts for no rating, points or win.", "action": _help_move}],
 		"board": "Wins",
 		"board_note": "Games won against the computer, at any level.",
 		"online": online,
@@ -499,11 +506,30 @@ func _apply_panels() -> void:
 
 # ---------- panels around the board ----------
 
+## §19f (2026-12-24): the menus' buttons as bare words, no box; green = the way forward.
+func _word_button(text: String, col: Color, font_size: int = 28, height: float = 72) -> Button:
+	var b := HomeKit.neon_button(text, col, font_size, height)
+	HomeKit.bare_button(b, col)
+	b.add_theme_color_override("font_color", HomeKit.GO.lerp(Color.WHITE, 0.35) if col == HomeKit.GO else Color(0.96, 0.93, 0.86))
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.35))
+	return b
+
+## A list's row: a bare button with a hairline under it.
+func _row_button(text: String, col: Color, font_size: int = 28, height: float = 72) -> Button:
+	var b := _word_button(text, col, font_size, height)
+	var line := StyleBoxFlat.new()
+	line.draw_center = false
+	line.border_color = Color(1, 0.85, 0.55, 0.22)
+	line.border_width_bottom = 1
+	line.set_content_margin_all(8)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, line)
+	return b
+
+## The strips' own backing: no frame or fill since 2026-12-24 (§19f), only their margins.
 func _strip_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.03, 0.06, 0.72)
-	sb.border_color = Color(1, 0.85, 0.55, 0.22)
-	sb.set_border_width_all(1)
+	sb.bg_color = Color(0.03, 0.03, 0.06, 0.0)   # was 0.72, with a thin gold border
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
@@ -522,9 +548,9 @@ func _build_strip(parent: Control) -> Dictionary:
 	panel.add_child(row)
 	var who := VBoxContainer.new()
 	who.add_theme_constant_override("separation", 0)
-	who.custom_minimum_size.x = 170  # a clipped name has no width of its own
+	who.custom_minimum_size.x = 215   # was 170  # a clipped name has no width of its own
 	row.add_child(who)
-	var name_l := HomeKit.label("", 24, Color(0.96, 0.93, 0.86))
+	var name_l := HomeKit.label("", 22, Color(0.96, 0.93, 0.86))
 	name_l.clip_text = true
 	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	who.add_child(name_l)
@@ -827,10 +853,15 @@ func _build_result_dialog() -> void:
 
 ## The result card's buttons: [[English text, colour, callable], ...].
 func _set_result_buttons(specs: Array) -> void:
+	var low := get_viewport_rect().size.y < 900.0   # a wide window: the card must fit its height
+	result_buttons.add_theme_constant_override("separation", 0 if low else 14)
+	result_buttons.get_parent().add_theme_constant_override("separation", 6 if low else 14)
+	result_label.add_theme_font_size_override("font_size", 26 if low else 31)
 	for c in result_buttons.get_children():
 		c.queue_free()
 	for s in specs:
-		var b := HomeKit.neon_button(tr(s[0]), s[1], 26, 70)
+		# §19f: only the first (the main) one keeps its box
+		var b := HomeKit.neon_button(tr(s[0]), s[1], 26, 70) if s == specs[0] else _word_button(tr(s[0]), s[1], 26, 58)
 		b.custom_minimum_size.x = 320
 		b.pressed.connect(s[2])
 		result_buttons.add_child(b)
@@ -878,6 +909,7 @@ func _reset_board() -> void:
 		engine.reset()
 	ucis = []
 	takebacks_used = 0
+	helped = false
 	draw_offered = false
 	_deselect_on_release = false
 	cpu_token += 1
@@ -1116,7 +1148,9 @@ func _show_result() -> void:
 	result_label.text = msg
 	if just_ended:
 		_archive_game()
-	if just_ended and _vs_cpu() and takebacks_used > 0:
+	if just_ended and _vs_cpu() and helped:
+		result_label.text += "\n" + tr("Played with a hint: no rating, points or win for the records.")
+	elif just_ended and _vs_cpu() and takebacks_used > 0:
 		result_label.text += "\n" + tr("No rating change: takebacks were used.")
 	elif just_ended and _vs_cpu():
 		var score: float = 0.5 if not decisive else (1.0 if engine.winner == ChessEngine.WHITE else 0.0)
@@ -1126,7 +1160,7 @@ func _show_result() -> void:
 		if pts > 0:
 			_earn(pts)
 			result_label.text += "\n" + tr("+%d ⭐ points") % pts
-	if info and just_ended:
+	if info and just_ended and not (helped and _vs_cpu()):
 		if _in_daily():
 			info.result("draw" if not decisive else ("win" if engine.winner == my_color else "loss"), true)
 			result_label.text += "\n" + info.summary(["Online wins", "Online losses", "Online draws"])
@@ -1253,15 +1287,15 @@ func _build_lesson_panel(parent: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	col.add_child(row)
-	hint_btn = HomeKit.neon_button(tr("💡 Hint"), HomeKit.BUTTON, 22, 56)
+	hint_btn = _word_button(tr("💡 Hint"), HomeKit.BUTTON, 22, 56)
 	hint_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint_btn.pressed.connect(_on_hint)
 	row.add_child(hint_btn)
-	retry_btn = HomeKit.neon_button(tr("↺ Retry"), HomeKit.BUTTON, 22, 56)
+	retry_btn = _word_button(tr("↺ Retry"), HomeKit.BUTTON, 22, 56)
 	retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	retry_btn.pressed.connect(_on_retry)
 	row.add_child(retry_btn)
-	next_btn = HomeKit.neon_button("", HomeKit.GO, 22, 56)
+	next_btn = _word_button("", HomeKit.GO, 22, 56)
 	next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	next_btn.pressed.connect(_on_next_board)
 	row.add_child(next_btn)
@@ -1282,7 +1316,7 @@ func _open_lessons() -> void:
 				if progress.is_solved(ChessLessons.board_key(l.id, i)):
 					solved += 1
 			var mark: String = "  ✓" if progress.lesson_done(l.id) else ""
-			var b := HomeKit.neon_button(tr(l.title) + mark + "\n" + tr("%d of %d boards") % [solved, l.boards.size()], HomeKit.BUTTON, 24, 88)
+			var b := _row_button(tr(l.title) + mark + "\n" + tr("%d of %d boards") % [solved, l.boards.size()], HomeKit.BUTTON, 24, 88)
 			b.pressed.connect(_on_lesson_picked.bind(l.id))
 			body.add_child(b)
 	home.show_card(parts[0])
@@ -1606,7 +1640,10 @@ func _on_hint() -> void:
 	var m := ChessEngine.parse_uci(u)
 	selected = Vector2i(-1, -1)  # the player taps the piece, then the square
 	board_view.hint = [m.from, m.to]
-	_feedback(tr("Hint: move the highlighted piece to the green square. (Half points)"), Color(0.8, 0.85, 0.95))
+	var say := tr("Hint: move the highlighted piece to the green square. (Half points)")
+	if m.promo > 0 and m.promo != ChessEngine.QUEEN:   # the board can't show which piece to pick
+		say += "\n" + (tr("Then pick the rook.") if m.promo == ChessEngine.ROOK else (tr("Then pick the bishop.") if m.promo == ChessEngine.BISHOP else tr("Then pick the knight.")))
+	_feedback(say, Color(0.8, 0.85, 0.95))
 	_render()
 
 func _on_retry() -> void:
@@ -1647,7 +1684,7 @@ func _shop_row(kind: String, item: Dictionary) -> Control:
 	var name_l := HomeKit.label(tr(item.name), 26, HomeKit.WHITE, true)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_l)
-	var owned: bool = progress.owns(kind, item.id)
+	var owned: bool = progress.can_use(kind, item.id)   # was: owns(); a subscriber may use them all
 	var in_use: bool = (progress.board_id() if kind == "board" else progress.pieces_id()) == item.id
 	var text: String
 	var color: Color = HomeKit.BUTTON
@@ -1658,7 +1695,7 @@ func _shop_row(kind: String, item: Dictionary) -> Control:
 	else:
 		text = "⭐ %d" % int(item.price)
 		color = HomeKit.GO if progress.points() >= int(item.price) else HomeKit.BUTTON
-	var b := HomeKit.neon_button(text, color, 22, 64)
+	var b := _word_button(text, color, 22, 64)
 	b.custom_minimum_size.x = 150
 	b.disabled = in_use or (not owned and progress.points() < int(item.price))
 	b.pressed.connect(_on_shop_pick.bind(kind, str(item.id)))
@@ -1706,7 +1743,7 @@ func _save_game() -> void:
 		"last": [[last_move[0].x, last_move[0].y], [last_move[1].x, last_move[1].y]] if last_move.size() == 2 else [],
 		"clock_limit": clock_limit,
 		"clocks": [clocks[ChessEngine.WHITE], clocks[ChessEngine.BLACK]],
-		"ucis": ucis, "start_fen": start_fen, "increment": increment, "takebacks": takebacks_used,
+		"ucis": ucis, "start_fen": start_fen, "increment": increment, "takebacks": takebacks_used, "helped": helped,
 		"slot": slot_id,
 	})
 	if slot_id != "":
@@ -1765,6 +1802,7 @@ func _load_saved_game() -> bool:
 	increment = int(data.get("increment", 0))
 	start_fen = str(data.get("start_fen", ""))
 	takebacks_used = int(data.get("takebacks", 0))
+	helped = bool(data.get("helped", false))
 	slot_id = str(data.get("slot", ""))
 	if slot_id == "":  # a save from before ♟ Ongoing Games: it becomes a slot
 		slot_id = ChessSlots.new_id()
@@ -1878,7 +1916,7 @@ func _build_action_row(root: Control) -> void:
 	copy_btn = _action_button("📋 Copy", _on_copy)
 
 func _action_button(text: String, cb: Callable) -> Button:
-	var b := HomeKit.neon_button(tr(text), HomeKit.BUTTON, 20, 52)
+	var b := _word_button(tr(text), HomeKit.BUTTON, 20, 52)
 	b.custom_minimum_size.x = 0
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_text = true
@@ -2136,7 +2174,7 @@ func _fill_archive(note: String) -> void:
 	for c in archive_body.get_children():
 		c.queue_free()
 	archive_body.add_child(HomeKit.label(tr("Your last 50 finished games on this phone. Tap one to replay it move by move, or paste a game (PGN) or a position (FEN) copied from another chess app."), 21, HomeKit.DIM, true))
-	var paste := HomeKit.neon_button(tr("📥 Paste PGN or FEN"), HomeKit.BUTTON, 24, 62)
+	var paste := _word_button(tr("📥 Paste PGN or FEN"), HomeKit.BUTTON, 24, 62)
 	paste.pressed.connect(_on_paste)
 	archive_body.add_child(paste)
 	if note != "":
@@ -2148,7 +2186,7 @@ func _fill_archive(note: String) -> void:
 		if not (e is Dictionary):
 			continue
 		var moves: int = int(ceil((e.get("sans", []) as Array).size() / 2.0))
-		var b := HomeKit.neon_button("%s   %s – %s   %s · %s" % [str(e.get("date", "")), str(e.get("white", "")),
+		var b := _row_button("%s   %s – %s   %s · %s" % [str(e.get("date", "")), str(e.get("white", "")),
 			str(e.get("black", "")), str(e.get("result", "*")), tr("%d moves") % moves], HomeKit.BUTTON, 21, 58)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size.x = 0
@@ -2169,7 +2207,7 @@ func _on_paste() -> void:
 		_fill_archive(tr("Position read. Play it:"))
 		var specs := [["🙂 vs Computer: Easy", 0], ["😐 vs Computer: Medium", 1], ["😈 vs Computer: Hard", 2], ["👥 2 Players", -1]]
 		for s in specs:
-			var b := HomeKit.neon_button(tr(s[0]), HomeKit.GO, 24, 62)
+			var b := _word_button(tr(s[0]), HomeKit.GO, 24, 62)
 			b.pressed.connect(_start_from_fen.bind(text, s[1]))
 			archive_body.add_child(b)
 			archive_body.move_child(b, 3 + specs.find(s))
@@ -2239,7 +2277,7 @@ func _open_replay(e: Dictionary) -> void:
 	col.add_child(row)
 	var play: Button
 	for spec in [["⏮", _replay_go.bind(-1000)], ["◀", _replay_go.bind(-1)], ["⏯", _replay_toggle], ["▶", _replay_go.bind(1)], ["⏭", _replay_go.bind(1000)]]:
-		var b := HomeKit.neon_button(spec[0], HomeKit.BUTTON, 28, 64)
+		var b := _word_button(spec[0], HomeKit.BUTTON, 28, 64)
 		b.custom_minimum_size.x = 0
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(spec[1])
@@ -2250,7 +2288,7 @@ func _open_replay(e: Dictionary) -> void:
 	row2.add_theme_constant_override("separation", 8)
 	col.add_child(row2)
 	for spec in [["📋 PGN", _replay_copy_pgn], ["📋 FEN", _replay_copy_fen], ["⇅ Flip", _replay_flip]]:
-		var b := HomeKit.neon_button(tr(spec[0]), HomeKit.BUTTON, 22, 56)
+		var b := _word_button(tr(spec[0]), HomeKit.BUTTON, 22, 56)
 		b.custom_minimum_size.x = 0
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(spec[1])
@@ -2380,7 +2418,7 @@ func _slots_full(then: Callable) -> bool:
 	var body: VBoxContainer = parts[1]
 	body.add_child(HomeKit.label(tr("Pick a game to replace. It is deleted and the new game takes its place."), 22, HomeKit.DIM, true))
 	for sl in ChessSlots.sorted():
-		var b := HomeKit.neon_button(_slot_text(sl.data, float(sl.get("updated", 0))), HomeKit.BUTTON, 21, 62)
+		var b := _row_button(_slot_text(sl.data, float(sl.get("updated", 0))), HomeKit.BUTTON, 21, 62)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size.x = 0
 		b.pressed.connect(_replace_slot.bind(str(sl.id), card))
@@ -2451,13 +2489,13 @@ func _fill_ongoing() -> void:
 	for sl in all:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		var b := HomeKit.neon_button(_slot_text(sl.data, float(sl.get("updated", 0))), HomeKit.GO, 21, 72)
+		var b := _row_button(_slot_text(sl.data, float(sl.get("updated", 0))), HomeKit.GO, 21, 72)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size.x = 0
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_resume_slot.bind(str(sl.id)))
 		row.add_child(b)
-		var del := HomeKit.neon_button("🗑", HomeKit.BUTTON, 24, 72)
+		var del := _word_button("🗑", HomeKit.BUTTON, 24, 72)
 		del.custom_minimum_size.x = 84
 		del.pressed.connect(_on_delete_pressed.bind(del, str(sl.id)))
 		row.add_child(del)
@@ -2586,7 +2624,7 @@ func _fill_daily() -> void:
 		c.queue_free()
 	var me := _my_id()
 	daily_body.add_child(HomeKit.label(tr("One move at a time, whenever you like. Up to 10 games with friends at once. Miss your deadline and your opponent can claim the win."), 21, HomeKit.DIM, true))
-	var add := HomeKit.neon_button(tr("➕ Challenge a friend"), HomeKit.GO, 26, 66)
+	var add := _word_button(tr("➕ Challenge a friend"), HomeKit.GO, 26, 66)
 	add.pressed.connect(_open_challenge)
 	daily_body.add_child(add)
 	var groups := {"invite_in": [], "mine": [], "theirs": [], "invite_out": [], "over": []}
@@ -2627,7 +2665,7 @@ func _daily_row(r: Dictionary, key: String) -> Control:
 		text += " · " + str(r.result)
 	else:
 		text += " · " + tr("%d days a move") % int(r.days)
-	var b := HomeKit.neon_button(text, HomeKit.GO if key in ["mine", "invite_in"] else HomeKit.BUTTON, 21, 66)
+	var b := _row_button(text, HomeKit.GO if key in ["mine", "invite_in"] else HomeKit.BUTTON, 21, 66)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.custom_minimum_size.x = 0
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2636,13 +2674,13 @@ func _daily_row(r: Dictionary, key: String) -> Control:
 		"invite_in":
 			b.text = tr("%s challenges you") % _opp_name(r) + " · " + colour + " · " + tr("%d days a move") % int(r.days)
 			b.pressed.connect(_daily_respond.bind(int(r.id), true))
-			var no := HomeKit.neon_button(tr("Decline"), HomeKit.BUTTON, 21, 66)
+			var no := _word_button(tr("Decline"), HomeKit.BUTTON, 21, 66)
 			no.pressed.connect(_daily_respond.bind(int(r.id), false))
 			row.add_child(no)
 		"mine", "theirs":
 			b.pressed.connect(_play_daily.bind(r))
 			if key == "theirs" and _daily_left(r) <= 0:
-				var claim := HomeKit.neon_button(tr("🏁 Claim win"), HomeKit.GO, 21, 66)
+				var claim := _word_button(tr("🏁 Claim win"), HomeKit.GO, 21, 66)
 				claim.pressed.connect(_daily_claim.bind(int(r.id)))
 				row.add_child(claim)
 		"invite_out":
@@ -2694,11 +2732,11 @@ func _open_challenge() -> void:
 	if friends.is_empty():
 		daily_body.add_child(HomeKit.label(tr("No friends yet. Add friends on the hub's Friends screen with their friend code."), 22, HomeKit.WHITE, true))
 	for f in friends:
-		var b := HomeKit.neon_button(("🟢 " if f.get("online", false) else "") + str(f.get("display_name", "Player")), HomeKit.BUTTON, 24, 62)
+		var b := _row_button(("🟢 " if f.get("online", false) else "") + str(f.get("display_name", "Player")), HomeKit.BUTTON, 24, 62)
 		b.custom_minimum_size.x = 0
 		b.pressed.connect(_send_challenge.bind(str(f.user_id), str(f.get("display_name", ""))))
 		daily_body.add_child(b)
-	var back := HomeKit.neon_button(tr("‹ Back"), HomeKit.BUTTON, 22, 58)
+	var back := _word_button(tr("‹ Back"), HomeKit.BUTTON, 22, 58)
 	back.pressed.connect(_fill_daily)
 	daily_body.add_child(back)
 
@@ -2922,7 +2960,7 @@ func _fill_puzzles() -> void:
 		["📅 Puzzle of the Day", (tr("Solved today ✓ · streak %d") if str(d.daily_last) == _today() else tr("The same puzzle for everyone · streak %d")) % int(d.daily_streak), HomeKit.BUTTON, _start_puzzle.bind("daily", "")],
 	]
 	for s in specs:
-		var b := HomeKit.neon_button(tr(s[0]) + "\n" + s[1], s[2], 22, 76)
+		var b := _row_button(tr(s[0]) + "\n" + s[1], s[2], 22, 76)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size.x = 0
 		b.pressed.connect(s[3])
@@ -2933,7 +2971,7 @@ func _fill_puzzles() -> void:
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	for t in ChessPuzzles.THEME_ORDER:
-		var b := HomeKit.neon_button(tr(ChessPuzzles.THEME_NAMES[t]), HomeKit.BUTTON, 21, 56)
+		var b := _row_button(tr(ChessPuzzles.THEME_NAMES[t]), HomeKit.BUTTON, 21, 56)
 		b.custom_minimum_size.x = 0
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_start_puzzle.bind("rated", t))
@@ -3270,5 +3308,6 @@ func _help_move() -> bool:
 	if mv.is_empty():
 		return false
 	selected = Vector2i(-1, -1)
+	helped = true
 	_apply_move(mv.from, mv.to, ChessEngine.QUEEN)
 	return true

@@ -199,6 +199,9 @@ func _boxes() -> Array:
 			sb = c.get_theme_stylebox("normal")
 		if not _is_box(sb) or _alpha(c) < 0.15:
 			continue
+		if (c is PanelContainer or c is Panel) and (c.has_meta("game_pieces") or c.get_parent().has_meta("game_pieces")):
+			pieces += 1   # the board itself and its tiles
+			continue
 		var covered := false
 		# var mid := r.get_center()
 		# 2026-12-23: the middle of the part on screen. A button under the Landing that pokes a few pixels in at
