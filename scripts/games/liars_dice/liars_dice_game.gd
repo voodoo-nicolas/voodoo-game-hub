@@ -678,7 +678,7 @@ func _draw_home_logo(c: Control) -> void:
 	var h := minf(minf(c.size.y, 170.0), c.size.x / 1.7)
 	var ctr := Vector2(c.size.x / 2.0 - h * 0.15, c.size.y / 2.0)
 	if size.x > size.y * 1.15:
-		ctr.x -= h * 0.3  # wide window: clear of the Skull Mode badge in the corner
+		ctr.x -= h * 0.2  # wide window: clear of the Skull Mode badge in the corner
 	# a dice cup and three dice, one hidden
 	var cup := PackedVector2Array([ctr + Vector2(-h * 0.5, -h * 0.4), ctr + Vector2(-h * 0.2, -h * 0.4), ctr + Vector2(-h * 0.14, h * 0.3), ctr + Vector2(-h * 0.56, h * 0.3)])
 	c.draw_colored_polygon(cup, Color(HomeKit.PURPLE, 0.2))
@@ -722,7 +722,8 @@ func _add_dice_options(box: VBoxContainer) -> void:
 # ---------- review steps (tools/box_steps.json; never called by the game) ----------
 
 func review_options() -> void:
-	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
 	home._show_options()
 
 func review_play() -> void:
