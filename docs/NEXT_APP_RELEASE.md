@@ -7,6 +7,7 @@ Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
+- **Bolt Towers hub pictures** (2026-12-24, branch `game/bolt-sort`): `media/hub/game_art/bolt_towers/` tile + hero, rendered from the game. Until then apps show its 🔩 icon.
 - After 0.51.2: point The Runner 2's manifest entry `tile_art` / `hero_art` at its own pictures (`media/hub/game_art/runner2/`, in the app since 0.51.2). Apps older than that would lose the picture, so do it once most phones have updated.
 - **Standalone apps, app side** (2026-12-23, branch `claude/ink-ninja-standalone-play-89a19e`): `scripts/common/solo.gd` (new),
 - **Standalone IQ Test, app side** (2026-12-23): `config.gd` `SOLO["voodoo_iq"]` (package `com.viral.iqtest`), `project.godot` main scene + portrait for `solo_voodoo_iq`, `hub.py` `STANDALONE` entry. Nothing changes in the hub app.
