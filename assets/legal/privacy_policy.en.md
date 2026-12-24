@@ -1,6 +1,6 @@
 # Privacy Policy — Viral Gaming Hub
 
-Version 1.1.0 · Effective November 19, 2026
+Version 1.2.0 · Effective December 24, 2026
 
 > Courtesy translation. If there is any difference, the Spanish version prevails.
 

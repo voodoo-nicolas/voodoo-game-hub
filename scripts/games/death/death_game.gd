@@ -919,7 +919,13 @@ func _start_campaign() -> void:
 func _next_mission() -> void:
 	_start_mission(mini(mission + 1, Campaign.count() - 1))
 
+## The hub demo: missions 1-4 (owner 2026-12-24).
+const DEMO_MISSIONS := 4
+
 func _start_mission(i: int) -> void:
+	if i >= DEMO_MISSIONS and HomeKit.demo("death"):
+		home.demo_home("death")
+		return
 	var m := Campaign.mission(i)
 	mode = "campaign"
 	mission = clampi(i, 0, Campaign.count() - 1)
@@ -1090,6 +1096,10 @@ func _match_ready(real: bool) -> void:
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
+	if d is Dictionary and str(d.get("mode", "")) == "campaign" and int(d.get("mission", 0)) >= DEMO_MISSIONS and HomeKit.demo("death"):
+		home.show_home()
+		home.open_full("death", home._demo_opened)
+		return
 	if not (d is Dictionary) or not engine.from_dict(d.get("engine", {})):
 		_start_cpu(2)
 		return

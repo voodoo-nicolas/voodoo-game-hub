@@ -36,8 +36,9 @@ We may remove names or content, reset invalid scores, and suspend or close accou
 
 ## 6. Trials, purchases and subscription
 
-- **Hub subscription:** {{PRECIO_SUSCRIPCION}} per month, with access to all included games. Includes a {{DIAS_PRUEBA_HUB}}-day free trial for new subscribers, and an introductory price of {{PRECIO_INTRO}} per month for the first 3 months may be offered.
-- **Per-game subscription:** {{PRECIO_JUEGO}} per month per game, with a {{DIAS_PRUEBA}}-day free trial for each game.
+- **Free games:** most games in the Hub are complete and free. Some games offer a free demo; their full version comes with the subscription. The Hub shows which ones.
+- **Hub subscription:** {{PRECIO_SUSCRIPCION}} per month, with the full version of every game in the Hub. New subscribers get a {{DIAS_PRUEBA_HUB}}-day free trial, then pay {{PRECIO_INTRO}} per month for the first 3 months, and {{PRECIO_SUSCRIPCION}} per month after that. Google Play shows the price in your currency before you confirm.
+- **Single-game subscriptions:** no longer sold. Anyone who has one keeps that game while it is active.
 - **Renewal and cancellation:** subscriptions renew automatically until you cancel; if you do not cancel before a trial ends, the next period is charged. Cancel in Google Play → Payments & subscriptions, or from the link inside the Hub; you keep access until the end of the paid period.
 - **Founder access:** we may grant early supporters extra or lifetime benefits at our discretion. It is personal, tied to your account, non-transferable, has no cash value and can be revoked for breach of these Terms.
 - **Simulated gambling:** some games simulate casino or card games using virtual chips or points with no real-money value: they cannot be bought with money, or withdrawn, exchanged or redeemed for money, prizes or anything of value.

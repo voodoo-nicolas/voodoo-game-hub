@@ -27,7 +27,8 @@
 
 | App | Package | Model | Free part | Product | Status |
 |---|---|---|---|---|---|
-| Ink Ninja (`ink_ninja`) | `com.viral.inkninja` (Play app created 2026-12-23) | one-time unlock, USD 1.99 | Act 1 = stages 1-4 (first boss included), no account needed | `inkninja_unlock` (in-app product, bought once) | see `docs/standalone/ink_ninja/PLAN.md` |
+| Ink Ninja (`ink_ninja`) | `com.viral.inkninja` (Play app created 2026-12-23) | one-time unlock, USD 3.99 (owner 2026-12-23) | Act 1 = stages 1-4 (first boss included), no account needed | `inkninja_unlock` (in-app product, bought once) | see `docs/standalone/ink_ninja/PLAN.md` |
+| IQ Test (`voodoo_iq`) | `com.viral.iqtest` (Play app created 2026-12-23) | one-time unlock, USD 4.99 (owner 2026-12-23) | ONE scored all-sections test with its full result + Practice, no account needed (guest) | `iqtest_unlock` (in-app, one-time) |
 
 §5 answers: (1) `com.viral.<game>`; (2) 15 days for subscription standalones; (4) Ink Ninja first;
 (5) first levels / daily mode stay free. (3) Thrust multiplayer is still open.

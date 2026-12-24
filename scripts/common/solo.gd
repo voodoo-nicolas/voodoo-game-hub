@@ -49,6 +49,7 @@ signal message(text: String)
 static var _id_cache: String = "?"
 
 var owned: bool = false
+var comp: bool = false   # opened with the reviewer code (review_unlock)
 var price: String = ""
 var _token: String = ""
 var _acked: bool = false
@@ -105,6 +106,7 @@ func _ready() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
 	if d is Dictionary and str(d.get("game", "")) == game_id():
 		owned = bool(d.get("owned", false))
+		comp = bool(d.get("comp", false))
 		_token = str(d.get("token", ""))
 		_acked = bool(d.get("acked", false))
 		price = str(d.get("price", ""))   # the last price Play gave, shown until the fresh one arrives
@@ -140,7 +142,22 @@ func product() -> String:
 	return str(info().get("product", ""))
 
 func unlocked() -> bool:
-	return owned or hub_member()
+	return owned or comp or hub_member()
+
+## Google's reviewers (and the owner's own test phones) cannot buy: a code typed into the hidden
+## field under the version line opens the full game on this phone, exactly as the purchase does.
+## Only the code's SHA-256 is in the app (Config.SOLO "review"); Play Billing is not touched.
+func review_unlock(code: String) -> bool:
+	var want := str(info().get("review", ""))
+	if want == "" or (str(info().get("package", "")) + ":" + code.strip_edges()).sha256_text() != want:
+		return false
+	comp = true
+	_save()
+	changed.emit()
+	return true
+
+func version_text() -> String:
+	return "%s %s (%d)" % [str(info().get("title", "")), str(info().get("version", "")), int(info().get("build", 0))]
 
 ## Signed in with an account whose hub subscription is live.
 func hub_member() -> bool:
@@ -237,7 +254,7 @@ func _on_synced(ids: Array, ok: bool) -> void:
 		changed.emit()
 
 func _save() -> void:
-	SaveUtil.write(SAVE_PATH, {"game": game_id(), "owned": owned, "token": _token, "acked": _acked, "price": price})
+	SaveUtil.write(SAVE_PATH, {"game": game_id(), "owned": owned, "token": _token, "acked": _acked, "price": price, "comp": comp})
 
 # ---------- the unlock card ----------
 
@@ -382,6 +399,46 @@ func build_account(body: Control, opts: Dictionary = {}) -> void:
 		_style(opts, "bare", b)
 		b.pressed.connect(l[1])
 		body.add_child(b)
+	_version_line(body, opts)
+
+## The version, small, at the end of the account section. Seven taps on it show a code field
+## (no hint anywhere): the reviewer unlock.
+func _version_line(body: Control, opts: Dictionary) -> void:
+	var ver := Label.new()
+	ver.text = version_text()
+	ver.add_theme_font_size_override("font_size", 18)
+	ver.modulate.a = 0.6
+	ver.mouse_filter = Control.MOUSE_FILTER_STOP
+	_style(opts, "text", ver)
+	body.add_child(ver)
+	var row := HBoxContainer.new()
+	row.visible = false
+	var field := LineEdit.new()
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.custom_minimum_size = Vector2(0, 56)
+	field.add_theme_font_size_override("font_size", 22)
+	row.add_child(field)
+	var ok := Button.new()
+	ok.text = tr("OK")
+	ok.custom_minimum_size = Vector2(90, 56)
+	ok.add_theme_font_size_override("font_size", 22)
+	row.add_child(ok)
+	body.add_child(row)
+	var state := {"taps": 0}
+	ver.gui_input.connect(func(e: InputEvent) -> void:
+		# phones send a tap twice (touch + emulated mouse): count the mouse one only
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			state.taps += 1
+			if state.taps >= 7:
+				row.visible = true
+				field.grab_focus())
+	var send := func() -> void:
+		if review_unlock(field.text):
+			row.visible = false
+			ver.text = version_text() + " ✓"
+		field.text = ""
+	ok.pressed.connect(send)
+	field.text_submitted.connect(send.unbind(1))
 
 func _open_delete_page() -> void:
 	OS.shell_open(Config.DELETE_ACCOUNT_URL)

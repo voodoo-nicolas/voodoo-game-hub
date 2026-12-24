@@ -395,8 +395,27 @@ func _extract_error(parsed, fallback: String) -> String:
 	if typeof(parsed) == TYPE_DICTIONARY:
 		for key in ["error_description", "msg", "message"]:
 			if parsed.has(key) and str(parsed[key]) != "":
-				return str(parsed[key])
+				return friendly_error(parsed, str(parsed[key]))
 	return fallback
+
+## Supabase answers in its own English. The ones a player can meet get our words, which are
+## translated (es.json); anything else stays as the server said it.
+static func friendly_error(parsed: Dictionary, message: String) -> String:
+	var code := str(parsed.get("error_code", ""))
+	var m := message.to_lower()
+	if code == "invalid_credentials" or m.contains("invalid login credentials"):
+		return "Invalid email or password."
+	if code == "email_not_confirmed" or m.contains("email not confirmed"):
+		return "Check your email to confirm your account, then sign in."
+	if code in ["user_already_exists", "email_exists"] or m.contains("already registered"):
+		return "This email already has an account. Sign in instead."
+	if code == "weak_password" or m.contains("password should be"):
+		return "That password is too weak. Use a longer one."
+	if code in ["validation_failed", "email_address_invalid"] and m.contains("email") or m.contains("invalid format"):
+		return "That email address doesn't look right."
+	if code.begins_with("over_") or m.contains("rate limit") or m.contains("for security purposes"):
+		return "Too many tries. Wait a few minutes and try again."
+	return message
 
 ## Only a definite rejection from Supabase (4xx: token revoked, expired or
 ## already used) signs the player out. A network failure -- offline, timeout,

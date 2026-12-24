@@ -1,6 +1,6 @@
 # Terms of Service and End User License Agreement (EULA) — Viral Gaming Hub
 
-Version 1.1.0 · Effective November 19, 2026
+Version 1.2.0 · Effective December 24, 2026
 
 > Courtesy translation. If there is any difference, the Spanish version prevails.
 
@@ -34,8 +34,9 @@ We may remove names or content, reset invalid scores, and suspend or close accou
 
 ## 6. Trials, purchases and subscription
 
-- **Hub subscription:** USD 4.99 per month, with access to all included games. Includes a 7-day free trial for new subscribers, and an introductory price of USD 2.99 per month for the first 3 months may be offered.
-- **Per-game subscription:** USD 1 per month per game, with a 3-day free trial for each game.
+- **Free games:** most games in the Hub are complete and free. Some games offer a free demo; their full version comes with the subscription. The Hub shows which ones.
+- **Hub subscription:** USD 4.99 per month, with the full version of every game in the Hub. New subscribers get a 15-day free trial, then pay USD 2.99 per month for the first 3 months, and USD 4.99 per month after that. Google Play shows the price in your currency before you confirm.
+- **Single-game subscriptions:** no longer sold. Anyone who has one keeps that game while it is active.
 - **Renewal and cancellation:** subscriptions renew automatically until you cancel; if you do not cancel before a trial ends, the next period is charged. Cancel in Google Play → Payments & subscriptions, or from the link inside the Hub; you keep access until the end of the paid period.
 - **Founder access:** we may grant early supporters extra or lifetime benefits at our discretion. It is personal, tied to your account, non-transferable, has no cash value and can be revoked for breach of these Terms.
 - **Simulated gambling:** some games simulate casino or card games using virtual chips or points with no real-money value: they cannot be bought with money, or withdrawn, exchanged or redeemed for money, prizes or anything of value.

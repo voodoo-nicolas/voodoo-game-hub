@@ -1,17 +1,14 @@
 extends Control
 
-## The store's one screen (docs/monetization/PLAN.md): a card over whatever is
-## showing, opened by Store.gate() for a game that isn't unlocked, or by
-## Options' "Get all games" with no game. Built and styled like the hub's own
+## The store's one screen: a card over whatever is showing, built and styled like the hub's own
 ## dialogs (neon card, Settings.palette()), sized from the viewport.
 ##
-## What it offers depends on Store.access(game).state:
-##   signed_out  -> Sign in (trials and purchases need an account)
-##   new         -> Start the free trial, or buy now
-##   trial_over  -> All games (recommended), or just this game
-##   {} (no game) -> the subscription, Restore purchases
-## Every purchase goes through Google Play; when the purchase is verified (or
-## the trial starts) the card closes and `on_allowed` opens the game.
+## Two tiers (owner 2026-12-23, app 0.53.0): it sells ONE thing, the hub subscription (Play's
+## 15-day trial, then the intro price, then the full price; the numbers come from Play).
+## Never shown at launch: it opens when a player taps something locked.
+##   a game      -> its demo is over / a locked part was tapped (Store.demo(id))
+##   {} (no game) -> Options' Membership, or a subscriber extra tapped in a free game
+## When the purchase is verified the card closes and `on_allowed` runs.
 
 const Brand = preload("res://scripts/common/brand.gd")
 
@@ -21,16 +18,29 @@ var pal: Dictionary
 var box: VBoxContainer
 var status_label: Label
 var _buttons: Array = []
+var _later: Button
+var _center: CenterContainer
+var _panel: PanelContainer
 var _done: bool = false
+var _waiting: bool = false   # Google Play has the purchase: the buttons stay off until it answers
 
 func _init(for_game: Dictionary, allowed: Callable = Callable()) -> void:
 	game = for_game
 	on_allowed = allowed
 
+## A game's own first line for the card, shown once (already translated): the game sets it with
+## get_tree().set_meta("hub_card_note", ...) right before it opens the card (Camera Hunter: "more tomorrow").
+const NOTE_META := "hub_card_note"
+var _note := ""
+
 func _ready() -> void:
+	if get_tree().has_meta(NOTE_META):
+		_note = str(get_tree().get_meta(NOTE_META))
+		get_tree().remove_meta(NOTE_META)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 200   # some games raise their Landing (DEATH: 10): the card would open unseen behind it
 	add_to_group("modal_overlay")  # the hub list behind doesn't drag-scroll
 	pal = Settings.palette()
 	Store.changed.connect(_on_store_changed)
@@ -45,6 +55,7 @@ func _build() -> void:
 	for c in get_children():
 		c.queue_free()
 	_buttons.clear()
+	_waiting = false
 	var dim := ColorRect.new()
 	dim.color = pal.overlay
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -67,95 +78,84 @@ func _build() -> void:
 	sb.content_margin_bottom = 26
 	panel.add_theme_stylebox_override("panel", sb)
 	center.add_child(panel)
+	_center = center
+	_panel = panel
+	panel.resized.connect(_fit)
+	var view := get_viewport_rect().size
+	var wide := view.x > view.y   # games in landscape: a wide, low card
 
 	box = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
-	box.custom_minimum_size = Vector2(minf(560.0, get_viewport_rect().size.x - 80.0), 0)
+	box.add_theme_constant_override("separation", 8 if wide else 16)
+	box.custom_minimum_size = Vector2(minf(860.0 if wide else 560.0, view.x - 80.0), 0)
 	panel.add_child(box)
 
 	var a: Dictionary = Store.access(game) if not game.is_empty() else {"state": "hub"}
 	var title := Lang.pick(game, "title") if not game.is_empty() else ""
-	var count := Store.game_count()
 
 	if not game.is_empty():
-		_label(str(game.get("icon", "🎮")), 64, pal.text)
+		if not wide:
+			_label(str(game.get("icon", "🎮")), 64, pal.text)
 		_label(title, 40, pal.accent)
 
-	match a.state:
-		"signed_out":
-			_label(tr("Sign in to play %s free for %d days.") % [title, _trial_days()], 28, pal.card_message)
-			_button(tr("Sign In"), "ready", _sign_in)
-		"new":
-			_label(tr("Play free for %d days. Then get all %d games, or keep just this one for %s.") % [
-					_trial_days(), count, Store.price(Store.game_product(game.id))], 28, pal.card_message)
-			# Trial length + end date (owner 2026-11-19: the paywall shows both).
-			_label(tr("Free trial: %d days, ends %s. No card needed.") % [_trial_days(), Store.trial_end_text(_trial_days())], 22, pal.text_dim)
-			_button(tr("▶ Start %d-day free trial") % _trial_days(), "ready", _start_trial)
-			_buy_buttons(title, count)
-		"trial_over":
-			_label(tr("Your free trial of %s has ended. Keep playing:") % title, 28, pal.card_message)
-			_buy_buttons(title, count)
-		"subscribed", "owned", "trial", "free", "open":
-			_label(tr("You can play this game."), 28, pal.card_message)
-		_:  # no game: the membership offer
-			_label(tr("⭐ All %d games") % count, 40, pal.accent)
-			if Store.is_subscribed():
-				_label(tr("You're a member. Thanks for supporting %s!") % Brand.NAME, 28, pal.card_message)
-				_button(tr("Manage subscription"), "link", Store.manage_subscription)
-			else:
-				_label(tr("Every game in the hub, and every new one we add."), 28, pal.card_message)
-				_buy_buttons("", count)
+	if Store.is_subscribed():
+		_label(tr("You're a member. Thanks for supporting %s!") % Brand.NAME, 28, pal.card_message)
+		_button(tr("Manage subscription"), "link", Store.manage_subscription)
+	elif not game.is_empty() and Store.FULL.has(str(a.state)):
+		_label(tr("You have the full game."), 28, pal.card_message)
+	else:
+		if game.is_empty():
+			_label("⭐ " + Brand.NAME, 40, pal.accent)
+		else:
+			_label(tr("This part is in the full game.") if _note == "" else _note, 28, pal.card_message)
+		_offer()
 
 	status_label = _label("", 24, pal.update)
 	status_label.visible = false
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
-	if a.state != "signed_out":
-		var restore := _button(tr("Restore purchases"), "", _restore, row)
-		restore.add_theme_font_size_override("font_size", 22)
+	var restore := _button(tr("Restore purchases"), "", _restore, row)
+	restore.add_theme_font_size_override("font_size", 22)
 	var later := _button(tr("Not now"), "", _close, row)
 	later.add_theme_font_size_override("font_size", 22)
+	_later = later
 
-## The hub first, as the recommended choice (PLAN.md: the games are its
-## marketing), then the single game as the quieter option.
-func _buy_buttons(title: String, count: int) -> void:
-	if title != "":
-		_label(tr("Best value").to_upper(), 20, pal.update)
-	# On the membership card the heading already says "All 100 games".
-	_button(tr("⭐ All %d games") % count if title != "" else tr("⭐ Get all games"), "update", _subscribe)
-	if title != "":
-		_label(tr("Every game in the hub, and every new one we add."), 22, pal.card_message)
-	_label(Store.subscription_terms(), 22, pal.text_dim)
+## Never taller than the screen: a card that would not fit shrinks, so its last row stays in reach.
+func _fit() -> void:
+	if not is_instance_valid(_panel) or _panel.size.y <= 0.0:
+		return
+	var view := get_viewport_rect().size
+	var k := minf(1.0, (view.y - 24.0) / _panel.size.y)
+	_center.scale = Vector2(k, k)
+	_center.position = (view - _center.size * k) / 2.0
+
+## What the subscription opens, its button, and Play's terms under it.
+func _offer() -> void:
+	_label(tr("The subscription opens the full version of %d games, with more helps and extras in some of the free ones.") % Store.full_count(), 24, pal.card_message)
 	var hub_trial := Store.hub_trial_days()
+	var go := tr("▶ Start %d-day free trial") % hub_trial if hub_trial > 0 else tr("⭐ Subscribe")
+	if Auth.is_logged_in():
+		_button(go, "update", _subscribe)
+	elif _can_leave():
+		_label(tr("Sign in first, so your purchase follows you to every device."), 22, pal.text_dim)
+		_button(tr("Sign In"), "ready", _sign_in)
+	else:   # over a run in play: signing in would throw it away
+		_label(tr("Sign in first: hub → ⚙ Options → Account."), 22, pal.text_dim)
+	_label(Store.subscription_terms(), 22, pal.text_dim)
 	if hub_trial > 0:
 		_label(tr("%d-day free trial, ends %s. You won't be charged if you cancel before then.") % [
 				hub_trial, Store.trial_end_text(hub_trial)], 20, pal.text_dim)
 	_label(tr("Renews monthly. Cancel any time in Google Play."), 20, pal.text_dim)
-	if title != "":
-		_button(tr("🔓 Just %s — %s/month") % [title, Store.price(Store.game_product(game.id))], "", _buy_game)
-		_label(tr("Renews monthly. Cancel any time in Google Play."), 20, pal.text_dim)
 	if not Store.can_buy():
 		_label(tr("Purchases work in the Play Store version of %s.") % Brand.NAME, 22, pal.update)
 
-func _trial_days() -> int:
-	return int(Store.config().get("trial_days", Store.DEFAULT_TRIAL_DAYS))
+## May the card leave for the sign-in screen? From the hub, and from a game's own lock (those are
+## tapped in its menus); not from a helps offer, which can sit over a run in play.
+func _can_leave() -> bool:
+	var scene := get_tree().current_scene
+	return not game.is_empty() or (scene != null and scene.scene_file_path.begins_with("res://scenes/hub/"))
 
 # ---------- actions ----------
-
-func _start_trial() -> void:
-	_busy(tr("Starting your trial..."))
-	Store.start_trial(str(game.id), _on_trial)
-
-func _on_trial(ok: bool) -> void:
-	if ok:
-		_open_game()
-	else:
-		_show(tr("Sign in first, so your purchase follows you to every device."))
-
-func _buy_game() -> void:
-	_busy(tr("Waiting for Google Play..."))
-	Store.buy_game(str(game.id))
 
 func _subscribe() -> void:
 	_busy(tr("Waiting for Google Play..."))
@@ -166,15 +166,19 @@ func _restore() -> void:
 	Store.restore()
 
 func _sign_in() -> void:
+	get_tree().paused = false   # a game may have paused itself behind the card
 	get_tree().change_scene_to_file("res://scenes/account/account.tscn")
 
 func _on_store_changed() -> void:
 	if _done:
 		return
-	if game.is_empty():
-		_build()
-	elif Store.access(game).allowed:
+	if not game.is_empty() and not Store.demo(str(game.get("id", ""))):
 		_open_game()
+	elif _waiting:
+		if Store.is_subscribed():
+			_build()
+	else:
+		_build()   # Play's own prices just arrived, or the account changed
 
 func _on_failed(message: String) -> void:
 	_show(message)
@@ -191,15 +195,22 @@ func _close() -> void:
 	_done = true
 	queue_free()
 
+## Buttons off while Google Play (or a restore) works, except "Not now". Until 2026-12-24 the
+## status line switched them straight back on.
 func _busy(text: String) -> void:
+	_waiting = true
 	for b in _buttons:
-		b.disabled = true
-	_show(text)
+		b.disabled = b != _later
+	_status(text)
 
-## "" = the player backed out of Google's sheet: just re-enable.
+## The answer: "" = the player backed out of Google's sheet, just re-enable.
 func _show(text: String) -> void:
+	_waiting = false
 	for b in _buttons:
 		b.disabled = false
+	_status(text)
+
+func _status(text: String) -> void:
 	status_label.text = text
 	status_label.visible = text != ""
 

@@ -113,7 +113,7 @@ func _test_gating() -> void:
 	check(e.tier_open(5) and e.has_full(), "paywall off: all tiers open")
 	# paywall on, not owned
 	e.paywall_on = true
-	check(e.tier_open(3) and not e.tier_open(4) and not e.tier_open(5) and not e.has_full(), "paywall on: tiers 4-5 closed")
+	check(e.tier_open(1) and not e.tier_open(2) and not e.tier_open(5) and not e.has_full(), "paywall on: only tier 1 open")
 	e._add_found("computer")  # tier 4 item as an ingredient is impossible normally; use free items instead
 	e = _fresh()
 	e.paywall_on = true
@@ -288,7 +288,8 @@ func _test_playthrough() -> void:
 		var q: PackedStringArray = f.hint_candidates()[0].split("+")
 		f.try_combine(q[0], q[1])
 		steps += 1
-	check(f.found_count() == free_total, "free player completes tiers 1-3 (%d of %d)" % [f.found_count(), free_total])
+	# Tier 1 is the demo (owner 2026-12-24). Diamond is the one Nature item it cannot make: it needs Coal (tier 2).
+	check(f.found_count() == free_total - 1 and not f.is_found("diamond"), "free player finds all of tier 1 but Diamond (%d of %d)" % [f.found_count(), free_total])
 	# ...then tries every recipe they can: paid-tier results show up as silhouettes
 	for k in f.recipes.keys():
 		var pp: PackedStringArray = k.split("+")

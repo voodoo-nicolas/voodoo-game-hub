@@ -12,7 +12,8 @@ chore that used to be a hand-edit across several files.
     python tools/hub.py test [ID...]          headless-boot the hub, account screen and games
     python tools/hub.py export [ID...|--all]  build game .pck files into builds/packs/
     python tools/hub.py apk                   build the release Android APK (signed with the private key) into builds/
-    python tools/hub.py products              list the Play subscriptions to create (builds/play_products.csv, docs/BILLING.md)
+    python tools/hub.py products              list the Play products of the hub (builds/play_products.csv, docs/BILLING.md)
+    python tools/hub.py tiers [--apply]       free / standalone tiers in the manifest (live once pushed)
     python tools/hub.py pc                    build the Windows version (every game built in) + desktop shortcut
     python tools/hub.py pc-zip                the same, zipped into builds/ to copy to other PCs
     python tools/hub.py web [--publish]       build the browser version (iPhone / Safari) into builds/web/ [and docs/play/]
@@ -287,9 +288,17 @@ STANDALONE = {
     "ink_ninja": {
         "preset": "SoloInkNinja", "package": "com.viral.inkninja", "title": "Ink Ninja",
         "product": "inkninja_unlock", "free_levels": 4,
-        "version_code": 1, "version_name": "1.0.0",
+        "version_code": 2, "version_name": "1.0.0",
         "permissions": ["internet", "vibrate"],
         "aab": "inkninja",
+    },
+    # free_levels 1 = ONE free scored test (the game counts it itself: voodoo_iq_tier.gd)
+    "voodoo_iq": {
+        "preset": "SoloIqTest", "package": "com.viral.iqtest", "title": "IQ Test",
+        "product": "iqtest_unlock", "free_levels": 1,
+        "version_code": 1, "version_name": "1.0.0",
+        "permissions": ["internet", "vibrate"],
+        "aab": "iqtest",
     },
 }
 SOLO_DIR = "solo"   # solo/<id>/launcher/*.png: launcher icons (read at export, never packed)
@@ -361,6 +370,10 @@ def lint_solo() -> list[str]:
                 errors.append(f"standalone {gid}: config.gd SOLO {key} differs from hub.py STANDALONE ({v[key]})")
         if f'"free_levels": {v["free_levels"]}' not in m.group(1):
             errors.append(f"standalone {gid}: config.gd SOLO free_levels differs from hub.py STANDALONE")
+        if f'"version": "{v["version_name"]}", "build": {v["version_code"]},' not in m.group(1):
+            errors.append(f"standalone {gid}: config.gd SOLO version / build differ from hub.py STANDALONE ({v['version_name']} / {v['version_code']})")
+        if not re.search(r'"review": "[0-9a-f]{64}"', m.group(1)):
+            errors.append(f"standalone {gid}: config.gd SOLO needs \"review\" (the reviewer code's SHA-256; python tools/solo_review.py {gid})")
         if f"run/main_scene.solo_{gid}=" not in proj:
             errors.append(f"standalone {gid}: project.godot needs run/main_scene.solo_{gid}")
         for icon in ("main_192.png", "adaptive_foreground_432.png", "adaptive_background_432.png"):
@@ -1031,6 +1044,10 @@ def validate() -> tuple[list[str], list[str]]:
             # Store (ported from branch `store`, 2026-11-19).
             if "free" in g and not isinstance(g["free"], bool):
                 errors.append(f'{gid}: "free" must be true or false')
+            if g.get("tier", "standalone") != "standalone":
+                errors.append(f'{gid}: "tier" can only be "standalone" (a free game has none)')
+            if g.get("free") and g.get("tier"):
+                errors.append(f'{gid}: "free" and "tier" together -- a standalone-tier game is not free')
             if len(gid) > 40:
                 errors.append(f"{gid}: ids longer than 40 letters can't be store products")
     for gid in games:
@@ -2269,28 +2286,54 @@ def cmd_boxes(args) -> None:
 
 
 def cmd_products(_args) -> None:
-    """Every Play product to create in Play Console (docs/BILLING.md): one
-    $1/month subscription per paid game and the hub subscription."""
-    m = load_manifest()
-    rows = [("product_id", "type", "base_plan", "title", "price_usd", "offers")]
-    free = 0
-    for cat in m.get("categories", []):
-        for g in cat.get("games", []):
-            gid = g.get("id")
-            if not gid or gid in archived_ids(m):
-                continue
-            if g.get("free"):
-                free += 1
-                continue
-            rows.append((GAME_PRODUCT % gid, "subscription", "monthly", g.get("title", gid), GAME_PRICE_USD, "none (3-day trial is in-app, server-side)"))
-    rows.append((HUB_PRODUCT, "subscription", "monthly", "All games", HUB_PRICE_USD,
-                 "15-day free trial + $2.99/month for 3 billing periods (new subscribers; trial 15 days: owner 2026-12-15)"))
+    """Every Play product of the hub app (docs/BILLING.md): the hub subscription, nothing else
+    since the two tiers (owner 2026-12-23; the $1/month game subscriptions are retired)."""
+    rows = [("product_id", "type", "base_plan", "title", "price_usd", "offers"),
+            (HUB_PRODUCT, "subscription", "monthly", "Viral Gaming Hub", HUB_PRICE_USD,
+             "ONE offer: 15-day free trial, then $2.99/month for 3 billing periods (new subscribers)")]
     out = ROOT / "builds/play_products.csv"
     out.parent.mkdir(exist_ok=True)
     import csv
     with out.open("w", encoding="utf-8", newline="") as f:
         csv.writer(f).writerows(rows)
-    print(f"  {len(rows) - 2} game subscriptions + 1 hub subscription ({free} free games skipped) -> {out.relative_to(ROOT)}")
+    print(f"  1 hub subscription -> {out.relative_to(ROOT)}")
+
+
+# The two tiers (owner 2026-12-23; the tracker's "Tier" column is the source): these 12 are a demo
+# for everyone and full with the hub subscription. Every other public game is free.
+STANDALONE_TIER = ("geometry_wars", "wolf_pack", "beached2", "death", "ink_ninja", "runner2",
+                   "creation", "evolution", "voodoo_iq", "trace_it", "hue_hunt", "road_rage")
+
+
+def cmd_tiers(args) -> None:
+    """Shows what the manifest says about tiers; --apply writes the two tiers into it.
+    LIVE THE MOMENT IT IS PUSHED TO MASTER: only after the 12 demo packs are published."""
+    m = load_manifest()
+    gone = set(archived_ids(m))
+    counts = {"free": 0, "standalone": 0, "dev": 0, "to change": 0}
+    seen = set()
+    for cat in m.get("categories", []):
+        for g in cat.get("games", []):
+            gid = g.get("id")
+            if not gid or gid in gone or gid in seen:
+                continue
+            seen.add(gid)
+            want = {"tier": "standalone"} if gid in STANDALONE_TIER else {} if g.get("category") == "dev" else {"free": True}
+            now = {k: g[k] for k in ("tier", "free") if g.get(k)}
+            counts["standalone" if "tier" in want else "free" if want else "dev"] += 1
+            if now != want:
+                counts["to change"] += 1
+                if args.apply:
+                    g.pop("tier", None)
+                    g.pop("free", None)
+                    g.update(want)
+    missing = [i for i in STANDALONE_TIER if i not in seen]
+    if missing:
+        raise ToolError("not in the catalog: " + ", ".join(missing))
+    print("  " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
+    if args.apply:
+        save_manifest(m)
+        print("  manifest.json written (NOT pushed). Publish the demo packs first.")
 
 
 def cmd_new_game(args) -> None:
@@ -2887,19 +2930,25 @@ def cmd_solo(args) -> None:
             "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD": info["password"],
         }
         out = out_dir / f"{v['aab']}.aab"
-        code, log = run_godot("--export-release", v["preset"], str(out), timeout=1800, env=env)
+        # code, log = run_godot("--export-release", v["preset"], str(out), timeout=1800, env=env)
+        # 2026-12-23: 30 minutes ran out while another checkout was using Godot too.
+        code, log = run_godot("--export-release", v["preset"], str(out), timeout=3600, env=env)
     if code != 0 or not out.is_file():
         print(log)
         raise ToolError("standalone export failed")
     if args.debug:
         print(f"  built {out.relative_to(ROOT)} ({out.stat().st_size:,} bytes), debug test build")
         return
+    print("  " + add_native_symbols(out, info))   # as the hub's bundle: Play's "no debug symbols" warning
     versioned = out_dir / f"{v['aab']}-v{v['version_name']}-b{v['version_code']}.aab"
     shutil.copyfile(out, versioned)
     with zipfile.ZipFile(versioned) as z:
         names = z.namelist()
-    strays = sorted({n.split("/")[4] for n in names
-                     if re.match(r"base/assets/(scripts|scenes)/games/[^/]+/", n) and n.split("/")[4] != gid})
+    # strays = sorted({n.split("/")[4] for n in names
+    #                  if re.match(r"base/assets/(scripts|scenes)/games/[^/]+/", n) and n.split("/")[4] != gid})
+    # 2026-12-23: the files sit in the install-time asset pack, not in base/.
+    found = [re.match(r"(?:base|assetPackInstallTime)/assets/(?:scripts/games|scenes/games|games)/([^/]+)/", n) for n in names]
+    strays = sorted({m.group(1) for m in found if m and m.group(1) != gid})
     if strays:
         raise ToolError(f"other games' files are inside the bundle: {', '.join(strays)}")
     print(f"  built {versioned.relative_to(ROOT)} ({versioned.stat().st_size:,} bytes), "
@@ -3696,6 +3745,9 @@ def main() -> int:
                    help="release-signed TEST build although the legal text still has open markers (installs over the real app; never publish it)")
     p.set_defaults(fn=cmd_apk)
     sub.add_parser("products").set_defaults(fn=cmd_products)
+    p = sub.add_parser("tiers")
+    p.add_argument("--apply", action="store_true", help="write the two tiers into manifest.json (live once pushed)")
+    p.set_defaults(fn=cmd_tiers)
     p = sub.add_parser("aab")
     p.add_argument("--draft-legal", action="store_true", help="build although the legal text still has open markers (never upload)")
     p.set_defaults(fn=cmd_aab)

@@ -1,6 +1,6 @@
 # Política de Privacidad — Viral Gaming Hub
 
-Versión 1.1.0 · Vigente desde 19 de noviembre de 2026
+Versión 1.2.0 · Vigente desde 24 de diciembre de 2026
 
 
 ## 1. Responsable

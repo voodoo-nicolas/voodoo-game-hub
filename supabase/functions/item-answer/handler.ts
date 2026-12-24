@@ -105,6 +105,6 @@ export default async function handler({ body, uid, db }: Call): Promise<unknown>
     served_at: new Date().toISOString(), answer_key: { ...storedKey(item), pub: next_item },
   }));
   must(await db.from("sessions").update({ state: s.state, flags: s.flags }).eq("id", s.id));
-  if (s.ranked || s.kind !== "normal") return { next_item };
+  if (s.ranked || s.kind !== "normal" || (s.state as any)?.exam) return { next_item };
   return { next_item, fb: practiceFeedback(seq, p.answer_key.key, p.answer_key.minMs, j, p.answer_key.why) };
 }

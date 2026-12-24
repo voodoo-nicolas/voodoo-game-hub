@@ -104,7 +104,7 @@ async function viqChecklist(db: Db, userId: string, upTo?: string) {
 }
 
 /** Sections of an all-mixed test (with Self, which only has its own test: 9 in the game). */
-const skipInfo = (s: SessionRow) => (s.state.skip?.length ? { skip: s.state.skip } : {});
+const skipInfo = (s: SessionRow) => ({ ...(s.state.skip?.length ? { skip: s.state.skip } : {}), ...((s.state as any).exam ? { exam: true } : {}) });
 
 /** Score an IQ session from its stored answers (spec §3) and, if ranked, write one
  *  section_scores row per section played.

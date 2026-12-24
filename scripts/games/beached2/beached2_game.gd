@@ -477,11 +477,20 @@ func _change_look(look_id: String) -> void:
 	engine.look = look_id
 	after_change()
 
+## The hub demo (owner 2026-12-24: "first chapter"): the opening, from waking on the beach to her first
+## shelter ("You can take it from here"). An island past it waits, saved, for the full game.
+func _demo_over() -> bool:
+	return engine != null and engine.tut < 0 and HomeKit.demo("beached2")
+
 func _continue_game() -> void:
 	engine = Engine_.new()
 	var d = SaveUtil.read(SAVE_PATH)
 	if not (d is Dictionary) or not (d.get("engine") is Dictionary) or not engine.from_dict(d.engine):
 		new_island()
+		return
+	if _demo_over():
+		home.show_home()
+		home.open_full("beached2", home._demo_opened)
 		return
 	if not (str(engine.look) in Castaway.PICK):      # only the blonde for now: an older island gets her too
 		engine.look = Castaway.PICK[0]
@@ -1317,6 +1326,8 @@ func _handle_events(evs: Array) -> void:
 				_show_toast("🏝 " + tr("You can take it from here."))
 				_sfx("win")
 				after_change()
+				if _demo_over():
+					create_tween().tween_callback(home.demo_home.bind("beached2")).set_delay(4.0)
 			"intro_done":
 				_show_toast("🛏 " + tr("Day 1 sorted. Sleep well."))
 				_sfx("win")

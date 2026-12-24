@@ -407,6 +407,26 @@ func _attack_plan() -> Array:
 	return E.plan_match({"seed": seed_v, "rounds": ATTACK_ROUNDS, "selection": "mixed", "solo": true})
 
 
+# The hub demo: 3 hunts a day, every mode counted, new ones at local midnight (owner 2026-12-24).
+# Carrying on a saved Time Attack is not a new hunt.
+const DEMO_HUNTS := 3
+const DEMO_PATH := "user://hue_hunt_demo.json"
+
+func _hunts_today() -> int:
+	var d = SaveUtil.read(DEMO_PATH)
+	return int(d.get("n", 0)) if d is Dictionary and str(d.get("day", "")) == Time.get_date_string_from_system() else 0
+
+func _hunts_over() -> bool:
+	return HomeKit.demo("hue_hunt") and _hunts_today() >= DEMO_HUNTS
+
+## The card's first line (paywall.gd): the demo comes back tomorrow, so say so.
+func _demo_note() -> void:
+	get_tree().set_meta("hub_card_note", tr("That was today's %d free hunts. More tomorrow, or as many as you like with the full game.") % DEMO_HUNTS)
+
+func _count_hunt() -> void:
+	SaveUtil.write(DEMO_PATH, {"day": Time.get_date_string_from_system(), "n": _hunts_today() + 1})
+
+
 func _start_attack() -> void:
 	seed_v = randi()
 	_begin("attack", _attack_plan())
@@ -425,6 +445,11 @@ func _start_free(id: String) -> void:
 
 
 func _begin(m: String, p: Array) -> void:
+	if _hunts_over():
+		_demo_note()
+		home.demo_home("hue_hunt")
+		return
+	_count_hunt()
 	SaveUtil.delete(SAVE_PATH)
 	mode = m
 	plan = p
@@ -1169,6 +1194,10 @@ func _on_book_pick(id: String) -> void:
 # ---------- multiplayer (phase 4) ----------
 
 func _open_mp_setup() -> void:
+	if _hunts_over():
+		_demo_note()
+		home.open_full("hue_hunt")
+		return
 	var parts: Array = home.card("👥 " + tr("Host a game"))
 	var body: VBoxContainer = parts[1]
 	body.add_child(home.section("Where are you playing?"))
@@ -1228,6 +1257,10 @@ func _host_now(c: Control) -> void:
 
 
 func _open_join() -> void:
+	if _hunts_over():
+		_demo_note()
+		home.open_full("hue_hunt")
+		return
 	_watch_lobby()
 	tbl.open_lobby()
 
@@ -1277,6 +1310,7 @@ func _am_acting_host() -> bool:
 
 
 func _on_table_started(my_player: int) -> void:
+	_count_hunt()
 	mp = true
 	mode = "online"
 	run_on = true

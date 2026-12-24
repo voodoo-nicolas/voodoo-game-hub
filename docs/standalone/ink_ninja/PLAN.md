@@ -9,11 +9,11 @@ State 2026-12-23: bundle built, **not uploaded** (chat does the Play Console ste
 | Play app | "Ink Ninja", package `com.viral.inkninja`, Game, Free; Play automatic protection ON |
 | Model | free first levels, then a ONE-TIME unlock (price test) |
 | Free | Act 1 = missions 1-4, the first boss (Gate Warden) included; no account, no purchase |
-| Unlock | in-app product `inkninja_unlock`, bought once, **USD 1.99** (set in Play Console; the app shows Play's price) |
+| Unlock | in-app product `inkninja_unlock`, bought once, **USD 3.99** (owner 2026-12-23 18:29; was 1.99; set in Play Console; the app shows Play's price) |
 | Hub subscribers | play the full game free while subscribed (sign in with the hub account) |
 | Ads | none. One first-party door to the hub ("More games →" on the Landing; repeated on the unlock card) |
 | Play Games Services | no |
-| Version | 1.0.0, version code 1 |
+| Version | 1.0.0, version code 2 (b2: reviewer unlock, native debug symbols) |
 
 ## Go / no-go (skill §1)
 Content depth 4 (24 missions, 3 difficulties) · replay 3 (daily / weekly objectives, Hard, records) · art identity 5
@@ -86,7 +86,7 @@ make that explicit (owner's legal text: proposed, not changed).
 - `listing_en.md`, `listing_es.md`: title, short and full description (drafts; the owner approves the text).
 
 ## Play Console steps (chat, on the owner's word)
-1. Monetize -> Products -> In-app products: create `inkninja_unlock` (one-time), USD 1.99, activate. It can only be
+1. Monetize -> Products -> In-app products: create `inkninja_unlock` (one-time), USD 3.99, activate. It can only be
    created after the first bundle with the billing permission is uploaded.
 2. Closed testing: upload the `.aab`, add the testers' list (12 opted in for 14 days), add licence testers.
 3. Store listing from `store/`; Data safety from the answers above; content rating; target audience 13+.
@@ -101,3 +101,9 @@ make that explicit (owner's legal text: proposed, not changed).
 - No Viral intro before the game beyond the boot splash; no credits screen of its own (asset credits ship in
   `media/CREDITS.json`, not shown in the app).
 - Achievements still pay more than the 1000-point cap (old hub note).
+
+## Reviewer unlock (2026-12-23, STANDARDS §21.8)
+Options > Account: tap the version line 7 times, a field appears, type the code, OK. The full game opens on that
+phone (same effect as the purchase; Play Billing is not changed, licence testers still buy with test cards). The
+code is not in the repo (only its SHA-256): the owner has it (`solo-review-codes.txt` beside the keystores) and
+types it into Play Console "App access". Tested on PC (`tools/test_solo_review.gd`), not on a phone.

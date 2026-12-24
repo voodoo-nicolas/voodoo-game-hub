@@ -171,7 +171,7 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
   used there, a style may repeat if the game has its own palette, its own title font and its own art, and the style
   is not the one used by the previous 2 games audited or changed. Write the choice in `docs/audit/layouts.csv`
   (a repeat as "(kept; also <other game>)") and in the `<id>_game.gd` header. `[review]`
-- **3.13** A locked game shows its trial / purchase state on the Landing (badge + paywall entry from `store.gd`). `[review]`
+- **3.13** Two tiers (owner 2026-12-23, docs/BILLING.md): a free game locks nothing; a standalone-tier game opens for everyone as a demo and locks the rest from inside: `HomeKit.demo("<id>")` asks, `home.open_full("<id>")` opens the hub's card (in the game's own app: `solo.gd`'s unlock card). The locked part stays visible with a 🔒; the card opens on a tap, never by itself at launch. `[review]`
 - **3.14** A pack that truly needs a newer app sets `"min_build": <BUILD_NUMBER>` on its `games` entry (older apps
   then show "Update app"). Only when unavoidable. `[review]`
 - **3.15 Old Landing** (games not yet audited only): Resume · Quick Play · Single player · Multiplayer · 🏆 · 🏅 · ❓ ·
@@ -609,3 +609,10 @@ How to look, not what to build. The audit skill already applies them; they are h
   (`build_account`: sign in, sign out, delete account, privacy policy). `[review]`
 - **21.7** Never change the owner's landing art, thumbnail or teaser art for a store page (§9.1): store pictures
   are made from that art and from real play. `[review]`
+- **21.8** Reviewer unlock (owner 2026-12-23; Google cannot buy): every standalone has the hidden code field in
+  its Options account section (7 taps on the version line, `Solo._version_line`); the right code opens the full
+  game on that phone like the purchase (`Solo.comp`), Play Billing untouched. The repo is public: `Config.SOLO`
+  holds only the SHA-256 of `<package>:<code>` (`python tools/solo_review.py <id>` makes a new one); the code goes
+  to the owner for Play Console "App access", never into the repo, a doc or the board. Test:
+  `tools/test_solo_review.gd`. A game where 21.4 cannot hold (IQ Test: the server scores, so an account is
+  needed) says so on its first screen and in its listing. [check: `lint_solo` wants `"review"`]

@@ -489,7 +489,8 @@ func _ready() -> void:
 	var errs: Array = engine.load_data(CreationEngine.parse_data(FileAccess.get_file_as_string(DATA_PATH)))
 	if not errs.is_empty():
 		push_error("Creation data failed validation: " + str(errs.slice(0, 5)))
-	engine.paywall_on = Gate.live()
+	# engine.paywall_on = Gate.live()
+	engine.paywall_on = Gate.live() or HomeKit.demo("creation")
 	engine.owns_full = Gate.store_owns(get_node_or_null("/root/Store"))
 	var raw = SaveUtil.read(SAVE_PATH)
 	if raw != null:
@@ -1725,7 +1726,14 @@ func _on_cloud_pushed(ok: bool, _result: Variant) -> void:
 
 # ---------------------------------------------------------------- unlock (Full Game)
 
+## Subscribed on the hub's card: everything seen so far is collected at once.
+func _on_hub_unlocked() -> void:
+	engine.paywall_on = Gate.live() or HomeKit.demo("creation")
+	_after_unlock()
+
 func _show_unlock() -> void:
+	if HomeKit.demo("creation") and home.open_full("creation", _on_hub_unlocked):
+		return
 	var extra: int = 0
 	for t in engine.tiers:
 		if not Gate.tier_is_free(int(t.id)):

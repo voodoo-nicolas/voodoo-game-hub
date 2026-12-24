@@ -1580,6 +1580,9 @@ func _open_detail(id: String) -> void:
 	var parts: PackedStringArray = [cat_name]
 	if bool(g.get("has_content", false)):
 		parts.append(tr("Ages %d+") % int(g.get("min_age", 3)))
+	var store_tag: Dictionary = Store.badge(g)   # "Free demo" on a standalone-tier game
+	if not store_tag.is_empty():
+		parts.append(str(store_tag.text))
 	d.show_game(g, " · ".join(parts), Lang.pick(g, "desc"), HubData.is_favorite(id))
 	d.set_compact(size.y < dp(500), fs(26))
 	_detail = d

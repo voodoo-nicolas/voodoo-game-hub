@@ -2490,7 +2490,16 @@ func _start_mode(m: String) -> void:
 	rules = Levels.classic(m)
 	_begin()
 
+## The demo is world 1 and Endless; later levels and the modes their bosses open are the full game.
+func _demo_locked(m: String, id: int) -> bool:
+	if not HomeKit.demo("geometry_wars"):
+		return false
+	return id > Levels.demo_last() if m == "campaign" else int(Levels.MODE_UNLOCK.get(m, 0)) > 0
+
 func _start_level(id: int, hard: bool, drone: String) -> void:
+	if _demo_locked("campaign", id):
+		home.demo_home("geometry_wars")
+		return
 	SaveUtil.delete(SAVE_PATH)
 	mode = "campaign"
 	level_id = id
@@ -2687,6 +2696,10 @@ func _load_saved_game() -> bool:
 	var s = str_to_var(str(d.blob))
 	if not (s is Dictionary):
 		return false
+	if _demo_locked(str(s.mode), int(s.level)):
+		home.show_home()
+		home.open_full("geometry_wars", home._demo_opened)
+		return true
 	mode = str(s.mode)
 	level_id = int(s.level)
 	hardcore = bool(s.hardcore)
