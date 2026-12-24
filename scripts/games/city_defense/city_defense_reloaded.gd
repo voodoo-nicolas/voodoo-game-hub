@@ -38,6 +38,8 @@ var on_pause: Callable
 var on_home: Callable
 var on_save: Callable      # keep this mission for Resume
 var on_done: Callable      # the mission ended: nothing to resume
+var home = null            # the kit: the Continue help
+var burst := Color(0.55, 0.95, 1.0)   # your own shells and their bursts (⚙ Options, subscribers)
 var running := false
 var field: Control
 var coins_label: Label
@@ -550,7 +552,7 @@ func _mission_won(bonus: int) -> void:
 	var m: int = engine.mission
 	var p := progress()
 	var best_new := false
-	if engine.earned > int(p.best[m]):
+	if engine.earned > int(p.best[m]) and not engine.helped:   # a Continue never raises a record
 		p.best[m] = engine.earned
 		best_new = true
 	p.unlocked = maxi(int(p.unlocked), mini(m + 2, RlEngine.MISSIONS.size()))
@@ -561,13 +563,16 @@ func _mission_won(bonus: int) -> void:
 	if info:
 		info.add("Missions cleared (Reloaded)")
 		info.high("Best mission (Reloaded)", m + 1)
-		info.high("Best Reloaded score", engine.earned)
+		if not engine.helped:
+			info.high("Best Reloaded score", engine.earned)
 	_win_card(m, bonus, best_new)
 
 func _win_card(m: int, bonus: int, best_new: bool) -> void:
 	var msg := tr("City bonus +%d") % bonus + "\n" + tr("Coins won: %d") % engine.earned
 	if best_new:
 		msg += "\n" + tr("New best!")
+	elif engine.helped:
+		msg += "\n" + tr("With a Continue: no new record.")
 	var title := tr("Mission complete!")
 	var buttons: Array = []
 	if m + 1 < RlEngine.MISSIONS.size():
@@ -586,9 +591,9 @@ func _mission_lost() -> void:
 	if on_done.is_valid():
 		on_done.call()
 	_sfx("lose")
-	if info and info.has_method("fail"):
+	if info and info.has_method("fail") and not engine.helped:   # counted at the first fall
 		info.fail()
-	if info:
+	if info and not engine.helped:
 		info.add("Missions lost (Reloaded)")
 	_lose_card()
 
@@ -597,12 +602,20 @@ func _lose_card() -> void:
 	_show_end(tr("Mission failed"), msg, [
 		{"text": "↻ " + tr("Retry mission"), "action": start.bind(engine.mission)},
 		{"text": "🏠 " + tr("Home"), "action": _go_home},
-	])
+	], not engine.helped)
 
-func _show_end(title: String, msg: String, buttons: Array) -> void:
+## `can_help`: the ❤ Continue is offered (or how long until the next one).
+func _show_end(title: String, msg: String, buttons: Array, can_help: bool = false) -> void:
 	_close_end()
 	panel.visible = false
-	end_dialog = Result.new(title, msg, buttons)   # docked bottom-right, one boxed action (§6b.6, §19f)
+	var note := ""
+	if can_help and home:
+		var left: int = HomeKit.helps_left(home._game_id())
+		if left > 0:
+			buttons.push_front({"text": tr("❤ Continue") + "  %d" % left, "action": home.try_help.bind(help_continue)})
+		else:
+			note = HomeKit.help_out_text(home._game_id())
+	end_dialog = Result.new(title, msg, buttons, note, _on_note)   # docked bottom-right, one boxed action (§6b.6, §19f)
 	add_child(end_dialog)
 
 func _close_end() -> void:
@@ -614,7 +627,27 @@ func _go_home() -> void:
 	if on_home.is_valid():
 		on_home.call()
 
-## The 🏙 help in RELOADED.
+func _on_note() -> void:
+	if home and home.can_offer() and not HomeKit.full_access():
+		home.open_offer({}, _noop)
+
+func _noop() -> void:
+	pass
+
+## ❤ Continue: the city stands at half strength and the attack goes on. Once a mission.
+func help_continue() -> bool:
+	if not running or not result_done or engine.state != "lost" or engine.helped:
+		return false
+	engine.revive()
+	result_done = false
+	_close_end()
+	if on_save.is_valid():
+		on_save.call()
+	_sfx("powerup")
+	_show_banner(tr("City repaired, fires out!"), 1.6)
+	return true
+
+## The 🏙 help in RELOADED. (Not used since 2026-12-24: the one help is ❤ Continue.)
 func help_repair() -> bool:
 	if not running or not engine.can_play():
 		return false
@@ -644,7 +677,7 @@ func _draw_field() -> void:
 	_draw_projs(night)
 	for sh in engine.shells:
 		var tail: Vector2 = sh.p - sh.v.normalized() * 30.0
-		field.draw_line(tail, sh.p, Color(HomeKit.CYAN, 0.6), 3.0)
+		field.draw_line(tail, sh.p, Color(burst, 0.6), 3.0)
 		field.draw_rect(Rect2(sh.p - Vector2(3, 3), Vector2(6, 6)), Color.WHITE)
 	for m in engine.sams:
 		field.draw_line(m.p - m.v.normalized() * 34.0, m.p, Color(1, 1, 1, 0.35), 3.0)
@@ -707,7 +740,7 @@ func _draw_blast(b: Dictionary) -> void:
 	var k: float = clampf(b.t / b.dur, 0.0, 1.0)
 	var col: Color
 	match b.kind:
-		"player": col = Color(0.55, 0.95, 1.0)
+		"player": col = burst
 		"flak": col = Color(1.0, 0.85, 0.45)
 		"chain": col = Color(1.0, 0.75, 0.3)
 		_: col = Color(1.0, 0.45, 0.15)

@@ -163,12 +163,14 @@ var flare_fx: Array = []   # {"p", "v", "t"}
 var drones: Array = []     # {"slot", "p", "ammo", "fire_t", "home"(bool), "dmg"}
 var quiet_t: float = 0.0   # seconds since something last hit the ground (Civil Defence)
 var boss_ref = null
+var helped := false        # this mission used its Continue: its coins no longer count for a record
 var hold := false          # the build panel is open: the build break's clock (and Civil Defence) wait
 var last_break: Dictionary = {}   # snapshot() taken as the current wave began: what Resume goes back to
 var rng := RandomNumberGenerator.new()
 var _next_id := 1
 
 func reset(m: int, world: Vector2, seed_: int = -1) -> void:
+	helped = false
 	if seed_ >= 0:
 		rng.seed = seed_
 	else:
@@ -219,6 +221,16 @@ func reset(m: int, world: Vector2, seed_: int = -1) -> void:
 
 ## The mission as it stands in a build break, for Resume (STANDARDS §6.5): during a wave,
 ## as it stood when that wave began.
+## The Continue help: the city at half strength, nothing burning, nothing falling. The attack goes on.
+func revive() -> void:
+	helped = true
+	if not last_break.is_empty():
+		last_break["helped"] = true
+	integrity = 50
+	fires = []
+	projs = []
+	state = "boss" if boss_ref != null else "wave"
+
 func snapshot() -> Dictionary:
 	if state != "prep" and not last_break.is_empty():
 		return last_break
@@ -226,7 +238,7 @@ func snapshot() -> Dictionary:
 	for s in slots:
 		b.append([s.kind, int(s.lvl), int(s.spent), int(s.hp)])
 	return {"mission": mission, "wave": wave, "coins": coins, "earned": earned, "city": integrity,
-		"crew": crew, "flares": flares, "slots": b}
+		"crew": crew, "flares": flares, "slots": b, "helped": helped}
 
 ## Back into a saved mission, at the start of its build break. False = the save doesn't fit.
 func restore(d: Dictionary, world: Vector2) -> bool:
@@ -250,6 +262,7 @@ func restore(d: Dictionary, world: Vector2) -> bool:
 	integrity = clampi(int(d.get("city", CITY_MAX)), 1, CITY_MAX)
 	crew = clampi(int(d.get("crew", 0)), 0, CREW_MAX)
 	flares = clampi(int(d.get("flares", 0)), 0, FLARE_MAX)
+	helped = bool(d.get("helped", false))
 	return true
 
 func resize(world: Vector2) -> void:
