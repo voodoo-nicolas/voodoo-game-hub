@@ -11,7 +11,8 @@ var panel: PanelContainer
 var slid := false
 
 ## `buttons`: [{"text", "action"}...], the main one first.
-func _init(title: String, msg: String, buttons: Array) -> void:
+## `note`: a quiet line over the buttons (out of helps); `on_note`: what a tap on it does.
+func _init(title: String, msg: String, buttons: Array, note: String = "", on_note: Callable = Callable()) -> void:
 	name = "Result"
 	color = Color(0, 0, 0, 0)
 	mouse_filter = Control.MOUSE_FILTER_STOP   # the finished game under it can't be played
@@ -31,6 +32,13 @@ func _init(title: String, msg: String, buttons: Array) -> void:
 	panel.add_child(box)
 	box.add_child(HomeKit.label(title, 34, INK, true, true))
 	box.add_child(HomeKit.label(msg, 22, Color(1, 1, 1, 0.92), true, true))
+	if note != "":
+		var n := HomeKit.label(note, 17, Color(1, 1, 1, 0.75), true)
+		n.name = "Note"
+		if on_note.is_valid():
+			n.mouse_filter = Control.MOUSE_FILTER_STOP
+			n.gui_input.connect(_on_note_input.bind(on_note))
+		box.add_child(n)
 	var foot: HBoxContainer = null
 	for i in buttons.size():
 		var b := Button.new()
@@ -52,6 +60,10 @@ func _init(title: String, msg: String, buttons: Array) -> void:
 			b.add_theme_font_size_override("font_size", 21)
 			bare(b, INK)
 			foot.add_child(b)
+
+func _on_note_input(event: InputEvent, action: Callable) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		action.call()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -13,6 +13,7 @@ const HOW := [
 	"From wave 3, some missiles split into two on the way down.",
 	"After each wave, every city left and every unused shot earns a bonus. Every 10,000 points rebuilds a ruined city.",
 	"The game ends when the last city falls. ⏸ pauses; Resume on the Home screen restarts the wave you were on, with your cities and score.",
+	"❤ Continue, once a game or mission: when everything has fallen, the city stands again and you play on. A Continue never raises a record.",
 	# "🔥 RELOADED: four missions, from farm fields at dusk to a neon metropolis. Planes fly over and drop bombs or fire missiles.",
 	"🔥 RELOADED: missions from farm fields at dusk to a capital under siege. Planes fly over and drop bombs or fire missiles.",
 	"RELOADED: from Riverside City on, some rooftops are fortified build pads (🏰). Only they can hold a fortified tower, and anything built up there is armoured (+2 HP).",
