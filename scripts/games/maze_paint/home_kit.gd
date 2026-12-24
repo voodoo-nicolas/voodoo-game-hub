@@ -1036,13 +1036,16 @@ func open_offer(game: Dictionary = {}, on_unlocked: Callable = Callable()) -> vo
 	if scene.get_child_count() <= before:
 		return
 	var was := get_tree().paused
+	var mine := _paused_by_me
 	get_tree().paused = true
-	scene.get_child(scene.get_child_count() - 1).tree_exited.connect(_help_offer_closed.bind(was))
+	scene.get_child(scene.get_child_count() - 1).tree_exited.connect(_help_offer_closed.bind(was, mine))
 
-func _help_offer_closed(was_paused: bool) -> void:
+func _help_offer_closed(was_paused: bool, was_mine: bool = false) -> void:
 	if not is_inside_tree():
 		return
-	get_tree().paused = was_paused
+	# Paused by the Landing, and the Landing has gone since (the player subscribed on the card and
+	# the game started): pausing again would freeze it.
+	get_tree().paused = was_paused and not (was_mine and not _paused_by_me)
 	refresh_helps()
 
 func _help_offer_input(ev: InputEvent) -> void:

@@ -223,7 +223,7 @@ func _ready() -> void:
 	if reload or "--script" in OS.get_cmdline_args():   # tool runs (hub.py boxes) would count the film, not the Landing
 		# _music("calm", "asian")   # 🏠 Home reloaded the scene: no film again
 		_menu_music()   # 🏠 Home reloaded the scene: no film again
-		if get_tree().has_meta(SOLO_PENDING):   # standalone app: the next mission is behind the unlock
+		if get_tree().has_meta(SOLO_PENDING):   # the next mission is behind the unlock
 			get_tree().remove_meta(SOLO_PENDING)
 			_show_unlock.call_deferred()
 	else:
@@ -450,13 +450,28 @@ func _solo() -> Node:
 	return s.instance() if s != null and s.active() else null
 
 func _solo_locked(st: int) -> bool:
-	return ResourceLoader.exists(SOLO_PATH) and bool(load(SOLO_PATH).locked(st))
+	return _hub_locked(st) or (ResourceLoader.exists(SOLO_PATH) and bool(load(SOLO_PATH).locked(st)))
+
+# ---------- the same demo inside the hub (owner 2026-12-24) ----------
+# Same cut-off, same three doors (after mission 4, the mission list, Resume); the card is the
+# hub's subscription card. HomeKit.demo is false on hub apps before 0.53.0, for subscribers, and
+# while the manifest does not mark the game "tier": "standalone": then nothing locks here.
+const HUB_FREE_MISSIONS := 4   # Act 1, as Config.SOLO free_levels in the game's own app
+
+func _hub_locked(st: int) -> bool:
+	return st > HUB_FREE_MISSIONS and _solo() == null and HomeKit.demo("ink_ninja")
+
+## Subscribed on the card: carry on where the road stopped.
+func _on_hub_unlocked() -> void:
+	if SaveUtil.read(SAVE_PATH) != null:
+		home.play_now(_load_saved_game)
 
 ## The unlock card over the Landing: what was free, what the one purchase opens, the price
 ## from Google Play, Restore, sign-in for hub members, the door to the hub.
 func _show_unlock() -> void:
 	var s := _solo()
 	if s == null:
+		home.open_full("ink_ninja", _on_hub_unlocked)
 		return
 	var parts: Array = home.card(tr("The road goes on"))
 	var body: Control = parts[1]
@@ -1130,7 +1145,7 @@ func _after_pause() -> void:
 			else:
 				_mark_reached(engine.diff, engine.stage)
 				_save_game()
-				if _solo_locked(engine.stage):   # standalone app: the free missions end here
+				if _solo_locked(engine.stage):   # the free missions end here (own app, or the hub's demo)
 					get_tree().set_meta(SOLO_PENDING, true)
 					_go_home()                   # the Landing, with the unlock card on it
 					return
@@ -3051,7 +3066,7 @@ func _show_missions() -> Control:
 		for st in range(1, top + 1):
 			var ch: Array = Story.CHAPTERS[st - 1]
 			var act := (st - 1) / Engine_.ACT_LEN + 1
-			var b := HomeKit.neon_button("%d-%d  %s" % [act, (st - 1) % Engine_.ACT_LEN + 1, tr(ch[0])], [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][d], 22, 56)
+			var b := HomeKit.neon_button(("🔒 " if _hub_locked(st) else "") + "%d-%d  %s" % [act, (st - 1) % Engine_.ACT_LEN + 1, tr(ch[0])], [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][d], 22, 56)
 			# §19f (audit 2026-12-22): a list of rows, not a wall of boxes; the level keeps its colour.
 			HomeKit.bare_button(b, [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][d])
 			b.add_theme_color_override("font_color", ([HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][d] as Color).lerp(Color.WHITE, 0.35))
@@ -3152,7 +3167,7 @@ func _load_saved_game() -> void:
 	if d == null:
 		_new_game(1)
 		return
-	if _solo_locked(clampi(int(d.get("stage", 1)), 1, Engine_.STAGES)):   # standalone app: Resume into a locked mission
+	if _solo_locked(clampi(int(d.get("stage", 1)), 1, Engine_.STAGES)):   # Resume into a locked mission
 		home.show_home()
 		_show_unlock()
 		return

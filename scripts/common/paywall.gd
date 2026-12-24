@@ -19,6 +19,8 @@ var box: VBoxContainer
 var status_label: Label
 var _buttons: Array = []
 var _later: Button
+var _center: CenterContainer
+var _panel: PanelContainer
 var _done: bool = false
 var _waiting: bool = false   # Google Play has the purchase: the buttons stay off until it answers
 
@@ -67,17 +69,23 @@ func _build() -> void:
 	sb.content_margin_bottom = 26
 	panel.add_theme_stylebox_override("panel", sb)
 	center.add_child(panel)
+	_center = center
+	_panel = panel
+	panel.resized.connect(_fit)
+	var view := get_viewport_rect().size
+	var wide := view.x > view.y   # games in landscape: a wide, low card
 
 	box = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
-	box.custom_minimum_size = Vector2(minf(560.0, get_viewport_rect().size.x - 80.0), 0)
+	box.add_theme_constant_override("separation", 8 if wide else 16)
+	box.custom_minimum_size = Vector2(minf(860.0 if wide else 560.0, view.x - 80.0), 0)
 	panel.add_child(box)
 
 	var a: Dictionary = Store.access(game) if not game.is_empty() else {"state": "hub"}
 	var title := Lang.pick(game, "title") if not game.is_empty() else ""
 
 	if not game.is_empty():
-		_label(str(game.get("icon", "🎮")), 64, pal.text)
+		if not wide:
+			_label(str(game.get("icon", "🎮")), 64, pal.text)
 		_label(title, 40, pal.accent)
 
 	if Store.is_subscribed():
@@ -102,6 +110,15 @@ func _build() -> void:
 	var later := _button(tr("Not now"), "", _close, row)
 	later.add_theme_font_size_override("font_size", 22)
 	_later = later
+
+## Never taller than the screen: a card that would not fit shrinks, so its last row stays in reach.
+func _fit() -> void:
+	if not is_instance_valid(_panel) or _panel.size.y <= 0.0:
+		return
+	var view := get_viewport_rect().size
+	var k := minf(1.0, (view.y - 24.0) / _panel.size.y)
+	_center.scale = Vector2(k, k)
+	_center.position = (view - _center.size * k) / 2.0
 
 ## What the subscription opens, its button, and Play's terms under it.
 func _offer() -> void:
