@@ -177,5 +177,10 @@ func next() -> void:
 		else:
 			_spawn()
 
+## The Continue help: three landers again, same level.
+func revive() -> void:
+	landers = 3
+	_spawn()
+
 func altitude() -> float:
 	return maxf(0.0, ground_at(pos.x) - pos.y - LANDER_H)
