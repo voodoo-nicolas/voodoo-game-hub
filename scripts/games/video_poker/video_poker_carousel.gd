@@ -944,6 +944,9 @@ class Menu extends Control:
 		# variant
 		v_hand_host.position = Vector2(s.x * 0.15, s.y * 0.13)
 		v_hand_host.size = Vector2(s.x * 0.7, s.y * 0.26)
+		if land:   # clear of the title
+			v_hand_host.position.y = s.y * 0.18
+			v_hand_host.size.y = s.y * 0.23
 		v_play.size = Vector2(colw, 130)
 		v_play.position = Vector2(cx, s.y * 0.42)
 		var vd: Control = screens.variant.get_node("Doors")
@@ -965,6 +968,9 @@ class Menu extends Control:
 			var th: Control = screens[id].get_node("Thread")
 			th.position = Vector2(s.x * 0.3, s.y * 0.12)
 			th.size = Vector2(s.x * 0.4, s.y * 0.12)
+			if land:   # beside the rows: under the title it covered it
+				th.position = Vector2(pad, s.y * 0.3)
+				th.size = Vector2(maxf(cx - pad * 2.0, 60.0), s.y * 0.3)
 		seats_art.position = Vector2(cx, s.y * 0.26)
 		seats_art.size = Vector2(colw, s.y * 0.22)
 		var stp: Control = screens.players.get_node("Stepper")

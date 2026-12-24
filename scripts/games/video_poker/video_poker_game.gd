@@ -626,10 +626,10 @@ func _build_table_screen() -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_OFF
 		b.clip_text = true
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:   # narrow margins: "All in" was cut at extra large text
-			var sb: StyleBox = b.get_theme_stylebox(st).duplicate()
-			sb.content_margin_left = 2
-			sb.content_margin_right = 2
-			b.add_theme_stylebox_override(st, sb)
+			var narrow: StyleBox = b.get_theme_stylebox(st).duplicate()
+			narrow.content_margin_left = 2
+			narrow.content_margin_right = 2
+			b.add_theme_stylebox_override(st, narrow)
 		b.size_flags_stretch_ratio = 0.5 if s[0] in ["−", "+"] else 1.0
 		b.pressed.connect(s[1])
 		size_row.add_child(b)
@@ -828,6 +828,8 @@ func _pick_limit(l: String) -> void:
 func _update_limit_buttons() -> void:
 	var forced: String = Table.rules_for(str(prefs.variant)).forced_limit()
 	for i in limit_btns.size():
+		if not is_instance_valid(limit_btns[i]):   # Options was closed: its buttons are gone
+			continue
 		var l: String = Table.LIMITS[i]
 		limit_btns[i].disabled = forced != "" and l != forced
 		limit_btns[i].button_pressed = l == prefs.limit

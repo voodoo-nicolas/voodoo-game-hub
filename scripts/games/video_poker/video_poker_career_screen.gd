@@ -104,7 +104,7 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	v.add_child(top)
-	var name := HomeKit.label("%d. %s" % [step, tr(str(st.title))], 28, HomeKit.WHITE if open_stage else HomeKit.DIM)
+	var name := HomeKit.label("%d. %s" % [step, tr(str(st.title))], 28, HomeKit.WHITE if open_stage else HomeKit.DIM, true)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(name)
 	top.add_child(HomeKit.label(_stars_text(got), 28, HomeKit.GOLD))
@@ -112,7 +112,7 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	var rules = Table.rules_for(str(st.variant))
 	var limit_names := {"nl": "No limit", "pl": "Pot limit", "fl": "Limit"}
 	v.add_child(HomeKit.label("%s · %s · %s" % [tr(rules.short_title()), tr(limit_names[str(st.limit)]),
-		tr("blinds up every %d hands") % int(st.hpl)], 21, HomeKit.CYAN))
+		tr("blinds up every %d hands") % int(st.hpl)], 21, HomeKit.CYAN, true))   # wraps, like every line here: one long line pushed the page off a phone
 	# the boss
 	var brow := HBoxContainer.new()
 	brow.add_theme_constant_override("separation", 10)
@@ -125,7 +125,7 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	var stack_note := ""
 	if float(st.boss_stack) > 1.0:
 		stack_note = "  ·  " + tr("starts with %sx your chips") % str(snappedf(float(st.boss_stack), 0.1))
-	bcol.add_child(HomeKit.label(tr("Boss: %s") % str(st.boss) + stack_note, 24, HomeKit.GOLD.lerp(Color.WHITE, 0.3)))
+	bcol.add_child(HomeKit.label(tr("Boss: %s") % str(st.boss) + stack_note, 24, HomeKit.GOLD.lerp(Color.WHITE, 0.3), true))
 	bcol.add_child(HomeKit.label(tr(str(boss.get("bio", ""))), 20, HomeKit.DIM, true))
 	v.add_child(HomeKit.label(tr("Also at the table: %s") % ", ".join(st.others), 20, HomeKit.DIM, true))
 	v.add_child(HomeKit.label(tr("Third star: win in %d hands or fewer.") % int(st.fast), 20, HomeKit.DIM, true))
@@ -133,6 +133,7 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 		HomeKit.LIME if open_stage else HomeKit.DIM, 26, 66)
 	if not current:
 		HomeKit.bare_button(go, HomeKit.LIME)
+	go.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	go.disabled = not open_stage
 	go.pressed.connect(start_pressed.emit.bind(str(st.id)))
 	v.add_child(go)

@@ -75,7 +75,17 @@ func _page(title: String) -> Array:
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(76, 0)
 	head.add_child(sp)
+	_fit_title(t)
 	return [page, col, back, t]
+
+## The title stays on one line beside ⬅ without pushing the page off a phone (Spanish, extra large text).
+func _fit_title(t: Label) -> void:
+	var room := get_viewport_rect().size.x - 64.0 - 176.0
+	var fs := 38
+	var font := t.get_theme_font("font")
+	while fs > 18 and font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 2
+	t.add_theme_font_size_override("font_size", fs)
 
 func _build_menu() -> void:
 	var parts := _page(tr("🎓 Training"))
@@ -191,6 +201,7 @@ func _start_drill(k: String) -> void:
 	for d in Drills.DRILLS:
 		if d[0] == k:
 			drill_title.text = tr(d[1])
+			_fit_title(drill_title)
 	menu.visible = false
 	drill.visible = true
 	_next_question()

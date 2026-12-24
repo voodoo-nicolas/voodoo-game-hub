@@ -1,206 +1,205 @@
 {
- "hash": "c90b7b407606f842",
+ "hash": "c9236958e836d3db",
  "date": "2026-12-24",
  "screens": [
   {
    "id": "landing",
-   "boxes": 6,
+   "boxes": 1,
    "names": [
-    "← (Button)",
-    "‹ (Button)",
-    "› (Button)",
-    "PLAY (Button)",
-    "🏆 (Button)",
-    "⚙ (Button)"
+    "PLAY (Button)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "play",
-   "boxes": 2,
-   "names": [
-    "Call 20 (Button)",
-    "Raise to 40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "pause",
-   "boxes": 2,
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "menu",
+   "boxes": 1,
    "names": [
-    "Call 20 (Button)",
-    "Raise to 40 (Button)"
+    "PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "stakes",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "cash",
-   "boxes": 6,
+   "boxes": 1,
    "names": [
-    "← (Button)",
-    "‹ (Button)",
-    "› (Button)",
-    "RESUME (Button)",
-    "🏆 (Button)",
-    "⚙ (Button)"
+    "Sit down (Button)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "out",
-   "boxes": 6,
-   "names": [
-    "← (Button)",
-    "‹ (Button)",
-    "› (Button)",
-    "RESUME (Button)",
-    "🏆 (Button)",
-    "⚙ (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "career",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "▶ Play (Button)"
+   ],
    "run": "phone 405x720"
   },
   {
    "id": "training",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "🎓 Coach table / Play with a coach: win chance, pot odds and advice on every decision (Button)"
+   ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 6,
+   "boxes": 1,
    "names": [
-    "← (Button)",
-    "‹ (Button)",
-    "› (Button)",
-    "PLAY (Button)",
-    "🏆 (Button)",
-    "⚙ (Button)"
+    "PLAY (Button)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "play",
-   "boxes": 2,
-   "names": [
-    "Call 20 (Button)",
-    "Raise to 40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "pause",
-   "boxes": 2,
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "menu",
+   "boxes": 1,
    "names": [
-    "Call 20 (Button)",
-    "Raise to 40 (Button)"
+    "PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "stakes",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "cash",
-   "boxes": 6,
-   "names": [
-    "← (Button)",
-    "‹ (Button)",
-    "› (Button)",
-    "RESUME (Button)",
-    "🏆 (Button)",
-    "⚙ (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "out",
-   "boxes": 6,
-   "names": [
-    "← (Button)",
-    "‹ (Button)",
-    "› (Button)",
-    "RESUME (Button)",
-    "🏆 (Button)",
-    "⚙ (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "career",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "▶ Play (Button)"
+   ],
    "run": "landscape 1280x720"
   },
   {
    "id": "training",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "🎓 Coach table / Play with a coach: win chance, pot odds and advice on every decision (Button)"
+   ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 6,
+   "boxes": 1,
    "names": [
-    "← (Button)",
-    "‹ (Button)",
-    "› (Button)",
-    "PLAY (Button)",
-    "🏆 (Button)",
-    "⚙ (Button)"
+    "PLAY (Button)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "play",
-   "boxes": 0,
-   "names": [],
+   "boxes": 2,
+   "names": [
+    "Call 20 (Button)",
+    "Raise to 40 (Button)"
+   ],
    "run": "PC 1540x720"
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 2,
+   "names": [
+    "Call 20 (Button)",
+    "Raise to 40 (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "menu",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "stakes",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
    "run": "PC 1540x720"
   },
   {
    "id": "cash",
-   "boxes": 6,
-   "names": [
-    "← (Button)",
-    "‹ (Button)",
-    "› (Button)",
-    "RESUME (Button)",
-    "🏆 (Button)",
-    "⚙ (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "out",
-   "boxes": 6,
-   "names": [
-    "← (Button)",
-    "‹ (Button)",
-    "› (Button)",
-    "RESUME (Button)",
-    "🏆 (Button)",
-    "⚙ (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "career",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "▶ Play (Button)"
+   ],
    "run": "PC 1540x720"
   },
   {
    "id": "training",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "🎓 Coach table / Play with a coach: win chance, pot odds and advice on every decision (Button)"
+   ],
    "run": "PC 1540x720"
   }
  ]
