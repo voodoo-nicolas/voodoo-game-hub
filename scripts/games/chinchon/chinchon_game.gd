@@ -451,7 +451,7 @@ func _draw_board() -> void:
 	else:
 		Cards.draw_card(board, piles[1], -1, true)
 	board.draw_string(font, Vector2(piles[0].position.x, piles[0].end.y + 22), tr("Deck"), HORIZONTAL_ALIGNMENT_CENTER, piles[0].size.x, 18, Color(0.9, 0.95, 1))
-	board.draw_string(font, Vector2(piles[1].position.x, piles[1].end.y + 22), tr("Discard"), HORIZONTAL_ALIGNMENT_CENTER, piles[1].size.x, 18, Color(0.9, 0.95, 1))
+	board.draw_string(font, Vector2(piles[1].position.x - 30, piles[1].end.y + 22), tr("Discard"), HORIZONTAL_ALIGNMENT_CENTER, piles[1].size.x + 60, 18, Color(0.9, 0.95, 1))
 	var rects := _hand_rects()
 	var thrower: bool = _my_turn() and engine.phase == "discard"
 	for i in rects.size():
