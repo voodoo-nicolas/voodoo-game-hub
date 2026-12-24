@@ -125,7 +125,7 @@ const STRINGS := {
 		"Your turn (%s)": "Tu turno (%s)",
 		"← Hub": "← Inicio",
 		"↺  Restart": "↺  Reiniciar",
-		"⏸ pauses the clock. Leave a round and Resume carries on where you were.": "⏸ detiene el reloj. Si dejas una partida, Seguir continúa donde estabas.",
+		"⏸ pauses the clock. Leave a round and Resume carries on where you were.": "⏸ detiene el reloj. Si dejas una partida, la retomas donde estabas.",
 		"▶  RESUME": "▶  SEGUIR",
 		"▶  Resume": "▶  Continuar",
 		"★ Subscribers get 5 helps a day. Tap to see.": "★ Los suscriptores tienen 5 ayudas al día. Toca para ver.",
