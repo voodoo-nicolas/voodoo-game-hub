@@ -18709,5 +18709,9 @@
  "Snowy": "Nevado",
  "Tap each mole as it pops up out of a hole.": "Toca cada topo cuando se asome por un agujero.",
  "When time runs out, you get 10 seconds more and keep your score. Once a round. Your best score stays as it was before the Continue.": "Cuando se acaba el tiempo, tienes 10 segundos más y conservas tus puntos. Una vez por ronda. Tu mejor puntuación queda como estaba antes de continuar.",
- "❤ Continue gives you 10 seconds more when time runs out, once a round. Your best score stays as it was before.": "❤ Continuar te da 10 segundos más cuando se acaba el tiempo, una vez por ronda. Tu mejor puntuación queda como estaba antes."
+ "❤ Continue gives you 10 seconds more when time runs out, once a round. Your best score stays as it was before.": "❤ Continuar te da 10 segundos más cuando se acaba el tiempo, una vez por ronda. Tu mejor puntuación queda como estaba antes.",
+ "Pad": "Botón",
+ "Traffic light": "Semáforo",
+ "Average of the last %d: %d ms": "Media de los últimos %d: %d ms",
+ "The bars show your last five times and their average. The green one is the fastest.": "Las barras muestran tus últimos cinco tiempos y su media. La verde es la más rápida."
 }
