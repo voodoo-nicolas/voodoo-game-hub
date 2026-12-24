@@ -8,7 +8,7 @@ const GOAL := "Work out the word or phrase the emoji spell, and type it in."
 const HOW := [
 	"Each puzzle shows some emoji and a hint about the kind of answer. The slots show how many letters each word has.",
 	"Type the answer on the keyboard. Capitals, accents and spaces don't matter, and it is accepted as soon as it is right.",
-	"A puzzle is worth 100 points. Each 💡 Hint types the next letter for you and costs 30 points (never less than 10). Skip shows the answer and moves on.",
+	"A puzzle is worth 100 points. Each 💡 Hint types the next letter for you and costs 30 points (never less than 10); a puzzle solved with a hint doesn't count for your record. Skip shows the answer and moves on.",
 	"Easy has simple words, Normal two-word phrases, Hard sayings and idioms. A round is 8 puzzles, in your app's language (English or Spanish).",
 	"With 2 to 4 players, pass the phone: you take turns, one puzzle each, and the highest score wins.",
 	"A round in progress is kept; Resume on the Landing carries on.",
