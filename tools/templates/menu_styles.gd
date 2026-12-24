@@ -1635,7 +1635,7 @@ class MenuLanding extends Control:
 			var badge_w := 140.0
 			if wide:
 				var ms := minf(minf(W * 0.24, H * 0.42), (W - base_w) * 0.5 - pad * 2.0)
-				_put_logo(Rect2(pad * 2.0, (H - ms) * 0.5, ms, ms) if ms > 60.0 else Rect2())
+				_put_logo(Rect2(pad * 2.0, maxf((H - ms) * 0.5, bottom + 14.0), ms, ms) if ms > 60.0 else Rect2())   # never on the tagline
 			else:
 				var y_end := y - gap + 8.0
 				var room := H - pad - hub_h - 8.0 - y_end

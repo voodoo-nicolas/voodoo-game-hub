@@ -31,6 +31,16 @@ const PALETTE := [Color("29e6ff"), Color("ff2bd6"), Color("7dff3a"), Color("ffae
 const SPEED := 30.0  # radii per second
 const CLEAR_BONUS := 500
 
+const LOOK_PATH := "user://bubble_pop_look.json"
+## Bubble colours a subscriber can pick (looks only). The first one is everybody's.
+const BUBBLES := [
+	["Classic", PALETTE],
+	["Pastel", [Color("9fdcff"), Color("ff9fd2"), Color("a9efb0"), Color("ffd99a"), Color("bfa6ff"), Color("ef6a55")]],
+	["Planets", [Color("3a78ff"), Color("ff5fae"), Color("2fc79a"), Color("f2b84b"), Color("7a4be0"), Color("d8432a")]],
+]
+
+var bubble_set := 0    # ⚙ Options (subscribers)
+var voodoo_on := false
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
@@ -69,7 +79,13 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	rng.randomize()
 	engine = BubbleEngine.new()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		bubble_set = clampi(int(look.get("bubbles", 0)), 0, BUBBLES.size() - 1)
 	_build_ui()
+	var m = get_node_or_null("/root/Music")   # apps before v0.33 play none
+	if m:
+		m.play("lively", self, 2, 1.5)
 	_new_round(1)
 	started = false
 
@@ -98,6 +114,7 @@ func _build_ui() -> void:
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	score_label = Label.new()
@@ -111,6 +128,7 @@ func _build_ui() -> void:
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(restart_btn, Color.WHITE)
 	restart_btn.pressed.connect(_restart)
 	bar.add_child(restart_btn)
 
@@ -134,11 +152,15 @@ func _build_ui() -> void:
 	bm.add_child(board)
 	root.add_child(bm)
 
-	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _restart},
+	end_dialog = UI.build_dialog(tr("Game Over"), [
+		# (until 2026-12-24: {"text": tr("Play Again"), "action": _restart})
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -165,7 +187,14 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "🧹 Clear the bottom row", "how": "Pops the lowest row of bubbles.", "action": _help_clear}],
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_bubble_options,
+		# (until 2026-12-24: "helps": [{"text": "🧹 Clear the bottom row", "how": "Pops the lowest row of bubbles.", "action": _help_clear}])
+		# The one help is a Continue on the result card, once a game (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "When the pile reaches the line, its lower half falls away and you play on with your score. Once a game. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board": "Best score",
 	})
 	add_child(home)
@@ -182,10 +211,12 @@ func _new_game(lvl: int) -> void:
 	_new_round(lvl)
 
 func _restart() -> void:
+	SaveUtil.delete(SAVE_PATH)
 	_new_round(level)
 
 func _new_round(lvl: int) -> void:
 	level = lvl
+	helped = false
 	engine.reset(LEVEL_COLORS[lvl], rng)
 	misses = 0
 	best_shot = 0
@@ -394,23 +425,165 @@ func _punch_score() -> void:
 func _game_over() -> void:
 	over = true
 	SaveUtil.delete(SAVE_PATH)
-	var msg := tr("Game over!") + "\n" + tr("Score: %d") % engine.score
-	if info:
+	var msg := tr("Score: %d") % engine.score + _helped_note()
+	if info and not helped:   # a game with a Continue never reaches a record: counted when the pile first reached the line
 		info.add("Games played")
 		info.high("Most bubbles in one shot", best_shot)
 		if info.high("Best score", engine.score):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
 	end_dialog.get_meta("message_label").text = msg
+	_set_over_buttons()
 	end_dialog.visible = true
+
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this round used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _over_box() -> Node:
+	return end_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("bp_bare"):
+				c.set_meta("bp_bare", true)
+				HomeKit.bare_button(c, Color.WHITE)
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 24, Color(0.85, 0.9, 1.0), true)
+	help_out.custom_minimum_size = Vector2(320, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+func _may_continue() -> bool:
+	return not helped and over
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_restart()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_restart()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+	over_second.visible = false
+	end_dialog.visible = true
+
+## The lower half of the pile goes and play carries on. Once a game.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	for r in range(6, BubbleEngine.ROWS):
+		for k in engine.row_len(r):
+			if engine.grid[r][k] != BubbleEngine.EMPTY:
+				_burst(engine.center(r, k), engine.grid[r][k], true)
+				engine.grid[r][k] = BubbleEngine.EMPTY
+	helped = true
+	over = false
+	misses = 0
+	flash = 0.6
+	end_dialog.visible = false
+	_sfx("powerup")
+	_update_labels()
+	board.queue_redraw()
+	_save_game()
+	return true
+
+# ---------- looks ----------
+
+func _pal() -> Array:
+	return BUBBLES[bubble_set][1] if bubble_set > 0 and HomeKit.full_access() else PALETTE
+
+## The kit's Look: Classic = glossy bubbles, Voodoo = a skull in every bubble.
+func _set_skin(name: String) -> void:
+	voodoo_on = name == "voodoo"
+	if home:
+		home._set_retro(false)   # the retro filter flattened the bubbles to blobs
+	board.queue_redraw()
+
+func _add_bubble_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Bubble colours"))
+	var names: Array = []
+	for i in BUBBLES.size():
+		names.append(BUBBLES[i][0] if sub or i == 0 else "★ " + tr(BUBBLES[i][0]))
+	body.add_child(home.choice_row(names, bubble_set if sub else 0, _on_bubble_set))
+
+func _on_bubble_set(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_bubble_set.bind(i))
+		return
+	bubble_set = i
+	SaveUtil.write(LOOK_PATH, {"bubbles": i})
+	board.queue_redraw()
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(4)
+	home.play_now(_new_game.bind(1))
+
+func review_over() -> void:
+	engine.score = 1480
+	_game_over()
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
 
 # ---------- drawing ----------
 
 ## Look textures, made once per run: a glossy bubble per colour, a soft glow
 ## and a wall strip. Each bubble then costs one texture blit instead of four
 ## circle draws (Godot 4.7 draw_circle is ~100 µs each).
-static func _bubble_tex(col: Color) -> Texture2D:
-	var key := "b" + col.to_html()
+static func _bubble_tex(col: Color, skull: bool = false) -> Texture2D:
+	var key := ("s" if skull else "b") + col.to_html()
 	if _tex_cache.has(key):
 		return _tex_cache[key]
 	var n := 96
@@ -433,6 +606,13 @@ static func _bubble_tex(col: Color) -> Texture2D:
 			var under := 1.0 - clampf(absf(d - 0.66) / 0.08, 0.0, 1.0)
 			if p.y > c + n * 0.18:
 				body = body.lerp(col.lightened(0.5), under * 0.35)  # bounce light
+			if skull:   # sockets, nose and teeth, dark in the bubble's own colour
+				var q := (p - Vector2(c, c)) / n
+				var ink := col.darkened(0.82)
+				var eye := Vector2((absf(q.x) - 0.16) / 0.115, (q.y + 0.05) / 0.13).length()
+				var nose := Vector2(q.x / 0.045, (q.y - 0.13) / 0.06).length()
+				var teeth := 1.0 if q.y > 0.24 and q.y < 0.37 and absf(q.x) < 0.17 and fposmod(q.x + 0.0125, 0.085) < 0.025 else 0.0
+				body = body.lerp(ink, maxf(maxf(1.0 - smoothstep(0.85, 1.05, eye), 1.0 - smoothstep(0.8, 1.1, nose)), teeth))
 			body.a = 1.0 - smoothstep(0.96, 1.0, d)
 			img.set_pixel(x, y, body)
 	var tex := ImageTexture.create_from_image(img)
@@ -549,7 +729,7 @@ func _draw_board() -> void:
 	# Effects.
 	for b in bits:
 		var at: Vector2 = o + b[0] * R
-		var col: Color = PALETTE[int(b[2]) % PALETTE.size()]
+		var col: Color = _pal()[int(b[2]) % PALETTE.size()]
 		match int(b[4]):
 			0:  # popping: swells and fades
 				var k := clampf(b[3] / 0.5, 0.0, 1.0)
@@ -594,29 +774,29 @@ func _draw_board() -> void:
 		for i in pts.size():
 			if (i + int(phase)) % 2 == 0:
 				var fade := 1.0 - float(i) / maxf(1.0, pts.size()) * 0.7
-				_glow(o + pts[i] * R, R * 0.32 * fade, Color(PALETTE[cur].lightened(0.3), 0.9 * fade))
+				_glow(o + pts[i] * R, R * 0.32 * fade, Color(_pal()[cur].lightened(0.3), 0.9 * fade))
 		if not pts.is_empty():  # ghost of where it will land
-			board.draw_texture_rect(_ring_tex(), Rect2(o + pts[-1] * R - Vector2(R, R), Vector2(R, R) * 2.0), false, Color(PALETTE[cur], 0.35 + 0.2 * sin(t * 6.0)))
+			board.draw_texture_rect(_ring_tex(), Rect2(o + pts[-1] * R - Vector2(R, R), Vector2(R, R) * 2.0), false, Color(_pal()[cur], 0.35 + 0.2 * sin(t * 6.0)))
 	# Launcher: glowing ring with a pointer along the aim.
 	var sp := o + shooter * R
-	_glow(sp, R * 2.6, Color(PALETTE[cur], 0.22 + 0.05 * sin(t * 3.0)))
+	_glow(sp, R * 2.6, Color(_pal()[cur], 0.22 + 0.05 * sin(t * 3.0)))
 	HomeKit.glow_circle(board, sp, R * 1.45, Color(HomeKit.PURPLE, 0.85), 2.0)
 	if not flying:
-		HomeKit.glow_line(board, sp + aim * R * 1.55, sp + aim * R * 2.25, Color(PALETTE[cur], 0.9), 2.5)
+		HomeKit.glow_line(board, sp + aim * R * 1.55, sp + aim * R * 2.25, Color(_pal()[cur], 0.9), 2.5)
 	# Trail behind the flying shot.
 	for i in trail.size():
 		var k := 1.0 - float(i) / trail.size()
-		_glow(o + trail[i] * R, R * (0.9 * k + 0.2), Color(PALETTE[cur], 0.35 * k))
+		_glow(o + trail[i] * R, R * (0.9 * k + 0.2), Color(_pal()[cur], 0.35 * k))
 	if flying:
-		_glow(o + fly_pos * R, R * 1.8, Color(PALETTE[cur], 0.35))
+		_glow(o + fly_pos * R, R * 1.8, Color(_pal()[cur], 0.35))
 	_bubble(o + (fly_pos if flying else shooter + Vector2(0, sin(t * 2.4) * 0.05)) * R, R, cur)
 	_bubble(o + _next_spot() * R, R * 0.75, nxt)
 	var font := board.get_theme_default_font()
 	board.draw_string(font, o + (_next_spot() + Vector2(-1.6, -1.15)) * R, tr("Next"), HORIZONTAL_ALIGNMENT_CENTER, R * 3.2, int(R * 0.6), HomeKit.DIM)
 
 func _bubble(at: Vector2, r: float, color: int, alpha: float = 1.0) -> void:
-	var col: Color = PALETTE[color % PALETTE.size()]
-	board.draw_texture_rect(_bubble_tex(col), Rect2(at - Vector2(r, r) * 0.96, Vector2(r, r) * 1.92), false, Color(1, 1, 1, alpha))
+	var col: Color = _pal()[color % PALETTE.size()]
+	board.draw_texture_rect(_bubble_tex(col, voodoo_on), Rect2(at - Vector2(r, r) * 0.96, Vector2(r, r) * 1.92), false, Color(1, 1, 1, alpha))
 
 func _draw_home_logo(c: Control) -> void:
 	var r := minf(c.size.y / 5.6, 28.0)
@@ -643,7 +823,7 @@ func _save_game() -> void:
 	if not started or over:
 		return
 	SaveUtil.write(SAVE_PATH, {"level": level, "grid": engine.grid, "shifted": engine.shifted,
-		"score": engine.score, "cur": cur, "nxt": nxt, "misses": misses, "best": best_shot})
+		"score": engine.score, "cur": cur, "nxt": nxt, "misses": misses, "best": best_shot, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -666,6 +846,7 @@ func _load_saved_game() -> void:
 	nxt = int(d.get("nxt", 0))
 	misses = int(d.get("misses", 0))
 	best_shot = int(d.get("best", 0))
+	helped = bool(d.get("helped", false))
 	_update_labels()
 	board.queue_redraw()
 
@@ -677,18 +858,3 @@ func _sfx(sound: String) -> void:
 	if s:
 		s.play(sound)
 
-# ---------- helps (STANDARDS §17) ----------
-
-## 🧹 help: the lowest row of bubbles goes.
-func _help_clear() -> bool:
-	if not started or over or flying:
-		return false
-	for r in range(engine.grid.size() - 1, -1, -1):
-		var row: Array = engine.grid[r]
-		if row.any(func(v): return v != BubbleEngine.EMPTY):
-			for c in row.size():
-				row[c] = BubbleEngine.EMPTY
-			_sfx("powerup")
-			board.queue_redraw()
-			return true
-	return false
