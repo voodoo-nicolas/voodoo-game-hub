@@ -107,6 +107,7 @@ func _build_ui() -> void:
 	score_label = Label.new()
 	score_label.add_theme_font_size_override("font_size", 28)
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # Spanish at text size 1.4 pushed the page off the phone
 	root.add_child(score_label)
 	# The race to 10,000: one thin bar per player.
 	var race := VBoxContainer.new()
@@ -584,7 +585,7 @@ func _go_home() -> void:
 
 func _draw_home_logo(c: Control) -> void:
 	var s := minf(c.size.y * 0.42, 70.0)
-	var ctr := Vector2(c.size.x / 2.0, c.size.y / 2.0)
+	var ctr := Vector2(c.size.x / 2.0, c.size.y / 2.0 - (s * 0.35 if size.x < size.y else 0.0))  # clear of the Skull Mode badge
 	var faces := [5, 1, 3]
 	for i in 3:
 		var r := Rect2(ctr + Vector2((i - 1) * s * 1.25 - s / 2.0, -s / 2.0 + (i % 2) * s * 0.25 - s * 0.1), Vector2(s, s))
@@ -682,7 +683,8 @@ func _add_dice_options(box: VBoxContainer) -> void:
 # ---------- review steps (tools/box_steps.json; never called by the game) ----------
 
 func review_options() -> void:
-	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
 	home._show_options()
 
 func review_play() -> void:
