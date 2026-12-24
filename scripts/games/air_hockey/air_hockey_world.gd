@@ -102,6 +102,7 @@ func _ready() -> void:
 var _warm: Array = []                # groups of hidden nodes still to show
 var _warm_probe: MeshInstance3D      # a speck with the puck trail's material (the trail starts empty)
 
+var my_color := RED              # your mallet: a subscriber can pick another colour
 var built := false                   # until then the view is empty; set_view / set_skin only keep the choice
 var _todo: Array = [_build_env, _build_room, _build_table, _build_pieces, _build_fx]
 var _groups := {}                    # shader key -> its nodes, while they wait
@@ -211,7 +212,7 @@ func set_skin(on: bool) -> void:
 	lamp.light_energy = 3.2 if on else 2.3
 	for p in 2:
 		var m: StandardMaterial3D = mallet_mats[p]
-		var c: Color = RED if p == 0 else BLUE
+		var c: Color = my_color if p == 0 else BLUE
 		m.albedo_color = c
 		m.emission = c   # emission stays enabled (off = 0): switching it would compile another shader
 		m.emission_energy_multiplier = 0.35 if on else 0.0
