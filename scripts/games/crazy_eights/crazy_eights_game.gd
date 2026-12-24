@@ -509,6 +509,17 @@ func _build_home() -> void:
 	})
 	add_child(home)
 	CardBacks.refresh(HomeKit.full_access())
+	var big := home.find_child("TitleText", true, false) as Control
+	if big:
+		big.item_rect_changed.connect(_keep_title_in.bind(big), CONNECT_DEFERRED)
+		_keep_title_in.call_deferred(big)
+
+## A sideways window: the Sticker menu tilts the title, and the long one went off the top at its right end.
+func _keep_title_in(big: Control) -> void:
+	var wide := size.x > size.y
+	big.scale = Vector2.ONE * (0.94 if wide else 1.0)
+	if wide and big.position.y < 42.0:
+		big.position.y = 42.0
 
 func _on_pause_home() -> void:
 	home.pause()
