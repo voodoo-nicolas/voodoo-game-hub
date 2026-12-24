@@ -12,7 +12,7 @@ const HOW := [
 	"Instead of raising, call Liar! on the last bid. All dice are shown: if the bid was wrong, the bidder loses a die; if it was right, the caller does.",
 	"Lose all your dice and you're out.",
 	"Pass the phone (2-4 players): only the player whose turn it is sees their own dice; a cover screen hides the table between turns.",
-	"⏸ pauses the game. A game isn't saved for later: leaving it ends it.",
+	"⏸ pauses and keeps the game; Resume on the Home screen carries on.",
 ]
 const TIPS := [
 	"On average, one in six of the other players' dice shows any given face. Add that to what you hold.",
