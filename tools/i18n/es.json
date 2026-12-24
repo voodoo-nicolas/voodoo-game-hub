@@ -18713,5 +18713,10 @@
  "Pad": "Botón",
  "Traffic light": "Semáforo",
  "Average of the last %d: %d ms": "Media de los últimos %d: %d ms",
- "The bars show your last five times and their average. The green one is the fastest.": "Las barras muestran tus últimos cinco tiempos y su media. La verde es la más rápida."
+ "The bars show your last five times and their average. The green one is the fastest.": "Las barras muestran tus últimos cinco tiempos y su media. La verde es la más rápida.",
+ "Bubble colours": "Colores de las burbujas",
+ "Planets": "Planetas",
+ "When the pile reaches the line, its lower half falls away and you play on with your score. Once a game. Your best score stays as it was before the Continue.": "Cuando las burbujas llegan a la línea, la mitad de abajo se cae y sigues jugando con tus puntos. Una vez por partida. Tu mejor puntuación queda como estaba antes de continuar.",
+ "❤ Continue drops the lower half of the pile when it reaches the line, once a game. Your best score stays as it was before.": "❤ Continuar hace caer la mitad de abajo cuando las burbujas llegan a la línea, una vez por partida. Tu mejor puntuación queda como estaba antes.",
+ "+points": null
 }
