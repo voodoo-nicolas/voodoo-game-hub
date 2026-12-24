@@ -5231,6 +5231,17 @@
    "date": "2026-11-13"
   },
   {
+   "file": "games/alien_attack/landing_bg.jpg",
+   "what": "Alien Attack Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Alien Attack.png",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
    "file": "games/brick_breaker/landing_bg.jpg",
    "what": "Brick Breaker Landing picture (owner picture, whole)",
    "source": "owner preview picture D:/Dev/Minigame Art/Brick Breaker.jpg",

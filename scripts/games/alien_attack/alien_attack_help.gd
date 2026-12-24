@@ -9,9 +9,10 @@ const HOW := [
 	"Slide your finger left and right to move the cannon. It fires by itself.",
 	"The aliens march side to side and step down each time they reach an edge.",
 	"Dodge their falling bombs — a hit costs one of your three lives.",
+	"Hide behind the shields: bombs chip them away, your own shots pass through.",
 	"Clear the whole wave and a faster one arrives.",
 	"Game over when you run out of lives or the aliens reach the bottom.",
-	"⏸ pauses the game. A round can't be saved for later: leaving it ends it.",
+	"⏸ pauses the game. Leave it and Resume on the Home screen carries on the same game.",
 ]
 const TIPS := [
 	"Aliens in the top rows are worth more points.",

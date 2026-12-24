@@ -40,13 +40,85 @@ var hit_flash: float = 0.0
 var over: bool = false
 ## Shield blocks: [{rect: Rect2, hp: int}]; rebuilt every wave.
 var shield_blocks: Array = []
+var killed: Array = []      # aliens shot in the last step, for the looks: [centre, row]
 
 func reset() -> void:
 	lives = 3
 	score = 0
 	wave = 1
 	over = false
+	hit_flash = 0.0
 	_new_wave()
+
+## Continue after game over (the help): three lives, the same wave with the aliens left in it, back at the top.
+## The shields stay as they are.
+func revive() -> void:
+	lives = 3
+	over = false
+	shots.clear()
+	bombs.clear()
+	dir = 1.0
+	march_offset = Vector2(0, min(wave - 1, 4) * 12.0)
+	hit_flash = 2.0
+
+## The game as plain numbers, for Resume. An alien is saved by its place in the grid.
+func to_dict() -> Dictionary:
+	var alive: Array = []
+	for i in aliens.size():
+		if aliens[i].alive:
+			alive.append(i)
+	return {"x": ship_x, "lives": lives, "score": score, "wave": wave, "alive": alive, "dir": dir,
+		"march": [march_offset.x, march_offset.y], "fire": fire_cool, "bomb": bomb_cool, "flash": hit_flash,
+		"shots": shots.map(func(p): return [p.x, p.y]), "bombs": bombs.map(func(p): return [p.x, p.y]),
+		"shields": shield_blocks.map(func(b): return [b.rect.position.x, b.rect.position.y, b.hp])}
+
+## False (and a new game) when the save makes no sense.
+func from_dict(d: Dictionary) -> bool:
+	reset()
+	if not (_points(d.get("shots"), 2) and _points(d.get("bombs"), 2) and _points(d.get("shields"), 3) and _points([d.get("march")], 2)) or not d.get("alive") is Array:
+		return false
+	var alive := {}
+	for i in d.alive:
+		if not (i is float or i is int) or int(i) < 0 or int(i) >= aliens.size():
+			return false
+		alive[int(i)] = true
+	if alive.is_empty() or int(d.get("lives", 0)) < 1 or int(d.get("wave", 0)) < 1:
+		return false
+	lives = int(d.lives)
+	wave = int(d.wave)
+	score = maxi(0, int(d.get("score", 0)))
+	for i in aliens.size():
+		aliens[i].alive = alive.has(i)
+	dir = 1.0 if float(d.get("dir", 1.0)) > 0.0 else -1.0
+	march_offset = Vector2(d.march[0], d.march[1])
+	set_ship(float(d.get("x", 300.0)))
+	fire_cool = clampf(float(d.get("fire", 0.0)), 0.0, FIRE_EVERY)
+	bomb_cool = clampf(float(d.get("bomb", 1.5)), 0.0, 3.0)
+	hit_flash = clampf(float(d.get("flash", 0.0)), 0.0, 2.0)
+	for p in d.shots:
+		shots.append(Vector2(p[0], p[1]))
+	for p in d.bombs:
+		bombs.append(Vector2(p[0], p[1]))
+	var hp := {}
+	for b in d.shields:
+		hp[Vector2i(roundi(b[0]), roundi(b[1]))] = clampi(int(b[2]), 1, SHIELD_HP)
+	var kept: Array = []
+	for b in shield_blocks:
+		var k := Vector2i(b.rect.position.round())
+		if hp.has(k):
+			b.hp = hp[k]
+			kept.append(b)
+	shield_blocks = kept
+	return true
+
+## A list of n-number lists.
+static func _points(a: Variant, n: int) -> bool:
+	if not a is Array:
+		return false
+	for p in a:
+		if not (p is Array and p.size() == n and p.all(func(v): return v is float or v is int)):
+			return false
+	return true
 
 func _new_wave() -> void:
 	aliens.clear()
@@ -111,6 +183,7 @@ func step(delta: float) -> String:
 	if over:
 		return ""
 	var event := ""
+	killed.clear()
 	hit_flash = max(0.0, hit_flash - delta)
 	# march sideways, drop a row at the edges
 	march_offset.x += dir * march_speed() * delta
@@ -151,6 +224,7 @@ func step(delta: float) -> String:
 			if a.alive and alien_rect(a).grow(2).has_point(shots[i]):
 				a.alive = false
 				score += (ROWS - a.row) * 10
+				killed.append([alien_rect(a).get_center(), a.row])
 				hit = true
 				break
 		if hit or shots[i].y < 0:
