@@ -110,11 +110,10 @@ func _test_combine() -> void:
 func _test_gating() -> void:
 	var e = _fresh()
 	# paywall off (today's shipping state): everything open
-	check(e.tier_open(5) and e.has_full(), "paywall off: all tiers open")
+	check(e.can_collect() and e.has_full(), "paywall off: everything open")
 	# paywall on, not owned
 	e.paywall_on = true
-	check(e.tier_open(1) and not e.tier_open(2) and not e.tier_open(5) and not e.has_full(), "paywall on: only tier 1 open")
-	e._add_found("computer")  # tier 4 item as an ingredient is impossible normally; use free items instead
+	check(e.can_collect() and not e.has_full(), "paywall on: a new player can collect")
 	e = _fresh()
 	e.paywall_on = true
 	for id in ["chip", "wire", "electricity"]:
@@ -122,6 +121,10 @@ func _test_gating() -> void:
 	# give the player what they need to reach a tier-4 result: gear = metal + wheel (tier 4)
 	for id in ["metal", "wheel"]:
 		e._add_found(id)
+	for id in e.item_order:   # fill up to the demo's end
+		if e.found_count() < G.FREE_ITEMS and id != "gear":
+			e._add_found(id)
+	check(e.found_count() == 50 and not e.can_collect(), "the demo ends at 50 items")
 	var r: Dictionary = e.try_combine("metal", "wheel")
 	check(r.locked.has("gear") and not e.is_found("gear") and e.seen_locked.has("gear"), "paid-tier result stays a silhouette")
 	check(e.list_items("", "recent", 0, "en").has("gear"), "silhouette listed on the shelf")
@@ -138,10 +141,19 @@ func _test_gating() -> void:
 	var e3 = _fresh()
 	e3.paywall_on = true
 	e3.from_save(e2.to_save())
-	check(e3.tier_open(5) and e3.has_full(), "purchase state saved")
+	check(e3.can_collect() and e3.has_full(), "purchase state saved")
+	# a save from before the demo rule holds more than 50: all of it stays, nothing new is collected
+	var e5 = _fresh()
+	for id in e5.item_order.slice(0, 200):
+		e5._add_found(id)
+	var kept: int = e5.found_count()
+	var e6 = _fresh()
+	e6.paywall_on = true
+	e6.from_save(e5.to_save())
+	check(e6.found_count() == kept and kept >= 200 and not e6.can_collect(), "a bigger old save keeps its %d items" % kept)
 	# gate functions
 	check(G.unlimited_hints(true) and not G.unlimited_hints(false), "only the Full Game gives unlimited hints")
-	check(G.tier_unlocked(4, false, false) and not G.tier_unlocked(4, false, true) and G.tier_unlocked(4, true, true) and G.tier_unlocked(1, false, true), "gate truth table")
+	check(G.can_collect(900, false, false) and not G.can_collect(50, false, true) and G.can_collect(50, true, true) and G.can_collect(49, false, true), "gate truth table")
 	check(not G.LIVE, "monetization is NOT live in this build")
 	check(not G.store_owns(null) and not G.store_buy(null), "no store: not owned, can't buy")
 
@@ -279,17 +291,13 @@ func _test_playthrough() -> void:
 	# with the paywall on and nothing bought: exactly the free tiers, and still no stall
 	var f = _fresh()
 	f.paywall_on = true
-	var free_total := 0
-	for id in f.item_order:
-		if G.tier_is_free(f.tier_of(id)):
-			free_total += 1
 	steps = 0
 	while not f.hint_candidates().is_empty() and steps < 2000:
 		var q: PackedStringArray = f.hint_candidates()[0].split("+")
 		f.try_combine(q[0], q[1])
 		steps += 1
-	# Tier 1 is the demo (owner 2026-12-24). Diamond is the one Nature item it cannot make: it needs Coal (tier 2).
-	check(f.found_count() == free_total - 1 and not f.is_found("diamond"), "free player finds all of tier 1 but Diamond (%d of %d)" % [f.found_count(), free_total])
+	# The first 50 items found are the demo (owner 2026-12-24).
+	check(f.found_count() == G.FREE_ITEMS, "free player stops at %d items" % f.found_count())
 	# ...then tries every recipe they can: paid-tier results show up as silhouettes
 	for k in f.recipes.keys():
 		var pp: PackedStringArray = k.split("+")

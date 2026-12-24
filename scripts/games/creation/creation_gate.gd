@@ -21,24 +21,23 @@ extends RefCounted
 ##   store.buy_product("creation_full")                    (to add on branch `store`)
 ## See docs/claude/creation.md.
 ##
-## Owner 2026-12-24: in the hub, tier 1 is the demo and tiers 2-5 come with the hub subscription
-## (HomeKit.demo("creation"); creation_game.gd opens the hub's card). Diamond is the one tier 1 item
-## that needs a tier 2 item (Coal), so the demo ends at 114 of 115.
+## Owner 2026-12-24 (second answer that day, "id say the first 50"; before: tier 1, 114 items): in the
+## hub, the demo is the first FREE_ITEMS items found, from any tier. The count is the one on screen, so
+## the starters are in it. The rest comes with the hub subscription (HomeKit.demo("creation");
+## creation_game.gd opens the hub's card). A save that already holds more keeps all of it.
 
 const PRODUCT_ID := "creation_full"
 # const FREE_TIERS := [1, 2, 3]
-const FREE_TIERS := [1]   # owner 2026-12-24: tier 1 is the demo, the rest is the full game
+# const FREE_TIERS := [1]   # owner 2026-12-24: tier 1 is the demo, the rest is the full game
+const FREE_ITEMS := 50   # owner 2026-12-24: the first 50 items found are the demo
 const LIVE := false
 
 static func live() -> bool:
 	return LIVE or OS.get_environment("VOODOO_CREATION_PAYWALL") == "1"
 
-static func tier_is_free(tier: int) -> bool:
-	return tier in FREE_TIERS
-
-## May the player collect items of this tier?
-static func tier_unlocked(tier: int, full: bool, paywall_on: bool) -> bool:
-	return not paywall_on or full or tier_is_free(tier)
+## May a player with `found` items collect one more?
+static func can_collect(found: int, full: bool, paywall_on: bool) -> bool:
+	return not paywall_on or full or found < FREE_ITEMS
 
 ## Hints are 3 a day for everyone (SPEC section 4) until the Full Game is owned,
 ## whether or not the paywall is on: unlimited hints are part of what it sells.
