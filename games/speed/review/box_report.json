@@ -34,8 +34,9 @@
   },
   {
    "id": "start",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
+    "@PanelContainer@39 (PanelContainer)",
     "@PanelContainer@205 (PanelContainer)"
    ],
    "run": "phone 405x720"
@@ -72,8 +73,9 @@
   },
   {
    "id": "start",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
+    "@PanelContainer@39 (PanelContainer)",
     "@PanelContainer@205 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
@@ -110,8 +112,9 @@
   },
   {
    "id": "start",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
+    "@PanelContainer@39 (PanelContainer)",
     "@PanelContainer@205 (PanelContainer)"
    ],
    "run": "PC 1540x720"
