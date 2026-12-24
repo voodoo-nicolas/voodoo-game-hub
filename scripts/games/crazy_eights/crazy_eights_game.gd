@@ -7,6 +7,7 @@ extends Control
 ## Landing menu style: S11 Sticker Board (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/crazy_eights/menu_styles.gd")
 const C8Engine = preload("res://scripts/games/crazy_eights/crazy_eights_engine.gd")
+const CardBacks = preload("res://scripts/games/crazy_eights/card_backs.gd")
 const HomeKit = preload("res://scripts/games/crazy_eights/home_kit.gd")
 const SoundLib = preload("res://scripts/games/crazy_eights/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -23,6 +24,8 @@ const COLOR_FELT := Color(0.03, 0.04, 0.1)
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SAVE_PATH := "user://crazy_eights_save.json"
 
+## A help was used in this game: its win is not counted on the board or in the records (§17.2c).
+var helped := false
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
@@ -100,7 +103,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
-	hub_btn.custom_minimum_size = Vector2(76, 64)
+	hub_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(hub_btn, HomeKit.GOLD)  # §19f: a bare icon
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
@@ -113,6 +117,8 @@ func _build_ui() -> void:
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
+	new_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(new_btn, HomeKit.GOLD)  # §19f
 	new_btn.pressed.connect(_start_new_game)
 	bar.add_child(new_btn)
 
@@ -127,6 +133,8 @@ func _build_ui() -> void:
 	root.add_child(status_label_m)
 
 	board = Control.new()
+	board.custom_minimum_size.y = 800  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
@@ -150,11 +158,24 @@ func _build_ui() -> void:
 		{"text": "♦", "action": _choose_suit.bind(2)},
 		{"text": "♣", "action": _choose_suit.bind(3)},
 	])
+	# the four suits: big bare signs in a 2 x 2 grid, not four boxes (§19f)
+	var suits := GridContainer.new()
+	suits.columns = 2
+	var suit_btns := suit_dialog.find_children("*", "Button", true, false)
+	suit_btns[0].get_parent().add_child(suits)
+	for i in suit_btns.size():
+		var sbn: Button = suit_btns[i]
+		sbn.reparent(suits, false)
+		HomeKit.bare_button(sbn, HomeKit.GOLD)
+		sbn.custom_minimum_size = Vector2(200, 150)
+		sbn.add_theme_font_size_override("font_size", 110)
+		sbn.add_theme_color_override("font_color", Cards.COLOR_RED if i in [1, 2] else Color.WHITE)
 	add_child(suit_dialog)
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Play Again"), "action": _start_new_game},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	_bare_dialog(end_dialog)
 	add_child(end_dialog)
 	_build_cover()
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -166,6 +187,7 @@ func _build_ui() -> void:
 
 func _start_new_game() -> void:
 	started = true
+	helped = false
 	result_recorded = false
 	cpu_timer.stop()
 	engine.new_game(engine.PLAYERS if hotseat else 3)
@@ -441,6 +463,9 @@ func _record_result(outcome: String) -> String:
 	SaveUtil.delete(SAVE_PATH)
 	if not info:
 		return ""
+	if helped and outcome == "win":
+		result_recorded = true
+		return "\n" + tr("Won with a hint: not counted in the records.")
 	if not result_recorded:
 		result_recorded = true
 		info.result(outcome)
@@ -475,11 +500,15 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Plays your best card for you (or draws when nothing fits).", "action": _help_play}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
+		"helps": [{"text": "💡 Hint", "how": "Plays your best card for you (or draws when nothing fits). A game won with a hint is not counted in Wins.", "action": _help_play}],
 		"board": "Wins",
 		"board_note": "Games won.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -522,7 +551,7 @@ func _save_game() -> void:
 	if not hotseat and engine.turn != 0:
 		return
 	SaveUtil.write(SAVE_PATH, {"hands": engine.hands, "deck": engine.deck, "discard": engine.discard,
-		"suit": engine.suit_now, "passes": engine.passes, "players": engine.PLAYERS if hotseat else 0, "turn": engine.turn})
+		"suit": engine.suit_now, "passes": engine.passes, "players": engine.PLAYERS if hotseat else 0, "turn": engine.turn, "helped": helped})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -539,6 +568,7 @@ func _load_saved_game() -> void:
 	hotseat = n > 0
 	engine.PLAYERS = n if hotseat else 3
 	_start_new_game()
+	helped = bool(d.get("helped", false))
 	engine.hands = []
 	for hnd in d.hands:
 		engine.hands.append(_ints(hnd))
@@ -566,8 +596,9 @@ func _sfx(sound: String) -> void:
 ## 💡 help: plays the card the computer would play from your hand (an 8
 ## names your strongest suit), or draws when nothing fits.
 func _help_play() -> bool:
-	if not _my_turn() or suit_dialog.visible:
-		return false
+	if hotseat or not _my_turn() or suit_dialog.visible:
+		return false   # (people against people: no helps)
+	helped = true
 	var choice: Array = engine.cpu_choice(_me())
 	if choice.is_empty():
 		_human_draw()
@@ -578,3 +609,25 @@ func _help_play() -> bool:
 	else:
 		_human_play(choice[0])
 	return true
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _redraw_cards)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_suit() -> void:
+	engine.turn = 0
+	pending_eight = 7
+	suit_dialog.visible = true
+
+func review_win() -> void:
+	suit_dialog.visible = false
+	pending_eight = -1
+	engine.hands[0] = []
+	engine.winner = 0
+	_check_end()
