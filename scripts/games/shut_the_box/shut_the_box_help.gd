@@ -13,7 +13,7 @@ const HOW := [
 	"Flip every tile and you've shut the box: an instant win!",
 	"vs Computer: you play your round, then the computer plays its own. The lower score wins. Solo: chase your lowest score.",
 	"Two players: Player 1 plays a whole round, then Player 2. Lower score wins.",
-	"⏸ pauses. A round is short, so it isn't saved for later.",
+	"⏸ pauses and keeps the round; Resume on the Home screen carries on.",
 ]
 const TIPS := [
 	"Knock down the high tiles first — 7, 8 and 9 are the hardest to get rid of later.",

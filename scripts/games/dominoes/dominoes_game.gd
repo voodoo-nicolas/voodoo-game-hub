@@ -41,6 +41,7 @@ var home  # HomeKit
 var engine
 var rng := RandomNumberGenerator.new()
 var started := false
+var helped := false   # a help was used in this game: a win does not count (STANDARDS §17.2c)
 var result_recorded := false
 var selected: int = -1  # hand index waiting for an end to be picked
 var placed: Array = []  # per chain tile: {"rect": Rect2, "inner_first": bool, "vertical": bool}
@@ -133,6 +134,11 @@ func _build_ui() -> void:
 	status_label.add_theme_font_size_override("font_size", 26)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var pad := StyleBoxEmpty.new()  # the score line ran edge to edge with three computers
+	pad.content_margin_left = 16
+	pad.content_margin_right = 16
+	status_label.add_theme_stylebox_override("normal", pad)
+	opp_label.add_theme_stylebox_override("normal", pad)
 	root.add_child(status_label)
 
 	hand_view = Control.new()
@@ -153,6 +159,8 @@ func _build_ui() -> void:
 	action_btn.custom_minimum_size = Vector2(300, 68)
 	action_btn.pressed.connect(_on_action)
 	ab.add_child(action_btn)
+	# Dec-2026 audit (§8.6): a wide (PC) window gets the board on the left and the rest on the right.
+	DiceKit.side_by_side(self, root, table, [opp_label, status_label, hand_view, am], 0.6)  # wide window
 
 	cpu_timer = Timer.new()
 	cpu_timer.one_shot = true
@@ -163,6 +171,7 @@ func _build_ui() -> void:
 		{"text": tr("Next round"), "action": _on_round_button},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	DiceKit.plain_dialog(round_dialog, HomeKit, [action_btn])
 	add_child(round_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -191,7 +200,9 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Plays your best tile for you (or draws when none fits).", "action": _help_play}],
+		"daily_helps": true,  # money model (tier perks 2026-12-24): 1 help / 12 h, subscriber 5 a day
+		"options": _add_dice_options,
+		"helps": [{"text": "💡 Hint", "how": "Plays your best tile for you (or draws when none fits). A win with a help doesn't count on the board.", "action": _help_play}],
 		"board": "Wins",
 		"board_note": "Games (to 100 points) won.",
 	})
@@ -215,6 +226,7 @@ func _restart() -> void:
 
 func _begin() -> void:
 	started = true
+	helped = false
 	result_recorded = false
 	selected = -1
 	round_dialog.visible = false
@@ -284,15 +296,20 @@ func _end_round() -> void:
 		msg = (tr("You win the game!") if gw == ME else tr("🤖 %d wins the game.") % gw) + "\n" + _scores_text()
 		if info and not result_recorded:
 			result_recorded = true
-			info.result("win" if gw == ME else "loss")
-			msg += "\n" + info.summary(["Wins", "Losses", "Best streak"])
+			if helped and gw == ME:  # no Wins, no streak: the board only counts wins without a help
+				info.celebrate(tr("You win!"))
+				msg += "\n" + tr("You used a help: this win doesn't count on the board.")
+			else:
+				info.result("win" if gw == ME else "loss")
+				msg += "\n" + info.summary(["Wins", "Losses", "Best streak"])
 		round_btn_text(tr("Play Again"))
 		round_next = _restart
 	else:
-		if info and w == ME:
+		if info and w == ME and not helped:
 			info.add("Rounds won")
 		round_btn_text(tr("Next round"))
 		round_next = _next_round
+		_save_game()
 	round_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
 	t.tween_interval(1.0)
@@ -318,17 +335,21 @@ func _next_round() -> void:
 	_render()
 	_maybe_cpu()
 
+## "🤖 3: 5 tiles" stays on one line when the row of players wraps (no-break spaces).
+func _whole(t: String) -> String:
+	return t.replace(" ", char(0xA0))
+
 func _scores_text() -> String:
-	var parts: Array = [tr("You: %d") % engine.scores[0]]
+	var parts: Array = [_whole(tr("You: %d") % engine.scores[0])]
 	for p in range(1, engine.players):
-		parts.append("🤖 %d: %d" % [p, engine.scores[p]])
-	return "   ·   ".join(parts) + "   (" + tr("to %d") % DomEngine.TARGET + ")"
+		parts.append(_whole("🤖 %d: %d" % [p, engine.scores[p]]))
+	return "   ·   ".join(parts) + "   " + _whole("(" + tr("to %d") % DomEngine.TARGET + ")")
 
 func _render() -> void:
 	var parts: Array = []
 	for p in range(1, engine.players):
-		parts.append(tr("🤖 %d: %d tiles") % [p, engine.hands[p].size()])
-	opp_label.text = "   ·   ".join(parts) + "   ·   " + tr("Boneyard: %d") % engine.boneyard.size()
+		parts.append(_whole(tr("🤖 %d: %d tiles") % [p, engine.hands[p].size()]))
+	opp_label.text = "   ·   ".join(parts) + "   ·   " + _whole(tr("Boneyard: %d") % engine.boneyard.size())
 	var mine: bool = engine.turn == ME and not engine.round_over
 	var can: bool = not engine.playable(ME).is_empty()
 	if engine.round_over:
@@ -390,7 +411,7 @@ func _draw_table() -> void:
 			rmin = mini(rmin, t.r)
 			rmax = maxi(rmax, t.r)
 	var rows := maxi(rmax - rmin + 1, 3)
-	var u: float = minf((table.size.x - 24.0) / COLS, (table.size.y - 20.0) / (rows * 1.35))
+	var u: float = minf((table.size.x - 72.0) / COLS, (table.size.y - 20.0) / (rows * 1.35))
 	u = minf(u, 52.0)
 	var row_h := u * 1.35
 	var ox: float = (table.size.x - u * COLS) / 2.0
@@ -401,7 +422,7 @@ func _draw_table() -> void:
 	#if not _is_classic():
 	#	HomeKit.glow_rect(table, Rect2(Vector2(ox - 10, 4), Vector2(u * COLS + 20, table.size.y - 8)), Color(RIM_CPU, 0.5), 1.5)
 	# Dec-2026 audit: a rimmed felt table (dice kit) instead of the flat dark panel.
-	DiceKit.tray(table, Rect2(Vector2(ox - 14, 4), Vector2(u * COLS + 28, table.size.y - 8)), {"classic": _is_classic(),
+	DiceKit.tray(table, Rect2(Vector2(ox - 32, 4), Vector2(u * COLS + 64, table.size.y - 8)), {"classic": _is_classic(),
 		"felt": Color("1b4d3a"), "rim": Color("4f3220"), "neon": RIM_CPU})
 	placed = []
 	for k in lay.size():
@@ -456,6 +477,8 @@ func _draw_tile(c: Control, rect: Rect2, a: int, b: int, vertical: bool, rim: Co
 	var k := minf(r.size.x, r.size.y)
 	var radius := int(k * 0.18)
 	var line_col := Color(rim, 0.6)
+	var wear := DiceKit.wear(HomeKit, TILE_BODY, TILE_PIP)  # a subscriber's tile colour
+	var body: Color = wear[0]
 	if _is_classic():
 		if glow:
 			var ring := StyleBoxFlat.new()
@@ -467,16 +490,16 @@ func _draw_tile(c: Control, rect: Rect2, a: int, b: int, vertical: bool, rim: Co
 			ring.shadow_size = 6
 			c.draw_style_box(ring, r.grow(3))
 		var edge := StyleBoxFlat.new()
-		edge.bg_color = TILE_BODY.darkened(0.32)
+		edge.bg_color = body.darkened(0.32)
 		edge.set_corner_radius_all(radius)
 		edge.shadow_color = Color(0, 0, 0, 0.35)
 		edge.shadow_size = 4
 		edge.shadow_offset = Vector2(1, 3)
 		c.draw_style_box(edge, r)
 		var face := StyleBoxFlat.new()
-		face.bg_color = TILE_BODY
+		face.bg_color = body
 		face.set_corner_radius_all(radius)
-		face.border_color = TILE_BODY.lightened(0.4)
+		face.border_color = body.lightened(0.4)
 		face.border_width_top = 1
 		c.draw_style_box(face, Rect2(r.position, r.size - Vector2(0, k * 0.07)))
 		line_col = Color("8a8473")
@@ -514,9 +537,10 @@ func _pips(c: Control, r: Rect2, v: int) -> void:
 	var o := r.get_center() - Vector2(s, s) * 0.5
 	var pr := s * 0.09
 	var tex := DiceKit.disc()
+	var pip_col: Color = DiceKit.wear(HomeKit, TILE_BODY, TILE_PIP)[1] if _is_classic() else PIP
 	for sp in SPOTS[v]:
 		var p: Vector2 = o + Vector2(0.24 + sp[0] * 0.26, 0.22 + sp[1] * 0.26) * s
-		c.draw_texture_rect(tex, Rect2(p - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false, TILE_PIP if _is_classic() else PIP)
+		c.draw_texture_rect(tex, Rect2(p - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false, pip_col)
 
 #func _draw_tile(c: Control, rect: Rect2, a: int, b: int, vertical: bool, rim: Color, glow := false) -> void:
 #	var sb := StyleBoxFlat.new()
@@ -627,7 +651,9 @@ func _on_table_input(event: InputEvent) -> void:
 
 func _draw_home_logo(c: Control) -> void:
 	var u := minf(c.size.y / 3.0, 50.0)
-	var o := c.size / 2.0
+	var o := c.size / 2.0 - Vector2(0, u * 0.35)
+	if size.x < size.y:
+		o.x = u * 3.2 - c.position.x / c.scale.x  # a phone: bottom left, the Skull Mode badge sits bottom right
 	_draw_tile(c, Rect2(o + Vector2(-u * 2.6, -u * 0.5), Vector2(u * 2.0, u)), 6, 4, false, RIM)
 	_draw_tile(c, Rect2(o + Vector2(-u * 0.5, -u * 1.0), Vector2(u, u * 2.0)), 4, 4, true, HomeKit.MAGENTA, true)
 	_draw_tile(c, Rect2(o + Vector2(u * 0.6, -u * 0.5), Vector2(u * 2.0, u)), 4, 1, false, RIM)
@@ -641,11 +667,14 @@ func _go_home() -> void:
 	home.go_home()
 
 func _save_game() -> void:
-	if not started or engine.round_over or engine.game_winner() >= 0:
+	if not started or engine.game_winner() >= 0:
+		return
+	if engine.round_over:  # between two rounds: the scores (leaving here used to lose the game)
+		SaveUtil.write(SAVE_PATH, {"between": true, "players": engine.players, "scores": engine.scores, "helped": helped})
 		return
 	SaveUtil.write(SAVE_PATH, {"players": engine.players, "hands": engine.hands, "boneyard": engine.boneyard,
 		"chain": engine.chain, "left": engine.left_count, "turn": engine.turn, "scores": engine.scores,
-		"passes": engine.passes})
+		"passes": engine.passes, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -678,10 +707,13 @@ func _load_saved_game() -> void:
 	for v in d.get("scores", []):
 		engine.scores.append(int(v))
 	engine.round_over = false
+	if bool(d.get("between", false)) and engine.scores.size() == engine.players:
+		engine.new_round(rng)
 	if engine.hands.size() != engine.players or engine.scores.size() != engine.players:
 		_new_game(2)
 		return
 	started = true
+	helped = bool(d.get("helped", false))
 	result_recorded = false
 	selected = -1
 	round_dialog.visible = false
@@ -704,8 +736,47 @@ func _help_play() -> bool:
 	if not started or engine.round_over or engine.turn != ME:
 		return false
 	var choice: Array = engine.cpu_choice(ME)
+	helped = true
 	if choice.is_empty():
 		_on_action()
 		return true
 	_play_mine(choice[0], choice[1])
 	return true
+
+## ⚙ Options: the tile colours for subscribers (dice kit).
+func _add_dice_options(box: VBoxContainer) -> void:
+	DiceKit.add_options(home, HomeKit, box, TILE_BODY, TILE_PIP, "Tile colour")
+
+# ---------- review steps (tools/box_steps.json; never called by the game) ----------
+
+func review_options() -> void:
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	home._show_options()
+
+func review_play() -> void:
+	rng.seed = 7
+	home.hide_home()
+	_new_game(2)
+	for i in 8:
+		var c: Array = engine.cpu_choice(engine.turn)
+		while c.is_empty() and engine.draw():
+			c = engine.cpu_choice(engine.turn)
+		if not c.is_empty():
+			engine.play(engine.turn, c[0], c[1])
+	engine.turn = ME
+	_render()
+
+func review_multi() -> void:
+	home.hide_home()
+	_new_game(4)
+
+func review_over() -> void:
+	home.hide_home()
+	_new_game(2)
+	helped = true
+	engine.scores = [104, 61]
+	engine.round_over = true
+	engine.round_winner = ME
+	engine.round_points = 23
+	_end_round()

@@ -22,6 +22,7 @@ var locked: Array = []       # set aside as ship / captain / crew
 var role: Array = []         # per die: "", "ship", "captain", "crew"
 var hold: Array = []         # cargo dice the player keeps
 var rolls_left: int = 0
+var thrown: bool = false     # the dice were rolled this turn (an extra roll can bring rolls_left back to 3)
 var over: bool = false
 var last_turn_score: int = -1   # score of the turn that just ended
 
@@ -50,6 +51,7 @@ func _start_turn() -> void:
 		role.append("")
 		hold.append(false)
 	rolls_left = ROLLS
+	thrown = false
 
 func has(name: String) -> bool:
 	return role.has(name)
@@ -58,7 +60,7 @@ func has_crew() -> bool:
 	return has("crew")
 
 func rolled() -> bool:
-	return rolls_left < ROLLS
+	return thrown
 
 ## Cargo dice: the ones not set aside, once the crew is aboard.
 func cargo_indices() -> Array:
@@ -90,6 +92,7 @@ func roll_with(faces: Array) -> bool:
 		dice[i] = int(faces[k]) if k < faces.size() else randi_range(1, 6)
 		k += 1
 	rolls_left -= 1
+	thrown = true
 	_auto_lock()
 	return true
 
@@ -170,7 +173,7 @@ func cpu_decide() -> String:
 
 func to_dict() -> Dictionary:
 	return {"players": players, "is_cpu": is_cpu, "level": level, "scores": scores, "turn": turn, "round": round_no,
-		"dice": dice, "locked": locked, "role": role, "hold": hold, "rolls_left": rolls_left, "over": over}
+		"dice": dice, "locked": locked, "role": role, "hold": hold, "rolls_left": rolls_left, "thrown": thrown, "over": over}
 
 func from_dict(d: Dictionary) -> bool:
 	if not d.has("scores"):
@@ -199,4 +202,5 @@ func from_dict(d: Dictionary) -> bool:
 			role[i] = str(ro[i])
 			hold[i] = bool(hd[i])
 		rolls_left = clampi(int(d.get("rolls_left", ROLLS)), 0, ROLLS)
+		thrown = bool(d.get("thrown", rolls_left < ROLLS))
 	return true

@@ -200,3 +200,7 @@ No helps (head-to-head). Two players on one phone keep the score bar's colours.
 - One die for every dice game: shadow, thick lower edge, sheen, round pips (one cached disc texture, no `draw_circle`), a gold ring when held or picked, a short tumble (`t` 1..0; face flickers, die hops and turns). "Reduce effects" keeps only the face flicker.
 - A kit like `sound_lib.gd`: `hub.py sync` copies it to every game whose scripts name `dice_kit.gd` (`KITS` in hub.py). Edit the template only.
 - Each game passes its own `body` / `pip` (Classic look) and `neon` (Skull look) colours so no two dice games look alike. Options are listed in the file's header.
+- Tier perks (2026-12-24): four extra dice colours in ⚙ Options for subscribers, one pick for all dice games (`user://dice_colour.json`), looks only, Classic look only. `wear()` gives the colours to draw with, `add_options()` adds the picker (Dominoes calls it Tile colour). Hidden on apps without the hub offer.
+- Helps use the shared daily counter (`daily_helps`); none in pass-and-play (`show_helps(home, false)`, and the action refuses too), none in Bunco. A helped win or score is not recorded; a helped loss still counts.
+- `side_by_side(self, root, board, parts)` = the wide-window layout (§8.6): board left, the rest right, phone order kept. `plain_dialog(dlg, HomeKit)` = only the first button of an end card keeps its box.
+- Tests: `tools/test_dice_perks.gd -- <ids>` (throwaway APPDATA).
