@@ -18852,5 +18852,8 @@
  "With a Continue: no new record.": "Con una ayuda no hay récord nuevo.",
  "When everything has fallen, the city stands again and you play on. RELOADED: at half strength, with every fire out. Classic Mode: three cities, from the start of the wave. Once a game or mission. A Continue never raises a record.": "Cuando todo ha caído, la ciudad vuelve a levantarse y sigues jugando. RELOADED: a media fuerza y sin incendios. Modo clásico: tres ciudades, desde el principio de la oleada. Una vez por partida o misión. Continuar nunca mejora un récord.",
  "❤ Continue, once a game or mission: when everything has fallen, the city stands again and you play on. A Continue never raises a record.": "❤ Continuar, una vez por partida o misión: cuando todo ha caído, la ciudad vuelve a levantarse y sigues jugando. Continuar nunca mejora un récord.",
- "Note": null
+ "Note": null,
+ "Muncher": "Comilón",
+ "After game over, you get three lives back and play on in the same maze. Once a game. Your best score stays as it was before the Continue.": "Al terminar la partida, recuperas tres vidas y sigues en el mismo laberinto. Una vez por partida. Tu mejor puntuación queda como estaba antes de continuar.",
+ "❤ Continue gives you three lives back in the same maze after game over, once a game. Your best score stays as it was before.": "❤ Continuar te devuelve tres vidas en el mismo laberinto al terminar la partida, una vez por partida. Tu mejor puntuación queda como estaba antes."
 }

@@ -70,6 +70,12 @@ func reset(seed_: int = -1) -> void:
 	_fill_dots()
 	_place_actors()
 
+## The Continue help: three lives again, same maze, same dots.
+func revive() -> void:
+	lives = 3
+	over = false
+	_place_actors()
+
 func next_level() -> void:
 	level += 1
 	_fill_dots()
