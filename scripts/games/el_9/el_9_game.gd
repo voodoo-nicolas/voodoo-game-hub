@@ -6,6 +6,7 @@ extends Control
 
 const MenuStyles = preload("res://scripts/games/el_9/menu_styles.gd")
 const Engine9 = preload("res://scripts/games/el_9/el_9_engine.gd")
+const CardBacks = preload("res://scripts/games/el_9/card_backs.gd")
 const HomeKit = preload("res://scripts/games/el_9/home_kit.gd")
 const SoundLib = preload("res://scripts/games/el_9/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -30,6 +31,8 @@ var end_dialog: ColorRect
 var cpu_timer: Timer
 var font: Font
 var started := false
+## A help was used in this game: its win is not counted on the board or in the records (§17.2c).
+var helped := false
 var result_recorded := false
 var cpus := 2                # computer seats (1-3)
 var last_msg := ""
@@ -82,7 +85,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause := Button.new()
 	pause.text = "⏸"
-	pause.custom_minimum_size = Vector2(76, 64)
+	pause.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(pause, HomeKit.GOLD)  # §19f: a bare icon
 	pause.add_theme_font_size_override("font_size", 30)
 	pause.pressed.connect(_on_pause_home)
 	bar.add_child(pause)
@@ -94,6 +98,8 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
+	new_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(new_btn, HomeKit.CYAN)  # §19f: a bare word
 	new_btn.add_theme_font_size_override("font_size", 26)
 	new_btn.pressed.connect(_restart)
 	bar.add_child(new_btn)
@@ -108,6 +114,8 @@ func _build_ui() -> void:
 	sm.add_child(status_label)
 	root.add_child(sm)
 	board = Control.new()
+	board.custom_minimum_size.y = 640  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
@@ -133,6 +141,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
+	_bare_dialog(end_dialog)
 	add_child(end_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -164,11 +173,15 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Plays a good card for you (or passes when nothing fits).", "action": _help_play}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
+		"helps": [{"text": "💡 Hint", "how": "Plays a good card for you (or passes when nothing fits). A game won with a hint is not counted in Wins.", "action": _help_play}],
 		"board": "Wins",
 		"board_note": "Games won.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -199,6 +212,7 @@ func _name(p: int) -> String:
 func _restart() -> void:
 	started = true
 	result_recorded = false
+	helped = false
 	cpu_timer.stop()
 	engine.new_game(cpus + 1)
 	_sfx("card_shuffle")
@@ -222,6 +236,7 @@ func _update() -> void:
 	_refresh()
 	if not _my_turn():
 		cpu_timer.start()
+	_save_game()   # on your turn: leaving during a computer's turn keeps the game
 
 func _refresh() -> void:
 	pass_btn.visible = _my_turn() and engine.playable(0).is_empty()
@@ -259,8 +274,11 @@ func _game_over() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	if info and not result_recorded:
 		result_recorded = true
-		info.result("win" if won else "loss")
-		msg += "\n" + info.summary()
+		if won and helped:
+			msg += "\n" + tr("Won with a hint: not counted in the records.")
+		else:
+			info.result("win" if won else "loss")
+			msg += "\n" + info.summary()
 	end_dialog.get_meta("message_label").text = msg
 	end_dialog.visible = true
 
@@ -293,12 +311,14 @@ func _draw_board() -> void:
 		var col := gold if engine.turn == p and engine.winner == -1 else white
 		board.draw_string(font, Vector2(x - 90.0, 28), tr("%s: %d cards") % [_name(p), engine.hands[p].size()], HORIZONTAL_ALIGNMENT_CENTER, 180, 20, col)
 	# the four ladders: 12 slots per suit
-	var mw: float = (board.size.x - 16.0) / 12.0
+	# as wide as the board, but never so tall that the ladders reach your hand (wide windows)
+	var mw: float = minf((board.size.x - 16.0) / 12.0, (board.size.y - 330.0) / 4.0 / 1.35)
+	var mx: float = (board.size.x - mw * 12.0) / 2.0
 	var mh := mw * 1.35
 	var y0 := 44.0
 	for s in 4:
 		for n in range(1, 13):
-			var r := Rect2(Vector2(8.0 + (n - 1) * mw + 1.0, y0 + s * (mh + 4.0)), Vector2(mw - 2.0, mh))
+			var r := Rect2(Vector2(mx + (n - 1) * mw + 1.0, y0 + s * (mh + 4.0)), Vector2(mw - 2.0, mh))
 			if engine.hi[s] != 0 and n >= engine.lo[s] and n <= engine.hi[s]:
 				Cards.draw_card(board, r, Cards.make(s, n))
 			else:
@@ -339,7 +359,9 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or not _my_turn():
 		return
-	SaveUtil.write(SAVE_PATH, engine.to_dict())
+	var d := engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -348,6 +370,7 @@ func _load_saved_game() -> void:
 		return
 	started = true
 	result_recorded = false
+	helped = bool(d.get("helped", false))
 	engine.from_dict(d)
 	cpus = engine.seats - 1
 	end_dialog.visible = false
@@ -367,9 +390,31 @@ func _sfx(sound: String) -> void:
 func _help_play() -> bool:
 	if not _my_turn():
 		return false
+	helped = true
+	_save_game()  # before the move: quitting on the computer's turn left an older save without the mark
 	var c := engine.cpu_pick(0)
 	if c == -1:
 		_h_pass()
 	else:
 		_h_play(c)
 	return true
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, board.queue_redraw)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_play() -> void:
+	cpu_timer.stop()
+	engine.turn = 0
+	_refresh()
+
+func review_win() -> void:
+	engine.hands[0] = []
+	engine.winner = 0
+	_update()
