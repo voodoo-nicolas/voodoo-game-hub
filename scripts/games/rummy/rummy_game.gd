@@ -9,6 +9,7 @@ const MenuStyles = preload("res://scripts/games/rummy/menu_styles.gd")
 const RummyEngine = preload("res://scripts/games/rummy/rummy_engine.gd")
 const Cards = preload("res://scripts/games/rummy/rummy_cards.gd")
 const HELP = preload("res://scripts/games/rummy/rummy_help.gd")
+const CardBacks = preload("res://scripts/games/rummy/card_backs.gd")
 const HomeKit = preload("res://scripts/games/rummy/home_kit.gd")
 const SoundLib = preload("res://scripts/games/rummy/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -29,6 +30,8 @@ var engine: RummyEngine
 var bg: ColorRect
 var skin: String = "classic"
 var started: bool = false
+## A help was used in this game: its win is not counted on the board or in the records (§17.2c).
+var helped := false
 var result_recorded: bool = false
 var busy: bool = false
 var selected: Array = []
@@ -101,7 +104,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
-	pause_btn.custom_minimum_size = Vector2(76, 64)
+	pause_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(pause_btn, HomeKit.GOLD)  # §19f: a bare icon
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
@@ -113,12 +117,15 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
-	restart_btn.custom_minimum_size = Vector2(76, 64)
+	restart_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(restart_btn, HomeKit.GOLD)  # §19f: a bare icon
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_restart)
 	bar.add_child(restart_btn)
 
 	table = Control.new()
+	table.custom_minimum_size.y = 600  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table.mouse_filter = Control.MOUSE_FILTER_STOP
 	table.draw.connect(_draw_table)
@@ -175,6 +182,8 @@ func _build_ui() -> void:
 		{"text": tr("Next hand"), "action": _on_round_button},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
+	_bare_dialog(round_dialog)
+	round_dialog.visibility_changed.connect(func(): brow.modulate.a = 0.0 if round_dialog.visible else 1.0)  # §19f: not behind the result card
 	add_child(round_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -198,11 +207,15 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Picks out cards in your hand that make a meld (then tap Meld).", "action": _help_meld}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
+		"helps": [{"text": "💡 Hint", "how": "Picks out cards in your hand that make a meld (then tap Meld). A match won with a hint is not counted in Wins.", "action": _help_meld}],
 		"board": "Wins",
 		"board_note": "Matches won against the computer.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 	if info:
 		add_child(info)
 
@@ -213,6 +226,7 @@ func _new_match() -> void:
 	_restart()
 
 func _restart() -> void:
+	helped = false
 	engine.new_match()
 	_begin_hand()
 
@@ -389,7 +403,10 @@ func _end_hand() -> void:
 		msg = (tr("You win the match!") if won else tr("The computer wins the match.")) + "\n\n" + msg
 		if info and not result_recorded:
 			result_recorded = true
-			info.result("win" if won else "loss")
+			if won and helped:
+				msg += "\n\n" + tr("Won with a hint: not counted in the records.")
+			else:
+				info.result("win" if won else "loss")
 		_set_round_button(tr("Play Again"))
 		round_next = _restart
 	else:
@@ -425,8 +442,7 @@ func _render() -> void:
 	elif engine.turn == 1:
 		status_label.text = tr("The computer is playing...")
 	elif engine.phase == "draw":
-		status_label.text = (message + "
-" if message != "" else "") + tr("Your turn — draw from the stock or the discard pile.")
+		status_label.text = (message + "\n" if message != "" else "") + tr("Your turn — draw from the stock or the discard pile.")
 	else:
 		status_label.text = message if message != "" else tr("Select cards to meld or lay off, then discard one card to finish.")
 	table.queue_redraw()
@@ -495,8 +511,8 @@ func _draw_table() -> void:
 		Cards.draw_card(table, discard_rect, -1, true, false)
 	else:
 		Cards.draw_card(table, discard_rect, engine.discard[engine.discard.size() - 1], true, can_draw)
-	table.draw_string(font, Vector2(stock_rect.position.x, py + ph + 24), tr("Stock %d") % engine.stock.size(), HORIZONTAL_ALIGNMENT_CENTER, pw, 18, Color(1, 1, 1, 0.7))
-	table.draw_string(font, Vector2(discard_rect.position.x, py + ph + 24), tr("Discard"), HORIZONTAL_ALIGNMENT_CENTER, pw, 18, Color(1, 1, 1, 0.7))
+	table.draw_string(font, Vector2(stock_rect.position.x - 30, py + ph + 24), tr("Stock %d") % engine.stock.size(), HORIZONTAL_ALIGNMENT_CENTER, pw + 60, 18, Color(1, 1, 1, 0.7))
+	table.draw_string(font, Vector2(discard_rect.position.x - 30, py + ph + 24), tr("Discard"), HORIZONTAL_ALIGNMENT_CENTER, pw + 60, 18, Color(1, 1, 1, 0.7))
 
 ## Melds the selected cards could be added to (they glow).
 func _meld_hints() -> Array:
@@ -557,7 +573,9 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or engine.phase == "over" or engine.match_over():
 		return
-	SaveUtil.write(SAVE_PATH, engine.to_dict())
+	var d := engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -572,6 +590,7 @@ func _load_saved_game() -> void:
 		_restart()
 		return
 	started = true
+	helped = bool(d.get("helped", false))
 	result_recorded = false
 	busy = false
 	selected = []
@@ -612,8 +631,33 @@ func _help_meld() -> bool:
 								found = [hand[a], hand[b], hand[c], hand[d]]
 	if found.is_empty():
 		return false
+	helped = true
 	selected = found
 	message = tr("💡 These make a meld: tap Meld.")
 	_sfx("toggle")
 	_render()
 	return true
+
+## tools/test_helped_wins.gd: a hand with a meld, after the draw, so the hint has something to show.
+func review_help() -> void:
+	engine.turn = 0
+	engine.phase = "play"
+	busy = false
+	engine.hands[0] = [0, 13, 26, 5, 20, 35, 48, 9, 24, 50]
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, table.queue_redraw)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_win() -> void:
+	timer.stop()
+	engine.winner = 0
+	engine.hand_points = 25
+	engine.scores = [105, 60]
+	_end_hand()
