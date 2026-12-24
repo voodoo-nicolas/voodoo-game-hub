@@ -227,6 +227,7 @@ func _build_win_dialog() -> void:
 	win_dialog.set_anchors_preset(Control.PRESET_FULL_RECT)
 	win_dialog.visible = false
 	add_child(win_dialog)
+	win_dialog.visibility_changed.connect(func(): play_btn.modulate.a = 0.0 if win_dialog.visible else 1.0)  # §19f: not behind the result card
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
