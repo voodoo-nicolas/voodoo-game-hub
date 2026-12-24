@@ -220,17 +220,23 @@ class Menu extends Base:
 		var colw := minf(s.x - 48.0, 620.0)
 		var cx := (s.x - colw) / 2.0
 		var land: Control = screens["landing"]
+		var wide := s.x > s.y * 1.2   # 2026-12-24: the battle on the left, the buttons on the right (the title used to sit under PLAY)
 		# each title gets its own full-width row under the ← corner (big at text 1.4, clear of the Skull badge)
 		var kh := minf(s.y * 0.08, 100.0)
 		for id in ["landing", "cpu"]:
 			var kw: Control = screens[id].get_node("Keyword")
 			kw.position = Vector2(24.0, 40.0 + 104.0)
 			kw.size = Vector2(s.x - 48.0, kh * 1.3)
-			Base.fit(kw, int(kh), kw.size.x)
+			if wide:
+				kw.position = Vector2(120.0, 24.0)
+				kw.size = Vector2(s.x * (0.54 if id == "landing" else 1.0) - (130.0 if id == "landing" else 240.0), s.y * 0.17)
+			Base.fit(kw, int(s.y * 0.13 if wide else kh), kw.size.x)
 		var th: Control = screens["cpu"].get_node_or_null("Thread")
 		if th != null:
 			th.position = Vector2(s.x * 0.25, 144.0 + kh * 1.3 + 6.0)
 			th.size = Vector2(s.x * 0.5, s.y * 0.08)
+			if wide:
+				th.position = Vector2(s.x * 0.35, 24.0 + s.y * 0.17)
 		# PLAY, the two secondary buttons, the icons: stacked by their real heights (they grow at text 1.4),
 		# moved up as a block when they would push the footer off the screen
 		var hp := maxf(150.0, play_btn.get_combined_minimum_size().y)
@@ -239,8 +245,14 @@ class Menu extends Base:
 		var hs := maxf(100.0, maxf(c.get_combined_minimum_size().y, t.get_combined_minimum_size().y))
 		var rec: Control = land.get_node("Records")
 		var opt: Control = land.get_node("Options")
-		var block := hp + 18.0 + hs + 22.0 + rec.size.y
+		var block := hp + 18.0 + (hs * 2.0 + 14.0 if wide else hs) + 22.0 + rec.size.y
 		var y := minf(maxf(s.y * 0.58, 330.0), s.y - 66.0 - block)
+		var mid := s.x / 2.0
+		if wide:
+			colw = minf(s.x * 0.36, 560.0)
+			cx = s.x * 0.58
+			mid = cx + colw / 2.0
+			y = maxf(16.0, (s.y - block) * 0.55)
 		play_btn.size = Vector2(colw, 0)
 		play_btn.position = Vector2(cx, y)
 		y += hp + 18.0
@@ -249,14 +261,21 @@ class Menu extends Base:
 		t.size = Vector2(half, 0)
 		c.position = Vector2(cx, y)
 		t.position = Vector2(cx + half + 16.0, y)
+		if wide:   # one under the other: "2 JUGADORES" at large text did not fit half the column
+			c.size.x = colw
+			t.size.x = colw
+			y += hs + 14.0
+			t.position = Vector2(cx, y)
 		y += hs + 22.0
-		rec.position = Vector2(s.x / 2.0 - rec.size.x - 14, y)
-		opt.position = Vector2(s.x / 2.0 + 14, y)
+		rec.position = Vector2(mid - rec.size.x - 14, y)
+		opt.position = Vector2(mid + 14, y)
 		footer.size = Vector2(s.x - 32.0, 44)
 		footer.position = Vector2(16, s.y - 58.0)
+		if wide:   # left of the buttons (it ran under 🏆)
+			footer.size.x = s.x * 0.55
 		var ft := footer.get_node_or_null("FooterText")
 		if ft != null:
-			Base.fit(ft, 18, s.x - 32.0 - 60.0)
+			Base.fit(ft, 18, (s.x * 0.55 if wide else s.x - 32.0) - 60.0)
 		# HOW HARD?: the doors sit low, the battle shows between the title and the doors
 		var row: Control = screens["cpu"].get_node("Doors")
 		row.size.y = s.y * 0.3

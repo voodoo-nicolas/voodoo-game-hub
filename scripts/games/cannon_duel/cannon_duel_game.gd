@@ -107,6 +107,11 @@ void fragment() {
 }
 """
 
+const LOOK_PATH := "user://cannon_duel_look.json"
+## Colours for your own cannon (subscribers, looks only, against the computer).
+const PAINTS := [["Classic", null], ["Gold", Color("ffc83c")], ["Violet", Color("b06aff")]]
+var paint := 0             # ⚙ Options
+
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
@@ -155,6 +160,7 @@ var console: Control
 var weapon_btn: Button
 var fire_btn: Button
 var panel: Control
+var rows: BoxContainer
 var end_card: Control
 var end_title: Label
 var end_info: Label
@@ -163,6 +169,9 @@ func _ready() -> void:
 	preload("res://scripts/games/cannon_duel/cannon_duel_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = CdEngine.new()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		paint = clampi(int(look.get("paint", 0)), 0, PAINTS.size() - 1)
 	engine.reset()
 	disc_soft = _disc(64, 0)
 	disc_hard = _disc(64, 1)
@@ -179,6 +188,9 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and home:
+			home.pause()
 
 ## A white disc texture: 0 = soft glow, 1 = solid (antialiased edge), 2 = ring.
 static func _disc(sz: int, kind: int) -> Texture2D:
@@ -229,6 +241,7 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := _console_button("⏸", Color("8fa6d8"), 30)
 	pause_btn.custom_minimum_size = Vector2(76, 76)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: only Fire keeps a box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	for i in 2:
@@ -274,19 +287,26 @@ func _build_ui() -> void:
 	readout = Readout.new(self)
 	readout.custom_minimum_size = Vector2(0, 46)
 	panel.add_child(readout)
+	rows = BoxContainer.new()   # tall: two rows; wide: one, so the battlefield keeps its height (_layout)
+	rows.vertical = true
+	rows.add_theme_constant_override("separation", 10)
+	panel.add_child(rows)
 	var row1 := HBoxContainer.new()
+	row1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row1.add_theme_constant_override("separation", 10)
-	panel.add_child(row1)
+	rows.add_child(row1)
 	row1.add_child(_hold_button("◀ ⛽", "l", 130, HomeKit.BLUE))
 	weapon_btn = _console_button("", Color("b07dff"), 26)
 	weapon_btn.custom_minimum_size.y = 76
 	weapon_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bare(weapon_btn, Color("d0b0ff"), 30)
 	weapon_btn.pressed.connect(_on_weapon)
 	row1.add_child(weapon_btn)
 	row1.add_child(_hold_button("⛽ ▶", "r", 130, HomeKit.BLUE))
 	var row2 := HBoxContainer.new()
+	row2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row2.add_theme_constant_override("separation", 10)
-	panel.add_child(row2)
+	rows.add_child(row2)
 	row2.add_child(_hold_button("∠−", "a-", 96, HomeKit.CYAN))
 	row2.add_child(_hold_button("∠+", "a+", 96, HomeKit.CYAN))
 	row2.add_child(_hold_button("⚡−", "p-", 96, HomeKit.LIME))
@@ -320,6 +340,8 @@ func _build_ui() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_paint_options,
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
@@ -338,7 +360,8 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "🔧 Repair", "how": "Repairs your cannon to full health (against the computer).", "action": _help_repair}],
+		# No help: a match against an opponent (money model, owner 2026-12-23). Until 2026-12-24:
+		# "helps": [{"text": "🔧 Repair", "how": "Repairs your cannon to full health (against the computer).", "action": _help_repair}],
 		"board": "Wins",
 		"board_note": "Games won against the computer, at any level.",
 	})
@@ -351,6 +374,8 @@ func _build_ui() -> void:
 	# add_child(drawer)
 	_apply_skin()
 	_show_hud(false)
+	resized.connect(_layout)
+	_layout()
 	var ticker := DemoTicker.new(self)
 	ticker.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(ticker)
@@ -385,6 +410,13 @@ func _console_button(text: String, col: Color, fs: int, hot: bool = false) -> Bu
 	b.resized.connect(func(): b.pivot_offset = b.size / 2.0)
 	return b
 
+## No box (§19f), but bright and big: these are the controls.
+func _bare(b: Button, col: Color, fs: int) -> void:
+	HomeKit.bare_button(b, col)
+	b.add_theme_font_size_override("font_size", fs)
+	for key in ["font_color", "font_focus_color"]:
+		b.add_theme_color_override(key, col)
+
 func _press_anim(b: Button, down: bool) -> void:
 	var tw := b.create_tween()
 	tw.tween_property(b, "scale", Vector2(0.94, 0.94) if down else Vector2.ONE, 0.08 if down else 0.16) \
@@ -392,6 +424,7 @@ func _press_anim(b: Button, down: bool) -> void:
 
 func _hold_button(text: String, key: String, w: float, col: Color) -> Button:
 	var b := _console_button(text, col, 28)
+	_bare(b, col.lightened(0.35), 38)
 	b.custom_minimum_size = Vector2(w, 76)
 	b.button_down.connect(_hold.bind(key, true))
 	b.button_up.connect(_hold.bind(key, false))
@@ -464,12 +497,36 @@ func _sky_aspect() -> void:
 		sky_mat.set_shader_parameter("aspect", sky.size.y / sky.size.x)
 
 func _pcol(i: int) -> Color:
+	if i == 0 and paint > 0 and cpu_level >= 0 and not demo and HomeKit.full_access():
+		return PAINTS[paint][1]
 	return (pal.players as Array)[i]
 
 func _on_field_resized() -> void:
 	motes.clear()
 	field.queue_redraw()
 	hills.queue_redraw()
+
+func _repaint() -> void:
+	for c in plates + [readout, field]:
+		c.queue_redraw()
+
+func _add_paint_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Your cannon"))
+	var names: Array = []
+	for i in PAINTS.size():
+		names.append(PAINTS[i][0] if sub or i == 0 else "★ " + tr(PAINTS[i][0]))
+	body.add_child(home.choice_row(names, paint if sub else 0, _on_paint))
+
+func _on_paint(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_paint.bind(i))
+		return
+	paint = i
+	SaveUtil.write(LOOK_PATH, {"paint": i})
+	_repaint()
 
 ## Top bar and console show only during play; the Landing shows the bare battlefield.
 func _show_hud(on: bool) -> void:
@@ -832,13 +889,13 @@ func _build_end_card() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		sb.set("content_margin_" + side, 36)
 	pc.add_theme_stylebox_override("panel", sb)
-	end_card.add_child(pc)
-	pc.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	var mid := CenterContainer.new()   # keeps the card in the middle at its own height
+	mid.name = "Mid"
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	end_card.add_child(mid)
+	mid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mid.add_child(pc)
 	pc.custom_minimum_size = Vector2(600, 0)
-	pc.offset_left = -300
-	pc.offset_right = 300
-	pc.offset_top = -270
-	pc.offset_bottom = 270
 	pc.resized.connect(func(): pc.pivot_offset = pc.size / 2.0)
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -869,8 +926,27 @@ func _build_end_card() -> void:
 	again.pressed.connect(_restart)
 	col.add_child(again)
 	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 30, 96)
+	HomeKit.bare_button(home_btn, Color.WHITE)
 	home_btn.pressed.connect(_go_home)
 	col.add_child(home_btn)
+
+func _is_wide() -> bool:
+	return size.x > size.y * 1.2
+
+## A wide window: one row of controls, and a result card that fits the height.
+func _layout() -> void:
+	var wide := _is_wide()
+	rows.vertical = not wide
+	var col: VBoxContainer = end_title.get_parent()
+	col.add_theme_constant_override("separation", 6 if wide else 22)
+	end_title.add_theme_font_size_override("font_size", 46 if wide else 64)
+	for b in col.get_children():
+		if b is Button:
+			b.custom_minimum_size.y = (84 if wide else 120) if b.text == tr("PLAY AGAIN") else (60 if wide else 96)
+	var pc: PanelContainer = end_card.get_node("Mid/Panel")
+	for side in ["left", "right", "top", "bottom"]:
+		pc.get_theme_stylebox("panel").set("content_margin_" + side, 18 if wide else 36)
+	pc.custom_minimum_size.x = minf(600.0, size.x - 60.0)
 
 func _show_end(msg: String, line: String, col: Color) -> void:
 	end_title.text = msg
@@ -878,8 +954,10 @@ func _show_end(msg: String, line: String, col: Color) -> void:
 	end_info.text = line
 	end_info.visible = line != ""
 	end_card.visible = true
+	console.visible = false   # nothing left to fire
 	end_card.modulate.a = 0.0
-	var pc: Control = end_card.get_node("Panel")
+	_layout.call_deferred()
+	var pc: Control = end_card.get_node("Mid/Panel")
 	pc.scale = Vector2(0.8, 0.8)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(end_card, "modulate:a", 1.0, 0.25).set_delay(0.7)
@@ -920,7 +998,12 @@ func _on_field_input(event: InputEvent) -> void:
 func _geom(with_shake: bool = true) -> Dictionary:
 	var k: float = minf(field.size.x / CdEngine.W, field.size.y / CdEngine.H)
 	var o := Vector2((field.size.x - CdEngine.W * k) / 2.0, field.size.y - CdEngine.H * k)
-	o.y -= lift * maxf(0.0, field.size.y * 0.53 - 300.0 * k)
+	if _is_wide():   # 2026-12-24: only the slice with the hills and the cannons (y 230-850), so they are twice as big
+		k = minf(field.size.x / CdEngine.W, field.size.y / 620.0)
+		o = Vector2((field.size.x - CdEngine.W * k) / 2.0, -230.0 * k)
+		o.x = lerpf(o.x, field.size.x * 0.28 - CdEngine.W * k / 2.0, lift)   # the Landing's buttons are on the right
+	else:
+		o.y -= lift * maxf(0.0, field.size.y * 0.53 - 300.0 * k)
 	if with_shake and shake > 0.0:
 		o += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 8.0
 	return {"k": k, "o": o}
@@ -1033,7 +1116,7 @@ func _draw_ground(c: CanvasItem, o: Vector2, k: float) -> void:
 		tops.append(Vector2(0, o.y + engine.ground[0] * k))
 	for i in CdEngine.COLS:
 		tops.append(o + Vector2(i * CdEngine.STEP, engine.ground[i]) * k)
-	if o.x > 0.5:
+	if o.x + CdEngine.W * k < field.size.x - 0.5:
 		tops.append(Vector2(field.size.x, o.y + engine.ground[CdEngine.COLS - 1] * k))
 	var bottom := field.size.y + 4.0
 	var pts := PackedVector2Array()
@@ -1163,6 +1246,10 @@ func _on_pause() -> void:
 	home.pause()
 
 ## tools/contact_sheet.gd: a typical battle (Normal) for the pause shot.
+func review_result() -> void:
+	engine.winner = 0
+	_game_over()
+
 func review_play() -> void:
 	home.start_mode(home.cfg.modes[1])
 
@@ -1213,19 +1300,6 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 			m.play(style, self, index, fade)
 		"prepare":
 			m.prepare(style, index)
-
-# ---------- helps (STANDARDS §17) ----------
-
-## 🔧 help (against the computer): your cannon back to full health.
-func _help_repair() -> bool:
-	if not started or cpu_level < 0 or phase == "over" or engine.tanks.is_empty():
-		return false
-	if int(engine.tanks[0].hp) >= CdEngine.MAX_HP:
-		return false
-	engine.tanks[0].hp = CdEngine.MAX_HP
-	for p in plates:
-		p.queue_redraw()
-	return true
 
 # ---------- HUD pieces ----------
 
@@ -1324,7 +1398,9 @@ class Plate extends Control:
 		if on:
 			sb.shadow_color = Color(col, 0.25 + 0.15 * sin(g.clock * 4.0))
 			sb.shadow_size = 10
-		draw_style_box(sb, Rect2(Vector2.ZERO, s))
+		# draw_style_box(sb, Rect2(Vector2.ZERO, s))   # off 2026-12-24 (§19f): whose turn it is = a glowing line
+		if on:
+			draw_rect(Rect2(14, s.y - 6.0, s.x - 28.0, 4), Color(col, 0.75 + 0.25 * sin(g.clock * 4.0)))
 		var font: Font = g.title_font
 		var fs := 22
 		var right := idx == 1
@@ -1359,7 +1435,7 @@ class WindGauge extends Control:
 		sb.set_corner_radius_all(18)
 		sb.border_color = Color(1, 1, 1, 0.18)
 		sb.set_border_width_all(2)
-		draw_style_box(sb, Rect2(Vector2.ZERO, s))
+		# draw_style_box(sb, Rect2(Vector2.ZERO, s))   # off 2026-12-24 (§19f)
 		var font: Font = g.title_font
 		var wind: float = g.engine.wind
 		var f := wind / CdEngine.WIND_MAX
