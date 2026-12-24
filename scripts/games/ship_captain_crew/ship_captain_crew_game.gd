@@ -9,6 +9,7 @@ const SCCEngine = preload("res://scripts/games/ship_captain_crew/ship_captain_cr
 const HELP = preload("res://scripts/games/ship_captain_crew/ship_captain_crew_help.gd")
 ## Landing menu style: S3 Rail List (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/ship_captain_crew/menu_styles.gd")
+const LandingRail = preload("res://scripts/games/ship_captain_crew/landing_rail.gd")  # the Rail List, two columns when it does not fit
 const HomeKit = preload("res://scripts/games/ship_captain_crew/home_kit.gd")
 ## Dec-2026 audit: dice from the shared dice kit, recorded sounds from the sound library.
 const DiceKit = preload("res://scripts/games/ship_captain_crew/dice_kit.gd")
@@ -216,7 +217,7 @@ func _build_ui() -> void:
 		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S3 Rail List; colours complementary gold/blue.
 		"landing": "rail",
-		"landing_style": MenuStyles,
+		"landing_style": LandingRail,
 		"title_font": "res://games/ship_captain_crew/title.ttf",
 		"title_colors": [Color("ffcc4d"), Color("3a7bd5")],
 		"landing_colors": [Color("081428"), Color("12284a")],
