@@ -12,6 +12,8 @@ const Ui = preload("res://scripts/common/ui.gd")
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
+const SAVE_PATH := "user://whackamole_save.json"   # a round in play (Resume)
+const LOOK_PATH := "user://whackamole_look.json"
 const BEST_PATH := "user://whackamole_best.json"
 const SoundLib = preload("res://scripts/games/whack_a_mole/sound_lib.gd")
 ## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
@@ -35,8 +37,9 @@ var score_label: Label
 var time_label: Label
 var best_label: Label
 var start_btn: Button
-var result_dialog: Control
-var result_label: Label
+var over_dialog: ColorRect
+var hold := 0.0      # seconds the clock waits after Resume or Continue
+var fur_set := 0     # ⚙ Options: the mole's fur (subscribers)
 var mole_timer: Timer
 var mole_visible_timer: Timer
 var pause_dialog: Control
@@ -51,10 +54,16 @@ func _ready() -> void:
 	engine = WhackEngine.new()
 	engine.running = false
 	_load_best()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		fur_set = clampi(int(look.get("fur", 0)), 0, FURS.size() - 1)
 	voodoo_on = Voodoo != null and Voodoo.is_on()
 	_build_ui()
 	_set_voodoo(voodoo_on)
 	_update_labels()
+	var m = get_node_or_null("/root/Music")   # apps before v0.33 play none
+	if m:
+		m.play("lively", self, 0, 1.5)
 
 ## Skull mode: skulls and voodoo dolls pop up instead of moles. Called by the
 ## ⚙ drawer's toggle too, so it re-skins in place.
@@ -87,7 +96,9 @@ func _set_voodoo(on: bool) -> void:
 		m.get_child(0).queue_redraw()
 
 func _process(delta: float) -> void:
-	if engine.running:
+	if engine.running and hold > 0.0:
+		hold -= delta
+	elif engine.running:
 		if engine.tick(delta):
 			_end_round()
 		else:
@@ -125,6 +136,7 @@ func _build_ui() -> void:
 	hub_btn.text = "⏸"
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
+	HomeKit.bare_button(hub_btn, Color.WHITE)   # §19f: no box
 	hub_btn.pressed.connect(_on_pause_home)
 	top_bar.add_child(hub_btn)
 
@@ -132,7 +144,7 @@ func _build_ui() -> void:
 	title.text = tr("🔨 Bop the Mole")
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", HomeKit.GOLD.lerp(Color.WHITE, 0.7))
-	title.add_theme_color_override("font_outline_color", Color(HomeKit.GOLD, 0.5))
+	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))   # readable over the clouds
 	title.add_theme_constant_override("outline_size", 8)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -177,10 +189,8 @@ func _build_ui() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(box)
 
-	var viewport_width: float = get_viewport_rect().size.x
-	var outer_margin := 44.0
 	var separation := 10
-	var hole_size: float = floor((viewport_width - outer_margin * 2.0 - separation * 2.0) / 3.0)
+	var hole_size: float = _hole_size()
 
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -188,6 +198,7 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("v_separation", separation)
 	# Lawn behind the holes
 	lawn = PanelContainer.new()
+	lawn.set_meta("game_pieces", true)
 	lawn.add_child(grid)
 	box.add_child(lawn)
 	_style_lawn()
@@ -246,7 +257,7 @@ func _build_ui() -> void:
 			skin.span = 0.7
 			skin.kind = Voodoo.DOLL if i % 3 == 1 else Voodoo.SKULL
 			mole.add_child(skin)
-			skin.size = Vector2(hole_size, hole_size)
+			# (the skin fills the mole by its own anchors)
 		mole_labels.append(mole)
 
 	start_btn = Button.new()
@@ -254,9 +265,12 @@ func _build_ui() -> void:
 	start_btn.custom_minimum_size = Vector2(220, 56)
 	start_btn.add_theme_font_size_override("font_size", 26)
 	start_btn.pressed.connect(_start_round)
-	box.add_child(start_btn)
+	# box.add_child(start_btn)   (2026-12-24: the Landing starts the round and the result card starts the next)
+	start_btn.visible = false
+	add_child(start_btn)
+	resized.connect(_fit_holes)
 
-	_build_result_dialog()
+	_build_over_dialog()
 	_build_pause_dialog()
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/whack_a_mole/whack_a_mole_help.gd"))
@@ -267,62 +281,51 @@ func _build_ui() -> void:
 			info.high("Best score", best_score)
 	add_child(SettingsDrawer.new())
 
-func _build_result_dialog() -> void:
-	result_dialog = ColorRect.new()
-	result_dialog.color = Color(0, 0, 0, 0.75)
-	result_dialog.set_anchors_preset(Control.PRESET_FULL_RECT)
-	result_dialog.visible = false
-	add_child(result_dialog)
+## Holes as big as the room allows: the width on a phone, the height in a wide window.
+func _hole_size() -> float:
+	var v := get_viewport_rect().size
+	return floor(clampf(minf((v.x - 108.0) / 3.0, (v.y - 230.0) / 3.0), 60.0, 300.0))
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	result_dialog.add_child(center)
+func _fit_holes() -> void:
+	var s := _hole_size()
+	var sz := Vector2(s, s)
+	if hole_buttons.is_empty() or hole_buttons[0].custom_minimum_size == sz:
+		return
+	for i in hole_buttons.size():
+		var hole: Button = hole_buttons[i]
+		hole.custom_minimum_size = sz
+		hole.get_meta("back").size = sz
+		hole.get_meta("front").size = sz
+		var mole: Control = mole_labels[i]
+		mole.get_parent().size = Vector2(s, s * HOLE_Y)
+		mole.size = sz
+		mole.pivot_offset = sz / 2.0
+		mole.position.y = s * MOLE_DOWN if not mole.visible else -s * MOLE_UP
+		mole.get_child(0).size = sz
+		for c in mole.get_children():
+			c.queue_redraw()
+		hole.get_meta("back").queue_redraw()
+		hole.get_meta("front").queue_redraw()
+	scenery.queue_redraw()
 
-	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.14, 0.14, 0.18)
-	sb.corner_radius_top_left = 16
-	sb.corner_radius_top_right = 16
-	sb.corner_radius_bottom_left = 16
-	sb.corner_radius_bottom_right = 16
-	sb.content_margin_left = 28
-	sb.content_margin_right = 28
-	sb.content_margin_top = 24
-	sb.content_margin_bottom = 24
-	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	panel.add_child(box)
-
-	result_label = Label.new()
-	result_label.add_theme_font_size_override("font_size", 31)
-	result_label.add_theme_color_override("font_color", Color(1, 0.84, 0.04))
-	result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(result_label)
-
-	var again_btn := Button.new()
-	again_btn.text = tr("Play Again")
-	again_btn.custom_minimum_size = Vector2(200, 48)
-	again_btn.pressed.connect(func():
-		result_dialog.visible = false
-		_start_round()
-	)
-	box.add_child(again_btn)
-
-	var menu_btn := Button.new()
-	menu_btn.text = tr("🏠 %s Home") % tr(TITLE_FOR_HOME)
-	menu_btn.custom_minimum_size = Vector2(320, 64)
-	menu_btn.pressed.connect(_go_home)
-	box.add_child(menu_btn)
+func _build_over_dialog() -> void:
+	over_dialog = Ui.build_dialog(tr("Time's up!"), [
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
+		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
+	], true)
+	add_child(over_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 
 # ---------- game flow ----------
 
 func _start_round() -> void:
+	SaveUtil.delete(SAVE_PATH)
+	helped = false
+	hold = 0.0
 	engine.reset()
-	result_dialog.visible = false
-	start_btn.visible = false
+	over_dialog.visible = false
 	for m in mole_labels:
 		m.visible = false
 	_update_labels()
@@ -444,18 +447,192 @@ func _end_round() -> void:
 	if is_instance_valid(mole_visible_timer):
 		mole_visible_timer.queue_free()
 
-	if engine.score > best_score:
+	SaveUtil.delete(SAVE_PATH)
+	if engine.score > best_score and not helped:   # a round with a Continue never reaches a record
 		best_score = engine.score
 		_save_best()
 
 	_update_labels()
-	if info:
+	if info and not helped:
 		info.add("Rounds played")
 		info.best("Best score", best_score)
-	result_label.text = tr("Time's up!\nScore: %d") % engine.score
-	result_dialog.visible = true
-	start_btn.visible = true
-	start_btn.text = tr("Play Again")
+	over_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Best: %d") % best_score + _helped_note()
+	_set_over_buttons()
+	over_dialog.visible = true
+
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this round used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _over_box() -> Node:
+	return over_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("wm_bare"):
+				c.set_meta("wm_bare", true)
+				HomeKit.bare_button(c, Color.WHITE)
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 24 if size.x < size.y else 20, Color(0.85, 0.9, 1.0), true)
+	help_out.custom_minimum_size = Vector2(320.0 if size.x < size.y else 640.0, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+func _may_continue() -> bool:
+	return not helped and not engine.running and engine.time_remaining <= 0.0
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_start_round()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_start_round()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+	over_second.visible = false
+	over_dialog.visible = true
+
+## Ten seconds more, score kept. Once a round.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	engine.time_remaining = 10.0
+	helped = true
+	_go_on()
+	_save_game()
+	return true
+
+func _go_on() -> void:
+	engine.active_hole = -1
+	engine.running = true
+	hold = 0.6
+	over_dialog.visible = false
+	for m in mole_labels:
+		m.visible = false
+	_update_labels()
+	_schedule_next_pop()
+
+# ---------- save / resume (§6) ----------
+
+## The kit calls this when a round is left (Home, the app put away).
+func _save_game() -> void:
+	if engine.running:
+		SaveUtil.write(SAVE_PATH, {"score": engine.score, "misses": engine.misses, "time": engine.time_remaining, "helped": helped})
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	return tr("Score: %d") % int(d.get("score", 0)) if d is Dictionary else ""
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not d is Dictionary or float(d.get("time", 0.0)) <= 0.0:
+		_start_round()
+		return
+	engine.reset()
+	engine.score = int(d.get("score", 0))
+	engine.misses = int(d.get("misses", 0))
+	engine.time_remaining = float(d.time)
+	helped = bool(d.get("helped", false))
+	_go_on()
+
+# ---------- the mole's fur (subscribers) ----------
+
+## [name, fur, fur highlight, face mask]. Looks only; the first one is everybody's.
+const FURS := [
+	["Classic", Color("4a3b38"), Color("6e5a54"), Color("a88a78")],
+	["Golden", Color("d99a1e"), Color("ffd766"), Color("fff0c2")],
+	["Snowy", Color("dfe8f2"), Color("ffffff"), Color("f7d9d2")],
+]
+
+func _fur() -> Array:
+	return FURS[fur_set] if HomeKit.full_access() else FURS[0]
+
+func _add_fur_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Mole"))
+	var names: Array = []
+	for i in FURS.size():
+		names.append(FURS[i][0] if sub or i == 0 else "★ " + tr(FURS[i][0]))
+	body.add_child(home.choice_row(names, fur_set if sub else 0, _on_fur))
+
+func _on_fur(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_fur.bind(i))
+		return
+	fur_set = i
+	SaveUtil.write(LOOK_PATH, {"fur": i})
+	for m in mole_labels:
+		m.get_child(0).queue_redraw()
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(4)
+	home.play_now(_start_round)
+
+func review_mole() -> void:
+	for i in [1, 3, 8]:   # three moles up, for the pictures
+		var m: Control = mole_labels[i]
+		m.position.y = -m.size.y * MOLE_UP
+		m.visible = true
+
+func review_over() -> void:
+	engine.score = 23
+	engine.time_remaining = 0.0
+	engine.running = false
+	_end_round()
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
+
 
 func _update_labels() -> void:
 	score_label.text = tr("Score: %d") % engine.score
@@ -539,8 +716,8 @@ func _draw_hole_front(c: Control, hole: Button) -> void:
 ## shows the Voodoo skull or doll child instead.
 func _draw_mole(c: Control) -> void:
 	var s: float = c.size.x
-	var fur := Color("4a3b38")      # dark velvet, so it stands out from the brown dirt
-	var fur_hi := Color("6e5a54")
+	var fur: Color = _fur()[1]      # dark velvet, so it stands out from the brown dirt
+	var fur_hi: Color = _fur()[2]
 	var skin := Color("f4a7b0")
 	var ctr := Vector2(s * 0.5, s * 0.5)
 	# body/head: one tall rounded shape (its bottom is clipped by the hole)
@@ -548,7 +725,7 @@ func _draw_mole(c: Control) -> void:
 	c.draw_colored_polygon(_ellipse(ctr + Vector2(0, s * 0.06), s * 0.25, s * 0.34, 0, TAU, 28), fur)
 	c.draw_colored_polygon(_ellipse(ctr + Vector2(-s * 0.06, -s * 0.12), s * 0.12, s * 0.1, 0, TAU, 14), fur_hi)
 	# face mask and belly
-	c.draw_colored_polygon(_ellipse(ctr + Vector2(0, s * 0.05), s * 0.16, s * 0.13, 0, TAU, 18), Color("a88a78"))
+	c.draw_colored_polygon(_ellipse(ctr + Vector2(0, s * 0.05), s * 0.16, s * 0.13, 0, TAU, 18), _fur()[3])
 	# eyes (small, squinty: moles barely see)
 	for sx in [-1.0, 1.0]:
 		var e := ctr + Vector2(sx * s * 0.085, -s * 0.07)
@@ -785,10 +962,20 @@ func _build_home() -> void:
 		"art": "res://games/whack_a_mole/landing_owner.jpg",  # owner picture 2026-12-02
 		"compact": true,
 		"subtitle": "Whack as many moles as you can in 30 seconds!",
-		"logo": _draw_home_logo,
+		# "logo": _draw_home_logo,   (2026-12-24: a drawn mole on top of the owner's painted ones)
 		"modes": [{"text": "🔨  Play", "sub": "30-second round", "action": _start_round}],
 		"restart": _start_round,
-		"helps": [{"text": "⏱ +10 seconds", "how": "Adds 10 seconds to the round.", "action": _help_time}],
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_fur_options,
+		# (until 2026-12-24: "helps": [{"text": "⏱ +10 seconds", "how": "Adds 10 seconds to the round.", "action": _help_time}])
+		# The one help is a Continue on the result card, once a round (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "When time runs out, you get 10 seconds more and keep your score. Once a round. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board_note": "Your best score in one round.",
 	})
 	add_child(home)
@@ -822,12 +1009,3 @@ func _sfx(sound: String) -> void:
 	if s:
 		s.play(sound)
 
-# ---------- helps (STANDARDS §17) ----------
-
-## ⏱ help: ten more seconds this round.
-func _help_time() -> bool:
-	if not engine.running:
-		return false
-	engine.time_remaining += 10.0
-	time_label.text = tr("Time: %d") % ceili(engine.time_remaining)
-	return true
