@@ -164,11 +164,13 @@ func _build_ui() -> void:
 	row.add_child(bomb_btn)
 
 	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _restart},
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
 	_bare_dialog(end_dialog)
+	_find_over_buttons()
 	_add_pad()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -210,7 +212,10 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "❤ Extra life", "how": "Gives you one more life, right now.", "action": _help_life}],
+		# (until 2026-12-23: "helps": [{"text": "❤ Extra life", "how": "Gives you one more life, right now.", "action": _help_life}])
+		# The one help is a Continue on the game-over card (money model, owner 2026-12-23), not in the pause menu.
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "When your last life is lost, fly on with one more life. Once a run. Your records keep the score from before the Continue.", "action": _help_continue, "pause": false}],
 		"board": "Best score",
 	})
 	add_child(home)
@@ -265,6 +270,13 @@ func review_classic() -> void:
 func review_over() -> void:
 	engine.state = "over"
 	_game_over()
+
+## Game over with no help left, Continue tapped: the wait and the subscriber line.
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
 
 ## The shared Pad (scripts/common/pad/, docs/claude/pad.md): a floating stick anywhere in the lower part
 ## of the screen steers the ship, Bomb is the A button. Older apps don't have it and keep the finger-drag.
@@ -326,6 +338,7 @@ func _on_field_input(event: InputEvent) -> void:
 
 func _new_game(d: int, rel: bool = false) -> void:
 	SaveUtil.delete(SAVE_PATH)
+	helped = false
 	engine.reset(d)
 	reloaded = rel
 	_begin()
@@ -486,7 +499,8 @@ func _process(delta: float) -> void:
 				_music("play", "lively", engine.stage, 2.0)  # the next stage's track
 				if info:
 					info.add("Battleships sunk")
-					info.high("Highest stage", engine.stage + 1)
+					if not helped:
+						info.high("Highest stage", engine.stage + 1)
 			"clear":
 				_show_banner(tr("Stage clear!"), PAUSE_AFTER)
 				after = PAUSE_AFTER
@@ -518,7 +532,9 @@ func _game_over() -> void:
 	_set_engine_roar(false)
 	SaveUtil.delete(SAVE_PATH)
 	var msg := tr("Game over!") + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Stage %d") % engine.stage
-	if info:
+	if helped:   # counted when the run first ended; what a Continue adds never reaches a record
+		msg += "\n" + tr("Record counted before the Continue.")
+	elif info:
 		info.add("Games played")
 		info.high("Highest stage", engine.stage)
 		info.high("Best score (%s)" % DIFF_NAMES[engine.diff], engine.score)
@@ -528,7 +544,71 @@ func _game_over() -> void:
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
 	end_dialog.get_meta("message_label").text = msg
+	_set_over_buttons()
 	end_dialog.visible = true
+
+# ---------- Continue (the kit's help) ----------
+
+var helped := false          # this run used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _find_over_buttons() -> void:
+	var msg: Label = end_dialog.get_meta("message_label")
+	var box := msg.get_parent()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 22, Color(0.8, 0.95, 1.0), true)
+	help_out.name = "HelpOut"
+	help_out.custom_minimum_size = Vector2(300, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _can_continue() -> bool:
+	return not helped and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("CONTINUE") + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = not helped
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_restart()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_restart()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+
+func _help_continue() -> bool:
+	if started or helped or not engine.revive():
+		return false
+	helped = true
+	started = true
+	after = 0.0
+	keys.clear()
+	end_dialog.visible = false
+	_set_engine_roar(reloaded)
+	_show_banner(tr("Back in the fight!"))
+	_update_hud()
+	_save_game()
+	return true
 
 # ---------- drawing ----------
 
@@ -798,11 +878,17 @@ func _go_home() -> void:
 
 ## Stage, score, lives, bombs and guns; Resume starts that stage over.
 func _save_game() -> void:
-	if not started or engine.state == "over" or engine.state == "dead":
+	if not started or engine.state == "over":
+		return
+	if engine.state == "dead":
+		# The last life is lost: leaving in the second before the card kept an older save of the run (2026-12-23).
+		after = 0.0
+		engine.next()
+		_game_over()
 		return
 	var st: int = engine.stage + (1 if engine.state == "clear" else 0)
 	SaveUtil.write(SAVE_PATH, {"stage": st, "score": engine.score, "lives": engine.lives, "bombs": engine.bombs,
-		"power": engine.power, "diff": engine.diff, "reloaded": reloaded})
+		"power": engine.power, "diff": engine.diff, "reloaded": reloaded, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -816,6 +902,7 @@ func _load_saved_game() -> void:
 		_new_game(1)
 		return
 	engine.reset(int(d.get("diff", 1)))
+	helped = bool(d.get("helped", false))
 	reloaded = bool(d.get("reloaded", false))
 	engine.stage = maxi(1, int(d.get("stage", 1)))
 	engine.score = int(d.get("score", 0))

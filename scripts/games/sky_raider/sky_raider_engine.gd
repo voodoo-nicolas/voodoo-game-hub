@@ -629,3 +629,14 @@ func next() -> void:
 		start_stage()
 	elif state == "dead":
 		state = "over"
+
+## Continue after the last life (the kit's one help, STANDARDS §17; owner 2026-12-23): one life, a clear
+## sky of bullets and the usual safe seconds, right where the run ended.
+func revive() -> bool:
+	if state != "over":
+		return false
+	lives = 1
+	bullets = []
+	invuln = 2.5
+	state = "play"
+	return true
