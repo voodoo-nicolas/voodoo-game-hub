@@ -1,4 +1,14 @@
 {
+ "Today's puzzle": "El puzle de hoy",
+ "DAILY": "DIARIO",
+ "TODAY": "HOY",
+ "MASTER": "MAESTRO",
+ "Past days": "Días anteriores",
+ "Solved with a hint: no records.": "Resuelto con una pista: sin récords.",
+ "Daily puzzles solved": "Puzles diarios resueltos",
+ "New Puzzle": "Nuevo puzle",
+ "💡 Hint never fills in a square: it shows you where to look and which rule to use. Tap it again to see why. You have one hint; it comes back 12 hours after you use it. Subscribers get 5 a day. A square a hint reveals earns no points, and a puzzle solved with a hint sets no records.": "💡 La pista nunca llena un casillero: te muestra dónde mirar y qué regla usar. Tócala otra vez para ver por qué. Tienes una pista; vuelve 12 horas después de usarla. Los suscriptores tienen 5 por día. Un casillero que revela una pista no da puntos, y un puzle resuelto con una pista no marca récords.",
+ "📅 Today's puzzle is the same for everyone and gets harder through the week. It has its own best time. Subscribers can also play the past four weeks and the Master level.": "📅 El puzle de hoy es igual para todos y se pone más difícil a lo largo de la semana. Tiene su propio mejor tiempo. Los suscriptores también pueden jugar las últimas cuatro semanas y el nivel Maestro.",
  "After game over, you get three lives back and play on in the same level, with your homes still filled. Once a game. Your best score stays as it was before the Continue.": "Al terminar la partida, recuperas tres vidas y sigues en el mismo nivel, con tus casas ya ocupadas. Una vez por partida. Tu récord se queda como estaba antes de continuar.",
  "Swipe, tap the arrows or use the arrow keys to hop one square. A quick tap on the field hops forward.": "Desliza, toca las flechas o usa las teclas de flecha para saltar una casilla. Un toque rápido en el tablero salta hacia adelante.",
  "After game over, you get three lives back and play on in the same wave, with the aliens back at the top. Once a game. Your best score stays as it was before the Continue.": "Al terminar la partida, recuperas tres vidas y sigues en la misma oleada, con los alienígenas otra vez arriba. Una vez por partida. Tu récord se queda como estaba antes de continuar.",
@@ -18582,5 +18592,9 @@
  "This colour proves it.": "Este color lo demuestra.",
  "Board colours": "Colores del tablero",
  "★ The last two are for subscribers.": "★ Los dos últimos son para suscriptores.",
- "Keep": "Conservar"
+ "Keep": "Conservar",
+ "Played with a hint: no rating, points or win for the records.": "Jugada con una pista: sin puntuación, puntos ni victoria en los récords.",
+ "The computer plays your best move for you. That game then counts for no rating, points or win.": "La máquina juega tu mejor jugada por ti. Esa partida no suma puntuación, puntos ni victoria.",
+ "Past": null,
+ "Days": null
 }
