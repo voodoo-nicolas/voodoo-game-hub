@@ -976,10 +976,12 @@ func _go_home() -> void:
 func _draw_home_logo(c: Control) -> void:
 	# all four aces stay inside the box: 4 cards and 3 gaps are 4.3 card widths
 	var h := minf(minf(c.size.y * 0.8, 140.0), c.size.x * 0.96 / (4.3 * 0.68))
+	if size.x > size.y:
+		h *= 0.85   # with the shift below: clear of the Skull badge
 	var w := h * 0.68
 	var o := Vector2(c.size.x / 2.0 - w * 2.15, c.size.y / 2.0 - h / 2.0)
 	if size.x > size.y:   # a sideways window: clear of the Skull badge in the corner
-		o.x = maxf(0.0, o.x - 110.0)
+		o.x = maxf(0.0, o.x - 150.0)
 	var suits := ["♠", "♥", "♦", "♣"]
 	for i in 4:
 		var r := Rect2(o + Vector2(i * w * 1.1, 0), Vector2(w, h))

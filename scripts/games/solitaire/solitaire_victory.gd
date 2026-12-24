@@ -279,6 +279,10 @@ func _tile(caption: String, color: Color, value: float, is_time: bool, record: b
 	v.add_theme_constant_override("separation", 2)
 	p.add_child(v)
 	var cap := HomeKit.label(caption, 22, HomeKit.DIM, true, true)   # wraps: "Partidas ganadas" pushed the panel off the phone
+	var longest := 0.0   # the column is never narrower than its longest word ("ganada / s")
+	for word in tr(caption).split(" "):
+		longest = maxf(longest, cap.get_theme_font("font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, cap.get_theme_font_size("font_size")).x)
+	cap.custom_minimum_size.x = ceilf(longest) + 4.0
 	cap.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	cap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(cap)
@@ -286,7 +290,7 @@ func _tile(caption: String, color: Color, value: float, is_time: bool, record: b
 	num.add_theme_color_override("font_outline_color", Color(color, 0.5))
 	num.add_theme_constant_override("outline_size", 6)
 	v.add_child(num)
-	var badge := HomeKit.label(tr("New best!") if record else " ", 20, HomeKit.GOLD, false, true)
+	var badge := HomeKit.label(tr("New best!") if record else " ", 17 if size.x < 560.0 else 20, HomeKit.GOLD, false, true)
 	v.add_child(badge)
 	var show := func(x: float) -> void:
 		num.text = _fmt(x, is_time)
