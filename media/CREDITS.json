@@ -4468,6 +4468,16 @@
    "date": "2026-11-13"
   },
   {
+   "file": "games/digit_danger/title.ttf",
+   "what": "Title font of the digit_danger Landing (menu style, docs/MENU_STYLES.md)",
+   "source": "Google Fonts: Bowlby One SC",
+   "author": "Vernon Adams",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/bowlbyonesc-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/bowlbyonesc",
+   "date": "2026-12-24"
+  },
+  {
    "file": "games/liars_dice/title.ttf",
    "what": "Title font of the liars_dice Landing (menu style, docs/MENU_STYLES.md)",
    "source": "Google Fonts: Rye",
@@ -12743,6 +12753,28 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-24"
+  },
+  {
+   "file": "media/hub/game_art/digit_danger/tile.webp",
+   "what": "Hub art for digit_danger (tile 16:9): the game's own board and caution tape",
+   "source": "rendered by the game's code (tools/shot_digit_danger_art.gd)",
+   "author": "Viral (made with Claude Code)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "1280x720 frame, board centred, scaled to 320x180 WebP q88"
+  },
+  {
+   "file": "media/hub/game_art/digit_danger/hero.webp",
+   "what": "Hub art for digit_danger (preview 16:9): the game's own board and caution tape",
+   "source": "rendered by the game's code (tools/shot_digit_danger_art.gd)",
+   "author": "Viral (made with Claude Code)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "1280x720 frame scaled to 960x540 WebP q88"
   }
  ]
 }
