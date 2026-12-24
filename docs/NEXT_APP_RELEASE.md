@@ -1,6 +1,6 @@
 # Next app release: what goes in (started 2026-12-15, owner: "collect stuff to do for the app release")
 
-Last release: **0.52.0 (build 77)**, 2026-12-23 (layout file + core pack: fewer app updates). This file gathers everything that needs the
+Last release: **0.53.0 (build 78)**, 2026-12-24 (two tiers, hub demos; GitHub only, Play upload is the owner's). This file gathers everything that needs the
 next APK (shared code in `scripts/common/`, `scripts/hub/`, `scripts/account/`, `project.godot`, hub art in `media/hub/`)
 so it ships as ONE release. Packs need no app release; don't list them here.
 Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per item: what, where it is (branch / commit), state.
@@ -15,14 +15,7 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
   (`solo_ink_ninja` main scene + landscape). Inside the hub nothing changes (`Solo.active()` is false). Hub tests: see the commit.
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)
-- **0.53.0 (build 78): two tiers** (branch `claude/hub-v78-two-tiers`): `store.gd` (states free / demo, `demo(id)`, game counts
-  without dev games), `paywall.gd` (subscription only; buttons really off while Google Play works), Membership, tile and promo
-  texts, sign-in errors in Spanish, Terms 1.2.0 (15-day trial, two tiers: every player is asked to accept again), kit
-  `HomeKit.demo()` / `open_full()`. Replaces the text fix on `claude/cranky-pare-9f3355` (do not merge that branch).
-  Order: 12 demo packs -> `hub.py tiers --apply` pushed -> this app.
-  State 2026-12-24: 11 demo packs built and tested, NOT published (IQ Test waits for the owner: Supabase anonymous sign-ins). Tiers and
-  Stonewater public are committed on the branch only. 137 free games are already live for build 73 (master de207828).
-  Open for the owner: Terms 1.2.0 promise 30 days' notice of changes but start the same day; Play offer (15 days, $2.99 x 3, $4.99).
+(nothing)
 
 ## To check before releasing
 - Play bundle b78+: `hub.py aab` now adds the native debug symbols and signs the bundle again; check its log line
@@ -38,6 +31,10 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
 - Gamepad extras: on-screen A/B button pictures, rumble, right-stick camera for 3D games without the Pad, 2-player local with two controllers.
 
 ## Shipped
+- **0.53.0 (build 78), 2026-12-24**: two tiers. 137 free games, 11 premium games with a demo (Stonewater, the 12th, stays in
+  the dev category until its playthrough, owner 2026-12-24), subscription-only paywall, Terms 1.2.0 (owner: ok to start the same
+  day). Packs, live list and GitHub release (APK + PC) are out. Owed: Play upload + offer, web build, IQ Test's hub pack
+  (until then IQ Test is open in full), phone test, a real purchase.
 - **0.52.0 (build 77), 2026-12-23**: the "fewer app updates" release. Layout file `hub_layout.json` (banner, Start
   here, Home rows, categories; STANDARDS §2L.15) and the core pack (`Boot` autoload, `core_update.gd`; §2L.16,
   docs/claude/core-pack.md; `Version.CORE` 2): from this version on, hub changes can ship without an app release.

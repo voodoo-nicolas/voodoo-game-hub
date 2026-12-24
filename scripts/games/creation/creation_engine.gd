@@ -214,8 +214,9 @@ func found_count() -> int:
 func total() -> int:
 	return items.size()
 
-func tier_open(tier: int) -> bool:
-	return Gate.tier_unlocked(tier, owns_full_game(), paywall_on)
+## Room for one more discovery? The demo ends by number of items, not by tier (owner 2026-12-24).
+func can_collect() -> bool:
+	return Gate.can_collect(found.size(), owns_full_game(), paywall_on)
 
 ## The Full Game was bought (hub store or saved purchase).
 func owns_full_game() -> bool:
@@ -308,7 +309,7 @@ func try_combine(a: String, b: String) -> Dictionary:
 		return out
 	out.results = res.duplicate()
 	for r in res:
-		if not tier_open(tier_of(r)):
+		if not _found_set.has(r) and not can_collect():
 			out.locked.append(r)
 			seen_locked[r] = true
 		elif not _found_set.has(r):
@@ -327,7 +328,7 @@ func try_combine(a: String, b: String) -> Dictionary:
 func refresh_unlock() -> Array:
 	var got: Array = []
 	for id in seen_locked.keys():
-		if tier_open(tier_of(id)):
+		if can_collect():
 			_add_found(id)
 			got.append(id)
 	return got
@@ -429,7 +430,7 @@ func hint_candidates() -> Array:
 		var d: int = 0
 		var open_new: bool = false
 		for r in recipes[k]:
-			if not _found_set.has(r) and tier_open(tier_of(r)):
+			if not _found_set.has(r) and can_collect():
 				open_new = true
 				d = maxi(d, int(items[r].depth))
 		if open_new:
@@ -487,7 +488,7 @@ func _clear_hint_if_done() -> void:
 	if hint_key == "":
 		return
 	for r in recipes.get(hint_key, []):
-		if not _found_set.has(r) and tier_open(tier_of(r)):
+		if not _found_set.has(r) and can_collect():
 			return
 	hint_key = ""
 	hint_view = []
