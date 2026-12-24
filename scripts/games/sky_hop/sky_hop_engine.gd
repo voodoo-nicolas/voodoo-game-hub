@@ -40,6 +40,16 @@ func reset(seed_: int = -1) -> void:
 	top_y = 5.0
 	_fill()
 
+## The Continue help: a new ledge low in the view, and a spring-sized hop off it.
+func revive() -> void:
+	over = false
+	var y := cam + 30.0
+	platforms = platforms.filter(func(p): return absf(p.y - y) > 4.0)
+	platforms.append({"x": 50.0 - PLAT_W / 2.0, "y": y, "kind": "plain", "dx": 0.0, "gone": false})
+	px = 50.0
+	py = y
+	vy = SPRING * 0.8
+
 func score() -> int:
 	return int(best)
 
