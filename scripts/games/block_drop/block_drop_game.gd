@@ -17,8 +17,8 @@ extends Control
 
 const BDEngine = preload("res://scripts/games/block_drop/block_drop_engine.gd")
 const Sand = preload("res://scripts/games/block_drop/block_drop_sand.gd")
-## Landing menu style: S10 Bento Grid (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/block_drop/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was S10 Bento Grid, menu_styles.gd).
+const Carousel = preload("res://scripts/games/block_drop/block_drop_carousel.gd")
 const HomeKit = preload("res://scripts/games/block_drop/home_kit.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -87,6 +87,8 @@ var mode := "classic"       # "classic" | "sand" (Reloaded)
 var sand: Sand
 var sand_img: Image
 var sand_tex: ImageTexture
+var sand_drawn := PackedByteArray()  # the grains sand_tex shows now (the picture is rebuilt only when they change)
+var sand_drawn_key := []
 var sand_speck := PackedByteArray()  # per-grain brightness wobble so sand looks grainy
 var best_sand: int = 0
 var sand_mix := false       # Reloaded's Colour Mix trial (owner 2026-12-13)
@@ -138,7 +140,10 @@ func _build_ui() -> void:
 	bar.add_theme_constant_override("separation", 10)
 	top.add_child(bar)
 	var hub_btn := Button.new()
-	hub_btn.text = "⏸"
+	# (until 2026-12-24: hub_btn.text = "⏸", a boxed tile; now two drawn bars, §19f)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		hub_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	hub_btn.draw.connect(_draw_pause.bind(hub_btn))
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
@@ -153,7 +158,7 @@ func _build_ui() -> void:
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
-	restart_btn.add_theme_font_size_override("font_size", 26)
+	HomeKit.bare_button(restart_btn, HomeKit.CYAN)
 	restart_btn.pressed.connect(_start)
 	bar.add_child(restart_btn)
 
@@ -201,10 +206,13 @@ func _build_ui() -> void:
 	_add_mode_pickers(start_dialog)
 	add_child(start_dialog)
 	over_dialog = UI.build_dialog(tr("Game Over"), [
-		{"text": tr("Play Again"), "action": _start},
-		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
+		{"text": tr("🏠 Home"), "action": _go_home},
 	], true)
 	add_child(over_dialog)
+	_bare_dialog()
+	_find_over_buttons()
 	pause_dialog = UI.build_dialog(tr("Paused"), [
 		{"text": tr("Resume"), "action": _resume},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
@@ -271,7 +279,9 @@ func _ctrl(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(106, 96)
-	b.add_theme_font_size_override("font_size", 38)
+	b.add_theme_font_size_override("font_size", 56)   # bare (§19f, 2026-12-24): same place and touch size as the old boxes
+	HomeKit.bare_button(b, HomeKit.CYAN)
+	b.add_theme_color_override("font_color", Color(0.8, 0.95, 1.0))
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(action)
 	return b
@@ -290,6 +300,7 @@ func _start() -> void:
 		engine.configure(b[1], b[2], d[1], d[2])
 		engine.reset()
 	over_dialog.visible = false
+	helped = false
 	running = true
 	gravity.wait_time = _step_seconds()
 	gravity.start()
@@ -356,16 +367,17 @@ func _after_lock(_cleared: int) -> void:
 		running = false
 		gravity.stop()
 		SaveUtil.delete(SAVE_PATH)
-		if engine.score > best:
+		if engine.score > best and not helped:
 			best = engine.score
 			SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand, "best_mix": best_mix})
 			if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
 				cloud.saved()
-		if info:
+		if info and not helped:   # counted when the game first ended; what a Continue adds never reaches a record
 			info.add("Games played")
 			info.best("Best score", best)
 			info.high("Most lines", engine.lines)
-		over_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Best: %d") % best
+		over_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Best: %d") % best + _helped_note()
+		_set_over_buttons()
 		over_dialog.visible = true
 	_redraw()
 
@@ -582,32 +594,36 @@ func _draw_board() -> void:
 func _draw_side() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var g = _g()
+	# A low window (sideways, PC): everything shrinks together so Next (and Colours) stay on the panel.
+	var f := minf(1.0, side.size.y / (640.0 if mode == "sand" else 530.0))
+	var sw := side.size.x / f
+	side.draw_set_transform(Vector2.ZERO, 0.0, Vector2(f, f))
 	var y := 30.0
 	var rows := [[tr("Score"), g.score], [tr("Lines"), engine.lines], [tr("Level"), g.level], [tr("Best"), best]]
 	if mode == "sand":
 		rows = [[tr("Score"), sand.score], [tr("Clears"), sand.clears], [tr("Level"), sand.level], [tr("Best"), best_mix if sand.mix else best_sand]]
 	for pair in rows:
-		side.draw_string(font, Vector2(0, y), pair[0], HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 24, Color(0.65, 0.65, 0.75))
-		side.draw_string(font, Vector2(0, y + 36), str(pair[1]), HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 32, Color(1, 1, 1))
+		side.draw_string(font, Vector2(0, y), pair[0], HORIZONTAL_ALIGNMENT_CENTER, sw, 24, Color(0.65, 0.65, 0.75))
+		side.draw_string(font, Vector2(0, y + 36), str(pair[1]), HORIZONTAL_ALIGNMENT_CENTER, sw, 32, Color(1, 1, 1))
 		y += 90
-	side.draw_string(font, Vector2(0, y), tr("Next"), HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 24, Color(0.65, 0.65, 0.75))
-	var c: float = min(30.0, side.size.x / 5.0)
+	side.draw_string(font, Vector2(0, y), tr("Next"), HORIZONTAL_ALIGNMENT_CENTER, sw, 24, Color(0.65, 0.65, 0.75))
+	var c: float = min(30.0, sw / 5.0)
 	var ncol: Color = _sand_color(sand.next_col) if mode == "sand" else _piece_color(engine.next_piece)
 	for cell in g.cells(g.next_piece, 0, Vector2i.ZERO):
-		_block(side, Rect2(Vector2(side.size.x / 2.0 - 2 * c + cell.x * c, y + 20 + cell.y * c), Vector2(c, c)), ncol)
+		_block(side, Rect2(Vector2(sw / 2.0 - 2 * c + cell.x * c, y + 20 + cell.y * c), Vector2(c, c)), ncol)
 	if mode == "sand":
-		_draw_sand_colors(font, y + 20 + 3 * c + 24)
+		_draw_sand_colors(font, y + 20 + 3 * c + 24, sw)
 
 ## Reloaded: the colours in play as little swatches (Colour Mix: the three primaries, then the
 ## mixes they make), so a new colour is easy to spot.
-func _draw_sand_colors(font: Font, y: float) -> void:
-	side.draw_string(font, Vector2(0, y), tr("Colours"), HORIZONTAL_ALIGNMENT_CENTER, side.size.x, 24, Color(0.65, 0.65, 0.75))
+func _draw_sand_colors(font: Font, y: float, sw: float) -> void:
+	side.draw_string(font, Vector2(0, y), tr("Colours"), HORIZONTAL_ALIGNMENT_CENTER, sw, 24, Color(0.65, 0.65, 0.75))
 	var n: int = 6 if sand.mix else sand.colors
-	var k: float = minf(22.0, (side.size.x - 8.0) / 3.0 - 6.0)
+	var k: float = minf(22.0, (sw - 8.0) / 3.0 - 6.0)
 	for i in n:
 		var col: int = i % 3
 		var row: int = i / 3
-		var r := Rect2(Vector2(side.size.x / 2.0 - 1.5 * (k + 6.0) + col * (k + 6.0) + 3.0, y + 14 + row * (k + 6.0)), Vector2(k, k))
+		var r := Rect2(Vector2(sw / 2.0 - 1.5 * (k + 6.0) + col * (k + 6.0) + 3.0, y + 14 + row * (k + 6.0)), Vector2(k, k))
 		side.draw_rect(r, _sand_color(i))
 		if sand.mix and i >= Sand.PRIMARIES:
 			side.draw_rect(r, Color(1, 1, 1, 0.6), false, 1.5)
@@ -628,6 +644,7 @@ func _draw_banner(well: Rect2) -> void:
 func _make_sand_image() -> void:
 	sand_img = Image.create(sand.gw, sand.gh, false, Image.FORMAT_RGBA8)
 	sand_tex = ImageTexture.create_from_image(sand_img)
+	sand_drawn_key = []
 
 ## The sand is one small picture (a pixel per grain), scaled up with no smoothing.
 func _draw_sand(well: Rect2) -> void:
@@ -640,6 +657,12 @@ func _draw_sand(well: Rect2) -> void:
 	for i in SAND_CLASSIC.size():  # every palette holds 6
 		pal.append(_sand_color(i))
 	var flash_on := sand.flash_steps > 0 and (sand.flash_steps / 3) % 2 == 0
+	var key := [skin, sand.mix, flash_on]
+	if key == sand_drawn_key and sand.grains == sand_drawn:
+		board.draw_texture_rect(sand_tex, well, false)
+		return
+	sand_drawn_key = key
+	sand_drawn = sand.grains.duplicate()
 	for k in n:
 		var v := sand.grains[k]
 		if v == 0:
@@ -697,7 +720,9 @@ func _sand_over() -> void:
 	running = false
 	gravity.stop()
 	SaveUtil.delete(SAVE_PATH)
-	if sand.mix and sand.score > best_mix:
+	if helped:
+		pass   # the record was counted before the Continue
+	elif sand.mix and sand.score > best_mix:
 		best_mix = sand.score
 		SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand, "best_mix": best_mix})
 		if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
@@ -707,7 +732,7 @@ func _sand_over() -> void:
 		SaveUtil.write(BEST_PATH, {"best": best, "best_sand": best_sand, "best_mix": best_mix})
 		if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
 			cloud.saved()
-	if info:
+	if info and not helped:
 		info.add("Games played")
 		if sand.mix:
 			info.high("Colour Mix best", best_mix)
@@ -716,7 +741,8 @@ func _sand_over() -> void:
 			info.high("Reloaded best", best_sand)
 			info.high("Most colours", sand.colors)
 		info.high("Most sand clears", sand.clears)
-	over_dialog.get_meta("message_label").text = tr("Score: %d") % sand.score + "\n" + tr("Best: %d") % (best_mix if sand.mix else best_sand)
+	over_dialog.get_meta("message_label").text = tr("Score: %d") % sand.score + "\n" + tr("Best: %d") % (best_mix if sand.mix else best_sand) + _helped_note()
+	_set_over_buttons()
 	over_dialog.visible = true
 	_redraw()
 
@@ -748,15 +774,155 @@ func _on_board_input(event: InputEvent) -> void:
 			drag_moved -= 1
 		_redraw()
 
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this game used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+## Two drawn bars for Pause (no box, §19f).
+func _draw_pause(b: Button) -> void:
+	var c := b.size * 0.5
+	for dx in [-11.0, 5.0]:
+		b.draw_rect(Rect2(c.x + dx, c.y - 14.0, 6.0, 28.0), Color(0.8, 0.95, 1.0))
+
+func _over_box() -> Node:
+	return over_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("bd_bare"):
+				c.set_meta("bd_bare", true)
+				HomeKit.bare_button(c, Color(0.8, 0.95, 1.0))
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 22, Color(0.8, 0.95, 1.0), true)
+	help_out.name = "HelpOut"
+	help_out.custom_minimum_size = Vector2(300, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+## A finished game, first time.
+func _may_continue() -> bool:
+	return not helped and not running and _g().over
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_start()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_start()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+
+## The top half of the well empties and the piece that did not fit falls again.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	_g().revive()
+	helped = true
+	over_dialog.visible = false
+	dragging = false
+	running = true
+	gravity.wait_time = _step_seconds()
+	gravity.start()
+	_sfx("powerup")
+	_redraw()
+	_save_game()
+	return true
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(5)
+	home.play_now(_start_level.bind(0))
+	for i in 9:
+		engine.move([-4, 4, 0, -2, 2, -4, 4, 1, -1][i])
+		engine.hard_drop()
+	_redraw()
+
+func review_sand() -> void:
+	home.play_now(_start_reloaded)
+	for i in 7:
+		for k in 3:
+			sand.move([-1, 1, 0, -1, 1, 1, -1][i])
+		sand.hard_drop()
+		for k in 400:
+			if sand.settling:
+				sand.sand_step()
+	_redraw()
+
+func review_over() -> void:
+	if not running:
+		_start()
+	_g().over = true
+	if mode == "sand":
+		_sand_over()
+	else:
+		_after_lock(0)
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
+
 # ---------- Home screen (home_kit.gd) ----------
 
 const TITLE_FOR_HOME := preload("res://scripts/games/block_drop/block_drop_help.gd").TITLE
 
 func _build_home() -> void:
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S10 Bento Grid; colours triadic red/yellow/blue.
-		"landing": "bento",
-		"landing_style": MenuStyles,
+		# Carousel standard since 2026-12-24 (block_drop_carousel.gd). Was "landing": "bento",
+		# "landing_style": MenuStyles (S10 Bento Grid; colours triadic red/yellow/blue).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
 		"title_font": "res://games/block_drop/title.ttf",
 		"title_colors": [Color("e83a3a"), Color("ffd23c"), Color("3a7bff")],
 		"landing_colors": [Color("0c0f22"), Color("1a1f40")],
@@ -769,27 +935,28 @@ func _build_home() -> void:
 		"art": "res://games/block_drop/landing_bg.jpg",
 		"subtitle": "Fill whole rows to clear them. Tap to rotate, drag to move, flick down to drop.",
 		"logo": _draw_home_logo,
-		"extra": _add_board_picker,
+		# (until 2026-12-24: "extra": _add_board_picker; the board size is now a row on MODES)
 		# 2026-12-13 (owner): no Easy / Normal / Hard choice; one Start, and the game itself goes
 		# Easy -> Normal -> Hard as you play (STAGES). Was:
 		# {"text": "🙂 Easy", "row": "lvl", "color": HomeKit.LIME, "action": _start_level.bind(0)},
 		# {"text": "😐 Normal", "row": "lvl", "color": HomeKit.CYAN, "action": _start_level.bind(1)},
 		# {"text": "😈 Hard", "row": "lvl", "color": HomeKit.PINK, "action": _start_level.bind(2)},
 		"modes": [
-			{"text": "▶ Start game", "color": HomeKit.LIME, "action": _start_level.bind(0)},
-		],
-		# 2026-12-12 (owner: Reloaded must be an option on the Landing): its own Landing button, one tap
-		# (N6), not buried in Single player. Starts Easy with 3 colours like Start game (2026-12-13).
-		"play": [
-			{"text": "⏳ Reloaded", "sub": "Blocks turn to sand. Join a colour wall to wall to clear it.", "action": _start_reloaded},
+			{"text": "🧱 Classic", "color": HomeKit.LIME, "action": _start_level.bind(0)},
+		# 2026-12-12 (owner: Reloaded must be an option on the Landing; since 2026-12-24 on MODES, one tap from
+		# the Landing): starts Easy with 3 colours like Classic (2026-12-13).
+			{"text": "⏳ Reloaded", "sub": "Blocks turn to sand", "action": _start_reloaded},
 			# 2026-12-13 trial (owner: "try both methods and see which is better"): keep or drop after testing.
-			{"text": "🎨 Colour Mix", "sub": "Sand in red, yellow and blue. Two primaries that touch mix: blue and yellow make green.", "action": _start_mix},
+			{"text": "🎨 Colour Mix", "sub": "Blue and yellow make green", "action": _start_mix},
 		],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start,
-		"helps": [{"text": "🧹 Clear 3 rows", "how": "Takes away the bottom three rows of the well.", "action": _help_clear}],
+		# (until 2026-12-24: "helps": [{"text": "🧹 Clear 3 rows", "how": "Takes away the bottom three rows of the well.", "action": _help_clear}])
+		# The one help is a Continue on the result card (money model, owner 2026-12-23), not in the pause menu.
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "After game over, the top half of the well is emptied and you play on. Once a game, in every mode. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board_note": "Your best score.",
 	})
 	add_child(home)
@@ -857,6 +1024,7 @@ func _save_game() -> void:
 			sd["mode"] = "sand"
 			sd["difficulty"] = difficulty
 			sd["board"] = board_size
+			sd["helped"] = helped
 			SaveUtil.write(SAVE_PATH, sd)
 		return
 	if engine.over or engine.well.is_empty():
@@ -864,7 +1032,7 @@ func _save_game() -> void:
 	SaveUtil.write(SAVE_PATH, {"w": engine.w, "h": engine.h, "start_level": engine.start_level, "speed": engine.speed_scale,
 		"well": engine.well, "piece": engine.piece, "rot": engine.rot, "pos": [engine.pos.x, engine.pos.y],
 		"next": engine.next_piece, "bag": engine.bag, "score": engine.score, "lines": engine.lines, "level": engine.level,
-		"difficulty": difficulty, "board": board_size})
+		"difficulty": difficulty, "board": board_size, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -890,6 +1058,7 @@ func _load_saved_game() -> void:
 			return
 		_make_sand_image()
 		over_dialog.visible = false
+		helped = bool(d.get("helped", false))
 		running = true
 		stage = 0
 		_update_stage(true)
@@ -919,6 +1088,7 @@ func _load_saved_game() -> void:
 	engine.level = int(d.level)
 	engine.over = false
 	over_dialog.visible = false
+	helped = bool(d.get("helped", false))
 	running = true
 	stage = 0
 	_update_stage(true)
@@ -967,7 +1137,7 @@ func _help_clear() -> bool:
 	return true
 
 func _progress_score(d: Dictionary) -> int:
-	return int(d.get("best", 0))
+	return int(d.get("best", 0)) + int(d.get("best_sand", 0)) + int(d.get("best_mix", 0))   # 2026-12-24: all three modes (was Classic only)
 
 ## The cloud copy replaced the file: read the best score again.
 func _on_cloud_progress() -> void:

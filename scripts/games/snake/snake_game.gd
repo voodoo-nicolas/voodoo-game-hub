@@ -329,7 +329,7 @@ func _can_continue() -> bool:
 func _set_over_buttons() -> void:
 	help_out.visible = false
 	var n: int = HomeKit.helps_left(home._game_id())
-	over_main.text = tr("CONTINUE") + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
 	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
 	over_second.visible = _may_continue()
 	over_second.modulate.a = 1.0 if _can_continue() else 0.65

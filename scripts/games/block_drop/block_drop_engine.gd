@@ -162,5 +162,13 @@ func _lock() -> int:
 	_spawn()
 	return cleared
 
+## Continue (the help): the top half of the well empties and the piece that did not fit starts again.
+func revive() -> void:
+	for i in w * (h / 2):
+		well[i] = 0
+	rot = 0
+	pos = Vector2i(w / 2 - 2, 0)
+	over = false
+
 func step_seconds() -> float:
 	return max(0.08, 0.8 * pow(0.85, level - 1) * speed_scale)

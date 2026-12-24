@@ -347,6 +347,17 @@ func _flood(start: int, v: int, seen: PackedByteArray) -> PackedInt32Array:
 			stack.append(k + gw)
 	return out
 
+## Continue (the help): the top half of the well empties, loose sand settles, and the piece that did
+## not fit starts again.
+func revive() -> void:
+	for i in gw * (h / 2) * G:
+		grains[i] = 0
+	rot = 0
+	pos = Vector2i(w / 2 - 2, 0)
+	over = false
+	settling = true
+	landed = false
+
 func step_seconds() -> float:
 	return maxf(0.1, 0.8 * pow(0.88, level - 1) * speed_scale)
 

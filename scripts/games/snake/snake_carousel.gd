@@ -48,9 +48,9 @@ class Menu extends Base:
 		var land := add_screen("landing", "landing", _hero("landing"))
 		corner(land, "←", kit._on_hub_pressed)
 		_titled(title(land, kit.tr("Snake").to_upper()))
-		play_btn = go_button("PLAY", _on_play, 132)
+		play_btn = go_button("Play", _on_play, 132)
 		land.add_child(play_btn)
-		var modes := pill(kit.tr("MODES"), ACCENT, 34, 96, false)
+		var modes := pill(kit.tr("Modes").to_upper(), ACCENT, 34, 96, false)
 		modes.name = "Modes"
 		kit.role(modes, "primary")
 		modes.pressed.connect(kit.go_screen.bind("modes"))
@@ -65,14 +65,14 @@ class Menu extends Base:
 		# MODES: who you play, four doors in two rows
 		var ms := add_screen("modes", "modes", _hero("modes"))
 		corner(ms, "←", kit.back_screen)
-		title(ms, kit.tr("MODES"))
+		title(ms, kit.tr("Modes").to_upper())
 		var row := door_row(ms)
 		door(row, kit.tr("Solo").to_upper(), Art.new("solo"), _start.bind(kit._solo, "Solo"))
 		door(row, kit.tr("Computer").to_upper(), Art.new("cpu"), _start.bind(kit._solo, "Computer"))
 		var row2 := door_row(ms)
 		row2.name = "Doors2"
 		door(row2, kit.tr("2 PLAYERS"), Art.new("two"), _start.bind(kit._multi, "2 Players"))
-		online_door = door(row2, kit.tr("ONLINE"), Art.new("net"), _start.bind(kit._multi, "Online"))
+		online_door = door(row2, kit.tr("🌐 Online").trim_prefix("🌐 ").to_upper(), Art.new("net"), _start.bind(kit._multi, "Online"))
 		online_door.visible = not _mode(kit._multi, "Online").is_empty()
 
 	func _titled(l: Label) -> void:
@@ -92,7 +92,7 @@ class Menu extends Base:
 		for k in heroes:
 			(heroes[k] as Control).visible = k == id or (id == "" and k == "landing")
 		if id == "landing" or id == "":
-			play_btn.text = kit.tr("Resume").to_upper() if _has_save() else kit.tr("PLAY")
+			play_btn.text = kit.tr("Resume").to_upper() if _has_save() else kit.tr("Play").to_upper()
 
 	func set_active(on: bool) -> void:
 		if on:
