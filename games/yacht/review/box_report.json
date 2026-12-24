@@ -1,6 +1,6 @@
 {
- "hash": "8453a88a231d4f50",
- "date": "2026-12-23",
+ "hash": "aa6781564c3cb2c6",
+ "date": "2026-12-24",
  "screens": [
   {
    "id": "landing",
@@ -19,6 +19,46 @@
    "run": "phone 405x720"
   },
   {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🎲 Roll (2 left) (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🎲 Roll (2 left) (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 1,
+   "names": [
+    "🎲 Roll (2 left) (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@59 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@319 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
    "id": "landing",
    "boxes": 1,
    "names": [
@@ -31,6 +71,46 @@
    "boxes": 1,
    "names": [
     "▶  Start (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🎲 Roll (2 left) (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🎲 Roll (2 left) (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 1,
+   "names": [
+    "🎲 Roll (2 left) (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@59 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@319 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -47,6 +127,46 @@
    "boxes": 1,
    "names": [
     "▶  Start (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🎲 Roll (2 left) (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🎲 Roll (2 left) (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 1,
+   "names": [
+    "🎲 Roll (2 left) (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@59 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@319 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
