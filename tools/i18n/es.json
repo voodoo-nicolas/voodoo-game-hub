@@ -4646,7 +4646,7 @@
  "Gator": null,
  "Jinx": null,
  "Doc Hex": null,
- "Ruby": null,
+ "Ruby": "Rubí",
  "Tex": null,
  "Lola": null,
  "Skully": null,
@@ -18206,7 +18206,7 @@
  "Ess_Gun_Revolver": null,
  "Ess_Gun_Rifle": null,
  "Ess_Gun_Sniper": null,
- "Spaceship": null,
+ "Spaceship": "Nave espacial",
  "Ledger shards": "Fragmentos del Libro Mayor",
  "Still hidden in this sector: %s": "Aún ocultos en este sector: %s",
  "Every shard in this sector is yours.": "Todos los fragmentos de este sector son tuyos.",
@@ -18844,5 +18844,8 @@
  "Planets": "Planetas",
  "When the pile reaches the line, its lower half falls away and you play on with your score. Once a game. Your best score stays as it was before the Continue.": "Cuando las burbujas llegan a la línea, la mitad de abajo se cae y sigues jugando con tus puntos. Una vez por partida. Tu mejor puntuación queda como estaba antes de continuar.",
  "❤ Continue drops the lower half of the pile when it reaches the line, once a game. Your best score stays as it was before.": "❤ Continuar hace caer la mitad de abajo cuando las burbujas llegan a la línea, una vez por partida. Tu mejor puntuación queda como estaba antes.",
- "+points": null
+ "+points": null,
+ "Fly, aim and split the rocks before they split you.": "Vuela, apunta y parte las rocas antes de que te partan a ti.",
+ "After game over, you get three ships back and play on in the same wave. Once a game. Your best score stays as it was before the Continue.": "Al terminar la partida, recuperas tres naves y sigues en la misma oleada. Una vez por partida. Tu mejor puntuación queda como estaba antes de continuar.",
+ "❤ Continue gives you three ships back in the same wave after game over, once a game. Your best score stays as it was before.": "❤ Continuar te devuelve tres naves en la misma oleada al terminar la partida, una vez por partida. Tu mejor puntuación queda como estaba antes."
 }
