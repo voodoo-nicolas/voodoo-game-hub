@@ -6,11 +6,11 @@ const ID := "frog_crossing"
 const TITLE := "Road Hopper"
 const GOAL := "Get your frog across the road and the river into all five homes at the top."
 const HOW := [
-	"Swipe (or use the arrow keys) to hop one square up, down, left or right.",
+	"Swipe, tap the arrows or use the arrow keys to hop one square. A quick tap on the field hops forward.",
 	"On the road, dodge the cars. On the river, ride the logs — the water is deadly.",
 	"Each life has 30 seconds. Getting hit, falling in or running out of time costs a life.",
 	"Fill all five homes to reach the next, faster level. You have three lives.",
-	"⏸ pauses the game. A round can't be saved for later: leaving it ends it.",
+	"⏸ pauses the game. Leave it and Resume on the Home screen carries on the same game.",
 ]
 const TIPS := [
 	"Every new row you reach is 10 points; a home is worth 50 plus a bonus for the time left.",

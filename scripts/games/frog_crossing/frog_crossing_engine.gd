@@ -19,6 +19,9 @@ var time_left: float = LIFE_TIME
 var best_row: int = 12
 var over: bool = false
 var death_flash: float = 0.0
+## What happened since the game last looked, for sounds and effects: [what, where]; what = home, level, road, river,
+## time or hedge (the last four cost a life). The game empties it.
+var events: Array = []
 
 func reset() -> void:
 	lives = 3
@@ -26,8 +29,54 @@ func reset() -> void:
 	level = 1
 	over = false
 	homes = [false, false, false, false, false]
+	death_flash = 0.0
+	events.clear()
 	_build_lanes()
 	_respawn()
+
+## Continue after game over (the help): three lives, the same level, the homes already filled stay filled.
+func revive() -> void:
+	lives = 3
+	over = false
+	death_flash = 0.6
+	_respawn()
+
+## The game as plain numbers, for Resume. Lengths and speeds follow from the level.
+func to_dict() -> Dictionary:
+	return {"frog": [frog.x, frog.y], "homes": homes.map(func(h): return int(h)), "lives": lives, "score": score,
+		"level": level, "time": time_left, "best_row": best_row,
+		"lanes": lanes.map(func(l): return l.objects.map(func(o): return fposmod(o.x, float(COLS + 4))))}
+
+## False (and a new game) when the save makes no sense.
+func from_dict(d: Dictionary) -> bool:
+	reset()
+	if not (_numbers(d.get("frog"), 2) and _numbers(d.get("homes"), HOMES.size()) and d.get("lanes") is Array and d.lanes.size() == ROWS):
+		return false
+	var fx := float(d.frog[0])
+	var fy := int(d.frog[1])
+	if int(d.get("lives", 0)) < 1 or int(d.get("level", 0)) < 1 or fx < -0.4 or fx > COLS - 0.6 or fy < 1 or fy > ROWS - 1:
+		return false
+	level = int(d.level)
+	_build_lanes()
+	for i in ROWS:
+		if not _numbers(d.lanes[i], lanes[i].objects.size()):
+			reset()
+			return false
+	for i in ROWS:
+		for k in lanes[i].objects.size():
+			lanes[i].objects[k].x = float(d.lanes[i][k])
+	lives = int(d.lives)
+	score = maxi(0, int(d.get("score", 0)))
+	homes = d.homes.map(func(h): return int(h) != 0)
+	if not homes.has(false):
+		homes = [false, false, false, false, false]
+	frog = Vector2(fx, fy)
+	time_left = clampf(float(d.get("time", LIFE_TIME)), 1.0, LIFE_TIME)
+	best_row = clampi(int(d.get("best_row", 12)), 1, 12)
+	return true
+
+static func _numbers(a: Variant, n: int) -> bool:
+	return a is Array and a.size() == n and a.all(func(v): return v is float or v is int)
 
 func _build_lanes() -> void:
 	lanes.clear()
@@ -73,18 +122,21 @@ func _land_home() -> void:
 	var col := int(round(frog.x))
 	var slot := HOMES.find(col)
 	if slot == -1 or homes[slot]:
-		_die()
+		_die("hedge")
 		return
 	homes[slot] = true
+	events.append(["home", frog])
 	score += 50 + int(time_left) * 2
 	if not homes.has(false):
 		score += 200
 		level += 1
+		events.append(["level", frog])
 		homes = [false, false, false, false, false]
 		_build_lanes()
 	_respawn()
 
-func _die() -> void:
+func _die(how: String) -> void:
+	events.append([how, frog])
 	lives -= 1
 	death_flash = 0.6
 	if lives <= 0:
@@ -112,7 +164,7 @@ func step(delta: float) -> void:
 			o.x += lane.speed * delta
 	time_left -= delta
 	if time_left <= 0.0:
-		_die()
+		_die("time")
 		return
 	var row := int(frog.y)
 	var lane: Dictionary = lanes[row]
@@ -120,7 +172,7 @@ func step(delta: float) -> void:
 	if lane.kind == "road":
 		for o in lane.objects:
 			if _covers(o, cx, 0.3):
-				_die()
+				_die("road")
 				return
 	elif lane.kind == "river":
 		var riding := false
@@ -129,11 +181,11 @@ func step(delta: float) -> void:
 				riding = true
 				break
 		if not riding:
-			_die()
+			_die("river")
 			return
 		frog.x += lane.speed * delta
 		if frog.x < -0.4 or frog.x > COLS - 0.6:
-			_die()
+			_die("river")
 
 ## Screen-space cell x of an object's left edge (can be off-grid).
 static func object_x(obj: Dictionary) -> float:
