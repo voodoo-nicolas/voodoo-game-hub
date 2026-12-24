@@ -135,7 +135,7 @@ const STRINGS := {
 		"Whatever you start from a setup screen becomes Quick Play.": "Lo último que empieces desde una pantalla de preparación pasa a ser el Juego rápido.",
 		"Win rate": "Porcentaje de victorias",
 		"Wins": "Victorias",
-		"With 2 to 4 players, pass the phone: you take turns, one puzzle each, and the highest score wins.": "Con 2 a 4 jugadores, pásense el teléfono: juegan por turnos, un puzzle cada uno, y gana quien tenga más puntos.",
+		"With 2 to 4 players, pass the phone: you take turns, one puzzle each, and the highest score wins. No hints when you play each other.": "Con 2 a 4 jugadores, pásense el teléfono: juegan por turnos, un puzzle cada uno, y gana quien tenga más puntos. Sin pistas cuando juegan entre ustedes.",
 		"Without hints: %d (this counts for your record)": "Sin pistas: %d (esto cuenta para tu récord)",
 		"Work out the word or phrase the emoji spell, and type it in.": "Descubre la palabra o frase que forman los emoji y escríbela.",
 		"You get one help in this game. It comes back 12 hours after you use it. Subscribers get 5 a day.": "Tienes una ayuda en este juego. Vuelve 12 horas después de usarla. Los suscriptores tienen 5 al día.",

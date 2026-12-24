@@ -42,6 +42,7 @@ var typed: String = ""
 var tier_pick: int = 0
 var playing: bool = false
 
+const HELP_HINT := {"text": "💡 Hint", "how": "Types the next letter of the answer."}   # solo rounds only
 var hint_btn: Button  # 💡 Hint (the kit keeps its count)
 var wide: bool = false  # Dec-2026 audit: PC window = emoji card left, answer + keyboard right
 
@@ -277,7 +278,7 @@ func _build_ui() -> void:
 		"resume_text": _resume_text,
 		"restart": _restart,
 		"daily_helps": true,   # money model (owner 2026-12-23): 1 free help every 12 h, subscribers 5 a day
-		"helps": [{"text": "💡 Hint", "how": "Types the next letter of the answer.", "action": _hint_now}],
+		"helps": [HELP_HINT.merged({"action": _hint_now})],
 		"board_note": "Your best score in one solo round. Puzzles solved with a hint don't count.",
 	})
 	add_child(home)
@@ -458,7 +459,7 @@ func _on_hint() -> void:
 
 ## 💡 help (STANDARDS §17): types the next letter of the answer.
 func _hint_now() -> bool:
-	if not playing or engine.is_over():
+	if not playing or engine.is_over() or engine.players > 1:   # no help against a friend: a subscriber has more a day
 		return false
 	typed = engine.hint()
 	_sfx("powerup")
@@ -537,6 +538,9 @@ func _restart() -> void:
 func _begin_play() -> void:
 	playing = true
 	typed = engine.prefix()
+	# Tier perks: no help when people play each other on one phone (button and pause menu).
+	hint_btn.visible = engine.players == 1
+	home.cfg["helps"] = [HELP_HINT.merged({"action": _hint_now})] if engine.players == 1 else []
 	end_dialog.visible = false
 	_clear_feedback()
 	_render()
