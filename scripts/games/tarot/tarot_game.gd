@@ -16,6 +16,7 @@ const SoundLib = preload("res://scripts/games/tarot/sound_lib.gd")
 ## `hub.py sync` (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/tarot/home_kit.gd")
 const LandingStyles = preload("res://scripts/games/tarot/landing_styles.gd")
+const Carousel = preload("res://scripts/games/tarot/tarot_carousel.gd")
 const Fx = preload("res://scripts/games/tarot/fx_lib.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
@@ -236,11 +237,16 @@ func _build_ui() -> void:
 		"help": preload("res://scripts/games/tarot/tarot_help.gd"),
 		"info": info,
 		"accent": HomeKit.PURPLE,
-		"art": "res://games/tarot/landing_bg.jpg",
-		"art_title": [0.116, 0.157],   # the painted title (tools/tarot_art.py)
+		"art": "res://games/tarot/landing_portrait.jpg",   # was landing_bg.jpg with "art_title" [0.116, 0.157]: the title is landing_title.webp now
 		# Round floating Landing (docs/claude/landing-styles.md); "art" above is the stack's fallback.
-		"landing": "list",
-		"landing_style": LandingStyles,
+		# Since 2026-12-24 the carousel standard with the same two pictures and title (was "landing": "list" with
+		# LandingStyles: 11 framed rows and icons, STANDARDS §19f allows 3).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
 		"landing_title_art": "res://games/tarot/landing_title.webp",
 		"landing_art": {"portrait": "res://games/tarot/landing_portrait.jpg", "wide": "res://games/tarot/landing_wide.jpg"},
 		"orb_color": Color("e0bf4d"),
