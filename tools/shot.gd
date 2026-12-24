@@ -102,8 +102,13 @@ func _run(scene: String, steps: Array) -> void:
 			for i in 4:
 				await process_frame
 		elif step.begins_with("call:"):
-			if current_scene != null and current_scene.has_method(arg):
-				current_scene.call(arg)
+			# "call:_end_match,0" passes values too (2026-12-24), so a result screen is reached with its real text.
+			var bits := arg.split(",")
+			if current_scene != null and current_scene.has_method(bits[0]):
+				var vals: Array = []
+				for i in range(1, bits.size()):
+					vals.append(str_to_var(bits[i]))
+				current_scene.callv(bits[0], vals)
 			else:
 				print("STEP FAILED: no method ", arg)
 		elif step == "kit:setup_solo" or step == "kit:setup_multi":

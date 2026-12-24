@@ -135,16 +135,16 @@ dominoes,dice,S11 Stickers (new; was Monument = Shut the Box),compact,dark dotte
 pig,dice,S6 Slabs (kept),compact,plum hills + neon dice logo,pinks,own title.ttf,n,2026-12-18
 bunco,dice,owner picture Landing on a phone (kept); S16 Brass Plaque over the picture on a wide window (new),compact,owner picture (bears at a dice table),orange / green / violet,own title.ttf,n,2026-12-18
 ship_captain_crew,dice,S3 Rail List (kept),compact,navy bokeh + neon dice logo,gold / blue,own title.ttf,n,2026-12-18
-party_spinner,party,S9 Bento Tiles (new; was S2 Center Ring),compact,night gradient + the 16-sector wheel as art,red / yellow / blue,own title.ttf,n,2026-12-18
-charades,party,S7 Split over the owner picture's wide cut (new; the game is always sideways),compact,owner picture (actor on a stage; painted title),purple / yellow,painted title (own title.ttf on older apps),n,2026-12-18
-truth_or_dare,party,S13 Ransom Note (new; was S8 Split = Charades' wide Landing),compact,pink / dotted paper split + two neon cards,pink / green / black,own title.ttf,n,2026-12-18
-fortune_ball,party,S1 Corner Ghost (kept),compact,night violet + the crystal ball with the eye,violet / blue / indigo,own title.ttf,n,2026-12-18
-spirit_board,party,S4 Monument (new; was S1 Ghost = Fortune Ball),compact,near-black violet + the board with planchette,lilac / mint / candle gold,own title.ttf (dripping),n,2026-12-18
-fastest_finger,party,S11 Sticker Board (kept),compact,dark brown dotted + GO discs,yellow / orange / red,own title.ttf,n,2026-12-18
-emoji_guess,party,S8 Marquee (new; was S11 Stickers = Fastest Finger),compact,purple gradient + bulb frame,gold / pink / cyan / violet,own title.ttf,n,2026-12-18
-who_am_i,party,S10 Bento Grid (kept),compact,dark green + question mark disc,lime / green / teal,own title.ttf,n,2026-12-18
-tarot,party,Landing style List over painted table (kept; landing_styles.gd),full,painted fortune-teller table + mist + candle lights,gold / indigo / violet,painted title art,n,2026-12-18
-hue_hunt,party,S13 Holo Panel (new; was S11 Stickers: title cut on PC),compact,dark indigo + viewfinder frame + camera on a pedestal,red / green / blue sensor triad + gold,own title.ttf,n,2026-12-18
+party_spinner,party,carousel (stock; one screen; was Bento),full,owner picture whole on violet with falling confetti (code),yellow / pink / blue / green,title painted in the picture,y,2026-12-24
+charades,party,carousel (stock; one screen; was Split),full,owner picture whole: the wide cut sideways and the tall one upright; sweeping stage lights (code),purple / yellow,title painted in the picture,y,2026-12-24
+truth_or_dare,party,carousel (stock; Landing + setup with two decks; was Ransom Note),full,owner picture whole on night violet with rising sparks (code),pink / orange / blue,title painted in the picture,y,2026-12-24
+fortune_ball,party,carousel (stock; Landing + two voices; was Corner Ghost),full,owner picture whole in drifting smoke and bubbles (code),grey violet / ice blue,title painted in the picture,y,2026-12-24
+spirit_board,party,carousel (stock; Landing + two ways to ask; was Monument),full,owner picture whole with candlelight and teal wisps (code),black / teal / candle orange,own title above the picture,y,2026-12-24
+fastest_finger,party,carousel (stock; Landing + players and challenge; was Sticker Board),full,owner picture whole over turning show rays (code),blue / red / yellow,title painted in the picture,y,2026-12-24
+emoji_guess,party,carousel (stock; Landing + players and difficulty; was Marquee),full,owner picture whole with faint emoji floating (code),indigo / yellow / pink,title painted in the picture,y,2026-12-24
+who_am_i,party,carousel (stock; Landing + players and clue speed; was Bento Grid),full,owner picture whole in mist under a constellation (code),slate blue / ice / violet,title painted in the picture,y,2026-12-24
+tarot,party,carousel (stock; Landing + readings as pictures; was painted List),full,the owner's two table pictures whole (upright / wide) with mist and gold dust (code),violet / gold,painted title (landing_title.webp; text in Spanish),y,2026-12-24
+hue_hunt,party,carousel (stock; Landing + ways to hunt; was Holo Panel),full,owner picture whole in lamplight dust with a viewfinder (code),sepia / red / lamp gold,title painted in the picture,y,2026-12-24
 guess_person,party,Stock carousel (kept; menu_carousel.gd, face-card thread),compact,near-black + the cover's crowd of faces,gold / green PLAY,kit font,y,2026-12-18
 quick_math,intelligence,S8 Marquee (new; was S6 Slabs = Rectangles),compact,night blue gradient + bulb frame + 7 x 8 = 56,cyan / yellow / pink / green,own title.ttf,n,2026-12-18
 arrow_cube,puzzle,S18 Diamond Tree (kept 2026-12-22),compact,deep blue starfield + the owner picture whole in the logo slot (was a code-drawn cube),ice cyan / amber,kit font,n,2026-12-22

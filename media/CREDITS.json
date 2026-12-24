@@ -5231,6 +5231,94 @@
    "date": "2026-11-13"
   },
   {
+   "file": "games/party_spinner/landing_bg.jpg",
+   "what": "Party Spinner Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/partyspinner.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/truth_or_dare/landing_bg.jpg",
+   "what": "Truth or Dare Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/truth.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/fortune_ball/landing_bg.jpg",
+   "what": "Fortune Ball Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Fortune Ball.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/spirit_board/landing_bg.jpg",
+   "what": "Spirit Board Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Spirit Board.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/fastest_finger/landing_bg.jpg",
+   "what": "Fastest Finger Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/fastestfinger.png",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/emoji_guess/landing_bg.jpg",
+   "what": "Emoji Guess Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Emojiguess.png",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/who_am_i/landing_bg.jpg",
+   "what": "Who Am I? Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/whoami.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/hue_hunt/landing_bg.jpg",
+   "what": "Camera Hunter Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Camera Hunt/CameraHuntPreview.png",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
    "file": "games/alien_attack/landing_bg.jpg",
    "what": "Alien Attack Landing picture (owner picture, whole)",
    "source": "owner preview picture D:/Dev/Minigame Art/Alien Attack.png",

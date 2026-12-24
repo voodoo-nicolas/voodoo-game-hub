@@ -50,5 +50,13 @@ func _init() -> void:
 	e2.load_data()
 	if not e2.from_dict(d) or e2.queue != e.queue or e2.scores != e.scores:
 		fails += 1; print("FAIL: save round trip")
+	# tier perks 2026-12-24: only points earned without a hint count for the record
+	e.new_game(0, 1, false)
+	e.solve_current()
+	e.hint()
+	e.solve_current()
+	if e.scores[0] != 170 or e.clean != 100: fails += 1; print("FAIL: clean score ", e.scores[0], " / ", e.clean)
+	e2.from_dict(JSON.parse_string(JSON.stringify(e.to_dict())))
+	if e2.clean != 100: fails += 1; print("FAIL: clean score not saved")
 	print("emoji_guess: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails else 0)
