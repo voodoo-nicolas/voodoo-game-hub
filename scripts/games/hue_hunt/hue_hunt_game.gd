@@ -419,6 +419,10 @@ func _hunts_today() -> int:
 func _hunts_over() -> bool:
 	return HomeKit.demo("hue_hunt") and _hunts_today() >= DEMO_HUNTS
 
+## The card's first line (paywall.gd): the demo comes back tomorrow, so say so.
+func _demo_note() -> void:
+	get_tree().set_meta("hub_card_note", tr("That was today's %d free hunts. More tomorrow, or as many as you like with the full game.") % DEMO_HUNTS)
+
 func _count_hunt() -> void:
 	SaveUtil.write(DEMO_PATH, {"day": Time.get_date_string_from_system(), "n": _hunts_today() + 1})
 
@@ -442,6 +446,7 @@ func _start_free(id: String) -> void:
 
 func _begin(m: String, p: Array) -> void:
 	if _hunts_over():
+		_demo_note()
 		home.demo_home("hue_hunt")
 		return
 	_count_hunt()
@@ -1190,6 +1195,7 @@ func _on_book_pick(id: String) -> void:
 
 func _open_mp_setup() -> void:
 	if _hunts_over():
+		_demo_note()
 		home.open_full("hue_hunt")
 		return
 	var parts: Array = home.card("👥 " + tr("Host a game"))
@@ -1252,6 +1258,7 @@ func _host_now(c: Control) -> void:
 
 func _open_join() -> void:
 	if _hunts_over():
+		_demo_note()
 		home.open_full("hue_hunt")
 		return
 	_watch_lobby()

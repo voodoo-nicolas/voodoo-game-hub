@@ -28,7 +28,15 @@ func _init(for_game: Dictionary, allowed: Callable = Callable()) -> void:
 	game = for_game
 	on_allowed = allowed
 
+## A game's own first line for the card, shown once (already translated): the game sets it with
+## get_tree().set_meta("hub_card_note", ...) right before it opens the card (Camera Hunter: "more tomorrow").
+const NOTE_META := "hub_card_note"
+var _note := ""
+
 func _ready() -> void:
+	if get_tree().has_meta(NOTE_META):
+		_note = str(get_tree().get_meta(NOTE_META))
+		get_tree().remove_meta(NOTE_META)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -98,7 +106,7 @@ func _build() -> void:
 		if game.is_empty():
 			_label("⭐ " + Brand.NAME, 40, pal.accent)
 		else:
-			_label(tr("This part is in the full game."), 28, pal.card_message)
+			_label(tr("This part is in the full game.") if _note == "" else _note, 28, pal.card_message)
 		_offer()
 
 	status_label = _label("", 24, pal.update)

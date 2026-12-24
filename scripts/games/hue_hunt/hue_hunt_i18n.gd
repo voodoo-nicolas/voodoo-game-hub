@@ -191,6 +191,7 @@ const STRINGS := {
 		"Tap the spot to sample: the game reads a small square there and shows your % match.": "Toca el lugar que quieres medir: el juego lee un cuadradito ahí y muestra tu % de parecido.",
 		"Target": "Objetivo",
 		"Text & button size": "Tamaño del texto y botones",
+		"That was today's %d free hunts. More tomorrow, or as many as you like with the full game.": "Esas fueron tus %d cacerías gratis de hoy. Mañana hay más, o todas las que quieras con el juego completo.",
 		"The blend of %s and %s": "La mezcla de %s y %s",
 		"The camera is switched off for this app.": "La cámara está desactivada para esta app.",
 		"The darkest thing you can find": "Lo más oscuro que encuentres",
