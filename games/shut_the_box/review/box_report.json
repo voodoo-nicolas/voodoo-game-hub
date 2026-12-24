@@ -1,0 +1,177 @@
+{
+ "hash": "6bf1a2c341900d73",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "🎲🎲 Roll (Button)",
+    "🎲 Roll one die (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "🎲🎲 Roll (Button)",
+    "🎲 Roll one die (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 2,
+   "names": [
+    "🎲🎲 Roll (Button)",
+    "🎲 Roll one die (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@45 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@300 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "🎲🎲 Roll (Button)",
+    "🎲 Roll one die (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "🎲🎲 Roll (Button)",
+    "🎲 Roll one die (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 2,
+   "names": [
+    "🎲🎲 Roll (Button)",
+    "🎲 Roll one die (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@45 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@300 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "🎲🎲 Roll (Button)",
+    "🎲 Roll one die (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "🎲🎲 Roll (Button)",
+    "🎲 Roll one die (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 2,
+   "names": [
+    "🎲🎲 Roll (Button)",
+    "🎲 Roll one die (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@45 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@300 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

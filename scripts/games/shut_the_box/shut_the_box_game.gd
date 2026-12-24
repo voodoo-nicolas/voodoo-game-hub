@@ -25,6 +25,8 @@ func _process(delta: float) -> void:
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
+const SAVE_PATH := "user://shut_the_box_save.json"
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
@@ -35,6 +37,8 @@ const COLOR_FELT := Color(0.03, 0.04, 0.1)
 const COLOR_WOOD := Color("ffae2b")
 const COLOR_WOOD_DOWN := Color(0.4, 0.28, 0.1)
 
+var started := false  # a round is on (not just the one behind Home)
+var helped := false   # a help was used in this game: the round does not count (STANDARDS §17.2c)
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
 var engine: STBEngine
@@ -60,6 +64,7 @@ func _ready() -> void:
 	engine = STBEngine.new()
 	_build_ui()
 	_start_new_game()
+	started = false
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -140,6 +145,8 @@ func _build_ui() -> void:
 	mode_btn = _button("", _toggle_mode)
 	HomeKit.bare_button(mode_btn, HomeKit.BUTTON)  # STANDARDS §19f: only the two Roll buttons keep a box
 	rows.add_child(mode_btn)
+	# Dec-2026 audit (§8.6): a wide (PC) window gets the board on the left and the rest on the right.
+	DiceKit.side_by_side(self, root, board, [status_label, rm])  # wide window
 
 	cpu_timer = Timer.new()
 	cpu_timer.wait_time = 0.8
@@ -150,6 +157,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _start_new_game},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	DiceKit.plain_dialog(end_dialog, HomeKit, [roll_btn, roll_one_btn, mode_btn])
 	add_child(end_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/shut_the_box/shut_the_box_help.gd"))
@@ -171,6 +179,9 @@ func _button(text: String, action: Callable) -> Button:
 
 func _start_new_game() -> void:
 	cpu_timer.stop()
+	started = true
+	helped = false
+	DiceKit.show_helps(home, not two_player)
 	engine.reset()
 	phase = "roll"
 	selected = []
@@ -283,6 +294,7 @@ func _cpu_step() -> void:
 
 func _finish() -> void:
 	phase = "over"
+	SaveUtil.delete(SAVE_PATH)
 	var msg: String
 	if two_player:
 		var p2 := engine.score() if p2_turn else 99
@@ -307,7 +319,11 @@ func _finish() -> void:
 		msg = tr("You shut the box!") if player_score == 0 else tr("Your score: %d") % player_score
 		if info:
 			info.add("Rounds played")
-			if player_score == 0:
+			if helped:  # no board, no record with a help
+				if player_score == 0:
+					info.celebrate("Solved!")
+				msg += "\n" + tr("You used a help: this round doesn't count on the board.")
+			elif player_score == 0:
 				info.add("Boxes shut")
 				info.celebrate("Solved!")
 			elif info.low("Lowest score", player_score) and player_score > 0:
@@ -326,10 +342,14 @@ func _finish() -> void:
 			outcome = "win" if player_score < cpu_score else ("loss" if player_score > cpu_score else "draw")
 			msg += {"win": tr("You win!"), "loss": tr("You lose!"), "draw": tr("It's a draw!")}[outcome]
 		if info:
-			if player_score == 0:
+			if player_score == 0 and not helped:
 				info.add("Boxes shut")
-			info.result(outcome)
-			msg += "\n" + info.summary()
+			if helped and outcome == "win":  # the board and the wins only count rounds without a help
+				info.celebrate(tr("You win!"))
+				msg += "\n" + tr("You used a help: this round doesn't count on the board.")
+			else:
+				info.result(outcome)
+				msg += "\n" + info.summary()
 	_refresh(msg.split("\n")[0])
 	end_dialog.get_meta("message_label").text = msg
 	end_dialog.visible = true
@@ -432,7 +452,8 @@ func _draw_board() -> void:
 
 ## Dec-2026 audit: dice drawn by the dice kit. The flat dice they replace are kept below.
 func _draw_die(r: Rect2, v: int, seed_i: int = 0) -> void:
-	DiceKit.draw(board, r, v, {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP, "neon": HomeKit.CYAN,
+	var wear := DiceKit.wear(HomeKit, DIE_BODY, DIE_PIP)  # a subscriber's dice colour
+	DiceKit.draw(board, r, v, {"classic": _is_classic(), "body": wear[0], "pip": wear[1], "neon": HomeKit.CYAN,
 		"t": DiceKit.left(shake, ROLL_TIME), "seed": seed_i})
 
 #func _draw_die(r: Rect2, v: int) -> void:
@@ -481,7 +502,12 @@ func _build_home() -> void:
 			{"text": "👥 2 Players", "sub": "Take turns on one phone", "multi": true, "action": _new_mode.bind("two")},
 		],
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Shuts the best tiles for this roll.", "action": _help_pick}],
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
+		"daily_helps": true,  # money model (tier perks 2026-12-24): 1 help / 12 h, subscriber 5 a day
+		"options": _add_dice_options,
+		"helps": [{"text": "💡 Hint", "how": "Shuts the best tiles for this roll. A round with a help doesn't count on the board.", "action": _help_pick}],
 		"board": "Boxes shut",
 		"board_note": "Times you shut the box, all time.",
 	})
@@ -506,6 +532,7 @@ func _draw_home_logo(c: Control) -> void:
 func _new_mode(m: String) -> void:
 	vs_computer = m == "cpu"
 	two_player = m == "two"
+	SaveUtil.delete(SAVE_PATH)
 	_start_new_game()
 
 func _sfx(sound: String) -> void:
@@ -520,11 +547,93 @@ func _sfx(sound: String) -> void:
 
 ## 💡 help: shuts the best tiles for this roll.
 func _help_pick() -> bool:
-	if phase != "pick":
+	if phase != "pick" or two_player:
 		return false
 	var combo: Array = engine.best_combo()
 	if combo.is_empty():
 		return false
 	selected = combo.duplicate()
+	helped = true
 	_after_pick()
 	return true
+
+# ---------- save / resume (N5; tier-perks pass 2026-12-24) ----------
+# The round as it stands: the tiles, the roll to play, whose round it is. The computer's round goes on from there.
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_save_game()
+
+func _save_game() -> void:
+	if not started or engine == null or phase == "over":
+		return
+	if phase == "roll" and engine.score() == 45 and not p2_turn:
+		return  # nothing played yet
+	SaveUtil.write(SAVE_PATH, {"cpu": vs_computer, "two": two_player, "phase": phase, "up": engine.up, "dice": engine.dice,
+		"total": engine.total, "player_score": player_score, "p2": p2_turn, "helped": helped})
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if d == null or not d.get("up") is Array or d.up.size() != STBEngine.TILES + 1:
+		_start_new_game()
+		return
+	vs_computer = bool(d.get("cpu", true))
+	two_player = bool(d.get("two", false))
+	_start_new_game()
+	for n in range(1, STBEngine.TILES + 1):
+		engine.up[n] = bool(d.up[n])
+	engine.dice = []
+	for v in d.get("dice", []):
+		engine.dice.append(clampi(int(v), 1, 6))
+	engine.total = int(d.get("total", 0))
+	player_score = int(d.get("player_score", -1))
+	p2_turn = bool(d.get("p2", false))
+	helped = bool(d.get("helped", false))
+	phase = str(d.get("phase", "roll"))
+	match phase:
+		"pick":
+			_refresh(tr("You rolled %d — tap tiles that add up to %d.") % [engine.total, engine.total])
+		"cpu":
+			_refresh(tr("Your score: %d") % player_score)
+			cpu_timer.start()
+		_:
+			phase = "roll"
+			_refresh(tr("Roll again!"))
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	if d == null or not d.get("up") is Array:
+		return ""
+	return tr("Tiles still up: %d") % d.up.slice(1).count(true)
+
+## ⚙ Options: the dice colours for subscribers (dice kit).
+func _add_dice_options(box: VBoxContainer) -> void:
+	DiceKit.add_options(home, HomeKit, box, DIE_BODY, DIE_PIP)
+
+# ---------- review steps (tools/box_steps.json; never called by the game) ----------
+
+func review_options() -> void:
+	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	home._show_options()
+
+func review_play() -> void:
+	home.hide_home()
+	_new_mode("cpu")
+	engine.up = [false, true, true, true, false, true, true, true, false, false]
+	engine.dice = [3, 5]
+	engine.total = 8
+	phase = "pick"
+	selected = [3]
+	_refresh(tr("You rolled %d — tap tiles that add up to %d.") % [8, 8] + "\n" + tr("Selected: %d") % 3)
+
+func review_multi() -> void:
+	home.hide_home()
+	_new_mode("two")
+
+func review_over() -> void:
+	home.hide_home()
+	_new_mode("solo")
+	engine.up = [false, true, true, false, false, false, false, false, false, false]
+	helped = true
+	player_score = 3
+	_finish()
