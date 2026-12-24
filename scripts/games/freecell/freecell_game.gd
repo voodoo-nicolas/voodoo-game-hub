@@ -301,7 +301,6 @@ func _build_home() -> void:
 	home = HomeKit.new({
 		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
 		"daily_helps": true,  # money model (owner 2026-12-23): 1 hint per 12 h, subscribers 5 a day
-		"options": _add_card_backs,
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema; colours analogous cyan/blue/indigo.
 		"landing": "cinema",
 		"landing_style": MenuStyles,
@@ -325,10 +324,6 @@ func _build_home() -> void:
 	})
 	add_child(home)
 	CardBacks.refresh(HomeKit.full_access())
-
-## ⚙ Options: the card backs (subscriber looks).
-func _add_card_backs(body: VBoxContainer) -> void:
-	CardBacks.add_options(home, body, _redraw_cards)
 
 ## Reviews for hub.py boxes (tools/box_steps.json).
 func review_win() -> void:
