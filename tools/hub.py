@@ -855,8 +855,12 @@ TERRAIN_GEN = TEMPLATES / "terrain_gen.gd"
 MENU_CAROUSEL = TEMPLATES / "menu_carousel.gd"
 # The dice kit (Dec-2026 audit): one shaded, tumbling die for every dice game; copied the same way.
 DICE_KIT = TEMPLATES / "dice_kit.gd"
+# Card backs (tier perks 2026-12-24): the subscriber looks of every card game; copied the same way.
+CARD_BACKS = TEMPLATES / "card_backs.gd"
+# Daily chips (owner 2026-12-24): the one-a-day stack of Blackjack and Poker; copied the same way.
+DAILY_CHIPS = TEMPLATES / "daily_chips.gd"
 #KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL)
-KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL, DICE_KIT)
+KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL, DICE_KIT, CARD_BACKS, DAILY_CHIPS)
 
 
 def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
