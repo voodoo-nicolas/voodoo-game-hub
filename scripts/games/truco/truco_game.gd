@@ -146,7 +146,7 @@ func _build_ui() -> void:
 	add_child(round_dialog)
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Play Again"), "action": _new_game},
-		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
+		{"text": tr("🏠 %s Home") % "Truco", "action": _go_home},
 	], true)
 	_bare_dialog(end_dialog)
 	add_child(end_dialog)
@@ -301,6 +301,10 @@ func _h_fold() -> void:
 		last_msg = tr("You go to the deck (al mazo).")
 		_update()
 
+## This game speaks Rioplatense Spanish: "Vos". The space keeps it apart from the hub-wide "You" -> "Tú".
+func _you() -> String:
+	return tr("You ").strip_edges()
+
 func _envido_name(kind: String) -> String:
 	return {"envido": tr("Envido"), "real": tr("Real envido"), "falta": tr("Falta envido")}[kind]
 
@@ -309,10 +313,10 @@ func _envido_summary(accepted: bool) -> String:
 	if r.is_empty():
 		return ""
 	if r.rejected:
-		return tr("Envido refused: %s +%d.") % [tr("You") if r.winner == 0 else tr("CPU"), r.points]
+		return tr("Envido refused: %s +%d.") % [_you() if r.winner == 0 else tr("CPU"), r.points]
 	if accepted and info and r.winner == 0:
 		info.add("Envidos won")
-	return tr("Envido: you %d, CPU %d → %s +%d.") % [r.vals[0], r.vals[1], tr("You") if r.winner == 0 else tr("CPU"), r.points]
+	return tr("Envido: you %d, CPU %d → %s +%d.") % [r.vals[0], r.vals[1], _you() if r.winner == 0 else tr("CPU"), r.points]
 
 # ---------- the computer ----------
 
@@ -458,7 +462,7 @@ func _draw_board() -> void:
 		Cards.draw_card(board, Rect2(Vector2(board.size.x / 2.0 - (small.x * n1 + 6 * (n1 - 1)) / 2.0 + k * (small.x + 6), 6), small), 0, false)
 	var white := Color(0.9, 0.95, 1)
 	board.draw_string(font, Vector2(8, 26), tr("CPU") + ("  ✋" if engine.mano == 1 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, white)
-	board.draw_string(font, Vector2(8, board.size.y - cs.y - 16), tr("You") + ("  ✋" if engine.mano == 0 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, white)
+	board.draw_string(font, Vector2(8, board.size.y - cs.y - 16), _you() + ("  ✋" if engine.mano == 0 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, white)
 	# the table: one column per trick, the computer's card above yours
 	var mw := cs.x * 0.82
 	var mh := mw * 1.5
@@ -580,6 +584,7 @@ func review_hand() -> void:
 	engine.pending = {}
 	engine.round_winner = 0
 	engine.round_points = 2
+	_refresh_actions()   # as _update() does before a real hand ends
 	_round_over()
 
 func review_win() -> void:
