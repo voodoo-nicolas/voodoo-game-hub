@@ -409,6 +409,7 @@ class Menu extends Control:
 			sb.content_margin_left = 0
 			sb.content_margin_right = 0
 			b.add_theme_stylebox_override(st, sb)
+		_bare(b)
 		b.pressed.connect(cb)
 		b.name = "Corner"
 		kit.role(b, "nav")
@@ -423,13 +424,30 @@ class Menu extends Control:
 			sb.content_margin_left = 0
 			sb.content_margin_right = 0
 			b.add_theme_stylebox_override(st, sb)
+		_bare(b)
 		b.pressed.connect(cb)
 		kit.role(b, "icon")
 		return b
 
+	## STANDARDS §19f (audit 2026-12-24): no ring or frame round the small buttons and the doors, only PLAY / START
+	## keep a shape. The glyph is bigger instead; `line` = the picked door, a green underline.
+	func _bare(b: Button, fs: int = 50, line: bool = false) -> void:
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var sb: StyleBox = StyleBoxEmpty.new()
+			if line:
+				sb = StyleBoxFlat.new()
+				sb.bg_color = Color(0, 0, 0, 0)
+				sb.border_color = Color("2bd46a")
+				sb.border_width_bottom = 5
+			b.add_theme_stylebox_override(st, sb)
+		b.add_theme_font_size_override("font_size", fs)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		b.add_theme_constant_override("outline_size", 10)
+
 	## A big door: its picture on top, one word under it.
 	func _door(word_text: String, art: Control, cb: Callable, sub: Label = null) -> Button:
 		var b := _pill("", gold(), 30, 230, false)
+		_bare(b, 30)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		kit.role(b, "choice")
 		b.pressed.connect(cb)
@@ -701,12 +719,7 @@ class Menu extends Control:
 			_mark(stake_btns[k], k == i)
 
 	func _mark(b: Button, on: bool) -> void:
-		for st in ["normal", "hover", "focus"]:
-			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
-			sb.border_color = Color("2bd46a") if on else gold().lightened(0.2)
-			sb.set_border_width_all(6 if on else 3)
-			sb.bg_color = Color(Color("2bd46a"), 0.22) if on else Color(0, 0, 0, 0.55)
-			b.add_theme_stylebox_override(st, sb)
+		_bare(b, 30, on)
 
 	func _start_cash() -> void:
 		g.prefs.stakes = stake_pick
@@ -911,6 +924,23 @@ class Menu extends Control:
 		var ic: Control = L.get_node("Icons")
 		ic.size = Vector2(s.x, 92)
 		ic.position = Vector2(0, play_btn.position.y + 160)
+		if land:   # a sideways window: the hand on the left, the game's name, PLAY and the icons on the right
+			var rx := s.x * 0.5
+			var rw := minf(s.x * 0.44, 620.0)
+			var wy := maxf(s.y * 0.2, top + kh * 1.3)
+			hand_host.position = Vector2(s.x * 0.08, s.y * 0.3)
+			hand_host.size = Vector2(s.x * 0.38, s.y * 0.6)
+			chips_pill.position = Vector2(s.x * 0.27 - 153.0, wy)
+			word.position = Vector2(rx, wy)
+			word.size = Vector2(rw, 70)
+			dots.position = Vector2(rx, wy + 78)
+			dots.size = Vector2(rw, 24)
+			L.get_node("Prev").position = Vector2(rx + rw / 2.0 - 236.0, wy + 42)
+			L.get_node("Next").position = Vector2(rx + rw / 2.0 + 140.0, wy + 42)
+			play_btn.size = Vector2(rw, 140)
+			play_btn.position = Vector2(rx, wy + 134)
+			ic.size = Vector2(rw, 92)
+			ic.position = Vector2(rx, wy + 134 + 150)
 		# variant
 		v_hand_host.position = Vector2(s.x * 0.15, s.y * 0.13)
 		v_hand_host.size = Vector2(s.x * 0.7, s.y * 0.26)

@@ -36,6 +36,7 @@ func _ready() -> void:
 	head.add_theme_constant_override("separation", 12)
 	col.add_child(head)
 	var back := HomeKit.neon_button("⬅", HomeKit.DIM, 30, 64)
+	HomeKit.bare_button(back, HomeKit.GOLD)  # §19f
 	back.custom_minimum_size.x = 76
 	back.pressed.connect(back_pressed.emit)
 	head.add_child(back)
@@ -91,10 +92,10 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	var edge: Color = HomeKit.GOLD if current else (HomeKit.LIME if got > 0 else HomeKit.DIM)
-	sb.bg_color = Color(0.02, 0.03, 0.05, 0.86).lerp(Color(edge, 1.0), 0.08 if open_stage else 0.02)  # dark glass over the room
+	# (a framed glass card per stage until 2026-12-24; now a line under each: §19f)
+	sb.bg_color = Color(edge, 0.0)
 	sb.border_color = Color(edge, 0.85 if open_stage else 0.35)
-	sb.set_border_width_all(3 if current else 2)
-	sb.set_corner_radius_all(14)
+	sb.border_width_bottom = 3 if current else 1
 	sb.set_content_margin_all(14)
 	panel.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
@@ -130,6 +131,8 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	v.add_child(HomeKit.label(tr("Third star: win in %d hands or fewer.") % int(st.fast), 20, HomeKit.DIM, true))
 	var go := HomeKit.neon_button(tr("▶ Play") if open_stage else tr("🔒 Clear %s first") % tr(str(Career.STAGES[maxi(0, Career.previous(index))].title)),
 		HomeKit.LIME if open_stage else HomeKit.DIM, 26, 66)
+	if not current:
+		HomeKit.bare_button(go, HomeKit.LIME)
 	go.disabled = not open_stage
 	go.pressed.connect(start_pressed.emit.bind(str(st.id)))
 	v.add_child(go)
