@@ -24,6 +24,11 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/air_hockey/air_hockey_help.gd")
 const TITLE_FOR_HOME := HELP.TITLE
 
+const LOOK_PATH := "user://air_hockey_look.json"
+## Colours for your own mallet (subscribers, looks only, against the computer; two players stay red and blue).
+const MALLETS := [["Classic", Color("ff3048")], ["Gold", Color("ffb800")], ["Mint", Color("12c98a")]]
+var mallet_set := 0      # ⚙ Options
+
 const LEVELS := ["Easy", "Normal", "Hard"]
 const KEYS := ["easy", "normal", "hard"]
 ## You / bottom player red, computer / top player blue: both stand out on the white
@@ -70,13 +75,20 @@ func _ready() -> void:
 	voodoo_on = Voodoo != null and Voodoo.is_on()
 	_multi_touch = DisplayServer.is_touchscreen_available()
 	_load_view()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		mallet_set = clampi(int(look.get("mallet", 0)), 0, MALLETS.size() - 1)
 	_build_ui()
 	engine.reset()
 	_music("play", "lively", 2)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and home:
+			touches.clear()
+			home.pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -191,7 +203,8 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "⏪ Take back a goal", "how": "Takes one goal away from the computer.", "action": _help_goal}],
+		# No help: a match against an opponent (money model, owner 2026-12-23). Until 2026-12-24:
+		# "helps": [{"text": "⏪ Take back a goal", "how": "Takes one goal away from the computer.", "action": _help_goal}],
 		"board": "Wins",
 		"board_note": "Games won against the computer, at any level.",
 		"options": _add_view_options,
@@ -302,6 +315,7 @@ func _restart() -> void:
 	score_bar.visible = true
 	get_node("PauseButton").visible = true
 	_apply_view()
+	_apply_mallet()
 	score_bar.set_score(engine.score, cpu_level >= 0, false)
 	_music("play", "lively", 2)
 
@@ -345,7 +359,7 @@ func _goal_banner(p: int) -> void:
 	var near_win: bool = engine.score[0] == AhEngine.WIN_AT - 1 or engine.score[1] == AhEngine.WIN_AT - 1
 	banner.text = tr("GOAL!") + ("\n" + tr("MATCH POINT") if near_win else "")
 	banner.add_theme_font_size_override("font_size", 120 if not near_win else 96)
-	banner.add_theme_color_override("font_color", P_COLORS[p - 1].lightened(0.25))
+	banner.add_theme_color_override("font_color", _p_color(p - 1).lightened(0.25))
 	banner.visible = true
 	banner.modulate.a = 1.0
 	banner.scale = Vector2(2.2, 2.2)
@@ -375,7 +389,7 @@ func _game_over() -> void:
 		if info:
 			info.add("2-player games")
 		SoundLib.play(self, "jingles/win_succeeded", -4.0)
-	var col: Color = P_COLORS[w - 1]
+	var col: Color = _p_color(w - 1)
 	# world.celebrate(col)   # confetti: only after more than 5 losses on a level (STANDARDS §6b.3-4)
 	score_bar.visible = false   # the card shows the score; ⏸ has nothing to pause
 	get_node("PauseButton").visible = false
@@ -463,6 +477,35 @@ func _load_saved_game() -> void:
 
 # ---------- view option (⚙ Options) ----------
 
+func _p_color(p: int) -> Color:
+	if p == 0 and cpu_level >= 0 and HomeKit.full_access():
+		return MALLETS[mallet_set][1]
+	return P_COLORS[p]
+
+func _apply_mallet() -> void:
+	world.my_color = _p_color(0)
+	world.set_skin(voodoo_on)
+	score_bar.my_color = _p_color(0)
+	score_bar.queue_redraw()
+
+func _add_mallet_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Your mallet"))
+	var names: Array = []
+	for i in MALLETS.size():
+		names.append(MALLETS[i][0] if sub or i == 0 else "★ " + tr(MALLETS[i][0]))
+	body.add_child(home.choice_row(names, mallet_set if sub else 0, _on_mallet_set))
+
+func _on_mallet_set(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_mallet_set.bind(i))
+		return
+	mallet_set = i
+	SaveUtil.write(LOOK_PATH, {"mallet": i})
+	_apply_mallet()
+
 func _load_view() -> void:
 	var f := FileAccess.open(VIEW_FILE, FileAccess.READ)
 	if f:
@@ -471,6 +514,7 @@ func _load_view() -> void:
 			view_3d = bool(d.get("3d", true))
 
 func _add_view_options(body: VBoxContainer) -> void:
+	_add_mallet_options(body)
 	body.add_child(home._section(tr("🎥 View")))
 	body.add_child(home.choice_row([tr("First person"), tr("Top-down")], 0 if view_3d else 1, _pick_view))
 
@@ -519,16 +563,6 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 			m.play(style, self, index, fade)
 		"prepare":
 			m.prepare(style, index)
-
-# ---------- helps (STANDARDS §17) ----------
-
-## ⏪ help (against the computer): it loses a goal.
-func _help_goal() -> bool:
-	if not started or cpu_level < 0 or engine.winner != 0 or engine.score[1] <= 0:
-		return false
-	engine.score[1] -= 1
-	score_bar.set_score(engine.score, true, false)
-	return true
 
 ## Opening the game (owner 2026-12-21: "slow load for intro video"). Drawing the 3D arcade for the first
 ## time compiles its shaders and freezes the screen meanwhile, so it waits until the hub's intro video is
@@ -586,6 +620,7 @@ class Opener extends Control:
 class ScoreBar extends Control:
 	var score := [0, 0]
 	var cpu := true
+	var my_color := Color("ff3048")
 	var pop := [0.0, 0.0]
 
 	func _init() -> void:
@@ -620,7 +655,7 @@ class ScoreBar extends Control:
 		draw_style_box(sb, Rect2(Vector2.ZERO, s))
 		var font := get_theme_default_font()
 		var names := [tr("You"), tr("CPU")] if cpu else [tr("Red"), tr("Blue")]
-		var cols := [Color("ff3048"), Color("2f7dff")]
+		var cols := [my_color, Color("2f7dff")]
 		for p in 2:
 			var cx := s.x * (0.27 if p == 0 else 0.73)
 			var col: Color = cols[p]
