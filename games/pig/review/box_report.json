@@ -1,0 +1,204 @@
+{
+ "hash": "44ad8f69116b212d",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎮  Single player (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "setup_solo",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "🎲 Roll (Button)",
+    "✋ Hold  +14 (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "🎲 Roll (Button)",
+    "✋ Hold  +14 (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 2,
+   "names": [
+    "🎲 Roll (Button)",
+    "✋ Hold (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "over",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@47 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎮  Single player (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "setup_solo",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "🎲 Roll (Button)",
+    "✋ Hold  +14 (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "🎲 Roll (Button)",
+    "✋ Hold  +14 (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 2,
+   "names": [
+    "🎲 Roll (Button)",
+    "✋ Hold (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@47 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎮  Single player (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "setup_solo",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "setup_multi",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "🎲 Roll (Button)",
+    "✋ Hold  +14 (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "🎲 Roll (Button)",
+    "✋ Hold  +14 (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 2,
+   "names": [
+    "🎲 Roll (Button)",
+    "✋ Hold (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "over",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@47 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}
