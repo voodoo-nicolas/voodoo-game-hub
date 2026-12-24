@@ -14,6 +14,7 @@ const HOW := [
 	"Grab the 🔨 hammer to smash barrels for 300 each for a few seconds. With the hammer you can't climb or jump.",
 	"The BONUS counts down while you climb. Reaching the top adds what's left to your score; if it reaches 0 you lose a life.",
 	"Each level the barrels get faster, come more often and take the ladders more. Easy, Normal and Hard set how fast it starts.",
+	"❤ Continue gives you one more life on the same level after your last one, once a game. Your best score stays as it was before.",
 	"⏸ pauses; Resume on the Home screen keeps your score, level and lives and restarts the level from the bottom.",
 ]
 const TIPS := [
