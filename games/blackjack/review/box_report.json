@@ -1,5 +1,5 @@
 {
- "hash": "f9ef40aac9d02600",
+ "hash": "83ac867c4f4407a5",
  "date": "2026-12-24",
  "screens": [
   {
@@ -113,19 +113,16 @@
   },
   {
    "id": "over",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "Next Hand (Button)",
-    "@PanelContainer@309 (PanelContainer)"
+    "Next Hand (Button)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "out",
-   "boxes": 1,
-   "names": [
-    "@PanelContainer@309 (PanelContainer)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {

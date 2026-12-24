@@ -71,6 +71,7 @@ var out_label: Label
 var offer_btn: Button
 ## The day's chips (daily_chips.gd: day, given, share) and hands = hands played, the cloud save's progress.
 var purse := {"hands": 0}
+var gift := 0               # today's chips just added, for the message
 var hand_fair := 0          # what the stack was worth on the board before this hand
 var hand_helped := false    # 💡 used in this hand: its winnings don't count for "Most chips"
 
@@ -84,6 +85,7 @@ func _ready() -> void:
 		last_bet = int(data.get("last_bet", 0))
 		_read_purse(data)
 	CardBacks.refresh(HomeKit.full_access())
+	_daily_chips()  # before the Landing is built, which shows them
 	_build_ui()
 	var tick := Timer.new()   # sitting out of chips: the wait counts down, midnight or a subscription ends it
 	tick.wait_time = 5.0
@@ -364,17 +366,23 @@ func _make_card(card: Dictionary, face_up: bool, small: bool = false) -> Control
 
 # ---------- flow ----------
 
+## The day's chips; `gift` keeps the amount until the table has shown it.
+func _daily_chips() -> void:
+	var add: int = DailyChips.top_up(purse, engine.chips, HomeKit.full_access())
+	engine.chips += add
+	gift += add
+
 func _to_betting() -> void:
-	var had: int = engine.chips
-	engine.chips += DailyChips.top_up(purse, engine.chips, HomeKit.full_access())
-	if engine.chips > had:
+	_daily_chips()
+	if gift > 0:
 		_save_game()
 	if engine.is_broke():
 		message_label.text = tr("Out of chips for today")
-	elif engine.chips > had:
-		message_label.text = tr("Today's chips: +%s") % DailyChips.num(engine.chips - had)
+	elif gift > 0:
+		message_label.text = tr("Today's chips: +%s") % DailyChips.num(gift)
 	else:
 		message_label.text = tr("Place your bet")
+	gift = 0
 	engine.phase = BlackjackEngine.Phase.BETTING
 	# First hand: the minimum is already on the table, so Deal is one tap.
 	pending_bet = min(last_bet if last_bet >= BlackjackEngine.MIN_BET else BlackjackEngine.MIN_BET, engine.chips)
