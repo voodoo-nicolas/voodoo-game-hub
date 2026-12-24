@@ -522,6 +522,7 @@ func _go_home() -> void:
 func _draw_home_logo(c: Control) -> void:
 	var w := minf(c.size.x * 0.8, 360.0) / 9.0
 	var o := Vector2(c.size.x / 2.0 - w * 4.5, c.size.y / 2.0 - w)
+	o -= Vector2(w * 0.8, 0) if size.x > size.y else Vector2(0, w * 0.9)  # clear of the Skull Mode badge
 	for n in 9:
 		var up: bool = n in [0, 3, 4, 7]
 		var r := Rect2(o + Vector2(n * w + 2, 0 if up else w * 1.1), Vector2(w - 4, w * 2.0 if up else w * 0.9))
@@ -613,7 +614,8 @@ func _add_dice_options(box: VBoxContainer) -> void:
 # ---------- review steps (tools/box_steps.json; never called by the game) ----------
 
 func review_options() -> void:
-	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
 	home._show_options()
 
 func review_play() -> void:

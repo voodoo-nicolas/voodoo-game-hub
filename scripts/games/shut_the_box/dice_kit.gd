@@ -312,6 +312,9 @@ static func plain_dialog(dlg: Control, kit, under: Array = []) -> void:
 					kit.bare_button(c, Color(0.8, 0.95, 1.0)))
 		first = false
 	dlg.visibility_changed.connect(func() -> void:
+		var msg = dlg.get_meta("message_label", null)
+		if dlg.visible and msg is Label and dlg.size.x > dlg.size.y * 1.15:
+			msg.text = msg.text.replace("\n\n", "\n")   # a low window: the card ran off the top
 		for c in under:
 			c.modulate.a = 0.0 if dlg.visible else 1.0)
 
@@ -338,7 +341,7 @@ static func side_by_side(host: Control, root: Container, board: Control, parts: 
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.size_flags_stretch_ratio = share
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
-	side.add_theme_constant_override("separation", 18)
+	side.add_theme_constant_override("separation", 10)
 	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(side)
 	var fit := func() -> void:
@@ -351,10 +354,22 @@ static func side_by_side(host: Control, root: Container, board: Control, parts: 
 			row.move_child(board, 0)
 			for p in parts:
 				p.reparent(side, false)
+				if p is MarginContainer and p.has_theme_constant_override("margin_bottom"):   # a phone's gesture bar
+					p.set_meta("phone_bottom", p.get_theme_constant("margin_bottom"))
+					p.add_theme_constant_override("margin_bottom", 8)
 		else:
 			for i in order.size():
 				if order[i].get_parent() != root:
 					order[i].reparent(root, false)
 				root.move_child(order[i], i)
+			for p in parts:
+				if p.has_meta("phone_bottom"):
+					p.add_theme_constant_override("margin_bottom", p.get_meta("phone_bottom"))
 	host.resized.connect(func() -> void: fit.call_deferred())
 	fit.call_deferred()
+
+
+## The font size (at most `fs`) at which `text` fits in `w`: a long Spanish word under a small die lost its last letter.
+static func fit_size(font: Font, text: String, w: float, fs: int) -> int:
+	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	return fs if tw <= w else maxi(11, int(floor(fs * w / tw)) - 1)
