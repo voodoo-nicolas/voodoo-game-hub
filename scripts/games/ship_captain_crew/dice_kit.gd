@@ -26,6 +26,10 @@ extends RefCounted
 ## tray(ci, rect, {classic, felt, rim, neon}) draws the rimmed felt tray the dice are thrown into.
 ##
 ## Each game picks its own body / pip / neon colours so no two dice games look the same.
+##
+## Dice colours for subscribers (tier perks 2026-12-24; looks only, Classic look): one pick for every
+## dice game. `wear(HomeKit, body, pip)` gives the colours to draw with (the game's own for a free
+## player); `add_options(home, HomeKit, box, body, pip)` adds the picker to ⚙ Options (cfg "options").
 ## Draw cost: pips are one cached disc texture (draw_texture_rect), never draw_circle.
 
 const IVORY := Color("f6f1e6")
@@ -213,3 +217,144 @@ static func tray(ci: CanvasItem, r: Rect2, o: Dictionary = {}) -> void:
 		sb.shadow_color = Color(col, 0.18)
 		sb.shadow_size = 10
 		ci.draw_style_box(sb, r)
+
+# ---------- dice colours for subscribers (looks only) ----------
+
+const COLOUR_PATH := "user://dice_colour.json"  # one pick for all dice games
+## The first is the game's own dice (free, always); then [body, pips].
+const COLOURS := [[], [Color("22335f"), Color("ffd76a")], [Color("1f8a5b"), Color("f4f1dc")],
+	[Color("6b3fa0"), Color("ffffff")], [Color("e0ac2e"), Color("3a2408")]]
+static var _pick := -1
+
+static func picked() -> int:
+	if _pick < 0:
+		_pick = 0
+		if FileAccess.file_exists(COLOUR_PATH):
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(COLOUR_PATH))
+			if d is Dictionary:
+				_pick = clampi(int(d.get("pick", 0)), 0, COLOURS.size() - 1)
+	return _pick
+
+## [body, pips] to draw with. The pick is kept while a subscription is off, just not worn.
+static func wear(kit, body: Color, pip: Color) -> Array:
+	var i := picked()
+	return COLOURS[i] if i > 0 and kit.full_access() else [body, pip]
+
+static func _on_pick(i: int, home, kit, row: Control) -> void:
+	if i > 0 and not kit.full_access():
+		home.open_offer()
+		return
+	_pick = i
+	var f := FileAccess.open(COLOUR_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"pick": i}))
+	_redraw_row(row)
+
+static func _redraw_row(row: Control) -> void:
+	for c in row.get_children():
+		if c is Control:
+			c.queue_redraw()
+
+## Five dice to tap, no frames (§19f). On an app with no subscription to offer, only subscribers see them.
+static func add_options(home, kit, box: VBoxContainer, body: Color, pip: Color, title := "Dice colour") -> void:
+	if not kit.full_access() and not kit.can_offer():
+		return
+	box.add_child(home.section(title))
+	var row := HBoxContainer.new()
+	row.name = "DiceColours"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 4)
+	box.add_child(row)
+	for i in COLOURS.size():
+		var b := Button.new()
+		b.name = "Dice%d" % i
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(88, 104)
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.draw.connect(_draw_swatch.bind(b, i, kit, body, pip))
+		b.pressed.connect(_on_pick.bind(i, home, kit, row))
+		row.add_child(b)
+	var t := Timer.new()   # a purchase on the offer card shows within a blink
+	t.wait_time = 0.4
+	t.autostart = true
+	t.timeout.connect(_redraw_row.bind(row))
+	row.add_child(t)
+	if not kit.full_access():
+		box.add_child(kit.label(home.tr("★ Subscribers choose the colour."), 21, Color(0.75, 0.8, 0.9), true))
+
+static func _draw_swatch(b: Button, i: int, kit, body: Color, pip: Color) -> void:
+	var full: bool = kit.full_access()
+	var c: Array = COLOURS[i] if i > 0 else [body, pip]
+	var s := 56.0
+	draw(b, Rect2(Vector2((b.size.x - s) / 2.0, 12.0), Vector2(s, s)), 5, {"body": c[0], "pip": c[1]})
+	if i == (picked() if full else 0):
+		b.draw_rect(Rect2(b.size.x / 2.0 - 26.0, b.size.y - 12.0, 52.0, 6.0), kit.GO)
+	elif i > 0 and not full:   # a small lock under a colour that isn't yours
+		var l := Vector2(b.size.x / 2.0, b.size.y - 16.0)
+		b.draw_arc(l + Vector2(0, -2), 6.0, PI, TAU, 10, Color(1, 1, 1, 0.9), 3.0)
+		b.draw_rect(Rect2(l + Vector2(-9, -2), Vector2(18, 14)), Color(1, 1, 1, 0.9))
+
+# ---------- small shared pieces for the dice games ----------
+
+## §19f: on a UI.build_dialog card only the first button keeps its box; the others are bare words.
+## `under` = the game's own buttons and "your turn" lines behind the card: dead while it shows, so they
+## are out of sight then (faded, not hidden: the layout must not jump).
+static func plain_dialog(dlg: Control, kit, under: Array = []) -> void:
+	var first := true
+	for b in dlg.find_children("*", "Button", true, false):
+		if not first:
+			kit.bare_button(b, Color(0.8, 0.95, 1.0))
+		else:
+			# "See board" is added to the card later, by the app
+			b.get_parent().child_entered_tree.connect(func(c: Node) -> void:
+				if c is Button and c != b:
+					kit.bare_button(c, Color(0.8, 0.95, 1.0)))
+		first = false
+	dlg.visibility_changed.connect(func() -> void:
+		for c in under:
+			c.modulate.a = 0.0 if dlg.visible else 1.0)
+
+## Helps are for games against the computer (or alone): people passing one phone play on equal terms
+## (a subscriber's 5 helps must not beat a friend), so their pause menu has no help button.
+static func show_helps(home, on: bool) -> void:
+	if home == null:
+		return
+	for e in home._help_btns:
+		if is_instance_valid(e[0]):
+			e[0].visible = on
+
+## Wide window (PC, §8.6): `board` on the left, `parts` (labels, buttons) stacked on the right.
+## On a phone everything goes back under `root` in the order it was built. Call it once, after the
+## screen is built; `share` is the width of the right side next to a board of 1.
+static func side_by_side(host: Control, root: Container, board: Control, parts: Array, share := 0.55) -> void:
+	var order: Array = root.get_children()
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 12)
+	row.visible = false
+	root.add_child(row)
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.size_flags_stretch_ratio = share
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	side.add_theme_constant_override("separation", 18)
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(side)
+	var fit := func() -> void:
+		var wide: bool = host.size.x > host.size.y * 1.15
+		if wide == row.visible:
+			return
+		row.visible = wide
+		if wide:
+			board.reparent(row, false)
+			row.move_child(board, 0)
+			for p in parts:
+				p.reparent(side, false)
+		else:
+			for i in order.size():
+				if order[i].get_parent() != root:
+					order[i].reparent(root, false)
+				root.move_child(order[i], i)
+	host.resized.connect(func() -> void: fit.call_deferred())
+	fit.call_deferred()
