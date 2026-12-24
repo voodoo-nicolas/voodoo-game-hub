@@ -7,6 +7,7 @@ Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
+- **Deadly Divas hub pictures** (2026-12-24, on master): `media/hub/game_art/sniper_shot/` tile + hero (the owner's picture, name lettered). Until then apps show its 🎯 icon.
 - **Spanish word "Sports" = "Deportes"** (2026-12-24, on master): `scripts/common/strings_es.gd`, from the Party games audit (Charades category).
 - **Bolt Towers hub pictures** (2026-12-24, branch `game/bolt-sort`): `media/hub/game_art/bolt_towers/` tile + hero, rendered from the game. Until then apps show its 🔩 icon.
 - **Digit Danger hub picture** (2026-12-24): `media/hub/game_art/digit_danger/` (code-drawn, until the owner makes art). Apps without it show the game's icon.
