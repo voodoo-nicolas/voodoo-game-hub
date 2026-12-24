@@ -1371,6 +1371,7 @@ NO_SKULL_MODE = {
 
 NO_HELPS = {
     "archery": "head-to-head duel: a help would favour one shooter",
+    "sniper_shot": "head-to-head duel, turn about: a help would favour one side",
     "paddle_ball": "a match against an opponent: a help would take a point off them (owner's plan, 2026-12-24)",
     "voodoo_iq": "a scored test: a help would change what the score means",
     "trace_it": "a tracing tool with no score or fail state",

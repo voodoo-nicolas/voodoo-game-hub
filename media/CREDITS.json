@@ -12683,6 +12683,138 @@
    "date": "2026-12-23",
    "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
    "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/sniper_shot/models/body.gltf",
+   "what": "Sniper Shot: the women's body",
+   "source": "Universal Base Characters [Standard] (owner's copy D:/dev/3d/quaternius/universalbasecharacters)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (materials and extra vertex data removed)"
+  },
+  {
+   "file": "games/sniper_shot/models/body.bin",
+   "what": "Sniper Shot: mesh data of body.gltf",
+   "source": "Universal Base Characters [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_long.gltf",
+   "what": "Sniper Shot: hairstyle",
+   "source": "Universal Base Characters [Standard] (owner's copy D:/dev/3d/quaternius/universalbasecharacters)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (materials and extra vertex data removed)"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_long.bin",
+   "what": "Sniper Shot: mesh data of hair_long.gltf",
+   "source": "Universal Base Characters [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_simpleparted.gltf",
+   "what": "Sniper Shot: hairstyle",
+   "source": "Universal Base Characters [Standard] (owner's copy D:/dev/3d/quaternius/universalbasecharacters)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (materials and extra vertex data removed)"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_simpleparted.bin",
+   "what": "Sniper Shot: mesh data of hair_simpleparted.gltf",
+   "source": "Universal Base Characters [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_buzzedfemale.gltf",
+   "what": "Sniper Shot: hairstyle",
+   "source": "Universal Base Characters [Standard] (owner's copy D:/dev/3d/quaternius/universalbasecharacters)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (materials and extra vertex data removed)"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_buzzedfemale.bin",
+   "what": "Sniper Shot: mesh data of hair_buzzedfemale.gltf",
+   "source": "Universal Base Characters [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/tex/",
+   "what": "Sniper Shot: outfits, eye and hair pictures",
+   "source": "Universal Base Characters skin, eye and hair textures; the clothes are our own painting",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (outfits painted from the rest pose, hair in grey)"
+  },
+  {
+   "file": "games/sniper_shot/models/anims.res",
+   "what": "Sniper Shot: 12 body animations",
+   "source": "Universal Animation Library [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalanimationlibrary.html",
+   "processed_by": "tools/sniper_shot_anims.gd (12 clips kept, retargeted names)"
+  },
+  {
+   "file": "games/sniper_shot/models/decor/",
+   "what": "Sniper Shot: palms, cacti, snowy pines, rocks (9 models)",
+   "source": "Ultimate Nature Pack (owner's copy D:/dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/world/",
+   "what": "Sniper Shot: ground, brick, crate, barrel and window textures",
+   "source": "drawn by code",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "tools/sniper_shot_textures.py",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "tools/sniper_shot_textures.py"
   }
  ]
 }
