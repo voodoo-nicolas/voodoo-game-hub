@@ -10,6 +10,7 @@ extends SceneTree
 ##         wait:<frames> let the game run
 ##         vscroll:<px>  scroll every visible ScrollContainer to that offset
 ##         press:<text>  press the topmost visible button whose text contains <text>
+##         try:<text>    the same, but nothing happens when the button is not there (an intro film's Skip)
 ##         buttons       print every visible button's text
 ##         boxes[:<name>] print the STANDARDS 19f box count (and each box); the name labels it for `hub.py boxes`
 ##         back          the Android back / Esc request (during play: opens the pause menu, rule N4)
@@ -47,6 +48,15 @@ func _run(scene: String, steps: Array) -> void:
 	change_scene_to_file(scene)
 	for i in 20:
 		await process_frame
+	# A slow start opens the hub after this: go back to the asked scene (2026-12-24, busy PC).
+	# It must stay open for 2 real seconds (frames are too short a wait here).
+	var steady := Time.get_ticks_msec()
+	var give_up := steady + 30000
+	while Time.get_ticks_msec() < give_up and Time.get_ticks_msec() - steady < 2000:
+		if current_scene != null and current_scene.scene_file_path != scene:
+			change_scene_to_file(scene)
+			steady = Time.get_ticks_msec()
+		await process_frame
 	var skipping := false
 	for s in steps:
 		var step := str(s)
@@ -67,6 +77,10 @@ func _run(scene: String, steps: Array) -> void:
 			for sc in _all_scrolls(root):
 				sc.scroll_vertical = int(arg)
 			await process_frame
+		elif step.begins_with("try:"):
+			var maybe := _find_button(arg)
+			if maybe != null:
+				maybe.pressed.emit()
 		elif step.begins_with("press:"):
 			var b := _find_button(arg)
 			if b == null:
