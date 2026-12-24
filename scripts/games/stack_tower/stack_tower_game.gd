@@ -21,6 +21,12 @@ const SAVE_PATH := "user://stack_tower_save.json"
 const SLAB_H := 0.22   # slab height, in tower widths
 const VISIBLE := 14    # layers kept on screen
 
+const LOOK_PATH := "user://stack_tower_look.json"
+## Slab colours a subscriber can pick (looks only); the colours are in _slab_col().
+const SLABS := [["Classic"], ["Sunset"], ["Ice"]]
+
+var slab_set := 0      # ⚙ Options (subscribers)
+var voodoo_on := false
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
@@ -38,6 +44,9 @@ func _ready() -> void:
 	preload("res://scripts/games/stack_tower/stack_tower_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = StEngine.new()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		slab_set = clampi(int(look.get("slabs", 0)), 0, SLABS.size() - 1)
 	_build_ui()
 	engine.reset()
 	_music("calm")
@@ -45,6 +54,9 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and not engine.over and home:
+			home.pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -67,6 +79,7 @@ func _build_ui() -> void:
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	score_label = Label.new()
@@ -84,6 +97,7 @@ func _build_ui() -> void:
 	field = Control.new()
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
+	field.clip_contents = true   # the tower scrolls out under the hint line, not over it
 	field.draw.connect(_draw_field)
 	field.gui_input.connect(_on_field_input)
 	field.resized.connect(field.queue_redraw)
@@ -99,11 +113,15 @@ func _build_ui() -> void:
 	hm.add_child(hint)
 	root.add_child(hm)
 
-	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _new_game},
+	end_dialog = UI.build_dialog(tr("Game Over"), [
+		# (until 2026-12-24: {"text": tr("Play Again"), "action": _new_game})
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -129,7 +147,14 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _new_game,
-		"helps": [{"text": "📏 Wider block", "how": "Doubles the width of the top of the tower and of the next block.", "action": _help_widen}],
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_slab_options,
+		# (until 2026-12-24: "helps": [{"text": "📏 Wider block", "how": "Doubles the width of the top of the tower and of the next block.", "action": _help_widen}])
+		# The one help is a Continue on the result card, once a game (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "After a miss, the top of the tower grows wide again and you build on. Once a game. Your best height stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board": "Best score",
 	})
 	add_child(home)
@@ -144,6 +169,7 @@ func _build_ui() -> void:
 func _new_game() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	engine.reset()
+	helped = false
 	started = true
 	cam = 0.0
 	falling.clear()
@@ -168,7 +194,7 @@ func _drop() -> void:
 	var layer: int = engine.layers.size()
 	var res: String = engine.drop()
 	if not engine.last_cut.is_empty():
-		falling.append([engine.last_cut[0], engine.last_cut[1], layer, 0.0, 0.0, _hue(layer)])
+		falling.append([engine.last_cut[0], engine.last_cut[1], layer, 0.0, 0.0, _slab_col(layer)])
 	match res:
 		"perfect":
 			SoundLib.play(self, "impact/plate_light", -4.0)
@@ -200,25 +226,195 @@ func _process(delta: float) -> void:
 func _game_over() -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
-	var msg := tr("The slab missed!") + "\n" + tr("Height: %d") % engine.score
-	if info:
+	var msg := tr("The slab missed!") + "\n" + tr("Height: %d") % engine.score + _helped_note()
+	if info and not helped:   # a game with a Continue never reaches a record: counted at its first miss
 		info.add("Games played")
 		info.high("Most perfect drops in a row", engine.best_streak)
 		if info.high("Best score", engine.score):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
 	end_dialog.get_meta("message_label").text = msg
+	_set_over_buttons()
 	var t := create_tween()
 	t.tween_interval(0.9)
 	t.tween_callback(_show_end)
 
 func _show_end() -> void:
+	if engine.over:
+		end_dialog.visible = true
+
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this round used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _over_box() -> Node:
+	return end_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("st_bare"):
+				c.set_meta("st_bare", true)
+				HomeKit.bare_button(c, Color.WHITE)
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 24, Color(0.85, 0.9, 1.0), true)
+	help_out.custom_minimum_size = Vector2(320, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+func _may_continue() -> bool:
+	return not helped and engine.over
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_new_game()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_new_game()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+	end_dialog.get_meta("message_label").text = tr("Height: %d") % engine.score   # room for the lines above
+	over_second.visible = false
 	end_dialog.visible = true
+
+## The top gets wide again and the tower goes on. Once a game.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	engine.revive()
+	helped = true
+	started = true
+	end_dialog.visible = false
+	flash = 0.6
+	flash_text = ""
+	_sfx("powerup")
+	_update()
+	_save_game()
+	return true
+
+# ---------- looks ----------
+
+func _slab_col(layer: int) -> Color:
+	var look: int = slab_set if HomeKit.full_access() else 0
+	if look == 1:
+		return Color.from_hsv(fposmod(0.92 + 0.11 * (0.5 + 0.5 * sin(layer * 0.45)) * 2.0, 1.0), 0.8, 1.0)
+	if look == 2:
+		return Color.from_hsv(0.56 + 0.05 * sin(layer * 0.5), 0.35 + 0.25 * sin(layer * 0.8), 1.0)
+	return _hue(layer)
+
+## The kit's Look: Voodoo = a skull on every slab.
+func _set_skin(name: String) -> void:
+	voodoo_on = name == "voodoo"
+	if home:
+		home._set_retro(false)   # the retro filter ate the shading on the slabs
+	field.queue_redraw()
+
+func _add_slab_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Slab colours"))
+	var names: Array = []
+	for i in SLABS.size():
+		names.append(SLABS[i][0] if sub or i == 0 else "★ " + tr(SLABS[i][0]))
+	body.add_child(home.choice_row(names, slab_set if sub else 0, _on_slab_set))
+
+func _on_slab_set(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_slab_set.bind(i))
+		return
+	slab_set = i
+	SaveUtil.write(LOOK_PATH, {"slabs": i})
+	field.queue_redraw()
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(4)
+	home.play_now(_new_game)
+
+func review_over() -> void:
+	engine.score = 23
+	engine.over = true
+	_game_over()
+	_show_end()
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
 
 # ---------- drawing ----------
 
 static func _hue(layer: int) -> Color:
 	return Color.from_hsv(fposmod(0.5 + layer * 0.035, 1.0), 0.85, 1.0)
+
+static var _skull_img: ImageTexture
+
+## A skull in white and greys, tinted when drawn: a round head, a jaw, sockets, a nose and teeth.
+static func _skull_tex() -> Texture2D:
+	if _skull_img == null:
+		var n := 96
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var q := Vector2(x + 0.5, y + 0.5) / n - Vector2(0.5, 0.5)
+				var head := (q - Vector2(0, -0.07)).length() / 0.41
+				var jaw := maxf(absf(q.x) / 0.24, absf(q.y - 0.24) / 0.22)
+				var d := minf(head, jaw)
+				if d > 1.0:
+					continue
+				var v := 0.72 + 0.28 * clampf(0.5 - (q.x + q.y) * 0.9, 0.0, 1.0)
+				var eye := Vector2((absf(q.x) - 0.165) / 0.115, (q.y + 0.03) / 0.125).length()
+				var nose := Vector2(q.x / 0.05, (q.y - 0.15) / 0.065).length()
+				var teeth := 1.0 if q.y > 0.29 and absf(q.x) < 0.2 and fposmod(q.x + 0.015, 0.1) < 0.03 else 0.0
+				v = lerpf(v, 0.06, maxf(maxf(1.0 - smoothstep(0.85, 1.05, eye), 1.0 - smoothstep(0.8, 1.1, nose)), teeth))
+				img.set_pixel(x, y, Color(v, v, v, 1.0 - smoothstep(0.95, 1.0, d)))
+		_skull_img = ImageTexture.create_from_image(img)
+	return _skull_img
 
 ## Tower width in pixels, the slab height and the screen y of a layer.
 func _geom() -> Dictionary:
@@ -232,8 +428,13 @@ func _layer_y(i: float, g: Dictionary) -> float:
 
 func _slab(x: float, w: float, y: float, col: Color, g: Dictionary) -> void:
 	var r := Rect2(g.ox + x * g.u, y, w * g.u, g.h - 2.0)
-	field.draw_rect(r, Color(col, 0.22))
-	field.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.25)), Color(col, 0.35))
+	# (until 2026-12-24: see-through, 0.22 fill)
+	field.draw_rect(r, Color(col.darkened(0.55), col.a))
+	field.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.3)), Color(col.darkened(0.2), col.a))
+	field.draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.8), Vector2(r.size.x, r.size.y * 0.2)), Color(0, 0, 0, 0.25 * col.a))
+	if voodoo_on and r.size.x > r.size.y:
+		var k := r.size.y * 0.9
+		field.draw_texture_rect(_skull_tex(), Rect2(r.get_center() - Vector2(k, k) * 0.5, Vector2(k, k)), false, Color(col.lerp(Color.WHITE, 0.7), col.a))
 	HomeKit.glow_rect(field, r, col, 2.0)
 
 func _draw_field() -> void:
@@ -247,10 +448,10 @@ func _draw_field() -> void:
 		if y > field.size.y + g.h or y < -g.h:
 			continue
 		var l: Array = engine.layers[i]
-		_slab(l[0], l[1], y, _hue(i), g)
+		_slab(l[0], l[1], y, _slab_col(i), g)
 	if not engine.over and started:
 		var n: int = engine.layers.size()
-		_slab(engine.cur_x, engine.cur_w, _layer_y(n, g), _hue(n), g)
+		_slab(engine.cur_x, engine.cur_w, _layer_y(n, g), _slab_col(n), g)
 	if flash > 0.0:
 		var top_y := _layer_y(engine.layers.size() - 1, g)
 		var l2: Array = engine.layers[-1]
@@ -282,7 +483,7 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or engine.over:
 		return
-	SaveUtil.write(SAVE_PATH, {"layers": engine.layers, "score": engine.score, "streak": engine.streak, "best": engine.best_streak})
+	SaveUtil.write(SAVE_PATH, {"layers": engine.layers, "score": engine.score, "streak": engine.streak, "best": engine.best_streak, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -297,6 +498,7 @@ func _load_saved_game() -> void:
 	for l in d.layers:
 		engine.layers.append([float(l[0]), float(l[1])])
 	engine.cur_w = engine.layers[-1][1]
+	helped = bool(d.get("helped", false))
 	engine.score = int(d.get("score", 0))
 	engine.streak = int(d.get("streak", 0))
 	engine.best_streak = int(d.get("best", 0))
@@ -316,20 +518,3 @@ func _music(style: String) -> void:
 	if m:
 		m.play(style, self, 0, 1.5)
 
-# ---------- helps (STANDARDS §17) ----------
-
-## 📏 help: the top of the tower and the moving block get twice as wide.
-func _help_widen() -> bool:
-	if not started or engine.over or engine.layers.is_empty():
-		return false
-	var top: Array = engine.layers[-1]
-	var w: float = minf(StEngine.WIDTH, top[1] * 2.0)
-	if w <= top[1]:
-		return false
-	var x: float = clampf(top[0] - (w - top[1]) / 2.0, 0.0, StEngine.WIDTH - w)
-	engine.layers[-1] = [x, w]
-	engine.cur_w = w
-	engine.cur_x = clampf(engine.cur_x, 0.0, StEngine.WIDTH - w)
-	_sfx("powerup")
-	field.queue_redraw()
-	return true
