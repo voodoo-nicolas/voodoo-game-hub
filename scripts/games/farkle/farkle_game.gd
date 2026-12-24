@@ -28,6 +28,7 @@ const PIPS := {1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4:
 	5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]]}
 
 var result_recorded := false  # this game's result is already in the stats
+var helped := false   # a help was used in this game: a win does not count (STANDARDS §17.2c)
 var started := false  # a game is on (not just the one behind Home)
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
@@ -162,6 +163,10 @@ func _build_ui() -> void:
 	rules.add_theme_color_override("font_color", Color(0.75, 0.85, 0.8))
 	rules.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rules.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var rules_pad := StyleBoxEmpty.new()  # Dec-2026 audit: the text ran edge to edge on a phone
+	rules_pad.content_margin_left = 24
+	rules_pad.content_margin_right = 24
+	rules.add_theme_stylebox_override("normal", rules_pad)
 	root.add_child(rules)
 
 	var row := HBoxContainer.new()
@@ -169,18 +174,24 @@ func _build_ui() -> void:
 	row.add_theme_constant_override("separation", 16)
 	var rm := MarginContainer.new()
 	rm.add_theme_constant_override("margin_bottom", 30)
+	rm.add_theme_constant_override("margin_left", 14)
+	rm.add_theme_constant_override("margin_right", 14)
 	rm.add_child(row)
 	root.add_child(rm)
 	roll_btn = Button.new()
-	roll_btn.custom_minimum_size = Vector2(280, 76)
+	roll_btn.custom_minimum_size = Vector2(200, 76)
+	roll_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roll_btn.add_theme_font_size_override("font_size", 26)
 	roll_btn.pressed.connect(_on_roll)
 	row.add_child(roll_btn)
 	bank_btn = Button.new()
-	bank_btn.custom_minimum_size = Vector2(280, 76)
+	bank_btn.custom_minimum_size = Vector2(200, 76)
+	bank_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bank_btn.add_theme_font_size_override("font_size", 26)
 	bank_btn.pressed.connect(_on_bank)
 	row.add_child(bank_btn)
+	# Dec-2026 audit (§8.6): on a wide (PC) window the stack left the dice set aside no room.
+	DiceKit.side_by_side(self, root, table, [status_label, rules, rm])  # wide window
 
 	cpu_timer = Timer.new()
 	cpu_timer.one_shot = true
@@ -192,6 +203,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _start},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	DiceKit.plain_dialog(end_dialog, HomeKit, [status_label, roll_btn, bank_btn])
 	add_child(end_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/farkle/farkle_help.gd"))
@@ -234,6 +246,8 @@ func _sfx(sound: String) -> void:
 
 func _start() -> void:
 	started = true
+	helped = false
+	DiceKit.show_helps(home, not two_player)
 	result_recorded = false
 	cpu_timer.stop()
 	engine.reset()
@@ -449,7 +463,8 @@ func _is_classic() -> bool:
 ## Dec-2026 audit: dice drawn by the dice kit (shadow, thick edge, tumble, ring on picked dice).
 ## The flat dice they replace are kept below.
 func _draw_die(r: Rect2, v: int, hilite: bool, dim: bool, seed_i: int = -1) -> void:
-	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": DIE_BODY, "pip": DIE_PIP, "neon": HomeKit.CYAN,
+	var wear := DiceKit.wear(HomeKit, DIE_BODY, DIE_PIP)  # a subscriber's dice colour
+	DiceKit.draw(table, r, v, {"classic": _is_classic(), "body": wear[0], "pip": wear[1], "neon": HomeKit.CYAN,
 		"mark": hilite, "dim": dim, "t": DiceKit.left(shake, ROLL_TIME) if seed_i >= 0 else 0.0, "seed": maxi(seed_i, 0)})
 
 #func _draw_die(r: Rect2, v: int, hilite: bool, dim: bool) -> void:
@@ -518,7 +533,12 @@ func _record_result(outcome: String) -> String:
 		return ""
 	if not result_recorded:
 		result_recorded = true
-		info.result(outcome)
+		if helped and outcome == "win":
+			info.celebrate(tr("You win!"))  # no Wins, no streak: the board only counts wins without a help
+		else:
+			info.result(outcome)
+	if helped and outcome == "win":
+		return "\n" + tr("You used a help: this win doesn't count on the board.")
 	return "\n" + info.summary()
 
 # ---------- Home screen (home_kit.gd) ----------
@@ -548,7 +568,9 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start,
-		"helps": [{"text": "💡 Hint", "how": "Picks the best scoring dice to keep from your roll.", "action": _help_keep}],
+		"daily_helps": true,  # money model (tier perks 2026-12-24): 1 help / 12 h, subscriber 5 a day
+		"options": _add_dice_options,
+		"helps": [{"text": "💡 Hint", "how": "Picks the best scoring dice to keep from your roll. A win with a help doesn't count on the board.", "action": _help_keep}],
 		"board": "Wins",
 		"board_note": "Games won against the computer.",
 	})
@@ -589,9 +611,11 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or engine == null or engine.winner != -1:
 		return
-	var d := {"two": two_player, "scores": engine.scores, "turn": engine.turn}
+	var d := {"two": two_player, "scores": engine.scores, "turn": engine.turn, "helped": helped}
 	if farkled:
 		d.turn = 1 - engine.turn  # the turn was already lost
+	elif not _person() and cpu_phase == "done":
+		d.turn = 0  # the computer has banked or farkled: Resume gave it a second turn
 	elif _person() and rolled:
 		d["dice"] = engine.dice
 		d["kept"] = engine.kept
@@ -607,6 +631,7 @@ func _load_saved_game() -> void:
 	for i in 2:
 		engine.scores[i] = int(d.scores[i])
 	engine.turn = clampi(int(d.get("turn", 0)), 0, 1)
+	helped = bool(d.get("helped", false))
 	if not _person():
 		_start_cpu()
 		return
@@ -639,12 +664,46 @@ func _who() -> String:
 
 ## 💡 help: selects the scoring dice the computer would keep from your roll.
 func _help_keep() -> bool:
-	if not started or not _person() or not rolled or farkled or engine.dice.is_empty():
+	if not started or two_player or not _person() or not rolled or farkled or engine.dice.is_empty():
 		return false
 	var keep: Array = engine.cpu_keep_indices()
 	if keep.is_empty():
 		return false
 	selected = keep
+	helped = true
 	_refresh()
 	status_label.text = "💡 " + tr("Keep the marked dice: %d points.") % FEngine.score_of(_selection_values())
 	return true
+
+## ⚙ Options: the dice colours for subscribers (dice kit).
+func _add_dice_options(box: VBoxContainer) -> void:
+	DiceKit.add_options(home, HomeKit, box, DIE_BODY, DIE_PIP)
+
+# ---------- review steps (tools/box_steps.json; never called by the game) ----------
+
+func review_options() -> void:
+	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	home._show_options()
+
+func review_play() -> void:
+	home.hide_home()
+	_new_game(false)
+	engine.scores = [3450, 4100]
+	engine.kept = [1, 5]
+	engine.turn_points = 150
+	engine.dice = [5, 2, 3, 1]
+	selected = [3]
+	rolled = true
+	_refresh()
+
+func review_multi() -> void:
+	home.hide_home()
+	_new_game(true)
+
+func review_over() -> void:
+	home.hide_home()
+	_new_game(false)
+	helped = true
+	engine.scores = [10250, 8100]
+	engine.winner = 0
+	_check_winner()
