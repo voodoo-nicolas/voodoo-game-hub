@@ -1,6 +1,6 @@
 {
- "hash": "b51a5545edb34d33",
- "date": "2026-12-23",
+ "hash": "4f657dc673db57ac",
+ "date": "2026-12-24",
  "screens": [
   {
    "id": "landing",
@@ -149,7 +149,7 @@
    "id": "versus",
    "boxes": 1,
    "names": [
-    "@PanelContainer@315 (PanelContainer)"
+    "@PanelContainer@324 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -234,7 +234,7 @@
    "id": "versus",
    "boxes": 1,
    "names": [
-    "@PanelContainer@315 (PanelContainer)"
+    "@PanelContainer@324 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },

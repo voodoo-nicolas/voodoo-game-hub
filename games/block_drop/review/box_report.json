@@ -1,0 +1,236 @@
+{
+ "hash": "2c29c7ae61466093",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 1,
+   "names": [
+    "On (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "CONTINUE  ❤ 1 (Button)",
+    "@PanelContainer@310 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "over_out",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@310 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "sand",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@310 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "sand_over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@318 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "CONTINUE  ❤ 1 (Button)",
+    "@PanelContainer@310 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over_out",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@310 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "sand",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@318 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "sand_over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@318 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "CONTINUE  ❤ 1 (Button)",
+    "@PanelContainer@310 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "over_out",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@310 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "sand",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@318 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "sand_over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@318 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}
