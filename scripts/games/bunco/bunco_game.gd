@@ -305,7 +305,7 @@ func _render() -> void:
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		face.flip_h = i == 3   # the fourth seat: the first bear, facing the other way
-		face.custom_minimum_size = Vector2(0, 84 if active else 70)
+		face.custom_minimum_size = Vector2(0, (84 if active else 70) if size.x <= size.y * 1.15 else (60 if active else 50))
 		face.modulate = Color.WHITE if active or not _is_classic() else Color(1, 1, 1, 0.8)
 		col_box.add_child(face)
 		var l := Label.new()
@@ -551,7 +551,8 @@ func _add_dice_options(box: VBoxContainer) -> void:
 # ---------- review steps (tools/box_steps.json; never called by the game) ----------
 
 func review_options() -> void:
-	HomeKit.access_test = 1  # as a subscriber: the dice colours show
+	if OS.get_environment("HUB_SUB") == "":
+		HomeKit.access_test = 1  # as a subscriber: the dice colours show
 	home._show_options()
 
 func review_play() -> void:
