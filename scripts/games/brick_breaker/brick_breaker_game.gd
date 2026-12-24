@@ -3,8 +3,8 @@ extends Control
 ## Brick Breaker -- slide to move the paddle, tap to launch the ball.
 
 const BBEngine = preload("res://scripts/games/brick_breaker/brick_breaker_engine.gd")
-## Landing menu style: S9 Arcade Marquee (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/brick_breaker/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was S9 Arcade Marquee, menu_styles.gd).
+const Carousel = preload("res://scripts/games/brick_breaker/brick_breaker_carousel.gd")
 const HomeKit = preload("res://scripts/games/brick_breaker/home_kit.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -15,6 +15,8 @@ const UI = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const BEST_PATH := "user://brick_breaker_best.json"
+const SAVE_PATH := "user://brick_breaker_save.json"    # a game in play (Resume)
+const PREFS_PATH := "user://brick_breaker_prefs.json"  # the last mode played (PLAY starts it)
 const SoundLib = preload("res://scripts/games/brick_breaker/sound_lib.gd")
 ## Recorded sounds from the shared library (docs/claude/sfx-library.md); others fall back to Sfx.
 const LIB_SOUNDS := {"hit": "impact/glass_light", "powerup": "reward/powerup"}
@@ -88,7 +90,10 @@ func _ready() -> void:
 		cloud.setup("brick_breaker", BEST_PATH, _progress_score, _load_best, _merge_best)
 		add_child(cloud)
 	disc = _make_disc()
+	var prefs = SaveUtil.read(PREFS_PATH)
+	last_reloaded = prefs is Dictionary and bool(prefs.get("reloaded", false))
 	_build_ui()
+	_music("lively")
 	engine.reset()
 	_update_info()
 	_fit_header.call_deferred()
@@ -124,7 +129,10 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	top_bar = bar
 	var hub_btn := Button.new()
-	hub_btn.text = "⏸"
+	# (until 2026-12-24: hub_btn.text = "⏸", a boxed tile; now two drawn bars, §19f)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		hub_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	hub_btn.draw.connect(_draw_pause.bind(hub_btn))
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
@@ -140,6 +148,7 @@ func _build_ui() -> void:
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
+	HomeKit.bare_button(restart_btn, HomeKit.CYAN)
 	restart_btn.pressed.connect(_restart)
 	bar.add_child(restart_btn)
 
@@ -189,10 +198,13 @@ func _build_ui() -> void:
 	start_dialog.get_meta("message_label").text = tr("Slide to move the paddle, tap to launch. Break every brick!")
 	add_child(start_dialog)
 	over_dialog = UI.build_dialog(tr("Game Over"), [
-		{"text": tr("Play Again"), "action": _restart},
-		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
+		{"text": tr("🏠 Home"), "action": _go_home},
 	], true)
 	add_child(over_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 	pause_dialog = UI.build_dialog(tr("Paused"), [
 		{"text": tr("Resume"), "action": _resume},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
@@ -220,6 +232,7 @@ func _fit_header() -> void:
 		info_label.reparent(info_row)
 		info_row.move_child(info_label, 1)
 	title.visible = not wide
+	_fit_info()
 
 func _start() -> void:
 	_start_mode(false)
@@ -232,6 +245,12 @@ func _restart() -> void:
 	_start_mode(reloaded)
 
 func _start_mode(r: bool) -> void:
+	SaveUtil.delete(SAVE_PATH)
+	if r != last_reloaded:
+		last_reloaded = r
+		SaveUtil.write(PREFS_PATH, {"reloaded": r})
+	helped = false
+	hold = 0.0
 	reloaded = r
 	engine.reloaded = r
 	_fit_retro()
@@ -240,6 +259,18 @@ func _start_mode(r: bool) -> void:
 	var fw := floorf(BBEngine.FIELD.y * board.size.x / h / BBEngine.CELL_W) * BBEngine.CELL_W
 	engine.field = Vector2(clampf(fw, BBEngine.FIELD.x, BBEngine.MAX_FIELD_X), BBEngine.FIELD.y)
 	engine.reset()
+	_clear_fx()
+	over_dialog.visible = false
+	running = true
+	if r:
+		banner = tr("RELOADED!")
+		banner_time = 1.5
+	_update_info()
+
+## A fresh field for the effects (new game, Resume).
+func _clear_fx() -> void:
+	var fx_d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://fx.json")) if FileAccess.file_exists("user://fx.json") else null
+	calm = fx_d is Dictionary and bool(fx_d.get("reduce", false))
 	sparks.clear()
 	shards.clear()
 	blooms.clear()
@@ -252,12 +283,6 @@ func _start_mode(r: bool) -> void:
 	grid_v.resize(grid_nx * grid_ny)
 	grid_d.fill(Vector2.ZERO)
 	grid_v.fill(Vector2.ZERO)
-	over_dialog.visible = false
-	running = true
-	if r:
-		banner = tr("RELOADED!")
-		banner_time = 1.5
-	_update_info()
 
 func _cur_best() -> int:
 	return best_reloaded if reloaded else best
@@ -285,13 +310,27 @@ func _notification(what: int) -> void:
 			home.pause()
 
 func _update_info() -> void:
-	info_label.text = tr("Level %d   Score: %d   Lives: %s   Best: %d") % [engine.level, engine.score, "♥".repeat(max(0, engine.lives)), _cur_best()]
+	var line := tr("Level %d   Score: %d   Lives: %s   Best: %d") % [engine.level, engine.score, "♥".repeat(max(0, engine.lives)), _cur_best()]
+	if line != info_label.text:
+		info_label.text = line
+		_fit_info()
+
+## The score line shrinks to the width there is (big scores, Spanish, extra-large text): it never widens the screen.
+func _fit_info() -> void:
+	var room := size.x - (240.0 if size.x > size.y * 1.2 else 24.0)
+	var font := info_label.get_theme_font("font")
+	var fs := 26
+	while fs > 12 and font.get_string_size(info_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 1
+	info_label.add_theme_font_size_override("font_size", fs)
 
 func _process(delta: float) -> void:
 	if banner_time > 0.0:
 		banner_time -= delta
 	_tick_fx(delta)
-	if not running:
+	if not running or hold > 0.0:   # hold: a moment to find the paddle after Resume
+		if running:
+			hold -= delta
 		_redraw()
 		return
 	var pre_score: int = engine.score
@@ -312,21 +351,26 @@ func _process(delta: float) -> void:
 			banner_time = 1.5
 		"game_over":
 			running = false
-			if reloaded and engine.score > best_reloaded:
+			SaveUtil.delete(SAVE_PATH)
+			if helped:
+				pass   # the record was counted when the game first ended, before the Continue
+			elif reloaded and engine.score > best_reloaded:
 				best_reloaded = engine.score
 			elif not reloaded and engine.score > best:
 				best = engine.score
-			SaveUtil.write(BEST_PATH, {"best": best, "best_reloaded": best_reloaded})
-			if cloud:
-				cloud.saved()
-			if info:
+			if not helped:
+				SaveUtil.write(BEST_PATH, {"best": best, "best_reloaded": best_reloaded})
+				if cloud:
+					cloud.saved()
+			if info and not helped:
 				info.add("Games played")
 				if reloaded:
 					info.best("Reloaded best", best_reloaded)
 				else:
 					info.best("Best score", best)
 				info.high("Highest level", engine.level)
-			over_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Best: %d") % _cur_best()
+			over_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Best: %d") % _cur_best() + _helped_note()
+			_set_over_buttons()
 			over_dialog.visible = true
 	if res != "":
 		_update_info()
@@ -335,6 +379,9 @@ func _process(delta: float) -> void:
 	_redraw()
 
 func _redraw() -> void:
+	if calm:   # ✨ Effects: Reduced -> no shake, no flashes
+		shake = 0.0
+		flash = 0.0
 	board.queue_redraw()
 	fx.queue_redraw()
 	status.queue_redraw()
@@ -412,6 +459,12 @@ func _ball_col() -> Color:
 ## polygons. The number is the hits a brick still needs.
 func _draw_bricks(o: Vector2, s: float, font: Font) -> void:
 	var labels: Array = []
+	# slanted bricks: all fills in one triangle batch, all outlines in one multiline (a polygon and a polyline
+	# each cost ~0.1 ms per brick on a phone, docs/claude/games-notes.md)
+	var tri := PackedVector2Array()
+	var tri_c := PackedColorArray()
+	var out := PackedVector2Array()
+	var out_c := PackedColorArray()
 	for b in engine.bricks:
 		var col: Color
 		var fill: Color
@@ -440,10 +493,12 @@ func _draw_bricks(o: Vector2, s: float, font: Font) -> void:
 				board.draw_rect(rr.grow(1.5), Color(col, 0.25), false, lw * 3.0)
 			board.draw_rect(rr, col, false, lw)
 		else:
-			board.draw_colored_polygon(pts, fill)
-			var loop := pts.duplicate()
-			loop.append(pts[0])
-			board.draw_polyline(loop, col, lw)
+			for k in range(1, pts.size() - 1):
+				tri.append_array([pts[0], pts[k], pts[k + 1]])
+				tri_c.append_array([fill, fill, fill])
+			for k in pts.size():
+				out.append_array([pts[k], pts[(k + 1) % pts.size()]])
+				out_c.append(col)
 		if b.steel:
 			# a bright bevel along the top edge
 			board.draw_line(pts[0], pts[1], Color(1, 1, 1, 0.8), lw)
@@ -451,6 +506,10 @@ func _draw_bricks(o: Vector2, s: float, font: Font) -> void:
 			labels.append([o + rc * s, "TNT"])
 		elif b.hp > 1:
 			labels.append([o + rc * s, str(b.hp)])
+	if not tri.is_empty():
+		var ids := PackedInt32Array(range(tri.size()))
+		RenderingServer.canvas_item_add_triangle_array(board.get_canvas_item(), ids, tri, tri_c)
+		board.draw_multiline_colors(out, out_c, maxf(1.5, 2.0 * s))
 	var fsz := maxi(12, int(BBEngine.BRICK_H * s * 0.72))
 	for l in labels:
 		var w := font.get_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
@@ -584,8 +643,7 @@ func _draw_status() -> void:
 		var look: Array = POWER_LOOK.get(k, [Color.WHITE, "?"])
 		var frame: Color = GOOD if BBEngine.is_good(k) else BAD
 		var chip := Rect2(Vector2(x, 2), Vector2(chip_w, h - 14))
-		status.draw_rect(chip, Color(frame.darkened(0.7), 0.9))
-		HomeKit.glow_rect(status, chip, frame, 2.0)
+		# (until 2026-12-24 a framed tile each; now the sign and its time bar, §19f)
 		status.draw_string(font, chip.position + Vector2(0, chip.size.y * 0.72), look[1], HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, int(chip.size.y * 0.6), look[0].lightened(0.3))
 		var left: float = engine.timers[k] / BBEngine.POWERS[k].time
 		status.draw_rect(Rect2(Vector2(x, h - 8), Vector2(chip_w * left, 6)), frame)
@@ -607,15 +665,192 @@ func _on_board_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		engine.launch()
 
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this game used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+## Two drawn bars for Pause (no box, §19f).
+func _draw_pause(b: Button) -> void:
+	var c := b.size * 0.5
+	for dx in [-11.0, 5.0]:
+		b.draw_rect(Rect2(c.x + dx, c.y - 14.0, 6.0, 28.0), Color(0.8, 0.95, 1.0))
+
+func _over_box() -> Node:
+	return over_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("bb_bare"):
+				c.set_meta("bb_bare", true)
+				HomeKit.bare_button(c, Color(0.8, 0.95, 1.0))
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 22, Color(0.8, 0.95, 1.0), true)
+	help_out.name = "HelpOut"
+	help_out.custom_minimum_size = Vector2(300, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+## A finished game, first time.
+func _may_continue() -> bool:
+	return not helped and not running and engine.lives <= 0
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_restart()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_restart()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+
+## Three lives again, the same wall, the ball back on the paddle.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	engine.revive()
+	helped = true
+	over_dialog.visible = false
+	running = true
+	_sfx("powerup")
+	_update_info()
+	_save_game()
+	return true
+
+# ---------- save / resume (§6) ----------
+
+var last_reloaded := false   # the last mode played
+var hold := 0.0              # seconds the ball still waits after Resume
+var calm := false            # ✨ Effects: Reduced
+
+## The kit calls this when a game is left (Home, the app put away).
+func _save_game() -> void:
+	if not running or engine.lives <= 0:
+		return
+	var d := engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not d is Dictionary:
+		return ""
+	return tr("Reloaded" if bool(d.get("reloaded", false)) else "Classic") + "  " + tr("Score: %d") % int(d.get("score", 0))
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not d is Dictionary or not engine.from_dict(d):
+		_start_mode(last_reloaded)
+		return
+	reloaded = engine.reloaded
+	helped = bool(d.get("helped", false))
+	hold = 0.0 if engine.stuck else 1.0
+	_fit_retro()
+	_clear_fx()
+	over_dialog.visible = false
+	banner = tr("Level %d!") % engine.level
+	banner_time = 1.0
+	running = true
+	_update_info()
+
+## Two hooks for tools/box_steps.json (box count, screenshots).
+func review_play() -> void:
+	_review_mode(false)
+
+func review_reloaded() -> void:
+	_review_mode(true)
+	for k in ["wide", "laser", "slow", "shield"]:
+		engine.apply_power(k)
+
+func _review_mode(r: bool) -> void:
+	seed(5)
+	home.play_now(_start_mode.bind(r))
+	engine.level = 3
+	engine.rng.seed = 5
+	engine._build_level()
+	engine.launch()
+	for i in 260:
+		engine.set_paddle(engine.ball.x + 20.0 * sin(i))
+		engine.step(1.0 / 60.0)
+	engine.score = 123450
+	engine.lives = 5
+	best = 123450
+	best_reloaded = 123450
+	_update_info()
+
+func review_over() -> void:
+	if not running:
+		_restart()
+	engine.lives = 1
+	engine.stuck = false
+	engine.shield = 0
+	engine.balls = [{"p": Vector2(300, 1005), "v": Vector2(0, 600)}]
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
+
 # ---------- Home screen (home_kit.gd) ----------
 
 const TITLE_FOR_HOME := preload("res://scripts/games/brick_breaker/brick_breaker_help.gd").TITLE
 
 func _build_home() -> void:
 	home = HomeKit.new({
-		# Menu style (docs/MENU_STYLES.md): S9 Arcade Marquee; colours analogous orange/red/magenta.
-		"landing": "marquee",
-		"landing_style": MenuStyles,
+		# Carousel standard since 2026-12-24 (brick_breaker_carousel.gd). Was "landing": "marquee" (S9), "landing_style": MenuStyles.
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"landing_art": true,
+		"art": "res://games/brick_breaker/landing_bg.jpg",
 		"title_font": "res://games/brick_breaker/title.ttf",
 		"title_colors": [Color("ff9a2e"), Color("ff4a3a"), Color("ff3e9a")],
 		"landing_colors": [Color("140812"), Color("2a0f22")],
@@ -631,7 +866,13 @@ func _build_home() -> void:
 			{"text": "⚡  Reloaded", "sub": "Power-ups, multi-ball, explosions. Wild!", "action": _start_reloaded},
 		],
 		"restart": _restart,
-		"helps": [{"text": "❤ Extra life", "how": "Gives you one more life, right now.", "action": _help_life}],
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
+		# (until 2026-12-24: "helps": [{"text": "❤ Extra life", "how": "Gives you one more life, right now.", "action": _help_life}])
+		# The one help is a Continue on the result card (money model, owner 2026-12-23), not in the pause menu.
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "After game over, you get three lives back and play on with the same wall. Once a game, in both modes. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board_note": "Your best score.",
 	})
 	add_child(home)
@@ -664,7 +905,15 @@ func _sfx(sound: String) -> void:
 	if s:
 		s.play(sound)
 
+## The hub's shared music library (Music autoload, apps from v0.33; older ones play no music).
+func _music(style: String) -> void:
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play(style, self, 0, 1.5)
+
 # ---------- helps (STANDARDS §17) ----------
+
+# Not used since 2026-12-24 (see _build_home).
 
 ## ❤ help: one more life.
 func _help_life() -> bool:

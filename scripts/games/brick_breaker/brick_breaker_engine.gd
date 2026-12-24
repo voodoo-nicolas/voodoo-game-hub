@@ -104,6 +104,67 @@ func reset() -> void:
 	rng.randomize()
 	_build_level()
 
+## Continue after game over (the help): three lives again on the wall as it was left.
+func revive() -> void:
+	lives = 3
+	timers.clear()
+	powerups.clear()
+	lasers.clear()
+	_reset_ball()
+
+## The game as plain numbers, for Resume.
+func to_dict() -> Dictionary:
+	var bw := field.x / cols()
+	var bs: Array = []
+	for b in bricks:
+		bs.append([roundi((b.rect.position.x - 2.0) / bw), b.row, b.hp, b.max_hp, int(b.steel), b.cut, int(b.tnt)])
+	return {"reloaded": reloaded, "field": field.x, "paddle": paddle_x, "stuck": stuck, "lives": lives, "score": score, "level": level,
+		"shield": shield, "combo": combo, "timers": timers.duplicate(), "bricks": bs,
+		"balls": balls.map(func(b): return [b.p.x, b.p.y, b.v.x, b.v.y]),
+		"powerups": powerups.map(func(p): return [p.kind, p.pos.x, p.pos.y])}
+
+## False (and a new game) when the save makes no sense.
+func from_dict(d: Dictionary) -> bool:
+	reloaded = bool(d.get("reloaded", false))
+	field = Vector2(float(d.get("field", FIELD.x)), FIELD.y)
+	reset()
+	var bs: Variant = d.get("bricks")
+	var ls: Variant = d.get("balls")
+	if not (bs is Array and ls is Array) or bs.is_empty() or ls.is_empty() or int(d.get("lives", 0)) < 1:
+		return false
+	for b in bs:
+		if not (b is Array and b.size() == 7):
+			return false
+	for b in ls:
+		if not (b is Array and b.size() == 4):
+			return false
+	bricks.clear()
+	for b in bs:
+		_add_brick(Vector2i(int(b[0]), int(b[1])), int(b[2]), bool(b[4]), int(b[5]), bool(b[6]))
+		bricks[-1].max_hp = int(b[3])
+	if breakable_left() == 0:
+		reset()
+		return false
+	level = maxi(1, int(d.get("level", 1)))
+	score = int(d.get("score", 0))
+	lives = int(d.lives)
+	shield = clampi(int(d.get("shield", 0)), 0, MAX_SHIELD)
+	combo = int(d.get("combo", 0))
+	for k in d.get("timers", {}):
+		if POWERS.has(k):
+			timers[k] = float(d.timers[k])
+	for q in d.get("powerups", []):
+		if q is Array and q.size() == 3 and POWERS.has(q[0]):
+			powerups.append({"kind": str(q[0]), "pos": Vector2(q[1], q[2])})
+	balls = []
+	for b in ls:
+		balls.append({"p": Vector2(b[0], b[1]), "v": Vector2(b[2], b[3])})
+	stuck = bool(d.get("stuck", false))
+	if not stuck and balls.any(func(b): return b.v.length() < 1.0):
+		_reset_ball()
+	set_paddle(float(d.get("paddle", field.x / 2.0)))
+	return true
+
 func cols() -> int:
 	return maxi(10, int(field.x / CELL_W))
 

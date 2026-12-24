@@ -5231,6 +5231,17 @@
    "date": "2026-11-13"
   },
   {
+   "file": "games/brick_breaker/landing_bg.jpg",
+   "what": "Brick Breaker Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Brick Breaker.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
    "file": "games/brick_breaker/title.ttf",
    "what": "Title font of the brick_breaker Landing (menu style, docs/MENU_STYLES.md)",
    "source": "Google Fonts: Bungee",

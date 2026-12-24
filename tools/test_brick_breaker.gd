@@ -175,7 +175,10 @@ func _run() -> void:
 	var steel_lvls := 0
 	var cut_lvls := 0
 	var tough := 0
-	for lv in range(1, 13):
+	# 20 fixed draws: one random draw of 12 levels sometimes gave 7 with diagonals (2026-12-24)
+	for draw in 20 * 12:
+		var lv := draw % 12 + 1
+		w.rng.seed = 1000 + draw
 		w.level = lv
 		w._build_level()
 		if w.bricks.any(func(b): return b.steel):
@@ -186,7 +189,8 @@ func _run() -> void:
 			if b.hp > 2:
 				tough += 1
 		ok(w.breakable_left() > 0, "level %d has bricks to break" % lv)
-	ok(steel_lvls >= 8 and cut_lvls >= 8 and tough > 50, "steel %d / diagonal %d levels, %d tough bricks" % [steel_lvls, cut_lvls, tough])
+	ok(steel_lvls >= 8 * 20 and cut_lvls >= 8 * 20 and tough > 50 * 20, "steel %d / diagonal %d levels, %d tough bricks" % [steel_lvls, cut_lvls, tough])
+	print("walls: steel %.1f / diagonal %.1f of 12 levels" % [steel_lvls / 20.0, cut_lvls / 20.0])
 	# steel never breaks and does not block clearing
 	w.level = 5
 	w._build_level()

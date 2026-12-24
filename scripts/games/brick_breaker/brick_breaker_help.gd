@@ -17,7 +17,7 @@ const HOW := [
 	"↔ wide paddle · ✱ multi-ball · 🔥 fireball smashes through bricks · 💥 explosive ball · ⚡ lasers · ◷ slow-mo · ▬ shield saves one ball · ♥ extra life.",
 	"Green ▲ capsules help you. Red ▼ capsules with stripes hurt: dodge the →← (tiny paddle) and » (speed up).",
 	"TNT bricks blow up everything around them. Break bricks in a row without touching the paddle for a combo: each one is worth more.",
-	"⏸ pauses the game. A round can't be saved for later: leaving it ends it.",
+	"⏸ pauses the game. Leave it and Resume on the Home screen carries on the same game.",
 ]
 const TIPS := [
 	"Break through one side and get the ball above the wall — it will clear bricks from behind.",
