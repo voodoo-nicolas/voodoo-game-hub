@@ -1197,7 +1197,10 @@ func _combine(a: Chip, b: Chip) -> void:
 					info.high("Discoveries", engine.found_count())
 				_refresh_all()
 			elif r.status == "locked":
-				_toast(tr("🔒 A discovery from the Full Game tiers. Unlock it to collect it."), 3.2)
+				_toast(tr("🔒 That was your %d free items. The full game has all %d.") % [Gate.FREE_ITEMS, engine.total()], 3.2)
+				if not _demo_card_shown:   # the card once a session, then only the line above
+					_demo_card_shown = true
+					_show_unlock()
 				_sfx("toggle")
 				_rebuild_shelf()
 			else:
@@ -1432,7 +1435,10 @@ func _on_hint() -> void:
 		if r.reason == "none_left":
 			_toast(tr("No hints left.") + ((" " + wait) if wait != "" else ""), 3.0)
 		else:
-			_toast(tr("Nothing to hint right now."), 2.0)
+			if engine.can_collect():
+				_toast(tr("Nothing to hint right now."), 2.0)
+			else:
+				_show_unlock()
 		return
 	_sfx("pickup")
 	if info:
@@ -1527,7 +1533,7 @@ func _show_collection() -> void:
 	for t in engine.tiers:
 		var id: int = int(t.id)
 		var p: Array = engine.tier_progress(id)
-		var locked: bool = not engine.tier_open(id)
+		var locked: bool = not engine.can_collect() and p[0] < p[1]
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
 		box.add_child(row)
@@ -1731,16 +1737,15 @@ func _on_hub_unlocked() -> void:
 	engine.paywall_on = Gate.live() or HomeKit.demo("creation")
 	_after_unlock()
 
+var _demo_card_shown := false
+
 func _show_unlock() -> void:
 	if HomeKit.demo("creation") and home.open_full("creation", _on_hub_unlocked):
 		return
-	var extra: int = 0
-	for t in engine.tiers:
-		if not Gate.tier_is_free(int(t.id)):
-			extra += engine.tier_progress(int(t.id))[1]
+	var extra: int = engine.total() - Gate.FREE_ITEMS
 	var box := _open_modal(tr("Full Game"))
 	box.add_child(_body_label(tr("Unlock everything with one purchase:"), pal.text, 22))
-	box.add_child(_body_label("• " + tr("Tiers 4 and 5: %d more items") % extra, pal.text, 20))
+	box.add_child(_body_label("• " + tr("%d more items") % extra, pal.text, 20))
 	box.add_child(_body_label("• " + tr("Unlimited hints"), pal.text, 20))
 	box.add_child(_body_label(tr("One-time purchase. No ads, no subscription."), pal.dim, 18))
 	var buy := Button.new()
