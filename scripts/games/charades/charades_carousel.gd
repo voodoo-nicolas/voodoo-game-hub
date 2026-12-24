@@ -89,7 +89,7 @@ class Menu extends Base:
 		var pic: Rect2 = hero.pic_rect(s)
 		var colw := minf(s.x - 48.0, 620.0)
 		var cx := (s.x - colw) / 2.0
-		var y0 := s.y * 0.72   # on the stage floor of the tall picture
+		var y0 := minf(s.y * 0.72, s.y - 290.0)   # on the stage floor of the tall picture, 🏆 ⚙ under it
 		if wide:   # the picture on the left, the menu beside it
 			var x0 := pic.end.x
 			colw = minf(s.x - x0 - 56.0, 420.0)
@@ -103,7 +103,7 @@ class Menu extends Base:
 		play_btn.position = Vector2(cx, y0)
 		var iy := y0 + 132.0 + 26.0
 		if not wide:
-			iy = minf(iy, s.y - 176.0)
+			iy = minf(iy, s.y - 150.0)
 		land.get_node("Records").position = Vector2(cx + colw / 2.0 - 108.0, iy)
 		land.get_node("Options").position = Vector2(cx + colw / 2.0 + 12.0, iy)
 
