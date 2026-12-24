@@ -57,6 +57,13 @@ var anim_t: float = 0.0
 var sparks: Array = []  # [pos, vel, life, color]  (unused since the look pass: Fx particles below)
 var fx: Array = []        # Fx particles in game units
 var shake: float = 0.0    # seconds of screen shake left
+const LOOK_PATH := "user://barrel_climb_look.json"
+## Outfits a subscriber can pick (looks only): helmet, helmet brim, shirt, trousers.
+const OUTFITS := [["Classic", HELMET, Color("1a60b0"), SHIRT, PANTS], ["Gold", Color("ffc83c"), Color("b07a10"), Color("7a34b8"), Color("3a2a5a")],
+	["Mint", Color("5ff0b8"), Color("1f8a66"), Color("f4f0e0"), Color("2a6a5a")]]
+var outfit := 0           # ⚙ Options (subscribers)
+var field_margin: MarginContainer
+var pad_room: MarginContainer
 var flash: float = 0.0    # white hit flash
 var hurt: float = 0.0     # red edge wash on the backdrop
 var win_glow: float = 0.0
@@ -77,6 +84,9 @@ func _ready() -> void:
 	preload("res://scripts/games/barrel_climb/barrel_climb_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = BcEngine.new()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		outfit = clampi(int(look.get("outfit", 0)), 0, OUTFITS.size() - 1)
 	_build_ui()
 	engine.reset(1)
 	_music("lively")
@@ -84,6 +94,9 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and home:
+			home.pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -115,7 +128,8 @@ func _build_ui() -> void:
 	hs.content_margin_right = 8
 	hs.content_margin_top = 4
 	hs.content_margin_bottom = 4
-	hud_panel.add_theme_stylebox_override("panel", hs)
+	# hud_panel.add_theme_stylebox_override("panel", hs)   # off 2026-12-24: the framed bar was a box too many (§19f)
+	hud_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	top.add_child(hud_panel)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 10)
@@ -123,6 +137,7 @@ func _build_ui() -> void:
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	var lv := VBoxContainer.new()
@@ -158,6 +173,7 @@ func _build_ui() -> void:
 	bar.add_child(spacer)
 
 	var fm := MarginContainer.new()
+	field_margin = fm
 	fm.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	fm.add_theme_constant_override("margin_left", 6)
 	fm.add_theme_constant_override("margin_right", 6)
@@ -170,6 +186,7 @@ func _build_ui() -> void:
 	fm.add_child(field)
 
 	var cm := MarginContainer.new()
+	pad_room = cm
 	cm.add_theme_constant_override("margin_bottom", 28)
 	cm.add_theme_constant_override("margin_top", 6)
 	cm.add_theme_constant_override("margin_left", 10)
@@ -194,12 +211,16 @@ func _build_ui() -> void:
 
 	if ResourceLoader.exists(PAD_PATH):
 		controls.visible = false                    # the shared Pad draws the stick and the button
-		cm.custom_minimum_size = Vector2(0, PAD_ROOM)
-	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _restart},
+		resized.connect(_layout)
+	end_dialog = UI.build_dialog(tr("Game Over"), [
+		# (until 2026-12-24: {"text": tr("Play Again"), "action": _restart})
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 	if ResourceLoader.exists(PAD_PATH):
 		_add_pad()
 
@@ -220,6 +241,10 @@ func _build_ui() -> void:
 		# off screen) and the blank kit title left no title at all. Now the owner's centre panel at full
 		# height plus a dark top band (landing_panel.jpg: a phone crops its sides, the title stays), and the real title text,
 		# which the kit shows only where the painted one is cropped away (the PC window).
+		# 2026-12-24: bare rows beside and under the painted title (Corner Ghost) instead of the old boxed kit Landing (§19f).
+		"landing": "ghost",
+		"landing_style": MenuStyles,
+		"landing_art_alpha": 0.8,
 		"title": TITLE_FOR_HOME,
 		"art_title": [0.15, 0.36],
 		"title_font": "res://games/barrel_climb/title.ttf",
@@ -227,7 +252,7 @@ func _build_ui() -> void:
 		"landing_colors": [Color("140a06"), Color("2a1a10")],
 		"menu_color": Color("ffc83c"),
 		"landing_art": true,
-		"retro": true,
+		"retro": false,   # until 2026-12-24 true; both looks set their own colours
 		"help": HELP,
 		"info": info,
 		"accent": GIRDER,
@@ -242,15 +267,33 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "❤ Extra life", "how": "Gives you one more life, right now.", "action": _help_life}],
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_outfit_options,
+		# (until 2026-12-24: "helps": [{"text": "❤ Extra life", "how": "Gives you one more life, right now.", "action": _help_life}])
+		# The one help is a Continue on the result card, once a game (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "After your last life, you get one more and start the same level again from the bottom. Once a game. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board": "Best score",
 	})
 	add_child(home)
+	_layout()
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
 	drawer.set("default_frac", 0.05)  # beside the score, above the King
 	add_child(drawer)
+
+## Tall: the stick and button sit under the scaffold. Wide: beside it (until 2026-12-24 the room under it was
+## kept there too, which left a tiny scaffold).
+func _layout() -> void:
+	if not ResourceLoader.exists(PAD_PATH):
+		return
+	var wide := size.x > size.y
+	pad_room.custom_minimum_size.y = 0.0 if wide else PAD_ROOM
+	for side in ["margin_top", "margin_bottom"]:
+		pad_room.add_theme_constant_override(side, 0 if wide else (28 if side == "margin_bottom" else 6))
 
 func _hold(what: String, on: bool) -> void:
 	match what:
@@ -324,6 +367,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _new_game(d: int) -> void:
 	SaveUtil.delete(SAVE_PATH)
+	helped = false
 	engine.reset(d)
 	_begin()
 
@@ -460,7 +504,8 @@ func _process(delta: float) -> void:
 				Fx.sparks(fx, Vector2(420, BcEngine.y_at(BcEngine.GOAL, 420) - 40), DOLL, 20)
 				if info:
 					info.add("Levels cleared")
-					info.high("Highest level", engine.level + 1)
+					if not helped:
+						info.high("Highest level", engine.level + 1)
 	if not ev.is_empty():
 		_update_hud()
 	field.queue_redraw()
@@ -471,8 +516,8 @@ func _burst(p: Vector2, col: Color) -> void:
 func _game_over() -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
-	var msg := tr("Game over!") + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Level %d") % engine.level
-	if info:
+	var msg := tr("Score: %d") % engine.score + "   ·   " + tr("Level %d") % engine.level + _helped_note()
+	if info and not helped:   # a game with a Continue never reaches a record: counted at its first last life
 		info.add("Games played")
 		info.high("Highest level", engine.level)
 		info.high("Best score (%s)" % DIFF_NAMES[engine.diff], engine.score)
@@ -480,9 +525,179 @@ func _game_over() -> void:
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
 	end_dialog.get_meta("message_label").text = msg
+	_set_over_buttons()
 	end_dialog.visible = true
 
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this round used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _over_box() -> Node:
+	return end_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("bc_bare"):
+				c.set_meta("bc_bare", true)
+				HomeKit.bare_button(c, Color.WHITE)
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 24, Color(0.85, 0.9, 1.0), true)
+	help_out.custom_minimum_size = Vector2(320, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+func _may_continue() -> bool:
+	return not helped and engine.state == "over"
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_restart()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_restart()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+	end_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score   # room for the lines above
+	over_second.visible = false
+	end_dialog.visible = true
+
+## One more life on the same level. Once a game.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	engine.revive()
+	helped = true
+	_begin()
+	_sfx("powerup")
+	_save_game()
+	return true
+
+# ---------- looks ----------
+
+func _outfit() -> Array:
+	return OUTFITS[outfit] if HomeKit.full_access() else OUTFITS[0]
+
+func _add_outfit_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Outfit"))
+	var names: Array = []
+	for i in OUTFITS.size():
+		names.append(OUTFITS[i][0] if sub or i == 0 else "★ " + tr(OUTFITS[i][0]))
+	body.add_child(home.choice_row(names, outfit if sub else 0, _on_outfit))
+
+func _on_outfit(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_outfit.bind(i))
+		return
+	outfit = i
+	SaveUtil.write(LOOK_PATH, {"outfit": i})
+	field.queue_redraw()
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(4)
+	home.play_now(_new_game.bind(1))
+
+func review_over() -> void:
+	engine.score = 4200
+	engine.state = "over"
+	_game_over()
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
+
 # ---------- drawing ----------
+
+static var _disc_tex: GradientTexture2D
+static var _skull_img: ImageTexture
+
+static func _disc() -> Texture2D:
+	if _disc_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color.WHITE)
+		g.set_color(1, Color(1, 1, 1, 0))
+		_disc_tex = GradientTexture2D.new()
+		_disc_tex.gradient = g
+		_disc_tex.fill = GradientTexture2D.FILL_RADIAL
+		_disc_tex.fill_from = Vector2(0.5, 0.5)
+		_disc_tex.fill_to = Vector2(1.0, 0.5)
+		_disc_tex.width = 64
+		_disc_tex.height = 64
+	return _disc_tex
+
+func _dot(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
+	c.draw_texture_rect(_disc(), Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+## A skull in white and greys, tinted when drawn: a round head, a jaw, sockets, a nose and teeth.
+static func _skull_tex() -> Texture2D:
+	if _skull_img == null:
+		var n := 96
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var q := Vector2(x + 0.5, y + 0.5) / n - Vector2(0.5, 0.5)
+				var head := (q - Vector2(0, -0.07)).length() / 0.41
+				var jaw := maxf(absf(q.x) / 0.24, absf(q.y - 0.24) / 0.22)
+				var d := minf(head, jaw)
+				if d > 1.0:
+					continue
+				var v := 0.72 + 0.28 * clampf(0.5 - (q.x + q.y) * 0.9, 0.0, 1.0)
+				var eye := Vector2((absf(q.x) - 0.165) / 0.115, (q.y + 0.03) / 0.125).length()
+				var nose := Vector2(q.x / 0.05, (q.y - 0.15) / 0.065).length()
+				var teeth := 1.0 if q.y > 0.29 and absf(q.x) < 0.2 and fposmod(q.x + 0.015, 0.1) < 0.03 else 0.0
+				v = lerpf(v, 0.06, maxf(maxf(1.0 - smoothstep(0.85, 1.05, eye), 1.0 - smoothstep(0.8, 1.1, nose)), teeth))
+				img.set_pixel(x, y, Color(v, v, v, 1.0 - smoothstep(0.95, 1.0, d)))
+		_skull_img = ImageTexture.create_from_image(img)
+	return _skull_img
 
 func _geom() -> Dictionary:
 	var k: float = minf(field.size.x / BcEngine.W, field.size.y / BcEngine.H)
@@ -662,6 +877,12 @@ func _draw_ladder(c: CanvasItem, o: Vector2, k: float, l: Dictionary) -> void:
 
 func _draw_barrel(c: CanvasItem, p: Vector2, k: float, spin: float, side_on: bool, fast: bool = false) -> void:
 	var r := BcEngine.BARREL_R * k
+	if skin == "voodoo" and not side_on:   # rolling skulls; fast ones are red
+		_dot(c, p, r * 1.5, Color(Color("ff3a2a") if fast else GIRDER, 0.35))
+		c.draw_set_transform(p, spin, Vector2.ONE)
+		c.draw_texture_rect(_skull_tex(), Rect2(Vector2(-r, -r) * 1.15, Vector2(r, r) * 2.3), false, Color("ff8a7a") if fast else Color("f0e6ff"))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	if side_on:
 		# Coming down a ladder: seen from the side, a squat wooden drum.
 		var rc := Rect2(p - Vector2(r * 1.2, r * 0.9), Vector2(r * 2.4, r * 1.8))
@@ -692,28 +913,29 @@ func _draw_hero(c: CanvasItem, feet: Vector2, k: float) -> void:
 
 func _draw_hero_body(c: CanvasItem, feet: Vector2, k: float) -> void:
 	var f: int = engine.facing
+	var look_ := _outfit()
 	var legs := sin(engine.walk_t * 14.0) * 7.0
 	var hip := feet + Vector2(0, -15) * k
 	var neck := feet + Vector2(0, -30) * k
 	var head := feet + Vector2(0, -38) * k
 	var lw := 4.0 * k
 	if engine.mode == "climb":
-		c.draw_line(hip, feet + Vector2(-7, legs * 0.3) * k, PANTS, lw)
-		c.draw_line(hip, feet + Vector2(7, -legs * 0.3) * k, PANTS, lw)
+		c.draw_line(hip, feet + Vector2(-7, legs * 0.3) * k, look_[4], lw)
+		c.draw_line(hip, feet + Vector2(7, -legs * 0.3) * k, look_[4], lw)
 		c.draw_line(neck, neck + Vector2(-10, -10 + legs) * k, SKIN, 3.0 * k)
 		c.draw_line(neck, neck + Vector2(10, -10 - legs) * k, SKIN, 3.0 * k)
 	else:
 		var air: bool = engine.mode == "air"
-		c.draw_line(hip, feet + Vector2(legs if not air else 8, 0) * k, PANTS, lw)
-		c.draw_line(hip, feet + Vector2(-legs if not air else -6.0, -6.0 if air else 0.0) * k, PANTS, lw)
+		c.draw_line(hip, feet + Vector2(legs if not air else 8, 0) * k, look_[4], lw)
+		c.draw_line(hip, feet + Vector2(-legs if not air else -6.0, -6.0 if air else 0.0) * k, look_[4], lw)
 		c.draw_line(neck, neck + Vector2(f * 10, 8 - (8 if air else 0)) * k, SKIN, 3.0 * k)
 		c.draw_line(neck, neck + Vector2(-f * 8, 10) * k, SKIN, 3.0 * k)
-	c.draw_line(hip, neck, SHIRT, 8.0 * k)
+	c.draw_line(hip, neck, look_[3], 8.0 * k)
 	c.draw_circle(head, 7.0 * k, SKIN)
 	c.draw_circle(head + Vector2(f * 3, -1) * k, 1.4 * k, Color(0.05, 0.05, 0.1))
 	# Blue helmet.
-	c.draw_colored_polygon(PackedVector2Array([head + Vector2(-8, -1) * k, head + Vector2(-6, -8) * k, head + Vector2(0, -10) * k, head + Vector2(6, -8) * k, head + Vector2(8, -1) * k]), HELMET)
-	c.draw_line(head + Vector2(-8, -1) * k, head + Vector2(8 + f * 3, -1) * k, Color("1a60b0"), 2.0 * k)
+	c.draw_colored_polygon(PackedVector2Array([head + Vector2(-8, -1) * k, head + Vector2(-6, -8) * k, head + Vector2(0, -10) * k, head + Vector2(6, -8) * k, head + Vector2(8, -1) * k]), look_[1])
+	c.draw_line(head + Vector2(-8, -1) * k, head + Vector2(8 + f * 3, -1) * k, look_[2], 2.0 * k)
 	if engine.hammer_t > 0.0:
 		var swing := -1.4 + absf(sin(anim_t * 10.0)) * 1.6
 		_draw_hammer(c, neck + Vector2(f * 10, -4) * k + Vector2(f * 18, -16).rotated(swing * f) * k, k, swing * f)
@@ -734,17 +956,25 @@ func _draw_king(c: CanvasItem, feet: Vector2, k: float) -> void:
 	c.draw_colored_polygon(pts, OGRE)
 	c.draw_polyline(pts + PackedVector2Array([pts[0]]), OGRE.lightened(0.35), 2.0 * k, true)
 	var head := body + Vector2(0, -44) * k
-	c.draw_circle(head, 22 * k, OGRE.lightened(0.1))
+	var skull := skin == "voodoo"
+	if skull:
+		_dot(c, head, 40 * k, Color(GIRDER, 0.35))
+		c.draw_texture_rect(_skull_tex(), Rect2(head - Vector2(28, 26) * k, Vector2(56, 56) * k), false, Color("f0e6ff"))
+	else:
+		c.draw_circle(head, 22 * k, OGRE.lightened(0.1))
 	for s in [-1, 1]:
 		var e := head + Vector2(s * 8, -3) * k
-		c.draw_circle(e, 4.0 * k, Color("ffe23a"))
-		c.draw_circle(e + Vector2(0, 1) * k, 1.6 * k, Color(0.1, 0.0, 0.1))
+		if not skull:
+			c.draw_circle(e, 4.0 * k, Color("ffe23a"))
+			c.draw_circle(e + Vector2(0, 1) * k, 1.6 * k, Color(0.1, 0.0, 0.1))
 		# Horns, tusks and arms (raised when a barrel is about to fly).
 		c.draw_colored_polygon(PackedVector2Array([head + Vector2(s * 12, -14) * k, head + Vector2(s * 26, -36) * k, head + Vector2(s * 20, -10) * k]), Color("f0e6c8"))
-		c.draw_colored_polygon(PackedVector2Array([head + Vector2(s * 8, 8) * k, head + Vector2(s * 11, 18) * k, head + Vector2(s * 4, 10) * k]), Color("f4f0e0"))
+		if not skull:
+			c.draw_colored_polygon(PackedVector2Array([head + Vector2(s * 8, 8) * k, head + Vector2(s * 11, 18) * k, head + Vector2(s * 4, 10) * k]), Color("f4f0e0"))
 		var arm_up: bool = engine.throw_warn() or fmod(anim_t, 1.0) < 0.15   # arms go up just before a throw
 		c.draw_line(body + Vector2(s * 30, -12) * k, body + Vector2(s * 46, -40 if arm_up else 12) * k, OGRE.darkened(0.1), 11.0 * k)
-	c.draw_line(head + Vector2(-8, 11) * k, head + Vector2(8, 11) * k, Color(0.15, 0.0, 0.15), 3.0 * k)
+	if not skull:
+		c.draw_line(head + Vector2(-8, 11) * k, head + Vector2(8, 11) * k, Color(0.15, 0.0, 0.15), 3.0 * k)
 
 ## A wandering fireball: a flickering flame with a hot white core.
 func _draw_fireball(c: CanvasItem, feet: Vector2, k: float) -> void:
@@ -805,11 +1035,16 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or engine.state == "over":
 		return
+	if engine.state == "dead" and engine.lives <= 0:   # left during the last lost life: that game is over (it used to come back with a life)
+		after = 0.0
+		engine.next()
+		_game_over()
+		return
 	var lives: int = engine.lives
 	var level: int = engine.level
 	if engine.state == "won":
 		level += 1
-	SaveUtil.write(SAVE_PATH, {"score": engine.score, "level": level, "lives": maxi(1, lives), "diff": engine.diff})
+	SaveUtil.write(SAVE_PATH, {"score": engine.score, "level": level, "lives": maxi(1, lives), "diff": engine.diff, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -821,6 +1056,7 @@ func _load_saved_game() -> void:
 		_new_game(1)
 		return
 	engine.reset(int(d.get("diff", 1)))
+	helped = bool(d.get("helped", false))
 	engine.score = int(d.get("score", 0))
 	engine.level = maxi(1, int(d.get("level", 1)))
 	engine.lives = clampi(int(d.get("lives", 3)), 1, 3)
@@ -854,12 +1090,3 @@ func _music(style: String) -> void:
 	if m:
 		m.play(style, self, 0, 1.5)
 
-# ---------- helps (STANDARDS §17) ----------
-
-## ❤ help: one more life.
-func _help_life() -> bool:
-	if not started or engine.state == "over" or engine.state == "won":
-		return false
-	engine.lives += 1
-	_sfx("powerup")
-	return true
