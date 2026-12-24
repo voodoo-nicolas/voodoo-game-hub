@@ -18432,5 +18432,22 @@
  "My result": "Mi resultado",
  "My result in %s: %s": "Mi resultado en %s: %s",
  "Scored: no answers on the way, your whole result at the end. Sign in to count for the leaderboard.": "Con puntaje: sin respuestas en el camino y tu resultado completo al final. Inicia sesión para contar en la tabla de posiciones.",
- "used": "usado"
+ "used": "usado",
+ "✨ Free demo": "✨ Demo gratis",
+ "You have the full game.": "Tienes el juego completo.",
+ "This part is in the full game.": "Esta parte está en el juego completo.",
+ "The subscription opens the full version of %d games, with more helps and extras in some of the free ones.": "La suscripción abre la versión completa de %d juegos, con más ayudas y extras en algunos de los gratuitos.",
+ "⭐ Subscribe": "⭐ Suscribirse",
+ "Sign in first: hub → ⚙ Options → Account.": "Primero inicia sesión: hub → ⚙ Opciones → Cuenta.",
+ "%d games in full — %d days free": "%d juegos completos: %d días gratis",
+ "%d games in full": "%d juegos completos",
+ "You have every game in full, for good. Thank you!": "Tienes todos los juegos completos, para siempre. ¡Gracias!",
+ "Every game in full until %s (won't renew).": "Todos los juegos completos hasta el %s (no se renueva).",
+ "Every game in full. Renews %s.": "Todos los juegos completos. Se renueva el %s.",
+ "The full version of %d games, with more helps and extras in some of the free ones: %s.": "La versión completa de %d juegos, con más ayudas y extras en algunos de los gratuitos: %s.",
+ "⭐ See the subscription": "⭐ Ver la suscripción",
+ "This email already has an account. Sign in instead.": "Este correo ya tiene una cuenta. Inicia sesión.",
+ "That password is too weak. Use a longer one.": "Esa contraseña es muy débil. Usa una más larga.",
+ "That email address doesn't look right.": "Esa dirección de correo no parece correcta.",
+ "Too many tries. Wait a few minutes and try again.": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
 }

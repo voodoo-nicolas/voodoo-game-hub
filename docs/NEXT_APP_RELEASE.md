@@ -15,8 +15,11 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
   (`solo_ink_ninja` main scene + landscape). Inside the hub nothing changes (`Solo.active()` is false). Hub tests: see the commit.
 
 ## On a branch, not merged to master yet (merge first, with the owner's OK)
-- **Trial days fallback 7 -> 15 + refreshed legal text** (`game_info.gd`, `legal_text.gd`): branch `claude/cranky-pare-9f3355`
-  (PR that also holds `grant_one_year_free.sql`, not run). Check the legal text against master's before merging. Left out of 0.51.0.
+- **0.53.0 (build 78): two tiers** (branch `claude/hub-v78-two-tiers`): `store.gd` (states free / demo, `demo(id)`, game counts
+  without dev games), `paywall.gd` (subscription only; buttons really off while Google Play works), Membership, tile and promo
+  texts, sign-in errors in Spanish, Terms 1.2.0 (15-day trial, two tiers: every player is asked to accept again), kit
+  `HomeKit.demo()` / `open_full()`. Replaces the text fix on `claude/cranky-pare-9f3355` (do not merge that branch).
+  Order: 12 demo packs -> `hub.py tiers --apply` pushed -> this app.
 
 ## To check before releasing
 - Play bundle b78+: `hub.py aab` now adds the native debug symbols and signs the bundle again; check its log line

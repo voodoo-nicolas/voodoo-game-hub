@@ -7,6 +7,14 @@ extends Node
 ## for 3 months). Owner 2026-12-15: the free trial is 15 days (then $2.99 x 3,
 ## then $4.99). Product ids come from Config.STORE_*.
 ##
+## TWO TIERS (owner 2026-12-23, app 0.53.0; replaces the game subscriptions and 3-day trials above):
+## - free: the whole game for everyone, no account needed. Every game not marked otherwise.
+## - standalone (manifest "tier": "standalone"): everyone gets in and plays the DEMO; the full game
+##   comes with the hub subscription (or a comp account: store_status answers 'hub' for it).
+## Nothing is sold per game any more. Who still owns a single game, or has a 3-day trial running,
+## keeps the full game (states "owned" / "trial").
+## The lock is inside the game: it asks demo(id) and opens the card with open_paywall(game).
+##
 ## Switched on by the live manifest, never by an app update:
 ##     "store": {"enabled": true, "trial_days": 3, "promos": true}
 ## Missing or `enabled: false` = every game plays, nothing is shown -- the
@@ -14,13 +22,12 @@ extends Node
 ## forces it on and HUB_FAKE_BILLING=1 makes purchases succeed at once.
 ##
 ## - access(game) -> {state, allowed, left}. state is one of
-##   "open" (store off), "free" (manifest "free": true), "subscribed", "owned",
-##   "trial" (left = seconds), "trial_over", "new" (never tried), "signed_out"
-##   (a paid game and no account -- trials need one, PLAN.md Decision 4).
-## - gate(game, on_allowed): the hub's one check before opening a game; shows
-##   the paywall (scripts/common/paywall.gd) when it isn't allowed. A guest
-##   joining a friend's online room always gets in (PLAN.md "Online play").
-## - start_trial(id), buy_game(id), subscribe(), restore(), manage_subscription().
+##   "open" (store off), "free" (free tier), "subscribed", "owned", "trial" (an old 3-day
+##   trial still running; left = seconds), "demo" (standalone tier, not a subscriber).
+## - demo(id) -> true when this player gets only the demo of that game. Guests joining a
+##   friend's online room play that match in full.
+## - gate(game, on_allowed): the hub's one check before opening a game. Every state opens it.
+## - subscribe(), restore(), manage_subscription().
 ## - promo_for(game_id, online) -> {} or a card for GameInfo to show at a game's end.
 ##
 ## The server (supabase/migrations/20261005000000_store.sql) is the source of
@@ -57,8 +64,11 @@ const PACKAGE := Config.PLAY_PACKAGE
 ## Promo cards: at most one per this many finished games, and this far apart.
 const PROMO_EVERY := 3
 const PROMO_GAP_SEC := 600
-## States that open the game.
-const ALLOWED := ["open", "free", "subscribed", "owned", "trial"]
+## States that open the game: all of them since the two tiers (a demo opens too).
+const ALLOWED := ["open", "free", "subscribed", "owned", "trial", "demo"]
+## States with the whole game.
+const FULL := ["open", "free", "subscribed", "owned", "trial"]
+const TIER_STANDALONE := "standalone"
 
 ## Anything that changes what a player may play (status fetched, trial
 ## started, purchase verified, signed in/out). Screens just redraw.
@@ -80,6 +90,7 @@ var _pending_purchases: Dictionary = {}
 var _promo: Dictionary = {"games": 0, "last": 0}
 var _last_fetch_msec: int = -1000000
 var _fetching: bool = false
+var _guest_game: String = ""   # opened to join a friend's room: that visit plays in full
 var _verifying: Dictionary = {}
 ## Purchase tokens purchase-verify already confirmed (cached): the quiet launch / resume check
 ## finds them again every time and must not send each one to the server again.
@@ -143,7 +154,7 @@ static func access_state(game: Dictionary, st: Dictionary, now: int, cfg: Dictio
 	var id := str(game.get("id", ""))
 	if not bool(cfg.get("enabled", false)) or id == "":
 		return {"state": "open", "allowed": true, "left": 0}
-	if bool(game.get("free", false)):
+	if str(game.get("tier", "")) != TIER_STANDALONE and id != "_any":   # "_any": is_subscribed()'s question
 		return {"state": "free", "allowed": true, "left": 0}
 	for e in st.get("entitlements", []):
 		if e is Dictionary and str(e.get("kind", "")) == "hub" and _live(e, now):
@@ -151,15 +162,20 @@ static func access_state(game: Dictionary, st: Dictionary, now: int, cfg: Dictio
 	for e in st.get("entitlements", []):
 		if e is Dictionary and str(e.get("kind", "")) == "game" and str(e.get("game", "")) == id and _live(e, now):
 			return {"state": "owned", "allowed": true, "left": 0}
-	if not logged_in:
-		return {"state": "signed_out", "allowed": false, "left": 0}
 	var trials: Dictionary = st.get("trials", {})
-	if trials.has(id):
+	if logged_in and trials.has(id):   # started before the two tiers: it runs to its end
 		var left: int = int(trials[id]) + int(cfg.get("trial_days", DEFAULT_TRIAL_DAYS)) * 86400 - now
 		if left > 0:
 			return {"state": "trial", "allowed": true, "left": left}
-		return {"state": "trial_over", "allowed": false, "left": 0}
-	return {"state": "new", "allowed": false, "left": 0}
+	return {"state": "demo", "allowed": true, "left": 0}
+
+## Does this player get only the demo of this game? Standalone-tier games ask it themselves, the
+## pack-safe way (home_kit.gd demo()); an app without this method never locks anything inside.
+func demo(id: String) -> bool:
+	if id == _guest_game and id != "":
+		return false
+	var game: Dictionary = Catalog.get_game(id)
+	return not game.is_empty() and not FULL.has(str(access(game).state))
 
 ## The server already dropped dead entitlements; this catches one that ran
 ## out since (a canceled subscription's last day, played offline).
@@ -198,10 +214,8 @@ func badge(game: Dictionary) -> Dictionary:
 	match a.state:
 		"trial":
 			return {"text": tr("⏳ %s left") % left_text(a.left), "color": "update"}
-		"trial_over":
-			return {"text": tr("🔒 Unlock"), "color": "accent"}
-		"new", "signed_out":
-			return {"text": tr("✨ Try free"), "color": "link"}
+		"demo":
+			return {"text": tr("✨ Free demo"), "color": "link"}
 	return {}
 
 ## "2 days" / "5 hours" / "20 min".
@@ -218,7 +232,9 @@ static func left_text(secs: int) -> String:
 ## Calls on_allowed straight away when the game may be played; otherwise opens
 ## the paywall, which calls it once a trial starts or a purchase lands.
 func gate(game: Dictionary, on_allowed: Callable) -> void:
-	if access(game).allowed or _joining_friend(str(game.get("id", ""))):
+	# The game takes Social.pending as it opens: remember who came in as a friend's guest.
+	_guest_game = str(game.get("id", "")) if _joining_friend(str(game.get("id", ""))) else ""
+	if access(game).allowed or _guest_game != "":
 		on_allowed.call()
 		return
 	open_paywall(game, on_allowed)
@@ -350,9 +366,6 @@ func subscription_terms() -> String:
 func can_buy() -> bool:
 	return billing.available
 
-func buy_game(id: String) -> void:
-	_start_purchase(game_product(id), true)  # a $1/month subscription since 2026-11-19
-
 func subscribe() -> void:
 	_start_purchase(HUB_PRODUCT, true)
 
@@ -382,12 +395,7 @@ func manage_subscription() -> void:
 func _ask_prices() -> void:
 	if not billing.available:
 		return
-	var ids: Array = []
-	for cat in Catalog.categories:
-		for g in cat.get("games", []):
-			if g.has("id") and not bool(g.get("free", false)):
-				ids.append(game_product(str(g.id)))
-	billing.query_prices(ids, HUB_PRODUCT)
+	billing.query_prices([], HUB_PRODUCT)   # the hub is all that is sold since the two tiers
 
 func _on_prices(p: Dictionary) -> void:
 	prices.merge(p, true)
@@ -482,7 +490,7 @@ func promo_for(game_id: String, online: bool = false) -> Dictionary:
 		return {}
 	_promo.games = int(_promo.get("games", 0)) + 1
 	var now := int(Time.get_unix_time_from_system())
-	var p := promo_pick(game_id, _promo, now, is_subscribed(), Auth.is_logged_in() and billing.available,
+	var p := promo_pick(game_id, _promo, now, is_subscribed(), Auth.is_logged_in() and billing.available and full_count() > 0,
 			_category_mates(game_id), access(Catalog.get_game(game_id)).state)
 	if not p.is_empty():
 		_promo = {"games": 0, "last": now}
@@ -515,19 +523,21 @@ func _category_mates(game_id: String) -> Array:
 			var id := str(g.get("id", ""))
 			if id == "" or id == game_id or FileAccess.file_exists("user://stats_%s.json" % id):
 				continue
-			if access(g).state in ["trial_over"]:
+			if Catalog.is_dev(g):
 				continue
 			out.append(g)
 	return out
 
-## The number of real games, for "All 100 games".
+## The number of games players can see (none still in development, whoever asks).
 func game_count() -> int:
-	var n := 0
-	for cat in Catalog.categories:
-		for g in cat.get("games", []):
-			if g.has("id"):
-				n += 1
-	return n
+	return _public_games().size()
+
+## The number of standalone-tier games: what the subscription opens in full.
+func full_count() -> int:
+	return _public_games().filter(func(g): return str(g.get("tier", "")) == TIER_STANDALONE).size()
+
+func _public_games() -> Array:
+	return Catalog.all_games().filter(func(g): return not Catalog.is_dev(g))
 
 # ---------- account changes, cache ----------
 

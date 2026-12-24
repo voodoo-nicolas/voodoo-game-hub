@@ -171,7 +171,7 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
   used there, a style may repeat if the game has its own palette, its own title font and its own art, and the style
   is not the one used by the previous 2 games audited or changed. Write the choice in `docs/audit/layouts.csv`
   (a repeat as "(kept; also <other game>)") and in the `<id>_game.gd` header. `[review]`
-- **3.13** A locked game shows its trial / purchase state on the Landing (badge + paywall entry from `store.gd`). `[review]`
+- **3.13** Two tiers (owner 2026-12-23, docs/BILLING.md): a free game locks nothing; a standalone-tier game opens for everyone as a demo and locks the rest from inside: `HomeKit.demo("<id>")` asks, `home.open_full("<id>")` opens the hub's card (in the game's own app: `solo.gd`'s unlock card). The locked part stays visible with a 🔒; the card opens on a tap, never by itself at launch. `[review]`
 - **3.14** A pack that truly needs a newer app sets `"min_build": <BUILD_NUMBER>` on its `games` entry (older apps
   then show "Update app"). Only when unavoidable. `[review]`
 - **3.15 Old Landing** (games not yet audited only): Resume · Quick Play · Single player · Multiplayer · 🏆 · 🏅 · ❓ ·

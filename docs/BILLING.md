@@ -11,13 +11,18 @@ one-time $0.99 game purchases and `hub_all` were never live).
 | Product id | Base plan | Price | Offers |
 |---|---|---|---|
 | `hub_monthly` | `monthly` (auto-renewing, 1 month) | USD 4.99 | One offer for new subscribers: **15-day free trial**, then **USD 2.99/month for 3 billing periods**, then USD 4.99 (owner 2026-12-15; the trial was 7 days) |
-| `game_<id>_monthly` (one per paid game) | `monthly` (auto-renewing, 1 month) | USD 1.00 | none |
 
-- Per-game trial: **3 days**, ours, server-side (`store_trials`, no card, signed-in players only). Set by the manifest's `"store": {"trial_days": 3}`.
-- Free games (`"free": true` in the manifest, 14 today) get no product.
-- Today: 115 game subscriptions + 1 hub subscription (`hub.py products`).
+**Two tiers (owner 2026-12-23, app 0.53.0).** The hub sells one thing: the hub subscription.
+- **Free tier**: the whole game for everyone, no account, no trial. Every public game not listed below.
+- **Standalone tier** (manifest `"tier": "standalone"`, 12 games: `hub.py` `STANDALONE_TIER`, from the tracker's Tier
+  column): a demo for everyone, the full game with the subscription. The game locks itself: `HomeKit.demo("<id>")` asks
+  (`Store.demo` in the hub, `solo.gd` in the game's own app), `home.open_full("<id>")` opens the card.
+- `python tools/hub.py tiers` compares the manifest with this; `--apply` writes it. **Live once pushed**: publish the
+  12 demo packs first. Apps older than 0.53.0 ignore `tier` and keep the old door (3-day trial, then the paywall).
+- Retired: `game_<id>_monthly` at $1/month and our 3-day trials. On 2026-12-24 the server held no paid subscription at
+  all (29 grants, no single-game purchase). The code still honours both if one turns up (states `owned`, `trial`).
+- Free access without paying: the server's `store_comp` list (`store_status` answers `hub`), also Google's reviewer way in.
 - Play package: `com.viral.gamehub` (Config.PLAY_PACKAGE; Edge Function env `PLAY_PACKAGE_NAME`).
-- Ids: lowercase, start with a letter, max 40 characters — game ids are ≤40 (checked), so `game_` + id + `_monthly` stays within Play's limit.
 
 ## In the app
 - Paywall: price, trial length, trial end date, "Renews monthly. Cancel any time in Google Play.", **Restore purchases**.
@@ -29,7 +34,7 @@ one-time $0.99 game purchases and `hub_all` were never live).
 
 ## Steps for you in Play Console
 1. Monetize → Subscriptions → create `hub_monthly`, base plan `monthly`, USD 4.99, then the offer (free trial 15 days + intro USD 2.99 × 3 periods, eligibility: new customers). (Owner 2026-12-15; the trial was 7 days.)
-2. Create `game_<id>_monthly` for each row in `builds/play_products.csv` (base plan `monthly`, USD 1.00).
+2. If any `game_<id>_monthly` product exists: deactivate it once app 0.53.0 is the one in production.
 3. License testers + closed testing track; server go-live steps in `docs/monetization/LAUNCH_CHECKLIST.md`.
 
 ## Standalone apps (2026-12-23): separate Play apps, separate products
@@ -38,7 +43,7 @@ Play Console entry. Ids: `scripts/common/config.gd` `SOLO` (copy in `tools/hub.p
 
 | Play app (package) | Product id | Type | Price (owner) |
 |---|---|---|---|
-| Ink Ninja (`com.viral.inkninja`) | `inkninja_unlock` | in-app product, one-time, non-consumable | USD 1.99 |
+| Ink Ninja (`com.viral.inkninja`) | `inkninja_unlock` | in-app product, one-time, non-consumable | USD 3.99 |
 | IQ Test (`com.viral.iqtest`) | `iqtest_unlock` | in-app product, one-time, non-consumable | USD 4.99 (owner 2026-12-23) |
 
 - The app shows the price Play reports; the number above lives in Play Console only.

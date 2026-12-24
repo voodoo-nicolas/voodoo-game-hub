@@ -86,7 +86,7 @@ make that explicit (owner's legal text: proposed, not changed).
 - `listing_en.md`, `listing_es.md`: title, short and full description (drafts; the owner approves the text).
 
 ## Play Console steps (chat, on the owner's word)
-1. Monetize -> Products -> In-app products: create `inkninja_unlock` (one-time), USD 1.99, activate. It can only be
+1. Monetize -> Products -> In-app products: create `inkninja_unlock` (one-time), USD 3.99, activate. It can only be
    created after the first bundle with the billing permission is uploaded.
 2. Closed testing: upload the `.aab`, add the testers' list (12 opted in for 14 days), add licence testers.
 3. Store listing from `store/`; Data safety from the answers above; content rating; target audience 13+.

@@ -12,7 +12,8 @@ chore that used to be a hand-edit across several files.
     python tools/hub.py test [ID...]          headless-boot the hub, account screen and games
     python tools/hub.py export [ID...|--all]  build game .pck files into builds/packs/
     python tools/hub.py apk                   build the release Android APK (signed with the private key) into builds/
-    python tools/hub.py products              list the Play subscriptions to create (builds/play_products.csv, docs/BILLING.md)
+    python tools/hub.py products              list the Play products of the hub (builds/play_products.csv, docs/BILLING.md)
+    python tools/hub.py tiers [--apply]       free / standalone tiers in the manifest (live once pushed)
     python tools/hub.py pc                    build the Windows version (every game built in) + desktop shortcut
     python tools/hub.py pc-zip                the same, zipped into builds/ to copy to other PCs
     python tools/hub.py web [--publish]       build the browser version (iPhone / Safari) into builds/web/ [and docs/play/]
@@ -1043,6 +1044,10 @@ def validate() -> tuple[list[str], list[str]]:
             # Store (ported from branch `store`, 2026-11-19).
             if "free" in g and not isinstance(g["free"], bool):
                 errors.append(f'{gid}: "free" must be true or false')
+            if g.get("tier", "standalone") != "standalone":
+                errors.append(f'{gid}: "tier" can only be "standalone" (a free game has none)')
+            if g.get("free") and g.get("tier"):
+                errors.append(f'{gid}: "free" and "tier" together -- a standalone-tier game is not free')
             if len(gid) > 40:
                 errors.append(f"{gid}: ids longer than 40 letters can't be store products")
     for gid in games:
@@ -2281,28 +2286,54 @@ def cmd_boxes(args) -> None:
 
 
 def cmd_products(_args) -> None:
-    """Every Play product to create in Play Console (docs/BILLING.md): one
-    $1/month subscription per paid game and the hub subscription."""
-    m = load_manifest()
-    rows = [("product_id", "type", "base_plan", "title", "price_usd", "offers")]
-    free = 0
-    for cat in m.get("categories", []):
-        for g in cat.get("games", []):
-            gid = g.get("id")
-            if not gid or gid in archived_ids(m):
-                continue
-            if g.get("free"):
-                free += 1
-                continue
-            rows.append((GAME_PRODUCT % gid, "subscription", "monthly", g.get("title", gid), GAME_PRICE_USD, "none (3-day trial is in-app, server-side)"))
-    rows.append((HUB_PRODUCT, "subscription", "monthly", "All games", HUB_PRICE_USD,
-                 "15-day free trial + $2.99/month for 3 billing periods (new subscribers; trial 15 days: owner 2026-12-15)"))
+    """Every Play product of the hub app (docs/BILLING.md): the hub subscription, nothing else
+    since the two tiers (owner 2026-12-23; the $1/month game subscriptions are retired)."""
+    rows = [("product_id", "type", "base_plan", "title", "price_usd", "offers"),
+            (HUB_PRODUCT, "subscription", "monthly", "Viral Gaming Hub", HUB_PRICE_USD,
+             "ONE offer: 15-day free trial, then $2.99/month for 3 billing periods (new subscribers)")]
     out = ROOT / "builds/play_products.csv"
     out.parent.mkdir(exist_ok=True)
     import csv
     with out.open("w", encoding="utf-8", newline="") as f:
         csv.writer(f).writerows(rows)
-    print(f"  {len(rows) - 2} game subscriptions + 1 hub subscription ({free} free games skipped) -> {out.relative_to(ROOT)}")
+    print(f"  1 hub subscription -> {out.relative_to(ROOT)}")
+
+
+# The two tiers (owner 2026-12-23; the tracker's "Tier" column is the source): these 12 are a demo
+# for everyone and full with the hub subscription. Every other public game is free.
+STANDALONE_TIER = ("geometry_wars", "wolf_pack", "beached2", "death", "ink_ninja", "runner2",
+                   "creation", "evolution", "voodoo_iq", "trace_it", "hue_hunt", "road_rage")
+
+
+def cmd_tiers(args) -> None:
+    """Shows what the manifest says about tiers; --apply writes the two tiers into it.
+    LIVE THE MOMENT IT IS PUSHED TO MASTER: only after the 12 demo packs are published."""
+    m = load_manifest()
+    gone = set(archived_ids(m))
+    counts = {"free": 0, "standalone": 0, "dev": 0, "to change": 0}
+    seen = set()
+    for cat in m.get("categories", []):
+        for g in cat.get("games", []):
+            gid = g.get("id")
+            if not gid or gid in gone or gid in seen:
+                continue
+            seen.add(gid)
+            want = {"tier": "standalone"} if gid in STANDALONE_TIER else {} if g.get("category") == "dev" else {"free": True}
+            now = {k: g[k] for k in ("tier", "free") if g.get(k)}
+            counts["standalone" if "tier" in want else "free" if want else "dev"] += 1
+            if now != want:
+                counts["to change"] += 1
+                if args.apply:
+                    g.pop("tier", None)
+                    g.pop("free", None)
+                    g.update(want)
+    missing = [i for i in STANDALONE_TIER if i not in seen]
+    if missing:
+        raise ToolError("not in the catalog: " + ", ".join(missing))
+    print("  " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
+    if args.apply:
+        save_manifest(m)
+        print("  manifest.json written (NOT pushed). Publish the demo packs first.")
 
 
 def cmd_new_game(args) -> None:
@@ -3714,6 +3745,9 @@ def main() -> int:
                    help="release-signed TEST build although the legal text still has open markers (installs over the real app; never publish it)")
     p.set_defaults(fn=cmd_apk)
     sub.add_parser("products").set_defaults(fn=cmd_products)
+    p = sub.add_parser("tiers")
+    p.add_argument("--apply", action="store_true", help="write the two tiers into manifest.json (live once pushed)")
+    p.set_defaults(fn=cmd_tiers)
     p = sub.add_parser("aab")
     p.add_argument("--draft-legal", action="store_true", help="build although the legal text still has open markers (never upload)")
     p.set_defaults(fn=cmd_aab)

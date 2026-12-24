@@ -1020,10 +1020,11 @@ func _show_promo(p: Dictionary) -> void:
 		# 2026-12-23: "hub_all" is not a product, so this always said 7. The store's own number
 		# (Play's offer, 15 days until Play answers) is the one the paywall shows too.
 		var days: int = store.hub_trial_days() if store.has_method("hub_trial_days") else 15
-		if p.get("owned", false):
-			title = tr("Unlock the other %d games") % (store.game_count() - 1)
+		# Two tiers (0.53.0): the subscription opens the full version of the standalone-tier games.
+		if days > 0:
+			title = tr("%d games in full — %d days free") % [store.full_count(), days]
 		else:
-			title = tr("All %d games — %d days free") % [store.game_count(), days]
+			title = tr("%d games in full") % store.full_count()
 		line = store.subscription_terms()
 	else:
 		var g: Dictionary = p.game

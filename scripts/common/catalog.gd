@@ -498,6 +498,9 @@ func _apply_manifest(data: Variant) -> bool:
 				ratings_seen = true
 			# Store (docs/monetization/PLAN.md): free forever, no trial needed.
 			game["free"] = bool(raw_game.get("free", false))
+			# Since 0.53.0, two tiers (owner 2026-12-23): "standalone" = a demo for everyone, the full
+			# game with the hub subscription; anything else = free. "free" above is what older apps read.
+			game["tier"] = str(raw_game.get("tier", ""))
 			# Since v0.43, Layout D (scripts/hub/categories.gd): the game's category id (unknown
 			# or missing = the fallback; older apps read the old groups instead), lowercase
 			# tags for search and its filter chips, and the date it was added (Home "New").

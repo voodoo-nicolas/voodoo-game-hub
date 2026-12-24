@@ -34,8 +34,9 @@ Podemos quitar nombres o contenido, reiniciar puntajes inválidos y suspender o 
 
 ## 6. Pruebas, compras y suscripción
 
-- **Suscripción al Hub:** {{PRECIO_SUSCRIPCION}} por mes, con acceso a todos los juegos incluidos. Incluye {{DIAS_PRUEBA_HUB}} días de prueba gratuita para nuevos suscriptores y puede ofrecerse un precio introductorio de {{PRECIO_INTRO}} por mes durante los primeros 3 meses.
-- **Suscripción por juego:** {{PRECIO_JUEGO}} por mes por juego, con {{DIAS_PRUEBA}} días de prueba gratuita en cada juego.
+- **Juegos gratis:** la mayoría de los juegos del Hub son completos y gratuitos. Algunos ofrecen una demo gratuita; su versión completa viene con la suscripción. El Hub indica cuáles son.
+- **Suscripción al Hub:** {{PRECIO_SUSCRIPCION}} por mes, con la versión completa de todos los juegos del Hub. Los nuevos suscriptores tienen {{DIAS_PRUEBA_HUB}} días de prueba gratuita, después pagan {{PRECIO_INTRO}} por mes durante los primeros 3 meses y, a partir de ahí, {{PRECIO_SUSCRIPCION}} por mes. Google Play muestra el precio en tu moneda antes de que confirmes.
+- **Suscripciones a un solo juego:** ya no se venden. Quien tenga una conserva ese juego mientras esté activa.
 - **Renovación y cancelación:** las suscripciones se renuevan automáticamente hasta que las canceles; si no cancelás antes de que termine la prueba, se cobra el período siguiente. Podés cancelarlas en Google Play → Pagos y suscripciones, o desde el enlace dentro del Hub; mantenés el acceso hasta el fin del período pagado.
 - **Acceso fundador:** podemos otorgar a quienes nos apoyen desde el principio beneficios extra o de por vida, a nuestro criterio. Es personal, está ligado a tu cuenta, no es transferible, no tiene valor en dinero y puede revocarse por incumplimiento de estos Términos.
 - **Apuestas simuladas:** algunos juegos simulan juegos de casino o naipes con fichas o puntos virtuales sin valor en dinero real: no se compran con dinero, ni se retiran, cambian o canjean por dinero, premios ni nada de valor.

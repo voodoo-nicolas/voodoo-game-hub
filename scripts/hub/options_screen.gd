@@ -744,16 +744,16 @@ func _update_membership() -> void:
 		var exp = sub.get("expires", null)
 		var when := Time.get_date_string_from_unix_time(int(exp)) if exp != null else ""
 		if exp == null:
-			member_label.text = tr("You have every game, for good. Thank you!")
+			member_label.text = tr("You have every game in full, for good. Thank you!")
 		elif str(sub.get("state", "")) == "canceled":
-			member_label.text = tr("All %d games until %s (won't renew).") % [Store.game_count(), when]
+			member_label.text = tr("Every game in full until %s (won't renew).") % when
 		else:
-			member_label.text = tr("All %d games. Renews %s.") % [Store.game_count(), when]
+			member_label.text = tr("Every game in full. Renews %s.") % when
 		member_btn.text = tr("Manage subscription")
 		member_btn.visible = exp != null
 	else:
-		member_label.text = tr("Every game in the hub, and every new one we add: %s.") % Store.subscription_terms()
-		member_btn.text = tr("⭐ Get all games")
+		member_label.text = tr("The full version of %d games, with more helps and extras in some of the free ones: %s.") % [Store.full_count(), Store.subscription_terms()]
+		member_btn.text = tr("⭐ See the subscription")
 		member_btn.visible = true
 
 func _on_member_pressed() -> void:

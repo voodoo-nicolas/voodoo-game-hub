@@ -904,6 +904,28 @@ static func full_access() -> bool:
 	var store := _store()
 	return store != null and store.has_method("is_subscribed") and bool(store.is_subscribed())
 
+## Standalone-tier games (owner 2026-12-23): does this player get only the DEMO of game `id`? The one
+## question for both apps: the hub (no subscription, Store.demo) and the game's own Play app (not
+## bought, solo.gd). False on hub apps older than 0.53.0 (they lock the whole game at the door).
+## Lock with it: `if HomeKit.demo("death") and level > 3: home.open_full("death")`.
+## Tests: demo_test = 1 / 0; HUB_DEMO=1 / 0 from source.
+static var demo_test := -1
+
+static func demo(id: String) -> bool:
+	if demo_test >= 0:
+		return demo_test == 1
+	var env := OS.get_environment("HUB_DEMO")
+	if env != "" and OS.has_feature("editor"):   # runs from source only, never a shipped app
+		return env == "1"
+	const SOLO := "res://scripts/common/solo.gd"
+	if ResourceLoader.exists(SOLO):
+		var solo = load(SOLO)
+		if solo != null and solo.active():
+			var n = solo.instance()
+			return n == null or not n.unlocked()
+	var store := _store()
+	return store != null and store.has_method("demo") and bool(store.demo(id))
+
 ## How many helps this player holds when full: 1 (free) or 5 a day (subscriber).
 static func help_max() -> int:
 	if not daily_helps:
@@ -992,14 +1014,25 @@ static func help_out_text(id: String) -> String:
 func open_help_offer() -> void:
 	open_offer()
 
+## The hub's card for a locked part of a standalone-tier game: names the game, offers the 15-day
+## trial. `on_unlocked` runs once the subscription is live. In the game's own Play app it does
+## nothing and returns false: show solo.gd's unlock card there.
+func open_full(id: String, on_unlocked: Callable = Callable()) -> bool:
+	var cat := get_node_or_null("/root/Catalog")
+	var game = cat.get_game(id) if cat != null and cat.has_method("get_game") else {}
+	if not can_offer() or not game is Dictionary or game.is_empty():
+		return false
+	open_offer(game, on_unlocked)
+	return true
+
 ## The same card for any locked subscriber extra a free player taps (a look, a colour).
-func open_offer() -> void:
+func open_offer(game: Dictionary = {}, on_unlocked: Callable = Callable()) -> void:
 	var store := _store()
 	var scene := get_tree().current_scene
 	if not can_offer() or scene == null:
 		return
 	var before := scene.get_child_count()
-	store.open_paywall({})
+	store.open_paywall(game, on_unlocked)
 	if scene.get_child_count() <= before:
 		return
 	var was := get_tree().paused

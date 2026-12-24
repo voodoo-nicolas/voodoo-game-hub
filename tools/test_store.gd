@@ -56,31 +56,34 @@ func _pure_rules() -> void:
 	# Switched off (or no manifest block): everything plays.
 	ok(a.call(chess, _st(), true, {"enabled": false}) == "open", "store off = open")
 	ok(StoreScript.access_state(chess, _st(), now, {}, false).allowed, "no config = allowed")
-	# Free list, signed out or not.
+	# Two tiers (owner 2026-12-23): anything not marked standalone is free, signed out or not.
 	ok(a.call({"id": "snake", "free": true}, _st(), false) == "free", "free game, signed out")
-	# Trials need an account.
-	ok(a.call(chess, _st(), false) == "signed_out", "paid game signed out")
-	ok(not StoreScript.access_state(chess, _st(), now, on, false).allowed, "signed out not allowed")
-	ok(a.call(chess, _st()) == "new", "never tried")
-	# Trial clock: 3 days from the server's start, to the second.
-	var started := now - 2 * DAY
-	var r: Dictionary = StoreScript.access_state(chess, _st({"chess": started}), now, on, true)
-	ok(r.state == "trial" and r.allowed and r.left == DAY, "trial with a day left")
-	ok(a.call(chess, _st({"chess": now - 3 * DAY})) == "trial_over", "trial ends at exactly 3 days")
-	ok(a.call(chess, _st({"chess": now - 3 * DAY + 1})) == "trial", "one second before the end")
-	ok(a.call(chess, _st({"chess": float(now - DAY)})) == "trial", "JSON floats from the cache")
-	ok(a.call(chess, _st({"chess": now - 10 * DAY}), true, {"enabled": true, "trial_days": 14}) == "trial", "trial_days from the manifest")
-	ok(a.call({"id": "hex"}, _st({"chess": now})) == "new", "trials are per game")
+	ok(a.call(chess, _st(), false) == "free", "no tier = free")
+	ok(a.call(chess, _st({"chess": now - 9 * DAY})) == "free", "a trial that ended locks nothing on a free game")
+	# Standalone tier: everyone gets in, to the demo.
+	var death := {"id": "death", "tier": "standalone"}
+	for logged in [true, false]:
+		var d: Dictionary = StoreScript.access_state(death, _st(), now, on, logged)
+		ok(d.state == "demo" and d.allowed, "standalone tier = demo (signed in: %s)" % logged)
+	ok(a.call(death, _st(), true, {"enabled": false}) == "open", "store off = the full game")
+	# An old 3-day trial still running keeps the full game to its last second, then the demo.
+	var r: Dictionary = StoreScript.access_state(death, _st({"death": now - 2 * DAY}), now, on, true)
+	ok(r.state == "trial" and r.allowed and r.left == DAY, "old trial with a day left")
+	ok(a.call(death, _st({"death": now - 3 * DAY + 1})) == "trial", "one second before the end")
+	ok(a.call(death, _st({"death": now - 3 * DAY})) == "demo", "old trial over = demo")
+	ok(a.call(death, _st({"death": float(now - DAY)})) == "trial", "JSON floats from the cache")
+	ok(a.call(death, _st({"chess": now})) == "demo", "trials are per game")
 	# Purchases beat trials; the subscription beats everything.
-	var owned := [{"kind": "game", "game": "chess", "state": "active", "expires": null}]
-	ok(a.call(chess, _st({"chess": now - 9 * DAY}, owned)) == "owned", "bought after the trial")
-	ok(a.call({"id": "pool"}, _st({}, owned)) == "new", "owning chess doesn't unlock pool")
-	ok(a.call(chess, _st({}, owned), false) == "owned", "owned shows even signed out (cached)")
+	var owned := [{"kind": "game", "game": "death", "state": "active", "expires": null}]
+	ok(a.call(death, _st({}, owned)) == "owned", "a single game bought before keeps it")
+	ok(a.call({"id": "creation", "tier": "standalone"}, _st({}, owned)) == "demo", "owning one doesn't unlock another")
+	ok(a.call(death, _st({}, owned), false) == "owned", "owned shows even signed out (cached)")
 	var sub := [{"kind": "hub", "state": "active", "expires": now + 5 * DAY}]
-	ok(a.call({"id": "pool"}, _st({}, sub)) == "subscribed", "subscription unlocks all")
-	ok(a.call({"id": "pool"}, _st({}, sub), true, on, now + 6 * DAY) == "new", "lapsed subscription (offline)")
-	ok(a.call({"id": "pool"}, _st({}, [{"kind": "hub", "state": "grace", "expires": now - DAY}])) == "subscribed", "grace period keeps access")
-	ok(a.call({"id": "pool"}, _st({}, [{"kind": "hub", "state": "active", "expires": null}])) == "subscribed", "lifetime grant")
+	ok(a.call(death, _st({}, sub)) == "subscribed", "subscription unlocks all")
+	ok(a.call(death, _st({}, sub), true, on, now + 6 * DAY) == "demo", "lapsed subscription (offline)")
+	ok(a.call(death, _st({}, [{"kind": "hub", "state": "grace", "expires": now - DAY}])) == "subscribed", "grace period keeps access")
+	ok(a.call(death, _st({}, [{"kind": "hub", "product_id": "comp", "state": "active", "expires": null}])) == "subscribed", "free-access list")
+	ok(a.call({"id": "_any"}, _st()) != "subscribed" and a.call({"id": "_any"}, _st({}, sub)) == "subscribed", "is_subscribed's question")
 
 	# Time left text.
 	ok(StoreScript.left_text(2 * DAY + 5) == "2 days", "days left")
@@ -112,7 +115,9 @@ func _live_autoload() -> void:
 	var was: Dictionary = catalog.store_config
 	catalog.store_config = {"enabled": true, "trial_days": 3, "promos": true}
 	ok(store.enabled(), "manifest switch")
-	ok(store.game_count() >= 100, "game count from the catalog")
+	ok(store.game_count() >= 100 and store.game_count() < catalog.all_games().size() + 1, "game count from the catalog")
+	for g in store._public_games():
+		ok(not catalog.is_dev(g), "no game in development is counted: %s" % g.id)
 	# Since 2026-11-19: every game $1/month; hub $4.99; 15-day trial since 2026-12-15 (docs/BILLING.md).
 	ok(store.price(store.game_product("chess")) == "$1.00" and store.price(store.HUB_PRODUCT) == "$4.99", "fallback prices")
 	ok(store.game_product("voodoo_iq") == "game_voodoo_iq_monthly" and store.game_of("game_voodoo_iq_monthly") == "voodoo_iq"
@@ -128,30 +133,76 @@ func _live_autoload() -> void:
 	store.status = {"now": local - 100, "fetched": local + 9999, "trials": {}, "entitlements": []}
 	ok(store.server_now() == local - 100, "phone clock set back")
 
-	# Tile tags.
-	store.status = {"now": local, "fetched": local, "trials": {"chess": local - DAY}, "entitlements": []}
-	var logged: bool = root.get_node("Auth").is_logged_in()
-	var chess: Dictionary = catalog.get_game("chess")
-	if logged:
-		ok(str(store.badge(chess).get("text", "")).begins_with("⏳"), "trial tag")
-	else:
-		ok(str(store.badge(chess).get("text", "")) == "✨ Try free", "signed-out tag")
+	# demo(): the question the games ask. The catalog here may not carry the tiers yet: set one.
+	var death: Dictionary = catalog.get_game("death")
+	var tier_was: String = str(death.get("tier", ""))
+	death["tier"] = "standalone"
+	var fresh := func(ents: Array) -> Dictionary: return {"now": local, "fetched": local, "trials": {}, "entitlements": ents}
+	var member := [{"kind": "hub", "product_id": "comp", "state": "active", "expires": null}]
+	store.status = fresh.call([])
+	ok(store.demo("death") and not store.demo("snake") and not store.demo("no_such_game"), "demo(): only the standalone tier")
+	ok(store.full_count() >= 1, "full_count")
+	ok(str(store.badge(death).get("text", "")) == "✨ Free demo" and store.badge(catalog.get_game("snake")).is_empty(), "tile tags")
+	store.status = fresh.call(member)
+	ok(not store.demo("death") and store.badge(death).is_empty(), "a member gets the full game, no tag")
+	# A friend's guest plays that visit in full; the next game opened ends it.
+	store.status = fresh.call([])
+	var social = root.get_node("Social")
+	var pending_was: Dictionary = social.pending
+	var opened := [0]
+	social.pending = {"game": "death", "mode": "join"}
+	store.gate(death, func(): opened[0] += 1)
+	social.pending = {}
+	ok(opened[0] == 1 and not store.demo("death"), "guest of a friend: full")
+	store.gate(death, func(): opened[0] += 1)
+	ok(opened[0] == 2 and store.demo("death"), "opened alone: demo")
+	social.pending = pending_was
 
-	# The paywall builds in every state without errors.
+	# The card in every state: what it says, and its buttons while Google Play works.
 	var holder := Control.new()
 	root.add_child(holder)
-	for st in [{"trials": {}}, {"trials": {"chess": local - 9 * DAY}}, {"trials": {"chess": local - DAY}}]:
-		store.status = {"now": local, "fetched": local, "trials": st.trials, "entitlements": []}
-		var pw = Paywall.new(chess, Callable())
-		holder.add_child(pw)
-		await process_frame
-		ok(pw.box != null and pw.box.get_child_count() >= 3, "paywall built (%s)" % store.access(chess).state)
-		pw.queue_free()
-	var hub_pw = Paywall.new({}, Callable())
-	holder.add_child(hub_pw)
+	var texts := func(pw: Control) -> String:
+		var t := ""
+		for n in pw.box.find_children("*", "Label", true, false) + pw.box.find_children("*", "Button", true, false):
+			t += str(n.text) + "\n"
+		return t
+	for g in [death, {}]:
+		for ents in [[], member]:
+			store.status = fresh.call(ents)
+			var pw = Paywall.new(g, Callable())
+			holder.add_child(pw)
+			await process_frame
+			var t: String = texts.call(pw)
+			var who := "%s, %s" % ["game" if g else "hub", "member" if ents else "not a member"]
+			ok(not t.contains("$1.00") and not t.contains("3-day"), "no single-game sale (%s)" % who)
+			ok(t.contains("$4.99/month") == ents.is_empty(), "terms only for who can subscribe (%s)" % who)
+			if ents.is_empty():
+				ok(t.contains("15 days free, then $2.99/month for 3 months"), "terms (%s)" % who)
+				pw._busy("wait")
+				var on_count: int = pw._buttons.filter(func(b): return not b.disabled).size()
+				ok(on_count == 1 and not pw._later.disabled, "only Not now works while waiting (%s: %d)" % [who, on_count])
+				pw._on_failed("")
+				ok(pw._buttons.all(func(b): return not b.disabled) and not pw.status_label.visible, "all back after a cancel (%s)" % who)
+			pw.queue_free()
+	# The subscription arrives while the card is open: it closes and the game goes on.
+	store.status = fresh.call([])
+	var went := [false]
+	var pw2 = Paywall.new(death, func(): went[0] = true)
+	holder.add_child(pw2)
 	await process_frame
-	ok(hub_pw.box.get_child_count() >= 3, "membership paywall built")
+	pw2._busy("wait")
+	store.status = fresh.call(member)
+	store.changed.emit()
+	ok(went[0], "unlocked: the card runs on_allowed")
 	holder.queue_free()
+	death["tier"] = tier_was
+
+	# Sign-in errors in our words (translated by the account screen).
+	var AuthScript = root.get_node("Auth").get_script()
+	ok(AuthScript.friendly_error({"error_code": "invalid_credentials"}, "Invalid login credentials") == "Invalid email or password.", "wrong password")
+	ok(AuthScript.friendly_error({}, "User already registered") == "This email already has an account. Sign in instead.", "already registered")
+	ok(AuthScript.friendly_error({"error_code": "over_email_send_rate_limit"}, "x") == "Too many tries. Wait a few minutes and try again.", "rate limit")
+	ok(AuthScript.friendly_error({}, "Something new") == "Something new", "unknown errors stay")
 
 	store.status = saved_status
 	catalog.store_config = was
