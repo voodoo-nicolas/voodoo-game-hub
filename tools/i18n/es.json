@@ -18399,5 +18399,6 @@
  "Couldn't share the picture on this phone.": "No se pudo compartir la imagen en este teléfono.",
  "This test will be scored with the answers you gave.": "Este test se puntúa con las respuestas que diste.",
  "My result": "Mi resultado",
- "My result in %s: %s": "Mi resultado en %s: %s"
+ "My result in %s: %s": "Mi resultado en %s: %s",
+ "Scored: no answers on the way, your whole result at the end. Sign in to count for the leaderboard.": "Con puntaje: sin respuestas en el camino y tu resultado completo al final. Inicia sesión para contar en la tabla de posiciones."
 }

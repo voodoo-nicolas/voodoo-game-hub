@@ -147,6 +147,7 @@ const STRINGS := {
 		"Right order: the green numbers show when each block lit up.": "Orden correcto: los números verdes muestran cuándo se iluminó cada bloque.",
 		"Saved to %s": "Guardado en %s",
 		"Scored test": "Test con puntaje",
+		"Scored: no answers on the way, your whole result at the end. Sign in to count for the leaderboard.": "Con puntaje: sin respuestas en el camino y tu resultado completo al final. Inicia sesión para contar en la tabla de posiciones.",
 		"See my score": "Ver mi puntaje",
 		"Share my result": "Compartir mi resultado",
 		"Sign in first: ⚙ Options → Account. Your scores are saved to your account.": "Primero inicia sesión: ⚙ Opciones → Cuenta. Tus puntajes se guardan en tu cuenta.",

@@ -57,7 +57,11 @@ static func full(node: Node) -> bool:
 		return true
 	if not store.has_method("access"):
 		return false
-	return str(store.access(_catalog_game(node)).get("state", "")) in ["subscribed", "owned", "trial"]
+	# The hub lists this game as free (everyone gets in; the lock is in here), and "free" is
+	# answered before a bought game or a trial: ask again as if it were not.
+	var g := _catalog_game(node).duplicate()
+	g["free"] = false
+	return str(store.access(g).get("state", "")) in ["subscribed", "owned", "trial"]
 
 static func free_used() -> bool:
 	var d = SaveUtil.read(SAVE_PATH)

@@ -606,7 +606,7 @@ func _options_summary() -> String:
 	var gone := _left_out()
 	var dur := int(setup.dur) if iq_mode else int(setup.bdur)
 	parts.append("∞" if (iq_mode and dur == 0) else ("%d min" % dur if iq_mode else "%d min" % (dur / 60)))
-	parts.append(("🏆 " + T.t("ranked")) if setup.ranked else ("🎯 " + T.t("practice")))
+	parts.append(("🏆 " + _counts_text()) if setup.ranked else ("🎯 " + T.t("practice")))
 	if setup.colorblind:
 		parts.append("🎨")
 	if "MUS" in gone:
@@ -614,6 +614,11 @@ func _options_summary() -> String:
 	if "KIN" in gone:
 		parts.append(tr("no touch"))
 	return " · ".join(parts)
+
+## The word for the test that counts: "Ranked", or "Scored test" for a player with no account
+## (a guest is scored but never on a board).
+func _counts_text() -> String:
+	return T.t("ranked") if api.is_signed_in() else tr("Scored test")
 
 ## A tap in the options rebuilds the screen it is on.
 func _refresh_setup() -> void:
@@ -667,11 +672,11 @@ func _show_options() -> void:
 	var rp := _panel(ACCENT)
 	rp.add_child(_label(tr("Does this test count?"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
 	var rrow := HBoxContainer.new()
-	for opt in [[true, "🏆 " + T.t("ranked"), WARN], [false, "🎯 " + T.t("practice"), Color("#29e6ff")]]:
+	for opt in [[true, "🏆 " + _counts_text(), WARN], [false, "🎯 " + T.t("practice"), Color("#29e6ff")]]:
 		rrow.add_child(_choice(str(opt[1]), _set_ranked.bind(opt[0]), bool(setup.ranked) == opt[0], opt[2], Vector2(0, 66), 27))
 	rp.add_child(rrow)
 	# not the prototype's ranked_iq_note: ranked IQ has no daily limit any more (user, 2026-10-03)
-	var note: String = (tr("Counts for the leaderboard. Your last 3 ranked tests in each section count, so one lucky run can't carry you.") if iq_mode else T.t("ranked_blitz_note")) if setup.ranked else T.t("practice_note")
+	var note: String = tr("Scored: no answers on the way, your whole result at the end. Sign in to count for the leaderboard.") if (setup.ranked and not api.is_signed_in()) else (tr("Counts for the leaderboard. Your last 3 ranked tests in each section count, so one lucky run can't carry you.") if iq_mode else T.t("ranked_blitz_note")) if setup.ranked else T.t("practice_note"))
 	rp.add_child(_label(note, 19, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
 	box.add_child(_panel_of(rp))
 	# what the player can do right now: set by the device check, and theirs to change

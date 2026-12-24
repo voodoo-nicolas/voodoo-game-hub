@@ -101,6 +101,9 @@ func _run() -> void:
 	_check(Tier.lock_reason(game, false, false, "ALL") == "", "the Speed Round is still locked after the purchase")
 	game._close_overlays()
 	game._show_options()
+	await _wait(10)
+	for sc in game.find_children("*", "ScrollContainer", true, false):   # the account section is at the bottom
+		sc.scroll_vertical = 100000
 	await _shot("06_options")
 	# store pictures: two questions as the test shows them (made up here, nothing is sent)
 	game._show_home()
@@ -110,6 +113,9 @@ func _run() -> void:
 	await _wait(10)
 	game._close_overlays()
 	game.paused = false
+	game.seen["clockmirror"] = true   # past the "how this question works" card
+	game.seen["setcount"] = true
+	game._present(q1)
 	await _shot("07_question_clock")
 	var q2 := {"gid": "setcount", "sec": "LOG", "seq": 1, "d": 5, "display": {"text": "In a group of 20 people, 9 swim and 8 ski. 3 of them do both.", "q": "How many do neither?"}}
 	game._present(q2)
