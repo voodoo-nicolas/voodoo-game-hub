@@ -379,6 +379,7 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	end_dialog.visibility_changed.connect(func(): pause_btn.modulate.a = 0.0 if end_dialog.visible else 1.0)   # §19f: nothing to pause under the result
 	_ink_dialog(end_dialog)
 
 	if ResourceLoader.exists(CLOUD_SAVE):
