@@ -150,6 +150,56 @@ class BigTitle extends Control:
 	func used_height() -> float:
 		return float(_lines.size()) * font.get_height(_fs) * 0.92 if font else 0.0
 
+	## The letter's own ink round its baseline point (the font's line height is much taller than most letters).
+	func _ink(ch: String) -> Rect2:
+		var ts := TextServerManager.get_primary_interface()
+		var cp := ch.unicode_at(0)
+		var key := Vector2i(_fs, 0)
+		for rid in font.get_rids():
+			if ts.font_has_char(rid, cp):
+				var g := ts.font_get_glyph_index(rid, _fs, cp, 0)
+				var sz := ts.font_get_glyph_size(rid, key, g)
+				if sz.x > 0.0 and sz.y > 0.0:
+					return Rect2(ts.font_get_glyph_offset(rid, key, g), sz)
+				break
+		return Rect2(0.0, -font.get_ascent(_fs), font.get_char_size(cp, _fs).x, font.get_height(_fs))
+
+	## Top (x) and bottom (y) of the drawn letters as they stand on the menu, tilt included, counting only the
+	## letters between x0 and x1. No letter there: (INF, -INF). Walks the letters the way _draw does.
+	func ink_span(x0 := -INF, x1 := INF) -> Vector2:
+		var out := Vector2(INF, -INF)
+		if font == null:
+			return out
+		var lh := font.get_height(_fs) * 0.92
+		var asc := font.get_ascent(_fs)
+		var xf := get_transform()
+		for li in _lines.size():
+			var line: String = _lines[li]
+			var x := 0.0
+			if align == HORIZONTAL_ALIGNMENT_CENTER:
+				x = (size.x - _w(line, _fs)) * 0.5
+			elif align == HORIZONTAL_ALIGNMENT_RIGHT:
+				x = size.x - _w(line, _fs)
+			for i in line.length():
+				var adv := font.get_char_size(line.unicode_at(i), _fs).x
+				if line[i] != " ":
+					var r: Rect2
+					if tiles:   # the paper tile, a little tilted itself, and its shadow
+						var pad := _fs * 0.06
+						r = Rect2(-pad, -asc * 0.86 - pad, adv + pad * 2.0, asc * 0.98 + pad * 2.0)
+						r = r.grow_individual(r.size.y * 0.065, r.size.x * 0.065, r.size.y * 0.065, r.size.x * 0.065 + _fs * 0.05)
+					else:       # the letter, its outline and its shadow
+						r = _ink(line[i]).grow(float(maxi(4, int(_fs * 0.12))))
+						r = r.grow_individual(0.0, 0.0, _fs * 0.05, _fs * 0.07)
+					if bob:
+						r = r.grow_individual(0.0, _fs * 0.035, 0.0, _fs * 0.035)
+					r.position += Vector2(x, float(li) * lh + asc)
+					r = xf * r
+					if r.end.x > x0 and r.position.x < x1:
+						out = Vector2(minf(out.x, r.position.y), maxf(out.y, r.end.y))
+				x += adv
+		return out
+
 	func _draw() -> void:
 		if font == null or _lines.is_empty():
 			return
@@ -957,7 +1007,7 @@ class MenuLanding extends Control:
 			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.tooltip_text = str(e.nm)
 		b.pressed.connect(e.cb)
-		var icon: bool = (e.kind == "util" and _util_icons()) or (e.kind == "hub" and style in ["ghost", "monument", "split", "marquee", "bento", "crest", "holo", "ransom", "stagger", "diamond"])
+		var icon: bool = (e.kind == "util" and _util_icons()) or (e.kind == "hub" and style in ["ghost", "monument", "split", "marquee", "bento", "crest", "holo", "ransom", "stagger", "diamond", "stickers"])
 		e["icon"] = icon
 		if icon:
 			var fr := Frame.new()
@@ -1382,6 +1432,32 @@ class MenuLanding extends Control:
 		title._fit()
 		return r.position.y + title.used_height()
 
+	## 2026-12-24: turns the placed title a little (Sticker Board, Cut-out). A wide title's far end rises a lot
+	## (39 px at 1540 wide) and left the window, so the title comes down by what is missing at the top.
+	## A title hidden for the one painted in the picture changes nothing.
+	func _tilt_title(pivot: Vector2) -> void:
+		title.pivot_offset = pivot
+		title.rotation = deg_to_rad(-3.0)
+		if title.visible:
+			title.position.y += maxf(0.0, 12.0 - title.ink_span().x)
+
+	## Where something from x0 to x1 can start: y, or lower when the tilted title hangs below y there.
+	func _under_title(y: float, x0: float, x1: float) -> float:
+		return maxf(y, title.ink_span(x0, x1).y) if title.visible else y
+
+	## Where the words of a left-aligned tagline end.
+	func _tagline_end(x: float, w: float, fs: int) -> float:
+		return x + minf(w, tagline.get_theme_font("font").get_string_size(tagline.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+
+	## The same for the tagline's own words (they are much shorter than their box).
+	func _tagline_under_title(y: float, x: float, w: float, fs: int) -> float:
+		if not tagline.visible:
+			return y
+		var tw := minf(w, tagline.get_theme_font("font").get_string_size(tagline.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		if tagline.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+			x += (w - tw) * 0.5
+		return _under_title(y, x, x + tw)
+
 	func _place_tagline(x: float, y: float, w: float, fs: int) -> float:
 		if not tagline.visible:
 			return y
@@ -1436,8 +1512,15 @@ class MenuLanding extends Control:
 		var s := clampf(minf(W, H) * 0.085, 48.0, 64.0)
 		var foot := H - pad - s - 28.0
 		var top := bottom + 14.0
+		foot -= float(kit.cfg.get("ring_foot", 0.0))   # optional: room the game keeps for its own switch above the icons
+		var few := mains.size() <= 2   # 2026-12-24: one or two rows get a big ring with the drawing beside or above it (was a tiny ring on an empty screen)
+		var ltop := top
+		if few and not wide:
+			top += (foot - top) * 0.52
 		var pitch := clampf((foot - top) / (float(maxi(1, mains.size())) + 0.6), 48.0, H * 0.1)
 		var fs := int(clampf(pitch * 0.4, 18.0, 30.0))
+		if few:
+			top += maxf(0.0, (foot - top - pitch * (float(mains.size()) + 0.3)) * 0.5)
 		var y := top
 		var rw := minf(W * 0.8, 520.0)
 		for i in mains.size():
@@ -1450,8 +1533,17 @@ class MenuLanding extends Control:
 			y += p
 		var mid := (top + y) * 0.5
 		var d := minf(minf(W * 0.92, (y - top) * 1.35), H * 0.8)
+		if few:
+			d = minf(foot - (ltop if wide else ltop + (foot - ltop) * 0.5), W * 0.6)
 		back.ring = Rect2(W * 0.5 - d * 0.5, mid - d * 0.5, d, d)
-		_put_logo(Rect2(W * 0.5 - d * 0.3, mid - d * 0.3, d * 0.6, d * 0.6))
+		if few and logo:
+			logo.modulate.a = 1.0   # it stands free, nothing on top of it
+		if not few:
+			_put_logo(Rect2(W * 0.5 - d * 0.3, mid - d * 0.3, d * 0.6, d * 0.6))
+		elif wide:
+			_put_logo(Rect2(pad, ltop, W * 0.5 - d * 0.5 - pad * 2.0, foot - ltop))
+		else:
+			_put_logo(Rect2(pad, ltop, W - pad * 2.0, (foot - ltop) * 0.48))
 		var util_w := float(utils.size()) * (s + 10.0) - 10.0
 		_icons(utils, (W - util_w) * 0.5, H - pad - s - 22.0, s, 10.0)
 		caption.position = Vector2(0, H - pad - 22.0)
@@ -1475,7 +1567,18 @@ class MenuLanding extends Control:
 		var pitch := clampf((H - bottom - pad - 10.0) / float(maxi(1, rows.size())), 48.0, H * 0.085)
 		var fs := int(clampf(pitch * 0.4, 16.0, 26.0))
 		var rw := W * 0.38 if wide else minf(W - pad * 2.0, 480.0)
-		_rows(rows, pad, bottom + 12.0, rw, pitch, fs)
+		# A low wide window (large text): the list does not fit one column, so 🏆 ⚙ and Hub stand beside the
+		# modes (until 2026-12-24 they fell off the bottom).
+		if wide and bottom + 12.0 + pitch * rows.size() > H - 8.0:
+			var half: Array = [_of(["resume", "quick", "main"]), _of(["util", "hub"])]
+			var most := maxi(half[0].size(), half[1].size())
+			pitch = clampf((H - bottom - pad - 10.0) / float(maxi(1, most)), 40.0, 62.0)
+			fs = int(clampf(pitch * 0.4, 16.0, 26.0))
+			var cw := W * 0.32
+			for i in 2:
+				_rows(half[i], pad + i * (cw + 14.0), bottom + 12.0, cw, pitch, fs)
+		else:
+			_rows(rows, pad, bottom + 12.0, rw, pitch, fs)
 		if wide:
 			_put_logo(Rect2(W * 0.46, H * 0.1, W * 0.52, H * 0.85))
 		else:
@@ -1635,7 +1738,7 @@ class MenuLanding extends Control:
 			var badge_w := 140.0
 			if wide:
 				var ms := minf(minf(W * 0.24, H * 0.42), (W - base_w) * 0.5 - pad * 2.0)
-				_put_logo(Rect2(pad * 2.0, (H - ms) * 0.5, ms, ms) if ms > 60.0 else Rect2())
+				_put_logo(Rect2(pad * 2.0, maxf((H - ms) * 0.5, bottom + 14.0), ms, ms) if ms > 60.0 else Rect2())   # never on the tagline
 			else:
 				var y_end := y - gap + 8.0
 				var room := H - pad - hub_h - 8.0 - y_end
@@ -1657,8 +1760,20 @@ class MenuLanding extends Control:
 		var ty := bar + ph - list_h - th - 12.0
 		ty = maxf(ty, bar + 8.0)
 		var bottom := _place_title(Rect2(x + W * 0.04, ty, tw, th))
-		_rows(rows, x, bottom + 8.0, W * (0.36 if wide else 0.7), pitch, fs)
-		if wide:
+		# A low wide window (large text): 🏆 ⚙ and Hub stand beside the modes, and the drawing makes room for
+		# them (until 2026-12-24 the last rows fell off the bottom).
+		var two := wide and bottom + 8.0 + pitch * rows.size() > H - 8.0
+		if two:
+			var half: Array = [_of(["resume", "quick", "main"]), _of(["util", "hub"])]
+			pitch = clampf((H - bottom - 20.0) / float(maxi(half[0].size(), half[1].size())), 40.0, 54.0)
+			for i in 2:
+				_rows(half[i], x + i * W * 0.32, bottom + 8.0, W * 0.3, pitch, fs)
+			_put_logo(Rect2())
+		else:
+			_rows(rows, x, bottom + 8.0, W * (0.36 if wide else 0.7), pitch, fs)
+		if two:
+			pass
+		elif wide:
 			_put_logo(Rect2(W * 0.5, bar + ph * 0.08, W * 0.46, ph * 0.84))
 		else:
 			_put_logo(Rect2(W * 0.18, bar + 10.0, W * 0.64, maxf(0.0, ty - bar - 20.0)))
@@ -1778,7 +1893,7 @@ class MenuLanding extends Control:
 		var area: Rect2
 		if wide:
 			area = Rect2(W * 0.48, pad, W * 0.52 - pad, H - pad * 2.0)
-			_put_logo(Rect2(pad, bottom + 10.0, W * 0.42, H - bottom - pad - 10.0))
+			_put_logo(Rect2(pad, bottom + 10.0, W * 0.42, H - bottom - pad - 54.0))   # 44 of it: the footer line under the drawing
 		else:
 			area = Rect2(pad, bottom + 14.0, W - pad * 2.0, H - bottom - pad - 14.0)
 			_put_logo(Rect2())
@@ -1820,24 +1935,27 @@ class MenuLanding extends Control:
 	## S11 Sticker Board
 	func _lay_stickers(W: float, H: float, wide: bool) -> void:
 		var pad := 22.0
-		var mains := _of(["resume", "quick", "main", "hub"])
-		var utils := _of(["util"])
+		# (until 2026-12-24 the Hub button was a sticker under PLAY: it landed on the faces in the owner's pictures)
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util", "hub"])
 		_tint_icons(utils)
 		var tw := W - pad * 2.0
 		var bottom := _place_title(Rect2(pad, pad + 4.0, tw, H * (0.22 if wide else 0.16)))
-		title.pivot_offset = title.size * 0.5
-		title.rotation = deg_to_rad(-3.0)
-		bottom = _place_tagline(pad, bottom + 8.0, tw, 18 if wide else 20)
+		_tilt_title(title.size * 0.5)
+		var tfs := 18 if wide else 20
+		bottom = _place_tagline(pad, _tagline_under_title(bottom, pad, tw, tfs) + 8.0, tw, tfs)
 		var s := clampf(minf(W, H) * 0.1, 52.0, 72.0)
 		var foot := H - pad - s - 34.0
 		var n := mains.size()
 		var cols := 2 if wide and n > 2 else 1
 		var rows := ceili(float(n) / float(cols))
 		var gap := 18.0
-		var bh := clampf((foot - bottom - 20.0 - gap * float(rows)) / float(maxi(1, rows)), 54.0, 90.0)
 		var bw := minf(W * (0.34 if cols == 2 else 0.72), 440.0)
+		var half := bw * 0.5 * float(cols) + gap * float(cols - 1) + W * 0.03   # half the width the buttons take
+		bottom = _under_title(bottom, W * 0.5 - half, W * 0.5 + half)
+		var bh := clampf((foot - bottom - 20.0 - gap * float(rows)) / float(maxi(1, rows)), 54.0, 90.0)
 		var total_h := bh * float(rows) + gap * float(rows - 1)
-		var top := bottom + 20.0 + maxf(0.0, (foot - bottom - 20.0 - total_h) * 0.4)
+		var top := bottom + 20.0 + maxf(0.0, (foot - bottom - 20.0 - total_h) * (0.12 if n == 1 else 0.4))   # one button: high up, clear of the picture
 		var fs := int(clampf(bh * 0.34, 18.0, 30.0))
 		for i in n:
 			var e: Dictionary = mains[i]
@@ -1970,15 +2088,24 @@ class MenuLanding extends Control:
 				(e.frame as Frame).queue_redraw()
 		var tw := W * (0.55 if wide else 0.9) - pad
 		var bottom := _place_title(Rect2(pad + 6.0, pad + 8.0, tw, H * (0.36 if wide else 0.24)))
-		title.pivot_offset = Vector2(0, title.size.y * 0.5)
-		title.rotation = deg_to_rad(-3.0)
-		bottom = _place_tagline(pad + 8.0, bottom + 10.0, tw, 18 if wide else 19)
+		_tilt_title(Vector2(0, title.size.y * 0.5))
+		var tfs := 18 if wide else 19
+		bottom = _place_tagline(pad + 8.0, _tagline_under_title(bottom, pad + 8.0, tw, tfs) + 10.0, tw, tfs)
 		var s := clampf(minf(W, H) * 0.09, 50.0, 66.0)
 		var foot := H - pad - s - 34.0
+		var bw := minf(W * (0.4 if wide else 0.72), 440.0)
+		var bx := W - pad - bw   # the left end of the leftmost button (the same steps as `x` below)
+		for i in mains.size():
+			bx = minf(bx, W - pad - bw - float(i % 2) * W * 0.05 - float(i) * W * 0.015)
+		bottom = _under_title(bottom, bx, W - pad)
 		var top := bottom + 18.0
+		# 2026-12-25: a long list ran into the icons in a wide window (Dots and Boxes, text 1.4). The buttons stand
+		# beside the title there, so the list may start higher: under the letters above it, not under the tagline.
+		var need := 56.0 * float(mains.size())
+		if wide and top + need > foot and (not tagline.visible or _tagline_end(pad + 8.0, tw, tfs) < bx):
+			top = minf(top, maxf(_under_title(pad, bx, W - pad) + 18.0, foot - need))
 		var pitch := clampf((foot - top) / float(maxi(1, mains.size())), 56.0, 86.0)
 		var fs := int(clampf(pitch * 0.34, 18.0, 30.0))
-		var bw := minf(W * (0.4 if wide else 0.72), 440.0)
 		var y := top + maxf(0.0, (foot - top - pitch * float(mains.size())) * 0.3)
 		for i in mains.size():
 			var b: Button = mains[i].btn
