@@ -380,6 +380,15 @@ class Menu extends Base:
 			if s.x > s.y * 1.2:
 				var cw2 := minf(s.x * 0.3, 420.0)
 				var px := minf(r.end.x, s.x) - cw2 - 48.0
+				if s.y < 620.0:
+					# a low window (large text): stacked up from the bottom edge, or the icons were cut off
+					course_btn.position = Vector2(px, s.y - 290.0)
+					course_btn.size = Vector2(cw2, 52)
+					play_btn.position = Vector2(px, s.y - 236.0)
+					play_btn.size = Vector2(cw2, 146)   # large text needs it all
+					icons.position = Vector2(px, s.y - 88.0)
+					icons.size = Vector2(cw2, 76)
+					return
 				play_btn.position = Vector2(px, s.y * 0.6)
 				play_btn.size = Vector2(cw2, 132)
 				icons.position = Vector2(px, s.y * 0.6 + 146.0)

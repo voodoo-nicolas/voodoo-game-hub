@@ -17,6 +17,7 @@ const HOW := [
 	"Sand slows the ball right down. A pond or a fall off the course costs a stroke and puts the ball back where it last stopped.",
 	"Pirate Cove: roll the ball onto the pad behind a cannon and it is fired across to the next island. A hole with a blinking ring is a tunnel: roll over it gently and the ball pops out by the arrow. Blue currents push a rolling ball sideways. Barrels and crabs stand in the way.",
 	"A ball going too fast skips over the cup. After 10 strokes the ball is picked up.",
+	"↩ Mulligan takes your last putt back. A hole you took a putt back on, or restarted, counts no birdie or hole in one, and that round sets no record.",
 	"⏸ pauses; Resume on the Home screen carries on the round where the ball lies.",
 ]
 const TIPS := [

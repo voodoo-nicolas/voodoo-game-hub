@@ -1,0 +1,198 @@
+{
+ "hash": "605f4a94e7952969",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "contracts",
+   "boxes": 1,
+   "names": [
+    "Start (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 1,
+   "names": [
+    "@Panel@1168 (Panel)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "buy",
+   "boxes": 3,
+   "names": [
+    "@Panel@1168 (Panel)",
+    "@PanelContainer@2301 (PanelContainer)",
+    "Buy (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 1,
+   "names": [
+    "Next contract (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "contracts",
+   "boxes": 1,
+   "names": [
+    "Start (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 1,
+   "names": [
+    "@Panel@1170 (Panel)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "buy",
+   "boxes": 3,
+   "names": [
+    "@Panel@1170 (Panel)",
+    "@PanelContainer@2303 (PanelContainer)",
+    "Buy (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 1,
+   "names": [
+    "Next contract (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "contracts",
+   "boxes": 1,
+   "names": [
+    "Start (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 1,
+   "names": [
+    "@Panel@1170 (Panel)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "buy",
+   "boxes": 3,
+   "names": [
+    "@Panel@1170 (Panel)",
+    "@PanelContainer@2303 (PanelContainer)",
+    "Buy (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 1,
+   "names": [
+    "Next contract (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

@@ -1,0 +1,244 @@
+{
+ "hash": "e703364894322155",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🗺  CAMPAIGN (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 3,
+   "names": [
+    "Mono (Button)",
+    "Neon (Button)",
+    "Outline (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "vs",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "goals",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "hangar",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@674 (PanelContainer)",
+    "@PanelContainer@684 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "brief",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@49 (PanelContainer)",
+    "▶ Fight! (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@39 (PanelContainer)",
+    "Next battle (Button)",
+    "@PanelContainer@901 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "campaign",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@942 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🗺  CAMPAIGN (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "vs",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "goals",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "hangar",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "brief",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@49 (PanelContainer)",
+    "▶ Fight! (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@39 (PanelContainer)",
+    "Next battle (Button)",
+    "@PanelContainer@901 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "campaign",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@942 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🗺  CAMPAIGN (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "vs",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "goals",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "hangar",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "brief",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@49 (PanelContainer)",
+    "▶ Fight! (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@39 (PanelContainer)",
+    "Next battle (Button)",
+    "@PanelContainer@901 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "campaign",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@942 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}
