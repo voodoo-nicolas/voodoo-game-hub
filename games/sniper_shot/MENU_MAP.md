@@ -11,7 +11,9 @@ New game, so there is no old menu: the table lists every action and where it liv
 | Easy / Normal / Hard | PLACE: the bare word above START (steps on a tap) |
 | Online: host | LANDING > DUELS > WITH A FRIEND > HOST > PLACE > START > the shared table lobby (code, QR) |
 | Online: join by code | LANDING > DUELS > WITH A FRIEND > JOIN > the shared table lobby |
-| Snipers, rifles, gear, free crate | LANDING > SHOP: four bare tabs; one thing at a time, one button (BUY n / SELECT / IN USE) |
+| Snipers, outfits, rifles, gear | LANDING > SHOP: four bare tabs (Women, Outfits, Rifles, Gear); ◀ ▶ one thing at a time, shown on your own sniper; one button: SELECT / IN USE, or BUY n then CONFIRM n (Cancel, a step or another tab drops it) |
+| Free crate (random prize) | SHOP: the 🎁 left of the green button (dim when today's is opened); the Shop opens on it when nothing else can be bought |
+| Mouse aim on / off | Options |
 | Aim speed, bullet film | Options |
 | Skull mode (Voodoo) | Options (kit), badge on the Landing |
 | Leaderboard, achievements, stats | LANDING: 🏆 (kit Records, three tabs) |
@@ -25,7 +27,7 @@ New game, so there is no old menu: the table lists every action and where it liv
 - **WITH A FRIEND** (modes): 2 doors: host, join.
 - **LADDER** (setup): the rival herself, her number, place and prize; START is off until the one before is beaten.
 - **PLACE** (setup): the place itself from behind your cover; how hard as a bare word.
-- **SHOP** (setup): the thing for sale turning in 3D. Rifles show four bars, a white mark = the rifle in use.
+- **SHOP** (setup): you, wearing or holding the thing looked at (outfit on her, rifle in her hands, gear at its next level). Rifles show four bars, a white mark = the rifle in use; gear shows its five levels. The crate is a turning crate, then the prize.
 - Thread: a scope's cross (top of each sub-slide, on the kit cards).
 
 Known compromise: online hosting is Landing > Duels > With a friend > Host > Place, longer than N6's two

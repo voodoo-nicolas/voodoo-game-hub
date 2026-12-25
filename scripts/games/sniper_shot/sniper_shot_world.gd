@@ -7,6 +7,7 @@ extends Node3D
 const Eng = preload("res://scripts/games/sniper_shot/sniper_shot_engine.gd")
 const Data = preload("res://scripts/games/sniper_shot/sniper_shot_data.gd")
 const Woman = preload("res://scripts/games/sniper_shot/sniper_shot_woman.gd")
+const Scenery = preload("res://scripts/games/sniper_shot/sniper_shot_scenery.gd")
 const DIR := "res://games/sniper_shot/models/"
 const GAP := 26.0
 const STEP_Z := 1.0              # the firing step, behind the hider's line
@@ -45,8 +46,9 @@ void fragment() {
 	ALBEDO = c;
 }"
 const WATER_SHADER := "shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 uniform vec4 deep : source_color; uniform vec4 light : source_color; uniform vec4 sky : source_color;
+uniform vec4 sun_col : source_color; uniform vec3 sun_dir;
 varying vec3 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -57,7 +59,13 @@ void fragment() {
 	vec3 c = mix(deep.rgb, light.rgb, 0.28 + 0.22 * k);
 	c = mix(c, vec3(1.0), smoothstep(0.86, 0.98, k) * 0.55);
 	float far = smoothstep(18.0, 110.0, length(w.xz - CAMERA_POSITION_WORLD.xz));
-	ALBEDO = mix(c, sky.rgb, far * 0.85);
+	c = mix(c, sky.rgb, far * 0.85);
+	// the sun's path on the water: small glints that come and go, towards the sun
+	vec2 to = normalize(w.xz - CAMERA_POSITION_WORLD.xz);
+	float path = pow(max(dot(to, normalize(sun_dir.xz + vec2(0.0001))), 0.0), 14.0);
+	float g = sin(p.x * 7.3 + TIME * 2.3) * sin(p.y * 9.1 - TIME * 1.9) * sin((p.x + p.y) * 3.7 + TIME * 1.1);
+	c += sun_col.rgb * smoothstep(0.35, 0.8, g) * path * 0.9;
+	ALBEDO = c;
 }"
 
 var engine
@@ -83,6 +91,10 @@ var money: Array = []             # {node, x}
 var puffs: Array = []
 var shake := 0.0
 var shot_flash: OmniLight3D
+var fire_light: OmniLight3D       # a barrel burning out
+var fire_t := 0.0
+var _dust_t := [0.0, 0.0]
+var scenery                       # grass, clouds, animals, lamps (sniper_shot_scenery.gd)
 var _t := 0.0
 var _tex := {}
 var _mats := {}
@@ -150,10 +162,11 @@ func load_duel(e, looks: Array, rifles: Array) -> void:
 		if women[s] == null:
 			women[s] = Woman.new()
 			add_child(women[s])
-		if women[s].look.get("id", "") != looks[s].id:
+		var wkey: String = Woman.key_of(looks[s], rifles[s])
+		if women[s].get_meta("key", "") != wkey:
+			women[s].set_meta("key", wkey)
 			women[s].build(looks[s], rifles[s])
-		else:
-			women[s].set_rifle(rifles[s])
+		women[s].stagger = 0.0
 		women[s].visible = true
 	clear_money()
 	laser.visible = false
@@ -222,6 +235,17 @@ func _build_stage() -> void:
 	e.ambient_light_color = Color(str(l.amb))
 	e.ambient_light_energy = 0.75
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	# haze towards the far shore, and bright things bloom a little (not on weak chips)
+	e.fog_enabled = true
+	e.fog_light_color = Color(str(l.sky[2])).lerp(Color(str(l.sky[1])), 0.35)
+	e.fog_light_energy = 0.9 if float(l.stars) < 0.5 else 0.5
+	e.fog_density = 0.0045
+	e.fog_sun_scatter = 0.2
+	e.fog_sky_affect = 0.0
+	e.glow_enabled = not weak
+	e.glow_intensity = 0.55
+	e.glow_bloom = 0.04
+	e.glow_hdr_threshold = 0.92
 	stage.add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(l.dir[0], l.dir[1], 0)
@@ -258,6 +282,8 @@ func _build_stage() -> void:
 	wm.set_shader_parameter("deep", Color(str(l.water[0])))
 	wm.set_shader_parameter("light", Color(str(l.water[1])))
 	wm.set_shader_parameter("sky", Color(str(l.sky[2])))
+	wm.set_shader_parameter("sun_col", Color(str(l.sun)) * (1.0 if deep > -5.0 else 0.0))
+	wm.set_shader_parameter("sun_dir", Basis.from_euler(sun.rotation) * Vector3(0, 0, 1))
 	_mesh(stage, pm, wm, Vector3(0, deep, 0), Vector3.ZERO, Vector3.ONE, false)
 	var ground := mat(Color(str(l.ground)), "ground", 0.22)
 	var cliff := mat(Color(str(l.cliff)), "ground", 0.12)
@@ -265,6 +291,9 @@ func _build_stage() -> void:
 		_shore(s, id, ground, cliff, deep)
 		_step(s, id)
 	call("_scene_" + id, l, ground, cliff)
+	scenery = Scenery.new()
+	stage.add_child(scenery)
+	scenery.build(self, id, l, deep)
 	if laser == null:
 		_make_tools()
 
@@ -333,7 +362,7 @@ func _box(s: Vector3) -> BoxMesh:
 	b.size = s
 	return b
 
-func _model(file: String, at: Vector3, height: float, yaw: float) -> void:
+func _model(file: String, at: Vector3, height: float, yaw: float, tint: Color = Color.WHITE) -> void:
 	var p := DIR + "decor/" + file + ".glb"
 	if not ResourceLoader.exists(p):
 		return
@@ -353,6 +382,7 @@ func _model(file: String, at: Vector3, height: float, yaw: float) -> void:
 					c.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 					c.metallic = 0.0
 					c.roughness = 1.0
+					c.albedo_color = c.albedo_color * tint
 					m.set_surface_override_material(i, c)
 
 static func _all_meshes(n: Node, out: Array = []) -> Array:
@@ -666,6 +696,12 @@ func _make_tools() -> void:
 	shot_flash.omni_range = 9.0
 	shot_flash.light_energy = 0.0
 	add_child(shot_flash)
+	fire_light = OmniLight3D.new()
+	fire_light.light_color = Color("ff8a3a")
+	fire_light.omni_range = 13.0
+	fire_light.light_energy = 0.0
+	fire_light.shadow_enabled = false
+	add_child(fire_light)
 	chunk_mm = MultiMesh.new()
 	chunk_mm.transform_format = MultiMesh.TRANSFORM_3D
 	chunk_mm.use_colors = true
@@ -722,37 +758,124 @@ func chunk(p: Vector3, v: Vector3, col: Color, s: float = 1.0) -> void:
 	chunks_awake = 4.0
 
 func puff(at: Vector3, col: Color, n: int, size: float, up: float = 0.6, life: float = 0.9) -> void:
+	burst(at, [Color(col, 0.85), Color(col, 0.0)], n, size, up, up * 3.2, life)
+
+## A one-off cloud of soft specks. cols: its colours from birth to death. grow: how much each speck swells
+## (1 = stays, under 1 = shrinks). add: glowing (fire, sparks) instead of dusty.
+func burst(at: Vector3, cols: Array, n: int, size: float, v0: float, v1: float, life: float, grav: Vector3 = Vector3(0, 0.5, 0),
+		spread: float = 110.0, grow: float = 1.0, add: bool = false, dir: Vector3 = Vector3.UP, damp: float = 2.5) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.95
-	p.amount = n
+	p.amount = maxi(1, n * 3 / 5) if weak else n
 	p.lifetime = life
-	p.direction = Vector3.UP
-	p.spread = 110.0
-	p.initial_velocity_min = up
-	p.initial_velocity_max = up * 3.2
-	p.gravity = Vector3(0, 0.5, 0)
-	p.damping_min = 1.0
-	p.damping_max = 2.5
+	p.direction = dir
+	p.spread = spread
+	p.initial_velocity_min = v0
+	p.initial_velocity_max = v1
+	p.gravity = grav
+	p.damping_min = damp * 0.4
+	p.damping_max = damp
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.2
+	if grow != 1.0:
+		var c := Curve.new()
+		c.add_point(Vector2(0, 1.0 / grow if grow > 1.0 else 1.0))
+		c.add_point(Vector2(1, 1.0 if grow > 1.0 else grow))
+		p.scale_amount_curve = c
 	var q := QuadMesh.new()
-	q.size = Vector2(size, size)
+	q.size = Vector2(size, size) * (grow if grow > 1.0 else 1.0)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = _soft()
+	if add:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	q.material = m
 	p.mesh = q
 	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(col, 0.85), Color(col, 0.0)])
+	var offs := PackedFloat32Array()
+	for i in cols.size():
+		offs.append(float(i) / maxf(1.0, cols.size() - 1.0))
+	g.offsets = offs
+	g.colors = PackedColorArray(cols)
 	p.color_ramp = g
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p)
 	p.global_position = at
 	p.emitting = true
 	puffs.append([p, life + 0.4])
+
+## A shape that swells and fades, then goes (the heart of a blast, its ring on the ground).
+func _swell(mesh: Mesh, at: Vector3, rot: Vector3, c0: Color, c1: Color, s0: Vector3, s1: Vector3, secs: float, soft: bool = false) -> void:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = c0
+	if soft:
+		m.albedo_texture = _soft()
+	var n := _mesh(self, mesh, m, at, rot, s0, false)
+	var tw := n.create_tween().set_parallel(true)
+	tw.tween_property(n, "scale", s1, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color", c1, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(n.queue_free)
+
+## A barrel goes up (owner 2026-12-25: "make the explosion look better"): a white-hot heart, a ring racing
+## over the ground, a ball of fire that rolls up into black smoke, sparks that arc and fall, burning bits,
+## a scorched patch, and firelight that flickers out.
+func boom(p: Vector3, out: float) -> void:
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 16
+	ball.rings = 8
+	_swell(ball, p, Vector3.ZERO, Color(1.0, 0.95, 0.75, 0.85), Color(1.0, 0.4, 0.1, 0.0), Vector3.ONE * 0.5, Vector3.ONE * 3.4, 0.26)
+	_swell(ball, p, Vector3.ZERO, Color(1.0, 0.6, 0.2, 0.38), Color(0.8, 0.2, 0.05, 0.0), Vector3.ONE * 0.8, Vector3.ONE * 5.0, 0.42)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.42
+	ring.outer_radius = 0.5
+	ring.rings = 40
+	ring.ring_segments = 6
+	_swell(ring, Vector3(p.x, 0.07, p.z), Vector3.ZERO, Color(1.0, 0.9, 0.7, 0.8), Color(1.0, 0.6, 0.3, 0.0), Vector3(1.0, 0.3, 1.0), Vector3(13.0, 0.3, 13.0), 0.5)
+	var flat := QuadMesh.new()
+	flat.size = Vector2.ONE
+	_swell(flat, Vector3(p.x, 0.09, p.z), Vector3(-90, 0, 0), Color(1.0, 0.8, 0.5, 0.7), Color(1.0, 0.5, 0.2, 0.0), Vector3.ONE * 2.0, Vector3.ONE * 9.0, 0.35, true)
+	# fire: bright, rising, turning to smoke
+	burst(p, [Color(1.0, 0.97, 0.8, 0.95), Color(1.0, 0.72, 0.2, 0.9), Color(0.95, 0.3, 0.06, 0.6), Color(0.25, 0.1, 0.06, 0.0)], 26, 1.3, 1.2, 5.5, 0.75, Vector3(0, 2.4, 0), 180.0, 1.8, true)
+	burst(p + Vector3(0, 0.4, 0), [Color(1.0, 0.85, 0.4, 0.9), Color(1.0, 0.45, 0.1, 0.7), Color(0.3, 0.1, 0.05, 0.0)], 14, 1.0, 2.5, 6.5, 0.6, Vector3(0, 3.5, 0), 60.0, 2.2, true)
+	# smoke: dark, slow, climbing and spreading for a few seconds
+	burst(p + Vector3(0, 0.6, 0), [Color(0.16, 0.13, 0.13, 0.0), Color(0.16, 0.13, 0.13, 0.78), Color(0.3, 0.28, 0.28, 0.5), Color(0.45, 0.43, 0.43, 0.0)], 24, 1.2, 0.6, 3.0, 3.4, Vector3(0.25, 1.1, 0), 75.0, 2.6, false, Vector3.UP, 1.4)
+	# dust thrown out along the ground
+	var dust := Color(str(look().ground)).lerp(Color.WHITE, 0.25)
+	burst(Vector3(p.x, 0.25, p.z), [Color(dust, 0.7), Color(dust, 0.0)], 18, 1.1, 2.0, 6.5, 1.3, Vector3(0, 0.3, 0), 88.0, 2.0, false, Vector3.UP, 4.0)
+	# sparks
+	burst(p, [Color(1.0, 0.95, 0.7, 1.0), Color(1.0, 0.6, 0.15, 1.0), Color(1.0, 0.3, 0.05, 0.0)], 46, 0.09, 4.0, 13.0, 1.1, Vector3(0, -11.0, 0), 80.0, 0.3, true, Vector3.UP, 0.6)
+	for k in 22:
+		chunk(p, Vector3(randf_range(-5.5, 5.5), randf_range(3.0, 10.0), randf_range(-5.5, 5.5)), [Color("c43a24"), Color("2a2426"), Color("ff9a3a")][k % 3], randf_range(0.4, 1.15))
+	# the ground stays black where it stood
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.albedo_texture = _soft()
+	sm.albedo_color = Color(0.03, 0.02, 0.02, 0.0)
+	var scorch := _mesh(cover_root, flat, sm, Vector3(p.x, 0.022, p.z), Vector3(-90, randf() * 360.0, 0), Vector3(4.2, 3.4, 1.0), false)
+	scorch.create_tween().tween_property(sm, "albedo_color:a", 0.78, 0.3)
+	shot_flash.global_position = p + Vector3(0, 0.6, out)
+	shot_flash.light_energy = 10.0
+	fire_light.global_position = p + Vector3(0, 1.0, out * 0.5)
+	fire_t = 1.0
+	shake = maxf(shake, 1.0)
+
+## A little dust under a running foot.
+func step_dust(s: int) -> void:
+	if women[s] == null:
+		return
+	var c := Color(str(look().ground)).lerp(Color.WHITE, 0.2)
+	burst(women[s].position + Vector3(0, 0.06, 0), [Color(c, 0.5), Color(c, 0.0)], 3, 0.32, 0.2, 0.7, 0.55, Vector3(0, 0.3, 0), 70.0, 1.8)
 
 static var _soft_tex: GradientTexture2D
 static func _soft() -> Texture2D:
@@ -775,7 +898,14 @@ func muzzle(shooter: int, a: Vector2) -> void:
 	tracer.set_meta("left", 0.07)
 	shot_flash.global_position = from
 	shot_flash.light_energy = 5.0
-	puff(from, Color("ffd890"), 6, 0.35, 0.5, 0.25)
+	var dir := (cover_point(1 - shooter, a) - from).normalized()
+	burst(from, [Color(1.0, 0.92, 0.6, 1.0), Color(1.0, 0.6, 0.2, 0.0)], 8, 0.34, 1.0, 5.0, 0.16, Vector3.ZERO, 22.0, 1.0, true, dir, 6.0)
+	burst(from, [Color(0.8, 0.8, 0.82, 0.45), Color(0.8, 0.8, 0.82, 0.0)], 5, 0.3, 0.2, 0.9, 1.1, Vector3(0, 0.5, 0), 40.0, 2.4, false, dir)
+	# the spent case flips out to her right
+	var right := dir.cross(Vector3.UP).normalized()
+	chunk(from - dir * 0.75, right * randf_range(1.6, 2.4) + Vector3(0, randf_range(2.0, 3.0), 0), Color("e8b04a"), 0.22)
+	if scenery != null and is_instance_valid(scenery):
+		scenery.scare = 1.0
 
 ## Everything one shot did to the cover and to her (r = engine.fire()).
 func show_hit(r: Dictionary) -> void:
@@ -795,8 +925,12 @@ func show_hit(r: Dictionary) -> void:
 			for k in (2 if r.bricks.size() < 30 else 1):
 				chunk(p + Vector3(randf_range(-0.1, 0.1), 0, 0), Vector3(away.x + randf_range(-1.2, 1.2), away.y + randf_range(0.6, 3.2), -out * randf_range(-0.8, 2.6)), col, randf_range(0.55, 1.25))
 			if i % 6 == 0:
-				puff(p, Color(str(l.brick[2])).lerp(Color.WHITE, 0.3), 5, 0.75)
+				var dust := Color(str(l.brick[2])).lerp(Color.WHITE, 0.3)
+				burst(p, [Color(dust, 0.8), Color(dust, 0.0)], 5, 0.6, 0.5, 2.0, 1.2, Vector3(0, 0.25, 0), 110.0, 1.8)
 			i += 1
+		if r.blasts.is_empty():      # the bullet strikes stone: sparks and a spray of grit back at the shooter
+			burst(at, [Color(1.0, 0.95, 0.7, 1.0), Color(1.0, 0.55, 0.15, 0.0)], 12, 0.07, 2.5, 8.0, 0.45, Vector3(0, -9.0, 0), 55.0, 0.4, true, Vector3(0, 0.3, out), 0.5)
+			burst(at, [Color(str(l.brick[1]), 0.9), Color(str(l.brick[1]), 0.0)], 10, 0.11, 2.0, 6.0, 0.7, Vector3(0, -8.0, 0), 50.0, 1.0, false, Vector3(0, 0.4, out), 0.5)
 	for c in r.crates:
 		var stack: Array = crates[s][c[0]]
 		if c[1] >= stack.size():
@@ -816,15 +950,7 @@ func show_hit(r: Dictionary) -> void:
 	for b in r.blasts:
 		var n: Node3D = barrels[s][b]
 		n.visible = false
-		var p := n.position + Vector3(0, 0.5, 0)
-		puff(p, Color("ffe08a"), 14, 1.7, 1.6, 0.45)
-		puff(p, Color("ff7a2a"), 18, 1.5, 1.4, 0.75)
-		puff(p + Vector3(0, 0.5, 0), Color("3a3436"), 16, 1.9, 0.9, 1.8)
-		for k in 10:
-			chunk(p, Vector3(randf_range(-4, 4), randf_range(3, 8), randf_range(-4, 4)), Color("c43a24"), randf_range(0.5, 1.1))
-		shot_flash.global_position = p + Vector3(0, 0.6, out)
-		shot_flash.light_energy = 9.0
-		shake = maxf(shake, 0.7)
+		boom(n.position + Vector3(0, 0.5, 0), out)
 	if r.kind == "miss":
 		# past everything: dust where it lands, or a splash
 		var from := eye(1 - s)
@@ -837,7 +963,11 @@ func show_hit(r: Dictionary) -> void:
 		var q := Eng.behind(r.a)
 		puff(Vector3(q.x, q.y, line_z(s)), Color("ff6a5a"), 5, 0.28, 0.8, 0.4)
 	if r.dmg > 0.0 or r.blast_dmg > 0.0:
-		women[s].hit(r.part == "head")
+		# thrown back from the shot; a blast throws her away from the barrel
+		var push := Vector3(0, 0, -out)
+		if r.dmg <= 0.0 and not r.blasts.is_empty():
+			push = Vector3(signf(women[s].position.x - barrels[s][r.blasts[0]].position.x), 0, -out * 0.5)
+		women[s].hit(r.part == "head", push)
 	if r.dead:
 		women[s].pose("dead", 0.1)
 
@@ -898,7 +1028,11 @@ func place_hider(s: int, moving: bool, dt: float) -> void:
 	if int(b.stance) == Eng.PRONE or moving:
 		to = float(b.dir) * PI / 2.0
 	w.rotation.y = lerp_angle(w.rotation.y, to, minf(1.0, dt * 12.0))
-	if w.now == "dead" or (w.now == "hit" and w.ap.is_playing() and not moving):
+	_dust_t[s] -= dt
+	if moving and int(b.stance) != Eng.PRONE and _dust_t[s] <= 0.0:
+		_dust_t[s] = 0.3 if int(b.stance) == Eng.STAND else 0.5
+		step_dust(s)
+	if w.now == "dead" or (w.now == "hit" and w.ap.is_playing() and (not moving or w.reeling())):
 		return
 	match int(b.stance):
 		Eng.STAND:
@@ -1002,6 +1136,9 @@ func _process(dt: float) -> void:
 	shake = maxf(0.0, shake - dt * 1.6)
 	if shot_flash != null and shot_flash.light_energy > 0.0:
 		shot_flash.light_energy = maxf(0.0, shot_flash.light_energy - dt * 40.0)
+	if fire_light != null and fire_t > 0.0:
+		fire_t = maxf(0.0, fire_t - dt / 1.6)
+		fire_light.light_energy = fire_t * fire_t * 7.0 * (0.75 + 0.25 * sin(_t * 31.0) * sin(_t * 17.0))
 	if tracer != null and tracer.visible:
 		tracer.set_meta("left", float(tracer.get_meta("left", 0.0)) - dt)
 		if float(tracer.get_meta("left")) <= 0.0:

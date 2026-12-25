@@ -32,6 +32,11 @@ const SPEED := [2.6, 1.7, 0.95]
 const HEAD_K := 2.0
 const LIMB_K := 0.6
 const THROUGH_K := 0.45          # she stood right behind the brick that was hit
+## Owner 2026-12-25: shots took too much wall. Of the bricks in a bullet's (or a barrel's) reach only the nearest
+## 58% break; with the bricks that then fall that is about 30% fewer a shot over the six rifles (measured:
+## 18% to 46% fewer, the heavy rifles lose most).
+const WALL_K := 0.58
+const BARREL_WALL := 1.05        # how far an exploding barrel reaches into a wall (metres)
 const MONEY := 3                 # bundles lying in the open each time you hide
 const MONEY_COINS := 5
 
@@ -195,16 +200,23 @@ func fire(shooter: int, a: Vector2) -> Dictionary:
 func _break(side: int, a: Vector2, rad: float, r: Dictionary) -> void:
 	for i in cover[side].walls.size():
 		var w: Dictionary = cover[side].walls[i]
-		var hit := false
+		var near := []                 # [how far, which brick]: the brick that was hit first, then outwards
+		var at := cell_at(w, a)
 		for n in w.cells.size():
 			if w.cells[n] == 1:
-				var p := cell_pos(w, n)
-				if p.distance_to(a) <= rad or cell_at(w, a) == n:
-					w.cells[n] = 0
-					r.bricks.append([i, n])
-					hit = true
-		if hit:
-			_settle(i, w, r)
+				var d := cell_pos(w, n).distance_to(a)
+				if d <= rad or at == n:
+					near.append([0.0 if at == n else d, n])
+		if near.is_empty():
+			continue
+		near.sort_custom(_nearer)
+		for k in maxi(1, roundi(near.size() * WALL_K)):
+			w.cells[near[k][1]] = 0
+			r.bricks.append([i, near[k][1]])
+		_settle(i, w, r)
+
+static func _nearer(x: Array, y: Array) -> bool:
+	return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1])
 
 ## Bricks with nothing under them come down: a brick holds when one of the three below holds, or when it
 ## hangs at most two bricks out from one that does.
@@ -254,7 +266,7 @@ func _explode(side: int, i: int, r: Dictionary) -> void:
 		near = minf(near, Geometry2D.get_closest_point_to_segment(at, s[1], s[2]).distance_to(at))
 	if near < BLAST_R:
 		r.blast_dmg += BLAST_DMG * clampf(1.15 - near / BLAST_R, 0.0, 1.0)
-	_break(side, at, 1.05, r)
+	_break(side, at, BARREL_WALL, r)
 	for k in cv.crates.size():
 		if absf(cv.crates[k].x - at.x) < 1.5 and not cv.crates[k].hp.is_empty():
 			_hit_crate(side, k, 0, 2, r)
