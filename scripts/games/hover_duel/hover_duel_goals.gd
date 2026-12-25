@@ -41,7 +41,11 @@ const PAINTS := [
 	["Violet", Color("9a5cff"), 9],
 	["Gold", Color("e8c13a"), 14],
 	["Snow", Color("e8eef4"), 20],
+	["Ruby", Color("e0245e"), SUB_ONLY],
+	["Mint", Color("5ff0b8"), SUB_ONLY],
 ]
+const SUB_ONLY := 100000   # medals nobody reaches: these two come with a subscription
+const HomeKit = preload("res://scripts/games/hover_duel/home_kit.gd")
 
 var data := {"day": -1, "day_n": 0, "day_done": false, "week": -1, "week_n": 0, "week_done": false, "medals": 0, "paint": 0}
 
@@ -101,6 +105,8 @@ func add_battle(tally: Dictionary, day: int = -1) -> Array:
 	return done
 
 func paint_unlocked(i: int) -> bool:
+	if i >= 0 and i < PAINTS.size() and HomeKit.full_access():
+		return true   # paint is looks only: all of it is free while subscribed (money model, owner 2026-12-23)
 	return i >= 0 and i < PAINTS.size() and int(data.medals) >= int(PAINTS[i][2])
 
 func paint_color() -> Color:

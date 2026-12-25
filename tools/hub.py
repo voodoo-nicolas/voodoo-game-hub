@@ -1372,6 +1372,7 @@ NO_SKULL_MODE = {
 NO_HELPS = {
     "air_hockey": "a match against an opponent: a help would take a goal off them (money model, 2026-12-24)",
     "cannon_duel": "a duel against an opponent: a repair would win it for one side (money model, 2026-12-24)",
+    "hover_duel": "a duel against an opponent: a repair would win it for one side (money model, 2026-12-24)",
     "pool": "a match against an opponent: ball in hand would win frames for one side (money model, 2026-12-24)",
     "archery": "head-to-head duel: a help would favour one shooter",
     "paddle_ball": "a match against an opponent: a help would take a point off them (owner's plan, 2026-12-24)",
