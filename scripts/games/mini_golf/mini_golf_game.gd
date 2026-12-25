@@ -29,6 +29,9 @@ const PREFS_PATH := "user://mini_golf_prefs.json"
 
 const COURSE_NAMES := ["Front 9", "Back 9", "18 holes", "Garden 9", "27 holes"]
 const BALL_COLORS := [Color("29e6ff"), Color("ff2bd6"), Color("7dff3a"), Color("ffae2b")]
+## Ball colours a subscriber can pick for rounds on their own (looks only).
+const BALLS := [["Classic", Color("ffffff")], ["Gold", Color("ffd23c")], ["Rose", Color("ff8fc0")]]
+const LOOK_PATH := "user://mini_golf_look.json"
 const GREEN := Color("7dff3a")
 const WALL := Color("9b4dff")
 const SAND := Color("ffae2b")
@@ -57,6 +60,14 @@ var bump_flash: Dictionary = {}
 var banner := ""
 var banner_t: float = 0.0
 var round_recorded := false
+var helped := false           # a Mulligan was taken this round: the round sets no record
+var helped_hole := -1         # the hole it was taken on: no birdie or hole in one there
+var ball_set := 0             # ⚙ Options (subscribers)
+var undo_btn: Button          # ↩ in the top bar, solo only
+var play_root: VBoxContainer
+var hud_gap: Control
+var field_margin: MarginContainer
+var card_home: Button         # 🏠 under Play Again when the round is over
 
 var field: Control
 var static_layer: Control   # the course, redrawn per hole
@@ -86,12 +97,18 @@ func _ready() -> void:
 	preload("res://scripts/games/mini_golf/mini_golf_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = MgEngine.new()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		ball_set = clampi(int(look.get("ball", 0)), 0, BALLS.size() - 1)
 	engine.load_hole(0)
 	_build_ui()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and not card.visible and home:
+			home.pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -102,34 +119,34 @@ func _build_ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 4)
 	add_child(root)
+	play_root = root
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var top := MarginContainer.new()
 	top.add_theme_constant_override("margin_top", 20)
 	top.add_theme_constant_override("margin_left", 16)
 	top.add_theme_constant_override("margin_right", 16)
 	root.add_child(top)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 10)
 	top.add_child(bar)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
-	# The hole / strokes read-out sits on a dark glass plate with a green rim (look pass 2026-12-14).
+	# The hole / strokes read-out. Until 2026-12-24 it sat on a dark glass plate with a green rim (§19f: no box now).
 	hud_panel = PanelContainer.new()
 	hud_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0.03, 0.09, 0.05, 0.82)
-	plate.border_color = Color(GREEN, 0.55)
-	plate.set_border_width_all(2)
-	plate.set_corner_radius_all(18)
-	plate.shadow_color = Color(0, 0, 0, 0.35)
-	plate.shadow_size = 8
-	plate.content_margin_top = 4
-	plate.content_margin_bottom = 6
-	hud_panel.add_theme_stylebox_override("panel", plate)
+	hud_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	bar.add_child(hud_panel)
+	hud_gap = Control.new()   # wide only: pushes 📋 and ↩ to the right edge
+	hud_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hud_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(hud_gap)
 	var mid := VBoxContainer.new()
 	mid.add_theme_constant_override("separation", 0)
 	hud_panel.add_child(mid)
@@ -137,14 +154,22 @@ func _build_ui() -> void:
 	mid.add_child(hole_label)
 	turn_label = HomeKit.label("", 22, HomeKit.DIM, false, true)
 	mid.add_child(turn_label)
+	for l in [hole_label, turn_label]:   # readable over the grass in a wide window
+		(l as Label).add_theme_color_override("font_outline_color", Color(0.02, 0.07, 0.03, 0.9))
+		(l as Label).add_theme_constant_override("outline_size", 8)
 	var card_btn_top := Button.new()
 	card_btn_top.text = "📋"
 	card_btn_top.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(card_btn_top, Color.WHITE)
 	card_btn_top.pressed.connect(_show_card.bind(false))
 	bar.add_child(card_btn_top)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(56, 0)
-	bar.add_child(spacer)
+	# (until 2026-12-24 an empty spacer here, for the retired settings drawer)
+	undo_btn = Button.new()
+	undo_btn.custom_minimum_size = Vector2(84, 64)
+	undo_btn.focus_mode = Control.FOCUS_NONE
+	HomeKit.bare_button(undo_btn, Color.WHITE)
+	undo_btn.pressed.connect(func(): home.try_help(_help_mulligan))
+	bar.add_child(undo_btn)
 
 	var fm := MarginContainer.new()
 	fm.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -152,6 +177,7 @@ func _build_ui() -> void:
 	fm.add_theme_constant_override("margin_right", 6)
 	fm.add_theme_constant_override("margin_bottom", 24)
 	root.add_child(fm)
+	field_margin = fm
 	field = Control.new()
 	field.clip_contents = true
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -185,6 +211,7 @@ func _build_ui() -> void:
 	curtain.modulate.a = 0.0
 	field.add_child(curtain)
 	field.resized.connect(static_layer.queue_redraw)
+	resized.connect(_layout)
 
 	_build_card()
 
@@ -200,6 +227,8 @@ func _build_ui() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_ball_options,
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
@@ -227,16 +256,40 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "↩ Mulligan", "how": "Takes your last putt back (solo games).", "action": _help_mulligan}],
+		# (until 2026-12-24 the how was "Takes your last putt back (solo games).")
+		# The one help is an undo (money model, owner 2026-12-23); also the ↩ in the top bar.
+		"daily_helps": true,
+		"helps": [{"text": "↩ Mulligan", "how": "Takes your last putt back, in a round on your own. A birdie or hole in one on that hole and the round's score then set no record.", "action": _help_mulligan}],
 		"board": "Birdies or better",
 		"board_note": "Holes you finished under par, in any round.",
 	})
 	add_child(home)
+	_layout()
+	home.track_help_button(undo_btn, "↩")
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
 	drawer.set("default_frac", 0.05)  # top right, beside the hole number
 	add_child(drawer)
+
+## Tall: the bar, then the course under it. Wide (2026-12-24): the course takes the whole height and the
+## bar's words lie over the park beside it, so the hole is about a third bigger.
+func _layout() -> void:
+	var wide := size.x > size.y * 1.1
+	if wide == (field_margin.get_parent() == play_root):
+		field_margin.get_parent().remove_child(field_margin)
+		if wide:
+			add_child(field_margin)
+			move_child(field_margin, play_root.get_index())
+		else:
+			play_root.add_child(field_margin)
+	if wide:
+		field_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right"]:
+		field_margin.add_theme_constant_override("margin_" + side, 0 if wide else 6)
+	field_margin.add_theme_constant_override("margin_bottom", 0 if wide else 24)
+	hud_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if wide else Control.SIZE_EXPAND_FILL
+	hud_gap.visible = wide
 
 func _add_course_picker(box: VBoxContainer) -> void:
 	box.add_child(home.section("Course"))
@@ -267,7 +320,10 @@ func _build_card() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", HomeKit.neon_box(GREEN))
+	var card_box: StyleBox = HomeKit.neon_box(GREEN).duplicate()
+	if card_box is StyleBoxFlat:
+		card_box.bg_color = Color(0.03, 0.1, 0.05, 0.95)   # the numbers stay readable over the grass
+	panel.add_theme_stylebox_override("panel", card_box)
 	center.add_child(panel)
 	var m := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -288,6 +344,12 @@ func _build_card() -> void:
 	card_btn = HomeKit.neon_button("", GREEN, 28, 80)
 	card_btn.pressed.connect(_on_card_button)
 	v.add_child(card_btn)
+	card_home = Button.new()
+	card_home.text = tr("🏠 %s Home") % tr(TITLE_FOR_HOME)
+	card_home.custom_minimum_size = Vector2(0, 64)
+	HomeKit.bare_button(card_home, Color.WHITE)
+	card_home.pressed.connect(_on_card_home)
+	v.add_child(card_home)
 
 # ---------- flow ----------
 
@@ -328,6 +390,8 @@ func _restart() -> void:
 	pos_in_course = 0
 	cur = 0
 	round_recorded = false
+	helped = false
+	helped_hole = -1
 	started = true
 	card.visible = false
 	_start_hole_for(0)
@@ -361,6 +425,7 @@ func _show_banner(text: String, t: float = 1.6) -> void:
 	banner_age = 0.0
 
 func _update_hud() -> void:
+	undo_btn.visible = players == 1
 	hole_label.text = tr("Hole %d") % (engine.index + 1) + " (%d/%d)" % [pos_in_course + 1, _holes().size()] + "  ·  " + tr("Par %d") % engine.par()
 	var who := (tr("Player %d") % (cur + 1) + "  ·  ") if players > 1 else ""
 	turn_label.text = who + tr("Strokes: %d") % engine.strokes
@@ -450,7 +515,7 @@ func _check_max() -> void:
 func _finish_hole_for_player() -> void:
 	var n: int = mini(engine.strokes, MgEngine.MAX_STROKES)
 	scores[cur][pos_in_course] = n
-	if info and engine.holed and cur == 0:
+	if info and engine.holed and cur == 0 and helped_hole != pos_in_course:
 		if n == 1:
 			info.add("Holes in one")
 		if n < engine.par():
@@ -483,9 +548,19 @@ func _show_card(between: bool) -> void:
 		var who_name := tr("Player %d") % (p + 1) if players > 1 else tr("Total")
 		var crown := "  👑" if ended and players > 1 and _total(p) == best else ""
 		lines.append("%s: %d (%s)%s" % [who_name, _total(p), _vs_par(p), crown])
+	if ended and helped:
+		lines.append(tr("Played with a Mulligan: no record."))
+	banner_t = 0.0
+	if players > 2 and size.x > size.y:   # a wide window is low: two names a line
+		for i in range(lines.size() - 1, 0, -1):
+			if i % 2 == 1:
+				lines[i - 1] += "     " + str(lines[i])
+				lines.remove_at(i)
 	card_totals.text = "\n".join(lines)
+	card_home.visible = ended
 	if ended:
-		card_btn.text = tr("🏠 %s Home") % tr(TITLE_FOR_HOME)
+		# (until 2026-12-24 the one button here went Home)
+		card_btn.text = tr("Play Again")
 		phase = "over"
 		_round_over()
 	elif between:
@@ -555,13 +630,17 @@ func _on_card_button() -> void:
 	var between: bool = card.get_meta("between", false)
 	card.visible = false
 	if phase == "over":
-		_go_home()
+		_restart()
 	elif between and phase == "card":
 		pos_in_course += 1
 		# Start the hole first: saving while still in "card" phase skipped a
 		# hole and, on a course's last hole, indexed past the end (the freeze).
 		_start_hole_for(0)
 		_save_game()
+
+func _on_card_home() -> void:
+	card.visible = false
+	_go_home()
 
 func _round_over() -> void:
 	started = false
@@ -571,7 +650,9 @@ func _round_over() -> void:
 	round_recorded = true
 	SoundLib.play(self, "jingles/win_victory", -4.0, "results")
 	info.add("Rounds played")
-	if players == 1:
+	if players == 1 and helped:
+		pass   # a round with a Mulligan sets no record
+	elif players == 1:
 		var under := _total(0) - _par_total()
 		if info.low("Best round (%s)" % COURSE_NAMES[course], _total(0)):
 			info.celebrate(tr("New best round!"))
@@ -1484,7 +1565,13 @@ func _draw_dynamic() -> void:
 		c.draw_line(cp, top, Color("e8e8e8"), 3.0)
 		var wave := sin(tt * 4.0) * 4.0
 		var flag := PackedVector2Array([top, top + Vector2(36, 10 + wave), top + Vector2(0, 22)])
-		c.draw_colored_polygon(flag, Color("e8333f"))
+		c.draw_colored_polygon(flag, Color("15101c") if skin == "voodoo" else Color("e8333f"))
+		if skin == "voodoo":   # Skull mode: a small skull on a black flag
+			var sk := top + Vector2(12, 10 + wave * 0.3)
+			Art.disc(c, sk, 6.0, Color.WHITE)
+			c.draw_rect(Rect2(sk + Vector2(-3, 3), Vector2(6, 5)), Color.WHITE)
+			for e in [-2.4, 2.4]:
+				Art.disc(c, sk + Vector2(e, 0.5), 1.7, Color("15101c"))
 		c.draw_polyline(PackedVector2Array([top, top + Vector2(36, 10 + wave), top + Vector2(0, 22)]), Color("8a1520"), 1.5)
 	# Trail, ball, aim.
 	var col: Color = BALL_COLORS[cur]
@@ -1501,8 +1588,9 @@ func _draw_dynamic() -> void:
 		Art.disc(c, bp + Vector2(3, 4), r_ * 1.4, Color(0, 0, 0, 0.45), true)
 		if players > 1:
 			Art.disc(c, bp, r_ + 3.0, col)
-		Art.disc(c, bp, r_, Color("c9ced6"))
-		Art.disc(c, bp - Vector2(0.8, 0.8), r_ * 0.85, Color("ffffff"))
+		var ball_col := _ball_color()
+		Art.disc(c, bp, r_, Color("c9ced6") * ball_col)
+		Art.disc(c, bp - Vector2(0.8, 0.8), r_ * 0.85, ball_col)
 		Art.disc(c, bp - Vector2(3, 3), r_ * 0.3, Color(1, 1, 1, 1))
 	if pulling and phase == "aim":
 		var pull := (pull_from - pull_to) / k
@@ -1759,6 +1847,10 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or phase == "over":
 		return
+	if phase == "holed":   # left while the ball drops: the hole counts (it could be played again until 2026-12-24)
+		_finish_hole_for_player()
+		if not started:
+			return
 	var hole_pos := pos_in_course
 	var who := cur
 	var ball: Vector2 = engine.ball if not engine.moving else engine.last_shot
@@ -1770,10 +1862,9 @@ func _save_game() -> void:
 		var tee: Array = MgEngine.HOLES[_holes()[hole_pos]].tee
 		ball = Vector2(tee[0], tee[1])
 		strokes = 0
-	elif phase == "holed":
-		return
 	SaveUtil.write(SAVE_PATH, {"course": course, "players": players, "scores": scores, "pos": hole_pos, "cur": who,
-		"ball": [ball.x, ball.y], "strokes": strokes})
+		"ball": [ball.x, ball.y], "strokes": strokes,
+		"helped": helped, "helped_hole": helped_hole})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -1797,6 +1888,9 @@ func _load_saved_game() -> void:
 		scores.append(r)
 	pos_in_course = clampi(int(d.pos), 0, _holes().size() - 1)
 	round_recorded = false
+	helped = bool(d.get("helped", false))
+	helped_hole = int(d.get("helped_hole", -1))
+	mulligan = {}
 	started = true
 	card.visible = false
 	_start_hole_for(clampi(int(d.cur), 0, players - 1))
@@ -1843,6 +1937,53 @@ func _help_mulligan() -> bool:
 	engine.ball = mulligan.ball
 	engine.strokes = int(mulligan.strokes)
 	mulligan = {}
+	helped = true
+	helped_hole = pos_in_course
 	trail.clear()
+	_update_hud()
 	dyn.queue_redraw()
+	_save_game()
 	return true
+
+# ---------- looks ----------
+
+func _ball_color() -> Color:
+	return BALLS[ball_set][1] if players == 1 and HomeKit.full_access() else Color.WHITE
+
+func _add_ball_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Ball"))
+	var names: Array = []
+	for i in BALLS.size():
+		names.append(BALLS[i][0] if sub or i == 0 else "★ " + tr(BALLS[i][0]))
+	body.add_child(home.choice_row(names, ball_set if sub else 0, _on_ball_set))
+
+func _on_ball_set(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_ball_set.bind(i))
+		return
+	ball_set = i
+	SaveUtil.write(LOOK_PATH, {"ball": i})
+	dyn.queue_redraw()
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(4)
+	home.play_now(_new_game.bind(1))
+
+func review_over() -> void:
+	for i in scores[0].size():
+		scores[0][i] = 3
+	pos_in_course = _holes().size() - 1
+	_show_card(true)
+
+func review_card_four() -> void:
+	_new_game(4)
+	pos_in_course = _holes().size() - 1
+	for p in 4:
+		for i in scores[p].size():
+			scores[p][i] = 2 + p
+	_show_card(true)
