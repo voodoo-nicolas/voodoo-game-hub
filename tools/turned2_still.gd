@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Takes the Landing's still (games/turned2/art/landing.webp) from the Landing's own 3D shot (turned2_carousel.gd
 ## Show), so a phone on the lowest picture level sees the same place. Needs a window, not --headless.
-##   ... --script res://tools/turned2_still.gd -- <out.webp or .jpg> [level 0-3] [WxH]
+##   ... --script res://tools/turned2_still.gd -- <out.webp or .jpg> [level 0-3] [WxH] [tower]
+## landing.webp: 2 1920x1080; again.webp (behind "New story"): 2 1920x1080 tower
 
 const Style = preload("res://scripts/games/turned2/turned2_carousel.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
@@ -25,6 +26,7 @@ func _run() -> void:
 	root.add_child(box)
 	var s := Style.Show.new()
 	s.hold = true
+	s.tower = a.size() > 3 and a[3] == "tower"
 	s.stretch = false
 	box.add_child(s)
 	s.setup(lv)

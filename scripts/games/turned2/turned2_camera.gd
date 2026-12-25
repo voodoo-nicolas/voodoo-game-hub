@@ -83,6 +83,9 @@ func tick(dt: float) -> void:
 	else:
 		_play_shot(dt)
 	_make_way()
+	# while she chooses, the picture hangs lower, so the answers do not lie over the face
+	_low = lerpf(_low, 1.0 if _mode == "shot" and world.hud.choosing() and not _shot.has("fixed") else 0.0, 1.0 - exp(-4.0 * dt))
+	cam.v_offset = 0.0 if _low < 0.01 or _mode != "shot" or _shot.is_empty() else -_low * 0.30 * (_shot.from as Vector3).distance_to(_shot.to) * tan(deg_to_rad(cam.fov * 0.5))
 	if pulse > 0.0:
 		cam.fov -= pulse * 40.0
 	if shake > 0.0:
@@ -160,6 +163,7 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 var _subject = null            # the Person in the picture; when they get up or sit down, the camera goes with them
 var _args: Array = []
 var _sub_at := Vector3.ZERO
+var _low := 0.0
 var _sub_last := Vector3.ZERO
 var _sub_still := 0.0
 

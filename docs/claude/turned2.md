@@ -32,7 +32,13 @@ Dev category until the owner says otherwise. Nothing of it is in the app: pack o
 ## Picture quality (Options > Picture)
 Auto picks by the graphics chip (`turned2_look.gd auto_level`). 0 Low (weak chips and phones: 0.58-0.70 render scale, no lamp shadows, the 4 lamps that
 matter most, no Godot glow: `LENS` `#define LOW` has a small one, flames get a painted halo), 1 Medium, 2 High (PC renderer: SSAO, SSIL, volumetric fog,
-SSR, TAA), 3 Ultra (SDFGI, FSR2, contact shadows, skin light). MSAA is never used on Adreno.
+SSR, TAA), 3 Ultra (SSIL, FSR2, contact shadows, skin light). MSAA is never used on Adreno.
+- **No SDFGI**: tried on Ultra (2026-12-25, UHD 600): all ambient light went black and only the sky's shine stayed, with every option. Look at a picture
+  before switching it on again.
+- **Volumetric fog at night** (levels 2-3) is lit by the lamps only: ambient inject 0.02, `mist` x 0.42, and the light that goes with her
+  (`fill`) lights no fog. With more, the harbor and the road turn to blue milk.
+- **Cloth charts**: a triangle over the back seam wraps the way that reaches less far past the chart's edge (`turned2_people.py shell`); the other way it
+  picks up the blouse beside it on the sheet (a light slit in the coat).
 - **Auto also holds the speed** (`turned2_game.gd _watch_speed`): median of 24 frames over 38 ms = the 3D picture is drawn smaller (down to 0.42 / 0.55 / 0.60),
   under 21 ms = larger again. A level the player picked by hand is left alone.
 - **The sky** (levels 0-1): what you see is a dome mesh with moving clouds; the `Sky` that lights the place only follows the hour (`_sky_key`). A `Sky` whose

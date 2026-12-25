@@ -348,6 +348,8 @@ func _street() -> void:
 	_north(76.4)
 	k.house({"w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "door_paint": WINE, "roof": "mansard", "rise": 0.32})
 	# south side, seen from the road: houses, shops, a garden with railings and big trees
+	_south(4.0)                                           # the corner by the arch
+	k.house({"w": 6.0, "floors": 3, "layer": "ashlar", "tint": Color(0.84, 0.82, 0.78), "cols": 2, "door": -1, "roof": "parapet", "pipe": false})
 	var sx := 4.0
 	for h in [{"w": 10.0, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32, "door_paint": GREEN},
 			{"w": 9.0, "layer": "brick_red", "cols": 3, "hood": "flat", "roof": "parapet", "shop": {"name": "BOOKS", "paint": Color("3a2a1c"), "awning": [Color("3a4a2c"), Color("d8ccb0")], "door": 4.5, "goods": "books"}},

@@ -257,6 +257,9 @@ func hide_dialogue() -> void:
 func dialogue_active() -> bool:
 	return not _dlg.is_empty()
 
+func choosing() -> bool:
+	return str(_dlg.get("kind", "")) == "choice"
+
 func dialogue_typed() -> bool:
 	return _dlg.is_empty() or _dlg_n >= float(str(_dlg.get("text", "")).length())
 
@@ -676,11 +679,11 @@ func _draw_dialogue(k: float, m: Vector4) -> void:
 	if choice:
 		y -= (oh + 6 * k) * opts.size() + 6 * k
 	# the lower part of the picture darkens, so the words can be read on anything
-	var top := y - fs * 2.6
-	var d := Color(0, 0, 0, 0.72)
+	var top := y - fs * 4.4
+	var d := Color(0, 0, 0, 0.80)
 	_art.draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(size.x, top), Vector2(size.x, size.y - bar), Vector2(0, size.y - bar)]), PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), d, d]))
 	if not thought:
-		_text(_title_font, Vector2(size.x * 0.5 - w * 0.5, y - lh * 1.0), str(_dlg.get("speaker_name", "")), _fs(19), GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
+		_text(_title_font, Vector2(size.x * 0.5 - w * 0.5, y - lh * 1.08), str(_dlg.get("speaker_name", "")), _fs(25), GOLD.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER, w)
 	var left := int(_dlg_n)
 	for s in lines:
 		if left <= 0:
@@ -711,9 +714,9 @@ func _draw_dialogue(k: float, m: Vector4) -> void:
 		var by := size.y - bar * 0.5
 		var hint := {"keys": "E", "gamepad": "A"}.get(hands(), "") as String
 		var bob := sin(_clock * 3.0) * 2.0 * k
-		_diamond(_art, Vector2(size.x * 0.5 + bob, by), 5.0 * k, GOLD)
+		_diamond(_art, Vector2(size.x * 0.5 + bob, by), 7.0 * k, GOLD.lightened(0.2))
 		if hint != "":
-			_text(_title_font, Vector2(size.x * 0.5 + 14 * k + bob, by + _fs(15) * 0.36), hint, _fs(15), GOLD_DIM)
+			_text(_title_font, Vector2(size.x * 0.5 + 18 * k + bob, by + _fs(22) * 0.36), hint, _fs(22), GOLD.lightened(0.2))
 
 func _draw_banner(k: float) -> void:
 	var ln := _banner_len

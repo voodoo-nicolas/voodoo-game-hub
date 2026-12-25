@@ -333,16 +333,22 @@ def shell(b, out, faces, thick, kind="cloth", rough=0.85, chest=False, sw=None, 
         tf = t[ff]
         # faces over the seam get their own copies of the vertices on the far side
         wrap = (tf.max(1) - tf.min(1)) > math.pi
-        lift = wrap[:, None] & (tf < 0)
+        # (the way round that reaches less far past the seam: the chart's margin is narrow, and the blouse lies beside it)
+        over = np.where(tf < 0, tf + math.pi, 0).max(1)
+        under = np.where(tf > 0, math.pi - tf, 0).max(1)
+        up = over <= under
+        lift = (wrap & up)[:, None] & (tf < 0)
+        drop = (wrap & ~up)[:, None] & (tf > 0)
         nv = len(vs)
-        extra = np.unique(ff[lift])
+        extra, extra2 = np.unique(ff[lift]), np.unique(ff[drop])
         remap = np.arange(nv)
-        remap2 = {int(e): nv + i for i, e in enumerate(extra)}
         ff2 = ff.copy()
-        for a, c in zip(*np.nonzero(lift)):
-            ff2[a, c] = remap2[int(ff[a, c])]
-        idx = np.concatenate([remap, extra]).astype("i4")
-        tt = np.concatenate([t, t[extra] + 2 * math.pi])
+        for mask, ids, start in ((lift, extra, nv), (drop, extra2, nv + len(extra))):
+            at = {int(e): start + i for i, e in enumerate(ids)}
+            for a, c in zip(*np.nonzero(mask)):
+                ff2[a, c] = at[int(ff[a, c])]
+        idx = np.concatenate([remap, extra, extra2]).astype("i4")
+        tt = np.concatenate([t, t[extra] + 2 * math.pi, t[extra2] - 2 * math.pi])
         u = tt * r
         vv = v[idx]
         if sw is not None:
@@ -1114,7 +1120,7 @@ def dress(b, o, sheet):
             s.fabric(leg, c1, o.get("coat_pat", "wool"), o.get("coat2"), folds=0.16)
         tl = Piece()
         hem = (o.get("hem", 0.42) if long_ else 0.80)
-        tails(b, tl, 1.03, hem, (0.145 if fem else 0.085) if long_ else 0.03, th + 0.006 + (0.012 if fem else 0.004), gap=0.10 if long_ else 0.07, m=13 if long_ else 7, pleats=9 if long_ else 0, pleat_a=0.006)
+        tails(b, tl, 1.055, hem, (0.145 if fem else 0.085) if long_ else 0.03, th + 0.006 + (0.012 if fem else 0.004), gap=0.10 if long_ else 0.07, m=13 if long_ else 7, pleats=9 if long_ else 0, pleat_a=0.006)
         uv = np.concatenate(tl.uv)
         if fem:
             uv = np.stack([uv[:, 0] * 0.62, (0.76 + (uv[:, 1] * SHEET - 1.29) / 0.30 * 0.49) / SHEET], 1)

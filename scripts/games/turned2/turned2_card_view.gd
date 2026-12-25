@@ -141,7 +141,7 @@ func _draw() -> void:
 	var tr_rect: Rect2 = lay["title"]
 	var fs_t := int(round(26.0 * k))
 	var title := tr(str(words.get("title", card_id)))
-	_text(font, Vector2(tr_rect.position.x, tr_rect.position.y + tr_rect.size.y * 0.5 + fs_t * 0.34), title, fs_t, Color(TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, tr_rect.size.x)
+	_text(font, Vector2(tr_rect.position.x, tr_rect.position.y + tr_rect.size.y * 0.5 + 6.0 * k + fs_t * 0.34), title, fs_t, Color(TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, tr_rect.size.x)
 	var pic: Rect2 = lay["picture"]
 	if _tex != null:
 		draw_texture_rect(_tex, pic, false, Color(1, 1, 1, a))
@@ -152,10 +152,11 @@ func _draw() -> void:
 	if txt != "":
 		_draw_card_text(lay, txt, k, a)
 	var cap: Rect2 = lay["caption"]
-	_frame_box(cap, Color(0.125, 0.114, 0.118, 0.94 * a), Color(GOLD_DIM, a), cap.size.y * 0.5, 1.0)
-	var fs_c := int(round(18.0 * k))
+	var fs_c := int(round(20.0 * k))
 	var caption := tr(str(words.get("caption", "")))
 	_text(font, Vector2(cap.position.x + 14.0 * k, cap.position.y + cap.size.y * 0.5 + fs_c * 0.34), caption, fs_c, Color(TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, cap.size.x - 28.0 * k)
+	var fs_x := int(round(30.0 * k))                  # how to put it away: a tap anywhere does it
+	_text(font, Vector2(frame.end.x + 12.0 * k, frame.position.y + fs_x * 0.9), "✕", fs_x, Color(GOLD, a), HORIZONTAL_ALIGNMENT_LEFT, -1)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _text(font: Font, pos: Vector2, s: String, fs: int, col: Color, align: int, width: float) -> void:

@@ -13176,6 +13176,17 @@
    "processed_by": "tools/turned2_still.gd"
   },
   {
+   "file": "games/turned2/art/again.webp",
+   "what": "Turned (3D): still of the Landing's own 3D shot (lowest picture level, and while it loads)",
+   "source": "rendered from the game (tools/turned2_still.gd)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-25",
+   "processed_by": "tools/turned2_still.gd"
+  },
+  {
    "file": "games/turned2/art/busts/shopkeeper.webp",
    "what": "Turned dialogue bust sheet (the shopkeeper): four moods, 2 x 2 (copy for Turned 3D)",
    "source": "reference/art/turned/gen/CS-04_busts.jpg (D:/dev/minigame art/rpg/turned/characters/shopkeep3.jpg)",

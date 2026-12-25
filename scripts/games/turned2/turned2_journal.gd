@@ -1,7 +1,8 @@
 extends Control
 
 ## Turned (3D): her notebook, open over the world. Left page: what to do now and what she carries. Right page:
-## what she has found out, the newest first. No tabs, one look.
+## what she has found out, the newest first. No tabs and nothing scrolls: what does not fit is on the next leaf
+## (‹ › under the page, a swipe, the wheel, ← →).
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
@@ -15,8 +16,10 @@ const INK := Color("2a1c14")
 const RED := Color("7c1d1a")
 
 var hud = null                        # turned2_hud.gd
-var _left: ScrollContainer
-var _right: ScrollContainer
+var _left: Control
+var _right: Control
+var _turn := {}                       # page -> its "‹ 1 / 3 ›" row
+var _held := Vector2.INF
 var _close: Button
 var _t := 0.0
 
@@ -35,32 +38,129 @@ func _ready() -> void:
 	add_child(_close)
 	resized.connect(_lay_out)
 
-func _page() -> ScrollContainer:
-	var s := ScrollContainer.new()
-	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	s.scroll_deadzone = 8
-	add_child(s)
-	return s
+func _page() -> Control:
+	var c := Control.new()
+	c.clip_contents = true
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.set_meta("starts", [0.0])
+	c.set_meta("at", 0)
+	add_child(c)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.visible = false
+	add_child(row)
+	var parts: Array = []
+	for g in ["‹", "", "›"]:
+		var n: Control
+		if g == "":
+			n = Label.new()
+			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			n.add_theme_color_override("font_color", INK)
+		else:
+			n = Button.new()
+			n.flat = true
+			n.focus_mode = Control.FOCUS_NONE
+			n.text = g
+			for st in ["font_color", "font_hover_color", "font_pressed_color"]:
+				n.add_theme_color_override(st, RED)
+			n.add_theme_color_override("font_disabled_color", Color(INK, 0.25))
+			n.pressed.connect(turn.bind(c, -1 if g == "‹" else 1))
+		row.add_child(n)
+		parts.append(n)
+	_turn[c] = [row, parts]
+	return c
+
+## The next leaf (or the one before) of a page.
+func turn(page: Control, by: int) -> void:
+	var starts: Array = page.get_meta("starts")
+	var at := clampi(int(page.get_meta("at")) + by, 0, starts.size() - 1)
+	if at != int(page.get_meta("at")):
+		page.set_meta("at", at)
+		_show_leaf(page)
+
+## Which entries stand on which leaf: whole ones only, none cut in the middle.
+func _leaves(page: Control) -> void:
+	var v: Control = page.get_child(0) if page.get_child_count() > 0 else null
+	if v == null:
+		return
+	var tall := v.get_combined_minimum_size().y
+	if v.size != Vector2(page.size.x, tall):
+		v.size = Vector2(page.size.x, tall)              # (the words wrap again; the leaves follow on the next frame)
+	var starts: Array = [0.0]
+	for c in v.get_children():
+		if c is ColorRect or c.position.y <= starts[-1]:
+			continue
+		if c.position.y + c.size.y > starts[-1] + page.size.y:
+			starts.append(c.position.y)
+	if starts == page.get_meta("starts") and page.get_meta("shown", false):
+		return
+	page.set_meta("shown", v.size.y > 1.0)
+	page.set_meta("starts", starts)
+	page.set_meta("at", clampi(int(page.get_meta("at")), 0, starts.size() - 1))
+	_show_leaf(page)
+
+func _show_leaf(page: Control) -> void:
+	var starts: Array = page.get_meta("starts")
+	var at := int(page.get_meta("at"))
+	var v: Control = page.get_child(0)
+	v.position.y = -starts[at]
+	var until: float = starts[at + 1] if at + 1 < starts.size() else INF
+	for c in v.get_children():
+		c.modulate.a = 1.0 if c.position.y >= starts[at] and c.position.y < until else 0.0
+	var parts: Array = _turn[page][1]
+	_turn[page][0].visible = starts.size() > 1
+	parts[0].disabled = at == 0
+	parts[1].text = "%d / %d" % [at + 1, starts.size()]
+	parts[2].disabled = at == starts.size() - 1
 
 func _shut() -> void:
 	hud.close_menu()
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not _book().has_point(event.position):
-		_shut()
+	if not event is InputEventMouseButton:
+		return
+	var page := _left if event.position.x < size.x * 0.5 else _right
+	if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.pressed:
+			turn(page, -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+	elif event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_held = event.position
+			if not _book().has_point(event.position):
+				_shut()
+		elif _held != Vector2.INF:                    # a swipe over a page turns it
+			var d: float = event.position.x - _held.x
+			page = _left if _held.x < size.x * 0.5 else _right
+			_held = Vector2.INF
+			if absf(d) > 60.0 * _k():
+				turn(page, -1 if d > 0.0 else 1)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	for a in [["ui_left", -1], ["ui_right", 1], ["ui_page_up", -1], ["ui_page_down", 1]]:
+		if event.is_action_pressed(a[0]):
+			turn(_right if (_right.get_meta("starts") as Array).size() > 1 else _left, a[1])
+			get_viewport().set_input_as_handled()
+			return
 
 func open(_tab: String) -> void:
 	visible = true
 	_t = 0.0
 	_fill()
 	_lay_out()
-	_left.scroll_vertical = 0
-	_right.scroll_vertical = 0
+	for p in [_left, _right]:
+		p.set_meta("at", 0)
+		p.set_meta("shown", false)
 
 func close() -> void:
 	visible = false
 
 func _process(dt: float) -> void:
+	if visible:
+		_leaves(_left)
+		_leaves(_right)
 	if visible and _t < 1.0:
 		_t = minf(1.0, _t + dt * 4.0)
 		modulate.a = smoothstep(0.0, 1.0, _t)
@@ -84,6 +184,19 @@ func _lay_out() -> void:
 	_left.size = half - pad * Vector2(1.85, 2.0)
 	_right.position = b.position + Vector2(half.x, 0) + pad * Vector2(0.85, 1.0)
 	_right.size = half - pad * Vector2(1.85, 2.0)
+	for p in [_left, _right]:
+		p.size.y -= 14.0 * k
+		if p.get_child_count() > 0:
+			(p.get_child(0) as Control).custom_minimum_size.x = p.size.x
+		var row: Control = _turn[p][0]
+		var parts: Array = _turn[p][1]
+		var tall := 48.0 * k
+		for n in parts:
+			(n as Control).custom_minimum_size = Vector2(96.0 * k, tall)
+			(n as Control).add_theme_font_size_override("font_size", hud._fs(34 if n is Button else 18))
+			(n as Control).add_theme_font_override("font", hud.body_font())
+		row.size = Vector2(p.size.x, tall)
+		row.position = Vector2(p.position.x, b.end.y - tall - 1.0 * k)
 	_close.add_theme_font_size_override("font_size", hud._fs(24))
 	_close.size = Vector2(56, 56) * k
 	_close.position = Vector2(minf(b.end.x + 4 * k, size.x - 60 * k), maxf(b.position.y - 30 * k, 6.0))
@@ -99,13 +212,13 @@ func _label(s: String, px: float, col: Color, font: Font) -> Label:
 	l.add_theme_color_override("font_color", col)
 	return l
 
-func _list(in_: ScrollContainer) -> VBoxContainer:
+func _list(in_: Control) -> VBoxContainer:
 	for c in in_.get_children():
 		if c is VBoxContainer:
 			in_.remove_child(c)
 			c.queue_free()
 	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", int(14 * _k()))
 	in_.add_child(v)
 	return v

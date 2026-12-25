@@ -3,9 +3,9 @@ extends Node3D
 ## Turned (3D): light and air. The sky (clouds, stars, moon), sun and moon light, fog, the lamps, rain and
 ## drifting leaves, the lens picture over everything, and the four quality levels:
 ##   0 Low        phones and weak built-in chips: small pictures, few shadows, glow, painted halos round the lamps
-##   1 Balanced   the same on a sharper picture, softer shadows, dust and leaves
+##   1 Medium     the same on a sharper picture, softer shadows, dust and leaves
 ##   2 High       PC renderer: contact shade, light in the fog, reflections in the wet street, room reflections
-##   3 Ultra      PC renderer: bounced light (SDFGI), stone with real depth, skin that lets light in, all lamps throw shadows
+##   3 Ultra      PC renderer: bounced light (SSIL; no SDFGI: it took all colour out of the street, docs/claude/turned2.md), stone with real depth, skin that lets light in, all lamps throw shadows
 ## The PC-only parts are left off by themselves on the phone renderer.
 
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
@@ -376,22 +376,14 @@ func build(lv: int, m: Mats) -> void:
 		env.ssr_fade_out = 2.2
 		env.ssr_depth_tolerance = 0.35
 		env.volumetric_fog_enabled = lv >= 2
-		env.volumetric_fog_length = 48.0
+		env.volumetric_fog_length = 64.0
 		env.volumetric_fog_detail_spread = 2.0
 		env.volumetric_fog_anisotropy = 0.45
 		env.volumetric_fog_temporal_reprojection_enabled = true
-		env.volumetric_fog_ambient_inject = 0.25
+		env.volumetric_fog_ambient_inject = 0.10
 		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if lv >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if lv >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 		if lv >= 3:
-			env.sdfgi_cascades = 4
-			env.sdfgi_min_cell_size = 0.25
-			env.sdfgi_use_occlusion = true
-			env.sdfgi_read_sky_light = true
-			env.sdfgi_bounce_feedback = 0.45
-			env.sdfgi_energy = 1.0
-			env.sdfgi_probe_bias = 1.2
-			env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
 			RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_HIGH)
 	else:
 		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if lv >= 1 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
@@ -403,6 +395,7 @@ func build(lv: int, m: Mats) -> void:
 	fill = OmniLight3D.new()
 	fill.light_color = Color("7fa0b4")
 	fill.light_specular = 0.0
+	fill.light_volumetric_fog_energy = 0.0        # it is no lamp: it must not light the air round her
 	fill.omni_range = 9.0
 	fill.omni_attenuation = 1.1
 	fill.shadow_enabled = false
@@ -424,12 +417,12 @@ func _directional(c: Color) -> DirectionalLight3D:
 	l.shadow_blur = 1.2
 	l.shadow_bias = 0.05
 	l.shadow_normal_bias = 1.6
-	l.light_volumetric_fog_energy = 1.4
+	l.light_volumetric_fog_energy = 0.8
 	add_child(l)
 	return l
 
 ## cfg: indoor, fog (density), fog_col, mist (volumetric), cover (clouds), rain, wet, leaves, dust, ambient (Color), amb (energy), sky_amb,
-## exposure, grade [contrast, saturation], sdfgi, sun_yaw
+## exposure, grade [contrast, saturation], sun_yaw
 func set_area(cfg: Dictionary) -> void:
 	_cfg = cfg
 	indoor = bool(cfg.get("indoor", false))
@@ -443,8 +436,6 @@ func set_area(cfg: Dictionary) -> void:
 	mats.put("wind", float(cfg.get("wind", 1.0)))
 	_sky_put("cover", float(cfg.get("cover", 0.55)))
 	_sky_key = []
-	if forward and level >= 3:
-		env.sdfgi_enabled = bool(cfg.get("sdfgi", not indoor))
 	for k in _drifts:
 		_drifts[k][0].queue_free()
 	_drifts.clear()
@@ -584,9 +575,11 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 		env.fog_light_energy = lerpf(0.55, 0.85, dayf)
 		env.fog_density = fog_base * lerpf(1.35, 1.0, dayf)
 		if forward and level >= 2:
-			env.volumetric_fog_density = float(_cfg.get("mist", 0.018))
+			# at night only the lamps light the air: the sky's own light in it would turn the whole street to milk
+			env.volumetric_fog_density = float(_cfg.get("mist", 0.018)) * lerpf(0.42, 0.75, dayf)
 			env.volumetric_fog_albedo = Color(0.82, 0.90, 0.94)
-			env.fog_density *= 0.45
+			env.volumetric_fog_ambient_inject = lerpf(0.02, 0.12, dayf)
+			env.fog_density *= 0.75
 	env.fog_height = float(_cfg.get("fog_height", 0.0))
 	env.fog_height_density = float(_cfg.get("fog_low", 0.0))
 	env.tonemap_exposure = float(_cfg.get("exposure", 1.0)) * lerpf(float(_cfg.get("night_exposure", 1.25)), 1.0, dayf) * (1.0 if indoor else 1.0 + 0.62 * dusk * minf(1.0, day * 2.5))      # the low sun leaves the streets in shade: the eye opens

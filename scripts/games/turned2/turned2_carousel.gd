@@ -14,6 +14,7 @@ const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const Town = preload("res://scripts/games/turned2/turned2_town.gd")
 const Person = preload("res://scripts/games/turned2/turned2_person.gd")
 const STILL := "res://games/turned2/art/landing.webp"
+const STILL_AGAIN := "res://games/turned2/art/again.webp"       # "New story": the church tower over the roofs, from the same street
 const TITLE_FONT := "res://games/turned2/art/title.ttf"
 const GOLD := Color("d9a860")
 const PAPER := Color("f1e8d6")
@@ -35,9 +36,12 @@ static func thread() -> Control:
 
 static func card_look(overlay: Control, title_lbl: Label, nav: Button) -> void:
 	Base.card_look(overlay, title_lbl, nav, GOLD)
+	nav.text = "‹"                                # one step back; ← is only the way out to the hub
+	nav.add_theme_font_size_override("font_size", 60)
 
 static func pause_look(title_lbl: Label) -> void:
 	Base.pause_look(title_lbl, GOLD)
+	title_lbl.add_theme_font_size_override("font_size", 60)      # RESUME is what the eye should find first
 
 ## The Landing's 3D picture lets go of everything (a story starts) ...
 static func asleep(kit, on: bool) -> void:
@@ -85,6 +89,9 @@ class Show extends SubViewportContainer:
 	const AT := Vector3(53.62, 0.0, -1.72)
 	const FROM := Vector3(52.0, 1.42, 0.35)
 	const TO := Vector3(55.6, 1.50, -3.0)
+	const TOWER_FROM := Vector3(94.2, 1.30, 1.6)
+	const TOWER_TO := Vector3(103.4, 15.0, -20.5)
+	var tower := false               # the picture behind "New story"
 	var view: SubViewport
 	var area: Area = null
 	var look: Look
@@ -166,8 +173,19 @@ class Show extends SubViewportContainer:
 		_frame()
 		return true
 
+	## Another place in the same street: the picture comes up again from the dark.
+	func turn_to(p_tower: bool) -> void:
+		if tower != p_tower:
+			tower = p_tower
+			modulate.a = 0.0
+
 	func _frame() -> void:
 		var k := 0.0 if hold else 1.0
+		if tower:
+			var wide := view.size.y <= view.size.x
+			cam.look_at_from_position(TOWER_FROM + Vector3(sin(t * 0.11) * 0.5, 0, 0) * k, TOWER_TO + Vector3(0, 0.0 if wide else 1.5, 0))
+			cam.fov = 50.0 if wide else 74.0
+			return
 		var from := FROM + Vector3(sin(t * 0.13) * 0.16, sin(t * 0.21) * 0.03, cos(t * 0.11) * 0.08) * k
 		var up := view.size.y > view.size.x                                       # a phone held upright: she stands in the middle
 		cam.look_at_from_position(from, TO if not up else AT + Vector3(0.05, 0.98, 0.0))
@@ -181,7 +199,7 @@ class Show extends SubViewportContainer:
 			return
 		t += dt
 		modulate.a = move_toward(modulate.a, 1.0, dt * 1.2)
-		look.eye = AT + Vector3(-0.6, 2.5, 1.4)
+		look.eye = AT + Vector3(-0.6, 2.5, 1.4) if not tower else TOWER_FROM + Vector3(0, 1.4, -1.0)
 		look.tick(dt)
 		_frame()
 		material.set_shader_parameter("clock", fmod(t, 100.0))
@@ -194,8 +212,9 @@ class Shade extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		if mode != "landing":
-			draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.78))
+		if mode != "landing":                        # dark at the top and at the foot, where the words are; the tower stands clear
+			_fade(Rect2(0, 0, size.x, size.y * 0.42), Color(INK, 0.86), Color(INK, 0.30), false)
+			_fade(Rect2(0, size.y * 0.42, size.x, size.y * 0.58), Color(INK, 0.30), Color(INK, 0.88), false)
 			return
 		if size.y > size.x:
 			_fade(Rect2(0, size.y * 0.46, size.x, size.y * 0.22), Color(INK, 0.0), Color(INK, 0.82), false)
@@ -220,6 +239,9 @@ class Menu extends Base:
 	var new_btn: Button
 	var icons: HBoxContainer
 	var foot: HBoxContainer = null
+	var moon: MoonArt
+	var sky: Texture2D = null
+	var _sub_full := ""
 	var ask: Label
 	var _awake := true
 
@@ -239,6 +261,8 @@ class Menu extends Base:
 		still.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if ResourceLoader.exists(STILL):
 			still.texture = load(STILL)
+		if ResourceLoader.exists(STILL_AGAIN):
+			sky = load(STILL_AGAIN)
 		add_child(still)
 		still.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		shade = Shade.new()
@@ -247,6 +271,9 @@ class Menu extends Base:
 
 		var land := add_screen("landing", "landing", still, false)
 		corner(land, "←", kit._on_hub_pressed)
+		moon = MoonArt.new()                        # the thread, over the name
+		moon.name = "Moon"
+		land.add_child(moon)
 		title_lbl = title(land, kit.tr("Turned").to_upper())
 		title_lbl.name = "Name"
 		title_lbl.add_theme_font_override("font", load(TITLE_FONT))
@@ -260,10 +287,10 @@ class Menu extends Base:
 		play_sub.clip_text = true
 		play_btn.add_child(play_sub)
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		play_sub.offset_top = -40
-		play_sub.offset_bottom = -8
-		play_sub.offset_left = 20
-		play_sub.offset_right = -20
+		play_sub.offset_top = -50
+		play_sub.offset_bottom = -18
+		play_sub.offset_left = 46
+		play_sub.offset_right = -46
 		new_btn = pill(kit.tr("New story"), GOLD, 32, 76, false)
 		kit.role(new_btn, "primary")
 		new_btn.pressed.connect(kit.go_screen.bind("again"))
@@ -313,11 +340,48 @@ class Menu extends Base:
 		play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
 		play_sub.text = str(kit.cfg.resume_text.call()) if resume else ""
 		play_sub.visible = play_sub.text != ""
+		_sub_full = play_sub.text
+		_lift(play_sub.visible)
+		_fit_sub()
 		new_btn.visible = resume
+
+	## RESUME sits a little higher when a second line stands under it.
+	func _lift(on: bool) -> void:
+		for s in ["normal", "hover", "pressed", "focus", "disabled"]:
+			if not play_btn.has_meta("sb_" + s):
+				play_btn.set_meta("sb_" + s, play_btn.get_theme_stylebox(s))
+			var sb: StyleBox = play_btn.get_meta("sb_" + s)
+			if on:
+				sb = sb.duplicate()
+				sb.content_margin_top = 0.0
+				sb.content_margin_bottom = 30.0
+			play_btn.add_theme_stylebox_override(s, sb)
+
+	## What waits in the saved story, on one line inside the pill's round ends; a long one ends in "...".
+	func _fit_sub() -> void:
+		if _sub_full == "" or play_btn.size.x < 120.0:
+			return
+		var w := play_btn.size.x - 96.0
+		play_sub.text = _sub_full
+		fit(play_sub, 24, w)
+		if play_sub.get_theme_font_size("font_size") >= 18:
+			return
+		play_sub.add_theme_font_size_override("font_size", 18)
+		var font: Font = play_sub.get_theme_font("font")
+		var words := Array(_sub_full.split(" "))
+		while words.size() > 2 and font.get_string_size(" ".join(words) + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x > w:
+			words.pop_back()
+		while words.size() > 2 and str(words[-1]).length() < 4:       # not "... to the..."
+			words.pop_back()
+		play_sub.text = " ".join(words) + "..."
 
 	func on_screen(id: String) -> void:
 		super(id)
 		shade.mode = id
+		still.texture = sky if id == "again" and sky != null else load(STILL)
+		_shift_still()
+		if show != null:
+			show.turn_to(id == "again")
 		shade.queue_redraw()
 		refresh()
 
@@ -341,6 +405,7 @@ class Menu extends Base:
 			move_child(show, still.get_index() + 1)
 			show.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			show.setup(g.level)
+			show.tower = shade.mode == "again"
 		elif show.area == null:
 			show.ready_with(g._arrays if g.pictures_ready() else [])
 
@@ -358,10 +423,14 @@ class Menu extends Base:
 			sb.set_content_margin_all(12)
 			(n as PanelContainer).add_theme_stylebox_override("panel", sb)
 
+	## Upright she stands left of the picture's middle: bring her over.
+	func _shift_still() -> void:
+		still.offset_right = size.y * 16.0 / 9.0 * 0.28 if size.y > size.x and shade.mode != "again" else 0.0
+
 	func layout_extra(s: Vector2) -> void:
 		var cw := clampf(s.x * 0.30, 330.0, 520.0)
 		var x := s.x * 0.965 - cw
-		title_lbl.position = Vector2(x - s.x * 0.06, s.y * 0.10)
+		title_lbl.position = Vector2(x - s.x * 0.06, s.y * 0.14)
 		title_lbl.size = Vector2(cw + s.x * 0.08, s.y * 0.24)
 		title_lbl.clip_text = false                  # the T's tail hangs out over the edge of the word
 		fit(title_lbl, int(s.y * 0.19), title_lbl.size.x * 0.88)
@@ -369,11 +438,14 @@ class Menu extends Base:
 		if s.y > s.x:                                # upright: the name above her, the buttons below
 			cw = clampf(s.x * 0.58, 330.0, 520.0)
 			x = (s.x - cw) / 2.0
-			title_lbl.position = Vector2(s.x * 0.17, s.y * 0.05)
+			title_lbl.position = Vector2(s.x * 0.17, s.y * 0.075)
 			title_lbl.size = Vector2(s.x * 0.66, s.y * 0.14)
 			fit(title_lbl, int(s.y * 0.11), title_lbl.size.x * 0.92)
 			y = s.y * 0.67
-		still.offset_right = s.y * 16.0 / 9.0 * 0.28 if s.y > s.x else 0.0       # she stands left of the picture's middle: bring her over
+		var ms := s.y * (0.13 if s.y <= s.x else 0.085)
+		moon.size = Vector2(ms, ms)
+		moon.position = Vector2(title_lbl.position.x + (title_lbl.size.x - ms) / 2.0, title_lbl.position.y + title_lbl.size.y * 0.16 - ms)
+		_shift_still()
 		# PLAY, New story, the two icons: one column that always ends above the footer (large text leaves 514 units of height)
 		var low := s.y < 640.0
 		var h: Array = [126.0, 76.0, 96.0, 10.0] if not low else [104.0, 60.0, 78.0, 2.0]
@@ -384,6 +456,7 @@ class Menu extends Base:
 			(b as Control).custom_minimum_size.y = h[2]
 		play_btn.position = Vector2(x, y)
 		play_btn.size = Vector2(cw, h[0])
+		_fit_sub()
 		new_btn.size = Vector2(cw, h[1])
 		new_btn.position = Vector2(x, y + h[0] + h[3])
 		icons.size = Vector2(cw, h[2])

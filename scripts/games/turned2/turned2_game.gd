@@ -302,6 +302,7 @@ func _process(delta: float) -> void:
 	var up := kit_up()
 	if up != _kit_was_up:
 		_kit_was_up = up
+		hud.visible = not up                     # the blurred picture behind the pause menu has no words in it
 		if up:
 			hud.release_inputs()                 # nothing stays pressed under the pause menu
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
