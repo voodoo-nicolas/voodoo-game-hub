@@ -424,7 +424,7 @@ func _process(dt: float) -> void:
 		var verb := tr(Text.VERBS.get(a_label, a_label)) if a_label != "" else ""
 		pad.set_state("a", {"sub": verb, "enabled": a_active and a_label != "", "ring": a_active and a_label != "" and _dlg.is_empty()})
 		pad.set_state("b", {"ring": engine != null and engine.sneaking})
-		pad.visible = not menu_open and closeup <= 0.4
+		pad.visible = visible and not menu_open and closeup <= 0.4
 		pad.modulate.a = 1.0 if hands() != "keys" or pad_on_pc else 0.0
 	_place_prompt()
 	if _dirty:

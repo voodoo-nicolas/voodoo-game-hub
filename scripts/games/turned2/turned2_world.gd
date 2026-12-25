@@ -315,7 +315,7 @@ func _begin_load(id: String) -> void:
 	_drop_plan()
 	_plan = Area.new()
 	_plan_id = id
-	if sync_load:
+	if sync_load or OS.has_feature("web"):       # (no threads in a browser)
 		_planned(id, _plan)
 	else:
 		_thread = Thread.new()

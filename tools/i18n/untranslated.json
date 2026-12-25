@@ -490,9 +490,6 @@
  "Create": [
   "scripts\\games\\death\\death_carousel.gd"
  ],
- "Crouch_Fwd_Loop": [
-  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
- ],
  "DEV (F9)": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
@@ -1463,9 +1460,6 @@
  ],
  "tap to remove": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
- ],
- "tex/%s.webp": [
-  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
  "tex/%s_t.png": [
   "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"

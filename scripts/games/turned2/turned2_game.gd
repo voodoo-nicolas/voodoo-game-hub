@@ -150,6 +150,9 @@ func _apply_prefs() -> void:
 func _read_pictures() -> void:
 	if _reader != null and _reader.is_started():
 		_reader.wait_to_finish()
+	if OS.has_feature("web"):                    # no threads in a browser
+		_arrays = Mats.load_arrays(Mats.size_for(level))
+		return
 	_reader = Thread.new()
 	_reader.start(Mats.load_arrays.bind(Mats.size_for(level)))
 

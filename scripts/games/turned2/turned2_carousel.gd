@@ -120,6 +120,9 @@ class Show extends SubViewportContainer:
 		lens.set_shader_parameter("vignette", 0.55)
 		material = lens
 		_plan = Area.new()
+		if OS.has_feature("web"):                    # no threads in a browser
+			_plan_it()
+			return
 		_job = Thread.new()
 		_job.start(_plan_it)
 
@@ -136,10 +139,11 @@ class Show extends SubViewportContainer:
 	func ready_with(arrays: Array) -> bool:
 		if area != null:
 			return true
-		if _job == null or _job.is_alive() or arrays.is_empty():
+		if _plan == null or arrays.is_empty() or _job != null and _job.is_alive():
 			return false
-		_job.wait_to_finish()
-		_job = null
+		if _job != null:
+			_job.wait_to_finish()
+			_job = null
 		var mats := Mats.new()
 		mats.setup(_lv, arrays)
 		look = Look.new()
@@ -371,7 +375,7 @@ class Menu extends Base:
 		var words := Array(_sub_full.split(" "))
 		while words.size() > 2 and font.get_string_size(" ".join(words) + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x > w:
 			words.pop_back()
-		while words.size() > 2 and str(words[-1]).length() < 4:       # not "... to the..."
+		while words.size() > 2 and str(words[-1]).length() < 4:       # (no line that ends on a small word)
 			words.pop_back()
 		play_sub.text = " ".join(words) + "..."
 
