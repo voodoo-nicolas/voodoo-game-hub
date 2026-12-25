@@ -15,6 +15,7 @@ const E = preload("res://scripts/games/arrow_cube/arrow_cube_engine.gd")
 const World = preload("res://scripts/games/arrow_cube/arrow_cube_world.gd")
 const HELP = preload("res://scripts/games/arrow_cube/arrow_cube_help.gd")
 const HomeKit = preload("res://scripts/games/arrow_cube/home_kit.gd")
+const Extras = preload("res://scripts/games/arrow_cube/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -54,6 +55,7 @@ var _intro_queue: Array = []   # intro lines still to show on this level
 
 var info = null
 var home
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: E
 var world: World
 var view: SubViewport
@@ -96,6 +98,8 @@ func _ready() -> void:
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var vc := SubViewportContainer.new()
 	vc.stretch = true
@@ -184,8 +188,9 @@ func _build_ui() -> void:
 	actions.add_child(undo_btn)
 	safe_btn = _button(tr("👁 Safe"), _on_safe)
 	actions.add_child(safe_btn)
-	remove_btn = _button(tr("✂ Remove"), _on_remove)
-	actions.add_child(remove_btn)
+	# One help per game (money model, 2026-12-25): 👁 Safe stays, ✂ Remove went.
+	# remove_btn = _button(tr("✂ Remove"), _on_remove)
+	# actions.add_child(remove_btn)
 	#actions.add_child(_button("⟲", world.reset_view, false))
 	var view_btn := _button("⟲", world.reset_view, false)
 	view_btn.set_meta("bare", true)
@@ -207,6 +212,8 @@ func _build_ui() -> void:
 	], true)
 	add_child(fail_dialog)
 	_bare_dialog(end_dialog)
+	for d in [end_dialog, fail_dialog]:   # §19f: Safe has nothing to show under a result; unseen, so nothing jumps
+		d.visibility_changed.connect(func(): safe_btn.modulate.a = 0.0 if end_dialog.visible or fail_dialog.visible else 1.0)
 	_bare_dialog(fail_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -226,6 +233,9 @@ func _build_ui() -> void:
 		"landing_colors": [Color("07102a"), Color("16245a")],
 		"menu_color": Color("27e0d0"),
 		"help": HELP,
+		"records": true,
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Turn the shape. Find the arrow with a clear way out.",
@@ -247,15 +257,17 @@ func _build_ui() -> void:
 		"resume_text": _resume_text,
 		"restart": _restart,
 		"helps": [
-			{"text": "👁 Safe", "how": "Lights up every arrow that can leave right now.", "action": _safe_now},
-			{"text": "✂ Remove", "how": "Pick any arrow and it's gone, even a stuck one.", "action": _remove_now},
+			{"text": "👁 Safe", "how": "Lights up every arrow that can leave right now. That level then wins no stars and sets no records.", "action": _safe_now},
+			# {"text": "✂ Remove", "how": "Pick any arrow and it's gone, even a stuck one.", "action": _remove_now},
 		],
 		"board": "Levels cleared",
-		"board_note": "Levels cleared in Levels mode.",
+		"board_note": "Levels cleared without a help.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "arrow_cube", "in_run": func(): return playing, "hide": [], "on_look": _apply_look})
+	extras.fitted.connect(func(_w, _l): _fit_actions())
 	home.track_help_button(safe_btn, tr("👁 Safe"))
-	home.track_help_button(remove_btn, tr("✂ Remove"))
+	# home.track_help_button(remove_btn, tr("✂ Remove"))
 	if info:
 		add_child(info)
 	_set_skin(skin)
@@ -315,7 +327,7 @@ func _fit_actions() -> void:
 	action_margin.add_theme_constant_override("margin_right", int(side))
 
 func _draw_pause(b: Button) -> void:
-	var ink := Color("1f2a3a") if skin == "classic" else Color.WHITE
+	var ink := _ink()
 	var c := b.size * 0.5
 	for dx in [-9.0, 5.0]:
 		b.draw_rect(Rect2(c.x + dx - 2.0, c.y - 13.0, 7.0, 26.0), ink)
@@ -326,10 +338,11 @@ func _go_home() -> void:
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if world:
 		world.set_skin(skin)
-	var ink := Color("1f2a3a") if skin == "classic" else Color.WHITE
+	var ink := _ink()
 	if title_label:
 		title_label.add_theme_color_override("font_color", ink)
 	for b in my_buttons:
@@ -353,7 +366,7 @@ func _draw_hearts() -> void:
 	var c := hearts_label
 	var r := 11.0
 	var red := Color("e03131") if skin == "classic" else Color("ff4f4f")
-	var lost := Color(0.12, 0.16, 0.25, 0.22) if skin == "classic" else Color(1, 1, 1, 0.18)
+	var lost := Color(0.12, 0.16, 0.25, 0.22) if skin == "classic" and extras.shown() == 0 else Color(1, 1, 1, 0.18)
 	var n := E.MAX_HEARTS
 	var have := engine.hearts if engine else n
 	for i in n:
@@ -393,7 +406,7 @@ func _btn_box(st: String) -> StyleBoxFlat:
 	return sb
 
 func _ink_soft() -> Color:
-	return Color("2c5d8f") if skin == "classic" else Color(0.95, 0.88, 0.6)
+	return Color("2c5d8f") if skin == "classic" and extras.shown() == 0 else Color(0.95, 0.88, 0.6)
 
 const LANDING_ART := "res://games/arrow_cube/landing_bg.jpg"
 var _landing_tex: Texture2D = null
@@ -488,7 +501,7 @@ func _start_levels() -> void:
 	_start_level(clampi(int(progress.get("next", 1)), 1, E.LEVEL_COUNT))
 
 func _endless_open() -> bool:
-	return progress.stars.has(str(E.LEVEL_COUNT))
+	return progress.stars.has(str(E.LEVEL_COUNT)) or bool(progress.get("last_done", false))
 
 func _start_endless() -> void:
 	if not _endless_open():
@@ -650,7 +663,7 @@ func _after_move() -> void:
 		return
 	_save_game()
 	if not engine.any_move():
-		_feedback(tr("No arrow can move. Undo ↶ a step, or use a help."), _ink_soft(), 0.0)
+		_feedback(tr("No arrow can move. Undo ↶ a step."), _ink_soft(), 0.0)
 	elif feedback_timer.is_stopped() and not remove_mode and level != 1:
 		_clear_feedback()
 
@@ -712,6 +725,16 @@ func _on_won() -> void:
 	world.celebrate()
 	_sfx("win")
 	SaveUtil.delete(SAVE_PATH)
+	if helps_used > 0:   # one rule for everybody: it opens the next level, no stars and no records
+		if mode == "levels":
+			progress.next = maxi(int(progress.next), mini(level + 1, E.LEVEL_COUNT))
+			if level >= E.LEVEL_COUNT:
+				progress["last_done"] = true
+		else:
+			progress.endless = maxi(int(progress.get("endless", 0)), level - E.LEVEL_COUNT)
+		_save_progress()
+		_end_soon(tr("Solved with a help: no stars and no records."))
+		return
 	var stars := _stars()
 	var note := "★".repeat(stars) + "☆".repeat(3 - stars)
 	if mode == "levels":
@@ -732,6 +755,9 @@ func _on_won() -> void:
 		else:
 			info.high("Endless cleared", int(progress.endless))
 		info.celebrate(tr("Cleared!"))
+	_end_soon(note)
+
+func _end_soon(note: String) -> void:
 	end_dialog.get_meta("message_label").text = note
 	await get_tree().create_timer(0.9, false).timeout
 	if not playing:
@@ -893,3 +919,13 @@ func review_lose() -> void:
 	engine.hearts = 0
 	_update_hud()
 	_on_lost()
+
+## Dark words on the bright view, light ones on Skull mode and the subscribers' backgrounds.
+func _ink() -> Color:
+	return Color("1f2a3a") if skin == "classic" and extras.shown() == 0 else Color.WHITE
+
+## A subscriber's background shows through the 3D view.
+func _apply_look() -> void:
+	if view:
+		view.transparent_bg = extras.shown() > 0
+		_set_skin(skin)

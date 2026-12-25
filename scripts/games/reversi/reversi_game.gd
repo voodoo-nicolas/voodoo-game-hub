@@ -4,6 +4,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/reversi/menu_styles.gd")
 const ReversiEngine = preload("res://scripts/games/reversi/reversi_engine.gd")
 const HomeKit = preload("res://scripts/games/reversi/home_kit.gd")
+const Extras = preload("res://scripts/games/reversi/game_extras.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -48,7 +49,10 @@ var status_label: Label
 var score_label: Label
 var win_dialog: Control
 var win_label: Label
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 ## -1 = two players on one phone; 0..2 = against the computer, which plays White.
 var cpu_level: int = -1
 var cpu_timer: Timer
@@ -79,6 +83,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -99,6 +105,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause_pressed)
+	extras.bare([pause_btn])   # §19f: no boxes
 	top_bar.add_child(pause_btn)
 
 	var title := Label.new()
@@ -110,11 +117,19 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top_bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_move))
+	top_bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	top_bar.add_child(restart_btn)
 
 	score_label = Label.new()
@@ -158,6 +173,10 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("h_separation", 1)
 	grid.add_theme_constant_override("v_separation", 1)
 	board_panel.add_child(grid)
+	grid.set_meta("game_pieces", true)   # §19f: the counter looks at the direct parent
+	board_panel.set_meta("game_pieces", true)
+	score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	piece_views.resize(64)
 	hint_views.resize(64)
@@ -174,6 +193,7 @@ func _build_ui() -> void:
 			sq.pressed.connect(_on_square_pressed.bind(r, c))
 			squares.append(sq)
 			grid.add_child(sq)
+			sq.set_meta("game_pieces", true)   # its disc
 
 			var piece := PanelContainer.new()
 			piece.custom_minimum_size = Vector2(cell_size * 0.82, cell_size * 0.82)
@@ -244,6 +264,11 @@ func _build_home() -> void:
 		"title_colors": [Color("2bd96b"), Color("f5f5f5"), Color("1e1e1e")],
 		"landing_colors": [Color("03140a"), Color("0b3b20")],
 		"help": preload("res://scripts/games/reversi/reversi_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.LIME,
 		"solo_heading": "vs Computer",
@@ -254,12 +279,17 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you. That game then counts for no records.", "action": _help_move}],
 		"board": "Wins",
-		"board_note": "Games won against the computer, at any level.",
+		"board_note": "Games won against the computer without a hint, at any level.",
 		"online": online,
 	})
 	add_child(home)
+	extras.split(squares[0].get_parent().get_parent().get_parent(), [score_label, status_label])
+	extras.setup(self, home, {"id": "reversi", "in_run": func(): return game_active and not _is_online(), "hide": [squares[0].get_parent().get_parent()]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _draw_home_logo(c: Control) -> void:
 	var n := 4
@@ -334,6 +364,7 @@ func _start_new_game() -> void:
 	_reset_board()
 
 func _reset_board() -> void:
+	helped = false
 	engine.reset()
 	cpu_timer.stop()
 	game_active = true
@@ -422,6 +453,8 @@ func _show_result() -> void:
 		if _is_online():
 			info.result("draw" if w == ReversiEngine.EMPTY else ("win" if w == my_color else "loss"), true)
 			win_label.text += "\n" + info.summary(["Online wins", "Online losses", "Online draws"])
+		elif _vs_cpu() and helped:   # one rule for everybody: a game with a hint sets no records
+			win_label.text += "\n" + tr("Played with a hint: no records.")
 		elif _vs_cpu():
 			info.result("draw" if w == ReversiEngine.EMPTY else ("win" if w == ReversiEngine.BLACK else "loss"))
 			if w == ReversiEngine.BLACK:
@@ -442,6 +475,7 @@ func _show_result() -> void:
 var skin: String = "classic"
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	voodoo_on = skin == "voodoo" and voodoo != null
 	if bg.get_child_count() > 0:
@@ -454,6 +488,8 @@ func _board_color() -> Color:
 	return HomeKit.CLASSIC.felt if skin == "classic" else COLOR_BOARD
 
 func _render() -> void:
+	if help_btn:
+		help_btn.visible = not _is_online()
 	bg.color = HomeKit.CLASSIC.table if skin == "classic" else (voodoo.BG if voodoo_on else HomeKit.BG)
 	legal_now = engine.legal_moves(engine.current_player)
 	var legal_set := {}
@@ -469,6 +505,7 @@ func _render() -> void:
 				piece.visible = false
 			else:
 				piece.visible = true
+				piece.set_deferred("size", piece.custom_minimum_size)   # a disc hidden while the window changed kept its old size
 				if voodoo_on:
 					_style_skull(piece, marks[idx], v == ReversiEngine.BLACK)
 				else:
@@ -482,6 +519,7 @@ func _render() -> void:
 			var my_turn: bool = (not _is_online() or engine.current_player == my_color) \
 				and not (_vs_cpu() and engine.current_player == ReversiEngine.WHITE)
 			hint_views[idx].visible = legal_set.has(Vector2i(r, c)) and game_active and my_turn
+			hint_views[idx].set_deferred("size", hint_views[idx].custom_minimum_size)
 
 	var s: Dictionary = engine.score()
 	score_label.text = tr("⚫ Black: %d      ⚪ White: %d") % [s.black, s.white]
@@ -540,6 +578,7 @@ func _save_game() -> void:
 		"board": engine.board,
 		"current_player": engine.current_player,
 		"cpu": cpu_level,
+		"helped": helped,
 	})
 
 func _load_saved_game() -> bool:
@@ -556,6 +595,7 @@ func _load_saved_game() -> bool:
 	engine.board = board
 	engine.current_player = int(data.current_player)
 	engine.game_over = false
+	helped = bool(data.get("helped", false))
 	game_active = true
 	cpu_level = clampi(int(data.get("cpu", -1)), -1, 2)
 	win_dialog.visible = false
@@ -590,5 +630,50 @@ func _help_move() -> bool:
 	var m: Vector2i = engine.cpu_move(LEVELS.size() - 1, rng)
 	if m.x < 0 or not legal_now.has(m):
 		return false
+	helped = true
 	_on_square_pressed(m.x, m.y)
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	var w: float = size.x * (0.54 if wide else 1.0) - 32.0
+	var t := maxf(28.0, floorf(minf(w, size.y - (120.0 if wide else 300.0)) / 8.0) - 1.0)
+	for i in 64:
+		squares[i].custom_minimum_size = Vector2(t, t)
+		for p in [[piece_views[i], 0.82], [hint_views[i], 0.28]]:
+			var v: Control = p[0]
+			v.custom_minimum_size = Vector2(t, t) * p[1]
+			v.size = v.custom_minimum_size
+			v.position = Vector2(t, t) * (1.0 - p[1]) / 2.0
+	squares[0].get_parent().get_parent().custom_minimum_size = Vector2(t, t) * 8.0
+	_render()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_vs_cpu.bind(2))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_vs_cpu(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	cpu_timer.stop()
+	for r in 8:
+		for c in 8:
+			engine.board[r][c] = ReversiEngine.BLACK
+	engine.board[0][0] = ReversiEngine.EMPTY
+	engine.board[0][1] = ReversiEngine.WHITE
+	engine.current_player = ReversiEngine.BLACK
+	_render()
+	_on_square_pressed(0, 0)

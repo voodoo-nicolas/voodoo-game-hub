@@ -7,6 +7,7 @@ extends Control
 const CGEngine = preload("res://scripts/games/cryptogram/cryptogram_engine.gd")
 const HELP = preload("res://scripts/games/cryptogram/cryptogram_help.gd")
 const HomeKit = preload("res://scripts/games/cryptogram/home_kit.gd")
+const Extras = preload("res://scripts/games/cryptogram/game_extras.gd")
 const MenuStyles = preload("res://scripts/games/cryptogram/menu_styles.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -22,6 +23,7 @@ const LEVEL_NAMES := ["Easy", "Normal", "Hard"]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Landing + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: CGEngine
 var bg: ColorRect
 var skin: String = "classic"
@@ -30,6 +32,7 @@ var feedback_label: Label
 var scroll: ScrollContainer
 var flow: HFlowContainer
 var keyboard: VBoxContainer
+var low_margin: MarginContainer
 var end_dialog: ColorRect
 var feedback_timer: Timer
 var check_timer: Timer
@@ -61,6 +64,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -80,6 +85,7 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_home)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("🔐 Cryptogram")
@@ -92,6 +98,7 @@ func _build_ui() -> void:
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	info_label = Label.new()
@@ -108,6 +115,7 @@ func _build_ui() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sm.add_child(scroll)
 	flow = HFlowContainer.new()
+	flow.set_meta("game_pieces", true)
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flow.add_theme_constant_override("h_separation", 18)
 	flow.add_theme_constant_override("v_separation", 14)
@@ -124,12 +132,14 @@ func _build_ui() -> void:
 	km.add_theme_constant_override("margin_right", 8)
 	root.add_child(km)
 	keyboard = VBoxContainer.new()
+	keyboard.set_meta("game_pieces", true)
 	keyboard.add_theme_constant_override("separation", 6)
 	km.add_child(keyboard)
 
 	var row_margin := MarginContainer.new()
 	row_margin.add_theme_constant_override("margin_bottom", 30)
 	root.add_child(row_margin)
+	low_margin = row_margin
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 12)
@@ -169,6 +179,11 @@ func _build_ui() -> void:
 		"title_colors": [Color("ff4fd8"), Color("f2ead8")],
 		"landing_colors": [Color("14060f"), Color("3a0f2c")],
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		# deeper than HomeKit.MAGENTA: S14 paints its left half in the accent, and the footer sits there (2026-12-16 audit)
 		"accent": Color("b0127f"),
@@ -181,9 +196,13 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"helps": [{"text": "💡 Hint", "how": "Decodes one letter everywhere it appears.", "action": _hint_now}],
 		"board": "Puzzles solved",
-		"board_note": "Cryptograms decoded at any level.",
+		"board_note": "Cryptograms decoded without a hint, at any level.",
 	})
 	add_child(home)
+	extras.split(sm, [feedback_label, km, row_margin], 0.95)
+	extras.setup(self, home, {"id": "cryptogram", "in_run": func(): return playing and not engine.solved(), "hide": [scroll]})
+	extras.tidy(end_dialog)
+	extras.fitted.connect(_on_fit)
 	home.track_help_button(hint_btn, "💡 Hint")
 	if info:
 		add_child(info)
@@ -194,6 +213,7 @@ func _button(text: String, action: Callable) -> Button:
 	b.custom_minimum_size = Vector2(150, 72)
 	b.add_theme_font_size_override("font_size", 26)
 	b.pressed.connect(action)
+	extras.bare([b])   # §19f: words, no boxes
 	return b
 
 func _process(delta: float) -> void:
@@ -204,6 +224,7 @@ func _process(delta: float) -> void:
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -261,7 +282,7 @@ func _cell_width() -> float:
 	var longest := 1
 	for w in engine.encoded.split(" ", false):
 		longest = maxi(longest, w.length())
-	var avail: float = get_viewport_rect().size.x - 40.0
+	var avail: float = get_viewport_rect().size.x * (0.5 if extras.is_wide else 1.0) - 40.0
 	return clampf(avail / longest - 4.0, 26.0, 50.0)
 
 func _rebuild_text() -> void:
@@ -272,6 +293,7 @@ func _rebuild_text() -> void:
 	var k := _cell_width()
 	for word in engine.encoded.split(" ", false):
 		var box := HBoxContainer.new()
+		box.set_meta("game_pieces", true)   # §19f: the counter looks at the direct parent
 		box.add_theme_constant_override("separation", 4)
 		for ch in word:
 			if engine.guess.has(ch):
@@ -349,7 +371,7 @@ func _build_keyboard() -> void:
 		c.queue_free()
 	keys = {}
 	var rows := ["QWERTYUIOP", "ASDFGHJKL" + ("Ñ" if engine.spanish else ""), "ZXCVBNM"]
-	var kw: float = clampf((get_viewport_rect().size.x - 16.0) / 10.0 - 6.0, 30.0, 64.0)
+	var kw: float = clampf((extras.side_width() - 16.0) / 10.0 - 6.0, 30.0, 64.0)
 	for r in rows:
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -365,6 +387,7 @@ func _build_keyboard() -> void:
 			row.add_child(b)
 			keys[ch] = b
 		keyboard.add_child(row)
+		row.set_meta("game_pieces", true)   # §19f: the counter looks at the direct parent
 
 func _dim_used_keys() -> void:
 	var used := {}
@@ -459,7 +482,9 @@ func _on_solved() -> void:
 	_sfx("win")
 	selected = ""
 	_refresh()
-	if info:
+	if info and engine.hints > 0:   # one rule for everybody: no records with a hint
+		info.add("Hints used", engine.hints)
+	elif info:
 		info.add("Puzzles solved")
 		if engine.hints == 0:
 			info.add("No-hint solves")
@@ -467,7 +492,7 @@ func _on_solved() -> void:
 		info.best("Best time (%s)" % LEVEL_NAMES[engine.level], elapsed, true)
 	SaveUtil.delete(SAVE_PATH)
 	var t := int(elapsed)
-	end_dialog.get_meta("message_label").text = tr("Time %d:%02d") % [t / 60, t % 60] + "   " + tr("Hints %d") % engine.hints
+	end_dialog.get_meta("message_label").text = tr("Time %d:%02d") % [t / 60, t % 60] + ("\n" + tr("Solved with a hint: no records.") if engine.hints > 0 else "")
 	end_dialog.visible = true
 
 func _feedback(text: String, col: Color) -> void:
@@ -561,3 +586,37 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	low_margin.add_theme_constant_override("margin_bottom", 6 if low else 30)
+	for b in low_margin.get_child(0).get_children():
+		b.custom_minimum_size = Vector2(minf(150.0, extras.side_width() / 3.0 - 12.0), 56 if low else 72)
+	if engine.encoded != "":
+		_build_keyboard()
+		_rebuild_text()
+		_refresh()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(2))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for c in engine.guess:
+		engine.guess[c] = engine.truth[c]
+	_on_solved()

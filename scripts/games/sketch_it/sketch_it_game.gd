@@ -13,9 +13,10 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/sketch_it/home_kit.gd")
+const Extras = preload("res://scripts/games/sketch_it/game_extras.gd")
 const SoundLib = preload("res://scripts/games/sketch_it/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
-const LIB_SOUNDS := {"buzzer": "ui/error_buzzer", "letter_right": "reward/coin_short", "powerup": "reward/powerup"}
+const LIB_SOUNDS := {"buzzer": "ui/error_buzzer", "letter_right": "reward/coin_short"}
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/sketch_it/sketch_it_help.gd")
@@ -35,6 +36,7 @@ var bg: ColorRect
 var skin: String = "classic"
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var rng := RandomNumberGenerator.new()
 var word_level: int = 0
@@ -50,6 +52,8 @@ var width_i: int = 0
 var drawing_stroke := false
 
 var canvas: Control
+var canvas_box: MarginContainer
+var tool_box2: MarginContainer
 var team_label: Label
 var timer_label: Label
 var peek_btn: Button
@@ -84,6 +88,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop() as ColorRect
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -102,6 +108,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	timer_label = Label.new()
 	timer_label.custom_minimum_size = Vector2(96, 64)
@@ -121,6 +128,7 @@ func _build_ui() -> void:
 	cm.add_theme_constant_override("margin_left", 16)
 	cm.add_theme_constant_override("margin_right", 16)
 	root.add_child(cm)
+	canvas_box = cm
 	canvas = Control.new()
 	canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	canvas.clip_contents = true
@@ -133,14 +141,16 @@ func _build_ui() -> void:
 	tm.add_theme_constant_override("margin_right", 16)
 	tm.add_theme_constant_override("margin_bottom", 30)
 	root.add_child(tm)
+	tool_box2 = tm
 	var tools := VBoxContainer.new()
 	tools.add_theme_constant_override("separation", 10)
 	tm.add_child(tools)
 	tools_box = tools
 
-	var row1 := HBoxContainer.new()
-	row1.alignment = BoxContainer.ALIGNMENT_CENTER
-	row1.add_theme_constant_override("separation", 8)
+	var row1 := HFlowContainer.new()
+	row1.alignment = FlowContainer.ALIGNMENT_CENTER
+	row1.add_theme_constant_override("h_separation", 8)
+	row1.set_meta("game_pieces", true)   # the pens
 	tools.add_child(row1)
 	for i in INKS.size():
 		var b := Button.new()
@@ -156,9 +166,9 @@ func _build_ui() -> void:
 	width_btn.pressed.connect(_toggle_width)
 	row1.add_child(width_btn)
 
-	var row2 := HBoxContainer.new()
-	row2.alignment = BoxContainer.ALIGNMENT_CENTER
-	row2.add_theme_constant_override("separation", 8)
+	var row2 := HFlowContainer.new()
+	row2.alignment = FlowContainer.ALIGNMENT_CENTER
+	row2.add_theme_constant_override("h_separation", 8)
 	tools.add_child(row2)
 	var undo := Button.new()
 	undo.text = "↶"
@@ -177,9 +187,9 @@ func _build_ui() -> void:
 	peek_btn.button_up.connect(_peek.bind(false))
 	row2.add_child(peek_btn)
 
-	var row3 := HBoxContainer.new()
-	row3.alignment = BoxContainer.ALIGNMENT_CENTER
-	row3.add_theme_constant_override("separation", 12)
+	var row3 := HFlowContainer.new()
+	row3.alignment = FlowContainer.ALIGNMENT_CENTER
+	row3.add_theme_constant_override("h_separation", 12)
 	tools.add_child(row3)
 	var got := Button.new()
 	got.text = tr("✔ Guessed it!")
@@ -193,8 +203,9 @@ func _build_ui() -> void:
 	give.text = tr("✖ Give up")
 	give.custom_minimum_size = Vector2(190, 72)
 	give.pressed.connect(_on_give_up)
-	_tint(give, HomeKit.PINK)
 	row3.add_child(give)
+	extras.bare([undo, clear, peek_btn])   # §19f: only "Guessed it!" keeps a box
+	extras.bare([give], HomeKit.PINK.lightened(0.3))
 
 	_build_card()
 	end_dialog = UI.build_dialog("", [
@@ -202,6 +213,8 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	# §19f: "Guessed it!" has nothing to do under the result; unseen, so nothing jumps.
+	end_dialog.visibility_changed.connect(func(): got.modulate.a = 0.0 if end_dialog.visible else 1.0)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -218,6 +231,10 @@ func _build_ui() -> void:
 		"landing_colors": [Color("1a0820"), Color("2e1240")],
 		"menu_color": Color("ff4fa3"),
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Draw the secret word. Your team shouts guesses before time runs out.",
@@ -229,11 +246,14 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "⏱ +15 seconds", "how": "Gives the artist 15 more seconds to draw.", "action": _help_time}],
 		"board": "Drawings guessed",
 		"board_note": "Drawings your team guessed, all time.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "sketch_it", "in_run": func(): return started and phase != "over", "hide": [canvas, card]})
+	extras.tidy(end_dialog)
+	extras.split(canvas_box, [tool_box2], 0.62)
+	extras.fitted.connect(_on_fit)
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -293,6 +313,8 @@ func _show_card(title: String, word: String, note: String, color: Color, buttons
 		btn.custom_minimum_size = Vector2(0, 84)
 		btn.add_theme_font_size_override("font_size", 30)
 		btn.pressed.connect(b[1])
+		if card_buttons.get_child_count() > 0 and b != buttons[0]:
+			extras.bare([btn])   # one boxed button
 		card_buttons.add_child(btn)
 	card.visible = true
 
@@ -454,13 +476,13 @@ func _draw_canvas() -> void:
 		var col: Color = _ink_color(s.c)
 		var w: float = s.w
 		if pts.size() == 1:
-			canvas.draw_circle(pts[0], w / 2.0, col)
+			_dot(canvas, pts[0], w / 2.0, col)
 			continue
 		if not classic:
 			canvas.draw_polyline(pts, Color(col, 0.18), w * 2.2, true)
 		canvas.draw_polyline(pts, col, w, true)
 		for p in pts:
-			canvas.draw_circle(p, w / 2.0, col)
+			_dot(canvas, p, w / 2.0, col)   # was draw_circle: a full drawing took most of the frame
 	if phase != "drawing" and strokes.is_empty():
 		var font := ThemeDB.fallback_font
 		canvas.draw_string(font, Vector2(0, canvas.size.y / 2.0), tr("The canvas"), HORIZONTAL_ALIGNMENT_CENTER, canvas.size.x, 28, Color(HomeKit.CLASSIC.pencil, 0.6) if classic else Color(HomeKit.DIM, 0.4))
@@ -475,6 +497,7 @@ func _ink_color(c: Color) -> Color:
 ## The kit's Look (Options): "classic" = markers on a whiteboard,
 ## "voodoo" = neon on black. Re-skins in place.
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
 	if bg.get_child_count() > 0:
@@ -597,9 +620,47 @@ func _sfx(sound: String) -> void:
 # ---------- helps (STANDARDS §17) ----------
 
 ## ⏱ help: fifteen more seconds for the artist.
-func _help_time() -> bool:
-	if phase != "drawing":
-		return false
-	time_left += 15.0
-	_sfx("powerup")
-	return true
+
+# A round dot drawn as a picture: each draw_circle is its own draw call and costs about 0.1 ms (CLAUDE.md, Gotchas).
+var _dot_tex: ImageTexture
+
+func _dot(cv: Control, c: Vector2, r: float, col: Color) -> void:
+	if _dot_tex == null:
+		var im := Image.create(128, 128, true, Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 128:
+				im.set_pixel(x, y, Color(1, 1, 1, clampf(63.0 - Vector2(x - 63.5, y - 63.5).length(), 0.0, 1.0)))
+		im.generate_mipmaps()
+		_dot_tex = ImageTexture.create_from_image(im)
+	cv.draw_texture_rect(_dot_tex, Rect2(c - Vector2(r, r) * 1.016, Vector2(r, r) * 2.032), false, col)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	tool_box2.add_theme_constant_override("margin_bottom", 8 if low else 30)
+	canvas_box.add_theme_constant_override("margin_bottom", 12 if wide else 0)
+	card.get_child(0).get_child(0).custom_minimum_size.x = minf(560.0, size.x - 48.0)
+	card_word.add_theme_font_size_override("font_size", 48 if low else 64)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_review_drawing)
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(2)
+	engine.scores[0] = 5
+	_game_over(0)
+
+func _review_drawing() -> void:
+	_new_game(2)
+	_show_word()
+	_start_drawing()

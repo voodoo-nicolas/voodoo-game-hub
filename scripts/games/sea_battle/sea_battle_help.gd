@@ -11,7 +11,8 @@ const HOW := [
 	"Tap a square in the enemy waters to fire. A hit, or sinking a ship, lets you fire again.",
 	"The first to sink every enemy ship wins.",
 	"2 Players: pass the phone. A cover screen hides the boards every time it changes hands — tap I'm ready only when it's your turn.",
-	"⏸ pauses and keeps the battle; Resume on the Home screen carries on.",
+	"A battle against the computer where you used 💡 Sonar sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Fire in a checkerboard pattern — every ship covers at least two squares, so you can't miss one.",
