@@ -10,7 +10,8 @@ const HOW := [
 	"Tap a colour button (or any cell of that colour): the whole flood takes that colour and swallows the touching cells that match.",
 	"Fill the board within the move limit shown at the top. The limit leaves a little room, but not much.",
 	"Easy is 10 × 10 with 5 colours, Normal 14 × 14 with 6, Hard 18 × 18 with 7.",
-	"⏸ pauses and keeps the board; Resume on the Home screen carries on.",
+	"A board where you took ➕ 3 more moves sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The puzzle is hidden while paused.",
 ]
 const TIPS := [
 	"Grow towards the middle first: the flood's edge gets longer, and longer edges catch more cells.",

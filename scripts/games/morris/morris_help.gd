@@ -13,7 +13,8 @@ const HOW := [
 	"Choose Normal or Hard for the computer.",
 	"Two players share the phone: White moves first, then Black.",
 	"Tap 🌐 Online on the Home screen to play a friend on another phone with a room code.",
-	"⏸ pauses and keeps the game; Resume on the Home screen carries on.",
+	"A game against the computer where you used the 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Aim for two mills that share a point: you can open and close one every turn.",

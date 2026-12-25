@@ -11,7 +11,8 @@ const HOW := [
 	"The first player whose hexagons form a chain joining their two edges wins. There are no draws in Hex: someone always gets through.",
 	"Against the computer you play Red. Easy, Normal or Hard.",
 	"Two players can share one phone, or tap 🌐 Online to play a friend on another phone (the host is Red).",
-	"⏸ pauses and keeps the game; Resume on the Home screen carries on.",
+	"A game against the computer where you used the 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"The centre is the strongest opening — it's close to every edge.",

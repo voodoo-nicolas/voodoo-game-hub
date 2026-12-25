@@ -1,7 +1,6 @@
 {
  "_readme": "Games that broke a rule before its lint existed (2026-12-21). For these ids the lint line is a warning; for every other game it is an error. The audit fixes the game and removes its id here. Never add an id.",
  "string_line_breaks": [
-  "arrows",
   "block_escape",
   "color_sort",
   "water_flow",
