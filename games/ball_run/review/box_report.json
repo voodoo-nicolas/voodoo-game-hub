@@ -1,0 +1,189 @@
+{
+ "hash": "7e2f657320194ee7",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "▶  Play / Starts slow, gets faster and faster (Button)",
+    "🛒 Shop / Balls and ball effects (Button)",
+    "☰  More (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "home",
+   "boxes": 3,
+   "names": [
+    "▶  Play / Starts slow, gets faster and faster (Button)",
+    "🛒 Shop / Balls and ball effects (Button)",
+    "☰  More (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@582 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@68 (PanelContainer)",
+    "▶  Continue from 500 m (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "▶  Play / Starts slow, gets faster and faster (Button)",
+    "🛒 Shop / Balls and ball effects (Button)",
+    "☰  More (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "home",
+   "boxes": 3,
+   "names": [
+    "▶  Play / Starts slow, gets faster and faster (Button)",
+    "🛒 Shop / Balls and ball effects (Button)",
+    "☰  More (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@581 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@68 (PanelContainer)",
+    "▶  Continue from 500 m (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "▶  Play / Starts slow, gets faster and faster (Button)",
+    "🛒 Shop / Balls and ball effects (Button)",
+    "☰  More (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "home",
+   "boxes": 3,
+   "names": [
+    "▶  Play / Starts slow, gets faster and faster (Button)",
+    "🛒 Shop / Balls and ball effects (Button)",
+    "☰  More (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@611 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@68 (PanelContainer)",
+    "▶  Continue from 500 m (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}
