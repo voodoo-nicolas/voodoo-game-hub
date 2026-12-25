@@ -14,6 +14,8 @@ const HOW := [
 	"💡 Hint makes one correct rectangle blink, without placing it. The counter at the top shows rectangles placed out of the total.",
 	"You win when every cell is covered. Any split that follows the rules wins, and every puzzle has exactly one.",
 	"Classic levels: 3 ★ with no hint and under the par time, 2 ★ with at most one hint, 1 ★ for finishing. Daily: one 7 × 7 board a day, the same for everyone. Weekly: a big 10 × 10 board. Zen: endless random boards.",
+	"A puzzle solved with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The puzzle is hidden while paused.",
 ]
 const TIPS := [
 	"Start with the numbers that have only one possible shape: a prime number on a wall, or a big number in a narrow spot.",
