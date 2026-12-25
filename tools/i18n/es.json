@@ -18880,5 +18880,9 @@
  "Takes your last putt back, in a round on your own. A birdie or hole in one on that hole and the round's score then set no record.": "Deshace tu último golpe, en una ronda en solitario. Un birdie o un hoyo en uno en ese hoyo y el resultado de la ronda no cuentan como récord.",
  "↩ Mulligan takes your last putt back when you play on your own. That hole then counts no birdie or hole in one, and the round sets no record.": "↩ Mulligan deshace tu último golpe cuando juegas en solitario. En ese hoyo no cuenta un birdie ni un hoyo en uno, y la ronda no marca récord.",
  "Cue": "Taco",
- "⏸ pauses; Resume on the Home screen carries on where you left. If you leave while the balls roll, that shot is played out when you come back.": "⏸ pausa; Reanudar en el menú sigue donde lo dejaste. Si sales mientras ruedan las bolas, ese tiro se juega al volver."
+ "⏸ pauses; Resume on the Home screen carries on where you left. If you leave while the balls roll, that shot is played out when you come back.": "⏸ pausa; Reanudar en el menú sigue donde lo dejaste. Si sales mientras ruedan las bolas, ese tiro se juega al volver.",
+ "Shows the way ahead for a few seconds. A maze cleared with a hint opens the next one but does not count on the leaderboard.": "Muestra el camino durante unos segundos. Un laberinto superado con pista abre el siguiente, pero no cuenta en la clasificación.",
+ "💡 draws the safe way to the goal for a few seconds. A maze cleared with a hint opens the next one but does not count on the leaderboard.": "💡 dibuja el camino seguro hasta la meta durante unos segundos. Un laberinto superado con pista abre el siguiente, pero no cuenta en la clasificación.",
+ "With a hint: not counted on the leaderboard.": "Con pista: no cuenta en la clasificación.",
+ "Everything here is yours while you subscribe.": "Todo esto es tuyo mientras tengas la suscripción."
 }

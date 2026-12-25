@@ -1684,8 +1684,20 @@ class MenuLanding extends Control:
 		var ty := bar + ph - list_h - th - 12.0
 		ty = maxf(ty, bar + 8.0)
 		var bottom := _place_title(Rect2(x + W * 0.04, ty, tw, th))
-		_rows(rows, x, bottom + 8.0, W * (0.36 if wide else 0.7), pitch, fs)
-		if wide:
+		# A low wide window (large text): 🏆 ⚙ and Hub stand beside the modes, and the drawing makes room for
+		# them (until 2026-12-24 the last rows fell off the bottom).
+		var two := wide and bottom + 8.0 + pitch * rows.size() > H - 8.0
+		if two:
+			var half: Array = [_of(["resume", "quick", "main"]), _of(["util", "hub"])]
+			pitch = clampf((H - bottom - 20.0) / float(maxi(half[0].size(), half[1].size())), 40.0, 54.0)
+			for i in 2:
+				_rows(half[i], x + i * W * 0.32, bottom + 8.0, W * 0.3, pitch, fs)
+			_put_logo(Rect2())
+		else:
+			_rows(rows, x, bottom + 8.0, W * (0.36 if wide else 0.7), pitch, fs)
+		if two:
+			pass
+		elif wide:
 			_put_logo(Rect2(W * 0.5, bar + ph * 0.08, W * 0.46, ph * 0.84))
 		else:
 			_put_logo(Rect2(W * 0.18, bar + 10.0, W * 0.64, maxf(0.0, ty - bar - 20.0)))
