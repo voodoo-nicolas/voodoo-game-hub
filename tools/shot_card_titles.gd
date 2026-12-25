@@ -40,10 +40,20 @@ func _run(out_dir: String, scenes: Array) -> void:
 			root.get_node("Lang").set_language(lang)
 			change_scene_to_file(scene)
 			await _wait(40)
+			var kit: Node = null
+			for i in 600:  # a 3D game builds its world before its Landing
+				kit = _find_kit(current_scene) if current_scene else null
+				if kit:
+					break
+				await process_frame
+			if kit == null:
+				print("TITLE ", str(scene).get_file().get_basename(), "_", lang, " BROKEN: no Landing kit found")
+				bad += 1
+				continue
+			await _wait(10)
 			for ch in current_scene.get_children():
 				if ch is CanvasLayer and ch.layer == 99:
 					ch.queue_free()  # the first-play How to Play card
-			var kit := _find_kit(current_scene)
 			for size in [0, 2]:
 				st.set_text_size(size)
 				await _wait(10)
