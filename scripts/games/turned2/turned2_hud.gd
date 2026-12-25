@@ -374,6 +374,7 @@ func _tick_mouse() -> void:
 
 func _process(dt: float) -> void:
 	_clock += dt
+	_read_text_size()
 	_tick_mouse()
 	var still := true
 	for k in _rv:
@@ -435,6 +436,15 @@ func _k() -> float:
 	if size.y > size.x:                    # a phone held upright (Options > Rotate Screen): its width decides
 		return clampf(size.x / 740.0, 0.55, 2.4)
 	return clampf(minf(size.y / 720.0, size.x / 1000.0), 0.55, 2.4)
+
+## Options > Text size, for the words of the game too (the menus grow through the window's own scale, which _k() cancels here).
+func _read_text_size() -> void:
+	var s := get_node_or_null("/root/Settings")
+	var i: int = int(s.text_size) if s != null and "text_size" in s else 0
+	var want: float = [1.0, 1.2, 1.4][clampi(i, 0, 2)]
+	if want != text_scale:
+		text_scale = want
+		_dirty = true
 
 func _fs(px: float) -> int:
 	return maxi(11, int(round(px * _k() * text_scale)))
@@ -679,9 +689,13 @@ func _draw_dialogue(k: float, m: Vector4) -> void:
 	if choice:
 		y -= (oh + 6 * k) * opts.size() + 6 * k
 	# the lower part of the picture darkens, so the words can be read on anything
-	var top := y - fs * 4.4
-	var d := Color(0, 0, 0, 0.80)
-	_art.draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(size.x, top), Vector2(size.x, size.y - bar), Vector2(0, size.y - bar)]), PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), d, d]))
+	var top := y - fs * 4.6
+	var knee := y - lh * 1.95                          # just over the speaker's name: dark enough to read it on a white collar
+	var c0 := Color(0, 0, 0, 0)
+	var c1 := Color(0, 0, 0, 0.58)
+	var c2 := Color(0, 0, 0, 0.84)
+	_art.draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(size.x, top), Vector2(size.x, knee), Vector2(0, knee)]), PackedColorArray([c0, c0, c1, c1]))
+	_art.draw_polygon(PackedVector2Array([Vector2(0, knee), Vector2(size.x, knee), Vector2(size.x, size.y - bar), Vector2(0, size.y - bar)]), PackedColorArray([c1, c1, c2, c2]))
 	if not thought:
 		_text(_title_font, Vector2(size.x * 0.5 - w * 0.5, y - lh * 1.08), str(_dlg.get("speaker_name", "")), _fs(25), GOLD.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER, w)
 	var left := int(_dlg_n)
@@ -696,7 +710,15 @@ func _draw_dialogue(k: float, m: Vector4) -> void:
 	_choice_rects = []
 	if choice:
 		y = size.y - bar - 14 * k - (oh + 6 * k) * opts.size()
-		var ow := minf(size.x * 0.56, 660.0 * k)
+		# as wide as the longest answer needs; one too long for the screen makes the letters of all of them smaller
+		var of := _fs(23)
+		var widest := 1.0
+		for o in opts:
+			widest = maxf(widest, _body_font.get_string_size(str(o), HORIZONTAL_ALIGNMENT_LEFT, -1, of).x)
+		var room := size.x * 0.94 - 56 * k
+		if widest > room:
+			of = maxi(11, int(floor(of * room / widest)))
+		var ow := clampf(widest + 56 * k, minf(size.x * 0.56, 660.0 * k), size.x * 0.94)
 		for i in opts.size():
 			var r := Rect2(size.x * 0.5 - ow * 0.5, y, ow, oh)
 			_choice_rects.append(r)
@@ -707,8 +729,7 @@ func _draw_dialogue(k: float, m: Vector4) -> void:
 					var g := Color(GOLD, 0.24)
 					_art.draw_rect(r, g)
 					_diamond(_art, Vector2(r.position.x + 18 * k, r.get_center().y), 6 * k, GOLD)
-				var of := _fs(23)
-				_text(_body_font, Vector2(r.position.x + 38 * k, r.get_center().y + of * 0.35), str(opts[i]), of, PAPER if on else Color(PAPER, 0.70), HORIZONTAL_ALIGNMENT_LEFT, ow - 50 * k)
+				_text(_body_font, Vector2(r.position.x + 38 * k, r.get_center().y + of * 0.35), str(opts[i]), of, PAPER if on else Color(PAPER, 0.70), HORIZONTAL_ALIGNMENT_LEFT, ow - 44 * k)
 			y += oh + 6 * k
 	elif typed:
 		var by := size.y - bar * 0.5

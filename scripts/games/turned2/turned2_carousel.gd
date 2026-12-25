@@ -223,7 +223,8 @@ class Shade extends Control:
 		if size.y > size.x:
 			_fade(Rect2(0, size.y * 0.46, size.x, size.y * 0.22), Color(INK, 0.0), Color(INK, 0.82), false)
 			draw_rect(Rect2(0, size.y * 0.68, size.x, size.y * 0.32), Color(INK, 0.82))
-			_fade(Rect2(0, 0, size.x, size.y * 0.24), Color(INK, 0.70), Color(INK, 0.0), false)
+			draw_rect(Rect2(0, 0, size.x, size.y * 0.12), Color(INK, 0.90))          # the name lies over the shop's sign
+			_fade(Rect2(0, size.y * 0.12, size.x, size.y * 0.18), Color(INK, 0.90), Color(INK, 0.0), false)
 			return
 		_fade(Rect2(size.x * 0.38, 0, size.x * 0.30, size.y), Color(INK, 0.0), Color(INK, 0.80), true)
 		draw_rect(Rect2(size.x * 0.68, 0, size.x * 0.32, size.y), Color(INK, 0.80))
@@ -291,10 +292,10 @@ class Menu extends Base:
 		play_sub.clip_text = true
 		play_btn.add_child(play_sub)
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		play_sub.offset_top = -50
-		play_sub.offset_bottom = -18
-		play_sub.offset_left = 46
-		play_sub.offset_right = -46
+		play_sub.offset_top = -42
+		play_sub.offset_bottom = -12
+		play_sub.offset_left = 26
+		play_sub.offset_right = -26
 		new_btn = pill(kit.tr("New story"), GOLD, 32, 76, false)
 		kit.role(new_btn, "primary")
 		new_btn.pressed.connect(kit.go_screen.bind("again"))
@@ -358,14 +359,14 @@ class Menu extends Base:
 			if on:
 				sb = sb.duplicate()
 				sb.content_margin_top = 0.0
-				sb.content_margin_bottom = 30.0
+				sb.content_margin_bottom = 20.0
 			play_btn.add_theme_stylebox_override(s, sb)
 
 	## What waits in the saved story, on one line inside the pill's round ends; a long one ends in "...".
 	func _fit_sub() -> void:
 		if _sub_full == "" or play_btn.size.x < 120.0:
 			return
-		var w := play_btn.size.x - 96.0
+		var w := play_btn.size.x - 56.0                 # (the pill is almost at its full width where this line stands)
 		play_sub.text = _sub_full
 		fit(play_sub, 24, w)
 		if play_sub.get_theme_font_size("font_size") >= 18:
@@ -473,6 +474,8 @@ class Menu extends Base:
 			if th != null:
 				th.size = Vector2(110, 110)
 				th.position = Vector2((s.x - 110.0) / 2.0, s.y * 0.20)
+				if id == "again":                    # in the open sky beside the tower
+					th.position = Vector2(s.x * 0.74 - 55.0, s.y * 0.19)
 		var again: Control = screens.again
 		ask.size = Vector2(minf(s.x * 0.7, 760.0), 60)
 		ask.position = Vector2((s.x - ask.size.x) / 2.0, s.y * 0.46)

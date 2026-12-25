@@ -234,7 +234,7 @@ func jump_to(chapter: String) -> void:
 			engine.set_flag(f)
 		_home_mission()
 	if chapter in ["harbor", "storeroom", "road"]:
-		for f in ["matches_shown", "watch_found", "scarf"]:
+		for f in ["matches_shown", "watch_found", "scarf", "coat_left"]:
 			engine.set_flag(f)
 		engine.items = ["note", "matches", "watch"]
 		engine.set_mission("priest" if chapter == "road" else "cigar")

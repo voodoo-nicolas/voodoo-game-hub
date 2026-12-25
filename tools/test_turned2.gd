@@ -95,6 +95,19 @@ func _test_chapters() -> void:
 		check(world.area.id == was[0] and world.engine.mission == was[1] and world.engine.items == was[2] and world.engine.flags.size() >= was[3],
 			"chapter %s: the same place, mission and things after Resume" % c)
 		check(Vector2(at.x - world.player.position.x, at.z - world.player.position.z).length() < 0.6, "chapter %s: the same spot after Resume" % c)
+	# Options > Text size reaches the words of the game, and the clothes follow the story in a chapter jump
+	var st := root.get_node("Settings")
+	var size_was: int = st.text_size
+	st.text_size = 0
+	await process_frame
+	await process_frame
+	var small: int = game.hud._fs(27)
+	st.text_size = 2
+	await process_frame
+	await process_frame
+	check(game.hud._fs(27) > small * 1.3, "large text makes the words in play larger (%d, %d)" % [small, game.hud._fs(27)])
+	st.text_size = size_was
+	check(world._her_id == "you", "she has left the coat at home by the night road")
 	world.discard = true
 	game.queue_free()
 	await process_frame

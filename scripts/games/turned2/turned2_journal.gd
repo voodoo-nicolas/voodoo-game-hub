@@ -185,18 +185,18 @@ func _lay_out() -> void:
 	_right.position = b.position + Vector2(half.x, 0) + pad * Vector2(0.85, 1.0)
 	_right.size = half - pad * Vector2(1.85, 2.0)
 	for p in [_left, _right]:
-		p.size.y -= 14.0 * k
 		if p.get_child_count() > 0:
 			(p.get_child(0) as Control).custom_minimum_size.x = p.size.x
 		var row: Control = _turn[p][0]
 		var parts: Array = _turn[p][1]
-		var tall := 48.0 * k
 		for n in parts:
-			(n as Control).custom_minimum_size = Vector2(96.0 * k, tall)
-			(n as Control).add_theme_font_size_override("font_size", hud._fs(34 if n is Button else 18))
+			(n as Control).custom_minimum_size = Vector2(96.0, 48.0) * k
+			(n as Control).add_theme_font_size_override("font_size", hud._fs(40 if n is Button else 18))
 			(n as Control).add_theme_font_override("font", hud.body_font())
+		var tall := row.get_combined_minimum_size().y
 		row.size = Vector2(p.size.x, tall)
-		row.position = Vector2(p.position.x, b.end.y - tall - 1.0 * k)
+		row.position = Vector2(p.position.x, b.end.y - tall - 10.0 * k)
+		p.size.y = row.position.y + 4.0 * k - p.position.y
 	_close.add_theme_font_size_override("font_size", hud._fs(24))
 	_close.size = Vector2(56, 56) * k
 	_close.position = Vector2(minf(b.end.x + 4 * k, size.x - 60 * k), maxf(b.position.y - 30 * k, 6.0))

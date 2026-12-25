@@ -29,6 +29,9 @@ Dev category until the owner says otherwise. Nothing of it is in the app: pack o
 - The end of what is written: `_begin_ending()` (mode `ending`): the camera leaves her at the vine house's door, "To be continued...", then play goes on.
 - `turned2_carousel.gd` over `menu_carousel.gd`: the Landing (live 3D street by night) and "New story". Map: `games/turned2/MENU_MAP.md`.
 
+**No Skull mode**: the game has one gothic look of its own (like Stonewater and Last Shift); a neon skin would mean painting every surface of the
+town again. Owner to say if he wants one.
+
 ## Picture quality (Options > Picture)
 Auto picks by the graphics chip (`turned2_look.gd auto_level`). 0 Low (weak chips and phones: 0.58-0.70 render scale, no lamp shadows, the 4 lamps that
 matter most, no Godot glow: `LENS` `#define LOW` has a small one, flames get a painted halo), 1 Medium, 2 High (PC renderer: SSAO, SSIL, volumetric fog,
@@ -62,7 +65,9 @@ neckline, `ribbon()` sews collar or frill to the cut edge), `turned2_skins.py`, 
 `turned2 | Clues found_1` on the owner's account). Set `APPDATA` to an empty folder holding `Godot/app_userdata/Voodoo`, as `hub.py boxes` does.
 All the scripts below stop with REFUSED when they find `user://auth_session.json`.
 - `tools/test_turned2.gd` (headless): tuning keys, the rules (same checks as `test_turned.gd`), every chapter starts / saves / resumes, Spanish for every line.
-- `tools/playthrough_turned2.gd`: a player bot, waking to the vine house through the real input paths. STUCK = a soft lock. `-- <out dir> <level> [chapter]` in a window = pictures too.
+- `tools/playthrough_turned2.gd`: a player bot, waking to the vine house through the real input paths. STUCK = a soft lock. `-- <out dir> <level> [chapter]` in a window = pictures too. Its clock runs faster than the
+  bodies' animations, so a picture taken while somebody sits down or stands up can be framed wrong: check such a moment at normal speed before touching the camera.
+- Words in play follow Options > Text size through `hud._fs()` (`_read_text_size`); after changing a line, answer or notebook entry look at it upright, in Spanish, at 1.4.
 - `tools/reach_turned2.gd`: can everything be reached on foot, from every spawn.
 - `tools/turned2_bench.gd`: pictures of places, people, props at a quality level.
 - A test window needs `--rendering-method forward_plus --audio-driver Dummy` on this PC. `Prefs.test_level` >= 0 keeps tests off the player's choices.
