@@ -1,0 +1,212 @@
+{
+ "hash": "c9236958e836d3db",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "menu",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "stakes",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "cash",
+   "boxes": 1,
+   "names": [
+    "Sit down (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "out",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "career",
+   "boxes": 1,
+   "names": [
+    "▶ Play (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "training",
+   "boxes": 1,
+   "names": [
+    "🎓 Coach table / Play with a coach: win chance, pot odds and advice on every decision (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "Call 20 (Button)",
+    "Raise to 40 (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "Call 20 (Button)",
+    "Raise to 40 (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "menu",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "stakes",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "cash",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "out",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "career",
+   "boxes": 1,
+   "names": [
+    "▶ Play (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "training",
+   "boxes": 1,
+   "names": [
+    "🎓 Coach table / Play with a coach: win chance, pot odds and advice on every decision (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "Call 10 (Button)",
+    "Raise to 40 (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "Call 10 (Button)",
+    "Raise to 40 (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "menu",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "stakes",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "cash",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "out",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "career",
+   "boxes": 1,
+   "names": [
+    "▶ Play (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "training",
+   "boxes": 1,
+   "names": [
+    "🎓 Coach table / Play with a coach: win chance, pot odds and advice on every decision (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

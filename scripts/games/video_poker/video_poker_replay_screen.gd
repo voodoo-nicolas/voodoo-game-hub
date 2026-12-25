@@ -58,6 +58,7 @@ func _ready() -> void:
 	bar.add_theme_constant_override("separation", 10)
 	top.add_child(bar)
 	var back := HomeKit.neon_button("⬅", HomeKit.DIM, 30, 60)
+	HomeKit.bare_button(back, HomeKit.GOLD)  # §19f
 	back.custom_minimum_size.x = 72
 	back.pressed.connect(_close)
 	bar.add_child(back)
@@ -68,6 +69,7 @@ func _ready() -> void:
 	star_btn = Button.new()
 	star_btn.text = "☆"
 	star_btn.custom_minimum_size = Vector2(72, 60)
+	HomeKit.bare_button(star_btn, HomeKit.GOLD)
 	star_btn.pressed.connect(_on_star)
 	bar.add_child(star_btn)
 	view = View.new()
@@ -95,6 +97,8 @@ func _ready() -> void:
 		var b := HomeKit.neon_button(spec[0], HomeKit.CYAN, 28, 64)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.autowrap_mode = TextServer.AUTOWRAP_OFF
+		if spec[0] != "":
+			HomeKit.bare_button(b, HomeKit.CYAN)
 		b.pressed.connect(spec[1])
 		row.add_child(b)
 		if spec[0] == "":

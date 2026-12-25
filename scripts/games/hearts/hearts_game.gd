@@ -13,6 +13,7 @@ const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
+const CardBacks = preload("res://scripts/games/hearts/card_backs.gd")
 const HomeKit = preload("res://scripts/games/hearts/home_kit.gd")
 const SoundLib = preload("res://scripts/games/hearts/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -33,6 +34,8 @@ var home  # HomeKit
 var engine
 var rng := RandomNumberGenerator.new()
 var started := false
+## A help was used in this game: its win is not counted on the board or in the records (§17.2c).
+var helped := false
 var result_recorded := false
 var picks: Array = []      # cards chosen to pass
 var received: Array = []   # cards just passed to you (highlighted)
@@ -110,7 +113,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
-	pause_btn.custom_minimum_size = Vector2(76, 64)
+	pause_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(pause_btn, HomeKit.GOLD)  # §19f: a bare icon
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	var title := Label.new()
@@ -124,11 +128,14 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
-	restart_btn.custom_minimum_size = Vector2(76, 64)
+	restart_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(restart_btn, HomeKit.GOLD)  # §19f: a bare icon
 	restart_btn.pressed.connect(_restart)
 	bar.add_child(restart_btn)
 
 	table = Control.new()
+	table.custom_minimum_size.y = 560  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	table.draw.connect(_draw_table)
@@ -169,6 +176,8 @@ func _build_ui() -> void:
 		{"text": tr("Next hand"), "action": _on_round_button},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	_bare_dialog(round_dialog)
+	round_dialog.visibility_changed.connect(func(): pass_btn.modulate.a = 0.0 if round_dialog.visible else 1.0)  # §19f: not behind the result card
 	add_child(round_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -191,11 +200,14 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Plays a good card for you, or picks three cards to pass.", "action": _help_play}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"helps": [{"text": "💡 Hint", "how": "Plays a good card for you, or picks three cards to pass. A game won with a hint is not counted in Wins.", "action": _help_play}],
 		"board": "Wins",
 		"board_note": "Games won (lowest score when someone reaches 100).",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -209,6 +221,7 @@ func _new_game() -> void:
 	_restart()
 
 func _restart() -> void:
+	helped = false
 	engine.new_game(rng)
 	_begin_hand()
 
@@ -318,7 +331,10 @@ func _end_hand() -> void:
 		msg = (tr("You win!") if won and lead.size() == 1 else (tr("Tied for the win!") if won else tr("%s wins.") % tr(SEATS[lead[0]]))) + "\n\n" + msg
 		if info and not result_recorded:
 			result_recorded = true
-			info.result("win" if won and lead.size() == 1 else ("draw" if won else "loss"))
+			if won and helped:
+				msg += "\n" + tr("Won with a hint: not counted in the records.")
+			else:
+				info.result("win" if won and lead.size() == 1 else ("draw" if won else "loss"))
 			msg += "\n" + info.summary(["Wins", "Losses", "Best streak"])
 		_set_round_button(tr("Play Again"))
 		round_next = _restart
@@ -448,7 +464,7 @@ func _save_game() -> void:
 		return
 	SaveUtil.write(SAVE_PATH, {"hands": engine.hands, "scores": engine.scores, "round": engine.round_points,
 		"hand_no": engine.hand_no, "trick": engine.trick, "leader": engine.leader, "turn": engine.turn,
-		"broken": engine.hearts_broken, "tricks": engine.tricks_played, "passing": engine.passing})
+		"broken": engine.hearts_broken, "tricks": engine.tricks_played, "passing": engine.passing, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -483,6 +499,7 @@ func _load_saved_game() -> void:
 	engine.passing = bool(d.get("passing", false))
 	engine.last_trick = []
 	started = true
+	helped = bool(d.get("helped", false))
 	result_recorded = false
 	picks = []
 	received = []
@@ -507,6 +524,7 @@ func _help_play() -> bool:
 	if busy or engine.round_over():
 		return false
 	if engine.passing:
+		helped = true
 		picks = engine.cpu_pass(0)
 		_render()
 		return true
@@ -516,5 +534,18 @@ func _help_play() -> bool:
 	if not c in engine.legal(0):
 		return false
 	received = []
+	helped = true
 	_play(0, c)
 	return true
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_win() -> void:
+	timer.stop()
+	engine.round_points = [0, 10, 9, 7]
+	engine.scores = [40, 95, 60, 70]
+	_end_hand()

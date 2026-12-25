@@ -9,6 +9,7 @@ const MenuStyles = preload("res://scripts/games/hidato/menu_styles.gd")
 const HidatoEngine = preload("res://scripts/games/hidato/hidato_engine.gd")
 const HELP = preload("res://scripts/games/hidato/hidato_help.gd")
 const HomeKit = preload("res://scripts/games/hidato/home_kit.gd")
+const Extras = preload("res://scripts/games/hidato/game_extras.gd")
 const SoundLib = preload("res://scripts/games/hidato/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
 const LIB_SOUNDS := {"back": "ui/select", "invalid": "ui/wrong", "letter_wrong": "ui/wrong", "powerup": "reward/powerup", "win": "reward/accomplished"}
@@ -23,6 +24,7 @@ const LEVEL_NAMES := ["Easy", "Normal", "Hard", "Expert"]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Landing + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: HidatoEngine
 var bg: ColorRect
 var skin: String = "classic"
@@ -60,6 +62,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -78,6 +82,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
+	extras.bare([pause_btn])   # §19f: no boxes
 	pause_btn.pressed.connect(_on_pause_home)
 	bar.add_child(pause_btn)
 	var title := Label.new()
@@ -90,6 +95,7 @@ func _build_ui() -> void:
 	new_btn.text = "↺"
 	new_btn.custom_minimum_size = Vector2(76, 64)
 	new_btn.add_theme_font_size_override("font_size", 30)
+	extras.bare([new_btn])
 	new_btn.pressed.connect(_restart)
 	bar.add_child(new_btn)
 
@@ -170,6 +176,11 @@ func _build_ui() -> void:
 		"landing_colors": [Color("0e0a22"), Color("241a44")],
 		"menu_color": Color("ffc83c"),
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"subtitle": "Connect 1 to the last number, one touching step at a time.",
@@ -179,11 +190,15 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Places one number for you.", "action": _hint_now}],
+		"helps": [{"text": "💡 Hint", "how": "Places one number for you. That puzzle then sets no records.", "action": _hint_now}],
 		"board": "Puzzles solved",
-		"board_note": "Puzzles solved at any size.",
+		"board_note": "Puzzles solved without a hint, at any size.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "hidato", "in_run": func(): return playing, "hide": [board, pad]})
+	extras.split(bm, [feedback_label, pm, row_margin])
+	extras.tidy(end_dialog)
+	extras.fitted.connect(_on_fit)
 	home.track_help_button(hint_btn, "💡 Hint")
 	if info:
 		add_child(info)
@@ -194,6 +209,7 @@ func _button(text: String, action: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 72)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 26)
+	extras.bare([b])
 	b.pressed.connect(action)
 	return b
 
@@ -205,6 +221,7 @@ func _process(delta: float) -> void:
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -308,16 +325,21 @@ func _build_pad() -> void:
 		pad.remove_child(c)
 		c.queue_free()
 	var rem: Array = engine.remaining()
-	var kw: float = clampf((get_viewport_rect().size.x - 20.0) / 8.0 - 6.0, 40.0, 78.0)
+	var kw: float = clampf((extras.side_width() - 20.0) / pad.columns - 6.0, 34.0, 78.0)
 	for v in rem:
 		var b := Button.new()
 		b.text = str(v)
-		b.custom_minimum_size = Vector2(kw, 54)
+		b.custom_minimum_size = Vector2(kw, 44 if extras.is_low else 54)
 		b.add_theme_font_size_override("font_size", 24)
+		extras.bare([b], HomeKit.GOLD)   # the numbers left, bare
 		b.focus_mode = Control.FOCUS_NONE
 		b.set_meta("sfx", "key")
 		b.pressed.connect(_on_number.bind(v))
 		pad.add_child(b)
+
+func _on_fit(_wide: bool, _low: bool) -> void:
+	_build_pad()
+	board.queue_redraw()
 
 func _render() -> void:
 	_update_info()
@@ -401,14 +423,14 @@ func _on_solved() -> void:
 	board.queue_redraw()
 	_sfx("win")
 	if info:
-		info.add("Puzzles solved")
-		if hints_used == 0:
+		if hints_used == 0:   # one rule for everybody: a puzzle solved with a hint sets no records
+			info.add("Puzzles solved")
 			info.add("No-hint solves")
-		info.best("Best time (%s)" % LEVEL_NAMES[engine.level], elapsed, true)
+			info.best("Best time (%s)" % LEVEL_NAMES[engine.level], elapsed, true)
 		info.celebrate(tr("Solved!"))
 	SaveUtil.delete(SAVE_PATH)
 	var t := int(elapsed)
-	end_dialog.get_meta("message_label").text = tr("Time %d:%02d") % [t / 60, t % 60]
+	end_dialog.get_meta("message_label").text = tr("Time %d:%02d") % [t / 60, t % 60] + ("" if hints_used == 0 else "\n" + tr("Solved with a hint: no records."))
 	end_dialog.visible = true
 
 func _feedback(text: String, col: Color) -> void:
@@ -483,3 +505,26 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(1))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.grid = engine.solution.duplicate()
+	_after_change()

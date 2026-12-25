@@ -11,7 +11,9 @@ const HOW := [
 	"Tap an empty cell, then tap a number in the pad under the board. Only numbers not yet on the board are in the pad. Putting a number somewhere else moves it. ⌫ Clear empties the picked cell.",
 	"A faint gold line joins each pair of consecutive numbers that touch, so you can see your path grow.",
 	"✔ Check lights up numbers that don't touch their next number. 💡 Hint fills one cell for you. Any complete path that matches the given numbers counts as a solution.",
-	"Easy is 4 × 4, Normal 5 × 5, Hard 6 × 6, Expert 7 × 7. A puzzle in progress is kept; Resume on the Landing carries on.",
+	"Easy is 4 × 4, Normal 5 × 5, Hard 6 × 6, Expert 7 × 7.",
+	"A puzzle solved with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The puzzle is hidden while paused.",
 ]
 const TIPS := [
 	"Look at the given numbers that have only one empty cell near them: they often have one possible neighbor.",

@@ -51,6 +51,7 @@ func _ready() -> void:
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, HomeKit.GOLD)  # §19f: only Deal / Draw keeps a box
 	pause_btn.pressed.connect(pause_pressed.emit)
 	bar.add_child(pause_btn)
 	credits_label = Label.new()
@@ -92,9 +93,7 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var on := HomeKit.neon_box(HomeKit.GOLD, "pressed")
-		on.bg_color = Color(HomeKit.GOLD, 0.45)
-		b.add_theme_stylebox_override("pressed", on)
+		HomeKit.bare_button(b, HomeKit.GOLD)
 		b.pressed.connect(_set_coin.bind(VpEngine.COINS[i]))
 		coin_row.add_child(b)
 
@@ -153,11 +152,13 @@ func _ready() -> void:
 	hint_btn = Button.new()
 	hint_btn.text = "💡"
 	hint_btn.custom_minimum_size = Vector2(70, 76)
+	HomeKit.bare_button(hint_btn, HomeKit.LIME)
 	hint_btn.pressed.connect(_on_hint)
 	row2.add_child(hint_btn)
 	var minus := Button.new()
 	minus.text = "−"
 	minus.custom_minimum_size = Vector2(66, 76)
+	HomeKit.bare_button(minus, HomeKit.GOLD)
 	minus.pressed.connect(_change_bet.bind(-1))
 	row2.add_child(minus)
 	bet_label = Label.new()
@@ -168,6 +169,7 @@ func _ready() -> void:
 	var plus := Button.new()
 	plus.text = "+"
 	plus.custom_minimum_size = Vector2(66, 76)
+	HomeKit.bare_button(plus, HomeKit.GOLD)
 	plus.pressed.connect(_change_bet.bind(1))
 	row2.add_child(plus)
 	deal_btn = Button.new()

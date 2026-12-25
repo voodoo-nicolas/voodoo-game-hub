@@ -8,6 +8,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/minesweeper/menu_styles.gd")
 const MinesweeperEngine = preload("res://scripts/games/minesweeper/minesweeper_engine.gd")
 const HomeKit = preload("res://scripts/games/minesweeper/home_kit.gd")
+const Extras = preload("res://scripts/games/minesweeper/game_extras.gd")
 ## Recorded sounds from the shared library (docs/claude/sfx-library.md).
 const SoundLib = preload("res://scripts/games/minesweeper/sound_lib.gd")
 ## The Landing background (the owner's picture, see media/CREDITS.json).
@@ -33,7 +34,10 @@ const NUMBER_COLORS := [
 ]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var difficulty: String = "easy"
 var flag_mode: bool = false
@@ -48,6 +52,8 @@ var cells: Array = []  # rows x cols Button
 var mines_label: Label
 var time_label: Label
 var mode_btn: Button
+var mode_box: Control
+var stats_row: Control
 var result_dialog: Control
 var result_label: Label
 
@@ -76,13 +82,15 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	_build_start_screen()
 	_build_game_screen()
 
 	result_dialog = UI.build_dialog("", [
 		{"text": tr("Play Again"), "action": _restart},
-		{"text": tr("Change Difficulty"), "action": _show_start_screen},
+		# {"text": tr("Change Difficulty"), "action": _show_start_screen},   # the Landing has the three sizes (2026-12-25)
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	result_label = result_dialog.get_meta("message_label")
@@ -112,6 +120,7 @@ func _top_bar(parent: Control, show_new: bool) -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 
 	var title := Label.new()
@@ -120,6 +129,13 @@ func _top_bar(parent: Control, show_new: bool) -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_safe))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 
 	if show_new:
 		var new_btn := Button.new()
@@ -127,6 +143,7 @@ func _top_bar(parent: Control, show_new: bool) -> void:
 		new_btn.custom_minimum_size = Vector2(76, 64)
 		new_btn.add_theme_font_size_override("font_size", 30)
 		new_btn.pressed.connect(_restart)
+		extras.bare([new_btn])
 		bar.add_child(new_btn)
 
 func _build_start_screen() -> void:
@@ -182,6 +199,7 @@ func _build_game_screen() -> void:
 	time_label = Label.new()
 	time_label.add_theme_font_size_override("font_size", 32)
 	stats.add_child(time_label)
+	stats_row = stats
 
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -189,6 +207,7 @@ func _build_game_screen() -> void:
 	grid = GridContainer.new()
 	grid.add_theme_constant_override("h_separation", 3)
 	grid.add_theme_constant_override("v_separation", 3)
+	grid.set_meta("game_pieces", true)
 	center.add_child(grid)
 
 	var mode_margin := MarginContainer.new()
@@ -201,7 +220,9 @@ func _build_game_screen() -> void:
 	mode_btn.add_theme_font_size_override("font_size", 34)
 	mode_btn.focus_mode = Control.FOCUS_NONE
 	mode_btn.pressed.connect(_toggle_mode)
+	extras.bare([mode_btn], HomeKit.GOLD)
 	mode_center.add_child(mode_btn)
+	mode_box = mode_margin
 
 func _build_board() -> void:
 	for child in grid.get_children():
@@ -209,8 +230,7 @@ func _build_board() -> void:
 		child.queue_free()
 	cells = []
 	grid.columns = engine.cols
-	var width: float = get_viewport_rect().size.x - 32.0
-	var cell_size: float = floor((width - 3 * (engine.cols - 1)) / engine.cols)
+	var cell_size := _cell_size()
 	var font_size := int(cell_size * 0.55)
 	for r in range(engine.rows):
 		var row: Array = []
@@ -237,6 +257,7 @@ func _start_game(d: String) -> void:
 	_restart()
 
 func _restart() -> void:
+	helped = false
 	engine.reset(difficulty)
 	elapsed = 0.0
 	timer_running = false
@@ -286,19 +307,21 @@ func _finish(won: bool) -> void:
 	timer_running = false
 	SaveUtil.delete(SAVE_PATH)
 	var msg: String
-	if info:
+	if info and not helped:   # one rule for everybody: a board opened with a hint sets no records
 		info.result("win" if won else "loss")
 		if won:
 			info.low("Best time (%s)" % difficulty.capitalize(), elapsed)
 	if won:
 		var best = best_times.get(difficulty)
-		var is_record: bool = best == null or elapsed < float(best)
+		var is_record: bool = not helped and (best == null or elapsed < float(best))
 		if is_record:
 			best_times[difficulty] = elapsed
 			SaveUtil.write(BEST_PATH, best_times)
-		msg = tr("You cleared the board!\nTime: %s%s") % [_format_time(elapsed), tr("\nNew best!") if is_record else tr("\nBest: %s") % _format_time(float(best))]
+		msg = tr("You cleared the board!\nTime: %s%s") % [_format_time(elapsed), tr("\nNew best!") if is_record else ("" if best == null else tr("\nBest: %s") % _format_time(float(best)))]
 	else:
 		msg = tr("Boom! You hit a mine.")
+	if helped:
+		msg += "\n" + tr("Solved with a hint: no records.")
 	result_label.text = msg
 	# Let the player see the final board for a moment before the dialog.
 	create_tween().tween_callback(_show_result).set_delay(0.8)
@@ -315,6 +338,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -397,6 +421,11 @@ func _build_home() -> void:
 		"landing_colors": [Color("0a0f18"), Color("1c2a3e")],
 		"menu_font": true,
 		"help": preload("res://scripts/games/minesweeper/minesweeper_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.PINK,
 		"subtitle": "Dig every safe square. Numbers count the mines next door.",
@@ -414,11 +443,16 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": func(): var d = SaveUtil.read(SAVE_PATH); return "" if d == null else tr(str(d.difficulty).capitalize()),
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Opens one safe square for you, next to the ones you have opened.", "action": _help_safe}],
+		"helps": [{"text": "💡 Hint", "how": "Opens one safe square for you, next to the ones you have opened. That board then sets no records.", "action": _help_safe}],
 		"board": "Wins",
-		"board_note": "Boards cleared, any size.",
+		"board_note": "Boards cleared without a hint, any size.",
 	})
 	add_child(home)
+	extras.split(grid.get_parent(), [stats_row, mode_box])
+	extras.setup(self, home, {"id": "minesweeper", "in_run": func(): return not engine.game_over, "hide": [grid]})
+	extras.tidy(result_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -449,7 +483,7 @@ func _save_game() -> void:
 	if not game_screen.visible or engine.game_over or not engine.mines_placed:
 		return
 	SaveUtil.write(SAVE_PATH, {"difficulty": difficulty, "mines": engine.mines, "adjacent": engine.adjacent,
-		"revealed": engine.revealed, "flagged": engine.flagged, "count": engine.revealed_count, "elapsed": elapsed})
+		"revealed": engine.revealed, "flagged": engine.flagged, "count": engine.revealed_count, "elapsed": elapsed, "helped": helped})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -479,6 +513,7 @@ func _load_saved_game() -> void:
 	engine.revealed_count = int(d.count)
 	engine.mines_placed = true
 	elapsed = float(d.get("elapsed", 0.0))
+	helped = bool(d.get("helped", false))
 	timer_running = true
 	_render()
 
@@ -508,8 +543,52 @@ func _help_safe() -> bool:
 	if pick.is_empty():
 		return false
 	var p: Vector2i = pick.pick_random()
+	helped = true
 	var was := flag_mode
 	flag_mode = false
 	_on_cell_pressed(p.x, p.y)
 	flag_mode = was
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	mode_btn.custom_minimum_size = Vector2(minf(360.0, extras.side_width() - 24.0), 60.0 if low else 96.0)
+	mode_box.add_theme_constant_override("margin_bottom", 10 if low else 40)
+	var t := _cell_size()
+	for b in grid.get_children():
+		b.custom_minimum_size = Vector2(t, t)
+		b.add_theme_font_size_override("font_size", int(t * 0.55))
+
+## A square that fits both ways: the board used to follow the width alone and ran off a wide window.
+func _cell_size() -> float:
+	var wide: bool = extras.is_wide
+	var w: float = size.x * (0.54 if wide else 1.0) - 32.0
+	var h: float = size.y - (120.0 if wide else 330.0)
+	return maxf(20.0, floorf(minf((w - 3.0 * (engine.cols - 1)) / engine.cols, (h - 3.0 * (engine.rows - 1)) / engine.rows)))
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_board.bind("hard"))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_board("easy")
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	if not engine.mines_placed:
+		_on_cell_pressed(4, 4)
+	for r in engine.rows:
+		for c in engine.cols:
+			if not engine.game_over and not engine.mines[r][c] and not engine.revealed[r][c]:
+				_on_cell_pressed(r, c)

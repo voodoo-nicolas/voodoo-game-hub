@@ -15,6 +15,7 @@ const SoundLib = preload("res://scripts/games/flood_it/sound_lib.gd")
 const LIB_SOUNDS := {"pickup": "impact/soft_medium", "invalid": "ui/wrong", "powerup": "reward/powerup"}
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/flood_it/home_kit.gd")
+const Extras = preload("res://scripts/games/flood_it/game_extras.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/flood_it/flood_it_help.gd")
@@ -27,7 +28,10 @@ const N_COLORS := [5, 6, 7]
 const PALETTE := [Color("29e6ff"), Color("ff2bd6"), Color("7dff3a"), Color("ffae2b"), Color("9b4dff"), Color("ff3b3b"), Color("f5f5ff")]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var rng := RandomNumberGenerator.new()
 var level: int = 0
@@ -38,6 +42,7 @@ var wave: Dictionary = {}  # cell -> time since it joined the flood (for a rippl
 var board: Control
 var status_label: Label
 var color_row: HBoxContainer
+var color_box: Control
 var end_dialog: Control
 
 func _ready() -> void:
@@ -58,6 +63,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -76,6 +83,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("Color Flood")
@@ -86,10 +94,18 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_moves))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -113,7 +129,9 @@ func _build_ui() -> void:
 	color_row = HBoxContainer.new()
 	color_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	color_row.add_theme_constant_override("separation", 10)
+	color_row.set_meta("game_pieces", true)
 	cm.add_child(color_row)
+	color_box = cm
 
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Next puzzle"), "action": _restart},
@@ -136,6 +154,11 @@ func _build_ui() -> void:
 		"landing_colors": [Color("1a1030"), Color("3a2466")],
 		"menu_font": true,
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Pick a colour, grow the flood. Fill the board before you run out of moves.",
@@ -145,11 +168,16 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "➕ 3 more moves", "how": "Adds 3 moves to the limit for this board.", "action": _help_moves}],
+		"helps": [{"text": "➕ 3 more moves", "how": "Adds 3 moves to the limit for this board. That board then sets no records.", "action": _help_moves}],
 		"board": "Puzzles solved",
-		"board_note": "Boards flooded, any size.",
+		"board_note": "Boards flooded without extra moves, any size.",
 	})
 	add_child(home)
+	extras.split(board, [status_label, color_box])
+	extras.setup(self, home, {"id": "flood_it", "in_run": func(): return started and not finished, "hide": [board]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "➕")
+	extras.fitted.connect(_on_fit)
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -159,7 +187,7 @@ func _build_ui() -> void:
 func _make_color_buttons() -> void:
 	for c in color_row.get_children():
 		c.queue_free()
-	var w: float = minf(92.0, (get_viewport_rect().size.x - 40.0) / engine.colors - 10.0)
+	var w: float = minf(92.0, (extras.side_width() - 40.0) / engine.colors - 10.0)
 	for i in engine.colors:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(w, w)
@@ -197,6 +225,7 @@ func _restart() -> void:
 	_deal(level)
 
 func _deal(lvl: int) -> void:
+	helped = false
 	level = lvl
 	engine.new_board(SIZES[lvl], N_COLORS[lvl], rng)
 	started = true
@@ -253,15 +282,18 @@ func _finish(won: bool) -> void:
 	if won:
 		msg = tr("Flooded in %d moves!") % engine.moves
 		if info:
-			info.add("Puzzles solved")
-			info.result("win")
-			if info.low("Fewest moves (%s)" % LEVELS[level], engine.moves):
+			if not helped:   # one rule for everybody: a board with extra moves sets no records
+				info.add("Puzzles solved")
+				info.result("win")
+			if not helped and info.low("Fewest moves (%s)" % LEVELS[level], engine.moves):
 				msg += "\n" + tr("New best!")
 	else:
 		msg = tr("Out of moves!")
-		if info:
+		if info and not helped:
 			info.result("loss")
-	if info:
+	if helped:
+		msg += "\n" + tr("With extra moves: no records.")
+	elif info:
 		msg += "\n" + info.summary(["Wins", "Losses", "Best streak"])
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
@@ -289,6 +321,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -344,7 +377,7 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or finished:
 		return
-	SaveUtil.write(SAVE_PATH, {"level": level, "grid": engine.grid, "moves": engine.moves, "limit": engine.limit})
+	SaveUtil.write(SAVE_PATH, {"level": level, "grid": engine.grid, "moves": engine.moves, "limit": engine.limit, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -364,6 +397,7 @@ func _load_saved_game() -> void:
 		engine.grid.append(int(v))
 	engine.moves = int(d.get("moves", 0))
 	engine.limit = int(d.get("limit", engine.limit))
+	helped = bool(d.get("helped", false))
 	_render()
 
 func _sfx(sound: String) -> void:
@@ -380,7 +414,40 @@ func _sfx(sound: String) -> void:
 func _help_moves() -> bool:
 	if not started or finished:
 		return false
+	helped = true
 	engine.limit += 3
 	_sfx("powerup")
 	_render()
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	if not engine.grid.is_empty():
+		_make_color_buttons()
+	color_box.add_theme_constant_override("margin_bottom", 10 if low else 34)
+	board.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(2))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.grid.fill(0)
+	engine.grid[-1] = 1
+	engine.moves = 0
+	_pick(1)

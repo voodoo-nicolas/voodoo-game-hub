@@ -15,6 +15,7 @@ const SoundLib = preload("res://scripts/games/five_in_row/sound_lib.gd")
 const LIB_SOUNDS := {"place": "casino/chip_lay"}
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/five_in_row/home_kit.gd")
+const Extras = preload("res://scripts/games/five_in_row/game_extras.gd")
 ## Not preloaded: apps before v0.20 / v0.14 don't have these.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const ONLINE_MATCH_PATH := "res://scripts/common/online_match.gd"
@@ -29,7 +30,10 @@ const RIM := [Color.WHITE, Color("ff2bd6"), Color("29e6ff")]   # index = player
 const FILL := [Color.WHITE, Color(0.08, 0.03, 0.12), Color(0.9, 0.97, 1.0)]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var rng := RandomNumberGenerator.new()
 ## -1 = two players on one phone; 0..2 = vs the computer (you are Black).
@@ -62,6 +66,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -80,6 +86,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("Five in a Row")
@@ -90,10 +97,18 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_move))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -151,6 +166,11 @@ func _build_ui() -> void:
 		"title_colors": [Color("ff3b3b"), Color("f5f5f5"), Color("3cb4ff")],
 		"landing_colors": [Color("0a0406"), Color("2a0c14")],
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.MAGENTA,
 		"solo_heading": "vs Computer",
@@ -161,12 +181,17 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you. That game then counts for no records.", "action": _help_move}],
 		"board": "Wins",
-		"board_note": "Games won against the computer, at any level.",
+		"board_note": "Games won against the computer without a hint, at any level.",
 		"online": online,
 	})
 	add_child(home)
+	extras.split(board.get_parent(), [status_label], 0.5)
+	extras.setup(self, home, {"id": "five_in_row", "in_run": func(): return started and engine.winner == 0 and not _is_online(), "hide": [board]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -186,6 +211,7 @@ func _start_new_game() -> void:
 	_reset_board()
 
 func _reset_board() -> void:
+	helped = false
 	engine.reset()
 	cpu_timer.stop()
 	started = true
@@ -251,6 +277,8 @@ func _show_result() -> void:
 		if _is_online():
 			info.result("draw" if w == 3 else ("win" if w == my_player else "loss"), true)
 			msg += "\n" + info.summary(["Online wins", "Online losses"])
+		elif _vs_cpu() and helped:   # one rule for everybody: a game with a hint sets no records
+			msg += "\n" + tr("Played with a hint: no records.")
 		elif _vs_cpu():
 			info.result("draw" if w == 3 else ("win" if w == 1 else "loss"))
 			if w == 1:
@@ -266,6 +294,8 @@ func _show_result() -> void:
 	t.tween_callback(func(): end_dialog.visible = engine.winner != 0)
 
 func _render() -> void:
+	if help_btn:
+		help_btn.visible = not _is_online()
 	var t: int = engine.turn
 	var color_name := tr("Black") if t == 1 else tr("White")
 	if engine.winner != 0:
@@ -294,6 +324,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -410,9 +441,10 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or engine.winner != 0 or _is_online():
 		return
-	if _vs_cpu() and engine.turn == 2:
-		return  # the computer's move is a moment away; save after it
-	SaveUtil.write(SAVE_PATH, {"board": engine.board, "turn": engine.turn, "last": engine.last, "cpu": cpu_level})
+	# if _vs_cpu() and engine.turn == 2:
+	#	return  # the computer's move is a moment away; save after it
+	# (2026-12-25: that lost your last move when you left; Resume lets the computer move)
+	SaveUtil.write(SAVE_PATH, {"board": engine.board, "turn": engine.turn, "last": engine.last, "cpu": cpu_level, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -432,6 +464,7 @@ func _load_saved_game() -> void:
 		engine.board[i] = int(d.board[i])
 	engine.turn = int(d.get("turn", 1))
 	engine.last = int(d.get("last", -1))
+	helped = bool(d.get("helped", false))
 	_render()
 	if _vs_cpu() and engine.turn == 2:
 		cpu_timer.start(CPU_DELAY)
@@ -452,4 +485,36 @@ func _help_move() -> bool:
 		return false
 	if _vs_cpu() and engine.turn != 1:
 		return false
+	helped = true
 	return _play(engine.cpu_move(2, rng))
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	board.get_parent().add_theme_constant_override("margin_bottom", 8 if low else 40)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(2))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	cpu_timer.stop()
+	engine.board.fill(0)
+	for i in 4:
+		engine.board[i] = 1
+	engine.turn = 1
+	_play(4)

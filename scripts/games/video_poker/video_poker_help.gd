@@ -14,13 +14,13 @@ const HOW := [
 	"On your turn: Fold, Check or Call, or Bet / Raise. In No limit and Pot limit, size your raise with Min, ½ Pot, Pot, All in, − and +.",
 	"Cash game: buy in from your chips at low, mid or high stakes, play as long as you like and Leave table to take your chips home. Busted computer players are replaced.",
 	"Tournaments: free to enter. Pick Tournament (1 to 5 opponents), Sit & Go (a full table, fast blinds) or Heads-up. Choose the starting chips and how fast the blinds go up; the last player with chips wins. A bigger field gives more XP.",
-	"🎯 Career: eight tables, each with a boss and other characters. Win a stage to open the next. Stars: ★ for winning, ★★ if you did not use the coach or win chance, ★★★ if you won fast. Every computer player has its own style: the 🎓 coach shows it, and the character screen on each Career card tells you how to beat the boss.",
+	"🎯 Career: a boss and other characters at every table. Win a stage to open the next. Stars: ★ for winning, ★★ if you did not use the coach or win chance, ★★★ if you won fast. Every computer player has its own style: the 🎓 coach shows it, and the character screen on each Career card tells you how to beat the boss.",
 	"Video Poker (Jacks or Better): bet 1-5 coins of 10, 50 or 250 chips, tap cards to hold, then draw. 💡 shows the textbook hold.",
 	"Pass and play: 2 to 6 people on one phone. The screen hides the cards whenever the phone changes hands. Online: heads-up against a friend; the first to take all the chips wins.",
 	"🃏 Friends table: 2 to 6 friends, each on their own phone. The host picks the game, Tournament or Cash, the seats (computer players can fill the rest) and a turn timer, then shares the 5-letter code or invites friends. Out of time, or dropped out? You check if you can, or else fold; come back with the same code. 💬 sends a preset emote.",
 	"🎓 Training: the coach table, hand rankings and five drills. At any table the 🎓 button turns the coach on: your win chance, the pot odds and what it would do.",
 	"📈 My stats (under More on Home) keeps your level and XP, your numbers (VPIP, PFR, bb/100, results by game, stakes and seat), a graph of your chips and every hand you played: tap one to replay it, ⭐ to keep it.",
-	"Out of chips with nothing at a table? The house spots you 1,000. ⏸ pauses; tables and the machine are saved, and Resume on Home carries on.",
+	"Every day your chips are filled back up to 1,000 if you have less (3,000 for subscribers). Lose them all and new ones come at midnight; tournaments, Career and Training are always open. ⏸ pauses; tables and the machine are saved, and Resume on Home carries on.",
 ]
 const TIPS := [
 	"Call when your chance of winning is bigger than the price: calling 25 into a pot of 75 needs a 25% chance.",

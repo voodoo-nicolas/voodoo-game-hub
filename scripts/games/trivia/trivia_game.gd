@@ -36,6 +36,8 @@ var time_bar: ProgressBar
 var question_label: Label
 var feedback_label: Label
 var answer_buttons: Array = []
+var topic_grid: GridContainer
+var answer_grid: GridContainer
 var end_label: Label
 
 func _ready() -> void:
@@ -52,6 +54,15 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	var bg := HomeKit.backdrop()
 	add_child(bg)
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		back_look = clampi(int(look.get("back", 0)), 0, BACKS.size() - 1)
+	look_bg = Control.new()
+	look_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	look_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	look_bg.draw.connect(_draw_look)
+	look_bg.resized.connect(look_bg.queue_redraw)
+	add_child(look_bg)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -72,6 +83,7 @@ func _build_ui() -> void:
 	hub_btn.text = "⏸"
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
+	_bare(hub_btn, Color.WHITE)   # §19f: no box
 	hub_btn.pressed.connect(_on_pause_home)
 	top_bar.add_child(hub_btn)
 
@@ -82,9 +94,13 @@ func _build_ui() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top_bar.add_child(title)
 
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(60, 0)
-	top_bar.add_child(spacer)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()
+	help_btn.custom_minimum_size = Vector2(76, 64)
+	help_btn.add_theme_font_size_override("font_size", 22)
+	_bare(help_btn, HomeKit.GOLD)
+	help_btn.pressed.connect(func(): home.try_help(_help_fifty))
+	top_bar.add_child(help_btn)
 
 	_build_topics(root)
 	_build_play(root)
@@ -112,6 +128,7 @@ func _build_topics(root: VBoxContainer) -> void:
 	center.add_child(box)
 	box.add_child(_label(tr("Choose a topic"), 36, Color(1, 1, 1)))
 	var grid := GridContainer.new()
+	topic_grid = grid
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
@@ -121,7 +138,7 @@ func _build_topics(root: VBoxContainer) -> void:
 		b.text = t.icon + "\n" + tr(t.name)
 		b.custom_minimum_size = Vector2(300, 120)
 		b.add_theme_font_size_override("font_size", 28)
-		_paint(b, COLOR_BUTTON)
+		_bare(b, Color.WHITE)   # §19f: a picture and its name
 		b.pressed.connect(_start_game.bind(t.id))
 		grid.add_child(b)
 
@@ -165,8 +182,10 @@ func _build_play(root: VBoxContainer) -> void:
 	feedback_label = _label(" ", 26, Color(1, 1, 1), 640)
 	q_box.add_child(feedback_label)
 
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 10)
+	answer_grid = GridContainer.new()
+	answer_grid.add_theme_constant_override("h_separation", 20)
+	answer_grid.add_theme_constant_override("v_separation", 10)
+	var list := answer_grid
 	box.add_child(list)
 	for i in 4:
 		var b := Button.new()
@@ -193,17 +212,19 @@ func _build_end(root: VBoxContainer) -> void:
 	again.text = tr("Play Again")
 	again.custom_minimum_size = Vector2(300, 72)
 	again.add_theme_font_size_override("font_size", 30)
-	again.pressed.connect(_start_game.bind(topic))
+	again.pressed.connect(func(): _start_game(topic))   # bound at build time it was always no topic: back to the list
 	box.add_child(again)
 	var other := Button.new()
 	other.text = tr("Change topic")
 	other.custom_minimum_size = Vector2(300, 64)
 	other.add_theme_font_size_override("font_size", 26)
+	_bare(other, Color.WHITE)
 	other.pressed.connect(_show_topics)
 	box.add_child(other)
 	var hub := Button.new()
 	hub.text = tr("🏠 %s Home") % tr(TITLE_FOR_HOME)
 	hub.custom_minimum_size = Vector2(320, 64)
+	_bare(hub, Color.WHITE)
 	hub.pressed.connect(_go_home)
 	box.add_child(hub)
 
@@ -236,6 +257,7 @@ func _start_game(topic_id: String) -> void:
 	topic = topic_id
 	var spanish := TranslationServer.get_locale().begins_with("es")
 	engine.start(topic, spanish)
+	_fresh_run()
 	topic_box.visible = false
 	end_box.visible = false
 	if engine.total() == 0:
@@ -249,7 +271,7 @@ func _show_question() -> void:
 	question_label.text = q.text
 	for i in 4:
 		answer_buttons[i].text = q.choices[i]
-		_paint(answer_buttons[i], COLOR_BUTTON)
+		_bare(answer_buttons[i], Color.WHITE, true)   # §19f: words on a line, no boxes
 		answer_buttons[i].disabled = false
 		answer_buttons[i].modulate.a = 1.0
 	count_label.text = tr("Question %d of %d") % [engine.index + 1, engine.total()]
@@ -291,7 +313,7 @@ func _resolve(choice: int) -> void:
 	score_label.text = tr("Score: %d") % engine.score
 	var tw := create_tween()
 	tw.tween_interval(1.3 if ok else 2.0)
-	tw.tween_callback(_next)
+	tw.tween_callback(_next_of.bind(run_id))
 
 func _next() -> void:
 	engine.advance()
@@ -303,17 +325,20 @@ func _next() -> void:
 func _finish() -> void:
 	play_box.visible = false
 	end_box.visible = true
+	SaveUtil.delete(SAVE_PATH)
 	var text := tr("Score: %d") % engine.score + "\n" + tr("Correct: %d of %d") % [engine.correct_count, engine.total()]
 	if info:
 		info.add("Games played")
 		info.add("Correct answers", engine.correct_count)
-		info.high("Best streak", engine.best_streak)
-		var record: bool = info.high("Best score", engine.score) and engine.score > 0
+		info.high("Best streak", int(clean.get("streak", engine.best_streak)))
+		var record: bool = info.high("Best score", int(clean.get("score", engine.score))) and engine.score > 0
 		if record:
 			text += "\n" + tr("New best!")
 			info.celebrate("New best!")
 		else:
 			text += "\n" + tr("Best: %d") % int(info.get_stat("Best score", 0))
+	if helped:
+		text += "\n" + tr("Records count from before the help.")
 	end_label.text = text
 
 func _sfx(sound: String) -> void:
@@ -338,17 +363,32 @@ func _build_home() -> void:
 		"landing_colors": [Color("1a0636"), Color("3b0f6e")],
 		"menu_font": true,
 		"retro": true,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _look_options,
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
+		"daily_helps": true,   # one help (money model, owner 2026-12-23)
 		"help": preload("res://scripts/games/trivia/trivia_help.gd"),
 		"info": info,
 		"accent": HomeKit.PURPLE,
 		"subtitle": "Ten questions. Answer fast for more points.",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "🧠  Play", "sub": "Pick a topic", "action": _show_topics}],
-		"restart": _show_topics,
+		"restart": _restart,
 		"helps": [{"text": "✂ 50:50", "how": "Takes away two wrong answers.", "action": _help_fifty}],
 		"board_note": "Your best score in one game.",
 	})
 	add_child(home)
+	home.track_help_button(help_btn, "✂ 50:50")
+	resized.connect(_fit)
+	_fit.call_deferred()
+
+func _restart() -> void:
+	_fresh_run()
+	_show_topics()
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -378,4 +418,190 @@ func _help_fifty() -> bool:
 	for i in wrong.slice(0, 2):
 		answer_buttons[i].disabled = true
 		answer_buttons[i].modulate.a = 0.25
+	_mark_help()
 	return true
+
+# ---------- save, help, look and layout (2026-12-25) ----------
+
+const SaveUtil = preload("res://scripts/common/save_util.gd")
+const VOODOO_PATH := "res://scripts/common/voodoo.gd"   # loaded, never preloaded (apps before v0.21)
+const SAVE_PATH := "user://trivia_save.json"
+const LOOK_PATH := "user://trivia_look.json"
+## Backgrounds a subscriber can pick (looks only). The first one is everybody's.
+const BACKS := ["Night", "Sunset", "Sea"]
+const BACK_COLORS := [[], [Color("2a0f3a"), Color("8a3a32")], [Color("04203a"), Color("0f6a70")]]
+
+var back_look := 0
+var voodoo_on := false
+var Voodoo = load(VOODOO_PATH) if ResourceLoader.exists(VOODOO_PATH) else null
+var look_bg: Control
+var help_btn: Button
+var helped := false          # a help was used in this game: records stay as they were before it
+var clean := {}              # the score (and streak) at that moment
+var run_id := 0              # a timer from an abandoned game must not touch the new one
+
+func _fresh_run() -> void:
+	run_id += 1
+	helped = false
+	clean = {}
+	SaveUtil.delete(SAVE_PATH)
+
+func _mark_help() -> void:
+	if not helped:
+		helped = true
+		clean = {"score": engine.score, "streak": engine.best_streak}
+
+func _in_run() -> bool:
+	return play_box != null and play_box.visible
+
+## The engine's own numbers, whatever they are (its random source and question bank aside).
+func _engine_state() -> Dictionary:
+	var d := {}
+	for p in engine.get_property_list():
+		if int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE and not str(p.name) in ["rng", "bank"]:
+			d[str(p.name)] = engine.get(p.name)
+	return d
+
+## The kit calls this on pausing and leaving.
+func _save_game() -> void:
+	if _in_run():
+		SaveUtil.write(SAVE_PATH, {"e": var_to_str(_engine_state()), "helped": helped, "clean": var_to_str(clean), "x": _extra()})
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	var e = str_to_var(str(d.get("e", ""))) if d is Dictionary else null
+	if not e is Dictionary:
+		_start_game("mixed")
+		return
+	run_id += 1
+	for k in e:
+		engine.set(k, e[k])
+	helped = bool(d.get("helped", false))
+	var c = str_to_var(str(d.get("clean", "{}")))
+	clean = c if c is Dictionary else {}
+	topic_box.visible = false
+	end_box.visible = false
+	play_box.visible = true
+	_resume_run(d.get("x", {}))
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	var e = str_to_var(str(d.get("e", ""))) if d is Dictionary else null
+	return tr("Question %d of %d") % [int(e.index) + 1, (e.questions as Array).size()] if e is Dictionary else ""
+
+func _extra() -> Dictionary:
+	var off: Array = []
+	for i in 4:
+		if answer_buttons[i].disabled:
+			off.append(i)
+	return {"el": elapsed, "next": not answering, "off": off, "topic": topic}
+
+func _resume_run(x: Dictionary) -> void:
+	topic = str(x.get("topic", "mixed"))
+	if bool(x.get("next", false)):   # left just after an answer: that one is done
+		_next()
+		return
+	_show_question()
+	elapsed = float(x.get("el", 0.0))
+	for i in x.get("off", []):
+		answer_buttons[int(i)].disabled = true
+		answer_buttons[int(i)].modulate.a = 0.25
+
+func _next_of(id: int) -> void:
+	if id == run_id and play_box.visible:
+		_next()
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_PAUSED:
+			if play_box:
+				play_box.modulate.a = 0.0   # no reading or memorizing while the clock stands still
+		NOTIFICATION_UNPAUSED:
+			if play_box:
+				play_box.modulate.a = 1.0
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			_save_game()
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
+			if is_node_ready() and home and _in_run() and not get_tree().paused:
+				home.pause()
+
+func _bare(b: Button, color: Color, line: bool = false) -> void:
+	HomeKit.bare_button(b, color, line)
+	for st in ["font_color", "font_focus_color", "font_disabled_color"]:
+		b.add_theme_color_override(st, color)
+
+func _draw_look() -> void:
+	var s := look_bg.size
+	var k: int = back_look if HomeKit.full_access() else 0
+	var cols: Array = [Color("0a0212"), Color("2a0a3a")] if voodoo_on else BACK_COLORS[k]
+	if not cols.is_empty():
+		look_bg.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]),
+			PackedColorArray([cols[0], cols[0], cols[1], cols[1]]))
+	if voodoo_on and Voodoo:
+		Voodoo.draw_skull(look_bg, Vector2(s.x / 2.0, s.y * 0.4), minf(s.x, s.y) * 0.55, Color(Voodoo.BONE, 0.10), Color(0, 0, 0, 0.35), Color(0, 0, 0, 0.15))
+
+func _set_skin(name_: String) -> void:
+	voodoo_on = name_ == "voodoo"
+	if home:
+		home._set_retro(false)   # the retro filter made small text and colours hard to read
+	look_bg.queue_redraw()
+
+func _look_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Background"))
+	var names: Array = []
+	for i in BACKS.size():
+		names.append(tr(BACKS[i]) if sub or i == 0 else "★ " + tr(BACKS[i]))
+	body.add_child(home.choice_row(names, back_look if sub else 0, _on_back))
+
+func _on_back(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_back.bind(i))
+		return
+	back_look = i
+	SaveUtil.write(LOOK_PATH, {"back": i})
+	look_bg.queue_redraw()
+
+## A wide window plays in a centred column; a low one (large text) gets smaller rows.
+func _fit() -> void:
+	var s := size
+	var low := s.y < 620.0
+	var is_wide := s.x > s.y * 1.15
+	var side := int(maxf(16.0, (s.x - 980.0) / 2.0)) if is_wide else 16
+	var room := minf(s.x - side * 2.0 - 8.0, 940.0)
+	play_box.add_theme_constant_override("margin_left", side)
+	play_box.add_theme_constant_override("margin_right", side)
+	play_box.add_theme_constant_override("margin_bottom", 8 if low else 24)
+	var card: Node = end_box.get_child(0)
+	card.add_theme_constant_override("separation", 6 if low else 20)
+	for c in card.get_children():   # the result, whole on a low window too
+		if c is Button:
+			c.custom_minimum_size.y = 50 if low else 72
+		elif c == end_label:
+			c.custom_minimum_size.x = minf(room, 760.0) if low else 440.0
+			c.add_theme_font_size_override("font_size", 22 if low else 30)
+		else:
+			c.add_theme_font_size_override("font_size", 30 if low else 44)
+	question_label.custom_minimum_size.x = room
+	feedback_label.custom_minimum_size.x = room
+	question_label.add_theme_font_size_override("font_size", 28 if low else 38)
+	answer_grid.columns = 2 if is_wide else 1
+	for b in answer_buttons:
+		b.custom_minimum_size.y = 72 if low else 92
+		b.add_theme_font_size_override("font_size", 24 if low else 28)
+	topic_grid.columns = 4 if is_wide else 2
+	for b in topic_grid.get_children():
+		b.custom_minimum_size = Vector2(minf(300.0, (s.x - 60.0) / topic_grid.columns), 100 if low else 120)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	home.play_now(_start_game.bind("mixed"))
+
+func review_topics() -> void:
+	home.play_now(_show_topics)
+
+func review_over() -> void:
+	_finish()

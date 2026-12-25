@@ -5,6 +5,7 @@ extends RefCounted
 ## rank = card % 13 + 1 (1 = Ace ... 13 = King), suit = card / 13
 ## (0 ♠, 1 ♥, 2 ♦, 3 ♣).
 
+const CardBacks = preload("res://scripts/games/freecell/card_backs.gd")  # subscriber looks (2026-12-24)
 const SUITS := ["♠", "♥", "♦", "♣"]
 ## Neon cards (reference/art/ART_STYLE.md): a dark face with a glowing rim,
 ## hearts and diamonds in pink, spades and clubs in cyan.
@@ -107,7 +108,7 @@ static func _draw_classic(canvas: CanvasItem, rect: Rect2, card: int, face_up: b
 		sb.border_color = COLOR_HILITE if hilite else Color(1, 1, 1, 0.35)
 		canvas.draw_style_box(sb, rect)
 		return
-	sb.bg_color = CLASSIC_FACE if face_up else CLASSIC_BACK
+	sb.bg_color = CLASSIC_FACE if face_up else CardBacks.face()
 	sb.set_border_width_all(4 if hilite else 2)
 	sb.border_color = COLOR_HILITE if hilite else (Color(0.45, 0.45, 0.5) if face_up else Color.WHITE)
 	sb.shadow_color = Color(0, 0, 0, 0.3)
@@ -119,7 +120,7 @@ static func _draw_classic(canvas: CanvasItem, rect: Rect2, card: int, face_up: b
 		var sb2 := StyleBoxFlat.new()
 		sb2.bg_color = Color(0, 0, 0, 0)
 		sb2.set_border_width_all(2)
-		sb2.border_color = Color(0.55, 0.7, 1.0, 0.6)
+		sb2.border_color = CardBacks.line()
 		sb2.set_corner_radius_all(max(2, radius - 2))
 		canvas.draw_style_box(sb2, inner)
 		return

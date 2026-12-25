@@ -8,6 +8,7 @@ extends Control
 ## Landing menu style: S3 Rail List (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/gin_rummy/menu_styles.gd")
 const GinEngine = preload("res://scripts/games/gin_rummy/gin_rummy_engine.gd")
+const CardBacks = preload("res://scripts/games/gin_rummy/card_backs.gd")
 const HomeKit = preload("res://scripts/games/gin_rummy/home_kit.gd")
 const SoundLib = preload("res://scripts/games/gin_rummy/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -24,6 +25,8 @@ const COLOR_FELT := Color(0.03, 0.04, 0.1)
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SAVE_PATH := "user://gin_rummy_save.json"
 
+## A help was used in this game: its win is not counted on the board or in the records (§17.2c).
+var helped := false
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
@@ -106,7 +109,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
-	hub_btn.custom_minimum_size = Vector2(76, 64)
+	hub_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(hub_btn, HomeKit.CYAN)  # §19f: a bare icon
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
@@ -118,6 +122,8 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
+	new_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(new_btn, HomeKit.CYAN)  # §19f: a bare word
 	new_btn.add_theme_font_size_override("font_size", 26)
 	new_btn.pressed.connect(_new_match)
 	bar.add_child(new_btn)
@@ -134,6 +140,8 @@ func _build_ui() -> void:
 	root.add_child(status_label)
 
 	board = Control.new()
+	board.custom_minimum_size.y = 700  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
@@ -165,6 +173,8 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _new_match},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	_bare_dialog(end_dialog)
+	end_dialog.visibility_changed.connect(func(): controls.modulate.a = 0.0 if end_dialog.visible else 1.0)  # §19f: not behind the result card
 	add_child(end_dialog)
 	_build_cover()
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -232,6 +242,7 @@ func _on_cover_ready() -> void:
 	_refresh()
 
 func _new_match() -> void:
+	helped = false
 	started = true
 	result_recorded = false
 	cpu_timer.stop()
@@ -435,8 +446,8 @@ func _draw_board() -> void:
 		Cards.draw_card(board, piles[0], -1)
 	else:
 		Cards.draw_card(board, piles[0], 0, false, can_draw)
-	board.draw_string(font, piles[0].position + Vector2(0, piles[0].size.y + 26), tr("Stock: %d") % engine.stock.size(),
-		HORIZONTAL_ALIGNMENT_CENTER, piles[0].size.x, 20, Color(0.85, 0.9, 0.85))
+	board.draw_string(font, piles[0].position + Vector2(-40, piles[0].size.y + 26), tr("Stock: %d") % engine.stock.size(),
+		HORIZONTAL_ALIGNMENT_CENTER, piles[0].size.x + 80, 20, Color(0.85, 0.9, 0.85))
 	if engine.discard.is_empty():
 		Cards.draw_card(board, piles[1], -1)
 	else:
@@ -480,6 +491,9 @@ func _record_result(outcome: String) -> String:
 	SaveUtil.delete(SAVE_PATH)
 	if not info:
 		return ""
+	if helped and outcome == "win":
+		result_recorded = true
+		return "\n" + tr("Won with a hint: not counted in the records.")
 	if not result_recorded:
 		result_recorded = true
 		info.result(outcome)
@@ -511,11 +525,15 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"restart": _new_match,
-		"helps": [{"text": "💡 Hint", "how": "Draws from the better pile for you, or picks the card to throw away.", "action": _help_move}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
+		"helps": [{"text": "💡 Hint", "how": "Draws from the better pile for you, or picks the card to throw away. A match won with a hint is not counted in Wins.", "action": _help_move}],
 		"board": "Wins",
 		"board_note": "Matches won against the computer.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -552,11 +570,11 @@ func _save_game() -> void:
 	if not started or engine.match_over():
 		return
 	if engine.phase == "over":
-		SaveUtil.write(SAVE_PATH, {"scores": engine.scores, "starter": engine.starter, "between": true, "two": hotseat})
+		SaveUtil.write(SAVE_PATH, {"scores": engine.scores, "starter": engine.starter, "between": true, "two": hotseat, "helped": helped})
 		return
 	SaveUtil.write(SAVE_PATH, {"hands": engine.hands, "stock": engine.stock, "discard": engine.discard,
 		"turn": engine.turn, "phase": engine.phase, "taken": engine.taken_discard, "scores": engine.scores,
-		"starter": engine.starter, "two": hotseat})
+		"starter": engine.starter, "two": hotseat, "helped": helped})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -571,6 +589,7 @@ func _load_saved_game() -> void:
 		return
 	hotseat = bool(d.get("two", false))
 	_new_match()
+	helped = bool(d.get("helped", false))
 	engine.scores = _ints(d.scores)
 	engine.starter = int(d.get("starter", 0))
 	if bool(d.get("between", false)):
@@ -599,8 +618,8 @@ func _sfx(sound: String) -> void:
 ## 💡 help: draws from the better pile, or selects the best card to discard
 ## (then tap Discard or Knock).
 func _help_move() -> bool:
-	if not started or not _my_turn():
-		return false
+	if hotseat or not started or not _my_turn():
+		return false   # (people against people: no helps)
 	var hand: Array = engine.hands[engine.turn]
 	if engine.phase == "draw":
 		var take := false
@@ -611,6 +630,7 @@ func _help_move() -> bool:
 				var rest: Array = with_top.duplicate()
 				rest.erase(c)
 				take = take or GinEngine.deadwood(rest) < now - 1
+		helped = true
 		if take:
 			engine.draw_discard()
 		else:
@@ -631,6 +651,29 @@ func _help_move() -> bool:
 			best = c
 	if best < 0:
 		return false
+	helped = true
 	selected = best
 	_refresh()
 	return true
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _redraw_cards)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_play() -> void:
+	cpu_timer.stop()
+	engine.turn = 0
+	engine.phase = "draw"
+	_refresh()
+
+func review_win() -> void:
+	engine.scores = [104, 60]
+	engine.phase = "over"
+	engine.result = {"winner": 0, "kind": "gin", "points": 30}
+	_after_action()
