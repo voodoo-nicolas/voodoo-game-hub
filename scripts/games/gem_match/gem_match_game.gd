@@ -23,6 +23,8 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 ## v0.21, which keep the gems.
 const VOODOO_PATH := "res://scripts/common/voodoo.gd"
 
+const SAVE_PATH := "user://gem_match_save.json"   # a round in play (Resume)
+const LOOK_PATH := "user://gem_match_look.json"
 const BEST_PATH := "user://gem_match_best.json"
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 var cloud: Node = null  # CloudSave: the best score follows the account
@@ -63,7 +65,8 @@ var fall_speed: Array = []
 var effects: Array = []       # {kind, pos (cell centre, in cells), t, life, ...}
 var popups: Array = []        # {text, pos, t, color}
 
-var hint_btn: Button  # 💡 Hint (the kit keeps its count)
+var hold := 0.0   # seconds the clock waits after Resume or Continue
+var gem_set: int = 0   # ⚙ Options: gem colours (subscribers)
 
 func _ready() -> void:
 	preload("res://scripts/games/gem_match/gem_match_i18n.gd").install(self)
@@ -77,9 +80,15 @@ func _ready() -> void:
 		cloud.setup("gem_match", BEST_PATH, _cloud_score, _on_cloud_best)
 		add_child(cloud)
 	voodoo_on = Voodoo != null and Voodoo.is_on()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		gem_set = clampi(int(look.get("gems", 0)), 0, GEM_SETS.size() - 1)
 	_build_ui()
 	engine.reset()
 	_reset_anim()
+	var m = get_node_or_null("/root/Music")   # apps before v0.33 play none
+	if m:
+		m.play("lively", self, 1, 1.5)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -114,6 +123,7 @@ func _build_ui() -> void:
 	hub_btn.text = "⏸"
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
+	HomeKit.bare_button(hub_btn, Color.WHITE)   # §19f: no box
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
 	var title := Label.new()
@@ -127,6 +137,7 @@ func _build_ui() -> void:
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 24)
+	HomeKit.bare_button(restart_btn, Color.WHITE)
 	restart_btn.pressed.connect(_start)
 	bar.add_child(restart_btn)
 
@@ -182,18 +193,10 @@ func _build_ui() -> void:
 	board.resized.connect(board.queue_redraw)
 	root.add_child(board)
 
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var rm := MarginContainer.new()
-	rm.add_theme_constant_override("margin_bottom", 30)
-	rm.add_child(row)
-	root.add_child(rm)
-	hint_btn = Button.new()
-	hint_btn.text = tr("💡 Hint")
-	hint_btn.custom_minimum_size = Vector2(220, 70)
-	hint_btn.add_theme_font_size_override("font_size", 26)
-	hint_btn.pressed.connect(_on_hint)
-	row.add_child(hint_btn)
+	# (until 2026-12-24 a 💡 Hint button under the board; the one help is now a Continue on the result card)
+	var foot := Control.new()
+	foot.custom_minimum_size = Vector2(0, 24)
+	root.add_child(foot)
 
 	start_dialog = UI.build_dialog(tr("💎 Gem Match"), [
 		{"text": tr("Start"), "action": _start},
@@ -202,10 +205,14 @@ func _build_ui() -> void:
 	start_dialog.get_meta("message_label").text = tr("Beat the clock! Every match adds time. Match fast for a multiplier, 4 in a row for a bomb, 5 to clear a colour.")
 	add_child(start_dialog)
 	over_dialog = UI.build_dialog(tr("Time's up!"), [
-		{"text": tr("Play Again"), "action": _start},
+		# (until 2026-12-24: {"text": tr("Play Again"), "action": _start})
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(over_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 	pause_dialog = UI.build_dialog(tr("Paused"), [
 		{"text": tr("Resume"), "action": _resume},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
@@ -253,6 +260,9 @@ func _reset_anim() -> void:
 	swap_pair = []
 
 func _start() -> void:
+	SaveUtil.delete(SAVE_PATH)
+	helped = false
+	hold = 0.0
 	engine.reset()
 	_reset_anim()
 	selected = -1
@@ -299,7 +309,10 @@ func _process(delta: float) -> void:
 			and not (info and info.overlay and info.overlay.visible)
 	if not active:
 		return
-	engine.tick(delta)
+	if hold > 0.0:
+		hold -= delta
+	else:
+		engine.tick(delta)
 	state_t += delta
 	match state:
 		State.SWAP:
@@ -376,17 +389,179 @@ func _settled() -> void:
 
 func _game_over() -> void:
 	_set_state(State.OVER)
-	if engine.score > best:
-		best = engine.score
-		SaveUtil.write(BEST_PATH, {"best": best})
-		if cloud:
-			cloud.saved()
-	if info:
-		info.add("Games played")
-		info.best("Best score", best)
-		info.high("Longest chain", engine.best_chain)
-	over_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Best: %d") % best
+	SaveUtil.delete(SAVE_PATH)
+	if not helped:   # a round with a Continue never reaches a record: counted when its time first ran out
+		if engine.score > best:
+			best = engine.score
+			SaveUtil.write(BEST_PATH, {"best": best})
+			if cloud:
+				cloud.saved()
+		if info:
+			info.add("Games played")
+			info.best("Best score", best)
+			info.high("Longest chain", engine.best_chain)
+	over_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Best: %d") % best + _helped_note()
+	_set_over_buttons()
 	over_dialog.visible = true
+
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this round used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _over_box() -> Node:
+	return over_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("gm_bare"):
+				c.set_meta("gm_bare", true)
+				HomeKit.bare_button(c, Color.WHITE)
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 24, Color(0.85, 0.9, 1.0), true)
+	help_out.custom_minimum_size = Vector2(320, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+func _may_continue() -> bool:
+	return not helped and state == State.OVER
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_start()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_start()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+	over_second.visible = false
+	over_dialog.visible = true
+
+## Twenty seconds more on the same board, once a round.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	engine.more_time()
+	helped = true
+	hold = 1.0
+	over_dialog.visible = false
+	_set_state(State.IDLE)
+	_sfx("powerup")
+	_update_info()
+	_save_game()
+	return true
+
+# ---------- save / resume (§6) ----------
+
+## The kit calls this when a round is left (Home, the app put away).
+func _save_game() -> void:
+	if state == State.READY or state == State.OVER:
+		return
+	var d := engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	return tr("Score: %d") % int(d.get("score", 0)) if d is Dictionary else ""
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not d is Dictionary or not engine.from_dict(d):
+		_start()
+		return
+	helped = bool(d.get("helped", false))
+	_reset_anim()
+	selected = -1
+	hint_pair = []
+	over_dialog.visible = false
+	start_dialog.visible = false
+	hold = 1.0
+	_set_state(State.FALL)   # finishes a match that was under way, then waits for a swap
+	_update_info()
+
+# ---------- gem colours (subscribers) ----------
+
+func _gems() -> Array:
+	return GEM_SETS[gem_set][1] if gem_set > 0 and HomeKit.full_access() else JEWELS
+
+func _add_gem_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Gem colours"))
+	var names: Array = []
+	for i in GEM_SETS.size():
+		names.append(GEM_SETS[i][0] if sub or i == 0 else "★ " + tr(GEM_SETS[i][0]))
+	body.add_child(home.choice_row(names, gem_set if sub else 0, _on_gem_set))
+
+func _on_gem_set(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_gem_set.bind(i))
+		return
+	gem_set = i
+	SaveUtil.write(LOOK_PATH, {"gems": i})
+	board.queue_redraw()
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(4)
+	home.play_now(_start)
+	hold = 999.0
+
+func review_over() -> void:
+	engine.score = 1240
+	engine.time_left = 0.0
+	_game_over()
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
 
 func _step_effects(delta: float) -> void:
 	for list in [effects, popups]:
@@ -406,10 +581,7 @@ func _attempt(a: int, b: int) -> void:
 		_sfx("invalid")
 		_set_state(State.SWAP_BACK)
 
-func _on_hint() -> void:
-	home.try_help(_hint_now)
-
-## 💡 help (STANDARDS §17): shows a swap that makes a match.
+## Shows a swap that makes a match. The 💡 help until 2026-12-24; still used by the test.
 func _hint_now() -> bool:
 	if state != State.IDLE:
 		return false
@@ -512,6 +684,12 @@ func _draw_piece(c: Vector2, r: float, kind: int, flash: bool, t: float) -> void
 ## Classic gems: six cut stones, each its own colour and shape, shaded facet by facet
 ## with the light from the top left (ruby, sapphire, emerald, topaz, amethyst, amber).
 const JEWELS := [Color("e0143c"), Color("2563eb"), Color("10b055"), Color("f5c518"), Color("9a46e0"), Color("ff7a1a")]
+## Gem colours a subscriber can pick (looks only; every kind keeps its own shape). The first one is everybody's.
+const GEM_SETS := [
+	["Classic", JEWELS],
+	["Pastel", [Color("ff8fa8"), Color("8db8ff"), Color("8fe0b0"), Color("ffe58a"), Color("c9a4f5"), Color("ffb98a")]],
+	["Neon", [Color("ff1f6b"), Color("00d5ff"), Color("5dff2e"), Color("f7ff1f"), Color("b03bff"), Color("ff6a00")]],
+]
 
 ## Outline of each cut around centre c, radius r.
 func _jewel_outline(kind: int, c: Vector2, r: float) -> PackedVector2Array:
@@ -527,7 +705,7 @@ func _jewel_outline(kind: int, c: Vector2, r: float) -> PackedVector2Array:
 	return pts
 
 func _draw_jewel(c: Vector2, r: float, kind: int, flash: bool, t: float) -> void:
-	var base: Color = Color(1, 1, 1) if flash else JEWELS[kind]
+	var base: Color = Color(1, 1, 1) if flash else _gems()[kind]
 	var outer := _jewel_outline(kind, c, r)
 	var n := outer.size()
 	var mid := Vector2.ZERO
@@ -856,11 +1034,20 @@ func _build_home() -> void:
 		"logo": _draw_home_logo,
 		"modes": [{"text": "💎  Play", "sub": "Beat the clock", "action": _start}],
 		"restart": _start,
-		"helps": [{"text": "💡 Hint", "how": "Shows a swap that makes a match.", "action": _hint_now}],
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_gem_options,
+		# (until 2026-12-24: "helps": [{"text": "💡 Hint", "how": "Shows a swap that makes a match.", "action": _hint_now}])
+		# The one help is a Continue on the result card, once a round (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "When time runs out, you get 20 seconds more on the same board. Once a round. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board_note": "Your best score.",
 	})
 	add_child(home)
-	home.track_help_button(hint_btn, "💡 Hint")
 
 func _on_pause_home() -> void:
 	home.pause()

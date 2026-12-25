@@ -12,8 +12,8 @@ const HOW := [
 	"4 in a row leaves a 💣 bomb. A bomb is a wild card: line it up with 2 or more alike gems and it explodes, clearing the 3×3 square around it.",
 	"5 in a row clears every gem of that kind from the board.",
 	"Gems fall into the gaps and new ones drop in; falls that make new matches are chains and score extra.",
-	"💡 Hint shows you a swap that works.",
-	"⏸ pauses the clock. A round is short, so it isn't saved for later.",
+	"❤ Continue gives you 20 seconds more when time runs out, once a round. Your best score stays as it was before.",
+	"⏸ pauses the clock. Leave a round and Resume carries on where you were.",
 ]
 const TIPS := [
 	"Keep moving — a fast ×5 is worth much more than one perfect move.",

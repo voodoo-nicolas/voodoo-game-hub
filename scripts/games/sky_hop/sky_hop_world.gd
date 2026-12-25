@@ -21,6 +21,7 @@ const POWER_COL := {"rocket": Color("ff5a3c"), "shield": Color("4fb4ff"), "feath
 
 var engine
 var voodoo := false
+var scarf = null   # a subscriber's scarf colour (null = the usual one)
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var sun: DirectionalLight3D
@@ -147,6 +148,8 @@ func _make_mats() -> void:
 	mats["hair"] = _mat(Color("5a3220"), 0.8)
 	mats["tunic"] = _mat(Color("c98a4a") if not voodoo else Color("6b2bd6"), 0.8)
 	mats["scarf"] = _mat(Color("2f8fe0") if not voodoo else Color("39ff88"), 0.6, Color.BLACK if not voodoo else Color("39ff88") * 0.8)
+	if scarf != null:
+		mats["scarf"].albedo_color = scarf
 	mats["boot"] = _mat(Color("4a2e1c"), 0.8)
 	mats["eye"] = _mat(Color("1a1a24"), 0.3)
 	# Sky: sunny day (Classic), violet night (Voodoo).
@@ -175,6 +178,11 @@ static func _mat(c: Color, rough: float, glow: Color = Color.BLACK) -> StandardM
 		m.emission_enabled = true
 		m.emission = glow
 	return m
+
+func set_scarf(c: Variant) -> void:
+	scarf = c
+	if mats.has("scarf"):
+		mats["scarf"].albedo_color = c if c != null else (Color("39ff88") if voodoo else Color("2f8fe0"))
 
 func set_voodoo(on: bool) -> void:
 	if voodoo == on and not mats.is_empty():

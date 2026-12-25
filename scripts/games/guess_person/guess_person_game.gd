@@ -54,6 +54,7 @@ var started := false
 var guessing := false
 var picking := false
 var busy := false
+var helped := false   # 💡 used in this game
 var skin := "classic"
 var status := ""
 var badge: Control
@@ -187,6 +188,16 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	end_dialog.visibility_changed.connect(func(): guess_btn.modulate.a = 0.0 if end_dialog.visible else 1.0)   # §19f: not behind the result
+	for b in end_dialog.find_children("*", "Button", true, false):   # §19f: Play again keeps the box (Guess still shows under the card)
+		if str((b as Button).text).begins_with("🏠"):
+			HomeKit.bare_button(b, HomeKit.BUTTON)
+			if get_viewport_rect().size.x < 560.0:   # the largest text on a phone: the long name was cut
+				b.add_theme_font_size_override("font_size", 20)
+			# GameInfo adds "See board" to this card after a game: bare as well.
+			b.get_parent().child_entered_tree.connect(func(n: Node):
+				if n is Button and str((n as Button).text).begins_with("👁"):   # only that one: Play again keeps its box
+					HomeKit.bare_button.call_deferred(n, HomeKit.BUTTON))
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
@@ -222,6 +233,7 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _new_game,
+		"daily_helps": true,   # money model (owner 2026-12-23): 1 free help every 12 h, subscribers 5 a day
 		"helps": [{"text": "💡 Best question", "how": "Asks, for you, the question that splits the faces still standing most evenly.", "action": _help_best}],
 		"board": "Wins",
 	})
@@ -244,7 +256,7 @@ func _build_questions() -> void:
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	question_box.add_child(cc)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(520, 0)
+	panel.custom_minimum_size = Vector2(minf(520.0, get_viewport_rect().size.x - 32.0), 0)   # 520 ran past a phone at the largest text
 	cc.add_child(panel)
 	var m := MarginContainer.new()
 	for k in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
@@ -263,6 +275,7 @@ func _build_questions() -> void:
 	question_box.set_meta("title", title)
 	var x := Button.new()
 	x.text = "✕"
+	HomeKit.bare_button(x, HomeKit.BUTTON)   # §19f
 	x.custom_minimum_size = Vector2(64, 64)
 	x.pressed.connect(_close_questions)
 	head.add_child(x)
@@ -283,6 +296,7 @@ func _close_questions() -> void:
 ## A button with a drawn picture over a short label.
 func _pic_button(label: String, draw: Callable, h: float) -> Button:
 	var b := Button.new()
+	HomeKit.bare_button(b, HomeKit.BUTTON)   # STANDARDS §19f: a picture and its word, no box (2026-12-24)
 	b.custom_minimum_size = Vector2(0, h)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_contents = true
@@ -313,6 +327,7 @@ func _build_cats() -> void:
 	if not cat_grid:
 		return
 	for c in cat_grid.get_children():
+		cat_grid.remove_child(c)
 		c.queue_free()
 	var cats := _cats()
 	if wide:
@@ -322,6 +337,7 @@ func _build_cats() -> void:
 	for ci in cats.size():
 		var cat: Dictionary = cats[ci]
 		var b := _pic_button(tr(str(cat.name)), _draw_option.bind(str(cat.icon[0]), cat.icon[1]), 84)
+		b.name = "Cat%d" % ci   # the picture test presses it by name
 		b.pressed.connect(_open_cat.bind(cat))
 		cat_grid.add_child(b)
 		cat_grid.set_meta("c%d" % ci, b)
@@ -350,10 +366,17 @@ func _open_cat(cat: Dictionary) -> void:
 	var grid: GridContainer = question_box.get_meta("list")
 	for c in grid.get_children():
 		c.queue_free()
+	# As many answers side by side as fit (2 on a phone, 4 on a PC): two columns ran off the bottom of a
+	# PC window and the last answers could not be reached (2026-12-24).
+	var vp := get_viewport_rect().size
+	var cols := clampi(int((vp.x - 90.0) / 214.0), 2, maxi(2, mini(5, cat.q.size())))
+	var rows := ceili(cat.q.size() / float(cols))
+	var bh := clampf((vp.y - 190.0) / rows - 14.0, 84.0, 150.0)
+	grid.columns = cols
 	for q in cat.q:
 		var qq: Array = GpEngine.QUESTIONS[q]
-		var b := _pic_button(tr(OPT_LABELS[q]), _draw_option.bind(str(qq[0]), qq[1]), 150)
-		b.custom_minimum_size.x = 230
+		var b := _pic_button(tr(OPT_LABELS[q]), _draw_option.bind(str(qq[0]), qq[1]), bh)
+		b.custom_minimum_size.x = minf(230.0, (vp.x - 90.0) / cols - 14.0)
 		b.disabled = engine.asked.has(q)
 		b.pressed.connect(_ask.bind(q))
 		grid.add_child(b)
@@ -399,6 +422,7 @@ func _new_game() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	engine.new_game(0, cpu_level)
 	engine.killer = _crook()
+	helped = false
 	_begin()
 	# Owner 2026-12-01: you pick who you are before the duel starts.
 	picking = true
@@ -481,9 +505,11 @@ func _ask(q: int) -> void:
 	t.tween_interval(1.4)
 	t.tween_callback(_cpu_move)
 
-func _help_best() -> void:
+## Returns true when it asked something. Until 2026-12-24 it returned nothing: the kit then said "No help needed"
+## while the question was asked, and never spent the help.
+func _help_best() -> bool:
 	if busy or not started or picking:
-		return
+		return false
 	var cands: Array = []
 	for i in engine.people.size():
 		if engine.my_up[i]:
@@ -503,8 +529,11 @@ func _help_best() -> void:
 		if d < bd:
 			bd = d
 			best = q
-	if best >= 0:
-		_ask(best)
+	if best < 0:
+		return false
+	helped = true
+	_ask(best)
+	return true
 
 func _cpu_move() -> void:
 	if not started:
@@ -550,13 +579,16 @@ func _end(won: bool) -> void:
 	_sfx("win" if won else "lose")  # Dec-2026 audit: the end of a game was silent
 	var msg := (tr("You win!") if won else tr("The CPU wins.")) + "\n" + (tr("The CPU's killer was %s.") if _crook() else tr("The CPU's person was %s.")) % str(engine.people[engine.cpu_secret].name)
 	msg += "\n" + tr("Questions asked: %d") % engine.asked.size()
+	if won and helped:
+		msg += "\n" + tr("You used a help, so this one doesn't count for the leaderboard.")
 	if info:
 		info.result("win" if won else "loss")
 		info.add("Games played")
 		if won:
-			info.add("Wins")
-			info.add("Wins (%s)" % LEVEL_NAMES[cpu_level])
-			info.low("Fewest questions to win", engine.asked.size())
+			if not helped:   # tier perks (2026-12-24): a win with a help stays off the Wins board, for everyone alike
+				info.add("Wins")
+				info.add("Wins (%s)" % LEVEL_NAMES[cpu_level])
+				info.low("Fewest questions to win", engine.asked.size())
 	_update()
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
@@ -1191,7 +1223,9 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or busy:
 		return
-	SaveUtil.write(SAVE_PATH, engine.to_dict())
+	var d: Dictionary = engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -1203,6 +1237,7 @@ func _load_saved_game() -> void:
 		_new_game()
 		return
 	engine.from_dict(d)
+	helped = bool(d.get("helped", false))
 	cpu_level = engine.level
 	_begin()
 	status = tr("Your turn: ask a question.")

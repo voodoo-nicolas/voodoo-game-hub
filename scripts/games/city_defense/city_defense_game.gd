@@ -30,6 +30,12 @@ const CITY := Color("7dff3a")
 const BASE := Color("ffae2b")
 const BREAK_TIME := 2.6
 
+const LOOK_PATH := "user://city_defense_look.json"
+## Burst colours a subscriber can pick (looks only): your interceptors and shells. The first is everybody's.
+const BURSTS := [["Classic", MINE], ["Violet", Color("b98cff")], ["Emerald", Color("4dffa6")]]
+
+var burst_set := 0    # ⚙ Options (subscribers)
+var helped := false   # Classic Mode: this game used its Continue
 var info = null  # GameInfo; null on apps without it, so guard every use
 var cloud: Node = null  # CloudSave: RELOADED missions opened + best coins follow the account
 var home  # HomeKit
@@ -52,6 +58,9 @@ func _ready() -> void:
 	preload("res://scripts/games/city_defense/city_defense_i18n.gd").install(self)
 	Orientation.lock_portrait()
 	engine = CdEngine.new()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		burst_set = clampi(int(look.get("burst", 0)), 0, BURSTS.size() - 1)
 	_build_ui()
 	if ResourceLoader.exists(CLOUD_SAVE):
 		# RELOADED reads its progress file fresh each time (Reloaded.progress()), so a pulled copy needs
@@ -66,6 +75,9 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and home and (started or (reloaded and rl.running and not rl.result_done)):
+			home.pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -157,11 +169,17 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _new_game,
-		"helps": [{"text": "🏙 Rebuild a city", "how": "Brings back one destroyed city (RELOADED: repairs the city by 25 and puts out every fire).", "action": _help_city}],
+		"options": _add_burst_options,
+		# (until 2026-12-24: "helps": [{"text": "🏙 Rebuild a city", "how": "Brings back one destroyed city (RELOADED: repairs the city by 25 and puts out every fire).", "action": _help_city}])
+		# The one help is a Continue on the result card, once a game or mission (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "When everything has fallen, the city stands again and you play on. RELOADED: at half strength, with every fire out. Classic Mode: three cities, from the start of the wave. Once a game or mission. A Continue never raises a record.", "action": _help_continue, "pause": false}],
 		"board": "Best score",
 	})
 	add_child(home)
 	rl.info = info
+	rl.home = home
+	_apply_burst()
 	rl.on_pause = home.pause
 	rl.on_home = _go_home
 	rl.on_save = _save_game
@@ -182,6 +200,12 @@ func _new_classic() -> void:
 	reloaded = false
 	rl.stop()
 	_new_game()
+	_classic_music()
+
+func _classic_music() -> void:
+	var m = get_node_or_null("/root/Music")   # apps before v0.33 play none
+	if m:
+		m.play("techno", self, 2, 1.5)
 
 ## New game / Restart / Play again: the same mode (RELOADED: the same mission from its start).
 func _new_game() -> void:
@@ -189,6 +213,7 @@ func _new_game() -> void:
 		rl.start(rl.engine.mission)
 		return
 	_drop_save("classic")
+	helped = false
 	engine.reset(field.size if field.size.x > 0 else Vector2(704, 1000))
 	started = true
 	break_left = -1.5  # show "Wave 1" for a moment
@@ -211,7 +236,7 @@ func _process(delta: float) -> void:
 	# The kit's Classic retro filter flattens colours: RELOADED's skylines play without it.
 	var rf := get_node_or_null("RetroFilter") as CanvasItem
 	if rf:
-		rf.visible = not reloaded
+		rf.visible = false   # Classic Mode too since 2026-12-24: it smeared the bursts and the pop-ups (was: not reloaded)
 	if not started:
 		return
 	delta = minf(delta, 0.05)
@@ -253,7 +278,9 @@ func _game_over() -> void:
 	started = false
 	_drop_save("classic")
 	var msg := tr("The last city has fallen.") + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Wave %d") % engine.wave
-	if info:
+	if helped:
+		msg += "\n" + tr("Record counted before the Continue.")
+	if info and not helped:   # counted when the last city fell the first time
 		info.add("Games played")
 		info.high("Highest wave", engine.wave)
 		if info.high("Best score", engine.score):
@@ -263,10 +290,18 @@ func _game_over() -> void:
 
 func _show_end(msg: String) -> void:
 	_close_end()
-	end_dialog = Result.new(tr("Game Over"), msg, [
+	var buttons: Array = [
 		{"text": tr("Play Again"), "action": _new_game},
 		{"text": "🏠 " + tr("Home"), "action": _go_home},
-	])
+	]
+	var note := ""
+	if not helped:
+		var left: int = HomeKit.helps_left(home._game_id())
+		if left > 0:
+			buttons.push_front({"text": tr("❤ Continue") + "  %d" % left, "action": home.try_help.bind(_help_continue)})
+		else:
+			note = HomeKit.help_out_text(home._game_id())
+	end_dialog = Result.new(tr("Game Over"), msg, buttons, note, rl._on_note)
 	add_child(end_dialog)
 	move_child(end_dialog, home.get_index())   # under the kit's screens
 
@@ -301,15 +336,16 @@ func _draw_field() -> void:
 		field.draw_line(e.from, e.p, Color(ENEMY, 0.45), 2.0)
 		field.draw_circle(e.p, 4.0, Color.WHITE)
 		field.draw_circle(e.p, 7.0, Color(ENEMY, 0.4))
+	var mine: Color = rl.burst if burst_set > 0 and HomeKit.full_access() else MINE
 	for sh in engine.shots:
 		var start := Vector2(sh.p) - Vector2(sh.v).normalized() * 40.0
-		field.draw_line(start, sh.p, Color(MINE, 0.6), 2.0)
+		field.draw_line(start, sh.p, Color(mine, 0.6), 2.0)
 		field.draw_circle(sh.p, 3.0, Color.WHITE)
-		field.draw_line(sh.to + Vector2(-7, -7), sh.to + Vector2(7, 7), Color(MINE, 0.7), 2.0)
-		field.draw_line(sh.to + Vector2(-7, 7), sh.to + Vector2(7, -7), Color(MINE, 0.7), 2.0)
+		field.draw_line(sh.to + Vector2(-7, -7), sh.to + Vector2(7, 7), Color(mine, 0.7), 2.0)
+		field.draw_line(sh.to + Vector2(-7, 7), sh.to + Vector2(7, -7), Color(mine, 0.7), 2.0)
 	for b in engine.blasts:
 		var r: float = engine.blast_radius(b)
-		var col: Color = HomeKit.GOLD if b.enemy else MINE
+		var col: Color = HomeKit.GOLD if b.enemy else mine
 		field.draw_circle(b.p, r, Color(col, 0.25))
 		HomeKit.glow_circle(field, b.p, r, col, 2.0)
 	if banner != "":
@@ -390,7 +426,7 @@ func _save_game() -> void:
 	for c in engine.cities:
 		alive.append(1 if c.alive else 0)
 	var out := {"score": engine.score, "wave": engine.wave if not engine.between else engine.wave + 1,
-		"cities": alive, "spare": engine.spare_cities, "next_city": engine.next_city, "last": "classic"}
+		"cities": alive, "spare": engine.spare_cities, "next_city": engine.next_city, "last": "classic", "helped": helped}
 	var old := _read_save()
 	if old.get("rl") is Dictionary:
 		out["rl"] = old.rl
@@ -416,11 +452,13 @@ func _load_saved_game() -> void:
 	reloaded = false
 	rl.stop()
 	_new_game()
+	_classic_music()
 	if not d.has("cities"):
 		return
 	var alive: Array = d.get("cities", [])
 	for i in mini(alive.size(), engine.cities.size()):
 		engine.cities[i].alive = int(alive[i]) == 1
+	helped = bool(d.get("helped", false))
 	engine.score = int(d.get("score", 0))
 	engine.wave = maxi(1, int(d.get("wave", 1))) - 1
 	engine.spare_cities = int(d.get("spare", 0))
@@ -437,7 +475,48 @@ func _sfx(sound: String) -> void:
 
 # ---------- helps (STANDARDS §17) ----------
 
-## 🏙 help: one destroyed city is rebuilt (RELOADED: +25 city, every fire out).
+## ❤ Continue, Classic Mode: three cities stand again and the wave starts over. Once a game.
+func _help_continue() -> bool:
+	if reloaded:
+		return rl.help_continue()
+	if started or not engine.over or helped:
+		return false
+	engine.revive()
+	helped = true
+	started = true
+	break_left = -1.5
+	banner = tr("Wave %d") % engine.wave
+	_close_end()
+	_sfx("powerup")
+	_update_hud()
+	_save_game()
+	return true
+
+# ---------- burst colours (subscribers) ----------
+
+func _apply_burst() -> void:
+	rl.burst = BURSTS[burst_set][1] if burst_set > 0 and HomeKit.full_access() else Color(0.55, 0.95, 1.0)
+
+func _add_burst_options(body: Control) -> void:
+	_apply_burst()
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Burst colour"))
+	var names: Array = []
+	for i in BURSTS.size():
+		names.append(BURSTS[i][0] if sub or i == 0 else "★ " + tr(BURSTS[i][0]))
+	body.add_child(home.choice_row(names, burst_set if sub else 0, _on_burst))
+
+func _on_burst(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_burst.bind(i))
+		return
+	burst_set = i
+	SaveUtil.write(LOOK_PATH, {"burst": i})
+	_apply_burst()
+
+## 🏙 help until 2026-12-24 (the one help is now ❤ Continue): one destroyed city is rebuilt (RELOADED: +25 city, every fire out).
 func _help_city() -> bool:
 	if reloaded:
 		return rl.help_repair()

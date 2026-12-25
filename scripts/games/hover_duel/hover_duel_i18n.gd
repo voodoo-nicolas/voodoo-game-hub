@@ -199,6 +199,7 @@ const STRINGS := {
 		"Skull Mode": "Modo Calavera",
 		"Sky": "Celeste",
 		"Snow": "Nieve",
+		"Spaceship": "Nave espacial",
 		"Star Pilot": "Piloto estelar",
 		"Stars earned in the Campaign: up to 3 per battle, 36 in all.": "Estrellas ganadas en la Campaña: hasta 3 por batalla, 36 en total.",
 		"Start": "Empezar",

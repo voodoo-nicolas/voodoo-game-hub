@@ -18,7 +18,7 @@ const HOW := [
 	"Campaign: levels along garden paths. Your furthest level is kept for each difficulty; 📋 Level Select replays any level you have reached.",
 	"Endless: wave after wave on random paths, faster and with more colours, until your lives run out.",
 	"Easy has one colour fewer and slower chains; Hard has faster chains.",
-	"🛟 Helps (pause menu, or ⏪ in the top bar): ⏪ pushes every chain back for a few seconds, 💣 pops the 8 bugs nearest each pit. You hold up to 3; one comes back 24 hours after the last one you used.",
+	"❤ Continue: after your last life you get one more and start the same level again, once a game. Your best score stays as it was before.",
 	"Keyboard: arrow keys move, Space fires, X or Down swaps.",
 ]
 const TIPS := [

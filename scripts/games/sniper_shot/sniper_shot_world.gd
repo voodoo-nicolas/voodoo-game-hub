@@ -1,0 +1,1042 @@
+extends Node3D
+
+## Sniper Shot in 3D: two shores facing each other, the cover on them, the two women, bullets, dust and
+## the cameras. It shows what sniper_shot_engine.gd holds; it decides nothing.
+## Side 0 stands on z = 0 and looks towards -z, side 1 stands on z = -GAP and looks towards +z.
+
+const Eng = preload("res://scripts/games/sniper_shot/sniper_shot_engine.gd")
+const Data = preload("res://scripts/games/sniper_shot/sniper_shot_data.gd")
+const Woman = preload("res://scripts/games/sniper_shot/sniper_shot_woman.gd")
+const DIR := "res://games/sniper_shot/models/"
+const GAP := 26.0
+const STEP_Z := 1.0              # the firing step, behind the hider's line
+const STEP_H := 0.9
+var steps := [null, null]        # the two firing steps; a hider's own is put away so it never hides her
+const CHUNKS := 260
+
+## sky top / middle / low, sun colour, sun direction (degrees), ambient, fog, ground, cliff, brick tones, water (a, b)
+const LOOKS := {
+	"cove": {"sky": ["2f5f9e", "f29a6b", "ffe0a0"], "sun": "ffd9a0", "dir": [-24, 58], "amb": "b9a6c4", "ground": "e6c88f", "cliff": "a8794c", "brick": ["d9a05c", "c98a4a", "e6b877"], "water": ["1a8fa0", "7be0d0"], "stars": 0.0},
+	"canyon": {"sky": ["3f86c8", "a9d2e6", "f6e2bd"], "sun": "fff0d0", "dir": [-48, -40], "amb": "b8b6c8", "ground": "cf7d4c", "cliff": "a8502f", "brick": ["e0c199", "cfa97c", "ecd6b4"], "water": ["8a4a2c", "c98455"], "stars": 0.0},
+	"glacier": {"sky": ["2a4a86", "8fb8e0", "eaf4fa"], "sun": "fff6e6", "dir": [-34, 36], "amb": "a8bede", "ground": "f1f6fb", "cliff": "8db4d4", "brick": ["7fa6c8", "6a91b6", "9cc0dc"], "water": ["12496e", "4aa0c4"], "stars": 0.0},
+	"rooftop": {"sky": ["0b0c24", "2c1c56", "c04a8c"], "sun": "a9b8ff", "dir": [-42, 30], "amb": "6c62a8", "ground": "4d4a66", "cliff": "2a2840", "brick": ["8a4a52", "74404c", "a05c60"], "water": ["0a0a1c", "2a1c4c"], "stars": 1.0},
+}
+## Skull mode: the same places at the witching hour.
+const SKULL := {"sky": ["05060c", "10261c", "2fae5a"], "sun": "b8ffd0", "dir": [-40, 40], "amb": "5a7a78", "stars": 1.0}
+
+const SKY_SHADER := "shader_type spatial;
+render_mode unshaded, cull_front, depth_draw_never, fog_disabled;
+uniform vec4 top : source_color; uniform vec4 mid : source_color; uniform vec4 low : source_color;
+uniform vec4 sun_col : source_color; uniform vec3 sun_dir; uniform float stars = 0.0;
+varying vec3 d;
+void vertex() { d = normalize(VERTEX); }
+float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+void fragment() {
+	vec3 n = normalize(d);
+	float y = clamp(n.y, 0.0, 1.0);
+	vec3 c = mix(low.rgb, mid.rgb, smoothstep(0.0, 0.16, y));
+	c = mix(c, top.rgb, smoothstep(0.10, 0.62, y));
+	float s = max(dot(n, normalize(sun_dir)), 0.0);
+	c += sun_col.rgb * (pow(s, 24.0) * 0.28 + smoothstep(0.9988, 0.9993, s) * 0.9);
+	vec3 g = floor(n * 280.0);
+	c += vec3(step(0.9978, h(g))) * stars * smoothstep(0.05, 0.4, y) * 0.8;
+	float band = sin(n.x * 9.0 + n.y * 34.0) * sin(n.z * 7.0 - n.y * 21.0);
+	c = mix(c, mix(low.rgb, vec3(1.0), 0.35), smoothstep(0.55, 0.95, band) * smoothstep(0.45, 0.12, y) * smoothstep(0.02, 0.1, y) * (0.45 - stars * 0.3));
+	ALBEDO = c;
+}"
+const WATER_SHADER := "shader_type spatial;
+render_mode unshaded;
+uniform vec4 deep : source_color; uniform vec4 light : source_color; uniform vec4 sky : source_color;
+varying vec3 w;
+void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = w.xz;
+	float a = sin(p.x * 1.3 + TIME * 0.9 + sin(p.y * 0.7 + TIME * 0.4) * 1.6);
+	float b = sin(p.y * 2.1 - TIME * 1.1 + sin(p.x * 0.9 - TIME * 0.3) * 1.8);
+	float k = a * b;
+	vec3 c = mix(deep.rgb, light.rgb, 0.28 + 0.22 * k);
+	c = mix(c, vec3(1.0), smoothstep(0.86, 0.98, k) * 0.55);
+	float far = smoothstep(18.0, 110.0, length(w.xz - CAMERA_POSITION_WORLD.xz));
+	ALBEDO = mix(c, sky.rgb, far * 0.85);
+}"
+
+var engine
+var skin := "classic"
+var arena_built := ""
+var stage: Node3D                 # sky, water, ground, scenery (per arena)
+var cover_root: Node3D
+var women: Array = [null, null]
+var cam: Camera3D
+var bricks: Array = [null, null]  # MultiMeshInstance3D per side
+var brick_ids: Array = [{}, {}]   # "wall:cell" -> instance
+var crates: Array = [[], []]      # per side, per stack: [Node3D..]
+var barrels: Array = [[], []]
+var chunk_mm: MultiMesh
+var chunks: Array = []            # {p, v, r, w, s, on}
+var chunk_next := 0
+var chunks_awake := 0.0
+var laser: MeshInstance3D
+var laser_dot: MeshInstance3D
+var tracer: MeshInstance3D
+var bullet: Node3D
+var money: Array = []             # {node, x}
+var puffs: Array = []
+var shake := 0.0
+var shot_flash: OmniLight3D
+var _t := 0.0
+var _tex := {}
+var _mats := {}
+
+func _init() -> void:
+	cam = Camera3D.new()
+	cam.near = 0.08
+	cam.far = 400.0
+	add_child(cam)
+
+static func line_z(side: int) -> float:
+	return 0.0 if side == 0 else -GAP
+
+## +1 / -1: the way this side looks.
+static func ahead(side: int) -> float:
+	return -1.0 if side == 0 else 1.0
+
+## A point of `side`'s cover plane in the world.
+static func cover_point(side: int, a: Vector2) -> Vector3:
+	return Vector3(a.x, a.y, line_z(side) + ahead(side) * Eng.WALL_D)
+
+static func eye(side: int) -> Vector3:
+	return Vector3(0.0, Eng.EYE_Y, line_z(side) - ahead(side) * (Eng.EYE_D - GAP))
+
+func tex(n: String) -> Texture2D:
+	if not _tex.has(n):
+		_tex[n] = load(DIR + "world/" + n + ".webp")
+	return _tex[n]
+
+func mat(c: Color, t: String = "", scl: float = 1.0, rough: float = 0.95) -> StandardMaterial3D:
+	var key := "%s|%s|%s" % [c.to_html(), t, scl]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	if t != "":
+		m.albedo_texture = tex(t)
+		if scl > 0.0 and t == "ground":
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3.ONE * scl
+	_mats[key] = m
+	return m
+
+func look() -> Dictionary:
+	var l: Dictionary = LOOKS[Data.ARENAS[engine.arena if engine != null else 0].id].duplicate()
+	if skin == "voodoo":
+		for k in SKULL:
+			l[k] = SKULL[k]
+	return l
+
+# ---------- building a place ----------
+
+## Shows a duel: the place, the cover as it stands, both women.
+func load_duel(e, looks: Array, rifles: Array) -> void:
+	engine = e
+	var key: String = str(engine.arena) + skin
+	if arena_built != key:
+		arena_built = key
+		_build_stage()
+	_build_cover()
+	for s in 2:
+		if women[s] == null:
+			women[s] = Woman.new()
+			add_child(women[s])
+		if women[s].look.get("id", "") != looks[s].id:
+			women[s].build(looks[s], rifles[s])
+		else:
+			women[s].set_rifle(rifles[s])
+		women[s].visible = true
+	clear_money()
+	laser.visible = false
+	laser_dot.visible = false
+	for c in chunks:
+		c.on = false
+	for i in CHUNKS:
+		chunk_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+
+## A weak built-in graphics chip: real shadows cost it half its time, so each woman gets a soft disc instead.
+static var weak: bool = is_weak(RenderingServer.get_video_adapter_name())
+static func is_weak(gpu: String) -> bool:
+	return "Intel" in gpu and ("UHD" in gpu or "HD Graphics" in gpu)
+
+var blobs := []
+
+func _place_blobs() -> void:
+	if not weak or women[0] == null:
+		return
+	if blobs.is_empty():
+		for s in 2:
+			var q := QuadMesh.new()
+			q.orientation = PlaneMesh.FACE_Y
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = _soft()
+			m.albedo_color = Color(0, 0, 0, 0.55)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			blobs.append(_mesh(self, q, m, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false))
+	for s in 2:
+		var w = women[s]
+		var flat: float = w.prone_k
+		blobs[s].visible = w.visible
+		blobs[s].position = w.position + Vector3(0, 0.035, 0)
+		blobs[s].rotation.y = w.rotation.y
+		blobs[s].scale = Vector3(lerpf(0.95, 0.9, flat), 1, lerpf(0.95, 2.1, flat))
+
+func _clear(n: Node) -> void:
+	if n != null and is_instance_valid(n):
+		n.queue_free()
+
+func _mesh(parent: Node3D, m: Mesh, material: Material, at: Vector3, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, shadow: bool = true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = material
+	mi.position = at
+	mi.rotation_degrees = rot
+	mi.scale = scl
+	if not shadow:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+func _build_stage() -> void:
+	_clear(stage)
+	stage = Node3D.new()
+	add_child(stage)
+	var l := look()
+	var id: String = Data.ARENAS[engine.arena].id
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	var e := env.environment
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(str(l.sky[2]))
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(str(l.amb))
+	e.ambient_light_energy = 0.75
+	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	stage.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(l.dir[0], l.dir[1], 0)
+	sun.light_color = Color(str(l.sun))
+	sun.light_energy = 1.05 if float(l.stars) < 0.5 else 0.75
+	sun.shadow_enabled = not weak
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 45.0
+	sun.shadow_bias = 0.05
+	sun.light_specular = 0.0
+	stage.add_child(sun)
+	var dome := SphereMesh.new()
+	dome.radius = 300.0
+	dome.height = 600.0
+	dome.radial_segments = 48
+	dome.rings = 24
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = SKY_SHADER
+	sm.set_shader_parameter("top", Color(str(l.sky[0])))
+	sm.set_shader_parameter("mid", Color(str(l.sky[1])))
+	sm.set_shader_parameter("low", Color(str(l.sky[2])))
+	sm.set_shader_parameter("sun_col", Color(str(l.sun)))
+	sm.set_shader_parameter("sun_dir", Basis.from_euler(sun.rotation) * Vector3(0, 0, 1))
+	sm.set_shader_parameter("stars", float(l.stars))
+	_mesh(stage, dome, sm, Vector3(0, 0, -GAP / 2.0), Vector3.ZERO, Vector3.ONE, false)
+	# the drop between the shores: water, or a river far below
+	var deep := {"cove": -0.55, "canyon": -16.0, "glacier": -0.6, "rooftop": -30.0}[id] as float
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(500, 500)
+	var wm := ShaderMaterial.new()
+	wm.shader = Shader.new()
+	wm.shader.code = WATER_SHADER
+	wm.set_shader_parameter("deep", Color(str(l.water[0])))
+	wm.set_shader_parameter("light", Color(str(l.water[1])))
+	wm.set_shader_parameter("sky", Color(str(l.sky[2])))
+	_mesh(stage, pm, wm, Vector3(0, deep, 0), Vector3.ZERO, Vector3.ONE, false)
+	var ground := mat(Color(str(l.ground)), "ground", 0.22)
+	var cliff := mat(Color(str(l.cliff)), "ground", 0.12)
+	for s in 2:
+		_shore(s, id, ground, cliff, deep)
+		_step(s, id)
+	call("_scene_" + id, l, ground, cliff)
+	if laser == null:
+		_make_tools()
+
+## One shore: a flat top with a wavy edge (a straight one on the roof) and its sides down to the water.
+func _shore(s: int, id: String, ground: Material, cliff: Material, deep: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11 + s
+	var z0 := line_z(s)
+	var pts := PackedVector2Array()
+	var square := id == "rooftop"
+	var n := 4 if square else 40
+	for i in n:
+		var p: Vector2
+		if square:
+			p = [Vector2(-9.5, -3.2), Vector2(9.5, -3.2), Vector2(9.5, 10), Vector2(-9.5, 10)][i]
+		else:
+			var a := TAU * i / n
+			var r := 1.0 + 0.045 * sin(a * 5.0 + s) + rng.randf() * 0.03
+			p = Vector2(signf(cos(a)) * pow(absf(cos(a)), 0.55) * 10.5, signf(sin(a)) * pow(absf(sin(a)), 0.55) * 7.0) * r + Vector2(0, 3.4)
+		p.y *= -ahead(s)
+		pts.append(p + Vector2(0, z0))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for t in Geometry2D.triangulate_polygon(pts):
+		st.add_vertex(Vector3(pts[t].x, 0, pts[t].y))
+	var top := _mesh(stage, st.commit(), ground.duplicate(), Vector3.ZERO)
+	top.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var out := 1.08 if not square else 1.0
+	var mid := Vector2(0, z0 + 3.4 * -ahead(s))
+	for i in n:
+		var a := pts[i]
+		var b := pts[(i + 1) % n]
+		var a2 := mid + (a - mid) * out
+		var b2 := mid + (b - mid) * out
+		var nn := Vector3((a + b).x / 2.0 - mid.x, 0.4, (a + b).y / 2.0 - mid.y).normalized()
+		st.set_normal(nn)
+		for v in [Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3(b2.x, deep - 1.0, b2.y), Vector3(a.x, 0, a.y), Vector3(b2.x, deep - 1.0, b2.y), Vector3(a2.x, deep - 1.0, a2.y)]:
+			st.add_vertex(v)
+	var side := _mesh(stage, st.commit(), cliff.duplicate(), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+	side.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+## The firing step: sandbags and a plank platform behind the hider's line.
+func _step(s: int, id: String) -> void:
+	var root := Node3D.new()
+	stage.add_child(root)
+	steps[s] = root
+	var z := line_z(s) - ahead(s) * STEP_Z
+	var wood := mat(Color("8a6238") if id != "rooftop" else Color("565a70"), "ground", 0.8)
+	_mesh(root, _box(Vector3(1.5, 0.08, 0.85)), wood, Vector3(0, STEP_H - 0.04, z))
+	var bag := CapsuleMesh.new()
+	bag.radius = 0.13
+	bag.height = 0.56
+	bag.radial_segments = 10
+	bag.rings = 3
+	var bm := mat(Color("b89a68") if id != "glacier" else Color("d5dde6"), "ground", 0.9)
+	for r in 4:
+		for c in 3:
+			for d in [-0.24, 0.24]:
+				_mesh(root, bag, bm, Vector3((c - 1) * 0.5 + (0.12 if r % 2 else -0.06), 0.12 + r * 0.21, z + d), Vector3(0, 0, 90))
+
+func _box(s: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = s
+	return b
+
+func _model(file: String, at: Vector3, height: float, yaw: float) -> void:
+	var p := DIR + "decor/" + file + ".glb"
+	if not ResourceLoader.exists(p):
+		return
+	var n: Node3D = (load(p) as PackedScene).instantiate()
+	stage.add_child(n)
+	var box := _bounds(n)
+	var k := height / maxf(0.01, box.size.y)
+	n.scale = Vector3.ONE * k
+	n.position = at - Vector3(0, box.position.y * k, 0)
+	n.rotation_degrees.y = yaw
+	if true:
+		for m in _all_meshes(n):
+			for i in m.mesh.get_surface_count():
+				var mm = m.mesh.surface_get_material(i)
+				if mm is StandardMaterial3D:
+					var c: StandardMaterial3D = mm.duplicate()
+					c.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+					c.metallic = 0.0
+					c.roughness = 1.0
+					m.set_surface_override_material(i, c)
+
+static func _all_meshes(n: Node, out: Array = []) -> Array:
+	if n is MeshInstance3D and n.mesh != null:
+		out.append(n)
+	for c in n.get_children():
+		_all_meshes(c, out)
+	return out
+
+static func _bounds(n: Node3D) -> AABB:
+	var b := AABB()
+	var first := true
+	for m in _all_meshes(n):
+		var x := Transform3D.IDENTITY
+		var p: Node = m
+		while p != n and p is Node3D:
+			x = p.transform * x
+			p = p.get_parent()
+		var bb: AABB = x * m.get_aabb()
+		b = bb if first else b.merge(bb)
+		first = false
+	return b
+
+func _hill(at: Vector3, r: float, h: float, m: Material, seg: int = 7) -> void:
+	var c := CylinderMesh.new()
+	c.top_radius = r * 0.12
+	c.bottom_radius = r
+	c.height = h
+	c.radial_segments = seg
+	c.rings = 1
+	_mesh(stage, c, m, at + Vector3(0, h / 2.0, 0), Vector3(0, at.x * 7.0, 0), Vector3.ONE, false)
+
+func _scene_cove(_l: Dictionary, _g: Material, _c: Material) -> void:
+	for s in 2:
+		var z := line_z(s)
+		var b := -ahead(s)
+		for t in [[-8.2, 3.0, 6.0, "PalmTree_1"], [7.8, 4.6, 6.8, "PalmTree_3"], [-5.6, 6.6, 7.2, "PalmTree_3"], [4.6, 7.6, 5.8, "PalmTree_1"], [9.0, 1.0, 5.0, "PalmTree_1"]]:
+			_model(t[3], Vector3(t[0], 0, z + b * t[1]), t[2], t[0] * 50.0)
+		for t in [[-9.0, 0.3, 1.0, "Rock_2"], [8.6, -1.2, 0.8, "Rock_5"], [-7.0, 8.0, 1.7, "Rock_5"], [1.4, 8.4, 1.5, "Rock_2"]]:
+			_model(t[3], Vector3(t[0], -0.05, z + b * t[1]), t[2], t[0] * 33.0)
+		# a beach hut
+		var hut := Vector3(-1.6, 0, z + b * 8.0)
+		_mesh(stage, _box(Vector3(3.2, 2.0, 2.2)), mat(Color("d8b98a"), "ground", 0.5), hut + Vector3(0, 1.0, 0))
+		var roof := PrismMesh.new()
+		roof.size = Vector3(4.2, 1.3, 3.0)
+		_mesh(stage, roof, mat(Color("b5854a"), "ground", 0.9), hut + Vector3(0, 2.6, 0))
+		_mesh(stage, _box(Vector3(0.8, 1.5, 0.1)), mat(Color("5a3a22")), hut + Vector3(0.5, 0.75, -b * 1.12))
+	var far := mat(Color("5f7f6a").lerp(Color(str(_l.sky[2])), 0.45))
+	for i in 9:
+		_hill(Vector3(-90 + i * 24, -1, -120 - (i * 37 % 40)), 20 + i * 13 % 12, 9 + i * 7 % 11, far, 9)
+	for i in 5:
+		_hill(Vector3(-70 + i * 36, -1, 110), 20, 10 + i * 5 % 9, far, 9)
+
+func _scene_canyon(_l: Dictionary, _g: Material, c: Material) -> void:
+	for s in 2:
+		var z := line_z(s)
+		var b := -ahead(s)
+		for t in [[-8.0, 2.6, 3.4, "Cactus_2"], [7.6, 3.8, 3.0, "Cactus_4"], [-5.0, 7.2, 3.8, "Cactus_4"], [4.4, 6.8, 2.4, "Cactus_2"]]:
+			_model(t[3], Vector3(t[0], 0, z + b * t[1]), t[2], t[0] * 50.0)
+		for t in [[-9.2, 0.2, 1.3, "Rock_2"], [8.8, -0.8, 1.1, "Rock_5"], [1.8, 8.6, 2.6, "Rock_5"], [-2.6, 8.8, 1.8, "Rock_2"]]:
+			_model(t[3], Vector3(t[0], -0.05, z + b * t[1]), t[2], t[0] * 33.0)
+	# the canyon's walls and buttes, layered
+	var rock := [mat(Color("b45a34"), "ground", 0.05), mat(Color("cf7a4a"), "ground", 0.05), mat(Color("9a4628"), "ground", 0.05)]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for i in 26:
+		var a := TAU * i / 26.0 + 0.1
+		var d := rng.randf_range(62, 120)
+		var p := Vector3(cos(a) * d, -16, sin(a) * d - GAP / 2.0)
+		var y := 0.0
+		var r := rng.randf_range(9, 17)
+		for k in 3:
+			var h := rng.randf_range(9, 15) / (1.0 + k * 0.4)
+			var cy := CylinderMesh.new()
+			cy.bottom_radius = r
+			cy.top_radius = r * 0.86
+			cy.height = h
+			cy.radial_segments = 8
+			cy.rings = 1
+			_mesh(stage, cy, rock[k], p + Vector3(0, y + h / 2.0, 0), Vector3(0, a * 90, 0), Vector3.ONE, false)
+			y += h
+			r *= 0.72
+	# a rope bridge nobody uses any more
+	for k in 2:
+		_mesh(stage, _box(Vector3(0.12, 1.8, 0.12)), mat(Color("5a3a22")), Vector3(8.2, 0.9, -3.6 if k == 0 else -GAP + 3.6))
+	for i in 14:
+		var u := (i + 0.5) / 14.0
+		_mesh(stage, _box(Vector3(1.2, 0.06, 0.5)), mat(Color("8a6238"), "ground", 0.8), Vector3(8.9, -2.6 * sin(PI * u), lerpf(-3.4, -GAP + 3.4, u)), Vector3(0, i * 13 % 7 - 3, 0))
+
+func _scene_glacier(l: Dictionary, _g: Material, _c: Material) -> void:
+	for s in 2:
+		var z := line_z(s)
+		var b := -ahead(s)
+		for t in [[-8.2, 3.0, 4.6, "PineTree_Snow_2"], [7.8, 4.4, 5.4, "PineTree_Snow_4"], [-5.2, 6.8, 6.0, "PineTree_Snow_4"], [4.4, 7.4, 5.0, "PineTree_Snow_2"], [0.8, 8.8, 6.4, "PineTree_Snow_2"], [9.2, 1.2, 3.4, "PineTree_Snow_2"]]:
+			_model(t[3], Vector3(t[0], 0, z + b * t[1]), t[2], t[0] * 50.0)
+		for t in [[-9.0, 0.2, 1.1, "Rock_Snow_2"], [8.8, -1.0, 0.9, "Rock_Snow_2"], [-2.0, 8.2, 1.6, "Rock_Snow_2"]]:
+			_model(t[3], Vector3(t[0], -0.05, z + b * t[1]), t[2], t[0] * 33.0)
+	var low := Color(str(l.sky[2]))
+	var ice := mat(Color("dfeefa"), "ground", 0.1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for i in 14:   # floes
+		var c := CylinderMesh.new()
+		c.top_radius = rng.randf_range(0.8, 2.6)
+		c.bottom_radius = c.top_radius * 0.8
+		c.height = 0.5
+		c.radial_segments = 7
+		c.rings = 1
+		_mesh(stage, c, ice, Vector3(rng.randf_range(-24, 24), -0.5, rng.randf_range(-20, -7)), Vector3(0, rng.randf() * 90, 0), Vector3.ONE, false)
+	for i in 12:
+		var x := -130.0 + i * 24.0
+		var h := 24.0 + (i * 17) % 22
+		_hill(Vector3(x, -1, -130 - i * 29 % 30), 22 + i * 7 % 10, h, mat(Color("6d8fb4").lerp(low, 0.35), "ground", 0.04), 6)
+		_hill(Vector3(x, -1 + h * 0.52, -129.5 - i * 29 % 30), (22 + i * 7 % 10) * 0.56, h * 0.5, mat(Color("f6fafd")), 6)
+	for i in 6:
+		_hill(Vector3(-100 + i * 40, -1, 120), 24, 22 + i * 5 % 12, mat(Color("8fb0d0").lerp(low, 0.35)), 6)
+
+func _scene_rooftop(l: Dictionary, _g: Material, _c: Material) -> void:
+	var win := StandardMaterial3D.new()
+	win.albedo_texture = tex("windows")
+	win.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	win.uv1_triplanar = true
+	win.uv1_world_triplanar = true
+	win.uv1_scale = Vector3(0.09, 0.045, 0.09)
+	win.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var roof_m := mat(Color("1d1b30"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for i in 60:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(34, 130)
+		var p := Vector3(cos(a) * d, 0, sin(a) * d - GAP / 2.0)
+		if absf(p.x) < 13.0 and p.z > -GAP - 14.0 and p.z < 14.0:
+			continue
+		var h := rng.randf_range(18, 40) + d * 0.16
+		var w := rng.randf_range(7, 14)
+		var m := win.duplicate() as StandardMaterial3D
+		m.albedo_color = Color.WHITE.lerp(Color(str(l.sky[1])), clampf((d - 40.0) / 120.0, 0.0, 0.6))
+		_mesh(stage, _box(Vector3(w, h, w)), m, Vector3(p.x, -30 + h / 2.0, p.z), Vector3.ZERO, Vector3.ONE, false)
+		_mesh(stage, _box(Vector3(w + 0.3, 0.5, w + 0.3)), roof_m, Vector3(p.x, -30 + h, p.z), Vector3.ZERO, Vector3.ONE, false)
+	for s in 2:
+		var z := line_z(s)
+		var b := -ahead(s)
+		var body := win.duplicate() as StandardMaterial3D
+		_mesh(stage, _box(Vector3(18.9, 29, 13.1)), body, Vector3(0, -15.0, z + b * 3.4), Vector3.ZERO, Vector3.ONE, false)
+		# parapets at the sides and back, a water tank, a stair house, a sign
+		var con := mat(Color("6a6684"), "ground", 0.4)
+		for sx in [-1.0, 1.0]:
+			_mesh(stage, _box(Vector3(0.35, 0.9, 13)), con, Vector3(sx * 9.3, 0.45, z + b * 3.4))
+		_mesh(stage, _box(Vector3(18.9, 0.9, 0.35)), con, Vector3(0, 0.45, z + b * 9.8))
+		_mesh(stage, _box(Vector3(3.0, 2.6, 2.4)), con, Vector3(5.4, 1.3, z + b * 6.6))
+		_mesh(stage, _box(Vector3(0.9, 1.9, 0.08)), mat(Color("b0424e")), Vector3(5.4, 0.95, z + b * 5.38))
+		var tank := CylinderMesh.new()
+		tank.top_radius = 1.3
+		tank.bottom_radius = 1.3
+		tank.height = 2.2
+		tank.radial_segments = 16
+		_mesh(stage, tank, mat(Color("7a5a48"), "ground", 0.6), Vector3(-5.6, 2.9, z + b * 6.8))
+		for k in 4:
+			_mesh(stage, _box(Vector3(0.14, 1.9, 0.14)), roof_m, Vector3(-5.6 + (k % 2 - 0.5) * 1.7, 0.95, z + b * 6.8 + (k / 2 - 0.5) * 1.7))
+		var neon := StandardMaterial3D.new()
+		neon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		neon.albedo_color = Color("ff4fa0") if s == 1 else Color("4fe0ff")
+		var ring := TorusMesh.new()
+		ring.inner_radius = 1.02
+		ring.outer_radius = 1.16
+		_mesh(stage, ring, neon, Vector3(0.2, 4.2, z + b * 9.0), Vector3(90, 0, 0), Vector3.ONE, false)
+		_mesh(stage, _box(Vector3(3.2, 0.12, 0.12)), neon, Vector3(0.2, 4.2, z + b * 9.0), Vector3.ZERO, Vector3.ONE, false)
+		_mesh(stage, _box(Vector3(0.12, 3.2, 0.12)), neon, Vector3(0.2, 4.2, z + b * 9.0), Vector3.ZERO, Vector3.ONE, false)
+		for sx in [-1.0, 1.0]:
+			_mesh(stage, _box(Vector3(0.12, 3.2, 0.12)), roof_m, Vector3(0.2 + sx * 0.9, 1.6, z + b * 9.1), Vector3.ZERO, Vector3.ONE, false)
+
+# ---------- the cover ----------
+
+func _build_cover() -> void:
+	_clear(cover_root)
+	cover_root = Node3D.new()
+	add_child(cover_root)
+	var l := look()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var brick := BoxMesh.new()
+	brick.size = Vector3(Eng.CW * 0.975, Eng.CH * 0.95, 0.32)
+	var bm := StandardMaterial3D.new()
+	bm.albedo_texture = tex("brick")
+	bm.vertex_color_use_as_albedo = true
+	bm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	bm.roughness = 1.0
+	bm.uv1_scale = Vector3(3, 2, 1)
+	brick.material = bm
+	for s in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = brick
+		var n := 0
+		for w in engine.cover[s].walls:
+			n += w.cells.size()
+		mm.instance_count = n
+		brick_ids[s] = {}
+		var i := 0
+		for wi in engine.cover[s].walls.size():
+			var w: Dictionary = engine.cover[s].walls[wi]
+			for c in w.cells.size():
+				var p := cover_point(s, Eng.cell_pos(w, c)) + Vector3(0, 0, rng.randf_range(-0.015, 0.015))
+				var b := Basis()
+				mm.set_instance_transform(i, Transform3D(b if w.cells[c] == 1 else b.scaled(Vector3.ZERO), p))
+				mm.set_instance_color(i, Color(str(l.brick[rng.randi() % 3])) * Color.from_hsv(0, 0, rng.randf_range(0.88, 1.08)))
+				brick_ids[s]["%d:%d" % [wi, c]] = i
+				i += 1
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		cover_root.add_child(mi)
+		bricks[s] = mi
+		crates[s] = []
+		for k in engine.cover[s].crates:
+			var stack := []
+			for lv in k.hp.size():
+				stack.append(_crate(s, k.x, lv, k.hp[lv] < 2))
+			crates[s].append(stack)
+		barrels[s] = []
+		for b in engine.cover[s].barrels:
+			var node := Node3D.new()
+			node.position = cover_point(s, Vector2(b.x, 0))
+			cover_root.add_child(node)
+			node.visible = b.on
+			var cy := CylinderMesh.new()
+			cy.top_radius = Eng.BARREL_R
+			cy.bottom_radius = Eng.BARREL_R
+			cy.height = Eng.BARREL_H
+			cy.radial_segments = 20
+			cy.rings = 1
+			cy.cap_top = false
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = tex("barrel")
+			m.roughness = 0.6
+			m.metallic_specular = 0.2
+			m.uv1_scale = Vector3(1, 2, 1)
+			if skin == "voodoo":
+				m.albedo_color = Color("9dff8a")
+				m.emission_enabled = true
+				m.emission = Color("1c6a2a")
+			_mesh(node, cy, m, Vector3(0, Eng.BARREL_H / 2.0, 0), Vector3(0, 40, 0))
+			var lid := CylinderMesh.new()
+			lid.top_radius = Eng.BARREL_R * 0.94
+			lid.bottom_radius = Eng.BARREL_R * 0.94
+			lid.height = 0.03
+			_mesh(node, lid, mat(Color("8a2018")), Vector3(0, Eng.BARREL_H - 0.02, 0))
+			barrels[s].append(node)
+
+func _crate(s: int, x: float, lv: int, hurt: bool) -> Node3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex("crate")
+	m.uv1_scale = Vector3(3, 2, 1)
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var d := Eng.CRATE * 0.97
+	var c := _mesh(cover_root, _box(Vector3(d, d, d * 0.8)), m, cover_point(s, Vector2(x, (lv + 0.5) * Eng.CRATE)), Vector3(0, 3 - lv * 5, 0))
+	if hurt:
+		_hurt_crate(c)
+	return c
+
+func _hurt_crate(c: MeshInstance3D) -> void:
+	c.material_override.albedo_color = Color(0.68, 0.62, 0.58)
+	c.rotation_degrees.z = 4.0
+
+# ---------- tools: laser, tracer, bullet, dust ----------
+
+func _make_tools() -> void:
+	var red := StandardMaterial3D.new()
+	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	red.albedo_color = Color(1.0, 0.12, 0.1, 0.75)
+	red.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	red.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	laser = _mesh(self, _box(Vector3(0.028, 0.028, 1)), red, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+	var dot := SphereMesh.new()
+	dot.radius = 0.07
+	dot.height = 0.14
+	dot.radial_segments = 12
+	dot.rings = 6
+	var dm := red.duplicate() as StandardMaterial3D
+	dm.albedo_color = Color(1.0, 0.25, 0.2, 1.0)
+	laser_dot = _mesh(self, dot, dm, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+	var tm := red.duplicate() as StandardMaterial3D
+	tm.albedo_color = Color(1.0, 0.9, 0.6, 0.9)
+	tracer = _mesh(self, _box(Vector3(0.05, 0.05, 1)), tm, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+	bullet = Node3D.new()
+	add_child(bullet)
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color("e8a848")
+	brass.metallic = 0.6
+	brass.roughness = 0.3
+	brass.emission_enabled = true
+	brass.emission = Color("5a3208")
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.035
+	cap.height = 0.2
+	_mesh(bullet, cap, brass, Vector3.ZERO, Vector3(90, 0, 0), Vector3.ONE, false)
+	for i in 3:   # rings of air behind it
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.07 + i * 0.05
+		ring.outer_radius = 0.078 + i * 0.05
+		var rm := StandardMaterial3D.new()
+		rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rm.albedo_color = Color(1, 1, 1, 0.35 - i * 0.09)
+		rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mesh(bullet, ring, rm, Vector3(0, 0, 0.14 + i * 0.24), Vector3(90, 0, 0), Vector3.ONE, false)
+	for n in [laser, laser_dot, tracer, bullet]:
+		n.visible = false
+	shot_flash = OmniLight3D.new()
+	shot_flash.light_color = Color("ffc27a")
+	shot_flash.omni_range = 9.0
+	shot_flash.light_energy = 0.0
+	add_child(shot_flash)
+	chunk_mm = MultiMesh.new()
+	chunk_mm.transform_format = MultiMesh.TRANSFORM_3D
+	chunk_mm.use_colors = true
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.2, 0.14, 0.2)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex("brick")
+	m.vertex_color_use_as_albedo = true
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	cm.material = m
+	chunk_mm.mesh = cm
+	chunk_mm.instance_count = CHUNKS
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = chunk_mm
+	mi.custom_aabb = AABB(Vector3(-20, -2, -GAP - 12), Vector3(40, 14, GAP + 24))
+	add_child(mi)
+	for i in CHUNKS:
+		chunks.append({"p": Vector3.ZERO, "v": Vector3.ZERO, "r": Vector3.ZERO, "w": Vector3.ZERO, "s": 1.0, "on": false})
+		chunk_mm.set_instance_color(i, Color.WHITE)
+
+static func _stretch(n: Node3D, a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	if d.length() < 0.01:
+		return
+	n.global_transform = Transform3D(Basis.looking_at(d.normalized(), Vector3.UP).scaled_local(Vector3(1, 1, d.length())), (a + b) / 2.0)
+
+func show_laser(shooter: int, a: Vector2, locked: bool) -> void:
+	var to := cover_point(1 - shooter, a)
+	if engine.what_at(1 - shooter, a).is_empty():
+		var q := Eng.behind(a)
+		to = Vector3(q.x, q.y, line_z(1 - shooter))
+	laser.visible = true
+	laser_dot.visible = true
+	_stretch(laser, women[shooter].muzzle(), to)
+	laser_dot.global_position = to + Vector3(0, 0, ahead(1 - shooter) * 0.18)
+	laser_dot.scale = Vector3.ONE * (1.7 + 0.5 * sin(_t * 40.0) if locked else 1.0)
+	laser.scale.x = 2.2 if locked else 1.0
+
+func hide_laser() -> void:
+	if laser != null:
+		laser.visible = false
+		laser_dot.visible = false
+
+func chunk(p: Vector3, v: Vector3, col: Color, s: float = 1.0) -> void:
+	var c: Dictionary = chunks[chunk_next]
+	c.p = p
+	c.v = v
+	c.r = Vector3(randf(), randf(), randf()) * TAU
+	c.w = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
+	c.s = s
+	c.on = true
+	chunk_mm.set_instance_color(chunk_next, col)
+	chunk_next = (chunk_next + 1) % CHUNKS
+	chunks_awake = 4.0
+
+func puff(at: Vector3, col: Color, n: int, size: float, up: float = 0.6, life: float = 0.9) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = n
+	p.lifetime = life
+	p.direction = Vector3.UP
+	p.spread = 110.0
+	p.initial_velocity_min = up
+	p.initial_velocity_max = up * 3.2
+	p.gravity = Vector3(0, 0.5, 0)
+	p.damping_min = 1.0
+	p.damping_max = 2.5
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _soft()
+	q.material = m
+	p.mesh = q
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(col, 0.85), Color(col, 0.0)])
+	p.color_ramp = g
+	add_child(p)
+	p.global_position = at
+	p.emitting = true
+	puffs.append([p, life + 0.4])
+
+static var _soft_tex: GradientTexture2D
+static func _soft() -> Texture2D:
+	if _soft_tex == null:
+		_soft_tex = GradientTexture2D.new()
+		_soft_tex.width = 64
+		_soft_tex.height = 64
+		_soft_tex.fill = GradientTexture2D.FILL_RADIAL
+		_soft_tex.fill_from = Vector2(0.5, 0.5)
+		_soft_tex.fill_to = Vector2(0.5, 0.0)
+		_soft_tex.gradient = Gradient.new()
+		_soft_tex.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.0)])
+	return _soft_tex
+
+## Muzzle flash and the streak of the shot.
+func muzzle(shooter: int, a: Vector2) -> void:
+	var from: Vector3 = women[shooter].muzzle()
+	_stretch(tracer, from, cover_point(1 - shooter, a))
+	tracer.visible = true
+	tracer.set_meta("left", 0.07)
+	shot_flash.global_position = from
+	shot_flash.light_energy = 5.0
+	puff(from, Color("ffd890"), 6, 0.35, 0.5, 0.25)
+
+## Everything one shot did to the cover and to her (r = engine.fire()).
+func show_hit(r: Dictionary) -> void:
+	var s: int = r.target
+	var at := cover_point(s, r.a)
+	var out := ahead(s)
+	var l := look()
+	if not r.bricks.is_empty():
+		var i := 0
+		for b in r.bricks:
+			var id: int = brick_ids[s]["%d:%d" % b]
+			var mm: MultiMesh = bricks[s].multimesh
+			var p := mm.get_instance_transform(id).origin
+			var col := mm.get_instance_color(id)
+			mm.set_instance_transform(id, Transform3D(Basis().scaled(Vector3.ZERO), p))
+			var away := (p - at) * 3.0
+			for k in (2 if r.bricks.size() < 30 else 1):
+				chunk(p + Vector3(randf_range(-0.1, 0.1), 0, 0), Vector3(away.x + randf_range(-1.2, 1.2), away.y + randf_range(0.6, 3.2), -out * randf_range(-0.8, 2.6)), col, randf_range(0.55, 1.25))
+			if i % 6 == 0:
+				puff(p, Color(str(l.brick[2])).lerp(Color.WHITE, 0.3), 5, 0.75)
+			i += 1
+	for c in r.crates:
+		var stack: Array = crates[s][c[0]]
+		if c[1] >= stack.size():
+			continue
+		var n: MeshInstance3D = stack[c[1]]
+		if c[2]:
+			stack.remove_at(c[1])
+			for k in 12:
+				chunk(n.position + Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4), randf_range(-0.3, 0.3)), Vector3(randf_range(-2.5, 2.5), randf_range(1, 4), randf_range(-2, 2)), Color("a87440"), randf_range(0.7, 1.6))
+			puff(n.position, Color("c9a678"), 8, 0.9)
+			n.queue_free()
+			for k in range(c[1], stack.size()):
+				create_tween().tween_property(stack[k], "position:y", (k + 0.5) * Eng.CRATE, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		else:
+			_hurt_crate(n)
+			puff(at, Color("c9a678"), 5, 0.4)
+	for b in r.blasts:
+		var n: Node3D = barrels[s][b]
+		n.visible = false
+		var p := n.position + Vector3(0, 0.5, 0)
+		puff(p, Color("ffe08a"), 14, 1.7, 1.6, 0.45)
+		puff(p, Color("ff7a2a"), 18, 1.5, 1.4, 0.75)
+		puff(p + Vector3(0, 0.5, 0), Color("3a3436"), 16, 1.9, 0.9, 1.8)
+		for k in 10:
+			chunk(p, Vector3(randf_range(-4, 4), randf_range(3, 8), randf_range(-4, 4)), Color("c43a24"), randf_range(0.5, 1.1))
+		shot_flash.global_position = p + Vector3(0, 0.6, out)
+		shot_flash.light_energy = 9.0
+		shake = maxf(shake, 0.7)
+	if r.kind == "miss":
+		# past everything: dust where it lands, or a splash
+		var from := eye(1 - s)
+		var dir := (at - from).normalized()
+		if dir.y < -0.002:
+			var hit := from + dir * (from.y / -dir.y)
+			if hit.distance_to(from) < 60.0:
+				puff(hit, Color(str(l.ground)), 6, 0.5, 1.0)
+	if r.dmg > 0.0:
+		var q := Eng.behind(r.a)
+		puff(Vector3(q.x, q.y, line_z(s)), Color("ff6a5a"), 5, 0.28, 0.8, 0.4)
+	if r.dmg > 0.0 or r.blast_dmg > 0.0:
+		women[s].hit(r.part == "head")
+	if r.dead:
+		women[s].pose("dead", 0.1)
+
+# ---------- money ----------
+
+func clear_money() -> void:
+	for m in money:
+		if is_instance_valid(m.node):
+			m.node.queue_free()
+	money.clear()
+
+func lay_money(side: int, xs: Array) -> void:
+	clear_money()
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color("ffc93a")
+	gold.metallic = 0.3
+	gold.roughness = 0.35
+	gold.emission_enabled = true
+	gold.emission = Color("6a4204")
+	var coin := CylinderMesh.new()
+	coin.top_radius = 0.17
+	coin.bottom_radius = 0.17
+	coin.height = 0.05
+	coin.radial_segments = 18
+	coin.rings = 1
+	for x in xs:
+		var n := Node3D.new()
+		add_child(n)
+		n.position = Vector3(x, 0, line_z(side))
+		for i in 4:
+			_mesh(n, coin, gold, Vector3(0.012 * sin(i * 2.3), 0.05 + i * 0.056, 0.012 * cos(i * 1.7)))
+		var up := _mesh(n, coin, gold, Vector3(0, 0.55, 0), Vector3(90, 0, 0), Vector3.ONE * 1.15)
+		up.name = "Spin"
+		money.append({"node": n, "x": x})
+
+## Picks up what lies at x; true when there was something.
+func take_money(x: float) -> bool:
+	for m in money:
+		if absf(m.x - x) < 0.45:
+			puff(m.node.position + Vector3(0, 0.4, 0), Color("ffe28a"), 8, 0.22, 1.2, 0.5)
+			m.node.queue_free()
+			money.erase(m)
+			return true
+	return false
+
+# ---------- the women ----------
+
+## Puts one hider where the engine has her. moving: is she on the go?
+func place_hider(s: int, moving: bool, dt: float) -> void:
+	var b: Dictionary = engine.body[s]
+	var w = women[s]
+	if s == 0 and steps[0] != null:
+		steps[0].visible = false
+	# from the firing step she drops down to her line, not in one jump
+	var k := 1.0 - exp(-9.0 * dt)
+	w.position = Vector3(b.x, lerpf(w.position.y, 0.0, k), lerpf(w.position.z, line_z(s), k))
+	var to := PI if s == 0 else 0.0
+	if int(b.stance) == Eng.PRONE or moving:
+		to = float(b.dir) * PI / 2.0
+	w.rotation.y = lerp_angle(w.rotation.y, to, minf(1.0, dt * 12.0))
+	if w.now == "dead" or (w.now == "hit" and w.ap.is_playing() and not moving):
+		return
+	match int(b.stance):
+		Eng.STAND:
+			w.pose("run" if moving else "idle")
+		Eng.CROUCH:
+			w.pose("crouch_run" if moving else "crouch")
+		Eng.PRONE:
+			w.pose("crawl" if moving else "prone")
+
+## Puts the shooter on her step, rifle up, turned to where she aims.
+func place_shooter(s: int, a: Vector2) -> void:
+	var w = women[s]
+	if steps[s] != null:
+		steps[s].visible = true
+	w.position = Vector3(0, STEP_H - 0.02, line_z(s) - ahead(s) * STEP_Z)
+	var from := eye(s)
+	var d := cover_point(1 - s, a) - from
+	w.rotation.y = atan2(d.x, d.z)
+	w.ik.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	w.pose("aim")
+
+# ---------- cameras ----------
+
+## Behind the hider: her, her wall and the far shore.
+func cam_hide(s: int, dt: float, portrait: bool) -> void:
+	var b: Dictionary = engine.body[s]
+	var back := -ahead(s)
+	var low: float = [0.0, 0.35, 0.8][int(b.stance)]
+	var at := Vector3(b.x * 0.94, 2.75 - low * 0.8, line_z(s) + back * (5.4 if portrait else 5.9))
+	var to := Vector3(b.x * 0.9, 1.25 - low * 0.35, line_z(s) - back * 5.0)
+	_glide(at, to, 66.0 if portrait else 50.0, dt, 6.0)
+
+## Down the rifle: a = the aimed point, h = how many metres of the far cover fit the screen's height.
+func cam_scope(s: int, a: Vector2, h: float) -> void:
+	cam.near = 3.0       # looks past her own wall, which may be as tall as the step
+	steps[1 - s].visible = true
+	cam.position = eye(s)
+	cam.look_at(cover_point(1 - s, a))
+	cam.fov = rad_to_deg(2.0 * atan(h / 2.0 / (Eng.EYE_D - Eng.WALL_D)))
+	_jolt()
+
+func _glide(at: Vector3, to: Vector3, fov: float, dt: float, speed: float) -> void:
+	cam.near = 0.05
+	var k := 1.0 if dt <= 0.0 else 1.0 - exp(-speed * dt)
+	cam.position = cam.position.lerp(at, k)
+	var want := cam.global_transform.looking_at(to, Vector3.UP).basis.get_rotation_quaternion()
+	cam.quaternion = cam.quaternion.slerp(want, k)
+	cam.fov = lerpf(cam.fov, fov, k)
+	_jolt()
+
+func _jolt() -> void:
+	if shake > 0.01:
+		cam.h_offset = randf_range(-1, 1) * shake * 0.12
+		cam.v_offset = randf_range(-1, 1) * shake * 0.12
+	else:
+		cam.h_offset = 0.0
+		cam.v_offset = 0.0
+
+## Beside the bullet; u = 0..1 of the way.
+func cam_bullet(shooter: int, a: Vector2, u: float) -> void:
+	var from: Vector3 = women[shooter].muzzle()
+	var q := Eng.behind(a)
+	var to := Vector3(q.x, q.y, line_z(1 - shooter))
+	var p := from.lerp(to, u)
+	bullet.visible = u < 1.0
+	bullet.global_transform = Transform3D(Basis.looking_at((to - from).normalized(), Vector3.UP), p)
+	bullet.rotate_object_local(Vector3.FORWARD, _t * 24.0)
+	var dir := (to - from).normalized()
+	var side := dir.cross(Vector3.UP).normalized()
+	cam.near = 0.05
+	cam.fov = 48.0
+	cam.position = p - dir * lerpf(0.9, 1.5, u) + side * 0.16 + Vector3(0, lerpf(0.13, 0.2, u), 0)
+	cam.look_at(p + dir * 3.0)
+	_jolt()
+
+## The hit, seen from beside her along the shore, behind the cover line, where nothing stands in between.
+func cam_hit(s: int, dt: float) -> void:
+	var w = women[s]
+	var sx := -1.0 if w.position.x > 0.0 else 1.0
+	steps[s].visible = false
+	var at: Vector3 = Vector3(w.position.x + sx * 3.1, 1.45, line_z(s) - ahead(s) * 0.9)
+	var to: Vector3 = Vector3(w.position.x, 0.95, line_z(s) - ahead(s) * 0.1)
+	if dt <= 0.0:
+		cam.position = at
+	else:
+		cam.position += Vector3(-sx * dt * 0.35, 0, 0)
+	cam.look_at(to)
+	cam.fov = 48.0
+	_jolt()
+
+## In front of a woman (the end of the duel, the shop's turntable).
+func cam_face(s: int, dt: float, dist: float = 3.3, turn: float = 0.0) -> void:
+	var w = women[s]
+	cover_root.visible = false       # what is left of her wall would stand between
+	var f := Vector3(sin(turn) * 0.8, 0, ahead(s)).normalized()
+	_glide(w.position + f * dist + Vector3(0, 1.35, 0), w.position + Vector3(0, 1.0, 0), 50.0, dt, 4.0)
+
+func _process(dt: float) -> void:
+	_t += dt
+	_place_blobs()
+	shake = maxf(0.0, shake - dt * 1.6)
+	if shot_flash != null and shot_flash.light_energy > 0.0:
+		shot_flash.light_energy = maxf(0.0, shot_flash.light_energy - dt * 40.0)
+	if tracer != null and tracer.visible:
+		tracer.set_meta("left", float(tracer.get_meta("left", 0.0)) - dt)
+		if float(tracer.get_meta("left")) <= 0.0:
+			tracer.visible = false
+	for m in money:
+		var c = m.node.get_node_or_null("Spin")
+		if c != null:
+			c.rotation.y = _t * 3.0
+			c.position.y = 0.55 + sin(_t * 3.0 + m.x) * 0.06
+	for i in range(puffs.size() - 1, -1, -1):
+		puffs[i][1] -= dt
+		if puffs[i][1] <= 0.0:
+			puffs[i][0].queue_free()
+			puffs.remove_at(i)
+	if chunks_awake > 0.0:
+		chunks_awake -= dt
+		var d := minf(dt, 0.04)
+		for i in CHUNKS:
+			var c: Dictionary = chunks[i]
+			if not c.on:
+				continue
+			c.v.y -= 11.0 * d
+			c.p += c.v * d
+			c.r += c.w * d
+			var lie: float = 0.06 * c.s
+			if c.p.y < lie and c.v.y < 0.0 and _on_land(c.p):
+				c.p.y = lie
+				c.v = Vector3(c.v.x * 0.45, -c.v.y * 0.28, c.v.z * 0.45)
+				c.w *= 0.35
+				if c.v.length() < 0.5:
+					c.v = Vector3.ZERO
+					c.w = Vector3.ZERO
+			elif c.p.y < -20.0:
+				c.on = false
+			chunk_mm.set_instance_transform(i, Transform3D(Basis.from_euler(c.r).scaled(Vector3.ONE * c.s), c.p))
+
+static func _on_land(p: Vector3) -> bool:
+	return absf(p.x) < 9.5 and (p.z > -3.2 or p.z < -GAP + 3.2) and p.y > -0.5

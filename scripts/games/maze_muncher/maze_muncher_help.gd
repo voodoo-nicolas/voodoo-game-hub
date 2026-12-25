@@ -13,6 +13,7 @@ const HOW := [
 	"The tunnel at the sides takes you across the maze — spirits slow down in it.",
 	"Clear all the dots for the next level: the spirits get faster and stay scared for less time.",
 	"Each spirit hunts its own way: green chases you, violet cuts you off, blue works with green, bone-white keeps its distance.",
+	"❤ Continue gives you three lives back in the same maze after game over, once a game. Your best score stays as it was before.",
 	"⏸ pauses; Resume on the Home screen keeps your score, lives and the dots left.",
 ]
 const TIPS := [

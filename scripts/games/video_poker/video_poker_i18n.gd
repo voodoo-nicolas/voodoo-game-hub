@@ -575,6 +575,7 @@ const STRINGS := {
 		"Royal Flush": "Escalera real",
 		"Royal Treatment": "Trato real",
 		"Royal flushes": "Escaleras reales",
+		"Ruby": "Rubí",
 		"Ruby shines all in.": "Ruby brilla con un all-in.",
 		"SIT & GO": "SIT & GO",
 		"STAKES": "APUESTAS",

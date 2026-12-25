@@ -22,6 +22,7 @@ var index: int = 0
 var scores: Array = []
 var hints: int = 0
 var solved: Array = []          # per player: puzzles solved
+var clean: int = 0              # points of puzzles solved without a hint: what a solo round posts to the board
 
 func load_data() -> void:
 	if not data.en.is_empty():
@@ -57,6 +58,7 @@ func new_game(t: int, p: int, use_spanish: bool) -> void:
 	index = 0
 	current = 0
 	hints = 0
+	clean = 0
 	scores = []
 	solved = []
 	for i in players:
@@ -104,6 +106,8 @@ func points_now() -> int:
 func solve_current() -> int:
 	var pts := points_now()
 	scores[current] += pts
+	if hints == 0:
+		clean += pts
 	solved[current] += 1
 	_advance()
 	return pts
@@ -139,7 +143,7 @@ func winner() -> int:
 
 func to_dict() -> Dictionary:
 	return {"spanish": spanish, "tier": tier, "players": players, "current": current, "queue": queue, "index": index,
-		"scores": scores, "hints": hints, "solved": solved}
+		"scores": scores, "hints": hints, "solved": solved, "clean": clean}
 
 func from_dict(d: Dictionary) -> bool:
 	var q = d.get("queue", [])
@@ -164,4 +168,5 @@ func from_dict(d: Dictionary) -> bool:
 	for i in players:
 		scores.append(int(sc[i]) if i < sc.size() else 0)
 		solved.append(int(sv[i]) if i < sv.size() else 0)
+	clean = int(d.get("clean", scores[0]))   # a round saved before 2026-12-24 counts whole
 	return true

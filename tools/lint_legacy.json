@@ -6,8 +6,7 @@
   "block_escape",
   "color_sort",
   "water_flow",
-  "wilson",
-  "wordle"
+  "wilson"
  ],
  "blank_title": [
   "ball_run",
@@ -17,8 +16,6 @@
  "description_word_counts": [
   "crypt_crawler",
   "minesweeper",
-  "mini_golf",
-  "moon_lander",
-  "sky_hop"
+  "mini_golf"
  ]
 }

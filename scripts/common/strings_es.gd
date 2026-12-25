@@ -471,6 +471,7 @@ const ES := {
 	"Spanish word checking in Wordle": "Verificación de palabras en español en Wordle",
 	"Spins": "Giros",
 	"Spirit Board, Tarot, Fortune Ball. Also keeps Skull mode off.": "Tablero Espiritual, Tarot, Bola de la Fortuna. También mantiene apagado el modo Calavera.",
+	"Sports": "Deportes",
 	"Standard": "Estándar",
 	"Standard, or Superlite: no pictures, for older phones.": "Estándar, o Superligero: sin imágenes, para móviles antiguos.",
 	"Start here": "Empieza aquí",

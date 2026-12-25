@@ -1,9 +1,9 @@
 game_id,category,menu_style,landing_type,background,palette,font,carousel_idea,date
-chess,board,carousel (flagship),full,art (landing_bg),gold / dark wood,title.ttf,y,2026-12-14
+chess,board,carousel (flagship),full,art (landing_bg),gold / dark wood,title.ttf,y,2026-12-24
 sudoku,board,carousel (stock),compact,owner's picture (hero.webp) on near-black,blue 6fb6ff / green PLAY / white,kit,y,2026-12-24
 minesweeper,board,S10 Bento,full,art (landing_bg.jpg),own art palette,title.ttf,n,2026-12-14
 tictactoe,board,S11 Stickers,full,drawn,sticker colours,title.ttf,n,2026-12-14
-connect4,board,S9 Marquee,full,drawn,red / yellow discs,title.ttf,n,2026-12-14
+connect4,board,S9 Marquee,full,drawn,red / yellow discs,title.ttf,n,2026-12-24
 checkers,board,S3 Rail,full,drawn,red / cream,Russo One,n,2026-12-15
 reversi,board,S8 Split,full,drawn,lime green / black / white,Racing Sans One,n,2026-12-15
 sea_battle,board,art landing (own picture),full,art (landing_bg.jpg),navy / steel,kit,n,2026-12-15
@@ -15,7 +15,7 @@ peg_solitaire,board,S4 Monument (was S10 Bento; S17 tried),full,drawn,orange / t
 lights_out,board,S7 Diegetic Cinema,full,drawn,yellow / cyan / magenta on black,title.ttf,n,2026-12-15
 box_pusher,board,S6 Stone Slabs,full,drawn,amber / tan / green on brown,title.ttf,n,2026-12-15
 fifteen_puzzle,board,S12 Filigree Crest (was S8 Split; S16 Brass tried),full,drawn,blue / white / yellow on navy,title.ttf,n,2026-12-15
-g2048,board,S18 Diamond Tree (was S2 Center Ring),full,drawn,orange / coral / yellow on brown,title.ttf,n,2026-12-15
+g2048,board,S18 Diamond Tree (was S2 Center Ring),full,drawn,orange / coral / yellow on brown,title.ttf,n,2026-12-24
 kakuro,board,S13 Holo Panel (was S4 Monument),full,drawn,cyan / amber / red on charcoal,title.ttf,n,2026-12-15
 nonogram,board,S16 Brass Plaque (was S10 Bento; S5 Scroll not built),full,drawn,pixel pink / cyan / yellow / green on slate,title.ttf,n,2026-12-15
 code_breaker,board,S17 Staircase (was S7 Cinema),full,drawn,cyan / magenta / yellow + deep red on black,title.ttf,n,2026-12-15
@@ -40,7 +40,7 @@ paint_numbers,puzzle,S3 Rail (kept; also Checkers + Calcudoku),full,drawn (blurr
 water_flow,puzzle,carousel (stock; own Landing; wide-window layout added),full,drawn (tap + glass),water blue / green PLAY on near-black,kit,y,2026-12-16
 block_escape,puzzle,S10 Bento (kept; also Mines + Arrow Pop),full,art (landing.jpg blocks),red / green / purple / orange blocks on navy,title.ttf,n,2026-12-16
 hangman,word,S4 Monument (kept),full,drawn (neon gallows) + light rays,bone / lime on olive black,title.ttf,n,2026-12-16
-wordle,word,S9 Marquee (new; was old stacked kit Landing; first Marquee in Word),full,drawn (WORDS / VIRAL tiles),green / yellow tiles on night blue,kit,n,2026-12-16
+wordle,word,S9 Marquee (new; was old stacked kit Landing; first Marquee in Word),full,drawn (WORDS / VIRAL tiles),green / yellow tiles on night blue,kit,n,2026-12-24
 word_search,word,S6 Stone Slabs (kept),full,drawn (letter grid) over hills,yellow / pink / teal slabs on dusk blue,title.ttf,n,2026-12-16
 crossword,word,S3 Rail (kept),full,drawn (NEON crossing tiles) over bokeh,cyan / gold / white on near-black,title.ttf,n,2026-12-16
 anagrams,word,S16 Brass (kept),full,drawn (tilted letter tiles) + gears,gold / brass / teal,title.ttf,n,2026-12-16
@@ -66,25 +66,25 @@ brick_breaker,arcade,carousel (stock; owner's picture whole; was Marquee),full,o
 bird_hop,arcade,carousel (stock; one screen; was Slabs),full,owner picture (tall cut upright / full painting wide) with light streaks (code),yellow / sky blue / violet,own bubbly title,y,2026-12-24
 alien_attack,arcade,carousel (stock; one screen; was Ghost),full,owner picture whole on a drifting starfield with marching invaders (code),lime / violet / cyan,title painted in the picture,y,2026-12-24
 frog_crossing,arcade,carousel (stock; one screen; was Stickers),full,owner picture whole (moonlit river + road); in wide windows the bands run on with logs and cars (code),green / yellow / river blue,own chunky title,y,2026-12-24
-gem_match,arcade,Holo (was Ring),full,drawn neon gem grid on nebula,pink / green / blue gems + amber PLAY,own bubbly title,n,2026-12-17
-simon,arcade,Marquee (kept; repeat OK in a big category),full,drawn 4-colour pad on starfield,red / green / blue / yellow,own outlined title,n,2026-12-17
-whack_a_mole,arcade,Stickers (kept; repeat OK),full,art (fairground mole box),orange / green / yellow,own chunky title,n,2026-12-17
-reaction_test,arcade,Ransom (was Split: no phone art),full,drawn lightning bolt on green/paper split,green / red / paper,own cut-out title,n,2026-12-17
-bubble_pop,arcade,Slabs (kept; repeat OK),full,drawn bubbles on purple hills,pink / yellow / cyan / green,own bubbly title,n,2026-12-17
-rock_blaster,arcade,Cinema (kept; repeat OK),full,drawn neon rocks + ship,orange / pink / yellow / violet,own pixel title,n,2026-12-17
-city_defense,arcade,S4 Monument over drawn neon city after intro film (kept; box-free 2026-12-22),full,film + neon city,blue / orange / neon,own,n,2026-12-22
-maze_muncher,arcade,Marquee (kept; tried Diamond: logo clipped on PC; Brass: logo hidden),full,drawn muncher + spirits on starfield,cyan / yellow / pink,own outlined title,n,2026-12-17
-moon_lander,arcade,Monument (kept),full,drawn neon lander + ridge,white / amber / violet,own stencil title,n,2026-12-17
-stack_tower,arcade,Bento (was Monument: one-row PLAY too small),full,drawn neon tower on sunburst,orange / amber / blue,own heavy title,n,2026-12-17
-sky_hop,arcade,Ring (kept; waits on the shared Ring fix),full,drawn night sky + hills,sky blue / mint / navy,own bubbly title,n,2026-12-17
-air_hockey,arcade,own carousel Landing (kept; box-free + wide layout),full,3D arcade hall + table,green PLAY / cyan / pink,own neon title,y,2026-12-21
-barrel_climb,arcade,old kit Landing over owner painting (kept; new panel cut),full,art (owner pixel painting, title painted in),rust / gold / steel blue,painted title (kit text title on PC),n,2026-12-17
-cannon_duel,arcade,own carousel Landing + live demo battle (kept),full,drawn hills + cannons,green PLAY / cyan / coral,own chunky title,y,2026-12-17
-crypt_crawler,arcade,Ghost (kept),full,drawn neon corridor + skull,orange / red / violet,own dripping title,n,2026-12-17
-mini_golf,arcade,own carousel Landing (kept),full,drawn course hole,lime / green / night navy,own chunky title,y,2026-12-17
-pool,cards & table,Rail (kept),full,owner photo (pool hall),green / wood / gold,own script title,n,2026-12-17
-tilt_maze,puzzle,Cinema (kept),full,owner painting (wooden maze) + neon maze drawing,violet / cyan / lime,own striped title,n,2026-12-17
-bug_chain,puzzle,Ghost (kept),full,drawn bug chain on starfield,yellow / violet / gold,own brush title,n,2026-12-17
+gem_match,arcade,Holo (was Ring),full,drawn neon gem grid on nebula,pink / green / blue gems + amber PLAY,own bubbly title,n,2026-12-24
+simon,arcade,Marquee (kept; repeat OK in a big category),full,drawn 4-colour pad on starfield,red / green / blue / yellow,own outlined title,n,2026-12-24
+whack_a_mole,arcade,Stickers (kept; repeat OK),full,art (fairground mole box),orange / green / yellow,own chunky title,n,2026-12-24
+reaction_test,arcade,Ransom (was Split: no phone art),full,drawn lightning bolt on green/paper split,green / red / paper,own cut-out title,n,2026-12-24
+bubble_pop,arcade,Slabs (kept; repeat OK),full,drawn bubbles on purple hills,pink / yellow / cyan / green,own bubbly title,n,2026-12-24
+rock_blaster,arcade,Cinema (kept; repeat OK),full,drawn neon rocks + ship,orange / pink / yellow / violet,own pixel title,n,2026-12-24
+city_defense,arcade,S4 Monument over drawn neon city after intro film (kept; box-free 2026-12-22),full,film + neon city,blue / orange / neon,own,n,2026-12-24
+maze_muncher,arcade,Marquee (kept; tried Diamond: logo clipped on PC; Brass: logo hidden),full,drawn muncher + spirits on starfield,cyan / yellow / pink,own outlined title,n,2026-12-24
+moon_lander,arcade,Monument (kept),full,drawn neon lander + ridge,white / amber / violet,own stencil title,n,2026-12-24
+stack_tower,arcade,Bento (was Monument: one-row PLAY too small),full,drawn neon tower on sunburst,orange / amber / blue,own heavy title,n,2026-12-24
+sky_hop,arcade,Ring (kept; big ring under the drawing since 2026-12-24),full,drawn night sky + hills,sky blue / mint / navy,own bubbly title,n,2026-12-24
+air_hockey,arcade,own carousel Landing (kept; box-free + wide layout),full,3D arcade hall + table,green PLAY / cyan / pink,own neon title,y,2026-12-24
+barrel_climb,arcade,S1 Corner Ghost over owner painting (was old kit Landing),full,art (owner pixel painting, title painted in),rust / gold / steel blue,painted title (kit text title on PC),n,2026-12-24
+cannon_duel,arcade,own carousel Landing + live demo battle (kept),full,drawn hills + cannons,green PLAY / cyan / coral,own chunky title,y,2026-12-24
+crypt_crawler,arcade,Ghost (kept),full,drawn neon corridor + skull,orange / red / violet,own dripping title,n,2026-12-24
+mini_golf,arcade,own carousel Landing (kept),full,drawn course hole,lime / green / night navy,own chunky title,y,2026-12-24
+pool,cards & table,Rail (kept),full,owner photo (pool hall),green / wood / gold,own script title,n,2026-12-24
+tilt_maze,puzzle,Cinema (kept),full,owner painting (wooden maze) + neon maze drawing,violet / cyan / lime,own striped title,n,2026-12-24
+bug_chain,puzzle,Ghost (kept),full,drawn bug chain on starfield,yellow / violet / gold,own brush title,n,2026-12-24
 hover_duel,action,Holo (was Monument),full,owner terrain art + live 3D ships,sky blue / signal red / navy,kit title (two colours),n,2026-12-17
 mini_golf_3d,action,own carousel Landing (kept; bare ← 🏆 ⚙; wide window: PLAY on the picture's grass),full,owner's painted garden course (whole; petals + a rolling putt on top),grass green / sky blue / title yellow,painted in the art,y,2026-12-23
 ancient_assassins,action,Ghost-style list over 3D hero (kept),full,owner painting + 3D character,gold / green / jungle brown,own serif title,n,2026-12-17
@@ -135,16 +135,16 @@ dominoes,dice,S11 Stickers (new; was Monument = Shut the Box),compact,dark dotte
 pig,dice,S6 Slabs (kept),compact,plum hills + neon dice logo,pinks,own title.ttf,n,2026-12-18
 bunco,dice,owner picture Landing on a phone (kept); S16 Brass Plaque over the picture on a wide window (new),compact,owner picture (bears at a dice table),orange / green / violet,own title.ttf,n,2026-12-18
 ship_captain_crew,dice,S3 Rail List (kept),compact,navy bokeh + neon dice logo,gold / blue,own title.ttf,n,2026-12-18
-party_spinner,party,S9 Bento Tiles (new; was S2 Center Ring),compact,night gradient + the 16-sector wheel as art,red / yellow / blue,own title.ttf,n,2026-12-18
-charades,party,S7 Split over the owner picture's wide cut (new; the game is always sideways),compact,owner picture (actor on a stage; painted title),purple / yellow,painted title (own title.ttf on older apps),n,2026-12-18
-truth_or_dare,party,S13 Ransom Note (new; was S8 Split = Charades' wide Landing),compact,pink / dotted paper split + two neon cards,pink / green / black,own title.ttf,n,2026-12-18
-fortune_ball,party,S1 Corner Ghost (kept),compact,night violet + the crystal ball with the eye,violet / blue / indigo,own title.ttf,n,2026-12-18
-spirit_board,party,S4 Monument (new; was S1 Ghost = Fortune Ball),compact,near-black violet + the board with planchette,lilac / mint / candle gold,own title.ttf (dripping),n,2026-12-18
-fastest_finger,party,S11 Sticker Board (kept),compact,dark brown dotted + GO discs,yellow / orange / red,own title.ttf,n,2026-12-18
-emoji_guess,party,S8 Marquee (new; was S11 Stickers = Fastest Finger),compact,purple gradient + bulb frame,gold / pink / cyan / violet,own title.ttf,n,2026-12-18
-who_am_i,party,S10 Bento Grid (kept),compact,dark green + question mark disc,lime / green / teal,own title.ttf,n,2026-12-18
-tarot,party,Landing style List over painted table (kept; landing_styles.gd),full,painted fortune-teller table + mist + candle lights,gold / indigo / violet,painted title art,n,2026-12-18
-hue_hunt,party,S13 Holo Panel (new; was S11 Stickers: title cut on PC),compact,dark indigo + viewfinder frame + camera on a pedestal,red / green / blue sensor triad + gold,own title.ttf,n,2026-12-18
+party_spinner,party,carousel (stock; one screen; was Bento),full,owner picture whole on violet with falling confetti (code),yellow / pink / blue / green,title painted in the picture,y,2026-12-24
+charades,party,carousel (stock; one screen; was Split),full,owner picture whole: the wide cut sideways and the tall one upright; sweeping stage lights (code),purple / yellow,title painted in the picture,y,2026-12-24
+truth_or_dare,party,carousel (stock; Landing + setup with two decks; was Ransom Note),full,owner picture whole on night violet with rising sparks (code),pink / orange / blue,title painted in the picture,y,2026-12-24
+fortune_ball,party,carousel (stock; Landing + two voices; was Corner Ghost),full,owner picture whole in drifting smoke and bubbles (code),grey violet / ice blue,title painted in the picture,y,2026-12-24
+spirit_board,party,carousel (stock; Landing + two ways to ask; was Monument),full,owner picture whole with candlelight and teal wisps (code),black / teal / candle orange,own title above the picture,y,2026-12-24
+fastest_finger,party,carousel (stock; Landing + players and challenge; was Sticker Board),full,owner picture whole over turning show rays (code),blue / red / yellow,title painted in the picture,y,2026-12-24
+emoji_guess,party,carousel (stock; Landing + players and difficulty; was Marquee),full,owner picture whole with faint emoji floating (code),indigo / yellow / pink,title painted in the picture,y,2026-12-24
+who_am_i,party,carousel (stock; Landing + players and clue speed; was Bento Grid),full,owner picture whole in mist under a constellation (code),slate blue / ice / violet,title painted in the picture,y,2026-12-24
+tarot,party,carousel (stock; Landing + readings as pictures; was painted List),full,the owner's two table pictures whole (upright / wide) with mist and gold dust (code),violet / gold,painted title (landing_title.webp; text in Spanish),y,2026-12-24
+hue_hunt,party,carousel (stock; Landing + ways to hunt; was Holo Panel),full,owner picture whole in lamplight dust with a viewfinder (code),sepia / red / lamp gold,title painted in the picture,y,2026-12-24
 guess_person,party,Stock carousel (kept; menu_carousel.gd, face-card thread),compact,near-black + the cover's crowd of faces,gold / green PLAY,kit font,y,2026-12-18
 quick_math,intelligence,S8 Marquee (new; was S6 Slabs = Rectangles),compact,night blue gradient + bulb frame + 7 x 8 = 56,cyan / yellow / pink / green,own title.ttf,n,2026-12-18
 arrow_cube,puzzle,S18 Diamond Tree (kept 2026-12-22),compact,deep blue starfield + the owner picture whole in the logo slot (was a code-drawn cube),ice cyan / amber,kit font,n,2026-12-22
@@ -163,3 +163,4 @@ bunco,dice,S4 Monument over the owner picture on phones / S16 Brass on PC (kept)
 ship_captain_crew,dice,S3 Rail List (kept; two columns in a low wide window),compact,navy bokeh + neon dice logo,gold / blue,own title.ttf,n,2026-12-24
 bolt_towers,puzzle,Carousel stock (new game),full,the live 3D table in a teal workshop,teal / amber / wood,Open Sans (kit),y,2026-12-24
 digit_danger,puzzle,carousel (stock; also Knot Untie + Water Flow: owner rule for simple games),full,drawn (charcoal + caution tape; a board that solves itself),caution yellow / red / pastel tiles on charcoal,own title.ttf (Bowlby One SC),y,2026-12-24
+sniper_shot,action,carousel (stock),full,owner's art (landing_bg) + live 3D,gold ffc93a / red ff4a3d,Racing Sans One,y,2026-12-24

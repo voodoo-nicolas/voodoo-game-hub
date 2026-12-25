@@ -43,6 +43,29 @@ func reset() -> void:
 	_swap_cells = []
 	_fill_fresh()
 
+## Save / resume and the Continue help (2026-12-24).
+const CONTINUE_TIME := 20.0
+
+func to_dict() -> Dictionary:
+	return {"grid": grid.duplicate(), "score": score, "time": time_left, "best_chain": best_chain}
+
+func from_dict(d: Dictionary) -> bool:
+	var g: Array = d.get("grid", [])
+	if g.size() != SIZE * SIZE:
+		return false
+	reset()
+	for i in g.size():
+		grid[i] = clampi(int(g[i]), 0, BOMB)
+	score = int(d.get("score", 0))
+	time_left = float(d.get("time", 0.0))
+	best_chain = int(d.get("best_chain", 0))
+	return true
+
+func more_time() -> void:
+	time_left = CONTINUE_TIME
+	multiplier = 1
+	_since_last_match = 999.0
+
 ## The clock and the multiplier window run on real time.
 func tick(delta: float) -> void:
 	time_left = maxf(0.0, time_left - delta)

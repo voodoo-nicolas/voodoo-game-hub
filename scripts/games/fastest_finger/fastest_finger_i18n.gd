@@ -18,6 +18,7 @@ const STRINGS := {
 		"Badges": "Logros",
 		"Be the first to tap the right answer. First to 5 points wins the match.": "Sé el primero en tocar la respuesta correcta. El primero en llegar a 5 puntos gana.",
 		"Best score": "Mejor puntaje",
+		"Carousel": "Carrusel",
 		"Challenge": "Desafío",
 		"Choose how to play": "Elige cómo jugar",
 		"Classic": "Clásico",
@@ -64,6 +65,7 @@ const STRINGS := {
 		"More": "Más",
 		"More games": "Más juegos",
 		"Multiplayer": "Multijugador",
+		"New game": "Nueva partida",
 		"Next help in %d h %d min.": "La próxima ayuda en %d h %d min.",
 		"No friends on this board yet.": "Aún no hay amigos en esta tabla.",
 		"No help needed right now.": "Ahora no hace falta ayuda.",
@@ -81,6 +83,7 @@ const STRINGS := {
 		"One phone": "Un teléfono",
 		"Opponent disconnected — waiting...": "Tu rival se desconectó — esperando...",
 		"Opponent's turn (%s)": "Turno del rival (%s)",
+		"Options": "Opciones",
 		"Paused": "En pausa",
 		"Play": "Jugar",
 		"Play 10 matches": "Juega 10 partidas",
@@ -169,6 +172,7 @@ const STRINGS := {
 		"🔊 Sound": "🔊 Sonido",
 		"🔔 Game invites": "🔔 Invitaciones a jugar",
 		"🛟 Helps": "🛟 Ayudas",
+		"🧑 Play alone": "🧑 Jugar solo",
 	},
 }
 

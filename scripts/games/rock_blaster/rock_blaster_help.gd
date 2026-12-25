@@ -12,6 +12,7 @@ const HOW := [
 	"The field wraps around: fly off one edge and you come back on the other — and so do the rocks.",
 	"A rock that hits your ship costs a life. You start with 3 and get one more every 10,000 points. A new ship blinks for a moment and can't be hit.",
 	"Clear every rock for the next wave: more rocks, a little faster each time.",
+	"❤ Continue gives you three ships back in the same wave after game over, once a game. Your best score stays as it was before.",
 	"⏸ pauses and keeps the game; Resume on the Home screen carries on.",
 ]
 const TIPS := [

@@ -1,0 +1,171 @@
+{
+ "hash": "5953a03d662a83ac",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🙂  EASY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🎱 Shoot (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🎱 Shoot (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "spin",
+   "boxes": 2,
+   "names": [
+    "⊙ Centre (Button)",
+    "✓ Done (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@53 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@300 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🙂  EASY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🎱 Shoot (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🎱 Shoot (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "spin",
+   "boxes": 2,
+   "names": [
+    "⊙ Centre (Button)",
+    "✓ Done (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@53 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@300 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🙂  EASY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🎱 Shoot (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🎱 Shoot (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "spin",
+   "boxes": 2,
+   "names": [
+    "⊙ Centre (Button)",
+    "✓ Done (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@53 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@300 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

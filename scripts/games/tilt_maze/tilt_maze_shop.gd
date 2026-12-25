@@ -10,6 +10,7 @@ extends RefCounted
 ## Coins for a maze: the first clear pays BASE + PER_STAR x stars; later, each
 ## new star pays PER_STAR; any other replay REPLAY. No falls adds CLEAN.
 ## The Daily Maze pays DAILY + DAILY_STREAK x streak (streak counted up to 5), once a day.
+const HomeKit = preload("res://scripts/games/tilt_maze/home_kit.gd")
 const BASE := 10
 const PER_STAR := 5
 const REPLAY := 2
@@ -49,6 +50,12 @@ static func coins(p: Dictionary) -> int:
 static func owns(p: Dictionary, kind: String, id: String) -> bool:
 	if price_of(kind, id) == 0:
 		return true
+	if HomeKit.full_access():
+		return true   # looks only, so all of it is free while subscribed (money model, owner 2026-12-23)
+	return bought(p, kind, id)
+
+## Paid for with coins: stays the player's when a subscription ends.
+static func bought(p: Dictionary, kind: String, id: String) -> bool:
 	var owned = p.get("owned", {})
 	return owned is Dictionary and owned.get(kind, []).has(id)
 

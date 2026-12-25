@@ -264,9 +264,6 @@
  "*.jpg, *.jpeg, *.png, *.webp ; Images": [
   "scripts\\hub\\profile_screen.gd"
  ],
- "+points": [
-  "scripts\\games\\bubble_pop\\bubble_pop_game.gd"
- ],
  "-Command": [
   "scripts\\common\\pc_updater.gd"
  ],
@@ -375,6 +372,9 @@
  "10 losses": [
   "scripts\\games\\death\\death_help.gd"
  ],
+ "2 JUGADORES": [
+  "scripts\\games\\cannon_duel\\cannon_duel_carousel.gd"
+ ],
  ": %dh %02dm": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
  ],
@@ -384,9 +384,6 @@
  "?mode=link": [
   "scripts\\common\\auth.gd"
  ],
- "Abe": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Abril": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -395,13 +392,6 @@
  ],
  "Agosto": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Amara": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Ana": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "April": [
   "scripts\\account\\consent_screen.gd"
@@ -417,13 +407,6 @@
  ],
  "Backdrop_": [
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
- ],
- "Bea": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Ben": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Best round: ": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd"
@@ -479,12 +462,15 @@
  "Cactus_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
+ "Cactus_2": [
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
+ ],
+ "Cactus_4": [
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
+ ],
  "Cam": [
   "scripts\\games\\ancient_assassins\\aa_character.gd",
   "scripts\\games\\ancient_assassins\\aa_landing.gd"
- ],
- "Carla": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Casual game": [
   "scripts\\games\\chess\\chess_engine.gd",
@@ -517,11 +503,11 @@
  "Costumes": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
- "Cover": [
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
- ],
  "Create": [
   "scripts\\games\\death\\death_carousel.gd"
+ ],
+ "Crouch_Fwd_Loop": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
  "DEV (F9)": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -539,10 +525,6 @@
  "DejaVu Sans font": [
   "scripts\\common\\third_party.gd"
  ],
- "Dev": [
-  "scripts\\hub\\categories.gd",
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Diciembre": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -554,9 +536,6 @@
  ],
  "ESC_OWN_GAMES": [
   "scripts\\common\\gamepad_cursor.gd"
- ],
- "Elsa": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "En desarrollo": [
   "scripts\\hub\\categories.gd"
@@ -577,14 +556,14 @@
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
+ "Eyebrow": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
+ ],
  "Febrero": [
   "scripts\\account\\consent_screen.gd"
  ],
  "February": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Femi": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Finishes": [
   "scripts\\games\\evolution\\evolution_carousel.gd",
@@ -598,9 +577,6 @@
  ],
  "Free demo": [
   "scripts\\hub\\layout_d.gd"
- ],
- "Gala": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Game speed: x%s": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -623,24 +599,17 @@
  "Grow to size N": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
- "Gus": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "HUB_CORE": [
   "scripts\\common\\boot.gd"
  ],
  "HUB_SOLO": [
   "scripts\\common\\solo.gd"
  ],
- "Hana": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
- ],
  "Heal + 3 lives": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
- "Hugo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ "Hit_Chest": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
  "Icon": [
   "scripts\\games\\death\\death_game.gd"
@@ -651,29 +620,14 @@
  "In development": [
   "scripts\\hub\\categories.gd"
  ],
- "Ines": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Info/Tag": [
   "scripts\\hub\\layout_d.gd"
  ],
  "Intro": [
   "scripts\\games\\death\\death_game.gd"
  ],
- "Iris": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Ivo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Jade": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "January": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Joel": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Julio": [
   "scripts\\account\\consent_screen.gd"
@@ -687,23 +641,11 @@
  "Junio": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Kim": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Kofi": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Left": [
   "scripts\\games\\death\\death_game.gd"
  ],
  "Legendary": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
- ],
- "Lena": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Leo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Level 28": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
@@ -713,9 +655,6 @@
  ],
  "LibreOffice es_MX Hunspell dictionary": [
   "scripts\\common\\third_party.gd"
- ],
- "Lucia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "MPL 1.1 (option of the MPL/GPL/LGPL tri-licence)": [
   "scripts\\common\\third_party.gd"
@@ -729,11 +668,11 @@
  "Mayo": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Mia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ "Mid": [
+  "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
  ],
- "Milo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ "Mid/Panel": [
+  "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
  ],
  "Minigolf 3D": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_carousel.gd"
@@ -746,15 +685,6 @@
  ],
  "Nayra": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
- ],
- "Nico": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Noor": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Nora": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Noto Color Emoji font": [
   "scripts\\common\\third_party.gd"
@@ -771,17 +701,9 @@
  "Octubre": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Olga": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Omar": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Pablo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "PalmTree_1": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
+  "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
  ],
  "PalmTree_1.glb": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
@@ -790,26 +712,24 @@
   "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "PalmTree_3": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
+  "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
  ],
  "PalmTree_4": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
- "Partidas ganadas": [
-  "scripts\\games\\solitaire\\solitaire_victory.gd"
- ],
  "Path": [
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\death\\death_carousel.gd"
- ],
- "Pia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Pictures/IQ Test": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
  ],
  "PineTree_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
+ "PineTree_Snow_4": [
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
  ],
  "Plant_2": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
@@ -826,9 +746,6 @@
  "Public domain": [
   "scripts\\common\\third_party.gd"
  ],
- "Quin": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "RED MIST": [
   "scripts\\games\\red_mist\\red_mist_game.gd"
  ],
@@ -837,12 +754,6 @@
  ],
  "RYYRRY.": [
   "scripts\\common\\game_teasers_puzzle.gd"
- ],
- "Rami": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Raul": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
@@ -863,13 +774,6 @@
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
- "Rocket": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd",
-  "scripts\\games\\charades\\charades_engine.gd"
- ],
- "Rosa": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Row": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
@@ -885,9 +789,6 @@
  "ST#E": [
   "scripts\\common\\game_logos_rest.gd"
  ],
- "Sami": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "September": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -901,9 +802,6 @@
  "Social": [
   "scripts\\common\\achievements.gd",
   "scripts\\common\\avatar.gd"
- ],
- "Sofia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Speed x%d": [
   "scripts\\games\\evolution\\evolution_game.gd"
@@ -932,23 +830,11 @@
  "Tank: add me": [
   "scripts\\games\\evolution\\evolution_game.gd"
  ],
- "Tara": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Theo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "To size 10": [
   "scripts\\games\\evolution\\evolution_game.gd"
  ],
- "Tom": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Turn on Color names in ⚙ Options to see the name of a color when you pick it up, in your language or in English and Spanish.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
- ],
- "Umar": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Up": [
   "scripts\\games\\death\\death_game.gd"
@@ -959,9 +845,6 @@
  "VGH1.": [
   "scripts\\common\\auth.gd"
  ],
- "Vera": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Warn": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
  ],
@@ -971,26 +854,14 @@
  "Web: couldn't mount ": [
   "scripts\\common\\web.gd"
  ],
- "Wes": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Windows": [
   "scripts\\common\\pc_updater.gd"
- ],
- "Yan": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Yara": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
- "Yuki": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Zen %d×%d": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
- ],
- "Zoe": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "[font_size=26][b]%s[/b][/font_size]": [
   "scripts\\common\\consent.gd"
@@ -1099,9 +970,6 @@
  ],
  "bbbbbbbbbbbbbbbbbbbbbddddAAAAAAAAAAbbbbbbbbbbbbbbbbbbbbbbbbgggbbbbbbbbbbbbblllll": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
- ],
- "big spots": [
-  "scripts\\games\\bug_chain\\bug_chain_art.gd"
  ],
  "c_<id>#<n>": [
   "scripts\\common\\achievements.gd"
@@ -1273,9 +1141,6 @@
  "free-tier item '%s' needs a paid-tier ingredient": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
- "ganada / s": [
-  "scripts\\games\\solitaire\\solitaire_victory.gd"
- ],
  "get the day started": [
   "scripts\\games\\wilson\\wilson_engine.gd"
  ],
@@ -1434,6 +1299,9 @@
  ],
  "iq-test-%d.png": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
+ ],
+ "is this player a subscriber right now?": [
+  "scripts\\games\\sniper_shot\\sniper_shot_progress.gd"
  ],
  "item '%s' has unknown tier %s": [
   "scripts\\games\\creation\\creation_engine.gd"
@@ -1707,8 +1575,14 @@
  "tap to remove": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
  ],
- "tarot-day-%d": [
-  "scripts\\games\\tarot\\tarot_engine.gd"
+ "tex/%s.webp": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
+ ],
+ "tex/%s_t.png": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
+ ],
+ "tex/hair%d.png": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
  "the glow needs to attract more predators": [
   "scripts\\games\\evolution\\evolution_engine.gd"
@@ -1751,9 +1625,6 @@
  ],
  "uuumuuuummmmmmmmmmpAAAzzzzwwcccpppppcppmmmmmuuuuummmmmmuuuuuuummmkkkkkkkkkkkkkkk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
- ],
- "v%d_%s_%d_%d.png": [
-  "scripts\\games\\bug_chain\\bug_chain_game.gd"
  ],
  "viralgamingservice@gmail.com": [
   "scripts\\common\\brand.gd"

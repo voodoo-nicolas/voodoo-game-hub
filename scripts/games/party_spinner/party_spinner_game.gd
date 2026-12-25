@@ -4,8 +4,8 @@ extends Control
 ## a new move every few seconds so nobody has to leave the mat.
 
 const PSEngine = preload("res://scripts/games/party_spinner/party_spinner_engine.gd")
-## Landing menu style: S9 Bento Tiles (docs/MENU_STYLES.md); was S2 Center Ring until the Dec-2026 audit.
-const MenuStyles = preload("res://scripts/games/party_spinner/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was S9 Bento Tiles, menu_styles.gd; S2 Center Ring before).
+const Carousel = preload("res://scripts/games/party_spinner/party_spinner_carousel.gd")
 const HomeKit = preload("res://scripts/games/party_spinner/home_kit.gd")
 ## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
 const SoundLib = preload("res://scripts/games/party_spinner/sound_lib.gd")
@@ -157,13 +157,14 @@ func _build_ui() -> void:
 	side.add_child(bm)
 	var spin_btn := Button.new()
 	spin_btn.text = tr("🌀 Spin")
-	spin_btn.custom_minimum_size = Vector2(260, 84)
+	var bw := minf(260.0, (get_viewport_rect().size.x - 64.0) / 2.0)   # both fit at the largest text size
+	spin_btn.custom_minimum_size = Vector2(bw, 84)
 	spin_btn.add_theme_font_size_override("font_size", 32)
 	spin_btn.set_meta("sfx", "")  # the wheel ticks itself
 	spin_btn.pressed.connect(_spin)
 	row.add_child(spin_btn)
 	auto_btn = Button.new()
-	auto_btn.custom_minimum_size = Vector2(260, 84)
+	auto_btn.custom_minimum_size = Vector2(bw, 84)
 	auto_btn.add_theme_font_size_override("font_size", 24)
 	HomeKit.bare_button(auto_btn, HomeKit.BUTTON)  # STANDARDS §19f: only Spin keeps a box
 	auto_btn.pressed.connect(_cycle_auto)
@@ -305,8 +306,15 @@ func _build_home() -> void:
 		# Dec-2026 audit: was S2 Center Ring, whose single row read "MULTIPLAYER" inside an empty ring
 		# with the wheel only a faint watermark. Bento gives one big Spin button over the wheel.
 		# "landing": "ring",
-		"landing": "bento",
-		"landing_style": MenuStyles,
+		# Since 2026-12-24 the carousel standard with the owner's picture (was "landing": "bento", MenuStyles).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"landing_art": true,
+		"art": "res://games/party_spinner/landing_bg.jpg",
 		"title_font": "res://games/party_spinner/title.ttf",
 		"title_colors": [Color("ff4d4d"), Color("ffd23c"), Color("3c8cff")],
 		"landing_colors": [Color("14102a"), Color("241c48")],

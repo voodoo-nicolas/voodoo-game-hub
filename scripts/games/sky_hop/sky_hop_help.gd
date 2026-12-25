@@ -11,6 +11,7 @@ const HOW := [
 	"Cyan platforms are solid. Purple ones slide back and forth. Pink ones crumble the moment you land on them. Green springs launch you extra high.",
 	"The higher you go, the further apart the platforms are. Fall off the bottom of the screen and the game is over.",
 	"Your score is the highest point you reached.",
+	"❤ Continue: after a fall ends your climb, a new ledge catches you (Reloaded: three hearts on the last stone). Once a climb. Your best score stays as it was before.",
 	"⏸ pauses and keeps the climb; Resume on the Home screen carries on.",
 	"🗼 Reloaded: climb a 3D stone tower in the sky. Hold left or right to run round it; reach the golden top with the glowing ring to clear the level. Every level is a taller, harder tower.",
 	"Reloaded traps: wooden trapdoors open and shut (open = you drop through), metal spikes pop up (landing on them costs a heart), sandy stones crumble, blue stones slide. Red mushrooms bounce you high.",

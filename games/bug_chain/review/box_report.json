@@ -1,0 +1,181 @@
+{
+ "hash": "33f8bc0a251016fc",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@299 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@299 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "over",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@46 (PanelContainer)",
+    "CONTINUE  ❤ 1 (Button)",
+    "@PanelContainer@307 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "over_out",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@46 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@299 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@306 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@46 (PanelContainer)",
+    "CONTINUE  ❤ 1 (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over_out",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@46 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@299 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@306 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "over",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@46 (PanelContainer)",
+    "CONTINUE  ❤ 1 (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "over_out",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@46 (PanelContainer)",
+    "Play Again (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  }
+ ]
+}
