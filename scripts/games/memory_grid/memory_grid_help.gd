@@ -11,7 +11,8 @@ const HOW := [
 	"Find them all to clear the level. Each level has more tiles and a bigger grid.",
 	"Tapping a tile that wasn't lit costs one of your 3 lives, and you try a new pattern of the same level. Lose all 3 and the game ends.",
 	"Your score is the number of levels cleared.",
-	"⏸ pauses. A game is quick, so it isn't saved for later.",
+	"⏸ stops the clock and hides the game. Leave whenever you like: Resume carries on from there.",
+	"❤ Extra life gives you one more life in this game. Records then stay as they were before you used it.",
 ]
 const TIPS := [
 	"Look for shapes (a line, an L, a corner) instead of memorizing single tiles.",

@@ -17,6 +17,7 @@ const Table = preload("res://scripts/games/video_poker/video_poker_table.gd")
 const AI = preload("res://scripts/games/video_poker/video_poker_ai.gd")
 const Eval = preload("res://scripts/games/video_poker/video_poker_eval.gd")
 const Cards = preload("res://scripts/games/video_poker/video_poker_cards.gd")
+const DailyChips = preload("res://scripts/games/video_poker/daily_chips.gd")
 const Chips = preload("res://scripts/games/video_poker/video_poker_chips.gd")
 const SoundLib = preload("res://scripts/games/video_poker/sound_lib.gd")
 const View = preload("res://scripts/games/video_poker/video_poker_view.gd")
@@ -56,8 +57,9 @@ const CHIPS_PATH := "user://video_poker_chips.json"
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 
 const START_CHIPS := 1000
-## Below this (and nothing at a table) the house tops you up to START_CHIPS.
-const REFILL_BELOW := 100
+## Below this (and nothing at a table) you are out until the day's new chips (daily_chips.gd). Until 2026-12-24
+## the house topped you up at once.
+const BROKE_BELOW := 10
 ## Cash tables: [small blind, big blind, buy-in]. You can sit with 40% of it.
 const STAKES := [[10, 20, 1000], [50, 100, 5000], [250, 500, 25000]]
 const STAKE_NAMES := ["Low stakes", "Mid stakes", "High stakes"]
@@ -107,6 +109,7 @@ var history = History.new()   # every hand played, to user://video_poker_history
 ## "" (Home) | cash | tourney | local | online | practice | vp | training
 var mode := ""
 var chips := START_CHIPS
+var purse := {}             # the day's chips (daily_chips.gd), saved with them
 var prefs := {"variant": "holdem", "limit": "nl", "opps": 3, "level": 1, "coach": false, "stakes": 0, "players": 2,
 	"four_color": false, "odds": false, "piles": true, "tfmt": 0, "tstack": 1, "tspeed": 1,
 	"ofmt": 0, "oseats": 4, "ofill": true, "ostack": 1, "ospeed": 1, "oturn": 1, "emotes": true}
@@ -200,9 +203,11 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	rng.randomize()
 	_load_chips()
+	_daily_chips()  # before the Landing is built, which shows them
 	_build_ui()
+	note = ""
 	if info:
-		info.high("Most chips", chips + _saved_table_chips())
+		info.high("Most chips", DailyChips.fair(purse, chips + _saved_table_chips()))
 	started = false
 	_show_screen("")
 	# [Dec-2026 audit] CloudSave: the profile (XP, level, career stars) follows the account;
@@ -247,6 +252,8 @@ func _load_chips() -> void:
 	var d = SaveUtil.read(CHIPS_PATH)
 	if d != null:
 		chips = int(d.get("chips", START_CHIPS))
+		var pu = d.get("purse", {})
+		purse = pu if pu is Dictionary else {}
 		var p: Dictionary = d.get("prefs", {})
 		for k in prefs:
 			if p.has(k):
@@ -287,7 +294,7 @@ func _load_chips() -> void:
 		_save_chips()
 
 func _save_chips() -> void:
-	SaveUtil.write(CHIPS_PATH, {"chips": chips, "prefs": prefs})
+	SaveUtil.write(CHIPS_PATH, {"chips": chips, "prefs": prefs, "purse": purse})
 
 ## Chips sitting at a saved cash table (not in `chips` while seated).
 func _saved_table_chips() -> int:
@@ -301,14 +308,32 @@ func _saved_table_chips() -> int:
 			return int(s.stack)  # chips already in a pot stay there
 	return 0
 
-## Nothing left to play with: the house tops you up.
-func _refill_if_broke() -> bool:
-	if chips >= REFILL_BELOW or _saved_table_chips() > 0:
-		return false
-	chips = START_CHIPS
-	_save_chips()
-	note = tr("Out of chips? The house spots you %s.") % View._chips(START_CHIPS)
-	return true
+## The day's chips (owner 2026-12-24): once a day the stack is filled up to 1,000, a subscriber's to 3,000.
+## Lost = done until tomorrow; tournaments, Career, Training and friends' tables don't need chips.
+func _daily_chips() -> bool:
+	var day: int = int(purse.get("day", -1))
+	var add: int = DailyChips.top_up(purse, chips + _saved_table_chips(), HomeKit.full_access())
+	if add > 0:
+		chips += add
+		note = tr("Today's chips: +%s") % DailyChips.num(add)
+	if add > 0 or int(purse.get("day", -1)) != day:
+		_save_chips()
+	return add > 0
+
+func _is_broke() -> bool:
+	return chips < BROKE_BELOW and _saved_table_chips() <= 0
+
+func _broke_text() -> String:
+	return tr("Out of chips for today") + ". " + DailyChips.wait_text()
+
+## The quiet subscriber line, where the player ran out (null when there is nothing to offer).
+func _chips_offer() -> Button:
+	if HomeKit.full_access() or not HomeKit.can_offer():
+		return null
+	var b := HomeKit.neon_button(tr("★ Subscribers get %s chips a day. Tap to see.") % DailyChips.num(DailyChips.SUB), HomeKit.GOLD, 22, 60)
+	HomeKit.bare_button(b, HomeKit.GOLD)
+	b.pressed.connect(home.open_offer)
+	return b
 
 func _update_most_chips() -> void:
 	if not info:
@@ -318,7 +343,7 @@ func _update_most_chips() -> void:
 		var me := _hero_seat()
 		if me >= 0:
 			total += int(t.seats[me].stack)
-	info.high("Most chips", total)
+	info.high("Most chips", DailyChips.fair(purse, total))
 
 # ---------- building the screen ----------
 
@@ -442,7 +467,7 @@ func _build_ui() -> void:
 	training.info = info
 	var modes: Array = [
 		{"text": "💰 Cash game", "sub": "Sit down with the computer. Leave any time.", "action": _ask_cash},
-		{"text": "🎯 Career", "sub": "Eight tables, a boss at each one. Beat them to open the next", "action": _open_career},
+		{"text": "🎯 Career", "sub": "A boss at every table. Beat them to open the next", "action": _open_career},
 		{"text": "🏆 Tournaments", "sub": "Tournament, Sit & Go or Heads-up: everyone starts equal, last one standing wins", "action": _ask_tourney},
 		{"text": "🎰 Video Poker", "sub": "Jacks or Better, played with your chips", "action": _start_vp, "color": HomeKit.PINK},
 		{"text": "🎓 Training", "sub": "A coach at the table, hand rankings and drills", "action": _open_training, "color": HomeKit.LIME},
@@ -465,7 +490,7 @@ func _build_ui() -> void:
 		"landing": "carousel",
 		"landing_style": Carousel,
 		"records": true,
-		"pause": "carousel",
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
 		"card_look": Callable(Carousel, "card_look"),
 		"howto_steps": Callable(Carousel, "howto_steps"),
 		"pause_look": Callable(Carousel, "pause_look"),
@@ -476,7 +501,7 @@ func _build_ui() -> void:
 		"resume_text": _resume_text,
 		"restart": _restart,
 		"board": "Most chips",
-		"board_note": "The most chips you've ever had. Play chips only.",
+		"board_note": "The most chips you've ever had. Play chips only. A subscriber's bigger daily stack counts as if it were the free one.",
 		"online": online,
 		"options": _add_options,
 		# "more": [["📈 My stats", HomeKit.PURPLE, _open_all_stats]],  # was: Landing "More"; My stats now under 🏆 Records → Stats
@@ -513,6 +538,7 @@ func _build_table_screen() -> void:
 	pause_btn = Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(72, 60)
+	HomeKit.bare_button(pause_btn, HomeKit.GOLD)  # §19f: bare icons in the bar
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	var titles := VBoxContainer.new()
@@ -534,12 +560,14 @@ func _build_table_screen() -> void:
 	coach_btn.text = "🎓"
 	coach_btn.custom_minimum_size = Vector2(72, 60)
 	coach_btn.toggle_mode = true
+	HomeKit.bare_button(coach_btn, HomeKit.LIME)
 	coach_btn.pressed.connect(_toggle_coach)
 	bar.add_child(coach_btn)
 	emote_btn = Button.new()
 	emote_btn.text = "💬"
 	emote_btn.custom_minimum_size = Vector2(72, 60)
 	emote_btn.visible = false
+	HomeKit.bare_button(emote_btn, HomeKit.PURPLE)
 	emote_btn.pressed.connect(_toggle_emotes)
 	bar.add_child(emote_btn)
 	# A free corner for the floating ⚙ tab (the whole table below is tappable).
@@ -571,10 +599,10 @@ func _build_table_screen() -> void:
 	pm.add_child(col)
 	coach_panel = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(HomeKit.LIME, 0.07)
+	# (a lime frame until 2026-12-24; now a line at its left: §19f)
+	sb.bg_color = Color(HomeKit.LIME, 0.0)
 	sb.border_color = Color(HomeKit.LIME, 0.6)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(12)
+	sb.border_width_left = 3
 	for side in ["left", "right"]:
 		sb.set("content_margin_" + side, 12)
 	for side in ["top", "bottom"]:
@@ -593,9 +621,16 @@ func _build_table_screen() -> void:
 		["Pot", _size_preset.bind("pot")], ["All in", _size_preset.bind("all")], ["+", _step_raise.bind(1)]]
 	for s in specs:
 		var b := HomeKit.neon_button(tr(s[0]), HomeKit.MAGENTA, 22, 56)
+		HomeKit.bare_button(b, HomeKit.MAGENTA)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.autowrap_mode = TextServer.AUTOWRAP_OFF
 		b.clip_text = true
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:   # narrow margins: "All in" was cut at extra large text
+			var narrow: StyleBox = b.get_theme_stylebox(st).duplicate()
+			narrow.content_margin_left = 2
+			narrow.content_margin_right = 2
+			b.add_theme_stylebox_override(st, narrow)
+		b.size_flags_stretch_ratio = 0.5 if s[0] in ["−", "+"] else 1.0
 		b.pressed.connect(s[1])
 		size_row.add_child(b)
 		PokerFx.press(b)
@@ -609,11 +644,13 @@ func _build_table_screen() -> void:
 	bm.add_child(action_row)
 	fold_btn = _action_button("Fold", HomeKit.DIM, _on_fold)
 	fold_btn.set_meta("sfx", "")
+	HomeKit.bare_button(fold_btn, HomeKit.GOLD)
 	call_btn = _action_button("Call", HomeKit.CYAN, _on_call)
 	call_btn.set_meta("sfx", "")
 	raise_btn = _action_button("Raise", HomeKit.MAGENTA, _on_raise)
 	raise_btn.set_meta("sfx", "")
 	leave_btn = _action_button("Leave table", HomeKit.DIM, _on_leave)
+	HomeKit.bare_button(leave_btn, HomeKit.GOLD)
 	next_btn = _action_button("Next hand ▶", HomeKit.LIME, _on_next)
 	next_btn.set_meta("sfx", "")
 	get_viewport().size_changed.connect(_fit_table_layout)
@@ -704,6 +741,7 @@ func _build_cover() -> void:
 	ready.pressed.connect(_on_cover_ready)
 	box.add_child(ready)
 	var pause := HomeKit.neon_button(tr("⏸ Pause"), HomeKit.DIM, 26, 64)
+	HomeKit.bare_button(pause, HomeKit.GOLD)
 	pause.pressed.connect(_on_pause)
 	box.add_child(pause)
 
@@ -720,7 +758,7 @@ func _show_screen(which: String) -> void:
 # ---------- Home ----------
 
 func _add_home_options(box: VBoxContainer) -> void:
-	_refill_if_broke()
+	_daily_chips()
 	chips_label = HomeKit.label("", 30, HomeKit.GOLD.lerp(Color.WHITE, 0.35), false, true)
 	box.add_child(chips_label)
 	_update_chips_label()
@@ -759,10 +797,7 @@ func _toggle(text: String, color: Color, group: ButtonGroup) -> Button:
 	b.toggle_mode = true
 	b.button_group = group
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var on := HomeKit.neon_box(color, "pressed")
-	on.bg_color = Color(color, 0.45)
-	on.set_border_width_all(3)
-	b.add_theme_stylebox_override("pressed", on)
+	HomeKit.bare_button(b, color)  # §19f: the pick is underlined (a lit box until 2026-12-24)
 	return b
 
 func _update_chips_label() -> void:
@@ -793,6 +828,8 @@ func _pick_limit(l: String) -> void:
 func _update_limit_buttons() -> void:
 	var forced: String = Table.rules_for(str(prefs.variant)).forced_limit()
 	for i in limit_btns.size():
+		if not is_instance_valid(limit_btns[i]):   # Options was closed: its buttons are gone
+			continue
 		var l: String = Table.LIMITS[i]
 		limit_btns[i].disabled = forced != "" and l != forced
 		limit_btns[i].button_pressed = l == prefs.limit
@@ -860,7 +897,7 @@ func _update_landing_chips() -> void:
 func _on_landing_shown() -> void:
 	if home.visible:
 		menu_variant = ""
-		_refill_if_broke()
+		_daily_chips()
 		_rebuild_picker()
 
 func _on_picker_extra(key: String) -> void:
@@ -922,6 +959,31 @@ func _add_options(body: VBoxContainer) -> void:
 func review_play() -> void:
 	home.play_now(_quick_game)
 
+## The out-of-chips message, a cash sheet and Career for hub.py boxes.
+func review_out() -> void:
+	chips = 0
+	home.hide_home()
+	_ask_cash()
+
+func review_cash() -> void:
+	chips = 3000
+	home.hide_home()
+	_ask_cash()
+
+func review_career() -> void:
+	_close_sheet()
+	_open_career()
+
+func review_training() -> void:
+	_open_training()
+
+func review_menu() -> void:
+	home._style.open_variant("holdem")
+
+func review_stakes() -> void:
+	home.go_screen("stakes")
+	home._style._pick_stake(0)
+
 func _close_menu() -> void:
 	menu_variant = ""
 	_show_screen("")
@@ -967,7 +1029,7 @@ func _affordable_stakes() -> int:
 
 ## ▶ Quick game: a cash table at the last stakes and opponents, no sheet.
 func _quick_game() -> void:
-	_refill_if_broke()
+	_daily_chips()
 	var st := _affordable_stakes()
 	if st < 0:
 		return
@@ -1024,6 +1086,7 @@ func _open_sheet(title: String, build: Callable, start_text: String, start: Call
 	go.pressed.connect(start)
 	box.add_child(go)
 	var cancel := HomeKit.neon_button(tr("Cancel"), HomeKit.DIM, 26, 66)
+	HomeKit.bare_button(cancel, HomeKit.GOLD)
 	cancel.pressed.connect(_cancel_sheet)
 	box.add_child(cancel)
 
@@ -1051,7 +1114,7 @@ func _set_pref(i: int, key: String, offset: int) -> void:
 	_save_chips()
 
 func _ask_cash() -> void:
-	_refill_if_broke()
+	_daily_chips()
 	_open_sheet(tr("💰 Cash game"), _cash_rows, "Sit down", _sit_cash)
 
 func _cash_rows(box: VBoxContainer) -> void:
@@ -1059,6 +1122,11 @@ func _cash_rows(box: VBoxContainer) -> void:
 	if note != "":
 		box.add_child(HomeKit.label(note, 22, HomeKit.LIME, true, true))
 		note = ""
+	if chips < int(STAKES[0][2] * MIN_BUYIN):
+		box.add_child(HomeKit.label(_broke_text() if _is_broke() else DailyChips.wait_text(), 24, HomeKit.WHITE, true, true))
+		var offer := _chips_offer()
+		if offer != null:
+			box.add_child(offer)
 	box.add_child(home.section("Stakes"))
 	var group := ButtonGroup.new()
 	var best := 0
@@ -2307,6 +2375,7 @@ func _ask_friends() -> void:
 
 func _friends_rows(box: VBoxContainer) -> void:
 	var join := HomeKit.neon_button(tr("🔑 Join a friend's table"), HomeKit.CYAN, 26, 70)
+	HomeKit.bare_button(join, HomeKit.CYAN)
 	join.pressed.connect(_join_friends)
 	box.add_child(join)
 	box.add_child(HomeKit.label(tr("Or host one: pick the table, then share its code. Everyone plays on their own phone."), 22, HomeKit.DIM, true, true))
@@ -2476,6 +2545,7 @@ func _toggle_emotes() -> void:
 	for i in EMOTES.size():
 		var e: String = EMOTES[i]
 		var b := HomeKit.neon_button(tr(e), HomeKit.PURPLE, 36 if e.length() <= 2 else 20, 76)
+		HomeKit.bare_button(b, HomeKit.PURPLE)
 		b.custom_minimum_size.x = 128
 		b.pressed.connect(_send_emote.bind(i))
 		grid.add_child(b)
@@ -2514,19 +2584,21 @@ func _show_emote(seat: int, i: int) -> void:
 func _start_vp() -> void:
 	mode = "vp"
 	started = true
-	_refill_if_broke()
+	_daily_chips()
 	_show_screen("vp")
 	var saved = SaveUtil.read(VP_SAVE_PATH)
 	machine.open(chips, saved if saved != null else {})
 	if note != "":
 		machine.result_label.text = note
 		note = ""
+	elif _is_broke():
+		machine.result_label.text = _broke_text()
 
 func _on_machine_chips(c: int) -> void:
 	chips = c
 	_save_chips()
 	if info:
-		info.high("Most chips", chips + _saved_table_chips())
+		info.high("Most chips", DailyChips.fair(purse, chips + _saved_table_chips()))
 	SaveUtil.write(VP_SAVE_PATH, machine.state())
 
 func _on_machine_hand(win: int, hand_name: String) -> void:
@@ -2537,10 +2609,12 @@ func _on_machine_hand(win: int, hand_name: String) -> void:
 		if hand_name == "Royal Flush":
 			info.add("Royal flushes")
 	SaveUtil.write(VP_SAVE_PATH, machine.state())
-	if chips < machine.engine.coin and _refill_if_broke():
+	if chips < machine.engine.coin and _daily_chips():
 		machine.open(chips, machine.state())
 		machine.result_label.text = note
 		note = ""
+	elif _is_broke():
+		machine.result_label.text = _broke_text()
 
 # ---------- Training ----------
 

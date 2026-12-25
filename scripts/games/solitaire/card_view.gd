@@ -9,6 +9,7 @@ var _press_at := Vector2.ZERO
 var _pressing := false
 var _suppress_press := false
 
+const CardBacks = preload("res://scripts/games/solitaire/card_backs.gd")
 const WIDTH := 84
 const HEIGHT := 118
 
@@ -47,6 +48,7 @@ func setup(p: String, p_index: int, c_index: int) -> void:
 	pile_index = p_index
 	card_index = c_index
 	custom_minimum_size = Vector2(WIDTH, HEIGHT)
+	set_meta("piece", true)  # a card, not a control box (§19f; tools/shot.gd)
 	flat = false
 	focus_mode = Control.FOCUS_NONE
 
@@ -111,7 +113,7 @@ func show_face_down() -> void:
 	suit_label.visible = false
 	_face_down = true
 	_rim = Color.WHITE if classic else COLOR_BORDER
-	_base_color = CLASSIC_BACK if classic else COLOR_BACK
+	_base_color = CardBacks.face() if classic else COLOR_BACK
 	_set_style(_base_color, false)
 	queue_redraw()
 
@@ -164,7 +166,8 @@ func _draw() -> void:
 	if not (classic and _face_down):
 		return
 	var inner := Rect2(Vector2(7, 7), size - Vector2(14, 14))
-	draw_rect(inner, CLASSIC_BACK_LINE, false, 1.5)
+	var back_line: Color = CardBacks.line()  # CLASSIC_BACK_LINE until the card backs (2026-12-24)
+	draw_rect(inner, back_line, false, 1.5)
 	var step := 12.0
 	var x := -inner.size.y
 	while x < inner.size.x:
@@ -172,8 +175,8 @@ func _draw() -> void:
 		var b := a + Vector2(inner.size.y, inner.size.y)
 		var c := inner.position + Vector2(x + inner.size.y, 0)
 		var d := c + Vector2(-inner.size.y, inner.size.y)
-		draw_line(_clip(inner, a, b, true), _clip(inner, a, b, false), CLASSIC_BACK_LINE, 1.0)
-		draw_line(_clip(inner, c, d, true), _clip(inner, c, d, false), CLASSIC_BACK_LINE, 1.0)
+		draw_line(_clip(inner, a, b, true), _clip(inner, a, b, false), back_line, 1.0)
+		draw_line(_clip(inner, c, d, true), _clip(inner, c, d, false), back_line, 1.0)
 		x += step
 
 ## The start (or end) of segment a-b clipped to rect r (a-b runs at 45°).

@@ -855,10 +855,14 @@ TERRAIN_GEN = TEMPLATES / "terrain_gen.gd"
 MENU_CAROUSEL = TEMPLATES / "menu_carousel.gd"
 # The dice kit (Dec-2026 audit): one shaded, tumbling die for every dice game; copied the same way.
 DICE_KIT = TEMPLATES / "dice_kit.gd"
+# Card backs (tier perks 2026-12-24): the subscriber looks of every card game; copied the same way.
+CARD_BACKS = TEMPLATES / "card_backs.gd"
+# Daily chips (owner 2026-12-24): the one-a-day stack of Blackjack and Poker; copied the same way.
+DAILY_CHIPS = TEMPLATES / "daily_chips.gd"
 #KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL)
 # Subscriber backgrounds, focus pause, wide layout for puzzle / board / word games (tier perks, 2026-12-25).
 GAME_EXTRAS = TEMPLATES / "game_extras.gd"
-KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL, DICE_KIT, GAME_EXTRAS)
+KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL, DICE_KIT, CARD_BACKS, DAILY_CHIPS, GAME_EXTRAS)
 
 
 def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
@@ -1384,6 +1388,7 @@ NO_HELPS = {
     "voodoo_iq": "a scored test: a help would change what the score means",
     "trace_it": "a tracing tool with no score or fail state",
     "trivia_battle": "head to head on one phone: a help favours one player",
+    "sketch_it": "teams against each other on one phone: more time would favour one team (money model, 2026-12-25)",
     "war": "pure luck, no choices to help with",
     "bunco": "pure luck, no choices to help with",
     "video_poker": "the free Coach (Options) already advises every decision",

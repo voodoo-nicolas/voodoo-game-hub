@@ -11,6 +11,7 @@ const HOW := [
 	"Tap a card to move it (with the cards below it) to the best spot.",
 	"A complete King-to-Ace run in one suit is removed from the table.",
 	"Tap the stock (top left) to deal one new card onto every column. Every column needs at least one card first.",
+	"📅 Daily deal: the same cards for everyone, new every day.",
 	"Choose 1, 2 or 4 suits for a new game — more suits is much harder.",
 	"⏸ pauses and keeps the deal; Resume on the Home screen picks it up.",
 ]

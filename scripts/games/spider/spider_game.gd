@@ -11,6 +11,7 @@ const SoundLib = preload("res://scripts/games/spider/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
 const LIB_SOUNDS := {"card_deal": "casino/card_place", "card_place": "casino/card_place", "card_flip": "casino/card_slide", "card_shuffle": "casino/card_shuffle"}
 const Cards = preload("res://scripts/games/spider/spider_cards.gd")
+const CardBacks = preload("res://scripts/games/spider/card_backs.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -29,7 +30,14 @@ var engine: SpiderEngine
 var board: Control
 var info_label: Label
 var suits_btn: Button
+var title_label: Label
 var win_dialog: ColorRect
+## A 💡 Hint was used in this deal: the win is not counted on the board or as a record (§17.2c).
+var helped := false
+## The day of the Daily deal in play ("2026-12-24"), "" for a normal deal.
+var daily := ""
+const DAILY_PATH := "user://spider_daily.json"   # {"done": {day: moves}}
+const DAILY_BACK := 30                           # days in the archive (subscribers)
 var started := false  # a deal is on (not just the one behind Home)
 var suit_choice: int = 1
 var flash_col: int = -1
@@ -38,6 +46,7 @@ var flash_timer: Timer
 func _ready() -> void:
 	preload("res://scripts/games/spider/spider_i18n.gd").install(self)
 	Orientation.lock_portrait()
+	# portrait-only ok: one centred table, sized by the window's height too, so a wide window shows all of it
 	engine = SpiderEngine.new()
 	_build_ui()
 	_start_new_game()
@@ -92,11 +101,13 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
-	hub_btn.custom_minimum_size = Vector2(76, 64)
+	hub_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(hub_btn, HomeKit.PURPLE)  # §19f: a bare icon
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
 	var title := Label.new()
+	title_label = title
 	title.text = tr("🕷️ Spider")
 	title.add_theme_font_size_override("font_size", 30)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -105,7 +116,9 @@ func _build_ui() -> void:
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
-	new_btn.pressed.connect(_start_new_game)
+	new_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(new_btn, HomeKit.PURPLE)  # §19f
+	new_btn.pressed.connect(_new_random)
 	bar.add_child(new_btn)
 
 	info_label = Label.new()
@@ -132,11 +145,13 @@ func _build_ui() -> void:
 	undo_btn.text = tr("↶ Undo")
 	undo_btn.custom_minimum_size = Vector2(200, 68)
 	undo_btn.add_theme_font_size_override("font_size", 26)
+	HomeKit.bare_button(undo_btn, HomeKit.PURPLE)  # §19f
 	undo_btn.pressed.connect(_on_undo)
 	controls.add_child(undo_btn)
 	suits_btn = Button.new()
 	suits_btn.custom_minimum_size = Vector2(260, 68)
 	suits_btn.add_theme_font_size_override("font_size", 26)
+	HomeKit.bare_button(suits_btn, HomeKit.PURPLE)  # §19f
 	suits_btn.pressed.connect(_cycle_suits)
 	controls.add_child(suits_btn)
 
@@ -147,10 +162,11 @@ func _build_ui() -> void:
 	add_child(flash_timer)
 
 	win_dialog = UI.build_dialog(tr("You Win!"), [
-		{"text": tr("Play Again"), "action": _start_new_game},
+		{"text": tr("Play Again"), "action": _new_random},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(win_dialog)
+	_bare_dialog(win_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/spider/spider_help.gd"))
 	_build_home()
@@ -158,16 +174,31 @@ func _build_ui() -> void:
 		add_child(info)
 	add_child(SettingsDrawer.new())
 
+## §19f: only the first button of the result card keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
 func _cycle_suits() -> void:
 	suit_choice = {1: 2, 2: 4, 4: 1}[suit_choice]
+	_new_random()
+
+## A new deal that is not the Daily one.
+func _new_random() -> void:
+	daily = ""
 	_start_new_game()
 
+## The time played is saved with the game. False for a game saved before that was so: its time is not known, so it sets no Best time.
+var _clock_known := true
+
 func _start_new_game() -> void:
+	_clock_known = true
 	started = true
 	result_recorded = false
 	if info:
 		info.start_clock()
-	engine.new_game(suit_choice)
+	helped = false
+	engine.new_game(suit_choice, -1 if daily == "" else daily_seed(daily))
 	_sfx("card_shuffle")
 	win_dialog.visible = false
 	_refresh()
@@ -178,6 +209,7 @@ func _on_undo() -> void:
 
 func _refresh() -> void:
 	suits_btn.text = tr("Suits: %d (new game)") % suit_choice
+	title_label.text = tr("🕷️ Spider") if daily == "" else "📅 " + _day_text(daily)
 	info_label.text = tr("Moves: %d   Runs: %d/8   Deals left: %d") % [engine.moves, engine.completed, engine.stock.size() / 10]
 	board.queue_redraw()
 
@@ -189,6 +221,7 @@ func _clear_flash() -> void:
 
 func _card_size() -> Vector2:
 	var w: float = floor((board.size.x - 16.0) / 10.0) - 4.0
+	w = minf(w, floor(board.size.y * 0.24 / 1.4))  # wide windows: capped by the height too (§8.4)
 	return Vector2(w, floor(w * 1.4))
 
 func _col_x(c: int) -> float:
@@ -253,6 +286,8 @@ func _on_board_input(event: InputEvent) -> void:
 			elif not engine.stock.is_empty():
 				info_label.text = tr("Fill every empty column before dealing.")
 		return
+	if pos.x < _col_x(0) - 12.0 or pos.x > _col_x(9) + cs.x + 12.0:
+		return
 	var c := clampi(int((pos.x - _col_x(0)) / (cs.x + 4.0)), 0, 9)
 	var col: Array = engine.cols[c]
 	if col.is_empty():
@@ -284,15 +319,20 @@ func _after_change() -> void:
 	if engine.is_won():
 		SaveUtil.delete(SAVE_PATH)
 		win_dialog.get_meta("message_label").text = tr("Cleared in %d moves!") % engine.moves
-		if info and not result_recorded:
+		if daily != "":
+			_daily_done(daily, engine.moves)
+		if helped:
+			win_dialog.get_meta("message_label").text += "\n" + tr("Won with a hint: not counted in the records.")
+		if info and not result_recorded and not helped:
 			result_recorded = true
 			var suits: String = {1: "1 suit", 2: "2 suits", 4: "4 suits"}.get(engine.suits, "%d suits" % engine.suits)
 			info.add("Games won")
 			info.celebrate("You win!")
 			info.add("Games won (%s)" % suits)
 			var secs: float = info.stop_clock()
-			var fast: bool = info.low("Best time (%s)" % suits, secs)
-			win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
+			var fast: bool = _clock_known and info.low("Best time (%s)" % suits, secs)
+			if _clock_known:
+				win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
 			if fast:
 				win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
 		win_dialog.visible = true
@@ -303,6 +343,10 @@ const TITLE_FOR_HOME := preload("res://scripts/games/spider/spider_help.gd").TIT
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 hint per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
+		"play": [{"text": "📅 Daily deal", "sub": "The same cards for everyone", "action": _open_daily, "card": true}],
 		# Menu style (docs/MENU_STYLES.md): S1 Corner Ghost; colours complementary purple/lime.
 		"landing": "ghost",
 		"landing_style": MenuStyles,
@@ -324,11 +368,108 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": func(): var d = SaveUtil.read(SAVE_PATH); return "" if d == null else tr("Suits: %d") % int(d.suits),
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Makes one good move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "Makes one good move for you. A deal won with a hint does not count in Games won or the best times.", "action": _help_move}],
 		"board": "Games won",
 		"board_note": "Games won, any number of suits.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _redraw_cards)
+
+# ---------- subscriber extra: the daily archive (4 suits stays free for everyone, owner 2026-12-24) ----------
+
+## The days before today belong to subscribers.
+static func _archive_locked() -> bool:
+	return not HomeKit.full_access() and HomeKit.can_offer()
+
+static func daily_seed(day: String) -> int:
+	return int(day.replace("-", "")) * 7919
+
+## One suit on odd days, two on even ones: never the hard mode.
+static func daily_suits(day: String) -> int:
+	return 1 if int(day.right(2)) % 2 == 1 else 2
+
+static func _day_back(n: int) -> String:
+	# noon, so a clock change never skips or repeats a day
+	var noon: int = int(Time.get_unix_time_from_datetime_string(Time.get_date_string_from_system() + "T12:00:00"))
+	return Time.get_date_string_from_unix_time(noon - n * 86400)
+
+const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+func _day_text(day: String) -> String:
+	var p := day.split("-")
+	return "%d %s" % [int(p[2]), tr(MONTHS[int(p[1]) - 1])]
+
+func _daily_state() -> Dictionary:
+	var d = SaveUtil.read(DAILY_PATH)
+	return d.done if d is Dictionary and d.get("done") is Dictionary else {}
+
+func _daily_done(day: String, moves: int) -> void:
+	var done := _daily_state()
+	if not done.has(day) or int(done[day]) > moves:
+		done[day] = moves
+	SaveUtil.write(DAILY_PATH, {"done": done})
+
+## 📅 Daily deal: today's for everyone, the days before for subscribers.
+func _open_daily() -> void:
+	var parts: Array = home.card(tr("📅 Daily deal"))
+	var body: VBoxContainer = parts[1]
+	var done := _daily_state()
+	var today := _day_back(0)
+	body.add_child(HomeKit.label(tr("The same cards for everyone, new every day."), 24, HomeKit.DIM, true, true))
+	var go := HomeKit.neon_button("▶ " + tr("Today") + ("  ✔" if done.has(today) else ""), HomeKit.GO, 32, 96)
+	go.name = "Today"
+	go.pressed.connect(_play_day.bind(today, parts[0]))
+	body.add_child(go)
+	var locked := _archive_locked()
+	if HomeKit.full_access() or locked:
+		body.add_child(home._section(tr("Earlier days") + ("  🔒" if locked else "")))
+		if locked:
+			body.add_child(HomeKit.label(tr("★ Subscribers can play the last 30 days."), 22, HomeKit.DIM, true, true))
+		var grid := GridContainer.new()
+		grid.columns = clampi(int((size.x - 60.0) / 128.0), 3, 5)   # extra large text: 5 ran off a phone's right edge
+		body.add_child(grid)
+		for n in range(1, DAILY_BACK + 1):
+			var day := _day_back(n)
+			var b := Button.new()
+			b.text = _day_text(day) + (" ✔" if done.has(day) else "")
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.custom_minimum_size = Vector2(0, 96)
+			b.add_theme_font_size_override("font_size", 24)
+			HomeKit.bare_button(b, HomeKit.GO)
+			b.modulate.a = 0.6 if locked else 1.0
+			b.pressed.connect(_play_day.bind(day, parts[0]))
+			grid.add_child(b)
+	home.show_card(parts[0])
+
+func _play_day(day: String, overlay: Control) -> void:
+	if day != _day_back(0) and _archive_locked():
+		home.open_offer()
+		return
+	home.close_card(overlay)
+	home.play_now(_start_day.bind(day))
+
+func _start_day(day: String) -> void:
+	SaveUtil.delete(SAVE_PATH)
+	daily = day
+	suit_choice = daily_suits(day)
+	_start_new_game()
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_win() -> void:
+	engine.completed = 8
+	_after_change()
+
+func review_long() -> void:
+	engine.cols[3] = []
+	for i in 22:
+		engine.cols[3].append((12 - i % 13) + 13 * (i % 2))
+	engine.down[3] = 5
+	engine.completed = 3
+	_refresh()
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -351,6 +492,7 @@ func _draw_home_logo(c: Control) -> void:
 			HomeKit.glow_polyline(c, PackedVector2Array([s + a, s + a + Vector2(side * h * 0.22, -h * 0.1), s + a + Vector2(side * h * 0.32, h * 0.12)]), HomeKit.PURPLE, 1.5)
 
 func _new_suits(n: int) -> void:
+	daily = ""
 	suit_choice = n
 	SaveUtil.delete(SAVE_PATH)
 	_start_new_game()
@@ -362,8 +504,11 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or win_dialog.visible or engine.is_won():
 		return
-	SaveUtil.write(SAVE_PATH, {"cols": engine.cols, "down": engine.down, "stock": engine.stock, "completed": engine.completed,
-		"moves": engine.moves, "suits": engine.suits})
+	var d := {"cols": engine.cols, "down": engine.down, "stock": engine.stock, "completed": engine.completed,
+		"moves": engine.moves, "suits": engine.suits, "helped": helped, "daily": daily}
+	if info and _clock_known:
+		d["secs"] = info._clock
+	SaveUtil.write(SAVE_PATH, d)
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -377,7 +522,12 @@ func _load_saved_game() -> void:
 		_start_new_game()
 		return
 	suit_choice = int(d.get("suits", 1))
+	daily = str(d.get("daily", ""))
 	_start_new_game()
+	_clock_known = d.has("secs")
+	if info and _clock_known:
+		info._clock = float(d.secs)
+	helped = bool(d.get("helped", false))
 	engine.cols = []
 	for col in d.cols:
 		engine.cols.append(_ints(col))
@@ -415,6 +565,7 @@ func _help_move() -> bool:
 			if to < 0 or (engine.cols[to].is_empty() and not allow_empty):
 				continue
 			if engine.move(c, k, to):
+				helped = true
 				_sfx("card_place")
 				_after_change()
 				return true

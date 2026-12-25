@@ -115,11 +115,11 @@ func seat_rect(seat: int) -> Rect2:
 
 ## Everything on the felt the board must keep clear of: the seats' plates and
 ## the room for the viewer's own bet.
-func _obstacles() -> Array:
+func _obstacles(room: float = 8.0) -> Array:
 	var p := play_rect()
 	var out: Array = []
 	for i in _others():
-		out.append(seat_rect(i).grow(8))
+		out.append(seat_rect(i).grow(room))
 	out.append(Rect2(p.get_center().x - 100, p.end.y - 66, 200, 60))
 	return out
 
@@ -128,9 +128,19 @@ func _obstacles() -> Array:
 ## down the middle, nearest the centre first.
 func _board_rect() -> Rect2:
 	var p := play_rect()
-	var obstacles := _obstacles()
-	var cw := minf(96.0, (p.size.x - 40.0) / 5.6)
 	var r := Rect2()
+	# 2026-12-24: at a big text size the room between the side plates is narrower than the pot line's 210, so
+	# nothing fitted and the pot was drawn over the top plate. A second go with a tighter pot line and margins.
+	for tight in [false, true]:
+		r = _find_board(p, _obstacles(4.0 if tight else 8.0), 150.0 if tight else POT_W)
+		if r.size.x > 0.0:
+			return r
+	var least := 28.0
+	return Rect2(p.get_center().x - (least * 5 + 32) / 2.0, p.get_center().y + p.size.y * 0.1, least * 5 + 32, least * CARD_ASPECT)
+
+func _find_board(p: Rect2, obstacles: Array, pot_w: float) -> Rect2:
+	var r := Rect2()
+	var cw := minf(96.0, (p.size.x - 40.0) / 5.6)
 	while cw >= 28.0:
 		var w := cw * 5 + 8 * 4
 		var ch := cw * CARD_ASPECT
@@ -138,14 +148,14 @@ func _board_rect() -> Rect2:
 			var cy: float = p.get_center().y + p.size.y * off
 			r = Rect2(p.get_center().x - w / 2.0, cy - ch / 2.0, w, ch)
 			# with the pot line (chips and amount, up to 250 wide) above it
-			var probe := Rect2(p.get_center().x - maxf(w, POT_W) / 2.0, r.position.y - 58, maxf(w, POT_W), r.size.y + 58)
+			var probe := Rect2(p.get_center().x - maxf(w, pot_w) / 2.0, r.position.y - 58, maxf(w, pot_w), r.size.y + 58)
 			var hit := not p.grow(-4).encloses(r)
 			for o in obstacles:
 				hit = hit or (o as Rect2).intersects(probe)
 			if not hit:
 				return r
 		cw -= 2.0
-	return r
+	return Rect2()
 
 ## Where a seat's bet lies on the felt: a plate's length towards the middle,
 ## above or below the plate or beside it, whichever is clear of the plates, the
@@ -179,10 +189,11 @@ func _pick_spot(seat: int, board: Rect2, taken: Array) -> Vector2:
 		rc + Vector2(-hs * (r.size.x / 2.0 + 44.0), 0),
 	]
 	var inner := p.grow(-14)
+	var pot_line := Rect2(c.x - 75.0, board.position.y - 58.0, 150.0, 58.0).grow(10) if board.size.x > 0.0 else Rect2()
 	var first_clear := -1
 	for k in candidates.size():
 		var spot: Vector2 = candidates[k]
-		var clear := inner.has_point(spot) and not board.grow(10).has_point(spot)
+		var clear := inner.has_point(spot) and not board.grow(10).has_point(spot) and not pot_line.has_point(spot)
 		for i in _others():
 			clear = clear and not seat_rect(i).grow(14).has_point(spot)
 		if not clear:
